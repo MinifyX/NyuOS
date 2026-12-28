@@ -46,7 +46,7 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 28px; width: min(1360px, 100% 
   :root { --oben: 116px; }
   header { grid-template-columns: 1fr auto; gap: 0 12px; padding: 4px 16px 8px; } header nav { display: none; } .mehr { display: grid; } .suche { grid-row: 2; grid-column: 1 / -1; max-width: none; } #treffer { width: 100%; } .suche kbd { display: none; }
   .rahmen { display: block; width: calc(100% - 32px); }
-  #seiten { display: none; } .offen #seiten { display: block; position: fixed; z-index: 4; inset: var(--oben) 0 0; max-height: none; padding: 8px 16px 40px; background: var(--back); } #seiten a { padding: 11px 12px; } .offen { overflow: hidden; }
+  #seiten { display: none; } .offen #seiten { display: block; position: fixed; z-index: 4; inset: var(--oben) 0 0; align-self: stretch; max-height: none; padding: 8px 16px 40px; background: var(--back); } #seiten a { padding: 11px 12px; } .offen { overflow: hidden; }
   main { padding-top: 24px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } .hier { transition: opacity .15s; } }
