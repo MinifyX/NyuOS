@@ -31,7 +31,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was fehlt
 
-- Browser, WLAN, MSI-Installer, Ton und 3D-Grafik. Chrome, Brave, Firefox, Vivaldi und Opera lassen sich schon installieren. Firefox lädt Seiten wie Google, YouTube, GitHub und die Wikipedia. Videos und das Bedienen solcher Seiten sind noch nicht geprüft, japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Chrome öffnet eine erste einfache Seite aus dem Internet. Die anderen starten noch nicht richtig
+- Browser, WLAN, MSI-Installer, Ton und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox lädt Seiten wie Google, YouTube, GitHub und die Wikipedia. Videos und das Bedienen solcher Seiten sind noch nicht geprüft, japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Zen startet. Chrome öffnet erste Seiten aus dem Internet. Die anderen starten noch nicht richtig
 - Verlässlicher Betrieb auf echten PCs
 
 ## Was geplant ist
