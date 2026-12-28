@@ -27,6 +27,15 @@ pub struct Section {
     file: Option<Arc<File>>,
     /// Wird als Bibliothek geladen, nicht als Daten abgebildet.
     image: bool,
+    /// Eine Programmdatei zum Ansehen: Diese Stücke der Datei liegen anderswo, dazwischen ist nichts. Leer: Alles liegt, wie es ist.
+    parts: Vec<Piece>,
+}
+/// Ein Stück einer Programmdatei
+pub struct Piece {
+    /// Stelle im Speicher, Stelle in der Datei, Länge
+    pub to: u64,
+    pub from: u64,
+    pub length: u64,
 }
 
 /// Eintrag einer Seite. Legt die Tabelle an, wenn sie fehlt.
@@ -50,7 +59,7 @@ impl Section {
         if let Some(file) = &file {
             file.set_mapped(true);
         }
-        let section = Section { tables: Mutex::new(tables), size, writable, file, image: false };
+        let section = Section { tables: Mutex::new(tables), size, writable, file, image: false, parts: Vec::new() };
         if !section.is_file() {
             let mut tables = section.tables.lock();
             for i in 0..count {
@@ -65,7 +74,33 @@ impl Section {
     /// Eine Bibliothek. Geprüft wird sie erst beim Laden, denn bis dahin kann sich die Datei noch ändern.
     pub fn of_image(file: Arc<File>) -> Arc<Self> {
         file.set_mapped(true);
-        Arc::new(Section { tables: Mutex::new(Vec::new()), size: file.size().into(), writable: false, file: Some(file), image: true })
+        Arc::new(Section { tables: Mutex::new(Vec::new()), size: file.size().into(), writable: false, file: Some(file), image: true, parts: Vec::new() })
+    }
+    /// Eine Programmdatei zum Ansehen, `size` Bytes groß, wie sie im Speicher läge. Gelesen wird auch hier nur, was jemand braucht.
+    pub fn laid_out(file: Arc<File>, size: u64, parts: Vec<Piece>) -> Result<Arc<Self>, Status> {
+        let mut section = Self::new(size, false, Some(file))?;
+        if let Some(section) = Arc::get_mut(&mut section) {
+            section.parts = parts;
+        }
+        Ok(section)
+    }
+    /// Reicht an `sink`, was von `start` bis `end` in der Datei steht, und an welche Stelle nach `start` es gehört.
+    fn read(&self, file: &File, start: u64, end: u64, mut sink: impl FnMut(usize, &[u8])) -> Result<(), Status> {
+        let mut read = |to: u64, from: u64, length: u64| {
+            let mut at = (to - start) as usize;
+            file.read(from, length, |bytes| {
+                sink(at, bytes);
+                at += bytes.len();
+                Ok(())
+            }).map(|_| ())
+        };
+        if self.parts.is_empty() {
+            return read(start, start, end - start);
+        }
+        self.parts.iter().try_for_each(|part| {
+            let (first, last) = (start.max(part.to), end.min(part.to + part.length));
+            if first < last { read(first, part.from + (first - part.to), last - first) } else { Ok(()) }
+        })
     }
     pub fn image(&self) -> Option<&File> {
         self.file.as_deref().filter(|_| self.image)
@@ -109,9 +144,9 @@ impl Section {
         if let Some(from) = fresh.iter().position(|&page| page != 0) {
             let to = fresh.iter().rposition(|&page| page != 0).unwrap_or(from) + 1;
             let start = (first + from) as u64 * PAGE;
-            let mut at = from * PAGE as usize;
             // Ist die Datei inzwischen kürzer, bleibt der Rest leer.
-            let result = file.read(start, ((first + to) as u64 * PAGE).min(self.size) - start, |mut bytes| {
+            let result = self.read(file, start, ((first + to) as u64 * PAGE).min(self.size), |at, mut bytes| {
+                let mut at = from * PAGE as usize + at;
                 while !bytes.is_empty() {
                     let (page, inside) = (fresh[at / PAGE as usize], at % PAGE as usize);
                     let count = bytes.len().min(PAGE as usize - inside);
@@ -121,7 +156,6 @@ impl Section {
                     at += count;
                     bytes = &bytes[count..];
                 }
-                Ok(())
             });
             if let Err(status) = result {
                 let failed = give_up(fresh, status);

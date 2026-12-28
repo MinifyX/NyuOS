@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFontFace`: eine Schrift zum Ausmessen und Zeichnen
-use crate::{file::{face_kind, Data, File, FILE_FORMAT}, kind, object::{Ref, This}};
+use crate::{fonts::{Strings, WANTED}, sets::Reference, file::{face_kind, Data, File, FILE_FORMAT}, kind, object::{Ref, This}};
 use alloc::{sync::Arc, vec::Vec};
 use com::{guid, Guid, INVALID, OK};
-use core::ptr::null;
+use core::{ptr::null, sync::atomic::Ordering::Relaxed};
 use truetype::{paint::floor, Font, Metrics, Pen};
 
 const FACE: Guid = guid(0x5f49_804d, 0x7024, 0x4d43, [0xbf, 0xa9, 0xd2, 0x59, 0x84, 0xf5, 0x38, 0x49]);
 const FACE_1: Guid = guid(0xa71e_fdb4, 0x9fdb, 0x4838, [0xad, 0x90, 0xcf, 0xc3, 0xbe, 0x8c, 0x3d, 0xaf]);
 const FACE_2: Guid = guid(0xd8b7_68ff, 0x64bc, 0x4e66, [0x98, 0x2b, 0xec, 0x8e, 0x87, 0xf6, 0x93, 0xf7]);
+const FACE_3: Guid = guid(0xd37d_7598, 0x09be, 0x4222, [0xa2, 0x36, 0x20, 0x81, 0x34, 0x1c, 0xc1, 0xf2]);
+const FACE_4: Guid = guid(0x27f2_a904, 0x4eb8, 0x441d, [0x96, 0x78, 0x05, 0x63, 0xf5, 0x3e, 0x3e, 0x2f]);
 const NO_COLOR: u32 = 0x8898_500c;
 /// E_NOT_SUFFICIENT_BUFFER
 pub const TOO_SMALL: u32 = 0x8007_007a;
@@ -25,11 +27,15 @@ pub struct Face {
     pub simulations: u32,
     kind: u32,
 }
-kind!(Face, [FACE, FACE_1, FACE_2], 35, [face_type, face_files, face_index, face_simulations, face_symbol, face_metrics, face_count, face_glyph_metrics,
+// Von zweien mit demselben Namen steht die zuletzt genannte zuerst in der Tabelle. Deshalb kommt `image_formats` vor `all_formats`.
+kind!(Face, [FACE, FACE_1, FACE_2, FACE_3, FACE_4], 53, [face_type, face_files, face_index, face_simulations, face_symbol, face_metrics, face_count, face_glyph_metrics,
     face_glyphs, face_table, face_table_free, face_outline, face_mode, face_gdi_metrics, face_gdi_glyph_metrics,
     face_metrics_1, face_gdi_metrics_1, face_caret, face_ranges, face_fixed, face_steps, face_gdi_steps, face_kerning, face_has_kerning, face_mode_1,
     face_vertical, face_has_vertical,
-    face_color, face_palettes, face_palette_entries, face_palette, face_mode_2]);
+    face_color, face_palettes, face_palette_entries, face_palette, face_mode_2,
+    face_reference, face_panose, face_weight, face_stretch, face_style, face_family_names, face_names, face_strings, face_has, face_mode_3, face_is_here,
+    face_glyph_is_here, face_are_here, face_glyphs_are_here,
+    image_formats, all_formats, image_data, image_done]);
 
 impl Face {
     pub unsafe fn open(file: Ref<File>, index: u32, simulations: u32) -> Result<Ref<Face>, u32> {
@@ -187,7 +193,9 @@ unsafe extern "system" fn face_glyphs(this: This<Face>, codes: *const u32, count
     OK
 }
 unsafe extern "system" fn face_table(this: This<Face>, name: u32, data: *mut *const u8, size: *mut u32, context: *mut *const u8, exists: *mut i32) -> u32 {
-    let table = (*this).inner.font.table(&name.to_le_bytes());
+    let Face { font, file, .. } = &(*this).inner;
+    let hidden = name.to_le_bytes() == *b"name" && file.is_local() && !WANTED.load(Relaxed);
+    let table = if hidden { font.plain_names() } else { font.table(&name.to_le_bytes()) };
     data.write(table.map_or(null(), |table| table.as_ptr()));
     size.write(table.map_or(0, |table| table.len() as u32));
     context.write(data.read());
@@ -368,9 +376,8 @@ unsafe extern "system" fn face_vertical(_this: This<Face>, count: u32, glyphs: *
 unsafe extern "system" fn face_has_vertical(_this: This<Face>) -> i32 {
     0
 }
-/// Farbige Zeichen malen wir noch nicht.
-unsafe extern "system" fn face_color(_this: This<Face>) -> i32 {
-    0
+unsafe extern "system" fn face_color(this: This<Face>) -> i32 {
+    (*this).inner.font.has_images().into()
 }
 unsafe extern "system" fn face_palettes(_this: This<Face>) -> u32 {
     0
@@ -381,3 +388,106 @@ unsafe extern "system" fn face_palette_entries(_this: This<Face>) -> u32 {
 unsafe extern "system" fn face_palette(_this: This<Face>, _palette: u32, _first: u32, _count: u32, _target: *mut [f32; 4]) -> u32 {
     NO_COLOR
 }
+
+unsafe extern "system" fn face_reference(this: This<Face>, result: *mut *mut ()) -> u32 {
+    Reference::of(&(*this).inner).give(result)
+}
+unsafe extern "system" fn face_panose(this: This<Face>, target: *mut [u8; 10]) {
+    target.write((*this).inner.font.panose());
+}
+unsafe extern "system" fn face_weight(this: This<Face>) -> u32 {
+    let face = &(*this).inner;
+    if face.simulations & BOLD != 0 { 700 } else { face.font.style().0.into() }
+}
+unsafe extern "system" fn face_stretch(this: This<Face>) -> u32 {
+    (*this).inner.font.style().1.into()
+}
+/// 0 = gerade, 1 = schräg gestellt, 2 = kursiv
+unsafe extern "system" fn face_style(this: This<Face>) -> u32 {
+    let face = &(*this).inner;
+    if face.font.style().2 { 2 } else { (face.simulations & OBLIQUE != 0).into() }
+}
+unsafe extern "system" fn face_family_names(this: This<Face>, result: *mut *mut ()) -> u32 {
+    Strings::family(&(*this).inner).give(result)
+}
+unsafe extern "system" fn face_names(this: This<Face>, result: *mut *mut ()) -> u32 {
+    Strings::cut(&(*this).inner).give(result)
+}
+unsafe extern "system" fn face_strings(this: This<Face>, id: u32, result: *mut *mut (), exists: *mut i32) -> u32 {
+    Strings::about(&(*this).inner, id, result, exists)
+}
+unsafe extern "system" fn face_has(this: This<Face>, code: u32) -> i32 {
+    ((*this).inner.font.glyph(code) != 0).into()
+}
+unsafe extern "system" fn face_mode_3(this: This<Face>, em: f32, dpi_x: f32, dpi_y: f32, matrix: *const [f32; 6], sideways: i32, limit: u32, measuring: u32,
+    params: *mut (), target: *mut u32, fit: *mut u32) -> u32 {
+    face_mode_2(this, em, dpi_x, dpi_y, matrix, sideways, limit, measuring, params, target, fit)
+}
+/// Alles liegt schon auf diesem PC.
+unsafe extern "system" fn face_is_here(this: This<Face>, code: u32) -> i32 {
+    face_has(this, code)
+}
+unsafe extern "system" fn face_glyph_is_here(this: This<Face>, glyph: u16) -> i32 {
+    (glyph < (*this).inner.font.glyphs()).into()
+}
+unsafe extern "system" fn face_are_here(_this: This<Face>, _text: *const u16, _count: u32, _load: i32, all: *mut i32) -> u32 {
+    all.write(1);
+    OK
+}
+unsafe extern "system" fn face_glyphs_are_here(_this: This<Face>, _glyphs: *const u16, _count: u32, _load: i32, all: *mut i32) -> u32 {
+    all.write(1);
+    OK
+}
+
+/// DWRITE_GLYPH_IMAGE_FORMATS
+const PNG: u32 = 0x10;
+const OUTLINE: u32 = 1;
+const COMPACT: u32 = 2;
+/// DWRITE_GLYPH_IMAGE_DATA. Die Punkte zählen von der linken oberen Ecke des Bilds nach rechts und unten.
+#[repr(C)]
+#[derive(Default)]
+pub struct ImageData {
+    data: usize,
+    length: u32,
+    id: u32,
+    size: u32,
+    width: u32,
+    height: u32,
+    left: [i32; 2],
+    right: [i32; 2],
+    top: [i32; 2],
+    bottom: [i32; 2],
+}
+unsafe extern "system" fn all_formats(this: This<Face>) -> u32 {
+    let font = &(*this).inner.font;
+    (if font.has_images() { PNG } else { 0 }) | if font.kind() == truetype::Kind::Compact { COMPACT } else { OUTLINE }
+}
+/// Zeichen aus einer Schrift mit Bildern, die selbst keins haben, sind wie bei Windows leer.
+unsafe extern "system" fn image_formats(this: This<Face>, glyph: u16, first: u32, last: u32, formats: *mut u32) -> u32 {
+    if formats.is_null() {
+        return INVALID;
+    }
+    let font = &(*this).inner.font;
+    formats.write(if font.has_images() { if font.has_image(glyph, first, last) { PNG } else { 0 } } else { all_formats(this) });
+    OK
+}
+unsafe extern "system" fn image_data(this: This<Face>, glyph: u16, size: u32, format: u32, target: *mut ImageData, context: *mut *mut ()) -> u32 {
+    if target.is_null() || context.is_null() {
+        return INVALID;
+    }
+    context.write(core::ptr::null_mut());
+    target.write(ImageData::default());
+    let font = &(*this).inner.font;
+    let Some(image) = (format == PNG).then(|| font.image(glyph, size)).flatten() else { return OK };
+    let scaled = |value: u16| i32::from(value) * i32::from(image.size) / i32::from(font.units());
+    let (metrics, step) = (font.metrics(), scaled(font.step(glyph).0));
+    let (x, y) = (-image.left, image.height as i32 + image.bottom);
+    target.write(ImageData { data: image.data.as_ptr() as usize, length: image.data.len() as u32,
+        // Die Stelle in der Datei, damit ist es innerhalb der Schrift eindeutig.
+        id: (image.data.as_ptr() as usize).wrapping_sub((*this).inner._data.as_ptr() as usize) as u32,
+        size: image.size.into(), width: image.width, height: image.height, left: [x, y], right: [x + step, y],
+        top: [x + step / 2, y - scaled(metrics.ascent)], bottom: [x + step / 2, y + scaled(metrics.descent)] });
+    OK
+}
+/// Das Bild steht in der Datei und lebt so lange wie die Schrift.
+unsafe extern "system" fn image_done(_this: This<Face>, _context: *mut ()) {}

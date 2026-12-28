@@ -530,7 +530,7 @@ fn real_name(name: &str) -> &str {
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "d2d1.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" => "sysmisc.dll",
+            | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
         _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",

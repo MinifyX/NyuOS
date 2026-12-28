@@ -12,6 +12,8 @@ const BUFFERS_ORDER: usize = (RING * BUFFER / PAGE as usize).ilog2() as usize;
 const HEAD: usize = 12;
 /// Die Karte kennt ihre Adresse.
 const HAS_MAC: u32 = 1 << 5;
+/// Hinter der Adresse steht, ob ein Kabel steckt.
+const HAS_STATUS: u32 = 1 << 16;
 
 #[repr(C)]
 struct Shared {
@@ -73,6 +75,8 @@ impl Queue {
 pub struct Card {
     key: u64,
     mac: Mac,
+    /// Das unterste Bit: Ein Kabel steckt. `None`: Das Gerät sagt es nicht.
+    status: Option<*const u16>,
     incoming: Queue,
     outgoing: Queue,
     /// Ein Bit je Puffer, den gerade das Gerät hat. Doppelt gemeldete zählen so nicht.
@@ -89,17 +93,18 @@ impl Card {
     /// Sucht die erste Karte und nimmt sie in Betrieb.
     pub fn find() -> Option<Self> {
         let (device, id) = pci::devices().find(|&(_, id)| knows(id))?;
-        let transport = Transport::open(device, NETWORK, HAS_MAC, 6)?;
+        let transport = Transport::open(device, NETWORK, HAS_MAC | HAS_STATUS, 6)?;
         if transport.features & HAS_MAC == 0 {
             return None;
         }
         let mac = core::array::from_fn(|i| read!(*transport.config.add(i)));
         let (incoming, outgoing) = (Queue::new(&transport, 0)?, Queue::new(&transport, 1)?);
+        let status = (transport.features & HAS_STATUS != 0).then(|| transport.config.wrapping_add(6).cast_const().cast());
         transport.ready();
         (0..RING).for_each(|slot| incoming.give(slot, BUFFER, DEVICE_WRITES));
         incoming.announce();
         device.claim();
-        Some(Card { key: devices::card_key(device.place(), id), mac, incoming, outgoing, lent: [u128::MAX, 0] })
+        Some(Card { key: devices::card_key(device.place(), id), mac, status, incoming, outgoing, lent: [u128::MAX, 0] })
     }
 }
 impl network::Card for Card {
@@ -111,6 +116,9 @@ impl network::Card for Card {
     }
     fn mac(&self) -> Mac {
         self.mac
+    }
+    fn cable(&mut self) -> bool {
+        self.status.is_none_or(|status| unsafe { status.read_volatile() } & 1 != 0)
     }
     /// Kopiert den nächsten Rahmen heraus. Erst danach wird er gelesen, das Gerät kann ihn dann nicht mehr ändern.
     fn receive(&mut self, into: &mut [u8; FRAME]) -> Option<usize> {

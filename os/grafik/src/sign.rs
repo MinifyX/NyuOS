@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Kleine Zeichen aus Strichen mit runden Enden, wie sie im Design stehen: 20 mal 20 groß, Maße in Zehnteln davon.
-use crate::{logo::{around, length, TURN}, mix, Canvas, Color, Path, Rect};
+use crate::{logo::{angle, around, length, TURN}, mix, pointer::rainbow, Canvas, Color, Path, Rect};
 use alloc::vec::Vec;
 
 type Place = (i32, i32);
@@ -109,8 +109,26 @@ pub const LIST: &[Stroke] = &[Stroke::Dot((42, 55), 9), Stroke::Dot((42, 100), 9
 pub fn sign(canvas: &mut Canvas, strokes: &[Stroke], left: i32, top: i32, size: i32, color: Color) {
     drawn(canvas, strokes, left, top, size, color, 16);
 }
+/// Wie es dem Netz geht
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Link {
+    #[default]
+    Fine,
+    /// Ein bunter Ring dreht sich, so weit ist er. Ein Kreis ist `TURN`.
+    Busy(i64),
+    /// Verbunden, aber dahinter antwortet niemand
+    Blind,
+    Off,
+}
+/// Farben der Punkte und dessen, was darin steht
+const WARNS: (Color, Color) = (0xf59e0b, 0x1b1200);
+const FAILS: (Color, Color) = (0xe5484d, 0xffffff);
 /// Drei verbundene Rechner, das Zeichen fürs Netz
 pub fn network(canvas: &mut Canvas, left: i32, top: i32, size: i32, color: Color) {
+    linked(canvas, left, top, size, color, Link::Fine);
+}
+/// Dasselbe, und rechts oben steht, was nicht stimmt. Der Punkt ragt ein Zehntel hinaus.
+pub fn linked(canvas: &mut Canvas, left: i32, top: i32, size: i32, color: Color, link: Link) {
     let scale = canvas.scale();
     let (left, top, size) = (scale.to(left), scale.to(top), scale.size(size));
     // In Zehnteln, das ganze Zeichen ist 180 breit
@@ -122,7 +140,65 @@ pub fn network(canvas: &mut Canvas, left: i32, top: i32, size: i32, color: Color
     });
     let mut lines = Path::default();
     lines.polygon([(83, 70), (97, 70), (97, 86), (142, 86), (142, 110), (128, 110), (128, 100), (52, 100), (52, 110), (38, 110), (38, 86), (83, 86)].map(|(x, y)| to((x * 256, y * 256))));
-    boxes.into_iter().chain([lines]).for_each(|path| canvas.real().path(path, color));
+    let shapes = boxes.into_iter().chain([lines]);
+    if link == Link::Fine {
+        return shapes.for_each(|path| canvas.real().path(path, color));
+    }
+    let unit = |value: i32| i64::from(value) * i64::from(size) * 256 / 180;
+    let middle = (i64::from(left) * 256 + unit(150), i64::from(top) * 256 + unit(42));
+    let from_middle = |x: i32, y: i32| (i64::from(x) * 256 + 128 - middle.0, i64::from(y) * 256 + 128 - middle.1);
+    // Wie viel eines Punktes in 256steln drin liegt, `distance` ist sein Abstand zum Rand
+    let part = |distance: i64| (128 - distance).clamp(0, 256) as u32;
+    let faint = match link { Link::Busy(_) => 115, Link::Off => 97, _ => 256 };
+    let mut canvas = canvas.real();
+    for path in shapes {
+        let mask = path.fill(&canvas.visible());
+        canvas.rows(&mask.bounds, |y, first, row| {
+            let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
+            for ((x, pixel), &cover) in (first..).zip(row).zip(cover) {
+                // Rund um den Punkt bleibt es frei.
+                let (x, y) = from_middle(x, y);
+                let free = 256 - part(length(x, y) - unit(50));
+                *pixel = mix(*pixel, color, u32::from(cover) * faint * free >> 16);
+            }
+        });
+    }
+    let round = |reach: i32| Rect::new(((middle.0 - unit(reach)) >> 8) as i32 - 1, ((middle.1 - unit(reach)) >> 8) as i32 - 1, ((middle.0 + unit(reach)) >> 8) as i32 + 2, ((middle.1 + unit(reach)) >> 8) as i32 + 2);
+    let (back, ink) = match link {
+        Link::Busy(turn) => {
+            const LONG: i64 = TURN * 3 / 4;
+            let (radius, half) = (unit(32), unit(15) / 2);
+            let tips = [turn, turn + LONG].map(|at| around(at, radius));
+            return canvas.rows(&round(40), |y, first, row| for (x, pixel) in (first..).zip(row) {
+                let (x, y) = from_middle(x, y);
+                let near = (length(x, y) - radius).abs();
+                *pixel = mix(*pixel, color, part(near - half) * 41 >> 8);
+                let along = (angle(x, y) - turn).rem_euclid(TURN);
+                let (near, at) = if along <= LONG { (near, along) } else {
+                    let [first, last] = tips.map(|tip| length(x - tip.0, y - tip.1));
+                    if first < last { (first, 0) } else { (last, LONG) }
+                };
+                *pixel = mix(*pixel, rainbow(at * 5 * 256 / LONG), part(near - half));
+            });
+        }
+        Link::Blind => WARNS,
+        _ => FAILS,
+    };
+    // Abstand zu einem Strich mit runden Enden
+    let line = |(x, y): (i64, i64), [(a, b), (c, d)]: [(i32, i32); 2]| {
+        let ((a, b), (c, d)) = ((unit(a), unit(b)), (unit(c), unit(d)));
+        let (wide, high) = (c - a, d - b);
+        let along = ((x - a) * wide + (y - b) * high).clamp(0, wide * wide + high * high);
+        let whole = (wide * wide + high * high).max(1);
+        length(x - a - wide * along / whole, y - b - high * along / whole)
+    };
+    canvas.rows(&round(40), |y, first, row| for (x, pixel) in (first..).zip(row) {
+        let at = from_middle(x, y);
+        *pixel = mix(*pixel, back, part(length(at.0, at.1) - unit(40)));
+        let inside = if link == Link::Blind { (line(at, [(0, -22), (0, 4)]) - unit(13) / 2).min(length(at.0, at.1 - unit(21)) - unit(15) / 2) }
+            else { line(at, [(-15, -15), (15, 15)]).min(line(at, [(15, -15), (-15, 15)])) - unit(13) / 2 };
+        *pixel = mix(*pixel, ink, part(inside));
+    });
 }
 /// `wide` ist die Breite der Striche, wie die Maße in 200steln der Seite.
 pub fn drawn(canvas: &mut Canvas, strokes: &[Stroke], left: i32, top: i32, size: i32, color: Color, wide: i32) {

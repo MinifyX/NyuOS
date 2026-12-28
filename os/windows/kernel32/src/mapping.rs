@@ -2,7 +2,7 @@
 //! Gemeinsamer Speicher und Abbildungen von Dateien.
 use crate::*;
 use nt::{access::*, CURRENT_PROCESS, OBJ_OPENIF, PAGE_EXECUTE_READ, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, SEC_COMMIT,
-    SEC_RESERVE};
+    SEC_IMAGE, SEC_IMAGE_NO_EXECUTE, SEC_RESERVE};
 use sync::{inherit, named, opened, text_a, text_w};
 
 unsafe fn create(file: u64, security: u64, protection: u32, size: [u32; 2], name: Option<Vec<u16>>) -> u64 {
@@ -30,27 +30,15 @@ unsafe fn create(file: u64, security: u64, protection: u32, size: [u32; 2], name
         NtCreateSection(handle, access, attributes, &size, page, kind, file)
     })
 }
-const SEC_IMAGE: u32 = 0x100_0000;
 const SECTION_MAP_EXECUTE: u32 = 8;
 const SECTION_EXTEND: u32 = 0x10;
-/// Eine Programmdatei, wie sie im Speicher läge: jeder Abschnitt an seinem Platz. Zum Ansehen, nicht zum Ausführen,
-/// deshalb genügt eine Kopie, die niemand mehr ändern kann. Ausführbar lädt nur die `ntdll`.
+/// Eine Programmdatei, wie sie im Speicher läge: jeder Abschnitt an seinem Platz. Zum Ansehen, nicht zum Ausführen. Ausführbar lädt nur
+/// die `ntdll`. Chrome holt so in jedem Prozess seine größte Bibliothek, deshalb liest der Kernel nur, was jemand davon ansieht.
 unsafe fn create_image(file: u64, security: u64, name: Option<Vec<u16>>) -> u64 {
-    let mut length = 0;
-    if file::GetFileSizeEx(file, &mut length) == 0 {
-        return 0;
-    }
-    let whole = create(file, 0, PAGE_READONLY, [0; 2], None);
-    let source = if whole != 0 { MapViewOfFile(whole, SECTION_MAP_READ, 0, 0, 0) } else { 0 };
-    let mut result = 0;
-    if source != 0 {
-        result = lay_out(core::slice::from_raw_parts(source as *const u8, length as usize), security, name);
-        UnmapViewOfFile(source);
-    }
-    if whole != 0 {
-        NtClose(whole);
-    }
-    result
+    const ACCESS: u32 = SECTION_ALL & !(SECTION_MAP_WRITE | SECTION_MAP_EXECUTE | SECTION_EXTEND);
+    named(name, OBJ_OPENIF | inherit(security), |attributes, handle| {
+        NtCreateSection(handle, ACCESS, attributes, core::ptr::null(), PAGE_READONLY, SEC_IMAGE_NO_EXECUTE, file)
+    })
 }
 /// Eine Programmdatei zum Ansehen, wie sie ist oder ausgebreitet. Alles andere lehnt es mit 193 ab.
 pub unsafe fn program(file: u64, laid_out: bool) -> u64 {
@@ -61,56 +49,6 @@ pub unsafe fn program(file: u64, laid_out: bool) -> u64 {
     }
     NtClose(image);
     create(file, 0, PAGE_READONLY, [0; 2], None)
-}
-unsafe fn lay_out(data: &[u8], security: u64, name: Option<Vec<u16>>) -> u64 {
-    let number = |at: usize, count: usize| -> Option<usize> {
-        let bytes = data.get(at..at.checked_add(count)?)?;
-        Some(bytes.iter().rev().fold(0, |sum, &byte| sum << 8 | usize::from(byte)))
-    };
-    // Kopf, Größe im Speicher und je Stück: Stelle im Speicher, Stelle in der Datei, Länge
-    let parse = || -> Option<(usize, Vec<[usize; 3]>)> {
-        let header = number(0x3c, 4)?;
-        if number(0, 2)? != 0x5a4d || number(header, 4)? != 0x4550 {
-            return None;
-        }
-        let (count, optional) = (number(header + 6, 2)?, header + 24);
-        let (sections, size) = (optional + number(header + 20, 2)?, number(optional + 56, 4)?);
-        let mut parts = alloc::vec![[0, 0, number(optional + 60, 4)?]];
-        for at in (0..count).map(|i| sections + 40 * i) {
-            let (virtual_size, stored) = (number(at + 8, 4)?, number(at + 16, 4)?);
-            let used = if virtual_size == 0 { stored } else { stored.min(virtual_size) };
-            parts.push([number(at + 12, 4)?, number(at + 20, 4)?, used]);
-        }
-        let fits = |&[to, from, length]: &[usize; 3]| length == 0 || to + length <= size && from + length <= data.len();
-        (size > 0 && size <= 1 << 30 && parts.iter().all(fits)).then_some((size, parts))
-    };
-    let Some((size, parts)) = parse() else {
-        fail(193); // ERROR_BAD_EXE_FORMAT
-        return 0;
-    };
-    let section = create(0, security, PAGE_READWRITE, [0, size as u32], name);
-    let existed = client::last_error() == 183;
-    if section == 0 || existed {
-        return section;
-    }
-    let target = MapViewOfFile(section, SECTION_MAP_WRITE, 0, 0, 0);
-    let mut result = 0;
-    if target != 0 {
-        for [to, from, length] in parts.into_iter().filter(|part| part[2] != 0) {
-            core::ptr::copy_nonoverlapping(data.as_ptr().add(from), (target as *mut u8).add(to), length);
-        }
-        UnmapViewOfFile(target);
-        let access = SECTION_ALL & !(SECTION_MAP_WRITE | SECTION_MAP_EXECUTE | SECTION_EXTEND);
-        let options = inherit(security);
-        let status = NtDuplicateObject(CURRENT_PROCESS, section, CURRENT_PROCESS, &mut result, access, options, 0);
-        if failed(status) {
-            result = 0;
-        } else {
-            set_last_error(0);
-        }
-    }
-    NtClose(section);
-    result
 }
 #[bridge::export]
 pub unsafe extern "system" fn CreateFileMappingW(file: u64, security: u64, protection: u32, high: u32, low: u32,

@@ -436,6 +436,7 @@ macro_rules! syscalls {
             191 NyuChangeLayout;
             192 NyuChangeShortcut;
             193 NyuHotKey;
+            194 NyuLastWords;
         }
     };
 }
@@ -634,6 +635,8 @@ pub const SEC_COMMIT: u32 = 0x800_0000;
 pub const SEC_FILE: u32 = 0x80_0000;
 /// Als Bibliothek laden, nicht als Daten
 pub const SEC_IMAGE: u32 = 0x100_0000;
+/// Eine Programmdatei, wie sie im Speicher läge, aber nur zum Ansehen
+pub const SEC_IMAGE_NO_EXECUTE: u32 = 0x1100_0000;
 /// Neue Programme sollen vererbbare Handles bekommen.
 pub const PROCESS_CREATE_BREAKAWAY: u32 = 1;
 pub const PROCESS_CREATE_INHERIT_HANDLES: u32 = 4;

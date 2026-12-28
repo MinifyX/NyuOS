@@ -278,9 +278,30 @@ impl Write for Errors {
         Ok(())
     }
 }
+/// Platz im TEB für den letzten Status
+#[cfg(target_pointer_width = "64")]
+const LAST_STATUS: u64 = 0x1250;
+#[cfg(target_pointer_width = "32")]
+const LAST_STATUS: u64 = 0xbf4;
+struct Words([u8; 300], usize);
+impl Write for Words {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        for (to, &byte) in self.0[self.1..].iter_mut().zip(text.as_bytes()) {
+            *to = byte;
+            self.1 += 1;
+        }
+        Ok(())
+    }
+}
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
     let _ = writeln!(Errors, "Fehler in einer Systembibliothek: {info}");
+    // Ohne Heap, der kann gerade gesperrt sein. Was nicht passt, fehlt.
+    let mut words = Words([0; 300], 0);
+    // Fehlt Speicher, steht hier der Grund.
+    let status = unsafe { base::thread_field::<Status>(LAST_STATUS).read() };
+    let _ = write!(words, "0x{:08x}, {info}", status.0);
+    unsafe { ntdll::NyuLastWords(words.0.as_ptr(), words.1 as u64, panic as *const () as u64) };
     unsafe { ntdll::NtTerminateProcess(CURRENT_PROCESS, Status(0xe000_0001)) };
     loop {}
 }

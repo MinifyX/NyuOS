@@ -48,13 +48,33 @@ pub struct Rule {
     pub nets: u8,
     /// Für Verbindungen von außen statt nach außen
     pub incoming: bool,
+    pub about: About,
 }
+/// Was bei der Antwort über das Programm bekannt war. Ein Installationsprogramm ist hinterher oft gelöscht, und dann wüsste niemand mehr, wer das war.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct About {
+    /// Wer es unterschrieben hat, nur geprüft. Leer: niemand
+    pub maker: String,
+    /// Das Programm, das es gestartet hat. Leer: der Benutzer oder NyuOS selbst
+    pub from: String,
+}
+impl About {
+    /// Zeichen, die eine Zeile teilen könnten, fallen weg.
+    pub fn new(maker: &str, from: &str) -> About {
+        let clean = |text: &str| text.chars().filter(|c| !c.is_control()).take(MOST_ABOUT).collect();
+        About { maker: clean(maker), from: clean(from) }
+    }
+}
+const MOST_ABOUT: usize = 260;
 pub const MOST_RULES: usize = 1000;
-const HEAD: &str = "NyuOS Firewall 2";
+const HEAD: &str = "NyuOS Firewall 3";
+/// Wusste noch nichts über die Programme.
+const PLAIN: &str = "NyuOS Firewall 2";
 /// Kannte noch keine Arten von Netzen.
 const OLD: &str = "NyuOS Firewall 1";
 
-/// Eine Zeile je Regel: `ja`, `nein` oder `ja:` mit der Zahl der erlaubten Netze, Prüfsumme, Pfad. Für Verbindungen von außen steht `herein-` davor.
+/// Eine Zeile je Regel: `ja`, `nein` oder `ja:` mit der Zahl der erlaubten Netze, Prüfsumme, Pfad, dahinter nach je einem Tabulator Hersteller und
+/// Herkunft, wenn etwas davon bekannt ist. Für Verbindungen von außen steht `herein-` davor.
 pub fn write_rules(rules: &[Rule]) -> String {
     let mut out = String::from(HEAD);
     out.push('\n');
@@ -68,6 +88,9 @@ pub fn write_rules(rules: &[Rule]) -> String {
         rule.hash.iter().for_each(|byte| out.push_str(&alloc::format!("{byte:02x}")));
         out.push(' ');
         out.push_str(&rule.path);
+        if rule.about != About::default() {
+            out.push_str(&alloc::format!("\t{}\t{}", rule.about.maker, rule.about.from));
+        }
         out.push('\n');
     }
     out
@@ -76,7 +99,7 @@ pub fn write_rules(rules: &[Rule]) -> String {
 pub fn read_rules(text: &str) -> Vec<Rule> {
     let mut lines = text.lines();
     let old = match lines.next() {
-        Some(HEAD) => false,
+        Some(HEAD | PLAIN) => false,
         Some(OLD) => true,
         _ => return Vec::new(),
     };
@@ -96,7 +119,9 @@ pub fn read_rules(text: &str) -> Vec<Rule> {
             "nein" => 0,
             _ => answer.strip_prefix("ja:")?.parse().ok().filter(|nets| (1..EVERYWHERE).contains(nets))?,
         };
-        (digits.len() == 64 && !path.is_empty()).then(|| Rule { path: path.into(), hash, nets, incoming })
+        let mut parts = path.split('\t');
+        let (path, maker, from) = (parts.next()?, parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        (digits.len() == 64 && !path.is_empty()).then(|| Rule { path: path.into(), hash, nets, incoming, about: About::new(maker, from) })
     }).take(MOST_RULES).collect()
 }
 /// Ein geändertes Programm ist unbekannt, auch wenn es vorher verboten war.
@@ -121,16 +146,24 @@ pub fn used(rules: &mut [Rule], path: &str, incoming: bool) {
 /// Ersetzt, was über diesen Pfad und diese Richtung schon dasteht. `None` vergisst es.
 pub fn set_rule(rules: &mut Vec<Rule>, path: &str, incoming: bool, new: Option<([u8; 32], u8)>) -> bool {
     let before = rules.len();
+    // Was über dieselbe Datei schon bekannt war, bleibt.
+    let same = |rule: &&Rule| rule.path.to_lowercase() == path.to_lowercase() && new.is_some_and(|new| new.0 == rule.hash);
+    let about = rules.iter().find(same).map(|rule| rule.about.clone()).unwrap_or_default();
     rules.retain(|rule| rule.incoming != incoming || rule.path.to_lowercase() != path.to_lowercase());
     if let Some((hash, nets)) = new {
         // Ein Zeilenende im Pfad gäbe eine zweite Regel. Bei Dateien ist es verboten, hier trotzdem geprüft.
         if rules.len() >= MOST_RULES || path.is_empty() || path.chars().any(char::is_control) {
             return false;
         }
-        rules.push(Rule { path: path.into(), hash, nets: nets & EVERYWHERE, incoming });
+        rules.push(Rule { path: path.into(), hash, nets: nets & EVERYWHERE, incoming, about });
         return true;
     }
     rules.len() < before
+}
+
+/// Merkt sich zu allen Regeln dieser Datei, wer sie gemacht und gestartet hat.
+pub fn describe(rules: &mut [Rule], path: &str, hash: &[u8; 32], about: &About) {
+    rules.iter_mut().filter(|rule| rule.path.to_lowercase() == path.to_lowercase() && rule.hash == *hash).for_each(|rule| rule.about = about.clone());
 }
 
 /// Ein Netz, dessen Art der Benutzer genannt hat. Erkannt wird es an seinem Router. Den kann jemand nachmachen, wie bei Windows auch.

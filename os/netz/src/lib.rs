@@ -17,6 +17,7 @@ pub mod manual;
 pub mod meter;
 mod ndp;
 pub mod ntp;
+pub mod outside;
 pub mod sha256;
 mod stack;
 mod tcp;

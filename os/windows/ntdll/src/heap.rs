@@ -104,7 +104,11 @@ fn allocate_pages(base: u64, size: u64, kind: u32) -> Option<u64> {
     let status = unsafe {
         NtAllocateVirtualMemory(CURRENT_PROCESS, &mut base, 0, &mut size, kind, PAGE_READWRITE)
     };
-    (status == Status::SUCCESS).then_some(base)
+    if status != Status::SUCCESS {
+        crate::error::remember(status);
+        return None;
+    }
+    Some(base)
 }
 unsafe fn free_pages(mut base: u64) {
     NtFreeVirtualMemory(CURRENT_PROCESS, &mut base, &mut 0, MEM_RELEASE);

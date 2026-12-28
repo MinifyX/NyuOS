@@ -34,6 +34,9 @@ pub struct Rule {
     pub incoming: bool,
     /// Gilt nur für eine Datei mit diesem Inhalt
     hash: String,
+    /// Wer sie bei der Antwort unterschrieben hatte, und das Programm, das sie gestartet hat. Leer: nicht bekannt
+    maker: String,
+    from: String,
 }
 struct Wish {
     window: u64,
@@ -76,7 +79,7 @@ fn state() -> State {
         }
     }
 }
-/// Eine Zeile je Regel: `ja`, `nein` oder `ja:` mit den Netzen, Prüfsumme, Pfad. Zuletzt steht, was zuletzt gebraucht wurde.
+/// Eine Zeile je Regel: `ja`, `nein` oder `ja:` mit den Netzen, Prüfsumme, Pfad, danach vielleicht Hersteller und Herkunft hinter Tabulatoren. Zuletzt steht, was zuletzt gebraucht wurde.
 pub fn rules() -> Vec<Rule> {
     let (mut buffer, mut needed) = (vec![0u8; 4096], 0);
     // Zwischen zwei Versuchen kann eine Regel dazukommen.
@@ -87,9 +90,11 @@ pub fn rules() -> Vec<Rule> {
                 return text.lines().skip(1).filter_map(|line| {
                     let mut parts = line.splitn(3, ' ');
                     let (answer, hash, path) = (parts.next()?, parts.next()?, parts.next()?);
+                    let mut parts = path.split('\t').map(String::from);
+                    let (path, maker, from) = (parts.next()?, parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
                     let bare = answer.trim_start_matches("herein-");
                     let nets = if bare == "ja" { EVERYWHERE } else { bare.strip_prefix("ja:").and_then(|nets| nets.parse().ok()).unwrap_or(0) };
-                    Some(Rule { path: path.into(), nets, incoming: bare != answer, hash: hash.into() })
+                    Some(Rule { path, nets, incoming: bare != answer, hash: hash.into(), maker, from })
                 }).collect();
             }
             Status::BUFFER_TOO_SMALL => buffer.resize(needed as usize + 512, 0),
@@ -154,6 +159,9 @@ struct Program {
     out: Option<u8>,
     enter: Option<u8>,
     hashes: Vec<String>,
+    /// Siehe `Rule`
+    maker: String,
+    from: String,
 }
 /// Wer es gemacht hat
 #[derive(Clone, PartialEq)]
@@ -286,7 +294,7 @@ impl Page {
         self.programs.clear();
         for rule in self.rules.iter().rev() {
             let at = self.programs.iter().position(|one| one.path.to_lowercase() == rule.path.to_lowercase()).unwrap_or_else(|| {
-                self.programs.push(Program { path: rule.path.clone(), out: None, enter: None, hashes: Vec::new() });
+                self.programs.push(Program { path: rule.path.clone(), out: None, enter: None, hashes: Vec::new(), maker: rule.maker.clone(), from: rule.from.clone() });
                 self.programs.len() - 1
             });
             let one = &mut self.programs[at];
@@ -447,12 +455,20 @@ impl Page {
         items
     }
     pub fn maker(&self, path: &str, checked: bool) -> String {
+        let one = self.programs.iter().find(|one| one.path == path);
+        // Installationsprogramme löschen sich gern selbst. Dann hilft nur, was bei der Antwort bekannt war.
+        let from = one.map_or("", |one| file_name(&one.from));
+        let started = |text: String| if from.is_empty() { text } else { format!("{text} · gestartet von {from}") };
         match self.fact(path) {
-            Some(Fact { stamp: None, .. }) => "Die Datei gibt es nicht mehr".into(),
+            Some(Fact { stamp: None, .. }) => match one.map_or("", |one| &one.maker[..]) {
+                "" if from.is_empty() => "Die Datei gibt es nicht mehr".into(),
+                "" => format!("Gestartet von {from} · inzwischen gelöscht"),
+                maker => format!("{} · inzwischen gelöscht", started(maker.into())),
+            },
             None | Some(Fact { maker: Maker::Asking, .. }) => "Hersteller wird geprüft …".into(),
             Some(Fact { maker: Maker::Ours, .. }) => "Teil von NyuOS".into(),
-            Some(Fact { maker: Maker::Signed(name), .. }) => if checked { format!("{name}, Unterschrift geprüft") } else { name.clone() },
-            Some(Fact { maker: Maker::Unknown, .. }) => "Hersteller unbekannt".into(),
+            Some(Fact { maker: Maker::Signed(name), .. }) => started(if checked { format!("{name}, Unterschrift geprüft") } else { name.clone() }),
+            Some(Fact { maker: Maker::Unknown, .. }) => started("Hersteller unbekannt".into()),
         }
     }
     pub unsafe fn tile(&self, dc: u64, x: i32, y: i32, path: &str) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFactory`: Hier fängt alles an.
-use crate::{face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, kind, object::{Held, Ref, This}, picture::{Params, Picture, Wish}};
+use crate::{face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, kind, object::{Held, Ref, This}, picture::{Params, Picture, Wish}, sets::*};
 use alloc::vec::Vec;
 use client::Mutex;
 use com::{guid, Guid, INVALID, OK};
@@ -9,6 +9,7 @@ use core::ptr::null_mut;
 const FACTORY: Guid = guid(0xb859_ee5a, 0xd838, 0x4b5b, [0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48]);
 const FACTORY_1: Guid = guid(0x3057_2f99, 0xdac6, 0x41db, [0xa1, 0x6e, 0x04, 0x86, 0x30, 0x7e, 0x60, 0x6a]);
 const FACTORY_2: Guid = guid(0x0439_fc60, 0xca44, 0x4994, [0x8d, 0xee, 0x3a, 0x9a, 0xf7, 0xb7, 0x32, 0xec]);
+const FACTORY_3: Guid = guid(0x9a1b_41c3, 0xd3bb, 0x466a, [0x87, 0xfc, 0xfe, 0x67, 0x55, 0x6a, 0x3b, 0x65]);
 const ALREADY_REGISTERED: u32 = 0x8898_5006;
 const NO_COLOR: u32 = 0x8898_500c;
 /// Mehr Schriften hat keine eigene Sammlung.
@@ -50,11 +51,12 @@ impl Default for Factory {
     }
 }
 // Texte setzen, eigene Listen für den Ersatz fehlender Zeichen und die Brücke zu GDI fehlen noch.
-kind!(Factory, [FACTORY, FACTORY_1, FACTORY_2], 31, [system_collection, own_collection, add_collections, remove_collections, file_reference, own_file, font_face,
+kind!(Factory, [FACTORY, FACTORY_1, FACTORY_2, FACTORY_3], 40, [system_collection, own_collection, add_collections, remove_collections, file_reference, own_file, font_face,
     params, params_of_monitor, own_params, add_files, remove_files, none_9, none_2, none_2, none_7, none_10,
     none_3, none_2, none_5, analysis,
     private_collection, own_params_1,
-    system_fallback, none_2, no_colors, own_params_2, analysis_2]);
+    system_fallback, none_2, no_colors, own_params_2, analysis_2,
+    analysis_2, own_params_2, reference_to_file, reference_to_path, system_set, builder, collection_of_set, system_collection_3, queue]);
 
 /// Für Methoden, die es nicht gibt. Der letzte Wert nähme sonst das fertige Objekt auf. Die Zahl im Namen sind alle Werte samt Objekt, sie muss
 /// stimmen: Sonst landet die Null in einem fremden Wert, in Firefox war das ein fester Text, und der Tab stürzte ab.
@@ -71,7 +73,7 @@ macro_rules! none {
 }
 none! { none_2(a) none_3(a b) none_5(a b c d) none_7(a b c d e f) none_9(a b c d e f g h) none_10(a b c d e f g h i) }
 impl Factory {
-    unsafe fn fonts(&self, renew: bool) -> Ref<Collection> {
+    pub unsafe fn fonts(&self, renew: bool) -> Ref<Collection> {
         if let Some(collection) = self.system.lock().clone().filter(|_| !renew) {
             return collection;
         }
@@ -223,7 +225,7 @@ unsafe extern "system" fn analysis_2(_this: This<Factory>, run: *const Run, matr
     result: *mut *mut ()) -> u32 {
     paint(run, Wish { scale: 1.0, matrix: matrix.as_ref().copied(), mode, gray: smoothing == 1, origin: (x, y) }, result)
 }
-/// Keins der Zeichen hat Farben.
+/// Kein Zeichen besteht aus bunten Umrissen. Bilder gibt es über `IDWriteFontFace4`.
 unsafe extern "system" fn no_colors(_this: This<Factory>, _x: f32, _y: f32, _run: *const Run, _about: *const (), _measuring: u32, _matrix: *const [f32; 6], _palette: u32,
     result: *mut *mut ()) -> u32 {
     if !result.is_null() {

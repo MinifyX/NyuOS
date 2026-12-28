@@ -7,6 +7,7 @@ use core::ptr::{null, null_mut};
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn LoadLibraryA(name: *const u8) -> u64;
+    fn GetFileAttributesA(name: *const u8) -> u32;
     fn GetProcAddress(library: u64, name: *const u8) -> u64;
 }
 #[bridge::import]
@@ -193,4 +194,70 @@ pub unsafe fn run() -> String {
         call!(object, 2; () -> u32;);
     }
     out
+}
+
+/// Die Emojis, die NyuOS mitbringt. Wer die Schrift nicht hat, prüft hier nichts.
+pub unsafe fn emojis() {
+    const FACE_4: Guid = (0x27f2_a904, 0x4eb8, 0x441d, [0x96, 0x78, 0x05, 0x63, 0xf5, 0x3e, 0x3e, 0x2f]);
+    let create = GetProcAddress(LoadLibraryA(c"dwrite.dll".as_ptr().cast()), c"DWriteCreateFactory".as_ptr().cast());
+    let create = core::mem::transmute::<usize, unsafe extern "system" fn(u32, *const Guid, *mut Object) -> u32>(create as usize);
+    let (mut factory, mut fallback, mut fonts) = (null_mut(), null_mut(), null_mut());
+    create(1, &FACTORY_2, &mut factory);
+    call!(factory, 26; (*mut Object) -> u32; &mut fallback);
+    call!(factory, 3; (*mut Object, i32) -> u32; &mut fonts, 0);
+    let (mut at, mut exists) = (0, 0);
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    call!(fonts, 5; (*const u16, *mut u32, *mut i32) -> u32; wide("Noto Color Emoji").as_ptr(), &mut at, &mut exists);
+    // Gibt es die Datei, muss es auch die Familie geben. Sonst überspränge sich die Prüfung von selbst.
+    assert!(exists != 0 || GetFileAttributesA(c"C:\\Windows\\Fonts\\Noto3D.ttf".as_ptr().cast()) == u32::MAX);
+    if exists != 0 {
+        let table = [query as *const () as usize, count as *const () as usize, count as *const () as usize, text as *const () as usize, before as *const () as usize, direction as *const () as usize, language as *const () as usize, digits as *const () as usize];
+        // Text und welche Stücke bunt sind. Ziffern und das Leerzeichen hat die bunte Schrift auch, bekommen darf sie die nur auf Wunsch.
+        for (words, wanted) in [("a✨b", &[(1, false), (1, true), (1, false)][..]), ("12 3", &[(4, false)]), ("5\u{fe0f}\u{20e3}5", &[(3, true), (1, false)]), ("👩🏽‍💻❤\u{fe0f}", &[(9, true)]),
+            ("🇩🇪", &[(4, true)]), ("🏴\u{e0067}\u{e0062}\u{e007f} x", &[(8, true), (2, false)])] {
+            let units: Vec<u16> = words.encode_utf16().collect();
+            let mut source = Source { table: table.as_ptr(), text: units.as_ptr(), length: units.len() as u32, step: 99 };
+            let mut from = 0;
+            for &(length, colored) in wanted {
+                let (mut mapped, mut font, mut scale) = (0u32, null_mut(), 0.0f32);
+                call!(fallback, 3; (*mut Source, u32, u32, Object, *const u16, u32, u32, u32, *mut u32, *mut Object, *mut f32) -> u32;
+                    &mut source, from, units.len() as u32 - from, null_mut(), wide("Arial").as_ptr(), 400, 0, 5, &mut mapped, &mut font, &mut scale);
+                assert!((mapped, call!(font, 18; () -> i32;) != 0) == (length, colored), "{words} ab {from}: {mapped}");
+                call!(font, 2; () -> u32;);
+                from += mapped;
+            }
+        }
+        let (mut family, mut font, mut face, mut newer) = (null_mut(), null_mut(), null_mut(), null_mut());
+        call!(fonts, 4; (u32, *mut Object) -> u32; at, &mut family);
+        call!(family, 7; (u32, u32, u32, *mut Object) -> u32; 400, 5, 0, &mut font);
+        call!(font, 13; (*mut Object) -> u32; &mut face);
+        assert!(call!(face, 0; (*const Guid, *mut Object) -> u32; &FACE_4, &mut newer) == 0 && call!(newer, 30; () -> i32;) == 1);
+        // Jede Größe bekommt das kleinste Bild, das reicht. Ziffern haben allein keins.
+        let mut glyphs = [0u16; 2];
+        call!(newer, 11; (*const u32, u32, *mut u16) -> u32; ['✨'.into(), '1'.into()].as_ptr(), 2, glyphs.as_mut_ptr());
+        for (size, own, side) in [(10, 34, 40), (34, 34, 40), (35, 55, 64), (200, 55, 64)] {
+            // Zeiger, Länge, Nummer, Schriftgröße, Breite, Höhe, dann vier Punkte
+            #[repr(C)]
+            #[derive(Default)]
+            struct Image(usize, [u32; 5], [[i32; 2]; 4]);
+            let (mut image, mut context) = (Image::default(), 0usize);
+            let status = call!(newer, 51; (u16, u32, u32, *mut Image, *mut usize) -> u32; glyphs[0], size, 16, &mut image, &mut context);
+            let [length, _, size_there, width, height] = image.1;
+            assert!(status == 0 && (size_there, width, height) == (own, side, side) && length > 500 && (image.0 as *const [u8; 4]).read() == *b"\x89PNG", "Bild für {size}");
+            // Es steht auf der Zeile, ein Stück darunter wie das g.
+            assert!(image.2[0][0] == 0 && (side as i32 * 2 / 3..side as i32).contains(&image.2[0][1]), "Lage {:?}", image.2[0]);
+            call!(newer, 52; (usize) -> (); context);
+        }
+        for (glyph, first, last, wanted) in [(0, 0, u32::MAX, 16), (0, 34, 34, 16), (0, 60, 99, 0), (1, 0, u32::MAX, 0)] {
+            let mut formats = 77;
+            let status = call!(newer, 49; (u16, u32, u32, *mut u32) -> u32; glyphs[glyph], first, last, &mut formats);
+            assert!((status, formats) == (0, wanted), "Bilder {glyph} {first}: {status:x} {formats}");
+        }
+        for object in [newer, face, font, family] {
+            call!(object, 2; () -> u32;);
+        }
+    }
+    for object in [fonts, fallback, factory] {
+        call!(object, 2; () -> u32;);
+    }
 }

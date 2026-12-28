@@ -985,6 +985,14 @@ impl Call<'_> {
                 })?;
                 DONE
             }
+            NyuLastWords => {
+                let [text, length, place] = self.arguments()?;
+                let mut words = [0; 300];
+                let words = &mut words[..length.min(300) as usize];
+                user::read_bytes(text, words)?;
+                self.process().say_last(&String::from_utf8_lossy(words), place);
+                DONE
+            }
             NyuChangeLayout => {
                 self.may_change(NO_PARAMETERS)?;
                 let [action, board, layout] = self.arguments()?;
@@ -2729,6 +2737,22 @@ impl Call<'_> {
                 return Err(Status::ACCESS_DENIED);
             }
             return self.create_shared(target, access, attributes, Object::Section(Section::of_image(file.for_section(false, true)?)));
+        }
+        if kind == SEC_IMAGE_NO_EXECUTE {
+            if size != 0 || file == 0 {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            if protection != PAGE_READONLY {
+                return Err(Status::INVALID_PAGE_PROTECTION);
+            }
+            check_memory()?;
+            let file = self.get_file(file, FILE_READ_DATA)?;
+            if file.is_directory() {
+                return Err(Status::INVALID_FILE_FOR_SECTION);
+            }
+            let (size, pieces) = pe::pieces(&*file)?;
+            let section = Section::laid_out(file.for_section(false, false)?, size, pieces)?;
+            return self.create_shared(target, access, attributes, Object::Section(section));
         }
         // Ausführbar wird nur, was als Bibliothek geladen ist.
         let writable = match protection {

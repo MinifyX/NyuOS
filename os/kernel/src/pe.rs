@@ -4,7 +4,7 @@
 //!
 //! Der Dateiinhalt gilt als feindlich: Jeder Wert daraus wird geprüft, bevor er benutzt
 //! wird. Beschreibbarer und zugleich ausführbarer Code wird abgelehnt.
-use crate::{fat, memory::{image::{Block, Lazy, Part}, kept, paging::Rights, pointer, section::Section, space::Space, PAGE}};
+use crate::{fat, memory::{image::{Block, Lazy, Part}, kept, paging::Rights, pointer, section::{Piece, Section}, space::Space, PAGE}};
 use alloc::{boxed::Box, sync::Arc, vec::Vec};
 use nt::Status;
 
@@ -124,6 +124,29 @@ fn u32_at(file: &[u8], offset: usize) -> Result<u32, Status> {
 }
 fn u64_at(file: &[u8], offset: usize) -> Result<u64, Status> {
     bytes(file, offset).map(u64::from_le_bytes)
+}
+
+/// Wie viel Platz eine Programmdatei im Speicher braucht und welches Stück wohin gehört, zum Ansehen
+pub fn pieces(source: &dyn Source) -> Result<(u64, Vec<Piece>), Status> {
+    let file = &head(source)?;
+    let header = u32_at(file, 0x3c)? as usize;
+    if bytes(file, 0)? != *b"MZ" || bytes(file, header)? != *b"PE\0\0" {
+        return Err(BAD);
+    }
+    let (count, optional) = (usize::from(u16_at(file, header + 6)?), header + 24);
+    let (sections, size) = (optional + usize::from(u16_at(file, header + 20)?), u64::from(u32_at(file, optional + 56)?));
+    if size == 0 || size > MAX_SIZE || count > MAX_SECTIONS {
+        return Err(BAD);
+    }
+    let number = |at| u32_at(file, at).map(u64::from);
+    let mut pieces = alloc::vec![Piece { to: 0, from: 0, length: number(optional + 60)? }];
+    for at in (0..count).map(|i| sections + 40 * i) {
+        let (wanted, stored) = (number(at + 8)?, number(at + 16)?);
+        pieces.push(Piece { to: number(at + 12)?, from: number(at + 20)?, length: if wanted == 0 { stored } else { stored.min(wanted) } });
+    }
+    pieces.retain(|piece| piece.length != 0);
+    let fits = |piece: &Piece| piece.to + piece.length <= size && piece.from + piece.length <= source.size();
+    if pieces.iter().all(fits) { Ok((size, pieces)) } else { Err(BAD) }
 }
 
 /// Gehört das Programm an eine Eingabezeile? Der Rest der Datei ist hier noch ungeprüft.

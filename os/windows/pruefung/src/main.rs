@@ -417,6 +417,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&joined::run(), include_str!("joined.txt"));
             same(&outlet::run(), include_str!("outlet.txt"));
             same(&swaps::run(), include_str!("swaps.txt"));
+            swaps::emojis();
             same(&cycles::run(), include_str!("cycles.txt"));
             same(&images::run(), include_str!("images.txt"));
             same(&owned::run(), include_str!("owned.txt"));

@@ -12,6 +12,7 @@ mod file;
 mod fonts;
 mod object;
 mod picture;
+mod sets;
 
 use com::{Guid, INVALID, NULL_POINTER};
 use object::Ref;

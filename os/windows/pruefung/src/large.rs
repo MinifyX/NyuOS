@@ -46,6 +46,7 @@ unsafe extern "system" fn reader(base: u64) -> u32 {
 }
 
 pub unsafe fn run() {
+    laid_out();
     let file = CreateFileA(NAME, 0xc000_0000, 3, 0, 2, 0, 0);
     assert!(file != u64::MAX);
     let mut at = 0;
@@ -116,6 +117,39 @@ pub unsafe fn run() {
     assert!(SetFilePointerEx(file, 5000, core::ptr::null_mut(), 0) == 1 && SetEndOfFile(file) == 1);
     assert!(blocks.iter().all(|&block| VirtualFree(block, 0, 0x8000) == 1));
     assert!(CloseHandle(file) == 1 && DeleteFileA(NAME) == 1);
+}
+
+/// Eine Bibliothek zum Ansehen: Alles liegt, wo es geladen läge, und Speicher kostet nur, was jemand ansieht. Chrome holt so in jedem
+/// Prozess seine 300 MB große Bibliothek.
+unsafe fn laid_out() {
+    let file = CreateFileA(c"C:\\Windows\\System32\\comctl32.dll".as_ptr().cast(), 0x8000_0000, 1, 0, 3, 0, 0);
+    let mut data = vec![0u8; 8 << 20];
+    let length = read_at(file, 0, data.as_mut_ptr(), data.len() as u32);
+    data.truncate(length as usize);
+    let number = |at: usize, count: usize| data[at..at + count].iter().rev().fold(0, |sum, &byte| sum << 8 | usize::from(byte));
+    for kind in [0x100_0002, 0x1100_0002] {
+        let before = free();
+        let mapping = CreateFileMappingW(file, 0, kind, 0, 0, null());
+        let base = MapViewOfFile(mapping, 4, 0, 0, 0);
+        assert!(mapping != 0 && base != 0 && before.saturating_sub(free()) < MIB / 2);
+        let header = number(0x3c, 4);
+        let (sections, size) = (header + 24 + number(header + 20, 2), number(header + 80, 4));
+        let mut wanted = vec![0u8; size.next_multiple_of(4096)];
+        let head = number(header + 84, 4);
+        wanted[..head].copy_from_slice(&data[..head]);
+        for at in (0..number(header + 6, 2)).map(|i| sections + 40 * i) {
+            let [virtual_size, to, stored, from] = [8, 12, 16, 20].map(|field| number(at + field, 4));
+            let length = stored.min(virtual_size);
+            wanted[to..to + length].copy_from_slice(&data[from..from + length]);
+        }
+        assert!(core::slice::from_raw_parts(base as *const u8, wanted.len()) == wanted);
+        assert!(MapViewOfFile(mapping, 2, 0, 0, 0) == 0 && GetLastError() == 5);
+        assert!(UnmapViewOfFile(base) == 1 && CloseHandle(mapping) == 1);
+    }
+    CloseHandle(file);
+    let file = CreateFileA(c"C:\\Windows\\Fonts\\UwUSans-Regular.ttf".as_ptr().cast(), 0x8000_0000, 1, 0, 3, 0, 0);
+    assert!(CreateFileMappingW(file, 0, 0x100_0002, 0, 0, null()) == 0 && GetLastError() == 193);
+    CloseHandle(file);
 }
 
 /// Ein Teil der Datei liegt auf einem kaputten Sektor. Der Rest bleibt lesbar, dort gibt es eine Ausnahme.

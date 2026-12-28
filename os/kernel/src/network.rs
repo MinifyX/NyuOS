@@ -2,7 +2,7 @@
 //! Netzwerk der Programme. Pakete und Regeln macht die Kiste `netz`, hier kommen Karte, Uhr und wartende Programme dazu.
 //!
 //! Erst steht die Firewall, dann geht die Karte an. Ohne Karte können Programme trotzdem untereinander reden.
-use crate::{adapter, clock, devices, firewall, intel::Intel, println, process::Process, random, scheduler::{self, Event, Mutex, INTERACTIVE},
+use crate::{adapter, clock, desktop, devices, firewall, intel::Intel, println, process::Process, random, scheduler::{self, Event, Mutex, INTERACTIVE},
     memory::frames, time::{self, MILLISECOND}, virtio};
 use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -28,6 +28,8 @@ pub trait Card: Send {
     /// Kennung wie im Geräte-Manager
     fn key(&self) -> u64;
     fn mac(&self) -> Mac;
+    /// Steckt ein Kabel, und ist am anderen Ende jemand?
+    fn cable(&mut self) -> bool;
     /// Der Interrupt ist angekommen, danach wird nachgesehen.
     fn acknowledge(&mut self) {}
     fn receive(&mut self, into: &mut [u8; FRAME]) -> Option<usize>;
@@ -59,6 +61,13 @@ struct Net {
     since: Option<(u32, u64)>,
     /// Ist die Karte eingeschaltet, siehe `devices`?
     power: bool,
+    /// Will der Benutzer ins Netz? Getrennt wird es, ohne das Kabel zu ziehen.
+    wanted: bool,
+    /// Steckt ein Kabel? Einmal nachzusehen reicht dafür nicht, beim Aushandeln fällt die Leitung kurz aus.
+    cable: bool,
+    doubt: bool,
+    /// Seit wann eine Leitung da ist
+    line_since: u64,
     requests: requests::Requests,
 }
 #[derive(Default)]
@@ -90,16 +99,18 @@ pub fn interrupt() {
 
 pub fn init() {
     firewall::init();
-    let card = find_card();
+    let mut card = find_card();
     println!("Netzwerkkarte: {}", card.as_ref().map_or(String::from("nicht gefunden"), |card| alloc::format!("bereit, {}", card.name())));
     let mac = card.as_ref().map_or([2, 0, 0, 0, 0, 1], |card| card.mac());
     let power = card.as_ref().is_none_or(|card| !devices::is_off(card.key()));
-    let mut stack = Stack::new(mac, || random::next() as u32, card.is_some() && power);
+    let (wanted, cable) = (card.is_some() && power, card.as_mut().is_some_and(|card| card.cable()));
+    let mut stack = Stack::new(mac, || random::next() as u32, wanted && cable);
     if let Some(first) = adapter::init() {
         let _ = stack.set_manual(Some(first), false, now()); // Schon beim Lesen geprüft
     }
+    let has_card = card.is_some();
     stack.plenty = || frames::user_pages() > SPARE_PAGES;
-    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power,
+    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(),
         requests: requests::Requests::default() });
     let started = scheduler::spawn("Netzwerk", INTERACTIVE, || {
         let mut rounds = 0;
@@ -121,12 +132,128 @@ pub fn init() {
     if started.is_none() || !requests::init() {
         *NET.lock() = None;
     }
+    if has_card {
+        scheduler::spawn("Internet", scheduler::NORMAL, watch);
+    }
 }
 fn with<T>(work: impl FnOnce(&mut Net) -> T) -> Result<T, Status> {
     NET.lock().as_mut().map(work).ok_or(Status::NETWORK_UNREACHABLE)
 }
 
+/// Wie es dem Netz geht
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Health {
+    #[default]
+    NoCard,
+    /// Die Karte ist ausgeschaltet.
+    PowerOff,
+    /// Der Benutzer hat getrennt.
+    LineOff,
+    NoCable,
+    /// Eine Adresse fehlt noch.
+    Connecting,
+    /// Es kam auch nach einer Weile keine.
+    NoAddress,
+    /// Verbunden. Ob dahinter das Internet liegt, ist noch nicht belegt.
+    Connected,
+    Online,
+    /// Verbunden, aber das Internet antwortet nicht.
+    Offline,
+}
+static HEALTH: Mutex<Health> = Mutex::new(Health::NoCard);
+pub fn health() -> Health {
+    *HEALTH.lock()
+}
+/// So lange darf es dauern, bis eine Adresse da ist.
+const ADDRESS_TIME: u64 = 20_000;
+/// So lange nach dem Verbinden kommt von selbst etwas, meist der Zeitabgleich.
+const OWN_TIME: u64 = 8000;
+/// Ohne Nachfrage gilt das Internet erst nach so langer Stille als weg.
+const SILENCE: u64 = 20_000;
+/// So oft wird nachgefragt, solange es nicht antwortet: erst nach 15 Sekunden, dann seltener.
+const PAUSES: (u64, u64) = (15_000, 60_000);
+
+/// Sieht nach, ob ein Kabel steckt und das Internet antwortet. Pakete schickt er nur im Zweifel, und nur an die Zeitserver, die ohnehin gefragt werden.
+fn watch() {
+    let (mut due, mut pause, mut online) = (0, PAUSES.0, None);
+    loop {
+        let Ok((health, answers, since)) = with(|net| {
+            net.feel_cable();
+            let now = now();
+            let answers = net.stack.outside;
+            (net.condition(now), answers, net.since.map_or(net.line_since, |since| since.1 / MILLISECOND))
+        }) else { return };
+        let mut health = health;
+        if health == Health::Connected {
+            let now = now();
+            match answers.answers(now) {
+                Some(true) => (online, pause) = (Some(true), PAUSES.0),
+                None if now < since + OWN_TIME => online = None,
+                _ if now < due => {}
+                _ => {
+                    let asked = clock::knock();
+                    let after = with(|net| net.stack.outside).unwrap_or_default();
+                    if after.heard.is_some_and(|heard| heard >= now) {
+                        (online, due) = (Some(true), self::now() + PAUSES.1);
+                    } else if asked {
+                        (online, due) = (Some(false), self::now() + pause);
+                        pause = (2 * pause).min(PAUSES.1);
+                    } else if after.waiting.is_some_and(|waiting| now >= waiting + SILENCE) {
+                        online = Some(false);
+                    }
+                }
+            }
+            health = match online { Some(true) => Health::Online, Some(false) => Health::Offline, None => Health::Connected };
+        } else {
+            (due, pause, online) = (0, PAUSES.0, None);
+        }
+        let before = core::mem::replace(&mut *HEALTH.lock(), health);
+        if before != health {
+            if (before, health) == (Health::Offline, Health::Online) {
+                clock::reachable();
+            }
+            desktop::control::network_changed();
+        }
+        let short = matches!(health, Health::NoCable | Health::Connecting) || with(|net| net.doubt).unwrap_or(false);
+        LOOK.wait(time::now() + if short { 500 } else { 2000 } * MILLISECOND);
+    }
+}
+static LOOK: Event = Event::new(false);
+
 impl Net {
+    fn feel_cable(&mut self) {
+        let Some(card) = &mut self.card else { return };
+        let there = card.cable();
+        // Weg ist es erst beim zweiten Mal, da ist es sofort.
+        if there == self.cable || !there && !core::mem::replace(&mut self.doubt, true) {
+            self.doubt &= !there;
+            return;
+        }
+        (self.cable, self.doubt) = (there, false);
+        self.settle();
+    }
+    /// Verbindet oder trennt den Stapel, je nachdem, was gerade gilt.
+    fn settle(&mut self) {
+        let line = self.wanted && self.cable;
+        if line != self.stack.has_line() {
+            self.line_since = now();
+            self.stack.set_line(line, now());
+            self.push();
+        }
+    }
+    /// Alles, was sich ohne das Internet sagen lässt
+    fn condition(&self, now: u64) -> Health {
+        let address = self.stack.config.is_some() || !self.stack.config6().addresses.is_empty();
+        match () {
+            _ if self.card.is_none() => Health::NoCard,
+            _ if !self.power => Health::PowerOff,
+            _ if !self.wanted => Health::LineOff,
+            _ if !self.cable => Health::NoCable,
+            _ if address => Health::Connected,
+            _ if now < self.line_since + ADDRESS_TIME => Health::Connecting,
+            _ => Health::NoAddress,
+        }
+    }
     /// Alles Fällige in beide Richtungen
     fn work(&mut self) -> u64 {
         let mut more = false;
@@ -567,9 +694,10 @@ pub fn set_line(on: bool) -> Result<(), Status> {
             return Err(Status::INVALID_DEVICE_STATE);
         }
         if net.card.is_some() {
-            net.stack.set_line(on, now());
-            net.push();
+            net.wanted = on;
+            net.settle();
         }
+        LOOK.signal();
         Ok(())
     })?
 }
@@ -679,7 +807,7 @@ pub fn info() -> NetworkInfo {
         }
         NetworkInfo { card: net.card.is_some().into(), ip: config.ip, mask: config.mask, gateway: config.gateway, names: config.names,
             refused: net.stack.refused, mac, link: six.link.to_be_bytes(), addresses, gateway6: six.gateway.to_be_bytes(),
-            names6: six.names.map(u128::to_be_bytes), line: net.stack.has_line().into(), kind: kind.into(), name,
+            names6: six.names.map(u128::to_be_bytes), line: net.wanted.into(), kind: kind.into(), name,
             own: net.stack.manual().map_or(0, |manual| if manual.here { ADDRESS_HERE } else { ADDRESS_ALL }),
             trial: net.stack.trial(now()).unwrap_or(0) as u32,
             since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip }

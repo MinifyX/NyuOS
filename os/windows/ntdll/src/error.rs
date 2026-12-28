@@ -5,12 +5,16 @@ use crate::{error_ranges::RANGES, *};
 /// Merkt sich den Status auch, wie Windows. `RtlGetLastNtStatus` liefert ihn dann.
 #[bridge::export]
 pub extern "system" fn RtlNtStatusToDosError(status: Status) -> u32 {
-    unsafe { base::thread_field::<Status>(LAST_STATUS).write(status) };
+    remember(status);
     translate(status)
 }
 #[bridge::export]
 pub extern "system" fn RtlGetLastNtStatus() -> Status {
     unsafe { base::thread_field::<Status>(LAST_STATUS).read() }
+}
+/// Für Funktionen, die nur melden, dass es nicht ging
+pub fn remember(status: Status) {
+    unsafe { base::thread_field::<Status>(LAST_STATUS).write(status) };
 }
 /// Platz im TEB für den letzten Status
 #[cfg(target_pointer_width = "64")]

@@ -130,6 +130,18 @@ pub unsafe extern "system" fn ImageList_Add(list: u64, bitmap: u64, mask: u64) -
     let mask = read(mask).filter(|mask| (mask.width, mask.height) == (strip.width, strip.height));
     add(list, strip, |i, _| mask.as_ref().is_none_or(|mask| mask.pixels[i] & 0xff_ffff == 0))
 }
+#[bridge::export]
+pub unsafe extern "system" fn ImageList_Replace(list: u64, index: i32, bitmap: u64, mask: u64) -> i32 {
+    // Erst anhängen, dann an die richtige Stelle tauschen. Mehr als das erste Bild im Streifen zählt nicht.
+    let before = with(list, |list| list.images.len()).unwrap_or(0);
+    let at = usize::try_from(index).ok().filter(|&at| at < before);
+    let (Some(at), true) = (at, at.is_some() && ImageList_Add(list, bitmap, mask) >= 0) else { return 0 };
+    with(list, |list| {
+        list.images.swap(at, before);
+        list.images.truncate(before);
+        1
+    }).unwrap_or(0)
+}
 /// Verkleinert oder vergrößert auf die Größe der Liste. Verkleinert wird gemittelt, sonst fehlen dünnen Linien Punkte.
 fn scaled(from: &Pixels, (width, height): (i32, i32)) -> Vec<u32> {
     if width == height && (from.width > width || from.height > height) {

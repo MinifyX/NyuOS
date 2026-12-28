@@ -25,7 +25,8 @@ impl Default for Params {
         Params { gamma: 1.8, contrast: 0.5, gray_contrast: 1.0, level: 1.0, geometry: 1, mode: 0, fit: 0 }
     }
 }
-kind!(Params, [PARAMS, PARAMS_1, PARAMS_2], 10, [params_gamma, params_contrast, params_level, params_geometry, params_mode, params_gray, params_fit]);
+const PARAMS_3: Guid = guid(0xb792_4baa, 0x391b, 0x412a, [0x8c, 0x5c, 0xe4, 0x4c, 0xc2, 0xd8, 0x67, 0xdc]);
+kind!(Params, [PARAMS, PARAMS_1, PARAMS_2, PARAMS_3], 11, [params_gamma, params_contrast, params_level, params_geometry, params_mode, params_gray, params_fit, params_mode]);
 unsafe extern "system" fn params_gamma(this: This<Params>) -> f32 {
     (*this).inner.gamma
 }

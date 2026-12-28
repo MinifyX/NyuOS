@@ -742,6 +742,11 @@ impl Process {
         let path = path.map_or_else(|| self.name.to_string(), |path| String::from_utf16_lossy(&path));
         format!("{}+0x{:x}", path.rsplit(['\\', '/']).next().unwrap_or(&path), rip - start)
     }
+    /// Die erste Meldung zählt, was danach kommt, ist nur die Folge. `place` liegt irgendwo in der Bibliothek, die sie schreibt.
+    pub fn say_last(&self, words: &str, place: u64) {
+        let words = format!("{}: {words}", self.name_place(place));
+        self.fault.lock().get_or_insert_with(|| (desktop::notice::plain(&words), None));
+    }
     /// Wer ein Programm anklickt und nichts sieht, soll wenigstens erfahren, dass es schon wieder zu Ende ist.
     fn tell_unseen(&self) {
         const SOON: u64 = 100_000_000; // 10 s

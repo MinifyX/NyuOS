@@ -10,6 +10,9 @@ SANS = ("Arial", "Helvetica", "Segoe UI", "Tahoma", "Verdana", "Calibri", "Micro
 CONSOLE = ("Consolas", "Courier New", "Courier", "Lucida Console")
 # Daraus holen Programme die Zeichen für ihre Fensterknöpfe.
 SIGNS = ("Segoe Fluent Icons", "Segoe MDL2 Assets")
+EMOJIS = ("Segoe UI Emoji",)
+# Hier stehen die Namen ohne die zusätzlichen. Unsere Bibliotheken nehmen dann diese, siehe `Font::plain_names` in `truetype`.
+PLAIN_NAMES = b"NyuN"
 WINDOWS, UNICODE, OWN_LANGUAGE = 3, 1, 0x200
 
 
@@ -32,18 +35,21 @@ def name_table(table, names):
     return struct.pack(">3H", 0, len(entries), 6 + 12 * len(entries)) + b"".join(struct.pack(">6H", *entry) for entry in entries) + texts
 
 
-def with_names(font, names):
+def with_names(font, names, secret=False):
     kind, count = struct.unpack_from(">4sH", font)
     parts = [struct.unpack_from(">4s3I", font, 12 + 16 * at) for at in range(count)]
     tables = {tag: font[offset:offset + length] for tag, _, offset, length in parts}
+    if secret:
+        tables[PLAIN_NAMES] = tables[b"name"]
     tables[b"name"] = name_table(tables[b"name"], names)
     tables[b"head"] = tables[b"head"][:8] + bytes(4) + tables[b"head"][12:]
-    listing, data, offset = b"", b"", 12 + 16 * count
+    listing, data, offset = b"", b"", 12 + 16 * len(tables)
+    start = font[:4] + struct.pack(">H", len(tables)) + font[6:12]
     for tag in sorted(tables):
         table = tables[tag]
         listing += struct.pack(">4s3I", tag, checksum(table), offset + len(data), len(table))
         data += table + bytes(-len(table) % 4)
-    result = bytearray(font[:12] + listing + data)
+    result = bytearray(start + listing + data)
     head = result.index(b"head", 12)
     at = struct.unpack_from(">I", result, head + 8)[0] + 8
     struct.pack_into(">I", result, at, (0xb1b0afba - checksum(bytes(result))) & 0xffffffff)
@@ -55,4 +61,7 @@ def shipped(file):
     data = file.read_bytes()
     if file.suffix != ".ttf":
         return data
+    # Chrome sucht Emojis nur unter dem Namen von Windows. Firefox kann ihre Bilder nicht zeichnen und nähme sie dann statt seiner eigenen.
+    if file.stem == "Noto3D":
+        return with_names(data, EMOJIS, secret=True)
     return with_names(data, {"UwUConsole": CONSOLE, "UwUZeichen": SIGNS}.get(file.stem.split("-")[0], SANS))

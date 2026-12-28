@@ -14,6 +14,7 @@ refuse! {
     // cfgmgr32, setupapi, hid
     NOT_SUPPORTED => u32 = 0x20 => CM_Get_Device_IDW(4) CM_Get_Device_Interface_List_SizeW(4) CM_Get_Device_Interface_ListW(5) CM_Register_Notification(4)
         CM_Get_DevNode_PropertyW(6) CM_Get_Parent(3) CM_Locate_DevNodeW(3)
+        CM_Get_Child(3) CM_Get_Sibling(3) CM_Get_DevNode_Status(4) CM_Get_DevNode_Registry_PropertyW(6) CM_Get_Device_ID_ListW(4) CM_Get_Device_ID_List_SizeW(3) CM_Open_DevNode_Key(6)
         CM_Unregister_Notification(1);
     NOT_SUPPORTED => u64 = NO_HANDLE => SetupDiGetClassDevsW(4) SetupDiCreateDeviceInfoList(2) SetupDiOpenDevRegKey(6);
     NOT_SUPPORTED => i32 = 0 => SetupDiDestroyDeviceInfoList(1) SetupDiOpenDeviceInfoW(5) SetupDiOpenDeviceInterfaceW(4) SetupDiEnumDeviceInfo(3) SetupDiEnumDeviceInterfaces(5) SetupDiGetDeviceInterfaceDetailW(6)
@@ -48,12 +49,16 @@ refuse! {
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
         NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
     // rasapi32: Einwahl und VPN
-    NOT_SUPPORTED => u32 = NOT_SUPPORTED => RasDeleteEntryW(2) RasEnumConnectionsW(3) RasGetConnectStatusW(2) RasGetErrorStringW(3) RasHangUpW(1) RasValidateEntryNameW(2);
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => RasDeleteEntryW(2) RasEnumConnectionsW(3) RasGetConnectStatusW(2) RasGetErrorStringW(3) RasHangUpW(1) RasValidateEntryNameW(2)
+        RasConnectionNotificationW(3) RasDialW(6) RasGetCredentialsW(3) RasSetCredentialsW(4) RasSetEntryPropertiesW(6);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => NetGetAadJoinInformation(2);
     0 => () = () => DsRoleFreeMemory(1) NetFreeAadJoinInformation(1);
     0 => u32 = 0 => NetApiBufferFree(1) DnsFree(2);
+    // webservices: XML und SOAP. Vivaldi braucht die Namen nur, um zu starten.
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WsCreateError(3) WsCreateReader(4) WsGetErrorProperty(4) WsGetErrorString(3) WsGetReaderNode(3) WsReadNode(2) WsSetInput(6);
+    0 => () = () => WsFreeError(1);
     // credui
-    NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9);
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9) CredUIPromptForCredentialsW(10);
     // dbghelp: Namen zu Adressen
     NOT_SUPPORTED => i32 = 0 => SymInitializeW(3) SymFromAddr(5) SymGetLineFromAddr64(5) SymGetModuleInfo64(4) EnumerateLoadedModules64(3) SymCleanup(1) MiniDumpWriteDump(7)
         SymInitialize(3) SymGetSearchPathW(3) SymSetSearchPathW(2);

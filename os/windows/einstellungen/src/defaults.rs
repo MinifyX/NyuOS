@@ -160,11 +160,14 @@ unsafe fn entries(task: &Task, now: &Option<(String, Vec<u16>)>) -> Vec<Entry> {
     };
     let own = task.schemes.iter().map(|name| assoc::registered(Target::Scheme(&units(name))))
         .chain(task.endings.iter().filter(|_| task.schemes.is_empty()).map(|name| assoc::registered(Target::File(&units(name)))));
-    for one in own.flatten() {
+    // Browser melden sich auch für Bilder, Filme und Texte an. Wer dafür einen will, nimmt ihn unter „Anderes Programm“.
+    let browsers = if task.schemes.is_empty() { assoc::registered(Target::Scheme(&units("https"))) } else { Vec::new() };
+    let fits_here = |one: &Application| !task.schemes.is_empty() || brand(&one.program).is_none() && !browsers.iter().any(|browser| assoc::same(&browser.program, &one.program));
+    for one in own.flatten().filter(fits_here) {
         add(text(&one.name), one.program);
     }
     if task.schemes.is_empty() {
-        for one in assoc::applications() {
+        for one in assoc::applications().into_iter().filter(fits_here) {
             if task.endings.iter().any(|ending| assoc::fits(&one.class, &units(ending))) {
                 add(text(&one.name), one.program);
             }
