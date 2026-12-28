@@ -193,7 +193,8 @@ fn find_own(parent: u64, after: u64, class: &Option<Name>, title: &Option<Vec<u1
     let own = desk(thread());
     let all: Vec<u64> = match parent {
         0 | window::MESSAGE_ONLY => state.windows.iter()
-            .filter(|(_, window)| !window.is_child() && (window.kernel == 0) == (parent != 0) && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
+            // Eines nur für Nachrichten zählt wie ein Kindfenster, hat aber niemanden über sich.
+            .filter(|(_, window)| (if parent == 0 { !window.is_child() } else { window.is_child() && window.parent == 0 }) && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
         _ => state.windows.get(&parent).map(|window| window.children.clone()).unwrap_or_default(),
     };
     let start = all.iter().position(|&other| other == after).map_or(0, |at| at + 1);
