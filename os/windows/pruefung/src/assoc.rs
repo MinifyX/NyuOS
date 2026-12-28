@@ -188,10 +188,12 @@ unsafe fn choice() {
     let all = assoc::registered(Target::Scheme(&scheme));
     assert!(all.len() == 1 && all[0].class == class && all[0].name == units("Wahlprüfling") && all[0].program == units(PROGRAM));
     assert!(assoc::registered(Target::File(&units(".nyuwahl"))).is_empty(), "Ein gelöschtes Programm steht nicht zur Wahl");
-    // Angemeldet heißt noch nicht gewählt.
+    // Angemeldet heißt noch nicht gewählt. Browser fragen so, ob sie der Standard sind.
+    asked("nyutest", 0);
     assert!(open("", "nyutest:a\" -b", "", "") == Ok(43));
     assert!(assoc::choose_scheme(&scheme, &class) && open("", "nyutest:a", "", "") == Ok(46));
     assert!(assoc::current(Target::Scheme(&scheme)).is_some_and(|one| one.class == class));
+    asked("Nyu.Wahl", 1);
     // Ist das gewählte weg, gilt wieder das übliche.
     assert!(assoc::choose_scheme(&scheme, &gone) && open("", "nyutest:a\" -b", "", "") == Ok(43));
     assert!(!assoc::choose_scheme(&units(r"nyu\test"), &class) && !assoc::choose_scheme(&[], &class));
@@ -265,4 +267,37 @@ pub unsafe fn remove() {
         assert!(RegDeleteTreeW(USER, wide(path).as_ptr()) == 0);
     }
     assert!(RegDeleteKeyValueW(USER, wide(r"Software\RegisteredApplications").as_ptr(), wide("NyuPruefung").as_ptr()) == 0);
+}
+/// `IApplicationAssociationRegistration`: die gewählte Klasse, und ob es die des Programms ist
+unsafe fn asked(class: &str, is_own: i32) {
+    #[bridge::import]
+    #[link(name = "ole32", kind = "raw-dylib")]
+    extern "system" {
+        fn CoInitialize(reserved: u64) -> u32;
+        fn CoUninitialize();
+        fn CoCreateInstance(class: *const u8, outer: u64, context: u32, interface: *const u8, result: *mut u64) -> u32;
+        fn CoTaskMemFree(block: *mut u16);
+    }
+    let kind = ::com::guid(0x4e53_0b0a, 0xe611, 0x4c77, [0xa3, 0xac, 0x90, 0x31, 0xd0, 0x22, 0x28, 0x1b]);
+    let of = ::com::guid(0x5912_09c7, 0x767b, 0x42b2, [0x9f, 0xba, 0x44, 0xee, 0x46, 0x15, 0xf2, 0xc7]);
+    CoInitialize(0);
+    let mut object = 0u64;
+    assert!(CoCreateInstance(of.as_ptr(), 0, 1, kind.as_ptr(), &mut object) == 0, "Standardprogramme abfragen");
+    let (scheme, own) = (wide("nyutest"), wide("NyuPruefung"));
+    let mut text: *mut u16 = core::ptr::null_mut();
+    let current = ::com::address(object, 3);
+    assert!(bridge::call!(current; unsafe extern "system" fn(u64, *const u16, u32, u32, *mut *mut u16) -> u32; object, scheme.as_ptr(), 1, 1, &mut text) == 0);
+    assert_eq!(String::from_utf16_lossy(base::text::slice(text)), class);
+    CoTaskMemFree(text);
+    let ask = ::com::address(object, 4);
+    for (name, answer, wanted) in [(&own, 0, is_own), (&wide("gibt es nicht"), 0x8007_0002, 0)] {
+        let mut found = 7;
+        assert!(bridge::call!(ask; unsafe extern "system" fn(u64, *const u16, u32, u32, *const u16, *mut i32) -> u32; object, scheme.as_ptr(), 1, 1, name.as_ptr(), &mut found) == answer);
+        assert_eq!(found, wanted);
+    }
+    // Setzen darf es nur der Benutzer.
+    let set = ::com::address(object, 7);
+    assert!(bridge::call!(set; unsafe extern "system" fn(u64, *const u16) -> u32; object, own.as_ptr()) == 0x8007_0005);
+    ::com::release(object);
+    CoUninitialize();
 }

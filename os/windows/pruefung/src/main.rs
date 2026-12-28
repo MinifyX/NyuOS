@@ -254,6 +254,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if let Some(what) = mode.strip_prefix("briefe-helfer ") {
         return letters::helper(what);
     }
+    if let Some(window) = mode.strip_prefix("briefe-verborgen ") {
+        return letters::seek(window);
+    }
     if let Some(window) = mode.strip_prefix("briefe-fremd ") {
         return letters::stranger(window);
     }

@@ -401,7 +401,7 @@ struct Desktop {
     left: Option<u32>,
     drag: Option<Drag>,
     /// Letzter Klick in eine Titelleiste
-    click: (u64, u32),
+    click: (u64, u32, (i32, i32)),
     dirty: Vec<Rect>,
     console: tabs::Console,
     start: start::Start,
@@ -604,7 +604,7 @@ fn open(screen: Framebuffer, log: &str) {
         seen: [0; 4],
         known: VecDeque::new(), left: None,
         drag: None,
-        click: (0, 0),
+        click: (0, 0, (0, 0)),
         dirty: Vec::new(),
         console: tabs::Console::default(),
         start: start::Start::default(),
@@ -1609,8 +1609,11 @@ impl Desktop {
                     Part::Edge(edges) => self.drag = Some(Drag::Resize(id, edges, self.pointer, frame)),
                     Part::Title => {
                         let now = time::now();
-                        let double = self.click.1 == id && now - self.click.0 < DOUBLE_CLICK;
-                        self.click = (now, if double { 0 } else { id });
+                        // Wie bei Windows zählt nur ein zweiter Klick an fast derselben Stelle.
+                        let (then, last, at) = self.click;
+                        let near = (self.pointer.0 - at.0).abs() <= 2 && (self.pointer.1 - at.1).abs() <= 2;
+                        let double = last == id && near && now - then < DOUBLE_CLICK;
+                        self.click = (now, if double { 0 } else { id }, self.pointer);
                         if double && maximizable {
                             self.maximize(id, !maximized);
                         } else if !maximized {

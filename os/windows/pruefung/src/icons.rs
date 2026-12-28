@@ -57,6 +57,11 @@ unsafe fn look(icon: u64) -> (i32, u32) {
     let mut bitmap = [0u8; 32];
     assert!(GetObjectW(client::sign(color), crate::api::PICTURE, bitmap.as_mut_ptr()) != 0);
     let width = i32::from_le_bytes(bitmap[4..8].try_into().unwrap());
+    // BITMAP der Maske: ein Bit je Punkt, Zeilen auf gerade Längen
+    let mut flat = [0u8; 32];
+    assert!(GetObjectW(client::sign(mask), crate::api::PICTURE, flat.as_mut_ptr()) != 0);
+    let field = |at: usize| i32::from_le_bytes(flat[at..at + 4].try_into().unwrap());
+    assert_eq!((field(4), field(8), field(12), field(16)), (width, width, (width + 15) / 16 * 2, 1 | 1 << 16), "Maske eines Symbols");
     let screen = GetDC(0);
     let dc = CreateCompatibleDC(screen);
     let old = SelectObject(dc, client::sign(color));

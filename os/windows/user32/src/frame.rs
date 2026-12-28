@@ -207,7 +207,7 @@ pub unsafe fn paint(handle: u64) {
         ROUND_BORDER => {
             // Hinter den runden Ecken liegt das Elternfenster.
             SaveDC(dc);
-            NyuFillRect(dc, &outer, draw::control_colors(behind(handle).unwrap_or(parent), WM_CTLCOLORSTATIC, dc));
+            NyuFillRect(dc, &outer, draw::control_colors(behind(handle).unwrap_or(parent), WM_CTLCOLORSTATIC, dc, handle));
             RestoreDC(dc, -1);
             let line = if !enabled { BORDER } else if focus { INK } else { CONTROL };
             field(dc, &outer, CONTROL_RADIUS, line, back);
@@ -332,10 +332,23 @@ pub unsafe fn own_part(handle: u64, message: u32, hit: i64) -> bool {
         (WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK, TITLE) => 0xf012,
         (WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK, 10..=17) => 0xf000 + hit as u64 - 9,
         (WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK, 8 | 9 | 20) => {
-            if let Some(window) = state().windows.get_mut(&handle) {
-                window.pressed = hit;
+            // Wie bei Windows wartet schon das Drücken auf das Loslassen. Das bekommt das Programm nicht mehr, sonst macht es dasselbe noch einmal.
+            if input::GetKeyState(1) < 0 {
+                if !released_on(handle, hit) {
+                    return true;
+                }
+                match hit {
+                    8 => 0xf020,
+                    9 => grow,
+                    _ => 0xf060,
+                }
+            } else {
+                // Die Taste ist gar nicht gedrückt, ein Programm schickt die Nachrichten selbst.
+                if let Some(window) = state().windows.get_mut(&handle) {
+                    window.pressed = hit;
+                }
+                return true;
             }
-            return true;
         }
         // Erst beim Loslassen auf demselben Knopf
         (WM_NCLBUTTONUP, _) if hit == pressed => match BUTTONS.iter().find(|button| button.0 == hit) {
@@ -347,6 +360,30 @@ pub unsafe fn own_part(handle: u64, message: u32, hit: i64) -> bool {
     };
     send(handle, WM_SYSCOMMAND, command, 0);
     true
+}
+
+/// Wartet, bis die Maustaste losgelassen wird. War das noch auf demselben Teil des Rahmens?
+unsafe fn released_on(handle: u64, hit: i64) -> bool {
+    let mut same = false;
+    input::SetCapture(handle);
+    modal(|message| {
+        if input::GetCapture() != handle {
+            return Next::End;
+        }
+        match message.message {
+            WM_LBUTTONUP => {
+                let ((x, y), corner) = (unpack(i64::from(message.second)), state().on_screen(handle).unwrap_or((0, 0)));
+                same = send(handle, WM_NCHITTEST, 0, pack(x + corner.0, y + corner.1)) == hit;
+                Next::End
+            }
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_KEYDOWN..=WM_SYSKEYUP => Next::Taken,
+            _ => Next::Pass,
+        }
+    });
+    if input::GetCapture() == handle {
+        input::ReleaseCapture();
+    }
+    same && state().windows.contains_key(&handle)
 }
 
 /// Ein Klick in den Rahmen

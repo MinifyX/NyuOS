@@ -145,6 +145,11 @@ impl Queue {
         match message.message {
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP =>
                 set(message.first as usize & 255, message.message & 1 == 0),
+            // Im Rahmen: links, rechts, Mitte, jeweils drücken, loslassen und Doppelklick
+            WM_NCLBUTTONDOWN..=0xa9 => {
+                let at = message.message - WM_NCLBUTTONDOWN;
+                set([1, 2, 4][at as usize / 3], at % 3 != 1);
+            }
             WM_MOUSEMOVE..=WM_MOUSEWHEEL => {
                 for (code, state) in [(1, 1), (2, 2), (4, 0x10)] {
                     set(code, message.first & state != 0);
@@ -1137,7 +1142,7 @@ pub unsafe extern "system" fn DefWindowProcW(handle: u64, message: u32, first: u
                 return 1;
             }
         }
-        WM_CTLCOLOREDIT..=WM_CTLCOLORSTATIC => return draw::control_colors(handle, message, first) as i64,
+        WM_CTLCOLOREDIT..=WM_CTLCOLORSTATIC => return draw::control_colors(handle, message, first, second as u64) as i64,
         WM_MOUSEWHEEL => {
             let parent = window::GetAncestor(handle, 1);
             if parent != 0 {

@@ -160,16 +160,20 @@ pub unsafe extern "system" fn GetInputState() -> i32 {
 /// Andere Programme sieht man bei uns nicht.
 fn find(parent: u64, after: u64, class: Option<Name>, title: Option<Vec<u16>>) -> u64 {
     let outside = message::outside(after);
-    if outside.is_none() || parent != 0 {
+    let hidden = parent == window::MESSAGE_ONLY;
+    let inside = parent != 0 && !hidden;
+    if outside.is_none() || inside {
         let own = find_own(parent, after, &class, &title);
-        if own != 0 || parent != 0 {
+        if own != 0 || inside {
             return own;
         }
     }
     let number = class.map(|class| state().class_number(&class));
-    if number == Some(0) {
+    if number == Some(0) || hidden && number.is_none() {
         return 0;
     }
+    // Die nur für Nachrichten haben gerade Nummern, siehe `NyuFindWindow`.
+    let number = number.map(|number| if hidden { number & !1 } else { number });
     let title = title.as_ref().map(|title| nt::Text::new(title));
     let title = title.as_ref().map_or(core::ptr::null(), |title| &raw const *title);
     let mut id = outside.unwrap_or(0);
@@ -188,7 +192,9 @@ fn find_own(parent: u64, after: u64, class: &Option<Name>, title: &Option<Vec<u1
     let desk = |thread: u32| state.threads.get(&thread).map_or(0, |queue| queue.desk);
     let own = desk(thread());
     let all: Vec<u64> = match parent {
-        0 => state.windows.iter().filter(|(_, window)| !window.is_child() && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
+        0 | window::MESSAGE_ONLY => state.windows.iter()
+            // Eines nur für Nachrichten zählt wie ein Kindfenster, hat aber niemanden über sich.
+            .filter(|(_, window)| (if parent == 0 { !window.is_child() } else { window.is_child() && window.parent == 0 }) && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
         _ => state.windows.get(&parent).map(|window| window.children.clone()).unwrap_or_default(),
     };
     let start = all.iter().position(|&other| other == after).map_or(0, |at| at + 1);
@@ -225,7 +231,8 @@ pub unsafe extern "system" fn FlashWindowEx(info: *const [nt::Word; 4]) -> i32 {
 }
 // ---- Zugeschnittene Fenster ----
 
-/// Der Bereich gehört danach dem Fenster. Äußere Fenster schneidet nur der Kernel zu, und der kennt keine freie Form.
+/// Der Bereich gehört danach dem Fenster. Bei einem äußeren Fenster scheint durch, was nicht dazugehört, und Klicks gehen dort hindurch.
+/// Mit unserer Titelleiste geht das nicht, die zeichnet der Kernel.
 #[bridge::export]
 pub unsafe extern "system" fn SetWindowRgn(handle: u64, region: u64, redraw: i32) -> i32 {
     let mut shape = None;
@@ -240,8 +247,22 @@ pub unsafe extern "system" fn SetWindowRgn(handle: u64, region: u64, redraw: i32
     let mut state = state();
     let Some(window) = state.windows.get_mut(&handle) else { return fail(ERROR_INVALID_WINDOW) };
     if !window.is_child() {
-        if shape.is_some() {
+        let keyed = window.layer.is_some_and(|layer| layer.2 & 1 != 0);
+        if shape.is_some() && (window.has(WS_CAPTION) || window.picture.is_some() || keyed) {
             return fail(station::ERROR_NOT_SUPPORTED);
+        }
+        let (before, old) = (window.depth(), core::mem::replace(&mut window.shape, shape));
+        if window.depth() != before && !keyed && window.picture.is_none() {
+            let alpha = window.layer.filter(|layer| layer.2 & 2 != 0).map_or(255, |layer| layer.1);
+            if done(NyuSetWindowOpacity(window.kernel, alpha.into(), window.depth())) == 0 {
+                window.shape = old;
+                return fail(station::ERROR_NOT_SUPPORTED);
+            }
+        }
+        window.dirty = Rect::new(0, 0, i32::MAX, i32::MAX);
+        drop(state);
+        if region != 0 {
+            gdi::DeleteObject(region);
         }
         return 1;
     }

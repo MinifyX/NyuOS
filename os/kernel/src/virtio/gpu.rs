@@ -17,7 +17,7 @@ const SLOTS: usize = 32;
 const BIG: usize = SLOTS - 1;
 /// So viele kleine Aufträge sind höchstens unterwegs. Kommt die Karte nicht nach, sammelt sich Neues in `waiting`, statt
 /// dass Bilder Schlange stehen und die Maus hinterherhinkt.
-const BUSY: u32 = 8;
+const BUSY: u32 = 4;
 /// Platz je kleinem Auftrag samt Antwort
 const STEP: usize = 128;
 const REPLY: usize = 96;

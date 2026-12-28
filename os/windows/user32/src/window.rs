@@ -28,7 +28,7 @@ pub const WS_TABSTOP: u32 = 0x0001_0000;
 pub const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 const DEFAULT: i32 = i32::MIN;
 /// Als Elternfenster: nur für Nachrichten, nie sichtbar
-const MESSAGE_ONLY: u64 = -3i64 as u64;
+pub const MESSAGE_ONLY: u64 = -3i64 as u64;
 
 pub struct Window {
     /// Größe und Stelle hat es noch nicht erfahren, das kommt erst beim ersten Anzeigen.
@@ -142,6 +142,10 @@ impl Window {
     }
     pub fn is_child(&self) -> bool {
         self.kernel == 0
+    }
+    /// Woran der Kernel erkennt, was durchscheint: Glas und zugeschnittene Fenster haben je Punkt eine eigene Deckkraft.
+    pub fn depth(&self) -> u32 {
+        if self.glass || self.shape.is_some() { kernel::PER_PIXEL } else { kernel::NO_KEY }
     }
     /// Liegt eine Stelle auf dem Fenster? Gezählt wie `frame`.
     pub fn covers(&self, x: i32, y: i32) -> bool {
@@ -338,9 +342,10 @@ pub unsafe fn create(new: New) -> u64 {
             let or_zero = |value: i32| if value == DEFAULT { 0 } else { value.clamp(-32000, 32000) };
             window.frame = Rect::sized(or_zero(x), or_zero(y), or_zero(width).max(0), or_zero(height).max(0));
             if message_only {
-                // Der Kernel kennt es nur, damit andere Prozesse desselben Programms ihm antworten können.
+                // Der Kernel kennt es nur, damit andere Prozesse desselben Programms es finden und ihm etwas schicken können.
                 let mut id = 0;
-                if done(NtUserCreateWindowEx(&mut id, 0, &Text::new(&[]), &[0; 4], 0, 0)) == 0 {
+                let title = Text::new(&window.text[..window.text.len().min(250)]);
+                if done(NtUserCreateWindowEx(&mut id, 0, &title, &[0; 4], 0, class.number() & !1)) == 0 {
                     return 0;
                 }
                 handle = u64::from(id) << 4;
@@ -787,7 +792,7 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
         -20 => {
             window.ex_style = value as u32;
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
-                unsafe { NyuSetWindowOpacity(window.kernel, 255, if window.glass { kernel::PER_PIXEL } else { kernel::NO_KEY }) };
+                unsafe { NyuSetWindowOpacity(window.kernel, 255, window.depth()) };
                 redraw = true;
             }
         }

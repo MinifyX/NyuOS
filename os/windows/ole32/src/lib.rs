@@ -345,6 +345,15 @@ pub unsafe extern "system" fn StgCreateStorageEx(_name: *const u16, _mode: u32, 
 pub extern "system" fn CoRegisterMessageFilter(_: nt::Values<2>) -> u32 {
     0x8000_4021
 }
+/// Der übliche Stellvertreter, eingebaut in ein eigenes Objekt. Zu anderen Programmen kommt noch keiner.
+#[bridge::export]
+pub unsafe extern "system" fn CoGetStdMarshalEx(_outer: u64, _flags: u32, result: *mut nt::Word) -> u32 {
+    if result.is_null() {
+        return 0x8007_0057;
+    }
+    result.write(0);
+    0x8000_4001
+}
 /// Verbunddateien im Arbeitsspeicher
 #[bridge::export]
 pub extern "system" fn CreateILockBytesOnHGlobal(_: nt::Values<3>) -> u32 {

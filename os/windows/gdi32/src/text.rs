@@ -345,21 +345,28 @@ unsafe fn draw(handle: u64, x: i32, y: i32, options: u32, area: *const Rect, tex
     });
     1
 }
+/// Wer Text zeichnet, hat danach keinen alten Fehler mehr gemerkt, beim bloßen Messen bleibt er meist stehen. Der Installer von Chrome verlässt sich darauf.
+fn clean(count: i32, result: i32) -> i32 {
+    if count > 0 && result != 0 {
+        client::set_last_error(0);
+    }
+    result
+}
 #[bridge::export]
 pub unsafe extern "system" fn ExtTextOutW(dc: u64, x: i32, y: i32, options: u32, area: *const Rect,
     text: *const u16, count: u32, steps: *const i32) -> i32 {
-    draw(dc, x, y, options, area, units(text, count as i32), steps)
+    clean(count as i32, draw(dc, x, y, options, area, units(text, count as i32), steps))
 }
 #[bridge::export]
 pub unsafe extern "system" fn ExtTextOutA(dc: u64, x: i32, y: i32, options: u32, area: *const Rect,
     text: *const u8, count: u32, steps: *const i32) -> i32 {
     let text: Vec<u16> = utf16(from_ansi(units(text, count as i32))).collect();
     // Die Abstände gelten je Byte und passen nur bei ASCII.
-    draw(dc, x, y, options, area, &text, if text.len() == count as usize { steps } else { null() })
+    clean(count as i32, draw(dc, x, y, options, area, &text, if text.len() == count as usize { steps } else { null() }))
 }
 #[bridge::export]
 pub unsafe extern "system" fn TextOutW(dc: u64, x: i32, y: i32, text: *const u16, count: i32) -> i32 {
-    draw(dc, x, y, 0, null(), units(text, count), null())
+    clean(count, draw(dc, x, y, 0, null(), units(text, count), null()))
 }
 #[bridge::export]
 pub unsafe extern "system" fn TextOutA(dc: u64, x: i32, y: i32, text: *const u8, count: i32) -> i32 {
@@ -437,7 +444,7 @@ pub unsafe extern "system" fn GetTextExtentExPointW(dc: u64, text: *const u16, c
     if count < 0 {
         return 0;
     }
-    fitting(dc, from_utf16(units(text, count)).map(|c| (c, c.len_utf16())), limit, fits, sums, size)
+    clean(count, fitting(dc, from_utf16(units(text, count)).map(|c| (c, c.len_utf16())), limit, fits, sums, size))
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetTextExtentExPointA(dc: u64, text: *const u8, count: i32, limit: i32,
@@ -453,7 +460,7 @@ pub unsafe extern "system" fn GetTextExtentExPointA(dc: u64, text: *const u8, co
         left -= units;
         (c, units)
     });
-    fitting(dc, chars, limit, fits, sums, size)
+    clean(count, fitting(dc, chars, limit, fits, sums, size))
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetTextExtentExPointI(dc: u64, numbers: *const u16, count: i32, limit: i32,

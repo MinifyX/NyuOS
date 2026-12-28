@@ -237,6 +237,26 @@ unsafe fn frames() {
     SendMessageW(window, 0xa2, 20, 0);
     SendMessageW(window, 0xa2, 20, 0);
     assert!(IsWindow(window) != 0);
+    // Mit gedrückter Taste wartet schon das Drücken. Ein Loslassen danach darf nicht noch einmal vergrößern, und daneben zählt nicht.
+    #[bridge::import]
+    #[link(name = "user32", kind = "raw-dylib")]
+    extern "system" {
+        fn SetKeyboardState(keys: *const u8) -> i32;
+    }
+    let mut keys = [0u8; 256];
+    let large = || GetWindowLongPtrW(window, -16) & 0x0100_0000 != 0;
+    for (x, wanted) in [(200, false), (350, true)] {
+        keys[1] = 0x80;
+        SetKeyboardState(keys.as_ptr());
+        PostMessageW(window, 0x202, 0, 10 << 16 | x);
+        SendMessageW(window, 0xa1, 9, 0);
+        assert!(large() == wanted, "Klick bei {x}");
+        SendMessageW(window, 0xa2, 9, 0);
+        assert!(large() == wanted, "Loslassen bei {x}");
+    }
+    keys[1] = 0;
+    SetKeyboardState(keys.as_ptr());
+    ShowWindow(window, 0);
     // Ohne WS_CAPTION ist auch bei gewöhnlichen Programmen kein Rahmen mehr da, und danach kommt er wieder.
     let name = wide("Pruefung");
     let plain = CreateWindowExW(0, name.as_ptr(), name.as_ptr(), 0x00cf_0000, 40, 40, 300, 200, 0, 0, 0, 0);
@@ -407,6 +427,39 @@ unsafe fn pictures(name: *const u16) {
     DeleteDC(dc);
     DeleteObject(bitmap);
 }
+/// Ein rund zugeschnittenes äußeres Fenster: Neben der Form ist es nicht da. Dazu, worauf selbst gezeichnete Knöpfe liegen.
+unsafe fn shaped(name: *const u16) {
+    #[bridge::import]
+    #[link(name = "user32", kind = "raw-dylib")]
+    extern "system" {
+        fn SetWindowRgn(window: u64, region: u64, redraw: i32) -> i32;
+        fn GetWindowRgn(window: u64, region: u64) -> i32;
+        fn WindowFromPoint(place: grafik::Point) -> u64;
+        fn GetSysColorBrush(index: i32) -> u64;
+    }
+    #[bridge::import]
+    #[link(name = "gdi32", kind = "raw-dylib")]
+    extern "system" {
+        fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) -> u64;
+        fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> u64;
+        fn PtInRegion(region: u64, x: i32, y: i32) -> i32;
+    }
+    // Ganz vorn und ohne Titelleiste
+    let window = CreateWindowExW(8, name, name, 0x9000_0000, 300, 200, 100, 80, 0, 0, 0, 0);
+    let hit = |x: i32, y: i32| WindowFromPoint(grafik::Point { x: 300 + x, y: 200 + y }) == window;
+    assert!(hit(1, 1) && hit(50, 40) && GetWindowRgn(window, 0) == 0);
+    assert!(SetWindowRgn(window, CreateRoundRectRgn(0, 0, 100, 80, 40, 40), 1) != 0);
+    assert!(!hit(1, 1) && !hit(98, 78) && hit(50, 1) && hit(50, 40) && hit(1, 40), "Die Ecken gehören nicht dazu");
+    let copy = CreateRectRgn(0, 0, 0, 0);
+    assert!(GetWindowRgn(window, copy) == 3 && PtInRegion(copy, 50, 40) == 1 && PtInRegion(copy, 1, 1) == 0);
+    DeleteObject(copy);
+    assert!(SetWindowRgn(window, 0, 1) != 0 && hit(1, 1), "Wieder ganz");
+    let button = CreateWindowExW(0, wide("BUTTON").as_ptr(), name, 0x5000_000b, 0, 0, 20, 20, window, 0, 0, 0);
+    let dc = CreateCompatibleDC(0);
+    assert!(DefWindowProcW(window, 0x135, dc, button as i64) as u64 == GetSysColorBrush(15));
+    DeleteDC(dc);
+    DestroyWindow(window);
+}
 /// Nur zum Ansehen: der Ring über dem, was offen ist
 pub unsafe fn show_ring() {
     let name = wide("Ring");
@@ -470,6 +523,7 @@ pub unsafe fn run() {
     looks(window);
     layers(window);
     pictures(name.as_ptr());
+    shaped(name.as_ptr());
     frames();
     crate::task::run(window);
     menus();

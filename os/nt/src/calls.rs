@@ -149,7 +149,8 @@ macro_rules! calls {
             /// Handle danach auf die nächste Änderung.
             pub fn NyuReadWatch(watch: u64, buffer: *mut u8, length: u32, used: *mut u32) -> $crate::Status;
             /// Sucht ein Fenster desselben Programms, auch in anderen Prozessen. `name` und `title` 0 = egal, `after` 0 =
-            /// von vorn. Ergebnis 0 = keines.
+            /// von vorn. Ergebnis 0 = keines. Fenster nur für Nachrichten haben eine gerade `name`, alle anderen eine ungerade. Bei 0 kommen
+            /// sie nicht vor.
             /// `desktop` 0 = der dieses Threads
             pub fn NyuFindWindow(window: *mut u32, name: u64, title: *const $crate::Text, after: u32, desktop: u64) -> $crate::Status;
             /// Öffnet eine Fensterstation oder einen Desktop, Merkmale siehe `PLACE_CREATE`.

@@ -94,10 +94,12 @@ pub unsafe extern "system" fn DrawEdge(dc: u64, rect: *mut Rect, _edge: u32, sid
 }
 
 /// Farben für ein Steuerelement, wenn das Programm nichts anderes will
-pub unsafe fn control_colors(parent: u64, message: u32, dc: u64) -> u64 {
+pub unsafe fn control_colors(parent: u64, message: u32, dc: u64, control: u64) -> u64 {
     SetTextColor(dc, color(theme::INK));
     // Ein Dialog hat immer die Farbe der Dialoge, egal was in seiner Klasse steht.
     let own = state().windows.get(&parent).map_or(0, |window| if window.dialog.is_some() { 16 } else { window.class.background });
+    // Unter einem Knopf, den das Programm selbst zeichnet, liegt immer die Farbe der Knöpfe, sonst wäre dort etwa Schwarz aus der Klasse.
+    let own = if message == WM_CTLCOLORBTN && state().windows.get(&control).is_some_and(|control| control.style & 15 == 0xb) { 16 } else { own };
     // Ohne eigene Farbe liegen Beschriftungen auf Grau, auch wenn die Klasse Weiß angibt. So macht es Windows.
     let brush = if matches!(message, WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX) { 6 } else if matches!(own, 0 | 6) { 16 } else { own };
     let index = (1..=32).contains(&brush).then(|| brush as i32 - 1);
@@ -183,6 +185,9 @@ pub unsafe fn draw_text(dc: u64, text: &[u16], rect: &mut Rect, flags: u32) -> i
     lines.dedup_by(|next, before| next.start == next.end && before.start < before.end && before.end < next.start && text[before.end..next.start].iter().all(|&c| c == 32));
     let line = line_height(dc);
     let height = line * lines.len() as i32;
+    if !text.is_empty() {
+        set_last_error(0); // wie bei `gdi32`
+    }
     if flags & CALCRECT != 0 {
         let widest = lines.iter().map(|range| width(dc, &text[range.clone()])).max().unwrap_or(0);
         *rect = Rect::sized(rect.left, rect.top, widest, height);
