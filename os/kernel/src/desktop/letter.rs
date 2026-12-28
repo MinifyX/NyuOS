@@ -122,7 +122,7 @@ impl Queue {
 }
 
 /// Ein Fenster desselben Programms auf diesem Desktop, von vorn nach hinten. `name` 0 = jede Klasse. `after`: erst danach suchen
-/// Ein Fenster ohne Namen lässt sich nicht finden. So sind bei Windows die nur für Nachrichten.
+/// Ein Fenster ohne Namen lässt sich nicht finden. Fenster nur für Nachrichten haben gerade Nummern, nach ihnen muss man gezielt fragen.
 pub fn find_window(caller: &Caller, desk: &Arc<Desk>, name: u64, title: Option<&str>, after: u32) -> Option<u32> {
     let desktop = DESKTOP.lock();
     let mut windows = desktop.as_ref()?.windows.iter().rev();
@@ -131,7 +131,7 @@ pub fn find_window(caller: &Caller, desk: &Arc<Desk>, name: u64, title: Option<&
     }
     windows.find(|window| {
         window.owner.as_ref().is_some_and(|owner| Arc::ptr_eq(&owner.desk, desk) && owner.allows(caller))
-            && window.name != 0 && (name == 0 || window.name == name) && title.is_none_or(|title| window.title == title)
+            && (window.name == name && name != 0 || name == 0 && window.name & 1 != 0) && title.is_none_or(|title| window.title == title)
     }).map(|window| window.id)
 }
 /// Thread und Prozess eines Fensters, siehe `Owner::shows`

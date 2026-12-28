@@ -160,16 +160,20 @@ pub unsafe extern "system" fn GetInputState() -> i32 {
 /// Andere Programme sieht man bei uns nicht.
 fn find(parent: u64, after: u64, class: Option<Name>, title: Option<Vec<u16>>) -> u64 {
     let outside = message::outside(after);
-    if outside.is_none() || parent != 0 {
+    let hidden = parent == window::MESSAGE_ONLY;
+    let inside = parent != 0 && !hidden;
+    if outside.is_none() || inside {
         let own = find_own(parent, after, &class, &title);
-        if own != 0 || parent != 0 {
+        if own != 0 || inside {
             return own;
         }
     }
     let number = class.map(|class| state().class_number(&class));
-    if number == Some(0) {
+    if number == Some(0) || hidden && number.is_none() {
         return 0;
     }
+    // Die nur für Nachrichten haben gerade Nummern, siehe `NyuFindWindow`.
+    let number = number.map(|number| if hidden { number & !1 } else { number });
     let title = title.as_ref().map(|title| nt::Text::new(title));
     let title = title.as_ref().map_or(core::ptr::null(), |title| &raw const *title);
     let mut id = outside.unwrap_or(0);
@@ -188,7 +192,8 @@ fn find_own(parent: u64, after: u64, class: &Option<Name>, title: &Option<Vec<u1
     let desk = |thread: u32| state.threads.get(&thread).map_or(0, |queue| queue.desk);
     let own = desk(thread());
     let all: Vec<u64> = match parent {
-        0 => state.windows.iter().filter(|(_, window)| !window.is_child() && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
+        0 | window::MESSAGE_ONLY => state.windows.iter()
+            .filter(|(_, window)| !window.is_child() && (window.kernel == 0) == (parent != 0) && desk(window.thread) == own).map(|(&handle, _)| handle).collect(),
         _ => state.windows.get(&parent).map(|window| window.children.clone()).unwrap_or_default(),
     };
     let start = all.iter().position(|&other| other == after).map_or(0, |at| at + 1);
