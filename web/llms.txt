@@ -19,6 +19,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Mehrere Bildschirme mit verschiedener Größe: Fenster, Schrift und Symbole sind auf jedem gleich groß. NyuOS erkennt die Diagonale selbst, oder man trägt sie ein. Auf Wunsch bekommt jeder Bildschirm seine eigene Größe
 - 36 Tastaturlayouts für 27 Sprachen mit lateinischer Schrift, je Tastatur einstellbar. Ein paar Tastendrücke verraten, welches passt
 - Tastenkürzel des Systems auf einem Bild der eigenen Tastatur ansehen, tauschen, ausschalten und freie Tasten mit einem Programm belegen. Auf Wunsch liegen sie wie bei macOS: Für ⌘C bekommen Windows-Programme dann Strg+C
+- „Ausführen“ mit Starttaste+R für Programme, Ordner und Adressen. Es kennt Namen wie `taskmgr` oder `ncpa.cpl` und warnt vor Befehlen, die aus dem Browser kopiert wurden
 - Mehrere Laufwerke mit eigenen Buchstaben
 - Speicherplatz, ein Programm, das zeigt, welche Ordner wie viel belegen, und alte temporäre Dateien, den Papierkorb und den Zwischenspeicher der Browser aufräumt, auf Wunsch auch von selbst. Ab Werk ist das aus
 - Eine Mitteilung, wenn auf einem Laufwerk der Platz knapp wird, je Laufwerk abschaltbar

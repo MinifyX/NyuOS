@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Startet Programme für den Schreibtisch: aus dem Startmenü, beim Anmelden und für gespeicherte Einstellungen.
-use crate::{accounts, clipboard, desktop, fat, input, power, println, process::{self, Launch, Process}, rights, scheduler::{self, Mutex, NORMAL},
+use crate::{accounts, clipboard, desktop, fat, input, object::Object, power, println, process::{self, Launch, Process}, rights, scheduler::{self, Mutex, NORMAL},
     time::{self, SECOND}};
 use alloc::{format, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::Ordering::Relaxed;
@@ -8,6 +8,7 @@ use nt::Status;
 
 mod files;
 mod memory;
+mod run;
 mod search;
 mod sight;
 mod space;
@@ -20,6 +21,9 @@ fn launch(path: &str, arguments: &str) -> Result<Arc<Process>, String> {
 }
 /// `chosen`: Der Benutzer hat es gerade angeklickt, siehe `Process::unseen`. `admin`: Es soll alles dürfen, auch das hat er selbst gewählt.
 fn launch_as(path: &str, arguments: &str, chosen: bool, admin: bool) -> Result<Arc<Process>, String> {
+    launch_with(path, arguments, chosen, admin, [None, None, None])
+}
+fn launch_with(path: &str, arguments: &str, chosen: bool, admin: bool, ends: [Option<(Object, u32)>; 3]) -> Result<Arc<Process>, String> {
     let user = accounts::current();
     let mut token = Arc::new(user.token());
     let file = fat::open_as(&path.encode_utf16().collect::<Vec<_>>(), Some(&token), &fat::Request::reading())
@@ -33,7 +37,7 @@ fn launch_as(path: &str, arguments: &str, chosen: bool, admin: bool) -> Result<A
         })?);
     }
     Process::launch(Launch { name, path, file: &file, arguments, directory: &user.home(), token, tab: None,
-        session: process::new_session(), ends: [None, None, None], chosen }).map_err(|status| format!("{name} startet nicht: {}", status.text()))
+        session: process::new_session(), ends, chosen }).map_err(|status| format!("{name} startet nicht: {}", status.text()))
 }
 /// Öffnet, was im Startmenü oder in der Leiste gewählt wurde: Programm, Datei, Adresse oder den Papierkorb.
 fn open_chosen(path: &str, admin: bool) -> Result<(), String> {
@@ -49,7 +53,7 @@ fn open_chosen(path: &str, admin: bool) -> Result<(), String> {
     Ok(())
 }
 /// Vor dem Doppelpunkt steht mehr als ein Laufwerk, und nichts beendet die Anführungszeichen.
-fn is_address(text: &str) -> bool {
+pub fn is_address(text: &str) -> bool {
     let fits = |c: char| c.is_ascii_alphanumeric() || "+-.".contains(c);
     text.split_once(':').is_some_and(|(scheme, _)| scheme.len() > 1 && scheme.chars().all(fits)) && !text.contains(['"', ' '])
 }
@@ -148,6 +152,18 @@ fn serve() {
                 desktop::notice::show("Programm startet nicht".into(), "Zu wenig Speicher.".into(), String::new());
             }
         }
+        while let Some((path, arguments, admin)) = desktop::run::next_order() {
+            let open = move || if let Err(message) = run::obey(&path, &arguments, admin) {
+                println!("{message}");
+                desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
+            };
+            if scheduler::spawn("Programmstart", NORMAL, open).is_none() {
+                desktop::notice::show("Programm startet nicht".into(), "Zu wenig Speicher.".into(), String::new());
+            }
+        }
+        if desktop::run::wants_browse() && scheduler::spawn("Dateiauswahl", NORMAL, run::browse).is_none() {
+            desktop::notice::show("Programm startet nicht".into(), "Zu wenig Speicher.".into(), String::new());
+        }
         if let Some(path) = desktop::start::next_show() {
             if let Err(message) = launch(desktop::start::FILES, &format!("/zeigen \"{path}\"")) {
                 println!("{message}");
@@ -215,6 +231,7 @@ pub fn test_disk() {
     files::test_disk();
     memory::test_disk();
     search::test_disk();
+    run::test_disk();
     sight::test_disk();
 }
 
@@ -230,6 +247,9 @@ pub fn run() -> ! {
     }
     if scheduler::spawn("Suche", NORMAL, search::serve).is_none() {
         println!("Zu wenig Speicher für die Suche");
+    }
+    if scheduler::spawn("Ausführen", NORMAL, run::serve).is_none() {
+        println!("Zu wenig Speicher für „Ausführen“");
     }
     // Im Selbsttest käme sonst dazwischen, was es findet.
     #[cfg(not(feature = "selftest"))]

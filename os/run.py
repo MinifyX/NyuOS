@@ -32,7 +32,7 @@ OK, CRASH, END = "Grundsystem: OK", "KERNEL-FEHLER", "System angehalten."
 WINDOW = [OK, "Fenster sagt: Hallo Nyu!\nAntwort: 2\nZähler: 1\nZähler: 2\nGezeichnet: nein\n"
               "Zeichnung gelöscht\nGezeichnet: ja\nZähler: 3\nEigenschaften: OK\nFenster zu\n", "Hallo aus einem eigenen Prozess!"]
 # Der zweite Teil der langsamen Läufe, eine eigene VM
-LATER = ["Test Effekte: OK", "Test Rechte-Abfrage: OK", "Test Taskleiste: OK", "Test Aufklappmenüs: OK", "Test Mitteilungen: OK", "Test Pille: OK", "Test Kontrollzentrum: OK",
+LATER = ["Test Effekte: OK", "Test Rechte-Abfrage: OK", "Test Taskleiste: OK", "Test Aufklappmenüs: OK", "Test Ausführen: OK", "Test Mitteilungen: OK", "Test Pille: OK", "Test Kontrollzentrum: OK",
          "Test Startmenü: OK"]
 NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
 # Netzwerkkarten, die QEMU nachbildet

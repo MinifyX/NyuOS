@@ -4,10 +4,10 @@
 //!
 //! Es ist immer höchstens eines offen, und es ist kein Fenster: Das Programm davor bleibt vorn und merkt nichts davon. Solange es
 //! offen ist, gehören ihm die Tasten. Ein Klick daneben schließt es und zählt dort trotzdem.
-use super::{bar::Look, calendar::{self, Page}, control::{self, Control}, news::{self, View}, paint::{self, TITLE_SIZE}, start::groups::{self, Group}, *};
+use super::{bar::Look, calendar::{self, Page}, control::{self, Control}, news::{self, View}, paint::{self, TITLE_SIZE}, run::{self, Run}, start::groups::{self, Group}, *};
 use crate::clipboard::{self, Kind, Shown};
 use alloc::{format, vec};
-use grafik::{motion::WHOLE, pane::Inks, sign::{self, sign}, Canvas, BOLD, NORMAL};
+use grafik::{motion::WHOLE, pane::Inks, sign::{self, sign, Stroke}, Canvas, BOLD, NORMAL};
 use nt::option::*;
 
 /// Maße der Menüs, dieselben wie bei Programmen (`user32`)
@@ -19,6 +19,8 @@ const BESIDE: i32 = 16;
 /// Platz für ein Häkchen links und den Pfeil eines Untermenüs rechts
 const MARK: i32 = 20;
 const ARROW: i32 = 24;
+/// Verwaltung: Breite des Menüs und seines Untermenüs
+const MANAGE: (i32, i32) = (300, 210);
 /// Darunter zählt noch keine Richtung, in die sich die Maus bewegt.
 const SURE: i32 = 4;
 /// So weit bleibt es vom Rand des Bildschirms und von der Leiste weg.
@@ -60,6 +62,10 @@ enum Do {
     Wish(usize),
     /// Mitteilungen eines Programms so lange stumm, 0 = nicht mehr
     Mute(String, u64),
+    Lock,
+    /// Startmenü und „Ausführen“
+    Search,
+    Run,
 }
 struct Item {
     text: String,
@@ -71,23 +77,44 @@ struct Item {
     mark: Option<bool>,
     sub: Vec<Item>,
     what: Do,
+    /// Zeichen davor und die Taste, die allein schon reicht. Das gibt es nur in der Verwaltung.
+    sign: &'static [Stroke],
+    letter: char,
+}
+impl Item {
+    fn new(text: impl Into<String>, what: Do) -> Self {
+        Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what, sign: &[], letter: '\0' }
+    }
+}
+/// So hoch ist eine Zeile und der Strich darüber, mit Zeichen ist mehr Luft.
+fn heights(items: &[Item]) -> (i32, i32) {
+    if has_signs(items) { (33, 11) } else { (ROW, LINE) }
+}
+fn has_signs(items: &[Item]) -> bool {
+    items.iter().any(|item| !item.sign.is_empty())
 }
 /// Breite und Höhe eines Menüs
 fn size(items: &[Item]) -> (i32, i32) {
+    let (row, line) = heights(items);
+    let height = 2 * EDGE + items.len() as i32 * row + items.iter().filter(|item| item.line).count() as i32 * line;
+    if has_signs(items) {
+        let longest = items.iter().map(|item| NORMAL.width(&item.text, TITLE_SIZE)).max().unwrap_or(0);
+        return (if items.iter().any(|item| !item.sub.is_empty()) { MANAGE.0 } else { MANAGE.1 }.max(longest + 110), height);
+    }
     let width = |item: &Item| NORMAL.width(&item.text, TITLE_SIZE) + match () {
         _ if !item.sub.is_empty() => ARROW,
         _ if item.key.is_empty() => 0,
         _ => NORMAL.width(&item.key, TITLE_SIZE) + 32,
     };
     let width = items.iter().map(width).max().unwrap_or(0) + 2 * BESIDE + indent(items);
-    (width.clamp(200, 380), 2 * EDGE + items.len() as i32 * ROW + items.iter().filter(|item| item.line).count() as i32 * LINE)
+    (width.clamp(200, 380), height)
 }
 fn indent(items: &[Item]) -> i32 {
     if items.iter().any(|item| item.mark.is_some()) { MARK } else { 0 }
 }
 fn row(area: &Rect, items: &[Item], at: usize) -> Rect {
-    let lines = items[..=at].iter().filter(|item| item.line).count() as i32;
-    Rect::sized(area.left + EDGE, area.top + EDGE + at as i32 * ROW + lines * LINE, area.width() - 2 * EDGE, ROW)
+    let (lines, (row, line)) = (items[..=at].iter().filter(|item| item.line).count() as i32, heights(items));
+    Rect::sized(area.left + EDGE, area.top + EDGE + at as i32 * row + lines * line, area.width() - 2 * EDGE, row)
 }
 enum Content {
     Menu(Vec<Item>),
@@ -96,6 +123,8 @@ enum Content {
     Calendar(Page),
     /// Hinter dem Zeichen neben der Uhr
     Control(Control),
+    /// „Ausführen“
+    Run(Run),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Spot {
@@ -116,6 +145,7 @@ pub enum Spot {
     News(news::Part),
     /// Im Kontrollzentrum
     Control(control::Part),
+    Run(run::Part),
 }
 pub struct Popup {
     pub area: Rect,
@@ -145,11 +175,21 @@ impl Popup {
         match &self.content {
             Content::Menu(items) => items.len(),
             Content::Clips(clips, _) => clips.len(),
-            Content::Calendar(_) | Content::Control(_) => 0,
+            Content::Calendar(_) | Content::Control(_) | Content::Run(_) => 0,
         }
+    }
+    pub fn run(&self) -> Option<(&Run, Rect)> {
+        if let Content::Run(run) = &self.content { Some((run, self.area)) } else { None }
+    }
+    pub fn run_mut(&mut self) -> Option<&mut Run> {
+        if let Content::Run(run) = &mut self.content { Some(run) } else { None }
     }
     fn is_menu(&self) -> bool {
         matches!(self.content, Content::Menu(_))
+    }
+    /// Das Menü von Starttaste+X, nur dort haben die Zeilen Zeichen.
+    pub fn is_manage(&self) -> bool {
+        matches!(&self.content, Content::Menu(items) if has_signs(items))
     }
     fn is_clips(&self) -> bool {
         matches!(self.content, Content::Clips(..))
@@ -180,7 +220,7 @@ impl Popup {
         let (left, width) = (self.area.left, self.area.width());
         match &self.content {
             Content::Menu(items) => row(&self.area, items, at),
-            Content::Calendar(_) | Content::Control(_) => Rect::default(),
+            Content::Calendar(_) | Content::Control(_) | Content::Run(_) => Rect::default(),
             Content::Clips(..) => Rect::sized(left + PAD, self.area.top + HEAD + (at as i32 - self.first as i32) * (CARD + GAP), width - 2 * PAD, CARD),
         }
     }
@@ -210,6 +250,9 @@ impl Popup {
         }
         if let Content::Calendar(page) = self.content {
             return calendar::spot(&self.area, page, x, y);
+        }
+        if let Content::Run(run) = &self.content {
+            return run.spot(&self.area, x, y);
         }
         if !self.is_menu() && self.all_place().contains(x, y) {
             return Some(Spot::All);
@@ -261,18 +304,33 @@ fn two_lines(text: &str, most: i32, width: impl Fn(&str) -> i32) -> (String, Str
 fn menu_into(desktop: &Desktop, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, items: &[Item], chosen: Option<usize>) {
     desktop.face_shadow(canvas, area, *area, ROUND, WHOLE);
     let inks = desktop.face_into(canvas, area, ROUND);
-    let left = area.left + BESIDE + indent(items);
+    let signs = has_signs(items);
+    let left = area.left + BESIDE + if signs { 29 } else { indent(items) };
     for (at, item) in items.iter().enumerate() {
         let row = row(area, items, at);
         let middle = row.top + (row.height() - NORMAL.line(TITLE_SIZE)) / 2;
         if item.line {
-            paint::plate(canvas, &Rect::sized(area.left + 12, row.top - LINE / 2 - 1, area.width() - 24, 1), 0, inks.hair);
+            paint::plate(canvas, &Rect::sized(area.left + 12, row.top - heights(items).1 / 2 - 1, area.width() - 24, 1), 0, inks.hair);
         }
         if chosen == Some(at) {
             paint::plate(canvas, &row, 6, inks.hover);
         }
         if item.mark == Some(true) {
             sign(canvas, sign::CHECK, area.left + BESIDE - 3, row.top + 6, 16, inks.ink);
+        }
+        if signs {
+            sign(canvas, item.sign, area.left + BESIDE, row.top + (row.height() - 18) / 2, 18, inks.ink);
+            let (cap, mut letter) = (Rect::sized(row.right - 30, row.top + (row.height() - 21) / 2, 20, 21), [0; 4]);
+            let letter = &*item.letter.encode_utf8(&mut letter);
+            paint::plate(canvas, &cap, 5, inks.line);
+            paint::plate(canvas, &cap.grown(-1), 4, if inks == Inks::MILK { inks.field } else { inks.plate });
+            canvas.text(cache, &BOLD, 12, (cap.left + cap.right - BOLD.width(letter, 12)) / 2, cap.top + (cap.height() + 1 - BOLD.line(12)) / 2, letter, inks.second);
+            let right = cap.left - if item.sub.is_empty() { 8 } else { 28 };
+            canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, middle, right - left, &item.text, inks.ink);
+            if !item.sub.is_empty() {
+                sign(canvas, sign::FORWARD, cap.left - 25, row.top + (row.height() - 16) / 2, 16, inks.second);
+            }
+            continue;
         }
         let key = if item.sub.is_empty() { NORMAL.width(&item.key, TITLE_SIZE) } else { ARROW };
         canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, middle, area.right - BESIDE - key - left, &item.text, inks.ink);
@@ -404,7 +462,9 @@ impl Desktop {
         let ((width, height), row) = (size(&items[at].sub), popup.row(at));
         let right = popup.area.right - 3;
         let left = if right + width > screen.right - AWAY { popup.area.left + 3 - width } else { right };
-        let top = (row.top - EDGE).min(screen.bottom - AWAY - height).max(screen.top + AWAY);
+        // Bei der Verwaltung hört es mit dem Menü auf, sonst läge es auf der Leiste.
+        let bottom = if popup.is_manage() { popup.area.bottom } else { screen.bottom - AWAY };
+        let top = (row.top - EDGE).min(bottom - height).max(screen.top + AWAY);
         popup.sub = Some((at, Rect::sized(left.max(screen.left + AWAY), top, width, height)));
         self.damage_popup();
     }
@@ -440,6 +500,9 @@ impl Desktop {
             if beside {
                 self.close_sub();
             }
+            if (spot, button) == (Some(Spot::Run(run::Part::Field)), 1) {
+                self.press_run();
+            }
         }
     }
     /// Eine Maustaste ging hoch. `true`, wenn sie dem Aufgeklappten galt.
@@ -448,7 +511,7 @@ impl Desktop {
         match pressed {
             (Some(spot), button) if self.under == Hit::Popup(Some(spot)) => match (spot, button) {
                 (Spot::News(news::Part::Card(id) | news::Part::Close(id)), 2) => self.open_mute(id, false),
-                (Spot::News(_), 2 | 4) => {}
+                (Spot::News(_) | Spot::Run(_), 2 | 4) => {}
                 _ => self.use_popup(spot),
             },
             _ => {}
@@ -479,11 +542,14 @@ impl Desktop {
         if let Hit::Menu(at) = under {
             return at.into_iter().for_each(|at| self.program_menu(at, self.pointer, false));
         }
+        if under == Hit::Start {
+            return self.show_manage(false);
+        }
         if !matches!(under, Hit::Nothing) {
             self.close_start();
             self.come_here();
         }
-        let item = |text: &str, what| Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what };
+        let item = |text: &str, what| Item::new(text, what);
         let open = |text: &str, address: &str| item(text, Do::Open(address.into()));
         let (look, here) = (self.dock.look, self.along(self.pointer));
         // Eine Möglichkeit von mehreren, und ein Schalter
@@ -537,7 +603,7 @@ impl Desktop {
     /// Rechtsklick auf ein Programm im Startmenü, das offen bleibt. `by_key`: Die erste Zeile ist gleich gewählt.
     pub fn program_menu(&mut self, at: usize, place: (i32, i32), by_key: bool) {
         let Some((path, pinned, group)) = self.program_at(at) else { return };
-        let item = |text: &str, what| Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what };
+        let item = |text: &str, what| Item::new(text, what);
         let groups = groups::ALL.into_iter().map(|other| Item { mark: Some(other == group), ..item(other.name(), Do::Sort(path.clone(), other)) }).collect();
         let items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
             Item { line: true, ..item("Als Administrator öffnen", Do::Admin(path)) }];
@@ -549,11 +615,39 @@ impl Desktop {
     }
     /// Über dem Knopf im Startmenü. `chosen`: „Ausschalten“ ist gleich gewählt.
     pub fn open_power(&mut self, button: Rect, chosen: bool) {
-        let item = |text: &str, wish| Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what: Do::Wish(wish) };
+        let item = |text: &str, wish| Item::new(text, Do::Wish(wish));
         let items = vec![item("Ausschalten", 1), item("Neustart", 0), Item { line: true, ..item("Abmelden", 2) }];
         let ((width, height), menu) = (size(&items), self.list_area());
         let area = Rect::sized(menu.right - AWAY - width, (button.top - 6 - height).max(menu.top + AWAY), width, height);
         self.show_popup(Popup { area, content: Content::Menu(items), chosen: chosen.then_some(Spot::Row(0)), first: 0, pressed: None, target: 0, at_bar: false, over: true, sub: None, news: None, mute: None, from: self.pointer });
+    }
+    /// Starttaste+X
+    pub fn toggle_manage(&mut self) {
+        if self.popup.as_ref().is_some_and(Popup::is_manage) {
+            return self.close_popup();
+        }
+        self.show_manage(true);
+    }
+    /// Alles für die Verwaltung, über dem Startknopf. `by_key`: Die erste Zeile ist gleich gewählt.
+    fn show_manage(&mut self, by_key: bool) {
+        self.close_start();
+        self.come_here();
+        let item = |sign, text: &str, letter, what| Item { sign, letter, ..Item::new(text, what) };
+        let open = |sign, text: &str, letter, path: &str| item(sign, text, letter, Do::Open(path.into()));
+        let first = |item| Item { line: true, ..item };
+        let ends = vec![item(sign::LOCK, "Sperren", 'S', Do::Lock), item(sign::SIGN_OUT, "Abmelden", 'A', Do::Wish(2)), item(sign::RESTART, "Neustart", 'N', Do::Wish(0)),
+            item(sign::POWER, "Ausschalten", 'U', Do::Wish(1))];
+        let items = vec![item(sign::LENS, "Suchen", 'S', Do::Search), item(sign::PLAY, "Ausführen", 'A', Do::Run), open(sign::DIRECTORY, "Dateien", 'D', start::FILES),
+            open(sign::SLIDERS, "Einstellungen", 'E', start::SETTINGS), first(item(sign::CONSOLE, "Konsole", 'K', Do::Console)),
+            item(sign::SHIELD, "Konsole als Administrator", 'O', Do::Admin(String::new())), first(open(sign::PULSE, "Systemmonitor", 'M', start::MONITOR)),
+            open(sign::CHIP, "Geräte", 'G', r"C:\Windows\System32\devmgmt.msc"), open(sign::LIST, "Ereignisse", 'R', r"C:\Windows\System32\eventvwr.msc"),
+            open(sign::DRIVE, "Speicherplatz", 'P', r"C:\Programme\Speicherplatz.exe"), open(sign::NET, "Netzwerk", 'N', "ms-settings:network"),
+            first(item(sign::SCREEN, "Schreibtisch zeigen", 'T', Do::HideAll)), Item { sub: ends, ..item(sign::POWER, "Ausschalten oder abmelden", 'U', Do::More) }];
+        let middle = self.along(self.ring_middle(self.dock.here));
+        self.open_menu(items, self.pointer, Some(middle), false);
+        if by_key {
+            self.point(Some(Spot::Row(0)));
+        }
     }
     /// Mitte einer Zeile im offenen Menü oder in seinem Untermenü
     #[cfg(feature = "selftest")]
@@ -571,7 +665,7 @@ impl Desktop {
     }
     /// Neben dem Plus der Konsole. `below` ist der Knopf dafür.
     pub fn tab_menu(&mut self, below: Rect) {
-        let item = |text: &str, key: &str, admin, typed| Item { text: text.into(), key: key.into(), line: false, mark: None, sub: Vec::new(), what: Do::Tab(admin, typed) };
+        let item = |text: &str, key: &str, admin, typed| Item { key: key.into(), ..Item::new(text, Do::Tab(admin, typed)) };
         let items = vec![item("Eingabeaufforderung", &shortcuts::text(Act::NewTab), false, ""), item("Als Administrator …", "", true, ""), item("SSH-Verbindung …", "", false, "ssh "),
             Item { line: true, what: Do::Open("ms-settings:console".into()), ..item("Schrift und Farben", "", false, "") }];
         let ((width, height), room) = (size(&items), self.work_on(self.screen_of(&below)));
@@ -641,7 +735,7 @@ impl Desktop {
     /// Menü zu einer Mitteilung: ihr Programm stumm stellen
     pub fn open_mute(&mut self, id: u32, by_key: bool) {
         let Some((path, name, muted)) = self.source_of(id) else { return };
-        let item = |text: String, what| Item { text, key: String::new(), line: false, mark: None, sub: Vec::new(), what };
+        let item = |text: String, what| Item::new(text, what);
         let name = notice::shorten(&name, 200, |text| NORMAL.width(text, TITLE_SIZE));
         let mut items = vec![item("Eine Stunde stumm".into(), Do::Mute(path.clone(), news::HOUR)), item("Immer stumm".into(), Do::Mute(path.clone(), news::ALWAYS)),
             item(format!("Einstellungen für {name}"), Do::Open("ms-settings:notifications".into()))];
@@ -690,6 +784,9 @@ impl Desktop {
     }
     pub fn show_control(&mut self, area: Rect, control: Control, chosen: Option<Spot>) {
         self.show_popup(Popup { area, content: Content::Control(control), chosen, first: 0, pressed: None, target: 0, at_bar: true, over: false, sub: None, news: None, mute: None, from: self.pointer });
+    }
+    pub fn open_run(&mut self, area: Rect, run: Run) {
+        self.show_popup(Popup { area, content: Content::Run(run), chosen: None, first: 0, pressed: None, target: 0, at_bar: true, over: false, sub: None, news: None, mute: None, from: self.pointer });
     }
     pub fn set_control(&mut self, place: Rect, control: Control, spot: Option<Spot>) {
         if let Some(Popup { area, content: Content::Control(own), chosen, .. }) = &mut self.popup {
@@ -740,6 +837,7 @@ impl Desktop {
             Spot::Cell(at) => return self.turn_calendar(|page| page.opened(at)),
             Spot::News(part) => return self.use_news(part),
             Spot::Control(part) => return self.use_control(part),
+            Spot::Run(part) => return self.use_run(part),
             Spot::Row(at) if popup.has_sub(at) => {
                 self.open_sub(at);
                 return self.point(Some(Spot::Sub(0)));
@@ -797,6 +895,11 @@ impl Desktop {
                         self.close_start();
                         start::wish(at);
                     }
+                    Do::Lock => self.lock(true),
+                    Do::Search => if !self.start.open {
+                        self.toggle_start();
+                    },
+                    Do::Run => self.toggle_run(),
                 }
             }
             (Content::Clips(clips, _), Spot::Row(at)) => {
@@ -897,6 +1000,9 @@ impl Desktop {
                 return;
             }
         }
+        if self.has_run() {
+            return self.swallow(key, |desktop| desktop.run_key(key, keyboard));
+        }
         if self.control().is_some() {
             return self.swallow(key, |desktop| if !desktop.control_key(key.code, keyboard.shift != [false; 2]) {
                 desktop.close_popup();
@@ -923,6 +1029,14 @@ impl Desktop {
                 }
                 _ => {}
             };
+        }
+        // In der Verwaltung reicht der Buchstabe, der neben der Zeile steht.
+        if let (Content::Menu(items), b'A'..=b'Z', false) = (&popup.content, key.code, keyboard.control) {
+            let inside = matches!(popup.chosen, Some(Spot::Sub(_)));
+            let shown = if inside { popup.subs() } else { items };
+            if let Some(at) = shown.iter().position(|item| item.letter == char::from(key.code)) {
+                return self.swallow(key, |desktop| desktop.use_popup(if inside { Spot::Sub(at) } else { Spot::Row(at) }));
+            }
         }
         // Im Untermenü geht es genauso, nur kürzer.
         if let Some(Spot::Sub(at)) = popup.chosen {
@@ -1026,6 +1140,10 @@ impl Desktop {
             Content::Control(_) => {
                 let inks = self.face_into(canvas, &popup.area, WINDOW_RADIUS);
                 self.control_content(canvas, cache, inks);
+            }
+            Content::Run(_) => {
+                let inks = self.face_into(canvas, &popup.area, WINDOW_RADIUS);
+                self.run_content(canvas, cache, inks, if let Some(Spot::Run(part)) = popup.chosen { Some(part) } else { None });
             }
             Content::Clips(clips, open) => {
                 canvas.field(&popup.area, WINDOW_RADIUS, BORDER, SURFACE);
@@ -1146,7 +1264,7 @@ pub fn test() {
             Spot::Today => calendar::today(&popup.area),
             Spot::Title => calendar::title(&popup.area, shown(d)),
             Spot::Cell(at) => calendar::cell(&popup.area, at),
-            Spot::News(_) | Spot::Control(_) => popup.area,
+            Spot::News(_) | Spot::Control(_) | Spot::Run(_) => popup.area,
         })
     };
     let is_menu = |d: &Desktop| d.popup.as_ref().is_some_and(Popup::is_menu);

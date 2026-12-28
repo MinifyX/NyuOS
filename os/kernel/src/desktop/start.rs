@@ -341,6 +341,12 @@ impl Start {
         }
         self.entries.extend(entries);
     }
+    pub fn programs(&self) -> impl Iterator<Item = &Entry> {
+        self.entries.iter()
+    }
+    pub fn browser(&self) -> Option<&str> {
+        self.facts.browser.as_deref()
+    }
     fn group(&self, at: usize) -> Group {
         let entry = &self.entries[at];
         self.memory.group(&entry.path).unwrap_or(entry.group)
@@ -726,6 +732,16 @@ impl Desktop {
         self.start.recent.clear();
         self.start.facts = Facts::default();
     }
+    /// Die Konsole ist immer da, ihr Symbol zeichnet der Kernel selbst.
+    pub fn ready_console_icon(&mut self) {
+        if self.start.entries.is_empty() {
+            self.start.set(Vec::new());
+        }
+        let sides = SIDES.map(|side| self.scale.size(side));
+        if self.start.entries[0].icons[0].len() != (sides[0] as usize).pow(2) {
+            self.start.entries[0].icons = sides.map(|side| dock::console_icon(side).into());
+        }
+    }
     pub fn toggle_start(&mut self) {
         self.close_popup();
         self.damage_menu();
@@ -737,13 +753,7 @@ impl Desktop {
         } else {
             self.start.sight = Sight::default();
             self.start.user = crate::accounts::name_of(self.session).unwrap_or_default();
-            if self.start.entries.is_empty() {
-                self.start.set(Vec::new());
-            }
-            let sides = SIDES.map(|side| self.scale.size(side));
-            if self.start.entries[0].icons[0].len() != (sides[0] as usize).pow(2) {
-                self.start.entries[0].icons = sides.map(|side| dock::console_icon(side).into());
-            }
+            self.ready_console_icon();
         }
         self.start.open = !self.start.open;
         (self.start.wide, self.start.twelve) = (self.menu_size().0, self.dock.look.has(BAR_TWELVE));
@@ -1023,7 +1033,7 @@ impl Desktop {
     }
     fn search_place(&self) -> Place {
         let area = self.search_area();
-        Place { room: Rect::new(area.left + 14, area.top, area.right - 14, area.bottom), size: TEXT_SIZE, dots: None }
+        Place { room: Rect::new(area.left + 14, area.top, area.right - 14, area.bottom), size: TEXT_SIZE, dots: None, font: &NORMAL }
     }
     /// Steht oben das Feld oder der Name einer Kategorie?
     fn has_field(&self) -> bool {

@@ -132,12 +132,15 @@ impl Drop for Shown {
 struct Past {
     text: Store,
     more: Store,
+    web: bool,
     since: u64,
     shown: Shown,
 }
 struct Clipboard {
     text: Store,
     more: Store,
+    /// Ein Browser hat es hineingelegt.
+    web: bool,
     /// Ändert sich mit jedem neuen Inhalt.
     number: u32,
     /// Neueste zuerst
@@ -147,11 +150,11 @@ struct Clipboard {
     /// Sekunden, 0 = bis zum Abmelden
     lasts: u64,
 }
-static CLIPBOARD: Mutex<Clipboard> = Mutex::new(Clipboard { text: Store::EMPTY, more: Store::EMPTY, number: 0, past: VecDeque::new(), next: 1, wanted: true, lasts: USUAL });
+static CLIPBOARD: Mutex<Clipboard> = Mutex::new(Clipboard { text: Store::EMPTY, more: Store::EMPTY, web: false, number: 0, past: VecDeque::new(), next: 1, wanted: true, lasts: USUAL });
 
 impl Clipboard {
     fn put(&mut self, text: Store, more: Store) {
-        (self.text, self.more) = (text, more);
+        (self.text, self.more, self.web) = (text, more, false);
         self.number = self.number.wrapping_add(1).max(1);
     }
     /// Nimmt den jetzigen Inhalt in den Verlauf auf, falls er dorthin darf.
@@ -172,7 +175,7 @@ impl Clipboard {
         if self.past.try_reserve(1).is_err() {
             return;
         }
-        self.past.push_front(Past { text, more, since: time::now(), shown });
+        self.past.push_front(Past { text, more, web: self.web, since: time::now(), shown });
         while self.past.len() > MOST || self.past.iter().map(|past| past.text.bytes + past.more.bytes).sum::<usize>() > MOST_BYTES {
             self.past.pop_back();
         }
@@ -326,6 +329,7 @@ pub fn clear() {
 /// unbemerkt etwas Altes ein.
 pub fn set(process: u32, (text, units): (u64, u64), (more, bytes): (u64, u64)) -> Result<u32, Status> {
     check(process)?;
+    let web = is_browser(process);
     let number = {
         let mut clipboard = CLIPBOARD.lock();
         clipboard.put(Store::EMPTY, Store::EMPTY);
@@ -342,8 +346,28 @@ pub fn set(process: u32, (text, units): (u64, u64), (more, bytes): (u64, u64)) -
         return Err(Status::ACCESS_DENIED);
     }
     clipboard.put(text, more);
+    clipboard.web = web;
     clipboard.remember();
     Ok(clipboard.number)
+}
+// shortcut: nur bekannte Namen. Ein Browser, der anders heißt, fällt nicht auf, bis Programme sagen, dass sie einer sind.
+fn is_browser(process: u32) -> bool {
+    const BROWSERS: [&str; 9] = ["firefox", "chrome", "chromium", "msedge", "brave", "opera", "vivaldi", "librewolf", "waterfox"];
+    let mut found = false;
+    crate::scheduler::visit_programs(|thread| if thread.process.id == process {
+        let name = &thread.process.name;
+        let name = name.get(..name.len().saturating_sub(4)).filter(|_| name.to_ascii_lowercase().ends_with(".exe")).unwrap_or(name);
+        found = BROWSERS.iter().any(|own| name.eq_ignore_ascii_case(own));
+    });
+    found
+}
+/// Kommt der jetzige Inhalt aus einem Browser?
+pub fn is_from_web() -> bool {
+    CLIPBOARD.lock().web
+}
+#[cfg(feature = "selftest")]
+pub fn pretend_web() {
+    CLIPBOARD.lock().web = true;
 }
 /// Text vom System selbst, etwa die Uhrzeit
 pub fn set_text(text: &str) {
@@ -367,6 +391,7 @@ pub fn take(id: u32) -> bool {
     let Some(at) = clipboard.past.iter().position(|past| past.shown.id == id) else { return false };
     let Some(past) = clipboard.past.remove(at) else { return false };
     clipboard.put(past.text.clone(), past.more.clone());
+    clipboard.web = past.web;
     clipboard.past.push_front(past);
     true
 }

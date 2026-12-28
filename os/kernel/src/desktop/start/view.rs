@@ -194,13 +194,13 @@ impl Desktop {
         (place.left + OUT, place.top + (ROW - SMALL) / 2)
     }
     /// Symbol eines Programms in einer der Größen aus `SIDES`
-    fn program_into(&self, canvas: &mut Canvas, entry: &Entry, size: usize, (left, top): (i32, i32)) {
+    pub fn program_into(&self, canvas: &mut Canvas, entry: &Entry, size: usize, (left, top): (i32, i32)) {
         match &*entry.icons[size] {
             [] => dateiart::draw(canvas, Kind::Program, left, top, SIDES[size], self.tint),
             icon => paint::picture_into(canvas, icon, SIDES[size], self.tint, (left, top)),
         }
     }
-    fn file_into(&self, canvas: &mut Canvas, name: &str, folder: bool, (left, top): (i32, i32)) {
+    pub fn file_into(&self, canvas: &mut Canvas, name: &str, folder: bool, (left, top): (i32, i32)) {
         let kind = Kind::of(&name.encode_utf16().collect::<Vec<_>>(), folder);
         dateiart::draw(canvas, kind, left, top, SMALL, self.tint);
     }

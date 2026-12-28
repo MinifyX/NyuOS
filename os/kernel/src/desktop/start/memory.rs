@@ -4,12 +4,13 @@ use super::groups::Group;
 use alloc::{format, string::String, vec::Vec};
 
 /// Unter diesen Namen steht es dort, jedes als Liste von Texten.
-pub const VALUES: [&str; 4] = ["Angeheftet", "Kategorien", "Programme", "Bekannt"];
+pub const VALUES: [&str; 5] = ["Angeheftet", "Kategorien", "Programme", "Bekannt", "Ausgeführt"];
 /// Die Konsole hat keine Datei. Hier heißt sie so, im Menü ist ihr Pfad leer.
 const CONSOLE: &str = "Konsole";
 /// So viele zuletzt benutzte Programme und so viele bekannte bleiben höchstens stehen.
 const MOST_USED: usize = 20;
 const MOST_KNOWN: usize = 1000;
+const MOST_RUNS: usize = 20;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Memory {
@@ -21,11 +22,13 @@ pub struct Memory {
     pub used: Vec<(u64, String)>,
     /// Alles, was nicht mehr neu ist. Beim ersten Mal steht das noch nicht fest.
     pub known: Option<Vec<String>>,
+    /// Was er unter „Ausführen“ geöffnet hat, das neueste vorn: wie es heißt, `|` und was getippt war
+    pub runs: Vec<String>,
 }
 impl Default for Memory {
     fn default() -> Self {
         let pinned = ["", super::FILES, super::SETTINGS, super::MONITOR].map(String::from);
-        Memory { pinned: pinned.into(), groups: Vec::new(), used: Vec::new(), known: None }
+        Memory { pinned: pinned.into(), groups: Vec::new(), used: Vec::new(), known: None, runs: Vec::new() }
     }
 }
 fn outside(path: &str) -> String {
@@ -40,8 +43,10 @@ pub fn read_used(line: &str) -> Option<(u64, String)> {
     Some((time.parse().ok()?, inside(path)))
 }
 impl Memory {
-    pub fn read(values: [Option<Vec<String>>; 4]) -> Self {
-        let [pinned, groups, used, known] = values;
+    pub fn read(values: [Option<Vec<String>>; 5]) -> Self {
+        let [pinned, groups, used, known, runs] = values;
+        let mut runs = runs.unwrap_or_default();
+        runs.truncate(MOST_RUNS);
         let list = |lines: Vec<String>| lines.iter().map(|line| inside(line)).collect::<Vec<_>>();
         let mut used: Vec<_> = used.unwrap_or_default().iter().filter_map(|line| read_used(line)).collect();
         used.sort_by(|a, b| b.0.cmp(&a.0));
@@ -50,13 +55,13 @@ impl Memory {
             let (group, path) = line.split_once('|')?;
             Some((inside(path), Group::of(group)?))
         });
-        Memory { pinned: pinned.map_or(Memory::default().pinned, list), groups: groups.collect(), used, known: known.map(list) }
+        Memory { pinned: pinned.map_or(Memory::default().pinned, list), groups: groups.collect(), used, known: known.map(list), runs }
     }
     /// Umkehrung von `read`
-    pub fn lines(&self) -> [Option<Vec<String>>; 4] {
+    pub fn lines(&self) -> [Option<Vec<String>>; 5] {
         let list = |paths: &Vec<String>| paths.iter().map(|path| outside(path)).collect();
         [Some(list(&self.pinned)), Some(self.groups.iter().map(|(path, group)| format!("{}|{}", group.name(), outside(path))).collect()),
-            Some(self.used.iter().map(|(time, path)| format!("{time}|{}", outside(path))).collect()), self.known.as_ref().map(list)]
+            Some(self.used.iter().map(|(time, path)| format!("{time}|{}", outside(path))).collect()), self.known.as_ref().map(list), Some(self.runs.clone())]
     }
     pub fn is_pinned(&self, path: &str) -> bool {
         self.pinned.iter().any(|own| own.eq_ignore_ascii_case(path))
@@ -92,11 +97,16 @@ impl Memory {
         self.used.insert(0, (time, path.into()));
         self.used.truncate(MOST_USED);
     }
+    pub fn ran(&mut self, title: &str, text: &str) {
+        self.runs.retain(|line| line.split_once('|').is_some_and(|one| !one.1.eq_ignore_ascii_case(text)));
+        self.runs.insert(0, format!("{title}|{text}"));
+        self.runs.truncate(MOST_RUNS);
+    }
 }
 
 #[cfg(feature = "selftest")]
 pub fn test() {
-    let first = Memory::read([None, None, None, None]);
+    let first = Memory::read([None, None, None, None, None]);
     assert!(first == Memory::default() && first.is_pinned("") && first.is_pinned(super::FILES) && !first.is_new("a"));
     let mut memory = Memory { known: Some(Vec::new()), ..Memory::default() };
     for path in [&first.pinned[..], &["b".into()]].concat() {
@@ -114,8 +124,12 @@ pub fn test() {
     memory.using(7, "");
     memory.using(9, "A");
     assert!(!memory.is_new("a") && memory.used == [(9, "A".into()), (7, "".into())] && memory.groups.len() == 2 && memory.group("b|C") == Some(Group::Office));
+    memory.ran("Konsole", "cmd");
+    memory.ran("Ordner", "a|b");
+    memory.ran("Konsole", "CMD");
+    assert!(memory.runs == ["Konsole|CMD", "Ordner|a|b"]);
     assert!(Memory::read(memory.lines()) == memory, "{memory:?}");
     // Von Hand Verändertes stört nicht.
-    let odd = Memory::read([Some(Vec::new()), Some(["Spiele|x".into(), "Büro".into()].into()), Some(["|x".into(), "x|y".into(), "3".into(), "3|".into()].into()), None]);
+    let odd = Memory::read([Some(Vec::new()), Some(["Spiele|x".into(), "Büro".into()].into()), Some(["|x".into(), "x|y".into(), "3".into(), "3|".into()].into()), None, None]);
     assert!(odd.groups.is_empty() && odd.used == [(3, "".into())]);
 }

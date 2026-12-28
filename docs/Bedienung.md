@@ -32,6 +32,8 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 | Windows + V | Verlauf der Zwischenablage |
 | Windows + E | Dateien |
 | Windows + S | Suchen |
+| Windows + R | Ausführen |
+| Windows + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
 | Windows + I | Einstellungen |
 | Windows + U | Bedienungshilfen |
 | Windows + Leertaste | Tastaturlayout wechseln |
@@ -50,6 +52,16 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 Alle Kürzel stehen in den Einstellungen unter „Tastatur“, „Tastenkürzel“ auf einem Bild deiner Tastatur. Dort kannst du sie tauschen, ausschalten und freie Tasten mit einem Programm belegen. Hältst du Strg, Alt, Umschalt oder die Windows-Taste, siehst du, was dann darauf liegt. Neben den Ebenen wählst du, wo die Kürzel gelten: überall, in der Konsole, in „Dateien“, im Systemmonitor oder in den Einstellungen.
 
 Kommst du vom Mac, stell unter „Tastatur“, „Vorlage“ auf macOS um. Dann kopiert ⌘C, ⌘ mit der Leertaste sucht, ⌘Q beendet ein Programm und ⌃⌘Q sperrt. Programme von Windows bekommen für ⌘C ganz normal Strg+C. Ohne Apple-Tastatur liegt ⌘ auf Alt neben der Leertaste oder auf der Windows-Taste, wie du willst. Vor dem Umstellen siehst du, was sich ändert, und deine eigenen Kürzel bleiben.
+
+## Ausführen
+
+Mit Windows + R tippst du ein Programm, einen Ordner oder eine Adresse ein. Darunter steht gleich, was aufgeht. Die Eingabetaste öffnet es, Strg + Umschalt + Eingabe öffnet es als Administrator.
+
+Viele Namen aus Windows gehen auch hier: `taskmgr` öffnet den Systemmonitor, `control` die Einstellungen, `ncpa.cpl` die Netzwerkadapter und `services.msc` die Dienste. `%appdata%` und ähnliche Ordner kennt es auch. Vertippst du dich, schlägt es etwas vor.
+
+Solange das Feld leer ist, steht dort, was du zuletzt geöffnet hast. Mit Entf nimmst du eine Zeile heraus.
+
+Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verlangen nie, dass du hier etwas einfügst. Ordner im Netzwerk (`\\server\ordner`) gehen noch nicht.
 
 ## Eingabezeile
 

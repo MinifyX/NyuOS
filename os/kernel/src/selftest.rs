@@ -384,6 +384,7 @@ fn second_part(slow: bool) {
     crate::clipboard::test();
     desktop::test_bar();
     desktop::popup::test();
+    desktop::run::test();
     desktop::news::test(Some(crate::random::next() as usize));
     desktop::pill::test(Some(crate::random::next() as usize));
     desktop::control::test(Some(crate::random::next() as usize));

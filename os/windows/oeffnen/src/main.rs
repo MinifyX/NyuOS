@@ -22,6 +22,45 @@ extern "system" {
     fn CloseHandle(handle: u64) -> i32;
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, how: u32, flags: u32, template: u64) -> u64;
     fn Sleep(milliseconds: u32);
+    fn GetStdHandle(which: u32) -> u64;
+    fn WriteFile(file: u64, buffer: *const u8, length: u32, count: *mut u32, overlapped: u64) -> i32;
+}
+#[bridge::import]
+#[link(name = "comdlg32", kind = "raw-dylib")]
+extern "system" {
+    fn GetOpenFileNameW(request: *mut Choice) -> i32;
+}
+
+/// OPENFILENAMEW, benannt nur, was wir brauchen
+#[repr(C)]
+struct Choice {
+    size: u32,
+    start: [nt::Word; 2],
+    filter: *const u16,
+    custom: nt::Word,
+    custom_size: u32,
+    filter_index: u32,
+    file: *mut u16,
+    file_size: u32,
+    more: [nt::Word; 3],
+    caption: *const u16,
+    flags: u32,
+    offsets: u32,
+    rest: [nt::Word; 7],
+}
+// Verrutscht hier ein Feld, stürzt der Dialog ab.
+const _: () = assert!(core::mem::offset_of!(Choice, file) == if size_of::<usize>() == 8 { 48 } else { 28 });
+/// Für „Ausführen“: lässt eine Datei auswählen und schreibt ihren Pfad in die Ausgabe. Dort liest ihn der Kernel.
+unsafe fn browse() {
+    const OUTPUT: u32 = -11i32 as u32;
+    let (mut file, filter, caption) = ([0u16; 1024], gui::wide("Programme\0*.exe;*.com;*.bat;*.cmd\0Alle Dateien\0*.*\0"), gui::wide("Durchsuchen"));
+    // OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OFN_HIDEREADONLY
+    let mut choice = Choice { size: size_of::<Choice>() as u32, start: [0; 2], filter: filter.as_ptr(), custom: 0, custom_size: 0, filter_index: 1, file: file.as_mut_ptr(), file_size: file.len() as u32,
+        more: [0; 3], caption: caption.as_ptr(), flags: 0x1804, offsets: 0, rest: [0; 7] };
+    if GetOpenFileNameW(&mut choice) != 0 {
+        let (path, mut count) = (alloc::string::String::from_utf16_lossy(base::text::slice(file.as_ptr())), 0);
+        WriteFile(GetStdHandle(OUTPUT), path.as_ptr(), path.len() as u32, &mut count, 0);
+    }
 }
 #[bridge::import]
 #[link(name = "shell32", kind = "raw-dylib")]
@@ -81,6 +120,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if line.iter().copied().rev().take(10).eq("/anmeldung".bytes().rev().map(u16::from)) {
         start_all();
         announce();
+        return 0;
+    }
+    if line.iter().copied().rev().take(12).eq("/durchsuchen".bytes().rev().map(u16::from)) {
+        browse();
         return 0;
     }
     let mut parts = line.rsplit(|&c| c == b'"'.into()).skip(1);
