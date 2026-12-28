@@ -30,7 +30,8 @@ def data(part, page):
     if not part:
         things = [site | {"description": about},
                   {"@type": "SoftwareSourceCode", "@id": SITE + "#nyuos", "name": "NyuOS", "url": SITE, "description": about, "image": SITE + "vorschau.png",
-                   "programmingLanguage": "Rust", "creativeWorkStatus": "In Entwicklung, noch nicht veröffentlicht", "author": {"@id": maker["@id"]},
+                   "programmingLanguage": "Rust", "creativeWorkStatus": "In Entwicklung", "codeRepository": "https://github.com/MinifyX/NyuOS",
+                   "license": "https://spdx.org/licenses/GPL-2.0-or-later.html", "author": {"@id": maker["@id"]},
                    "keywords": "Betriebssystem, Rust, Kernel, Windows-Programme, KI-Agenten, Sandbox"}]
     else:
         own = {"@type": "WebPage", "@id": SITE + part, "url": SITE + part, "name": title, "description": about, "inLanguage": "de",

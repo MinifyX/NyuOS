@@ -2,7 +2,7 @@
 
 > NyuOS ist ein eigenes Betriebssystem von MinifyX, geschrieben in Rust. Es hat einen eigenen Kernel, braucht kein Linux und soll Windows-Programme ohne Änderungen starten.
 
-Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code ist offen und steht unter der GPL. MinifyX baut nebenbei weiter daran, ohne Garantie, wie schnell es vorangeht. Wer einen Teil übernehmen möchte, kann sich unter nyuos@nyuos.de melden. Hintergründe und Mauszeiger gibt es schon zum Herunterladen.
+Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code ist offen, steht unter der GPL und liegt auf GitHub: https://github.com/MinifyX/NyuOS. MinifyX baut nebenbei weiter daran, ohne Garantie, wie schnell es vorangeht. Wer einen Teil übernehmen möchte, kann sich unter nyuos@nyuos.de melden. Hintergründe und Mauszeiger gibt es schon zum Herunterladen.
 
 ## Was läuft
 
@@ -93,6 +93,8 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [Was läuft und was nicht](https://nyuos.de/was-laeuft/): Stand, Lücken, Pläne und die zwölf Etappen
 - [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS
 - [Fragen und Antworten](https://nyuos.de/fragen/)
+- [Code von NyuOS](https://github.com/MinifyX/NyuOS): Kernel, Programme, Tests und diese Webseite
+- [NyuOS-Design](https://github.com/MinifyX/NyuOS-Design): Logo, Farben, Schriften, Zeiger und Hintergründe
 - [Doku zu NyuPhotos](https://github.com/MinifyX/NyuPhotos/wiki): die Foto-App installieren, benutzen und bauen
 - [Doku zu NyuKit](https://github.com/MinifyX/NyuKit/wiki): eigene Programme mit dem gemeinsamen Unterbau schreiben
 - [MinifyX](https://minifyx.de/): Wer NyuOS baut
