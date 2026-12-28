@@ -806,6 +806,12 @@ fn test_carry() {
     pull(inside, Ok(nt::window::DROP_TAKES));
     with(|d| d.click(200, 200));
     assert!(give(false) == refused, "Altes Loslassen gilt noch");
+    // Ein Klick in den Inhalt holt das Fenster eines anderen Programms sofort nach vorn.
+    with(|d| {
+        d.activate(to);
+        d.click(200, 200);
+        assert!(d.active == from, "Fremdes Fenster bleibt hinten");
+    });
     // Ohne Administratorrechte kommt nichts bei einem Programm mit ihnen an, umgekehrt schon.
     accept_files(TO, to, true, true).unwrap();
     pull(inside, Ok(nt::window::DROP_REFUSES));
@@ -1212,10 +1218,19 @@ pub fn test_windows(rounds: i32) {
     };
     let mut console = Rect::default();
     on(&mut |d| console = d.frame(1));
-    // Klick in den Inhalt: Das Fenster wird aktiv und bekommt die Taste.
-    let found = on(&mut |d| d.click(150, 180));
-    assert!(found == [(b, EVENT_ACTIVE, 0, 0), (a, EVENT_ACTIVE, 1, 0), (a, WM_LBUTTONDOWN, 1, 0),
-        (a, WM_LBUTTONUP, 0, 0)], "{found:x?}");
+    // Klick in den Inhalt eines Fensters desselben Programms: Es bekommt die Taste, ob es nach vorn kommt, entscheidet `user32`.
+    let found = on(&mut |d| {
+        d.click(150, 180);
+        assert!(d.active == b);
+    });
+    assert!(found == [(a, WM_LBUTTONDOWN, 1, 0), (a, WM_LBUTTONUP, 0, 0)], "{found:x?}");
+    // An der Titelleiste kommt es sofort.
+    let found = on(&mut |d| {
+        d.click(250, 110);
+        // Das Ziehen gleich danach ist kein Doppelklick.
+        d.click = (0, 0);
+    });
+    assert!(found == [(b, EVENT_ACTIVE, 0, 0), (a, EVENT_ACTIVE, 1, 0)], "{found:x?}");
     // Verdeckte Stelle gehört dem vorderen Fenster.
     assert!(on(&mut |d| d.click(350, 270)) == [(a, WM_LBUTTONDOWN, 1, 0), (a, WM_LBUTTONUP, 0, 0)]);
     // An der Titelleiste verschieben. Das Fenster selbst erfährt nichts von den Klicks.
