@@ -10,6 +10,7 @@ pub const WM_DESTROY: u32 = 2;
 pub const WM_MOVE: u32 = 3;
 pub const WM_SIZE: u32 = 5;
 pub const WM_ACTIVATE: u32 = 6;
+pub const WM_MOUSEACTIVATE: u32 = 0x21;
 pub const WM_SETFOCUS: u32 = 7;
 pub const WM_KILLFOCUS: u32 = 8;
 pub const WM_ENABLE: u32 = 0xa;
@@ -281,6 +282,20 @@ pub unsafe fn settle(handle: u64) {
     state().refresh(handle);
 }
 
+/// Nach dem Wechsel nach vorn: Davon sollen die Fenster gleich erfahren und nicht erst nach dem Klick, der ihn ausgelöst hat.
+pub unsafe fn activations() {
+    fetch(&0);
+    loop {
+        let next = {
+            let mut state = state();
+            let raw = &mut state.queue().raw;
+            raw.iter().position(|entry| entry[0] != 0 && entry[1] as u32 == EVENT_ACTIVE).and_then(|at| raw.remove(at))
+        };
+        let Some(entry) = next else { return };
+        convert(entry);
+    }
+}
+
 fn resized(handle: u64) {
     let mut state = state();
     state.refresh_and_resize(handle);
@@ -427,6 +442,10 @@ unsafe fn convert(entry: [u64; 6]) {
             if !captured {
                 let screen = pack(place.0, place.1);
                 let hit = send(target, WM_NCHITTEST, 0, screen);
+                // Links, rechts, Mitte und die an der Seite
+                if [0x201, 0x204, 0x207, 0x20b].contains(&message) && (!window::click_activates(window, target, hit, message) || !state().windows.contains_key(&target)) {
+                    return;
+                }
                 send(target, WM_SETCURSOR, target, hit & 0xffff | i64::from(message) << 16);
                 if hit != frame::HIT_CLIENT {
                     // Der Rahmen hat eigene Nachrichten mit Stellen auf dem Bildschirm.
@@ -1015,6 +1034,12 @@ pub unsafe extern "system" fn DefWindowProcW(handle: u64, message: u32, first: u
         }
         WM_CLOSE => {
             window::DestroyWindow(handle);
+        }
+        // Erst darf das umgebende Fenster entscheiden, sonst kommt es nach vorn (MA_ACTIVATE).
+        WM_MOUSEACTIVATE => {
+            let parent = state().windows.get(&handle).filter(|window| window.is_child()).map(|window| window.parent);
+            let answer = parent.map_or(0, |parent| send(parent, message, first, second));
+            return if answer != 0 { answer } else { 1 };
         }
         WM_PAINT => {
             let mut paint = paint::Paint::default();

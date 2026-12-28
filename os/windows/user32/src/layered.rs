@@ -53,6 +53,32 @@ pub unsafe fn shown(handle: u64) {
     present(window.kernel, &Rect::new(0, 0, size.0, size.1), size, new, &pixels);
 }
 
+/// Macht ein Fenster zu Glas oder wieder zu einem gewöhnlichen. Das geht nur ohne Titelleiste, den Rahmen zeichnet der Kernel deckend.
+/// Für `dwmapi`, liefert 0 oder einen Fehler.
+#[bridge::export]
+pub unsafe extern "system" fn NyuSetGlass(handle: u64, on: i32) -> u32 {
+    let mut state = state();
+    let Some(window) = state.windows.get_mut(&handle) else { return ERROR_INVALID_WINDOW };
+    if window.is_child() || on != 0 && window.has(WS_CAPTION) {
+        return NOT_SUPPORTED;
+    }
+    let on = on != 0;
+    if window.glass == on {
+        return 0;
+    }
+    window.glass = on;
+    // Mit eigenen Bildern oder einer durchsichtigen Farbe gilt schon etwas anderes.
+    if window.picture.is_none() && window.layer.is_none_or(|layer| layer.2 & 1 == 0) {
+        let alpha = window.layer.filter(|layer| layer.2 & 2 != 0).map_or(255, |layer| layer.1);
+        if done(NyuSetWindowOpacity(window.kernel, alpha.into(), if on { PER_PIXEL } else { nt::window::NO_KEY })) == 0 {
+            window.glass = !on;
+            return NOT_SUPPORTED;
+        }
+        state.invalidate_tree(handle);
+    }
+    0
+}
+
 unsafe fn update(handle: u64, new: &Update) -> i32 {
     let (id, frame, client, known, scale) = match state().windows.get(&handle) {
         None => return fail(ERROR_INVALID_WINDOW),

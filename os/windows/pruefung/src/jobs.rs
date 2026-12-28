@@ -25,6 +25,8 @@ extern "system" {
     fn ResumeThread(thread: u64) -> u32;
     fn WaitForSingleObject(handle: u64, time: u32) -> u32;
     fn VirtualAlloc(address: u64, size: u64, kind: u32, protection: u32) -> u64;
+    fn GetCurrentProcess() -> u64;
+    fn K32GetProcessMemoryInfo(process: u64, target: *mut nt::Word, size: u32) -> i32;
     fn GetPriorityClass(process: u64) -> u32;
     fn SetPriorityClass(process: u64, class: u32) -> i32;
     fn CloseHandle(handle: u64) -> i32;
@@ -400,12 +402,16 @@ pub unsafe fn child(mode: &str) -> u32 {
             return code;
         }
         "job-speicher" => {
-            let mut got = 0;
+            // Was das Programm selbst braucht, zählt mit. PROCESS_MEMORY_COUNTERS: zwei Zahlen, dann Größen, die siebte ist der belegte Speicher.
+            let mut own = [0 as nt::Word; 10];
+            assert!(K32GetProcessMemoryInfo(GetCurrentProcess(), own.as_mut_ptr(), if WORD == 8 { 72 } else { 40 }) != 0);
+            let own = own[if WORD == 8 { 7 } else { 8 }] as u64;
+            let mut got = 0u32;
             while got < 100 && VirtualAlloc(0, 1 << 20, 0x3000, 4) != 0 {
                 got += 1;
             }
-            // Auf ein paar MiB kommt es nicht an, die braucht das Programm selbst.
-            return GetLastError() * 0x1_0000 + u32::from((50..64).contains(&got));
+            // Genau bis zur Grenze: Eins mehr passt nicht hinein. Auf ein MiB für die Verwaltung kommt es nicht an.
+            return GetLastError() * 0x1_0000 + u32::from((62 << 20..=64 << 20).contains(&(own + (u64::from(got) << 20))));
         }
         "job-fenster" => {
             // Je ein Byte: öffnen, lesen, abfragen, ändern. 0 = ging, sonst der Fehler

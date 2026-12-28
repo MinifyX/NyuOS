@@ -48,8 +48,22 @@ fn tail(path: &str) -> String {
     let start = path.rmatch_indices('\\').nth(1).map_or(0, |found| found.0 + 1);
     path[start..].to_lowercase()
 }
-/// Worauf die Verknüpfungen in diesen Startmenüs zeigen, mit ihrem Namen. Was mit dem Anmelden startet, zählt nicht.
-fn links(menus: &[String], who: &Token) -> BTreeMap<String, String> {
+/// Setzt Variablen wie `%LOCALAPPDATA%` ein, soweit es sie gibt. `all` ist die Umgebung eines Programms.
+fn expand(path: &str, all: &str) -> String {
+    let mut full = String::from(path);
+    for (name, value) in all.split('\0').filter_map(|one| one.split_once('=')) {
+        let name = format!("%{name}%");
+        if full.get(..name.len()).is_some_and(|start| start.eq_ignore_ascii_case(&name)) {
+            full = format!("{value}{}", &full[name.len()..]);
+        }
+    }
+    full
+}
+/// Worauf eine Verknüpfung zeigt: ihr Name und der ganze Pfad des Ziels
+type Links = BTreeMap<String, (String, String)>;
+/// Worauf die Verknüpfungen in diesen Startmenüs zeigen, nach dem Ende des Pfads. Was mit dem Anmelden startet, zählt nicht.
+fn links(menus: &[String], who: &Token) -> Links {
+    let all = crate::accounts::environment(who);
     let (mut found, mut folders, mut at) = (BTreeMap::new(), menus.to_vec(), 0);
     while let Some(folder) = folders.get(at).filter(|_| at < MOST).cloned() {
         at += 1;
@@ -62,7 +76,8 @@ fn links(menus: &[String], who: &Token) -> BTreeMap<String, String> {
             } else if found.len() < MOST && one.size as usize <= link::MOST {
                 let data = open(&path, who).and_then(|file| file.load().ok()).unwrap_or_default();
                 if let Some(link) = link::read(&data, &path.encode_utf16().collect::<Vec<_>>()) {
-                    found.entry(tail(&String::from_utf16_lossy(&link.target))).or_insert_with(|| one.name[..one.name.len() - 4].into());
+                    let target = expand(&String::from_utf16_lossy(&link.target), &all);
+                    found.entry(tail(&target)).or_insert_with(|| (one.name[..one.name.len() - 4].into(), target));
                 }
             }
         }
@@ -79,7 +94,7 @@ fn services(who: &Token) -> Vec<String> {
 struct Hints {
     /// Ohne Beobachter: Den Ordner gab es noch nicht.
     folders: Vec<(String, Option<Arc<fat::Watch>>)>,
-    links: BTreeMap<String, String>,
+    links: Links,
     services: Vec<String>,
 }
 static HINTS: Mutex<Option<Arc<Hints>>> = Mutex::new(None);
@@ -108,7 +123,7 @@ fn sounds_like_helper(file: &str) -> bool {
 }
 /// Kennzeichnet, was im Ordner eines Programms nur mithilft. Zuerst zählt, was es selbst ins Startmenü gelegt hat, dann ob es ein Dienst
 /// ist. Ohne Verknüpfung sagt es der Name, aber nur neben einem anderen Programm. Was lose in `folders` liegt, bleibt immer.
-fn mark_helpers(entries: &mut [Entry], folders: &[String], links: &BTreeMap<String, String>, services: &[String]) {
+fn mark_helpers(entries: &mut [Entry], folders: &[String], links: &Links, services: &[String]) {
     fn parent(path: &str) -> &str {
         path.rsplit_once('\\').map_or("", |parts| parts.0)
     }
@@ -162,16 +177,23 @@ pub fn programs(folders: &[String], menus: &[String], who: &Arc<Token>) -> Vec<E
         }
         add(folder, all);
     }
+    let hints = hints(menus, who);
+    // Manche liegen tiefer oder beim Benutzer selbst, wie Chrome und Zen. Von denen weiß nur ihre Verknüpfung.
+    let deep = |path: &str| folders.iter().any(|folder| path.get(..folder.len()).is_some_and(|start| start.eq_ignore_ascii_case(folder)) && path[folder.len()..].matches('\\').count() <= 2);
+    for (_, target) in hints.links.values() {
+        let Some(target) = open(target, who).and_then(|file| String::from_utf16(&file.path()).ok()).map(|path| fat::with_drive(&path)) else { continue };
+        let Some((folder, file)) = target.rsplit_once('\\').filter(|_| !deep(&target)) else { continue };
+        add(folder, list(folder, ".exe", who).into_iter().filter(|found| !found.folder && found.name.eq_ignore_ascii_case(file)).collect());
+    }
     let mut found: Vec<Entry> = now.values().filter_map(|known| known.3.clone()).collect();
     *known = now;
-    let hints = hints(menus, who);
     mark_helpers(&mut found, folders, &hints.links, &hints.services);
     found.sort_by_cached_key(|entry| (entry.helper, entry.name.to_lowercase(), entry.path.clone()));
     // Nennen sich mehrere gleich, sagt es die Verknüpfung oder nur die Datei, welches welches ist.
     let names: Vec<(bool, String)> = found.iter().map(|entry| (entry.helper, entry.name.clone())).collect();
     for (i, entry) in found.iter_mut().enumerate() {
         if i > 0 && names[i - 1] == names[i] || names.get(i + 1) == Some(&names[i]) {
-            entry.name = hints.links.get(&tail(&entry.path)).cloned().unwrap_or_else(|| format!("{} ({})", entry.name, entry.file));
+            entry.name = hints.links.get(&tail(&entry.path)).map(|link| link.0.clone()).unwrap_or_else(|| format!("{} ({})", entry.name, entry.file));
         }
     }
     found
@@ -187,7 +209,7 @@ pub fn test() {
     let hidden = [r"C:\Programme\Mozilla Firefox\crashreporter.exe", r"C:\Programme\Mozilla Firefox\private_browsing.exe", r"C:\Programme\Tragbar\crashpad.exe",
         r"C:\Programme\Wartung\wartung.exe"];
     let mut all: Vec<Entry> = shown.iter().chain(&hidden).map(|path| entry(path)).collect();
-    let links = [r"%ProgramFiles%\Mozilla Firefox\Firefox.exe", r"D:\Program Files\Paket\service.exe", r"C:\Programme\Tragbar\Hilfe.html"].map(|path| (tail(path), String::new()));
+    let links = [r"%ProgramFiles%\Mozilla Firefox\Firefox.exe", r"D:\Program Files\Paket\service.exe", r"C:\Programme\Tragbar\Hilfe.html"].map(|path| (tail(path), (String::new(), path.into())));
     mark_helpers(&mut all, &[r"C:\Programme".into(), r"D:\Programme".into()], &links.into(), &["\"c:\\program files\\wartung\\wartung.exe\" /dienst".into()]);
     for (at, entry) in all.iter().enumerate() {
         assert!(entry.helper == (at >= shown.len()), "{}", entry.path);
@@ -217,7 +239,7 @@ pub fn test_disk() {
     let menus = [menu, format!(r"{}\Menüprobe 2", user.home())];
     let first = hints(&menus, &who);
     let found = &first.links;
-    assert!(found.iter().map(|(target, name)| (&**target, &**name)).eq([(r"7zip\7zfm.exe", "Archive"), (r"npp\notepad++.exe", "Notizen")]), "{found:?}");
+    assert!(found.iter().map(|(target, name)| (&**target, &*name.0)).eq([(r"7zip\7zfm.exe", "Archive"), (r"npp\notepad++.exe", "Notizen")]), "{found:?}");
     // Ein Dienst wie aus einem Installationsprogramm. Lesen darf ihn auch der Benutzer.
     let key = r"C:\Windows\Registry\System\CurrentControlSet\Services\Menüprobe";
     let path = "\"C:\\Programme\\Probe\\Dienst.exe\" /los\0";

@@ -70,6 +70,16 @@ pub unsafe extern "system" fn progress(handle: u64, message: u32, first: u64, se
             BARS.add(handle, Progress { range: (0, 100), now: 0, step: 10, bar: None, running: None, state: 1, ground: None });
             return DefWindowProcW(handle, message, first, second);
         }
+        // Der Balken ist rund. Ein Rand, den das Programm verlangt (WS_BORDER, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE), stünde eckig darum.
+        1 => {
+            let (style, extended) = (GetWindowLongPtrW(handle, -16) as u32, GetWindowLongPtrW(handle, -20) as u32);
+            if style & 0x80_0000 != 0 || extended & 0x2_0200 != 0 {
+                SetWindowLongPtrW(handle, -16, i64::from(style & !0x80_0000));
+                SetWindowLongPtrW(handle, -20, i64::from(extended & !0x2_0200));
+                SetWindowPos(handle, 0, 0, 0, 0, 0, 0x37); // nur den Rahmen neu berechnen
+            }
+            return 0;
+        }
         0x82 => {
             BARS.remove(handle);
             return DefWindowProcW(handle, message, first, second);

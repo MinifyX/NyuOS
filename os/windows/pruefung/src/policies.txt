@@ -98,6 +98,7 @@ Handles beim Start: 0xc0000008
 Handles später: 0xc0000008
 Handles ohne: 0x6
 Handles, 0 schließen: 0x6
+Handles, falsches Fenster: 0x578
 Fenster später: 0x40000013
 Fenster ohne: 0x1
 Kinder beim Start: 0x16f 0x1

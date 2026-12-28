@@ -312,6 +312,7 @@ mod withdrawn {
         assert_eq!(worst(&[State::Good, State::Unnamed]), State::Unnamed);
         let put = |url| place(url).map(|(host, port, path)| format!("{host} {port} {path}"));
         assert_eq!(put("http://a.test/b?c#d").as_deref(), Some("a.test 80 /b?c"));
+        assert_eq!(put("http://a.test/crl/Code Signing 2024.crl").as_deref(), Some("a.test 80 /crl/Code%20Signing%202024.crl"));
         assert_eq!(put("HTTP://a.test:81").as_deref(), Some("a.test 81 /"));
         for bad in ["https://a.test/", "ldap://a.test/", "http://", "http://a b/", "http://nutzer@a.test/", "http://a.test:x/", "http://a.test/\r\nX: 1"] {
             assert!(put(bad).is_none(), "{bad}");

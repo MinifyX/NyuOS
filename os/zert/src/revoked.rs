@@ -44,7 +44,8 @@ fn address(bytes: &[u8]) -> Option<&str> {
     let text = core::str::from_utf8(bytes).ok()?;
     // Über HTTPS bräuchte es dafür wieder ein Zertifikat. Unterschrieben ist die Antwort ohnehin.
     let is_plain = text.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("http://"));
-    (is_plain && text.len() <= 1024 && text.bytes().all(|byte| byte.is_ascii_graphic())).then_some(text)
+    // Leerzeichen gehören nicht in eine Adresse, bei Microsoft stehen trotzdem welche darin. `place` schreibt sie richtig.
+    (is_plain && text.len() <= 1024 && text.bytes().all(|byte| byte == b' ' || byte.is_ascii_graphic())).then_some(text)
 }
 /// Alle Adressen in einer Angabe nach `DistributionPointName`
 fn full_name<'a>(name: &'a [u8], out: &mut Vec<&'a str>) -> Option<()> {
@@ -369,7 +370,7 @@ pub fn place(url: &str) -> Option<(String, u16, String)> {
     let rest = address(url.as_bytes())?.get(7..)?;
     let (host, path) = rest.find(['/', '?']).map_or((rest, ""), |at| rest.split_at(at));
     let (host, port) = host.rsplit_once(':').map_or(Some((host, 80)), |(host, port)| Some((host, port.parse().ok()?)))?;
-    let path = path.split('#').next().unwrap_or("");
-    let path = if path.starts_with('/') { path.into() } else { alloc::format!("/{path}") };
+    let path = path.split('#').next().unwrap_or("").replace(' ', "%20");
+    let path = if path.starts_with('/') { path } else { alloc::format!("/{path}") };
     crate::is_host(host).then(|| (host.into(), port, path))
 }

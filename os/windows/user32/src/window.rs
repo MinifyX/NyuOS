@@ -49,6 +49,8 @@ pub struct Window {
     pub layer: Option<(u32, u8, u32)>,
     /// Stattdessen legt das Programm fertige Bilder vor (`UpdateLayeredWindow`), WM_PAINT zeigt dann nichts.
     pub picture: Option<layered::Picture>,
+    /// Ganz aus Glas (`DwmExtendFrameIntoClientArea`): Was WM_PAINT zeichnet, bringt je Punkt seine Deckkraft mit.
+    pub glass: bool,
     /// Zeichnet das Programm Titelleiste und Rand selbst? `None`: Es gibt nie welche.
     pub bare: Option<bool>,
     /// Selbst gezeichneter Knopf, auf dem die Maustaste gedrückt wurde
@@ -176,6 +178,30 @@ fn frame_style(style: u32, ex_style: u32, brief: bool, owned: bool) -> u32 {
     frame
 }
 
+/// Bekommt es nie die Tastatur? Nach vorn kommt dann höchstens sein Besitzer.
+fn is_popup(window: &Window) -> bool {
+    !window.is_child() && frame_style(window.style, window.ex_style, window.class.style & CS_SAVEBITS != 0, window.parent != 0) == kernel::POPUP
+}
+/// Ein Klick auf ein Fenster, das nicht vorn ist: Holt es nach vorn und liefert, ob der Klick auch ankommt. `target` ist das innerste
+/// Fenster unter der Maus. Das Programm darf beides ablehnen, damit etwa ein Aufklappfenster dem Fenster darunter nicht die Tastatur nimmt.
+pub unsafe fn click_activates(root: u64, target: u64, hit: i64, message: u32) -> bool {
+    let front = GetForegroundWindow();
+    let owner = match state().windows.get(&root) {
+        Some(window) if is_popup(window) => window.parent,
+        _ => root,
+    };
+    if root == front {
+        return true;
+    }
+    let answer = message::send(target, WM_MOUSEACTIVATE, root, hit & 0xffff | i64::from(message) << 16);
+    let wanted = !matches!(answer, 3 | 4); // MA_NOACTIVATE, auch mit AndEat
+    if wanted && owner != front && state().windows.contains_key(&root) {
+        SetForegroundWindow(root);
+        message::activations();
+    }
+    !matches!(answer, 2 | 4)
+}
+
 impl State {
     /// Äußeres Fenster und die Ecke von `window` in dessen Bild
     pub fn root(&self, window: u64) -> Option<(u64, (i32, i32))> {
@@ -300,7 +326,7 @@ pub unsafe fn create(new: New) -> u64 {
         }
         let [x, y, width, height] = place;
         let mut window = Window { needs_size: style & (WS_CHILD | WS_POPUP) == 0, kernel: 0, parent: owner, thread: thread(), proc: class.proc, ansi: class.ansi,
-            class: class.clone(), style: style & !(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE), ex_style, takes_files: false, layer: None, picture: None, bare: None, pressed: 0,
+            class: class.clone(), style: style & !(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE), ex_style, takes_files: false, layer: None, picture: None, glass: false, bare: None, pressed: 0,
             frame: Rect::default(), normal: Rect::default(), client: Rect::default(), text, number: menu, user: 0,
             extra: alloc::vec![0; class.extra], instance, children: Vec::new(), told: Told::default(), percent: 100, painted: (Rect::default(), 0), bitmap: 0,
             surface: Rect::default(), framed: false, frame_dirty: false, bars: [frame::Bar::NEW; 2],
@@ -761,7 +787,7 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
         -20 => {
             window.ex_style = value as u32;
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
-                unsafe { NyuSetWindowOpacity(window.kernel, 255, kernel::NO_KEY) };
+                unsafe { NyuSetWindowOpacity(window.kernel, 255, if window.glass { kernel::PER_PIXEL } else { kernel::NO_KEY }) };
                 redraw = true;
             }
         }

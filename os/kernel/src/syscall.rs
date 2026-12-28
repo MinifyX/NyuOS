@@ -152,6 +152,11 @@ impl Call<'_> {
 
     /// Stand vorn in diesem Aufruf ein Handle, das es nicht gibt? Nichts und „ich selbst“ zählen nicht.
     fn names_nothing(&self, number: u32) -> bool {
+        // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
+        if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
+            | NyuSetCarried | NyuSendData | NyuQueryWindowOwner) {
+            return false;
+        }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
         let is_wrong = |handle: u64| handle != 0 && handle < -6i64 as u64
             && self.process().handles.lock().get(handle).is_err();

@@ -41,8 +41,8 @@ const LONGEST: usize = 32767;
 /// Darin hat jeder seinen Ordner.
 const HOMES: &str = r"\Benutzer";
 /// Was im Ordner eines Benutzers von Anfang an da ist
-const FOLDERS: [&str; 13] = ["Desktop", "Dokumente", "Downloads", "Bilder", "Musik", "Videos", "Wallpaper", "AppData", r"AppData\Roaming", r"AppData\Local", r"AppData\Local\Temp",
-    r"AppData\Local\Programs", r"AppData\LocalLow"];
+const FOLDERS: [&str; 15] = ["Desktop", "Dokumente", "Downloads", "Bilder", "Musik", "Videos", "Wallpaper", "AppData", r"AppData\Roaming", r"AppData\Local", r"AppData\Local\Temp",
+    r"AppData\Local\Programs", r"AppData\LocalLow", r"AppData\Roaming\Startmenü", r"AppData\Roaming\Startmenü\Startup"];
 /// Diese Schlüssel gibt es unter Windows bei jedem Benutzer. Programme öffnen sie, ohne sie anzulegen.
 const KEYS: [&str; 2] = [r"Software\Microsoft\Windows\CurrentVersion\Run", r"Software\Classes"];
 /// Eigene Ordner, die sich verlegen lassen, und wie sie in der Registry heißen
