@@ -343,6 +343,8 @@ impl Desktop {
             Act::Search => if !self.start.open {
                 self.toggle_start();
             },
+            Act::Run => self.toggle_run(),
+            Act::Manage => self.toggle_manage(),
             Act::Files => self.open_from_keys(start::FILES),
             Act::Settings => self.open_from_keys(start::SETTINGS),
             Act::Access => self.open_from_keys("ms-settings:easeofaccess"),

@@ -98,6 +98,17 @@ impl Desktop {
         self.console.terminals.push(Terminal::new((client.width(), client.height()), tab));
         self.show_tab(self.console.terminals.len() - 1);
     }
+    /// Öffnet die Konsole und führt dort `line` aus, leer nichts.
+    pub fn run_line(&mut self, admin: bool, line: &str) {
+        let line = if line.is_empty() { String::new() } else { alloc::format!("{line}\n") };
+        let unused = self.console.terminals.len() == 1 && self.console.front().is_some_and(|terminal| terminal.tab.shell() == 0);
+        if admin || !unused && !line.is_empty() {
+            self.new_tab(admin, &line);
+        } else if let Some(terminal) = self.console.front() {
+            terminal.tab.type_text(&line);
+        }
+        self.show_console();
+    }
     /// Neuer Tab in diesem Ordner. Ist die Konsole noch unberührt, reicht der, den es schon gibt.
     fn open_in(&mut self, folder: String, agent: u32) -> bool {
         let unused = self.console.terminals.len() == 1 && self.console.front().is_some_and(|terminal| terminal.tab.shell() == 0);

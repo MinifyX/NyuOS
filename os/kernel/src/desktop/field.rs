@@ -5,9 +5,11 @@ use super::*;
 use crate::{clipboard, input::word};
 use alloc::boxed::Box;
 use core::{cell::Cell, ops::Range};
-use grafik::{Canvas, Color, NORMAL};
+use grafik::{Canvas, Color, Font};
 
-const MOST: usize = 128;
+/// So viel passt hinein, und so viel in ein Feld, dem niemand mehr erlaubt
+const MOST: usize = 260;
+const USUAL: usize = 128;
 /// Durchmesser der Punkte, die ein Kennwort verdecken
 const DOT: i32 = 8;
 
@@ -57,6 +59,9 @@ pub struct Typed {
     /// Letzter Klick: wann und vor welchem Zeichen
     pressed: Option<(u64, usize)>,
     dragging: bool,
+    /// So viele Zeichen nimmt es an, und fiel schon einmal etwas weg?
+    most: usize,
+    cut: bool,
 }
 /// Woher eingefügt und wohin kopiert wird
 pub enum Clip<'a> {
@@ -80,16 +85,17 @@ pub struct Place {
     pub size: i32,
     /// Statt der Zeichen Punkte mit diesem Abstand
     pub dots: Option<i32>,
+    pub font: &'static Font,
 }
 impl Place {
     fn width(&self, text: &[char]) -> i32 {
-        text.iter().map(|&c| self.dots.unwrap_or_else(|| NORMAL.advance(c, self.size))).sum()
+        text.iter().map(|&c| self.dots.unwrap_or_else(|| self.font.advance(c, self.size))).sum()
     }
 }
 
 impl Default for Typed {
     fn default() -> Self {
-        Typed { secret: false, now: Text::EMPTY, before: Text::EMPTY, can_undo: false, typing: false, first: Cell::new(0), pressed: None, dragging: false }
+        Typed { secret: false, now: Text::EMPTY, before: Text::EMPTY, can_undo: false, typing: false, first: Cell::new(0), pressed: None, dragging: false, most: USUAL, cut: false }
     }
 }
 impl Typed {
@@ -97,10 +103,38 @@ impl Typed {
     pub fn new() -> Box<Self> {
         Box::default()
     }
+    /// Für Pfade und Befehle
+    pub fn long() -> Box<Self> {
+        let mut field = Self::new();
+        field.most = MOST;
+        field
+    }
     pub fn password() -> Box<Self> {
         let mut field = Self::new();
         field.secret = true;
         field
+    }
+    /// Etwas passte nicht mehr hinein, seit es leer war.
+    pub fn is_cut(&self) -> bool {
+        self.cut
+    }
+    /// Steht die Schreibstelle hinter allem, und ist nichts markiert?
+    pub fn at_end(&self) -> bool {
+        self.selection() == (self.now.count..self.now.count)
+    }
+    /// Ersetzt alles.
+    pub fn fill(&mut self, text: &str) {
+        let text: Vec<char> = text.chars().collect();
+        self.cut = false;
+        self.replace(0..self.now.count, &text, false);
+    }
+    /// Hängt etwas an und markiert es. Wer weitertippt, überschreibt es.
+    pub fn complete(&mut self, rest: &[char]) {
+        let from = self.now.count;
+        if from + rest.len() <= self.most {
+            self.replace(from..from, rest, true);
+            self.now.anchor = from;
+        }
     }
     pub fn copy(&self) -> Box<Self> {
         let mut copy = Self::new();
@@ -113,6 +147,7 @@ impl Typed {
         self.now.clear();
         self.before.clear();
         (self.can_undo, self.typing, self.dragging, self.pressed) = (false, false, false, None);
+        self.cut = false;
         self.first.set(0);
     }
     pub fn get(&self) -> &[char] {
@@ -146,7 +181,9 @@ impl Typed {
     }
     /// Was nicht mehr hineinpasst, fällt weg.
     fn replace(&mut self, old: Range<usize>, new: &[char], typing: bool) -> Did {
-        let new = &new[..new.len().min(MOST - (self.now.count - old.len()))];
+        let room = self.most - (self.now.count - old.len());
+        self.cut = (self.cut || new.len() > room) && !(new.is_empty() && old.len() == self.now.count);
+        let new = &new[..new.len().min(room)];
         if old.is_empty() && new.is_empty() {
             return Did::Moved;
         }
@@ -185,7 +222,8 @@ impl Typed {
         if cut { self.replace(selection, &[], false) } else { Did::Moved }
     }
     fn paste(&mut self, clip: Clip) -> Did {
-        let mut text = ['\0'; MOST];
+        // Eines mehr, damit auffällt, wenn etwas fehlt
+        let mut text = ['\0'; MOST + 1];
         let count = match clip {
             Clip::User => clipboard::read_line(&mut text),
             Clip::Own(own) => {
@@ -315,7 +353,7 @@ impl Typed {
         let x = |at: usize| room.left + place.width(&text[first..at.max(first)]);
         let whole = place.dots.unwrap_or(1);
         let last = (first..text.len()).find(|&at| x(at) + whole > room.right).unwrap_or(text.len());
-        let height = NORMAL.line(place.size);
+        let height = place.font.line(place.size);
         let y = room.top + (room.height() - height) / 2;
         let selection = if focus { self.selection() } else { 0..0 };
         let (start, end) = (selection.start.clamp(first, last), selection.end.clamp(first, last));
@@ -333,9 +371,9 @@ impl Typed {
             }
         } else {
             spell(&text[first..last], |text| {
-                canvas.text(cache, &NORMAL, place.size, room.left, y, text, ink);
+                canvas.text(cache, place.font, place.size, room.left, y, text, ink);
                 if start < end {
-                    canvas.clipped(&marked).text(cache, &NORMAL, place.size, room.left, y, text, ON_ACCENT);
+                    canvas.clipped(&marked).text(cache, place.font, place.size, room.left, y, text, ON_ACCENT);
                 }
             });
         }
@@ -481,8 +519,8 @@ pub fn test() {
     assert!(own.with(|text| text == "eins zwei") && clipboard::first_line(99) == "aus der Ablage");
 
     // Maus: Klick, Ziehen, Doppelklick
-    let place = |dots| Place { room: Rect::new(100, 0, 200, 40), size: 16, dots };
-    let x = |text: &str| 100 + NORMAL.width(text, 16);
+    let place = |dots| Place { room: Rect::new(100, 0, 200, 40), size: 16, dots, font: &grafik::NORMAL };
+    let x = |text: &str| 100 + grafik::NORMAL.width(text, 16);
     let letters = place(None);
     field.press(x("eins") + 1, &letters, false);
     is(&field, "eins zwei", 4..4);

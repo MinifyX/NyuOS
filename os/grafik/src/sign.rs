@@ -88,6 +88,23 @@ pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (5
     Stroke::Line(&[(82, 142), (82, 170)]), Stroke::Line(&[(118, 142), (118, 170)]), Stroke::Line(&[(30, 82), (58, 82)]), Stroke::Line(&[(30, 118), (58, 118)]),
     Stroke::Line(&[(142, 82), (170, 82)]), Stroke::Line(&[(142, 118), (170, 118)])];
 
+/// Lupe
+pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
+/// Dreieck: los
+pub const PLAY: &[Stroke] = &[Stroke::Line(&[(70, 48), (150, 100), (70, 152), (70, 48)])];
+pub const FOLDER: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];
+/// Fenster mit einer Eingabezeile
+pub const CONSOLE: &[Stroke] = &[Stroke::Line(&[(48, 40), (152, 40)]), Stroke::Arc((152, 58), 18, 0, 90), Stroke::Line(&[(170, 58), (170, 142)]), Stroke::Arc((152, 142), 18, 90, 90),
+    Stroke::Line(&[(152, 160), (48, 160)]), Stroke::Arc((48, 142), 18, 180, 90), Stroke::Line(&[(30, 142), (30, 58)]), Stroke::Arc((48, 58), 18, 270, 90),
+    Stroke::Line(&[(60, 80), (82, 100), (60, 120)]), Stroke::Line(&[(105, 125), (140, 125)])];
+pub const SHIELD: &[Stroke] = &[Stroke::Line(&[(100, 30), (160, 52), (160, 95)]), Stroke::Curve([(160, 95), (160, 132), (135, 157), (100, 170)]),
+    Stroke::Curve([(100, 170), (65, 157), (40, 132), (40, 95)]), Stroke::Line(&[(40, 95), (40, 52), (100, 30)])];
+/// Verlauf, wie im Systemmonitor
+pub const PULSE: &[Stroke] = &[Stroke::Line(&[(28, 100), (62, 100), (84, 48), (116, 152), (138, 100), (172, 100)])];
+/// Liste mit Punkten davor
+pub const LIST: &[Stroke] = &[Stroke::Dot((42, 55), 9), Stroke::Dot((42, 100), 9), Stroke::Dot((42, 145), 9), Stroke::Line(&[(72, 55), (166, 55)]), Stroke::Line(&[(72, 100), (166, 100)]),
+    Stroke::Line(&[(72, 145), (166, 145)])];
+
 /// Zeichnet es `size` Punkte groß. Die Striche sind bei 20 Punkten 1,6 breit.
 pub fn sign(canvas: &mut Canvas, strokes: &[Stroke], left: i32, top: i32, size: i32, color: Color) {
     drawn(canvas, strokes, left, top, size, color, 16);

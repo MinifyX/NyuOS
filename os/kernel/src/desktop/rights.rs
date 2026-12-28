@@ -242,7 +242,7 @@ impl Ask {
 }
 
 fn place(part: Part, area: &Rect) -> Place {
-    Place { room: Rect::new(area.left + 12, area.top, area.right - 12, area.bottom), size: TEXT_SIZE, dots: (part == Part::Password).then_some(14) }
+    Place { room: Rect::new(area.left + 12, area.top, area.right - 12, area.bottom), size: TEXT_SIZE, dots: (part == Part::Password).then_some(14), font: &NORMAL }
 }
 
 /// Wie `wrap`, in kleiner Schrift

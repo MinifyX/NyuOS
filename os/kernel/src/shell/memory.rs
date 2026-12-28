@@ -69,7 +69,7 @@ pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(),
 }
 
 /// Was von wem zuletzt gespeichert wurde
-static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 4])>> = Mutex::new(None);
+static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 5])>> = Mutex::new(None);
 /// Lädt, was sich das Menü für diesen Benutzer merkt, oder speichert, was sich daran geändert hat. Liefert, was er zuletzt benutzt hat.
 pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
     let (key, mut saved) = (key(user, KEY), SAVED.lock());

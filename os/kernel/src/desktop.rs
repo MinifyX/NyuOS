@@ -37,6 +37,7 @@ pub mod passage;
 pub mod pill;
 pub mod popup;
 mod ring;
+pub mod run;
 mod scheme;
 pub mod shortcuts;
 pub mod screens;
@@ -1440,6 +1441,7 @@ impl Desktop {
         if moved {
             self.follow();
             self.drag_search();
+            self.drag_run();
         }
         let hit = self.hit(new.0, new.1);
         self.set_under(hit);
@@ -1609,6 +1611,7 @@ impl Desktop {
             self.drop_carried();
             self.start.ring.release(time::now());
             self.start.query.release();
+            self.release_run();
         }
         if self.release_popup() {
             self.end_drag();
@@ -1619,7 +1622,7 @@ impl Desktop {
             return self.close_tab(at);
         }
         // Wie bei Windows öffnet erst das Loslassen das Menü.
-        if bit == 2 && self.right.take().is_some_and(|hit| hit == self.under) && matches!(self.under, Hit::Nothing | Hit::Bar | Hit::Clock | Hit::Taskbar(_) | Hit::Dock(_) | Hit::Menu(Some(_))) {
+        if bit == 2 && self.right.take().is_some_and(|hit| hit == self.under) && matches!(self.under, Hit::Nothing | Hit::Bar | Hit::Start | Hit::Clock | Hit::Taskbar(_) | Hit::Dock(_) | Hit::Menu(Some(_))) {
             return self.context_menu(self.under);
         }
         if bit != 1 || self.drag.is_none() {
@@ -1759,7 +1762,7 @@ impl Desktop {
                 self.close_popup();
             } else if key.down {
                 // Eine gehaltene Taste schaltet dort nicht ständig um.
-                if repeated && self.control().is_some() && matches!(key.code, 0x08 | 0x0d | 0x1b | 0x20) {
+                if repeated && (self.control().is_some() && matches!(key.code, 0x08 | 0x0d | 0x1b | 0x20) || self.has_run() && matches!(key.code, 0x0d | 0x1b)) {
                     return;
                 }
                 return self.popup_key(&key, keyboard);

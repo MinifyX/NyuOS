@@ -266,7 +266,7 @@ impl Lock {
     fn place(&self, part: Part, area: &Rect) -> Place {
         let secret = part == Part::Password;
         let room = Rect::new(area.left + 14, area.top, area.right - if secret { 86 } else { 14 }, area.bottom);
-        Place { room, size: 16, dots: (secret && !self.visible).then_some(15) }
+        Place { room, size: 16, dots: (secret && !self.visible).then_some(15), font: &NORMAL }
     }
 }
 

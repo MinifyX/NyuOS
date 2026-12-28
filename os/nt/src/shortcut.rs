@@ -87,6 +87,10 @@ pub enum Act {
     MonitorFind,
     MonitorFilter,
     SettingsFind,
+    /// „Ausführen“: ein Feld für Programme, Ordner und Adressen
+    Run,
+    /// Das Menü für die Verwaltung über dem Startknopf
+    Manage,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -128,7 +132,7 @@ const fn more(act: Act, name: &'static str, group: Group) -> Action {
 }
 use Group::{Console, Explorer, Programs, Setup, System, Watch, Windows};
 /// In Datei und Aufruf heißen die Aktionen nach ihrer Stelle hier. Neue kommen nach hinten, sonst täte ein umgelegtes Kürzel etwas anderes.
-pub static ACTIONS: [Action; 63] = [
+pub static ACTIONS: [Action; 65] = [
     one(Act::Lock, "Sperren", System),
     one(Act::Files, "Dateien", Programs),
     one(Act::Settings, "Einstellungen", Programs),
@@ -192,6 +196,8 @@ pub static ACTIONS: [Action; 63] = [
     one(Act::Quit, "Programm beenden", Windows),
     one(Act::Minimize, "Fenster verkleinern", Windows),
     one(Act::Hide, "Programm ausblenden", Windows),
+    one(Act::Run, "Ausführen", System),
+    one(Act::Manage, "Verwaltung", System),
 ];
 
 /// Was ab Werk wo liegt. Hat eine Aktion mehrere, nennen Menüs das erste.
@@ -203,6 +209,8 @@ static WINDOWS: &Table = &[
     (Act::Clips, START, b'V'),
     (Act::Layout, START, 0x20),
     (Act::Search, START, b'S'),
+    (Act::Run, START, b'R'),
+    (Act::Manage, START, b'X'),
     (Act::Files, START, b'E'),
     (Act::Settings, START, b'I'),
     (Act::Access, START, b'U'),
@@ -241,6 +249,8 @@ static MAC: &Table = &[
     (Act::Clips, CONTROL | START, b'V'),
     (Act::Layout, CONTROL, 0x20),
     (Act::Search, START, 0x20),
+    (Act::Run, CONTROL | START, b'R'),
+    (Act::Manage, CONTROL | START, b'X'),
     (Act::Files, ALT | START, 0x20),
     (Act::Access, ALT | START, 0x74),
     (Act::Monitor, ALT | START, 0x1b),
