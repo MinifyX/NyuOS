@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Dateien und Adressen mit dem passenden Programm öffnen
+use crate::{api::*, wide};
+use alloc::{string::String, vec::Vec};
+use core::ptr::null;
+
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegCreateKeyW(parent: u64, name: *const u16, result: *mut u64) -> u32;
+    fn RegSetValueExW(key: u64, name: *const u16, reserved: u32, kind: u32, data: *const u8, size: u32) -> u32;
+    fn RegCloseKey(key: u64) -> u32;
+    fn RegDeleteKeyValueW(key: u64, below: *const u16, name: *const u16) -> u32;
+    fn RegDeleteTreeW(parent: u64, name: *const u16) -> u32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, disposition: u32, flags: u32, template: u64) -> u64;
+    fn DeleteFileW(name: *const u16) -> i32;
+    fn TerminateProcess(process: u64, code: u32) -> i32;
+    fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "shell32", kind = "raw-dylib")]
+extern "system" {
+    fn ShellExecuteExW(order: *mut Order) -> i32;
+    fn SHOpenWithDialog(owner: u64, given: *const OpenAs) -> i32;
+    fn FindExecutableW(file: *const u16, folder: *const u16, path: *mut u16) -> u64;
+}
+#[bridge::import]
+#[link(name = "shlwapi", kind = "raw-dylib")]
+extern "system" {
+    fn AssocQueryStringW(flags: u32, kind: u32, name: *const u16, verb: *const u16, target: *mut u16, size: *mut u32) -> u32;
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn FindWindowW(class: *const u16, title: *const u16) -> u64;
+    fn SetTimer(window: u64, number: u64, period: u32, work: unsafe extern "system" fn(nt::Word, u32, nt::Word, u32)) -> u64;
+    fn KillTimer(window: u64, number: u64) -> i32;
+    fn SendDlgItemMessageW(dialog: u64, number: i32, message: u32, first: u64, second: i64) -> i64;
+    fn PostMessageW(window: u64, message: u32, first: u64, second: i64) -> i32;
+}
+/// OPENASINFO
+#[repr(C)]
+struct OpenAs {
+    file: *const u16,
+    class: *const u16,
+    flags: u32,
+}
+/// SHELLEXECUTEINFOW
+#[repr(C)]
+pub struct Order {
+    pub size: u32,
+    pub mask: u32,
+    pub owner: nt::Word,
+    pub verb: *const u16,
+    pub file: *const u16,
+    pub parameters: *const u16,
+    pub folder: *const u16,
+    pub show: i32,
+    pub result: nt::Word,
+    pub more: [nt::Word; 5],
+    pub process: nt::Word,
+}
+const USER: u64 = 0x8000_0001;
+const PROGRAM: &str = r"C:\Programme\pruefung.exe";
+const FOLDER: &str = r"C:\Benutzer\Nutzer";
+
+/// So startet das geöffnete Programm. Am Ergebnis sieht `run`, was angekommen ist.
+pub fn opened(rest: &str) -> u32 {
+    match rest {
+        // Aus der Konsole über `oeffnen.exe`
+        r#"konsole "C:\Benutzer\Nutzer\ein name.nyuauf""# | r#"konsole "C:\Benutzer\Nutzer\Ein Name.nyuauf""# => unsafe {
+            create(r"C:\Benutzer\Nutzer\geöffnet.txt");
+            0
+        },
+        r#""C:\Benutzer\Nutzer\Ein Name.nyutest" mehr % ende"# => 41,
+        r#"drucken "C:\Benutzer\Nutzer\Ein Name.nyutest""# => 42,
+        r#""nyutest:a%22%20-b""# => 43,
+        r#"ordner "C:\Benutzer\Nutzer""# => 44,
+        r#"mit "C:\Benutzer\Nutzer\Ein Name.nyumit""# => 45,
+        r#"wahl "nyutest:a""# => 46,
+        _ => {
+            crate::say!("Unerwartet: {rest}");
+            1
+        }
+    }
+}
+unsafe fn create(path: &str) {
+    let file = CreateFileW(wide(path).as_ptr(), 0x4000_0000, 0, 0, 2, 0, 0);
+    assert!(file != u64::MAX);
+    CloseHandle(file);
+}
+unsafe fn set(class: &str, name: &str, text: &str) {
+    set_at(&alloc::format!(r"Software\Classes\{class}"), name, text);
+}
+unsafe fn set_at(path: &str, name: &str, text: &str) {
+    let mut key = 0;
+    assert!(RegCreateKeyW(USER, wide(path).as_ptr(), &mut key) == 0);
+    let text = wide(text);
+    assert!(RegSetValueExW(key, wide(name).as_ptr(), 0, 1, text.as_ptr().cast(), 2 * text.len() as u32) == 0);
+    RegCloseKey(key);
+}
+/// Ergebnis des gestarteten Programms oder der Fehler
+pub unsafe fn open(verb: &str, file: &str, parameters: &str, folder: &str) -> Result<u32, u32> {
+    open_how(0x440, verb, file, parameters, folder)
+}
+unsafe fn open_how(mask: u32, verb: &str, file: &str, parameters: &str, folder: &str) -> Result<u32, u32> {
+    let elevated = verb == "runas";
+    let [verb, file, parameters, folder] = [verb, file, parameters, folder].map(wide);
+    let mut order = Order { size: 112, mask, owner: 0, verb: verb.as_ptr(), file: file.as_ptr(), parameters: parameters.as_ptr(),
+        folder: folder.as_ptr(), show: 1, result: 0, more: [0; 5], process: 0 };
+    if ShellExecuteExW(&mut order) == 0 {
+        return Err(GetLastError());
+    }
+    // Mit mehr Rechten, als dieses hier hat, lässt es sich von hier nicht anfassen.
+    assert!(!elevated || TerminateProcess(client::sign(order.process), 1) == 0 && GetLastError() == 5);
+    let mut code = 0;
+    assert!(WaitForSingleObject(client::sign(order.process), 10_000) == 0 && GetExitCodeProcess(client::sign(order.process), &mut code) != 0);
+    CloseHandle(client::sign(order.process));
+    Ok(code)
+}
+unsafe fn query(kind: u32, name: &str) -> Result<String, u32> {
+    let (mut buffer, mut size) = ([0u16; 300], 300);
+    match AssocQueryStringW(0, kind, wide(name).as_ptr(), null(), buffer.as_mut_ptr(), &mut size) {
+        0 => Ok(String::from_utf16_lossy(&buffer[..size as usize - 1])),
+        error => Err(error),
+    }
+}
+
+pub unsafe fn run() {
+    let line = |rest: &str| alloc::format!("\"{PROGRAM}\" oeffnen {rest}");
+    let path = alloc::format!(r"{FOLDER}\Ein Name.nyutest");
+    create(&path);
+    create(&alloc::format!(r"{FOLDER}\Ein Name.nyuauf"));
+    set(r".nyuauf\shell\open\command", "", &line("konsole \"%1\""));
+    assert!(open("", &path, "", "") == Err(1155) && query(1, ".nyutest") == Err(0x8007_0483));
+
+    set(".nyutest", "", "Nyu.Test");
+    assert!(open("", &path, "", "") == Err(1155), "Eine Klasse ohne Befehl öffnet nichts");
+    set(r"Nyu.Test\shell\open\command", "", &line(r#""%1" %* %% ende%2"#));
+    set(r"Nyu.Test\shell\print\command", "", &line("drucken"));
+    // Aus dem angegebenen Ordner, mit Parametern
+    assert!(open("open", "Ein Name.nyutest", "mehr", FOLDER) == Ok(41));
+    assert!(open("", &path, "mehr", "") == Ok(41));
+    // Ein Befehl ohne Platzhalter bekommt die Datei ans Ende.
+    assert!(open("print", &path, "", "") == Ok(42));
+    assert!(open("edit", &path, "", "") == Err(1155));
+    assert!(open("", "fehlt.nyutest", "", FOLDER) == Err(2));
+    assert!(query(2, ".nyutest").as_deref() == Ok(PROGRAM) && query(1, "Nyu.Test").unwrap() == line(r#""%1" %* %% ende%2"#));
+    let mut size = 3;
+    let mut small = [0u16; 3];
+    let name = wide(".nyutest");
+    assert!(AssocQueryStringW(0, 2, name.as_ptr(), null(), small.as_mut_ptr(), &mut size) == 0x8000_4003);
+    assert!(size as usize == PROGRAM.len() + 1);
+    let mut found = [0u16; 260];
+    assert!(FindExecutableW(wide(&path).as_ptr(), null(), found.as_mut_ptr()) > 32);
+    let found: Vec<u16> = found.into_iter().take_while(|&c| c != 0).collect();
+    assert!(String::from_utf16_lossy(&found) == PROGRAM);
+
+    // Eine Adresse öffnet nur, was sich ausdrücklich dafür meldet, und kann keine Schalter einschmuggeln.
+    set(r"nyutest\shell\open\command", "", &line(r#""%1""#));
+    assert!(open("", "nyutest:a\" -b", "", "") == Err(1155));
+    set("nyutest", "URL Protocol", "");
+    assert!(open("", "nyutest:a\" -b", "", "") == Ok(43));
+    choice();
+
+    assert!(open("", FOLDER, "", "") == Err(1155));
+    set(r"Folder\shell\open\command", "", &line("ordner \"%1\""));
+    assert!(open("explore", FOLDER, "", "") == Ok(44));
+    with();
+}
+/// Ein angemeldetes Programm für Adressen wählen, wie bei den Standardprogrammen
+unsafe fn choice() {
+    use assoc::Target;
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let [scheme, class, gone] = ["nyutest", "Nyu.Wahl", "Nyu.Weg"].map(units);
+    let place = r"Software\NyuPruefung\Capabilities";
+    set(r"Nyu.Wahl\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen wahl \"%1\""));
+    set(r"Nyu.Weg\shell\open\command", "", "\"C:\\weg.exe\" \"%1\"");
+    assert!(assoc::registered(Target::Scheme(&scheme)).is_empty());
+    set_at(place, "ApplicationName", "Wahlprüfling");
+    set_at(&alloc::format!(r"{place}\URLAssociations"), "nyutest", "Nyu.Wahl");
+    set_at(&alloc::format!(r"{place}\FileAssociations"), ".nyuwahl", "Nyu.Weg");
+    set_at(r"Software\RegisteredApplications", "NyuPruefung", place);
+    let all = assoc::registered(Target::Scheme(&scheme));
+    assert!(all.len() == 1 && all[0].class == class && all[0].name == units("Wahlprüfling") && all[0].program == units(PROGRAM));
+    assert!(assoc::registered(Target::File(&units(".nyuwahl"))).is_empty(), "Ein gelöschtes Programm steht nicht zur Wahl");
+    // Angemeldet heißt noch nicht gewählt.
+    assert!(open("", "nyutest:a\" -b", "", "") == Ok(43));
+    assert!(assoc::choose_scheme(&scheme, &class) && open("", "nyutest:a", "", "") == Ok(46));
+    assert!(assoc::current(Target::Scheme(&scheme)).is_some_and(|one| one.class == class));
+    // Ist das gewählte weg, gilt wieder das übliche.
+    assert!(assoc::choose_scheme(&scheme, &gone) && open("", "nyutest:a\" -b", "", "") == Ok(43));
+    assert!(!assoc::choose_scheme(&units(r"nyu\test"), &class) && !assoc::choose_scheme(&[], &class));
+    assert!(assoc::choose_scheme(&scheme, &class));
+    // Nennt ein Programm seine Dateien, gelten nur die.
+    assert!(assoc::fits(&class, &units(".png")));
+    set(r"Nyu.Wahl\SupportedTypes", ".txt", "");
+    assert!(assoc::fits(&class, &units(".TXT")) && !assoc::fits(&class, &units(".png")));
+}
+/// Drückt im Dialog: 0 = Abbrechen, 1 = OK, 2 = OK mit Häkchen
+static PRESS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+#[bridge::callback]
+unsafe extern "system" fn press(_window: u64, _message: u32, number: u64, _time: u32) {
+    let dialog = FindWindowW(null(), wide("Öffnen mit").as_ptr());
+    if dialog == 0 {
+        return;
+    }
+    KillTimer(0, number);
+    // LB_FINDSTRINGEXACT, LB_SETCURSEL, BM_SETCHECK
+    let at = SendDlgItemMessageW(dialog, 100, 0x1a2, u64::MAX, wide("Prüfling").as_ptr() as i64);
+    assert!(at >= 0, "Das Programm steht nicht zur Wahl");
+    SendDlgItemMessageW(dialog, 100, 0x186, at as u64, 0);
+    let how = PRESS.load(core::sync::atomic::Ordering::Relaxed);
+    if how == 2 {
+        SendDlgItemMessageW(dialog, 102, 0xf1, 1, 0);
+    }
+    PostMessageW(dialog, 0x111, if how == 0 { 2 } else { 1 }, 0);
+}
+/// „Öffnen mit“, einmal und für immer
+unsafe fn with() {
+    let path = alloc::format!(r"{FOLDER}\Ein Name.nyumit");
+    create(&path);
+    set(r"Applications\pruefung.exe\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen mit \"%1\""));
+    set(r"Applications\pruefung.exe", "FriendlyAppName", "Prüfling");
+    // Ein gelöschtes Programm steht nicht zur Wahl.
+    set(r"Applications\weg.exe\shell\open\command", "", "\"C:\\weg.exe\" \"%1\"");
+    let ask = |how: u32| {
+        PRESS.store(how, core::sync::atomic::Ordering::Relaxed);
+        SetTimer(0, 0, 20, press);
+    };
+    ask(0);
+    assert!(open_how(0x40, "", &path, "", "") == Err(1223));
+    ask(1);
+    assert!(open_how(0x40, "", &path, "", "") == Ok(45));
+    assert!(open("", &path, "", "") == Err(1155), "Ohne Häkchen gemerkt");
+    ask(2);
+    assert!(open_how(0x40, "openas", &path, "", "") == Ok(45));
+    assert!(open("", &path, "", "") == Ok(45), "Mit Häkchen nicht gemerkt");
+    // Nur wählen, wie in den Einstellungen
+    set(".nyumit", "", "");
+    let ending = wide(".nyumit");
+    ask(1);
+    assert!(SHOpenWithDialog(0, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) == 0);
+    assert!(open("", &path, "", "") == Ok(45));
+    ask(0);
+    assert!(SHOpenWithDialog(0, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) as u32 == 0x8007_04c7);
+}
+pub unsafe fn admin() {
+    assert!(open("", &alloc::format!(r"{FOLDER}\Ein Name.nyumit"), "", "") == Err(1155), "Gilt auch für Administratoren");
+    let path = alloc::format!(r"{FOLDER}\Ein Name.nyutest");
+    assert!(open("", &path, "", "") == Err(1155) && open("", "nyutest:a", "", "") == Err(1155) && open("", FOLDER, "", "") == Err(1155));
+}
+pub unsafe fn remove() {
+    for ending in ["nyutest", "nyuauf", "nyumit"] {
+        assert!(DeleteFileW(wide(&alloc::format!(r"{FOLDER}\Ein Name.{ending}")).as_ptr()) != 0);
+    }
+    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "Folder"] {
+        assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"Software\Classes\{class}")).as_ptr()) == 0);
+    }
+    for path in [r"Software\NyuPruefung", r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\nyutest"] {
+        assert!(RegDeleteTreeW(USER, wide(path).as_ptr()) == 0);
+    }
+    assert!(RegDeleteKeyValueW(USER, wide(r"Software\RegisteredApplications").as_ptr(), wide("NyuPruefung").as_ptr()) == 0);
+}

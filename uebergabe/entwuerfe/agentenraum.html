@@ -1,0 +1,38 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=teile.css><link rel=stylesheet href=pz.css><link rel=stylesheet href=anmeldung.css><style>
+.sc,.win{height:660px!important}.dlg{width:540px}.dlg .row small{font-size:13px}
+.zi{width:32px;height:32px;border-radius:9px;background:var(--elevated);display:grid;place-items:center;flex:none}
+.li .row.f{min-height:52px}.li .row.f .g{flex:1;width:auto;color:inherit}.ab{font-weight:700;margin:16px 2px 8px;display:flex}.ab .btn{margin-left:auto;font-weight:400;height:28px;line-height:26px;padding:0 11px;font-size:13px}
+.rad{width:20px;height:20px;border-radius:10px;border:2px solid var(--control);flex:none}.rad.on{border:6px solid var(--accent)}
+.pk{width:8px;height:8px;border-radius:4px;background:#1f9d76;flex:none}.pk.aus{background:var(--control)}
+.fly{position:absolute;right:12px;bottom:70px;width:400px;border-radius:18px;padding:16px;color:#1b1a1f}.fly .row{border-color:#0000001a;min-height:58px}.fly small{color:#55545c}.fly h3{margin:0 0 6px;font-size:15px}.fly .btn:not(.go){background:#ffffffc0}
+.rot{color:var(--danger)}.ap2{position:relative;border-radius:10px;padding:0 9px;height:32px;display:flex;align-items:center;gap:7px;font-size:13px;background:#ffffff9c}
+.btn.k{height:28px;line-height:26px;padding:0 11px;font-size:13px}
+</style>
+<h1>Agentenraum <span class=tag>Entwurf</span></h1><p class=cap>Claude und andere KI-Agenten laufen abgeschottet. Sie sehen nur, was du freigibst, und der Kernel setzt das durch.</p><div class=g2 id=g></div>
+<script>onerror=(e,f,l)=>document.body.append(e+' '+l)</script><script src=teile.js></script><script src=pz.js></script><script src=anmeldung.js></script><script>{
+Object.assign(zs,{ne:'<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.500 2 3.300 4.500 3.300 7S12.500 15 10 17c-2.500-2-3.300-4.500-3.300-7S7.500 5 10 3z"/>',st:'<rect x="5.500" y="5.500" width="9" height="9" rx="1.500" fill="currentColor"/>'});
+const zi=n=>`<span class=zi>${z(n,18)}</span>`,o=`<span class=zi style="background:none">${ic('ordner',26)}</span>`;
+const f=(i,n,s,e)=>r(i,n,s,e).replace('class=row','class="row f"'),x=`<span style="color:var(--muted)">${z('cross',16)}</span>`;
+const kopf=(n,s,i=lt('ki'))=>`<div class=wer>${i}<div><b>${n}</b><small>${s}</small></div></div>`;
+const z2=(a,b)=>`<div class=row><div class=g>${a}</div><div style="flex:1;padding:9px 0">${b}</div></div>`;
+const klein=t=>`<small style="color:var(--muted);font-size:13px;white-space:nowrap">${t}</small>`;
+const add=t=>`<span class=btn>${t}</span>`;
+const p1=`<div class="sc hellbild"><div class=win style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:600px;height:auto!important"><div class=tb><b>Als KI-Agent öffnen</b>${caps()}</div><div style="padding:20px 24px 22px">
+${kopf('claude.exe','Hersteller: Anthropic, PBC',ic('programm',36))}
+<div class=ab>Ordner ${add('Hinzufügen …')}</div><div class=card style="padding:0 14px">${f(o,'webseite','Dokumente › Projekte',dd('Lesen und ändern')+x)}${f(o,'Vorlagen','Dokumente',dd('Nur lesen')+x)}</div>
+<div class=ab>Internet und Netzwerk ${add('Hinzufügen …')}</div><div class=card style="padding:0 14px">${f(zi('ne'),'api.anthropic.com','Internet',x)}${f(zi('drive'),'192.168.178.40, Port 11434','Dein Netzwerk',x)}</div>
+<p class=hin>Alles andere bleibt für ihn zu, auch deine übrigen Dateien und Schlüssel. Administratorrechte bekommt er nie.</p><div class=kn>${btn('Abbrechen')}${btn('Weiter','go')}</div></div></div></div>`;
+const p2=dunkel('hellbild',kopf('Claude Code','KI-Agent, neu')+`<h3>Diesen Agenten starten?</h3><p>Er und alles, was er startet, bekommt nur das hier.</p><div class=li>${z2('Datei','C:\\Programme\\Claude\\claude.exe')}${z2('Ändern','Dokumente\\Projekte\\webseite')}${z2('Lesen','Dokumente\\Vorlagen')}${z2('Netz','api.anthropic.com<br>192.168.178.40, Port 11434')}</div><p class=hin>Gilt auch für spätere Starts. Du kannst es jederzeit in den Einstellungen ändern.</p><div class=kn>${btn('Nicht erlauben','fo')}${btn('Erlauben','go')}</div>`);
+const p3=dunkel('nachtbild',kopf('Claude Code','KI-Agent, arbeitet in „webseite“')+`<h3>registry.npmjs.org erreichen?</h3><p>Dorthin kann er alles schicken, was er lesen darf.</p><div class=li>${z2('Programm','node.exe, vom Agenten gestartet')}${z2('Ziel','registry.npmjs.org, Port 443')}</div><div class=ab>Erlauben</div><div class=li>${f('<span class="rad on"></span>','Bis er beendet wird','Beim nächsten Start fragt er wieder')}${f('<span class=rad></span>','Immer','Kommt auf die Liste seiner Ziele')}</div><div class=kn>${btn('Nicht erlauben','fo')}${btn('Erlauben','go')}</div>`);
+const lauf=(n,s)=>r(lt('ki'),n,s,btn('Stoppen','k'));
+const p4=`<div class="sc hellbild"><div class="fly gl"><h3>KI-Agenten</h3>${lauf('Claude Code','Arbeitet in „webseite“, 4 Programme')}${lauf('Mein Agent','Arbeitet in „Rezepte“, 1 Programm')}<div class=kn style="margin-top:12px"><span class=btn>Einstellungen</span><span class="btn go" style="display:flex;align-items:center;gap:8px">${z('st',16)}Alles stoppen</span></div></div>${lbar('','14:32',`<span class=ap2>${z('ki',18)}2</span>`)}</div>`;
+const seite=(t,x)=>win('Einstellungen',sb.replace('nav on','nav').replace(/nav (">(?:(?!nav).)*Datenschutz)/s,'nav on$1')+`<div class=main>${t}${x}</div>`);
+const p5=seite(`<div class=ttl><span><span style="font-weight:400;color:var(--muted)">‹ Datenschutz & Sicherheit ›</span> KI-Agenten</span></div>`,
+`<div class=sec style="margin-top:0">Deine Agenten<span class=r>${btn('Alles stoppen')}${btn('Agent hinzufügen …')}</span></div><div class=card>${[['Claude Code','2 Ordner, 2 Ziele','<i class=pk></i>Läuft'],['Mein Agent','1 Ordner, kein Netz','<i class=pk></i>Läuft'],['Übersetzer','Noch kein Ordner','<i class="pk aus"></i>Aus']].map(a=>r(lt('ki'),a[0],a[1],`<span class=val>${a[2]}${z('fwd',16)}</span>`)).join('')}</div>
+<p class=hin>Rechtsklick auf ein Programm und „Als KI-Agent öffnen“ geht auch. Startest du es ganz normal, läuft es weiter mit deinen Rechten.</p>`);
+const p6=seite(`<div class=ttl><span><span style="font-weight:400;color:var(--muted)">‹ KI-Agenten ›</span> Claude Code</span><span class=r>${btn('Stoppen')}</span></div>`,
+`<div class=sec style="margin-top:0">Ordner<span class=r>${btn('Hinzufügen …','k')}</span></div><div class=card>${r(o,'webseite','Dokumente › Projekte',dd('Lesen und ändern')+x)}${r(o,'Vorlagen','Dokumente',dd('Nur lesen')+x)}</div>
+<div class=sec>Netzwerk<span class=r>${btn('Hinzufügen …','k')}</span></div><div class=card>${r('','api.anthropic.com','Internet',x)}${r('','192.168.178.40, Port 11434','Dein Netzwerk',x)}${r('','Neue Ziele','',dd('Nachfragen'))}</div>
+<div class=sec>Grenzen</div><div class=card>${r('','Arbeitsspeicher','Für alles zusammen, was er startet',dd('Höchstens 4 GB'))}</div><div class=kn>${btn('<span class=rot>Agent entfernen …</span>')}</div>`);
+zeig([['Ein Programm als Agent öffnen','Rechtsklick auf das Programm. Du wählst Ordner und Ziele.',p1],['Einmal bestätigen','Diese Karte zeichnet der Kernel. Kein Programm kann sie anklicken.',p2],['Er will woandershin','Die Regel gilt für den Agenten, nicht für die Programmdatei.',p3],['Immer sichtbar, sofort gestoppt','Das Zeichen neben der Uhr steht dort, solange ein Agent läuft. Stoppen beendet auch alles, was er gestartet hat.',p4],['Alle Agenten','Eine Seite unter „Datenschutz & Sicherheit“.',p5],['Ein Agent','Weniger erlauben gilt sofort. Mehr erlauben zeigt die Karte.',p6]]);
+}</script>

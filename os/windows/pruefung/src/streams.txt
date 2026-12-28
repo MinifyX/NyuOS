@@ -1,0 +1,147 @@
+da true 0 anlegen 0: 0 kein Name, Art 2 Größe 10 Zeiten [true, true, true] Art 0 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 80030005 77, Ende 0
+da true 0 anlegen 1: 80070050 0 danach true
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 0 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 80030005 77, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 0 Sperren 0 Klasse true 0 20, Ende 0
+da true 1 anlegen 0: 0 kein Name, Art 2 Größe 10 Zeiten [true, true, true] Art 1 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+da true 1 anlegen 1: 80070050 0 danach true
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 1 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 1 Sperren 0 Klasse true 0 20, Ende 0
+da true 2 anlegen 0: 0 kein Name, Art 2 Größe 10 Zeiten [true, true, true] Art 2 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 0 2, Ende 0
+da true 2 anlegen 1: 80070050 0 danach true
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 2 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 2 Sperren 0 Klasse true 0 20, Ende 0
+da true 3 anlegen 0: 80070057 0 danach true
+da true 3 anlegen 1: 80070057 0 danach true
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 3 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 3 Sperren 0 Klasse true 0 20, Ende 0
+da true 1000 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+da true 1000 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, Ende 0
+da true 1001 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+da true 1001 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, Ende 0
+da true 1002 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+da true 1002 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, Ende 0
+da true 20002 anlegen 0: 0 kein Name, Art 2 Größe 10 Zeiten [true, true, true] Art 20002 Sperren 0 Klasse true 0 20, lesen 0 5 "Hallo", schreiben 0 2, Ende 0
+da true 20002 anlegen 1: 80070050 0 danach true
+  W 80070057 0
+  A 80070057 0
+da false 0 anlegen 0: 80070002 0 danach false
+da false 0 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 0 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+  W 80070002 0
+  A 80070002 0
+da false 1 anlegen 0: 80070002 0 danach false
+da false 1 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 80070002 0
+  A 80070002 0
+da false 2 anlegen 0: 80070002 0 danach false
+da false 2 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 2 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 80070002 0
+  A 80070002 0
+da false 3 anlegen 0: 80070057 0 danach false
+da false 3 anlegen 1: 80070057 0 danach false
+  W 80070002 0
+  A 80070002 0
+da false 1000 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+da false 1000 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 80030005 77, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1000 Sperren 0 Klasse true 0 20, Ende 0
+da false 1001 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+da false 1001 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1001 Sperren 0 Klasse true 0 20, Ende 0
+da false 1002 anlegen 0: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+da false 1002 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  A Größe und Name 0 nur Name nyu-strom.txt, Art 2 Größe 0 Zeiten [true, true, true] Art 1002 Sperren 0 Klasse true 0 20, Ende 0
+da false 20002 anlegen 0: 80070002 0 danach false
+da false 20002 anlegen 1: 0 kein Name, Art 2 Größe 0 Zeiten [true, true, true] Art 20002 Sperren 0 Klasse true 0 20, lesen 1 0 "", schreiben 0 2, Ende 0
+  W 80070057 0
+  A 80070057 0
+teilen 0: 0 0 0 0
+teilen 10: 0 32 32 32
+teilen 20: 0 0 32 0
+teilen 30: 0 32 0 0
+teilen 40: 0 0 0 0
+Schalter 10: W 0 Ex 0, danach true
+Schalter 20: W 0 Ex 0, danach true
+Schalter 30: W 0 Ex 0, danach true
+Schalter 40: W 0 Ex 0, danach true
+Schalter 50: W 0 Ex 0, danach true
+Schalter 4: W 80070057 Ex 0, danach true
+Schalter 80: W 80070057 Ex 0, danach true
+Schalter 10000: W 80070057 Ex 80070057, danach true
+Schalter 40000: W 80070057 Ex 0, danach true
+Schalter 100000: W 80070057 Ex 0, danach true
+Schalter 200000: W 80070057 Ex 0, danach true
+Schalter 400000: W 80070057 Ex 0, danach true
+Schalter 4000000: W 80070057 Ex 0, danach true
+Schalter 8000000: W 80070057 Ex 0, danach true
+Ex mit Namen: 0 nur Name nyu-strom.txt, Art 2 Größe 10 Zeiten [true, true, true] Art 0 Sperren 0 Klasse true 0 20
+Auskunft ohne Platz 80030009
+nichts schreiben 80030005 77
+ohne Namen 80070057 77
+Ordner fehlt: 80070003 0
+Ordner fehlt: 80070003 0
+Ordner selbst: 80070003 0
+nyu-strom-ordner: 5 80 5 80 5 ja 5 ja 5
+nyu-strom-ordner\: 3 80 3 80 3 ja 3 ja 3
+nyu-strom-ordner\\: 3 80 3 80 3 ja 3 ja 3
+nyu-strom-ordner/: 5 80 5 80 5 ja 5 ja 5
+nyu-strom-ordner\.: 5 80 5 80 5 ja 5 ja 5
+nyu-strom-ordner\.\: 3 80 3 80 3 ja 3 ja 3
+nyu-strom.txt\: 267 267 267 267 267 267 267 267 267 267
+nyu-gibts-nicht\: 267 267 267 267 2 2 267 267 2 2
+nyu-gibts-nicht\x\: 3 3 3 3 3 3 3 3 3 3
+versteckt: 0 22
+löschen am Ende: 0
+  0 3
+  noch da true
+lesen 0 5 "Hallo"
+lesen über das Ende 1 5 " Welt"
+lesen am Ende 1 0 ""
+nichts lesen 0 0 ""
+springen 0 0: 0 0
+springen 3 0: 0 3
+springen 2 1: 0 5
+springen -4 1: 0 1
+springen -3 2: 0 7
+springen 5 2: 0 15
+springen -1 0: 80070083 77
+springen 0 1: 0 15
+springen -100 1: 80070083 77
+springen 0 3: 80070057 77
+springen 0 1: 0 15
+springen 4294967296 0: 0 4294967296
+springen 0 1: 0 4294967296
+springen 2 0: 0 2
+schreiben 0 3 0 5
+hinter dem Ende 0 14 0 1
+0 0 1 15 "HaXYZ Welt\0\0\0\0!"
+kürzen 0 0 15 0 kein Name, Art 2 Größe 4 Zeiten [true, true, true] Art 2 Sperren 0 Klasse true 0 20
+0 0 1 4 "HaXY"
+verlängern 0 0 4 1 2 "\0\0"
+0 0 1 6 "HaXY\0\0"
+springen ohne Antwort 0
+IUnknown: 0 true
+IStream: 0 true
+ISequentialStream: 0 true
+IStorage: 80004002 false
+Kopie 80004001 0
+fertig 0 0
+fertig 1 0
+fertig 4 0
+zurück 80004001
+sperren 10 0
+sperren 11 0
+0 26
+übertragen 0 5000 5000 0 5026 0 5000
+übertragen 0 3974 3974 0 9000 0 8974
+übertragen 0 0 0 0 9000 0 8974
+0 8972 1 2 "cd"
+in einen nur lesbaren 80030005 100 0
+0 0

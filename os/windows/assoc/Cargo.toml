@@ -1,0 +1,10 @@
+[package]
+name = "assoc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bridge = { path = "../bridge" }
+client = { path = "../client" }
+base = { path = "../base" }

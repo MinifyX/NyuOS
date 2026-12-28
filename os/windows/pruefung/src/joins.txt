@@ -1,0 +1,320 @@
+|: 0 „\“
+|b: 0 „b“
+|b\: 0 „b\“
+|\b: 0 „b“
+|\\r\f\b: 0 „\\r\f\b“
+|D:\b: 0 „D:\b“
+|D:b: 0 „D:b“
+|..: 0 „\“
+|..\..\b: 0 „b“
+|.: 0 „\“
+|.\b: 0 „b“
+|\\?\D:\b: 0 „D:\b“
+|\\b: 0 „\\b“
+|b. .: 0 „b. “
+|C:: 0 „C:\“
+a|: 0 „a“
+a|b: 0 „a\b“
+a|b\: 0 „a\b\“
+a|\b: 0 „a\b“
+a|\\r\f\b: 0 „\\r\f\b“
+a|D:\b: 0 „D:\b“
+a|D:b: 0 „D:b“
+a|..: 0 „\“
+a|..\..\b: 0 „\b“
+a|.: 0 „a“
+a|.\b: 0 „a\b“
+a|\\?\D:\b: 0 „D:\b“
+a|\\b: 0 „\\b“
+a|b. .: 0 „a\b. “
+a|C:: 0 „C:\“
+C:|: 0 „C:\“
+C:|b: 0 „C:\b“
+C:|b\: 0 „C:\b\“
+C:|\b: 0 „C:\b“
+C:|\\r\f\b: 0 „\\r\f\b“
+C:|D:\b: 0 „D:\b“
+C:|D:b: 0 „D:b“
+C:|..: 0 „C:\“
+C:|..\..\b: 0 „C:\b“
+C:|.: 0 „C:\“
+C:|.\b: 0 „C:\b“
+C:|\\?\D:\b: 0 „D:\b“
+C:|\\b: 0 „\\b“
+C:|b. .: 0 „C:\b. “
+C:|C:: 0 „C:\“
+C:\|: 0 „C:\“
+C:\|b: 0 „C:\b“
+C:\|b\: 0 „C:\b\“
+C:\|\b: 0 „C:\b“
+C:\|\\r\f\b: 0 „\\r\f\b“
+C:\|D:\b: 0 „D:\b“
+C:\|D:b: 0 „D:b“
+C:\|..: 0 „C:\“
+C:\|..\..\b: 0 „C:\b“
+C:\|.: 0 „C:\“
+C:\|.\b: 0 „C:\b“
+C:\|\\?\D:\b: 0 „D:\b“
+C:\|\\b: 0 „\\b“
+C:\|b. .: 0 „C:\b. “
+C:\|C:: 0 „C:\“
+C:\a|: 0 „C:\a“
+C:\a|b: 0 „C:\a\b“
+C:\a|b\: 0 „C:\a\b\“
+C:\a|\b: 0 „C:\a\b“
+C:\a|\\r\f\b: 0 „\\r\f\b“
+C:\a|D:\b: 0 „D:\b“
+C:\a|D:b: 0 „D:b“
+C:\a|..: 0 „C:\“
+C:\a|..\..\b: 0 „C:\b“
+C:\a|.: 0 „C:\a“
+C:\a|.\b: 0 „C:\a\b“
+C:\a|\\?\D:\b: 0 „D:\b“
+C:\a|\\b: 0 „\\b“
+C:\a|b. .: 0 „C:\a\b. “
+C:\a|C:: 0 „C:\“
+C:\a\|: 0 „C:\a\“
+C:\a\|b: 0 „C:\a\b“
+C:\a\|b\: 0 „C:\a\b\“
+C:\a\|\b: 0 „C:\a\b“
+C:\a\|\\r\f\b: 0 „\\r\f\b“
+C:\a\|D:\b: 0 „D:\b“
+C:\a\|D:b: 0 „D:b“
+C:\a\|..: 0 „C:\“
+C:\a\|..\..\b: 0 „C:\b“
+C:\a\|.: 0 „C:\a“
+C:\a\|.\b: 0 „C:\a\b“
+C:\a\|\\?\D:\b: 0 „D:\b“
+C:\a\|\\b: 0 „\\b“
+C:\a\|b. .: 0 „C:\a\b. “
+C:\a\|C:: 0 „C:\“
+\a|: 0 „\a“
+\a|b: 0 „\a\b“
+\a|b\: 0 „\a\b\“
+\a|\b: 0 „\a\b“
+\a|\\r\f\b: 0 „\\r\f\b“
+\a|D:\b: 0 „D:\b“
+\a|D:b: 0 „D:b“
+\a|..: 0 „\“
+\a|..\..\b: 0 „\b“
+\a|.: 0 „\a“
+\a|.\b: 0 „\a\b“
+\a|\\?\D:\b: 0 „D:\b“
+\a|\\b: 0 „\\b“
+\a|b. .: 0 „\a\b. “
+\a|C:: 0 „C:\“
+\\r\f|: 0 „\\r\f“
+\\r\f|b: 0 „\\r\f\b“
+\\r\f|b\: 0 „\\r\f\b\“
+\\r\f|\b: 0 „\\r\f\b“
+\\r\f|\\r\f\b: 0 „\\r\f\b“
+\\r\f|D:\b: 0 „D:\b“
+\\r\f|D:b: 0 „D:b“
+\\r\f|..: 0 „\\r“
+\\r\f|..\..\b: 0 „\\b“
+\\r\f|.: 0 „\\r\f“
+\\r\f|.\b: 0 „\\r\f\b“
+\\r\f|\\?\D:\b: 0 „D:\b“
+\\r\f|\\b: 0 „\\b“
+\\r\f|b. .: 0 „\\r\f\b. “
+\\r\f|C:: 0 „C:\“
+\\r\f\|: 0 „\\r\f\“
+\\r\f\|b: 0 „\\r\f\b“
+\\r\f\|b\: 0 „\\r\f\b\“
+\\r\f\|\b: 0 „\\r\f\b“
+\\r\f\|\\r\f\b: 0 „\\r\f\b“
+\\r\f\|D:\b: 0 „D:\b“
+\\r\f\|D:b: 0 „D:b“
+\\r\f\|..: 0 „\\r“
+\\r\f\|..\..\b: 0 „\\b“
+\\r\f\|.: 0 „\\r\f“
+\\r\f\|.\b: 0 „\\r\f\b“
+\\r\f\|\\?\D:\b: 0 „D:\b“
+\\r\f\|\\b: 0 „\\b“
+\\r\f\|b. .: 0 „\\r\f\b. “
+\\r\f\|C:: 0 „C:\“
+\\?\C:\a|: 0 „C:\a“
+\\?\C:\a|b: 0 „C:\a\b“
+\\?\C:\a|b\: 0 „C:\a\b\“
+\\?\C:\a|\b: 0 „C:\a\b“
+\\?\C:\a|\\r\f\b: 0 „\\r\f\b“
+\\?\C:\a|D:\b: 0 „D:\b“
+\\?\C:\a|D:b: 0 „D:b“
+\\?\C:\a|..: 0 „C:\“
+\\?\C:\a|..\..\b: 0 „C:\b“
+\\?\C:\a|.: 0 „C:\a“
+\\?\C:\a|.\b: 0 „C:\a\b“
+\\?\C:\a|\\?\D:\b: 0 „D:\b“
+\\?\C:\a|\\b: 0 „\\b“
+\\?\C:\a|b. .: 0 „C:\a\b. “
+\\?\C:\a|C:: 0 „C:\“
+\\?\UNC\r\f\a|: 0 „\\r\f\a“
+\\?\UNC\r\f\a|b: 0 „\\r\f\a\b“
+\\?\UNC\r\f\a|b\: 0 „\\r\f\a\b\“
+\\?\UNC\r\f\a|\b: 0 „\\r\f\a\b“
+\\?\UNC\r\f\a|\\r\f\b: 0 „\\r\f\b“
+\\?\UNC\r\f\a|D:\b: 0 „D:\b“
+\\?\UNC\r\f\a|D:b: 0 „D:b“
+\\?\UNC\r\f\a|..: 0 „\\r\f“
+\\?\UNC\r\f\a|..\..\b: 0 „\\r\b“
+\\?\UNC\r\f\a|.: 0 „\\r\f\a“
+\\?\UNC\r\f\a|.\b: 0 „\\r\f\a\b“
+\\?\UNC\r\f\a|\\?\D:\b: 0 „D:\b“
+\\?\UNC\r\f\a|\\b: 0 „\\b“
+\\?\UNC\r\f\a|b. .: 0 „\\r\f\a\b. “
+\\?\UNC\r\f\a|C:: 0 „C:\“
+C:\a + bc in 0: 80070057 „C:\a“
+C:\a + bc in 1: 8007007a „“
+C:\a + bc in 4: 8007007a „“
+C:\a + bc in 5: 8007007a „“
+C:\a + bc in 6: 8007007a „“
+C:\a + bc in 7: 8007007a „“
+C:\a + bc in 8: 0 „C:\a\bc“
+C:\a + bc in 260: 0 „C:\a\bc“
+C:\a + bc in 32767: 0 „C:\a\bc“
+C:\a + bc in 32768: 0 „C:\a\bc“
+C:\a + bc in 32769: 80070057 „C:\a“
+C:\a + bc in 1048576: 80070057 „C:\a“
+ohne Zusatz 0 „a“
+ und : 0 „\“
+ und b: 0 „b“
+ und \b: 0 „\b“
+ und \: 0 „\“
+ und \\b: 0 „\\b“
+ und D:b: 0 „D:b“
+ und /b: 0 „/b“
+a und : 0 „a“
+a und b: 0 „a\b“
+a und \b: 80070057 „“
+a und \: 80070057 „“
+a und \\b: 0 „\\b“
+a und D:b: 0 „D:b“
+a und /b: 0 „a\/b“
+C: und : 0 „C:\“
+C: und b: 0 „C:\b“
+C: und \b: 0 „C:\b“
+C: und \: 0 „C:\“
+C: und \\b: 0 „\\b“
+C: und D:b: 0 „D:b“
+C: und /b: 0 „C:\/b“
+C:\a und : 0 „C:\a“
+C:\a und b: 0 „C:\a\b“
+C:\a und \b: 0 „C:\b“
+C:\a und \: 0 „C:\“
+C:\a und \\b: 0 „\\b“
+C:\a und D:b: 0 „D:b“
+C:\a und /b: 0 „C:\a\/b“
+\a und : 0 „\a“
+\a und b: 0 „\a\b“
+\a und \b: 0 „\b“
+\a und \: 0 „\“
+\a und \\b: 0 „\\b“
+\a und D:b: 0 „D:b“
+\a und /b: 0 „\a\/b“
+\\r\f\a und : 0 „\\r\f\a“
+\\r\f\a und b: 0 „\\r\f\a\b“
+\\r\f\a und \b: 0 „\\r\f\b“
+\\r\f\a und \: 0 „\\r\f\“
+\\r\f\a und \\b: 0 „\\b“
+\\r\f\a und D:b: 0 „D:b“
+\\r\f\a und /b: 0 „\\r\f\a\/b“
+\\?\C:\a und : 0 „C:\a“
+\\?\C:\a und b: 0 „C:\a\b“
+\\?\C:\a und \b: 0 „C:\b“
+\\?\C:\a und \: 0 „C:\“
+\\?\C:\a und \\b: 0 „\\b“
+\\?\C:\a und D:b: 0 „D:b“
+\\?\C:\a und /b: 0 „C:\a\/b“
+\\?\UNC\r\f\a und : 0 „\\r\f\a“
+\\?\UNC\r\f\a und b: 0 „\\r\f\a\b“
+\\?\UNC\r\f\a und \b: 0 „\\r\f\b“
+\\?\UNC\r\f\a und \: 0 „\\r\f\“
+\\?\UNC\r\f\a und \\b: 0 „\\b“
+\\?\UNC\r\f\a und D:b: 0 „D:b“
+\\?\UNC\r\f\a und /b: 0 „\\r\f\a\/b“
+nur vorn 0 „a“, nur hinten 0 „a“, nichts 80070057 „“
+lang 250: 257 Zeichen, 0 „C:\xxxxxxxxxx
+lang 254: 261 Zeichen, 0 „C:\xxxxxxxxxx
+lang 255: 262 Zeichen, 0 „C:\xxxxxxxxxx
+lang 256: 263 Zeichen, 0 „C:\xxxxxxxxxx
+lang 257: 11 Zeichen, 800700ce „“
+lang 258: 11 Zeichen, 800700ce „“
+glatt : 0 „\“
+glatt .: 0 „\“
+glatt ..: 0 „\“
+glatt ...: 0 „\“
+glatt \: 0 „\“
+glatt \\: 0 „\\“
+glatt \..: 0 „\“
+glatt \\..: 0 „\\“
+glatt \\r\..: 0 „\“
+glatt \\r\f\..\..\..\b: 0 „\\b“
+glatt C:: 0 „C:\“
+glatt C:a\..: 0 „\“
+glatt C:a\b\..: 0 „C:a“
+glatt C:\a\\b: 0 „C:\a\\b“
+glatt C:\\a: 0 „C:\\a“
+glatt a\\b: 0 „a\\b“
+glatt \\r\\f: 0 „\\r\\f“
+glatt C:\a\...: 0 „C:\a\“
+glatt C:\a...: 0 „C:\a“
+glatt C:\a.\b: 0 „C:\a.\b“
+glatt C:\a*.: 0 „C:\a*.“
+glatt C:\a*..: 0 „C:\a*.“
+glatt C:\a\b\..\: 0 „C:\a\“
+glatt C:\a\.\: 0 „C:\a\“
+glatt C:\a\.b: 0 „C:\a\.b“
+glatt C:\a\..b: 0 „C:\a\..b“
+glatt C:\a\b..\c: 0 „C:\a\b..\c“
+glatt a\..\b: 0 „\b“
+glatt a\b\..\..\..\c: 0 „\c“
+glatt a/../b: 0 „a/../b“
+glatt C:\a \b : 0 „C:\a \b “
+glatt \\?\a\..\b: 0 „\\?\b“
+glatt \\?\C:: 0 „C:\“
+glatt \\.\C:\..\a: 0 „\\a“
+glatt \\?\UNC\r\f\..\a: 0 „\\r\a“
+glatt \\?\UNC: 0 „\\?\UNC“
+glatt \\?\Volume{12345678-1234-1234-1234-123456789012}\..\a: 0 „\\?\Volume{12345678-1234-1234-1234-123456789012}\a“
+glatt 1:\a\..: 0 „1:\“
+glatt C:\a\..\\b: 0 „C:\\b“
+glatt C:\..\\a: 0 „C:\\a“
+ohne Datei : 1 „“
+ohne Datei a: 0 „“
+ohne Datei a\: 0 „a“
+ohne Datei a\b: 0 „a“
+ohne Datei a\b\: 0 „a\b“
+ohne Datei a\\b: 0 „a“
+ohne Datei \: 1 „\“
+ohne Datei \a: 0 „\“
+ohne Datei \a\b: 0 „\a“
+ohne Datei C:: 1 „C:“
+ohne Datei C:\: 1 „C:\“
+ohne Datei C:\a: 0 „C:\“
+ohne Datei C:\a\: 0 „C:\a“
+ohne Datei C:\a\b: 0 „C:\a“
+ohne Datei C:\a\b\: 0 „C:\a\b“
+ohne Datei C:a: 0 „C:“
+ohne Datei C:\a\\b: 0 „C:\a“
+ohne Datei C:\\a: 0 „C:\“
+ohne Datei \\: 1 „\\“
+ohne Datei \\r: 1 „\\r“
+ohne Datei \\r\f: 1 „\\r\f“
+ohne Datei \\r\f\: 0 „\\r\f“
+ohne Datei \\r\f\a: 0 „\\r\f“
+ohne Datei \\r\f\a\b: 0 „\\r\f\a“
+ohne Datei \\?\C:\: 1 „\\?\C:\“
+ohne Datei \\?\C:\a: 0 „\\?\C:\“
+ohne Datei \\?\C:\a\b: 0 „\\?\C:\a“
+ohne Datei \\?\UNC\r\f: 1 „\\?\UNC\r\f“
+ohne Datei \\?\UNC\r\f\a: 0 „\\?\UNC\r\f“
+ohne Datei \\?\a\b: 0 „\\?\a“
+ohne Datei a/b: 0 „“
+ohne Datei \\.\C:\a: 0 „\\.\C:“
+ohne Datei \\?\Volume{12345678-1234-1234-1234-123456789012}\a: 0 „\\?\Volume{12345678-1234-1234-1234-123456789012}\“
+ohne Datei in 0: 80070057 „C:\a\b“
+ohne Datei in 1: 80070057 „C:\a\b“
+ohne Datei in 6: 0 „C:\a“
+ohne Datei in 7: 0 „C:\a“
+ohne Datei in 32768: 0 „C:\a“
+ohne Datei in 32769: 80070057 „C:\a\b“

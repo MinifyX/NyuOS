@@ -1,0 +1,40 @@
+# Klassen für `throw.rs`, Aufbau siehe ../exports.rs
+class exception ??_7exception@std@@6B@ 0
+    type Vexception@std@@
+    slot throw::delete throw::what
+class bad_cast ??_7bad_cast@std@@6B@ 0
+    type Vbad_cast@std@@
+    base Vexception@std@@
+    slot throw::delete throw::what
+class bad_typeid ??_7bad_typeid@std@@6B@ 0
+    type Vbad_typeid@std@@
+    base Vexception@std@@
+    slot throw::delete throw::what
+class non_rtti ??_7__non_rtti_object@std@@6B@ 0
+    type V__non_rtti_object@std@@
+    base Vbad_typeid@std@@
+    base Vexception@std@@
+    slot throw::delete throw::what
+
+# Dieselben ohne `std`, aus der ersten `msvcrt.dll`
+class old_exception ??_7exception@@6B@ 0
+    type Vexception@@
+    slot throw::delete throw::what
+class old_bad_cast ??_7bad_cast@@6B@ 0
+    type Vbad_cast@@
+    base Vexception@@
+    slot throw::delete throw::what
+class old_bad_typeid ??_7bad_typeid@@6B@ 0
+    type Vbad_typeid@@
+    base Vexception@@
+    slot throw::delete throw::what
+class old_non_rtti ??_7__non_rtti_object@@6B@ 0
+    type V__non_rtti_object@@
+    base Vbad_typeid@@
+    base Vexception@@
+    slot throw::delete throw::what
+
+thrown bad_alloc 24 Vbad_alloc@std@@ Vexception@std@@
+thrown bad_exception 24 Vbad_exception@std@@ Vexception@std@@
+thrown cast 24 Vbad_cast@std@@ Vexception@std@@
+thrown typeid 24 Vbad_typeid@std@@ Vexception@std@@

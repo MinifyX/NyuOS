@@ -1,0 +1,131 @@
+Code: 0x0
+Handles: 0x0
+Fenster: 0x0
+Erweiterungen: 0x0
+Signatur: 0x0
+Schriften: 0x0
+Bibliotheken: 0x0
+Kinder: 0x0
+Größe 2: 0 0
+Größe 3: 0 0
+Größe 4: 0 0
+Größe 6: 0 0
+Größe 8: 0 0
+Größe 9: 0 0
+Größe 10: 0 0
+Größe 13: 0 0
+unbekannt: Fehler 87, Fehler 87
+Start ASLR: 0x7 0x5
+Start Handles: 0x3 0x0
+Start Fenster: 0xc0000142 0x0
+Start Erweiterungen: 0x1 0x0
+Start Code: 0x1 0x0
+Start Signatur: 0x5 0x0
+Start Schriften: 0x1 0x0
+Start fern: 0x1 0x0
+Start niedrig: 0x2 0x0
+Start System32: 0x4 0x0
+Start leer: 0x0, zwei Zahlen 0x1, vier Liste: Fehler 24
+Wert DEP: 0x0
+Wert DEP mit ATL: 0x0
+Wert SEHOP: 0x0
+Wert frei: Fehler 87
+Wert ASLR 3: 0x0
+Wert Heap: 0x0
+Wert Heap 3: Fehler 87
+Wert unten: 0x0
+Wert weit: 0x0
+Wert Handles 3: Fehler 87
+Wert Fenster 3: Fehler 87
+Wert Erweiterungen 3: Fehler 87
+Wert Code 3: 0x0
+Wert fern 3: Fehler 87
+Wert niedrig 3: Fehler 87
+Wert System32 3: Fehler 87
+Wert vieles: 0x0
+Zweite 0: Fehler 87 Fehler 87 Fehler 87
+Zweite 16: 0x0 0x0 Fehler 87
+Zweite 28: 0x0 0x0 0x0
+Zweite 32: 0x0 0x0 0x0
+Zweite 48: 0x0 0x0 Fehler 87
+Zweite 52: 0x0 0x0 Fehler 87
+Zweite 56: 0x0 0x0 Fehler 87
+Zweite 60: Fehler 87 Fehler 87 Fehler 87
+DEP: 1 0x3 0x1
+Maske 4: 0 false false
+Maske 8: 1 true false
+Maske 16: 1 true true
+Maske 24: 1 true true
+Maske 32: 1 true true
+ASLR: 0x5
+erben Code: 0x0
+erben Handles: 0x0
+erben Fenster: 0x40000013
+erben Erweiterungen: 0x0
+erben Signatur: 0x0
+erben Schriften: 0x0
+erben Bibliotheken: 0x7
+erben beim Start Handles: 0x0
+erben beim Start Fenster: 0xc0000142
+erben beim Start Erweiterungen: 0x0
+erben beim Start Code: 0x0
+erben beim Start Signatur: 0x0
+erben beim Start Schriften: 0x0
+erben beim Start System32: 0x4
+ohne, dll: 0x1
+ohne, system: 0x1
+ohne, aendern: 0x0
+ohne, bild: 0x1000570
+Code, dll: 0x1
+Code, system: 0x1
+Code, aendern: 0x6770000
+Code, bild: 0x1000570
+Signatur, dll: 0x24100
+Signatur, system: 0x1
+Signatur, aendern: 0x0
+Signatur, bild: 0x1000570
+Bibliotheken, dll: 0x1
+Bibliotheken, system: 0x1
+Bibliotheken, aendern: 0x0
+Bibliotheken, bild: 0x1000570
+Signatur beim Start: 0x24100
+Signatur, Abschnitt davor und danach: 0x10001
+von außen ohne: 0
+von außen Code: 0
+Code beim Start: 0x6770677
+Code später: 0x6770677
+Handles beim Start: 0xc0000008
+Handles später: 0xc0000008
+Handles ohne: 0x6
+Handles, 0 schließen: 0x6
+Fenster später: 0x40000013
+Fenster ohne: 0x1
+Kinder beim Start: 0x16f 0x1
+Kinder später: 0x16f
+Kinder ohne: 0x1
+nochmal Code: 0x0
+falsch Code: 0x40000057
+nochmal Handles: 0x0
+falsch Handles: 0x40000057
+nochmal Fenster: 0x40000013
+falsch Fenster: 0x40000057
+nochmal Erweiterungen: 0x0
+falsch Erweiterungen: 0x40000057
+nochmal Signatur: 0x0
+falsch Signatur: 0x40000057
+nochmal Schriften: 0x0
+falsch Schriften: 0x40000057
+nochmal Bibliotheken: 0x0
+falsch Bibliotheken: 0x40000057
+nochmal Kinder: 0x0
+falsch Kinder: 0x40000057
+Aufträge an Dateien: 0xfffff 0xfff
+zurück Code: 0x10005
+zurück Handles: 0x30005
+zurück Fenster: 0x40000013
+zurück Erweiterungen: 0x10005
+zurück Signatur: 0x50005
+zurück Schriften: 0x10005
+zurück Bibliotheken: 0x70005
+zurück Kinder: 0x10005
+zurück ASLR: 0x40000005

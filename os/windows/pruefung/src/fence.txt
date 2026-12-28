@@ -1,0 +1,6 @@
+Station: 0 true knapp 0 122 true ganz 1 1
+Desktop: 0 true knapp 0 122 true ganz 1 1
+neue Station: 0 true knapp 0 122 true ganz 1 1
+neuer Desktop: 0 true knapp 0 122 true ganz 1 1
+ Stufe 1000: 0 Stufe 0: 0 Stufe 2000: 0 Stufe 4000: 1299 ohne Recht: 5
+zu 1 1 1

@@ -1,0 +1,17 @@
+[package]
+name = "msvcp120"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Dieselben Quellen wie msvcp140, mit dem Schalter `old` aus build.rs
+[lib]
+path = "../msvcp140/src/lib.rs"
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }

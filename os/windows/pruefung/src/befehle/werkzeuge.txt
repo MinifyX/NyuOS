@@ -1,0 +1,58 @@
+apfel
+Apfel
+Banane
+birne x
+Zebra 10
+zebra 9
+apfel
+Apfel
+birne x
+zebra 9
+Zebra 10
+Banane
+apfel
+Banane
+birne x
+Zebra 10
+zebra 9
+3:Zebra 10
+4:zebra 9
+Zebra 10
+zebra 9
+liste.txt
+quelle\a.txt
+quelle\unten\b.txt
+sortiert.txt
+Ende 1
+apfel
+
+---------- LISTE.TXT: 6
+[5]birne x
+quelle\a.txt
+quelle\unten\b.txt
+2 Datei(en) kopiert
+Ende 0
+1 Datei(en) kopiert
+0 Datei(en) kopiert
+Ende 4
+C:<HIER>\ziel\a.txt
+C:<HIER>\ziel\liste.txt
+C:<HIER>\ziel\unten
+C:<HIER>\ziel\unten\b.txt
+A    R               C:<HIER>\ziel\a.txt
+C:<HIER>\ziel\a.txt
+noch da
+A                    C:<HIER>\ziel\a.txt
+C:<HIER>\liste.txt
+C:<HIER>\sortiert.txt
+C:<HIER>\quelle\a.txt
+C:<HIER>\quelle\unten\b.txt
+C:<HIER>\ziel\a.txt
+C:<HIER>\ziel\liste.txt
+C:<HIER>\ziel\unten\b.txt
+C:<HIER>\liste.txt
+fehlt
+birne x
+Apfel
+10-Zebra
+Ende 128

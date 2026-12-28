@@ -1,0 +1,14 @@
+Prozess 1
+wächst 1 true
+Thread 1
+wächst 1 true
+höchstens der Prozess true
+Zeiten 1
+  Beginn true Ende 0
+falsch: 0 6 5
+falsch: 0 6
+falsch: 0 6 5
+falsch: 0 6
+Recht 40: 1 0
+Recht 800: 1 0
+Recht 1: 0 5

@@ -1,0 +1,50 @@
+Paket "Microsoft Unified Security Protocol Provider": 0 4107b3 e0001 24576
+Paket "Schannel": 0 4107b3 e0001 24576
+Paket "schannel": 0 4107b3 e0001 24576
+Paket "SCHANNEL": 0 4107b3 e0001 24576
+Paket "Default TLS SSP": 0 4107b3 e0001 24576
+Paket "Quatsch": 80090305
+Paket "": 80090305
+Tabelle 1: + + + + - + + + + + + + + + + + + + + + + + - + + + -
+Tabelle 1: + + + + - + + + + + + + + + + + + + + + + + - + + + -
+Ausweis "Quatsch" 2: 80090305
+Ausweis "Microsoft Unified Security Protocol Provider" 1: 8009030e
+Ausweis "Microsoft Unified Security Protocol Provider" 2: 0
+Ablauf [d5969fff, 7fffff36], frei 0 80090301
+Fassung 4: 0
+Fassung 3: 0
+Fassung 0: 8009030d
+Fassung 9: 8009030d
+TLS 800: [0, 0]
+TLS 200: [0, 0]
+TLS 80: [0, 0]
+TLS 20: [80090331, 80090331]
+TLS 8: [80090331, 80090331]
+TLS 2000: [80090331, 0]
+TLS a80: [0, 0]
+TLS 400: [80090331, 80090331]
+TLS 2800: [0, 0]
+falscher Zusammenhang 80090301, schließen 80090301, Ausweis 80090301
+Anfang 8010 50: 80090321 801c true []
+Anfang 8010 4000: 90312 801c false [22, 3, 3]
+Anfang 801c 4000: 90312 801c false [22, 3, 3]
+Angabe 0: 80090301
+Angabe 1: 80090301
+Angabe 2: 80090301
+Angabe 3: 80090301
+Angabe 4: 80090301
+Angabe 5: 80090301
+Angabe 8: 80090301
+Angabe 9: 80090301
+Angabe a: 0
+Angabe 23: 80090301
+Angabe 53: 80090301
+Angabe 54: 8009030e
+Angabe 5a: 80090301
+Angabe 64: 80090301
+vor der Verbindung: 80090301 80090301
+vom Server 2 Bytes: 80090318 [(2, 2), (4, 3)]
+vom Server 6 Bytes: 80090318 [(2, 6), (4, 99)]
+vom Server 21 Bytes: 80090308 [(2, 21), (0, 0)]
+Abschied ohne Verbindung: falsch 80090301
+schließen 0 80090301, frei 0

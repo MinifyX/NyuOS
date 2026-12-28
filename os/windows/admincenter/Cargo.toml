@@ -1,0 +1,23 @@
+[package]
+name = "admincenter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "admincenter"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+grafik = { path = "../../grafik" }
+ordner = { path = "../../ordner" }
+papierkorb = { path = "../papierkorb" }
+ereignisse = { path = "../../ereignisse" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }

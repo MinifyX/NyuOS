@@ -1,0 +1,73 @@
+leer: [0, 0, 0]
+vorher darin: 0, zuordnen: ja, danach: 1
+noch einmal: ja
+Zähler: [1, 1, 0]
+Liste: ja 100000001 true 16
+beenden: ja, Ergebnis: 0x4d
+Zähler danach: [1, 0, 0]
+fertigen zuordnen: Fehler 5
+Klasse 9 mit 143: setzen Fehler 24, lesen Fehler 24
+Klasse 9 mit 145: setzen Fehler 24, lesen Fehler 24
+Klasse 2 mit 64: setzen ja, lesen ja
+Klasse 2 mit 63: setzen Fehler 24, lesen Fehler 24
+Klasse 4 mit 4: setzen ja, lesen ja
+Klasse 4 mit 3: setzen Fehler 24, lesen Fehler 24
+Klasse 7 mit 16: setzen ja, lesen Fehler 87
+Klasse 7 mit 8: setzen Fehler 24, lesen Fehler 24
+Klasse 0 mit 8: setzen Fehler 87, lesen Fehler 87
+Klasse 1 mit 48: setzen Fehler 87, lesen ja
+Klasse 77 mit 4: setzen Fehler 87, lesen Fehler 87
+Merkmal 0x1: Fehler 87, danach 0x0 [0, 500000020, 0, 0]
+Merkmal 0x8: ja, danach 0x8 [3, 500000020, 0, 0]
+Merkmal 0x20: ja, danach 0x20 [0, 500000020, 0, 0]
+Merkmal 0x100: ja, danach 0x100 [0, 500000020, 4000000, 0]
+Merkmal 0x200: ja, danach 0x200 [0, 500000020, 0, 4000000]
+Merkmal 0x400: ja, danach 0x400 [0, 500000020, 0, 0]
+Merkmal 0x800: ja, danach 0x800 [0, 500000020, 0, 0]
+Merkmal 0x1000: ja, danach 0x1000 [0, 500000020, 0, 0]
+Merkmal 0x2000: ja, danach 0x2000 [0, 500000020, 0, 0]
+Merkmal 0x4000: Fehler 87, danach 0x2000 [0, 500000020, 0, 0]
+Merkmal 0x8000: Fehler 87, danach 0x2000 [0, 500000020, 0, 0]
+Merkmal 0x10000: Fehler 87, danach 0x2000 [0, 500000020, 0, 0]
+Merkmal 0x80000000: Fehler 87, danach 0x2000 [0, 500000020, 0, 0]
+kurz nach lang: ja, danach 0x2108 [3, 4000000]
+lang in kurz: Fehler 87
+Grenze eins: ja
+erster: ja, zweiter: Fehler 1816
+zweiter: 259, Zähler: [1, 1, 0]
+ohne Zugang: 259
+Ende mit dem Zugang: ja
+angehalten zuordnen: ja
+mit Kind: [2, 2, 0]
+danach: 0x0
+Port: ja
+neu: 6/5 Prozess 0, 6/5 Prozess 1
+Ende: 7/5 Prozess 0
+Absturz: 8/5 Prozess 1, 4/5 0, keine
+wieder: 6/5 Prozess 2
+zu viele: Fehler 1816, 3/5 0
+alles aus: 4/5 0, keine, keine
+außen: ja, innen: ja
+darin: 1 1 1, Zähler [1, 1, 0] [1, 1, 0]
+fremder gleich nach innen: ja, darin: 1 1
+belegter Job: Fehler 5
+innen beenden: ja, 0x5, Zähler [2, 0, 0] [2, 0, 0]
+Ausbruch mit 0x0: 0x50100
+  Zähler [2, 0, 0]
+Ausbruch mit 0x800: 0x1000100
+  Zähler [2, 0, 0]
+Ausbruch mit 0x1000: 0x1000100
+  Zähler [1, 0, 0]
+Speicher: 0x5af0001
+Klasse: ja, 0x4000
+selbst ändern: ja, 0x4000
+Oberfläche: ja
+in Schranken: 0x50005
+Liste der Jobs: ja
+darin: 1 1
+Ende: 0x4
+Grenze null: 0
+über der Grenze: Fehler 1816
+noch einmal angelegt: true 183
+geöffnet: true, beenden damit: Fehler 5
+nach dem Schließen: 0 2

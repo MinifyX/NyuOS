@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Übersetzt mit: midl /env win32 /tlb probe32.tlb probe.idl (und /env x64 /tlb probe64.tlb)
+[uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b001), version(1.2), helpstring("Probe")]
+library Probe
+{
+    importlib("stdole2.tlb");
+
+    typedef enum { Rot = 1, Blau = 7 } Farbe;
+    typedef [public] long Zahl;
+    typedef struct { long a; double b; } Paar;
+
+    interface INachbar;
+
+    [object, oleautomation, uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b002)]
+    interface IGrund : IUnknown
+    {
+        HRESULT Eins([in] long zahl, [out, retval] long* doppelt);
+        HRESULT Text([in] BSTR herein, [in, out] BSTR* beides, [out] BSTR* heraus);
+    }
+    [object, oleautomation, uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b003)]
+    interface INachbar : IGrund
+    {
+        HRESULT Zahlen([in] unsigned char a, [in] short b, [in] unsigned short c, [in] float d, [in] double e, [in] hyper f, [in] unsigned hyper g, [in] VARIANT_BOOL h);
+        HRESULT Farben([in] Farbe farbe, [in] Zahl zahl, [out] Farbe* heraus);
+        HRESULT Objekt([in] IGrund* herein, [out, retval] INachbar** heraus);
+        HRESULT Beliebig([in] VARIANT was, [in, out] VARIANT* beides, [in] SAFEARRAY(BSTR) texte, [in] SAFEARRAY(VARIANT)* zeiger);
+        HRESULT Allgemein([in] IUnknown* a, [in] IDispatch* b, [out] IUnknown** c);
+        HRESULT Weites([in, string] LPWSTR text, [in] CURRENCY geld, [in] DATE wann);
+        long Ohne(void);
+    }
+    [object, dual, oleautomation, uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b004)]
+    interface IDoppelt : IDispatch
+    {
+        [propget, id(1)] HRESULT Wert([out, retval] long* wert);
+        [propput, id(1)] HRESULT Wert([in] long wert);
+        [id(2)] HRESULT Mit([in, optional] VARIANT vielleicht, [in, defaultvalue(5)] long sonst);
+    }
+    [object, dual, oleautomation, uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b006)]
+    interface IDoppelt2 : IDoppelt
+    {
+        [id(3)] HRESULT Mehr([in] long zahl);
+    }
+    [uuid(5d1f7a10-3c1e-4b52-9a01-2f64c6a0b005)]
+    coclass Ding { [default] interface INachbar; interface IDoppelt; }
+}

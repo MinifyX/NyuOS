@@ -1,0 +1,18 @@
+SID: 0: 0 8 2: 0 16 15: 0 68 16: c000000d 72 [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0, 238, 238] Anzahl 2 Länge 16 kopiert c0000023 221 0 true
+Neu 0: 0 [1, 0, 0, 0, 0, 0, 0, 5] true
+Neu 3: 0 [1, 3, 0, 0, 0, 0, 0, 5, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0] true
+Neu 8: 0 [1, 8, 0, 0, 0, 0, 0, 5, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0, 5, 0, 0, 0, 6, 0, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0] true
+Neu 9: c0000078
+Rechte: 1 1 0 1 0 0 1 0 1 0
+Text: 1 6 8 [97, 98, 99, 0] danach 0 0 true 1 8 10
+Abbild: true 4550 ohne true Importe true true als Datei true fehlt true 77 zu groß true 77
+PEB: true
+Zeit [1601, 1, 1, 0, 0, 0, 0, 1]
+Zeit [2023, 10, 16, 7, 12, 6, 627, 1]
+Zeit [1970, 1, 1, 0, 0, 0, 0, 4]
+Zeit [2000, 2, 29, 23, 59, 59, 999, 2]
+Zeit [2000, 3, 1, 23, 59, 59, 999, 3]
+Zeit [30827, 12, 31, 23, 59, 59, 999, 5]
+Summe cbf43926 e3f4bc28 9 gleich 12 8 0 0
+Zufall 7fffffc3 7fffffc3 3fc 7fffffb1 7fffffb1 540 7ffc9bc1 7ffc9bc1 3d0c20 7fffffd5 7fffffd5 2b8 7fffffc3 7fffffc3 3fc 7fffffb1 7fffffb1 540 7fffffb1 7fffffb1 540
+Zeiger true true endet 0

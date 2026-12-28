@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Der echte Datenträger für `ordner::work`, dazu Ordner lesen und auf Änderungen achten
+use crate::{archive, real};
+pub use crate::real::read;
+use alloc::{boxed::Box, format, string::String, vec::Vec};
+use client::{kernel32::*, last_error, Found, NO_HANDLE};
+use ordner::{names::*, work::*, Path};
+use papierkorb::ended;
+
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetSystemTimeAsFileTime(now: *mut nt::Full);
+    fn GetDiskFreeSpaceExW(folder: *const u16, usable: *mut nt::Full, all: *mut nt::Full, free: *mut nt::Full) -> i32;
+    fn GetLogicalDrives() -> u32;
+    fn GetVolumeInformationW(root: *const u16, name: *mut u16, name_size: u32, serial: u64, longest: u64, flags: u64, system: u64, system_size: u32) -> i32;
+    pub fn CreateThread(security: u64, stack: u64, entry: unsafe extern "system" fn(u64) -> u32, argument: u64, flags: u32, id: u64) -> u64;
+    pub fn FindFirstChangeNotificationW(name: *const u16, tree: i32, filter: u32) -> u64;
+    pub fn FindNextChangeNotification(watch: u64) -> i32;
+    pub fn FindCloseChangeNotification(watch: u64) -> i32;
+    pub fn WaitForSingleObject(handle: u64, time: u32) -> u32;
+    pub fn Sleep(time: u32);
+}
+pub const FOLDER: u32 = 0x10;
+pub const HIDDEN: u32 = 2;
+pub const LINK: u32 = 0x400;
+
+pub struct Real;
+impl Disk for Real {
+    fn info(&mut self, path: &[u16]) -> Result<Info, u32> {
+        real::info(path)
+    }
+    fn list(&mut self, path: &[u16]) -> Result<Vec<(Path, Info)>, u32> {
+        real::list(path)
+    }
+    fn make_folder(&mut self, path: &[u16]) -> Result<(), u32> {
+        real::make_folder(path)
+    }
+    fn copy(&mut self, from: &[u16], to: &[u16], go: &mut dyn FnMut(u64) -> bool) -> Result<(), u32> {
+        real::copy(from, to, go)
+    }
+    fn rename(&mut self, from: &[u16], to: &[u16]) -> Result<(), u32> {
+        real::rename(from, to)
+    }
+    fn remove(&mut self, path: &[u16], folder: bool) -> Result<(), u32> {
+        real::remove(path, folder)
+    }
+    fn throw(&mut self, path: &[u16]) -> Result<Thrown, u32> {
+        unsafe { papierkorb::throw(path) }.map(|item| Thrown { now: item.now, from: item.from })
+    }
+    fn restore(&mut self, thrown: &Thrown, to: &[u16]) -> Result<(), u32> {
+        unsafe { papierkorb::find(&thrown.now).ok_or(NOT_FOUND)?.restore(to) }
+    }
+    fn pack(&mut self, all: &[Packed], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
+        archive::pack(all, to, go)
+    }
+    fn unpack(&mut self, from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
+        archive::unpack(from, to, go)
+    }
+}
+pub fn now() -> u64 {
+    let mut now = 0;
+    unsafe { GetSystemTimeAsFileTime(&mut now) };
+    now
+}
+/// Passt etwas in diesem Ordner? Hört beim Ersten auf.
+pub fn any(path: &[u16], fits: impl Fn(u32) -> bool) -> bool {
+    unsafe {
+        let mut found = Found::EMPTY;
+        let search = FindFirstFileW(ended(&join(path, &[42])).as_ptr(), &mut found);
+        if search == NO_HANDLE {
+            return false;
+        }
+        let mut good = false;
+        loop {
+            good |= !matches!(found.name(), [46] | [46, 46]) && fits(found.attributes);
+            if good || FindNextFileW(search, &mut found) == 0 {
+                break;
+            }
+        }
+        FindClose(search);
+        good
+    }
+}
+/// Ganzer und freier Platz
+pub fn space(path: &[u16]) -> Option<(u64, u64)> {
+    let (mut all, mut free) = (0, 0);
+    (unsafe { GetDiskFreeSpaceExW(ended(path).as_ptr(), &mut free, &mut all, core::ptr::null_mut()) } != 0).then_some((all, free))
+}
+pub fn drives() -> Vec<Path> {
+    let set = unsafe { GetLogicalDrives() };
+    (0..26u16).filter(|bit| set & 1 << bit != 0).map(|bit| [b'A' as u16 + bit, 58, 92].to_vec()).collect()
+}
+/// Wie bei Windows, `Daten (D:)`
+pub fn title(root: &[u16]) -> String {
+    let mut label = [0u16; 64];
+    unsafe { GetVolumeInformationW(ended(root).as_ptr(), label.as_mut_ptr(), 64, 0, 0, 0, 0, 0) };
+    let label = text(label.split(|&unit| unit == 0).next().unwrap_or(&[]));
+    let label = if label.is_empty() { "Laufwerk" } else { &label };
+    format!("{label} ({})", text(&root[..2.min(root.len())]))
+}
+/// Startet einen Thread, der `work` ausführt und dann endet.
+pub fn spawn(work: Box<dyn FnOnce() + Send>) {
+    unsafe extern "system" fn entry(argument: u64) -> u32 {
+        Box::from_raw(argument as *mut Box<dyn FnOnce() + Send>)();
+        0
+    }
+    unsafe {
+        let work = Box::into_raw(Box::new(work)) as u64;
+        let thread = CreateThread(0, 0, entry, work, 0, 0);
+        if thread == 0 {
+            entry(work); // Dann eben hier, das Fenster steht solange.
+        } else {
+            CloseHandle(thread);
+        }
+    }
+}
+/// Eine kleine Datei am Stück, höchstens `most` Bytes davon
+pub fn load(path: &[u16], most: usize) -> Option<Vec<u8>> {
+    unsafe {
+        // GENERIC_READ, OPEN_EXISTING
+        let file = CreateFileW(ended(path).as_ptr(), 0x8000_0000, 7, 0, 3, 0, 0);
+        if file == NO_HANDLE {
+            return None;
+        }
+        let (mut data, mut count) = (alloc::vec![0u8; most], 0);
+        let good = ReadFile(file, data.as_mut_ptr(), most as u32, &mut count, 0) != 0;
+        CloseHandle(file);
+        data.truncate(count as usize);
+        good.then_some(data)
+    }
+}
+/// Setzt Umgebungsvariablen ein.
+pub fn expanded(path: &[u16]) -> Path {
+    let mut target = [0u16; 1024];
+    let length = unsafe { ExpandEnvironmentStringsW(ended(path).as_ptr(), target.as_mut_ptr(), 1024) } as usize;
+    if (1..=1024).contains(&length) { target[..length - 1].to_vec() } else { path.to_vec() }
+}
+/// Warum etwas nicht ging
+pub fn reason(error: u32) -> &'static str {
+    match error {
+        2 | 3 => "gibt es nicht mehr",
+        5 => "dafür fehlen die Rechte",
+        19 => "der Datenträger lässt sich nur lesen",
+        32 | 33 => "ist noch geöffnet",
+        NO_BIN => "geht hier nicht",
+        EXISTS | 183 => "den Namen gibt es schon",
+        111 | 206 => "der Pfad wird zu lang",
+        112 => "der Datenträger ist voll",
+        123 => "der Name geht nicht",
+        INTO_ITSELF => "das Ziel liegt im Ordner selbst",
+        145 => "darin ist noch etwas",
+        223 => "ist zu groß für diesen Datenträger",
+        archive::BROKEN => "das Archiv ist beschädigt",
+        archive::LOCKED => "braucht ein Kennwort",
+        CHANGED => "hat sich unterdessen geändert",
+        _ => "ließ sich nicht lesen oder schreiben",
+    }
+}
+/// Neue leere Datei
+pub fn make_file(path: &[u16]) -> Result<(), u32> {
+    // GENERIC_WRITE, CREATE_NEW
+    let file = unsafe { CreateFileW(ended(path).as_ptr(), 0x4000_0000, 0, 0, 1, 0, 0) };
+    if file == NO_HANDLE {
+        return Err(last_error().max(1));
+    }
+    unsafe { CloseHandle(file) };
+    Ok(())
+}

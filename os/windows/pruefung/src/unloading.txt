@@ -1,0 +1,83 @@
+geladen true tA.
+zählt (41, 1) (42, 2)
+noch einmal true ""
+mit anderem Weg true
+gefunden true true
+festgehalten 1 true
+nur angesehen 1 true
+  Thread zählt (41, 3)
+Thread läuft "a."
+Thread zu Ende "e."
+los 1: 1 true ""
+los 2: 1 true ""
+los 3: 1 true ""
+los 4: 1 false "E."
+danach 0 126
+frisch true "tA." (41, 1)
+Kopie 1
+beide true true "tA." (41, 1) (42, 2)
+eine weg 1 "E." (43, 3)
+bleibt 1 "E."
+abgelehnt 0 1114 "tA.E." 0
+oft 300
+angeheftet 1 true
+los 1 true, 1 true
+Ordner "C:\\Windows" 1 7 (10, "C:\\Windows")
+Ordner "C:\\Windows\\" 1 7 (11, "C:\\Windows\\")
+Ordner "" 1 7 (0, "")
+Ordner "C:\\gibtsnicht" 1 7 (13, "C:\\gibtsnicht")
+Ordner "relativ" 1 7 (7, "relativ")
+Ordner "a;b" 0 87 (7, "relativ")
+Platz (8, "") (7, "relativ") (8, "x")
+ohne 1 (0, "") (1, "x") (false, 126)
+einer 0 (true, 0)
+einer 400 (true, 0)
+einer 1000 (true, 0)
+einer 800 (false, 126)
+einer 200 (false, 126)
+einer 100 (false, 87)
+einer 2000 (true, 0)
+einer 408 (false, 87)
+einer 8 (true, 0)
+dazu "" 0 87
+dazu "C:\\gibtsnicht" 0 2
+dazu "relativ" 0 87
+dazu true
+dazu 0 (false, 126)
+dazu 400 (true, 0)
+dazu 1000 (true, 0)
+dazu 800 (false, 126)
+dazu 200 (false, 126)
+dazu 100 (false, 87)
+dazu 2000 (false, 126)
+dazu 408 (false, 87)
+dazu 8 (false, 126)
+ab Werk 0 0 87
+ab Werk 100 0 87
+ab Werk 4000 1 7
+ab Werk 2000 1 7
+ab Werk 800 1 7
+nur System 0 (false, 126)
+nur System 400 (true, 0)
+nur System 1000 (true, 0)
+nur System 800 (false, 126)
+nur System 200 (false, 126)
+nur System 100 (false, 87)
+nur System 2000 (false, 126)
+nur System 408 (false, 87)
+nur System 8 (false, 87)
+mit 8 kernel32.dll (true, 0)
+mit 8 C:\gibtsnicht.dll (false, 126)
+mit 8 und Ordner (true, 0)
+ab Werk 1
+überall 0 (true, 0)
+überall 400 (true, 0)
+überall 1000 (true, 0)
+überall 800 (false, 126)
+überall 200 (false, 126)
+überall 100 (false, 87)
+überall 2000 (true, 0)
+überall 408 (false, 87)
+überall 8 (false, 87)
+wieder weg 1 (false, 126)
+Datei weg 1

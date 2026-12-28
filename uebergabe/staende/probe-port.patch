@@ -1,0 +1,19 @@
+diff --git a/os/probe.py b/os/probe.py
+index 67b24e8..3b0e314 100644
+--- a/os/probe.py
++++ b/os/probe.py
+@@ -24,12 +24,12 @@ Jede Angabe ist ein Schritt:
+ --unsichtbar startet ohne Fenster, --langsam ohne Hilfe der echten CPU wie in den Tests.
+ --karte nimmt die Grafikkarte der VM mit eigenem Treiber statt nur ihren Bildspeicher.
+ --bildschirm=1024x768 meldet einen anderen Bildschirm, --bildschirm=3840x2160x600 auch seine Breite in mm. Das Laufwerk ist jedes Mal neu."""
+-import subprocess, sys, time
++import os, subprocess, sys, time
+ from pathlib import Path
+ 
+ import run
+ 
+-PORT = 45460
++PORT = int(os.environ.get("PROBE_PORT", 45460))  # und die zwei danach
+ KEYS = {"+": "bracket_right", "*": "shift+bracket_right", '"': "shift+2", "/": "shift+7", "_": "shift+slash",
+         ",": "comma", "=": "shift+0", "(": "shift+8", ")": "shift+9", ";": "shift+comma", "!": "shift+1",
+         "?": "shift+minus", " ": "spc", "-": "slash", ".": "dot", ":": "shift+dot", "\\": "alt_r+minus",

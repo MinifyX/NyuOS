@@ -1,0 +1,17 @@
+[package]
+name = "gdi32"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+grafik = { path = "../../grafik" }
+truetype = { path = "../../truetype" }
+nt = { path = "../../nt" }

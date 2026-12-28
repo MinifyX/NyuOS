@@ -1,0 +1,15 @@
+[package]
+name = "regsvr32"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "regsvr32"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }

@@ -1,0 +1,46 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=teile.css><style>
+body{width:1760px;padding:36px 40px 40px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:34px 32px}.g2>div{min-width:0}
+.side{width:236px;padding:14px 10px}.side .nav{height:36px;font-size:13.5px;margin-bottom:2px}.main{padding:18px 24px 22px}.ttl{margin-bottom:14px}
+.card .row small{font-size:13px;line-height:17px}.row.h{min-height:56px}.hin{color:var(--muted);font-size:13px;line-height:18px;margin:10px 2px 0}
+.mo{position:absolute;background:#2b2a31;border-radius:9px;padding:6px}.mo>div{height:100%;border-radius:4px;background:url(../nyuos-design/hintergruende/nyuos-ring-hell-macbook.png) center/cover;position:relative;overflow:hidden}
+.nr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:13px;background:#fff;border:1px solid var(--border);display:grid;place-items:center;font-weight:700}
+.zo{position:absolute;text-align:center;color:var(--muted);font-size:13px;white-space:nowrap}
+.karte{width:324px;height:204px;border-radius:12px;background:var(--elevated);border:2px dashed var(--control);display:grid;place-items:center;color:var(--muted);text-align:center;margin:0 auto}
+.sl{height:4px;border-radius:2px;background:var(--border);position:relative;flex:1}.sl i{position:absolute;left:0;top:0;height:4px;width:46%;border-radius:2px;background:var(--accent)}.sl b{position:absolute;left:46%;top:-8px;width:20px;height:20px;margin-left:-10px;border-radius:10px;background:#fff;border:1px solid var(--control)}
+.vg{position:relative;height:330px;background:#fff;border:1px solid var(--border);border-radius:12px}
+.fe{position:absolute;background:#fff;border:1px solid #c9c9d2;border-radius:4px;box-shadow:0 3px 10px #0003;overflow:hidden}.fe:before{content:"";display:block;height:14%;border-bottom:1px solid var(--hair)}.fe span{display:block;margin:8% 8% 0;line-height:1.25;white-space:nowrap}
+.un{position:absolute;bottom:14px;text-align:center;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+</style><h1>Bildschirme: überall gleich groß</h1><p class=cap>Seite „Bildschirm“ in den Einstellungen. NyuOS liest die Zoll jedes Monitors aus und rechnet daraus für jeden die passende Größe.</p><div class=g2 id=a></div>
+<script>onerror=(e,f,l)=>document.body.append(e+' '+l)</script><script src=teile.js></script><script>{
+Object.assign(pg,{Aussehen:pg.Darstellung,Bildschirm:['#1597a5','<rect x="5" y="6" width="14" height="9.500" rx="1.500" class="w"/><path d="M9 18.500h6" class="w"/>'],Energie:['#1f9d76','<path d="M13 5l-5 8h4l-1 6 5-8h-4z" class="w"/>'],Bedienungshilfen:['#8a5ce6','<circle cx="12" cy="6.500" r="1.500" fill="#fff"/><path d="M7 10l5 1 5-1M12 11v3.500l-2.500 4M12 14.500l2.500 4" class="w"/>']});
+const S=['Aussehen','Bildschirm','Konto','Speicher','Netzwerk','Datum und Uhrzeit','Energie','Bedienungshilfen','Standardprogramme','Datenschutz & Sicherheit','Über dieses System'];
+const W=(b,h)=>win('Einstellungen',side('Bildschirm',S)+`<div class=main>${b}</div>`,`height:${h}px`);
+const box=(t,c,b)=>`<div><h2>${t}</h2><p class=cap>${c}</p>${b}</div>`;
+const weg=(...t)=>`<div class=ttl><span style="color:var(--muted);font-weight:400;display:flex;align-items:center;gap:6px">${z('back',20,'var(--ink)')} ${t.slice(0,-1).map(x=>x+' ›').join(' ')}</span> ${t.at(-1)}</div>`;
+const row=(n,s,v,e=z('fwd',18))=>`<div class="row h"><div class=g>${n}${s?`<small>${s}</small>`:''}</div><div class=val><span style="color:var(--ink)">${v}</span> ${e}</div></div>`;
+const sw=o=>`<div class="sw ${o?'on':''}"></div>`;
+// Zentimeter mal k
+const mo=(x,y,b,h,i)=>`<div class=mo style="left:${x}px;top:${y}px;width:${b}px;height:${h}px"><div>${i}</div></div>`;
+const k=4.75,A=[59.8*k,33.6*k],B2=[34.5*k,19.4*k],l=(538-A[0]-B2[0]-4)/2;
+const buehne=`<div style="position:relative;height:${A[1]+34}px;margin-bottom:12px">${mo(l,0,A[0],A[1],'<div class=nr>1</div>')}${mo(l+A[0]+4,A[1]-B2[1]-14,B2[0],B2[1],'<div class=nr>2</div>')}<div class=zo style="left:0;right:0;top:${A[1]+10}px">So groß wie in echt. Zum Anordnen ziehen</div></div>`;
+// Fenster: Breite und Schrift in echten Zentimetern mal q
+const q=5.9,vA=[59.8*q,33.6*q],vB=[34.5*q,19.4*q],vl=(822-vA[0]-vB[0]-24)/2;
+const vgl=f=>{const fe=(m)=>`<div class=fe style="left:14%;top:16%;width:${17*q*m}px;height:${10.5*q*m}px;font-size:${2.1*q*m}px"><span>Hallo, das ist<br>ein Fenster.</span></div>`;
+ return `<div class=vg>${mo(vl,40,vA[0],vA[1],fe(1))}${mo(vl+vA[0]+24,40+vA[1]-vB[1],vB[0],vB[1],fe(f))}<div class=un style="left:${vl+vA[0]/2}px">27 Zoll, 100 %</div><div class=un style="left:${vl+vA[0]+24+vB[0]/2}px">15,6 Zoll, ${f<1?'100 %':'130 %'}</div></div>`};
+a.innerHTML=
+box('Bildschirm','Ein Schalter für alle. Die Bilder oben zeigen die Monitore in echter Größe zueinander.',W(`<div class=ttl>Bildschirm</div>${buehne}
+ <div class=card><div class="row h"><div class=g>Überall gleich groß<small>Fenster und Schrift sind auf jedem Bildschirm gleich groß.</small></div>${sw(1)}</div>
+ ${row('Größe insgesamt','Gilt für alle Bildschirme','100 %')}</div>
+ <div class=card style="margin-top:12px">${row('Bildschirm 1','Hauptbildschirm, 27 Zoll','2560 × 1440, 100 %')}${row('Bildschirm 2','Rechts daneben, 15,6 Zoll','1920 × 1080, 130 %')}</div>`,652))+
+box('Bildschirm 2','Die Zoll meldet der Monitor selbst. Stimmen sie nicht, trägt man sie ein.',W(`${weg('Bildschirm','Bildschirm 2')}
+ <div class=card>${row('Auflösung','Wie viele Bildpunkte er zeigt','1920 × 1080')}${row('Lage','Von Bildschirm 1 aus gesehen','Rechts daneben')}${row('Bildschirmgröße','Vom Bildschirm gemeldet','15,6 Zoll')}
+ <div class="row h"><div class=g>Größe<small>Automatisch, passend zu Bildschirm 1</small></div><div class=val><span style="color:var(--ink)">130 %</span></div></div></div>
+ <p class=hin>Wer „Überall gleich groß“ ausschaltet, wählt die Größe hier für diesen Bildschirm selbst.</p>`,652))+
+box('Bildschirmgröße eintragen','Für virtuelle Maschinen, Projektoren und manche Fernseher, die nichts melden.',W(`${weg('Bildschirm 1','Bildschirmgröße')}
+ <div class=card><div class="row h"><div class=g>Diagonale<small>Steht meist auf der Verpackung oder im Namen des Monitors.</small></div><div class="field on" style="width:76px;text-align:right">27</div><span>Zoll</span></div></div>
+ <div class=sec>Oder mit einer Karte messen</div>
+ <div class=card style="padding:18px 16px 16px"><p style="margin:0 0 14px">Halte eine Bankkarte an den Bildschirm und zieh den Regler, bis der Rahmen genau so groß ist.</p>
+ <div class=karte>Karte hier anlegen</div><div style="display:flex;align-items:center;gap:14px;margin-top:20px"><span style="color:var(--muted)">Kleiner</span><div class=sl><i></i><b></b></div><span style="color:var(--muted)">Größer</span></div></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span class=btn>Abbrechen</span><span class="btn go">Übernehmen</span></div>`,652))+
+box('Was es bringt','Dasselbe Fenster auf beiden Monitoren, oben ohne und unten mit „Überall gleich groß“.',`${vgl(108.8/141.2)}<div style="height:12px"></div>${vgl(1)}`);
+}</script>

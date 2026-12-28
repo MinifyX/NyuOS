@@ -1,0 +1,57 @@
+eigenes: Stufe 0x2000, Art 0x1, Vertretung Fehler 87
+  eingeschränkt: 0 0
+  Jeder 0x7, Benutzer 0x7, Mitglied 1 0
+  Klasse 26: 0x0
+  Klasse 29: 0x0
+verdoppeln: ja, Art 0x2, Vertretung 0x2
+  Mitglied damit: 1 0, mit einem anderen: Fehler 1309
+  höher als erlaubt: Fehler 5
+  zurück: Fehler 5, Art Fehler 6
+  falsche Art: Fehler 87, falsche Stufe: Fehler 1346
+  nur ansehen: ja
+  damit verdoppeln: Fehler 5, einschränken: Some(5)
+  damit senken: Fehler 5, starten: Fehler 5
+heben: Fehler 1314, senken: ja, 0x1000
+wieder heben: Fehler 1314, noch tiefer: ja, 0x0
+krumme Stufe: Fehler 1314, 0x0
+einschränken 0x0 0 0: eingeschränkt 0 0, Jeder 0x7, Benutzer 0x7, Privilegien true
+  Niemand fehlt, Stufe 0x2000, Art 0x1
+einschränken 0x1 0 0: eingeschränkt 0 0, Jeder 0x7, Benutzer 0x7, Privilegien true
+  Niemand fehlt, Stufe 0x2000, Art 0x1
+einschränken 0x0 1 0: eingeschränkt 0 0, Jeder 0x7, Benutzer 0x10, Privilegien true
+  Niemand fehlt, Stufe 0x2000, Art 0x1
+einschränken 0x0 1 0: eingeschränkt 0 0, Jeder 0x7, Benutzer 0x7, Privilegien true
+  Niemand fehlt, Stufe 0x2000, Art 0x1
+einschränken 0x0 0 1: eingeschränkt 1 1, Jeder 0x7, Benutzer 0x7, Privilegien true
+  Niemand 0x7, Stufe 0x2000, Art 0x1
+einschränken 0x1 2 2: eingeschränkt 1 2, Jeder 0x10, Benutzer 0x10, Privilegien true
+  Niemand 0x7, Stufe 0x2000, Art 0x1
+einschränken 0x8 0 1: eingeschränkt 1 1, Jeder 0x7, Benutzer 0x7, Privilegien true
+  Niemand 0x7, Stufe 0x2000, Art 0x1
+ohne Vertretung: Fehler 1008
+Dateien: System 0 5, eigene 0 0
+Objekte: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+vertreten nur Niemand: ja, Dateien [5, 5, 5, 5], Token ja Fehler 5, Art 0x2 0x2, Stufe 0x2000
+  Objekte [5, 5, 5, 5, 5, 5, 5, 2, 5, 5]
+vertreten nur Benutzer: ja, Dateien [0, 5, 5, 5], Token ja Fehler 5, Art 0x2 0x2, Stufe 0x2000
+  Objekte [5, 5, 5, 5, 5, 5, 5, 2, 5, 5]
+vertreten ohne Gruppen: ja, Dateien [5, 5, 0, 0], Token ja ja, Art 0x2 0x2, Stufe 0x2000
+  Objekte [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+vertreten niedrig: ja, Dateien [0, 5, 0, 5], Token ja ja, Art 0x2 0x2, Stufe 0x1000
+  Objekte [0, 5, 0, 5, 0, 5, 0, 0, 0, 5]
+danach: 0 Fehler 1008
+sich selbst: ja, 0x2
+ablegen: ja
+Token zum Starten am Thread: Fehler 1349
+nur ausweisen: ja, Datei 1346
+mitgeben stärkeres: ja, ja, Vertretung 0x1
+mitgeben gleiches: ja, ja, Vertretung 0x2
+mitgeben stärkeres bei niedrig: ja, ja, Vertretung 0x1
+mitgeben schwächeres: ja, ja, Vertretung 0x2
+mitgeben anders eingeschränktes: ja, ja, Vertretung 0x2
+mitgeben nur ohne Gruppen: ja, ja, Vertretung 0x2
+starten mit eigenes: 0x20000000
+starten mit Vertretung: Fehler 5
+starten mit niedrig: 0x10000505
+starten mit ohne Benutzer: 0x10000505
+starten mit nur Niemand: 0xc0000022

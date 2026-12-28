@@ -1,0 +1,261 @@
+Container "NyuOS.Pruefung": S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+Container "nyuos.pruefung": S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+Container "NYUOS.PRUEFUNG": S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+Container "a": S-1-15-2-3937069567-81109666-199193729-4036909440-616594969-3159470276-4124008600
+Container "Ä b": S-1-15-2-224057425-3981665534-420879146-4202845371-1602064186-3688104170-3408850771
+Container "": 80070057
+Container "x\\y": S-1-15-2-2185431711-1440717723-2168625012-4170558386-337077090-3317980417-500592538
+Container "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn": S-1-15-2-2134723983-1594404015-162544600-336171643-2590140718-4044365539-3804108795
+Container "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn": 80070057
+Container ohne: 80070057
+Fähigkeit "internetClient": ["S-1-5-32-2779705173-1925339129-2667939958-2414465498-3395756507-4015878651-158944808-788332705"] ["S-1-15-3-1"]
+Fähigkeit "internetClientServer": ["S-1-5-32-309259276-1558928059-2828253251-1567535764-1640198682-3321378364-2265860830-2415090742"] ["S-1-15-3-2"]
+Fähigkeit "privateNetworkClientServer": ["S-1-5-32-3451683122-3669176405-2623206703-410298525-609685457-245256422-1312352757-4006057415"] ["S-1-15-3-3"]
+Fähigkeit "registryRead": ["S-1-5-32-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"] ["S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"]
+Fähigkeit "RegistryRead": ["S-1-5-32-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"] ["S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"]
+Fähigkeit "lpacCom": ["S-1-5-32-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256"] ["S-1-15-3-1024-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256"]
+Fähigkeit "location": ["S-1-5-32-1120341015-4059530845-270443254-1514536596-2315272569-284657971-419501928-776969430"] ["S-1-15-3-1024-1120341015-4059530845-270443254-1514536596-2315272569-284657971-419501928-776969430"]
+Fähigkeit "picturesLibrary": ["S-1-5-32-1406971207-126784377-3203782471-3962216065-3911221394-2948374907-2464319569-1634326943"] ["S-1-15-3-4"]
+Fähigkeit "x": ["S-1-5-32-1966540966-617378228-2466095552-4237752619-1495444991-2808969654-2072197162-654332746"] ["S-1-15-3-1024-1966540966-617378228-2466095552-4237752619-1495444991-2808969654-2072197162-654332746"]
+Fähigkeit "": ["S-1-5-32-1120186595-337443992-3371498394-616132505-3829509671-1284741988-463050148-1438143096"] ["S-1-15-3-1024-1120186595-337443992-3371498394-616132505-3829509671-1284741988-463050148-1438143096"]
+Anmelden:
+  vorher 80070002 80070002
+  neu 0 NyuOS.Pruefung.Anmeldung \Packages\NyuOS.Pruefung.Anmeldung\AC
+  doppelt 800700b7 800700b7 NyuOS.Pruefung.Anmeldung
+  ab 0 80070002 noch einmal 80070002
+  "NyuOS.Pruefung" 1: 0 NyuOS.Pruefung 0
+  "" 1: 80070057 80070002 80070002
+  "NyuOS.Pruefung.Anmeldung" 0: 80070057 80070002 80070002
+  "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" 1: 0 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn 0
+  "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" 1: 0 80072023 0
+  "NyuOS.Pruefung.Anmeldung" 3000: 0 NyuOS.Pruefung.Anmeldung 0
+  "x\\y" 1: 0 x\y 0
+  ohne 80070057 80070057 80070057 80070057
+  80070057 80070057
+  andere 0 8007109a 0
+  "lpacCom" 0 S-1-5-32-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256 S-1-15-3-1024-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256
+  "LPACCOM" 0 S-1-5-32-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256 S-1-15-3-1024-2405443489-874036122-4286035555-1823921565-1746547431-2453885448-3625952902-991631256
+  "contacts" 0 S-1-5-32-3940324700-2858494370-2345038474-1357291012-3714428700-1390950899-1148638500-3083056261 S-1-15-3-12
+  "" 0 S-1-5-32-1120186595-337443992-3371498394-616132505-3829509671-1284741988-463050148-1438143096 S-1-15-3-1024-1120186595-337443992-3371498394-616132505-3829509671-1284741988-463050148-1438143096
+Ordner ohne Profil: 80070002
+ohne Profil: Some(2)
+Profil "" 1 1: ("80070057", false)
+Profil "x\\y" 1 1: ("80070003", false)
+Profil "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" 1 1: ("80070057", false)
+Profil "NyuOS.Pruefung" 0 1: ("80070057", false)
+Profil "NyuOS.Pruefung" 1 0: ("80070057", false)
+Profil "NyuOS.Pruefung" 513 1: ("80070057", false)
+Profil "NyuOS.Pruefung" 8 8: ("0", true)
+Profil "NyuOS.Pruefung" 1 1: ("800700b7", false)
+Ordner: 0 \Packages\nyuos.pruefung\AC
+schlicht:
+  im Container Ok(1), eingeschränkt Ok(0), streng Err(87), Sandbox Ok(1)
+  Kennung S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Nummer Ok(true)
+  Stufe S-1-16-4096
+  Fähigkeiten 
+  System: lesen ja, schreiben Fehler 5
+  zu: lesen Fehler 5, schreiben Fehler 5
+  alle: lesen ja, schreiben ja
+  streng: lesen ja, schreiben ja
+  eigen: lesen ja, schreiben ja
+  lesen: lesen ja, schreiben Fehler 5
+  faehig: lesen Fehler 5, schreiben Fehler 5
+  ohne: lesen ja, schreiben Fehler 5
+  Registry Benutzer lesen: 0
+  Registry Benutzer schreiben: 5
+  Registry Rechner lesen: 0
+  Registry Rechner schreiben: 5
+  Eltern 1000: Fehler 5
+  Eltern 10: Fehler 5
+  Eltern 400: Fehler 5
+  Eltern 1: Fehler 5
+  selbst: ja
+  fremdes Ereignis: Fehler 5
+  das es nicht gibt: Fehler 2
+  hat internetClient: 1 0
+  hat nyuPruefung: 1 0
+  Namen: ja 110 AppContainerNamedObjects\S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Mitglied: ja 0
+  gleicher Name: true 0
+  eigenes Ereignis: true
+  wieder öffnen: ja
+  Global: ja
+  \\.\pipe\NyuPruefungRohr: Fehler 5
+  \\.\pipe\LOCAL\NyuPruefungRohr: ja
+  LOCALAPPDATA: \Packages\nyuos.pruefung\AC
+  TEMP: \Packages\nyuos.pruefung\AC\Temp
+  TMP: \Packages\nyuos.pruefung\AC\Temp
+  APPDATA: wie draußen
+  eigener Ordner: ja ja ja
+  GetTempPath: true
+  anmelden: 80070057, abmelden: 80070057
+  ableiten: Ok("S-1-15-2-1501492312-2974986639-1012565208-2311616163-1040466763-972554077-4230170909")
+mit Fähigkeiten:
+  im Container Ok(1), eingeschränkt Ok(0), streng Err(87), Sandbox Ok(1)
+  Kennung S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Nummer Ok(true)
+  Stufe S-1-16-4096
+  Fähigkeiten [S-1-15-3-1 4][S-1-15-3-1024-3721660077-1249590907-1982099046-2208360871-81486195-2927866725-940216623-3970635478 4]
+  System: lesen ja, schreiben Fehler 5
+  zu: lesen Fehler 5, schreiben Fehler 5
+  alle: lesen ja, schreiben ja
+  streng: lesen ja, schreiben ja
+  eigen: lesen ja, schreiben ja
+  lesen: lesen ja, schreiben Fehler 5
+  faehig: lesen ja, schreiben ja
+  ohne: lesen ja, schreiben Fehler 5
+  Registry Benutzer lesen: 0
+  Registry Benutzer schreiben: 5
+  Registry Rechner lesen: 0
+  Registry Rechner schreiben: 5
+  Eltern 1000: Fehler 5
+  Eltern 10: Fehler 5
+  Eltern 400: Fehler 5
+  Eltern 1: Fehler 5
+  selbst: ja
+  fremdes Ereignis: Fehler 5
+  das es nicht gibt: Fehler 2
+  hat internetClient: 1 1
+  hat nyuPruefung: 1 1
+  Namen: ja 110 AppContainerNamedObjects\S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Mitglied: ja 0
+  gleicher Name: true 0
+  eigenes Ereignis: true
+  wieder öffnen: ja
+  Global: ja
+  \\.\pipe\NyuPruefungRohr: Fehler 5
+  \\.\pipe\LOCAL\NyuPruefungRohr: ja
+  LOCALAPPDATA: \Packages\nyuos.pruefung\AC
+  TEMP: \Packages\nyuos.pruefung\AC\Temp
+  TMP: \Packages\nyuos.pruefung\AC\Temp
+  APPDATA: wie draußen
+  eigener Ordner: ja ja ja
+  GetTempPath: true
+  anmelden: 80070057, abmelden: 80070057
+  ableiten: Ok("S-1-15-2-1501492312-2974986639-1012565208-2311616163-1040466763-972554077-4230170909")
+streng:
+  im Container Ok(1), eingeschränkt Ok(0), streng Err(87), Sandbox Ok(1)
+  Kennung S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Nummer Ok(true)
+  Stufe S-1-16-4096
+  Fähigkeiten [S-1-15-3-1024-3721660077-1249590907-1982099046-2208360871-81486195-2927866725-940216623-3970635478 4]
+  System: lesen ja, schreiben Fehler 5
+  zu: lesen Fehler 5, schreiben Fehler 5
+  alle: lesen Fehler 5, schreiben Fehler 5
+  streng: lesen ja, schreiben ja
+  eigen: lesen ja, schreiben ja
+  lesen: lesen ja, schreiben Fehler 5
+  faehig: lesen ja, schreiben ja
+  ohne: lesen ja, schreiben Fehler 5
+  Registry Benutzer lesen: 5
+  Registry Benutzer schreiben: 5
+  Registry Rechner lesen: 5
+  Registry Rechner schreiben: 5
+  Eltern 1000: Fehler 5
+  Eltern 10: Fehler 5
+  Eltern 400: Fehler 5
+  Eltern 1: Fehler 5
+  selbst: ja
+  fremdes Ereignis: Fehler 5
+  das es nicht gibt: Fehler 2
+  hat internetClient: 1 0
+  hat nyuPruefung: 1 1
+  Namen: ja 110 AppContainerNamedObjects\S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Mitglied: ja 0
+  gleicher Name: true 0
+  eigenes Ereignis: true
+  wieder öffnen: ja
+  Global: ja
+  \\.\pipe\NyuPruefungRohr: Fehler 5
+  \\.\pipe\LOCAL\NyuPruefungRohr: ja
+  LOCALAPPDATA: \Packages\nyuos.pruefung\AC
+  TEMP: \Packages\nyuos.pruefung\AC\Temp
+  TMP: \Packages\nyuos.pruefung\AC\Temp
+  APPDATA: wie draußen
+  eigener Ordner: ja ja ja
+  GetTempPath: true
+  anmelden: 80070057, abmelden: 80070057
+  ableiten: Ok("S-1-15-2-1501492312-2974986639-1012565208-2311616163-1040466763-972554077-4230170909")
+nicht streng:
+  im Container Ok(1), eingeschränkt Ok(0), streng Err(87), Sandbox Ok(1)
+  Kennung S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Nummer Ok(true)
+  Stufe S-1-16-4096
+  Fähigkeiten 
+  System: lesen ja, schreiben Fehler 5
+  zu: lesen Fehler 5, schreiben Fehler 5
+  alle: lesen Fehler 5, schreiben Fehler 5
+  streng: lesen ja, schreiben ja
+  eigen: lesen ja, schreiben ja
+  lesen: lesen ja, schreiben Fehler 5
+  faehig: lesen Fehler 5, schreiben Fehler 5
+  ohne: lesen ja, schreiben Fehler 5
+  Registry Benutzer lesen: 5
+  Registry Benutzer schreiben: 5
+  Registry Rechner lesen: 5
+  Registry Rechner schreiben: 5
+  Eltern 1000: Fehler 5
+  Eltern 10: Fehler 5
+  Eltern 400: Fehler 5
+  Eltern 1: Fehler 5
+  selbst: ja
+  fremdes Ereignis: Fehler 5
+  das es nicht gibt: Fehler 2
+  hat internetClient: 1 0
+  hat nyuPruefung: 1 0
+  Namen: ja 110 AppContainerNamedObjects\S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+  Mitglied: ja 0
+  gleicher Name: true 0
+  eigenes Ereignis: true
+  wieder öffnen: ja
+  Global: ja
+  \\.\pipe\NyuPruefungRohr: Fehler 5
+  \\.\pipe\LOCAL\NyuPruefungRohr: ja
+  LOCALAPPDATA: \Packages\nyuos.pruefung\AC
+  TEMP: \Packages\nyuos.pruefung\AC\Temp
+  TMP: \Packages\nyuos.pruefung\AC\Temp
+  APPDATA: wie draußen
+  eigener Ordner: ja ja ja
+  GetTempPath: true
+  anmelden: 80070057, abmelden: 80070057
+  ableiten: Ok("S-1-15-2-1501492312-2974986639-1012565208-2311616163-1040466763-972554077-4230170909")
+Namen: ja 110 AppContainerNamedObjects\S-1-15-2-3456638774-2552369913-556421289-3881734054-2082089179-2586955217-1269599106
+Namen, zu klein: Fehler 122 110
+Namen, wessen: Fehler 4250
+draußen: Ok(0) Ok(0) Ok(0) Ok(0) Err(87)
+draußen hat: ja 1
+falsche Werte: None
+andere Werte: Ok(true)
+keine Kennung: Some(4250)
+falsche Fähigkeit: Some(87)
+doppelt: Some(87)
+Selbst angelegt:
+  vorher: Some(2)
+  anmelden: 0
+  Rechte ja, Temp 1
+  im Container Ok(1), eingeschränkt Ok(0), streng Err(87), Sandbox Ok(1)
+  Stufe S-1-16-4096
+  System: lesen ja, schreiben Fehler 5
+  zu: lesen Fehler 5, schreiben Fehler 5
+  alle: lesen Fehler 5, schreiben Fehler 5
+  streng: lesen ja, schreiben ja
+  eigen: lesen Fehler 5, schreiben Fehler 5
+  ohne: lesen Fehler 5, schreiben Fehler 5
+  Registry Benutzer lesen: 5
+  Registry Benutzer schreiben: 5
+  Registry Rechner lesen: 5
+  Registry Rechner schreiben: 5
+  Eltern 1000: Fehler 5
+  Eltern 10: Fehler 5
+  Eltern 400: Fehler 5
+  Eltern 1: Fehler 5
+  fremdes Ereignis: Fehler 5
+  eigener Ordner: ja ja ja
+  anmelden: 80070057, abmelden: 80070057
+  abmelden: 0
+  danach: Some(2)
+  weg: 0
+  Ordner: ja
+weg: 0 0
+Ordner danach: 80070002

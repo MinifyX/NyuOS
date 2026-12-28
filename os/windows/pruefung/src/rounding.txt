@@ -1,0 +1,189 @@
+ceilf 0.0 00000000
+ceilf -0.0 80000000
+ceilf 0.3 3f800000
+ceilf -0.3 80000000
+ceilf 0.49999997 3f800000
+ceilf -0.49999997 80000000
+ceilf 0.5 3f800000
+ceilf -0.5 80000000
+ceilf 0.75 3f800000
+ceilf -0.75 80000000
+ceilf 1.0 3f800000
+ceilf -1.0 bf800000
+ceilf 1.5 40000000
+ceilf -1.5 bf800000
+ceilf 2.5 40400000
+ceilf -2.5 c0000000
+ceilf 8388607.5 4b000000
+ceilf -8388607.5 cafffffe
+ceilf 8388608.0 4b000000
+ceilf -8388609.0 cb000001
+ceilf 4194303.8 4a800000
+ceilf 1e-40 3f800000
+ceilf -1e-40 80000000
+ceilf inf 7f800000
+ceilf -inf ff800000
+ceilf 3.4028235e38 7f7fffff
+ceilf NaN true
+ceilf viele bf9e1998
+floorf 0.0 00000000
+floorf -0.0 80000000
+floorf 0.3 00000000
+floorf -0.3 bf800000
+floorf 0.49999997 00000000
+floorf -0.49999997 bf800000
+floorf 0.5 00000000
+floorf -0.5 bf800000
+floorf 0.75 00000000
+floorf -0.75 bf800000
+floorf 1.0 3f800000
+floorf -1.0 bf800000
+floorf 1.5 3f800000
+floorf -1.5 c0000000
+floorf 2.5 40000000
+floorf -2.5 c0400000
+floorf 8388607.5 4afffffe
+floorf -8388607.5 cb000000
+floorf 8388608.0 4b000000
+floorf -8388609.0 cb000001
+floorf 4194303.8 4a7ffffc
+floorf 1e-40 00000000
+floorf -1e-40 bf800000
+floorf inf 7f800000
+floorf -inf ff800000
+floorf 3.4028235e38 7f7fffff
+floorf NaN true
+floorf viele aadb8019
+truncf 0.0 00000000
+truncf -0.0 80000000
+truncf 0.3 00000000
+truncf -0.3 80000000
+truncf 0.49999997 00000000
+truncf -0.49999997 80000000
+truncf 0.5 00000000
+truncf -0.5 80000000
+truncf 0.75 00000000
+truncf -0.75 80000000
+truncf 1.0 3f800000
+truncf -1.0 bf800000
+truncf 1.5 3f800000
+truncf -1.5 bf800000
+truncf 2.5 40000000
+truncf -2.5 c0000000
+truncf 8388607.5 4afffffe
+truncf -8388607.5 cafffffe
+truncf 8388608.0 4b000000
+truncf -8388609.0 cb000001
+truncf 4194303.8 4a7ffffc
+truncf 1e-40 00000000
+truncf -1e-40 80000000
+truncf inf 7f800000
+truncf -inf ff800000
+truncf 3.4028235e38 7f7fffff
+truncf NaN true
+truncf viele 7465a9f5
+roundf 0.0 00000000
+roundf -0.0 80000000
+roundf 0.3 00000000
+roundf -0.3 80000000
+roundf 0.49999997 00000000
+roundf -0.49999997 80000000
+roundf 0.5 3f800000
+roundf -0.5 bf800000
+roundf 0.75 3f800000
+roundf -0.75 bf800000
+roundf 1.0 3f800000
+roundf -1.0 bf800000
+roundf 1.5 40000000
+roundf -1.5 c0000000
+roundf 2.5 40400000
+roundf -2.5 c0400000
+roundf 8388607.5 4b000000
+roundf -8388607.5 cb000000
+roundf 8388608.0 4b000000
+roundf -8388609.0 cb000001
+roundf 4194303.8 4a800000
+roundf 1e-40 00000000
+roundf -1e-40 80000000
+roundf inf 7f800000
+roundf -inf ff800000
+roundf 3.4028235e38 7f7fffff
+roundf NaN true
+roundf viele 63b04387
+rintf 0.0 00000000
+rintf -0.0 80000000
+rintf 0.3 00000000
+rintf -0.3 80000000
+rintf 0.49999997 00000000
+rintf -0.49999997 80000000
+rintf 0.5 00000000
+rintf -0.5 80000000
+rintf 0.75 3f800000
+rintf -0.75 bf800000
+rintf 1.0 3f800000
+rintf -1.0 bf800000
+rintf 1.5 40000000
+rintf -1.5 c0000000
+rintf 2.5 40000000
+rintf -2.5 c0000000
+rintf 8388607.5 4b000000
+rintf -8388607.5 cb000000
+rintf 8388608.0 4b000000
+rintf -8388609.0 cb000001
+rintf 4194303.8 4a800000
+rintf 1e-40 00000000
+rintf -1e-40 80000000
+rintf inf 7f800000
+rintf -inf ff800000
+rintf 3.4028235e38 7f7fffff
+rintf NaN true
+rintf viele ccd64538
+nearbyintf 0.0 00000000
+nearbyintf -0.0 80000000
+nearbyintf 0.3 00000000
+nearbyintf -0.3 80000000
+nearbyintf 0.49999997 00000000
+nearbyintf -0.49999997 80000000
+nearbyintf 0.5 00000000
+nearbyintf -0.5 80000000
+nearbyintf 0.75 3f800000
+nearbyintf -0.75 bf800000
+nearbyintf 1.0 3f800000
+nearbyintf -1.0 bf800000
+nearbyintf 1.5 40000000
+nearbyintf -1.5 c0000000
+nearbyintf 2.5 40000000
+nearbyintf -2.5 c0000000
+nearbyintf 8388607.5 4b000000
+nearbyintf -8388607.5 cb000000
+nearbyintf 8388608.0 4b000000
+nearbyintf -8388609.0 cb000001
+nearbyintf 4194303.8 4a800000
+nearbyintf 1e-40 00000000
+nearbyintf -1e-40 80000000
+nearbyintf inf 7f800000
+nearbyintf -inf ff800000
+nearbyintf 3.4028235e38 7f7fffff
+nearbyintf NaN true
+nearbyintf viele ccd64538
+lroundf 0.5 1 lrintf 0
+lroundf -0.5 -1 lrintf 0
+lroundf 1.5 2 lrintf 2
+lroundf 2.5 3 lrintf 2
+lroundf -2.5 -3 lrintf -2
+lroundf 1000000000.0 1000000000 lrintf 1000000000
+lroundf 3000000000.0 0 lrintf 0
+lroundf -3000000000.0 0 lrintf 0
+lroundf NaN 0 lrintf 0
+2147483647.0 lround 2147483647 0 lrint 2147483647 0 llround 2147483647 0 llrint 2147483647 0
+2147483647.5 lround 0 33 lrint 0 33 llround 2147483648 0 llrint 2147483648 0
+2147483648.0 lround 0 33 lrint 0 33 llround 2147483648 0 llrint 2147483648 0
+-2147483648.0 lround -2147483648 0 lrint -2147483648 0 llround -2147483648 0 llrint -2147483648 0
+-2147483648.5 lround 0 33 lrint -2147483648 0 llround -2147483649 0 llrint -2147483648 0
+-2147483649.0 lround 0 33 lrint 0 33 llround -2147483649 0 llrint -2147483649 0
+9e18 lround 0 33 lrint 0 33 llround 9000000000000000000 0 llrint 9000000000000000000 0
+-9e18 lround 0 33 lrint 0 33 llround -9000000000000000000 0 llrint -9000000000000000000 0
+1e19 lround 0 33 lrint 0 33 llround 0 33 llrint 0 33
+-1e19 lround 0 33 lrint 0 33 llround 0 33 llrint 0 33
+inf lround 0 33 lrint 0 33 llround 0 33 llrint 0 33
+NaN lround 0 33 lrint 0 33 llround 0 33 llrint 0 33

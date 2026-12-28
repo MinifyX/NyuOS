@@ -1,0 +1,13 @@
+a 1
+b 1
+c 1
+x
+y
+d 1
+e 1
+f 1
+ende bat
+g 1
+h 0
+i 0
+j 0

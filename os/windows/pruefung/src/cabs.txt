@@ -1,0 +1,304 @@
+MSZIP: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+MSZIP auslassen: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+LZX: angelegt true [0, 0, 0]
+  Ist eines: 1 18168 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+LZX auslassen: angelegt true [0, 0, 0]
+  Ist eines: 1 18168 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+Ungepackt: angelegt true [0, 0, 0]
+  Ist eines: 1 95093 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+Ungepackt auslassen: angelegt true [0, 0, 0]
+  Ist eines: 1 95093 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+Nach der ersten Datei abbrechen: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [8, 0, 1], zu 1
+Beim Schließen -1: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [11, 0, 1], zu 1
+Bei der zweiten abbrechen: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [11, 0, 1], zu 1
+Archiv ablehnen: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [11, 0, 1], zu 1
+Archiv mit 0: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+Schreiben geht nicht: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 1
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [8, 0, 1], zu 1
+Nicht da: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Ergebnis 0 [1, 0, 1], zu 1
+Leer: angelegt true [0, 0, 0]
+  Ist eines: 0 0 Bytes, 0 Ordner, 0 Dateien, Satz 0 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [2, 0, 1], zu 1
+Kein Archiv: angelegt true [0, 0, 0]
+  Ist eines: 0 0 Bytes, 0 Ordner, 0 Dateien, Satz 0 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [2, 0, 1], zu 1
+Fassung 1.4: angelegt true [0, 0, 0]
+  Ist eines: 0 0 Bytes, 0 Ordner, 0 Dateien, Satz 0 Nummer 0 [0, 0, 0] [3, 260, 1]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [3, 260, 1], zu 1
+Fassung 2.3: angelegt true [0, 0, 0]
+  Ist eines: 0 0 Bytes, 0 Ordner, 0 Dateien, Satz 0 Nummer 0 [0, 0, 0] [3, 515, 1]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [3, 515, 1], zu 1
+Quantum mit Fenster 0: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 1
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [7, 0, 1], zu 1
+Unbekannte Art: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 1
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [6, 0, 1], zu 1
+Prüfsumme falsch: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 1
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [4, 0, 1], zu 1
+Ohne Prüfsumme: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1
+Kaputt ohne Prüfsumme: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 1
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [7, 0, 1], zu 1
+Ende fehlt: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Schließen Ziel 2
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [4, 0, 1], zu 1
+Nur der Anfang: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 0 [4, 0, 1], zu 1
+Mehr dahinter: angelegt true [0, 0, 0]
+  Ist eines: 1 32692 Bytes, 1 Ordner, 4 Dateien, Satz 3878 Nummer 0 [0, 0, 0] [0, 0, 0]
+  Öffnen "weg\\archiv.cab" 8000 180
+  Öffnen "weg\\archiv.cab" 8000 180
+  Archiv "" "" "weg\\" Satz 3878 Nummer 0
+  Zählen 44 Satz 3878 Ordner 4
+  Datei "text.txt" 23418 Bytes 20 Ordner 0 Zeit true
+  Fertig "text.txt" Ziel 1 Starten 0 20 Ordner 0, geschrieben (23418, 3306678484, 23418)
+  Datei "sub\\code.bin" 70001 Bytes 20 Ordner 0 Zeit true
+  Fertig "sub\\code.bin" Ziel 2 Starten 0 20 Ordner 0, geschrieben (70001, 4078416480, 32768)
+  Datei "leer.txt" 0 Bytes 20 Ordner 0 Zeit true
+  Fertig "leer.txt" Ziel 3 Starten 0 20 Ordner 0, geschrieben (0, 2166136261, 0)
+  Datei "zufall.bin" 1500 Bytes 20 Ordner 0 Zeit true
+  Fertig "zufall.bin" Ziel 4 Starten 0 20 Ordner 0, geschrieben (1500, 684179256, 1500)
+  Zählen 150 Satz 3878 Ordner 0
+  Schließen Archiv
+  Schließen Archiv
+  Ergebnis 1 [0, 0, 0], zu 1

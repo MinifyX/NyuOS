@@ -1,0 +1,71 @@
+Privileg 20 40: [(1, 0), (1, 0)] [16, 16] SeDebugPrivilege|
+Privileg 20 17: [(1, 0), (1, 0)] [16, 16] SeDebugPrivilege|
+Privileg 20 16: [(0, 122), (0, 122)] [17, 17] 
+Privileg 20 0: [(0, 122), (0, 122)] [17, 17] 
+Privileg 2 40: [(1, 0), (1, 0)] [22, 22] SeCreateTokenPrivilege|
+Privileg 35 40: [(1, 0), (1, 0)] [29, 29] SeCreateSymbolicLinkPrivilege|
+Privileg 1 40: [(0, 1313), (0, 1313)] [40, 40] 
+Privileg 99 40: [(0, 1313), (0, 1313)] [40, 40] 
+Konto alle 60: (1, 0) Länge passt true Bereich 0 Art 5
+  zurück (1, 0) true [32, 0] 5
+Konto alle 3: (0, 122) Länge passt false Bereich 1 Art 99
+Konto fremd 60: (0, 1332) Länge passt false Bereich 60 Art 99
+  Name fehlt (0, 1332)
+Bereich 0 0: (0, 122) 24 false
+Bereich 0 23: (0, 122) 24 false
+Bereich 0 24: (1, 0) 24 true
+Bereich 0 68: (1, 0) 24 true
+  0=0 (1, 0) 1
+  0=1 (1, 0) 1
+  0=2 (1, 0) 0
+  0=3 (1, 0) 0
+  0=4 (0, 1258) 0
+Bereich 1 0: (0, 122) 24 false
+Bereich 1 23: (0, 122) 24 false
+Bereich 1 24: (1, 0) 24 true
+Bereich 1 68: (1, 0) 24 true
+  1=0 (1, 0) 1
+  1=1 (1, 0) 1
+  1=2 (1, 0) 0
+  1=3 (1, 0) 0
+  1=4 (0, 1258) 0
+Bereich 2 0: (0, 122) 24 false
+Bereich 2 23: (0, 122) 24 false
+Bereich 2 24: (1, 0) 24 false
+Bereich 2 68: (1, 0) 24 false
+  2=0 (1, 0) 0
+  2=1 (1, 0) 0
+  2=2 (1, 0) 1
+  2=3 (1, 0) 0
+  2=4 (0, 1258) 0
+Bereich 3 0: (0, 1257) 0 false
+Bereich 3 23: (0, 1257) 23 false
+Bereich 3 24: (0, 1257) 24 false
+Bereich 3 68: (0, 1257) 68 false
+  3=0 (1, 0) 0
+  3=1 (1, 0) 0
+  3=2 (1, 0) 0
+  3=3 (1, 0) 1
+  3=4 (0, 1258) 0
+Bereich 4 0: (0, 1257) 0 false
+Bereich 4 23: (0, 1257) 23 false
+Bereich 4 24: (0, 1257) 24 false
+Bereich 4 68: (0, 1257) 68 false
+  4=0 (0, 1258) 0
+  4=1 (0, 1258) 0
+  4=2 (0, 1258) 0
+  4=3 (0, 1258) 0
+  4=4 (0, 1258) 0
+Datei (1, 0) true fehlt (0, 2) benannt 0 true
+Registry neu 0 falsche Art 87 87 kurz 0
+  eins 0: 234 5  ohne Ziel 0 5
+  eins 4: 234 5  ohne Ziel 0 5
+  eins 5: 0 5 eins| ohne Ziel 0 5
+  eins 20: 0 5 eins| ohne Ziel 0 5
+  zwei 0: 234 8  ohne Ziel 0 8
+  zwei 4: 234 8  ohne Ziel 0 8
+  zwei 5: 234 8  ohne Ziel 0 8
+  zwei 20: 0 8 zweiter| ohne Ziel 0 8
+  tief 0 0: 234 10 leer 0 2 46 A 0 1 1: 234 10 leer 0 2 46 A 0 1 2: 234 10 leer 0 2 0 A 0 1 10: 0 10 leer 0 2 0 A 0 1 40: 0 10 leer 0 2 0 A 0 1
+  fehlt 2
+ weg 0 weg 0 weg 0 weg 0

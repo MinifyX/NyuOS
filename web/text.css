@@ -1,0 +1,9 @@
+@font-face { font-family: "UwU Sans"; src: url(/uwu-sans.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+body { margin: 0; background: #f3f4f7; color: #1b1a1f; font: 400 1.125rem/1.6 "UwU Sans", "Segoe UI", system-ui, sans-serif; }
+main { width: min(720px, 100% - 48px); margin: 56px auto 96px; overflow-wrap: break-word; }
+h1 { font-size: clamp(2.1rem, 7vw, 3.4rem); line-height: 1.05; letter-spacing: -.03em; margin: 40px 0 24px; }
+h2 { font-size: 1.35rem; margin: 40px 0 8px; }
+p, ul { margin: 0 0 14px; }
+a { color: inherit; text-underline-offset: .2em; }
+.zurueck { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; text-decoration: none; }
+:focus-visible { outline: 3px solid #1b1a1f; outline-offset: 4px; border-radius: 6px; }

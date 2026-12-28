@@ -1,0 +1,16 @@
+Ohne Hintergrund: false Fehler 87
+Mit Hintergrund: true
+Noch einmal: false Fehler 87
+Anfangen: 1
+Noch nichts: 0 Fehler 258, 9 Bytes, Schlüssel 9, unser Auftrag false, Status 103
+Neue Datei: 1 Fehler 0, 22 Bytes, Schlüssel 77, unser Auftrag true, Status 0
+Eintrag: [0, 0, 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 97, 0, 46, 0, 116, 0, 120, 0, 116, 0]
+Danach: 0 Fehler 258, 9 Bytes, Schlüssel 9, unser Auftrag false, Status 0
+Mit Rückruf: 0 Fehler 87
+Mit Ereignis 0: 1, gesetzt true, 1 Fehler 0, 22 Bytes, Schlüssel 77, unser Auftrag true, Status 0
+Mit Ereignis 1: 1, gesetzt true, 0 Fehler 258, 9 Bytes, Schlüssel 9, unser Auftrag false, Status 0
+Zu klein: 1, 1 Fehler 0, 0 Bytes, Schlüssel 77, unser Auftrag true, Status 10c
+Abbrechen: 1 1, 0 Fehler 995, 0 Bytes, Schlüssel 77, unser Auftrag true, Status c0000120
+Eigene Regeln: 1
+Schließen: 1 1, 1 Fehler 0, 0 Bytes, Schlüssel 77, unser Auftrag true, Status 10b
+Aufräumen: 1

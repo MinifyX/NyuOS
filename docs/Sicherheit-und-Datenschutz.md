@@ -1,0 +1,69 @@
+# Sicherheit und Datenschutz
+
+Diese Seite erklärt, was NyuOS für dich schützt und wo der Schutz noch Lücken hat. Wie es innen funktioniert, steht unter [Sicherheit im Kernel](Kernel-Sicherheit.md).
+
+NyuOS ist jung und von niemandem außerhalb geprüft. Verlass dich noch nicht mit wichtigen Daten darauf.
+
+## Konten
+
+- Jeder Benutzer hat eigene Ordner unter `C:\Benutzer`.
+- Das erste Konto ist Administrator und hat erst einmal kein Kennwort. Setz eins, wenn andere an den Rechner kommen.
+- Dein Kennwort steht nirgends im Klartext. Gespeichert ist nur ein Wert, aus dem es sich nur sehr mühsam erraten lässt.
+- Ab dem fünften falschen Versuch musst du warten, jedes Mal länger, bis zu fünf Minuten.
+- Eine PIN gibt es zusätzlich, wenn dein Konto ein Kennwort hat. Sie hat mindestens sechs Zeichen, einfache wie 123456 nimmt NyuOS nicht. Sie gilt nur auf diesem Rechner und erst, wenn du dich seit dem Einschalten oder Abmelden einmal mit dem Kennwort angemeldet hast.
+- Programme können kleine Geheimnisse mit deinem Kennwort verschlüsseln lassen. Setzt jemand anderes dein Kennwort zurück, sind diese Geheimnisse verloren.
+
+Geplant: Anmelden mit Finger, Gesicht und Sicherheitsschlüssel.
+
+## Wenn ein Programm mehr Rechte will
+
+Programme laufen mit normalen Rechten, auch bei Administratoren. Will eins mehr, wird der Desktop dunkel und eine Karte fragt dich. Kein Programm kann diese Karte sehen oder für dich anklicken.
+
+Auf der Karte steht, welches Programm fragt, was es vorhat und wer es unterschrieben hat. Bei „Niemand hat dieses Programm unterschrieben“ solltest du genau hinschauen. Kennt NyuOS das Programm nicht, musst du „Ja“ eintippen. Ist dein Konto kein Administrator, muss einer sein Kennwort eingeben.
+
+Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein darf das Programm zehn Minuten lang nicht mehr fragen.
+
+## Firewall
+
+- Will ein Programm zum ersten Mal ins Internet, fragt NyuOS dich. Nur eigene Programme von NyuOS wie `curl` und `ssh` dürfen ohne Frage hinaus.
+- Will es Verbindungen von außen annehmen, fragt es noch einmal extra. Ohne dein Ja erreicht es niemand.
+- Für private, öffentliche und Firmennetze gelten eigene Regeln. Ein unbekanntes Netz behandelt NyuOS wie ein öffentliches.
+- Eine Erlaubnis gilt für genau diese Programmdatei. Ändert sich die Datei, fragt NyuOS wieder.
+
+Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellungen unter „Netzwerk“. Den Verlauf kannst du löschen oder abschalten. Dort trennst du auch die Verbindung.
+
+## Virenschutz
+
+Der Virenschutz arbeitet auf zwei Wegen.
+
+**Dateien prüfen:** Programme werden beim Start geprüft. Bei einer großen Datei dauert das einen Moment. Klappt die Prüfung nicht, startet das Programm nicht. Was zu NyuOS gehört, startet immer. **Hier fehlt noch etwas Wichtiges:** NyuOS hat noch keine Erkennungslisten für echte Viren. Er erkennt nur die übliche Testdatei.
+
+**Verhalten beobachten:** Das wirkt schon jetzt. NyuOS hält ein Programm an, wenn es plötzlich viele deiner Dateien verschlüsselt, sich auf viele Geräte im Netz verbreiten will oder lange ohne Fenster den Prozessor auslastet. Du entscheidest dann zwischen „Beenden“ und „Weiterlaufen lassen“.
+
+Dazu kommen zwei Dinge, die du selbst einstellst:
+
+- **Geschützte Ordner:** Nur Programme, die du erlaubst, und die von NyuOS dürfen darin etwas ändern. Auch Administratorrechte helfen einem anderen Programm da nicht.
+- **Ausnahmen:** Ordner oder Dateien, die nicht geprüft werden. Trag nur ein, was du wirklich kennst.
+
+Alles steht in den Einstellungen unter „Datenschutz & Sicherheit“. Gefundene Dateien kommen verschlüsselt in Quarantäne und können dort nichts anrichten.
+
+## Zwischenablage
+
+Der Verlauf mit Windows + V steht nur im Arbeitsspeicher und ist nach dem Abmelden weg. Einträge verschwinden normalerweise nach fünf Minuten. Programme können den Verlauf nicht lesen. Das zuletzt Kopierte bekommt nur das Programm, dessen Fenster vorn ist. Du kannst den Verlauf in den Einstellungen abschalten.
+
+## Kein Tracking
+
+NyuOS beobachtet dich nicht und schickt keine Nutzungsdaten weg. Ein Konto im Internet brauchst du nicht.
+
+Von selbst holt NyuOS nur zwei Dinge aus dem Netz:
+
+- **Die Uhrzeit.** Dabei fragt es zuerst gesichert, damit niemand unterwegs die Antwort ändern kann.
+- **Listen zurückgezogener Zertifikate**, wenn ein Programm oder eine Webseite sich mit einem ausweist. So fällt ein gestohlener Ausweis auf. Nur wenn es keine Liste gibt, fragt NyuOS den Aussteller nach genau diesem Zertifikat.
+
+Programme, die du startest, sprechen natürlich mit ihren eigenen Servern. Dafür ist die Firewall da.
+
+Geplant: Berichte über Abstürze. Sie bleiben aus, bis du sie einschaltest.
+
+## Lücke gefunden?
+
+Schreib bitte an [security@nyuos.de](mailto:security@nyuos.de) und nicht öffentlich. Mehr steht unter [Mitmachen](Mitmachen.md).

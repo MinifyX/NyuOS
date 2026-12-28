@@ -1,0 +1,58 @@
+selbst: 1 0
+Kopie: 1 0
+über den Namen: 1 0
+anderes: 0 1656
+Prozess: 1 0
+Prozess und Thread: 0 1656
+zweimal geöffnet: 0 1656
+nichts: 0 6
+beide nichts: 0 6
+falsch: 0 6
+Art 0: 0 0 5
+  frei 0
+Art 3: 0 3 2a
+  frei 0
+Art 30: 0 30 true [61, 62, 63, 0]
+  frei 0
+Art 31: 0 31 true [48, 0, 61, 0]
+  frei 0
+Art 31: 0 31 0
+  frei 0
+Art 12: 80030057 0 
+Art 14: 0 14 0
+  frei 0
+Art 200: 80020008 0 
+Kennung 0 true
+Bytes 0 [1, 2, 3, 4, 5] true
+Objekt 0 true hält 2
+danach 1
+QISearch bekannt: 0 true false
+QISearch zweite: 0 true false
+QISearch Grundlage: 0 true false
+QISearch fremd: 80004002 false true
+wsock32 "closesocket": true true
+wsock32 "inet_addr": true true
+wsock32 "inet_ntoa": true true
+wsock32 "ioctlsocket": true true
+wsock32 "socket": true true
+wsock32 "WSAStartup": true true
+wsock32 "WSARecvEx": true
+wsock32 "TransmitFile": true
+wsock32 "AcceptEx": true
+wsock32 "GetAcceptExSockaddrs": true
+WSAStartup 0
+ioctlsocket 0
+inet_addr 70200c0
+closesocket 0
+WSACleanup 0
+SHGetMalloc 0 true
+userenv!RegisterGPNotification: true
+mfplat!MFStartup: true
+mfplat!MFTEnumEx: true
+esent!JetInit: true
+wevtapi!EvtQuery: true
+winusb!WinUsb_Free: true
+dcomp!DCompositionCreateDevice: true
+cryptui!CryptUIDlgViewCertificateW: true
+ndfapi!NdfCloseIncident: true
+dwmapi!DwmDefWindowProc: true

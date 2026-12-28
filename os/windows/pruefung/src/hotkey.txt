@@ -1,0 +1,17 @@
+Anmelden: 1 0
+Noch einmal: 0 1409
+Andere Nummer: 0 1409
+Ohne Wiederholung ist es dieselbe: 0 1409
+Gleiche Nummer, andere Taste: 1 0
+Mit Starttaste: 1 0
+Sperren gehört dem System: 0 1409
+Falscher Merker: 0 1004
+Falsches Fenster: 0 1400
+Abmelden: 1 0
+Noch einmal abmelden: 0 1419
+Falsches Fenster abmelden: 0 1400
+Wieder frei: 1 0
+Die zweite Taste auch: 1 0
+Aufräumen: 1 0
+Aufräumen: 1 0
+Aufräumen: 1 0

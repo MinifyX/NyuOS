@@ -1,0 +1,73 @@
+# Apps
+
+Diese Seite erklärt, wie die mitgelieferten Programme gebaut sind und wo ihr Code liegt. Wie man sie bedient, steht unter [Bedienung](Bedienung.md).
+
+## Normale Windows-Programme
+
+Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Software. Fehlt dort etwas, merken es die eigenen Apps also auch.
+
+| App | Code |
+|---|---|
+| Dateien | `os/windows/dateien`, Kern in `os/ordner` |
+| Fotos | `os/windows/fotos`, Kern in `os/mediathek` |
+| Einstellungen | `os/windows/einstellungen` |
+| Systemmonitor | `os/windows/monitor` |
+| Admin Center | `os/windows/admincenter` |
+| Speicherplatz | `os/windows/speicherplatz` |
+| Eingabezeile | `os/windows/cmd`, das Fenster mit den Tabs zeichnet der Kernel |
+| `ssh` und `scp` | `os/windows/ssh`, Protokoll in `os/ssh` |
+| `curl` | `os/windows/curl` |
+| Kleine Befehle wie `find` und `sort` | `os/windows/werkzeuge`, ein Programm mit vielen Namen |
+
+Der Kern einer App ist von Fenstern und Dateien getrennt. So lässt er sich ohne virtuelle Maschine testen.
+
+## Vorsicht mit fremden Dateien
+
+Bilder und Archive aus dem Internet können darauf aus sein, Fehler in Programmen auszunutzen. Deshalb liest die Fotos-App jedes Bild in einem eigenen Prozess mit wenigen Rechten. Dateien macht es beim Auspacken von Archiven genauso.
+
+Baust du etwas, das fremde Formate liest, halte es ebenso.
+
+## NyuKit
+
+[NyuKit](https://github.com/MinifyX/NyuKit) ist der gemeinsame Unterbau der Apps. Damit laufen sie auf NyuOS und auf Windows.
+
+| Crate | Aufgabe |
+|---|---|
+| `nt` | Konstanten und Strukturen |
+| `grafik` | Zeichnen, Farben, Schrift |
+| `bilder` | WebP und TIFF lesen |
+| `ordner` | Pfade, Ordner, Archive |
+| `windows/base`, `windows/client` | Grundlage für Programme ohne Standardbibliothek |
+| `windows/bridge` | Aufrufe für 64 und 32 Bit |
+| `windows/gui` | Fenster |
+| `windows/papierkorb` | Papierkorb |
+
+**Die Heimat dieser Crates ist das NyuOS-Repo.** In NyuKit steht eine Kopie, die immer wieder erneuert wird. Änderungen direkt dort gingen beim nächsten Mal verloren. Eine App legt sich in ihrer `Cargo.toml` auf eine feste Marke von NyuKit fest, zum Beispiel `v1`, oder auf einen festen Commit. So ändert sich nichts unter ihr weg.
+
+## NyuPhotos
+
+[NyuPhotos](https://github.com/MinifyX/NyuPhotos) ist die Fotos-App mit eigenem Repo, für Windows 10 und 11. Auf Windows ist sie kaum getestet, und ein fertiges Setup gibt es noch nicht. So baust du sie mit Rust und NSIS (einem Programm, das Setups erstellt):
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+cargo build --release -p fotos --target x86_64-pc-windows-msvc
+makensis -DFASSUNG=0.1.0 installer/setup.nsi
+```
+
+Das Setup liegt danach in `ausgabe`.
+
+Bei NyuPhotos ist es umgekehrt wie bei NyuKit: Seit dem Umzug geht es im eigenen Repo weiter. Was im NyuOS-Repo unter `os/windows/fotos` und `os/mediathek` liegt, ist der ältere Stand. Geplant: NyuOS holt sich die Apps aus ihren Repos.
+
+## Der Auszug
+
+Den Umzug macht `os/auszug/auszug.py`. Es kopiert nur Dateien, die Git kennt. Der Verlauf kommt nicht mit. Die Befehle laufen im Ordner `os/auszug`.
+
+```sh
+# NyuKit erneuern
+python auszug.py basis ZIEL
+
+# Eine App umziehen, einmalig
+python auszug.py app ZIEL --name NyuPhotos --programm fotos --version 0.1.0 --marke v1 mediathek windows/fotos
+```
+
+Dabei ändert sich auch die Lizenz: NyuKit bleibt bei `GPL-2.0-or-later`, weil derselbe Code im Kernel steckt. Die Apps stehen unter `GPL-3.0-or-later`.

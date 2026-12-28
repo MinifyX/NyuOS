@@ -1,0 +1,30 @@
+Fabrik 0
+Ersatz 0 true
+Text: 0 10 true 1
+in Stücken: 0 10 true 1
+Mitte: 0 4 true 1
+ohne Familie: 0 5 true 1
+unbekannte Familie: 0 5 true 1
+leer: 0 0 false 0
+eigene Zeichen: 0 true
+Arial: 0 1 true
+segoe ui: 0 1 true
+Consolas: 0 1 true
+Courier New: 0 1 true
+Tahoma: 0 1 true
+Verdana: 0 1 true
+Segoe Fluent Icons: Fensterknöpfe [1, 1, 1, 1, 1, 1, 1, 1]
+Segoe Fluent Icons: 0 1 true
+Segoe MDL2 Assets: Fensterknöpfe [1, 1, 1, 1, 1, 1, 1, 1]
+Segoe MDL2 Assets: 0 1 true
+Gibt es nicht: 0 0 false
+Textformat: Ergebnis true, Sprache true
+Ziffern: Ergebnis true, Sprache true
+Typografie: Ergebnis true, Sprache true
+GDI: Ergebnis true, Sprache true
+Auswertung: Ergebnis true, Sprache true
+Glättung 4a: 1 1
+Glättung 200a: 1 2
+Glättung 2012: 1 1
+Glättung 1048: 1 1
+Kontrast: 1 true

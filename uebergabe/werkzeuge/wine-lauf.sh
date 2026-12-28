@@ -1,0 +1,2 @@
+W=$O/wine-quelle; bash $W/wtest.sh $1 ${2:-x64} 2>&1 | sort -k3 -n | awk '{print $1,$2,$3}' > $W/bau/$1.txt; grep -c '^ok' $W/bau/$1.txt; grep FEHLT $W/bau/$1.txt | paste -sd' ' | cut -c1-1200
+for n in $(grep FEHLT $W/bau/$1.txt | cut -d' ' -f2); do tr -d '\r' < $W/bau/${2:-x64}/$n.d/cl.txt | grep -a 'error' | head -4; done | sed 's/.*[\\/]\([A-Za-z0-9_]*\.[ch](\)/\1/' | cut -c1-150 | sort | uniq -c | sort -rn | head -30

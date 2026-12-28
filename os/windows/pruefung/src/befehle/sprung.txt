@@ -1,0 +1,8 @@
+0=:teil 1=eins 2="zwei drei" 2o=zwei drei alle=eins "zwei drei" vier
+nach: 0=eins 1="zwei drei" alle=eins "zwei drei" vier
+dann: 0=eins 1=vier 2= 3=.
+zurueck 0
+e 42
+f 1
+n=3
+da

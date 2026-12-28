@@ -1,0 +1,43 @@
+erzeugen 0
+Anfrage 80004003 0
+Eigenschaft 30000: 0
+Eigenschaft 30011: 0
+Eigenschaft 29999: 80070057
+Eigenschaft 0: 80070057
+Eigenschaft -1: 80070057
+Muster 10000: 0
+Muster 10034: 0
+Muster 10040: 80070057
+Muster 9999: 80070057
+Muster 0: 80070057
+Reichweite 0: 80070057 0 1
+Reichweite 1: 0 0 1
+Reichweite 4: 0 0 4
+Reichweite 7: 0 0 7
+Reichweite 8: 80070057 0 7
+Reichweite 32: 80070057 0 7
+Verbindung 0: 0 0 0
+Verbindung 1: 0 0 1
+Verbindung 2: 80070057 0 1
+Verbindung -1: 80070057 0 1
+Verbindung 5: 80070057 0 1
+Verbindung 1: 0 0 1
+Kopie 0 0 7 0 1
+Filter 0 true 0 80004003
+Bedingung 21: 0 true
+Bedingung 22: 0 true
+Bedingung 17: 0 true
+und 0 80004003
+oder 0 80004003
+nicht 0 80004003
+Eigenschaft 30003 mit Art 3: 0 true
+Eigenschaft 30003 mit Art 0: 80070057 false
+Eigenschaft 30011 mit Art 3: 80070057 false
+Eigenschaft 30011 mit Art 0: 80070057 false
+Eigenschaft 99 mit Art 3: 80070057 false
+Eigenschaft 30010 mit Art 11: 0 true
+Eigenschaft 30010 mit Art 3: 80070057 false
+Weg 14: 0 true
+Weg 15: 0 true
+Weg 16: 0 true
+kein Fenster 80040201 0

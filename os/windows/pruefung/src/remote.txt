@@ -1,0 +1,57 @@
+Hauptthread gehört dazu: true
+anlegen: true, 48: Anfang 0x0, Größe 0x3000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+leer: ja, 16 Bytes, vorn 0, hinten 0
+schreiben: ja, 16 Bytes
+lesen: ja, 16 Bytes, vorn 75, hinten 65
+nichts: ja, 0 Bytes, vorn ee, hinten ee / ja, 0 Bytes
+nichts, wo nichts ist: ja, 0 Bytes, vorn ee, hinten ee / Fehler 998, 77 Bytes
+Ende weg: ja, 48: Anfang 0x0, Größe 0x1000, Zustand 0x2000, Schutz 0x0, Art 0x20000
+lesen über das Ende: Fehler 299, 0 Bytes, vorn ee, hinten ee
+schreiben über das Ende: Fehler 299, 8 Bytes
+davon da: ja, 8 Bytes, vorn 7, hinten 7
+lesen, wo nichts ist: Fehler 299, 0 Bytes, vorn ee, hinten ee
+ganz vorn: Fehler 299, 0 Bytes, vorn ee, hinten ee, im Kernel: Fehler 998, 0 Bytes, vorn ee, hinten ee
+schreiben im Kernel: Fehler 87, 77 Bytes
+eigener Puffer falsch: Fehler 299 0
+ohne Zähler: ja
+nur lesen: ja, vorher 0x4
+schreiben trotzdem: Fehler 998, 77 Bytes, danach 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x2, Art 0x20000
+kein Zugriff: ja, vorher 0x2
+lesen: Fehler 299, 0 Bytes, vorn ee, hinten ee, schreiben: Fehler 998, 77 Bytes
+wieder schreiben: ja, vorher 0x1, ja, 4 Bytes
+ausführen: ja, vorher 0x4
+schreiben in Code: ja, 4 Bytes, danach 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x20, Art 0x20000
+falscher Schutz: Fehler 87, wo nichts ist: Fehler 487
+Thread darin: Warten 0, Antwort 42, Nummer true
+angehalten: 258, true
+weiter: 1, 0
+Recht alles: lesen ja, 4 Bytes, vorn 8d, hinten c3 / schreiben ja, 1 Bytes / in Code ja, 4 Bytes
+  anlegen ja, schützen ja, vorher 0x4, ansehen 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+  Thread Warten 0, Antwort 2, Nummer true
+Recht ansehen: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben Fehler 5, 0 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen Fehler 5, schützen Fehler 5, ansehen 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+Recht lesen: lesen ja, 4 Bytes, vorn 8d, hinten c3 / schreiben Fehler 5, 77 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen Fehler 5, schützen Fehler 5, ansehen Fehler 5
+Recht schreiben: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben Fehler 5, 77 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen Fehler 5, schützen Fehler 5, ansehen Fehler 5
+Recht ändern: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben Fehler 5, 77 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen ja, schützen ja, vorher 0x4, ansehen Fehler 5
+Recht schreiben und ändern: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben ja, 1 Bytes / in Code ja, 4 Bytes
+  anlegen ja, schützen ja, vorher 0x4, ansehen 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+Recht Threads: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben Fehler 5, 77 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen Fehler 5, schützen Fehler 5, ansehen Fehler 5
+Recht Threads und mehr: lesen ja, 4 Bytes, vorn 8d, hinten c3 / schreiben ja, 1 Bytes / in Code ja, 4 Bytes
+  anlegen ja, schützen ja, vorher 0x4, ansehen 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+  Thread Warten 0, Antwort 2, Nummer true
+Recht ausfragen: lesen Fehler 5, 0 Bytes, vorn ee, hinten ee / schreiben Fehler 5, 0 Bytes / in Code Fehler 5, 77 Bytes
+  anlegen Fehler 5, schützen Fehler 5, ansehen 48: Anfang 0x0, Größe 0x1000, Zustand 0x1000, Schutz 0x4, Art 0x20000
+falsch freigeben: Fehler 487 / Fehler 87
+freigeben: ja, danach Fehler 299, 0 Bytes, vorn ee, hinten ee
+an fester Stelle: 0x512340000, noch einmal: 0x0 487
+eigener Speicher: ja, 4 Bytes, ja, 4 Bytes, vorn 61, hinten 64
+  geschützt: ja, vorher 0x4, Fehler 998, 77 Bytes
+Ende: 0
+Antwort: 33
+danach: lesen Fehler 299, 0 Bytes, vorn ee, hinten ee, schreiben Fehler 5, 77 Bytes
+  anlegen 0x0 5, Thread Fehler 5
+beenden: ja, 0

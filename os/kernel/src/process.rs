@@ -1,0 +1,1179 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Prozesse und Threads von Programmen.
+//!
+//! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
+//! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
+//! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
+use crate::{accounts, agents, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, space::{Roots, Space},
+    user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
+    scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
+use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
+use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed}};
+use nt::{access::*, context, context_32, offset::*, offset_32, Status, EXCEPTION_RECORD_SIZE, EXCEPTION_RECORD_SIZE_32};
+
+/// Gleitkomma-Register im Format von `fxsave`.
+#[repr(C, align(16))]
+struct FloatState([u8; 512]);
+
+/// Unbenutzter Bereich unter jedem Stapel. Ein Zugriff dort heißt: übergelaufen.
+const STACK_GUARD: u64 = 64 * 1024;
+const STACK_SIZE: core::ops::RangeInclusive<u64> = 64 * 1024..=8 * 1024 * 1024;
+/// Beim ersten Überlauf wird davon so viel frei, damit das Programm die Ausnahme behandeln kann. Der zweite ist endgültig.
+const STACK_SPARE: u64 = 48 * 1024;
+/// Der Stapel wird sofort ganz belegt, deshalb gilt der Wunsch des Programms nur bis hier.
+pub const DEFAULT_STACK: u64 = 256 * 1024;
+const MAX_THREADS: u32 = 1024;
+const NORMAL_CLASS: (u8, u8) = nt::system::CLASSES[2];
+const THREAD_BLOCK: u64 = 2 * PAGE;
+/// Stelle der Texte im Block eines Prozesses: PEB, Prozessparameter, Texte.
+const TEXTS: u64 = PAGE + PARAMETERS_SIZE;
+const LIBRARY: &str = r"C:\Windows\System32\ntdll.dll";
+const LIBRARY_32: &str = r"C:\Windows\SysWOW64\ntdll.dll";
+/// So weit hinter dem TEB liegt der für 32 Bit, wie bei Windows.
+const BLOCK_32: u64 = nt::BLOCK_32;
+/// Nummer eines Prozesses oder Threads, ein Vielfaches von 4. Sie wird erst wieder
+/// vergeben, wenn es ihn nicht mehr gibt.
+struct Id(u32);
+/// 4 gehört wie bei Windows dem Kernel selbst.
+static USED_IDS: SpinLock<(u32, BTreeSet<u32>)> = SpinLock::new((nt::system::SYSTEM_PROCESS, BTreeSet::new()));
+
+impl Id {
+    fn new() -> Self {
+        let mut ids = USED_IDS.lock();
+        loop {
+            ids.0 = ids.0.wrapping_add(4);
+            let id = ids.0;
+            if id > nt::system::SYSTEM_PROCESS && ids.1.insert(id) {
+                return Id(id);
+            }
+        }
+    }
+}
+impl Drop for Id {
+    fn drop(&mut self) {
+        USED_IDS.lock().1.remove(&self.0);
+    }
+}
+
+/// Woran der Kernel erkennt, dass zwei Prozesse dasselbe Programm sind: dieselbe Datei, seit dem Start des ersten
+/// unverändert, und genau dieselben Rechte. Der Name allein sagt nichts.
+pub struct Program {
+    file: Option<fat::Version>,
+    /// Woher es gestartet wurde. Dort könnte inzwischen etwas anderes liegen, siehe `is_from`.
+    pub path: Box<[u16]>,
+    token: Arc<Token>,
+    /// Konto, an dessen Schreibtisch es läuft. Mit den Rechten eines Administrators gehört es selbst vielleicht dem.
+    pub seat: u32,
+}
+impl Program {
+    pub fn is_same(&self, other: &Program) -> bool {
+        let file = self.file.as_ref().zip(other.file.as_ref());
+        file.is_some_and(|(own, other)| own == other) && self.token == other.token
+    }
+    /// Dieselbe unveränderte Datei, egal mit welchen Rechten
+    pub fn is_same_file(&self, other: &Program) -> bool {
+        self.file.as_ref().zip(other.file.as_ref()).is_some_and(|(own, other)| own == other)
+    }
+    /// Ist das genau die Datei, aus der es läuft, und seitdem unverändert?
+    pub fn is_from(&self, file: &fat::File) -> bool {
+        self.file.as_ref().is_some_and(|own| *own == file.version())
+    }
+    /// Läuft es aus dieser Datei, auch wenn sich ihr Inhalt geändert hat?
+    pub fn runs(&self, file: &fat::File) -> bool {
+        self.file.as_ref().is_some_and(|own| own.is_of(file))
+    }
+    /// Ohne Datei ist jedes nur mit sich selbst dasselbe.
+    #[cfg(feature = "selftest")]
+    pub fn unknown() -> Arc<Self> {
+        Arc::new(Program { file: None, path: Box::default(), token: Arc::new(Token::user()), seat: 1000 })
+    }
+}
+
+pub struct Process {
+    pub id: u32,
+    _id: Id,
+    pub name: Box<str>,
+    pub token: Arc<Token>,
+    pub program: Arc<Program>,
+    pub handles: Mutex<Handles>,
+    /// Programme derselben Eingabezeile. Nur eine Gruppe kann gerade lesen.
+    pub session: u64,
+    /// Tab der Konsole, aus dem er stammt. Nur dort liest und schreibt er.
+    pub tab: Option<Arc<input::Tab>>,
+    /// `None`, sobald der letzte Thread fertig ist.
+    pub space: Mutex<Option<Space>>,
+    roots: Roots,
+    /// Adresse des PEB
+    pub block: u64,
+    /// Bei 32-Bit-Programmen der zweite, den sie selbst benutzen
+    pub block_32: Option<u32>,
+    /// Einstieg der `ntdll`. Dort beginnen alle Threads von Windows-Programmen, und dort
+    /// kommen ihre Ausnahmen an. `None` bei Programmen, die direkt den Kernel benutzen.
+    library: Option<u64>,
+    /// Hier liegt das Programm selbst.
+    base: u64,
+    pub started: SystemTime,
+    /// Ende, 0 solange er läuft
+    pub ended: AtomicU64,
+    /// Wer ihn gestartet hat. Den gibt es vielleicht schon nicht mehr.
+    pub parent: u32,
+    /// Wo die Befehlszeile beim Start lag, und wie viele Bytes
+    pub command_line: (u64, u32),
+    pub traffic: Traffic,
+    pub usage: Arc<Usage>,
+    /// Prioritätsklasse und womit neue Threads anfangen
+    priority: Mutex<(u8, u8)>,
+    /// Auf diesen Kernen dürfen seine Threads laufen, ein Bit je Kern. Kinder erben es.
+    pub affinity: AtomicU64,
+    /// CPU-Zeit der schon beendeten Threads
+    pub runtime: AtomicU64,
+    /// Kümmert er sich selbst um Strg+C, und wie oft kam es schon?
+    minds_break: AtomicBool,
+    /// Wie es die Konsole eingestellt hat, Eingabe und Ausgabe, siehe `nt::console`
+    pub console: [AtomicU32; 2],
+    pub member: Mutex<job::Member>,
+    pub rules: Rules,
+    /// Gehört er zu einer Installation? Leer, sobald er fertig ist
+    trace: Mutex<Option<Link>>,
+    breaks: (AtomicU32, Event),
+    /// Andere Programme, die in diesen Prozess eingegriffen haben. Was er tut, könnte seitdem von ihnen kommen.
+    pub touched: Mutex<Vec<Arc<Program>>>,
+    /// Darf er in geschützten Ordnern etwas ändern? Siehe `shield::guard`
+    pub pass: AtomicU32,
+    /// Station und Desktop. `None`, wenn es den gewünschten nicht gibt, dann startet nur, was keine Fenster braucht.
+    pub place: Mutex<Option<Place>>,
+    /// Laufende Threads. Bei 0 ist der Prozess endgültig beendet.
+    threads: AtomicU32,
+    /// Angeklickt, und noch ist nichts davon zu sehen: kein Fenster und kein Programm, das er gestartet hat. Endet er so, meldet
+    /// das der Schreibtisch.
+    pub unseen: AtomicBool,
+    /// Hat ihn der Benutzer selbst angeklickt?
+    chosen: bool,
+    /// Wo er abgestürzt ist: Stelle und die Adresse, auf die er zugreifen wollte
+    fault: Mutex<Option<(String, Option<u64>)>>,
+    ending: AtomicBool,
+    status: AtomicU32,
+    pub finished: Event,
+}
+
+pub struct Thread {
+    pub id: u32,
+    _id: Id,
+    /// Für `NtWaitForAlertByThreadId`, die Grundlage aller Sperren im Programm.
+    pub alert: Event,
+    /// Nachrichten für seine Fenster
+    pub messages: Arc<desktop::Queue>,
+    pub process: Arc<Process>,
+    entry: u64,
+    argument: u64,
+    /// Belegter Teil des Stapels
+    stack: (u64, u64),
+    /// Der Stapel ist übergelaufen, die Reserve gehört jetzt dazu.
+    overflowed: AtomicBool,
+    /// Adresse des TEB
+    pub block: u64,
+    /// So oft ist er angehalten. `released` ist genau dann gesetzt, wenn hier 0 steht und `starting` nicht mehr gilt.
+    pauses: Mutex<u32>,
+    /// Wer ihn anlegt, hat ihn noch nicht losgelassen. Das zählt für sich: Sonst nähme `start` ein Anhalten zurück, das dazwischen kam.
+    /// Ändert sich nur mit gesperrtem `pauses`.
+    starting: AtomicBool,
+    pub released: Event,
+    /// Eigener Desktop, sonst gilt der des Prozesses
+    pub desk: Mutex<Option<Chosen>>,
+    pub started: SystemTime,
+    /// Wann er endete und wie viel Zeit er bis dahin verbraucht hat, vorher 0
+    pub ended: AtomicU64,
+    pub runtime: AtomicU64,
+    /// Mutexe, die ihm gerade gehören
+    pub mutants: Mutex<Vec<Arc<Mutant>>>,
+    /// In wessen Namen er gerade handelt, wenn nicht in dem seines Prozesses
+    pub acting: Mutex<Option<Arc<Token>>>,
+    /// Priorität, zu der er aus dem Hintergrund zurückkehrt. 0: Er ist nicht darin.
+    pub resting: AtomicU32,
+    ending: AtomicBool,
+    status: AtomicU32,
+    pub finished: Event,
+}
+
+/// Was ein Programm zum Start braucht.
+pub struct Launch<'a> {
+    pub name: &'a str,
+    /// Vollständiger Pfad, für Programme sichtbar.
+    pub path: &'a str,
+    pub file: &'a dyn pe::Source,
+    pub arguments: &'a str,
+    /// Ordner, in dem es anfängt
+    pub directory: &'a str,
+    pub token: Arc<Token>,
+    /// Liest die Eingabe in diesem Tab der Konsole.
+    pub tab: Option<Arc<input::Tab>>,
+    /// Teilt sie mit allen, die zusammen gestartet werden.
+    pub session: u64,
+    /// Statt Tastatur und Bildschirm: daraus lesen, dahinein schreiben, je mit den Rechten dafür
+    pub ends: [Option<(Object, u32)>; 3],
+    /// Siehe `Process::unseen`
+    pub chosen: bool,
+}
+
+/// Alles, woraus ein Prozess entsteht. Texte ohne 0 am Ende.
+pub struct Plan<'a> {
+    pub name: &'a str,
+    pub path: &'a [u16],
+    pub file: &'a dyn pe::Source,
+    pub command_line: &'a [u16],
+    pub directory: &'a [u16],
+    /// Einträge mit je einer 0, danach noch eine
+    pub environment: &'a [u16],
+    /// Wunsch für das erste Fenster, und nur zum Nachlesen: sein Titel und der genannte Desktop
+    pub window: [u32; 9],
+    pub title: &'a [u16],
+    pub desktop: &'a [u16],
+    pub token: Arc<Token>,
+    /// Siehe `Program::seat`
+    pub seat: u32,
+    pub desk: Option<Arc<Desk>>,
+    /// Schutzregeln, siehe `rules`
+    pub rules: u32,
+    pub handles: Handles,
+    pub parent: u32,
+    /// Von dem, der ihn startet
+    pub trace: Option<Link>,
+    /// Prioritätsklasse, siehe `nt::system::CLASSES`
+    pub priority: (u8, u8),
+    /// Eingabe, Ausgabe, Fehlerausgabe. Sie stehen schon in `handles`.
+    pub standard: [u64; 3],
+    pub session: u64,
+    pub tab: Option<Arc<input::Tab>>,
+    /// Siehe `Process::unseen`
+    pub chosen: bool,
+}
+
+/// Nummer für alle Programme, die sich eine Eingabezeile teilen. Kommt nie wieder vor.
+pub fn new_session() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Relaxed)
+}
+
+/// Endet ein Prozess so, ist er abgestürzt. Dieselbe Liste wie bei JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS
+pub fn is_crash(status: Status) -> bool {
+    matches!(status.0, 0x8000_0001..=0x8000_0004 | 0xc000_0005 | 0xc000_0006 | 0xc000_001d | 0xc000_0025 | 0xc000_0026
+        | 0xc000_008c..=0xc000_0096 | 0xc000_00fd | 0xc000_013a)
+}
+
+/// Strg+C: beendet alle Programme, die sich diese Eingabezeile teilen.
+pub fn terminate_session(session: u64, status: Status) {
+    terminate_where(|thread| thread.process.session == session, status);
+}
+fn terminate_where(member: impl Fn(&Arc<Thread>) -> bool, status: Status) {
+    scheduler::visit_programs(|thread| if member(thread) {
+        let process = &thread.process;
+        let _ = process.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+        process.ending.store(true, Relaxed);
+    });
+    scheduler::interrupt(member);
+}
+
+/// Strg+C: Wer sich selbst darum kümmert, erfährt davon, alle anderen dieser Gruppe enden.
+pub fn interrupt_session(session: u64) {
+    let member = |thread: &Arc<Thread>| thread.process.session == session && !thread.process.minds_break.load(Relaxed);
+    // Signale erst danach: Hier läuft der Scheduler nicht, deshalb kommt auch der Platz vorher.
+    let mut minding: Vec<Arc<Process>> = Vec::with_capacity(64);
+    scheduler::visit_programs(|thread| if thread.process.session == session && !member(thread)
+        && !minding.iter().any(|other| Arc::ptr_eq(other, &thread.process)) && minding.len() < minding.capacity() {
+        minding.push(thread.process.clone());
+    });
+    // Vor dem Ende der anderen: Wer auf so ein Programm wartet, soll dann schon wissen, warum es endet.
+    for process in minding {
+        process.tell_break();
+    }
+    terminate_where(member, Status::CONTROL_C_EXIT);
+}
+
+/// Beendet jedes Programm, oder jedes am Schreibtisch dieses Kontos. Liefert, ob noch eines läuft.
+pub fn terminate_all(account: Option<u32>, status: Status) -> bool {
+    let mut any = false;
+    let guard = shield::guard_id();
+    scheduler::visit_programs(|thread| {
+        let process = &thread.process;
+        // Der Virenschutz gehört zu keiner Dienstverwaltung und keinem Schreibtisch.
+        if account.is_some_and(|account| process.program.seat != account || guard == Some(process.id)) {
+            return;
+        }
+        let _ = process.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+        process.ending.store(true, Relaxed);
+        any = true;
+    });
+    scheduler::interrupt(|_| true);
+    any
+}
+
+impl Process {
+    /// Startet ein Programm im Hintergrund.
+    #[cfg(feature = "selftest")]
+    pub fn start(name: &str, file: &dyn pe::Source, arguments: &str, token: Token)
+        -> Result<Arc<Process>, Status> {
+        let path = &format!(r"C:\Programme\{name}.exe");
+        Self::launch(Launch { name, path, file, arguments, directory: r"C:\Benutzer\Nutzer", token: Arc::new(token),
+            tab: None, session: new_session(), ends: [None, None, None], chosen: false })
+    }
+
+    /// Startet ein Programm für den Benutzer.
+    pub fn launch(launch: Launch) -> Result<Arc<Process>, Status> {
+        let thread = Self::prepare(launch)?;
+        thread.resume();
+        Ok(thread.process.clone())
+    }
+    /// Dasselbe, aber es läuft erst nach `resume` los.
+    pub fn prepare(Launch { name, path, file, arguments, directory, token, tab, session, ends, chosen }: Launch) -> Result<Arc<Thread>, Status> {
+        check_memory()?;
+        let mut handles = Handles::new();
+        // Wie bei Windows vererbbar, damit ein gestartetes Programm sie übernehmen kann, auch die der Konsole
+        let console = handles.insert(Object::Console, FILE_WRITE_DATA | SYNCHRONIZE, true)?;
+        let mut give = |(end, access): (Object, u32)| {
+            handles.insert(end, access | FILE_READ_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE, true)
+        };
+        let [from, into, errors] = ends;
+        let output = into.map_or(Ok(console), &mut give)?;
+        let errors = errors.map_or(Ok(console), &mut give)?;
+        let stdin = match from {
+            Some(end) => give(end)?,
+            None if tab.is_some() => handles.insert(Object::Console, FILE_READ_DATA | SYNCHRONIZE, true)?,
+            None => 0,
+        };
+        let quote = if name.contains(' ') { "\"" } else { "" };
+        let wide = |text: &str| text.encode_utf16().collect::<Vec<_>>();
+        let seat = if token.contains(&Sid::service()) { services::SEAT } else { accounts::current().id };
+        let thread = Self::create(Plan {
+            name,
+            path: &wide(path),
+            file,
+            command_line: &wide(&format!("{quote}{name}{quote} {arguments}")),
+            directory: &wide(directory),
+            environment: &wide(&accounts::environment(&token)),
+            window: [0; 9],
+            title: &wide(path),
+            desktop: &[],
+            seat,
+            desk: Some(station::first(seat)?),
+            rules: 0,
+            token,
+            handles,
+            parent: nt::system::SYSTEM_PROCESS,
+            trace: None,
+            priority: NORMAL_CLASS,
+            standard: [stdin, output, errors],
+            session,
+            tab: tab.clone(),
+            chosen,
+        })?;
+        if let Some(tab) = tab {
+            // Vor dem ersten Befehl, sonst sähe ein schnelles Programm das Ende der Eingabe.
+            tab.give_to(Some(session));
+        }
+        Ok(thread)
+    }
+
+    /// Legt einen Prozess an. Sein erster Thread läuft erst, wenn `released` gesetzt wird.
+    pub fn create(plan: Plan) -> Result<Arc<Thread>, Status> {
+        check_memory()?;
+        let checked = shield::check(plan.file, Some(&plan.token))?;
+        let mut space = Space::new().ok_or(Status::NO_MEMORY)?;
+        // Vor dem Laden: Ändert jemand die Datei noch währenddessen, passt sie danach zu keinem mehr.
+        // Jeder Prozess hat sein eigenes. Senkt er darin seine Stufe, gilt das nur für ihn.
+        let token = Arc::new(plan.token.acting(None));
+        let desk = plan.desk.map(|desk| Place::new(desk, &token));
+        let program = Arc::new(Program { file: plan.file.version(), path: plan.path.into(), token: token.clone(), seat: plan.seat });
+        // Startet ein Programm sich selbst noch einmal, liegen es und die `ntdll` dort wie beim ersten. Darauf bauen Chrome und
+        // Firefox, wenn sie ihre eigenen Hilfsprozesse einsperren. Unter Windows liegt beides bis zum Neustart überall gleich,
+        // hier hat sonst jeder seine eigene Stelle, und wer mehr darf als sein Starter, bekommt immer eine neue.
+        let same = scheduler::program().map(|thread| thread.process.clone())
+            .filter(|maker| maker.program.is_same_file(&program) && token.level() <= maker.token.level());
+        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base) };
+        let image = pe::load(plan.file, &mut space, kind)?;
+        checked.holds(plan.file)?;
+        let library = match image.needs_library {
+            true => {
+                let path: Vec<u16> = if image.is_32 { LIBRARY_32 } else { LIBRARY }.encode_utf16().collect();
+                // Ohne die 32-Bit-Bibliotheken ist es einfach kein Programm, das hier läuft.
+                let missing = if image.is_32 { Status::INVALID_IMAGE_FORMAT } else { Status::DLL_NOT_FOUND };
+                let file = fat::open(&path).map_err(|_| missing)?;
+                let checked = shield::check(&file, Some(&plan.token))?;
+                let entry = pe::load(&file, &mut space, pe::Kind::First { entry: same.and_then(|maker| maker.library) })?.entry;
+                checked.holds(&file)?;
+                Some(entry)
+            }
+            false => None,
+        };
+
+        let texts = [plan.command_line, plan.path, plan.directory, plan.title, plan.desktop, plan.environment];
+        let size = TEXTS + texts.iter().map(|text| 2 * text.len() as u64 + 8).sum::<u64>();
+        let size = size.next_multiple_of(PAGE);
+        // Dahinter dasselbe noch einmal mit 32 Bit. Die Texte sind dieselben.
+        let more = if image.is_32 { 2 * PAGE } else { 0 };
+        let block = space.reserve_random(size + more)?;
+        space.commit(block, block + size + more, Rights::Write)?;
+        let parameters = block + PAGE;
+        // Legt einen Text mit 0 ab und liefert die zwei Werte eines UNICODE_STRING.
+        let mut at = block + TEXTS;
+        let mut place = |text: &[u16]| {
+            // Dahinter steht schon eine 0, die Seiten sind neu.
+            let bytes = unsafe { core::slice::from_raw_parts(text.as_ptr().cast::<u8>(), size_of_val(text)) };
+            space.write(at, bytes)?;
+            let length = bytes.len() as u64;
+            let result = (length & 0xffff | (length + 2 & 0xffff) << 16, at);
+            at = (at + length + 2).next_multiple_of(8);
+            Ok(result)
+        };
+        let (command_line, path) = (place(plan.command_line)?, place(plan.path)?);
+        let (directory, environment) = (place(plan.directory)?, place(plan.environment)?);
+        let (title, desktop) = (place(plan.title)?, place(plan.desktop)?);
+        for (address, value) in [
+            (block + PEB_IMAGE_BASE, image.base),
+            (block + PEB_PARAMETERS, parameters),
+            (parameters, (size - PAGE) << 32 | size - PAGE),
+            (parameters + PARAMETERS_FLAGS, 1), // Zeiger sind fertig umgerechnet
+            (parameters + PARAMETERS_STDIN, plan.standard[0]),
+            (parameters + PARAMETERS_STDOUT, plan.standard[1]),
+            (parameters + PARAMETERS_STDERR, plan.standard[2]),
+            (parameters + PARAMETERS_DIRECTORY, directory.0),
+            (parameters + PARAMETERS_DIRECTORY + 8, directory.1),
+            (parameters + PARAMETERS_IMAGE, path.0),
+            (parameters + PARAMETERS_IMAGE + 8, path.1),
+            (parameters + PARAMETERS_COMMAND_LINE, command_line.0),
+            (parameters + PARAMETERS_COMMAND_LINE + 8, command_line.1),
+            (parameters + PARAMETERS_TITLE, title.0),
+            (parameters + PARAMETERS_TITLE + 8, title.1),
+            (parameters + PARAMETERS_DESKTOP, desktop.0),
+            (parameters + PARAMETERS_DESKTOP + 8, desktop.1),
+            (parameters + PARAMETERS_ENVIRONMENT, environment.1),
+            (parameters + PARAMETERS_ENVIRONMENT_SIZE, size_of_val(plan.environment) as u64),
+        ] {
+            space.write(address, &value.to_le_bytes())?;
+        }
+        for (i, value) in plan.window.iter().enumerate() {
+            space.write(parameters + PARAMETERS_WINDOW + 4 * i as u64, &value.to_le_bytes())?;
+        }
+        let block_32 = image.is_32.then_some((block + size) as u32);
+        if image.is_32 {
+            use offset_32::*;
+            let (block, parameters) = (block + size, block + size + PAGE);
+            let [input, output, errors] = plan.standard;
+            for (address, values) in [
+                (block + PEB_IMAGE_BASE, &[image.base][..]),
+                (block + PEB_PARAMETERS, &[parameters]),
+                (parameters, &[PAGE, PAGE, 1]),
+                (parameters + PARAMETERS_STDIN, &[input, output, errors]),
+                (parameters + PARAMETERS_DIRECTORY, &[directory.0, directory.1]),
+                (parameters + PARAMETERS_IMAGE, &[path.0, path.1]),
+                (parameters + PARAMETERS_COMMAND_LINE, &[command_line.0, command_line.1]),
+                (parameters + PARAMETERS_TITLE, &[title.0, title.1]),
+                (parameters + PARAMETERS_DESKTOP, &[desktop.0, desktop.1]),
+                (parameters + PARAMETERS_ENVIRONMENT, &[environment.1]),
+                (parameters + PARAMETERS_ENVIRONMENT_SIZE, &[size_of_val(plan.environment) as u64]),
+            ] {
+                for (i, &value) in values.iter().enumerate() {
+                    space.write(address + 4 * i as u64, &(value as u32).to_le_bytes())?;
+                }
+            }
+            for (i, value) in plan.window.iter().enumerate() {
+                space.write(parameters + PARAMETERS_WINDOW + 4 * i as u64, &value.to_le_bytes())?;
+            }
+        }
+
+        let trace = trace::for_program(plan.trace.as_ref(), plan.file, plan.path, plan.command_line, &plan.token);
+        let id = Id::new();
+        let process = Arc::new(Process {
+            id: id.0,
+            _id: id,
+            name: plan.name.into(),
+            token,
+            program,
+            handles: Mutex::new(plan.handles),
+            session: plan.session,
+            tab: plan.tab,
+            roots: space.roots(),
+            usage: space.usage(),
+            space: Mutex::new(Some(space)),
+            block,
+            block_32,
+            library,
+            base: image.base,
+            started: SystemTime::now(),
+            ended: AtomicU64::new(0),
+            parent: plan.parent,
+            command_line: (command_line.1, size_of_val(plan.command_line) as u32),
+            traffic: Traffic::default(),
+            priority: Mutex::new(plan.priority),
+            affinity: AtomicU64::new(scheduler::program().map_or(u64::MAX, |thread| thread.process.affinity.load(Relaxed))),
+            runtime: AtomicU64::new(0),
+            minds_break: AtomicBool::new(false),
+            unseen: AtomicBool::new(plan.chosen && !pe::is_console(plan.file)?),
+            chosen: plan.chosen,
+            fault: Mutex::new(None),
+            console: [nt::console::USUAL_INPUT, nt::console::USUAL_OUTPUT].map(AtomicU32::new),
+            trace: Mutex::new(trace),
+            member: Mutex::new(job::Member::default()),
+            rules: Rules::new(plan.rules),
+            breaks: (AtomicU32::new(0), Event::new(true)),
+            touched: Mutex::new(Vec::new()), pass: AtomicU32::new(0),
+            place: Mutex::new(desk),
+            threads: AtomicU32::new(1),
+            ending: AtomicBool::new(false),
+            status: AtomicU32::new(Status::PENDING.0),
+            finished: Event::new(true),
+        });
+        // Wie bei Windows bekommt der erste Thread die Adresse des PEB.
+        let stack = if library.is_some() { image.stack } else { image.stack.min(DEFAULT_STACK) };
+        let thread = process.new_thread(image.entry, block_32.map_or(block, u64::from), stack, true)?;
+        if process.chosen {
+            events::run(&process);
+        }
+        Ok(thread)
+    }
+
+    /// Der Desktop, auf dem neue Threads anfangen
+    pub fn desk(&self) -> Option<Arc<Desk>> {
+        self.place.lock().as_ref().map(|place| place.desk.clone())
+    }
+    pub fn trace(&self) -> Option<Link> {
+        self.trace.lock().clone()
+    }
+
+    /// Weiterer Thread in einem laufenden Prozess. Ist er nicht angehalten, läuft er nach `Thread::start` los.
+    pub fn add_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: u64, suspended: bool)
+        -> Result<Arc<Thread>, Status> {
+        // Mit 32 Bit muss auch der Einstieg dort liegen. Sonst scheitert erst die Rückkehr ins Programm, und zwar im Kernel.
+        let end = if self.block_32.is_some() { 1 << 32 } else { user::END };
+        if !(user::START..end).contains(&entry) {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        // Von 0 geht es nicht zurück, dann ist der Adressraum schon weg.
+        #[allow(deprecated)] // heißt erst in neuen Rust-Versionen `try_update`
+        match self.threads.fetch_update(Relaxed, Relaxed,
+            |n| (n > 0 && n < MAX_THREADS).then_some(n + 1)) {
+            Ok(_) => {}
+            Err(0) => return Err(Status::PROCESS_IS_TERMINATING),
+            Err(_) => return Err(Status::TOO_MANY_THREADS),
+        }
+        self.new_thread(entry, argument, stack, suspended).inspect_err(|&status| self.thread_gone(status))
+    }
+
+    fn new_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: u64, suspended: bool)
+        -> Result<Arc<Thread>, Status> {
+        let size = stack.clamp(*STACK_SIZE.start(), *STACK_SIZE.end()).next_multiple_of(PAGE);
+        let id = Id::new();
+        let (stack, block) = {
+            let mut space = self.space.lock();
+            let space = space.as_mut().ok_or(Status::PROCESS_IS_TERMINATING)?;
+            let start = space.reserve_random(STACK_GUARD + size)?;
+            let mut build = || {
+                let stack = (start + STACK_GUARD, start + STACK_GUARD + size);
+                space.commit(stack.0, stack.1, Rights::Write)?;
+                let size = if self.block_32.is_some() { THREAD_BLOCK + BLOCK_32 } else { THREAD_BLOCK };
+                let block = space.reserve_random(size)?;
+                let fill = |space: &mut Space| {
+                    space.commit(block, block + size, Rights::Write)?;
+                    for (offset, value) in [
+                        (TEB_STACK_BASE, stack.1),
+                        (TEB_STACK_LIMIT, stack.0),
+                        (TEB_SELF, block),
+                        (TEB_PROCESS_ID, self.id.into()),
+                        (TEB_THREAD_ID, id.0.into()),
+                        (TEB_PEB, self.block),
+                    ] {
+                        space.write(block + offset, &value.to_le_bytes())?;
+                    }
+                    if let Some(process) = self.block_32 {
+                        use offset_32::*;
+                        let block = block + BLOCK_32;
+                        for (offset, value) in [
+                            (TEB_EXCEPTIONS, u64::MAX),
+                            (TEB_STACK_BASE, stack.1),
+                            (TEB_STACK_LIMIT, stack.0),
+                            (TEB_SELF, block),
+                            (TEB_PROCESS_ID, self.id.into()),
+                            (TEB_THREAD_ID, id.0.into()),
+                            (TEB_PEB, process.into()),
+                        ] {
+                            space.write(block + offset, &(value as u32).to_le_bytes())?;
+                        }
+                    }
+                    Ok(())
+                };
+                fill(space).inspect_err(|_| { let _ = space.release(block); })?;
+                Ok((stack, block))
+            };
+            let built = build();
+            built.inspect_err(|_| { let _ = space.release(start); })?
+        };
+        let thread = Arc::new(Thread {
+            id: id.0,
+            _id: id,
+            alert: Event::new(false),
+            messages: Arc::new(desktop::Queue::new()),
+            process: self.clone(),
+            entry,
+            argument,
+            stack,
+            overflowed: AtomicBool::new(false),
+            block,
+            pauses: Mutex::new(suspended.into()),
+            starting: AtomicBool::new(!suspended),
+            released: Event::new(true),
+            desk: Mutex::new(None),
+            started: SystemTime::now(),
+            ended: AtomicU64::new(0),
+            runtime: AtomicU64::new(0),
+            mutants: Mutex::new(Vec::new()),
+            acting: Mutex::new(None),
+            resting: AtomicU32::new(0),
+            ending: AtomicBool::new(false),
+            status: AtomicU32::new(Status::PENDING.0),
+            finished: Event::new(true),
+        });
+        if let Err(status) = scheduler::spawn_program(thread.clone(), self.priority.lock().1) {
+            thread.free_memory();
+            return Err(status);
+        }
+        Ok(thread)
+    }
+
+    pub fn priority(&self) -> (u8, u8) {
+        *self.priority.lock()
+    }
+    /// Neue Prioritätsklasse. Schreibt sie ein Job vor, bleibt es wie bei Windows ohne Wirkung.
+    pub fn set_priority(self: &Arc<Self>, new: (u8, u8)) {
+        if !job::fixes_priority(self) {
+            self.apply_priority(new);
+        }
+    }
+    /// Die Threads behalten ihren Abstand zueinander.
+    pub fn apply_priority(self: &Arc<Self>, new: (u8, u8)) {
+        let mut priority = self.priority.lock();
+        let old = core::mem::replace(&mut *priority, new);
+        for (thread, seen) in scheduler::seen().into_iter().filter(|(thread, _)| Arc::ptr_eq(&thread.process, self)) {
+            let (least, most) = if new.1 >= REALTIME { (REALTIME, 31) } else { (1, REALTIME - 1) };
+            let base = i32::from(seen.base) + i32::from(new.1) - i32::from(old.1);
+            scheduler::set_priority(&thread, base.clamp(least.into(), most.into()) as u8);
+        }
+    }
+
+    /// Nummer seines Tabs der Konsole
+    pub fn tab(&self) -> Option<u32> {
+        self.tab.as_ref().map(|tab| tab.number)
+    }
+    pub fn roots(&self) -> Roots {
+        self.roots
+    }
+
+    /// Soll er schon enden?
+    pub fn is_ending(&self) -> bool {
+        self.ending.load(Relaxed)
+    }
+    /// `PENDING`, solange er läuft.
+    pub fn status(&self) -> Status {
+        Status(self.status.load(Relaxed))
+    }
+
+    /// Beendet alle Threads. Kehrt sofort zurück, `finished` meldet den Vollzug.
+    pub fn terminate(self: &Arc<Self>, status: Status) {
+        // Der erste Status gilt. Er steht fest, bevor irgendein Thread das Ende bemerkt.
+        let _ = self.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+        self.ending.store(true, Relaxed);
+        scheduler::interrupt(|thread| Arc::ptr_eq(&thread.process, self));
+    }
+
+    /// Ein Thread ist fertig. Der letzte räumt den Prozess auf.
+    /// Wartet auf das nächste Strg+C nach dem `seen`-ten und liefert, wie viele es jetzt sind.
+    /// Strg+C, oder für die Dienstverwaltung: Der PC geht aus.
+    pub fn tell_break(&self) {
+        self.breaks.0.fetch_add(1, Relaxed);
+        self.breaks.1.signal();
+    }
+    pub fn wait_break(&self, seen: u32, deadline: u64) -> u32 {
+        self.minds_break.store(true, Relaxed);
+        let turn = self.breaks.1.turn();
+        if self.breaks.0.load(Relaxed) == seen {
+            self.breaks.1.wait_change(turn, deadline);
+        }
+        self.breaks.0.load(Relaxed)
+    }
+
+    fn thread_gone(&self, status: Status) {
+        if self.threads.fetch_sub(1, Relaxed) != 1 {
+            return;
+        }
+        let handles = self.handles.lock().close();
+        drop(handles);
+        firewall::forget(self.id);
+        pipe::process_ended(self.id);
+        desktop::mode::ended(self.id);
+        input::ended(self);
+        desktop::escape::ended(self);
+        let place = self.place.lock().take();
+        drop(place);
+        let space = self.space.lock().take();
+        drop(space);
+        let trace = self.trace.lock().take();
+        drop(trace);
+        // Ohne ausdrückliches Ende bestimmt der letzte Thread das Ergebnis.
+        let _ = self.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+        job::left(self);
+        agents::ended(self);
+        if !job::dies_quietly(self) {
+            let fault = self.fault.lock().take();
+            events::ended(self, self.chosen, self.block_32.is_some(), fault);
+        }
+        // Wer an der Eingabezeile läuft, dessen Ende steht schon dort.
+        if !input::is_reading(self) && !job::dies_quietly(self) {
+            desktop::notice::ended(&self.name, self.status(), self.program.seat);
+            self.tell_unseen();
+        }
+        self.ended.store(SystemTime::now().0, Relaxed);
+        self.finished.signal();
+    }
+}
+
+impl Process {
+    /// Eine Stelle im Code, so wie man sie weitergeben kann: `user32.dll+0x1f2c`
+    fn name_place(&self, rip: u64) -> String {
+        let found = self.space.lock().as_ref().and_then(|space| space.image_at(rip));
+        let Some((start, path)) = found else { return format!("0x{rip:x}") };
+        let path = path.map_or_else(|| self.name.to_string(), |path| String::from_utf16_lossy(&path));
+        format!("{}+0x{:x}", path.rsplit(['\\', '/']).next().unwrap_or(&path), rip - start)
+    }
+    /// Wer ein Programm anklickt und nichts sieht, soll wenigstens erfahren, dass es schon wieder zu Ende ist.
+    fn tell_unseen(&self) {
+        const SOON: u64 = 100_000_000; // 10 s
+        let passed = SystemTime::now().0.saturating_sub(self.started.0);
+        if !self.unseen.load(Relaxed) || passed > SOON || self.status() == Status::CONTROL_C_EXIT {
+            return;
+        }
+        // Läuft es schon, hat es den Auftrag wohl dorthin weitergegeben.
+        let mut others = false;
+        scheduler::visit_programs(|thread| others |= thread.process.id != self.id && thread.process.program.is_same_file(&self.program));
+        if !others {
+            desktop::notice::unseen(&self.name, self.status(), self.program.seat);
+        }
+    }
+}
+
+impl Thread {
+    /// Der TEB, den 32-Bit-Code über `fs` erreicht
+    pub fn block_32(&self) -> Option<u32> {
+        self.process.block_32.map(|_| (self.block + BLOCK_32) as u32)
+    }
+
+    /// Wo seine Fenster aufgehen, und ob er dort welche öffnen darf
+    pub fn desk(&self) -> Option<(Arc<Desk>, bool)> {
+        let chosen = self.desk.lock().clone();
+        chosen.map(|chosen| (chosen.desk, chosen.may_open)).or_else(|| Some((self.process.desk()?, true)))
+    }
+
+    /// `PENDING`, solange er läuft.
+    pub fn status(&self) -> Status {
+        Status(self.status.load(Relaxed))
+    }
+
+    /// Muss dieser Thread aufhören, statt ins Programm zurückzukehren?
+    pub fn is_ending(&self) -> bool {
+        self.ending.load(Relaxed) || self.process.ending.load(Relaxed)
+    }
+
+    /// Hält ihn an, sobald er ins Programm zurückkehren will. Was er im Kernel angefangen hat, macht er vorher fertig,
+    /// er hält also nie eine Sperre des Kernels fest. Liefert, wie oft er schon angehalten war.
+    pub fn pause(&self) -> Result<u32, Status> {
+        const MOST: u32 = 127;
+        let mut pauses = self.pauses.lock();
+        if self.is_ending() {
+            return Err(Status::THREAD_IS_TERMINATING);
+        }
+        if *pauses >= MOST {
+            return Err(Status::SUSPEND_COUNT_EXCEEDED);
+        }
+        self.released.reset();
+        *pauses += 1;
+        scheduler::nudge(|thread| core::ptr::eq(&**thread, self));
+        Ok(*pauses - 1)
+    }
+    pub fn is_paused(&self) -> bool {
+        let pauses = self.pauses.lock();
+        *pauses > 0 || self.starting.load(Relaxed)
+    }
+    /// Nimmt ein Anhalten zurück und liefert, wie viele es vorher waren.
+    pub fn resume(&self) -> u32 {
+        let mut pauses = self.pauses.lock();
+        let before = *pauses;
+        *pauses = before.saturating_sub(1);
+        if before == 1 && !self.starting.load(Relaxed) {
+            self.released.signal();
+        }
+        before
+    }
+    /// Lässt ihn zum ersten Mal los, wenn er nicht angehalten angelegt wurde.
+    pub fn start(&self) {
+        let pauses = self.pauses.lock();
+        if self.starting.swap(false, Relaxed) && *pauses == 0 {
+            self.released.signal();
+        }
+    }
+
+    pub fn terminate(self: &Arc<Self>, status: Status) {
+        let _ = self.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+        self.ending.store(true, Relaxed);
+        scheduler::interrupt(|thread| Arc::ptr_eq(thread, self));
+    }
+
+    /// Beendet alle anderen Threads dieses Prozesses.
+    pub fn terminate_others(self: &Arc<Self>, status: Status) {
+        let other = |thread: &Arc<Self>| Arc::ptr_eq(&thread.process, &self.process)
+            && !Arc::ptr_eq(thread, self);
+        scheduler::visit_programs(|thread| if other(thread) {
+            let _ = thread.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
+            thread.ending.store(true, Relaxed);
+        });
+        scheduler::interrupt(other);
+    }
+
+    /// Bereich direkt unter dem Stapel. Ein Zugriff dort heißt: übergelaufen.
+    fn in_guard(&self, address: u64) -> bool {
+        (self.stack.0 - STACK_GUARD..self.lowest()).contains(&address)
+    }
+    /// Unterste Stelle, die gerade zum Stapel gehört
+    fn lowest(&self) -> u64 {
+        self.stack.0 - if self.overflowed.load(Relaxed) { STACK_SPARE } else { 0 }
+    }
+    /// Der Stapel ist gerade zum ersten Mal übergelaufen: Gibt die Reserve frei.
+    fn overflow(&self, address: u64) -> Result<(), Status> {
+        if self.overflowed.load(Relaxed) || address < self.stack.0 - STACK_SPARE {
+            return Err(Status::STACK_OVERFLOW);
+        }
+        let mut space = self.process.space.lock();
+        let space = space.as_mut().ok_or(Status::PROCESS_IS_TERMINATING)?;
+        space.commit(self.stack.0 - STACK_SPARE, self.stack.0, Rights::Write)?;
+        self.overflowed.store(true, Relaxed);
+        self.note_lowest(space)
+    }
+    /// Das Programm hat sich erholt und möchte beim nächsten Überlauf wieder gewarnt werden. `start` ist die Seite, die es dafür
+    /// sperren will. Liefert `false`, wenn die nichts damit zu tun hat.
+    pub fn recover(&self, space: &mut Space, start: u64) -> Result<bool, Status> {
+        if !(self.stack.0 - STACK_GUARD..=self.stack.0).contains(&start) {
+            return Ok(false);
+        }
+        if self.overflowed.swap(false, Relaxed) {
+            space.decommit(self.stack.0 - STACK_SPARE, self.stack.0);
+            self.note_lowest(space)?;
+        }
+        Ok(true)
+    }
+    fn note_lowest(&self, space: &mut Space) -> Result<(), Status> {
+        space.write(self.block + TEB_STACK_LIMIT, &self.lowest().to_le_bytes())?;
+        match self.process.block_32 {
+            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(self.lowest() as u32).to_le_bytes()),
+            None => Ok(()),
+        }
+    }
+
+    fn free_memory(&self) {
+        if let Some(space) = self.process.space.lock().as_mut() {
+            let _ = space.release(self.stack.0 - STACK_GUARD);
+            let _ = space.release(self.block);
+        }
+    }
+}
+
+/// Prozess, dessen Programm gerade den Kernel aufgerufen hat.
+pub fn current() -> Arc<Thread> {
+    scheduler::program().expect("Kernel-Thread hat kein Programm")
+}
+
+/// Letzter Halt vor jeder Rückkehr ins Programm. Danach bleiben Interrupts aus.
+pub fn before_return() {
+    loop {
+        unsafe { asm!("cli", options(nostack)) };
+        match scheduler::program_way() {
+            scheduler::Way::Back => return,
+            scheduler::Way::End => exit(),
+            // Endet auch, wenn er währenddessen beendet wird.
+            scheduler::Way::Wait => current().released.wait_program(scheduler::FOREVER),
+        };
+    }
+}
+
+/// Erster Schritt eines neuen Threads ins Programm.
+pub fn enter() -> ! {
+    // 32-Bit-Code sucht seine Angaben auf dem Stapel. Schreiben kann warten, geht also nur, solange Interrupts an sind.
+    let is_32 = current().process.block_32.is_some();
+    if is_32 {
+        let thread = current();
+        let arguments = match thread.process.library {
+            Some(_) => [0, thread.entry as u32, thread.argument as u32, 0],
+            None => [0, thread.argument as u32, 0, 0],
+        };
+        if let Err(status) = user::write(thread.stack.1 - 0x20, arguments) {
+            thread.terminate(status);
+        }
+    }
+    before_return();
+    let (entry, stack, arguments) = {
+        let thread = current();
+        let (entry, arguments) = match thread.process.library {
+            // Die `ntdll` bekommt beides und ruft den Einsprung selbst auf.
+            Some(library) => (library, [thread.entry, thread.argument, 0]),
+            None => (thread.entry, [thread.argument, 0, 0]),
+        };
+        (entry, thread.stack.1, arguments)
+    };
+    // Platz für die Parameter, die der Aufgerufene laut Windows-Konvention ablegen darf,
+    // und eine Rücksprungadresse 0.
+    unsafe { interrupts::start_user(entry, stack - if is_32 { 0x20 } else { 0x28 }, if is_32 { [0; 3] } else { arguments }, is_32) }
+}
+
+fn exit() -> ! {
+    unsafe { asm!("sti", options(nostack)) };
+    {
+        let thread = current();
+        let process = &thread.process;
+        network::requests::thread_ended(thread.id);
+        pipe::thread_ended(thread.id);
+        thread.free_memory();
+        desktop::thread_gone(thread.id);
+        let desk = thread.desk.lock().take();
+        drop(desk);
+        let mutants = core::mem::take(&mut *thread.mutants.lock());
+        mutants.iter().for_each(|mutant| mutant.abandon());
+        // Ab hier braucht dieser Thread die Tabellen des Prozesses nicht mehr.
+        scheduler::leave_program();
+        let used = scheduler::own_runtime();
+        thread.runtime.store(used, Relaxed);
+        thread.ended.store(SystemTime::now().0, Relaxed);
+        process.runtime.fetch_add(used, Relaxed);
+        process.thread_gone(Status(thread.status.load(Relaxed)));
+        thread.finished.signal();
+    }
+    scheduler::exit()
+}
+
+/// Holt die fehlende Seite einer eingeblendeten Datei, siehe `Space::load`.
+pub fn load(address: u64, write: bool) -> Result<bool, Status> {
+    current().process.space.lock().as_mut().map_or(Ok(false), |space| space.load(address, write))
+}
+/// Das Programm darf auf dieser Seite schreiben und ausführen, aber nicht zugleich: Hat ein Zugriff an `instruction` gerade das Falsche
+/// vorgefunden, schaltet das um. Ein Befehl, der in seine eigene Seite schreibt, käme so nie voran, er bleibt verboten.
+pub fn turn(address: u64, instruction: u64, write: bool) -> bool {
+    let thread = current();
+    let process = &thread.process;
+    // Mit der Regel „kein neuer Code“ wird nichts mehr ausführbar, was einmal beschreibbar war.
+    if if write { address / PAGE == instruction / PAGE } else { process.rules.has(crate::rules::CODE) } {
+        return false;
+    }
+    let mut space = process.space.lock();
+    space.as_mut().is_some_and(|space| space.turn(address, write))
+}
+/// Dasselbe mitten in einem Systemaufruf. `always`: auch, wenn der Thread einen `Mutex` hält
+pub fn fetch(address: u64, write: bool, always: bool) -> Result<bool, Status> {
+    let flags: u64;
+    unsafe { asm!("pushfq", "pop {}", out(reg) flags) };
+    if flags & 0x200 == 0 || sync::held() != 0 || !always && !scheduler::holds_nothing() {
+        return Ok(false);
+    }
+    match load(address, write) {
+        Err(status) if status != Status::PROCESS_IS_TERMINATING => Err(Status::IN_PAGE_ERROR),
+        result => result,
+    }
+}
+
+/// Meldet einem Windows-Programm eine Ausnahme, damit es sie selbst behandeln kann: Zustand
+/// und Beschreibung kommen auf seinen Stapel, weiter geht es am Einstieg der `ntdll`.
+/// Liefert `false`, wenn das nicht geht. `cause` ist bei `IN_PAGE_ERROR`, warum die Datei nicht zu lesen war.
+pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status) -> bool {
+    // Die Register gehören noch dem Programm, der Kernel benutzt sie nicht.
+    let mut float = FloatState([0; 512]);
+    unsafe { asm!("fxsave64 [{}]", in(reg) &mut float, options(nostack)) };
+    unsafe { asm!("sti", options(nostack)) };
+    let thread = current();
+    let Some(library) = thread.process.library else { return false };
+    let is_page_fault = frame.vector == PAGE_FAULT;
+    if frame.vector == FAST_FAIL as u64 {
+        return false; // auch unter Windows endgültig
+    }
+    if is_page_fault && thread.in_guard(address) {
+        if thread.overflow(address).is_err() {
+            return false;
+        }
+        status = Status::STACK_OVERFLOW;
+    }
+    // Wie Windows auf den Haltepunkt selbst zeigen, nicht dahinter.
+    let rip = frame.rip - u64::from(frame.vector == BREAKPOINT as u64);
+    if thread.process.block_32.is_some() {
+        // Im 64-Bit-Modus ist so ein Programm nur für die Aufrufe selbst. Geht dabei etwas schief, kann es das nicht behandeln.
+        return frame.is_32() && report_32(status, frame, address, cause, &float, rip as u32, library);
+    }
+
+    let mut state = [0u8; context::SIZE];
+    let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
+    put(context::FLAGS, &context::FULL.to_le_bytes());
+    put(context::MXCSR, &float.0[24..28]);
+    for (i, segment) in [frame.cs, 0x2b, 0x2b, 0x53, 0x2b, frame.ss].into_iter().enumerate() {
+        put(context::SEGMENTS + 2 * i, &(segment as u16).to_le_bytes());
+    }
+    put(context::EFLAGS, &(frame.flags as u32).to_le_bytes());
+    let registers = [frame.rax, frame.rcx, frame.rdx, frame.rbx, frame.rsp, frame.rbp, frame.rsi,
+        frame.rdi, frame.r8, frame.r9, frame.r10, frame.r11, frame.r12, frame.r13, frame.r14,
+        frame.r15, rip];
+    for (i, register) in registers.iter().enumerate() {
+        put(context::REGISTERS + 8 * i, &register.to_le_bytes());
+    }
+    put(context::FLOAT, &float.0);
+
+    let mut record = [0u64; EXCEPTION_RECORD_SIZE / 8];
+    record[0] = status.0.into();
+    record[2] = rip;
+    if is_page_fault || status == Status::ACCESS_VIOLATION {
+        let kind = match frame.error {
+            _ if !is_page_fault => 0,
+            error if error & 16 != 0 => 8, // ausführen
+            error => error >> 1 & 1,       // schreiben oder lesen
+        };
+        record[3..6].copy_from_slice(&[2, kind, if is_page_fault { address } else { u64::MAX }]);
+        if status == Status::IN_PAGE_ERROR {
+            (record[3], record[6]) = (3, cause.0.into());
+        }
+    }
+
+    // Von unten: Platz für Parameter, Zustand, Beschreibung. Ausgerichtet wie nach `call`.
+    let size = 0x40 + context::SIZE + EXCEPTION_RECORD_SIZE;
+    let Some(base) = frame.rsp.checked_sub(size as u64 + 16) else { return false };
+    let base = base & !15;
+    let (state_at, record_at) = (base + 0x40, base + 0x40 + context::SIZE as u64);
+    if user::write_bytes(state_at, &state).is_err() || user::write(record_at, record).is_err() {
+        return false;
+    }
+    frame.leave_32();
+    frame.rip = library;
+    frame.rsp = base + 8;
+    (frame.rcx, frame.rdx, frame.r8) = (record_at, state_at, 1);
+    // Einzelschritt, Richtung und Ausrichtungsprüfung sollen dort nicht weiterwirken.
+    frame.flags &= !0x4_0500;
+    true
+}
+
+/// Dasselbe für ein 32-Bit-Programm. Alle Angaben kommen auf den Stapel.
+fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, float: &FloatState, eip: u32, library: u64) -> bool {
+    const HEAD: u64 = 0x20;
+    let mut state = [0u8; context_32::SIZE];
+    let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
+    put(0, &context_32::FULL.to_le_bytes());
+    let float = &float.0;
+    put(context_32::FLOAT, &old_float(float));
+    put(context_32::EXTENDED, float);
+    let registers = [0x2b, 0x53, 0x2b, 0x2b, frame.rdi, frame.rsi, frame.rbx, frame.rdx, frame.rcx, frame.rax, frame.rbp,
+        eip.into(), frame.cs, frame.flags, frame.rsp, frame.ss];
+    for (i, &register) in registers.iter().enumerate() {
+        put(context_32::REGISTERS + 4 * i, &(register as u32).to_le_bytes());
+    }
+
+    let mut record = [0u32; EXCEPTION_RECORD_SIZE_32 / 4];
+    (record[0], record[3]) = (status.0, eip);
+    let is_page_fault = frame.vector == PAGE_FAULT;
+    if is_page_fault || status == Status::ACCESS_VIOLATION {
+        let kind = match frame.error as u32 {
+            _ if !is_page_fault => 0,
+            error if error & 16 != 0 => 8,
+            error => error >> 1 & 1,
+        };
+        record[4..7].copy_from_slice(&[2, kind, if is_page_fault { address as u32 } else { u32::MAX }]);
+        if status == Status::IN_PAGE_ERROR {
+            (record[4], record[7]) = (3, cause.0);
+        }
+    }
+
+    // Von unten: Rücksprung und Parameter, Beschreibung, Zustand
+    let size = HEAD + (EXCEPTION_RECORD_SIZE_32 + context_32::SIZE) as u64;
+    let Some(base) = (frame.rsp & 0xffff_ffff).checked_sub(size).map(|base| base & !15) else { return false };
+    let (record_at, state_at) = (base + HEAD, base + HEAD + EXCEPTION_RECORD_SIZE_32 as u64);
+    if user::write(base, [0, record_at as u32, state_at as u32, 1]).is_err() || user::write(record_at, record).is_err()
+        || user::write_bytes(state_at, &state).is_err() {
+        return false;
+    }
+    (frame.rip, frame.rsp) = (library, base);
+    frame.flags &= !0x4_0500;
+    true
+}
+
+/// Rechnet den Zustand der alten Gleitkommaeinheit von `fxsave` in das Format von `fnsave` um.
+fn old_float(new: &[u8; 512]) -> [u8; 112] {
+    let mut old = [0u8; 112];
+    let word = |at: usize| u16::from_le_bytes([new[at], new[at + 1]]);
+    let (control, status) = (word(0), word(2));
+    let top = usize::from(status >> 11 & 7);
+    // Statt eines Bits je Register gab es zwei: gültig, null, besonders, leer.
+    let mut tags = 0;
+    for place in 0..8 {
+        let at = 32 + 16 * ((place + 8 - top) % 8);
+        let (value, exponent) = (u64::from_le_bytes(new[at..at + 8].try_into().unwrap()), word(at + 8) & 0x7fff);
+        let tag = match exponent {
+            _ if new[4] >> place & 1 == 0 => 3,
+            0 if value == 0 => 1,
+            1..=0x7ffe if value >> 63 == 1 => 0,
+            _ => 2,
+        };
+        tags |= tag << (2 * place);
+    }
+    for (i, value) in [control, status, tags].into_iter().enumerate() {
+        old[4 * i..4 * i + 4].copy_from_slice(&(0xffff_0000 | u32::from(value)).to_le_bytes());
+    }
+    // Letzter Befehl und letzte Adresse
+    old[12..16].copy_from_slice(&new[8..12]);
+    old[20..24].copy_from_slice(&new[16..20]);
+    for i in 0..8 {
+        old[28 + 10 * i..38 + 10 * i].copy_from_slice(&new[32 + 16 * i..42 + 16 * i]);
+    }
+    old
+}
+
+/// Das Programm hat etwas Verbotenes getan. Nur dieser Prozess endet, das System läuft
+/// weiter.
+pub fn crashed(status: Status, frame: &Frame, address: u64) {
+    unsafe { asm!("sti", options(nostack)) };
+    end_with(status, frame.rip, (frame.vector == PAGE_FAULT).then_some(address));
+}
+
+/// Meldet einen unbehandelten Fehler und beendet den Prozess.
+pub fn end_with(status: Status, rip: u64, address: Option<u64>) {
+    let thread = current();
+    let status = if address.is_some_and(|address| thread.in_guard(address)) {
+        Status::STACK_OVERFLOW
+    } else {
+        status
+    };
+    let process = &thread.process;
+    crate::console::print_in(process.tab(), format_args!("{} ({}) abgestürzt: {} (0x{:08x}), Stelle {rip:x}{}\n", process.name, process.id,
+        status.text(), status.0, Target(address)));
+    let place = process.name_place(rip);
+    process.fault.lock().get_or_insert((place, address));
+    process.terminate(status);
+}
+
+struct Target(Option<u64>);
+impl core::fmt::Display for Target {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+        self.0.map_or(Ok(()), |address| write!(f, ", Adresse {address:x}"))
+    }
+}
+
+/// Reicht der Speicher, um im Auftrag eines Programms etwas im Kernel anzulegen?
+/// Kernel-Heap und Kernel-Stapel dürfen nie an die Reserve gehen.
+pub fn check_memory() -> Result<(), Status> {
+    check_room(0)
+}
+/// Dasselbe, wenn `bytes` am Stück gebraucht werden.
+pub fn check_room(bytes: usize) -> Result<(), Status> {
+    // Rechnet ein Programm ununterbrochen, kommt der Leerlauf nicht zum Aufräumen.
+    scheduler::clean_up();
+    // Der Heap rundet auf die nächste Zweierpotenz auf.
+    if frames::user_pages() < 64 + bytes.div_ceil(PAGE as usize) * 2 {
+        return Err(Status::NO_MEMORY);
+    }
+    Ok(())
+}

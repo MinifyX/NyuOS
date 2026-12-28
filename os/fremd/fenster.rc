@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include <windows.h>
+
+1 ICON "fenster.ico"
+1 RT_MANIFEST { "<assembly/>" }
+7 RCDATA { "Rohdaten\0" }
+
+1 MENU
+{
+    POPUP "&Datei"
+    {
+        MENUITEM "&Neue Zeichnung\tStrg+N", 108
+        MENUITEM "&Eigenschaften …\tStrg+E", 120
+        MENUITEM SEPARATOR
+        MENUITEM "&Beenden\tAlt+F4", 121
+    }
+    POPUP "&Stift"
+    {
+        MENUITEM "&Dick\tStrg+D", 103
+        MENUITEM SEPARATOR
+        POPUP "&Farbe"
+        {
+            MENUITEM "&Rot", 104
+            MENUITEM "&Grün", 105
+            MENUITEM "&Blau", 106
+        }
+        MENUITEM "&Radierer", 122, GRAYED
+    }
+    POPUP "&Hilfe"
+    {
+        MENUITEM "Ü&ber dieses Programm", 101
+    }
+}
+2 MENUEX
+{
+    MENUITEM "Eins", 501, MFT_STRING, MFS_CHECKED
+    MENUITEM "", 0, MFT_SEPARATOR
+    POPUP "Mehr", 502, MFT_STRING, MFS_ENABLED, 0
+    {
+        MENUITEM "Zwei", 503, MFT_STRING, MFS_GRAYED
+    }
+}
+1 ACCELERATORS
+{
+    "N", 108, VIRTKEY, CONTROL
+    "E", 120, VIRTKEY, CONTROL
+    "D", 103, VIRTKEY, CONTROL
+    "^Q", 121, ASCII
+}
+STRINGTABLE
+{
+    1 "Hallo aus den Ressourcen"
+    15 "fünfzehn"
+    16 "sechzehn"
+}
+1 DIALOGEX 0, 0, 230, 160
+STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Eigenschaften"
+FONT 8, "MS Shell Dlg"
+{
+    ICON 1, -1, 10, 10, 20, 20
+    LTEXT "Diese Angaben stehen in einer Vorlage, wie sie fast jedes Windows-Programm hat.", -1, 40, 10, 180, 20
+    LTEXT "&Titel:", -1, 10, 42, 40, 8
+    EDITTEXT 301, 55, 39, 165, 14, ES_AUTOHSCROLL
+    LTEXT "&Papier:", -1, 10, 62, 40, 8
+    COMBOBOX 302, 55, 59, 100, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX "Beim Schließen", -1, 10, 82, 210, 46
+    AUTORADIOBUTTON "Zeichnung &behalten", 303, 18, 94, 120, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Zeichnung &verwerfen", 304, 18, 110, 120, 10
+    DEFPUSHBUTTON "OK", IDOK, 116, 139, 50, 14, WS_GROUP
+    PUSHBUTTON "Abbrechen", IDCANCEL, 170, 139, 50, 14
+}
+2 DIALOG 5, 6, 100, 50
+STYLE WS_POPUP | WS_BORDER
+{
+    CONTROL "Alt", 9, "BUTTON", BS_PUSHBUTTON | WS_TABSTOP, 4, 8, 40, 16
+}

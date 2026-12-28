@@ -1,0 +1,4 @@
+Willkommen bei NyuOS!
+
+Diese Datei liegt auf dem Datenträger. Was du in den Ordner os/disk legst, landet
+beim nächsten Start auf Laufwerk C.

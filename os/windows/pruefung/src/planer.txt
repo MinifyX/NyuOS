@@ -1,0 +1,218 @@
+erzeugen 0
+vorher: verbunden 0/0, Ordner 800704e3
+verbinden 0 0/65535, Fassung 0/65542
+oben \ \, leer 0
+Ordner NyuGibtEsNicht: 80070002, Aufgabe 80070002
+Ordner \Nyu*: 80070002, Aufgabe 80070002
+Ordner \NyuGibt\Es\Nicht: 80070002, Aufgabe 80070002
+Aufgabe ohne Namen 80070057
+neu mit Schalter 80070057
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo />
+  <Triggers />
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>true</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <Duration>PT10M</Duration>
+      <WaitTimeout>PT1H</WaitTimeout>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT72H</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions />
+</Task>
+Angabe 8: 0 Beschreibung mit <Klammern> & Und
+Angabe 10: 0 Autor
+Angabe 12: 0 1.0
+Angabe 14: 0 2030-01-02T03:04:05
+Angabe 16: 0 Mehr dazu
+Angabe 20: 0 \Ort
+Angabe 24: 0 Quelle
+Angabe weg: 0 
+Konto: leer leer leer 0/3 leer 0/0
+Konto setzen: 0 0 0 0
+Konto: Author SYSTEM 0/3 0/1
+Einstellung 7: 0/65535 0 0/0
+Einstellung 13: 0/2 0 0/3
+Einstellung 15: 0/65535 0 0/0
+Einstellung 17: 0/65535 0 0/0
+Einstellung 19: 0/65535 0 0/0
+Einstellung 21: 0/0 0 0/65535
+Einstellung 25: 0/0 0 0/65535
+Einstellung 29: 0/65535 0 0/0
+Einstellung 37: 0/0 0 0/65535
+Einstellung 41: 0/0 0 0/65535
+Einstellung 43: 0/0 0 0/65535
+Einstellung 9: leer 0 PT5M
+Einstellung 27: PT72H 0 PT1H
+Einstellung 31: leer 0 P30D
+Einstellung 11: 0/0 0 0/3
+Einstellung 33: 0/7 0 0/5
+Leerlauf: PT10M PT1H 0/65535 0/0, setzen 0 PT1M
+Netz: leer leer
+Auslöser 1: 0 0/1 leer 0 0 0/65535, 21: leer 0 PT1M
+Auslöser 2: 0 0/2 leer 0 0 0/65535, 21: 0/1 0 0/2, 23: leer 0 PT2M, Wiederholung leer 0 0 0/0
+Auslöser 3: 0 0/3 leer 0 0 0/65535, 21: 0/0 0 0/66, 23: 0/1 0 0/3
+Auslöser 4: 0 0/4 leer 0 0 0/65535, 21: 0/0 0 0/1073741825, 23: 0/4095 0 0/2049, 25: 0/0 0 0/65535
+Auslöser 5: 0 0/5 leer 0 0 0/65535, 21: 0/1 0 0/2, 23: 0/1 0 0/5, 25: 0/1 0 0/3, 27: 0/0 0 0/65535
+Auslöser 7: 0 0/7 leer 0 0 0/65535, 21: leer 0 PT3M
+Auslöser 8: 0 0/8 leer 0 0 0/65535, 21: leer 0 PT4M
+Auslöser 9: 0 0/9 leer 0 0 0/65535, 21: leer 0 PT5M, 23: leer 0 SYSTEM
+Auslöser: 0/8, 0 80070057, 1 0, 8 0, 10 80070057
+entfernen 0, bleiben 0/7
+Aktion 0 0/0 leer leer
+setzen 0 0 0 0
+Zusammenhang leer 0 Author, falsche Art 80070057
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Source>Quelle</Source>
+    <Date>2030-01-02T03:04:05</Date>
+    <Author>Autor</Author>
+    <Version>1.0</Version>
+    <Description>Beschreibung mit &lt;Klammern&gt; &amp; Und</Description>
+    <URI>\Ort</URI>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger id="Nr2">
+      <Repetition>
+        <Interval>PT1H</Interval>
+        <Duration>P1D</Duration>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <RandomDelay>PT2M</RandomDelay>
+      <ScheduleByDay>
+        <DaysInterval>2</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+    <CalendarTrigger id="Nr3">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByWeek>
+        <DaysOfWeek>
+          <Monday />
+          <Saturday />
+        </DaysOfWeek>
+        <WeeksInterval>3</WeeksInterval>
+      </ScheduleByWeek>
+    </CalendarTrigger>
+    <CalendarTrigger id="Nr4">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByMonth>
+        <DaysOfMonth>
+          <Day>1</Day>
+          <Day>31</Day>
+          <Day>Last</Day>
+        </DaysOfMonth>
+        <Months>
+          <January />
+          <December />
+        </Months>
+      </ScheduleByMonth>
+    </CalendarTrigger>
+    <CalendarTrigger id="Nr5">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByMonthDayOfWeek>
+        <Weeks>
+          <Week>1</Week>
+          <Week>3</Week>
+          <Week>Last</Week>
+        </Weeks>
+        <DaysOfWeek>
+          <Monday />
+        </DaysOfWeek>
+        <Months>
+          <January />
+          <February />
+        </Months>
+      </ScheduleByMonthDayOfWeek>
+    </CalendarTrigger>
+    <RegistrationTrigger id="Nr7">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <Delay>PT3M</Delay>
+    </RegistrationTrigger>
+    <BootTrigger id="Nr8">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <Delay>PT4M</Delay>
+    </BootTrigger>
+    <LogonTrigger id="Nr9">
+      <StartBoundary>2030-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <UserId>S-1-5-18</UserId>
+      <Delay>PT5M</Delay>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>S-1-5-18</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>StopExisting</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>false</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <Duration>PT1M</Duration>
+      <WaitTimeout>PT1H</WaitTimeout>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>false</AllowStartOnDemand>
+    <Enabled>false</Enabled>
+    <Hidden>true</Hidden>
+    <RunOnlyIfIdle>true</RunOnlyIfIdle>
+    <WakeToRun>true</WakeToRun>
+    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+    <DeleteExpiredTaskAfter>P30D</DeleteExpiredTaskAfter>
+    <Priority>5</Priority>
+    <RestartOnFailure>
+      <Interval>PT5M</Interval>
+      <Count>3</Count>
+    </RestartOnFailure>
+  </Settings>
+  <Actions Context="Author">
+    <Exec id="eins">
+      <Command>C:\Windows\System32\cmd.exe</Command>
+      <Arguments>/c "exit 3"</Arguments>
+      <WorkingDirectory>C:\Windows</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+Fassung 0/2 0 0/4
+Text <a/>: 80041316
+Text kaputt: 8004131a
+Text : 8004131a
+prüfen, gut: 0
+prüfen, ohne Aktion: 80041319
+prüfen, ohne Auslöser: 0
+prüfen, Zeit falsch: 80041318
+prüfen, Zeit fehlt: 80041319
+prüfen, fremdes Element: 80041316
+prüfen, Wahrheit falsch: 80041318
+prüfen, Dauer falsch: 80041318
+prüfen, kein XML: 8004131a
+prüfen, falscher Raum: 80041317

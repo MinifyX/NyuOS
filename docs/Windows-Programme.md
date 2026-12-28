@@ -1,0 +1,95 @@
+# Windows-Programme
+
+Hier steht, wie eine unveränderte `.exe` auf NyuOS läuft und wie du eine fehlende Funktion ergänzt.
+
+## Die Idee
+
+Ein Windows-Programm ruft den Kernel normalerweise nicht direkt auf. Es benutzt Bibliotheken wie `kernel32.dll` oder `user32.dll`. Das sind Dateien mit Funktionen, die sich viele Programme teilen. NyuOS bringt eigene Fassungen davon mit, geschrieben in Rust. Für das Programm heißen die Funktionen gleich und verhalten sich gleich.
+
+Es wird also kein Prozessor nachgeahmt und nichts übersetzt. Der Code des Programms läuft direkt.
+
+## Vom Doppelklick bis zum Fenster
+
+1. **Prüfen:** Der Kernel lässt die Datei vom Virenschutz ansehen.
+2. **Laden:** `os/kernel/src/pe.rs` liest die Datei. PE heißt das Format von `.exe` und `.dll`. Der Kernel lädt nur das Programm selbst und die `ntdll.dll`. Er behandelt die Datei, als wäre sie bösartig, und prüft jede Angabe.
+3. **Bibliotheken suchen:** Den Rest lädt die `ntdll` im Prozess des Programms, siehe `os/windows/ntdll/src/loader.rs`. Eine kaputte Bibliothek kann so nur diesem Programm schaden.
+4. **Verbinden:** Die `ntdll` trägt für jede gewünschte Funktion die Adresse ein. Fehlt eine, startet das Programm nicht.
+5. **Starten:** Das Programm läuft los.
+
+Speicher ist nie gleichzeitig beschreibbar und ausführbar. Verlangt ein Programm beides, bekommt jede Seite (ein Stück von 4 KB) immer nur eins davon, und der Kernel schaltet bei Bedarf um.
+
+## Systemaufrufe
+
+Mit einem Systemaufruf bittet ein Programm den Kernel um etwas. Namen und Parameter sind wie bei Windows NT, etwa `NtCreateFile`. Die Nummern dahinter sind eigene. Auch bei Windows ändern sie sich mit den Versionen, Programme gehen deshalb über die `ntdll`.
+
+Die Liste steht in `os/nt/src/lib.rs` im Makro `syscalls!`. Daraus entstehen die Aufrufe in der `ntdll` und die Nummern für den Kernel. Mehr steht unter [Systemaufrufe](Kernel-Systemaufrufe.md).
+
+## 32 Bit
+
+Alte Programme rechnen mit 32 Bit. Für sie gibt es alle Bibliotheken ein zweites Mal, aus demselben Quelltext.
+
+- Innen rechnen die Funktionen mit 64 Bit. Das Makro `#[bridge::export]` aus `os/windows/bridge` baut für 32 Bit eine schmale Hülle darum.
+- Die 32-Bit-`ntdll` schaltet für einen Systemaufruf kurz auf 64 Bit um. Der Kernel braucht deshalb keine zweite Liste.
+- `C:\Windows\System32` zeigt sich diesen Programmen als `SysWOW64`, wie bei Windows.
+
+## Wer macht was
+
+| Bibliothek | Aufgabe |
+|---|---|
+| `ntdll` | Systemaufrufe, Laden, Heap, Sperren, Ausnahmen |
+| `kernel32` | Dateien, Prozesse, Threads, dünn über der `ntdll` |
+| `user32`, `gdi32` | Fenster, Knöpfe, Menüs, Zeichnen |
+| `comctl32`, `comdlg32` | Listen, Leisten, Dialoge zum Öffnen und Speichern |
+| `shell32`, `shlwapi` | Dateien öffnen, Symbole, Ordner |
+| `advapi32` | Registry, Rechte, Dienste |
+| `ole32`, `oleaut32` | COM, damit benutzen Programme Bausteine voneinander |
+| `msvcrt`, `msvcp140` | Laufzeit für C und C++, auch für ältere Jahrgänge |
+| `ws2_32`, `winhttp`, `wininet` | Netzwerk |
+| `crypt32`, `bcrypt`, `secur32` | Zertifikate und Verschlüsselung |
+| `sysmisc` | Viele kleine Bibliotheken in einer, der Lader ordnet die Namen zu |
+
+Die `user32` kümmert sich selbst um Knöpfe und Textfelder. Der Kernel kennt nur ganze Fenster.
+
+## Eine fehlende Funktion finden
+
+Leg das Programm nach `os/eigene`, starte `python run.py` und ruf es in der Konsole auf. Die `ntdll` schreibt, was fehlt:
+
+```text
+beispiel.exe: SetBeispielW fehlt in kernel32.dll
+beispiel.exe: Bibliothek beispiel.dll fehlt
+```
+
+Bei Funktionen steht die ganze Liste da, nicht nur die erste. Statt eines Namens kann dort auch „Nummer 17“ stehen, denn manche Programme rufen Funktionen über eine Nummer auf.
+
+Manche Programme fragen erst später mit `GetProcAddress` nach einer Funktion. Dazu gibt es keine Meldung. Das Programm bekommt null zurück und entscheidet selbst, wie es weitergeht.
+
+Schneller geht es ohne Handarbeit mit `probe.py`, siehe [Bauen und Testen](Bauen-und-Testen.md).
+
+## Eine fehlende Funktion ergänzen
+
+1. **Nachlesen:** Was die Funktion tun soll, steht in der öffentlichen Dokumentation von Microsoft. Was dort offen bleibt, klärst du mit einem eigenen kleinen Testprogramm auf echtem Windows. Erlaubte Quellen stehen unter [Mitmachen](Mitmachen.md).
+2. **Den Platz finden:** Such in `os/windows/<bibliothek>/src` nach verwandten Funktionen. Oft gibt es schon einen Helfer.
+3. **Schreiben:** Die Funktion bekommt `#[bridge::export]` und ist damit für 64 und 32 Bit da.
+
+   ```rust
+   #[bridge::export]
+   pub unsafe extern "system" fn SetBeispielW(name: *const u16, value: u32) -> i32 {
+       if name.is_null() {
+           return fail(ERROR_INVALID_PARAMETER);
+       }
+       // ...
+       1
+   }
+   ```
+
+   `u64` steht dabei für alles, was so breit wie ein Zeiger ist. Muss ein Wert auch bei 32 Bit wirklich 64 Bit haben, nimmst du `Full` aus `os/nt`. Die Regeln stehen oben in `os/windows/bridge/src/lib.rs`.
+4. **Nummer eintragen:** Ist die Funktion über eine feste Nummer bekannt, kommt sie in `os/windows/numbers.rs`.
+5. **Testen:** Ergänze eine Prüfung in `os/windows/pruefung`. Dieses Programm benutzt die Bibliotheken wie ein fremdes. Einige seiner Teile laufen auch auf echtem Windows, das Soll daneben in einer `.txt` stammt von dort.
+
+### Wenn sich etwas nicht umsetzen lässt
+
+Tu nicht so, als hätte es geklappt. Manche Programme brauchen nur den Namen zum Starten. Solche Funktionen stehen für die `kernel32` in `os/windows/kernel32/src/missing.rs` und melden ehrlich einen Fehler, meist `ERROR_NOT_SUPPORTED`. Das Programm kann dann selbst einen anderen Weg nehmen.
+
+### Wenn der Kernel etwas Neues können muss
+
+Dann brauchst du einen neuen Systemaufruf. Prüf vorher, ob ein vorhandener reicht. Wie es geht, steht unter [Kernel entwickeln](Kernel-Entwickeln.md).

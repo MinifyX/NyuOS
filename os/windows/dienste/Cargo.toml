@@ -1,0 +1,19 @@
+[package]
+name = "dienste"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "services"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+xml = { path = "../../xml" }
+aufgaben = { path = "../../aufgaben" }
+ereignisse = { path = "../../ereignisse" }

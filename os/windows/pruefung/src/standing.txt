@@ -1,0 +1,189 @@
+-4: Art 0x1, Vertretung Fehler 87
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-5: Art Fehler 1008, Vertretung Fehler 1008
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied Fehler 1008 0, eingeschränkt Fehler 1008
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen Fehler 1008 
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-6: Art 0x1, Vertretung Fehler 87
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-7: Art Fehler 6, Vertretung Fehler 6
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied Fehler 6 0, eingeschränkt Fehler 6
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen Fehler 6 
+  schließen Fehler 6
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+Vertretung 1: ja
+-4: Art 0x1, Vertretung Fehler 87
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-5: Art 0x2, Vertretung 0x1
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-6: Art 0x2, Vertretung 0x1
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-7: Art Fehler 6, Vertretung Fehler 6
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied Fehler 6 0, eingeschränkt Fehler 6
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen Fehler 6 
+  schließen Fehler 6
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+Vertretung 2: ja
+-4: Art 0x1, Vertretung Fehler 87
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-5: Art 0x2, Vertretung 0x2
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-6: Art 0x2, Vertretung 0x2
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-7: Art Fehler 6, Vertretung Fehler 6
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied Fehler 6 0, eingeschränkt Fehler 6
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen Fehler 6 
+  schließen Fehler 6
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+Vertretung 3: ja
+-4: Art 0x1, Vertretung Fehler 87
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-5: Art 0x2, Vertretung 0x3
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-6: Art 0x2, Vertretung 0x3
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied ja 1, eingeschränkt Fehler 0
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen ja 1 1
+  schließen ja
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+-7: Art Fehler 6, Vertretung Fehler 6
+  verdoppeln Fehler 6 Fehler 6
+  als Haupttoken Fehler 6
+  einschränken Fehler 6
+  Mitglied Fehler 6 0, eingeschränkt Fehler 6
+  Sitzung setzen Fehler 6
+  Rechte ändern Fehler 6
+  Zugriff prüfen Fehler 6 
+  schließen Fehler 6
+  Handle verdoppeln Fehler 6
+  Merkmale Fehler 6, warten ffffffff
+ohne Ausweis: ja
+  -4: Art 0x1, Vertretung Fehler 87, Mitglied ja
+  -5: Art Fehler 1347, Vertretung Fehler 1347, Mitglied Fehler 1347
+  -6: Art Fehler 1347, Vertretung Fehler 1347, Mitglied Fehler 1347
+-4 vertreten: Fehler 6 Fehler 1008
+  setzen: Fehler 6
+-5 vertreten: Fehler 1008 Fehler 1008
+  setzen: Fehler 6
+-6 vertreten: Fehler 6 Fehler 1008
+  setzen: Fehler 6

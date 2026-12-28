@@ -1,0 +1,27 @@
+hallo welt
+
+punkt
+doppel
+klammer
+  drei leer  
+"a & b" 
+c
+a&b | <x> ^ "^^"
+einszwei
+b 
+zahl 
+zahl1
+ein zwei
+wert -Zwei-Drei-Eins Zwei-Eins 2 Drei-ab Drei-Eins  Drei
+100% %x%
+echo a,b;c=d
+gross
+semi
+komma
+a)b
+tab	da
+x
+x
+x
+x
+x

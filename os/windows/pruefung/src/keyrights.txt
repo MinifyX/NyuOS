@@ -1,0 +1,125 @@
+"CURRENT_USER": 0
+"current_user\\software": 0
+"CURRENT_USER\\": 0
+"CURRENT_USER\\Software\\": 0
+"MACHINE\\SOFTWARE": 0
+"CLASSES_ROOT": 0
+"USERS": 0
+"HKEY_CURRENT_USER\\Software": 87
+"HKCU\\Software": 87
+"nix\\Software": 87
+"": 87
+"\\Software": 87
+"CURRENT_USER\\Software\\gibt es nicht": 2
+D:(A;CI;KA;;;WD): 0
+  D:(A;CI;KA;;;WD)
+  D:(A;CIID;KA;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  Kind 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(A;CI;KR;;;WD): 0
+  D:(A;CI;KR;;;WD)
+  D:(A;CIID;KR;;;WD)
+  selbst 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  Kind 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  zurück 0 0
+D:(A;CI;KRKW;;;WD): 0
+  D:(A;CI;CCDCLCSWRPRC;;;WD)
+  D:(A;CIID;CCDCLCSWRPRC;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 5
+  Kind 1:0 2:0 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 5
+  zurück 0 0
+D:(A;CI;KRKWSD;;;WD): 0
+  D:(A;CI;CCDCLCSWRPSDRC;;;WD)
+  D:(A;CIID;CCDCLCSWRPSDRC;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  Kind 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(A;CI;CCSWRPDCRC;;;WD): 0
+  D:(A;CI;CCDCSWRPRC;;;WD)
+  D:(A;CIID;CCDCSWRPRC;;;WD)
+  selbst 1:0 2:0 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen (5) wegnehmen 2
+  Kind 1:0 2:0 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen (5) wegnehmen 2
+  zurück 0 0
+D:(A;CI;CCSWRPLCRC;;;WD): 0
+  D:(A;CI;CCLCSWRPRC;;;WD)
+  D:(A;CIID;CCLCSWRPRC;;;WD)
+  selbst 1:0 2:5 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen 0 wegnehmen 5
+  Kind 1:0 2:5 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen 0 wegnehmen 5
+  zurück 0 0
+D:(D;CI;DC;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CI;DC;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;DC;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:0 2:5 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen 0 wegnehmen 0
+  Kind 1:0 2:5 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(D;CI;LC;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CI;LC;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;LC;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:0 2:0 4:5 8:0 10000:0 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen (5) wegnehmen 2
+  Kind 1:0 2:0 4:5 8:0 10000:0 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen (5) wegnehmen 2
+  zurück 0 0
+D:(D;CI;SD;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CI;SD;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;SD;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 5
+  Kind 1:0 2:0 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 5
+  zurück 0 0
+D:(D;CI;CC;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CI;CC;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;CC;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:5 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:5 20006:0 f003f:5 lesen (5) ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen (5)
+  Kind 1:5 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:5 20006:0 f003f:5 lesen (5) ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen (5)
+  zurück 0 0
+D:(A;;KR;;;WD)(A;CI;KA;;;BA): 0
+  D:(A;;KR;;;WD)(A;CI;KA;;;BA)
+  D:(A;CIID;KA;;;BA)
+  selbst 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  Kind 1:5 2:5 4:5 8:5 10000:5 20000:0 40000:0 20019:5 20006:5 f003f:5 lesen (5) ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen (5)
+  zurück 0 0
+D:(A;CI;GA;;;WD): 0
+  selbst 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  Kind 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(A;CI;GR;;;WD): 0
+  selbst 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  Kind 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  zurück 0 0
+D:(A;CI;KA;;;BA)(A;CIIO;KA;;;CO)(A;CI;KR;;;WD): 0
+  D:(A;CI;KA;;;BA)(A;CIIO;KA;;;CO)(A;CI;KR;;;WD)
+  selbst 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  zurück 0 0
+D:: 0
+  D:
+  D:
+  selbst 1:5 2:5 4:5 8:5 10000:5 20000:0 40000:0 20019:5 20006:5 f003f:5 lesen (5) ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen (5)
+  zurück 0 0
+D:(A;;KR;;;WD)(A;CIIO;KRKW;;;WD): 0
+  D:(A;;KR;;;WD)(A;CIIO;CCDCLCSWRPRC;;;WD)
+  D:(A;CIID;CCDCLCSWRPRC;;;WD)
+  selbst 1:0 2:5 4:5 8:0 10000:5 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen 2
+  Kind 1:0 2:0 4:0 8:0 10000:5 20000:0 40000:0 20019:0 20006:0 f003f:5 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 5
+  zurück 0 0
+D:(A;CIIO;KA;;;WD): 0
+  D:(A;CIIO;KA;;;WD)
+  D:(A;CIID;KA;;;WD)
+  selbst 1:5 2:5 4:5 8:5 10000:5 20000:0 40000:0 20019:5 20006:5 f003f:5 lesen (5) ändern (5) schreiben (5) löschen (5) anlegen (5) wegnehmen (5)
+  Kind 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(D;CIIO;DC;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CIIO;DC;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;DC;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  Kind 1:0 2:5 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:5 f003f:5 lesen 0 ändern (5) schreiben (5) löschen (5) anlegen 0 wegnehmen 0
+  zurück 0 0
+D:(D;CIIO;CC;;;WD)(A;CI;KA;;;WD): 0
+  D:(D;CIIO;CC;;;WD)(A;CI;KA;;;WD)
+  D:(D;CIID;CC;;;WD)(A;CIID;KA;;;WD)
+  selbst 1:0 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:0 20006:0 f003f:0 lesen 0 ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen 0
+  Kind 1:5 2:0 4:0 8:0 10000:0 20000:0 40000:0 20019:5 20006:0 f003f:5 lesen (5) ändern 0 schreiben 0 löschen 0 anlegen 0 wegnehmen (5)
+  zurück 0 0
+Handle: 0 D:(A;CI;KR;;;SY)(A;CI;KA;;;WD) 0 D:(A;CI;KA;;;WD)
+Größe: 122 48 122 48 0 256 D:(A;CI;KA;;;WD)
+Nur lesen: 0 5 5 0 0
+Falsches Handle: 6 6
+weg 0

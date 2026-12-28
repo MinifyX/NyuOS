@@ -1,0 +1,5 @@
+vorher keine
+Art 2: 0 80, noch einmal 1 80, andere Art 80010106 80, einmal ab 80, ganz ab keine
+Art 0: 0 140, noch einmal 1 140, andere Art 80010106 140, einmal ab 140, ganz ab keine
+Art 6: 0 c0, noch einmal 1 c0, andere Art 80010106 c0, einmal ab c0, ganz ab keine
+Art 4: 0 140, noch einmal 1 140, andere Art 80010106 140, einmal ab 140, ganz ab keine

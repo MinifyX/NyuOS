@@ -1,0 +1,54 @@
+freie Threads
+erzeugen 0
+Eins 0/42 0/0 80040201/-2 5/-4
+Thread 0/0
+Aufrufer 0/1 0/-10 0/2008 0/1 0/2008, hier 80010117 80010117
+Sicherheit 0/-20 0 [vorher+ä😀] da, dasselbe true 0 80004002, Anmeldung 0 10 0 6 Name false wer true kann 0, Stufe 0 1, nichts 0, als 0 0 1 1 0 0 0, hier 80010117
+Zahlen 0 0 [vorher+ä😀] 200 -5 65535 3fc00000 c002000000000000 -9223372036854775808 18446744073709551615 -1
+Zahlen 0 0 [vorher+ä😀] 0 -32768 1 ff800000 10000000000000 1099511627776 7 0
+Farben 0 1 0 [vorher+ä😀] 7 -9
+Objekt keins 1 0 0 [vorher+ä😀] kein Objekt
+Objekt 0 dasselbe true 0 [vorher+ä😀] Rückruf 0 42, Thread 0, eigenes false
+Objekt zurück 0 dasselbe true 0 [vorher+ä😀] Rückruf 0 42, Thread 0, eigenes true
+Allgemein 0 dasselbe true 0 [vorher+ä😀] 0 -
+Allgemein 0 0 [vorher+ä😀] - 0
+eigenes los false, übrig 0
+Beliebig 0 8:neu 0 [vorher+ä😀] 8:hinein | 3:4d | eins,,drei | 3:5,8:in der Liste
+Beliebig 0 8:neu 0 [vorher+ä😀] 0 | 8:neu | keine | 3:5,8:in der Liste
+Weites 0 0 [vorher+ä😀] Weiter Text -12345 40e3881000000000
+Ohne -4711
+doppelt 0 0 0 42 0 0 [vorher+ä😀] 10:80020004 5 dasselbe true
+nochmal true fremd 80004002
+los 0, Server beendet true
+einzelner Thread im Server
+erzeugen 0
+Eins 0/42 0/0 80040201/-2 5/-4
+Thread 0/1
+Aufrufer 0/1 0/-10 0/2008 0/1 0/2008, hier 80010117 80010117
+Sicherheit 0/-20 0 [vorher+ä😀] da, dasselbe true 0 80004002, Anmeldung 0 10 0 6 Name false wer true kann 0, Stufe 0 1, nichts 0, als 0 0 1 1 0 0 0, hier 80010117
+Zahlen 0 0 [vorher+ä😀] 200 -5 65535 3fc00000 c002000000000000 -9223372036854775808 18446744073709551615 -1
+Zahlen 0 0 [vorher+ä😀] 0 -32768 1 ff800000 10000000000000 1099511627776 7 0
+Farben 0 1 0 [vorher+ä😀] 7 -9
+Objekt keins 1 0 0 [vorher+ä😀] kein Objekt
+Objekt 0 dasselbe true 0 [vorher+ä😀] Rückruf 0 42, Thread 0, eigenes false
+Objekt zurück 0 dasselbe true 0 [vorher+ä😀] Rückruf 0 42, Thread 1, eigenes true
+Allgemein 0 dasselbe true 0 [vorher+ä😀] 0 -
+Allgemein 0 0 [vorher+ä😀] - 0
+eigenes los false, übrig 0
+Beliebig 0 8:neu 0 [vorher+ä😀] 8:hinein | 3:4d | eins,,drei | 3:5,8:in der Liste
+Beliebig 0 8:neu 0 [vorher+ä😀] 0 | 8:neu | keine | 3:5,8:in der Liste
+Weites 0 0 [vorher+ä😀] Weiter Text -12345 40e3881000000000
+Ohne -4711
+doppelt 0 0 0 42 0 0 [vorher+ä😀] 10:80020004 5 dasselbe true
+nochmal true fremd 80004002
+los 0, Server beendet true
+Klasse 0
+sperren 0, fremd 80004002 0
+eingebettet 80040110 0
+erzeugen 0
+gleichzeitig richtig 400
+los 0 entsperren 0 0
+Server beendet true
+aus einem einzelnen Thread 0 0 [vorher+ä😀] Rückruf 0 42, Thread 1, eigenes false übrig 0
+Absturz 800706be/0, danach 800706ba/0 los 0
+unbekannt 80040154 nur innen 80040154

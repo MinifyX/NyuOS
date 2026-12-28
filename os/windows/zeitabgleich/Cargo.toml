@@ -1,0 +1,19 @@
+[package]
+name = "zeitabgleich"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "zeitabgleich"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+secure = { path = "../secure" }
+tls = { path = "../../tls" }
+zert = { path = "../../zert" }
+nts = { path = "../../nts" }

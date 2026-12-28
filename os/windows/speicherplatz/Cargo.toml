@@ -1,0 +1,23 @@
+[package]
+name = "speicherplatz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "speicherplatz"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+dateiart = { path = "../dateiart" }
+gui = { path = "../gui" }
+grafik = { path = "../../grafik" }
+ordner = { path = "../../ordner" }
+papierkorb = { path = "../papierkorb" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }

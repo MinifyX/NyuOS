@@ -1,0 +1,34 @@
+a
+b
+c
+d
+e
+a 
+b 
+nein
+x 
+y
+a
+b
+c
+x
+ok
+a
+a ( b
+a ) b
+still
+leise
+"offen & echo b
+eingerueckt
+komma
+gerufen 
+danach
+1 
+-
+2 
+-
+zwei 
+nach klammer
+block
+l
+ende

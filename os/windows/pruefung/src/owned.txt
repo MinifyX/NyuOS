@@ -1,0 +1,12 @@
+Liste 0, genau so lang true, dabei true, aufsteigend true
+Vielfache von 4 true, ohne 0 true
+geschlossen noch dabei false
+Platz für 0: c0000004, nötig unberührt
+Platz für 1: 0, nötig 4
+ungerade Adresse 80000002, Länge 15997: 0
+Recht 400: c0000022
+Recht 1000: c0000022
+Recht 40: c0000022
+Recht 440: 0
+Recht 1040: c0000022
+falsches Handle c0000008

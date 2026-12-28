@@ -1,0 +1,9 @@
+[args.bat] ["C:\Ein Ordner\datei.name.txt"] [b] [c] [d] [e] [/f] *["C:\Ein Ordner\datei.name.txt" b,c;d=e /f]
+f=C:\Ein Ordner\datei.name.txt d=C: p=\Ein Ordner\ n=datei.name x=.txt nx=datei.name.txt dp=C:\Ein Ordner\ 0=args.bat z=263
+d0=C: 1=C:\Ein Ordner\datei.name.txt
+[args] [a.b] [] [] [] [] [] *[a.b]
+f=C:<HIER>\a.b d=C: p=<HIER>\ n=a x=.b nx=a.b dp=C:<HIER>\ 0=args.bat z=263
+d0=C: 1=a.b
+["args.bat"] [x] [] [] [] [] [] *[x]
+f=C:<HIER>\x d=C: p=<HIER>\ n=x x= nx=x dp=C:<HIER>\ 0=args.bat z=263
+d0=C: 1=x

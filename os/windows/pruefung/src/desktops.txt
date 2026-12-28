@@ -1,0 +1,60 @@
+Station WinSta0 (16), Desktop Default (16)
+Art WindowStation (28) / Desktop (16)
+gleich beim zweiten Mal: true true
+Merkmale ja [0, 0, 1] 12 / ja [0, 0, 0] 12
+zu klein Fehler 122 [eeeeeeee, eeeeeeee] 12, falsche Klasse Fehler 87 [eeeeeeee, eeeeeeee, eeeeeeee] 0
+Name in 4 Bytes Fehler 122 [eeeeeeee] 16
+falsches Handle 0 / 0
+fremder Thread: 0
+Fenster: ja, gefunden true
+neu: ja, nyu_probe (20), ja [0] 4
+noch einmal: ja, nyu_probe (20), Fehler 0
+öffnen: ja, fehlt Fehler 2
+ohne Namen: Fehler 6 / Fehler 6
+mit Strich: Fehler 161
+mit Merkmal 8: Fehler 87
+Liste: ja
+  darin: true true
+Fenster dort: 0, 0, Fehler 0
+Fenster hier: true
+alle Fenster: 1 true
+wechseln mit Fenster: Fehler 170
+anderer Thread: 0
+  0x1ff
+von hier: 0
+starten auf "nyu_probe": 0x5780049
+starten auf "WinSta0\\nyu_probe": 0x5780049
+starten auf "winsta0\\DEFAULT": 0x1e5
+starten auf "": 0x1e5
+starten auf "nyu_fehlt": 0xc0000142
+starten auf "nyu_fehlt\\Default": 0xc0000142
+eigenen schließen: Fehler 170, Default (16)
+schließen: ja
+noch da: ja
+falsche Art: Fehler 6, Fehler 6
+schließen: ja, Fehler 6, Fehler 6
+kurz: ja Fehler 2
+mit CloseHandle: Fehler 6, eigener Fehler 6
+vererbbar: ja [1, 0, 0] 12
+ändern: ja, ja [0, 0, 0] 12
+ändern, falsche Klasse: Fehler 87
+umschalten auf den gezeigten: ja
+Station: ja, true, ja [0, 0, 0] 12
+Station mit Namen: Fehler 5
+Desktops darin: ja []
+hinein: ja
+  gleich: true, Desktop bleibt: true
+  Desktop darin: ja, ja [0] 4
+  von draußen: Fehler 2
+  Fenster hier noch: true
+  Thread dorthin: 1000
+zurück: ja
+  Thread in die andere Station: 1000
+von hier: Fehler 2
+starten darin: 0x5780052
+falsch: Fehler 6, Fehler 6
+öffnen: ja, fehlt Fehler 2
+eigene schließen: Fehler 170
+schließen: ja ja
+Eingabe: ja, Default (16), ja [1] 4
+Fenster weg: ja

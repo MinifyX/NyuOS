@@ -1,0 +1,201 @@
+Bereich 0: 2 Rect { left: 0, top: 0, right: 10, bottom: 10 } 0,0,10,10
+1 1 1 0 1 0 1 0 0 1 1 gleich [1, 0, 0, 0, 0, 0, 0, 0]
+Bereich 1: 3 Rect { left: 0, top: 0, right: 15, bottom: 15 } 0,0,10,5 0,5,15,10 5,10,15,15
+1 1 1 0 0 0 1 0 0 0 0 gleich [0, 1, 0, 0, 0, 0, 0, 0]
+Bereich 2: 3 Rect { left: 0, top: 0, right: 10, bottom: 10 } 0,0,10,3 0,3,3,6 6,3,10,6 0,6,10,10
+1 0 1 0 0 0 1 0 0 0 0 gleich [0, 0, 1, 0, 0, 0, 0, 0]
+Bereich 3: 2 Rect { left: 0, top: 0, right: 20, bottom: 20 } 0,0,20,20
+1 1 1 1 1 0 1 1 0 1 1 gleich [0, 0, 0, 1, 0, 0, 0, 0]
+Bereich 4: 3 Rect { left: 0, top: 0, right: 15, bottom: 15 } 0,0,10,5 0,5,5,10 10,5,15,10 5,10,15,15
+1 1 0 0 0 0 0 0 0 0 0 gleich [0, 0, 0, 0, 1, 0, 0, 0]
+Bereich 5: 3 Rect { left: 0, top: 0, right: 30, bottom: 30 } 0,0,10,5 20,0,30,5 0,5,10,10 20,20,30,30
+1 1 1 0 0 0 1 0 0 0 0 gleich [0, 0, 0, 0, 0, 1, 0, 0]
+Bereich 6: 1 Rect { left: 0, top: 0, right: 0, bottom: 0 } 
+0 0 0 0 0 0 0 0 0 0 0 gleich [0, 0, 0, 0, 0, 0, 1, 0]
+Bereich 7: 3 Rect { left: 0, top: 0, right: 9, bottom: 20 } 0,0,5,5 0,5,9,7 3,7,9,9 3,9,5,12 0,12,5,20
+1 1 1 0 0 0 1 0 0 0 0 gleich [0, 0, 0, 0, 0, 0, 0, 1]
+gleich trotz anderer Reihenfolge 1 mit nichts 0 0
+Ellipse 0,0,7,7: 1 2,0,4,1 1,1,5,2 0,2,6,4 1,4,5,5 2,5,4,6
+Ellipse 0,0,8,8: 1 3,0,4,1 1,1,6,3 0,3,7,4 1,4,6,6 3,6,4,7
+Ellipse 3,4,33,14: 1 13,4,22,5 7,5,28,6 5,6,30,7 4,7,31,8 3,8,32,9 4,9,31,10 5,10,30,11 7,11,28,12 13,12,22,13
+Ellipse 20,20,0,0: 1 8,0,11,1 5,1,14,2 4,2,15,3 3,3,16,4 2,4,17,5 1,5,18,8 0,8,19,11 1,11,18,14 2,14,17,15 3,15,16,16 4,16,15,17 5,17,14,18 8,18,11,19
+Ellipse 0,0,1,1: 1 
+Ellipse 0,0,2,2: 1 0,0,1,1
+Ellipse 0,0,3,3: 1 
+rund 100,50 mit 21,11: 8,0,91,1 4,1,95,2 2,2,97,3 1,3,98,5 0,5,99,44 1,44,98,46 2,46,97,47 4,47,95,48 8,48,91,49
+rund 30,30 mit 5,5: 2,0,27,1 1,1,28,2 0,2,29,27 1,27,28,28 2,28,27,29
+rund 30,30 mit 3,3: 1,0,28,1 0,1,29,28 1,28,28,29
+rund 30,30 mit 0,9: 0,0,29,29
+rund 40,30 mit -11,9: 5,0,34,1 2,1,37,2 1,2,38,4 0,4,39,25 1,25,38,27 2,27,37,28 5,28,34,29
+Vielecke [4, 4, 3] 1: true 0,0,20,1 0,1,20,2 30,1,31,2 0,2,20,3 30,2,32,3 0,3,20,4 30,3,33,4 0,4,20,5 30,4,34,5 0,5,5,6 15,5,20,6 30,5,35,6 0,6,5,7 15,6,20,7 30,6,36,7 0,7,5,8 15,7,20,8 30,7,37,8 0,8,5,9 15,8,20,9 30,8,38,9 0,9,5,10 15,9,20,10 30,9,39,10 0,10,5,15 15,10,20,15 0,15,20,20
+Vielecke [4, 4, 3] 2: true 0,0,20,1 0,1,20,2 30,1,31,2 0,2,20,3 30,2,32,3 0,3,20,4 30,3,33,4 0,4,20,5 30,4,34,5 0,5,20,6 30,5,35,6 0,6,20,7 30,6,36,7 0,7,20,8 30,7,37,8 0,8,20,9 30,8,38,9 0,9,20,10 30,9,39,10 0,10,20,20
+Vielecke [4, 1] 1: false 
+Vielecke [4, 0, 4] 1: false 
+Vielecke [2, 2] 1: true 
+Vielecke [4] 3: false 
+Vielecke [] 1: false 
+Vielecke [1] 1: false 
+frisch 1: 0 9,9,10,10; 2: 0 9,9,10,10; 3: 0 9,9,10,10; eigener 0 Meta 0 Umriss 2 Rect { left: 0, top: 0, right: 1, bottom: 1 }
+mit Bild 1: 0 9,9,10,10; 2: 0 9,9,10,10; 3: 0 9,9,10,10; eigener 0 Meta 0 Umriss 2 Rect { left: 0, top: 0, right: 16, bottom: 8 }
+ExtSelectClipRgn 2: 2 1: 1 0,0,16,8; 2: 0 9,9,10,10; 3: 1 0,0,16,8; eigener 1 Meta 0 Umriss 2 Rect { left: 0, top: 0, right: 16, bottom: 8 } ohne Bereich 0
+ExtSelectClipRgn 1: 2 1: 1 2,1,12,7; 2: 0 9,9,10,10; 3: 1 2,1,12,7; eigener 1 Meta 0 Umriss 2 Rect { left: 2, top: 1, right: 12, bottom: 7 } ohne Bereich 0
+ExtSelectClipRgn 3: 3 1: 1 0,0,16,1 0,1,2,7 12,1,16,7 0,7,16,8; 2: 0 9,9,10,10; 3: 1 0,0,16,1 0,1,2,7 12,1,16,7 0,7,16,8; eigener 1 Meta 0 Umriss 3 Rect { left: 0, top: 0, right: 16, bottom: 8 } ohne Bereich 0
+ExtSelectClipRgn 4: 3 1: 1 0,0,16,1 0,1,2,7 12,1,16,7 0,7,16,8; 2: 0 9,9,10,10; 3: 1 0,0,16,1 0,1,2,7 12,1,16,7 0,7,16,8; eigener 1 Meta 0 Umriss 3 Rect { left: 0, top: 0, right: 16, bottom: 8 } ohne Bereich 0
+ExtSelectClipRgn 5: 2 1: 1 2,1,12,7; 2: 0 9,9,10,10; 3: 1 2,1,12,7; eigener 1 Meta 0 Umriss 2 Rect { left: 2, top: 1, right: 12, bottom: 7 } ohne Bereich 2
+ExtSelectClipRgn 6: 0 1: 0 9,9,10,10; 2: 0 9,9,10,10; 3: 0 9,9,10,10; eigener 0 Meta 0 Umriss 2 Rect { left: 0, top: 0, right: 16, bottom: 8 } ohne Bereich 0
+leer verschoben 2 1: 0 9,9,10,10; 2: 0 9,9,10,10; 3: 0 9,9,10,10; eigener 0 Meta 0 Umriss 2 Rect { left: 0, top: 0, right: 16, bottom: 8 }
+verschoben 2 1: 1 5,-1,15,5; 2: 0 9,9,10,10; 3: 1 5,-1,15,5; eigener 1 Meta 0 Umriss 2 Rect { left: 5, top: 0, right: 15, bottom: 5 }
+SetMetaRgn 2 1: 0 9,9,10,10; 2: 1 5,-1,15,5; 3: 1 5,-1,15,5; eigener 0 Meta 1 Umriss 2 Rect { left: 5, top: 0, right: 15, bottom: 5 }
+noch einmal 2 1: 0 9,9,10,10; 2: 1 5,-1,15,5; 3: 1 5,-1,15,5; eigener 0 Meta 1 Umriss 2 Rect { left: 5, top: 0, right: 15, bottom: 5 }
+beide 1: 1 2,1,12,7; 2: 1 5,-1,15,5; 3: 1 5,1,12,5; eigener 1 Meta 1 Umriss 2 Rect { left: 5, top: 1, right: 12, bottom: 5 }
+................|.....#######....|.....#######....|.....#######....|.....#######....|................|................|................
+ohne Ecke 3 1: 1 7,1,12,3 2,3,12,7; 2: 1 5,-1,15,5; 3: 1 7,1,12,3 5,3,12,5; eigener 1 Meta 1 Umriss 3 Rect { left: 5, top: 1, right: 12, bottom: 5 }
+SetMetaRgn 3 1: 0 9,9,10,10; 2: 1 7,1,12,3 5,3,12,5; 3: 1 7,1,12,3 5,3,12,5; eigener 0 Meta 1 Umriss 3 Rect { left: 5, top: 1, right: 12, bottom: 5 }
+Rechteck 3 1: 1 0,0,8,4; 2: 1 7,1,12,3 5,3,12,5; 3: 1 7,1,8,3 5,3,8,4; eigener 1 Meta 1 Umriss 3 Rect { left: 5, top: 1, right: 8, bottom: 4 }
+PaintRgn 1 ................|................|...##########...|...##########...|...##########...|...##########...|...##########...|...##########...
+InvertRgn 1 ................|................|...##########...|...##########...|...##########...|...##########...|...##########...|...##########...
+LineDDA 0,0 bis 5,2: 1 [(100, 0), (101, 0), (102, 1), (103, 1), (104, 2)]
+LineDDA 5,2 bis 0,0: 1 [(105, 2), (104, 2), (103, 1), (102, 1), (101, 0)]
+LineDDA 0,0 bis 2,5: 1 [(100, 0), (100, 1), (101, 2), (101, 3), (102, 4)]
+LineDDA 3,3 bis 3,3: 1 []
+LineDDA 0,0 bis -4,3: 1 [(100, 0), (99, 1), (98, 1), (97, 2)]
+LineDDA 1,1 bis 9,2: 1 [(101, 1), (102, 1), (103, 1), (104, 1), (105, 1), (106, 2), (107, 2), (108, 2)]
+LineDDA 0,0 bis 4,4: 1 [(100, 0), (101, 1), (102, 2), (103, 3)]
+LineDDA 0,0 bis 0,-3: 1 [(100, 0), (100, -1), (100, -2)]
+LineDDA 0,0 bis 7,-3: 1 [(100, 0), (101, 0), (102, -1), (103, -1), (104, -2), (105, -2), (106, -3)]
+Bild 5x2x1: braucht 4, gesetzt 4, geholt 4 [1, 8, 15, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 5, 2, 2, 65537]
+Bild 5x2x32: braucht 40, gesetzt 13, geholt 40 [1, 8, 15, 22, 29, 36, 43, 50, 57, 64, 71, 78, 85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 5, 2, 20, 2097153]
+Bild 3x2x4: braucht 4, gesetzt 4, geholt 4 [1, 8, 15, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 3, 2, 2, 262145]
+Bild 3x2x8: braucht 8, gesetzt 8, geholt 8 [1, 8, 15, 22, 29, 36, 43, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 3, 2, 4, 524289]
+Bild 3x2x16: braucht 12, gesetzt 12, geholt 12 [1, 8, 15, 22, 29, 36, 43, 50, 57, 64, 71, 78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 3, 2, 6, 1048577]
+Bild 3x2x24: braucht 20, gesetzt 13, geholt 20 [1, 8, 15, 22, 29, 36, 43, 50, 57, 64, 71, 78, 85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] true [0, 3, 2, 10, 1572865]
+indirekt 5x3 2 1 1: true [0, 5, 3, 2, 65537] Fehler 77
+indirekt 5x3 0 1 1: false [0, 0, 0, 0, 0] Fehler 87
+indirekt 5x3 20 1 32: true [0, 5, 3, 20, 2097153] Fehler 77
+indirekt 5x3 3 1 1: false [0, 0, 0, 0, 0] Fehler 87
+indirekt -5x3 2 1 1: false [0, 0, 0, 0, 0] Fehler 87
+indirekt 0x0 0 1 1: false [0, 0, 0, 0, 0] Fehler 87
+indirekt 5x3 2 2 1: false [0, 0, 0, 0, 0] Fehler 87
+indirekt 5x3 2 1 5: false [0, 0, 0, 0, 0] Fehler 87
+verwerfbar true Maße 1 [0, 0] 1 [0, 0] 1 [30, 40]
+Muster true falsch 0
+..##..##..##..##|r#b.r#b.r#b.r#b.|..##..##..##..##|r#b.r#b.r#b.r#b.|................|................|................|................
+Ursprung 1 [0, 0] 1 [0, 0] 1 [1, 1] 1 [-9, 13] 0 [-9, 13]
+#b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.|................|................|................|................
+Ecke 1 [0, 0]
+Maske 0 4 aacc0020: 1 ................|.r.b............|.r..#...........|................|.rgb#...........|................|................|................
+Maske 0 4 cc0020: 1 ................|.r#b#...........|.r###...........|.####...........|.rgb#...........|................|................|................
+Maske 1 3 aacc0020: 1 ................|..b.............|...#............|................|.gb#............|................|................|................
+Maske 0 4 33cc0020: 1 ................|.r?b............|.r??#...........|.???............|.rgb#...........|................|................|................
+ohne Maske 1 ................|.rgb#...........|.rgb#...........|.rgb#...........|.rgb#...........|................|................|................
+zu kleine Maske 0 ................|................|................|................|................|................|................|................
+bunte Maske 0 ................|................|................|................|................|................|................|................
+4 auf 4 ab 0: ab Some(0) [1, 2, 3, 4]
+4 auf 4 ab 4: ab Some(0) [5, 4, 3, 2]
+4 auf -4 ab 0: ab Some(1) [4, 3, 2, 1]
+4 auf -4 ab 4: ab Some(0) [1, 2, 3, 4]
+4 auf 6 ab 0: ab Some(0) [1, 2, 2, 3, 4, 4]
+4 auf 6 ab 4: ab Some(0) [5, 4, 4, 3, 2, 2]
+4 auf -6 ab 0: ab Some(1) [4, 3, 3, 2, 1, 1]
+4 auf -6 ab 4: ab Some(1) [2, 3, 3, 4, 5, 5]
+4 auf 10 ab 0: ab Some(0) [1, 1, 2, 2, 2, 3, 3, 4, 4, 4]
+4 auf 10 ab 4: ab Some(0) [5, 5, 4, 4, 4, 3, 3, 2, 2, 2]
+4 auf -10 ab 0: ab Some(1) [4, 4, 3, 3, 3, 2, 2, 1, 1, 1]
+4 auf -10 ab 4: ab Some(1) [2, 2, 3, 3, 3, 4, 4, 5, 5, 5]
+4 auf 3 ab 0: ab Some(0) [1, 2, 3]
+4 auf 3 ab 4: ab Some(0) [5, 3, 2]
+4 auf -3 ab 0: ab Some(1) [4, 2, 1]
+4 auf -3 ab 4: ab Some(1) [2, 3, 4]
+5 auf 3 ab 0: ab Some(0) [1, 3, 5]
+5 auf 3 ab 5: ab Some(0) [6, 4, 2]
+5 auf -3 ab 0: ab Some(1) [5, 3, 1]
+5 auf -3 ab 5: ab Some(1) [2, 4, 6]
+8 auf 3 ab 0: ab Some(0) [2, 5, 7]
+8 auf 3 ab 8: ab Some(0) [8, 5, 3]
+8 auf -3 ab 0: ab Some(1) [7, 4, 2]
+8 auf -3 ab 8: ab Some(1) [3, 6, 8]
+3 auf 4 ab 0: ab Some(0) [1, 2, 3, 3]
+3 auf 4 ab 3: ab Some(0) [4, 3, 3, 2]
+3 auf -4 ab 0: ab Some(1) [3, 2, 2, 1]
+3 auf -4 ab 3: ab Some(1) [2, 3, 4, 4]
+7 auf 2 ab 0: ab Some(0) [2, 6]
+7 auf 2 ab 7: ab Some(0) [7, 3]
+7 auf -2 ab 0: ab Some(1) [6, 2]
+7 auf -2 ab 7: ab Some(1) [3, 7]
+15 auf 5 ab 0: ab Some(0) [2, 5, 8, 11, 14]
+15 auf 5 ab 15: ab Some(0) [15, 12, 9, 6, 3]
+15 auf -5 ab 0: ab Some(1) [14, 11, 8, 5, 2]
+15 auf -5 ab 15: ab Some(1) [3, 6, 9, 12, 15]
+5 auf 15 ab 0: ab Some(0) [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5]
+5 auf 15 ab 5: ab Some(0) [6, 6, 6, 5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2]
+5 auf -15 ab 0: ab Some(1) [5, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+5 auf -15 ab 5: ab Some(1) [2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6]
+4 auf 2 ab 0: ab Some(0) [2, 4]
+4 auf 2 ab 4: ab Some(0) [4, 2]
+4 auf -2 ab 0: ab Some(1) [3, 1]
+4 auf -2 ab 4: ab Some(1) [3, 5]
+2 auf 4 ab 0: ab Some(0) [1, 1, 2, 2]
+2 auf 4 ab 2: ab Some(0) [3, 3, 2, 2]
+2 auf -4 ab 0: ab Some(1) [2, 2, 1, 1]
+2 auf -4 ab 2: ab Some(1) [2, 2, 3, 3]
+Schraffur 0: true true [2, 0] ################|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+    ohne Hintergrund ################|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+Schraffur 1: true true [2, 0] ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg
+    ohne Hintergrund ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg
+Schraffur 2: true true [2, 0] gg#ggggggg#ggggg|ggg#ggggggg#gggg|gggg#ggggggg#ggg|ggggg#ggggggg#gg|gggggg#ggggggg#g|ggggggg#ggggggg#|#ggggggg#ggggggg|g#ggggggg#gggggg
+    ohne Hintergrund gg#ggggggg#ggggg|ggg#ggggggg#gggg|gggg#ggggggg#ggg|ggggg#ggggggg#gg|gggggg#ggggggg#g|ggggggg#ggggggg#|#ggggggg#ggggggg|g#ggggggg#gggggg
+Schraffur 3: true true [2, 0] ggg#ggggggg#gggg|gg#ggggggg#ggggg|g#ggggggg#gggggg|#ggggggg#ggggggg|ggggggg#ggggggg#|gggggg#ggggggg#g|ggggg#ggggggg#gg|gggg#ggggggg#ggg
+    ohne Hintergrund ggg#ggggggg#gggg|gg#ggggggg#ggggg|g#ggggggg#gggggg|#ggggggg#ggggggg|ggggggg#ggggggg#|gggggg#ggggggg#g|ggggg#ggggggg#gg|gggg#ggggggg#ggg
+Schraffur 4: true true [2, 0] ################|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg
+    ohne Hintergrund ################|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg|ggg#ggggggg#gggg
+Schraffur 5: true true [2, 0] gg##gggggg##gggg|gg##gggggg##gggg|g#gg#gggg#gg#ggg|#gggg#gg#gggg#gg|gggggg##gggggg##|gggggg##gggggg##|#gggg#gg#gggg#gg|g#gg#gggg#gg#ggg
+    ohne Hintergrund gg##gggggg##gggg|gg##gggggg##gggg|g#gg#gggg#gg#ggg|#gggg#gg#gggg#gg|gggggg##gggggg##|gggggg##gggggg##|#gggg#gg#gggg#gg|g#gg#gggg#gg#ggg
+Schraffur 6: true true [0, 0] ################|################|################|################|################|################|################|################
+    ohne Hintergrund ################|################|################|################|################|################|################|################
+Schraffur 7: true true [0, 0] ################|################|################|################|################|################|################|################
+    ohne Hintergrund ################|################|################|################|################|################|################|################
+Schraffur 8: true true [0, 0] rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+    ohne Hintergrund rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+Schraffur 9: true true [0, 0] rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+    ohne Hintergrund rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+Schraffur 10: true true [0, 0] gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+    ohne Hintergrund gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+Schraffur 11: true true [0, 0] gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+    ohne Hintergrund gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg|gggggggggggggggg
+Schraffur 12: false false [0, 0] #b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.
+    ohne Hintergrund #b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.|#b.r#b.r#b.r#b.r|.##..##..##..##.
+Muster aus zwei Farben gggggggggggggggg|rgrgrgrgrgrgrgrg|rrggrrggrrggrrgg|rrrrrrrrrrrrrrrr|gggggggggggggggg|rgrgrgrgrgrgrgrg|rrggrrggrrggrrgg|rrrrrrrrrrrrrrrr
+passend zum leeren Speicher-DC [0, 16, 8, 2, 65537]
+in zwei Farben 1 rrrrrrrrrrrrrrrr|rrrgrrrrrrrrrrrr|rrrgrrrrrrrrrrrr|rrrgrrrrrrrrrrrr|rrrgrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+noch einmal, mit und rrrrrrrrrrrrrrrr|rgrrrrrrrrrrrrrr|rgrrrrrrrrrrrrrr|rgrrrrrrrrrrrrrr|rgrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr|rrrrrrrrrrrrrrrr
+Farbe ff Farbe 12345678 Farbe 20000ff 
+schräg [[2, 1], [6, 1], [2, 5]] 1 ................|..rgb#..........|..rgb#..........|..rgb#..........|..rgb#..........|................|................|................ mit Maske 1 ................|..r.b...........|..r..#..........|................|..rgb#..........|................|................|................
+schräg [[6, 1], [6, 5], [2, 1]] 1 ................|..rrrr..........|..gggg..........|..bbbb..........|..####..........|................|................|................ mit Maske 1 ................|..r.rr..........|..g.............|..b..b..........|..#.#...........|................|................|................
+schräg [[1, 1], [9, 1], [5, 5]] 1 ................|.rrggbb##.......|..rrggbb##......|...rrggbb##.....|....rrggbb##....|................|................|................ mit Maske 1 ................|.rr..bb.........|..rr....##......|................|....rrggbb##....|................|................|................
+Ausmalen 0,0 0 0: 1 Fehler 77 gggggggggggggggg|gggggggggggggggg|ggg#######gggggg|ggg#.....#gggggg|ggg#.....#gggggg|ggg#.....#gggggg|ggg#######gggggg|gggggggggggggggg
+Ausmalen 5,3 0 0: 1 Fehler 77 ................|................|...#######......|...#ggggg#......|...#ggggg#......|...#ggggg#......|...#######......|................
+Ausmalen 5,3 ffffff 1: 1 Fehler 77 ................|................|...#######......|...#ggggg#......|...#ggggg#......|...#ggggg#......|...#######......|................
+Ausmalen 3,3 0 1: 1 Fehler 77 ................|................|...ggggggg......|...g.....g......|...g.....g......|...g.....g......|...ggggggg......|................
+Ausmalen 4,4 0 0: 1 Fehler 77 ................|................|...#######......|...#ggggg#......|...#ggggg#......|...#ggggg#......|...#######......|................
+Ausmalen 50,3 0 0: 0 Fehler 77 ................|................|...#######......|...#.....#......|...#.....#......|...#.....#......|...#######......|................
+Ausmalen 5,3 0 1: 0 Fehler 77 ................|................|...#######......|...#.....#......|...#.....#......|...#.....#......|...#######......|................
+Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+SetBoundsRect false 0: 9, Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+SetBoundsRect false 4: 9, Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+SetBoundsRect true 2: 5, Umriss 3 Rect { left: 0, top: 0, right: 10, bottom: 5 }
+SetBoundsRect true 6: 7, Umriss 3 Rect { left: 0, top: 0, right: 10, bottom: 5 }
+SetBoundsRect false 0: 7, Umriss 3 Rect { left: 0, top: 0, right: 10, bottom: 5 }
+SetBoundsRect false 1: 7, Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+SetBoundsRect false 8: 5, Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+SetBoundsRect false 4: 9, Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+Umriss 3 Rect { left: 3, top: 3, right: 5, bottom: 5 }
+Umriss 3 Rect { left: 3, top: 3, right: 10, bottom: 7 }
+Umriss 3 Rect { left: 3, top: 3, right: 16, bottom: 8 }
+Umriss 1 Rect { left: 0, top: 0, right: 0, bottom: 0 }
+Umriss 3 Rect { left: 1, top: 1, right: 2, bottom: 2 }
+SetBoundsRect aus 7
+Abstand 0, 3: vorher 0 [15, 9, 0], -1: vorher 3 [-5, -3, 0], 0: vorher -1 [0, 0, 0], 10 auf 2: 1 [10, 0, 0], 11 auf 2: 1 [11, 0, 0], 7 auf 5: 1 [3, 0, 0], -3 auf 1: 1 [-6, 0, 0], 5 auf 0: 1 [0, 0, 0], 0 auf 0: 1 [0, 0, 0]
+falscher DC 80000000 80000000 0 0
+Strecken 1, 3: 1 3, 4: 3 4, 9: 4 9, 0: 9 0, 1: 0 1
+Mapper 0 1
+Arten [7, 8, 2, 10, 5, 1, 6]

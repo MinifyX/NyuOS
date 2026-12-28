@@ -1,0 +1,894 @@
+sauber "http://Host/a/../b/./c d?x y#z w" 0: 0 25 http://host/b/c d?x y#z w
+sauber "http://Host/a/../b/./c d?x y#z w" 20000000: 0 27 http://host/b/c%20d?x y#z w
+sauber "http://Host/a/../b/./c d?x y#z w" 10000000: 0 25 http://host/b/c d?x y#z w
+sauber "http://Host/a/../b/./c d?x y#z w" 8000000: 0 32 http://host/a/../b/./c d?x y#z w
+sauber "http://Host/a/../b/./c d?x y#z w" 4000000: 0 31 http://host/b/c%20d?x%20y#z%20w
+sauber "http://Host/a/../b/./c d?x y#z w" 20001000: 0 27 http://host/b/c%20d?x y#z w
+umschreiben "http://Host/a/../b/./c d?x y#z w": 0 34 http://Host/a/../b/./c%20d?x y#z w
+sauber "http://h" 0: 0 9 http://h/
+sauber "http://h" 20000000: 0 9 http://h/
+sauber "http://h" 10000000: 0 9 http://h/
+sauber "http://h" 8000000: 0 9 http://h/
+sauber "http://h" 4000000: 0 9 http://h/
+sauber "http://h" 20001000: 0 9 http://h/
+umschreiben "http://h": 0 9 http://h/
+sauber "a/../b c" 0: 0 3 b c
+sauber "a/../b c" 20000000: 0 5 b%20c
+sauber "a/../b c" 10000000: 0 3 b c
+sauber "a/../b c" 8000000: 0 8 a/../b c
+sauber "a/../b c" 4000000: 0 5 b%20c
+sauber "a/../b c" 20001000: 0 5 b%20c
+umschreiben "a/../b c": 0 10 a/../b%20c
+sauber "file:///C:/a/../b c%20d?x y#z" 0: 0 24 file:///C:/b c%20d?x y#z
+sauber "file:///C:/a/../b c%20d?x y#z" 20000000: 0 30 file:///C:/b%20c%20d?x%20y%23z
+sauber "file:///C:/a/../b c%20d?x y#z" 10000000: 0 22 file:///C:/b c d?x y#z
+sauber "file:///C:/a/../b c%20d?x y#z" 8000000: 0 29 file:///C:/a/../b c%20d?x y#z
+sauber "file:///C:/a/../b c%20d?x y#z" 4000000: 0 28 file:///C:/b%20c%20d?x%20y#z
+sauber "file:///C:/a/../b c%20d?x y#z" 20001000: 0 32 file:///C:/b%20c%2520d?x%20y%23z
+umschreiben "file:///C:/a/../b c%20d?x y#z": 0 31 file:///C:/a/../b%20c%20d?x y#z
+sauber "C:\\a\\..\\b c" 0: 0 16 file:///C:/b%20c
+sauber "C:\\a\\..\\b c" 20000000: 0 16 file:///C:/b%20c
+sauber "C:\\a\\..\\b c" 10000000: 0 14 file:///C:/b c
+sauber "C:\\a\\..\\b c" 8000000: 0 21 file:///C:/a/../b%20c
+sauber "C:\\a\\..\\b c" 4000000: 0 16 file:///C:/b%20c
+sauber "C:\\a\\..\\b c" 20001000: 0 16 file:///C:/b%20c
+umschreiben "C:\\a\\..\\b c": 0 19 C:%5Ca%5C..%5Cb%20c
+sauber "\\\\s\\t\\..\\x y" 0: 0 14 file://s/x%20y
+sauber "\\\\s\\t\\..\\x y" 20000000: 0 14 file://s/x%20y
+sauber "\\\\s\\t\\..\\x y" 10000000: 0 12 file://s/x y
+sauber "\\\\s\\t\\..\\x y" 8000000: 0 19 file://s/t/../x%20y
+sauber "\\\\s\\t\\..\\x y" 4000000: 0 14 file://s/x%20y
+sauber "\\\\s\\t\\..\\x y" 20001000: 0 14 file://s/x%20y
+umschreiben "\\\\s\\t\\..\\x y": 0 22 /%5Cs%5Ct%5C..%5Cx%20y
+sauber "mailto:A b" 0: 0 10 mailto:A b
+sauber "mailto:A b" 20000000: 0 12 mailto:A%20b
+sauber "mailto:A b" 10000000: 0 10 mailto:A b
+sauber "mailto:A b" 8000000: 0 10 mailto:A b
+sauber "mailto:A b" 4000000: 0 10 mailto:A b
+sauber "mailto:A b" 20001000: 0 12 mailto:A%20b
+umschreiben "mailto:A b": 0 12 mailto:A%20b
+sauber "HTTP://H:80/%41" 0: 0 12 http://h/%41
+sauber "HTTP://H:80/%41" 20000000: 0 12 http://h/%41
+sauber "HTTP://H:80/%41" 10000000: 0 10 http://h/A
+sauber "HTTP://H:80/%41" 8000000: 0 12 http://h/%41
+sauber "HTTP://H:80/%41" 4000000: 0 12 http://h/%41
+sauber "HTTP://H:80/%41" 20001000: 0 14 http://h/%2541
+umschreiben "HTTP://H:80/%41": 0 15 http://H:80/%41
+sauber "http://h/a?b#c?d" 0: 0 16 http://h/a?b#c?d
+sauber "http://h/a?b#c?d" 20000000: 0 16 http://h/a?b#c?d
+sauber "http://h/a?b#c?d" 10000000: 0 16 http://h/a?b#c?d
+sauber "http://h/a?b#c?d" 8000000: 0 16 http://h/a?b#c?d
+sauber "http://h/a?b#c?d" 4000000: 0 16 http://h/a?b#c?d
+sauber "http://h/a?b#c?d" 20001000: 0 16 http://h/a?b#c?d
+umschreiben "http://h/a?b#c?d": 0 16 http://h/a?b#c?d
+sauber ".." 0: 0 3 ../
+sauber ".." 20000000: 0 3 ../
+sauber ".." 10000000: 0 3 ../
+sauber ".." 8000000: 0 3 ../
+sauber ".." 4000000: 0 3 ../
+sauber ".." 20001000: 0 3 ../
+umschreiben "..": 0 3 ../
+sauber "abc:X/../y z" 0: 0 12 abc:X/../y z
+sauber "abc:X/../y z" 20000000: 0 18 abc:X%2F..%2Fy%20z
+sauber "abc:X/../y z" 10000000: 0 12 abc:X/../y z
+sauber "abc:X/../y z" 8000000: 0 12 abc:X/../y z
+sauber "abc:X/../y z" 4000000: 0 14 abc:X/../y%20z
+sauber "abc:X/../y z" 20001000: 0 18 abc:X%2F..%2Fy%20z
+umschreiben "abc:X/../y z": 0 18 abc:X%2F..%2Fy%20z
+sauber "  http://h/x  " 0: 0 10 http://h/x
+sauber "  http://h/x  " 20000000: 0 10 http://h/x
+sauber "  http://h/x  " 10000000: 0 10 http://h/x
+sauber "  http://h/x  " 8000000: 0 10 http://h/x
+sauber "  http://h/x  " 4000000: 0 10 http://h/x
+sauber "  http://h/x  " 20001000: 0 10 http://h/x
+umschreiben "  http://h/x  ": 0 22 %20%20http://h/x%20%20
+sauber "file://C:/x" 0: 0 12 file:///C:/x
+sauber "file://C:/x" 20000000: 0 12 file:///C:/x
+sauber "file://C:/x" 10000000: 0 12 file:///C:/x
+sauber "file://C:/x" 8000000: 0 12 file:///C:/x
+sauber "file://C:/x" 4000000: 0 12 file:///C:/x
+sauber "file://C:/x" 20001000: 0 12 file:///C:/x
+umschreiben "file://C:/x": 0 12 file:///C:/x
+sauber "file:/C:/x" 0: 0 12 file:///C:/x
+sauber "file:/C:/x" 20000000: 0 12 file:///C:/x
+sauber "file:/C:/x" 10000000: 0 12 file:///C:/x
+sauber "file:/C:/x" 8000000: 0 12 file:///C:/x
+sauber "file:/C:/x" 4000000: 0 12 file:///C:/x
+sauber "file:/C:/x" 20001000: 0 12 file:///C:/x
+umschreiben "file:/C:/x": 0 12 file:///C:/x
+sauber "javascript:a b/c" 0: 0 16 javascript:a b/c
+sauber "javascript:a b/c" 20000000: 0 18 javascript:a%20b/c
+sauber "javascript:a b/c" 10000000: 0 16 javascript:a b/c
+sauber "javascript:a b/c" 8000000: 0 16 javascript:a b/c
+sauber "javascript:a b/c" 4000000: 0 16 javascript:a b/c
+sauber "javascript:a b/c" 20001000: 0 18 javascript:a%20b/c
+umschreiben "javascript:a b/c": 0 20 javascript:a%20b%2Fc
+sauber "abc://H/a/../b c" 0: 0 11 abc://H/b c
+sauber "abc://H/a/../b c" 20000000: 0 13 abc://H/b%20c
+sauber "abc://H/a/../b c" 10000000: 0 11 abc://H/b c
+sauber "abc://H/a/../b c" 8000000: 0 16 abc://H/a/../b c
+sauber "abc://H/a/../b c" 4000000: 0 13 abc://H/b%20c
+sauber "abc://H/a/../b c" 20001000: 0 13 abc://H/b%20c
+umschreiben "abc://H/a/../b c": 0 18 abc://H/a/../b%20c
+sauber "about:a b" 0: 0 9 about:a b
+sauber "about:a b" 20000000: 0 11 about:a%20b
+sauber "about:a b" 10000000: 0 9 about:a b
+sauber "about:a b" 8000000: 0 9 about:a b
+sauber "about:a b" 4000000: 0 9 about:a b
+sauber "about:a b" 20001000: 0 11 about:a%20b
+umschreiben "about:a b": 0 11 about:a%20b
+sauber "news:a b" 0: 0 8 news:a b
+sauber "news:a b" 20000000: 0 10 news:a%20b
+sauber "news:a b" 10000000: 0 8 news:a b
+sauber "news:a b" 8000000: 0 8 news:a b
+sauber "news:a b" 4000000: 0 10 news:a%20b
+sauber "news:a b" 20001000: 0 10 news:a%20b
+umschreiben "news:a b": 0 10 news:a%20b
+sauber "http:x" 0: 0 6 http:x
+sauber "http:x" 20000000: 0 6 http:x
+sauber "http:x" 10000000: 0 6 http:x
+sauber "http:x" 8000000: 0 6 http:x
+sauber "http:x" 4000000: 0 6 http:x
+sauber "http:x" 20001000: 0 6 http:x
+umschreiben "http:x": 0 6 http:x
+sauber "/a/../b" 0: 0 2 /b
+sauber "/a/../b" 20000000: 0 2 /b
+sauber "/a/../b" 10000000: 0 2 /b
+sauber "/a/../b" 8000000: 0 7 /a/../b
+sauber "/a/../b" 4000000: 0 2 /b
+sauber "/a/../b" 20001000: 0 2 /b
+umschreiben "/a/../b": 0 7 /a/../b
+sauber "file://srv/a b" 0: 0 14 file://srv/a b
+sauber "file://srv/a b" 20000000: 0 16 file://srv/a%20b
+sauber "file://srv/a b" 10000000: 0 14 file://srv/a b
+sauber "file://srv/a b" 8000000: 0 14 file://srv/a b
+sauber "file://srv/a b" 4000000: 0 16 file://srv/a%20b
+sauber "file://srv/a b" 20001000: 0 16 file://srv/a%20b
+umschreiben "file://srv/a b": 0 16 file://srv/a%20b
+sauber "ftp://h/a;b" 0: 0 11 ftp://h/a;b
+sauber "ftp://h/a;b" 20000000: 0 11 ftp://h/a;b
+sauber "ftp://h/a;b" 10000000: 0 11 ftp://h/a;b
+sauber "ftp://h/a;b" 8000000: 0 11 ftp://h/a;b
+sauber "ftp://h/a;b" 4000000: 0 11 ftp://h/a;b
+sauber "ftp://h/a;b" 20001000: 0 11 ftp://h/a;b
+umschreiben "ftp://h/a;b": 0 11 ftp://h/a;b
+sauber "http://h/a/../../b" 0: 0 10 http://h/b
+sauber "http://h/a/../../b" 20000000: 0 10 http://h/b
+sauber "http://h/a/../../b" 10000000: 0 10 http://h/b
+sauber "http://h/a/../../b" 8000000: 0 18 http://h/a/../../b
+sauber "http://h/a/../../b" 4000000: 0 10 http://h/b
+sauber "http://h/a/../../b" 20001000: 0 10 http://h/b
+umschreiben "http://h/a/../../b": 0 18 http://h/a/../../b
+sauber "https://u:p@H:443" 0: 0 14 https://u:p@h/
+sauber "https://u:p@H:443" 20000000: 0 14 https://u:p@h/
+sauber "https://u:p@H:443" 10000000: 0 14 https://u:p@h/
+sauber "https://u:p@H:443" 8000000: 0 14 https://u:p@h/
+sauber "https://u:p@H:443" 4000000: 0 14 https://u:p@h/
+sauber "https://u:p@H:443" 20001000: 0 14 https://u:p@h/
+umschreiben "https://u:p@H:443": 0 18 https://u:p@H:443/
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 0: 0 30 http://h/a&b[c]/d?e&f[g]\h#i&j
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 20000000: 0 36 http://h/a%26b%5Bc%5D/d?e&f[g]\h#i&j
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 10000000: 0 30 http://h/a&b[c]/d?e&f[g]\h#i&j
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 8000000: 0 30 http://h/a&b[c]/d?e&f[g]\h#i&j
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 4000000: 0 30 http://h/a&b[c]/d?e&f[g]\h#i&j
+sauber "http://h/a&b[c]\\d?e&f[g]\\h#i&j" 20001000: 0 36 http://h/a%26b%5Bc%5D/d?e&f[g]\h#i&j
+umschreiben "http://h/a&b[c]\\d?e&f[g]\\h#i&j": 0 36 http://h/a%26b%5Bc%5D/d?e&f[g]\h#i&j
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 0: 0 29 file:///C:/a&b[c]/d#e f?g h#i
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 20000000: 0 43 file:///C:/a%26b%5Bc%5D/d%23e%20f?g%20h%23i
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 10000000: 0 29 file:///C:/a&b[c]/d#e f?g h#i
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 8000000: 0 29 file:///C:/a&b[c]/d#e f?g h#i
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 4000000: 0 33 file:///C:/a&b[c]/d#e%20f?g%20h#i
+sauber "file:///C:/a&b[c]\\d#e f?g h#i" 20001000: 0 43 file:///C:/a%26b%5Bc%5D/d%23e%20f?g%20h%23i
+umschreiben "file:///C:/a&b[c]\\d#e f?g h#i": 0 39 file:///C:/a%26b%5Bc%5D/d%23e%20f?g h#i
+sauber "C:\\a&b#c[d" 0: 0 24 file:///C:/a%26b%23c%5Bd
+sauber "C:\\a&b#c[d" 20000000: 0 24 file:///C:/a%26b%23c%5Bd
+sauber "C:\\a&b#c[d" 10000000: 0 18 file:///C:/a&b#c[d
+sauber "C:\\a&b#c[d" 8000000: 0 24 file:///C:/a%26b%23c%5Bd
+sauber "C:\\a&b#c[d" 4000000: 0 24 file:///C:/a%26b%23c%5Bd
+sauber "C:\\a&b#c[d" 20001000: 0 24 file:///C:/a%26b%23c%5Bd
+umschreiben "C:\\a&b#c[d": 0 14 C:%5Ca%26b#c[d
+sauber "/a/../../b" 0: 0 5 /../b
+sauber "/a/../../b" 20000000: 0 5 /../b
+sauber "/a/../../b" 10000000: 0 5 /../b
+sauber "/a/../../b" 8000000: 0 10 /a/../../b
+sauber "/a/../../b" 4000000: 0 5 /../b
+sauber "/a/../../b" 20001000: 0 5 /../b
+umschreiben "/a/../../b": 0 10 /a/../../b
+sauber "a&b[c" 0: 0 5 a&b[c
+sauber "a&b[c" 20000000: 0 9 a%26b%5Bc
+sauber "a&b[c" 10000000: 0 5 a&b[c
+sauber "a&b[c" 8000000: 0 5 a&b[c
+sauber "a&b[c" 4000000: 0 5 a&b[c
+sauber "a&b[c" 20001000: 0 9 a%26b%5Bc
+umschreiben "a&b[c": 0 9 a%26b%5Bc
+sauber "abc://h/a/../../b\\c&d" 0: 0 16 abc://h/../b\c&d
+sauber "abc://h/a/../../b\\c&d" 20000000: 0 20 abc://h/../b%5Cc%26d
+sauber "abc://h/a/../../b\\c&d" 10000000: 0 16 abc://h/../b\c&d
+sauber "abc://h/a/../../b\\c&d" 8000000: 0 21 abc://h/a/../../b\c&d
+sauber "abc://h/a/../../b\\c&d" 4000000: 0 16 abc://h/../b\c&d
+sauber "abc://h/a/../../b\\c&d" 20001000: 0 20 abc://h/../b%5Cc%26d
+umschreiben "abc://h/a/../../b\\c&d": 0 25 abc://h/a/../../b%5Cc%26d
+sauber "file:///C:/../../x" 0: 0 18 file:///C:/../../x
+sauber "file:///C:/../../x" 20000000: 0 18 file:///C:/../../x
+sauber "file:///C:/../../x" 10000000: 0 18 file:///C:/../../x
+sauber "file:///C:/../../x" 8000000: 0 18 file:///C:/../../x
+sauber "file:///C:/../../x" 4000000: 0 18 file:///C:/../../x
+sauber "file:///C:/../../x" 20001000: 0 18 file:///C:/../../x
+umschreiben "file:///C:/../../x": 0 18 file:///C:/../../x
+sauber "mailto:a&b?c d" 0: 0 14 mailto:a&b?c d
+sauber "mailto:a&b?c d" 20000000: 0 20 mailto:a%26b%3Fc%20d
+sauber "mailto:a&b?c d" 10000000: 0 14 mailto:a&b?c d
+sauber "mailto:a&b?c d" 8000000: 0 14 mailto:a&b?c d
+sauber "mailto:a&b?c d" 4000000: 0 14 mailto:a&b?c d
+sauber "mailto:a&b?c d" 20001000: 0 20 mailto:a%26b%3Fc%20d
+umschreiben "mailto:a&b?c d": 0 20 mailto:a%26b%3Fc%20d
+sauber "javascript:a/b?c d" 0: 0 18 javascript:a/b?c d
+sauber "javascript:a/b?c d" 20000000: 0 22 javascript:a/b%3Fc%20d
+sauber "javascript:a/b?c d" 10000000: 0 18 javascript:a/b?c d
+sauber "javascript:a/b?c d" 8000000: 0 18 javascript:a/b?c d
+sauber "javascript:a/b?c d" 4000000: 0 18 javascript:a/b?c d
+sauber "javascript:a/b?c d" 20001000: 0 22 javascript:a/b%3Fc%20d
+umschreiben "javascript:a/b?c d": 0 24 javascript:a%2Fb%3Fc%20d
+Zeichen "" 0: 0 67 %20!%22$%%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "" 1000: 0 69 %20!%22$%25%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "" 2000: 0 69 %20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "" 3000: 0 71 %20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "" 40000: 0 78 %20!%22$%%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "" 4000000: 0 37 %20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen "http://h/" 0: 0 74 http://h/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "http://h/" 1000: 0 76 http://h/%20!%22$%25%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "http://h/" 2000: 0 84 http:%2F%2Fh%2F%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "http://h/" 3000: 0 86 http:%2F%2Fh%2F%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "http://h/" 40000: 0 85 http://h/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "http://h/" 4000000: 0 46 http://h/%20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen "mailto:" 0: 0 76 mailto:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "mailto:" 1000: 0 78 mailto:%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "mailto:" 2000: 0 76 mailto:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "mailto:" 3000: 0 78 mailto:%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "mailto:" 40000: 0 87 mailto:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "mailto:" 4000000: 0 44 mailto:%20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen "abc:" 0: 0 73 abc:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc:" 1000: 0 75 abc:%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc:" 2000: 0 73 abc:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc:" 3000: 0 75 abc:%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc:" 40000: 0 84 abc:%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "abc:" 4000000: 0 41 abc:%20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen "abc://h/" 0: 0 75 abc://h/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc://h/" 1000: 0 77 abc://h/%20!%22$%25%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc://h/" 2000: 0 83 abc:%2F%2Fh%2F%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc://h/" 3000: 0 85 abc:%2F%2Fh%2F%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "abc://h/" 40000: 0 86 abc://h/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "abc://h/" 4000000: 0 45 abc://h/%20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen "file:///C:/" 0: 0 76 file:///C:/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "file:///C:/" 1000: 0 78 file:///C:/%20!%22$%25%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "file:///C:/" 2000: 0 88 file:%2F%2F%2FC:%2F%20!%22$%%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "file:///C:/" 3000: 0 90 file:%2F%2F%2FC:%2F%20!%22$%25%26'()*+,-.%2F:;%3C=%3E@%5B%5C%5D%5E_%60%7B%7C%7D~%01%7F%E4{20ac}
+Zeichen "file:///C:/" 40000: 0 87 file:///C:/%20!%22$%%26'()*+,-./:;%3C=%3E@%5B/%5D%5E_%60%7B%7C%7D~%01%7F%C3%A4%E2%82%AC
+Zeichen "file:///C:/" 4000000: 0 48 file:///C:/%20!"$%&'()*+,-./:;<=>@[\]^_`{|}~{1}{7f}{e4}{20ac}
+Zeichen im Pfad: 0 63 file:///C:/x%20!%23$%25%26'()+,-.;=@%5B%5D%5E_%60%7B%7D~%7F%E4{20ac}
+klein 80004003 10 A 0 14 "http://h/a%20b"
+zurück "a%20b%zz%41?x%20y" 0: 0 11 a b%zzA?x y
+  am Platz 0 a b%zzA?x y
+zurück "a%20b?x%20y" 2000000: 0 9 a b?x%20y
+  am Platz 0 a b?x%20y
+zurück "%C3%A4%e4" 0: 0 3 {c3}{a4}{e4}
+  am Platz 0 {c3}{a4}{e4}
+zurück "%C3%A4" 40000: 0 1 {e4}
+  am Platz 0 {e4}
+zurück "%" 0: 0 1 %
+  am Platz 0 %
+zurück "%4" 0: 0 2 %4
+  am Platz 0 %4
+zusammen http://h/a/b?c + d: 0 12 http://h/a/d
+zusammen http://h/a/b + /d?e#f: 0 14 http://h/d?e#f
+zusammen http://h/a/b + ../../../c d: 0 14 http://h/c%20d
+zusammen http://h/a/b + ?q: 0 14 http://h/a/b?q
+zusammen http://h/a/b?x#y + #q: 0 16 http://h/a/b?x#q
+zusammen http://h/a + : 0 9 http://h/
+zusammen file:///C:/a/b + c d: 0 18 file:///C:/a/c%20d
+zusammen C:\a\b + c: 0 14 file:///C:/a/c
+zusammen a/b + c: 0 1 c
+zusammen http://h/a/b + http:c: 0 12 http://h/a/c
+zusammen http://h/a/b + ..\x: 0 10 http://h/x
+zusammen mailto:a + b: 0 9 mailto:ab
+zusammen http://h/a/b + C:\x: 0 12 file:///C:/x
+zusammen file:///C:/a/b + /x: 0 12 file:///C:/x
+zusammen file:///C:/a/b + ../../../x: 0 12 file:///C:/x
+zusammen abc://h/a/b + ../c: 0 9 abc://h/c
+zusammen http://h/a/b + \\s\t: 0 10 file://s/t
+zusammen http://h/a/b + mailto:x: 0 8 mailto:x
+zusammen http://h/a/b + //x/y: 0 10 http://x/y
+zusammen http://h/a/b?c + .: 0 11 http://h/a/
+zusammen javascript:a + b: 0 13 javascript:ab
+zusammen file://s/t/u + v: 0 12 file://s/t/v
+zusammen file://s/t/u + /x: 0 10 file://s/x
+zusammen file://s/t/u + ../../../x: 0 10 file://s/x
+zusammen file:///C:/a/b + ..: 0 11 file:///C:/
+zusammen http://h/a/b + ../../../../x/../y: 0 10 http://h/y
+ist "http://h/a?b#c": true [true, false, false, false, false, false, true] Ort 12 zerlegt 0 4 5 9 2
+ist "http:": true [true, false, false, false, false, true, false] Ort -1 zerlegt 0 4 5 0 2
+ist "C:\\x": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist "abc": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist "abc:d": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 3 4 1 0
+ist "file:///C:/a/": true [true, false, false, true, false, true, false] Ort -1 zerlegt 0 4 8 5 9
+ist "mailto:x": true [true, true, false, false, false, false, false] Ort -1 zerlegt 0 6 7 1 4
+ist "\\\\s\\t": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist ":x": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist "a b:c": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist "1a:b": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 2 3 1 0
+ist "": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+ist "javascript:x": true [true, true, true, false, false, false, false] Ort -1 zerlegt 0 10 11 1 15
+ist "news:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 4 5 1 5
+ist "about:x": true [true, true, true, false, false, false, false] Ort -1 zerlegt 0 5 6 1 17
+ist "vbscript:x": true [true, true, true, false, false, false, false] Ort -1 zerlegt 0 8 9 1 16
+ist "shell:x": true [true, true, false, false, false, false, false] Ort -1 zerlegt 0 5 6 1 12
+ist "res://a/b": true [true, false, true, false, false, false, false] Ort -1 zerlegt 0 3 4 5 18
+ist "http://h": true [true, false, false, false, false, true, false] Ort -1 zerlegt 0 4 5 3 2
+ist "http://h/d/": true [true, false, false, false, false, true, false] Ort -1 zerlegt 0 4 5 6 2
+ist "http://h/d/?x": true [true, false, false, false, false, true, true] Ort -1 zerlegt 0 4 5 8 2
+ist "file:///C:/a#b": true [true, false, false, true, false, false, false] Ort -1 zerlegt 0 4 8 6 9
+ist "mailto:x#y": true [true, true, false, false, false, false, false] Ort -1 zerlegt 0 6 7 3 4
+ist "abc://h#y": true [true, false, false, false, false, true, false] Ort 7 zerlegt 0 3 4 5 0
+ist "snews:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 5 6 1 13
+ist "nntp:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 4 5 1 6
+ist "telnet:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 6 7 1 7
+ist "ms-x:y": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 4 5 1 0
+ist "local:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 5 6 1 14
+ist "gopher:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 6 7 1 3
+ist "wais:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 4 5 1 8
+ist "mk:x": true [true, false, true, false, false, false, false] Ort -1 zerlegt 0 2 3 1 10
+ist "https:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 5 6 1 11
+ist "search:x": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 6 7 1 25
+ist "x+y:z": true [true, false, false, false, false, false, false] Ort -1 zerlegt 0 3 4 1 0
+ist "x_y:z": false [false, false, false, false, false, false, false] Ort -1 zerlegt 80041001
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 0 0: 80070057 300 
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 0 1: 80070057 300 
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 1 0: 0 5 https
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 1 1: 0 5 https
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 2 0: 0 9 h.example
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 2 1: 0 15 https:h.example
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 3 0: 0 1 u
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 3 1: 0 7 https:u
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 4 0: 0 1 p
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 4 1: 0 7 https:p
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 5 0: 0 2 81
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 5 1: 0 8 https:81
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 6 0: 0 3 c=d
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 6 1: 0 3 c=d
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 7 0: 8000ffff 300 
+Teil "HTTPS://u:p@h.example:81/a/b?c=d#e" 7 1: 8000ffff 300 
+Teil "http://h/" 0 0: 80070057 300 
+Teil "http://h/" 0 1: 80070057 300 
+Teil "http://h/" 1 0: 0 4 http
+Teil "http://h/" 1 1: 0 4 http
+Teil "http://h/" 2 0: 0 1 h
+Teil "http://h/" 2 1: 0 6 http:h
+Teil "http://h/" 3 0: 80070057 300 
+Teil "http://h/" 3 1: 80070057 300 
+Teil "http://h/" 4 0: 80070057 300 
+Teil "http://h/" 4 1: 80070057 300 
+Teil "http://h/" 5 0: 80070057 300 
+Teil "http://h/" 5 1: 80070057 300 
+Teil "http://h/" 6 0: 0 0 
+Teil "http://h/" 6 1: 0 0 
+Teil "http://h/" 7 0: 8000ffff 300 
+Teil "http://h/" 7 1: 8000ffff 300 
+Teil "file:///C:/x" 0 0: 80070057 300 
+Teil "file:///C:/x" 0 1: 80070057 300 
+Teil "file:///C:/x" 1 0: 0 4 file
+Teil "file:///C:/x" 1 1: 0 4 file
+Teil "file:///C:/x" 2 0: 0 0 
+Teil "file:///C:/x" 2 1: 0 0 
+Teil "file:///C:/x" 3 0: 80004005 300 
+Teil "file:///C:/x" 3 1: 80004005 300 
+Teil "file:///C:/x" 4 0: 80004005 300 
+Teil "file:///C:/x" 4 1: 80004005 300 
+Teil "file:///C:/x" 5 0: 80004005 300 
+Teil "file:///C:/x" 5 1: 80004005 300 
+Teil "file:///C:/x" 6 0: 0 0 
+Teil "file:///C:/x" 6 1: 0 0 
+Teil "file:///C:/x" 7 0: 8000ffff 300 
+Teil "file:///C:/x" 7 1: 8000ffff 300 
+Teil "mailto:a@b" 0 0: 80070057 300 
+Teil "mailto:a@b" 0 1: 80070057 300 
+Teil "mailto:a@b" 1 0: 0 6 mailto
+Teil "mailto:a@b" 1 1: 0 6 mailto
+Teil "mailto:a@b" 2 0: 80004005 300 
+Teil "mailto:a@b" 2 1: 80004005 300 
+Teil "mailto:a@b" 3 0: 80004005 300 
+Teil "mailto:a@b" 3 1: 80004005 300 
+Teil "mailto:a@b" 4 0: 80004005 300 
+Teil "mailto:a@b" 4 1: 80004005 300 
+Teil "mailto:a@b" 5 0: 80004005 300 
+Teil "mailto:a@b" 5 1: 80004005 300 
+Teil "mailto:a@b" 6 0: 0 0 
+Teil "mailto:a@b" 6 1: 0 0 
+Teil "mailto:a@b" 7 0: 8000ffff 300 
+Teil "mailto:a@b" 7 1: 8000ffff 300 
+Teil "abc" 0 0: 80070057 300 
+Teil "abc" 0 1: 80070057 300 
+Teil "abc" 1 0: 0 0 
+Teil "abc" 1 1: 0 0 
+Teil "abc" 2 0: 80004005 300 
+Teil "abc" 2 1: 80004005 300 
+Teil "abc" 3 0: 80004005 300 
+Teil "abc" 3 1: 80004005 300 
+Teil "abc" 4 0: 80004005 300 
+Teil "abc" 4 1: 80004005 300 
+Teil "abc" 5 0: 80004005 300 
+Teil "abc" 5 1: 80004005 300 
+Teil "abc" 6 0: 0 0 
+Teil "abc" 6 1: 0 0 
+Teil "abc" 7 0: 8000ffff 300 
+Teil "abc" 7 1: 8000ffff 300 
+Teil "http://u@h" 0 0: 80070057 300 
+Teil "http://u@h" 0 1: 80070057 300 
+Teil "http://u@h" 1 0: 0 4 http
+Teil "http://u@h" 1 1: 0 4 http
+Teil "http://u@h" 2 0: 0 1 h
+Teil "http://u@h" 2 1: 0 6 http:h
+Teil "http://u@h" 3 0: 0 1 u
+Teil "http://u@h" 3 1: 0 6 http:u
+Teil "http://u@h" 4 0: 80070057 300 
+Teil "http://u@h" 4 1: 80070057 300 
+Teil "http://u@h" 5 0: 80070057 300 
+Teil "http://u@h" 5 1: 80070057 300 
+Teil "http://u@h" 6 0: 0 0 
+Teil "http://u@h" 6 1: 0 0 
+Teil "http://u@h" 7 0: 8000ffff 300 
+Teil "http://u@h" 7 1: 8000ffff 300 
+Teil "http://u:@h:/x" 0 0: 80070057 300 
+Teil "http://u:@h:/x" 0 1: 80070057 300 
+Teil "http://u:@h:/x" 1 0: 0 4 http
+Teil "http://u:@h:/x" 1 1: 0 4 http
+Teil "http://u:@h:/x" 2 0: 0 1 h
+Teil "http://u:@h:/x" 2 1: 0 6 http:h
+Teil "http://u:@h:/x" 3 0: 0 1 u
+Teil "http://u:@h:/x" 3 1: 0 6 http:u
+Teil "http://u:@h:/x" 4 0: 0 0 
+Teil "http://u:@h:/x" 4 1: 0 5 http:
+Teil "http://u:@h:/x" 5 0: 0 0 
+Teil "http://u:@h:/x" 5 1: 0 5 http:
+Teil "http://u:@h:/x" 6 0: 0 0 
+Teil "http://u:@h:/x" 6 1: 0 0 
+Teil "http://u:@h:/x" 7 0: 8000ffff 300 
+Teil "http://u:@h:/x" 7 1: 8000ffff 300 
+Teil "abc://u:p@h:5/x?q" 0 0: 80070057 300 
+Teil "abc://u:p@h:5/x?q" 0 1: 80070057 300 
+Teil "abc://u:p@h:5/x?q" 1 0: 0 3 abc
+Teil "abc://u:p@h:5/x?q" 1 1: 0 3 abc
+Teil "abc://u:p@h:5/x?q" 2 0: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 2 1: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 3 0: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 3 1: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 4 0: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 4 1: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 5 0: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 5 1: 80004005 300 
+Teil "abc://u:p@h:5/x?q" 6 0: 0 1 q
+Teil "abc://u:p@h:5/x?q" 6 1: 0 1 q
+Teil "abc://u:p@h:5/x?q" 7 0: 8000ffff 300 
+Teil "abc://u:p@h:5/x?q" 7 1: 8000ffff 300 
+Teil "file://s/t?q" 0 0: 80070057 300 
+Teil "file://s/t?q" 0 1: 80070057 300 
+Teil "file://s/t?q" 1 0: 0 4 file
+Teil "file://s/t?q" 1 1: 0 4 file
+Teil "file://s/t?q" 2 0: 0 1 s
+Teil "file://s/t?q" 2 1: 0 1 s
+Teil "file://s/t?q" 3 0: 80004005 300 
+Teil "file://s/t?q" 3 1: 80004005 300 
+Teil "file://s/t?q" 4 0: 80004005 300 
+Teil "file://s/t?q" 4 1: 80004005 300 
+Teil "file://s/t?q" 5 0: 80004005 300 
+Teil "file://s/t?q" 5 1: 80004005 300 
+Teil "file://s/t?q" 6 0: 0 1 q
+Teil "file://s/t?q" 6 1: 0 1 q
+Teil "file://s/t?q" 7 0: 8000ffff 300 
+Teil "file://s/t?q" 7 1: 8000ffff 300 
+Teil "ftp://h/x" 0 0: 80070057 300 
+Teil "ftp://h/x" 0 1: 80070057 300 
+Teil "ftp://h/x" 1 0: 0 3 ftp
+Teil "ftp://h/x" 1 1: 0 3 ftp
+Teil "ftp://h/x" 2 0: 0 1 h
+Teil "ftp://h/x" 2 1: 0 5 ftp:h
+Teil "ftp://h/x" 3 0: 80070057 300 
+Teil "ftp://h/x" 3 1: 80070057 300 
+Teil "ftp://h/x" 4 0: 80070057 300 
+Teil "ftp://h/x" 4 1: 80070057 300 
+Teil "ftp://h/x" 5 0: 80070057 300 
+Teil "ftp://h/x" 5 1: 80070057 300 
+Teil "ftp://h/x" 6 0: 0 0 
+Teil "ftp://h/x" 6 1: 0 0 
+Teil "ftp://h/x" 7 0: 8000ffff 300 
+Teil "ftp://h/x" 7 1: 8000ffff 300 
+Teil "abc:x" 0 0: 80070057 300 
+Teil "abc:x" 0 1: 80070057 300 
+Teil "abc:x" 1 0: 0 3 abc
+Teil "abc:x" 1 1: 0 3 abc
+Teil "abc:x" 2 0: 80004005 300 
+Teil "abc:x" 2 1: 80004005 300 
+Teil "abc:x" 3 0: 80004005 300 
+Teil "abc:x" 3 1: 80004005 300 
+Teil "abc:x" 4 0: 80004005 300 
+Teil "abc:x" 4 1: 80004005 300 
+Teil "abc:x" 5 0: 80004005 300 
+Teil "abc:x" 5 1: 80004005 300 
+Teil "abc:x" 6 0: 0 0 
+Teil "abc:x" 6 1: 0 0 
+Teil "abc:x" 7 0: 8000ffff 300 
+Teil "abc:x" 7 1: 8000ffff 300 
+Teil "http:x" 0 0: 80070057 300 
+Teil "http:x" 0 1: 80070057 300 
+Teil "http:x" 1 0: 0 4 http
+Teil "http:x" 1 1: 0 4 http
+Teil "http:x" 2 0: 80004005 300 
+Teil "http:x" 2 1: 80004005 300 
+Teil "http:x" 3 0: 80004005 300 
+Teil "http:x" 3 1: 80004005 300 
+Teil "http:x" 4 0: 80004005 300 
+Teil "http:x" 4 1: 80004005 300 
+Teil "http:x" 5 0: 80004005 300 
+Teil "http:x" 5 1: 80004005 300 
+Teil "http:x" 6 0: 0 0 
+Teil "http:x" 6 1: 0 0 
+Teil "http:x" 7 0: 8000ffff 300 
+Teil "http:x" 7 1: 8000ffff 300 
+Teil "news:a@b" 0 0: 80070057 300 
+Teil "news:a@b" 0 1: 80070057 300 
+Teil "news:a@b" 1 0: 0 4 news
+Teil "news:a@b" 1 1: 0 4 news
+Teil "news:a@b" 2 0: 80004005 300 
+Teil "news:a@b" 2 1: 80004005 300 
+Teil "news:a@b" 3 0: 80004005 300 
+Teil "news:a@b" 3 1: 80004005 300 
+Teil "news:a@b" 4 0: 80004005 300 
+Teil "news:a@b" 4 1: 80004005 300 
+Teil "news:a@b" 5 0: 80004005 300 
+Teil "news:a@b" 5 1: 80004005 300 
+Teil "news:a@b" 6 0: 0 0 
+Teil "news:a@b" 6 1: 0 0 
+Teil "news:a@b" 7 0: 8000ffff 300 
+Teil "news:a@b" 7 1: 8000ffff 300 
+Pfad zu "file:///C:/a%20b/c": 0 8 C:\a b\c
+Pfad zu "file://C:/x": 0 4 C:\x
+Pfad zu "file://server/share/a%23b": 0 18 \\server\share\a#b
+Pfad zu "file:C:/x": 0 4 C:\x
+Pfad zu "http://h/x": 80070057 300 
+Pfad zu "file:///C|/x": 0 4 C:\x
+Pfad zu "file://localhost/C:/x": 0 4 C:\x
+Pfad zu "file:///x/y": 0 4 \x\y
+Pfad zu "C:\\x": 80070057 300 
+Pfad zu "file:///C:/a?b#c": 0 4 C:\a
+Pfad zu "file:///C:/%C3%A4%e4": 0 6 C:\{c3}{a4}{e4}
+Pfad zu "file:": 0 0 
+Pfad zu "file:///": 0 0 
+Pfad zu "file:////s/t": 0 5 \\s\t
+Pfad zu "FILE:/C:/x": 0 4 C:\x
+Pfad zu "file:x": 0 1 x
+Pfad zu "file:///C:/a%2Fb": 0 6 C:\a/b
+Pfad zu "file:///C:/a%00b": 80070057 300 
+aus Pfad "C:\\a b\\c#d%e": 0 26 file:///C:/a%20b/c%23d%25e
+aus Pfad "\\\\server\\share\\x y": 0 25 file://server/share/x%20y
+aus Pfad "x\\y": 0 8 file:x/y
+aus Pfad "http://h/x": 1 10 http://h/x
+aus Pfad "C:": 0 10 file:///C:
+aus Pfad "": 0 5 file:
+aus Pfad "\\a": 0 9 file:///a
+aus Pfad "C:\\a\\..\\b": 0 17 file:///C:/a/../b
+davor "www.x.example" 0: 0 20 http://www.x.example
+davor "www.x.example" 1: 0 20 http://www.x.example
+davor "www.x.example" 2: 0 20 http://www.x.example
+davor "www.x.example" 3: 0 20 http://www.x.example
+davor "www.x.example" 4: 1 300 
+davor "www.x.example" 5: 0 20 http://www.x.example
+davor "www.x.example" 7: 0 20 http://www.x.example
+davor "www.x.example" 8: 1 300 
+davor "www.x.example" 9: 0 20 http://www.x.example
+davor "ftp.x.example" 0: 0 20 http://ftp.x.example
+davor "ftp.x.example" 1: 0 20 http://ftp.x.example
+davor "ftp.x.example" 2: 0 19 ftp://ftp.x.example
+davor "ftp.x.example" 3: 0 19 ftp://ftp.x.example
+davor "ftp.x.example" 4: 1 300 
+davor "ftp.x.example" 5: 0 20 http://ftp.x.example
+davor "ftp.x.example" 7: 0 19 ftp://ftp.x.example
+davor "ftp.x.example" 8: 1 300 
+davor "ftp.x.example" 9: 0 20 http://ftp.x.example
+davor "C:\\x" 0: 0 11 http://C:\x
+davor "C:\\x" 1: 0 11 http://C:\x
+davor "C:\\x" 2: 1 300 
+davor "C:\\x" 3: 0 11 http://C:\x
+davor "C:\\x" 4: 0 12 file:///C:/x
+davor "C:\\x" 5: 0 12 file:///C:/x
+davor "C:\\x" 7: 0 12 file:///C:/x
+davor "C:\\x" 8: 1 300 
+davor "C:\\x" 9: 0 11 http://C:\x
+davor "abc" 0: 0 10 http://abc
+davor "abc" 1: 0 10 http://abc
+davor "abc" 2: 1 300 
+davor "abc" 3: 0 10 http://abc
+davor "abc" 4: 1 300 
+davor "abc" 5: 0 10 http://abc
+davor "abc" 7: 0 10 http://abc
+davor "abc" 8: 1 300 
+davor "abc" 9: 0 10 http://abc
+davor "http://h" 0: 1 300 
+davor "http://h" 1: 1 300 
+davor "http://h" 2: 1 300 
+davor "http://h" 3: 1 300 
+davor "http://h" 4: 1 300 
+davor "http://h" 5: 1 300 
+davor "http://h" 7: 1 300 
+davor "http://h" 8: 1 300 
+davor "http://h" 9: 0 15 http://http://h
+davor "\\\\s\\t" 0: 0 12 http://\\s\t
+davor "\\\\s\\t" 1: 0 12 http://\\s\t
+davor "\\\\s\\t" 2: 1 300 
+davor "\\\\s\\t" 3: 0 12 http://\\s\t
+davor "\\\\s\\t" 4: 0 10 file://s/t
+davor "\\\\s\\t" 5: 0 10 file://s/t
+davor "\\\\s\\t" 7: 0 10 file://s/t
+davor "\\\\s\\t" 8: 1 300 
+davor "\\\\s\\t" 9: 0 12 http://\\s\t
+davor "mailto:a" 0: 1 300 
+davor "mailto:a" 1: 1 300 
+davor "mailto:a" 2: 1 300 
+davor "mailto:a" 3: 1 300 
+davor "mailto:a" 4: 1 300 
+davor "mailto:a" 5: 1 300 
+davor "mailto:a" 7: 1 300 
+davor "mailto:a" 8: 1 300 
+davor "mailto:a" 9: 0 15 http://mailto:a
+davor "WWW.x" 0: 0 12 http://WWW.x
+davor "WWW.x" 1: 0 12 http://WWW.x
+davor "WWW.x" 2: 0 12 http://WWW.x
+davor "WWW.x" 3: 0 12 http://WWW.x
+davor "WWW.x" 4: 1 300 
+davor "WWW.x" 5: 0 12 http://WWW.x
+davor "WWW.x" 7: 0 12 http://WWW.x
+davor "WWW.x" 8: 1 300 
+davor "WWW.x" 9: 0 12 http://WWW.x
+davor "/x" 0: 0 9 http:///x
+davor "/x" 1: 0 9 http:///x
+davor "/x" 2: 1 300 
+davor "/x" 3: 0 9 http:///x
+davor "/x" 4: 1 300 
+davor "/x" 5: 0 9 http:///x
+davor "/x" 7: 0 9 http:///x
+davor "/x" 8: 1 300 
+davor "/x" 9: 0 9 http:///x
+Vergleich http://h/a/ http://h/a: 1 0
+Vergleich http://H/a http://h/a: 1 1
+Vergleich http://h/%41 http://h/A: 0 0
+Vergleich http://h/a http://h/A: -1 -1
+Vergleich http://h http://h/: -1 0
+Vergleich a b: -1 -1
+Vergleich http://h/a-b http://h/ab: 1 1
+Vergleich http://h/a b http://h/a%20b: 0 0
+Vergleich http://h/a// http://h/a: 1 1
+Vergleich http://h/a/../b http://h/b: -1 -1
+Vergleich http://h:80/ http://h/: 1 1
+Vergleich http://h/b http://h/B/: -1 -1
+Auftrag "http://H.example/a/../b c%20d?q#z" 1: 0 28 http://h.example/b c%20d?q#z
+Auftrag "http://H.example/a/../b c%20d?q#z" 2: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 3: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 5: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 6: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 7: 0 31 http://H.example/a/../b c d?q#z
+Auftrag "http://H.example/a/../b c%20d?q#z" 8: 0 35 http://H.example/a/../b%20c%20d?q#z
+Auftrag "http://H.example/a/../b c%20d?q#z" 9: 80070057 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 10: 1 33 http://H.example/a/../b c%20d?q#z
+Auftrag "http://H.example/a/../b c%20d?q#z" 11: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 13: 0 4 http
+Auftrag "http://H.example/a/../b c%20d?q#z" 14: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 15: 0 9 H.example
+Auftrag "http://H.example/a/../b c%20d?q#z" 16: 0 2 #z
+Auftrag "http://H.example/a/../b c%20d?q#z" 17: 80004005 300 
+Auftrag "http://H.example/a/../b c%20d?q#z" 99: 80004005 300 
+Auftrag "file:///C:/a%20b" 1: 0 16 file:///C:/a%20b
+Auftrag "file:///C:/a%20b" 2: 80004005 300 
+Auftrag "file:///C:/a%20b" 3: 80004005 300 
+Auftrag "file:///C:/a%20b" 5: 80004005 300 
+Auftrag "file:///C:/a%20b" 6: 80004005 300 
+Auftrag "file:///C:/a%20b" 7: 0 14 file:///C:/a b
+Auftrag "file:///C:/a%20b" 8: 0 16 file:///C:/a%20b
+Auftrag "file:///C:/a%20b" 9: 0 6 C:\a b
+Auftrag "file:///C:/a%20b" 10: 1 16 file:///C:/a%20b
+Auftrag "file:///C:/a%20b" 11: 80004005 300 
+Auftrag "file:///C:/a%20b" 13: 0 4 file
+Auftrag "file:///C:/a%20b" 14: 80004005 300 
+Auftrag "file:///C:/a%20b" 15: 0 0 
+Auftrag "file:///C:/a%20b" 16: 80004005 0 
+Auftrag "file:///C:/a%20b" 17: 80004005 300 
+Auftrag "file:///C:/a%20b" 99: 80004005 300 
+Auftrag "C:\\a b" 1: 0 16 file:///C:/a%20b
+Auftrag "C:\\a b" 2: 80004005 300 
+Auftrag "C:\\a b" 3: 80004005 300 
+Auftrag "C:\\a b" 5: 80004005 300 
+Auftrag "C:\\a b" 6: 80004005 300 
+Auftrag "C:\\a b" 7: 0 6 C:\a b
+Auftrag "C:\\a b" 8: 0 10 C:%5Ca%20b
+Auftrag "C:\\a b" 9: 80070057 300 
+Auftrag "C:\\a b" 10: 0 16 file:///C:/a%20b
+Auftrag "C:\\a b" 11: 80004005 300 
+Auftrag "C:\\a b" 13: 0 0 
+Auftrag "C:\\a b" 14: 80004005 300 
+Auftrag "C:\\a b" 15: 80004005 300 
+Auftrag "C:\\a b" 16: 80004005 0 
+Auftrag "C:\\a b" 17: 80004005 300 
+Auftrag "C:\\a b" 99: 80004005 300 
+Auftrag "abc" 1: 0 3 abc
+Auftrag "abc" 2: 80004005 300 
+Auftrag "abc" 3: 80004005 300 
+Auftrag "abc" 5: 80004005 300 
+Auftrag "abc" 6: 80004005 300 
+Auftrag "abc" 7: 0 3 abc
+Auftrag "abc" 8: 0 3 abc
+Auftrag "abc" 9: 80070057 300 
+Auftrag "abc" 10: 0 8 file:abc
+Auftrag "abc" 11: 80004005 300 
+Auftrag "abc" 13: 0 0 
+Auftrag "abc" 14: 80004005 300 
+Auftrag "abc" 15: 80004005 300 
+Auftrag "abc" 16: 80004005 0 
+Auftrag "abc" 17: 80004005 300 
+Auftrag "abc" 99: 80004005 300 
+Auftrag "mailto:a@b" 1: 0 10 mailto:a@b
+Auftrag "mailto:a@b" 2: 80004005 300 
+Auftrag "mailto:a@b" 3: 80004005 300 
+Auftrag "mailto:a@b" 5: 80004005 300 
+Auftrag "mailto:a@b" 6: 80004005 300 
+Auftrag "mailto:a@b" 7: 0 10 mailto:a@b
+Auftrag "mailto:a@b" 8: 0 10 mailto:a@b
+Auftrag "mailto:a@b" 9: 80070057 300 
+Auftrag "mailto:a@b" 10: 1 10 mailto:a@b
+Auftrag "mailto:a@b" 11: 80004005 300 
+Auftrag "mailto:a@b" 13: 0 6 mailto
+Auftrag "mailto:a@b" 14: 80004005 300 
+Auftrag "mailto:a@b" 15: 80004005 300 
+Auftrag "mailto:a@b" 16: 80004005 0 
+Auftrag "mailto:a@b" 17: 80004005 300 
+Auftrag "mailto:a@b" 99: 80004005 300 
+zusammen: 0 14 http://h/c%20d
+klein 80004003 13 80004003 13
+gültig "http://h/" 0
+gültig "abc" 1
+gültig "C:\\x" 0
+gültig "quatsch:x" 1
+gültig "" 1
+gültig "http://" 0
+gültig "file:///C:/x" 0
+gültig "mailto:x" 0
+gültig "ftp:x" 0
+gültig "abc:x" 1
+gültig "about:x" 0
+gültig "news:x" 1
+gültig "javascript:x" 0
+gültig "telnet:x" 1
+gültig "shell:x" 1
+gültig "res:x" 0
+gültig "search:x" 1
+gültig "\\\\s\\t" 0
+gültig "/x" 1
+gültig "C:x" 0
+gültig "file:x" 0
+gültig "https:" 0
+gültig "mk:x" 0
+gültig "local:x" 0
+gültig "gopher:x" 1
+gültig "vbscript:x" 0
+gültig " http://h" 0
+Art <html><body> "" "" 0 text/html 0 text/html
+Art \x89PNG\r\n\x1a\n.... "" "" 0 image/x-png 0 image/png
+Art GIF89a...... "" "" 0 image/gif 0 image/gif
+Art GIF87a "" "" 0 image/gif 0 image/gif
+Art MZ\x90\x00\x03\x00\x00\x00 "" "" 0 application/x-msdownload 0 application/x-msdownload
+Art PK\x03\x04..... "" "" 0 application/x-zip-compressed 0 application/x-zip-compressed
+Art %PDF-1.4.... "" "" 0 application/pdf 0 application/pdf
+Art hallo welt "" "" 0 text/plain 0 text/plain
+Art \x00\x01\x02\x03\x04\x05 "" "" 0 application/octet-stream 0 application/octet-stream
+Art \xff\xd8\xff\xe0.... "" "" 0 image/pjpeg 0 image/jpeg
+Art hallo "x.css" "" 0 text/css 0 text/css
+Art hallo "" "text/html" 0 text/html 0 text/html
+Art  "http://h/a.png" "" 0 image/png 0 image/png
+Art <html> "" "text/plain" 0 text/html 0 text/html
+Art BM........ "" "" 0 text/plain 0 text/plain
+Art RIFF....WAVE "" "" 0 text/plain 0 text/plain
+Art hallo "x.zzz" "" 0 text/plain 0 text/plain
+Art hallo "http://h/x.txt?a.exe" "" 0 text/plain 0 text/plain
+Art PK\x03\x04..... "" "a/b" 0 a/b 0 a/b
+Art MZ...... "" "text/plain" 0 application/x-msdownload 0 application/x-msdownload
+Art MZ...... "x.exe" "application/octet-stream" 0 application/x-msdownload 0 application/x-msdownload
+Art <?xml version=\"1.0\"?><a/> "" "" 0 text/xml 0 text/xml
+Art \x1f\x8b\x08..... "" "" 0 application/x-gzip-compressed 0 application/x-gzip-compressed
+Art   <HTML> "" "" 0 text/html 0 text/html
+Art <!DOCTYPE html><p> "" "" 0 text/plain 0 text/plain
+Art <script>x "" "" 0 text/html 0 text/html
+Art x<b>y</b> "" "" 0 text/plain 0 text/plain
+Art %!PS-Adobe "" "" 0 application/postscript 0 application/postscript
+Art {\\rtf1  "" "" 0 text/richtext 0 text/richtext
+Art \xef\xbb\xbfabc "" "" 0 text/plain 0 text/plain
+Art \xff\xfea\x00b\x00 "" "" 0 application/octet-stream 0 application/octet-stream
+Art Rar!\x1a\x07\x00 "" "" 0 application/octet-stream 0 application/octet-stream
+Art \x89PNG\r\n\x1a\n "" "image/gif" 0 image/gif 0 image/gif
+Marke !doctype html text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke !DOCTYPE text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke !-- text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke a text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke a href=x text/html text/html text/html text/html text/html text/html text/html
+Marke address text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke b text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke base text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke blockquote text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke body text/html text/html text/html text/plain text/html text/html text/html
+Marke br text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke center text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke code text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke div text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke em text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke font text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke form text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke frameset text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke h1 text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke h2 text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke h3 text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke head text/html text/html text/html text/plain text/html text/html text/html
+Marke hr text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke html text/html text/html text/html text/plain text/html text/html text/html
+Marke i text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke iframe text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke img text/html text/html text/html text/plain text/html text/html text/html
+Marke input text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke isindex text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke li text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke link text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke listing text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke meta text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke ol text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke p text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke plaintext text/html text/html text/html text/plain text/html text/html text/html
+Marke pre text/html text/html text/html text/plain text/html text/html text/html
+Marke script text/html text/html text/html text/plain text/html text/html text/html
+Marke select text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke span text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke strong text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke style text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke table text/html text/html text/html text/plain text/html text/html text/html
+Marke td text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke title text/html text/html text/html text/plain text/html text/html text/html
+Marke tr text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke tt text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke u text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke ul text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke xmp text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke ?xml text/plain text/plain text/plain text/plain text/plain text/plain text/xml
+Marke /html text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke /body text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke channel text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke rss text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Marke svg text/plain text/plain text/plain text/plain text/plain text/plain text/plain
+Uri "http://us:pw@H.Example.com:81/a/../b c.txt?q=1#fr" 100 0 hat 3ffff |0:0 http://us:pw@h.example.com:81/b%20c.txt?q=1#fr 0 46 |1:0 us:pw@h.example.com:81 0 22 |2:0 http://h.example.com:81/b%20c.txt?q=1#fr 0 40 |3:0 example.com 0 11 |4:0 .txt 0 4 |5:0 #fr 0 3 |6:0 h.example.com 0 13 |7:0 pw 0 2 |8:0 /b%20c.txt 0 10 |9:0 /b%20c.txt?q=1 0 14 |10:0 ?q=1 0 4 |11:0 http://us:pw@H.Example.com:81/a/../b c.txt?q=1#fr 0 49 |12:0 http 0 4 |13:0 us:pw 0 5 |14:0 us 0 2 |15:0 1 1 |16:0 81 1 |17:0 2 1 |18:80004001 -1 0
+Uri "file:///C:/a%20b.txt" 100 0 hat 29b15 |0:0 file:///C:/a%20b.txt 0 20 |1:1  1 0 |2:0 file:///C:/a%20b.txt 0 20 |3:1  1 0 |4:0 .txt 0 4 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 /C:/a%20b.txt 0 13 |9:0 /C:/a%20b.txt 0 13 |10:1  1 0 |11:0 file:///C:/a%20b.txt 0 20 |12:0 file 0 4 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 9 1 |18:80004001 -1 0
+Uri "abc" 1 0 hat 28b05 |0:0 abc 0 3 |1:1  1 0 |2:0 abc 0 3 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 abc 0 3 |9:0 abc 0 3 |10:1  1 0 |11:0 abc 0 3 |12:1  1 0 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 0 1 |18:80004001 -1 0
+Uri "abc" 0 80070057
+Uri "mailto:x@y.example" 100 0 hat 29b15 |0:0 mailto:x@y.example 0 18 |1:1  1 0 |2:0 mailto:x@y.example 0 18 |3:1  1 0 |4:0 .example 0 8 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 x@y.example 0 11 |9:0 x@y.example 0 11 |10:1  1 0 |11:0 mailto:x@y.example 0 18 |12:0 mailto 0 6 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 4 1 |18:80004001 -1 0
+Uri "https://h" 100 0 hat 39b47 |0:0 https://h/ 0 10 |1:0 h 0 1 |2:0 https://h/ 0 10 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 h 0 1 |7:1  1 0 |8:0 / 0 1 |9:0 / 0 1 |10:1  1 0 |11:0 https://h 0 9 |12:0 https 0 5 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 443 1 |17:0 11 1 |18:80004001 -1 0
+Uri "C:\\a b" 4 0 hat 29b05 |0:0 file:///C:/a%20b 0 16 |1:1  1 0 |2:0 file:///C:/a%20b 0 16 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 /C:/a%20b 0 9 |9:0 /C:/a%20b 0 9 |10:1  1 0 |11:0 C:\a b 0 6 |12:0 file 0 4 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 9 1 |18:80004001 -1 0
+Uri "C:\\a b" 0 80070057
+Uri "http://192.0.2.1:80/x.y/z" 100 0 hat 39b47 |0:0 http://192.0.2.1/x.y/z 0 22 |1:0 192.0.2.1 0 9 |2:0 http://192.0.2.1/x.y/z 0 22 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 192.0.2.1 0 9 |7:1  1 0 |8:0 /x.y/z 0 6 |9:0 /x.y/z 0 6 |10:1  1 0 |11:0 http://192.0.2.1:80/x.y/z 0 25 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 2 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://[2001:db8::1]/" 100 0 hat 39b47 |0:0 http://[2001:db8::1]/ 0 21 |1:0 [2001:db8::1] 0 13 |2:0 http://[2001:db8::1]/ 0 21 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 2001:db8::1 0 11 |7:1  1 0 |8:0 / 0 1 |9:0 / 0 1 |10:1  1 0 |11:0 http://[2001:db8::1]/ 0 21 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 3 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://a.b.example.com" 0 0 hat 39b4f |0:0 http://a.b.example.com/ 0 23 |1:0 a.b.example.com 0 15 |2:0 http://a.b.example.com/ 0 23 |3:0 example.com 0 11 |4:1  1 0 |5:1  1 0 |6:0 a.b.example.com 0 15 |7:1  1 0 |8:0 / 0 1 |9:0 / 0 1 |10:1  1 0 |11:0 http://a.b.example.com 0 22 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://H/a/../b c" 10 0 hat 39b47 |0:0 http://H/a/../b%20c 0 19 |1:0 H 0 1 |2:0 http://H/a/../b%20c 0 19 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 H 0 1 |7:1  1 0 |8:0 /a/../b%20c 0 11 |9:0 /a/../b%20c 0 11 |10:1  1 0 |11:0 http://H/a/../b c 0 17 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://h:99999/" 0 80070057
+Uri "" 0 80070057
+Uri "abc:x/y.z?q" 100 0 hat 29f15 |0:0 abc:x/y.z?q 0 11 |1:1  1 0 |2:0 abc:x/y.z?q 0 11 |3:1  1 0 |4:0 .z 0 2 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 x/y.z 0 5 |9:0 x/y.z?q 0 7 |10:0 ?q 0 2 |11:0 abc:x/y.z?q 0 11 |12:0 abc 0 3 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 0 1 |18:80004001 -1 0
+Uri "http://u@h/?#" 100 0 hat 3ff67 |0:0 http://u@h/?# 0 13 |1:0 u@h 0 3 |2:0 http://h/?# 0 11 |3:1  1 0 |4:1  1 0 |5:0 # 0 1 |6:0 h 0 1 |7:1  1 0 |8:0 / 0 1 |9:0 /? 0 2 |10:0 ? 0 1 |11:0 http://u@h/?# 0 13 |12:0 http 0 4 |13:0 u 0 1 |14:0 u 0 1 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "ftp://h/x" 100 0 hat 39b47 |0:0 ftp://h/x 0 9 |1:0 h 0 1 |2:0 ftp://h/x 0 9 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 h 0 1 |7:1  1 0 |8:0 /x 0 2 |9:0 /x 0 2 |10:1  1 0 |11:0 ftp://h/x 0 9 |12:0 ftp 0 3 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 21 1 |17:0 1 1 |18:80004001 -1 0
+Uri "http://H:80/A b/../c?d e#f g" 10 0 hat 39f67 |0:0 http://H:80/A%20b/../c?d%20e#f%20g 0 34 |1:0 H:80 0 4 |2:0 http://H:80/A%20b/../c?d%20e#f%20g 0 34 |3:1  1 0 |4:1  1 0 |5:0 #f%20g 0 6 |6:0 H 0 1 |7:1  1 0 |8:0 /A%20b/../c 0 11 |9:0 /A%20b/../c?d%20e 0 17 |10:0 ?d%20e 0 6 |11:0 http://H:80/A b/../c?d e#f g 0 28 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://[2001:db8::1]:81/" 100 0 hat 39b47 |0:0 http://[2001:db8::1]:81/ 0 24 |1:0 [2001:db8::1]:81 0 16 |2:0 http://[2001:db8::1]:81/ 0 24 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 2001:db8::1 0 11 |7:1  1 0 |8:0 / 0 1 |9:0 / 0 1 |10:1  1 0 |11:0 http://[2001:db8::1]:81/ 0 24 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 3 1 |16:0 81 1 |17:0 2 1 |18:80004001 -1 0
+Uri "abc://h/a&b[c] d\\e?f g" 100 0 hat 29f47 |0:0 abc://h/a&b[c] d\e?f g 0 22 |1:0 h 0 1 |2:0 abc://h/a&b[c] d\e?f g 0 22 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 h 0 1 |7:1  1 0 |8:0 /a&b[c] d\e 0 11 |9:0 /a&b[c] d\e?f g 0 15 |10:0 ?f g 0 4 |11:0 abc://h/a&b[c] d\e?f g 0 22 |12:0 abc 0 3 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:1 0 0 |17:0 0 1 |18:80004001 -1 0
+Uri "javascript:a/b c" 100 0 hat 29b05 |0:0 javascript:a/b c 0 16 |1:1  1 0 |2:0 javascript:a/b c 0 16 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 a/b c 0 5 |9:0 a/b c 0 5 |10:1  1 0 |11:0 javascript:a/b c 0 16 |12:0 javascript 0 10 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 15 1 |18:80004001 -1 0
+Uri "file:///C:/a b#c d?e" 100 0 hat 29f05 |0:0 file:///C:/a%20b%23c%20d?e 0 26 |1:1  1 0 |2:0 file:///C:/a%20b%23c%20d?e 0 26 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 /C:/a%20b%23c%20d 0 17 |9:0 /C:/a%20b%23c%20d?e 0 19 |10:0 ?e 0 2 |11:0 file:///C:/a b#c d?e 0 20 |12:0 file 0 4 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 9 1 |18:80004001 -1 0
+Uri "abc:x/y z" 10 0 hat 29b05 |0:0 abc:x/y z 0 9 |1:1  1 0 |2:0 abc:x/y z 0 9 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 x/y z 0 5 |9:0 x/y z 0 5 |10:1  1 0 |11:0 abc:x/y z 0 9 |12:0 abc 0 3 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 0 1 |18:80004001 -1 0
+Uri "http://h/a&b[c]\\d<?e f&g[h]<#i j" 100 0 hat 39f67 |0:0 http://h/a&b[c]/d%3C?e%20f&g[h]%3C#i%20j 0 40 |1:0 h 0 1 |2:0 http://h/a&b[c]/d%3C?e%20f&g[h]%3C#i%20j 0 40 |3:1  1 0 |4:1  1 0 |5:0 #i%20j 0 6 |6:0 h 0 1 |7:1  1 0 |8:0 /a&b[c]/d%3C 0 12 |9:0 /a&b[c]/d%3C?e%20f&g[h]%3C 0 26 |10:0 ?e%20f&g[h]%3C 0 14 |11:0 http://h/a&b[c]\d<?e f&g[h]<#i j 0 32 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "http://h/a<b>" 10 0 hat 39b47 |0:0 http://h/a%3Cb%3E 0 17 |1:0 h 0 1 |2:0 http://h/a%3Cb%3E 0 17 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:0 h 0 1 |7:1  1 0 |8:0 /a%3Cb%3E 0 9 |9:0 /a%3Cb%3E 0 9 |10:1  1 0 |11:0 http://h/a<b> 0 13 |12:0 http 0 4 |13:1  1 0 |14:1  1 0 |15:0 1 1 |16:0 80 1 |17:0 2 1 |18:80004001 -1 0
+Uri "mailto:a&b c" 100 0 hat 29b05 |0:0 mailto:a&b%20c 0 14 |1:1  1 0 |2:0 mailto:a&b%20c 0 14 |3:1  1 0 |4:1  1 0 |5:1  1 0 |6:1  1 0 |7:1  1 0 |8:0 a&b%20c 0 7 |9:0 a&b%20c 0 7 |10:1  1 0 |11:0 mailto:a&b c 0 12 |12:0 mailto 0 6 |13:1  1 0 |14:1  1 0 |15:0 0 1 |16:1 0 0 |17:0 4 1 |18:80004001 -1 0

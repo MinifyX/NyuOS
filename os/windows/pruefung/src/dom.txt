@@ -1,0 +1,520 @@
+Msxml2.DOMDocument: 0 [11, 0f, d9, f6, 73, 9c, d3, 11, b3, 2e, 00, c0, 4f, 99, 0b, b4] 0 true
+Msxml2.DOMDocument.3.0: 0 [32, 8f, 07, f5, 51, c5, d3, 11, 89, b9, 00, 00, f8, 1f, e2, 21] 0 true
+Msxml2.DOMDocument.6.0: 0 [05, 6a, d9, 88, 92, f1, d4, 11, a6, 5f, 00, 40, 96, 32, 51, e5] 0 true
+Microsoft.XMLDOM: 0 [90, bf, 33, 29, 36, 7b, d2, 11, b2, 0e, 00, c0, 4f, 98, 3e, 60] 0 true
+Msxml2.FreeThreadedDOMDocument.6.0: 0 [06, 6a, d9, 88, 92, f1, d4, 11, a6, 5f, 00, 40, 96, 32, 51, e5] 0 true
+Fassung: 3
+leer: [#document] 0/9 [document] 1/1 1/- 1/- 1/- [] 1/0 [] Wurzel 0 Kinder 1/0 Zustand 0/4
+leer Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+lesen: 0/-1
+Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+Adresse: 1/-
+Dokument: [#document] 0/9 [document] 1/1 1/- 1/- 1/- [eins <x>t&u] 0/-1 [<?xml version="1.0"?>\r\n<!--k-->\r\n<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>\r\n]
+Wurzel: [r] 0/1 [element] 1/1 [urn:d] 1/- [r] [eins <x>t&u] 0/-1 [<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>]
+Knoten: [xml] 0/7 [processinginstruction] 0/[version="1.0"] 1/- 1/- [xml] [version="1.0"] 1/0 [<?xml version="1.0"?>]
+davor: [xml]
+Knoten: [#comment] 0/8 [comment] 0/[k] 1/- 1/- 1/- [k] 1/0 [<!--k-->]
+davor: [#comment]
+Knoten: [r] 0/1 [element] 1/1 [urn:d] 1/- [r] [eins <x>t&u] 0/-1 [<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>]
+davor: -
+Knoten: [b] 0/1 [element] 1/1 [urn:d] 1/- [b] [eins] 0/-1 [<b xmlns="urn:d">eins</b>]
+davor: [b]
+Knoten: [p:c] 0/1 [element] 1/1 [urn:p] [p] [c] [] 1/0 [<p:c xmlns:p="urn:p"/>]
+davor: [p:c]
+Knoten: [#cdata-section] 0/4 [cdatasection] 0/[<x>] 1/- 1/- 1/- [<x>] 1/0 [<![CDATA[<x>]]>]
+davor: [#cdata-section]
+Knoten: [z] 0/7 [processinginstruction] 0/[i ] 1/- 1/- [z] [i ] 1/0 [<?z i ?>]
+davor: [z]
+Knoten: [#text] 0/3 [text] 0/[t&u] 1/- 1/- 1/- [t&u] 1/0 [t&amp;u]
+davor: -
+Attribute: 0/4
+Attribut: 0 [xmlns:p] 0/2 [attribute] 0/[urn:p] [] [xmlns] [p] [urn:p] 0/-1 [xmlns:p="urn:p"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[urn:p] 1/- 1/- 1/- [urn:p] 1/0 [urn:p] [#document]
+Attribut: 0 [xmlns] 0/2 [attribute] 0/[urn:d] [] [xmlns] [] [urn:d] 0/-1 [xmlns="urn:d"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[urn:d] 1/- 1/- 1/- [urn:d] 1/0 [urn:d] [#document]
+Attribut: 0 [a] 0/2 [attribute] 0/[1] 1/- 1/- [a] [1] 0/-1 [a="1"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[1] 1/- 1/- 1/- [1] 1/0 [1] [#document]
+Attribut: 0 [p:b] 0/2 [attribute] 0/[ 2 ] [urn:p] [p] [b] [2] 0/-1 [p:b=" 2 "]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[ 2 ] 1/- 1/- 1/- [2] 1/0 [ 2 ] [#document]
+Attribut: 1 nichts
+qualified: b urn:p 0 true
+qualified: b  1 false
+qualified: a  0 true
+qualified: p http://www.w3.org/2000/xmlns/ 1 false
+qualified: xmlns http://www.w3.org/2000/xmlns/ 1 false
+Schnittstelle: 80 11011110
+Schnittstelle: 81 10000000
+Schnittstelle: 95 10000000
+Schnittstelle: 96 00000000
+Schnittstelle: 82 00000001
+Schnittstelle: 83 00100000
+Schnittstelle: 84 00001000
+Schnittstelle: 85 00000000
+Schnittstelle: 86 01010100
+Schnittstelle: 87 00001000
+Schnittstelle: 88 00000000
+Schnittstelle: 89 00000010
+Schnittstelle: 8a 00000000
+Schnittstelle: 8b 00000000
+Schnittstelle: 8e 00000000
+Schnittstelle: 8f 00000000
+gleich: true true
+Liste: 0/5 1 1 [p:c]
+der Reihe nach: [b][p:c][#cdata-section][z][#text] dann [b]
+suchen: //b 0 0/1 0 [b]
+suchen: b 0 0/0 0 [b]
+suchen: //* 0 0/3 0 [r]
+suchen: / 0 0/1 0 [#document]
+suchen: //@* 0 0/5 0 [version]
+suchen: quatsch( 80004005 - 80004005 -
+suchen:  80004005 - 80004005 -
+suchen: //nichts 0 0/0 1 -
+suchen: p:c 0 0/0 0 [p:c]
+Tags: b 0 0/1 0 0/1
+Tags: * 0 0/3 0 0/2
+Tags: p:c 0 0/1 0 0/1
+Tags: c 0 0/0 0 0/0
+Tags:  0 0/9 0 0/6
+Tags: r/b 0 0/1 0 0/0
+Tags: 1 80004005 - 80004005 -
+Sonstiges: 0/-1 0/-1 80070000 1 0
+Bindungen: 0 0
+createNode: 1 x  0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>]
+createNode: 1 p:x urn:p 0 [p:x] 0/1 [element] 1/1 [urn:p] [p] [x] [] 1/0 [<p:x xmlns:p="urn:p"/>]
+createNode: 1 p:x  80004005 nichts
+createNode: 1 1  80004005 nichts
+createNode: 1   80004005 nichts
+createNode: 2 y urn:y 0 [y] 0/2 [attribute] 0/[] [urn:y] 1/- [y] [] 1/0 [y=""]
+createNode: 2 p:y urn:y 0 [p:y] 0/2 [attribute] 0/[] [urn:y] [p] [y] [] 1/0 [p:y=""]
+createNode: 2 xmlns  0 [xmlns] 0/2 [attribute] 0/[] [xmlns] [xmlns] [] [] 1/0 [xmlns=""]
+createNode: 2 xmlns:p  0 [xmlns:p] 0/2 [attribute] 0/[] [] [xmlns] [p] [] 1/0 [xmlns:p=""]
+createNode: 3   0 [#text] 0/3 [text] 0/[] 1/- 1/- 1/- [] 1/0 []
+createNode: 3 n  0 [#text] 0/3 [text] 0/[] 1/- 1/- 1/- [] 1/0 []
+createNode: 4   0 [#cdata-section] 0/4 [cdatasection] 0/[] 1/- 1/- 1/- [] 1/0 [<![CDATA[]]>]
+createNode: 5 e  0 [e] 0/5 [entityreference] 1/1 1/- 1/- [e] [] 1/0 [&e;]
+createNode: 6 e  80070057 nichts
+createNode: 7 z  0 [z] 0/7 [processinginstruction] 0/[] 1/- 1/- [z] [] 1/0 [<?z ?>]
+createNode: 7   80004005 nichts
+createNode: 8   0 [#comment] 0/8 [comment] 0/[] 1/- 1/- 1/- [] 1/0 [<!---->]
+createNode: 9   80070057 nichts
+createNode: 10 d  80070057 nichts
+createNode: 11   0 [#document-fragment] 0/11 [documentfragment] 1/1 1/- 1/- 1/- [] 1/0 []
+createNode: 12 n  80070057 nichts
+createNode: 13 n  80070057 nichts
+createNode: 0 n  80070057 nichts
+createNode Text: 0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>] 80070057 0
+anlegen: 47 x  0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>]
+anlegen: 47 p:x  0 [p:x] 0/1 [element] 1/1 1/- [p] [x] [] 1/0 [<p:x/>]
+anlegen: 47 a b  80004005 nichts
+anlegen: 47 a:b:c  80004005 nichts
+anlegen: 47 :a  80004005 nichts
+anlegen: 49 a<b  0 [#text] 0/3 [text] 0/[a<b] 1/- 1/- 1/- [a<b] 1/0 [a&lt;b]
+anlegen: 50 k  0 [#comment] 0/8 [comment] 0/[k] 1/- 1/- 1/- [k] 1/0 [<!--k-->]
+anlegen: 50 a--b  80070057 nichts
+anlegen: 50 a-  80070057 nichts
+anlegen: 51 d  0 [#cdata-section] 0/4 [cdatasection] 0/[d] 1/- 1/- 1/- [d] 1/0 [<![CDATA[d]]>]
+anlegen: 51 ]]>  80070057 nichts
+anlegen: 52 z i 0 [z] 0/7 [processinginstruction] 0/[i] 1/- 1/- [z] [i] 1/0 [<?z i?>]
+anlegen: 52 z a?> 80070057 nichts
+anlegen: 52 xml version="1.0" 0 [xml] 0/7 [processinginstruction] 0/[version="1.0"] 1/- 1/- [xml] [version="1.0"] 1/0 [<?xml version="1.0"?>]
+anlegen: 52 xml quatsch c00ce56c nichts
+anlegen: 53 y  0 [y] 0/2 [attribute] 0/[] 1/- 1/- [y] [] 1/0 [y=""]
+anlegen: 53 p:y  0 [p:y] 0/2 [attribute] 0/[] 1/- [p] [y] [] 1/0 [p:y=""]
+anlegen: 54 e  0 [e] 0/5 [entityreference] 1/1 1/- 1/- [e] [] 1/0 [&e;]
+anlegen: 54 1  80004005 nichts
+XML-Zeile: version="1.1" c00ce57f null
+XML-Zeile:  c00ce507 null
+XML-Zeile: version='1.0' 0 [<?xml version="1.0"?>]
+XML-Zeile: version="1.0" encoding="quark" 0 [<?xml version="1.0"?>]
+XML-Zeile: encoding="utf-8" c00ce569 null
+XML-Zeile: version="1.0" standalone="maybe" c00ce579 null
+Bruchstück: [#document-fragment] 0/11 [documentfragment] 1/1 1/- 1/- 1/- [] 1/0 []
+davor: 0 [<a><b/><n/><c/></a>\r\n]
+davor Null: 0 [<a><b/><c/><n/></a>\r\n]
+davor Null-Objekt: 0 [<a><c/><n/><b/></a>\r\n]
+davor es selbst: 0 [<a><c/><n/><b/></a>\r\n]
+davor Zahl: 80070057
+davor fremd: 80070057
+Nullzeiger: 80070057 80070057 80070057
+anhängen ohne Ergebnis: 0
+ersetzen: 0 [n] [<a><m/><b/><c/></a>\r\n]
+Wurzel ersetzen: 0 [a] [<w/>\r\n] [<a><m/><b/><c/></a>]
+Text statt Wurzel: 80004005 [<w/>\r\n]
+documentElement: 0 [<a><m/><b/><c/></a>\r\n] 80070057
+documentElement leer: 80070057 [<a><m/><b/><c/></a>\r\n]
+Wurzel weg: 0 [a] [] 0
+umziehen: 0 [<a/>\r\n] [<z><b x="1">t</b></z>\r\n]
+umgezogen: [x="1"] [<z><b x="1">t</b></z>\r\n] true
+danach: [<b x="1">t</b>]
+importNode: 63 null 0 null
+alter Knoten: [<z><b x="1">t</b></z>] [<neu/>\r\n] [b]
+setAttribute: 0 0 80020005 0 80020005 80004005 0 0 [<a x="neu" i="5" t="-1" e="" s="-1"/>\r\n]
+getAttribute: 0/[neu] 1/1 80004005/1 80004005/1 80004005/1
+removeAttribute: 0 1 [<a x="neu" t="-1" e="" s="-1"/>\r\n]
+Attributknoten: [x] 0 [<a x="mehr" t="-1" e="" s="-1"/>\r\n] 1
+noch dran: 80004005
+setAttributeNode: 0 [x="mehr"] [<a t="-1" e="" s="-1" x="anders"/>\r\n]
+neues Attribut: 0/-1 1/0
+setAttributeNode neu: 0 80070057
+removeAttributeNode: 0 [x="anders"] 80070057
+setNamedItem: 0 [x="anders"] [<a t="-1" e="" s="-1" v="" x="anders"/>\r\n]
+getNamedItem: 0 1
+removeNamedItem: 0 [x="anders"] 1
+removeQualifiedItem: 1 0
+Liste lebt: 0/3 [t] [<a t="-1" e="" v=""/>\r\n]
+substringData: [al] [lo] [] 80070057/- 80070057/- 80070057/-
+data: 0 [hallo welt] 0/10 [<a>hallo welt</a>\r\n]
+ändern: 0 0 0 0 [##allo welt!]
+zu weit: 80070057 80070057 80070057
+splitText: 0 [##a] [llo welt!] 0/2 80070057 1
+normalize: 0 0/1 [<a>##allo welt!</a>\r\n]
+nodeValue setzen: 80004005 0 80004005 [<a><b/><!--k--><?p neu?></a>\r\n]
+text setzen: 0 80004005 0 [<a>&lt;</a>\r\n]
+Null setzen: 80020005 0 0
+text leer: 0 [<a></a>\r\n] 0/-1
+cloneNode: 0 [<a x="1"/>] 0 0 [] true
+cloneNode: 0 [<a x="1"><b>t</b></a>] 0 0 [<a x="1"><b>t</b></a>\r\n] true
+Datentyp: uuid 0 0/[uuid] 0/[333C7BC4-460F-11D0-BC04-0080C7055A83] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uuid">333C7BC4-460F-11D0-BC04-0080C7055A83</d>]
+Datentyp: boolean 80004005 1/1 0/[2] [<d>2</d>]
+Datentyp: int 0 0/[int] 0/3:5 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int"> 5 </d>]
+Datentyp: int 0 0/[int] 0/3:5 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">+5</d>]
+Datentyp: int 0 0/[int] 0/1 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int"></d>]
+Datentyp: number 80004005 1/1 0/[x] [<d>x</d>]
+Datentyp: uri 0 0/[uri] 0/[ a ] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uri"> a </d>]
+Datentyp: bin.hex 80004005 1/1 0/[xy] [<d>xy</d>]
+Datentyp: int 8002000a 1/1 0/[99999999999] [<d>99999999999</d>]
+Datentyp: bin.base64 0 0/[bin.base64] 0/8209 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">QUJD</d>]
+Datentyp: bin.hex 0 0/[bin.hex] 0/8209 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.hex">0aff</d>]
+Datentyp: int 0 0/[int] 0/3:12 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">12</d>]
+Datentyp: int 80004005 1/1 0/[x] [<d>x</d>]
+Datentyp: i4 0 0/[i4] 0/3:-3 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="i4">-3</d>]
+Datentyp: boolean 0 0/[boolean] 0/11:-1 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="boolean">1</d>]
+Datentyp: boolean 80004005 1/1 0/[true] [<d>true</d>]
+Datentyp: string 0 0/[string] 0/[ a ] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="string"> a </d>]
+Datentyp: number 0 0/[number] 0/[1.5] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="number">1.5</d>]
+Datentyp: uri 0 0/[uri] 0/[u] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uri">u</d>]
+Datentyp: uuid 80004005 1/1 0/[q] [<d>q</d>]
+Datentyp: quark 80004005 1/1 0/[1] [<d>1</d>]
+Datentyp: INT 0 0/[int] 0/3:7 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="INT">7</d>]
+ohne Datentyp: 1/1 0/[t] 80004005
+gelesener Datentyp: 0/[int] 0/3:5
+speichern: 0 1/-
+laden: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n] [file:///T/nyu%20dom.xml]
+laden Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+laden Adresse: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n]
+fehlt: 1/0 0/2146697210 [T/nyu dom.xml] Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0 []
+Ordner fehlt: 1/0 0/2147024893 [T/gibtsnicht\x.xml] Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+speichern Ordner fehlt: 80070003
+laden falsch: 1/0 1/0 80070057/0
+laden leer: 1/0 0/2147024809 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0 []
+speichern falsch: 80070057 80070057
+Zeichensatz: UTF-16 0/-1 0 \ff\fe<\00?\00x\00m\00l\00\20\00v\00e\00r\00s\00i\00o\00n\00=\00"\001\00.\000\00"\00\20\00e\00n\00c\00o\00d\00i\00n\00g\00=\00"\00U\00T\00F\00-\001\006\00"\00?\00>\00\0d\00\0a\00<\00a\00\20\00b\00=\00"\00\ac\20"\00>\00<\00!\00-\00-\00\e4\00-\00-\00>\00\e4\00\ac\20=\d8\00\de<\00/\00a\00>\00\0d\00\0a\00
+Zeichensatz: utf-8 0/-1 0 <?xml\20version="1.0"\20encoding="utf-8"?>\0d\0a<a\20b="\e2\82\ac"><!--\c3\a4-->\c3\a4\e2\82\ac\f0\9f\98\80</a>\0d\0a
+in den Strom: 0 <?xml\20version="1.0"\20encoding="iso-8859-1"?>\0d\0a<a>\e4\0d\0a<b/></a>\0d\0a
+aus dem Strom: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n]
+aus leerem Strom: 1/0 0/1072896680 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+Dokument als Quelle: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n] 0
+schlecht: <a><b></a> 1/0 0/1072896659 1/- Grund da Text [<a><b></a>] Zeile 0/1 Stelle 0/9 Datei 0/8
+schlecht: <a/><b/> 1/0 0/1072896683 1/- Grund da Text [<a/><b/>] Zeile 0/1 Stelle 0/6 Datei 0/5
+schlecht:  1/0 0/1072896680 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+schlecht: <a>\n  <b x=1/>\n</a> 1/0 0/1072896766 1/- Grund da Text [  <b x=1/>] Zeile 0/2 Stelle 0/8 Datei 0/11
+schlecht: <a>ä😀<b c='1' c='2'/></a> 1/0 0/1072896684 1/- Grund da Text [<a>ä😀<b c='1' c='2'/></a>] Zeile 0/1 Stelle 0/23 Datei 0/22
+schlecht: <p:a/> 1/0 0/1072898019 1/- Grund da Text [<p:a/>] Zeile 0/1 Stelle 0/7 Datei 0/6
+schlecht: <a>&nix;</a> 1/0 0/1072898046 1/- Grund da Text [<a>&nix;</a>] Zeile 0/1 Stelle 0/5 Datei 0/4
+schlecht: x 1/0 0/1072896682 1/- Grund da Text [x] Zeile 0/1 Stelle 0/1 Datei 0/0
+Einstellungen: 0/0 0/-1 0/-1 0/0 0 0 0
+danach: 0/-1 0/0
+Eigenschaft: SelectionLanguage 0/[XSLPattern]
+Eigenschaft: SelectionNamespaces 0/[]
+Eigenschaft: ProhibitDTD 0/11:0
+Eigenschaft: ServerHTTPRequest 0/11:0
+Eigenschaft: MaxXMLSize 0/3:0
+Eigenschaft: MaxElementDepth 0/3:5000
+Eigenschaft: AllowDocumentFunction 0/11:-1
+Eigenschaft: AllowXsltScript 0/11:-1
+Eigenschaft: ForcedResync 0/11:-1
+Eigenschaft: NewParser 80004005/0
+Eigenschaft: ResolveExternals 80004005/0
+Eigenschaft: MultipleErrorMessages 80004005/0
+Eigenschaft: NormalizeAttributeValues 80004005/0
+Eigenschaft: UseInlineSchema 80004005/0
+Eigenschaft: ValidateOnParse 80004005/0
+Eigenschaft: quark 80004005/0
+Eigenschaft: prohibitdtd 80004005/0
+setzen: SelectionLanguage 0 0/[XPath]
+setzen: SelectionLanguage 0 0/[XSLPattern]
+setzen: SelectionLanguage 80004005 0/[XSLPattern]
+setzen: SelectionLanguage 80004005 0/[XSLPattern]
+setzen: SelectionNamespaces 0 0/[xmlns:p='urn:p']
+setzen: SelectionNamespaces 0 0/[]
+setzen: SelectionNamespaces 80004005 0/[x='1']
+setzen: ProhibitDTD 0 0/11:0
+setzen: ProhibitDTD 0 0/11:-1
+setzen: ProhibitDTD 0 0/11:-1
+setzen: MaxElementDepth 0 0/3:7
+setzen: MaxElementDepth 0 0/3:8
+setzen: quark 80004005 80004005/0
+suchen mit Vorsilbe: 0/2 80004005 1
+Auswahl: 0 [#document] [b]
+alle weg: 0 [<a xmlns="urn:p"/>\r\n] 0/0
+hasFeature: 0/-1 0/-1 0/-1 0/-1 0/-1 0/0 0/0 0/0
+Ereignis: 0
+Fassung: 6
+leer: [#document] 0/9 [document] 1/1 1/- 1/- 1/- [] 1/0 [] Wurzel 0 Kinder 1/0 Zustand 0/4
+leer Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+lesen: 0/-1
+Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+Adresse: 1/-
+Dokument: [#document] 0/9 [document] 1/1 1/- 1/- 1/- [eins <x>t&u] 0/-1 [<?xml version="1.0"?>\r\n<!--k-->\r\n<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>\r\n]
+Wurzel: [r] 0/1 [element] 1/1 [urn:d] 1/- [r] [eins <x>t&u] 0/-1 [<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>]
+Knoten: [xml] 0/7 [processinginstruction] 0/[version="1.0"] 1/- 1/- [xml] [version="1.0"] 1/0 [<?xml version="1.0"?>]
+davor: [xml]
+Knoten: [#comment] 0/8 [comment] 0/[k] 1/- 1/- 1/- [k] 1/0 [<!--k-->]
+davor: [#comment]
+Knoten: [r] 0/1 [element] 1/1 [urn:d] 1/- [r] [eins <x>t&u] 0/-1 [<r xmlns:p="urn:p" xmlns="urn:d" a="1" p:b=" 2 ">\r\n\t<b>eins</b><p:c/>\r\n\t<![CDATA[<x>]]><?z i ?>t&amp;u</r>]
+davor: -
+Knoten: [b] 0/1 [element] 1/1 [urn:d] 1/- [b] [eins] 0/-1 [<b xmlns="urn:d">eins</b>]
+davor: [b]
+Knoten: [p:c] 0/1 [element] 1/1 [urn:p] [p] [c] [] 1/0 [<p:c xmlns:p="urn:p"/>]
+davor: [p:c]
+Knoten: [#cdata-section] 0/4 [cdatasection] 0/[<x>] 1/- 1/- 1/- [<x>] 1/0 [<![CDATA[<x>]]>]
+davor: [#cdata-section]
+Knoten: [z] 0/7 [processinginstruction] 0/[i ] 1/- 1/- [z] [i ] 1/0 [<?z i ?>]
+davor: [z]
+Knoten: [#text] 0/3 [text] 0/[t&u] 1/- 1/- 1/- [t&u] 1/0 [t&amp;u]
+davor: -
+Attribute: 0/4
+Attribut: 0 [xmlns:p] 0/2 [attribute] 0/[urn:p] [http://www.w3.org/2000/xmlns/] [xmlns] [p] [urn:p] 0/-1 [xmlns:p="urn:p"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[urn:p] 1/- 1/- 1/- [urn:p] 1/0 [urn:p] [#document]
+Attribut: 0 [xmlns] 0/2 [attribute] 0/[urn:d] [http://www.w3.org/2000/xmlns/] 1/- [xmlns] [urn:d] 0/-1 [xmlns="urn:d"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[urn:d] 1/- 1/- 1/- [urn:d] 1/0 [urn:d] [#document]
+Attribut: 0 [a] 0/2 [attribute] 0/[1] 1/- 1/- [a] [1] 0/-1 [a="1"]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[1] 1/- 1/- 1/- [1] 1/0 [1] [#document]
+Attribut: 0 [p:b] 0/2 [attribute] 0/[ 2 ] [urn:p] [p] [b] [2] 0/-1 [p:b=" 2 "]
+Attribut Umfeld: false 0 0/1 [#text] 0/3 [text] 0/[ 2 ] 1/- 1/- 1/- [2] 1/0 [ 2 ] [#document]
+Attribut: 1 nichts
+qualified: b urn:p 0 true
+qualified: b  1 false
+qualified: a  0 true
+qualified: p http://www.w3.org/2000/xmlns/ 0 true
+qualified: xmlns http://www.w3.org/2000/xmlns/ 1 false
+Schnittstelle: 80 11011110
+Schnittstelle: 81 10000000
+Schnittstelle: 95 10000000
+Schnittstelle: 96 10000000
+Schnittstelle: 82 00000001
+Schnittstelle: 83 00100000
+Schnittstelle: 84 00001000
+Schnittstelle: 85 00000000
+Schnittstelle: 86 01010100
+Schnittstelle: 87 00001000
+Schnittstelle: 88 00000000
+Schnittstelle: 89 00000010
+Schnittstelle: 8a 00000000
+Schnittstelle: 8b 00000000
+Schnittstelle: 8e 00000000
+Schnittstelle: 8f 00000000
+gleich: true true
+Liste: 0/5 1 1 [p:c]
+der Reihe nach: [b][p:c][#cdata-section][z][#text] dann [b]
+suchen: //b 0 0/0 1 -
+suchen: b 0 0/0 1 -
+suchen: //* 0 0/3 0 [r]
+suchen: / 0 0/1 0 [#document]
+suchen: //@* 0 0/2 0 [a]
+suchen: quatsch( 80004005 - 80004005 -
+suchen:  80004005 - 80004005 -
+suchen: //nichts 0 0/0 1 -
+suchen: p:c 80004005 - 80004005 -
+Tags: b 0 0/0 0 0/0
+Tags: * 0 0/3 0 0/2
+Tags: p:c 0 0/1 0 0/1
+Tags: c 0 0/0 0 0/0
+Tags:  80004005 - 80004005 -
+Tags: r/b 80004005 - 80004005 -
+Tags: 1 80004005 - 80004005 -
+Sonstiges: 0/-1 0/-1 80070000 1 0
+Bindungen: 0 0
+createNode: 1 x  0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>]
+createNode: 1 p:x urn:p 0 [p:x] 0/1 [element] 1/1 [urn:p] [p] [x] [] 1/0 [<p:x xmlns:p="urn:p"/>]
+createNode: 1 p:x  80004005 nichts
+createNode: 1 1  80004005 nichts
+createNode: 1   80004005 nichts
+createNode: 2 y urn:y 0 [y] 0/2 [attribute] 0/[] [urn:y] 1/- [y] [] 1/0 [y=""]
+createNode: 2 p:y urn:y 0 [p:y] 0/2 [attribute] 0/[] [urn:y] [p] [y] [] 1/0 [p:y=""]
+createNode: 2 xmlns  0 [xmlns] 0/2 [attribute] 0/[] [http://www.w3.org/2000/xmlns/] 1/- [xmlns] [] 1/0 [xmlns=""]
+createNode: 2 xmlns:p  0 [xmlns:p] 0/2 [attribute] 0/[] [http://www.w3.org/2000/xmlns/] [xmlns] [p] [] 1/0 [xmlns:p=""]
+createNode: 3   0 [#text] 0/3 [text] 0/[] 1/- 1/- 1/- [] 1/0 []
+createNode: 3 n  0 [#text] 0/3 [text] 0/[] 1/- 1/- 1/- [] 1/0 []
+createNode: 4   0 [#cdata-section] 0/4 [cdatasection] 0/[] 1/- 1/- 1/- [] 1/0 [<![CDATA[]]>]
+createNode: 5 e  0 [e] 0/5 [entityreference] 1/1 1/- 1/- [e] [] 1/0 [&e;]
+createNode: 6 e  80070057 nichts
+createNode: 7 z  0 [z] 0/7 [processinginstruction] 0/[] 1/- 1/- [z] [] 1/0 [<?z?>]
+createNode: 7   80004005 nichts
+createNode: 8   0 [#comment] 0/8 [comment] 0/[] 1/- 1/- 1/- [] 1/0 [<!---->]
+createNode: 9   80070057 nichts
+createNode: 10 d  80070057 nichts
+createNode: 11   0 [#document-fragment] 0/11 [documentfragment] 1/1 1/- 1/- 1/- [] 1/0 []
+createNode: 12 n  80070057 nichts
+createNode: 13 n  80070057 nichts
+createNode: 0 n  80070057 nichts
+createNode Text: 0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>] 80070057 0
+anlegen: 47 x  0 [x] 0/1 [element] 1/1 1/- 1/- [x] [] 1/0 [<x/>]
+anlegen: 47 p:x  0 [p:x] 0/1 [element] 1/1 1/- [p] [x] [] 1/0 [<p:x/>]
+anlegen: 47 a b  80004005 nichts
+anlegen: 47 a:b:c  80004005 nichts
+anlegen: 47 :a  80004005 nichts
+anlegen: 49 a<b  0 [#text] 0/3 [text] 0/[a<b] 1/- 1/- 1/- [a<b] 1/0 [a&lt;b]
+anlegen: 50 k  0 [#comment] 0/8 [comment] 0/[k] 1/- 1/- 1/- [k] 1/0 [<!--k-->]
+anlegen: 50 a--b  80070057 nichts
+anlegen: 50 a-  80070057 nichts
+anlegen: 51 d  0 [#cdata-section] 0/4 [cdatasection] 0/[d] 1/- 1/- 1/- [d] 1/0 [<![CDATA[d]]>]
+anlegen: 51 ]]>  80070057 nichts
+anlegen: 52 z i 0 [z] 0/7 [processinginstruction] 0/[i] 1/- 1/- [z] [i] 1/0 [<?z i?>]
+anlegen: 52 z a?> 80070057 nichts
+anlegen: 52 xml version="1.0" 0 [xml] 0/7 [processinginstruction] 0/[version="1.0"] 1/- 1/- [xml] [version="1.0"] 1/0 [<?xml version="1.0"?>]
+anlegen: 52 xml quatsch c00ce56c nichts
+anlegen: 53 y  0 [y] 0/2 [attribute] 0/[] 1/- 1/- [y] [] 1/0 [y=""]
+anlegen: 53 p:y  0 [p:y] 0/2 [attribute] 0/[] 1/- [p] [y] [] 1/0 [p:y=""]
+anlegen: 54 e  0 [e] 0/5 [entityreference] 1/1 1/- 1/- [e] [] 1/0 [&e;]
+anlegen: 54 1  80004005 nichts
+XML-Zeile: version="1.1" c00ce57f null
+XML-Zeile:  c00ce507 null
+XML-Zeile: version='1.0' 0 [<?xml version="1.0"?>]
+XML-Zeile: version="1.0" encoding="quark" 0 [<?xml version="1.0"?>]
+XML-Zeile: encoding="utf-8" c00ce569 null
+XML-Zeile: version="1.0" standalone="maybe" c00ce579 null
+Bruchstück: [#document-fragment] 0/11 [documentfragment] 1/1 1/- 1/- 1/- [] 1/0 []
+davor: 0 [<a><b/><n/><c/></a>\r\n]
+davor Null: 0 [<a><b/><c/><n/></a>\r\n]
+davor Null-Objekt: 0 [<a><c/><n/><b/></a>\r\n]
+davor es selbst: 0 [<a><c/><n/><b/></a>\r\n]
+davor Zahl: 80070057
+davor fremd: 80070057
+Nullzeiger: 80070057 80070057 80070057
+anhängen ohne Ergebnis: 0
+ersetzen: 0 [n] [<a><m/><b/><c/></a>\r\n]
+Wurzel ersetzen: 0 [a] [<w/>\r\n] [<a><m/><b/><c/></a>]
+Text statt Wurzel: 80070057 [<w/>\r\n]
+documentElement: 0 [<a><m/><b/><c/></a>\r\n] 80070057
+documentElement leer: 80070057 [<a><m/><b/><c/></a>\r\n]
+Wurzel weg: 0 [a] [] 0
+umziehen: 0 [<a/>\r\n] [<z><b x="1">t</b></z>\r\n]
+umgezogen: [x="1"] [<z><b x="1">t</b></z>\r\n] true
+danach: [<b x="1">t</b>]
+importNode: 0 [<q><r/></q>] 0 [<z><b x="1">t</b></z>\r\n]
+alter Knoten: [<z><b x="1">t</b></z>] [<neu/>\r\n] [b]
+setAttribute: 0 0 80020005 0 80020005 80004005 0 0 [<a x="neu" i="5" t="-1" e="" s="-1"/>\r\n]
+getAttribute: 0/[neu] 1/1 80004005/1 80004005/1 80004005/1
+removeAttribute: 0 1 [<a x="neu" t="-1" e="" s="-1"/>\r\n]
+Attributknoten: [x] 0 [<a x="mehr" t="-1" e="" s="-1"/>\r\n] 1
+noch dran: 80004005
+setAttributeNode: 0 [x="mehr"] [<a t="-1" e="" s="-1" x="anders"/>\r\n]
+neues Attribut: 0/-1 1/0
+setAttributeNode neu: 0 80070057
+removeAttributeNode: 0 [x="anders"] 80070057
+setNamedItem: 0 [x="anders"] [<a t="-1" e="" s="-1" v="" x="anders"/>\r\n]
+getNamedItem: 0 1
+removeNamedItem: 0 [x="anders"] 1
+removeQualifiedItem: 1 0
+Liste lebt: 0/3 [t] [<a t="-1" e="" v=""/>\r\n]
+substringData: [al] [lo] [] 80070057/- 80070057/- 80070057/-
+data: 0 [hallo welt] 0/10 [<a>hallo welt</a>\r\n]
+ändern: 0 0 0 0 [##allo welt!]
+zu weit: 80070057 80070057 80070057
+splitText: 0 [##a] [llo welt!] 0/2 80070057 1
+normalize: 0 0/1 [<a>##allo welt!</a>\r\n]
+nodeValue setzen: 80070057 0 80070057 [<a><b/><!--k--><?p neu?></a>\r\n]
+text setzen: 0 80070057 0 [<a>&lt;</a>\r\n]
+Null setzen: 80020005 0 80020005
+text leer: 0 [<a></a>\r\n] 0/-1
+cloneNode: 0 [<a x="1"/>] 0 0 [] true
+cloneNode: 0 [<a x="1"><b>t</b></a>] 0 0 [<a x="1"><b>t</b></a>\r\n] true
+Datentyp: uuid 0 0/[uuid] 0/[333C7BC4-460F-11D0-BC04-0080C7055A83] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uuid">333C7BC4-460F-11D0-BC04-0080C7055A83</d>]
+Datentyp: boolean 0 0/[boolean] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="boolean">2</d>]
+Datentyp: int 0 0/[int] 0/3:5 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int"> 5 </d>]
+Datentyp: int 0 0/[int] 0/3:5 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">+5</d>]
+Datentyp: int 0 0/[int] 0/1 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int"></d>]
+Datentyp: number 0 0/[number] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="number">x</d>]
+Datentyp: uri 0 0/[uri] 0/[a] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uri"> a </d>]
+Datentyp: bin.hex 0 0/[bin.hex] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.hex">xy</d>]
+Datentyp: int 0 0/[int] 8002000a [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">99999999999</d>]
+Datentyp: bin.base64 0 0/[bin.base64] 0/8209 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.base64">QUJD</d>]
+Datentyp: bin.hex 0 0/[bin.hex] 0/8209 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="bin.hex">0aff</d>]
+Datentyp: int 0 0/[int] 0/3:12 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">12</d>]
+Datentyp: int 0 0/[int] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="int">x</d>]
+Datentyp: i4 0 0/[i4] 0/3:-3 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="i4">-3</d>]
+Datentyp: boolean 0 0/[boolean] 0/11:-1 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="boolean">1</d>]
+Datentyp: boolean 0 0/[boolean] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="boolean">true</d>]
+Datentyp: string 0 0/[string] 0/[a] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="string"> a </d>]
+Datentyp: number 0 0/[number] 0/[1.5] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="number">1.5</d>]
+Datentyp: uri 0 0/[uri] 0/[u] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uri">u</d>]
+Datentyp: uuid 0 0/[uuid] 80004005 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="uuid">q</d>]
+Datentyp: quark 0 0/[?user-defined?] 0/[1] [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="quark">1</d>]
+Datentyp: INT 0 0/[int] 0/3:7 [<d xmlns:dt="urn:schemas-microsoft-com:datatypes" dt:dt="INT">7</d>]
+ohne Datentyp: 1/1 0/[t] 80070057
+gelesener Datentyp: 0/[int] 0/3:5
+speichern: 0 1/-
+laden: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n] [file:///T/nyu%20dom.xml]
+laden Fehler: 1/0 1/- Grund 1/- Text 1/- Zeile 1/0 Stelle 1/0 Datei 1/0
+laden Adresse: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n]
+fehlt: 1/0 0/2146697210 [T/nyu dom.xml] Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0 []
+Ordner fehlt: 1/0 0/2147024893 [T/gibtsnicht\x.xml] Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+speichern Ordner fehlt: 80070003
+laden falsch: 1/0 1/0 80070057/0
+laden leer: 1/0 0/2147024809 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0 []
+speichern falsch: 80070057 80070057
+Zeichensatz: iso-8859-1 0/-1 0 <?xml\20version="1.0"\20encoding="iso-8859-1"?>\0d\0a<a\20b="&#8364;"><!--\e4-->\e4&#8364;&#128512;</a>\0d\0a
+Zeichensatz: windows-1252 0/-1 0 <?xml\20version="1.0"\20encoding="windows-1252"?>\0d\0a<a\20b="\80"><!--\e4-->\e4\80&#128512;</a>\0d\0a
+Zeichensatz: UTF-16 0/-1 0 \ff\fe<\00?\00x\00m\00l\00\20\00v\00e\00r\00s\00i\00o\00n\00=\00"\001\00.\000\00"\00\20\00e\00n\00c\00o\00d\00i\00n\00g\00=\00"\00U\00T\00F\00-\001\006\00"\00?\00>\00\0d\00\0a\00<\00a\00\20\00b\00=\00"\00\ac\20"\00>\00<\00!\00-\00-\00\e4\00-\00-\00>\00\e4\00\ac\20=\d8\00\de<\00/\00a\00>\00\0d\00\0a\00
+Zeichensatz: utf-8 0/-1 0 <?xml\20version="1.0"\20encoding="utf-8"?>\0d\0a<a\20b="\e2\82\ac"><!--\c3\a4-->\c3\a4\e2\82\ac\f0\9f\98\80</a>\0d\0a
+in den Strom: 0 <?xml\20version="1.0"\20encoding="iso-8859-1"?>\0d\0a<a>\e4\0d\0a<b/></a>\0d\0a
+aus dem Strom: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n]
+aus leerem Strom: 1/0 0/1072896680 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+Dokument als Quelle: 0/-1 [<?xml version="1.0"?>\r\n<a>ä\r\n<b/></a>\r\n] 0
+schlecht: <a><b></a> 1/0 0/1072896659 1/- Grund da Text [<a><b></a>] Zeile 0/1 Stelle 0/9 Datei 0/8
+schlecht: <a/><b/> 1/0 0/1072896683 1/- Grund da Text [<a/><b/>] Zeile 0/1 Stelle 0/6 Datei 0/5
+schlecht:  1/0 0/1072896680 1/- Grund da Text 1/- Zeile 0/0 Stelle 0/0 Datei 0/0
+schlecht: <a>\n  <b x=1/>\n</a> 1/0 0/1072896766 1/- Grund da Text [  <b x=1/>] Zeile 0/2 Stelle 0/8 Datei 0/11
+schlecht: <!DOCTYPE a><a/> 1/0 0/1072896636 1/- Grund da Text [<!DOCTYPE a><a/>] Zeile 0/1 Stelle 0/11 Datei 0/10
+schlecht: <a>ä😀<b c='1' c='2'/></a> 1/0 0/1072896684 1/- Grund da Text [<a>ä😀<b c='1' c='2'/></a>] Zeile 0/1 Stelle 0/23 Datei 0/22
+schlecht: <p:a/> 1/0 0/1072898019 1/- Grund da Text [<p:a/>] Zeile 0/1 Stelle 0/7 Datei 0/6
+schlecht: <a>&nix;</a> 1/0 0/1072898046 1/- Grund da Text [<a>&nix;</a>] Zeile 0/1 Stelle 0/5 Datei 0/4
+schlecht: x 1/0 0/1072896682 1/- Grund da Text [x] Zeile 0/1 Stelle 0/1 Datei 0/0
+Einstellungen: 0/0 0/-1 0/0 0/0 0 0 0
+danach: 0/-1 0/0
+Eigenschaft: SelectionLanguage 0/[XPath]
+Eigenschaft: SelectionNamespaces 0/[]
+Eigenschaft: ProhibitDTD 0/11:-1
+Eigenschaft: ServerHTTPRequest 0/11:0
+Eigenschaft: MaxXMLSize 0/3:0
+Eigenschaft: MaxElementDepth 0/3:256
+Eigenschaft: AllowDocumentFunction 0/11:0
+Eigenschaft: AllowXsltScript 0/11:0
+Eigenschaft: ForcedResync 0/11:-1
+Eigenschaft: NewParser 0/11:0
+Eigenschaft: ResolveExternals 0/11:0
+Eigenschaft: MultipleErrorMessages 0/11:0
+Eigenschaft: NormalizeAttributeValues 0/11:0
+Eigenschaft: UseInlineSchema 0/11:0
+Eigenschaft: ValidateOnParse 0/11:0
+Eigenschaft: quark 80004005/0
+Eigenschaft: prohibitdtd 80004005/0
+setzen: SelectionLanguage 0 0/[XPath]
+setzen: SelectionLanguage 80004005 0/[XPath]
+setzen: SelectionLanguage 80004005 0/[XPath]
+setzen: SelectionLanguage 80004005 0/[XPath]
+setzen: SelectionNamespaces 0 0/[xmlns:p='urn:p']
+setzen: SelectionNamespaces 0 0/[]
+setzen: SelectionNamespaces 80004005 0/[x='1']
+setzen: ProhibitDTD 0 0/11:0
+setzen: ProhibitDTD 0 0/11:-1
+setzen: ProhibitDTD 0 0/11:-1
+setzen: MaxElementDepth 0 0/3:7
+setzen: MaxElementDepth 0 0/3:8
+setzen: quark 80004005 80004005/0
+suchen mit Vorsilbe: 0/2 80004005 1
+Auswahl: 0 [#document] [b]
+alle weg: 0 [<a xmlns="urn:p"/>] 0/0
+hasFeature: 0/-1 0/-1 0/-1 0/-1 0/-1 0/0 0/0 0/0
+Ereignis: 0

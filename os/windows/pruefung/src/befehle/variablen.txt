@@ -1,0 +1,29 @@
+[1][x y]["x y"]
+[ leer ]
+nyu_1=q
+nyu_2=r
+1
+[]
+1
+1 2
+1 4
+1 7
+a&b
+a  ! hallo!
+ohne ^ mit
+zwei
+[]
+wert
+da
+C:\a und C:\b
+D:\a;D:\b
+bc abc
+abc
+Frage: 
+[antwort]
+[antwort]
+2 exe
+xx
+a%b
+ertw
+~1fehlt:a=b

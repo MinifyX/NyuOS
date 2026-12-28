@@ -1,0 +1,16 @@
+[package]
+name = "secure"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+client = { path = "../client" }
+zert = { path = "../../zert" }
+tls = { path = "../../tls" }
+krypto = { path = "../../krypto" }

@@ -1,0 +1,100 @@
+# NyuOS
+
+> NyuOS ist ein eigenes Betriebssystem von MinifyX, geschrieben in Rust. Es hat einen eigenen Kernel, braucht kein Linux und soll Windows-Programme ohne Änderungen starten.
+
+Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code ist offen und steht unter der GPL. MinifyX baut nebenbei weiter daran, ohne Garantie, wie schnell es vorangeht. Wer einen Teil übernehmen möchte, kann sich unter nyuos@nyuos.de melden. Hintergründe und Mauszeiger gibt es schon zum Herunterladen.
+
+## Was läuft
+
+- Notepad++ und 7-Zip mit seinem Dateimanager, unverändert
+- PuTTY, auch mit SSH-Verbindungen
+- „Fotos“ mit Zeitleiste, Alben, Favoriten, Import und Bearbeiten, ohne das Original anzufassen. Bisher für JPEG und PNG auf dem PC
+- Mehrere Benutzer mit Kennwort. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN, nach dem Einschalten braucht es einmal das Kennwort
+- Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten
+- Die ersten Installer und 32-Bit-Programme
+- Fenster, Taskleiste, Startmenü mit Suche, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
+- Symbole und Einstellungen lassen sich in einer eigenen Farbe einfärben, ab Werk aus
+- Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
+- Netzwerk mit Firewall, die vor dem ersten Zugriff eines Programms fragt, getrennt für private Netzwerke, Domänen und öffentliche Netzwerke. Dazu ein abschaltbarer Verlauf je Programm, der nur auf dem Rechner bleibt. Die IPv4-Adresse kommt vom Router oder lässt sich selbst eintragen
+- Mehrere Bildschirme mit verschiedener Größe: Fenster, Schrift und Symbole sind auf jedem gleich groß. NyuOS erkennt die Diagonale selbst, oder man trägt sie ein. Auf Wunsch bekommt jeder Bildschirm seine eigene Größe
+- 36 Tastaturlayouts für 27 Sprachen mit lateinischer Schrift, je Tastatur einstellbar. Ein paar Tastendrücke verraten, welches passt
+- Tastenkürzel des Systems auf einem Bild der eigenen Tastatur ansehen, tauschen, ausschalten und freie Tasten mit einem Programm belegen. Auf Wunsch liegen sie wie bei macOS: Für ⌘C bekommen Windows-Programme dann Strg+C
+- Mehrere Laufwerke mit eigenen Buchstaben
+- Speicherplatz, ein Programm, das zeigt, welche Ordner wie viel belegen, und alte temporäre Dateien, den Papierkorb und den Zwischenspeicher der Browser aufräumt, auf Wunsch auch von selbst. Ab Werk ist das aus
+- Eine Mitteilung, wenn auf einem Laufwerk der Platz knapp wird, je Laufwerk abschaltbar
+- Getrennte Prozesse und Rechte für Dateien
+- Agentenraum für KI-Agenten: Per Rechtsklick auf „Als KI-Agent öffnen“ läuft ein Programm abgeschottet. Es kommt nur an freigegebene Ordner und Netzwerkziele, bekommt nie Administratorrechte und lässt sich jederzeit stoppen. Bisher nur für Programme in der Eingabezeile, Claude Code selbst läuft noch nicht
+- Virenschutz als eigener Dienst mit Quarantäne und geschützten Ordnern. Er hält Programme an, die massenhaft Dateien verschlüsseln oder viele Geräte im Netz ansprechen. Signaturen für bekannte Schädlinge fehlen noch
+
+Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
+
+## Was fehlt
+
+- Browser, WLAN, MSI-Installer, Ton und 3D-Grafik. Chrome, Brave, Firefox, Vivaldi und Opera lassen sich schon installieren. Firefox lädt Seiten wie Google, YouTube, GitHub und die Wikipedia. Videos und das Bedienen solcher Seiten sind noch nicht geprüft, japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Chrome öffnet eine erste einfache Seite aus dem Internet. Die anderen starten noch nicht richtig
+- Verlässlicher Betrieb auf echten PCs
+
+## Was geplant ist
+
+- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Ton, Video, Drucken, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
+- Danach VS Code und Discord und 3D-Grafik mit DirectX 11
+- Den Kernel soll es auch einzeln geben, damit andere ein eigenes System darauf bauen können
+- Dokumente aus Scannen, Drucken und Mail in Paperless-ngx, Papra, UwUDocs, Nextcloud und anderen offenen Systemen ablegen und über die Suche wiederfinden, mit offener Schnittstelle für alle übrigen
+- Ein Kennwort-Manager, der ohne Server auf dem eigenen PC läuft und sich auf Wunsch mit Vaultwarden, Bitwarden oder UwULock abgleicht
+- Linux-Programme über eine eigene Schicht, macOS-Programme nur als Experiment
+- Paketverwaltung und eine Programmübersicht, mit der sich Programme restlos entfernen lassen. Was eine erkannte Installation anlegt und ändert, schreibt NyuOS schon jetzt mit
+- Später eine Server-Version für Firmen und eine Home-Server-Version, die sich leicht zuhause betreiben lässt. Beide sind noch nicht angefangen
+- Signaturen von ClamAV für den Virenschutz, in der Ersteinrichtung abwählbar
+- Mello, eine KI-Assistentin in der Suche, ab Werk aus. Sie soll mit einem eigenen KI-Server oder einem Anbieter nach Wahl arbeiten. Jede ihrer Berechtigungen soll sich einzeln schalten lassen, dazu Voreinstellungen. Noch nicht angefangen
+- Tastaturlayouts für andere Schriften wie Kyrillisch und Griechisch
+- Dateien direkt mit iPhone, iPad, Android, Windows und anderen Geräten in der Nähe teilen, möglichst auch über AirDrop und Quick Share. Kollegen im selben Firmennetz sollen Dateien ohne Cloud bekommen, auch mit Windows oder Mac über den Browser. Noch nicht angefangen
+- „Fotos“ für Bilder auf Netzlaufwerken, bei Immich, Nextcloud und Synology, mit automatischem Abgleich. Ein Klick soll auf dem PC Platz schaffen, ohne die gesicherten Originale beim Dienst zu löschen. iCloud Fotos soll über Apples eigenes Programm für Windows dazukommen oder über eine App auf dem iPhone. Geplant sind auch eine Suche in eigenen Worten mit Mello, Personen aus Systemen wie Immich, eine offene Schnittstelle für andere Fotoserver, die Auswahl von Bildern aus „Fotos“ in jedem Programm, auch wenn sie nur auf dem Fotoserver liegen, und eine Fassung der App für Windows 10 und 11
+- Jedes Handy als Webcam nutzen, iPhone wie Android, über den Browser oder eine App, mit Bildeffekten für jede Kamera. Noch nicht angefangen
+- Mit einem Handyfoto erkennen, wie die Monitore auf dem Tisch stehen, im Browser oder mit der App. Noch nicht angefangen
+- Farben jedes Monitors anpassen, von Hand, mit dem Handy oder mit einem Messgerät. Noch nicht angefangen
+- Eine App für iPhone und Android, die sich per QR-Code mit einem oder mehreren PCs mit NyuOS koppelt, ohne Konto: Dateien schicken, Rückfragen mit Gesicht oder Finger bestätigen, Mello fragen, Webcam, Monitorfarben messen, Mitteilungen, Nachrichten und Anrufe des Handys am PC, Zwischenablage, Fernbedienung. Einzelnes geht auch ohne App im Browser. Noch nicht angefangen
+- Eine App „Nachrichten“ für mehrere Messenger in einem Fenster: Telegram, Matrix, Signal, SMS und Teams (Firmen- und Schulkonten) in einer gemeinsamen Liste, WhatsApp und andere über ihre eigene Webseite, dazu eine offene Schnittstelle für weitere Messenger. Noch nicht angefangen
+- Eine App „Kontakte“ mit einem gemeinsamen Adressbuch für Google, iCloud, Microsoft, Nextcloud, Synology und jeden Server mit CardDAV, mit Abgleich in beide Richtungen, auch der Profilbilder, wo der Dienst sie annimmt, dazu FRITZ!Box und Handy. Dieselbe Person in mehreren Konten soll NyuOS selbst erkennen und verbinden, private und Firmenadressbücher bleiben getrennt, Mello soll beim Suchen und Anlegen helfen. Noch nicht angefangen
+- Eine App „Musik“: eigene Dateien, eigene Musikserver (OpenSubsonic, Jellyfin) und Apple Music in einer Oberfläche, Spotify, YouTube Music, Tidal und Deezer über ihre eigene Webseite. Dazu Anschluss an Home Assistant und gemeinsames Hören, auch wenn jeder einen anderen Dienst hat, soweit die Dienste es erlauben. Außerdem Songtexte zum Mitlesen aus mehreren Quellen, auf Wunsch Rückblick, Musikprofil und Vorschläge aus dem eigenen Hörverlauf, auf dem PC und ohne KI berechnet, und Mello zum Raussuchen. Noch nicht angefangen
+- Eine Mail-App mit Kalender, auf dem Kern des quelloffenen Mailprogramms UwUMail: mehrere Konten in einem Posteingang, IMAP und JMAP, offline lesbar, Bilder aus dem Netz ab Werk blockiert. Noch nicht angefangen
+- Eine App „Telefon“: vom PC aus anrufen und Anrufe annehmen, über iPhone oder Android per Bluetooth oder über beliebig viele VoIP-Zugänge (SIP), auch über die FRITZ!Box. Die Zugänge benennt man selbst, etwa Privat und Business, und wählt sie bei jedem Anruf. Noch nicht angefangen
+- Die Apps Fotos, Musik, Kontakte, Mail und Nachrichten auch einzeln für Windows 10 und 11, kostenlos, quelloffen und ohne NyuOS, unter den Namen NyuPhotos, NyuMusic, NyuContacts, NyuMail und NyuMessages. Öffentlich ist bisher der Quelltext von NyuPhotos (https://github.com/MinifyX/NyuPhotos), ein fertiges Setup zum Herunterladen gibt es noch nicht
+- Für KI-Agenten: Schlüssel, die ein Agent benutzt, ohne sie zu sehen, ein Protokoll mit Zurückrollen und ein eigener Bildschirm für Programme mit Fenstern. Noch nicht angefangen
+- Anmelden mit Fingerabdruck, Gesicht (nur Infrarotkameras für Windows Hello) oder FIDO2-Schlüssel. Dasselbe und die PIN sollen auch Rückfragen von KI-Agenten bestätigen. Die PIN gibt es schon, der Rest ist noch nicht angefangen
+- Btrfs als Dateisystem statt FAT32, mit eigenem Treiber: Kompression, Schnappschüsse, Prüfsummen und Schutz bei Stromausfall, für Windows-Programme mit Rechten und Links wie bei NTFS. Vorhandene NTFS-Laufwerke soll NyuOS lesen und beschreiben. Noch nicht angefangen
+- Eine Sicherung in den Einstellungen, wie früher in Windows 7: eigene Dateien oder der ganze PC, jeder Ordner und jedes Spiel einzeln wählbar, dedupliziert (nach der ersten Sicherung nur noch Änderungen), immer verschlüsselt, auf NAS, USB-Festplatte, eigenen Server oder Cloud-Speicher, mit älteren Ständen zum Zurückholen. Geschrieben im offenen Format von restic, andere offene Backup-Programme lassen sich anbinden. Synology Active Backup for Business soll die gewählten Ordner vom PC abholen können, ohne Agent. Noch nicht angefangen
+- Ein Spielmodus, der beim Spielen Programme im Hintergrund bremst oder pausiert, während Sprachchat, Aufnahme, Firewall und Virenschutz weiterlaufen. Noch nicht angefangen
+- Ein Infobereich neben der Uhr, der alles, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch zeigt und sich auch beenden lässt. Noch nicht angefangen
+- Ein Standardordner für Spiele: einmal festlegen, NyuOS richtet Launcher wie Steam und Epic Games darauf ein. Noch nicht angefangen
+- Auf der Startseite im Dateimanager auch NAS und USB-Sticks und auf Wunsch Mello beim Heraussuchen. Noch nicht angefangen
+- Eine gemeinsame Ladeanzeige für NyuOS und die eigenen Apps, mit Restzeiten, die näher an der Wirklichkeit liegen: gerechnet mit Anzahl und Größe der Dateien und dem gemerkten Tempo des Laufwerks, ohne KI. Ist sie unsicher, zeigt sie eine Spanne. Aufgeklappt zeigt sie den Verlauf des Tempos als Kurve und was gerade bremst. Noch nicht angefangen
+- Kein Tracking, Fehlerberichte sind ab Werk aus
+
+## Abgrenzung
+
+- Kein Linux und keine Linux-Distribution
+- Nicht Wine: Das ist eine Schicht auf einem anderen System, NyuOS startet selbst
+- Nicht ReactOS: NyuOS baut Windows nicht nach, sondern ist ein neues System, das Windows-Programme versteht
+- Gehört nicht zu Microsoft, Apple oder der Linux Foundation
+
+## Name
+
+Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der UwUSuite, den Open-Source-Apps von MinifyX.
+
+## Kontakt
+
+- Ideen und Fehler: ideas@nyuos.de
+- Sicherheitslücken: security@nyuos.de
+- Alles andere: nyuos@nyuos.de
+
+## Seiten
+
+- [Startseite](https://nyuos.de/): Was NyuOS ist, mit Bildern aus dem System
+- [Ein eigener Raum für KI-Agenten](https://nyuos.de/#ki): Ordner und Netzwerkziele freigeben, Agenten stoppen, was davon läuft und was geplant ist
+- [Was läuft und was nicht](https://nyuos.de/was-laeuft/): Stand, Lücken, Pläne und die zwölf Etappen
+- [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS
+- [Fragen und Antworten](https://nyuos.de/fragen/)
+- [Doku zu NyuPhotos](https://github.com/MinifyX/NyuPhotos/wiki): die Foto-App installieren, benutzen und bauen
+- [Doku zu NyuKit](https://github.com/MinifyX/NyuKit/wiki): eigene Programme mit dem gemeinsamen Unterbau schreiben
+- [MinifyX](https://minifyx.de/): Wer NyuOS baut
+- [Impressum](https://nyuos.de/impressum/)
+- [Datenschutz](https://nyuos.de/datenschutz/)

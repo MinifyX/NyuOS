@@ -1,0 +1,56 @@
+Server 2 mit 600: 1 0 48 "\\Nyu-Auskunft\\Mit Ordner"
+Server 2 mit 20: 0 234 48 "\\Nyu-Aus"
+Server 2 mit 8: 0 234 48 "\\N"
+Server 2 mit 7: 0 24
+Server 0 mit 40: 1 0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0]
+Server 0 mit 39: 0 24
+Server 1 mit 24: 1 0 [0, 30, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+Server 1 mit 23: 0 24
+Client 2 mit 600: 1 0 48 "\\Nyu-Auskunft\\Mit Ordner"
+Client 2 mit 20: 0 234 48 "\\Nyu-Aus"
+Client 2 mit 8: 0 234 48 "\\N"
+Client 2 mit 7: 0 24
+Client 0 mit 40: 1 0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0]
+Client 0 mit 39: 0 24
+Client 1 mit 24: 1 0 [0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+Client 1 mit 23: 0 24
+Lesen 2 mit 600: 1 0 0 ""
+Lesen 2 mit 20: 1 0 0 ""
+Lesen 2 mit 8: 1 0 0 ""
+Lesen 2 mit 7: 0 24
+Lesen 0 mit 40: 1 0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0]
+Lesen 0 mit 39: 0 24
+Lesen 1 mit 24: 1 0 [0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+Lesen 1 mit 23: 0 24
+Schreiben 2 mit 600: 1 0 0 ""
+Schreiben 2 mit 20: 1 0 0 ""
+Schreiben 2 mit 8: 1 0 0 ""
+Schreiben 2 mit 7: 0 24
+Schreiben 0 mit 40: 1 0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0]
+Schreiben 0 mit 39: 0 24
+Schreiben 1 mit 24: 1 0 [0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+Schreiben 1 mit 23: 0 24
+Datei 2 mit 600: 1 0 60 "\\Windows\\System32\\kernel32.dll"
+Datei 2 mit 20: 0 234 60 "\\Windows"
+Datei 2 mit 8: 0 234 60 "\\W"
+Datei 2 mit 7: 0 24
+Datei 0 mit 40: 1 0
+Datei 0 mit 39: 0 24
+Datei 1 mit 24: 1 0
+Datei 1 mit 23: 0 24
+NUL 2 mit 600: 0 87
+NUL 2 mit 20: 0 87
+NUL 2 mit 8: 0 87
+NUL 2 mit 7: 0 24
+NUL 0 mit 40: 0 87
+NUL 0 mit 39: 0 24
+NUL 1 mit 24: 1 0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+NUL 1 mit 23: 0 24
+Ereignis 2 mit 600: 0 6
+Ereignis 2 mit 20: 0 6
+Ereignis 2 mit 8: 0 6
+Ereignis 2 mit 7: 0 24
+Ereignis 0 mit 40: 0 6
+Ereignis 0 mit 39: 0 24
+Ereignis 1 mit 24: 0 6
+Ereignis 1 mit 23: 0 24

@@ -1,0 +1,71 @@
+Quelle: ja
+  abmelden: ja
+Quelle ohne Name: Fehler 87
+Quelle mit leerem Namen: Fehler 87
+Quelle Security: Fehler 5
+Quelle A: true
+Quelle schließen: ja
+abmelden ohne: Fehler 6
+schließen ohne: Fehler 6
+leeren ohne: Fehler 6
+sichern ohne: Fehler 6
+zählen ohne: Fehler 6
+ältester ohne: Fehler 6
+melden ohne: Fehler 6
+melden A ohne: Fehler 6
+lesen ohne: Fehler 6
+Benachrichtigung ohne: Fehler 6
+Auskunft ohne: Fehler 6
+öffnen Application: ja
+  zählen: ja
+  schließen: ja
+öffnen unbekannt: ja
+  zählen: ja
+  schließen: ja
+öffnen ohne Name: Fehler 87
+öffnen leer: Fehler 87
+öffnen System: ja
+  zählen: ja
+  schließen: ja
+Sicherung, die es nicht gibt: Fehler 2
+Angaben 0: Fehler 87, gelesen 7777, nötig 7777
+Angaben 1: Fehler 87, gelesen 7777, nötig 7777
+Angaben 2: Fehler 87, gelesen 7777, nötig 7777
+Angaben 4: Fehler 87, gelesen 7777, nötig 7777
+Angaben 8: Fehler 87, gelesen 7777, nötig 7777
+Angaben 7: Fehler 87, gelesen 7777, nötig 7777
+Angaben 13: Fehler 87, gelesen 7777, nötig 7777
+Angaben 21: Fehler 122, gelesen 0, nötig mehr als 55
+lesen ohne Puffer: Fehler 87
+ältester: ja
+Anzahl: ja
+ältester ohne Ziel: Fehler 87
+Anzahl ohne Ziel: Fehler 87
+vor: 0, Aufbau stimmt
+vor: 1, Aufbau stimmt
+vor: 2, Aufbau stimmt
+zurück: 2, Aufbau stimmt
+zurück: 1, Aufbau stimmt
+vor: 1, Aufbau stimmt
+zurück: 1, Aufbau stimmt
+zurück: 0, Aufbau stimmt
+zurück: Fehler 38, Aufbau –
+vor: 0, Aufbau stimmt
+Stelle 2 vor: 2
+danach vor: 3
+Stelle 3 zurück: 3
+danach zurück: 2
+Stelle 0: Fehler 87
+davor: Fehler 87
+weit dahinter: Fehler 87
+weit dahinter zurück: Fehler 87
+neuester zuerst: true
+viele auf einmal: ja, nötig 0, ganz true, mehrere true, lückenlos true
+lesen A: ja
+Aufbau A: stimmt
+zu groß: Fehler 1783
+Auskunft: ja, nötig 4, voll 0
+Auskunft, zu klein: Fehler 122, nötig 4
+Auskunft 1: Fehler 124
+Benachrichtigung: ja
+Benachrichtigung ohne Ereignis: Fehler 6

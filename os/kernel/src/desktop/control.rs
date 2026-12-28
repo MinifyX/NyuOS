@@ -1,0 +1,773 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Das Kontrollzentrum: Klick auf das Zeichen neben der Uhr oder Windows+A. Hier steht nur, was es gibt und was wirkt.
+//!
+//! Neben diesem Zeichen steht ein zweites, solange KI-Agenten laufen. Es öffnet dieselbe Fläche mit einer eigenen Ansicht.
+//!
+//! Es ist ein Aufgeklapptes wie der Kalender, siehe `popup`. Ein Pfeil führt in dieselbe Fläche hinein, dort steht dann mehr dazu.
+use super::{bar::Look, calendar, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, popup::Spot, *};
+use crate::{agents, network};
+use alloc::{format, vec};
+use core::net::{Ipv4Addr, Ipv6Addr};
+use grafik::{pane::Inks, sign::{self, sign, Stroke}, Canvas, BOLD, NORMAL};
+use nt::{energy::*, option::*};
+
+const WIDTH: i32 = 384;
+const PAD: i32 = 14;
+const GAP: i32 = 10;
+/// Große Kachel mit Kreis und Pfeil, auch so hoch ist eine Zeile mit zwei Texten
+const BIG: i32 = 62;
+const CIRCLE: i32 = 38;
+const INNER: i32 = 11;
+/// Kleine Kachel und der Abstand dazwischen
+const SMALL: i32 = 72;
+const SMALL_GAP: i32 = 8;
+const ROUND: i32 = 16;
+/// Runde Knöpfe unten und der Kopf einer Ansicht
+const BUTTON: i32 = 34;
+const BUTTON_GAP: i32 = 4;
+const HEAD: i32 = PAD + BUTTON + 8;
+/// Zeile zum Wählen: am liebsten und mindestens so hoch
+const ROW: (i32, i32) = (44, 24);
+/// Zeile, in der nur etwas steht, und die Überschrift über einer Auswahl
+const LINE: i32 = 26;
+/// Trennlinie mit Abstand und darunter der Weg in die Einstellungen
+const LAST: (i32, i32) = (13, 40);
+const TINY: i32 = 12;
+/// KI-Agenten: Breite, Abstand zum Rand, Überschrift, Zeile, Knopf darin, Knöpfe darunter und ihr Abstand nach oben
+const AGENTS_WIDTH: i32 = 400;
+const AGENTS_PAD: i32 = 16;
+const AGENTS_HEAD: i32 = 26;
+const AGENT: i32 = 58;
+const STOP: (i32, i32) = (70, 28);
+const FOOT: i32 = 32;
+const FOOT_GAP: i32 = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum View {
+    Main,
+    Network,
+    Energy,
+    Power,
+    Agents,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Part {
+    /// Kachel, die in eine Ansicht führt, und der Knopf zum Ausschalten
+    Open(View),
+    Quiet,
+    Calm,
+    Pill,
+    Help,
+    Lock,
+    Settings,
+    Back,
+    Row(usize),
+    /// Zu den Einstellungen dazu
+    More,
+    /// Diesen Agenten stoppen, oder alle
+    Stop(u32),
+    StopAll,
+}
+#[derive(Clone, Copy)]
+pub struct Control {
+    view: View,
+    /// Der Benutzer ist mit Tasten unterwegs.
+    pub keys: bool,
+}
+/// Was über das Netz zu lesen ist
+#[derive(Default, PartialEq)]
+pub struct Net {
+    card: bool,
+    connected: bool,
+    lines: Vec<(&'static str, String)>,
+}
+impl Net {
+    fn state(&self) -> &'static str {
+        match self {
+            Net { connected: true, .. } => "Verbunden",
+            Net { card: true, .. } => "Nicht verbunden",
+            _ => "Keine Karte",
+        }
+    }
+}
+/// Ein KI-Agent, der gerade läuft
+#[derive(Clone, PartialEq)]
+pub struct Agent {
+    pub number: u32,
+    pub name: String,
+    /// Ordner, in dem er arbeitet, ohne den Weg dahin
+    pub folder: String,
+    pub programs: usize,
+}
+impl Agent {
+    fn text(&self) -> String {
+        let programs = if self.programs == 1 { "1 Programm".into() } else { format!("{} Programme", self.programs) };
+        if self.folder.is_empty() { programs } else { format!("Arbeitet in „{}“, {programs}", self.folder) }
+    }
+}
+/// Dasselbe für die KI-Agenten: Es läuft vielleicht einer mehr oder weniger.
+static AGENTS_CHANGED: AtomicBool = AtomicBool::new(true);
+pub fn agents_changed() {
+    AGENTS_CHANGED.store(true, Relaxed);
+    CHANGED.signal();
+}
+/// Wen der Benutzer hier gestoppt hat: Konto und Nummer, 0 = alle. Beendet wird erst, wenn der Schreibtisch frei ist, Programme zeichnen darauf.
+static STOPPED: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
+fn renew_agents() {
+    let stopped = core::mem::take(&mut *STOPPED.lock());
+    stopped.into_iter().for_each(|(user, number)| agents::stop_one(user, number));
+    if !AGENTS_CHANGED.swap(false, Relaxed) {
+        return;
+    }
+    let Some(user) = with(|desktop| desktop.session) else { return };
+    let agents = agents::shown(user);
+    with(|desktop| if desktop.session == user && desktop.agents != agents {
+        // Die anderen Zeichen und Programme rücken beiseite.
+        desktop.damage_taskbar();
+        desktop.agents = agents;
+        desktop.damage_taskbar();
+        if desktop.shows_agents() {
+            if desktop.agents.is_empty() { desktop.close_popup() } else { desktop.fit_control() }
+        }
+    });
+}
+/// Nach dem Zeichnen soll jemand nachsehen, wie es dem Netz geht. Solange der Schreibtisch gesperrt ist, darf darauf niemand warten.
+static WANTED: AtomicBool = AtomicBool::new(true);
+pub fn want() {
+    WANTED.store(true, Relaxed);
+    AGENTS_CHANGED.store(true, Relaxed);
+}
+pub fn renew() {
+    renew_agents();
+    if !WANTED.swap(false, Relaxed) {
+        return;
+    }
+    let info = network::info();
+    let four = |ip: u32| (ip != 0).then(|| format!("{}", Ipv4Addr::from(ip)));
+    let six = |ip: [u8; 16]| (ip != [0; 16]).then(|| format!("{}", Ipv6Addr::from(ip)));
+    let ip = four(info.ip).or_else(|| six(info.addresses[0]));
+    let lines = [("Adresse", ip.clone()), ("Router", four(info.gateway).or_else(|| six(info.gateway6))), ("Namensserver", four(info.names[0]).or_else(|| six(info.names6[0])))];
+    let net = Net { card: info.card != 0, connected: info.card != 0 && ip.is_some(), lines: lines.into_iter().filter_map(|(name, value)| Some((name, value?))).collect() };
+    with(|desktop| if desktop.net != net {
+        desktop.net = net;
+        desktop.fit_control();
+    });
+}
+/// Minuten, nach denen der Bildschirm ausgeht, 0 = nie
+const TIMES: [u32; 5] = [5, 10, 30, 60, 0];
+fn long(minutes: u32) -> String {
+    match minutes {
+        0 => "Nie".into(),
+        1 => "Nach 1 Minute".into(),
+        60 => "Nach 1 Stunde".into(),
+        _ if minutes % 60 == 0 => format!("Nach {} Stunden", minutes / 60),
+        _ => format!("Nach {minutes} Minuten"),
+    }
+}
+/// Dasselbe für die Kachel
+fn short(minutes: u32) -> String {
+    match minutes {
+        0 => "Bleibt an".into(),
+        _ if minutes % 60 == 0 => format!("Nach {} Std.", minutes / 60),
+        _ => format!("Nach {minutes} Min."),
+    }
+}
+/// Name, Zeichen und Nummer für `start::wish`
+const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), ("Neustart", sign::RESTART, 0), ("Abmelden", sign::SIGN_OUT, 2)];
+
+impl Desktop {
+    fn dark(&self) -> u32 {
+        self.energy.plan.0 & ENERGY_DARK
+    }
+    /// Was anderswo eingestellt ist, steht auch zur Wahl.
+    fn times(&self) -> Vec<u32> {
+        let mut times = TIMES.to_vec();
+        if !times.contains(&self.dark()) {
+            times.push(self.dark());
+            times.sort_by_key(|&minutes| if minutes == 0 { u32::MAX } else { minutes });
+        }
+        times
+    }
+    fn control_rows(&self, view: View) -> usize {
+        match view {
+            View::Energy => self.times().len(),
+            View::Power => WISHES.len(),
+            View::Agents => {
+                let (count, room) = (self.agents.len(), self.agents_room());
+                if count as i32 * AGENT <= room { count } else { ((room - LINE) / AGENT).max(1) as usize }
+            }
+            _ => 0,
+        }
+    }
+    /// Platz für die Zeilen der Agenten
+    fn agents_room(&self) -> i32 {
+        self.work_on(self.dock.here).height() - 2 * calendar::AWAY - 2 * AGENTS_PAD - AGENTS_HEAD - FOOT
+    }
+    /// Höhe ohne die Zeilen zum Wählen, wie hoch jede davon ist und wie viele nebeneinander liegen: Auf einem kleinen Bildschirm rücken sie zusammen.
+    fn control_heights(&self, view: View) -> (i32, i32, i32) {
+        let fixed = match view {
+            View::Main => return (2 * PAD + BIG + SMALL + BUTTON + 2 * GAP, 0, 1),
+            View::Network => HEAD + BIG + SMALL_GAP + LINE * self.net.lines.len() as i32 + LAST.0 + LAST.1 + GAP,
+            View::Energy => HEAD + LINE + LAST.0 + LAST.1 + GAP,
+            View::Power => HEAD + PAD,
+            View::Agents => {
+                let count = self.control_rows(view);
+                let line = if count < self.agents.len() { LINE } else { 0 };
+                // Eine Zeile mehr ist wichtiger als der Abstand vor den Knöpfen.
+                let gap = (self.agents_room() - line - count as i32 * AGENT).clamp(0, FOOT_GAP);
+                return (2 * AGENTS_PAD + AGENTS_HEAD + line + gap + FOOT, AGENT, 1);
+            }
+        };
+        let (count, room) = (self.control_rows(view) as i32, self.work_on(self.dock.here).height() - 2 * calendar::AWAY - fixed);
+        let across = if count * ROW.1 > room { 2 } else { 1 };
+        (fixed, (room / ((count + across - 1) / across).max(1)).clamp(ROW.1, ROW.0), across)
+    }
+    fn control_area(&self, view: View) -> Rect {
+        let (fixed, row, across) = self.control_heights(view);
+        self.beside_bar(i32::MAX / 2, (if view == View::Agents { AGENTS_WIDTH } else { WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
+    }
+    /// Alles, was sich darin wählen lässt, in der Reihenfolge der Tabulatortaste
+    fn control_parts(&self, area: &Rect, view: View) -> Vec<(Part, Rect)> {
+        let (left, top, wide) = (area.left + PAD, area.top + PAD, area.width() - 2 * PAD);
+        let foot = |at: i32| Rect::sized(area.right - PAD - 2 - BUTTON * (3 - at) - BUTTON_GAP * (2 - at), area.bottom - PAD - BUTTON, BUTTON, BUTTON);
+        if view == View::Main {
+            let half = (wide - GAP) / 2;
+            let quarter = (wide - 3 * SMALL_GAP) / 4;
+            let mut parts = vec![(Part::Open(View::Network), Rect::sized(left, top, half, BIG)), (Part::Open(View::Energy), Rect::sized(left + half + GAP, top, half, BIG))];
+            parts.extend((0..).zip([Part::Quiet, Part::Calm, Part::Pill, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (quarter + SMALL_GAP), top + BIG + GAP, quarter, SMALL))));
+            parts.extend((0..).zip([Part::Lock, Part::Settings, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
+            return parts;
+        }
+        if view == View::Agents {
+            let foot = |right: i32, wide: i32| Rect::sized(right - wide, area.bottom - AGENTS_PAD - FOOT, wide, FOOT);
+            let mut parts: Vec<_> = (0..).zip(&self.agents[..self.control_rows(view)]).map(|(at, agent)|
+                (Part::Stop(agent.number), Rect::sized(area.right - AGENTS_PAD - STOP.0, area.top + AGENTS_PAD + AGENTS_HEAD + AGENT * at + (AGENT - STOP.1) / 2, STOP.0, STOP.1))).collect();
+            let all = foot(area.right - AGENTS_PAD, 48 + NORMAL.width("Alles stoppen", TEXT_SIZE));
+            parts.extend([(Part::More, foot(all.left - 10, 28 + NORMAL.width("Einstellungen", TEXT_SIZE))), (Part::StopAll, all)]);
+            return parts;
+        }
+        let ((_, row, across), more) = (self.control_heights(view), Rect::sized(left, area.bottom - GAP - LAST.1, wide, LAST.1));
+        let from = area.top + HEAD + if view == View::Energy { LINE } else { 0 };
+        let mut parts = vec![(Part::Back, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON))];
+        parts.extend((0..self.control_rows(view)).map(|at| {
+            let (line, column) = (at as i32 / across, at as i32 % across);
+            (Part::Row(at), Rect::sized(left + wide / across * column, from + row * line, wide / across, row))
+        }));
+        parts.extend((view != View::Power).then_some((Part::More, more)));
+        parts
+    }
+    fn control_title(&self, view: View) -> &'static str {
+        match view {
+            View::Main => "",
+            View::Network => "Netzwerk",
+            View::Energy => "Energie",
+            View::Power => "Ausschalten",
+            View::Agents => "KI-Agenten",
+        }
+    }
+    pub fn control_spot(&self, area: &Rect, control: Control, x: i32, y: i32) -> Option<Spot> {
+        self.control_parts(area, control.view).into_iter().find(|(_, place)| place.contains(x, y)).map(|(part, _)| Spot::Control(part))
+    }
+    /// Klick auf das Zeichen oder Windows+A, dann mit `keys`
+    pub fn toggle_control(&mut self, keys: bool) {
+        if self.control().is_some() {
+            return self.close_popup();
+        }
+        self.close_start();
+        self.come_here();
+        want();
+        let chosen = keys.then_some(Spot::Control(Part::Open(View::Network)));
+        self.show_control(self.control_area(View::Main), Control { view: View::Main, keys }, chosen);
+    }
+    /// Klick auf das Zeichen für laufende KI-Agenten
+    pub fn show_agents(&mut self) {
+        self.close_start();
+        self.come_here();
+        want();
+        self.show_control(self.control_area(View::Agents), Control { view: View::Agents, keys: false }, None);
+    }
+    pub fn shows_agents(&self) -> bool {
+        self.control().is_some_and(|control| control.view == View::Agents)
+    }
+    /// Zeigt eine andere Ansicht in derselben Fläche. `from` ist mit den Tasten danach gewählt.
+    fn turn_control(&mut self, view: View, from: Option<Part>) {
+        let Some(keys) = self.control().map(|control| control.keys) else { return };
+        self.damage_popup();
+        self.end_center();
+        let area = self.control_area(view);
+        let first = from.or_else(|| self.control_parts(&area, view).get(usize::from(self.control_rows(view) > 0)).map(|one| one.0));
+        self.set_control(area, Control { view, keys }, first.filter(|_| keys).map(Spot::Control));
+        self.damage_popup();
+        self.look();
+        if !keys {
+            // Unter dem Zeiger ist jetzt etwas anderes.
+            self.move_popup();
+        }
+    }
+    /// Das Netz hat sich geändert, vielleicht passt jetzt mehr oder weniger hinein.
+    fn fit_control(&mut self) {
+        let Some(control) = self.control() else { return };
+        let (area, chosen) = (self.control_area(control.view), self.chosen_control());
+        self.damage_popup();
+        if self.areas_at_bar()[0] != area {
+            self.end_center();
+        }
+        self.set_control(area, control, chosen.map(Spot::Control));
+        self.damage_popup();
+        self.look();
+    }
+    pub fn use_control(&mut self, part: Part) {
+        let Some(control) = self.control() else { return };
+        match (part, control.view) {
+            (Part::Open(view), _) => self.turn_control(view, None),
+            (Part::Back, view) => self.turn_control(View::Main, Some(Part::Open(view))),
+            (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
+            (Part::Calm | Part::Pill, _) => {
+                self.set_bar(Look(self.dock.look.0 ^ if part == Part::Calm { BAR_CALM } else { BAR_NO_PILL }));
+                start::remember();
+            }
+            (Part::Help, _) => self.go_from_control("ms-settings:easeofaccess"),
+            (Part::Settings, _) => self.go_from_control(start::SETTINGS),
+            (Part::More, View::Network) => self.go_from_control("ms-settings:network"),
+            (Part::More, View::Agents) => self.go_from_control("ms-settings:agents"),
+            (Part::More, _) => self.go_from_control("ms-settings:powersleep"),
+            // Ist er beendet, verschwindet seine Zeile von selbst.
+            (Part::Stop(number), _) => STOPPED.lock().push((self.session, number)),
+            (Part::StopAll, _) => STOPPED.lock().push((self.session, 0)),
+            (Part::Lock, _) => {
+                self.close_popup();
+                self.lock(true);
+            }
+            (Part::Row(at), View::Energy) => {
+                let Some(&minutes) = self.times().get(at) else { return };
+                self.set_plan(energy::Plan(self.energy.plan.0 & !ENERGY_DARK | minutes));
+                energy::remember(self.energy.plan);
+                self.fit_control();
+            }
+            (Part::Row(at), _) => {
+                self.close_popup();
+                WISHES.get(at).into_iter().for_each(|wish| start::wish(wish.2));
+            }
+        }
+    }
+    fn go_from_control(&mut self, path: &str) {
+        self.close_popup();
+        start::choose_path(path.into());
+    }
+    /// Eine Taste. `false`, wenn sie es schließen soll.
+    pub fn control_key(&mut self, code: u8, back: bool) -> bool {
+        let Some(control) = self.control() else { return false };
+        let (parts, chosen) = (self.control_parts(&self.areas_at_bar()[0], control.view), self.chosen_control());
+        let at = parts.iter().position(|one| Some(one.0) == chosen);
+        let (count, middle) = (parts.len(), |area: &Rect| (area.left + area.right, area.top + area.bottom));
+        let next = match (code, at) {
+            (0x1b, _) if matches!(control.view, View::Main | View::Agents) => return false,
+            (0x1b | 0x08, _) => {
+                if !matches!(control.view, View::Main | View::Agents) {
+                    self.keep_keys();
+                    self.use_control(Part::Back);
+                }
+                return true;
+            }
+            (0x0d | 0x20, Some(at)) => {
+                self.keep_keys();
+                self.use_control(parts[at].0);
+                return true;
+            }
+            (0x09, _) => at.map_or(if back { count - 1 } else { 0 }, |at| (at + if back { count - 1 } else { 1 }) % count),
+            (0x24, _) => 0,
+            (0x23, _) => count - 1,
+            (0x25..=0x28, None) => 0,
+            // Links und rechts geht es in derselben Reihe weiter, nach oben und unten zur nächsten Reihe und darin zum Nächsten.
+            (0x25..=0x28, Some(at)) => {
+                let own = parts[at].1;
+                let far = |area: &Rect| {
+                    let (x, y) = (middle(area).0 - middle(&own).0, middle(area).1 - middle(&own).1);
+                    let beside = area.top < own.bottom && own.top < area.bottom;
+                    match code {
+                        0x25 | 0x27 => (beside && (x < 0) == (code == 0x25) && x != 0).then_some(x.abs()),
+                        _ => (!beside && (y < 0) == (code == 0x26)).then_some(2 * y.abs() + x.abs()),
+                    }
+                };
+                (0..count).filter_map(|i| Some((far(&parts[i].1)?, i))).min().map_or(at, |one| one.1)
+            }
+            _ => return true,
+        };
+        self.keep_keys();
+        self.point(Some(Spot::Control(parts[next].0)));
+        self.damage_popup();
+        true
+    }
+
+    pub fn control_content(&self, canvas: &mut Canvas, cache: &mut TextCache, own: Inks) {
+        let Some(control) = self.control() else { return };
+        let (area, chosen, inks, net) = (self.areas_at_bar()[0], self.chosen_control(), card_inks(own), &self.net);
+        let (back, on_back) = self.mark_inks(&inks);
+        let middle = |place: &Rect, line: i32| place.top + (place.height() - line) / 2;
+        // Zeichen in einem Kreis, gefüllt = an
+        let circle = |canvas: &mut Canvas, tile: &Rect, on: bool, draw: &dyn Fn(&mut Canvas, i32, i32, grafik::Color)| {
+            let place = Rect::sized(tile.left + INNER, tile.top + (tile.height() - CIRCLE) / 2, CIRCLE, CIRCLE);
+            if on { canvas.pill(&place, back) } else { plate(canvas, &place, CIRCLE / 2, inks.hair) }
+            draw(canvas, place.left + 9, place.top + 9, if on { on_back } else { inks.ink });
+        };
+        let two = |canvas: &mut Canvas, cache: &mut TextCache, tile: &Rect, title: &str, text: &str| {
+            let (left, half) = (tile.left + INNER + CIRCLE + 10, tile.top + tile.height() / 2);
+            let room = tile.right - 34 - left;
+            canvas.text_within(cache, &BOLD, TEXT_SIZE, left, half - 1 - BOLD.line(TEXT_SIZE), room, title, inks.ink);
+            canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, half, room, text, inks.second);
+        };
+        let network = |canvas: &mut Canvas, x: i32, y: i32, ink| sign::network(canvas, x, y, 20, ink);
+        let bolt = |canvas: &mut Canvas, x: i32, y: i32, ink| sign(canvas, sign::BOLT, x, y, 20, ink);
+        let mut ring = None;
+        for (part, place) in self.control_parts(&area, control.view) {
+            let hot = chosen == Some(part);
+            let look = if hot { inks.hover } else { inks.plate };
+            let mut round = ROUND;
+            match part {
+                Part::Open(view @ (View::Network | View::Energy)) => {
+                    plate(canvas, &place, ROUND, look);
+                    if view == View::Network {
+                        circle(canvas, &place, net.connected, &network);
+                        two(canvas, cache, &place, "Netzwerk", net.state());
+                    } else {
+                        circle(canvas, &place, false, &bolt);
+                        two(canvas, cache, &place, "Energie", &short(self.dark()));
+                    }
+                    sign(canvas, sign::FORWARD, place.right - 27, place.top + (BIG - 18) / 2, 18, inks.ink);
+                }
+                Part::Quiet | Part::Calm | Part::Pill | Part::Help => {
+                    let (on, strokes, text) = match part {
+                        Part::Quiet => (self.has_quiet(), sign::BELL, "Nicht stören"),
+                        Part::Calm => (self.is_calm(), sign::CALM, "Weniger Bewegung"),
+                        Part::Pill => (!self.dock.look.has(BAR_NO_PILL), sign::PILL, "Pille"),
+                        _ => (false, grafik::badge::HUMAN, "Hilfen"),
+                    };
+                    plate(canvas, &place, ROUND, if on { (back, 255) } else { look });
+                    let ink = if on { on_back } else { inks.ink };
+                    let lines = news::wrapped(text, place.width() - 8, 2, |text| NORMAL.width(text, TINY));
+                    let (line, top) = (NORMAL.line(TINY), place.top + if lines.len() > 1 { 10 } else { 16 });
+                    sign(canvas, strokes, place.left + (place.width() - 20) / 2, top, 20, ink);
+                    for (at, text) in (0..).zip(&lines) {
+                        centered(canvas, cache, &Rect::sized(place.left, top + 25 + line * at, place.width(), line), &NORMAL, TINY, text, ink);
+                    }
+                }
+                Part::Lock | Part::Settings | Part::Open(_) => {
+                    round = BUTTON / 2;
+                    plate(canvas, &place, round, look);
+                    sign(canvas, match part { Part::Lock => sign::LOCK, Part::Settings => sign::SLIDERS, _ => sign::POWER }, place.left + 8, place.top + 8, 18, inks.ink);
+                }
+                Part::Back => {
+                    round = BUTTON / 2;
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    sign(canvas, sign::BACK, place.left + 8, place.top + 8, 18, inks.ink);
+                    canvas.text(cache, &BOLD, 15, place.left + 34, middle(&place, BOLD.line(15)), self.control_title(control.view), inks.ink);
+                }
+                Part::Row(at) => {
+                    round = 10;
+                    let on = control.view == View::Energy && self.times().get(at) == Some(&self.dark());
+                    if on || hot {
+                        plate(canvas, &place, round, look);
+                    }
+                    let (left, text) = if control.view == View::Energy { (12, long(self.times().get(at).copied().unwrap_or(0))) } else {
+                        sign(canvas, WISHES[at].1, place.left + 12, middle(&place, 20), 20, inks.ink);
+                        (44, WISHES[at].0.into())
+                    };
+                    canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + left, middle(&place, NORMAL.line(TEXT_SIZE)), &text, inks.ink);
+                    if on {
+                        sign(canvas, sign::CHECK, place.right - 30, middle(&place, 18), 18, inks.ink);
+                    }
+                }
+                Part::Stop(_) | Part::StopAll | Part::More if control.view == View::Agents => {
+                    round = 8;
+                    let all = part == Part::StopAll;
+                    let (back, on_back) = (grafik::accent(self.tint), ON_ACCENT);
+                    if all { plate(canvas, &place, round, (back, if hot { 225 } else { 255 })) } else { field(canvas, &place, round, 1, inks.edge, if hot { inks.hover } else { own.plate }) }
+                    let (size, text) = match part { Part::Stop(_) => (TITLE_SIZE, "Stoppen"), Part::StopAll => (TEXT_SIZE, "Alles stoppen"), _ => (TEXT_SIZE, "Einstellungen") };
+                    let text_area = if all {
+                        plate(canvas, &Rect::sized(place.left + 15, middle(&place, 9), 9, 9), 2, (on_back, 255));
+                        Rect { left: place.left + 20, ..place }
+                    } else { place };
+                    centered(canvas, cache, &text_area, &NORMAL, size, text, if all { on_back } else { inks.ink });
+                }
+                Part::Stop(_) | Part::StopAll => {}
+                Part::More => {
+                    round = 10;
+                    plate(canvas, &Rect::sized(place.left, place.top - LAST.0 / 2 - 1, place.width(), 1), 0, inks.hair);
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    let text = if control.view == View::Network { "Netzwerk-Einstellungen" } else { "Energie-Einstellungen" };
+                    canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + 12, middle(&place, NORMAL.line(TEXT_SIZE)), text, inks.ink);
+                }
+            }
+            if control.keys && hot {
+                ring = Some((place.grown(2), round + 2));
+            }
+        }
+        // Wo die Tasten stehen, ist ein Ring. Er kommt zuletzt, sonst läge die nächste Zeile darauf.
+        if let Some((place, round)) = ring {
+            field(canvas, &place, round, 2, (inks.ink, 255), (inks.ink, 0));
+        }
+        let (left, wide) = (area.left + PAD, WIDTH - 2 * PAD);
+        match control.view {
+            View::Agents => {
+                let (left, wide, top) = (area.left + AGENTS_PAD, area.width() - 2 * AGENTS_PAD, area.top + AGENTS_PAD);
+                canvas.text(cache, &BOLD, 15, left, top, self.control_title(control.view), inks.ink);
+                let count = self.control_rows(control.view);
+                for (at, agent) in (0..).zip(&self.agents[..count]) {
+                    let line = Rect::sized(left, top + AGENTS_HEAD + AGENT * at, wide, AGENT);
+                    plate(canvas, &Rect { bottom: line.top + 1, ..line }, 0, inks.hair);
+                    let tile = Rect::sized(left, line.top + (AGENT - CIRCLE) / 2, CIRCLE, CIRCLE);
+                    plate(canvas, &tile, 10, inks.hair);
+                    sign(canvas, sign::BUBBLE, tile.left + 9, tile.top + 9, 20, inks.ink);
+                    let (from, half) = (tile.right + 12, line.top + AGENT / 2);
+                    let room = line.right - STOP.0 - 10 - from;
+                    canvas.text_within(cache, &NORMAL, TEXT_SIZE, from, half - 1 - NORMAL.line(TEXT_SIZE), room, &agent.name, inks.ink);
+                    canvas.text_within(cache, &NORMAL, TITLE_SIZE, from, half, room, &agent.text(), inks.second);
+                }
+                if count < self.agents.len() {
+                    canvas.text(cache, &NORMAL, TITLE_SIZE, left, top + AGENTS_HEAD + AGENT * count as i32 + 4, &format!("und {} weitere", self.agents.len() - count), inks.second);
+                }
+            }
+            View::Network => {
+                let tile = Rect::sized(left, area.top + HEAD, wide, BIG);
+                plate(canvas, &tile, ROUND, inks.plate);
+                circle(canvas, &tile, net.connected, &network);
+                two(canvas, cache, &tile, if net.card { "Kabel" } else { "Kein Netzwerk" }, net.state());
+                if net.connected {
+                    sign(canvas, sign::CHECK, tile.right - 30, tile.top + (BIG - 18) / 2, 18, inks.ink);
+                }
+                for (at, (name, value)) in (0..).zip(&net.lines) {
+                    let line = Rect::sized(left + 12, tile.bottom + SMALL_GAP + LINE * at, wide - 24, LINE);
+                    let top = middle(&line, NORMAL.line(TITLE_SIZE));
+                    canvas.text(cache, &NORMAL, TITLE_SIZE, line.left, top, name, inks.second);
+                    let own = NORMAL.width(value, TITLE_SIZE).min(line.width() - 100);
+                    canvas.text_within(cache, &NORMAL, TITLE_SIZE, line.right - own, top, own, value, inks.ink);
+                }
+            }
+            View::Energy => {
+                canvas.text(cache, &NORMAL, TITLE_SIZE, left + 12, area.top + HEAD + (LINE - NORMAL.line(TITLE_SIZE)) / 2 - 2, "Bildschirm ausschalten", inks.second);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Drückt irgendetwas darin, das kein Programm startet und den PC nicht ausschaltet.
+#[cfg(feature = "selftest")]
+pub(super) fn stir(d: &mut Desktop, below: &mut impl FnMut(i32) -> i32) {
+    let Some(control) = d.control() else { return d.toggle_control(below(2) == 0) };
+    let mut parts: Vec<Part> = d.control_parts(&d.areas_at_bar()[0], control.view).into_iter().map(|one| one.0).collect();
+    parts.retain(|part| matches!(part, Part::Open(_) | Part::Quiet | Part::Calm | Part::Pill | Part::Back));
+    match below(3) {
+        0 => drop(d.control_key([0x09, 0x25, 0x26, 0x27, 0x28][below(5) as usize], below(2) == 0)),
+        _ => d.use_control(parts[below(parts.len() as i32) as usize]),
+    }
+    start::remembers();
+}
+/// Mit `only` nur eine der Lagen, denn jede zeichnet mehrmals den ganzen Bildschirm.
+#[cfg(feature = "selftest")]
+pub fn test(only: Option<usize>) {
+    let scale = with(|d| d.scale.percent()).unwrap();
+    with(|d| {
+        let (look, pointer, plan) = (d.dock.look, d.pointer, d.energy.plan);
+        news::start_over(d);
+        let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+        let (low, high) = (bar_height_bits(BAR_LOW), bar_height_bits(BAR_HIGH));
+        let looks = [(100, 0), (200, BAR_TOP | BAR_GLASS | high), (150, BAR_LEFT | BAR_GLASS), (125, BAR_RIGHT | low), (200, BAR_DOCK | high), (100, BAR_DOCK | BAR_TOP | BAR_GLASS | low),
+            (150, BAR_DOCK | BAR_LEFT), (100, BAR_DOCK | BAR_RIGHT | BAR_GLASS | BAR_TWELVE | BAR_NO_DATE)];
+        let looks = only.map_or(&looks[..], |at| &looks[at % looks.len()..][..1]);
+        for (round, &(percent, set)) in looks.iter().enumerate() {
+            d.rescale(Scale::new(percent)).unwrap();
+            d.set_bar(Look(set | BAR_MOTION_NONE));
+            d.net = Net { card: true, connected: true, lines: vec![("Adresse", "10.0.2.15".into()), ("Router", "10.0.2.2".into()), ("Namensserver", "fe80:1234:5678:9abc:def0:1234:5678:9abc".into())] };
+            d.energy.plan = energy::Plan(7);
+            // Einer, ein paar und mehr, als Platz haben. Ganz ohne ist auch das Zeichen weg.
+            assert!(d.agents_on(0).is_empty());
+            // In jeder zweiten Lage steht auch das Kürzel des Layouts da.
+            let layouts = layouts::pretend(if round % 2 == 1 { vec![0x409] } else { Vec::new() });
+            d.renew_layout();
+            assert_eq!(d.layout, (round % 2 == 1).then_some("DE"));
+            let places = [d.signs_on(0), d.clock_on(0)];
+            for count in [1, 3, 40] {
+                let name = format!("KI-Agenten {percent} {set:#x} {count}");
+                d.damage_taskbar();
+                d.agents = (1..=count).map(|number| Agent { number, name: format!("Agent {number}"), folder: "webseite".into(), programs: number as usize }).collect();
+                d.damage_taskbar();
+                // Im Dock gehört das Zeichen mit auf die Fläche der Uhr, sie wächst genau darum.
+                let more = match (d.has_dock(), d.dock.look.is_upright()) {
+                    (false, _) => (0, 0),
+                    (_, true) => (0, d.agents_long()),
+                    _ => (d.agents_long(), 0),
+                };
+                let [signs, clock] = places.map(|area| (area.width(), area.height()));
+                assert_eq!([d.signs_on(0), d.clock_on(0)].map(|area| (area.width(), area.height())), [signs, (clock.0 + more.0, clock.1 + more.1)], "{name}: Uhr anders groß");
+                let sign = middle(d.agents_on(0));
+                assert!(d.hit(sign.0, sign.1) == Hit::Agents && d.agents_on(0).meet(&d.signs_on(0)).is_empty(), "{name}: Zeichen nicht zu treffen");
+                d.click(sign.0, sign.1);
+                let (area, work) = (d.areas_at_bar()[0], d.work_area());
+                assert!(d.shows_agents() && area.meet(&work) == area, "{name}: {area:?} in {work:?}");
+                let parts = d.control_parts(&area, View::Agents);
+                let rows = d.control_rows(View::Agents);
+                assert!(rows > 0 && parts.len() == rows + 2 && (count == 40 || rows == count as usize), "{name}: {rows} Zeilen");
+                for (i, (part, place)) in parts.iter().enumerate() {
+                    assert!(place.meet(&area) == *place && parts[..i].iter().all(|other| other.1.meet(place).is_empty()), "{name}: {part:?} {place:?}");
+                    let (x, y) = middle(*place);
+                    assert!(d.hit(x, y) == Hit::Popup(Some(Spot::Control(*part))), "{name}: {part:?}");
+                }
+                // Gestoppt wird genau der, dessen Knopf es ist, und offen bleibt es, bis er weg ist.
+                let (x, y) = middle(parts[rows - 1].1);
+                d.click(x, y);
+                assert!(core::mem::take(&mut *STOPPED.lock()) == [(d.session, rows as u32)] && d.shows_agents(), "{name}");
+                let (x, y) = middle(parts[rows + 1].1);
+                d.click(x, y);
+                assert!(core::mem::take(&mut *STOPPED.lock()) == [(d.session, 0)], "{name}");
+                if count == [1, 3, 40][round % 3] {
+                    d.paint();
+                    assert_eq!(d.stale(&d.all()), None, "{name}");
+                }
+                d.click(sign.0, sign.1);
+                assert!(d.popup.is_none(), "{name}");
+            }
+            d.damage_taskbar();
+            d.agents.truncate(2);
+            d.damage_taskbar();
+            let sign = middle(d.signs_on(0));
+            assert!(d.hit(sign.0, sign.1) == Hit::Status, "{percent} {set:#x}: Zeichen nicht zu treffen");
+            d.click(sign.0, sign.1);
+            for (at, view) in [View::Main, View::Network, View::Energy, View::Power].into_iter().enumerate() {
+                let name = format!("Kontrollzentrum {percent} {set:#x} {view:?}");
+                if view != View::Main {
+                    d.use_control(Part::Open(view));
+                }
+                let (area, work) = (d.areas_at_bar()[0], d.work_area());
+                assert!(d.control().is_some_and(|control| control.view == view) && area.meet(&work) == area, "{name}: {area:?} in {work:?}");
+                let parts = d.control_parts(&area, view);
+                for (i, (part, place)) in parts.iter().enumerate() {
+                    assert!(place.meet(&area) == *place && place.width().min(place.height()) >= 24 && parts[..i].iter().all(|other| other.1.meet(place).is_empty()), "{name}: {part:?} {place:?}");
+                    let (x, y) = middle(*place);
+                    assert!(d.hit(x, y) == Hit::Popup(Some(Spot::Control(*part))), "{name}: {part:?}");
+                }
+                let (x, y) = middle(parts[parts.len() - 1].1);
+                d.to(x, y);
+                // Alles zu zeichnen dauert, deshalb in jeder Lage nur eine der Ansichten.
+                if at == (round + only.unwrap_or(0) / looks.len().max(8)) % 4 {
+                    d.paint();
+                    assert_eq!(d.stale(&d.all()), None, "{name}");
+                }
+                if view != View::Main {
+                    d.use_control(Part::Back);
+                }
+            }
+            // Ein Klick auf das Zeichen schließt es wieder, einer daneben auch.
+            d.click(sign.0, sign.1);
+            assert!(d.popup.is_none());
+            d.click(sign.0, sign.1);
+            let area = d.areas_at_bar()[0];
+            d.click(area.left - 5, (area.top + area.bottom) / 2);
+            assert!(d.popup.is_none());
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "Kontrollzentrum {percent} {set:#x}: danach");
+            d.damage_taskbar();
+            d.agents.clear();
+            d.damage_taskbar();
+            layouts::pretend(layouts);
+            d.renew_layout();
+        }
+        // Nur mit Tasten
+        d.rescale(Scale::ONE).unwrap();
+        d.set_bar(Look::default());
+        d.held = [0; 4];
+        let press = |d: &mut Desktop, code: u8| for down in [true, false] {
+            d.key(Key { code, scan: 1, extended: false, down, c: None, dead: None }, &Keyboard::default());
+        };
+        let windows_a = |d: &mut Desktop| for (code, down) in [(0x5b, true), (0x41, true), (0x41, false), (0x5b, false)] {
+            d.key(Key { code, scan: 1, extended: false, down, c: None, dead: None }, &Keyboard::default());
+        };
+        windows_a(d);
+        assert!(d.chosen_control() == Some(Part::Open(View::Network)) && !d.start.open);
+        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Pill), (0x25, Part::Calm), (0x25, Part::Quiet), (0x26, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
+            (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
+            press(d, code);
+            assert!(d.chosen_control() == Some(wanted), "{code:#x}: {:?} statt {wanted:?}", d.chosen_control());
+        }
+        d.paint();
+        // Hinein, wählen, zurück, schließen
+        press(d, 0x0d);
+        assert!(d.control().is_some_and(|control| control.view == View::Energy) && d.times() == [5, 7, 10, 30, 60, 0]);
+        press(d, 0x23);
+        press(d, 0x26);
+        press(d, 0x20);
+        assert!(d.dark() == 0 && energy::changed() == Some(d.energy.plan.0) && start::remembers(), "{}", d.dark());
+        press(d, 0x1b);
+        assert!(d.chosen_control() == Some(Part::Open(View::Energy)));
+        // Die Schalter wirken und lassen es offen.
+        for _ in 0..2 {
+            let before = (d.has_quiet(), d.dock.look.0);
+            [Part::Quiet, Part::Calm, Part::Pill].into_iter().for_each(|part| d.use_control(part));
+            assert!(d.has_quiet() != before.0 && d.dock.look.0 ^ before.1 == BAR_CALM | BAR_NO_PILL && d.control().is_some() && start::remembers());
+        }
+        press(d, 0x1b);
+        assert!(d.popup.is_none());
+        windows_a(d);
+        windows_a(d);
+        assert!(d.popup.is_none());
+        windows_a(d);
+        d.use_control(Part::Lock);
+        assert!(d.lock.is_some() && d.popup.is_none());
+        d.unlock();
+        d.finish_passage();
+        news::start_over(d);
+        d.energy.plan = plan;
+        d.held = [0; 4];
+        d.set_bar(look);
+        d.to(pointer.0, pointer.1);
+        d.rescale(Scale::new(scale)).unwrap();
+        d.damage(d.all());
+        d.paint();
+    });
+    want();
+    crate::println!("Test Kontrollzentrum: OK");
+}
+/// Bei verschieden großen Bildschirmen: Das Zeichen der KI-Agenten steht auf jedem in dessen Größe, und die Knöpfe sind genau dort, wo sie zu sehen sind.
+#[cfg(feature = "selftest")]
+pub(super) fn test_mixed(d: &mut Desktop) {
+    let (look, pointer) = (d.dock.look, d.pointer);
+    let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+    let accent = grafik::accent(d.tint);
+    for set in [0, BAR_DOCK, BAR_LEFT] {
+        d.set_bar(Look(set));
+        d.damage_taskbar();
+        d.agents = (1..=2).map(|number| Agent { number, name: format!("Agent {number}"), folder: "webseite".into(), programs: 1 }).collect();
+        d.damage_taskbar();
+        for at in 0..d.count_screens() {
+            let name = format!("KI-Agenten {set:#x} auf {at}");
+            let sign = middle(d.agents_on(at));
+            d.click(sign.0, sign.1);
+            d.end_motions();
+            d.paint();
+            let area = d.areas_at_bar()[0];
+            assert!(d.shows_agents() && area.meet(&d.area_on(at)) == area, "{name}: {area:?}");
+            assert_eq!(d.stale(&d.all()), None, "{name}");
+            let parts = d.control_parts(&area, View::Agents);
+            let all = parts.iter().find(|part| part.0 == Part::StopAll).unwrap().1;
+            let y = middle(all).1;
+            assert!([all.left + 3, all.right - 4].map(|x| d.seen((x, y))) == [accent; 2] && [all.left - 3, all.right + 3].iter().all(|&x| d.seen((x, y)) != accent), "{name}: Knopf nicht an seiner Stelle");
+            for (x, stopped) in [(all.left + 1, &[(d.session, 0)][..]), (all.left - 2, &[]), (all.right - 2, &[(d.session, 0)]), (all.right + 1, &[])] {
+                d.click(x, y);
+                assert!(core::mem::take(&mut *STOPPED.lock()) == stopped && d.shows_agents(), "{name}: Klick bei {x} in {all:?}");
+            }
+            d.click(sign.0, sign.1);
+            assert!(d.popup.is_none(), "{name}");
+        }
+        d.damage_taskbar();
+        d.agents.clear();
+        d.damage_taskbar();
+        d.paint();
+        assert_eq!(d.stale(&d.all()), None, "Zeichen bleibt stehen, {set:#x}");
+    }
+    d.set_bar(look);
+    d.to(pointer.0, pointer.1);
+}

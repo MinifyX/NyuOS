@@ -1,0 +1,12 @@
+[package]
+name = "signaturen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+krypto = { path = "../krypto" }
+
+[features]
+# Die Prüfungen auch außerhalb von `cargo test`
+probe = []

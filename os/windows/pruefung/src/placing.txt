@@ -1,0 +1,244 @@
+mit Titelleiste, beides:
+46 [120, 110, 310, 210] 0x10
+  24
+47 [120, 110, 310, 210] 0x10
+  3
+  5 0
+mit Titelleiste, dasselbe:
+46 [120, 110, 310, 210] 0x10
+  24
+mit Titelleiste, nur Stelle:
+46 [130, 110, 310, 210] 0x10
+  24
+47 [130, 110, 310, 210] 0x811
+  3
+mit Titelleiste, nur Größe:
+46 [130, 110, 320, 210] 0x10
+  24
+47 [130, 110, 320, 210] 0x1012
+  5 0
+mit Titelleiste, Rahmen:
+46 [0, 0, 0, 0] 0x33
+47 [130, 110, 320, 210] 0x1833
+mit Titelleiste, zeigen:
+46 [0, 0, 0, 0] 0x53
+47 [130, 110, 320, 210] 0x1853
+mit Titelleiste, nochmal zeigen:
+46 [0, 0, 0, 0] 0x53
+mit Titelleiste, ohne Größe:
+46 [21, 22, 0, 0] 0x11
+47 [21, 22, 320, 210] 0x811
+  3
+mit Titelleiste, ohne Stelle:
+46 [0, 0, 340, 220] 0x12
+  24
+47 [21, 22, 340, 220] 0x1012
+  5 0
+mit Titelleiste, ohne Frage:
+47 [30, 40, 350, 230] 0x410
+  3
+  5 0
+mit Titelleiste, behalten:
+46 [40, 50, 360, 240] 0x10
+  24
+47 [40, 50, 360, 240] 0x10
+mit Titelleiste, geändert:
+46 [50, 50, 360, 240] 0x10
+  24
+47 [50, 50, 333, 240] 0x10
+  3
+  5 0
+mit Titelleiste, zu klein:
+46 [50, 50, 200, 100] 0x10
+  24
+47 [50, 50, 280, 170] 0x1012
+  5 0
+mit Titelleiste, verstecken:
+46 [0, 0, 0, 0] 0x93
+47 [50, 50, 280, 170] 0x1893
+mit Titelleiste, nochmal verstecken:
+46 [0, 0, 0, 0] 0x93
+mit Titelleiste, zeigen und verschieben:
+46 [60, 60, 300, 200] 0x50
+  24
+47 [60, 60, 300, 200] 0x50
+  3
+  5 0
+mit Titelleiste, ShowWindow 0:
+18
+46 [0, 0, 0, 0] 0x93
+47 [60, 60, 300, 200] 0x1893
+5 0
+3
+mit Titelleiste, ShowWindow 0:
+mit Titelleiste, ShowWindow 4:
+18
+46 [0, 0, 0, 0] 0x53
+47 [60, 60, 300, 200] 0x1853
+mit Titelleiste: 300 mal 200
+mit Titelleiste, ShowWindow 3:
+47 0x8020
+  3
+  5 2
+mit Titelleiste, ShowWindow 9:
+47 0x8020
+  3
+  5 0
+mit Titelleiste, ShowWindow 6:
+47 0x8020
+  3
+  5 1
+mit Titelleiste, ShowWindow 9:
+47 0x8020
+  3
+  5 0
+ohne, beides:
+46 [120, 110, 310, 210] 0x10
+47 [120, 110, 310, 210] 0x10
+  3
+  5 0
+ohne, dasselbe:
+46 [120, 110, 310, 210] 0x10
+ohne, nur Stelle:
+46 [130, 110, 310, 210] 0x10
+47 [130, 110, 310, 210] 0x811
+  3
+ohne, nur Größe:
+46 [130, 110, 320, 210] 0x10
+47 [130, 110, 320, 210] 0x1012
+  5 0
+ohne, Rahmen:
+46 [0, 0, 0, 0] 0x33
+47 [130, 110, 320, 210] 0x1833
+ohne, zeigen:
+46 [0, 0, 0, 0] 0x53
+47 [130, 110, 320, 210] 0x1853
+ohne, nochmal zeigen:
+46 [0, 0, 0, 0] 0x53
+ohne, ohne Größe:
+46 [21, 22, 0, 0] 0x11
+47 [21, 22, 320, 210] 0x811
+  3
+ohne, ohne Stelle:
+46 [0, 0, 340, 220] 0x12
+47 [21, 22, 340, 220] 0x1012
+  5 0
+ohne, ohne Frage:
+47 [30, 40, 350, 230] 0x410
+  3
+  5 0
+ohne, behalten:
+46 [40, 50, 360, 240] 0x10
+47 [40, 50, 360, 240] 0x10
+ohne, geändert:
+46 [50, 50, 360, 240] 0x10
+47 [50, 50, 333, 240] 0x10
+  3
+  5 0
+ohne, zu klein:
+46 [50, 50, 200, 100] 0x10
+47 [50, 50, 200, 100] 0x1012
+  5 0
+ohne, verstecken:
+46 [0, 0, 0, 0] 0x93
+47 [50, 50, 200, 100] 0x1893
+ohne, nochmal verstecken:
+46 [0, 0, 0, 0] 0x93
+ohne, zeigen und verschieben:
+46 [60, 60, 300, 200] 0x50
+47 [60, 60, 300, 200] 0x50
+  3
+  5 0
+ohne, ShowWindow 0:
+18
+46 [0, 0, 0, 0] 0x93
+47 [60, 60, 300, 200] 0x1893
+ohne, ShowWindow 0:
+ohne, ShowWindow 4:
+18
+46 [0, 0, 0, 0] 0x53
+47 [60, 60, 300, 200] 0x1853
+ohne: 300 mal 200
+ohne, ShowWindow 3:
+47 0x8020
+  3
+  5 2
+ohne, ShowWindow 9:
+47 0x8020
+  3
+  5 0
+ohne, ShowWindow 6:
+47 0x8020
+  3
+  5 1
+ohne, ShowWindow 9:
+47 0x8020
+  3
+  5 0
+Kind, beides:
+46 [120, 110, 310, 210] 0x10
+47 [120, 110, 310, 210] 0x10
+  3
+  5 0
+Kind, dasselbe:
+46 [120, 110, 310, 210] 0x10
+Kind, nur Stelle:
+46 [130, 110, 310, 210] 0x10
+47 [130, 110, 310, 210] 0x811
+  3
+Kind, nur Größe:
+46 [130, 110, 320, 210] 0x10
+47 [130, 110, 320, 210] 0x1012
+  5 0
+Kind, Rahmen:
+46 [0, 0, 0, 0] 0x33
+47 [130, 110, 320, 210] 0x1833
+Kind, zeigen:
+46 [0, 0, 0, 0] 0x53
+47 [130, 110, 320, 210] 0x1853
+Kind, nochmal zeigen:
+46 [0, 0, 0, 0] 0x53
+Kind, ohne Größe:
+46 [21, 22, 0, 0] 0x11
+47 [21, 22, 320, 210] 0x811
+  3
+Kind, ohne Stelle:
+46 [0, 0, 340, 220] 0x12
+47 [21, 22, 340, 220] 0x1012
+  5 0
+Kind, ohne Frage:
+47 [30, 40, 350, 230] 0x410
+  3
+  5 0
+Kind, behalten:
+46 [40, 50, 360, 240] 0x10
+47 [40, 50, 360, 240] 0x10
+Kind, geändert:
+46 [50, 50, 360, 240] 0x10
+47 [50, 50, 333, 240] 0x10
+  3
+  5 0
+Kind, zu klein:
+46 [50, 50, 200, 100] 0x10
+47 [50, 50, 200, 100] 0x1012
+  5 0
+Kind, verstecken:
+46 [0, 0, 0, 0] 0x93
+47 [50, 50, 200, 100] 0x1893
+Kind, nochmal verstecken:
+46 [0, 0, 0, 0] 0x93
+Kind, zeigen und verschieben:
+46 [60, 60, 300, 200] 0x50
+47 [60, 60, 300, 200] 0x50
+  3
+  5 0
+Kind, ShowWindow 0:
+18
+46 [0, 0, 0, 0] 0x93
+47 [60, 60, 300, 200] 0x1893
+Kind, ShowWindow 0:
+Kind, ShowWindow 4:
+18
+46 [0, 0, 0, 0] 0x53
+47 [60, 60, 300, 200] 0x1853
+Kind: 300 mal 200

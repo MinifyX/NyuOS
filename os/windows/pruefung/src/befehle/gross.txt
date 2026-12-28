@@ -1,0 +1,19 @@
+c,a,b
+@echo off
+for %%f in (c a b) do (
+if defined liste (set "liste=c,a,b,%%f") else set "liste=%%f"
+10
+H
+a
+l
+l
+HaLLo WeLt hallo Welt
+120
+schraeg
+x
+y
+1-2
+gross bat
+abcd.
+tief
+c,a,b

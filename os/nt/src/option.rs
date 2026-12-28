@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Kleine Einstellungen des Schreibtischs für `NyuSetOption`. Sie gelten bis zum Abmelden, merken muss sie sich das Programm.
+
+/// Verlauf der Zwischenablage: 0 aus, 1 an
+pub const OPTION_HISTORY: u32 = 1;
+/// Nach so vielen Sekunden vergisst er etwas, höchstens nach einem Tag. 0 = erst beim Abmelden
+pub const OPTION_HISTORY_LASTS: u32 = 2;
+/// Leert die Zwischenablage samt Verlauf. Der Wert ist 0.
+pub const OPTION_HISTORY_CLEAR: u32 = 3;
+/// Taskleiste und Uhr. Der Wert besteht aus den Teilen darunter, 0 ist der Anfang. Er steht auch in `NtUserGetDesktopInfo`.
+pub const OPTION_BAR: u32 = 4;
+
+/// An welchem Rand sie liegt
+pub const BAR_SIDE: u32 = 3;
+pub const BAR_BOTTOM: u32 = 0;
+pub const BAR_TOP: u32 = 1;
+pub const BAR_LEFT: u32 = 2;
+pub const BAR_RIGHT: u32 = 3;
+/// Start am Anfang und Programme mittig, beides mittig, beides am Anfang. Alle Bits zusammen gibt es nicht.
+pub const BAR_ORDER: u32 = 0xc;
+pub const BAR_APART: u32 = 0;
+pub const BAR_MIDDLE: u32 = 4;
+pub const BAR_FIRST: u32 = 8;
+pub const BAR_SECONDS: u32 = 0x10;
+pub const BAR_NO_DATE: u32 = 0x20;
+/// Blendet sich aus, bis der Zeiger den Rand berührt.
+pub const BAR_HIDES: u32 = 0x40;
+/// Zwölf Stunden mit AM und PM, das gilt für jede Uhrzeit im System.
+pub const BAR_TWELVE: u32 = 0x80;
+/// Der Kalender hinter der Uhr: ohne Kalenderwochen, ohne die Tage der Nachbarmonate
+pub const BAR_NO_WEEKS: u32 = 0x100;
+pub const BAR_NO_BESIDE: u32 = 0x200;
+/// Womit die Woche beginnt: 0 = nach Region, sonst 1 (Montag) bis 7 (Sonntag). Das gilt überall im System.
+pub const BAR_WEEK: u32 = 0x1c00;
+pub const BAR_WEEK_ONE: u32 = 0x400;
+/// Statt der Leiste ein Dock, und Glas statt Milchglas
+pub const BAR_DOCK: u32 = 0x2000;
+pub const BAR_GLASS: u32 = 0x4000;
+/// Oder gar nicht durchsichtig. Glas und dicht zugleich gibt es nicht.
+pub const BAR_SOLID: u32 = 0x4_0000;
+pub const BAR_PANE: u32 = BAR_GLASS | BAR_SOLID;
+/// Weniger Bewegung: Menüs, Fenster, Leiste und Sperrbild sind sofort da. Nur Ladezeichen drehen sich weiter.
+pub const BAR_CALM: u32 = 0x8_0000;
+/// Wie Startmenü und Kalender aufgehen: 0 nacheinander, 1 aufklappen, 2 hochgleiten, 3 als Kreis, 4 ohne Bewegung. Mehr gibt es nicht.
+pub const BAR_MOTION: u32 = 0x38000;
+pub const BAR_MOTION_ONE: u32 = 0x8000;
+pub const BAR_MOTION_NONE: u32 = 4 * BAR_MOTION_ONE;
+/// Höhe von Leiste und Dock, siehe `bar_height` und `bar_height_bits`. 0 ist die gewöhnliche.
+pub const BAR_HEIGHT: u32 = 0x1f0_0000;
+const BAR_HEIGHT_ONE: u32 = 0x10_0000;
+pub const BAR_LOW: i32 = 40;
+pub const BAR_USUAL: i32 = 50;
+pub const BAR_HIGH: i32 = 68;
+/// Was sich meldet, kommt als Karte nach unten rechts statt in die Pille oben in der Mitte.
+pub const BAR_NO_PILL: u32 = 0x200_0000;
+/// Wie das Sperrbild zum Schreibtisch wird: 0 durch den Ring, 1 zum Startknopf, 2 überblenden, 3 hochgleiten, 4 nacheinander, 5 sofort.
+/// Mehr gibt es nicht. Beim Sperren läuft dasselbe zurück.
+pub const BAR_UNLOCK: u32 = 0x1c00_0000;
+pub const BAR_UNLOCK_ONE: u32 = 0x400_0000;
+pub const BAR_UNLOCK_NONE: u32 = 5 * BAR_UNLOCK_ONE;
+/// Wie schnell: 0 normal, 1 gemütlich, 2 flott. Beide Bits zusammen gibt es nicht.
+pub const BAR_PACE: u32 = 0x6000_0000;
+pub const BAR_PACE_SLOW: u32 = 0x2000_0000;
+pub const BAR_PACE_FAST: u32 = 0x4000_0000;
+pub const BAR_ALL: u32 = 0x1fff | BAR_DOCK | BAR_PANE | BAR_MOTION | BAR_CALM | BAR_HEIGHT | BAR_NO_PILL | BAR_UNLOCK | BAR_PACE;
+
+/// Höhe in Punkten. `None`, wenn es sie nicht gibt
+pub const fn bar_height(bar: u32) -> Option<i32> {
+    match ((bar & BAR_HEIGHT) / BAR_HEIGHT_ONE) as i32 {
+        0 => Some(BAR_USUAL),
+        step if step + BAR_LOW - 1 <= BAR_HIGH && step + BAR_LOW - 1 != BAR_USUAL => Some(step + BAR_LOW - 1),
+        _ => None,
+    }
+}
+/// Die Bits dazu. Was zu klein oder zu groß ist, landet am Rand.
+pub const fn bar_height_bits(height: i32) -> u32 {
+    match height {
+        BAR_USUAL => 0,
+        ..=BAR_LOW => BAR_HEIGHT_ONE,
+        BAR_HIGH.. => (BAR_HIGH - BAR_LOW + 1) as u32 * BAR_HEIGHT_ONE,
+        _ => (height - BAR_LOW + 1) as u32 * BAR_HEIGHT_ONE,
+    }
+}
+/// Steht das Datum neben der Uhrzeit? In einer niedrigen liegenden Leiste passt es nicht darunter.
+pub const fn bar_is_flat(bar: u32) -> bool {
+    matches!(bar_height(bar), Some(..44)) && bar & BAR_SIDE < BAR_LEFT
+}
+/// Seite der Symbole bei dieser Höhe: 20, 24 und 36 bei klein, gewöhnlich und groß, dazwischen gleichmäßig
+pub const fn bar_icon(height: i32) -> i32 {
+    if height < BAR_USUAL { 24 - (BAR_USUAL - height) * 4 / (BAR_USUAL - BAR_LOW) } else { 24 + (height - BAR_USUAL) * 12 / (BAR_HIGH - BAR_USUAL) }
+}
+
+/// Das Dock. Der Wert besteht aus den Teilen darunter, am Anfang ist er `DOCK_FIRST`.
+pub const OPTION_DOCK: u32 = 5;
+/// Seite eines Symbols: 30 Punkte und je Stufe 2 mehr, bis 17
+pub const DOCK_SIZE: u32 = 0x1f;
+pub const DOCK_SIZES: u32 = 17;
+/// Unter der Maus wächst es auf das 1,1-Fache und je Stufe ein Zehntel mehr, bis 8. Ohne `DOCK_ZOOMS` gar nicht
+pub const DOCK_ZOOM: u32 = 0x1e0;
+pub const DOCK_ZOOM_ONE: u32 = 0x20;
+pub const DOCK_ZOOM_MOST: u32 = 8;
+pub const DOCK_ZOOMS: u32 = 0x200;
+/// Symbole hüpfen, wenn ihr Programm startet.
+pub const DOCK_HOPS: u32 = 0x400;
+/// Verkleinerte Fenster liegen im Symbol ihres Programms, sonst neben dem Papierkorb.
+pub const DOCK_INTO: u32 = 0x800;
+/// Zuletzt benutzte Programme und der Papierkorb am Ende
+pub const DOCK_RECENT: u32 = 0x1000;
+pub const DOCK_BIN: u32 = 0x2000;
+pub const DOCK_ALL: u32 = 0x3fff;
+pub const DOCK_FIRST: u32 = 7 | 5 * DOCK_ZOOM_ONE | DOCK_ZOOMS | DOCK_HOPS | DOCK_INTO | DOCK_BIN;
+
+/// Zeiten für Bildschirm und Sperren, siehe `energy::ENERGY_…`. Der Wert ist am Anfang `ENERGY_FIRST`.
+pub const OPTION_ENERGY: u32 = 6;
+/// Die Ein/Aus-Taste, siehe `energy::BUTTON_…`. `NOT_SUPPORTED`, wenn dieser PC sie nicht meldet
+pub const OPTION_BUTTON: u32 = 7;
+
+/// Die Konsole. Der Wert besteht aus den Teilen darunter, am Anfang ist er `CONSOLE_FIRST`. Er steht auch in `NtUserGetDesktopInfo`.
+pub const OPTION_CONSOLE: u32 = 8;
+/// Welche Farben: eine Nummer aus `grafik::theme::SCHEMES` oder die eigenen
+pub const CONSOLE_COLORS: u32 = 7;
+pub const CONSOLE_OWN: u32 = 4;
+/// Eingabemarke: Strich davor, ganzes Feld, Strich darunter. Alle Bits zusammen gibt es nicht.
+pub const CONSOLE_CURSOR: u32 = 0x18;
+pub const CONSOLE_BLOCK: u32 = 8;
+pub const CONSOLE_LINE: u32 = 0x10;
+/// Höhe der Schrift in Punkten
+pub const CONSOLE_SIZE: u32 = 0x3f00;
+pub const CONSOLE_SIZE_ONE: u32 = 0x100;
+pub const CONSOLE_LEAST: u32 = 8;
+pub const CONSOLE_MOST: u32 = 32;
+pub const CONSOLE_FIRST: u32 = 14 * CONSOLE_SIZE_ONE;
+/// Eine der eigenen Farben: oben ihre Nummer, 0 bis 15 die der Programme, 16 Hintergrund, 17 Text, darunter die Farbe
+pub const OPTION_CONSOLE_COLOR: u32 = 9;
+
+/// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
+pub const fn first_day(bar: u32) -> u32 {
+    ((bar & BAR_WEEK) / BAR_WEEK_ONE).saturating_sub(1)
+}

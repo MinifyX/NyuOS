@@ -1,0 +1,25 @@
+ändern ohne Symbol: 0 80004005
+löschen ohne Symbol: 0 80004005
+Version ohne Symbol: 0 80004005
+anlegen ohne Fenster: 0 80004005
+anlegen mit falschem Fenster: 0 80004005
+anlegen: 1 0
+noch einmal anlegen: 0 80004005
+ändern: 1 0
+andere Nummer ändern: 0 80004005
+Version 0: 1 0
+Version 3: 1 0
+Version 4: 1 0
+Version 5: 0 80004005
+Version 2: 0 80004005
+Aktion 9: 0 80004005
+Größe 0: 1 0
+Größe 7: 1 0
+Größe von 95: 1 0
+Größe von 2000: 1 0
+Größe von XP: 1 0
+Größe 5000: 1 0
+leerer Hinweis: 1 0
+löschen: 1 0
+noch einmal löschen: 0 80004005
+alt [0, 1, 0, 1, 1, 0]

@@ -1,0 +1,21 @@
+[package]
+name = "comdlg32"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+gui = { path = "../gui" }
+client = { path = "../client" }
+com = { path = "../com" }
+grafik = { path = "../../grafik" }
+dateiart = { path = "../dateiart" }
+ordner = { path = "../../ordner" }
+papierkorb = { path = "../papierkorb" }

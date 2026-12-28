@@ -1,0 +1,17 @@
+[package]
+name = "ssh-programm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ssh"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+client = { path = "../client" }
+krypto = { path = "../../krypto" }
+ssh = { path = "../../ssh" }

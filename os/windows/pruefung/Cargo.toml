@@ -1,0 +1,26 @@
+[package]
+name = "pruefung"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pruefung"
+test = false
+
+[[bin]]
+name = "verlangt"
+path = "src/verlangt.rs"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+assoc = { path = "../assoc" }
+papierkorb = { path = "../papierkorb" }
+grafik = { path = "../../grafik" }
+ordner = { path = "../../ordner" }
+signaturen = { path = "../../signaturen", features = ["probe"] }

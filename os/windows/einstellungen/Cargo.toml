@@ -1,0 +1,27 @@
+[package]
+name = "einstellungen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "einstellungen"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+assoc = { path = "../assoc" }
+gui = { path = "../gui" }
+papierkorb = { path = "../papierkorb" }
+grafik = { path = "../../grafik" }
+netz = { path = "../../netz" }
+ordner = { path = "../../ordner" }
+secure = { path = "../secure" }
+zert = { path = "../../zert" }
+krypto = { path = "../../krypto" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }

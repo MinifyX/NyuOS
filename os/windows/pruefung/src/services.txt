@@ -1,0 +1,95 @@
+Verwaltung 1: gut
+Verwaltung 4: gut
+Verwaltung 5: gut
+Verwaltung 20015: gut
+Verwaltung 80000000: gut
+Verwaltung 40000000: Fehler 5
+Verwaltung 2: Fehler 5
+Verwaltung 20000000: Fehler 5
+Verwaltung f003f: Fehler 5
+Verwaltung 2000000: gut
+Datenbank: Fehler 123
+Datenbank failed: Fehler 1065
+Datenbank active: gut
+öffnen "gibtsnicht": Fehler 1060
+öffnen "": Fehler 123
+öffnen "a/b": Fehler 123
+öffnen "a\\b": Fehler 123
+öffnen "EVENTLOG": gut
+öffnen "eventlog": gut
+Name null: Fehler 487
+lang: Fehler 1783
+Dienst 1: gut
+Dienst 4: gut
+Dienst 5: gut
+Dienst 8: gut
+Dienst 80: gut
+Dienst 100: gut
+Dienst 2018d: gut
+Dienst 80000000: gut
+Dienst 20000000: Fehler 5
+Dienst 40000000: Fehler 5
+Dienst 10: Fehler 5
+Dienst 20: Fehler 5
+Dienst 40: Fehler 5
+Dienst 2: Fehler 5
+Dienst 10000: Fehler 5
+Dienst f01ff: Fehler 5
+Dienst 0: Fehler 5
+Zustand: gut [30, 4, 205, 0, 0, 0, 0]
+Ex 35: Fehler 122 n=36
+n=36
+Ex 36: gut n=36
+Ex Art 1: Fehler 124
+Zustand mit Verwaltung: Fehler 6
+Zustand mit 0: Fehler 6
+öffnen mit Dienst: Fehler 6
+schließen 0: Fehler 6
+Zustand ohne Recht: Fehler 5
+Config 0: Fehler 122
+n>0 true
+Config 9000: Fehler 1783
+Config 8192: gut [20, 2, 1]
+Pfad+64 dann Gruppe true Abhängigkeiten true Konto true Name true tag 0
+Event Log |  | NT AUTHORITY\LocalService
+Config2 0: Fehler 124 0 dann Fehler 124: [0, 0, 0, 0, 0, 0]
+Config2 1: Fehler 122 0 dann gut: []
+Config2 2: Fehler 122 64 dann gut: []
+Config2 3: Fehler 122 4 dann gut: [0, 0, 0, 0, 0, 0]
+Config2 4: Fehler 122 4 dann gut: [1, 0, 0, 0, 0, 0]
+Config2 5: Fehler 122 4 dann gut: [1, 0, 0, 0, 0, 0]
+Config2 6: Fehler 122 138 dann gut: []
+Config2 7: Fehler 122 4 dann gut: [2710, 0, 0, 0, 0, 0]
+Config2 8: Fehler 122 24 dann gut: [0, 0, 0, 0, 0, 0]
+Config2 9: Fehler 87 0 dann Fehler 87: [0, 0, 0, 0, 0, 0]
+Config2 10: Fehler 124 0 dann Fehler 124: [0, 0, 0, 0, 0, 0]
+Config2 11: Fehler 122 1 dann gut: [0, 0, 0, 0, 0, 0]
+Config2 12: Fehler 122 4 dann gut: [0, 0, 0, 0, 0, 0]
+Config2 13: Fehler 124 0 dann Fehler 124: [0, 0, 0, 0, 0, 0]
+Config2 14: Fehler 124 0 dann Fehler 124: [0, 0, 0, 0, 0, 0]
+Config2 ohne Recht: Fehler 5
+Enum ohne Recht: Fehler 5
+Enum klein: Fehler 234 c=0 r>0 false n>0 true
+Enum Art 0: Fehler 87
+Enum Zustand 0: Fehler 87
+Enum Zustand 7: Fehler 87
+Enum Stufe 1: Fehler 124
+Enum Gruppe: Fehler 1060
+Enum Seite 1: Fehler 234 c>0 true r>0 true
+erster Name am Ende true
+Anzeige: Fehler 1060 z=256
+z=256 0
+Anzeige klein: Fehler 122
+z=25 buf0=0
+Anzeige: gut
+z=25 Windows-Ereignisprotokoll
+Schlüssel: gut
+z=8 EventLog
+Schlüssel fehlt: Fehler 1060
+z=256
+Abhängige klein: Fehler 234 c=0
+Rechte: Fehler 5 n>0 false
+Verteiler: Fehler 1063
+Verteiler leer: Fehler 1056
+Zustand setzen 0: Fehler 6
+schließen: gut noch mal

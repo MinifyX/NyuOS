@@ -1,0 +1,16 @@
+[package]
+name = "oeffnen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "oeffnen"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }

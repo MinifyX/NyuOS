@@ -1,0 +1,95 @@
+beginnt true
+Neu
+  Schnittstelle 0
+  Schnittstelle 0
+  Schnittstelle 0
+  angelegt 0
+  Ziel (1, "") roh (1, "")
+  Text (0, "") Ordner (0, "") Schalter (0, "")
+  Kürzel 0 Fenster 0 Symbol 0
+  0 1 "" 0, geändert 1
+  Datei (1, "nichts"), speichern ohne Namen 0
+  leer speichern 0, dann (0, "<O>\\leer.lnk")
+Fehler
+  fehlt 80070002, Ordner fehlt 80070003, kaputt 80004005
+  dahin geht es nicht 80070003, Ziel ohne Zeiger 80070057
+  fremde Schnittstelle 80004002 0
+Ziele
+  C:\Windows: 0 (0, "C:\\Windows") roh (0, "C:\\Windows") auflösen 0
+  "C:\Windows": 0 (0, "C:\\Windows") roh (0, "C:\\Windows") auflösen 63
+  C:\gibt es nicht\x.exe: 0 (0, "C:\\gibt es nicht\\x.exe") roh (0, "C:\\gibt es nicht\\x.exe") auflösen 63
+  %windir%\x.exe: 0 (0, "C:\\Windows\\x.exe") roh (0, "%windir%\\x.exe") auflösen 63
+  \\example.test\a\b.exe: 0 (0, "\\\\example.test\\a\\b.exe") roh (0, "\\\\example.test\\a\\b.exe") auflösen 63
+  : 0 (1, "") roh (1, "") auflösen 0
+  auf dem Schreibtisch true
+  Angaben 80070057, kurz 8007007a 4
+  Ziel.exe Größe 5
+Voll
+  0 0 0
+  0 0 0
+  Ziel (0, "C:\\Windows\\x.exe") roh (0, "%windir%\\x.exe")
+  Text (0, "Ein Text mit ä") Ordner (0, "%windir%") Schalter (0, "-a \"b c\"")
+  Kürzel 0 Fenster 0 Symbol 0
+  641 3 "C:\\Windows\\a.dll" -4, geändert 0
+  Kennung 0 Art 0 ""
+  setzen 0 0
+  setzen 0
+  Kennung 0 Art 31 "Test.App", 0 Art 11 "-1"
+  als Kopie 0, geändert 1, (0, "<O>\\leer.lnk")
+  speichern 0, geändert 1, (0, "<O>\\voll.lnk")
+  noch einmal 0, geändert 1
+Als Administrator
+  Schnittstelle 0
+  lesen 0 0
+  setzen 0, geändert 0
+  lesen 0 2000
+  Block fehlt 80004005 0, entfernen 0
+Schmal
+  0 Ok("C:\\Windows\\x.exe")
+  0 (0, "schmaler Text")
+  0 (0, "C:\\Windows")
+Geladen leer.lnk
+  Schnittstelle 0
+  Schnittstelle 0
+  Schnittstelle 0
+  angelegt 0
+  0 (0, "<O>\\leer.lnk")
+  Ziel (1, "") roh (1, "")
+  Text (0, "") Ordner (0, "") Schalter (0, "")
+  Kürzel 0 Fenster 0 Symbol 0
+  0 1 "" 0, geändert 1
+  Kennung 0 Art 0 "", 0 Art 0 ""
+  als Administrator 0 0
+Geladen kopie.lnk
+  Schnittstelle 0
+  Schnittstelle 0
+  Schnittstelle 0
+  angelegt 0
+  0 (0, "<O>\\kopie.lnk")
+  Ziel (0, "C:\\Windows\\x.exe") roh (0, "%windir%\\x.exe")
+  Text (0, "Ein Text mit ä") Ordner (0, "%windir%") Schalter (0, "-a \"b c\"")
+  Kürzel 0 Fenster 0 Symbol 0
+  641 3 "C:\\Windows\\a.dll" -4, geändert 1
+  Kennung 0 Art 31 "Test.App", 0 Art 11 "-1"
+  als Administrator 0 0
+Geladen voll.lnk
+  Schnittstelle 0
+  Schnittstelle 0
+  Schnittstelle 0
+  angelegt 0
+  0 (0, "<O>\\voll.lnk")
+  Ziel (0, "C:\\Windows\\x.exe") roh (0, "%windir%\\x.exe")
+  Text (0, "nach dem Speichern") Ordner (0, "%windir%") Schalter (0, "-a \"b c\"")
+  Kürzel 0 Fenster 0 Symbol 0
+  641 3 "C:\\Windows\\a.dll" -4, geändert 1
+  Kennung 0 Art 31 "Test.App", 0 Art 11 "-1"
+  als Administrator 0 2000
+Direkt in der Datei
+  fehlt 80070002
+  öffnen 0
+  0 Art 31 "Test.App" setzen 0 0
+  Schnittstelle 0
+  Schnittstelle 0
+  Schnittstelle 0
+  angelegt 0
+  0 0 Art 31 "Andere.App" (0, "%windir%\\x.exe") (0, "nach dem Speichern")

@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Geräte und Dienste, die Browser beim Laden verlangen, die es bei uns aber noch nicht gibt: Ton, Grafikkarten, Eingabegeräte,
+//! Anmeldung an Domänen, Vorlesehilfen. Alles sagt ehrlich ab. Echt sind nur die Funktionen ganz unten.
+use super::NOT_SUPPORTED;
+use alloc::{format, string::String, vec::Vec};
+use base::text::{from_utf16, slice};
+use client::{ntdll::*, set_last_error};
+use core::ptr::null_mut;
+
+const E_NOT_IMPLEMENTED: u32 = 0x8000_4001;
+const NO_HANDLE: u64 = u64::MAX;
+const BAD_DEVICE: u32 = 2; // MMSYSERR_BADDEVICEID
+refuse! {
+    // cfgmgr32, setupapi, hid
+    NOT_SUPPORTED => u32 = 0x20 => CM_Get_Device_IDW(4) CM_Get_Device_Interface_List_SizeW(4) CM_Get_Device_Interface_ListW(5) CM_Register_Notification(4)
+        CM_Get_DevNode_PropertyW(6) CM_Get_Parent(3) CM_Locate_DevNodeW(3)
+        CM_Unregister_Notification(1);
+    NOT_SUPPORTED => u64 = NO_HANDLE => SetupDiGetClassDevsW(4) SetupDiCreateDeviceInfoList(2) SetupDiOpenDevRegKey(6);
+    NOT_SUPPORTED => i32 = 0 => SetupDiDestroyDeviceInfoList(1) SetupDiOpenDeviceInfoW(5) SetupDiOpenDeviceInterfaceW(4) SetupDiEnumDeviceInfo(3) SetupDiEnumDeviceInterfaces(5) SetupDiGetDeviceInterfaceDetailW(6)
+        SetupDiGetDevicePropertyW(8) SetupDiGetDeviceRegistryPropertyW(7);
+    NOT_SUPPORTED => u8 = 0 => HidD_FreePreparsedData(1) HidD_GetPreparsedData(2) HidD_GetAttributes(2) HidD_GetProductString(3) HidD_GetSerialNumberString(3);
+    NOT_SUPPORTED => u32 = 0xc011_0001 => HidP_GetCaps(2) HidP_GetButtonCaps(4) HidP_GetLinkCollectionNodes(3) HidP_GetScaledUsageValue(8)
+        HidP_GetUsageValue(8) HidP_GetUsagesEx(7) HidP_GetValueCaps(4);
+    // ktmw32: Änderungen an Dateien, die nur zusammen gelten
+    NOT_SUPPORTED => u64 = NO_HANDLE => CreateTransaction(7);
+    6 => i32 = 0 => CommitTransaction(1) RollbackTransaction(1);
+    // windowscodecs, propsys, oleacc, uiautomationcore
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WICConvertBitmapSource(3) PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
+        UiaGetReservedMixedAttributeValue(1) UiaGetReservedNotSupportedValue(1) UiaHostProviderFromHwnd(2) UiaRaiseAutomationEvent(2)
+        UiaRaiseAutomationPropertyChangedEvent(10) UiaDisconnectAllProviders(0) UiaDisconnectProvider(1) UiaRaiseStructureChangedEvent(4)
+        AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2);
+    NOT_SUPPORTED => u64 = 0 => LresultFromObject(3) UiaReturnRawElementProvider(4);
+    0 => i32 = 0 => UiaClientsAreListening(0);
+    // d3d11, d3dcompiler, dxgi: Fremde Programme kommen noch nicht an die Grafikkarte.
+    NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDevice(10) D3D11CreateDeviceAndSwapChain(12) CreateDXGIFactory(2) CreateDXGIFactory1(2) CreateDXGIFactory2(3)
+        D3D12CreateDevice(4);
+    // dcomp: Flächen, die die Grafikkarte zusammensetzt
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateSurfaceHandle(3);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
+    // d2d1: gezeichnet mit der Grafikkarte
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D2D1CreateFactory(4);
+    // tbs: kein Sicherheitschip
+    NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsip_Submit_Command(7);
+    // avrt: Threads für Ton bevorzugen
+    NOT_SUPPORTED => u64 = 0 => AvSetMmThreadCharacteristicsA(2) AvSetMmThreadCharacteristicsW(2);
+    NOT_SUPPORTED => i32 = 0 => AvRevertMmThreadCharacteristics(1) AvSetMmThreadPriority(2);
+    // dhcpcsvc, dnsapi, netapi32
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
+        NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
+    // rasapi32: Einwahl und VPN
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => RasDeleteEntryW(2) RasEnumConnectionsW(3) RasGetConnectStatusW(2) RasGetErrorStringW(3) RasHangUpW(1) RasValidateEntryNameW(2);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => NetGetAadJoinInformation(2);
+    0 => () = () => DsRoleFreeMemory(1) NetFreeAadJoinInformation(1);
+    0 => u32 = 0 => NetApiBufferFree(1) DnsFree(2);
+    // credui
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9);
+    // dbghelp: Namen zu Adressen
+    NOT_SUPPORTED => i32 = 0 => SymInitializeW(3) SymFromAddr(5) SymGetLineFromAddr64(5) SymGetModuleInfo64(4) EnumerateLoadedModules64(3) SymCleanup(1) MiniDumpWriteDump(7)
+        SymInitialize(3) SymGetSearchPathW(3) SymSetSearchPathW(2);
+    NOT_SUPPORTED => nt::Full = 0 => SymLoadModule64(7);
+    0 => u32 = 0 => SymSetOptions(1) SymGetOptions(0);
+    NOT_SUPPORTED => i32 = 0 => SymSrvGetFileIndexInfo(3);
+    // pdh: Leistungswerte mitzählen. Der Status sagt, dass es den Dienst dafür auf dem Rechner nicht gibt.
+    0 => u32 = 0x8000_07d0 => PdhOpenQueryW(3);
+    0 => u32 = 0xc000_0bbc => PdhAddEnglishCounterW(4) PdhRemoveCounter(1) PdhCloseQuery(1) PdhCollectQueryData(1) PdhGetFormattedCounterValue(4);
+    // rpcrt4: wer hinter einem Aufruf steckt. Aufrufe von anderen Programmen gibt es noch nicht.
+    0 => u32 = 1725 => I_RpcOpenClientProcess(3);
+    // dwmapi, uxtheme, msimg32, wtsapi32
+    NOT_SUPPORTED => u32 = super::NO_COMPOSITION => DwmFlush(0) DwmGetCompositionTimingInfo(2) DwmInvalidateIconicBitmaps(1) DwmSetIconicLivePreviewBitmap(4)
+        DwmSetIconicThumbnail(3);
+    NOT_SUPPORTED => i32 = 0 => BeginPanningFeedback(1) EndPanningFeedback(2) UpdatePanningFeedback(4) WTSRegisterSessionNotification(2)
+        WTSUnRegisterSessionNotification(1);
+    // userenv: Gruppenrichtlinien gibt es noch nicht, also auch keine, die man festhalten könnte.
+    NOT_SUPPORTED => u64 = 0 => EnterCriticalPolicySection(1);
+    NOT_SUPPORTED => i32 = 0 => UnloadUserProfile(2) RegisterGPNotification(2) UnregisterGPNotification(1);
+    6 => i32 = 0 => LeaveCriticalPolicySection(1);
+    // powrprof, das Ergebnis ist ein NTSTATUS. Bei der Bauart des Rechners heißt 0 „unbekannt“.
+    NOT_SUPPORTED => u32 = 0xc000_00bb => CallNtPowerInformation(5);
+    0 => u32 = 0 => PowerDeterminePlatformRoleEx(1);
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => PowerGetActiveScheme(2) PowerReadACValue(7) PowerReadDCValue(7);
+    // bthprops: Bluetooth gibt es noch nicht, also auch kein Funkteil. ERROR_NO_MORE_ITEMS
+    259 => u64 = 0 => BluetoothFindFirstDevice(2) BluetoothFindFirstRadio(2);
+    6 => i32 = 0 => BluetoothFindDeviceClose(1) BluetoothFindNextDevice(2) BluetoothFindRadioClose(1);
+    NOT_SUPPORTED => i32 = 0 => BluetoothEnableDiscovery(2) BluetoothEnableIncomingConnections(2) BluetoothIsConnectable(1);
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => BluetoothGetRadioInfo(2) BluetoothSdpGetAttributeValue(4) BluetoothSdpGetContainerElementData(4);
+    // cryptui: Fenster für Zertifikate
+    NOT_SUPPORTED => i32 = 0 => CryptUIDlgCertMgr(1) CryptUIDlgViewCertificateW(2);
+    // esent: die Datenbank von Windows. JET_errFeatureNotAvailable
+    NOT_SUPPORTED => i32 = -1001 => JetAttachDatabase2W(4) JetBeginSessionW(4) JetCloseTable(2) JetCreateInstanceW(2) JetGetTableColumnInfoW(6) JetInit(1)
+        JetMove(4) JetOpenDatabaseW(5) JetOpenTableW(7) JetRetrieveColumn(8) JetSetSystemParameterW(5) JetTerm(1);
+    // mf, mfplat, mfreadwrite, mmdevapi: Bilder und Töne umrechnen, Kamera und Ton
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => MFCreateDeviceSource(2) MFEnumDeviceSources(3) MFCreateAlignedMemoryBuffer(3) MFCreateAsyncResult(4)
+        MFCreateAttributes(2) MFCreateDXGIDeviceManager(2) MFCreateDXGISurfaceBuffer(5) MFCreateEventQueue(1) MFCreateMediaBufferWrapper(4)
+        MFCreateMediaEvent(5) MFCreateMediaType(1) MFCreateMemoryBuffer(2) MFCreatePresentationDescriptor(3) MFCreateSample(1)
+        MFCreateStreamDescriptor(4) MFCreateWaveFormatExFromMFMediaType(4) MFFrameRateToAverageTimePerFrame(3) MFInitMediaTypeFromWaveFormatEx(3)
+        MFLockDXGIDeviceManager(2) MFUnlockDXGIDeviceManager(0) MFSerializeAttributesToStream(3) MFStartup(2) MFShutdown(0)
+        MFCreateSourceReaderFromMediaSource(3) ActivateAudioInterfaceAsync(5);
+    // ndfapi: die Netzwerkdiagnose
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => NdfCloseIncident(1) NdfCreateWebIncident(2) NdfExecuteDiagnosis(2);
+    // wevtapi: Ereignisse lesen. Unsere haben einen anderen Aufbau, siehe Admin Center.
+    NOT_SUPPORTED => u64 = 0 => EvtCreateRenderContext(3) EvtQuery(4);
+    6 => i32 = 0 => EvtClose(1) EvtNext(6) EvtRender(7);
+    // winusb: Geräte öffnet kein Programm selbst, darum ist auch kein Handle gültig.
+    NOT_SUPPORTED => i32 = 0 => WinUsb_Initialize(2);
+    6 => i32 = 0 => WinUsb_Free(1) WinUsb_GetAssociatedInterface(3) WinUsb_GetOverlappedResult(4) WinUsb_ReadPipe(6) WinUsb_ResetPipe(2)
+        WinUsb_SetCurrentAlternateSetting(2) WinUsb_WritePipe(6);
+    // winmm: Es gibt noch keinen Ton, also auch kein Gerät dafür.
+    0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0) waveInGetNumDevs(0) waveOutGetNumDevs(0);
+    NOT_SUPPORTED => i32 = 0 => PlaySoundW(3) PlaySoundA(3);
+    NOT_SUPPORTED => u32 = BAD_DEVICE => midiInAddBuffer(3) midiInClose(1) midiInGetDevCapsW(3) midiInMessage(4) midiInOpen(5) midiInPrepareHeader(3)
+        midiInReset(1) midiInStart(1) midiInStop(1) midiInUnprepareHeader(3) midiOutClose(1) midiOutGetDevCapsW(3) midiOutLongMsg(3) midiOutMessage(4)
+        midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3) waveInGetDevCapsA(3) waveInMessage(4)
+        waveOutClose(1) waveOutGetDevCapsA(3) waveOutGetDevCapsW(3) waveOutGetPosition(3) waveOutMessage(4) waveOutOpen(6) waveOutPause(1)
+        waveOutPrepareHeader(3) waveOutReset(1) waveOutRestart(1) waveOutUnprepareHeader(3) waveOutWrite(3);
+}
+
+// Hier steckt ein Wert ganz im Aufruf, mit 32 Bit braucht er mehr Wörter als mit 64.
+const NARROW: bool = size_of::<usize>() == 4;
+#[bridge::export]
+pub extern "system" fn MFTEnumEx(_: nt::Values<{ if NARROW { 9 } else { 6 } }>) -> u32 {
+    E_NOT_IMPLEMENTED
+}
+#[bridge::export]
+pub extern "system" fn WinUsb_ControlTransfer(_: nt::Values<{ if NARROW { 7 } else { 6 } }>) -> i32 {
+    set_last_error(6);
+    0
+}
+/// Die Uhr von mfplat, in Schritten von 100 ns
+#[bridge::export]
+pub extern "system" fn MFGetSystemTime() -> nt::Full {
+    unsafe { client::kernel32::GetTickCount64() as nt::Full * 10_000 }
+}
+
+// ---- winmm: die Uhr ----
+#[bridge::export]
+pub extern "system" fn timeGetTime() -> u32 {
+    unsafe { client::kernel32::GetTickCount64() as u32 }
+}
+const FINEST: u32 = 1;
+const COARSEST: u32 = 1_000_000;
+/// Der Kernel weckt immer auf die Millisekunde genau, umstellen muss er dafür nichts.
+fn period(milliseconds: u32) -> u32 {
+    if (FINEST..=COARSEST).contains(&milliseconds) { 0 } else { 97 } // TIMERR_NOCANDO
+}
+#[bridge::export]
+pub extern "system" fn timeBeginPeriod(milliseconds: u32) -> u32 {
+    period(milliseconds)
+}
+#[bridge::export]
+pub extern "system" fn timeEndPeriod(milliseconds: u32) -> u32 {
+    period(milliseconds)
+}
+#[bridge::export]
+pub unsafe extern "system" fn timeGetDevCaps(caps: *mut [u32; 2], size: u32) -> u32 {
+    if caps.is_null() || size < 8 {
+        return 97;
+    }
+    caps.write([FINEST, COARSEST]);
+    0
+}
+
+// ---- bcryptprimitives ----
+/// Sichere Zufallszahlen vom Kernel. Hier rechnet jeder fest damit, dass es klappt, darum endet das Programm sonst.
+#[bridge::export]
+pub unsafe extern "system" fn ProcessPrng(buffer: *mut u8, size: usize) -> i32 {
+    for at in (0..size).step_by(256) {
+        let status = NtQuerySystemInformation(nt::SYSTEM_RANDOM, buffer.add(at), (size - at).min(256) as u32, null_mut());
+        assert!(status == nt::Status::SUCCESS, "Zufallszahlen: {status:?}");
+    }
+    1
+}
+
+// ---- rpcrt4: UUIDs als Text ----
+type Uuid = [u8; 16];
+fn show(id: &Uuid) -> String {
+    let mut text = format!("{:08x}-{:04x}-{:04x}-", u32::from_le_bytes([id[0], id[1], id[2], id[3]]), u16::from_le_bytes([id[4], id[5]]), u16::from_le_bytes([id[6], id[7]]));
+    for (i, byte) in id[8..].iter().enumerate() {
+        text += &format!("{}{byte:02x}", if i == 2 { "-" } else { "" });
+    }
+    text
+}
+fn parse(text: &str) -> Option<Uuid> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 36 || [8, 13, 18, 23].iter().any(|&at| bytes[at] != b'-') {
+        return None;
+    }
+    let digits: Vec<u8> = bytes.iter().enumerate().filter(|(at, _)| ![8, 13, 18, 23].contains(at))
+        .map(|(_, &c)| char::from(c).to_digit(16).map(|digit| digit as u8)).collect::<Option<_>>()?;
+    let mut id = [0; 16];
+    // Die ersten drei Teile stehen im Speicher verkehrt herum.
+    let places = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15];
+    digits.chunks_exact(2).zip(places).for_each(|(pair, at)| id[at] = pair[0] << 4 | pair[1]);
+    Some(id)
+}
+unsafe fn give<T: Copy + Default>(units: &[T], text: *mut *mut T) -> u32 {
+    let block = RtlAllocateHeap(client::heap(), 0, size_of_val(units) + size_of::<T>()).cast::<T>();
+    if block.is_null() {
+        return 14;
+    }
+    core::ptr::copy_nonoverlapping(units.as_ptr(), block, units.len());
+    block.add(units.len()).write(T::default());
+    text.write(block);
+    0
+}
+unsafe fn free<T>(text: *mut *mut T) -> u32 {
+    if !text.is_null() && !(*text).is_null() {
+        RtlFreeHeap(client::heap(), 0, (*text).cast());
+        text.write(null_mut());
+    }
+    0
+}
+unsafe fn known(id: *const Uuid) -> Uuid {
+    if id.is_null() { [0; 16] } else { id.read_unaligned() }
+}
+/// Zufällig, Fassung 4 nach RFC 9562
+#[bridge::export]
+pub unsafe extern "system" fn UuidCreate(id: *mut Uuid) -> u32 {
+    let mut new = [0; 16];
+    ProcessPrng(new.as_mut_ptr(), 16);
+    new[7] = new[7] & 0x0f | 0x40;
+    new[8] = new[8] & 0x3f | 0x80;
+    id.write_unaligned(new);
+    0
+}
+#[bridge::export]
+pub unsafe extern "system" fn UuidToStringW(id: *const Uuid, text: *mut *mut u16) -> u32 {
+    give(&show(&known(id)).encode_utf16().collect::<Vec<_>>(), text)
+}
+#[bridge::export]
+pub unsafe extern "system" fn UuidToStringA(id: *const Uuid, text: *mut *mut u8) -> u32 {
+    give(show(&known(id)).as_bytes(), text)
+}
+#[bridge::export]
+pub unsafe extern "system" fn UuidFromStringW(text: *const u16, id: *mut Uuid) -> u32 {
+    let found = if text.is_null() { Some([0; 16]) } else { parse(&from_utf16(slice(text)).collect::<String>()) };
+    let Some(found) = found else { return 1705 }; // RPC_S_INVALID_STRING_UUID
+    id.write_unaligned(found);
+    0
+}
+#[bridge::export]
+pub unsafe extern "system" fn RpcStringFreeW(text: *mut *mut u16) -> u32 {
+    free(text)
+}
+#[bridge::export]
+pub unsafe extern "system" fn RpcStringFreeA(text: *mut *mut u8) -> u32 {
+    free(text)
+}
+
+// ---- propsys ----
+/// Art und Inhalt eines PROPVARIANT, soweit es ein Text ist
+unsafe fn text_in<'a>(value: *const u16) -> Option<&'a [u16]> {
+    const BSTR: u16 = 8;
+    const WIDE: u16 = 31;
+    let pointer = value.add(4).cast::<*const u16>().read_unaligned();
+    (matches!(*value, BSTR | WIDE) && !pointer.is_null()).then(|| slice(pointer))
+}
+#[bridge::export]
+pub unsafe extern "system" fn PropVariantToString(value: *const u16, buffer: *mut u16, size: u32) -> u32 {
+    if size == 0 {
+        return 0x8007_0057;
+    }
+    buffer.write(0);
+    let text = match *value {
+        0 => &[],
+        _ => match text_in(value) {
+            Some(text) => text,
+            None => return E_NOT_IMPLEMENTED, // Zahlen und Zeiten kommen hier noch nicht vor.
+        },
+    };
+    let fits = text.len().min(size as usize - 1);
+    core::ptr::copy_nonoverlapping(text.as_ptr(), buffer, fits);
+    buffer.add(fits).write(0);
+    if fits < text.len() { 0x8007_007a } else { 0 }
+}
+/// Gleich sind zwei Werte derselben Art mit demselben Inhalt. Umgerechnet wird nicht.
+#[bridge::export]
+pub unsafe extern "system" fn VariantCompare(one: *const u16, two: *const u16) -> i32 {
+    if *one != *two {
+        return if *one < *two { -1 } else { 1 };
+    }
+    let order = match (text_in(one), text_in(two)) {
+        (Some(one), Some(two)) => one.cmp(two),
+        _ => {
+            let long = match *one {
+                0 | 1 => 0,
+                16 | 17 => 1,
+                2 | 11 | 18 => 2,
+                3 | 4 | 10 | 19 | 22 | 23 => 4,
+                _ => 8,
+            };
+            let part = |value: *const u16| core::slice::from_raw_parts(value.add(4).cast::<u8>(), long);
+            part(one).iter().rev().cmp(part(two).iter().rev())
+        }
+    };
+    order as i32
+}
+
+// ---- userenv ----
+/// Der Benutzer hat ein festes Profil auf diesem Rechner.
+#[bridge::export]
+pub unsafe extern "system" fn GetProfileType(flags: *mut u32) -> i32 {
+    if flags.is_null() {
+        set_last_error(87);
+        return 0;
+    }
+    flags.write(0);
+    1
+}
+/// Eine Klasse als Wert, die Kopie gibt `PropVariantClear` frei.
+#[bridge::export]
+pub unsafe extern "system" fn InitPropVariantFromCLSID(class: *const [u8; 16], value: *mut u16) -> u32 {
+    const CLASS: u16 = 72;
+    const SIZE: usize = 8 + 2 * size_of::<usize>();
+    value.cast::<u8>().write_bytes(0, SIZE);
+    let copy = RtlAllocateHeap(client::heap(), 0, 16);
+    if copy.is_null() {
+        return 0x8007_000e;
+    }
+    core::ptr::copy_nonoverlapping(class.cast(), copy, 16);
+    value.write(CLASS);
+    value.add(4).cast::<*mut u8>().write_unaligned(copy);
+    0
+}

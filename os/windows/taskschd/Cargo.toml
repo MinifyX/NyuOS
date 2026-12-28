@@ -1,0 +1,17 @@
+[package]
+name = "taskschd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+client = { path = "../client" }
+base = { path = "../base" }
+com = { path = "../com" }
+xml = { path = "../../xml" }

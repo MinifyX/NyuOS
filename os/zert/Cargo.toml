@@ -1,0 +1,11 @@
+[package]
+name = "zert"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+krypto = { path = "../krypto" }

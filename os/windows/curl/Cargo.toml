@@ -1,0 +1,15 @@
+[package]
+name = "curl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "curl"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+client = { path = "../client" }
+http = { path = "../../http" }

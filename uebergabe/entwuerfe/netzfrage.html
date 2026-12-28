@@ -1,0 +1,39 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=teile.css><link rel=stylesheet href=pz.css><style>
+body{width:1760px;padding:36px 40px 44px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:34px 32px}.g2>div{min-width:0}
+.main{padding:18px 22px 20px}.ttl{margin-bottom:14px}.side{width:226px}.side .nav{height:36px;font-size:13.5px}
+.lt{width:36px;height:36px;border-radius:10px;background:var(--elevated);display:grid;place-items:center;flex:none}
+.row{min-height:54px;gap:14px}.row small{display:block;color:var(--muted);font-size:13px;line-height:17px}.m{color:var(--muted);white-space:nowrap}
+.sw{background:#fff;border:2px solid var(--control)}.sw:after{width:12px;height:12px;left:4px;top:4px;background:var(--control)}.sw.on{background:#1f9d76;border-color:#1f9d76}.sw.on:after{width:18px;height:18px;left:21px;top:1px;background:#fff}
+.sec{margin:16px 0 8px}.zu2{color:var(--muted);font-size:14px}.zu2 b{color:var(--ink)}
+.ok{width:36px;height:36px;border-radius:10px;background:#1f9d76;color:#fff;display:grid;place-items:center;flex:none}.ok.rot{background:var(--danger)}
+.dlg{position:absolute;width:480px;background:#fff;border:1px solid #d9d9df;border-radius:16px;box-shadow:0 18px 50px #0005;padding:22px 24px}.dlg h3{font-size:18px;line-height:24px;margin:0 0 6px}.dlg p{margin:0 0 14px;color:#55545c}
+.kn{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.li{border:1px solid var(--hair);border-radius:10px;padding:0 14px}.li .row{min-height:44px}
+.no{position:absolute;right:12px;top:14px;width:400px;border-radius:20px;padding:14px 16px;display:flex;gap:12px}.no .t{flex:1;min-width:0;line-height:19px}.no .t span{color:var(--muted)}.no .kp{color:var(--ink)!important}.no .kp.go{color:var(--on)!important}.side .nav{flex:none}.no .k{display:flex;gap:6px;margin-top:10px}.no .kp{height:30px;line-height:30px}
+.rad{width:20px;height:20px;border-radius:10px;border:2px solid var(--control);flex:none}.rad.on{border:6px solid var(--accent)}
+.hin{color:var(--muted);margin:10px 2px 0;font-size:13px;line-height:18px}
+
+.ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--control);flex:none;display:grid;place-items:center;color:#fff}.ck.on{background:var(--accent);border-color:var(--accent)}
+.dlg{left:50%;top:50%;transform:translate(-50%,-50%);width:500px}.li .row{min-height:46px}.li .row:has(small){min-height:56px}.li .row small{font-size:13px}.dlg p.hin{margin:12px 2px 0}.ab{font-weight:700;margin:16px 2px 8px}
+.jz{font-size:12px;line-height:20px;padding:0 9px;border-radius:10px;background:var(--elevated);color:var(--muted);white-space:nowrap}.btn.fo{outline:2px solid var(--accent);outline-offset:2px}
+.pn{width:36px;height:36px;border-radius:10px;background:var(--elevated);display:grid;place-items:center;flex:none}
+.tab{display:grid;grid-template-columns:1fr 130px 130px;align-items:center}.tab>*{min-height:52px;display:flex;align-items:center;border-top:1px solid var(--hair)}.tab>.k{min-height:40px;border:0;color:var(--muted);font-size:13px}.tab>.c{justify-content:center}.tab small{display:block;color:var(--muted);font-size:13px;line-height:17px}
+</style><h1>Darf das Programm ins Netzwerk?</h1><p class=cap>Die Frage steht jetzt in der Mitte wie die Abfrage für Administratorrechte, und du wählst die Netzwerke aus.</p><div class=g2 id=g></div>
+<script>onerror=(e,f,l)=>document.body.append(e+' '+l)</script><script src=teile.js></script><script src=pz.js></script><script>{Object.assign(pg,{Aussehen:pg.Darstellung});
+const sb=side('Netzwerk',['Aussehen','Konto','Speicher','Netzwerk','Datum und Uhrzeit','Standardprogramme','Datenschutz & Sicherheit','Über dieses System']);
+const m=t=>`<span class=m>${t}</span>`,r=(i,n,s,e)=>`<div class=row>${i}<div class=g>${n}${s?`<small>${s}</small>`:''}</div>${e||''}</div>`;
+const ck=on=>`<span class="ck ${on?'on':''}">${on?z('check',14):''}</span>`,rd=on=>`<span class="rad ${on?'on':''}"></span>`,jz='<span class=jz>Gerade verbunden</span>';
+const bg=(k,x)=>`<div class="sc ${k}" style="height:640px"><div style="position:absolute;inset:0;background:#0006"></div>${x}</div>`;
+const kopf=(t,p)=>`<div style="display:flex;gap:14px"><span class=pn>${ic('programm',26)}</span><div style="flex:1"><h3>${t}</h3><p>${p}</p></div></div><div class=li>${r('','Hersteller','',m('Google LLC'))}${r('','Datei','',m('C:\\Programme\\chrome\\chrome.exe'))}</div>`;
+const netze=(p,d,o)=>`<div class=ab>Erlauben in</div><div class=li>${r(ck(p),'Privaten Netzwerken','Zu Hause und bei Freunden',jz)}${r(ck(d),'Domänen','Das Netzwerk deiner Firma oder Schule')}${r(ck(o),'Öffentlichen Netzwerken','Café, Hotel, Bahn')}</div>`;
+const kn=(a,b)=>`<div class=kn><span class="btn fo">${a}</span><span class="btn go">${b}</span></div>`;
+const a=bg('nachtbild',`<div class=dlg>${kopf('chrome.exe ins Netzwerk lassen?','Es kann dann Daten senden und abrufen.')}${netze(1,1,1)}<p class=hin>Deine Antwort gilt, bis sich das Programm ändert.</p>${kn('Nicht erlauben','Erlauben')}</div>`);
+const b=bg('hellbild',`<div class=dlg>${kopf('Dürfen andere Geräte chrome.exe erreichen?','Es wartet an Port 5353 auf Verbindungen.')}${netze(1,1,0)}<p class=hin>In öffentlichen Netzwerken könnten es auch Fremde erreichen.</p>${kn('Nicht erlauben','Erlauben')}</div>`);
+const c=bg('hellbild',`<div class=dlg><div style="display:flex;gap:14px"><span class=pn>${z('wl',20)}</span><div style="flex:1"><h3>Was für ein Netzwerk ist „Heimnetz“?</h3><p>Danach richtet sich, welche Programme es benutzen dürfen.</p></div></div>
+<div class=li>${r(rd(0),'Privat','Du kennst die anderen Geräte')}${r(rd(1),'Öffentlich','Empfohlen, wenn du dir nicht sicher bist')}</div><p class=hin>Eine Domäne erkennt NyuOS selbst. In den Einstellungen kannst du die Art jederzeit ändern.</p>${kn('Trennen','Weiter').replace('btn fo','btn').replace('btn go','btn go fo')}</div>`);
+const zl=(n,s,x,y)=>`<div>${`<div>${n}<small>${s}</small></div>`}</div><div class=c>${ck(x)}</div><div class=c>${ck(y)}</div>`;
+const d=win('Einstellungen',sb+`<div class=main><div class=ttl><span>‹ <span style="font-weight:400;color:var(--muted)">Netzwerk › Firewall ›</span></span> chrome.exe</div>
+<div class=card>${r('','Hersteller','',m('Google LLC'))}${r('','Datei','',m('C:\\Programme\\chrome\\chrome.exe'))}</div>
+<div class=sec>Erlaubt</div><div class="card tab"><div class=k></div><div class="k c">Ins Netzwerk</div><div class="k c">Von außen</div>${zl('Privat','Gerade verbunden: Heimnetz',1,1)}${zl('Domäne','',1,1)}${zl('Öffentlich','',1,0)}</div>
+<div class=kn><span class=btn style="color:var(--danger)">Regel entfernen …</span></div></div>`,'height:640px');
+document.getElementById('g').innerHTML=[['Ein Programm will ins Netzwerk','Alle drei sind angehakt, sonst ginge der Browser unterwegs nicht.',a],['Ein Programm wartet auf Verbindungen','„Öffentlich“ ist hier nicht angehakt.',b],['Ein neues Netzwerk','Kommt beim ersten Verbinden. Ohne diese Antwort weiß NyuOS nicht, welche Haken gelten.',c],['Später ändern','Dieselbe Auswahl in den Einstellungen beim Programm.',d]].map(([a,b,c])=>`<div><h2>${a}</h2><p class=cap>${b}</p>${c}</div>`).join('');
+}</script>

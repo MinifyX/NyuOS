@@ -1,0 +1,84 @@
+Art 0: keine
+Art 1: keine
+Art 2: Größe 2 Merkmale 2080 0 2 Ende 0
+Art 3: Größe 4 Merkmale 2080 0 3 Ende 0
+Art 4: Größe 4 Merkmale 2080 0 4 Ende 0
+Art 5: Größe 8 Merkmale 2080 0 5 Ende 0
+Art 6: Größe 8 Merkmale 2080 0 6 Ende 0
+Art 7: Größe 8 Merkmale 2080 0 7 Ende 0
+Art 8: Größe 0 Merkmale 2180 0 8 Ende 0
+Art 9: Größe 0 Merkmale 2440 0 9 Ende 0
+Art 10: Größe 4 Merkmale 2080 0 10 Ende 0
+Art 11: Größe 2 Merkmale 2080 0 11 Ende 0
+Art 12: Größe 1 Merkmale 2880 0 12 Ende 0
+Art 13: Größe 0 Merkmale 2240 0 13 Ende 0
+Art 14: Größe 16 Merkmale 2080 0 14 Ende 0
+Art 15: keine
+Art 16: Größe 1 Merkmale 2080 0 16 Ende 0
+Art 17: Größe 1 Merkmale 2080 0 17 Ende 0
+Art 18: Größe 2 Merkmale 2080 0 18 Ende 0
+Art 19: Größe 4 Merkmale 2080 0 19 Ende 0
+Art 20: Größe 8 Merkmale 2080 0 20 Ende 0
+Art 21: Größe 8 Merkmale 2080 0 21 Ende 0
+Art 22: Größe 4 Merkmale 2080 0 22 Ende 0
+Art 23: Größe 4 Merkmale 2080 0 23 Ende 0
+Art 24: keine
+Art 25: keine
+Art 26: keine
+Art 27: keine
+Art 28: keine
+Art 29: keine
+Art 30: keine
+Art 31: keine
+Art 32: keine
+Art 33: keine
+Art 34: keine
+Art 35: keine
+Art 36: keine
+Art 37: Größe 0 Merkmale 2080 0 37 Ende 0
+Art 38: Größe 0 Merkmale 2080 0 38 Ende 0
+Art 64: keine
+Art 72: keine
+Art 8195: keine
+Art 16387: keine
+Hinein [1, -1]: 0
+Hinein [2, -1]: 0
+Hinein [1, 0]: 0
+Hinein [2, 1]: 0
+Außerhalb [0, 0]: 8002000b 7
+Außerhalb [3, 0]: 8002000b 7
+Außerhalb [1, 2]: 8002000b 7
+Außerhalb [1, -2]: 8002000b 7
+Werte: 0 [0, 1, 2, 0, 0, 3]
+Gesperrt: weg 8002000d größer 8002000d
+Frei: 0 8000ffff
+Grenzen 0: 8002000b 77 8002000b 77
+Grenzen 1: 0 1 0 2
+Grenzen 2: 0 -1 0 1
+Grenzen 3: 8002000b 77 8002000b 77
+Richtungen 2 Größer 0
+Danach: [0, 1, 2, 0, 0, 3, 0, 0]
+Leeres Feld 0
+Ohne Feld: 0 0 80070057 80070057
+Weg 0
+Text: 0 0
+Zurück: 0 5 Hallo
+Leer: 0 false
+Kopie: 0 Art 2008 eigene true Merkmale 180
+Gesperrt: 8002000d Art 2008
+Weg: 0 0 Art 0
+Null Richtungen true Null Elemente false
+Zeit [2026, 12, 0, 25, 13, 30, 15, 500]: 1 40e6a5b2016c16c1
+Zeit [1899, 12, 0, 30, 0, 0, 0, 0]: 1 0
+Zeit [1899, 12, 0, 29, 6, 0, 0, 0]: 1 bff4000000000000
+Zeit [1900, 1, 0, 1, 12, 0, 0, 0]: 1 4004000000000000
+Zeit [2024, 2, 0, 29, 0, 0, 0, 0]: 1 40e624e000000000
+Zeit [2023, 2, 0, 29, 0, 0, 0, 0]: 1 40e5f74000000000
+Zeit [2023, 13, 0, 1, 0, 0, 0, 0]: 0 c01c000000000000
+Zeit [2023, 1, 0, 0, 0, 0, 0, 0]: 1 40e5efc000000000
+Zeit [2023, 1, 0, 1, 24, 0, 0, 0]: 0 c01c000000000000
+Zeit [29, 1, 0, 1, 0, 0, 0, 0]: 1 40e701e000000000
+Zeit [30, 1, 0, 1, 0, 0, 0, 0]: 1 40e72f8000000000
+Zeit [100, 1, 0, 1, 0, 0, 0, 0]: 1 c124103400000000
+Zeit [9999, 12, 0, 31, 23, 59, 59, 0]: 1 41469240ffff9ee9
+Zeit [10000, 1, 0, 1, 0, 0, 0, 0]: 0 c01c000000000000

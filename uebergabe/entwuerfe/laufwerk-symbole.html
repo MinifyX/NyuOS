@@ -1,0 +1,31 @@
+<!doctype html><html lang=de><meta charset=utf-8><title>Symbole für Laufwerke</title><link rel=stylesheet href=teile.css><link rel=stylesheet href=pz.css><link rel=stylesheet href=dateien-teile.css><style>
+.o{grid-template-columns:1080px 1fr}.sc{height:742px}.sc .win{position:absolute;left:28px;top:24px;width:990px}
+.sy{position:absolute;left:-6px;top:-4px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 0 0 1px var(--border);display:grid;place-items:center}
+.pop{position:absolute;left:486px;top:246px;width:404px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 14px 40px #0003;padding:14px}
+.pop b{display:block;margin:0 2px 10px}.pop p{color:var(--muted);font-size:13px;line-height:18px;margin:10px 2px 0}
+.gi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.gi div{height:70px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:16px;border:1px solid transparent}.gi .on{background:var(--elevated);border-color:var(--ink)}
+.al{grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px}
+.zw{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+</style><body><h1>Symbole für Laufwerke</h1><p class=cap>Oben links am Laufwerk steht, wofür es da ist, so wie heute schon der Ring bei C:. NyuOS schlägt eins vor, du kannst jedes ändern oder weglassen.</p><div class=o><div id=l></div><div id=r></div></div>
+<script src=teile.js></script><script src=dateien-teile.js></script><script>
+const S={spiele:['Spiele','#8a5ce6','<path d="M6.200 6h7.600a3.700 3.700 0 0 1 3.600 3l.7 3.700a2.100 2.100 0 0 1-3.700 1.700L12.900 12.700H7.100L5.600 14.400a2.100 2.100 0 0 1-3.700-1.700L2.600 9a3.700 3.700 0 0 1 3.600-3z"/><path d="M7 7.900v2.600M5.700 9.200h2.600M12.300 8.300h.1M13.900 10.100h.1"/>'],
+dateien:['Dokumente','#5f5d66','<path d="M5 2.800h6.500L15 6.300v10.900H5zM7.700 9.300h4.600M7.700 12.600h4.600"/>'],
+bilder:['Bilder','#e8628f','<rect x="3" y="4" width="14" height="12" rx="1.800"/><path d="M3.500 14l4-4.300 3 3 2-1.900 4 3.700M13 7.300h.1"/>'],
+videos:['Videos','#8a5ce6','<rect x="2.800" y="4.500" width="14.400" height="11" rx="1.800"/><path d="M8.500 7.600l4 2.400-4 2.400z" fill="currentColor"/>'],
+musik:['Musik','#e58a2b','<path d="M7.500 14.500V5l8-1.600v9.500"/><circle cx="5.700" cy="14.700" r="1.800"/><circle cx="13.700" cy="13" r="1.800"/>'],
+downloads:['Downloads','#1f9d76','<path d="M10 3.500v9M6 9l4 4 4-4M4 16.500h12"/>'],
+programme:['Programme','#2f8fe0','<rect x="3.500" y="3.500" width="5" height="5" rx="1"/><rect x="11.500" y="3.500" width="5" height="5" rx="1"/><rect x="3.500" y="11.500" width="5" height="5" rx="1"/><rect x="11.500" y="11.500" width="5" height="5" rx="1"/>'],
+sicherung:['Sicherung','#1f9d76','<path d="M10 2.800l6 2.200v4.500c0 3.700-2.500 6.200-6 7.700-3.500-1.500-6-4-6-7.700V5zM7.300 9.800l2 2 3.500-3.700"/>'],
+arbeit:['Arbeit','#b07a2a','<rect x="3" y="6.500" width="14" height="10" rx="1.600"/><path d="M7.500 6.500V4h5v2.500M3 11h14"/>'],
+code:['Code','#5f5d66','<path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/>'],
+privat:['Privat','#d9534f','<path d="M10 16.300S3 12.300 3 7.700A3.600 3.600 0 0 1 10 6.200a3.600 3.600 0 0 1 7 1.500c0 4.600-7 8.600-7 8.600z"/>']};
+for(const k in S)zs['s_'+k]=S[k][2];
+const sy=(k,s=26)=>`<span class=sy style="${s!=26?`position:static;width:${s}px;height:${s}px;border-radius:${s/2}px`:''}">${z('s_'+k,Math.round(s*.66),S[k][1])}</span>`;
+const M=(k,n,w,p,t,s,o={})=>L(k,n,w,p,t,o).replace('</svg></span>',`</svg>${s?sy(s):''}</span>`);
+const sb=seite.replace(/<div class=gr>Dieser PC[\s\S]*?<div class=gr>Netzwerk/,gr('Dieser PC')+n(z('drive',18),'NyuOS (C:)')+n(z('s_spiele',18),'Spiele (D:)')+n(z('s_bilder',18),'Fotos (E:)')+n(z('drive',18),'Daten (F:)')+'<div class=gr>Netzwerk').replace(n(z('net',18,'var(--faint)'),'<span style="color:var(--muted)">Sicherung</span>',0,0),n(z('s_sicherung',18),'Sicherung (N:)')).replace(n(z('net',18),'Projekte'),'').replace(n(z('net',18),'Medien (M:)'),n(z('s_videos',18),'Medien (M:)'));
+const inh=kopf('Dieser PC')+`<div class=k>${L('lw','NyuOS (C:)','',36,'412 GB frei von 640 GB',{sys:1})}${M('lw','Spiele (D:)','',71,'580 GB frei von 2 TB','spiele',{k:'hot'})}${M('lw','Fotos (E:)','',44,'1,1 TB frei von 2 TB','bilder')}${L('lw','Daten (F:)','',56,'660 GB frei von 1,5 TB')}</div>`+kopf('Netzwerk',`<span class=btn>${z('plus',16)}Verbinden</span>`)+`<div class=k>${M('nas','Medien (M:)','auf nas',48,'8,4 TB frei von 16 TB','videos')}${M('nas','Sicherung (N:)','auf nas',48,'8,4 TB frei von 16 TB','sicherung')}</div>`+`<div class=h>${seg(['Zuletzt benutzt','Favoriten'],0)}</div>`+[['druck','Mietvertrag.pdf','Dokumente','Heute, 11:20'],['text','Einkaufsliste.txt','Dokumente','Gestern']].map(x=>`<div class=zl>${ic(x[0],22)}<div>${x[1]}</div><span>${x[2]}</span><span style="text-align:right">${x[3]}</span></div>`).join('');
+document.getElementById('l').innerHTML=tile('In „Dateien“','Dasselbe Zeichen steht links in der Leiste statt des Laufwerks. Ohne Symbol bleibt alles wie heute.',`<div class="sc hellbild">${fen('Start',sb,inh,'6 Orte',610)}${bar(['konsole','einstellungen','dateien'],'16:58','26.12.2026')}</div>`);
+const wahl=`<div class=pop style="position:static;width:auto"><b>Symbol für „Spiele (D:)“</b><div class=gi>${Object.keys(S).map(k=>`<div class="${k=='spiele'?'on':''}">${sy(k,30)}${S[k][0]}</div>`).join('')}<div>${z('drive',22,'var(--muted)')}Keins</div></div><p>„Spiele“ hat NyuOS vorgeschlagen, weil dort ein Ordner von Steam liegt.</p></div>`;
+const men=`<div class=men style="width:auto">${[['drive','Öffnen'],['','In neuem Tab öffnen'],0,['pen','Umbenennen','F2'],['s_spiele','Symbol …','',1],['bin','Aufräumen'],0,['list','Eigenschaften','Alt+Eingabe']].map(x=>x?`<div class="${x[3]?'on':''}"><i>${x[0]?z(x[0],18):''}</i>${x[1]}${x[2]?`<span>${x[2]}</span>`:''}</div>`:'<hr>').join('')}</div>`;
+document.getElementById('r').innerHTML=tile('Rechtsklick auf das Laufwerk','„Symbol …“ öffnet die Auswahl.',men)+tile('Die Auswahl','Ein Klick, fertig. Gilt für dieses Laufwerk, auch wenn es später einen anderen Buchstaben bekommt.',wahl);
+</script>

@@ -1,0 +1,204 @@
+0: 230 Bytes, passt Text „“
+1: 230 Bytes, passt Text „“
+15: 230 Bytes, passt Text „“
+16: 246 Bytes, passt Text „“
+17: 246 Bytes, passt Text „“
+31: 246 Bytes, passt Text „“
+32: 262 Bytes, passt Text „“
+100: 326 Bytes, passt Text „“
+5000: 5222 Bytes, passt Text „“
+Schützen None None 0: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen Some("") None 0: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen Some("Kennwort für Ä") None 1: 258 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 30 4b0065006e006e0077006f007200740020006600fc0072002000c4000000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „Kennwort für Ä“ Fehler 0
+  Öffnen ohne: passt Text „Kennwort für Ä“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „Kennwort für Ä“ Fehler 0
+  Öffnen Rechner: passt Text „Kennwort für Ä“ Fehler 0
+  Öffnen Prüfen: passt Text „Kennwort für Ä“ Fehler 0
+  Öffnen unbekannt: passt Text „Kennwort für Ä“ Fehler 0
+Schützen None Some([100, 97, 122, 117]) 1: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: Fehler d
+  Öffnen anders: Fehler d
+  Öffnen leer: Fehler d
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None Some([]) 1: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 4: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 4 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 5: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 4 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 8: nichts
+  Öffnen gleich: Fehler 57
+  Öffnen ohne: Fehler 57
+  Öffnen anders: Fehler 57
+  Öffnen leer: Fehler 57
+  Öffnen Rechner: Fehler 57
+  Öffnen Prüfen: Fehler 57
+  Öffnen unbekannt: Fehler 57
+Schützen None None 10: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 10 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 20: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 40: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 2: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 100: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Schützen None None 80000000: 230 Bytes: 01000000d08c9ddf0115d1118c7a00c04fc297eb Schlüssel 1 Schalter 0 Text 2 0000 Verfahren 6610 256 Salz 32 leer 0 Summenschlüssel 32 Inhalt 16 Summe 64 Summe 800e 512 Rest 0
+  Öffnen gleich: passt Text „“ Fehler 0
+  Öffnen ohne: passt Text „“ Fehler 0
+  Öffnen anders: Fehler d
+  Öffnen leer: passt Text „“ Fehler 0
+  Öffnen Rechner: passt Text „“ Fehler 0
+  Öffnen Prüfen: passt Text „“ Fehler 0
+  Öffnen unbekannt: passt Text „“ Fehler 0
+Zweimal gleich: false
+Kaputt 0..4: Fehler d
+Kaputt 4..20: true „Text“
+Kaputt 20..24: Fehler d
+Kaputt 24..40: Fehler 8009000b
+Kaputt 40..58: Fehler d
+Kaputt 58..62: Fehler d000000d
+Kaputt 62..106: Fehler d
+Kaputt 106..110: Fehler d000000d
+Kaputt 110..238: Fehler d
+Gekürzt auf 0..52: Fehler 57
+Gekürzt auf 52..238: Fehler d
+Gekürzt auf 238..: true „Text“
+Ohne Daten: 0 57
+Ohne Ziel: 0 57
+Länge ohne Zeiger: 0 57
+Nichts ohne Zeiger: 0 57
+Öffnen ohne Daten: 0 57
+Öffnen ohne Ziel: 0 57
+Vorbehalten: 1 0
+Speicher 0 0: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 0 1: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 0 2: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 0 3: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 0 4: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 8 0: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 8 1: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 8 2: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 8 3: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 15 0: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 15 1: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 15 2: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 15 3: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 15 4: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 16 0: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 16 1: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 16 2: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 16 3: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 24 0: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 24 1: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 24 2: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 24 3: 0 57 verändert false wiederholt false, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 32 0: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 32 1: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 32 2: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 32 3: 0 57 verändert false wiederholt true, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Speicher 160 0: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 160 1: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 160 2: 1 0 verändert true wiederholt false, zurück 1 0 true
+  advapi32: 0 0 true
+Speicher 160 3: 0 57 verändert false wiederholt true, zurück 0 57 true
+  advapi32: c000000d c000000d true
+Beide dieselben: 0 true
+Mit anderem Schalter zurück: false
+Jedes Mal gleich: true

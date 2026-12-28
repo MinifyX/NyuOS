@@ -1,0 +1,80 @@
+[a] [a]
+[b] [b]
+[c] [c]
+[d] [d]
+["e f"] [e f]
+1
+3
+5
+7
+3
+2
+1
+[ein]
+[vorn]
+[eins]
+[zwei]
+[leer]
+[zwei][vier]
+[leer][]
+[ein][zwei][drei vier]
+[vorn][leer][]
+[eins][][]
+[ein][zwei][drei]
+[vorn][leer][]
+[eins][][]
+[ein][drei]
+[vorn][]
+[eins][]
+[ein zwei drei vier]
+[vorn leer]
+[eins]
+[ein zwei drei vier]
+[   vorn leer]
+[eins]
+[vorn]
+[eins]
+[;kommentar]
+[vorn]
+[ein zwei drei vier]
+[;kommentar]
+[eins]
+[x][y]
+[befehl]
+[teile]
+[text]
+[ein]
+[vorn]
+[eins]
+[a][b:c]
+[a][b:c]
+[Eins Zwei Drei]
+[a ]
+[ein zwei drei vier]
+[   vorn leer]
+[eins]
+[ende]
+u\eins.txt eins.txt 4
+d.txt d.txt 54
+nix.txt nix.txt 
+u\v
+w
+d.txt
+eins.txt
+drei.txt
+<HIER>\u\eins.txt
+<HIER>\u\v\drei.txt
+u
+v
+1x
+1y
+2x
+2y
+nicht
+zwei
+nicht
+x %a
+1
+raus
+mehr
+zeilen

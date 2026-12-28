@@ -1,0 +1,44 @@
+Token 1
+Token 1
+Token 1
+ohne Besitzer 1: 0 1338 9 9 64
+ohne Gruppe 1: 0 1338 9 9 64
+ohne Liste 1f01ff: 1 0 1f01ff 1 64
+ohne Liste 2000000: 1 0 1f01ff 1 64
+ohne Liste 80000000: 0 1360 9 9 64
+ohne Liste 1: 1 0 1 1 64
+leer 1: 1 5 0 0 64
+leer 20000: 1 0 20000 1 64
+leer 2000000: 1 0 60000 1 64
+lesen 1: 1 0 1 1 64
+lesen 2: 1 5 0 0 64
+lesen 3: 1 5 0 0 64
+lesen 2000000: 1 0 160089 1 64
+lesen 2000001: 1 0 160089 1 64
+lesen 2000002: 1 5 0 0 64
+lesen 0: 1 5 0 0 64
+lesen 1000000: 1 1314 0 0 64
+klein 1: 0 122 9 9 20
+weist nur aus 1: 1 0 1 1 64
+namenlos 1: 0 1346 9 9 64
+kein Abbild 1: 0 1309 9 9 64
+kein Handle 1: 0 6 9 9 64
+kein Abbild 80000000: 0 1360 9 9 64
+ 1 0: 1 204800 1413120
+mehr 1 0: 1 409600 4096000
+verkehrt 0 87: 1 409600 4096000
+null 0 87: 1 409600 4096000
+klein 1 0: 1 81920 81920
+leeren 1 0: 1 81920 81920
+Richtung 1: 1 0 1 1
+Richtung 0: 1 0 1 0
+Richtung 16: 0 87 1 0
+Farben gleich: true
+Schrift 800: 80070057 false
+Schrift 801: 0 true
+Schrift 802: 0 true
+Schrift 803: 0 true
+Schrift 804: 0 true
+Schrift 805: 0 true
+Schrift 806: 0 true
+Schrift 807: 0 false

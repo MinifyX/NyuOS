@@ -1,0 +1,67 @@
+# Was läuft
+
+Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschine.
+
+## Das geht
+
+**Windows-Programme**
+
+- Unveränderte Programme mit 64 und 32 Bit, zum Beispiel Notepad++, 7-Zip mit seinem Dateimanager und PuTTY.
+- Skripte mit `.bat` und `.cmd`.
+
+**Oberfläche**
+
+- Fenster, Taskleiste oder Dock, Startmenü mit Suche, Mitteilungen, Kontrollzentrum und Einstellungen.
+- Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
+- Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.
+
+**Eigene Programme**
+
+- Dateien mit einer Startseite für Laufwerke, zuletzt Benutztes und Favoriten, dazu Fotos, Systemmonitor und Admin Center mit Geräte-Manager.
+- Speicherplatz, das zeigt, was den Platz belegt, und alte Dateien aufräumt. Wird ein Laufwerk knapp, kommt eine Mitteilung.
+- Eine Eingabezeile mit Tabs, eigener `cmd.exe` und SSH (damit bedienst du andere Rechner aus der Ferne).
+
+**Netzwerk und Schutz**
+
+- Internet über IPv4 und IPv6.
+- Eine Firewall, die für jedes Programm einzeln fragt.
+- Getrennte Programme, Rechte für Dateien und ein Schutz vor Programmen, die plötzlich viele Dateien verschlüsseln. Mehr dazu unter [Sicherheit und Datenschutz](Sicherheit-und-Datenschutz.md).
+
+**Technik**
+
+- Mehrere Prozessorkerne, mehrere Laufwerke und die Grafikkarte der virtuellen Maschine.
+
+## Das fehlt oder ist wacklig
+
+| Bereich | Stand |
+|---|---|
+| Browser | Chrome, Brave, Firefox, Vivaldi und Opera lassen sich installieren. Firefox lädt Seiten wie Google, YouTube, GitHub und die Wikipedia. Videos und das Bedienen solcher Seiten sind noch nicht geprüft, japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Chrome öffnet eine erste einfache Seite. Die anderen laufen noch nicht richtig. Zum Surfen reicht das noch nicht. |
+| Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). |
+| Ton | Fehlt. |
+| Drucken und Scannen | Fehlt. |
+| WLAN und Bluetooth | Fehlen. |
+| 3D und Spiele | Fehlen. |
+| Echte PCs | Kaum getestet. Netzwerkkarten gehen dort nur von Intel. |
+| Virenschutz | Prüft Programme und beobachtet ihr Verhalten, hat aber noch keine Erkennungslisten für echte Viren. |
+| Anmelden | Nur mit Kennwort oder PIN. |
+| Fotos | Zeigt nur JPEG und PNG aus Ordnern auf dem Gerät. Die einzelne App [NyuPhotos](https://github.com/MinifyX/NyuPhotos) kann schon mehr Formate und soll die eingebaute später ersetzen. |
+| Tastatur | 36 Belegungen für 27 Sprachen mit lateinischer Schrift, je Tastatur einstellbar. Ein paar Tastendrücke verraten, welche passt. Tastenkürzel lassen sich umlegen, auf Wunsch liegen sie wie bei macOS. Programme können eigene Kürzel anmelden, die überall gelten. |
+
+## Das ist geplant
+
+Termine gibt es dafür nicht.
+
+- Geplant: Anmelden mit Finger, Gesicht und Sicherheitsschlüssel.
+- Geplant: Laufwerke mit Btrfs und NTFS lesen und beschreiben.
+- Geplant: Weitere Tastaturbelegungen.
+- Geplant: Drucken, Scannen und eine Ablage für Dokumente.
+- Geplant: Programme zentral installieren und restlos entfernen. Mitgeschrieben wird eine Installation schon.
+- Geplant: Updates für System, Treiber und Programme an einer Stelle, auch für viele PCs in Firmen.
+- Geplant: Apps für Musik, Kontakte, Mail und Nachrichten und eine Verbindung zum Handy.
+- Geplant: Mello, ein KI-Assistent. Er bleibt aus, bis du ihn einschaltest.
+- Geplant: Linux-Programme über eine eigene Schicht.
+- Geplant: Fassungen für Server.
+
+## Das kommt nie ganz
+
+Nicht jedes Windows-Programm wird laufen. Manche bringen eigene Treiber für den Windows-Kernel mit, andere verlassen sich auf Fehler in Windows. Spiele mit Kopierschutz oder Anti-Cheat im Kernel gehören auch dazu. NyuOS umgeht solche Sperren nicht.

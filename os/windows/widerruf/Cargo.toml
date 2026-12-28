@@ -1,0 +1,19 @@
+[package]
+name = "widerruf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "widerruf"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+secure = { path = "../secure" }
+zert = { path = "../../zert" }
+tls = { path = "../../tls" }
+http = { path = "../../http" }

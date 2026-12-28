@@ -1,0 +1,15 @@
+[package]
+name = "probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+client = { path = "../client" }
+com = { path = "../com" }
+nt = { path = "../../nt" }

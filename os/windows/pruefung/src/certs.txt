@@ -1,0 +1,310 @@
+RSA: passt von RSA
+  Datei 0 [10001, a, 1] true true false
+  Nachricht 1:02000000 2:72 4:312e332e362e312e342e312e3331312e322e312e3400 5:01000000 8:da 11:02000000 12:627 13:00000000 22:e9174f6eb5e11e8f07bdc113d8982f3865544d8dee733c9077325de4eef18ce6 28:454 29:1867 30:01000000 99:80091004
+  zu klein ea 4, der zweite 80091008
+  Unterzeichner 1 Nummer dfa794464546f0c65e3e2d54c57c29ec390b4f55 2.16.840.1.101.3.4.2.1 1.2.840.113549.1.1.1 256
+    1.2.840.113549.1.9.3 1 060a2b060104018237020104
+    1.2.840.113549.1.9.4 1 04208308de890571b66da6ce442f626551fdd43f2605a308ecda035ef9eedb33397e
+  Unterschrift 0
+  Zertifikat 1 627 Fassung 2 Nummer dfa794464546f0c65e3e2d54c57c29ec390b4f55 1.2.840.10045.4.3.2 [92810000, 1dc7ab1, 9f180000, 1e7b072] 53 1.2.840.113549.1.1.1 0500 270
+    2.5.29.37 1 300a06082b06010505070303
+    3: 0 d6544a6b4d3cc22fa614f95f94fb70161f28ea14
+    4: 0 ed217f04abb98af041752d9a9b9bd024
+    5: 80092004 
+    107: 0 b5901d5eccf59f22123399f016cff1f38c343e2139a1055777c431294387b44f
+    15: 0 0509824e4ece3e2880c43255d92d34d418d27426ee7e9df0d9c84a63d34e1fe1
+    24: 80092004 
+    25: 0 284616723e79111b3e6712c3f8262510
+    20: 0 811040ebcbe2c3156f9b70a957c12b421ed23a19
+    28: 0 838eb7889aacc9ce687a67809cc61b7a
+    29: 0 2386555927a6e66113bc0ee3c0a497b6
+    2: 80092004 
+    11: 80092004 
+    Zwecke 1 1 1.3.6.1.5.5.7.3.3
+    Name 1/0: 1 
+    Name 1/1: 1 
+    Name 2/0: 30 C=DE, O=Beispiel GmbH, CN=RSA
+    Name 2/1: 32 C=DE, O=Beispiel GmbH, CN=Mitte
+    Name 3/0: 14 Beispiel GmbH
+    Name 3/1: 14 Beispiel GmbH
+    Name 4/0: 4 RSA
+    Name 4/1: 6 Mitte
+    Name 5/0: 4 RSA
+    Name 5/1: 6 Mitte
+    Name 6/0: 4 RSA
+    Name 6/1: 6 Mitte
+    Name 7/0: 1 
+    Name 7/1: 1 
+    Name 8/0: 1 
+    Name 8/1: 1 
+    gekürzt 4 Bei, 1 0
+    Text 1: 23 DE, Beispiel GmbH, RSA
+    Text 2: 48 2.5.4.6=DE, 2.5.4.10=Beispiel GmbH, 2.5.4.3=RSA
+    Text 3: 30 C=DE, O=Beispiel GmbH, CN=RSA
+    Text 2000001: 23 RSA, Beispiel GmbH, DE
+    Text 8000003: 30 C=DE|O=Beispiel GmbH|CN=RSA
+    Text 40000003: 30 C=DE; O=Beispiel GmbH; CN=RSA
+    Text 10000003: 30 C=DE, O=Beispiel GmbH, CN=RSA
+  weiter false 80092004
+  Suche 2 2 1 1 0 2
+EC: passt von EC
+  Datei 0 [10001, a, 1] true true false
+  Nachricht 1:02000000 2:72 4:312e332e362e312e342e312e3331312e322e312e3400 5:01000000 8:da 11:02000000 12:450 13:00000000 22:e9174f6eb5e11e8f07bdc113d8982f3865544d8dee733c9077325de4eef18ce6 28:296 29:1532 30:01000000 99:80091004
+  zu klein ea 4, der zweite 80091008
+  Unterzeichner 1 Nummer cafe789a9e3dde8ed689f561764f29278844d609 2.16.840.1.101.3.4.2.1 1.2.840.10045.4.3.2 103
+    1.2.840.113549.1.9.3 1 060a2b060104018237020104
+    1.2.840.113549.1.9.4 1 04208308de890571b66da6ce442f626551fdd43f2605a308ecda035ef9eedb33397e
+  Unterschrift 0
+  Zertifikat 1 450 Fassung 2 Nummer cafe789a9e3dde8ed689f561764f29278844d609 1.2.840.10045.4.3.2 [92810000, 1dc7ab1, 9f180000, 1e7b072] 52 1.2.840.10045.2.1 06052b81040022 97
+    2.5.29.37 0 300a06082b06010505070303
+    3: 0 0a764a7f9f887032f72cfdbeb84a4305ae1c33a9
+    4: 0 b074dafed127e3e3e096d3e011220627
+    5: 80092004 
+    107: 0 ad717d1fe89a1f0bd8c625357a1a4c1faa7f4b9a0ebf29413c187fcc7c2fe949
+    15: 0 34201f23eee77d1b75cda7d8832767cf2c54a7b79d5435f172c835fda4751ec2
+    24: 80092004 
+    25: 0 cda9602a7907e3e81900c02754777c79
+    20: 0 12c4c834987ebac4d4d84424861005491a7c34ba
+    28: 0 37563c82021f757ff1b608a9e931cf87
+    29: 0 147a6813aedbac40370d6511effd3033
+    2: 80092004 
+    11: 80092004 
+    Zwecke 1 1 1.3.6.1.5.5.7.3.3
+    Name 1/0: 1 
+    Name 1/1: 1 
+    Name 2/0: 29 C=DE, O=Beispiel GmbH, CN=EC
+    Name 2/1: 32 C=DE, O=Beispiel GmbH, CN=Mitte
+    Name 3/0: 14 Beispiel GmbH
+    Name 3/1: 14 Beispiel GmbH
+    Name 4/0: 3 EC
+    Name 4/1: 6 Mitte
+    Name 5/0: 3 EC
+    Name 5/1: 6 Mitte
+    Name 6/0: 3 EC
+    Name 6/1: 6 Mitte
+    Name 7/0: 1 
+    Name 7/1: 1 
+    Name 8/0: 1 
+    Name 8/1: 1 
+    gekürzt 4 Bei, 1 0
+    Text 1: 22 DE, Beispiel GmbH, EC
+    Text 2: 47 2.5.4.6=DE, 2.5.4.10=Beispiel GmbH, 2.5.4.3=EC
+    Text 3: 29 C=DE, O=Beispiel GmbH, CN=EC
+    Text 2000001: 22 EC, Beispiel GmbH, DE
+    Text 8000003: 29 C=DE|O=Beispiel GmbH|CN=EC
+    Text 40000003: 29 C=DE; O=Beispiel GmbH; CN=EC
+    Text 10000003: 29 C=DE, O=Beispiel GmbH, CN=EC
+  weiter false 80092004
+  Suche 2 2 1 1 0 2
+verändert: 80096010 von RSA
+  Datei 0 [10001, a, 1] true true false
+  Nachricht 1:02000000 2:72 4:312e332e362e312e342e312e3331312e322e312e3400 5:01000000 8:da 11:02000000 12:627 13:00000000 22:e9174f6eb5e11e8f07bdc113d8982f3865544d8dee733c9077325de4eef18ce6 28:454 29:1867 30:01000000 99:80091004
+  zu klein ea 4, der zweite 80091008
+  Unterzeichner 1 Nummer dfa794464546f0c65e3e2d54c57c29ec390b4f55 2.16.840.1.101.3.4.2.1 1.2.840.113549.1.1.1 256
+    1.2.840.113549.1.9.3 1 060a2b060104018237020104
+    1.2.840.113549.1.9.4 1 04208308de890571b66da6ce442f626551fdd43f2605a308ecda035ef9eedb33397e
+  Unterschrift 0
+  Zertifikat 1 627 Fassung 2 Nummer dfa794464546f0c65e3e2d54c57c29ec390b4f55 1.2.840.10045.4.3.2 [92810000, 1dc7ab1, 9f180000, 1e7b072] 53 1.2.840.113549.1.1.1 0500 270
+    2.5.29.37 1 300a06082b06010505070303
+    3: 0 d6544a6b4d3cc22fa614f95f94fb70161f28ea14
+    4: 0 ed217f04abb98af041752d9a9b9bd024
+    5: 80092004 
+    107: 0 b5901d5eccf59f22123399f016cff1f38c343e2139a1055777c431294387b44f
+    15: 0 0509824e4ece3e2880c43255d92d34d418d27426ee7e9df0d9c84a63d34e1fe1
+    24: 80092004 
+    25: 0 284616723e79111b3e6712c3f8262510
+    20: 0 811040ebcbe2c3156f9b70a957c12b421ed23a19
+    28: 0 838eb7889aacc9ce687a67809cc61b7a
+    29: 0 2386555927a6e66113bc0ee3c0a497b6
+    2: 80092004 
+    11: 80092004 
+    Zwecke 1 1 1.3.6.1.5.5.7.3.3
+    Name 1/0: 1 
+    Name 1/1: 1 
+    Name 2/0: 30 C=DE, O=Beispiel GmbH, CN=RSA
+    Name 2/1: 32 C=DE, O=Beispiel GmbH, CN=Mitte
+    Name 3/0: 14 Beispiel GmbH
+    Name 3/1: 14 Beispiel GmbH
+    Name 4/0: 4 RSA
+    Name 4/1: 6 Mitte
+    Name 5/0: 4 RSA
+    Name 5/1: 6 Mitte
+    Name 6/0: 4 RSA
+    Name 6/1: 6 Mitte
+    Name 7/0: 1 
+    Name 7/1: 1 
+    Name 8/0: 1 
+    Name 8/1: 1 
+    gekürzt 4 Bei, 1 0
+    Text 1: 23 DE, Beispiel GmbH, RSA
+    Text 2: 48 2.5.4.6=DE, 2.5.4.10=Beispiel GmbH, 2.5.4.3=RSA
+    Text 3: 30 C=DE, O=Beispiel GmbH, CN=RSA
+    Text 2000001: 23 RSA, Beispiel GmbH, DE
+    Text 8000003: 30 C=DE|O=Beispiel GmbH|CN=RSA
+    Text 40000003: 30 C=DE; O=Beispiel GmbH; CN=RSA
+    Text 10000003: 30 C=DE, O=Beispiel GmbH, CN=RSA
+  weiter false 80092004
+  Suche 2 2 1 1 0 2
+ohne: 800b0100 von niemand
+  Datei 80092009 [0, 0, 0] false false false
+Text: 800b0003 von niemand
+  Datei 80092009 [0, 0, 0] false false false
+leer: 800b0003 von niemand
+  Datei 80092009 [0, 0, 0] false false false
+fehlt: 80092003 0 von niemand
+gut: 20 3 Glieder 800b0109 0 0 0 0 800b010f 0 0
+fremder: 20 2 Glieder 800b0109 0 0 0 0 800b010f 0 0
+selbst: 20 1 Glieder 800b0109 0 0 0 0 800b010f 0 0
+rsa: 20 2 Glieder 800b0109 0 0 0 0 800b010f 0 0
+abgelaufen: 21 3 Glieder 800b0109 800b0101 0 800b0101 800b0101 800b0101 800b0101 0
+zu-frueh: 21 3 Glieder 800b0109 800b0101 0 800b0101 800b0101 800b0101 800b0101 0
+client: 30 3 Glieder 800b0109 800b0110 800b0110 800b0110 800b0110 800b0110 800b0110 0
+kein-aussteller: 420 4 Glieder 800b0109 80096019 80096019 800b0103 800b0103 800b0103 800b0103 800b0103
+zu-tief: 420 4 Glieder 800b0109 80096019 80096019 800b0103 800b0103 800b0103 800b0103 800b0103
+luecke: 10000 1 Glieder 800b010a 0 0 0 0 800b010f 0 0
+ohne-namen: 20 3 Glieder 800b0109 0 0 0 800b010f 800b010f 0 0
+p384: 20 2 Glieder 800b0109 0 0 0 0 800b010f 0 0
+Speicher 0 80092005 0 0 0 80093102 2 true true 1 true
+kaputt 0 8009310b
+Stücke 80091001 8009310b 80091004 0 0 80091001
+am Stück 0 ea 0 0 80091001
+0/20 1 87 1 86 "-----BEGIN CERTIFICATE-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLk=\r\n-----END CERTIFICATE-----\r\n"
+0/70 1 157 1 156 "-----BEGIN CERTIFICATE-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\r\n-----END CERTIFICATE-----\r\n"
+0/1 1 63 1 62 "-----BEGIN CERTIFICATE-----\r\n+g==\r\n-----END CERTIFICATE-----\r\n"
+0/48 1 123 1 122 "-----BEGIN CERTIFICATE-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n-----END CERTIFICATE-----\r\n"
+0/9 1 71 1 70 "-----BEGIN CERTIFICATE-----\r\n+h9EaY6z2P0i\r\n-----END CERTIFICATE-----\r\n"
+1/20 1 31 1 30 "+h9EaY6z2P0iR2yRttsAJUpvlLk=\r\n"
+1/70 1 101 1 100 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\r\n"
+1/1 1 7 1 6 "+g==\r\n"
+1/48 1 67 1 66 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n"
+1/9 1 15 1 14 "+h9EaY6z2P0i\r\n"
+3/20 1 111 1 110 "-----BEGIN NEW CERTIFICATE REQUEST-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLk=\r\n-----END NEW CERTIFICATE REQUEST-----\r\n"
+3/70 1 181 1 180 "-----BEGIN NEW CERTIFICATE REQUEST-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\r\n-----END NEW CERTIFICATE REQUEST-----\r\n"
+3/1 1 87 1 86 "-----BEGIN NEW CERTIFICATE REQUEST-----\r\n+g==\r\n-----END NEW CERTIFICATE REQUEST-----\r\n"
+3/48 1 147 1 146 "-----BEGIN NEW CERTIFICATE REQUEST-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n-----END NEW CERTIFICATE REQUEST-----\r\n"
+3/9 1 95 1 94 "-----BEGIN NEW CERTIFICATE REQUEST-----\r\n+h9EaY6z2P0i\r\n-----END NEW CERTIFICATE REQUEST-----\r\n"
+4/20 1 64 1 63 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9\r\n"
+4/70 1 220 1 219 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\nea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15\r\n3a 5f 84 a9 ce f3\r\n"
+4/1 1 5 1 4 "fa\r\n"
+4/48 1 151 1 150 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\n"
+4/9 1 30 1 29 "fa 1f 44 69 8e b3 d8 fd  22\r\n"
+5/20 1 127 1 126 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n4a 6f 94 b9                                        Jo..\r\n"
+5/70 1 336 1 335 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\r\nea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15   ..4Y~....7\\.....\r\n3a 5f 84 a9 ce f3                                  :_....\r\n"
+5/1 1 55 1 54 "fa                                                 .\r\n"
+5/48 1 208 1 207 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\r\n"
+5/9 1 63 1 62 "fa 1f 44 69 8e b3 d8 fd  22                        ..Di....\"\r\n"
+6/20 1 31 1 30 "+h9EaY6z2P0iR2yRttsAJUpvlLk=\r\n"
+6/70 1 101 1 100 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\r\n"
+6/1 1 7 1 6 "+g==\r\n"
+6/48 1 67 1 66 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n"
+6/9 1 15 1 14 "+h9EaY6z2P0i\r\n"
+8/20 1 64 1 63 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9\r\n"
+8/70 1 220 1 219 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\nea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15\r\n3a 5f 84 a9 ce f3\r\n"
+8/1 1 5 1 4 "fa\r\n"
+8/48 1 151 1 150 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\n"
+8/9 1 30 1 29 "fa 1f 44 69 8e b3 d8 fd  22\r\n"
+9/20 1 81 1 80 "-----BEGIN X509 CRL-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLk=\r\n-----END X509 CRL-----\r\n"
+9/70 1 151 1 150 "-----BEGIN X509 CRL-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\r\n-----END X509 CRL-----\r\n"
+9/1 1 57 1 56 "-----BEGIN X509 CRL-----\r\n+g==\r\n-----END X509 CRL-----\r\n"
+9/48 1 117 1 116 "-----BEGIN X509 CRL-----\r\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\r\n-----END X509 CRL-----\r\n"
+9/9 1 65 1 64 "-----BEGIN X509 CRL-----\r\n+h9EaY6z2P0i\r\n-----END X509 CRL-----\r\n"
+a/20 1 74 1 73 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n0010\t4a 6f 94 b9\r\n"
+a/70 1 245 1 244 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n0010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n0020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\n0030\tea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15\r\n0040\t3a 5f 84 a9 ce f3\r\n"
+a/1 1 10 1 9 "0000\tfa\r\n"
+a/48 1 166 1 165 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\r\n0010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\r\n0020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\r\n"
+a/9 1 35 1 34 "0000\tfa 1f 44 69 8e b3 d8 fd  22\r\n"
+b/20 1 137 1 136 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n0010\t4a 6f 94 b9                                        Jo..\r\n"
+b/70 1 361 1 360 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n0010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\r\n0020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\r\n0030\tea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15   ..4Y~....7\\.....\r\n0040\t3a 5f 84 a9 ce f3                                  :_....\r\n"
+b/1 1 60 1 59 "0000\tfa                                                 .\r\n"
+b/48 1 223 1 222 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\r\n0010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\r\n0020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\r\n"
+b/9 1 68 1 67 "0000\tfa 1f 44 69 8e b3 d8 fd  22                        ..Di....\"\r\n"
+c/20 1 43 1 42 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9\r\n"
+c/70 1 143 1 142 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3\r\n"
+c/1 1 5 1 4 "fa\r\n"
+c/48 1 99 1 98 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5\r\n"
+c/9 1 21 1 20 "fa1f44698eb3d8fd22\r\n"
+d/20 1 30 1 29 "-h9EaY6z2P0iR2yRttsAJUpvlLk\r\n"
+d/70 1 99 1 98 "-h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav-QJLlN4ncLnDDFWe6DF\r\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w\r\n"
+d/1 1 5 1 4 "-g\r\n"
+d/48 1 67 1 66 "-h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav-QJLlN4ncLnDDFWe6DF\r\n"
+d/9 1 15 1 14 "-h9EaY6z2P0i\r\n"
+40000001/20 1 29 1 28 "+h9EaY6z2P0iR2yRttsAJUpvlLk="
+40000001/70 1 97 1 96 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF6g80WX6jyO0SN1yBpsvwFTpfhKnO8w=="
+40000001/1 1 5 1 4 "+g=="
+40000001/48 1 65 1 64 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF"
+40000001/9 1 13 1 12 "+h9EaY6z2P0i"
+80000001/20 1 30 1 29 "+h9EaY6z2P0iR2yRttsAJUpvlLk=\n"
+80000001/70 1 99 1 98 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\n"
+80000001/1 1 6 1 5 "+g==\n"
+80000001/48 1 66 1 65 "+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\n"
+80000001/9 1 14 1 13 "+h9EaY6z2P0i\n"
+40000004/20 1 60 1 59 "fa 1f 44 69 8e b3 d8 fd 22 47 6c 91 b6 db 00 25 4a 6f 94 b9"
+40000004/70 1 210 1 209 "fa 1f 44 69 8e b3 d8 fd 22 47 6c 91 b6 db 00 25 4a 6f 94 b9 de 03 28 4d 72 97 bc e1 06 2b 50 75 9a bf e4 09 2e 53 78 9d c2 e7 0c 31 56 7b a0 c5 ea 0f 34 59 7e a3 c8 ed 12 37 5c 81 a6 cb f0 15 3a 5f 84 a9 ce f3"
+40000004/1 1 3 1 2 "fa"
+40000004/48 1 144 1 143 "fa 1f 44 69 8e b3 d8 fd 22 47 6c 91 b6 db 00 25 4a 6f 94 b9 de 03 28 4d 72 97 bc e1 06 2b 50 75 9a bf e4 09 2e 53 78 9d c2 e7 0c 31 56 7b a0 c5"
+40000004/9 1 27 1 26 "fa 1f 44 69 8e b3 d8 fd 22"
+4000000c/20 1 41 1 40 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9"
+4000000c/70 1 141 1 140 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3"
+4000000c/1 1 3 1 2 "fa"
+4000000c/48 1 97 1 96 "fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5"
+4000000c/9 1 19 1 18 "fa1f44698eb3d8fd22"
+80000000/20 1 84 1 83 "-----BEGIN CERTIFICATE-----\n+h9EaY6z2P0iR2yRttsAJUpvlLk=\n-----END CERTIFICATE-----\n"
+80000000/70 1 153 1 152 "-----BEGIN CERTIFICATE-----\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\n6g80WX6jyO0SN1yBpsvwFTpfhKnO8w==\n-----END CERTIFICATE-----\n"
+80000000/1 1 60 1 59 "-----BEGIN CERTIFICATE-----\n+g==\n-----END CERTIFICATE-----\n"
+80000000/48 1 120 1 119 "-----BEGIN CERTIFICATE-----\n+h9EaY6z2P0iR2yRttsAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF\n-----END CERTIFICATE-----\n"
+80000000/9 1 68 1 67 "-----BEGIN CERTIFICATE-----\n+h9EaY6z2P0i\n-----END CERTIFICATE-----\n"
+80000005/20 1 125 1 124 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\n4a 6f 94 b9                                        Jo..\n"
+80000005/70 1 331 1 330 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\nea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15   ..4Y~....7\\.....\n3a 5f 84 a9 ce f3                                  :_....\n"
+80000005/1 1 54 1 53 "fa                                                 .\n"
+80000005/48 1 205 1 204 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25   ..Di....\"Gl....%\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75   Jo....(Mr....+Pu\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5   .....Sx....1V{..\n"
+80000005/9 1 62 1 61 "fa 1f 44 69 8e b3 d8 fd  22                        ..Di....\"\n"
+4000000a/20 1 70 1 69 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 250010\t4a 6f 94 b9"
+4000000a/70 1 235 1 234 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 250010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 750020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c50030\tea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 150040\t3a 5f 84 a9 ce f3"
+4000000a/1 1 8 1 7 "0000\tfa"
+4000000a/48 1 160 1 159 "0000\tfa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 250010\t4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 750020\t9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5"
+4000000a/9 1 33 1 32 "0000\tfa 1f 44 69 8e b3 d8 fd  22"
+80000004/20 1 62 1 61 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\n4a 6f 94 b9\n"
+80000004/70 1 215 1 214 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\nea 0f 34 59 7e a3 c8 ed  12 37 5c 81 a6 cb f0 15\n3a 5f 84 a9 ce f3\n"
+80000004/1 1 4 1 3 "fa\n"
+80000004/48 1 148 1 147 "fa 1f 44 69 8e b3 d8 fd  22 47 6c 91 b6 db 00 25\n4a 6f 94 b9 de 03 28 4d  72 97 bc e1 06 2b 50 75\n9a bf e4 09 2e 53 78 9d  c2 e7 0c 31 56 7b a0 c5\n"
+80000004/9 1 29 1 28 "fa 1f 44 69 8e b3 d8 fd  22\n"
+klein ea 5, nichts 57
+"AAEC": 0!d 1=000102/0/1 3!d 4=aaec/0/4 5!d 6=000102/0/1 8=aaec/0/4 10!d 11!d 12=aaec/0/12 13=000102/0/13
+"AAEC\r\n": 0!d 1=000102/0/1 3!d 4=aaec/0/4 5!d 6=000102/0/1 8=aaec/0/4 10!d 11!d 12=aaec/0/12 13=000102/0/13
+"AAE": 0!d 1=0001/0/1 3!d 4!d 5!d 6=0001/0/1 8!d 10!d 11!d 12!d 13=0001/0/13
+"AAE=": 0!d 1=0001/0/1 3!d 4!d 5!d 6=0001/0/1 8!d 10!d 11!d 12!d 13=0001/0/1
+"AA==": 0!d 1=00/0/1 3!d 4!d 5!d 6=00/0/1 8!d 10!d 11!d 12!d 13=00/0/1
+"AA=": 0!d 1!d 3!d 4!d 5=aa/0/5 6!d 8=aa/0/5 10!d 11!d 12!d 13!d
+"AA": 0!d 1=00/0/1 3!d 4=aa/0/4 5=aa/0/5 6=00/0/1 8=aa/0/4 10!d 11!d 12=aa/0/12 13=00/0/13
+"A AE C": 0!d 1=000102/0/1 3!d 4!d 5!d 6=000102/0/1 8!d 10!d 11!d 12!d 13=000102/0/13
+"AAEC!": 0!d 1=000102/0/1 3!d 4!d 5!d 6=000102/0/1 8!d 10!d 11!d 12!d 13=000102/0/1
+"-----BEGIN X-----\r\nAAEC\r\n-----END X-----\r\n": 0=000102/0/0 1=fbefbef8110620d5fefbefbe000102fbefbef843435fefbefb/0/13 3=000102/0/3 4!d 5!d 6=000102/0/0 8!d 10!d 11!d 12!d 13=fbefbef8110620d5fefbefbe000102fbefbef843435fefbefb/0/13
+"-----BEGIN X-----\nAAEC\n-----END X-----": 0=000102/0/0 1=fbefbef8110620d5fefbefbe000102fbefbef843435fefbefb/0/13 3=000102/0/3 4!d 5!d 6=000102/0/0 8!d 10!d 11!d 12!d 13=fbefbef8110620d5fefbefbe000102fbefbef843435fefbefb/0/13
+"davor -----BEGIN X-----\nAAEC\n-----END X----- danach": 0=000102/6/0 1=75abe8afefbefbe044188357fbefbef800040befbefbe10d0d7fbefbef9d6a769c84/0/13 3=000102/6/3 4!d 5!d 6=000102/6/0 8!d 10!d 11!d 12!d 13=75abe8afefbefbe044188357fbefbef800040befbefbe10d0d7fbefbef9d6a769c84/0/13
+"-----BEGIN X-----\nAAEC\n": 0!d 1=fbefbef8110620d5fefbefbe000102/0/13 3!d 4!d 5!d 6=fbefbef8110620d5fefbefbe000102/0/13 8!d 10!d 11!d 12!d 13=fbefbef8110620d5fefbefbe000102/0/13
+"00 01 ff": 0!d 1=d34d357d/0/1 3!d 4=0001ff/0/4 5=0001ff/0/5 6=d34d357d/0/1 8=0001ff/0/4 10!d 11!d 12=0001ff/0/12 13=d34d357d/0/13
+"0001ff": 0!d 1=d34d357d/0/1 3!d 4=0001ff/0/4 5!d 6=d34d357d/0/1 8=0001ff/0/4 10!d 11!d 12=0001ff/0/12 13=d34d357d/0/13
+"00 01 f": 0!d 1=d34d357c/0/1 3!d 4!d 5=0001/0/5 6=d34d357c/0/1 8=0001/0/5 10!d 11!d 12!d 13=d34d357c/0/13
+"zz": 0!d 1=cf/0/1 3!d 4!d 5!d 6=cf/0/1 8!d 10!d 11!d 12!d 13=cf/0/13
+"0000\t00 01 ff": 0!d 1=d34d34d34d357d/0/1 3!d 4=00000001ff/0/4 5!d 6=d34d34d34d357d/0/1 8=0001ff/0/10 10=0001ff/0/10 11=0001ff/0/11 12=00000001ff/0/12 13=d34d34d34d357d/0/13
+"  AAEC  ": 0!d 1=000102/0/1 3!d 4=aaec/0/4 5!d 6=000102/0/1 8=aaec/0/4 10!d 11!d 12=aaec/0/12 13=000102/0/13
+"AAEC==": 0!d 1=000102/0/1 3!d 4!d 5!d 6=000102/0/1 8!d 10!d 11!d 12!d 13=000102/0/1
+"AAE=AAEC": 0!d 1=0001/0/1 3!d 4!d 5!d 6=0001/0/1 8!d 10!d 11!d 12!d 13=0001/0/1
+"_-_-": 0!d 1=ffeffe/0/13 3!d 4!d 5!d 6=ffeffe/0/13 8!d 10!d 11!d 12!d 13=ffeffe/0/13
+"0000\t48 49 4a 4b                                        HIJK\r\n0010\t48 49                                              HI\r\n": 0!d 1=d34d34e3ce3de1ae1b1c824ad34d74e3ce3d1c/0/1 3!d 4!d 5!d 6=d34d34e3ce3de1ae1b1c824ad34d74e3ce3d1c/0/1 8!d 10!d 11!d 12!d 13=d34d34e3ce3de1ae1b1c824ad34d74e3ce3d1c/0/13
+"48 49 4a  4b\r\n4c": 0!d 1=e3ce3de1ae1be1/0/1 3!d 4=48494a4b4c/0/4 5=48494a4b4c/0/5 6=e3ce3de1ae1be1/0/1 8=48494a4b4c/0/4 10!d 11!d 12=48494a4b4c/0/12 13=e3ce3de1ae1be1/0/13
+"48  xy": 0!d 1=e3cc72/0/1 3!d 4!d 5!d 6=e3cc72/0/1 8!d 10!d 11!d 12!d 13=e3cc72/0/13
+"4849 4a": 0!d 1=e3ce3de1/0/1 3!d 4=48494a/0/4 5!d 6=e3ce3de1/0/1 8=4a/0/10 10=4a/0/10 11=4a/0/11 12=48494a/0/12 13=e3ce3de1/0/13
+"0x48": 0!d 1=d31e3c/0/1 3!d 4!d 5!d 6=d31e3c/0/1 8!d 10!d 11!d 12!d 13=d31e3c/0/13
+"48 49 xy": 0!d 1=e3ce3dc7/0/1 3!d 4!d 5=4849/0/5 6=e3ce3dc7/0/1 8=4849/0/5 10!d 11!d 12!d 13=e3ce3dc7/0/13
+"48,49": 0!d 1!d 3!d 4=4849/0/4 5=4849/0/5 6!d 8=4849/0/4 10!d 11!d 12=4849/0/12 13!d
+"0000-48": 0!d 1=d34d34fb8f/0/13 3!d 4=000048/0/4 5!d 6=d34d34/0/1 8=48/0/10 10=48/0/10 11=48/0/11 12=000048/0/12 13=d34d34fb8f/0/13
+"0000\t48\n48": 0!d 1=d34d34e3ce3c/0/1 3!d 4=00004848/0/4 5!d 6=d34d34e3ce3c/0/1 8=4848/0/10 10=4848/0/10 11=4848/0/11 12=00004848/0/12 13=d34d34e3ce3c/0/13
+"0000\t48\n0001\t49": 0!d 1=d34d34e3cd34d35e3d/0/1 3!d 4=000048000149/0/4 5!d 6=d34d34e3cd34d35e3d/0/1 8=000048000149/0/4 10!d 11!d 12=000048000149/0/12 13=d34d34e3cd34d35e3d/0/13
+"48\n\n49": 0!d 1=e3ce3d/0/1 3!d 4=4849/0/4 5=4849/0/5 6=e3ce3d/0/1 8=4849/0/4 10!d 11!d 12=4849/0/12 13=e3ce3d/0/13
+"0000\t48 4": 0!d 1=d34d34e3ce/0/1 3!d 4!d 5!d 6=d34d34e3ce/0/1 8=48/0/11 10!d 11=48/0/11 12!d 13=d34d34e3ce/0/13
+"48 xy": 0!d 1=e3cc72/0/1 3!d 4!d 5!d 6=e3cc72/0/1 8!d 10!d 11!d 12!d 13=e3cc72/0/13
+"48 x": 0!d 1=e3cc/0/1 3!d 4!d 5=48/0/5 6=e3cc/0/1 8=48/0/5 10!d 11!d 12!d 13=e3cc/0/13
+"0000\t48 49                                              HI\r\n": 0!d 1=d34d34e3ce3d1c/0/1 3!d 4!d 5!d 6=d34d34e3ce3d1c/0/1 8=4849/0/11 10!d 11=4849/0/11 12!d 13=d34d34e3ce3d1c/0/13
+"\n48": 0!d 1=e3/0/1 3!d 4=48/0/4 5=48/0/5 6=e3/0/1 8=48/0/4 10!d 11!d 12=48/0/12 13=e3/0/13
+"": 0!d 1=/0/1 3!d 4=/0/4 5!d 6=/0/1 8=/0/4 10!d 11!d 12=/0/12 13=/0/13

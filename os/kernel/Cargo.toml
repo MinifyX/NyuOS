@@ -1,0 +1,24 @@
+[package]
+name = "kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bootinfo = { path = "../bootinfo" }
+nt = { path = "../nt" }
+grafik = { path = "../grafik" }
+netz = { path = "../netz" }
+konten = { path = "../konten" }
+ereignisse = { path = "../ereignisse" }
+krypto = { path = "../krypto" }
+zert = { path = "../zert" }
+nts = { path = "../nts" }
+ordner = { path = "../ordner" }
+dateiart = { path = "../windows/dateiart" }
+
+[features]
+# Absichtliche Abstürze, nur für run.py --test.
+selftest = []
+# Messpunkte im Bildaufbau, nur für messen.py.
+measure = []

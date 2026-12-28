@@ -1,0 +1,41 @@
+Schreibtisch true 1 0
+  Vorfahr 0 false
+ohne: true 0
+  Eltern keins Besitzer keins
+  Vorfahr 1 Schreibtisch
+  Vorfahr 2 selbst
+  Vorfahr 3 selbst
+  Feld keins
+  Kind davon 0 0
+  Lage 1 [10, 20, 310, 220]
+  zu 1
+Schreibtisch: true 0
+  Eltern keins Besitzer keins
+  Vorfahr 1 Schreibtisch
+  Vorfahr 2 selbst
+  Vorfahr 3 selbst
+  Feld keins
+  Kind davon 0 0
+  Lage 1 [10, 20, 310, 220]
+  zu 1
+Rahmen, Schreibtisch: true 0
+  Eltern keins Besitzer keins
+  Vorfahr 1 Schreibtisch
+  Vorfahr 2 selbst
+  Vorfahr 3 selbst
+  Feld keins
+  Kind davon 0 0
+  Lage 1 [0, 0, 0, 0]
+  zu 1
+Fenster: true 0
+  Eltern Fenster Besitzer Fenster
+  Vorfahr 1 Schreibtisch
+  Vorfahr 2 selbst
+  Vorfahr 3 Fenster
+  Feld Fenster
+  Kind davon 0 0
+  Lage 1 [10, 20, 310, 220]
+  zu 1
+Kind ohne Eltern: false 1406
+falsch: false 1400
+Kind, falsch: false 1400

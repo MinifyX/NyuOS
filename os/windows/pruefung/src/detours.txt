@@ -1,0 +1,22 @@
+falsch: 6 6 6 0
+Klassen: 0
+  da 2 2
+  angelegt da da
+  Wert 0 0
+  Umleitung wechseln 0 2 da
+  Schlüssel zu da
+  Wurzel schließen 0 2
+  zurück 0 2 da
+Benutzer: 0
+  da 2 da
+  schon offener da
+  Klassen darunter 2 da
+  auf sich selbst 6 da
+  zurück 0 da
+eine Wurzel als Ziel: 6 2
+  zurück 0
+80000002: 0 da 0
+80000003: 0 da 0
+80000005: 0 da 0
+Rechner und Klassen: 0 2 da
+weg 0

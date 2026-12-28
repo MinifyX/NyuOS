@@ -1,0 +1,387 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Klassen mit ihren Tabellen, Variablen und Ausnahmen, Aufbau siehe build.rs
+
+class facet ??_7facet@locale@std@@6B@ 0
+    type Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+2012: class facet_base ??_7_Facet_base@std@@6B@ 0
+    type V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+class ctype_base ??_7ctype_base@std@@6B@ 0
+    type Uctype_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+class codecvt_base ??_7codecvt_base@std@@6B@ 0
+    type Vcodecvt_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_always_noconv@codecvt_base@std@@MEBA_NXZ ?do_max_length@codecvt_base@std@@MEBAHXZ
+    slot ?do_encoding@codecvt_base@std@@MEBAHXZ
+class locimp ??_7_Locimp@locale@std@@6B@ 0
+    type V_Locimp@locale@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot locale::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+
+[D] class ctype_char ??_7?$ctype@D@std@@6B@ 0
+    type V?$ctype@~@std@@
+    base Uctype_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot ctype::delete_narrow ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_tolower@?$ctype@D@std@@MEBAPEBDPEADPEBD@Z ?do_tolower@?$ctype@D@std@@MEBADD@Z
+    slot ?do_toupper@?$ctype@D@std@@MEBAPEBDPEADPEBD@Z ?do_toupper@?$ctype@D@std@@MEBADD@Z
+    slot ?do_widen@?$ctype@D@std@@MEBAPEBDPEBD0PEAD@Z ?do_widen@?$ctype@D@std@@MEBADD@Z
+    slot ?do_narrow@?$ctype@D@std@@MEBAPEBDPEBD0DPEAD@Z ?do_narrow@?$ctype@D@std@@MEBADDD@Z
+[WG] class ctype_wide ??_7?$ctype@~@std@@6B@ 0
+    type V?$ctype@~@std@@
+    base Uctype_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot ctype::delete_wide ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_is@?$ctype@~@std@@MEBAPEB~PEB~0PEAF@Z ?do_is@?$ctype@~@std@@MEBA_NF~@Z
+    slot ?do_scan_is@?$ctype@~@std@@MEBAPEB~FPEB~0@Z ?do_scan_not@?$ctype@~@std@@MEBAPEB~FPEB~0@Z
+    slot ?do_tolower@?$ctype@~@std@@MEBAPEB~PEA~PEB~@Z ?do_tolower@?$ctype@~@std@@MEBA~~@Z
+    slot ?do_toupper@?$ctype@~@std@@MEBAPEB~PEA~PEB~@Z ?do_toupper@?$ctype@~@std@@MEBA~~@Z
+    slot ?do_widen@?$ctype@~@std@@MEBAPEBDPEBD0PEA~@Z ?do_widen@?$ctype@~@std@@MEBA~D@Z
+    slot ?do_narrow@?$ctype@~@std@@MEBAPEB~PEB~0DPEAD@Z ?do_narrow@?$ctype@~@std@@MEBAD~D@Z
+
+[D] class codecvt_char ??_7{cv}6B@ 0
+    type V{cv}
+    base Vcodecvt_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_always_noconv@{cv}MEBA_NXZ ?do_max_length@codecvt_base@std@@MEBAHXZ
+    slot ?do_encoding@codecvt_base@std@@MEBAHXZ ?do_in@{cv}MEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z
+    slot ?do_out@{cv}MEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z
+    slot ?do_unshift@{cv}MEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z ?do_length@{cv}MEBAHAEAU_Mbstatet@@PEBD1_K@Z
+[WG] class codecvt_wide ??_7{cv}6B@ 0
+    type V{cv}
+    base Vcodecvt_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_always_noconv@{cv}MEBA_NXZ ?do_max_length@{cv}MEBAHXZ ?do_encoding@{cv}MEBAHXZ
+    slot ?do_in@{cv}MEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEA~3AEAPEA~@Z
+    slot ?do_out@{cv}MEBAHAEAU_Mbstatet@@PEB~1AEAPEB~PEAD3AEAPEAD@Z
+    slot ?do_unshift@{cv}MEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z ?do_length@{cv}MEBAHAEAU_Mbstatet@@PEBD1_K@Z
+2015: class codecvt_16 ??_7?$codecvt@_SDU_Mbstatet@@@std@@6B@ 0
+    type V?$codecvt@_SDU_Mbstatet@@@std@@
+    base Vcodecvt_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_always_noconv@?$codecvt@_SDU_Mbstatet@@@std@@MEBA_NXZ ?do_max_length@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHXZ
+    slot ?do_encoding@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHXZ
+    slot ?do_in@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEA_S3AEAPEA_S@Z
+    slot ?do_out@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEB_S1AEAPEB_SPEAD3AEAPEAD@Z
+    slot ?do_unshift@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z
+    slot ?do_length@?$codecvt@_SDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEBD1_K@Z
+2015: class codecvt_32 ??_7?$codecvt@_UDU_Mbstatet@@@std@@6B@ 0
+    type V?$codecvt@_UDU_Mbstatet@@@std@@
+    base Vcodecvt_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_always_noconv@?$codecvt@_UDU_Mbstatet@@@std@@MEBA_NXZ ?do_max_length@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHXZ
+    slot ?do_encoding@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHXZ
+    slot ?do_in@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEA_U3AEAPEA_U@Z
+    slot ?do_out@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEB_U1AEAPEB_UPEAD3AEAPEAD@Z
+    slot ?do_unshift@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z
+    slot ?do_length@?$codecvt@_UDU_Mbstatet@@@std@@MEBAHAEAU_Mbstatet@@PEBD1_K@Z
+
+class num_put ??_7{np}6B@ 0
+    type V{np}
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~PEBX@Z ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~O@Z
+    slot ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~N@Z ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~_K@Z
+    slot ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~_J@Z ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~K@Z
+    slot ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~J@Z ?do_put@{np}MEBA?AV{out}V32@AEAVios_base@2@~_N@Z
+class num_get ??_7{ng}6B@ 0
+    type V{ng}
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAPEAX@Z ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAO@Z
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAN@Z ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAM@Z
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEA_K@Z ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEA_J@Z
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAK@Z ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAJ@Z
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAI@Z ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEAG@Z
+    slot ?do_get@{ng}MEBA?AV{in}V32@0AEAVios_base@2@AEAHAEA_N@Z
+[DWG] class numpunct - 0
+    type V?$numpunct@~@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot numbers::decimal_point::<{K}> numbers::thousands_sep::<{K}> numbers::grouping::<{K}>
+    slot numbers::falsename::<{K}> numbers::truename::<{K}>
+class time_base - 0
+    type Utime_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot facet::delete ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+class time_put ??_7{tp}6B@ 0
+    type V{tp}
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot times::delete_put ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_put@{tp}MEBA?AV{out}V32@AEAVios_base@2@~PEBUtm@@DD@Z
+class time_get ??_7{tg}6B@ 0
+    type V{tg}
+    base Utime_base@std@@
+    base Vfacet@locale@std@@
+    base V_Facet_base@std@@
+    slot times::delete_get::<{K}> ?_Incref@facet@locale@std@@UEAAXXZ ?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ
+    slot ?do_date_order@{tg}MEBA?AW4dateorder@time_base@2@XZ
+    slot ?do_get_time@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@@Z
+    slot ?do_get_date@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@@Z
+    slot ?do_get_weekday@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@@Z
+    slot ?do_get_monthname@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@@Z
+    slot ?do_get_year@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@@Z
+    slot ?do_get@{tg}MEBA?AV{in}V32@0AEAVios_base@2@AEAHPEAUtm@@DD@Z
+
+class ios_base ??_7ios_base@std@@6B@ 0
+    type Vios_base@std@@
+    base V?$_Iosb@H@std@@ 8 -1 0
+    slot ios::delete_base
+class ios ??_7{ios}6B@ 0
+    type V{ios}
+    base Vios_base@std@@
+    base V?$_Iosb@H@std@@ 8 -1 0
+    slot ios::delete::<{K}>
+2012: class ostream ??_7{os}6B@ 16
+    type V{os}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    slot ostream::delete::<{K}>
+2010: class ostream ??_7{os}6B@ 8
+    type V{os}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    slot ostream::delete::<{K}>
+2012: class istream ??_7{is}6B@ 24
+    type V{is}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    slot istream::delete::<{K}>
+2010: class istream ??_7{is}6B@ 16
+    type V{is}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    slot istream::delete::<{K}>
+2012: class iostream ??_7{io}6B@ 32
+    type V{io}
+    base V{is}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    base V{os} 16 -1 0
+    slot istream::delete_both::<{K}>
+2010: class iostream ??_7{io}6B@ 24
+    type V{io}
+    base V{is}
+    base V{ios} 0 0 4
+    base Vios_base@std@@ 0 0 4
+    base V?$_Iosb@H@std@@ 8 0 4
+    base V{os} 16 -1 0
+    slot istream::delete_both::<{K}>
+class buf ??_7{buf}6B@ 0
+    type V{buf}
+    slot buf::delete::<{K}> ?_Lock@{buf}UEAAXXZ ?_Unlock@{buf}UEAAXXZ ?overflow@{buf}MEAA^^@Z ?pbackfail@{buf}MEAA^^@Z
+    slot ?showmanyc@{buf}MEAA_JXZ ?underflow@{buf}MEAA^XZ ?uflow@{buf}MEAA^XZ ?xsgetn@{buf}MEAA_JPEA~_J@Z
+    slot ?xsputn@{buf}MEAA_JPEB~_J@Z ?seekoff@{buf}MEAA?AV{pos}_JHH@Z ?seekpos@{buf}MEAA?AV{pos}V32@H@Z
+    slot ?setbuf@{buf}MEAAPEAV12@PEA~_J@Z ?sync@{buf}MEAAHXZ ?imbue@{buf}MEAAXAEBVlocale@2@@Z
+# Hinter cin, cout und den übrigen. In C++ wäre das ein basic_filebuf.
+[DWG] class console - 0
+    type V?$basic_filebuf@~U?$char_traits@~@std@@@std@@
+    base V{buf}
+    slot buf::delete::<{K}> console::lock::<{K}> console::unlock::<{K}> console::overflow::<{K}> console::pbackfail::<{K}>
+    slot ?showmanyc@{buf}MEAA_JXZ console::underflow::<{K}> console::uflow::<{K}> ?xsgetn@{buf}MEAA_JPEA~_J@Z
+    slot console::xsputn::<{K}> ?seekoff@{buf}MEAA?AV{pos}_JHH@Z ?seekpos@{buf}MEAA?AV{pos}V32@H@Z
+    slot ?setbuf@{buf}MEAAPEAV12@PEA~_J@Z console::sync::<{K}> ?imbue@{buf}MEAAXAEBVlocale@2@@Z
+
+2012: data vb_ostream ??_8{os}7B@ 8 0x1000000000
+2010: data vb_ostream ??_8{os}7B@ 8 0x800000000
+2012: data vb_istream ??_8{is}7B@ 8 0x1800000000
+2010: data vb_istream ??_8{is}7B@ 8 0x1000000000
+2012: data vb_both_in ??_8{io}7B?$basic_istream@~U?$char_traits@~@std@@@1@@ 8 0x2000000000
+2010: data vb_both_in ??_8{io}7B?$basic_istream@~U?$char_traits@~@std@@@1@@ 8 0x1800000000
+2012: data vb_both_out ??_8{io}7B?$basic_ostream@~U?$char_traits@~@std@@@1@@ 8 0x1000000000
+2010: data vb_both_out ??_8{io}7B?$basic_ostream@~U?$char_traits@~@std@@@1@@ 8 0x800000000
+
+data id_ctype ?id@?$ctype@~@std@@2V0locale@2@A 8
+data id_codecvt ?id@{cv}2V0locale@2@A 8
+2015: data - ?id@?$codecvt@_S_QU_Mbstatet@@@std@@2V0locale@2@A 8
+2015: data - ?id@?$codecvt@_U_QU_Mbstatet@@@std@@2V0locale@2@A 8
+2015: data - ?id@?$codecvt@_SDU_Mbstatet@@@std@@2V0locale@2@A 8
+2015: data - ?id@?$codecvt@_UDU_Mbstatet@@@std@@2V0locale@2@A 8
+# Diese Facetten legen Programme selbst an.
+data - ?id@?$moneypunct@~$0A@@std@@2V0locale@2@A 8
+data - ?id@?$moneypunct@~$00@std@@2V0locale@2@A 8
+data - ?id@?$money_get@~V?$istreambuf_iterator@~U?$char_traits@~@std@@@std@@@std@@2V0locale@2@A 8
+data - ?id@?$money_put@~V?$ostreambuf_iterator@~U?$char_traits@~@std@@@std@@@std@@2V0locale@2@A 8
+data - ?id@?$messages@~@std@@2V0locale@2@A 8
+data id_num_get ?id@{ng}2V0locale@2@A 8
+data id_num_put ?id@{np}2V0locale@2@A 8
+data id_numpunct ?id@?$numpunct@~@std@@2V0locale@2@A 8
+data - ?id@?$collate@~@std@@2V0locale@2@A 8
+data id_time_put ?id@{tp}2V0locale@2@A 8
+data id_time_get ?id@{tg}2V0locale@2@A 8
+data id_count ?_Id_cnt@id@locale@std@@0HA 8
+data classic ?_Clocptr@_Locimp@locale@std@@0PEAV123@EA 8
+data index ?_Index@ios_base@std@@0HA 8
+data sync ?_Sync@ios_base@std@@0_NA 8 1
+data init_count ?_Init_cnt@Init@ios_base@std@@0HA 8
+data winit_count ?_Init_cnt@_Winit@std@@0HA 8
+data - ?_BADOFF@std@@3_JB 8 -1
+data - ?table_size@?$ctype@D@std@@2_KB 8 256
+data - ?_Raise_handler@std@@3P6AXAEBVexception@stdext@@@ZEA 8
+
+[D] data std_in ?cin@std@@3V?$basic_istream@DU?$char_traits@D@std@@@1@A 128
+[W] data std_in ?wcin@std@@3V?$basic_istream@_WU?$char_traits@_W@std@@@1@A 128
+[G] data std_in ?wcin@std@@3V?$basic_istream@GU?$char_traits@G@std@@@1@A 128
+[D] data std_out ?cout@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A 128
+[W] data std_out ?wcout@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A 128
+[G] data std_out ?wcout@std@@3V?$basic_ostream@GU?$char_traits@G@std@@@1@A 128
+[D] data std_err ?cerr@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A 128
+[W] data std_err ?wcerr@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A 128
+[G] data std_err ?wcerr@std@@3V?$basic_ostream@GU?$char_traits@G@std@@@1@A 128
+[D] data std_log ?clog@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A 128
+[W] data std_log ?wclog@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A 128
+[G] data std_log ?wclog@std@@3V?$basic_ostream@GU?$char_traits@G@std@@@1@A 128
+[D] data ptr_in ?_Ptr_cin@std@@3PEAV?$basic_istream@DU?$char_traits@D@std@@@1@EA 8
+[W] data ptr_in ?_Ptr_wcin@std@@3PEAV?$basic_istream@_WU?$char_traits@_W@std@@@1@EA 8
+[G] data ptr_in ?_Ptr_wcin@std@@3PEAV?$basic_istream@GU?$char_traits@G@std@@@1@EA 8
+[D] data ptr_out ?_Ptr_cout@std@@3PEAV?$basic_ostream@DU?$char_traits@D@std@@@1@EA 8
+[W] data ptr_out ?_Ptr_wcout@std@@3PEAV?$basic_ostream@_WU?$char_traits@_W@std@@@1@EA 8
+[G] data ptr_out ?_Ptr_wcout@std@@3PEAV?$basic_ostream@GU?$char_traits@G@std@@@1@EA 8
+[D] data ptr_err ?_Ptr_cerr@std@@3PEAV?$basic_ostream@DU?$char_traits@D@std@@@1@EA 8
+[W] data ptr_err ?_Ptr_wcerr@std@@3PEAV?$basic_ostream@_WU?$char_traits@_W@std@@@1@EA 8
+[G] data ptr_err ?_Ptr_wcerr@std@@3PEAV?$basic_ostream@GU?$char_traits@G@std@@@1@EA 8
+[D] data ptr_log ?_Ptr_clog@std@@3PEAV?$basic_ostream@DU?$char_traits@D@std@@@1@EA 8
+[W] data ptr_log ?_Ptr_wclog@std@@3PEAV?$basic_ostream@_WU?$char_traits@_W@std@@@1@EA 8
+[G] data ptr_log ?_Ptr_wclog@std@@3PEAV?$basic_ostream@GU?$char_traits@G@std@@@1@EA 8
+
+data - _Inf 8 0x7ff0000000000000
+data - _Nan 8 0x7ff8000000000000
+data - _Snan 8 0x7ff0000000000001
+data - _Denorm 8 1
+data - _Hugeval 8 0x7ff0000000000000
+data - _LInf 8 0x7ff0000000000000
+data - _LNan 8 0x7ff8000000000000
+data - _LSnan 8 0x7ff0000000000001
+data - _LDenorm 8 1
+data - _FInf 8 0x7f800000
+data - _FNan 8 0x7fc00000
+data - _FSnan 8 0x7f800001
+data - _FDenorm 8 1
+2013: data - _LZero 8 0
+2013: data - _Eps 8 0x3c90000000000000
+2013: data - _LEps 8 0x3c90000000000000
+2013: data - _FEps 8 0x33000000
+
+thrown bad_alloc 24 Vbad_alloc@std@@ Vexception@std@@
+thrown bad_function_call 24 Vbad_function_call@std@@ Vexception@std@@
+thrown invalid_argument 24 Vinvalid_argument@std@@ Vlogic_error@std@@ Vexception@std@@
+thrown length_error 24 Vlength_error@std@@ Vlogic_error@std@@ Vexception@std@@
+thrown out_of_range 24 Vout_of_range@std@@ Vlogic_error@std@@ Vexception@std@@
+thrown overflow_error 24 Voverflow_error@std@@ Vruntime_error@std@@ Vexception@std@@
+thrown runtime_error 24 Vruntime_error@std@@ Vexception@std@@
+thrown regex_error 32 Vregex_error@std@@ Vruntime_error@std@@ Vexception@std@@
+2012: thrown system_error 40 Vsystem_error@std@@ V_System_error@std@@ Vruntime_error@std@@ Vexception@std@@
+2010: thrown system_error 40 Vsystem_error@std@@ Vruntime_error@std@@ Vexception@std@@
+2012: thrown failure 40 Vfailure@ios_base@std@@ Vsystem_error@std@@ V_System_error@std@@ Vruntime_error@std@@ Vexception@std@@
+2010: thrown failure 40 Vfailure@ios_base@std@@ Vsystem_error@std@@ Vruntime_error@std@@ Vexception@std@@
+thrown future_error 40 Vfuture_error@std@@ Vlogic_error@std@@ Vexception@std@@
+
+# error_category: 16 Bytes, dahinter die Nummer, an der sich gleiche erkennen
+class generic - 0
+    type V_Generic_error_category@std@@
+    base Verror_category@std@@
+    slot throw::keep throw::generic_name throw::category_message throw::default_condition throw::equivalent throw::equivalent_code
+class streams - 0
+    2015: type V_Iostream_error_category2@std@@
+    2013: type V_Iostream_error_category@std@@
+    2013: base V_Generic_error_category@std@@
+    base Verror_category@std@@
+    slot throw::keep throw::stream_name throw::category_message throw::default_condition throw::equivalent throw::equivalent_code
+2010: class system - 0
+    type V_System_error_category@std@@
+    base V_Generic_error_category@std@@
+    base Verror_category@std@@
+    slot throw::keep throw::system_name throw::category_message throw::default_condition throw::equivalent throw::equivalent_code
+2015: class system - 0
+    type V_System_error_category@std@@
+    base Verror_category@std@@
+    slot throw::keep throw::system_name throw::category_message throw::system_condition throw::equivalent throw::equivalent_code
+
+2015: class aligned_resource - 0
+    type V_Aligned_new_delete_resource_impl@pmr@std@@
+    base V_Identity_equal_resource@pmr@std@@
+    base Vmemory_resource@pmr@std@@
+    slot more::keep more::aligned_allocate more::aligned_free more::same
+2015: class plain_resource - 0
+    type V_Unaligned_new_delete_resource_impl@pmr@std@@
+    base V_Identity_equal_resource@pmr@std@@
+    base Vmemory_resource@pmr@std@@
+    slot more::keep more::plain_allocate more::plain_free more::same
+2015: class null_resource - 0
+    type V_Null_resource@pmr@std@@
+    base V_Identity_equal_resource@pmr@std@@
+    base Vmemory_resource@pmr@std@@
+    slot more::keep more::null_allocate more::null_free more::same
+
+# `std::exception_ptr` braucht die Ausnahmen selbst, deshalb macht das die C-Bibliothek.
+forward msvcrt ?__ExceptionPtrCreate@@YAXPEAX@Z
+forward msvcrt ?__ExceptionPtrDestroy@@YAXPEAX@Z
+forward msvcrt ?__ExceptionPtrCopy@@YAXPEAXPEBX@Z
+forward msvcrt ?__ExceptionPtrAssign@@YAXPEAXPEBX@Z
+forward msvcrt ?__ExceptionPtrSwap@@YAXPEAX0@Z
+forward msvcrt ?__ExceptionPtrCompare@@YA_NPEBX0@Z
+forward msvcrt ?__ExceptionPtrToBool@@YA_NPEBX@Z
+forward msvcrt ?__ExceptionPtrCurrentException@@YAXPEAX@Z
+forward msvcrt ?__ExceptionPtrCopyException@@YAXPEAXPEBX1@Z
+forward msvcrt ?__ExceptionPtrRethrow@@YAXPEBX@Z
+forward msvcrt ?_Rethrow_future_exception@std@@YAXVexception_ptr@1@@Z
+
+2013: forward msvcrt wctype
+2013: forward msvcrt wctrans
+2013: forward msvcrt towctrans
+
+# Platzhalter für `std::bind`
+2013: data - ?_1@placeholders@std@@3V?$_Ph@$00@2@A 8
+2013: data - ?_2@placeholders@std@@3V?$_Ph@$01@2@A 8
+2013: data - ?_3@placeholders@std@@3V?$_Ph@$02@2@A 8
+2013: data - ?_4@placeholders@std@@3V?$_Ph@$03@2@A 8
+2013: data - ?_5@placeholders@std@@3V?$_Ph@$04@2@A 8
+2013: data - ?_6@placeholders@std@@3V?$_Ph@$05@2@A 8
+2013: data - ?_7@placeholders@std@@3V?$_Ph@$06@2@A 8
+2013: data - ?_8@placeholders@std@@3V?$_Ph@$07@2@A 8
+2013: data - ?_9@placeholders@std@@3V?$_Ph@$08@2@A 8
+2013: data - ?_10@placeholders@std@@3V?$_Ph@$09@2@A 8
+2013: data - ?_11@placeholders@std@@3V?$_Ph@$0L@@2@A 8
+2013: data - ?_12@placeholders@std@@3V?$_Ph@$0M@@2@A 8
+2013: data - ?_13@placeholders@std@@3V?$_Ph@$0N@@2@A 8
+2013: data - ?_14@placeholders@std@@3V?$_Ph@$0O@@2@A 8
+2013: data - ?_15@placeholders@std@@3V?$_Ph@$0P@@2@A 8
+2013: data - ?_16@placeholders@std@@3V?$_Ph@$0BA@@2@A 8
+2013: data - ?_17@placeholders@std@@3V?$_Ph@$0BB@@2@A 8
+2013: data - ?_18@placeholders@std@@3V?$_Ph@$0BC@@2@A 8
+2013: data - ?_19@placeholders@std@@3V?$_Ph@$0BD@@2@A 8
+2013: data - ?_20@placeholders@std@@3V?$_Ph@$0BE@@2@A 8
+# Ein neuer Thread wartet darin, bis `std::thread` seine Funktion übernommen hat.
+2013: class pad ??_7_Pad@std@@6B@ 0
+    type V_Pad@std@@
+    slot old::pad_go
+
+2010: limits

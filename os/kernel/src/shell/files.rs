@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Welche Programme es gibt. Gesucht wird mit den Rechten des Benutzers, nicht mit denen des Kernels.
+use crate::{desktop::start::{groups, Entry}, fat::{self, File, Request}, pe, resource, scheduler::Mutex, security::Token};
+use alloc::{collections::BTreeMap, format, string::String, sync::Arc, vec::Vec};
+use nt::{access::*, *};
+use ordner::link;
+
+pub fn open(path: &str, who: &Token) -> Option<File> {
+    let request = Request { access: FILE_READ_DATA, ..Request::reading() };
+    fat::open_as(&path.encode_utf16().collect::<Vec<_>>(), Some(who), &request).map(|found| found.0).ok()
+}
+/// Großes Symbol fürs Dock, leer = keines
+pub fn icon(path: &str, who: &Token) -> Vec<u32> {
+    open(path, who).map(|file| resource::large(&file, crate::desktop::dock::ICON)).unwrap_or_default()
+}
+struct Found {
+    name: String,
+    folder: bool,
+    size: u32,
+    changed: u64,
+}
+/// Ordner und Dateien mit dieser Endung darin, ohne Verstecktes, Ordner zuerst
+fn list(folder: &str, ending: &str, who: &Token) -> Vec<Found> {
+    let mut all = Vec::new();
+    let Some(open) = open(folder, who) else { return all };
+    let _ = open.list(|name, entry| {
+        let name = String::from_utf16_lossy(name.text());
+        let hidden = entry.attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) != 0;
+        if name != "." && name != ".." && !hidden && (entry.directory() || name.to_ascii_lowercase().ends_with(ending)) {
+            if all.try_reserve(1).is_err() {
+                return true;
+            }
+            all.push(Found { folder: entry.directory(), size: entry.size(), changed: entry.times()[2], name });
+        }
+        false
+    });
+    all.sort_by_cached_key(|found| (!found.folder, found.name.to_lowercase()));
+    all
+}
+/// Größe und Änderungszeit einer Programmdatei, für welche Größen ihre Symbole sind und ihr Eintrag im Menü. Für die Konsole gibt es keinen.
+type Known = (u32, u64, [i32; 3], Option<Entry>);
+/// Was beim letzten Mal schon gelesen wurde, nach Pfad
+static KNOWN: Mutex<BTreeMap<String, Known>> = Mutex::new(BTreeMap::new());
+
+const MOST: usize = 500;
+/// Ordner und Datei am Ende eines Pfads. Mehr vergleichen wir nicht, denn vorn steht mal `%ProgramFiles%` und mal `C:\Program Files`.
+fn tail(path: &str) -> String {
+    let start = path.rmatch_indices('\\').nth(1).map_or(0, |found| found.0 + 1);
+    path[start..].to_lowercase()
+}
+/// Worauf die Verknüpfungen in diesen Startmenüs zeigen, mit ihrem Namen. Was mit dem Anmelden startet, zählt nicht.
+fn links(menus: &[String], who: &Token) -> BTreeMap<String, String> {
+    let (mut found, mut folders, mut at) = (BTreeMap::new(), menus.to_vec(), 0);
+    while let Some(folder) = folders.get(at).filter(|_| at < MOST).cloned() {
+        at += 1;
+        for one in list(&folder, ".lnk", who) {
+            let path = format!("{folder}\\{}", one.name);
+            if one.folder {
+                if !one.name.eq_ignore_ascii_case("Startup") {
+                    folders.push(path);
+                }
+            } else if found.len() < MOST && one.size as usize <= link::MOST {
+                let data = open(&path, who).and_then(|file| file.load().ok()).unwrap_or_default();
+                if let Some(link) = link::read(&data, &path.encode_utf16().collect::<Vec<_>>()) {
+                    found.entry(tail(&String::from_utf16_lossy(&link.target))).or_insert_with(|| one.name[..one.name.len() - 4].into());
+                }
+            }
+        }
+    }
+    found
+}
+const KEY: &str = r"C:\Windows\Registry\System\CurrentControlSet\Services";
+/// Was die Dienste starten, in Kleinbuchstaben
+fn services(who: &Token) -> Vec<String> {
+    // Es gibt dort nur Schlüssel, also Ordner.
+    list(KEY, ".exe", who).iter().filter_map(|key| fat::text_value(&format!(r"{KEY}\{}\=ImagePath", key.name), Some(who))).map(|path| path.to_lowercase()).collect()
+}
+/// Verknüpfungen und Dienste, gelesen mit den Rechten eines Benutzers. Sie gelten, bis sich in den Ordnern etwas ändert.
+struct Hints {
+    /// Ohne Beobachter: Den Ordner gab es noch nicht.
+    folders: Vec<(String, Option<Arc<fat::Watch>>)>,
+    links: BTreeMap<String, String>,
+    services: Vec<String>,
+}
+static HINTS: Mutex<Option<Arc<Hints>>> = Mutex::new(None);
+
+// shortcut: Wird ein Ordner aus `menus` selbst umbenannt, fällt das erst nach der nächsten Änderung darin auf. Das tut kein Installationsprogramm.
+fn hints(menus: &[String], who: &Arc<Token>) -> Arc<Hints> {
+    const KINDS: u32 = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_ATTRIBUTES | FILE_NOTIFY_CHANGE_SIZE
+        | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SECURITY;
+    let mut known = HINTS.lock();
+    let folders = || menus.iter().map(|menu| &**menu).chain([KEY]);
+    // Die Ordner im Startmenü gehören zum Benutzer, ein anderer hat also andere.
+    if let Some(known) = known.as_ref().filter(|known| known.folders.iter().map(|folder| &*folder.0).eq(folders())) {
+        if known.folders.iter().all(|(path, watch)| watch.as_ref().map_or_else(|| open(path, who).is_none(), |watch| !watch.event.wait(0))) {
+            return known.clone();
+        }
+    }
+    // Erst beobachten, dann lesen. So geht nichts verloren, was sich dazwischen ändert.
+    let folders = folders().map(|path| (path.into(), open(path, who).and_then(|folder| folder.watch(0, who.clone(), KINDS, WATCH_TREE).ok()))).collect();
+    known.insert(Arc::new(Hints { folders, links: links(menus, who), services: services(who) })).clone()
+}
+/// Nennt sich die Datei wie etwas, das nur ein anderes Programm startet?
+// shortcut: nur diese Wörter, mehr erst, wenn ein Programm ohne Verknüpfung andere Helfer mitbringt
+fn sounds_like_helper(file: &str) -> bool {
+    let file = file.to_lowercase();
+    ["crash", "updat", "helper", "agent", "service", "plugin-container"].iter().any(|word| file.contains(word))
+}
+/// Kennzeichnet, was im Ordner eines Programms nur mithilft. Zuerst zählt, was es selbst ins Startmenü gelegt hat, dann ob es ein Dienst
+/// ist. Ohne Verknüpfung sagt es der Name, aber nur neben einem anderen Programm. Was lose in `folders` liegt, bleibt immer.
+fn mark_helpers(entries: &mut [Entry], folders: &[String], links: &BTreeMap<String, String>, services: &[String]) {
+    fn parent(path: &str) -> &str {
+        path.rsplit_once('\\').map_or("", |parts| parts.0)
+    }
+    // (verknüpft, klingt nach einem richtigen Programm) je Ordner
+    let mut kinds: BTreeMap<String, (bool, bool)> = BTreeMap::new();
+    let is_service = |entry: &Entry| services.iter().any(|path| path.contains(&format!("\\{}", tail(&entry.path))));
+    for entry in entries.iter() {
+        let kind = kinds.entry(parent(&entry.path).into()).or_default();
+        kind.0 |= links.contains_key(&tail(&entry.path));
+        kind.1 |= !sounds_like_helper(&entry.file) && !is_service(entry);
+    }
+    for entry in entries {
+        let folder = parent(&entry.path);
+        let (linked, real) = kinds[folder];
+        entry.helper = !folders.iter().any(|own| own == folder) && !links.contains_key(&tail(&entry.path))
+            && (linked || is_service(entry) || real && sounds_like_helper(&entry.file));
+    }
+}
+
+/// Programme mit Fenstern in diesen Ordnern und denen darin, nach Namen, Helfer zuletzt. Alles für die Konsole bleibt weg, ebenso was nur
+/// etwas installiert oder entfernt: Das braucht man einmal, und danach stünde es für immer hier. `menus` sind die Ordner mit Verknüpfungen.
+pub fn programs(folders: &[String], menus: &[String], who: &Arc<Token>) -> Vec<Entry> {
+    let sides = crate::desktop::icon_sides();
+    let mut known = KNOWN.lock();
+    let mut now = BTreeMap::new();
+    let mut add = |folder: &str, inner: Vec<Found>| {
+        for file in inner.into_iter().filter(|file| !file.folder) {
+            let name = file.name.len().checked_sub(4).and_then(|at| file.name.split_at_checked(at))
+                .filter(|(_, ending)| ending.eq_ignore_ascii_case(".exe")).map(|(name, _)| name);
+            let Some(name) = name.filter(|_| now.len() < MOST) else { continue };
+            let path = format!("{folder}\\{}", file.name);
+            let old = known.remove(&path).filter(|old| (old.0, old.1, old.2) == (file.size, file.changed, sides));
+            let new = old.unwrap_or_else(|| {
+                let open = open(&path, who).filter(|file| pe::is_console(file) == Ok(false) && !resource::is_installer(file, name));
+                let entry = open.map(|open| {
+                    let own = resource::describe(&open, name, sides);
+                    let (group, what) = groups::guess(name, &own.words);
+                    let about = if what.is_empty() { own.about } else { what.into() };
+                    Entry { name: own.name, file: name.into(), path: path.clone(), about, group, helper: false, icons: own.icons.map(Into::into) }
+                });
+                (file.size, file.changed, sides, entry)
+            });
+            now.insert(path, new);
+        }
+    };
+    for folder in folders {
+        let all = list(folder, ".exe", who);
+        for inner in all.iter().filter(|found| found.folder).take(MOST) {
+            let path = format!("{folder}\\{}", inner.name);
+            add(&path, list(&path, ".exe", who));
+        }
+        add(folder, all);
+    }
+    let mut found: Vec<Entry> = now.values().filter_map(|known| known.3.clone()).collect();
+    *known = now;
+    let hints = hints(menus, who);
+    mark_helpers(&mut found, folders, &hints.links, &hints.services);
+    found.sort_by_cached_key(|entry| (entry.helper, entry.name.to_lowercase(), entry.path.clone()));
+    // Nennen sich mehrere gleich, sagt es die Verknüpfung oder nur die Datei, welches welches ist.
+    let names: Vec<(bool, String)> = found.iter().map(|entry| (entry.helper, entry.name.clone())).collect();
+    for (i, entry) in found.iter_mut().enumerate() {
+        if i > 0 && names[i - 1] == names[i] || names.get(i + 1) == Some(&names[i]) {
+            entry.name = hints.links.get(&tail(&entry.path)).cloned().unwrap_or_else(|| format!("{} ({})", entry.name, entry.file));
+        }
+    }
+    found
+}
+
+/// Wie Firefox: ein Programm mit Verknüpfung zwischen Helfern, dazu Ordner ohne Verknüpfung und ein Dienst
+#[cfg(feature = "selftest")]
+pub fn test() {
+    let entry = |path: &str| Entry { name: String::new(), file: path.rsplit('\\').next().unwrap().trim_end_matches(".exe").into(), path: path.into(), about: String::new(),
+        group: groups::Group::Other, helper: false, icons: Default::default() };
+    let shown = [r"C:\Programme\Crash Helper.exe", r"C:\Programme\Mozilla Firefox\firefox.exe", r"C:\Programme\Tragbar\Tragbar.exe", r"C:\Programme\Tragbar\Editor.exe",
+        r"C:\Programme\Allein\Updater.exe", r"D:\Programme\Paket\service.exe"];
+    let hidden = [r"C:\Programme\Mozilla Firefox\crashreporter.exe", r"C:\Programme\Mozilla Firefox\private_browsing.exe", r"C:\Programme\Tragbar\crashpad.exe",
+        r"C:\Programme\Wartung\wartung.exe"];
+    let mut all: Vec<Entry> = shown.iter().chain(&hidden).map(|path| entry(path)).collect();
+    let links = [r"%ProgramFiles%\Mozilla Firefox\Firefox.exe", r"D:\Program Files\Paket\service.exe", r"C:\Programme\Tragbar\Hilfe.html"].map(|path| (tail(path), String::new()));
+    mark_helpers(&mut all, &[r"C:\Programme".into(), r"D:\Programme".into()], &links.into(), &["\"c:\\program files\\wartung\\wartung.exe\" /dienst".into()]);
+    for (at, entry) in all.iter().enumerate() {
+        assert!(entry.helper == (at >= shown.len()), "{}", entry.path);
+    }
+}
+/// Mit echten Verknüpfungen im Startmenü, auch in einem Ordner darin
+#[cfg(feature = "selftest")]
+pub fn test_disk() {
+    let user = crate::accounts::current();
+    let (menu, who) = (format!(r"{}\Menüprobe", user.home()), Arc::new(user.token()));
+    let make = |path: &str, who: Option<&Token>, data: Option<&[u8]>| {
+        let options = if data.is_none() { FILE_DIRECTORY_FILE } else { 0 };
+        let request = Request { access: FILE_READ_DATA | FILE_WRITE_DATA, disposition: FILE_OPEN_IF, options, ..Request::reading() };
+        let file = fat::open_as(&path.encode_utf16().collect::<Vec<_>>(), who, &request).unwrap().0;
+        if let Some(data) = data {
+            file.write(fat::Start::At(0), data.len() as u64, |place| { place.copy_from_slice(&data[..place.len()]); Ok(()) }).unwrap();
+        }
+    };
+    for folder in ["", r"\Ordner", r"\Startup"] {
+        make(&format!("{menu}{folder}"), Some(&who), None);
+    }
+    for (name, target) in [("Notizen", r"C:\Programme\npp\notepad++.exe"), (r"Ordner\Archive", r"C:\Programme\7zip\7zFM.exe"), (r"Startup\Dienst", r"C:\Programme\npp\dienst.exe")] {
+        let target: Vec<u16> = target.encode_utf16().collect();
+        let data = link::write(&link::Link { target: target.clone(), ..Default::default() }, &target, false).unwrap();
+        make(&format!(r"{menu}\{name}.lnk"), Some(&who), Some(&data));
+    }
+    let menus = [menu, format!(r"{}\Menüprobe 2", user.home())];
+    let first = hints(&menus, &who);
+    let found = &first.links;
+    assert!(found.iter().map(|(target, name)| (&**target, &**name)).eq([(r"7zip\7zfm.exe", "Archive"), (r"npp\notepad++.exe", "Notizen")]), "{found:?}");
+    // Ein Dienst wie aus einem Installationsprogramm. Lesen darf ihn auch der Benutzer.
+    let key = r"C:\Windows\Registry\System\CurrentControlSet\Services\Menüprobe";
+    let path = "\"C:\\Programme\\Probe\\Dienst.exe\" /los\0";
+    let value: Vec<u8> = 2u32.to_le_bytes().into_iter().chain(path.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    make(key, None, None);
+    make(&format!(r"{key}\=ImagePath"), None, Some(&value));
+    let second = hints(&menus, &who);
+    assert!(second.services.iter().any(|path| path.contains(r"\probe\dienst.exe")), "{:?}", second.services);
+    // Ohne Änderung wird nichts neu gelesen, mit einem neuen Ordner schon.
+    assert!(!Arc::ptr_eq(&first, &second) && Arc::ptr_eq(&second, &hints(&menus, &who)));
+    make(&menus[1], Some(&who), None);
+    assert!(!Arc::ptr_eq(&second, &hints(&menus, &who)));
+}

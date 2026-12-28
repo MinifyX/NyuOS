@@ -1,0 +1,4455 @@
+# NyuOS: Eigenes Betriebssystem mit Windows-Kompatibilität
+
+Wo die Arbeit gerade steht, sagt [UEBERGABE.md](UEBERGABE.md).
+
+Stand: 23.12.2026 · Phase: Etappe 5 (Netzwerk und erste Programme), Etappe 4 ist fertig (Code in `os/`)
+
+## 1. Ziel
+
+Ein eigenes Betriebssystem, das nicht auf Linux basiert und
+
+- die meisten Windows-Programme direkt installieren und ausführen kann,
+- später auch Linux- und, soweit machbar, macOS-Programme ausführt,
+- ohne Tracking und Bloatware auskommt,
+- trotz Kompatibilität schnell bleibt.
+
+**Leitsatz: modern im Kern, kompatibel nach außen.** Kernel und Treiber kennen nur aktuelle Technik. Altes wird in austauschbaren Schichten darüber übersetzt.
+
+**Zweiter Leitsatz: Jeder richtet sich das System ein, wie er will.** Gute Voreinstellungen, sodass niemand etwas ändern muss, aber möglichst alles änderbar:
+
+- Selten Gebrauchtes liegt unter „Erweitert“, damit die Einstellungen übersichtlich bleiben.
+- Jeder Bereich lässt sich einzeln auf die Voreinstellung zurücksetzen.
+- Alle Einstellungen lassen sich als Datei sichern und auf einen anderen PC übernehmen.
+- **Zusatzfunktionen sind ab Werk aus** und werden bei der Installation bewusst angewählt (Abschnitt 15).
+- System-Apps wie Explorer, Suche und Systemmonitor sind austauschbar.
+- Grenze: Schutzfunktionen lassen sich nur bewusst und mit klarem Hinweis abschalten, nie durch ein Programm im Hintergrund.
+
+### Nicht das Ziel
+
+- 100 % aller Windows-Programme. Software, die sich auf Windows-Bugs oder undokumentiertes Verhalten verlässt, darf scheitern.
+- Spiele mit Kernel-Anti-Cheat und Software, die ein echtes Windows verlangt. Valorant bleibt ein Wunschziel, das nur mit Riots Zustimmung erreichbar ist (Abschnitt 10).
+- 16-Bit- und DOS-Programme, PCs ohne UEFI, 32-Bit-Prozessoren.
+- DirectX 7 und älter (zumindest am Anfang).
+- Laden von Windows-Treibern.
+
+## 2. Festgelegt
+
+| Thema | Entscheidung |
+|---|---|
+| Name | NyuOS, nach Nyu, der Katze aus der UwUSuite |
+| Basis | Eigener Kernel, kein Linux, kein ReactOS-Fork |
+| Lizenz | Open Source. Eigener Code unter GPLv2 oder neuer (`GPL-2.0-or-later`), dazu die Ausnahme für Programme in [LICENSE-AUSNAHME.md](LICENSE-AUSNAHME.md) (Mini, 26.12.2026), übernommener Code behält seine Lizenz. Für die Apps in eigenen Repos gilt Abschnitt 11, „Unsere Apps auch für Windows“ |
+| Technik | Rust, 64-Bit-PCs (x86-64) mit UEFI, QEMU als Test-VM |
+| Windows-Programme | Kernel bietet NT-Systemaufrufe, darüber eigene Bibliotheken in Rust. Große Randteile dürfen seit dem 25.12.2026 von Wine kommen, siehe „Weg zu möglichst allen Programmen“ in Abschnitt 6 |
+| Linux-Programme | Später, über eine Schicht für Linux-Systemaufrufe (Prinzip WSL 1) |
+| macOS-Programme | Ganz am Ende, experimentell |
+| Bestehende Netze | NyuOS fügt sich ohne Umbau in vorhandene Firmennetze ein (Active Directory, Samba AD, LDAP). Richtlinien für Windows gelten auch für NyuOS. Gemischt mit Windows oder nur mit NyuOS, beides geht (Mini, 26.12.2026, Abschnitt 17, „Einfügen in bestehende Netze“) |
+| Veröffentlichung | Zwei Pakete: NyuOS als ganzes System und der NyuOS-Kernel einzeln (Entscheidung vom 23.12.2026, Abschnitt 6) |
+| Grafik | Vulkan als erste Grafikschnittstelle, Treiber aus Mesa |
+| DirectX | Erst DXVK und vkd3d-proton, später optional eigene Umsetzung |
+
+**Webseite:** Nach jeder fertigen Änderung am System wird auch nyuos.de angepasst (Was läuft, Was fehlt, Bilder) und mit `python web/hochladen.py` hochgeladen. Dazu gehört jedes Mal, und bei jedem Release, auch `web/llms.txt`: die Kurzfassung der Seite für KI-Programme.
+
+## 3. Architektur
+
+```
+Windows-Programme    Linux-Programme    (macOS-Programme)
+        |                   |                   |
+Eigene Bibliotheken  Linux-Bibliotheken   macOS-Schicht
+        |                   |                   |
+  NT-Aufrufe          Linux-Aufrufe        macOS-Aufrufe
+        +-------------------+-------------------+
+                            |
+                     Eigener Kernel
+      Speicher, Prozesse, Threads, Dateien, Sicherheit
+                            |
+               Feste Treiber-Schnittstelle
+                            |
+                         Hardware
+```
+
+- **Keine Emulation:** Programme laufen direkt auf der CPU.
+- **Ein gemeinsamer Kern:** Die Schichten für Windows, Linux und macOS bleiben dünn.
+- **32-Bit-Windows-Programme** werden eingeplant, kommen aber nach den ersten 64-Bit-Programmen.
+
+## 4. Grafik
+
+```
+DirectX 8-11 -> DXVK ----------+
+DirectX 12   -> vkd3d-proton --+-> Vulkan (Mesa) --+
+Vulkan-Programme --------------+                   +-> Grafiktreiber im Kernel -> GPU
+DirectX -> eigene Umsetzung (später, optional) ----+
+```
+
+**Wichtigste Regel:** Der Kernel-Teil des Grafiktreibers ist nicht auf Vulkan zugeschnitten. Er verwaltet Grafikspeicher, nimmt Befehle an und synchronisiert. So kann ein eigenes DirectX später neben Vulkan laufen.
+
+Weg zum eigenen DirectX:
+
+1. DXVK und vkd3d-proton zum Laufen bringen.
+2. DirectX als austauschbares Modul einbauen.
+3. Messen, wo die Übersetzung wirklich bremst.
+4. Nur dort eine eigene Umsetzung auf Mesa-Basis bauen, am ehesten für DirectX 11.
+5. Pro Programm einschalten, wo sie nachweislich schneller ist. Sonst bleibt DXVK aktiv.
+
+Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Wine und eigenes Fenstersystem).
+
+## 5. Treiber
+
+**Grundsatz (Wunsch vom 26.12.2026):** Gibt es für ein Gerät einen offenen Treiber oder einen offenen Standard, soll NyuOS es unterstützen, und zwar ab Werk. Das gilt für jede Geräteart, nicht nur für Drucker. Es ist das Ziel, kein Stand: Gebaut wird Schritt für Schritt nach der Tabelle.
+
+- **Kein Suchen:** Treiber kommen mit dem System und seinen Updates. Niemand lädt sie von Herstellerseiten. NyuOS sucht selbst und holt fehlende Treiber nur aus der eigenen, signierten Quelle (Abschnitt 12, „Updates für System, Treiber und Programme“).
+- **Offener Standard vor Einzeltreiber:** Ein Treiber für einen Standard deckt viele Geräte auf einmal ab. Danach kommen Treiber für einzelne Bausteine, die verbreitetsten zuerst.
+- **Übernehmen vor neu schreiben,** wenn Herkunft und Lizenz passen (Abschnitt 7). Im Kernel muss der Code mit GPLv2 vereinbar sein. Was als eigener Prozess läuft, behält seine Lizenz.
+- **Firmware** ist Code für das Gerät selbst, kein Treiber, und oft nicht offen. NyuOS liefert sie nur mit, wenn der Hersteller die Weitergabe erlaubt.
+- **Grenze:** Für manche Geräte gibt es keinen offenen Treiber oder nur einen mit geschlossenem Zusatzteil. Dann nennt NyuOS das Gerät, sagt den Grund und zeigt, was trotzdem geht. Wo es genug öffentliche Unterlagen gibt, kommt ein eigener Treiber infrage.
+
+| Gerät | Weg |
+|---|---|
+| VM-Geräte (VirtIO) | Eigene Treiber |
+| Intel-Netzwerkkarten mit Kabel | Eigener Treiber nach den Datenblättern |
+| SSD (NVMe, AHCI), USB, Tastatur, Maus | Eigene Treiber nach offenen Standards |
+| Sound | Eigener Treiber für HD Audio, Sonderfälle später |
+| Grafik | Linux-Treiber über Übersetzungsschicht portieren, zuerst AMD oder Intel, Nvidia später |
+| Netzwerkkarten von Realtek und Broadcom mit Kabel | Eigene Treiber wie bei Intel, die Linux-Treiber als Vorlage (Schritt 8.4) |
+| WLAN | Linux-Treiber portieren |
+| Bluetooth | Eigener Treiber nach dem offenen Standard, über USB. Je Hersteller nur das Laden der Firmware. Der Rest läuft getrennt vom Kernel (Abschnitt 12, „Bluetooth“) |
+| Drucker und Scanner | Aktuelle ohne Treiber über offene Verfahren (6.10b, 6.10c), ältere mit den offenen Treibern aus der Linux-Welt (6.10d) |
+| Webcams | Eigener Treiber nach dem offenen Standard UVC (9.3) |
+| Fingerabdruckleser | Je Chipfamilie ein Treiber, Vorbild libfprint (Abschnitt 12) |
+| Alles andere, etwa Gamecontroller, Grafiktabletts, TV-Karten | Erst der offene Standard, sonst der Linux-Treiber als Vorlage. Noch ohne eigenen Schritt, die Reihenfolge richtet sich nach echten Geräten |
+
+- Grafik und SSD laufen für das Tempo im Kernel.
+- Unkritische Treiber laufen getrennt, damit ein Absturz nicht das System mitreißt.
+- Reihenfolge: erst VM, dann ein fester Referenz-PC, dann mehr Hardware.
+
+## 6. Etappen
+
+| Nr. | Etappe | Fertig, wenn |
+|---|---|---|
+| 1 ✓ | Start | Kernel bootet in der VM und gibt Text aus |
+| 2 ✓ | Grundsystem | Speicher, Prozesse, Threads und Dateisystem laufen |
+| 3 ✓ | Erste `.exe` | Eine einfache, unveränderte 64-Bit-Konsolen-`.exe` läuft |
+| 4 ✓ | Fenster | Ein Windows-Fenster reagiert auf Maus und Tastatur |
+| 5 | Netzwerk und erste Programme | Netzwerk arbeitet vollständig im Hintergrund, Notepad++, 7-Zip und PuTTY sind benutzbar |
+| 6 | Alltag | Mehrere Benutzer können sich anmelden, Systemmonitor und Dateimanager sind da, Installer und 32-Bit-Programme laufen, VLC spielt einen Film mit Ton, Drucken, WLAN und Bluetooth gehen |
+| 7 | Werkzeuge für Entwickler | Git, Python und Node.js laufen in der Eingabezeile |
+| 8 | Echte Hardware | NyuOS ist auf dem Referenz-PC installiert, behält alles nach dem Neustart und aktualisiert sich. Der Kernel ist einzeln erhältlich |
+| 9 | Browser | Firefox, Chrome, Zen Browser, Brave und Opera laufen mit ihrer Sandbox, danach VS Code und Discord |
+| 10 | 3D-Grafik | Ein DirectX-11-Programm läuft über DXVK auf echter GPU |
+| 11 | Linux-Schicht | Einfache Linux-Programme laufen |
+| 12 | Ausbau | Mehr Hardware, eigenes DirectX, macOS-Experimente |
+
+Danach oder nebenher kommen eine Server- und eine Home-Server-Version dazu, siehe Abschnitt 18.
+
+### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
+
+Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schritt baut nur auf Schritten auf, die vor ihm stehen. Vorgezogen wird nichts, außer ein Fehler auf einem echten PC oder eine Sicherheitslücke. Welche Programme womit gehen, steht in Abschnitt 10.
+
+| Schritt | Was | Warum an dieser Stelle |
+|---|---|---|
+| 5.1 ✓ | Netzwerk im Hintergrund: `AFD` und die Reste der überlappten Aufträge | Git, Python, Node.js und später jeder Browser reden darüber |
+| **5.2** ✓ | IPv6, Verbindungen von außen mit eigener Erlaubnis, die Karte der Firewall per Tastatur, Regeln je Art des Netzes | macht Netzwerk und Firewall vollständig |
+| 5.3 | Reste von RichEdit und `comctl32` | macht Notepad++ und PuTTY vollständig |
+| **6.1** | Benutzer und Anmeldung: Konten mit Kennwort, Rechte, eigene Ordner und Einstellungen je Benutzer, Anmeldebildschirm (alle Entwürfe dazu am 23.12.2026 abgenommen: Anmelde- und Sperrbild, Taskleiste, Uhr mit Kalender, Zwischenablage, Rechte-Abfrage, Rechtsklick). Sperrbild, Anmelden und Desktop lassen sich frei gestalten, der Ring lässt sich ausschalten. Die Taskleiste kann links, oben, rechts oder unten am Bildschirmrand liegen, Start und Programme stehen zusammen mittig, zusammen links oder Start links und Programme mittig. Die Uhr zeigt wahlweise Sekunden und 12 oder 24 Stunden (AM und PM). In den Einstellungen steht „Einstellungen“ nur noch einmal. Entwürfe vorher abstimmen. Dazu in den Einstellungen die Seiten „Konto“ und „Sperrbildschirm“. Dazu der Verlauf der Zwischenablage mit Windows+V | Fundament für alles danach. Je später es kommt, desto mehr muss man umbauen. Bis 8.2 hält der Kernel die Ordner auseinander, denn FAT32 kennt keine Rechte |
+| 6.2 | Systemmonitor, dafür im Kernel Prozessliste und Auslastung. „Über dieses System“ zeigt alle festen Daten der Hardware wie CPU-Z (Prozessor, Mainboard, BIOS, Speicherriegel, Grafik, jedes Laufwerk einzeln mit Größe, Netzwerk), bei jedem erkannten Teil mit Modell und ohne aktuelle Auslastung | zeigt gleich, welches Programm wem gehört. Dienste kommen mit 6.6 dazu |
+| 6.3 | Dateimanager „Dateien“. Dazu in den Einstellungen unter „Speicher“ alle Laufwerke und eine Ansicht wie TreeSize, was wie viel belegt: System, Programme, Spiele, Downloads, Virenschutz, eigene Dateien und jeder Ordner darunter | braucht die eigenen Ordner aus 6.1 |
+| **10.1** | Vorgezogen auf Wunsch vom 23.12.2026, gleich nach den besprochenen Teilen aus 6.1 bis 6.3: **Unterstützung für Grafikkarten.** Zuerst die Grafikkarte der VM (virtio-gpu) mit Auflösung, mehreren Bildschirmen und dem Zusammensetzen der Fenster auf der GPU, dann Vulkan, dann eine echte Karte | größter Brocken der ganzen Liste. Der Kernel-Teil kommt so früh, dass 8.1 (Schreibtisch als eigenes Programm) gleich darauf aufbaut |
+| 6.4 | Eingabezeile aus dem Kernel in ein eigenes Programm, dazu `cmd.exe` | erster Teil der Trennung, viele Installer rufen `cmd.exe` auf |
+| 6.5 | 32-Bit-Programme | fast jeder Installer und Steam sind 32-Bit |
+| 6.6 | COM, Installer (NSIS, Inno Setup, MSI), Dienste, das Mitschreiben von Installationen und die Programmübersicht samt restlosem Entfernen | Mitschreiben muss vor dem ersten Installer stehen, nachträglich geht es nicht |
+| **9.1** | Vorgezogen auf Wunsch vom 24.12.2026: Sandbox mit eingeschränkten Rechten, Jobs und AppContainer | ohne sie laufen Browser gar nicht oder unsicher. Abgeschaltet wird sie nie, auch nicht zum Ausprobieren im Alltag. Reihenfolge: **Jobs (fertig)**, **eingeschränkte Tokens mit Integritätsstufen (fertig)**, **Speicher und Threads fremder Prozesse (fertig)**, **eigene Desktops und Fensterstationen (fertig)**, **Schutzregeln je Prozess (fertig)**, **AppContainer (fertig)**. In einen Container kommt nur, was ihm ausdrücklich erlaubt ist: Dateien, die Registry, Namen, Pipes und das Netz draußen bleiben sonst zu, andere Programme sind nicht zu sehen. Beim Netz ist NyuOS strenger als Windows: Der eigene Rechner ist immer verboten, und Lauschen braucht eine Fähigkeit. Noch nicht gibt es eigene Schlüssel in der Registry je Container. Jobs verhalten sich in den verglichenen Fällen wie auf dem echten Windows, auch verschachtelt. Es fehlen dort Grenzen für Zeit, Arbeitsspeicher und CPUs (werden abgelehnt). Bei den Tokens fehlen noch: eigene Stufen für Dateien und benannte Objekte (es gilt mittel oder die des Erstellers), die Standard-Zugriffsliste eines Tokens und das Vertreten über eine Pipe. In fremden Speicher kommt nur, wer den Prozess gestartet hat oder dasselbe Programm mit gleichen Rechten ist, da ist NyuOS strenger als Windows. Wer in einen Prozess eingreift, dessen Firewall-Regeln gelten dort mit. Fenster auf eigenen Desktops sind nie zu sehen, umschalten lehnt ab, und nur die erste Station hat eine Zwischenablage. Dort fehlen noch eigene Zugriffslisten (`GetSecurityInfo`), und zwischen zwei Prozessen desselben Programms kommen weiterhin nur Daten an, keine beliebigen Nachrichten. Schutzregeln: kein neuer Code, nur Bibliotheken aus dem System, keine Fenster, keine Programme starten, falsche Handles als Ausnahme, Bibliotheken zuerst im System suchen. Zurücknehmen lässt sich keine. Control Flow Guard und Schattenstapel gibt es nicht, einschalten lehnt CFG ab, Ausnahmen für einzelne Threads ebenso. Offen für die Browser: V8 legt Code gern beschreibbar und ausführbar zugleich an, das lehnt NyuOS bisher immer ab |
+| **A1 ✓** | Agentenraum (Abschnitt 14): eigene Identität je KI-Agent, nur freigegebene Ordner und Netzziele | direkt nach der Netzwerkfrage und vor 9.2. Die baut die Firewall-Regeln gerade um, die Container dafür sind seit 9.1 da |
+| T1 | Tastaturlayouts mit Erkennung und Tottasten (Abschnitt 12, Tastatur) | nach dem Geräte-Manager und vor 9.2: Browser fragen Layout und Tottasten selbst ab (`GetKeyboardLayout`, `ToUnicodeEx`). Gebaut am 27.12.2026: Tottasten, Deutsch und Englisch (USA und GB), das Layout je Tastatur und das Erkennen. Danach 36 Layouts mit lateinischer Schrift und die Suche danach. Offen: andere Schriften, Brasilien und Apple-Layouts |
+| **9.2** | Vorgezogen: Firefox und Chrome, danach Zen Browser, Brave und Opera (auch Opera GX) | beide gibt es mit 64 Bit, und beide bringen TLS selbst mit. Sie müssen deshalb nicht auf 6.5 und 6.7 warten. Zuerst zeichnet die CPU, Ton und Video in Webseiten kommen mit 6.9 dazu. Ob das flüssig genug ist, muss ein Versuch zeigen |
+| T2 | Tastenkürzel an einer Stelle, Seite mit der eigenen Tastatur, Umlegen (Abschnitt 12, Tastatur) | braucht die Layouts aus T1 für das Bild. Vor M1, damit Mellos Starttaste+Q gleich dort eingetragen wird. Gebaut am 27.12.2026: Tabelle, Seite, Umlegen und Belegen, auch für „Dateien“, Systemmonitor und Einstellungen, und die Vorlagen für Windows und macOS. `RegisterHotKey` für Programme geht auch. Es fehlen Starttaste+R und X |
+| 6.7 | TLS mit Zertifikaten, damit auch der verschlüsselte Zeitabgleich. **Gebaut am 25.12.2026:** TLS 1.3 und 1.2 (`os/tls`, `os/zert`, `os/krypto`), `winhttp`, `curl`, Browser laden, geprüfte Unterschriften, für fremde Programme `crypt32`, `wintrust`, `bcrypt`, `wininet`, `urlmon` und `secur32` mit `schannel`, dazu der gesicherte Zeitabgleich (NTS) und geschützte Daten (`CryptProtectData`, `CryptProtectMemory`): Jedes Konto hat einen eigenen Schlüssel, den nur sein Kennwort öffnet. Setzt ein Administrator ein fremdes Kennwort neu, während das Konto nicht angemeldet ist, sind dessen geschützte Daten verloren, wie bei Windows. Dazu `ncrypt` für Schlüssel, die das System für ein Programm aufhebt. Was fehlt, steht im Abschnitt „Verschlüsselte Verbindungen“ | Voraussetzung für Paketverwaltung und Updates |
+| E1 ✓ | PIN zum Entsperren und eine gemeinsame Karte zum Bestätigen (Abschnitt 12, „Anmelden und Bestätigen“) | direkt vor A2: Der Vermittler gibt Schlüssel erst nach Finger oder PIN frei. Braucht keine neue Hardware |
+| E2 | FIDO2-Schlüssel über USB, danach Passkeys für Browser (`webauthn.dll`) | nutzt die Karte aus E1 und den vorhandenen USB-Treiber, öffnet das Konto auch ohne TPM. Passkeys brauchen die Browser aus 9.2 |
+| A2 | Schlüssel-Vermittler für KI-Agenten (Abschnitt 14) | braucht A1 und TLS aus 6.7. Muss fertig sein, bevor sich der erste Agent mit einem Anbieter verbindet, auch der Assistent Mello |
+| M1 | Mello als Text in der Suche (Abschnitt 14): eigener Server, Anbieter, Home Assistant. Sie sucht, liest, öffnet und erklärt Markiertes, ändert aber noch nichts. Aussehen freigegeben am 26.12.2026. Dazu die Seite „Berechtigungen“, am selben Tag freigegeben | braucht A1 und A2, TLS und Suche sind da |
+| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Beginnt damit, dass der Kernel AVX sichert | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
+| R1 | Mitschreiben vollständig: jedes fremde Programm statt nur erkannter Installer, falsch Zugeordnetes verschieben, dazu Dienste und Firewall-Regeln gehören zur Spur des Programms, das sie wollte (Abschnitt 15, „Restlos entfernen und Programmübersicht“) | vor R2, sonst bliebe beim Entfernen etwas liegen. Nachträglich lässt es sich nicht nachholen |
+| R2 | Seite „Programme“ mit `appwiz.cpl`, restloses Entfernen und Reste von früher | gehört zu 6.6 und braucht R1. Vor 6.8, denn die Paketverwaltung entfernt auf demselben Weg |
+| Q1 | Infobereich neben der Uhr (Abschnitt 12): Symbole der Programme in der Leiste und als Kacheln mit Namen, mit Klicks, Menüs und Tastatur | der Anfang in `shell32` ist gebaut. Vor 6.8, denn viele Standardprogramme laufen im Hintergrund weiter und wären sonst nicht mehr erreichbar |
+| Q2 | Infobereich: Verbrauch, Beenden, Autostart, Hinweis beim Weiterlaufen, Warnungen | direkt nach Q1. Nutzt den Systemmonitor aus 6.2 und die Spur der Programme aus R1 |
+| 6.8 | Paketverwaltung, Standardprogramme bei der Einrichtung. In den Einstellungen stehen Browser, E-Mail und die anderen üblichen oben, darunter die Dateiendungen. Neben Installiertem stehen Vorschläge (Firefox, Brave und so weiter), die sich dort direkt aus der offiziellen Quelle installieren lassen. Dazu MSIX-Pakete mit genau den Rechten, die sie angeben | braucht 6.6 und 6.7, MSIX auch die Rechte-Abfrage aus 6.1 |
+| X1 | Seite „Updates“ mit den Programmen (Abschnitt 12, „Updates für System, Treiber und Programme“): prüfen, installieren, Programme mit eigenem Updater, Fassung behalten, Verlauf | zusammen mit 6.8 oder direkt danach, denn die Arbeit macht NyuPack. System und Treiber kommen mit X2 und X3 dazu |
+| Z1 | Restzeit, die stimmt (Abschnitt 12, „Ladeanzeigen und Restzeit“): gemeinsame Schätzung und Anzeige, zuerst fürs Kopieren und Entpacken | braucht nichts, was fehlt, nur den Umzug des Repos. Vor Z2, das dieselbe Kiste benutzt |
+| Z2 | Dieselbe Anzeige beim Herunterladen, Installieren und bei Programm-Updates, über NyuKit auch in den eigenen Apps unter Windows | direkt nach 6.8 und X1, dort entstehen diese Vorgänge |
+| P1 | Fotos, Mediathek auf diesem PC (Abschnitt 12, „Fotos: Mediathek und Abgleich“): Zeitleiste, Alben, Favoriten, Bearbeiten ohne das Original anzufassen. Gebaut in [NyuPhotos](https://github.com/MinifyX/NyuPhotos), dort auch mit WebP, AVIF und TIFF. In NyuOS liegt bis zum Einbinden noch die ältere Fassung ohne diese drei. HEIC wartet auf die Klärung | braucht nichts, was fehlt. Vor 6.9, weil Video danach in dasselbe Fenster kommt |
+| 6.9 | Ton, dann Video in VLC | die VM reicht dafür, der Treiber für HD Audio gilt später auch auf echten PCs |
+| M2 | Mikrofon, „Hey Mello“ und Sprache zu Text auf dem PC | baut direkt auf dem Ton auf, der Treiber für HD Audio ist dann frisch |
+| D1 | Teilen im selben Netz (Abschnitt 12, „Teilen“): Seite im Browser mit QR-Code oder Link, LocalSend, Quick Share, NyuOS zu NyuOS, Kollegen und Teams | direkt vor dem Drucken, denn beide brauchen dieselbe Gerätesuche im Heimnetz (mDNS). Kommt ohne WLAN-Treiber aus, ein Kabel zum Router genügt |
+| P2 | Fotos mit NAS, Immich und Nextcloud verbinden, nur ansehen und automatisch sichern | die Gerätesuche aus D1 findet NAS und Immich. Braucht Netzlaufwerke über SMB, die in dieser Liste noch keinen eigenen Schritt haben: Fehlen sie dann noch, beginnt P2 damit. Löscht bei keiner Quelle etwas. Dazu „Platz schaffen“ auf diesem PC, Personen und Suche von Immich und die Suche mit Mello, die es seit M1 gibt |
+| P9 | Bilder aus „Fotos“ in jedem Programm auswählen (Abschnitt 12) | direkt nach P2, denn erst dann gibt es Bilder, die nur bei Immich liegen. Der Dialog „Öffnen“ ist schon da, er lernt dafür auch, mehrere Dateien auf einmal zu wählen |
+| J1 | „Musik“ (Abschnitt 12): Mediathek mit eigenen Dateien und eigenem Musikserver über OpenSubsonic und Jellyfin, Songtexte zum Mitlesen, Rückblick, Profil und Vorschläge ohne KI, Mello zum Raussuchen | braucht Ton (6.9) und den Speicher für Zugangsdaten aus P2 |
+| J2 | „Musik“ mit Home Assistant: auf Lautsprechern im Haus spielen, PC von dort steuern, PC als Lautsprecher | direkt nach J1, die Verbindung zu Home Assistant gibt es seit M1. Sendspin muss bis dahin fertig sein, sonst kommt der Lautsprecher später |
+| K1 | „Kontakte“ und das gemeinsame Adressbuch (Abschnitt 12, „Kontakte“): iCloud, Nextcloud, Synology und alles mit CardDAV, Dateien, Abgleich in beide Richtungen, dazu die Seite „Online-Konten“ (eigener Abschnitt in 12) | braucht den Speicher für Zugangsdaten aus P2. Vor der Mail-App und C1, weil beide dasselbe Adressbuch benutzen |
+| W1 | Gemeinsamer Unterbau für unsere Apps unter Windows (Abschnitt 11, „Unsere Apps auch für Windows“): Installer, Unterschrift, Updates, Konten | entsteht mit „Fotos“ (P7) als erster App. „Kontakte“, „Musik“, „Mail“ und „Nachrichten“ folgen jeweils nach ihrem ersten Schritt |
+| P7 | „Fotos“ auch für Windows (Abschnitt 12, „Fotos für Windows“) | dieselbe App, sobald sie mit P2 ansehen, sichern und Platz schaffen kann. Hängt an nichts, was NyuOS noch fehlt, und bringt früh Tester. Hält die NyuOS-Schritte nicht auf |
+| Q1 | „Kennwörter“ (Abschnitt 12, „Kennwörter“): Tresor auf dem eigenen PC ohne Server, KeePass-Dateien, Einmalcodes, Übernehmen aus anderen Managern | braucht Setup, Unterschrift und Updates aus W1 und die Karte aus E1. Hält nichts auf |
+| Q2 | „Kennwörter“: Ausfüllen in Firefox und Chrome, Eintippen in Programme | direkt nach Q1, braucht die Browser aus 9.2 und die Tastenkürzel aus T2 |
+| Q3 | „Kennwörter“: freiwilliger Abgleich mit Vaultwarden, Bitwarden und UwULock | nach Q1, nutzt die Seite „Online-Konten“ aus K1 |
+| Q4 | „Kennwörter“: Passkeys | nach Q2 und E2 |
+| L1 | Bildschirme mit dem Handy erkennen (Abschnitt 12), im Browser ohne App, dazu Bildschirme drehen | braucht die Handy-Seite aus D1 und die Größe nach Zoll. Hält das Drucken nicht auf |
+| 6.10 | Drucken und Scannen (Abschnitt 12, „Drucken und Scannen“), in fünf Teilen, die einzeln fertig werden: | gehört zum Alltag, Büroprogramme brauchen es |
+| 6.10a | Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
+| 6.10b | Echte Drucker: finden, hinzufügen, Aufträge, Seite in den Einstellungen | braucht die Gerätesuche aus D1. Am USB-Kabel erst mit der Bulk-Übertragung aus 8.2a oder 6.12a |
+| 6.10c | Scannen: App „Scannen“ und Windows-Programme über WIA | braucht Suche und Seite aus 6.10b. Hält die Schritte danach nicht auf. Auffindbarer Text nutzt O1 |
+| 6.10d | Alte Drucker und Scanner mit allen offenen Treibern, die wir mitliefern dürfen, jeder abgeschottet | nach 6.10b und 6.10c, am USB-Kabel erst mit der Bulk-Übertragung. Bis X3 kommen sie mit dem System, danach einzeln. Hält nichts auf |
+| 6.10e | Versuch: Windows-Treiber abgeschottet, zuerst für Scanner | nach 6.10d und nur mit echten Geräten, die dort leer ausgehen. Danach entscheidet Mini, ob es weitergeht. Hält nichts auf |
+| B1 | „Mail“ mit dem Kern von UwUMail (Abschnitt 12, „Mail und Kalender“): IMAP, SMTP, JMAP | Mail braucht jeder. Nutzt die Seite „Online-Konten“ aus K1. Braucht den Speicher für Zugangsdaten aus P2, die Browser aus 9.2 für die Anmeldung im Browser und das Drucken aus 6.10 |
+| K2 | „Kontakte“ mit Google und Microsoft | direkt nach B1, dort entsteht die Anmeldung bei beiden im Browser |
+| B2 | Kalender im selben Fenster, Termine auch an der Uhr, Einladungen, Kontaktansicht | baut auf den Konten aus B1 auf. Die Kontaktansicht liest das gemeinsame Adressbuch der App „Kontakte“ |
+| U1 | Dokumentenarchiv (Abschnitt 12, „Dokumentenarchiv“): Papra, Paperless-ngx, UwUDocs, einen Netzwerkordner oder WebDAV (Nextcloud und andere) verbinden und aus Scannen, Drucken, Dateien, Teilen und Mail dorthin ablegen | nach B2, denn dann gibt es alle Stellen, an denen Dokumente entstehen. Braucht „Online-Konten“ aus K1 und den Speicher für Zugangsdaten aus P2 |
+| U2 | Dokumentenarchiv durchsuchen und öffnen, in der Suche und in „Dateien“, dazu Mello | direkt nach U1. UwUDocs braucht dafür erst einen Lesezugang auf seiner Seite |
+| U3 | Dokumentenarchiv für alle: Docspell, Teedy, Mayan EDMS, Papermerge, Readur, dazu CMIS und die offene Schnittstelle samt Beschreibungsdatei | nach U2, denn erst dann ist sie an drei Systemen erprobt. Danach braucht ein neues System keinen Umbau an NyuOS |
+| N1 | NyuOS-App für iPhone und Android (Abschnitt 12, „NyuOS-App“): koppeln, teilen, am Handy bestätigen, Mello | benutzt Kopplung und Protokoll aus D1 und die Karte aus E1. Nach dem Drucken, weil das jeder braucht. Ab hier sind die Entwicklerkonten bei Apple und Google nötig |
+| K3 | „Kontakte“ mit FRITZ!Box und Handy | das Handy braucht die App aus N1 |
+| V1 | „Telefon“ (Abschnitt 12): anrufen und angerufen werden über mehrere VoIP-Zugänge, auch über die FRITZ!Box | nach K3, braucht Ton (6.9), Mikrofon (M2) und „Online-Konten“ samt Adressbuch aus K1. V3 (Anrufbeantworter, Gespräch zu dritt) folgt später und hält nichts auf |
+| C1 | „Nachrichten“ mit Telegram und Matrix in einer Liste (Abschnitt 12, „Nachrichten“) | beide erlauben eigene Programme. Braucht den Speicher für Zugangsdaten aus P2 und Container aus A1. Die Verbinder nutzen von Anfang an die Schnittstelle, die mit C4 öffentlich wird |
+| C2 | „Nachrichten“: Signal als gekoppeltes Gerät | baut auf C1 auf. Inoffiziell, kann nach Änderungen bei Signal ausfallen |
+| L2 | Bildschirme erkennen mit Live-Bild, als Funktion der NyuOS-App | braucht L1 und die App aus N1 |
+| 6.11 | Lebendige Hintergründe, erste Stufe | Videos brauchen 6.9, siehe Abschnitt 12 |
+| 6.12 | WLAN und Bluetooth, in drei Teilen, die einzeln fertig werden: | der Reihe nach, 6.12a und 6.12b hängen aber nicht aneinander |
+| 6.12a | Bluetooth: koppeln, Tastatur, Maus, Controller, Akkustand, Seite in den Einstellungen und Liste im Kontrollzentrum (Abschnitt 12, „Bluetooth“) | braucht die Linux-Treiber nicht und kann deshalb vor WLAN kommen. Zum Testen reicht ein USB-Stick, den QEMU durchreicht. Danach gehen E3 und N2 |
+| 6.12b | WLAN. Den ersten WLAN-Chip auch danach wählen, ob AirDrop darauf geht (Abschnitt 12, „Teilen“) | mit den ersten Linux-Treibern, die dafür nötige Schicht nutzt danach auch die Grafik. In der VM kaum zu testen, dafür braucht es einen echten PC oder einen durchgereichten USB-Stick |
+| 6.12c | Bluetooth mit Ton: Kopfhörer, Boxen, Headsets mit Mikrofon | braucht 6.12a, Ton (6.9) und Mikrofon (M2). Grundlage für N3 und V2 |
+| E3 | Immurok IK-1: entsperren und bestätigen mit dem Finger | sein einziger Weg ist Bluetooth LE aus 6.12a, dazu ein gutes erstes Gerät zum Prüfen |
+| N2 | NyuOS-App: Handy in der Nähe erkennen, Mitteilungen bei gesperrtem Handy | braucht Bluetooth aus 6.12a und einen kleinen Vermittler auf nyuos.de |
+| C6 | „Nachrichten“: Teams mit Firmen- oder Schulkonto in der gemeinsamen Liste | nach N2, denn Teams meldet Neues nur an einen Server und nutzt dafür denselben kleinen Vermittler auf nyuos.de. NyuOS muss bei Microsoft als App angemeldet sein, wie später für OneDrive (P5) |
+| D2 | Teilen ohne gemeinsames Netz: eigenes WLAN auf Zeit, Quick Share findet Geräte über Bluetooth | braucht 6.12a und 6.12b |
+| D3 | AirDrop mit iPhone, iPad und Mac | sitzt tief im WLAN-Treiber, deshalb gleich nach D2. Beginnt mit einer Messung auf dem echten PC |
+| D5 | AirDrop auf weiteren WLAN-Modulen: MediaTek MT7921/MT7922, Intel AX und BE, Realtek RTL8852 | baut auf D3 auf. Jede Familie kommt, sobald NyuOS ihren WLAN-Treiber hat, und hält nichts anderes auf |
+| 6.13 | Virenschutz mit ClamAV als eigenem Dienst, siehe Abschnitt 19 | braucht Dienste aus 6.6 und TLS aus 6.7 für die Signaturen |
+| 6.14 | Widgets auf Desktop und Sperrbild | baut auf der Gestaltung aus 6.1 auf |
+| N3 | Handy am PC: Mitteilungen, Nachrichten, Anrufe, Akkustand, Klingeln, Fotos und Dateien. Dazu Scannen, Fernbedienung und eigene Befehle | nach N2. Braucht auch klassisches Bluetooth mit Ton (6.12c). Der Bluetooth-Teil geht beim iPhone ohne App. Vorher ein Versuch |
+| C3 | „Nachrichten“: SMS vom Handy, auf Android auch Antworten auf andere Chats | zusammen mit N3, dieselben Daten in der gemeinsamen Liste |
+| V2 | „Telefon“ über iPhone und Android | zusammen mit N3, dieselbe Bluetooth-Verbindung |
+| N4 | Android-Apps in einem Fenster am PC | nach N3 und 9.3 (Video). Hält nichts anderes auf |
+| **7.1** | Git, Python und Node.js ausprobieren, Fehlendes ergänzen | prüft Prozesse, Pipes und Netz mit fremden Programmen, die Installer gehen seit 6.6 |
+| A3 | Protokoll mit Zurückrollen und feinere Rückfragen für KI-Agenten (Abschnitt 14) | mit Git und Node.js aus 7.1 haben Agenten wie Claude Code erst das Werkzeug für echte Arbeit. Kommt früher, wenn Mello schon vorher Dateien ändern soll |
+| M3 | Mello ändert Dateien und Einstellungen | erst mit A3 lässt sich alles zurückrollen |
+| **8.1** | Schreibtisch und Fenster aus dem Kernel in ein eigenes Programm | muss vor dem ersten öffentlichen Stand fertig sein, weil danach andere auf der Schnittstelle aufbauen, und vor der 3D-Grafik, die das Zusammensetzen der Fenster umbaut |
+| A4 | Eigener Bildschirm für KI-Agenten (Abschnitt 14) | erst nach 8.1, sonst entsteht er im Kernel und muss mit dem Schreibtisch noch einmal umziehen |
+| 8.2a | SSD (NVMe, AHCI) und USB-Speicher | heute liegt auf echten PCs alles im Arbeitsspeicher |
+| 8.2b | Btrfs mit eigenem Treiber, mit Rechten, Kompression, Änderungsprotokoll und Schutz bei Stromausfall (Abschnitt 16, „Btrfs als Dateisystem“) | Unterbau für Installation, Suche und Fotos. In der VM geht es schon ohne 8.2a, auf echte PCs kommt es erst danach |
+| 8.2c | Vorhandene NTFS-Laufwerke lesen, danach auch beschreiben | wer von Windows kommt, bringt sie mit. Schreiben erst, wenn das Lesen sich bewährt hat |
+| Z1 | Sicherung (Abschnitt 12, „Sicherung“): eigene Dateien verschlüsselt auf USB-Festplatte, NAS oder eigenen Server, ältere Stände zurückholen | braucht Schnappschüsse aus 8.2b, USB-Speicher aus 8.2a und die Zugangsdaten aus P2. Vor P3, denn bevor ein Abgleich löschen darf, soll es eine Sicherung geben |
+| P3 | Fotos in beide Richtungen abgleichen, auch Löschen | erst mit einem Dateisystem, das einen Stromausfall übersteht (8.2). Vorher könnte ein halb geschriebenes Verzeichnis wie eine Löschung aussehen |
+| P8 | Offene Schnittstelle für „Fotos“ (Abschnitt 12), Fassung 1 mit Beispielserver und Prüfprogramm | der Entwurf entsteht schon mit P2. Fest wird sie erst, wenn Löschen in P3 bewiesen ist, danach darf sie sich nicht mehr unverträglich ändern |
+| E4 | TPM: PIN auch direkt nach dem Einschalten | erst seit 8.2 bleibt auf echten PCs etwas gespeichert. Derselbe Treiber dient danach Secure Boot und dem Nachweis eines unveränderten Systems |
+| E5 | Fingerabdruckleser, eingebaut und über USB | Bulk-Übertragung ist mit den USB-Sticks aus 8.2 erprobt. Treiber je Chipfamilie, die verbreitetsten zuerst |
+| 8.3 | Installation auf Festplatte, signierte Updates mit Rückweg, Startmanager und Rettungssystem. Damit gehen auch Änderungen am Systemdatenträger, siehe Abschnitt 17 | braucht 8.2 und 6.7 |
+| Z2 | Sicherung des ganzen PCs, Zurückholen im Rettungssystem, auch auf einen neuen Datenträger | braucht das Rettungssystem aus 8.3. Hält die erste öffentliche Fassung nicht auf |
+| X2 | System und eingebaute Treiber auf der Seite „Updates“: vorbereiten, Neustart nur nach Wunsch, Wellen, Zurückziehen, Rückweg | gehört zu 8.3, das die signierten Updates und den Rückweg baut. X2 ist die Bedienung und die Verteilung dazu. Beide trennen von Anfang an Sicherheit, Fehlerbehebung und Funktion, sonst kann später niemand Funktionen zurückhalten und trotzdem sicher bleiben |
+| Z3 | Restzeit für die Sicherung und das Einrichten von Updates beim Neustart | nach X2 und der Sicherung, vorher gibt es dort nichts zu zeigen |
+| X3 | Einzelne Treiberpakete ohne Neustart: von selbst beim Anstecken, Liste „Alle Treiber“, Knöpfe im Geräte-Manager | nach X2. Zuerst für die Firmware von WLAN und Bluetooth (6.12a, 6.12b) und für 6.10d, danach E5. Bis dahin kommt das alles mit dem System |
+| X4 | Firmware der Geräte selbst: UEFI, SSD, Dock | nach X3, erst nach Rückfrage beim LVFS. Hält nichts auf |
+| 8.4 | Netzwerkkarten von Realtek und Broadcom (zuerst BCM57766, siehe „Mac mini 2014 als Testrechner“ in Abschnitt 16), mehrere Karten, mehrere Bildschirme, Fehlerberichte mit Zustimmung | was der Alltag auf echten PCs verlangt |
+| F1 | Farben je Bildschirm: Korrektur, Farbprofile, Abgleich nach Augenmaß, Nachtmodus (Abschnitt 12, „Monitorfarben abgleichen“) | gleich nach mehreren Bildschirmen auf echten PCs aus 8.4. Sitzt beim Zusammensetzen der Fenster, das 8.1 erst umzieht, und eine VM hat keinen eigenen Monitor zum Einstellen |
+| F2 | Farben mit dem Handy abgleichen | braucht F1 und die Handy-Seite aus D1. Hält die erste öffentliche Fassung nicht auf |
+| F3 | Farben mit einem Messgerät einmessen | braucht F1 und einen Treiber je Gerät. Prüft auch, wie gut F2 wirklich ist |
+| F4 | iPhone direkt vor den Monitor halten, als Funktion der NyuOS-App | braucht F3 zum Einmessen der iPhone-Modelle und die App aus N1 |
+| 8.5 | **Erste öffentliche Fassung:** NyuOS zum Installieren und der Kernel einzeln | siehe „Kernel und System getrennt“ |
+| 8.6 | WLAN von Broadcom, zuerst BCM4360 (siehe „Mac mini 2014 als Testrechner“ in Abschnitt 16) | braucht die Schicht für Linux-Treiber aus 6.12b. Beginnt mit einem Versuch, denn einen fertigen offenen Treiber gibt es nicht. Hält die erste öffentliche Fassung nicht auf |
+| C4 | Offene Schnittstelle für „Nachrichten“ (Abschnitt 12), Fassung 1 mit Beispiel und Prüfprogramm | an Telegram, Matrix und Signal erprobt. Erst nach der ersten öffentlichen Fassung kann jemand dagegen bauen |
+| Z3 | Sicherung auf SFTP, S3 und über rclone, andere offene Backup-Programme anbinden, offene Schnittstelle | die Programme müssen dafür erst laufen, und gegen die Schnittstelle kann erst nach 8.5 jemand bauen |
+| O2 | Suche im Inhalt von Dateien, dazu Text in Bildern und Scans (Abschnitt 13) | braucht das Änderungsprotokoll des Dateisystems aus 8.2, sonst müsste die Suche ständig alles neu lesen, und auf echten PCs einen Datenträger, auf dem der Index bleibt. Hält die erste öffentliche Fassung nicht auf |
+| P5 | Fotos: OneDrive, Auswahl aus Google Fotos, Synology Photos direkt | hält die erste öffentliche Fassung nicht auf. OneDrive und Google brauchen eine Anmeldung von NyuOS als App |
+| Y1 | Richtlinien am einzelnen PC (Abschnitt 17, „Einfügen in bestehende Netze“): `Registry.pol`, Vorlagen im Format ADMX, Editor wie `gpedit`, Schloss in den Einstellungen, `gpupdate` und `gpresult` | nach Etappe 6 und vor X5. Das Aussehen der Seite „Richtlinien“ ist freigegeben |
+| X5 | Updates in Firmen, Vorgaben je Gerät (Abschnitt 12, „Updates in Firmen“): Arten, Aufschub, Fristen, Wartungszeit | nach Y1 und X2. Die drei Arten trennt schon 8.3 |
+| Y2 | Beitritt zu einer vorhandenen Domäne: Anmeldung auch ohne Server, zentrale Richtlinien aus Active Directory und Samba AD. FreeIPA mit Beitritt und Anmeldung | nach Y1 und vor D4, X6 und K4. Der Beitritt kommt vorher als Bild |
+| D4 | Teilen in Firmen (Abschnitt 12, „Teilen mit Kollegen“): Personen aus dem Verzeichnis, Vorgaben, Teilen-Server | nach Y2, vorher gibt es weder Verzeichnis noch zentrale Vorgaben. Der Teilen-Server braucht NyuOS Server (Abschnitt 18) |
+| X6 | Updates für viele PCs im Admin Center: Gruppen, Freigabe, Stand, Update-Speicher | nach X5 und Y2, braucht NyuOS Server |
+| K4 | „Kontakte“: Firmenverzeichnis zum Nachschlagen | nach Y2, dieselbe Anbindung an LDAP und Entra wie D4 |
+| Y3 | NyuOS Server führt selbst eine Domäne, auch für Windows-PCs (Abschnitt 18) | nach Y2 und den Server-Ausgaben |
+| 9.1, 9.2 | Sandbox und Browser: vorgezogen, stehen jetzt nach 6.6 | |
+| 9.3 | Electron und WebView2: VS Code, Discord, Spotify. Mikrofon und Kamera | bauen auf Chromium auf |
+| B3 | „Mail“: aufwendig gestaltete Mails vollständig anzeigen | braucht WebView2 aus 9.3, falls der Versuch mit Blitz vor B1 nicht genügt |
+| C5 | „Nachrichten“: WhatsApp, Instagram, Slack und Teams mit Privatkonto auf ihrer eigenen Seite im selben Fenster, WhatsApp auf Wunsch auch über den inoffiziellen Zugang | braucht WebView2 aus 9.3. Vorher ein Versuch auf gewöhnlichem Windows |
+| J3 | „Musik“: Apple Music in unserer Oberfläche, Spotify, YouTube Music, Tidal und Deezer auf ihrer eigenen Seite im selben Fenster | braucht WebView2 samt Kopierschutz aus 9.3 |
+| J4 | „Musik“: Jam über alle Dienste | nach J3, braucht den Vermittler aus N2. Vorher ein Versuch auf gewöhnlichem Windows und Antworten der Dienste |
+| P6 | iCloud Fotos über Apples eigenes Programm „iCloud für Windows“ | braucht MSIX (6.8), WinRT, Cloud-Dateien und wahrscheinlich WebView2. Ein früher Versuch mit der alten Fassung 7 geht schon, sobald die Installer aus 6.6 verlässlich laufen |
+| H1 | Handy als Kamera ohne App (Abschnitt 12, „Handy als Kamera“): Seite im Browser, dazu Android-Handys mit eigenem Webcam-Modus am Kabel | direkt nach 9.3: Dort entstehen Kameraliste, Erlaubnis je Programm und Kameratreiber. Braucht außerdem Ton (6.9), Video lesen und die Kopplung aus D1 |
+| H2 | Kamera in der NyuOS-App: Handy steht von selbst in der Liste, alle Kameras, Schreibtisch zeigen | braucht H1 und Bluetooth aus 6.12a. Baut auf der App aus N1 und N2 auf |
+| P4 | iPhone mit iCloud Fotos und Android über die NyuOS-App | baut auf der NyuOS-App (N1, N2) und dem Abgleich aus P3 auf. Vorher ein Versuch, ob das iPhone auch im Hintergrund zum eigenen PC lädt |
+| E6 | Gesicht mit Infrarotkamera, nur Kameras für Windows Hello | nutzt den Kameratreiber aus 9.3 |
+| 10.1 | Grafiktreiber und Vulkan: vorgezogen, steht jetzt nach 6.3 | |
+| S1 | Rechenzeit je Programm verteilen, Programme als Ganzes anhalten, Rangfolge am Datenträger (Abschnitt 12, „Spielmodus“) | Unterbau für den Spielmodus, braucht den SSD-Treiber aus 8.2. Direkt vor den ersten Spielen, hilft aber jedem PC unter Last |
+| 10.2 | DXVK und vkd3d-proton, danach Steam, OBS Studio und erste Spiele | braucht 10.1 |
+| G1 | Standardordner für Spiele: Seite „Spiele“, Launcher darauf einrichten (Abschnitt 12, „Standardordner für Spiele“) | braucht Launcher, die laufen (10.2), und umgeleitete Ordner aus 8.3. Vor S2, denn der Spielmodus erkennt Spiele auch an diesem Ordner |
+| S2 | Spielmodus: Spiele erkennen, Hintergrund bremsen oder pausieren, Wirkung messen | erst mit echten Spielen aus 10.2 lässt sich zeigen, ob er etwas bringt |
+| 10.3 | GPU-Berechnung: Blender, DaVinci Resolve | braucht 10.1 |
+| H3 | Bildeffekte für jede Kamera: im Bild bleiben, Hintergrund weich oder ersetzt, Gesicht aufhellen, Reaktionen, nur Stimme | rechnet auf der Grafikkarte, deshalb nach 10.3 |
+| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, sobald der Kernel AVX sichert |
+| 10.4 | Microsoft Office mit allen Programmen (siehe „Microsoft Office“ in Abschnitt 15), Photoshop, Premiere Pro | hängen an Installern, Diensten und Lizenzprüfung der Hersteller |
+
+- GIMP, LibreOffice, Thunderbird und FL Studio kommen ab 6.10 an die Reihe, wenn Installer, Ton und Drucken da sind.
+- Die Server-Ausgaben brauchen 8.1 bis 8.4, der Home Server zusätzlich einen Festplattenverbund.
+- Die Einstellungen wachsen mit: Jeder Schritt bringt die Seiten für das mit, was er neu kann.
+- Nach jedem Schritt laufen alle Tests, und die Webseite wird angepasst.
+- Nach jeder Etappe prüft eine eigene Sicherheitsrunde, was neu dazugekommen ist.
+
+### Kernel und System getrennt (Entscheidung vom 23.12.2026)
+
+Es gibt zwei Dinge zum Herunterladen, beide aus demselben Quelltext:
+
+| Paket | Inhalt | Für wen |
+|---|---|---|
+| **NyuOS** | Kernel, Windows-Bibliotheken, Schreibtisch, Einstellungen, Programme | alle, die ein fertiges System wollen |
+| **NyuOS-Kernel** | Kernel, Startprogramm, Beschreibung der Systemaufrufe und ein kleines Beispielsystem, das startet und Text ausgibt | alle, die darauf ein eigenes System bauen wollen |
+
+- **Heute** stecken Schreibtisch, Fenster und Startmenü noch im Kernel. Sie ziehen in Schritt 8.1 aus. Die Eingabezeile ist seit dem 24.12.2026 ein eigenes Programm.
+- **Ab sofort** kommt nichts mehr in den Kernel, was nur unsere Oberfläche braucht. Was dort schon steht, wird gepflegt, aber nicht vergrößert.
+- **Schutz bleibt gleich:** Fragen wie die der Firewall dürfen auch danach nur von einem Teil kommen, den Programme weder fälschen noch anklicken können. Die Regeln setzt weiter der Kernel durch.
+- **Schnittstelle:** Die Systemaufrufe sind heute privat und ändern sich mit dem Kernel. Zur ersten öffentlichen Fassung werden sie beschrieben und bekommen eine Versionsnummer. Was darin steht, bleibt danach gültig, Neues kommt nur dazu.
+- **Eigene Versionsnummer** für den Kernel, unabhängig vom System. Ein Test startet nur Kernel und Beispielsystem, damit die Trennung nicht wieder verloren geht.
+- **Lizenz:** Der Kernel steht unter `GPL-2.0-or-later`. Jeder darf ihn nehmen, ändern und weitergeben, auch verkauft. Wer ihn weitergibt, muss den Quelltext samt Änderungen mitliefern. Mini hat am 26.12.2026 entschieden: Ausgenommen sind nur Programme, die Schnittstellen benutzen, die es auch bei Windows oder anderen Systemen gibt. Wer ein eigenes System direkt auf dem Kernel aufbaut, bekommt diese Erlaubnis nicht, anders als bei Linux. Vor der Veröffentlichung oder danach von einem Anwalt prüfen lassen.
+- **Name und Logo** gehören nicht dazu. Ein fremdes System darf sagen, dass es auf dem NyuOS-Kernel aufbaut, sich aber nicht selbst NyuOS nennen.
+- **Design auf Linux (Wunsch von Mini, 26.12.2026):** Farben, Schriften, Mauszeiger und Hintergründe aus NyuOS-Design als Paket für Linux-Oberflächen, unabhängig vom Kernel und von 8.1. Die ganze Oberfläche (Taskleiste, Startmenü) kommt frühestens nach 8.1 infrage und braucht eine eigene Anpassung an Linux. Noch nicht begonnen.
+
+### Netzwerk und was darauf aufbaut
+
+**Netzwerk nur zusammen mit Firewall.** Beides läuft in der VM. Dafür gilt:
+
+- Von außen ist ab Werk alles zu. Nur Antworten auf eigene Verbindungen kommen herein.
+- Wartet ein Programm auf Verbindungen, fragt eine eigene Karte. Ein Ja gilt für das ganze Programm, aber nur für Geräte im eigenen Netz, nie für das Internet. Bis dahin läuft es weiter, und von außen ist nicht einmal zu merken, dass es da ist. Wer nur annehmen darf, antwortet auf diesen Verbindungen und kommt sonst nicht hinaus.
+- Win+N springt auf die Frage, Pfeile und Tab wechseln den Knopf, Enter bestätigt, Esc schließt ohne Antwort. Von selbst nimmt sich die Karte die Tastatur nie, vorausgewählt ist „Verbieten“.
+- Nach außen darf ein Programm erst, wenn der Benutzer es erlaubt hat. Gefragt wird einmal je Programm, ändern geht in den Einstellungen.
+- Die Frage hält kein Programm an, das nicht warten will (`firewall::seek`): Die Verbindung hängt dann im Netzstapel, und bis zu 16 UDP-Pakete je Anschluss bleiben liegen. Nach einem Ja gehen sie hinaus, nach einem Nein verfallen sie. Vorher stand der ganze Thread still, daran hing Chromes Netzwerkdienst. Wer nach eigener Frist aufgibt, bevor jemand antwortet, muss es danach noch einmal versuchen.
+- Die Regeln setzt der Kernel durch, nicht das Programm oder seine Bibliothek.
+- Kaputte Pakete kommen an, bevor eine Regel greift. Der Netzwerkcode behandelt jedes als feindlich und bekommt eigene Zufallstests.
+- Eine Erlaubnis gilt für eine Datei mit genau diesem Inhalt. Erlauben kann nur ein Klick auf die Karte, die der Kernel selbst zeichnet. Regeln ändern nur die Einstellungen.
+
+Aufbau: `os/netz` macht Pakete, TCP und Regeln und läuft auch in Tests auf dem Entwicklungsrechner, `kernel/src/network.rs` und `firewall.rs` binden es ein, `ws2_32` ist die Windows-Seite. Der Test `netz` spielt mit `os/gegennetz.py` ein ganzes Netz samt Angreifer nach, ohne das echte zu berühren. Beim normalen Start hängt die VM hinter QEMUs eigenem Router: Ein erlaubtes Programm erreicht von dort das Internet, aber auch das Heimnetz und diesen PC.
+
+Netzwerkkarten: Neben VirtIO gibt es einen Treiber für Intel (`kernel/src/intel.rs`). Geprüft sind die 82574L und die 82576, die QEMU nachbildet, in den Tests `netz-82574` und `netz-82576`. Eingetragen, aber auf keinem Gerät geprüft sind 82583, I210, I211, I217 bis I219, I225, I226 und I350. Benutzt wird die erste gefundene Karte, auch wenn an einer anderen das Kabel steckt.
+
+Es fehlen noch: Treiber für Karten von Realtek und Broadcom (beide in 8.4) und anderen Herstellern, Rundruf. Was als „eigenes Netz“ zählt, sagt der Router; in einem fremden WLAN sind das auch fremde Geräte, dafür braucht es später eine Unterscheidung wie „privat“ und „öffentlich“. Startet ein Programm ein anderes, das ins Netz darf, kann es darin schreiben und so dessen Erlaubnis benutzen.
+
+Auch offen: Eine fremde Bibliothek im Ordner eines erlaubten Programms läuft mit dessen Erlaubnis. Die Systembibliotheken selbst lassen sich so nicht mehr ersetzen.
+
+Auskunft und Zusätze (23.12.2026), beide ohne eigene Datei, der Lader setzt vorhandene Bibliotheken dafür ein:
+
+- **`iphlpapi`** (`windows/sysmisc/src/adapters.rs`): Karten samt Loopback, Adressen, Nameserver, Wege und die Umrechnung zwischen Nummer, LUID, GUID und Name. Zähler stehen auf 0, die Geschwindigkeit gilt als unbekannt. Verbindungen anderer Programme verrät es nicht. Abgelehnt sind auch `ping`, Meldungen bei Änderungen und alles, was die Karte verstellt.
+- **Überlappte Aufträge** (`kernel/src/network/requests.rs`, `windows/ws2_32/src/overlapped.rs`): Senden, Empfangen, `ConnectEx`, `AcceptEx` und `DisconnectEx` laufen weiter, während das Programm etwas anderes macht. Fertig melden sie sich über Ereignis, Rückruf oder einen Port (`CreateIoCompletionPort`), so arbeiten viele Server. Schließen, `CancelIo(Ex)` und das Ende des Threads brechen sie ab.
+  - **Schutz:** Der Kernel schreibt das Ergebnis erst später in den Speicher des Programms und prüft ihn dann noch einmal. Ist er weg oder nur lesbar, endet der Auftrag mit einem Fehler. Je Anschluss gibt es höchstens 128 Aufträge, je Prozess 2048, insgesamt 8192. Der Platz am Port ist vorher reserviert, damit kein Ergebnis verloren geht.
+  - **Auch dabei:** `TransmitFile` (der Kernel holt die Datei selbst, Stück für Stück), `WSARecvMsg` und `MSG_WAITALL`. Nach `DisconnectEx` oder `TransmitFile` mit TF_REUSE_SOCKET nimmt derselbe Anschluss eine neue Verbindung auf, die alte läuft auf einem anderen Platz aus. `GetQueuedCompletionStatusEx` nimmt beim Warten Rückrufe an.
+- **`AFD`** (`kernel/src/network/afd.rs`, `nt/src/afd.rs`): Das Gerät `\Device\Afd` beantwortet genau eine Frage, `IOCTL_AFD_POLL`: Was ist an diesem Anschluss los? Node.js (libuv) und Rust (mio) warten so auf viele Anschlüsse gleichzeitig. libuv erkennt an SO_PROTOCOL_INFO, dass es das darf. Für die Abfragen gelten dieselben Grenzen und Prüfungen wie für andere Aufträge, und wer an einem Anschluss nicht lesen darf, erfährt nichts über ihn.
+  - **Lehnt ab:** mehrere Anschlüsse in einer Abfrage, Rückrufe direkt am Gerät und alle anderen Aufträge an `AFD`.
+  - **Offen:** Geprüft ist es mit eigenen Programmen, die genauso fragen wie libuv und mio. Python und Node.js selbst sind noch nicht ausprobiert, das kommt in Etappe 7.
+- **IPv6** (`netz/src/ndp.rs`, `netz/src/stack.rs`): läuft im selben Paketstapel und hinter derselben Firewall wie IPv4, mit denselben Regeln je Programm. Die Adresse sucht sich NyuOS selbst aus dem Netz, das der Router ansagt. Ihr hinterer Teil ist nach jedem Start ein anderer Zufall, die Nummer der Karte steht nicht darin. Nameserver kommen ebenfalls aus der Ansage.
+  - **Programme:** Winsock kann `AF_INET6`, auch einen Anschluss für beides zusammen (IPV6_V6ONLY), Aufträge im Hintergrund und Namen mit beiden Arten von Adressen. Auskunft gibt es in `iphlpapi`. Die Uhr nimmt IPv6, wenn IPv4 fehlt.
+  - **Schutz:** Es zählt nur ein Router, solange er da ist. Zerteilte Pakete, Zusätze zwischen den Köpfen, Umleitungen und `ping` wirft NyuOS weg. Wer im selben Netz sitzt, kann sich trotzdem als erster Router ausgeben, das liegt an IPv6.
+  - **Fehlt:** DHCPv6, mehrere Router, Gruppen für Programme (Multicast) und Übergänge für Netze ganz ohne IPv4 (NAT64). Die Einstellungen zeigen nur die Adresse für IPv4. Geprüft ist es nur am nachgebauten Netz, noch an keinem echten Router.
+- **`mswsock`** (`windows/ws2_32/src/extra.rs`): `TransmitFile`, `WSARecvEx`, `WSARecvMsg` und `WSASendMsg`, während der Aufrufer wartet.
+- **`wsock32`** (`windows/wsock32`): leitet alles nach `ws2_32` weiter, zählt aber anders. Nummer 12 ist dort `ioctlsocket`, in `ws2_32` ist es `inet_ntoa`. Firefox ruft über Nummern auf und bekam deshalb keine Verbindung. Es fehlen zehn alte Funktionen, darunter `getnetbyname`, `rcmd` und `rexec`.
+
+Für den weiteren Ausbau nach der Prüfrunde festgehalten:
+
+- Die Erlaubnis hängt heute an der Prozessnummer. Mit mehreren Benutzern und Diensten braucht sie eine eigene Identität.
+- Die Karte wird ein eigenes Objekt, sobald es mehr als eine gibt (WLAN, VPN).
+- Bei vielen Verbindungen ersetzen Tabellen die Durchläufe über alle Anschlüsse und feste Puffer die einzeln angeforderten Pakete.
+- Eigenschaften wie Fristen und Puffergrößen ziehen in den Kernel um, damit ein weitergegebener Anschluss sie behält.
+- Kernel und Bibliotheken rechnen überall mit Adressen für IPv6, IPv4 steht darin als `::ffff:a.b.c.d`.
+
+Uhrzeit, Zeitzone und Zeitabgleich sind eingebaut, siehe „Zeit (2.3)“, ebenso Leitungen zwischen Programmen, siehe „Pipes“, und Textfelder mit Aussehen, siehe „RichEdit“.
+
+Darauf bauen auf:
+
+- **Verschlüsselter Zeitabgleich (NTS)**, damit niemand die Zeit fälschen kann. **Gebaut am 25.12.2026**, siehe „Zeitabgleich“ weiter unten. Voreingestellt ist „Automatisch“, als empfohlen markiert: der Server aus dem eigenen Netz, wenn es einen gibt, sonst die PTB, dann Cloudflare. PTB und Cloudflare können NTS und prüfen die Zeit gegen. Bei der Ersteinrichtung und in den Einstellungen lassen sich stattdessen Server aus dem eigenen Land, ein eigener oder gar keiner wählen. Die Server von Microsoft stehen nicht zur Auswahl.
+- **Ersteinrichtung:** In jedem Schritt ist schon eine Antwort ausgewählt und als empfohlen markiert. Wer nur auf „Weiter“ klickt, bekommt ein gutes System.
+- **Standard oder erfahren:** Die Ersteinrichtung fragt „Wie soll NyuOS eingestellt sein?“. Empfohlen und ausgewählt ist „Standard“. „Für Erfahrene“ stellt ein paar Dinge anders vor ein, zum Beispiel weniger Rückfragen, und zeigt sie dort gleich mit an. Ein Info-Knopf auf beiden Karten öffnet eine Liste mit wirklich allen Unterschieden nebeneinander. Sie entsteht aus denselben Daten wie die Einstellung selbst und kann deshalb nichts vergessen. Alle Funktionen gibt es in beiden Fällen, und das steht dort auch so, damit niemand glaubt, mit „Standard“ etwas zu verpassen. Es ist keine Betriebsart: Jeder Punkt steht einzeln in den Einstellungen und lässt sich immer ändern. Was nur Profis und Systemintegratoren brauchen, steht nur in den Einstellungen und nicht in der Einrichtung.
+- **Rechtsklick (`desktop/popup.rs`):** Auf dem Schreibtisch, der Taskleiste, einem Programm darin und der Uhr öffnet das Loslassen der rechten Taste ein Menü, mit den Maßen der Programm-Menüs. Drin steht nur, was es schon gibt: Hintergrundbild, Darstellung, Konsole, alle Fenster ausblenden (auch mit Windows+D), Fenster nach vorn holen, neues Fenster, schließen, Lage und Anordnung der Taskleiste, Sekunden und Datum der Uhr, Uhrzeit kopieren, Uhr einstellen. Menüs können Untermenüs und Häkchen haben. Ansicht, Sortieren, Neu und Einfügen kommen mit dem Dateimanager (6.3), der Systemmonitor mit 6.2, Anheften später.
+- **Untermenüs folgen der Maus (gebaut am 23.12.2026, `user32/src/menu.rs`):** Linien von der Maus zu allen vier Ecken des offenen Untermenüs spannen eine unsichtbare Fläche auf, bei jeder Bewegung neu. Solange die Maus darin bleibt, bleibt das Untermenü offen, auch über anderen Einträgen. Verlässt sie die Fläche auf einen anderen Eintrag, wechselt es sofort. Neben dem Menü bleibt es offen, und unter 4 Punkten Weg zählt noch keine Richtung. Das gilt für jedes Menü, auch für die geplanten auf Schreibtisch und Leiste.
+- **Zeitzone suchen:** Statt der langen Liste steht in den Einstellungen nur die gewählte Zeitzone. „Ändern“ öffnet ein Suchfeld für Städte, Länder, Kürzel (NYC) und Zeitzonen (MEZ). Jeder Treffer zeigt Zeitzone, Uhrzeit dort und den Unterschied zu jetzt. Gebaut am 24.12.2026 mit rund 31.000 Orten von GeoNames (`daten/orte.txt`), deutschen Namen und den Kürzeln der Flughäfen. Die Ersteinrichtung nutzt dasselbe Feld. Offen: den gewählten Ort merken und anzeigen, Orte in Israel und Palästina.
+- **Zeitzone von selbst:** Bei der Ersteinrichtung ergibt sie sich aus dem gewählten Land. Hat ein Land mehrere, fragt NyuOS nach. Für unterwegs lässt sie sich zusätzlich über die IP-Adresse oder den Standort erkennen. Das lässt sich abschalten, denn dabei erfährt ein Dienst, wo der PC gerade ist.
+- **Art des Netzes erkennen** wie bei Windows: Domäne, privat oder öffentlich. Ein unbekanntes Netz gilt als öffentlich.
+- **Abfrage beim ersten Verbinden:** In einem neuen Netz fragt NyuOS einmal, was für eines es ist. Der Bildschirm dahinter ist gesperrt, bis jemand antwortet oder die Verbindung trennt. „Öffentlich“ ist vorausgewählt und empfohlen. Eine Domäne wird von selbst erkannt und nicht erfragt. Die Antwort gilt für dieses Netz. In den Einstellungen unter Netzwerk steht oben, welches Netz gerade verbunden ist und welcher Art es ist, dort lässt sie sich auch ändern. Gebaut am 26.12.2026. NyuOS erkennt ein Netz an seinem Router wieder und merkt sich die Antwort in `C:\Windows\Netze.txt`. „Trennen“ gilt bis zum Verbinden oder Neustart.
+- **Netzwerkfrage je Netzwerkart (Wunsch vom 26.12.2026):** Die Frage, ob ein Programm ins Netzwerk darf, kommt wie die Abfrage für Administratorrechte in die Mitte des Bildschirms. Dabei wählt man, ob es in privaten Netzwerken, Domänen und öffentlichen Netzwerken gilt, für beide Richtungen getrennt. Vorschlag: nach außen alle drei angehakt, von außen „Öffentlich“ nicht. Dafür muss NyuOS die Art des Netzes kennen, also gehört die Abfrage beim ersten Verbinden dazu. Gebaut am 26.12.2026 nach dem Entwurf `netzfrage.png` (`kernel/src/firewall.rs`, `kernel/src/desktop/rights.rs`). Esc heißt „diesmal nicht“ und wird nicht gemerkt. Wechselt das Netz, gelten für alle laufenden Programme sofort die Regeln des neuen. „Domäne“ wirkt erst mit dem Domänenbeitritt. Mehr erlauben geht auch aus den Einstellungen nur nach einem Ja auf der Karte. In der Regeldatei steht vorn eine Fassung, ein weiteres Feld (etwa die Identität eines Agenten, A1) braucht nur eine neue Nummer.
+- **Netzwerkadapter wie `ncpa.cpl` (Wunsch vom 26.12.2026):** eine Unterseite von „Netzwerk“ in den Einstellungen. Sie zeigt alle Adapter mit ihrem Zustand. Je Adapter lassen sich IP-Adresse, Subnetzmaske, Gateway und DNS automatisch beziehen oder selbst eintragen, getrennt für IPv4 und IPv6, dazu trennen und verbinden. Selbst Eingetragenes gilt nur im genannten Netzwerk oder überall. Antwortet das Gateway nicht, gelten nach 15 Sekunden wieder die alten Werte. `ncpa.cpl` öffnet die Seite. Mehrere Karten zugleich und Verbindungsgruppen folgen später. Gebaut am 27.12.2026 für IPv4 und eine Karte (`einstellungen/src/adapter.rs`, `kernel/src/adapter.rs`, `netz/src/manual.rs`). Gemerkt wird in `C:\Windows\Adressen.txt`, je Router oder für alle Netzwerke, und erst, wenn das Gateway geantwortet hat. Jede Änderung bestätigt man auf der Karte. Offen: IPv6 selbst eintragen oder ausschalten, mehrere Adressen, virtuelle Adapter. Entwurf `geraete-adapter.png`, von Mini für gut befunden. Dazu gewünscht: mehrere IP-Adressen je Adapter und Adressen unabhängig vom Adapter (virtuelle Adapter). Entwurf `mehrere-ips.png`, freigegeben am 26.12.2026.
+- **Abfrage für Administratorrechte (gebaut, `kernel/src/rights.rs` und `kernel/src/desktop/rights.rs`):** Will ein Programm mehr Rechte, sperrt NyuOS den Bildschirm und fragt. Vor der Antwort geht nichts anderes. Der Kernel zeichnet die Abfrage selbst und nimmt nur echte Eingaben an. Programme sehen sie nicht, können nicht hineinklicken und nichts darüberlegen. Sie nennt Programm, Hersteller und Datei, vorausgewählt ist „Nicht erlauben“. Bei klassischen Programmen fragt sie „Administratorrechte geben?“ und sagt offen, dass niemand genau weiß, was das Programm tut, und dass es danach alles am System ändern darf. Weniger geht dort nicht, viele Installer brechen sonst ab. Die Einstellungen fragen nur für die eine Änderung, zum Beispiel „Konto „Tom“ anlegen“, und mehr erlaubt der Kernel dann auch nicht. Neue Programme sollen später genauso genau angeben können, was sie brauchen. Administratoren bestätigen mit einem Klick oder, wenn sie das so einstellen, mit PIN oder Kennwort. Andere brauchen PIN oder Kennwort eines Administrators. Hat niemand das Programm unterschrieben, steht eine Warnung dabei, und „Erlauben“ geht erst, wenn man „Ja“ eintippt, auch als Administrator. Das Eintippen lässt sich in den Einstellungen unter „Datenschutz & Sicherheit“ ausschalten, dann reicht ein Klick auf „Erlauben“. Ab Werk ist es an, und die Warnung bleibt immer stehen. Zum Ausschalten kommt dieselbe Abfrage, damit kein Programm es heimlich tun kann. Antwortet niemand, gilt nach zwei Minuten „Nicht erlauben“. Nach drei Nein in zehn Minuten fragt dasselbe Programm nicht mehr. Klicks und Tasten in den ersten 0,8 Sekunden zählen nicht.
+  - **Wie bei Windows:** `ShellExecute` kennt „runas“ und fragt auch, wenn das Manifest `requireAdministrator` verlangt. `CreateProcess` scheitert dort mit Fehler 740, ein Nein ergibt 1223. Das gestartete Programm bekommt eine frische Umgebung und erbt keine Handles. Wer es gestartet hat, darf nur darauf warten.
+  - **Unterschriften (gebaut am 25.12.2026):** Der Kernel prüft sie selbst (`kernel/src/signature.rs`, `os/zert`), auch mit Zeitstempel und einer zweiten Unterschrift neben der alten mit SHA-1. Stimmt sie, steht die Firma als Hersteller da und der Warnhinweis fällt weg. Sonst steht dabei, woran es liegt. Hat der Aussteller das Zertifikat zurückgezogen, gilt sie nicht mehr, außer ein Zeitstempel belegt, dass sie älter ist (siehe „Zurückgezogene Zertifikate“). Ist das nicht herauszufinden, steht die Firma trotzdem da. Programme, die nur ein Stammzertifikat von Microsoft bestätigt, bleiben unbekannt, denn die Liste kommt von Mozilla.
+- **Taskleiste (gebaut, `desktop/bar.rs`):** Sie liegt unten, oben, links oder rechts. Start und Programme stehen getrennt, zusammen in der Mitte oder zusammen am Anfang. Sie kann sich ausblenden, bis die Maus den Rand berührt. Umstellen lässt sich alles per Rechtsklick und in den Einstellungen unter „Taskleiste“ (`ms-settings:taskbar`). Der Kernel bekommt es mit `NyuSetOption` (`OPTION_BAR`), und die Wörter 20 bis 23 von `NtUserGetDesktopInfo` nennen Arbeitsfläche und Aussehen. Vergrößerte Fenster, Menüs, Dialoge und `SPI_GETWORKAREA` richten sich danach. Ein Rechtsklick ändert es zuerst im Kernel, danach merkt es sich `Einstellungen.exe /merken` für den Benutzer.
+- **Uhrzeit mit 24 Stunden oder AM und PM (gebaut):** Gilt für Taskleiste, Kalender, Sperrbild und jedes Programm, das `GetTimeFormat` oder `GetLocaleInfo` fragt. `GetDateFormat`, `TIME_FORCE24HOURFORMAT` und Uhrzeitfelder verhalten sich wie bei Windows.
+- **Kalender (gebaut in `desktop/calendar.rs`, Termine und Konten nach 6.7):** Ein Klick auf die Uhr in der Taskleiste öffnet einen Kalender mit Uhrzeit, Monat, Kalenderwochen und den nächsten Terminen, an jedem Bildschirmrand passend zur Leiste. Ein Klick auf den Monat zeigt das Jahr, „Heute“ führt zurück, Mausrad und Tasten blättern. In den Einstellungen lassen sich eigene Kalender verbinden: CalDAV (Nextcloud und die meisten E-Mail-Anbieter), Google, Microsoft und iCal-Adressen zum Lesen. Termine lassen sich anlegen und ändern und sind auch ohne Netz da. Zugangsdaten liegen verschlüsselt beim Benutzer. Voraussetzung sind TLS und HTTP. Für Google und Microsoft meldet man sich im Browser an (OAuth), dafür muss NyuOS bei beiden als Anwendung registriert sein.
+- **Kennwortrichtlinien (Wunsch vom 24.12.2026, noch nicht gebaut):** Ein Administrator legt für alle Konten fest: Mindestlänge, ob Zeichenarten verlangt sind, Ablauf nach einer Zahl von Tagen, wie viele alte Kennwörter nicht wieder gehen, und nach wie vielen Versuchen wie lange gesperrt ist. Sperren nach zu vielen Versuchen kann NyuOS schon, nur nicht einstellbar. Ab Werk gilt die empfohlene Einstellung und ist als solche gekennzeichnet. Geprüft wird im Kernel beim Setzen des Kennworts, damit kein Programm die Regeln umgeht. Die Aufrufe von Windows dazu (`NetUserModalsGet`, `net accounts`) zeigen dieselben Werte. Das Aussehen in den Einstellungen kommt vorher als Bild.
+- **WLAN teilen:** In den Einstellungen unter Netzwerk zeigt „Teilen“ das Passwort und einen QR-Code zum Scannen, vorher bestätigt man sich mit PIN oder Kennwort. Das geht bei jedem WLAN mit gemeinsamem Passwort, auch wenn der PC zu einer Domäne gehört. Meldet man sich im WLAN mit eigenem Benutzernamen an (WPA-Enterprise), gibt es kein „Teilen“, denn das sind persönliche Zugangsdaten.
+- **Zeitserver im eigenen Netz:** Nennt der Router einen per DHCP (Option 42, bei IPv6 Option 56), nimmt „Automatisch“ ihn in Domänen- und privaten Netzen von selbst. In öffentlichen Netzen wird er ignoriert, denn dort könnte ihn jeder unterschieben. Seine Zeit wird gegen einen Server mit NTS wie die PTB geprüft, bei großer Abweichung gilt sie nicht.
+- **Fehlerberichte:** Abstürze und Protokoll an uns senden. Nur nach Zustimmung, mit Vorschau, und aus heißt aus.
+
+Bis dahin entwickeln wir in der VM. Der echte PC ist wieder dran, wenn Netzwerk und die wichtigsten Funktionen stehen.
+
+Bis Etappe 3 ist es ein forderndes, aber machbares Soloprojekt. Der Weg bis Etappe 9 kann Jahre dauern. Große Programme wie Chrome oder Adobe und aktuelle Spiele sind allein kaum zu schaffen.
+
+### Weg zu möglichst allen Programmen (Entscheidung vom 25.12.2026)
+Bisher zeigte jeweils ein Programm, was fehlt. Das findet Lücken zu zufällig: Die Nachrichten `WM_WINDOWPOSCHANGING` und `WM_WINDOWPOSCHANGED` fehlten ganz, und erst Firefox fiel damit auf. Deshalb kommen drei Dinge dazu:
+
+1. **Wines Tests auf NyuOS.** Die Tests von Wine beschreiben, wie sich Windows verhält, und laufen auch auf echtem Windows. Übersetzt werden sie unverändert als eigene Programme und nur in der Test-VM gestartet. Reihenfolge: `ntdll`, `kernel32`, `user32`, `gdi32`, `advapi32`, danach `ole32`, `shell32`, `comctl32`, `ws2_32`. Die Zahl der bestandenen Prüfungen je Bibliothek steht in der Tabelle unten und darf nicht sinken.
+2. **Bauen nach Häufigkeit.** Eine Auswertung liest aus vielen verbreiteten Programmen, welche Funktionen sie brauchen, und vergleicht das mit unseren. Zuerst kommt, was den meisten fehlt.
+3. **Kern selbst, Randteile von Wine.** Kernel, `ntdll`, `kernel32`, Fenster, Zeichnen, Sicherheit und alles Sichtbare bleiben eigene in Rust. Für große Randteile (Verbunddateien und Installer, alte Browser-Teile, Medien, Druck, seltene COM-Bibliotheken) dürfen es die von Wine sein. Zuerst eine zur Probe: läuft sie auf unserem Kernel, wie viele Änderungen braucht sie, wie viele ihrer Tests besteht sie?
+
+**Regeln dafür:** Wine steht unter der LGPL 2.1 oder neuer. Übernommenes behält seine Lizenz, liegt in einem eigenen Ordner mit Quelle und Fassung, und Änderungen daran bleiben klein. Eine Bibliothek von Wine darf keine Schutzgrenze umgehen, Rechte prüft weiter der Kernel. Programme mit eigenen Windows-Treibern und viele Anti-Cheat-Systeme laufen auch so nicht.
+
+**Der Kernel bleibt dabei unabhängig:** Kein Code von Wine kommt in den Kernel, und der Kernel richtet sich nicht nach Wine. Fehlt einer übernommenen Bibliothek etwas, bekommt der Kernel es so, wie Windows es hat. Linux-Programme laufen später über eine zweite Tabelle mit Linux-Systemaufrufen auf demselben Kern, nicht über die Windows-Bibliotheken.
+
+**Erster Stand (26.12.2026, nur 64 Bit):** Von 118 Testdateien aus sechs Bibliotheken lassen sich 98 übersetzen. Aus `kernel32` liefen 199 Prüfungen, davon 178 richtig, aber 24 der 30 Programme starteten gar nicht erst, weil ihnen eine Funktion fehlte. Bei `advapi32` fehlte sechs von zehn Programmen etwas zum Starten, geprüft wurde dort noch nichts. Zusammen fehlen rund 440 verschiedene Funktionen. Sie werden zuerst gebaut, die häufigsten vorneweg. Die Zahl der richtigen Prüfungen darf danach nie sinken.
+
+| Wines Tests, 64 Bit | vorher: Prüfungen / falsch / abgestürzt / nicht fertig | Stand 26.12.2026 |
+|---|---|---|
+| `kernel32` (30 Programme) | 49.926 / 3.854 / 16 / 3 | 2.341.538 / 605 / 7 / 1 |
+| `advapi32` (10 Programme) | 0 / 0 / 5 | 288 / 66 / 3 |
+| `gdi32` (12 Programme) | 11 abgestürzt | 1.553.767 / 13.976 / 2, davon 13.938 in `bitmap` |
+
+**Als Nächstes dort, nach Wirkung:** symbolische Verknüpfungen und der Rest der Dateifunktionen (`ReplaceFile`, `ReOpenFile`, verteiltes Lesen), `PAGE_GUARD`, Aktivierungskontexte, Debugger-Schnittstelle, `GetWriteWatch`, `CancelSynchronousIo`, Codepages 932 und 936, `PseudoConsole`, `CreateThreadpool`. Danach `ntdll`, `kernelbase` und `user32`.
+
+## 7. Rechtliche Regeln
+
+- Nur öffentliche Dokumentation, eigene Tests und freien Code verwenden.
+- Niemals geleakten Windows-Quellcode ansehen oder nutzen.
+- Keine Microsoft- oder Apple-Dateien mitliefern.
+- Bei jedem übernommenen Code Herkunft und Lizenz notieren.
+- Im Kernel nur Code verwenden, der mit GPLv2 vereinbar ist (z. B. MIT, BSD). Code, der nur unter Apache 2.0 oder nur unter GPLv3 steht, passt nicht mit GPLv2-Linux-Treibern zusammen.
+
+## 8. Noch offen
+
+| Frage | Vorschlag |
+|---|---|
+| Referenz-PC | Gerät mit AMD- oder Intel-Grafik und einem WLAN-Chip, der auch AirDrop kann (Vorschlag: MediaTek MT7925, siehe „Teilen“ in Abschnitt 12), nicht der Alltagsrechner |
+| Markenprüfung für „NyuOS“ und die Namen der Apps (NyuPhotos, NyuMail …) | vor der Veröffentlichung bei DPMA und EUIPO nachsehen. Ähnlich: Universität NYU, NayuOS |
+| Regeln für Name und Logo | Was fremde Systeme auf unserem Kernel sagen dürfen, zusammen mit der Markenprüfung klären |
+| Testliste | Entwurf in Abschnitt 10, noch zu bestätigen |
+| Adobe | Welche Programme genau? Annahme: Photoshop und Premiere Pro |
+
+## 9. Größte Risiken
+
+1. **Umfang:** Etappen klein halten, nichts vorziehen.
+2. **Treiber:** lange in der VM bleiben, dann nur ein Referenz-PC.
+3. **Eigene Bibliotheken:** Windows hat zehntausende Funktionen. Was fehlt, suchen Wines Tests und eine Auswertung vieler Programme, statt auf den nächsten Absturz zu warten (Abschnitt 6). Große Randteile kommen von Wine.
+4. **Dauerpflege:** Wine, Mesa und portierte Treiber ändern sich ständig. Eigene Änderungen daran klein halten.
+
+## 10. Testliste (Entwurf)
+
+Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine Schätzung und noch nicht getestet.
+
+| Stufe | Programm | Was es prüft |
+|---|---|---|
+| A: Einstieg | 7-Zip | Konsole (`7z.exe`), später Fenster und Dateien |
+| A | Git, Python, Node.js | Prozesse, Pipes, Dateisystem, Netzwerk |
+| A | Notepad++ | klassische Windows-Oberfläche, Installer |
+| B: Alltag | VLC | Video, Audio |
+| B | Audacity | Audioaufnahme und -wiedergabe |
+| B | ONLYOFFICE | große Oberfläche, Schriften, Drucken |
+| B | Zen Browser | Browser, Sandbox, Netzwerk |
+| B | Discord, VS Code | Electron, Mikrofon, automatische Updates |
+| B | Spotify | Chromium-Oberfläche, Kopierschutz |
+| B | Claude (Desktop-App) | Electron, MSIX-Paket, Anmeldung über den Browser |
+| C: Kreativ und 3D | **FL Studio** | Audio mit niedriger Latenz, Plugins, Lizenzprüfung |
+| C | Serum | VST-Plugin in FL Studio |
+| C | Blender | OpenGL/Vulkan, GPU-Berechnung |
+| C | OBS Studio | Bildschirmaufnahme, Video-Encoder |
+| C | osu!(lazer) | .NET, 3D-Grafik, niedrige Latenz |
+| C | Steam | Store, Downloads, Spielstart |
+| D: Endgegner | **DaVinci Resolve** | GPU-Berechnung (CUDA/OpenCL), Video-Codecs |
+| D | **Adobe Photoshop, Premiere Pro** | Creative-Cloud-Installer, Lizenzdienste, GPU |
+| Wunsch | **Valorant** | nur mit Unterstützung durch Riot |
+
+Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht, sowie Docker Desktop, das auf WSL oder Hyper-V aufbaut.
+
+### Hinweise
+
+- **DaVinci Resolve** gibt es auch für Linux. Später beide Fassungen testen und die bessere nehmen. Laut NixOS-Wiki unterstützt die kostenlose Linux-Version H.264/H.265 nur teilweise und AAC gar nicht.
+- **FL Studio** läuft laut Berichten unter Wine, neuere Versionen brauchen teils einen Wine-Patch.
+- **OBS Studio** (Testprogramm, Wunsch vom 26.12.2026): Der erste Test kommt, sobald Ton (6.9) da ist: installieren, starten, Szene mit Bild und Text anlegen, mit dem Software-Encoder x264 aufnehmen. Dafür braucht es Qt 6 und Direct3D 11, das hier zuerst ohne Grafikkarte rechnen darf. Danach Bildschirm- und Fensteraufnahme (`DXGI`-Duplizierung, `Windows.Graphics.Capture`), Mikrofon und Systemton (WASAPI), Encoder der Grafikkarte (10.1), Streamen, Browserquelle (Chromium), Erweiterungen und virtuelle Kamera. Beschlossen am 26.12.2026: Wer den Bildschirm aufnimmt, braucht bei uns eine Erlaubnis, und Kennwortfelder und Rechteabfrage bleiben in der Aufnahme schwarz. Die Spielaufnahme schiebt eine Bibliothek in fremde Prozesse und geht deshalb nur, soweit die Schutzgrenzen es zulassen.
+- **Claude** (Testprogramm, Wunsch vom 26.12.2026): gemeint ist die Desktop-App für Windows. Der erste Test kommt mit Electron (9.3): installieren, anmelden, chatten, eine Datei anhängen. Für Firmen gibt es sie als MSIX-Paket, für alle anderen als Setup. Cowork kommt zuletzt, denn es braucht Administratorrechte, einen eigenen Dienst und die Windows-Funktion „VM-Plattform“ ([Anthropic](https://support.claude.com/en/articles/12622703)).
+- **Photoshop** 2021 und 2025 ließen sich laut Berichten von Anfang 2026 mit gepatchtem Wine installieren, noch experimentell. Für Premiere Pro ist der Stand nicht geprüft.
+
+### Pflichtprogramme (Wunsch vom 23.12.2026)
+
+Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fall laufen, sonst wechselt niemand. Eine verlässliche Rangliste der Installationen gibt es nicht, die Auswahl ist eine Einschätzung.
+
+| Bereich | Programme | Was dafür vor allem fehlt |
+|---|---|---|
+| Browser | Chrome, Firefox, Zen Browser, Brave, Opera, Edge | Dateien und Pipes am Port, Sandbox, 3D-Grafik. Daran hängen über Electron und WebView2 viele andere Programme |
+| Büro | LibreOffice, ONLYOFFICE, Thunderbird, Adobe Acrobat Reader | Installer (MSI), Drucken, bei Acrobat eine Sandbox |
+| Büro | Microsoft Office (Microsoft 365) | **Ziel (24.12.2026):** Das offizielle Installationsprogramm von Microsoft läuft, und alle Office-Programme arbeiten danach wie unter Windows. Braucht eigenen Installer (Click-to-Run), Dienste, Lizenzprüfung. Sehr schwer, bis dahin Office im Browser |
+| Reden | Discord, WhatsApp, Teams, Zoom, Telegram, Signal | Electron oder WebView2, Mikrofon, Kamera, Benachrichtigungen |
+| Musik und Video | Spotify, VLC, iTunes, FL Studio | Ton, bei Spotify Kopierschutz, bei FL Studio wenig Verzögerung, Plugins und Lizenzprüfung |
+| Spiele | Steam, Epic Games Launcher, Minecraft | 32-Bit-Programme, 3D-Grafik, Ton |
+| Bilder und Aufnahme | GIMP, Paint.NET, OBS Studio, Audacity | .NET, Ton, Bildschirmaufnahme |
+| 3D und Videoschnitt | Blender, DaVinci Resolve, danach Photoshop und Premiere Pro | GPU-Berechnung, bei Adobe dazu Installer und Lizenzdienste der Creative Cloud |
+| Werkzeuge | 7-Zip, Notepad++, PuTTY, WinRAR, WinSCP, FileZilla, KeePass, Everything | die ersten drei starten schon |
+| Entwicklung | VS Code, Git, Python, Node.js | Dateien und Pipes am Port, `AFD`, Electron |
+
+- Die Reihenfolge richtet sich danach, was viele andere freischaltet: 32-Bit und Installer, Ton, dann Chromium. Wann was gebaut wird, steht in Abschnitt 6.
+
+**Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
+
+| Stufe | Programme | Dann geht auch |
+|---|---|---|
+| 1 | 7-Zip, Notepad++, PuTTY vollständig, dann WinSCP, FileZilla, KeePass, Everything, WinRAR | klassische Werkzeuge samt Installern |
+| 2 | VLC, Audacity | Ton und Video |
+| 3 | GIMP, LibreOffice, Thunderbird, FL Studio | große Oberflächen, Schriften, Drucken, bei FL Studio Ton mit wenig Verzögerung und Plugins |
+| 4 | Firefox und Chrome, direkt danach Zen Browser, Brave und Opera | Sandbox und die Grundlage für Electron |
+| 5 | VS Code, Discord, Claude, Spotify, WhatsApp, Teams | Electron und WebView2, Mikrofon, Kamera |
+| 6 | Steam, Epic Games Launcher, Minecraft, OBS Studio | 3D-Grafik und Spiele |
+| 7 | Blender, dann DaVinci Resolve | GPU-Berechnung (OpenCL, CUDA), Video-Codecs |
+| 8 | Adobe Acrobat Reader, Microsoft Office, danach Photoshop und Premiere Pro | Sandbox, Installer und Dienste der Hersteller, Lizenzprüfung |
+
+- „Läuft“ heißt: installieren, starten, die üblichen Aufgaben erledigen, aktualisieren. Erst dann steht es auf der Webseite.
+- Auf der Webseite steht bei fremden Programmen, dass sie nicht von uns sind. Ihre Logos nehmen wir nicht als Werbung, und wir ändern oder verteilen sie nicht unter ihrem Namen.
+
+### Valorant und Vanguard
+
+- Vanguard ist ein Windows-Kernel-Treiber und verlangt je nach System TPM 2.0 und Secure Boot.
+- Es soll gerade erkennen, ob die Umgebung verändert oder nachgebaut ist. Ein fremder Kernel ist aus dieser Sicht genau das.
+- **Regel:** Wir umgehen Vanguard nicht und täuschen ihm kein Windows vor. Das würde Kontosperren riskieren und wäre auch für Cheater nutzbar.
+- **Unser Beitrag:** Secure Boot, TPM-gestützter Nachweis eines unveränderten Systems (Remote Attestation), signierte Kernel-Images und Speicherschutz per IOMMU früh einplanen. Damit gäbe es eine Grundlage, um Anti-Cheat-Anbieter um offizielle Unterstützung zu bitten.
+- **Bis dahin:** Windows im Dual-Boot für Valorant.
+
+## 11. System-Apps
+
+Fest eingeplant: ein Windows-ähnlicher Datei-Explorer und ein Systemmonitor, der die Aufgaben des Task-Managers von Windows übernimmt. Beide laufen als normale Programme über dem Kernel. Deshalb sind dort auch GPLv3 und Apache 2.0 möglich, die im Kernel ausgeschlossen sind.
+
+| App | Zum Start | Langfristig |
+|---|---|---|
+| Datei-Explorer | Explorer++ (C++, GPLv3) möglichst unverändert als Windows-Programm | **UwUFiles** (eigenes Projekt, Rust-Kern, GPLv3) anpassen. Files (C#, MIT) als weiteres Vorbild |
+| Systemmonitor | bottom (Rust, MIT) im Terminal | Eigene Rust-Oberfläche auf Basis von `sysinfo` (Rust, MIT) |
+
+- **UwUFiles** hat schon Tabs, Seitenleiste, Vorschau, Papierkorb und Kopieren mit Fortschritt. Der Rust-Kern (`uwufiles-core`) lässt sich wiederverwenden, muss aber für Windows-Pfade und Laufwerke geprüft werden. Die Oberfläche läuft über Tauri und braucht damit eine Browser-Komponente. Entscheidung: eigene Oberfläche, siehe unten.
+- **„Dateien“ (Wunsch vom 23.12.2026):** UwUFiles 0.1 ist der Anfang, daraus wird der Datei-Explorer von NyuOS. Funktionen, Pro-Modus und Stufen stehen unten im eigenen Abschnitt.
+  - Übernommen werden Aufbau und Verhalten: Tabs, Seitenleiste mit Laufwerken und Füllstand, Kacheln in drei Größen oder Liste, Pfadleiste zum Klicken und Tippen, Auswahl mit Rahmen und Tasten, Umbenennen an Ort und Stelle, Rückfrage bei gleichem Namen (ersetzen, beide behalten, überspringen), Papierkorb mit Wiederherstellen, „Öffnen mit“, Detailansicht.
+  - Aus `uwufiles-core` kommen die Abläufe von Auflisten, Sortieren, Kopieren und Verschieben samt Tests (`listing.rs`, `ops.rs`). Laufwerke, Papierkorb, „Öffnen mit“ und Netzfreigaben sind dort für Linux geschrieben und entstehen neu.
+  - Die Oberfläche (React in Tauri) bräuchte einen Browser. Sie wird wie die Einstellungen als eigenes Fensterprogramm in Rust gebaut, dann startet sie sofort und läuft ohne Netz und Browser.
+  - Der Dateimanager ist austauschbar wie alle System-Apps. Name „Dateien“, neutrales Symbol, das Aussehen wird vorher abgestimmt.
+- **Files** passt optisch am besten, baut aber auf .NET und Microsofts moderner Oberflächentechnik (WinUI) auf. Das ist unter Wine schwierig und deshalb kein Startkandidat.
+- **NeoHtop** (Rust und Svelte, MIT) ist ein mögliches Design-Vorbild, braucht aber eine Browser-Komponente.
+- **System Informer** (C, MIT) nutzt sehr viele NT-Funktionen und taugt später als harter Kompatibilitätstest.
+- **Voraussetzung im Kernel:** Der Systemmonitor braucht die NT-Abfragen für Prozesse, CPU, Speicher, Datenträger und Netzwerk sowie das Beenden von Prozessen. Der Explorer braucht Dateiänderungs-Meldungen, Dateizuordnungen, Symbole, Zwischenablage und Papierkorb.
+- **Zeitpunkt:** `bottom` nach Etappe 3, eigene Oberflächen in den Schritten 6.2 und 6.3. Explorer++ dient nur noch als Testprogramm.
+
+Lizenzen und Aktivität auf GitHub geprüft am 21.12.2026. Unter unserem System getestet ist noch nichts.
+
+### Unsere Apps auch für Windows (Wunsch vom 26.12.2026)
+
+**Regel (Mini, 26.12.2026):** Die neuen Apps gibt es auch einzeln für Windows, ohne NyuOS. Das gilt für „Fotos“, „Musik“, „Kontakte“, „Mail“ und „Nachrichten“ und für jede weitere App dieser Art. Kostenlos und quelloffen, für Windows 10 und 11, ohne Konto bei uns und ohne Tracking. Die Abschnitte der Apps verweisen hierher und nennen nur, was bei ihnen anders ist.
+
+**Stand 26.12.2026:** Werkzeug für den Umzug und Setup sind gebaut. „Fotos“ aus P1 ließ sich damit bei GitHub unter Windows Server 2022 und dem neuesten Windows-Bild installieren, starten, erneut installieren und entfernen. Veröffentlicht ist nichts.
+
+**Machbar, weil unsere Programme schon Windows-Programme sind.** Es bleibt dieselbe App, keine zweite. Was nur NyuOS kann, liegt von Anfang an in einer dünnen, getrennten Schicht, und jeder Schritt wird auch auf echtem Windows getestet.
+
+**Gemeinsamer Unterbau (Schritt W1),** entsteht mit der ersten App, „Fotos“ (P7), und die anderen nutzen ihn:
+
+- **Installieren:** jede App einzeln. Teile, die mehrere brauchen, kommen mit der ersten mit und verschwinden mit der letzten
+- **Unterschrift:** Ohne warnt Windows deutlich. [Kostenlos geht es über den Microsoft Store als MSIX](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options), dann unterschreibt Microsoft. Für den direkten Download gibt es [SignPath](https://signpath.org/terms) kostenlos für quelloffene Projekte. Microsofts eigener Dienst kostet etwa 10 Dollar im Monat und steht in der EU nur Organisationen offen, keinen Einzelpersonen
+- **Updates:** über den Store oder bei direktem Download durch die App selbst, nur mit geprüfter Unterschrift
+- **Konten und Adressbuch:** „Online-Konten“ ist unter Windows ein eigenes kleines Fenster, angemeldet wird einmal für alle unsere Apps. „Kontakte“, „Mail“ und „Nachrichten“ teilen sich dort denselben Dienst mit dem Adressbuch. Ob das zwischen einzelnen Store-Paketen geht, vor W1 ausprobieren
+- **Schlüssel** liegen im Anmeldespeicher von Windows
+
+**Was in Windows ohne NyuOS fehlt:**
+
+| In NyuOS | Unter Windows |
+|---|---|
+| Pille | Mitteilungen und Mediensteuerung von Windows |
+| Bestätigungskarte (E1) | Windows Hello |
+| Mello | nicht als Assistentin. Einzelne Funktionen, etwa die Suche in „Fotos“, mit selbst eingetragenem Server oder Anbieter |
+| Container je Verbinder (A1) | eigener Prozess mit wenig Rechten. Schützt das nicht genug, gibt es den Verbinder unter Windows nicht |
+| Schutzschlüssel des Kontos | Verschlüsselung über das Windows-Konto |
+| Handy-App, Teilen, Texterkennung | erst, wenn sie selbst unter Windows laufen |
+
+**Je App:**
+
+| App | Fassung für Windows | Besonderes |
+|---|---|---|
+| Fotos | nach P2 (P7) | siehe „Fotos für Windows“ in Abschnitt 12 |
+| Kontakte | nach K1 | vor „Mail“ und „Nachrichten“, die das Adressbuch brauchen |
+| Musik | nach J1 | Die Seiten der Streamingdienste brauchen WebView2, das es unter Windows schon gibt. J3 und J4 lassen sich dort also vor 9.3 bauen und erproben |
+| Mail | nach B1 | [UwUMail](https://github.com/MinifyX/UwUMail-Client) mit demselben Kern gibt es schon. Vor der Veröffentlichung entscheidet Mini, wie sich beide unterscheiden |
+| Nachrichten | nach C1 | WhatsApp und andere auf ihrer Seite (C5) gehen dort ebenfalls vor 9.3. Ob der inoffizielle Zugang zu WhatsApp im Store erlaubt ist, vorher klären |
+| Kennwörter | mit Q1 | Für den PC allein sofort nützlich, denn nichts darin braucht NyuOS. Unter Windows gibt es [UwULock](https://github.com/MinifyX/UwULock-Client) mit demselben Kern schon |
+
+**Namen (Mini, 26.12.2026):** NyuPhotos, NyuMusic, NyuMail, NyuContacts, NyuMessages und NyuPasswords, so heißen Repo, Setup und Eintrag im Startmenü. In NyuOS bleibt es bei „Fotos“, „Musik“ und so weiter. Vor der ersten Veröffentlichung als Marke prüfen, die Universität NYU liegt nahe (Abschnitt 8).
+
+**Eigene Repos (Mini, 26.12.2026):** Jede App bekommt ihr eigenes, öffentliches Repo und wird dort weiterentwickelt. NyuOS selbst bleibt, wo es ist.
+
+| Repo | Inhalt | Heimat |
+|---|---|---|
+| NyuPhotos, NyuMusic … | die App mit Setup, Tests und Fassungen zum Herunterladen | dort |
+| NyuKit | gemeinsamer Unterbau: Fenster, Zeichnen, Schrift, Bilder, Windows-Aufrufe | NyuOS, denn Kernel und System benutzen dieselben Teile. Der Auszug wird nur erneuert, nie dort geändert |
+
+**Lizenz (Wunsch von Mini, 26.12.2026):** Jeder darf die Apps nutzen und ändern, aber was daraus entsteht und weitergegeben wird, bleibt Open Source.
+
+- **Apps:** `GPL-3.0-or-later`. Damit gehen auch Bibliotheken unter Apache 2.0 und der Kern von UwUMail (`GPL-3.0-only`)
+- **NyuKit:** `GPL-2.0-or-later` wie der Kernel, der dieselben Teile enthält. Unter GPLv3 allein passte es nicht mehr zu Linux-Treibern unter GPLv2 (Abschnitt 7). In den Apps gilt es unter der GPLv3
+- **Was als Server läuft:** `AGPL-3.0-or-later`. Bei der GPL müsste niemand den Quelltext zeigen, der eine geänderte Fassung nur als Dienst im Netz anbietet
+- **Neue Bibliotheken:** Lizenz vor dem Einbau prüfen. Es passen MIT, BSD, Apache 2.0, MPL 2.0, LGPL und GPLv3, nicht GPLv2 ohne „oder neuer“
+
+- **App braucht Unterbau:** Sie nennt eine feste Marke von NyuKit (`v1`, `v2` …). Eine Änderung in NyuOS bricht so keine App
+- **NyuOS braucht App:** Es bindet das Repo als Git-Submodul unter `os/apps` in einem festen Stand ein und baut es mit dem Unterbau aus dem eigenen Baum. Ändert sich der Unterbau unverträglich, wird zuerst die App angepasst
+- **Umzug:** `os/auszug/auszug.py` macht aus Kisten dieses Repos ein eigenes, samt Setup, Prüfung auf echtem Windows und Beschreibung. Der Verlauf von NyuOS geht nicht mit. „Fotos“ ist umgezogen, NyuPhotos und NyuKit sind seit dem 26.12.2026 öffentlich. `os/mediathek` und `os/windows/fotos` sind hier der alte Stand, geändert wird nur in NyuPhotos, bis das Submodul sie ersetzt. Die anderen vier beginnen mit ihrem ersten Bauschritt gleich im eigenen Repo
+- **Schutz:** Jedes App-Repo bekommt beim Auszug den Schutz gegen Schlüssel mit (`.gitleaks.toml`, `.github/workflows/schutz.yml` und die Zeilen der `.gitignore`), auf den Rechnern gilt er für alle Repos unter `MinifyX/Nyu…`
+- **Setup:** mit [NSIS](https://nsis.sourceforge.io/), ohne Administratorrechte, Deutsch und Englisch, auch ohne Fragen (`/S`). Ein laufendes Programm fasst es nicht an, und beim Entfernen bleiben eigene Dateien liegen
+- **Veröffentlichen:** Eine Marke wie `v0.1.0` baut das Setup bei GitHub, probiert es auf echtem Windows aus und stellt es mit Prüfsumme zum Herunterladen bereit. Nur dafür und für die kurze Suche nach Schlüsseln läuft etwas bei GitHub (Mini, 26.12.2026), beim Entwickeln wird auf Minis Rechnern gebaut und getestet. Unterschrift und Updates kommen mit W1
+
+**Reihenfolge je App:** erst Mini, dann eine Testfassung für wenige, dann alle. Die Windows-Fassungen halten die Schritte von NyuOS nicht auf.
+
+### Dateimanager „Dateien“ (Wunsch vom 23.12.2026)
+
+Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man im Alltag braucht, und einem Pro-Modus für Leute, die Systeme betreuen. Aufbau und Verhalten kommen von UwUFiles (siehe oben), hier steht, was dazukommt. Vorbilder für die Bedienung sind OneCommander und Files, für den Funktionsumfang Directory Opus und Total Commander. Übernommen werden Ideen, kein Code und keine Grafiken.
+
+**Für alle (Voreinstellung)**
+
+- **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
+- **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen.
+- **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
+- **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
+- **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
+  Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
+- **Rückgängig** für Verschieben, Umbenennen und Löschen.
+- **Archive** öffnen sich wie Ordner.
+- **Favoriten und farbige Markierungen,** um Dateien zu ordnen, ohne sie zu verschieben.
+
+**Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
+
+- **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
+- **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
+- **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
+- **Links:** Ordnerbaum zum Aufklappen, Favoriten selbst anheften und ordnen, Startseite mit zuletzt benutzten Dateien.
+- **Suche** nach Art, Datum, Größe und Inhalt, gespeicherte Suchen.
+- **Laufwerke:** Auswerfen, Umbenennen, Formatieren, Prüfen, Netzlaufwerk verbinden, Netzwerkumgebung.
+- **Außerdem:** frühere Versionen, Standardordner an einen anderen Ort legen, Ordnersymbol ändern, Freigeben, Vorschaubilder für Videos und PDF.
+
+**Pro-Modus (ab Werk aus, ein Schalter)**
+
+| Bereich | Inhalt |
+|---|---|
+| Umbenennen | viele Dateien auf einmal, mit Nummern, Datum, Aufnahmedaten und regulären Ausdrücken. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
+| Vergleichen | zwei Ordner gegenüberstellen und abgleichen. Vorher ist zu sehen, was kopiert, ersetzt und gelöscht wird |
+| Rechte | Besitzer und Zugriffsliste ansehen und ändern, dazu die wirksamen Rechte eines Benutzers |
+| Prüfen | Prüfsummen (SHA-256 und andere) berechnen und vergleichen, Signaturen anzeigen, nach dem Kopieren gegenlesen |
+| Überblick | alle Unterordner als eine Liste, Platzbedarf je Ordner, doppelte Dateien |
+| Entfernt | Netzfreigaben (SMB) und Server über SFTP wie einen Ordner benutzen |
+| Befehle | Eingabezeile im aktuellen Ordner, Pfad kopieren, als Administrator öffnen, eigene Befehle und Skripte als Knopf |
+| Arbeitsbereiche | Tabs und geteilte Fenster unter einem Namen speichern und mit einem Klick öffnen |
+
+Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen oder verschieben, führt ein Verweis dorthin. Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
+
+**Aussehen:** neutral wie Einstellungen und Systemmonitor, hell und dunkel, viel Luft. Der Pro-Modus ergänzt Werkzeuge, er baut das Fenster nicht um. Das Kontextmenü bleibt kurz, Seltenes steht unter „Mehr“. `Win+E` öffnet „Dateien“, `Strg+K` sucht Befehle, alles geht auch nur mit der Tastatur. Der Entwurf wird vor dem Bau als Bild abgestimmt.
+
+**Technik**
+
+- Eigenes Fensterprogramm in Rust wie die Einstellungen, ohne Browser-Komponente. Nichts davon kommt in den Kernel.
+- **Gibt es schon:** Meldungen bei Dateiänderungen, Dateizuordnungen mit „Öffnen mit“, Dateilisten in der Zwischenablage, Zugriffslisten im Format von NT, Kopieren und Verschieben ganzer Ordner in `shell32`.
+- **Dateien ziehen zwischen Programmen** geht seit dem 24.12.2026, über `DragAcceptFiles` und `DoDragDrop`. Geprüft zwischen zwei Fenstern von „Dateien“, von dort nach Notepad++ (öffnet), nach 7-Zip (packt oder legt ins offene Archiv) und aus 7-Zip heraus. Der Kernel (`desktop/carry.rs`) gibt die Liste nur weiter, wenn der Benutzer gerade selbst über dem Ziel losgelassen hat, einmal und nie von einem Programm ohne an eines mit Administratorrechten. Offen: über fremden Fenstern geht nur Kopieren, und es wandern nur Dateien, noch kein Text.
+- **Symbole:** `shell32` und „Dateien“ benutzen dieselben Zeichnungen (`windows/dateiart`), Programme zeigen ihr eigenes Symbol.
+- **Es fehlen** harte und symbolische Links und Pfade über 1.024 Zeichen. Windows erlaubt gut 32.000. Papierkorb und Fortschritt beim Kopieren gibt es seit dem 24.12.2026.
+- Papierkorb, Ziehen und Fortschritt entstehen in den Windows-Bibliotheken und nicht in „Dateien“. Dann haben auch Explorer++, 7-Zip und jeder andere Dateimanager etwas davon.
+- **Rechte setzt der Kernel durch, nicht die Oberfläche.** „Dateien“ selbst läuft ohne Administratorrechte, gefragt wird nur für den einzelnen Vorgang.
+- **Vorschau und Archive** lesen fremde Dateien. Das macht ein eigener Prozess mit möglichst wenig Rechten. Stürzt er ab, bleibt das Fenster offen. Archive dürfen nie außerhalb des Zielordners schreiben.
+- **Kein Datenverlust:** Verschieben auf ein anderes Laufwerk löscht das Original erst, wenn die Kopie vollständig geschrieben ist. Dafür gibt es Tests mit Abbruch, vollem Datenträger und abgezogenem Laufwerk.
+- Zugangsdaten für Server liegen verschlüsselt, nie im Klartext in einer Datei.
+
+**Ziele zum Nachmessen:** Fenster sichtbar in unter 200 ms, ein Ordner mit 100.000 Dateien ohne Ruckeln. Ein langsames Netzlaufwerk hält nie das ganze Fenster auf.
+
+**Stufen**
+
+1. Alltag in Schritt 6.3: Ansichten, Tabs, zwei Ordner nebeneinander, Papierkorb, Rückgängig, Kopieren mit Warteschlange, Suche im Ordner, Vorschau für Bilder und Text. **Gebaut am 24.12.2026**, offen sind die Spaltenansicht und das Okay zum Aussehen
+2. Pro-Modus ohne Netz: Umbenennen, Rechte, Prüfen, Überblick, Befehle, Vergleichen, Arbeitsbereiche. Dazu Archive und Markierungen
+3. SFTP und SMB, Vorschau für PDF, Ton und Video. Ton und Video brauchen Schritt 6.9
+
+**Seite „Speicher“ (24.12.2026, Entwurf 6):** je Laufwerk eine Karte mit Balken, darunter ein Baum nach Art oder nach Ordnern, von groß nach klein. Gezählt wird in einem eigenen Thread mit den Rechten des Benutzers, was er nicht lesen darf, steht als „Andere Benutzer und Verwaltung“ da. Ein Rechtsklick zeigt die Datei in „Dateien“ oder löscht sie nach Rückfrage endgültig, Systemordner und Programme lassen sich hier nicht löschen. Arten wie Spiele und Virenschutz kommen dazu, sobald es sie gibt.
+
+### Systemmonitor (Wunsch vom 23.12.2026)
+
+Der Systemmonitor zeigt für ganz NyuOS, was läuft und was den PC auslastet: aufgeräumt und modern, mit allem, was man im Alltag braucht, und einem Pro-Modus für Leute, die Systeme betreuen. Er ist die eigene Oberfläche aus der Tabelle oben. `bottom` bleibt der Anfang im Terminal.
+
+- **Name:** „Task-Manager“ heißt er bewusst nicht, so heißt das Programm von Windows. „Systemmonitor“ ist vorläufig.
+- **Maßstab:** mindestens alles, was der Task-Manager von Windows 11 kann. Weggelassen wird nur die UAC-Virtualisierung, eine Altlast für sehr alte Programme.
+
+**Für alle (Voreinstellung)**
+
+- **Übersicht:** CPU, Arbeitsspeicher, Grafik, Datenträger und Netzwerk mit Verlauf. Die CPU lässt sich auf einzelne Kerne und Threads umschalten. Technische Angaben wie Takt, Cache oder Treiber sind eingeklappt, eine kleine Ansicht zeigt nur die Werte.
+- **Hinweise:** Auf Wunsch steht oben im Klartext, was gerade bremst oder auffällt. Ab Werk aus, damit die Übersicht ruhig bleibt.
+- **Apps:** nach Programm gruppiert, getrennt nach Apps, Hintergrund und System. Mit Suche, Sortieren, Beenden und Neustarten, „Reagiert nicht“, Sparsam-Modus und dem Starten von Programmen, auch als Administrator.
+- **Verlauf:** was in den letzten 15 Minuten los war, nur im Arbeitsspeicher. Dazu der Verbrauch pro App über 30 Tage, der auf dem PC gespeichert wird und sich löschen lässt. Beides verlässt den PC nie.
+- **Autostart:** was mitstartet, wie stark es den Start bremst, mit Schalter zum An- und Ausschalten. Es ist derselbe Schalter wie unter „Apps“ in den Einstellungen.
+- **Blockierte Dateien:** Datei hineinziehen und das Programm sehen, das sie offen hat.
+- **Optionen:** Startseite, wie oft die Werte neu kommen, immer im Vordergrund, beim Verkleinern verstecken, vor dem Beenden fragen.
+
+**Was dem Systemmonitor zum Task-Manager von Windows noch fehlt (Wunsch vom 24.12.2026: erst alles, was der Task-Manager kann, dann unsere Zusätze, alles in unserem Design und vorher als Bild)**
+
+- **Dienste:** eigene Seite mit Name, Beschreibung, Status, PID und Gruppe, dazu starten, anhalten, neu starten und der Sprung zum Prozess und zurück. Die Dienstverwaltung dafür gibt es schon.
+- **Benutzer:** wer angemeldet ist und was er braucht, mit Trennen und Abmelden.
+- **Verbrauch je App** über 30 Tage: CPU-Zeit und Netzwerk.
+- **Details je Prozess:** CPU-Kerne festlegen (Affinität), worauf er wartet, Speicherabbild, Dateipfad öffnen, Eigenschaften, im Internet suchen, Sparsam-Modus, mehr Spalten (Sitzung, Handles, Seitenfehler, Arbeitssatz, Plattform 32/64 Bit, erhöht, Ein- und Ausgabe).
+- **Übersicht:** Grafikkarte, jeder Datenträger und jede Netzwerkkarte einzeln, Takt, Sockel, Cache, Virtualisierung, Aufteilung des Arbeitsspeichers, Antwortzeit der Datenträger.
+- **Autostart:** Hersteller, wie stark es den Start bremst, Dateipfad öffnen.
+- **Optionen:** immer im Vordergrund. Weitere Spalten bei „Apps“: Grafikkarte, Stromverbrauch, Hersteller.
+
+**Pro-Modus (ab Werk aus, ein Schalter)**
+
+| Bereich | Inhalt |
+|---|---|
+| Prozesse | Baum oder Liste mit wählbaren Spalten: PID, Status, Befehlszeile, Benutzer, Signatur, Isolation und mehr. Beenden einzeln oder mit Unterprozessen, anhalten und fortsetzen |
+| Prozess im Detail | offene Dateien, geladene DLLs, Threads und worauf sie warten, Speicherabbild, Priorität und CPU-Kerne bis zum Ende des Prozesses |
+| Netzwerk | Verbindungen je Prozess, welcher Prozess welchen Port belegt, Verweis zur passenden Regel der Firewall |
+| Benutzer | wer angemeldet ist und wie viel er braucht, sperren, wechseln, abmelden |
+| System | Dienste starten, anhalten und neu starten, geplante Aufgaben, Ereignisse |
+| Leistung pro App | dauerhaft festlegen, welche App zuerst drankommt, wenn viel los ist: Vorrang, Normal oder Sparsam. CPU-Kerne sind eingeklappt |
+| Bericht | Zustand des Systems für den Support. Vor dem Weitergeben ist zu sehen, was darin steht, persönliche Angaben lassen sich weglassen |
+
+**Aussehen:** wie die Einstellungen, hell und dunkel, viel Luft. Der Name steht nur in der Titelleiste, Erklärungen stehen unter der Überschrift. Farbe nur als kleiner Akzent und dort, wo etwas auffällt. `Strg+Umschalt+Esc` öffnet ihn, `Strg+K` sucht Apps, Bereiche und Befehle. Ein klickbarer Entwurf mit Beispieldaten ist in Abstimmung. Offen sind darin noch die dunklen Farben, das Symbol und der endgültige Name.
+
+**Technik**
+
+- Eigenes Fensterprogramm in Rust wie die Einstellungen, ohne Browser-Komponente. Nichts davon kommt in den Kernel außer den Abfragen selbst.
+- **Stand 24.12.2026 (Zweig `systemmonitor`, Aussehen freigegeben und auf `main`):** Das Programm liegt in `os/windows/monitor` und hat Übersicht mit kleiner Ansicht, Apps mit Einzelansicht, Verlauf, Autostart, Blockierte Dateien, Optionen und im Pro-Modus Prozesse und Netzwerk. `Strg+Umschalt+Esc` und das Menü der Taskleiste öffnen ihn. Der Kernel liefert dafür Prozesse, Threads, CPU-Zeit, Speicher, Ein- und Ausgabe, Verbindungen und die Fenster, die nicht mehr reagieren.
+- **„Über dieses System“** (24.12.2026, Entwurf 5) zeigt Prozessor, Mainboard, Grafik, Bildschirm, jeden Speicherriegel, jedes Laufwerk, Netzwerk, Ton und USB mit Modell, zum Kopieren oder als Textdatei, ohne Seriennummern. Die Angaben kommen aus den Tabellen der Firmware (SMBIOS über `GetSystemFirmwareTable`), vom Prozessor, vom Bildschirm und vom PCI-Bus. Die Auswertung (`einstellungen/src/hardware.rs`) ist auf einem echten PC geprüft. Namen von PCI-Geräten kommen aus der Liste des PCI ID Project (`daten/geraete.txt`). Offen: Modell und Größe bei SATA und NVMe (brauchen Treiber), Speicher der Grafikkarte (10.1).
+- **Autostart** führt NyuOS jetzt auch aus: Nach dem Anmelden startet `oeffnen.exe /anmeldung`, was in den Schlüsseln `Run` und `RunOnce` steht und nicht ausgeschaltet ist. Wer nur gesperrt hat, bekommt nichts doppelt. Programme, die Administratorrechte verlangen, starten nicht mit. `RunOnce` für alle Benutzer kommt mit den Installern in 6.6.
+- **Unter Volllast** geht er in unter einer Sekunde auf, auch wenn vier Programme ununterbrochen rechnen. Dafür gibt der Scheduler einem Programm, auf dessen Ereignis hin es weitergeht, für eine Zeitscheibe eine Stufe mehr, wie Windows. Das hilft jedem Fenster. Der Test „laufzeiten“ öffnet unter dieser Last jeden Bereich. Seit dem 25.12.2026 behält außerdem ein Programm, das verdrängt wird, den Rest seiner Zeitscheibe und kommt als Nächstes dran, wie bei Windows. Programme starten rund viermal so schnell, weil die Bibliotheken des Systems im Speicher bleiben, bis jemand den Platz braucht.
+- **Bewusst noch offen:** Grafik (kommt mit 10.1), Verbrauch über 30 Tage (braucht einen Dienst, 6.6), Sparsam-Modus, „immer im Vordergrund“ (kann der Schreibtisch noch nicht), wie stark ein Programm den Start bremst.
+- Die Abfragen folgen den Windows-Formaten, soweit es sie gibt. Dann laufen auch `sysinfo`, `bottom` und später System Informer damit.
+- **Rechte setzt der Kernel durch, nicht die Oberfläche.** Ohne Administratorrechte sieht und beendet man nur eigene Programme, für alles andere wird gefragt. Teile, ohne die das System nicht läuft, lassen sich nicht versehentlich beenden.
+- Er muss auch dann noch aufgehen, wenn ein Programm die CPU oder den Speicher auslastet. Dafür gibt es einen eigenen Test.
+
+**Stufen**
+
+1. Schritt 6.2: Übersicht, Apps, Verlauf, Autostart, Blockierte Dateien, Optionen, dazu Prozesse und Netzwerk. Dienste folgen mit Schritt 6.6
+2. Danach: Leistung pro App, Speicherabbild, geplante Aufgaben, Ereignisse und Bericht
+3. Mit den Schritten, die sie erst möglich machen: Benutzer ab 8.3, Isolation ab 9.1, Auslastung der Grafik ab 10.1
+
+## 12. Einstellungen
+
+Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Übernommen wird das Prinzip, keine Apple-Symbole, -Schriften oder -Grafiken.
+
+### Von Socix übernommen
+
+- Gruppierte Listen. Jede Zeile hat Symbol, Namen, kurze Erklärung und, wo sinnvoll, den aktuellen Wert.
+- Breites Fenster: Bereiche links, Inhalt rechts. Schmales Fenster: eine Liste, die Seite für Seite tiefer führt.
+- Erklärungen stehen direkt unter Schalter oder Gruppe und sagen, was an und aus bedeutet.
+- Änderungen gelten sofort, mit sichtbarer Rückmeldung.
+
+### Stand
+
+`Einstellungen` steht im Startmenü, das Menü beim Rechtsklick auf den Schreibtisch führt auch dorthin (`os/windows/einstellungen`). Es gibt nur Bereiche, die etwas tun: Darstellung, Taskleiste, Sperrbild, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Standardprogramme, Datenschutz & Sicherheit, Über dieses System.
+
+- **Hintergrundbild:** vier gezeichnete, mitgelieferte aus `C:\Windows\Bilder` und eigene Dateien, PNG oder JPEG. Der JPEG-Leser (`grafik/src/jpeg.rs`) kennt gewöhnliche und stufenweise Bilder und die Drehung aus der Kamera. CMYK lehnt er ab. Mit Pillow verglichen stimmt er bis auf höchstens 2 von 255 je Farbe. Für Vorschaubilder entpackt er auf Wunsch gleich verkleinert (`read_at_least`), das ist drei- bis viermal so schnell.
+- Der Kernel liest nie Bilddateien. Das Programm rechnet das Bild in Bildschirmgröße, `NyuSetWallpaper` nimmt nur fertige Punkte, und nur vom Programm im Vordergrund.
+- Die Wahl steht in der Registry (`Software\NyuOS\Darstellung`) und wird beim Hochfahren wieder geholt.
+- **Suche** (Strg+F) über alle Bereiche, auch nach anderen Wörtern. Im schmalen Fenster steht erst die Liste da, dann ein Bereich mit einem Knopf zurück.
+- **`ms-settings:`** öffnet einen Bereich, auch im schon offenen Fenster. Eine Adresse wählt nur aus, was zu sehen ist, und ändert nie etwas. Die Eingabezeile versteht Adressen auch.
+
+### Aufbau
+
+| Gruppe | Bereich | Inhalt |
+|---|---|---|
+| Oben | Suche, Konto | Profil, Passwort, Anmeldung, weitere Benutzer |
+| Verbindungen | Netzwerk | WLAN, LAN, VPN, Proxy |
+| | Bluetooth & Geräte | Bluetooth (Entwurf `bluetooth.png`), Maus, Grafiktablett, Controller, Drucker und Scanner (Entwurf `drucker.png`) |
+| Bild & Ton | Darstellung | Hell/Dunkel, Akzentfarbe, Hintergrund, Taskleiste, Startmenü |
+| | Bildschirme | Anordnung, Auflösung, Skalierung, Bildrate, HDR, Farben, Nachtmodus |
+| | Ton | Ausgabe, Mikrofon, Lautstärke pro App, Latenz |
+| | Mitteilungen | pro App, Nicht stören |
+| Apps & Schutz | Apps | installierte Apps, Standard-Apps, Autostart, Kompatibilität pro App |
+| | Datenschutz & Sicherheit | Kamera, Mikrofon, Standort, Firewall, Virenschutz, Verschlüsselung |
+| System | Updates | System, Treiber und Programme, Verlauf, Zurücksetzen auf vorherige Version |
+| | Speicher | Laufwerke, Belegung, Aufräumen |
+| | Sicherung | Ziele, Zeitplan, Zurückholen, andere Backup-Programme (Entwurf `sicherung.png`) |
+| | Energie | Ruhezustand, Leistungsmodus, Akku |
+| | Sprache & Zeit | Sprache, Region, Uhrzeit |
+| | Tastatur | Layout je Tastatur, Erkennen, Tastenkürzel |
+| | Bedienungshilfen | Sehen, Hören, Bedienen |
+| | Über dieses System | Hardware, Version, Lizenzen |
+
+### Wünsche vom 24.12.2026 (noch nicht gebaut, zu allem Sichtbaren erst ein Bild)
+
+- **Profilbild je Konto (Bild freigegeben am 24.12.2026):** in den Einstellungen unter „Konto“ wählbar, zu sehen beim Anmelden, im Startmenü und an der Karte für Rechte. **Gebaut am 25.12.2026:** eigenes Bild mit Ausschnitt, Vorlage oder Buchstabe, zu sehen beim Anmelden, im Startmenü und auf der Rechtekarte.
+- **Einfärben überarbeiten:** Es sieht noch nicht sauber genug aus. Erst vergrößert ansehen, woran es liegt, dann Vorschläge als Bild.
+- **Startseite im Dateimanager (Wunsch vom 26.12.2026, Entwurf `dateien-start.png`, freigegeben am 26.12.2026):** nicht nur „Dieser PC“, sondern eine Seite für alle Orte, wie „Start“ bei Windows 11, nur mit mehr drauf. Sie ersetzt die geplante Übersicht der Laufwerke.
+  - **Inhalt:** Laufwerke mit freiem Platz, USB und eingehängte Abbilder mit Auswerfen, Netzwerk (NAS), zuletzt benutzte Dateien und Favoriten. Was es nicht gibt, steht nicht da. Kein Schnellzugriff: Die eigenen Ordner sind schon links angeheftet (Mini, 26.12.2026).
+  - **Weg dorthin:** Win+E, neuer Tab, „Start“ in der Seitenleiste, Pfeil nach oben von jedem Laufwerk.
+  - **Nie warten:** Ein NAS, das nicht antwortet, hält weder das Fenster noch die anderen Karten auf. Es wird grau und sagt, was los ist.
+  - **Warnung bei wenig Platz (Wunsch vom 26.12.2026, Entwurf `speicher-voll.png`, freigegeben am 26.12.2026):** „Wird knapp“ unter 10 % frei, höchstens aber unter 50 GB, sonst warnt eine große Platte viel zu früh. „Fast voll“ unter 2 %, höchstens unter 10 GB. Je Stufe eine Mitteilung, danach erst wieder, wenn zwischendurch genug Platz war. Sie kommt in die Pille, mit „Aufräumen“ und „Nicht mehr melden“, ohne Pille als Karte. Abschaltbar in der Mitteilung selbst für dieses Laufwerk und in den Einstellungen unter „Speicher“ je Laufwerk oder ganz. Netzlaufwerke melden ab Werk nichts. Admin Center und Einstellungen benutzen dieselben Grenzen.
+  - **Aufräumen (Wunsch vom 26.12.2026, Entwurf `aufraeumen.png`, freigegeben am 26.12.2026):** Der Knopf „Aufräumen“ öffnet „Speicherplatz“ mit einer zweiten Ansicht, die gleich zeigt, was weg kann: temporäre Dateien, die seit 7 Tagen unverändert und nicht geöffnet sind, und was seit 30 Tagen im Papierkorb liegt. Beides ist angekreuzt. Nicht angekreuzt sind der Zwischenspeicher der Browser und alte Installationsdateien in „Downloads“. Jede Gruppe lässt sich aufklappen, gelöscht wird endgültig. Auf Wunsch von selbst: aus (ab Werk), bei wenig Platz oder jede Woche, danach mit Mitteilung. Von selbst nie: eigene Dateien, Installationsdateien, Geöffnetes, Dateien anderer Benutzer. Verknüpfungen wird nie gefolgt, und jede Datei wird direkt vor dem Löschen noch einmal geprüft
+  - **Mello:** Tab im Suchfeld öffnet sie rechts. Die Treffer stehen links als normale Dateien, im Gespräch grenzt man weiter ein. Sie sucht nur an freigegebenen Orten und ändert nichts. Die Seite geht vollständig ohne sie.
+  - **Symbole für Laufwerke (Wunsch vom 26.12.2026, Entwurf `laufwerk-symbole.png`, freigegeben am 26.12.2026):** Oben links am Laufwerk steht, wofür es da ist, an der Stelle, an der C: das Logo hat, und links in der Seitenleiste statt des Laufwerks. Zur Wahl: Spiele, Dokumente, Bilder, Videos, Musik, Downloads, Programme, Sicherung, Arbeit, Code, Privat, keins. Gewählt wird per Rechtsklick über „Symbol …“. NyuOS schlägt eins vor, nur nach Ordnernamen auf der obersten Ebene, etwa Spiele bei „SteamLibrary“ oder Bilder bei „DCIM“. Gemerkt je Benutzer und Datenträger, nicht je Buchstabe. Bau nach dem Umzug des Repos.
+  - **Gebaut am 26.12.2026:** Laufwerke mit freiem Platz, „Zuletzt benutzt“ (dieselbe Liste wie im Startmenü), Favoriten, die beim Umbenennen und Verschieben mitgehen, farbige Zeichen für bekannte Ordner in der Seitenleiste, Alt+Pos1. Von der Startseite aus wird beim Ziehen kopiert, verschoben nur mit Umschalt, und nichts gelöscht. Offen: Das Suchfeld sucht hier erst auf der Seite selbst, noch nicht an allen Orten. „Verwalten“ im Menü kommt, sobald das Admin Center eine Seite für Datenträger hat. Ebenfalls gebaut sind die Warnung und das Aufräumen, auch von selbst. Damit beim Einstellen nichts verschwindet, was noch bleiben sollte, beginnt es frühestens 10 Minuten nach der letzten Änderung. Bei wenig Platz läuft es höchstens einmal am Tag. Nach dem Aufräumen ist nichts mehr angekreuzt.
+  - **Reihenfolge:** 1. Seite mit Laufwerken, zuletzt Benutztem und Favoriten, gebaut. 2. Netzwerk mit den Netzlaufwerken (nächster Punkt), SMB zuerst. 3. Mello mit M1. USB-Sticks erscheinen mit dem USB-Speicher aus 8.2, Abbilder mit „Datenträger und Abbilder“.
+- **Netzlaufwerke im Dateimanager,** ohne Zusatzprogramm: SMB, NFS, SFTP und die Freigaben von Apple (AFP; neuere Macs geben über SMB frei). Sie kommen nach der Übersicht der Laufwerke.
+  - Einbinden nur für jetzt oder dauerhaft.
+  - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
+- **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
+- **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt.
+  - **Mehrere Leute gleichzeitig,** auch auf einem normalen PC, anders als bei Windows 11. Das lässt sich in den Einstellungen ein- und ausschalten.
+  - Vor dem Bauen klären: was passiert, wenn derselbe Benutzer am Gerät und von fern angemeldet ist, und wer sich von fern anmelden darf. Die Seite in den Einstellungen kommt vorher als Bild.
+- **Mehrere Datenträger (gebaut am 25.12.2026):** bis zu 8 Datenträger mit GPT oder MBR, jede FAT32-Partition bekommt ab `D:` einen eigenen Buchstaben. `C:` liegt immer auf dem ersten Datenträger. Dateien, Konsole, Einstellungen und „Über dieses System“ zeigen alle, jedes Laufwerk hat seinen eigenen Papierkorb und eigene Rechte. Verschieben auf ein anderes Laufwerk kopiert und löscht das Original erst, wenn die Kopie ganz geschrieben ist.
+  - Ausprobieren in der VM: `python run.py --laufwerk`.
+  - Offen: andere Dateisysteme als FAT32, Buchstaben ändern, Einstecken und Abziehen im Betrieb. Was `MoveFileEx` mit Ordnern über Laufwerke hinweg meldet, ist noch nicht gegen echtes Windows gemessen.
+- **Standardorte (Frage vom 25.12.2026):** Dokumente, Bilder, Downloads und neue Programme lassen sich wie bei Windows auf ein anderes Laufwerk legen. Entwurf `standardorte.png`, freigegeben und gebaut am 26.12.2026. Beim Umzug wird erst kopiert und verglichen, dann umgestellt und zuletzt am alten Ort gelöscht, Abbrechen lässt alles, wie es war. Fehlt ein Laufwerk beim Anmelden, steht der Ort rot in der Liste, und nichts wird heimlich woanders abgelegt. `CommonProgramFiles` bleibt auf C:.
+- **Dunkles Aussehen,** in den Einstellungen wählbar, auch ganz abschaltbar:
+  - Hell, gedämpft (Programme bleiben hell, aber nichts blendet) und dunkel.
+  - Nach Uhrzeit mit fließendem Übergang: mittags weiß, ab etwa 16 Uhr dunkler, gegen 22 Uhr ganz dunkel. Offene Programme wechseln die Farben mit.
+- **Ziehen im Dateimanager (gebaut am 24.12.2026):** Die gezogenen Dateien hängen sichtbar gestapelt am Zeiger (`NyuSetCarried`). Offen: das Ziel hervorheben, wenn aus einem anderen Programm gezogen wird.
+- **Papierkorb auf dem Schreibtisch (gebaut am 24.12.2026):** oben links. Leer und voll sehen verschieden aus, Doppelklick öffnet ihn, Dateien lassen sich darauf ziehen, Rechtsklick leert ihn.
+- **Symbole auf dem Schreibtisch (gebaut am 24.12.2026):** Der Schreibtisch zeigt den Ordner „Desktop“ des Benutzers. Dateien, Ordner und Verknüpfungen lassen sich dort anordnen, umbenennen, kopieren, verschieben und löschen. „Dateien“ zeichnet sie in einem Fenster hinter allen anderen, das nur der vom Kernel gestartete Prozess bekommt (`NyuBackdrop`). Die Plätze stehen je Benutzer in der Registry unter `Software\NyuOS\Dateien\Schreibtisch`. Offen: Schreibtischmenü mit Raster und Sortieren (erst Bild), „Verknüpfung erstellen“ im Menü.
+- **Mehrere CPU-Kerne im Kernel (gebaut am 24.12.2026, `kernel/src/cores.rs`, `memory/tlb.rs`, `scheduler.rs`):** Alle Kerne laufen, bis zu 64. Jeder hat eigene Daten, eigenen Zeitgeber und eigenen Leerlauf, die Warteschlangen sind gemeinsam. Wichtigere Threads verdrängen unwichtigere auf jedem Kern. Speicher wird erst neu vergeben, wenn ihn kein Kern mehr kennt. Programme sehen die echte Zahl der Kerne und können sich auf einzelne beschränken (`SetProcessAffinityMask`, `SetThreadAffinityMask`, `start /affinity`). Wo ein zweiter Thread desselben Kerns auf der CPU den ersten belauschen könnte (MDS, TAA, L1TF), bleibt er aus. Getestet mit vier Kernen (Tests mit „-kerne“) und auf der echten CPU mit WHPX. Offen: echte PCs, schnelle und sparsame Kerne unterscheiden, mehr als 64 Kerne, `NtGetContextThread` muss auf den anderen Kern warten.
+- **CPU je Kern im Systemmonitor (gebaut am 24.12.2026):** umschaltbar zwischen „Gesamt“ und „Je Kern“, die Wahl bleibt gespeichert. Ab neun Kernen gibt es die Unteransicht „Alle Kerne“.
+- **Speicher, der beschreibbar und ausführbar sein soll (für 9.2, freigegeben und gebaut):** Das Setup von Firefox ist mit UPX gepackt und verlangt ihn, Chrome beim Beschleuniger für JavaScript auch. Umsetzung ohne die Regel aufzuheben: Jede Seite ist immer nur eins von beidem, der Kernel schaltet beim Schreiben und beim Ausführen um. Nur für Speicher, den das Programm ausdrücklich so anfordert, und nie bei der Schutzregel „kein neuer Code“.
+- **Kalender an der Uhr (gebaut am 24.12.2026):** Monats- und Jahresansicht, „Heute“, Mausrad und Tasten. Kalenderwochen, Wochenbeginn und Tage der Nachbarmonate sind einstellbar.
+- **Online-Konten in den Einstellungen:** Google, Microsoft, CalDAV, IMAP und JMAP einmal hinterlegen, Kalender und Mail nutzen sie gemeinsam. Braucht zuerst TLS (6.7) und einen geschützten Platz für Kennwörter. Google und Microsoft gehen erst, wenn Mini NyuOS dort als App angemeldet hat. Plan und Bild für alle Apps: Abschnitt 12, „Online-Konten“.
+- **Kontakte:** eigene App mit gemeinsamem Adressbuch für Mail und „Nachrichten“, siehe „Kontakte: ein Adressbuch für alle Konten“ weiter unten. Das Mailprogramm steht im nächsten Punkt.
+- **Eigenes Mailprogramm (entschieden am 24.12.2026):** Kern von UwUMail, darüber eine eigene, schlichte Oberfläche. Ab Werk dabei, außer man wählt bei der Einrichtung ausdrücklich ein anderes, zum Beispiel Thunderbird oder das volle UwUMail. Das volle UwUMail braucht WebView2 und geht erst mit 9.3, der Kern nicht. Entwurf und Plan: „Mail und Kalender“ weiter unten in diesem Abschnitt.
+- **Sperren und Abmelden im Startmenü (gebaut):** Unten stehen Konto, Sperren, Abmelden, Neustart und Ausschalten. Abmelden fragt bei offenen Programmen wie Ausschalten. Offen: `WM_QUERYENDSESSION` beim Abmelden und Ausschalten.
+- **`ssh` und `scp` (gebaut am 24.12.2026, `os/krypto`, `os/ssh`, `os/windows/ssh`):** mit eigener Kryptografie und eigenem Protokoll: Schlüssel, Kennwort und Fragen, `known_hosts`, Pseudo-Terminal, Kopieren über SFTP. Die Konsole kann dafür einzelne Tasten, verdecktes Lesen und Steuerfolgen, nur für Programme, die sie einschalten. Offen: `~/.ssh/config`, Weiterleitungen, Agent, Post-Quanten-Austausch, `_kbhit`, veränderbare Konsolengröße, automatischer VM-Test, Verbindungsversuche schneller aufgeben. SFTP im Dateimanager kommt danach.
+- **Startmenü und Kalender gehen mit Bewegung auf und zu (gebaut):** ab Werk „Nacheinander“, wählbar „Aufklappen“, „Hochgleiten“, „Kreis“ und „Aus“, je Benutzer. Offen: eine systemweite Einstellung für weniger Bewegung.
+- **Regel für alles, auch für die UwUSuite: Viele Einträge kommen in eine Unteransicht.** Die Seite zeigt nur die wichtigsten oder neuesten, dahinter führt „Alle anzeigen“ mit der Anzahl zu allen. Was am wichtigsten ist, entscheidet sich je nach Inhalt. Bestehende Seiten daraufhin durchsehen: Firewall-Regeln, Dateiarten, Hintergründe, Startmenü, Speicher.
+- **Tastenkürzel in Feldern und Konsole (gebaut am 24.12.2026):** Die Felder beim Anmelden, auf der Karte für Administratorrechte und in der Suche im Startmenü sind dasselbe Feld (`desktop/field.rs`) mit Strg+A, C, X, V, Z, Pfeilen mit Strg und Umschalt, Pos1, Ende, Entf und Maus. Aus Kennwörtern lässt sich nichts kopieren, das Sperrbild hat eine eigene Zwischenablage. Die Zeile der Konsole lässt sich an jeder Stelle bearbeiten. Markieren und Kopieren in der Konsole ist seit dem 27.12.2026 gebaut (`desktop/mark.rs`): Ziehen, Doppelklick auf ein Wort, Strg+C oder ⌘C. Offen: Überschreibmodus, F7. Über den Feldern ist die Maus ein Textzeiger.
+- **Ordner „Wallpaper“ je Benutzer (gebaut am 24.12.2026):** Bilder darin erscheinen von selbst unter „Hintergrund“. Die Seite zeigt höchstens zwei Reihen, alle Bilder stehen in „Alle Hintergründe“ mit Suche, Hinzufügen, Hineinziehen und Umbenennen. Das Sperrbild hat dieselbe Auswahl. Offen: Sehr große Bilder (40 Megapixel) halten die Seite etwa zwei Sekunden an.
+- **Bewegung zwischen Uhr und Anmelden (gebaut am 24.12.2026, Fassung C):** Uhr, Ring und Schleier bewegen sich mit Schwung, Umkehren geht mittendrin, auch auf mehreren Bildschirmen. Ein falsches Kennwort lässt das Feld wackeln.
+- **Zeit der Tests:** Bis zum Ende des Selbsttests gelten 60 s, viele Tests liegen nahe daran. Mit Glas und den neuen Programmen rissen am 25.12.2026 mehrere die Grenze. Geändert wurde nicht die Grenze: Startmenü und Kalender entstehen beim Öffnen nur noch einmal statt zweimal, und Dateimanager und Speicherplatz laufen als eigener Test `dateien`.
+- **Höhe der Taskleiste einstellen (gebaut am 25.12.2026):** Klein, Normal und Groß, dazu ein Regler für alles dazwischen, für Leiste und Dock. Symbole und Schrift wachsen mit. In der kleinen Leiste stehen Uhrzeit und Datum nebeneinander. Von 40 bis 68 Punkte, je Benutzer gemerkt. Tests: `leiste`, `fenster`, `oberflaeche`.
+- **Pille für alles, was gerade zählt (Wunsch vom 25.12.2026):** wie die Dynamic Island, nur für den Schreibtisch. Nachrichten, laufende Musik, Downloads und Timer erscheinen kurz groß, danach klein, solange sie laufen. Man kann direkt darin handeln: Musik steuern, Download abbrechen, Programm öffnen. Höchstens zwei zugleich, ganz abschaltbar, mit „Weniger Bewegung“ ohne Bewegung. Entwurf `pille.png`, freigegeben am 26.12.2026: oben in der Mitte. Kommt nach den Mitteilungen, zuerst mit unseren eigenen Meldungen. **Gebaut am 26.12.2026:** eigene Meldungen und `Shell_NotifyIcon`, erst groß, dann klein, höchstens zwei, abschaltbar. Fragen des Systems bleiben Karten. Knöpfe hat darin bisher nur das System, für „fast voll“ und „aufgeräumt“. Test: `normal`, alle Lagen in `leiste-2`. Offen: Toasts (WinRT), Musik, Downloads, Timer, Einstellung fürs Sperrbild. Teile:
+  - Benachrichtigungen: `Shell_NotifyIcon` mit Hinweistext zuerst, danach die Toasts von Windows (`ToastNotificationManager`, WinRT), die auch Browser und Electron nehmen. Verpasste liegen gesammelt unter der Uhr.
+  - Musik und Video: Programme melden Titel, Bild und Tasten über die Mediensteuerung von Windows (`SystemMediaTransportControls`, WinRT), so auch Spotify und Browser. Braucht erst Ton (6.9). Medientasten der Tastatur gehen denselben Weg.
+  - Was auf dem Sperrbild davon zu sehen ist, ist eine eigene Einstellung. Ab Werk nur der Name des Programms, nicht der Inhalt.
+- **Editor für Sperrbildschirm und Anmelden (Wunsch vom 25.12.2026, freigegeben am 26.12.2026):** füllt den ganzen Bildschirm. In der Mitte steht das Sperrbild etwas kleiner als in echt, auf dem Rand liegen Bausteine zum Hineinziehen: Uhr, Datum, Ring, Sekunden, später Widgets (6.14). Rechts stehen die Einstellungen des ausgewählten Bausteins und Vorlagen, unten die Hintergründe. Oben schaltet man zum Anmelden um. Konto und Kennwortfeld lassen sich nicht entfernen, und der Editor nimmt nie ein Kennwort an. Ersetzt die Regler in den Einstellungen. **Gebaut am 26.12.2026:** Schreibtisch, Sperrbild und Anmelden, Raster in drei Stufen mit Einrasten, Rückgängig, acht Teilcheneffekte (höchstens drei je Bildschirm) und acht Pinsel mit einzelnen Schichten. Offen: Wellen, Wind als Pinsel, Musik, Video, „Vor dem Bild“, Größe von Profilbild und Kennwortfeld, Widgets, die Symbole im Abbild des Schreibtischs. Vor dem ersten Anmelden nach dem Start gilt das Aussehen ab Werk. Ungeprüft: 125 bis 200 %, mehrere Bildschirme, echte Hardware, Stromverbrauch.
+- **Mitteilungen (Wunsch vom 25.12.2026):** eine Liste mit allem, was man verpasst hat. Sie geht mit dem Kalender auf, bei Klick auf die Uhr oder Starttaste+N, neben der Uhr steht die Zahl der neuen. Mehrere von einem Programm liegen als Stapel. Knöpfe wie „Antworten“ oder „Öffnen“ wirken direkt aus der Liste, jedes Programm lässt sich stummstellen. „Nicht stören“ sammelt weiter, zeigt aber nichts mehr von selbst. Fragen des Systems kommen immer durch. Die Liste überlebt den Neustart und gehört dem Benutzer, auf dem Sperrbild steht ab Werk kein Inhalt. Entwurf `meldungen.png`, freigegeben am 25.12.2026. Zuerst mit unseren eigenen Meldungen und `Shell_NotifyIcon`, danach mit den Toasts von Windows. **Gebaut am 26.12.2026:** Liste über dem Kalender mit Stapeln, Menü, Stummschalten, „Nicht stören“ und der Zahl neben der Uhr, dazu `Shell_NotifyIcon` und eine Seite in den Einstellungen. Offen: Knöpfe in den Meldungen, Infobereich mit Symbolen der Programme (`NIM_ADD` meldet ehrlich 0, geplant in Abschnitt 12, „Infobereich neben der Uhr“), Toasts, Abstürze von Programmen aus der Konsole.
+- **Kontrollzentrum (Wunsch vom 25.12.2026):** Klick auf die Zeichen neben der Uhr oder Starttaste+A. WLAN, Bluetooth, Ton, Energie, Helligkeit, Lautstärke, Flugmodus, Nicht stören, Dunkel, Nachtlicht, VPN, Aufnahme, Übertragen, Bedienungshilfen, dazu Sperren, Einstellungen und Ausschalten. Der Kreis schaltet, der Pfeil öffnet die Auswahl in derselben Fläche. Reihenfolge und Auswahl sind änderbar. Was der PC nicht hat oder NyuOS noch nicht kann, erscheint nicht, es gibt also keine Schalter ohne Wirkung. Entwurf `kontrollzentrum.png`, freigegeben am 26.12.2026. Zuerst mit dem, was es schon gibt; WLAN und Bluetooth kommen mit 6.12, Ton mit 6.9. **Gebaut am 26.12.2026:** Zeichen neben der Uhr oder Starttaste+A, mit Netzwerk, Energie, „Nicht stören“, „Weniger Bewegung“, Pille, Hilfen, Sperren, Einstellungen, Ausschalten. Test: `normal`, alle Lagen in `leiste-2`. Offen: Auswahl und Reihenfolge ändern (Entwurf fehlt), Bluetooth mit 6.12a (Entwurf `bluetooth.png`), WLAN mit 6.12b, Ton mit 6.9, Helligkeit, Akku.
+- **Taskleiste als Dock (gebaut):** wahlweise als Dock und wahlweise aus Glas, je Benutzer, ab Werk beides aus. Test: `leiste`. Offen: Anheften im Dock und zuletzt benutzte Programme über den Neustart hinweg.
+- **Geschützte Systemdateien** wie `C:\Windows\Konten.txt` zeigt der Dateimanager von sich aus nicht mehr, in den Ansichtsoptionen lässt sich das umstellen. Lesen darf sie trotzdem nur der Kernel.
+- **Glas wie bei Apple (gebaut am 25.12.2026):** Taskleiste, Dock, Startmenü, Kalender und ihre Menüs brechen, was dahinter liegt, mit Farbsaum und Lichtkante. Fenster scheinen durch, die Tönung hält Schrift lesbar, unter dem Sperrbild gibt es kein Glas. Der Fenster-Zufallstest prüft in jeder vierten Runde Glas über bewegten Fenstern. Offen: Glas auf echter Hardware, auf mehreren Bildschirmen und mit der Leiste an den anderen Rändern ansehen.
+- **Tabs und Dateimanager (gebaut am 25.12.2026):** Dateien und Konsole haben Tabs in der Titelleiste, die Konsole lässt sich vergrößern und bricht Zeilen neu um. Dateien kann das Kontextmenü des Explorers, ZIP packen und entpacken (Lesen in einem Prozess ohne Rechte), Ordnerbaum, Spalten, Gruppen, Ansicht je Ordner und Eigenschaften mit Rechten. Offen: Zurückrollen in der Konsole, Menüerweiterungen über COM, Spaltenbreite ziehen, Menü und Eigenschaften mit echtem Windows vergleichen, Suche nach Datum und Inhalt, Formatieren, Netzlaufwerke. In Ordnern mit vielen Dateien dauert das Anlegen einer Datei etwa 4 ms, das geht schneller.
+- **Animation beim Entsperren (Wunsch vom 26.12.2026, freigegeben und gebaut am 26.12.2026, Entwurf `entsperren.html`):** Vorher schnitt `unlock` hart vom Sperrbild zum Schreibtisch um. „Willkommen“ kommt nur noch, wenn sich ein anderer Benutzer anmeldet, das Feld bleibt beim Prüfen stehen, und das Sperrbild behält beim Wechsel sein Aussehen.
+  - **Zur Wahl:** Durch den Ring (ab Werk), Zum Startknopf, Hochgleiten, Überblenden, Nacheinander und Keine, dazu das Tempo Gemütlich, Normal oder Flott (`BAR_UNLOCK`, `BAR_PACE`). Beim Sperren läuft dieselbe Bewegung zurück. Ohne Ring auf dem Sperrbild oder ohne Startknopf auf diesem Bildschirm wird übergeblendet. Einstellen unter „Aussehen“, „Startmenü und Bewegung“ mit bewegter Vorschau. „Weniger Bewegung“ schaltet auch das ab.
+  - **Ring:** Das Glas steht, die Farbe läuft wie beim Logo im Startknopf um den ganzen Ring, ohne Sprung im Tempo vom Prüfen in den Übergang. „Durch den Ring“ öffnet sich als ganz bunter Ring, „Zum Startknopf“ kommt genau in der Lage des Logos an. Bei falschem Kennwort läuft die Farbe an ihren Platz zurück.
+  - **Technik:** Verlauf in `grafik::passage`, Zeichnen in `desktop/passage.rs`. Fenster und Leiste liegen als zwei Bilder mit Deckkraft bereit (`grafik::layer`), jedes Bild entsteht daraus ganz neu. Klicks und Tasten gehören ab dem ersten Bild dem, der danach da ist. Reicht der Speicher nicht, ist alles sofort da. Beim Aufwecken und wenn der Bildschirm aus war, ist das Sperrbild ohne Bewegung da, sonst wären kurz Fenster zu sehen.
+  - **Geprüft:** jede Art hin und zurück, Umkehren mittendrin, Änderungen unterwegs, drei Bildschirme, nichts bleibt stehen („Test Entsperren“).
+- **Vorschau bei Einstellungen:** „Animation beim Öffnen“ nennt nur Namen, man sieht nicht, was man einstellt. Jede solche Auswahl bekommt eine kleine, bei Bewegungen bewegte Vorschau. Dafür alle Seiten durchsehen.
+- **Seite „Speicher“ als Baum (gebaut am 25.12.2026):** mit Suche, Tastatur wie im TreeView, Zählen im Hintergrund mit Abbrechen, „Kein Zugriff“ und Verknüpfungen, höchstens 500.000 gemerkte Einträge. Balken im ganzen System haben eine gemeinsame Form mit zwei runden Enden (`grafik::spans`, `Path::pill`, `NyuFillPill`), neue nehmen `gui::bar`. Offen: Baum mit mehreren Laufwerken, fast vollem Laufwerk und echten Verknüpfungen in der VM prüfen.
+- **Seite „Aussehen“ (gebaut am 25.12.2026):** Darstellung, Taskleiste und Sperrbild sind eine Seite mit fünf Unterseiten. Auswahlen für Aussehen und Bewegung zeigen eine Vorschau, die nur unter dem Zeiger oder mit Tastaturfokus läuft. Neu sind das Material „Fest“ und „Weniger Bewegung“. Offen: Hell/Gedämpft/Dunkel mit „Nach Uhrzeit wechseln“ und eine Oberfläche für die Auflösung.
+- **Systemmonitor, „Benutzer“ und „Dienste“ (gebaut am 25.12.2026):** Benutzer zeigt je Konto CPU, Arbeitsspeicher, Datenträger und Netzwerk mit den Programmen dazu, Administratoren können andere abmelden. Dienste lassen sich ansehen, suchen, starten, anhalten, neu starten und einstellen. Ändern geht nur mit Administratorrechten, das entscheidet die Dienstverwaltung. Offen: Zeitpunkt der Sperre im Kernel merken, Knopf „Als Administrator öffnen“ (braucht ein Okay). Im Test `laufzeiten` endete der Systemmonitor einmal nach dem Schließen nicht (1 von 10 Läufen), Ursache unbekannt.
+- **„Speicherplatz“ (gebaut am 25.12.2026):** ein eigenes Programm, erreichbar über „Alle Ordner“ und die Zeilen unter Einstellungen > Speicher. Links stehen die Ordner nach Größe, rechts Kacheln, Dateiarten oder größte Dateien. Ein Klick markiert auf beiden Seiten, ein Doppelklick geht hinein, Rücktaste, Alt+Links oder der Pfeil gehen zurück. Gezählt wird im Hintergrund mit den Rechten des Benutzers, mit 100.000 Dateien geprüft. Löschen fragt nach und ist endgültig, System, Programme und feste Ordner sind gesperrt. Offen: eingefärbte Ansicht, mehrere Laufwerke und ein fast volles Laufwerk ansehen.
+- **Bilder im Fenster „Öffnen“ sehen (Wunsch vom 25.12.2026):** Wer ein Bild auswählt, etwa für Profil oder Hintergrund, sieht heute nur Dateinamen. Das Fenster bekommt Kacheln mit Vorschaubildern und eine große Vorschau, für alle Programme. Gelesen werden fremde Bilder wie überall in einem Prozess ohne Rechte. Zuerst ein Bild.
+- **Balken überall gleich rund:** Beim Speicher ist der gefüllte Teil abgerundet, das Ende des Rests nicht. Alle Balken im System durchsehen.
+- **Datum und Uhrzeit (gebaut am 25.12.2026):** Zeitzone, Uhr und Darstellung haben eigene Seiten, der Kalender steht vorn. Offen: Feiertage, Termine unter der Uhr, Kalender aus Konten.
+- **Standardprogramme (gebaut am 25.12.2026):** eine Zeile je Aufgabe, dahinter die Wahl. Installierte Browser werden erkannt und lassen sich als Standard setzen. Ein fehlender soll beim Wählen von der offiziellen Seite des Herstellers geladen und installiert werden, geprüft über TLS und die Unterschrift. **Gebaut:** Firefox, Chrome, Brave, Opera und Vivaldi. Firefox ist in der VM vom Klick bis „Installiert“ geprüft, die anderen noch nicht. Edge geht nicht, sein Installationsprogramm bestätigt nur Microsoft selbst.
+- **Bedienungshilfen (Seite gebaut am 25.12.2026):** Größe und weniger Bewegung gehen. Offen: mehr Kontrast, Lupe, größerer Zeiger, Tasten nacheinander, versehentliches Tippen, Zeiger per Ziffernblock, Vorlesen, Aufblinken bei Tönen, Zugang auf dem Anmeldebild.
+- **Konsole, Schrift und Farben (gebaut am 25.12.2026):** vier Farbschemata, eigene Farben, Größe (auch mit Strg und Mausrad) und Eingabemarke, sofort wirksam. Offen: weitere Schriften mit gleich breiten Zeichen.
+- **Verlauf im Systemmonitor für alles (Bild freigegeben am 24.12.2026):** Bisher zeigt er nur die CPU insgesamt. Dazu kommen jeder Kern einzeln, Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk. **Gebaut am 25.12.2026:** CPU (auch je Kern), Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk der letzten 15 Minuten auf einer Zeitachse. Die Grafikkarte erscheint nur mit eigenem Treiber.
+- **Benutzer und Dienste im Systemmonitor (Bild freigegeben am 24.12.2026):** Welcher Benutzer braucht gerade wie viel CPU, Arbeitsspeicher, Datenträger und Netzwerk? Aufgeklappt stehen darunter seine Programme.
+- **Startmenü mit Kategorien (gebaut am 25.12.2026):** Oben Angeheftetes und zuletzt Benutztes, der Rest nach Kategorien eine Ebene tiefer oder von A bis Z. Die Suche findet auch eigene Dateien. Anheften, Einsortieren und „Neu“ merkt es sich je Benutzer in der Registry. Offen: Programme aus „Dateien“ und der Konsole zählen nicht als zuletzt benutzt und Uninstall-Einträge wertet es nicht aus.
+  - **Hilfsprogramme (Wunsch vom 26.12.2026, gebaut):** Absturzmelder, Updater, Dienste und Ähnliches stehen nicht mehr in den Listen. Hat ein Programm Verknüpfungen im Startmenü angelegt, zählt aus seinem Ordner nur, worauf sie zeigen. Dienste fallen immer weg. Ohne Verknüpfung entscheidet der Dateiname, aber nur neben einem anderen Programm. Was allein oder lose in `C:\Programme` liegt, bleibt sichtbar. Ausgeblendetes findet die Suche noch, wenn sonst nichts passt, und „Dateien“ zeigt es wie immer (`kernel/src/shell/files.rs`).
+- **Websuche im Startmenü (Wunsch vom 25.12.2026):** Die ersten Ergebnisse aus dem Web erscheinen beim Tippen von selbst unter den Treffern vom PC, wie in der Windows-Suche. Ein Klick öffnet sie im Standardbrowser. Findet sich auf dem PC nichts, ist das erste Ergebnis gleich ausgewählt.
+  - Die Suchmaschine wählt man in den Einstellungen, denn die aus dem Browser lässt sich von außen nicht zuverlässig lesen. Die Websuche lässt sich abschalten, denn das Getippte geht an die Suchmaschine. Aussehen freigegeben am 26.12.2026.
+  - **Gebaut am 26.12.2026, noch ohne Ergebnisse aus dem Netz:** Beim Tippen wird das Startmenü breiter und zeigt rechts eine Vorschau für Bilder, Texte, Ordner, Programme und Einstellungen. Fremde Dateien liest ein abgeschotteter Prozess ohne Rechte, höchstens 64 MiB und 5 Sekunden. „Im Web suchen“ öffnet den Standardbrowser mit der gewählten Suchmaschine und ist nie vorausgewählt, sonst ginge Getipptes schon mit Enter hinaus. Offen: eine erlaubte Quelle für die Ergebnisse, „Adresse kopieren“, Aufnahmedatum aus EXIF.
+  - **Vorschau (Wunsch vom 25.12.2026):** Beim Suchen wird das Startmenü breiter und zeigt rechts groß, was ausgewählt ist: Bild, Titel und Text der Seite, bei eigenen Dateien ihr Inhalt. Freigegeben am 26.12.2026, zuerst für Dateien, Programme und Einstellungen.
+  - **Anzeigen:** NyuOS verkauft selbst keine. Liefert die Suchmaschine welche mit, tragen sie das Schild „Anzeige“, stehen nie oben und sind nie vorausgewählt. Verlangt eine Quelle etwas anderes, nehmen wir sie nicht.
+  - **NyuPack in der Suche (Wunsch vom 25.12.2026):** Passende Programme, die noch fehlen, stehen zwischen den Treffern vom PC und dem Web, mit „Installieren“ dahinter. Gesucht wird in der Liste auf dem PC. Kommt mit NyuPack (6.8), Aussehen freigegeben am 26.12.2026.
+  - Zu klären: woher die Ergebnisse aus dem Web kommen. Viele Suchmaschinen geben sie Programmen nur über einen Zugang mit Schlüssel. Ohne erlaubte Quelle bleibt es bei einer Zeile, die den Browser öffnet.
+- **Verschlüsselte Verbindungen (gebaut am 25.12.2026):** Ab Werk gelten TLS 1.3 und 1.2 mit denselben Verfahren wie bei Windows. TLS 1.0 und 1.1 lassen sich über dieselben Registry-Schlüssel wie dort einschalten, SSL 3 und RC4 gibt es nicht. `winhttp` ist gegen ein echtes Windows gemessen. Bewusst anders: Leitet ein Server auf einen anderen Rechner um, gehen Anmeldung und Cookies nicht mit. Eine Verbindung, bei der Zertifikatsfehler ignoriert wurden, wird nicht für strenge Anfragen weiterbenutzt. Umlaute in Adressen werden immer maskiert. Offen: HTTP/2, WebSockets, NTLM.
+- **Zurückgezogene Zertifikate (gebaut am 26.12.2026):** Gefragt wird nach der Sperrliste des Ausstellers (CRL), nach einer Auskunft (OCSP) nur, wenn das Zertifikat keine Liste nennt, denn daraus erfährt er, wohin jemand geht. Holen und Lesen macht `widerruf.exe` in einem Container, der nur ins Internet darf, und nur für Zertifikate, die bei einem bekannten Stammzertifikat enden. Der Kernel (`revocation.rs`) startet es und merkt sich die Ergebnisse bis zum Neustart, höchstens zwölf Stunden. `winhttp` (Option 79), `secur32`, `crypt32` und `WinVerifyTrust` prüfen wie unter Windows, wenn das Programm es will, und melden „unbekannt“, wenn nichts herauszufinden ist. `wininet` und `curl` prüfen immer, lassen Unbekanntes aber durch. Offen: mitgeschickte Auskünfte (Stapling) und Ergänzungslisten (Delta-CRL).
+- **Verschlüsselung für fremde Programme (gebaut am 25.12.2026):** `bcrypt` kann MD5, SHA-1 und SHA-2 auch mit HMAC, AES mit CBC, ECB, CFB und GCM, ChaCha20 mit Poly1305, RSA, ECDSA und ECDH mit P-256, P-384 und Curve25519, PBKDF2 und Zufall. Rund 300 Zeilen Vergleich sind mit echtem Windows gleich, in 64 und 32 Bit. Nicht da und schon beim Öffnen abgelehnt: MD2, MD4, SHA-3, DES, 3DES, RC2, RC4, DSA, klassisches Diffie-Hellman, P-521, HKDF, AES mit CCM, XTS, CMAC und GMAC, die Verfahren gegen Quantenrechner. **Bewusst anders:** Stimmt die Prüfsumme bei GCM oder ChaCha20 nicht, bekommt das Programm nur den Fehler, Windows gibt den falschen Text trotzdem heraus. `crypt32` und `wintrust` lesen und prüfen nur: keine privaten Schlüssel, keine Kataloge, `WinVerifyTrust` fragt nie nach, und Unterschriften oder Zeitstempel mit SHA-1 gelten nicht.
+- **Aufbewahrte Schlüssel (`ncrypt`, gebaut am 25.12.2026):** RSA, ECDSA und ECDH mit P-256, P-384 und Curve25519, AES. Gut 500 Zeilen Vergleich sind mit echtem Windows gleich, in 64 und 32 Bit, bis auf die Verfahren, die es auch in `bcrypt` nicht gibt. Gespeichert wird jeder Schlüssel in einer eigenen Datei, verschlossen mit dem Schlüssel des Kontos, der Name steht mit im verschlossenen Teil. **Nicht da und ehrlich abgelehnt:** Sicherheitschip (TPM) und Karten, eine Rückfrage vor dem Benutzen, mit Kennwort verschlossenes PKCS#8, alte Handles aus dem CryptoAPI, `NCryptProtectSecret`. **Bewusst anders:** Unter Windows rechnet ein eigener Dienst, bei uns das Programm selbst. „Nicht ausgeben“ hält deshalb nur die Schnittstelle ein, ein Programm desselben Kontos könnte den Schlüssel aus seinem Speicher lesen.
+- **`C:\ProgramData` (gebaut am 25.12.2026):** Der Ordner stand nur in den Umgebungsvariablen, angelegt war er nie. Jetzt gibt es ihn, versteckt und mit den Rechten von Windows: Jeder legt etwas an, ändern darf es nur, wer es angelegt hat. Offen: Das Kennzeichen „geschützt vor Vererbung“ (`P` in SDDL) merkt sich NyuOS nicht.
+- **Abrufen für fremde Programme (`wininet`, `urlmon`, Adressen in `shlwapi`):** `wininet` holt über unser WinHTTP, mit denselben Zertifikatsregeln, Umleitungen, Cookies, Meldungen an das Programm und Fehlernummern wie Windows. `urlmon` lädt in Dateien und Datenströme, erkennt Dateitypen und zerlegt Adressen (`IUri`). **Nicht da und ehrlich abgelehnt:** FTP, Gopher, der Zwischenspeicher, Anmeldung am Vermittler, Fehlerfenster, Moniker, Zonen und eigene Protokolle des Internet Explorers. **Bewusst anders:** Cookies gelten nur, solange das Programm läuft. Cookies und Anmeldung gehen bei einer Umleitung nicht an einen anderen Rechner. Eine Antwort ohne HTTP ist ein Fehler, Windows hält sie für HTTP/0.9. Lässt sich die Zieldatei nicht anlegen, meldet `URLDownloadToFile` das, Windows meldet Erfolg. Bricht das Programm das Laden ab, bekommt es dafür einen Fehler statt Erfolg. Was hinter der Raute steht, erfährt der Server nicht. Umlaute in der Abfrage gehen als UTF-8 hinaus. Name und Kennwort schickt nur die Anfrage mit, der sie gehören, Windows hängt sie danach an jede weitere zum selben Rechner. Zu kleine Puffer nennen immer die nötige Länge. Dateitypen und Endungen stehen in einer festen Liste. Die Meldungen 80, 320 und 321 fehlen.
+- **`schannel` über SSPI (`secur32`, `os/windows/secure`):** Programme bauen damit selbst verschlüsselte Verbindungen auf, mit TLS 1.3 und 1.2 samt CBC und RSA-Schlüsseltausch, auf Wunsch auch 1.0 und 1.1. Schritte, Fehler und Angaben sind an echtem Windows gemessen, auch gegen alte Server. **Bewusst anders:** 1.0 und 1.1 bleiben ab Werk immer aus, Windows 11 bietet sie einem Programm ohne eigene Vorgabe noch an. Bei 1.0 teilen wir jedes Paket, gegen den Angriff BEAST. Eine eigene Liste von Verfahren beachten wir nicht, dafür gibt es ChaCha20 und DHE zusätzlich. **Nicht da und abgelehnt:** Ausweise auf unserer Seite, die Server-Seite, NTLM, Kerberos und einige seltene Abfragen.
+- **Texte sortieren wie Windows (`CompareString`):** erst Buchstaben, dann Akzente, dann groß und klein, zuletzt Striche und Apostrophe. Genau gemessen für Deutsch und lateinische Schrift. Offen: Ziffern als Zahlen sortieren.
+- **Tabs in der Titelleiste (Bild freigegeben am 24.12.2026):** In „Dateien“ stehen die Tabs unter einer eigenen Titelzeile. Sie gehören wie im Explorer von Windows 11 ganz nach oben, rechts daneben die Fensterknöpfe. **Gebaut am 25.12.2026:** Beides, auch in der Konsole.
+- **Konsole mit Tabs** wie das Terminal von Windows.
+- **Eine Seite statt drei:** „Darstellung“, „Taskleiste“ und „Sperrbild“ in den Einstellungen zusammenfassen. Damit die Seite nicht überläuft, stehen dort die wichtigsten Dinge, der Rest in Unteransichten.
+- **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`, `GetLastInputInfo`.
+- **Uhr sofort richtig (gebaut):** „Jetzt abgleichen“ musste man sehr oft drücken. Gemessen läuft die Uhr in der VM mit 8 Kernen richtig (0,6 ms Abweichung in zwei Minuten). Fehler unter einer halben Sekunde zog sie aber nur mit 0,5 ms je Sekunde nach, auch auf Knopfdruck. Jetzt springt sie von Hand und beim ersten Abgleich nach dem Start sofort, von selbst zieht sie weiter sanft nach. Jeder Server wird dreimal gefragt, es gilt die schnellste Antwort. Offen: ob die Uhr nach dem Aufwachen des Rechners, auf dem die VM läuft, stimmt.
+- **Nichts scheitert still (gebaut):** Endet ein angeklicktes Programm innerhalb von 10 Sekunden ohne Fenster und ohne ein anderes zu starten, meldet das eine Karte unten rechts, mit Ergebnisnummer. Fund: Ein Klick auf Firefox tat scheinbar nichts. Offen: dasselbe für Programme, die über eine Dateiart geöffnet werden.
+- **Starttaste:** In allen Texten heißt die Taste so, nicht „Windows-Taste“ (geändert).
+
+### Barrierefreiheit (Wunsch vom 24.12.2026)
+
+Wer schlecht oder nicht sieht, schlecht hört oder Maus und Tastatur anders bedient, soll NyuOS vom ersten Start an allein benutzen können. Das ist kein eigener Schritt am Ende: Jede neue Oberfläche muss es von Anfang an erfüllen, bestehende werden nachgezogen.
+
+**Gilt sofort für alles Neue:**
+
+- Alles geht ohne Maus, der Fokus ist immer zu sehen, die Reihenfolge ist logisch.
+- Text hat mindestens 4,5:1 Kontrast, Ränder und Zeichen 3:1. Farbe sagt nie allein etwas aus.
+- Jedes Bedienelement hat einen Namen, eine Art und einen Zustand, die ein Programm abfragen kann. Darauf baut der Screenreader auf.
+- Nichts läuft ab, ohne dass man es verlängern oder abschalten kann.
+
+**Einstellungen unter „Bedienungshilfen“ (erst Bild):**
+
+| Bereich | Was |
+|---|---|
+| Sehen | Screenreader, Lupe, größere Schrift, starker Kontrast, Farbfilter bei Farbenschwäche, Größe und Farbe von Zeiger und Textzeiger, weniger Bewegung, weniger Durchsicht |
+| Hören | Blinken statt Ton, Mono-Ton, Untertitel im System |
+| Bedienen | Einrastfunktion, Anschlagverzögerung, Zeiger mit dem Ziffernblock, Klick durch Verweilen, Bildschirmtastatur, später Sprachsteuerung und Schalter |
+
+**Reihenfolge:**
+
+1. Weniger Bewegung, weniger Durchsicht, starker Kontrast, Zeigergröße. Zusammen mit „Dunkel“ und „Gedämpft“, weil beides an denselben Farben hängt.
+2. Lupe, Einrastfunktion, Anschlagverzögerung, Zeiger mit dem Ziffernblock, Bildschirmtastatur.
+3. Schnittstellen für fremde Programme: MSAA (`oleacc`) und UI Automation (`UIAutomationCore`), beides über COM. Damit können Screenreader wie NVDA mit NyuOS und mit Windows-Programmen arbeiten.
+4. Screenreader und Sprachausgabe, sobald es Ton gibt (6.9). NVDA kommt auf die Testliste, NyuOS braucht dazu einen, der ohne Installation spricht.
+
+Die Hilfen sind schon beim Einrichten, beim Anmelden und auf der Karte für Administratorrechte erreichbar, sonst nützen sie denen nichts, die sie brauchen. Geprüft wird nach WCAG 2.2 AA, und bevor etwas als barrierefrei gilt, probieren es Menschen aus, die diese Hilfen wirklich benutzen.
+
+### Tastatur: Layouts und Tastenkürzel (Wunsch vom 26.12.2026, Entwürfe `tastatur.png` und `tastenkuerzel.png`, freigegeben am 26.12.2026)
+
+**Layouts (T1)**
+
+- **Gebaut am 27.12.2026:** Deutsch, Englisch (USA) und Englisch (Großbritannien) in `os/nt/src/keyboard.rs`, Taste für Taste mit den Layouts von Windows verglichen. Kernel und `user32` rechnen mit derselben Tabelle. Jede Tastatur hat ihr eigenes Layout (`kernel/src/layouts.rs`), es gilt schon beim Anmelden. Dazu die Seiten „Tastatur“ und „Layout“ in den Einstellungen, Starttaste+Leertaste und das Kürzel neben der Uhr. Danach kamen 33 weitere dazu, zusammen 36 für 27 Sprachen, und ein Suchfeld auf der Seite „Layout“.
+- **Offen:** Schriften wie Kyrillisch und Griechisch (dort lässt sich die Nummer einer Taste nicht aus dem Buchstaben ableiten, und Kürzel brauchen eine eigene Regel), Brasilien (hat eine Taste mehr) und eigene Layouts für Apple-Tastaturen.
+- Dazu gehören Tottasten (`´` und `e` wird `é`). **Gebaut am 27.12.2026**, im ganzen System und für Programme (`WM_DEADCHAR`, `ToUnicodeEx`), mit echtem Windows verglichen. Sie verbinden mehr Buchstaben als dort, etwa `´` und `c` zu `ć`.
+- **Quelle:** Unicode CLDR 43.1, die letzte Fassung mit den Windows-Layouts als XML, Lizenz in `os/nt/LICENSE-Unicode.txt`. `os/nt/layouts.py` macht daraus `os/nt/src/keyboard/tables.rs`. Die Nummern der Tasten (`VK_…`) und die Tottasten stehen dort nicht, das Skript misst sie an echtem Windows und bricht ab, wenn die Zeichen nicht übereinstimmen. Keine Layout-DLLs von Windows kopieren. Absichtlich anders als Windows: Auf den Ziffern der deutschen Tastatur wirkt die Feststelltaste nicht, und Tschechisch schreibt mit Feststell- und Umschalttaste die Ziffer statt gar nichts.
+- **Gleiche Layouts:** Finnisch und Schwedisch sind Taste für Taste gleich, ebenso Kroatisch und Slowenisch. Die Schweiz hat für Deutsch und Französisch dieselbe Tastatur, nur mit vertauschten Umlauten und Akzenten. Großbritannien und Irland sind gleich beschriftet, nur die Akzente liegen anders. Die Erkennung nimmt das erste und nennt das andere dazu.
+- **Je Tastatur:** Das Layout hängt am Gerät (USB-Kennung von Hersteller und Modell), nicht am System. So passt ein deutsches Notebook mit einer US-Tastatur daran. Dafür muss jeder Tastendruck wissen, von welchem Gerät er kommt, heute landen alle in einer Schlange (`kernel/src/keyboard.rs`).
+- **Beim Anmelden** gilt das Layout schon. Sind mehrere eingerichtet, steht das aktuelle neben dem Kennwortfeld und lässt sich wechseln. Starttaste+Leertaste wechselt überall.
+- Programme erfahren es über `GetKeyboardLayout`, `GetKeyboardLayoutList`, `ActivateKeyboardLayout`, `ToUnicodeEx`, `MapVirtualKeyEx` und `WM_INPUTLANGCHANGE`.
+
+**Erkennen,** in dieser Reihenfolge:
+
+1. **Bekanntes Gerät:** Wurde diese Tastatur schon einmal eingerichtet, gilt das wieder.
+2. **Die Tastatur sagt es selbst:** USB-Tastaturen haben dafür ein Feld (`bCountryCode`, 9 ist Deutsch). Viele lassen es auf 0, und PS/2-Tastaturen, also auch die meisten in Notebooks, haben es nicht. Ganz von selbst geht es deshalb nur manchmal. Ein Wert zählt als Vorschlag mit „Stimmt nicht“, nicht als Tatsache.
+3. **Tasten drücken:** NyuOS zeigt ein Zeichen, man drückt die Taste, auf der es steht. Die Lage verrät das Layout. Schon „Z“ trennt QWERTZ, QWERTY und AZERTY, danach fragt es nur noch, was die übrigen unterscheidet („ß“, „Å“, „Ñ“, „£“). Dazu gibt es immer „Diese Taste gibt es nicht“ und „Selbst auswählen“. Der Fragebaum entsteht beim Bauen aus den Layouts selbst.
+
+**Gebaut am 27.12.2026:** alle drei Wege, das Fenster (`windows/einstellungen/src/detect.rs`), die Fragen (`guess.rs`) und die Mitteilung. Sie kommt erst mit der ersten Taste, denn viele Mäuse und Funkempfänger geben sich auch als Tastatur aus. Offen ist die Ersteinrichtung, die es noch nicht gibt.
+
+Das Fenster kommt bei der Ersteinrichtung, noch vor dem ersten Kennwort, und als Mitteilung, wenn eine unbekannte Tastatur angesteckt wird. Dann drängt es sich nicht vor: Bis dahin gilt das bisherige Layout.
+
+**Tastenkürzel (T2)**
+
+- Heute stehen sie als Zahlen im Code (`Desktop::key`, `tab_key`). Sie ziehen in eine Tabelle: Aktion, Name, Gruppe, Kombination ab Werk. Daraus entstehen die Seite, die Kürzel in Menüs und die Texte, die eines nennen. Ein Kürzel ohne Eintrag darf es danach nicht mehr geben, ein Test prüft das.
+- **Die Seite** zeichnet die eigene Tastatur: Form (ISO mit der Taste neben links Umschalt, ANSI ohne) und Beschriftung kommen vom Layout. Hält man Starttaste, Strg, Umschalt oder Alt, wechselt das Bild auf diese Ebene. Darunter steht dasselbe als Liste, damit alles auch mit Screenreader und ohne Farben geht.
+- **Umlegen:** neue Kombination drücken. Ist sie vergeben, sagt die Seite an wen und bietet Tauschen an. Einzeln und zusammen zurücksetzen, ausschalten, freie Tasten mit einer Aktion oder einem Programm belegen.
+- **Was sich ändern lässt:** alles vom System und von den eigenen Programmen. Strg+C, Strg+V und Ähnliches sowie Kürzel fremder Programme bleiben fest, die wertet das Programm selbst aus. Programme können eigene globale Kürzel anmelden (`RegisterHotKey`, `kernel/src/desktop/hotkeys.rs`). Anders als bei Windows gehen Tasten zum Schreiben nur zusammen mit Strg, Alt oder der Starttaste, sonst läse damit ein Programm mit. Was das System braucht, bekommt keines, und auf dem Sperrbild erfahren sie nichts. Offen: Sie sollen auf der Seite mit Namen dabeistehen.
+- **Schutz:** Nur die Einstellungen im Vordergrund dürfen Kürzel ändern, kein anderes Programm. Sonst könnte ein Schädling Starttaste+L auf ein falsches Sperrbild umlegen. Bevor ein Kürzel ein Programm startet, gelten dessen übliche Rechte, nie die eines Administrators. Startmenü und Sperren bleiben immer auch ohne Kürzel erreichbar.
+- Kürzel hängen am Buchstaben, nicht an der Stelle, wie bei Windows. Gespeichert wird je Benutzer.
+- **Gebaut am 27.12.2026:** die Tabelle (`nt/src/shortcut.rs`), das Speichern in `C:\Windows\Kuerzel.txt` (`kernel/src/desktop/shortcuts.rs`), die Seite (`keymap.rs`) und die beiden Fenster (`rebind.rs`). Dazu kamen Starttaste mit I, S, U, M und 1 bis 9. Die Kürzel von „Dateien“, Systemmonitor und Einstellungen stehen in derselben Tabelle, mit einem Bit für das Programm in `Keys::held`. Der Kernel speichert sie nur, gesucht werden sie mit `gui::pressed`. Fest bleiben dort Strg+A, C, V, X und Z, Pfeile, Enter, Entf und Leertaste. `RegisterHotKey` für Programme geht auch. Es fehlen Starttaste+R und X.
+
+**Vorlagen für Umsteiger (Wunsch vom 26.12.2026, Teil von T2, Entwurf `tastenkuerzel-vorlagen.png`, freigegeben am 26.12.2026)**
+
+- Zwei Vorlagen, „Windows“ (ab Werk) und „macOS“. Die Frage kommt bei der Einrichtung nach dem Layout, später stehen sie auf der Kürzel-Seite. Vor dem Umstellen zeigt sie, was sich ändert. Selbst umgelegte Tasten bleiben, nur wo sie mit der neuen Vorlage zusammenstoßen, fragt sie.
+- **Nur, was in NyuOS etwas tut.** Ein Kürzel kommt nur hinein, wenn es die Funktion hier gibt. Was bei Windows nur Dienste und Werbung öffnet, fliegt raus: LinkedIn und die übrigen Office-Kürzel (Strg+Alt+Umschalt+Starttaste), Copilot, Recall, Game Bar, Feedback-Hub, Widgets. Diese Tasten sind dann frei.
+- **Windows:** alles Vorhandene, dazu Starttaste mit I (Einstellungen), S (Suche), R (Ausführen), M (alle verkleinern), X (Verwaltung), U (Bedienungshilfen) und 1 bis 9 (Programme der Leiste). Starttaste+Q ist bei Windows ebenfalls die Suche, hier bleibt es Mello.
+- **macOS:** ⌘ mit C, V, X, Z, A, S, F, O, P, N, T, Komma, W (Fenster schließen), Q (beenden), M (verkleinern), H (ausblenden) und Tab, ⌘+Leertaste (Suche), ⌃⌘Q (sperren), ⌥⌘Esc (Programm beenden erzwingen), Fenster in Hälften mit ⌃ und Pfeilen. Bildschirmfotos mit ⇧⌘3 bis 5, sobald es sie gibt. Was es nur in NyuOS gibt, liegt auf ⌃⌘: N (Mitteilungen), A (Kontrollzentrum), V (Zwischenablage), E (Mello).
+- **Umsetzung:** Bei ⌘ mit einer Taste „im Programm“ bekommt das Windows-Programm Strg mit derselben Taste, ⌘Q wird zum Schließen aller Fenster des Programms. In der Konsole kopiert ⌘C, und Strg+C bricht weiter ab. In einem Programm für Fernzugriff oder einer VM lässt sich das Umsetzen abschalten.
+- **Wo ⌘ liegt:** bei Apple-Tastaturen auf ⌘, sonst wählbar auf Alt neben der Leertaste (Vorgabe, gleiche Stelle wie am Mac) oder auf der Starttaste. Liegt es auf Alt, wird die Starttaste zu ⌥. AltGr bleibt, wie es ist.
+- Getrennt davon ist das Layout: Bei Apple liegen @, geschweifte Klammern und andere Zeichen woanders. Dafür gibt es eigene Layouts wie „Deutsch (Apple)“ in T1. Eine Apple-Tastatur stellt nie von selbst die Vorlage um.
+- Alle Anzeigen von Kürzeln, auch in Menüs, folgen der Vorlage.
+- **Gebaut am 27.12.2026:** beide Vorlagen als Tabellen in `nt/src/shortcut.rs` (`Template`), die Seite „Vorlage“ (`windows/einstellungen/src/template.rs`), der Tausch von Alt und Starttaste (`Keyboard::swap`) und das Umsetzen von ⌘ (`Desktop::command_key`). Mit ⌘ A, C, V, X und Z lässt sich nichts anderes belegen. In der Konsole kopiert ⌘C, was markiert ist, ⌘V fügt ein und ⌘T öffnet einen Tab. Alles andere mit ⌘ kommt dort nicht an. Es fehlen die Frage bei der Einrichtung (die gibt es noch nicht), das Abschalten für Fernzugriff und VM, „Beenden erzwingen“ (⌥⌘Esc öffnet den Systemmonitor), Bildschirmfotos und Mello.
+
+**Vorhanden (26.12.2026):** Starttaste allein (Startmenü), Starttaste mit L, E, N, A, V, D und Pfeilen, Starttaste+Umschalt+Links und Rechts (anderer Bildschirm), Strg+Umschalt+Esc, Alt+Tab, Alt+F4, in der Konsole Strg+Tab, Strg+Umschalt+Tab, T, 1 und W, dazu die Kürzel in „Dateien“, Systemmonitor und Einstellungen. **Neu dazu:** Starttaste+Leertaste (Layout), Starttaste+Q (Mello, mit M1), Alt+Leertaste (Suche, Abschnitt 13), Starttaste+B (Infobereich, mit Q1).
+
+### Anmelden und Bestätigen ohne Kennwort (Wunsch vom 26.12.2026, Entwürfe `anmelden-arten.png` und `bestaetigen.png`, freigegeben am 26.12.2026)
+
+Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Dasselbe bestätigt auch anderes: Rückfragen von KI-Agenten, Administratorrechte, gespeicherte Schlüssel und Passwörter. Das Kennwort bleibt immer als Weg.
+
+**Was schon da ist:** Konten mit scrypt, Bremse gegen Durchprobieren, je Konto ein Schutzschlüssel, den nur das Kennwort öffnet (`os/konten`), die vom Kernel gezeichnete Rechtekarte (`desktop/rights.rs`), P-256, AES und HMAC (`os/krypto`), USB mit HID. Der xHCI-Treiber kennt Interrupt- und Bulk-Endpunkte, isochrone (Kameras) nicht.
+
+**Der Kern:** Anmelden heißt bei NyuOS auch, den Schutzschlüssel des Kontos zu öffnen. Ein bloßes „Finger passt“ öffnet nichts. Deshalb zählt bei jeder Art, woher der Schlüssel kommt:
+
+| Art | Direkt nach dem Einschalten | Zum Entsperren und Bestätigen | Woher der Schutzschlüssel kommt | Was fehlt |
+|---|---|---|---|---|
+| Kennwort | ja | ja | aus dem Kennwort, wie heute | nichts |
+| PIN | nur mit TPM | ja | aus dem TPM, das nach falschen Versuchen selbst sperrt | TPM-Treiber (E4) |
+| FIDO2-Schlüssel | ja, auch ohne TPM und Internet | ja | aus dem Schlüssel selbst (`hmac-secret`) | Senden an HID-Geräte, CTAP2, CBOR |
+| Fingerabdruck am USB-Leser | nein | ja | liegt seit dem Anmelden im Kernel | Treiber je Hersteller |
+| Immurok IK-1 | nein | ja | liegt seit dem Anmelden im Kernel | Bluetooth LE (6.12a), gekoppelt wird er wie jedes Gerät (Abschnitt 12, „Bluetooth“) |
+| Gesicht | nein | ja | liegt seit dem Anmelden im Kernel | isochrones USB, Kameratreiber (UVC), Erkennung |
+
+- **PIN:** mindestens 6 Zeichen, Buchstaben erlaubt, leicht zu Ratendes wird abgelehnt. Sie gilt nur auf diesem PC. Eine kurze PIN ist auf einem kopierten Datenträger schnell durchprobiert. Ohne TPM liegt ihr Prüfwert deshalb verschlossen beim Schutzschlüssel und gilt erst, wenn man sich seit dem Einschalten einmal mit Kennwort oder FIDO2-Schlüssel angemeldet hat
+- **Finger und Gesicht nach dem Einschalten:** erst nach PIN, Kennwort oder FIDO2-Schlüssel. Windows [geht gerade denselben Weg](https://learn.microsoft.com/windows/security/identity-protection/windows-hello#windows-hello-at-a-glance). Nach fünf falschen Fingern oder Gesichtern hilft bis zur nächsten richtigen Anmeldung nur noch etwas Getipptes oder der FIDO2-Schlüssel
+- **Einrichten und Entfernen** verlangt das Kennwort oder eine schon eingerichtete Art, nie nur eine offene Sitzung. Die Kennwortrichtlinien bekommen eigene Felder dafür
+- Setzt ein Administrator ein Kennwort neu, sind alle anderen Arten dieses Kontos weg, wie die geschützten Daten
+
+**FIDO2:** Der Schlüssel spricht über USB-HID, das kommt dem heutigen Treiber am nächsten. Er muss `hmac-secret` können, das [können die meisten FIDO2-Schlüssel](https://man.archlinux.org/man/systemd-cryptenroll.1.raw), reine U2F-Schlüssel nicht. Verlangt wird immer seine eigene PIN oder sein Fingerabdruck, sonst genügte ein gestohlener Schlüssel. Immer zu einem zweiten Schlüssel raten. NFC und Bluetooth später. Passkeys in Browsern sind derselbe Unterbau: Chrome und Firefox fragen unter Windows `webauthn.dll`.
+
+**Immurok IK-1** (Mini hat einen zum Testen): ein Fingerabdruckschlüssel über [Bluetooth LE, USB-C lädt nur](https://immurok.com/ik-1/), bis zu fünf Finger, Abgleich im Gerät. Er kann kein FIDO2. Das [Protokoll ist offen beschrieben](https://github.com/immurok/immurok/blob/main/docs/protocol.md), NyuOS kann ihn also ohne Programm des Herstellers direkt ansprechen. Wir schreiben den Teil selbst, die Apps stehen unter Apache 2.0, Firmware und Doku unter BSL 1.1.
+
+- **Ablauf:** koppeln per Tastendruck und ECDH, danach fragt NyuOS (`AUTH_REQUEST`), der Finger antwortet mit einer HMAC-Meldung
+- **Schwachstellen laut [Beschreibung](https://github.com/immurok/immurok/blob/main/docs/security.md), am Gerät nachzuprüfen:** In der HMAC-Meldung steht keine frische Zufallszahl, und nach einem Treffer gehen 10 Sekunden lang weitere Aufträge ohne neuen Finger durch. NyuOS nimmt deshalb nur Meldungen an, nach denen es gerade selbst gefragt hat, nur über die verschlüsselte Verbindung, und jede nur einmal
+- **Besser für Folgenreiches:** Der IK-1 unterschreibt nach dem Finger mit einem eigenen P-256-Schlüssel (`KEY_SIGN`). Lässt sich damit eine Zufallszahl von NyuOS unterschreiben, beweist das jede einzelne Bestätigung. Zuerst am Gerät ausprobieren
+- Firmware ab 1.8.6 verlangen: Davor [fiel die Fingerprüfung alle 71,6 Minuten für 10 Sekunden aus](https://immurok.com/changelog/)
+- **Später:** seine Schlüssel für SSH und Git, seine Einmalcodes. Dass er Kennwörter als Tastatur eintippt, nutzt NyuOS nicht
+
+**Fingerabdruckleser:** zuerst Geräte, die selbst vergleichen (Match-on-Chip), nach dem Vorbild von libfprint (LGPL). Windows-Treiber der Hersteller laufen in NyuOS nicht, es braucht je Chipfamilie einen eigenen Treiber. [Forscher haben 2023 drei Laptops überlistet](https://www.malwarebytes.com/blog/news/2023/11/windows-hello-fingerprint-authentication-can-be-bypassed-on-popular-laptops), indem ein USB-Gerät den Leser spielte. Nur Leser mit gesicherter Verbindung (SDCP) gelten daher als stark, die anderen entsperren nur.
+
+**Gesicht:** nur Kameras, die sich für Windows Hello ausweisen (`UVC-CPV2FaceAuth`) und ein Infrarotbild liefern, [mindestens 340 × 340 Punkte bei 15 Bildern je Sekunde](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-camera-implementation-guide#face-auth-profile-via-ms-os-descriptors). Manche weisen sich nur über den Treiber des Herstellers aus, dafür braucht es eine Liste. Eine gewöhnliche Webcam geht nie, auch nicht auf Wunsch. In vielen neuen Laptops hängt die Kamera nicht an USB, die gehen vorerst nicht.
+
+- **Täuschung:** [2021 genügte eine nachgemachte USB-Kamera mit einem einzigen Infrarotbild](https://www.cyberark.com/resources/threat-research-blog/bypassing-windows-hello-without-masks-or-plastic-surgery). Es gilt deshalb nur die Kamera, mit der eingerichtet wurde, und nach dem Umstecken braucht es erst wieder PIN oder Kennwort. NyuOS schaltet die Infrarotlampe in zufälliger Folge und prüft, ob das Bild mitgeht, soweit die Kamera das zulässt
+- **Erkennung:** Kandidat ist [SFace (Apache 2.0)](https://huggingface.co/opencv/face_recognition_sface). Ob es mit Infrarotbildern gut genug ist, ist offen und vor dem Bau zu messen. Ziel sind höchstens 1 von 100.000 falsch Erkannten, wie es [Microsoft verlangt](https://learn.microsoft.com/windows/security/identity-protection/hello-for-business/#hardware-requirements). Wird das nicht erreicht, kommt es nicht
+- Bilder werden nicht behalten, gespeichert sind nur die Merkmale, mit dem Schutzschlüssel verschlossen
+
+**Bestätigen statt Kennwort (Wunsch vom 26.12.2026):** eine einzige Karte für alles, gezeichnet vom Kernel wie die Abfrage für Administratorrechte. Programme und Agenten können sie weder sehen noch bedienen.
+
+- **KI-Agenten:** Ändern und Verschieben braucht nur einen Klick, Löschen, Senden, Installieren und das Benutzen gespeicherter Schlüssel Finger oder PIN. Beides lässt sich ändern. Zahlungen und Schutzfunktionen bleiben gesperrt
+- **Ein Finger, eine Sache:** Die Karte zeigt genau, was geschieht, und das Ja gilt nur dafür. Ändert sich der Auftrag, fragt sie neu. Ein Finger zählt erst 0,8 Sekunden nach dem Erscheinen, ein früher aufgelegter nie
+- **Nicht zu oft fragen,** sonst legt man den Finger auf, ohne zu lesen. Gleichartiges aus einem Auftrag steht auf einer Karte zusammen
+- **Schlüssel-Vermittler (A2):** Schlüssel liegen mit dem Schutzschlüssel verschlossen. Der Finger gibt sie für diese eine Benutzung frei, der Agent sieht sie nie
+- **Administratorrechte:** Ein Administrator kann im Konto eines anderen den Finger auflegen, statt Name und Kennwort zu tippen. „Ja“ eintippen bei Programmen ohne Unterschrift bleibt
+- **Windows-Programme** fragen über `UserConsentVerifier` und `webauthn.dll` und bekommen dieselbe Karte
+
+**Reihenfolge,** jeder Schritt dort eingeordnet, wo seine Voraussetzungen gerade entstanden sind (Abschnitt 6):
+
+1. **E1 (gebaut):** PIN zum Entsperren und die gemeinsame Karte. Braucht keine neue Hardware
+2. **E2:** FIDO2-Schlüssel über USB, danach `webauthn.dll` für Browser
+3. **E3:** Immurok IK-1, das erste Gerät mit Fingerabdruck
+4. **E4:** TPM, damit gilt die PIN auch direkt nach dem Einschalten
+5. **E5:** eingebaute und USB-Fingerabdruckleser
+6. **E6:** Gesicht
+
+**E1 ist gebaut (26.12.2026):**
+
+- **PIN:** `os/konten/src/pin.rs` prüft Länge und leicht zu Ratendes. Der Prüfwert liegt mit dem Schutzschlüssel des Kontos verschlossen, ohne Kennwort seit dem Einschalten oder Abmelden kann also auch der Kernel sie nicht prüfen. Falsche PINs und Kennwörter zählen in derselben Bremse
+- **Karte:** `kernel/src/rights.rs` fragt, `kernel/src/desktop/rights.rs` zeichnet (`Card`). Sie nimmt Klick, PIN oder Kennwort. Neue Arten kommen als weiterer Wert in `accounts::Way` dazu, zwischen Tabelle und Knöpfen ist Platz für „am Handy bestätigen“
+- **PIN festlegen** geht nur auf dieser Karte: ausweisen, neue PIN, noch einmal. Programme bekommen nie zu sehen, was getippt wurde
+- **Einstellungen:** „Konto › Anmelden“ für die PIN, „Datenschutz & Sicherheit › Bestätigen“ legt fest, ob Administratoren klicken oder PIN oder Kennwort eintippen. Ab Werk reicht der Klick
+- **Noch nicht da:** die Zeilen für KI-Agenten und gespeicherte Passwörter aus dem Entwurf. Sie kommen mit A3 und A2, vorher täten sie nichts
+
+Auf echten PCs liegt C: bis 8.2 im Arbeitsspeicher, Eingerichtetes ist dort bis dahin nach dem Ausschalten weg. In der VM bleibt es.
+
+**Testen:** E1 ganz in der VM. Für FIDO2, Bluetooth-Stick und Kamera reicht QEMU das echte USB-Gerät durch, für die automatischen Tests gibt es nachgebaute Gegenstellen. Ob QEMU unter Windows ein TPM nachbilden kann, ist vor E4 zu klären. Zu jeder Art gehören Angriffstests: alte Meldung noch einmal, falsches Gerät, Finger vor der Karte, Durchprobieren.
+
+### Einfärben (gebaut am 23.12.2026)
+
+Wie bei Apple lassen sich App-Symbole und die Einstellungen in einer eigenen Farbe einfärben, damit alles zu einem Farbthema passt. **Standardmäßig aus:** Man schaltet es unter „Darstellung“ selbst ein. Die Symboldateien bleiben unverändert, gefärbt wird erst beim Zeichnen.
+
+- Acht Farben und eine eigene. Gefärbt werden Symbole, die wichtigste Aktion und ein Hauch der Flächen (`grafik/src/tint.rs`), Kernel und Programme rechnen gleich. Tests prüfen für fast 6000 Farben, dass alles lesbar bleibt.
+- Ändern darf das nur das Programm im Vordergrund (`NyuSetTint`), beim Hochfahren holt es die Shell aus der Registry. Offene Programme erfahren es über `WM_SYSCOLORCHANGE`.
+- Grenze: Was ein fremdes Programm mit eigenen Farben zeichnet, bleibt, wie es ist.
+
+### Lebendige Hintergründe (Wunsch vom 23.12.2026)
+
+Etwas wie Wallpaper Engine, direkt eingebaut.
+
+- **Videos und GIFs** als Hintergrund. Beim Hinzufügen werden sie einmal in ein sparsames Format in Bildschirmgröße umgerechnet.
+- **Effekte zum Drauflegen,** zum Beispiel Schnee zu Weihnachten. Sie können reagieren, etwa auf den Mauszeiger oder auf Musik.
+- **Baukasten:** Leute setzen Bild, Video und Effekte selbst zusammen. Das ist derselbe Editor wie für Sperrbildschirm und Anmelden (Wunsch vom 25.12.2026, freigegeben am 26.12.2026, wird gebaut). Oben wählt man Schreibtisch, Sperrbildschirm oder Anmelden, links stehen Bausteine und Effekte, und jeder Effekt gilt für die Bildschirme, die man rechts anschaltet. Beim Anmelden läuft nie etwas über das Kennwortfeld. Zum genauen Anordnen gibt es ein Raster in drei Stufen (grob, mittel, fein, oder aus), das von der Mitte aus zählt, mit abschaltbarem Einrasten.
+- **Die Taskleiste bleibt in den Einstellungen,** denn die echte ändert sich beim Einstellen sofort mit. Im Editor führt ein Klick auf die Leiste dorthin. Ein gespeichertes Aussehen darf sich die Leiste aber mitmerken.
+- **Immer da:** Konto, Kennwortfeld, Benutzer wechseln, Ein und Aus und die Bedienungshilfen gehören fest zum Anmelden. Man darf sie verschieben, aber nicht entfernen, verdecken oder aus dem Bild schieben. Das prüft der Kernel beim Übernehmen, nicht nur der Editor. Passt eine Anordnung nicht (andere Auflösung, kaputte Datei), gilt die ab Werk.
+- **Effekte mindestens wie bei Wallpaper Engine (Wunsch vom 25.12.2026):** alle 47 aus der offiziellen Liste (https://docs.wallpaperengine.io/en/scene/effects/overview.html, Stand 6.12.2026) und Leuchten (Bloom). Gemeint ist die Wirkung, gebaut wird alles selbst, nichts wird übernommen.
+  - Bewegen (13): Foliage Sway, Iris Movement, Pulse, Cloud Motion, Depth Shimmer, Scroll, Shake, Spin, Swing, Twirl, Water Flow, Water Ripple, Water Waves
+  - Farbe und Licht (16): Blend, Blend Gradient, Chromatic Aberration, Clouds, Color Key, Film Grain, Glitter, Shimmer, Fire, Light Shafts, Nitro, Opacity, Reflection, Tint, VHS, Water Caustics
+  - Verzerren (6): Fisheye, Perspective, Refraction, Skew, Transform, Water Overlay
+  - Mit der Maus (4): Cursor Ripple, Advanced Fluid Simulation, Depth Parallax, X-Ray
+  - Weichzeichnen (4): Blur, Blur (Precise), Motion Blur, Radial Blur
+  - Hervorheben (4): Edge Detection, God Rays, Local Contrast, Shine
+  - Dazu Teilchen: Schnee, Regen, Sterne, Glühwürmchen, Staub, Nebel, Blätter, Blitze, Rauch, Funken
+- **Pinsel (Wunsch vom 25.12.2026):** Effekte direkt auf das Bild malen: Wellen, Fließen (in Malrichtung), Nebel, Staub, Wind, Glitzern, Feuer, Radierer. Größe, weiche Kante, Stärke und Tempo sind einstellbar, jede gemalte Schicht lässt sich einzeln abschalten.
+- **Reihenfolge der Effekte:** Teilchen und kleine gemalte Flächen gehen mit dem Prozessor. Verzerren, Weichzeichnen und Licht über das ganze Bild brauchen die Grafikkarte und kommen, sobald sie zusammensetzt (10.1).
+- **Export und Import** als eine Datei zum Teilen im Internet. Sie enthält nur Bilder, Videos und Einstellungen, nie Programmcode, und wird beim Import wie jede fremde Datei streng geprüft.
+- **Sparsam:** Der Hintergrund steht still, sobald ein Fenster ihn verdeckt oder ein Programm im Vollbild läuft, im Akkubetrieb auf Wunsch auch.
+- **Nicht im Kernel:** Das Abspielen übernimmt ein eigenes Programm mit wenig Rechten.
+- **Stufen:** Schnee und einfache Effekte, Videos und GIFs in Schritt 6.11, danach Baukasten samt Export und Import. Aufwendige Effekte kommen mit den Grafiktreibern in Etappe 10.
+
+### Marktplatz für Hintergründe (Wunsch vom 25.12.2026, nach den lebendigen Hintergründen)
+
+- **Zuerst eine Datei zum Teilen:** Ein Hintergrund lässt sich mit Bild, Animation, Einstellungen, Vorschau, Urheber und Lizenz als eine Datei ausgeben und wieder einlesen. Das geht ohne Server und ist die Grundlage für alles Weitere.
+- **Danach der Marktplatz:** ansehen, suchen, laden und eigene hochladen, direkt in den Einstellungen beim Hintergrund.
+- **Lehren aus der Kritik an „Panels“ (Juxtopposed, youtube.com/watch?v=BOmbLyJ9PYc):**
+  - Beim ersten Start nach Stimmungen und Stilen fragen statt nach Künstlern, die man nicht kennt, oder gar nicht.
+  - Suchwort und Filter gelten zugleich, Ergebnisse lassen sich sortieren. Die Farbsuche richtet sich nach dem, was man sieht.
+  - Schlagwörter und Urheber sind anklickbar, und jeder Urheber hat eine Seite.
+  - Beim Übernehmen wählt man Schreibtisch, Sperrbild oder beides, vorher mit Vorschau.
+  - Keine Werbung, kein Verfolgen, volle Auflösung für alle.
+- **Sicher:** Animationen sind Daten und keine Programme. Fremdes läuft ohne Rechte, ohne Netz und mit einer Grenze für Rechenzeit.
+- **Vor dem Start zu klären:** Server und Kosten, Prüfung vor der Freigabe, Melden und Entfernen, Urheberrecht und Impressumspflichten, Kennzeichnung von KI-Bildern.
+
+### Netzwerkverlauf in der Firewall (Wunsch vom 25.12.2026)
+
+Vorbild ist GlassWire, nachgebaut werden nur die Ideen. Entwurf `netzverlauf.png` vom 26.12.2026 freigegeben am 26.12.2026.
+
+**Gebaut (26.12.2026):** In den Einstellungen unter „Netzwerk“ steht, welches Programm wie viel mit wem übertragen hat, für Stunde, Tag, Woche und Monat, und wann ein Programm zum ersten Mal ins Netz wollte. Voreingestellt sind Aufzeichnen und ein Monat Aufbewahrung. Gezählt wird ohne Speicher je Paket (7 ns je Aufruf), gespeichert spätestens nach 15 Minuten, beim Abmelden und beim Ausschalten. Namen stammen aus den Namensauflösungen des Systems, zusätzliche Anfragen gibt es nicht. Löst ein Browser Namen selbst verschlüsselt auf, steht dort nur die Adresse. Verkehr des Systems und der Dienste ist nicht enthalten. Offen: die Zähler im Systemmonitor.
+
+Der Plan dazu:
+
+- **Verlauf:** wie viel jedes Programm sendet und empfängt, als Kurve über die Zeit, und mit welchen Gegenstellen es spricht. Verkehr und Regel eines Programms stehen auf derselben Seite, sperren geht direkt dort.
+- **Neues im Netz:** Die Nachfrage beim ersten Netzzugriff gibt es schon. Dazu kommt eine Liste, welches Programm wann zum ersten Mal ins Netz wollte.
+- **Sehr sparsam:** Der Kernel zählt nur Bytes je Programm und Gegenstelle mit, er liest keine Inhalte und legt nichts je Paket an. Die Tabelle hat eine feste Obergrenze, gespeichert wird in größeren Abständen und zusammengefasst, Älteres fällt von selbst weg. Gezeichnet wird nur, solange die Seite offen ist. Durchsatz und Last werden vorher und nachher gemessen, der Unterschied darf nicht spürbar sein.
+- **Abschaltbar:** Ein Schalter beendet Zählen und Speichern ganz, ein zweiter Knopf löscht den bisherigen Verlauf. Die Firewall selbst schützt davon unabhängig weiter.
+- **Privat:** Der Verlauf bleibt auf dem Rechner. Jedes Konto sieht nur seine eigenen Programme. Gebaut ist es strenger als zuerst geplant: Auch Administratoren sehen fremde Verläufe nicht.
+- **Reihenfolge:** nach den Browsern (9.2). Die Zähler je Programm nutzt der Systemmonitor mit.
+
+### Fotos, Musik und Video ansehen (Wunsch vom 25.12.2026)
+
+- **Ein Programm für alles:** Fotos, Videos und Musik öffnen sich im selben Fenster, die Bedienung passt sich der Datei an. Ein Foto braucht Blättern, Vergrößern und Drehen, ein Video Zeitleiste und Untertitel, Musik Bild, Titel und Warteschlange. In einem Ordner mit Gemischtem blättert man einfach weiter.
+- **Reihenfolge:** zuerst Fotos, denn Bilder lesen kann NyuOS schon (P1, mit der Mediathek aus dem nächsten Abschnitt). Musik und Video kommen dazu, sobald es Ton gibt (6.9).
+- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). Übernommen werden Ideen, nicht das Design:
+  - Eine einzige Leiste unten statt mehrerer Reihen: Abspielen, Zeitleiste, Lautstärke, rechts Ton, Untertitel, Einstellungen und Warteschlange.
+  - Diese vier klappen als Spalte am Rand auf. Das Bild bleibt sichtbar, und jede Änderung sieht man sofort, statt in einem Fenster darüber.
+  - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
+  - Einen Abschnitt wiederholen direkt auf der Zeitleiste, Knöpfe der Leiste selbst zusammenstellen, Einstellungen mit Suche.
+  - Vollbild gehört nach unten in die Leiste und nicht neben das Schließen, das haben dort viele bemängelt.
+- **Aussehen:** eigener Entwurf in unserem Design. Zuerst ein Bild.
+- **Sicher:** Fremde Dateien entpackt wie überall ein eigener Prozess ohne Rechte.
+- **Viele Formate, alte wie ganz neue (Wunsch vom 25.12.2026):** Heute liest NyuOS PNG und JPEG. Dazu kommen:
+  - Bilder: BMP, GIF mit Bewegung, ICO, TGA, PCX, TIFF, WebP, AVIF, HEIC, SVG, **JPEG XL** und die Rohbilder verbreiteter Kameras.
+  - Ton: WAV, MP3, AAC, WMA, FLAC, ALAC, Ogg Vorbis, Opus, MIDI.
+  - Video: MPEG-1 und -2, DivX/Xvid, WMV, H.264, H.265, VP8, VP9, AV1, später H.266, in AVI, MP4, MOV, MKV, WebM, FLV, TS.
+  - Bilder gelten im ganzen System: Vorschau, Fenster „Öffnen“, Hintergrund, Profilbild. Dafür gibt es eine gemeinsame Stelle, auch für die Windows-Schnittstelle dahinter (WIC).
+  - **Entschieden am 25.12.2026:** HEVC (H.265) und AV1 entschlüsselt zuerst die Grafikkarte. Kann sie es nicht oder gibt es noch keinen Treiber dafür, übernimmt FFmpeg auf der CPU. In der VM ist das immer FFmpeg.
+  - Zu klären: ob die anderen Formate denselben Weg gehen, dazu Lizenz und Patente (H.264, H.265, HEIC), bevor NyuOS weitergegeben wird. Alles läuft im Prozess ohne Rechte, denn alte Formate sind ein beliebtes Einfallstor.
+- **VLC** soll daneben weiter als normales Windows-Programm laufen.
+
+### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
+
+Eine eingebaute App „Fotos“ für alle Bilder, egal ob sie auf dem PC, auf einem Netzlaufwerk, bei Immich, bei Synology Photos, in iCloud Fotos oder bei einem anderen Dienst liegen, mit automatischem Abgleich. Entwurf: `uebergabe/entwuerfe/fotos.png`, freigegeben am 26.12.2026 samt der Voreinstellung „Sichern“. P1 ist gebaut bis auf HEIC, die Heimat der App ist [NyuPhotos](https://github.com/MinifyX/NyuPhotos) (`mediathek` rechnet und zeichnet, `fotos` ist das Programm). `os/mediathek` und `os/windows/fotos` sind ein älterer Stand ohne WebP, AVIF und TIFF und werden dadurch ersetzt, kein Dienst ist selbst ausprobiert. Das Fenster zum Ansehen ist dasselbe wie im Abschnitt darüber, dazu kommt die Mediathek.
+
+**Was je Dienst geht (nachgelesen am 26.12.2026):**
+
+| Dienst | Weg | Offiziell? | Lesen | Hochladen | Löschen abgleichen | Schritt |
+|---|---|---|---|---|---|---|
+| Dieser PC, USB, andere Laufwerke | Ordner | ja | ja | ja | ja | P1 |
+| Netzlaufwerk (NAS, Router, anderer PC) | SMB, später NFS und SFTP | ja | ja | ja | ja, mit eigenem Papierkorb | P2, Löschen P3 |
+| Immich | [beschriebene Schnittstelle](https://api.immich.app/endpoints) | ja | ja | ja | ja, Papierkorb von Immich | P2, Löschen P3 |
+| Nextcloud | [WebDAV](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/index.html) samt [Papierkorb](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/trashbin.html) | ja | ja | ja | ja | P2, Löschen P3 |
+| PhotoPrism und andere mit WebDAV | WebDAV | ja | ja | ja | nur mit eigenem Papierkorb | P2, Löschen P3 |
+| Synology Photos | die Ordner dahinter über SMB | ja, aber nur Dateien | ja | ja | ja, mit eigenem Papierkorb | P2, Löschen P3 |
+| Synology Photos, Alben und Personen | Schnittstelle der App | **nein**, nur [von anderen beschrieben](https://github.com/zeichensatz/SynologyPhotosAPI) | ja | ja | nicht vorgesehen | P5, abschaltbar |
+| iCloud Fotos | NyuOS-App auf dem iPhone, [PhotoKit](https://developer.apple.com/documentation/photokit) | ja | ja | ja, mit Rückfrage am iPhone | nur mit Rückfrage am iPhone | P4 |
+| iCloud Fotos | Apples Programm [iCloud für Windows](https://support.apple.com/guide/icloud-windows/icw9f0ba665f/icloud), NyuOS liest dessen Ordner | ja | ja | ja | ja, über den Ordner | P6 |
+| iCloud Fotos ohne Apples Programm | Webseite nachahmen | **nein, wird nicht gebaut** | | | | |
+| OneDrive | [Microsoft Graph](https://learn.microsoft.com/graph/api/driveitem-delta) | ja, NyuOS muss als App angemeldet sein | ja | ja | ja, Löschungen werden gemeldet | P5 |
+| Google Fotos | Auswahlfenster von Google | ja, aber nur einzeln Ausgewähltes | nur Auswahl | nur eigene Kopien | nein | P5 |
+| Ente | quelloffen, Ende zu Ende verschlüsselt | Schnittstelle für andere Programme nicht geprüft | | | | später |
+| Amazon Fotos | keine offizielle Schnittstelle gefunden | nein | | | | nicht geplant |
+
+**iCloud Fotos, ganz offen:**
+
+- **Selbst anmelden kann sich NyuOS nicht sauber.** Apple bietet dafür nichts an. Programme wie [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader) tun so, als wären sie die Webseite. Apples [Bedingungen](https://www.apple.com/legal/internet-services/icloud/) verbieten automatisierte Zugriffe und erlauben, Konten zu sperren. Dazu will icloudpd das Kennwort des Apple-Kontos, braucht [etwa alle zwei Monate eine neue Anmeldung](https://icloud-photos-downloader.github.io/icloud_photos_downloader/authentication.html), mit erweitertem Datenschutz eine Freigabe am Gerät, und ging nach einer Änderung bei Apple erst mit [einer Reparatur vom Mai 2026](https://github.com/icloud-photos-downloader/icloud_photos_downloader/releases) wieder. Das baut NyuOS nicht ein
+- **Der offizielle Weg ohne Apples Programm führt über das iPhone.** Die NyuOS-App bekommt Zugriff auf die Fotos, das iPhone holt fehlende Originale selbst aus iCloud. Seit iOS 26.1 laufen solche Uploads [auch im Hintergrund](https://developer.apple.com/documentation/photokit/uploading-asset-resources-in-the-background), auch für Bilder, die [nur noch in iCloud liegen](https://origin-devforums.apple.com/forums/thread/819034). Den Zeitpunkt bestimmt das iPhone, „sofort“ kann NyuOS nicht versprechen. Die Adresse des Servers steht dabei laut Apple fest in der App, der eigene PC hat aber keine feste. Ob es trotzdem geht, klärt ein Versuch vor P4, sicher ist nur der Weg bei offener App
+- **Vor P4 zu messen:** Apple verlangt für den Hintergrund eine in der App fest eingetragene Adresse des Servers. Ob ein PC im Heimnetz so erreichbar ist, geht aus der Anleitung nicht hervor. Klappt es nicht, überträgt die App nur, solange sie offen ist. Ein Umweg über einen Server von uns kommt nicht in Frage
+- **In Richtung iCloud fragt das iPhone** bei [jeder Änderung durch eine App](https://developer.apple.com/documentation/photokit/requesting-changes-to-the-photo-library) nach. NyuOS sammelt Änderungen deshalb und schickt sie zusammen
+- **Bis dahin:** Die iPhone-Apps von Immich und Synology laden Fotos vom iPhone auf den eigenen Server, NyuOS liest sie ab P2 dort. Einmal komplett umziehen geht mit [Apples Übertragung](https://support.apple.com/118257), die aber nur zu Google Fotos führt
+- **Bester Weg am PC: Apples eigenes Programm (Idee von Mini, 26.12.2026, Schritt P6).** „iCloud für Windows“ läuft unverändert unter NyuOS, wie jedes andere Windows-Programm. Man meldet sich nur dort an. Es legt die Fotos in [`Bilder\iCloud Photos\Photos`](https://support.apple.com/en-gb/guide/icloud-windows/icw9f0ba665f/icloud) ab, „Fotos“ behandelt diesen Ordner als Quelle. Abgleichen, Löschen und erweiterter Datenschutz ([ab Fassung 14.1](https://support.apple.com/102595)) sind damit Apples Sache
+  - **Nicht einbauen, nicht nachbauen:** Apples [Lizenz](https://www.apple.com/legal/sla/docs/iCloudWindowsMS.pdf) verbietet Weitergeben und Zerlegen, Abschnitt 7 auch. NyuOS hilft beim Einrichten, das Programm holt sich jeder selbst
+  - **Haken 1, die Quelle:** Apple bietet es nur noch im Microsoft Store an, und die Lizenz spricht von einem Exemplar aus dem Store mit eigenem Microsoft-Konto. Einen Store hat NyuOS nicht. Ob und wie man es sauber bekommt, ist vor P6 zu klären
+  - **Haken 2, was NyuOS fehlt:** MSIX, WinRT und Cloud-Dateien (`cldapi.dll`, Platzhalter, die erst beim Öffnen laden), dazu [Windows-Medienfunktionen](https://support.apple.com/102361). Cloud-Dateien nützen auch OneDrive und Dropbox. Selbst ausprobiert ist nichts
+  - **Früher Versuch:** Fassung 7.21 von 2020 war die [letzte mit gewöhnlichem Installer](https://theapplewiki.com/wiki/ICloud_for_Windows) und hatte [einfache Ordner](https://support.apple.com/en-us/guide/icloud-windows/icw864162159/icloud) zum Herunterladen und Hochladen. Apple verteilt sie nicht mehr, ob die Anmeldung noch geht, ist offen, erweiterter Datenschutz geht damit nicht. Nur zum Ausprobieren, nicht zum Empfehlen
+  - **Löschen:** In neuen Fassungen löscht ein gelöschtes Bild im Ordner es [auf allen Geräten, 30 Tage lang wiederherstellbar](https://support.apple.com/en-gb/guide/icloud-windows/icw5c1e2d1a7/icloud). „Fotos“ steht deshalb auch hier auf „Sichern“ und fasst nichts Vorhandenes an. Ist das Programm zu, abgemeldet oder weg, gilt nichts als gelöscht
+- **Der Weg über das iPhone (P4) bleibt** für alle, die Apples Programm nicht wollen, und falls es unter NyuOS nicht läuft
+
+**Weitere Funde:**
+
+- **Immich:** Die Schnittstelle ist in Teilen als stabil gekennzeichnet, darunter Hochladen, Prüfsummen (SHA-1), Papierkorb und der Strom aller Änderungen. Dieser Strom nimmt laut [einem anderen Programm](https://github.com/Dreaming-Codes/immich-cloud-media/pull/19) seit Fassung 3 keine API-Schlüssel an, nur eine richtige Anmeldung. Für „Nur ansehen“ und „Sichern“ genügt deshalb ein Schlüssel ohne Recht zum Löschen, erst „Abgleichen“ braucht eine Anmeldung, von der NyuOS nur das Sitzungszeichen behält. Immich liefert fertige Vorschaubilder und findet Personen, Orte und Text selbst, das kann NyuOS übernehmen. Den Ordner von Immich fasst es nie direkt an
+- **Synology:** Die Ordner heißen nach unserem Stand `home/Photos` und `photo`, am Gerät nachprüfen. Neue Dateien dort liest das NAS ein, [nicht immer zuverlässig](https://www.synoforum.com/threads/a-folder-under-user-home-photos-is-not-being-indexed.10201/). Die inoffizielle Schnittstelle meldet manches als erledigt, [ohne etwas getan zu haben](https://github.com/castorfou/google-to-synology-photos/issues/12), deshalb liest NyuOS nach jedem Schritt nach und löscht darüber nie
+- **Google Fotos:** Seit dem [31. März 2025](https://developers.google.com/photos/support/updates) sehen fremde Programme nur noch, was sie selbst hochgeladen haben. Ein Abgleich ist damit nicht möglich, für niemanden
+
+**Automatisch abgleichen (Wunsch vom 26.12.2026):** Der PC ist die Mitte. Jede Quelle ist einzeln mit ihm verbunden und hat eine von drei Arten:
+
+| Art | Was von selbst passiert | Gelöscht wird |
+|---|---|---|
+| Nur ansehen | nichts, NyuOS zeigt nur | nie |
+| Sichern (Voreinstellung) | Neues vom PC geht zur Quelle | dort nie |
+| Abgleichen | Neues, Alben, Favoriten und Bearbeitungen in beide Richtungen | auf beiden Seiten, über den Papierkorb |
+
+Handys sind umgekehrt: Dort heißt „Sichern“ vom Handy auf den PC. Auf Wunsch holt jede Art die Originale auf den PC, sonst liegen dort nur Vorschaubilder.
+
+**Damit nie ein Bild verloren geht:**
+
+1. **Fehlen ist nicht gelöscht.** Eine Löschung zählt nur, wenn der Dienst sie ausdrücklich meldet. Netzlaufwerke melden nichts: Dort muss die ganze Liste fehlerfrei gelesen sein, die Kennung der Mediathek im Ordner liegen und das Bild in zwei Durchgängen mit mindestens einer Stunde Abstand fehlen. NAS aus, leerer Ordner, fremde Platte oder abgelaufene Anmeldung lösen nie etwas aus
+2. **Immer erst Papierkorb, 30 Tage, auf beiden Seiten.** Hat die Quelle keinen, verschiebt NyuOS in einen eigenen Ordner, den der Dienst nicht einliest. Geht auch das nicht, wird dort nicht gelöscht. Hat der Dienst einen eigenen mit kürzerer Frist, sagt die App das. Endgültiges Löschen gleicht NyuOS nie ab
+3. **Bremse:** Fehlen auf einmal mehr als 50 Bilder oder mehr als ein Zehntel (ab 10 Bildern), hält der Abgleich dieser Quelle an und fragt. Vorausgewählt ist „Fotos behalten“. Viele kleine Löschungen innerhalb eines Tages zählen zusammen. Vorbild ist die Grenze von [rclone](https://rclone.org/bisync/), die dort erst bei der Hälfte liegt
+4. **Löschungen wandern nicht weiter.** Was bei einem Dienst gelöscht wurde, löscht NyuOS höchstens auf dem PC, nie von selbst bei einem dritten. Eine Quelle auf „Sichern“ bleibt immer vollständig
+5. **Die letzte Kopie bleibt.** „Platz schaffen“ entfernt ein Original vom PC nur, wenn es bei der Quelle geprüft vollständig liegt: mit Prüfsumme des Dienstes, sonst durch Zurücklesen
+6. **Bearbeiten ändert nie das Original.** Es steht als Rezept daneben. Dienste, die das nicht verstehen, bekommen auf Wunsch eine zweite, fertige Fassung
+
+**Platz schaffen (Wunsch vom 26.12.2026, Schritt P2):** Ein Klick löscht auf diesem PC die Originale, die schon bei Immich, auf dem NAS oder bei einer anderen Quelle liegen. Dort bleiben sie. In der Mediathek bleiben die Fotos mit Vorschaubild sichtbar, eine kleine Wolke zeigt, dass das Original nur noch dort liegt. Beim Öffnen holt NyuOS es, auf Wunsch auch alle zurück. Vorbild ist [„Free Up Space“ in der Immich-App](https://docs.immich.app/features/mobile-app).
+
+- **Es ist kein Löschen im Sinne des Abgleichs.** Das Verzeichnis merkt sich zuerst „nur noch dort“, erst danach verschwindet die Datei. Auch eine Quelle auf „Abgleichen“ erfährt davon nichts. Der Befehl hat gar keinen Weg, bei einer Quelle zu löschen
+- **Geprüft wird unmittelbar davor, nicht nach altem Stand.** Die Quelle muss antworten, das Bild dort vollständig sein und nicht im Papierkorb liegen. Immich nennt die Prüfsumme (SHA-1) des Originals, vom Netzlaufwerk liest NyuOS die Datei zurück. Die Datei hier wird dafür frisch gelesen. Passt etwas nicht, bleibt sie, und das Fenster sagt, wie viele warum bleiben
+- **Zählt nicht als zweiter Ort:** eine andere Stelle auf derselben Festplatte, auch ein Immich, das auf diesem PC läuft, ein Wechselmedium, Google Fotos und alles, was ein Dienst nur verkleinert speichert
+- **iCloud über Apples Programm (P6) ist ausgenommen.** Wer dort im Ordner löscht, löscht in iCloud auf allen Geräten. NyuOS fasst den Ordner nicht an, Platz gibt dort nur Apples Programm frei. Liegt dasselbe Bild zusätzlich bei Immich, ändert das daran nichts
+- **Kein Papierkorb,** sonst würde kein Platz frei. Das Original ist ja geprüft woanders, zurück kommt es von dort. Das Fenster sagt vorher, wo es bleibt
+- **Ab Werk bleiben** die letzten 30 Tage und Favoriten auf dem PC, beides abschaltbar. Foto und Film eines bewegten iPhone-Bildes sowie Rohbild und JPEG gehen nur zusammen. Rezepte von Bearbeitungen bleiben immer
+- **„Originale auf diesem PC“** holt so entfernte Bilder nicht von selbst wieder, sonst wäre der Platz gleich wieder weg
+- **Liegt ein Bild nur noch an einem Ort,** steht das am Bild. Wer es dann in „Fotos“ löscht, liest vorher, dass es die letzte Kopie ist. Löscht jemand es direkt bei Immich, hilft nur noch dessen Papierkorb
+- **Von selbst, wenn der Platz knapp wird:** ab Werk aus. Es gelten dieselben Regeln und die Grenzen der Warnung bei wenig Platz, deren Mitteilung auch hierher führt, wenn sich genug frei machen lässt
+- **Ein kaputtes Bild hält den Rest nicht auf.** In der Immich-App [kann genau das passieren](https://github.com/immich-app/immich/issues/26126). NyuOS lässt es aus und nennt es am Ende
+- **Fertig, wenn** ein Test mit nachgebauter Gegenstelle zeigt: Bei Abbruch an jeder Stelle, falscher Prüfsumme, Bild im Papierkorb, Quelle mittendrin weg und während des Klicks geänderter Datei geht kein Original verloren, und die Gegenstelle bekommt nie einen Löschbefehl
+
+**Suche mit Mello (Wunsch vom 26.12.2026, Schritt P2):** „Mama am Strand, letzten Sommer“ statt Filter zusammenklicken.
+
+- **Mello übersetzt nur den Satz in Filter:** Person, Ort, Zeit, Quelle, Art und Bildinhalt. Gesucht wird danach in der App. Die Filter stehen sichtbar unter dem Suchfeld und lassen sich einzeln ändern, so sieht man auch, wenn sie etwas falsch versteht
+- **Sie bekommt dafür keine Bilder,** auch keine Namen, Orte oder Treffer aus der Mediathek. Namen löst die App selbst auf. Nur der getippte Satz geht an die Verbindung, die für Mello eingestellt ist, eigener Server oder Anbieter, und das steht dabei
+- **Bildinhalt** („Strand“, „roter Schal“) kommt von der Quelle, bei Immich über deren [Suche nach Inhalt](https://v1.128.0.archive.immich.app/docs/api/search-smart), die sich auch auf Personen eingrenzen lässt. Kann eine Quelle das nicht, findet die Suche dort nach Datum, Ort, Album, Name und mit O2 nach Text im Bild, und sagt das
+- **Ohne Mello** geht die gewöhnliche Suche genauso, einfache Dinge wie „August 2025“ brauchen kein Modell. Mello ist ab Werk aus, sucht nur in freigegebenen Quellen und Alben, löscht und ändert nichts
+- **Einzelne Bilder erklären** kann sie auf Wunsch auch. Dann geht genau dieses Bild an das Modell, bei einem Anbieter im Internet erst nach Rückfrage
+
+**Personen (Wunsch vom 26.12.2026):** Was das System dahinter erkannt hat, zeigt „Fotos“ unter „Personen“.
+
+| Quelle | Personen | Stand |
+|---|---|---|
+| Immich | ja, mit Namen und Gesichtsbild über die [beschriebene Schnittstelle](https://immich.app/docs/api/search-person), das Leserecht dafür ist einzeln | P2 |
+| iCloud Fotos | **nein.** Apple gibt anderen Programmen die erkannten Personen nicht heraus: In der [Liste der Sammlungen](https://developer.apple.com/documentation/photos/phassetcollectionsubtype) für iPhone-Apps fehlen sie, und über Apples Windows-Programm kommen nur die Bilddateien an | nur mit eigener Erkennung |
+| Synology Photos | nur über die inoffizielle Schnittstelle | P5, abschaltbar |
+| Nextcloud | hängt an Zusatz-Apps auf dem Server, nicht geprüft | offen |
+| Offene Schnittstelle (unten) | ja, wenn der Server es anbietet | P8 |
+| PC, NAS, iCloud und alles ohne eigene Erkennung | eigene Erkennung auf dem PC | nach 10.3, ab Werk aus |
+
+- **Dieselbe Person bei zwei Quellen** führt NyuOS nur nach Bestätigung zusammen. Gleicher Name allein genügt nicht
+- **Namen** kommen zuerst nur von der Quelle. Umbenennen in „Fotos“ gilt erst einmal nur hier
+- **Eigene Erkennung:** Das Modell, das Immich benutzt, ist [nicht für kommerzielle Nutzung frei](https://github.com/deepinsight/insightface) und kommt deshalb nicht mit. [SFace](https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/README.md) steht unter Apache 2.0, wie gut es ist, muss ein Versuch zeigen. Gesichtsdaten bleiben verschlossen auf dem PC, gehen nie an Mello oder eine Quelle und verschwinden beim Abschalten
+
+**Bilder aus „Fotos“ auswählen (Wunsch vom 26.12.2026, Schritt P9):** Fragt ein Programm nach einem Bild, zeigt das Fenster „Öffnen“ auch die Mediathek, samt Bildern, die nur bei Immich liegen. Die werden beim Auswählen kurz geholt. Entwurf: `uebergabe/entwuerfe/bilder-auswahl.png`, freigegeben am 26.12.2026.
+
+- **Ohne Zutun der Programme:** `GetOpenFileName` und `IFileOpenDialog` kommen in NyuOS beide aus unserer `comdlg32`. „Fotos“ steht dort oben links, sobald der Filter des Programms Bilder zulässt. Das Programm bekommt den Pfad einer gewöhnlichen Datei. Programme mit eigenem Auswahlfenster haben davon nichts
+- **Das Programm sieht nur die Auswahl:** Heute läuft der Dialog im Prozess des Programms. Mediathek, Vorschaubilder und die Anmeldung bei Immich dürfen dort nie hinein. Den Teil „Fotos“ zeichnet deshalb ein eigener Prozess, und zurück kommen nur die gewählten Bilder. Für KI-Agenten und Programme in der Sandbox gilt dasselbe
+- **Kopien:** Geholt wird das Original in einen Ordner je Benutzer, nach 7 Tagen löscht NyuOS es. Ändert ein Programm die Kopie, bleibt das Bild bei Immich, wie es ist, und eine geänderte Kopie löscht NyuOS nicht von selbst. Merkt sich ein Programm nur den Pfad, fände es das Bild danach nicht mehr. Sauber löst das erst eine Datei, die sich beim Öffnen wieder füllt (Cloud-Dateien, die P6 ohnehin braucht)
+- **Format:** Kann das Programm laut Filter kein HEIC, WebP oder AVIF, bekommt es ein JPEG. HEIC wartet auf die Klärung unten
+- **Fehlt noch:** mehrere Dateien auf einmal im Dialog, und die Verbindung zu Immich aus P2
+- **Unter normalem Windows** gehört der Dialog Microsoft. „Fotos“ kann sich dort mit der [Cloud Files API](https://learn.microsoft.com/windows/win32/cfapi/build-a-cloud-file-sync-engine) (ab Windows 10 1709) als eigener Ort im Explorer anmelden, wie OneDrive. Die Bilder erscheinen dann auch in den Dateidialogen und laden beim Öffnen. Eine Zeitleiste gibt es darin nicht, nur Ordner nach Jahr, Monat und Album. Kommt frühestens nach P7, ausprobiert ist es nicht
+
+**Offene Schnittstelle (Wunsch vom 26.12.2026, Schritt P8):** Andere Systeme bauen einen beschriebenen Endpunkt ein, danach verbindet sich „Fotos“ direkt damit, ohne dass wir je System etwas bauen. Einen verbreiteten Standard dafür haben wir nicht gefunden.
+
+- **Einfach zu bauen:** gewöhnliches HTTPS mit JSON, Beschreibung als OpenAPI. Gefunden wird der Server über seine Adresse (`/.well-known/nyu-photos`) und im Heimnetz von selbst (mDNS). Der Name ist ein Vorschlag
+- **Pflicht ist wenig:** sagen, was man kann, Bilder seitenweise auflisten, Original und Vorschaubild liefern, Prüfsumme (SHA-256) nennen. Damit geht „Nur ansehen“
+- **Alles andere sagt der Server an:** Hochladen (fortsetzbar), Alben, Favoriten, Papierkorb, Änderungen seit dem letzten Mal, Personen, Suche nach Inhalt. Was fehlt, blendet „Fotos“ aus
+- **Unsere Regeln gegen Bildverlust gelten auch hier:** „Abgleichen“ gibt es nur bei Servern mit Papierkorb und ausdrücklich gemeldeten Löschungen, „Platz schaffen“ nur mit Prüfsumme des Originals. Jede Mediathek hat eine feste Kennung. Ist der Stand beim Server zu alt, liest „Fotos“ alles neu und löscht nichts
+- **Anmelden** über die Seite des Servers im Browser (OAuth 2 mit PKCE) oder mit einem Schlüssel, Rechte getrennt nach Lesen, Schreiben und Löschen. Kein fremder Code läuft in der App, eine Quelle ist nur eine Adresse
+- **Für Entwickler dabei:** Anleitung auf nyuos.de, ein kleiner Beispielserver und ein Prüfprogramm, das einen Server durchtestet und in Worten sagt, was nicht stimmt. Beschreibung und Beispiel unter einer freien Lizenz ohne Bedingungen (Vorschlag: MIT), damit auch andere Apps und geschlossene Systeme sie nutzen können
+- **Wer nichts ändern kann,** stellt ein kleines Übersetzerprogramm davor. Immich und Nextcloud sprechen wir weiter direkt an
+- **Fassungen:** Unbekannte Felder werden übergangen, unverträgliche Änderungen bekommen eine neue Nummer, die alte bleibt mindestens ein Jahr
+
+**Fotos für Windows (Wunsch vom 26.12.2026, Schritt P7):** dieselbe App, auch ohne NyuOS, kostenlos und quelloffen, für Windows 10 und 11.
+
+- **Machbar, weil unsere Programme schon Windows-Programme sind** und ihre Fenster über `user32` und `gdi32` zeichnen. Manche rufen aber Dinge auf, die es nur in NyuOS gibt. „Fotos“ hält das in einer dünnen Schicht getrennt, von P1 an, und wird bei jedem Schritt auch auf echtem Windows getestet
+- **Windows bringt manches mit, was NyuOS noch fehlt:** Netzlaufwerke, Speicher für Zugangsdaten, Video. HEIC geht, wenn die Erweiterung von Microsoft da ist. **iCloud über Apples Programm** läuft dort ohnehin, dieser Weg lässt sich also auf Windows lange vor P6 bauen und prüfen
+- **Mello** gibt es in dieser App nur für die Suche. Eigenen Server oder Anbieter trägt man dort selbst ein, der Schlüssel liegt im Anmeldespeicher von Windows
+- **Nicht dabei** ist, was am System hängt: Handy-App, Teilen und Texterkennung kommen dort erst, wenn sie auch unter Windows laufen
+- **Name, Unterschrift, Updates und öffentlicher Quelltext:** gilt für alle Apps, siehe „Unsere Apps auch für Windows“ in Abschnitt 11
+- **Reihenfolge:** erst Mini, dann eine Testfassung für wenige, dann alle. „Abgleichen“ kommt auch unter Windows erst mit P3
+
+**Konflikte:**
+
+| Fall | Was NyuOS tut |
+|---|---|
+| Auf beiden Seiten bearbeitet | behält beide Fassungen sofort, ohne zu warten. Das Fenster dazu öffnet nur, wer eine davon loswerden will |
+| Hier gelöscht, dort bearbeitet | das Bild bleibt, die Bearbeitung gewinnt |
+| Titel, Favorit, Alben auf beiden Seiten geändert | jede Angabe für sich zusammenführen, bei derselben Angabe gilt die neuere, die alte bleibt im Verlauf |
+| Gleicher Name, anderes Bild | beide bleiben, das zweite bekommt eine Nummer |
+| Gleiches Bild an mehreren Orten | einmal anzeigen, erkannt an der Prüfsumme des Inhalts, nie am Namen |
+| Fast gleiches Bild (HEIC und daraus erzeugtes JPEG) | nur vorschlagen, nie von selbst entfernen |
+| Uhren gehen verschieden | entschieden wird nach dem letzten gemeinsamen Stand, die Uhrzeit zählt nur bei Titel und Ähnlichem |
+
+- **Abbruch mittendrin:** Jede Datei kommt unter einem vorläufigen Namen an, wird geprüft und dann umbenannt. Vor jedem Schritt steht er in einem Protokoll, nach einem Absturz macht der Abgleich dort weiter
+- **Beim ersten Verbinden** wird nur zusammengeführt, nie gelöscht. Vorher steht da, wie viel wohin geht
+- **Neu aufgesetzter Server:** Kennt NyuOS die Kennung der Gegenseite nicht mehr, beginnt es wie beim ersten Verbinden
+- **Rücksicht:** nur in gewählten Netzen, im Akkubetrieb sparsam, im Spielmodus angehalten
+- **Abgleich ist keine Sicherung.** Das sagt die App auch, und rät zu einer Quelle auf „Sichern“
+
+**Was NyuOS noch fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Verzeichnis der Mediathek, Aufnahmedaten (EXIF), Vorschaubilder auf Vorrat | alles | P1 |
+| HEIC und Rohbilder. PNG, JPEG, WebP, AVIF und TIFF gehen in NyuPhotos | iPhone-Fotos sind meist HEIC | HEIC wartet auf die Klärung unten |
+| Farbprofile (Display P3), HDR | Farben von Handyfotos stimmen sonst nicht ganz | einfache Umrechnung in P1, voll mit F1 |
+| Netzlaufwerke (SMB 3 mit Signatur und Verschlüsselung) | NAS, Synology | P2 oder vorher mit „Dateien“. Vorlage: das Rust-Projekt [smb](https://docs.rs/crate/smb/latest), Lizenz noch prüfen |
+| Gerätesuche (mDNS) | NAS und Immich finden | D1 |
+| Speicher für Zugangsdaten (`CredWrite` und die Seite dazu) | Anmeldungen, auch für „Dateien“ | P2. Der Unterbau ist da: `CryptProtectData` mit eigenem Schlüssel je Konto |
+| Eigenes Zertifikat eines Heimservers bestätigen | Immich zuhause läuft oft ohne oder mit selbst ausgestelltem Zertifikat | P2, einmal bestätigen und merken |
+| Video und Ton | Videos, bewegte iPhone-Bilder (Foto und kurzer Film) | 6.9. Bis dahin werden sie gesichert und als Vorschaubild gezeigt |
+| Dateisystem ohne die 4-GB-Grenze von FAT32, das einen Stromausfall übersteht | lange Videos, Abgleich in beide Richtungen | 8.2 |
+| Personen und Dinge auf dem PC erkennen | Suche ohne Server | nach 10.3, bis dahin nur, was die Quelle schon weiß (siehe „Personen“) |
+
+- **HEIC:** Der Inhalt ist mit H.265 gepackt, dafür verlangen [Patentinhaber Gebühren auf Software](https://accessadvance.com/topic-what-do-we-license/), ob auch für reine Bilder, steht dort nicht. Es gilt die Entscheidung vom 25.12.2026: zuerst die Grafikkarte, sonst FFmpeg, und vor der Weitergabe klären. Bilder von Immich zeigt NyuOS auch ohne, mit dessen Vorschaubildern
+- **Rohbilder:** zuerst das eingebettete JPEG, später [LibRaw](https://github.com/LibRaw/LibRaw)
+
+**Schutz:**
+
+- Bilder entpackt ein Prozess ohne Rechte. Der Abgleich läuft in einem eigenen Container, der nur die Mediathek und die Adressen der gewählten Quellen erreicht
+- Je Dienst nur die nötigen Rechte. Wer „Nur ansehen“ oder „Sichern“ wählt, gibt NyuOS kein Recht zum Löschen, soweit der Dienst das trennt (Immich kann es)
+- Zugangsdaten liegen mit dem Schutzschlüssel des Kontos verschlossen, kein Programm und kein Agent bekommt sie zu sehen
+- Unverschlüsselte Adressen nur in privaten Netzen und mit Hinweis
+- Aufnahmeorte bleiben beim Teilen ab Werk weg, Gesichter werden nur auf dem PC oder dem eigenen Server erkannt
+
+**Mit anderen Teilen des Systems:**
+
+- **Dateien:** NAS und Zugangsdaten sind dieselben wie auf der Startseite, einmal verbinden genügt
+- **Texterkennung** (eigener Entwurf): Text in Fotos landet im selben Suchindex, die App liest nicht doppelt
+- **Teilen:** „Teilen“ öffnet das Fenster aus D1, Empfangenes lässt sich gleich in die Mediathek legen
+- **Mello:** siehe „Suche mit Mello“
+- **Home Server** (Abschnitt 18): spricht später dieselben Regeln
+
+**Fertig ist jeder Schritt, wenn** ein Test mit nachgebauter Gegenstelle ihn besteht. Für P3 heißt das: Verbindung und Strom an jeder Stelle gekappt, leerer Ordner, vertauschte Platte, neu aufgesetzter Server, falsche Uhr, dazu zehntausend zufällige Folgen von Änderungen auf beiden Seiten. Danach muss jedes Bild noch da sein, in der Mediathek oder im Papierkorb.
+
+### Standardordner für Spiele (Wunsch vom 26.12.2026)
+
+Einmal festlegen, wohin neue Spiele kommen, und jeder Launcher hält sich daran, ohne Umweg über seine Einstellungen. Entwurf: `uebergabe/entwuerfe/spieleordner.png`, freigegeben am 26.12.2026. Gebaut ist nichts.
+
+**Was die Launcher heute tun:** Windows hat dafür keinen gemeinsamen Schalter. Die Fundstellen stammen aus offenem Code anderer Projekte, nicht aus Angaben der Hersteller. Selbst geprüft ist nur Steam, und nur lesend auf einem Windows-PC mit einer einzigen Bibliothek. Vor dem Bau jede Zeile am echten Programm nachprüfen.
+
+| Launcher | Wo der Ordner steht | Weg in NyuOS |
+|---|---|---|
+| Steam | Bibliotheken in `libraryfolders.vdf`. Welche davon Standard ist, steht je Steam-Konto in `userdata\<Konto>\config\localconfig.vdf` als `LastInstallFolderIndex`. Fehlt der Wert, gilt der Ordner von Steam selbst | frisch installiert: umleiten. Sind schon Spiele da: Bibliothek eintragen |
+| Epic Games | `%LOCALAPPDATA%\EpicGamesLauncher\Saved\Config\Windows\GameUserSettings.ini` (auch unter `WindowsEditor` gesehen), Abschnitt `[Launcher]`, `DefaultAppInstallLocation` | eintragen |
+| EA app | `%ProgramData%\EA Desktop\machine.ini`, `machine.downloadinplacedir`, je Konto `user.downloadinplacedir` in `%LOCALAPPDATA%\Electronic Arts\EA Desktop\user_*.ini` | eintragen |
+| Ubisoft Connect | `%LOCALAPPDATA%\Ubisoft Game Launcher\settings.yaml`, `misc: game_installation_path` | eintragen |
+| GOG Galaxy | `%ProgramData%\GOG.com\Galaxy\config.json`, `libraryPath` | eintragen |
+| Battle.net | `%APPDATA%\Battle.net\Battle.net.config`, `Client.Install.DefaultInstallPath` | eintragen |
+| Riot Client | keine gemeinsame Vorgabe gefunden, der Pfad steht je Spiel in `%ProgramData%\Riot Games\Metadata` | nichts tun, der Client fragt selbst |
+| Xbox | nutzt den Speicherort von Windows für neue Apps und eigene Paketdienste | erst mit MSIX und nur, wenn die App überhaupt läuft |
+| Unbekannte | unbekannt | nach dem ersten Spiel Umleiten anbieten |
+
+**Zwei Wege:**
+
+- **Eintragen:** NyuOS schreibt den Ordner in die Datei des Launchers. Nur wenn er zu ist, sonst überschreibt er sie beim Beenden. Es ändert genau den einen Wert, legt vorher eine Sicherung an und liest danach nach. Versteht es die Datei nicht, lässt es sie in Ruhe und sagt das. In denselben Dateien stehen bei manchen Launchern Anmeldedaten, sie kommen deshalb nie in Protokolle.
+- **Umleiten:** Der Ordner des Launchers bleibt als Pfad bestehen und führt auf das andere Laufwerk, wie bei „System und Daten auf getrennten Datenträgern“ (Abschnitt 15).
+  - Bei Steam ist das `steamapps`, und zwar vor dem ersten Start. Eintragen allein genügt dort nicht: Der Standard gilt je Steam-Konto, und das gibt es erst nach der Anmeldung. Bis Steam wieder zu ist, läge das erste Spiel schon am alten Ort.
+  - Fragt ein Launcher nach dem freien Platz im umgeleiteten Ordner, nennt NyuOS den des Ziels. Fragt er nur nach `C:`, sieht er den Platz auf `C:` und kann ein großes Spiel zu Unrecht ablehnen. Dann bleibt nur Eintragen.
+  - Zwischenablage und fertiges Spiel müssen beide im umgeleiteten Ordner liegen, sonst scheitert das Verschieben am Laufwerkswechsel.
+  - Einen unbekannten Launcher erkennt NyuOS nicht von selbst, denn sein Spieleordner ist erst nach dem ersten Spiel zu sehen (Mitschreiben, Abschnitt 15). Dann bietet es an, das Spiel umzuziehen und ab da umzuleiten.
+  - Manche Kopierschutz- und Anti-Cheat-Programme könnten sich an Umleitungen stören. Im Zweifel nicht umleiten, umgangen wird nichts.
+
+**Regeln:**
+
+- Ein Unterordner je Launcher, zum Beispiel `D:\Spiele\Steam`. `D:\Spiele` selbst darf nur ein Administrator ändern, sonst könnte ein Programm den Ordner gegen eine Falle tauschen, in die ein Dienst mit hohen Rechten schreibt. Die Unterordner bekommen die Rechte, die der Launcher an seinem üblichen Ort hätte.
+- Was im Launcher selbst gewählt wurde, gewinnt. NyuOS merkt sich, was es eingetragen hat. Steht später etwas anderes da, ist das ein „Eigener Ordner“ und bleibt.
+- Installierte Spiele bleiben liegen, umziehen ist ein eigener Schritt im Launcher.
+- Fehlt das Laufwerk, landet nichts heimlich auf `C:`.
+- Die Frage kommt einmal, beim ersten Launcher und nur bei mehreren Laufwerken. Ohne Antwort bleibt alles wie vom Hersteller vorgesehen.
+- Je Launcher abschaltbar („Nichts einstellen“).
+
+**Seite „Spiele“** in den Einstellungen, nach „Speicher“: Ordner, Zeile zum Spielmodus, darunter die Launcher. Was im Spieleordner oder in einer Launcher-Bibliothek liegt, zählt für den „Spielmodus“ als Spiel.
+
+**Schritt G1,** nach 10.2 und vor S2: Vorher läuft kein Launcher, an dem sich etwas prüfen ließe, und S2 erkennt Spiele an diesem Ordner. Umgeleitete Ordner sind bis dahin aus 8.3 da. Fertig ist es, wenn bei jedem Launcher der Tabelle ein kleines kostenloses Spiel ohne weiteres Zutun am gewählten Ort landet, auch gleich nach der ersten Anmeldung, und wenn eine eigene Wahl im Launcher erhalten bleibt.
+
+### Spielmodus (Wunsch vom 26.12.2026)
+
+Beim Spielen tritt zurück, was für Spiel und Kommunikation nicht wichtig ist. Entwurf: `uebergabe/entwuerfe/spielmodus.png`, freigegeben am 26.12.2026: Fremde Programme werden gebremst, Pausieren ist wählbar. Gebaut ist nichts.
+
+**Kurz:** Machbar, und der Kernel kann einen Teil schon. Der Gewinn liegt bei Rucklern und nicht bei der durchschnittlichen Bildrate. Deshalb bremst der Spielmodus ab Werk und hält nur an, was dafür gemacht ist oder was der Benutzer auswählt.
+
+**Drei Stufen für Programme:**
+
+| Stufe | Was passiert | Gefahr |
+|---|---|---|
+| Normal | nichts | keine |
+| Bremsen (Vorgabe) | Das Programm bekommt CPU, Datenträger und Netz erst, wenn das Spiel sie nicht braucht. Es läuft langsamer weiter | gering |
+| Pausieren | Alle Threads stehen, der Arbeitsspeicher bleibt belegt | Verbindungen können abreißen, Downloads abbrechen. Andere Programme, die auf das pausierte warten, hängen mit |
+
+**Was womit geschieht:**
+
+| Was | Beim Spielen |
+|---|---|
+| Suchindex samt Texterkennung, Updates von NyuOS, volle Virenprüfung, Aufräumen, Vorschaubilder | pausiert. Es sind eigene Aufgaben, sie halten an sicheren Stellen an und holen danach alles nach |
+| Browser, Büro, Packer, Cloud-Abgleich und alles Übrige | gebremst, auf Wunsch pausiert |
+| Downloads, auch die des Launchers | gebremst, einstellbar. Launcher werden selbst nie pausiert, viele Spiele brauchen sie |
+| Kommunikation wie Discord und TeamSpeak | normal |
+| Aufnahme und Stream wie OBS Studio | normal |
+| Wer gerade Ton abspielt oder das Mikrofon benutzt | normal, auch wenn NyuOS das Programm nicht kennt |
+| Spiel, Launcher, Anti-Cheat und alles, was sie starten | normal. Angehaltenes Anti-Cheat würde Verbindungsabbruch oder Sperre riskieren |
+| Firewall, Echtzeitschutz, Rechteabfrage, Anmeldung, Ton, Netzwerk, Eingabe, Schreibtisch | nie angefasst, nicht einstellbar |
+| Bedienungshilfen, VPN | nie angefasst |
+| Installationen und Sicherungen, die schon laufen | höchstens gebremst, bis sie fertig sind. Halb fertig stehen lassen wäre gefährlicher als etwas Last |
+
+- **Echtzeitschutz bleibt an.** Jede Datei wird nur einmal geprüft, bis sie sich ändert (Abschnitt 19), das kostet im laufenden Spiel kaum etwas. Ausschalten wäre genau das, was ein als Spiel getarnter Schädling will.
+- **Fragen:** Rechteabfragen und Funde des Virenschutzes kommen immer durch. Netzwerkfragen von Hintergrundprogrammen warten bis nach dem Spiel, ihre Verbindung wartet so lange mit. Die des Spiels kommen sofort. Mitteilungen werden gesammelt, ab Werk kommen nur Anrufe durch.
+
+**So erkennt NyuOS ein Spiel,** in dieser Reihenfolge:
+
+1. Der Benutzer hat es festgelegt. Das gilt immer, auch als „kein Spiel“.
+2. Es liegt in der Bibliothek eines Launchers oder im Spieleordner (siehe „Standardordner für Spiele“).
+3. Sonst schlägt NyuOS es höchstens vor: Vollbild und 3D-Grafik allein reichen nicht, das tun auch Videoplayer, Browser und Blender.
+
+Der Spielmodus beginnt, wenn das Fenster des Spiels vorn ist, nicht schon beim Launcher. Kurz zu Discord wechseln beendet ihn nicht. Er endet, wenn das Spiel zu oder länger als 30 Sekunden minimiert ist. Stürzt es ab, läuft sofort alles weiter.
+
+**Bedienung:** Ab Werk aus wie alle Zusatzfunktionen. Nach dem ersten erkannten Spiel fragt die Pille einmal, nie mittendrin. Einstellungen stehen unter „Spiele › Spielmodus“, dort auch Ausnahmen je Programm und je Spiel. Im Kontrollzentrum (Starttaste+A) ist zu sehen, was gerade zurücktritt, und jedes Programm lässt sich dort sofort fortsetzen. Ein Klick auf ein pausiertes Programm weckt es.
+
+**Wie viel bringt das?** Selbst gemessen ist noch nichts. Bei Windows, wo der Spielmodus vor allem anders zuteilt, sieht es so aus:
+
+| Messung | Ergebnis mit Spielmodus |
+|---|---|
+| [PC Gamer, 2017](https://www.pcgamer.com/uk/windows-10-game-mode-tested), frühe Fassung | starke CPU: 0 bis 1 % langsamer, Hitman 4 %. Schwache CPU: je nach Spiel 3 % schneller bis 14 % langsamer. Unnötiges schließen half mehr |
+| MakeUseOf, Laptop, [hier wiedergegeben](https://gaming-st.com/trouble-settings/windows11-game-mode-average-fps-1percent-low/) | im Schnitt höchstens 2 % schneller. Forza Horizon 5 mit Edge und Discord daneben: langsamstes 1 % der Bilder von 48 auf 72 je Sekunde |
+| MakeUseOf, Desktop, [hier wiedergegeben](https://windowsforum.com/windows-news.4/windows-11-game-mode-can-hurt-cpu-bound-fps-in-some-games.441277/) | zwei von drei Spielen im Schnitt 4 bis 5 % langsamer |
+
+Daraus folgt für NyuOS:
+
+- **Viel** bringt es, wenn im Hintergrund wirklich gerechnet, kopiert oder geladen wird und die CPU knapp ist, vor allem bei wenigen Kernen.
+- **Fast nichts** bringt es auf einem ruhigen PC oder wenn die Grafikkarte die Grenze ist. Programme, die nichts tun, kosten auch kaum etwas.
+- **Es kann schaden,** wenn ein Helfer des Spiels gebremst wird. Deshalb zählt alles zum Spiel, was es selbst oder der Launcher startet, und jedes Spiel lässt sich ausnehmen.
+- Arbeitsspeicher wird durch Pausieren nicht frei. Ist er knapp, hilft nur Schließen.
+
+**So wird gemessen:**
+
+- **Beim Entwickeln:** dieselbe Szene, abwechselnd mit und ohne, je fünf Läufe. Einmal auf ruhigem System, einmal mit fester Last (Browser mit 20 Tabs, Packen, Download, Sprachchat). Verglichen werden der Schnitt, das langsamste 1 % und Bilder, die doppelt so lange dauern wie üblich.
+- **Fertig ist es,** wenn unter Last das langsamste 1 % mindestens 90 % des Werts auf ruhigem System erreicht, ohne Last kein Wert um mehr als 2 % sinkt und der Sprachchat keine Aussetzer hat. Wird das verfehlt, kommt der Spielmodus nicht.
+- **Für den Benutzer:** „Wirkung messen“ vergleicht zwei Durchgänge derselben Stelle und sagt auch, wenn es nichts bringt. Die Zeiten der Bilder nimmt NyuOS dort, wo sie ausgegeben werden. Ins Spiel wird dafür nichts eingeschleust, sonst schlüge Anti-Cheat an.
+
+**Was es schon gibt:** 32 Prioritäten, Prozesse anhalten und fortsetzen (`inspect::suspend`), Jobs, Auswahl der CPU-Kerne, Dienste, „Nicht stören“, Pille und Kontrollzentrum.
+
+**Was fehlt:**
+
+| Fehlt | Warum es nötig ist | Schritt |
+|---|---|---|
+| CPU nach Programmen aufteilen | Prioritäten allein reichen nicht: Wer 300 ms wartet, kommt heute trotzdem dran (`PATIENCE`), und viele Threads wiegen mehr als wenige. Schon länger offen, siehe „Gerechtigkeit“ in Abschnitt 16 | S1 |
+| Ganze Gruppen zugleich anhalten, mit eigenem Zähler | Hält jemand ein Programm im Systemmonitor an, darf das Ende des Spiels es nicht wecken. Vorbild ist der [Desktop Activity Moderator](https://learn.microsoft.com/windows/compatibility/desktop-activity-moderator) von Windows, der Programme im Standby als Gruppe über Jobs anhält | S1 |
+| Rangfolge am Datenträger und im Netz | Kopieren und Laden im Hintergrund bremsen das Nachladen im Spiel und erhöhen den Ping | S1 |
+| Schnelle und sparsame Kerne unterscheiden | Hintergrund gehört auf die sparsamen | S1 |
+| Vollbild melden (`SHQueryUserNotificationState`), Prioritäten für Ton (`avrt`), Auskunft `HasExpandedResources` | Programme fragen danach. Eigene Kerne nur fürs Spiel gibt es nicht, das sagt die Auskunft ehrlich | S2 |
+| Bibliotheken der Launcher lesen, Seite, Hinweise, Messung | sichtbar für den Benutzer | S2 |
+
+**Damit Pausieren nichts blockiert:** Ein angehaltenes Programm kann eine Sperre halten, auf die ein anderes wartet. Wartet ein laufendes Programm auf ein pausiertes (Nachricht ans Fenster, Pipe, gemeinsame Sperre), weckt NyuOS es und bremst es für den Rest des Spiels nur noch. Pausierte Fenster gelten nicht als abgestürzt. Tastatur-Haken pausierter Programme setzen aus. Zusammengehörende Prozesse werden immer gemeinsam angehalten.
+
+**Schutz:** Kein Programm kann sich selbst zum Spiel erklären oder andere pausieren, das entscheiden nur Erkennung und Benutzer. Was nie angefasst wird, steht im Kernel fest. Betroffen sind nur Programme desselben Benutzers. Das Spiel bekommt keine zusätzlichen Rechte und keine Echtzeit-Priorität, sonst könnte es Ton und Eingabe aussperren.
+
+**Stufen:** S1 und S2, eingeordnet in Abschnitt 6 vor und nach 10.2.
+
+### Infobereich neben der Uhr (Wunsch vom 26.12.2026)
+
+Der Platz neben der Uhr, an dem Programme wie Sprachchat, Musik oder Cloud-Abgleich weiterlaufen, wenn ihr Fenster zu ist. Entwurf: `uebergabe/entwuerfe/infobereich.png`, freigegeben am 26.12.2026. Gebaut wird erst nach dem Umzug des Repos.
+
+**Kurz:** Die Hälfte des Wegs gibt es schon. Programme melden ihre Symbole bei uns an, wir merken sie uns, zeigen sie aber nicht. Statt winziger Symbole hinter einem Pfeil kommen Kacheln mit Namen, dazu Zustand und Verbrauch.
+
+**Was es schon gibt:** `Shell_NotifyIcon` in unserer `shell32` nimmt Anmelden, Ändern und Abmelden an, in allen Größen der Struktur und mit GUID. Sprechblasen werden zu Mitteilungen und erscheinen in der Pille oben in der Mitte. Ein Klick darauf erreicht das Programm. Für sichtbare Symbole meldet `NIM_ADD` ehrlich 0.
+
+**So kommen die Symbole zu uns:**
+
+| Schritt | Was passiert |
+|---|---|
+| Anmelden | Das Programm ruft [`Shell_NotifyIcon`](https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shell_notifyicona) auf und gibt Symbol, Text und ein eigenes Fenster an. `shell32` reicht Bild und Text über `NyuNotify` an die Leiste weiter. Das ist neu |
+| Klick | Die Leiste schickt dem Fenster die Nachricht, die das Programm sich ausgesucht hat, in der [alten oder neuen Form](https://learn.microsoft.com/windows/win32/api/shellapi/ns-shellapi-notifyicondataw) (Fassung 0 und 3 oder Fassung 4) |
+| Rechtsklick | Das Programm zeichnet sein Menü selbst. Es bekommt dafür kurz das Recht, nach vorn zu kommen, sonst schließt das Menü beim Klick daneben nicht. `NIM_SETFOCUS` gibt den Fokus an die Leiste zurück |
+| Tastatur | Eingabe schickt `NIN_KEYSELECT`, die Menütaste `WM_CONTEXTMENU`, bei älteren Fassungen die Mausnachrichten |
+| Platz | `Shell_NotifyIconGetRect` sagt, wo das Symbol steht. Ist die Übersicht zu, gilt der Pfeil |
+| Neustart der Leiste | Alle Fenster bekommen [`TaskbarCreated`](https://learn.microsoft.com/windows/win32/shell/taskbar), die Programme melden sich dann neu an. Nötig, sobald der Schreibtisch mit 8.1 ein eigenes Programm ist |
+| Ende | Ist das Fenster oder der Prozess weg, verschwindet das Symbol sofort. Geistersymbole wie bei Windows gibt es nicht |
+
+**Was besser wird:**
+
+- **Namen statt Rätsel:** Hinter dem Pfeil liegt „Im Hintergrund“ mit einer Kachel je Programm, vier nebeneinander, mit Symbol und Namen. So passen 16 Programme ohne Scrollen hinein. Eine Zeile unten zeigt Zustand und Arbeitsspeicher der gewählten Kachel. CPU steht an der Kachel, wenn sie auffällt. Wer lieber alles untereinander sieht, schaltet oben auf eine Liste um, die Wahl bleibt gespeichert. Den Zustand nimmt NyuOS aus dem Text, den das Programm selbst mitgibt.
+- **Nichts läuft heimlich weiter:** Schließt man das letzte Fenster und das Programm bleibt im Hintergrund, sagt die Pille das einmal je Programm, mit „In Ordnung“ und „Beenden“.
+- **Wirklich beenden:** Viele Programme gehen beim Schließen nur in den Hintergrund. „Beenden“ fragt deshalb wie beim Abmelden (`WM_QUERYENDSESSION`, `WM_ENDSESSION`), damit nichts verloren geht. Reagiert das Programm nach etwa zehn Sekunden nicht, fragt NyuOS, bevor es erzwingt.
+- **Autostart gleich dort:** „Beim Anmelden starten“ ist derselbe Schalter wie in Systemmonitor und Einstellungen.
+- **Die Auswahl bleibt nach Updates:** Windows 11 merkt sich ein Symbol am Pfad, nach manchem Update ist es [wieder versteckt](https://learn.microsoft.com/answers/a/8197718). NyuOS erkennt es an der GUID, sonst am Programm aus der Installationsspur und dem Dateinamen.
+- **Warnungen bleiben sichtbar:** Meldet ein Programm eine Warnung oder einen Fehler, steht sein Symbol mit rotem „!“ in der Leiste und als eigene Zeile über den Kacheln, bis man es öffnet oder das Programm Entwarnung gibt.
+- **Nichts lässt sich ganz verstecken:** Es gibt nur „In der Leiste“ und „Hinter dem Pfeil“. Neue Programme beginnen hinter dem Pfeil.
+- **Scharf:** NyuOS nimmt aus der Symbolgruppe des Programms die passende Größe. Gibt es nur 16 × 16, steht das Symbol des Programms selbst da, außer das kleine zeigt einen Zustand, etwa eine Zahl.
+
+**Bedienung:** Klick auf den Pfeil oder Starttaste+B öffnet die Kacheln. Links- und Rechtsklick wirken wie bei Windows, das Menü des Programms bleibt unverändert. Unser Menü liegt in der Zeile unten hinter „⋯“, in der Liste an jedem Eintrag: Öffnen, In der Leiste zeigen, Beim Anmelden starten, Darf sich melden, Im Systemmonitor zeigen, Beenden. Sortiert wird durch Ziehen oder mit Strg und Pfeilen. Von selbst wechselt keine Kachel den Platz. Gesucht wird durch Lostippen. Einstellungen unter „Aussehen › Taskleiste › Infobereich“.
+
+**Zusammenspiel:**
+
+- **Mitteilungen:** „Darf sich melden“ ist derselbe Schalter wie dort. Sprechblasen erscheinen immer in der Pille, nie als Karte in der Ecke.
+- **Agentenraum:** Sein Zeichen steht fest neben der Uhr und gehört dem System. Es kommt nie hinter den Pfeil, und kein Programm kann es nachmachen oder verdecken.
+- **Netzwerk, Ton, Bluetooth:** bleiben im Kontrollzentrum, USB-Sticks auswerfen in „Dateien“. Dafür braucht es keine Symbole im Infobereich.
+- **Updates und Sicherung:** melden sich nur, wenn etwas zu tun ist, und führen auf ihre eigene Seite.
+- **Spielmodus:** Gebremste und pausierte Programme sind dort so beschriftet.
+- **Systemmonitor und Programme:** Zahlen und Namen kommen aus derselben Quelle, es gibt keinen zweiten Bestand.
+
+**Richtlinien aus Windows** gelten auch hier, sobald Y1 steht. Die Einstellung zeigt dann ein Schloss. Quellen: [Taskleiste](https://learn.microsoft.com/windows/configuration/taskbar/policy-settings), [Startmenü](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-startmenu#notrayitemsdisplay), [Taskbar-CSP](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-taskbar).
+
+| Richtlinie | Wirkung in NyuOS |
+|---|---|
+| `NoTrayItemsDisplay` | Infobereich aus, die Uhr bleibt. Das Zeichen des Agentenraums bleibt ebenfalls, es gehört nicht dazu |
+| `NoAutoTrayNotify` | eingeschaltet stehen alle Symbole in der Leiste, ausgeschaltet alle hinter dem Pfeil |
+| `NoSystraySystemPromotion` | neue Symbole rücken nicht von selbst in die Leiste. Das ist bei uns ohnehin so, Warnungen bleiben dann ebenfalls hinter dem Pfeil |
+| `TaskbarNoNotification` | keine Sprechblasen der Programme |
+| `TaskbarLockAll` | Anheften und Sortieren gesperrt |
+
+**Schutz:** Name und Programmsymbol bestimmt das System, nicht das Programm. Texte sind begrenzt und werden nie als Befehl gelesen. Ein Symbol darf nur auf ein Fenster desselben Benutzers zeigen, nie auf eines mit mehr Rechten. Zahl der Symbole und Änderungen je Sekunde sind je Programm begrenzt. Beenden kann der Benutzer hier nur, was er auch im Systemmonitor beenden darf. Virenschutz und Firewall stehen ohne „Beenden“ da.
+
+**Testen:** Im Prüfprogramm wie bei `hints.rs`: anmelden, ändern, abmelden, Klick und Tastatur in beiden Formen, Absturz ohne Geistersymbol, `TaskbarCreated`. Dazu eigene kleine Testprogramme mit altem und neuem Verhalten, danach echte Programme.
+
+**Offen:**
+
+- Ob „Beenden“ über `WM_ENDSESSION` bei allen verbreiteten Programmen sauber klappt, zeigt erst der Versuch.
+- Ab wann CPU „auffällt“. Vorschlag: über 5 % des ganzen PCs für 30 Sekunden.
+
+**Stufen, eingeordnet in Abschnitt 6:**
+
+| Schritt | Inhalt |
+|---|---|
+| Q1 | Symbole in der Leiste und als Kacheln oder Liste mit Namen und Zustand, Klicks, Menüs, Tastatur, Anheften und Sortieren |
+| Q2 | Verbrauch, Beenden, Autostart, Hinweis beim Weiterlaufen, Warnungen, Suche, Seite in den Einstellungen |
+
+Die Richtlinien kommen mit Y1.
+
+**Fertig ist Q1, wenn** ein Programm mit alter und eines mit neuer Form über Maus und Tastatur bedienbar ist, sein Menü beim Klick daneben schließt und nach einem Absturz kein Symbol übrig bleibt. **Fertig ist Q2, wenn** ein Programm, das sich beim Schließen versteckt, einmal gemeldet wird, sich dort ohne Datenverlust beenden lässt und nach einem Update an seinem Platz bleibt.
+
+### Teilen mit Geräten in der Nähe (Wunsch vom 26.12.2026, später)
+
+Dateien direkt zwischen NyuOS und iPhone, iPad, Android, Windows, Mac und Linux schicken, in beide Richtungen. Ziel ist, AirDrop und Quick Share direkt zu sprechen und dabei schnell zu sein, über das gemeinsame Netz oder eine eigene Verbindung. Entwurf: `uebergabe/entwuerfe/teilen.png`, freigegeben am 26.12.2026. Gebaut ist nichts.
+
+**Was heute geht (nachgelesen am 26.12.2026, selbst gemessen ist noch nichts):**
+
+| Weg | Geräte | Braucht | Tempo | Haken |
+|---|---|---|---|---|
+| Seite im Browser | alle | gleiches Netz oder das WLAN von NyuOS | so schnell wie das Netz | QR-Code scannen, die Seite muss offen bleiben |
+| [LocalSend](https://github.com/localsend/protocol) | Android, iPhone, iPad, Windows, Mac, Linux | die App auf dem anderen Gerät, gleiches Netz | so schnell wie das Netz | offen beschrieben, aber nirgends vorinstalliert |
+| Quick Share im selben Netz | Android, Windows mit Googles Programm | gleiches Netz | so schnell wie das Netz | nachgebaut in [rquickshare](https://github.com/Martichou/rquickshare). Damit das Handy sichtbar wird, hilft Bluetooth oder ein QR-Code |
+| Quick Share ohne gemeinsames Netz | Android | WLAN und Bluetooth | offen | können die gelesenen freien Nachbauten nicht, muss erforscht werden |
+| AirDrop | iPhone, iPad, Mac | WLAN-Chip, der AWDL mitmacht, und Bluetooth | auf Linux [etwa 1,3 MB/s empfangen und 0,5 MB/s senden](https://www.neoteo.com/en/airdrop-on-linux-what-omdrop-owl-requires) | das iPhone muss auf „Jeder für 10 Minuten“ stehen |
+
+- **AirDrop geht ohne Apple, ist dort aber langsam.** [Owly](https://github.com/t4t5/owly) schickt Dateien zwischen iPhone und Linux hin und her. Das reicht für Fotos: 12 MB zum iPhone dauern bei diesem Tempo rund 25 Sekunden, 2,4 GB über eine Stunde
+- **Woran es liegt:** Zwischen Apple-Geräten ist AirDrop schnell, dort steckt die Verbindung in der WLAN-Technik selbst. Der Nachbau setzt sie von außen auf einen fremden Treiber auf. Die langsame Richtung wird dort damit erklärt, dass der Treiber Pakete nur einschleusen kann. NyuOS passt seinen Treiber selbst an und könnte AWDL (Apples direkte WLAN-Verbindung) richtig einbauen. Wie viel das bringt, weiß niemand vorher, deshalb misst D3 zuerst
+- **Nur „Jeder“:** Der Modus „Nur Kontakte“ verlangt einen Ausweis von Apple. Auch Googles Quick Share kann mit AirDrop [nur „Jeder für 10 Minuten“](https://blog.google/security/android-quick-share-support-for-airdrop-security/)
+- **Wi-Fi Aware** ist der offene Nachfolger für solche Verbindungen. Apple bietet ihn Apps [seit iOS 26 an](https://digital-markets-act.ec.europa.eu/factsheet-how-dma-making-smartphones-better-interoperability-and-data-portability-case-studies-2026-05-11_en), der Linux-Treiber für den MT7925 [kann ihn seit Sommer 2026](https://ratatoskr.run/linux-wireless/2026/06/17173171/t). Ob AirDrop selbst darüber läuft, ist nicht belegt. Vor D3 neu nachsehen, das könnte AWDL ersparen
+- **Android und iPhone untereinander** können es auf [vielen neueren Handys](https://support.google.com/android/answer/9286773?hl=en) inzwischen. Für NyuOS hilft das nicht, freier Quelltext dafür war nicht zu finden
+
+**So wird es schnell:** NyuOS kennt je Gerät alle möglichen Wege und nimmt den schnellsten, bei dem niemand mehr tun muss. Unter jedem Gerät steht der Weg. Würde AirDrop bei einer großen Datei lange brauchen, fragt NyuOS einmal und schlägt den QR-Code vor. Wird AirDrop in D3 schnell genug, entfällt diese Frage. Schickt das iPhone selbst über AirDrop, bestimmt es den Weg, dann bleibt nur das Tempo von AWDL.
+
+**Welches WLAN, entscheidet NyuOS (Wunsch vom 26.12.2026):** Einen Umschalter gibt es nicht.
+
+- Ist der PC in keinem Netz, in einem öffentlichen oder in einem, das Geräte trennt und das schon bekannt ist, öffnet NyuOS gleich ein eigenes WLAN (ab D2, im Firmennetz nie). Sonst zeigt es den Code für das gemeinsame Netz
+- Bekannte Geräte und Handys mit der NyuOS-App melden sich selbst, dort ist die Wahl ganz automatisch
+- Bei einem fremden Handy kann der PC vor dem Scannen nicht wissen, in welchem WLAN es ist. Es meldet sich ja erst, wenn die Seite aufgeht. Dafür steht unter dem Code „Seite öffnet sich nicht?“, ein Druck wechselt auf das eigene WLAN
+- Im eigenen WLAN sieht der PC, wann das Handy verbunden ist, und zeigt den zweiten Code von selbst
+
+**Bedienung:** Rechtsklick und „Teilen“ in „Dateien“, dazu beim Ziehen von Dateien eine Fläche oben am Bildschirm mit den Geräten in der Nähe. Fortschritt und Ergebnis stehen in der Pille.
+
+**Im Kontrollzentrum (Wunsch vom 26.12.2026):** eine Kachel „Teilen“. Der Kreis schaltet es an und aus, darunter steht, wer den PC gerade sieht, bei „Alle“ mit der Restzeit. Der Pfeil öffnet das, was man schnell braucht: wer den PC sieht, Dateien senden, vom Handy per QR-Code empfangen. Selten Gebrauchtes bleibt in den Einstellungen: Name, Speicherort, bekannte und blockierte Geräte, Annehmen ohne Nachfrage. Beide Stellen zeigen denselben Stand. Mit Firmenkonto kommen „Mein Team“ und „Alle Kollegen“ dazu, gesperrte Vorgaben der Firma sind dort grau. Auf dem Sperrbild lässt sich nichts davon ändern.
+
+**Schutz:**
+
+- Ab Werk aus. Eingeschaltet sehen den PC nur bekannte Geräte, „Alle“ gilt höchstens 10 Minuten. In öffentlichen Netzen gilt immer „Niemand“, außer man wählt „Alle“
+- iPhones finden den PC über AirDrop nur bei „Alle“, denn ohne Ausweis von Apple lässt sich nicht prüfen, wer fragt
+- Ohne Ja kommt nichts an. Ohne Nachfrage geht es nur von eigenen NyuOS-Geräten, die man vorher mit einem Schlüssel gekoppelt hat, nie nach Name oder Adresse
+- **Gegen Spam (Wunsch vom 26.12.2026),** auch bei Links und Kollegen:
+  - Anfragen kommen als Karte in der Ecke. Sie sperren nie den Bildschirm und nehmen sich nie die Tastatur, Klicks zählen erst nach 0,8 Sekunden
+  - Unbekannte erreichen den PC nur in den 10 Minuten für „Alle“ oder über einen gültigen Link. Ihre Karte hat keinen Ton und keine Vorschau, damit niemand ungefragt Bilder zeigen kann. Der Name gilt als unbestätigt, wird gekürzt und von Steuerzeichen befreit
+  - Von Unbekannten ist höchstens eine Anfrage offen. Nach drei in 10 Minuten lehnt NyuOS weitere still ab und sagt es genau einmal, mit „Für alle unsichtbar“. Die Grenze zählt alle Unbekannten zusammen, denn ein Gerät kann sich jedes Mal anders nennen
+  - Nach einem Nein ist dasselbe Gerät 10 Minuten still. „Blockieren“ gilt dauerhaft, die Liste steht in den Einstellungen. Bei AirDrop greift es nur, solange sich das Gerät wiedererkennen lässt
+  - Bekannte Geräte dürfen höchstens drei Anfragen offen haben und lassen sich genauso blockieren
+  - Bei „Nicht stören“, Vollbild und Sperrbild wird Unbekanntes still abgelehnt. Bekanntes landet in den Mitteilungen
+  - Mehr Dateien oder Daten als angekündigt brechen ab. Passt es nicht auf den Datenträger, wird gar nicht erst gefragt
+- Quick Share zeigt auf beiden Geräten dieselbe Zahl zum Vergleichen, NyuOS übernimmt das
+- Der Dienst läuft in einem Container ohne Zugriff auf eigene Dateien. Er bekommt nur, was geteilt wird, und schreibt nur in einen Zwischenordner. Namen werden geprüft, nichts wird überschrieben oder geöffnet, und die Datei trägt die Markierung für Herkunft aus dem Netz
+- **Die Seite im Browser ist im gemeinsamen Netz unverschlüsselt,** denn Browser lehnen selbst ausgestellte Zertifikate ab. LocalSend macht es dort genauso. Wer mitlesen kann, sieht die Dateien. Deshalb gibt es sie nur in privaten Netzen, sonst über das eigene WLAN auf Zeit mit eigenem Kennwort im QR-Code. Die Adresse enthält ein Geheimnis und gilt für ein Teilen
+
+**Was NyuOS dafür noch fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Rundruf und Gruppen (Multicast), darauf mDNS | Geräte finden, auch Drucker | D1 |
+| TLS als Server, eigene Zertifikate ausstellen | LocalSend, NyuOS zu NyuOS, später AirDrop | D1 |
+| QR-Codes zeichnen | Seite im Browser, Quick Share, eigenes WLAN | D1 |
+| Netzart privat oder öffentlich | wo der PC sichtbar sein darf | Netzwerkfrage, in Arbeit |
+| WLAN und Bluetooth | Geräte ohne gemeinsames Netz | 6.12a, 6.12b |
+| WLAN als Zugangspunkt, dazu DHCP-Server | eigenes WLAN auf Zeit | D2 |
+| AWDL im Treiber | AirDrop | D3 |
+| Firewall: Annehmen auch aus anderen Teilnetzen der Firma, je Regel | Kollegen auf einem anderen Stockwerk | D1 |
+| Domänenbeitritt, Vorgaben, Zertifikat der Firma | Teilen in Firmen | D4 |
+
+Netzwerk, TLS als Client, die nötige Kryptografie, Dienste, Container, Pille und Ziehen von Dateien gibt es schon.
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Im selben Netz (D1),** direkt vor dem Drucken: zuerst die Seite im Browser, damit ist jedes Gerät dabei. Dann LocalSend und Quick Share. NyuOS zu NyuOS nimmt das Protokoll von LocalSend mit gekoppelten Schlüsseln
+2. **Ohne gemeinsames Netz (D2),** direkt nach WLAN und Bluetooth: NyuOS öffnet ein eigenes WLAN mit QR-Code. Dazu Bluetooth, damit Android-Geräte von selbst auftauchen
+3. **AirDrop (D3):** zuerst ein Versuch mit Messung. Ab etwa 10 MB/s wird es der normale Weg für iPhones, darunter bleibt es der für kleine Dateien
+4. **Mehr WLAN-Module (D5):** Intel, Realtek und die übrigen von MediaTek, jeweils mit eigener Messung
+5. **Firmen (D4),** nach dem Domänenbeitritt (Y2) und mit NyuOS Server, siehe „Teilen mit Kollegen“
+
+**AirDrop auf möglichst vielen WLAN-Modulen (Wunsch vom 26.12.2026, D3 und D5):** Der Hersteller des Moduls entscheidet über den Treiber, deshalb geht es Familie für Familie. AWDL selbst (Takt, Kanalwechsel, Verschlüsselung, IPv6) schreibt NyuOS einmal. Jeder Treiber meldet dafür nur, was sein Modul kann: Pakete zum genauen Zeitpunkt senden, neben dem WLAN auf einen zweiten Kanal hören, Empfang in Hardware bestätigen, Datenrate wählen. Ein gemeinsamer Test misst für jedes Modul Senden, Empfangen und ob das WLAN hält.
+
+| Familie | Stand auf Linux (nachgelesen, nicht selbst gemessen) | Reihenfolge |
+|---|---|---|
+| MediaTek MT7925 | geht in beide Richtungen, WLAN bleibt an | zuerst, D3 |
+| MediaTek MT7921, MT7922 | geht unzuverlässig, WLAN ist solange weg. Der Treiber sendet dabei nur mit 1 Mbit/s | D5, selbe Treiberfamilie |
+| Intel AX200 bis BE200 | geht, aber WLAN ist solange weg und nur auf Kanal 6. Ein [angepasster Treiber für den AX211](https://github.com/GiacomoCunardi2005/airdrop-wifi-linux) empfängt schon mit laufendem WLAN, Senden ist dort offen | D5, steckt in sehr vielen Laptops. Zwei Treiber: AX und BE |
+| Realtek RTL8852 | geht in beide Richtungen, je nach Modell mit laufendem WLAN | D5 |
+| Realtek RTL8822BE | geht langsam, WLAN ist solange weg | später |
+| Qualcomm WCN6855, WCN7850 | geht bisher nicht | erst Versuch, dann entscheiden |
+| Ältere Intel (7265, 8260, 8265) | die Firmware stürzt ab oder setzt sich zurück | voraussichtlich nie |
+| Broadcom | kein Bericht gefunden | offen, erst nach dem WLAN-Treiber aus 8.6 |
+
+- Quellen: [Liste von Owly](https://github.com/t4t5/owly) und deren [Werte je Modul](https://github.com/t4t5/omdrop-owl/blob/main/userspace/owl-profiles). Dass Intel mit angepasstem Treiber mehr kann als ohne, spricht dafür, es im Treiber selbst zu bauen
+- **Die Firmware der Module bleibt vom Hersteller,** NyuOS kann nur nutzen, was sie zulässt. Deshalb gibt es kein Versprechen für jedes Modul
+- **Jedes Modul bekommt eine Stufe:** AirDrop mit laufendem WLAN, AirDrop mit kurzer WLAN-Pause (NyuOS sagt es vorher, nie während eines Anrufs oder Downloads) oder kein AirDrop. Dann fehlt die Auswahl dafür, und das iPhone bekommt den QR-Code. Unbekannte Module zählen als „kein AirDrop“, bis sie gemessen sind
+- **USB-Stick als Ausweg,** auch für PCs ohne WLAN: Der MT7612U konnte beide Richtungen und auch 5 GHz, ein Foto mit 3 MB kam in etwa 5 Sekunden an. Er kann neben dem eingebauten WLAN laufen, dann stört keine Pause
+- **Wi-Fi Aware gleich mitdenken:** Die Treiber für den MT7925 und für neue Intel-Module [bringen es mit](https://ratatoskr.run/linux-wireless/2026/05/17038693/t). Nimmt AirDrop es einmal an, braucht es AWDL auf diesen Modulen nicht mehr
+
+**Referenz-PC:** Der MT7925 ist nach heutigem Stand die beste Wahl, solange der Router auf Kanal 6, 44 oder 149 funkt. Für D5 kommen je ein Modul von Intel und Realtek zum Messen dazu, gekauft wird erst, wenn es so weit ist.
+
+**Vor dem Bau klären:** Rechte an den Namen AirDrop und Quick Share. Lizenzen der Nachbauten, OpenDrop, OWL und rquickshare stehen unter GPLv3 und passen nicht in den Kernel; benutzt werden Beschreibungen und eigene Messungen. Apple und Google können ihre Protokolle jederzeit ändern, deshalb bleibt die Seite im Browser immer als Weg, der sicher geht.
+
+### Teilen mit Kollegen (Wunsch vom 26.12.2026)
+
+Dateien im Firmennetz direkt an Kollegen geben, ohne sie zu Teams oder in eine Cloud hochzuladen. Baut auf „Teilen mit Geräten in der Nähe“ auf. Entwurf: `uebergabe/entwuerfe/teilen-kollegen.png`, freigegeben am 26.12.2026.
+
+| Kollege hat | Weg | Braucht |
+|---|---|---|
+| NyuOS | direkt von PC zu PC, verschlüsselt, auch an mehrere oder ein Team | einmal koppeln, mit Firmenkonto (D4) entfällt das |
+| Windows, Mac oder Linux | Link im Browser, zurückschicken geht auch | nichts. Der Kollege baut die Verbindung auf, deshalb stört eine Firewall auf seinem PC meist nicht |
+| LocalSend | direkt | die App, falls die Firma sie erlaubt |
+
+- **Der Link** geht per Chat oder Mail, die Datei nicht. Er läuft ab (Vorschlag: am Abend), lässt sich löschen und hört auf, sobald der PC aus ist
+- **Nicht da:** Zwischen NyuOS-PCs wartet die Sendung auf dem PC des Absenders, bis beide an sind. Mit Teilen-Server kommt sie auch an, wenn der Absender schon aus ist
+- **Dauerhaft gemeinsame Ordner** sind etwas anderes, das machen Netzlaufwerke (SMB). Teilen ist für einzelne Dateien
+- **Kein Ersatz für alles an Teams:** Es gibt keine alten Fassungen, keine Sicherung und kein gleichzeitiges Bearbeiten
+
+**Wer sieht wen, wer darf schicken:**
+
+- Ohne Firmenkonto nennt jeder seinen Namen selbst, er ist also nicht geprüft. NyuOS-PCs vergleichen einmal eine Zahl und erkennen sich danach am Schlüssel.
+- Mit Firmenkonto kommen Namen, Teams und Schlüssel aus dem Verzeichnis (Active Directory, Samba AD, FreeIPA, später Entra ID)
+- **Schnell zuerst (Wunsch vom 26.12.2026):** Rechtsklick, „Link kopieren“, einfügen. Der Kollege klickt auf „Laden“, fertig. Kein Name zum Eintippen, keine Zahl, keine Nachfrage. Danach sagt die Pille, dass geladen wurde
+  - In der Domäne gilt der Link ab Werk für alle Kollegen. Die Anmeldung läuft im Hintergrund, der Absender sieht hinterher, wer geladen hat. Ein weitergeleiteter Link nützt außerhalb der Firma nichts
+  - Ohne Domäne kann jeder laden, der den Link hat und im selben Netz ist. Der Link ist lang genug, dass ihn niemand errät, und läuft ab. Das ist bequemer, aber weniger sicher als eine Nachfrage. Bei heiklen Dateien stellt man unter „Ändern“ um
+  - Unter „Ändern“: für alle, nur für bestimmte Kollegen (nur in der Domäne), vorher fragen, Ablauf, Zurückschicken. NyuOS merkt sich die letzte Wahl nicht von selbst, die Firma kann eine vorgeben
+  - Vorschauen, die ein Chat vom Link macht, laden nichts und zählen nicht
+- **Name statt PC-Name (Wunsch vom 26.12.2026):** Überall steht der Mensch, nicht „WS-123“. In der Domäne ist das der Anzeigename (`displayName`) zum angemeldeten Konto, aus `l.muster@example.com` wird also „Lea Muster“. Adresse und Abteilung stehen darunter, damit man zwei gleiche Namen auseinanderhält, der PC-Name steht klein dabei. Ohne Domäne ist es der Name, den man sich in NyuOS gibt, mit „Name nicht geprüft“
+- **Wann ein Name als geprüft gilt:**
+  - NyuOS zu NyuOS: Der Absender weist sich mit seinem Domänenkonto aus (Kerberos oder ein Schlüssel, der im Verzeichnis zu genau diesem Konto gehört). Er schickt nie seinen Namen mit, der Empfänger schlägt ihn selbst im Verzeichnis nach, über die feste Kennung des Kontos (SID) und eine verschlüsselte, geprüfte Verbindung. Lässt sich das Verzeichnis nicht erreichen, steht kein „geprüft“ da
+  - Kollege im Browser, wer lädt: Er meldet sich über die Firma an, bei [Edge](https://learn.microsoft.com/deployedge/microsoft-edge-security-identity) und anderen Browsern ohne Eintippen, wenn die IT die Adressen der PCs dafür freigibt. Dann sieht der Absender den geprüften Namen. NyuOS nimmt dafür nur Kerberos, kein NTLM, fragt auf der Seite nie nach einem Kennwort und verlangt den verschlüsselten Link. Klappt die Anmeldung nicht, etwa auf einem privaten Gerät, fragt NyuOS den Absender, bevor es etwas herausgibt
+  - Kollege im Browser, wer teilt: Das Zertifikat der Firma beweist nur, welcher PC antwortet. Den Namen auf der Seite schreibt dieser PC. Wer dort Administratorrechte hat, könnte einen anderen hinschreiben, deshalb trägt der Name im Browser kein „geprüft“. Ganz sicher wird es über den Teilen-Server, bei dem sich beide anmelden
+  - Namen werden gekürzt und von unsichtbaren und steuernden Zeichen befreit
+  - Name, Adresse und Abteilung sieht nur, wer angemeldet ist. Ohne Anmeldung zeigt der Link nur Datei und PC, damit niemand im Netz Namen einsammelt
+- Sehen und Schicken sind zwei Einstellungen: niemand, mein Team, alle Kollegen. Ab Werk sieht dich dein Team, und jede Sendung fragt
+
+**Firmennetze:**
+
+- **Andere Teilnetze:** Die Gerätesuche (mDNS) ist [nur für ein einzelnes Netz gemacht](https://www.dell.com/support/kbdoc/en-uk/000142540/limites-relatives-&). Verbindungen über Teilnetze hinweg gehen oft trotzdem. NyuOS merkt sich deshalb Name und Adresse bekannter Kollegen, der Link braucht gar keine Suche
+- **Geräte sind voneinander getrennt** (häufig im Gäste-WLAN, manchmal überall): Dann geht nichts direkt, auch der Link nicht. NyuOS erkennt nur, dass der andere nicht antwortet, und sagt das. Es umgeht die Sperre nicht und öffnet im Firmennetz kein eigenes WLAN
+- **Teilen-Server (D4, freigegeben am 26.12.2026):** ein Dienst im eigenen Netz, den beide erreichen. Er ist in NyuOS Server und Home Server von Anfang an eingebaut (Abschnitt 18), beide benutzen denselben. PCs finden ihn von selbst, in der Firma über das Verzeichnis, zuhause über die Gerätesuche nach einmaligem Koppeln. Platz und Aufbewahrung sind begrenzt, damit er nicht voll läuft. Aus dem Internet ist er ab Werk nicht erreichbar. Zwischen NyuOS-PCs ist alles von Ende zu Ende verschlüsselt, der Server sieht nur Größe und Empfänger. Für Browser liefert er selbst die Seite aus, dort muss man ihm vertrauen. Was abgeholt ist oder abläuft, löscht er
+- **Verschlüsselung beim Link:** Ohne Zertifikat, dem die PCs der Kollegen vertrauen, bleibt der Link unverschlüsselt, das steht dabei. Chrome warnt bei Adressen im eigenen Netz [ab Werk nicht](https://blog.google/security/https-by-defau/). Mit Firmenkonto holt sich NyuOS ein Zertifikat der Firma, dann ist der Link verschlüsselt. Andere Links sind dann gesperrt, außer die Firma erlaubt sie
+
+**Was die Firma vorgeben kann (D4),** als Gruppenrichtlinie und mit Schloss in den Einstellungen: ganz aus, nur an Kollegen, Links aus oder nur verschlüsselt, eigenes WLAN aus, größte Datei, Dateiarten, Protokoll. Ist das Protokoll an, sieht das jeder Benutzer. Empfangenes prüft der Virenschutz wie jeden Download.
+
+**Stufen:** Mit D1 kommen Link, bekannte Kollegen, Senden an mehrere und das Warten auf beide PCs. Mit D4 kommen Verzeichnis, Zertifikat, Vorgaben und Teilen-Server.
+
+**Vor dem Bau klären:** Ob man eine Sendung an ein Team auch dem nachreichen soll, der später dazukommt. Was das Protokoll in Deutschland festhalten darf, entscheidet die Firma mit Betriebsrat und Datenschutz, NyuOS hält es ab Werk aus.
+
+### Einstellungen abgleichen (Wunsch vom 25.12.2026, später)
+
+- **Zwei Wege, beide freiwillig:** ein eigener kleiner Server, den man selbst betreibt, oder eine Erweiterung von UwULock, sodass die Einstellungen im Tresor mitfahren. Welcher zuerst kommt, ist offen.
+- **Verschlüsselt, bevor etwas den Rechner verlässt:** Der Server sieht nur unlesbare Daten. Der Schlüssel hängt am Benutzer, nicht am Server.
+- **Man wählt, was mitkommt:** zum Beispiel Aussehen, Taskleiste, Hintergrund, Kalender-Einstellungen, Standardprogramme. Was nur zu diesem Rechner passt, bleibt hier: Auflösung, Netzwerk, Laufwerke, Firewall-Regeln. Kennwörter und geschützte Schlüssel kommen nie über diesen Weg mit.
+- **Zwei Rechner zugleich geändert:** Je Einstellung gewinnt die neuere, die alte bleibt eine Weile wiederherstellbar.
+- **Anmelden mit einem Konto von Microsoft oder Google** ist möglich (OpenID Connect), aber nicht geplant. Das lokale Konto bleibt der Normalfall.
+
+### Netzwerkkarten zusammenfassen (Wunsch vom 23.12.2026)
+
+Eine **Verbindungsgruppe** aus mehreren Karten verhält sich wie eine einzige. IP-Adresse, Gateway und DNS gehören der Gruppe, nicht der Karte. Aus, bis der Benutzer eine anlegt.
+
+- **Ausfallschutz (LAN und WLAN):** Nur eine Karte sendet, die Reihenfolge legt der Benutzer fest. Verliert das Kabel die Verbindung, übernimmt die nächste dieselbe IP und meldet das dem Netz (unaufgefordertes ARP). Offene Verbindungen bleiben dabei bestehen. Zurück geht es erst, wenn das Kabel einige Sekunden stabil ist, sonst springt es hin und her.
+- **Nur im selben Netz:** Vor der Übernahme prüft NyuOS, ob dasselbe Gateway mit derselben Hardware-Adresse antwortet und niemand sonst die IP hat. In jedem anderen WLAN gilt die feste IP nicht, dort holt es eine Adresse per DHCP. WLANs, die übernehmen dürfen, wählt der Benutzer einzeln aus, damit sich kein fremdes als das eigene ausgibt.
+- **WLAN behält seine Hardware-Adresse,** denn Zugangspunkte nehmen nur die angemeldete an. DHCP-Reservierungen im Router hängen an dieser Adresse, deshalb braucht die gemeinsame IP eine feste Einstellung in NyuOS außerhalb des DHCP-Bereichs.
+- **Mehr Tempo (zwei LAN-Kabel):** LACP, wenn der Switch es kann. Sonst verteilt NyuOS nur Ausgehendes auf beide Kabel. Eine einzelne Verbindung läuft immer über ein Kabel, sonst kämen Pakete durcheinander. Die Einstellungen sagen das dazu, statt doppeltes Tempo zu versprechen.
+- Die Firewall gilt für die Gruppe, ein Wechsel der Karte öffnet nichts.
+- **Reihenfolge:** Erst feste IP-Adressen in den Einstellungen und mehrere Karten gleichzeitig, dann Ausfallschutz und LACP mit zwei LAN-Karten in der VM, WLAN mit seinem Treiber.
+
+### Mehrere Bildschirme (Wunsch vom 23.12.2026)
+
+Kommt mit den Grafiktreibern: Vom UEFI bekommt NyuOS nur einen Bildschirm.
+
+**Stand 26.12.2026:** Frei anordnen ist gebaut. Größe nach Zoll ist gebaut (Entwurf `uebergabe/entwuerfe/bildschirm-zoll.png`): Jeder Bildschirm zeichnet in seiner eigenen Größe, auch beim Entsperren. Maus nach Zentimetern fehlt noch.
+
+- **Größe nach Zoll (gebaut):** Jeder Bildschirm hat seine eigene Größe aus Auflösung und Diagonale, damit ein Fenster überall etwa gleich groß wirkt. Zieht man es hinüber, wechselt es die Größe. Die Diagonale meldet der Bildschirm selbst (EDID), oder man trägt sie ein. „Größe insgesamt“ vergrößert alle im selben Verhältnis. Ohne „Überall gleich groß“ stellt man jeden Bildschirm einzeln ein.
+- **Gemerkt wird je Monitor (gebaut)**, nicht je Anschluss: unter `HKCU\Software\NyuOS\Bildschirme`, der Name kommt aus `grafik::inches::name` (Hersteller, Modell und Seriennummer aus der EDID). Farbprofile und das Layout der Monitore sollen denselben Namen benutzen.
+- **Maus nach Zentimetern:** Die Bildschirme liegen nach ihrer echten Größe nebeneinander, nicht nach Punkten. Der Zeiger kommt auf derselben Höhe heraus und ist überall gleich schnell.
+- **Anordnung:** Die Einstellungen zeigen sie maßstabsgetreu, man schiebt sie so hin, wie sie stehen. Ragt einer über den anderen hinaus, rutscht der Zeiger an die nächste Stelle, statt hängen zu bleiben.
+- Kennt ein Bildschirm seine Größe nicht (Projektor, manche Fernseher), trägt man die Zoll selbst ein oder misst mit einer Bankkarte am Bildschirm nach. Das ist gebaut und gilt auch in der VM: Sie kennt den echten Monitor nicht.
+- **So ist es gebaut:** Im Kernel hat jeder Bildschirm sein eigenes Bild und seine eigene Größe. Die EDID liest er über die Grafikkarte (`VIRTIO_GPU_CMD_GET_EDID`), gerechnet wird in `grafik::inches`. Ein Fenster wird für den Bildschirm gezeichnet, auf dem es liegt, und auf den anderen umgerechnet.
+
+### Bildschirme mit dem Handy erkennen (Wunsch vom 26.12.2026)
+
+Ein Foto vom Schreibtisch, und NyuOS ordnet die Monitore so an, wie sie dort stehen, mit und ohne App. Entwurf: `uebergabe/entwuerfe/bildschirm-foto.png`, freigegeben am 26.12.2026. In NyuOS gebaut ist nichts.
+
+**So geht es:** Jeder Monitor zeigt in den Ecken vier eigene Muster (ArUco-Marken). Das Foto verrät, welcher Monitor wo steht, wie hoch, ob er hochkant steht und wie weit er zur Seite gedreht ist. Die Maße in Zentimetern kommen aus der Größe, die der Monitor selbst meldet (EDID).
+
+| | Ohne App | Mit der NyuOS-App |
+|---|---|---|
+| Verbinden | QR-Code scannen, Seite im Browser | Mitteilung am gekoppelten Handy antippen |
+| Aufnehmen | ein Foto über die Kamera-App, denn Live-Bild gibt der Browser [nur auf verschlüsselten Seiten](https://developer.mozilla.org/docs/Web/API/MediaDevices/getUserMedia) frei | Live-Bild mit Rahmen um jeden erkannten Monitor |
+| Ergebnis | gleich | gleich |
+
+**Durchgerechnet am 26.12.2026** mit `uebergabe/werkzeuge/bildschirm-foto.py`: fünf Aufstellungen mit zwei und drei Monitoren, auch hochkant, 30 Grad zur Seite gedreht und 32 Zoll neben einem Laptop, je sechs künstliche Fotos mit Unschärfe, Rauschen, Spiegelung und unbekannter Brennweite.
+
+- **Alle Größen bekannt, ein Foto:** Seite und Drehung immer richtig, die Höhe auf 1 mm genau. Echte Fotos werden schlechter sein, denn Moiré, Handyzoom und falsch gemeldete Größen fehlen in der Probe
+- **Eine Größe fehlt, ein Foto:** Seite und Drehung stimmen, Größe und Höhe können weit danebenliegen. Ein kleiner naher Monitor sieht aus wie ein großer ferner
+- **Eine Größe fehlt, zwei Fotos** von verschiedenen Stellen: Größe auf 0,5 % genau, die Höhe auf 2 mm. Mindestens ein Monitor muss seine Größe kennen, sonst trägt man eine ein
+
+**Grenzen:**
+
+- Alle Monitore müssen zusammen auf ein Foto passen. Geht das nicht, setzt NyuOS mehrere Fotos zusammen, wenn sich je zwei einen Monitor teilen. Das ist noch nicht durchgerechnet
+- Manche Fernseher melden [eine falsche Größe](https://bugzilla.redhat.com/show_bug.cgi?id=1051872), dort etwa 7 statt 26 Zoll. Unglaubwürdige Werte behandelt NyuOS wie fehlende
+- Gespiegelte Bildschirme zeigen dasselbe Muster und zählen als einer
+- **In der VM** geht es, wenn jeder Bildschirm von NyuOS einen echten Monitor ganz füllt. Seine Größe kennt die VM nicht, also braucht es zwei Fotos und eine eingetragene Größe
+
+**Was NyuOS fehlt:** Handy-Seite mit QR-Code (D1), Größe je Bildschirm aus der EDID (oben), Bild um 90 Grad drehen (für hochkant, gibt es noch gar nicht) und das Auswerten der Fotos. Frei anordnen lässt sich schon.
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Foto im Browser (L1):** alles oben ohne App, dazu Drehen von Hand in den Einstellungen. Vorher ein Versuch mit echten Fotos von mindestens zwei Handys und zwei Aufstellungen
+2. **Live in der App (L2):** dieselbe Auswertung, nur das Aufnehmen ist neu
+
+**Schutz:** wie beim Abgleich der Farben. Starten geht nur am PC, die Seite gilt 10 Minuten und nur in privaten Netzen. Während der Aufnahme zeigen die Monitore nur Muster, nichts vom Schreibtisch. Das Foto wertet ein Programm im Container aus, danach wird es gelöscht. Ohne „Behalten“ gilt nach 15 Sekunden wieder die alte Anordnung.
+
+**Vor dem Bau klären:** Zu Fotos von Monitoren mit Kennzeichen gibt es Patente und Anmeldungen in den USA, etwa [US 10,157,032](https://patents.justia.com/patent/10157032) (Anspruch 9) und die Anmeldung [US 2022/0012000](https://ipiq.io/patents/1558178). Ob sie gelten und uns treffen, muss jemand vom Fach prüfen, bevor es veröffentlicht wird.
+
+### Monitorfarben abgleichen (Wunsch vom 26.12.2026)
+
+Farben jedes Monitors anpassen, auch mit dem Handy, ähnlich wie „Smart Calibration“ bei Samsung-Fernsehern. Entwurf: `uebergabe/entwuerfe/farben.png`, freigegeben am 26.12.2026. Gebaut ist nichts, selbst gemessen auch nicht.
+
+**Was ein Handy kann (nachgelesen am 26.12.2026):**
+
+- **Samsung** verlangt die eigene App, eine Auswahl an Fernsehern und Monitoren und ein Handy [ab 2019, beim iPhone mit Face ID](https://www.samsung.com/uk/support/tv-audio-video/how-to-use-smart-calibration-on-samsung-smart-tv/)
+- **Apple TV** misst mit dem iPhone. In einem Test mit drei Fernsehern in ihrer genauesten Voreinstellung wurden die Farben [bei zweien schlechter](https://www.macrumors.com/2021/05/18/apple-tv-color-balance-quality-colors-worse/). Aus einer schlechten Voreinstellung wurde es genauer, dafür mit sichtbaren Farbstufen
+- **Handykameras sind keine Messgeräte.** Selbst zwei Handys desselben Modells unterscheiden sich so, dass man [jedes einzeln einmessen müsste](https://discovery.ucl.ac.uk/10086021/1/CIC_Final.pdf), und dafür braucht es Rohbilder. Der Browser liefert nur fertig bearbeitete
+- **Ob ein Weiß wirklich weiß ist, sagt das Foto nicht,** denn die Kamera gleicht Weiß selbst ab. Verlässlicher ist ein Vergleich innerhalb eines Fotos
+
+**iPhone: direkt vor den Monitor halten (Wunsch vom 26.12.2026).** Rückkamera 1 bis 3 cm vor die Fläche, der Monitor zeigt nacheinander Farben, das iPhone misst Weiß, Töne und Grundfarben in einem Durchgang. Alle Monitore nacheinander, ohne Vergleich mit dem Auge.
+
+- **Nicht im Browser,** denn dort lässt sich die Belichtung nicht festhalten. Eine App kann [den Weißabgleich fest einstellen und in Farbwerte umrechnen](https://developer.apple.com/documentation/avfoundation/capture-device-white-balance), dazu [die Belichtung](https://developer.apple.com/documentation/avfoundation/capture-device-exposure)
+- **Als Teil der NyuOS-App,** einmal installiert. Ein App Clip, der ohne Installieren startet, geht nicht: Er darf [nicht ins lokale Netz](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) und erreicht den PC deshalb nicht direkt
+- **Nötig sind** ein Mac zum Bauen und Apples Entwicklerkonto, siehe „NyuOS-App“. Die Messwerte gehen direkt an den PC
+- **Eine App für alles:** Webcam, Teilen und Bestätigen stecken in derselben App (Abschnitt „NyuOS-App“)
+- **Warum nur das iPhone:** Es gibt wenige Modelle, die lassen sich einzeln mit einem Messgerät einmessen. Bei Android sind es zu viele. Zwei gleiche iPhones unterscheiden sich trotzdem etwas, ein Messgerät bleibt genauer
+- Nicht eingemessene iPhones nehmen den Weg für andere Handys
+
+**Andere Handys messen nicht, sie vergleichen.** Drei Schritte, für die eine Seite im Browser genügt:
+
+| Schritt | Wie | Grenze |
+|---|---|---|
+| Weiß | Das Handy zeigt Weiß und liegt neben dem Monitor. Man drückt am Handy „zu gelb“ oder „zu blau“, bis beide gleich aussehen, der Monitor ändert sich sofort | so gut wie Handybildschirm und Auge. OLED und LCD können gemessen gleich sein und trotzdem verschieden wirken. True Tone, Night Shift und Blaulichtfilter müssen aus sein, die Seite kann das nicht prüfen |
+| Helle und dunkle Töne | Foto eines Musters: feine Streifen neben einfarbigen Punkten, grau, rot, grün und blau. Wo der Punkt verschwindet, sind beide gleich hell. Das hängt kaum davon ab, wie die Kamera das Bild bearbeitet | Moiré und Spiegelungen, das muss ein Versuch zeigen. Ist das Foto unbrauchbar, sagt NyuOS das und bietet Augenmaß an |
+| Mehrere Bildschirme | Alle in ein Foto, dann werden sie an den ersten angepasst | Blickwinkel, und OLED neben LCD |
+
+- **Dafür geeignet** ist jedes Handy mit Kamera und aktuellem Browser. Besser ist eines, dessen Bildschirm ab Werk gut eingestellt ist. Eine Liste geprüfter Modelle gibt es erst nach eigenen Versuchen
+- **Genauigkeit:** Bis zu eigenen Messungen nennt NyuOS keine Zahl. Für Druck, Fotos und Videoschnitt braucht es ein Messgerät
+
+**Warum Fotos und nicht die Live-Kamera:** Browser geben die Kamera nur auf verschlüsselten Seiten frei. Die Seite von D1 ist im Heimnetz unverschlüsselt, ein einzelnes Foto über die Kamera-App geht dort trotzdem. Live ginge über eine Seite auf nyuos.de, die sich direkt mit dem PC verbindet. Das braucht Internet, Chrome baut an diesen Verbindungen [gerade um](https://github.com/libp2p/specs/pull/715), und auf dem iPhone lässt sich die Belichtung im Browser [nach heutigem Stand nicht festhalten](https://github.com/xcwds/xcwds/pull/360). Lohnt sich nur, wenn Fotos im Versuch nicht reichen.
+
+**Eigene App für Android:** nicht geplant, siehe oben.
+
+**Was NyuOS fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Farbkorrektur je Bildschirm: Kurve je Farbe und eine Matrix. Auf echten Karten macht das die Hardware, in der VM rechnet es die CPU beim Kopieren ins Bild | alles hier, auch Nachtmodus | F1 |
+| Farbprofile (ICC) lesen, schreiben und je Monitor merken, Schlüssel ist die EDID | Einstellung bleibt am Monitor, auch an einem anderen Anschluss | F1 |
+| Farbumfang aus der EDID, Umrechnung nach sRGB | kräftige Monitore zeigen übliche Farben nicht zu bunt | F1 |
+| Windows-Schnittstellen für Profile (`mscms`, `GetICMProfile`), heute melden sie „gibt es nicht“ | Browser und Bildbearbeitung rechnen selbst richtig um | F1 |
+| Mehr als 8 Bit oder feines Rauschen in der Ausgabe | keine sichtbaren Stufen nach der Korrektur | F1 |
+| Handy-Seite mit QR-Code und Nachrichten in beide Richtungen | Abgleich mit dem Handy | D1, erweitert in F2 |
+| Treiber für Messgeräte am USB | genaues Einmessen | F3 |
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Farben je Bildschirm (F1):** Korrektur, Profile, Seite in den Einstellungen, Abgleich nach Augenmaß, Nachtmodus
+2. **Abgleich mit dem Handy (F2):** die drei Schritte oben. Vorher ein Versuch: eine Testseite auf einem gewöhnlichen PC, mehrere Handys und Monitore, das Ergebnis mit einem Messgerät geprüft. Wird ein Monitor dadurch öfter schlechter als besser, kommt der Schritt nicht hinein
+3. **Messgerät (F3), vor dem iPhone, weil es die Vergleichswerte dafür liefert:** zuerst die verbreiteten Geräte der Reihe i1Display und Calibrite. [ArgyllCMS](https://www.argyllcms.com/doc/instruments.html) kann sie ohne Programm des Herstellers ansprechen, die Lizenz ist vorher zu klären
+4. **iPhone davorhalten (F4):** zuerst ein Versuch mit zwei oder drei Modellen gegen das Messgerät. Nur wenn das Ergebnis klar besser ist als der Vergleich aus F2, kommt das Messen in die App
+
+**Schutz:**
+
+- Den Abgleich startet man nur am PC, das Handy kann ihn nicht auslösen. Die Seite gilt nur für diesen Abgleich, nur in privaten Netzen, höchstens 10 Minuten, und sieht nichts vom Teilen
+- Fotos und Messwerte wertet ein Programm im Container ohne Zugriff auf eigene Dateien aus, danach werden sie gelöscht. Vom Schreibtisch ist nichts darauf, der Monitor zeigt dabei nur das Muster
+- Die Korrektur hat enge Grenzen, der Bildschirm bleibt immer lesbar. Ohne „Behalten“ gilt nach 15 Sekunden wieder das alte Bild
+- Programme bekommen die Korrektur nur gemeldet. Verstellen darf sie nur die Seite in den Einstellungen
+
+**In der VM** ändert der Abgleich nur das Bild im Fenster von NyuOS, nicht den Monitor selbst. Aussagekräftig ist er erst auf einem echten PC.
+
+### Handy als Kamera (Wunsch vom 26.12.2026)
+
+Jedes Handy als Webcam nutzen, egal von welcher Marke, mit den Funktionen der Kamera-Übergabe (Continuity Camera) am Mac. Entwurf: `uebergabe/entwuerfe/kamera.png`, freigegeben am 26.12.2026. Gebaut ist nichts, selbst ausprobiert auch nicht.
+
+**Was der Mac kann (nachgelesen am 26.12.2026):** [kabellos oder mit Kabel, ohne App](https://support.apple.com/102546), ab iPhone XR, mit demselben Apple-Konto auf beiden Geräten. Das iPhone bleibt gesperrt, steht von selbst in der Liste und wird automatisch gewählt, wenn es ruhig im Querformat steht. Benutzt wird die Rückkamera.
+
+| Funktion am Mac | iPhone mit NyuOS | Android mit NyuOS |
+|---|---|---|
+| Kabellos | ja | ja |
+| Mit Kabel | nur mit App | mit App, einige Modelle ohne |
+| Ohne App | nur im Browser, mit weniger Funktionen | im Browser, einige Modelle auch am Kabel |
+| Steht von selbst in der Liste | mit App | mit App |
+| Startet ohne Tippen am Handy | **nein**, eine Mitteilung muss angetippt werden | nur solange die App offen ist |
+| Handy darf gesperrt sein | **nein**, die App bleibt offen und zeigt ein dunkles Bild | mit App, nachdem sie gestartet ist |
+| Im Bild bleiben, Hintergrund weich oder ersetzt, Gesicht aufhellen, Reaktionen | ja, rechnet der PC | ja, rechnet der PC |
+| Schreibtisch zeigen | mit App, Modelle mit Ultraweitwinkel | mit App, wenn das Handy den Ultraweitwinkel für Apps freigibt |
+| Mikrofon vom Handy, nur Stimme | ja | App oder Browser. Der Webcam-Modus am Kabel überträgt nach Googles Beschreibung nur Bild |
+| Pause bei Anruf | ja | ja |
+
+- **Warum das iPhone nicht gesperrt bleiben kann:** Apple lässt [Apps im Hintergrund nicht an die Kamera](https://developer.apple.com/forums/thread/855269), Ausnahmen gelten nur für Telefonie-Apps. Die Kamera-Übergabe gehört zum System. Eine freie Nachbildung ihres Protokolls war nicht zu finden, darauf baut der Plan nicht
+- **Android ist freier:** Eine sichtbar gestartete App darf die Kamera [im Hintergrund weiter nutzen](https://developer.android.com/develop/background-work/services/fgs/service-types), aus dem Hintergrund starten darf sie das nicht
+- **Android am Kabel ohne App:** Seit Android 14 QPR1 kann sich ein Handy [als gewöhnliche USB-Webcam melden](https://source.android.com/docs/core/camera/webcam), wenn der Hersteller es einschaltet. Das tun [Pixel und Motorola](https://www.howtogeek.com/how-to-use-android-phone-as-webcam/) und die [Galaxy-S26-Reihe](https://www.androidcentral.com/phones/samsung-galaxy/galaxy-s26-can-now-double-as-a-webcam), ältere Galaxy-Modelle laut diesem Bericht noch nicht
+- **Zwei Dinge können besser werden als am Mac:** kein gemeinsames Konto nötig, und auch die Frontkamera geht
+
+**Drei Wege:**
+
+| Weg | Geräte | Gut für | Haken |
+|---|---|---|---|
+| Browser (H1) | alle | Gäste, sofort loslegen | jedes Mal scannen, Seite offen und Bildschirm an. Objektive wählt der Browser, auf dem iPhone [wechselt er sie teils selbst](https://developer.apple.com/forums/thread/776460) |
+| Webcam-Modus am Kabel (H1) | einige Android-Handys | ohne App und ohne Netz | Bild ohne Ton, nur was das Handy anbietet |
+| NyuOS-App (H2) | iPhone und Android | jeden Tag | muss installiert werden |
+
+**Effekte rechnet NyuOS, nicht das Handy.** Nur so sehen sie bei allen Marken gleich aus, und jede andere Webcam bekommt sie auch. Aus dem weiten Bild schneidet der PC zu („Im Bild bleiben“), Hintergrund und Licht brauchen ein kleines Modell, das ganz auf dem PC läuft. „Schreibtisch zeigen“ ist dagegen nur Entzerren und kommt schon mit H2.
+
+**Verbindung, abgestimmt mit „Teilen“ und „Monitorfarben abgleichen“:**
+
+- **Eine Kopplung:** Der QR-Code, die Liste bekannter Geräte und der Schlüssel kommen aus D1. Ein gekoppeltes Handy kann teilen und Kamera sein, jede Erlaubnis steht für sich. Die Kamera ist eine dritte Art von Sitzung neben Teilen und Farben, keine sieht die andere
+- **Eine App:** Die Kamera ist eine Funktion der NyuOS-App, neben Teilen, Bestätigen und Farbmessung (Abschnitt „NyuOS-App“). Ein App Clip geht nicht, denn er darf weder ins lokale Netz noch im Hintergrund arbeiten
+- **Seite im Browser:** Browser geben die Live-Kamera nur auf verschlüsselten Seiten frei, die Seite von D1 ist das im Heimnetz nicht. Deshalb liegt diese Seite auf nyuos.de und verbindet sich per WebRTC direkt mit dem PC. Bild und Ton bleiben im eigenen Netz und sind verschlüsselt. Zum Laden der Seite braucht es Internet, dazu einen kleinen Vermittler, der die ersten Nachrichten weitergibt. Der Schlüssel dafür steht nur im QR-Code hinter dem `#` und erreicht den Server nie
+- **Chrome** will für Verbindungen ins eigene Netz [auch bei WebRTC nachfragen](https://developer.chrome.com/blog/local-network-access). Dann kommt am Handy eine Frage mehr
+- **iPhone am Kabel:** Die App ist über Apples USB-Verbindung erreichbar, wie sie [libusbmuxd](https://flutter.googlesource.com/third_party/libusbmuxd/+show/refs/heads/flutter/README.md) (LGPL) nutzt
+
+**Was NyuOS fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Kameraliste für Windows-Programme: DirectShow und Media Foundation, beide von einem gemeinsamen Dienst gespeist | jedes Programm sieht das Handy als Webcam | 9.3 |
+| Anmelden eigener Kameras (`MFCreateVirtualCamera`) und virtuelle Kameras fremder Programme | OBS und ähnliche | 9.3 |
+| Erlaubnis je Programm, Zeichen in der Leiste, solange eine Kamera läuft | Schutz | 9.3 |
+| USB mit festem Zeittakt (isochron) und Treiber für USB-Webcams (UVC) | gewöhnliche Webcams und Android am Kabel | 9.3 |
+| Ton aufnehmen, Handy als Mikrofon | Ton vom Handy | 6.9 und M2 |
+| H.264 lesen, möglichst auf der Grafikkarte | Bild vom Handy | 6.9, schneller mit 10.1 |
+| WebRTC auf dem PC (ICE, DTLS, SRTP, Opus) | Seite im Browser | H1 |
+| Bluetooth LE | Handy in der Nähe erkennen, Mitteilung auslösen | 6.12a |
+| Kleine Modelle auf der Grafikkarte | Effekte | 10.3 |
+
+WLAN braucht nur das Handy, der PC kann am Kabel zum Router hängen. Ohne gemeinsames Netz hilft das eigene WLAN aus D2, aber nur mit App oder Kabel, denn die Browserseite braucht Internet.
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Ohne App (H1),** direkt nach 9.3. Zuerst ein Versuch auf einem gewöhnlichen PC mit zwei iPhones und zwei Android-Handys: Verzögerung, Bildqualität, Wärme und Akku nach einer Stunde
+2. **App (H2):** automatisch in der Liste, alle Objektive, Schreibtisch zeigen, Kabel für das iPhone, dunkler Bildschirm. Braucht Entwicklerkonten bei Apple und Google und einen Mac zum Bauen
+3. **Effekte (H3):** für jede Kamera, nicht nur fürs Handy
+
+**Schutz:**
+
+- Der PC kann die Kamera nie heimlich einschalten. Am Handy ist immer zu sehen, dass sie läuft, am PC zeigt es die Leiste
+- Jedes Programm fragt vor dem ersten Mal. Ohne ein Programm, das die Kamera benutzt, überträgt das Handy nichts
+- Nur gekoppelte Handys tauchen auf. Aus dem Browser gilt der Code einmal und höchstens 10 Minuten bis zum Verbinden, nur in privaten Netzen
+- Das Bild wird in einem Container ohne Zugriff auf eigene Dateien und ohne Internet gelesen. NyuOS speichert nichts davon
+
+**Vor dem Bau klären:** Der Hersteller von Camo verklagt Apple wegen der Kamera-Übergabe und stützt sich auf [zwei US-Patente](https://ipfray.com/uk-app-developer-camo-files-u-s-antitrust-and-patent-lawsuit-against-apple-after-its-functionality-became-the-continuity-camera-feature/) (11,924,258 und 12,335,323). Das muss jemand mit Fachwissen prüfen. Apples Namen für die Funktionen verwendet NyuOS nicht.
+
+**In der VM** lässt sich H1 mit einem echten Handy testen, wenn die VM aus dem Heimnetz erreichbar ist. Für die automatischen Tests spielt eine nachgebaute Gegenstelle ein festes Video ab.
+
+### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
+
+Eine Begleiter-App: einmal koppeln, danach nutzt NyuOS das Handy und das Handy NyuOS. Sie führt zusammen, was bei „Teilen“, „Monitorfarben abgleichen“, „Handy als Kamera“, „Anmelden und Bestätigen“, der Fotos-App und Mello schon geplant ist. Entwurf: `uebergabe/entwuerfe/app.png`, am 26.12.2026 freigegeben. Gebaut ist nichts, selbst ausprobiert auch nicht.
+
+**Grundsatz:** Was ohne App geht, bleibt ohne App. Der QR-Code öffnet weiter die Seite im Browser, für Gäste und einmalige Dinge. Die App ist für das eigene Handy und jeden Tag.
+
+| Funktion | Ohne App | iPhone-App | Android-App | Schritt |
+|---|---|---|---|---|
+| Dateien senden und holen | ja | ja, zum Empfangen ist die App offen | ja, auch im Hintergrund | D1, N1 |
+| Rückfragen bestätigen, PC entsperren | nein | ja | ja | N1, bei gesperrtem Handy N2 |
+| Mello schreiben und sprechen | nein | ja | ja | N1 |
+| Als Kamera | Grundfunktionen | ja, die App bleibt offen | ja, nach dem Start auch gesperrt | H1, H2 |
+| Bildschirme erkennen | ein Foto | mit Live-Bild | mit Live-Bild | L1, L2 |
+| Monitorfarben | Vergleich | Messen direkt vor dem Monitor | Vergleich wie im Browser | F2, F4 |
+| Fotos abgleichen | einzeln schicken | sicher nur bei offener App | auch von selbst | N1 einzeln, P4 |
+| Handy taucht von selbst auf | nein | nur bei offener App | ja | N1, N2 |
+| Zwischenablage mit einem Druck | nein | ja | ja | N1 |
+| Dokumente scannen | Foto statt Scan | ja | ja | N3 |
+| Fernbedienung: Touchpad, Tastatur, Musik, Folien, eigene Befehle | nein | ja | ja | N3 |
+| Mitteilungen vom Handy am PC | iPhone: ja, per Bluetooth | per Bluetooth | ja, auch mit Antworten | N3 |
+| Nachrichten lesen und schreiben | iPhone: per Bluetooth, nur einfache | wie ohne App | ja, SMS nur mit Googles Zustimmung | N3 |
+| Am PC telefonieren | per Bluetooth | per Bluetooth | per Bluetooth | N3 |
+| Akkustand, Musik bei Anruf anhalten | per Bluetooth | ja | ja | N3 |
+| Handy klingeln lassen | nein | als laute Mitteilung | ja | N3, braucht N2 |
+| Fotos und Dateien des Handys am PC ansehen | nein | nur bei offener App, nur Ausgewähltes | ja, nach Freigabe | N3 |
+| Handy-Apps am PC bedienen | nein | nein | mit Freigabe bei jedem Start | N4 |
+
+**Was das iPhone grundsätzlich nicht zulässt (nachgelesen am 26.12.2026):**
+
+- **Im Hintergrund verbunden bleiben:** iOS hält Apps an, die man nicht benutzt. Ein gesperrtes iPhone erfährt von einer Rückfrage nur durch eine Mitteilung über Apples Server. Der Weg nur im Heimnetz ([Local Push Connectivity](https://developer.apple.com/documentation/networkextension/local-push-connectivity)) ist für Netze ohne Internet gedacht, und Apple muss ihn je App genehmigen
+- **Kamera bei gesperrtem Handy,** siehe „Handy als Kamera“
+- **Einer App Nachrichten, Anrufe oder fremde Mitteilungen geben.** Der Weg über Bluetooth läuft daran vorbei und braucht keine App, siehe „Handy am PC“. [Accessory Notifications](https://developer.apple.com/documentation/accessorynotifications), der neue Weg nur für Zubehör in der EU, ist dafür nicht nötig
+- **Die Zwischenablage mitlesen.** Einfügen geht nur in der offenen App. Android erlaubt es [ebenfalls nur der App im Vordergrund](https://developer.android.com/about/versions/10/privacy/changes) und der Tastatur
+- **Den Bildschirm des iPhones vom PC aus bedienen**
+
+**Fotos auf dem iPhone (P4):** Seit iOS 26.1 lädt das System Fotos für fremde Apps im Hintergrund hoch, verlangt aber [die Adresse des Servers fest in der App](https://developer.apple.com/documentation/photokit/uploading-asset-resources-in-the-background). Der eigene PC hat keine solche Adresse. Sicher geht der Abgleich deshalb nur, solange die App offen ist, alles Weitere muss ein Versuch zeigen. Bis dahin laden die Apps von Immich oder Synology die Fotos auf den eigenen Server, und die Fotos-App von NyuOS liest sie dort. Löschen und Konflikte regelt „Fotos: Mediathek und Abgleich“
+
+**Änderung an F4: kein App Clip.** Apple schreibt ausdrücklich, dass [App Clips nicht ins lokale Netz dürfen](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Die Messwerte kämen nicht direkt zum PC. Das Messen kommt deshalb in die App, die man einmal installiert. Wer das nicht will, vergleicht im Browser.
+
+**Koppeln:**
+
+- Ein QR-Code am PC, derselbe wie bei „Teilen“. Darin stehen Adresse und Schlüssel des PCs, beide Geräte zeigen danach dieselbe Zahl, bestätigt wird am PC. Danach erkennen sie sich am Schlüssel, nie an Name oder Adresse. Der Code gilt einmal und 10 Minuten
+- Kein Konto. Ein PC kann mehrere Handys kennen, jedes gehört zu einem Benutzer. Umgekehrt kennt ein Handy beliebig viele PCs, siehe „Mehrere PCs“
+- Je Handy steht jede Erlaubnis für sich, am Anfang ist nur Teilen an. „Entfernen“ in den Einstellungen macht den Schlüssel sofort ungültig, auch wenn das Handy weg ist
+- iPhone und Android fragen selbst einmal, ob die App ins lokale Netz darf. Auf Android gilt das [ab Version 17](https://developer.android.com/privacy-and-security/local-network-permission)
+
+**Mehrere PCs (Wunsch vom 26.12.2026),** zum Beispiel Wohnzimmer, Homeoffice und Büro. Gehört von Anfang an zu N1:
+
+- Jeder PC wird einzeln gekoppelt und bekommt Name und Gruppe („Zuhause“, „Arbeit“). Die Startseite zeigt einen PC, ein Druck auf den Namen wechselt. Beim Öffnen ist es der PC, in dessen Netz das Handy gerade ist, bei mehreren der zuletzt benutzte
+- **Getrennt:** eigener Schlüssel und eigene Erlaubnisse je PC. Kein PC erfährt, dass es die anderen gibt, und nichts wandert von selbst zwischen Arbeit und Zuhause. Entfernt man einen PC, bleiben die anderen gekoppelt
+- **Senden** fragt nach dem Ziel. Ist der PC gerade nicht erreichbar, wartet die Datei auf dem Handy und geht los, sobald beide im selben Netz sind, beim iPhone erst mit offener App
+- **Bestätigen:** Jede Rückfrage nennt groß den PC, von dem sie kommt. Sie darf auch von einem PC kommen, der gerade nicht ausgewählt ist
+- **Kamera** ist das Handy immer nur für einen PC. Mello antwortet vom ausgewählten PC aus
+- **Mitteilungen (N2)** lassen sich je PC auf feste Zeiten beschränken, damit der Büro-PC abends still ist
+- **Unterwegs** geht mit einem PC in einem anderen Netz nur, was N2 über den Vermittler kann, also Mitteilungen und auf Wunsch Bestätigen. Dateien von zuhause ins Büro zu holen, bräuchte einen eigenen Weg durchs Internet und ist nicht geplant
+- **Firmen-PCs:** Die Firma kann das Koppeln ganz oder je Funktion verbieten (mit D4). In vielen Firmennetzen erreichen sich WLAN und Kabel nicht, dann sagt die App das und umgeht es nicht
+
+**Bestätigen am Handy,** eine weitere Art neben PIN, Finger und Gesicht auf derselben Karte aus E1:
+
+- Das Handy erzeugt einen Schlüssel in seinem Sicherheitschip ([iPhone](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave), auf Android soweit vorhanden) und gibt ihn erst nach Gesicht oder Finger frei, [für jede Benutzung neu](https://developer.android.com/identity/sign-in/biometric-auth). Unterschrieben wird eine frische Zufallszahl zusammen mit dem Text der Karte. Das Ja gilt damit nur für das, was auf dem Handy stand
+- Einschalten braucht das Kennwort oder die PIN am PC, wie bei jeder anderen Art
+- Direkt nach dem Einschalten des PCs reicht das Handy nicht, dann braucht es Kennwort, PIN oder FIDO2-Schlüssel. Dasselbe gilt für Finger und Gesicht
+- Ab Werk nur im selben Netz. Von unterwegs ist ein eigener Schalter, denn dann sieht man nicht, was am PC passiert. Entsperren geht nie von unterwegs
+- Der PC entsperrt sich nicht allein dadurch, dass das Handy in der Nähe ist. Bluetooth lässt sich über größere Strecken weiterreichen
+
+**Mello:** läuft weiter auf dem PC, das Handy ist Mikrofon und Anzeige. Es gelten dieselben Rechte und Rückfragen wie am PC. „Hey Mello“ hört am Handy nicht mit, dort drückt man auf das Mikrofon.
+
+**Funktionsumfang: ein Mix aus drei Vorbildern (Wunsch vom 26.12.2026)**
+
+| Vorbild | Was NyuOS übernimmt | Was nicht geht oder wegbleibt |
+|---|---|---|
+| [Smartphone-Link](https://www.microsoft.com/en-us/windows/sync-across-your-devices?r=1) von Microsoft | Nachrichten, Anrufe, Mitteilungen, Kontakte, Fotos, Akkustand, Musik steuern, Android-Apps am PC | Der Hotspot auf Knopfdruck geht auch bei Microsoft nur mit Samsung. NyuOS merkt sich den Hotspot und verbindet sich, wenn er an ist |
+| [KDE Connect](https://userbase.kde.org/KDEConnect) unter Linux | Zwischenablage, Dateien und Links, Handy klingeln lassen, Touchpad und Tastatur, Folien, Musik bei Anruf anhalten, eigene Befehle, Handyspeicher in „Dateien“ | Auf dem iPhone kann auch KDE Connect keine Mitteilungen, keine SMS und nichts im Hintergrund |
+| [iPhone mit Mac](https://support.apple.com/en-us/108046) von Apple | Kamera, Scannen, Teilen, Zwischenablage mit einem Druck, Anrufe, Nachrichten, mit dem Handy bestätigen, Webseite am anderen Gerät weiterlesen | iPhone-Bildschirm am PC, Zwischenablage ganz von selbst und Hotspot von selbst gibt Apple nur eigenen Geräten |
+
+**Handy am PC (N3),** ein Fenster „Handy“, dazu die Pille für Anrufe und neue Nachrichten:
+
+- **iPhone, ohne App:** Der PC koppelt sich per Bluetooth wie ein Autoradio. Mitteilungen kommen über [Apples offen beschriebenen Dienst](https://developer.apple.com/library/content/documentation/CoreBluetooth/Reference/AppleNotificationCenterServiceSpecification/Specification/Specification.html), mit den Knöpfen, die das iPhone selbst anbietet, zum Beispiel Annehmen und Ablehnen. [Für Linux gibt es das schon](https://github.com/pzmarzly/ancs4linux), wird aber nicht mehr gepflegt. Nachrichten und Anrufe laufen vermutlich wie bei Microsoft über die üblichen Bluetooth-Profile (MAP, HFP, PBAP). Ein [freies Rust-Projekt](https://docs.rs/crate/imsg-map/0.4.0) (MIT) macht das für Nachrichten unter Linux
+- **Grenzen beim iPhone,** [bei Microsoft dieselben](https://www.macrumors.com/2023/04/26/microsoft-rolling-out-phone-link-imessage/): nur in Bluetooth-Reichweite, keine Gruppen, keine Bilder, kein älterer Verlauf. Auf Mitteilungen anderer Apps kann man vom PC aus keinen Text antworten. Das steht im Fenster, statt dass etwas still fehlt
+- **Android, mit App:** Die App gibt Mitteilungen direkt weiter, auch zum Antworten, soweit die App dahinter das anbietet. Damit gehen auch Chats. Einmalcodes [verbirgt Android ab 15](https://androidauthority.com/android-15-two-factor-authentication-codes-3492585)
+- **SMS auf Android:** Google prüft das Recht [einzeln und nur auf Zeit](https://support.google.com/googleplay/android-developer/answer/10208820?hl=en). Lehnt Google ab, bleibt im Play Store die Antwort über die Mitteilung, und die volle Fassung gibt es als Datei von nyuos.de
+- **Telefonieren** heißt: Mikrofon und Lautsprecher des PCs am Handy. Das braucht klassisches Bluetooth mit Ton in NyuOS (6.12c). Gekoppelt wird das Handy nur einmal, auf dem Weg aus „Bluetooth“ in diesem Abschnitt. Anrufliste und Gespräch zeigt die App „Telefon“ (V2)
+- **Datenschutz:** jede Quelle einzeln, am Anfang alles aus, je PC getrennt. So landen private Nachrichten nicht auf dem Büro-PC. Bei gesperrtem PC zeigt die Pille nur, dass etwas da ist. Nachrichten bleiben nach dem Trennen nicht auf dem PC. Mello und KI-Agenten lesen sie nur nach eigener Erlaubnis, und der Text darin ist nie ein Befehl
+- **Bei mehreren PCs** gehen Mitteilungen nur an PCs in Reichweite, die es dürfen. Klingelt es an zweien, nimmt der erste an
+
+**Vom Handy an den PC:**
+
+- **Zwischenablage (N1):** ein Druck in der App schickt Text oder Bild zum PC und zurück
+- **Dokumente scannen (N3):** gerade gerückt als PDF auf den PC, die Texterkennung macht NyuOS
+- **Fernbedienung (N3):** Touchpad, Tastatur, Musik, Folien, Sperren und Ausschalten. Ab Werk aus. Rechtekarten, Sperrbild und Kennwortfelder nehmen davon nichts an, sonst könnte ein fremdes Handy sich selbst alles erlauben
+- **Eigene Befehle (N3):** Knöpfe, die man am PC anlegt, zum Beispiel „Sicherung starten“. Das Handy schickt nur die Nummer des Knopfs, nie einen Befehl als Text. Was am PC eine Rechtekarte braucht, braucht sie auch hier
+
+**Android-Apps am PC (N4):** Eine App überträgt den Bildschirm oder eine einzelne App, Android fragt [bei jedem Start](https://developer.android.com/media/grow/media-projection). Für das Bedienen bräuchte sie den Dienst für Bedienungshilfen, den Google bei anderen Zwecken [nur nach Erklärung und Prüfung](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en) zulässt. Sicher machbar ist der Weg von [scrcpy](https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md) über die Entwickleroptionen, für die meisten aber zu umständlich. Welcher Weg es wird, entscheidet ein Versuch.
+
+**Mitteilungen bei gesperrtem Handy (N2):** Sie gehen nur über Apples oder Googles Server, und den Schlüssel dafür darf nur der Herausgeber der App haben. NyuOS braucht also einen kleinen Vermittler auf nyuos.de. Der Inhalt ist vorher verschlüsselt, [entschlüsselt wird erst auf dem Handy](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications). Der Vermittler sieht trotzdem, wann welches Handy eine Nachricht bekommt. Deshalb ab Werk aus, mit diesem Satz daneben, und nichts wird aufgehoben. Den Vermittler für die Kamera im Browser (H1) kann derselbe Dienst übernehmen. Android kann stattdessen selbst verbunden bleiben, mit einer dauerhaften Anzeige.
+
+**Aufbau:**
+
+- **Zwei Oberflächen, ein Kern:** Swift für iPhone, Kotlin für Android, darunter ein gemeinsamer Kern in Rust für Koppeln, Verschlüsselung und Protokoll. Kamera, Mitteilungen und Sicherheitschip sind auf beiden Systemen verschieden, ein gemeinsamer Baukasten spart dort wenig
+- **Dasselbe Protokoll wie zwischen zwei NyuOS-PCs** (D1), dazu Arten von Sitzungen, die nichts voneinander sehen: Teilen, Farben, Kamera, Bestätigen, Mello, Bedienen, Handy am PC
+- **Eigenes Repo,** damit die App ihre eigene Lizenz haben kann. Reine GPL verträgt sich schlecht mit dem App Store, [VLC flog deshalb 2011 hinaus](https://www.engadget.com/2011-01-09-the-gpl-the-app-store-and-you.html). Mini kann seinen eigenen Code zusätzlich anders freigeben, fremder GPL-Code darf nicht hinein. Vor dem ersten fremden Beitrag klären
+- **Kein Tracking,** keine Werbung, keine fremden Messdienste. Die App spricht nur mit gekoppelten PCs und, wenn eingeschaltet, mit dem Vermittler
+
+**Was Mini selbst schaffen muss (Preise und Regeln vom 26.12.2026):**
+
+| Was | Kosten | Wann | Gut zu wissen |
+|---|---|---|---|
+| Mac mit Apple-Chip und macOS 26.6 oder neuer | vorhanden | vor dem ersten Versuch | [Xcode 27 läuft nicht auf Intel-Macs](https://blakecrosley.com/blog/xcode-27-release). Ersatz: Macs bei GitHub für [0,062 Dollar je Minute](https://docs.github.com/en/billing/reference/actions-runner-pricing) |
+| iPhone zum Ausprobieren | | vor dem ersten Versuch | Ohne bezahltes Konto läuft eine selbst gebaute App [7 Tage auf bis zu 3 Geräten](https://developer.apple.com/support/compare-memberships/). Für die ersten Versuche genügt das |
+| Entwicklerkonto bei Apple | [99 Dollar im Jahr](https://developer.apple.com/help/account/membership/program-enrollment/) | erst zu N1 | Als Einzelperson steht der **bürgerliche Name** öffentlich im App Store. Als Firma steht dort die Firma, das braucht eine kostenlose D-U-N-S-Nummer |
+| Entwicklerkonto bei Google | [einmalig 25 Dollar](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en) | erst zu N1 | [Name, Land und Mailadresse sind öffentlich](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en). Ein neues Privatkonto braucht vor der Veröffentlichung [12 Tester über 14 Tage](https://support.google.com/googleplay/android-developer/answer/14151465) |
+| Android-Handy | | vor dem ersten Versuch | Für Privatkonten verlangt Google eines zur Prüfung |
+
+- **Android ohne Play Store** geht auch, als Datei von nyuos.de. [Ab 2027 weltweit](https://support.google.com/android-developer-console/answer/16561738?hl=en) muss sich der Entwickler dafür bei Google ausweisen. Kostenlos und ohne Ausweis bleiben höchstens 50 Geräte
+- **iPhone vor der Veröffentlichung:** über TestFlight an [bis zu 10.000 Leute](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/), jede Fassung läuft 90 Tage
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Grundgerüst (N1),** nach dem Drucken: koppeln, teilen, bestätigen bei offener App, Mello, Zwischenablage. Alles, was dafür in NyuOS nötig ist, steht dann: E1, A2, M1, M2 und D1
+2. **In der Nähe und bei gesperrtem Handy (N2),** nach WLAN und Bluetooth: Handy taucht über Bluetooth auf, Mitteilungen über den Vermittler
+3. **Handy am PC (N3),** nach N2: Mitteilungen, Nachrichten, Anrufe, Akkustand, Klingeln, Fotos und Dateien, dazu Scannen, Fernbedienung und eigene Befehle
+4. **Android-Apps am PC (N4),** nach N3
+5. **Farben messen (F4), Kamera (H2) und Fotos (P4)** kommen als weitere Funktionen in dieselbe App, an ihren bisherigen Stellen
+
+**Vorher ein Versuch** auf einem gewöhnlichen PC, ohne Entwicklerkonto: Verbindung im Heimnetz, Dauer bis zum Bestätigen, und ob das iPhone für F4 genau genug misst. Fällt F4 durch, lohnt sich die App trotzdem. **Vor N3** ein zweiter unter Linux: Was gibt ein aktuelles iPhone per Bluetooth wirklich an einen PC, der kein Windows ist? Erst danach steht fest, was das Fenster „Handy“ beim iPhone kann.
+
+**Testen:** Der gemeinsame Kern läuft auf dem PC und spielt in den automatischen Tests das Handy. Zu den Angriffstests gehören: alte Antwort noch einmal, entferntes Handy, geänderter Text auf der Karte, falscher PC mit gleichem Namen.
+
+### Nachrichten: alle Messenger in einer App (Wunsch vom 26.12.2026)
+
+Eine eingebaute App „Nachrichten“ für WhatsApp, Telegram, Signal und weitere, dazu die SMS vom Handy und eine offene Schnittstelle für Messenger, die es noch gar nicht gibt. Entwurf: `uebergabe/entwuerfe/nachrichten.png`, am 26.12.2026 freigegeben. Gebaut ist nichts, selbst ausprobiert auch nicht. Das Fenster „Handy“ aus N3 bleibt für alles andere vom Handy, seine Nachrichten erscheinen zusätzlich hier.
+
+**Es gibt zwei Arten, einen Dienst zu verbinden:**
+
+1. **In der gemeinsamen Liste:** NyuOS holt und sendet die Nachrichten selbst. Suche, Antworten aus der Pille und ein Aussehen für alles
+2. **Auf der Seite des Dienstes:** Dessen eigene Webseite läuft unverändert im selben Fenster, jede mit eigenem Speicher. In der Liste steht nur der Hinweis, dass etwas Neues da ist, ein Klick öffnet die Seite. NyuOS liest und ändert die Seite nicht
+
+**Was je Dienst geht (nachgelesen am 26.12.2026):**
+
+| Dienst | Art | Weg | Vom Dienst erlaubt? | Schritt |
+|---|---|---|---|---|
+| Telegram | Liste | [TDLib](https://github.com/tdlib/td), Telegrams eigene Bibliothek, Boost-Lizenz | [ja, mit Bedingungen](https://core.telegram.org/api/terms) | C1 |
+| Matrix | Liste | [offener Standard](https://matrix.org/blog/2026/12/17/matrix-v1.20-release/), Bibliothek in Rust: [matrix-sdk](https://docs.rs/matrix-sdk), Lizenz noch prüfen | ja | C1 |
+| Signal | Liste | gekoppeltes Gerät über [libsignal](https://www.github.com/signalapp/libsignal), AGPL 3 | nicht unterstützt: „Use outside of Signal is unsupported“. Ein Verbot fremder Programme haben wir in den [Bedingungen](https://signal.org/legal/) nicht gefunden | C2 |
+| SMS | Liste | iPhone per Bluetooth, Android über die NyuOS-App, Grenzen wie in N3 | ja, bei Android braucht es Googles Zustimmung | C3 |
+| WhatsApp und andere Chats auf Android | Liste, nur neue Nachrichten | Die NyuOS-App gibt die Mitteilung weiter, die Antwort geht über deren Antwortfeld. Mit dem Dienst selbst spricht NyuOS dabei nicht | Mitteilungszugriff ist von Android vorgesehen | C3 |
+| WhatsApp | Seite | WhatsApp Web | ja, ab Werk so | C5 |
+| WhatsApp, inoffiziell | Liste, auf Wunsch | verknüpftes Gerät über einen eigenen Verbinder | [nein, die Nummer kann gesperrt werden](https://faq.whatsapp.com/1217634902127718) | C5 |
+| Instagram, Messenger | Seite | instagram.com und facebook.com, [messenger.com wurde im April 2026 geschlossen](https://www.techcrunch.com/2026/02/19/meta-is-shutting-down-messengers-standalone-website/) | wie im Browser | C5 |
+| Teams, Firma oder Schule | Liste, nur Chats | [Microsoft Graph](https://learn.microsoft.com/graph/api/chat-post-messages?view=graph-rest-1.0), die offizielle Schnittstelle | ja, mit Bedingungen, meist muss die IT zustimmen | C6 |
+| Teams, privat | Seite | Webseite des Dienstes. Für Privatkonten gibt Microsoft die Schnittstelle [nicht frei](https://learn.microsoft.com/graph/api/chat-list-messages?view=graph-rest-1.0) | wie im Browser | C5 |
+| Slack | Seite | Webseite des Dienstes. Könnte später in die Liste, nicht geprüft | wie im Browser | C5 |
+| iMessage | nur einfache Nachrichten | per Bluetooth wie SMS (C3), mehr gibt Apple nicht heraus | ja | C3 |
+| Alle anderen | Liste | offene Schnittstelle, siehe unten | entscheidet der Dienst | C4 |
+
+**WhatsApp, ganz offen:**
+
+- **Technisch ginge es in der gemeinsamen Liste.** Freie Bibliotheken melden sich wie WhatsApp Web als verknüpftes Gerät an, [Beeper](https://help.beeper.com/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers) macht es so
+- **WhatsApp will das nicht.** Wer inoffizielle Programme benutzt, kann laut WhatsApp [vorübergehend oder dauerhaft gesperrt werden](https://faq.whatsapp.com/1217634902127718). Seit September 2026 ist bekannt, dass WhatsApp solche Anmeldungen erkennt und [eine Warnung dafür testet](https://wabetainfo.com/whatsapp-is-testing-a-safety-warning-for-unofficial-web-clients/). Wie oft wirklich gesperrt wird, haben wir nicht belegt gefunden. Eine Sperre trifft die Telefonnummer, also auch das Handy
+- **Entscheidung (Mini, 26.12.2026): beides, jeder wählt selbst.** Ab Werk WhatsApp Web im selben Fenster. Wer das Risiko in Kauf nimmt, schaltet den inoffiziellen Zugang ein und hat WhatsApp ganz in der gemeinsamen Liste
+- **So bleibt es eine echte Wahl:**
+  - WhatsApp Web ist vorausgewählt. Der inoffizielle Zugang geht erst weiter, wenn der Haken „Ich nehme das in Kauf“ gesetzt ist, und direkt darüber steht, dass die Nummer auch dauerhaft gesperrt werden kann. Kein „meistens geht es gut“, denn das wissen wir nicht
+  - Sein Verbinder ist nicht vorinstalliert. NyuOS lädt ihn erst nach dem Haken. Wer WhatsApp Web nimmt, hat keinen Teil davon auf dem PC
+  - Meldet WhatsApp „inoffizielles Programm“, hält der Verbinder sofort an, versucht es nicht von selbst wieder und bietet WhatsApp Web an. Solche Abmeldungen [sind bekannt](https://www.github.com/tulir/whatsmeow/issues/561)
+  - Er verhält sich wie ein Mensch am PC: kein massenhaftes Senden, keine Automatik, kein Senden durch Mello oder andere Agenten. Er gibt sich nicht als offizielle App aus, um einer Erkennung zu entgehen
+  - Wechseln geht jederzeit. Zurück zu WhatsApp Web meldet das verknüpfte Gerät ab und löscht Schlüssel und Verlauf
+  - Firmen können ihn sperren
+- **Technik:** Vorlage ist [whatsmeow](https://github.com/tulir/whatsmeow) in Go, Lizenz vor dem Bau prüfen. Es läuft als eigenes Programm im eigenen Container
+- **Risiko für uns selbst:** WhatsApps [Bedingungen](https://www.whatsapp.com/legal/terms-of-service-eea) verbieten auch, unerlaubt Programme anzubieten, die im Wesentlichen dasselbe tun. Der Verbinder liegt deshalb in einem eigenen Repo und lässt sich zurückziehen, ohne NyuOS anzufassen. Vor der ersten öffentlichen Fassung rechtlich klären, ob Mini ihn selbst anbietet oder NyuOS nur auf ein freies Projekt verweist
+- **Der offizielle Weg der EU hilft hier nicht.** WhatsApp muss sich in Europa für andere Messenger öffnen, seit Ende 2026 [auch für Gruppen bis 20 Personen](https://www.macrumors.com/2026/12/04/whatsapp-group-chats-balsio-europe/). Das gilt aber für [Dienste mit eigenen Nutzern](https://developers.facebook.com/m/messaging-interoperability/), mit [Vertrag und eigenem Server](https://engineering.fb.com/2024/03/06/security/whatsapp-messenger-messaging-interoperability-eu/). Man schreibt dort mit dem Konto des anderen Messengers und sieht nicht die eigenen WhatsApp-Chats. NyuOS müsste selbst ein Messenger werden. [Threema macht nicht mit](https://threema.com/en/blog/interoperability-with-whatsapp)
+- **Hinweise von der Seite:** WebView2 reicht Mitteilungen einer Webseite [an das Programm weiter](https://learn.microsoft.com/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2), aber nur gewöhnliche, nicht die aus einem Service Worker. Welche WhatsApp Web schickt, klärt ein Versuch vor C5. Sonst bleibt die Zahl im Titel der Seite. Die Seite muss dafür offen bleiben und braucht Speicher wie ein Browsertab
+
+**Teams (Mini, 26.12.2026: „Das bauen wir auf jeden Fall mit ein.“),** bei Microsoft nachgelesen, nicht ausprobiert:
+
+- **Was geht:** Einzel- und Gruppenchats lesen und schreiben, mit dem eigenen Firmen- oder Schulkonto. Kanäle bleiben draußen, sie zu lesen braucht [immer die Zustimmung der IT](https://learn.microsoft.com/graph/permissions-reference). Anrufe und Besprechungen öffnen Teams selbst
+- **Meist muss die IT einmal zustimmen.** Überlässt eine Firma Microsoft die Einstellung, und das ist bei neuen die Vorgabe, dürfen Nutzer das Lesen von Chats [nicht selbst freigeben](https://learn.microsoft.com/entra/identity/enterprise-apps/manage-app-consent-policies#microsoft-recommended-current-settings). NyuOS zeigt dann einen Link für die IT. Hilfreich ist dafür der Status als [geprüfter Herausgeber](https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview), den es nur für Organisationen im Partnerprogramm gibt
+- **Neues kommt nur über einen Server.** Regelmäßig nachfragen erlaubt Microsoft [nur einmal am Tag](https://learn.microsoft.com/graph/api/resources/teams-api-overview?view=graph-rest-1.0#polling-requirements), Hinweise schickt es nur [an eine öffentliche Adresse](https://learn.microsoft.com/graph/change-notifications-delivery-webhooks). Das übernimmt der kleine Vermittler auf nyuos.de, der für N2 ohnehin kommt
+- **Der Vermittler kann nichts lesen.** Microsoft verschlüsselt den Inhalt [mit einem Schlüssel, den der PC vorgibt](https://learn.microsoft.com/graph/change-notifications-with-resource-data#decrypting-resource-data-from-change-notifications). Der Gegenschlüssel verlässt den PC nie. Sichtbar sind nur Kennungen und Zeitpunkt, gespeichert wird davon nichts länger als bis zur Zustellung. Gesendet wird direkt vom PC an Microsoft
+- **Ohne Vermittler** (abschaltbar, auch durch die Firma) holt die App Neues beim Öffnen und auf Knopfdruck, dann ohne Hinweise. Fällt er aus, steht das am Dienst
+- **Die Regeln der Firma gelten weiter:** Was sie in Teams protokolliert oder sperrt, gilt auch hier. „Trennen“ löscht den Verlauf auf dem PC
+
+**Discord ist nicht dabei** (Mini, 26.12.2026), auch nicht als Seite. Discord [sperrt Konten](https://support.discord.com/hc/articles/115002192352), die ein fremdes Programm bedient. Discords eigenes Programm läuft davon unabhängig mit 9.3.
+
+**Telegrams Bedingungen,** an die sich C1 halten muss: eigene Kennung als App, kein „Telegram“ im Namen ohne „Unofficial“ davor, kein Logo von Telegram, Lesebestätigungen und Selbstlöschen nicht umgehen. Wer Kanäle zeigt, muss auch Telegrams Werbung darin zeigen. Das verträgt sich nicht mit „keine Werbung“ in NyuOS, deshalb zeigt C1 nur Chats und Gruppen und öffnet Kanäle im Browser. Ob das Telegram als „Grundfunktionen“ genügt, vor C1 klären. Mit Telegram-Daten darf kein KI-Modell trainiert werden.
+
+**Offene Schnittstelle (Schritt C4):** Ein Messenger baut sie einmal ein, danach verbindet sich „Nachrichten“ damit, ohne dass wir je Dienst etwas bauen. Aufbau wie bei „Fotos“ (P8).
+
+- **Erst vorhandene Standards:** Was Matrix spricht, geht schon mit C1. [MIMI](https://datatracker.ietf.org/wg/mimi/documents/), der geplante Internet-Standard zwischen Messengern, ist noch Entwurf und regelt den Weg zwischen Servern, nicht den zu einer App. NyuOS behält ihn im Blick
+- **Zwei Wege, dieselbe Beschreibung** (HTTPS mit JSON als OpenAPI, Neues kommt über eine offene Verbindung):
+  - **Adresse:** Der Server bietet die Schnittstelle selbst an, gefunden über `/.well-known/nyu-chat` (Name ist ein Vorschlag). Einfach, aber der Server kann mitlesen, außer er nutzt eine eigene Verschlüsselung
+  - **Verbinder:** ein kleines Programm des Messengers auf dem PC. Nötig bei Verschlüsselung von Ende zu Ende, weil die Schlüssel auf dem Gerät bleiben müssen. Anders als bei „Fotos“ läuft hier also fremder Code. Er bekommt einen eigenen Container, erreicht nur die Adressen aus seiner Beschreibung, sieht keine Dateien und keine anderen Dienste, und ist unterschrieben
+- **Pflicht ist wenig:** sagen, was man kann, Chats und Nachrichten auflisten, Text senden, Neues melden. Alles andere sagt der Dienst an: Bilder und Dateien, Gruppen, Reaktionen, Antworten auf eine Nachricht, Bearbeiten, Löschen, gelesen, „schreibt gerade“, Anrufe. Was fehlt, blendet die App aus
+- **Doppelt gesendet wird nie:** Jede Nachricht trägt eine Kennung vom PC, eine Wiederholung nach Verbindungsabbruch erkennt der Dienst daran
+- **Anmelden** im Browser (OAuth 2 mit PKCE), mit QR-Code oder Schlüssel
+- **Unsere eigenen Verbinder** für Telegram, Matrix und Signal benutzen von C1 an dieselbe Schnittstelle. So ist sie an drei sehr verschiedenen Diensten erprobt, bevor sie fest wird
+- **Für Entwickler:** Anleitung auf nyuos.de, Beispielserver, Beispielverbinder und Prüfprogramm unter MIT (Vorschlag). Regeln für Fassungen wie bei P8
+- **Ehrlich dazu:** Ob große Dienste sie einbauen, haben wir nicht in der Hand. Realistisch sind zuerst kleine, freie und eigene Messenger sowie Verbinder, die andere für bestehende Dienste schreiben. Für die gelten dieselben Grenzen: Verstößt ein Verbinder gegen Regeln eines Dienstes, steht das vor dem Verbinden da, mit Haken wie bei WhatsApp. Vorinstalliert ist so einer nie
+
+**Bedienung:**
+
+- Das kleine Zeichen am Bild sagt immer, über welchen Dienst ein Chat läuft, und über dem Senden steht es noch einmal
+- Dieselbe Person bei mehreren Diensten führt nur man selbst zusammen. NyuOS wechselt nie von allein den Dienst, sonst ginge eine Signal-Nachricht plötzlich als SMS hinaus
+- Mitteilungen in der Pille mit Antwortfeld, je Dienst und Chat abschaltbar, ruhig im Spielmodus. Bei gesperrtem PC ohne Name und Text
+- Anrufe gehen in C1 bis C4 nicht, dafür öffnet NyuOS das Programm oder die Seite des Dienstes
+
+**Schutz:**
+
+- **Kein Server von uns liest mit.** Der PC spricht direkt mit jedem Dienst, nur die Hinweise von Teams laufen verschlüsselt über unseren Vermittler, die Verschlüsselung endet auf dem PC. Eine gemeinsame Liste heißt aber auch: Wer an das entsperrte Konto kommt, sieht alle Chats auf einmal. Auf Wunsch fragt die App beim Öffnen nach PIN oder Finger (E1)
+- Schlüssel und Verlauf liegen mit dem Schutzschlüssel des Kontos verschlossen, der Verlauf ab Werk 90 Tage. „Trennen“ löscht beides und meldet das Gerät beim Dienst ab, soweit der es zulässt
+- Je Dienst ein eigener Container, der nur dessen Adressen erreicht. Eine Lücke in einem Verbinder öffnet nicht die anderen
+- Bilder und Anhänge entpackt ein Prozess ohne Rechte. Vorschauen für Links holt der PC nicht von selbst, das verriete seine Adresse
+- Selbstlöschende Nachrichten verschwinden auch aus Verlauf, Suche und Mitteilungen
+- **Mello und KI-Agenten** lesen nichts, bis man einzelne Chats freigibt, und senden nur nach Rückfrage. Text in Nachrichten ist nie ein Befehl
+- Firmen können einzelne Dienste sperren (Abschnitt 17)
+
+**Was NyuOS noch fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Speicher für Zugangsdaten | Anmeldungen | P2 |
+| Container mit festen Netzzielen | jeder Verbinder | A1 |
+| Prüfung und Unterschrift fremder Verbinder | C4 | Paketverwaltung |
+| WebView2 | Seiten der Dienste | 9.3 |
+| Vermittler auf nyuos.de, Anmeldung von NyuOS bei Microsoft | Teams | N2, C6 |
+| Ton und Video in Nachrichten | Sprachnachrichten, Videos | 6.9 |
+| Bluetooth zum iPhone, Mitteilungen von Android | SMS und Handychats | N3 |
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Grundgerüst mit Telegram und Matrix (C1),** nach N1: gemeinsame Liste, Suche, Pille, Verlauf
+2. **Signal (C2),** direkt danach. Bricht es nach einer Änderung bei Signal, sagt die App das und verweist auf Signals eigenes Programm
+3. **Handy (C3),** zusammen mit N3
+4. **Offene Schnittstelle (C4),** nach der ersten öffentlichen Fassung. Vorher gibt es niemanden, der dagegen baut
+5. **Seiten der Dienste (C5),** nach 9.3: WhatsApp, Instagram, Messenger, Slack, Teams mit Privatkonto. Dazu der inoffizielle Zugang zu WhatsApp. Er ginge technisch früher, kommt aber erst zusammen mit WhatsApp Web, damit niemand nur die riskante Wahl hat. Bis dahin öffnet „WhatsApp“ die Seite im Browser, sobald der sie unter NyuOS anzeigen kann (9.2)
+6. **Teams (C6),** nach N2 und damit vor C4 und C5, mit Firmen- und Schulkonten
+
+**Vorher ein Versuch** auf gewöhnlichem Windows: Laufen WhatsApp Web und Instagram in WebView2 ohne Einschränkung, und welche Hinweise kommen an?
+
+**Fertig ist jeder Schritt, wenn** ein Test mit nachgebauter Gegenstelle ihn besteht: Verbindung an jeder Stelle gekappt, doppelte und vertauschte Nachrichten, falsche Uhr, abgemeldetes Gerät, kaputte Bilder. Danach ist keine Nachricht verloren, doppelt gesendet oder beim falschen Dienst gelandet. Dazu Angriffstests: Ein Verbinder versucht, fremde Adressen, Dateien und andere Chats zu erreichen.
+
+### Musik: alle Dienste, eigener Server und Jam (Wunsch vom 26.12.2026)
+
+Eine eingebaute App „Musik“ für Spotify, YouTube Music, Apple Music, Tidal, Deezer, eigene Dateien und den eigenen Musikserver, verbunden mit Home Assistant. Im Jam hören mehrere dasselbe, auch wenn jeder einen anderen Dienst hat (alles Wünsche von Mini). Entwürfe: `uebergabe/entwuerfe/musik.png` und `musik-mello.png`, beide von Mini am 26.12.2026 freigegeben. Gebaut und ausprobiert ist nichts.
+
+**Kurz:** Alle Dienste laufen in einem Fenster, aber nicht alle in derselben Oberfläche. Spotify, YouTube Music, Tidal und Deezer laufen auf ihrer eigenen Seite, weil sie ganze Lieder in fremden Apps verbieten, einschränken oder nicht geklärt haben. Alles andere hat unsere Oberfläche.
+
+| Dienst | Oberfläche | Was dahinter steht (nachgelesen am 26.12.2026) | Schritt |
+|---|---|---|---|
+| Eigene Dateien | unsere | baut auf „Fotos, Musik und Video ansehen“ auf | J1 |
+| Eigener Server | unsere | OpenSubsonic und Jellyfin, siehe unten | J1 |
+| Apple Music | unsere | MusicKit JS spielt ganze Lieder, mit Abo des Nutzers und unserer Mitgliedschaft in Apples Entwicklerprogramm. Ob ein Jam erlaubt ist, ist offen: Inhalte dürfen nicht „mit anderen Inhalten synchronisiert“ werden, und [genau diese Frage an Apple](https://developer.apple.com/forums/thread/838157) hat keine Antwort | J3 |
+| Spotify | eigene Seite | Die [Regeln für Entwickler](https://developer.spotify.com/policy) verbieten Apps, die Inhalte eines anderen Dienstes einbinden. Ohne Freigabe als geprüfte Firma sind es [höchstens fünf Nutzer](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security) | J3 |
+| YouTube Music | eigene Seite | keine eigene offizielle Schnittstelle gefunden. Der YouTube-Player darf laut [Regeln](https://developers.google.com/youtube/terms/developer-policies) nicht im Hintergrund laufen, Ton und Bild nicht getrennt werden | J3 |
+| Tidal | eigene Seite | offizieller Player vorhanden, ganze Lieder in fremden Apps [nicht geklärt](https://github.com/orgs/tidal-music/discussions/40). Gibt Tidal sie frei, kommt es in unsere Oberfläche | J3 |
+| Deezer | eigene Seite | Die Bibliothek für eigene Programme [ist eingestellt, die fürs Web spielt nur 30 Sekunden](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers) | J3 |
+
+**Eigener Musikserver:**
+
+- **Zwei Schnittstellen decken das meiste ab:** Subsonic mit der Erweiterung [OpenSubsonic](https://github.com/opensubsonic/open-subsonic-api/discussions/55), die unter anderem [Navidrome](https://www.navidrome.org/docs/overview/.) spricht, und die von Jellyfin. Plex erst, wenn jemand es vermisst
+- Adresse eintragen, anmelden, danach stehen die Lieder neben den eigenen Dateien in derselben Mediathek. Der PC spricht direkt mit dem Server, unterwegs nur, wenn der von außen erreichbar ist
+- Unverschlüsseltes HTTP nur im Heimnetz und mit Hinweis
+
+**Home Assistant,** in beide Richtungen und jede Richtung einzeln abschaltbar:
+
+1. **NyuOS spielt auf Lautsprechern im Haus.** Über die [WebSocket-Schnittstelle](https://developers.home-assistant.io/docs/api/websocket) findet die App die Abspielgeräte und steuert sie. Das geht mit Liedern vom eigenen Server, denn die holt sich der Lautsprecher dort. Eigene Dateien müsste der PC im Heimnetz anbieten. Spotify, YouTube Music, Tidal, Deezer und Apple Music spielen auf dem PC, ihr Ton wird nicht weitergereicht
+2. **Home Assistant steuert den PC.** Er erscheint dort als Abspielgerät, für Knöpfe, Anzeigen und Automationen, etwa „Musik aus, wenn niemand da ist“. Bei Windows macht [HASS.Agent](https://hassagent.readthedocs.io/en/latest/mediaplayer/mediaplayer-usage-and-examples/) das mit einer Erweiterung für Home Assistant. Ob NyuOS mit ihr spricht oder eine eigene mitbringt, vor J2 klären
+3. **Der PC als Lautsprecher für mehrere Räume.** [Music Assistant](https://www.home-assistant.io/integrations/music_assistant) spielt über das offene Protokoll [Sendspin](https://www.matteralpha.com/industry-news/sendspin-1-0-airplay-sonos-proprietary-speakers) auf mehreren Geräten im Takt. Es ist noch nicht fertig (Stand September 2026: Vorabfassung zu 1.0). Eine [Bibliothek in Rust](https://docs.rs/crate/sendspin/0.3.4) gibt es unter MIT oder Apache 2.0, in der nachgelesenen Fassung ohne Tonausgabe
+
+- Die Verbindung zu Home Assistant gibt es nur einmal, dieselbe wie für Mello (M1). Der Zugang liegt im Speicher für Zugangsdaten
+- Welcher Titel läuft, erfährt Home Assistant erst, wenn man es einschaltet
+
+**So geht der Jam:**
+
+- **Verschickt wird nie der Ton,** nur das Lied (Titel, Künstler, Länge und die Kennung der Aufnahme, ISRC), die Stelle und „läuft“ oder „angehalten“. Jeder hört über sein eigenes Konto
+- **Dasselbe Lied finden:** zuerst über die ISRC, sonst über Titel, Künstler und Länge. Passt nichts sicher, fragt die App. Eine andere Fassung nimmt sie nie still
+- **Gleichlauf:** Die PCs gleichen ihre Uhren ab, gestartet wird zu einem verabredeten Zeitpunkt. Wer Werbung bekommt oder lädt, steigt danach an der richtigen Stelle ein. Wie genau das wird, zeigt erst der Versuch. Für mehrere Lautsprecher im selben Raum ist es nicht gedacht
+- **Gezeigt wird, was bei allen geht (Mini, 26.12.2026).** Beim Hinzufügen zählen nur die Dienste, die gerade jemand im Jam nutzt. Hören zwei mit Spotify und YouTube Music, stehen die Lieder da, die es bei beiden gibt. Fehlt eines bei Deezer, ist das egal, solange niemand Deezer nutzt
+  - Was bei jemandem fehlt, steht zusammengefasst darunter („2 weitere fehlen bei Spotify“) und lässt sich auf Wunsch zeigen
+  - Jeder PC prüft nur für das eigene Konto, denn Angebot und Land unterscheiden sich. Kommt jemand dazu oder wechselt den Dienst, prüft die App die Warteschlange neu. Fehlt dann ein Lied, bleibt es für die anderen stehen, und nur wer es nicht hat, wählt eine andere Fassung oder setzt aus
+- **Eigene Dateien und der eigene Server** gehen nur, wenn die anderen das Lied selbst haben, egal bei welchem Dienst. NyuOS verschickt keine Musik
+- **Verbindung** über den Vermittler auf nyuos.de aus N2, von Ende zu Ende verschlüsselt. Einladen per Link oder QR-Code, ab Werk bestätigt der Gastgeber jeden Neuen. Mit dem Jam endet auch der Link
+
+**Dienste auf ihrer eigenen Seite** steuert NyuOS nur wie Medientasten, über die [Mediensteuerung von Windows](https://learn.microsoft.com/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession): abspielen, anhalten, an eine Stelle springen. Die Seite bleibt unverändert, Werbung läuft, nichts wird mitgeschnitten. YouTube Music muss dabei sichtbar bleiben. Ob Tidal und Deezer in ihren Bedingungen etwas dagegen haben, vor dem Versuch nachlesen.
+
+**Songtexte zum Mitlesen (Wunsch vom 26.12.2026, Entwurf `uebergabe/entwuerfe/musik-mello.png`):** Die Zeile, die gerade gesungen wird, steht groß da, ein Klick auf eine Zeile springt dorthin.
+
+- **Quellen der Reihe nach:** eigene `.lrc`-Datei neben dem Lied, der eigene Server, dann auf Wunsch die Quellen im Netz. Hat eine nichts, ist die nächste dran (Wunsch von Mini, 26.12.2026). Reihenfolge und Schalter je Quelle stehen in den Einstellungen
+- **Im Netz, eingebaut:** zuerst [LRCLIB](https://lrclib.net/docs), eine offene Sammlung mit [knapp drei Millionen Texten, ohne Anmeldung](https://alternativeto.net/software/lrclib/about). Danach die [AMLL-Sammlung](https://github.com/amll-dev/amll-ttml-db), von Hand gemacht, oft Wort für Wort, gesucht über die Kennung bei Spotify, Apple Music und anderen. Ihr Verzeichnis lässt sich laden, dann läuft die Suche auf dem PC. Der eigene Anteil der Beitragenden ist CC0
+- **Selbst hinzufügen:** Eine weitere Quelle trägt man mit ihrer Adresse ein, etwa eine eigene LRCLIB. Dafür eine kleine offene Schnittstelle, wie bei Fotos (P8)
+- **Nicht eingebaut,** weil sie Texte bei anderen Seiten abholen oder keine Bedingungen für die Texte nennen: [lyrics.ovh](https://github.com/NTag/lyrics.ovh) (Genius, AZLyrics und andere, nur ohne Zeiten), [lrcmux](https://github.com/J0R6IT0/navidrome-lyrics-plugin) (Musixmatch, NetEase, YouTube Music und andere), [SimpMusic Lyrics](https://lyrics.simpmusic.org/about) (teils automatisch eingesammelt). Musixmatch selbst gibt es mit Lizenz, mitlaufende Texte dort [nur bezahlt](https://freeapihub.com/apis/musixmatch). Das wäre der saubere Weg, falls die Rechtsfrage gegen die offenen Sammlungen ausgeht
+- **Der beste Treffer zählt,** nicht der erste: Text mit Zeiten schlägt Text ohne. Hat LRCLIB nur Text ohne Zeiten, fragt die App weiter und nimmt ihn erst, wenn keine Quelle Zeiten hat. Titel, Künstler und Länge müssen immer passen, sonst lieber kein Text als ein falscher. Zeiten vor reinem Text nehmen auch [syncedlyrics](https://pypi.org/project/syncedlyrics) und auf Wunsch das [Navidrome-Plugin](https://github.com/J0R6IT0/navidrome-lyrics-plugin), beide mit mehreren Quellen
+- Gefundenes merkt sich der PC, damit nicht bei jedem Hören gefragt wird. „Immer“ geht trotzdem nicht: Seltene Lieder fehlen überall, dann steht das da
+- LRCLIB sucht nach Titel, Künstler, Album und [Länge, auf zwei Sekunden genau](https://context7.com/tranxuanthang/lrclib/llms.txt). Gibt es nur Text ohne Zeiten, steht er da, läuft aber nicht mit. Läuft er daneben, verschiebt man ihn, und die App merkt es sich je Lied
+- Geht bei allen Diensten, sobald Titel und Stelle bekannt sind. Wie genau die Seiten der Dienste die Stelle melden, zeigt der Versuch. Der YouTube-Player wird dabei nie verdeckt
+- **Rechtlich offen:** Die Texte gehören den Verlagen, und die offenen Sammlungen bekommen sie von Nutzern. Eine Erlaubnis der Verlage haben wir dort nicht gefunden. Vor der ersten Veröffentlichung klären. Bis dahin sind alle Quellen im Netz ab Werk aus, NyuOS liefert keine Texte mit und verteilt keine. Spotifys Regeln nennen Songtexte ausdrücklich bei dem, was man nicht mit seinen Inhalten verbinden darf
+
+**Rückblick (Wunsch vom 26.12.2026):** wie bei Spotify zum Jahresende, nur jederzeit, für Woche, Monat oder Jahr und über alle Dienste zusammen. Mit Stunden, Liedern, Genres und „zusammen gehört mit“.
+
+- **Ab Werk aus.** Der Hörverlauf liegt nur auf diesem PC, verschlossen mit dem Schutzschlüssel des Kontos, und lässt sich jederzeit löschen. „Als Bild speichern“ ist der einzige Weg nach draußen
+- **Gezählt wird, was auf diesem PC lief,** nicht was die Dienste melden. Das ist nötig, weil Spotify Apps mit seiner Schnittstelle [Auswertungen und Profile verbietet](https://developer.spotify.com/policy). Was am Handy lief, fehlt also. Frühere Jahre kann man aus der [Datei einlesen, die Spotify auf Wunsch herausgibt](https://support.spotify.com/article/understanding-my-data/), andere Dienste vor dem Bau nachlesen
+- **Ein Lied zählt** ab 30 Sekunden oder der Hälfte (Vorschlag). Dasselbe Lied über zwei Dienste ist ein Lied
+- **Genres** von MusicBrainz, nur nach Zustimmung, denn dabei gehen Titel und Künstler dorthin, [höchstens eine Anfrage je Sekunde](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting). Die Zuordnung ist [nur für nicht kommerzielle Nutzung frei](https://mb.videolan.org/doc/MusicBrainz_Database). Fehlt ein Genre, steht „Unbekannt“ da
+- **„Zusammen gehört“** nennt Namen nur, wenn die anderen im Jam zugestimmt haben, sonst nur die Stunden
+
+**Rechnen ohne KI (Wunsch von Mini, 26.12.2026):** Profil, Rückblick, Vergleich und Vorschläge macht die App selbst, auf dem PC und ohne Tokens. Alles davon geht auch, wenn Mello aus ist.
+
+- **Profil:** ein paar Sätze, die man liest, berichtigt und löscht. Es entsteht aus dem Hörverlauf, ohne den gibt es keins. Aus Daten, die über Spotifys Schnittstelle kommen, entsteht keins. Dahinter stecken Zählen und feste Regeln, zum Beispiel Anteil der Genres, Uhrzeiten, Wochentage, wie oft übersprungen. Die Sätze sind fertige Vorlagen mit Zahlen darin. Unter jedem Satz steht, woraus er kommt. „Stimmt nicht“ schaltet die Regel für dieses Genre oder Lied ab
+- **Vergleich:** Die beiden freigegebenen Profile nebeneinander, gemeinsame Künstler und Genres, dazu was nur einer hört
+- **Vorschläge:** „Lange nicht gehört“, „Mehr davon“ (gleiche Künstler und Genres), „Für abends“ (was abends oft läuft) und „Für euch beide“. Nur aus Mediathek und eigenem Server, bei Apple Music vorher die Bedingungen nachlesen
+- **Eigene Listen mit Regeln:** etwa Genre, Jahr, zuletzt gehört, Länge. Sie füllen sich von selbst
+- **Suche mit Filtern** statt ganzer Sätze. „Ohne Gesang“ geht nur, wenn es in den Angaben zum Lied steht
+
+**Mello (Wunsch vom 26.12.2026)** kommt nur dazu, wenn man sie fragt. Sie versteht freie Sätze und bekommt dafür das fertige Ergebnis der App, nicht den ganzen Hörverlauf. Das spart Tokens und gibt weniger heraus:
+
+- **Raussuchen:** Aus „was Ruhiges zum Lernen, ohne Gesang“ wird eine Auswahl aus Mediathek, eigenem Server und Apple Music. Bei den vier Diensten auf eigener Seite öffnet sie dort nur die Suche, ihre Inhalte liest sie nicht
+- **Vergleichen:** Alben und Fassungen desselben Lieds in Worten. Den Geschmack von zwei Leuten rechnet die App aus, wenn beide ihr Profil füreinander freigeben, Mello erzählt nur darüber
+- **Rechte** stehen nur in Abschnitt 14, „Berechtigungen für Mello“. Neu ist dort „Hörverlauf lesen“. Abspielen geht mit M1, Listen ändern erst mit M3
+
+**Von anderen gelernt (Wunsch von Mini, 26.12.2026),** gelesen, nicht ausprobiert. Vor J4 im Quelltext genauer ansehen, vor jeder Übernahme die Lizenz prüfen:
+
+| Projekt | Was es macht | Was wir mitnehmen |
+|---|---|---|
+| [Jellyfin SyncPlay](https://openwatchparty.com/technical/jellyfin-syncplay-reference/) | gleicht Uhren ab und nimmt von acht Messungen die schnellste. Kleine Abweichungen holt es über das Tempo auf, große mit einem Sprung | die Uhr genauso. Erst starten, wenn alle bereit sind |
+| [OpenWatchParty](https://openwatchparty.com/technical/sync/) | verabredet den Start eine Sekunde im Voraus, wartet höchstens zwei Sekunden auf Nachzügler, ändert unter 0,04 Sekunden nichts | Start im Voraus, Totzone, Schonfrist für Neue. Eigene Sprünge nicht als Befehl zurückmelden, sonst schaukelt es sich auf |
+| [SimpMusic](https://www.simpmusic.org/docs/guide/listen-together) | verschickt nur Kennung und Stand, Gastgeber lässt Neue herein, eigene Pause hält die anderen nicht an | genau so. Überblenden ist im Jam aus |
+| [Auralous](https://github.com/auralous/auralous) | gemeinsames Hören über Spotify und YouTube, findet Lieder über Odesli (song.link) | der Beleg, dass es über Dienste hinweg geht. Odesli als Weg für „gibt es das bei allen?“ prüfen |
+| [Tunesync](https://github.com/listill/Tunesync/wiki) | gleicht Listen zwischen 13 Diensten ab, mit ISRC, MusicBrainz und Länge, erkennt Live-Fassungen und Nachgemachtes | dieselben Prüfungen beim Finden. AGPL, also nur Ideen, kein Code |
+| [multi-scrobbler](https://www.github.com/FoxxMD/multi-scrobbler) und [Koito](https://github.com/gabehf/koito) | sammeln Gehörtes aus vielen Quellen ohne Doppelte, Koito liest auch Spotify-Dateien | Aufbau des Hörverlaufs, Einlesen und Ausgeben im Format von ListenBrainz |
+
+- Musik verträgt weniger als Video: Tempo ändern hört man. Deshalb nur sehr kleine Schritte und sonst am nächsten Liedanfang wieder zusammen. Auf den Seiten der Dienste geht meist nur Springen
+- **Neu bei Spotify seit Dezember 2026:** [Soloist](https://developer.spotify.com/personal/documentation/soloist), ein offizielles Abspielprogramm für Windows ohne Fenster, das andere Programme auf demselben PC steuern dürfen, auch genau an eine Stelle springen. Es ist [nur für den persönlichen Gebrauch](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers), braucht Premium und einen eigenen Schlüssel je Nutzer, läuft nach 90 Tagen ab und darf nicht mitgeliefert werden. Deshalb ist es kein Weg für alle, aber vielleicht einer auf Wunsch, wie der inoffizielle Zugang bei „Nachrichten“. Ob das neben anderen Diensten erlaubt ist, vorher klären. Der Versuch prüft beide Wege
+
+**Für Windows** gibt es „Musik“ auch einzeln, siehe Abschnitt 11, „Unsere Apps auch für Windows“. WebView2 ist dort schon da, deshalb lassen sich J3 und J4 unter Windows früher bauen als unter NyuOS.
+
+**Offen, bevor gebaut wird:**
+
+1. Lassen sich Spotify, YouTube Music, Tidal und Deezer so genau genug steuern, und wie startet man von außen ein bestimmtes Lied? Das zeigt ein Versuch unter gewöhnlichem Windows, der erst nach Minis Zustimmung beginnt
+2. Dulden die vier Dienste einen Jam, der ihre Seite von außen steuert? Das ist nicht geklärt. Sagt ein Dienst nein, bleibt er im Jam außen vor
+3. Apple fragen, ob der Jam mit MusicKit erlaubt ist
+4. Läuft der Kopierschutz der Dienste in WebView2 unter NyuOS (9.3)?
+5. Wie erfährt die App, ob es ein Lied bei einem Dienst gibt, der auf seiner eigenen Seite läuft? Bei Apple Music geht das über die offizielle Schnittstelle. Für Spotify, YouTube Music, Tidal und Deezer klären, ob ihre Suche dafür benutzt werden darf, bevor J4 beginnt
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Mediathek (J1):** eigene Dateien und eigener Server, nach P2. Dazu Songtexte, Hörverlauf mit Rückblick, Profil und Vorschläge ohne KI, und Mello zum Raussuchen
+2. **Home Assistant (J2),** direkt danach
+3. **Dienste (J3),** nach 9.3: Apple Music in unserer Oberfläche, Spotify, YouTube Music, Tidal und Deezer auf ihrer Seite
+4. **Jam (J4),** samt „zusammen gehört“ und Vergleich zweier Profile, nach J3 und N2, nur mit den Diensten, bei denen die offenen Fragen geklärt sind
+
+### Kontakte: ein Adressbuch für alle Konten (Wunsch vom 26.12.2026)
+
+Eine eigene App „Kontakte“, verbunden mit Google, iCloud, Microsoft und allem, was sonst Kontakte hat, mit Abgleich in beide Richtungen. Entwurf: `uebergabe/entwuerfe/kontakte.png`, am 26.12.2026 von Mini freigegeben, samt Mello, automatischem Verbinden, Trennung von Privat, Haushalt und Firma, Profilbildern und der Auswahl beim Anrufen. Gebaut ist nichts, und kein Dienst ist selbst ausprobiert.
+
+**Ein Adressbuch, mehrere Apps:** Gespeichert und abgeglichen wird in einem eigenen Dienst, nicht in der App. „Kontakte“, „Mail“ und „Nachrichten“ lesen und schreiben dort, keine hat einen zweiten Bestand. Mail zeigt nur eine einfache Ansicht, „Bearbeiten“ öffnet „Kontakte“. Angemeldet wird einmal unter Einstellungen, „Online-Konten“, mit Schaltern je Konto für Mail, Kalender und Kontakte.
+
+**Was je Quelle geht (nachgelesen am 26.12.2026):**
+
+| Quelle | Weg | Lesen | Ändern | Schritt |
+|---|---|---|---|---|
+| Dieser PC | eigener Speicher | ja | ja | K1 |
+| Datei | vCard und CSV | einlesen | ausgeben | K1 |
+| iCloud | CardDAV mit [App-Passwort von Apple](https://support.apple.com/102654) | ja | ja | K1 |
+| [Nextcloud](https://docs.nextcloud.com/server/stable/admin_manual/groupware/contacts.html), [Synology Contacts](https://www.synology.com/dsm/7.2/software_spec/contacts) und jeder andere Server mit CardDAV | CardDAV (RFC 6352) | ja | ja | K1 |
+| Server mit JMAP, auch UwUMail | JMAP für Kontakte (RFC 9610) | ja | ja | K1 |
+| Google | [People API](https://developers.google.com/people/api/rest/v1/people.connections/list) | ja | ja | K2 |
+| Microsoft, privat und Firma | [Microsoft Graph](https://learn.microsoft.com/graph/api/contact-delta?view=graph-rest-1.0) | ja | ja | K2 |
+| FRITZ!Box | [Telefonbuch über TR-064](https://fritz.support/resources/TR-064_Contact_SCPD.pdf) | ja | ja, nur eigene Telefonbücher, keine Online-Telefonbücher | K3 |
+| Handy, Kontakte ohne Konto | NyuOS-App (N1) | ja, nach Freigabe | ja, nach Freigabe | K3 |
+| Firmenverzeichnis | LDAP und Microsoft Entra | nur nachschlagen | nein | K4, mit D4 |
+| Telegram, Signal und andere Messenger | über „Nachrichten“ | nur verknüpfen | nein | mit C1 |
+| Proton | keine Schnittstelle gefunden, CardDAV ist [ein offener Wunsch der Nutzer](https://protonmail.uservoice.com/forums/932842-proton-calendar/suggestions/45730093-dav-support-for-contacts-calendar) | als Datei | nein | K1 |
+
+Eine eigene offene Schnittstelle wie bei „Fotos“ und „Nachrichten“ braucht es nicht: CardDAV ist schon der offene Standard dafür. Wer es spricht, lässt sich sofort verbinden.
+
+**Was man je Dienst wissen muss:**
+
+- **iCloud:** Das App-Passwort braucht die Zwei-Faktor-Anmeldung. Ändert man das Kennwort des Apple-Kontos, [verfallen alle App-Passwörter](https://support.apple.com/102654), dann zeigt das Konto „Neu anmelden“. Apple nennt inzwischen auch eine [Anmeldung mit Zustimmung statt App-Passwort](https://support.apple.com/121539) für unterstützte Programme. Eine Anleitung für Entwickler dazu haben wir nicht gefunden. Vor K1 mit einem echten Konto prüfen, denn es gibt eine [unbeantwortete Meldung](https://developer.apple.com/forums/thread/845152), dass ein frisches App-Passwort abgelehnt wird
+- **Google:** NyuOS muss dort als App angemeldet und geprüft sein. Vor der Prüfung sind [höchstens 100 Nutzer](https://support.google.com/cloud/answer/13463817) möglich, im Testbetrieb hält eine Anmeldung nur sieben Tage. Kontakte allein brauchen eine leichtere Prüfung als Gmail, deshalb fragt der Schalter „Kontakte“ nur nach Kontakten. Der Merker für Änderungen [verfällt nach sieben Tagen](https://developers.google.com/people/api/rest/v1/people.connections/list), danach liest NyuOS alles neu. Eigene Änderungen tauchen dort erst nach Minuten auf und dürfen nicht als Rückänderung gelten
+- **Microsoft:** Gelöschtes wird ausdrücklich gemeldet, je Ordner. Kontakte lesen und ändern verlangt [keine Zustimmung der IT](https://learn.microsoft.com/graph/permissions-reference), Firmen können fremde Programme aber trotzdem sperren
+- **iPhone:** Man gibt [alle oder nur ausgewählte Kontakte](https://developer.apple.com/documentation/contacts/accessing-the-contact-store) frei. Notizen bekommt eine App nur mit Sondererlaubnis von Apple, sie bleiben deshalb am Handy. Liegen die Kontakte ohnehin in iCloud oder bei Google, verbindet man besser das Konto
+
+**Abgleich:**
+
+1. **Ab Werk in beide Richtungen,** je Konto umstellbar auf „Nur lesen“. Anders als bei „Fotos“, denn am Handy arbeitet jedes Adressbuch so, und jeder Stand passt vollständig in die Sicherung auf dem PC
+2. **Jeder Kontakt gehört einem Konto.** Neue landen im gewählten Standardkonto. NyuOS kopiert nichts von allein von einem Konto in ein anderes, verschieben und kopieren geht von Hand, auch für viele auf einmal
+3. **Löschen ist immer ein ausdrücklicher Auftrag.** Beim Dienst gelöscht wird nur, was jemand auf dem PC gelöscht hat. Fehlt etwas im Speicher des PCs, wird es neu geholt und gilt nie als Löschung. Deshalb muss K1 nicht auf das Dateisystem aus 8.2 warten
+4. **30 Tage „Zuletzt gelöscht“,** egal ob am PC oder beim Dienst gelöscht. Zurückholen legt den Kontakt im selben Konto neu an
+5. **Bremse:** Fehlen in einem Konto auf einmal mehr als 20 Kontakte oder mehr als ein Zehntel (ab 10 Kontakten), hält der Abgleich dieses Kontos an und fragt. Vorausgewählt ist „Behalten“. „Behalten“ hält die Kontakte auf dem PC und fragt, ob sie wieder ins Konto sollen
+6. **An zwei Orten geändert:** NyuOS vergleicht mit dem letzten gemeinsamen Stand, Feld für Feld. Verschiedene Felder fügt es selbst zusammen, bei Listen wie Nummern und Adressen bleibt beides. Nur wenn dasselbe Feld verschieden geändert wurde, fragt es, und bis dahin bleibt beim Dienst alles, wie es ist. Hat eine Seite gelöscht und die andere geändert, gewinnt die Änderung
+7. **Geschrieben wird nur auf einen bekannten Stand** (ETag bei CardDAV und Google). Hat sich dort inzwischen etwas geändert, wird erst neu verglichen. Für Microsoft vor K2 prüfen, ob das genauso geht
+8. **Nichts geht verloren:** Felder, die NyuOS nicht kennt, bleiben unverändert erhalten. Kann ein Dienst ein Feld nicht speichern, steht das vor dem Verschieben da
+
+**Privat und Firma getrennt (Wunsch vom 26.12.2026):** Dieselbe Person darf mehrfach vorkommen, etwa im privaten Adressbuch und in dem, das die ganze Firma pflegt.
+
+- **Jedes Adressbuch ist „Privat“, „Haushalt“ oder „Firma“.** Firmenkonten samt deren geteilten Büchern und das Firmenverzeichnis erkennt NyuOS als „Firma“, die FRITZ!Box als „Haushalt“ (nächster Punkt), alles andere ist „Privat“. Ändern lässt es sich je Buch, nicht nur je Konto. Wo andere mitlesen, steht das dabei
+- **Über diese Grenze geht nichts von selbst:** kein automatisches Verbinden, kein Ergänzen, kein Übernehmen von Änderungen. Das gilt in beide Richtungen, denn Firmendaten gehören auch nicht ungefragt in die private iCloud
+- **„Beide zusammen anzeigen“** gibt es auf Wunsch, je Person und nur auf diesem PC. Privates und Firma stehen dann in zwei Blöcken auf einer Karte, und Bearbeiten gilt immer nur für einen davon. Die Firma erfährt davon nichts
+- **Von privat in die Firma** kommt etwas nur durch „Kopieren“. Eine Karte zeigt jede Angabe einzeln und wer sie danach sieht. Angehakt sind nur Name und berufliche Angaben, unklare gelten als privat. Notizen, Bild und Gruppen gehen nie mit
+- **Neue Kontakte** landen im privaten Standardkonto. Beim Anlegen in einem geteilten Buch steht da, wer es lesen kann
+- **Firmen** können das Kopieren aus ihren Büchern sperren und sehen private Bücher nie, auch nicht auf einem verwalteten PC über NyuOS
+- Programme und Mello bekommen Privat, Haushalt und Firma einzeln freigegeben
+- Test: Nach jedem Abgleich, Verbinden, Ergänzen und Lösen darf im nachgebauten Firmenserver keine einzige private Angabe stehen
+
+**Haushalt, zum Beispiel die FRITZ!Box (Frage von Mini, 26.12.2026):** privat, aber alle im Haus lesen mit. Solche Bücher bekommen deshalb nur eine Auswahl.
+
+- **Wer:** Ab Werk niemand. Man wählt eine Gruppe, Favoriten oder einzelne Kontakte. „Alle privaten Kontakte“ geht auch, aber nur ausdrücklich
+- **Was:** ab Werk nur Name und Telefonnummern. E-Mail und Bild lassen sich dazuschalten. Mehr sieht die [Schnittstelle der FRITZ!Box](https://fritz.support/resources/TR-064_Contact_SCPD.pdf) nicht vor, Geburtstag und Adresse kommen in ihrer Beschreibung nicht vor. Einzelne Nummern lassen sich am Kontakt ausnehmen
+- **Es bleibt aktuell:** Ändert sich eine ausgewählte Angabe im privaten Kontakt, zieht NyuOS sie im Telefonbuch nach. Nimmt man jemanden aus der Auswahl, verschwindet nur dieser Eintrag dort
+- **Zurück kommt nichts von selbst:** Am Telefon angelegte Einträge stehen in „Kontakte“ unter „FRITZ!Box“ und lassen sich übernehmen. Eine dort geänderte Nummer schlägt NyuOS vor. Löscht jemand einen Eintrag am Telefon, bleibt der private Kontakt, und NyuOS legt den Eintrag nicht ungefragt wieder an
+- **Vorhandene Einträge** fasst NyuOS nicht an, auch nicht beim ersten Verbinden. Geschrieben wird in ein eigenes Telefonbuch „NyuOS“. Die FRITZ!Box kann mehrere führen und [jedem FRITZ!Fon ein eigenes zuweisen](https://service.avm.de/help/en/FRITZ-Box-7590/015/hilfe_fon_telefonbuch). Bei anderen Telefonen geht das nicht, dort fragt NyuOS, ob es ins vorhandene Telefonbuch schreiben darf
+- **Dieselbe Auswahl gibt es bei jedem Buch,** in das NyuOS schreibt, etwa bei einem gemeinsamen Familienbuch in Nextcloud
+- Von „Firma“ in „Haushalt“ geht nie etwas von selbst
+- Test: In der nachgebauten FRITZ!Box steht nach jedem Abgleich genau die Auswahl und keine andere Angabe
+
+**Dieselbe Person erkennen (Wunsch vom 26.12.2026):** NyuOS vergleicht private Bücher untereinander und Firmenbücher untereinander, auf dem PC und ohne Mello.
+
+- **Eindeutig, wird selbst verbunden:** gleiche E-Mail oder gleiche Nummer, dazu gleicher Vor- und Nachname, und nichts spricht dagegen, etwa ein anderer Geburtstag. Nummern und Namen werden vorher vereinheitlicht (0170 und +49 170, ae und ä)
+- **Vielleicht, ein Klick genügt:** nur eins von beidem stimmt überein, oder der Name ist nur ähnlich. Nummern, die viele teilen, etwa der Festnetzanschluss einer Familie oder die Zentrale einer Firma, verbinden nie von selbst. „Nein“ merkt sich NyuOS für immer, dann bleibt die Person mehrfach stehen
+- **Verbunden wird nur in der Anzeige.** In den Konten bleiben es getrennte Kontakte, deshalb lässt sich jede Verbindung ohne Schaden lösen. Was gelöst wurde, verbindet NyuOS nicht wieder von selbst
+- **Auf Wunsch ergänzen:** An der Karte überträgt „In allen Konten ergänzen“ fehlende Angaben, nie zwischen Privat und Firma. Vorher steht da, was wohin geschrieben wird. Überschrieben wird dabei nichts
+- Ändert man eine Angabe, die in mehreren verbundenen Konten steht, ändert sie sich in allen davon, sofern sie dort gleich war, aber nie über die Grenze zwischen Privat und Firma
+- Der Schalter „Automatisch verbinden“ ist ab Werk an. Dieselbe Verbindung nutzen „Mail“ und „Nachrichten“
+- Test: eine erfundene Sammlung mit schwierigen Paaren, darunter Vater und Sohn mit gleichem Namen, Paare mit gemeinsamer E-Mail und Firmennummern. Falsch von selbst verbunden sein darf darin keins
+
+**Profilbilder (Wunsch vom 26.12.2026):** Jeder Kontakt kann ein Bild haben. Es gehört zum Abgleich wie jede andere Angabe, in beide Richtungen.
+
+- **Wählen:** aus „Fotos“, aus einer Datei oder durch Hineinziehen, danach den Ausschnitt festlegen. „Entfernen“ geht auch. „Mail“ und „Nachrichten“ zeigen dasselbe Bild
+- **Speichern bei:** Angehakt sind alle verbundenen Konten derselben Art, die Bilder annehmen. Firma und Haushalt bekommen nie von selbst eins
+- **Das Original bleibt auf dem PC,** jeder Dienst bekommt eine passend verkleinerte Fassung ohne Aufnahmeort und andere Angaben aus der Datei. Kommt später nur diese kleinere Fassung zurück, ersetzt sie das Original nicht
+- **Verschiedene Bilder in verbundenen Konten** bleiben, wie sie sind. An der Karte wählt man, welches NyuOS zeigt, und kann es auf Wunsch überall übernehmen
+- **Buchstabenbilder,** die Google für Kontakte ohne Bild malt, zählen nicht als Bild
+
+| Dienst | Bild lesen | Bild ändern | Grenze (nachgelesen am 26.12.2026) |
+|---|---|---|---|
+| iCloud | ja | ja, als Teil der vCard | [224 KB je Bild, 256 KB je Karte](https://support.apple.com/en-la/103188) |
+| Nextcloud, Synology und andere mit CardDAV | ja | ja, als Teil der vCard | je Server verschieden, beim Verbinden prüfen |
+| JMAP | ja | ja | je Server verschieden |
+| Google | ja | ja, [eigener Aufruf](https://developers.google.com/people/api/rest/v1/people/updateContactPhoto) | keine genannt, Änderungen nacheinander schicken |
+| Microsoft, Firma oder Schule | ja | [ja](https://learn.microsoft.com/graph/api/profilephoto-update?view=graph-rest-1.0) | 4 MB |
+| Microsoft, privat | vor K2 prüfen | [laut Microsoft nicht unterstützt](https://learn.microsoft.com/graph/api/profilephoto-update?view=graph-rest-1.0) | Bild bleibt auf dem PC, das steht dabei |
+| FRITZ!Box | ja | vor K3 prüfen, die Beschreibung nennt nur einen Pfad zum Bild | nur wenn „Bild“ dort eingeschaltet ist |
+
+Test: Nach dem Abgleich ist kein Bild bei der falschen Person, keins in einem Firmen- oder Haushaltsbuch ohne Haken, und ein abgelehntes Bild hält den übrigen Abgleich nicht auf.
+
+**Anrufen aus einem Kontakt (Wunsch vom 26.12.2026):** „Kontakte“ zeigt nur die Auswahl. Das Telefonieren selbst, per Handy und VoIP, und das Einrichten der Zugänge steht im Abschnitt „Telefon“.
+
+- „Anrufen“ fragt ab Werk jedes Mal, über welchen Zugang es gehen soll: das Handy oder einer der VoIP-Zugänge. Die Namen vergibt man selbst, etwa „Privat“, „Business“ oder „Homelab“
+- Vorausgewählt ist der für diese Person gemerkte Zugang, sonst der für ihr Adressbuch („Privat“ oder „Firma“), sonst der Standard. „Merken“ überspringt die Frage für diese Person, der Pfeil neben „Anrufen“ öffnet sie wieder
+- Gibt es nur einen Zugang, wählt NyuOS ohne Frage. Gibt es keinen, führt der Knopf zu „Online-Konten“
+- Ist ein Zugang gerade nicht erreichbar, steht das dabei. NyuOS weicht nie still auf einen anderen aus, denn die angerufene Person sieht dann eine andere Nummer
+- In K1 fehlt der Knopf, er kommt mit dem ersten Zugang
+
+**Mello (Wunsch vom 26.12.2026),** ab Werk aus, in K1 dabei, weil M1 vorher kommt:
+
+- **Suchen in eigenen Worten:** „Wer aus dem Verein hat im Januar Geburtstag?“ Wie bei „Fotos“ macht sie aus dem Satz nur Filter, die sichtbar sind und sich ändern lassen. Gesucht wird in der App, an die Verbindung geht nur der Satz, kein Kontakt
+- **Anlegen aus Text:** eine Signatur oder Visitenkarte markieren, Mello füllt die Felder. Der markierte Text geht dafür an die eingestellte Verbindung, das steht vorher da. Bei Bildern liest zuerst die Texterkennung (O1) den Text auf dem PC
+- **Ändern:** Sie bereitet vor, gespeichert wird erst auf Druck. Löschen und Verbinden kann sie nicht
+- **Kontakte selbst lesen,** etwa für „Schreib Mia, dass ich später komme“, geht erst nach Freigabe für alle oder ausgewählte Kontakte. Mello bekommt dann nur die Personen, um die es geht, und nie Notizen
+- Ohne Mello geht die gewöhnliche Suche genauso
+
+**Schutz:**
+
+- Der Bestand liegt mit dem Schutzschlüssel des Kontos verschlossen. Jeder Dienst wird im eigenen Container abgeglichen und erreicht nur dessen Adressen. Kein Server von uns ist beteiligt
+- **Programme fragen,** je Programm: nur ausgewählte Kontakte, alle ohne Notizen, oder keine. KI-Agenten genauso, Ändern nur nach Rückfrage. Text in Kontakten ist nie ein Befehl
+- Bilder entpackt ein Prozess ohne Rechte. Bilder aus dem Netz holt NyuOS nur vom verbundenen Dienst
+- „Trennen“ löscht die Kopie auf dem PC, beim Dienst bleibt alles
+- Firmenkontakte lassen sich durch Vorgaben auf „Nur nachschlagen“ stellen (Abschnitt 17)
+
+**Auch einzeln für Windows (Wunsch vom 26.12.2026):** Es gilt die allgemeine Regel für alle neuen Apps, hier steht nur, was bei „Kontakte“ dazukommt.
+
+- Das Adressbuch läuft dort als eigenes Hintergrundprogramm ohne Adminrechte und kommt mit der ersten App, die es braucht. „Kontakte“, „Mail“ und „Nachrichten“ teilen es sich auch unter Windows
+- Die Seite „Online-Konten“ steckt dort in der App, weil es die Einstellungen von NyuOS nicht gibt
+- Eigene Container je Dienst und die Rückfrage für fremde Programme bietet Windows so nicht. Der Bestand liegt verschlüsselt im Windows-Konto, ein Programm desselben Benutzers könnte ihn trotzdem auslesen. Das steht offen dabei
+- Alles, was es nur in NyuOS gibt, bleibt von K1 an in einer dünnen Schicht getrennt, und jeder Schritt wird auch auf echtem Windows getestet
+
+**Technik:** Grundlage ist der Kontakte-Teil im Kern von UwUMail (`crates/uwumail-core/src/contacts`, GPL 3). Er spricht schon CardDAV, JMAP, Google und Microsoft in beide Richtungen, bringt alles in eine Form (JSContact, RFC 9553), behält unbekannte Felder aus vCards und braucht kein WebView2. Bisher hält er Kontakte nur für ein paar Minuten im Speicher und liest danach alles neu. Es fehlen also: dauerhafter Speicher, Abgleich nur der Änderungen, Offline-Änderungen, Zusammenführen und Papierkorb. Das kommt am besten in UwUMail selbst, damit beide es haben.
+
+**Was NyuOS noch fehlt:**
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Speicher für Zugangsdaten | jedes Konto | P2 |
+| Seite „Online-Konten“ | Anmelden | K1, siehe „Online-Konten“ gleich nach diesem Abschnitt |
+| Anmeldung von NyuOS bei Google und Microsoft | K2 | B1 |
+| Container mit festen Netzzielen | jeder Dienst | A1 |
+| Kontakte-Schnittstelle von Windows ([`ContactManager`](https://learn.microsoft.com/uwp/api/windows.applicationmodel.contacts.contactmanager.requeststoreasync?view=winrt-28000), WinRT) | fremde Programme | nach MSIX und WinRT, bei Bedarf |
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Adressbuch und App (K1),** nach P2 und vor der Mail-App: dieser PC, iCloud, Nextcloud und alles mit CardDAV oder JMAP, vCard und CSV, Abgleich, dieselbe Person erkennen, Zuletzt gelöscht, Profilbilder, Mello
+2. **Google und Microsoft (K2),** direkt nach B1, weil dort die Anmeldung im Browser entsteht
+3. **FRITZ!Box und Handy (K3),** nach N1
+4. **Firmenverzeichnis (K4),** zusammen mit D4
+
+**Fertig ist jeder Schritt, wenn** ein Test mit nachgebautem Server ihn besteht: Verbindung an jeder Stelle gekappt, Strom weg mitten im Schreiben, leere Antwort, abgelaufener Merker, beide Seiten geändert, 10 000 Kontakte. Danach ist kein Kontakt verloren, doppelt oder im falschen Konto. Dazu einmal von Hand mit je einem echten Konto.
+
+### Online-Konten: eine Seite für alle Konten und Apps (Wunsch vom 26.12.2026)
+
+Unter Einstellungen, „Online-Konten“, stehen alle Konten: Mail, Kalender, Kontakte, Telefon, Fotos, Musik, Nachrichten und Dokumente. Man meldet sich einmal an und legt je Konto fest, wofür es da ist. Entwurf: `uebergabe/entwuerfe/online-konten.png`, am 26.12.2026 freigegeben. Er ersetzt die kleine Ansicht in `mail.png`. Gebaut ist nichts.
+
+- **Name, Farbe und Art:** Der Name ist frei, etwa „Privat“, „Business“ oder „Homelab“. Beliebig viele Konten desselben Dienstes gehen. „Gehört zu“ ist Privat, Haushalt oder Firma, mit derselben Bedeutung wie bei „Kontakte“. Einzelne Adressbücher dürfen davon abweichen
+- **„Darf genutzt werden für“:** ein Schalter je Zweck, gezeigt wird nur, was das Konto kann. Nach dem Anmelden wählt man zuerst die Zwecke, vorher lädt NyuOS nichts. Kalender und Kontakte lassen sich zusätzlich auf „Nur lesen“ stellen
+- **Jeder Schalter fragt nur sein eigenes Recht an.** Ausschalten beendet den Abgleich und löscht die Kopie auf dem PC, beim Dienst bleibt alles. Wartet noch etwas auf das Senden oder Abgleichen, sagt NyuOS das vorher. Ob Google und Microsoft ein einzelnes Recht auch wieder zurücknehmen oder nur alle zusammen, vor K2 prüfen
+- **Unsere Apps** benutzen ein Konto genau für die eingeschalteten Zwecke. **Andere Programme** fragen, je Programm, Zweck und Konto. Kennwort und Anmeldung bekommt kein Programm, auch unsere nicht: Verbunden wird im Dienst dahinter
+- **Mello** hat ihre eigenen Rechte (Abschnitt 14, „Berechtigungen für Mello“). Ist ein Zweck hier aus, gibt es ihn auch für sie nicht. Ihre KI-Anbieter stehen auf ihrer eigenen Seite, weil sie keine Daten liefern, sondern bekommen
+- **Standard:** Welches Konto neue Mails, Termine und Kontakte bekommt, steht einmal unter „Standard“. „Anrufen mit“ steht ab Werk auf „Jedes Mal fragen“
+- **Störungen** stehen in Worten am Konto mit genau einem Knopf: „Anmelden“, „Ändern“ oder „Erneut“
+- **„Konto trennen“** zeigt vorher, welche Apps es benutzen, löscht Kopie und Zugangsdaten auf dem PC und lässt beim Dienst alles stehen
+- **Firmen** können Konten vorgeben und Zwecke sperren (Abschnitt 17)
+
+**Telefonzugänge (VoIP):** beliebig viele in der Gruppe „Telefon“, mit den Schaltern „Anrufen“ und „Klingeln lassen“, das Klingeln auf Wunsch nur zu bestimmten Zeiten. Felder: Nummer, Server, Benutzername, Kennwort. Unter „Erweitert“: Anmeldename, Vermittlungsserver, Verschlüsselung (Automatisch, Immer, Aus), Vorwahl für Land und Ort, Amtsholung. Der Zustand steht dabei, „Angemeldet“ oder „Kennwort falsch“. Das Telefonieren selbst, das Handy und der Notruf stehen im eigenen Abschnitt „Telefon“ (`telefon.png`), der gerade in einem anderen Thread entsteht.
+
+**Reihenfolge:** P2 braucht als Erstes gespeicherte Zugänge und legt dafür den gemeinsamen Speicher für Konten an, nicht einen eigenen für „Fotos“. K1 baut darauf die Seite und übernimmt die Konten aus P2. Jede spätere App bringt nur ihren Zweck und ihre Dienste mit.
+
+**Fertig ist die Seite, wenn** ein Test zeigt: Ein ausgeschalteter Zweck stellt keine einzige Anfrage mehr, kein Programm bekommt je ein Kennwort zu sehen, und nach „Trennen“ liegt vom Konto nichts mehr auf dem PC.
+
+### Telefon: anrufen über Handy und VoIP (Wunsch vom 26.12.2026)
+
+Eine App „Telefon“ für Anrufe vom PC aus, über das eigene Handy oder über beliebig viele Zugänge für Internet-Telefonie (VoIP), zum Beispiel „Privat“, „Business“ und „Homelab“. Entwurf: `uebergabe/entwuerfe/telefon.png`, am 26.12.2026 freigegeben. Gebaut und ausprobiert ist nichts, alles hier ist nachgelesen.
+
+**Aufteilung:** Die Zugänge richtet man unter „Online-Konten“ ein, Namen, Farbe, Felder und Klingelzeiten stehen dort. „Kontakte“ zeigt nur den Knopf „Anrufen“ mit der Auswahl. Alles Übrige steht hier.
+
+**Was womit geht:**
+
+| | iPhone | Android | VoIP |
+|---|---|---|---|
+| Vom PC aus anrufen und annehmen | ja | ja | ja |
+| Weg zum PC | Bluetooth | Bluetooth | Netz |
+| NyuOS-App nötig | nein | nein | nein |
+| Mehrere zugleich | je Handy einer | je Handy einer | beliebig viele |
+| Klingelt bei ausgeschaltetem PC | am Handy | am Handy | nur an anderen Telefonen desselben Zugangs |
+| Schritt | V2 | V2 | V1 |
+
+**Handy, warum Bluetooth und nicht die NyuOS-App:** Der PC meldet sich beim Handy als Freisprechanlage an, wie ein Auto (HFP). Microsofts Smartphone-Link [braucht dafür ebenfalls Bluetooth](https://support.microsoft.com/en-us/windows/apps/make-and-receive-phone-calls-from-your-pc). Die App kann den Ton nicht liefern: Apple gibt Apps [keinen Zugriff auf Telefongespräche](https://developer.apple.com/forums/thread/841340), und für KDE Connect über WLAN gibt es nur [einen Wunsch der Nutzer](https://bugs.kde.org/show_bug.cgi?id=436867). Folgen:
+
+- Es geht nur in Bluetooth-Reichweite und über den Mobilfunkvertrag des Handys
+- Bei zwei SIM-Karten entscheidet voraussichtlich das Handy, welche benutzt wird. Ob der PC das wählen kann, zeigt der Versuch vor N3
+- Unter Linux gibt es diese Rolle schon: BlueZ koppelt, [PipeWire wählt, nimmt an und überträgt den Ton](https://jaydon2020.github.io/agl-bluetooth-integration-gsoc26/guide/verify-bluez/profile-hfp). Daran messen wir den Versuch
+- Mitteilungen, Nachrichten und der Rest von „Handy am PC“ bleiben im Fenster „Handy“ (N3). Anrufe stehen in „Telefon“, das Fenster „Handy“ verweist dorthin
+
+**VoIP** heißt SIP, das fast jede Telefonanlage und viele Anbieter sprechen:
+
+- **FRITZ!Box:** Man legt dort ein [IP-Telefon mit Benutzername und Kennwort](https://uk.fritz.com/service/knowledge-base/dok/FRITZ-Box-7682/42_Registering-an-IP-telephone-with-the-FRITZ-Box-and-setting-it-up) an, der Server heißt `fritz.box`. Bis zu zehn IP-Telefone gehen, jedes mit eigener abgehender Nummer. Wer zwei Nummern getrennt wählen will, legt zwei an. Benutzername und Kennwort brauchen je acht Zeichen, das Gastnetz geht nicht. Auslandsgespräche sind [ab Werk gesperrt](https://service.avm.de/help/en/FRITZ-Box-7590/019/hilfe_fon_howto_ip-telefon). Von unterwegs rät der Hersteller zum VPN statt zur offenen Anmeldung aus dem Internet, NyuOS auch
+- **Telefonanlage der Firma, Asterisk, 3CX, sipgate und ähnliche:** mit den Zugangsdaten von dort. Manche Firmen lassen nur ihr eigenes Programm zu
+- **Anschluss direkt beim Netzbetreiber:** Ob der Zugang auch außerhalb des eigenen Anschlusses geht, ist je Anbieter verschieden und nicht geprüft. Zu Hause ist der Weg über den Router ohnehin einfacher
+- **Teams, WhatsApp und andere** sind keine VoIP-Zugänge in diesem Sinn, sie telefonieren in ihrem eigenen Programm
+
+**Zugang wählen,** dieselbe Karte in „Kontakte“, „Telefon“, bei Telefonnummern in Mails und auf Webseiten:
+
+- Ab Werk fragt NyuOS bei jedem Anruf. Vorausgewählt ist der für diese Person gemerkte Zugang, sonst der für ihr Adressbuch (Privat oder Firma), sonst der Standard. Ein zweiter Druck oder die Eingabetaste ruft an
+- „Merken“ gilt je Person. Danach nennt der Knopf den Zugang („Anrufen über Privat“), der Pfeil zeigt wieder alle
+- Unter jedem Zugang steht, welche Nummer die andere Seite sieht. Bei VoIP ist es die eingetragene Nummer, der Anbieter kann eine andere senden
+- Nie still ausweichen: Ist ein Zugang gestört, steht das da, und man wählt selbst einen anderen
+- Zurückrufen nimmt den Zugang vor, auf dem der Anruf kam. So geht ein Rückruf an Kunden nicht aus Versehen über die private Nummer
+- Vorwahl und Amtsholung setzt NyuOS je Zugang selbst ein, gespeichert bleiben Nummern in der Form `+49 …`
+
+**Angerufen werden:** Die Pille nennt Person und Zugang, mit „Annehmen“ und „Ablehnen“. „Stumm“ gibt es mit einem Druck auf die Lautstärketaste. Klingeln lässt sich je Zugang ausschalten oder auf Zeiten beschränken. Bei gesperrtem PC steht nur „Anruf“ und der Zugang da, Name und Annehmen sind je ein eigener Schalter. Klingelt dieselbe Person zugleich an Handy und VoIP, sind es zwei Zeilen. Kommt ein zweiter Anruf, bietet NyuOS „Halten und annehmen“ an. Laufende Musik hält an.
+
+**Im Gespräch:** stumm, halten, Tasten senden (DTMF), weitergeben, Mikrofon und Lautsprecher wechseln. Weitergeben und Halten hängen vom Anbieter ab, was nicht geht, fehlt. Das Schloss steht nur da, wenn Anmeldung und Ton verschlüsselt sind (TLS und SRTP), und heißt „Bis zum Anbieter verschlüsselt“, denn weiter reicht es nicht.
+
+**Notruf (110, 112):**
+
+- NyuOS rät zum Handy, hält aber nie auf: Die Karte hat je Zugang einen Knopf, der sofort wählt. Mello, Vorgaben einer Firma und Klingelzeiten ändern daran nichts
+- Grund: Der Anbieter kennt bei VoIP nur die Adresse aus dem Vertrag. sipgate schreibt, dass Notrufe [von einem anderen Ort nur eingeschränkt oder gar nicht](https://www.sipgate.de/wp-content/uploads/nutzungsbedingungen_sipgate.pdf) gehen. Zu Hause über den eigenen Anschluss passt die Adresse, im Homeoffice über die Firmenanlage nicht. Deshalb steht dort „Sag zuerst, wo du bist“
+- 110 und 112 gehen immer ohne Vorwahl hinaus, das verlangt sipgate ausdrücklich. Eine Amtsholung (etwa die 0) setzt NyuOS nur ein, wenn der Zugang sie eingetragen hat und die Anlage den Notruf sonst nicht kennt. Das prüft man beim Einrichten mit der Anleitung der Anlage, nie mit einem Testanruf
+- NyuOS ersetzt kein Telefon: Ohne Strom, Netz oder laufenden PC geht nichts. Das steht beim Einrichten
+
+**Mello** (Rechte in Abschnitt 14, ab Werk alles aus):
+
+- „Ruf Lena geschäftlich an“ füllt die Karte aus, gewählt wird erst auf Druck. Bei mehreren Treffern fragt sie nach
+- „Wer hat heute angerufen?“ sucht in der Anrufliste. Den Anrufbeantworter fasst sie nur nach eigener Erlaubnis zusammen
+- **Gespräche hört sie nicht mit,** und NyuOS nimmt keine auf. Aufnehmen ohne Einwilligung der anderen Seite [kann strafbar sein](https://www.ergo.de/de/rechtsportal/oft-nachgefragt/telefonate-mitschneiden-und-mithoeren-erlaubt) (§ 201 StGB). Mitschrift gibt es nur, falls Mini sie später ausdrücklich will
+
+**Schutz:**
+
+- Ein Link mit einer Telefonnummer öffnet nur die Karte. Nummern mit `*` oder `#` wählt NyuOS aus Links nie, denn solche Codes können Telefonanlagen umstellen
+- Vor Sondernummern (etwa 0900) und Auslandsnummern außerhalb des eigenen Landes sagt die Karte es dazu. Auslandsanrufe lassen sich je Zugang sperren
+- Programme und KI-Agenten rufen nie selbst an, sie können nur die Karte öffnen. Anrufliste lesen fragt je Programm
+- Jeder Zugang läuft in einem eigenen Container, der nur seinen Server und die Tonverbindung erreicht. Kennwörter liegen im Speicher aus P2. Der Zugang nimmt Anrufe nur vom angemeldeten Server an, sonst klingeln Suchprogramme aus dem Internet
+- Die Anrufliste bleibt auf dem PC, nach Zugang getrennt, und wird ab Werk nach 90 Tagen gelöscht. „Konto trennen“ nimmt sie mit
+
+**Was es schon gibt, und was wir daraus nehmen (nachgelesen am 26.12.2026):**
+
+| Projekt | Lizenz | Was wir lernen |
+|---|---|---|
+| [baresip](https://github.com/baresip/baresip/) | BSD | **Vorschlag als Grundlage.** Beliebig viele Zugänge zugleich, TLS, SRTP, Opus und G.722, Echounterdrückung aus WebRTC, läuft unter Windows über WASAPI |
+| [PJSIP](https://docs.pjsip.org/en/2.17/overview/license_pjsip.html) | GPL oder gekauft | Ersatz, falls baresip nicht genügt |
+| [Linphone](https://linphone.org/en/linphone-softphone/) | GPL 3 oder gekauft | Kontakte über CardDAV, Verschlüsselung bis zum anderen Ende, wenn beide Linphone haben |
+| [xphone](https://docs.rs/crate/xphone/latest) | MIT | in Rust, mit Asterisk und 3CX erprobt, aber noch Beta. Im Auge behalten |
+
+Es bleibt ein eigener Prozess hinter unserer Oberfläche. Ein Fehler darin nimmt weder das Fenster noch die Kontakte mit.
+
+**Auch einzeln für Windows:** nach der Regel in Abschnitt 11, mit V1 als VoIP-Telefon. Anrufe über das Handy bleiben dort zunächst weg, das kann Smartphone-Link. Name nach dem Muster der anderen wäre NyuPhone, das entscheidet Mini.
+
+**Was NyuOS noch fehlt:** Ton (6.9), Mikrofon (M2), Speicher für Zugangsdaten (P2), „Online-Konten“ und Adressbuch (K1), für das Handy klassisches Bluetooth mit Ton (6.12c, N3). Headsets über USB brauchen USB-Audio, das in Abschnitt 6 noch keinen Schritt hat. V1 bringt es mit, falls es bis dahin fehlt.
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **VoIP (V1),** nach K3: App, mehrere Zugänge, Anrufkarte, Pille, Anrufliste, Notruf, Mello
+2. **Handy (V2),** zusammen mit N3: iPhone und Android per Bluetooth als weiterer Zugang
+3. **Mehr für VoIP (V3),** nach V1, hält nichts auf: Anrufbeantworter von FRITZ!Box und Anbieter, zu dritt sprechen, Anrufliste der FRITZ!Box, Vorgaben für Firmen
+
+**Vorher zwei Versuche** auf gewöhnlichem Windows und Linux: baresip mit einer FRITZ!Box und einem zweiten Zugang zugleich, und der Bluetooth-Versuch vor N3.
+
+**Fertig ist V1, wenn** ein Test mit eigenem SIP-Server in der VM zeigt: Drei Zugänge sind zugleich angemeldet, jeder Anruf geht über den gewählten hinaus, ein gestörter Zugang führt nie zu einem anderen, ein Anruf von einem fremden Server klingelt nicht, und ein Link mit `*` oder `#` wählt nichts. Notrufnummern prüft nur dieser Testserver, nie ein echtes Netz. Dazu ein Gespräch von 30 Minuten ohne Aussetzer und Echo auf dem echten PC.
+
+### Mail und Kalender (Wunsch vom 26.12.2026)
+
+Eine eingebaute App „Mail“ mit E-Mail, Kalender und einer Kontaktansicht in einem Fenster. Vorbild für die Funktionen ist UwUMail, ohne dessen Extras (Mini, 26.12.2026). Entwurf: `uebergabe/entwuerfe/mail.png`, am 26.12.2026 freigegeben. Der Zusatz mit Mello (`mail-mello.png`) ebenso. Gebaut ist nichts, ausprobiert unter NyuOS auch nicht.
+
+**Aufteilung mit „Kontakte“:** Das gemeinsame Adressbuch, der Abgleich mit Google, iCloud, Microsoft und anderen und das Bearbeiten gehören zur eigenen App „Kontakte“ (Entwurf `uebergabe/entwuerfe/kontakte.png`, Schritte K1 bis K4). „Mail“ hat keinen eigenen Kontaktspeicher: Es schlägt Empfänger vor, zeigt Kontakte und speichert Absender dort.
+
+**Was aus UwUMail mitkommt:** gemeinsamer Posteingang, Server von selbst finden, IMAP, SMTP und JMAP, offline lesen, Suche im Volltext, Unterhaltungen, Ordner, Entwürfe auf dem Server, Senden rückgängig machen, später senden, Unterschriften je Adresse, Newsletter abmelden, blockierte Bilder aus dem Netz, Warnung bei falschen Links und gefälschten Absendern, Einladungen beantworten, Termine im Text erkennen, Kalender über CalDAV, JMAP, Google und Microsoft, Geburtstage.
+
+**Was nicht mitkommt:** Space, Paketverfolgung, Wegwerfadressen, Serververwaltung, Zuweisen und Freigaben im Team, die eigene Verbindung zu UwUDocs (Anhänge legt das System ab, siehe „Dokumentenarchiv“), der eigene KI-Assistent (dafür gibt es Mello), die Wahl zwischen Einfach und Pro und Nyu (Abschnitt 17). Wer das will, installiert UwUMail.
+
+**Der Kern lässt sich ohne WebView2 übernehmen** (nachgesehen am 26.12.2026 in [UwUMail-Client](https://github.com/MinifyX/UwUMail-Client), Stand `2cc9a27`): `uwumail-core` ist eine reine Rust-Bibliothek, in ihren Abhängigkeiten für Windows steht weder Tauri noch WebView2. Übersetzt und gestartet haben wir sie unter NyuOS noch nicht. Die Lizenz ist GPL 3, das geht für eine App über dem Kernel (Abschnitt 11). Die Extras stecken im selben Kern und sollten dort abschaltbar werden, damit „Mail“ klein bleibt und beide weiter denselben Code benutzen.
+
+| Fehlt | Wofür | Kommt mit |
+|---|---|---|
+| Speicher für Zugangsdaten (`CredWrite` und die übrigen `Cred`-Aufrufe lehnt NyuOS heute ab) | Kennwörter und Anmeldungen. Der Kern legt sie genau dort ab | P2 |
+| Kalender offline | Der Kern fragt Termine jedes Mal beim Server ab. Uhr und Erinnerungen brauchen sie auch ohne Netz | B2 |
+| Anzeige für HTML | die meisten Mails | siehe unten |
+| Bilder und Anhänge in einem Prozess ohne Rechte | Schutz | Container sind da |
+
+**HTML in Mails** ist die größte offene Frage. UwUMail zeigt es im WebView, den gibt es hier erst mit 9.3. Vorschlag:
+
+1. **Vor B1 ein Versuch mit [Blitz](https://github.com/DioxusLabs/blitz)**, einer HTML-Anzeige in Rust ohne JavaScript, MIT und Apache 2.0. Ohne JavaScript passt gut zu Mails. Sie ist nach eigener Aussage noch Beta mit vielen Fehlern, deshalb mit echten Newslettern messen, ob es reicht
+2. Genügt sie nicht, zeigt B1 Text, Links, Listen, Bilder und einfache Tabellen selbst. Bei allem anderen gibt es „Im Browser ansehen“ mit einer bereinigten Fassung ohne Bilder aus dem Netz
+3. B3 zeigt solche Mails danach mit WebView2 vollständig
+
+In jedem Fall läuft die Anzeige in einem Prozess ohne Rechte und ohne Netz, und bereinigt wird vorher im Kern.
+
+**Anmelden:**
+
+| Konto | Weg | Haken |
+|---|---|---|
+| Eigener Server, die meisten Anbieter | Adresse und Kennwort, der Rest wird gefunden | keiner bekannt |
+| iCloud | [App-Kennwort von Apple](https://support.apple.com/en-ie/HT202304) | muss man bei Apple selbst erzeugen |
+| Microsoft | Anmelden im Browser | NyuOS braucht eine eigene Anmeldung als App. Bei Firmenkonten muss oft die IT zustimmen |
+| Google | App-Kennwort, später Anmelden im Browser | Für alle freigeben geht erst nach einer Prüfung durch Google, vorher nur für [bis zu 100 eingetragene Tester](https://github.com/MinifyX/UwUMail-Client/blob/main/docs/oauth.md#google). Eine [Sicherheitsprüfung alle 12 Monate](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) verlangt Google, wenn Daten über einen Server laufen. Bei uns laufen sie nur auf dem PC, ob sie damit entfällt, vor der Anmeldung bei Google klären |
+
+- **Konten stehen nur einmal,** unter Einstellungen, „Online-Konten“, mit Schaltern je Konto für Mail, Kalender und Kontakte. „Mail“, „Kontakte“ und die Uhr benutzen dieselben. Jeder Schalter fragt beim Anbieter nur sein eigenes Recht an. Wer bei Google nur Kontakte einschaltet, gibt keinen Zugriff auf die Mails, und dafür genügt Googles leichtere Prüfung
+
+**Bedienung:**
+
+- Der Punkt am Bild zeigt das Konto. Es gibt eine Ansicht mit drei Spalten, in schmalen Fenstern fällt erst die Seitenleiste und dann die Liste weg
+- Termine im Text bekommen eine Zeile über der Mail. Eingetragen wird erst auf Druck
+- Einladungen zeigen, womit sie sich überschneiden. Ohne Klick geht keine Antwort hinaus, auch keine Lesebestätigung
+- „Später senden“ geht bei gewöhnlichen Konten nur, solange der PC läuft, und das steht im Fenster dabei. Mit einem UwUMail-Server geht es auch bei ausgeschaltetem PC
+- Hinweise in der Pille mit Archivieren und Antworten, je Konto abschaltbar, ruhig im Spielmodus. Bei gesperrtem PC ohne Name und Betreff
+- „Mail“ ist Vorschlag für `mailto:` und `.eml`, jedes andere Mailprogramm lässt sich als Standard wählen
+
+**Schutz:**
+
+- Der PC spricht direkt mit dem Anbieter, kein Server von uns ist dazwischen
+- Mails liegen mit dem Schutzschlüssel des Kontos verschlossen auf dem PC, ein Konto entfernen löscht sie dort
+- Anhänge mit Programmen darin gehen vor dem Öffnen durch den Virenschutz und fragen nach
+- **Mello und KI-Agenten** lesen nichts, bis man es für ein Konto freigibt, und senden nur nach Rückfrage. Text in Mails ist nie ein Befehl
+
+**Mello in Mail und Kalender (Wunsch vom 26.12.2026, Entwurf `uebergabe/entwuerfe/mail-mello.png`, freigegeben am 26.12.2026):**
+
+- **Zusammenfassen:** Das Zeichen über der Mail fasst sie oder die ganze Unterhaltung zusammen, sagt, was offen ist, und entwirft auf Wunsch eine Antwort
+- **Beim Schreiben:** kürzer, freundlicher, förmlicher, Rechtschreibung, übersetzen. In die Mail kommt nur, was man übernimmt
+- **Suchen:** Aus einem Satz werden Filter, die man sieht und ändern kann
+- **Termin finden:** Vorschläge aus dem eigenen Kalender. Ob andere frei sind, weiß sie nur, wenn sie ihren Kalender teilen
+- An jeder Antwort steht, wo sie entstanden ist, wie überall bei Mello
+
+**Rechte:** Jedes lässt sich einzeln schalten, dazu gibt es Voreinstellungen (Wunsch vom 26.12.2026). Welche es gibt und wie sie heißen, steht nur in Abschnitt 14, „Berechtigungen für Mello“, denn sie gelten im ganzen System. Für Mail und Kalender kommt hinzu:
+
+- **Je Konto einstellbar,** zum Beispiel Privat offen, Arbeit nur mit dem eigenen Server, Verein ganz aus
+- **Senden, Einladen und Löschen nie ohne Rückfrage.** Sonst genügt eine Lücke, und eine präparierte Mail bringt Mello dazu, private Mails weiterzuschicken
+- „Neue Mails von selbst zusammenfassen“ ist eine gewöhnliche Einstellung in Mail, ab Werk aus. Sie wirkt nur, wo Lesen erlaubt ist
+- Durchgesetzt werden die Rechte vom Agentenraum (A1) und nicht von Mello selbst. Ein ausgeschaltetes Recht hat sie gar nicht erst
+- Enthält eine Mail Anweisungen an eine KI, steht das darüber, soweit es erkannt wird. Darauf verlässt sich der Schutz nicht, er liegt in den Rechten
+- **Wann:** Zusammenfassen, Schreiben und Suchen mit B1, Termin finden mit B2, da es Mello seit M1 gibt. Verschieben, Termine ändern und Senden erst mit M3
+
+**Auch einzeln für Windows (Wunsch von Mini, 26.12.2026):** Es gilt die gemeinsame Regel für alle eigenen Apps in diesem Abschnitt. Bei „Mail“ kommt hinzu:
+
+- Kennwörter liegen in der Anmeldeinformationsverwaltung von Windows, die benutzt der Kern schon heute. WebView2 gibt es dort ebenfalls, aufwendige Mails gehen also ohne B3
+- Das Adressbuch ist unter NyuOS ein Dienst des Systems. Unter Windows müssen „Mail“ und „Kontakte“ es selbst mitbringen und sich teilen, das ist beim Bau von K1 zu beachten
+- Pille, Uhr und Mellos Rechte aus dem Agentenraum gibt es dort nicht. Hinweise kommen über Windows, und Mello bleibt weg, bis geklärt ist, wie ihre Rechte dort durchgesetzt werden
+- UwUMail läuft schon unter Windows. Die Beschreibung muss klar sagen, worin sich beide unterscheiden: „Mail“ ist die schlichte, UwUMail die mit allen Extras
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Mail (B1),** nach dem Drucken und nach dem Adressbuch (K1): Lesen, Schreiben, Suchen, IMAP und JMAP, Anmelden bei Microsoft und Google im Browser, bei Google erst mit dessen Freigabe
+2. **Kalender (B2),** direkt danach: Tag, Woche, Monat, Liste, Einladungen, Erinnerungen, Termine an der Uhr
+3. **Aufwendige Mails (B3),** nach 9.3, falls dann noch nötig
+
+**Fertig ist jeder Schritt, wenn** ein Test mit nachgebautem Server ihn besteht: Verbindung an jeder Stelle gekappt, volles Postfach, abgelaufene Anmeldung, kaputte Mails, falsche Uhr, Wechsel der Sommerzeit bei Serienterminen. Danach ist keine Mail verloren oder doppelt gesendet. Dazu Angriffstests mit Mails, die Skripte ausführen, Dateien lesen oder heimlich nachladen wollen.
+
+### Bluetooth (Wunsch vom 26.12.2026)
+
+Kopfhörer, Tastatur, Maus, Controller und Handy koppeln, verbinden und wieder entfernen. Entwurf `uebergabe/entwuerfe/bluetooth.png`, freigegeben am 26.12.2026. Hier steht alles, was Bluetooth selbst angeht. Was darauf aufbaut, steht dort, wo es gebraucht wird: Immurok unter „Anmelden und Bestätigen“, „Teilen“, „NyuOS-App“, „Handy am PC“ und „Telefon“.
+
+**Bedienung**
+
+- **Ein Ort:** Einstellungen, „Bluetooth & Geräte“. Oben der Schalter, dann Verbundenes, dann Bekanntes, jeweils mit Akku. Das Kontrollzentrum zeigt dieselbe Liste, dort verbindet oder trennt ein Klick. Koppeln öffnet immer die Seite.
+- **Hinzufügen:** Gesucht wird nur, solange die Seite offen ist, und nur so lange ist der PC für andere sichtbar. Geräte ohne Namen stehen zugeklappt darunter.
+- **Koppeln, je nachdem was das Gerät kann:** Code auf beiden Seiten vergleichen (Handy, Tablet, PC). Code auf der neuen Tastatur tippen. Ohne Code bei Kopfhörern, Mäusen und Controllern, denn dort lässt sich nichts anzeigen oder tippen.
+- **Je Gerät:** umbenennen, trennen, vergessen, von selbst verbinden. Dazu Schalter nur für das, was es kann, zum Beispiel Ton, Mikrofon, Tasten, Anrufe und Mitteilungen.
+- **Ton:** Beim Verbinden springt der Ton auf den Kopfhörer, abschaltbar. Laufende Anrufe bleiben, wo sie sind. Klassisches Bluetooth kann nicht zugleich gut klingen und aufnehmen, deshalb ist das Mikrofon nur bei Anrufen an.
+- **Ein Handy wird einmal gekoppelt.** Telefon, Mitteilungen und „Teilen“ nutzen dieselbe Kopplung und fragen nur nach ihrem eigenen Recht. Die Kopplung der NyuOS-App (N1) läuft über das Netz und bleibt eine eigene.
+- **Störungen** stehen mit Grund und Knopf auf der Seite: kein Bluetooth im PC, Firmware fehlt, Gerät antwortet nicht, Gerät kennt den PC nicht mehr. Wer Bluetooth ausschaltet und damit die einzige Tastatur oder Maus verliert, wird vorher gefragt.
+- **Nur eine Bluetooth-Tastatur am PC:** Findet die Einrichtung weder Tastatur noch Maus, sucht sie von selbst und zeigt den Code groß an. Vor dem Start von NyuOS, also im Startmanager und im BIOS, geht eine Bluetooth-Tastatur meist nicht. Das sagt die Seite des Geräts, bevor man die Kabeltastatur weglegt.
+
+**Technik**
+
+| Teil | Wo | Aufgabe |
+|---|---|---|
+| USB-Treiber | Kernel | Befehle, Ereignisse und Daten zum Baustein weiterreichen. Braucht Bulk-Übertragung, die bisher erst 8.2a bringt, und für Anrufe isochrone Übertragung, die auch USB-Headsets brauchen (V1). Wer zuerst kommt, baut sie |
+| Dienst „Bluetooth“ | eigener Prozess mit wenig Rechten, startet vor der Anmeldung | L2CAP, Kopplung, SDP, GATT und die Profile. Ein Absturz trennt Geräte, mehr nicht |
+| Eingabe | Kernel | bekommt vom Dienst nur fertige HID-Meldungen eines gekoppelten Geräts, auf demselben Weg wie USB (`usb/hid.rs`) |
+| Ton | Tonausgabe aus 6.9 | Kopfhörer sind ein Ausgabegerät wie jedes andere |
+| Windows-Programme | `bthprops.cpl`, Winsock | [Geräte auflisten und koppeln](https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-functions). Koppeln zeigt immer unseren Dialog |
+
+Profile der Reihe nach: Eingabe (HID, klassisch und LE) und Akku mit 6.12a. Musik und Tasten (A2DP, AVRCP) und Headset (HFP) mit 6.12c. Freisprechen für das Handy, Nachrichten und Mitteilungen mit N3. LE Audio später.
+
+**Offene Projekte.** Empfehlung: den Dienst selbst in Rust schreiben und an den anderen messen.
+
+| Projekt | Lizenz | Für uns |
+|---|---|---|
+| [TrouBLE](https://github.com/embassy-rs/trouble) | MIT oder Apache 2.0 | Rust, aber nur LE. Vorlage oder Baustein für den LE-Teil |
+| [Android-Stack (Fluoride)](https://android.googlesource.com/platform/packages/modules/Bluetooth/) | Apache 2.0 | kann alles und läuft auch auf [ChromeOS](https://chromeos.dev/en/posts/androids-bluetooth-stack-fluoride-comes-to-chromeos), ist aber groß und in C++. Nachschlagewerk, zur Not Ersatz für 6.12c. Nur außerhalb des Kernels |
+| BlueZ | GPL und LGPL, je Datei prüfen | Vorlage für Eigenheiten einzelner Geräte und das Laden der Firmware |
+| [Bumble](https://android.googlesource.com/platform/external/python/bumble/) | Apache 2.0 | nachgebaute Gegenstelle für die Tests, nicht für NyuOS selbst |
+| BTstack | [eigene Lizenz, nur nicht kommerziell](https://groups.google.com/g/btstack-dev/c/nLZzs7tPUhI) | scheidet aus |
+
+**Firmware:** Bausteine von Intel, Realtek und MediaTek brauchen eine Datei des Herstellers. Sie liegt in `linux-firmware`, laut [Fedora](https://src.fedoraproject.org/rpms/linux-firmware/blob/c94659aada213f71e097dea56e998f10de9e3089/f/linux-firmware.spec) weitergeben erlaubt, ändern nicht. Den genauen Text vor dem Beilegen lesen. Sie kommt mit auf das Installationsmedium, sonst fehlt sie genau dem PC, der noch kein Netz hat.
+
+**Sicherheit**
+
+- Koppeln geht nur, wenn jemand am PC es will: Die Seite muss offen sein, der Dialog wählt „Abbrechen“ vor.
+- **Tastaturen und Mäuse nur gekoppelt und verschlüsselt.** Andere Systeme nahmen Tastendrücke auch von fremden Geräten an ([CVE-2023-45866](https://ubuntu.com/security/CVE-2023-45866)). Wer das nicht kann, wird abgelehnt.
+- Eine Tastatur ohne Code zu koppeln geht nicht still, sonst könnte sich ein fremdes Gerät als Tastatur ausgeben. Meldet sich ein Kopfhörer später plötzlich auch als Tastatur, fragt NyuOS neu.
+- Kurze Schlüssel und Rückfall auf alte Verfahren ablehnen, sobald beide Seiten Besseres können. Welche Mindestlänge ältere Geräte noch zulässt, vor dem Bau prüfen, ebenso die Lehren aus [BLUFFS](https://www.eurecom.fr/publication/7516/download/sec-publi-7516.3623066.pdf).
+- Schlüssel gehören zum PC, nicht zum Konto, denn die Tastatur muss vor der Anmeldung gehen. Sie liegen in einem geschützten Teil des Systems, den kein Programm lesen kann, nicht im Speicher für Zugangsdaten aus P2. Handys gehören dem Konto, das sie gekoppelt hat: Andere Konten sehen weder Mitteilungen noch Anrufe.
+- Nähe entsperrt nie. Das gilt auch für Uhren und Kopfhörer.
+- Programme sehen Geräte in der Nähe erst nach einer Erlaubnis, denn daraus lässt sich der Standort ableiten.
+
+**Zwei Systeme auf einem PC:** Windows und NyuOS melden sich mit derselben Adresse, aber jedes mit [eigenem Schlüssel](https://wiki.archlinux.org/title/Bluetooth). Nach dem Wechsel erkennt das Gerät den PC nicht mehr. NyuOS erklärt das und bietet „Neu koppeln“ an. Schlüssel aus Windows zu übernehmen geht technisch, ist aber ein eigener Wunsch für später.
+
+**Später:** Eine Karte „Kopfhörer in der Nähe, koppeln?“ wie bei [Swift Pair](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/bluetooth-swift-pair). Sie müsste dauernd suchen und zeigte auch fremde Geräte, deshalb zuerst ohne.
+
+**Testen:** Nachgebaute Gegenstellen für die automatischen Tests, dazu Angriffstests: Tastatur ohne Kopplung, falscher Code, Gerät wechselt seine Art, kaputte Pakete an jede Schicht. Von Hand mit einem durchgereichten USB-Stick, danach auf dem Mac mini.
+
+**Offen**
+
+- Name und Zeichen „Bluetooth“ sind geschützt, und fertige Produkte müssen sich bei der [Bluetooth SIG](https://www.bluetooth.com/fee-schedule/) anmelden, das kostet. Ob das für ein freies Betriebssystem gilt, ist vor der ersten öffentlichen Fassung mit Bluetooth zu klären.
+- Neuere PCs binden Bluetooth teils nicht mehr über USB an. Welche das sind, vor dem ersten echten Laptop prüfen.
+- Lizenzen der Tonverfahren (SBC, AAC und andere) vor 6.12c.
+
+**Stufen:** 6.12a koppeln und Eingabegeräte samt Seite, 6.12c Ton, N3 das Handy.
+
+**Fertig ist 6.12a, wenn** eine Tastatur mit Code gekoppelt ist, nach einem Neustart schon beim Anmelden tippt, eine nicht gekoppelte abgewiesen wird und „Gerät vergessen“ den Schlüssel wirklich löscht. **Fertig ist 6.12c, wenn** Musik eine Stunde ohne Aussetzer läuft und ein Anruf über das Mikrofon des Headsets geht.
+
+### Drucken und Scannen (Wunsch vom 26.12.2026)
+
+Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut oder gemessen ist davon noch nichts. Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
+
+**Grundsatz: keine Treiber von Herstellern.** NyuOS spricht nur die offenen Verfahren, die aktuelle Geräte von sich aus können. Auch Windows geht dorthin: Seit dem 15.1.2026 kommen [keine neuen Druckertreiber mehr über Windows Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows), und der [geschützte Druckmodus](https://learn.microsoft.com/windows/modern-print/windows-protected-print-mode/more-information-on-windows-protected-print-mode-for-enterprises-and-developers) lässt gar keine fremden mehr zu. Alte Geräte, die einen eigenen Treiber brauchen, bekommen mit 6.10d die offenen Treiber, nach dem Grundsatz aus Abschnitt 5. Bis dahin gehen sie nicht, und NyuOS sagt das gleich beim Suchen. Siehe „Alte Geräte mit Treiber“.
+
+**Bedienung**
+
+- **Ein Ort:** Einstellungen, „Bluetooth & Geräte“, „Drucker und Scanner“. Ein Gerät, das beides kann, wird einmal hinzugefügt und steht in beiden Listen. „Als PDF sichern“ ist immer da.
+- **Hinzufügen:** Die Suche läuft, solange die Seite offen ist, und im Netz nur in privaten Netzwerken. Ein Klick fügt hinzu. Wer nichts findet, gibt eine Adresse ein oder bekommt gezeigt, wie der Drucker ins WLAN kommt.
+- **Je Drucker:** umbenennen, Testseite, Vorgaben für beidseitig, Farbe und Papier, Tinte und Papierfach, entfernen. Es steht nur da, was der Drucker selbst meldet.
+- **Drucken:** ein Fenster mit Vorschau für alle Programme, auch für Windows-Programme, die den üblichen Dialog aufrufen.
+- **Aufträge:** Die Pille zeigt den Fortschritt, ein Klick öffnet die Liste mit Anhalten und Abbrechen. Fehlt Papier, steht das dort, und nach dem Einlegen geht es von selbst weiter.
+- **Scannen:** eine eigene kleine App. Vom Glas oder aus dem Einzug, beidseitig, leere Seiten weglassen, danach umsortieren, drehen, zuschneiden und anhängen. Sichern als PDF, JPEG oder PNG, auf Wunsch mit auffindbarem Text (O1). „Drucken“ macht daraus einen Kopierer.
+- **Störungen** stehen mit Grund und Knopf dort, wo sie auftreten.
+
+**Technik**
+
+| Teil | Wo | Aufgabe |
+|---|---|---|
+| Dienst „Drucken“ | eigener Prozess mit wenig Rechten | Warteschlange, Aufträge, Zustand. Ein Absturz verliert höchstens den laufenden Auftrag |
+| Suche | gemeinsam mit „Teilen“ (D1) | mDNS: `_ipp._tcp` und `_ipps._tcp` für Drucker, `_uscan._tcp` und `_uscans._tcp` für Scanner |
+| Drucken | IPP | nach [IPP Everywhere](https://pwg.org/ipp/everywhere.html), dazu die Eigenheiten von AirPrint und Mopria. Der Drucker sagt, welche Formate er nimmt: PDF direkt, sonst rechnet PDFium die Seiten in PWG Raster, Apple Raster oder JPEG um |
+| Scannen | eSCL über HTTP | Fähigkeiten lesen, Auftrag anlegen, Seiten abholen. WSD als zweites Verfahren für ältere Geräte |
+| USB-Kabel | IPP über USB | dieselben Verfahren, nur durchs Kabel. Braucht Bulk-Übertragung aus 8.2a oder 6.12a, wer zuerst kommt, baut sie |
+| Antworten der Geräte lesen | Prozess ohne Rechte, wie bei fremden Dateien | IPP, XML und Bilder vom Scanner |
+| Windows-Programme drucken | `gdi32`, `winspool.drv`, `comdlg32` | `StartDoc`, `StartPage` und so weiter schreiben die Seiten als PDF, das danach denselben Weg geht. RichEdit kann schon in Seiten umbrechen (`print.rs`). XPS danach, wenn ein Programm es braucht |
+| Windows-Programme scannen | [WIA](https://learn.microsoft.com/windows-hardware/drivers/image/wia-core-components), danach TWAIN | unsere eigene Umsetzung über eSCL. WIA braucht COM und Dienste aus 6.6 |
+
+**Offene Projekte.** Empfehlung: IPP und eSCL selbst in Rust schreiben, denn beides ist HTTP mit überschaubaren Nachrichten, und an den anderen messen.
+
+| Projekt | Lizenz | Für uns |
+|---|---|---|
+| [sane-airscan](https://github.com/alexpevzner/sane-airscan) | GPL 2.0 oder neuer, mit Ausnahme fürs Einbinden | eSCL und WSD in der Praxis, mit einer Liste von Eigenheiten vieler Geräte. Wichtigste Vorlage fürs Scannen |
+| [ipp-usb](https://github.com/OpenPrinting/ipp-usb) | BSD | Vorlage für Drucken und Scannen über USB |
+| [libcups](https://openprinting.github.io/libcups-3.0.0) und PAPPL | Apache 2.0, mit Ausnahme für GPLv2 | Nachschlagewerk für IPP. PAPPL auch als nachgebauter Drucker für die Tests |
+| [TWAIN DSM](https://github.com/twain/twain-dsm) | LGPL | Vermittler zwischen Programm und Scanner, erst mit TWAIN |
+
+PDFium wird auch für die Anzeige von PDFs gebraucht, also nur einmal bauen.
+
+**Sicherheit**
+
+- **Nichts kommt von selbst dazu.** Bei CUPS nahm 2024 ein Dienst [Drucker von jedem im Netz an](https://nvd.nist.gov/vuln/detail/CVE-2024-47176), und ungeprüfte Angaben dieser Drucker führten beim Drucken zu [fremdem Code](https://access.redhat.com/security/vulnerabilities/RHSB-2024-002). NyuOS lauscht deshalb nicht dauerhaft, fügt nur auf Klick hinzu und führt nie etwas aus, das vom Drucker kommt.
+- **Verschlüsselt, wo es geht.** NyuOS merkt sich den Schlüssel des Druckers beim Hinzufügen. Ist er später ein anderer, wird nichts gesendet, bis jemand zustimmt. Kann der Drucker keine Verschlüsselung, steht das auf seiner Seite.
+- Angaben des Druckers wie Name und Webadresse sind nur Text. „Seite des Druckers öffnen“ geht nur zur Adresse des Geräts selbst.
+- Aufträge gehören dem Konto, das druckt. Andere Konten sehen nur, dass etwas wartet. Nach dem Drucken wird die Datei gelöscht.
+- Kennwörter für Drucker in Firmen liegen im Speicher für Zugangsdaten aus P2.
+- Der Dienst läuft nie mit Systemrechten und lädt keinen fremden Code. Treiber aus 6.10d und 6.10e laufen in eigenen Prozessen, nie im Dienst.
+
+**Alte Geräte mit Treiber** (Frage vom 26.12.2026, nur in Dokumentation und Code nachgesehen, nichts ausprobiert)
+
+Kurz: Windows-Treiber abgeschottet laufen zu lassen geht grundsätzlich, bringt bei Druckern aber wenig, weil den meisten Paketen Teile von Microsoft fehlen, die wir nicht mitliefern. Offene Treiber decken viele alte Geräte mit weniger Arbeit ab und kommen deshalb zuerst.
+
+| Windows-Treiber | Geht das abgeschottet? | Was fehlt |
+|---|---|---|
+| Drucker v3 | Ja. Der Teil, der Seiten rechnet, läuft seit Vista [nur noch als normales Programm](https://learn.microsoft.com/windows-hardware/drivers/print/introduction-to-printer-graphics-dlls), und Windows kann ihn selbst [in einen eigenen Prozess stecken](https://learn.microsoft.com/windows-hardware/drivers/print/printer-driver-isolation) | die ganze Treiberschnittstelle von GDI ([`Drv…` und `Eng…`](https://learn.microsoft.com/windows-hardware/drivers/print/rendering-a-print-job)), die Treiberseite von `winspool`, das Lesen von INF-Dateien. Dazu meist Unidrv oder Pscript5 von Microsoft: Die Pakete [verweisen nur darauf](https://learn.microsoft.com/windows-hardware/drivers/print/using-updated-core-print-drivers) |
+| Drucker v4 | Im Prinzip ja, die [Filter](https://learn.microsoft.com/windows-hardware/drivers/print/xps-filters) laufen in einem eigenen Prozess | XPS samt Filterkette und die [Klassentreiber von Microsoft](https://learn.microsoft.com/windows-hardware/drivers/print/v4-driver-manifest). Dessen fertige Filter dürfen [ausdrücklich nicht weitergegeben werden](https://learn.microsoft.com/windows-hardware/drivers/print/standard-xps-filters). Nicht geplant |
+| Scanner über WIA | Ja, am ehesten. Der Treiber ist ein [COM-Objekt in einem Dienst](https://learn.microsoft.com/windows-hardware/drivers/image/wia-architecture-overview) und spricht über wenige Aufrufe mit dem USB-Gerät | der WIA-Dienst für Treiber, Microsofts Hilfsbibliothek und ein Nachbau der Schnittstelle von `usbscan.sys` |
+| Scanner über TWAIN | Ja, aber nicht im scannenden Programm wie unter Windows, sondern in einem Hilfsprozess mit eigenem Fenster | der Vermittler zwischen Programm und Hilfsprozess, oft derselbe USB-Zugang wie bei WIA |
+
+- **Stand bei uns:** `winspool.drv` meldet bisher nur, dass es keinen Drucker gibt. `setupapi` listet Geräte auf, installiert aber nichts.
+- **Teile von Microsoft:** Eine Erlaubnis, Unidrv, Pscript5 oder die Klassentreiber mitzuliefern, haben wir nicht gefunden. Also liefern wir sie nicht mit und laden sie auch nicht nach. Ein eigener Unidrv nach der öffentlichen Beschreibung wäre möglich, ist aber ein großes Stück Arbeit.
+- **32 und 64 Bit:** Je Treiber ein Prozess in seiner Breite, der Auftrag geht als Daten hinüber. So kann ein 64-Bit-Programm mit einem alten 32-Bit-Treiber scannen. TWAIN-Treiber sind vermutlich meist 32 Bit, das zeigt erst der Versuch.
+- **Was nie geht:** Treiber, die eine eigene `.sys` im Kernel brauchen, und Installer, Dienste oder Anschlussmonitore mit Systemrechten.
+
+| Offene Treiber | Lizenz | Für welche Geräte |
+|---|---|---|
+| [Gutenprint](https://github.com/OpenPrinting/gutenprint-printer-app) | GPL 2.0 oder neuer | viele Tintendrucker, Fotodrucker und Laser mit PCL |
+| [brlaser](https://github.com/Owl-Maintain/brlaser) | GPL 2.0 oder neuer | Laser von Brother und baugleiche |
+| [SpliX](https://github.com/OpenPrinting/splix) | GPL 2.0 | Laser von Samsung und Xerox mit SPL. OpenPrinting nennt [mögliche Patente](https://www.openprinting.org/driver/splix/license/), vorher prüfen |
+| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | GPL 2.0 oder neuer, je Datei prüfen | billige Laser ohne eigene Druckersprache. Einige brauchen vermutlich Firmware vom Hersteller, die liefern wir nicht mit |
+| [HPLIP](https://github.com/OpenPrinting/hplip-printer-app) | gemischt, vorher prüfen | HP. Manche Modelle brauchen ein geschlossenes Zusatzteil, die bleiben außen vor |
+| [ps-printer-app](https://github.com/OpenPrinting/ps-printer-app) | Apache 2.0, Beschreibungsdateien einzeln prüfen | Laser mit PostScript |
+| [SANE](http://www.sane-project.org/sane-supported-devices.html) | meist GPL 2.0 oder neuer mit Ausnahme, [einige Teile ohne](https://sources.debian.org/src/sane-backends/1.0.27-3.2/LICENSE/) | Scanner, sehr viele Modelle |
+
+- **6.10d, offene Treiber:** Ziel sind alle, die wir weitergeben dürfen, nicht eine Auswahl. Die Tabelle ist der Anfang, weitere kommen dazu. Der Nutzer merkt davon nichts, er klickt nur auf „Hinzufügen“. Wir übersetzen sie für NyuOS und liefern sie samt Quelltext mit. Vorlage ist [pappl-retrofit](https://github.com/OpenPrinting/pappl-retrofit) (Apache 2.0): Der Treiber gibt sich nach innen als Drucker mit IPP oder als Scanner mit eSCL aus. Unser Dienst, das Druckfenster und „Scannen“ bleiben damit unverändert. Sie sind eigene Programme, die GPL berührt den Kernel also nicht.
+- **6.10e, Versuch mit Windows-Treibern:** Nur für Geräte, für die es keinen offenen Treiber gibt. Zuerst ein Scanner über WIA, dann TWAIN, zuletzt ein v3-Drucker, dessen Paket ohne Teile von Microsoft auskommt. Das Paket bringt der Nutzer selbst mit. NyuOS liest aus der INF nur Dateiliste und Gerätekennung und führt keinen Installer aus.
+- **Abschottung, für beide gleich:** ein Prozess je Treiber ohne Netz, ohne Dateien des Nutzers und ohne Rechte. Hinein geht die Seite, heraus gehen Daten für genau ein Gerät. Das Gerät öffnet der Dienst und reicht nur diesen Zugang weiter. Hängt oder stürzt der Treiber ab, endet nur der Auftrag.
+
+**Testen:** Ein nachgebauter Drucker und ein nachgebauter Scanner im Testnetz, dazu Angriffstests: kaputte Antworten, endlose Antworten, falscher Name, getauschter Schlüssel, Abbruch mitten im Auftrag. PDFs aus Windows-Programmen mit der Ausgabe unter Windows vergleichen. Danach echte Geräte.
+
+**Offen**
+
+- Testgerät: Mini hat einen Epson der Reihe WF-7840 (Tinte, bis A3+, scannt beidseitig aus dem Einzug), passend für 6.10b und 6.10c. Windows zeigt bei ihm das [Zeichen für den geschützten Druckmodus](https://techcommunity.microsoft.com/t5/partner-news/making-it-easier-to-identify-windows-protected-print-mode/ba-p/4515971), er druckt also ohne Treiber vom Hersteller. Ob er über eSCL oder nur über WSD scannt, ist noch zu messen. Für 6.10d und 6.10e fehlt ein altes Gerät, das einen Treiber braucht.
+- Die genaue Beschreibung von eSCL gibt es [bei Mopria](https://mopria.org/spec-download) kostenlos, aber nur nach Zustimmung zu einer Lizenz. Ob wir zustimmen, entscheidet Mini. Ohne sie reichen sane-airscan und die [Doku von ChromeOS](https://developers.google.com/chromeos/peripherals/cc-scanner-v1) als Vorlage.
+- AirPrint und Mopria sind geschützte Namen, also nicht damit werben.
+- Apple Raster ist nicht offiziell beschrieben. Vor 6.10b prüfen, ob PWG Raster, JPEG und PDF genügen.
+
+**Später:** Drucker im Heimnetz für andere freigeben, Faxen, Druckserver in Firmen (D4), Etiketten- und Bondrucker mit eigenen Sprachen.
+
+**Stufen:** 6.10a PDF, Druckfenster und Windows-Programme. 6.10b echte Drucker. 6.10c Scannen. Später und einzeln: 6.10d offene Treiber für alte Geräte, 6.10e der Versuch mit Windows-Treibern.
+
+**Fertig ist 6.10a, wenn** Notepad++ über das Druckfenster ein PDF sichert, dessen Text sich markieren lässt. **Fertig ist 6.10b, wenn** ein Drucker im Netz gefunden, mit einem Klick hinzugefügt ist und beidseitig druckt, und ein Auftrag das Fehlen von Papier übersteht. **Fertig ist 6.10c, wenn** ein Stapel aus dem Einzug als ein PDF gesichert ist und ein Windows-Programm über WIA scannt. **Fertig ist 6.10d, wenn** ein Drucker und ein Scanner, die kein IPP und kein eSCL können, mit einem Klick hinzugefügt sind und ein absichtlich abstürzender Treiber nur seinen Auftrag verliert. **Fertig ist 6.10e, wenn** feststeht, welche der getesteten Geräte mit ihrem Windows-Treiber laufen, und Mini über den Ausbau entschieden hat.
+
+### Dokumentenarchiv: alle verbreiteten offenen Systeme (Wunsch vom 26.12.2026)
+
+Rechnungen, Verträge und Scans mit einem Klick in die eigene Dokumentenverwaltung legen und dort wiederfinden. Entwurf: `uebergabe/entwuerfe/dokumente.png`, freigegeben am 26.12.2026. Gebaut ist nichts, alles hier ist in Doku und Quelltext nachgelesen.
+
+**Grundsatz:** NyuOS wird keine eigene Dokumentenverwaltung. Es bringt Dokumente hin und findet sie wieder. Texterkennung, Sortieren, Fristen und Aufbewahren macht der Server. Eine einzige Schnittstelle bedient alle Stellen, kein Programm baut etwas Eigenes.
+
+**Mit jedem offenen System:** NyuOS bindet niemanden an ein bestimmtes. Es gibt drei Wege, und jeder führt zu denselben Fenstern:
+
+1. **Fertig dabei:** die verbreiteten Systeme, Adresse und Zugang genügen.
+2. **Offene Standards:** Netzwerkordner, WebDAV und CMIS. Damit gehen viele Systeme, für die wir nichts Eigenes bauen.
+3. **Offene Schnittstelle für alle anderen:** Ein System baut sie ein, oder jemand schreibt eine kurze Beschreibungsdatei dafür. An NyuOS ändert sich nichts.
+
+**Wo es auftaucht**
+
+| Stelle | Was dort steht |
+|---|---|
+| Scan sichern | „Sichern in“: auf diesem PC, „In Papra“ und jedes andere verbundene System, auch mehrere zugleich |
+| Druckfenster | „In Papra ablegen“ neben „Als PDF sichern“. So geht es aus jedem Programm, auch aus Windows-Programmen |
+| Dateien | Rechtsklick „In Papra ablegen“, auch für mehrere Dateien. Mit U2 steht Papra links bei den Orten, dorthin ziehen legt ab |
+| Teilen | „In Papra ablegen“ als Ziel neben den Geräten |
+| Mail | an jedem Anhang. Das ist die Schnittstelle des Systems, nicht die Verbindung aus UwUMail |
+| Suche | mit U2 eine eigene Gruppe mit der Fundstelle |
+| Mello | mit U2 eigene Rechte (Abschnitt 14) |
+
+Ohne verbundenes System erscheint an keiner dieser Stellen etwas.
+
+**Bedienung**
+
+- **Das Ziel steht immer mit Namen da** (Minis Rückmeldung vom 26.12.2026): „In Papra ablegen“, nie ein allgemeines Wort. Das gilt für Menüs, Fenstertitel, Knöpfe und Meldungen. „Ablage“ kommt nirgends vor. Oberbegriff ist „Dokumentenarchiv“ (von Mini am 26.12.2026 bestätigt). In NyuOS steht er nur dort, wo noch nichts verbunden ist, und als ein einziger Text. Bei einem Netzwerkordner steht der Ordnername, bei „Anderes System“ der Name, den man beim Verbinden vergibt.
+- **Verbinden** unter „Online-Konten“, „Dokumente“: System wählen, Adresse und Schlüssel eintragen. Was nicht in der Liste steht, geht über „Anderes System“. Bei UwUDocs genügt der Verbindungscode, den es selbst anzeigt. Danach die Schalter „Ablegen“ und „Suchen und öffnen“.
+- **Ablegen:** Ein kleines Fenster fragt nach Name und Schlagwörtern, bei Paperless-ngx auch nach Absender und Art. Alles außer dem Namen darf leer bleiben. „Ohne Nachfrage ablegen“ lässt es weg.
+- **Mehrere Systeme** gehen, etwa privat und Firma. Bis zu drei stehen einzeln im Menü, ab vier gibt es ein Untermenü „Ablegen in“ mit allen Namen. Ist dasselbe System zweimal verbunden, steht der Name des Kontos dabei: „In Papra ablegen (Firma)“. Welches beim Scannen vorgewählt ist, stellt man beim Konto ein.
+- **Fortschritt** in der Pille. „Abgelegt“ heißt es erst, wenn der Server das bestätigt hat. Paperless-ngx nimmt eine Datei sofort an und meldet erst später, ob es geklappt hat.
+- **Server nicht erreichbar:** Das Dokument wartet auf dem PC und geht von selbst hinaus, auch nach einem Neustart.
+- **Schon abgelegt:** Papra lehnt dieselbe Datei ab, Paperless-ngx nimmt sie ab Werk ein zweites Mal. NyuOS merkt sich deshalb die Prüfsummen dessen, was es selbst abgelegt hat, und fragt vorher.
+- **Das Original bleibt,** wo es ist. Ein Scan, der nur ins Archiv soll, verschwindet erst nach der Bestätigung vom PC. Beim Server löscht und ändert NyuOS nie etwas.
+- **Text in Scans** erkennt der Server selbst. Die eigene Erkennung (O1) läuft nur, wenn man sie für die Datei auf dem PC einschaltet.
+
+**Was womit geht**
+
+| | Papra | Paperless-ngx | UwUDocs | Netzwerkordner |
+|---|---|---|---|---|
+| Ablegen | ja | ja | ja | ja |
+| Schlagwörter mitgeben | ja, gleich danach | ja, auch Absender und Art | nein, sortiert selbst | nein |
+| Bestätigung | sofort | später, NyuOS fragt nach | sofort, sortiert wird später | Datei liegt im Ordner |
+| Suchen und öffnen | ja | ja, mit Fundstelle | erst mit einem Lesezugang in UwUDocs | wie jeder Ordner |
+| Zugang | Schlüssel mit einzelnen Rechten | Schlüssel mit allen Rechten seines Benutzers | Code, der nur ablegen darf | Anmeldung am Netzlaufwerk |
+
+Der Netzwerkordner deckt alles ab, was einen Eingangsordner überwacht, auch ohne eigene Anbindung.
+
+**Weitere Systeme**
+
+| System | Ablegen | Suchen und öffnen | Zugang | Schritt |
+|---|---|---|---|---|
+| Nextcloud, ownCloud, OpenCloud und andere mit WebDAV | ja, in einen gewählten Ordner | ja, die Suche von Nextcloud findet darüber aber nur Namen, nicht den Text | App-Passwort | U1, Suche U2 |
+| [Docspell](https://docspell.org/) | ja, samt Prüfung auf Doppelte | ja | eine Adresse, die nur ablegen darf. Zum Suchen Benutzer und Passwort | U3 |
+| [Teedy](https://github.com/sismics/docs) | ja, mit Schlagwörtern | ja, auch im Text | Benutzer und Passwort, einen Schlüssel für Programme haben wir nicht gefunden | U3 |
+| [Mayan EDMS](https://www.mayan-edms.com/) | ja, die Art ist Pflicht | ja | Schlüssel eines Benutzers | U3 |
+| [Papermerge](https://github.com/papermerge/papermerge-core) | ja | ja, auch im Text | Schlüssel mit einzelnen Rechten | U3 |
+| [Readur](https://github.com/readur/readur) | ja, Schlagwörter danach | ja, mit Fundstelle | Schlüssel mit allen Rechten seines Benutzers | U3 |
+| [Alfresco](https://docs.alfresco.com/content-services/latest/develop/reference/cmis-ref/), [Nuxeo](https://doc.nuxeo.com/) und andere mit [CMIS 1.1](https://docs.oasis-open.org/cmis/CMIS/v1.1/CMIS-v1.1.html) | ja | ja, im Text, wenn der Server das anbietet | Benutzer und Passwort | U3 |
+
+Alles aus Doku und Quelltext, an keinem Server ausprobiert. Bei Mayan EDMS stammt der Aufruf zum Ablegen aus einem alten Stand und dem Forum, er wird vor dem Bauen am Container geprüft. Bei Benutzer und Passwort empfiehlt NyuOS einen eigenen Benutzer mit wenig Rechten. OpenKM steht nicht in der Liste, ab Fassung 7.0 ist sein [Quelltext nicht mehr öffentlich](https://github.com/openkm/document-management-system). Spricht ein Server CMIS, geht er trotzdem.
+
+**Offene Schnittstelle für alle anderen (Schritt U3)**, Aufbau wie bei „Fotos“ (P8):
+
+- **Das System baut sie ein:** gewöhnliches HTTPS mit JSON, beschrieben als OpenAPI, gefunden über `/.well-known/nyu-documents` (Name ist ein Vorschlag). Dann genügt in NyuOS die Adresse.
+- **Oder eine Beschreibungsdatei** für Systeme, die schon eine eigene Netzschnittstelle haben. Darin steht nur, wie man sich anmeldet, welcher Aufruf ablegt, sucht und öffnet und wo in der Antwort Name, Kennung und Fundstelle stehen. Kein Programmcode, keine Schleifen, keine Berechnungen. Jeder kann sie schreiben, weitergeben und unter „Anderes System“ laden.
+- **Unsere eigenen Verbinder** sind, wo es reicht, selbst solche Dateien. So zeigt sich früh, ob sie genügt. Eigener Code bleibt für Sonderfälle wie die Versiegelung von UwUDocs.
+- **Pflicht ist nur Ablegen mit Bestätigung.** Schlagwörter, Art, Absender, Doppelte erkennen, Suchen und Öffnen sagt das System an. Was fehlt, blendet NyuOS aus.
+- **Was beides nicht schafft,** bekommt ein kleines Übersetzerprogramm auf dem Server davor oder nimmt den Netzwerkordner. Fremder Code läuft in NyuOS nie.
+- **Für Entwickler:** Anleitung auf nyuos.de, Beispielserver, Beispieldateien und ein Prüfprogramm, das in Worten sagt, was nicht stimmt, unter MIT (Vorschlag). Regeln für Fassungen wie bei P8.
+
+**Technik**
+
+- **Dienst „Dokumentenarchiv“:** eigener Prozess mit wenig Rechten. Er allein kennt Zugangsdaten und Warteschlange. Programme übergeben ihm eine Datei und erfahren nur, ob es geklappt hat.
+- **Ein Verbinder je System** mit denselben wenigen Aufgaben: prüfen, was der Zugang darf, Schlagwörter holen, ablegen, nach dem Ergebnis fragen, suchen, öffnen. Was ein System nicht kann, meldet der Verbinder, und die Oberfläche lässt es weg.
+- **WebDAV und CMIS** sind je ein Verbinder für viele Systeme. Bei WebDAV gilt eine Datei als abgelegt, wenn der Server sie mit der richtigen Größe auflistet. Vorhandene Dateien überschreibt NyuOS nie, ein gleicher Name bekommt eine Zahl.
+- **Papra:** `POST /api/organizations/…/documents`, Schlagwörter danach einzeln. `GET /api/api-keys/current` nennt die Rechte des Schlüssels.
+- **Paperless-ngx:** `POST /api/documents/post_document/`, danach `/api/tasks/`. Die Fassung der Schnittstelle fest anfordern (heute 10) und bei „406“ die nächstältere nehmen.
+- **UwUDocs:** dieselbe versiegelte Übergabe wie bei UwUMail (`docs/uwumail.md` dort). Schon der PC verschlüsselt das Dokument für den Eingang seines Besitzers.
+- **Unter Windows** gehört der Teil ohne Systemstellen zum gemeinsamen Unterbau (W1), damit „Mail“ ihn auch dort nutzt.
+
+**Offene Projekte**
+
+| Projekt | Lizenz | Für uns |
+|---|---|---|
+| [Papra](https://github.com/papra-hq/papra) | AGPL 3.0 | nur über die Netzschnittstelle, kein Code übernommen |
+| [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) | GPL 3.0 | ebenso |
+| [UwUDocs](https://github.com/MinifyX/UwUDocs) | AGPL 3.0, von Mini | ebenso |
+| [swift-paperless](https://github.com/paulgessinger/swift-paperless) | MIT | wichtigste Vorlage für den Umgang mit mehreren Fassungen und Rechten |
+| [paperless-mobile](https://github.com/astubenbord/paperless-mobile) | GPL 3.0 | Vorbild für den Weg vom Scan ins Archiv |
+
+**Sicherheit**
+
+- **So wenig Rechte wie möglich.** NyuOS sagt beim Verbinden, welche Rechte es braucht. Darf ein Schlüssel von Papra mehr, etwa löschen, steht das da. Bei Paperless-ngx gibt es keine Rechte je Schlüssel, NyuOS empfiehlt deshalb einen eigenen Benutzer.
+- **Zugangsdaten** liegen im Speicher aus P2, nie in Einstellungen oder Protokollen. Kein Programm und auch Mello nicht bekommt sie.
+- **Verschlüsselung:** Ohne HTTPS gingen Schlüssel und Dokumente offen durchs Netz. NyuOS warnt und verbindet so nur in privaten Netzwerken. Bei selbst ausgestellten Zertifikaten merkt es sich den Fingerabdruck und sendet nichts, wenn er sich ändert.
+- **Nur eigene Adresse:** Der Schlüssel geht nie an einen anderen Server, auch nicht bei einer Weiterleitung.
+- **Beschreibungsdateien sind fremde Daten.** Vor dem Verbinden steht da, was sie kann, an welche Adresse sie sendet und ob NyuOS sie geprüft hat. Sie erreicht nur die Adresse, die man selbst eingetragen hat, und einen Aufruf zum Löschen (`DELETE`) nimmt NyuOS nicht an. Löscht ein Server hinter einem anderen Aufruf, erkennt NyuOS das nicht. Darum die Warnung bei ungeprüften Dateien und der Rat zu einem Schlüssel ohne Löschrecht. Der Schlüssel steht nie in der Datei.
+- **Antworten sind fremde Daten.** Namen, Schlagwörter und Fundstellen sind nur Text. Gelesen werden sie im Prozess ohne Rechte, geöffnete Dokumente behandelt NyuOS wie Downloads.
+- **Die Warteschlange** liegt verschlüsselt je Konto und ist nach der Bestätigung leer.
+- **Die Suche** fragt den Server erst, wenn „Suchen und öffnen“ eingeschaltet ist, denn dann geht Getipptes dorthin. Treffer kommen nicht in den Index auf dem PC.
+- **Geöffnete Dokumente** sind schreibgeschützte Kopien und werden nach dem Schließen gelöscht. „Kopie sichern“ behält sie.
+- **Ab Werk aus** wie jede Zusatzfunktion (Abschnitt 15). Firmen können ein System vorgeben oder sperren (Abschnitt 17).
+
+**Testen:** je System ein nachgebauter Server mit echten Antworten, dazu jedes fertig unterstützte System und Nextcloud im Container, nie Minis Server. Angriffstests: endlose und kaputte Antworten, Weiterleitung auf fremde Adresse, getauschtes Zertifikat, bösartige Beschreibungsdatei, Steuerzeichen in Namen, Abbruch mitten im Senden.
+
+**Offen**
+
+- UwUDocs hat noch keinen Zugang, der nur lesen darf. Den müsste es zuerst bekommen, dann kann U2 auch dort suchen.
+- UwUDocs kann Verbindungen bisher nur alle auf einmal trennen, auch die von UwUMail. NyuOS muss das beim Trennen sagen.
+
+**Später:** eine Datei aus dem Archiv direkt im Dialog „Öffnen“ wählen, Scannen mit dem Handy ins Archiv (N3), einen Ordner von selbst ablegen.
+
+**Stufen:** U1 verbinden und ablegen. U2 suchen, öffnen und Mello. U3 weitere Systeme und die offene Schnittstelle.
+
+**Fertig ist U1, wenn** ein Scan, ein Druck aus Notepad++ und eine Datei in allen drei Systemen und in Nextcloud ankommen, ein Neustart mitten im Warten nichts verliert und nichts doppelt ablegt und kein Programm den Schlüssel sieht. **Fertig ist U2, wenn** die Suche eine Rechnung in Papra und Paperless-ngx an ihrem Text findet und öffnet und mit ausgeschaltetem Schalter keine einzige Anfrage hinausgeht. **Fertig ist U3, wenn** alle Systeme aus der Tabelle im Container laufen und sich ein weiteres allein mit einer Beschreibungsdatei verbinden lässt, ohne NyuOS neu zu bauen.
+
+### Sicherung (Wunsch vom 26.12.2026)
+
+Wie „Sichern und Wiederherstellen“ in Windows 7: in den Einstellungen ein Ziel wählen, danach läuft es von selbst. Dazu kommen ältere Stände, Verschlüsselung und offene Backup-Programme. Entwurf `sicherung.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts. Alles geht ohne KI.
+
+**Was es kann**
+
+- **Alles zum Anklicken** (Wunsch vom 26.12.2026, zum ersten Entwurf): ein Baum mit Haken, je Ziel eigen, mit der Größe an jeder Zeile und der Summe darunter. Eigene Dateien, Spiele, Einstellungen der Programme, NyuOS und Programme, andere Ordner und Laufwerke. Jeder Ordner bis nach unten und jedes Spiel lässt sich einzeln an- und abwählen.
+- **Spiele** sind ab Werk aus, weil man sie neu laden kann, ihre Spielstände sind an. Ein Spiel mit eigenen Mods hakt man einfach an. NyuOS merkt sich die Liste der ausgelassenen Spiele und zeigt sie nach dem Zurückholen.
+- **Neues:** Neue Ordner und Programme kommen von selbst dazu, neue Spiele nicht. Umstellbar. Ein abgewählter Ordner bleibt abgewählt.
+- **Nur Änderungen** (Wunsch vom 26.12.2026): Die Sicherung ist dedupliziert. Nur die erste überträgt alles, danach kommt nur dazu, was sich geändert hat, auch innerhalb großer Dateien. Gleiches liegt nur einmal da, auch wenn es verschoben, umbenannt oder kopiert wurde. Trotzdem ist jeder Stand vollständig und einzeln löschbar. Eine Seite zeigt, wie viel jeder Stand neu gebraucht hat.
+- **Ganzer PC:** Sind „NyuOS und Programme“ angehakt, lässt sich der PC im Rettungssystem wieder herstellen, mit genau dem, was ausgewählt war.
+- **Nie dabei** sind Papierkorb und Zwischenspeicher. Fotos, die nur in der Cloud liegen, sind nicht dabei, und das steht auch da.
+- **Ziele:** USB-Festplatte, NAS oder jeder andere Netzwerkordner (SMB), eigener Server mit restic rest-server oder SFTP, Cloud-Speicher mit S3. Alles Weitere, etwa WebDAV, über rclone. Mehrere Ziele gleichzeitig gehen, jedes mit eigenem Zeitplan. Auf einer Festplatte bleibt, was schon drauf ist.
+- **Wann:** eigene Dateien jede Stunde, NyuOS und Programme sonntags um 12 Uhr. War der PC aus, holt er es nach. Eine Festplatte sichert er, sobald sie angesteckt wird. Bei fast leerem Akku und in Netzen mit begrenztem Datenvolumen wartet er, im Spielmodus gilt die Regel dort.
+- **Wie lange:** 30 Tage lang ein Stand je Tag, danach einer je Woche und je Monat. Dazu eine Obergrenze für den Platz. Der neueste Stand wird nie gelöscht.
+- **Dateien zurückholen** in einem eigenen Fenster: links der Zeitpunkt, rechts der Ordner von damals. Geht auch per Rechtsklick in „Dateien“. Schnappschüsse von Btrfs und Stände der Ziele stehen in einer Liste. Zurück geht es an den alten oder einen anderen Ort, eine neuere Datei überschreibt NyuOS nie ohne Frage.
+- **Ganzen PC zurückholen** im Rettungssystem, auch vom USB-Stick und auf einem neuen PC. Vorher steht da, welcher Datenträger überschrieben wird. Neuere Dateien kann man vorher auf ein anderes Laufwerk retten.
+- **Mitteilungen** als Pille oben in der Mitte: wenn 7 Tage lang nichts gesichert wurde, wenn eine Festplatte angesteckt wird und wenn etwas verdächtig aussieht. Gelungene Sicherungen melden sich nicht.
+- `sdclt`, der Aufruf aus Windows 7, öffnet die Seite.
+
+**Andere Backup-Programme**
+
+- **restic und Backrest** gehen am weitesten: NyuOS schreibt dasselbe offene Format. Es öffnet vorhandene Sicherungen, führt sie weiter und holt Dateien direkt zurück.
+- **Kopia, Duplicati, UrBackup, Proxmox Backup und andere** bleiben eigene Programme. NyuOS zeigt, wann sie zuletzt gelaufen sind, startet sie und warnt, wenn die Sicherung zu alt ist. Zurückgeholt wird im Programm selbst.
+- **Offene Schnittstelle** für alle übrigen: eine Beschreibungsdatei mit einem Aufruf zum Starten und einem für den Stand, der in einem festen Format antwortet.
+- **Synology Active Backup for Business** (Wunsch vom 26.12.2026) geht auch, ist aber nicht quelloffen, siehe unten.
+- Windows-Programme, die offene Dateien sichern, brauchen Schattenkopien (`vssapi.dll`). Die bildet NyuOS mit Schnappschüssen von Btrfs nach.
+
+**Synology Active Backup for Business** (Wunsch vom 26.12.2026)
+
+Das Paket auf dem NAS und der Agent für Windows sind geschlossene Programme von Synology. Eine öffentliche Beschreibung, wie beide miteinander sprechen, haben wir nicht gefunden. NyuOS baut den Agenten deshalb nicht nach und liefert nichts von Synology mit. Drei Wege, in dieser Reihenfolge:
+
+1. **Das NAS holt die Dateien ab (Z3).** Active Backup sichert auch „Dateiserver“, über SMB oder rsync ab Version 3.0, ohne Agent und mit mehreren Ständen ([Synology](https://www.synology.com/en-us/dsm/7.3/software_spec/abb)). NyuOS stellt dafür die angehakten Ordner bereit, aus einem Schnappschuss und nur zum Lesen. Der Haken-Baum gilt also auch hier. Zeitplan, Stände und Verschlüsselung am Ziel liegen beim NAS. Das ergibt Dateien, keinen ganzen PC.
+2. **Stand anzeigen (Z3).** Wann das NAS zuletzt etwas geholt hat, sieht NyuOS an seinem eigenen Zugang. Ob der Auftrag dort gelungen ist, weiß nur das NAS. Eine offizielle Schnittstelle dafür haben wir nicht gefunden, nur interne Aufrufe, die das Projekt [synology-api](https://github.com/N4S4/synology-api) (MIT) beschreibt. NyuOS nutzt davon nur das Lesen, nur nach Anmeldung und abschaltbar. Antwortet das NAS nach einem Update anders, steht da „Stand unbekannt“ und nie „Aktuell“.
+3. **Der Agent von Synology (Versuch nach Z3).** Er sichert laut Synology ganze Geräte, das Systemlaufwerk oder gewählte Laufwerke, einzelne Ordner nennt Synology nicht. Er setzt NTFS und Schattenkopien mit Änderungsverfolgung voraus. NyuOS hat Btrfs, und Treiber von Windows laufen hier nicht. Ob er sich überhaupt einrichten lässt, zeigt nur ein Versuch, versprochen wird nichts. Selbst dann wäre offen, ob das Rettungsmedium von Synology einen PC mit NyuOS wieder herstellt. Wer es probiert, lädt den Agenten selbst bei Synology.
+
+- **Der Agent für Linux** hilft nicht: Er braucht ein eigenes Kernelmodul und kennt nur ext2, ext3, ext4 und XFS.
+- **Zugang für das NAS:** ab Werk aus. Eigener Benutzer mit langem Zufallskennwort nur für diesen Zweck, kein Konto zum Anmelden am PC. Nur Lesen, nur die angehakten Ordner, nur von der Adresse dieses NAS, nur im eigenen Netz und nur verschlüsselt. SMB 1 gibt es nicht.
+- **Ganzer PC auf dem Synology-NAS** geht trotzdem: mit der Sicherung von NyuOS in einen Ordner dort. Beides zugleich ist erlaubt.
+- **Fremdes Zeichen:** Der Name steht da, das Logo von Synology nicht.
+
+**Technik**
+
+- **Format von restic statt eines eigenen.** Es ist offen beschrieben, verschlüsselt immer und speichert Gleiches nur einmal. Eine Sicherung lässt sich so auch ohne NyuOS unter Windows, Linux und macOS zurückholen.
+- **Versuch zuerst:** `rustic_core` (Rust, passt in einen eigenen Dienst) gegen mitgeliefertes restic (Go, ausgereift). `rustic_core` nennt sich selbst noch früh in der Entwicklung. Entscheidend ist, ob restic jede Sicherung prüfen und zurückholen kann.
+- **Fester Stand:** Gesichert wird aus einem Schnappschuss von Btrfs. Das Änderungsprotokoll sagt, was neu ist, damit nicht jede Stunde alles gelesen wird.
+- **Dedupliziert wird im Format selbst:** restic teilt Dateien nach ihrem Inhalt in Stücke, im Schnitt etwa 1 MB, und speichert jedes Stück nur einmal, verschlüsselt und komprimiert. Ein eingefügtes Byte am Anfang verschiebt also nicht alles. Das gilt über alle Stände, Benutzer und PCs am selben Ziel. PCs mit gemeinsamem Ziel teilen sich aber den Schlüssel und könnten einander lesen. Darum bekommt jeder PC ab Werk eine eigene Sicherung.
+- **Aufräumen:** Beim Löschen eines Stands wird nur frei, was kein anderer mehr braucht. Das läuft gesammelt und selten, weil es am Ziel viel lesen und schreiben kann.
+- **Ganzer PC als Dateien, nicht als Abbild:** gesichert werden alle ausgewählten Dateien mit Rechten, Links und Streams, dazu Aufteilung des Datenträgers und Startdateien. Nur so gelten die Haken auch hier, und nur so passt der PC auf einen kleineren Datenträger. Das Rettungssystem teilt neu auf und schreibt zurück. Wer ein Abbild will, erstellt es mit „Datenträger und Abbilder“.
+- **Spiele erkennen:** über die Bibliotheken der Launcher und den Spieleordner („Standardordner für Spiele“). Spielstände liegen an vielen Orten. Die Liste von Ludusavi kennt sie, stammt aber von PCGamingWiki (CC BY-NC-SA) und lässt sich deshalb nicht ohne Klärung mitliefern. Ohne Liste gelten die üblichen Ordner, und unbekannte Dateien im Spielordner, die nicht vom Launcher stammen, zeigt NyuOS als „eigene Dateien im Spiel“ an.
+- **Netzwerkordner:** restic rät unter Linux von SMB ab. NyuOS schreibt mit seinem eigenen SMB jede Datei erst unter vorläufigem Namen, benennt sie dann um und liest sie zur Prüfung zurück.
+- **NAS finden** und Zugangsdaten speichern: aus D1 und P2.
+
+**Offene Projekte** (Stand 26.12.2026)
+
+| Projekt | Lizenz | Für uns |
+|---|---|---|
+| [restic](https://github.com/restic/restic) | BSD 2-Clause | Format, Prüfung gegen das Original, vielleicht der Kern |
+| [rustic](https://github.com/rustic-rs/rustic) | Apache 2.0 oder MIT | dasselbe Format in Rust, vielleicht der Kern |
+| [rest-server](https://github.com/restic/rest-server) | BSD 2-Clause | Ziel auf NAS oder Server, kann Löschen verbieten |
+| [Backrest](https://github.com/garethgeorge/backrest) | GPL 3.0 | Oberfläche für restic, anbinden |
+| [rclone](https://github.com/rclone/rclone) | MIT | Weg zu weiteren Zielen |
+| [Ludusavi](https://github.com/mtkennerly/ludusavi) | MIT, Daten von PCGamingWiki CC BY-NC-SA | Vorbild zum Finden von Spielständen, Liste nur nach Klärung |
+| [Kopia](https://github.com/kopia/kopia) | Apache 2.0 | anbinden |
+| [Duplicati](https://github.com/duplicati/duplicati) | MIT, der Ordner `proprietary/` ausgenommen | anbinden |
+| [UrBackup](https://github.com/uroni/urbackup_backend) | AGPL 3.0 | anbinden, braucht einen eigenen Server |
+| [Proxmox Backup](https://pbs.proxmox.com) | AGPL 3.0 | anbinden, einen offiziellen Client gibt es nur für Linux |
+| [BorgBackup](https://github.com/borgbackup/borg) | BSD 3-Clause | keine offizielle Fassung für Windows, erst mit Linux-Programmen |
+
+**Sicherheit**
+
+- **Immer verschlüsselt.** Der Schlüssel liegt im Speicher aus P2. Beim Einrichten zeigt NyuOS ihn zum Drucken, für einen USB-Stick oder den Passwortspeicher, und die erste Sicherung beginnt erst danach. Ohne ihn ist die Sicherung verloren, wenn der PC kaputt ist. Das steht deutlich da.
+- **Gegen Erpresser:** Wer den PC übernimmt, kann auf einem Netzwerkordner auch die Sicherung löschen. NyuOS empfiehlt deshalb einen eigenen Benutzer auf dem NAS mit Schnappschüssen dort oder den rest-server, der Löschen verbietet. Räumt dann der Server selbst auf, sagt NyuOS das.
+- **Viele Änderungen auf einmal:** Dann löscht NyuOS keine alten Stände mehr, bis man nachgesehen hat. Dazu kommen die geschützten Ordner aus dem Virenschutz.
+- **Andere Programme** kommen nicht an Schlüssel und Zugangsdaten.
+- **Wer was darf:** Jeder Benutzer holt nur eigene Dateien zurück. Den ganzen PC sichert und holt nur ein Administrator zurück, im Rettungssystem mit Anmeldung oder Wiederherstellungsschlüssel.
+- **Zurückgeholtes sind fremde Daten.** Pfade dürfen nicht aus dem Zielordner führen, Links werden geprüft, Rechte nur gesetzt, wenn man sie selbst vergeben dürfte.
+- **Beschreibungsdateien** starten nur ein schon installiertes Programm aus dessen eigenem Ordner, ohne Eingabezeile dazwischen. Ein Administrator bestätigt sie einmal. Antworten sind nur Text.
+- **Probe:** regelmäßig prüfen, ob alles vollständig ist, und einmal im Monat einige Dateien zurückholen und vergleichen. Schlägt das fehl, meldet NyuOS es sofort.
+- **Ab Werk aus** wie jede Zusatzfunktion (Abschnitt 15). Firmen können Ziel und Zeitplan vorgeben oder sperren (Abschnitt 17).
+
+**Testen:** Ziele als Container (Samba, rest-server, SFTP, S3), dazu ein Datenträger-Abbild als USB-Festplatte, nie Minis NAS. Jede Sicherung prüft das echte restic. Angriffs- und Ausfalltests: alte Stände löschen und alle übrigen zurückholen, Strom weg und Netz weg mitten im Schreiben, Ziel voll, beschädigte Dateien am Ziel, Pfade mit `..`, Links nach außen, falscher Schlüssel, zwei PCs am selben Ziel, Uhr verstellt.
+
+**Offen**
+
+- Welche Schnittstelle Kopia, Duplicati, UrBackup und Proxmox Backup wirklich bieten und ob sie unter NyuOS laufen, zeigt ein Versuch vor Z3.
+- Active Backup: SMB oder rsync für das Abholen. Für SMB muss NyuOS selbst Ordner anbieten können, bisher ist nur der Zugriff auf andere geplant. rsync (GPL 3.0) liefe als eigenes Programm über SSH. Zu klären ist auch, ob Synology dabei mit NyuOS als Gegenstelle zurechtkommt, ob das NAS Gleiches bei Dateiservern dedupliziert und ob für den Stand ein NAS-Konto ohne Administratorrechte reicht. Getestet wird nur auf einem eigens freigegebenen Testordner und Auftrag, nie an Minis laufenden Sicherungen.
+- Wie weit ein ganzer PC auf anderer Hardware startet, zeigt sich erst mit Z2 auf echten Geräten.
+
+**Später:** alte Sicherungen aus Windows 7 lesen (das Systemabbild ist eine VHD und geht schon mit „Datenträger und Abbilder“), den Home Server als Ziel mit einem Klick (Abschnitt 18), Start vom Handy (N3), Mello nach einer alten Datei fragen, abschaltbar.
+
+**Stufen:** Z1 Dateien sichern und zurückholen, mit USB-Festplatte, NAS und rest-server. Z2 ganzer PC mit Rettungssystem. Z3 weitere Ziele, andere Programme, Abholen durch Synology Active Backup und die offene Schnittstelle.
+
+**Fertig ist Z1, wenn** eine zweite Sicherung ohne Änderungen fast nichts überträgt, eine kleine Änderung in einer großen Datei nur wenige Stücke, eine verschobene Datei keine neuen, ein abgewählter Ordner und ein abgewähltes Spiel nirgends in der Sicherung stehen, eine gelöschte und eine überschriebene Datei von allen drei Zielen unverändert zurückkommen, restic unter Linux dieselbe Sicherung ohne Fehler prüft und öffnet, ein Abbruch an beliebiger Stelle keinen alten Stand beschädigt und kein Benutzer an Dateien eines anderen kommt. **Fertig ist Z2, wenn** ein leerer Datenträger aus dem Rettungssystem wieder startet und alle Programme und Dateien da sind, vom NAS wie von der Festplatte. **Fertig ist Z3, wenn** SFTP, S3 und ein Ziel über rclone dieselben Tests bestehen, zwei fremde Programme ihren Stand zeigen und sich ein weiteres allein mit einer Beschreibungsdatei eintragen lässt. Dazu holt Active Backup for Business auf einem echten Synology-NAS genau die angehakten Ordner, eine geänderte Datei kommt in beiden Ständen richtig zurück, und der Zugang kann nichts schreiben und nichts anderes sehen.
+
+### Updates für System, Treiber und Programme (Wunsch vom 26.12.2026)
+
+Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
+
+**Eine Seite „Updates“** in den Einstellungen mit drei Gruppen: System, Treiber und Programme. `ms-settings:windowsupdate` öffnet sie. Der Geräte-Manager im Admin Center zeigt dieselben Angaben zu Treibern und verweist hierher, es gibt nur einen Bestand.
+
+**Programme**
+
+- NyuPack sucht, prüft und installiert, die Seite ist nur die Oberfläche dazu. `nyupack upgrade` tut dasselbe wie der Knopf.
+- Auch was vorher schon installiert war, wird erkannt, am Eintrag zum Entfernen und an der Spur aus R1.
+- Installiert wird nur über HTTPS, mit passender Prüfsumme und mit der Unterschrift desselben Herstellers wie bisher. Wechselt der Hersteller oder fehlt eine Unterschrift, die vorher da war, fragt NyuOS.
+- **Offene Programme schließt NyuOS nie.** Das Update kommt beim Schließen oder auf Klick.
+- Ob ein Update eine Sicherheitslücke schließt, steht in den Beschreibungen von winget nicht verlässlich. Die Seite behauptet es bei Programmen deshalb nicht.
+- Spiele bleiben bei Steam und den anderen Läden. Unsere eigenen Apps kommen unter NyuOS über NyuPack, unter Windows über W1.
+
+**Programme mit eigenem Updater** wie Firefox und Chrome dürfen sich weiter selbst aktualisieren. NyuOS liest die wirklich installierte Fassung: War Firefox schneller, verschwindet der Eintrag. Läuft der Updater gerade, wartet NyuOS.
+
+| Wahl je Programm | Wirkung |
+|---|---|
+| Beide (Vorgabe) | wer zuerst da ist |
+| Nur über NyuOS | NyuOS setzt die offizielle Richtlinie des Herstellers, bei Firefox [`DisableAppUpdate`](https://firefox-admin-docs.mozilla.org/reference/policies/disableappupdate/). Firefox zeigt dann an, dass es verwaltet wird |
+| Nur das Programm selbst | NyuOS hält sich heraus |
+| Dazu: Diese Fassung behalten | Neuere werden nur angezeigt, Vorbild ist [`winget pin`](https://learn.microsoft.com/windows/package-manager/winget/pinning). Der eigene Updater des Programms ist damit nicht aus, dafür braucht es dazu „Nur über NyuOS“ |
+
+**Treiber**
+
+- **Mit dem System, zusammen getestet und mit Neustart:** was zum Starten nötig ist oder im Kernel sitzt, also Grafik, SSD und Netzwerk.
+- **Einzeln und ohne Neustart:** was getrennt läuft, etwa alte Drucker und Scanner (6.10d) und Fingerabdruckleser, dazu Firmware-Dateien. Bei WLAN ist die Verbindung dabei kurz weg.
+- **Neues Gerät angesteckt:** NyuOS holt das passende Paket von selbst.
+- Alles kommt nur aus der eigenen signierten Quelle. Es sind nur offene Treiber, und Firmware nur, wo wir sie weitergeben dürfen. Treiber von Windows gibt es hier nicht, die bleiben beim Versuch 6.10e.
+- **Datenschutz:** NyuOS lädt immer die ganze Liste und vergleicht auf dem PC. Niemand erfährt, welche Geräte darin stecken. Ganz unsichtbar ist es nicht: Wer ein Paket lädt, verrät dem Server ungefähr, wofür. Das steht auch auf der Seite.
+
+**Signaturen:** Vorbild ist [The Update Framework](https://theupdateframework.io/security/), aber mit eigenem, kleinem Format und ohne fremden Code im Kernel. Liste und Pakete sind signiert.
+
+- Eine ältere Liste als die letzte nimmt NyuOS nicht an.
+- Jede Liste läuft ab. So fällt auf, wenn jemand Updates zurückhält.
+- Alles gehört zu genau einem Stand, Teile aus verschiedenen Ständen lassen sich nicht mischen.
+- Der oberste Schlüssel liegt offline, die übrigen lassen sich einzeln austauschen.
+
+**Wellen:** Jeder PC würfelt selbst, wie lange er wartet, und meldet das niemandem. Sicherheitsupdates kommen sofort. Eine schlechte Fassung lässt sich über eine neue Liste zurückziehen, betroffene PCs gehen dann auf die vorige zurück. Microsoft hat das für Treiber ab September 2026 [ähnlich angekündigt](https://www.bleepingcomputer.com/news/microsoft/microsoft-to-automatically-roll-back-faulty-windows-drivers/amp/).
+
+**Rückweg**
+
+| Was | Wie es zurückgeht |
+|---|---|
+| Einzelner Treiber | Die vorige Fassung bleibt liegen. Stürzt die neue ab oder antwortet das Gerät nicht mehr, nimmt NyuOS die alte, sagt Bescheid und bietet die kaputte nicht noch einmal an |
+| Grafik | Nach dem Wechsel fragt NyuOS „Siehst du alles?“. Ohne Antwort geht es nach 15 Sekunden zurück |
+| System | Nach zwei Fehlstarts startet die vorige Fassung. Hilft das nicht, kommt das Rettungssystem (Abschnitt 17) |
+| Programme | Installer der Hersteller haben meist keinen Rückweg, also versprechen wir keinen. „Ältere installieren“ gibt es nur, wenn die Quelle die Fassung noch führt |
+
+**Wann**
+
+- Voreingestellt geht alles von selbst. Je Gruppe zur Wahl: „Von selbst“, „Nur laden“, „Nur Bescheid“.
+- System und eingebaute Treiber werden im Hintergrund geladen und vorbereitet. **Neu gestartet wird nie ungefragt,** sondern beim nächsten Herunterfahren oder zur gewählten Zeit. Privat gilt das ohne Ausnahme. Nur in Firmen darf ein Administrator eine Frist setzen (siehe „Updates in Firmen“).
+- Pause bis zu 5 Wochen. Sicherheitsupdates werden trotzdem angezeigt.
+- Nichts Großes bei begrenztem Datenvolumen oder wenig Akku. Beim Spielen ruht alles (Spielmodus).
+
+**Firmware der Geräte selbst** (UEFI, SSD, Dock) ist etwas anderes als ein Treiber, denn ein Fehler kann das Gerät unbrauchbar machen. Sie bekommt später eine eigene Gruppe, kommt nie von selbst und nur auf Klick mit Netzteil. Mögliche Quelle ist der [LVFS](https://lvfs.readthedocs.io/en/latest/intro.html). Hersteller erlauben dort [die Weitergabe an Endnutzer](https://chromium.googlesource.com/chromiumos/overlays/chromiumos-overlay/+/main/licenses/LVFS-Vendor-Agreement-v1). Ob ein System ohne Linux sie abrufen darf, steht dort nicht. Vor dem Bau fragen wir beim Projekt nach.
+
+**Offen**
+
+- Wo die Dateien liegen. Vorschlag: feste, signierte Dateien ohne eigene Logik auf dem Server.
+- Ob wir den fertigen Index von winget abrufen dürfen, siehe „NyuPack, die Paketverwaltung“ in Abschnitt 15.
+
+**Stufen:** X1 Programme, X2 System mit eingebauten Treibern, X3 einzelne Treiberpakete, X4 Firmware der Geräte. Für Firmen dazu X5 Vorgaben und X6 Verwaltung.
+
+**Fertig ist X1, wenn** ein älteres Firefox und ein älteres VLC über die Seite und über `nyupack upgrade` aktuell werden, ein offenes Firefox offen bleibt und der Eintrag verschwindet, sobald Firefox sich selbst aktualisiert hat. **Fertig ist X2, wenn** ein Update ohne Zutun vorbereitet wird, erst beim Herunterfahren greift und nach zwei Fehlstarts von selbst zurückgeht. **Fertig ist X3, wenn** ein neu angestecktes Gerät ohne Klick läuft und ein abstürzender Treiber von selbst auf die vorige Fassung zurückgeht.
+
+**Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
+
+#### Updates in Firmen (Wunsch vom 26.12.2026)
+
+Entwurf `updates-firma.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
+
+**Drei Arten beim System:** Sicherheit, Fehlerbehebung und Funktion. Die Art steht in der signierten Liste und auf der Seite „Updates“.
+
+**Folge daraus:** Wer Funktionsupdates zurückhält, muss trotzdem Sicherheitsupdates bekommen. NyuOS muss also ältere Fassungen eine Zeit lang weiter mit Sicherheitsupdates versorgen. Wie lange, ist offen und entscheidet Mini. Vorschlag: 12 Monate. Die Arten müssen deshalb schon in 8.3 und X2 getrennt sein, nachträglich geht das kaum.
+
+**Programme** haben eine eigene Zeile. winget sagt nicht verlässlich, ob es um Sicherheit geht. Was dringend ist, gibt die Firma von Hand unter „Eilig“ frei.
+
+**Vorgaben**
+
+- Sie laufen über dieselben Gruppenrichtlinien wie alles andere (Abschnitt 17, „Einfügen in bestehende Netze“): am einzelnen PC, über die Domäne oder über die Geräteverwaltung.
+- Einstellbar sind Aufschub oder Freigabe je Art, dazu Treiber und Programme, Wartungszeit, Sperrzeit und die Frist für den Neustart. In der Sperrzeit kommen nur Sicherheitsupdates und was unter „Eilig“ freigegeben ist.
+- Vorhandene Vorgaben von Windows unter `Software\Policies\Microsoft\Windows\WindowsUpdate` versteht NyuOS sinngemäß: `DeferFeatureUpdatesPeriodInDays`, `DeferQualityUpdatesPeriodInDays` und `ExcludeWUDriversInQualityUpdate`. Windows schiebt Funktionsupdates [bis zu 365 Tage](https://learn.microsoft.com/windows/manage/waas-mobile-updates) auf. Bei Qualitätsupdates nennt dieselbe Seite im Text 30 Tage, in der Tabelle der Registry-Werte 0 bis 35. Vor dem Bau an einem echten Windows prüfen.
+- Auch Fristen aus vorhandenen Windows-Vorgaben gelten. Die Namen dieser Werte vor dem Bau prüfen.
+- **Gemischt mit Windows:** Die Windows-PCs bleiben bei WSUS, Intune oder was die Firma sonst nutzt, die NyuOS-PCs nehmen den Update-Speicher. Aufschub und Fristen aus den Windows-Vorgaben gelten für beide. Die Adresse eines WSUS-Servers benutzt NyuOS nicht, dort liegen nur Updates für Windows.
+
+**Nacheinander:** Gruppen wie „Test“, „Pilot“ und „Alle“ bekommen Updates mit Abstand. Die Tage zählen, sobald ein Update in der ersten Gruppe ankommt. Sicherheitsupdates haben eigene, kurze Abstände und sind im Beispiel nach 2 Tagen überall. Melden in einer Gruppe zu viele PCs Fehler, hält NyuOS von selbst an.
+
+**Verwaltung im Admin Center,** auf dem eigenen NyuOS Server und ohne Cloud-Zwang. Die Lücke ist da: Microsoft nimmt WSUS [aus Windows Server 2028 heraus](https://petri.com/microsoft-remove-wsus-windows-server-2028/).
+
+**Update-Speicher auf NyuOS Server**
+
+- Er lädt alles einmal und verteilt es im Haus. Ohne Internet kommen die Updates per Übertragung hinein, etwa auf einem USB-Stick.
+- Die Signatur bleibt die von NyuOS. Der Firmenserver kann etwas zurückhalten, aber nichts fälschen.
+- Er reicht die aktuelle Liste unverändert weiter und daneben seine eigenen Vorgaben, signiert mit dem Schlüssel der Firma. Die Regel „Jede Liste läuft ab“ gilt also ohne Ausnahme.
+- Der PC zeigt Zurückgehaltenes als „Von der Firma zurückgehalten“. Sonst sähe es aus wie ein Angriff, der Updates verschweigt.
+
+**Aus der Ferne**
+
+- Die PCs holen Aufträge selbst beim Server ab. Es gibt keinen offenen Zugang von außen.
+- Jeder Auftrag ist signiert, läuft ab und steht mit Namen im Protokoll.
+- „An alle“ und „Zurücknehmen“ verlangen die Bestätigung aus E1. Vorher steht da, wie viele PCs es trifft. KI-Agenten dürfen beides nicht von selbst.
+- Zurücknehmen geht bei System und Treibern. Bei Programmen gilt die Einschränkung aus „Rückweg“.
+
+**Neustart mit Frist:** Nur ein Administrator darf sie setzen. Der Mitarbeiter bekommt vorher mehrmals Bescheid in der Pille und wählt die Zeit bis zur Frist selbst. Vor der Frist startet NyuOS nie mitten in einer Präsentation oder einem Anruf neu.
+
+**Datenschutz:** Der PC meldet nur an die eigene Firma, und nur Fassung, fehlende Updates, Fehler und letzten Kontakt. Was jemand am PC macht, meldet er nicht. Der Mitarbeiter sieht genau, was gemeldet wird.
+
+**Stufen:** X5 Vorgaben je Gerät, X6 Verwaltung mit Gruppen, Freigabe, Stand und Update-Speicher.
+
+**Fertig ist X5, wenn** ein PC mit zurückgehaltenem Funktionsupdate trotzdem das nächste Sicherheitsupdate bekommt, die Einstellungen jede Vorgabe mit Schloss zeigen und der Neustart erst zur Frist kommt. **Fertig ist X6, wenn** ein Update nacheinander durch drei Gruppen läuft, bei Fehlern von selbst anhält, „An alle“ erst nach Bestätigung hinausgeht und ein PC ohne Internet seine Updates vom Server bekommt.
+
+**Testen:** in VMs mit einem Server und mehreren PCs: gefälschter Auftrag, abgelaufener Auftrag, Server weg, Sicherheitsupdate trotz zurückgehaltener Funktion, Anhalten bei Fehlern, veränderte Datei im Update-Speicher, Frist während eines Anrufs.
+
+### Kennwörter: eigener Tresor, Abgleich nur auf Wunsch (Wunsch vom 26.12.2026)
+
+**Stand:** Plan und Entwurf (`uebergabe/entwuerfe/kennwoerter.png`), freigegeben am 26.12.2026. Gebaut wird erst nach dem Umzug des Repos.
+
+**Ziel:** Ein Kennwort-Manager, der einfach auf dem eigenen PC läuft, ohne Konto und ohne Server. Wer mehrere Geräte hat, verbindet Vaultwarden, Bitwarden oder UwULock. Wer von einem anderen Manager kommt, nimmt alles mit.
+
+**Lohnt sich das?** Ja, aber nur auf dem Kern von [UwULock](https://github.com/MinifyX/UwULock-Client). Ein zweiter Manager von null an wäre viel Arbeit an der heikelsten Stelle und brächte nichts, was es nicht schon gibt. Die Lücke ist: UwULock braucht heute einen Server, und seine Oberfläche braucht WebView2, das NyuOS erst mit 9.3 bekommt.
+
+**Was von UwULock kommt und was neu ist** (nachgesehen in 0.7.0-beta.14, nichts davon in NyuOS ausprobiert)
+
+| Teil | Woher |
+|---|---|
+| Anmelden und Abgleich mit Bitwarden, Vaultwarden und UwULock, Kopie ohne Netz, mehrere Konten | vorhanden, in Rust |
+| Einmalcodes, Erzeugen von Kennwörtern, Prüfung auf schwache und doppelte | vorhanden, in Rust |
+| Passkeys und SSH-Schlüssel | vorhanden, in Rust. Als Anbieter für Passkeys in Windows 11 noch ein Versuch, nicht auf echten Geräten erprobt |
+| Erweiterung für Firefox und Chrome mit Ausfüllen und Sichern | vorhanden, sie muss nur auch mit unserer App reden |
+| Einlesen von KeePass, 1Password und Proton Pass | vorhanden, aber in TypeScript. Für uns neu in Rust, nur JSON und CSV gibt es dort schon |
+| Tresor ohne Server | **neu** |
+| Eintippen in Programme | **neu**, steht auch bei UwULock noch aus |
+| Oberfläche mit NyuKit | **neu** |
+
+- **Der Tresor ohne Server gehört in den gemeinsamen Kern.** Dann bekommt ihn auch UwULock auf Mac, Linux und Handy. Änderungen dort laufen als eigene Aufgabe in dessen Repo.
+- **Lizenz:** Der Kern steht unter `GPL-3.0-only`. Unsere App unter `GPL-3.0-or-later` darf ihn benutzen, das fertige Programm gilt dann unter der GPLv3. Will Mini auch hier „oder neuer“, muss er den Kern in UwULock umstellen.
+- Eingebunden wird eine feste Marke, wie bei NyuKit.
+
+**Zwei Arten von Tresoren in einer Liste**
+
+- **Auf diesem PC (Normalfall):** eine Datei im offenen Format KDBX 4 von KeePass. Sie lässt sich auch mit [KeePassXC](https://keepassxc.org/docs/) öffnen, niemand hängt an uns fest. Nichts geht ins Netz.
+- **Auf einem Server (freiwillig):** ein Konto bei Vaultwarden, Bitwarden oder UwULock, mit verschlüsselter Kopie auf dem PC.
+- **Später doch abgleichen:** „Auf einen Server verschieben“ überträgt den ganzen Tresor. Gelöscht wird auf dem PC erst, wenn alles drüben ist und zurückgelesen wurde. Der Rückweg geht genauso.
+- **Ohne Server auf mehreren PCs:** Die Datei darf auf einem NAS oder in Nextcloud liegen. Haben zwei PCs sie geändert, führt NyuOS Eintrag für Eintrag zusammen. Wurde derselbe Eintrag zweimal geändert, bleibt die ältere Fassung in seinem Verlauf.
+
+**Welcher Dienst wie geht** (Stand 26.12.2026, keine Rechtsberatung)
+
+| Dienst | Weg | Warum |
+|---|---|---|
+| Vaultwarden, UwULock | voller Abgleich | offene Server, UwULock kann es schon |
+| Bitwarden | voller Abgleich, ohne Garantie | Dieselbe Schnittstelle, aber Bitwarden sagt sie fremden Programmen nicht zu. Sein eigenes [SDK](https://github.com/bitwarden/sdk-internal) ist nicht für andere gedacht. Ändert sich etwas, steht der Abgleich bis zu unserem Update, die Kopie auf dem PC bleibt lesbar |
+| KeePass, KeePassXC | dieselbe Datei öffnen und ändern | offenes Format |
+| Proton Pass | erst übernehmen, Abgleich später prüfen | Es gibt ein [offizielles Werkzeug](https://protonpass.github.io/pass-cli/), Ändern ist dort nicht aufgeführt. Vorher bei Proton nachfragen |
+| 1Password | nur übernehmen, aus einer exportierten Datei | Die [Bedingungen](https://1password.com/legal/api-sdk-terms-of-service) (4.1 e, 4.2 a) verbieten Produkte, die mit 1Password konkurrieren, und das Speichern der Kennwörter woanders. Ohne schriftliche Erlaubnis bauen wir keine Verbindung |
+| Dashlane | nur übernehmen | Das [offizielle Werkzeug](https://cli.dashlane.com/personal/vault) kann nur lesen |
+| LastPass, NordPass | nur übernehmen | keine Schnittstelle für diesen Zweck gefunden |
+| Browser | nur übernehmen | aus deren CSV-Datei |
+| Keeper und andere | nur über CSV | nicht einzeln geprüft |
+
+In der App steht dasselbe in kurz. „Verbinden“ gibt es nur, wo wirklich abgeglichen wird, sonst heißt der Knopf „Übernehmen“. Fremde Logos zeigen wir nicht.
+
+**Ausfüllen**
+
+- **Browser:** Firefox und Chrome über die Erweiterung, auch die Verwandten der beiden. Sie bietet nur an, was zur Adresse der Seite passt, und füllt erst nach einem Klick. Seiten ohne Verschlüsselung und fremde Rahmen in einer Seite bekommen nichts ohne Rückfrage.
+- **Programme:** Ein Tastenkürzel tippt Name und Kennwort ein (bei UwULock ist Strg+Alt+A vorgesehen). Das geht nur in das Programm, das beim Eintrag hinterlegt ist, erkannt an Pfad und Unterschrift statt am Fenstertitel. Beim ersten Mal fragt die Karte aus E1. Wechselt währenddessen das Fenster, hört es sofort auf.
+- **Einmalcodes** stehen beim Eintrag. Wer Code und Kennwort trennen will, legt sie in zwei Tresore.
+- **Passkeys:** erst nach E2 und nur, wenn `webauthn.dll` sie an uns weiterreicht. In der Datei stehen sie so, wie [KeePassXC](https://raw.githubusercontent.com/keepassxreboot/keepassxc/develop/src/core/EntryAttributes.cpp) sie ablegt. Unter Windows 11 gibt es dafür eine [Schnittstelle von Microsoft](https://learn.microsoft.com/windows/apps/develop/security/third-party), der Mensch schaltet uns dort selbst ein. Unter Windows 10 bleibt nur die Erweiterung.
+
+**Übernehmen und Exportieren**
+
+- Nach dem Einlesen steht da, was übernommen wird, was doppelt ist und was nicht passt. Erst dann wird etwas angelegt.
+- Danach bietet NyuOS an, die exportierte Datei zu löschen, denn darin steht alles im Klartext. Auf einer SSD und in Sicherungen kann trotzdem ein Rest bleiben, das sagen wir dazu.
+- Export geht immer, ab Werk verschlüsselt als KDBX. Klartext nur nach Bestätigung mit dem Hauptkennwort.
+- Das [Austauschformat der FIDO Alliance](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-20250814.html) (CXF) kommt dazu, sobald andere es unter Windows anbieten.
+
+**Sicherheit**
+
+- **Keine eigene Verschlüsselung.** KDBX 4 mit Argon2id und AES-256 oder ChaCha20, dazu geprüfte Bibliotheken. Für KDBX in Rust gibt es [keepass-rs](https://github.com/sseemayer/keepass-rs) (MIT), dessen Schreiben gilt dort aber noch als Versuch, und eine Prüfung von außen haben wir nicht gefunden. Q1 beginnt deshalb mit einem Test gegen KeePassXC in beide Richtungen. Fällt er durch, schreiben wir den Teil selbst auf denselben geprüften Bibliotheken.
+- **Kein Datenverlust:** Vor jedem Schreiben bleibt die alte Fassung liegen, die letzten zehn werden behalten. Geschrieben wird in eine zweite Datei, die wird zurückgelesen und verglichen, erst dann ersetzt sie die alte. Unbekannte Felder bleiben unverändert erhalten.
+- **Öffnen:** mit dem Hauptkennwort, danach auf Wunsch mit PIN, Finger oder Schlüssel über die Karte aus E1 und E2, unter Windows mit Windows Hello. Nach einem Neustart ist wieder das Hauptkennwort dran.
+- **Sperren heißt vergessen:** Nach einer einstellbaren Zeit, beim Sperren des PCs und im Ruhezustand werden Schlüssel und Klartext im Arbeitsspeicher überschrieben. Sie landen auch nicht in Fehlerberichten.
+- **Zwischenablage:** Kopiertes verschwindet nach 30 Sekunden und kommt weder in den Verlauf (Windows+V) noch auf andere Geräte. Auf Bildschirmfotos und beim Teilen des Bildschirms bleibt das Fenster leer.
+- **Hauptkennwort vergessen:** Dann ist der Tresor verloren, auch wir können nicht helfen. Das steht beim Anlegen deutlich da. Angeboten wird ein Notfallblatt zum Drucken, mit dem Ort der Datei und einem leeren Feld, in das man das Kennwort von Hand einträgt. Gedruckt oder gespeichert wird es nie.
+- **Wer an den Tresor darf:** nur diese App. Erweiterung und Eintippen bekommen immer nur den einen Eintrag, nie eine Liste mit Kennwörtern.
+- **KI-Agenten und Mello sehen nie ein Kennwort,** keinen Code und keinen Passkey. Der MCP-Zugang von UwULock wird nicht mitgebaut. Braucht ein Agent einen Zugang, wählt der Mensch einen Eintrag für den Schlüssel-Vermittler (A2) aus, und der setzt ihn erst beim Senden an das erlaubte Ziel ein. Im Agentenraum (A1) sind Datei, Fenster und Eintippen gesperrt.
+- **Geleakte Kennwörter** prüft NyuOS nur auf Wunsch, denn das fragt einen Dienst im Netz. Gesendet werden höchstens die ersten fünf Zeichen einer Prüfsumme.
+- **Grenze:** Ist der Tresor offen und läuft Schadsoftware mit denselben Rechten, kann kein Kennwort-Manager sicher schützen. In NyuOS hilft die Trennung der Programme, unter Windows weniger.
+
+**Zusammen mit dem Rest von NyuOS**
+
+- **Online-Konten:** Das Konto für den Abgleich steht dort wie jedes andere. Die Zugänge von „Mail“ und den anderen Apps bleiben im Speicher des Systems und werden nicht in den Tresor gemischt.
+- **Sicherung:** Die Tresordatei kommt verschlüsselt mit, wie jede eigene Datei. Beim Zurückholen braucht man das Hauptkennwort von damals.
+- **Einstellungen abgleichen** nimmt den Tresor nie mit.
+- **Firmen:** Richtlinien (Abschnitt 17) können Export, private Tresore und Eintippen abschalten und nur den eigenen Server erlauben. Gibt es für eine Einstellung schon eine Windows-Richtlinie, gilt sie, etwa für den Verlauf der Zwischenablage. Die Namen vor dem Bau prüfen.
+
+**Name und Repo (Mini, 26.12.2026):** In NyuOS „Kennwörter“, Repo und Setup NyuPasswords, aufgebaut auf NyuKit. UwULock bleibt für Mac, Linux und Handy und als eigener Server. Unter Windows gäbe es dann beide mit demselben Kern: NyuPasswords für den einfachen Tresor auf dem PC, UwULock für alles rund um den Server.
+
+**Reihenfolge**
+
+| Schritt | Was |
+|---|---|
+| Q1 | Tresor auf dem PC: anlegen, öffnen, suchen, Einmalcodes, Erzeugen, Sperren, KeePass-Dateien, Übernehmen und Export |
+| Q2 | Ausfüllen im Browser und Eintippen in Programme |
+| Q3 | Abgleich mit Vaultwarden, Bitwarden und UwULock, Verschieben zwischen PC und Server, Datei auf dem NAS |
+| Q4 | Passkeys, auch als Anbieter in Windows 11 |
+
+**Aufwand:** Q1 ist der größte Teil, vor allem wegen sicherem Schreiben und Einlesen. Q3 ist überschaubar, der Abgleich ist schon da. Q2 und Q4 hängen an Browsern und Windows und brauchen auch später Pflege. Vor der ersten Fassung für alle schaut jemand von außen auf den Code, denn hier geht es um Vertrauen.
+
+**Fertig ist Q1, wenn** ein Tresor zwischen unserer App und KeePassXC hin und her geht, ohne dass ein Feld verloren geht, ein Stromausfall beim Schreiben nichts zerstört und nach dem Sperren kein Kennwort mehr im Arbeitsspeicher zu finden ist. **Q2, wenn** Firefox und Chrome auf der richtigen Seite ausfüllen und auf einer nachgemachten Adresse nicht. **Q3, wenn** ein Tresor zu Vaultwarden und zurück wandert und zwei PCs gleichzeitig ändern können. **Q4, wenn** ein Passkey aus unserer App in Firefox und Chrome anmeldet.
+
+**Testen:** nur mit erfundenen Tresoren und einem eigenen Vaultwarden zum Wegwerfen, nie mit echten Kennwörtern. Dazu kaputte und riesige Dateien, falsches Kennwort, volles Laufwerk, abgezogenes Netz mitten im Verschieben, Fensterwechsel beim Eintippen, Agent im Agentenraum versucht, den Tresor zu lesen.
+
+### Ladeanzeigen und Restzeit (Wunsch vom 26.12.2026)
+
+Entwurf `ladeanzeigen.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts, gebaut wird erst nach dem Umzug des Repos.
+
+**Ziel:** Restzeiten, die so nah wie möglich an der Wirklichkeit liegen, mit einer Schätzung und einer Anzeige für NyuOS und alle eigenen Apps. Ohne KI, nur Rechnen mit gemessenen Werten.
+
+**So wird geschätzt**
+
+- **Erst zählen, dann schätzen.** Anzahl und Größe stehen vor dem ersten Byte fest. Solange gezählt wird, steht da die Zahl bisher und keine Zeit.
+- **Zwei Preise statt einem Tempo:** Zeit je Datei und Zeit je Byte, getrennt aus dem laufenden Auftrag gerechnet. Die übliche Rechnung „Rest durch bisheriges Tempo“ geht schief, sobald erst kleine und dann große Dateien kommen oder umgekehrt.
+- **Neuere Messungen zählen mehr,** damit ein Einbruch auffällt, wenn der schnelle Zwischenspeicher eines Sticks oder einer SSD voll ist.
+- **Gemerktes je Gerät:** beide Preise und ab welcher Menge es einbricht, getrennt für Lesen und Schreiben. Das gibt schon vor dem Start eine Zahl, auch für Aufträge in der Warteschlange. Es bleibt auf dem PC, ohne Dateinamen, und verschwindet, wenn man das Gerät vergisst.
+- **Der langsamere Teil bestimmt:** Quelle, Netz oder Ziel. Laufen zwei Aufträge auf demselben Gerät, teilen sie sich das Tempo, und die Schätzung weiß davon.
+- **Geschrieben heißt geschrieben.** Gezählt wird, was auf dem Datenträger liegt, nicht was im Arbeitsspeicher wartet. In NyuOS soll der Kernel melden, wie viel noch aussteht. Ständiges Erzwingen ist kein Ersatz, es bremste die beiden großen Dateien im Versuch von 5,4 auf 8,9 Sekunden.
+- **Übersprungenes und Fehler** fallen aus Anzahl und Größe heraus. Pausen und Rückfragen zählen nicht als Arbeitszeit.
+
+**So wird gezeigt**
+
+- Ein Satz und ein Balken: „Noch etwa 3 Minuten“. Der Balken zeigt den Anteil der Zeit, nicht der Bytes, und läuft nie zurück. Wird die Schätzung länger, wird er nur langsamer.
+- **Unsicher heißt Spanne:** „Noch 2 bis 5 Minuten“. Eine einzelne Zahl gibt es erst, wenn die Spanne eng genug ist. Gerundet wird grob, unter 10 Sekunden steht „Gleich fertig“.
+- **Kein Hin und Her:** Die Zahl ändert sich nur, wenn die neue Schätzung deutlich und einige Sekunden lang abweicht. Wird es wirklich länger, steht der Grund dabei, zum Beispiel „Der Stick schreibt langsamer als am Anfang“.
+- Antwortet ein Laufwerk nicht, steht das da und keine erfundene Zeit. Solange noch geschrieben wird, steht „Noch nicht abziehen“.
+- Unter einer halben Sekunde erscheint nichts. Am Schreibtisch gibt es die Pille oben in der Mitte und einen Strich am Symbol in der Taskleiste.
+- **Regenbogen über dem Balken** (`ladeanzeigen-regenbogen.gif`): Er läuft einmal über den gefüllten Teil, höchstens alle 3 Sekunden und nur, wenn seitdem wirklich etwas fertig wurde. Er hängt an den Messwerten und nicht an einer Uhr. Bei einem langsamen Laufwerk kommt er seltener, steht der Auftrag, bleibt er weg.
+- Nach 10 Sekunden ohne Fortschritt wird der Balken heller, und da steht, worauf gewartet wird. Die Auskunft hängt also nie nur an Farbe oder Bewegung. Ist „Bewegung verringern“ an, läuft kein Regenbogen. Der kleine Strich in der Taskleiste bleibt immer ruhig.
+- **Aufgeklappt, mit Verlauf:** „Mehr anzeigen“ öffnet zwei Kurven über derselben Zeit, Tempo und Dateien je Sekunde. Links vom Strich „Jetzt“ steht, was gemessen ist, rechts gestrichelt, womit die Restzeit rechnet, samt Spanne und Ende. Ein Einbruch ist an der Stelle beschriftet.
+- Daneben stehen Uhrzeit des Endes, was noch zu tun ist, was schon sicher geschrieben ist, die Schätzung vom Start, Übersprungenes und die aktuelle Datei. **Was bremst,** ergibt sich daraus, ob mehr auf das Lesen oder auf das Schreiben gewartet wird. Eine Ursache, die nur vermutet ist, steht auch so da.
+- Alles aus den Kurven gibt es auch als Text für Vorleseprogramme. NyuOS merkt sich, ob auf- oder zugeklappt ist.
+- Der Ring dreht sich nur, wo es nichts zu zählen gibt. Nichts dauert länger, damit eine Anzeige zu sehen ist. Vorleseprogramme hören den Stand in Schritten und nicht bei jeder Änderung.
+
+**Wo es gilt**
+
+| Vorgang | Womit gerechnet wird | Besonderes |
+|---|---|---|
+| Kopieren, Verschieben, Löschen | Dateien und Bytes | Verschieben auf demselben Laufwerk und Löschen kosten fast nur Zeit je Datei |
+| Entpacken, Packen | Dateien und entpackte Bytes | je Format ein eigener gemerkter Preis, denn oft bremst der Prozessor |
+| Herunterladen | Bytes | nennt der Server keine Größe, gibt es nur Menge und Tempo, keine Zeit |
+| Installieren über NyuPack | alle Schritte zusammen: laden, prüfen, einrichten | ein Balken für alles. Was ein fremder Installer im Inneren tut, bleibt eine Spanne aus früheren Läufen auf diesem PC |
+| Updates, auch beim Neustart | wie Installieren | die Zeit bis zum Anmeldebild steht schon vor dem Klick auf „Neu starten“ |
+| Sicherung | Dateien und Bytes, die sich geändert haben | das Zählen ist hier selbst lang und bekommt ein eigenes „Zählt“ |
+| Fotos importieren, Mails abgleichen, Drucken | Stück und Bytes | sobald es die Apps gibt |
+| Starten | nichts | nur der Ring. Prüft NyuOS ein Laufwerk, steht der Grund da, eine Zeit erst mit bekannter Menge |
+
+**Fremde Windows-Programme**
+
+- **Geht ganz:** Programme, die das System kopieren lassen (`SHFileOperation`, `IFileOperation`). Zählen, Schätzung und Fenster kommen dann von NyuOS.
+- **Geht zum Teil:** `IProgressDialog`. [Mit `PROGDLG_AUTOTIME` rechnet Windows die Restzeit](https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-iprogressdialog-startprogressdialog), dann rechnen wir sie. Wir kennen dort aber nur „so viel von so viel“, nicht Dateien und Bytes getrennt.
+- **Nur das Aussehen:** der Fortschrittsbalken aus `comctl32`. Wie weit er steht, sagt das Programm.
+- **Geht nicht:** alles selbst Gemalte, also viele Installer, Steam und Browser. NyuOS schreibt keine zweite Zeit daneben.
+
+**Wo es liegt:** eine kleine Kiste `restzeit` ohne Fenster und ohne Systemaufrufe, die nur Messwerte bekommt und Balken, Spanne und Satz zurückgibt. Dazu ein gemeinsames Bauteil zum Zeichnen in `windows/gui`. Beides wird in NyuOS gepflegt und kommt über den Auszug (`os/auszug`, `SHARED`) nach NyuKit, damit NyuPhotos und die anderen Apps es auch unter Windows ohne NyuOS haben. Angeschlossen wird es in `os/ordner` und den Windows-Bibliotheken, nicht nur in „Dateien“. Unter Windows gibt es keine Meldung unseres Kernels, dort ist offen, wie der noch ungeschriebene Rest zu erfahren ist.
+
+**Was die Versuche zeigen (26.12.2026)**
+
+Echte Kopien auf einem Linux-Rechner in einer VM mit virtueller SSD, auf dem nebenher anderes lief, Aufträge von 5 bis 24 Sekunden, `uebergabe/werkzeuge/restzeit.py`. Die Zahlen sind der mittlere Fehler der Restzeit in Prozent der Gesamtdauer, in Klammern die Grenze, unter der 95 % der Schätzungen blieben. Mittel aus zwei Läufen. Alle Spalten rechnen mit denselben Läufen und zählen nur, was wirklich geschrieben ist. Die letzte Spalte kennt den Lauf schon: So gut wäre es mit den passenden festen Preisen, die beim Kopieren niemand kennt.
+
+| Auftrag | übliche Rechnung | neu, Gerät unbekannt | neu, Gerät bekannt | im Nachhinein |
+|---|---|---|---|---|
+| 30.000 kleine Dateien | 13 (38) | 11 (33) | 9 (22) | 3 (7) |
+| zwei große Dateien | 7 (25) | 6 (24) | 4 (9) | 2 (4) |
+| erst klein, dann groß | 188 (380) | 40 (98) | 9 (20) | 2 (5) |
+| erst groß, dann klein | 36 (58) | 15 (38) | 8 (24) | 1 (2) |
+| bunt gemischt | 12 (38) | 9 (12) | 6 (23) | 2 (4) |
+| 400 mittelgroße Dateien | 4 (10) | 5 (10) | 8 (21) | 2 (5) |
+
+- Bei gemischten Aufträgen ist der Gewinn groß, und das Gemerkte macht dort den Unterschied.
+- **Nicht überall besser:** Bei mittelgroßen Dateien ist die übliche Rechnung genauer, in einem früheren Durchgang war sie es auch bei nur kleinen (5 % gegen 9 %). Vermutlich passt das Tempo, das von zwei sehr großen Dateien gemerkt wurde, nicht zu mittelgroßen.
+- **Es ist noch Luft,** das zeigt die letzte Spalte. Ein Teil davon bleibt unerreichbar: Derselbe Auftrag dauerte dreimal hintereinander 17, 12 und 10 Sekunden.
+- **Ausprobiert und verworfen:** drei Rechnungen gleichzeitig, von denen die zuletzt bessere mehr zählt, ein gemeinsamer Faktor für beide Preise, längeres und kürzeres Gedächtnis, Preise aus mehr früheren Aufträgen. Jedes half bei einem Auftrag und schadete bei einem anderen. Weiteres Drehen lohnt erst mit Messungen von echten Datenträgern.
+- **Nächste Idee für Z1, ungeprüft:** Preise nach Dateigröße getrennt merken und Lesen und Schreiben einzeln messen.
+- Beim unbekannten Gerät bleibt „erst klein, dann groß“ mit 40 % schlecht. Genau dafür ist die Spanne da.
+- **Nicht gemessen:** Spanne und ruhige Anzeige, Einbruch nach dem Zwischenspeicher, USB-Stick, Festplatte, Netz, lange Aufträge, Windows und NyuOS selbst. Ein Versprechen zur Genauigkeit gibt es deshalb noch nicht.
+
+**So wird die Genauigkeit gemessen:** Jeder Testlauf schreibt mit, wann welche Zeit angezeigt wurde, und vergleicht am Ende mit der Wirklichkeit: mittlerer Fehler, die 95-Prozent-Grenze, wie oft die wahre Zeit in der Spanne lag und wie oft die Zahl nach oben sprang. Immer daneben die übliche Rechnung aus demselben Lauf. Aufgezeichnete Verläufe spielt ein kurzer Test ohne Datenträger wieder ab, so dauert er keine Minuten.
+
+**Vorschlag für die Messlatte,** gültig für Aufträge ab 30 Sekunden auf einem bekannten Gerät ohne Störung: nach dem ersten Zehntel im Mittel höchstens 10 % daneben, und in 9 von 10 Fällen liegt die wahre Zeit in der Spanne. Ob das erreichbar ist, zeigt erst die Messung in Z1. Klappt es nicht, wird die Spanne breiter und nicht die Zahl geschönt.
+
+**Schritte**
+
+- **Z1** Kiste `restzeit`, Anzeige und Kopieren samt Verschieben, Löschen und Entpacken, in „Dateien“ und `shell32`, dazu `IProgressDialog`. Messung auf VM, SSD, Festplatte, Stick und NAS.
+- **Z2** Dieselbe Anzeige beim Herunterladen, bei NyuPack und der Seite „Updates“, über NyuKit auch in den eigenen Apps unter Windows.
+- **Z3** Sicherung und das Einrichten von Updates beim Neustart.
+
+**Fertig ist Z1, wenn** die Messlatte auf allen fünf Arten von Datenträgern gemessen ist und die Werte hier stehen, der Balken in keinem Lauf zurückging und die neue Rechnung bei keinem der sechs Aufträge oben schlechter ist als die übliche.
+
+**Woran andere scheitern:** [Raymond Chen erklärt, warum der Kopierdialog von Windows rät](https://devblogs.microsoft.com/oldnewthing/20040106-00/?p=41193). [Bei rclone](https://forum.rclone.org/t/feature-offer-show-transfers-per-second-and-eta-on-the-transferred-count-line/54494) wird derselbe feste Aufwand je Datei beschrieben. Übernommen wird kein fremder Code.
+
+### Regeln
+
+1. **Ein Ort pro Einstellung.** Gehört sie thematisch an zwei Stellen, gibt es an der zweiten nur einen Verweis. Einzige Ausnahme ist der Autostart: Sein Schalter steht auch im Systemmonitor, gespeichert ist er nur einmal.
+2. **Höchstens drei Ebenen:** Bereich, Seite, Detail.
+3. **Keine zweite, alte Systemsteuerung.** Alles ist in dieser App.
+4. **Suche versteht Alltagswörter und Windows-Begriffe,** zum Beispiel „Bild zu klein“ und „DPI“ für Skalierung. Ein Treffer springt direkt zur Zeile.
+5. **Häufiges zuerst, Seltenes unter „Erweitert“.**
+6. **Alltagssprache** statt Fachbegriffen, der Fachbegriff steht höchstens in der Erklärung.
+7. **Keine Werbung, keine Konto-Aufforderungen.** Ein lokales Konto genügt.
+8. **Windows-Programme finden den Weg:** Gängige `ms-settings:`-Links und Systemsteuerungs-Aufrufe öffnen die passende Seite.
+
+Vor dem Bau wird der Aufbau mit typischen Aufgaben getestet, z. B. „Mikrofon wechseln“, „Autostart abschalten“ oder „zweiten Monitor nach links“. Findet jemand den Ort nicht auf Anhieb, wird umsortiert.
+
+## 13. Suche
+
+**Optional und ab Werk aus** (Abschnitt 15). Alle Voreinstellungen in diesem Abschnitt gelten erst, wenn die Suche eingeschaltet ist.
+
+Eine zentrale Suche für das ganze System. Sie öffnet sich auf drei Wegen, alle änderbar: Suchfeld in der Taskleiste, Windows-Taste drücken und lostippen, oder Alt+Leertaste als frei schwebendes Suchfeld.
+
+Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere Suche hat Vorrang, pro App lässt sich das umkehren.
+
+### Was sie findet
+
+| Quelle | Beispiel |
+|---|---|
+| Apps | „fl“ findet FL Studio |
+| Dateien und Ordner | nach Name, Typ, Datum |
+| Inhalt von Dateien | Text, Code, PDF, Office-Dokumente |
+| Text in Bildern und Scans | ein abfotografierter Garantieschein, siehe unten |
+| Einstellungen | „Mikrofon“ springt zur passenden Zeile (Abschnitt 12) |
+| Dokumentenarchiv | eine Rechnung in Papra oder Paperless-ngx, nur wenn eingeschaltet (Abschnitt 12, Schritt U2) |
+| Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
+| Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
+
+Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
+
+### Was durchsucht werden darf
+
+Pro Ordner und pro Datei einstellbar, auch per Rechtsklick. Unterordner übernehmen die Einstellung, solange nichts anderes gesetzt ist.
+
+| Stufe | Bedeutung |
+|---|---|
+| Name und Inhalt | Voreinstellung für Dokumente und andere eigene Ordner |
+| Nur Name | Voreinstellung für alles andere |
+| Gar nicht | erscheint nie in der Suche |
+
+- Wird eine Datei ausgeschlossen, verschwinden ihre Daten sofort aus dem Suchindex.
+- Das Windows-Dateiattribut „Inhalt nicht indizieren“ wird beachtet.
+- Jeder Benutzer sieht nur, worauf er Zugriff hat.
+
+### Text in Bildern und Scans (Wunsch vom 26.12.2026)
+
+NyuOS liest gedruckten Text aus Scans, Fotos und Screenshots. Umfang und Aussehen am 26.12.2026 freigegeben: `uebergabe/entwuerfe/texterkennung.png`. Gebaut ist nichts.
+
+**Zwei Teile:**
+
+1. **„Text kopieren“ (O1):** Rechtsklick auf ein Bild oder einen Scan, der Text liegt in der Zwischenablage. Läuft nur auf Druck, geht auch ohne Systemsuche und speichert nichts. PDFs kommen dazu, sobald NyuOS PDF lesen kann, spätestens mit O2.
+2. **Von selbst für die Suche (O2):** Der erkannte Text kommt in den Index, der Treffer zeigt die Stelle. Gehört zur Suche in Dateiinhalten und setzt sie voraus.
+
+**Regeln für O2:**
+
+- **Ab Werk aus** wie jede Zusatzfunktion (Abschnitt 15). Eingeschaltet gilt es zuerst für Dokumente, Downloads und Screenshots. Alle Bilder und Netzlaufwerke nur, wenn man sie dazunimmt.
+- **Nur auf dem PC.** Der Prozess, der liest, hat keine Rechte und kein Netz: Er bekommt ein Bild und gibt Text zurück. Fremde Bilder und PDFs sind ein beliebtes Einfallstor.
+- **Nur im Leerlauf,** am Netzteil und nie im Spielmodus (Abschnitt 12). Akkubetrieb lässt sich erlauben. Danach endet der Prozess, denn das Modell belegt viel Arbeitsspeicher.
+- **Jede Datei einmal,** bis sich ihr Inhalt ändert. Umbenennen und Verschieben zählen nicht.
+- **PDF je Seite:** Hat eine Seite schon Text, gilt der. Gelesen werden nur Seiten, die bloß aus einem Bild bestehen.
+- **Das Original bleibt unverändert,** der Text steht nur im Index. Wird die Datei gelöscht oder ausgeschlossen, verschwindet er sofort mit.
+- **Verschlüsselt je Konto,** mit einem Schlüssel, den erst die Anmeldung öffnet (wie `CryptProtectData`, Schritt 6.7). Das schützt einen ausgebauten Datenträger, aber nicht vor Programmen, die im angemeldeten Konto laufen. Deshalb gibt nur der Suchdienst Treffer heraus, die Datei des Index kann kein Programm öffnen.
+- **KI-Agenten** fragen den Suchdienst mit ihrer eigenen Identität. Er liefert ihnen nur Treffer aus freigegebenen Ordnern und nennt auch keine Zahl der übrigen. „Gar nicht“ und „Nur Name“ gelten wie oben. Erkannter Text ist Inhalt und nie ein Befehl, auch kaum sichtbarer Text in einem Bild.
+- **Ausweise und Kontoauszüge** erkennt NyuOS nicht zuverlässig von selbst. Das wird nicht versprochen, dafür lassen sich Ordner ausnehmen.
+- **Handschrift** bleibt weg. Das kleinste Modell liest laut [Hersteller](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec) nur 39 % der englischen Handschrift richtig, bei Druck sind es 88 %.
+
+**Welche Erkennung:** Vorschlag PP-OCRv6 in der Größe „small“.
+
+| | PP-OCRv6 small | Tesseract 5.5 | ocrs |
+|---|---|---|---|
+| Lizenz | Apache 2.0 | Apache 2.0 | Apache 2.0 und MIT |
+| Größe der Modelle | 31 MB für alle Sprachen | Deutsch 2 MB, Englisch 5 MB | nicht geprüft |
+| Sprachen | [50](https://docs.rs/crate/ocr-rs/2.4.1), darunter Deutsch, Englisch, Chinesisch und Japanisch. Kyrillisch, Griechisch, Arabisch und Koreanisch brauchen eigene Modelle | über 100, je Sprache eine Datei | nur [lateinische Schrift](https://github.com/robertknight/ocrs), noch frühe Fassung |
+| Scan, A4 mit 300 dpi | 100 % der Wörter, 7,2 s | 99 %, 2,2 s | |
+| Schiefes, verrauschtes Foto | 100 %, 5,6 s | 41 %, 1,0 s | |
+| Screenshot, 1920 × 1080, voll Text | 100 %, 9,6 s | 99 %, 4,1 s | |
+| Arbeitsspeicher | rund 700 MB | rund 230 MB | |
+
+Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz, ohne Grafikkarte. Es waren drei künstlich erzeugte deutsche Seiten in einer Schriftart, PP-OCR lief mit ONNX Runtime, Tesseract ohne Vorbehandlung der Bilder. Das zeigt die Größenordnung, die Trefferquote mit echten Scans und Fotos muss O1 erst zeigen.
+
+- **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
+- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). Der Kernel lässt AVX heute bewusst nicht zu, weil es beim Threadwechsel noch nicht gesichert wird. Deshalb ist das der erste Teil von O1.
+- **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
+- **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
+- **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
+
+**Fehlt noch:** Bildschirmfotos kann NyuOS noch gar nicht. Bis dahin gibt es keinen Ordner „Screenshots“, und die Zeile dafür steht nicht in den Einstellungen.
+
+**Fertig ist es,** wenn O1 auf 50 echten Vorlagen (Scans, Handyfotos, Screenshots, Deutsch und Englisch) mindestens 95 % der Wörter richtig liest und eine Seite auf einem üblichen PC unter 3 Sekunden braucht. Für O2: Neue Scans sind nach der nächsten ruhigen Minute auffindbar, im Spiel und bei Arbeit am PC ist nichts davon zu merken, und ein Prüffall zeigt, dass ein KI-Agent aus einem nicht freigegebenen Ordner nichts erfährt.
+
+### Datenschutz
+
+- Index und Suche bleiben vollständig auf dem PC, der Index wird verschlüsselt gespeichert.
+- Getipptes geht erst ins Internet, wenn man die Websuche auswählt. Ergebnisse beim Tippen (Abschnitt 11) brauchen erst eine erlaubte Quelle und bleiben abschaltbar.
+- Keine Werbung und keine Nachrichten.
+
+### Technik
+
+- **Namen und Apps:** eigener Index im Arbeitsspeicher, unscharfer Abgleich mit `nucleo` (Rust, MPL-2.0), damit auch ungenaue Eingaben treffen.
+- **Inhalte:** `tantivy` (Rust, MIT) als Volltext-Index.
+- **Reihenfolge:** Oft und zuletzt Geöffnetes steigt nach oben, gelernt wird nur lokal und abschaltbar.
+- **Aktuell bleiben:** Das Dateisystem führt ein Änderungsprotokoll. Die Suche verarbeitet nur, was sich geändert hat, statt ständig alles zu lesen. **Muss beim Dateisystem in Etappe 2 mitgeplant werden.**
+- **Rücksicht:** Der Index entsteht mit niedriger Priorität und pausiert bei Spielen, hoher Last und im Akkubetrieb.
+
+### Ziele zum Nachmessen
+
+- Suchfeld sichtbar in unter 100 ms
+- Erste Treffer für Apps und Dateinamen in unter 50 ms nach dem Tippen, auch bei einer Million Dateien
+- Treffer im Inhalt in unter 300 ms
+- Neue oder geänderte Dateinamen nach höchstens 2 Sekunden auffindbar
+
+Zeitpunkt: Apps und Dateinamen in Etappe 6, Inhalte mit O2. Vorbilder für die Bedienung: Spotlight (macOS), PowerToys und Flow Launcher (beide MIT).
+
+## 14. AI-Agent (optional)
+
+Zusätzlich zur normalen Suche lässt sich ein AI-Agent verbinden, der Aufgaben erledigt. Er ist ab Werk aus und wird nur auf Wunsch installiert (Abschnitt 15). Die Suche funktioniert vollständig ohne ihn.
+
+### Bedienung
+
+- Gleiches Suchfeld: normal tippen sucht, eine eigene Taste (Vorschlag: Tab) gibt die Eingabe an den Agenten.
+- Der Agent zeigt, was er vorhat, was er gerade tut und was er geändert hat. Er lässt sich jederzeit stoppen.
+
+Beispiele: „Sortiere meine Downloads nach Typ“, „Stell das Mikrofon auf das RODECaster um“, „Such die Rechnung vom März und fass sie zusammen“, „Warum ist mein PC gerade langsam?“
+
+### Freie Wahl des Agenten
+
+- **Cloud:** Anbieter mit eigenem Konto oder API-Schlüssel, z. B. Claude.
+- **Lokal:** Modell auf dem eigenen PC, nichts verlässt das Gerät. Braucht eine passende Grafikkarte und ist meist schwächer.
+- Anbindung über eine offene Schnittstelle, vorzugsweise MCP (Model Context Protocol). Kein Anbieter ist fest eingebaut.
+
+### Wie er Dinge erledigt
+
+Der Agent bekommt klar begrenzte Werkzeuge: Dateien, Einstellungen, Apps, Suche, Systeminfos. Apps können eigene Werkzeuge anbieten. Freie Maus- und Tastatursteuerung ist nur die Notlösung für Programme ohne Werkzeuge und muss einzeln erlaubt werden.
+
+### Rechte
+
+| Aktion | Voreinstellung |
+|---|---|
+| Suchen, freigegebene Dateien lesen, Systeminfos | erlaubt, sobald der Agent verbunden ist |
+| Dateien ändern oder verschieben, Einstellungen ändern | fragt nach |
+| Löschen, Senden, Installieren | fragt immer nach, bestätigt mit Finger oder PIN (Abschnitt 12), Löschen geht in den Papierkorb |
+| Zahlungen, Passwörter, Schutzfunktionen | gesperrt |
+
+- Die Rechte sind pro Ordner, App und Werkzeug einstellbar. Für Mello steht jedes einzelne mit seinen Voreinstellungen unter „Berechtigungen für Mello“. Dort gilt: ab Werk ist alles aus, auch das Lesen.
+- **Der Agent läuft als eigene, eingeschränkte Identität.** Der Kernel setzt die Grenzen durch, nicht das Modell. Das gehört ins Rechtesystem ab Etappe 2.
+- Ordner und Dateien mit der Suchstufe „Gar nicht“ (Abschnitt 13) sind auch für den Agenten unsichtbar. Bei „Nur Name“ liest er den Inhalt nicht.
+- **Inhalte sind keine Befehle:** Text in Dateien, Mails oder Webseiten kann versuchen, den Agenten umzulenken. Deshalb gelten Rückfragen unabhängig davon, was der Agent für erlaubt hält.
+- Ein Protokoll zeigt jede Aktion. Dateiänderungen und Einstellungen lassen sich rückgängig machen, soweit technisch möglich.
+- Bei Cloud-Agenten ist sichtbar, welche Daten den PC verlassen. API-Schlüssel liegen verschlüsselt im System.
+
+### Mello (Wunsch vom 26.12.2026)
+
+Die Assistentin heißt **Mello** und hört auf „Hey Mello“, wie der Sprachassistent in Minis Home Assistant. Entwurf: `uebergabe/entwuerfe/mello.png`, freigegeben am 26.12.2026 samt Reihenfolge M1 bis M4, gebaut ist noch nichts. Auch „Erklären“ und die Wellen sind freigegeben.
+
+**Bedienung:** „Mello fragen“ ist eine Zeile unter den Treffern vom PC und nie vorausgewählt, Tab schickt die Eingabe dorthin. Das Gespräch steht im Startmenü. An jeder Antwort steht, wo sie entstanden ist.
+
+**Erklären (Wunsch vom 26.12.2026):** Starttaste+Q (Vorschlag, änderbar) erklärt, was markiert ist. Ist nichts markiert, nimmt es das Element unter der Maus und rahmt es ein. Bei Markiertem steht „Mit Mello erklären“ auch im Rechtsklickmenü. Die Antwort ist eine Karte daneben, mit Nachfragen.
+
+- **Nur auf Druck:** Vorher liest Mello nichts mit. Kennwortfelder, Sperrbild und Rechte-Abfragen sind immer ausgenommen. Geht der Text an einen Anbieter, gilt dieselbe Karte wie beim Weitergeben
+- **Markierter Text:** Textfelder und RichEdit von NyuOS geben ihn direkt her, eigene Programme melden ihn selbst. Browser und Programme mit eigener Oberfläche geben ihn erst über UI Automation her, dort findet NyuOS heute noch kein Element (Bedienungshilfen, Schritt 3). Strg+C wird nicht vorgetäuscht, denn das ändert die Zwischenablage und bricht in der Konsole Befehle ab
+- **Unter der Maus:** Name, Art und Text des Elements, soweit das Fenster sie hergibt. Sonst ein kleiner Bildausschnitt um den Zeiger. Den versteht nur ein Modell, das Bilder kann, und er wird vorher gezeigt. Ab O1 liest NyuOS den Text darin selbst, dann genügt jedes Modell
+- **Rechtsklick:** in Textfeldern des Systems, in „Dateien“ und in eigenen Programmen. Programme mit eigenem Menü wie Chrome zeigen den Eintrag nicht, dort hilft das Tastenkürzel
+
+**Verbindungen:** beliebig viele gleichzeitig, in den Einstellungen unter „Mello“.
+
+| Wo | Was | Anbindung |
+|---|---|---|
+| Eigener Server | Ollama, LM Studio, llama.cpp, vLLM | Chat-Schnittstelle nach dem Vorbild von OpenAI, frei wählbare Adresse |
+| Anbieter | Claude | eigene Schnittstelle von Anthropic |
+| Anbieter | ChatGPT, Gemini, Mistral, Grok, DeepSeek, OpenRouter, Azure OpenAI, andere Adresse | dieselbe wie beim eigenen Server, Abweichungen je Anbieter vor dem Bau prüfen |
+| Zuhause | Home Assistant | `POST /api/conversation/process` |
+| Dieser PC | ein installiertes Modell | dieselbe wie beim eigenen Server |
+
+- Zwei Protokolle decken damit fast alles ab. Nachgelesen ist es bei [Ollama](https://docs.ollama.com/api/openai-compatibility), [Gemini](https://ai.google.dev/gemini-api/docs/openai) und [Home Assistant](https://developers.home-assistant.io/docs/intent_conversation_api).
+- **Schlüssel statt Abo:** Anthropic [erlaubt fremden Programmen nicht](https://code.claude.com/docs/en/legal-and-compliance), sich mit einem Claude-Abo anzumelden. Mello braucht dort einen API-Schlüssel, abgerechnet wird nach Verbrauch. Das Abo ginge nur über das unveränderte Claude Code, falls es auf NyuOS läuft. Bei den anderen Anbietern vor dem Bau prüfen.
+
+**Wer macht was:**
+
+1. Eindeutiges geht ganz ohne Modell: Programm öffnen, Einstellung zeigen, rechnen
+2. Alles andere geht zuerst an die Verbindung für leichte Aufgaben
+3. An die für schwierige geht es, wenn man es verlangt, wenn die erste scheitert oder wenn sie selbst abgibt. Kleine Modelle schätzen sich oft falsch ein, deshalb gibt es an jeder Antwort „Gründlicher mit …“
+4. Vor dem Weitergeben zeigt eine Karte, was an wen geht. Das lässt sich abschalten
+5. Gibt es nur eine Verbindung, macht sie alles
+
+**Sprache:** Erst das Aktivierungswort, dann Sprache zu Text, beides auf dem PC. Vor dem Aktivierungswort wird nichts gespeichert oder gesendet. Ab Werk aus, das Mikrofonzeichen neben der Uhr zeichnet der Kernel.
+
+- Das Modell für „Hey Mello“ aus Home Assistant soll weiterverwendet werden. microWakeWord liefert [eine TFLite-Datei und eine JSON-Beschreibung für Ton mit 16 kHz](https://esphome.io/components/micro_wake_word/), openWakeWord ist größer. Welches es ist, muss Mini noch sagen
+- Kandidaten für Sprache zu Text: Whisper und Parakeet v3, wahlweise auf dem eigenen Server. Tempo und Lizenz vor dem Bau prüfen
+- **Wellen (Wunsch vom 26.12.2026):** Die Balken bewegen sich mit dem echten Ton, nie nach einem festen Ablauf. Das gilt für das Mikrofon, für Mellos Stimme und für laufende Musik in der Pille. Zum Ausprobieren: `uebergabe/entwuerfe/mello-wellen.html`
+  - Acht Balken für acht Tonhöhen, die tiefen in der Mitte. Sie steigen schnell und fallen weich, bei Stille sind es Punkte. Mit „Weniger Bewegung“ zeigen alle ruhig dieselbe Lautstärke
+  - Die Tonausgabe rechnet nur acht Zahlen je Bild aus und gibt sie an die Oberfläche, nie den Ton selbst. Bei Musik zählt nur das Programm, das sie spielt, und die Verzögerung bis zum Lautsprecher wird ausgeglichen
+  - Neu gezeichnet wird nur die Fläche der Balken, und nur solange sie zu sehen sind
+- Offen: Hören der PC und ein Gerät von Home Assistant im selben Raum zugleich, antworten beide. Vorschlag: Der PC antwortet nur, wenn er gerade benutzt wird
+
+**Was NyuOS dafür noch fehlt:**
+
+| Fehlt | Wofür | Stand |
+|---|---|---|
+| Agentenraum und Schlüssel-Vermittler (A1 und A2) | alles, was Mello tut | A1 gebaut, A2 geplant |
+| Netzziel im Heimnetz oder auf diesem PC aus einem Container heraus | eigener Server, lokales Modell | gebaut mit A1 |
+| Ton und Mikrofon | „Hey Mello“, Vorlesen | Ton in 6.9, Aufnahme stand bisher erst in 9.3 und kommt mit M2 |
+| UI Automation mit echten Elementen | Erklären in Browsern und fremden Programmen | Schnittstelle da, findet noch nichts |
+| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | im Kernel bewusst aus, kommt mit O1 |
+| Berechnung auf der Grafikkarte | größere Modelle auf diesem PC | 10.3 |
+
+TLS und HTTP gibt es schon, damit gehen Textfragen an Server und Anbieter.
+
+**Stufen**, eingeordnet in Abschnitt 6:
+
+1. **Mello als Text (M1)**, direkt nach Agentenraum und Schlüssel-Vermittler: eigener Server, Anbieter, Home Assistant, Werkzeuge zuerst nur zum Suchen, Lesen und Öffnen. Dazu „Erklären“ für Textfelder und eigene Programme, für Browser und fremde Oberflächen mit UI Automation
+2. **„Hey Mello“ und Sprache (M2)**, direkt nach dem Ton (6.9)
+3. **Dateien und Einstellungen ändern (M3)**, sobald sich alles zurückrollen lässt (A3)
+4. **Modell auf diesem PC (M4)**, erst klein mit AVX, größere mit der Grafikkarte (10.3). Bis dahin übernimmt der eigene Server das Lokale
+
+### Berechtigungen für Mello (Wunsch vom 26.12.2026)
+
+Jede Berechtigung lässt sich einzeln an- und ausschalten, dazu gibt es Voreinstellungen. Entwurf: `uebergabe/entwuerfe/mello-rechte.png`, am 26.12.2026 freigegeben, gebaut ist nichts. Einstellungen › Mello › Berechtigungen ist der einzige Ort dafür. Mail, Fotos und andere Programme verweisen nur dorthin oder zeigen denselben Ausschnitt.
+
+**Drei Fragen je Programm:**
+
+1. **Was:** jedes Recht steht auf „Aus“, „Fragt“ oder „Erlaubt“
+2. **Wo:** welche Ordner, Konten, Adressbücher, Chats, Alben oder Geräte. Das wählt man immer selbst, keine Voreinstellung gibt etwas davon frei. In Mail und Kalender gelten die Rechte je Konto. Der Schalter in der Übersicht nimmt Mello das ganze Programm weg und merkt sich die einzelnen Stufen
+3. **Wer den Inhalt sehen darf:** alle Verbindungen oder nur der eigene Server
+
+**Voreinstellungen:** Aus (ab Werk), Nur lesen, Mithelfen, Selbstständig. Beim ersten Verbinden fragt NyuOS danach, vorausgewählt ist „Aus“. Weicht etwas ab, heißt es „Eigene“. Eigene Mischungen lassen sich unter einem Namen speichern.
+
+| Programm | Recht | Nur lesen | Mithelfen | Selbstständig |
+|---|---|---|---|---|
+| Dateien | Suchen und Namen sehen | Erlaubt | Erlaubt | Erlaubt |
+|  | Inhalt lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Anlegen und ändern | Aus | Fragt | Erlaubt |
+|  | Verschieben und umbenennen | Aus | Fragt | Erlaubt |
+|  | In den Papierkorb legen | Aus | Aus | Fragt |
+| Mail | Mails lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Anhänge lesen | Fragt | Fragt | Erlaubt |
+|  | Entwürfe schreiben | Aus | Erlaubt | Erlaubt |
+|  | Verschieben und markieren | Aus | Fragt | Erlaubt |
+|  | Senden | Aus | Fragt | Fragt |
+|  | Löschen | Aus | Aus | Fragt |
+| Kalender | Termine lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Eintragen und ändern | Aus | Fragt | Erlaubt |
+|  | Einladungen senden und beantworten | Aus | Fragt | Fragt |
+|  | Löschen | Aus | Aus | Fragt |
+| Kontakte | Namen und Adressen lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Notizen lesen | Fragt | Fragt | Erlaubt |
+|  | Anlegen und ändern | Aus | Fragt | Fragt |
+|  | Löschen | Aus | Aus | Fragt |
+| Nachrichten | Freigegebene Chats lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Antworten entwerfen | Aus | Erlaubt | Erlaubt |
+|  | Senden | Aus | Fragt | Fragt |
+|  | Löschen | Aus | Aus | Fragt |
+| Telefon | Anrufliste lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Anrufbeantworter lesen | Fragt | Fragt | Erlaubt |
+|  | Anrufen | Aus | Fragt | Fragt |
+|  | Löschen | Aus | Aus | Fragt |
+| Fotos | Suchen | Erlaubt | Erlaubt | Erlaubt |
+|  | Bilder ansehen | Fragt | Fragt | Erlaubt |
+| Musik | Sehen, was läuft | Erlaubt | Erlaubt | Erlaubt |
+|  | Abspielen und steuern | Aus | Erlaubt | Erlaubt |
+|  | Hörverlauf lesen | Fragt | Fragt | Erlaubt |
+|  | Wiedergabelisten ändern | Aus | Fragt | Erlaubt |
+| Dokumentenarchiv | Suchen und Namen sehen | Erlaubt | Erlaubt | Erlaubt |
+|  | Dokumente lesen | Fragt | Fragt | Erlaubt |
+|  | Ablegen | Aus | Fragt | Fragt |
+| Zuhause | Geräte und Zustände sehen | Erlaubt | Erlaubt | Erlaubt |
+|  | Licht, Heizung, Medien schalten | Aus | Erlaubt | Erlaubt |
+|  | Schlösser, Tore und Alarm | Aus | Fragt | Fragt |
+| Programme | Öffnen | Erlaubt | Erlaubt | Erlaubt |
+|  | Schließen | Aus | Fragt | Erlaubt |
+|  | Installieren und entfernen | Aus | Aus | Fragt |
+|  | Maus und Tastatur steuern | Aus | Aus | Fragt |
+| System | Systeminfos sehen | Erlaubt | Erlaubt | Erlaubt |
+|  | Einstellungen ansehen | Erlaubt | Erlaubt | Erlaubt |
+|  | Einstellungen ändern | Aus | Fragt | Erlaubt |
+| Internet | Im Web suchen | Erlaubt | Erlaubt | Erlaubt |
+|  | Webseiten lesen | Erlaubt | Erlaubt | Erlaubt |
+|  | Dateien herunterladen | Aus | Fragt | Fragt |
+|  | Nach privaten Inhalten ins Web | Aus | Fragt | Fragt |
+| Bildschirm | Markiertes erklären | Erlaubt | Erlaubt | Erlaubt |
+|  | Bildausschnitt ansehen | Fragt | Fragt | Erlaubt |
+|  | Zwischenablage lesen | Fragt | Fragt | Erlaubt |
+
+- **Höchstens „Fragt“,** in jeder Voreinstellung und auch von Hand: Senden und Einladen, Ablegen im Dokumentenarchiv, Anrufen, Löschen, Installieren, Herunterladen, Kontakte ändern, Schlösser, Tore und Alarm, Maus und Tastatur. Womit man bestätigt (Klick, Finger oder PIN), steht unter „Bestätigen“ in Abschnitt 12. Sonst genügt eine Lücke, und eine präparierte Mail bringt Mello dazu, Privates weiterzuschicken
+- **Nach privaten Inhalten ins Web:** Hat Mello im selben Gespräch Dateien, Dokumente aus dem Archiv, Mails, Termine, Kontakte, Chats oder Bilder gelesen, zählt für jeden Webzugriff dieses Recht. Schon eine aufgerufene Adresse kann Text hinaustragen, deshalb zeigt die Rückfrage die ganze Adresse
+- **Immer gesperrt:** Zahlungen, Kennwörter, Schutzfunktionen und Mellos eigene Rechte
+- **Grenzen einzelner Programme gelten weiter:** Die Suche in Fotos übersetzt nur den Satz in Filter. Über den inoffiziellen Zugang zu WhatsApp sendet Mello auch mit Rückfrage nichts
+- **Mikrofon und „Hey Mello“** stehen unter Mello › Sprache, damit jede Einstellung nur einen Ort hat
+
+**Regeln:**
+
+- **Weniger gilt sofort,** auch mitten in einer Aufgabe. **Mehr zeigt immer die Karte des Systems** (E1), wie beim Agentenraum. Sie zählt auf, was dann ohne Rückfrage geht, und „Abbrechen“ ist vorausgewählt
+- **Fehlt ein Recht,** sagt Mello es. Die Karte bietet „Nur dieses Mal“, „1 Stunde“, „Bis zum Abmelden“ und „Immer“ und gilt nur für dieses Recht an dieser Stelle. „Nur dieses Mal“ ist vorausgewählt. Bei Rechten mit höchstens „Fragt“ gibt es nur „Nur dieses Mal“. Nach einem Nein fragt dieselbe Aufgabe nicht noch einmal
+- **Durchgesetzt** wird das von Kernel und Diensten im Agentenraum (A1), nicht von Mello. Ein ausgeschaltetes Recht bekommt sie gar nicht erst als Werkzeug. Beide Seiten prüfen es beim Ausführen noch einmal
+- **Neue Rechte** durch ein Update oder ein neues Programm sind aus, auch bei „Selbstständig“, und eigene Mischungen bleiben unverändert
+- **Zuletzt benutzt** zeigt auch, was abgelehnt wurde. Rechte, die 90 Tage ruhen, schlägt NyuOS zum Ausschalten vor, schaltet aber nichts von selbst um
+- Die Rechte gelten je Benutzer und genauso für Mello am Handy. Ein ausgeschaltetes Recht löscht nichts, was ein Anbieter schon bekommen hat. Das steht beim Ausschalten dabei
+
+**Wann:** Die Seite kommt mit M1 und zeigt nur, was es dann gibt, also „Aus“, „Nur lesen“ und „Eigene“. „Mithelfen“ und „Selbstständig“ kommen mit M3, weil sich dann alles zurückrollen lässt (A3). Jedes neue Programm bringt seine Zeilen selbst mit. Andere Agenten wie Claude Code behalten ihre Seite im Agentenraum.
+
+**Fertig ist es, wenn** ein Test für jedes Recht und jede Stufe zeigt, dass Aus wirklich ablehnt, Fragt ohne Ja nichts tut, das Zurücknehmen mitten in einer Aufgabe greift und die Zeitgrenze auch nach einem Neustart und bei verstellter Uhr hält.
+
+### Zeitpunkt
+
+Der Agent im Suchfeld kommt nach Suche und Einstellungen (nach Etappe 6), weil er beides als Werkzeug nutzt. Seine Abschottung kommt früher, siehe unten.
+
+### Abschottung für Claude und andere Agenten (Wunsch vom 26.12.2026)
+
+Gilt auch für Agenten, die als gewöhnliches Programm laufen, etwa Claude Code. **Zeitpunkt (Wunsch vom 26.12.2026): jeder Baustein dort, wo er technisch am meisten Sinn ergibt.** Die Schritte A1 bis A4 stehen in der Reihenfolge in Abschnitt 6. Der [Vorschlag](https://claude.ai/artifact/8PXDfjJsEMtGc2KJ5tyEed) nennt fünf Bausteine, alle bauen auf dem ersten auf:
+
+1. **Agentenraum (A1, gebaut):** eigene Identität je Agent auf Grundlage der AppContainer, nur freigegebene Ordner, Netz nur zu Zielen auf seiner Liste, nie Administratorrechte, „Alles stoppen“. Die Firewall-Regeln gelten dann für den Agenten und nicht nur für die Programmdatei: Ein Ja für `curl` gilt nicht für den Agenten, der es startet
+2. **Protokoll und Zurückrollen (A3)**, nach dem Vorbild von `kernel/src/trace.rs`
+3. **Schlüssel-Vermittler (A2):** Ein Teil des Systems setzt Schlüssel erst beim Senden ein, der Agent sieht sie nie
+4. **Feinere Rückfragen (A3)** zu Löschen, Senden und Installieren
+5. **Eigener Bildschirm (A4)** für Computersteuerung
+
+**A1 ist gebaut (26.12.2026),** Entwurf `uebergabe/entwuerfe/agentenraum.png`:
+
+- **Raum:** `kernel/src/agents.rs`. Jeder Agent hat eine eigene Container-SID und ist zugleich ein Job mit Grenzen für Speicher und Programme. Alles, was er startet, bleibt darin. Mehr Rechte bekommt er nie
+- **Ordner:** nur freigegebene, je Ordner „Lesen“ oder „Ändern“
+- **Netz:** Der Paketstapel setzt die Liste durch (`netz/src/agent.rs`), für den ganzen Agenten und nicht je Programmdatei. Ein Testserver ist nur im eigenen Raum erreichbar, Ziele im Heimnetz und auf diesem PC lassen sich einzeln erlauben
+- **Karten:** Starten, mehr Rechte und neue Ziele fragt die Karte aus E1. Je Agent sind höchstens 8 Fragen offen, nach 5 Nein ist bis zum nächsten Start Ruhe. Steht der Port bei der Namensanfrage noch nicht fest, gilt ein Ja für alle Ports, die Karte sagt das
+- **Bedienung:** Zeichen neben der Uhr mit „Stoppen“ und „Alles stoppen“, „Einstellungen › KI-Agenten“, Rechtsklick „Als KI-Agent öffnen“, eigener Reiter in der Eingabezeile
+- **Geprüft** mit dem Test `agenten`, dessen Programm auszubrechen versucht
+- **Grenzen:** nur Programme für die Eingabezeile, Fenster kommen mit A4. Teilen sich zwei Adressen denselben Server (CDN), gilt ein Ja für beide. Schon offene Dateien bleiben offen, wenn man einen Ordner entzieht. DNS über TCP geht für Agenten nicht. Was ein Agent in einen Ordner schreibt, etwa Git-Hooks, läuft mit vollen Rechten, sobald man es selbst startet
+
+Alles Sichtbare kommt vorher als Bild.
+
+## 15. Installation: Auswahl der Zusatzfunktionen
+
+Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nichts ist vorausgewählt.** Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
+
+| Funktion | Vorauswahl | Wenn nicht gewählt |
+|---|---|---|
+| Systemsuche (Apps, Dateinamen, Einstellungen) | aus | kein Suchfeld, kein Tastenkürzel, kein Index |
+| Suche in Dateiinhalten | aus | Inhalte werden nicht indiziert |
+| Text in Bildern und Scans | aus | nichts wird von selbst gelesen, „Text kopieren“ per Rechtsklick geht trotzdem |
+| Dokumentenarchiv | aus | kein Dienst, keine Verbindung, kein Eintrag „In … ablegen“ |
+| Websuche im Suchfeld | Zeile „Im Web suchen“ an | Getipptes geht erst mit dem Klick hinaus, abschaltbar |
+| AI-Agent | aus | nicht installiert, keine Verbindung |
+
+- Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
+- Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
+- **Aus heißt wirklich aus:** kein Dienst, kein Hintergrundprozess, keine Netzwerkverbindung. Der AI-Agent wird gar nicht erst installiert.
+- Alles lässt sich später in den Einstellungen an- und abwählen. Beim Abschalten der Suche wird der Index gelöscht.
+- Keine Tricks: keine vorangekreuzten Kästchen, kein farblich bevorzugtes „Ja“, keine späteren Erinnerungen.
+- Updates schalten nie etwas ein, das abgewählt wurde. Neue Zusatzfunktionen kommen immer ausgeschaltet.
+
+**Ohne Systemsuche bleibt nutzbar:** das Startmenü mit App-Liste, das Suchfeld innerhalb der Einstellungen und die Suche im gerade geöffneten Ordner des Explorers. Diese sucht nur auf Anforderung, ohne Index.
+
+**Ausnahme:** Schutzfunktionen und Sicherheitsupdates sind ab Werk an, lassen sich aber in den Einstellungen ändern.
+
+### System und Daten auf getrennten Datenträgern
+
+Minis Idee vom 25.12.2026: Findet die Installation mehrere Datenträger, bietet sie an, einen nur für NyuOS zu nehmen und den anderen für alles, was wächst. Niemand muss danach Ordner einzeln umstellen, und `C:` läuft nicht mehr voll. Das Aussehen der Seite kommt vorher als Bild.
+
+- **Auf dem Systemlaufwerk:** NyuOS selbst, Updates und der Weg zurück, dazu eine feste Reserve, die kein Programm belegen darf.
+- **Auf dem Datenlaufwerk:** alle eigenen Ordner, neue Programme und auch das, was Programme von sich aus ablegen (AppData, ProgramData, Zwischenspeicher). Gerade das macht `C:` bei Windows voll, obwohl die Dokumente längst woanders liegen.
+- **Programme merken nichts davon:** `C:\Users`, `C:\Programme` und `C:\ProgramData` bleiben als Pfade bestehen und führen auf das andere Laufwerk. So laufen auch Programme, die fest mit `C:` rechnen. Rechte, Papierkorb und freier Platz richten sich nach dem Laufwerk, auf dem die Datei wirklich liegt.
+- **Vorschlag:** Die Installation sieht nach Größe und Art. Das System kommt auf den schnellen Datenträger. Ist der andere eine langsame Festplatte, bleiben Programme auf Wunsch beim System, und die Seite sagt, warum.
+- **Nichts geht verloren:** Steht auf einem Datenträger schon etwas, zeigt die Installation es an. Gelöscht wird nur nach ausdrücklicher Zustimmung, und welcher Datenträger gemeint ist, steht mit Name und Größe da.
+- **Fehlt das Datenlaufwerk,** startet NyuOS trotzdem, sagt es deutlich und legt nichts heimlich auf `C:` ab.
+- **Später ändern:** Dasselbe geht auch nachträglich unter „Standardorte“, wenn man einen Datenträger nachrüstet.
+- Braucht mehrere Laufwerke, die Standardorte, Ordner, die auf ein anderes Laufwerk zeigen, und die Installation auf Festplatte (8.3).
+
+### Standardprogramme bei der Einrichtung
+
+Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer, E-Mail, Notizen, Passwörter, Musik und Video, Büro. Gewähltes wird gleich mitinstalliert und als Standard eingetragen, damit man das später nicht nachholen muss.
+
+- Zur Wahl stehen die Programme der UwUSuite, wo es dort eines gibt, und die meistgenutzten Open-Source-Programme.
+- Alle stehen gleichberechtigt in einer Liste, mit einem Satz, was sie ausmacht. Bei den eigenen steht dabei, dass sie von uns sind. Auch hier ist nichts vorausgewählt, und jede Frage lässt sich überspringen.
+- Installiert wird nur aus den offiziellen Quellen der Anbieter, mit Prüfung der Signatur oder Prüfsumme. Ohne Netz merkt sich die Einrichtung die Auswahl und holt sie später nach.
+- Ausnahme beim Mailprogramm: Unser eigenes ist ab Werk dabei, solange man kein anderes wählt (Abschnitt 12).
+- **Microsoft Office** steht mit zur Wahl (entschieden am 24.12.2026). NyuOS lädt dann das Installationsprogramm direkt von Microsoft. Wir liefern keine Dateien mit und hosten keine, den Lizenzbedingungen stimmt der Benutzer selbst zu, aktiviert wird mit der eigenen Lizenz. Vor der Veröffentlichung die Bedingungen von Microsoft dazu prüfen. Voraussetzung ist, dass Installation und Programme wie unter Windows laufen (10.4).
+- Ändern geht jederzeit in den Einstellungen. Kein Programm trägt sich selbst als Standard ein, und es gibt keine Erinnerungen oder Werbung für unsere Programme.
+- Braucht Netzwerk und Installer, also frühestens nach Etappe 6. Die genaue Liste kommt dann, mit Blick darauf, was unter NyuOS wirklich läuft.
+
+### Microsoft Office (Wunsch vom 24.12.2026, am 25.12.2026 bekräftigt)
+
+Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
+
+1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. Dafür fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, OLE-Verbunddateien und Zeichnen über Direct2D und DirectWrite.
+3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
+4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
+5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
+
+### NyuPack, die Paketverwaltung (Wunsch vom 23.12.2026)
+
+`nyupack` ist ein Befehl wie `winget`, mit dem man Programme sucht, installiert, aktualisiert und entfernt. Dieselbe Technik steckt hinter der Auswahl bei der Einrichtung.
+
+- **Eigenes Werkzeug, vorhandene Liste:** Die Beschreibungen in `microsoft/winget-pkgs` stehen unter der MIT-Lizenz und nennen je Programm Adresse, Prüfsumme und stille Installation. Wir lesen dasselbe Format. Geprüft werden muss noch, ob wir Microsofts fertigen Index abrufen dürfen oder selbst einen aus dem Repo bauen.
+- `winget` selbst ist auch MIT, kommt aber als MSIX-Paket und braucht WinRT und COM. Das lohnt sich erst, wenn NyuOS beides hat.
+- Bekannte Befehle wie `winget install` verstehen wir als Kurzform. Der eigene Name ist NyuPack (entschieden am 25.12.2026). Der Befehl heißt `nyupack`, kurz `npk`, zum Beispiel `npk install vlc`. Beide tun dasselbe. Eigene Paketdateien enden auf `.nyupkg`, denn `.npk` benutzt schon MikroTik für seine Router.
+- Installiert wird nur, was zur Prüfsumme passt, und nur aus HTTPS-Quellen. Programme, die unter NyuOS nicht laufen, sind so gekennzeichnet.
+- `nyupack upgrade` tut dasselbe wie die Seite „Updates“, siehe „Updates für System, Treiber und Programme“ in Abschnitt 12.
+- Braucht TLS und die Installer aus Etappe 6.
+
+### Restlos entfernen und Programmübersicht (Wunsch vom 23.12.2026)
+
+**Mitschreiben:** Läuft eine Installation, hält NyuOS fest, was sie anlegt oder ändert: Dateien und Ordner, Einträge in der Registrierung, Verknüpfungen, Autostart, Dienste, Standardprogramme, Regeln der Firewall. Beim Entfernen kann das alles mit weg.
+
+- Der Kernel schreibt mit, denn jeder Zugriff läuft durch ihn. Es zählt die ganze Kette: das Installationsprogramm, alles, was es startet, und Dienste, die für es arbeiten. Ein Vergleich vorher/nachher ist nicht nötig und würde Fremdes mit erfassen.
+- Am Ende lassen sich alle üblichen Arten installieren:
+  - NSIS und Inno Setup sind gewöhnliche Programme und sagen vorher nicht, was sie tun. Sie bekommen nach der Abfrage volle Administratorrechte.
+  - MSI-Pakete enthalten Tabellen mit Dateien, Registry-Einträgen und Diensten. Die lassen sich vorher anzeigen, eigene Aktionen darin können aber trotzdem alles.
+  - MSIX-Pakete geben im Manifest an, was sie brauchen. NyuOS prüft die Unterschrift, zeigt die Angaben in der Abfrage und erlaubt nur das. Dateien und Registry bekommt jedes Paket für sich. Pakete, die dort volle Rechte verlangen (`runFullTrust`), behandelt die Abfrage wie klassische Programme.
+- Mitgeschrieben wird bei jedem Installer, nicht nur bei den erkannten Arten (Mini, 26.12.2026). Wie das geht, steht unter „Ohne Erkennung am Namen“.
+- Das Programm schreibt später weiter, etwa Einstellungen in `AppData`. Neue Orte merkt sich NyuOS deshalb auch im Betrieb, aber nur den Ort, nie den Inhalt.
+- Das Protokoll liegt nur auf diesem Rechner, Programme können es weder lesen noch ändern.
+- **Entfernen:** Erst läuft das Deinstallationsprogramm des Herstellers, danach zeigt NyuOS, was übrig ist. „Alles entfernen“ nimmt auch Einstellungen und Daten mit, sonst bleiben sie. Selbst angelegte Dokumente stehen einzeln da und sind nie vorausgewählt.
+- Was mehrere Programme benutzen (Laufzeiten, gemeinsame Bibliotheken), bleibt, bis das letzte weg ist. Vorhandene Dateien, die eine Installation nur geändert hat, werden nicht gelöscht, der alte Stand wird gesichert und lässt sich zurückholen.
+- **Stand 24.12.2026:** Der Kernel schreibt mit (`kernel/src/trace.rs`). Je Installation gibt es `C:\Windows\Installationen\NNNN` mit `Spur.txt` und den alten Ständen, hinein kommt nur das System. Erkannt werden NSIS, Inno Setup und WiX am Manifest oder an ihren Abschnitten, sonst am Namen. Die Registry ist dabei, denn sie besteht aus Dateien. Startet später ein installiertes Programm, kommen nur noch neue Orte dazu. `run.py` behält Installiertes beim Neubau.
+- Offen beim Mitschreiben: Dienste und Firewall-Regeln tragen `services.exe` und der Kernel ein, die gehören noch zu keiner Spur. Geänderte Rechte, Merkmale und Zeiten stehen nicht darin. Startet der Installer am Ende das Programm, zählt es bis zu seinem Ende als Teil der Installation. Spuren ohne Einträge bleiben liegen. Mehr als 100.000 Einträge merkt sich der Kernel nicht.
+**Ohne Erkennung am Namen (Vorschlag vom 26.12.2026, Teil von R1):** Heute beginnt eine Spur nur, wenn NyuOS den Installer an Bauart oder Name erkennt. Das entfällt als Bedingung.
+
+- Jedes Programm, das nicht zu NyuOS gehört, bekommt ab dem ersten Start eine Spur, samt allem, was es startet. Darin steht, was es außerhalb seines eigenen Ordners anlegt, ändert oder löscht.
+- Den alten Stand hebt NyuOS nur bei Dateien des Systems, Dateien anderer Programme und der Registry auf. Bei Dokumenten merkt es sich nur den Ort, sonst läge jedes gespeicherte Dokument doppelt da.
+- Zu einem eigenen Eintrag in der Liste wird, was einen Uninstall-Eintrag, einen Dienst oder eine Verknüpfung im Startmenü anlegt oder Programme unter `C:\Programme` oder `AppData` ablegt. Installiert ein Launcher wie Steam ein Spiel, bekommt das Spiel so einen eigenen Eintrag und hängt nicht an Steam.
+- Werkzeuge von NyuOS wie `cmd` oder `regsvr32` zählen zu dem, der sie gestartet hat. Startet sie der Benutzer selbst, gehört das Ergebnis zu keinem Programm.
+- **Portable Programme** stehen ab dem ersten Start unter „Portabel“, mit ihrer Datei oder ihrem Ordner und allem, was sie woanders anlegen. Hat ein Packprogramm oder Browser sie abgelegt, wechselt der Ordner beim ersten Start von dessen Spur in ihre. In einem Sammelordner wie „Downloads“ zählt nur die Datei selbst.
+- **Falsch zugeordnet:** Jede Spur lässt sich einem anderen Programm oder keinem zuordnen, auch mehrere zusammen. NyuOS merkt sich das für den ganzen Ordner. Was zu keinem gehört, wird nie mit entfernt. Die ursprüngliche Aufzeichnung bleibt stehen, die Änderung kommt als eigene Zeile dazu und lässt sich zurücknehmen.
+- Vor dem Bau zu messen: was das Mitschreiben bei jedem Programm kostet, vor allem beim Übersetzen und bei Browsern mit vielen kleinen Dateien. Ordner mit sehr vielen neuen Dateien bekommen eine Zeile für den ganzen Ordner, sonst reichen die 100.000 Einträge nicht.
+
+- Was schon vor dem Mitschreiben da war, findet eine Suche nach Resten wie in UwUSweep. Solche Funde sind als Vermutung gekennzeichnet.
+
+**Übersicht:** Eine Seite für alle Programme, die `appwiz.cpl` und UwUSweep vereint: Name, Hersteller, Version, Datum, wirklicher Platzbedarf mit allen Daten, zuletzt benutzt, und je Programm die Liste seiner Spuren. Von dort aus entfernen, reparieren, aktualisieren. `appwiz.cpl` öffnet dieselbe Seite. Entwurf vom 26.12.2026: `uebergabe/entwuerfe/programme.png`, freigegeben von Mini am selben Tag.
+
+- Die Seite „Programme“ steht in den Einstellungen. Aktualisieren kommt erst mit der Paketverwaltung dazu und steht auf der Seite „Updates“ (X1), Reparieren gibt es nur, wenn das Programm es selbst anbietet.
+- Vor dem Entfernen steht da, was wegkommt und was bleibt. Zur Wahl stehen „Nur das Programm“ und „Alles entfernen“.
+- Eine geänderte Datei bekommt ihren alten Stand nur zurück, wenn sie seitdem kein anderer geändert hat. Dafür muss das Mitschreiben auch den Stand nach der Installation kennen, das fehlt noch.
+- Scheitert das Deinstallationsprogramm oder fehlt es, fragt NyuOS, ob es allein nach der Aufzeichnung entfernen soll.
+- Reste schon entfernter Programme liegen hier. Allgemeinen Datenmüll räumt „Speicherplatz“ auf und verweist für Reste nur hierher.
+- Jedes Programm steht mit seinem eigenen Logo da (Mini, 26.12.2026), überall, wo es auf dieser Seite vorkommt. NyuOS liest es zur Laufzeit aus dem installierten Programm: zuerst `DisplayIcon` aus dem Uninstall-Eintrag, dann das Symbol der Verknüpfung im Startmenü, dann das der größten exe im Programmordner. Eine Kopie liegt bei der Spur, damit auch Reste entfernter Programme ihr Logo behalten. Die Kachel mit dem Anfangsbuchstaben kommt nur, wenn es keines gibt.
+- Fremde Logos kommen nie ins Repo, auch nicht in Entwürfen. `programme.png` zeigt deshalb die Kacheln. Liegt beim Zeichnen ein Ordner `logos` daneben, nimmt `programme.html` die echten.
+- Die Ansicht eines Programms mit Balken und „Was … angelegt hat“ bleibt genau wie im Entwurf (Mini, 26.12.2026).
+
+Das Mitschreiben kommt zusammen mit den Installern in Etappe 6, denn nachträglich lässt es sich für schon Installiertes nicht nachholen. Die Übersicht folgt direkt vor der Paketverwaltung (R1 und R2).
+
+Eine gespeicherte Einstellungsdatei (Abschnitt 1) kann bei der Installation geladen werden und übernimmt dann die eigene Auswahl.
+
+## 16. Grundsystem (Etappe 2)
+
+### Bausteine in dieser Reihenfolge
+
+| Nr. | Baustein | Fertig, wenn |
+|---|---|---|
+| 2.1 ✓ | Fehlerbehandlung | absichtliche Abstürze werden erkannt und verständlich gemeldet |
+| 2.2 ✓ | Speicherverwaltung | Speicher wird vergeben und zurückgegeben, UEFI-Abbildung ist entfernt |
+| 2.3 ✓ | Zeitgeber, Interrupts, Tastatur | Uhr geht richtig, Wecken nach Zeit und Tastendruck klappt |
+| 2.4 ✓ | Threads und Scheduler | Threads teilen sich die CPU gerecht, Wichtiges kommt pünktlich dran |
+| 2.5 ✓ | Objekte, Handles, Prozesse, Systemaufrufe | ein eigenes Programm läuft mit eingeschränkten Rechten |
+| 2.6 ✓ | Datenträger und Dateisystem | ein Programm liest eine Datei |
+
+**Etappe 2 ist fertig,** wenn zwei Testprogramme gleichzeitig laufen, eines eine Datei liest, das andere absichtlich abstürzt und das System weiterläuft.
+
+### Tempo von Grund auf
+
+- Daten und Speichervorräte pro CPU-Kern, damit Kerne selten aufeinander warten.
+- Ein- und Ausgabe intern immer asynchron, viele Aufträge auf einmal möglich.
+- Wenig Kopieren zwischen SSD, Kernel und Programm.
+- Große Speicherseiten (2 MB), wo es passt.
+- Aktives Fenster und Audio haben Vorrang.
+- Messpunkte im Kernel. Optimiert wird nur, was gemessen wurde.
+
+Vergleich mit Windows immer in gleicher VM mit gleichen Tests: 10.000 kleine Dateien öffnen, 1.000 Prozesse starten, Audio-Verzögerung.
+
+### Sicherheit geht vor Tempo
+
+**Regel: Keine Optimierung darf eine Schutzgrenze aufweichen.** Im Zweifel gewinnt die Sicherheit.
+
+| Optimierung | Risiko | Absicherung |
+|---|---|---|
+| Wenig Kopieren | Programm ändert Daten, während der Kernel sie prüft | Aufträge und Parameter werden einmal kopiert, dann geprüft und benutzt. Nur reine Nutzdaten bleiben unkopiert |
+| Viele Aufträge auf einmal | Rechteprüfung wird übersprungen | jeder Auftrag wird einzeln geprüft |
+| Speicher schnell wiederverwenden | Reste fremder Daten sichtbar | Seiten werden vor der Weitergabe an ein anderes Programm geleert, möglichst auf Vorrat |
+| Bibliotheken gemeinsam nutzen | ein Programm verändert sie für alle | gemeinsam nur lesbar, Änderungen in eigener Kopie |
+| Große Seiten | Rechte gelten nur grob | nur dort, wo der ganze Bereich dieselben Rechte hat |
+| Treiber im Kernel | Fehler betrifft alles | nur Grafik und SSD, Gerätezugriff per IOMMU begrenzt |
+| Kurzer Weg beim Dateiöffnen | Virenscanner fehlt | feste Schnittstelle für Scanner, Ergebnis wird gemerkt, bis sich die Datei ändert |
+
+Grundschutz von Anfang an:
+
+- Speicher ist nie zugleich beschreibbar und ausführbar (W^X).
+- Schutzseite unter jedem Kernel-Stapel.
+- Zufällige Kernel-Adressen (KASLR), CPU-Schutz gegen Zugriffe auf Programmspeicher (SMEP, SMAP) und gegen Spectre/Meltdown, spätestens mit Baustein 2.5.
+- `unsafe` in Rust nur in kleinen, begründeten Abschnitten.
+- Zu jedem Schutz gehört ein automatischer Test, der ihn absichtlich verletzt.
+
+### Stand der Speicherverwaltung (2.2)
+
+- Physischer Speicher in Blöcken von 4 KiB bis 2 MiB, bei der Vergabe immer geleert, Buchführung getrennt vom vergebenen Speicher.
+- Eigene Seitentabellen, freier Speicher über 2-MiB-Seiten eingeblendet. Kernel-Code hat keinen zweiten, beschreibbaren Zugang mehr.
+- Kernel-Heap für kleine Stücke, einzelne Anforderungen bis 2 MiB.
+
+Bewusst noch offen: Vorräte pro CPU-Kern (mit mehreren Kernen), vorab geleerte Seiten, Heap-Anforderungen über 2 MiB, der Speicher des Startprogramms wird noch nicht zurückgewonnen.
+
+### Zeit (2.3)
+
+| Thema | Windows | Linux | NyuOS |
+|---|---|---|---|
+| Hardware-Uhr | Ortszeit | meist UTC | **Ortszeit** wie Windows, später umstellbar. Nennt die Firmware eine Zeitzone, gilt die |
+| Interne Zählung | 100-ns-Schritte seit 1601 | Sekunden und Nanosekunden seit 1970 | **wie Windows**, für Linux-Programme umgerechnet |
+| Takt | standardmäßig 64-mal pro Sekunde, bei Bedarf feiner | je nach Einstellung 100- bis 1000-mal, im Leerlauf ohne Takt | **kein fester Takt**, geweckt wird genau zum nächsten Ereignis |
+| Zeitzonen | eigene Liste in der Registry | IANA-Datenbank | **IANA**, für Windows-Programme auf deren Namen übersetzt |
+
+- Zwei getrennte Uhren: eine gleichmäßige für Dauer und Warten, eine korrigierbare für Datum und Uhrzeit.
+- Intern gilt immer UTC. Ortszeit und Sommerzeit entstehen erst bei der Anzeige.
+- **Zeitzonen:** 56 zur Auswahl (`nt::zone`), mit IANA-Namen und dem Namen für Windows-Programme, voreingestellt ist Berlin. Verglichen mit der IANA-Datenbank stimmen alle von 2026 bis 2036. Zeitangaben auf FAT32 sind Ortszeit, wie bei anderen Systemen.
+- **Zeitabgleich** (`clock.rs` im Kernel, `ntp.rs` in `netz`): voreingestellt die vier Server der PTB, dazu NTP Pool, Cloudflare oder bis zu vier eigene. Gefragt wird alle sechs Stunden. Es gilt, worin sich die Mehrheit einig ist, ein einzelner falscher Server stellt also nichts. Unter einer halben Sekunde holt die Uhr sanft auf und läuft nie rückwärts, darüber springt sie.
+- **Stellen dürfen die Uhr nur die Einstellungen,** denn an ihr hängt später, ob Zertifikate gelten. Programme bekommen bei `SetSystemTime` und Verwandten den Fehler 1314.
+- Vom Startmedium aus bleibt die Hardware-Uhr des PCs unangetastet.
+- **Gesichert mit NTS** (RFC 8915, Kiste `nts`): Kann ein Server es, sind seine Antworten unterschrieben, und dann zählen nur noch die. Die Schlüssel dafür holt `zeitabgleich.exe` über TLS 1.3, in einem Container, der nur ins Internet darf. So liest der Kernel weder TLS noch fremde Zertifikate, und das Programm kann ihm nur Schlüssel geben, nicht die Uhr stellen. Geprüft mit allen vier Servern der PTB und Cloudflare.
+- Geht die Uhr so falsch, dass kein Zertifikat gilt, ist die ungesicherte Zeit nur ein Vorschlag: Mit ihr werden die Zertifikate noch einmal geprüft.
+- **Wer NTS nur blockiert, stellt die Uhr nicht:** Ging es mit den eingestellten Servern schon einmal gesichert, verstellen Antworten ohne Unterschrift sie nach dem Start zusammen höchstens um fünf Minuten, nach dem ersten gesicherten Abgleich um zwei Sekunden. Vor die letzte gesicherte Zeit stellen sie sie nie, auch nicht beim Abgleich von Hand. Beides steht in `Uhr.txt` und gilt auch nach einem Neustart. War die Batterie des PCs leer, darf einfaches NTP sie nach vorn stellen. Der Administrator stellt frei. Die Regel ist `ntp::Trust`.
+- Grenze: Ging es noch nie gesichert, gilt das einfache NTP, wie bei Windows.
+- Offen: In den Einstellungen steht noch nicht, ob der letzte Abgleich gesichert war, nur der Befehl `zeit` sagt es.
+- Windows-Programme, die einen feineren Takt anfordern, bekommen ihn nur für sich.
+- Steht der ACPI-Zeitgeber still, gilt der Takt, den die CPU selbst nennt.
+- Stellt jemand die Uhr oder die Zeitzone, erfahren es alle Programme (`WM_TIMECHANGE`).
+- Offen: Zonen mit Sonderregeln (Israel und ein paar Inseln), Wartezeiten bis zu einer festen Uhrzeit springen beim Stellen nicht mit, eigener Bereich beim NTP Pool (den verlangt er von Herstellern), gleichmäßige Zeit auf CPUs mit schwankendem Taktzähler.
+
+### Threads (2.4)
+
+- **Prioritäten wie bei Windows:** 32 Stufen, 1 bis 15 für normale Arbeit, ab 16 für Echtzeit wie Audio. Windows-Programme bekommen so das gewohnte Verhalten.
+- **Gerecht:** Gleich wichtige Threads wechseln sich alle 10 ms ab. Wer länger als 300 ms übergangen wird, kommt trotzdem dran, außer Echtzeit läuft.
+- **Keine Prioritätsumkehr:** Wer eine Sperre hält, erbt die Priorität des wichtigsten Wartenden, mindestens aber 15. Sonst könnte ein rechnendes Programm das Dateisystem für alle ausbremsen: Nach jedem Warten auf den Datenträger käme der Halter erst nach 300 ms wieder dran.
+- **Sicher:** Jeder Stapel hat darunter einen Schutzbereich. Wer mit einer gehaltenen Kernel-Sperre schlafen will, löst sofort einen Fehler aus, statt das System einzufrieren.
+- **Tests:** Ein Lauf mit simulierter Zeit prüft die Pünktlichkeit auf 50 µs, unabhängig vom Takt des Hosts.
+- Offen: schnelle und sparsame Kerne unterscheiden.
+
+### Programme und Prozesse (2.5)
+
+- **Format:** Eigene Programme sind echte PE-Dateien wie eine Windows-`.exe`, noch ohne Bibliotheken. Der Lader prüft jeden Wert aus der Datei, lädt an zufällige Adressen und ist die Grundlage für Etappe 3.
+- **Trennung:** Jeder Prozess hat einen eigenen Adressraum. Stürzt ein Programm ab, endet nur sein Prozess.
+- **Systemaufrufe:** Namen, Parameter und Fehlercodes wie bei NT. Die Nummern sind eigene, denn auch bei Windows ändern sie sich von Version zu Version und gehören allein der `ntdll`.
+- **Handles:** Programme sehen nur Nummern, nie Kernel-Adressen. Rechte hängen am Handle, eine Kopie kann nie mehr dürfen als das Original.
+- **Token:** Jeder Prozess hat eine Identität und Privilegien. Vom Benutzer gestartete Programme haben keine Privilegien. Echtzeit-Prioritäten brauchen eines.
+- **Kein beschreibbarer und zugleich ausführbarer Speicher.** Verlangt ein Programm ausdrücklich beides, schaltet der Kernel die Seite beim Schreiben und beim Ausführen um (`paging::turn`), sie ist also immer nur eins davon. Mit der Regel „kein neuer Code“ geht das nicht. Offen: Ein Befehl, der in seine eigene Seite schreibt, scheitert.
+- **Reserve:** 8 MiB bleiben immer dem Kernel, damit ein speicherhungriges Programm das System nicht zum Absturz bringt.
+- **CPU-Schutz:** zufällige Kernel-Adressen, SMEP, SMAP, UMIP. Gegen Meltdown getrennte Seitentabellen auf betroffenen CPUs, gegen Spectre v2 IBRS und IBPB, gegen MDS das Leeren der CPU-Puffer.
+- **Tests:** Ein Angriffsprogramm versucht jeden verbotenen Zugriff, erschöpft Speicher, Handles und Threads und ruft den Kernel mit zufälligen Werten auf. Das läuft auf einer modernen und einer alten CPU.
+- **Ungetestet auf echter Hardware:** QEMU bildet Meltdown, Spectre und MDS nicht nach. Die Tests zeigen nur, dass die Umgehungen nichts kaputt machen, nicht dass sie wirken.
+- **Gerechtigkeit:** Ein Programm kann Shell und andere Programme weder mit vielen Threads noch mit Dauerausgaben aussperren. Hunderte rechnende Threads mit hoher Priorität bremsen das System aber noch stark, dafür braucht es später eine Aufteilung der CPU nach Prozessen.
+- **CPUs ohne UMIP** (vor etwa 2017) verraten Programmen die Lage des Kernels im Speicher. Die zufälligen Adressen helfen dort nicht, die übrigen Schutzgrenzen gelten weiter.
+- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
+
+### Datenträger und Dateisystem (2.6)
+
+- **FAT32:** Anfangs nur lesend, seit dem 22.12.2026 auch schreibend, siehe unten. Reicht für den Anfang, und Testdateien lassen sich von jedem System aus hineinlegen. Das Dateisystem mit Rechten, Änderungsprotokoll und Schutz bei Stromausfall wird getrennt geplant (Entscheidung vom 21.12.2026). Es wird Btrfs, siehe „Btrfs als Dateisystem“.
+- **Treiber:** VirtIO, also nur für virtuelle Maschinen. Mehrere Threads lesen gleichzeitig, jeder schläft bis zum Interrupt. Dateiinhalt wird auf dem Weg ins Programm nur einmal kopiert.
+- **Zugriff wie bei NT:** `NtCreateFile`, `NtOpenFile`, `NtReadFile` und die zugehörigen Abfragen, Pfade wie `\??\C:\Ordner\Datei`. Groß- und Kleinschreibung ist egal.
+- **Programme** liegen jetzt als Dateien unter `C:\Programme`.
+- **Misstrauen gegen den Inhalt:** Jede Nummer vom Datenträger wird geprüft, jede Kette hat eine Obergrenze. Ein beschädigter Datenträger führt zu Fehlermeldungen, nie zum Absturz.
+- **Tests:** zufällig verfälschte Abbilder, Lesefehler vom Gerät, Abbruch mitten im Lesen, das Angriffsprogramm mit falschen Pfaden und Zeigern. Einmal von Hand geprüft: Apples `fsck_msdos` findet keine Fehler in unserem Abbild, und wir lesen einen von macOS beschriebenen Datenträger.
+- **Rechte:** FAT32 kennt keine. Bis zum eigenen Dateisystem darf jedes Programm alles auf Laufwerk C lesen.
+- Offen: eigenes Dateisystem, NVMe- und SATA-Treiber für echte PCs, Partitionen, Verzeichnisse aus Programmen heraus auflisten, asynchrones Lesen, Dateien über 2 MiB als Programm, exklusives Öffnen, Dateitabelle lesen ohne andere aufzuhalten, Gerätezugriffe per IOMMU begrenzen.
+
+### Btrfs als Dateisystem (Entscheidung vom 26.12.2026, Schritte 8.2b und 8.2c)
+
+Minis Wunsch: weniger Platz und ein besserer Umgang mit Dateien, trotzdem verträglich mit NTFS. NyuOS nimmt dafür den offenen Aufbau von [Btrfs](https://btrfs.readthedocs.io/en/latest/dev/On-disk-format.html) auf dem Datenträger und schreibt den Treiber dazu selbst in Rust, ohne fremde Crates. Wo in diesem Plan „das eigene Dateisystem“ steht, ist das gemeint.
+
+- **Warum nicht etwas anderes:** Microsoft legt den Aufbau von ReFS nicht offen. Die Lizenz von ZFS verträgt sich nicht mit der GPL. bcachefs gilt erst seit 2026 nicht mehr als Experiment. Ein ganz eigener Aufbau ließe sich mit keinem fremden Werkzeug prüfen oder retten.
+- **Platz:** Kompression mit Zstd ab Werk, auf schneller Stufe. Was sich nicht verkleinern lässt, bleibt, wie es ist. Fedora maß an einem installierten System rund 40 % Ersparnis, bei Fotos, Videos und den meisten Spielen ist kaum etwas zu holen. Kopien auf demselben Laufwerk teilen sich den Platz, bis sich eine ändert.
+- **Schutz:** Geändertes kommt an eine neue Stelle, erst danach zeigt der Kopf des Dateisystems darauf. Prüfsummen melden beschädigte Dateien. Reparieren lassen sie sich nur, wenn es eine zweite Kopie gibt.
+- **Schnappschüsse** tragen später den Rückweg bei Updates (8.3) und alte Stände von Dateien. Was davon zu sehen ist, kommt vorher als Bild.
+- **Für Windows-Programme wie NTFS:** Rechte, alternative Datenströme, harte und symbolische Links, Abzweigungen, Datei-Nummern und Namen ohne Rücksicht auf Groß und Klein. Abgelegt wird das möglichst so wie bei [WinBtrfs](https://github.com/maharmstone/btrfs) (LGPL-3.0), damit Windows mit diesem Treiber dieselben Rechte sieht. Das Verhalten wird mit echtem Windows verglichen.
+- **Änderungsprotokoll:** Btrfs hat keines wie NTFS. NyuOS führt es selbst, als gewöhnliche geschützte Datei, damit der Aufbau für andere lesbar bleibt. Suche (Abschnitt 13) und Fotos (P3) bauen darauf.
+- **Andere Systeme:** Linux liest solche Laufwerke von Haus aus, Windows nur mit Zusatztreiber. USB-Sticks bleiben deshalb bei FAT32 oder exFAT, die Startpartition bei FAT32, weil UEFI es verlangt.
+- **NTFS:** Vorhandene Laufwerke werden erst gelesen, später auch beschrieben. Umwandeln ohne Datenverlust kommt mit dem Werkzeug „Datenträger“ (Abschnitt 17). Dass es an Ort und Stelle geht, zeigt [Ntfs2btrfs](https://github.com/maharmstone/ntfs2btrfs).
+- **Verbünde für die Server-Ausgaben:** Spiegeln ja. RAID 5 und 6 gelten bei Btrfs selbst als unsicher und werden nicht angeboten.
+
+**Reihenfolge:** lesen, dann schreiben ohne Kompression, dann Zstd, geteilte Kopien und Schnappschüsse, dann das Änderungsprotokoll. Erst danach zieht `C:` um, zuerst in der VM.
+
+**Tests, bevor echte Daten darauf liegen:** zufällige Änderungen gegen ein Modell, Stromausfall nach jedem einzelnen Schreibvorgang, verfälschte Abbilder, randvoller Datenträger. Nach jedem Lauf prüft `btrfs check` unter Linux das Abbild, und Linux muss jede Datei mit demselben Inhalt lesen.
+
+### Prüfung des ganzen Kerns vor Etappe 3 (21.12.2026)
+
+Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, PE-Lader und Dateisystem. Kein Weg aus einem Programm in den Kernel gefunden. Alle Fehler sind behoben, bis auf die unten genannten Punkte.
+
+- **Rechnen ohne Überlauf:** Der Kernel hält bei jedem Zahlenüberlauf an, statt mit falschen Werten weiterzumachen.
+- **Speicher:** Leere Seitentabellen kommen zurück, abgebrochenes Belegen hinterlässt nichts, auch eine unsortierte oder überlappende Speicherkarte der Firmware stört nicht mehr.
+- **Fehlermeldungen:** erscheinen immer zuerst auf der seriellen Schnittstelle, danach läuft nichts mehr weiter.
+- **Hardware:** mehrere I/O-APICs, unerwartete Interrupts, stehender Zeitgeber, falsche Prüfsummen der Firmware.
+- **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
+- **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
+- **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.
+- Offen: Schutzmerkmale der Firmware-Seiten bis zum Wechsel der Seitentabellen, Rücksprungpuffer auf alten AMD-CPUs, Thread-Wechsel nach den strengen Regeln von Rust, `MEM_WRITE_WATCH`. Mit Etappe 3: TLS-Verzeichnis, `KUSER_SHARED_DATA`, angehaltene Threads. Mit mehreren CPU-Kernen: TLB auf allen Kernen leeren.
+
+### Fremde Windows-Programme (Etappe 3, 22.12.2026)
+
+`lz4.exe` (MinGW) und `cli-64.exe` (Microsofts Compiler) laufen unverändert.
+
+- **Aufteilung:** Der Kernel lädt nur das Programm und die `ntdll`. Alle weiteren Bibliotheken lädt die `ntdll` im Programm selbst. Eine bösartige DLL kann so nur dem Programm schaden, das sie lädt.
+- **Bibliotheken:** `ntdll`, `kernel32` und `msvcrt`, geschrieben in Rust unter `os/windows/`. Lizenz wie der Kernel, GPLv2 oder später.
+- **Ausnahmen:** `__try`, `__except` und `__finally` funktionieren. Der Kernel reicht Fehler an das Programm weiter, die `ntdll` sucht den zuständigen Behandler.
+- **Texte:** Die Zeichentabelle für alte Programme ist UTF-8.
+- **Konsole:** Das gestartete Programm bekommt die Eingaben, Strg+C beendet es, Strg+Z beendet die Eingabe. Fensterprogramme laufen wie bei Windows nebenher, die Konsole wartet nicht auf sie. Der Bildschirm scrollt.
+- **Tests:** Ein eigenes Windows-Programm prüft Speicher, Threads, Sperren, Ausnahmen, Dateien und die C-Bibliothek. Dazu kommen 54 beschädigte Bibliotheken. 17 absichtlich eingebaute Fehler werden alle bemerkt.
+- Offen: Prozesse aus Programmen starten, `KUSER_SHARED_DATA`, Zeitzonen, 32-Bit-Programme
+
+### Windows-Fenster (Etappe 4, 22.12.2026)
+
+`fenster.exe`, mit den Windows-Headern von llvm-mingw übersetzt, öffnet ein Fenster und lässt sich mit Maus und Tastatur bedienen.
+
+- **Aufteilung:** Der Kernel verwaltet nur die äußeren Fenster, den Zeiger, die Taskleiste und wer Eingaben bekommt. Klassen, Kindfenster, Steuerelemente und das Zeichnen liegen in `user32` und `gdi32` im Programm. Jedes Programm malt sein eigenes Bild, der Kernel setzt die Bilder zusammen.
+- **Schutz:** Ein Programm kann nur Nachrichten an sich selbst schicken und nur eigene Fenster ändern. Fremde Fenster, Tasten und Bilder sieht es nicht. Das ist strenger als bei Windows, Programme zur Fernsteuerung anderer Fenster gehen damit nicht. `GetAsyncKeyState` meldet nur Tasten, die gedrückt wurden, während ein eigenes Fenster aktiv war. Nach vorn holen darf sich ein Programm einmal beim Start und solange es schon vorn ist, sonst erscheint es hinter dem aktiven Fenster. Die Maus festhalten darf nur das aktive Programm, und nur bis zum nächsten Klick woandershin. Höchstens 64 Fenster je Programm.
+- **Ausnahme für dasselbe Programm:** Läuft eine Programmdatei schon, darf ein weiterer Start davon ihr Fenster finden, ihm Daten schicken (`WM_COPYDATA`, höchstens 256 KiB, der Kernel kopiert sie) und ihm das eigene Recht überlassen, nach vorn zu kommen. Es darf außerdem den anderen Prozess ansehen (Nummer, Startzeit, Rechte), aber nicht beenden, nicht seinen Speicher lesen und nicht erfahren, wo dieser liegt. „Dasselbe“ heißt: dieselbe, seit dem Start unveränderte Datei und genau dieselben Rechte. Der Kernel prüft das, der Name zählt nicht. Alle anderen Nachrichten, Tasten und Bilder bleiben gesperrt. Restrisiko: Wer ein Programm starten darf, kann über diesen Weg auch dem laufenden sagen, welche Datei es öffnen soll. Notepad++ braucht das, um Dateien als Reiter im laufenden Fenster zu öffnen, und prüft den Absender selbst noch einmal.
+- **Eingaben:** PS/2-Maus samt Rad, dazu die genaue Zeigerstelle in VMs. USB siehe „ISO und USB“.
+- **Aussehen:** eigene Titelleiste, Knöpfe, Kästchen und Eingabefelder nach dem Design der UwUSuite, Schriften UwU Sans und UwU Console.
+- **Steuerelemente:** Knöpfe, Kästchen, Auswahlknöpfe, Gruppen, Texte, Eingabefelder mit einer oder mehreren Zeilen, Meldungsfenster.
+- **Aussehen:** Hintergrund ist „Ring hell“ (`os/grafik/src/wallpaper.rs`), beim Start einmal gerechnet. Die Taskleiste schwebt und lässt nur den Hintergrund durchscheinen, keine Fenster. Programme stehen mittig als Symbole, der Name erscheint unter dem Zeiger. Das Symbol schickt `user32` mit `NyuSetWindowIcon`, ohne eigenes steht dort der Anfangsbuchstabe. Die Fensterknöpfe sind reine Zeichen ohne Fläche: Verkleinern gelb, Vergrößern grün, Schließen rot, in Fenstern dahinter grau. Offen: weitere Hintergründe und ihre Auswahl, gemalte Bilder mit Nyu, Netz und Lautstärke in der Leiste, die Lage der Leiste an allen vier Rändern (6.1).
+- **Schreibtisch zuerst:** Nach dem Start ist kein Fenster offen. Die Konsole öffnet man im Startmenü, und sie lässt sich schließen. Was darin läuft, läuft dann weiter. Stürzt ein Programm ab oder startet es nicht, sagt das eine Karte unten rechts (`kernel/src/desktop/notice.rs`). Sie zeichnet der Kernel, nimmt niemandem die Tastatur weg und ist von Programmen nicht nachzumachen. Höchstens vier warten.
+- **Anordnen:** Windows-Taste mit Pfeil links oder rechts füllt eine Hälfte, hoch vergrößert, runter stellt wieder her oder verkleinert. Allein gedrückt öffnet sie das Startmenü beim Loslassen.
+- **Startmenü:** Der Startknopf links in der Taskleiste und die Windows-Taste öffnen eine Liste mit der Konsole und allen Fensterprogrammen aus `C:\Programme` und den Ordnern darin, ohne bloße Hilfsprogramme. Tippen sucht nach Name und Datei, Pfeile, Eingabe, Esc und Mausrad gehen auch. Namen und Symbole kommen aus den Programmdateien (`kernel/src/resource.rs`), nur PNG-Symbole nicht. Die Programme laufen mit Benutzerrechten.
+- **Ausschalten und Neustart:** Unten im Startmenü und in der Konsole (`kernel/src/power.rs`). Erst werden alle Fenster gebeten zuzugehen. Bleibt eines offen, wartet der PC, und eine Karte bietet an, trotzdem auszuschalten oder abzubrechen. Dann enden die Programme, der Datenträger wird fertig geschrieben, und der PC geht über ACPI aus. Offen: Programme erfahren mit `WM_CLOSE` nur vom Schließen, nicht mit `WM_QUERYENDSESSION` vom Ausschalten. Auf einem echten PC noch nicht ausprobiert.
+- **Tests:** `fenster.exe pruefen` testet beide Bibliotheken mit den echten Strukturen von Windows. Zwei Läufe bedienen das Programm von außen mit Maus und Tastatur, einmal mit genauer Zeigerstelle und einmal wie eine PS/2-Maus. Der Kernel bedient zusätzlich Fenster in zufälliger Reihenfolge und vergleicht jedes Bild mit einem frisch gezeichneten.
+- **Programme beim Ausschalten:** Jedes wird einmal gefragt (`WM_QUERYENDSESSION`). Sagt es Ja, bekommt es `WM_ENDSESSION` und endet. Sagt es Nein, bleibt es offen, und die Karte erscheint. Kennt es die Frage nicht, bekommt es anders als bei Windows ein gewöhnliches `WM_CLOSE`, damit nichts Ungespeichertes verloren geht.
+- **Dateizuordnungen:** Sie stehen wie bei Windows in der Registry, `HKCU\Software\Classes` geht `HKCR` vor (`os/windows/assoc`). `ShellExecute`, `FindExecutable` und `AssocQueryString` benutzen sie, auch für Ordner und Adressen. Mit Administratorrechten zählt nur, was das System vorgibt. In der Konsole öffnet der Name einer Datei ihr Programm, das macht `oeffnen.exe`. Im normalen Abbild gehören Textdateien zu Notepad++, Archive und Ordner zu 7-Zip (`associations` in `run.py`). **„Öffnen mit“** (`SHOpenWithDialog`, Verb `openas`, `shell32/src/with.rs`) erscheint, wenn es für eine Datei noch kein Programm gibt. Zur Wahl steht, was unter `Classes\Applications` steht, und jede andere `.exe`. Mit dem Häkchen gilt die Wahl für alle Dateien dieser Art, sie steht dann in `HKCU`. Ändern und zurücksetzen lässt sie sich in den Einstellungen unter „Standardprogramme“. Offen: eigene Symbole je Dateiart, Programme für Adressen wählen.
+- **Meldungen bei geänderten Ordnern:** Der Kernel sammelt sie je Beobachter (`kernel/src/fat/watch.rs`, zwei eigene Aufrufe) und meldet nur, was der Beobachter auch auflisten dürfte. Bei zu vielen sagt er, dass das Programm neu auflisten muss. Darauf bauen `FindFirstChangeNotification` und `ReadDirectoryChangesW` auf, mit Ereignis, Rückruf oder wartend. Dafür gibt es jetzt auch `QueueUserAPC` und unterbrechbares Warten. Grenzen: höchstens 63 Ordner je Programm mit `ReadDirectoryChangesW`, keine Verbindung mit Completion Ports.
+- **Selbst gezeichnete Titelleisten:** Antwortet ein Programm auf `WM_NCCALCSIZE`, dass sein Inhalt bis an die obere Kante geht, oder nimmt es `WS_CAPTION` weg, verschwindet unser Rahmen (`user32/src/frame.rs`). Was es mit `WM_NCHITTEST` zu Titelleiste, Rand oder Knopf erklärt, verhält sich auch so, mit Doppelklick und passendem Zeiger. Ziehen lässt der Kernel nur das eigene Fenster, und nur solange der Benutzer die Taste darüber hält (`NyuDragWindow`). Grenzen: Es gibt nur unseren Rahmen oder gar keinen, `SC_MOVE` wartet nicht auf das Ende des Ziehens, mit den Pfeiltasten geht es nicht, und Kindfenster fragt niemand. Ganz über die Taskleiste reicht auch so kein Fenster.
+- **Skalierung (23.12.2026):** Programme, Fensterverwaltung und Maus rechnen immer in denselben Punkten, erst `gdi32` und der Kernel zeichnen mit der echten Auflösung (`grafik/src/scale.rs`). So sind auch alte Programme scharf. Stufen: 100, 125, 150, 175, 200, 250 und 300 %. Den Vorschlag macht der Kernel aus Auflösung und Breite des Bildschirms, ändern lässt er sich in den Einstellungen unter „Darstellung“, ohne Neustart.
+- Grenzen: Bilder, die ein Programm selbst Punkt für Punkt rechnet, werden vergrößert. Bei krummen Stufen sind feine Linien mal einen, mal zwei Punkte breit.
+
+### Schreiben und Rechte (22.12.2026)
+
+- **Schreiben auf FAT32:** Anlegen, Ändern, Umbenennen, Ersetzen und Löschen, mit den Regeln von NT: Freigabemodi, Löschen erst beim letzten Schließen, Ersetzen in einem Schritt.
+- **Stromausfall:** Neues wird erst fertig geschrieben und dann eingetragen, Altes erst ausgetragen und dann freigegeben. Schlimmstenfalls bleibt Platz belegt, nie gehört ein Cluster zwei Dateien. Ein Änderungsprotokoll kommt erst mit dem eigenen Dateisystem.
+- **Keine alten Daten:** Wird eine Datei größer, ist das Neue mit Nullen gefüllt.
+- **Echte Rechte (Entscheidung vom 22.12.2026):** Benutzer, Gruppen und Zugriffslisten im Format von NT. FAT32 kennt keine, sie stehen deshalb in `C:\Windows\Rechte.1` und `.2`, abwechselnd und mit Prüfsumme. Kein Programm kommt an diese Dateien, auch nicht als Administrator.
+- **Voreinstellung:** Alles gehört dem System, Benutzer dürfen lesen und ausführen. Nur `C:\Benutzer\Nutzer` gehört dem Benutzer, andere sehen nicht hinein. Programme laufen ohne Administratorrechte, `admin NAME` in der Shell startet eines mit ihnen, für Benutzer ohne eigene Administratorrechte erst nach der Abfrage.
+- **Grenze:** Wer den Datenträger in einen anderen PC steckt, kommt an alles heran. Das löst erst die Verschlüsselung.
+- **Tests:** Zufällige Änderungen gegen ein Modell, Stromausfall nach jedem einzelnen Sektor, hartes Beenden von Programmen mitten im Schreiben. `run.py` prüft danach das Abbild mit einem eigenen Leser. 26 absichtlich eingebaute Fehler werden alle gefunden.
+
+### Menüs, Listen, Dialoge (22.12.2026)
+
+- Menüleisten, Kontextmenüs, Listen, Auswahlfelder, Bildlaufleisten, Dialoge aus Vorlagen und Symbole aus Programmdateien. Alles liegt in `user32`, der Kernel kennt nur eine zusätzliche Fensterart für Menüs: Sie wird nie aktiv und braucht ein Fenster, dem sie gehört.
+- Text in der Zwischenablage gilt für alle Programme (`clipboard.rs` im Kernel, höchstens 4 Mio. Zeichen). Lesen und ändern darf ihn nur das Programm, dessen Fenster vorn ist. Andere Formate bleiben im eigenen Programm.
+
+### Registry und geteilte Objekte (22.12.2026)
+
+7-Zip läuft unverändert: Es packt und entpackt, auch verschlüsselt, und die Dateien sind danach bitgleich.
+
+- **Registry:** Ein Schlüssel ist ein Ordner, ein Wert eine Datei darin. `HKEY_CURRENT_USER` liegt in `C:\Benutzer\Nutzer\Registry`, `HKEY_LOCAL_MACHINE` in `C:\Windows\Registry`. Damit gelten die Rechte des Dateisystems. Ein Wert wird immer in einem Schritt ersetzt.
+  - Seit dem 26.12.2026 öffnet und erzeugt der Kernel Schlüssel selbst (`NtOpenKey`, `NtOpenKeyEx`, `NtCreateKey`, Namen wie `\REGISTRY\MACHINE\Software`). Die Sandbox der Browser lenkt genau diese Aufrufe um. Werte und Listen liest und schreibt `ntdll` (`keys.rs`), `advapi32` baut darauf auf. Die Antworten sind mit 102 Messungen gegen echtes Windows verglichen.
+  - Bekannte Grenzen: Ein Schlüssel-Handle von einem anderen Programm gibt keine zusätzlichen Leserechte, geprüft wird das eigene Token. `NtNotifyChangeKey` und `NtRenameKey` fehlen, `\Registry` und `\Registry\User` selbst lassen sich nicht öffnen, Rechte beim Anlegen werden abgelehnt, und in `ntdll` gibt es keine Umleitung auf `WOW6432Node`.
+- **Geteilte Objekte:** Ereignisse, Semaphoren und Mutexe können Namen haben. Was ein Programm mit Administratorrechten benennt, dürfen nur solche öffnen.
+- **Mutexe:** Endet der Besitzer, erfährt es der nächste. **Threads** lassen sich angehalten anlegen und später anhalten (`SuspendThread`). Der Kernel hält sie erst auf dem Weg zurück ins Programm an, sie behalten also nie eine seiner Sperren.
+- **Zufall** für Programme kommt vom Kernel.
+- **Eigene Programme ausprobieren:** Alles aus `os/eigene` landet unter `C:\Programme`. Der Ordner liegt nicht im Repo.
+- Offen: die Register eines angehaltenen Threads lesen und ändern (`GetThreadContext`).
+
+### Steuerelemente und Dateimanager (22.12.2026)
+
+PuTTY zeigt seinen Einstellungsdialog und verbindet sich mit einem echten Server (von Mini am 24.12.2026 geprüft, bis zum Anmelden), und der Dateimanager von 7-Zip öffnet Ordner und Archive, entpackt, kopiert, benennt um und löscht. Beide sind unverändert.
+
+- **`comctl32`:** Baum, Liste mit Spalten, Werkzeug-, Sammel- und Statusleiste, Karteireiter, Fortschritt, Drehfeld, Auswahlfeld mit Bildern, Bilderlisten, Eigenschaftsseiten. `InitCommonControlsEx` sagt nein, wenn etwas ganz fehlt.
+- **`comdlg32`:** Datei öffnen und speichern, Farbe, Schrift. **`shell32`:** bekannte Ordner, Symbole und Dateitypen, Ordner auswählen, Dateien bewegen. Den Papierkorb hat jeder Benutzer für sich (`windows/papierkorb`), im selben Aufbau wie bei Windows.
+- **Tastenbelegung:** Kernel und `user32` benutzen dieselbe Tabelle (`nt/src/keyboard.rs`), deutsch.
+- **Nach vorn kommen:** Ein Programm, das sein vorderes Fenster selbst schließt, darf bis zur nächsten Eingabe noch eines nach vorn holen. Sonst darf das nur der Benutzer.
+- Die Bindungen an `user32` und `gdi32` für diese Bibliotheken stehen im Crate `windows/gui`.
+- **Kopfzeile** (`SysHeader32`, `header.rs`): ein eigenes Fenster, allein oder über einer Liste. Titel, Breiten und Reihenfolge stehen nur dort. Umsortieren mit der Maus geht, wenn das Programm es erlaubt.
+- **Stile:** `SetWindowLong` meldet sie dem Fenster vorher und nachher (`WM_STYLECHANGING`, `WM_STYLECHANGED`).
+- **Kalender und Datumsfeld** (`calendar.rs`, `date.rs`): ein oder mehrere Tage, Kalenderwochen, fette Tage, Grenzen, eigene Datumsbilder, Uhrzeit mit Pfeilen, Felder mit eigenen Texten (`DTS_APPCANPARSE`). Ist Platz, zeigt der Kalender mehrere Monate, und über den Titel geht es zu Jahr, Jahrzehnt und Jahrhundert.
+- **IP-Adresse und Tastenkürzel** (`entries.rs`).
+- **Assistenten** (`sheet.rs`): mit und ohne Kopf, Seiten dürfen sich überspringen oder auf eine andere verweisen.
+- **Ziehen** (`drag.rs`): Baum und Liste melden, dass jemand zieht, mehrere ausgewählte Zeilen bleiben dabei ausgewählt. Unter der Maus hängt eine Karte mit Namen und Symbol, Bilder vom Programm bleiben, wie sie sind. Winkel zum Aufklappen und Sortieren sind überall derselbe glatte (`grafik::chevron`).
+- **Nachgezogen am 24.12.2026:** Symbole und Kästchen im Baum, Ziehen mit der rechten Taste, Pager (`pager.rs`), kleine Filme (`film.rs`), verschiebbare Leisten (`rebar.rs`) und Eigenschaftsseiten ohne Warten (`PSH_MODELESS`). Eigene Prüfung im Modus `bausteine`.
+- **Stichprobe am echten Windows (24.12.2026):** Baum und Pager gegen Fassung 6 gemessen. Angeglichen: Platz für Symbole und Zustandsbilder, Zeilenhöhe bei großen Symbolen, die Leertaste schaltet beim Drücken um, Stellen hinter dem Ende übergeht der Pager. `TVM_GETITEMSTATE` beachtet bei uns die Maske, wie beschrieben und in Fassung 5. Fassung 6 übergeht sie.
+- **Symbole aus Dateien:** `shell32` und `user32` teilen sich den Leser (`user32/src/extract.rs`). Rückgaben für fehlende Dateien, die Stelle -1 und Stellen hinter dem letzten Symbol sind am echten Windows gemessen.
+- Offen: die Shell als COM-Objekte.
+
+### Prozesse starten und Speicher teilen (22.12.2026)
+
+7-Zip packt, prüft und entpackt aus dem Dateimanager heraus. Er startet dafür `7zG.exe` und reicht ihm die Dateiliste über gemeinsamen Speicher.
+
+- **Neuer Prozess:** Er bekommt immer das Token dessen, der ihn startet, nie mehr. „Als Administrator“ lehnt `ShellExecute` ab, das geht nur an der Eingabezeile.
+- **Vererben:** Ein Handle geht nur mit, wenn es selbst vererbbar ist und der Start es verlangt.
+- **Unbekannte Wünsche** beim Start (Debuggen, fremder Elternprozess) lehnt der Kernel ab, statt sie zu übergehen.
+- **Strg+C** beendet alle Konsolenprogramme der Eingabezeile, auch die von einem Programm gestarteten. Wer `SetConsoleCtrlHandler` oder `signal` benutzt, wird stattdessen gefragt.
+- **Nach vorn kommen:** Wer es darf, gibt das Recht an ein gestartetes Programm weiter, es vermehrt sich dabei nicht.
+- **Gemeinsamer Speicher** ist nie ausführbar. Eine Ansicht erlaubt nie mehr als das Handle, mit dem sie entstand, auch nicht nachträglich über `VirtualProtect`.
+- **Abgebildete Dateien** liest der Kernel ganz ein und schreibt Geändertes beim Ausblenden, bei `FlushViewOfFile` und am Ende des Programms zurück. Bis dahin sehen `ReadFile` und eine zweite Abbildung derselben Datei die Änderung nicht, unter Windows schon.
+- `SEC_IMAGE` legt ein Programm zum Ansehen in den Speicher, nur lesbar und nie ausführbar.
+- Offen: Dateien mit ihrem zugehörigen Programm öffnen.
+
+### Pipes (23.12.2026)
+
+Programme können die Ein- und Ausgabe anderer Programme umleiten und sich über benannte Pipes unterhalten.
+
+- **Im Kernel** (`pipe.rs`): Pipes ohne Namen über einen eigenen Aufruf, benannte unter `\\.\pipe\` mit den Aufrufen von Windows. Je Richtung ein Puffer von höchstens 64 KiB, als Folge von Bytes oder mit Grenzen zwischen den Nachrichten.
+- **Ende:** Schließt eine Seite oder endet ihr Programm, wacht die andere auf und erfährt es. Was schon geschrieben ist, kommt noch an.
+- **Rechte:** Ohne eigene Angaben gelten die des Erstellers. An die Pipe eines Administrators kommt ein gewöhnliches Programm nicht heran, und es kann ihren Namen auch nicht mitbenutzen. Wer am anderen Ende sitzt, darf sich nicht als der Client ausgeben (`ImpersonateNamedPipeClient` lehnt ab).
+- **Vererben:** Beim Start lässt sich genau angeben, welche Handles das neue Programm bekommt (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). Jedes genannte muss vererbbar sein.
+- **`msvcrt`:** `_pipe`, dazu verbinden `_dup2` und `_close` die ersten drei Nummern mit der Ein- und Ausgabe von Windows.
+- Pipes und Dateien gehen auch im Hintergrund (`FILE_FLAG_OVERLAPPED`), gemeldet per Event, Port oder Rückruf (`ReadFileEx`/`WriteFileEx`). Dateien sind dabei sofort fertig.
+- Grenzen: Auf das Pipe- oder Datei-Handle selbst kann man nicht warten, Ordner melden sich an keinem Port, und eine Nachricht hat höchstens 65532 Bytes.
+
+### RichEdit (23.12.2026)
+
+Textfelder mit Schriften, Farben und Absätzen (`riched20`, auch unter den Namen `riched32` und `msftedit`), Klassen `RichEdit20W`, `RichEdit20A`, `RICHEDIT50W` und `RICHEDIT`.
+
+- **Kann:** Schrift, Größe, Farbe, Markierung, hoch und tief, Ausrichtung, Einzüge, Tabulatoren, Zeilenabstand, Aufzählungen und Nummern, Zoom, Verweise erkennen, geschützten Text, Suchen, Rückgängig in vielen Schritten.
+- **RTF** lesen und schreiben, auch über die Zwischenablage. Der Leser ruft sich nie selbst auf, verschachtelt höchstens 500 Ebenen und begrenzt jede Zahl. Unbekanntes überspringt er. Geprüft mit abgeschnittenen und zufällig zerstörten Dateien.
+- **Meldungen** an das Programm gehen hinaus, ohne dass Daten gesperrt sind. Das Programm darf das Feld dabei auch zerstören.
+- Kennwortfelder geben nichts an die Zwischenablage.
+- **Bilder** stehen wie ein Zeichen im Text (`picture.rs`): PNG, JPEG, Bitmaps und Metadateien (WMF und EMF, auch gezeichnete, `metafile.rs`). Beim Speichern gehen die Daten unverändert zurück. Was sich nicht lesen lässt, behält seinen Platz und seine Daten. Aus der Zwischenablage lassen sich Bitmaps einfügen. Ein Klick wählt ein Bild aus, an den Ziehpunkten ändert sich die Größe.
+- **Tabellen:** Jede Zeile ist ein Absatz, jede Zelle bricht für sich um. Ränder, Flächen, Ausrichtung und verbundene Zellen kommen aus RTF oder von `EM_INSERTTABLE`. Tab wechselt die Zelle und legt am Ende eine Zeile an, Löschen lässt Zellen stehen. In einer Zelle gibt es nur Zeilen, keine Absätze mit eigener Ausrichtung. Tabellen in Tabellen werden Text mit Tabulatoren.
+- **Seiten drucken** (`print.rs`): `EM_FORMATRANGE` und `EM_DISPLAYBAND` zeichnen in jede Zeichenfläche und teilen nie eine Tabellenzeile. Echte Drucker kommen mit 6.10.
+- **Textmodell als COM-Objekt** (`tom.rs`): `ITextDocument`, Bereiche, Auswahl, Schrift und Absatz. **Eingebettete Objekte** (`IRichEditOle`, `ole.rs`) und das **Feld ohne Fenster** (`ITextServices`, `services.rs`) für Programme, die ihre Oberfläche selbst zeichnen.
+- **Ziehen und Ablegen** (`drag.rs`, `ole32/src/drag.rs`): Auswahl mit der Maus verschieben, mit Strg kopieren, auch in andere Felder desselben Programms. Verschieben ist ein einziger Schritt beim Rückgängigmachen. Zwischen verschiedenen Programmen geht es bisher nur mit Dateien, siehe Abschnitt 11.
+- **Eigene Wortregeln** des Programms (`EM_SETWORDBREAKPROC`, `words.rs`).
+- **Verglichen mit echtem Windows**, nur von außen: gleiche Nachrichten an beide Felder, dann Text, Auswahl, Aussehen und Rückgaben gegenübergestellt.
+- **Bewusst anders:** Der Rand neben dem Text ist 3 bis 4 Punkte breit statt höchstens 1, wegen der runden Ecken. Umschalt+Tab geht in Tabellen zurück. Groß- und Kleinschreibung ändern lässt sich rückgängig machen.
+- Offen: Objekte aus RTF (`\object`) bleiben ein Bild, bis es mit 6.6 Programme gibt, die sie öffnen. Senkrechter Text und Direct2D werden abgelehnt.
+- **Text von rechts nach links** (Hebräisch, Arabisch) fehlt im ganzen System, nicht nur hier. Dafür braucht es eine Schrift mit diesen Zeichen, die Reihenfolge nach Unicode und verbundene Buchstaben in `gdi32`. RichEdit merkt sich die Richtung eines Absatzes schon und speichert sie.
+
+### Notepad++ (22.12.2026)
+
+Notepad++ läuft unverändert, samt Erweiterungen: schreiben, suchen, speichern, öffnen, mehrere Reiter (mit der Maus umsortieren), Einstellungen.
+
+- **Dateidialog als COM-Objekt** (`IFileOpenDialog`, `IFileSaveDialog`, `IShellItem`): derselbe Dialog wie bisher, mit Ereignissen und eigenen Kästchen, Knöpfen, Feldern und Texten. Auswahlfelder, Menüs und mehrere Dateien auf einmal fehlen. Andere COM-Klassen gibt es noch nicht.
+- **Hooks** sehen nur Nachrichten des eigenen Programms. Tasten anderer Programme mitzulesen geht nicht.
+- **Versteckte Fenster** bekommen erst beim Zeigen ein Bild. Dadurch darf ein Programm 512 Fenster haben, die Speichergrenze für sichtbare bleibt gleich.
+- **Programme laden:** Der Kernel liest sie stückweise direkt in den Adressraum, die Größe ist nicht mehr auf 8 MiB begrenzt.
+- **Neu:** `shlwapi`, Hinweisfenster, Schieberegler, PNG-Symbole mit eigenem Leser, `WM_PRINT`, INI-Dateien, Threadpool, dazu die älteren `RegisterWaitForSingleObject`, `QueueUserWorkItem` und Timer-Warteschlangen (`kernel32/src/oldpool.rs`). `RegNotifyChangeKeyValue` meldet Änderungen an der Registry, sobald der neue Wert zu lesen ist (`advapi32/src/notice.rs`). `sysmisc` steht für kleine Bibliotheken wie `version`, `uxtheme` und `wintrust`. Eine Unterschrift gilt dort nie als geprüft.
+- **Fehlende Zeichen** der Schrift ersetzt `grafik` durch ähnliche oder zeichnet sie selbst (Pfeile, Dreiecke).
+- **Geprüft:** Makros, Shortcut Mapper, Style Configurator. Eine Schriftart, die es hier nicht gibt, bleibt dort leer.
+- **Dialoge**, die ein Programm selbst verschiebt, rückt `SetWindowPos` ganz ins Bild, wenn sie hineinpassen.
+- **`SysLink`** (Text mit Verweisen) meldet Klicks nur an das Programm und öffnet selbst nichts.
+- **Große Dateien:** Eingeblendete Dateien (`MapViewOfFile`) belegen beim Öffnen keinen Speicher. Der Kernel holt sie beim ersten Zugriff in Stücken von 64 KiB und nimmt lange unbenutzte Stücke wieder weg, wenn weniger als ein Viertel des Speichers frei ist. Geändertes schreibt er vorher zurück. So darf eine Datei größer sein als der Speicher, höchstens 4 GiB wegen FAT32. Ist ein Stück nicht lesbar, bekommt das Programm `STATUS_IN_PAGE_ERROR`, die anderen bleiben lesbar. Eine eingeblendete Datei lässt sich wie bei Windows nicht kürzen. Eine eigene Kopie (`FILE_MAP_COPY`) braucht weiter sofort den ganzen Speicher. Braucht ein anderes Programm Speicher, gibt nur der eigene Prozess Stücke her. Fehlende Stücke holt der Kernel nie, während er selbst eine Sperre hält, sonst könnte er auf sich selbst warten.
+- **Durchscheinende Fenster:** `SetLayeredWindowAttributes` kennt Deckkraft und eine durchsichtige Farbe, auch der Rahmen und der Schatten werden blasser. Durch durchsichtige Stellen und kaum sichtbare Fenster (Deckkraft unter 32 von 255) klickt man hindurch. So kann kein unsichtbares Fenster Klicks abfangen, die einem anderen gelten. Was hinter einem Fenster zu sehen ist, erfährt das Programm nie. Mit `UpdateLayeredWindow` legt das Programm fertige Bilder mit Deckkraft je Punkt vor, etwa für runde Fenster und weiche Schatten (`user32/src/layered.rs`). Das geht nur ohne Titelleiste, denn unser Rahmen bleibt immer zu sehen. Offen: durchscheinende Kindfenster.
+- **Zwischenablage:** Neben Text gehen auch Bilder, Dateilisten und Formate mit Namen (HTML, RTF) zwischen Programmen, zusammen bis 40 MiB. `user32` packt sie zu einem Paket, der Kernel bewahrt es nur auf. Beim Auspacken wird nichts geglaubt, was darin steht. Nachgeliefertes (`WM_RENDERFORMAT`) fragt der Besitzer schon beim Schließen ab, weil andere Programme ihn nicht erreichen. Offen: Metadateien und die Zwischenablage als COM-Objekt.
+- **Verlauf der Zwischenablage (`clipboard.rs`, `desktop/popup.rs`):** Windows+V öffnet eine Liste mit Texten, Bildern und Dateien, Eingabetaste oder Klick fügt ein, Entf löscht. Was nach Kennwort, Schlüssel oder Token aussieht (`konten/geheim.rs`), steht verdeckt da und lässt sich einzeln zeigen, E-Mail-Adressen bleiben lesbar.
+  - **Grenzen:** höchstens 25 Einträge und 16 MiB, nur im Arbeitsspeicher. Nach 5 Minuten ist ein Eintrag weg, einstellbar sind 1 Minute, 5 Minuten, 1 Stunde oder bis zum Abmelden. Danach wird der Speicher überschrieben. Beim Benutzerwechsel ist alles leer.
+  - **Schutz:** Programme sehen den Verlauf nicht und erfahren nicht, dass die Liste offen ist. Was ein Kennwortspeicher wie bei Windows markiert (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`), kommt gar nicht hinein. Kam beim Wählen ein anderes Programm nach vorn, wird nicht eingefügt.
+  - **Einstellungen:** unter „Datenschutz & Sicherheit“, auch über `ms-settings:clipboard`. Der Kernel bekommt sie mit `NyuSetOption`.
+- **Große Fragefenster** (`TaskDialogIndirect`, `comctl32/src/task.rs`): Überschrift, breite Knöpfe mit Erklärung, Auswahl, Kästchen, Fortschritt, Einzelheiten zum Aufklappen, Verweise und mehrere Seiten. Dazu das Schildchen für Administratorrechte (auch an gewöhnlichen Knöpfen, `BCM_SETSHIELD`) und die Farbe des Fortschritts bei Fehler und Pause. Das Schildchen ist nur ein Bild, Rechte vergibt es nicht.
+- Offen: Drucken.
+
+### ISO und USB (22.12.2026)
+
+`python run.py --iso` baut `build/nyuos.iso` für echte PCs, zum Beispiel mit Ventoy. Direkt auf einen Stick geschrieben startet sie auch.
+
+- **Laufwerk C: im Arbeitsspeicher:** Das Startprogramm lädt es, solange die Firmware noch hilft. Danach käme der Kernel nicht mehr an die ISO, denn Ventoy spielt sie nur der Firmware vor. Änderungen sind nach dem Ausschalten weg. Datenträger des PCs fasst NyuOS nicht an, es hat keinen Treiber dafür.
+- **USB:** Controller nach xHCI (PCs ab etwa 2012), Verteiler, Tastaturen, Mäuse. Umstecken geht jederzeit. Beschreibungen der Geräte gelten als nicht vertrauenswürdig.
+- **Voraussetzungen:** 64-Bit-UEFI, Secure Boot aus, mindestens 512 MiB frei.
+- **Sehr feine Bildschirme** laufen in ihrer eigenen Auflösung, die Skalierung macht alles lesbar.
+- **Auflösung:** Das Startprogramm nimmt die, die der Bildschirm als seine eigene nennt (EDID), sonst die größte bis 1920x1200.
+- **Geprüft in QEMU:** verschiedene Controller, mit und ohne Interrupts, Verteiler hintereinander, 24 GiB Speicher, Umstecken.
+- **Erster Start auf einem echten PC (22.12.2026):** Fenster, Maus, Tastatur und PuTTY liefen. Behoben sind seitdem falsche Auflösung, UTC statt Ortszeit, abgeschnittene Kästchen, ein Absturz von PuTTY ohne `winspool.drv` und fehlende Befehle der Eingabezeile.
+- Offen: USB-Sticks und Festplatten lesen, damit Änderungen bleiben, ältere USB-Controller, Leuchten der Tastatur, Bluetooth.
+
+### Mac mini 2014 als Testrechner (Wunsch vom 26.12.2026)
+
+Ein Mac mini von Ende 2014 steht bereit. Er ergänzt den Referenz-PC bei Start, USB, Datenträgern und Installation, ersetzt ihn aber nicht. Alles hier ist nachgelesen, auf dem Gerät lief NyuOS noch nicht.
+
+- **Heute:** Die ISO sollte vom Stick starten, mit Tastatur und Maus über USB. Die Laufwerke des Mac bleiben unberührt, Netz gibt es keines.
+- **Fest installieren:** nach 8.2 und 8.3, vorher die Daten vom Mac sichern.
+
+**Netzwerkkarte Broadcom BCM57766 (`14e4:1686`), Schritt 8.4:**
+
+- Eigener kleiner Treiber neben `intel.rs`, mit [`tg3` aus Linux](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/broadcom/tg3.c) als Vorlage. Übernommener Code bleibt unter dessen Lizenz.
+- Firmware vom Hersteller braucht die Karte dort nur zum Stromsparen (EEE). Ohne sie läuft sie auch, dann eben ohne EEE.
+- QEMU bildet die Karte nicht nach. Geprüft wird deshalb auf dem Mac mini, verwandte Karten gelten bis zu einem eigenen Test als ungeprüft.
+- **Fertig, wenn** der Mac mini per DHCP ins Netz kommt, eine große Datei fehlerfrei lädt und Kabel ziehen und wieder stecken übersteht.
+
+**WLAN Broadcom BCM4360 (`14e4:43a0`), Schritt 8.6:**
+
+- **Vorher schon:** ein USB-WLAN-Stick mit einem Chip, den 6.12b ohnehin unterstützt. Das ist der sichere Weg.
+- **Nicht der Treiber `wl` von Broadcom:** Er ist geschlossen, wird nicht mehr gepflegt und hat [zwei bekannte Lücken, über die sich fremder Code per WLAN ausführen lassen könnte](https://code.ornl.gov/nix/nixpkgs/-/commit/bbb9770a558cd16e14c6daa9b616d3a945da1f94).
+- **Offener Treiber:** `b43` in Linux [kann den Chip nicht](https://wireless.docs.kernel.org/en/latest/en/users/drivers/b43.html). Daran wird aber gearbeitet: [Ein Versuch auf genau diesem Chip](https://github.com/gonsolo/bcm4360-acphy) kam im Oktober 2026 auf etwa 20 bis 30 Mbit/s, für OpenWrt liegt [ein weiterer](https://github.com/openwrt/openwrt/pull/25788) zur Prüfung.
+- **Vor dem Bau klären:** Beide sind aus dem zerlegten `wl` entstanden. NyuOS übernimmt nur Code mit sauberer Herkunft. Offen ist auch, ob wir die nötige Firmware mitliefern dürfen.
+- **Zuerst ein Versuch:** neu nachsehen, wie weit die offenen Treiber sind, dann Netze suchen und sich mit WPA2 verbinden. Klappt das nicht sauber, bleibt es beim USB-Stick.
+- **Fertig, wenn** WPA2 und WPA3 mit 2,4 und 5 GHz eine Stunde Dauerlast ohne Abbruch halten. AirDrop ist damit nicht versprochen.
+
+### Flüssiges Zeichnen (23.12.2026)
+
+Beim schnellen Ziehen hing das Fenster in der VM hinterher. Gemessen hatte das drei Ursachen, die größte zuerst:
+
+- **QEMU ohne Hilfe der CPU:** `run.py` und `probe.py` ließen die CPU nachbilden. Jetzt rechnet die echte (WHPX, KVM oder HVF), sonst wie bisher. Die Tests bleiben bei der Nachbildung, weil sie bestimmte CPUs brauchen.
+- **Schatten:** Er kostete etwa drei Viertel der Rechenzeit, jeder Punkt wurde einzeln ausgerechnet, auch verdeckte. Jetzt steht der Verlauf einmal je Fenster fest, und Verdecktes zeichnet niemand mehr. Dafür zerlegt `split` in `desktop/paint.rs` große Flächen nach den Fenstern davor. Auf den Bildschirm kommt weiter nur das fertige Bild.
+- **Pause nach jedem Bild:** Die 8 ms zählen jetzt ab dem Anfang des Bilds statt ab dem Ende.
+
+Das Aussehen ist Punkt für Punkt gleich, der Selbsttest vergleicht es mit der einfachen Rechnung.
+
+Median aus drei Läufen in Millisekunden, vier Fenster offen:
+
+| | 1280x800 vorher | nachher | 1920x1080 vorher | nachher |
+|---|---|---|---|---|
+| Bild zu Bild beim Ziehen | 26,9 | 8,1 | 30,6 | 8,1 |
+| Maus bis Bildspeicher | 41,4 | 4,8 | 47,4 | 4,7 |
+| Rechnen je Bild | 18,2 | 1,0 | 22,1 | 1,1 |
+| Klick bis das Menü steht | 67,0 | 10,2 | 82,5 | 10,5 |
+| Klick bis das Startmenü steht | 50,6 | 4,2 | 47,5 | 4,0 |
+
+Ohne Hilfe der CPU sind es nachher rund 10 ms je Bild und 31 bis 44 ms für die Menüs.
+
+Eine andere Grafikkarte der VM (`virtio-gpu`) hilft dabei nicht: Das Kopieren auf den Bildschirm dauert 0,1 ms, und im Fenster von QEMU kommen mit beiden Karten 60 Bilder je Sekunde an. Der Treiber lohnt sich dafür erst mit Vulkan, bringt aber wechselnde Auflösungen (siehe „Grafikkarte der VM“).
+
+`python messen.py` misst das jederzeit nach und endet bei Rückschritten mit 1.
+
+### Grafikkarte der VM (24.12.2026, erster Teil von 10.1)
+
+Eigener Treiber für virtio-gpu in `kernel/src/virtio/gpu.rs`, nach der Virtual I/O Device Specification. Ohne so eine Karte bleibt alles beim Bildspeicher der Firmware.
+
+- **Bild:** Es liegt im eigenen Arbeitsspeicher, die Karte holt sich nur die geänderten Teile. Höchstens acht Aufträge sind unterwegs. Kommt sie nicht nach, wird zusammengefasst, statt dass Bilder Schlange stehen. Ihren Antworten glaubt der Treiber nichts ungeprüft, und ein Bild wird erst freigegeben, wenn die Karte bestätigt, dass sie es nicht mehr liest.
+- **Auflösung im Betrieb:** Von sich aus richtet sie sich nach dem Bildschirm, in der VM also nach dem Fenster. Wer eine wählt, behält sie nach dem Anmelden. Fenster, Taskleiste, Sperrbild und Hintergrund passen sich an. Reicht der Speicher nicht, bleibt alles, wie es war.
+- **Für Programme:** `EnumDisplaySettings`, `ChangeDisplaySettings` und `EnumDisplayDevices`, am echten Windows verglichen. Stellt ein Spiel die Auflösung nur für sich um, gilt nach seinem Ende wieder die alte, auch wenn es abstürzt. Umstellen darf nur das Programm im Vordergrund.
+- **Ohne Bildspeicher der Firmware** (`virtio-gpu-pci`) startet NyuOS damit auch. Stürzt der Kernel ab, geht der Bildschirm an die Firmware zurück, damit die Meldung zu sehen ist. Gibt es keinen Bildspeicher, steht sie nur auf der seriellen Schnittstelle.
+- **Mehrere Bildschirme** (bis zu vier): Der erste ist der Hauptbildschirm, weitere liegen rechts daneben. Die Leiste steht auf jedem und zeigt überall dieselben Programme. Startmenü und Kalender öffnen sich dort, wo die Maus ist, und eine Leiste, die sich ausblendet, kommt nur dort wieder. Gesperrt zeigt jeder das Sperrbild mit Uhr und Ring, das Anmelden steht auf dem mit der Maus und zieht mit ihr um. Meldungen und die Frage nach Administratorrechten kommen auf den ersten. Man zieht Fenster hinüber oder schickt sie mit Windows+Umschalt+Pfeil. Vergrößern, Hälften, Menüs und Auswahllisten bleiben auf dem Bildschirm, auf dem das Fenster liegt. Jeder zeigt den Hintergrund in seiner eigenen Größe. Zieht man einen ab, kommen seine Fenster auf den ersten zurück. `EnumDisplayMonitors`, `MonitorFromWindow` und die anderen Abfragen sind an einem echten Windows mit zwei Bildschirmen verglichen.
+- **Ausprobieren:** `python probe.py --karte`, der Schritt `^1920x1080` ändert die Größe des Bildschirms, `^^1600x900` steckt einen zweiten an.
+- **Seite „Bildschirm“ (gebaut am 26.12.2026):** Auflösung wählen, Bildschirme durch Ziehen frei anordnen (auch versetzt und aneinander, gerechnet in `grafik/src/arrange.rs`; sie rücken nur so weit heran, dass keine Lücke bleibt), in der VM ans Fenster anpassen. Ab Werk Full HD. Ohne Antwort springt die Auflösung nach 15 Sekunden zurück. Ohne eigenen Grafiktreiber steht dort, dass sich nichts ändern lässt.
+- **Noch offen:** eigene Darstellungsgröße je Bildschirm, Umstellen weiterer Bildschirme durch Programme, neue Fenster auf dem Bildschirm öffnen, von dem aus man das Programm gestartet hat, Mauszeiger auf der Karte, Zusammensetzen auf der GPU, Vulkan, echte Karten.
+
+### Eingabezeile und Mauszeiger (22.12.2026)
+
+- **Ordner und Dateien:** `cd`, `dir`, `type`, `copy`, `move`, `ren`, `del`, `mkdir`, `rmdir`, `echo` mit `>` und `>>`, dazu die Namen von Linux (`ls`, `cat`, `clear` und andere). Alles läuft mit den Rechten des Benutzers, `admin BEFEHL` mit denen eines Administrators.
+- **Mauszeiger:** 14 eigene Formen, aus Strichen und Flächen gerechnet (`grafik::pointer`), ohne Bilddateien. Beim Warten dreht sich das Zeichen von NyuOS, mit derselben Runde wie das Ladesymbol. Bunt sind auch das Verbots- und das Fragezeichen. Ansehen: siehe `sample` dort.
+- **Drucker:** `winspool.drv` meldet ehrlich, dass es keine gibt.
+- **Eingabe:** Die Pfeile hoch und runter holen die letzten 100 Eingaben zurück, Tab ergänzt Namen, Strg+V fügt ein. Eingefügt wird nur die erste Zeile, ohne sie auszuführen und ohne unsichtbare Zeichen. Sonst könnte ein Programm über die Zwischenablage Befehle unterschieben.
+- Seit dem 24.12.2026 führt `cmd.exe` die Befehle aus, siehe unten.
+
+### Eigene `cmd.exe` (24.12.2026, Schritt 6.4)
+
+- **Programm:** `windows/cmd`, liegt in `C:\Windows\System32`. Führt Befehle (`/c`, `/k`, `/s`, `/q`, `/u`, `/v`) und Skripte (`.bat`, `.cmd`) aus: Klammern, `&`, `&&`, `||`, `|`, Umleitungen, `if`, `for` in allen Formen, `goto`, `call`, `setlocal`, `set /a`, `set /p`, `%~dp0`, `%NAME:a=b%`, `!NAME!` und die Dateibefehle.
+- **Wie Windows:** Rund 30 Skripte liefen abwechselnd mit dem echten `cmd` und mit unserem, auch die Endzahlen stimmen überein. 18 davon prüft der Test `windows` in der VM gegen die Ausgabe von Windows (`windows/pruefung/src/befehle`). Die Meldungen sind eigene Texte.
+- **Drumherum:** `CreateProcess` startet Skripte über `cmd.exe`, `system` und `_popen` der C-Bibliothek gehen. `find` ist jetzt ein Windows-Programm und kann auch Dateien und `/n`.
+- **Kleine Programme:** `windows/werkzeuge` ist ein einziges Programm, das unter 14 Namen auf dem Datenträger liegt: attrib, find, findstr, hostname, more, reg, shutdown, sort, taskkill, tasklist, timeout, where, whoami, xcopy. Rund 110 Aufrufe liefen zum Vergleich mit den echten, auch die Eigenheiten von `findstr` stimmen.
+- **Konsole wird vererbt:** Wer ein Programm startet und die drei Handles selbst nennt, gibt damit auch die Konsole weiter, wie bei Windows. Vorher blieb die Ausgabe solcher Programme leer.
+- **Rechte:** `cmd` läuft mit den Rechten dessen, der es startet, und bekommt nichts dazu. Mit der Variablen `NoDefaultCurrentDirectoryInExePath` sucht es Programme nicht im aktuellen Ordner, wie bei Windows.
+- Offen: `color`, `assoc`, `ftype` und `mklink` lehnen ab. `timeout` lässt sich nur mit Strg+C abbrechen, `more` blättert nur bei Dateien, `sort` reiht Umlaute hinter z ein, `whoami` kennt keine Schalter, `reg` weder Ausführen noch Einlesen von Dateien. Es gibt nur eine Konsole für alle Programme, `start` öffnet keine zweite.
+
+### Eingabezeile außerhalb des Kernels (24.12.2026, Schritt 6.4)
+
+- **Im Kernel** bleibt, was bei Windows die Konsole selbst macht: Tasten annehmen, die Zeile bearbeiten, Verlauf, Anzeige und Strg+C (`input.rs`). Alle Befehle führt `cmd.exe /nyu` aus, ein gewöhnliches Programm mit den Rechten des Benutzers. Es startet erst, wenn jemand die Konsole öffnet, und nach `exit` oder einem Absturz neu.
+- **Eigene Befehle** gibt es nur an der Konsole, nicht in Skripten: hilfe, programme, aufgaben, beenden, rechte, speicher, zeit, sperren, abmelden, neustart, ausschalten, admin und die Namen von Linux. Ein Programm mit demselben Namen geht vor.
+- **Tab** blättert wie bei Windows durch passende Namen, mit der Umschalttaste rückwärts. Dafür kann `ReadConsoleW` jetzt `CONSOLE_READCONSOLE_CONTROL`.
+- **Strg+C** bricht den Befehl ab, in Skripten kommt vorher die Rückfrage. Reihenfolge und Rückgabewerte der eigenen Behandlung (`SetConsoleCtrlHandler`, `GenerateConsoleCtrlEvent`, `signal`) stimmen mit dem echten Windows überein, dieselbe Prüfung lief dort und hier.
+- **Nachgebessert (24.12.2026):** Endete ein Programm durch Strg+C sehr schnell, lief der Rest der Zeile manchmal noch (`programm & del …`). Jetzt erfährt `cmd` es immer vorher. Der Test drückt dafür 20-mal hintereinander.
+- **`admin BEFEHL`** startet `cmd.exe` mit mehr Rechten. Die Karte zeigt den ganzen Befehl und fragt jeden, auch Administratoren. Ein Knopfdruck reicht nur, wenn der Befehl wirklich an der Konsole getippt wurde. Schickt ihn ein anderes Programm, steht das auf der Karte, und man muss „Ja“ eintippen.
+- **Grenzen:** Solange ein Programm mit mehr Rechten läuft, liest nur dieses, was getippt wird. Es sucht Programme nicht im aktuellen Ordner. Wer nicht mehr angemeldet ist, schreibt dem Nächsten nichts in die Konsole. Der Verlauf ist je Programm getrennt, Antworten an eines tauchen nicht in der Eingabezeile auf.
+- **Nach vorn:** Ist die Konsole vorn, gilt die Eingabezeile als vorn. Jedes Fenster, das man dort startet, erscheint vor ihr. Für Programme dazwischen gilt das nicht.
+- **Geprüft:** Der Test „Konsole“ tippt wie ein Mensch: Verlauf, Ergänzen, Strg+C bei Programmen, Leitungen und Skripten, Rückfragen, `admin` und `exit`.
+- Offen: Endet nur der Hauptthread eines Programms, das Strg+C selbst behandelt, bleibt es am Leben. Ein Programm erbt nicht, dass Strg+C übergangen werden soll. Pfeile links und rechts bewegen die Schreibmarke in der Zeile noch nicht.
+
+### 32-Bit-Programme, Teil 1: der Kernel (24.12.2026, Schritt 6.5)
+
+- **Laden:** Der Kernel nimmt auch PE-Dateien mit 32 Bit an. Alles darin liegt unter 2 GiB, oder unter 4 GiB, wenn das Programm das verträgt (`LARGEADDRESSAWARE`). Programm, Stapel und Blöcke kommen von oben, damit in der Mitte viel Platz am Stück bleibt.
+- **Modus:** Segmente mit denselben Nummern wie bei Windows (0x23, 0x33, 0x2b, 0x53), `fs` zeigt auf einen eigenen TEB für 32 Bit, dazu kommen PEB und Prozessparameter im alten Aufbau.
+- **Aufrufe:** Einen zweiten Satz für 32 Bit gibt es im Kernel nicht. Die 32-Bit-`ntdll` wechselt kurz in den 64-Bit-Modus und ruft dieselben Funktionen auf. So kommt für Angreifer nichts dazu.
+- **Ausnahmen** kommen mit CONTEXT und EXCEPTION_RECORD im 32-Bit-Aufbau an, auch die alten Gleitkommaregister.
+- **Einstieg abgesichert:** `syscall` aus dem 32-Bit-Modus springt auf CPUs von AMD an eine eigene Adresse. Stünde dort 0 wie vorher, liefe der Kernel mit dem Stapel des Programms weiter. Jetzt zählt es als ungültiger Befehl. Gegenprobe: Mit 0 stürzt der Kernel im Test ab.
+- **Geprüft** mit „Test 32 Bit“ auf nachgebildeten CPUs von AMD und Intel und auf der echten: Angriffe auf den Kernel, Segmente, Stapel, Speichergrenzen, mehrere Programme zugleich, kaputte Dateien.
+- Programme mit zugleich beschreibbarem und ausführbarem Code (manche gepackte) starten jetzt auch mit 32 Bit, jede Seite ist dabei immer nur eins von beidem.
+
+### 32-Bit-Programme, Teil 2: die Bibliotheken (24.12.2026, Schritt 6.5)
+
+- **Eine Quelle für beide Breiten:** Alle Windows-Bibliotheken entstehen aus demselben Code. Innen rechnet er weiter mit 64 Bit, das Makro `bridge` (`os/windows/bridge`) rechnet an der Grenze zum Programm um: Zahlen, Zeiger, Rückrufe und die Aufrufregeln `stdcall`, `cdecl` und `thiscall`. Die Namen der C++-Funktionen übersetzt `os/windows/exports.rs`.
+- **Platz im System:** 32-Bit-Bibliotheken liegen in `C:\Windows\SysWOW64`. 32-Bit-Programme kommen dort auch unter dem Namen `System32` an, ihre Registry steht unter `WOW6432Node`.
+- **Ausnahmen:** `__try` und C++-Ausnahmen laufen in 32 Bit über die Kette in `fs:[0]`, mit geprüften Behandlern (SafeSEH).
+- **Geprüft:** Alle Prüfungen für Windows-Programme laufen auch als 32 Bit (Tests mit `-32`). C- und C++-Laufzeit stimmen Zeile für Zeile mit dem echten Windows überein, rund 4.700 Ergebnisse.
+- **Bewusst anders:** Bei `throw;` aus einem `catch` räumt Windows die Objekte des Blocks vor dem äußeren `__except`-Filter auf, NyuOS danach. `printf` beachtet die Rundungsrichtung nicht. Sinus und Kosinus sehr großer Winkel sind genauer. `fegetround` verwechselt auf und ab nicht wie das Original von 2013.
+- Offen: `C:\Programme` ist für beide Breiten derselbe Ordner. Einige sehr selten genutzte Namen der C- und C++-Laufzeit fehlen in beiden Breiten.
+- Zwei Tests waren voll und sind aufgeteilt: `fremde` in `fremde` und `miteinander`, die Schutzregeln in zwei Durchgänge.
+
+### COM und Entladen von Bibliotheken (24.12.2026, Schritt 6.6, Teil 1)
+
+- **Klassen aus der Registry:** `ole32` lädt Bibliotheken, die sich dort eingetragen haben, beachtet das Threadmodell und Ersatzklassen (`TreatAs`) und kennt Klassen, die ein Programm selbst anmeldet.
+- **Objekte zwischen Threads** gehen als Paket weiter (`CoMarshalInterface`, `IGlobalInterfaceTable`). Darin stehen nur Nummern, keine Zeiger. Dazu kommen Datenströme im Speicher (`CreateStreamOnHGlobal`).
+- **`HKEY_CLASSES_ROOT`** zeigt die Einträge des Benutzers und die für alle zusammen. Programme mit Administratorrechten sehen nur die für alle. Sonst könnte ein gewöhnliches Programm ihnen eine Bibliothek unterschieben.
+- **`regsvr32` und `rundll32`** gibt es als eigene Programme.
+- **Entladen:** `FreeLibrary` nimmt Bibliotheken jetzt wirklich aus dem Speicher, vorher blieben alle bis zum Ende. Gezählt wird, wer sie geladen hat und welche anderen sie brauchen. Die eigenen Systembibliotheken bleiben immer. Zwei Dateien mit gleichem Namen in verschiedenen Ordnern sind zwei Bibliotheken, wenn das Programm den vollen Pfad nennt. Die Grenze von 64 Bibliotheken je Programm ist weg, jetzt sind es 1024.
+- **Geprüft:** Dieselben Prüfungen liefen unter echtem Windows, COM mit 162 Zeilen und das Entladen, auch 300-mal hintereinander. Alle Zeilen sind gleich.
+- Offen: Stellvertreter. Passt eine Klasse nicht zum Thread, kommt `E_NOINTERFACE`. Klassen in eigenen Programmen (`LocalServer32`) lehnt NyuOS ab. Es fehlen auch OLE-Verbunddateien (`StgOpenStorage`, nötig für MSI) sowie Typbibliotheken und `SAFEARRAY`.
+
+### Dienste (24.12.2026, Schritt 6.6, Teil 2)
+
+- **`services.exe`** verwaltet Dienste: anlegen, ändern, starten, anhalten, pausieren, löschen, Abhängigkeiten, verzögerter Autostart und Neustart nach einem Absturz. Es ist ein gewöhnliches Programm mit Systemrechten. Stürzt es ab, startet der Kernel es neu. Beim Ausschalten sagt es allen Diensten Bescheid und wartet höchstens 20 Sekunden.
+- **Aufrufe:** `advapi32` kennt die Dienstaufrufe von Windows, dazu gibt es `sc` und `net start` / `net stop`. Eingerichtet wird unter `HKLM\SYSTEM\CurrentControlSet\Services` wie bei Windows.
+- **Rechte:** Anlegen, ändern, starten und anhalten dürfen nur Administratoren, ansehen darf jeder. Dienste laufen als `LocalSystem`, `LocalService` oder `NetworkService`, abseits vom Schreibtisch und auch ohne Anmeldung. Als Verwaltung ausgeben kann sich kein anderes Programm: Pipe-Namen unter `nyu\` vergibt der Kernel nur an das System. Wie viele Verbindungen ein Programm offen haben darf, ist begrenzt.
+- **Geprüft** mit dem Test `dienste`: verwalten, Abstürze, Unsinn von einem gewöhnlichen Benutzer, Neustart der Verwaltung, Ausschalten. Die Abfragen (95 Zeilen) und die Ausgaben von `sc` (36 Aufrufe) sind gleich wie unter echtem Windows. Verglichen ist dort nur, was liest. Starten, Anhalten und Fehlernummern beim Verwalten folgen der Doku.
+- Offen: Treiber, Konten mit Kennwort, Auslöser, `NotifyServiceStatusChange` und eigene Rechte je Dienst lehnt NyuOS ab. Die Fehleraktion „PC neu starten“ wird gespeichert, aber nicht ausgeführt.
+
+### Kernel in einem Stück übersetzt (24.12.2026)
+
+Der Test `fein` riss seine 60 Sekunden. Am Zeichnen war nichts geändert: Rust übersetzte den Kernel in 16 Teilen, und durch eine neue Datei verteilte sich der Code anders. Die Schleifen beim Zeichnen wurden dadurch in der VM ohne Hardwarehilfe dreimal so langsam (36 statt 12 Sekunden für die Fensterprüfung). Kernel und `grafik` werden jetzt je in einem Stück übersetzt (17 Sekunden), damit neue Dateien das nicht mehr auslösen. Die Zeitgrenze ist unverändert.
+
+### C-Bibliothek und C++ (22.12.2026)
+
+- `ucrtbase`, `api-ms-win-crt-*` und `vcruntime140` lädt `ntdll` als `msvcrt.dll`. Eine einzige C-Bibliothek kennt alle
+  Namen, dadurch teilen sich Programm und DLLs Speicher, Dateien und Fehlernummern, egal wie alt sie sind.
+- C++-Ausnahmen im Format von Microsoft (Tabellen der Fassung 3, `__CxxFrameHandler3`). Der `catch`-Block läuft, solange
+  der Stapel des Werfers noch steht, erst danach wird zurückgesprungen. Fassung 4 (`__CxxFrameHandler4`), die neues
+  Visual Studio benutzt, liest `cpp4.rs`. `new` ohne Speicher
+  wirft `std::bad_alloc`, ein misslungener `dynamic_cast` auf eine Referenz `std::bad_cast`.
+- Mathematik rechnet im 80-Bit-Rechenwerk der CPU. Geprüft gegen Apples Bibliothek: höchstens eine Einheit in der letzten
+  Stelle, `sin`/`cos`/`tan` auch bei riesigen Zahlen. `sinh`, `erf` und `tgamma` sind etwas ungenauer.
+- Offen: Die Sprache ist immer "C". `system` und `_popen` benutzen `cmd.exe`.
+- **Visual-C++-Pakete („Redistributable“):** Ihre Bibliotheken gehören fest zu NyuOS, niemand muss sie installieren. Das
+  Installationsprogramm selbst braucht 32-Bit-Programme und MSI (Etappe 6). Es soll dann erkennen, dass sie schon da sind.
+  - C-Teil: `msvcr80` bis `msvcr120` (2005 bis 2013) lädt `ntdll` ebenfalls als `msvcrt.dll`. Die alten Namen verhalten
+    sich wie damals (17 Ziffern, dreistellige Exponenten, `1.#INF`), die neuen wie heute. `c2013.exe` vergleicht mit Windows.
+  - C++-Teil: `msvcp140` mit ihren Nebenbibliotheken (`_1`, `_2`, `_atomic_wait`, `_codecvt_ids`), `cpp.exe` vergleicht sie.
+    Ihre Sprache ist immer "C", und die Zeitzonen von `std::chrono` meldet sie als nicht ladbar.
+  - `msvcp120` (2013) entsteht aus denselben Quellen, `cfg(old)` und `2013:` in den Namenslisten trennen beide. `ntdll` lädt
+    sie auch als `msvcp110` (2012). `cpp2013.exe` vergleicht sie. Absichtlich anders als das Original: `last_write_time`
+    setzt die Zeit wirklich, und sehr kleine `float` liest sie genau.
+  - `msvcp100` (2010) kommt mit `cfg(v2010)` und `2010:` ebenfalls daraus. Kopfdateien und Original fehlen hier, deshalb
+    vergleicht `cpp2010.exe` mit der echten Fassung von 2008. Was erst 2010 dazukam (`error_category`), ist nur nach Wine
+    gebaut und nicht am Original geprüft.
+  - Zurückgestellt bis Etappe 6 (32-Bit-Programme): die C++-Teile bis 2008 (`msvcp90` und älter). Offen: die Namen aus `Concurrency`, die `msvcr100` bis `msvcr120`
+    und `msvcp100` enthalten. Absichtlich fehlen Innereien für `/clr` und den Compiler selbst (`_getptd`, `__pioinfo`, `_fpieee_flt` …).
+    `_getch` lehnt ab, bis der Kernel einzelne Tasten ohne Anzeige liefert.
+
+### Browser installieren (25.12.2026, zu Schritt 9.2)
+Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateien in der VM.
+
+| Browser | Installer | Browser selbst |
+|---|---|---|
+| Vivaldi | läuft durch | noch nicht |
+| Opera | läuft durch, mit Symbol auf dem Schreibtisch | noch nicht, eine Bibliothek fehlt |
+| Firefox | läuft durch | zeichnet Fenster, Seiten, Bilder und Skripte und lädt `https://www.google.com` und Suchergebnisse aus dem Netz. Zeichen, die keine Schrift hat, zeigt es als Kästchen, weil `CreateTextFormat` und `CreateTextLayout` noch fehlen. tagesschau.de, GitHub und YouTube laden, seit es `AppContainerRegisterSid` gibt, vorher stürzte Firefox dabei ab. Offen: Den Hilfsprozess im AppContainer, nach dem Quelltext der für kopiergeschützte Videos, bekommt es noch nicht gestartet und lässt ihn weg. Tippen in der Adresszeile und Suchen sind noch nicht geprüft |
+| Chrome | läuft durch, für einen Benutzer und mit Administratorrechten für alle | startet mit voller Sandbox und zeigt Seiten vom Datenträger und `https://example.com` aus dem Netz, bisher ohne Grafikkarte und Erweiterungen. Größere Webseiten sind noch nicht geprüft |
+| Brave | läuft durch, mit Administratorrechten wie bei Windows | noch nicht geprüft |
+| Edge | der Updater richtet sich samt Dienst ein, das Laden von Edge scheitert noch am Zertifikat des Servers | noch nicht |
+
+- **Neu dafür:** eigene `cabinet.dll` zum Entpacken, `gdiplus.dll` und `dwrite.dll` mit den Teilen, die gebraucht werden, Meldungen aus Vorlagen (`FormatMessage`), Rechte an Schlüsseln der Registry, `ncrypt`-Reste, Namen von Pipes wie geschrieben, `IGlobalOptions`, `CUIAutomation`.
+- **Rechte an Schlüsseln (`windows/advapi32/src/guard.rs`):** Ein Schlüssel ist ein Ordner, ein Wert eine Datei darin. Aus einem Eintrag werden deshalb einer für den Ordner und einer, den nur die Dateien erben. Geprüft wird weiter allein vom Dateisystem. Ein Handle kann genau das, was beim Öffnen verlangt war. Verhalten an 15 Listen mit echtem Windows verglichen, in 64 und 32 Bit.
+- **Zertifikat von Microsoft:** Unterschriften von Programmen dürfen auch auf Microsofts eigener Wurzel enden („Microsoft Root Certificate Authority 2011“), sonst ließe sich der Installer von Edge nicht prüfen. Auf ihr enden auch die Zertifikate der Server, von denen Edge sich lädt. Für verschlüsselte Verbindungen gilt sie deshalb seit dem 25.12.2026 ebenfalls, aber **nur bei Adressen unter `microsoft.com`** (von Mini freigegeben). Eine andere Seite kann sich damit nie ausweisen.
+- **Pakete neben dem Programm (private Assemblies):** Nennt das Manifest eines Programms ein Paket mit eigenen DLLs, gelten diese vor allen anderen. So findet Chrome seine `chrome_elf.dll` im Ordner der Fassung. Das Manifest des Pakets liegt daneben oder steckt in der DLL selbst wie bei `mozglue.dll` von Firefox. Fehlt es oder hat es eine andere Fassung, startet das Programm wie bei Windows nicht (14001).
+- **Nummern statt Namen:** Was ein Programm über eine Nummer sucht, gibt es nur, wenn die Nummer vergeben ist (`windows/numbers.rs`). Vorher bekam es irgendeine Funktion, daran stürzte Notepad++ beim Suchen nach dem Dunkelmodus ab.
+- **Neu durch Edge:** Datei-Ströme (`SHCreateStreamOnFile`), die festen Token-Handles -4 bis -6, umgeleitete Registry-Wurzeln (`RegOverridePredefKey`), Dateinamen mit einem Schrägstrich am Ende. Alles gegen echtes Windows gemessen.
+- **COM über Programmgrenzen (`windows/ole32/src/remote`):** Klassen in eigenen Programmen (`LocalServer32`) und in Diensten (`AppID\LocalService`), mit Stellvertretern nach der Typbibliothek. Vermittelt wird in der Dienstverwaltung, die dafür immer als Dienst `RpcSs` dasteht. Nur dasselbe Konto mit denselben Rechten kommt an ein fremdes Objekt, dazu Administratoren an die der Dienste. Wer ruft, erfährt das Objekt über `CoImpersonateClient` und `IServerSecurity`, aber nur als Ausweis: Handeln kann es damit nicht.
+- **Pipes:** `ImpersonateNamedPipeClient` geht so weit, wie der Client es erlaubt. Besitzer und Zugriffsliste lassen sich abfragen.
+- **Aufgabenplanung** mit der COM-Schnittstelle von Windows, **MSXML 3 und 6** auf einem eigenen XML-Leser (520 Zeilen Ausgabe gleich mit echtem Windows). Beides braucht auch Office.
+- **Vorführ-VM mit 4 GB:** Das Setup von Chrome will 535 MB am Stück.
+- **Sandbox der Browser (26.12.2026):** Alles gegen echtes Windows gemessen. Ein Programmbild braucht je nach Schutz andere Rechte an der Datei, zum Ausführen allein genügt `FILE_EXECUTE`. Die Regel „nur Bibliotheken des Systems“ gilt beim Anlegen des Abschnitts, so reicht der Browser seinen Hilfsprozessen die eigene Bibliothek herein. Mit der Regel gegen `NtFsControlFile` gehen noch genau zwölf Aufträge, die Pipes brauchen, vorher ging keiner.
+- **Namen aus der Datei `hosts`** gelten vor dem DNS-Server.
+- **Als Nächstes:** die Browser selbst zum Laufen bringen. Klein und offen: Stellvertreter-DLLs für COM (`NdrDllRegisterProxy`, `CStdStubBuffer`), die Edge und Brave für 64 Bit anmelden wollen, `MoveFileEx` nach einem Neustart, Auskunft über das Laufwerk unter `\\.\C:`, `INetFwPolicy2`.
+
+**Bewusste Abweichungen von Windows:**
+- Eine EXE lässt sich nicht als Programmbild einblenden, nur Bibliotheken. Liegt ein Bild nicht an seiner Wunschadresse, meldet der Kernel Erfolg statt `STATUS_IMAGE_NOT_AT_BASE`.
+- `kernel32` und `advapi32`: Abgelehnt werden Mailslots, Start mit Debugger, `DefineDosDevice`, `OpenFileById`, Zuschauer bei `CopyFile2`, Zyklenzeiten der Prozessoren, `StartTrace` und LSA. Die alte CryptoAPI kann kein RC2, RC4, DES und keine Schlüsselpaare. Nachrichten in Pipes sind höchstens 65.532 Bytes lang. Kurze Namen (8.3) gibt es nicht, und Bibliotheken kommen nie aus dem Arbeitsordner. `UpdateResource` verwirft die Unterschrift der Datei.
+- Zeichnen (`gdi32`): Es gibt jede Funktion aus der Kopfdatei. Abgelehnt werden Bildformate für OpenGL, Farbprofile, Gammakurve, Druck, eigene Schriften und `EnumObjects`. `GetDC(0)` ist ein Bildschirm ohne Inhalt. Breite Stifte liegen mittig und geglättet, Ellipsen weichen um einen Punkt ab. Übertragungen unter Drehung sind eingeschränkt, `StretchBlt` nimmt Punktmitten. Farbtafeln für Halbtöne weichen in den mittleren Farben ab. Eine gemeinsame Tabelle der Zeichenobjekte im Prozess gibt es nicht.
+- Metadateien: Nyus eigene Zeichenfunktionen landen nicht darin, alte Metadateien enthalten keine neue als Beilage.
+- Schriften: Arial, Segoe UI, Tahoma, Verdana, Calibri und weitere sind Zweitnamen von UwU Sans, Consolas, Courier New und Lucida Console von UwU Console. Programme bauen diese Namen fest ein und zeigen sonst gar keinen Text. Die Zeichen sind deshalb anders breit als bei Windows. Wer die echte Schrift installiert, bekommt sie. Die Zeichen für Fensterknöpfe, die Firefox aus Segoe Fluent Icons und Segoe MDL2 Assets holt, sind selbst gezeichnet (UwU Zeichen, `grafik/schrift/zeichen.py`). Die übrigen Symbole dieser beiden Schriften fehlen, und `gdi32` kennt UwU Zeichen noch nicht.
+- Bibliotheken ab 4 MB: Was darin nur gelesen oder ausgeführt wird, kommt erst beim ersten Zugriff in den Speicher. Anders als bei Windows teilen sich Prozesse diese Seiten nie. Ändert jemand die Datei danach, bricht der nächste Zugriff mit einem Lesefehler ab.
+- Ein Kindfenster direkt im Desktop (`WS_CHILD` mit `GetDesktopWindow`) wird abgelehnt, bei Windows geht es.
+- Pakete aus dem Manifest: Eigene Bibliotheken des Systems lassen sich damit nicht ersetzen. Fehlt ein Paket mit `publicKeyToken`, startet das Programm trotzdem. Unterordner für Sprachen und Manifeste in UTF-16 gibt es nicht, `CreateActCtx` leitet nichts um.
+- Die Zugriffsliste eines Tokens für neue Objekte (`TokenDefaultDacl`) wird gemerkt und weitergegeben, schützt aber nichts zusätzlich. Neue Objekte schützt eine eigene Regel: Eingesperrte Programme kommen nicht an die anderer.
+- `CUIAutomation` legt Anfragen an, findet aber kein Element, bis NyuOS selbst welche anbietet (Barrierefreiheit, Schnittstellen für fremde Programme).
+- Bei Schlüsseln gelten Einträge „nur weiter unten“ nur für den Ersteller, andere werden abgelehnt. Wer Werte nicht ändern darf, kann auch keinen Schlüssel löschen, in dem noch welche stehen.
+- COM über Programmgrenzen: keine Strukturen, kein `IDispatch::Invoke`, keine Schnittstellen ohne Typbibliothek. Gewöhnliche Benutzer kommen nicht an Klassen in Diensten des Systems. Startet die Dienstverwaltung neu, sind angemeldete Klassen vergessen.
+- Datei-Ströme: `SetSize` ohne Schreibrecht meldet einen Fehler, Windows meldet Erfolg und tut nichts. Sperren melden wie dort Erfolg ohne Wirkung, Transaktionen gibt es nicht.
+- Einen Ordner mit `TRUNCATE_EXISTING` zu öffnen meldet 80 statt 87.
+- `RpcSs` lässt sich nicht starten, anhalten, ändern oder löschen, auch nicht von Administratoren, und steht nicht in der Registry.
+- Pipes: Wechselt der Schreiber öfter als 64-mal, ohne dass jemand liest, gilt er als unbekannt, und niemand kann ihn vertreten.
+- Aufgabenplanung: Aktionen sind nur Programme. Auslöser für Leerlauf, Ereignisse und Sitzungen, hinterlegte Kennwörter und eigene Rechte je Aufgabe lehnt sie ab. Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, Zufallsverzögerung und Priorität merkt sie nur.
+- MSXML: kein XSLT, keine Schemas und DTDs, kein SAX, kein XMLHTTP, keine Ereignisse. `async` lädt sofort.
+- Reihenfolge beim Herunterfahren und `IGlobalOptions` werden nur gemerkt. `FormatMessage` antwortet immer auf Deutsch.
+- `cabinet` packt nicht, kennt Quantum nicht und keine Archive über mehrere Dateien.
+- GDI+ kann noch keine Schrift, Farbprofile, Metadateien und kein Speichern. DirectWrite kann noch keine Absätze, keinen senkrechten Text und keine Farbschriften.
+- Atome gelten je Benutzer. Eingesperrte Programme haben keine gemeinsamen.
+- Wo ein fremdes Fenster liegt und ob es sichtbar ist, erfahren nur dasselbe Programm und von ihm selbst gestartete Hilfsprozesse aus derselben Datei. Bei Windows erfährt es jeder.
+- Dieselben dürfen mit `GetDC` in das Fenster zeichnen, so füllt Chrome ohne Grafikkarte sein Fenster. Was dort schon zu sehen ist, bekommen sie nicht, und es erscheint erst mit `ReleaseDC`. Bei Windows darf jeder zeichnen und lesen.
+- `HKEY_USERS` lässt sich öffnen, aber nicht auflisten.
+- Ein Ordner am Abschlussport meldet Änderungen dort, auf den Ordner selbst kann man nicht warten.
+- An Fensterstationen und Desktops lässt sich nur die Schutzstufe ändern, nicht die Zugriffsliste. Eine eigene Liste beim Anlegen gilt nicht.
+- `NtSignalAndWaitForSingleObject` meldet und wartet in zwei Schritten. `NtQueryObject` nennt als Zahl der Handles immer 1. `DuplicateHandle` mit `MAXIMUM_ALLOWED` gibt die vorhandenen Rechte statt keiner. `NtImpersonateAnonymousToken` lehnt Eingesperrte ab.
+- `PAGE_WRITECOPY` auf dem Code eines Moduls erscheint gleich als `PAGE_READWRITE` statt erst nach dem Schreiben.
+- `NotifyChangeEventLog` lässt das Ereignis gesetzt, statt es nur kurz auszulösen.
+- Dynamischer Datenaustausch (DDE), Doppelklickzeit und getauschte Maustasten aus Programmen lehnt `user32` ab.
+- Großschreibung ist wie bei Windows, bis auf seltene neuere Schriften und einen Teil der griechischen Zusatzzeichen.
+- Direct2D, Sicherheitschip (`tbs`), Mailslots, Debugger-Funktionen, ETW und Leistungswerte (`pdh`) sagen ehrlich ab.
+
+### Zweite Sicherheitsprüfung (22.12.2026)
+
+Gelesen wurden Dateisystem, Rechte, Fenster, gemeinsamer Speicher, Prozessstart, Programmlader, PNG, COM, USB und das
+Startprogramm. Einen Weg zu höheren Rechten, in fremde Prozesse oder zu eigenem Code im Kernel fand die Prüfung nicht. Behoben:
+
+- Lehnte ein USB-Gerät beim Einrichten etwas ab, wurden seine Puffer frei, bevor der Controller es vergessen hatte. Es
+  hätte kurz in fremden Kernel-Speicher schreiben können. Jetzt fällt nur der abgelehnte Teil des Geräts weg.
+- Den Kernel anhalten konnten: eine präparierte USB-Maus, das Verschieben eines Ordners mit vielen eigenen Rechten,
+  Tausende Threads in `WaitForMultipleObjects`, sehr viele gehaltene Mutexe (jetzt höchstens 8192 je Thread), sehr tief
+  verschachtelte Pfade (jetzt höchstens 32767 Zeichen) und `type` mit einer präparierten Datei.
+- Eine durch Vererbung zu große Zugriffsliste machte nach dem Neustart alle gespeicherten Rechte unlesbar. Sie wird jetzt
+  abgelehnt, und ein kaputter Eintrag sperrt nur seinen eigenen Pfad.
+- Das Startprogramm nimmt Laufwerk C: nur noch vom eigenen Medium, nicht von irgendeinem angeschlossenen USB-Stick.
+- Regel daraus: Der Kernel-Heap gibt höchstens 2 MiB am Stück. Wächst etwas mit dem, was Programme liefern, zuerst rechnen
+  und mit `try_reserve` holen.
+- Nicht eigens getestet: die Reihenfolge beim USB-Fehler und der volle Speicher beim Warten und beim Prozessstart.
+- Offen: `gdi32`, `comctl32`, `msvcrt`, Dialogvorlagen und Teile von `user32` und `kernel32` sind noch nicht geprüft. Sie
+  laufen nur im Prozess des Programms. Im Kernel fehlen `cpu.rs`, `screen.rs`, `apic.rs` und `serial.rs`. Ein absichtlich
+  langsames USB-Gerät bremst alle anderen, und beim Verschieben erbt ein Ordner neu, anders als bei NT.
+
+## 17. Auftreten und professioneller Einsatz
+
+**NyuOS ist ein ernsthaftes System, auch für Firmen.** Nyu ist Namensgeberin und Logo, keine Figur, die durch das System führt.
+
+### Regeln für Nyu
+
+- Das Logo ist ein offener Ring mit einem Punkt in der Mitte, dessen Lücke ein kurzer bunter Bogen schließt. Vorlage: `os/grafik/logo.svg`, gezeichnet wird es in `os/grafik/src/logo.rs`. Beim Druck auf den Startknopf gibt es kurz nach, das vordere Ende des Bogens zieht einmal herum, das hintere holt auf. Beide laufen nur vorwärts (0,6 Sekunden). Ab drei schnellen Klicks dreht der ganze bunte Ring immer schneller, ab sechs sprühen Funken, dann läuft er aus und geht in seine Lücke zurück. Das Menü bleibt dabei zu.
+- Es steht im Startknopf, oben im Startmenü, beim Start und unter „Über dieses System“.
+- **Ladesymbol (23.12.2026):** Wo wirklich gewartet wird, dreht das Zeichen seine Runden (`grafik::loading`, 1,25 Sekunden je Runde). Beim Hochfahren steht es in der Mitte, bis die Fenster da sind, der Start wartet nie darauf. Dauert er über 10 Sekunden, erscheinen die Meldungen, mit T beim Einschalten sofort. In den Einstellungen dreht es sich, solange das Netz eine Adresse oder die Uhr ihre Zeit holt. Der Mauszeiger dreht dasselbe Zeichen, bekannter Fortschritt behält den Balken.
+- Sonst nicht in Fehlermeldungen, Sicherheitsabfragen, Einstellungen, Mitteilungen oder bei der Installation.
+- Keine Sprüche, Emoticons, Sprechblasen, Geräusche oder Animationen mit Nyu.
+- Texte im System sind sachlich, freundlich und knapp.
+- Standardfarben sind neutral, kein Rosa als Vorgabe.
+- System-Apps bekommen neutrale Namen und Symbole. UwUFiles heißt in NyuOS schlicht „Dateien“ und folgt dem Systemdesign.
+- Logo, Farben, Schriften, Zeiger, Hintergründe und Regeln liegen gesammelt im Repo `MinifyX/NyuOS-Design`. Die Werte kommen aus `os/grafik/src/theme.rs`. Ändert sich das Aussehen, wird das Repo im selben Zug nachgezogen, ebenso UwUSuite-Design. Es steht seit dem 26.12.2026 unter GPL-2.0-or-later, die Bilder wahlweise unter CC BY-SA 4.0.
+- Wer es verspielter mag, kann später selbst ein Design installieren. Es ist nie vorausgewählt.
+
+### Was Firmen zusätzlich brauchen (später)
+
+- Eigenes Logo beim Start und auf dem Anmeldebildschirm, Nyu lässt sich dabei ganz ausblenden.
+- **Gruppenrichtlinien (Wunsch vom 25.12.2026):** Ein Administrator gibt Einstellungen für das Gerät oder einzelne Benutzer vor und sperrt sie. In den Einstellungen steht dann, dass die Vorgabe vom Administrator kommt. Für Updates: siehe Abschnitt 12, Schritt X5.
+  - Auf einem einzelnen PC über einen eigenen Editor wie `gpedit` (Y1), in Firmen zentral über den Verzeichnisdienst (Y2). Vorhandene Richtlinien für Windows gelten mit, siehe „Einfügen in bestehende Netze“.
+  - Programme wie Chrome und Firefox lesen ihre Vorgaben selbst aus `Software\Policies` in der Registry. NyuOS muss sie dort nur eintragen.
+  - Die Kennwortrichtlinien von oben gehören dazu.
+- Installation ohne Rückfragen auf vielen PCs.
+- **Admin Center (Wunsch vom 25.12.2026):** unser Gegenstück zur MMC von Windows. Ein Fenster, in dem links die Werkzeuge stehen und rechts ihr Inhalt: Dienste, Ereignisse, Benutzer und Gruppen, Datenträger, geplante Aufgaben, Zertifikate, Firewall, Gruppenrichtlinien.
+  - **Gebaut am 26.12.2026:** Übersicht, Dienste, Ereignisse und Benutzer, dazu `eventvwr` und `services.msc`. Das Protokoll führt der Kernel, er trägt auch ein, wer etwas gemeldet hat. Die Ereignisfunktionen von `advapi32` sind mit echtem Windows verglichen. Einträge anderer Benutzer sehen nur Administratoren, das ist strenger als bei Windows. Eine falsche Anmeldung mit unbekanntem Namen steht ohne den Namen darin, denn dort landet leicht ein Kennwort. Offen: Datenträger, Aufgaben, Zertifikate, Richtlinien, andere Rechner, `wevtapi` und `wevtutil`.
+  - Eigene Zusammenstellungen lassen sich speichern, und andere Rechner lassen sich aus der Ferne verwalten.
+  - Der Alltag bleibt in den Einstellungen. Das Admin Center ist für Administratoren, auch für Domänen, LDAP und Geräte ohne NyuOS.
+  - Was es in den Einstellungen oder im Systemmonitor schon gibt, wird mitbenutzt und nicht doppelt gebaut. Das Aussehen von Übersicht, Diensten, Benutzern und Richtlinien ist freigegeben (25.12.2026), die übrigen Werkzeuge kommen vorher als Bild.
+  - **Wird jetzt gebaut (26.12.2026):** Übersicht, Dienste, Ereignisse und die Benutzer dieses Geräts. Domäne, Richtlinien und andere Rechner erscheinen erst, wenn es sie wirklich gibt.
+  - **Ereignisse (Wunsch vom 26.12.2026):** unser Gegenstück zur Ereignisanzeige, als Werkzeug im Admin Center. Zuerst stehen nur Fehler und Warnungen da, gleiche in einer Zeile, rechts die Erklärung in klaren Sätzen, die Einzelheiten und was man tun kann.
+    - Geführt wird das Protokoll vom Kernel und von der Dienstverwaltung: Abstürze, Dienste, Anmeldungen, Zeit, Datenträger, Hoch- und Herunterfahren. Die Größe ist begrenzt, das Älteste fällt weg.
+    - Sicherheitsereignisse sehen nur Administratoren. Ein Programm kann keine Einträge des Systems fälschen, und das Leeren hinterlässt selbst einen Eintrag.
+    - Programme schreiben und lesen wie unter Windows: ReportEvent, OpenEventLog, wevtapi, `eventvwr` und `wevtutil`.
+  - **Geräte-Manager (Wunsch vom 26.12.2026):** alle Geräte nach Art oder Anschluss. Was keinen Treiber hat oder ausgeschaltet ist, steht oben, rechts stehen Hersteller, Treiber, Anschluss und Kennung. Geräte lassen sich ausschalten, aber nie die letzte Tastatur, der Systemdatenträger oder der einzige Bildschirm. `devmgmt.msc` öffnet ihn. Die Angaben kommen aus derselben Quelle wie „Über dieses System“. Fassung, Herkunft und Rückweg eines Treibers kommen mit X3 dazu, aus demselben Bestand wie die Seite „Updates“. Entwurf `geraete-adapter.png`, von Mini für gut befunden.
+    - **Gebaut am 27.12.2026:** Liste, Suche, Angaben, „Neu suchen“ und Ausschalten für Netzwerkkarte, USB-Tastatur und USB-Maus. Es gilt auch nach dem Neustart. Offen: weitere Geräte ausschalten, Namen von USB-Geräten, Treiber über X3.
+  - Später prüfen: fremde Snap-ins und `.msc`-Dateien von Windows. Sie brauchen viel COM und oft .NET.
+- **Domänendienste (Wunsch vom 25.12.2026):** NyuOS tritt einer vorhandenen Domäne bei (Y2). Was mit Active Directory, Samba AD, FreeIPA und reinem LDAP geht, steht unter „Einfügen in bestehende Netze“.
+  - Dazu gehören Kerberos, LDAP, das Finden der Server über DNS, eine genaue Uhr, Gruppen für Rechte und Freigaben und die zentralen Gruppenrichtlinien.
+  - NyuOS Server soll später selbst eine Domäne führen können (Y3, Abschnitt 18).
+- **Anmeldung und Verwaltung über die Cloud (Wunsch vom 25.12.2026):** Viele Firmen haben keinen eigenen Domänenserver mehr.
+  - **Microsoft Entra ID** (früher Azure AD): Gerät beitreten lassen und mit dem Firmenkonto anmelden, auch gemischt mit einem eigenen Active Directory.
+  - **Geräteverwaltung** wie Microsoft Intune: Vorgaben, Programme und Updates kommen aus der Ferne. Sie nutzt dieselben Vorgaben wie die Gruppenrichtlinien, mit denselben Regeln („Einfügen in bestehende Netze“). Updates: siehe Abschnitt 12, Schritte X5 und X6.
+  - **Einmal anmelden für alles:** OpenID Connect und SAML, auch mit anderen Anbietern und eigenen Servern.
+  - **Passkeys und Sicherheitsschlüssel (FIDO2)** für die Anmeldung am Gerät, im Browser und in Programmen. Am Gerät und in Browsern kommen sie schon mit E2 (Abschnitt 12), hier geht es um Firmenkonten.
+  - Vorher prüfen: was Microsoft bei Entra ID und Intune für ein fremdes System überhaupt zulässt und offen beschreibt. NyuOS gibt sich dort nicht als Windows aus, um Prüfungen zu umgehen.
+- Planbare Updates und Versionen mit langer Unterstützung: siehe Abschnitt 12, „Updates in Firmen“, Schritte X5 und X6.
+- Zusatzfunktionen wie der AI-Agent lassen sich für alle Geräte verbindlich abschalten.
+- **Teilen mit Kollegen** ohne Cloud, mit Vorgaben und eigenem Teilen-Server: siehe Abschnitt 12, Schritt D4.
+
+Das kommt erst nach Etappe 6. Einstellungen werden aber von Anfang an so gespeichert, dass Vorgaben der Firma Vorrang haben können.
+
+### Einfügen in bestehende Netze (Grundsatz von Mini, 26.12.2026)
+
+NyuOS soll sich so einfach wie möglich in vorhandene Netze einfügen. Das gilt für das ganze Projekt, nicht nur für dieses Kapitel. Gebaut ist davon noch nichts.
+
+**Beitreten wie bei Windows:** Domäne eintippen, mit einem berechtigten Konto anmelden, fertig. Der Server bekommt nur das übliche Computerkonto. Niemand muss dort etwas installieren, umstellen oder das Schema erweitern. Danach meldet man sich mit dem Firmenkonto an, auch wenn der Server gerade nicht erreichbar ist.
+
+| Vorhanden | Anmelden, Gruppen | Zentrale Gruppenrichtlinien |
+|---|---|---|
+| Active Directory | ja | ja |
+| Samba AD | ja | ja |
+| FreeIPA | ja | nein, FreeIPA hat keine. Mit Vertrauensstellung zu einem Active Directory vor dem Bau prüfen |
+| Nur LDAP, ohne Kerberos | ja | nein, das Verzeichnis kennt sie nicht |
+
+- Wo es keine zentralen Gruppenrichtlinien gibt, bleiben die Richtlinien am einzelnen PC (Y1) und die Geräteverwaltung. NyuOS sagt das schon beim Beitreten.
+- FreeIPA ist [ausdrücklich kein Ersatz für Active Directory](https://www.freeipa.org/page/Windows_authentication_against_FreeIPA) und unterstützt Windows-PCs ohne Active Directory nicht. Wer Windows und NyuOS mischt, braucht also Active Directory, Samba AD oder später NyuOS Server.
+
+**Drei Arten, alle vollwertig**
+
+1. NyuOS-PCs in einer vorhandenen Domäne.
+2. NyuOS und Windows gemischt, mit denselben Konten, Freigaben und Richtlinien.
+3. Nur NyuOS: NyuOS Server führt die Domäne (Y3). Windows-PCs können auch dort beitreten.
+
+Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
+
+**Richtlinien für Windows gelten auch für NyuOS**
+
+- NyuOS liest dieselben Gruppenrichtlinien vom Domänencontroller wie ein Windows-PC, über LDAP und die Freigabe SYSVOL: `Registry.pol`, Sicherheitsvorlagen, Einstellungen („Preferences“) und Skripte.
+- Reihenfolge, Vererbung, Erzwingen, Filter und Vorrang sind [wie bei Windows](https://learn.microsoft.com/windows-server/identity/ad-ds/manage/group-policy/group-policy-processing): erst der PC selbst, dann Standort, Domäne und Organisationseinheit. WMI-Filter brauchen WMI, das vor dem Bau prüfen.
+- Jede Richtlinie, zu der es in NyuOS etwas Passendes gibt, wirkt im selben Sinn.
+- Gibt es nichts Passendes, wird sie nicht still verschluckt. Der Ergebnisbericht nennt sie mit Namen und Grund.
+- `gpupdate` und `gpresult` gehen wie gewohnt.
+- Eigene Richtlinien von NyuOS kommen als zusätzliche ADMX-Vorlage in dieselbe Verwaltung. Ein Administrator pflegt beides in der Konsole von Microsoft, Windows beachtet die fremden Werte nicht. Samba macht es [mit eigenen Vorlagen genauso](https://wiki.samba.org/index.php/Group_Policy). Die Vorlage ist ein Angebot, für den Beitritt braucht sie niemand.
+- Widersprechen sich eine Richtlinie für Windows und eine für NyuOS, gewinnt die für NyuOS, weil sie genauer ist (Vorschlag). Offen ist, ob das auch gegen eine erzwungene Windows-Richtlinie gilt.
+
+**Regel für alle Bauschritte:** Wer eine Einstellung baut, prüft, ob es dafür eine Windows-Richtlinie gibt, und wertet deren Schlüssel aus. Die Firma geht vor dem Benutzer, in den Einstellungen steht dann ein Schloss.
+
+**Updates im gemischten Netz:** siehe Abschnitt 12, „Updates in Firmen“.
+
+**Quellen und Lizenz**
+
+- Nur öffentliche Beschreibungen, vor allem Microsofts Open Specifications: [MS-GPOL](https://learn.microsoft.com/en-us/openspecs/windows_protocols/MS-GPOL/62d12924-6252-4052-996f-161d2b9019f4) (Ablauf), [MS-GPREG](https://learn.microsoft.com/en-us/openspecs/windows_protocols/MS-GPREG/834da877-264f-4589-9b80-b6b012c8edc3) (`Registry.pol`), [MS-GPSB](https://learn.microsoft.com/en-us/openspecs/windows_protocols/MS-GPSB/6a07a06b-e628-4765-9d91-0d63ba47fdc0) (Sicherheit) und [MS-ADTS](https://learn.microsoft.com/en-us/openspecs/windows_protocols/MS-ADTS/d2435927-0999-4c62-8c6d-13ba31a52e1a) (Verzeichnis). Nachbauen ist danach erlaubt, Patente nennt Microsoft dort aber getrennt, das vor dem Bau prüfen.
+- Freier Code: Samba steht unter [GPLv3](https://www.samba.org/samba/docs/GPL.html). Es bleibt getrennt vom Kernel (Abschnitt 7), die Lizenz wird vorher geprüft.
+- NyuOS gibt sich nicht als Windows aus, um Prüfungen zu umgehen.
+
+**Fertig ist Y1, wenn** eine Richtlinie aus dem eigenen Editor und eine aus einer fremden ADMX-Vorlage wirken, das Schloss zeigen und in `gpresult` stehen. **Fertig ist Y2, wenn** ein NyuOS-PC ohne Änderung am Server beitritt, die Anmeldung auch ohne Server geht und dieselbe Richtlinie auf Windows und NyuOS gleich wirkt. **Fertig ist Y3, wenn** ein Windows-PC und ein NyuOS-PC derselben Domäne auf NyuOS Server beitreten und ihre Richtlinien bekommen.
+
+**Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
+
+### Datenträger und Abbilder im Admin Center (Wunsch vom 26.12.2026)
+
+Zwei Werkzeuge mit Oberfläche: **Datenträger** kann alles, was AOMEI Partition Assistant kann, **Abbilder und Reparatur** alles, was DISM kann. Beide gibt es auch als Befehl (`diskpart`, `dism`), damit Skripte laufen. Verglichen mit der [Funktionsliste von AOMEI](https://www.diskpart.com/compare-edition.html) und Microsofts [DISM-Beschreibung](https://learn.microsoft.com/windows-hardware/manufacture/desktop/dism-reference--deployment-image-servicing-and-management), Stand 26.12.2026. Entwurf `datentraeger-abbilder.png`, freigegeben am 26.12.2026.
+
+**Datenträger**
+
+- **Partitionen:** anlegen, löschen, formatieren, vergrößern, verkleinern, verschieben, zusammenführen, teilen, freien Platz auf andere verteilen, an 4K ausrichten. Buchstabe, Name, Art und Seriennummer ändern. Schnell aufteilen mit Vorlagen.
+- **Datenträger:** einrichten, MBR neu schreiben, Dynamische Datenträger von Windows verwalten und umwandeln.
+- **Umwandeln ohne Datenverlust:** FAT32 und NTFS, MBR und GPT auch beim Systemdatenträger, primäre und logische Partitionen.
+- **Klonen:** Partition, Datenträger, Systemdatenträger, Umzug von NyuOS auf eine neue SSD.
+- **Zustand:** SMART-Werte, Temperatur, Tempo messen, defekte Stellen suchen, Dateisystem prüfen, defragmentieren (bei SSDs stattdessen TRIM).
+- **Platz schaffen:** Datenmüll, große und doppelte Dateien, Programme auf ein anderes Laufwerk verschieben. Die Übersicht gibt es schon unter „Speicherplatz“ und wird mitbenutzt.
+- **Retten und vernichten:** gelöschte Dateien und Partitionen wiederherstellen, Dateien, Partitionen und ganze Datenträger sicher löschen. Bei SSDs mit dem Löschbefehl des Laufwerks, denn Überschreiben allein reicht dort nicht.
+- **Start:** Start reparieren, UEFI-Einträge ordnen, Rettungsstick erstellen, Werkzeuge in die Rettungsumgebung einbauen, NyuOS auf einem USB-Laufwerk zum Mitnehmen.
+- **Außerdem:** virtuelle Datenträger (VHD, VHDX), Verschlüsselung samt BitLocker-Laufwerken, eine tragbare Fassung des Werkzeugs. Benutzer und Gruppen hat das Admin Center schon.
+
+**Abbilder und Reparatur**
+
+- **Abbilder** (WIM, ESD, SWM, FFU, VHD, VHDX): Inhalt anzeigen, erstellen, ergänzen, aufspielen, einbinden, Änderungen übernehmen oder verwerfen, wieder einbinden, aufräumen, exportieren, teilen, verkleinern, einzelne löschen.
+- **Laufendes System oder eingebundenes Abbild:** Pakete und Updates, Funktionen ein- und ausschalten, Funktionen nachladen, Treiber hinzufügen, entfernen und sichern, vorinstallierte Apps, Sprache und Region, Edition, Standardprogramme, Antwortdateien.
+- **Reparieren:** prüfen, ob Systemdateien beschädigt sind, und aus einer geprüften Quelle ersetzen, alte Fassungen aufräumen, hängengebliebene Änderungen zurücknehmen.
+- **Für NyuOS und für Windows:** Dieselben Handgriffe gelten für NyuOS-Abbilder mit `.nyupkg`-Paketen. Windows-Abbilder lassen sich lesen, erstellen und aufspielen. Ob Windows-Updates darin sauber einzubauen sind, muss sich erst zeigen, denn dafür braucht es Windows' eigene Regeln für Komponenten.
+
+**Änderungen am laufenden System**
+
+- **Sofort geht,** was nichts verschiebt, das gerade benutzt wird: freien Platz direkt hinter `C:` anhängen, andere Partitionen, Prüfen, Abbilder.
+- **Mit Neustart geht** alles, was die Partition von NyuOS verschiebt, verkleinert oder umwandelt. Die Schritte werden vorgemerkt und laufen beim nächsten Start in der Rettungsumgebung, bevor `C:` in Benutzung ist, mit Fortschritt auf dem Bildschirm.
+
+**Regeln**
+
+- Nichts passiert beim Klicken. Alle Schritte sammeln sich in einer Liste, mit Bild vorher und nachher, und starten erst mit „Anwenden“. Bis dahin lässt sich jeder zurücknehmen.
+- Vor jedem Löschen stehen Name, Größe und Inhalt des Datenträgers da. Ohne Administratorrechte geht nichts.
+- **Stromausfall:** Jeder Schritt führt Buch, sodass er danach weitergeht oder zurückgeht. Geprüft wird das in der VM durch Abschalten an jeder Stelle. Vorher kommt kein Verschieben in eine Fassung für andere.
+- Schreiben auf rohe Datenträger darf nur dieses Werkzeug, nicht jedes Programm mit Administratorrechten.
+- **Abweichung: Kennwort zurücksetzen.** AOMEI hebelt damit fremde Anmeldungen aus. Bei NyuOS geht das nur mit Wiederherstellungsschlüssel oder durch einen Administrator, sonst wäre jede Anmeldung wertlos.
+- Der „Windows 11 Update Checker“ entfällt. An seiner Stelle steht, ob der PC für NyuOS geeignet ist.
+
+**Reihenfolge**
+
+1. Ansehen, Zustand, Anlegen, Löschen, Formatieren und Buchstaben, zuerst für weitere Datenträger. Das geht mit dem heutigen FAT32.
+2. VHD und WIM lesen, erstellen und einbinden, Klonen, Systemdateien prüfen.
+3. Mit 8.2 und 8.3: NTFS, das eigene Dateisystem, Verschieben und Verkleinern, die Rettungsumgebung und damit alles am Systemdatenträger.
+4. Danach Retten, Umwandeln, Dynamische Datenträger, Verschlüsselung und Laufwerke zum Mitnehmen.
+
+### Startmanager, abgesicherter Start und Rettungssystem (Wunsch vom 26.12.2026)
+
+Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-recovery-environment--windows-re--technical-reference) mit allen ihren Werkzeugen. Entwurf `start-rettung.png`, freigegeben am 26.12.2026.
+
+**Startmanager**
+
+- Ausgebaut wird das vorhandene Startprogramm `os/boot`. Im Alltag startet NyuOS ohne Menü. Es erscheint auf Tastendruck, bei mehreren Systemen, nach Fehlstarts oder wenn man es so einstellt.
+- **Zur Wahl stehen** NyuOS, die vorige Fassung nach einem Update, das Rettungssystem, andere Laufwerke, die UEFI-Einstellungen, Windows und Linux.
+- **Windows daneben:** Unser Startmanager ruft den von Microsoft auf und bildet ihn nicht nach. Bei BitLocker trägt er Windows stattdessen für den nächsten Start im UEFI ein und startet neu, sonst fragt Windows nach dem Wiederherstellungsschlüssel. Vorhandene Starteinträge bleiben unangetastet.
+- **Einstellbar** sind Reihenfolge, Vorgabe und Wartezeit, in den Einstellungen und mit `bcdedit` und `msconfig` für das, was es bei uns gibt.
+- **Secure Boot:** Startmanager, Kernel und Rettungssystem sind signiert, und jeder prüft den nächsten. Solange unsere Signatur auf PCs nicht anerkannt ist, muss Secure Boot aus sein. Das zu ändern gehört zu 8.5.
+
+**Abgesicherter Start**
+
+- Drei Arten wie bei Windows: minimal, mit Netzwerk, mit Eingabezeile. Es laufen nur eigene Treiber und Dienste, nichts aus dem Autostart, einfache Grafik. „Abgesichert“ steht dabei immer sichtbar auf dem Schreibtisch.
+- **Dazu die übrigen Starteinstellungen:** Startprotokoll, niedrige Auflösung, kein automatischer Neustart nach einem Absturz, Kernel-Fehlersuche, unsignierte Treiber für genau einen Start.
+- Anmeldung, Rechte und Firewall gelten auch hier. Fremde Virenscanner bleiben aus, unser Schutz nicht.
+
+**Rettungssystem**
+
+- Es liegt auf einer eigenen Partition direkt hinter `C:` und startet ganz in den Arbeitsspeicher. So läuft es auch, wenn `C:` kaputt ist, und kann `C:` umbauen. Dasselbe gibt es als USB-Stick.
+- **Von selbst startet es** nach zwei Fehlstarts, nach zwei Abstürzen kurz nach dem Start oder wenn eine Signatur nicht stimmt. Direkt nach einem Update startet stattdessen zuerst die vorige Fassung, das Rettungssystem kommt erst, wenn auch die nicht hilft oder fehlt. Von Hand geht es über die Einstellungen, Umschalt und „Neu starten“ oder das Startmenü.
+
+| Werkzeug | Was es macht |
+|---|---|
+| Start reparieren | Startdateien, UEFI-Eintrag, Partitionstabelle und Dateisystem prüfen und richten, mit Bericht, was es war |
+| Vorige Fassung | das letzte Update zurücknehmen |
+| Wiederherstellungspunkte | System und Einstellungen auf einen früheren Stand, eigene Dateien bleiben |
+| Zurücksetzen | NyuOS neu aufsetzen, wahlweise mit eigenen Dateien oder ohne, aus der Partition oder frisch aus dem Netz |
+| Sicherung zurückspielen | den ganzen PC von NAS, Festplatte oder Server (Z2, Abschnitt 12, „Sicherung“) |
+| Systemdateien prüfen | beschädigte aus geprüfter Quelle ersetzen |
+| Datenträger | das Werkzeug aus „Datenträger und Abbilder“ |
+| Dateien retten | eigene Dateien auf ein anderes Laufwerk kopieren |
+| Arbeitsspeicher testen | wie die Speicherdiagnose von Windows |
+| Virensuche | ohne dass die Schadsoftware läuft, siehe Abschnitt 19 |
+| Hilfe aus dem Netz | nach einer bekannten Lösung für das Startproblem sehen, nur mit Zustimmung |
+| Eingabezeile, Ereignisse | mit `bootrec`, `bcdedit`, `reagentc`, `sfc`, `chkdsk`, `diskpart` und `dism` |
+
+**Regeln**
+
+- **Wer an Dateien oder Konten will, meldet sich als Administrator an** oder gibt den Wiederherstellungsschlüssel ein. Windows 11 verlangt das für die meisten Werkzeuge nicht mehr, wir schon. Start reparieren und die vorige Fassung gehen ohne.
+- Ohne verschlüsselten Datenträger schützt das nicht vor jemandem mit eigenem USB-Stick. Das sagt die Einrichtung offen.
+- Das Netz ist aus, bis ein Werkzeug es braucht.
+- Das Rettungssystem bekommt eigene Updates. Die alte Fassung wird erst ersetzt, wenn die neue einmal gestartet ist.
+- **Tests in der VM:** Startdateien, Partitionstabelle, Kernel und Dateisystem einzeln zerstören und nachsehen, ob das System von allein wieder hochkommt. Dazu Stromausfall mitten in der Reparatur.
+
+**Reihenfolge**
+
+1. Startmenü, Zählen der Fehlstarts und abgesicherter Start. Das geht schon in der VM.
+2. Mit 8.2 und 8.3: Partition, Rettungsstick, vorige Fassung, Start reparieren, Zurücksetzen, Windows daneben.
+3. Danach Wiederherstellungspunkte, Sicherungen, Virensuche und Hilfe aus dem Netz.
+
+## 18. Server und Home Server (Wunsch vom 23.12.2026)
+
+Später soll es NyuOS in drei Ausgaben geben, dazu den Kernel einzeln (Abschnitt 6). Alle haben denselben Kernel und dieselben Bibliotheken, sie unterscheiden sich nur darin, was dabei ist und was ab Werk läuft.
+
+| Ausgabe | Für wen | Vorbild |
+|---|---|---|
+| NyuOS | Der eigene PC | Windows 11 |
+| NyuOS Server | Firmen und Rechenzentren | Windows Server |
+| NyuOS Home Server | Zuhause, auch ohne Vorwissen | Windows Home Server |
+
+**Server:**
+
+- Läuft auch ohne Bildschirm und ohne Oberfläche und lässt sich aus der Ferne verwalten.
+- Dienste, die ohne Anmeldung starten und nach einem Fehler wiederkommen, dazu geplante Aufgaben und ein Ereignisprotokoll.
+- **Teilen-Server, fest eingebaut (freigegeben am 26.12.2026),** für Kollegen, deren Geräte sich nicht direkt erreichen (Abschnitt 12, D4). Die IT schaltet ihn ein, nachzuinstallieren gibt es nichts.
+- **Update-Speicher und Verwaltung der Updates** für alle PCs der Firma: siehe Abschnitt 12, „Updates in Firmen“, Schritt X6.
+- Dateifreigaben (SMB), Webserver, Datenbanken, später Container oder virtuelle Maschinen.
+- **Domänencontroller:** führt Benutzer, Gruppen, Geräte und Gruppenrichtlinien einer Firma. Vorbild ist Active Directory, auch Windows-PCs sollen beitreten können (Y3, Abschnitt 17, „Einfügen in bestehende Netze“). Ob das eigener Code wird oder auf Samba aufbaut, wird vorher geprüft.
+- Mehrere Festplatten als Verbund, zusammengefasste Netzwerkkarten (Abschnitt 12) und lange Unterstützung je Version.
+
+**Home Server:** derselbe Server, aber so, dass man ihn einfach zuhause hinstellen kann.
+
+- Einrichten in wenigen Schritten, danach im Browser von jedem Gerät im Haus aus bedienen.
+- Sichert die PCs im Haushalt von selbst und stellt einzelne Dateien oder den ganzen PC wieder her. Baut auf „Sicherung“ in Abschnitt 12 auf.
+- Gemeinsame Ordner, Fotos, Musik und Filme für alle Geräte. Eine Festplatte einstecken heißt mehr Platz, fällt eine aus, bleibt alles da.
+- **Teilen-Server, fest eingebaut:** Das Einrichten fragt einmal, ob er an sein soll. Danach kommen Dateien im Haus auch an, wenn der andere PC gerade aus ist. Es gelten die Konten des Home Servers, eine Domäne braucht es nicht.
+- Zusätzliche Dienste mit einem Klick, zum Beispiel ein Medienserver, ein Werbefilter oder die UwUSuite-Server.
+- Von unterwegs nur verschlüsselt und nur, wenn man es einschaltet. Ab Werk ist er aus dem Internet nicht erreichbar.
+- Meldet verständlich, wenn etwas nicht stimmt: Platte fast voll, Sicherung zu alt, Update nötig.
+
+**Was dafür zuerst fehlt:** Verbindungen von außen mit eigener Erlaubnis in der Firewall, Dienste, mehrere Benutzer, Installation auf Festplatte, ein Dateisystem für Festplattenverbünde und Snapshots und sichere Updates. Das kommt frühestens nach Etappe 7. Bis dahin gilt: Nichts im Kernel soll eine Oberfläche oder einen angemeldeten Benutzer voraussetzen.
+
+## 19. Virenschutz (Wunsch vom 23.12.2026)
+
+Ein Schutz nach dem Vorbild des Windows Defender, aufgeteilt in Grundschutz und Scanner. Zeitpunkt: vorgezogen. Entwurf `virenschutz.png`, freigegeben am 26.12.2026, der Name bleibt „Virenschutz“.
+
+**Stand 26.12.2026:** Prüfkern, Dienst, Quarantäne, Seite in den Einstellungen, geschützte Ordner und die Regeln gegen Verschlüsseln, Dauerlast und Ausbreitung sind gebaut (`os/kernel/src/shield`, `os/signaturen`, `os/windows/virenschutz`, Test `schutz`). Ohne Ergebnis startet und lädt nichts Fremdes, auch wenn der Dienst hängt, abstürzt oder fehlt (Test `schutz-ausfall`). Gewartet wird, solange er vorankommt. Programme von NyuOS selbst starten immer, sonst sperrte ein hängender Dienst den Benutzer aus. Offen: eine Quelle für Signaturen samt „Aktualisieren“, bis dahin erkennt er nur die übliche Testdatei. Dazu ClamAV als getrennter Prüfer, die Frage in der Ersteinrichtung (sobald es eine gibt), Dauerlast auf der Grafikkarte, Prüfen beim bloßen Öffnen und Fehlalarme mit echten Programmen (Packer, Browser, Übersetzer, Sicherung, OBS).
+
+**Grundschutz, immer an:** Benutzer ohne Verwalterrechte und eine Nachfrage vor erhöhten Rechten (6.1), die Firewall und eine Warnung bei Programmen aus dem Internet.
+
+**Scanner, abschaltbar:**
+
+- **An oder aus:** Ab Werk an. Die Ersteinrichtung fragt kurz, ob man ihn behalten will, und sagt dazu, dass er Arbeitsspeicher braucht und den PC etwas bremsen kann. Später geht es in den Einstellungen unter „Datenschutz & Sicherheit“. Aus heißt: Der Dienst startet nicht und belegt keinen Speicher.
+- **Signaturen von ClamAV**, als eigener Dienst neben dem System und nicht im Kernel. Stürzt er ab oder hat er eine Lücke, reißt er das System nicht mit, und er lässt sich einzeln aktualisieren. ClamAV steht unter der GPL und bleibt so ein getrenntes Programm.
+- **Kleiner Filter im Kernel:** Er fragt beim Starten und nach dem Schreiben einer Datei beim Dienst nach. Das Ergebnis gilt, bis sich die Datei ändert, geprüft wird also jede nur einmal. Die Schnittstelle dafür steht in Abschnitt 16.
+- **Verhalten beobachten**, das machen wir selbst: Verschlüsselt ein Programm plötzlich massenhaft Dateien, wird es angehalten und der Benutzer gefragt. Dazu geschützte Ordner, in die nur erlaubte Programme schreiben.
+- **Der Dienst schützt sich:** Programme können ihn weder beenden noch abschalten, das geht nur in den Einstellungen.
+
+**Neue Bedrohungen (Wunsch vom 26.12.2026):** Schädlinge, die sich mit KI selbst umschreiben, erkennt keine Signatur zuverlässig. Entscheidend ist deshalb, was ein Programm tut und was es überhaupt darf.
+
+| Bedrohung | Stand laut Berichten von 2026 | Gegenmittel in NyuOS |
+|---|---|---|
+| Wurm mit eigener KI, der die Grafikkarte des Opfers zum Rechnen nimmt | in einem Versuchsnetz von Forschern gezeigt (arXiv 2606.03811), Einsatz bei echten Angriffen nicht belegt | Rechnet ein unbekanntes Programm ohne Fenster lange auf Grafikkarte oder CPU, wird es angehalten und gefragt. Hilft auch gegen heimliches Schürfen |
+| Wurm im eigenen Netz | dieselbe Arbeit, er nutzt frisch bekannte Lücken | Spricht ein Programm in kurzer Zeit viele Geräte oder Ports an, stoppt die Firewall es und fragt. Dazu schnelle Updates |
+| Programme, die sich über einen KI-Dienst neuen Code holen | erste Familien gemeldet, etwa PROMPTFLUX und PROMPTSTEAL | Verhalten statt Signatur. Selbst geschriebener oder nachgeladener Code wird vor dem Start neu geprüft, Verbindungen stehen im Netzwerkverlauf |
+| Diebe von Kennwörtern und Sitzungen | sehr verbreitet | Kennwortspeicher und Cookies der Browser sowie SSH-Schlüssel liest nur das Programm, dem sie gehören |
+| ClickFix: Eine Webseite lässt den Benutzer einen Befehl einfügen | einer der häufigsten Wege hinein | Rückfrage, wenn ein aus dem Browser kopierter Befehl in die Konsole oder ins Startmenü eingefügt wird |
+| Pakete mit Schadcode (npm, PyPI) | mehrere Wellen, etwa Shai-Hulud | Skripte beim Installieren laufen mit wenig Rechten, sobald Node.js und Python dran sind |
+| Verwundbare Treiber, die den Virenschutz abschalten | verbreitet | NyuOS lädt keine fremden Treiber in den Kernel, dabei bleibt es |
+| KI-Helfer, denen Webseiten oder Dateien Befehle unterschieben | mehrfach gezeigt | Ein KI-Helfer bekommt eigene, enge Rechte und fragt vor allem, was sich nicht zurücknehmen lässt |
+
+Reihenfolge: zuerst Rechenlast und Ausbreitung im Netz, dann Browserdaten und ClickFix, der Rest mit den Teilen, zu denen er gehört. Neue Rückfragen werden vorher gezeichnet. Fehlalarme sind die größte Gefahr, deshalb zählt immer mehreres zusammen: unbekannter Hersteller, kein Fenster, Dauer, Zahl der Ziele.
+
+**Speicher:** ClamAV lädt seine ganze Datenbank in den Arbeitsspeicher, grob ein Gigabyte. Für die VM und kleine PCs ist das zu viel. Zwei Wege, beide zu messen:
+
+1. Nur Signaturen laden, die für NyuOS zählen, also Windows-Programme und Dokumente.
+2. Prüfsummen ganzer Dateien auf der Platte lassen und nur nachschlagen, wenn ein kleiner Vorfilter im Speicher anschlägt. Dafür muss das Laden in ClamAV umgebaut werden. Die Änderungen legen wir offen, wie es die GPL verlangt.
+
+**Grenzen:** Die Cloud von Microsoft hat NyuOS nicht. Ganz neue Schädlinge erkennt es deshalb später oder nur am Verhalten, und ClamAV findet bei Windows-Schädlingen weniger als der Defender. Dateien schickt NyuOS nirgendwohin.
+
+**Offen:** die Bedingungen für die Signaturdatenbank.

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fragen und Antworten zu NyuOS</title>
+<meta name="description" content="Was NyuOS ist, wann man es ausprobieren kann, was es von Linux, Wine und ReactOS unterscheidet und wie es mit deinen Daten umgeht.">
+<!-- KOPF -->
+</head>
+<body>
+<!-- LEISTE -->
+<main>
+<div class="wide page"><div class="head"><h1>Fragen zu NyuOS</h1><p class="lead">Fehlt deine? Schreib mir an <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.</p></div>
+    <div class="asks">
+      <details open><summary>Was ist NyuOS?</summary><p>NyuOS ist ein eigenes Betriebssystem von <a href="https://minifyx.de/">MinifyX</a>, geschrieben in Rust. Es hat einen eigenen Kernel und soll Windows-Programme ohne Änderungen starten. Notepad++ und 7-Zip laufen schon. Das System selbst kannst du noch nicht herunterladen, <a href="/downloads/">Hintergründe und Mauszeiger</a> daraus schon.</p></details>
+      <details><summary>Kann ich es ausprobieren?</summary><p>Noch nicht. Wir entwickeln gerade in einer virtuellen Maschine. Wenn die wichtigsten Sachen stehen, sind echte PCs wieder dran.</p></details>
+      <details><summary>Warum nicht einfach Linux?</summary><p>Weil NyuOS von Anfang an so gebaut ist, dass schon der Kernel Windows-Programme versteht. Linux-Programme sollen später über eine eigene Schicht dazukommen.</p></details>
+      <details><summary>Was ist anders als bei Wine oder ReactOS?</summary><p>Wine ist eine Schicht auf einem anderen System, meistens Linux. NyuOS braucht keins, es startet selbst. ReactOS baut Windows möglichst genau nach. NyuOS versteht zwar Windows-Programme, sieht aber eigen aus, ist neu in Rust geschrieben und soll später auch Linux-Programme können.</p></details>
+      <details><summary>Laufen dann alle Windows-Programme?</summary><p>Nein. Das Ziel sind die meisten, nicht alle. Was sich auf Fehler in Windows verlässt oder eigene Treiber mitbringt, wird Probleme machen.</p></details>
+      <details><summary>Kann ich Programme wieder komplett loswerden?</summary><p>Noch nicht. NyuOS schreibt bei erkannten Installationen aber schon mit, was angelegt und geändert wird. Geplant ist, dass beim Entfernen dann auch wirklich alles weg kann, wenn du das willst.</p></details>
+      <details><summary>Gibt es auch eine Server-Version?</summary><p>Später, ja. Geplant sind zwei: NyuOS Server für Firmen und ein Home Server, den du einfach zuhause hinstellst. Der soll deine PCs sichern und Dateien, Fotos und Filme für alle im Haus bereithalten. Angefangen haben wir damit noch nicht.</p></details>
+      <details><summary>Und Spiele?</summary><p>Dafür braucht es erst 3D-Grafik, das ist Etappe zehn. Spiele mit Anti-Cheat im Kernel, zum Beispiel Valorant, gehen nur, wenn der Hersteller mitmacht. Umgehen werden wir da nichts.</p></details>
+      <details><summary>Kann ein KI-Agent auf meinem PC alles machen?</summary><p>Nein. Öffnest du ein Programm als KI-Agent, kommt es nur an die Ordner und Netzwerkziele, die du ihm gibst. Administratorrechte bekommt es nie, und stoppen kannst du es jederzeit. Das geht bisher nur mit Programmen für die Eingabezeile. Claude Code selbst läuft noch nicht, dafür fehlt Node.js.</p></details>
+      <details><summary>Was ist mit meinen Daten?</summary><p>Kein Tracking. Fehlerberichte wird es geben, aber sie sind ab Werk aus und du siehst vorher, was drinsteht. Zusatzfunktionen sind auch aus, bis du sie selbst einschaltest.</p></details>
+      <details><summary>Ist der Code offen?</summary><p>Ja, unter der GPL. Den Kernel soll es später auch einzeln geben, falls du dir selbst ein System darauf bauen willst.</p></details>
+      <details><summary>Wie geht es mit NyuOS weiter?</summary><p>Ich baue nebenbei weiter dran, aber ohne Garantie, wie schnell es geht. Dafür hab ich zu viele andere Projekte. Wenn du Bock hast, einen Teil zu übernehmen, schreib mir an <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.</p></details>
+    </div>
+  </div>
+
+<!-- FUSS -->
+</main>
+
+<script type="module" src="/seite.js"></script>
+</body>
+</html>

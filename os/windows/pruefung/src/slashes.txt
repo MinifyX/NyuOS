@@ -1,0 +1,8 @@
+ordner: Merkmale ja mehr ja setzen ja kopieren von 5 kopieren nach 5 nach, nur neu 5 Datei nach 183 Ordner nach ja verschieben von ja löschen 5 Ordner löschen ja Ordner anlegen 183
+ordner\: Merkmale ja mehr ja setzen ja kopieren von 3 kopieren nach 3 nach, nur neu 3 Datei nach 183 Ordner nach ja verschieben von ja löschen 5 Ordner löschen ja Ordner anlegen 183
+datei: Merkmale ja mehr ja setzen ja kopieren von ja kopieren nach 32 nach, nur neu 80 Datei nach ja Ordner nach 183 verschieben von ja löschen ja Ordner löschen 267 Ordner anlegen 183
+datei\: Merkmale 267 mehr 267 setzen 267 kopieren von 267 kopieren nach 267 nach, nur neu 267 Datei nach ja Ordner nach 183 verschieben von 267 löschen 267 Ordner löschen 267 Ordner anlegen 183
+neu: Merkmale 2 mehr 2 setzen 2 kopieren von 2 kopieren nach ja nach, nur neu ja Datei nach ja Ordner nach ja verschieben von 2 löschen 2 Ordner löschen 2 Ordner anlegen ja
+neu\: Merkmale 2 mehr 2 setzen 2 kopieren von 2 kopieren nach 267 nach, nur neu 267 Datei nach ja Ordner nach ja verschieben von 2 löschen 2 Ordner löschen 2 Ordner anlegen ja
+fehlt\x\: Merkmale 3 mehr 3 setzen 3 kopieren von 3 kopieren nach 3 nach, nur neu 3 Datei nach 3 Ordner nach 3 verschieben von 3 löschen 3 Ordner löschen 3 Ordner anlegen 3
+aufgeräumt 1

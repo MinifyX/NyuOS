@@ -1,0 +1,106 @@
+ohne Angabe: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden Fehler 1368; Fehler 1008; öffnen ja
+  geschrieben ja: Fehler 1368; Fehler 1008; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, eingeschränkt, ohne eigenes Recht: ja; öffnen Fehler 5
+  danach ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  Client weg ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+namenlos: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden ja; Fehler 1347; öffnen Fehler 1346
+  geschrieben ja: ja; Fehler 1347; öffnen Fehler 1346
+  gelesen ja: ja; Fehler 1347; öffnen Fehler 1346
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Fehler 1347; öffnen Fehler 1346
+  gelesen ja: ja; Fehler 1347; öffnen Fehler 1346
+  danach ja; Fehler 1347; öffnen Fehler 1346
+  Client weg ja; Fehler 1347; öffnen Fehler 1346
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+ausweisen: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  geschrieben ja: ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  gelesen ja: ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  gelesen ja: ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  danach ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  Client weg ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+vertreten: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  geschrieben ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  danach ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  Client weg ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+weiterreichen: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  geschrieben ja: ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  danach ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  Client weg ja; Art 2, Stufe 3, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+ausweisen, folgen: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden Fehler 1368; Fehler 1008; öffnen ja
+  geschrieben ja: Fehler 1368; Fehler 1008; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  gelesen ja: ja; Art 2, Stufe 1, derselbe, eingeschränkt, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  danach ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  Client weg ja; Art 2, Stufe 1, derselbe, voll, ohne eigenes Recht: Fehler 1346; öffnen Fehler 1346
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+Stufe ohne Zeichen: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden Fehler 1368; Fehler 1008; öffnen ja
+  geschrieben ja: Fehler 1368; Fehler 1008; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, eingeschränkt, ohne eigenes Recht: ja; öffnen Fehler 5
+  danach ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  Client weg ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+nur das Nötige: ohne Client Fehler 1368; Fehler 1008; öffnen ja
+  verbunden ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  geschrieben ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  am Client Fehler 1; Fehler 1008; öffnen ja
+  Client schreibt eingeschränkt: anziehen ja, ja
+  davor ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  gelesen ja: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  danach ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  Client weg ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+  getrennt Fehler 1368; Fehler 1008; öffnen ja
+Besitzer, Art 1, Teile 1: ich true, Liste false / ich true, Liste false
+Besitzer, Art 1, Teile 4: 87 / 87
+Besitzer, Art 1, Teile 5: 87 / 87
+Besitzer, Art 6, Teile 1: ich true, Liste false / ich true, Liste false
+Besitzer, Art 6, Teile 4: ich false, Liste true / ich false, Liste true
+Besitzer, Art 6, Teile 5: ich true, Liste true / ich true, Liste true
+eingeschränkt gemeldet, fest: 0
+  voll geschrieben ja; Art 2, Stufe 2, derselbe, eingeschränkt, ohne eigenes Recht: ja; öffnen Fehler 5
+eingeschränkt gemeldet, folgt: 0
+  voll geschrieben ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+mit Ausweis gemeldet: 1346
+Nachricht Fehler 234: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja
+anderer: Fehler 6; Art 2, Stufe 2, derselbe, eingeschränkt, ohne eigenes Recht: ja
+eingeschränkt vertritt voll: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja
+nur hinaus: Fehler 1368; Fehler 1008; öffnen ja
+  geschrieben Fehler 1368; Fehler 1008; öffnen ja
+ohne Namen: ja; Art 2, Stufe 2, derselbe, voll, ohne eigenes Recht: ja; öffnen ja, Fehler 1; Fehler 1008; öffnen ja
+Ereignis Fehler 6, Datei Fehler 1, nichts Fehler 6

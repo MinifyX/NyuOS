@@ -1,0 +1,114 @@
+anlegen 0 vorn true hinten true Art Key Rechte 0 0 f003f Rest 0
+öffnen 80000000 "Nyu Probe" 20019: 0 Rest 2 Rechte 0 0 20019
+öffnen 80000002 "Software" 20019: 0 Rest 0 Rechte 0 0 20019
+  \REGISTRY\MACHINE\Software
+öffnen 80000001 "" 20019: 0 Rest 1 Rechte c0000008 0 0
+öffnen 80000001 "Software" 1: 0 Rest 0 Rechte 0 0 1
+öffnen 80000001 "Software" 101: 0 Rest 0 Rechte 0 0 1
+öffnen 80000000 "" 20019: 0 Rest 0 Rechte c0000008 0 0
+NtOpenKey voll: 0 Key
+NtOpenKey Strich dahinter: 0 Key
+NtOpenKey groß: 0 Key
+NtOpenKey fehlt: c0000034 
+NtOpenKey fehlt tief: c0000034 
+NtOpenKey Strich doppelt: 0 Key
+NtOpenKey leer: c000003b 
+NtOpenKey Registry: 0 Key
+NtOpenKey Maschine: 0 Key
+NtOpenKey Benutzer: 0 Key
+NtOpenKey ohne: c000003b 
+NtOpenKey fremd: c0000024 
+NtOpenKey Unsinn: c0000034 
+NtOpenKey Datei: c0000024 
+NtOpenKey darunter "": 0 true
+NtOpenKey darunter "\\Software": c000003b false
+NtOpenKey darunter "gibtesnicht": c0000034 false
+NtOpenKey darunter "gibt\\esnicht": c0000034 false
+falsches Handle c0000008 c0000024
+genau geschrieben 0
+Ex 0 0 c00000f2
+Rechte 0: c0000022 
+Rechte 1: 0 0 0 1
+Rechte 2000000: 0 0 0 f003f
+Rechte 80000000: 0 0 0 20019
+Rechte 40000000: 0 0 0 20006
+Rechte 10000000: 0 0 0 f003f
+Rechte 100000: c0000022 
+Rechte 101: 0 0 0 1
+Rechte 40: c0000022 
+Rechte 20000: 0 0 0 20000
+NtCreateKey "eins": 0 1 "\\eins"
+NtCreateKey "eins": 0 2 "\\eins"
+NtCreateKey "zwei\\drei": c0000034 9 ""
+NtCreateKey "eins\\zwei": 0 1 "\\eins\\zwei"
+NtCreateKey "\\vier": c000003b 9 ""
+NtCreateKey "": 0 2 ""
+NtCreateKey "eins\\": 0 2 "\\eins\\"
+NtCreateKey "Prozent % und : Stern *": 0 1 "\\Prozent % und : Stern *"
+NtCreateKey "Punkt.": 0 1 "\\Punkt."
+ohne Recht anlegen 0
+setzen 0 0 0 ohne Recht c0000022
+NtQueryValueKey "Zahl" 0 64: 0 20 0000000004000000080000005a00610068006c00
+NtQueryValueKey "Zahl" 1 64: 0 36 00000000040000002000000004000000080000005a00610068006c000000000001020304
+NtQueryValueKey "Zahl" 2 64: 0 16 00000000040000000400000001020304
+NtQueryValueKey "zahl" 2 64: 0 16 00000000040000000400000001020304
+NtQueryValueKey "Zahl" 2 13: 80000005 16 00000000040000000400000001
+NtQueryValueKey "Zahl" 2 12: 80000005 16 000000000400000004000000
+NtQueryValueKey "Zahl" 2 11: c0000023 16 
+NtQueryValueKey "Zahl" 2 0: c0000023 16 
+NtQueryValueKey "Zahl" 1 30: 80000005 36 00000000040000002000000004000000080000005a00610068006c000000
+NtQueryValueKey "Zahl" 1 20: 80000005 36 0000000004000000200000000400000008000000
+NtQueryValueKey "Zahl" 1 19: c0000023 36 
+NtQueryValueKey "Zahl" 0 11: c0000023 20 
+NtQueryValueKey "Zahl" 0 13: 80000005 20 00000000040000000800000000
+NtQueryValueKey "" 2 64: 0 16 00000000010000000400000041000000
+NtQueryValueKey "mit \\ Strich" 2 64: 0 12 000000004d00000000000000
+NtQueryValueKey "mit \\ Strich" 1 64: 0 44 000000004d000000ffffffff00000000180000006d006900740020005c002000530074007200690063006800
+NtQueryValueKey "fehlt" 2 64: c0000034 238 
+NtQueryValueKey "Zahl" 9 64: c000000d 238 
+NtEnumerateValueKey 0 0 64: 0 0
+NtEnumerateValueKey 1 0 64: 0 0
+NtEnumerateValueKey 2 0 64: 0 0
+NtEnumerateValueKey 3 0 64: 8000001a 238
+NtEnumerateValueKey 0 2 4: c0000023 0
+NtQueryKey 0 128: 0 34 00000000120000004e00790075002000500072006f0062006500
+NtQueryKey 1 128: 0 42 00000000ffffffff00000000120000004e00790075002000500072006f0062006500
+NtQueryKey 2 128: 0 44 00000000ffffffff00000000030000002e00000000000000030000001800000004000000
+NtQueryKey 0 16: 80000005 34 0000000012000000
+NtQueryKey 0 15: c0000023 34 
+NtQueryKey 0 20: 80000005 34 00000000120000004e007900
+NtQueryKey 3 4: 80000005 0 
+NtQueryKey 3 0: c0000023 0 
+NtQueryKey 99 64: c000000d 238 
+NtEnumerateKey 0 0 128: 0 24 0000000008000000650069006e007300
+NtEnumerateKey 1 0 128: 0 62 000000002e000000500072006f007a0065006e00740020002500200075006e00640020003a00200053007400650072006e0020002a00
+NtEnumerateKey 2 0 128: 0 28 000000000c000000500075006e006b0074002e00
+NtEnumerateKey 3 0 128: 8000001a 238 
+NtEnumerateKey 0 1 128: 0 32 00000000ffffffff0000000008000000650069006e007300
+NtEnumerateKey 0 0 17: 80000005 24 
+NtEnumerateKey 0 0 3: c0000023 24 
+kopieren 1
+Kopie lesen 0 [1, 2, 3, 4] 4
+Kopie [1, 2, 3, 4] schreiben 5 Rechte 0 0 1
+NtClose 0, danach 6 c0000008
+Merkmale 1 0
+RegCloseKey auf NtOpenKey 0, noch einmal 0
+anderes Objekt c0000024
+Wert weg 0 c0000034 c0000022
+löschen mit Inhalt c0000121 ohne Recht c0000022 Unterschlüssel 0 noch einmal 0
+danach setzen c000017c öffnen c000017c Name true
+danach fragen c000017c c000017c
+neu 0 1, altes Handle c000017c
+HKEY_USERS eigener Zweig: 0 true
+HKEY_USERS Klassen: 0 true
+HKEY_USERS ganz: 0 true
+HKEY_USERS fremd: 2 false
+HKEY_USERS fehlt darunter: 2 false
+HKEY_USERS Klassen fremd: 2 false
+HKEY_USERS selbst: 0 2 \REGISTRY\USER
+öffnen: 0 c0000008
+darunter: 0 true
+mit ntdll: 0 true
+HKEY_USERS anlegen: 0 1 true
+HKEY_USERS anlegen: 0 2 true
+aufräumen 0 0

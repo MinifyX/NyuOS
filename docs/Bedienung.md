@@ -1,0 +1,107 @@
+# Bedienung
+
+Wer Windows kennt, findet sich schnell zurecht. Diese Seite zeigt, wo was ist.
+
+## Anmelden
+
+Nach dem Start siehst du eine Uhr. Drück eine Taste oder klick, dann kommt das Anmelden. Hat dein Konto kein Kennwort, genügt der Knopf.
+
+Ab dem fünften falschen Versuch musst du kurz warten, danach jedes Mal länger, höchstens fünf Minuten. Ganz gesperrt wird ein Konto nie.
+
+Neue Konten, Kennwort und Bild stellst du in den Einstellungen unter „Konto“ ein.
+
+Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter „Anmelden“ fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten und nach dem Abmelden braucht NyuOS einmal das Kennwort.
+
+## Desktop
+
+- **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
+- **Startmenü:** Oben suchst du nach Programmen, Einstellungen und Dateien. Darunter stehen angeheftete, neue und zuletzt benutzte Programme. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
+- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, „Nicht stören“ und „Weniger Bewegung“.
+- **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie im Kontrollzentrum aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
+- **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
+
+Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
+
+## Tastenkürzel
+
+| Tasten | Was passiert |
+|---|---|
+| Windows | Startmenü |
+| Windows + A | Kontrollzentrum |
+| Windows + N | Mitteilungen und Kalender |
+| Windows + V | Verlauf der Zwischenablage |
+| Windows + E | Dateien |
+| Windows + S | Suchen |
+| Windows + I | Einstellungen |
+| Windows + U | Bedienungshilfen |
+| Windows + Leertaste | Tastaturlayout wechseln |
+| Windows + L | Sperren |
+| Windows + D | Alle Fenster verstecken oder zurückholen |
+| Windows + M | Alle Fenster in die Leiste |
+| Windows + 1 bis 9 | Programm an dieser Stelle der Leiste |
+| Windows + Links oder Rechts | Fenster auf die halbe Fläche |
+| Windows + Hoch | Fenster groß |
+| Windows + Runter | Großes Fenster wieder normal, normales Fenster in die Leiste |
+| Windows + Umschalt + Links oder Rechts | Fenster auf den nächsten Bildschirm |
+| Alt + Tab | Zum vorigen Fenster |
+| Alt + F4 | Fenster schließen |
+| Strg + Umschalt + Esc | Systemmonitor |
+
+Alle Kürzel stehen in den Einstellungen unter „Tastatur“, „Tastenkürzel“ auf einem Bild deiner Tastatur. Dort kannst du sie tauschen, ausschalten und freie Tasten mit einem Programm belegen. Hältst du Strg, Alt, Umschalt oder die Windows-Taste, siehst du, was dann darauf liegt. Neben den Ebenen wählst du, wo die Kürzel gelten: überall, in der Konsole, in „Dateien“, im Systemmonitor oder in den Einstellungen.
+
+Kommst du vom Mac, stell unter „Tastatur“, „Vorlage“ auf macOS um. Dann kopiert ⌘C, ⌘ mit der Leertaste sucht, ⌘Q beendet ein Programm und ⌃⌘Q sperrt. Programme von Windows bekommen für ⌘C ganz normal Strg+C. Ohne Apple-Tastatur liegt ⌘ auf Alt neben der Leertaste oder auf der Windows-Taste, wie du willst. Vor dem Umstellen siehst du, was sich ändert, und deine eigenen Kürzel bleiben.
+
+## Eingabezeile
+
+Das Programm heißt „Konsole“ und hat Tabs. Es versteht die üblichen Befehle der Windows-Eingabeaufforderung und einige eigene.
+
+| Befehl | Was er macht |
+|---|---|
+| `hilfe` | Nennt die Befehle |
+| `cd ORDNER`, `dir` | Ordner wechseln und anzeigen |
+| `programme` | Zeigt, was du starten kannst |
+| `NAME` | Startet ein Programm oder öffnet eine Datei |
+| `aufgaben`, `beenden NUMMER` | Laufende Programme zeigen und beenden |
+| `rechte DATEI` | Zeigt, wer was mit der Datei darf |
+| `admin BEFEHL` | Führt etwas mit Administratorrechten aus, nach Rückfrage |
+| `zeit`, `speicher` | Uhrzeit und freier Speicher |
+| `sperren`, `abmelden`, `neustart`, `ausschalten` | Wie im Startmenü |
+| `ssh nutzer@example.com` | Anderen Rechner bedienen |
+| `scp`, `curl` | Dateien übertragen und laden |
+
+Mit `|` gibst du die Ausgabe an das nächste Programm weiter, zum Beispiel `dir | find "txt"`. Mit `>` landet sie in einer Datei, mit `>>` an deren Ende. `<` liest aus einer Datei, `2>` nimmt nur die Fehlermeldungen.
+
+Tasten in der Konsole:
+
+| Tasten | Was passiert |
+|---|---|
+| Tab | Namen ergänzen, mit Umschalt rückwärts |
+| Strg + C | Kopieren, wenn etwas markiert ist, sonst abbrechen |
+| Strg + V | Einfügen |
+| Strg + Umschalt + T | Neuer Tab |
+| Strg + Umschalt + W | Tab schließen |
+| Strg + Tab | Nächster Tab |
+| Strg + Mausrad | Schriftgröße |
+
+Mit der Maus markierst du Text, ein Doppelklick nimmt das ganze Wort. Esc oder ein Klick hebt die Markierung wieder auf. Hast du auf die Vorlage macOS umgestellt, kopiert ⌘C, und Strg + C bricht immer ab.
+
+## Mitgelieferte Programme
+
+- **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Bilder und Texte zeigt es in einer Vorschau.
+- **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist.
+- **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
+- **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.
+- **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
+- **Einstellungen:** Aussehen, Bildschirm, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
+
+Unter „Netzwerk“, „Adapter“ trägst du bei Bedarf eine eigene IPv4-Adresse ein. Antwortet das Gateway nicht, gelten nach 15 Sekunden wieder die alten Werte.
+
+Der Geräte-Manager (`devmgmt.msc`) zeigt oben, was keinen Treiber hat oder ausgeschaltet ist. Netzwerkkarte, USB-Tastatur und USB-Maus lassen sich dort ausschalten, die einzige Tastatur nicht.
+
+Eine neue Auflösung gilt erst zur Probe. Bestätigst du sie nicht in 15 Sekunden, kommt die alte zurück.
+
+## Wenn der Platz knapp wird
+
+Ist auf einem Laufwerk wenig frei, meldet sich NyuOS: erst mit „Wird knapp“, später mit „Fast voll“. Die Meldung schaltest du je Laufwerk ab, direkt in der Mitteilung oder in den Einstellungen unter „Speicher“.
+
+Auf Wunsch räumt NyuOS von selbst auf, jede Woche oder wenn der Platz knapp wird. Ab Werk ist das aus. Eigene Dateien, Setups und offene Dateien fasst es dabei nie von selbst an.

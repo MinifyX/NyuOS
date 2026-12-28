@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Was es noch nicht gibt: gespeicherte Kennwörter, Anmelden mit Kennwort, Änderungen an der Registry als Ganzes.
+use crate::*;
+
+macro_rules! refused {
+    ($($result:ty = $value:expr => $($name:ident($words:literal))*;)*) => { $($(
+        #[bridge::export]
+        pub extern "system" fn $name(_: nt::Values<$words>) -> $result {
+            fail(NOT_SUPPORTED);
+            $value
+        }
+    )*)* };
+}
+const NOT_SUPPORTED: u32 = 50;
+refused! {
+    i32 = 0 => CredReadA(4) CredReadW(4) CredWriteA(2) CredWriteW(2) CredDeleteA(3) CredDeleteW(3) LogonUserW(6) CreatePrivateObjectSecurityEx(8)
+        DestroyPrivateObjectSecurity(1) AddConditionalAce(8);
+    u32 = NOT_SUPPORTED => RegCreateKeyTransactedW(11) RegRenameKey(3)
+        RegLoadKeyW(3) RegUnLoadKeyW(2);
+    // Handles sind hier immer 64 Bit breit, bei 32 Bit also zwei Wörter.
+    u32 = NOT_SUPPORTED => EventSetInformation(5) RegisterTraceGuidsW(8)
+        TraceEvent(3) UnregisterTraceGuids(2);
+    // Ablaufprotokolle anlegen, steuern und auswerten
+    u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5);
+    nt::Full = nt::Full::MAX => GetTraceLoggerHandle(1) OpenTraceW(1);
+    u32 = 0 => GetTraceEnableFlags(2);
+    u8 = 0 => GetTraceEnableLevel(2);
+}
+/// Gelesen wurde nie etwas, also gibt es auch nichts freizugeben.
+#[bridge::export]
+pub extern "system" fn CredFree(_block: *mut u8) {}
+
+/// Eine Nummer, die bis zum Neustart kein zweites Mal vorkommt
+#[bridge::export]
+pub unsafe extern "system" fn AllocateLocallyUniqueId(id: *mut [u32; 2]) -> i32 {
+    if id.is_null() {
+        return fail(998); // ERROR_NOACCESS
+    }
+    let mut random = [0u8; 8];
+    if SystemFunction036(random.as_mut_ptr(), 8) == 0 {
+        return fail(NOT_SUPPORTED);
+    }
+    // Die kleinen Nummern gehören den Privilegien.
+    id.write_unaligned([u32::from_le_bytes([random[0], random[1], random[2], random[3] | 1]), u32::from_le_bytes([random[4], random[5], random[6], random[7] & 0x7f])]);
+    1
+}

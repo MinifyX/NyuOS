@@ -1,0 +1,162 @@
+vorher: 800401f0 -1 0
+nicht angemeldet: 800401f0, Objekt keins, erzeugt 0, gefragt 0
+Klasse unangemeldet: 800401f0 0
+an 0
+erster Thread: 0 3 0
+noch einmal 1, anders 80010106
+mit Merkmalen 1
+zweiter Thread vorher: 800401f0 -1 0
+zweiter Thread: 800401f0, Objekt keins, erzeugt 0, gefragt 0
+zweiter an 0
+zweiter Thread: 0 0 0
+frei an 0
+frei: 0 1 0
+frei anders 80010106
+ohne Anmeldung neben freien: 0 1 1
+ohne Anmeldung: 80040154, Objekt keins, erzeugt 0, gefragt 0
+zweiter Thread nachher: 800401f0 -1 0
+einmal übrig: 0 3 0
+nachher: 800401f0 -1 0
+reserviert 80070057
+falsche Art 80070057
+nach Fehlern: 800401f0 -1 0
+frei 0
+frei: 0 1 0
+Kennung "{00000000-0000-0000-C000-000000000046}": 0 00000000-0000-0000-C000000000000046, 0 00000000-0000-0000-C000000000000046
+Kennung "{0000000c-0000-0000-c000-000000000046}": 0 0000000C-0000-0000-C000000000000046, 0 0000000C-0000-0000-C000000000000046
+Kennung "00000000-0000-0000-C000-000000000046": 800401f3 00000000-0000-0000-0000000000000000, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "{00000000-0000-0000-C000-000000000046": 800401f3 00000000-0000-0000-C000000000000046, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "{00000000-0000-0000-C000-000000000046}x": 800401f3 00000000-0000-0000-C000000000000046, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "{0000000g-0000-0000-C000-000000000046}": 800401f3 00000000-AAAA-AAAA-AAAAAAAAAAAAAAAA, 800401f4 00000000-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "{00000000 0000-0000-C000-000000000046}": 800401f3 00000000-AAAA-AAAA-AAAAAAAAAAAAAAAA, 800401f4 00000000-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "": 800401f3 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung "gibt.es.nicht": 800401f3 00000000-0000-0000-0000000000000000, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Kennung " {00000000-0000-0000-C000-000000000046}": 800401f3 00000000-0000-0000-0000000000000000, 80070057 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+leer: 0 00000000-0000-0000-0000000000000000
+leer: 0 00000000-0000-0000-0000000000000000
+Text: 0 {0000000C-0000-0000-C000-000000000046}
+Name fehlt: 800401f3 00000000-0000-0000-0000000000000000
+kein Name: 80040154 true
+an 0
+Klasse: 0, Objekt da, erzeugt 1, gefragt 1
+noch einmal: 0, Objekt da, erzeugt 1, gefragt 1
+alle Arten: 0, Objekt da, erzeugt 1, gefragt 1
+andere Schnittstelle: 80004002, Objekt keins, erzeugt 1, gefragt 1
+nur Programme: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Art 0: 80040154, Objekt keins, erzeugt 0, gefragt 0
+nur Helfer: 80040154, Objekt keins, erzeugt 0, gefragt 0
+kennt sie nicht: 80040111, Objekt keins, erzeugt 0, gefragt 1
+scheitert: 80004005, Objekt keins, erzeugt 0, gefragt 1
+ohne Datei: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Datei fehlt: 8007007e, Objekt keins, erzeugt 0, gefragt 0
+ohne Einstieg: 800401f9, Objekt keins, erzeugt 0, gefragt 0
+in Anführungszeichen: 0, Objekt da, erzeugt 1, gefragt 1
+nur Modell: 80040154, Objekt keins, erzeugt 0, gefragt 0
+unbekannt: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Ersatz: 0, Objekt da, erzeugt 1, gefragt 1
+Apartment: 0, Objekt da, erzeugt 1, gefragt 1
+Unsinn: 80040156, Objekt keins, erzeugt 0, gefragt 0
+both: 0, Objekt da, erzeugt 1, gefragt 1
+umschlossen: 80040110 0
+ohne Ziel: 80070057
+Klassenobjekt: 0 true
+falsche Schnittstelle: 80004002 0
+mehrere: 80012 [true 0][false 80004002][true 0]
+mehrere, keine passt: 80004002 0 80004002
+mehrere, null: 80070057
+NyuOS.Pruefung.1: 0 6E79756F-7343-4001-9F4D546573744E79, 0 6E79756F-7343-4001-9F4D546573744E79
+nyuos.pruefung: 0 6E79756F-7343-4001-9F4D546573744E79, 0 6E79756F-7343-4001-9F4D546573744E79
+NyuOS.Kaputt: 800401f3 00000000-0000-0000-0000000000000000, 800401f3 AAAAAAAA-AAAA-AAAA-AAAAAAAAAAAAAAAA
+Name dazu: 0 NyuOS.Pruefung.1
+darf weg? gefragt true
+frei an 0
+Both: 0, Objekt da, erzeugt 1, gefragt 1
+Free: 0, Objekt da, erzeugt 1, gefragt 1
+an 0
+entfernt: 80040154, Objekt keins, erzeugt 0, gefragt 0
+unangemeldet: 800401f0 7
+an 0
+ohne Objekt: 80070057
+Anmeldung 1 0: 0 true
+  eingebaut: 0, Objekt da, erzeugt 1, gefragt 0
+  noch einmal: 80040154, Objekt keins, erzeugt 0, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 1 1: 0 true
+  eingebaut: 0, Objekt da, erzeugt 1, gefragt 0
+  noch einmal: 0, Objekt da, erzeugt 1, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 4 0: 0 true
+  eingebaut: 80040154, Objekt keins, erzeugt 0, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 4 1: 0 true
+  eingebaut: 0, Objekt da, erzeugt 1, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 4 2: 0 true
+  eingebaut: 80040154, Objekt keins, erzeugt 0, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 5 2: 0 true
+  eingebaut: 0, Objekt da, erzeugt 1, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 4 5: 0 true
+  eingebaut: 80040154, Objekt keins, erzeugt 0, gefragt 0
+  freigegeben 0
+  danach: 0, Objekt da, erzeugt 1, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+Anmeldung 0 1: 0 true
+  eingebaut: 0, Objekt da, erzeugt 1, gefragt 0
+  ab 0, wieder 0
+  abgemeldet: 80040154, Objekt keins, erzeugt 0, gefragt 0
+doppelt: 0 0 true
+  einer weg: 0, Objekt da, erzeugt 1, gefragt 0
+anhalten 0
+Programm zählt: 1 2 1 0
+starten: 0
+festhalten: 0 true, 0 true
+trennen: 0
+Nummer des Prozesses true
+Speicher: 0
+Speicher, falsch: 80070057
+  0 0 80004002
+  Größe 100 -1, unseres 1 -1
+  Größe 300
+  leer true
+Strom: 0
+  0 0 0 80004002
+  lesen leer 0 0
+  schreiben 0 10
+  springen 0 0: 0 0
+  springen 4 0: 0 4
+  springen 2 1: 0 6
+  springen -3 2: 0 7
+  springen -20 0: 80030019 7
+  springen -20 1: 80030019 7
+  springen 100 2: 0 110
+  springen 0 1: 0 110
+  springen 0 3: 80030019 110
+  springen -1 0: 80030019 110
+  hinter dem Ende 0 0
+  der Rest 0 4 "Welt"
+  dahinter 0, 0 Art 2 Größe 21 Modus 0 Sperren 0
+  Lücke [108, 116] 120
+  zweiter 0
+  eigene Stelle 21
+  gemeinsamer Inhalt 0 1 33
+  kürzen 0
+  jetzt 5 0
+  umfüllen 0 4 4
+  Speicher 0 "allo" true
+  kein Strom von hier 80070057
+  Reste 0 0 0
+an 0
+frei beweglich 0
+  0 true
+einpacken 0
+auspacken 0 true
+Übrig: 0 0 0

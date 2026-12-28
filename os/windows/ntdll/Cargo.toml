@@ -1,0 +1,17 @@
+[package]
+name = "ntdll"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+base = { path = "../base" }
+bridge = { path = "../bridge" }
+
+[build-dependencies]
+nt = { path = "../../nt" }

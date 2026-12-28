@@ -1,0 +1,14 @@
+diff --git a/os/kernel/src/selftest/programs.rs b/os/kernel/src/selftest/programs.rs
+index a3d9da2..487bffa 100644
+--- a/os/kernel/src/selftest/programs.rs
++++ b/os/kernel/src/selftest/programs.rs
+@@ -253,6 +253,9 @@ pub fn random() {
+         let (_, pulled, refused) = done().find(|&(number, ..)| number == wanted).unwrap();
+         assert!(pulled == 0 && refused > 0, "{what} ohne Maustaste: {pulled} mal gelungen, {refused} mal nicht");
+     }
++    for (number, worked, failed) in done().filter(|&(number, ..)| !ends(number)) {
++        println!("Gelungen: {number} {worked} Mal, {failed} Mal nicht");
++    }
+     let least = least();
+     let wanted = done().find(|&(number, ..)| number == least.1).unwrap();
+     assert!(least.0 >= 3, "Zufallstest: Aufruf {} gelang nur {} Mal und scheiterte {} Mal, {rounds} Runden", least.1, least.0, wanted.2);

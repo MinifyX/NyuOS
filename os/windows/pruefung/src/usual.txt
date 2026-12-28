@@ -1,0 +1,26 @@
+bleibt gleich: true, läuft ab [ffffffff, 7fffffff], Art 1, Stufe 0, belegt 4096
+Gruppen stimmen: true
+Kopie: gleiche Nummer false, gleiche Anmeldung true, Art 2, Stufe 2
+geändert: gleiche Nummer true, gleiche Änderung false
+Anmeldung: 1 0xc0000007 [1, 3, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0] Some(c0000007)
+verboten: ja
+  1 0xc0000010 [1, 3, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0] Some(c0000010)
+als Grenze: ja
+  1 0xc0000007 [1, 3, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0] Some(c0000007)
+setzen: ja
+  Fehler 122, 56, ja, true [380002, 2, 140000, 10000000, 101, 1000000, 0, 140001, 40000, 101, 1000000, 0, 0, 0]
+verdoppelt: ja
+  Fehler 122, 56, ja, true [380002, 2, 140000, 10000000, 101, 1000000, 0, 140001, 40000, 101, 1000000, 0, 0, 0]
+eingeschränkt: ja
+  Fehler 122, 56, ja, true [380002, 2, 140000, 10000000, 101, 1000000, 0, 140001, 40000, 101, 1000000, 0, 0, 0]
+leere Liste: ja
+  Fehler 122, 8, ja, true [80002, 0]
+keine Liste: ja
+  Fehler 122, 0, ja, keine Liste
+die Kopie bleibt: Fehler 122, 56, ja, true [380002, 2, 140000, 10000000, 101, 1000000, 0, 140001, 40000, 101, 1000000, 0, 0, 0]
+zu klein: Fehler 1336
+falsche Fassung: Fehler 1336
+Einträge fehlen: Fehler 1336
+falscher Zeiger: Fehler 998, zu kurz: Fehler 24
+  Fehler 122, 8, ja, true [80002, 0]
+nur ansehen: Fehler 5

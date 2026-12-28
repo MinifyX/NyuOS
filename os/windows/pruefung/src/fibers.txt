@@ -1,0 +1,8 @@
+Thread 0 0 1281
+falsche Wünsche 0 87
+Faser 1 Wert 1234 noch einmal 0 1280
+neu true Werte [1, 2, 3]
+Schritte 300 eigener Platz 7 Rechnung true
+aufgeräumt 100 300 600 zurück 1 0 Platz 7 frei 1 607
+Ende 0 0
+Ende 0 1

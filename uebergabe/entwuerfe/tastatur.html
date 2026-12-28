@@ -1,0 +1,35 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=teile.css><style>
+body{width:1760px;padding:36px 40px 40px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:34px 32px}.g2>div{min-width:0}
+.side{width:236px;padding:14px 10px}.side .nav{height:36px;font-size:13.5px;margin-bottom:2px}.main{padding:18px 24px 22px}.ttl{margin-bottom:14px}
+.card .row small{font-size:13px;line-height:17px}.pn{width:36px;height:36px;border-radius:10px;background:var(--elevated);display:grid;place-items:center;flex:none}
+.dlg{height:100%;display:flex;flex-direction:column}.kopf{background:var(--surface);border-bottom:1px solid var(--hair);padding:18px 24px 15px}.kopf b{font-size:16px;display:block;line-height:22px}.kopf span{color:var(--muted)}
+.mi{flex:1;display:grid;place-items:center;align-content:center;gap:20px;padding:0 24px;text-align:center}.fu{display:flex;gap:8px;padding:0 24px 20px}.fu .r{margin-left:auto}
+.zei{width:104px;height:104px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:0 5px 0 var(--border);display:grid;place-items:center;font-size:54px;font-weight:600}
+.gross{font-size:20px;font-weight:700;line-height:28px}.pu{display:flex;gap:7px;justify-content:center}.pu i{width:8px;height:8px;border-radius:4px;background:var(--border)}.pu .a{background:var(--accent)}
+.kopf .ok{color:#1f9d76;display:inline-block;vertical-align:-4px;margin-right:6px}.vor{padding:16px 0 14px;border-top:1px solid var(--hair)}.row.h{min-height:56px}
+</style><h1>Tastatur und Layout</h1><p class=cap>Neue Seite „Tastatur“ in den Einstellungen. Die Erkennung kommt auch bei der Einrichtung und wenn eine neue Tastatur angesteckt wird.</p><div class=g2 id=a></div>
+<script>onerror=(e,f,l)=>document.body.append(e+' '+l)</script><script src=teile.js></script><script src=tasten.js></script><script>{
+Object.assign(pg,{Aussehen:pg.Darstellung,Bildschirm:['#1597a5','<rect x="5" y="6" width="14" height="9.500" rx="1.500" class="w"/><path d="M9 18.500h6" class="w"/>'],Tastatur:['#b8527c','<rect x="4.500" y="7.500" width="15" height="9.500" rx="1.800" class="w"/><path d="M7.500 10.500h.1M10.500 10.500h.1M13.500 10.500h.1M16.500 10.500h.1M9 14h6" class="w"/>'],Energie:['#1f9d76','<path d="M13 5l-5 8h4l-1 6 5-8h-4z" class="w"/>'],Bedienungshilfen:['#8a5ce6','<circle cx="12" cy="6.500" r="1.500" fill="#fff"/><path d="M7 10l5 1 5-1M12 11v3.500l-2.500 4M12 14.500l2.500 4" class="w"/>']});
+const S=['Aussehen','Bildschirm','Tastatur','Konto','Speicher','Netzwerk','Datum und Uhrzeit','Energie','Bedienungshilfen','Standardprogramme','Datenschutz & Sicherheit','Über dieses System'];
+const W=(b,h)=>win('Einstellungen',side('Tastatur',S)+`<div class=main>${b}</div>`,`height:${h}px`);
+const box=(t,c,b)=>`<div><h2>${t}</h2><p class=cap>${c}</p>${b}</div>`;
+const kb='<svg class="z" width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="10" rx="2"/><path d="M5 8.300h.1M8.300 8.300h.1M11.600 8.300h.1M15 8.300h.1M6.500 11.800h7"/></svg>';
+const H1=742,H2=486;
+const D=(k,s,m,f,h=H2)=>win('Tastatur erkennen',`<div class=dlg style="flex:1"><div class=kopf><b>${k}</b><span>${s}</span></div><div class=mi>${m}</div><div class=fu>${f}</div></div>`,`height:${h}px`);
+const pu=n=>`<div class=pu>${[1,2].map(i=>`<i class="${i<=n?'a':''}"></i>`).join('')}</div>`;
+a.innerHTML=
+box('Einstellungen, Tastatur','Jede Tastatur behält ihr eigenes Layout, auch wenn zwei gleichzeitig angeschlossen sind.',W(`<div class=ttl>Tastatur</div>
+ <div class=card><div class="row h"><div class=pn>${kb}</div><div class=g>USB-Tastatur<small>Von selbst erkannt</small></div><div class=val>Deutsch ${z('down',18)}</div></div>
+ <div class=vor>${tastatur('de',33.500,28,{},{klein:1,nav:false,g:3})}</div>
+ <div class="row h"><div class=pn>${kb}</div><div class=g>Eingebaute Tastatur<small>Erkannt mit zwei Tasten</small></div><div class=val>Englisch (USA) ${z('fwd',18)}</div></div></div>
+ <div style="display:flex;gap:8px;margin-top:12px"><span class=btn>Neu erkennen</span><span class=btn>Ausprobieren</span></div>
+ <div class=sec>Weitere Layouts</div><div class=card><div class="row h"><div class=g>Mit Starttaste+Leertaste wechseln<small>Das aktuelle steht dann neben der Uhr, auch beim Anmelden.</small></div><span class=btn>Hinzufügen</span></div></div>
+ <div class=sec>Bedienung</div><div class=card><div class="row h"><div class=g>Tastenkürzel<small>Alle ansehen und selbst umlegen</small></div>${z('fwd',18)}</div></div>`,H1))+
+box('Layout auswählen','Wer sein Layout kennt, sucht es einfach. Das Bild zeigt sofort, wie es aussieht.',W(`<div class=ttl><span style="color:var(--muted);font-weight:400;display:flex;align-items:center;gap:6px">${z('back',20,'var(--ink)')} Tastatur ›</span> Layout</div>
+ <div class="field on" style="margin-bottom:12px">fran</div>
+ <div class=card>${[['Französisch','AZERTY, Frankreich',1],['Französisch (Belgien)','AZERTY'],['Französisch (Kanada)','QWERTY'],['Französisch (Schweiz)','QWERTZ']].map(([n,s,o])=>`<div class="row h"><svg width=20 height=20><circle cx=10 cy=10 r=${o?6.5:8.5} fill="${o?'#fff':'none'}" stroke="${o?'var(--accent)':'var(--control)'}" stroke-width="${o?6:1.5}"/></svg><div class=g>${n}<small>${s}</small></div></div>`).join('')}</div>
+ <div class=card style="margin-top:12px"><div class=vor style="border:0;padding-top:16px">${tastatur('fr',33.500,28,{},{klein:1,nav:false,g:3})}</div></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span class=btn>Abbrechen</span><span class="btn go">Übernehmen</span></div>`,H1))+
+box('Erkennen, Schritt 1','Nur wenn die Tastatur ihr Layout nicht selbst meldet. Man drückt, was auf der Taste steht.',D('Welche Tastatur hast du?','Drück die Taste, auf der dieses Zeichen steht.',`<div class=zei>Z</div>${pu(1)}`,`<span class=btn>Selbst auswählen</span><span class="btn r">Diese Taste gibt es nicht</span>`))+
+box('Erkennen, Ergebnis','Meist reichen zwei bis drei Tasten. Danach kann man es gleich ausprobieren.',D('<span class=ok>'+z('check',20)+'</span>Deutsch','Erkannt mit Z und ß',`${tastatur('de',46,38,{},{klein:1,nav:false,g:4,nur:['z','ß']})}<div class="field on" style="width:420px;text-align:left">Zum Ausprobieren: äöüß @€</div>`,`<span class=btn>Stimmt nicht</span><span class="btn go r">Übernehmen</span>`));
+}</script>

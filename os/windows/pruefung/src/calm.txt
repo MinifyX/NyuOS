@@ -1,0 +1,17 @@
+Zurück ohne Anfang: 0 Fehler 401, jetzt 0
+Anfang: 1 Fehler 0, jetzt -4
+noch ein Anfang: 0 Fehler 400, jetzt -4
+darin höher: 1 Fehler 0, jetzt 1
+zurück: 1 Fehler 0, jetzt 0
+noch einmal zurück: 0 Fehler 401, jetzt 0
+tiefer: 1 Fehler 0, jetzt -1
+Anfang: 1 Fehler 0, jetzt -4
+zurück: 1 Fehler 0, jetzt -1
+gewöhnlich: 1 Fehler 0, jetzt 0
+beides: 0 Fehler 87, jetzt 0
+Anfang über ein Handle: 1 Fehler 0, jetzt -4
+zurück über ein Handle: 1 Fehler 0, jetzt 0
+zurück: 0 Fehler 401, jetzt 0
+falsches Handle: 0 Fehler 6, jetzt 0
+Anfang für einen anderen: 0 Fehler 87, jetzt 0
+zurück für einen anderen: 0 Fehler 87, jetzt 0

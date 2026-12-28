@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! `Shell_NotifyIcon`. Einen Infobereich mit Symbolen hat die Taskleiste noch nicht, deshalb gelingt es nicht, ein sichtbares Symbol
+//! anzulegen. Gemerkt wird es trotzdem: Hinweise daran erscheinen als Mitteilung, und das Programm erfährt, was damit geschah.
+//! Verborgene Symbole verhalten sich wie unter Windows, siehe `pruefung/src/hints.rs`.
+use alloc::vec::Vec;
+use base::text::{from_ansi, utf16};
+use client::{ntdll::NyuNotify, set_last_error, Mutex};
+use core::mem::{size_of, zeroed};
+use nt::{notify::*, Status, Text, Word};
+
+const ADD: u32 = 0;
+const MODIFY: u32 = 1;
+const DELETE: u32 = 2;
+const SET_VERSION: u32 = 4;
+/// `NIF_…`
+const MESSAGE: u32 = 1;
+const STATE: u32 = 8;
+const INFO: u32 = 0x10;
+const GUID: u32 = 0x20;
+const REALTIME: u32 = 0x40;
+const HIDDEN: u32 = 1;
+/// E_FAIL, so meldet es Windows.
+const FAILED: u32 = 0x8000_4005;
+
+/// NOTIFYICONDATA, `T` ist ein Zeichen
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Data<T> {
+    size: u32,
+    window: Word,
+    id: u32,
+    flags: u32,
+    message: u32,
+    icon: Word,
+    tip: [T; 128],
+    state: u32,
+    mask: u32,
+    info: [T; 256],
+    version: u32,
+    title: [T; 64],
+    kind: u32,
+    guid: [u32; 4],
+    balloon: Word,
+}
+struct Icon {
+    window: u64,
+    id: u32,
+    guid: Option<[u32; 4]>,
+    message: u32,
+    hidden: bool,
+    modern: bool,
+}
+static ICONS: Mutex<Vec<Icon>> = Mutex::new(Vec::new());
+
+fn call(action: u32, icon: &Icon, title: &[u16], text: &[u16]) -> bool {
+    // So heißt das Fenster im Kernel. Kindfenster kennt er nicht.
+    if icon.window & 15 != 0 {
+        return false;
+    }
+    unsafe { NyuNotify(action, (icon.window >> 4) as u32, icon.message, icon.id, &Text::new(title), &Text::new(text)) == Status::SUCCESS }
+}
+/// Zeigt den Hinweis oder nimmt mit einem leeren den vorigen zurück.
+fn hint(icon: &Icon, flags: u32, title: &[u16], text: &[u16]) -> bool {
+    if text.is_empty() {
+        return call(NOTIFY_HIDE | NOTIFY_FORGET, icon, &[], &[]);
+    }
+    let more = if icon.modern { NOTIFY_MODERN } else { 0 } | if flags & REALTIME != 0 { NOTIFY_NOW } else { 0 };
+    call(NOTIFY_SHOW | more, icon, title, text)
+}
+fn work<T: Copy>(action: u32, data: &Data<T>, text: impl Fn(&[T]) -> Vec<u16>) -> bool {
+    let mut icons = ICONS.lock();
+    icons.retain(|icon| unsafe { gui::IsWindow(icon.window) } != 0);
+    let guid = (data.flags & GUID != 0).then_some(data.guid);
+    let at = icons.iter().position(|icon| if guid.is_some() { icon.guid == guid } else { icon.window as Word == data.window && icon.id == data.id });
+    let hides = data.flags & STATE != 0 && data.mask & HIDDEN != 0;
+    let at = match (action, at) {
+        (ADD, None) if unsafe { gui::IsWindow(data.window as u64) } != 0 => {
+            icons.push(Icon { window: data.window as u64, id: data.id, guid, message: 0, hidden: false, modern: false });
+            icons.len() - 1
+        }
+        (MODIFY, Some(at)) => at,
+        (DELETE, Some(at)) => {
+            call(NOTIFY_HIDE, &icons.remove(at), &[], &[]);
+            return true;
+        }
+        (SET_VERSION, Some(at)) if matches!(data.version, 0 | 3 | 4) => {
+            icons[at].modern = data.version == 4;
+            return true;
+        }
+        _ => return false,
+    };
+    let icon = &mut icons[at];
+    if data.flags & MESSAGE != 0 {
+        icon.message = data.message;
+    }
+    if hides {
+        icon.hidden = data.state & HIDDEN != 0;
+    }
+    let shown = data.flags & INFO != 0 && hint(icon, data.flags, &text(&data.title), &text(&data.info));
+    // Wer ein sichtbares Symbol haben will, soll wissen, dass es keines gibt.
+    icon.hidden || action == MODIFY && shown
+}
+/// Liest davon so viel, wie es in der Fassung des Programms gibt. Unbekannte Größen gelten als die älteste, die hatte nur Symbol und Text.
+unsafe fn read<T: Copy>(data: *const Data<T>) -> Data<T> {
+    let mut own: Data<T> = zeroed();
+    let first = core::mem::offset_of!(Data<T>, tip) + 64 * size_of::<T>();
+    let known = [core::mem::offset_of!(Data<T>, guid), core::mem::offset_of!(Data<T>, balloon), size_of::<Data<T>>()];
+    let size = known.into_iter().find(|&size| size == (*data).size as usize).unwrap_or(first);
+    core::ptr::copy_nonoverlapping(data.cast::<u8>(), (&raw mut own).cast(), size);
+    own
+}
+fn answer(done: bool) -> i32 {
+    set_last_error(if done { 0 } else { FAILED });
+    done.into()
+}
+#[bridge::export]
+pub unsafe extern "system" fn Shell_NotifyIconW(action: u32, data: *const Data<u16>) -> i32 {
+    answer(!data.is_null() && work(action, &read(data), |text| text.iter().copied().take_while(|&unit| unit != 0).collect()))
+}
+#[bridge::export]
+pub unsafe extern "system" fn Shell_NotifyIconA(action: u32, data: *const Data<u8>) -> i32 {
+    answer(!data.is_null() && work(action, &read(data), |text| utf16(from_ansi(text.split(|&byte| byte == 0).next().unwrap_or(&[]))).collect()))
+}
