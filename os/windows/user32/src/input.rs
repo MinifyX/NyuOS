@@ -397,7 +397,7 @@ pub extern "system" fn WindowFromPoint(point: Point) -> u64 {
     let tops = state.windows.iter().rev().filter(|(_, window)| !window.is_child()).map(|(&handle, _)| handle);
     for top in active.into_iter().chain(tops) {
         // Was durchsichtig für Klicks ist (WS_EX_LAYERED und WS_EX_TRANSPARENT), zählt nicht.
-        if state.windows.get(&top).is_some_and(|w| w.has(window::WS_VISIBLE) && w.ex_style & 0x8_0020 != 0x8_0020 && w.frame.contains(point.x, point.y)) {
+        if state.windows.get(&top).is_some_and(|w| w.has(window::WS_VISIBLE) && w.ex_style & 0x8_0020 != 0x8_0020 && w.covers(point.x, point.y)) {
             found = top;
             break;
         }

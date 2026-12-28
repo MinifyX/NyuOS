@@ -207,7 +207,7 @@ pub unsafe fn paint(handle: u64) {
         ROUND_BORDER => {
             // Hinter den runden Ecken liegt das Elternfenster.
             SaveDC(dc);
-            NyuFillRect(dc, &outer, draw::control_colors(behind(handle).unwrap_or(parent), WM_CTLCOLORSTATIC, dc));
+            NyuFillRect(dc, &outer, draw::control_colors(behind(handle).unwrap_or(parent), WM_CTLCOLORSTATIC, dc, handle));
             RestoreDC(dc, -1);
             let line = if !enabled { BORDER } else if focus { INK } else { CONTROL };
             field(dc, &outer, CONTROL_RADIUS, line, back);

@@ -179,6 +179,12 @@ unsafe fn find(after: u64) -> u64 {
     panic!("Kein Fenster");
 }
 
+/// Dasselbe Programm in einem zweiten Prozess: Nur wer nach Fenstern für Nachrichten fragt, findet eines. So merkt Chrome, dass es schon läuft.
+pub unsafe fn seek(window: &str) -> u32 {
+    let (class, title) = (wide(NAME), wide("Nur Nachrichten"));
+    let find = |parent: i64| FindWindowExW(parent as u64, 0, class.as_ptr(), title.as_ptr());
+    if find(0) == 0 && find(-3) == window.parse().unwrap() { 13 } else { 14 }
+}
 /// Ein anderes Programm: findet nichts und kommt auch mit der richtigen Nummer nicht heran.
 /// 10, wenn es so ist, 11, wenn es das Fenster findet.
 pub unsafe fn stranger(window: &str) -> u32 {
@@ -249,9 +255,12 @@ pub unsafe fn run() {
     }
     assert!(give(other, own, 1, &pattern((256 << 10) + 1)) == 0);
     assert!(give(other, own, 2, &[]) == 1006);
-    // Auch ein Fenster nur für Nachrichten bekommt Antwort, finden lässt es sich aber nicht.
+    // Auch ein Fenster nur für Nachrichten bekommt Antwort, finden kann es aber nur, wer genau danach fragt.
     let hidden = CreateWindowExW(0, wide(NAME).as_ptr(), wide("Nur Nachrichten").as_ptr(), 0, 0, 0, 0, 0, -3i64 as u64, 0, 0, 0);
     assert!(hidden != 0 && FindWindowW(null(), wide("Nur Nachrichten").as_ptr()) != hidden);
+    assert!(FindWindowExW(-3i64 as u64, 0, wide(NAME).as_ptr(), wide("Nur Nachrichten").as_ptr()) == hidden);
+    assert!(FindWindowExW(-3i64 as u64, 0, wide(NAME).as_ptr(), wide("Absender").as_ptr()) == 0);
+    assert!(ended(launch(PROGRAM, &format!("briefe-verborgen {hidden}"))) == 13);
     assert!(give(other, hidden, 2, &[]) == 1006 && give(other, hidden, 9, &[]) == 1 && give(other, own, 9, &[]) == 1);
     assert!(DestroyWindow(hidden) == 1 && IsWindow(hidden) == 0 && give(other, hidden, 9, &[]) == 0);
     assert!(is_trusted(other) && !is_trusted(own) && !is_trusted(1 << 4));

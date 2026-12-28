@@ -225,8 +225,11 @@ pub extern "system" fn SetLayeredWindowAttributes(handle: u64, key: u32, alpha: 
     if window.is_child() {
         return fail(NOT_SUPPORTED);
     }
-    let without = if window.glass { nt::window::PER_PIXEL } else { nt::window::NO_KEY };
-    let shown_key = if flags & 1 != 0 { (key & 0xff_ffff).swap_bytes() >> 8 } else { without };
+    // Eine durchsichtige Farbe und eine Form zugleich kann der Kernel nicht.
+    if flags & 1 != 0 && window.shape.is_some() {
+        return fail(NOT_SUPPORTED);
+    }
+    let shown_key = if flags & 1 != 0 { (key & 0xff_ffff).swap_bytes() >> 8 } else { window.depth() };
     let shown_alpha = if flags & 2 != 0 { alpha.into() } else { 255 };
     if done(unsafe { NyuSetWindowOpacity(window.kernel, shown_alpha, shown_key) }) == 0 {
         return 0;

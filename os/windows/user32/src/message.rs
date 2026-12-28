@@ -1142,7 +1142,7 @@ pub unsafe extern "system" fn DefWindowProcW(handle: u64, message: u32, first: u
                 return 1;
             }
         }
-        WM_CTLCOLOREDIT..=WM_CTLCOLORSTATIC => return draw::control_colors(handle, message, first) as i64,
+        WM_CTLCOLOREDIT..=WM_CTLCOLORSTATIC => return draw::control_colors(handle, message, first, second as u64) as i64,
         WM_MOUSEWHEEL => {
             let parent = window::GetAncestor(handle, 1);
             if parent != 0 {

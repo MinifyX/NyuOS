@@ -230,7 +230,8 @@ pub unsafe extern "system" fn FlashWindowEx(info: *const [nt::Word; 4]) -> i32 {
 }
 // ---- Zugeschnittene Fenster ----
 
-/// Der Bereich gehört danach dem Fenster. Äußere Fenster schneidet nur der Kernel zu, und der kennt keine freie Form.
+/// Der Bereich gehört danach dem Fenster. Bei einem äußeren Fenster scheint durch, was nicht dazugehört, und Klicks gehen dort hindurch.
+/// Mit unserer Titelleiste geht das nicht, die zeichnet der Kernel.
 #[bridge::export]
 pub unsafe extern "system" fn SetWindowRgn(handle: u64, region: u64, redraw: i32) -> i32 {
     let mut shape = None;
@@ -245,8 +246,22 @@ pub unsafe extern "system" fn SetWindowRgn(handle: u64, region: u64, redraw: i32
     let mut state = state();
     let Some(window) = state.windows.get_mut(&handle) else { return fail(ERROR_INVALID_WINDOW) };
     if !window.is_child() {
-        if shape.is_some() {
+        let keyed = window.layer.is_some_and(|layer| layer.2 & 1 != 0);
+        if shape.is_some() && (window.has(WS_CAPTION) || window.picture.is_some() || keyed) {
             return fail(station::ERROR_NOT_SUPPORTED);
+        }
+        let (before, old) = (window.depth(), core::mem::replace(&mut window.shape, shape));
+        if window.depth() != before && !keyed && window.picture.is_none() {
+            let alpha = window.layer.filter(|layer| layer.2 & 2 != 0).map_or(255, |layer| layer.1);
+            if done(NyuSetWindowOpacity(window.kernel, alpha.into(), window.depth())) == 0 {
+                window.shape = old;
+                return fail(station::ERROR_NOT_SUPPORTED);
+            }
+        }
+        window.dirty = Rect::new(0, 0, i32::MAX, i32::MAX);
+        drop(state);
+        if region != 0 {
+            gdi::DeleteObject(region);
         }
         return 1;
     }

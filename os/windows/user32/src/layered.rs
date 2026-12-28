@@ -66,11 +66,12 @@ pub unsafe extern "system" fn NyuSetGlass(handle: u64, on: i32) -> u32 {
     if window.glass == on {
         return 0;
     }
+    let before = window.depth();
     window.glass = on;
     // Mit eigenen Bildern oder einer durchsichtigen Farbe gilt schon etwas anderes.
-    if window.picture.is_none() && window.layer.is_none_or(|layer| layer.2 & 1 == 0) {
+    if window.depth() != before && window.picture.is_none() && window.layer.is_none_or(|layer| layer.2 & 1 == 0) {
         let alpha = window.layer.filter(|layer| layer.2 & 2 != 0).map_or(255, |layer| layer.1);
-        if done(NyuSetWindowOpacity(window.kernel, alpha.into(), if on { PER_PIXEL } else { nt::window::NO_KEY })) == 0 {
+        if done(NyuSetWindowOpacity(window.kernel, alpha.into(), window.depth())) == 0 {
             window.glass = !on;
             return NOT_SUPPORTED;
         }
@@ -84,7 +85,7 @@ unsafe fn update(handle: u64, new: &Update) -> i32 {
         None => return fail(ERROR_INVALID_WINDOW),
         // Beides zusammen geht auch bei Windows nicht.
         Some(window) if window.ex_style & WS_EX_LAYERED == 0 || window.layer.is_some() => return fail(ERROR_INVALID_PARAMETER),
-        Some(window) if window.is_child() => return fail(NOT_SUPPORTED),
+        Some(window) if window.is_child() || window.shape.is_some() => return fail(NOT_SUPPORTED),
         Some(window) => (window.kernel, window.frame, window.surface, window.picture.as_ref().map(|picture| picture.alpha), Scale::new(window.percent)),
     };
     let kind = new.flags & !SAME_SIZE;

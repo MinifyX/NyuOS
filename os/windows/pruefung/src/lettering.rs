@@ -353,6 +353,23 @@ pub unsafe fn run() -> String {
     SEEN = 0;
     put!("alte Liste" EnumFontFamiliesW(dc, null(), seen, 2), SEEN, { SEEN = 0; EnumFontFamiliesW(dc, crate::wide("Gibt es nicht").as_ptr(), seen, 2) }, SEEN);
 
+    // Gezeichneter Text löscht den gemerkten Fehler, kein Text lässt ihn stehen.
+    for count in [0, 2] {
+        let mut after = [0; 4];
+        SetLastError(77);
+        GetTextExtentPoint32W(dc, text.as_ptr(), count, &mut size);
+        after[0] = GetLastError();
+        SetLastError(77);
+        GetTextExtentPointW(dc, text.as_ptr(), count, &mut size);
+        after[1] = GetLastError();
+        SetLastError(77);
+        ExtTextOutW(dc, 0, 0, 0, core::ptr::null(), text.as_ptr(), count as u32, core::ptr::null());
+        after[2] = GetLastError();
+        SetLastError(77);
+        TextOutW(dc, 0, 0, text.as_ptr(), count);
+        after[3] = GetLastError();
+        put!("Fehler nach Text" count, after);
+    }
     // Ohne DC
     macro_rules! gone {
         ($($name:literal $value:expr;)*) => { $(

@@ -174,7 +174,29 @@ unsafe fn show(state: &mut State, root: u64) {
         window.dirty = Rect::default();
         return;
     }
-    hand_in(window.kernel, window.bitmap, core::mem::take(&mut window.dirty));
+    let area = core::mem::take(&mut window.dirty);
+    let Some(shape) = &window.shape else { return hand_in(window.kernel, window.bitmap, area) };
+    let mut size = [0; 2];
+    let bits = gdi::NyuBitmapBits(window.bitmap, &mut size);
+    let area = area.meet(&Rect::new(0, 0, size[0], size[1]));
+    if area.is_empty() || bits.is_null() {
+        return;
+    }
+    // Außerhalb der Form ist nichts. Gezeichnetes hat keine Deckkraft, nur auf Glas bringt es eine mit.
+    let mut pixels = alloc::vec![0u32; (area.width() * area.height()) as usize];
+    let (scale, corner) = (grafik::Scale::new(window.percent), (window.frame.left - window.surface.left, window.frame.top - window.surface.top));
+    for part in shape {
+        let part = scale.rect(&part.moved(corner.0, corner.1)).meet(&area);
+        let width = part.width().max(0) as usize;
+        for y in part.top..part.bottom {
+            let from = core::slice::from_raw_parts(bits.add((y * size[0] + part.left) as usize), width);
+            let start = ((y - area.top) * area.width() + part.left - area.left) as usize;
+            for (to, &pixel) in pixels[start..start + width].iter_mut().zip(from) {
+                *to = if window.glass { pixel } else { pixel | 0xff00_0000 };
+            }
+        }
+    }
+    NtUserPresent(window.kernel, &[area.left, area.top, area.right, area.bottom], pixels.as_ptr(), area.width() as u32);
 }
 unsafe fn hand_in(window: u32, bitmap: u64, area: Rect) {
     let mut size = [0; 2];

@@ -143,6 +143,10 @@ impl Window {
     pub fn is_child(&self) -> bool {
         self.kernel == 0
     }
+    /// Woran der Kernel erkennt, was durchscheint: Glas und zugeschnittene Fenster haben je Punkt eine eigene Deckkraft.
+    pub fn depth(&self) -> u32 {
+        if self.glass || self.shape.is_some() { kernel::PER_PIXEL } else { kernel::NO_KEY }
+    }
     /// Liegt eine Stelle auf dem Fenster? Gezählt wie `frame`.
     pub fn covers(&self, x: i32, y: i32) -> bool {
         self.frame.contains(x, y) && self.shape.as_ref().is_none_or(|shape| shape.iter().any(|r| r.contains(x - self.frame.left, y - self.frame.top)))
@@ -788,7 +792,7 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
         -20 => {
             window.ex_style = value as u32;
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
-                unsafe { NyuSetWindowOpacity(window.kernel, 255, if window.glass { kernel::PER_PIXEL } else { kernel::NO_KEY }) };
+                unsafe { NyuSetWindowOpacity(window.kernel, 255, window.depth()) };
                 redraw = true;
             }
         }
