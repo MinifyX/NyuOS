@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{FENSTER}}</title>
+<meta name="description" content="{{TEXT}}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="{{ADRESSE}}">
+<meta name="theme-color" content="#f3f4f7">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="NyuOS Wiki">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="{{ADRESSE}}">
+<meta property="og:title" content="{{TITEL}}">
+<meta property="og:description" content="{{TEXT}}">
+<meta property="og:image" content="https://wiki.nyuos.de/vorschau.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="{{SCHRIFT}}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{CSS}}">
+<script type="module" src="{{JS}}"></script>
+</head>
+<body>
+<a class="sprung" href="#inhalt">Zum Inhalt</a>
+<header>
+  <a class="home" href="/"><img src="{{LOGO}}" alt="" width="34" height="34">NyuOS Wiki</a>
+  <div class="suche" role="search"><input type="search" placeholder="Im Wiki suchen" aria-label="Im Wiki suchen" role="combobox" aria-expanded="false" aria-controls="treffer" autocomplete="off" data-liste="{{SUCHE}}"><kbd>/</kbd><ul id="treffer" role="listbox" aria-label="Treffer" hidden></ul></div>
+  <nav aria-label="NyuOS"><a href="https://nyuos.de/">nyuos.de</a><a href="https://github.com/MinifyX/NyuOS">GitHub</a></nav>
+  <button class="mehr" type="button" aria-expanded="false" aria-controls="seiten">Seiten</button>
+</header>
+<div class="rahmen">
+<nav id="seiten" aria-label="Seiten im Wiki">{{LEISTE}}</nav>
+<main id="inhalt">
+<h1>{{TITEL}}</h1>
+{{INHALT}}
+<div class="ende"><span>Zuletzt geändert am <time datetime="{{TAG}}">{{STAND}}</time></span><a href="{{QUELLE}}">Diese Seite auf GitHub</a></div>
+<nav class="nachbarn" aria-label="Weitere Seiten">{{NACHBARN}}</nav>
+</main>
+{{HIER}}
+</div>
+<footer><span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a>.</span><a href="https://nyuos.de/impressum/">Impressum</a><a href="https://nyuos.de/datenschutz/">Datenschutz</a></footer>
+</body>
+</html>
