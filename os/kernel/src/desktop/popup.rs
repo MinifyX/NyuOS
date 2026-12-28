@@ -462,7 +462,9 @@ impl Desktop {
         let ((width, height), row) = (size(&items[at].sub), popup.row(at));
         let right = popup.area.right - 3;
         let left = if right + width > screen.right - AWAY { popup.area.left + 3 - width } else { right };
-        let top = (row.top - EDGE).min(screen.bottom - AWAY - height).max(screen.top + AWAY);
+        // Bei der Verwaltung hört es mit dem Menü auf, sonst läge es auf der Leiste.
+        let bottom = if popup.is_manage() { popup.area.bottom } else { screen.bottom - AWAY };
+        let top = (row.top - EDGE).min(bottom - height).max(screen.top + AWAY);
         popup.sub = Some((at, Rect::sized(left.max(screen.left + AWAY), top, width, height)));
         self.damage_popup();
     }

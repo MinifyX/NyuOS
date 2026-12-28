@@ -653,8 +653,9 @@ impl Desktop {
             let mut pill = |text: &str, strong: bool| {
                 let on = run.is_on(*part);
                 let alpha = |(color, alpha): (Color, u32)| (color, if on { alpha } else { alpha * 45 / 100 });
+                // Ohne Glas wäre die Fläche so weiß wie alles darunter.
                 let marked = self.mark_inks(&inks);
-                let (back, ink) = if strong { (alpha((marked.0, 255)), marked.1) } else { (alpha(inks.plate), if on { inks.ink } else { inks.faint }) };
+                let (back, ink) = if strong { (alpha((marked.0, 255)), marked.1) } else { (alpha(if inks.plate.1 == 255 { inks.hover } else { inks.plate }), if on { inks.ink } else { inks.faint }) };
                 if lit {
                     paint::plate(canvas, &place.grown(2), BUTTON / 2 + 2, inks.edge);
                 }
