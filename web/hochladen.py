@@ -90,7 +90,7 @@ def frame(part, page):
     choice = "" if part else '<button class="wahl" type="button">Speicher-Einstellung</button>'
     foot = f"""<footer class="wide">
     <span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a> und gehört nicht zu Microsoft, Apple oder der Linux Foundation. Notepad++, 7-Zip, PuTTY, Claude Code und Codex sind Programme anderer Entwickler, die mit uns nichts zu tun haben.</span>
-    <a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
+    <a href="https://wiki.nyuos.de/">Wiki</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
   </footer>"""
     for mark, filled in (("KOPF", head), ("LEISTE", bar), ("FUSS", foot)):
         assert page.count(f"<!-- {mark} -->") == 1, f"{mark} fehlt in {part or 'der Startseite'}"
@@ -133,7 +133,7 @@ def build():
     return content
 
 
-def upload(content, target):
+def upload(content, target, folder=FOLDER):
     packed = io.BytesIO()
     with tarfile.open(fileobj=packed, mode="w:gz") as tar:
         for name, part in content.items():
@@ -141,7 +141,7 @@ def upload(content, target):
             info.size, info.mode = len(part), 0o644
             tar.addfile(info, io.BytesIO(part))
     # Erst ganz auspacken, dann tauschen. So ist die Seite nie halb da, und die vorige bleibt als "alt".
-    script = f"set -e; cd {FOLDER}; rm -rf neu; mkdir neu; tar xzf - -C neu; chmod -R u=rwX,go=rX neu; rm -rf alt; [ ! -d public ] || mv public alt; mv neu public"
+    script = f"set -e; cd {folder}; rm -rf neu; mkdir neu; tar xzf - -C neu; chmod -R u=rwX,go=rX neu; rm -rf alt; [ ! -d public ] || mv public alt; mv neu public"
     subprocess.run(["ssh", "-o", "BatchMode=yes", target, script], input=packed.getvalue(), check=True)
 
 

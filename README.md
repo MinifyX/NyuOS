@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nyuos.de/">Webseite</a> · <a href="docs/Home.md">Doku</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
+  <a href="https://nyuos.de/">Webseite</a> · <a href="https://wiki.nyuos.de/">Wiki</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
 </p>
 
 <p align="center">

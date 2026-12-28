@@ -51,7 +51,7 @@ python schutz/schutz.py einrichten
 
 ## Diese Seiten ändern
 
-Die Seiten liegen als Markdown im Ordner `docs`. Das Wiki auf GitHub ist nur eine Kopie davon, `docs/wiki.py` überträgt sie. Was jemand direkt im Wiki ändert, geht dabei verloren.
+Die Seiten liegen als Markdown im Ordner `docs`. [wiki.nyuos.de](https://wiki.nyuos.de/) und das Wiki auf GitHub sind nur Kopien davon. `web/wiki/bauen.py` und `docs/wiki.py` übertragen sie. Was jemand direkt im Wiki auf GitHub ändert, geht dabei verloren.
 
 ## Lizenz
 
