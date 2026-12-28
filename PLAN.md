@@ -4113,13 +4113,14 @@ Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateie
 
 | Browser | Installer | Browser selbst |
 |---|---|---|
-| Vivaldi | läuft durch | noch nicht |
-| Opera | läuft durch, mit Symbol auf dem Schreibtisch | noch nicht, eine Bibliothek fehlt |
+| Vivaldi | läuft durch | startet und zeigt Seiten samt Emojis (28.12.2026) |
+| Opera | läuft durch, mit Symbol auf dem Schreibtisch | startet und zeigt Seiten samt Emojis (28.12.2026) |
 | Firefox | läuft durch | zeichnet Fenster, Seiten, Bilder und Skripte und lädt `https://www.google.com` und Suchergebnisse aus dem Netz. Zeichen, die keine Schrift hat, zeigt es als Kästchen, weil `CreateTextFormat` und `CreateTextLayout` noch fehlen. tagesschau.de, GitHub und YouTube laden, seit es `AppContainerRegisterSid` gibt, vorher stürzte Firefox dabei ab. Offen: Den Hilfsprozess im AppContainer, nach dem Quelltext der für kopiergeschützte Videos, bekommt es noch nicht gestartet und lässt ihn weg. Tippen in der Adresszeile und Suchen sind noch nicht geprüft |
-| Chrome | läuft durch, für einen Benutzer und mit Administratorrechten für alle | startet mit voller Sandbox und zeigt Seiten vom Datenträger und `https://example.com` aus dem Netz, bisher ohne Grafikkarte und Erweiterungen. Größere Webseiten sind noch nicht geprüft |
-| Brave | läuft durch, mit Administratorrechten wie bei Windows | noch nicht geprüft |
+| Chrome | läuft durch, für einen Benutzer und mit Administratorrechten für alle | startet mit voller Sandbox und zeigt Seiten vom Datenträger und `https://example.com` aus dem Netz, bisher ohne Grafikkarte und Erweiterungen. YouTube läuft, aber ohne Ton |
+| Brave | läuft durch, mit Administratorrechten wie bei Windows | startet und zeigt Seiten samt Emojis (28.12.2026) |
 | Edge | der Updater richtet sich samt Dienst ein, das Laden von Edge scheitert noch am Zertifikat des Servers | noch nicht |
 
+- **Lader (28.12.2026):** Bibliotheken starten wie bei Windows erst, wenn alle eines Ladevorgangs miteinander verbunden sind (`start` in `ntdll/src/loader.rs`). Vorher startete jede gleich nach ihren eigenen Importen. `vivaldi_elf.dll` ruft beim Start eine Funktion der `vivaldi.exe`, und deren Importe fehlten da noch.
 - **Neu dafür:** eigene `cabinet.dll` zum Entpacken, `gdiplus.dll` und `dwrite.dll` mit den Teilen, die gebraucht werden, Meldungen aus Vorlagen (`FormatMessage`), Rechte an Schlüsseln der Registry, `ncrypt`-Reste, Namen von Pipes wie geschrieben, `IGlobalOptions`, `CUIAutomation`.
 - **Rechte an Schlüsseln (`windows/advapi32/src/guard.rs`):** Ein Schlüssel ist ein Ordner, ein Wert eine Datei darin. Aus einem Eintrag werden deshalb einer für den Ordner und einer, den nur die Dateien erben. Geprüft wird weiter allein vom Dateisystem. Ein Handle kann genau das, was beim Öffnen verlangt war. Verhalten an 15 Listen mit echtem Windows verglichen, in 64 und 32 Bit.
 - **Zertifikat von Microsoft:** Unterschriften von Programmen dürfen auch auf Microsofts eigener Wurzel enden („Microsoft Root Certificate Authority 2011“), sonst ließe sich der Installer von Edge nicht prüfen. Auf ihr enden auch die Zertifikate der Server, von denen Edge sich lädt. Für verschlüsselte Verbindungen gilt sie deshalb seit dem 25.12.2026 ebenfalls, aber **nur bei Adressen unter `microsoft.com`** (von Mini freigegeben). Eine andere Seite kann sich damit nie ausweisen.

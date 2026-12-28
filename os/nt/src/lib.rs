@@ -90,6 +90,7 @@ statuses! {
     INSTANCE_NOT_AVAILABLE = 0xc000_00ab, "alle Anschlüsse der Pipe sind vergeben";
     PIPE_NOT_AVAILABLE = 0xc000_00ac, "die Pipe ist besetzt";
     INVALID_PIPE_STATE = 0xc000_00ad, "dafür ist die Pipe nicht im richtigen Zustand";
+    PIPE_BUSY = 0xc000_00ae, "in der Pipe liegt noch etwas anderes";
     PIPE_DISCONNECTED = 0xc000_00b0, "die Pipe ist getrennt";
     PIPE_CLOSING = 0xc000_00b1, "am anderen Ende liest niemand mehr";
     PIPE_CONNECTED = 0xc000_00b2, "die Pipe ist schon verbunden";

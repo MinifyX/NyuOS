@@ -10,7 +10,7 @@ use core::{ptr::null, sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed}}
 use nt::{access::*, net::*, CURRENT_PROCESS, CURRENT_THREAD};
 
 /// ERROR_IO_PENDING
-const RUNNING: u32 = 997;
+pub const RUNNING: u32 = 997;
 /// Als Stelle: da, wo die Datei gerade steht. Im Hintergrund weiß das niemand, dann lehnt der Kernel ab.
 const HERE: u64 = -2i64 as u64;
 /// Im Ereignis: nichts an den Port

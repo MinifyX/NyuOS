@@ -58,6 +58,8 @@ struct Life {
     /// Als wievieltes es fertig war. 0: noch nicht. Verabschiedet wird rückwärts.
     order: usize,
     leaving: bool,
+    /// Es selbst oder etwas, das es braucht, wollte nicht starten. Dann ist es schon weg oder unauffindbar.
+    broken: bool,
     needs: Vec<&'static Module>,
 }
 #[derive(Clone, Copy)]
@@ -210,10 +212,12 @@ struct Modules {
     old: UnsafeCell<Vec<&'static Module>>,
     /// Zählt mit, wie viele fertig wurden
     order: AtomicUsize,
+    /// Schon verbunden, aber noch nicht gestartet, in der Reihenfolge, in der sie dran sind. Nur mit der Sperre des Laders anfassen
+    waiting: UnsafeCell<Vec<&'static Module>>,
 }
 unsafe impl Sync for Modules {}
 static MODULES: Modules = Modules { list: [const { AtomicPtr::new(null_mut()) }; PLACES], count: AtomicUsize::new(0),
-    old: UnsafeCell::new(Vec::new()), order: AtomicUsize::new(0) };
+    old: UnsafeCell::new(Vec::new()), order: AtomicUsize::new(0), waiting: UnsafeCell::new(Vec::new()) };
 /// Das Programm läuft, alles davor Geladene gehört fest dazu.
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -247,6 +251,7 @@ unsafe fn remove(module: &'static Module) {
     if let Some(place) = place {
         place.store(null_mut(), Release);
     }
+    (*MODULES.waiting.get()).retain(|other| !core::ptr::eq(*other, module));
     records::remove(module.record.get());
     if let Some((index, _)) = module.tls {
         for thread in (*THREADS.0.get()).iter() {
@@ -763,7 +768,7 @@ fn system_first() -> bool {
     status == Status::SUCCESS && answer[1] & 4 != 0
 }
 
-/// Alles nach dem Einlesen: Importe, threadeigener Speicher, Initialisierung.
+/// Alles nach dem Einlesen: Importe und threadeigener Speicher. Starten muss es danach noch `start`.
 unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<&'static Module, Status> {
     let mut area = Area(base);
     let mut module = describe(base, path);
@@ -782,15 +787,71 @@ unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<
             fill_tls(*block, tls);
         }
     }
-    let fixed = !RUNNING.load(Relaxed);
-    if call(module, PROCESS_ATTACH, fixed) {
-        module.ready();
-        return Ok(module);
+    (*MODULES.waiting.get()).push(module);
+    Ok(module)
+}
+/// Lädt und startet. So kommt alles an, was von außen verlangt wird.
+unsafe fn load_and_start(name: &str, search: Search) -> Result<&'static Module, Status> {
+    let mark = waiting();
+    let found = load(name, search, 0);
+    let started = start(mark, found.ok());
+    found.and_then(|module| started.map(|()| module))
+}
+unsafe fn waiting() -> usize {
+    (*MODULES.waiting.get()).len()
+}
+/// Startet, was seit `mark` dazukam, und alles, was `root` noch braucht. Wie bei Windows erst, wenn alle miteinander verbunden sind: Bei Vivaldi
+/// ruft eine Bibliothek schon beim Start eine Funktion des Programms, und die braucht dessen Importe.
+///
+/// Lädt eine Bibliothek beim Start selbst etwas, läuft das hier verschachtelt.
+unsafe fn start(mark: usize, root: Option<&'static Module>) -> Result<(), Status> {
+    let list = MODULES.waiting.get();
+    if (*list).is_empty() {
+        return Ok(());
     }
-    // Auch wer ablehnt, bekommt noch Bescheid, dass er geht.
-    call(module, PROCESS_DETACH, fixed);
-    give_up(module);
-    Err(Status::DLL_INIT_FAILED)
+    let wanted: Vec<_> = (*list).iter().enumerate()
+        .filter(|(at, module)| *at >= mark || root.is_some_and(|root| reaches(root, module))).map(|(_, module)| *module).collect();
+    let fixed = !RUNNING.load(Relaxed);
+    while let Some(at) = (*list).iter().position(|module| wanted.iter().any(|one| core::ptr::eq(*one, *module))) {
+        let module = (*list).remove(at);
+        if call(module, PROCESS_ATTACH, fixed) {
+            module.ready();
+            continue;
+        }
+        // Auch wer ablehnt, bekommt noch Bescheid, dass er geht. Mit ihm gehen alle, die ihn brauchen und noch nicht dran waren.
+        call(module, PROCESS_DETACH, fixed);
+        let lost: Vec<_> = (*list).iter().copied().filter(|other| reaches(other, module)).chain([module]).collect();
+        lost.iter().for_each(|one| one.life().broken = true);
+        (*list).retain(|other| !other.life().broken);
+        for one in lost {
+            if modules().any(|known| core::ptr::eq(known, one)) {
+                give_up(one);
+            }
+        }
+    }
+    let failed = root.is_some_and(|root| any_needed(root, |module| module.life().broken));
+    if failed { Err(Status::DLL_INIT_FAILED) } else { Ok(()) }
+}
+/// Braucht `from` das andere, auch über Umwege?
+unsafe fn reaches(from: &'static Module, to: &'static Module) -> bool {
+    any_needed(from, |module| core::ptr::eq(module, to))
+}
+/// Trifft es auf ein Modul zu oder auf eines, das es braucht?
+unsafe fn any_needed(from: &'static Module, test: impl Fn(&'static Module) -> bool) -> bool {
+    let mut seen = Vec::from([from]);
+    let mut at = 0;
+    while let Some(module) = seen.get(at).copied() {
+        if test(module) {
+            return true;
+        }
+        for other in &module.life().needs {
+            if !seen.iter().any(|known| core::ptr::eq(*known, *other)) {
+                seen.push(other);
+            }
+        }
+        at += 1;
+    }
+    false
 }
 fn in_system(path: &[u16]) -> bool {
     String::from_utf16_lossy(&path[..last_part(path)]).eq_ignore_ascii_case(LIBRARIES)
@@ -883,14 +944,14 @@ pub unsafe fn start_process() {
     add_thread();
     // Wie bei Windows vor allem anderen, auch wenn das Programm sie nicht nennt. Die Sandbox der Browser hängt sich in unsere
     // Einblendungen und rechnet bis dahin nur mit Programmabbildern, nicht mit den Dateien, in denen wir nach Paketen sehen.
-    if let Err(status) = load("kernel32.dll", Search::default(), 0) {
+    if let Err(status) = load_and_start("kernel32.dll", Search::default()) {
         die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
     }
     match crate::assembly::files(path, manifest(program)) {
         Ok(files) => *PACKED.0.get() = files,
         Err(name) => die(Status::SXS_CANT_GEN_ACTCTX, format_args!("{} startet nicht: Das Paket {name} fehlt oder passt nicht", program.name())),
     }
-    if let Err(status) = connect(program, Search::default(), 0) {
+    if let Err(status) = connect(program, Search::default(), 0).and_then(|()| start(0, Some(program))) {
         die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
     }
     program.ready();
@@ -987,7 +1048,7 @@ pub unsafe extern "system" fn LdrLoadDll(path: *const u16, _kind: *const u32, na
     let attempt = |name: &str| {
         let folder: Vec<u16> = name[..name.rfind('\\').map_or(0, |at| at + 1)].encode_utf16().collect();
         let beside = (flags & ALTERED != 0 || places & BESIDE != 0) && name.contains(':');
-        load(name, Search { beside: beside.then_some(&folder), places, known, list }, 0)
+        load_and_start(name, Search { beside: beside.then_some(&folder), places, known, list })
     };
     // Liegt dort nichts, sucht der Lader den Pfad auch neben dem Programm.
     let found = match whole.as_deref().map(attempt) {
@@ -1147,12 +1208,15 @@ pub unsafe extern "system" fn LdrGetProcedureAddress(base: u64, name: *const Nat
     address: *mut u64) -> Status {
     let _guard = lock();
     let Some(module) = modules().find(|m| m.base == base) else { return Status::DLL_NOT_FOUND };
+    let mark = waiting();
     let found = if name.is_null() {
         module.export(Wanted::Number(number as u16), 0)
     } else {
         let bytes = core::slice::from_raw_parts((*name).start.cast::<u8>(), (*name).length.into());
         core::str::from_utf8(bytes).ok().and_then(|name| module.export(Wanted::Name(name), 0))
     };
+    // Steht die Funktion in einer anderen Bibliothek, kann die gerade erst dazugekommen sein.
+    let _ = start(mark, None);
     match found {
         Some(found) => {
             *address = found;
@@ -1223,16 +1287,18 @@ unsafe fn resolve(handle: *mut Word, library: *const u8, wanted: Result<*const u
     let mut base = u64::from(handle.read_unaligned());
     if base == 0 {
         let name: String = base::text::from_ansi(base::text::slice(library)).collect();
-        let module = load(&name, Search { places: (*FOLDERS.0.get()).places, ..Search::default() }, 0).map_err(|status| (status, 0))?;
+        let module = load_and_start(&name, Search { places: (*FOLDERS.0.get()).places, ..Search::default() }).map_err(|status| (status, 0))?;
         module.life().uses += 1;
         base = module.base;
         Writer::default().set(handle as u64, base as Word);
     }
     let module = modules().find(|module| module.base == base).ok_or((Status::DLL_NOT_FOUND, 0))?;
+    let mark = waiting();
     let address = match wanted {
         Err(number) => module.export(Wanted::Number(number), 0),
         Ok(name) => core::str::from_utf8(base::text::slice(name)).ok().and_then(|name| module.export(Wanted::Name(name), 0)),
     };
+    let _ = start(mark, None);
     address.ok_or((Status::ENTRYPOINT_NOT_FOUND, base))
 }
 /// DELAYLOAD_INFO

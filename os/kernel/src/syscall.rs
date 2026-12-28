@@ -4486,6 +4486,28 @@ impl Call<'_> {
                     status = Status::BUFFER_OVERFLOW;
                 }
             }
+            FSCTL_PIPE_TRANSCEIVE => {
+                let end = self.get_pipe(handle, FILE_READ_DATA | FILE_WRITE_DATA)?;
+                check_memory()?;
+                let mut bytes = zeroed(output_length.min(pipe::MOST))?;
+                let mut from = input;
+                let (count, more) = end.transact(input_length, Some(&self.face()), |piece| {
+                    if !piece.is_empty() {
+                        user::read_bytes(from, piece)?;
+                    }
+                    from = from.wrapping_add(piece.len() as u64);
+                    Ok(())
+                }, &mut bytes)?;
+                if count > 0 {
+                    user::write_bytes(output, &bytes[..count])?;
+                }
+                self.process().traffic.add(inspect::WRITE, input_length as u64);
+                self.process().traffic.add(inspect::READ, count as u64);
+                used = count;
+                if more {
+                    status = Status::BUFFER_OVERFLOW;
+                }
+            }
             FSCTL_PIPE_PROCESSES => {
                 if output_length < 8 {
                     return Err(Status::INFO_LENGTH_MISMATCH);

@@ -140,7 +140,7 @@ impl Rules {
 pub fn is_harmless_order(code: u32) -> bool {
     use nt::pipe::*;
     matches!(code, 0x9_0028 | FSCTL_PIPE_DISCONNECT | FSCTL_PIPE_LISTEN | FSCTL_PIPE_WAIT | FSCTL_PIPE_IMPERSONATE | 0x11_0028 | 0x11_0030
-        | 0x11_0038 | 0x11_2ffc | 0x11_3000 | FSCTL_PIPE_PEEK | 0x11_c017 | FSCTL_PIPE_PROCESSES | FSCTL_PIPE_CLIENT)
+        | 0x11_0038 | 0x11_2ffc | 0x11_3000 | FSCTL_PIPE_PEEK | FSCTL_PIPE_TRANSCEIVE | FSCTL_PIPE_PROCESSES | FSCTL_PIPE_CLIENT)
 }
 
 #[allow(non_upper_case_globals)]

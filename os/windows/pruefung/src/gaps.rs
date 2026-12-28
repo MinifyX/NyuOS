@@ -154,5 +154,15 @@ pub unsafe fn run() -> String {
             say!("{library}!{name}: {}", GetProcAddress(library_at, format!("{name}\0").as_ptr()) != 0);
         }
     }
+    // Vivaldi startet nicht, wenn diese hier fehlt.
+    let stride = GetProcAddress(LoadLibraryA(c"mfplat.dll".as_ptr().cast()), c"MFGetStrideForBitmapInfoHeader".as_ptr().cast());
+    for format in [20, 22, 24, 28, 113, 0, 1].into_iter().chain([b"NV12", b"YUY2", b"P010", b"AYUV", b"Y41P", b"H264"].map(|name| u32::from_le_bytes(*name))) {
+        let [wide, odd] = [100, 101].map(|width| {
+            let mut bytes = 77;
+            let status = bridge::call!(stride; unsafe extern "system" fn(u32, u32, *mut i32) -> u32; format, width, &mut bytes);
+            (status, bytes)
+        });
+        say!("Zeile {format:x}: {:x} {} {}", wide.0, wide.1, odd.1);
+    }
     out
 }

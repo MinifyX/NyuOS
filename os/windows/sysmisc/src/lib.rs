@@ -10,6 +10,7 @@ extern crate alloc;
 
 mod adapters;
 mod connections;
+mod media;
 mod printer;
 mod restart;
 mod sessions;
