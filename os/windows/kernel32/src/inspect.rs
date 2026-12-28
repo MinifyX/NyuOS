@@ -5,7 +5,7 @@
 use crate::*;
 use alloc::vec;
 use core::ptr::null_mut;
-use nt::{access::*, system::*, Attributes, CURRENT_PROCESS, MITIGATIONS, POLICY_DATA, POLICY_MASK, PROCESS_MITIGATION_POLICY, PAGE_READWRITE, SEC_COMMIT};
+use nt::{access::*, system::*, Attributes, CURRENT_PROCESS, MEMORY_WORKING_SET_EX, MITIGATIONS, POLICY_DATA, POLICY_MASK, PROCESS_MITIGATION_POLICY, PAGE_READWRITE, SEC_COMMIT};
 use process::{GetCurrentProcessId, GetProcessId};
 
 const ERROR_NO_MORE_FILES: u32 = 18;
@@ -321,6 +321,29 @@ steps! {
 }
 
 // ---- psapi ----
+/// `list` hat je Seite die Adresse und Platz für die Antwort.
+#[bridge::export]
+pub unsafe extern "system" fn K32QueryWorkingSetEx(process: u64, list: *mut [nt::Word; 2], size: u32) -> i32 {
+    const TOGETHER: usize = 64;
+    let count = size as usize / size_of::<[nt::Word; 2]>();
+    if count == 0 {
+        return fail(24);
+    }
+    if list.is_null() {
+        return fail(998);
+    }
+    // Der Kernel rechnet auch mit 32 Bit in breiten Feldern.
+    for part in core::slice::from_raw_parts_mut(list, count).chunks_mut(TOGETHER) {
+        let mut own = [[0u64; 2]; TOGETHER];
+        part.iter().zip(&mut own).for_each(|(entry, own)| own[0] = entry[0] as u64);
+        let status = NtQueryVirtualMemory(process, 0, MEMORY_WORKING_SET_EX, own.as_mut_ptr().cast(), 16 * part.len() as u64, null_mut());
+        if done(status) == 0 {
+            return 0;
+        }
+        part.iter_mut().zip(&own).for_each(|(entry, own)| entry[1] = own[1] as nt::Word);
+    }
+    1
+}
 #[bridge::export]
 pub unsafe extern "system" fn K32EnumProcesses(ids: *mut u32, size: u32, used: *mut u32) -> i32 {
     let Some(list) = system(SYSTEM_PROCESSES) else { return 0 };

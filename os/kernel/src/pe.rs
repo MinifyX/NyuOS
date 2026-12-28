@@ -14,6 +14,8 @@ const MAX_SECTIONS: usize = 96;
 pub const LARGE: u64 = 4 << 20;
 /// So viele Seiten mit festen Adressen passen am Stück in den Heap.
 const MAX_BLOCKS: usize = 1 << 16;
+/// So viele feste Adressen dürfen über das Ende ihrer Seite reichen. Beim Laden einer Seite werden sie einzeln gelesen.
+const MAX_EDGES: usize = 256;
 /// So weit vorn müssen alle Köpfe liegen.
 const MAX_HEADERS: u64 = 1 << 16;
 const BAD: Status = Status::INVALID_IMAGE_FORMAT;
@@ -174,7 +176,7 @@ pub fn load(source: &dyn Source, space: &mut Space, kind: Kind) -> Result<Image,
 pub fn load_section(section: &Arc<Section>, space: &mut Space, least: u64) -> Result<Image, Status> {
     let file = section.image().ok_or(BAD)?;
     if fat::File::size(file) as u64 >= least && !file.has_writers() {
-        let lazy = Lazy { section: section.clone(), version: file.version(), parts: Vec::new(), blocks: Vec::new(), slide: 0, is_32: false };
+        let lazy = Lazy { section: section.clone(), version: file.version(), parts: Vec::new(), blocks: Vec::new(), edges: Vec::new(), slide: 0, is_32: false };
         // Geht es so nicht, dann wie jede andere. Ist sie wirklich kaputt, scheitert auch das.
         match put(file, space, Kind::Library, Some(Box::new(lazy))) {
             Err(BAD | Status::ACCESS_VIOLATION) => {}
@@ -394,8 +396,12 @@ fn relocate(space: &mut Space, base: u64, size: u64, table: u64, length: u64, sl
             if target + width > size {
                 return Err(BAD);
             }
-            if is_later && offset + width > PAGE {
-                return Err(BAD); // `load_section` lädt sie dann ganz.
+            if let Some(lazy) = lazy.as_mut().filter(|_| is_later && offset + width > PAGE) {
+                // Reicht sie aus dem Teil hinaus oder sind es zu viele, lädt `load_section` sie ganz.
+                if lazy.part(target).is_none_or(|part| target + width > part.end) || lazy.edges.len() == MAX_EDGES {
+                    return Err(BAD);
+                }
+                lazy.edges.push(target as u32);
             }
             if is_later || width == 0 {
                 continue;
@@ -420,6 +426,7 @@ fn relocate(space: &mut Space, base: u64, size: u64, table: u64, length: u64, sl
     }
     if let Some(lazy) = lazy {
         lazy.blocks.sort_by_key(|block| block.page);
+        lazy.edges.sort_unstable();
     }
     Ok(())
 }

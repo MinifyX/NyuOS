@@ -211,6 +211,11 @@ pub unsafe fn emojis() {
     // Gibt es die Datei, muss es auch die Familie geben. Sonst überspränge sich die Prüfung von selbst.
     assert!(exists != 0 || GetFileAttributesA(c"C:\\Windows\\Fonts\\Noto3D.ttf".as_ptr().cast()) == u32::MAX);
     if exists != 0 {
+        // Beim Durchzählen fehlt sie, sonst malt Firefox damit schwarze Kästen. Öffnen lässt sie sich trotzdem.
+        assert!(at >= call!(fonts, 3; () -> u32;));
+        let mut family = null_mut();
+        assert!(call!(fonts, 4; (u32, *mut Object) -> u32; at, &mut family) == 0);
+        call!(family, 2; () -> u32;);
         let table = [query as *const () as usize, count as *const () as usize, count as *const () as usize, text as *const () as usize, before as *const () as usize, direction as *const () as usize, language as *const () as usize, digits as *const () as usize];
         // Text und welche Stücke bunt sind. Ziffern und das Leerzeichen hat die bunte Schrift auch, bekommen darf sie die nur auf Wunsch.
         for (words, wanted) in [("a✨b", &[(1, false), (1, true), (1, false)][..]), ("12 3", &[(4, false)]), ("5\u{fe0f}\u{20e3}5", &[(3, true), (1, false)]), ("👩🏽‍💻❤\u{fe0f}", &[(9, true)]),

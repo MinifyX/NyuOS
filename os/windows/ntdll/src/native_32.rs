@@ -343,7 +343,10 @@ pub unsafe extern "system" fn NtSetInformationFile(file: u64, result: *mut Block
 /// MEMORY_BASIC_INFORMATION
 #[bridge::export]
 pub unsafe extern "system" fn NtQueryVirtualMemory(process: u64, address: u64, class: u32, buffer: *mut [u32; 7], length: u64, needed: *mut u64) -> Status {
-    if class == 0 && length < 28 {
+    if class != 0 {
+        return Status::INVALID_INFO_CLASS;
+    }
+    if length < 28 {
         return Status::INFO_LENGTH_MISMATCH;
     }
     let mut own = [0u64; 6];

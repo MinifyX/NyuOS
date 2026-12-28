@@ -295,10 +295,35 @@ fn windows() {
     println!("Test Fensterangriffe: OK");
 }
 
+/// Verschiebt die letzte feste Adresse einer Seite so, dass sie erst in der nächsten endet, wie es bei Firefox eine gibt. Liefert die Seite.
+fn add_edge(file: &mut [u8]) -> u64 {
+    let short = |file: &[u8], at: usize| usize::from(u16::from_le_bytes([file[at], file[at + 1]]));
+    let long = |file: &[u8], at: usize| short(file, at) | short(file, at + 2) << 16;
+    let header = long(file, 0x3c);
+    let sections = header + 24 + short(file, header + 20);
+    let sections: Vec<[usize; 5]> = (0..short(file, header + 6)).map(|i| [8, 12, 16, 20, 36].map(|at| long(file, sections + 40 * i + at))).collect();
+    let (table, length) = (long(file, header + 24 + 152), long(file, header + 24 + 156));
+    let place = sections.iter().find(|[size, start, ..]| (*start..start + size).contains(&table)).map(|[_, start, _, raw, _]| raw + table - start).unwrap();
+    let mut at = place;
+    while at < place + length {
+        let (page, next) = (long(file, at), at + long(file, at + 4));
+        // Der letzte Eintrag kann ein Füllwert sein.
+        let last = (at + 8..next).step_by(2).rev().find(|&entry| short(file, entry) >> 12 == 10).unwrap();
+        let fits = sections.iter().any(|[size, start, _, _, flags]| flags >> 31 == 0 && *start <= page && page + 2 * PAGE as usize <= start + size);
+        if fits && (next >= place + length || long(file, next) != page + PAGE as usize || short(file, next + 8) & 0xfff >= 8) {
+            file[last..last + 2].copy_from_slice(&0xaffcu16.to_le_bytes());
+            return page as u64;
+        }
+        at = next;
+    }
+    panic!("Keine passende Seite");
+}
+
 /// Kommt eine Bibliothek erst nach und nach, steht darin am Ende genau dasselbe wie am Stück geladen, mit denselben Rechten.
 fn large_libraries() {
     const PLACE: &str = r"C:\Windows\System32\gross.dll";
-    let original = fat::open(&r"C:\Windows\System32\ntdll.dll".encode_utf16().collect::<Vec<u16>>()).unwrap().load().unwrap();
+    let mut original = fat::open(&r"C:\Windows\System32\ntdll.dll".encode_utf16().collect::<Vec<u16>>()).unwrap().load().unwrap();
+    let edge = add_edge(&mut original);
     fat::replace(PLACE, r"C:\Windows\System32\gross.neu", &original).unwrap();
     let place: Vec<u16> = PLACE.encode_utf16().collect();
     let pages = settled();
@@ -311,6 +336,7 @@ fn large_libraries() {
     let end = late.region_end(image.base).unwrap();
     let all = ((end - image.base) / PAGE) as usize;
     assert!(used * 2 < all, "Schon beim Laden {used} von {all} Seiten");
+    assert!(late.is_lazy(image.base, PAGE) && late.page(image.base + edge).is_err());
     // Die zweite liegt an derselben Stelle, also müssen auch die festen Adressen übereinstimmen.
     let second = pe::load(&&original[..], &mut whole, pe::Kind::First { entry: Some(image.entry) }).unwrap();
     assert!(second.base == image.base && second.entry == image.entry);

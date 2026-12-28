@@ -7,7 +7,7 @@
 //!
 //! Der Virenschutz hat genau die Fassung geprüft, die beim Laden da war. Ändert jemand die Datei danach, kommt nichts mehr daraus.
 use super::{frames, paging::Rights, pointer, section::Section, PAGE};
-use crate::{fat::Version, pe::{self, Source}};
+use crate::{fat::{self, Version}, pe::{self, Source}};
 use alloc::{sync::Arc, vec::Vec};
 use nt::Status;
 
@@ -33,6 +33,8 @@ pub struct Lazy {
     pub parts: Vec<Part>,
     /// Aufsteigend, nur die für `parts`
     pub blocks: Vec<Block>,
+    /// Aufsteigend: feste Adressen, die in der einen Seite anfangen und in der nächsten desselben Teils enden. Firefox hat so eine.
+    pub edges: Vec<u32>,
     /// Um so viel liegt sie neben ihrer Wunschadresse.
     pub slide: u64,
     pub is_32: bool,
@@ -68,6 +70,7 @@ impl Lazy {
                 Ok(())
             })?;
         }
+        self.fill_edges(start, pages, part, file)?;
         // Jede Änderung zählt hoch, bevor sie schreibt, und wartet auf Leser. Passt der Stand jetzt noch, war auch der Inhalt richtig.
         if file.version() != self.version {
             return Err(Status::SHARING_VIOLATION);
@@ -82,12 +85,36 @@ impl Lazy {
                 for value in entries.chunks_exact(2) {
                     // Die Liste liegt im Speicher des Programms. Was darin steht, trifft trotzdem nur diese eine Seite.
                     let (offset, width) = pe::fixed_place(u16::from_le_bytes([value[0], value[1]]), self.is_32)?;
-                    if offset + width > PAGE {
-                        return Err(Status::INVALID_IMAGE_FORMAT);
-                    }
-                    if width != 0 {
+                    // Was in die nächste Seite reicht, hat `fill_edges` schon erledigt.
+                    if width != 0 && offset + width <= PAGE {
                         unsafe { pe::shift(pointer(page).add(offset as usize), self.slide, self.is_32) };
                     }
+                }
+            }
+        }
+        Ok(())
+    }
+    /// Von einer festen Adresse über zwei Seiten fehlt oft nur eine. Gerechnet wird deshalb mit dem, was in der Datei steht.
+    fn fill_edges(&self, start: u64, pages: &[u64], part: &Part, file: &fat::File) -> Result<(), Status> {
+        let end = start + pages.len() as u64 * PAGE;
+        let first = self.edges.partition_point(|&at| u64::from(at) + 8 <= start);
+        for at in self.edges[first..].iter().map(|&at| u64::from(at)).take_while(|&at| at < end) {
+            let mut value = [0; 8];
+            let width = if self.is_32 { 4 } else { 8 };
+            let (offset, mut done) = (at - part.start, 0);
+            let length = part.used.saturating_sub(offset).min(width as u64);
+            if length != 0 {
+                Source::read(file, part.raw + offset, length, &mut |bytes| {
+                    value[done..done + bytes.len()].copy_from_slice(bytes);
+                    done += bytes.len();
+                    Ok(())
+                })?;
+            }
+            unsafe { pe::shift(value.as_mut_ptr(), self.slide, self.is_32) };
+            for (at, byte) in (at..).zip(&value[..width]).filter(|(at, _)| (start..end).contains(at)) {
+                let page = pages[((at - start) / PAGE) as usize];
+                if page != 0 {
+                    unsafe { pointer(page).add((at % PAGE) as usize).write(*byte) };
                 }
             }
         }

@@ -36,6 +36,8 @@ struct Group {
 }
 pub struct Collection {
     groups: Vec<Group>,
+    /// So viele Familien am Ende findet nur, wer nach ihrem Namen fragt.
+    hidden: usize,
 }
 kind!(Collection, [COLLECTION, COLLECTION_1], 9, [collection_count, collection_family, collection_find, collection_font, collection_set, collection_family]);
 
@@ -78,8 +80,8 @@ const fn wide<const LENGTH: usize>(text: &str) -> [u16; LENGTH] {
     }
     wide
 }
-/// Chrome fragt fest nach der ersten und bekommt dann die zweite. Unter den Namen der Familie steht der erste mit Absicht nicht: Firefox liest dort
-/// alle, kann ihre Bilder aber nicht zeichnen und nähme sie trotzdem statt seiner eigenen. Chrome sieht danach in der Tabelle der Schrift nach, ob
+/// Chrome fragt fest nach der ersten und bekommt dann die zweite. Beim Durchzählen der installierten Schriften fehlt sie mit Absicht: Firefox sucht
+/// nur dort, kann ihre Bilder aber nicht zeichnen und malte statt seiner eigenen Emojis schwarze Kästen. Chrome sieht danach in der Tabelle der Schrift nach, ob
 /// sie wirklich so heißt. Dort steht der Name, aber erst, wenn jemand nach ihm gefragt hat, siehe `WANTED`.
 const EMOJIS: ([u16; 14], [u16; 16]) = (wide("Segoe UI Emoji"), wide("Noto Color Emoji"));
 /// Hat das Programm nach dem Namen von Windows für die Emojis gefragt?
@@ -94,16 +96,22 @@ impl Collection {
         })
     }
     pub unsafe fn of(files: impl IntoIterator<Item = Ref<File>>) -> Ref<Collection> {
-        Collection::with(files.into_iter().flat_map(|file| {
+        Collection::with(Collection::open(files))
+    }
+    unsafe fn open(files: impl IntoIterator<Item = Ref<File>>) -> impl Iterator<Item = Ref<Face>> {
+        files.into_iter().flat_map(|file| {
             let count = file.data().ok().and_then(|data| truetype::count(&data)).unwrap_or(0);
             (0..count.min(256)).filter_map(move |index| Face::open(file.clone(), index, 0).ok())
-        }))
+        })
     }
     /// Alle Schnitte, eine Familie nach der anderen
     pub fn faces(&self) -> impl Iterator<Item = &Ref<Face>> {
         self.groups.iter().flat_map(|group| group.cuts.iter().map(|cut| &cut.face))
     }
     pub fn with(faces: impl IntoIterator<Item = Ref<Face>>) -> Ref<Collection> {
+        Ref::new(Collection { groups: Collection::groups(faces), hidden: 0 })
+    }
+    fn groups(faces: impl IntoIterator<Item = Ref<Face>>) -> Vec<Group> {
         let mut groups: Vec<Group> = Vec::new();
         for face in faces {
             let names = names(&face, &FAMILY_NAMES);
@@ -127,7 +135,7 @@ impl Collection {
         for group in &mut groups {
             group.cuts.sort_by_key(|cut| (cut.stretch, cut.weight, cut.italic));
         }
-        Ref::new(Collection { groups })
+        groups
     }
     /// Alle Dateien in `C:\Windows\Fonts`
     pub unsafe fn system() -> Ref<Collection> {
@@ -149,7 +157,11 @@ impl Collection {
             }
             FindClose(search);
         }
-        Collection::of(files)
+        let mut groups = Collection::groups(Collection::open(files));
+        let is_emoji = |group: &Group| group.names.iter().any(|name| same(&name.1, &EMOJIS.1));
+        groups.sort_by_key(is_emoji);
+        let hidden = groups.iter().filter(|group| is_emoji(group)).count();
+        Ref::new(Collection { groups, hidden })
     }
 }
 impl Ref<Collection> {
@@ -175,7 +187,8 @@ impl Ref<Collection> {
     }
 }
 unsafe extern "system" fn collection_count(this: This<Collection>) -> u32 {
-    (*this).inner.groups.len() as u32
+    let all = &(*this).inner;
+    (all.groups.len() - all.hidden) as u32
 }
 unsafe extern "system" fn collection_family(this: This<Collection>, index: u32, result: *mut *mut ()) -> u32 {
     result.write(null_mut());

@@ -53,6 +53,7 @@ extern "system" {
     fn EnumProcesses(ids: *mut u32, size: u32, used: *mut u32) -> i32;
     fn GetProcessMemoryInfo(process: u64, target: *mut nt::Word, size: u32) -> i32;
     fn GetPerformanceInfo(target: *mut nt::Word, size: u32) -> i32;
+    fn QueryWorkingSetEx(process: u64, list: *mut [nt::Word; 2], size: u32) -> i32;
     fn EnumProcessModules(process: u64, target: *mut nt::Word, size: u32, needed: *mut u32) -> i32;
     fn GetModuleInformation(process: u64, module: u64, target: *mut [nt::Word; 3], size: u32) -> i32;
     fn GetModuleBaseNameW(process: u64, module: u64, buffer: *mut u16, size: u32) -> u32;
@@ -388,6 +389,7 @@ unsafe fn counters() {
     assert!((0..3).all(|i| later[i] >= all[i]) && later[1] >= later[0] && later[2] >= all[2] + 500_000, "{all:?} {later:?}");
     // Speicher, den niemand anfasst, kostet auch nichts. Angefasster zählt.
     let (mut empty, mut full) = ([0u64; 10], [0u64; 10]);
+    resident();
     let block = ok!(VirtualAlloc(0, 8 << 20, 0x3000, 4));
     ok!(memory_of(process, &mut empty, 80));
     (0..8u64 << 20).step_by(4096).for_each(|at| ((block + at) as *mut u8).write_volatile(1));
@@ -420,6 +422,33 @@ unsafe fn priorities() {
     ok!(GetProcessAffinityMask(process, &mut own, &mut system));
     assert!(own != 0 && own & !system == 0, "{own:x} {system:x}");
     cores(process, own);
+}
+/// Welche Seiten liegen im Speicher? Alle Antworten so an Windows 11 gemessen, bis auf die Zahl der Mitbenutzer.
+unsafe fn resident() {
+    let (pages, empty) = (ok!(VirtualAlloc(0, 0x4000, 0x3000, 4)), ok!(VirtualAlloc(0, 0x4000, 0x2000, 4)));
+    for page in 0..4 {
+        ((pages + page * 4096) as *mut u8).write_volatile(1);
+    }
+    let section = ok!(CreateFileMappingW(u64::MAX, 0, 4, 0, 4096, null()));
+    let view = ok!(MapViewOfFile(section, 2, 0, 0, 0));
+    (view as *mut u8).write_volatile(1);
+    const ENTRY: u32 = size_of::<[nt::Word; 2]>() as u32;
+    let ask = |list: &mut [[nt::Word; 2]], size: u32| QueryWorkingSetEx(u64::MAX as nt::Word as u64, list.as_mut_ptr(), size);
+    let mut list = [pages, pages + 4096 + 5, empty, 0, view, resident as *const () as u64].map(|at| [at as nt::Word, 0x1234]);
+    assert!(ask(&mut list, 6 * ENTRY) == 1);
+    let answers = list.map(|entry| entry[1] as u32 & 0xfff1);
+    assert!(answers == [0x41, 0x41, 0, 0, 0x8041, 0x201], "{answers:x?}");
+    let mut old = 0;
+    for (rights, answer) in [(2, 0x21), (1, 0), (0x20, 0x201)] {
+        ok!(VirtualProtect(pages, 4096, rights, &mut old));
+        assert!(ask(&mut list, ENTRY) == 1 && list[0][1] as u32 & 0xfff1 == answer && list[1][1] as u32 & 0xfff1 == 0x41);
+    }
+    // Ein angefangener Eintrag zählt nicht, gar keiner ist ein Fehler.
+    list[1][1] = 0x1234;
+    assert!(ask(&mut list, 2 * ENTRY - 1) == 1 && list[1][1] == 0x1234);
+    fails!(ask(&mut list, ENTRY - 1), 24);
+    fails!(QueryWorkingSetEx(u64::MAX as nt::Word as u64, null_mut(), ENTRY), 998);
+    fails!(QueryWorkingSetEx(0x9999, list.as_mut_ptr(), ENTRY), 6);
 }
 
 /// Auf welchen Kernen es läuft, bestimmt ein Programm selbst.

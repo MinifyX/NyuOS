@@ -564,6 +564,8 @@ pub const MEM_TOP_DOWN: u32 = 0x10_0000;
 pub const MEM_FREE: u32 = 0x1_0000;
 pub const MEM_PRIVATE: u32 = 0x2_0000;
 pub const MEM_MAPPED: u32 = 0x4_0000;
+/// `NtQueryVirtualMemory`: Welche Seiten einer Liste sind im Speicher?
+pub const MEMORY_WORKING_SET_EX: u32 = 4;
 /// Programm oder Bibliothek
 pub const MEM_IMAGE: u32 = 0x100_0000;
 pub const PAGE_NOACCESS: u32 = 0x1;

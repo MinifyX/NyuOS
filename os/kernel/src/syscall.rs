@@ -1944,8 +1944,10 @@ impl Call<'_> {
 
     fn query_memory(&self) -> Outcome {
         let [handle, address, class, buffer, length, needed] = self.arguments()?;
-        if class as u32 != 0 {
-            return Err(Status::INVALID_INFO_CLASS);
+        match class as u32 {
+            0 => {}
+            MEMORY_WORKING_SET_EX => return self.query_resident(handle, buffer, length, needed),
+            _ => return Err(Status::INVALID_INFO_CLASS),
         }
         if address >= user::END {
             return Err(Status::INVALID_PARAMETER);
@@ -1972,6 +1974,41 @@ impl Call<'_> {
             u64::from(state) | u64::from(protection) << 32, kind.into()])?;
         if needed != 0 {
             write(needed, 48u64)?;
+        }
+        DONE
+    }
+
+    /// Zu jeder Adresse in der Liste: Liegt ihre Seite im Speicher? Chrome zählt so, was es belegt.
+    fn query_resident(&self, handle: u64, buffer: u64, length: u64, needed: u64) -> Outcome {
+        const ENTRY: u64 = 16;
+        const TOGETHER: u64 = 128;
+        let count = length / ENTRY;
+        if count == 0 {
+            return Err(Status::INFO_LENGTH_MISMATCH);
+        }
+        let process = self.get_memory_of(handle)?;
+        for from in (0..count).step_by(TOGETHER as usize) {
+            let place = buffer.checked_add(from * ENTRY).ok_or(Status::ACCESS_VIOLATION)?;
+            let mut list = [0; (TOGETHER * ENTRY) as usize];
+            let list = &mut list[..((count - from).min(TOGETHER) * ENTRY) as usize];
+            user::read_bytes(place, list)?;
+            {
+                let space = process.space.lock();
+                let space = space.as_ref().ok_or(Status::PROCESS_IS_TERMINATING)?;
+                for entry in list.chunks_exact_mut(ENTRY as usize) {
+                    let address = u64::from_le_bytes(entry[..8].try_into().unwrap());
+                    let about = match space.resident(address) {
+                        None | Some((Rights::Nothing, _)) => 0,
+                        // Da, von wie vielen benutzt, Rechte, gemeinsam
+                        Some((rights, shared)) => 1 | u64::from(protection_of(rights)) << 4 | if shared { 1 << 1 | 1 << 15 } else { 0 },
+                    };
+                    entry[8..].copy_from_slice(&about.to_le_bytes());
+                }
+            }
+            user::write_bytes(place, list)?;
+        }
+        if needed != 0 {
+            write(needed, count * ENTRY)?;
         }
         DONE
     }
