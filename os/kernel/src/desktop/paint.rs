@@ -681,6 +681,11 @@ impl Desktop {
             let from = &window.image.read(y - client.top)[(first - client.left) as usize..];
             row.copy_from_slice(&from[..row.len()]);
         }));
+        if round && window.has(BARE) {
+            // Wer die Titelleiste selbst zeichnet, bekommt trotzdem unseren Rand. Browser malen dort sonst nur oben eine Linie, die an den Ecken übersteht.
+            part(Stage::Window, || [Rect { bottom: frame.top + 1, ..frame }, Rect { top: frame.bottom - 1, ..frame },
+                Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, BORDER)));
+        }
         if round {
             let edge = if window.has(TABS) { tabs::EDGE } else { BORDER };
             let saved = under.chunks_exact(radius * radius);

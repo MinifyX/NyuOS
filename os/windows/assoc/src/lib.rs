@@ -161,11 +161,7 @@ pub unsafe fn applications() -> Vec<Application> {
 /// # Safety
 /// Siehe `applications`.
 pub unsafe fn registered(target: Target) -> Vec<Application> {
-    let (below, name) = match target {
-        Target::File(ending) => (r"\FileAssociations", ending),
-        Target::Scheme(scheme) => (r"\URLAssociations", scheme),
-        _ => return Vec::new(),
-    };
+    let Some((below, name)) = part_of(target) else { return Vec::new() };
     let mut all: Vec<Application> = Vec::new();
     for root in roots() {
         for one in values(root, &wide(REGISTERED)) {
@@ -182,6 +178,41 @@ pub unsafe fn registered(target: Target) -> Vec<Application> {
         }
     }
     all
+}
+fn part_of<'a>(target: Target<'a>) -> Option<(&'static str, &'a [u16])> {
+    match target {
+        Target::File(ending) => Some((r"\FileAssociations", ending)),
+        Target::Scheme(scheme) => Some((r"\URLAssociations", scheme)),
+        _ => None,
+    }
+}
+/// Die Klasse, die für solche Dateien oder Adressen gerade gilt
+///
+/// # Safety
+/// Siehe `applications`.
+pub unsafe fn current_class(target: Target) -> Option<Vec<u16>> {
+    match target {
+        Target::File(ending) => read(ending, "", "").filter(|class| !class.is_empty()),
+        Target::Scheme(scheme) => match chosen(scheme) {
+            Some(class) => Some(class),
+            None => read(scheme, "", "URL Protocol").map(|_| scheme.to_vec()),
+        },
+        _ => None,
+    }
+}
+/// Wofür sich ein Programm unter diesem Namen angemeldet hat: Name der Dateiart oder Adresse, dazu seine Klasse. `None`: So heißt keines.
+///
+/// # Safety
+/// Siehe `applications`.
+pub unsafe fn capabilities(application: &[u16]) -> Option<Vec<(Vec<u16>, Vec<u16>)>> {
+    let (root, place) = roots().find_map(|root| Some((root, text(root, &wide(REGISTERED), application)?)))?;
+    let mut all = Vec::new();
+    for target in [Target::File(&[]), Target::Scheme(&[])] {
+        let Some((below, _)) = part_of(target) else { continue };
+        let path = [&place[..], &wide(below)].concat();
+        all.extend(values(root, &path).into_iter().filter_map(|name| text(root, &path, &name).map(|class| (name, class))));
+    }
+    Some(all)
 }
 /// Nennt ein Programm selbst, welche Dateien es kann, gilt das. Sonst kann es vielleicht alles.
 ///

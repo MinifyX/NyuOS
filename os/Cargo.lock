@@ -536,6 +536,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "grafik",
  "gui",
  "nt",

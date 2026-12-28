@@ -5,6 +5,7 @@
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 extern crate alloc;
 
+mod defaults;
 mod files;
 mod info;
 mod link;
@@ -563,15 +564,6 @@ pub unsafe extern "system" fn SHGetPropertyStoreForWindow(_window: u64, _kind: *
 pub extern "system" fn SHGetStockIconInfo(_number: u32, _flags: u32, _info: *mut u8) -> u32 {
     0x8000_4001
 }
-/// Standardprogramme bestimmt nur der Benutzer.
-#[bridge::export]
-pub unsafe extern "system" fn SHCreateAssociationRegistration(_kind: u64, result: *mut u64) -> u32 {
-    if !result.is_null() {
-        result.cast::<nt::Word>().write(0);
-    }
-    0x8000_4001
-}
-
 /// Zerlegt eine Befehlszeile: Leerzeichen trennen, Anführungszeichen halten zusammen. Vor einem
 /// Anführungszeichen stehen zwei `\` für eines, ein einzelnes macht es zum normalen Zeichen.
 fn split(line: &[u16]) -> Vec<Vec<u16>> {

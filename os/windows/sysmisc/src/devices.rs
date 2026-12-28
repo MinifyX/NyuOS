@@ -65,6 +65,14 @@ refuse! {
     0 => u32 = 0xc000_0bbc => PdhAddEnglishCounterW(4) PdhRemoveCounter(1) PdhCloseQuery(1) PdhCollectQueryData(1) PdhGetFormattedCounterValue(4);
     // rpcrt4: wer hinter einem Aufruf steckt. Aufrufe von anderen Programmen gibt es noch nicht.
     0 => u32 = 1725 => I_RpcOpenClientProcess(3);
+    // rpcrt4: Stellvertreter für Objekte in anderen Programmen, die aus einer eigenen Bibliothek kommen (MIDL). Anmelden geht noch nicht.
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => CStdStubBuffer_Connect(2) CStdStubBuffer_Invoke(3) CStdStubBuffer_QueryInterface(3)
+        CStdStubBuffer_DebugServerQueryInterface(2) IUnknown_QueryInterface_Proxy(3) NdrDllGetClassObject(6) NdrDllRegisterProxy(3)
+        NdrDllUnregisterProxy(3) NdrStubCall2(4);
+    0 => u64 = 0 => CStdStubBuffer_IsIIDSupported(2);
+    0 => u32 = 0 => CStdStubBuffer_AddRef(1) CStdStubBuffer_CountRefs(1) IUnknown_AddRef_Proxy(1) IUnknown_Release_Proxy(1) NdrCStdStubBuffer_Release(2)
+        NdrCStdStubBuffer2_Release(2) NdrDllCanUnloadNow(1);
+    0 => () = () => CStdStubBuffer_Disconnect(1) CStdStubBuffer_DebugServerRelease(2) NdrStubForwardingFunction(4);
     // dwmapi, uxtheme, msimg32, wtsapi32
     NOT_SUPPORTED => u32 = super::NO_COMPOSITION => DwmFlush(0) DwmGetCompositionTimingInfo(2) DwmInvalidateIconicBitmaps(1) DwmSetIconicLivePreviewBitmap(4)
         DwmSetIconicThumbnail(3);
@@ -211,6 +219,16 @@ unsafe fn free<T>(text: *mut *mut T) -> u32 {
 }
 unsafe fn known(id: *const Uuid) -> Uuid {
     if id.is_null() { [0; 16] } else { id.read_unaligned() }
+}
+#[bridge::export]
+pub unsafe extern "system" fn NdrOleAllocate(size: usize) -> *mut u8 {
+    RtlAllocateHeap(client::heap(), 0, size)
+}
+#[bridge::export]
+pub unsafe extern "system" fn NdrOleFree(block: *mut u8) {
+    if !block.is_null() {
+        RtlFreeHeap(client::heap(), 0, block);
+    }
 }
 /// Zufällig, Fassung 4 nach RFC 9562
 #[bridge::export]

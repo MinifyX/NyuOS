@@ -260,10 +260,16 @@ pub struct IconInfo {
 #[bridge::export]
 pub unsafe extern "system" fn GetIconInfo(handle: u64, info: *mut IconInfo) -> i32 {
     let Some(icon) = get(handle) else { return fail(1402) };
-    let mask: Vec<u32> = icon.pixels.iter().map(|pixel| if pixel >> 24 < 128 { 0xff_ffff } else { 0 }).collect();
-    let make = |pixels: &[u32]| CreateBitmap(icon.width, icon.height, 1, 32, pixels.as_ptr().cast());
+    // Ein Bit je Punkt, das höchste zuerst, jede Zeile endet an einer geraden Stelle. Firefox macht daraus eine Datei und verlässt sich darauf.
+    let width = icon.width as usize;
+    let row = width.div_ceil(16) * 2;
+    let mut mask = alloc::vec![0u8; row * icon.height as usize];
+    for (at, _) in icon.pixels.iter().enumerate().filter(|(_, pixel)| **pixel >> 24 < 128) {
+        mask[at / width * row + at % width / 8] |= 0x80 >> (at % width % 8);
+    }
     let hot = icon.hot.unwrap_or((icon.width as u32 / 2, icon.height as u32 / 2));
-    info.write(IconInfo { icon: icon.hot.is_none().into(), hot: [hot.0, hot.1], mask: make(&mask) as nt::Word, color: make(&icon.pixels) as nt::Word });
+    info.write(IconInfo { icon: icon.hot.is_none().into(), hot: [hot.0, hot.1], mask: CreateBitmap(icon.width, icon.height, 1, 1, mask.as_ptr()) as nt::Word,
+        color: CreateBitmap(icon.width, icon.height, 1, 32, icon.pixels.as_ptr().cast()) as nt::Word });
     1
 }
 #[bridge::export]
