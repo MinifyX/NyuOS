@@ -1225,11 +1225,7 @@ pub fn test_windows(rounds: i32) {
     });
     assert!(found == [(a, WM_LBUTTONDOWN, 1, 0), (a, WM_LBUTTONUP, 0, 0)], "{found:x?}");
     // An der Titelleiste kommt es sofort.
-    let found = on(&mut |d| {
-        d.click(250, 110);
-        // Das Ziehen gleich danach ist kein Doppelklick.
-        d.click = (0, 0);
-    });
+    let found = on(&mut |d| d.click(250, 110));
     assert!(found == [(b, EVENT_ACTIVE, 0, 0), (a, EVENT_ACTIVE, 1, 0)], "{found:x?}");
     // Verdeckte Stelle gehört dem vorderen Fenster.
     assert!(on(&mut |d| d.click(350, 270)) == [(a, WM_LBUTTONDOWN, 1, 0), (a, WM_LBUTTONUP, 0, 0)]);
