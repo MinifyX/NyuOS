@@ -187,6 +187,10 @@ impl Popup {
     fn is_menu(&self) -> bool {
         matches!(self.content, Content::Menu(_))
     }
+    /// Das Menü von Starttaste+X, nur dort haben die Zeilen Zeichen.
+    pub fn is_manage(&self) -> bool {
+        matches!(&self.content, Content::Menu(items) if has_signs(items))
+    }
     fn is_clips(&self) -> bool {
         matches!(self.content, Content::Clips(..))
     }
@@ -617,7 +621,7 @@ impl Desktop {
     }
     /// Starttaste+X
     pub fn toggle_manage(&mut self) {
-        if self.popup.as_ref().is_some_and(|popup| matches!(&popup.content, Content::Menu(items) if has_signs(items))) {
+        if self.popup.as_ref().is_some_and(Popup::is_manage) {
             return self.close_popup();
         }
         self.show_manage(true);
@@ -631,7 +635,7 @@ impl Desktop {
         let first = |item| Item { line: true, ..item };
         let ends = vec![item(sign::LOCK, "Sperren", 'S', Do::Lock), item(sign::SIGN_OUT, "Abmelden", 'A', Do::Wish(2)), item(sign::RESTART, "Neustart", 'N', Do::Wish(0)),
             item(sign::POWER, "Ausschalten", 'U', Do::Wish(1))];
-        let items = vec![item(sign::LENS, "Suchen", 'S', Do::Search), item(sign::PLAY, "Ausführen", 'A', Do::Run), open(sign::FOLDER, "Dateien", 'D', start::FILES),
+        let items = vec![item(sign::LENS, "Suchen", 'S', Do::Search), item(sign::PLAY, "Ausführen", 'A', Do::Run), open(sign::DIRECTORY, "Dateien", 'D', start::FILES),
             open(sign::SLIDERS, "Einstellungen", 'E', start::SETTINGS), first(item(sign::CONSOLE, "Konsole", 'K', Do::Console)),
             item(sign::SHIELD, "Konsole als Administrator", 'O', Do::Admin(String::new())), first(open(sign::PULSE, "Systemmonitor", 'M', start::MONITOR)),
             open(sign::CHIP, "Geräte", 'G', r"C:\Windows\System32\devmgmt.msc"), open(sign::LIST, "Ereignisse", 'R', r"C:\Windows\System32\eventvwr.msc"),

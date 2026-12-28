@@ -667,7 +667,7 @@ impl Desktop {
                     if lit {
                         paint::plate(canvas, place, 8, inks.hover);
                     }
-                    if *part == Part::Close { paint::cross(canvas, place, 9, inks.ink) } else { sign(canvas, sign::FOLDER, place.left + 7, place.top + 7, 18, inks.ink) }
+                    if *part == Part::Close { paint::cross(canvas, place, 9, inks.ink) } else { sign(canvas, sign::DIRECTORY, place.left + 7, place.top + 7, 18, inks.ink) }
                 }
                 Part::Row(_) | Part::Guess => {
                     let (text, right) = match (&run.answer, part) {

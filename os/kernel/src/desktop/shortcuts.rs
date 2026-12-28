@@ -438,7 +438,7 @@ pub fn test() {
     }
     assert!(Keys::from_number(0x145) == Some(Keys { held: START, code: b'E' }));
     assert!((0..3).all(|number| Template::from_number(number).is_some_and(|one| one.number() == number)) && Template::from_number(3).is_none());
-    assert!(["", "63", "-1", ">", ">C:", ">\\\\pc\\a", ">C:\\a\nb", ">C:\\a\"b"].iter().all(|text| What::read(text).is_none()));
+    assert!(["", &ACTIONS.len().to_string(), "-1", ">", ">C:", ">\\\\pc\\a", ">C:\\a\nb", ">C:\\a\"b"].iter().all(|text| What::read(text).is_none()));
     let german = Layout::find(0x407).unwrap();
     let named = |held, code| Keys { held, code }.on(german, Template::Windows).to_string();
     let mac = |held, code| Keys { held, code }.on(german, Template::Mac(true)).to_string();

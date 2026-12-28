@@ -92,7 +92,7 @@ pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (5
 pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
 /// Dreieck: los
 pub const PLAY: &[Stroke] = &[Stroke::Line(&[(70, 48), (150, 100), (70, 152), (70, 48)])];
-pub const FOLDER: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];
+pub const DIRECTORY: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];
 /// Fenster mit einer Eingabezeile
 pub const CONSOLE: &[Stroke] = &[Stroke::Line(&[(48, 40), (152, 40)]), Stroke::Arc((152, 58), 18, 0, 90), Stroke::Line(&[(170, 58), (170, 142)]), Stroke::Arc((152, 142), 18, 90, 90),
     Stroke::Line(&[(152, 160), (48, 160)]), Stroke::Arc((48, 142), 18, 180, 90), Stroke::Line(&[(30, 142), (30, 58)]), Stroke::Arc((48, 58), 18, 270, 90),

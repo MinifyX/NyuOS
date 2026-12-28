@@ -474,12 +474,21 @@ pub fn test() {
     // Voll: Es passt nichts mehr hinein, außer anstelle der Auswahl.
     field.clear();
     assert!(field.is_wiped());
-    let long: String = "ä".repeat(MOST);
+    // Das lange Feld nimmt mehr, merkt sich, wenn etwas wegfiel, und vergisst es, sobald es leer ist.
+    let mut wide = Typed::long();
+    wide.fill(&"ä".repeat(MOST));
+    assert!(wide.now.count == MOST && !wide.is_cut() && wide.at_end());
+    wide.fill(&"ä".repeat(MOST + 1));
+    assert!(wide.now.count == MOST && wide.is_cut());
+    wide.fill("ta");
+    wide.complete(&['s', 'k']);
+    assert!(!wide.is_cut() && wide.with(|text| text == "task") && wide.selection() == (2..4) && !wide.at_end());
+    let long: String = "ä".repeat(USUAL);
     press(&mut field, &long, user);
     assert!(press(&mut field, "x", user) == Did::Moved);
-    is(&field, &long, MOST..MOST);
+    is(&field, &long, USUAL..USUAL);
     press(&mut field, "[x^a^c]^v", user);
-    is(&field, &long, MOST..MOST);
+    is(&field, &long, USUAL..USUAL);
     press(&mut field, "[+>+>^v", user);
     is(&field, &long, 2..2);
     press(&mut field, "^ax", user);

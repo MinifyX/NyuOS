@@ -1023,14 +1023,14 @@ fn test_start(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
         assert!(d.animate_start().is_some());
         d.click(0, corner);
         assert!(!d.start.open);
-        // Rechtsklick auf den leeren Schreibtisch klappt ein Menü auf, auf den Startknopf nicht.
+        // Rechtsklick auf den leeren Schreibtisch klappt ein Menü auf, auf den Startknopf die Verwaltung und nie das Startmenü.
         let free = (1..d.bounds.right).find(|&x| d.hit(x, 1) == Hit::Nothing).unwrap();
         for x in [free, 0] {
             d.to(x, if x == 0 { corner } else { 1 });
             d.buttons(2);
             assert!(d.popup.is_none());
             d.buttons(0);
-            assert!(d.popup.is_some() == (x == free));
+            assert!(d.popup.as_ref().is_some_and(|popup| popup.is_manage() == (x == 0)) && !d.start.open);
             d.close_popup();
         }
         // Gehalten bleibt das Zeichen eingedrückt, danach federt es zurück und ruht.
