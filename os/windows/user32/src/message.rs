@@ -145,6 +145,11 @@ impl Queue {
         match message.message {
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP =>
                 set(message.first as usize & 255, message.message & 1 == 0),
+            // Im Rahmen: links, rechts, Mitte, jeweils drücken, loslassen und Doppelklick
+            WM_NCLBUTTONDOWN..=0xa9 => {
+                let at = message.message - WM_NCLBUTTONDOWN;
+                set([1, 2, 4][at as usize / 3], at % 3 != 1);
+            }
             WM_MOUSEMOVE..=WM_MOUSEWHEEL => {
                 for (code, state) in [(1, 1), (2, 2), (4, 0x10)] {
                     set(code, message.first & state != 0);

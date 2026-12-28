@@ -237,6 +237,26 @@ unsafe fn frames() {
     SendMessageW(window, 0xa2, 20, 0);
     SendMessageW(window, 0xa2, 20, 0);
     assert!(IsWindow(window) != 0);
+    // Mit gedrückter Taste wartet schon das Drücken. Ein Loslassen danach darf nicht noch einmal vergrößern, und daneben zählt nicht.
+    #[bridge::import]
+    #[link(name = "user32", kind = "raw-dylib")]
+    extern "system" {
+        fn SetKeyboardState(keys: *const u8) -> i32;
+    }
+    let mut keys = [0u8; 256];
+    let large = || GetWindowLongPtrW(window, -16) & 0x0100_0000 != 0;
+    for (x, wanted) in [(200, false), (350, true)] {
+        keys[1] = 0x80;
+        SetKeyboardState(keys.as_ptr());
+        PostMessageW(window, 0x202, 0, 10 << 16 | x);
+        SendMessageW(window, 0xa1, 9, 0);
+        assert!(large() == wanted, "Klick bei {x}");
+        SendMessageW(window, 0xa2, 9, 0);
+        assert!(large() == wanted, "Loslassen bei {x}");
+    }
+    keys[1] = 0;
+    SetKeyboardState(keys.as_ptr());
+    ShowWindow(window, 0);
     // Ohne WS_CAPTION ist auch bei gewöhnlichen Programmen kein Rahmen mehr da, und danach kommt er wieder.
     let name = wide("Pruefung");
     let plain = CreateWindowExW(0, name.as_ptr(), name.as_ptr(), 0x00cf_0000, 40, 40, 300, 200, 0, 0, 0, 0);
