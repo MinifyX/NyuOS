@@ -571,11 +571,6 @@ pub unsafe extern "system" fn SHCreateAssociationRegistration(_kind: u64, result
     }
     0x8000_4001
 }
-/// Listen von Kennungen statt Pfaden kennt nur der Explorer.
-#[bridge::export]
-pub extern "system" fn ILCreateFromPathW(_path: *const u16) -> u64 {
-    0
-}
 
 /// Zerlegt eine Befehlszeile: Leerzeichen trennen, Anführungszeichen halten zusammen. Vor einem
 /// Anführungszeichen stehen zwei `\` für eines, ein einzelnes macht es zum normalen Zeichen.

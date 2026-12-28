@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Schreibt Dateien in ein neues FAT32-Abbild, ohne fremde Werkzeuge."""
 import struct
+import sys
 
 SECTOR = 512
 END = 0x0FFFFFFF
@@ -35,6 +36,18 @@ def long_entries(name, short):
         last = 0x40 if number == len(parts) else 0
         yield struct.pack("<B10sBBB12sH4s", number | last, part[:10], 0x0F, 0, checksum,
                           part[10:22], 0, part[22:])
+
+
+def sparse(file):
+    """Unter Windows belegt eine Datei sonst auch dort Platz, wo noch nie etwas stand."""
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+        control = ctypes.windll.kernel32.DeviceIoControl
+        control.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+                            ctypes.c_void_p, ctypes.c_void_p]
+        # FSCTL_SET_SPARSE. Kann das Dateisystem es nicht, belegt sie eben alles.
+        control(msvcrt.get_osfhandle(file.fileno()), 0x900C4, None, 0, None, 0, ctypes.byref(ctypes.c_uint32()), None)
 
 
 def write(path, files, clusters=66000, scattered=(), size=1, align=1):
@@ -115,7 +128,10 @@ def write(path, files, clusters=66000, scattered=(), size=1, align=1):
                                                   0xAA550000)
     packed = struct.pack(f"<{len(table)}I", *table)
     with open(path, "wb") as image:
-        image.truncate(total * SECTOR)  # ungenutzter Platz bleibt meist unbelegt
+        sparse(image)
+        # Ungenutzter Platz bleibt unbelegt. `truncate` schriebe ihn unter Windows mit Nullen voll.
+        image.seek(total * SECTOR - 1)
+        image.write(b"\0")
         for at, content in [(0, boot), (1, info), (6, boot), (7, info), (32, packed),
                                 (32 + table_sectors, packed), *written]:
             image.seek(at * SECTOR)

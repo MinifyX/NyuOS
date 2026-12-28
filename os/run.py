@@ -506,7 +506,7 @@ def keep(old, files, shipped):
     return {name: content for name, content in old.items() if name.startswith(own) or name.lower() not in ours}
 
 
-def make_disk(path, files, selftest=False):
+def make_disk(path, files, selftest=False, room=2):
     """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien."""
     files = files | {file.relative_to(ROOT / "disk").as_posix(): file.read_bytes()
                      for file in sorted((ROOT / "disk").rglob("*"))
@@ -541,8 +541,8 @@ def make_disk(path, files, selftest=False):
         # Größere Cluster als im kleinen Abbild und auf dem normalen Laufwerk. Rund 16 MiB bleiben frei: genug für die
         # Tests und wenig genug, um den Datenträger schnell zu füllen.
         return fat32.write(path, files, used + 4_000, ["Test/verstreut.bin"], size=8)
-    # 2 GiB bleiben frei, damit sich große Programme wie Browser installieren lassen. Leerer Platz wird nicht geschrieben.
-    return fat32.write(path, files, used + 524_288, size=8)
+    # `room` GiB bleiben frei, damit sich große Programme wie Browser installieren lassen. Leerer Platz wird nicht geschrieben.
+    return fat32.write(path, files, used + room * 262_144, size=8)
 
 
 def make_second_disk(path, clusters=(4000, 300)):
@@ -1679,7 +1679,7 @@ if __name__ == "__main__":
         except ValueError as error:
             image.replace(old := BUILD / "c-alt.img")
             print(f"Datenträger beschädigt ({error}), aufgehoben als {old.name}")
-    make_disk(image, files | kept)
+    make_disk(image, files | kept, room=32)
     listed.write_text("\n".join(files), "utf-8")
     # Mit `--laufwerk` hängt ein zweiter Datenträger daran. Was darauf liegt, bleibt.
     more = []

@@ -5,6 +5,11 @@ use alloc::{format, string::String, vec, vec::Vec};
 use core::ptr::null;
 
 #[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetWindowThreadProcessId(window: u64, process: *mut u32) -> u32;
+}
+#[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn SetProcessMitigationPolicy(policy: i32, buffer: *const u32, size: u64) -> i32;
@@ -173,6 +178,7 @@ pub unsafe fn effects() -> String {
     say!("Handles später: {}", start("setzen 3 3 handle", &[], None));
     say!("Handles ohne: {}", start("handle", &[], None));
     say!("Handles, 0 schließen: {}", start("setzen 3 3 null", &[], None));
+    say!("Handles, falsches Fenster: {}", start("setzen 3 3 keinfenster", &[], None));
     say!("Fenster später: {}", start("setzen 4 1 fenster", &[], None));
     say!("Fenster ohne: {}", start("fenster", &[], None));
     say!("Kinder beim Start: {} {}", start("kind", &[], Some(1)), start("lesen 13", &[], Some(1)));
@@ -276,6 +282,11 @@ unsafe fn effect(what: &str) -> u32 {
         "handle" => {
             SetLastError(0);
             SetEvent(0x7770);
+            GetLastError()
+        }
+        "keinfenster" => {
+            SetLastError(0);
+            GetWindowThreadProcessId(0x12_3456, core::ptr::null_mut());
             GetLastError()
         }
         "null" => {

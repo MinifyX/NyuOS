@@ -58,6 +58,19 @@ pub unsafe extern "system" fn SHGetPathFromIDListEx(list: *const u8, target: *mu
 pub unsafe extern "system" fn SHGetPathFromIDListW(list: *const u8, target: *mut u16) -> i32 {
     SHGetPathFromIDListEx(list, target, 260, 0)
 }
+/// `null`, wenn es den Pfad nicht gibt, wie unter Windows
+#[bridge::export]
+pub unsafe extern "system" fn ILCreateFromPathW(name: *const u16) -> *mut u8 {
+    if name.is_null() || slice(name).is_empty() {
+        return core::ptr::null_mut();
+    }
+    let mut path = assoc::full(slice(name), &[]);
+    if path.len() > 3 && path.last() == Some(&92) {
+        path.pop();
+    }
+    let ended: Vec<u16> = path.iter().copied().chain([0]).collect();
+    if GetFileAttributesW(ended.as_ptr()) == u32::MAX { core::ptr::null_mut() } else { make(&path) }
+}
 #[bridge::export]
 pub unsafe extern "system" fn ILFree(list: *mut u8) {
     if !list.is_null() {

@@ -353,10 +353,25 @@ pub unsafe extern "system" fn DragFinish(drop: u64) {
         client::ntdll::RtlFreeHeap(client::heap(), 0, drop as *mut u8);
     }
 }
-const NOT_IMPLEMENTED: u32 = 0x8000_4001;
+/// Zeigt eine Datei in ihrem Ordner. Sind es mehrere, wählt unser Programm nur die erste aus.
+/// Ohne Dateien ist `folder` selbst gemeint.
 #[bridge::export]
-pub extern "system" fn SHOpenFolderAndSelectItems(_folder: u64, _count: u32, _items: u64, _flags: u32) -> u32 {
-    NOT_IMPLEMENTED
+pub unsafe extern "system" fn SHOpenFolderAndSelectItems(folder: *const u8, count: u32, items: *const nt::Word, _flags: u32) -> u32 {
+    let Some(folder) = crate::places::path(folder) else { return crate::INVALID as u32 };
+    let path = if count == 0 || items.is_null() {
+        folder
+    } else {
+        let Some(item) = crate::places::path(items.read() as *const u8) else { return crate::INVALID as u32 };
+        // Unsere Kennungen nennen auch bei einem Eintrag den ganzen Pfad.
+        if item.get(1) == Some(&58) || item.starts_with(&[92, 92]) { item } else { ordner::names::join(&folder, &item) }
+    };
+    let name: Vec<u16> = path.iter().copied().chain([0]).collect();
+    if client::kernel32::GetFileAttributesW(name.as_ptr()) == u32::MAX {
+        return 0x8007_0002; // ERROR_FILE_NOT_FOUND
+    }
+    let line: Vec<u16> = "/zeigen \"".encode_utf16().chain(path).chain([34, 0]).collect();
+    let started = crate::ShellExecuteW(0, core::ptr::null(), gui::wide("C:\\Programme\\Dateien.exe").as_ptr(), line.as_ptr(), core::ptr::null(), 1);
+    if started > 32 { 0 } else { 0x8000_4005 }
 }
 #[bridge::export]
 pub unsafe extern "system" fn SHCreateItemFromParsingName(name: *const u16, _context: u64, kind: *const com::Guid,

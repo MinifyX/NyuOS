@@ -43,7 +43,7 @@ refuse! {
         GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
-        DwmExtendFrameIntoClientArea(2) DwmIsCompositionEnabled(1);
+        DwmIsCompositionEnabled(1);
     // Den Rahmen zeichnet und bedient der Kernel, `dwmapi` nimmt keine Nachricht an.
     0 => i32 = 0 => DwmDefWindowProc(5);
     // winspool: Ohne Drucker gibt es auch kein gültiges Handle.

@@ -15,6 +15,22 @@ unsafe fn find(name: &core::ffi::CStr) -> *const u8 {
         module => GetProcAddress(module, name.as_ptr().cast()),
     }
 }
+/// Glas über das ganze Fenster (Ränder mit -1), so machen Browser ihre Menüs durchsichtig. Nur ein Streifen am Rand geht nicht, denn den
+/// Rahmen setzt der Kernel deckend davor.
+#[bridge::export]
+pub unsafe extern "system" fn DwmExtendFrameIntoClientArea(window: u64, borders: *const [i32; 4]) -> u32 {
+    let Some(borders) = borders.as_ref() else { return 0x8007_0057 };
+    let (all, none) = (borders.iter().any(|&side| side < 0), *borders == [0; 4]);
+    let found = find(c"NyuSetGlass");
+    if found.is_null() || !all && !none {
+        return crate::NO_COMPOSITION;
+    }
+    match transmute::<*const u8, unsafe extern "system" fn(nt::Word, i32) -> u32>(found)(window as nt::Word, all.into()) {
+        0 => 0,
+        1400 => 0x8007_0006, // E_HANDLE
+        _ => crate::NO_COMPOSITION,
+    }
+}
 #[bridge::export]
 pub unsafe extern "system" fn GetThemeSysColor(_theme: u64, index: i32) -> u32 {
     let found = find(c"GetSysColor");

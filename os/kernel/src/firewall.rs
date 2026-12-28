@@ -266,7 +266,7 @@ pub fn known(process: u32) -> (Permission, bool) {
 }
 /// Ein Teil des Systems, das der Kernel selbst gestartet hat, darf ohne Frage hinaus. Greift jemand in ihn ein, gilt auch das nicht mehr.
 pub fn trust(process: &Process) -> Result<(), Status> {
-    let all = everyone(process)?;
+    let (all, _) = everyone(process)?;
     let rules = RULES.lock();
     if rules.is_none() || !process.touched.lock().is_empty() {
         return Err(Status::ACCESS_DENIED);
@@ -323,10 +323,35 @@ pub fn touched(process: u32) {
     drop(rules);
     old.into_iter().flat_map(|old| old.asks).flatten().for_each(|question| leave(&question, false));
 }
-/// Das Programm selbst und alle, die in den Prozess eingegriffen haben
-fn everyone(process: &Process) -> Result<Vec<(String, [u8; 32])>, Status> {
+/// Das Programm selbst und alle, die in den Prozess eingegriffen haben, ohne seine eigenen Helfer. Dazu, wie viele insgesamt eingegriffen
+/// haben: Sind es später mehr, gilt eine Antwort von vorher nicht für sie.
+fn everyone(process: &Process) -> Result<(Vec<(String, [u8; 32])>, usize), Status> {
     let touched = process.touched.lock().clone();
-    [&process.program].into_iter().chain(&touched).map(|program| identify(program)).collect()
+    let own = identify(&process.program)?;
+    let mut others = touched.iter().map(|program| identify(program)).collect::<Result<Vec<_>, _>>()?;
+    // Den Hersteller nachzusehen dauert, das lohnt sich nur bei Programmen im selben Ordner.
+    if others.iter().any(|other| is_beside(&own.0, &other.0)) {
+        let maker = signed_by(&own);
+        others.retain(|other| {
+            let helper = is_beside(&own.0, &other.0) && maker.is_some() && signed_by(other) == maker;
+            // Hat der Benutzer über den Helfer selbst entschieden, gilt das weiter.
+            !helper || with_rules(|rules| rules.iter().any(|rule| rule.path.to_lowercase() == other.0.to_lowercase())).unwrap_or(true)
+        });
+    }
+    others.insert(0, own);
+    Ok((others, touched.len()))
+}
+/// Liegt es im Ordner dieses Programms oder tiefer? Direkt auf dem Laufwerk zählt nicht, dort liegt alles Mögliche.
+fn is_beside(program: &str, other: &str) -> bool {
+    let (program, other) = (program.to_lowercase(), other.to_lowercase());
+    program.rfind('\\').is_some_and(|end| program[..end].contains('\\') && other.starts_with(&program[..=end]))
+}
+/// Der bestätigte Hersteller, wenn die Datei noch dieselbe ist
+fn signed_by(program: &(String, [u8; 32])) -> Option<String> {
+    let file = fat::open(&wide(&program.0)).ok()?;
+    let version = file.version();
+    let name = signature::signer(&file).ok()?;
+    (hash(&file).ok()? == program.1 && file.version() == version).then_some(name)
 }
 /// Was in diesem Netz für alle zusammen gilt: Ein Nein reicht, ein Ja brauchen alle.
 fn judge<'a>(rules: &[Rule], all: impl Iterator<Item = &'a (String, [u8; 32])>, incoming: bool) -> Permission {
@@ -364,7 +389,7 @@ fn hash(file: &File) -> Result<[u8; 32], Status> {
 
 /// Entscheidet für einen Prozess, der nach außen will, und wartet dafür notfalls auf den Benutzer.
 pub fn ask(process: &Arc<Process>) -> Result<(), Status> {
-    let all = everyone(process)?;
+    let (all, seen) = everyone(process)?;
     let first = is_new(&all[0].0).then(history::now);
     for (path, hash) in &all {
         match with_rules(|rules| decide(rules, path, hash, false, KIND.load(Relaxed)))? {
@@ -377,7 +402,7 @@ pub fn ask(process: &Arc<Process>) -> Result<(), Status> {
     let allowed = with_rules(|rules| {
         let permission = match judge(rules, all.iter(), false) {
             // Greift jemand Neues ein, während die Frage noch offen ist, gilt die Antwort nicht für ihn.
-            Permission::Allowed if process.touched.lock().len() + 1 == all.len() => Permission::Allowed,
+            Permission::Allowed if process.touched.lock().len() == seen => Permission::Allowed,
             _ => Permission::Denied,
         };
         all.iter().rev().for_each(|(path, _)| used(rules, path, false));
@@ -411,10 +436,10 @@ fn is_settled(process: &Process, incoming: bool) -> bool {
 /// `None`, wenn das nicht geht.
 fn begin(process: &Arc<Process>, port: Option<u16>) -> Option<()> {
     let incoming = port.is_some();
-    let all = everyone(process).ok()?;
+    let (all, seen) = everyone(process).ok()?;
     let first = is_new(&all[0].0).then(history::now);
     let decided = with_rules(|rules| {
-        if process.touched.lock().len() + 1 != all.len() {
+        if process.touched.lock().len() != seen {
             return None;
         }
         let permission = judge(rules, all.iter(), incoming);
@@ -778,6 +803,14 @@ pub fn test() {
         assert!(judge(&rules, all.iter().copied(), false) == expected);
         assert!(judge(&rules, all.iter().copied(), true) == Permission::Unknown);
     }
+
+    // Helfer liegen im Ordner des Programms.
+    let main = r"C:\Programme\Mozilla Firefox\firefox.exe";
+    for (other, expected) in [(r"c:\programme\mozilla firefox\crashhelper.exe", true), (r"C:\Programme\Mozilla Firefox\tief\hilfe.exe", true),
+        (r"C:\Programme\Mozilla Firefox alt\hilfe.exe", false), (r"C:\Programme\anderes.exe", false), (r"D:\Programme\Mozilla Firefox\hilfe.exe", false)] {
+        assert!(is_beside(main, other) == expected, "{other}");
+    }
+    assert!(!is_beside(r"C:\firefox.exe", r"C:\Programme\hilfe.exe"));
 
     // Wer in ein anderes Programm eingreift, hält auch das auf. Das steht auf der Karte, und dessen Name verstellt sie nicht.
     assert!(explain(false, 0, None) == "Es kann dann Daten senden und abrufen.");

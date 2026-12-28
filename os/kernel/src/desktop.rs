@@ -1030,6 +1030,22 @@ impl Desktop {
             self.damage_taskbar();
         }
     }
+    /// Ein Klick holt das Fenster nach vorn. Ist schon ein anderes desselben Programms vorn, entscheidet bei einem Klick in den Inhalt
+    /// `user32` (WM_MOUSEACTIVATE): So bleibt ein Aufklappfenster offen, dessen Fenster die Tastatur behalten soll.
+    fn click_window(&mut self, id: u32, part: Part) {
+        let mut root = id;
+        for _ in 0..self.windows.len() {
+            match self.find(root) {
+                Some(window) if window.has(POPUP) => root = window.parent,
+                _ => break,
+            }
+        }
+        let asks = part == Part::Client && root != self.active && id != self.console.window && self.find(root).is_some_and(|w| !w.has(DISABLED))
+            && self.process_of(root).is_some() && self.process_of(root) == self.process_of(self.active);
+        if !asks {
+            self.activate(id);
+        }
+    }
     fn process_of(&self, id: u32) -> Option<u32> {
         self.find(id).and_then(Window::process)
     }
@@ -1546,9 +1562,9 @@ impl Desktop {
         }
         if bit != 1 || self.capture != 0 {
             self.right = (self.capture == 0).then_some(hit);
-            if let Hit::Window(id, _) = hit {
+            if let Hit::Window(id, part) = hit {
                 if self.capture == 0 {
-                    self.activate(id);
+                    self.click_window(id, part);
                 }
             }
             return self.deliver(message, 0);
@@ -1573,7 +1589,7 @@ impl Desktop {
             Hit::Dock(i) => self.press_dock(i),
             Hit::Taskbar(id) => self.press_slot(id),
             Hit::Window(id, part) => {
-                self.activate(id);
+                self.click_window(id, part);
                 let Some(window) = self.find(id) else { return };
                 if window.has(DISABLED) {
                     return;
