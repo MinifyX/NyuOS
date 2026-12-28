@@ -18,7 +18,8 @@ struct Request {
     owner: nt::Word,
     instance: nt::Word,
     filter: *const u16,
-    custom: [nt::Word; 2],
+    custom: nt::Word,
+    custom_size: u32,
     filter_index: u32,
     file: *mut u16,
     file_size: u32,
@@ -29,6 +30,8 @@ struct Request {
     offsets: u32,
     rest: [nt::Word; 7],
 }
+// Verrutscht hier ein Feld, stürzt der Dialog ab.
+const _: () = assert!(core::mem::offset_of!(Request, file) == if size_of::<usize>() == 8 { 48 } else { 28 });
 /// OPENASINFO
 #[repr(C)]
 pub struct OpenAs {
@@ -67,7 +70,7 @@ unsafe fn show_all(dialog: u64, own: &Dialog, chosen: usize) {
 unsafe fn browse(dialog: u64, own: &mut Dialog) {
     let (mut file, filter, caption, folder) = ([0u16; 1024], wide("Programme (*.exe)\0*.exe\0"), wide("Programm auswählen"), wide(r"C:\Programme"));
     // OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OFN_HIDEREADONLY
-    let mut request = Request { size: size_of::<Request>() as u32, owner: dialog as nt::Word, instance: 0, filter: filter.as_ptr(), custom: [0; 2], filter_index: 1,
+    let mut request = Request { size: size_of::<Request>() as u32, owner: dialog as nt::Word, instance: 0, filter: filter.as_ptr(), custom: 0, custom_size: 0, filter_index: 1,
         file: file.as_mut_ptr(), file_size: file.len() as u32, title: [0; 2], folder: folder.as_ptr(), caption: caption.as_ptr(), flags: 0x1804,
         offsets: 0, rest: [0; 7] };
     if GetOpenFileNameW(&mut request) == 0 {
