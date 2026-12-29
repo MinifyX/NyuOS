@@ -147,9 +147,10 @@ class Behind(ValueError):
     """Die zweite Dateitabelle ist nicht auf dem Stand der ersten."""
 
 
-def read(path):
+def read(path, spare=False):
     """Liest ein Abbild und prüft es dabei. Liefert Pfad -> Inhalt, bei leeren Ordnern {}.
-    Meldet jeden Schaden mit `ValueError`, auch belegten Platz, der keiner Datei gehört."""
+    Meldet jeden Schaden mit `ValueError`, auch belegten Platz, der keiner Datei gehört.
+    Der schadet den Dateien nicht, mit `spare` ist er erlaubt. Er bleibt zurück, wenn die VM mitten im Schreiben ausgeht."""
     with open(path, "rb") as image:
         boot = image.read(SECTOR)
         size, reserved, count = struct.unpack_from("<BHB", boot, 13)
@@ -212,6 +213,6 @@ def read(path):
             return names
 
         folder(root, "")
-        if lost := sum(value != 0 for value in table[2:]) - len(used):
+        if (lost := sum(value != 0 for value in table[2:]) - len(used)) and not spare:
             raise Lost(f"{lost} Cluster gehören keiner Datei")
     return files
