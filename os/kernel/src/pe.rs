@@ -4,7 +4,7 @@
 //!
 //! Der Dateiinhalt gilt als feindlich: Jeder Wert daraus wird geprüft, bevor er benutzt
 //! wird. Beschreibbarer und zugleich ausführbarer Code wird abgelehnt.
-use crate::{fat, memory::{image::{Block, Lazy, Part}, kept, paging::Rights, pointer, section::Section, space::Space, PAGE}};
+use crate::{fat, memory::{image::{Block, Lazy, Part}, kept, paging::Rights, pointer, section::{Piece, Section}, space::Space, PAGE}};
 use alloc::{boxed::Box, sync::Arc, vec::Vec};
 use nt::Status;
 
@@ -14,6 +14,8 @@ const MAX_SECTIONS: usize = 96;
 pub const LARGE: u64 = 4 << 20;
 /// So viele Seiten mit festen Adressen passen am Stück in den Heap.
 const MAX_BLOCKS: usize = 1 << 16;
+/// So viele feste Adressen dürfen über das Ende ihrer Seite reichen. Beim Laden einer Seite werden sie einzeln gelesen.
+const MAX_EDGES: usize = 256;
 /// So weit vorn müssen alle Köpfe liegen.
 const MAX_HEADERS: u64 = 1 << 16;
 const BAD: Status = Status::INVALID_IMAGE_FORMAT;
@@ -126,6 +128,29 @@ fn u64_at(file: &[u8], offset: usize) -> Result<u64, Status> {
     bytes(file, offset).map(u64::from_le_bytes)
 }
 
+/// Wie viel Platz eine Programmdatei im Speicher braucht und welches Stück wohin gehört, zum Ansehen
+pub fn pieces(source: &dyn Source) -> Result<(u64, Vec<Piece>), Status> {
+    let file = &head(source)?;
+    let header = u32_at(file, 0x3c)? as usize;
+    if bytes(file, 0)? != *b"MZ" || bytes(file, header)? != *b"PE\0\0" {
+        return Err(BAD);
+    }
+    let (count, optional) = (usize::from(u16_at(file, header + 6)?), header + 24);
+    let (sections, size) = (optional + usize::from(u16_at(file, header + 20)?), u64::from(u32_at(file, optional + 56)?));
+    if size == 0 || size > MAX_SIZE || count > MAX_SECTIONS {
+        return Err(BAD);
+    }
+    let number = |at| u32_at(file, at).map(u64::from);
+    let mut pieces = alloc::vec![Piece { to: 0, from: 0, length: number(optional + 60)? }];
+    for at in (0..count).map(|i| sections + 40 * i) {
+        let (wanted, stored) = (number(at + 8)?, number(at + 16)?);
+        pieces.push(Piece { to: number(at + 12)?, from: number(at + 20)?, length: if wanted == 0 { stored } else { stored.min(wanted) } });
+    }
+    pieces.retain(|piece| piece.length != 0);
+    let fits = |piece: &Piece| piece.to + piece.length <= size && piece.from + piece.length <= source.size();
+    if pieces.iter().all(fits) { Ok((size, pieces)) } else { Err(BAD) }
+}
+
 /// Gehört das Programm an eine Eingabezeile? Der Rest der Datei ist hier noch ungeprüft.
 pub fn is_console(file: &dyn Source) -> Result<bool, Status> {
     let file = &head(file)?;
@@ -151,7 +176,7 @@ pub fn load(source: &dyn Source, space: &mut Space, kind: Kind) -> Result<Image,
 pub fn load_section(section: &Arc<Section>, space: &mut Space, least: u64) -> Result<Image, Status> {
     let file = section.image().ok_or(BAD)?;
     if fat::File::size(file) as u64 >= least && !file.has_writers() {
-        let lazy = Lazy { section: section.clone(), version: file.version(), parts: Vec::new(), blocks: Vec::new(), slide: 0, is_32: false };
+        let lazy = Lazy { section: section.clone(), version: file.version(), parts: Vec::new(), blocks: Vec::new(), edges: Vec::new(), slide: 0, is_32: false };
         // Geht es so nicht, dann wie jede andere. Ist sie wirklich kaputt, scheitert auch das.
         match put(file, space, Kind::Library, Some(Box::new(lazy))) {
             Err(BAD | Status::ACCESS_VIOLATION) => {}
@@ -371,8 +396,12 @@ fn relocate(space: &mut Space, base: u64, size: u64, table: u64, length: u64, sl
             if target + width > size {
                 return Err(BAD);
             }
-            if is_later && offset + width > PAGE {
-                return Err(BAD); // `load_section` lädt sie dann ganz.
+            if let Some(lazy) = lazy.as_mut().filter(|_| is_later && offset + width > PAGE) {
+                // Reicht sie aus dem Teil hinaus oder sind es zu viele, lädt `load_section` sie ganz.
+                if lazy.part(target).is_none_or(|part| target + width > part.end) || lazy.edges.len() == MAX_EDGES {
+                    return Err(BAD);
+                }
+                lazy.edges.push(target as u32);
             }
             if is_later || width == 0 {
                 continue;
@@ -397,6 +426,7 @@ fn relocate(space: &mut Space, base: u64, size: u64, table: u64, length: u64, sl
     }
     if let Some(lazy) = lazy {
         lazy.blocks.sort_by_key(|block| block.page);
+        lazy.edges.sort_unstable();
     }
     Ok(())
 }

@@ -6,7 +6,7 @@
 //! `home` ist ihr fester Platz, `bar` der im Augenblick: Blendet sie sich von selbst aus, liegt sie draußen.
 use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
 use alloc::format;
-use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, NORMAL};
+use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
 use nt::{option::*, window::ICON_SIDE};
 
 /// Platz für Datum und Uhrzeit, wenn sie liegt, bei gewöhnlicher Höhe
@@ -401,6 +401,12 @@ impl Desktop {
         let (clock, long) = (self.clock_on(at), self.net_size() + 18 + self.layout_long());
         if self.dock.look.is_upright() { Rect { top: clock.top - long, bottom: clock.top, ..clock } } else { Rect { left: clock.left - long, right: clock.left, ..clock } }
     }
+    /// Das Zeichen für das Netz, wenn es kein Dock gibt
+    pub fn bar_net(&self, at: usize) -> Rect {
+        let (signs, side, long) = (self.signs_on(at), self.net_size(), self.layout_long());
+        let own = if self.dock.look.is_upright() { Rect { top: signs.top + long, ..signs } } else { Rect { left: signs.left + long, ..signs } };
+        Rect::sized((own.left + own.right - side) / 2, (own.top + own.bottom - side) / 2, side, side)
+    }
     /// So viel Platz braucht davor das Kürzel des Tastaturlayouts, entlang der Leiste.
     pub fn layout_long(&self) -> i32 {
         let size = self.dock.look.time_size();
@@ -586,7 +592,8 @@ impl Desktop {
         if !self.has_dock() && self.dock.look.icon() != ICON_SIDE {
             self.fetch_icons();
         }
-        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(dock).min()
+        let net = self.animate_net();
+        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(dock).chain(net).min()
     }
     fn slide_bar(&mut self, at: usize) -> Option<u64> {
         let (look, now) = (self.dock.look, time::now());
@@ -690,9 +697,8 @@ impl Desktop {
             let (wide, high) = if look.is_upright() { (half, half + long / 2) } else { (half + long / 2, half) };
             plate(canvas, &Rect::new(x - wide, y - high, x + wide, y + high), 10, inks.hover);
         }
-        let own = if look.is_upright() { Rect { top: signs.top + long, ..signs } } else { Rect { left: signs.left + long, ..signs } };
-        let net = Rect::sized((own.left + own.right - side) / 2, (own.top + own.bottom - side) / 2, side, side);
-        sign::network(canvas, net.left, net.top, side, inks.ink);
+        let net = self.bar_net(at);
+        self.net_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
         let (high, wide) = self.clock_size(&lines);
@@ -728,6 +734,13 @@ impl Desktop {
     }
     /// In der Leiste stehen nur Symbole, der Name kommt unter dem Zeiger dazu.
     fn label(&self) -> Option<(Rect, String)> {
+        if self.under == Hit::Status && self.popup.is_none() && !self.start.open {
+            let at = self.screen_at(self.pointer)?;
+            let [title, text] = self.net_label();
+            let width = BOLD.width(&title, TITLE_SIZE).max(NORMAL.width(&text, TITLE_SIZE)).min(LABEL_MOST - 24) + 24;
+            let sign = if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) };
+            return Some((self.beside_on(at, self.along(((sign.left + sign.right) / 2, (sign.top + sign.bottom) / 2)), (width, LABEL + NORMAL.line(TITLE_SIZE)), LABEL_GAP), format!("{title}\n{text}")));
+        }
         if self.has_dock() {
             return self.dock_label();
         }
@@ -743,7 +756,9 @@ impl Desktop {
         let Some((area, title)) = self.label().filter(|_| self.screen_at(self.pointer) == Some(at)) else { return };
         canvas.field(&area, CONTROL_RADIUS, BORDER, SURFACE);
         let y = area.top + (LABEL - NORMAL.line(TITLE_SIZE)) / 2;
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y, area.width() - 24, &title, INK);
+        let (first, second) = title.split_once('\n').filter(|_| area.height() > LABEL).unwrap_or((&title, ""));
+        canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, INK);
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, MUTED);
     }
 }
 

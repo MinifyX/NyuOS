@@ -233,6 +233,20 @@ pub unsafe extern "system" fn CertFreeCertificateContext(context: *mut Context) 
     }
     1
 }
+/// Sperrlisten und Listen vertrauter Zertifikate geben wir nie heraus, also gibt es auch nichts freizugeben.
+#[bridge::export]
+pub extern "system" fn CertFreeCRLContext(_context: u64) -> i32 {
+    1
+}
+#[bridge::export]
+pub extern "system" fn CertFreeCTLContext(_context: u64) -> i32 {
+    1
+}
+/// Zertifikate mit Schlüssel aus einer Datei mit Kennwort. Das können wir noch nicht.
+#[bridge::export]
+pub extern "system" fn PFXImportCertStore(_data: u64, _password: u64, _flags: u32) -> u64 {
+    fail(crate::NOT_SUPPORTED) as u64
+}
 #[bridge::export]
 pub unsafe extern "system" fn CertGetCertificateContextProperty(context: *const Context, what: u32, data: *mut u8, size: *mut u32) -> i32 {
     match (*context).property(what) {

@@ -153,6 +153,24 @@ pub fn change(caller: &Process, action: u32, value: u64, text: &str) -> Result<(
 pub fn connected() {
     WAKE.set();
 }
+/// Das Internet antwortet wieder. Was vorhin nicht ging, muss nicht noch eine Stunde warten.
+pub fn reachable() {
+    if STATE.lock().state == SYNC_FAILED {
+        WAKE.signal();
+    }
+}
+/// Stößt etwas an, worauf das Internet antworten müsste: Fragt die ersten beiden Zeitserver, ohne die Uhr zu stellen. `false`: Der Benutzer will keinen
+/// Abgleich, dann fragt hier auch niemand.
+pub fn knock() -> bool {
+    let (automatic, servers) = {
+        let state = STATE.lock();
+        (state.automatic, state.servers.clone())
+    };
+    automatic && {
+        servers.split(' ').take(2).any(|name| resolve(name).is_some_and(|ip| ask_once(1, || plain(ip)).is_some()));
+        true
+    }
+}
 /// Stellt die Hardware-Uhr, damit es nach dem nächsten Start gleich stimmt.
 fn store() {
     if HARDWARE.load(Relaxed) {
@@ -349,10 +367,12 @@ fn best(mut once: impl FnMut(usize) -> Option<Sample>) -> Option<Sample> {
     (1..ROUNDS).map_while(|_| once(1)).chain([first]).min_by_key(|sample| sample.delay)
 }
 fn ask(ip: u128) -> Option<Sample> {
-    best(|tries| ask_once(tries, || {
-        let number = random::next();
-        Some((Address { ip, port: ntp::PORT }, ntp::question(number).to_vec(), move |bytes: &[u8]| ntp::answer(number, bytes)))
-    }))
+    best(|tries| ask_once(tries, || plain(ip)))
+}
+/// Frage ohne Unterschrift, und wie sich die Antwort liest
+fn plain(ip: u128) -> Option<(Address, Vec<u8>, impl FnMut(&[u8]) -> Option<ntp::Answer>)> {
+    let number = random::next();
+    Some((Address { ip, port: ntp::PORT }, ntp::question(number).to_vec(), move |bytes: &[u8]| ntp::answer(number, bytes)))
 }
 fn ask_secured(ip: u128, deal: &mut Deal) -> Option<Sample> {
     // Gefragt und gelesen wird nie zugleich.

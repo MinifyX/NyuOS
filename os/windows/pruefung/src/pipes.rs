@@ -19,6 +19,7 @@ extern "system" {
     fn GetNamedPipeInfo(pipe: u64, flags: *mut u32, out_size: *mut u32, in_size: *mut u32, limit: *mut u32) -> i32;
     fn GetNamedPipeServerProcessId(pipe: u64, id: *mut u32) -> i32;
     fn GetNamedPipeClientProcessId(pipe: u64, id: *mut u32) -> i32;
+    fn TransactNamedPipe(pipe: u64, input: *const u8, input_length: u32, output: *mut u8, room: u32, read: *mut u32, overlapped: u64) -> i32;
     fn WaitNamedPipeW(name: *const u16, timeout: u32) -> i32;
     fn CallNamedPipeW(name: *const u16, input: *const u8, input_length: u32, output: *mut u8, room: u32, read: *mut u32, timeout: u32) -> i32;
     fn FlushFileBuffers(file: u64) -> i32;
@@ -325,6 +326,37 @@ unsafe extern "system" fn disconnect_later(pipe: u64) -> u32 {
     Sleep(30);
     DisconnectNamedPipe(pipe) as u32
 }
+/// Antwortet und trennt sofort, wie der Absturzhelfer der Browser.
+#[bridge::callback]
+unsafe extern "system" fn answer_and_cut(pipe: u64) -> u32 {
+    for _ in 0..40 {
+        assert!(ConnectNamedPipe(pipe, 0) != 0 || GetLastError() == 535, "Fehler {}", GetLastError());
+        assert!(get(pipe, 10).as_deref() == Some(b"hallo") && put(pipe, b"antwort") != 0);
+        put(pipe, b"mehr"); // Vielleicht ist der Client da schon fertig und weg.
+        assert!(DisconnectNamedPipe(pipe) != 0);
+    }
+    0
+}
+/// Wer schon auf die Antwort wartet, bekommt sie, auch wenn der Server danach gleich trennt. An echtem Windows gemessen.
+unsafe fn hurried() {
+    let name = wide(r"\\.\pipe\NyuPruefungEilig");
+    let server = CreateNamedPipeW(name.as_ptr(), 3, 6, 1, 512, 512, 0, null());
+    let worker = thread(answer_and_cut, server);
+    for i in 0..40 {
+        // Jedes vierte Mal mit zu wenig Platz, jedes zweite Mal für den Hintergrund geöffnet
+        let (room, flags) = (if i % 4 == 3 { 3 } else { 20 }, if i % 2 == 1 { 0x4000_0000 } else { 0 });
+        assert!(WaitNamedPipeW(name.as_ptr(), 5000) != 0);
+        let client = CreateFileW(name.as_ptr(), 0xc000_0000, 0, 0, 3, flags, 0);
+        assert!(client != u64::MAX && SetNamedPipeHandleState(client, &2, null(), null()) != 0, "Fehler {}", GetLastError());
+        let (mut buffer, mut seen) = ([0; 20], 0);
+        let worked = TransactNamedPipe(client, b"hallo".as_ptr(), 5, buffer.as_mut_ptr(), room, &mut seen, 0);
+        let error = if worked != 0 { 0 } else { GetLastError() };
+        assert!((error, &buffer[..seen as usize]) == if room == 3 { (234, &b"ant"[..]) } else { (0, &b"antwort"[..]) }, "Runde {i}: Fehler {error}, {seen} Bytes");
+        CloseHandle(client);
+    }
+    assert!(code(worker) == 0);
+    CloseHandle(server);
+}
 #[bridge::callback]
 unsafe extern "system" fn read_later(pipe: u64) -> u32 {
     Sleep(50);
@@ -408,6 +440,7 @@ unsafe fn named() {
     fails!(open(READ), 231);
     CloseHandle(client);
 
+    hurried();
     // Jetzt mit einem Server, der immer wieder annimmt.
     let waiting = thread(wait_later, 0);
     Sleep(20);

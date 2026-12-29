@@ -364,6 +364,17 @@ pub unsafe extern "system" fn up_down(handle: u64, message: u32, first: u64, sec
     0
 }
 
+/// Lädt ein Symbol in einer der beiden üblichen Größen, 0 = klein, 1 = groß.
+#[bridge::export]
+pub unsafe extern "system" fn LoadIconMetric(module: u64, name: *const u16, metric: i32, icon: *mut u64) -> u32 {
+    icon.write(0);
+    let size = match metric {
+        0 => gui::GetSystemMetrics(49),
+        1 => gui::GetSystemMetrics(11),
+        _ => return 0x8007_0057,
+    };
+    LoadIconWithScaleDown(module, name, size, size, icon)
+}
 /// Lädt ein Symbol in genau der verlangten Größe.
 #[bridge::export]
 pub unsafe extern "system" fn LoadIconWithScaleDown(module: u64, name: *const u16, width: i32, height: i32, icon: *mut u64) -> u32 {

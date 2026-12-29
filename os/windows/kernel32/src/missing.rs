@@ -32,7 +32,7 @@ missing! {
     i32 = 0, 6 => AttachConsole(1);
     i32 = 0, 5 => AllocConsole(0);
     // Der Kernel meldet nicht, wenn der Speicher knapp wird.
-    i32 = 0, ERROR_NOT_SUPPORTED => QueryMemoryResourceNotification(2) K32QueryWorkingSet(3) K32QueryWorkingSetEx(3);
+    i32 = 0, ERROR_NOT_SUPPORTED => QueryMemoryResourceNotification(2) K32QueryWorkingSet(3);
     u64 = 0, ERROR_NOT_SUPPORTED => CreateMemoryResourceNotification(1);
     // Zeichen gleichmachen, die dasselbe bedeuten
     i32 = 0, ERROR_NOT_SUPPORTED => FoldStringW(5);

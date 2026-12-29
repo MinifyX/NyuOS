@@ -114,6 +114,11 @@ pub unsafe extern "system" fn SHCreateMemStream(data: *const u8, length: u32) ->
     }
     stream
 }
+/// Der nächste Zugriff liest wieder von vorn.
+#[bridge::export]
+pub unsafe extern "system" fn IStream_Reset(stream: u64) -> u32 {
+    com::method::<unsafe extern "system" fn(nt::Word, i64, u32, *mut u64) -> u32>(stream, 5)(stream as nt::Word, 0, 0, core::ptr::null_mut())
+}
 /// `QueryInterface` nach einer Tabelle: Kennung und wo im Objekt diese Schnittstelle liegt, am Ende eine Null.
 /// Nach `IUnknown` gefragt, gibt es die erste.
 #[bridge::export]

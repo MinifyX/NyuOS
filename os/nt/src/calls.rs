@@ -268,6 +268,8 @@ macro_rules! calls {
             /// Meldet Tasten an, die der Thread auch hört, wenn er nicht vorn ist (`WM_HOTKEY`). `window` darf 0 sein, `keys` wie `shortcut::Keys::number`
             /// mit `HOTKEY_ONCE`, oder `HOTKEY_GONE` zum Abmelden. Tasten zum Schreiben allein gehen nicht, sonst läse damit jemand mit.
             pub fn NyuHotKey(window: u32, number: u32, keys: u32) -> $crate::Status;
+            /// Woran eine unserer Bibliotheken gescheitert ist, gleich bevor sie das Programm beendet. Steht dann im Ereignisprotokoll. `text` ist UTF-8.
+            pub fn NyuLastWords(text: *const u8, length: u64, place: u64) -> $crate::Status;
             /// Aufträge des Virenschutzes, siehe `shield`. Das darf nur der Dienst, den der Kernel selbst gestartet hat.
             pub fn NyuShieldWork(action: u32, number: u64, offset: u64, buffer: *mut u8, length: u64, result: *mut [u64; 2]) -> $crate::Status;
             /// Stand, Funde und Quarantäne als UTF-8-Text, siehe `shield`

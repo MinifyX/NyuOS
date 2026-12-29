@@ -673,6 +673,14 @@ unsafe fn services() {
     }
     expect!(NtQueryVirtualMemory(me, base, 0, KERNEL as *mut _, 48, null_mut()), ACCESS_VIOLATION);
     expect!(NtQueryVirtualMemory(me, base, 0, &mut found, 47, null_mut()), INFO_LENGTH_MISMATCH);
+    // Vom Kernel verrät auch die Liste nichts, und sie selbst muss dem Programm gehören.
+    let mut list = [base + 0x3000, 0, KERNEL, 7, u64::MAX, 7];
+    expect!(NtQueryVirtualMemory(me, 0, MEMORY_WORKING_SET_EX, &mut list, 48, null_mut()), SUCCESS);
+    assert!(list[1] & 1 == 1 && [list[3], list[5]] == [0, 0]);
+    expect!(NtQueryVirtualMemory(me, 0, MEMORY_WORKING_SET_EX, &mut list, 15, null_mut()), INFO_LENGTH_MISMATCH);
+    for place in [KERNEL, USER_END - 16, u64::MAX - 7] {
+        expect!(NtQueryVirtualMemory(me, 0, MEMORY_WORKING_SET_EX, place as *mut _, 48, null_mut()), ACCESS_VIOLATION);
+    }
 
     // Uhr
     let (mut first, mut second, mut frequency) = (0, 0, 0);

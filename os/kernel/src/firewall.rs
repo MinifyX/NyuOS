@@ -10,7 +10,7 @@ use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self,
     signature, time::{self, SECOND}};
 use alloc::{string::String, sync::{Arc, Weak}, vec::Vec};
 use core::sync::atomic::{AtomicU32, AtomicU8, Ordering::Relaxed};
-use netz::{firewall::{decide, nets_of, read_places, read_rules, set_place, set_rule, used, write_places, write_rules, Permission, Place, Rule, DOMAIN, EVERYWHERE, PRIVATE, PUBLIC}, sha256::Sha256, wire::Mac};
+use netz::{firewall::{decide, describe, nets_of, read_places, read_rules, set_place, set_rule, used, write_places, write_rules, About, Permission, Place, Rule, DOMAIN, EVERYWHERE, PRIVATE, PUBLIC}, sha256::Sha256, wire::Mac};
 use nt::Status;
 
 const PLACE: &str = r"C:\Windows\Firewall.txt";
@@ -106,6 +106,8 @@ struct Question {
     wish: Wish,
     /// Greift es in ein anderes Programm ein, wartet auch das auf die Antwort.
     into: Mutex<Option<String>>,
+    /// Hersteller, wie er auf der Karte steht, und das Programm, das es gestartet hat
+    about: Mutex<About>,
     answer: Mutex<Option<Answer>>,
     done: Event,
     waiting: AtomicU32,
@@ -393,7 +395,7 @@ pub fn ask(process: &Arc<Process>) -> Result<(), Status> {
     let first = is_new(&all[0].0).then(history::now);
     for (path, hash) in &all {
         match with_rules(|rules| decide(rules, path, hash, false, KIND.load(Relaxed)))? {
-            Permission::Unknown if !matches!(question(path, hash, false, Wish::of_program(None), &all[0].0)?, Answer::Yes(_)) => break,
+            Permission::Unknown if !matches!(question(path, hash, false, Wish::of_program(None), &all[0].0, &origin(process))?, Answer::Yes(_)) => break,
             Permission::Denied => break,
             _ => {}
         }
@@ -464,7 +466,7 @@ fn begin(process: &Arc<Process>, port: Option<u16>) -> Option<()> {
         history::asked(process, &all[0].0, first, permission == Permission::Allowed);
     }
     let Some((path, hash)) = unknown else { return Some(()) };
-    let question = raise(path, hash, incoming, Wish::of_program(port), &all[0].0).ok()?;
+    let question = raise(path, hash, incoming, Wish::of_program(port), &all[0].0, &origin(process)).ok()?;
     // Ein anderer Thread desselben Programms kann schneller gewesen sein, und ein anderes Programm kann eingegriffen haben.
     let first = with_running(process, &all, |running| {
         let ask = &running.asks[usize::from(incoming)];
@@ -532,14 +534,15 @@ fn settle() {
 }
 /// Neue Frage, oder dieselbe noch einmal, wenn sie schon offen ist. Wer sie nicht mehr braucht, ruft `leave`.
 /// `for_path`: das Programm, das hinaus oder erreichbar sein will. `path` kann auch eines sein, das dort eingreift.
-fn raise(path: &str, hash: &[u8; 32], incoming: bool, wish: Wish, for_path: &str) -> Result<Arc<Question>, Status> {
+/// `from`: siehe `origin`
+fn raise(path: &str, hash: &[u8; 32], incoming: bool, wish: Wish, for_path: &str, from: &str) -> Result<Arc<Question>, Status> {
     let most = MOST_QUESTIONS + usize::from(wish.wished);
     let mut questions = QUESTIONS.lock();
     let question = match questions.iter().find(|question| question.path == path && question.hash == *hash && question.incoming == incoming) {
         Some(question) => question.clone(),
         None if questions.len() >= most => return Err(Status::INSUFFICIENT_RESOURCES),
         None => {
-            let new = Arc::new(Question { number: NUMBER.fetch_add(1, Relaxed), path: path.into(), hash: *hash, incoming, wish, into: Mutex::new(None),
+            let new = Arc::new(Question { number: NUMBER.fetch_add(1, Relaxed), path: path.into(), hash: *hash, incoming, wish, into: Mutex::new(None), about: Mutex::new(About::new("", if for_path == path { from } else { "" })),
                 answer: Mutex::new(None), done: Event::new(true), waiting: AtomicU32::new(0) });
             questions.push(new.clone());
             new
@@ -580,7 +583,10 @@ fn ask_next() -> bool {
     }
     let Some(question) = QUESTIONS.lock().iter().find(|question| question.answer().is_none()).cloned() else { return false };
     let is_open = || QUESTIONS.lock().iter().any(|other| Arc::ptr_eq(other, &question));
-    let maker = maker(&question.path, &question.hash);
+    let signer = maker(&question.path, &question.hash);
+    let from = question.about.lock().from.clone();
+    *question.about.lock() = About::new(signer.as_deref().unwrap_or(""), &from);
+    let maker = signer.unwrap_or_else(|| "Unbekannt".into());
     let answer = show(is_open, || {
         let (incoming, port) = (question.incoming, question.wish.port);
         let name = question.path.rsplit('\\').next().unwrap_or(&question.path).into();
@@ -664,20 +670,37 @@ fn show(is_open: impl Fn() -> bool, card: impl Fn() -> Card) -> Option<card::Ans
     None
 }
 /// Wer das Programm gemacht hat. Es zählt nur, was in der Datei steht, nach der gefragt wird.
-fn maker(path: &str, wanted: &[u8; 32]) -> String {
-    let signer = || {
-        let file = fat::open(&wide(path)).ok()?;
-        let version = file.version();
-        let signer = signature::signer(&file).ok();
-        let known = on_system(path).is_some_and(|path| is_ours(path) || TOOLS.contains(&&path.to_lowercase()[..]));
-        let name = signer.or_else(|| known.then(|| "NyuOS".into()))?;
-        (hash(&file).ok()? == *wanted && file.version() == version).then_some(name)
+fn maker(path: &str, wanted: &[u8; 32]) -> Option<String> {
+    let file = fat::open(&wide(path)).ok()?;
+    let version = file.version();
+    let signer = signature::signer(&file).ok();
+    let known = on_system(path).is_some_and(|path| is_ours(path) || TOOLS.contains(&&path.to_lowercase()[..]));
+    let name = signer.or_else(|| known.then(|| "NyuOS".into()))?;
+    (hash(&file).ok()? == *wanted && file.version() == version).then_some(name)
+}
+/// Welches andere Programm diesen Prozess gestartet hat. Leer, wenn es NyuOS selbst war oder nicht mehr zu sagen ist.
+fn origin(process: &Arc<Process>) -> String {
+    let numbered = |id: u32| {
+        let mut found = None;
+        scheduler::visit_programs(|thread| if found.is_none() && thread.process.id == id { found = Some(thread.process.clone()) });
+        found
     };
-    signer().unwrap_or_else(|| "Unbekannt".into())
+    let path = |process: &Process| String::from_utf16(&process.program.path).ok().map(|path| fat::with_drive(&path));
+    let Some(own) = path(process) else { return String::new() };
+    let mut child = process.clone();
+    for _ in 0..8 {
+        let Some(parent) = numbered(child.parent).filter(|parent| parent.started.0 <= child.started.0) else { break };
+        match path(&parent) {
+            Some(path) if path.to_lowercase() == own.to_lowercase() => child = parent, // Es hat sich selbst noch einmal gestartet.
+            Some(path) if !on_system(&path).is_some_and(|path| is_ours(path) || path.to_lowercase().starts_with(r"\windows\")) => return path,
+            _ => break,
+        }
+    }
+    String::new()
 }
 /// Stellt die Frage und merkt sich ein Ja oder Nein. Fragen zwei nach demselben Programm, reicht eine Antwort.
-fn question(path: &str, hash: &[u8; 32], incoming: bool, wish: Wish, for_path: &str) -> Result<Answer, Status> {
-    let question = raise(path, hash, incoming, wish, for_path)?;
+fn question(path: &str, hash: &[u8; 32], incoming: bool, wish: Wish, for_path: &str, from: &str) -> Result<Answer, Status> {
+    let question = raise(path, hash, incoming, wish, for_path, from)?;
     let answered = question.done.wait_program(FOREVER);
     leave(&question, answered);
     if !answered {
@@ -696,6 +719,7 @@ fn record(question: &Question) -> Result<Answer, Status> {
     with_rules(|rules| {
         // Hat ein anderer Wartender es schon eingetragen?
         if nets_of(rules, path, hash, incoming) != Some(nets) && set_rule(rules, path, incoming, Some((*hash, nets))) {
+            describe(rules, path, hash, &question.about.lock());
             let _ = save(rules); // Ein schreibgeschützter Datenträger merkt sich nichts, gefragt wird dann beim nächsten Start.
         }
     })?;
@@ -749,7 +773,7 @@ pub fn change(caller: &Process, path: &str, incoming: bool, nets: Option<u8>) ->
     let old = with_rules(find)?.ok_or(Status::OBJECT_NAME_NOT_FOUND)?;
     let more = nets.filter(|nets| nets & !old.nets != 0);
     if let Some(nets) = more {
-        if !matches!(question(&old.path, &old.hash, incoming, Wish { port: 0, nets, wished: true }, &old.path)?, Answer::Yes(_)) {
+        if !matches!(question(&old.path, &old.hash, incoming, Wish { port: 0, nets, wished: true }, &old.path, &old.about.from)?, Answer::Yes(_)) {
             return Err(Status::ACCESS_DENIED);
         }
     }

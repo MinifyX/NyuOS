@@ -415,14 +415,12 @@ impl Page {
             _ => String::new(),
         };
         let front = if pressed { ON_ACCENT } else if entry.is_some() { INK } else { MUTED };
-        let strokes = match face {
-            keys::Face::Held(held, "") => Some(keys::sign_of(*held)),
-            keys::Face::Sign(strokes) => Some(*strokes),
-            _ => None,
-        };
         let inner = Rect::new(key.left + if named { 8 } else { 6 }, key.top + if named { 5 } else { 3 }, key.right - 3, key.bottom - 4);
-        if let Some(strokes) = strokes {
-            face::icon(dc, &Rect::sized(inner.left, inner.top + 2, 14, 14), strokes, front, back);
+        let sign_area = Rect::sized(inner.left, inner.top + 2, 14, 14);
+        match face {
+            keys::Face::Held(held, "") => keys::held(dc, &sign_area, *held, front, back),
+            keys::Face::Sign(strokes) => face::icon(dc, &sign_area, strokes, front, back),
+            _ => {}
         }
         write(dc, self.fonts[0], Rect { bottom: inner.top + 18, ..inner }, front, &text, LINE);
         let Some(entry) = entry else { return };

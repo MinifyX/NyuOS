@@ -3,7 +3,7 @@
 use crate::{file::{finish, Overlapped}, *};
 use base::text::slice;
 use core::ptr::{null, null_mut};
-use nt::{access::*, net::REQUEST_ACCEPT, pipe::*, *};
+use nt::{access::*, net::{REQUEST_ACCEPT, REQUEST_RECEIVE}, pipe::*, *};
 
 pub const OVERLAPPED_FLAG: u32 = 0x4000_0000;
 const FIRST: u32 = 0x8_0000;
@@ -252,12 +252,46 @@ pub unsafe extern "system" fn TransactNamedPipe(pipe: u64, input: *const u8, inp
     if waiting > 0 {
         return fail(231); // ERROR_PIPE_BUSY: Es wäre nicht die Antwort.
     }
-    let data = if input_length == 0 { &[] } else { core::slice::from_raw_parts(input, input_length as usize) };
-    let sent = if overlapped.is_null() { None } else { background::send(pipe, data) };
-    if sent.unwrap_or_else(|| file::WriteFile(pipe, input, input_length, null_mut(), null_mut())) == 0 {
+    // Das Lesen steht immer schon an, bevor etwas hinausgeht. Wer antwortet und gleich trennt, nähme die Antwort sonst wieder mit.
+    if !overlapped.is_null() {
+        if let Some(started) = background::start(REQUEST_RECEIVE, pipe, output as u64, room, read, overlapped) {
+            let error = client::last_error();
+            if started == 0 && error != background::RUNNING {
+                return 0;
+            }
+            let data = if input_length == 0 { &[] } else { core::slice::from_raw_parts(input, input_length as usize) };
+            if background::send(pipe, data) == Some(0) {
+                let error = client::last_error();
+                watch::CancelIoEx(pipe, overlapped);
+                file::GetOverlappedResult(pipe, overlapped, &mut 0, 1);
+                return fail(error);
+            }
+            client::set_last_error(error);
+            return started;
+        }
+    }
+    let mut result = [0; 2];
+    let status = NtFsControlFile(pipe, 0, 0, 0, &mut result, FSCTL_PIPE_TRANSCEIVE, input, input_length, output, room);
+    if status != Status::INVALID_PARAMETER || !overlapped.is_null() {
+        return finish(status, result, read, overlapped);
+    }
+    // Für den Hintergrund geöffnet, aber ohne OVERLAPPED: Dasselbe mit einem eigenen, und darauf warten
+    let event = sync::CreateEventW(0, 1, 0, null());
+    if event == 0 {
         return 0;
     }
-    file::ReadFile(pipe, output, room, read, overlapped)
+    let mut own = Overlapped { event: event as Word, ..Overlapped::default() };
+    let mut count = 0;
+    let mut worked = TransactNamedPipe(pipe, input, input_length, output, room, &mut count, &mut own);
+    if worked == 0 && client::last_error() == background::RUNNING {
+        worked = file::GetOverlappedResult(pipe, &own, &mut count, 1);
+    }
+    let error = client::last_error();
+    if !read.is_null() {
+        read.write(count);
+    }
+    NtClose(event);
+    if worked != 0 { 1 } else { fail(error) }
 }
 unsafe fn call(name: &[u16], input: *const u8, input_length: u32, output: *mut u8, room: u32, read: *mut u32, timeout: u32) -> i32 {
     let full: Vec<u16> = name.iter().copied().chain([0]).collect();

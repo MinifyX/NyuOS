@@ -2,7 +2,7 @@
 //! Seite „Tastatur“ mit allen angeschlossenen und ihrem Layout, und „Layout“, wo man eins wählt
 use crate::{editor::{ShellExecuteW, PROGRAM}, face, guess, look::way, network::whole, taskbar::line, *};
 use client::ntdll::NyuChangeLayout;
-use grafik::sign::{self, Stroke};
+use grafik::{sign::{self, Stroke}, Color};
 use nt::{device::GEAR_USB, keyboard::{Layout, LAYOUTS}, layout::*, shortcut::{self, Act, Template}, system::SYSTEM_LAYOUTS, Status};
 
 const TITLE: i32 = 32;
@@ -23,7 +23,6 @@ const WIDE: i32 = 60;
 pub const LEFT: &[Stroke] = &[Stroke::Line(&[(30, 100), (170, 100)]), Stroke::Line(&[(80, 50), (30, 100), (80, 150)])];
 pub const ENTER: &[Stroke] = &[Stroke::Line(&[(165, 50), (165, 110), (35, 110)]), Stroke::Line(&[(75, 70), (35, 110), (75, 150)])];
 const SHIFT: &[Stroke] = &[Stroke::Line(&[(100, 30), (170, 100), (130, 100), (130, 160), (70, 160), (70, 100), (30, 100), (100, 30)])];
-const START: &[Stroke] = &[Stroke::Arc((100, 100), 60, 0, 360), Stroke::Dot((100, 100), 16)];
 const MENU: &[Stroke] = &[Stroke::Line(&[(40, 60), (160, 60)]), Stroke::Line(&[(40, 100), (160, 100)]), Stroke::Line(&[(40, 140), (160, 140)])];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -76,8 +75,9 @@ pub enum Face {
     Sign(&'static [Stroke]),
     Nothing,
 }
-pub fn sign_of(held: u8) -> &'static [Stroke] {
-    if held == shortcut::START { START } else { SHIFT }
+/// Zeichen einer gehaltenen Taste ohne Text. Auf der Starttaste steht das Logo.
+pub unsafe fn held(dc: u64, area: &Rect, held: u8, ink: Color, back: Color) {
+    if held == shortcut::START { face::logo(dc, area, ink, back) } else { face::icon(dc, area, SHIFT, ink, back) }
 }
 /// Wo welche Taste liegt
 pub struct Grid {
@@ -178,7 +178,7 @@ pub fn picture_height(width: i32) -> i32 {
 pub unsafe fn picture(font: u64, dc: u64, area: &Rect, layout: &Layout, marks: &[u8]) {
     let grid = Grid { area: *area, gap: GAP, height: tall(area.width()), apart: APART, wide: WIDE };
     let cap = |key: &Rect| round(dc, key, 5, color(SURFACE), color(BORDER));
-    let icon = |key: &Rect, strokes| face::icon(dc, &Rect::sized((key.left + key.right) / 2 - 7, (key.top + key.bottom) / 2 - 7, 14, 14), strokes, MUTED, SURFACE);
+    let middle = |key: &Rect| Rect::sized((key.left + key.right) / 2 - 7, (key.top + key.bottom) / 2 - 7, 14, 14);
     for (row, keys) in (0..).zip(rows(layout, Bottom::Windows)) {
         let mut at = 0;
         for (wide, face) in keys {
@@ -189,14 +189,14 @@ pub unsafe fn picture(font: u64, dc: u64, area: &Rect, layout: &Layout, marks: &
                 Face::Nothing => continue,
                 Face::Held(held, "") => {
                     cap(&key);
-                    icon(&key, sign_of(held));
+                    self::held(dc, &middle(&key), held, MUTED, SURFACE);
                     continue;
                 }
                 Face::Text(_, text) | Face::Held(_, text) => text.into(),
                 Face::Key(scan) => guess::printed(layout, scan, false).map_or_else(String::new, String::from),
                 Face::Sign(strokes) => {
                     cap(&key);
-                    icon(&key, strokes);
+                    face::icon(dc, &middle(&key), strokes, MUTED, SURFACE);
                     continue;
                 }
             };
@@ -212,7 +212,7 @@ pub unsafe fn picture(font: u64, dc: u64, area: &Rect, layout: &Layout, marks: &
         cap(&lower);
         // Dazwischen gehört keine Linie.
         fill(dc, &Rect::new(lower.left, upper.top + 1, lower.left + 1, upper.bottom - 1), color(SURFACE));
-        icon(&lower, ENTER);
+        face::icon(dc, &middle(&lower), ENTER, MUTED, SURFACE);
     }
 }
 /// Alles auf der ersten Seite

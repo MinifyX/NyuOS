@@ -5,10 +5,11 @@
 //!
 //! Es ist ein Aufgeklapptes wie der Kalender, siehe `popup`. Ein Pfeil führt in dieselbe Fläche hinein, dort steht dann mehr dazu.
 use super::{bar::Look, calendar, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, popup::Spot, *};
-use crate::{agents, network};
+use crate::{agents, firewall, network::{self, Health}};
 use alloc::{format, vec};
 use core::net::{Ipv4Addr, Ipv6Addr};
-use grafik::{pane::Inks, sign::{self, sign, Stroke}, Canvas, BOLD, NORMAL};
+use grafik::{pane::Inks, sign::{self, sign, Link, Stroke}, Canvas, BOLD, NORMAL, TURN};
+use netz::firewall::PRIVATE;
 use nt::{energy::*, option::*};
 
 const WIDTH: i32 = 384;
@@ -77,19 +78,43 @@ pub struct Control {
 /// Was über das Netz zu lesen ist
 #[derive(Default, PartialEq)]
 pub struct Net {
-    card: bool,
-    connected: bool,
+    health: Health,
+    /// Wie das Netz heißt
+    name: String,
     lines: Vec<(&'static str, String)>,
 }
 impl Net {
+    fn is_connected(&self) -> bool {
+        matches!(self.health, Health::Connected | Health::Online | Health::Offline)
+    }
     fn state(&self) -> &'static str {
-        match self {
-            Net { connected: true, .. } => "Verbunden",
-            Net { card: true, .. } => "Nicht verbunden",
-            _ => "Keine Karte",
+        match self.health {
+            Health::NoCard => "Keine Karte",
+            Health::Connecting => "Verbindet …",
+            Health::Connected | Health::Online => "Verbunden",
+            Health::Offline => "Kein Internet",
+            _ => "Nicht verbunden",
+        }
+    }
+    /// Dazu ein Satz, warum
+    fn reason(&self) -> String {
+        let name = if self.name.is_empty() { "Netzwerk" } else { &self.name };
+        match self.health {
+            Health::NoCard => "Keine Netzwerkkarte gefunden".into(),
+            Health::PowerOff => "Die Netzwerkkarte ist ausgeschaltet".into(),
+            Health::LineOff => "Von dir getrennt".into(),
+            Health::NoCable => "Kein Kabel angeschlossen".into(),
+            Health::Connecting => "Adresse wird geholt".into(),
+            Health::NoAddress => "Das Netz gibt keine Adresse".into(),
+            Health::Connected => name.into(),
+            Health::Online => format!("{name} · Internet geht"),
+            Health::Offline => format!("{name} · Internet antwortet nicht"),
         }
     }
 }
+/// Ein Bild des Rings, solange es verbindet, und seine Runde
+const RING_STEP: u64 = 33 * time::MILLISECOND;
+const RING_ROUND: u64 = 1200 * time::MILLISECOND;
 /// Ein KI-Agent, der gerade läuft
 #[derive(Clone, PartialEq)]
 pub struct Agent {
@@ -137,6 +162,11 @@ pub fn want() {
     WANTED.store(true, Relaxed);
     AGENTS_CHANGED.store(true, Relaxed);
 }
+/// Dem Netz geht es anders als eben.
+pub fn network_changed() {
+    want();
+    CHANGED.signal();
+}
 pub fn renew() {
     renew_agents();
     if !WANTED.swap(false, Relaxed) {
@@ -147,9 +177,15 @@ pub fn renew() {
     let six = |ip: [u8; 16]| (ip != [0; 16]).then(|| format!("{}", Ipv6Addr::from(ip)));
     let ip = four(info.ip).or_else(|| six(info.addresses[0]));
     let lines = [("Adresse", ip.clone()), ("Router", four(info.gateway).or_else(|| six(info.gateway6))), ("Namensserver", four(info.names[0]).or_else(|| six(info.names6[0])))];
-    let net = Net { card: info.card != 0, connected: info.card != 0 && ip.is_some(), lines: lines.into_iter().filter_map(|(name, value)| Some((name, value?))).collect() };
+    let (kind, mut name) = firewall::here();
+    if name.is_empty() && kind == PRIVATE {
+        name = "Heimnetz".into();
+    }
+    let net = Net { health: network::health(), name, lines: lines.into_iter().filter_map(|(name, value)| Some((name, value?))).collect() };
     with(|desktop| if desktop.net != net {
         desktop.net = net;
+        desktop.damage_net();
+        desktop.damage_label();
         desktop.fit_control();
     });
 }
@@ -176,6 +212,36 @@ fn short(minutes: u32) -> String {
 const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), ("Neustart", sign::RESTART, 0), ("Abmelden", sign::SIGN_OUT, 2)];
 
 impl Desktop {
+    /// Das Zeichen für das Netz in der Leiste dieses Bildschirms
+    fn net_on(&self, at: usize) -> Rect {
+        if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) }
+    }
+    fn damage_net(&mut self) {
+        // Der Punkt ragt ein wenig hinaus.
+        (0..self.count_screens()).for_each(|at| self.damage(self.net_on(at).grown(5).meet(&self.area_on(at))));
+    }
+    pub fn net_into(&self, canvas: &mut Canvas, area: &Rect, ink: grafik::Color) {
+        let link = match self.net.health {
+            Health::Connected | Health::Online => Link::Fine,
+            Health::Offline => Link::Blind,
+            Health::Connecting if self.is_calm() => Link::Busy(0),
+            Health::Connecting => Link::Busy((time::now() % RING_ROUND) as i64 * TURN / RING_ROUND as i64),
+            _ => Link::Off,
+        };
+        sign::linked(canvas, area.left, area.top, area.width(), ink, link);
+    }
+    /// Dreht den Ring weiter. Liefert, wann das nächste Bild fällig ist.
+    pub fn animate_net(&mut self) -> Option<u64> {
+        if self.net.health != Health::Connecting || self.is_calm() {
+            return None;
+        }
+        self.damage_net();
+        Some(time::now() + RING_STEP)
+    }
+    /// Zwei Zeilen für das Schild über dem Zeichen
+    pub fn net_label(&self) -> [String; 2] {
+        [self.net.state().into(), self.net.reason()]
+    }
     fn dark(&self) -> u32 {
         self.energy.plan.0 & ENERGY_DARK
     }
@@ -427,7 +493,7 @@ impl Desktop {
                 Part::Open(view @ (View::Network | View::Energy)) => {
                     plate(canvas, &place, ROUND, look);
                     if view == View::Network {
-                        circle(canvas, &place, net.connected, &network);
+                        circle(canvas, &place, net.is_connected(), &network);
                         two(canvas, cache, &place, "Netzwerk", net.state());
                     } else {
                         circle(canvas, &place, false, &bolt);
@@ -534,9 +600,9 @@ impl Desktop {
             View::Network => {
                 let tile = Rect::sized(left, area.top + HEAD, wide, BIG);
                 plate(canvas, &tile, ROUND, inks.plate);
-                circle(canvas, &tile, net.connected, &network);
-                two(canvas, cache, &tile, if net.card { "Kabel" } else { "Kein Netzwerk" }, net.state());
-                if net.connected {
+                circle(canvas, &tile, net.is_connected(), &network);
+                two(canvas, cache, &tile, if net.health != Health::NoCard { "Kabel" } else { "Kein Netzwerk" }, net.state());
+                if net.is_connected() && net.health != Health::Offline {
                     sign(canvas, sign::CHECK, tile.right - 30, tile.top + (BIG - 18) / 2, 18, inks.ink);
                 }
                 for (at, (name, value)) in (0..).zip(&net.lines) {
@@ -582,7 +648,7 @@ pub fn test(only: Option<usize>) {
         for (round, &(percent, set)) in looks.iter().enumerate() {
             d.rescale(Scale::new(percent)).unwrap();
             d.set_bar(Look(set | BAR_MOTION_NONE));
-            d.net = Net { card: true, connected: true, lines: vec![("Adresse", "10.0.2.15".into()), ("Router", "10.0.2.2".into()), ("Namensserver", "fe80:1234:5678:9abc:def0:1234:5678:9abc".into())] };
+            d.net = Net { health: [Health::Online, Health::Offline, Health::NoCable][round % 3], name: "Heimnetz".into(), lines: vec![("Adresse", "10.0.2.15".into()), ("Router", "10.0.2.2".into()), ("Namensserver", "fe80:1234:5678:9abc:def0:1234:5678:9abc".into())] };
             d.energy.plan = energy::Plan(7);
             // Einer, ein paar und mehr, als Platz haben. Ganz ohne ist auch das Zeichen weg.
             assert!(d.agents_on(0).is_empty());

@@ -200,6 +200,31 @@ struct Inner {
     /// Aufträge im Hintergrund, nach der Seite, die sie gestellt hat
     reads: [Queue; 2],
     writes: [Queue; 2],
+    /// Wer auf dieser Seite gerade beim Lesen wartet, der Reihe nach
+    seats: [VecDeque<Seat>; 2],
+    /// Nummer des letzten Platzes
+    number: u64,
+}
+/// Ein gewöhnliches Lesen, das wartet. Was ankommt, gehört ihm sofort und nicht erst, wenn sein Thread aufwacht: Bis dahin hat der Server
+/// vielleicht schon getrennt.
+struct Seat {
+    number: u64,
+    room: usize,
+    one: bool,
+    /// Wie von `Way::take`
+    answer: Option<(Vec<u8>, bool)>,
+}
+/// Verteilt Angekommenes an alle, die darauf warten. Reicht der Speicher nicht, holt es sich der Wartende später selbst.
+fn feed(way: &mut Way, seats: &mut VecDeque<Seat>, messages: bool) {
+    for seat in seats.iter_mut().filter(|seat| seat.answer.is_none()) {
+        if way.is_empty() {
+            return;
+        }
+        let Ok(mut data) = crate::delivery::space(way.bytes.len().min(seat.room)) else { return };
+        let (count, more) = way.take(messages, seat.one, &mut data);
+        data.truncate(count);
+        seat.answer = Some((data, more));
+    }
 }
 /// Wie weit der Server den Client vertreten darf und wen er dabei sieht
 #[derive(Clone)]
@@ -241,7 +266,7 @@ impl Link {
         };
         has_room(hold(SERVER) + hold(CLIENT))?;
         let ways = [Way::new(hold(SERVER), how.rooms[SERVER])?, Way::new(hold(CLIENT), how.rooms[CLIENT])?];
-        let inner = Mutex::new(Inner { ways, open: [true; 2], cut: false, reads: Default::default(), writes: Default::default() });
+        let inner = Mutex::new(Inner { ways, open: [true; 2], cut: false, reads: Default::default(), writes: Default::default(), seats: Default::default(), number: 0 });
         Ok(Arc::new(Link { messages: how.messages, how, inner, changed: Event::new(true), processes, rank, account, guise }))
     }
     /// Muss man sich merken, wer von dieser Seite aus schreibt?
@@ -250,12 +275,13 @@ impl Link {
     }
     /// Wartet, bis `work` etwas liefert.
     fn until<T>(&self, mut work: impl FnMut(&mut Inner) -> Option<Result<T, Status>>) -> Result<T, Status> {
+        self.wait(|inner| if inner.cut { Some(Err(Status::PIPE_DISCONNECTED)) } else { work(inner) })
+    }
+    /// Genauso, fragt `work` aber auch nach dem Trennen noch.
+    fn wait<T>(&self, mut work: impl FnMut(&mut Inner) -> Option<Result<T, Status>>) -> Result<T, Status> {
         loop {
             let turn = {
                 let mut inner = self.inner.lock();
-                if inner.cut {
-                    return Err(Status::PIPE_DISCONNECTED);
-                }
                 if let Some(result) = work(&mut inner) {
                     return result;
                 }
@@ -265,6 +291,15 @@ impl Link {
                 return Err(Status::CANCELLED);
             }
         }
+    }
+    /// Reiht ein Lesen ein. Danach muss `End::hear` kommen.
+    fn sit(&self, side: usize, room: usize, one: bool) -> Result<u64, Status> {
+        let mut inner = self.inner.lock();
+        inner.seats[side].try_reserve(1).map_err(|_| Status::NO_MEMORY)?;
+        inner.number += 1;
+        let number = inner.number;
+        inner.seats[side].push_back(Seat { number, room, one, answer: None });
+        Ok(number)
     }
     /// Danach gehört `requests::wake` oder `drain` gerufen, genauso nach `cut`.
     fn close(self: &Arc<Self>, side: usize) {
@@ -598,8 +633,21 @@ impl End {
     }
     fn read_now(&self, target: &mut [u8]) -> Result<(usize, bool), Status> {
         let link = self.link()?;
-        let result = link.until(|inner| {
+        let seat = link.sit(self.side, target.len(), self.one.load(Relaxed))?;
+        self.hear(&link, seat, Ok(()), target)
+    }
+    /// Wartet auf das, was an diesen Platz kommt. Ist vorher schon etwas schiefgegangen, zählt nur, was bereits da ist.
+    fn hear(&self, link: &Arc<Link>, number: u64, before: Result<(), Status>, target: &mut [u8]) -> Result<(usize, bool), Status> {
+        let result = before.and_then(|()| link.wait(|inner| {
+            if inner.seats[self.side].iter().any(|seat| seat.number == number && seat.answer.is_some()) {
+                return Some(Ok((0, false)));
+            }
+            if inner.cut {
+                return Some(Err(Status::PIPE_DISCONNECTED));
+            }
             if !inner.ways[self.side].is_empty() {
+                // Ab hier darf an den Platz nichts mehr kommen, es überschriebe, was wir gerade holen.
+                inner.seats[self.side].retain(|seat| seat.number != number);
                 return Some(Ok(inner.ways[self.side].take(link.messages, self.one.load(Relaxed), target)));
             }
             match () {
@@ -607,10 +655,39 @@ impl End {
                 _ if self.hasty.load(Relaxed) => Some(Err(Status::PIPE_EMPTY)),
                 _ => None,
             }
-        })?;
+        }));
+        let answer = {
+            let mut inner = link.inner.lock();
+            let seats = &mut inner.seats[self.side];
+            seats.iter().position(|seat| seat.number == number).and_then(|at| seats.remove(at)).and_then(|seat| seat.answer)
+        };
+        let result = match answer {
+            Some((data, more)) => {
+                target[..data.len()].copy_from_slice(&data);
+                (data.len(), more)
+            }
+            None => result?,
+        };
         link.changed.signal();
-        requests::refresh(&link);
+        requests::refresh(link);
         Ok(result)
+    }
+    /// Schreibt eine Nachricht und liest die Antwort. Der Platz dafür steht schon vor dem Schreiben fest.
+    pub fn transact(&self, length: usize, author: Option<&Arc<Token>>, next: impl FnMut(&mut [u8]) -> Result<(), Status>, target: &mut [u8])
+        -> Result<(usize, bool), Status> {
+        self.may_wait()?;
+        self.noted(|| {
+            let link = self.link()?;
+            if !link.messages || !self.one.load(Relaxed) {
+                return Err(Status::INVALID_PIPE_STATE);
+            }
+            if !link.inner.lock().ways[self.side].is_empty() {
+                return Err(Status::PIPE_BUSY); // Es wäre nicht die Antwort.
+            }
+            let seat = link.sit(self.side, target.len(), true)?;
+            let sent = self.write_now(length, author, next);
+            self.hear(&link, seat, sent.map(|_| ()), target)
+        })
     }
     /// Sieht nach, ohne etwas zu entfernen oder zu warten.
     pub fn peek(&self, target: &mut [u8]) -> Result<Seen, Status> {
@@ -694,6 +771,7 @@ impl End {
                         };
                         way.put(link.messages, &rest[..count], author);
                         end = way.end()[1];
+                        feed(way, &mut inner.seats[to], link.messages);
                         through = way.has_passed(end);
                         Some(Ok(Some(count)))
                     })?;
@@ -716,8 +794,9 @@ impl End {
         link.changed.signal();
         if result.is_ok() && length > 0 && !hasty && !through {
             // Hat der Leser genug gelesen und dann geschlossen, ist es trotzdem gelungen.
-            link.until(|inner| match () {
+            link.wait(|inner| match () {
                 _ if inner.ways[to].has_passed(end) => Some(Ok(())),
+                _ if inner.cut => Some(Err(Status::PIPE_DISCONNECTED)),
                 _ => gone(inner).then_some(Err(Status::PIPE_BROKEN)),
             })?;
         }

@@ -18,6 +18,8 @@ pub const FSCTL_PIPE_DISCONNECT: u32 = 0x11_0004;
 pub const FSCTL_PIPE_LISTEN: u32 = 0x11_0008;
 /// Antwort: Zustand, Bytes, Nachrichten, Rest der ersten Nachricht samt dem, was dahinter kopiert ist
 pub const FSCTL_PIPE_PEEK: u32 = 0x11_400c;
+/// Eine Nachricht hin, eine zurück
+pub const FSCTL_PIPE_TRANSCEIVE: u32 = 0x11_c017;
 /// Wartezeit (8 Bytes), Länge des Namens, ist die Wartezeit gemeint (1 Byte), ab 14 der Name
 pub const FSCTL_PIPE_WAIT: u32 = 0x11_0018;
 /// Nur am Ende des Servers: Der Thread handelt ab jetzt im Namen dessen am anderen Ende, wie `NtSetInformationThread` mit einem Token.

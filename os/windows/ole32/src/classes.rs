@@ -715,6 +715,20 @@ extern "system" fn memory_own(_this: u64, block: *mut u8) -> i32 {
 #[bridge::callback]
 extern "system" fn memory_tidy(_this: u64) {}
 
+/// Sagt einem Objekt, ob es in einem anderen steckt (`IRunnableObject`). Wer davon nichts weiß, dem ist es gleich.
+#[bridge::export]
+pub unsafe extern "system" fn OleSetContainedObject(object: u64, contained: i32) -> u32 {
+    if object == 0 {
+        return INVALID_ARGUMENT;
+    }
+    let mut runner = 0;
+    if com::query(object, &guid(0x126, 0, 0, SYSTEM), &mut runner) as i32 >= 0 && runner != 0 {
+        let status = method::<unsafe extern "system" fn(nt::Word, i32) -> u32>(runner, 7)(runner as nt::Word, contained);
+        release(runner);
+        return status;
+    }
+    OK
+}
 /// Startet ein eingebettetes Objekt, wenn es das überhaupt braucht (`IRunnableObject`).
 #[bridge::export]
 pub unsafe extern "system" fn OleRun(object: u64) -> u32 {

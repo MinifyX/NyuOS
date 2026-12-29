@@ -3,7 +3,7 @@
 //!
 //! Zwei Wege bringen Pakete herein: die Leitung und der Rechner selbst. Welcher es war, steht an jedem Paket dabei, und nur
 //! danach richtet sich die Firewall.
-use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, tcp::{Connection, State},
+use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
     wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, Error};
 use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, vec::Vec};
 
@@ -181,6 +181,8 @@ pub struct Stack {
     pub refused: u64,
     /// Was jeder Besitzer von Anschlüssen empfangen und gesendet hat, in Bytes
     pub passed: BTreeMap<u32, [u64; 2]>,
+    /// Antwortet das Internet?
+    pub outside: Outside,
     /// Dasselbe je Gegenstelle, für den Netzwerkverlauf und nur, solange er läuft
     pub meter: Meter,
     /// Räume der laufenden KI-Agenten. Wer in einem steckt, den es hier nicht gibt, kommt nirgends hin.
@@ -209,7 +211,7 @@ impl Stack {
     pub fn new(mac: Mac, random: fn() -> u32, line: bool) -> Self {
         Stack { mac, random, config: None, line, dhcp: line.then(|| Dhcp::new(random())), manual: None, trial: None, line_since: 0,
             six: line.then(|| Box::new(Discovery::new(mac, random))), sockets: Vec::new(), neighbours: Vec::new(), router: None,
-            frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, refused: 0, passed: BTreeMap::new(), meter: Meter::default(), rooms: BTreeMap::new(),
+            frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, refused: 0, passed: BTreeMap::new(), outside: Outside::default(), meter: Meter::default(), rooms: BTreeMap::new(),
             plenty: || true }
     }
 
@@ -933,6 +935,7 @@ impl Stack {
             return;
         }
         let Some(next) = hop(self.config, &self.six, to) else { return };
+        self.outside.ask(now, to, &packet);
         if let Some(neighbour) = self.neighbours.iter_mut().find(|neighbour| neighbour.ip == next) {
             match neighbour.mac {
                 Some(mac) if now < neighbour.until => return self.put_packet(mac, &packet),
@@ -972,6 +975,9 @@ impl Stack {
                 }
                 // Nur an unsere Adresse. Was angeblich von hier kommt, ist gefälscht.
                 let own = self.config.is_some_and(|config| v4(config.ip) == packet.to);
+                if own {
+                    self.outside.hear(now, packet.from);
+                }
                 if to == EVERYONE || !own || self.is_own(packet.from) || !is_host(packet.from) || !self.deliver(now, &packet, false) {
                     self.refused += 1;
                 }
@@ -994,6 +1000,9 @@ impl Stack {
                 }
                 let own = six.is_own(packet.to);
                 let packet = Ip { from: packet.from, to: packet.to, protocol: packet.protocol, content: packet.content };
+                if own {
+                    self.outside.hear(now, packet.from);
+                }
                 if to != self.mac || !own || self.is_own(packet.from) || !is_host(packet.from) || !self.deliver(now, &packet, false) {
                     self.refused += 1;
                 }
@@ -1168,6 +1177,7 @@ impl Stack {
             return;
         }
         self.neighbours.retain(|neighbour| as_v4(neighbour.ip).is_none());
+        self.outside = Outside::default();
         self.check_own(true);
         for socket in self.sockets.iter_mut().flat_map(|(_, socket)| socket) {
             if let Role::Datagrams { contacts, .. } = &mut socket.role {
@@ -1281,6 +1291,7 @@ impl Stack {
         self.neighbours.clear();
         self.frames.clear();
         self.router = None;
+        self.outside = Outside::default();
     }
     pub fn names6(&self) -> [u128; 2] {
         self.six.as_ref().map_or([0; 2], |six| six.names)

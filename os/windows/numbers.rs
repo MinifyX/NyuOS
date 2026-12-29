@@ -9,7 +9,7 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("FDICreate", 20, CDECL), ("FDIIsCabinet", 21, CDECL), ("FDICopy", 22, CDECL), ("FDIDestroy", 23, CDECL),
     ]),
     ("comctl32", &[
-        ("InitCommonControls", 17, 0), ("TaskDialog", 344, 32), ("TaskDialogIndirect", 345, 16), ("LoadIconWithScaleDown", 381, 20),
+        ("InitCommonControls", 17, 0), ("TaskDialog", 344, 32), ("TaskDialogIndirect", 345, 16), ("LoadIconMetric", 380, 16), ("LoadIconWithScaleDown", 381, 20),
         ("SetWindowSubclass", 410, 16), ("GetWindowSubclass", 411, 16), ("RemoveWindowSubclass", 412, 12), ("DefSubclassProc", 413, 16),
     ]),
     ("oleaut32", &[
@@ -24,12 +24,13 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SafeArrayCreateVector", 411, 12), ("LoadTypeLib", 161, 8), ("SystemTimeToVariantTime", 184, 8), ("VariantTimeToSystemTime", 185, 12),
         ("VariantChangeType", 12, 16), ("VariantChangeTypeEx", 147, 20), ("LoadRegTypeLib", 162, 20), ("VarUI4FromStr", 277, 16),
         ("VarBstrCat", 313, 12), ("VarBstrCmp", 314, 16), ("OleCreateFontIndirect", 420, 12), ("OleLoadPicture", 418, 20), ("OleCreatePropertyFrame", 417, 44),
+        ("DispGetIDsOfNames", 29, 16), ("CreateStdDispatch", 32, 16), ("VarBstrFromCy", 113, 20),
     ]),
     ("shell32", &[
         ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("IsUserAnAdmin", 680, 0), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
     ]),
     ("shlwapi", &[
-        ("SHCreateMemStream", 12, 8), ("QISearch", 219, 16), ("IsOS", 437, 4),
+        ("SHCreateMemStream", 12, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
     ]),
     ("sysmisc", &[
         ("D2D1CreateFactory", 1, 16), ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),

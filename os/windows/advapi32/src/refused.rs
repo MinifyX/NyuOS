@@ -18,7 +18,7 @@ refused! {
     u32 = NOT_SUPPORTED => RegCreateKeyTransactedW(11) RegRenameKey(3)
         RegLoadKeyW(3) RegUnLoadKeyW(2);
     // Handles sind hier immer 64 Bit breit, bei 32 Bit also zwei Wörter.
-    u32 = NOT_SUPPORTED => EventSetInformation(5) RegisterTraceGuidsW(8)
+    u32 = NOT_SUPPORTED => RegisterTraceGuidsW(8)
         TraceEvent(3) UnregisterTraceGuids(2);
     // Ablaufprotokolle anlegen, steuern und auswerten
     u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5);

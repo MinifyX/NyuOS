@@ -129,5 +129,9 @@ fn die(status: Status, reason: fmt::Arguments) -> ! {
 
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
+    // Der Ort reicht. Er steht fest in der Datei, dafür braucht es keinen Platz.
+    if let Some(place) = info.location() {
+        unsafe { NyuLastWords(place.file().as_ptr(), place.file().len() as u64, panic as *const () as u64) };
+    }
     die(Status(0xe000_0001), format_args!("ntdll: {info}"))
 }

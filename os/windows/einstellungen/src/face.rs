@@ -269,9 +269,15 @@ pub unsafe fn view(dc: u64, area: &Rect, source: &Source, crop: Crop) {
 }
 /// Ein Zeichen aus Strichen auf einer Fläche in der Farbe `back`
 pub unsafe fn icon(dc: u64, area: &Rect, strokes: &[Stroke], ink: Color, back: Color) {
-    let scale = wallpaper::scale();
-    let Some(mut image) = Surface::scaled(area.width(), area.height(), scale, grafik::washed(back, crate::tint())) else { return };
-    drawn(&mut Canvas::new(&mut image), strokes, 0, 0, area.width(), grafik::washed(ink, crate::tint()), 16);
+    drawing(dc, area, back, |canvas| drawn(canvas, strokes, 0, 0, area.width(), grafik::washed(ink, crate::tint()), 16));
+}
+/// Das Logo, der dunkle Teil des Rings in der Farbe `ink`
+pub unsafe fn logo(dc: u64, area: &Rect, ink: Color, back: Color) {
+    drawing(dc, area, back, |canvas| grafik::logo(canvas, 0, 0, area.width(), grafik::washed(ink, crate::tint())));
+}
+unsafe fn drawing(dc: u64, area: &Rect, back: Color, draw: impl FnOnce(&mut Canvas)) {
+    let Some(mut image) = Surface::scaled(area.width(), area.height(), wallpaper::scale(), grafik::washed(back, crate::tint())) else { return };
+    draw(&mut Canvas::new(&mut image));
     let side = image.bounds().right;
     let pixels: Vec<u32> = (0..image.bounds().bottom).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
     NyuDrawPixels(dc, area, pixels.as_ptr(), side, image.bounds().bottom);

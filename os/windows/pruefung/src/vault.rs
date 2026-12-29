@@ -448,7 +448,9 @@ unsafe fn mismatched(out: &mut String, provider: u64) {
                 *out += &format!(" {:x}", NCryptSignHash(key, info, hash.as_ptr(), 32, room.as_mut_ptr(), 512, &mut count, flags));
                 *out += &format!(" {:x}", NCryptVerifySignature(key, info, hash.as_ptr(), 32, [1u8; 64].as_ptr(), 64, flags));
                 *out += &format!(" {:x}", NCryptEncrypt(key, hash.as_ptr(), 32, null(), room.as_mut_ptr(), 512, &mut count, flags));
-                *out += &format!(" {:x}", NCryptDecrypt(key, hash.as_ptr(), 32, null(), room.as_mut_ptr(), 512, &mut count, flags));
+                // Mit einem zufälligen Schlüssel endet einer von 256 Texten zufällig wie ein aufgefüllter. Drei hintereinander nie.
+                let status = [7u8, 8, 9].map(|fill| NCryptDecrypt(key, [fill; 32].as_ptr(), 32, null(), room.as_mut_ptr(), 512, &mut count, flags));
+                *out += &format!(" {:x}", status.into_iter().find(|&status| status != 0).unwrap_or(0));
             }
             *out += &format!(" ohne Hash {:x} ohne Zahl {:x}", NCryptSignHash(key, info, null(), 32, room.as_mut_ptr(), 512, &mut count, 2), NCryptSignHash(key, info, hash.as_ptr(), 32, room.as_mut_ptr(), 512, null_mut(), 2));
             *out += &format!(" falscher Hash {:x}", NCryptSignHash(key, info, hash.as_ptr(), 20, room.as_mut_ptr(), 512, &mut count, 2));

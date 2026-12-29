@@ -56,3 +56,16 @@ dcomp!DCompositionCreateDevice: true
 cryptui!CryptUIDlgViewCertificateW: true
 ndfapi!NdfCloseIncident: true
 dwmapi!DwmDefWindowProc: true
+Zeile 14: 0 -300 -304
+Zeile 16: 0 -400 -404
+Zeile 18: 0 -200 -204
+Zeile 1c: 0 -100 -104
+Zeile 71: 0 -800 -808
+Zeile 0: c00d36b4 0 0
+Zeile 1: c00d36b4 0 0
+Zeile 3231564e: 0 100 101
+Zeile 32595559: 0 200 204
+Zeile 30313050: 0 200 202
+Zeile 56555941: 0 400 404
+Zeile 50313459: 0 150 151
+Zeile 34363248: c00d36b4 0 0

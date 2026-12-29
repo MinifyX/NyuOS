@@ -10,6 +10,7 @@ extern crate alloc;
 
 mod adapters;
 mod connections;
+mod media;
 mod printer;
 mod restart;
 mod sessions;
@@ -35,12 +36,12 @@ const NO_COMPOSITION: u32 = 0x8026_3001;
 refuse! {
     // uxtheme: Es gibt keine Designs zum Austauschen. Programme zeichnen dann mit user32, das ist schon unseres.
     1168 => u64 = 0 => OpenThemeData(2) OpenThemeDataEx(3) OpenThemeDataForDpi(3) BeginBufferedAnimation(8) BeginBufferedPaint(5);
-    0 => i32 = 0 => IsAppThemed(0) IsThemeActive(0) IsCompositionActive(0) BufferedPaintRenderAnimation(2)
+    0 => i32 = 0 => IsThemePartDefined(3) IsAppThemed(0) IsThemeActive(0) IsCompositionActive(0) BufferedPaintRenderAnimation(2)
         IsThemeBackgroundPartiallyTransparent(3);
     NOT_SUPPORTED => u32 = NOT_IMPLEMENTED => BufferedPaintInit(0) BufferedPaintUnInit(0) BufferedPaintStopAllAnimations(1)
         EndBufferedAnimation(2) EndBufferedPaint(2) CloseThemeData(1) DrawThemeBackground(6) DrawThemeParentBackground(3)
         DrawThemeText(9) DrawThemeTextEx(9) EnableThemeDialogTexture(2) GetThemeBackgroundContentRect(6) GetThemeColor(5) GetThemeFont(6)
-        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3);
+        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) GetThemeMargins(7);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);

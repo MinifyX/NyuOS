@@ -26,6 +26,8 @@ extern "system" {
     fn SysStringByteLen(text: *const u16) -> u32;
     #[link_ordinal(150)]
     fn SysAllocStringByteLen(text: *const u8, length: u32) -> *mut u16;
+    #[link_ordinal(113)]
+    fn VarBstrFromCy(money: nt::Full, locale: u32, flags: u32, result: *mut nt::Word) -> u32;
     #[link_ordinal(313)]
     fn VarBstrCat(one: *const u16, two: *const u16, result: *mut nt::Word) -> u32;
     #[link_ordinal(314)]
@@ -174,6 +176,13 @@ pub unsafe fn run() -> String {
         let done = GetThreadPreferredUILanguages(flags, &mut count, names.as_mut_ptr(), &mut room);
         let error = if done == 0 { GetLastError() } else { 0 };
         out += &format!("Sprachen {flags:x}: {first} {size}, {done} {error} {count} {room} „{}“\n", String::from_utf16_lossy(&names[..room.min(200) as usize]).replace('\0', "|"));
+    }
+    for money in [0i64, 1, -5, 12345, 15000, -10000, 12345678, i64::MAX, i64::MIN] {
+        let mut result = 0;
+        let status = VarBstrFromCy(money as nt::Full, 0x407, 0, &mut result);
+        let text = result as usize as *mut u16;
+        out += &format!("Geld {money}: {status} „{}“\n", String::from_utf16_lossy(core::slice::from_raw_parts(text, SysStringLen(text) as usize)));
+        SysFreeString(text);
     }
     for (width, height) in [(20, 20), (11, 6), (1, 1), (60, 60), (0, 0), (200, 10)] {
         let region = CreateRoundRectRgn(2, 3, 52, 43, width, height);

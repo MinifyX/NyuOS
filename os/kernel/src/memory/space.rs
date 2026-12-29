@@ -647,6 +647,13 @@ impl Space {
             .ok_or(Status::NOT_COMMITTED)
     }
 
+    /// Liegt diese Seite gerade im Speicher? Mit welchen Rechten, und gehört sie einem Abschnitt?
+    pub fn resident(&self, address: u64) -> Option<(Rights, bool)> {
+        if address >= user::END {
+            return None;
+        }
+        paging::rights_at(self.roots.kernel, address).map(|rights| (rights, self.view(address).is_some()))
+    }
     /// Zusammenhängender Bereich mit gleichem Zustand ab der Seite von `address`.
     pub fn query(&self, address: u64) -> Region {
         let start = address & !(PAGE - 1);

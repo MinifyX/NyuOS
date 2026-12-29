@@ -35,7 +35,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 | Bereich | Stand |
 |---|---|
-| Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox lädt Seiten wie Google, YouTube, GitHub und die Wikipedia. Videos und das Bedienen solcher Seiten sind noch nicht geprüft, japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Zen startet. Chrome öffnet erste Seiten aus dem Internet. Die anderen laufen noch nicht richtig. Zum Surfen reicht das noch nicht. |
+| Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos auf YouTube laufen, aber ohne Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
 | Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). |
 | Ton | Fehlt. |
 | Drucken und Scannen | Fehlt. |

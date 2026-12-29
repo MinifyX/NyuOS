@@ -90,6 +90,7 @@ statuses! {
     INSTANCE_NOT_AVAILABLE = 0xc000_00ab, "alle Anschlüsse der Pipe sind vergeben";
     PIPE_NOT_AVAILABLE = 0xc000_00ac, "die Pipe ist besetzt";
     INVALID_PIPE_STATE = 0xc000_00ad, "dafür ist die Pipe nicht im richtigen Zustand";
+    PIPE_BUSY = 0xc000_00ae, "in der Pipe liegt noch etwas anderes";
     PIPE_DISCONNECTED = 0xc000_00b0, "die Pipe ist getrennt";
     PIPE_CLOSING = 0xc000_00b1, "am anderen Ende liest niemand mehr";
     PIPE_CONNECTED = 0xc000_00b2, "die Pipe ist schon verbunden";
@@ -436,6 +437,7 @@ macro_rules! syscalls {
             191 NyuChangeLayout;
             192 NyuChangeShortcut;
             193 NyuHotKey;
+            194 NyuLastWords;
         }
     };
 }
@@ -562,6 +564,8 @@ pub const MEM_TOP_DOWN: u32 = 0x10_0000;
 pub const MEM_FREE: u32 = 0x1_0000;
 pub const MEM_PRIVATE: u32 = 0x2_0000;
 pub const MEM_MAPPED: u32 = 0x4_0000;
+/// `NtQueryVirtualMemory`: Welche Seiten einer Liste sind im Speicher?
+pub const MEMORY_WORKING_SET_EX: u32 = 4;
 /// Programm oder Bibliothek
 pub const MEM_IMAGE: u32 = 0x100_0000;
 pub const PAGE_NOACCESS: u32 = 0x1;
@@ -634,6 +638,8 @@ pub const SEC_COMMIT: u32 = 0x800_0000;
 pub const SEC_FILE: u32 = 0x80_0000;
 /// Als Bibliothek laden, nicht als Daten
 pub const SEC_IMAGE: u32 = 0x100_0000;
+/// Eine Programmdatei, wie sie im Speicher läge, aber nur zum Ansehen
+pub const SEC_IMAGE_NO_EXECUTE: u32 = 0x1100_0000;
 /// Neue Programme sollen vererbbare Handles bekommen.
 pub const PROCESS_CREATE_BREAKAWAY: u32 = 1;
 pub const PROCESS_CREATE_INHERIT_HANDLES: u32 = 4;

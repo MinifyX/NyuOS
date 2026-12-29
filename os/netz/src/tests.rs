@@ -109,9 +109,20 @@ fn rules() {
     // Aus der Zeit vor den Arten: Herein ging es nur aus dem eigenen Netz. Unbekannte Zahlen zählen nicht.
     let line = |head: &str, answer: &str| read_rules(&format!("NyuOS Firewall {head}\n{answer} {} \\x", "ab".repeat(32))).first().map(|rule| (rule.nets, rule.incoming));
     for (head, answer, expected) in [("1", "ja", Some((7, false))), ("1", "herein-ja", Some((3, true))), ("2", "herein-ja", Some((7, true))), ("2", "herein-ja:4", Some((4, true))),
-        ("2", "ja:0", None), ("2", "ja:7", None), ("2", "ja:8", None), ("2", "ja:", None), ("2", "nein", Some((0, false))), ("3", "ja", None)] {
+        ("2", "ja:0", None), ("2", "ja:7", None), ("2", "ja:8", None), ("2", "ja:", None), ("2", "nein", Some((0, false))), ("3", "ja", Some((7, false))), ("4", "ja", None)] {
         assert_eq!(line(head, answer), expected, "{head} {answer}");
     }
+    // Wer es war, steht auch dann noch da, wenn die Regel sich ändert, aber nicht bei einer anderen Datei. Teilen kann es die Zeile nicht.
+    let about = About::new("Firma\t\nja GmbH", r"C:\Laden\Setup.exe");
+    assert_eq!(about.maker, "Firmaja GmbH");
+    describe(&mut rules, r"\programme\a B.exe", &[1; 32], &about);
+    let known = |rules: &[Rule]| rules.iter().find(|rule| rule.path == r"\Programme\A b.exe").unwrap().about.clone();
+    assert_eq!((known(&rules), read_rules(&write_rules(&rules))), (about.clone(), rules.clone()));
+    assert!(set_rule(&mut rules, r"\Programme\A b.exe", false, Some(([1; 32], 0))) && known(&rules) == about);
+    assert!(set_rule(&mut rules, r"\Programme\A b.exe", true, Some(([1; 32], 0))) && rules.iter().all(|rule| rule.path != r"\Programme\A b.exe" || rule.about == about));
+    describe(&mut rules, r"\Programme\A b.exe", &[7; 32], &About::default());
+    assert_eq!(known(&rules), about);
+    assert!(set_rule(&mut rules, r"\Programme\A b.exe", false, Some(([7; 32], 0))) && rules.last().unwrap().about == About::default());
 }
 
 #[test]

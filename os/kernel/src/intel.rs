@@ -267,6 +267,9 @@ impl Card for Intel {
         self.mac
     }
     /// Ohne das käme kein weiterer Interrupt. Was danach eintrifft, löst sicher einen neuen aus.
+    fn cable(&mut self) -> bool {
+        self.registers.read(STATUS) & LINK != 0
+    }
     fn acknowledge(&mut self) {
         let causes = self.registers.read(CAUSE);
         self.registers.write(CAUSE, causes);

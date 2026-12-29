@@ -137,6 +137,19 @@ pub extern "system" fn EventUnregister(provider: nt::Full) -> u32 {
     PROVIDERS.lock().1.retain(|&other| other != provider);
     result
 }
+/// Browser nennen hier den Namen ihres Anbieters. Vorn steht, wie lang die Angabe ist.
+#[bridge::export]
+pub unsafe extern "system" fn EventSetInformation(provider: nt::Full, class: u32, data: *const u8, length: u32) -> u32 {
+    const TRAITS: u32 = 2;
+    const BAD_LENGTH: u32 = 31;
+    const NOT_SUPPORTED: u32 = 50;
+    let known = (2..=3).contains(&class);
+    match event(provider, !known || !data.is_null() && length > 0) {
+        0 if class == TRAITS && (length < 2 || u32::from(data.cast::<u16>().read_unaligned()) != length) => BAD_LENGTH,
+        0 if !known => NOT_SUPPORTED,
+        status => status,
+    }
+}
 #[bridge::export]
 pub extern "system" fn EventWrite(provider: nt::Full, what: *const u8, _count: u32, _data: *const u8) -> u32 {
     event(provider, !what.is_null())

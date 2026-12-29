@@ -11,7 +11,7 @@ fn main() {
     // `psapi` ebenso
     for name in ["EnumProcesses", "GetProcessMemoryInfo", "GetPerformanceInfo", "EnumProcessModules", "EnumProcessModulesEx", "GetModuleInformation",
         "GetModuleFileNameExW", "GetModuleFileNameExA", "GetModuleBaseNameW", "GetModuleBaseNameA", "GetProcessImageFileNameW",
-        "GetProcessImageFileNameA", "GetMappedFileNameW", "GetMappedFileNameA", "EmptyWorkingSet"] {
+        "GetProcessImageFileNameA", "GetMappedFileNameW", "GetMappedFileNameA", "EmptyWorkingSet", "QueryWorkingSetEx"] {
         println!("cargo:rustc-link-arg=/EXPORT:{name}=kernel32.K32{name}");
     }
 }

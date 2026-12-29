@@ -296,7 +296,7 @@ impl Desktop {
         near(self.spot(at, ((end - BAR_BESIDE - long) * 256, (end - BAR_BESIDE) * 256), (0, thick * 256)))
     }
     /// Das Zeichen für das Netz
-    fn dock_net(&self, at: usize) -> Rect {
+    pub fn dock_net(&self, at: usize) -> Rect {
         let (status, side, count) = (self.status_on(at), self.net_size(), self.count_wide());
         let (left, top) = if self.dock.look.is_upright() { ((status.left + status.right - side) / 2, status.top + 10 + self.agents_long() + self.layout_long()) } else {
             let beside = if count > 0 { COUNT_AWAY + count } else { 0 };
@@ -674,7 +674,7 @@ impl Desktop {
             self.count_into(canvas, cache, place, &inks);
         }
         let net = self.dock_net(at);
-        sign::network(canvas, net.left, net.top, side, inks.ink);
+        self.net_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
         self.clock_into(canvas, cache, &status, (status.right - 15, top), lines);

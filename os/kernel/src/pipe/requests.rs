@@ -172,7 +172,7 @@ fn withdraw(way: &mut super::Way, messages: bool, queue: &mut Queue, request: &m
 /// Genauso mit den Schreibaufträgen: Erst ist zu Ende, wer fertig ist, dann kommt der nächste in die Leitung.
 fn write(link: &Arc<Link>, inner: &mut Inner, side: usize, done: &mut VecDeque<Job>) -> bool {
     let (cut, own, other) = (inner.cut, inner.open[side], inner.open[1 - side]);
-    let (way, queue) = (&mut inner.ways[1 - side], &mut inner.writes[side]);
+    let (way, seats, queue) = (&mut inner.ways[1 - side], &mut inner.seats[1 - side], &mut inner.writes[side]);
     let over = |request: &Request| match &request.work {
         _ if cut => Some(Status::PIPE_DISCONNECTED),
         _ if !own => Some(Status::PIPE_BROKEN),
@@ -205,6 +205,7 @@ fn write(link: &Arc<Link>, inner: &mut Inner, side: usize, done: &mut VecDeque<J
     };
     if count > 0 || link.messages {
         way.put(link.messages, &rest[..count], out.author.as_ref());
+        super::feed(way, seats, link.messages);
         out.raw += (count + if link.messages { HEAD } else { 0 }) as u64;
         out.end = way.end();
     }

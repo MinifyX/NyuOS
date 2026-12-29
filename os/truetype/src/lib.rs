@@ -5,11 +5,13 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+mod color;
 mod glyf;
 mod map;
 pub mod paint;
 
 use alloc::vec::Vec;
+pub use color::Image;
 
 /// Nimmt einen Umriss entgegen. Einheiten der Schrift, y zeigt nach oben.
 pub trait Pen {
@@ -209,10 +211,14 @@ impl<'a> Font<'a> {
             typographic, is_typographic,
         }
     }
+    /// Die Tabelle der Namen. Unsere Emojis tragen dort einen Zweitnamen, der hier fehlt, siehe `schriftnamen.py`.
+    pub fn plain_names(&self) -> Option<&'a [u8]> {
+        self.table(b"NyuN").or_else(|| self.table(b"name"))
+    }
     /// Namen mit dieser Nummer in allen Sprachen, wie Windows sie zählt. Texte in UTF-16
     pub fn names(&self, number: u16) -> Vec<(u16, Vec<u16>)> {
         const WINDOWS: usize = 3;
-        let table = self.table(b"name").unwrap_or_default();
+        let table = self.plain_names().unwrap_or_default();
         let (count, texts) = (u16_at(table, 2), from(table, u16_at(table, 4)));
         let entries = from(table, 6).chunks_exact(12).take(count).filter(|entry| u16_at(entry, 6) == number.into());
         let mut names: Vec<(u16, Vec<u16>)> = Vec::new();

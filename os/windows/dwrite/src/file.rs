@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Schriftdateien. Woher die Daten kommen, sagt ein Lader: unserer liest Dateien, eigene Lader der Programme zum Beispiel Schriften aus dem Netz.
 use crate::{kind, object::{Held, Ref, This}};
-use alloc::{sync::{Arc, Weak}, vec, vec::Vec};
+use alloc::{sync::{Arc, Weak}, vec::Vec};
 use base::text::slice;
 use client::{kernel32::*, Mutex, NO_HANDLE};
 use com::{guid, Guid, INVALID, OK};
@@ -65,9 +65,30 @@ unsafe extern "system" fn local_time(_this: This<Local>, key: *const u8, size: u
     time.write([written as u32, (written >> 32) as u32]);
     OK
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateFileMappingW(file: u64, security: u64, protect: u32, high: u32, low: u32, name: *const u16) -> u64;
+}
+/// Eine eingeblendete Datei. So kommt nur in den Speicher, was jemand ansieht, und alle Programme teilen es sich: Bilder für alle Emojis sind groß.
+struct View {
+    start: u64,
+    length: usize,
+}
+impl Deref for View {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        unsafe { core::slice::from_raw_parts(self.start as *const u8, self.length) }
+    }
+}
+impl Drop for View {
+    fn drop(&mut self) {
+        unsafe { UnmapViewOfFile(self.start) };
+    }
+}
 /// Mehrere Schriftobjekte aus derselben Datei teilen sich den Inhalt.
-unsafe fn read(path: &[u16]) -> Result<Arc<Vec<u8>>, u32> {
-    static OPEN: Mutex<Vec<(Vec<u16>, Weak<Vec<u8>>)>> = Mutex::new(Vec::new());
+unsafe fn read(path: &[u16]) -> Result<Arc<View>, u32> {
+    static OPEN: Mutex<Vec<(Vec<u16>, Weak<View>)>> = Mutex::new(Vec::new());
     if let Some(data) = OPEN.lock().iter().find(|entry| entry.0 == path).and_then(|entry| entry.1.upgrade()) {
         return Ok(data);
     }
@@ -77,15 +98,17 @@ unsafe fn read(path: &[u16]) -> Result<Arc<Vec<u8>>, u32> {
         return Err(if client::last_error() == 5 { NO_ACCESS } else { NOT_FOUND });
     }
     let mut size = 0;
-    let known = GetFileSizeEx(file, &mut size) != 0 && size <= BIGGEST;
-    let mut data = vec![0u8; if known { size as usize } else { 0 }];
-    let mut count = 0;
-    let complete = known && ReadFile(file, data.as_mut_ptr(), data.len() as u32, &mut count, 0) != 0 && count as usize == data.len();
+    let known = GetFileSizeEx(file, &mut size) != 0 && (1..=BIGGEST).contains(&size);
+    let mapping = if known { CreateFileMappingW(file, 0, 2, 0, 0, null()) } else { 0 };
     CloseHandle(file);
-    if !complete {
-        return Err(NO_ACCESS);
+    let start = if mapping != 0 { MapViewOfFile(mapping, 4, 0, 0, 0) } else { 0 };
+    if mapping != 0 {
+        CloseHandle(mapping);
     }
-    let data = Arc::new(data);
+    if start == 0 {
+        return Err(if known { NO_ACCESS } else { FILE_FORMAT });
+    }
+    let data = Arc::new(View { start, length: size as usize });
     let mut open = OPEN.lock();
     open.retain(|entry| entry.1.strong_count() > 0);
     open.push((path.to_vec(), Arc::downgrade(&data)));
@@ -93,7 +116,7 @@ unsafe fn read(path: &[u16]) -> Result<Arc<Vec<u8>>, u32> {
 }
 
 pub struct Stream {
-    data: Arc<Vec<u8>>,
+    data: Arc<View>,
     time: u64,
 }
 kind!(Stream, [STREAM], 7, [stream_read, stream_free, stream_size, stream_time]);
@@ -112,7 +135,8 @@ unsafe extern "system" fn stream_read(this: This<Stream>, start: *mut *const u8,
 }
 unsafe extern "system" fn stream_free(_this: This<Stream>, _context: *mut ()) {}
 unsafe extern "system" fn stream_size(this: This<Stream>, size: *mut u64) -> u32 {
-    size.write((*this).inner.data.len() as u64);
+    let whole: &[u8] = &(*this).inner.data;
+    size.write(whole.len() as u64);
     OK
 }
 unsafe extern "system" fn stream_time(this: This<Stream>, time: *mut u64) -> u32 {
@@ -167,6 +191,14 @@ impl File {
         });
         let key = time.to_le_bytes().into_iter().chain(slice(path).iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes())).collect();
         File::new(Held::new(local().raw()), key)
+    }
+    /// Kommt sie von unserem Lader?
+    pub fn is_local(&self) -> bool {
+        self.loader.raw() == local().raw()
+    }
+    /// Wann die Datei zuletzt geändert wurde. Bei Schriften aus einem eigenen Lader des Programms weiß das niemand.
+    pub fn written(&self) -> u64 {
+        if self.is_local() { self.key.first_chunk().map_or(0, |time| u64::from_le_bytes(*time)) } else { 0 }
     }
     pub unsafe fn data(&self) -> Result<Arc<Data>, u32> {
         if let Some(data) = self.data.lock().upgrade() {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Werte umrechnen: ganze Zahlen, Wahrheitswerte und Texte. Kommazahlen, Geld und Zeiten noch nicht, das sagt ein Fehler.
 use crate::*;
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 
 const OTHER_TYPE: u32 = 0x8002_0005;
 const TOO_LARGE: u32 = 0x8002_000a;
@@ -115,6 +115,48 @@ pub unsafe extern "system" fn VarUI4FromStr(text: *const u16, _locale: u32, _fla
         }
         Err(error) => error,
     }
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLocaleInfoW(locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32;
+}
+/// Geld als Text. Es zählt in Zehntausendsteln, Nullen am Ende fallen weg.
+#[bridge::export]
+pub unsafe extern "system" fn VarBstrFromCy(money: nt::Full, locale: u32, _flags: u32, result: *mut nt::Word) -> u32 {
+    const DECIMAL: u32 = 14;
+    if result.is_null() {
+        return com::INVALID;
+    }
+    let money = money as i64;
+    let (whole, part) = (money.unsigned_abs() / 10_000, money.unsigned_abs() % 10_000);
+    let mut text = format!("{}{whole}", if money < 0 { "-" } else { "" });
+    if part != 0 {
+        let mut point = [0; 4];
+        let length = GetLocaleInfoW(locale, DECIMAL, point.as_mut_ptr(), 4).clamp(0, 4) as usize;
+        text.extend(base::text::from_utf16(&point[..length.saturating_sub(1)]));
+        text += format!("{part:04}").trim_end_matches('0');
+    }
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let new = SysAllocStringLen(units.as_ptr(), units.len() as u32);
+    result.write(new as usize as nt::Word);
+    if new.is_null() { com::NO_MEMORY } else { 0 }
+}
+/// Nummern zu Namen, wie sie in der Beschreibung einer Schnittstelle stehen
+#[bridge::export]
+pub unsafe extern "system" fn DispGetIDsOfNames(description: u64, names: *const nt::Word, count: u32, numbers: *mut i32) -> u32 {
+    if description == 0 {
+        return com::INVALID;
+    }
+    com::method::<unsafe extern "system" fn(nt::Word, *const nt::Word, u32, *mut i32) -> u32>(description, 10)(description as nt::Word, names, count, numbers)
+}
+/// Ein fertiges `IDispatch` aus so einer Beschreibung gibt es noch nicht.
+#[bridge::export]
+pub unsafe extern "system" fn CreateStdDispatch(_outer: u64, _object: u64, _description: u64, result: *mut u64) -> u32 {
+    if !result.is_null() {
+        result.write(0);
+    }
+    com::NOT_IMPLEMENTED
 }
 /// Hängt zwei Texte aneinander, auch solche mit ungerader Zahl von Bytes. Das Ergebnis ist immer ein neuer.
 #[bridge::export]
