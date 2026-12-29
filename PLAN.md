@@ -244,7 +244,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | A4 | Eigener Bildschirm für KI-Agenten (Abschnitt 14) | erst nach 8.1, sonst entsteht er im Kernel und muss mit dem Schreibtisch noch einmal umziehen |
 | 8.2a | SSD (NVMe, AHCI) und USB-Speicher | heute liegt auf echten PCs alles im Arbeitsspeicher |
 | 8.2b | Btrfs mit eigenem Treiber, mit Rechten, Kompression, Änderungsprotokoll und Schutz bei Stromausfall (Abschnitt 16, „Btrfs als Dateisystem“) | Unterbau für Installation, Suche und Fotos. In der VM geht es schon ohne 8.2a, auf echte PCs kommt es erst danach |
-| R1 | Ruhezustand im Arbeitsspeicher: Deckel zu, Deckel auf, weiterarbeiten (Abschnitt 12, „Ruhezustand“) | jeder Treiber muss sein Gerät danach neu einrichten können, darum erst nach SSD und USB-Speicher. Geht in QEMU zu testen |
+| I1 | Ruhezustand im Arbeitsspeicher: Deckel zu, Deckel auf, weiterarbeiten (Abschnitt 12, „Ruhezustand“) | jeder Treiber muss sein Gerät danach neu einrichten können, darum erst nach SSD und USB-Speicher. Geht in QEMU zu testen |
 | 8.2c | Vorhandene NTFS-Laufwerke lesen, danach auch beschreiben | wer von Windows kommt, bringt sie mit. Schreiben erst, wenn das Lesen sich bewährt hat |
 | Z1 | Sicherung (Abschnitt 12, „Sicherung“): eigene Dateien verschlüsselt auf USB-Festplatte, NAS oder eigenen Server, ältere Stände zurückholen | braucht Schnappschüsse aus 8.2b, USB-Speicher aus 8.2a und die Zugangsdaten aus P2. Vor P3, denn bevor ein Abgleich löschen darf, soll es eine Sicherung geben |
 | P3 | Fotos in beide Richtungen abgleichen, auch Löschen | erst mit einem Dateisystem, das einen Stromausfall übersteht (8.2). Vorher könnte ein halb geschriebenes Verzeichnis wie eine Löschung aussehen |
@@ -252,14 +252,14 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | E4 | TPM: PIN auch direkt nach dem Einschalten | erst seit 8.2 bleibt auf echten PCs etwas gespeichert. Derselbe Treiber dient danach Secure Boot und dem Nachweis eines unveränderten Systems |
 | E5 | Fingerabdruckleser, eingebaut und über USB | Bulk-Übertragung ist mit den USB-Sticks aus 8.2 erprobt. Treiber je Chipfamilie, die verbreitetsten zuerst |
 | 8.3 | Installation auf Festplatte, signierte Updates mit Rückweg, Startmanager und Rettungssystem. Damit gehen auch Änderungen am Systemdatenträger, siehe Abschnitt 17 | braucht 8.2 und 6.7 |
-| R2 | Ruhezustand auf dem Datenträger, verschlüsselt, und von selbst nach einigen Stunden | nach 8.3, der Startmanager muss das Abbild finden |
+| I2 | Ruhezustand auf dem Datenträger, verschlüsselt, und von selbst nach einigen Stunden | nach 8.3, der Startmanager muss das Abbild finden |
 | Z2 | Sicherung des ganzen PCs, Zurückholen im Rettungssystem, auch auf einen neuen Datenträger | braucht das Rettungssystem aus 8.3. Hält die erste öffentliche Fassung nicht auf |
 | X2 | System und eingebaute Treiber auf der Seite „Updates“: vorbereiten, Neustart nur nach Wunsch, Wellen, Zurückziehen, Rückweg | gehört zu 8.3, das die signierten Updates und den Rückweg baut. X2 ist die Bedienung und die Verteilung dazu. Beide trennen von Anfang an Sicherheit, Fehlerbehebung und Funktion, sonst kann später niemand Funktionen zurückhalten und trotzdem sicher bleiben |
 | Z3 | Restzeit für die Sicherung und das Einrichten von Updates beim Neustart | nach X2 und der Sicherung, vorher gibt es dort nichts zu zeigen |
 | X3 | Einzelne Treiberpakete ohne Neustart: von selbst beim Anstecken, Liste „Alle Treiber“, Knöpfe im Geräte-Manager | nach X2. Zuerst für die Firmware von WLAN und Bluetooth (6.12a, 6.12b) und für 6.10d, danach E5. Bis dahin kommt das alles mit dem System |
 | X4 | Firmware der Geräte selbst: UEFI, SSD, Dock | nach X3, erst nach Rückfrage beim LVFS. Hält nichts auf |
 | 8.4 | Netzwerkkarten von Realtek und Broadcom (zuerst BCM57766, siehe „Mac mini 2014 als Testrechner“ in Abschnitt 16), mehrere Karten, mehrere Bildschirme, Fehlerberichte mit Zustimmung | was der Alltag auf echten PCs verlangt |
-| R3 | Ruhezustand auf neueren Laptops ohne S3 (S0ix), dazu Mitteilungen und Sicherung im Schlaf | nach 8.4. Jedes Gerät muss einzeln sparsam werden, das geht nur auf echten Laptops |
+| I3 | Ruhezustand auf neueren Laptops ohne S3 (S0ix), dazu Mitteilungen und Sicherung im Schlaf | nach 8.4. Jedes Gerät muss einzeln sparsam werden, das geht nur auf echten Laptops |
 | F1 | Farben je Bildschirm: Korrektur, Farbprofile, Abgleich nach Augenmaß, Nachtmodus (Abschnitt 12, „Monitorfarben abgleichen“) | gleich nach mehreren Bildschirmen auf echten PCs aus 8.4. Sitzt beim Zusammensetzen der Fenster, das 8.1 erst umzieht, und eine VM hat keinen eigenen Monitor zum Einstellen |
 | F2 | Farben mit dem Handy abgleichen | braucht F1 und die Handy-Seite aus D1. Hält die erste öffentliche Fassung nicht auf |
 | F3 | Farben mit einem Messgerät einmessen | braucht F1 und einen Treiber je Gerät. Prüft auch, wie gut F2 wirklich ist |
@@ -909,7 +909,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - **Nichts geht verloren:** Vor dem Einschlafen wird alles Offene geschrieben. Nach einigen Stunden oder bei wenig Akku wandert der Arbeitsspeicher verschlüsselt auf den Datenträger, dann braucht der PC keinen Strom mehr. Auch ein leerer Akku kostet so keine Arbeit.
   - **Kein heißer Rucksack:** Bei geschlossenem Deckel ohne Netzteil weckt nur, was der Benutzer erlaubt hat: Ein/Aus-Taste, Deckel, Wecker. Maus, Netzwerk und Updates wecken dann nie. Wird der PC im Schlaf warm oder verliert er zu schnell Akku, geht er sofort in den Ruhezustand auf dem Datenträger.
   - **Man sieht, was los war:** Die Einstellungen zeigen, was den PC geweckt hat, wie lange er schlief und wie viel Akku das gekostet hat. Hält ein Programm ihn wach, steht dort sein Name.
-  - **Im Schlaf (R3):** Am Netzteil holt er Mitteilungen, sichert und lädt Updates, mit dunklem Bildschirm und ohne Lüfter. Mit Akku nur auf Wunsch. Der Flugmodus gilt auch dann.
+  - **Im Schlaf (I3):** Am Netzteil holt er Mitteilungen, sichert und lädt Updates, mit dunklem Bildschirm und ohne Lüfter. Mit Akku nur auf Wunsch. Der Flugmodus gilt auch dann.
   - **Programme:** Sie bekommen dieselben Nachrichten wie unter Windows (`WM_POWERBROADCAST`), sonst reißen Verbindungen ab, ohne dass sie es merken. `SetSuspendState` und Wecker (`CreateWaitableTimer`) gehen auch.
   - **Drei Arten:** S3 hält nur den Arbeitsspeicher wach, S4 schreibt ihn auf den Datenträger. Neuere Laptops haben oft kein S3 mehr, dort bleibt nur S0ix, bei dem jedes Gerät für sich sparsam werden muss. Das ist der schwerste Teil. Wie gut Macs schlafen, liegt auch daran, dass Apple Gerät und System zusammen baut. Auf ausgesuchten Laptops ist das erreichbar, auf jedem PC nicht versprochen.
   - **Testen:** S3 und S4 in QEMU, hundertmal hintereinander, mit laufendem Ton, offenen Verbindungen und mitten im Schreiben. Danach auf echten Laptops eine Nacht mit Messung des Akkus.
