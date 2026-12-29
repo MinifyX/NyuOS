@@ -15,6 +15,8 @@ const SOUND: &str = r"Software\NyuOS\Ton";
 const SOUND_VALUE: &str = "Regler";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
+/// Steht hier eine 0, merkt sich NyuOS nichts zuletzt Benutztes. Den Schalter hat „Dateien“.
+const SHOWN: &str = "Zuletzt benutzt";
 /// REG_MULTI_SZ
 const LIST: u32 = 7;
 const MOST_LINES: usize = 1000;
@@ -42,6 +44,24 @@ fn encode(lines: &[String]) -> Vec<u8> {
 }
 pub fn read(key: &str, name: &str, who: &Token) -> Option<Vec<String>> {
     decode(&super::files::open(&format!("{key}\\={name}"), who)?.load().ok()?)
+}
+/// Will der Benutzer sehen, was er zuletzt benutzt hat? Ab Werk ja.
+fn shows_recent(key: &str, who: &Token) -> bool {
+    let value = super::files::open(&format!("{key}\\={SHOWN}"), who).and_then(|file| file.load().ok());
+    value.as_deref() != Some(&[4, 0, 0, 0, 0, 0, 0, 0])
+}
+/// Leert die Liste von `shell32`, falls etwas darin steht.
+fn clear_files(key: &str, who: &Token) {
+    if read(key, FILES, who).is_some_and(|lines| !lines.is_empty()) {
+        let _ = write(key, FILES, &[], who); // Beim nächsten Mal wieder.
+    }
+}
+/// Hat der Benutzer „Zuletzt benutzt“ gerade ausgeschaltet, soll das Menü es schon beim nächsten Öffnen nicht mehr zeigen.
+pub fn heed_switch(user: &User, who: &Token) {
+    if start::has_recent() && !shows_recent(&key(user, KEY), who) {
+        start::forget_used(user.id);
+        start::WANTED.signal();
+    }
 }
 /// Erst daneben, dann tauschen, so liest niemand etwas Halbes.
 pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(), Status> {
@@ -76,6 +96,12 @@ static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 5])>> = Mutex::new(None);
 /// Lädt, was sich das Menü für diesen Benutzer merkt, oder speichert, was sich daran geändert hat. Liefert, was er zuletzt benutzt hat.
 pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
     let (key, mut saved) = (key(user, KEY), SAVED.lock());
+    let shows = shows_recent(&key, who);
+    if !shows {
+        // Vor dem Speichern, sonst stünde das eben Geöffnete kurz in der Registry.
+        start::forget_used(user.id);
+        clear_files(&key, who);
+    }
     let memory = match start::memory_of(user.id) {
         Some((memory, changed)) => {
             if changed {
@@ -99,6 +125,9 @@ pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
             memory
         }
     };
+    if !shows {
+        return Vec::new();
+    }
     let mut recent = memory.used;
     recent.extend(read(&key, FILES, who).unwrap_or_default().iter().filter_map(|line| read_used(line)));
     recent.sort_by(|a, b| b.0.cmp(&a.0));
@@ -161,4 +190,25 @@ pub fn test_disk() {
         assert!(read(&key, "Probe", &who).as_deref() == Some(lines));
     }
     assert!(read(&key, "Nichts", &who).is_none());
+    // Der Schalter für „Zuletzt benutzt“, so wie `advapi32` ihn schreibt
+    let switch = |data: Option<&[u8]>| {
+        let path = wide(&format!("{key}\\={SHOWN}"));
+        match data {
+            Some(data) => {
+                let request = Request { access: FILE_ALL, share: 0, disposition: FILE_OVERWRITE_IF, ..Request::reading() };
+                let (file, ..) = fat::open_as(&path, Some(&who), &request).unwrap();
+                file.write(Start::At(0), data.len() as u64, |place| {
+                    place.copy_from_slice(&data[..place.len()]);
+                    Ok(())
+                }).unwrap();
+            }
+            None => _ = fat::open_as(&path, Some(&who), &Request { access: DELETE, options: FILE_DELETE_ON_CLOSE, ..Request::reading() }).unwrap(),
+        }
+        shows_recent(&key, &who)
+    };
+    assert!(shows_recent(&key, &who) && !switch(Some(&[4, 0, 0, 0, 0, 0, 0, 0])) && switch(Some(&[4, 0, 0, 0, 1, 0, 0, 0])) && switch(Some(&[1, 0, 0, 0, 0, 0])));
+    assert!(switch(None));
+    write(&key, FILES, &["5|a".into()], &who).unwrap();
+    clear_files(&key, &who);
+    assert!(read(&key, FILES, &who) == Some(Vec::new()));
 }

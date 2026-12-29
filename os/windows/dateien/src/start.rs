@@ -8,6 +8,8 @@ use nt::space::{room, Room};
 
 const RECENT_KEY: &str = r"Software\NyuOS\Startmenü";
 const RECENT: &str = "Dateien";
+/// Steht hier eine 0, merkt sich NyuOS nichts zuletzt Benutztes. Daran halten sich auch `shell32` und das Startmenü.
+const KEEPS_RECENT: &str = "Zuletzt benutzt";
 pub const FAVORITES: &str = r"Software\NyuOS\Dateien\Favoriten";
 /// Steht hier eine 1, zeigt die Seite zuerst die Favoriten.
 pub const SHOWS_FAVORITES: &str = "Favoriten zeigen";
@@ -52,6 +54,19 @@ pub fn list(favorites: bool) -> Vec<Entry> {
 /// Wann was zuletzt geöffnet wurde, das Neueste zuerst. `shell32` schreibt es auf, je Zeile Zeit und Pfad.
 fn recent() -> Vec<(Option<u64>, Path)> {
     store::lines(RECENT_KEY, RECENT).iter().filter_map(|line| line.split_once('|')).map(|(time, path)| (time.parse().ok(), units(path))).collect()
+}
+/// Ab Werk an
+pub fn keeps_recent() -> bool {
+    store::number(RECENT_KEY, KEEPS_RECENT) != Some(0)
+}
+/// Beim Ausschalten ist auch weg, was schon in der Liste stand.
+pub fn keep_recent(on: bool) -> bool {
+    if on {
+        store::remove(RECENT_KEY, KEEPS_RECENT);
+        return keeps_recent();
+    }
+    // Erst der Schalter, sonst schriebe `shell32` dazwischen wieder etwas hinein.
+    store::set_number(RECENT_KEY, KEEPS_RECENT, 0) && (store::lines(RECENT_KEY, RECENT).is_empty() || store::set_lines(RECENT_KEY, RECENT, &[]))
 }
 /// Ordner mit einem Namen, den jeder kennt, und die Laufwerke
 fn homes() -> Vec<(Path, String)> {
@@ -122,15 +137,19 @@ impl App {
         if page.cards > 0 {
             ui.write(Font::Section, Rect::new(left, top + 16, right, top + 16 + HEAD), INK, "Dieser PC", LEFT);
         }
-        let choices = [("Zuletzt benutzt", Action::List(index, false), !pane.favorites), ("Favoriten", Action::List(index, true), pane.favorites)];
-        let wide = ui.segments_width(&choices.map(|one| one.0));
-        ui.segments(left + wide, top + page.choice, &choices);
+        if pane.recent {
+            let choices = [("Zuletzt benutzt", Action::List(index, false), !pane.favorites), ("Favoriten", Action::List(index, true), pane.favorites)];
+            let wide = ui.segments_width(&choices.map(|one| one.0));
+            ui.segments(left + wide, top + page.choice, &choices);
+        } else {
+            ui.write(Font::Section, Rect::new(left, top + page.choice, right, top + page.choice + HEAD), INK, "Favoriten", LEFT);
+        }
         for at in grid.visible(pane.scroll) {
             let (Some(entry), area) = (pane.at(at), grid.cell(at).moved(0, -pane.scroll)) else { continue };
             if let Extra::Drive { all, free } = entry.extra { self.draw_card(ui, index, at, entry, area, active, (all, free)) } else { self.draw_file(ui, index, at, entry, area, active) }
         }
         if page.cards == page.cells.len() {
-            let text = match (pane.filter.is_empty(), pane.favorites) {
+            let text = match (pane.filter.is_empty(), pane.shows_favorites()) {
                 (false, _) if page.cards > 0 => return,
                 (false, _) => format!("Nichts gefunden zu „{}“.", pane.filter),
                 (true, true) => "Noch keine Favoriten. Rechtsklick auf eine Datei, dann „Zu Favoriten“.".into(),
@@ -207,7 +226,7 @@ impl App {
             Action::Properties => any && (one.is_some() || !drives),
             Action::Copy | Action::Favor => any && !drives,
             Action::Clean(_) => any && drives,
-            Action::Forget => any && !drives && !pane.favorites,
+            Action::Forget => any && !drives && !pane.shows_favorites(),
             Action::Reveal => one.is_some() && !drives,
             Action::Across(false) => any && !drives && self.tab().panes.len() > 1 && self.tab().panes[1 - self.tab().active].place.folder().is_some(),
             Action::Undo => !self.undo.is_empty(),
@@ -221,7 +240,9 @@ impl App {
 pub fn context(app: &App, with: Option<Line>, send: Line, extra: Vec<Line>) -> Vec<Line> {
     let pane = app.pane();
     let line = |action: Action| Line::new(app, action);
-    let Some(first) = pane.selected().next() else { return vec![line(Action::Refresh)] };
+    let Some(first) = pane.selected().next() else {
+        return vec![Line::on(Action::Recent, "Zuletzt benutzt zeigen", "", start::keeps_recent()), Line::GAP, line(Action::Refresh)];
+    };
     if pane.selected().any(Entry::is_drive) {
         let mut all = vec![line(Action::Open).sign(art::DRIVE), line(Action::OpenTab), line(Action::Console), Line::GAP];
         if app.can(Action::PasteInto) {

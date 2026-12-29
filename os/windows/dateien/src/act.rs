@@ -642,6 +642,14 @@ pub unsafe fn perform(window: u64, action: Action) {
                 app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).filter(|pane| pane.place == Place::Start).for_each(|pane| pane.load(window));
             }
         }
+        Action::Recent => {
+            if !start::keep_recent(!start::keeps_recent()) {
+                tell(window, "Das ließ sich nicht merken.");
+            }
+            if let Some(app) = self::app(window) {
+                app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).filter(|pane| pane.place == Place::Start).for_each(|pane| pane.load(window));
+            }
+        }
         Action::Reveal => {
             let Some(path) = app.pane().only().map(|entry| entry.path.clone()) else { return };
             go(window, Place::Folder(parent(&path).unwrap_or_default()));

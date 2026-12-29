@@ -218,6 +218,7 @@ fn serve() {
             clipboard::expire();
             memory::save_sound(user.id);
             memory::keep_news(user.id);
+            memory::heed_switch(&user, &token);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {
                 space::look(&user, &token);

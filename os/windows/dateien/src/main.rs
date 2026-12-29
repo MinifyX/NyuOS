@@ -110,6 +110,8 @@ pub enum Action {
     Favor,
     /// Aus „Zuletzt benutzt“ nehmen
     Forget,
+    /// „Zuletzt benutzt“ merken und zeigen oder nicht
+    Recent,
     /// Den Ordner öffnen, in dem es liegt
     Reveal,
     /// Zeigt in „Speicherplatz“, was dieses Laufwerk belegt.

@@ -206,6 +206,20 @@ pub fn set_memory(user: u32, memory: Memory) {
         desktop.change_start(|start| (start.memory, start.owner) = (memory, Some(user)));
     });
 }
+/// Vergisst, welche Programme dieser Benutzer zuletzt geöffnet hat, und zeigt auch keine Dateien mehr.
+pub fn forget_used(user: u32) {
+    with(|desktop| if desktop.start.owner == Some(user) && !(desktop.start.memory.used.is_empty() && desktop.start.recent.is_empty()) {
+        desktop.change_start(|start| {
+            start.changed |= !start.memory.used.is_empty();
+            start.memory.used.clear();
+            start.recent.clear();
+        });
+    });
+}
+/// Steht im Menü etwas unter „Zuletzt benutzt“, oder stünde es dort?
+pub fn has_recent() -> bool {
+    with(|desktop| !desktop.start.recent.is_empty()).unwrap_or(false)
+}
 /// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
 pub fn save_again(user: u32) {
     with(|desktop| desktop.start.changed |= desktop.start.owner == Some(user));

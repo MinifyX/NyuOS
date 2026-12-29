@@ -672,7 +672,7 @@ impl App {
             facts.push(("Bild", format!("{width} × {height}")));
         }
         if !entry.is_drive() {
-            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.favorites { "Benutzt" } else { "Geändert" };
+            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.shows_favorites() { "Benutzt" } else { "Geändert" };
             facts.push((when, date(entry.time)));
         }
         if let Some(from) = entry.from.as_ref().and_then(|from| parent(from)) {
