@@ -230,7 +230,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Timer:** Der Ring ist erst weg, wenn der Timer wirklich um ist. Danach läuft er andersherum voll und in derselben Bewegung wieder leer, ohne Halt und ohne dass der Punkt verschwindet, bunt oder in der Akzentfarbe. Sind mehrere fertig, stehen alle untereinander im Ring und lassen sich einzeln abhaken. Vorlagen nur für das, was man am PC braucht: Pizza, Tee, Nudeln, Wäsche, Pause, Nickerchen, Besprechung, Stream
   - **Töne:** eine Liste mit allen Weckertönen, jeder zum Anhören, dazu Lautstärke und eigene Datei
   - **Einstellungen** hinter dem Zahnrad: Ton und Farbe am Ende, Schlummern, langsam lauter, Runden und Pausen beim Fokus, was auf Sperrbildschirm und Leiste steht
-  - **Entwurf:** `uhr-ausprobieren.html` in NyuOS-Design
+  - **Entwurf:** `uhr-ausprobieren.html` in NyuOS-Design, von Mini freigegeben am 29.12.2026, genau so bauen
   - **Läuft überall mit:** Die Restzeit steht in der Leiste, in der Pille, im Kontrollzentrum und auf dem Sperrbildschirm und lässt sich dort anhalten und verlängern
   - **Tippen im Startmenü:** „Pizza 12 Minuten“, „weck mich um 7“, „wie spät ist es in Tokio“, Enter, läuft. In Deutsch und Englisch, ohne Internet
   - **Fokus:** Arbeit und Pause im Wechsel, dabei geht „Nicht stören“ von selbst an und wieder aus. Aufgaben zum Abhaken, Musik, Ablenkung zu und „Ruhiges Bild“, das alles andere abdunkelt, dazu die Zeit je Tag. Schlaf-Timer, der Musik anhält
