@@ -978,6 +978,9 @@ impl Call<'_> {
                 if action as u32 == NETWORK_NAME {
                     return crate::computer::rename(self.process(), &path).and(DONE);
                 }
+                if action as u32 == NETWORK_MAC {
+                    return crate::identity::change(self.process(), &path).and(DONE);
+                }
                 if action as u32 == NETWORK_ADDRESS {
                     return adapter::change(self.process(), &path).and(DONE);
                 }

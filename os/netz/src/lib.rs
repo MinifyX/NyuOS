@@ -14,6 +14,7 @@ mod dhcp;
 pub mod dns;
 pub mod firewall;
 pub mod history;
+pub mod identity;
 pub mod manual;
 pub mod meter;
 mod ndp;

@@ -26,6 +26,7 @@ mod font;
 mod helper;
 mod history;
 mod input;
+mod identity;
 mod inspect;
 mod intel;
 mod interrupts;

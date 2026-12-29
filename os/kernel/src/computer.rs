@@ -3,7 +3,7 @@
 //!
 //! Gespeichert ist er in der Registry, dort wo Windows ihn auch hat. Schreiben dürfen dorthin nur Administratoren, und was sie dort von
 //! Hand ändern, gilt wie bei Windows ab dem nächsten Start.
-use crate::{events, fat, firewall, println, process::Process, rights, scheduler::Mutex};
+use crate::{events, fat, firewall, identity, println, process::Process, rights, scheduler::Mutex};
 use alloc::{format, string::String, vec};
 use netz::computer::{is_valid, short as short_of, USUAL};
 use nt::Status;
@@ -62,5 +62,7 @@ pub fn rename(caller: &Process, new: &str) -> Result<(), Status> {
     drop(name);
     println!("Der PC heißt jetzt {new}.");
     events::add(events::SYSTEM, events::INFORMATION, events::kind::RENAMED, Some(&caller.token), vec![old, new.into()]);
+    // In einem privaten Netz erfährt ihn auch der Router gleich.
+    identity::changed();
     Ok(())
 }

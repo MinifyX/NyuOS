@@ -165,6 +165,8 @@ class Net:
         self.silent = 0  # So oft wurde nach dem Router gefragt, den es nicht gibt.
         self.guest6, self.found = None, False  # Adresse der VM, und ob sie auf die Frage danach geantwortet hat
         self.lost, self.attacked, self.running = random.Random(7), False, True
+        self.leases = []  # Mit welcher Adresse der Karte und welchem Namen jemand nach einer Adresse gefragt hat
+        self.cards = []  # Alle Adressen der Karte, eine nach der anderen
         self.calls = {}  # Eigene Verbindungen zu Port 4000 der VM
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -284,7 +286,10 @@ class Net:
 
     def frame(self, frame):
         to, source, kind, content = frame[:6], frame[6:12], int.from_bytes(frame[12:14], "big"), frame[14:]
-        self.guest = source
+        if source != self.guest:
+            # Mit einer anderen Adresse der Karte ist die VM ein neues Gerät, auch über IPv6.
+            self.guest, self.guest6, self.found = source, None, False
+            self.cards.append(source)
         if to not in (MAC, ALL) and kind != IPV6:
             self.wrong.append(f"an unbekannte Karte: {frame.hex()}")
         if kind == 0x806:
@@ -337,13 +342,18 @@ class Net:
             self.wrong.append(f"unerwartet: Protokoll {protocol} von Port {port} nach {target}:{to_port}")
 
     def dhcp(self, content):
-        options, at, kind = content[240:], 0, 0
+        options, at, kind, called = content[240:], 0, 0, None
         while options[at] != 255:
             if options[at] == 53:
                 kind = options[at + 2]
+            elif options[at] == 12:
+                called = options[at + 2:at + 2 + options[at + 1]].decode()
             at += 1 if options[at] == 0 else 2 + options[at + 1]
         if kind not in (1, 3):
             return
+        if content[28:34] != self.guest:
+            self.wrong.append(f"DHCP nennt eine andere Karte als der Rahmen: {content[28:34].hex()}")
+        self.leases.append((content[28:34], called))
         def option(number, value):
             return bytes([number, len(value)]) + value
         answer = (b"\2" + content[1:4] + content[4:8] + b"\0" * 8 + ip(VM) + ip(ROUTER) + b"\0" * 4 + content[28:236] + content[236:240]

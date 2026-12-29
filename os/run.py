@@ -899,6 +899,24 @@ def serve_network(port, net, wait, path):
     time.sleep(0.5)
 
 
+REAL = bytes.fromhex("525400123456")  # So gibt QEMU die Karte aus.
+
+
+def is_stranger(net, leases, when):
+    """Hat sich die VM nur mit zufälliger Adresse und ohne Namen gezeigt?"""
+    if not leases or any(mac[0] & 3 != 2 or mac == REAL or called is not None for mac, called in leases):
+        net.wrong.append(f"{when} nicht unerkannt: {[(mac.hex(), called) for mac, called in leases]}")
+
+
+def shows_itself(net, before, mac, called, when, seconds=5):
+    """Wartet, bis die VM nach einer neuen Adresse fragt, und prüft, wie sie sich dabei zeigt."""
+    limit = time.time() + seconds
+    while len(net.leases) < before + 2 and time.time() < limit:
+        time.sleep(0.05)
+    if len(net.leases) < before + 2 or any(lease != (mac, called) for lease in net.leases[before:]):
+        net.wrong.append(f"{when}: {[(mac.hex(), called) for mac, called in net.leases[before:]]} statt {mac.hex()}, {called}")
+
+
 def change_network(port, net, wait, path):
     """Macht aus dem privaten Netz ein öffentliches, trennt den PC und verbindet ihn wieder. Danach kennt er das Netz noch."""
     mouse = Mouse(port, False, (0, 0))
@@ -912,8 +930,14 @@ def change_network(port, net, wait, path):
     time.sleep(1.2)
     screenshot(port, f"{path}/art-neu.png")
     mouse.drag(KIND_PUBLIC)
+    before = len(net.leases)
     mouse.drag(KIND_NEXT)
     time.sleep(1.5)
+    # In einem öffentlichen Netz zeigt sich der PC sofort wieder als Fremder, und zwar bis Mitternacht als derselbe.
+    is_stranger(net, net.leases[before:], "Nach „Öffentlich“")
+    if len(net.leases) < before + 2 or net.leases[before][0] == net.leases[0][0]:
+        net.wrong.append("Die Uhr ist seit dem Start weit gesprungen, trotzdem ist es am neuen Tag dieselbe zufällige Adresse")
+    stranger = net.leases[-1][0]
     screenshot(port, f"{path}/oeffentlich.png")
     mouse.drag(SETTINGS_LINE)
     time.sleep(1.2)
@@ -922,12 +946,14 @@ def change_network(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41020, 0.5) is not None or net.seen:
         net.wrong.append(f"Getrennt, und trotzdem gesendet: {net.seen}")
     net.guest6 = None  # Beim Verbinden würfelt NyuOS eine neue Adresse, danach gilt nur noch die.
+    before = len(net.leases)
     mouse.drag(SETTINGS_LINE)
     limit = time.time() + 10
     while not net.seen and time.time() < limit:
         time.sleep(0.1)
     if not net.seen:
         net.wrong.append("Nach dem Verbinden kommt nichts")
+    shows_itself(net, before, stranger, None, "Neu verbunden")
     time.sleep(2)
     screenshot(port, f"{path}/verbunden.png")
     type_keys(port, "alt+f4")
@@ -1028,8 +1054,12 @@ def use_network(port, net, wait, path):
         return
     time.sleep(1.2)  # Die Karte nimmt eine Antwort erst nach einer kurzen Zeit an.
     screenshot(port, f"{path}/art.png")
+    # Bis zur Antwort ist es ein fremdes Netz. Ist es privat, zeigt sich der PC mit echter Adresse und Namen.
+    is_stranger(net, net.leases, "Vor der Antwort")
+    before = len(net.leases)
     mouse.drag(KIND_PRIVATE)
     mouse.drag(KIND_NEXT)
+    shows_itself(net, before, REAL, "nyuos", "Nach „Privat“")
     time.sleep(0.5)
     type_keys(port, "p r u e f u n g spc n e t y slash n e i n ret")
     wait("Verbindet, ohne zu warten\\s+(?:Frage: .*\\s+)?Will ins Netzwerk")

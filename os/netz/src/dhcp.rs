@@ -28,6 +28,8 @@ pub struct Dhcp {
     asked: bool,
     /// So nennt der Server das Netz, etwa `fritz.box`. Leer: gar nicht
     pub name: String,
+    /// So nennt sich der PC dem Server. `None`: Er sagt seinen Namen nicht.
+    host: Option<String>,
 }
 /// Der Name kommt von einem Fremden. Mehr als ein gewöhnlicher Name im Netz darf er nicht sein.
 pub fn name(bytes: &[u8]) -> String {
@@ -46,8 +48,15 @@ pub enum News {
 }
 
 impl Dhcp {
-    pub fn new(number: u32) -> Self {
-        Dhcp { state: State::Looking, number, next: 0, wait: 1000, tries: 0, asked: false, name: String::new() }
+    pub fn new(number: u32, host: Option<String>) -> Self {
+        Dhcp { state: State::Looking, number, next: 0, wait: 1000, tries: 0, asked: false, name: String::new(), host }
+    }
+    /// Ein anderer Name, oder keiner mehr. Hat der PC schon eine Adresse, erfährt der Server es gleich.
+    pub fn call(&mut self, now: u64, host: Option<String>) {
+        if let (State::Bound { .. }, true) = (&self.state, self.host != host) {
+            self.next = now;
+        }
+        self.host = host;
     }
     pub fn deadline(&self) -> u64 {
         match self.state {
@@ -56,7 +65,7 @@ impl Dhcp {
         }
     }
     fn restart(&mut self, now: u64, number: u32) {
-        *self = Dhcp { next: now, ..Dhcp::new(number) };
+        *self = Dhcp { next: now, ..Dhcp::new(number, self.host.take()) };
     }
     /// Nachricht, die jetzt fällig ist, mit eigener Adresse und Ziel, falls sie nicht an alle geht. Dahinter: Ist die Adresse abgelaufen?
     #[allow(clippy::type_complexity)]
@@ -105,8 +114,13 @@ impl Dhcp {
             out.extend([option, 4]);
             out.extend(value.to_be_bytes());
         }
+        // Länger als 63 Zeichen ist er nie, siehe `computer`.
+        if let Some(host) = self.host.as_deref().filter(|host| crate::computer::is_valid(host)) {
+            out.extend([12, host.len() as u8]);
+            out.extend(host.bytes());
+        }
         out.push(255);
-        out.resize(300, 0);
+        out.resize(out.len().max(300), 0);
         out
     }
     pub fn receive(&mut self, now: u64, mac: Mac, random: u32, from: u32, bytes: &[u8]) -> News {

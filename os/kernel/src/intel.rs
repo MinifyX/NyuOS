@@ -172,8 +172,7 @@ impl Intel {
         // Erst jetzt darf sie in den Speicher schreiben. Ringe der Firmware kennt sie nicht mehr.
         device.enable_single(NETWORK)?;
 
-        registers.write(ADDRESS, u32::from_le_bytes([mac[0], mac[1], mac[2], mac[3]]));
-        registers.write(ADDRESS + 4, u32::from(mac[4]) | u32::from(mac[5]) << 8 | 1 << 31);
+        listen_to(registers, mac);
         (0..128).for_each(|i| registers.write(GROUPS + 4 * i, 0));
         // Der Treiber hat die Karte, nicht mehr die Firmware.
         registers.write(CONTROL_MORE, registers.read(CONTROL_MORE) | 1 << 28);
@@ -249,6 +248,11 @@ fn negotiate(registers: Registers) {
     registers.wait(CABLE, finished, true);
 }
 
+/// Diese Adresse ist die eigene.
+fn listen_to(registers: Registers, mac: Mac) {
+    registers.write(ADDRESS, u32::from_le_bytes([mac[0], mac[1], mac[2], mac[3]]));
+    registers.write(ADDRESS + 4, u32::from(mac[4]) | u32::from(mac[5]) << 8 | 1 << 31);
+}
 /// Die Adresse der Karte, wenn eine brauchbare eingetragen ist
 fn address(registers: Registers) -> Option<Mac> {
     let (low, high) = (registers.read(ADDRESS).to_le_bytes(), registers.read(ADDRESS + 4).to_le_bytes());
@@ -265,6 +269,9 @@ impl Card for Intel {
     }
     fn mac(&self) -> Mac {
         self.mac
+    }
+    fn listen_to(&mut self, mac: Mac) {
+        listen_to(self.registers, mac);
     }
     /// Ohne das käme kein weiterer Interrupt. Was danach eintrifft, löst sicher einen neuen aus.
     fn cable(&mut self) -> bool {

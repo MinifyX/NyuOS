@@ -122,7 +122,19 @@ pub struct NetworkInfo {
     /// So heißt dieser PC, und der kurze Name für alte Programme, beide mit Nullen aufgefüllt. Gilt auch ohne Karte.
     pub computer: [[u8; 8]; 8],
     pub short: [u8; 16],
+    /// Die echte Adresse der Karte. In `mac` steht die, mit der sich der PC gerade zeigt.
+    pub real: [u8; 8],
+    /// Was für dieses Netz gewählt ist, und für alle ohne eigene Wahl: `MAC_AUTO`, `MAC_REAL` oder `MAC_RANDOM`
+    pub choice: u32,
+    pub choice_all: u32,
+    /// 1, wenn der PC in diesem Netz seinen Namen nennt
+    pub named: u32,
+    pub reserved: u32,
 }
+/// In privaten Netzen und Domänen die echte Adresse, sonst eine zufällige
+pub const MAC_AUTO: u32 = 0;
+pub const MAC_REAL: u32 = 1;
+pub const MAC_RANDOM: u32 = 2;
 impl NetworkInfo {
     pub fn computer(&self) -> &str {
         text(self.computer.as_flattened())
@@ -234,3 +246,6 @@ pub const NETWORK_KIND: u32 = 0x22;
 pub const NETWORK_ADDRESS: u32 = 0x23;
 /// Statt des Pfads der neue Name des PCs. Das dürfen Administratoren, und die Einstellungen, wenn der Benutzer es bestätigt.
 pub const NETWORK_NAME: u32 = 0x24;
+/// Statt des Pfads `hier` oder `alle`, dann `automatisch`, `echt` oder `zufaellig`: mit welcher Adresse der Karte sich der PC zeigt.
+/// Der Benutzer bestätigt das auf einer Karte.
+pub const NETWORK_MAC: u32 = 0x25;

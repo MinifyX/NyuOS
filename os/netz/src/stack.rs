@@ -3,9 +3,9 @@
 //!
 //! Zwei Wege bringen Pakete herein: die Leitung und der Rechner selbst. Welcher es war, steht an jedem Paket dabei, und nur
 //! danach richtet sich die Firewall.
-use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
+use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
     wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, Error};
-use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, vec::Vec};
+use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, string::String, vec::Vec};
 
 /// IPv4: eigene Adresse, Netzmaske, Weg ins Internet und Nameserver. 0 heißt: gibt es nicht.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,6 +63,9 @@ const NEIGHBOUR_TIME: u64 = 60_000;
 const PATIENCE: u64 = 10_000;
 /// So lange hat der Router Zeit, unter selbst eingetragenen Werten zu antworten. Danach gelten wieder die alten.
 pub const TRIAL: u64 = 15_000;
+/// So lange sieht der PC nach, ob er das Netz schon kennt, und so oft fragt er dabei. Danach ist es ein fremdes.
+const LOOK: u64 = 750;
+const LOOK_AGAIN: u64 = 250;
 /// Mehr Runden am Stück gibt es nicht, sonst könnten zwei Programme den Rechner aufhalten.
 const ROUNDS: usize = 256;
 
@@ -147,6 +150,14 @@ struct Neighbour {
     waiting: Vec<Vec<u8>>,
 }
 
+/// Das Kabel steckt frisch, und der PC sieht nach, ob ihm der Router bekannt ist. Vorher holt er sich keine Adresse, sonst bekäme er
+/// zu Hause jedes Mal erst eine für eine Karte, die es nicht gibt.
+struct Look {
+    until: u64,
+    again: u64,
+    known: Vec<Known>,
+}
+
 /// Ein Anschluss für die Übersicht. `state` zählt wie MIB_TCP_STATE, 0 ist UDP.
 pub struct Listed {
     pub owner: u32,
@@ -160,6 +171,11 @@ pub struct Stack {
     random: fn() -> u32,
     pub config: Option<Config>,
     line: bool,
+    /// So nennt er sich in diesem Netz. `None`: gar nicht
+    host: Option<String>,
+    /// So heißt der PC wirklich.
+    pub called: String,
+    look: Option<Look>,
     /// `None` ohne Leitung oder mit selbst eingetragener Adresse
     dhcp: Option<Dhcp>,
     /// Selbst eingetragen, gilt statt DHCP
@@ -209,7 +225,7 @@ fn cost(length: usize) -> usize {
 impl Stack {
     /// Mit `line` holt er sich gleich eine Adresse.
     pub fn new(mac: Mac, random: fn() -> u32, line: bool) -> Self {
-        Stack { mac, random, config: None, line, dhcp: line.then(|| Dhcp::new(random())), manual: None, trial: None, line_since: 0,
+        Stack { mac, random, config: None, line, host: None, called: String::new(), look: None, dhcp: line.then(|| Dhcp::new(random(), None)), manual: None, trial: None, line_since: 0,
             six: line.then(|| Box::new(Discovery::new(mac, random))), sockets: Vec::new(), neighbours: Vec::new(), router: None,
             frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, refused: 0, passed: BTreeMap::new(), outside: Outside::default(), meter: Meter::default(), rooms: BTreeMap::new(),
             plenty: || true }
@@ -1011,7 +1027,15 @@ impl Stack {
         }
     }
     fn arp(&mut self, now: u64, bytes: &[u8]) {
-        let (Some(config), Some(arp)) = (self.config, wire::read_arp(bytes)) else { return };
+        let Some(arp) = wire::read_arp(bytes) else { return };
+        // Nur wer dieselbe Adresse und denselben Router hat, ist das bekannte Netz.
+        let own = self.mac;
+        if let Some(known) = self.look.as_ref().filter(|_| !arp.asks && arp.to.0 == own).and_then(|look| look.known.iter().find(|known| (known.router, known.gateway) == arp.from)).copied() {
+            self.look = None;
+            (self.mac, self.host) = (known.mac, known.named.then(|| self.called.clone()));
+            return self.start(now);
+        }
+        let Some(config) = self.config else { return };
         if arp.to.1 != config.ip {
             return;
         }
@@ -1252,8 +1276,9 @@ impl Stack {
     }
     fn apply(&mut self, manual: Option<Manual>) {
         self.manual = manual;
-        self.dhcp = (self.line && manual.is_none()).then(|| Dhcp::new((self.random)()));
-        self.set_config(manual.filter(|_| self.line).map(|manual| manual.config));
+        let starts = self.line && self.look.is_none();
+        self.dhcp = (starts && manual.is_none()).then(|| Dhcp::new((self.random)(), self.host.clone()));
+        self.set_config(manual.filter(|_| starts).map(|manual| manual.config));
     }
     /// Hat der Router auf die neuen Werte geantwortet?
     fn check_trial(&mut self, now: u64) {
@@ -1276,22 +1301,74 @@ impl Stack {
             self.ask(ip);
         }
     }
+    /// Die Adresse der Karte, die gerade gilt
+    pub fn mac(&self) -> Mac {
+        self.mac
+    }
+    /// Nennt der PC in diesem Netz seinen Namen?
+    pub fn is_named(&self) -> bool {
+        self.host.is_some()
+    }
+    /// Steckt das Kabel ein. Der PC zeigt sich mit `mac` und ohne Namen, außer der Router ist einer von `known`.
+    pub fn connect_line(&mut self, mac: Mac, known: Vec<Known>, now: u64) {
+        if self.has_line() {
+            return;
+        }
+        (self.mac, self.host) = (mac, None);
+        self.look = (!known.is_empty()).then_some(Look { until: now + LOOK, again: now, known });
+        self.set_line(true, now);
+    }
+    /// Zeigt sich ab jetzt so. Mit einer anderen Adresse der Karte ist er für das Netz ein anderes Gerät, also beginnt dort alles von vorn.
+    pub fn show_as(&mut self, mac: Mac, host: Option<String>, now: u64) {
+        if self.mac == mac {
+            if let Some(dhcp) = self.dhcp.as_mut().filter(|_| self.host != host) {
+                dhcp.call(now, host.clone());
+            }
+            self.host = host;
+            return;
+        }
+        (self.mac, self.host, self.look) = (mac, host, None);
+        self.start(now);
+    }
+    /// Beginnt in diesem Netz von vorn.
+    fn start(&mut self, now: u64) {
+        self.six = (self.line && self.look.is_none()).then(|| Box::new(Discovery::new(self.mac, self.random)));
+        self.line_since = now;
+        self.neighbours.clear();
+        self.frames.clear();
+        self.router = None;
+        self.apply(self.manual);
+        self.check_own(false);
+        self.outside = Outside::default();
+    }
+    /// Fragt nach den bekannten Routern. Als Absender steht dabei keine IP-Adresse, wie bei der Prüfung, ob eine frei ist (RFC 5227).
+    fn look(&mut self, now: u64) {
+        let Some(look) = &mut self.look else { return };
+        if now >= look.until {
+            self.look = None;
+            return self.start(now);
+        }
+        if now < look.again {
+            return;
+        }
+        look.again = now + LOOK_AGAIN;
+        for ip in look.known.iter().map(|known| known.gateway).collect::<Vec<_>>() {
+            let question = wire::Arp { asks: true, from: (self.mac, 0), to: ([0; 6], ip) };
+            self.put(EVERYONE, wire::ARP, &wire::arp(&question));
+        }
+    }
     /// Zieht das Kabel, ohne es zu ziehen, oder steckt es wieder ein.
     pub fn set_line(&mut self, on: bool, now: u64) {
         if on == self.has_line() {
             return;
         }
         self.line = on;
+        if !on {
+            self.look = None;
+        }
         // Ohne Leitung bestätigt niemand mehr etwas.
-        let manual = self.trial.take().map_or(self.manual, |(_, before)| before);
-        self.six = on.then(|| Box::new(Discovery::new(self.mac, self.random)));
-        self.line_since = now;
-        self.apply(manual);
-        self.check_own(false);
-        self.neighbours.clear();
-        self.frames.clear();
-        self.router = None;
-        self.outside = Outside::default();
+        self.manual = self.trial.take().map_or(self.manual, |(_, before)| before);
+        self.start(now);
     }
     pub fn names6(&self) -> [u128; 2] {
         self.six.as_ref().map_or([0; 2], |six| six.names)
@@ -1302,6 +1379,7 @@ impl Stack {
 
     /// Erledigt alles Fällige. Danach stehen Rahmen zum Senden bereit, spätestens zur Zeit im Ergebnis soll es weitergehen.
     pub fn run(&mut self, now: u64) -> u64 {
+        self.look(now);
         if let Some(dhcp) = &mut self.dhcp {
             let (message, lost) = dhcp.poll(now, self.mac, (self.random)());
             if lost {
@@ -1348,7 +1426,8 @@ impl Stack {
         let neighbours = self.neighbours.iter().filter(|neighbour| neighbour.mac.is_none()).map(|neighbour| neighbour.until);
         let more = (!self.inner.is_empty()).then_some(now);
         let six = self.six.as_ref().map(|six| six.deadline());
-        sockets.chain(neighbours).chain(self.dhcp.as_ref().map(Dhcp::deadline)).chain(six).chain(more).chain(self.trial.map(|(until, _)| until)).min().unwrap_or(u64::MAX)
+        let look = self.look.as_ref().map(|look| look.again.min(look.until));
+        sockets.chain(look).chain(neighbours).chain(self.dhcp.as_ref().map(Dhcp::deadline)).chain(six).chain(more).chain(self.trial.map(|(until, _)| until)).min().unwrap_or(u64::MAX)
     }
     fn transmit(&mut self, now: u64) {
         let limit = self.limit();

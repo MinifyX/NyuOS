@@ -22,6 +22,7 @@ virtio/net or intel        network card
 | `dhcp` | Gets an IPv4 address from the router |
 | `manual` | Reads and writes manually entered addresses |
 | `ndp` | Finds neighbors and addresses with IPv6 |
+| `identity` | Chooses the MAC address per network |
 | `dns` | Looks up the address for a name |
 | `sha256` | Computes the hash of programs |
 | `ntp` | Queries the time |
@@ -53,6 +54,19 @@ Normally the router assigns the address. In the settings under "Netzwerk" (Netwo
 The name belongs to the kernel. `os/kernel/src/computer.rs` reads it from the registry at startup, under `Tcpip\Parameters`, and keeps all places there the same. Everything else asks the kernel: `hostname`, `GetComputerName` and the request to the router. Only administrators may change it, and it applies at once.
 
 Letters without umlauts, digits and hyphens are allowed. The short name for old programs is derived from it: capital letters and at most 15 characters.
+
+## Unrecognized in foreign networks
+
+Every network card has a fixed address, the MAC address. It makes a PC recognizable everywhere. So in public and unknown networks NyuOS uses a random one and does not tell its name.
+
+- A random address is valid per network and day. It never changes in the middle of a connection.
+- In private networks and domains the PC shows its real address and its name.
+- When you plug in a cable, the network is still unknown. NyuOS starts with a random address and switches once you choose "Privat" (Private). Next time it knows the network.
+- Per network there is automatic, always real and always random.
+
+The rules are in `os/netz/src/identity.rs`, the kernel part in `os/kernel/src/identity.rs`. Everything is remembered in `C:\Windows\Netzadressen.txt`.
+
+Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "always real" there. Anyone who fakes your known router including its MAC address gets to see the real address.
 
 ## AFD: waiting for many connections
 
