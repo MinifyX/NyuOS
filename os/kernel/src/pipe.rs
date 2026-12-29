@@ -646,6 +646,8 @@ impl End {
                 return Some(Err(Status::PIPE_DISCONNECTED));
             }
             if !inner.ways[self.side].is_empty() {
+                // Ab hier darf an den Platz nichts mehr kommen, es überschriebe, was wir gerade holen.
+                inner.seats[self.side].retain(|seat| seat.number != number);
                 return Some(Ok(inner.ways[self.side].take(link.messages, self.one.load(Relaxed), target)));
             }
             match () {
