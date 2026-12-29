@@ -47,6 +47,8 @@ pub struct Stream {
     seat: u32,
     /// Was dort eingestellt ist, stumm ist 0
     share: AtomicU32,
+    /// Nummer in `Mixer::buses` oder `STRAIGHT`
+    bus: AtomicU32,
     /// Hat schon einmal gespielt. Vorher steht er nicht im Mixer, manche Programme öffnen einen nur auf Vorrat.
     used: AtomicBool,
     inner: SpinLock<Inner>,
@@ -102,6 +104,42 @@ impl Channel {
         }
     }
 }
+#[derive(Clone, Copy, PartialEq)]
+struct Way {
+    help: u32,
+    loud: u32,
+}
+/// Ein Kanal, dessen Programme erst zusammenkommen, dann ihren Klang und dann ihre Lautstärke bekommen
+struct Bus {
+    way: Option<Way>,
+    even: klang::Even,
+    soft: klang::Soft,
+    steps: klang::Steps,
+    bangs: klang::Bangs,
+}
+impl Bus {
+    const NEW: Bus = Bus { way: None, even: klang::Even::NEW, soft: klang::Soft::NEW, steps: klang::Steps::NEW, bangs: klang::Bangs::NEW };
+    fn mix(&mut self, own: &mut [[i32; 2]; FRAMES], sum: &mut [[i32; 2]; FRAMES]) {
+        let Some(way) = self.way else { return };
+        if way.help & HELP_SOFT != 0 {
+            self.soft.run(own);
+        }
+        if way.help & HELP_EVEN != 0 {
+            self.even.run(own);
+        }
+        if way.help & HELP_STEPS != 0 {
+            self.steps.run(own);
+        }
+        if way.help & HELP_BANGS != 0 {
+            self.bangs.run(own);
+        }
+        for (sum, own) in sum.iter_mut().zip(own) {
+            *sum = [0, 1].map(|side| sum[side] + quieter(own[side], way.loud));
+        }
+    }
+}
+/// Nummer für Ströme, die ohne Umweg gemischt werden
+const STRAIGHT: u32 = 2;
 /// Die Kanäle eines Kontos
 #[derive(Clone, PartialEq, Debug)]
 pub struct Channels {
@@ -111,9 +149,11 @@ pub struct Channels {
     pub set: [(u32, bool); 4],
     /// Programme, die jemand verschoben hat
     pub moved: Vec<(String, Channel)>,
+    /// Was sich am Klang ändert: `HELP_EVEN`, `HELP_SOFT`, `HELP_STEPS`, `HELP_BANGS`
+    pub help: u32,
 }
 impl Channels {
-    pub const NEW: Channels = Channels { on: false, set: [(SOUND_FULL, false); 4], moved: Vec::new() };
+    pub const NEW: Channels = Channels { on: false, set: [(SOUND_FULL, false); 4], moved: Vec::new(), help: HELP_FIRST };
     pub fn of(&self, path: &str) -> Channel {
         self.moved.iter().find(|one| one.0.eq_ignore_ascii_case(path)).map_or_else(|| Channel::guess(path), |one| one.1)
     }
@@ -130,11 +170,22 @@ impl Channels {
         let (loud, mute) = self.set[self.of(path) as usize];
         if !self.on { SOUND_FULL } else if mute { 0 } else { loud }
     }
-    /// Je Zeile `Kanäle|an`, `Kanal|Nummer|Lautstärke|stumm` oder `Programm|Nummer|Pfad`
+    /// Klang eines Kanals und wie laut er danach ist. `None`: Seine Programme gehen gleich zu den anderen.
+    fn way(&self, channel: Channel) -> Option<Way> {
+        let help = self.help & match channel {
+            Channel::Talk => HELP_EVEN | HELP_SOFT,
+            Channel::Game => HELP_STEPS | HELP_BANGS,
+            _ => 0,
+        };
+        let (loud, mute) = self.set[channel as usize];
+        (self.on && help != 0).then_some(Way { help, loud: if mute { 0 } else { loud } })
+    }
+    /// Je Zeile `Kanäle|an`, `Klang|Schalter`, `Kanal|Nummer|Lautstärke|stumm` oder `Programm|Nummer|Pfad`
     fn lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
         if *self != Channels::NEW {
             lines.push(format!("Kanäle|{}", u32::from(self.on)));
+            lines.push(format!("Klang|{}", self.help));
             lines.extend(self.set.iter().enumerate().map(|(at, (loud, mute))| format!("Kanal|{at}|{loud}|{}", u32::from(*mute))));
             lines.extend(self.moved.iter().map(|(path, channel)| format!("Programm|{}|{path}", *channel as u32)));
         }
@@ -145,6 +196,10 @@ impl Channels {
         let (kind, rest) = line.split_once('|')?;
         if kind == "Kanäle" {
             self.on = rest == "1";
+            return Some(());
+        }
+        if kind == "Klang" {
+            self.help = rest.parse().ok().filter(|help| help & !HELP_FIRST == 0)?;
             return Some(());
         }
         let (at, rest) = rest.split_once('|')?;
@@ -190,8 +245,10 @@ struct Mixer {
     /// Programme, die jemand anders eingestellt hat als ganz laut
     voices: Vec<(u32, Voice)>,
     channels: Vec<(u32, Channels)>,
+    /// Spiel und Gespräch des Kontos, dessen Einstellungen gelten. Die anderen Kanäle ändern nichts am Klang.
+    buses: [Bus; 2],
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new() });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), buses: [Bus::NEW; 2] });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -248,7 +305,11 @@ impl Mixer {
             }
             let mut sum = [[0i32; 2]; FRAMES];
             self.mixed += FRAMES as u64;
-            all.iter().for_each(|stream| stream.mix(&mut sum, self.mixed));
+            let mut own = [[[0i32; 2]; FRAMES]; 2];
+            for stream in &all {
+                stream.mix(own.get_mut(stream.bus.load(Relaxed) as usize).unwrap_or(&mut sum), self.mixed);
+            }
+            self.buses.iter_mut().zip(&mut own).for_each(|(bus, own)| bus.mix(own, &mut sum));
             let mut sound = [[0i16; 2]; FRAMES];
             self.peak = [0; 2];
             for (pair, sum) in sound.iter_mut().zip(sum) {
@@ -331,8 +392,8 @@ pub fn open(process: u32, program: &Program, room: u32) -> Result<Object, Status
     }
     let path = String::from_utf16_lossy(&program.path);
     let path = path.strip_prefix(r"\??\").map(String::from).unwrap_or(path);
-    let share = mixer.share(program.seat, &path);
-    let stream = Arc::new(Stream { room: room as usize, process, path, seat: program.seat, share: AtomicU32::new(share), used: AtomicBool::new(false), inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
+    let (bus, share) = mixer.share(program.seat, &path);
+    let stream = Arc::new(Stream { room: room as usize, process, path, seat: program.seat, share: AtomicU32::new(share), bus: AtomicU32::new(bus), used: AtomicBool::new(false), inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
         heard: 0, peak: [0; 2], steady: false, event: None }) });
     mixer.streams.push(Arc::downgrade(&stream));
     Ok(Object::Sound(stream))
@@ -394,16 +455,21 @@ impl Stream {
     }
 }
 /// Was für alle Ströme zusammen gilt
-pub fn state() -> SoundState {
+pub fn state(seat: u32) -> SoundState {
     SEARCHED.wait_program(time::now() + SEARCH);
     let mixer = MIXER.lock();
-    SoundState { on: mixer.card.is_some().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, ..SoundState::default() }
+    SoundState { on: mixer.card.is_some().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
 }
-pub fn change(action: u32, value: u64) -> Result<(), Status> {
+pub fn change(seat: u32, action: u32, value: u64) -> Result<(), Status> {
     let mut mixer = MIXER.lock();
     match (action, value) {
         (SOUND_LOUD, 0..=0x1_0000) => mixer.loud = value as u32,
         (SOUND_MUTE, 0 | 1) => mixer.mute = value != 0,
+        (SOUND_HELP, _) if value & !u64::from(HELP_ALL) == 0 => {
+            let new = Channels { on: value as u32 & HELP_CHANNELS != 0, help: value as u32 & HELP_FIRST, ..mixer.channels(seat) };
+            mixer.set_channels(seat, new);
+            mixer.share_out();
+        }
         _ => return Err(Status::INVALID_PARAMETER),
     }
     mixer.unsaved = true;
@@ -421,14 +487,37 @@ impl Mixer {
     fn channels(&self, seat: u32) -> Channels {
         self.channels.iter().find(|one| one.0 == seat).map_or(Channels::NEW, |one| one.1.clone())
     }
-    /// Der Regler des Programms und der seines Kanals zusammen
-    fn share(&self, seat: u32, path: &str) -> u32 {
-        quieter(self.voice(seat, path).share() as i32, self.channels(seat).share(path)) as u32
+    fn set_channels(&mut self, seat: u32, new: Channels) {
+        self.channels.retain(|one| one.0 != seat);
+        if new != Channels::NEW {
+            self.channels.push((seat, new));
+        }
     }
-    /// Gibt jedem Strom dieses Kontos seine Lautstärke.
-    fn share_out(&self, seat: u32) {
-        for stream in self.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.seat == seat) {
-            stream.share.store(self.share(seat, &stream.path), Relaxed);
+    /// Wohin der Ton dieses Programms geht und wie laut. Geht er gleich zu den anderen, ist der Regler des Kanals schon dabei.
+    fn share(&self, seat: u32, path: &str) -> (u32, u32) {
+        let (own, channels) = (self.voice(seat, path).share(), self.channels(seat));
+        let channel = channels.of(path);
+        // Den Klang gibt es nur einmal, für das Konto vor dem Bildschirm.
+        if self.owner == Some(seat) && channels.way(channel).is_some() {
+            return (channel as u32, own);
+        }
+        (STRAIGHT, quieter(own as i32, channels.share(path)) as u32)
+    }
+    /// Gibt jedem Strom seinen Weg und seine Lautstärke.
+    fn share_out(&mut self) {
+        for stream in self.streams.iter().filter_map(Weak::upgrade) {
+            let (bus, share) = self.share(stream.seat, &stream.path);
+            stream.bus.store(bus, Relaxed);
+            stream.share.store(share, Relaxed);
+        }
+        let channels = self.owner.map(|owner| self.channels(owner));
+        for (bus, channel) in self.buses.iter_mut().zip([Channel::Game, Channel::Talk]) {
+            let way = channels.as_ref().and_then(|channels| channels.way(channel));
+            // Wer etwas umschaltet, fängt ohne Altes an.
+            if bus.way.map(|way| way.help) != way.map(|way| way.help) {
+                *bus = Bus::NEW;
+            }
+            bus.way = way;
         }
     }
 }
@@ -457,17 +546,14 @@ pub fn set_voice(seat: u32, new: Voice) {
         mixer.voices.push((seat, new));
     }
     mixer.unsaved = true;
-    mixer.share_out(seat);
+    mixer.share_out();
 }
 
 pub fn set_channels(seat: u32, new: Channels) {
     let mut mixer = MIXER.lock();
-    mixer.channels.retain(|one| one.0 != seat);
-    if new != Channels::NEW {
-        mixer.channels.push((seat, new));
-    }
+    mixer.set_channels(seat, new);
     mixer.unsaved = true;
-    mixer.share_out(seat);
+    mixer.share_out();
 }
 
 /// Je Zeile Lautstärke, stumm und Pfad, die für alles zusammen hat keinen.
@@ -486,7 +572,7 @@ pub fn is_loaded(user: u32) -> bool {
 pub fn load(user: u32, lines: &[String]) {
     let mut mixer = MIXER.lock();
     let mut channels = Channels::NEW;
-    let rest = lines.iter().take(2 * MOST_VOICES + 6).filter(|line| channels.read_line(line).is_none());
+    let rest = lines.iter().take(2 * MOST_VOICES + 7).filter(|line| channels.read_line(line).is_none());
     let mut voices: Vec<Voice> = rest.filter_map(|line| read_line(line)).take(MOST_VOICES + 1).collect();
     let whole = voices.iter().position(|voice| voice.path.is_empty()).map(|at| voices.remove(at));
     (mixer.loud, mixer.mute) = whole.map_or((FIRST, false), |whole| (whole.loud, whole.mute));
@@ -496,7 +582,7 @@ pub fn load(user: u32, lines: &[String]) {
     mixer.voices.retain(|one| one.0 != user);
     mixer.voices.extend(voices.into_iter().map(|voice| (user, voice)));
     (mixer.owner, mixer.unsaved) = (Some(user), false);
-    mixer.share_out(user);
+    mixer.share_out();
     drop(mixer);
     desktop::sound::changed();
 }
@@ -521,7 +607,7 @@ pub fn test() {
     assert!(read_line(&line(&voice)) == Some(voice.clone()));
     assert!(["", "1", "1|0", "65537|0|a", "-1|0|a", "1|2|a", "x|0|a"].iter().all(|line| read_line(line).is_none()));
     // Eigene Lautstärke des Stroms mal Regler des Programms
-    let stream = Stream { room: FRAMES, process: 0, path: String::new(), seat: 0, share: AtomicU32::new(SOUND_FULL / 2), used: AtomicBool::new(false), inner: SpinLock::new(Inner {
+    let stream = Stream { room: FRAMES, process: 0, path: String::new(), seat: 0, share: AtomicU32::new(SOUND_FULL / 2), bus: AtomicU32::new(STRAIGHT), used: AtomicBool::new(false), inner: SpinLock::new(Inner {
         data: [[1000, -1000]; FRAMES].into_iter().collect(), running: true, loud: [SOUND_FULL, SOUND_FULL / 2], written: 0, played: 0, end: 0, heard: 0, peak: [0; 2], steady: false, event: None }) };
     let mut sum = [[7; 2]; FRAMES];
     stream.mix(&mut sum, FRAMES as u64);
@@ -547,19 +633,36 @@ pub fn test() {
     // Kanäle: vorsortiert, verschoben, mit eigenem Regler, und alles übersteht das Speichern.
     let names = [(r"C:\Spiele\Steam\steamapps\common\Portal\portal.exe", Channel::Game), (r"C:\a\Discord.exe", Channel::Talk), ("Spotify.exe", Channel::Music), (r"C:\firefox.exe", Channel::System)];
     assert!(names.iter().all(|&(path, channel)| Channel::guess(path) == channel));
-    let mut channels = Channels { on: true, ..Channels::NEW };
+    let mut channels = Channels { on: true, help: 0, ..Channels::NEW };
     channels.move_to(r"C:\firefox.exe", Channel::Music);
     channels.set[Channel::Music as usize].0 = SOUND_FULL / 2;
     channels.set[Channel::Talk as usize].1 = true;
     load(USERS[0], &["65536|0|".into(), r"32768|0|C:\firefox.exe".into()]);
     set_channels(USERS[0], channels.clone());
-    let shares = || names.map(|(path, _)| MIXER.lock().share(USERS[0], path));
+    let shares = || names.map(|(path, _)| MIXER.lock().share(USERS[0], path).1);
     assert!(shares() == [SOUND_FULL, 0, SOUND_FULL / 2, SOUND_FULL / 4], "{:?}", shares());
     let lines = unsaved(USERS[0]).unwrap();
     load(USERS[0], &[]);
     assert!(shares() == [SOUND_FULL; 4]);
     load(USERS[0], &lines);
     assert!(shares() == [SOUND_FULL, 0, SOUND_FULL / 2, SOUND_FULL / 4] && MIXER.lock().channels(USERS[0]) == channels, "{lines:?}");
+    // Mit Klang gehen Gespräch und Spiel ihren eigenen Weg, und der Regler des Kanals kommt erst danach.
+    set_channels(USERS[0], Channels { help: HELP_FIRST, ..channels.clone() });
+    let ways = names.map(|(path, _)| MIXER.lock().share(USERS[0], path));
+    assert!(ways == [(0, SOUND_FULL), (1, SOUND_FULL), (STRAIGHT, SOUND_FULL / 2), (STRAIGHT, SOUND_FULL / 4)], "{ways:?}");
+    assert!(MIXER.lock().buses[1].way.is_some_and(|way| way.loud == 0 && way.help == HELP_EVEN | HELP_SOFT));
+    // Ein anderes Konto ändert daran nichts, auch wenn es selbst Kanäle nutzt.
+    assert!(change(USERS[1], SOUND_HELP, HELP_ALL.into()).is_ok() && change(USERS[1], SOUND_HELP, 0x20).is_err() && state(USERS[1]).help == HELP_ALL && state(USERS[0]).help == HELP_ALL);
+    assert!(MIXER.lock().share(USERS[1], names[1].0) == (STRAIGHT, SOUND_FULL));
+    // Eine leise Stimme kommt lauter heraus, halb so laut mit halbem Regler.
+    let mut bus = Bus { way: Some(Way { help: HELP_EVEN, loud: SOUND_FULL / 2 }), ..Bus::NEW };
+    let mut top = 0;
+    for _ in 0..300 {
+        let (mut own, mut sum) = ([[2000, -2000]; FRAMES], [[0; 2]; FRAMES]);
+        bus.mix(&mut own, &mut sum);
+        top = sum[FRAMES - 1][0];
+    }
+    assert!((5_000..6_000).contains(&top), "{top}");
     // Ausgeschaltet zählen nur noch die Programme, zurückgeschoben muss es sich niemand merken.
     channels.on = false;
     channels.move_to(r"c:\FIREFOX.exe", Channel::System);
@@ -567,7 +670,7 @@ pub fn test() {
     set_channels(USERS[0], channels);
     assert!(shares() == [SOUND_FULL, SOUND_FULL, SOUND_FULL, SOUND_FULL / 2]);
     let mut broken = Channels::NEW;
-    assert!(["Kanal|4|1|0", "Kanal|0|65537|0", "Kanal|x|1|0", "Programm|1|", "Kanal", "", "5|0|C:\\a"].iter().all(|line| broken.read_line(line).is_none()) && broken == Channels::NEW);
+    assert!(["Kanal|4|1|0", "Kanal|0|65537|0", "Kanal|x|1|0", "Programm|1|", "Kanal", "", "Klang|16", "Klang|x", "5|0|C:\\a"].iter().all(|line| broken.read_line(line).is_none()) && broken == Channels::NEW);
     let mut mixer = MIXER.lock();
     mixer.channels.retain(|one| !USERS.contains(&one.0));
     mixer.voices.retain(|one| !USERS.contains(&one.0));

@@ -23,6 +23,20 @@ pub const SOUND_LOUD: u32 = 3;
 pub const SOUND_EVENT: u32 = 4;
 /// Nur ohne Strom: 1 schaltet alles stumm.
 pub const SOUND_MUTE: u32 = 5;
+/// Nur ohne Strom: was die Kanäle am Klang ändern, siehe `HELP_…`. Es gilt für das eigene Konto.
+pub const SOUND_HELP: u32 = 6;
+
+/// Gespräch: alle gleich laut, scharfe S-Laute dämpfen
+pub const HELP_EVEN: u32 = 1;
+pub const HELP_SOFT: u32 = 2;
+/// Spiel: Schritte anheben, laute Knalle abfangen
+pub const HELP_STEPS: u32 = 4;
+pub const HELP_BANGS: u32 = 8;
+/// Kanäle sind eingeschaltet. Ohne sie ändert sich am Klang nichts.
+pub const HELP_CHANNELS: u32 = 0x10;
+pub const HELP_ALL: u32 = 0x1f;
+/// So fängt jedes Konto an.
+pub const HELP_FIRST: u32 = HELP_EVEN | HELP_SOFT | HELP_STEPS | HELP_BANGS;
 
 /// Antwort von `NyuQuerySound`
 #[repr(C)]
@@ -41,5 +55,6 @@ pub struct SoundState {
     pub mute: u32,
     /// Lautester Wert des letzten Schritts, links und rechts, 0 bis 32768
     pub peak: [u32; 2],
-    pub reserved: u32,
+    /// Nur ohne Strom: `HELP_…` des eigenen Kontos
+    pub help: u32,
 }
