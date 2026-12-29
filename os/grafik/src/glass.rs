@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sperr- und Anmeldebild: der Ring aus Milchglas über dem Hintergrund und der Schleier, auf dem die Schrift lesbar bleibt.
-use crate::{logo::{angle, around, beneath, length, REST_ARC, TURN}, mix, passage::{Arc, Hue}, pointer::rainbow, Canvas, Color, Path, Pixels, Rect, Surface};
+use crate::{logo::{angle, around, beneath, length, TURN}, mix, passage::{Arc, Hue}, pointer::rainbow, Canvas, Color, Path, Rect, Surface};
 use alloc::{vec, vec::Vec};
 
 /// Der Hintergrund stark weichgezeichnet. Ein Punkt steht für vier mal vier, mehr sieht man ihm nicht an.

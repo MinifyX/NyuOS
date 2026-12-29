@@ -173,7 +173,12 @@ impl Scene<'_> {
         // Beim Anmelden liegt er schmal um das Bild. Wer ihm eine eigene Stelle gab, behält ihn dort groß.
         let (goal, last_radius, last_thick) = match self.spot(SPOT_LOGIN_RING) {
             Some(own) => (own, to(420), GlassRing::THICK),
-            None => ((fixed.person.0 + fixed.face / 2, fixed.person.1 + fixed.face / 2), fixed.face * 5 / 8, GlassRing::THIN),
+            None => {
+                // In einer kleinen Vorschau hätte das Bild seine kleinste Größe und wäre damit viel zu groß.
+                let part = if width < 640 { 4 } else { 1 };
+                let fixed = Scene { size: (width * part, height * part), ..*self }.fixed();
+                (((fixed.person.0 + fixed.face / 2) / part, (fixed.person.1 + fixed.face / 2) / part), fixed.face * 5 / 8 / part, GlassRing::THIN)
+            }
         };
         let ring = match (ring, look.flags & LOCK_LOGIN_RING != 0) {
             (false, false) => None,
@@ -252,7 +257,7 @@ impl Scene<'_> {
             for (left, bottom) in [(EDGE, height - EDGE), (width - EDGE - wide, height - EDGE - POWER - 16), (EDGE, height / 2), (width - EDGE - wide, height / 2)] {
                 (fixed.list, fixed.rows) = ((left, bottom - high_of(rows)), rows);
                 let areas = self.areas(&fixed);
-                if fixed.usual || [0, 1, 3].iter().all(|&other| areas[other].meet(&areas[2]).is_empty()) {
+                if areas[2].top >= MARGIN && (fixed.usual || [0, 1, 3].iter().all(|&other| areas[other].meet(&areas[2]).is_empty())) {
                     return fixed;
                 }
             }

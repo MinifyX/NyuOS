@@ -1511,14 +1511,14 @@ impl Desktop {
         }
         let (rise, amount) = piece(INPUT);
         if self.look_of_lock.flags & LOCK_COUNT != 0 {
-            self.count_into(canvas, cache, lock, at, amount);
+            self.typed_into(canvas, cache, lock, at, amount);
         }
         if lock.padding.part() > 0 {
             self.pad_into(canvas, cache, lock, at, rise, amount * faded(lock.padding.part()) / 255, (soft, light), ink);
         }
     }
     /// Wie viele Ziffern schon getippt sind, an der Spitze des Rings
-    fn count_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, at: usize, amount: i32) {
+    fn typed_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, at: usize, amount: i32) {
         let count = lock.password.get().len();
         let Some(ring) = self.places(at, lock.stand_on(at)).ring else { return };
         if count == 0 || lock.fills().is_none() || lock.waiting.is_some() {
