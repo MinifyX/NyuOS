@@ -1031,7 +1031,7 @@ impl Call<'_> {
                     if self.who()?.is_confined() {
                         return Err(Status::ACCESS_DENIED);
                     }
-                    sound::change(action as u32, value)?;
+                    sound::change(self.process().program.seat, action as u32, value)?;
                     return DONE;
                 }
                 let stream = self.get_sound(stream, FILE_WRITE_DATA)?;
@@ -1047,7 +1047,7 @@ impl Call<'_> {
             }
             NyuQuerySound => {
                 let [stream, target] = self.arguments()?;
-                write(target, if stream == 0 { sound::state() } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
+                write(target, if stream == 0 { sound::state(self.process().program.seat) } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
                 DONE
             }
             NyuHotKey => {

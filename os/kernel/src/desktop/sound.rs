@@ -115,8 +115,8 @@ impl Desktop {
             }
             None => {
                 (board.loud, board.mute) = (loud, mute);
-                let _ = sound::change(nt::sound::SOUND_LOUD, loud.into());
-                let _ = sound::change(nt::sound::SOUND_MUTE, mute.into());
+                let _ = sound::change(user, nt::sound::SOUND_LOUD, loud.into());
+                let _ = sound::change(user, nt::sound::SOUND_MUTE, mute.into());
             }
             Some(at) => {
                 let Some(voice) = board.voices.get_mut(at) else { return };
@@ -413,8 +413,8 @@ pub fn test() {
     });
     // Das Probieren hat die echten Regler mitbewegt.
     let (loud, mute) = was.unwrap_or((SOUND_FULL, false));
-    let _ = sound::change(nt::sound::SOUND_LOUD, loud.into());
-    let _ = sound::change(nt::sound::SOUND_MUTE, mute.into());
+    let _ = sound::change(0, nt::sound::SOUND_LOUD, loud.into());
+    let _ = sound::change(0, nt::sound::SOUND_MUTE, mute.into());
     sound::set_channels(with(|d| d.session).unwrap_or(0), sound::Channels::NEW);
     crate::println!("Test Lautstärke: OK");
 }

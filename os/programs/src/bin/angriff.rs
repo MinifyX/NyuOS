@@ -1140,7 +1140,7 @@ unsafe fn sounds() {
     for (action, value) in [(0, 0), (6, 0), (u32::MAX, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_MUTE, 1), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 0x1_0001 << 32), (SOUND_LOUD, u64::MAX)] {
         expect!(NyuControlSound(stream, action, value), INVALID_PARAMETER);
     }
-    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
+    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_HELP, 0x20), (SOUND_HELP, 1 << 32), (7, 0), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
         expect!(NyuControlSound(0, action, value), INVALID_PARAMETER);
     }
     // Ein Strom ist kein Ereignis, ein Ereignis ist kein Strom, und setzen muss man es dürfen.

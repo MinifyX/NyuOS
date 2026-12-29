@@ -52,6 +52,7 @@ mod rebind;
 mod search;
 mod shield;
 mod signin;
+mod sound;
 mod stage;
 mod storage;
 #[path = "../../speicherplatz/src/disk.rs"]
@@ -157,7 +158,7 @@ const EDGE: i32 = 28;
 const HEAD: i32 = 74;
 const TILE_GAP: i32 = 16;
 /// Name, Farbe und Zeichen eines Bereichs
-const PAGES: [(&str, u32); 12] = [("Aussehen", 0xe8628f), ("Bildschirm", 0x1597a5), ("Tastatur", 0xc2527f), ("Konto", 0x4f6bd8), ("Speicher", 0x2f8fe0), ("Netzwerk", 0x1f9d76), ("Datum und Uhrzeit", 0xe58a2b),
+const PAGES: [(&str, u32); 13] = [("Aussehen", 0xe8628f), ("Bildschirm", 0x1597a5), ("Ton", 0x8a5ce6), ("Tastatur", 0xc2527f), ("Konto", 0x4f6bd8), ("Speicher", 0x2f8fe0), ("Netzwerk", 0x1f9d76), ("Datum und Uhrzeit", 0xe58a2b),
     ("Energie", 0x1f9d76), ("Bedienungshilfen", 0x8a5ce6), ("Standardprogramme", 0xd9534f), ("Datenschutz & Sicherheit", 0x55555e), ("Über dieses System", 0x8a5ce6)];
 /// Eine Vorschau ist an der Reihe.
 const NEXT: u32 = 0x8001;
@@ -173,16 +174,17 @@ const SPINNER: i32 = 28;
 const RULE: i32 = 60;
 const LOOK: usize = 0;
 const SCREEN: usize = 1;
-const KEYS: usize = 2;
-const ACCOUNT: usize = 3;
-const STORAGE: usize = 4;
-const NETWORK: usize = 5;
-const CLOCK: usize = 6;
-const ENERGY: usize = 7;
-const ACCESS: usize = 8;
-const KINDS: usize = 9;
-const SAFETY: usize = 10;
-const ABOUT: usize = 11;
+const SOUND: usize = 2;
+const KEYS: usize = 3;
+const ACCOUNT: usize = 4;
+const STORAGE: usize = 5;
+const NETWORK: usize = 6;
+const CLOCK: usize = 7;
+const ENERGY: usize = 8;
+const ACCESS: usize = 9;
+const KINDS: usize = 10;
+const SAFETY: usize = 11;
+const ABOUT: usize = 12;
 /// Unterseiten und wozu sie gehören. Ihre Nummern fangen hier an, in der Liste links stehen sie nicht.
 const SUB: usize = 100;
 const SUBS: [(&str, usize); 49] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
@@ -315,6 +317,7 @@ enum Action {
     Shield(shield::Do),
     Agent(agents::Do),
     Energy(energy::Do),
+    Sound(sound::Do),
     About(about::Do),
     Storage(storage::Do),
     Place(places::Do),
@@ -503,6 +506,7 @@ impl App {
             PICTURE => (self.grid_bottom(client) + self.scroll + EDGE - client.bottom).max(0),
             BAR => (taskbar::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ACCESS => (access::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            SOUND => (sound::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ENERGY => (energy::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SAFETY => (clips::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             LOCK => (self.lock.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
@@ -636,6 +640,9 @@ impl App {
         }
         if matches!(self.page, CLOCK | ZONES..=DISPLAY) {
             items.extend(self.clock.items(self.page, client, self.scroll));
+        }
+        if self.page == SOUND {
+            items.extend(sound::items(client, self.scroll));
         }
         if self.page == ENERGY {
             items.extend(energy::items(client, self.scroll));
@@ -862,6 +869,7 @@ unsafe fn sign(dc: u64, page: usize, x: i32, y: i32) {
             }
         }
         KEYS => energy::badge(dc, x, y, page_color(page), |canvas, _| grafik::sign::drawn(canvas, grafik::sign::KEYBOARD, -4, -4, 24, 0xffffff, 14)),
+        SOUND => sound::speaker(dc, x, y, page_color(page)),
         ENERGY => energy::bolt(dc, x, y, page_color(page)),
         // Das Zeichen ist für 24 Punkte gedacht, zu sehen ist die Mitte davon.
         ACCESS => energy::badge(dc, x, y, page_color(page), |canvas, _| grafik::sign::drawn(canvas, access::HUMAN, -4, -4, 24, 0xffffff, 14)),
@@ -1067,6 +1075,10 @@ unsafe fn content(app: &App, dc: u64, client: &Rect) {
         TEMPLATE => {
             title(app.scroll);
             app.template.paint(app, dc, client, section);
+        }
+        SOUND => {
+            title(app.scroll);
+            sound::paint(app, dc, client, section);
         }
         ENERGY => {
             title(app.scroll);
@@ -1440,6 +1452,11 @@ unsafe fn act(window: u64, action: Action) {
             let Some(field) = app.items(&size(window)).into_iter().find(|item| item.1 == action).map(|item| item.0) else { return };
             complain(window, console::act(window, &field, what));
             scroll(window, 0); // Die Vorschau wächst mit der Schrift.
+            repaint(window);
+        }
+        Action::Sound(what) => {
+            complain(window, sound::act(what));
+            scroll(window, 0); // Mit Kanälen ist die Seite länger.
             repaint(window);
         }
         Action::Energy(what) => {

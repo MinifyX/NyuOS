@@ -20,6 +20,7 @@ Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter 
 - **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“ und „Weniger Bewegung“.
 - **Lautstärke:** Der Regler steht im Kontrollzentrum, die Tasten der Tastatur gehen auch. Der Pfeil daneben öffnet den Mixer: Jedes Programm mit Ton hat dort seinen eigenen Regler, ein Klick auf sein Symbol schaltet es stumm. NyuOS merkt sich alles je Benutzer.
 - **Kanäle:** „Kanäle nutzen“ im Mixer fasst Programme zu Spiel, Gespräch, Musik und System zusammen, jeder Kanal mit eigenem Regler. NyuOS sortiert bekannte Programme vor. Ein anderer Kanal geht mit Ziehen oder mit der Eingabetaste auf dem Symbol.
+- **Klang:** Mit Kanälen macht NyuOS in Gesprächen alle gleich laut und dämpft scharfe S-Laute. In Spielen hebt es leise Geräusche an und fängt laute Knalle ab. Jedes davon schaltest du in den Einstellungen unter „Ton“ aus. Musik und System bleiben unverändert.
 - **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie im Kontrollzentrum aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
 
@@ -108,7 +109,7 @@ Mit der Maus markierst du Text, ein Doppelklick nimmt das ganze Wort. Esc oder e
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
 - **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.
 - **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
-- **Einstellungen:** Aussehen, Bildschirm, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
+- **Einstellungen:** Aussehen, Bildschirm, Ton, Tastatur, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
 
 Unter „Netzwerk“, „Adapter“ trägst du bei Bedarf eine eigene IPv4-Adresse ein. Antwortet das Gateway nicht, gelten nach 15 Sekunden wieder die alten Werte.
 

@@ -12,6 +12,7 @@ netz = { path = "../netz" }
 konten = { path = "../konten" }
 ereignisse = { path = "../ereignisse" }
 krypto = { path = "../krypto" }
+klang = { path = "../klang" }
 zert = { path = "../zert" }
 nts = { path = "../nts" }
 ordner = { path = "../ordner" }

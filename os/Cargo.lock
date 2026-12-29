@@ -331,6 +331,7 @@ dependencies = [
  "dateiart",
  "ereignisse",
  "grafik",
+ "klang",
  "konten",
  "krypto",
  "netz",
@@ -350,6 +351,10 @@ dependencies = [
  "netz",
  "nt",
 ]
+
+[[package]]
+name = "klang"
+version = "0.1.0"
 
 [[package]]
 name = "konten"
