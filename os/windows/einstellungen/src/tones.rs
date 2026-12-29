@@ -253,7 +253,7 @@ impl Page {
         let head = Rect::sized(left, third.bottom + 22, width, 32);
         let tools = if narrow { head.moved(0, 38) } else { head };
         let find = Rect { left: tools.right - if narrow { (width - 214).max(120) } else { 170 }, ..tools };
-        let filters = if narrow { Rect { right: tools.left + 204, ..tools } } else { Rect { left: find.left - 214, right: find.left - 10, ..tools } };
+        let filters = if narrow { Rect { right: tools.left + 204, ..tools } } else { Rect { left: find.left - 238, right: find.left - 10, ..tools } };
         let (mut top, mut groups) = (tools.bottom + 14, Vec::new());
         let shown = self.shown();
         for group in 0..GROUPS.len() {
@@ -319,7 +319,7 @@ impl Page {
         (0..count as i32).map(|at| Rect::new(area.left + 3 + (area.width() - 6) * at / count as i32, area.top + 2, area.left + 3 + (area.width() - 6) * (at + 1) / count as i32, area.bottom - 2)).collect()
     }
     fn starts(row: &Rect) -> Rect {
-        if row.height() > RULE { Rect::sized(row.left + TILE_GAP, row.bottom - 42, row.width() - 2 * TILE_GAP, 32) } else { Rect::sized(row.right - TILE_GAP - 332, row.top + 14, 332, 32) }
+        if row.height() > RULE { Rect::sized(row.left + TILE_GAP, row.bottom - 42, row.width() - 2 * TILE_GAP, 32) } else { Rect::sized(row.right - TILE_GAP - 366, row.top + 14, 366, 32) }
     }
     pub fn items(&self, page: usize, client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
         let mut items = Vec::new();
@@ -390,9 +390,9 @@ impl Page {
         line(dc, scheme);
         line(dc, start);
         label(dc, all, "Klänge des Systems", if self.silent { "NyuOS bleibt ganz still. Wecker klingeln trotzdem." } else { "Aus heißt: NyuOS bleibt ganz still. Wecker klingeln trotzdem." }, 60);
-        label(dc, scheme, "Schema", "Deine Änderungen liegen als eigenes Schema dabei", 300);
+        label(dc, scheme, "Schema", "Änderungen kommen in ein eigenes", 300);
         let top = Rect { bottom: start.top + RULE, ..*start };
-        label(dc, &top, STARTS_NAME, "Beim Einschalten", if start.height() > RULE { 0 } else { 344 });
+        label(dc, &top, STARTS_NAME, "Beim Einschalten", if start.height() > RULE { 0 } else { 378 });
         write(dc, section, places.head, INK, "Einzelne Töne", LINE);
         for area in [Page::starts(start), places.filters] {
             let back = if area == places.filters { BORDER } else { ELEVATED };
