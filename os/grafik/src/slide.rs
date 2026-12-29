@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Schieberegler, überall gleich: Losgelassen läuft ein Regenbogen über den gefüllten Teil, nur angeklickt laufen kleine Wellen vom Knopf weg.
+//! Schieberegler, überall gleich: Losgelassen läuft vom Knopf eine kleine bunte Welle dorthin, wohin er geschoben wurde, nur angeklickt nach beiden Seiten.
 //!
 //! Hier steht nur, wie es wann aussieht. Zeiten kommen von außen und zählen in Nanosekunden, Längen `far` in 1/256 Punkten.
-use crate::{mix, motion::{Curve, WHOLE}, pointer::rainbow, shape::Path, Canvas, Color, Rect};
+use crate::{mix, motion::{Curve, WHOLE}, pointer::rainbow, Canvas, Color, Rect};
 
 const MILLISECOND: u64 = 1_000_000;
 /// So lange läuft die Farbe, und so lange braucht der Knopf.
 pub const LONG: u64 = 900 * MILLISECOND;
 pub const GRIP: u64 = 220 * MILLISECOND;
-/// Schnell los, sanft ans Ziel. Farbe auf langem Weg geht ruhiger, sonst ist sie vorbei, bevor man hinsieht.
+/// Schnell los, sanft ans Ziel. Die Welle geht ruhiger, sonst ist sie vorbei, bevor man hinsieht.
 pub const EASE: Curve = Curve([160, 1000, 300, 1000]);
 const EASE_LONG: Curve = Curve([330, 1000, 680, 1000]);
 /// So weit laufen die Wellen, so breit und so hoch ist eine, in Punkten. Nicht weit genug für das Ende, sie verebben.
@@ -17,8 +17,6 @@ const BUMP: i32 = 16;
 const HIGH: i32 = 7;
 /// Einmal rund um den Farbkreis
 const CIRCLE: i64 = 6 * 256;
-/// Im ruhenden Strich steht der Kreis ohne das letzte Stück zurück zum Anfang.
-const SHOWN: i64 = 5 * 256;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Run {
@@ -64,7 +62,7 @@ impl Touch {
     pub fn release(&mut self, now: u64, change: i64) {
         *self = Touch { held: false, turned: Some(now), run: Run::toward(change), began: now };
     }
-    /// Mit Rad oder Tasten. Kommt gleich der nächste Schritt, läuft die Farbe weiter, statt immer neu anzufangen.
+    /// Mit Rad oder Tasten. Kommt gleich der nächste Schritt, läuft die Welle weiter, statt immer neu anzufangen.
     pub fn step(&mut self, now: u64, change: i64) {
         let run = Run::toward(change);
         if self.run != run || now.saturating_sub(self.began) >= LONG {
@@ -91,36 +89,18 @@ fn bright(place: i64, tint: Option<Color>) -> Color {
     mix(tint, 0xffffff, (place.min(CIRCLE - place) * 160 / (CIRCLE / 2)) as u32)
 }
 impl Pose {
-    /// Farbe im gefüllten Teil. `own`: Der Regler hat eine eigene Farbe, sonst ist er bunt.
-    pub fn fill(&self, at: i32, length: i32, own: Option<Color>, tint: Option<Color>) -> Color {
-        let (at, length, way) = (i64::from(at), i64::from(length.max(1)), i64::from(EASE_LONG.at(self.gone)));
-        let whole = i64::from(WHOLE);
-        let Some(own) = own.or(tint) else {
-            let turn = match self.run {
-                Run::Right => -way * CIRCLE / whole,
-                Run::Left => way * CIRCLE / whole,
-                _ => 0,
-            };
-            return rainbow(at * SHOWN / (length - 1).max(1) + turn);
-        };
-        // Ein bunter Streifen, so lang wie der gefüllte Teil, zieht einmal ganz durch.
-        let band = length.max(80);
-        let place = match self.run {
-            Run::Right => at + band - way * (length + band) / whole,
-            Run::Left => way * (length + band) / whole - (length - at),
-            _ => return own,
-        };
-        if !(0..band).contains(&place) {
-            return own;
-        }
-        let edge = (place.min(band - 1 - place) * 8 * 256 / band).min(256) as u32;
-        mix(own, bright(place * SHOWN / band, tint), edge)
+    /// Losgelassen, und nichts bewegt sich mehr
+    pub fn is_still(&self) -> bool {
+        self.grip == 0 && self.run == Run::Still
     }
-    /// Die Wellen: Farbe, Deckkraft bis 255 und wie viel dicker der Strich dort ist, in 1/256 Punkten
+    /// Die Welle so weit vom Knopf, links davon ist `far` kleiner als 0: Farbe, Deckkraft bis 255 und wie viel dicker der Strich dort ist, in 1/256 Punkten
     pub fn wave(&self, far: i32, tint: Option<Color>) -> Option<(Color, u32, i32)> {
-        if self.run != Run::Click {
-            return None;
-        }
+        let far = match self.run {
+            Run::Right if far >= 0 => far,
+            Run::Left if far <= 0 => -far,
+            Run::Click => far.abs(),
+            _ => return None,
+        };
         let whole = i64::from(WHOLE);
         let high = [(0, whole), (whole * 12 / 100, whole * 7 / 10)].into_iter().filter(|one| i64::from(self.gone) >= one.0).map(|(late, strong)| {
             let own = (i64::from(self.gone) - late) * whole / (whole - late);
@@ -136,30 +116,19 @@ impl Pose {
         (alpha > 2).then(|| (bright(i64::from(far) / 14, tint), alpha, (high * i64::from(HIGH * 256) / whole) as i32))
     }
 }
-/// Malt den gefüllten Teil und die Wellen, alles in echten Punkten. `rail` ist der ganze Strich, `knob` die Mitte des Knopfs, `fine` ein Punkt in 1/256.
-/// Den leeren Strich darunter hat schon jemand gemalt.
-pub fn draw(canvas: &mut Canvas, rail: &Rect, knob: i32, fine: i32, pose: &Pose, own: Option<Color>, tint: Option<Color>) {
-    let mut canvas = canvas.real();
-    let done = Rect { right: knob, ..*rail };
-    let mut path = Path::default();
-    path.pill(done);
-    let mask = path.fill(&canvas.visible());
-    canvas.rows(&mask.bounds, |y, first, row| {
-        let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
-        for ((x, pixel), &cover) in (first..).zip(row).zip(cover) {
-            *pixel = mix(*pixel, pose.fill(x - done.left, done.width(), own, tint), u32::from(cover) * 256 / 255);
-        }
-    });
-    if pose.run != Run::Click {
+/// Malt die Welle über den Strich, alles in echten Punkten. `rail` ist der ganze Strich, `knob` die Mitte des Knopfs, `fine` ein Punkt in 1/256.
+pub fn draw(canvas: &mut Canvas, rail: &Rect, knob: i32, fine: i32, pose: &Pose, tint: Option<Color>) {
+    if pose.run == Run::Still {
         return;
     }
+    let mut canvas = canvas.real();
     let reach = (REACH + BUMP) * fine / 256;
     let more = HIGH * fine / 512 + 1;
     // An den runden Enden bliebe eine Ecke stehen.
     let area = Rect { left: (knob - reach).max(rail.left + rail.height() / 2), right: (knob + reach).min(rail.right - rail.height() / 2), top: rail.top - more, bottom: rail.bottom + more };
     let middle = (rail.top + rail.bottom) * 128;
     canvas.rows(&area, |y, first, row| for (x, pixel) in (first..).zip(row) {
-        let Some((color, alpha, thick)) = pose.wave((x - knob).abs() * 256 * 256 / fine.max(1), tint) else { continue };
+        let Some((color, alpha, thick)) = pose.wave((x - knob) * 256 * 256 / fine.max(1), tint) else { continue };
         let half = rail.height() * 128 + thick * fine / 512;
         let cover = (half + 128 - (y * 256 + 128 - middle).abs()).clamp(0, 256) as u32;
         *pixel = mix(*pixel, color, alpha * cover / 255);
@@ -186,24 +155,18 @@ mod tests {
         assert!(touch.began == LONG + 5 && touch.run == Run::Right);
     }
     #[test]
-    fn colors_come_home() {
-        let still = Pose::default();
-        for (own, tint) in [(None, None), (Some(0x1f9d76), None), (None, Some(0x3355aa))] {
-            for run in [Run::Left, Run::Right] {
-                let colors = |gone| (0..200).map(|at| Pose { grip: 0, run, gone }.fill(at, 200, own, tint)).collect::<Vec<_>>();
-                let rest: Vec<_> = (0..200).map(|at| still.fill(at, 200, own, tint)).collect();
-                assert!(colors(WHOLE - 1).iter().zip(&rest).all(|(a, b)| [0, 8, 16].iter().all(|bit| (a >> bit & 255).abs_diff(b >> bit & 255) <= 8)), "{run:?} springt am Ende");
-                assert!(colors(WHOLE / 5) != rest, "{run:?} bewegt sich nicht");
-            }
-        }
-        // Der Streifen kommt von links, wenn es nach rechts geht.
-        let early = |run| (0..200).map(|at| Pose { grip: 0, run, gone: WHOLE / 40 }.fill(at, 200, Some(0), None) != 0).collect::<Vec<_>>();
-        assert!(early(Run::Right)[5] && !early(Run::Right)[195] && early(Run::Left)[195] && !early(Run::Left)[5]);
-    }
-    #[test]
     fn waves_fade() {
-        let highest = |gone| (0..(REACH + BUMP) * 256).filter_map(|far| Pose { grip: 0, run: Run::Click, gone }.wave(far, None)).map(|wave| wave.2).max().unwrap_or(0);
-        assert!(highest(WHOLE / 10) > highest(WHOLE / 2) && highest(WHOLE / 2) > highest(WHOLE * 9 / 10) && highest(WHOLE - 1) == 0);
-        assert!((0..WHOLE).step_by(64).all(|gone| Pose { grip: 0, run: Run::Click, gone }.wave((REACH + BUMP) * 256, None).is_none()));
+        let ends = (REACH + BUMP) * 256;
+        let highest = |run, gone, from: i32, to: i32| (from..to).filter_map(|far| Pose { grip: 0, run, gone }.wave(far, None)).map(|wave| wave.2).max().unwrap_or(0);
+        for (run, left, right) in [(Run::Click, true, true), (Run::Right, false, true), (Run::Left, true, false), (Run::Still, false, false)] {
+            for gone in [WHOLE / 10, WHOLE / 3] {
+                assert!((highest(run, gone, -ends, 0) > 0) == left && (highest(run, gone, 1, ends) > 0) == right, "{run:?} {gone}");
+            }
+            assert!(highest(run, WHOLE - 1, -ends, ends) == 0);
+            assert!((0..WHOLE).step_by(64).all(|gone| [-ends, ends].iter().all(|&far| Pose { grip: 0, run, gone }.wave(far, None).is_none())));
+        }
+        assert!(highest(Run::Right, WHOLE / 10, 0, ends) > highest(Run::Right, WHOLE / 2, 0, ends) && highest(Run::Right, WHOLE / 2, 0, ends) > highest(Run::Right, WHOLE * 9 / 10, 0, ends));
+        // Sie beginnt am Knopf.
+        assert!(highest(Run::Right, 1, BUMP * 256 + 512, ends) == 0 && highest(Run::Right, 1, 0, BUMP * 256) > 0);
     }
 }
