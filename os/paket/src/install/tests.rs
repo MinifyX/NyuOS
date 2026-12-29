@@ -90,7 +90,7 @@ impl Store for Disk {
     }
 }
 fn put(disk: &mut Disk, bytes: &[u8]) -> Result<String, Refusal> {
-    install(disk, &mut Memory(bytes.to_vec()), System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| false })
+    install(disk, &mut Memory(bytes.to_vec()), None, System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| false })
 }
 fn with(all: &[&[u8]]) -> Disk {
     let mut disk = Disk::default();
@@ -185,6 +185,36 @@ fn still_in_use() {
     clean(&mut disk).unwrap();
     assert!(disk.names().iter().all(|name| !name.contains("1.2.3.4")));
 }
+fn see(disk: &mut Disk, bytes: &[u8]) -> Result<Preview, Refusal> {
+    look_at(disk, &mut Memory(bytes.to_vec()), System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| false })
+}
+#[test]
+fn looked_at() {
+    let mut disk = Disk::default();
+    let found = see(&mut disk, GOOD).unwrap();
+    assert_eq!((&*found.title, found.version, &*found.company, &*found.issuer, &*found.rights), ("Prüfung", Version([1, 2, 3, 4]), "NyuOS, Pruefung", "NyuOS, Pruefung", "a"));
+    assert!(found.size > 200_000 && found.pictures.len() == 2 && found.pictures.iter().all(|one| one.len() == 500) && disk.all.is_empty());
+    assert_eq!(see(&mut disk, FRAME).unwrap().rights, "t");
+    assert_eq!(see(&mut disk, NEWER).err(), Some(Refusal::Needs("NyuOS.Rahmen".into())));
+    // Es zählt nur genau das Paket, das zu sehen war, auch wenn das andere genauso heißt.
+    let mut put = |bytes: &[u8], seal| install(&mut disk, &mut Memory(bytes.to_vec()), Some(seal), System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| false });
+    assert_eq!(put(LONG, found.seal), Err(Refusal::Swapped));
+    assert_eq!(put(MANY, found.seal), Err(Refusal::Swapped));
+    put(GOOD, found.seal).unwrap();
+    assert_eq!(see(&mut disk, GOOD).err(), Some(Refusal::Present));
+    let (mut empty, seal) = (Disk::default(), see(&mut Disk::default(), MANY).unwrap().seal);
+    install(&mut empty, &mut Memory(MANY.to_vec()), Some(seal), System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| false }).unwrap();
+}
+#[test]
+fn what_it_may() {
+    let mut one = crate::Package::open(&mut Memory(GOOD.to_vec()), &roots(), NOW).unwrap().manifest;
+    one.capabilities.clear();
+    assert_eq!(rights(&one), (String::new(), Vec::new()));
+    for (name, kind) in [("internetClientServer", CapabilityKind::Usual), ("location", CapabilityKind::Device), ("internetClient", CapabilityKind::Usual), ("webcam", CapabilityKind::Device), ("neuartig", CapabilityKind::Custom)] {
+        one.capabilities.push(Capability { name: name.into(), kind });
+    }
+    assert_eq!(rights(&one), ("koi".into(), vec!["neuartig".to_string()]));
+}
 #[test]
 fn refused() {
     let mut disk = Disk::default();
@@ -192,9 +222,9 @@ fn refused() {
     let mut changed = GOOD.to_vec();
     changed[100] ^= 1;
     assert!(matches!(put(&mut disk, &changed), Err(Refusal::Package(_))));
-    let revoked = install(&mut disk, &mut Memory(GOOD.to_vec()), System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| true });
+    let revoked = install(&mut disk, &mut Memory(GOOD.to_vec()), None, System { roots: &roots(), now: NOW, version: VERSION, is_revoked: &mut |_| true });
     assert_eq!(revoked, Err(Refusal::Revoked));
-    let ancient = install(&mut disk, &mut Memory(GOOD.to_vec()), System { roots: &roots(), now: NOW, version: Version([6, 1, 7601, 0]), is_revoked: &mut |_| false });
+    let ancient = install(&mut disk, &mut Memory(GOOD.to_vec()), None, System { roots: &roots(), now: NOW, version: Version([6, 1, 7601, 0]), is_revoked: &mut |_| false });
     assert_eq!(ancient, Err(Refusal::Target));
     assert!(disk.all.is_empty());
 

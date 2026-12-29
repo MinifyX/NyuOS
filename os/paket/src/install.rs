@@ -4,10 +4,10 @@
 //! Jedes Paket hat einen Ordner mit seinem vollen Namen. Daneben liegt eine leere Datei mit demselben Namen und `MARK` dahinter. Erst mit ihr gilt
 //! es als installiert: Sie entsteht nach der letzten Datei und verschwindet vor der ersten. Ein eigenes Verzeichnis, das dazu passen müsste, gibt
 //! es nicht. Fällt mittendrin der Strom aus, ist das Paket also ganz da oder gar nicht, und `clean` räumt den Rest weg.
-use crate::{is_bundle, Architecture, Bundle, CapabilityKind, Dependency, Fault, Manifest, Package, Version, MANIFEST};
+use crate::{is_bundle, Architecture, Bundle, CapabilityKind, Dependency, Fault, File, Manifest, Package, Version, MANIFEST};
 use alloc::{format, string::{String, ToString}, vec, vec::Vec};
 use ordner::{names, zip::{self, Source}, Path};
-use zert::{Examined, Roots};
+use zert::{Certificate, Examined, Roots};
 
 /// Endung der leeren Datei, mit der ein Paket als installiert gilt. In vollen Namen steht nach dem Herausgeber nie ein Punkt.
 const MARK: &str = ".fertig";
@@ -59,6 +59,8 @@ pub enum Refusal {
     NeededBy(String),
     /// Zum Entfernen: Es ist nicht da.
     Absent,
+    /// Seit dem Ansehen liegt dort ein anderes Paket.
+    Swapped,
     /// Fehlernummer des Datenträgers
     Disk(u32),
 }
@@ -215,26 +217,131 @@ fn lay_out<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, 
     }
     Ok(())
 }
-/// Installiert ein Paket oder das passende aus einem Bündel und löst eine ältere Fassung ab. Heraus kommt sein voller Name.
-pub fn install<S: Store>(store: &mut S, source: &mut dyn Source, system: System) -> Result<String, Refusal> {
-    let System { roots, now, version, is_revoked } = system;
+/// Öffnet ein Paket oder das passende aus einem Bündel. `work` bekommt es mit seiner Quelle und der Prüfsumme der äußersten Unterschrift.
+fn with_package<T>(source: &mut dyn Source, system: System, work: impl FnOnce(&Package, &mut dyn Source, [u8; 32]) -> Result<T, Refusal>) -> Result<T, Refusal> {
+    let System { roots, now, is_revoked, .. } = system;
+    let mut check = |signer: &Examined| if is_revoked(signer) { Err(Refusal::Revoked) } else { Ok(()) };
     if is_bundle(source)? {
         let bundle = Bundle::open(source, roots, now)?;
-        if is_revoked(&bundle.signer) {
-            return Err(Refusal::Revoked);
-        }
+        check(&bundle.signer)?;
         let part = bundle.best(true).ok_or(Refusal::Architecture)?;
         let package = bundle.part(source, part, roots, now)?;
-        put(store, &package, &mut bundle.inside(source, part), version, is_revoked)
+        check(&package.signer)?;
+        work(&package, &mut bundle.inside(source, part), bundle.seal)
     } else {
         let package = Package::open(source, roots, now)?;
-        put(store, &package, source, version, is_revoked)
+        check(&package.signer)?;
+        work(&package, source, package.seal)
     }
 }
-fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, version: Version, is_revoked: &mut dyn FnMut(&Examined) -> bool) -> Result<String, Refusal> {
-    if is_revoked(&package.signer) {
-        return Err(Refusal::Revoked);
+/// Was auf der Karte steht, bevor jemand zustimmt
+pub struct Preview {
+    /// Damit installiert `install` danach genau dieses Paket.
+    pub seal: [u8; 32],
+    pub title: String,
+    pub version: Version,
+    /// So viel belegt es auf der Platte, in Bytes.
+    pub size: u64,
+    /// Wer unterschrieben hat, und wer dafür bürgt
+    pub company: String,
+    pub issuer: String,
+    /// Siehe `rights`
+    pub rights: String,
+    /// Rechte, für die es keinen Buchstaben gibt
+    pub others: Vec<String>,
+    /// Bilder für die Karte, das beste zuerst. Ob sie sich lesen lassen, weiß man erst danach.
+    pub pictures: Vec<Vec<u8>>,
+}
+/// Sieht ein Paket nur an. Ließe es sich nicht installieren, kommt gleich der Grund.
+pub fn look_at<S: Store>(store: &mut S, source: &mut dyn Source, system: System) -> Result<Preview, Refusal> {
+    let version = system.version;
+    with_package(source, system, |package, source, seal| {
+        const MISSING: [u32; 2] = [2, 3];
+        // Vor dem ersten Paket gibt es den Ordner noch nicht.
+        let others = installed(store).or_else(|code| if MISSING.contains(&code) { Ok(Vec::new()) } else { Err(code) })?;
+        let new = &package.manifest;
+        check(new, version, &others)?;
+        let own = Certificate::read(&package.signer.path[0]).ok();
+        let firm = |name: Option<&[u8]>| name.and_then(zert::organization);
+        // Der Titel darf auch auf einen Text im Paket zeigen, den hier noch niemand liest.
+        let title = if new.title.is_empty() || new.title.starts_with("ms-resource:") { &new.identity.name } else { &new.title };
+        let (rights, unknown) = rights(new);
+        let mut pictures = Vec::new();
+        for file in pictures_of(package) {
+            let mut bytes = Vec::new();
+            package.unpack(source, file, &mut |part| {
+                bytes.extend_from_slice(part);
+                Ok(())
+            })?;
+            pictures.push(bytes);
+        }
+        Ok(Preview { seal, title: title.clone(), version: new.identity.version, size: package.files.iter().map(|file| file.size).sum(),
+            company: firm(own.as_ref().map(|own| own.subject())).unwrap_or_else(|| new.identity.publisher.clone()),
+            issuer: firm(own.as_ref().map(|own| own.issuer())).unwrap_or_default(), rights, others: unknown, pictures })
+    })
+}
+/// Höchstens so viele Bilder kommen in Frage, und so groß darf eins sein.
+const MOST_PICTURES: usize = 4;
+const LARGEST_PICTURE: u64 = 1 << 20;
+/// Zu `Logo.png` gibt es meist nur `Logo.scale-200.png` und Ähnliches. Das größte ist das schärfste.
+fn pictures_of(package: &Package) -> Vec<&File> {
+    let new = &package.manifest;
+    let mut all = Vec::new();
+    for wanted in new.applications.iter().take(1).map(|one| &one.picture).chain([&new.logo]) {
+        let wanted = names::text(wanted).to_lowercase();
+        let Some((stem, ending)) = wanted.rsplit_once('.') else { continue };
+        let fits = |file: &&File| {
+            let name = names::text(&file.name).to_lowercase();
+            let middle = name.strip_prefix(stem).and_then(|rest| rest.strip_suffix(ending)).and_then(|rest| rest.strip_suffix('.'));
+            // Bilder für hohen Kontrast haben nur eine Farbe.
+            (1..=LARGEST_PICTURE).contains(&file.size) && middle.is_some_and(|middle| middle.is_empty() || middle.starts_with('.') && !middle.contains("contrast"))
+        };
+        let mut found: Vec<&File> = package.files.iter().filter(fits).collect();
+        found.sort_by_key(|file| core::cmp::Reverse(file.size));
+        all.extend(found);
     }
+    all.truncate(MOST_PICTURES);
+    all
+}
+/// Was es darf, jedes mit einem Buchstaben, das Wichtigste zuerst, und die Namen von allem, was wir nicht kennen:
+/// `a` alles, was der Benutzer darf, `t` nur ein Teil für andere, `d` Dateien, `k` Kamera, `m` Mikrofon, `o` Ort, `c` Kontakte, `i` Internet,
+/// `n` Geräte im Netzwerk, `g` angeschlossene Geräte
+pub fn rights(manifest: &Manifest) -> (String, Vec<String>) {
+    if manifest.is_full_trust() {
+        return ("a".into(), Vec::new());
+    }
+    if manifest.applications.is_empty() {
+        return ("t".into(), Vec::new());
+    }
+    let (mut found, mut others) = (String::new(), Vec::new());
+    for one in &manifest.capabilities {
+        let sign = match &*one.name.to_ascii_lowercase() {
+            "documentslibrary" | "pictureslibrary" | "videoslibrary" | "musiclibrary" | "objects3d" | "removablestorage" => 'd',
+            "webcam" => 'k',
+            "microphone" => 'm',
+            "location" => 'o',
+            "contacts" | "appointments" | "phonecall" | "useraccountinformation" => 'c',
+            "internetclient" | "internetclientserver" => 'i',
+            "privatenetworkclientserver" => 'n',
+            "bluetooth" | "usb" | "humaninterfacedevice" | "serialcommunication" | "proximity" | "pointofservice" => 'g',
+            _ => {
+                others.push(one.name.clone());
+                continue;
+            }
+        };
+        if !found.contains(sign) {
+            found.push(sign);
+        }
+    }
+    ("dkmocing".chars().filter(|sign| found.contains(*sign)).collect(), others)
+}
+/// Installiert ein Paket oder das passende aus einem Bündel und löst eine ältere Fassung ab. Heraus kommt sein voller Name.
+/// `seal`: Es muss noch das sein, das `look_at` gezeigt hat.
+pub fn install<S: Store>(store: &mut S, source: &mut dyn Source, seal: Option<[u8; 32]>, system: System) -> Result<String, Refusal> {
+    let version = system.version;
+    with_package(source, system, |package, source, own| if seal.is_none_or(|seal| seal == own) { put(store, package, source, version) } else { Err(Refusal::Swapped) })
+}
+fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, version: Version) -> Result<String, Refusal> {
     let _ = clean(store);
     let others = installed(store)?;
     check(&package.manifest, version, &others)?;
@@ -283,6 +390,7 @@ impl core::fmt::Display for Refusal {
             Refusal::Needs(name) => format!("Zuerst muss „{name}“ installiert sein."),
             Refusal::NeededBy(name) => format!("„{name}“ braucht dieses Paket noch."),
             Refusal::Absent => "Dieses Paket ist nicht installiert.".into(),
+            Refusal::Swapped => "Das Paket hat sich geändert, seit du gefragt wurdest. Öffne es noch einmal.".into(),
             Refusal::Disk(112) => "Auf dem Laufwerk ist nicht genug Platz.".into(),
             Refusal::Disk(number) => format!("Das Laufwerk meldet Fehler {number}."),
         };

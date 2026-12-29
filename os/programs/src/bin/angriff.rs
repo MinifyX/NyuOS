@@ -1103,6 +1103,14 @@ unsafe fn history_closed() {
     for keys in [0x41, 0x441, 0x31, 0x20, 0x0d, 0x1_0041] {
         expect!(NyuHotKey(0, 1, keys), ACCESS_DENIED);
     }
+    // Ohne ein Paket, das es gibt und das der Aufrufer lesen darf, fragt niemand den Benutzer.
+    for (action, name, wanted) in [(0, "x", INVALID_PARAMETER), (3, "x", INVALID_PARAMETER), (1, "", OBJECT_NAME_INVALID), (1, "C:\\Test\\a\nb", OBJECT_NAME_INVALID), (1, "C:\\Test\\fehlt.msix", OBJECT_NAME_NOT_FOUND),
+        (2, "..\\..\\Windows", OBJECT_NAME_INVALID), (2, "Fremd", OBJECT_NAME_NOT_FOUND)] {
+        expect!(NyuChangePackage(action, name.as_ptr(), name.len() as u64), wanted);
+    }
+    expect!(NyuChangePackage(1, KERNEL as *const u8, 9), ACCESS_VIOLATION);
+    expect!(NyuChangePackage(1, b"a".as_ptr(), 1025), NAME_TOO_LONG);
+    expect!(NyuChangePackage(1, [0xffu8; 2].as_ptr(), 2), OBJECT_NAME_INVALID);
     // Geräte schaltet nur das Admin Center.
     for (key, action) in [(0, 2), (0, 0), (0, 1), (u64::MAX, 0), (0x8000_0000_0000_0001, 7)] {
         expect!(NyuChangeDevice(key, action), ACCESS_DENIED);

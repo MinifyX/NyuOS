@@ -83,6 +83,7 @@ Messages from NyuOS itself are not shown there, they go to the log. When a progr
 | `programme` | Shows what you can start |
 | `NAME` | Starts a program or opens a file |
 | `aufgaben`, `beenden NUMMER` | Show and end running programs |
+| `pakete`, `pakete entfernen NAME` | Show and remove installed packages (MSIX) |
 | `rechte DATEI` | Shows who may do what with the file |
 | `admin BEFEHL` | Runs something with administrator rights, after asking |
 | `zeit`, `speicher` | Time and free memory |
@@ -105,6 +106,16 @@ Keys in the console:
 | Ctrl + mouse wheel | Font size |
 
 You select text with the mouse, a double-click takes the whole word. Esc or a click removes the selection. If you switched to the macOS preset, ⌘C copies, and Ctrl + C always cancels.
+
+## Installing packages
+
+Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle` or `.appxbundle`. A double-click is enough. NyuOS checks the package and shows you who made it and what it may do afterwards. It only goes onto the PC once you choose "Installieren".
+
+- NyuOS does not install packages without a valid signature.
+- Encrypted packages from the Microsoft Store do not work.
+- NyuOS cannot start apps that only want limited rights yet. It says so and does not install them.
+- An installed program is not in the start menu yet. You find it in `C:\Programme\WindowsApps`.
+- To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
 
 ## Included programs
 

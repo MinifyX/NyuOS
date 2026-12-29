@@ -6,7 +6,7 @@
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
 use crate::{accounts, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
-    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
+    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
@@ -1079,6 +1079,18 @@ impl Call<'_> {
                 }
                 let text = core::str::from_utf8(place).map_err(|_| Status::INVALID_PARAMETER)?;
                 clock::change(self.process(), action as u32, value, text)?;
+                DONE
+            }
+            NyuChangePackage => {
+                self.may_change(NO_PARAMETERS)?;
+                let [action, text, length] = self.arguments()?;
+                let mut buffer = [0; MAX_PATH];
+                let place = buffer.get_mut(..length as usize).ok_or(Status::NAME_TOO_LONG)?;
+                if !place.is_empty() {
+                    user::read_bytes(text, place)?;
+                }
+                let text = core::str::from_utf8(place).map_err(|_| Status::OBJECT_NAME_INVALID)?;
+                packages::change(self.process(), action as u32, text)?;
                 DONE
             }
             NyuCheckRevoked => {

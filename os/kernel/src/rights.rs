@@ -121,7 +121,7 @@ pub fn for_own(caller: &Process, person: Person, question: &'static str, about: 
         result
     })
 }
-/// Ein KI-Agent soll neu sein oder mehr dürfen. Rechte gibt es dafür keine.
+/// Ein KI-Agent soll neu sein oder mehr dürfen, oder ein Paket soll installiert werden. Rechte gibt es dafür keine.
 pub fn for_agent(caller: &Process, card: Card) -> Result<(), Status> {
     alone(Some(caller), || {
         let answers = card::open(Some(&caller.program), card, Vec::new(), false)?;
@@ -129,6 +129,13 @@ pub fn for_agent(caller: &Process, card: Card) -> Result<(), Status> {
         card::close();
         result
     })
+}
+/// Ein Paket soll weg. Das trifft alle an diesem PC, deshalb bestätigt es ein Administrator.
+pub fn for_removal(caller: &Process, card: Card) -> Result<(), Status> {
+    if caller.token.is_admin() {
+        return Ok(());
+    }
+    ask(Some(caller), card).map(drop)
 }
 /// Eine neue PIN: erst ausweisen, dann zweimal tippen. Das Programm erfährt nur, ob es geklappt hat.
 pub fn choose_pin(caller: &Process, person: Person) -> Result<(), Status> {

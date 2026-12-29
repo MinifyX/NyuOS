@@ -157,6 +157,10 @@ impl Notice {
 pub fn show(title: String, text: String, more: String) {
     show_about(services::SEAT, title, text, more, true, false);
 }
+/// Dasselbe mit einem Text, der mehr als eine Zeile braucht
+pub fn tell(title: String, text: &str) {
+    show(title, news::wrapped(text, WIDTH - 74, TEXT_LINES, |text| NORMAL.width(text, TEXT_SIZE)).join("\n"), String::new());
+}
 /// Meldung über etwas von `seat`. Wer gerade nicht hier sitzt, findet sie später in seiner Liste. Dieselbe kommt nicht doppelt.
 fn show_about(seat: u32, title: String, text: String, more: String, asked: bool, seen: bool) {
     with(|desktop| if let Some(entry) = desktop.note(seat, &title, &text, asked).filter(|_| !seen) {

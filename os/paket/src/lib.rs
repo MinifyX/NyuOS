@@ -70,6 +70,7 @@ pub struct File {
 struct Archive {
     files: Vec<File>,
     signer: Examined,
+    seal: [u8; 32],
     kind: Kind,
 }
 pub struct Package {
@@ -77,12 +78,16 @@ pub struct Package {
     pub files: Vec<File>,
     /// Wer unterschrieben hat. Ob das Zertifikat zurückgezogen ist, muss der Aufrufer noch fragen.
     pub signer: Examined,
+    /// Prüfsumme der Unterschrift. Bleibt sie gleich, ist es noch genau dieses Paket.
+    pub seal: [u8; 32],
     kind: Kind,
 }
 pub struct Bundle {
     pub identity: Identity,
     pub parts: Vec<Part>,
     pub signer: Examined,
+    /// Prüfsumme der Unterschrift. Bleibt sie gleich, ist es noch genau dieses Paket.
+    pub seal: [u8; 32],
 }
 
 /// Ein Stück einer Quelle, etwa ein Paket in einem Bündel
@@ -277,7 +282,7 @@ impl Archive {
         if left != 0 {
             return Err(Fault::Blocks);
         }
-        Ok(Archive { files, signer, kind: blocks.kind })
+        Ok(Archive { files, signer, seal: Sha256::of(&[table]), kind: blocks.kind })
     }
     fn text(&self, source: &mut dyn Source, name: &str) -> Result<Vec<u8>, Fault> {
         let file = self.files.iter().find(|file| is(&file.name, name)).filter(|file| file.size <= MOST_TEXT && !file.sums.is_empty()).ok_or(Fault::Manifest)?;
@@ -394,7 +399,7 @@ impl Package {
         if archive.files.iter().any(|file| file.size != 0 && file.sums.is_empty()) {
             return Err(Fault::Blocks);
         }
-        Ok(Package { manifest, files: archive.files, signer: archive.signer, kind: archive.kind })
+        Ok(Package { manifest, files: archive.files, signer: archive.signer, seal: archive.seal, kind: archive.kind })
     }
     /// `out` bekommt die Stücke der Reihe nach, jedes schon geprüft. Nach einem Fehler taugt auch das Bisherige nichts.
     pub fn unpack(&self, source: &mut dyn Source, file: &File, out: &mut dyn FnMut(&[u8]) -> Result<(), zip::Fault>) -> Result<(), Fault> {
@@ -420,7 +425,7 @@ impl Bundle {
                 return Err(Fault::Manifest);
             }
         }
-        Ok(Bundle { identity, parts, signer: archive.signer })
+        Ok(Bundle { identity, parts, signer: archive.signer, seal: archive.seal })
     }
     /// Das Programm darin, das auf diesem Rechner am besten läuft. `wide`: Er kann auch 64 Bit.
     pub fn best(&self, wide: bool) -> Option<&Part> {

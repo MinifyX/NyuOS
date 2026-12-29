@@ -13,6 +13,7 @@ nt = { path = "../../nt" }
 bridge = { path = "../bridge" }
 base = { path = "../base" }
 client = { path = "../client" }
+grafik = { path = "../../grafik" }
 secure = { path = "../secure" }
 ordner = { path = "../../ordner" }
 paket = { path = "../../paket" }

@@ -29,11 +29,9 @@ pub fn with_drive(path: &str) -> alloc::string::String {
 }
 #[cfg(feature = "selftest")]
 pub use partition::test as test_partitions;
-#[cfg(feature = "selftest")]
-pub use tree::make_shown;
 pub use name::Name;
 pub use watch::Watch;
-pub use tree::{label, rooms, make_agent_home, make_home, owner, text_value, PLACES, PLACE_KEYS, make_locked, make_service_home, SYSTEM_TEMP, drives, places, shut_down, mount_data, mount_system, open, open_as, open_traced, rename, Change, Folder, Request, Version};
+pub use tree::{label, rooms, make_agent_home, make_home, owner, text_value, PLACES, PLACE_KEYS, make_locked, make_service_home, make_shown, SYSTEM_TEMP, drives, places, shut_down, mount_data, mount_system, open, open_as, open_traced, rename, Change, Folder, Request, Version};
 
 use crate::{scheduler::{self, Mutex}, virtio::{Disk, SECTOR}};
 use alloc::{vec, vec::Vec};

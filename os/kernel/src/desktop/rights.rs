@@ -12,6 +12,9 @@ use alloc::{borrow::Cow, boxed::Box, format};
 use grafik::{mix, sign::{self, Stroke}, Canvas, Color, Font, BOLD, CONSOLE, NORMAL};
 use netz::firewall::{DOMAIN, PRIVATE, PUBLIC};
 
+mod package;
+pub use package::{Package, Right};
+
 const WIDTH: i32 = 500;
 /// Bei KI-Agenten ist mehr zu lesen: Breite der Karte und Abstand bis zum Text in der Tabelle
 const AGENT_WIDTH: i32 = 540;
@@ -62,6 +65,8 @@ pub struct Card {
     pub halted: Option<Halted>,
     /// Oder eine Frage der Firewall. Auch dann gelten oben nur `rows` und `wished`.
     pub network: Option<Choice>,
+    /// Oder ein Paket zum Installieren. Dann gelten oben nur `name`, `rows`, `hint` und `buttons`.
+    pub package: Option<Package>,
     /// Wer Ja sagt, wählt dazu, wie lange es gilt.
     pub lasts: Option<Lasting>,
     /// Die Tabelle zählt auf, was jemand bekommt: je Zeile ein Eintrag, und ist er zu lang, fehlt etwas aus seiner Mitte.
@@ -392,6 +397,9 @@ impl Desktop {
         if let Some(choice) = &ask.card.network {
             return self.choice_places(&ask.card, choice);
         }
+        if let Some(package) = &ask.card.package {
+            return self.package_places(&ask.card, package);
+        }
         let (width, label_width) = ask.card.measures();
         let inner = width - 2 * BESIDE;
         // Erst ab 0, dann an ihren Platz
@@ -681,7 +689,7 @@ impl Desktop {
         if area.grown(SHADOW).meet(&canvas.visible()).is_empty() {
             return;
         }
-        let radius = if ask.card.halted.is_some() || ask.card.network.is_some() { WINDOW_RADIUS } else { RADIUS };
+        let radius = if ask.card.halted.is_some() || ask.card.network.is_some() || ask.card.package.is_some() { WINDOW_RADIUS } else { RADIUS };
         paint::shadow(canvas, area, radius, 72);
         canvas.field(&area, radius, BORDER, SURFACE);
         if let Some(halted) = &ask.card.halted {
@@ -689,6 +697,9 @@ impl Desktop {
         }
         if let Some(choice) = &ask.card.network {
             return choice_into(canvas, cache, ask, choice, &places, accent);
+        }
+        if let Some(package) = &ask.card.package {
+            return package::into(canvas, cache, ask, package, &places, accent);
         }
         let (width, label_width) = ask.card.measures();
         let (left, inner) = (area.left + BESIDE, width - 2 * BESIDE);
@@ -1095,6 +1106,14 @@ fn type_key(d: &mut Desktop, code: u8, c: Option<char>) {
 fn type_line(d: &mut Desktop, word: &str) {
     word.chars().for_each(|c| type_key(d, c.to_ascii_uppercase() as u8, Some(c)));
     type_key(d, 0x0d, None);
+}
+/// Zeichnet die Karte und liefert ihre Höhe.
+#[cfg(feature = "selftest")]
+pub fn test_picture() -> i32 {
+    with(|d| {
+        d.paint();
+        d.ask_places(d.ask.as_ref().unwrap()).area.height()
+    }).unwrap()
 }
 #[cfg(feature = "selftest")]
 pub fn test() {

@@ -81,7 +81,16 @@ Der Kernel prüft Unterschriften unter Programmen selbst, siehe `os/kernel/src/s
 - Es bekommt vom Kernel den Weg vom Zertifikat bis zum Stammzertifikat und fragt nur bei bekannten Stammzertifikaten nach. Sonst könnte ein Programm so an der Firewall vorbei etwas verschicken.
 - `os/kernel/src/revocation.rs` merkt sich die Antworten im Arbeitsspeicher. Es dürfen nur wenige zugleich fragen.
 - Unklares heißt immer „unbekannt“, nie „gut“.
+- Drei Listen sagen, wem NyuOS glaubt: überall, nur bei Programmen und nur bei Zeitstempeln. Wer auf der dritten steht, kann kein Programm bestätigen.
 - Programme fragen mit `NyuCheckRevoked`. Bequemer geht es mit `revoked` in `os/windows/secure`.
+
+## Pakete
+
+Pakete (MSIX) installiert nur der Kernel, siehe `os/kernel/src/packages.rs`. Ein Programm kann mit `NyuChangePackage` darum bitten.
+
+- `pakete.exe` liest das Archiv, nicht der Kernel. Es darf nicht ins Netz und führt nichts aus dem Paket aus.
+- Der Kernel zeigt eine Karte mit Hersteller und Rechten. Nach dem Ja installiert er nur ein Paket mit genau dieser Unterschrift. Wer die Datei inzwischen tauscht, erreicht nichts.
+- In `C:\Programme\WindowsApps` schreibt nur das System, auch kein Administrator.
 
 ## Schutz in der CPU
 

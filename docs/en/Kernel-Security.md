@@ -81,7 +81,16 @@ The kernel checks signatures on programs itself, see `os/kernel/src/signature.rs
 - It gets the path from the certificate to the root certificate from the kernel and only asks for known root certificates. Otherwise a program could use it to send something past the firewall.
 - `os/kernel/src/revocation.rs` keeps the answers in RAM. Only a few may ask at the same time.
 - Anything unclear is always "unknown", never "good".
+- Three lists say whom NyuOS believes: everywhere, only for programs and only for timestamps. An issuer on the third list cannot confirm a program.
 - Programs ask with `NyuCheckRevoked`. It is more convenient with `revoked` in `os/windows/secure`.
+
+## Packages
+
+Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A program can ask for it with `NyuChangePackage`.
+
+- `pakete.exe` reads the archive, not the kernel. It has no network access and runs nothing from the package.
+- The kernel shows a card with the maker and the rights. After a yes it only installs a package with exactly this signature. Swapping the file in the meantime achieves nothing.
+- Only the system writes to `C:\Programme\WindowsApps`, not even an administrator can.
 
 ## CPU protections
 

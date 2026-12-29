@@ -320,6 +320,11 @@ def associations(files):
             value(f".{ending}", f"Nyu.{name}")
             # Für alles andere schlagen die Einstellungen es nicht vor.
             found[f"{classes}/{program}/SupportedTypes/=.{ending}"] = struct.pack("<I", 1) + "\0".encode("utf-16-le")
+    # Pakete installiert der Kernel, nachdem er gefragt hat.
+    for ending in ("msix", "appx", "msixbundle", "appxbundle"):
+        found[f"{classes}/.{ending}/="] = struct.pack("<I", 1) + "Nyu.Paket\0".encode("utf-16-le")
+    found[f"{classes}/Nyu.Paket/shell/open/command/="] = (
+        struct.pack("<I", 1) + '"C:\\Windows\\System32\\oeffnen.exe" /paket "%1"\0'.encode("utf-16-le"))
     if "Programme/Dateien.exe" in files:
         found[f"{classes}/Folder/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Dateien.exe" "%1"\0'.encode("utf-16-le"))

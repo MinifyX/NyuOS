@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `pakete.exe` installiert und entfernt Pakete (MSIX) für den Kernel, siehe dort `packages`. Archive und Zertifikate liest so nie der Kernel selbst.
+//! `pakete.exe` sieht sich Pakete an, installiert und entfernt Pakete (MSIX) für den Kernel, siehe dort `packages`. Archive und Zertifikate liest so nie der Kernel selbst.
 //!
 //! Nur der Kernel startet es, und zwar im Namen des Systems: Niemand sonst darf in den Ordner der Pakete schreiben. Ins Netz darf es nicht. Aus
-//! einem Paket führt es nichts aus. Der Auftrag kommt über die Eingabe, heraus kommt `+` mit dem vollen Namen oder `-` mit dem Grund.
+//! einem Paket führt es nichts aus. Der Auftrag kommt über die Eingabe, heraus kommt `+` mit dem Ergebnis oder `-` mit dem Grund.
 #![no_std]
 #![no_main]
 extern crate alloc;
 
-use alloc::{string::{String, ToString}, vec, vec::Vec};
+use alloc::{format, string::{String, ToString}, vec, vec::Vec};
 use client::{kernel32::*, last_error, Found, NO_HANDLE};
 use ordner::{names, zip::Source, Path};
 use paket::{install::{self, Refusal, Store, System}, Version};
@@ -138,18 +138,55 @@ fn version() -> Version {
     unsafe { client::ntdll::RtlGetVersion(info.as_mut_ptr()) };
     Version([info[1] as u16, info[2] as u16, info[3] as u16, 0])
 }
-fn put(path: &str) -> Result<String, Refusal> {
+fn with_file<T>(path: &str, work: impl FnOnce(&mut Archive, System) -> Result<T, Refusal>) -> Result<T, Refusal> {
     let file = Handle::open(&secure::wide(path), GENERIC_READ, 1, 3)?;
     let size = file.size()?;
-    let roots = zert::Roots::new(secure::general_roots()).with_programs(&secure::program_roots());
+    let roots = zert::Roots::new(secure::general_roots()).with_programs(&secure::program_roots()).with_stamps(secure::stamp_roots());
     let mut is_revoked = |signer: &zert::Examined| signer.is_revoked(zert::revoked::worst(&secure::revoked(&signer.path, false)));
-    install::install(&mut Folder, &mut Archive(file, size), System { roots: &roots, now: secure::now(), version: version(), is_revoked: &mut is_revoked })
+    work(&mut Archive(file, size), System { roots: &roots, now: secure::now(), version: version(), is_revoked: &mut is_revoked })
 }
-fn work(order: &str) -> Result<String, Refusal> {
+/// Leer heißt, dass jedes recht ist. Alles andere muss passen, auch Unsinn.
+fn seal(text: &str) -> Option<[u8; 32]> {
+    let mut all = [0; 32];
+    for (byte, two) in all.iter_mut().zip(text.as_bytes().chunks(2)) {
+        *byte = core::str::from_utf8(two).ok().and_then(|two| u8::from_str_radix(two, 16).ok()).unwrap_or(0);
+    }
+    (!text.is_empty()).then_some(all)
+}
+/// Kantenlänge und Punkte des ersten Bilds, das sich lesen lässt und quadratisch ist
+fn picture(all: &[Vec<u8>]) -> (i32, Vec<u32>) {
+    /// Die Karte zeigt 48 Punkte, bei dreifacher Größe so viele.
+    const MOST: i32 = 144;
+    let found = all.iter().filter_map(|bytes| grafik::png::read_up_to(bytes, 2048)).find(|one| one.width == one.height && one.width > 0);
+    match found {
+        Some(one) if one.width > MOST => (MOST, grafik::icon::scaled(one.width, one.height, &one.pixels, MOST)),
+        Some(one) => (one.width, one.pixels),
+        None => (0, Vec::new()),
+    }
+}
+/// Alles für die Karte: neun Zeilen, dann eine 0 und die Punkte des Bilds. Der Kernel liest es in `packages::Look`.
+fn look(path: &str) -> Result<Vec<u8>, Refusal> {
+    let found = with_file(path, |file, system| install::look_at(&mut Folder, file, system))?;
+    // Was aus dem Paket kommt, darf die Zeilen nicht verschieben und die Antwort nicht sprengen.
+    let line = |text: &str| text.chars().take(200).map(|c| if c.is_control() { ' ' } else { c }).collect::<String>();
+    let seal: String = found.seal.iter().map(|byte| format!("{byte:02x}")).collect();
+    let others: Vec<String> = found.others.iter().take(100).map(|name| line(name)).collect();
+    let (side, pixels) = picture(&found.pictures);
+    let text = [seal, line(&found.title), found.version.to_string(), found.size.to_string(), line(&found.company), line(&found.issuer), found.rights, others.join("\t"), side.to_string()].join("\n");
+    let mut answer = text.into_bytes();
+    answer.push(0);
+    answer.extend(pixels.iter().flat_map(|pixel| pixel.to_le_bytes()));
+    Ok(answer)
+}
+fn work(order: &str) -> Result<Vec<u8>, Refusal> {
     match order.split_once('\n') {
-        Some(("installieren", path)) => put(path),
+        Some(("ansehen", path)) => look(path),
+        Some(("installieren", rest)) => {
+            let (wanted, path) = rest.split_once('\n').unwrap_or_default();
+            with_file(path, |file, system| install::install(&mut Folder, file, seal(wanted), system)).map(String::into_bytes)
+        }
         Some(("entfernen", full)) => install::remove(&mut Folder, full).map(|()| full.into()),
-        _ => install::clean(&mut Folder).map(|()| String::new()).map_err(Refusal::Disk),
+        _ => install::clean(&mut Folder).map(|()| Vec::new()).map_err(Refusal::Disk),
     }
 }
 /// Alles, was der Kernel schickt
@@ -164,11 +201,11 @@ unsafe fn input() -> Option<String> {
 #[no_mangle]
 unsafe extern "C" fn start() -> ! {
     let Some(order) = input() else { ExitProcess(1) };
-    let (sign, text) = match work(&order) {
-        Ok(full) => ("+", full),
-        Err(refusal) => ("-", refusal.to_string()),
+    let (sign, answer) = match work(&order) {
+        Ok(answer) => (b'+', answer),
+        Err(refusal) => (b'-', refusal.to_string().into_bytes()),
     };
-    let answer = String::from(sign) + &text;
+    let answer = [&[sign][..], &answer].concat();
     let mut count = 0;
     WriteFile(GetStdHandle(-11i32 as u32), answer.as_ptr(), answer.len() as u32, &mut count, 0);
     ExitProcess(0)
