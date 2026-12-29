@@ -60,16 +60,22 @@ impl Even {
     pub fn run(&mut self, pairs: &mut [Pair]) {
         for step in pairs.chunks_mut(STEP) {
             let height = self.height.follow(step, 60);
-            let goal = if height < Self::QUIET { self.gain.0 } else { (Self::GOAL * ONE / height).clamp(ONE / 8, 6 * ONE) };
+            let goal = (Self::GOAL * ONE / height.max(1)).clamp(ONE / 8, 6 * ONE);
+            // Klingt die Höhe nur noch aus, spricht gerade niemand.
+            let top = step.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0);
+            let still = height < Self::QUIET || goal > self.gain.0 && top * 4 < height;
+            let goal = if still { self.gain.0 } else { goal };
             apply(step, self.gain.go(goal, 8, 250));
         }
     }
 }
 
 /// Dämpft Zischen, wenn es deutlich lauter ist als das, was sonst gesprochen wird.
+///
+/// Dazu wird der Ton in tief und hoch geteilt, nach Linkwitz und Riley: Beide Teile laufen im Gleichtakt und ergeben zusammen wieder dieselbe Lautstärke.
 pub struct Soft {
-    /// Die letzten zwei Ein- und Ausgaben des Filters je Seite
-    past: [[i64; 4]; 2],
+    /// Je Seite erst zweimal tief, dann zweimal hoch, je die letzten zwei Ein- und Ausgaben
+    past: [[[i64; 4]; 4]; 2],
     high: Height,
     voice: Height,
     /// Mittlere Höhe der Stimme
@@ -77,26 +83,35 @@ pub struct Soft {
     gain: Gain,
 }
 impl Soft {
-    pub const NEW: Soft = Soft { past: [[0; 4]; 2], high: Height(0), voice: Height(0), usual: 0, gain: Gain(ONE) };
-    /// Hochpass bei 5500 Hz nach Butterworth, zweiter Ordnung, mal 2^24
-    const FILTER: [i64; 5] = [10_022_700, -20_045_400, 10_022_700, -17_205_800, 6_107_600];
-    fn high(&mut self, side: usize, value: i32) -> i32 {
-        let [b0, b1, b2, a1, a2] = Self::FILTER;
-        let [x1, x2, y1, y2] = self.past[side];
+    pub const NEW: Soft = Soft { past: [[[0; 4]; 4]; 2], high: Height(0), voice: Height(0), usual: 0, gain: Gain(ONE) };
+    /// Tiefpass und Hochpass bei 5500 Hz nach Butterworth, zweiter Ordnung, mal 2^24. Erst die Eingaben, dann für beide gleich die Ausgaben
+    const LOW: [i64; 3] = [1_419_778, 2_839_556, 1_419_778];
+    const HIGH: [i64; 3] = [10_022_656, -20_045_312, 10_022_656];
+    const BACK: [i64; 2] = [-17_205_755, 6_107_652];
+    /// Tiefer und hoher Teil eines Werts
+    fn split(&mut self, side: usize, value: i32) -> [i32; 2] {
         // Acht Stellen mehr, sonst bliebe bei leisem Ton ein Rest stehen.
-        let x = i64::from(value) << 8;
-        let y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) >> 24;
-        self.past[side] = [x, x1, y, y1];
-        (y >> 8) as i32
+        let start = i64::from(value) << 8;
+        let mut parts = [start; 2];
+        for (at, past) in self.past[side].iter_mut().enumerate() {
+            let (x, [b0, b1, b2], [a1, a2]) = (parts[at / 2], if at < 2 { Self::LOW } else { Self::HIGH }, Self::BACK);
+            let [x1, x2, y1, y2] = *past;
+            let y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2 + (1 << 23)) >> 24;
+            *past = [x, x1, y, y1];
+            parts[at / 2] = y;
+        }
+        parts.map(|part| ((part + 128) >> 8) as i32)
     }
     pub fn run(&mut self, pairs: &mut [Pair]) {
         for step in pairs.chunks_mut(STEP) {
             let mut highs = [[0; 2]; STEP];
-            for (high, pair) in highs.iter_mut().zip(step.iter()) {
-                *high = [self.high(0, pair[0]), self.high(1, pair[1])];
+            let voice = self.voice.follow(step, 60);
+            for (high, pair) in highs.iter_mut().zip(step.iter_mut()) {
+                let [left, right] = [self.split(0, pair[0]), self.split(1, pair[1])];
+                (*pair, *high) = ([left[0], right[0]], [left[1], right[1]]);
             }
             let highs = &highs[..step.len()];
-            let (high, voice) = (self.high.follow(highs, 15), self.voice.follow(step, 60));
+            let high = self.high.follow(highs, 15);
             // Das Zischen selbst soll nicht bestimmen, was üblich ist.
             if high * 3 < voice {
                 self.usual += (voice - self.usual) / 100;
@@ -105,8 +120,7 @@ impl Soft {
             let goal = if high > most { (most * ONE / high).max(ONE / 5) } else { ONE };
             let gain = self.gain.go(goal, 2, 25);
             for (at, (pair, high)) in step.iter_mut().zip(highs).enumerate() {
-                let away = ONE - between(gain, at);
-                *pair = [0, 1].map(|side| pair[side] - scaled(high[side], away));
+                *pair = [0, 1].map(|side| pair[side] + scaled(high[side], between(gain, at)));
             }
         }
     }
