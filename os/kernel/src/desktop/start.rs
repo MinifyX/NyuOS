@@ -939,13 +939,8 @@ impl Desktop {
     }
     /// Ändert etwas am Inhalt.
     pub fn change_start(&mut self, work: impl FnOnce(&mut Start)) {
-        let spot = self.start.is_spot();
         self.damage_menu();
         self.start.change(work);
-        if self.start.is_spot() != spot {
-            // Die Lupe in der Leiste leuchtet mit.
-            self.damage_taskbar();
-        }
         self.settle_menu();
         self.turn_sight();
         self.damage_menu();
@@ -1010,7 +1005,11 @@ impl Desktop {
     /// Der Text im Feld ist anders. Programme stehen gleich da, Dateien kommen nach.
     fn search(&mut self) {
         let query = self.start.query.with(|query| query.trim().to_lowercase());
-        self.start.broad = self.start.open && self.start.is_searching();
+        let broad = self.start.open && self.start.is_searching();
+        if core::mem::replace(&mut self.start.broad, broad) != broad {
+            // Die Lupe in der Leiste leuchtet mit.
+            self.damage_taskbar();
+        }
         self.start.sum = self.start.query.with(sums::result);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
