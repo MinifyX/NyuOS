@@ -82,7 +82,8 @@ fn load(channel: u32, after: u32) -> Result<Vec<Entry>, u32> {
 fn channel_of(name: &str) -> u32 {
     [("system", SYSTEM), ("security", SECURITY)].iter().find(|one| name.eq_ignore_ascii_case(one.0)).map_or(PROGRAMS, |one| one.1)
 }
-fn computer() -> Vec<u16> {
+/// Der kurze Name dieses PCs, so heißt auch der Bereich seiner Konten
+pub fn computer() -> Vec<u16> {
     let (mut name, mut size) = ([0u16; 64], 64);
     if unsafe { GetComputerNameW(name.as_mut_ptr(), &mut size) } == 0 { encode("PC") } else { name[..size as usize].to_vec() }
 }

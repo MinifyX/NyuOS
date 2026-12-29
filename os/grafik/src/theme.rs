@@ -5,6 +5,8 @@ use crate::Color;
 
 /// Hintergrund von Programmen
 pub const CANVAS: Color = 0xf5f5f7;
+/// Rund um die Inhaltsfläche und unter der Seitenleiste
+pub const FRAME: Color = 0xe9ecf2;
 /// Titelleisten, Listen, Karten
 pub const SURFACE: Color = 0xffffff;
 /// Unter dem Mauszeiger

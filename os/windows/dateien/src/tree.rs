@@ -294,8 +294,7 @@ impl App {
     pub fn draw_side(&self, ui: &mut ui::Ui, area: Rect) {
         use grafik::theme::*;
         ui.clip(Some(area));
-        ui.fill(area, CANVAS);
-        ui.fill(Rect { left: area.right - 1, ..area }, HAIRLINE);
+        ui.fill(area, FRAME);
         // Steht ein Ordner zweimal da, gilt die Stelle beim Laufwerk.
         let here = self.side.iter().rposition(|one| one.place.same(&self.pane().place));
         let mut y = area.top + EDGE - self.tree.scroll;
@@ -318,9 +317,12 @@ impl App {
             }
             ui.item(place, action);
             let hot = ui.hot(action) || ui.hot(Action::Twist(i));
-            let back = if here == Some(i) || self.drops(action) { ELEVATED } else if hot { SURFACE } else { CANVAS };
-            if back != CANVAS || ui.focused(action) {
-                ui.round(&place, 7, back, if ui.focused(action) || self.drops(action) { CONTROL } else { back });
+            let back = if here == Some(i) || self.drops(action) { SURFACE } else if hot { CANVAS } else { FRAME };
+            if here == Some(i) {
+                ui.lift(&place, 9, SURFACE, gui::Height::Button);
+            }
+            if back != FRAME && here != Some(i) || ui.focused(action) || self.drops(action) {
+                ui.round(&place, 9, back, if ui.focused(action) || self.drops(action) { CONTROL } else { back });
             }
             if let Some(open) = one.open {
                 let ink = ui::washed(if ui.hot(Action::Twist(i)) { INK } else { MUTED });

@@ -53,7 +53,7 @@ Many parts are their own crates and know nothing about the kernel. They get cloc
 | Malware protection | `signaturen` |
 | Sound | `klang` |
 | Core of the apps | `ordner` (files), `mediathek` (photos) |
-| Formats for Windows programs | `xml`, `dom`, `typen` |
+| Formats for Windows programs | `xml`, `dom`, `typen`, `verbund` (compound files, such as old Office files and MSI packages) |
 
 `grafik` is used both by the kernel and by `gdi32`, the drawing library for programs. That is why frames and window contents look the same.
 

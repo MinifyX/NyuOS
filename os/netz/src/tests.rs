@@ -5,6 +5,7 @@ use std::{cell::Cell, vec::Vec};
 
 mod agent;
 mod history;
+mod identity;
 mod six;
 
 const OWN: u32 = 0xc000_0205; // 192.0.2.5
@@ -1366,4 +1367,26 @@ fn plain_time() {
     let mut woken = known;
     woken.corrected(now, 900 * DAY, false);
     assert!(woken.moved == 0 && !woken.allows(now, DAY, false) && woken.allows(now, 300 * SECOND, false));
+}
+
+/// Der Name des PCs folgt den Regeln von Windows, und jeder Vorschlag auch.
+#[test]
+fn computer_names() {
+    use crate::computer::*;
+    for good in ["a", "nyuos", "Wohnzimmer", "PC-1", "1a", "123456789012345678a".get(4..).unwrap(), &"x".repeat(63)] {
+        assert!(is_valid(good), "{good}");
+    }
+    for bad in ["", "-a", "a-", "-", "a b", "a.b", "a_b", "Büro", "123", "123456789012345a", "a\0", "a/b", &"x".repeat(64)] {
+        assert!(!is_valid(bad), "{bad}");
+    }
+    assert_eq!((short("nyuos"), short("Workstation-Buero")), ("NYUOS".into(), "WORKSTATION-BUE".into()));
+    for name in SUGGESTIONS.into_iter().chain([USUAL]) {
+        assert!(is_valid(name), "{name}");
+    }
+    for number in [0, 1, 8999, 9000, u32::MAX] {
+        let name = numbered(number);
+        assert!(is_valid(&name) && name.len() == 10 && name.len() <= LONGEST_SHORT, "{name}");
+    }
+    assert_eq!(dated(2026, 12, 29), "NYUOS-291226");
+    assert!(dated(2027, 1, 5).len() <= LONGEST_SHORT && is_valid(&dated(2027, 1, 5)));
 }

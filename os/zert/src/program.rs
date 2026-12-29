@@ -93,6 +93,28 @@ pub fn organization(name: &[u8]) -> Option<String> {
     }
     found
 }
+impl Certificate<'_> {
+    /// Wie sich der Inhaber nennt, nur zum Anzeigen: sein allgemeiner Name, sonst die Firma
+    pub fn label(&self) -> Option<String> {
+        let (mut parts, mut found) = (Der(self.subject()), None);
+        // Je nach Zertifikat steht der Name noch in einer Hülle.
+        if let Some(inner) = Der(self.subject()).inside(SEQUENCE).filter(|inner| !inner.is_empty()) {
+            parts = inner;
+        }
+        while !parts.is_empty() {
+            let mut one = parts.inside(SET)?.inside(SEQUENCE)?;
+            let kind = one.take(OID)?;
+            let (tag, text, _) = one.any()?;
+            if let (12 | 19, true, Ok(text)) = (tag, kind == ORGANIZATION || kind == [0x55, 4, 3], core::str::from_utf8(text)) {
+                found = Some(String::from(text));
+                if kind == [0x55, 4, 3] {
+                    break;
+                }
+            }
+        }
+        found
+    }
+}
 /// Die Firma, die dieses Programm unterschrieben hat, so wie der Aussteller des Zertifikats sie bestätigt.
 /// `now`: Sekunden seit 1970. `revoked` weiß, ob auf einem Weg etwas zurückgezogen ist.
 pub fn signer(file: &[u8], roots: &Roots, now: u64, revoked: &mut dyn FnMut(&[Vec<u8>]) -> State) -> Result<String, Fault> {

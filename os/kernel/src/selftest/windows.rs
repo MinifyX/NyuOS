@@ -290,6 +290,7 @@ fn letters() {
 fn rights() {
     use crate::desktop::rights::test_key;
     crate::signature::test();
+    crate::watch::test();
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
     let ask = |mode: &str, keys: &[(u8, Option<char>)]| {
         let process = Process::start("pruefung", &file, &format!("rechte {mode}"), Token::user()).ok().unwrap();
@@ -313,6 +314,19 @@ fn rights() {
     // Nach dem dritten Nein kommt keine Frage mehr.
     ask("nein", &[]);
     crate::rights::forget_refusals();
+}
+
+/// Der PC bekommt einen anderen Namen: nur von einem Administrator, dann aber sofort und überall. Danach heißt er wieder wie vorher.
+fn renamed() {
+    let file = open(r"C:\Programme\pruefung.exe").unwrap();
+    for (mode, token) in [("name-fremd", Token::user()), ("name", Token::admin()), ("name-fremd", Token::user())] {
+        let process = Process::start("pruefung", &file, mode, token).ok().unwrap();
+        assert!(process.finished.wait(soon(15_000)) && process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+        assert!(crate::computer::name() == netz::computer::USUAL);
+    }
+    let events = ereignisse::read_all(&crate::events::list(&Token::admin(), ereignisse::SYSTEM, 0).unwrap());
+    let told = |old: &str, new: &str| events.iter().any(|entry| entry.id == ereignisse::kind::RENAMED && entry.texts == [old, new]);
+    assert!(told("nyuos", "Workstation-Buero") && told("Workstation-Buero", "nyuos"));
 }
 
 /// Getippt, während das Programm noch das Feld wechselt
@@ -831,6 +845,7 @@ pub fn run_own() {
     for mode in ["speicher", "texte", "ausnahmen", "threads", "dateien", "meldungen", "schirme", "modi", "system", "strgc", "crt", "winsock", "leitungen", "prozesse", "symbole", "firmware", "kopieren", "papierkorb", "laufwerke"] {
         run("pruefung", mode, 0);
     }
+    renamed();
     traces();
     pipe_rights();
     moved_places();

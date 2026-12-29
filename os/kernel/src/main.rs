@@ -13,6 +13,7 @@ mod apic;
 mod atoms;
 mod clipboard;
 mod clock;
+mod computer;
 mod console;
 mod cores;
 mod cpu;
@@ -25,6 +26,7 @@ mod font;
 mod helper;
 mod history;
 mod input;
+mod identity;
 mod inspect;
 mod intel;
 mod interrupts;
@@ -68,6 +70,7 @@ mod timer;
 mod trace;
 mod usb;
 mod virtio;
+mod watch;
 
 extern crate alloc;
 
@@ -183,6 +186,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
         println!("Laufwerk C: liegt im Arbeitsspeicher. Nach dem Ausschalten sind Änderungen weg.");
     }
     accounts::init();
+    computer::init();
     agents::init();
     clock::init(info.disk_size == 0);
     shield::init();
@@ -191,6 +195,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     layouts::init();
     desktop::shortcuts::init();
     network::init();
+    watch::init();
     sound::init();
     pipe::init();
     timer::init();

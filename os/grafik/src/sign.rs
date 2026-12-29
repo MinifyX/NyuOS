@@ -4,6 +4,7 @@ use crate::{logo::{angle, around, length, TURN}, mix, pointer::rainbow, Canvas, 
 use alloc::vec::Vec;
 
 type Place = (i32, i32);
+#[derive(PartialEq)]
 pub enum Stroke {
     Line(&'static [Place]),
     /// Anfang, zwei Griffe, Ende
@@ -67,7 +68,11 @@ pub const KEYBOARD: &[Stroke] = &[Stroke::Line(&[(48, 60), (152, 60)]), Stroke::
     Stroke::Line(&[(152, 140), (48, 140)]), Stroke::Arc((48, 120), 20, 180, 90), Stroke::Line(&[(28, 120), (28, 80)]), Stroke::Arc((48, 80), 20, 270, 90),
     Stroke::Dot((62, 100), 11), Stroke::Dot((100, 100), 11), Stroke::Dot((138, 100), 11)];
 
-/// Zwei Regler: Einstellungen
+/// Zahnrad: Einstellungen
+pub const GEAR: &[Stroke] = &[Stroke::Line(&[(86, 48), (88, 26), (112, 26), (114, 48), (127, 53), (144, 39), (161, 56), (147, 73), (152, 86), (174, 88), (174, 112), (152, 114),
+    (147, 127), (161, 144), (144, 161), (127, 147), (114, 152), (112, 174), (88, 174), (86, 152), (73, 147), (56, 161), (39, 144), (53, 127),
+    (48, 114), (26, 112), (26, 88), (48, 86), (53, 73), (39, 56), (56, 39), (73, 53), (86, 48)]), Stroke::Arc((100, 100), 24, 0, 360)];
+/// Zwei Regler: Einstellungen, wo daneben schon ein Zahnrad steht
 pub const SLIDERS: &[Stroke] = &[Stroke::Line(&[(35, 60), (105, 60)]), Stroke::Arc((125, 60), 20, 0, 360), Stroke::Line(&[(145, 60), (165, 60)]),
     Stroke::Line(&[(35, 140), (55, 140)]), Stroke::Arc((75, 140), 20, 0, 360), Stroke::Line(&[(95, 140), (165, 140)])];
 pub const BOLT: &[Stroke] = &[Stroke::Line(&[(110, 28), (48, 112), (92, 112), (90, 172), (152, 88), (108, 88), (110, 28)])];

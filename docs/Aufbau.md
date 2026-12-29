@@ -53,7 +53,7 @@ Viele Teile sind eigene Crates und wissen nichts vom Kernel. Uhr, Zufall und Ger
 | Virenschutz | `signaturen` |
 | Ton | `klang` |
 | Kern der Apps | `ordner` (Dateien), `mediathek` (Fotos) |
-| Formate für Windows-Programme | `xml`, `dom`, `typen` |
+| Formate für Windows-Programme | `xml`, `dom`, `typen`, `verbund` (Verbunddateien, etwa alte Office-Dateien und MSI-Pakete) |
 
 `grafik` benutzen sowohl der Kernel als auch die `gdi32`, also die Zeichenbibliothek für Programme. Deshalb sehen Rahmen und Fensterinhalt gleich aus.
 

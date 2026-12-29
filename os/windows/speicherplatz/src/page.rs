@@ -484,8 +484,7 @@ fn foot(ui: &mut Ui, tree: &Tree) {
     } else {
         // Der Knopf bleibt an seiner Stelle und ist nur blass.
         let area = Rect::sized(client.right - EDGE - ui.button_width("Löschen …"), top, ui.button_width("Löschen …"), 32);
-        ui.round(&area, CONTROL_RADIUS, SURFACE, BORDER);
-        ui.write(Font::Normal, area, FAINT, "Löschen …", CENTER);
+        ui.resting(&area, "Löschen …");
         ui.buttons(area.left - 8, top, &[("Im Dateimanager zeigen", Action::Show, false)])
     };
     let mut area = if client.right < TIGHT { Rect::sized(EDGE, client.bottom - 80, client.right - 2 * EDGE, 24) } else { Rect::new(EDGE, top, left - 12, top + 32) };

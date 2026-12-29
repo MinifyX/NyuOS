@@ -2,10 +2,10 @@
 //! Lautstärke: das Zeichen in der Leiste, die Regler im Kontrollzentrum, die Tasten der Tastatur und die Anzeige, die dabei kurz erscheint.
 //!
 //! Gerechnet wird in `crate::sound`. Hier steht nur, was zuletzt gezeigt wurde. Ohne Tonkarte ist von alldem nichts zu sehen.
-use super::{channels::{self, Carry, CHANNEL}, control::{Part, View}, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, *};
-use crate::sound::{self, Board, Voice};
+use super::{channels::{self, Carry, CHANNEL}, control::{Part, View}, news::{card_inks, centered}, paint::TITLE_SIZE, *};
+use crate::sound::{self, Board, Heard, Voice};
 use alloc::format;
-use grafik::{pane::Inks, sign::{self, sign, Stroke}, Canvas, Color, NORMAL};
+use grafik::{pane::Inks, sign::{self, sign, Stroke}, slide::{self, Ink, Skin, Slide}, Canvas, Color, NORMAL};
 use nt::sound::SOUND_FULL;
 
 /// Anzeige bei den Tasten: Größe, Rand und wie lange sie nach der letzten Taste bleibt
@@ -15,17 +15,21 @@ const LASTS: u64 = 1500 * MILLISECOND;
 /// So viel ändern eine Taste, ein Schritt des Mausrads und eine Pfeiltaste, in Hundertsteln.
 const STEP: i32 = 2;
 const ARROW: i32 = 5;
-/// Durchmesser des Knopfs, Dicke des Strichs und Platz für die Zahl dahinter
-const KNOB: i32 = 20;
-const LINE: i32 = 6;
+/// So lange ruht der Regler nach Rad oder Taste, dann kommt der Hinweiston. Gehalten gibt es so nur einen.
+const SETTLE: u64 = 150 * MILLISECOND;
+/// Platz für die Zahl dahinter
 pub const NUMBER: i32 = 46;
 
 #[derive(Default)]
 pub struct Sound {
     /// `None` ohne Tonkarte
     pub(super) board: Option<Board>,
-    /// Dieser Regler hängt gerade an der Maus, und ob inzwischen etwas Neues kam.
-    slide: Option<usize>,
+    /// Dieser Regler hängt gerade an der Maus: Stelle, wie weit neben der Mitte der Knopf gefasst wurde und was vorher galt. Und ob inzwischen etwas Neues kam.
+    slide: Option<(usize, i32, i32)>,
+    /// Der zuletzt bewegte Regler und wie er gerade aussieht
+    touch: (usize, Slide),
+    /// Dann kommt der Hinweiston für `touch`.
+    due: Option<u64>,
     stale: bool,
     /// Bis dahin ist die Anzeige zu sehen, 0 = gar nicht
     shown: u64,
@@ -44,6 +48,10 @@ fn to_loud(percent: i32) -> u32 {
     let percent = percent.clamp(0, 100) as u32;
     (percent * percent * (SOUND_FULL / 16) + 312) / 625
 }
+/// So weit vom Anfang des Strichs steht die Mitte des Knopfs, in 1/256 Punkten.
+fn knob(width: i32, percent: i32) -> i32 {
+    slide::EDGE * 256 + (width - 2 * slide::EDGE) * 256 * percent / 100
+}
 fn to_percent(loud: u32) -> i32 {
     (0..=100).min_by_key(|&percent| to_loud(percent).abs_diff(loud)).unwrap_or(0)
 }
@@ -55,6 +63,10 @@ pub fn renew() {
     let Some(user) = with(|desktop| desktop.session) else { return };
     let board = sound::board(user);
     with(|desktop| if desktop.session == user { desktop.set_board(board) } else { CHANGED.store(true, Relaxed) });
+}
+
+fn loud_sign_place(area: &Rect) -> Rect {
+    Rect::sized(area.left + SHOWN_PAD, area.top + (area.height() - 28) / 2, 28, 28)
 }
 
 impl Desktop {
@@ -129,7 +141,13 @@ impl Desktop {
     /// Lauter oder leiser. Wer lauter macht, will auch etwas hören.
     pub fn step_loud(&mut self, at: usize, by: i32) {
         let (percent, mute) = self.loud(at);
+        self.take_slider(at);
         self.set_loud(at, (percent + by).clamp(0, 100), mute && by < 0);
+        let change = self.loud(at).0 - percent;
+        if change != 0 {
+            self.sound.touch.1.step(time::now(), change * 10);
+            self.sound.due = Some(time::now() + SETTLE);
+        }
     }
     pub fn arrow_loud(&mut self, at: usize, up: bool) {
         self.step_loud(at, if up { ARROW } else { -ARROW });
@@ -144,18 +162,29 @@ impl Desktop {
         self.sound.slide.is_some() || self.is_carrying()
     }
     pub fn press_loud(&mut self, at: usize) {
-        self.sound.slide = Some(at);
+        let Some(area) = self.control_place(Part::Loud(at)) else { return };
+        let was = self.loud(at).0;
+        // Wer den Knopf neben der Mitte trifft, verschiebt ihn dadurch nicht.
+        let beside = self.pointer.0 - area.left - knob(area.width(), was) / 256;
+        let hit = beside.abs() <= slide::HALF.0;
+        self.sound.slide = Some((at, if hit { beside } else { 0 }, was));
+        self.take_slider(at);
+        self.sound.due = None;
+        self.sound.touch.1.press(time::now(), !hit);
         self.drag_loud();
     }
     pub fn drag_loud(&mut self) {
-        let Some(at) = self.sound.slide else { return };
+        let Some((at, beside, _)) = self.sound.slide else { return };
         let Some(area) = self.control_place(Part::Loud(at)) else { return self.release_loud() };
-        let room = area.width() - KNOB;
-        let percent = ((self.pointer.0 - area.left - KNOB / 2) * 100 + room / 2).div_euclid(room);
+        let room = area.width() - 2 * slide::EDGE;
+        let percent = ((self.pointer.0 - beside - area.left - slide::EDGE) * 100 + room / 2).div_euclid(room);
         self.set_loud(at, percent.clamp(0, 100), false);
     }
     pub fn release_loud(&mut self) {
-        self.sound.slide = None;
+        if let Some((at, _, was)) = self.sound.slide.take() {
+            self.sound.touch.1.release(time::now(), (self.loud(at).0 - was) * 10);
+            self.sound.due = Some(time::now());
+        }
         if core::mem::take(&mut self.sound.stale) {
             changed();
         }
@@ -192,9 +221,67 @@ impl Desktop {
             self.damage(self.loud_area().grown(SHADOW));
         }
     }
-    /// Nimmt die Anzeige wieder weg. Liefert, wann es so weit ist.
+    /// Lässt Knopf und Welle laufen und nimmt die Anzeige wieder weg. Liefert, wann es weitergeht.
     pub fn animate_loud(&mut self) -> Option<u64> {
-        self.animate_loud_at(time::now())
+        let now = time::now();
+        [self.animate_slider_at(now), self.note_at(now), self.animate_loud_at(now)].into_iter().flatten().min()
+    }
+    /// Spielt den Hinweiston, sobald er dran ist.
+    fn note_at(&mut self, now: u64) -> Option<u64> {
+        let due = self.sound.due?;
+        if now < due {
+            return Some(due);
+        }
+        self.sound.due = None;
+        let at = self.sound.touch.0;
+        if self.loud(at).1 || self.loud(0).1 {
+            return None;
+        }
+        let whose = match at.checked_sub(1) {
+            None => Heard::All,
+            Some(_) if at >= CHANNEL => Heard::Channel(at - CHANNEL),
+            Some(voice) => Heard::Program(&self.voices().get(voice)?.path),
+        };
+        sound::play_note(self.session, whose);
+        None
+    }
+    fn animate_slider_at(&mut self, now: u64) -> Option<u64> {
+        let (calm, at) = (self.is_calm(), self.sound.touch.0);
+        let (percent, width) = (self.loud(at).0, self.slider_wide(at));
+        // Ist er nicht zu sehen, bewegt sich auch nichts mehr.
+        let Some(width) = width else {
+            self.sound.touch.1 = Slide::default();
+            return None;
+        };
+        if self.sound.touch.1.advance(now, knob(width, percent), width, calm) {
+            self.damage_slider();
+        }
+        self.sound.touch.1.is_moving().then_some(now)
+    }
+    /// So lang ist der Strich, wo dieser Regler gerade zu sehen ist.
+    fn slider_wide(&self, at: usize) -> Option<i32> {
+        let shown = (at == 0 && self.sound.shown != 0).then(|| self.loud_slider(&self.loud_room()).width());
+        self.control_place(Part::Loud(at)).map(|area| area.width()).or(shown)
+    }
+    /// Ab jetzt bewegt sich dieser Regler, von dort, wo er gerade steht. Der vorige kommt dabei zur Ruhe.
+    fn take_slider(&mut self, at: usize) {
+        if self.sound.touch.0 == at && self.sound.touch.1.is_moving() {
+            return;
+        }
+        self.damage_slider();
+        let (percent, width) = (self.loud(at).0, self.slider_wide(at).unwrap_or(0));
+        self.sound.touch = (at, Slide::at(knob(width, percent)));
+        self.damage_slider();
+    }
+    /// Zeichnet den zuletzt bewegten Regler neu, wo er gerade steht.
+    fn damage_slider(&mut self) {
+        let at = self.sound.touch.0;
+        if let Some(area) = self.control_place(Part::Loud(at)) {
+            self.damage(slide::room(&area));
+        }
+        if at == 0 {
+            self.damage(self.loud_area());
+        }
     }
     fn animate_loud_at(&mut self, now: u64) -> Option<u64> {
         if self.sound.shown == 0 {
@@ -248,14 +335,12 @@ impl Desktop {
     /// Ein Regler. `area` ist auch die Fläche, in der er sich anfassen lässt, dahinter steht die Zahl.
     pub fn slider_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, at: usize, inks: &Inks) {
         let ((percent, mute), middle) = (self.loud(at), (area.top + area.bottom) / 2);
-        let line = Rect::sized(area.left, middle - LINE / 2, area.width(), LINE);
-        plate(canvas, &line, LINE / 2, inks.edge);
-        let knob = area.left + (area.width() - KNOB) * percent / 100;
-        let done = Rect { right: knob + KNOB / 2, ..line };
-        if mute { plate(canvas, &done, LINE / 2, (inks.second, 160)) } else if let Some(channel) = self.channel_of(at) {
-            plate(canvas, &done, LINE / 2, (channels::color(channel), 255));
-        } else { self.rainbow_into(canvas, self.scale.rect(&done), 255, false) }
-        field(canvas, &Rect::sized(knob, middle - KNOB / 2, KNOB, KNOB), KNOB / 2, 1, (0xb9b9c0, 255), (0xff_ffff, 255));
+        let ink = if mute { Ink::One(inks.second) } else { self.channel_of(at).map_or(Ink::Bright(self.tint), |channel| Ink::One(channels::color(channel))) };
+        let skin = Skin { ink, empty: inks.edge, body: 0xff_ffff };
+        // In der Anzeige bei den Tasten ist der Strich anders lang als im Kontrollzentrum, dort steht er dann einfach richtig.
+        let moves = self.sound.touch.0 == at && self.sound.touch.1.is_moving() && self.slider_wide(at) == Some(area.width());
+        let still = Slide::at(knob(area.width(), percent));
+        slide::draw(canvas, area, if moves { &self.sound.touch.1 } else { &still }, &skin);
         // Im Kopf über den Kanälen ist kein Platz für die Zahl.
         if at == 0 && self.has_channels() && self.control_place(Part::Loud(0)) == Some(*area) && self.control().is_some_and(|control| control.is(View::Sound)) {
             return;
@@ -281,6 +366,10 @@ impl Desktop {
             sign(canvas, sign::SOUND_OFF, place.left + 4, place.top + 4, 18, ON_ACCENT);
         }
     }
+    fn loud_slider(&self, area: &Rect) -> Rect {
+        let sign = loud_sign_place(area);
+        Rect { left: sign.right + 8, right: area.right - SHOWN_PAD - 4 - NUMBER, ..sign }
+    }
     pub fn loud_into(&self, canvas: &mut Canvas, cache: &mut TextCache) {
         let area = self.loud_area();
         if area.is_empty() || area.grown(SHADOW).meet(&canvas.visible()).is_empty() {
@@ -289,9 +378,9 @@ impl Desktop {
         let round = area.height() / 2;
         self.shade(canvas, &area, &area, round);
         let inks = card_inks(self.face_part(canvas, &area, &area, round));
-        let sign = Rect::sized(area.left + SHOWN_PAD, area.top + (area.height() - 28) / 2, 28, 28);
+        let sign = loud_sign_place(&area);
         self.mute_into(canvas, cache, &sign, 0, &inks);
-        self.slider_into(canvas, cache, &Rect { left: sign.right + 8, right: area.right - SHOWN_PAD - 4 - NUMBER, ..sign }, 0, &inks);
+        self.slider_into(canvas, cache, &self.loud_slider(&area), 0, &inks);
     }
     /// Steht im Mixer, solange nichts spielt.
     pub fn no_voices_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, inks: &Inks) {
@@ -354,6 +443,28 @@ pub fn test() {
             d.to(half, y);
             d.buttons(0);
             assert!(d.loud(0) == (50, false) && !d.is_sliding() && d.control().is_some(), "{name}");
+            // Danach laufen Knopf und Welle zu Ende und lassen nichts zurück.
+            let now = time::now();
+            assert!(d.sound.due.is_some_and(|due| due <= now) && d.is_calm() == d.animate_slider_at(now).is_none(), "{name}");
+            for later in [60, 200, 500, 1000, 2000, 4000, 8000] {
+                d.animate_slider_at(now + later * MILLISECOND);
+                d.paint();
+                assert_eq!(d.stale(&d.all()), None, "{name}: Welle nach {later} ms");
+            }
+            assert!(!d.sound.touch.1.is_moving() && d.animate_slider_at(now + 8000 * MILLISECOND).is_none(), "{name}");
+            // Wer den Knopf neben der Mitte anfasst, verschiebt ihn nicht.
+            d.to(half + 6, y);
+            d.buttons(1);
+            d.to(half + 6, y + 200);
+            assert!(d.loud(0) == (50, false), "{name}: {:?}", d.loud(0));
+            d.to(half, y);
+            d.buttons(0);
+            // Mit Tasten kommt der Ton erst, wenn Ruhe ist, und nur einmal.
+            let (loud, now) = (d.loud(0).0, time::now());
+            d.step_loud(0, STEP);
+            d.step_loud(0, -STEP);
+            assert!(d.loud(0).0 == loud && d.note_at(now).is_some_and(|due| due >= now + SETTLE) && d.note_at(now + 2 * SETTLE + MILLISECOND * 100).is_none() && d.sound.due.is_none(), "{name}");
+            d.set_loud(0, 50, false);
             d.paint();
             assert_eq!(d.stale(&d.all()), None, "{name}: geschoben");
             // Der Mixer: sortiert, jedes mit eigenem Regler, und ein Klick auf das Symbol schaltet nur dieses stumm.
@@ -404,6 +515,7 @@ pub fn test() {
             assert!((d.clock_on(0), d.net_on(0)) == (clock, net) && d.sound_on(0).is_empty(), "{name}: Platz bleibt frei");
         }
         channels::test(d);
+        d.sound.due = None;
         d.pretend_sound(old);
         d.set_bar(look);
         d.to(pointer.0, pointer.1);

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Ton“: Kanäle des Mixers und was NyuOS an Gesprächen und Spielen ändert. Merken tut es sich der Kernel, wie auch die Regler.
-use crate::{energy, taskbar::line, *};
+use crate::{taskbar::line, *};
 use client::ntdll::{NyuControlSound, NyuQuerySound};
-use grafik::{sign, Color};
 use nt::{sound::*, Status};
 
 /// Überschrift über einer Karte
@@ -60,8 +59,4 @@ pub unsafe fn paint(app: &App, dc: u64, client: &Rect, section: u64) {
             app.switch(dc, &area, action, help & ROWS[at].2 != 0);
         }
     }
-}
-/// Zeichen der Seite in der Liste
-pub unsafe fn speaker(dc: u64, x: i32, y: i32, back: Color) {
-    energy::badge(dc, x, y, back, |canvas, _| sign::drawn(canvas, sign::SOUND_LOUD, -4, -4, 24, 0xffffff, 14));
 }

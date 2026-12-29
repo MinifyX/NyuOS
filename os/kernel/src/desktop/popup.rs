@@ -527,7 +527,9 @@ impl Desktop {
             _ if dragged => {}
             (Some(spot), button) if self.under == Hit::Popup(Some(spot)) => match (spot, button) {
                 (Spot::News(news::Part::Card(id) | news::Part::Close(id)), 2) => self.open_mute(id, false),
-                (Spot::News(_) | Spot::Run(_), 2 | 4) => {}
+                // Ein Rechtsklick schaltet im Kontrollzentrum nichts um.
+                (Spot::Control(part), 2) => self.control_menu(part),
+                (Spot::News(_) | Spot::Run(_) | Spot::Control(_), 2 | 4) => {}
                 _ => self.use_popup(spot),
             },
             _ => {}
@@ -539,6 +541,11 @@ impl Desktop {
         true
     }
 
+    fn control_menu(&mut self, part: control::Part) {
+        if let Some((text, address)) = self.control_help(part) {
+            self.open_menu(vec![Item::new(text, Do::Open(address.into()))], self.pointer, None, false);
+        }
+    }
     /// Menü an einer Stelle: nach unten rechts, und wo dafür kein Platz ist, zur anderen Seite. Über der Leiste steht es darüber.
     fn open_menu(&mut self, items: Vec<Item>, (x, y): (i32, i32), middle: Option<i32>, over: bool) {
         let (width, height) = size(&items);
@@ -844,7 +851,7 @@ impl Desktop {
         self.look();
     }
 
-    fn use_popup(&mut self, spot: Spot) {
+    pub(super) fn use_popup(&mut self, spot: Spot) {
         let Some(popup) = &mut self.popup else { return };
         match spot {
             Spot::Turn(on) => return self.turn_calendar(|page| page.turned(on)),

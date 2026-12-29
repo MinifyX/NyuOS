@@ -141,7 +141,7 @@ pub fn for_removal(caller: &Process, card: Card) -> Result<(), Status> {
 pub fn choose_pin(caller: &Process, person: Person) -> Result<(), Status> {
     let (id, whom) = (person.id, format!("Für {}, nur auf diesem PC", person.name));
     let question = if person.pin.is_some() { "PIN ändern?" } else { "PIN einrichten?" };
-    let first = Card { question: question.into(), about: "Bestätige erst, dass du es bist. Danach tippst du die neue PIN.".into(), buttons: Some(["Abbrechen", "Weiter"]), ..settings_card() };
+    let first = Card { question: question.into(), about: if person.pin.is_some() { "Gib zuerst deine jetzige PIN ein. Die neue kommt im nächsten Schritt." } else { "Gib zuerst dein Kennwort ein. Die PIN kommt im nächsten Schritt." }.into(), buttons: Some(["Abbrechen", "Weiter"]), ..settings_card() };
     let next = |bad: bool, question: &'static str, about: &'static str, hint: &'static str| {
         card::go_on(Card { name: "Neue PIN".into(), kind: whom.clone().into(), sign: sign::PIN, question: question.into(), about: about.into(), hint, buttons: Some(["Abbrechen", "Weiter"]),
             entry: true, bad, wished: true, ..Card::default() })

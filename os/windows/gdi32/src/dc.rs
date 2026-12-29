@@ -1032,6 +1032,22 @@ fn blend(gdi: &mut Gdi, dc: u64, area: &Rect, (from_width, from_height): (i32, i
     pixel: impl Fn(i32, i32) -> u32) {
     let Some((area, scale)) = gdi.dc(dc).map(|dc| (dc.rect(area), dc.scale)).filter(|found| !found.0.is_empty()) else { return };
     let (width, height) = (area.width(), area.height());
+    // Punkt auf Punkt ist der häufigste Fall, und die Rechnung darunter kostet das Zwanzigfache. Heraus kommt dasselbe.
+    if (width, height) == (from_width, from_height) {
+        return gdi.paint(dc, &area, |canvas, _| canvas.rows(&area, |y, first, row| for (x, target) in (first..).zip(row) {
+            let value = pixel(x - area.left, y - area.top);
+            let own = value >> 24;
+            if own & opacity == 255 {
+                *target = value & 0xff_ffff;
+                continue;
+            }
+            let (weight, rest) = (if ready { 255 } else { own }, 255 - own * opacity / 255);
+            *target = [16, 8, 0].iter().fold(0, |all, &shift| {
+                let part = (value >> shift & 255) * weight / 255 * opacity / 255 + (*target >> shift & 255) * rest / 255;
+                all | part.min(255) << shift
+            });
+        }));
+    }
     // Vergrößert nur, weil der Bildschirm feiner ist: dann ohne Treppen.
     let smooth = scale != Scale::ONE && width > from_width && height > from_height;
     let place = |at: i32, from: i32, to: i32| ((2 * i64::from(at) + 1) * i64::from(from) * 128 / i64::from(to) - 128) as i32;

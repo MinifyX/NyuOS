@@ -28,6 +28,7 @@ pub fn washed(color: Color, tint: Option<Color>) -> Color {
     let amount = match color {
         SURFACE => 9,
         CANVAS => 22,
+        FRAME => 34,
         ELEVATED => 40,
         HAIRLINE => 44,
         BORDER => 72,

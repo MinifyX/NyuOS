@@ -4,7 +4,7 @@ use crate::{name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD
 use alloc::{format, string::String, vec::Vec};
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 84] = [
+pub const TOPICS: [(&str, &str, usize); 87] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -57,6 +57,9 @@ pub const TOPICS: [(&str, &str, usize); 84] = [
     ("Administratorrechte", "uac abfrage ja eintippen unbekannter hersteller benutzerkontensteuerung sicherheit", SAFETY),
     ("Bestätigen", "administratorrechte pin kennwort klick abfrage uac zustimmen erlauben", PROVE),
     ("Virenschutz", "virus viren defender antivirus schädling malware trojaner prüfen scannen sicherheit schutz", SHIELD),
+    ("Name dieses PCs", "umbenennen rechnername computername hostname gerätename heißen netz", ABOUT),
+    ("Unerkannt in fremden Netzen", "mac adresse zufällig wechselnd echt tracking privatsphäre anonym wlan hotel name", NETWORK),
+    ("Hört jemand mit?", "abhören mitlesen mitlauschen router spoofing arp nameserver dns stammzertifikat proxy sicherheit angriff", NETWORK),
     ("KI-Agenten", "agent claude code codex ki künstliche intelligenz abschotten sandbox erlauben ordner internet stoppen ai", AGENTS),
     ("Quarantäne", "virus fund weggesperrt wiederherstellen löschen bedrohung", KEPT),
     ("Geschützte Ordner", "ransomware erpressung verschlüsseln überwachter ordnerzugriff virus schutz", GUARDED),

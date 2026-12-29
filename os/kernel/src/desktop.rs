@@ -236,6 +236,12 @@ impl Window {
     fn client(&self) -> Rect {
         client_of(&self.frame, self.style)
     }
+    /// Farbe der Titelleiste. Liegt der Rahmen des Programms gleich darunter, gehört sie dazu.
+    fn bar(&self, tint: Option<grafik::Color>) -> grafik::Color {
+        let frame = grafik::washed(grafik::theme::FRAME, tint);
+        let first = (!self.image.bounds().is_empty()).then(|| self.image.read(0)[0] & 0xff_ffff);
+        if first == Some(frame) { frame } else { SURFACE }
+    }
     /// Mit runden Ecken?
     fn is_round(&self) -> bool {
         self.has(CAPTION | POPUP) && !self.has(MAXIMIZED)
@@ -724,12 +730,13 @@ fn run() {
             }
         }
         drop(held);
+        // Was danach kommt, wartet vielleicht auf andere, die den Schreibtisch gerade haben. Auch das ist keine Arbeit.
+        let end = time::now();
         tabs::serve_new();
         energy::finish();
         control::renew();
         // Gezählt ab dem Anfang, sonst käme die Zeit zum Zeichnen noch dazu. Dauert es länger, bleibt trotzdem ein Drittel
         // der Zeit für Programme.
-        let end = time::now();
         scheduler::sleep_until((start + FRAME).max(end + (end - start) / 2));
     }
 }
@@ -2024,6 +2031,7 @@ pub fn present(process: u32, caller: Option<&Caller>, id: u32, area: Rect,
         if lent && !caller.is_some_and(|caller| owner.shows(caller)) {
             return Err(Status::ACCESS_DENIED);
         }
+        let tint = desktop.tint;
         let window = desktop.window(id).ok_or(Status::INVALID_HANDLE)?;
         let shown = window.is_shown();
         if let Some(sheet) = &mut window.sheet {
@@ -2053,6 +2061,7 @@ pub fn present(process: u32, caller: Option<&Caller>, id: u32, area: Rect,
             LENT.store(first[0] & 0xff_ffff, Relaxed);
         }
         let x = part.left.wrapping_sub(area.left);
+        let bar = window.bar(tint);
         for y in part.top..part.bottom {
             use grafik::Pixels;
             let row = &mut window.image.row(y)[part.left as usize..part.right as usize];
@@ -2061,13 +2070,16 @@ pub fn present(process: u32, caller: Option<&Caller>, id: u32, area: Rect,
                 row.iter_mut().for_each(|pixel| *pixel &= 0xff_ffff);
             }
         }
-        let (client, scale) = (window.client(), window.scale);
+        let (client, scale, bar) = (window.client(), window.scale, bar != window.bar(tint));
         #[cfg(feature = "measure")]
         if window.has(POPUP) {
             timing::content();
         }
         if window.is_shown() {
             desktop.damage_part(scale, (client.left, client.top), &part, &client);
+            if bar {
+                desktop.damage_title(id);
+            }
         }
         Ok(())
     }).unwrap_or(Err(Status::INVALID_HANDLE))

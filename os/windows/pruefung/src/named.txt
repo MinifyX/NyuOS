@@ -1,0 +1,222 @@
+W -1: 0 Fehler 111 Länge+1
+A -1: 0 Fehler 111 Länge+1
+W +0: 0 Fehler 111 Länge+1
+A +0: 0 Fehler 111 Länge+1
+W +1: 1 Länge+0
+A +1: 1 Länge+0
+W +2: 1 Länge+0
+A +2: 1 Länge+0
+ExW 0 +0: 0 Fehler 234 Länge+1
+ExA 0 +0: 0 Fehler 234 Länge+1
+ExW 0 +1: 1 Länge+0
+ExA 0 +1: 1 Länge+0
+ExW 0 +2: 1 Länge+0
+ExA 0 +2: 1 Länge+0
+ExW 0 ohne Platz: 0 Fehler 234 Länge+1
+ExW 1 +0: 0 Fehler 234 Länge+1
+ExA 1 +0: 0 Fehler 234 Länge+1
+ExW 1 +1: 1 Länge+0
+ExA 1 +1: 1 Länge+0
+ExW 1 +2: 1 Länge+0
+ExA 1 +2: 1 Länge+0
+ExW 1 ohne Platz: 0 Fehler 234 Länge+1
+ExW 2 +0: 0 Fehler 234 Länge+1
+ExA 2 +0: 0 Fehler 234 Länge+1
+ExW 2 +1: 1 Länge+0
+ExA 2 +1: 1 Länge+0
+ExW 2 +2: 1 Länge+0
+ExA 2 +2: 1 Länge+0
+ExW 2 ohne Platz: 0 Fehler 234 Länge+1
+ExW 3 +0: 0 Fehler 234 Länge+2
+ExA 3 +0: 0 Fehler 234 Länge+1
+ExW 3 +1: 0 Fehler 234 Länge+2
+ExA 3 +1: 1 Länge+0
+ExW 3 +2: 1 Länge+0
+ExA 3 +2: 1 Länge+0
+ExW 3 ohne Platz: 0 Fehler 234 Länge+2
+ExW 4 +0: 0 Fehler 234 Länge+1
+ExA 4 +0: 0 Fehler 234 Länge+1
+ExW 4 +1: 1 Länge+0
+ExA 4 +1: 1 Länge+0
+ExW 4 +2: 1 Länge+0
+ExA 4 +2: 1 Länge+0
+ExW 4 ohne Platz: 0 Fehler 234 Länge+1
+ExW 5 +0: 0 Fehler 234 Länge+1
+ExA 5 +0: 0 Fehler 234 Länge+1
+ExW 5 +1: 1 Länge+0
+ExA 5 +1: 1 Länge+0
+ExW 5 +2: 1 Länge+0
+ExA 5 +2: 1 Länge+0
+ExW 5 ohne Platz: 0 Fehler 234 Länge+1
+ExW 6 +0: 0 Fehler 234 Länge+1
+ExA 6 +0: 0 Fehler 234 Länge+1
+ExW 6 +1: 1 Länge+0
+ExA 6 +1: 1 Länge+0
+ExW 6 +2: 1 Länge+0
+ExA 6 +2: 1 Länge+0
+ExW 6 ohne Platz: 0 Fehler 234 Länge+1
+ExW 7 +0: 0 Fehler 234 Länge+2
+ExA 7 +0: 0 Fehler 234 Länge+1
+ExW 7 +1: 0 Fehler 234 Länge+2
+ExA 7 +1: 1 Länge+0
+ExW 7 +2: 1 Länge+0
+ExA 7 +2: 1 Länge+0
+ExW 7 ohne Platz: 0 Fehler 234 Länge+2
+ExW 8 +0: 0 Fehler 87 Länge+0
+ExA 8 +0: 0 Fehler 87 Länge+0
+ExW 8 +1: 0 Fehler 87 Länge+1
+ExA 8 +1: 0 Fehler 87 Länge+1
+ExW 8 +2: 0 Fehler 87 Länge+2
+ExA 8 +2: 0 Fehler 87 Länge+2
+ExW 8 ohne Platz: 0 Fehler 87 Länge-5
+ExW 9 +0: 0 Fehler 87 Länge+0
+ExA 9 +0: 0 Fehler 87 Länge+0
+ExW 9 +1: 0 Fehler 87 Länge+1
+ExA 9 +1: 0 Fehler 87 Länge+1
+ExW 9 +2: 0 Fehler 87 Länge+2
+ExA 9 +2: 0 Fehler 87 Länge+2
+ExW 9 ohne Platz: 0 Fehler 87 Länge-5
+gleich: true true true true
+kurz "wohnzimmer": 1 "WOHNZIMMER" 10
+kurz "Workstation-Buero": 1 "WORKSTATION-BUE" 15
+kurz "ein.punkt": 1 "EIN" 3
+kurz "a b": 1 "A B" 3
+kurz "": 0 Fehler 1210 "" 64
+kurz "123": 1 "123" 3
+kurz "-x-": 1 "-X-" 3
+kurz ohne Platz: 0 Fehler 234 10
+setzen 0 "": 0 Fehler 87
+setzen 4 "": 0 Fehler 87
+setzen 5 "": 0 Fehler 87
+setzen 6 "": 0 Fehler 5
+setzen 7 "": 0 Fehler 87
+setzen 8 "": 0 Fehler 87
+setzen A 5 "": 0 Fehler 87
+setzen W "": 0 Fehler 87
+setzen A "": 0 Fehler 87
+setzen 0 "a b": 0 Fehler 87
+setzen 4 "a b": 0 Fehler 5
+setzen 5 "a b": 0 Fehler 87
+setzen 6 "a b": 0 Fehler 87
+setzen 7 "a b": 0 Fehler 87
+setzen 8 "a b": 0 Fehler 87
+setzen A 5 "a b": 0 Fehler 87
+setzen W "a b": 0 Fehler 5
+setzen A "a b": 0 Fehler 5
+setzen 0 "a.b": 0 Fehler 87
+setzen 4 "a.b": 0 Fehler 5
+setzen 5 "a.b": 0 Fehler 87
+setzen 6 "a.b": 0 Fehler 5
+setzen 7 "a.b": 0 Fehler 87
+setzen 8 "a.b": 0 Fehler 87
+setzen A 5 "a.b": 0 Fehler 87
+setzen W "a.b": 0 Fehler 5
+setzen A "a.b": 0 Fehler 5
+setzen 0 "a/b": 0 Fehler 87
+setzen 4 "a/b": 0 Fehler 87
+setzen 5 "a/b": 0 Fehler 87
+setzen 6 "a/b": 0 Fehler 87
+setzen 7 "a/b": 0 Fehler 87
+setzen 8 "a/b": 0 Fehler 87
+setzen A 5 "a/b": 0 Fehler 87
+setzen W "a/b": 0 Fehler 87
+setzen A "a/b": 0 Fehler 87
+setzen 0 "a\\b": 0 Fehler 87
+setzen 4 "a\\b": 0 Fehler 87
+setzen 5 "a\\b": 0 Fehler 87
+setzen 6 "a\\b": 0 Fehler 87
+setzen 7 "a\\b": 0 Fehler 87
+setzen 8 "a\\b": 0 Fehler 87
+setzen A 5 "a\\b": 0 Fehler 87
+setzen W "a\\b": 0 Fehler 87
+setzen A "a\\b": 0 Fehler 87
+setzen 0 "a:b": 0 Fehler 87
+setzen 4 "a:b": 0 Fehler 87
+setzen 5 "a:b": 0 Fehler 87
+setzen 6 "a:b": 0 Fehler 87
+setzen 7 "a:b": 0 Fehler 87
+setzen 8 "a:b": 0 Fehler 87
+setzen A 5 "a:b": 0 Fehler 87
+setzen W "a:b": 0 Fehler 87
+setzen A "a:b": 0 Fehler 87
+setzen 0 "a*b": 0 Fehler 87
+setzen 4 "a*b": 0 Fehler 5
+setzen 5 "a*b": 0 Fehler 87
+setzen 6 "a*b": 0 Fehler 87
+setzen 7 "a*b": 0 Fehler 87
+setzen 8 "a*b": 0 Fehler 87
+setzen A 5 "a*b": 0 Fehler 87
+setzen W "a*b": 0 Fehler 5
+setzen A "a*b": 0 Fehler 5
+setzen 0 " ": 0 Fehler 87
+setzen 4 " ": 0 Fehler 87
+setzen 5 " ": 0 Fehler 87
+setzen 6 " ": 0 Fehler 87
+setzen 7 " ": 0 Fehler 87
+setzen 8 " ": 0 Fehler 87
+setzen A 5 " ": 0 Fehler 87
+setzen W " ": 0 Fehler 87
+setzen A " ": 0 Fehler 87
+setzen 0 "123": 0 Fehler 87
+setzen 4 "123": 0 Fehler 5
+setzen 5 "123": 0 Fehler 5
+setzen 6 "123": 0 Fehler 5
+setzen 7 "123": 0 Fehler 87
+setzen 8 "123": 0 Fehler 87
+setzen A 5 "123": 0 Fehler 5
+setzen W "123": 0 Fehler 5
+setzen A "123": 0 Fehler 5
+setzen 0 "-a": 0 Fehler 87
+setzen 4 "-a": 0 Fehler 5
+setzen 5 "-a": 0 Fehler 5
+setzen 6 "-a": 0 Fehler 5
+setzen 7 "-a": 0 Fehler 87
+setzen 8 "-a": 0 Fehler 87
+setzen A 5 "-a": 0 Fehler 5
+setzen W "-a": 0 Fehler 5
+setzen A "-a": 0 Fehler 5
+setzen 0 "a-": 0 Fehler 87
+setzen 4 "a-": 0 Fehler 5
+setzen 5 "a-": 0 Fehler 5
+setzen 6 "a-": 0 Fehler 5
+setzen 7 "a-": 0 Fehler 87
+setzen 8 "a-": 0 Fehler 87
+setzen A 5 "a-": 0 Fehler 5
+setzen W "a-": 0 Fehler 5
+setzen A "a-": 0 Fehler 5
+setzen 0 "a_b": 0 Fehler 87
+setzen 4 "a_b": 0 Fehler 5
+setzen 5 "a_b": 0 Fehler 5
+setzen 6 "a_b": 0 Fehler 5
+setzen 7 "a_b": 0 Fehler 87
+setzen 8 "a_b": 0 Fehler 87
+setzen A 5 "a_b": 0 Fehler 5
+setzen W "a_b": 0 Fehler 5
+setzen A "a_b": 0 Fehler 5
+setzen 0 "Büro": 0 Fehler 87
+setzen 4 "Büro": 0 Fehler 5
+setzen 5 "Büro": 0 Fehler 5
+setzen 6 "Büro": 0 Fehler 5
+setzen 7 "Büro": 0 Fehler 87
+setzen 8 "Büro": 0 Fehler 87
+setzen A 5 "Büro": 0 Fehler 5
+setzen W "Büro": 0 Fehler 5
+setzen A "Büro": 0 Fehler 5
+setzen 0 "sechzehn-zeichen": 0 Fehler 87
+setzen 4 "sechzehn-zeichen": 0 Fehler 87
+setzen 5 "sechzehn-zeichen": 0 Fehler 5
+setzen 6 "sechzehn-zeichen": 0 Fehler 5
+setzen 7 "sechzehn-zeichen": 0 Fehler 87
+setzen 8 "sechzehn-zeichen": 0 Fehler 87
+setzen A 5 "sechzehn-zeichen": 0 Fehler 5
+setzen W "sechzehn-zeichen": 0 Fehler 87
+setzen A "sechzehn-zeichen": 0 Fehler 87
+setzen 0 "zu lang": 0 Fehler 87
+setzen 4 "zu lang": 0 Fehler 87
+setzen 5 "zu lang": 0 Fehler 87
+setzen 6 "zu lang": 0 Fehler 87
+setzen 7 "zu lang": 0 Fehler 87
+setzen 8 "zu lang": 0 Fehler 87
+setzen A 5 "zu lang": 0 Fehler 87
+setzen W "zu lang": 0 Fehler 87
+setzen A "zu lang": 0 Fehler 87

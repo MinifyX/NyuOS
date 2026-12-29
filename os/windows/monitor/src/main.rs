@@ -279,7 +279,13 @@ impl App {
     /// Beschreibt das ganze Fenster und zeichnet es, wenn `dc` nicht 0 ist.
     fn view(&self, client: Rect, dc: u64) -> (Ui<'_>, i32) {
         let mut ui = Ui::new(self, dc, client);
-        ui.fill(client, CANVAS);
+        // Neben der Seitenleiste liegt der Inhalt als eigene Fläche.
+        let beside = !self.small && !self.narrow;
+        if beside {
+            ui.sheet(SIDE, PAGES[self.page].1);
+        } else {
+            ui.fill(client, CANVAS);
+        }
         if self.small {
             pages::small(&mut ui, self);
             return (ui, 0);
@@ -306,6 +312,9 @@ impl App {
                 ui.button(Rect::sized(ui.left - 12, 21 - self.scroll, 32, 32), Action::Back, "‹", INK);
             }
         }
+        if beside {
+            ui.end_sheet(SIDE);
+        }
         let most = (ui.y + self.scroll + ui::EDGE - client.bottom).max(0);
         if self.sidebar() {
             self.draw_sidebar(&mut ui);
@@ -315,8 +324,7 @@ impl App {
     fn draw_sidebar(&self, ui: &mut Ui) {
         let width = if self.narrow { ui.client.right } else { SIDE };
         let height = ui.client.bottom;
-        ui.fill(Rect::new(0, 0, width, height), SURFACE);
-        ui.fill(Rect::new(width - 1, 0, width, height), HAIRLINE);
+        ui.fill(Rect::new(0, 0, width, height), FRAME);
         // Was von der Seite darunter liegt, lässt sich hier nicht anklicken.
         ui.items.retain(|item| item.0.left >= width);
         let mut y = 62;
@@ -351,10 +359,7 @@ impl App {
     fn entry(&self, ui: &mut Ui, area: Rect, action: Action, page: Option<usize>, icon: u64, name: &str, about: &str) {
         ui.item(area, action);
         let here = page == Some(self.page) && about.is_empty() && !self.narrow;
-        if here || ui.hot(action) || ui.focused(action) {
-            let back = if here { ELEVATED } else { CANVAS };
-            ui.round(&area, CONTROL_RADIUS, back, if ui.focused(action) { CONTROL } else { back });
-        }
+        ui.place(&area, action, here);
         let (x, y) = (area.left + 10, area.top + (area.height() - 24) / 2);
         match page {
             Some(page) => sign(ui, page, x, y),

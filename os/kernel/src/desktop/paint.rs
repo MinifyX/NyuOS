@@ -726,8 +726,11 @@ impl Desktop {
         }
         let edge = i32::from(!window.has(MAXIMIZED));
         let title = Rect::new(frame.left + edge, frame.top, frame.right - edge, frame.top + TITLE_BAR);
-        canvas.fill(&title, SURFACE);
-        canvas.fill(&Rect { top: title.bottom - 1, ..title }, HAIRLINE);
+        let back = window.bar(self.tint);
+        canvas.fill(&title, back);
+        if back == SURFACE {
+            canvas.fill(&Rect { top: title.bottom - 1, ..title }, HAIRLINE);
+        }
         if edge == 1 {
             canvas.fill(&Rect { bottom: title.top + 1, ..title }, BORDER);
         }
@@ -742,7 +745,7 @@ impl Desktop {
             let place = Rect::sized(area.left + 3, title.top + 5, 24, 24);
             if lit {
                 // Nur unter dem Zeiger liegt ein zartes Feld dahinter.
-                canvas.rounded(&place, 6, mix(SURFACE, color, if pressed { 72 } else { 36 }));
+                canvas.rounded(&place, 6, mix(back, color, if pressed { 72 } else { 36 }));
             }
             button.draw(canvas, window.has(MAXIMIZED), &place, color);
         }

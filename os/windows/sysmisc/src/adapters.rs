@@ -37,8 +37,6 @@ const V4: u128 = 0xffff << 32;
 const LOOPBACK: u32 = 1;
 const CARD: u32 = 2;
 const MTU: u32 = 1500;
-/// So nennt sich der Rechner auch bei `gethostname`.
-const HOST: &[u8] = b"nyuos";
 
 struct Adapter {
     index: u32,
@@ -423,8 +421,9 @@ pub unsafe extern "system" fn GetNetworkParams(target: *mut u8, size: *mut u32) 
         // FIXED_INFO
         let mut block = Block::default();
         let at = block.add(600);
-        block.put(at, HOST);
-        block.address_texts(at + 272, &names(&network()?));
+        let info = network()?;
+        block.put(at, info.computer().as_bytes());
+        block.address_texts(at + 272, &names(&info));
         block.number(at + 320, 1); // Namen nur über DNS
         block.number(at + 592, 1);
         block.hand_over(target, size, BUFFER_OVERFLOW)

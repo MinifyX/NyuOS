@@ -2,7 +2,7 @@
 //! Unterseite „Taskleiste und Dock“, die Seite „Darstellung“ und der Abschnitt „Kalender“ unter „Datum und Uhrzeit“. Alles steht in einem Wert, den der Kernel kennt.
 //!
 //! Am Schreibtisch lässt sich dasselbe per Rechtsklick umstellen. Dann startet der Kernel dieses Programm mit `/merken`.
-use crate::{look::{REST, ROW, TITLE}, wallpaper::NyuSetOption, *};
+use crate::{look::{REST, ROW, TITLE}, slider::Moving, wallpaper::NyuSetOption, *};
 use nt::{option::*, Status};
 
 #[bridge::import]
@@ -17,7 +17,7 @@ extern "system" {
 const KEY: &str = r"Software\NyuOS\Taskleiste";
 const VALUE: &str = "Aussehen";
 const DOCK: &str = "Dock";
-/// Schieberegler: Länge der Bahn und Durchmesser des Knopfs
+/// Schieberegler: Länge der Bahn und ihre Höhe zum Anfassen
 const TRACK: i32 = 150;
 const LONG_TRACK: i32 = 260;
 const KNOB: i32 = 22;
@@ -40,6 +40,7 @@ pub enum Do {
 pub struct Page {
     /// Regler, den die Maus gerade hält
     held: Option<u32>,
+    moving: Moving<u32>,
 }
 
 /// Was gerade gilt
@@ -304,19 +305,44 @@ impl Page {
     pub fn is_held(&self) -> bool {
         self.held.is_some()
     }
-    pub fn grab(&mut self, bits: u32) {
+    pub fn grab(&mut self, bits: u32, client: &Rect, scroll: i32, x: i32) {
         self.held = Some(bits);
+        if let Some(track) = track(&parts(client, scroll), bits) {
+            self.moving.grab(bits, x - track.left, track.width(), step(bits));
+        }
     }
     pub fn let_go(&mut self) {
-        self.held = None;
+        if let Some(bits) = self.held.take() {
+            self.moving.let_go(step(bits));
+        }
+    }
+    /// Nächstes Bild des Reglers, der sich bewegt: ob es weitergeht, und was neu zu zeichnen ist
+    pub fn advance(&mut self, client: &Rect, scroll: i32) -> (bool, Option<Rect>) {
+        let Some(bits) = self.moving.what() else { return (false, None) };
+        let changed = self.moving.advance(step(bits), look() & BAR_CALM != 0);
+        (self.moving.what().is_some(), track(&parts(client, scroll), bits).filter(|_| changed).map(|area| slider::band(&area)))
+    }
+    /// Pfeiltasten auf einem Regler. `None`, wenn die Taste nichts damit zu tun hat
+    pub fn slide_key(&mut self, client: &Rect, scroll: i32, what: Do, code: u32) -> Option<Result<(), &'static str>> {
+        let Do::Slide(bits) = what else { return None };
+        let (old, most) = step(bits);
+        let result = slide(bits, match code {
+            0x25 => old - 1,
+            0x27 => old + 1,
+            0x24 => 0,
+            0x23 => most,
+            _ => return None,
+        });
+        if let Some(track) = track(&parts(client, scroll), bits) {
+            self.moving.step(bits, track.width(), old, step(bits));
+        }
+        Some(result)
     }
     /// Die Maus hält einen Regler und steht bei `x`.
     pub fn drag(&self, client: &Rect, scroll: i32, x: i32) -> Result<(), &'static str> {
         let Some(bits) = self.held else { return Ok(()) };
         let Some(track) = track(&parts(client, scroll), bits) else { return Ok(()) };
-        let most = step(bits).1;
-        let long = (track.width() - KNOB).max(1);
-        slide(bits, ((x - track.left - KNOB / 2).clamp(0, long) * most + long / 2) / long)
+        slide(bits, self.moving.value(x - track.left, track.width(), step(bits).1))
     }
     pub unsafe fn paint(&self, app: &App, dc: u64, client: &Rect) {
         let (look, normal) = (look(), GetStockObject(17));
@@ -354,16 +380,14 @@ impl Page {
                 Action::Bar(Do::Toggle(bit)) => app.switch(dc, &area, action, (look & bit != 0) != (bit == BAR_NO_DATE)),
                 Action::Bar(Do::Dock(bit)) => app.switch(dc, &area, action, dock() & bit != 0),
                 Action::Bar(Do::Slide(bits)) => {
-                    let (at, most) = step(bits);
-                    let bar = Rect { top: area.top + KNOB / 2 - 2, bottom: area.top + KNOB / 2 + 2, ..area };
-                    let knob = Rect::sized(area.left + (area.width() - KNOB) * at / most, area.top, KNOB, KNOB);
-                    pill(dc, &bar, color(BORDER));
-                    pill(dc, &Rect { right: knob.left + KNOB / 2, ..bar }, color(ACCENT));
-                    let edge = if app.hot == Some(action) || self.held == Some(bits) || app.keys && app.focus == action { INK } else { CONTROL };
+                    let shown = self.moving.shown(bits, area.width(), step(bits));
+                    let band = slider::band(&area);
                     if app.keys && app.focus == action {
-                        round(dc, &knob.grown(3), KNOB / 2 + 3, color(SURFACE), color(INK));
+                        round(dc, &band, CONTROL_RADIUS, color(SURFACE), color(INK));
                     }
-                    round(dc, &knob, KNOB / 2, color(SURFACE), color(edge));
+                    // Der Rahmen um den gewählten bleibt stehen.
+                    let inner = band.grown(-1);
+                    face::drawing(dc, &inner, SURFACE, |canvas| slider::draw(canvas, &area.moved(-inner.left, -inner.top), &shown, SURFACE));
                 }
                 Action::Bar(Do::Format) => app.button(dc, &area, action, "Öffnen"),
                 _ => {}
@@ -373,18 +397,6 @@ impl Page {
 }
 pub unsafe fn line(dc: u64, row: &Rect) {
     fill(dc, &Rect::new(row.left + TILE_GAP, row.top, row.right - TILE_GAP, row.top + 1), color(HAIRLINE));
-}
-
-/// Pfeiltasten auf einem Regler. `None`, wenn die Taste nichts damit zu tun hat
-pub fn slide_key(what: Do, code: u32) -> Option<Result<(), &'static str>> {
-    let Do::Slide(bits) = what else { return None };
-    match code {
-        0x25 => Some(slide(bits, step(bits).0 - 1)),
-        0x27 => Some(slide(bits, step(bits).0 + 1)),
-        0x24 => Some(slide(bits, 0)),
-        0x23 => Some(slide(bits, step(bits).1)),
-        _ => None,
-    }
 }
 
 /// Seite „Darstellung“: eine Karte mit der Schreibweise und den Schaltern

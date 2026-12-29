@@ -47,13 +47,39 @@ fn entry(out: &mut Vec<u8>, kind: u16, number: u16, data: &[u8]) {
     out.resize(out.len().next_multiple_of(4), 0);
 }
 
+/// Was Git dazu sagt. `None` ohne Git, zum Beispiel aus einem ZIP von GitHub
+fn git(arguments: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git").args(arguments).current_dir("../..").output().ok()?;
+    let text = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (out.status.success() && !text.is_empty()).then_some(text)
+}
+/// Version, Build und Tag der letzten Änderung von NyuOS und seinen Teilen, siehe `teile.txt`
+fn versions() {
+    println!("cargo:rerun-if-changed=../../teile.txt");
+    let full = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let (number, preview) = full.split_once('-').map_or((&full[..], false), |(number, _)| (number, true));
+    // Die erste Fassung eines Monats heißt nur nach ihm.
+    let name = format!("{}{}", number.strip_suffix(".0").unwrap_or(number), if preview { " Vorschau" } else { "" });
+    let build = git(&["rev-list", "--count", "HEAD"]).map_or(String::new(), |count| format!(", Build {count}"));
+    println!("cargo:rustc-env=FASSUNG={name}{build}");
+    let list = std::fs::read_to_string("../../teile.txt").unwrap();
+    let parts: Vec<[String; 3]> = list.lines().filter(|line| !line.is_empty() && !line.starts_with('#')).map(|line| {
+        let [name, version, folders] = line.split('|').map(str::trim).collect::<Vec<_>>().try_into().expect("teile.txt: Name | Version | Ordner");
+        let folders: Vec<&str> = folders.split(' ').collect();
+        let ask = |arguments: &[&str]| git(&[arguments, &["HEAD", "--"], &folders].concat());
+        let build = ask(&["rev-list", "--count"]).map_or(String::new(), |count| format!(".{count}"));
+        [name.to_string(), format!("{version}{build}"), ask(&["log", "-1", "--format=%cd", "--date=format:%d.%m.%Y"]).unwrap_or_default()]
+    }).collect();
+    let path = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("teile.rs");
+    std::fs::write(path, format!("&{parts:?}")).unwrap();
+}
+
 fn main() {
+    versions();
     println!("cargo:rerun-if-changed=build.rs");
     // Der Stand ist der Tag der letzten Änderung, die eingecheckt ist. Ohne Git steht dort nur, dass er fehlt.
     println!("cargo:rerun-if-changed=../../../.git/logs/HEAD");
-    let day = std::process::Command::new("git").args(["log", "-1", "--format=%cd", "--date=format:%d.%m.%Y"]).output().ok()
-        .and_then(|out| String::from_utf8(out.stdout).ok()).filter(|day| !day.trim().is_empty());
-    println!("cargo:rustc-env=STAND={}", day.as_deref().map_or("unbekanntem Tag", str::trim));
+    println!("cargo:rustc-env=STAND={}", git(&["log", "-1", "--format=%cd", "--date=format:%d.%m.%Y"]).as_deref().unwrap_or("unbekanntem Tag"));
     let (mut out, mut group) = (Vec::new(), vec![0u8, 0, 1, 0, SIDES.len() as u8, 0]);
     entry(&mut out, 0, 0, &[]);
     for (i, side) in SIDES.into_iter().enumerate() {

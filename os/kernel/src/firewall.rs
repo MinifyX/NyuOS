@@ -6,8 +6,8 @@
 //!
 //! Welche Art das Netz hat, fragt er beim ersten Verbinden. Bis zur Antwort gilt es als öffentlich. Wechselt es, gelten für alle
 //! laufenden Programme sofort die Regeln des neuen.
-use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self, File}, history, network, println, process::{Process, Program}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
-    signature, time::{self, SECOND}};
+use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self, File}, history, identity, network, println, process::{Process, Program}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
+    signature, time::{self, SECOND}, watch};
 use alloc::{string::String, sync::{Arc, Weak}, vec::Vec};
 use core::sync::atomic::{AtomicU32, AtomicU8, Ordering::Relaxed};
 use netz::{firewall::{decide, describe, nets_of, read_places, read_rules, set_place, set_rule, used, write_places, write_rules, About, Permission, Place, Rule, DOMAIN, EVERYWHERE, PRIVATE, PUBLIC}, sha256::Sha256, wire::Mac};
@@ -159,6 +159,8 @@ pub fn init() {
     let settles = scheduler::spawn("Firewall", NORMAL, || loop {
         ANSWERED.wait(FOREVER);
         arrive();
+        identity::settle();
+        watch::look();
         settle();
     });
     // Und ohne diesen käme keine Frage auf den Bildschirm.
@@ -238,6 +240,14 @@ fn set_kind(kind: u8) {
 pub fn here() -> (u8, String) {
     let here = HERE.lock();
     here.place.as_ref().map_or((0, String::new()), |place| (KIND.load(Relaxed), place.1.clone()))
+}
+/// Nennt der Benutzer das Netz mit diesem Router privat, oder ist es eine Domäne?
+pub fn is_home(router: Mac) -> bool {
+    kind_of(router) & (PRIVATE | DOMAIN) != 0
+}
+/// Die Antwort des Benutzers auf die Frage, was für ein Netz das ist. 0: Er hat noch nicht geantwortet.
+pub fn kind_of(router: Mac) -> u8 {
+    HERE.lock().known.iter().flatten().find(|place| place.router == router).map_or(0, |place| place.kind)
 }
 /// Die Einstellungen wollen die Art dieses Netzes ändern. Das geht nur auf der Karte, denn davon hängt ab, wer hinaus und herein darf.
 pub fn ask_kind(caller: &Process) -> Result<(), Status> {
@@ -651,6 +661,7 @@ fn ask_place(router: Mac, name: String, wished: bool) {
                 let _ = fat::replace(NETS, NETS_NEW, write_places(known).as_bytes()); // Ein schreibgeschützter Datenträger merkt sich nichts.
             }
             set_kind(kind);
+            identity::changed(); // Davon hängt auch ab, mit welcher Adresse sich der PC zeigt.
         }
         card::Answer::No => {
             drop(here);
