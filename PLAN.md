@@ -3575,16 +3575,22 @@ Minis Idee vom 25.12.2026: Findet die Installation mehrere Datenträger, bietet 
 
 ### Umsteigen von Windows und vom Mac (Wunsch vom 29.12.2026, noch nicht gebaut)
 
-Ziel: Wer wechselt, klickt sich durch wenige Fragen und findet danach alles wieder. Das Aussehen kommt vorher als Bild.
+Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. Bei der Einrichtung fragt es „Daten von einem anderen Rechner holen?“ und zieht sie herüber. Überspringen geht, später steht es in den Einstellungen. Das Aussehen kommt vorher als Bild.
 
-- **Grundregel:** Das alte System bleibt unverändert, bis alles kopiert, verglichen und vom Benutzer bestätigt ist. Gelöscht wird nie von allein. Bricht etwas ab, startet weiter das alte System.
-- **Von Windows, derselbe PC:** Ein Helfer läuft noch unter Windows. Er prüft den PC, zählt auf, was mitkommt und was nicht, und bereitet den Start von NyuOS vor. NyuOS bekommt eine eigene Platte oder freien Platz neben Windows, beim Start lässt sich wählen. Erst später, auf ausdrücklichen Wunsch, verschwindet Windows und gibt den Platz frei.
-- **Von Windows, anderer PC:** Derselbe Helfer schickt alles verschlüsselt durchs Heimnetz oder legt es auf eine externe Platte.
-- **Vom Mac:** Ein Helfer für macOS, sonst derselbe Weg auf einen PC. Auf Macs mit Apple-Chip läuft NyuOS nicht, es ist für x86 gebaut. Bei Intel-Macs entscheidet der Versuch mit dem Mac mini 2014 (Abschnitt 16).
-- **Kommt mit:** eigene Ordner samt Datum, Fotos und Musik, Hintergrundbild, Sprache, Tastatur, WLAN, Lesezeichen und Browserprofile, soweit der Browser das zulässt, Schriften mit passender Lizenz, Spielstände, installierte Spiele, soweit der Launcher den Ordner wiedererkennt. Vom Mac dazu die Mediathek aus „Fotos“, Tastenkürzel über die fertige Vorlage.
-- **Programme:** Fertig installierte Programme lassen sich nicht zuverlässig herüberkopieren. Der Helfer macht eine Liste, NyuPack installiert daraus neu, was unter NyuOS läuft. Für Programme vom Mac schlägt er die Windows-Fassung oder eine Alternative vor. Was nicht geht, steht vorher da und nicht erst danach.
-- **Stolpersteine:** BitLocker und FileVault (gelesen wird deshalb im laufenden alten System), Kennwörter in Browsern hängen am alten Konto (Abgleich des Browsers oder eigener Export durch den Benutzer), Dateien, die nur in OneDrive oder iCloud liegen, müssen erst geladen werden, ebenso Lizenzen, die an den PC gebunden sind.
-- **Reihenfolge:** 1) Helfer für Windows mit Kopie auf Platte oder durchs Netz, 2) Helfer für den Mac, 3) Installation neben Windows auf derselben Platte. Braucht Installation auf echten PCs, 8.2b und für das direkte Lesen 8.2c, dazu NyuPack. Der erste Teil läuft ganz unter Windows und lässt sich früher bauen.
+**Zwei Wege, NyuOS erkennt selbst, was da ist:**
+
+1. **Alte Festplatte anstecken,** per SATA, M.2 oder USB. NyuOS findet die Windows-Platte und zeigt die Konten darauf. Es liest nur und schreibt nie auf sie. Ist BitLocker an, fragt es nach dem Wiederherstellungsschlüssel, oder man schaltet BitLocker vorher unter Windows aus. Der Schlüssel wird nicht gespeichert.
+2. **Der alte Rechner läuft noch:** per LAN oder WLAN, nur im eigenen Netz, ohne Internet und ohne Konto. Auf dem alten Rechner läuft ein kleiner Helfer. Den gibt der neue Rechner selbst her, über den Browser im Heimnetz oder auf einem USB-Stick. Beide zeigen denselben Code, erst nach dem Vergleichen geht es verschlüsselt los. Reißt die Verbindung ab, geht es an derselben Stelle weiter.
+
+- **Auswahl:** Vor dem Kopieren steht da, was mitkommt, wie viel es ist und wie lange es dauert. Alles ist angehakt, abwählen geht. Passt es nicht auf die neue Platte, steht das vorher da.
+- **Sicher:** Am alten Rechner ändert sich nichts. Jede Datei wird nach dem Kopieren verglichen, am Ende steht eine Liste, was fehlt und warum.
+- **Kommt mit:** eigene Ordner samt Datum, Fotos und Musik, Hintergrundbild, Sprache, Tastatur, Lesezeichen, WLAN, Schriften mit passender Lizenz, Spielstände, installierte Spiele, soweit der Launcher den Ordner wiedererkennt.
+- **Programme:** Fertig installierte Programme lassen sich nicht zuverlässig herüberkopieren. NyuOS macht eine Liste, und NyuPack installiert neu, was hier läuft. Was nicht geht, steht vorher da.
+- **Kennwörter und WLAN-Schlüssel** sind unter Windows an das alte Konto gebunden. Über den laufenden Rechner kann der Helfer einen Teil davon holen, von der ausgebauten Platte meist nicht. Bei Browsern hilft deren eigener Abgleich oder ein Export durch den Benutzer.
+- **Dateien, die nur in OneDrive oder iCloud liegen,** sind auf der Platte bloß Platzhalter. NyuOS zählt sie auf, statt leere Dateien zu kopieren.
+- **Vom Mac:** derselbe Ablauf. Übers Netz mit einem Helfer für macOS, das ist der bessere Weg. Von der Platte braucht es APFS, bei FileVault auch dessen Schlüssel. Bei Macs mit Apple-Chip oder T2 geht nur das Netz, dort ist der Speicher fest an das Gerät gebunden.
+- **Reihenfolge:** 1) übers Netz von Windows, 2) Windows-Platte lesen (NTFS aus 8.2c, danach BitLocker), 3) übers Netz vom Mac, 4) APFS nur, wenn es jemand wirklich braucht. Voraussetzung ist die Einrichtung auf echten PCs. Der Helfer für Windows lässt sich schon früher bauen und testen.
+- **Nicht gemeint** ist, Windows auf demselben PC umzuwandeln.
 
 ### Standardprogramme bei der Einrichtung
 
