@@ -17,6 +17,7 @@ struct Counters {
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetComputerNameW(buffer: *mut u16, size: *mut u32) -> i32;
+    fn GetComputerNameExW(kind: u32, buffer: *mut u16, size: *mut u32) -> i32;
     fn Sleep(milliseconds: u32);
     fn CreateToolhelp32Snapshot(flags: u32, id: u32) -> u64;
     fn Process32FirstW(snapshot: u64, entry: *mut Process) -> i32;
@@ -66,11 +67,13 @@ fn name_from(work: impl Fn(*mut u16, *mut u32) -> i32) -> String {
 fn computer() -> String {
     name_from(|buffer, size| unsafe { GetComputerNameW(buffer, size) })
 }
+/// Wie bei Windows der ganze Name, nicht der kurze für alte Programme
+const DNS_HOSTNAME: u32 = 1;
 pub fn hostname(words: &[Word]) -> Work {
     if !words.is_empty() {
         return fail("Den Namen änderst du in den Einstellungen.", 1);
     }
-    say(&format!("{}\r\n", computer()));
+    say(&format!("{}\r\n", name_from(|buffer, size| unsafe { GetComputerNameExW(DNS_HOSTNAME, buffer, size) })));
     Some(0)
 }
 pub fn whoami(words: &[Word]) -> Work {

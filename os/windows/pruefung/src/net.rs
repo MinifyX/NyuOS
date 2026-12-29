@@ -667,7 +667,7 @@ unsafe fn online() {
         client::ntdll::NyuQueryNetwork(&mut info);
         Sleep(20);
     }
-    assert!(info.ip == 0xc000_0232 && info.mask == 0xffff_ff80 && info.gateway == 0xc000_0201 && info.names == [0xc000_0201, 0]);
+    assert!(info.ip == 0xc000_0232 && info.mask == 0xffff_ff80 && info.gateway == 0xc000_0201 && info.names == [0xc000_0201, 0x0a00_0035]);
     six::check(&info);
     crate::adapters::run(true);
 }

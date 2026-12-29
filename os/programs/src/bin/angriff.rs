@@ -1091,6 +1091,12 @@ unsafe fn history_closed() {
         expect!(NyuChangeFirewall(null(), 0, action), ACCESS_DENIED);
         expect!(NyuChangeFirewall(KERNEL as *const u16, 0, action), ACCESS_DENIED);
     }
+    // Auch den Namen des PCs und seine Adresse im Netz ändert kein Programm, egal ob der Text gilt.
+    for (action, text) in [(NETWORK_NAME, "Fremd"), (NETWORK_NAME, "nyuos"), (NETWORK_NAME, "a b"), (NETWORK_NAME, ""), (NETWORK_MAC, "hier echt"), (NETWORK_MAC, "alle zufaellig"),
+        (NETWORK_MAC, "alle"), (NETWORK_MAC, "")] {
+        let (text, length) = wide(text);
+        expect!(NyuChangeFirewall(text.as_ptr(), length as u64, action), ACCESS_DENIED);
+    }
     // Layouts wählen nur die Einstellungen.
     for (action, layout) in [(0, 0x409), (1, 0x409), (2, 0x407), (3, 0x409), (4, 0), (9, 0)] {
         expect!(NyuChangeLayout(action, 0, layout), ACCESS_DENIED);

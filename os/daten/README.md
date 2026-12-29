@@ -1,6 +1,6 @@
 # Mitgelieferte Listen
 
-`bauen.py` macht sie aus den Dateien der Anbieter. Zum Auffrischen neu laden und noch einmal laufen lassen. Die Stammzertifikate liegen unverändert hier, `run.py` packt sie beim Bauen um.
+`bauen.py` macht sie aus den Dateien der Anbieter. `stammzertifikate.sum` schreibt `run.py`, daran erkennt der Kernel fremde Stammzertifikate. Zum Auffrischen neu laden und noch einmal laufen lassen. Die Stammzertifikate liegen unverändert hier, `run.py` packt sie beim Bauen um.
 
 | Datei | Wofür | Quelle | Lizenz |
 |---|---|---|---|

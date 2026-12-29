@@ -20,6 +20,8 @@ KINDS = {"e1000e": (100 * 86400, None), "igb": (15 * 365 * 86400, "zeit-2040.pem
 USUAL = (100 * 86400, "zeit.pem")
 NOBODY = "192.0.2.9"  # Unter dieser Adresse antwortet niemand.
 NAME = "heim.test"  # So nennt der Router sein Netz.
+# Jemand, der sich dazwischendrängt, und ein eigener Nameserver wie ein Pi-hole
+EVIL, EVIL_MAC, OWN_NAMES = "192.0.2.66", bytes.fromhex("020000000066"), "10.0.0.53"
 MASK = "255.255.255.128"  # Der Server liegt außerhalb, der Weg dorthin führt über den Router.
 MAC, ALL = bytes.fromhex("020000000001"), b"\xff" * 6
 FIN, SYN, RST, PSH, ACK = 1, 2, 4, 8, 16
@@ -165,6 +167,9 @@ class Net:
         self.silent = 0  # So oft wurde nach dem Router gefragt, den es nicht gibt.
         self.guest6, self.found = None, False  # Adresse der VM, und ob sie auf die Frage danach geantwortet hat
         self.lost, self.attacked, self.running = random.Random(7), False, True
+        self.rival = False  # Verteilt noch jemand Adressen?
+        self.leases = []  # Mit welcher Adresse der Karte und welchem Namen jemand nach einer Adresse gefragt hat
+        self.cards = []  # Alle Adressen der Karte, eine nach der anderen
         self.calls = {}  # Eigene Verbindungen zu Port 4000 der VM
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -284,7 +289,10 @@ class Net:
 
     def frame(self, frame):
         to, source, kind, content = frame[:6], frame[6:12], int.from_bytes(frame[12:14], "big"), frame[14:]
-        self.guest = source
+        if source != self.guest:
+            # Mit einer anderen Adresse der Karte ist die VM ein neues Gerät, auch über IPv6.
+            self.guest, self.guest6, self.found = source, None, False
+            self.cards.append(source)
         if to not in (MAC, ALL) and kind != IPV6:
             self.wrong.append(f"an unbekannte Karte: {frame.hex()}")
         if kind == 0x806:
@@ -321,7 +329,7 @@ class Net:
             return self.wrong.append(f"falscher Absender {source_ip.hex()}")
         if protocol == 6 and port == 4000 and (target, to_port) in self.calls:
             return self.answered(target, to_port, content)
-        if protocol == 17 and to_port == 53 and target in (ROUTER, ROUTER6):
+        if protocol == 17 and to_port == 53 and target in (ROUTER, ROUTER6, OWN_NAMES):
             self.dns(port, content[8:], target)
         elif protocol == 17 and to_port == 123 and target in CLOCKS.values():
             self.clock(target, port, content[8:])
@@ -337,19 +345,35 @@ class Net:
             self.wrong.append(f"unerwartet: Protokoll {protocol} von Port {port} nach {target}:{to_port}")
 
     def dhcp(self, content):
-        options, at, kind = content[240:], 0, 0
+        options, at, kind, called = content[240:], 0, 0, None
         while options[at] != 255:
             if options[at] == 53:
                 kind = options[at + 2]
+            elif options[at] == 12:
+                called = options[at + 2:at + 2 + options[at + 1]].decode()
             at += 1 if options[at] == 0 else 2 + options[at + 1]
         if kind not in (1, 3):
             return
+        if content[28:34] != self.guest:
+            self.wrong.append(f"DHCP nennt eine andere Karte als der Rahmen: {content[28:34].hex()}")
+        self.leases.append((content[28:34], called))
         def option(number, value):
             return bytes([number, len(value)]) + value
-        answer = (b"\2" + content[1:4] + content[4:8] + b"\0" * 8 + ip(VM) + ip(ROUTER) + b"\0" * 4 + content[28:236] + content[236:240]
-                  + option(53, b"\2" if kind == 1 else b"\5") + option(54, ip(ROUTER)) + option(51, struct.pack(">I", 3600))
-                  + option(1, ip(MASK)) + option(3, ip(ROUTER)) + option(6, ip(ROUTER)) + option(15, NAME.encode()) + b"\xff")
-        self.datagram(ROUTER, 67, 68, answer, VM)
+
+        def answer(server, names):
+            data = (b"\2" + content[1:4] + content[4:8] + b"\0" * 8 + ip(VM) + ip(server) + b"\0" * 4 + content[28:236] + content[236:240]
+                    + option(53, b"\2" if kind == 1 else b"\5") + option(54, ip(server)) + option(51, struct.pack(">I", 3600))
+                    + option(1, ip(MASK)) + option(3, ip(server)) + option(6, names) + option(15, NAME.encode()) + b"\xff")
+            self.datagram(server, 67, 68, data, VM)
+        # Steht neben dem Router ein eigener Nameserver, ist das in einem privaten Netz kein Grund für eine Warnung.
+        answer(ROUTER, ip(ROUTER) + (ip(OWN_NAMES) if self.leases[0][0] != self.guest else b""))
+        if self.rival and kind == 1:
+            answer(EVIL, ip(EVIL))
+
+    def pretend(self):
+        """Behauptet ungefragt, selbst der Router zu sein. Gefragt antwortet weiter nur der echte."""
+        content = bytes.fromhex("0001080006040002") + EVIL_MAC + ip(ROUTER) + self.guest + ip(VM)
+        self.wire.sendto((self.guest + EVIL_MAC + b"\x08\x06" + content).ljust(60, b"\0"), ("127.0.0.1", self.port))
 
     def dns(self, port, question, resolver):
         labels, at = [], 12
@@ -359,7 +383,7 @@ class Net:
         asked, body, six = ".".join(labels).lower(), question[12:at + 5], question[at + 1:at + 3] == b"\0\x1c"
         self.names.add(asked)
         # Von einem Namen weiß nur der Nameserver, den die VM über IPv6 erreicht.
-        good, failed = asked in ("sechs.test", *HOSTS, *CLOCKS), asked == "sechs.test" and resolver == ROUTER
+        good, failed = asked in ("sechs.test", *HOSTS, *CLOCKS), asked == "sechs.test" and resolver != ROUTER6
         place_of = {"server.test": SERVER6, "sechs.test": SERVER6} if six else {**dict.fromkeys(HOSTS, SERVER), **CLOCKS}
         if asked.startswith("ptbtime"):
             self.seen.pop()  # Das war der Kernel, kein Programm.

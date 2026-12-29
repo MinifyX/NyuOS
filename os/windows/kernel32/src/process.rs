@@ -598,7 +598,7 @@ pub unsafe extern "system" fn GetProcessId(process: u64) -> u32 {
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetComputerNameW(buffer: *mut u16, size: *mut u32) -> i32 {
-    let name: Vec<u16> = "NYUOS".encode_utf16().collect();
+    let name: Vec<u16> = crate::details::own_name().short().encode_utf16().collect();
     let used = give(&name, buffer, *size);
     let fits = used == name.len() as u32;
     size.write(used);
@@ -606,9 +606,10 @@ pub unsafe extern "system" fn GetComputerNameW(buffer: *mut u16, size: *mut u32)
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetComputerNameA(buffer: *mut u8, size: *mut u32) -> i32 {
-    let used = give(b"NYUOS", buffer, *size);
+    let own = crate::details::own_name();
+    let used = give(own.short().as_bytes(), buffer, *size);
     size.write(used);
-    if used == 5 { 1 } else { fail(111) }
+    if used as usize == own.short().len() { 1 } else { fail(111) }
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetSystemWindowsDirectoryA(buffer: *mut u8, size: u32) -> u32 {
