@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sperr- und Anmeldebild: der Ring aus Milchglas über dem Hintergrund und der Schleier, auf dem die Schrift lesbar bleibt.
-use crate::{logo::{angle, around, beneath, length, REST_ARC, TURN}, mix, passage::Arc, pointer::rainbow, Canvas, Color, Rect, Surface};
+use crate::{logo::{angle, around, beneath, length, TURN}, mix, passage::{Arc, Hue}, pointer::rainbow, Canvas, Color, Path, Rect, Surface};
 use alloc::{vec, vec::Vec};
 
 /// Der Hintergrund stark weichgezeichnet. Ein Punkt steht für vier mal vier, mehr sieht man ihm nicht an.
@@ -43,6 +43,29 @@ impl Soft {
         }
         Some(soft)
     }
+    /// Eine Fläche aus Milchglas: der weichgezeichnete Grund, darauf `tint` mit so viel von 255 und ein Rand.
+    pub fn pane(&self, canvas: &mut Canvas, area: &Rect, radius: i32, tint: (Color, u32), edge: (Color, u32, i32)) {
+        let scale = canvas.scale();
+        let (area, radius, line) = (scale.rect(area), scale.size(radius), scale.line(edge.2));
+        let canvas = &mut canvas.real();
+        let seen = canvas.visible();
+        let [outer, inner] = [0, line].map(|line| {
+            let mut path = Path::default();
+            path.rounded(area.grown(-line), radius - line, radius - line);
+            path.fill(&seen)
+        });
+        canvas.rows(&outer.bounds, |y, first, row| {
+            let cover = &outer.row(y)[(first - outer.bounds.left) as usize..];
+            for ((x, pixel), &all) in (first..).zip(row).zip(cover) {
+                if all == 0 {
+                    continue;
+                }
+                let own = if inner.bounds.contains(x, y) { u32::from(inner.row(y)[(x - inner.bounds.left) as usize]) } else { 0 };
+                let glass = mix(self.at(x, y), tint.0, tint.1);
+                *pixel = mix(*pixel, mix(glass, edge.0, u32::from(all).saturating_sub(own) * edge.1 / 255), all.into());
+            }
+        });
+    }
     /// Farbe an einem Punkt des ganzen Bilds, zwischen den Nachbarn gemischt
     fn at(&self, x: i32, y: i32) -> Color {
         let place = |at: i32, most: usize| {
@@ -84,16 +107,21 @@ pub(crate) fn average(pixels: &mut [Color], first: usize, step: usize, line: &mu
 pub struct GlassRing {
     pub center: (i32, i32),
     pub radius: i32,
+    /// Halbe Dicke in Tausendsteln des Halbmessers
+    pub thick: i32,
     /// Das Glas steht immer gleich, nur die Farbe darin bewegt sich.
     pub arc: Arc,
 }
-/// Halbe Dicke zu diesem Halbmesser
-fn half(radius: i64) -> i64 {
-    radius * 146 / 1000
-}
 impl GlassRing {
+    /// Wie im Zeichen von NyuOS
+    pub const THICK: i32 = 146;
+    /// Um das Profilbild
+    pub const THIN: i32 = 62;
+    fn half(&self, radius: i64) -> i64 {
+        radius * i64::from(self.thick) / 1000
+    }
     pub fn area(&self) -> Rect {
-        let reach = self.radius + half(self.radius.into()) as i32 + 2;
+        let reach = self.radius + self.half(self.radius.into()) as i32 + 2;
         Rect::new(self.center.0 - reach, self.center.1 - reach, self.center.0 + reach, self.center.1 + reach)
     }
     /// `light`: auf einem hellen Bild ist das Glas heller. `amount` von 255 blendet alles ein.
@@ -108,14 +136,16 @@ impl GlassRing {
         }
         // Dazwischen ändern sich Glas und Farbe so wenig, dass ein gerader Verlauf reicht.
         let step = if radius > 300 * 256 { 16 } else { 8 };
-        let half = half(radius);
+        let half = self.half(radius);
         let (glass, edge) = if light { (107, 230) } else { (43, 128) };
         let line = (radius / 200).max(256);
-        // Der helle Teil reicht rundherum, bis auf 98 Grad um den bunten in Ruhe.
-        let dark = (TURN * 94 / 360, TURN * 262 / 360);
+        // Der helle Teil reicht rundherum, bis auf 98 Grad um den bunten in Ruhe. Dünn schließt er sich.
+        let closed = i64::from((Self::THICK - self.thick) * 100 / (Self::THICK - Self::THIN)).clamp(0, 100);
+        let dark = (TURN * 94 * (100 - closed) / 36_000, TURN * (26_200 + 98 * closed) / 36_000);
+        let glass_only = self.arc.length <= 0;
         let bright = (self.arc.from.rem_euclid(TURN), self.arc.length.clamp(1, TURN));
-        // Fünf Farben in Ruhe, und alle sechs schließen den Kreis ohne Kante.
-        let colors = 5 * 256 + (bright.1 - REST_ARC.1).max(0) * 256 / (TURN - REST_ARC.1);
+        let colors = self.arc.colors();
+        let tone = |along: i64| if let Hue::Only(color) = self.arc.hue { color } else { rainbow(along * colors / bright.1) };
         // `around` ist auf zwei Tausendstel genau. Bei einem so großen Ring gäbe das einen Knick an den runden Enden.
         let tips = |(from, whole): (i64, i64)| [from, from + whole].map(|at| {
             let (x, y) = around(at, radius);
@@ -138,7 +168,7 @@ impl GlassRing {
             let along = (at - arc.0).rem_euclid(TURN);
             along > arc.1 + cap && along < TURN - cap
         };
-        let rainbow_at = |at: i64| rainbow((at - bright.0).rem_euclid(TURN) * colors / bright.1);
+        let rainbow_at = |at: i64| tone((at - bright.0).rem_euclid(TURN));
         let reach = outer + 512;
         let area = Rect::new(((center.0 - reach) >> 8) as i32, ((center.1 - reach) >> 8) as i32, ((center.0 + reach) >> 8) as i32 + 1, ((center.1 + reach) >> 8) as i32 + 1);
         canvas.real().rows(&area, |row_y, first, row| {
@@ -165,11 +195,11 @@ impl GlassRing {
                     let (left, right) = (column.max(first), next.clamp(first, last));
                     let (skipped, block) = (i64::from(left - column), &mut row[(left - first) as usize..(right.max(left) - first) as usize]);
                     // Liegt das ganze Stück im Bunten oder im Glas, weit weg von allen Enden?
-                    let bright_here = [at, at2].iter().all(|&at| within(at, bright, 0)) && {
+                    let bright_here = !glass_only && [at, at2].iter().all(|&at| within(at, bright, 0)) && {
                         let [a, b] = [at, at2].map(|at| (at - bright.0).rem_euclid(TURN));
                         (a - b).abs() < TURN / 16
                     };
-                    let glass_here = !bright_here && [at, at2].iter().all(|&at| clear(at, bright) && within(at, dark, 0)) && (at - at2).abs() < TURN / 16;
+                    let glass_here = !bright_here && [at, at2].iter().all(|&at| (glass_only || clear(at, bright)) && within(at, dark, 0)) && (at - at2).abs() < TURN / 16;
                     if (bright_here || glass_here) && next - column == step {
                         let color = |column: i32, at: i64| {
                             let back = soft.at(column, row_y);
@@ -217,7 +247,7 @@ impl GlassRing {
                         };
                         let here = column + i as i32;
                         let (near, along) = distance(bright, bright_tips);
-                        let over_bright = cover(half - near);
+                        let over_bright = if glass_only { 0 } else { cover(half - near) };
                         let over = cover(half - distance(dark, dark_tips).0);
                         if over > 0 && over_bright < 255 {
                             let rim = over - cover(half - line - distance(dark, dark_tips).0).min(over);
@@ -225,7 +255,7 @@ impl GlassRing {
                             *pixel = mix(*pixel, color, beneath(over, over_bright) * amount / 255);
                         }
                         if over_bright > 0 {
-                            let color = mix(soft.at(here, row_y), rainbow(along * colors / bright.1), 200);
+                            let color = mix(soft.at(here, row_y), tone(along), 200);
                             *pixel = mix(*pixel, color, over_bright * amount / 255);
                         }
                     }
@@ -333,7 +363,7 @@ mod tests {
         let soft = Soft::new(&image).unwrap();
         let shown = |arc: Arc, amount: u32| {
             let mut shown = picture(400, 400, |_, _| 0x203040);
-            GlassRing { center: (200, 200), radius: 150, arc }.draw(&mut Canvas::new(&mut shown), &soft, false, amount);
+            GlassRing { center: (200, 200), radius: 150, thick: GlassRing::THICK, arc }.draw(&mut Canvas::new(&mut shown), &soft, false, amount);
             shown
         };
         let at = |shown: &Surface, degrees: i64| {
@@ -346,11 +376,11 @@ mod tests {
         assert!([95, 180, 270, 350].iter().all(|&degrees| gray(at(&rest, degrees)) < 40 && at(&rest, degrees) != 0x203040), "Glas");
         assert!([5, 80].iter().all(|&degrees| at(&rest, degrees) == 0x203040), "offen");
         assert!(rest.read(200)[200] == 0x203040 && rest.read(0)[0] == 0x203040);
-        let half = shown(Arc { from: TURN / 2, length: TURN / 2 }, 255);
+        let half = shown(Arc { from: TURN / 2, length: TURN / 2, hue: Hue::Spread }, 255);
         assert!(gray(at(&half, 200)) > 60 && at(&half, 140) == at(&rest, 140) && at(&half, 45) == 0x203040);
         // Rundherum bunt, und nirgends ändert es sich schnell.
         for from in [0, TURN / 3, TURN - 1] {
-            let whole = shown(Arc { from, length: TURN }, 255);
+            let whole = shown(Arc { from, length: TURN, hue: Hue::Spread }, 255);
             let around: Vec<_> = (0..=720).map(|half| { let (x, y) = around(half * TURN / 720, 150); whole.read(200 + y as i32)[(200 + x) as usize] }).collect();
             assert!(around.windows(2).all(|two| [0, 8, 16].iter().all(|&shift| (two[0] >> shift & 255).abs_diff(two[1] >> shift & 255) < 16)), "Kante bei {from}");
             assert!(around.iter().all(|&color| color != 0x203040));
@@ -364,10 +394,10 @@ mod tests {
         let soft = Soft::new(&picture(400, 400, |x, y| (x as u32 / 2) << 16 | (y as u32 / 2) << 8 | 0x70)).unwrap();
         let shown = |left: i32, right: i32, arc: Arc| {
             let mut shown = picture(400, 400, |_, _| 0x506070);
-            GlassRing { center: (200, 200), radius: 130, arc }.draw(&mut Canvas::new(&mut shown).clipped(&Rect::new(left, 0, right, 400)), &soft, false, 255);
+            GlassRing { center: (200, 200), radius: 130, thick: GlassRing::THICK, arc }.draw(&mut Canvas::new(&mut shown).clipped(&Rect::new(left, 0, right, 400)), &soft, false, 255);
             shown
         };
-        for arc in [Arc::REST, Arc { from: TURN / 5, length: TURN * 2 / 3 }, Arc { from: 0, length: TURN }] {
+        for arc in [Arc::REST, Arc { from: TURN / 5, length: TURN * 2 / 3, hue: Hue::Spread }, Arc { from: 0, length: TURN, hue: Hue::Spread }] {
             let whole = shown(0, 400, arc);
             for (left, right) in [(203, 400), (61, 214), (300, 307), (75, 76)] {
                 let part = shown(left, right, arc);

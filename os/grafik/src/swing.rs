@@ -43,6 +43,17 @@ impl Swing {
         self.advance(now);
         self.next = Some((if there { WHOLE } else { 0 }, way, now + wait * MILLISECOND));
     }
+    /// Zu irgendeiner Stelle von 0 bis 1024, den Schwung nimmt es mit. Ist es schon dorthin unterwegs, ändert sich nichts.
+    pub fn aim(&mut self, part: i32, way: Way, now: u64) {
+        let goal = i64::from(part) << 10;
+        if self.next.is_none() && self.goal != goal {
+            self.run(now);
+            if matches!(way, Way::Slowing(_)) {
+                self.speed = 0;
+            }
+            (self.goal, self.way, self.from) = (goal, way, (self.now, now));
+        }
+    }
     pub fn is_moving(&self) -> bool {
         self.next.is_some() || self.now != self.goal || self.speed != 0
     }
@@ -119,6 +130,22 @@ pub fn shake(past: u64, width: i64) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Kommt die nächste Ziffer, bevor die Feder steht, geht es im selben Zug weiter.
+    #[test]
+    fn aims_without_a_stop() {
+        let mut swing = Swing::still(false);
+        let (mut last, mut fastest) = (0, 0);
+        for past in 0..2000u64 {
+            let now = START + past * MILLISECOND;
+            swing.aim(256 * (past / 150 + 1).min(4) as i32, Way::Spring(100, 100), now);
+            swing.advance(now);
+            assert!(swing.part() >= last && swing.part() <= 1024 && swing.part() - last < 12, "{past}: {last} {}", swing.part());
+            assert!(!(100..600).contains(&past) || swing.speed > 0, "Bleibt bei {past} stehen");
+            (last, fastest) = (swing.part(), fastest.max(swing.part() - last));
+        }
+        assert!(last == 1024 && fastest > 1 && !swing.is_moving());
+    }
 
     const START: u64 = 77 * SECOND as u64;
     /// So rechnet der Entwurf: Feder in Schritten von 2 Millisekunden.

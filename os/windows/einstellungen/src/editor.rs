@@ -8,7 +8,7 @@ use crate::{lock::{self, Choice}, slider::{self, Moving}, stage::{self, Back, Pe
 use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
-use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
+use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FIELD, FIELD_DOWN, GO}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
 use gui::*;
 use nt::{lock::*, option::BAR_CALM};
 
@@ -475,9 +475,9 @@ impl Editor {
                 _ if self.tab != ON_LOGIN => None,
                 Person => Some(areas[0].grown(6)),
                 Input => {
-                    let wide = if scene.crew.named || self.people.accounts.own().is_none_or(|own| own.secret) { FIELD.0 } else { 140 };
-                    let first = if scene.crew.named { 64 } else { FIELD_DOWN[0] };
-                    Some(Rect::sized(places.fixed.input.0, places.fixed.input.1 + first, wide, FIELD_DOWN[usize::from(scene.crew.named)] + FIELD.1 - first))
+                    let wide = if scene.crew.named || self.people.accounts.own().is_none_or(|own| own.secret) { FIELD.0 } else { GO };
+                    let (left, top) = places.fixed.input;
+                    Some(Rect::sized(left + (FIELD.0 - wide) / 2, top, wide, FIELD_DOWN[usize::from(scene.crew.named)] + FIELD.1))
                 }
                 List => Some(areas[2]).filter(|area| !area.is_empty()),
                 Power => Some(areas[3]),
@@ -497,13 +497,14 @@ impl Editor {
         }
         let area = self.area(part).unwrap_or_default();
         match part {
-            Person => (area.left + 6 + FACE / 2, area.top + 6 + FACE / 2),
+            Person => self.scene(look, |scene| {
+                let fixed = scene.fixed();
+                (fixed.person.0 + fixed.face / 2, fixed.person.1 + fixed.face / 2)
+            }),
             Clock => self.scene(look, |scene| {
                 let places = scene.places();
                 ((places.clock.left + places.clock.right) / 2, places.clock.top + places.clock_size * if look.flags & LOCK_DATE != 0 { 64 } else { 50 } / 100)
             }),
-            // Ohne Kennwort steht dort nur ein Knopf, den Platz des Felds hat er trotzdem.
-            Input => (area.left + FIELD.0 / 2, (area.top + area.bottom) / 2),
             _ => ((area.left + area.right) / 2, (area.top + area.bottom) / 2),
         }
     }

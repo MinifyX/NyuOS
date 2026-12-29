@@ -104,6 +104,8 @@ pub const LOCK_LOGIN_CLOCK: u32 = 16;
 pub const LOCK_SKY: u32 = 32;
 /// Keine Uhr auf dem Sperrbild
 pub const LOCK_NO_CLOCK: u32 = 64;
+/// An der Spitze des Rings steht, wie viele Ziffern schon getippt sind.
+pub const LOCK_COUNT: u32 = 128;
 
 impl LockLook {
     /// So sieht es aus, bis jemand etwas ändert.
@@ -111,7 +113,7 @@ impl LockLook {
         sky: [0xeef0f4, 0xccd1db], reserved: 0, spots: [[AUTO; 2]; SPOTS], shows: [[Show { kind: 0, amount: 0, wind: 0, speed: 0 }; MOST_SHOWS]; 3],
         pace: [50; 3], rest: 0, cells: 0 };
     pub fn is_fine(&self) -> bool {
-        self.reserved == 0 && self.rest == 0 && self.flags < 128 && self.size < 3 && self.bold < 2 && self.place.iter().all(|&at| at <= 1000) && self.sky.iter().all(|&color| color <= 0xff_ffff)
+        self.reserved == 0 && self.rest == 0 && self.flags < 256 && self.size < 3 && self.bold < 2 && self.place.iter().all(|&at| at <= 1000) && self.sky.iter().all(|&color| color <= 0xff_ffff)
             && self.spots.iter().all(|&[x, y]| x <= 1000 && y <= 1000 || [x, y] == [AUTO; 2]) && self.pace.iter().all(|&pace| pace <= 100)
             && self.shows.iter().flatten().all(Show::is_fine)
     }

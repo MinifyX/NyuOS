@@ -15,7 +15,7 @@ extern "system" {
 }
 const KEY: &str = r"Software\NyuOS\Sperrbild";
 /// Was hier noch nicht steht, ist wie am ersten Tag.
-const FLAGS: [(&str, u32); 6] = [("Ring", LOCK_RING), ("OhneUhr", LOCK_NO_CLOCK), ("Sekunden", LOCK_SECONDS), ("Datum", LOCK_DATE), ("AnmeldeRing", LOCK_LOGIN_RING), ("AnmeldeUhr", LOCK_LOGIN_CLOCK)];
+const FLAGS: [(&str, u32); 7] = [("Ring", LOCK_RING), ("OhneUhr", LOCK_NO_CLOCK), ("Sekunden", LOCK_SECONDS), ("Datum", LOCK_DATE), ("AnmeldeRing", LOCK_LOGIN_RING), ("AnmeldeUhr", LOCK_LOGIN_CLOCK), ("Zahl", LOCK_COUNT)];
 const PICTURE: &str = "Bild";
 /// Eigene Stellen, Effekte und Tempo als Zahlen mit Leerzeichen dazwischen, das Gemalte als Bytes
 const SPOTS_AT: &str = "Stellen";
@@ -82,6 +82,10 @@ impl Choice {
         try_on(&|look| numbers(PACE).map(|all| look.pace = all));
         let cells = store::bytes(KEY, CELLS_AT, PAINTED).filter(|cells| cells.len() == PAINTED).unwrap_or_else(|| alloc::vec![0; PAINTED]);
         Choice { look, motif: store::number(KEY, "MotivFrei") != Some(0), picture: store::text(KEY, PICTURE).filter(|path| !path.is_empty()), cells, hidden: numbers(HIDDEN).unwrap_or_default() }
+    }
+    /// Zählt der Ring beim Tippen der PIN mit?
+    pub fn counts(&self) -> bool {
+        self.look.flags & LOCK_COUNT != 0
     }
     pub fn save(&self) -> bool {
         let look = &self.look;
