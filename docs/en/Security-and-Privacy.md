@@ -32,6 +32,14 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 
 You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
 
+## On the go in someone else's network
+
+- **Unrecognized:** In networks you don't know, your PC uses a random address and doesn't tell its name. That way nobody there recognizes it tomorrow. In private networks the real address always applies, so shares and fixed addresses keep working.
+- **A network won't let you in?** Some only allow known devices. Switch to "Immer echt" (Always real) there.
+- **Is someone listening?** NyuOS reports signs of it, for example when a second device pretends to be the router. Someone who only listens quietly leaves no traces. That is why it says "Keine Anzeichen gefunden" (No signs found) at most.
+
+You find both in the settings under "Netzwerk" (Network).
+
 ## Malware protection
 
 The malware protection works in two ways.
