@@ -312,7 +312,12 @@ pub fn test() {
             let (clock, net) = (d.clock_on(0), d.net_on(0));
             d.pretend_sound(Some(board.clone()));
             let sign = d.sound_on(0);
-            assert!(sign.meet(&d.signs_on(0)) == sign && sign.meet(&d.net_on(0)).is_empty() && sign.meet(&d.clock_on(0)).is_empty(), "{name}: {sign:?} {:?} {:?}", d.net_on(0), d.clock_on(0));
+            // Im Dock liegt die Uhr mit den Zeichen auf einer Fläche. Dort zählt, wo ihre Schrift anfängt.
+            let mut words = d.clock_on(0);
+            if d.has_dock() {
+                if d.dock.look.is_upright() { words.top = d.dock_signs(0).bottom } else { words.left = words.right - 15 - d.clock_wide() }
+            }
+            assert!(sign.meet(&d.signs_on(0)) == sign && sign.meet(&d.net_on(0)).is_empty() && !words.is_empty() && sign.meet(&words).is_empty(), "{name}: {sign:?} {:?} {:?}", d.net_on(0), d.clock_on(0));
             d.paint();
             assert_eq!(d.stale(&d.all()), None, "{name}: Zeichen");
             let at = middle(sign);
