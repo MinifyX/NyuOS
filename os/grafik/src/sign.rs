@@ -54,6 +54,10 @@ pub const NET: &[Stroke] = &[Stroke::Line(&[(74, 30), (126, 30), (126, 72), (74,
 pub const INFO: &[Stroke] = &[Stroke::Arc((100, 100), 72, 0, 360), Stroke::Line(&[(100, 92), (100, 136)]), Stroke::Dot((100, 65), 9)];
 pub const WARNING: &[Stroke] = &[Stroke::Arc((100, 100), 72, 0, 360), Stroke::Line(&[(100, 62), (100, 106)]), Stroke::Dot((100, 134), 9)];
 /// Womit man sich anmeldet: Ziffernfeld, Finger, Gesicht, Sicherheitsschlüssel und Tastatur
+/// Letztes Zeichen löschen
+pub const WIPE: &[Stroke] = &[Stroke::Line(&[(72, 46), (166, 46), (166, 154), (72, 154), (26, 100), (72, 46)]), Stroke::Line(&[(98, 80), (138, 120)]), Stroke::Line(&[(138, 80), (98, 120)])];
+/// Wer noch keinen Namen genannt hat
+pub const PERSON: &[Stroke] = &[Stroke::Arc((100, 72), 34, 0, 360), Stroke::Curve([(38, 166), (42, 116), (158, 116), (162, 166)])];
 pub const PIN: &[Stroke] = &[Stroke::Dot((50, 50), 13), Stroke::Dot((100, 50), 13), Stroke::Dot((150, 50), 13), Stroke::Dot((50, 100), 13), Stroke::Dot((100, 100), 13),
     Stroke::Dot((150, 100), 13), Stroke::Dot((50, 150), 13), Stroke::Dot((100, 150), 13), Stroke::Dot((150, 150), 13)];
 pub const FINGER: &[Stroke] = &[Stroke::Arc((100, 100), 60, 287, 120), Stroke::Curve([(160, 93), (162, 112), (160, 130), (155, 146)]), Stroke::Curve([(40, 113), (40, 126), (38, 136), (34, 145)]),

@@ -10,7 +10,7 @@ NyuOS is young and has not been reviewed by anyone outside. Don't rely on it wit
 - The first account is an administrator and has no password at first. Set one if others can get to the computer.
 - Your password is not stored in plain text anywhere. Only a value is stored from which it is very hard to guess.
 - From the fifth wrong attempt on you have to wait, longer each time, up to five minutes.
-- A PIN is available in addition if your account has a password. It has at least six characters, and NyuOS does not accept simple ones like 123456. It only works on this computer and only after you have signed in once with the password since switching on or signing out.
+- A PIN is available in addition if your account has a password. Six characters or more are recommended, four also work after a hint. NyuOS does not accept simple ones like 1234 or 123456. It only works on this computer and only after you have signed in once with the password since switching on. So that the last digit unlocks by itself, NyuOS remembers how long the PIN is, and anyone can tell from the ring. The switch "PIN ohne Eingabetaste" (PIN without Enter) turns that off.
 - Programs can have small secrets encrypted with your password. If someone else resets your password, these secrets are lost.
 
 Planned: Signing in with finger, face and security key.

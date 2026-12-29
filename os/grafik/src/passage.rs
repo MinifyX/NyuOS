@@ -3,7 +3,7 @@
 //! ganzen Bildschirm, die Einstellungen ihre kleinen Bilder.
 //!
 //! Jeder Teil hat seine eigene Bewegung. Kehrt der Weg um, geht jeder von dort weiter, wo er gerade ist.
-use crate::{logo::{REST_ARC, TURN}, swing::{Swing, Way}, GlassRing};
+use crate::{Color, logo::{REST_ARC, TURN}, swing::{Swing, Way}, GlassRing};
 use nt::option::*;
 
 /// Der ganze Weg, ein ganzer Punkt oder die eigene Größe, je nachdem, was gemeint ist
@@ -179,6 +179,8 @@ pub struct View {
 pub struct Flight {
     pub center: (i64, i64),
     pub radius: i64,
+    /// Halbe Dicke, siehe `GlassRing::thick`
+    pub thick: i32,
     pub alpha: u32,
 }
 fn strength(part: i64) -> u32 {
@@ -260,18 +262,21 @@ impl Passage {
         let fine = |value: i32| i64::from(value) * 256;
         let (center, radius) = ((fine(ring.center.0), fine(ring.center.1)), fine(ring.radius));
         let fades = strength(ONE - part);
+        // Um das Profilbild ist er dünn, das Zeichen im Startknopf ist dick.
+        let thicker = between(ring.thick.into(), GlassRing::THICK.into(), part) as i32;
+        let thick = ring.thick;
         match self.kind {
-            RING => Flight { center, radius: between(radius, far * 256, part), alpha: strength((ONE - part) * 5) },
+            RING => Flight { thick: thicker, center, radius: between(radius, far * 256, part), alpha: strength((ONE - part) * 5) },
             START => {
                 let ((x, y), size) = (goal.0, fine(goal.1));
                 // Erst zur Seite und dann hinunter, und schneller klein als am Ziel.
                 let down = times(times(part, part), ONE * 16 / 10 - part * 6 / 10);
                 let center = (between(center.0, fine(x), part), between(center.1, fine(y), down));
-                Flight { center, radius: between(radius, size, ONE - power(ONE - part, 48)), alpha: strength((ONE - part) * 12) }
+                Flight { thick: thicker, center, radius: between(radius, size, ONE - power(ONE - part, 48)), alpha: strength((ONE - part) * 12) }
             }
-            FADE => Flight { center, radius: radius + times(radius, part) / 20, alpha: fades },
-            PIECES => Flight { center, radius: radius - times(radius, part) * 13 / 100, alpha: fades },
-            _ => Flight { center, radius, alpha: 255 },
+            FADE => Flight { thick, center, radius: radius + times(radius, part) / 20, alpha: fades },
+            PIECES => Flight { thick, center, radius: radius - times(radius, part) * 13 / 100, alpha: fades },
+            _ => Flight { thick, center, radius, alpha: 255 },
         }
     }
 }
@@ -280,14 +285,41 @@ impl Passage {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Arc {
     pub from: i64,
+    /// 0: Der Ring ist nur aus Glas.
     pub length: i64,
+    pub hue: Hue,
+}
+/// Woher ein Punkt im Bogen seine Farbe hat
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Hue {
+    /// Auf dem Bogen liegen immer alle Farben, egal wie lang er ist.
+    Spread,
+    /// Jede Farbe hat im Ring ihren festen Platz, ein längerer Bogen zeigt mehr davon.
+    Fixed,
+    Only(Color),
 }
 impl Arc {
-    pub const REST: Arc = Arc { from: REST_ARC.0, length: REST_ARC.1 };
+    pub const REST: Arc = Arc { from: REST_ARC.0, length: REST_ARC.1, hue: Hue::Spread };
     /// `by` dreht alles, `grown` zieht das vordere Ende einmal herum, `shrunk` holt danach das hintere nach.
     fn new(by: i64, grown: i64, shrunk: i64) -> Arc {
         let more = TURN - REST_ARC.1;
-        Arc { from: (REST_ARC.0 + by + times(more, shrunk)).rem_euclid(TURN), length: REST_ARC.1 + times(more, grown - shrunk) }
+        Arc { from: (REST_ARC.0 + by + times(more, shrunk)).rem_euclid(TURN), length: REST_ARC.1 + times(more, grown - shrunk), hue: Hue::Spread }
+    }
+    /// So voll ist der Ring beim Tippen einer PIN, `part` von 1024. Er füllt sich von oben im Uhrzeigersinn.
+    pub fn filled(part: i32, wrong: Option<Color>) -> Arc {
+        Arc { from: 0, length: i64::from(part.clamp(0, 1024)) * TURN / 1024, hue: wrong.map_or(Hue::Fixed, Hue::Only) }
+    }
+    /// Der ruhende Bogen verschwindet, `part` von 1024 ist noch da.
+    pub fn fading(part: i32) -> Arc {
+        Arc { length: REST_ARC.1 * i64::from(part.clamp(0, 1024)) / 1024, ..Self::REST }
+    }
+    /// So viele Farben liegen auf dem Bogen, mal 256. Fünf sind es in Ruhe, und alle sechs schließen den Kreis ohne Kante.
+    pub(crate) fn colors(&self) -> i64 {
+        let length = self.length.clamp(1, TURN);
+        match self.hue {
+            Hue::Fixed => length * (5 * 256 + (length - TURN * 4 / 5).max(0) * 5 * 256 / TURN) / TURN,
+            _ => 5 * 256 + (length - REST_ARC.1).max(0) * 256 / (TURN - REST_ARC.1),
+        }
     }
 }
 /// Grad in Teilen eines Kreises
@@ -306,6 +338,8 @@ pub enum Turn {
     Leaves { waited: i64, from: i64, to: i64, speed: i64, long: i64, rests: bool },
     /// Beim Sperren kommt der Ring bunt an und wird wieder zu Glas.
     Locks { long: i64, grows: bool },
+    /// Nach einer PIN ist er voll und wird auf dem Weg wieder zum Zeichen.
+    Empties { long: i64 },
 }
 impl Turn {
     /// Wie weit sie beim Prüfen nach dieser Zeit ist, und wie schnell
@@ -333,6 +367,10 @@ impl Turn {
         let to = if rests { (least + degrees(60)).div_euclid(TURN) * TURN + TURN + REST_ARC.1 } else { least };
         Turn::Leaves { waited, from, to, speed, long, rests }
     }
+    /// `None`: Der Ring bleibt voll, bis er weg ist.
+    pub fn empties(kind: usize, pace: i64) -> Option<Turn> {
+        (kind == START).then(|| Turn::Empties { long: 700 * MS * 20 / pace })
+    }
     pub fn locks(kind: usize, pace: i64) -> Option<Turn> {
         match kind {
             RING => Some(Turn::Locks { long: 640 * MS * 20 / pace, grows: false }),
@@ -343,7 +381,7 @@ impl Turn {
     pub fn is_done(&self, past: i64) -> bool {
         match *self {
             Turn::Waits => false,
-            Turn::Leaves { long, .. } | Turn::Locks { long, .. } => past >= long,
+            Turn::Leaves { long, .. } | Turn::Locks { long, .. } | Turn::Empties { long } => past >= long,
         }
     }
     /// `past` Mikrosekunden, seit diese Bewegung anfing
@@ -356,6 +394,12 @@ impl Turn {
                 let (square, cube) = (times(t, t), times(times(t, t), t));
                 let by = from + times(to - from, 3 * square - 2 * cube) + times(speed * (long / MS) / 1000, cube - 2 * square + t);
                 Arc::new(by, grown(waited + past), if rests { soft(part(past - 230 * MS, long - 230 * MS)) } else { 0 })
+            }
+            Turn::Empties { long } => {
+                // Voll fängt die Farbe oben an, am Ende liegt sie an ihrem Platz.
+                let first = -REST_ARC.0;
+                let t = soft(part(past, long));
+                Arc::new(first + times((REST_ARC.1 - first).rem_euclid(TURN), t), ONE, t)
             }
             Turn::Locks { long, grows } => {
                 let rest = ONE - part(past, long);
@@ -391,12 +435,12 @@ mod tests {
     /// Jede Art kommt in beiden Richtungen an, und mitten darin umgekehrt springt nichts.
     #[test]
     fn arrives_and_turns_around() {
-        let ring = GlassRing { center: (1325, 583), radius: 420, arc: Arc::REST };
+        let ring = GlassRing { center: (1325, 583), radius: 420, thick: GlassRing::THICK, arc: Arc::REST };
         for kind in 0..COUNT {
             let mut way = Passage::still(kind, false);
             let first = way.view();
             assert!(first.pieces == [(255, 0); 4] && first.up == 0 && (kind == SLIDE || first.back == 0));
-            assert_eq!(way.ring(&ring, ((46, 1038), 15), 1720), Flight { center: (1325 * 256, 583 * 256), radius: 420 * 256, alpha: 255 }, "{kind}");
+            assert_eq!(way.ring(&ring, ((46, 1038), 15), 1720), Flight { center: (1325 * 256, 583 * 256), radius: 420 * 256, thick: 146, alpha: 255 }, "{kind}");
             for (opens, pause) in [(true, 300), (false, 90), (true, 5000), (false, 200), (true, 60), (false, 5000)] {
                 let before = way;
                 way.send(opens);
@@ -428,7 +472,7 @@ mod tests {
     }
     #[test]
     fn lands_in_the_start_button() {
-        let ring = GlassRing { center: (1325, 583), radius: 420, arc: Arc::REST };
+        let ring = GlassRing { center: (1325, 583), radius: 420, thick: GlassRing::THICK, arc: Arc::REST };
         let flight = Passage { now: [ONE; PARTS], ..Passage::still(START, true) }.ring(&ring, ((46, 1038), 15), 1720);
         assert_eq!((flight.center, flight.radius), ((46 * 256, 1038 * 256), 15 * 256));
     }
