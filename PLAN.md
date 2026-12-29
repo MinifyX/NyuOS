@@ -209,7 +209,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Pinsel:** Jeder Effekt lässt sich auch malen, also auch Sterne, Blätter und Funken. Neu sind Prisma, Wind und Wellen, als Pinsel und für den ganzen Bildschirm. Ein Feld hat bisher nur Platz für sieben Pinsel, dafür braucht das Netz ein neues Format, das alte bleibt lesbar
   - **Prisma** wird gezogen: Aus Anfang, Richtung und Länge entstehen Regenbogenstreifen, die wie gebrochenes Licht über dem Bild liegen (Mini, 29.12.2026). Dafür speichert das Format auch Striche mit Richtung und nicht nur Felder. Wind weht ebenso in die gezogene Richtung
 - **Editor für Sperrbild und Anmelden:** Er ruckelt beim Verschieben. Messen, dann beheben
-- **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design
+- **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design. Der Wechsel richtet sich nach der Uhrzeit, Sonnenstand ist ein Schalter dazu und braucht keine Ortung
 - **Uhr hinter dem Motiv:** Erkennt NyuOS auf dem Sperrbild vorn eine Person, ein Tier oder einen Berg, liegt die Uhr ein Stück dahinter, so wie bei Apple.
   - Die Erkennung läuft nur auf dem PC, einmal beim Auswählen des Bildes. Gespeichert wird eine Maske zum Bild. Der Rand lässt sich im Editor mit dem Pinsel nachbessern
   - Die Uhrzeit bleibt immer lesbar: Wird zu viel verdeckt, rutscht die Uhr höher. Ohne klares Motiv bleibt sie vorn
