@@ -30,6 +30,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 - **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager und PuTTY
 - **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum und Einstellungen, scharf auf hochauflösenden Bildschirmen
+- **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit
 - **Mehrere Benutzer** mit Kennwort, eigenen Ordnern und Sperrbild, dazu sechs Übergänge zum Schreibtisch zur Wahl. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN
 - **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten, Fotos, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager und eine Eingabezeile mit `cmd.exe` und SSH
 - **Eigene Klänge** für 50 Anlässe, vom Startton bis zum angesteckten USB-Stick. Jeder lässt sich tauschen, leiser stellen und ausschalten
