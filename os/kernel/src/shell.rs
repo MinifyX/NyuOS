@@ -149,7 +149,7 @@ fn serve() {
             let open = move || if let Err(message) = open_chosen(&path, admin) {
                 println!("{message}");
                 desktop::launch::failed(if path == desktop::start::BIN { desktop::start::FILES } else { &path });
-                desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
+                desktop::notice::show("Programm startet nicht".into(), message, "Klicken zeigt das Protokoll.".into());
             };
             if scheduler::spawn("Programmstart", NORMAL, open).is_none() {
                 desktop::notice::show("Programm startet nicht".into(), "Zu wenig Speicher.".into(), String::new());
@@ -159,7 +159,7 @@ fn serve() {
             let open = move || if let Err(message) = run::obey(&path, &arguments, admin) {
                 println!("{message}");
                 desktop::launch::failed(&path);
-                desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
+                desktop::notice::show("Programm startet nicht".into(), message, "Klicken zeigt das Protokoll.".into());
             };
             if scheduler::spawn("Programmstart", NORMAL, open).is_none() {
                 desktop::notice::show("Programm startet nicht".into(), "Zu wenig Speicher.".into(), String::new());
@@ -184,7 +184,7 @@ fn serve() {
         if crate::layouts::wants_detect() {
             if let Err(message) = launch(desktop::start::SETTINGS, "/erkennen") {
                 println!("{message}");
-                desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
+                desktop::notice::show("Programm startet nicht".into(), message, "Klicken zeigt das Protokoll.".into());
             }
         }
         if let Some(kind) = desktop::start::next_wish() {

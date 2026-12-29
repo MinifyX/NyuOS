@@ -553,6 +553,12 @@ pub unsafe extern "system" fn RaiseException(code: u32, flags: u32, count: u32, 
     }
     RtlRaiseException((&raw mut record).cast());
 }
+/// Beendet das Programm sofort, ohne jemanden zu fragen. Übrig bleibt der Fehler, den es selbst nennt.
+#[bridge::export]
+pub unsafe extern "system" fn RaiseFailFastException(record: *const u32, _context: u64, _flags: u32) {
+    const FAIL_FAST: u32 = 0xc000_0602;
+    TerminateProcess(u64::MAX, if record.is_null() { FAIL_FAST } else { record.read() });
+}
 #[bridge::export]
 pub unsafe extern "system" fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32 {
     give(&r"C:\Windows\System32".encode_utf16().collect::<Vec<_>>(), buffer, size)

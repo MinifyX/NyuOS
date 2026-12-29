@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seltener gebrauchte Auskünfte über Fenster und Zeichnungen einzelner Bedienelemente
-use crate::{button, draw::DrawTextW, gdi::*, message::*, *};
+use crate::{button, draw::DrawTextW, gdi::*, *};
 use grafik::theme::*;
 
 /// DRAWTEXTPARAMS: Größe, Breite eines Tabulators, linker und rechter Rand, gezeichnete Zeichen
@@ -183,6 +183,17 @@ pub unsafe extern "system" fn GetUpdateRgn(handle: u64, region: u64, _erase: i32
 #[bridge::export]
 pub unsafe extern "system" fn SendMessageTimeoutW(window: u64, message: u32, first: u64, second: i64, _flags: u32,
     milliseconds: u32, result: *mut u64) -> i64 {
+    send_in_time(window, message, first, second, milliseconds, result, false)
+}
+#[bridge::export]
+pub unsafe extern "system" fn SendMessageTimeoutA(window: u64, message: u32, first: u64, second: i64, _flags: u32,
+    milliseconds: u32, result: *mut u64) -> i64 {
+    send_in_time(window, message, first, second, milliseconds, result, true)
+}
+unsafe fn send_in_time(window: u64, message: u32, first: u64, second: i64, milliseconds: u32, result: *mut u64, ansi: bool) -> i64 {
+    if !result.is_null() {
+        result.write(0);
+    }
     if let Some(id) = message::outside(window).filter(|_| message == message::WM_COPYDATA) {
         let Some(answer) = message::give_data(id, first, second, milliseconds) else { return 0 };
         if !result.is_null() {
@@ -193,7 +204,7 @@ pub unsafe extern "system" fn SendMessageTimeoutW(window: u64, message: u32, fir
     if !state().windows.contains_key(&window) {
         return fail(ERROR_INVALID_WINDOW).into();
     }
-    let answer = SendMessageW(window, message, first, second);
+    let answer = message::send_from(window, message, first, second, ansi);
     if !result.is_null() {
         result.write(answer as u64);
     }

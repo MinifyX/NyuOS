@@ -74,6 +74,8 @@ If you copied something from the browser, NyuOS warns you first. Real websites n
 
 The program is called "Konsole" (Console) and has tabs. It understands the usual commands of the Windows command prompt and a few of its own.
 
+Messages from NyuOS itself are not shown there, they go to the log. When a program fails, clicking the notification opens the log in its own tab. It usually also says what was missing.
+
 | Command | What it does |
 |---|---|
 | `hilfe` | Lists the commands |

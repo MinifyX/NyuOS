@@ -44,7 +44,7 @@ refuse! {
         DrawThemeText(9) DrawThemeTextEx(9) EnableThemeDialogTexture(2) GetThemeBackgroundContentRect(6) GetThemeColor(5) GetThemeFont(6)
         GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) GetThemeMargins(7);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
-    NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
+    NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmEnableBlurBehindWindow(2) DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);
     // Den Rahmen zeichnet und bedient der Kernel, `dwmapi` nimmt keine Nachricht an.
     0 => i32 = 0 => DwmDefWindowProc(5);

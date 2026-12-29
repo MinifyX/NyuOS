@@ -1689,7 +1689,7 @@ pub fn test_windows(rounds: i32) {
         assert!(d.notices.len() == 4 && d.active == 1, "Meldung nimmt die Tastatur");
         d.close(1);
         let area = d.notice_area();
-        // Das Zeichen schließt nur, der Rest öffnet die Konsole.
+        // Das Zeichen schließt nur, der Rest zeigt das Protokoll in der Konsole.
         d.click(area.right - 20, area.top + 20);
         assert!(d.notices.len() == 3 && !d.find(1).unwrap().is_shown());
         d.click(area.left + 20, area.bottom - 10);

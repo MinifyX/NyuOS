@@ -74,6 +74,8 @@ Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verla
 
 Das Programm heißt „Konsole“ und hat Tabs. Es versteht die üblichen Befehle der Windows-Eingabeaufforderung und einige eigene.
 
+Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert ein Programm, öffnet ein Klick auf die Mitteilung das Protokoll in einem eigenen Tab. Dort steht meist auch, was gefehlt hat.
+
 | Befehl | Was er macht |
 |---|---|
 | `hilfe` | Nennt die Befehle |

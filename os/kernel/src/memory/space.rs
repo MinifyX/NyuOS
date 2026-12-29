@@ -5,7 +5,7 @@
 //! gesperrt. Auf CPUs mit Meltdown-Lücke reicht diese Sperre nicht: Dort bekommt jeder
 //! Prozess eine zweite Tabelle, in der vom Kernel nur der Einstieg zu sehen ist.
 //! Umgeschaltet wird beim Ein- und Ausstieg in `interrupts`.
-use super::{frames, image::{Fresh, Lazy}, paging::{self, Evict, Rights}, pointer, section::{Section, GROUP}, user, LARGE_PAGE, PAGE};
+use super::{frames, image::{Fresh, Lazy}, paging::{self, Evict, Rights}, pointer, shared, section::{Section, GROUP}, user, LARGE_PAGE, PAGE};
 use crate::{fat::File, inspect::Usage, job::Job, random};
 use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec::Vec};
 use core::sync::atomic::Ordering::Relaxed;
@@ -179,7 +179,7 @@ impl Space {
     }
 
     fn is_free(&self, start: u64, end: u64) -> bool {
-        self.regions.range(..end).next_back().is_none_or(|(_, &last)| last <= start)
+        !shared::meets(start, end) && self.regions.range(..end).next_back().is_none_or(|(_, &last)| last <= start)
     }
 
     /// Reserviert einen Bereich an einer festen Adresse.
@@ -209,7 +209,8 @@ impl Space {
     }
     fn reserve_after(&mut self, place: &mut u64, size: u64) -> Result<(), Status> {
         let mut at = *place;
-        for (&start, &end) in &self.regions {
+        for (start, end) in self.regions.range(..shared::START).map(|(&start, &end)| (start, end)).chain([(shared::START, shared::END)])
+            .chain(self.regions.range(shared::END..).map(|(&start, &end)| (start, end))) {
             if end <= at {
                 continue;
             }
@@ -242,7 +243,7 @@ impl Space {
     fn reserve_high(&mut self, size: u64) -> Result<u64, Status> {
         // Zuerst unter 2 GiB, das vertragen alle Programme. Darüber nur, wenn unten nichts mehr frei ist.
         let slack = random::below(128) * GRANULARITY;
-        self.reserve_below(self.limit.min(1 << 31), size, slack).or_else(|_| self.reserve_below(self.limit, size, slack))
+        self.reserve_below(self.limit.min(shared::START), size, slack).or_else(|_| self.reserve_below(self.limit, size, slack))
     }
     fn reserve_below(&mut self, mut top: u64, size: u64, slack: u64) -> Result<u64, Status> {
         for (&start, &end) in self.regions.iter().rev() {
@@ -397,6 +398,14 @@ impl Space {
     /// Holt die Seite einer eingeblendeten Datei und gleich ihre Nachbarn. `false`, wenn es hier nichts zu holen gibt
     /// oder der Zugriff verboten ist.
     pub fn load(&mut self, address: u64, write: bool) -> Result<bool, Status> {
+        if address & !(PAGE - 1) == shared::START {
+            if !write && self.page(shared::START).is_err() {
+                let page = shared::page().ok_or(Status::NO_MEMORY)?;
+                unsafe { paging::map_shared(self.roots, shared::START, page, Rights::Read)? };
+                self.usage.clock.store(true, Relaxed);
+            }
+            return Ok(!write);
+        }
         let Some(start) = self.view(address) else {
             return match self.lazy(address) {
                 Some((base, _)) => self.load_image(base, address, write),
@@ -657,6 +666,11 @@ impl Space {
     /// Zusammenhängender Bereich mit gleichem Zustand ab der Seite von `address`.
     pub fn query(&self, address: u64) -> Region {
         let start = address & !(PAGE - 1);
+        if shared::meets(start, start + PAGE) {
+            let is_page = start == shared::START;
+            return Region { start, end: if is_page { start + PAGE } else { shared::END }, base: shared::START, state: if is_page { State::Committed } else { State::Reserved },
+                rights: is_page.then_some(Rights::Read), mapped: false, image: false };
+        }
         match self.regions.range(..=start).next_back() {
             Some((&base, &end)) if start < end => {
                 if let Some(rights) = self.views.get(&base).and_then(|view| view.rights.as_ref()) {
@@ -673,6 +687,7 @@ impl Space {
             }
             _ => {
                 let end = self.regions.range(start..).next().map_or(self.limit, |(&next, _)| next);
+                let end = if start < shared::START { end.min(shared::START) } else { end };
                 Region { start, end, base: 0, state: State::Free, rights: None, mapped: false, image: false }
             }
         }

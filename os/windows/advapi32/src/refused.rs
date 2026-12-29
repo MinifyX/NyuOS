@@ -26,6 +26,16 @@ refused! {
     u32 = 0 => GetTraceEnableFlags(2);
     u8 = 0 => GetTraceEnableLevel(2);
 }
+/// Gespeichert ist nichts, also passt auch nichts auf die Suche.
+#[bridge::export]
+pub unsafe extern "system" fn CredEnumerateW(_filter: *const u16, _flags: u32, count: *mut u32, list: *mut nt::Word) -> i32 {
+    if count.is_null() || list.is_null() {
+        return fail(87); // ERROR_INVALID_PARAMETER
+    }
+    count.write(0);
+    list.write(0);
+    fail(1168) // ERROR_NOT_FOUND
+}
 /// Gelesen wurde nie etwas, also gibt es auch nichts freizugeben.
 #[bridge::export]
 pub extern "system" fn CredFree(_block: *mut u8) {}

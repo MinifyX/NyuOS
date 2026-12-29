@@ -4,8 +4,8 @@
 //! Die Datei wird nur gelesen, nie geladen. Ihr Inhalt kann beliebig falsch sein, deshalb prüft hier jeder
 //! Zugriff seine Grenzen.
 use alloc::vec::Vec;
-use base::text::slice;
-use client::{kernel32::*, set_last_error, NO_HANDLE};
+use base::text::{from_ansi, from_utf16, slice, utf16, utf8};
+use client::{kernel32::*, set_last_error, Mutex, NO_HANDLE};
 
 const NO_DATA: u32 = 1812;
 const NO_TYPE: u32 = 1813;
@@ -114,6 +114,7 @@ struct Node {
     value_length: usize,
     children: usize,
     end: usize,
+    is_text: bool,
 }
 fn node(data: &[u8], at: usize, limit: usize) -> Option<Node> {
     let (length, count, kind) = (short(data, at)?, short(data, at + 2)?, short(data, at + 4)?);
@@ -134,35 +135,84 @@ fn node(data: &[u8], at: usize, limit: usize) -> Option<Node> {
     let value = next.next_multiple_of(4).min(end);
     let bytes = (if kind == 1 { 2 * count } else { count }).min(end - value);
     Some(Node { name, value, value_length: if kind == 1 { bytes / 2 } else { bytes },
-        children: (value + bytes).next_multiple_of(4).min(end), end })
+        children: (value + bytes).next_multiple_of(4).min(end), end, is_text: kind == 1 })
 }
 fn same(a: &[u16], b: &[u16]) -> bool {
     let lower = |c: &u16| if (65..=90).contains(c) { c + 32 } else { *c };
     a.iter().map(lower).eq(b.iter().map(lower))
 }
 /// `path` geht von Knoten zu Knoten, `\` allein meint den obersten.
-#[bridge::export]
-pub unsafe extern "system" fn VerQueryValueW(block: *const u8, path: *const u16, value: *mut *const u8, length: *mut u32) -> i32 {
-    if block.is_null() || path.is_null() || value.is_null() {
-        return fail(87);
-    }
+unsafe fn search(block: *const u8, path: &[u16]) -> Result<Node, u32> {
     let data = core::slice::from_raw_parts(block, block.cast::<u16>().read_unaligned().into());
-    let Some(mut found) = node(data, 0, data.len()) else { return fail(NO_DATA) };
-    for part in slice(path).split(|&c| c == 92).filter(|part| !part.is_empty()) {
+    let mut found = node(data, 0, data.len()).ok_or(NO_DATA)?;
+    for part in path.split(|&c| c == 92).filter(|part| !part.is_empty()) {
         let mut at = found.children;
         found = loop {
-            let Some(child) = node(data, at, found.end) else { return fail(NO_TYPE) };
+            let child = node(data, at, found.end).ok_or(NO_TYPE)?;
             if same(&child.name, part) {
                 break child;
             }
             at = child.end.next_multiple_of(4);
         };
     }
+    Ok(found)
+}
+#[bridge::export]
+pub unsafe extern "system" fn VerQueryValueW(block: *const u8, path: *const u16, value: *mut *const u8, length: *mut u32) -> i32 {
+    if block.is_null() || path.is_null() || value.is_null() {
+        return fail(87);
+    }
+    let found = match search(block, slice(path)) {
+        Ok(found) => found,
+        Err(error) => return fail(error),
+    };
     value.write(block.add(found.value));
     if !length.is_null() {
         length.write(found.value_length as u32);
     }
     1
+}
+/// Texte in der alten Kodierung. Im Block selbst ist dafür kein Platz, und er darf schreibgeschützt sein. Jeder steht hier einmal und bleibt.
+static TEXTS: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
+#[bridge::export]
+pub unsafe extern "system" fn VerQueryValueA(block: *const u8, path: *const u8, value: *mut *const u8, length: *mut u32) -> i32 {
+    if block.is_null() || path.is_null() || value.is_null() {
+        return fail(87);
+    }
+    let found = match search(block, &utf16(from_ansi(slice(path))).collect::<Vec<u16>>()) {
+        Ok(found) => found,
+        Err(error) => return fail(error),
+    };
+    let (mut start, mut size) = (block.add(found.value), found.value_length);
+    if found.is_text {
+        let units: Vec<u16> = (0..size).map(|i| start.cast::<u16>().add(i).read_unaligned()).collect();
+        let mut text: Vec<u8> = utf8(from_utf16(&units)).collect();
+        size = text.len();
+        // Wer sich nicht auf die Länge verlässt, findet trotzdem ein Ende.
+        text.push(0);
+        let mut texts = TEXTS.lock();
+        let at = texts.iter().position(|known| *known == text).unwrap_or_else(|| {
+            texts.push(text);
+            texts.len() - 1
+        });
+        start = texts[at].as_ptr();
+    }
+    value.write(start);
+    if !length.is_null() {
+        length.write(size as u32);
+    }
+    1
+}
+unsafe fn wide(name: *const u8) -> Vec<u16> {
+    if name.is_null() { alloc::vec![0] } else { utf16(from_ansi(slice(name))).chain([0]).collect() }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetFileVersionInfoSizeA(name: *const u8, unused: *mut u32) -> u32 {
+    GetFileVersionInfoSizeW(wide(name).as_ptr(), unused)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetFileVersionInfoA(name: *const u8, unused: u32, size: u32, target: *mut u8) -> i32 {
+    GetFileVersionInfoW(wide(name).as_ptr(), unused, size, target)
 }
 /// Sprachen einzeln laden müssen wir nicht, alles steht in der Datei selbst.
 #[bridge::export]

@@ -836,10 +836,20 @@ pub unsafe extern "system" fn CoGetObject(_name: *const u16, _options: u64, _kin
     result.cast::<nt::Word>().write(0);
     com::NOT_IMPLEMENTED
 }
-/// Fehler von WinRT mit einem Text dazu. Zuhören tut niemand.
+/// Fehler von WinRT mit einem Text dazu. Zuhören tut niemand. Die Antwort sagt, ob es überhaupt ein Fehler war.
 #[bridge::export]
-pub extern "system" fn RoOriginateError(_error: u32, _message: u64) -> i32 {
-    0
+pub extern "system" fn RoOriginateError(error: u32, _message: u64) -> i32 {
+    (error >> 31) as i32
+}
+/// Dasselbe mit einem gewöhnlichen Text und seiner Länge
+#[bridge::export]
+pub extern "system" fn RoOriginateErrorW(error: u32, _length: u32, _message: *const u16) -> i32 {
+    (error >> 31) as i32
+}
+/// Dasselbe mit einem Fehler aus der Sprache des Programms, etwa einer Ausnahme von C++
+#[bridge::export]
+pub extern "system" fn RoOriginateLanguageException(error: u32, _message: u64, _exception: u64) -> i32 {
+    (error >> 31) as i32
 }
 type Move = unsafe extern "system" fn(nt::Word, *mut Guid, u32, *mut u32) -> u32;
 unsafe fn class_through(stream: u64, class: *mut Guid, method: usize, short: u32) -> u32 {

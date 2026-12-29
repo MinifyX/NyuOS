@@ -101,6 +101,7 @@ mod messages;
 mod automation;
 mod basis;
 mod gaps;
+mod setups;
 mod ground;
 mod cycles;
 mod images;
@@ -411,6 +412,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&words::run(), include_str!("words.txt"));
             packed::run();
             same(&gaps::run(), include_str!("gaps.txt"));
+            same(&setups::run(), include_str!("setups.txt"));
+            setups::dropped();
             same(&calm::run(), include_str!("calm.txt"));
             same(&dead::run(), include_str!("dead.txt"));
             same(&hotkey::run(), include_str!("hotkey.txt"));

@@ -342,6 +342,12 @@ pub unsafe extern "system" fn GetProcessDefaultLayout(layout: *mut u32) -> i32 {
 pub extern "system" fn SetProcessDPIAware() -> i32 {
     1
 }
+/// Bei uns rechnet jedes Programm mit 96 dpi. Ob es sich auskennt, sagt das Programm selbst.
+#[bridge::export]
+pub extern "system" fn IsProcessDPIAware() -> i32 {
+    // -1 und -5 heißen: kennt sich nicht aus.
+    (!matches!(PROCESS_AWARE.load(core::sync::atomic::Ordering::Relaxed), 0 | -1 | -5)).into()
+}
 #[bridge::export]
 pub extern "system" fn SetProcessDpiAwarenessContext(context: i64) -> i32 {
     // Einmal festgelegt, bleibt es dabei.
