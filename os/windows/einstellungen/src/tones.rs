@@ -7,7 +7,7 @@
 use crate::{look::{way, ROW, TITLE}, slider::{self, Moving}, taskbar::{choose_from, knob, line, paint_choice}, *};
 use client::{ntdll::NyuControlSound, Found, NO_HANDLE};
 use grafik::sign::{self, Stroke};
-use nt::{sound::{PLAY_ANYWAY, SOUND_PLAY}, sounds::*, Status};
+use nt::{sound::{PLAY_ANYWAY, SOUND_PLAY}, sounds::{self, *}, Status};
 
 #[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
@@ -81,7 +81,7 @@ impl State {
     }
 }
 fn place(file: &str) -> String {
-    if file.is_empty() { String::new() } else { format!(r"{MEDIA}\{file}.wav") }
+    if file.is_empty() { String::new() } else { format!(r"{}\{file}.wav", sounds::MEDIA) }
 }
 fn usual(event: &Event) -> String {
     place(event.file)
@@ -660,7 +660,7 @@ fn button(row: &Rect) -> Rect {
 unsafe fn lengths() -> Vec<Option<u64>> {
     let mut long = vec![None; FILES.len()];
     let mut data = Found::EMPTY;
-    let search = FindFirstFileW(wide(&format!(r"{MEDIA}\*.wav")).as_ptr(), &mut data);
+    let search = FindFirstFileW(wide(&format!(r"{}\*.wav", sounds::MEDIA)).as_ptr(), &mut data);
     if search == NO_HANDLE {
         return long;
     }

@@ -1006,7 +1006,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
     let (process, texts) = (desktop.find(window).and_then(|window| window.process()).unwrap_or(0), ["Fertig", "Ein längerer Text, der auch in der Liste noch in mehrere Zeilen umbrochen werden muss, damit alles darin Platz findet"]);
     let text = texts[below(2) as usize];
     match below(10) {
-        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, title: ["", "Überschrift"][below(2) as usize], text })),
+        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, silent: true, title: ["", "Überschrift"][below(2) as usize], text })),
         2 => if let Some(entry) = desktop.note(0, &format!("Meldung {}", below(30)), text, false) {
             desktop.show_notice(notice::Notice::new("a"));
             desktop.see_entry(entry);
@@ -1032,7 +1032,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
 pub fn test_program(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
     // Der Schreibtisch selbst läuft nebenher und zeigt eine neue Mitteilung vielleicht schon vorher. Mausbewegungen zählen hier nicht.
     let messages = || messages().into_iter().filter(|message| message.1 == 0x8003).collect::<Vec<_>>();
-    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, title: "Titel", text };
+    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, silent: true, title: "Titel", text };
     // Erst als Karten, danach dasselbe mit der Pille
     let look = with(|d| d.dock.look).unwrap();
     let process = with(|d| {

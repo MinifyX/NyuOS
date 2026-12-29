@@ -43,7 +43,7 @@ struct Order {
     anyway: bool,
 }
 static ORDERS: SpinLock<VecDeque<Order>> = SpinLock::new(VecDeque::new());
-static ORDERED: Event = Event::new(false);
+static ORDERED: scheduler::Event = scheduler::Event::new(false);
 /// Erst wenn es eine Karte gibt, lohnt sich ein Auftrag.
 static READY: AtomicBool = AtomicBool::new(false);
 /// Im Selbsttest hört die Prüfung genau zu, da spielt von allein nichts dazwischen.
