@@ -5,6 +5,7 @@ use alloc::{format, string::String, vec::Vec};
 use core::net::Ipv4Addr;
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 /// Sagt dem Fenster darüber wie ein Eingabefeld Bescheid (EN_…).
 unsafe fn command(handle: u64, code: u32) {

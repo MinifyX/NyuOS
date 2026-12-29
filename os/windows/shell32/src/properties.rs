@@ -1056,7 +1056,9 @@ unsafe fn paint(window: u64) {
     let mut paint = Paint::default();
     let screen = BeginPaint(window, &mut paint);
     let client = size(window);
-    TINT.store(ui::screen()[19], Relaxed);
+    let info = ui::screen();
+    gui::follow_shade();
+    TINT.store(info[19], Relaxed);
     // Erst im Speicher, sonst flackert es.
     let dc = CreateCompatibleDC(screen);
     let bitmap = CreateCompatibleBitmap(screen, client.right.max(1), client.bottom.max(1));

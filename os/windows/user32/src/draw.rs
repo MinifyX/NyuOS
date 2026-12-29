@@ -34,10 +34,7 @@ pub extern "system" fn GetSysColorBrush(index: i32) -> u64 {
 }
 /// Die Pinsel mit der alten Farbe bleiben gültig, denn Programme behalten sie. Neu gefragt gibt es andere.
 pub fn forget_brushes() {
-    let mut brushes = BRUSHES.lock();
-    for index in [13, 26, 28, 29] {
-        brushes[index] = 0;
-    }
+    BRUSHES.lock().fill(0);
 }
 /// Statt eines Pinsels darf auch die Nummer einer Systemfarbe plus 1 stehen.
 fn real_brush(brush: u64) -> u64 {

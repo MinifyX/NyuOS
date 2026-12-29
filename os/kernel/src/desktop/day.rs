@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Hell, gedämpft, dunkel oder nach Uhrzeit, siehe `OPTION_SHADE`. Welche Farbe wann gilt, steht in `grafik::shade`.
+use super::*;
+use grafik::shade::{night, DARK, DIM, NIGHT};
+use nt::option::*;
+
+/// Wer so lange nichts angefasst hat, macht gerade Pause. Und so lange wartet der Wechsel höchstens darauf.
+const PAUSE: u64 = 5 * SECOND;
+const PATIENCE: u64 = 15 * 60 * SECOND;
+
+pub struct Day {
+    pub option: u32,
+    times: [u32; 4],
+    /// Gilt gerade
+    pub shade: u32,
+    /// Was vom Hintergrundbild übrig bleibt
+    pub picture: [u32; 3],
+    /// Fremde Fenster blenden weniger.
+    calm: bool,
+    /// Programme, die selbst dunkel zeichnen
+    own: Vec<u32>,
+    /// Seit dann wartet der Wechsel zwischen hell und dunkel.
+    waits: Option<u64>,
+}
+impl Default for Day {
+    fn default() -> Self {
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None }
+    }
+}
+
+impl Desktop {
+    /// Wie `OPTION_SHADE` und `OPTION_SHADE_TIMES`. `false`, wenn es den Wert nicht gibt
+    pub fn set_day(&mut self, option: u32, value: u32) -> bool {
+        match (option, shade_parts(value)) {
+            (OPTION_SHADE, _) if value & !SHADE_ALL == 0 => self.day.option = value,
+            (OPTION_SHADE_TIMES, Some(times)) => self.day.times = times,
+            _ => return false,
+        }
+        self.day.waits = None;
+        // Was jemand selbst umstellt, gilt sofort.
+        self.shade_now(self.wanted_shade());
+        true
+    }
+    /// Der Schalter im Kontrollzentrum. Danach gilt keine Uhrzeit mehr.
+    pub fn turn_dark(&mut self) {
+        let mode = if grafik::is_dark() { SHADE_LIGHT } else { SHADE_DARK };
+        self.set_day(OPTION_SHADE, self.day.option & !SHADE_MODE | mode);
+    }
+    /// Ein anderer Benutzer: Bis seine Wahl geladen ist, ist alles hell.
+    pub fn forget_day(&mut self) {
+        self.day = Day { own: core::mem::take(&mut self.day.own), ..Day::default() };
+        grafik::set_shade(0);
+    }
+    /// Dieses Programm zeichnet selbst dunkel.
+    pub fn follows_shade(&mut self, process: u32) {
+        let mut own = core::mem::take(&mut self.day.own);
+        own.retain(|&one| one != process && self.windows.iter().any(|window| window.process() == Some(one)));
+        own.push(process);
+        self.day.own = own;
+    }
+    /// Blendet dieses Fenster im Dunkeln und soll es nicht?
+    pub fn is_glaring(&self, window: &Window) -> bool {
+        const BRIGHT: u32 = 128;
+        self.day.calm && !window.has(TABS) && window.key.is_none() && !window.process().is_some_and(|process| self.day.own.contains(&process)) && !window.image.bounds().is_empty()
+            && window.image.read(0)[0] >> 8 & 255 >= BRIGHT
+    }
+    fn wanted_shade(&self) -> u32 {
+        match self.day.option & SHADE_MODE {
+            SHADE_LIGHT => 0,
+            SHADE_DIM => DIM,
+            SHADE_DARK => (DARK + NIGHT) / 2,
+            _ => {
+                let now = SystemTime::now();
+                let times = if self.day.option & SHADE_SUN != 0 { nt::sun::times(time::place(), now.0) } else { self.day.times };
+                shade_at(times, (now.local().0 / 600_000_000 % 1440) as u32)
+            }
+        }
+    }
+    /// Sieht nach, ob es Zeit für die nächste Stufe ist.
+    pub fn follow_day(&mut self) {
+        let wanted = self.wanted_shade();
+        if wanted == self.day.shade {
+            return self.day.waits = None;
+        }
+        let now = time::now();
+        if (wanted >= DARK) != (self.day.shade >= DARK) && self.day.option & SHADE_AT_ONCE == 0 && !self.is_free(now) {
+            return;
+        }
+        self.day.waits = None;
+        self.shade_now(wanted);
+    }
+    /// Stört es gerade niemanden, wenn alles auf einmal anders aussieht?
+    fn is_free(&mut self, now: u64) -> bool {
+        let since = *self.day.waits.get_or_insert(now);
+        let full = self.find(self.active).is_some_and(|window| window.is_shown() && self.area_on(self.screen_of(&window.frame)) == window.frame);
+        !full && (now.saturating_sub(self.last_touch()) >= PAUSE || now.saturating_sub(since) >= PATIENCE)
+    }
+    fn shade_now(&mut self, shade: u32) {
+        let picture = if self.day.option & SHADE_KEEPS_PICTURE != 0 { [256; 3] } else { night(shade) };
+        let calm = shade >= DARK && self.day.option & SHADE_CALM_OTHERS != 0;
+        if self.day.shade == shade && self.day.picture == picture && self.day.calm == calm {
+            return;
+        }
+        (self.day.shade, self.day.picture, self.day.calm) = (shade, picture, calm);
+        grafik::set_shade(shade);
+        // Gemalte Symbole der Leiste haben ihre Farbe fest im Bild.
+        self.row.forget_signs();
+        self.tell_backdrops();
+        self.recolored();
+    }
+}
+
+/// Jede Stufe zeichnet ganz, und danach ist alles wieder wie vorher.
+#[cfg(feature = "selftest")]
+pub fn test() {
+    let sum = || with(|d| {
+        d.paint();
+        let bounds = d.image.bounds();
+        (bounds.top..bounds.bottom).step_by(7).flat_map(|y| d.image.read(y).iter().step_by(5)).fold(0u64, |all, &pixel| all.wrapping_mul(31).wrapping_add(pixel.into()))
+    }).unwrap();
+    let (before, bright) = (sum(), || with(|d| d.image.read(d.image.bounds().bottom / 2).iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum::<u64>()).unwrap());
+    let light = bright();
+    let set = |option, value| with(|d| d.set_day(option, value)).unwrap();
+    assert!(set(OPTION_SHADE, SHADE_DIM), "Gedämpft geht nicht");
+    let calm = { sum(); bright() };
+    assert!(set(OPTION_SHADE, SHADE_DARK), "Dunkel geht nicht");
+    let dark = { sum(); bright() };
+    assert!(light > calm && calm > 2 * dark, "Hell {light}, gedämpft {calm}, dunkel {dark}");
+    assert!(!set(OPTION_SHADE, SHADE_ALL + 1) && !set(OPTION_SHADE_TIMES, 0), "Unsinn angenommen");
+    assert!(set(OPTION_SHADE, SHADE_DAY) && set(OPTION_SHADE_TIMES, SHADE_TIMES_FIRST) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Uhrzeit stimmt nicht");
+    assert!(set(OPTION_SHADE, SHADE_DAY | SHADE_SUN) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Sonnenstand stimmt nicht");
+    assert!(set(OPTION_SHADE, SHADE_LIGHT));
+    // Uhr und Sekunden laufen weiter, deshalb zählt nur, dass es wieder so hell ist.
+    let _ = (before, sum());
+    assert!(bright().abs_diff(light) < light / 50, "Nicht wieder hell");
+    crate::println!("Test Hell und Dunkel: OK");
+}

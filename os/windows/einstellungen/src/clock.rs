@@ -48,6 +48,13 @@ unsafe fn read() -> (ClockInfo, [u16; 8]) {
     FileTimeToSystemTime(&zone(&info).to_local(time), &mut parts);
     (info, parts)
 }
+/// Welcher Ort aus `PLACES` gilt, und die Zeit jetzt
+pub unsafe fn here() -> (usize, u64) {
+    let (mut info, mut now) = (ClockInfo::default(), 0);
+    NyuQueryClock(&mut info);
+    NtQuerySystemTime(&mut now);
+    ((info.zone as usize).min(PLACES.len() - 1), now)
+}
 /// Dieser Zeitpunkt nach der Uhr hier, und vor wie vielen Tagen das war
 pub unsafe fn local(time: u64) -> ([u16; 8], u64) {
     const DAY: u64 = 864_000_000_000;

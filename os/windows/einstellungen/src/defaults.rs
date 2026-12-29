@@ -448,7 +448,7 @@ unsafe fn letter(app: &App, dc: u64, area: &Rect, radius: i32, back: u32, name: 
     let back = color(tint().map_or(back, grafik::readable));
     round(dc, area, radius, back, back);
     let first: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-    write(dc, app.letters[usize::from(area.width() > 30)], *area, 0xffffff, &first, LINE | 1);
+    write(dc, app.letters[usize::from(area.width() > 30)], *area, WHITE, &first, LINE | 1);
 }
 
 pub unsafe fn act(window: u64, what: Do) {

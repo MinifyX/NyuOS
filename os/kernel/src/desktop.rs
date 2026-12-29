@@ -11,7 +11,7 @@ use crate::{clipboard, input, keyboard::{self, Key, Keyboard}, layouts, memory::
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use alloc::{collections::VecDeque, string::String, sync::Arc, vec::Vec};
 use bootinfo::Framebuffer;
-use grafik::{tabs::{Button, Part as Strip}, theme::*, Rect, Scale, Surface, TextCache};
+use grafik::{tabs::{Button, Part as Strip}, theme::*, tone, Rect, Scale, Surface, TextCache};
 use nt::{shortcut::Act, window::*, Status};
 
 mod backdrop;
@@ -20,6 +20,7 @@ mod calendar;
 mod carry;
 mod channels;
 pub mod control;
+mod day;
 pub mod dock;
 pub mod escape;
 pub mod energy;
@@ -240,7 +241,9 @@ impl Window {
     fn bar(&self, tint: Option<grafik::Color>) -> grafik::Color {
         let frame = grafik::washed(grafik::theme::FRAME, tint);
         let first = (!self.image.bounds().is_empty()).then(|| self.image.read(0)[0] & 0xff_ffff);
-        if first == Some(frame) { frame } else { SURFACE }
+        // Im Dunkeln sagt die Farbe auch, ob das Programm mitmacht. Fremde bleiben hell.
+        let own = [frame, tone(SURFACE), tone(CANVAS)];
+        first.filter(|first| own[..if grafik::is_dark() { 3 } else { 1 }].contains(first)).unwrap_or(SURFACE)
     }
     /// Mit runden Ecken?
     fn is_round(&self) -> bool {
@@ -365,6 +368,7 @@ struct Desktop {
     cache: TextCache,
     /// Alle Symbole und die Auswahl in dieser Farbe, wenn der Benutzer das will
     tint: Option<grafik::Color>,
+    day: day::Day,
     /// Hintergrundbild, fertig gerechnet. Ohne Speicher dafür gibt es nur einen Verlauf.
     wallpaper: Option<Surface>,
     /// Selbst gewählt, nicht das vom ersten Einschalten
@@ -591,6 +595,7 @@ fn open(screen: Framebuffer, log: &str) {
         image,
         cache: TextCache::new(),
         tint: None,
+        day: Default::default(),
         wallpaper: None,
         own_wallpaper: false,
         on_card: false,
@@ -1329,6 +1334,10 @@ impl Desktop {
             return;
         }
         self.tint = tint;
+        self.recolored();
+    }
+    /// Alles zeichnet sich in den neuen Farben.
+    fn recolored(&mut self) {
         for at in 0..self.windows.len() {
             self.send(self.windows[at].id, EVENT_TINT, 0, 0);
         }
@@ -2254,6 +2263,12 @@ fn may_change(process: u32) -> bool {
 /// Siehe `NyuSetOption`.
 pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
     use nt::option::*;
+    // Der Schreibtisch meldet das und ist nie vorn. Schaden kann es nicht: Dieselbe Nachricht darf jedes Programm an alle schicken.
+    match (option, value) {
+        (OPTION_SHADE_TELL, 0) => return with(|desktop| desktop.tell_setting(SHADE_TOLD)).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_SHADE_TELL, 1) => return with(|desktop| desktop.follows_shade(process)).ok_or(Status::NOT_SUPPORTED),
+        _ => {}
+    }
     if !may_change(process) {
         return Err(Status::ACCESS_DENIED);
     }
@@ -2270,6 +2285,9 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
             return with(|desktop| desktop.energy.button = choice).ok_or(Status::NOT_SUPPORTED);
         }
         (OPTION_DOCK, set) if dock::Set(set).is_fine() => return with(|desktop| desktop.set_dock(dock::Set(set))).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_SHADE | OPTION_SHADE_TIMES, _) => {
+            return with(|desktop| desktop.set_day(option, value)).ok_or(Status::NOT_SUPPORTED)?.then_some(()).ok_or(Status::INVALID_PARAMETER);
+        }
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),
         _ => return Err(Status::INVALID_PARAMETER),
@@ -2352,6 +2370,7 @@ pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
     let work = desktop.work_area();
     info[16..].copy_from_slice(&[real.0 as u32, real.1 as u32, recommended(&desktop.screen) as u32, desktop.tint.map_or(0, |tint| TINTED | tint),
         work.left as u32, work.top as u32, work.right as u32, desktop.dock.look.0, scheme::look(), layouts::current().id]);
+    (info[26], info[27]) = (desktop.day.shade, desktop.day.option);
     if own {
         for (i, word) in desktop.seen.iter().enumerate() {
             info[8 + 2 * i] = *word as u32;
@@ -2365,6 +2384,7 @@ pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
 mod test;
 #[cfg(feature = "selftest")]
 pub fn test_bar() {
+    day::test();
     calendar::test();
     bar::test();
 }

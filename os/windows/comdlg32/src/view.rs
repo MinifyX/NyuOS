@@ -9,6 +9,7 @@ use alloc::{format, string::String, vec::Vec};
 use dateiart::Kind;
 use grafik::{png::Picture, theme::*, Canvas, Path, Rect, Scale, Surface};
 use gui::*;
+use gui::own_color as color;
 use ordner::names::{self, text};
 
 nt::calls!(#[link(name = "ntdll", kind = "raw-dylib")]);
@@ -59,7 +60,7 @@ const LINE: i32 = 32;
 /// Das große Bild rechts
 const BIG: (i32, i32) = (PREVIEW - 2 * EDGE, 158);
 /// Steht hinter einem Bild, solange es fehlt oder schmaler ist.
-const BLANK: u32 = 0xeeedf2;
+const BLANK: u32 = HAIRLINE;
 const OWNER_DRAWN: u32 = 0xb;
 /// Größtes Bild, von dem „Dateien“ eine Vorschau macht
 const MOST_BYTES: u64 = 128 << 20;
@@ -182,7 +183,7 @@ unsafe fn normal() -> u64 {
 }
 /// Selbst gezeichnetes Bild auf einer Fläche dieser Farbe
 unsafe fn picture(dc: u64, area: &Rect, back: u32, work: impl FnOnce(&mut Canvas)) {
-    let Some(mut image) = Surface::scaled(area.width(), area.height(), scale(dc), back) else { return };
+    let Some(mut image) = Surface::scaled(area.width(), area.height(), scale(dc), own(back)) else { return };
     work(&mut Canvas::new(&mut image));
     show(dc, area, &image);
 }
@@ -192,7 +193,7 @@ unsafe fn show(dc: u64, area: &Rect, image: &Surface) {
     NyuDrawPixels(dc, area, pixels.as_ptr(), bounds.right, bounds.bottom);
 }
 unsafe fn sign(dc: u64, lines: art::Lines, x: i32, y: i32, side: i32, back: u32, ink: u32) {
-    picture(dc, &Rect::sized(x, y, side, side), back, |canvas| art::lines(canvas, lines, 0, 0, side, ink));
+    picture(dc, &Rect::sized(x, y, side, side), back, |canvas| art::lines(canvas, lines, 0, 0, side, own(ink)));
 }
 /// Ein Bild mit runden Ecken. `whole`: Es passt ganz hinein, sonst füllt es die Fläche und wird beschnitten.
 unsafe fn photo(dc: u64, area: &Rect, image: &Picture, back: u32, radius: i32, whole: bool) {
@@ -215,8 +216,8 @@ unsafe fn photo(dc: u64, area: &Rect, image: &Picture, back: u32, radius: i32, w
         for (x, &cover) in (0..width).zip(shape.read(y)) {
             let (across, down) = (x - place.0, y - place.1);
             let inside = (0..inner.0).contains(&across) && (0..inner.1).contains(&down);
-            let pixel = if inside { pixels[(down * inner.0 + across) as usize] } else { BLANK };
-            all.push(grafik::mix(back, pixel, cover & 0xff) | 0xff00_0000);
+            let pixel = if inside { pixels[(down * inner.0 + across) as usize] } else { own(BLANK) };
+            all.push(grafik::mix(own(back), pixel, cover & 0xff) | 0xff00_0000);
         }
     }
     NyuDrawPixels(dc, area, all.as_ptr(), width, height);
@@ -687,7 +688,7 @@ pub unsafe fn draw_button(dialog: u64, order: i64) {
         TILES | LINES => {
             fill(dc, &area, color(ELEVATED));
             let on = files.view.tiles == (number == TILES);
-            let accent = color(GetSysColor(13));
+            let accent = gui::color(GetSysColor(13));
             let back = if on { accent } else { ELEVATED };
             round(dc, &area, 6, color(back), color(if focus { INK } else { back }));
             sign(dc, if number == TILES { GRID } else { art::LIST }, area.width() / 2 - 8, area.height() / 2 - 8, 16, back, if on { ON_ACCENT } else { INK });

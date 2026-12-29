@@ -117,6 +117,12 @@ pub struct Row {
     console: Option<Surface>,
     bin: Option<Surface>,
 }
+impl Row {
+    /// Bei anderer Farbe entstehen sie neu.
+    pub fn forget_signs(&mut self) {
+        (self.bin, self.console) = (None, None);
+    }
+}
 /// Symbole, die jemand vom Datenträger holen soll, siehe `shell::serve`
 static MISSING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub fn next_missing() -> Option<String> {
@@ -495,7 +501,7 @@ impl Desktop {
     pub fn fetch_icons(&mut self) {
         if self.row.bin.is_none() {
             self.row.console = tile(TERMINAL, None, sign::PROMPT, 14, 0xececf0);
-            self.row.bin = tile(0xffffff, Some(BORDER), sign::BIN, 12, MUTED);
+            self.row.bin = tile(tone(SURFACE), Some(tone(BORDER)), sign::BIN, 12, tone(MUTED));
             self.damage_taskbar();
         }
         let paths: Vec<String> = self.things().into_iter().filter_map(|cell| match cell.thing {
@@ -730,7 +736,7 @@ impl Desktop {
         let (side, text) = (area.width(), name.chars().next().map(|c| Box::from(c.to_uppercase().collect::<String>())).unwrap_or(Box::from("")));
         let size = side * 14 / 24;
         canvas.rounded(&area, side * 9 / 40, grafik::accent(self.tint));
-        canvas.text(cache, &BOLD, size, area.left + (side - BOLD.width(&text, size)) / 2, area.top + (side - BOLD.line(size)) / 2, &text, ON_ACCENT);
+        canvas.text(cache, &BOLD, size, area.left + (side - BOLD.width(&text, size)) / 2, area.top + (side - BOLD.line(size)) / 2, &text, grafik::on_accent(self.tint));
     }
 }
 /// Nächste ganze Punkte

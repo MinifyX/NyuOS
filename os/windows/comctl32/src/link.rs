@@ -5,6 +5,7 @@ use crate::common::*;
 use alloc::vec::Vec;
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 struct Link {
     address: Vec<u16>,

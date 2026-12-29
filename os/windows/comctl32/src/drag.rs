@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use client::Mutex;
 use grafik::{theme, Point, Rect};
 use gui::*;
+use gui::own_color as color;
 
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
@@ -111,7 +112,7 @@ fn shape(pixels: &mut [u32], size: [i32; 2], (wide, tall): (i32, i32), area: &Re
         let far = distance(place, area, RADIUS);
         let cover = |far: i64| (unit / 2 - far).clamp(0, unit) * 255 / unit;
         let own = cover(far);
-        let ink = blend(theme::BORDER, *pixel & 0xff_ffff, cover(far + 64));
+        let ink = blend(gui::own(theme::BORDER), *pixel & 0xff_ffff, cover(far + 64));
         // Der Schatten läuft auf beiden Seiten seiner Kante 14 Punkte weit aus.
         let soft = ((14 * 64 - distance(place, &below, RADIUS)) * 255 / (28 * 64)).clamp(0, 255);
         let dark = 51 * (soft * soft * (3 * 255 - 2 * soft) / (255 * 255)) / 255;

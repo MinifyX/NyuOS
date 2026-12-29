@@ -42,7 +42,7 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 
 - **Regenbogen:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` und `#9b5cff`, immer in dieser Reihenfolge. Er trägt nie allein eine Bedeutung.
 - **Eigene Farbe:** In den Einstellungen lässt sich alles auf eine Farbe stimmen. Ab Werk ist das aus.
-- **Gedämpft und Dunkel:** Beides ist entworfen, aber noch nicht gebaut.
+- **Gedämpft und Dunkel:** Gedämpft macht aus Weiß ein ruhiges Grau. Dunkel hat dunkle Flächen und helle Schrift, der gefüllte Knopf wird hell. Farbige Symbole behalten ihre Farbe. Jede Farbe hat ihren Wert für jede Stufe in `grafik/src/shade.rs`, ein Test prüft den Kontrast in allen.
 
 ## Bewegung
 

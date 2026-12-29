@@ -109,9 +109,9 @@ pub const ICON_MOST: u32 = 96;
 /// So viele Werte liefert `NtUserGetDesktopInfo`: Breite, Höhe, Höhe ohne Taskleiste, Zeiger, aktives Fenster, Maustasten,
 /// Skalierung in Prozent, gedrückte Tasten (8), dann Breite und Höhe in echten Punkten, empfohlene Skalierung, Farbe wie bei `NyuSetTint`,
 /// linker, oberer und rechter Rand des Platzes neben der Taskleiste und ihre Einstellung wie bei `OPTION_BAR`, dann die Konsole wie bei
-/// `OPTION_CONSOLE` und zuletzt das Layout der Tastatur wie `keyboard::Layout::id`.
+/// `OPTION_CONSOLE` dann das Layout der Tastatur wie `keyboard::Layout::id`, die Stufe zwischen hell und dunkel und die Einstellung dazu wie bei `OPTION_SHADE`.
 /// Bis auf die beiden echten zählt alles in den Punkten der Programme.
-pub const INFO_WORDS: usize = 26;
+pub const INFO_WORDS: usize = 28;
 /// So viele Bildschirme liefert `NyuQueryScreens`.
 pub const MOST_SCREENS: usize = 4;
 /// Je Bildschirm: Fläche, Platz ohne Leiste, Breite und Höhe in echten Punkten, Darstellungsgröße in Prozent, Ausgang der Karte. Gibt es ihn nicht,

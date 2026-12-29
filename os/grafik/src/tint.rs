@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Alles in einer Farbe, wenn der Benutzer das will. Kernel und Programme rechnen damit gleich.
-use crate::{mix, theme::*, Color};
+use crate::{mix, shade::{shaded, shade, DARK}, theme::*, Color};
 
 /// So dunkel, dass weiße Schrift darauf gut zu lesen ist, mindestens 4,5 zu 1. Der Farbton bleibt.
 pub fn readable(color: Color) -> Color {
@@ -20,11 +20,19 @@ pub fn tinted(pixel: Color, tint: Color) -> Color {
 }
 /// Farbe der wichtigsten Aktion
 pub fn accent(tint: Option<Color>) -> Color {
-    tint.map_or(ACCENT, readable)
+    tint.map_or_else(|| shaded(ACCENT, shade()), readable)
 }
-/// Flächen und Ränder mit einem Hauch davon. Schrift und alle anderen Farben bleiben.
+/// Schrift und Zeichen darauf. Auf einer eigenen Farbe sind sie immer weiß.
+pub fn on_accent(tint: Option<Color>) -> Color {
+    if tint.is_some() { WHITE } else { shaded(ON_ACCENT, shade()) }
+}
+/// Wie eine Farbe des Designs jetzt aussieht, siehe `shade`. Flächen und Ränder bekommen einen Hauch von `tint`, Schrift und alle anderen Farben bleiben.
 pub fn washed(color: Color, tint: Option<Color>) -> Color {
-    let Some(tint) = tint else { return color };
+    let shade = shade();
+    let Some(tint) = tint else { return shaded(color, shade) };
+    if color == ACCENT || color == ON_ACCENT {
+        return if shade >= DARK && color == ACCENT { shaded(color, shade) } else if shade >= DARK { on_accent(Some(tint)) } else { color };
+    }
     let amount = match color {
         SURFACE => 9,
         CANVAS => 22,
@@ -37,7 +45,8 @@ pub fn washed(color: Color, tint: Option<Color>) -> Color {
     };
     // Eine dunkle Farbe zählt hier heller, sonst wäre graue Schrift auf der Fläche schlecht zu lesen.
     let soft = (0..=64).map(|step| mix(tint, 0xffffff, step * 4)).find(|&color| light(color) >= 144).unwrap_or(0xffffff);
-    mix(color, soft, amount)
+    // Im Dunkeln fällt derselbe Hauch viel mehr auf.
+    if shade >= DARK { mix(shaded(color, shade), readable(tint), amount / 2) } else { mix(shaded(color, shade), soft, amount) }
 }
 
 #[cfg(test)]

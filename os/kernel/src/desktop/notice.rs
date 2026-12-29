@@ -563,43 +563,43 @@ impl Desktop {
     pub fn keyboard_into(&self, canvas: &mut Canvas, area: &Rect) {
         let (size, back) = (area.width() * 5 / 7, grafik::accent(self.tint));
         canvas.rounded(area, area.width() * 3 / 10, back);
-        grafik::sign::drawn(canvas, grafik::sign::KEYBOARD, area.left + (area.width() - size) / 2, area.top + (area.height() - size) / 2, size, ON_ACCENT, 14);
+        grafik::sign::drawn(canvas, grafik::sign::KEYBOARD, area.left + (area.width() - size) / 2, area.top + (area.height() - size) / 2, size, grafik::on_accent(self.tint), 14);
     }
     pub fn notice_into(&self, canvas: &mut Canvas, cache: &mut TextCache) {
         let area = self.notice_area();
         let Some(notice) = self.notices.front().filter(|_| !area.meet(&canvas.visible().grown(SHADOW)).is_empty()) else { return };
         paint::shadow(canvas, area, WINDOW_RADIUS, 72);
-        canvas.field(&area, WINDOW_RADIUS, BORDER, SURFACE);
+        canvas.field(&area, WINDOW_RADIUS, tone(BORDER), tone(SURFACE));
         let (sign, accent) = (Rect::sized(area.left + 16, area.top + 18, 28, 28), grafik::accent(self.tint));
         if notice.kind == Purpose::Program {
             self.program_icon_into(canvas, cache, &notice.path, &sign);
         } else if self.is_threat() {
             canvas.rounded(&sign, CONTROL_RADIUS, DANGER);
-            grafik::sign::drawn(canvas, &SHIELD, sign.left + 4, sign.top + 4, 20, ON_ACCENT, 16);
+            grafik::sign::drawn(canvas, &SHIELD, sign.left + 4, sign.top + 4, 20, WHITE, 16);
         } else if notice.is_drive() {
             self.drive_into(canvas, &sign);
         } else if notice.is_keyboard() {
             self.keyboard_into(canvas, &sign);
         } else {
             canvas.rounded(&sign, CONTROL_RADIUS, if notice.kind == Purpose::Tell { DANGER } else { accent });
-            canvas.text(cache, &BOLD, 16, sign.left + (28 - BOLD.width("!", 16)) / 2, sign.top + (28 - BOLD.line(16)) / 2, "!", ON_ACCENT);
+            canvas.text(cache, &BOLD, 16, sign.left + (28 - BOLD.width("!", 16)) / 2, sign.top + (28 - BOLD.line(16)) / 2, "!", if notice.kind == Purpose::Tell { WHITE } else { grafik::on_accent(self.tint) });
         }
         let left = sign.right + 14;
         let width = area.right - 16 - left;
-        canvas.text_within(cache, &BOLD, TEXT_SIZE, left, area.top + 14, width - 26, &notice.title, INK);
+        canvas.text_within(cache, &BOLD, TEXT_SIZE, left, area.top + 14, width - 26, &notice.title, tone(INK));
         let mut top = area.top + 38;
         for (i, line) in notice.text.lines().enumerate() {
             top = area.top + 38 + TEXT_LINE * i as i32;
-            canvas.text_within(cache, &NORMAL, TEXT_SIZE, left, top, width, line, INK);
+            canvas.text_within(cache, &NORMAL, TEXT_SIZE, left, top, width, line, tone(INK));
         }
-        canvas.text_within(cache, &NORMAL, SMALL, left, top + 28, width, &notice.more, MUTED);
+        canvas.text_within(cache, &NORMAL, SMALL, left, top + 28, width, &notice.more, tone(MUTED));
         self.close_sign_into(canvas, &self.notice_button(), self.under == Hit::Notice(Part::Close));
         for (place, part, text) in self.answer_buttons().into_iter().flatten() {
-            let ink = if part == Part::Yes { ON_ACCENT } else { INK };
+            let ink = if part == Part::Yes { grafik::on_accent(self.tint) } else { tone(INK) };
             let under = self.under == Hit::Notice(part);
             match part {
                 Part::Yes => canvas.rounded(&place, CONTROL_RADIUS, if under { mix(accent, INK, 96) } else { accent }),
-                _ => canvas.field(&place, CONTROL_RADIUS, BORDER, if under { ELEVATED } else { SURFACE }),
+                _ => canvas.field(&place, CONTROL_RADIUS, tone(BORDER), if under { tone(ELEVATED) } else { tone(SURFACE) }),
             }
             canvas.text(cache, &BOLD, TEXT_SIZE, place.left + (place.width() - BOLD.width(&text, TEXT_SIZE)) / 2,
                 place.top + (place.height() - BOLD.line(TEXT_SIZE)) / 2, &text, ink);

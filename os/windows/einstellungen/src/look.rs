@@ -53,7 +53,7 @@ fn whole(client: &Rect, top: i32, height: i32) -> Rect {
 
 /// Vorschau, Karte daneben und Karte mit den Zeilen
 fn parts(client: &Rect, scroll: i32) -> [Rect; 3] {
-    let all = whole(client, HEAD - scroll, TOP);
+    let all = whole(client, HEAD - scroll + shade::height(whole(client, 0, 0).width()) + 14, TOP);
     // Schmal steht die Karte unter der Vorschau.
     let (desk, first) = if all.width() < 500 { (all, all.moved(0, TOP + 14)) } else { (Rect { right: all.left + 228, ..all }, Rect { left: all.left + 228 + 14, ..all }) };
     [desk, first, whole(client, first.bottom + 14, ROW * subs().count() as i32)]
@@ -73,7 +73,7 @@ pub unsafe fn way(app: &App, dc: u64, area: &Rect, action: Action, first: bool) 
     gallery::icon(dc, area.right - TILE_GAP - 10, (area.top + area.bottom) / 2, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], MUTED);
     lit
 }
-/// Feld mit der Größe. Hell, Gedämpft und Dunkel bekommen einmal ihren eigenen Block darüber.
+/// Feld mit der Größe
 fn size_field(card: &Rect) -> Rect {
     Rect::sized(card.left + TILE_GAP, card.top + 52, card.width() - 2 * TILE_GAP, 34)
 }
@@ -102,6 +102,7 @@ fn tints(client: &Rect, scroll: i32) -> (Vec<Rect>, Rect) {
 pub fn bottom(page: usize, client: &Rect, scroll: i32) -> i32 {
     match page {
         MOTION => motion(client, scroll).calm.bottom,
+        DAY => shade::bottom(client, scroll),
         TINTS => {
             let (ways, card) = tints(client, scroll);
             if tint().is_some() { card.bottom } else { ways[1].bottom }
@@ -121,6 +122,7 @@ pub fn items(page: usize, client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
             items.push((taskbar::knob(&motion.calm), Action::Bar(Do::Toggle(BAR_CALM))));
             items
         }
+        DAY => shade::day_items(client, scroll),
         TINTS => {
             let (ways, card) = tints(client, scroll);
             let mut items: Vec<_> = ways.into_iter().zip([false, true]).map(|(area, on)| (area, Action::Tint(on))).collect();
@@ -134,7 +136,7 @@ pub fn items(page: usize, client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
         _ => {
             let ([_, first, rows], info) = (parts(client, scroll), wallpaper::screen());
             let field = size_field(&first);
-            let mut items = Vec::new();
+            let mut items = shade::items(&whole(client, HEAD - scroll, 0));
             for (up, left) in [(false, field.left), (true, field.right - 44)] {
                 if wallpaper::step(&info, up).is_some() {
                     items.push((Rect::sized(left, field.top, 44, field.height()), Action::Size(up)));
@@ -212,12 +214,14 @@ pub unsafe fn paint(app: &App, dc: u64, client: &Rect) {
     match app.page {
         MOTION => paint_motion(app, dc, client),
         TINTS => paint_tints(app, dc, client),
+        DAY => shade::paint_day(app, dc, client),
         _ => paint_first(app, dc, client),
     }
 }
 unsafe fn paint_first(app: &App, dc: u64, client: &Rect) {
     let ([desk, first, rows], info, look, normal) = (parts(client, app.scroll), wallpaper::screen(), taskbar::look(), GetStockObject(17));
     let size = (desk.width(), desk.height());
+    shade::paint(app, dc, &whole(client, HEAD - app.scroll, 0));
     framed(dc, &desk, 10, CANVAS, preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false).map(|mut image| {
         let part = |left: i32, top: i32, width: i32, height: i32| Rect::sized(size.0 * left / 100, size.1 * top / 100, size.0 * width / 100, size.1 * height / 100);
         let canvas = &mut Canvas::new(&mut image);
@@ -258,6 +262,9 @@ fn small(app: &App, page: usize, size: (i32, i32)) -> Option<Surface> {
     if page == CONSOLE {
         return console::thumb(size);
     }
+    if page == DAY {
+        return shade::thumb(size);
+    }
     if matches!(page, PICTURE | LOCK) {
         let key = if page == LOCK { app.lock.picture().unwrap_or(&app.chosen) } else { &app.chosen };
         let mut image = preview::screen(app.grounds.borrow_mut(), key, size, false)?;
@@ -292,6 +299,7 @@ fn state(app: &App, page: usize) -> String {
         LOCK => app.lock.about(),
         BAR => taskbar::about(),
         CONSOLE => console::about(),
+        DAY => shade::about(),
         NEWS => app.news.about().into(),
         MOTION if taskbar::look() & BAR_CALM != 0 => "Weniger Bewegung".into(),
         MOTION => MOTIONS.iter().find(|kind| kind.2 == taskbar::look() & BAR_MOTION).map_or("", |kind| kind.0).into(),

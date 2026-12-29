@@ -70,6 +70,10 @@ pub fn correct(behind: i64, at_once: bool) -> bool {
 pub fn zone() -> Zone {
     PLACES[ZONE.load(Ordering::Relaxed)].zone()
 }
+/// Stelle in `PLACES`
+pub fn place() -> usize {
+    ZONE.load(Ordering::Relaxed)
+}
 pub fn set_zone(at: usize) {
     ZONE.store(at.min(PLACES.len() - 1), Ordering::Relaxed);
 }

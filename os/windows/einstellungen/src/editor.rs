@@ -379,7 +379,9 @@ pub unsafe fn run(address: &str) -> u32 {
         SendMessageW(old, 0x4a, 0, &[SHOW_TAB, 4, &raw const number as u64] as *const _ as i64);
         return 0;
     }
-    crate::TINT.store(wallpaper::screen()[19], core::sync::atomic::Ordering::Relaxed);
+    let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
     let module = GetModuleHandleW(null());
     let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32), cursor: LoadCursorW(0, 32512 as *const u16),
@@ -1820,7 +1822,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         // WM_ACTIVATE: Die Taskleiste sieht jetzt vielleicht anders aus.
         0x6 => {
             if let Some(editor) = editor(window).filter(|_| first & 0xffff != 0) {
-                crate::TINT.store(wallpaper::screen()[19], core::sync::atomic::Ordering::Relaxed);
+                let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
                 editor.look_around();
                 editor.stale = true;
                 editor.redraw();

@@ -355,6 +355,7 @@ impl Typed {
         let x = |at: usize| room.left + place.width(&text[first..at.max(first)]);
         let whole = place.dots.unwrap_or(1);
         let last = (first..text.len()).find(|&at| x(at) + whole > room.right).unwrap_or(text.len());
+        let on = if accent == tone(ACCENT) { tone(ON_ACCENT) } else { WHITE };
         let height = place.font.line(place.size);
         let y = room.top + (room.height() - height) / 2;
         let selection = if focus { self.selection() } else { 0..0 };
@@ -368,14 +369,14 @@ impl Typed {
         }
         if let Some(dot) = place.dots.map(dot) {
             for at in first..last {
-                let color = if (start..end).contains(&at) { ON_ACCENT } else { ink };
+                let color = if (start..end).contains(&at) { on } else { ink };
                 canvas.rounded(&Rect::sized(x(at), room.top + room.height() / 2 - dot / 2, dot, dot), dot / 2, color);
             }
         } else {
             spell(&text[first..last], |text| {
                 canvas.text(cache, place.font, place.size, room.left, y, text, ink);
                 if start < end {
-                    canvas.clipped(&marked).text(cache, place.font, place.size, room.left, y, text, ON_ACCENT);
+                    canvas.clipped(&marked).text(cache, place.font, place.size, room.left, y, text, on);
                 }
             });
         }

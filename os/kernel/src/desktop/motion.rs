@@ -288,7 +288,7 @@ impl Desktop {
         let (left, top) = Motion::corner(area);
         let place = Rect::new(-left, -top, area.right - left, area.bottom - top);
         // Der Rand ist an den Ecken schon in der Farbe da, durchsichtig wird er erst danach.
-        let Some(mut image) = Surface::scaled(area.right - left, area.bottom - top, self.scale, if self.has_glass() { 0xffffff } else { BORDER }) else { return (None, None) };
+        let Some(mut image) = Surface::scaled(area.right - left, area.bottom - top, self.scale, if self.has_glass() { 0xffffff } else { tone(BORDER) }) else { return (None, None) };
         let inks = self.face_into(&mut Canvas::new(&mut image).part(&place), area, round(which));
         let mut ground = self.motions[which].as_ref().filter(|motion| KINDS[motion.kind].rows).and_then(|_| Surface::new(image.bounds().right, image.bounds().bottom, 0));
         if let Some(ground) = &mut ground {

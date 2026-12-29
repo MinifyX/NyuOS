@@ -23,7 +23,10 @@ pub const BORDER: Color = 0xd9d9df;
 pub const CONTROL: Color = 0x86858e;
 /// Wichtigste Aktion und Auswahl
 pub const ACCENT: Color = 0x5f5d66;
-pub const ON_ACCENT: Color = 0xffffff;
+/// Eine Stufe neben `SURFACE`, das sieht niemand. So weiß `washed`, dass es Schrift ist, die im Dunkeln dunkel wird.
+pub const ON_ACCENT: Color = 0xfffffe;
+/// Auf kräftigen Farben bleibt Weiß immer weiß.
+pub const WHITE: Color = 0xfffffd;
 /// Eingeschalteter Schalter
 pub const ON: Color = 0x1f9d76;
 pub const DANGER: Color = 0xd92d44;

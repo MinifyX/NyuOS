@@ -5,6 +5,7 @@ use crate::{common::*, field::*};
 use alloc::vec::Vec;
 use grafik::{theme, Point, Rect};
 use gui::*;
+use gui::own_color as color;
 
 /// Stile: fette Tage, mehrere Tage wählen, Kalenderwochen, heute ohne Rahmen, unten kein „Heute“
 const DAY_STATE: u32 = 1;

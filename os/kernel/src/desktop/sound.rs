@@ -363,7 +363,7 @@ impl Desktop {
         paint::icon_into(canvas, cache, icon, 26, &name, false, self.tint, (place.left, place.top));
         if voice.mute {
             canvas.rounded(&place, 7, 0x3a3942);
-            sign(canvas, sign::SOUND_OFF, place.left + 4, place.top + 4, 18, ON_ACCENT);
+            sign(canvas, sign::SOUND_OFF, place.left + 4, place.top + 4, 18, WHITE);
         }
     }
     fn loud_slider(&self, area: &Rect) -> Rect {

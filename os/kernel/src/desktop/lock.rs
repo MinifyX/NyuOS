@@ -613,6 +613,7 @@ impl Desktop {
         (self.look_of_lock, self.lock_picture) = (LockLook::FIRST, None);
         self.shows = Default::default();
         self.fit_lock_pictures();
+        self.forget_day();
         self.recolor(None);
         (self.energy.plan, self.energy.button) = (super::energy::Plan::FIRST, nt::energy::BUTTON_ASK);
         self.set_bar(super::bar::Look::default());
@@ -1385,7 +1386,7 @@ impl Desktop {
         let (fixed, room, field) = (self.fixed(at), self.room_on(at), self.field_place(at));
         let view = lock.views.get(at);
         let (light, soft) = (view.is_none_or(|view| view.light), view.and_then(|view| view.soft.as_ref()));
-        let accent = grafik::accent(lock.frozen.as_ref().map_or(self.tint, |frozen| frozen.1));
+        let accent = lock.frozen.as_ref().map_or(self.tint, |frozen| frozen.1).map_or(ACCENT, grafik::readable);
         let piece = |one: usize| {
             let (rise, amount) = moves.piece(one);
             let (left, lift) = self.piece(at, pieces[match one {

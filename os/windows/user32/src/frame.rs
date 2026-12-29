@@ -180,7 +180,7 @@ unsafe fn paint_bar(dc: u64, area: &Rect, bar: &Bar, vertical: bool, hot: bool, 
     } else {
         Rect::sized(area.left + start, area.top + (area.height() - wide) / 2, size, wide)
     };
-    let color = if bar.dragged { system::accent() } else if hot { CONTROL } else { 0xc3c3cb };
+    let color = if bar.dragged { system::accent() } else if hot { CONTROL } else if grafik::is_dark() { 0x5a5968 } else { 0xc3c3cb };
     NyuFillPill(dc, &thumb, gdi::color(color));
 }
 

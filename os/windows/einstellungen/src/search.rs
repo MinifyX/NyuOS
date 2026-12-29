@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Suche in den Einstellungen und Adressen wie `ms-settings:dateandtime`, mit denen Programme einen Bereich öffnen
-use crate::{name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
+use crate::{DAY, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
 use alloc::{format, string::String, vec::Vec};
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 89] = [
+pub const TOPICS: [(&str, &str, usize); 91] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -45,6 +45,8 @@ pub const TOPICS: [(&str, &str, usize); 89] = [
     ("Größe von Text und Fenstern", "skalierung dpi zoom bildschirm groß klein prozent lesbar darstellung", SCALE),
     ("Schrift und Farben der Konsole", "konsole eingabeaufforderung terminal cmd schriftgröße eingabemarke cursor block strich schema", CONSOLE),
     ("Eigene Farben der Konsole", "konsole terminal cmd hintergrund text farbe", COLORS),
+    ("Hell, gedämpft oder dunkel", "darkmode dark mode dunkelmodus dunkles design nachtmodus helligkeit weiß schwarz augen abends", LOOK),
+    ("Dunkel nach Uhrzeit", "darkmode automatisch abends nachts zeitplan sonnenuntergang wechsel", DAY),
     ("Einfärben", "farbe farben farbig akzent thema theme erscheinungsbild symbole apps icons design darstellung", TINTS),
     ("Sperrbild", "sperrbildschirm lockscreen anmeldebild uhr ring vorlage hintergrund motiv schrift", LOCK),
     ("Benutzer beim Anmelden", "namen verstecken anmeldebild login", LOCK),

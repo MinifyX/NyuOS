@@ -42,7 +42,7 @@ System programs are named after what they do: "Files", "Settings", "Console".
 
 - **Rainbow:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` and `#9b5cff`, always in this order. It never carries a meaning on its own.
 - **Your own color:** In the settings you can tint everything in one color. This is off by default.
-- **Dimmed and dark:** Both are designed but not built yet.
+- **Dimmed and dark:** Dimmed turns white into a calm gray. Dark has dark surfaces and light text, and the filled button turns light. Colored icons keep their color. Every color has its value for each level in `grafik/src/shade.rs`, and a test checks the contrast in all of them.
 
 ## Motion
 

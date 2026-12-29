@@ -398,7 +398,7 @@ impl Desktop {
         }
         let size = area.width() * 4 / 7;
         canvas.rounded(area, area.width() * 3 / 10, DANGER);
-        news::centered(canvas, cache, area, &BOLD, size, "!", ON_ACCENT);
+        news::centered(canvas, cache, area, &BOLD, size, "!", WHITE);
     }
     /// Ohne Bewegung und ohne Rücksicht auf die Zeit weg
     pub fn clear_pills(&mut self) {

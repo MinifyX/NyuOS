@@ -370,7 +370,7 @@ unsafe fn draw_sign(dc: u64, item: &Item, place: &Rect) {
 pub unsafe fn chevron(dc: u64, x: i32, y: i32, points: &[(i32, i32)], ink: u32) {
     let (half, fine) = (grafik::CHEVRON / 2, grafik::CHEVRON_FINE);
     let area = Rect::sized(x - half, y - half, 2 * half, 2 * half);
-    NyuDrawPixels(dc, &area, grafik::chevron(points, ink).as_ptr(), fine, fine);
+    NyuDrawPixels(dc, &area, grafik::chevron(points, grafik::tone(ink)).as_ptr(), fine, fine);
 }
 /// Dünner Linienzug
 unsafe fn line(dc: u64, points: &[(i32, i32)], ink: u32) {

@@ -597,7 +597,7 @@ impl Desktop {
         self.look();
     }
     /// WM_SETTINGCHANGE an alle Fenster
-    fn tell_setting(&self, what: u64) {
+    pub fn tell_setting(&self, what: u64) {
         self.windows.iter().filter(|w| w.owner.is_some()).for_each(|w| self.send(w.id, 0x1a, what, 0));
     }
     /// Schiebt sie hinaus, wenn sie sich ausblenden soll und niemand sie braucht, und wieder herein. Liefert, wann das nächste Bild fällig ist.
@@ -808,11 +808,11 @@ impl Desktop {
     }
     fn label_into(&self, canvas: &mut Canvas, cache: &mut TextCache, at: usize) {
         let Some((area, title)) = self.label().filter(|_| self.screen_at(self.pointer) == Some(at)) else { return };
-        canvas.field(&area, CONTROL_RADIUS, BORDER, SURFACE);
+        canvas.field(&area, CONTROL_RADIUS, tone(BORDER), tone(SURFACE));
         let y = area.top + (LABEL - NORMAL.line(TITLE_SIZE)) / 2;
         let (first, second) = title.split_once('\n').filter(|_| area.height() > LABEL).unwrap_or((&title, ""));
-        canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, INK);
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, MUTED);
+        canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, tone(INK));
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, tone(MUTED));
     }
 }
 

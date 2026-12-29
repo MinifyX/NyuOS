@@ -342,7 +342,7 @@ impl Desktop {
             return;
         }
         // Ohne Glas ist der Knopf so gefärbt wie überall.
-        let mark = if self.has_glass() { self.mark_inks(inks) } else { (grafik::accent(self.tint), ON_ACCENT) };
+        let mark = if self.has_glass() { self.mark_inks(inks) } else { (grafik::accent(self.tint), grafik::on_accent(self.tint)) };
         if !self.has_glass() {
             // Die runden Ecken links liegen unter der Liste, der Rand bleibt frei.
             let round = Rect { left: area.left - ROUND, ..area }.grown(-1);
@@ -372,7 +372,7 @@ impl Desktop {
                 let code = kind_of(&self.start.files[at].name, false) == Kind::Code;
                 let (font, canvas) = (if code { &CONSOLE } else { &NORMAL }, &mut canvas.clipped(&frame.grown(-1)));
                 for (top, line) in (frame.top + 12..frame.bottom).step_by(TEXT as usize).zip(text) {
-                    canvas.text_within(cache, font, 12, frame.left + 14, top, frame.width() - 28, line, INK);
+                    canvas.text_within(cache, font, 12, frame.left + 14, top, frame.width() - 28, line, tone(INK));
                 }
             }
             (_, Shown::Folder(all, count)) => {
@@ -383,11 +383,11 @@ impl Desktop {
                 let line = |at: usize| frame.top + 8 + NAMES * at as i32 + (NAMES + 1 - NORMAL.line(SMALL_SIZE)) / 2;
                 for (at, (name, folder)) in all.iter().take(fits).enumerate() {
                     dateiart::draw(canvas, kind_of(name, *folder), frame.left + 12, frame.top + 8 + NAMES * at as i32 + 4, MINI, self.tint);
-                    canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, INK);
+                    canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, tone(INK));
                 }
                 if *count > fits || all.is_empty() {
                     let text = if all.is_empty() { "Der Ordner ist leer".into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
-                    canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, MUTED);
+                    canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, tone(MUTED));
                 }
             }
             (_, Shown::Program(icon, _)) if !icon.is_empty() => paint::picture_into(canvas, icon, symbol, self.tint, place),
@@ -440,7 +440,7 @@ impl Desktop {
     }
     /// Weißes Blatt für Text und Namen, auch auf dunklem Glas
     fn paper_into(&self, canvas: &mut Canvas, frame: &Rect, inks: &Inks) {
-        paint::field(canvas, frame, CORNER, 1, inks.edge, (SURFACE, 255));
+        paint::field(canvas, frame, CORNER, 1, inks.edge, (tone(SURFACE), 255));
     }
     /// Mitten im Rahmen, mit runden Ecken und etwas Schatten
     fn image_into(&self, canvas: &mut Canvas, image: &Surface, frame: &Rect) {

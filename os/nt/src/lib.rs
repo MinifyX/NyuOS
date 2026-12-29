@@ -27,6 +27,7 @@ pub mod pipe;
 mod calls;
 pub mod window;
 pub mod keyboard;
+pub mod sun;
 pub mod zone;
 pub mod system;
 pub use calls::{far, Attributes, Far, NativeText, Text};

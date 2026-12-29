@@ -474,7 +474,7 @@ fn day_text(time: u64, now: u64) -> String {
 }
 /// Ohne Glas ist die Fläche so weiß wie sonst die Karten.
 pub fn card_inks(own: Inks) -> Inks {
-    if own == Inks::MILK { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
+    if own == Inks::MILK && grafik::shade::shade() == 0 { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
 }
 /// Der nächste Morgen
 fn morning(now: u64) -> u64 {
@@ -675,7 +675,7 @@ impl Desktop {
         }
         canvas.rounded(area, area.width() * 3 / 10, grafik::accent(self.tint));
         let letter: String = self.start.name_of(path).chars().next().into_iter().flat_map(char::to_uppercase).collect();
-        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, ON_ACCENT);
+        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, grafik::on_accent(self.tint));
     }
 
     /// Alles, was in die Fläche kommt, von oben nach unten
@@ -932,7 +932,7 @@ impl Desktop {
                         canvas.text(cache, &NORMAL, TEXT_SIZE, left, place.top + INNER + LINE + (LINE - NORMAL.line(TEXT_SIZE)) / 2, &text, inks.second);
                         plate(canvas, &end, BUTTON / 2, if hot(Part::End) { inks.hover } else { inks.plate });
                         if own == Inks::MILK {
-                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (SURFACE, 255) });
+                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (tone(SURFACE), 255) });
                         }
                         centered(canvas, cache, &end, &NORMAL, TEXT_SIZE, END, inks.ink);
                         ring(canvas, &end, BUTTON / 2, Part::End);

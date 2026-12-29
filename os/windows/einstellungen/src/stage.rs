@@ -52,12 +52,12 @@ impl People {
         let middle = ((2 * left + side) * 128, (2 * top + side) * 128);
         let color = match (light, large) {
             (true, true) => {
-                canvas.rounded(&area, side / 2, grafik::accent(tint()));
+                canvas.rounded(&area, side / 2, tint().map_or(ACCENT, grafik::readable));
                 ON_ACCENT
             }
             (false, true) => {
                 canvas.rounded(&area, side / 2, 0xffffff);
-                grafik::accent(tint())
+                tint().map_or(ACCENT, grafik::readable)
             }
             (true, false) => {
                 canvas.field(&area, side / 2, BORDER, SURFACE);
@@ -142,7 +142,7 @@ pub fn front(canvas: &mut Canvas, cache: &mut TextCache, scene: &Scene, back: &B
 /// So steht der Benutzer beim Anmelden da, Maße wie im Kernel
 fn login(canvas: &mut Canvas, cache: &mut TextCache, scene: &Scene, people: &mut People, back: &Back) {
     let light = back.light;
-    let (fixed, (ink, quiet), accent) = (scene.places().fixed, Scene::inks(light), grafik::accent(tint()));
+    let (fixed, (ink, quiet), accent) = (scene.places().fixed, Scene::inks(light), tint().map_or(ACCENT, grafik::readable));
     let named = scene.crew.named;
     let own = people.accounts.own().cloned();
     let (id, name, secret) = own.map_or((0, String::new(), true), |own| (own.id, own.name, own.secret));

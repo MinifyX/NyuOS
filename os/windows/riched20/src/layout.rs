@@ -5,6 +5,7 @@ use alloc::{format, string::String, vec, vec::Vec};
 use core::ops::Range;
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 /// Eine Zeile, Zeichen ab dem Anfang ihres Absatzes gezählt
 pub struct Line {
@@ -665,7 +666,7 @@ impl Control {
         let Some(grips) = self.grips() else { return };
         if let Some(grip) = &self.grip {
             let (area, edge) = (grip.now, 2);
-            NyuDrawPixels(dc, &area, &(0x3000_0000 | theme::ACCENT), 1, 1);
+            NyuDrawPixels(dc, &area, &(0x3000_0000 | own(theme::ACCENT)), 1, 1);
             for line in [Rect { right: area.left + edge, ..area }, Rect { left: area.right - edge, ..area }, Rect { bottom: area.top + edge, ..area }, Rect { top: area.bottom - edge, ..area }] {
                 fill(dc, &line, color(theme::ACCENT));
             }
@@ -879,7 +880,7 @@ impl Control {
 }
 /// Ein gewähltes Bild: leicht getönt, mit einem Rahmen. Vom Bild soll man noch etwas sehen.
 pub unsafe fn mark_chosen(dc: u64, area: &Rect, edge: i32) {
-    NyuDrawPixels(dc, area, &(0x3000_0000 | theme::ACCENT), 1, 1);
+    NyuDrawPixels(dc, area, &(0x3000_0000 | own(theme::ACCENT)), 1, 1);
     for line in [Rect { right: area.left + edge, ..*area }, Rect { left: area.right - edge, ..*area }, Rect { bottom: area.top + edge, ..*area },
         Rect { top: area.bottom - edge, ..*area }] {
         fill(dc, &line, color(theme::ACCENT));

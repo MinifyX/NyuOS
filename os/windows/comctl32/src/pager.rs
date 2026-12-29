@@ -6,6 +6,7 @@ use crate::{common::*, field::chevron};
 use alloc::vec::Vec;
 use grafik::{theme, Point, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const ACROSS: u32 = 1;
 const AUTO: u32 = 2;

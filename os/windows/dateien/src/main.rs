@@ -326,7 +326,9 @@ unsafe fn paint(window: u64) {
         let mut info = Paint::default();
         BeginPaint(window, &mut info);
         EndPaint(window, &info);
-        TINT.store(ui::screen()[19], Relaxed);
+        let look = ui::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
         return desk::draw(window);
     }
     paint_with(window, |client, dc| {
@@ -339,7 +341,9 @@ unsafe fn paint_with(window: u64, work: impl FnOnce(Rect, u64)) {
     let mut info = Paint::default();
     let screen = BeginPaint(window, &mut info);
     let client = size(window);
-    TINT.store(ui::screen()[19], Relaxed);
+    let look = ui::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
     // Erst im Speicher, sonst flackert es.
     let dc = CreateCompatibleDC(screen);
     let bitmap = CreateCompatibleBitmap(screen, client.right.max(1), client.bottom.max(1));
@@ -1158,6 +1162,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         // WM_SIZE, 1 = verkleinert
         0x5 if first != 1 => update(window),
+        // WM_SYSCOLORCHANGE
+        0x15 if app(window).is_some_and(|app| app.desk.is_some()) => desk::tell_shade(),
         0x1a | 0x7e if app(window).is_some_and(|app| app.desk.is_some()) => desk::changed(window, message == 0x7e),
         0x1a | 0x7e => update(window),
         0xf => paint(window),

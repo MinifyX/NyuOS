@@ -41,7 +41,7 @@ impl Desktop {
     }
     /// Womit auf dieser Fläche etwas gefüllt ist, das auffallen soll, und die Schrift darauf. Glas bringt seine Farbe selbst mit.
     pub fn mark_inks(&self, inks: &Inks) -> (Color, Color) {
-        if *inks != Inks::MILK && self.tint.is_none() { (inks.ink, inks.on_ink) } else { (grafik::accent(self.tint), ON_ACCENT) }
+        if *inks != Inks::MILK && self.tint.is_none() { (inks.ink, inks.on_ink) } else { (grafik::accent(self.tint), grafik::on_accent(self.tint)) }
     }
     pub fn menu_content(&self, canvas: &mut Canvas, cache: &mut TextCache, own: Inks) {
         let (area, start) = (self.list_area(), &self.start);
@@ -224,8 +224,8 @@ impl Desktop {
                 let left = ((place.left + place.right - width) / 2).min(area.right - GAP - width);
                 let card = Rect::sized(left, area.bottom - FOOT - 4 - LABEL, width, LABEL);
                 paint::shadow(canvas, card, CONTROL_RADIUS, 24);
-                canvas.field(&card, CONTROL_RADIUS, BORDER, SURFACE);
-                canvas.text(cache, &NORMAL, TEXT_SIZE, card.left + 12, card.top + (LABEL + 1 - NORMAL.line(TEXT_SIZE)) / 2, name, INK);
+                canvas.field(&card, CONTROL_RADIUS, tone(BORDER), tone(SURFACE));
+                canvas.text(cache, &NORMAL, TEXT_SIZE, card.left + 12, card.top + (LABEL + 1 - NORMAL.line(TEXT_SIZE)) / 2, name, tone(INK));
             }
         }
     }

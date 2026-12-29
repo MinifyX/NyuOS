@@ -14,6 +14,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü mit Suche, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
 - Symbole und Einstellungen lassen sich in einer eigenen Farbe einfärben, ab Werk aus
+- Helles, gedämpftes und dunkles Aussehen, von Hand oder nach Uhrzeit. Browser und Webseiten machen mit, andere fremde Programme bleiben hell
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
 - Netzwerk mit Firewall, die vor dem ersten Zugriff eines Programms fragt, getrennt für private Netzwerke, Domänen und öffentliche Netzwerke. Dazu ein abschaltbarer Verlauf je Programm, der nur auf dem Rechner bleibt. Die IPv4-Adresse kommt vom Router oder lässt sich selbst eintragen
 - Mehrere Bildschirme mit verschiedener Größe: Fenster, Schrift und Symbole sind auf jedem gleich groß. NyuOS erkennt die Diagonale selbst, oder man trägt sie ein. Auf Wunsch bekommt jeder Bildschirm seine eigene Größe

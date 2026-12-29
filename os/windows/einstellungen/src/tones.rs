@@ -375,7 +375,7 @@ impl Page {
         round(dc, area, area.width() / 2, gui::color(back), ink);
         let strokes = if self.heard.is_some_and(|heard| heard.0 == what) { PAUSE } else { PLAY };
         let Some(mut image) = Surface::scaled(16, 16, wallpaper::scale(), back) else { return };
-        sign::drawn(&mut Canvas::new(&mut image), strokes, 0, 0, 16, if strong { ON_ACCENT } else { wash(INK) }, 20);
+        sign::drawn(&mut Canvas::new(&mut image), strokes, 0, 0, 16, if strong { WHITE } else { wash(INK) }, 20);
         let side = image.bounds().right;
         let pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
         NyuDrawPixels(dc, &Rect::sized(area.left + 9, area.top + 9, 16, 16), pixels.as_ptr(), side, side);

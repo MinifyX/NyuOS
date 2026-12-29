@@ -180,6 +180,29 @@ extern "system" {
     pub fn GetTextExtentPoint32W(dc: u64, text: *const u16, count: i32, size: *mut [i32; 2]) -> i32;
 }
 
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn NyuUseShade();
+    fn NyuShade() -> u32;
+}
+/// Dieses Programm macht bei Gedämpft und Dunkel mit. `shade` steht im 27. Wort von `NtUserGetDesktopInfo`.
+pub fn use_shade(shade: u32) {
+    grafik::set_shade(shade);
+    unsafe { NyuUseShade() };
+}
+/// Für Bibliotheken: Sie sehen aus wie das Programm, in dem sie gerade laufen.
+pub fn follow_shade() {
+    grafik::set_shade(unsafe { NyuShade() });
+}
+/// Eine Farbe des Designs, wie sie in diesem Programm gerade aussieht
+pub fn own(rgb: u32) -> u32 {
+    grafik::shade::shaded(rgb, unsafe { NyuShade() })
+}
+pub fn own_color(rgb: u32) -> u32 {
+    color(own(rgb))
+}
+
 /// Farbe aus dem Design (0xRRGGBB) als COLORREF
 pub const fn color(rgb: u32) -> u32 {
     rgb >> 16 & 0xff | rgb & 0xff00 | (rgb & 0xff) << 16

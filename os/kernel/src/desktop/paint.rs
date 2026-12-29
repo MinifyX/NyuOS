@@ -225,7 +225,7 @@ pub fn icon_into(canvas: &mut Canvas, cache: &mut TextCache, icon: &[u32], side:
     };
     canvas.rounded(&area, part(6), back);
     let place = (left + (side - font.width(text, size)) / 2, top + (side - font.line(size)) / 2);
-    canvas.text(cache, font, size, place.0, place.1, text, ON_ACCENT);
+    canvas.text(cache, font, size, place.0, place.1, text, grafik::on_accent(tint));
 }
 
 /// Kleines Kreuz in der Mitte, `side` breit
@@ -263,6 +263,7 @@ impl Desktop {
         if second != self.second {
             self.second = second;
             self.show_second();
+            self.follow_day();
         }
         self.render_terminal();
         self.keep_ground();
@@ -309,6 +310,7 @@ impl Desktop {
             Some(image) => screens::copy_row(image, y, first, row),
             None => row.fill(mix(DESKTOP_COLORS.0, DESKTOP_COLORS.1, (y * 255 / self.real_on(at).1.max(1)).min(255) as u32)),
         }
+        grafik::shade::darken(row, self.day.picture);
     }
     /// Feld aus Milchglas: Der Hintergrund scheint durch, Fenster nicht, sonst wäre nichts mehr zu lesen.
     /// `area` und `radius` zählen in echten Punkten.
@@ -318,6 +320,8 @@ impl Desktop {
     /// Was in `inner` läge, verdeckt gleich etwas anderes, dort bleibt es weg.
     pub fn glass_around(&self, canvas: &mut Canvas, area: &Rect, radius: i32, white: u32, inner: &Rect) {
         let canvas = &mut canvas.real();
+        // Im Dunkeln ist es dunkles Glas.
+        let milk = tone(SURFACE);
         // Zwischen den runden Ecken deckt es ganz, dort braucht es keine Maske.
         let middle = Rect { left: (area.left + radius + 1).min(area.right), right: (area.right - radius - 1).max(area.left), ..*area };
         let sides = if middle.left < middle.right {
@@ -325,7 +329,7 @@ impl Desktop {
             for part in if inner.is_empty() { [middle, inner, inner, inner] } else { glass::beside(&middle, &inner) } {
                 canvas.rows(&part, |y, first, row| {
                     self.wallpaper_row(y, first, row);
-                    row.iter_mut().for_each(|pixel| *pixel = mix(*pixel, 0xffffff, white));
+                    row.iter_mut().for_each(|pixel| *pixel = mix(*pixel, milk, white));
                 });
             }
             [Rect { right: middle.left, ..*area }, Rect { left: middle.right, ..*area }]
@@ -346,7 +350,7 @@ impl Desktop {
                 self.wallpaper_row(y, first, &mut line);
                 let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
                 for ((pixel, &under), &cover) in row.iter_mut().zip(&line).zip(cover) {
-                    *pixel = mix(*pixel, mix(under, 0xffffff, white), cover.into());
+                    *pixel = mix(*pixel, mix(under, milk, white), cover.into());
                 }
             });
         }
@@ -361,7 +365,7 @@ impl Desktop {
         let mut cache = core::mem::take(&mut self.cache);
         let image = self.find(id).and_then(|window| {
             let frame = window.frame;
-            let mut image = Surface::scaled(frame.width(), frame.height(), self.scale, BORDER)?;
+            let mut image = Surface::scaled(frame.width(), frame.height(), self.scale, tone(BORDER))?;
             let mut whole = Canvas::new(&mut image);
             self.window_into(&mut whole.from(-frame.left, -frame.top), &mut cache, window);
             let all = image.bounds();
@@ -686,13 +690,17 @@ impl Desktop {
             let from = &window.image.read(y - client.top)[(first - client.left) as usize..];
             row.copy_from_slice(&from[..row.len()]);
         }));
+        if self.is_glaring(window) {
+            // So hell wie eine Lampe im Zimmer statt wie ein Scheinwerfer. Alles darin wird gleich viel dunkler, die Schrift bleibt also lesbar.
+            part(Stage::Window, || canvas.real().rows(&real, |_, _, row| grafik::shade::darken(row, [176, 174, 168])));
+        }
         if round && window.has(BARE) {
             // Wer die Titelleiste selbst zeichnet, bekommt trotzdem unseren Rand. Browser malen dort sonst nur oben eine Linie, die an den Ecken übersteht.
             part(Stage::Window, || [Rect { bottom: frame.top + 1, ..frame }, Rect { top: frame.bottom - 1, ..frame },
-                Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, BORDER)));
+                Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, tone(BORDER))));
         }
         if round {
-            let edge = if window.has(TABS) { tabs::EDGE } else { BORDER };
+            let edge = if window.has(TABS) { tabs::EDGE } else { tone(BORDER) };
             let saved = under.chunks_exact(radius * radius);
             part(Stage::Corners, || for (i, (corner, saved)) in corners.iter().zip(saved).enumerate() {
                 canvas.real().rows(corner, |y, first, row| {
@@ -710,7 +718,7 @@ impl Desktop {
     /// Schließen-Zeichen außerhalb einer Titelleiste
     pub fn close_sign_into(&self, canvas: &mut Canvas, place: &Rect, lit: bool) {
         if lit {
-            canvas.rounded(place, 6, mix(SURFACE, CLOSE_COLOR, 36));
+            canvas.rounded(place, 6, mix(tone(SURFACE), CLOSE_COLOR, 36));
         }
         Button::Close.draw(canvas, false, place, CLOSE_COLOR);
     }
@@ -720,9 +728,9 @@ impl Desktop {
         if !window.has(MAXIMIZED) {
             let [left, right] = [Rect::new(frame.left, frame.top, frame.left + 1, frame.bottom),
                 Rect::new(frame.right - 1, frame.top, frame.right, frame.bottom)];
-            canvas.fill(&left, BORDER);
-            canvas.fill(&right, BORDER);
-            canvas.fill(&Rect::new(frame.left, frame.bottom - 1, frame.right, frame.bottom), BORDER);
+            canvas.fill(&left, tone(BORDER));
+            canvas.fill(&right, tone(BORDER));
+            canvas.fill(&Rect::new(frame.left, frame.bottom - 1, frame.right, frame.bottom), tone(BORDER));
         }
         let edge = i32::from(!window.has(MAXIMIZED));
         let title = Rect::new(frame.left + edge, frame.top, frame.right - edge, frame.top + TITLE_BAR);
@@ -732,7 +740,7 @@ impl Desktop {
             canvas.fill(&Rect { top: title.bottom - 1, ..title }, HAIRLINE);
         }
         if edge == 1 {
-            canvas.fill(&Rect { bottom: title.top + 1, ..title }, BORDER);
+            canvas.fill(&Rect { bottom: title.top + 1, ..title }, tone(BORDER));
         }
         let mut end = title.right;
         for (button, area) in window.buttons() {
@@ -753,6 +761,8 @@ impl Desktop {
         if width > 0 {
             let y = title.top + (TITLE_BAR - BOLD.line(TITLE_SIZE)) / 2;
             let color = if active { INK } else { MUTED };
+            // Auf der hellen Leiste eines fremden Programms bleibt die Schrift dunkel.
+            let color = if back == SURFACE { color } else { tone(color) };
             canvas.text_within(cache, &BOLD, TITLE_SIZE, title.left + 14, y, width, &window.title, color);
         }
     }

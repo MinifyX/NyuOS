@@ -58,8 +58,9 @@ extern "system" {
     pub fn GetTextExtentPoint32W(dc: u64, text: *const u16, count: i32, size: *mut [i32; 2]) -> i32;
 }
 
-/// Farbe aus dem Design (0xRRGGBB) als COLORREF
-pub const fn color(rgb: u32) -> u32 {
+/// Farbe aus dem Design (0xRRGGBB) als COLORREF, im Dunkeln die dunkle, wenn das Programm mitmacht
+pub fn color(rgb: u32) -> u32 {
+    let rgb = grafik::tone(rgb);
     rgb >> 16 & 0xff | rgb & 0xff00 | (rgb & 0xff) << 16
 }
 pub unsafe fn width(dc: u64, text: &[u16]) -> i32 {
