@@ -27,6 +27,7 @@ pub mod png;
 mod shape;
 pub mod show;
 pub mod sign;
+pub mod slide;
 pub mod swing;
 pub mod tabs;
 pub mod theme;
