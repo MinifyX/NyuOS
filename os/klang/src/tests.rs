@@ -40,6 +40,19 @@ fn a_loud_voice_is_down_quickly() {
     let out = play(tone(200.0, 26_000.0, 100), |piece| even.run(piece));
     assert!(height(&out[40 * STEP..60 * STEP]) < 14_000.0, "{}", height(&out[40 * STEP..60 * STEP]));
 }
+/// Nach langem Leisen ist die Verstärkung ganz oben. Wird es dann laut, darf das nicht knallen.
+#[test]
+fn suddenly_loud_is_no_bang() {
+    for quiet in [500, 503] {
+        let sound = || [tone(400.0, 800.0, 3000 + quiet), tone(400.0, 20_000.0, 300)].concat();
+        let (mut even, mut steps, mut bangs) = (Even::NEW, Steps::NEW, Bangs::NEW);
+        let top = |out: Vec<Pair>| out.iter().map(|pair| pair[0].abs()).max().unwrap();
+        let own = top(play(sound(), |piece| even.run(piece)));
+        assert!(own <= 15_100, "{own}");
+        let own = top(play(sound(), |piece| { steps.run(piece); bangs.run(piece) }));
+        assert!(own <= 20_000, "{own}");
+    }
+}
 #[test]
 fn noise_in_pauses_stays_quiet() {
     let mut even = Even::NEW;

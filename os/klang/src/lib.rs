@@ -17,8 +17,7 @@ struct Height(i64);
 impl Height {
     /// `fall`: in so vielen Schritten fällt sie auf gut ein Drittel.
     fn follow(&mut self, pairs: &[Pair], fall: i64) -> i64 {
-        let top = pairs.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0) << 8;
-        self.0 = top.max(self.0 - self.0 / fall);
+        self.0 = (top(pairs) << 8).max(self.0 - self.0 / fall);
         self.0 >> 8
     }
 }
@@ -34,6 +33,13 @@ impl Gain {
         self.0 = if part == 0 { old + way.signum() } else { old + part };
         (old, self.0)
     }
+}
+/// Schritt `at` und der danach, soweit er im selben Stück liegt. So ist die Verstärkung schon unten, wenn etwas Lautes kommt.
+fn ahead(pairs: &[Pair], at: usize) -> &[Pair] {
+    &pairs[at * STEP..((at + 2) * STEP).min(pairs.len())]
+}
+fn top(pairs: &[Pair]) -> i64 {
+    pairs.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0)
 }
 fn between((from, to): (i64, i64), at: usize) -> i64 {
     from + (to - from) * (at as i64 + 1) / STEP as i64
@@ -57,15 +63,26 @@ impl Even {
     /// Dahin sollen alle, und darunter ist es nur Rauschen. In Pausen bleibt die Verstärkung stehen, sonst würde es hochgezogen.
     const GOAL: i64 = 11_000;
     const QUIET: i64 = 250;
+    /// Lauter kommt nichts heraus, auch nicht im ersten Augenblick, wenn nach leisem Reden jemand laut wird.
+    const MOST: i64 = 15_000;
     pub fn run(&mut self, pairs: &mut [Pair]) {
-        for step in pairs.chunks_mut(STEP) {
+        for at in 0..pairs.len().div_ceil(STEP) {
+            let (now, soon) = (top(&pairs[at * STEP..((at + 1) * STEP).min(pairs.len())]), top(ahead(pairs, at)));
+            let step = &mut pairs[at * STEP..];
+            let count = step.len().min(STEP);
+            let step = &mut step[..count];
             let height = self.height.follow(step, 60);
             let goal = (Self::GOAL * ONE / height.max(1)).clamp(ONE / 8, 6 * ONE);
             // Klingt die Höhe nur noch aus, spricht gerade niemand.
-            let top = step.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0);
-            let still = height < Self::QUIET || goal > self.gain.0 && top * 4 < height;
+            let still = height < Self::QUIET || goal > self.gain.0 && now * 4 < height;
             let goal = if still { self.gain.0 } else { goal };
-            apply(step, self.gain.go(goal, 8, 250));
+            let (mut from, mut to) = self.gain.go(goal, 8, 250);
+            to = to.min(Self::MOST * ONE / soon.max(1));
+            if now * from >> 16 > Self::MOST {
+                from = to;
+            }
+            self.gain.0 = to;
+            apply(step, (from, to));
         }
     }
 }
@@ -136,11 +153,15 @@ impl Steps {
     const QUIET: i64 = 60;
     const LOUD: i64 = 4000;
     pub fn run(&mut self, pairs: &mut [Pair]) {
-        for step in pairs.chunks_mut(STEP) {
-            let height = self.height.follow(step, 60);
+        for at in 0..pairs.len().div_ceil(STEP) {
+            let height = self.height.follow(ahead(pairs, at), 60);
+            let end = ((at + 1) * STEP).min(pairs.len());
             // Ganz leise doppelt so laut, bis LOUD gleitend weniger
             let goal = if height < Self::QUIET { ONE } else { ONE + (Self::LOUD - height).max(0) * ONE / Self::LOUD };
-            apply(step, self.gain.go(goal, 4, 40));
+            let step = &mut pairs[at * STEP..end];
+            let (from, to) = self.gain.go(goal, 1, 40);
+            // Kommt etwas Lautes ohne Vorwarnung, wird davon nichts angehoben.
+            apply(step, (if top(step) > Self::LOUD { to } else { from }, to));
         }
     }
 }
@@ -159,9 +180,7 @@ impl Bangs {
     pub fn run(&mut self, pairs: &mut [Pair]) {
         let count = pairs.len().div_ceil(STEP);
         for at in 0..count {
-            // Auch der nächste Schritt zählt schon, dann ist sie rechtzeitig unten.
-            let ahead = &pairs[at * STEP..((at + 2) * STEP).min(pairs.len())];
-            let top = ahead.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0);
+            let top = top(ahead(pairs, at));
             let goal = if top > Self::MOST { (Self::MOST + (top - Self::MOST) / 4) * ONE / top } else { ONE };
             if goal <= self.low || self.hold == 0 {
                 (self.low, self.hold) = (goal, 30);
