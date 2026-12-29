@@ -725,12 +725,13 @@ fn run() {
             }
         }
         drop(held);
+        // Was danach kommt, wartet vielleicht auf andere, die den Schreibtisch gerade haben. Auch das ist keine Arbeit.
+        let end = time::now();
         tabs::serve_new();
         energy::finish();
         control::renew();
         // Gezählt ab dem Anfang, sonst käme die Zeit zum Zeichnen noch dazu. Dauert es länger, bleibt trotzdem ein Drittel
         // der Zeit für Programme.
-        let end = time::now();
         scheduler::sleep_until((start + FRAME).max(end + (end - start) / 2));
     }
 }
