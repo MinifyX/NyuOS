@@ -8,7 +8,7 @@ use super::*;
 use crate::{power::{self, Kind}, services, time};
 use alloc::format;
 use grafik::{mix, Canvas, Color, BOLD, NORMAL};
-use nt::{option::{BAR_BOTTOM, BAR_RIGHT}, space::Room, Status};
+use nt::{option::{BAR_BOTTOM, BAR_RIGHT}, sounds::number, space::Room, Status};
 
 const WIDTH: i32 = 400;
 const HEIGHT: i32 = 98;
@@ -155,11 +155,12 @@ impl Notice {
 
 /// Antwortet dem Benutzer auf etwas, das er gerade gewählt hat. Das springt auch bei „Nicht stören“ auf.
 pub fn show(title: String, text: String, more: String) {
-    show_about(services::SEAT, title, text, more, true, false);
+    show_about(number("SystemNotification"), services::SEAT, title, text, more, true, false);
 }
 /// Meldung über etwas von `seat`. Wer gerade nicht hier sitzt, findet sie später in seiner Liste. Dieselbe kommt nicht doppelt.
-fn show_about(seat: u32, title: String, text: String, more: String, asked: bool, seen: bool) {
+fn show_about(sound: usize, seat: u32, title: String, text: String, more: String, asked: bool, seen: bool) {
     with(|desktop| if let Some(entry) = desktop.note(seat, &title, &text, asked).filter(|_| !seen) {
+        crate::sound::events::play(desktop.session, sound);
         desktop.show_notice(Notice { entry, ..Notice::system(title, text, more, Purpose::Tell) });
     });
 }
@@ -168,6 +169,7 @@ pub fn threat(seat: u32, title: &str, text: String, page: &'static str) {
     let text = news::wrapped(&text, WIDTH - 74, TEXT_LINES, |text| NORMAL.width(text, TEXT_SIZE)).join("\n");
     // Das ist wichtig genug, um auch bei „Nicht stören“ aufzuspringen.
     with(|desktop| if let Some(entry) = desktop.note(seat, title, &text, true) {
+        crate::sound::events::play(desktop.session, number("Virus"));
         desktop.show_notice(Notice { entry, ..Notice::system(title.into(), text, String::new(), Purpose::Threat(page)) });
     });
 }
@@ -308,7 +310,7 @@ pub fn ended(name: &str, status: Status, seat: u32, seen: bool) {
         0xe06d_7363 => "unbehandelter Fehler im Programm",
         _ => status.text(),
     };
-    show_about(seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken zeigt das Protokoll.", status.0), false, seen);
+    show_about(number("AppGPFault"), seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken zeigt das Protokoll.", status.0), false, seen);
 }
 /// Ein angeklicktes Programm ist gleich wieder zu Ende, ohne dass etwas zu sehen war. Abstürze meldet schon `ended`.
 pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
@@ -322,7 +324,7 @@ pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
         Status(result) => format!("Es meldet Ergebnis 0x{result:08x}. Klicken zeigt das Protokoll."),
     };
     // Der Benutzer hat es gerade angeklickt und wartet darauf.
-    show_about(seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true, seen);
+    show_about(number("SystemNotification"), seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true, seen);
 }
 #[cfg(feature = "selftest")]
 pub fn clear() {

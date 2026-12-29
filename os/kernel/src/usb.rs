@@ -129,6 +129,7 @@ impl Drop for Node {
         self.children.clear();
         SEEN.lock().retain(|seen| seen.key != self.key);
         let Some(device) = self.device.take() else { return };
+        told("DeviceDisconnect");
         device.gone.store(true, Relaxed);
         for listener in &self.listeners {
             match &listener.kind {
@@ -256,7 +257,14 @@ fn scan_roots(controller: &'static Controller, nodes: &mut Vec<Node>) {
         }
     }
 }
+/// Beim Hochfahren bleibt es still, da steckt ja alles schon.
+fn told(event: &str) {
+    if STARTED.load(Relaxed) {
+        crate::sound::events::play(crate::services::SEAT, nt::sounds::number(event));
+    }
+}
 fn silent(key: u64, port: u8) -> Node {
+    told("DeviceFail");
     if !STARTED.load(Relaxed) {
         println!("USB: Gerät an Anschluss {port} antwortet nicht");
     }
@@ -346,6 +354,7 @@ fn attach(controller: &'static Controller, place: Place, port: u8) -> Result<Nod
             if kinds.is_empty() { "wird nicht benutzt" } else { &kinds });
     }
     if result.is_ok() {
+        told("DeviceConnect");
         let class = Some([about[4], about[5], about[6]]).filter(|class| class[0] != 0).or(interfaces.first().map(|one| one.class)).unwrap_or_default();
         let flags = node.listeners.iter().fold(0, |all, listener| all | match listener.kind {
             Kind::Keyboard(..) => GEAR_KEYBOARD,

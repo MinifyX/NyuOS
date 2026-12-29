@@ -49,7 +49,7 @@ fn tail(path: &str) -> String {
     path[start..].to_lowercase()
 }
 /// Setzt Variablen wie `%LOCALAPPDATA%` ein, soweit es sie gibt. `all` ist die Umgebung eines Programms.
-fn expand(path: &str, all: &str) -> String {
+pub fn expand(path: &str, all: &str) -> String {
     let mut full = String::from(path);
     for (name, value) in all.split('\0').filter_map(|one| one.split_once('=')) {
         let name = format!("%{name}%");

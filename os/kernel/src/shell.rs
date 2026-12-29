@@ -6,7 +6,7 @@ use alloc::{format, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::Ordering::Relaxed;
 use nt::Status;
 
-mod files;
+pub mod files;
 mod memory;
 mod run;
 mod search;
@@ -128,6 +128,10 @@ pub fn keep_desktop() {
     if let Some(problem) = problem {
         println!("Schreibtisch: {problem}");
     }
+}
+/// Holt die Regler dieses Benutzers, noch bevor er sich anmeldet. Der Startton soll nicht lauter sein, als er es eingestellt hat.
+pub fn keep_sound(user: &accounts::User) {
+    memory::keep_sound(user, &user.token());
 }
 /// Dieser Benutzer hat sich abgemeldet.
 pub fn forget(id: u32) {

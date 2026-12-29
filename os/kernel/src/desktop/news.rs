@@ -240,6 +240,8 @@ pub struct Order<'a> {
     pub modern: bool,
     /// Nur sofort oder gar nicht
     pub now: bool,
+    /// Ohne Klang
+    pub silent: bool,
     pub title: &'a str,
     pub text: &'a str,
 }
@@ -273,6 +275,9 @@ impl Desktop {
         notice.entry = desktop.change_news(seat, |news| news.add(&path, title, order.text, now, true, Some(answer)));
         if !still {
             desktop.fetch_icon(&path);
+            if !order.silent {
+                crate::sound::events::play(seat, nt::sounds::number("Notification.Default"));
+            }
             if desktop.takes_pill(&notice) { desktop.show_pill(notice, old) } else { desktop.show_notice(notice) }
         }
         Ok(())

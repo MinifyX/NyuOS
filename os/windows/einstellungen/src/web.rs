@@ -159,7 +159,7 @@ pub fn width() -> i32 {
 }
 
 /// Was in den Bereichen steht, für die Vorschau im Startmenü
-const AREAS: [&str; PAGES.len()] = ["Hintergrund, Farben, Größe, Taskleiste und Startmenü", "Auflösung, Größe und Anordnung der Bildschirme", "Kanäle und was bei Gesprächen und Spielen am Klang geändert wird", "Angeschlossene Tastaturen und ihr Layout", "Name, Bild, PIN und Kennwort, und wer sich noch anmelden kann",
+const AREAS: [&str; PAGES.len()] = ["Hintergrund, Farben, Größe, Taskleiste und Startmenü", "Auflösung, Größe und Anordnung der Bildschirme", "Klänge des Systems, Kanäle und was bei Gesprächen und Spielen am Ton geändert wird", "Angeschlossene Tastaturen und ihr Layout", "Name, Bild, PIN und Kennwort, und wer sich noch anmelden kann",
     "Wie viel Platz frei ist und was ihn belegt", "Verbindung, Adresse und was Programme im Netzwerk dürfen", "Uhrzeit, Zeitzone und Abgleich",
     "Akku, Bildschirm und Standby, und was die Ein/Aus-Taste tut", "Hilfen beim Sehen, Tippen und Hören", "Womit sich Links und Dateien öffnen",
     "Virenschutz, KI-Agenten, Administratorrechte und die Zwischenablage", "Dieser PC und seine Version"];

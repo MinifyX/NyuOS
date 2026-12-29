@@ -1010,8 +1010,12 @@ unsafe fn popup(menu: u64, flags: u32, x: i32, y: i32, owner: u64, beside: Rect)
     }
     let beside = if beside.is_empty() { Rect::sized(x, y, 0, 0) } else { beside };
     open(menu, 0, false, &Place { beside, aside: false, align: flags & 0x3c });
+    system::play(nt::sounds::number("MenuPopup"));
     let chosen = run(owner, true);
     end(owner, true);
+    if chosen.is_some() {
+        system::play(nt::sounds::number("MenuCommand"));
+    }
     if flags & 0x100 != 0 {
         return chosen.map_or(0, |(_, _, id)| id as i32);
     }

@@ -315,7 +315,7 @@ fn enter(id: u32) {
     if same == Some(false) {
         accounts::sign_in(id);
     }
-    events::arrived(id);
+    crate::sound::events::play(id, nt::sounds::number(if events::arrived(id) { "WindowsLogon" } else { "WindowsUnlock" }));
     if same == Some(false) {
         with(|desktop| {
             let frozen = Some((desktop.look_of_lock, desktop.tint));

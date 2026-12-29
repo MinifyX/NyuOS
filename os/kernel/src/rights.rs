@@ -258,6 +258,7 @@ fn show(caller: Option<&Process>, mut card: Card) -> Result<Token, Status> {
     }
     let name = card.name.clone();
     let answers = card::open(caller.map(|caller| &*caller.program), card, people, accounts::types_yes())?;
+    crate::sound::events::play(user.id, nt::sounds::number("WindowsUAC"));
     let result = proof(answers).and_then(|id| accounts::admin_token(id.unwrap_or(user.id)));
     card::close();
     events::decided(&name, user.id, result.as_ref().ok());

@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import fat32, iso, schriftnamen
+import fat32, iso, klaenge, schriftnamen
 import gegennetz
 from gegennetz import Net
 
@@ -403,6 +403,7 @@ def build(selftest=False, measure=False):
     files |= {f"Windows/System32/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES}
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
+    files |= klaenge.shipped(selftest)
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
@@ -706,7 +707,16 @@ def check_sound(path):
             for name, tones in wanted.items():
                 found[name] += all(map(is_tone, sides, tones))
     # Jeder Ton dauert 50 Schritte, an den Rändern und bei einer Lücke zählt einer nicht.
-    return ", ".join(f"{name}: {count} von 50 Schritten" for name, count in found.items() if count < 40)
+    missing = [f"{name}: {count} von 50 Schritten" for name, count in found.items() if count < 40]
+    # Klänge des Systems kommen unverändert heraus, die lauteste Stelle muss also genau so in der Aufnahme stehen. „Information“ hat der Test
+    # gegen einen anderen getauscht, „Herunterfahren“ ist ab Werk aus.
+    for name, source in ({name: source for source, name in klaenge.names()}).items():
+        if (expected := name in ("Fehler", "Achtung", "Textnachricht")) or name in ("Information", "Herunterfahren"):
+            sound = klaenge.ready(source).read_bytes()[44:]
+            loudest = max(range(0, len(sound) - 1920, 1920), key=lambda at: max(map(abs, struct.unpack("<960h", sound[at:at + 1920]))))
+            if (sound[loudest:loudest + 1920] in data) != expected:
+                missing.append(f"{name}: {'nicht' if expected else 'trotzdem'} zu hören")
+    return ", ".join(missing)
 
 
 def png_size(path):

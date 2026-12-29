@@ -773,6 +773,7 @@ unsafe fn message_box(owner: u64, text: Vec<u16>, title: Vec<u16>, flags: u32) -
     }
     ShowWindow(handle, 5);
     input::SetFocus(focus);
+    system::MessageBeep(icon);
     let mut message = Message::default();
     let mut result = 0;
     while IsWindow(handle) != 0 {

@@ -465,9 +465,14 @@ pub unsafe extern "system" fn ExitWindowsEx(flags: u32, _reason: u32) -> i32 {
     const RESTART_APPS: u32 = 0x40;
     done(NyuEndSession(if flags & (REBOOT | RESTART_APPS) != 0 { END_RESTART } else if flags & (SHUTDOWN | POWER_OFF) != 0 { END_OFF } else { END_SIGN_OUT }))
 }
-/// Töne gibt es noch nicht.
+/// Welcher Klang wozu gehört, weiß der Kernel. Er spielt ihn auch dann zu Ende, wenn das Programm gleich aufhört.
+pub fn play(event: usize) -> bool {
+    unsafe { client::ntdll::NyuControlSound(0, nt::sound::SOUND_PLAY, event as nt::Full) == nt::Status::SUCCESS }
+}
 #[bridge::export]
-pub extern "system" fn MessageBeep(_kind: u32) -> i32 {
+pub extern "system" fn MessageBeep(kind: u32) -> i32 {
+    play(nt::sounds::of_message(kind));
+    // Auch ohne Lautsprecher ist das unter Windows kein Fehler.
     1
 }
 static NAMES: Mutex<Vec<Vec<u16>>> = Mutex::new(Vec::new());

@@ -16,6 +16,7 @@ pub mod space;
 pub mod shield;
 pub mod shortcut;
 pub mod sound;
+pub mod sounds;
 pub mod energy;
 pub mod event;
 pub mod lock;

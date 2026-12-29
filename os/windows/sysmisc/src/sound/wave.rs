@@ -449,8 +449,11 @@ pub unsafe extern "system" fn waveOutGetErrorTextA(error: u32, text: *mut u8, si
 const ASYNC: u32 = 1;
 const MEMORY: u32 = 4;
 const REPEAT: u32 = 8;
+const NO_DEFAULT: u32 = 2;
 const NO_STOP: u32 = 0x10;
 const FILE: u32 = 0x2_0000;
+/// `SND_ALIAS_ID`
+const BY_NUMBER: u32 = 0x11_0000;
 const RESOURCE: u32 = 0x4_0004;
 /// Nur ein Klang zugleich: Zählt weiter, sobald der laufende aufhören soll.
 static TURN: AtomicU32 = AtomicU32::new(0);
@@ -458,6 +461,8 @@ static PLAYING: AtomicU32 = AtomicU32::new(0);
 struct Clip {
     format: Format,
     sound: Vec<u8>,
+    /// In Prozent, so steht es in den Einstellungen
+    loud: u32,
     turn: u32,
     repeat: bool,
 }
@@ -507,7 +512,9 @@ unsafe fn read_file(name: &[u16]) -> Option<Vec<u8>> {
 unsafe fn play(clip: &Clip) -> bool {
     let Ok(mut stream) = Stream::open(clip.format, clip.format.rate * DEEP / 1000) else { return false };
     let frame = clip.format.frame();
-    stream.control(SOUND_LOUD, own_loud());
+    let part = f64::from(clip.loud * clip.loud) / f64::from(nt::sounds::LOUDEST * nt::sounds::LOUDEST);
+    let own = own_loud();
+    stream.control(SOUND_LOUD, (f64::from(own as u32) * part) as u64 | ((f64::from((own >> 32) as u32) * part) as u64) << 32);
     stream.control(SOUND_RUN, 1);
     let mut at = 0;
     while TURN.load(SeqCst) == clip.turn {
@@ -537,11 +544,90 @@ unsafe extern "system" fn play_later(clip: Word) -> u32 {
     PLAYING.fetch_sub(1, SeqCst);
     0
 }
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetModuleFileNameW(module: u64, path: *mut u16, size: u32) -> u32;
+}
+/// Ein Text dieses Benutzers. Variablen darin sind schon eingesetzt.
+unsafe fn stored(key: &str, name: &str) -> Option<Vec<u16>> {
+    const USER: u64 = 0x8000_0001;
+    const TEXT: u32 = 2;
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
+    let (mut text, mut size) = (alloc::vec![0u16; 1024], 2048);
+    if RegGetValueW(USER, wide(key).as_ptr(), wide(name).as_ptr(), TEXT, null_mut(), text.as_mut_ptr().cast(), &mut size) != 0 {
+        return None;
+    }
+    text.truncate(text.iter().position(|&unit| unit == 0).unwrap_or(0));
+    Some(text)
+}
+enum Known {
+    Silent,
+    /// Hier hat niemand etwas geändert, die Nummer steht in `nt::sounds::EVENTS`.
+    Usual(usize),
+    File(Vec<u16>, u32),
+}
+fn order(event: usize) -> i32 {
+    unsafe { NyuControlSound(0, SOUND_PLAY, event as nt::Full) };
+    1
+}
+fn usual(number: usize) -> Vec<u16> {
+    alloc::format!(r"{}\{}.wav", nt::sounds::MEDIA, nt::sounds::EVENTS[number].file).encode_utf16().collect()
+}
+/// Sucht einen Anlass. Eigene stehen bei Windows unter dem Namen des Programms ohne `.exe`.
+unsafe fn event(name: &[u16], flags: u32) -> Option<Known> {
+    use nt::sounds::*;
+    let name = alloc::string::String::from_utf16_lossy(name);
+    // Diese Nummern stehen für die alten Klänge, zwei Zeichen als Zahl.
+    let _ = flags;
+    if name.is_empty() || name.contains(['\\', '/', ':']) {
+        return None;
+    }
+    let name = if name.eq_ignore_ascii_case("SystemDefault") { ".Default".into() } else { name };
+    let mut path = [0u16; 520];
+    let count = GetModuleFileNameW(0, path.as_mut_ptr(), 520) as usize;
+    let path = alloc::string::String::from_utf16_lossy(&path[..count.min(520)]);
+    let own = path.rsplit('\\').next().map_or("", |file| file.rsplit_once('.').map_or(file, |parts| parts.0));
+    let known = EVENTS.iter().position(|event| event.key.eq_ignore_ascii_case(&name));
+    if known.is_some() && stored(OWN, SILENT).is_some_and(|text| text == [b'1'.into()]) {
+        return Some(Known::Silent);
+    }
+    let app = known.map_or(".Default", |at| EVENTS[at].app);
+    let file = [own, app].into_iter().filter(|app| !app.is_empty()).find_map(|app| stored(&alloc::format!(r"{SCHEME}\{app}\{name}\.Current"), ""));
+    let percent = || stored(OWN, &name).and_then(|text| alloc::string::String::from_utf16_lossy(&text).parse().ok()).unwrap_or(LOUDEST).min(LOUDEST);
+    match (file, known) {
+        (Some(file), _) if file.is_empty() => Some(Known::Silent),
+        (Some(file), _) => Some(Known::File(file, percent())),
+        (None, Some(at)) if !EVENTS[at].on || EVENTS[at].file.is_empty() => Some(Known::Silent),
+        (None, Some(at)) if percent() < LOUDEST && flags & (ASYNC | REPEAT) != ASYNC => Some(Known::File(usual(at), percent())),
+        (None, Some(at)) => Some(Known::Usual(at)),
+        (None, None) => None,
+    }
+}
+/// `SND_ALIAS_ID`: Statt des Namens steht eine Zahl aus zwei Buchstaben da.
+fn by_number(number: u64) -> &'static str {
+    match &(number as u32).to_le_bytes() {
+        b"S*\0\0" => "SystemAsterisk",
+        b"S?\0\0" => "SystemQuestion",
+        b"SH\0\0" => "SystemHand",
+        b"SE\0\0" => "SystemExit",
+        b"SS\0\0" => "SystemStart",
+        b"SW\0\0" => "SystemWelcome",
+        b"S!\0\0" => "SystemExclamation",
+        _ => ".Default",
+    }
+}
 unsafe fn play_sound(name: Option<Vec<u16>>, memory: u64, flags: u32) -> i32 {
     if flags & NO_STOP != 0 && PLAYING.load(SeqCst) != 0 {
         return 0;
     }
     let turn = TURN.fetch_add(1, SeqCst) + 1;
+    let mut loud = nt::sounds::LOUDEST;
     let bytes = match name {
         _ if flags & RESOURCE == RESOURCE => return 0,
         None if memory == 0 => return 1, // nur anhalten
@@ -553,11 +639,28 @@ unsafe fn play_sound(name: Option<Vec<u16>>, memory: u64, flags: u32) -> i32 {
             }
             Some(core::slice::from_raw_parts(memory as *const u8, length.saturating_add(8)).to_vec())
         }
-        // Klänge des Systems mit Namen wie „SystemAsterisk“ gibt es noch nicht. Als Datei gibt es sie auch nicht, das sagt der Rückgabewert.
-        Some(name) => read_file(&name),
+        Some(name) => {
+            // Ohne eine der Angaben gilt der Name erst als Anlass und dann als Datei.
+            let known = if flags & FILE == FILE { None } else { event(&name, flags) };
+            let (file, percent) = match known {
+                Some(Known::Silent) => return 1,
+                // Der Kernel spielt ihn auch dann zu Ende, wenn das Programm gleich aufhört.
+                Some(Known::Usual(number)) if flags & (ASYNC | REPEAT) == ASYNC => return order(number),
+                Some(Known::Usual(number)) => (usual(number), nt::sounds::LOUDEST),
+                Some(Known::File(file, percent)) => (file, percent),
+                None => (name, nt::sounds::LOUDEST),
+            };
+            loud = percent;
+            let bytes = read_file(&file);
+            // Gibt es ihn nicht, kommt der Standardton, solange das Programm ihn nicht ablehnt.
+            if bytes.is_none() && flags & NO_DEFAULT == 0 {
+                return order(nt::sounds::number(".Default"));
+            }
+            bytes
+        }
     };
     let Some((format, sound)) = bytes.and_then(|bytes| read_wave(&bytes)) else { return 0 };
-    let clip = Clip { format, sound, turn, repeat: flags & REPEAT != 0 && flags & ASYNC != 0 };
+    let clip = Clip { format, sound, loud, turn, repeat: flags & REPEAT != 0 && flags & ASYNC != 0 };
     PLAYING.fetch_add(1, SeqCst);
     if flags & ASYNC != 0 {
         let clip = Box::into_raw(Box::new(clip));
@@ -579,12 +682,18 @@ pub unsafe extern "system" fn PlaySoundW(name: *const u16, _module: u64, flags: 
     if name.is_null() || flags & MEMORY != 0 {
         return play_sound(None, name as u64, flags);
     }
+    if flags & BY_NUMBER == BY_NUMBER {
+        return play_sound(Some(by_number(name as u64).encode_utf16().collect()), 0, flags);
+    }
     play_sound(Some(base::text::slice(name).to_vec()), 0, flags)
 }
 #[bridge::export]
 pub unsafe extern "system" fn PlaySoundA(name: *const u8, _module: u64, flags: u32) -> i32 {
     if name.is_null() || flags & MEMORY != 0 {
         return play_sound(None, name as u64, flags);
+    }
+    if flags & BY_NUMBER == BY_NUMBER {
+        return PlaySoundW(name.cast(), 0, flags);
     }
     let length = (0..).take_while(|&at| name.add(at).read() != 0).count();
     play_sound(Some(core::slice::from_raw_parts(name, length).iter().map(|&c| c.into()).collect()), 0, flags)

@@ -25,6 +25,9 @@ pub const SOUND_EVENT: u32 = 4;
 pub const SOUND_MUTE: u32 = 5;
 /// Nur ohne Strom: was die Kanäle am Klang ändern, siehe `HELP_…`. Es gilt für das eigene Konto.
 pub const SOUND_HELP: u32 = 6;
+/// Nur ohne Strom: spielt einen Klang des Systems, die Nummer steht in `sounds::EVENTS`. Mit `PLAY_ANYWAY` auch, wenn er ausgeschaltet ist.
+pub const SOUND_PLAY: u32 = 7;
+pub const PLAY_ANYWAY: u64 = 0x1_0000;
 
 /// Gespräch: alle gleich laut, scharfe S-Laute dämpfen
 pub const HELP_EVEN: u32 = 1;

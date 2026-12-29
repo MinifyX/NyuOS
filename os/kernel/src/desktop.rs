@@ -997,9 +997,22 @@ impl Desktop {
             self.window(id).ok_or(Status::INVALID_HANDLE)?.image = image;
         }
         let window = self.window(id).ok_or(Status::INVALID_HANDLE)?;
-        let before = window.area();
+        let (before, old) = (window.area(), window.style);
         window.style = window.style & !clear | set;
-        let after = window.area();
+        let (after, new) = (window.area(), window.style);
+        // Nur Fenster, die auch in der Leiste stehen
+        if new & CAPTION != 0 && window.parent == 0 && !window.away {
+            let event = match (old & VISIBLE != 0, new & VISIBLE != 0) {
+                (false, true) => "Open",
+                (true, false) => "Close",
+                (true, true) if new & !old & MINIMIZED != 0 => "Minimize",
+                (true, true) if old & !new & MINIMIZED != 0 => "RestoreUp",
+                _ => "",
+            };
+            if !event.is_empty() {
+                self.sound(event);
+            }
+        }
         self.damage(before);
         self.damage(after);
         self.damage_taskbar();
@@ -1188,6 +1201,10 @@ impl Desktop {
         };
         if self.find(id).is_some_and(|w| w.has(VISIBLE) && w.has(MINIMIZED)) { self.begin_flight(id, show) } else { show(self) }
     }
+    /// Ein Klang für den, der am PC sitzt
+    fn sound(&self, event: &str) {
+        crate::sound::events::play(self.session, nt::sounds::number(event));
+    }
     fn maximize(&mut self, id: u32, on: bool) {
         let work = self.find(id).map_or(self.bounds, |window| self.work_on(self.screen_of(&window.frame)));
         let Some(window) = self.window(id) else { return };
@@ -1197,7 +1214,11 @@ impl Desktop {
         let (old, style) = (window.frame, window.style);
         let (frame, style) = if on { (work, style | MAXIMIZED) } else { (window.normal, style & !MAXIMIZED) };
         // Reicht der Speicher nicht, bleibt alles, wie es ist.
-        if self.reshape(id, frame, style).is_ok() && on {
+        if self.reshape(id, frame, style).is_err() {
+            return;
+        }
+        self.sound(if on { "Maximize" } else { "RestoreDown" });
+        if on {
             if let Some(window) = self.window(id) {
                 window.normal = old;
             }
