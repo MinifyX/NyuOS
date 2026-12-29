@@ -10,7 +10,7 @@ From the fifth wrong attempt on you have to wait a short time, longer each time 
 
 You set up new accounts, password and picture in the settings under "Konto" (Account).
 
-Instead of the password you can also use a PIN. You set it in the settings under "Anmelden" (Sign-in). With it you unlock and confirm requests for administrator rights. After switching on, NyuOS needs the password once, then the PIN works too.
+Instead of the password you can also use a PIN. If it is made of digits, the last one unlocks right away without pressing Enter. A ring fills up with every digit. You can turn off the number at its tip in the settings under "Anmelden" (Sign-in), where you also set the PIN. With it you unlock and confirm requests for administrator rights. After switching on, NyuOS needs the password once, then the PIN works too.
 
 The ring around your picture fills with every digit, and the last one unlocks by itself. The button in the field opens a number pad you can click. If you prefer to confirm with Enter or want the ring to show how many digits you have typed, you change that under "Anmelden".
 
