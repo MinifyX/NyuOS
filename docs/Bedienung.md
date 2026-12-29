@@ -10,7 +10,7 @@ Ab dem fünften falschen Versuch musst du kurz warten, danach jedes Mal länger,
 
 Neue Konten, Kennwort und Bild stellst du in den Einstellungen unter „Konto“ ein.
 
-Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter „Anmelden“ fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten braucht NyuOS einmal das Kennwort, danach geht auch die PIN.
+Statt des Kennworts geht auch eine PIN. Besteht sie aus Ziffern, geht es mit der letzten von selbst auf, ohne Eingabetaste. Mit jeder Ziffer füllt sich ein Ring. Die Zahl an seiner Spitze lässt sich in den Einstellungen unter „Anmelden“ ausschalten. Dort legst du auch die PIN fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten braucht NyuOS einmal das Kennwort, danach geht auch die PIN.
 
 Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es von selbst auf. Der Knopf im Feld öffnet einen Ziffernblock zum Anklicken. Willst du lieber mit der Eingabetaste bestätigen oder am Ring sehen, wie viele Ziffern du schon hast, schaltest du das unter „Anmelden“ um.
 
