@@ -146,15 +146,17 @@ impl Desktop {
     pub fn follow_fade(&mut self) {
         let Some(fade) = &mut self.day.fade else { return };
         let now = time::now();
-        if now - *fade.since.get_or_insert(now) >= FADE {
+        if fade.since.is_some_and(|since| now.saturating_sub(since) >= FADE) {
             self.day.fade = None;
         }
         self.damage(self.all());
     }
     /// Legt über das fertige Bild, was vom alten noch da ist.
     pub fn fade_into(&mut self) {
-        let Some(fade) = self.day.fade.take() else { return };
-        let left = 256 - (time::now() - fade.since.unwrap_or(time::now())).min(FADE) * 256 / FADE;
+        let Some(mut fade) = self.day.fade.take() else { return };
+        // Alles neu zu zeichnen dauert. Die Zeit läuft erst, wenn das erste Bild fertig ist, sonst finge der Wechsel mittendrin an.
+        let now = time::now();
+        let left = 256 - now.saturating_sub(*fade.since.get_or_insert(now)).min(FADE) * 256 / FADE;
         // Schnell los und sanft ans Ziel
         let share = (left * left * left >> 16) * 255 >> 8;
         for (at, old) in fade.old.iter().enumerate().take(self.count_screens()) {

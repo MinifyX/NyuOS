@@ -1146,7 +1146,7 @@ unsafe fn sounds() {
     for (action, value) in [(0, 0), (6, 0), (u32::MAX, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_MUTE, 1), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 0x1_0001 << 32), (SOUND_LOUD, u64::MAX)] {
         expect!(NyuControlSound(stream, action, value), INVALID_PARAMETER);
     }
-    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_HELP, 0x20), (SOUND_HELP, 1 << 32), (7, 0), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
+    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_HELP, 0x20), (SOUND_HELP, 1 << 32), (8, 0), (SOUND_PLAY, 0xffff), (SOUND_PLAY, 2 * PLAY_ANYWAY), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
         expect!(NyuControlSound(0, action, value), INVALID_PARAMETER);
     }
     // Ein Strom ist kein Ereignis, ein Ereignis ist kein Strom, und setzen muss man es dürfen.
@@ -1992,7 +1992,7 @@ unsafe fn clipboard() {
     expect!(NyuSetLockLook(&first, null(), 0, 0), SUCCESS);
     let (spot, show) = (|at: usize, to: [u32; 2]| LockLook { spots: core::array::from_fn(|i| if i == at { to } else { [AUTO; 2] }), ..first },
         |show: Show| LockLook { shows: [[Show::default(); MOST_SHOWS], [Show::default(), Show::default(), show], [Show::default(); MOST_SHOWS]], ..first });
-    for bad in [LockLook { flags: 128, ..first }, LockLook { size: 3, ..first }, LockLook { bold: 2, ..first }, LockLook { place: [1001, 0], ..first },
+    for bad in [LockLook { flags: 256, ..first }, LockLook { size: 3, ..first }, LockLook { bold: 2, ..first }, LockLook { place: [1001, 0], ..first },
         LockLook { sky: [0, 0x100_0000], ..first }, LockLook { reserved: 1, ..first }, LockLook { rest: 1, ..first },
         LockLook { pace: [0, 0, 101], ..first }, spot(SPOT_DATE, [AUTO, 5]), spot(SPOT_INPUT, [500, 1001]), spot(SPOT_POWER, [AUTO - 1; 2]),
         show(Show { kind: SHOW_SPARKS + 1, ..Show::default() }), show(Show { kind: SHOW_SNOW, amount: 101, ..Show::default() }),
