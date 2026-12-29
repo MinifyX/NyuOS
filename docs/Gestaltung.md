@@ -1,0 +1,75 @@
+# Gestaltung
+
+So sieht NyuOS aus und so fühlt es sich an. Diese Seite ist die Kurzfassung. Alle Regeln stehen in [DESIGN.md](https://github.com/MinifyX/NyuOS-Design/blob/main/DESIGN.md) im Repo [NyuOS-Design](https://github.com/MinifyX/NyuOS-Design).
+
+## Das Designpaket
+
+Im Repo liegt alles, was du für etwas im Aussehen von NyuOS brauchst. Du kannst es auch [als ZIP herunterladen](https://github.com/MinifyX/NyuOS-Design/archive/refs/heads/main.zip).
+
+| Wo | Was |
+| --- | --- |
+| `DESIGN.md` | Die Regeln |
+| `farben.css` | Farben und Maße als CSS-Variablen |
+| `logo/` | Zeichen, Schriftzug, App-Icon und Favicon als SVG und PNG |
+| `schriften/` | UwU Sans und UwU Console |
+| `zeiger/` | Mauszeiger für Windows und macOS |
+| `hintergruende/` | Hintergründe für 16:9, Ultrawide und MacBook |
+| `bewegung/ring.js` | Das Logo, das auf Klicks reagiert |
+| `entwuerfe/` | Freigegebene Entwürfe, zum Ansehen und Durchklicken |
+
+`uebersicht.html` zeigt alles auf einer Seite. Starte dafür im Ordner `python -m http.server` und öffne `http://localhost:8000/uebersicht.html`.
+
+Nur Hintergründe, Mauszeiger oder Klänge? Die gibt es fertig unter [Downloads](https://nyuos.de/downloads/).
+
+## Grundsatz
+
+Das System ist ruhig und grau, die Programme bringen die Farbe mit. Bunt wird es nur an kleinen Stellen, vor allem am Logo. Die Regenbogenfarben stehen für die Vielfalt der Systeme, die hier zusammenkommen, und für Pride.
+
+System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen“, „Konsole“.
+
+## Farben
+
+| Name | Wert | Wofür |
+| --- | --- | --- |
+| canvas | `#f5f5f7` | Hintergrund in Fenstern |
+| surface | `#ffffff` | Titelleisten, Listen, Karten |
+| ink | `#1b1a1f` | Text |
+| muted | `#6b6a72` | Text zweiter Ordnung |
+| border | `#d9d9df` | Rand von Fenstern, Knöpfen, Menüs |
+| control | `#86858e` | Rand von allem, was Eingaben annimmt |
+| accent | `#5f5d66` | Wichtigste Aktion und Auswahl, Schrift darauf weiß |
+| danger | `#d92d44` | Fehler und Löschen, nur auf Weiß |
+
+- **Regenbogen:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` und `#9b5cff`, immer in dieser Reihenfolge. Er trägt nie allein eine Bedeutung.
+- **Eigene Farbe:** In den Einstellungen lässt sich alles auf eine Farbe stimmen. Ab Werk ist das aus.
+- **Gedämpft und Dunkel:** Beides ist entworfen, aber noch nicht gebaut.
+
+## Bewegung
+
+Eine Bewegung antwortet auf etwas, das jemand getan hat, oder zeigt, dass gewartet wird.
+
+- Nichts mit einem Ziel bewegt sich gleichförmig. Es fängt schnell an und kommt sanft an, mit der Kurve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Eine Bewegung hält nie auf. Tippen und Klicken gehen sofort, auch mittendrin.
+- Mit „Weniger Bewegung“ in den Einstellungen fällt sie weg.
+
+## Für alle bedienbar
+
+- Text hat mindestens einen Kontrast von 4,5:1, Ränder von Eingaben mindestens 3:1.
+- Alles geht auch mit der Tastatur, und der Fokus ist immer zu sehen.
+- Farbe sagt nie allein etwas aus.
+
+Der Maßstab ist WCAG 2.2 AA. Noch hält NyuOS nicht alles davon ein, zum Beispiel fehlt das Vorlesen.
+
+## Sprache
+
+Kurz und direkt, mit Du. Ein Fehler sagt, was los ist und was man tun kann. Knöpfe heißen nach dem, was sie tun.
+
+## Rechte
+
+| Was | Lizenz |
+| --- | --- |
+| Code, Regeln und CSS | GPL-2.0-or-later |
+| Bilder, Zeiger und Hintergründe | wahlweise GPL-2.0-or-later oder CC BY-SA 4.0 |
+| Schriften | SIL Open Font License 1.1 |
+
+Für den Namen und das Logo NyuOS gibt es keine Markenrechte dazu. Wer eine andere Fassung herausgibt, braucht einen eigenen Namen und ein eigenes Logo.

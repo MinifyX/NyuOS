@@ -84,6 +84,8 @@ footer { margin-top: 120px; padding-bottom: 40px; color: var(--soft); font-size:
 .get-walls h2, .nacht h2, .hands h2, .table h2 { font-size: 1.4rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 10px; } .get-walls h2 { font-size: 1.15rem; margin: 16px 0 6px; }
 .get-walls a, .nacht a { display: inline-block; padding: 4px 0; margin-right: 12px; }
 .hands, .nacht { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px 64px; align-items: center; margin-top: 64px; }
+.klang { margin-top: 64px; max-width: 68ch; } .klang h2 { font-size: 1.4rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 10px; }
+.proben { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; } .proben button { font: inherit; font-weight: 640; border: 1px solid var(--line, rgb(35 40 60 / .16)); background: none; color: inherit; min-height: 44px; padding: 0 18px; border-radius: 14px; cursor: pointer; } .proben button:hover, .proben .an { background: var(--high); }
 .get { display: flex; flex-wrap: wrap; gap: 8px 36px; } .get a { text-decoration: none; display: block; } .get b { display: block; margin-top: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; } .get small { color: var(--soft); font-size: 1rem; }
 
 /* Unterseiten */

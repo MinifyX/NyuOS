@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions and answers about NyuOS</title>
+<meta name="description" content="What NyuOS is, how you can try it, how it differs from Linux, Wine and ReactOS, and how it treats your data.">
+<!-- KOPF -->
+</head>
+<body>
+<!-- LEISTE -->
+<main>
+<div class="wide page"><div class="head"><h1>Questions about NyuOS</h1><p class="lead">Is yours missing? Write to me at <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.</p></div>
+    <div class="asks">
+      <details open><summary>What is NyuOS?</summary><p>NyuOS is an operating system of its own by <a href="https://minifyx.de/">MinifyX</a>, written in Rust. It has its own kernel and is meant to run Windows programs without changes. Notepad++ and 7-Zip already work. You can't download the finished system yet, but you can get its <a href="/en/downloads/">wallpapers, mouse pointers and sounds</a>.</p></details>
+      <details><summary>Can I try it?</summary><p>If you build it yourself, yes: it runs in a virtual machine. <a href="https://wiki.nyuos.de/en/try-it/">The wiki</a> explains how. There is no ready-made file yet. Once the most important things work, real PCs are next.</p></details>
+      <details><summary>Why not just use Linux?</summary><p>Because NyuOS is built from the ground up so that the kernel itself understands Windows programs. Linux programs are supposed to follow later through a layer of their own.</p></details>
+      <details><summary>How is it different from Wine or ReactOS?</summary><p>Wine is a layer on top of another system, usually Linux. NyuOS doesn't need one, it starts on its own. ReactOS rebuilds Windows as exactly as possible. NyuOS understands Windows programs too, but it has its own look, is newly written in Rust and is meant to run Linux programs later as well.</p></details>
+      <details><summary>So will every Windows program run?</summary><p>No. The goal is most of them, not all. Anything that relies on bugs in Windows or brings its own drivers will cause trouble.</p></details>
+      <details><summary>Can I switch from Windows or a Mac and take everything with me?</summary><p>Not yet, but it is planned. You connect the old drive, or the old computer sends everything over your own network, without internet and without an account. If you use BitLocker, you need its key. For PCs that already run Windows there will be a small program that sets up NyuOS next to it. Windows stays until you remove it yourself.</p></details>
+      <details><summary>Can I get rid of programs completely?</summary><p>Not yet. NyuOS already records what an installer it recognizes creates and changes. The plan is that removing a program can then really remove everything, if you want that.</p></details>
+      <details><summary>Will there be a server version?</summary><p>Later, yes. Two are planned: NyuOS Server for companies and a Home Server that you simply put somewhere at home. It is meant to back up your PCs and keep files, photos and movies ready for everyone in the house. We haven't started on it yet.</p></details>
+      <details><summary>What about games?</summary><p>That needs 3D graphics first, which is stage ten. Games with anti-cheat in the kernel, such as Valorant, will only work if the maker supports it. We won't bypass anything there.</p></details>
+      <details><summary>Can an AI agent do anything it wants on my PC?</summary><p>No. If you open a program as an AI agent, it only reaches the folders and network targets you give it. It never gets administrator rights, and you can stop it at any time. So far this only works with command line programs. Claude Code itself doesn't run yet because Node.js is missing.</p></details>
+      <details><summary>What about my data?</summary><p>No tracking. There will be error reports, but they are off by default and you see what is in them first. Extra features are also off until you turn them on.</p></details>
+      <details><summary>Is the code open?</summary><p>Yes, under the GPL. You can find it <a href="https://github.com/MinifyX/NyuOS">on GitHub</a>. Later the kernel will also be available on its own, in case you want to build a system on top of it.</p></details>
+      <details><summary>What happens next with NyuOS?</summary><p>I keep working on it on the side, but I can't promise how fast it will go. I have too many other projects for that. If you would like to take over a part, write to me at <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.</p></details>
+    </div>
+  </div>
+
+<!-- FUSS -->
+</main>
+
+<script type="module" src="/seite.js"></script>
+</body>
+</html>

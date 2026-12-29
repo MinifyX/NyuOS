@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="{{SPRACHE}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,10 +7,14 @@
 <meta name="description" content="{{TEXT}}">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{{ADRESSE}}">
+<link rel="alternate" hreflang="de" href="{{DEUTSCH}}">
+<link rel="alternate" hreflang="en" href="{{ENGLISCH}}">
+<link rel="alternate" hreflang="x-default" href="{{ENGLISCH}}">
+<script src="{{SPRACHJS}}"></script>
 <meta name="theme-color" content="#f3f4f7">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="NyuOS Wiki">
-<meta property="og:locale" content="de_DE">
+<meta property="og:locale" content="{{ORT}}">
 <meta property="og:url" content="{{ADRESSE}}">
 <meta property="og:title" content="{{TITEL}}">
 <meta property="og:description" content="{{TEXT}}">
@@ -23,23 +27,23 @@
 <script type="module" src="{{JS}}"></script>
 </head>
 <body>
-<a class="sprung" href="#inhalt">Zum Inhalt</a>
+<a class="sprung" href="#inhalt">{{ZUMINHALT}}</a>
 <header>
-  <a class="home" href="/"><img src="{{LOGO}}" alt="" width="34" height="34">NyuOS Wiki</a>
-  <div class="suche" role="search"><input type="search" placeholder="Im Wiki suchen" aria-label="Im Wiki suchen" role="combobox" aria-expanded="false" aria-controls="treffer" autocomplete="off" data-liste="{{SUCHE}}"><kbd>/</kbd><ul id="treffer" role="listbox" aria-label="Treffer" hidden></ul></div>
-  <nav aria-label="NyuOS"><a href="https://nyuos.de/">nyuos.de</a><a href="https://github.com/MinifyX/NyuOS">GitHub</a></nav>
-  <button class="mehr" type="button" aria-expanded="false" aria-controls="seiten">Seiten</button>
+  <a class="home" href="{{START}}"><img src="{{LOGO}}" alt="" width="34" height="34">NyuOS Wiki</a>
+  <div class="suche" role="search"><input type="search" placeholder="{{SUCHEN}}" aria-label="{{SUCHEN}}" role="combobox" aria-expanded="false" aria-controls="treffer" autocomplete="off" data-liste="{{SUCHE}}"><kbd>/</kbd><ul id="treffer" role="listbox" aria-label="{{TREFFER}}" hidden></ul></div>
+  <nav aria-label="NyuOS"><a href="{{NYUOS}}">nyuos.de</a><a href="https://github.com/MinifyX/NyuOS">GitHub</a><a href="{{WECHSEL}}" hreflang="{{ANDERESPRACHE}}" lang="{{ANDERESPRACHE}}">{{ANDERE}}</a></nav>
+  <button class="mehr" type="button" aria-expanded="false" aria-controls="seiten">{{SEITEN}}</button>
 </header>
 <div class="rahmen">
-<nav id="seiten" aria-label="Seiten im Wiki">{{LEISTE}}</nav>
+<nav id="seiten" aria-label="{{SEITENIM}}">{{LEISTE}}</nav>
 <main id="inhalt">
 <h1>{{TITEL}}</h1>
 {{INHALT}}
-<div class="ende"><span>Zuletzt geändert am <time datetime="{{TAG}}">{{STAND}}</time></span><a href="{{QUELLE}}">Diese Seite auf GitHub</a></div>
-<nav class="nachbarn" aria-label="Weitere Seiten">{{NACHBARN}}</nav>
+<div class="ende"><span>{{GEAENDERT}} <time datetime="{{TAG}}">{{STAND}}</time></span><a href="{{QUELLE}}">{{AUFGITHUB}}</a></div>
+<nav class="nachbarn" aria-label="{{WEITERE}}">{{NACHBARN}}</nav>
 </main>
 {{HIER}}
 </div>
-<footer><span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a>.</span><a href="https://nyuos.de/impressum/">Impressum</a><a href="https://nyuos.de/datenschutz/">Datenschutz</a></footer>
+<footer><span>{{PROJEKT}} <a href="https://minifyx.de/">MinifyX</a>.</span><a href="https://nyuos.de/impressum/">{{IMPRESSUM}}</a><a href="https://nyuos.de/datenschutz/">{{DATENSCHUTZ}}</a></footer>
 </body>
 </html>

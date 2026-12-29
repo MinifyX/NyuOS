@@ -15,6 +15,7 @@
 - [Aufbau](Aufbau.md)
 - [Windows-Programme](Windows-Programme.md)
 - [Apps](Apps.md)
+- [Gestaltung](Gestaltung.md)
 - [Bauen und Testen](Bauen-und-Testen.md)
 - [Mitmachen](Mitmachen.md)
 

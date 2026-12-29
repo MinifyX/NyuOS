@@ -24,7 +24,7 @@ Dateien, Fotos und Lesezeichen sollen mitkommen. Installierte Programme lassen s
 
 ## Laufen alle Windows-Programme?
 
-Nein, und das wird auch nie so sein. Viele kleinere Programme laufen schon, große wie Browser erst in Teilen. Programme mit eigenen Treibern bleiben außen vor. Was gerade geht, steht unter [Was läuft](Was-laeuft.md).
+Nein, und das wird auch nie so sein. Viele kleinere Programme laufen schon, und sechs Browser zeigen Seiten und spielen Videos ab. Programme mit eigenen Treibern bleiben außen vor. Was gerade geht, steht unter [Was läuft](Was-laeuft.md).
 
 ## Laufen Spiele?
 
