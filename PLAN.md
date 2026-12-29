@@ -4520,3 +4520,66 @@ Reihenfolge: zuerst Rechenlast und Ausbreitung im Netz, dann Browserdaten und Cl
 **Grenzen:** Die Cloud von Microsoft hat NyuOS nicht. Ganz neue Schädlinge erkennt es deshalb später oder nur am Verhalten, und ClamAV findet bei Windows-Schädlingen weniger als der Defender. Dateien schickt NyuOS nirgendwohin.
 
 **Offen:** die Bedingungen für die Signaturdatenbank.
+
+## 20. UWP und WinRT (Wunsch vom 29.12.2026)
+
+Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhnliche Programme in einem Paket, danach echte UWP-Apps. Drei Dinge werden dabei oft verwechselt:
+
+- **MSIX** ist ein Paketformat. Darin steckt meist ein ganz gewöhnliches Programm (`Windows.FullTrustApplication`), etwa Claude für Firmen, iCloud oder das Terminal.
+- **WinRT** ist die neuere Schnittstelle von Windows. Sie baut auf COM auf, und auch gewöhnliche Programme rufen sie, für Hinweise, Mediensteuerung oder die Auswahl von Dateien.
+- **UWP** ist eine Art von App, die nur WinRT kennt: eigenes Fenster (`CoreWindow`), meist XAML, immer im AppContainer, von Windows gestartet und angehalten.
+
+### Bestandsaufnahme
+
+| Teil | Was da ist | Was fehlt |
+|---|---|---|
+| Lader | `combase.dll` und alle `api-ms-win-core-winrt-*` und `api-ms-win-core-com-*` führen zu `ole32.dll` | `api-ms-win-appmodel-*`, `twinapi.appcore.dll`, `CoreMessaging.dll`, `Windows.UI.dll` und die übrigen Bibliotheken mit WinRT-Klassen |
+| Texte (HSTRING) | anlegen, leihen, vervielfältigen, vergleichen | Teile, Ersetzen, Kürzen, Anlegen in zwei Schritten: Schritt U1 |
+| Klassen | `RoGetActivationFactory` und `RoActivateInstance` antworteten auf jeden Namen mit „nicht registriert“ | eigene Klassen, angemeldete und die aus Bibliotheken: Schritt U1 |
+| Fehler | `RoOriginateError` sagte nur, ob es ein Fehler war | Fehlerobjekte je Thread: Schritt U1 |
+| COM | Klassen aus der Registry, Klassen in anderen Programmen über Leitungen, freie und einzelne Threads | Stellvertreter zwischen Threads desselben Programms und für beliebige Schnittstellen. Dafür beschreibt WinRT seine Schnittstellen in `.winmd`-Dateien |
+| AppContainer | fertig (9.1): eigene Identität, Fähigkeiten, eigener Namensbereich, kein Netz ohne Erlaubnis | eigener Zweig der Registry je Container |
+| Namen von Paketen | `PackageFullNameFromId` und Verwandte in `kernel32` | Fragen nach dem eigenen Paket (`GetCurrentPackageFullName`) sagen immer „kein Paket“ |
+| ZIP, Prüfsummen, Zertifikate | `os/ordner`, `os/krypto`, `os/zert` | das Paketformat selbst: Schritt U2 |
+| Installationen | der Kernel schreibt mit, was ein Installer anlegt, Programmübersicht | ein Installieren ohne fremden Code, nur nach dem Manifest: Schritt U3 |
+
+**Was MSIX braucht:** Lesen und Prüfen, einen geschützten Ordner für die Dateien, die Einträge aus dem Manifest (Startmenü, Dateitypen, Adressen, Namen für die Konsole), einen Prozess mit Paketidentität und die Rechte aus dem Manifest. WinRT braucht dafür nur, wer darin danach fragt.
+
+**Was UWP zusätzlich braucht:** alles aus der zweiten Hälfte der Tabelle unten. `CoreWindow` und das App-Modell sind überschaubar, XAML ist es nicht.
+
+### Reihenfolge
+
+| Schritt | Inhalt | Fertig, wenn |
+|---|---|---|
+| U1 | **WinRT-Kern** in `ole32`: HSTRING vollständig, eigene und angemeldete Fabriken, Klassen aus Bibliotheken (`DllGetActivationFactory`), Fehlerobjekte, `PropertyValue`, Arbeit im Hintergrund (`ThreadPool`, `IAsyncAction`) | das Prüfmodul `winrt` gibt in NyuOS mit 64 und 32 Bit dasselbe aus wie unter Windows |
+| U2 | **MSIX lesen** (`os/paket`): ZIP und ZIP64, Prüfsummen aller Dateien, Unterschrift samt Herausgeber, Manifest, Bündel | Pakete aus den Werkzeugen von Microsoft gehen auf, und jedes veränderte Byte fällt auf oder ändert nichts am Inhalt |
+| U3 | **Installieren und Entfernen** ohne Oberfläche, vom System selbst und nie durch das Paket: Dateien nach `C:\Program Files\WindowsApps\<voller Name>`, dorthin schreibt nur das System. Verzeichnis der Pakete, Ablösen einer älteren Fassung, gemeinsame Laufzeiten | nach Installieren und Entfernen ist die Platte wie vorher, auch nach einem Abbruch an jeder Stelle |
+| U4 | **Karte zum Bestätigen:** Name, Herausgeber laut Unterschrift, was es verlangt. `runFullTrust` steht dort als „darf alles, was du darfst“ | der Entwurf ist freigegeben und gebaut |
+| U5 | **Paketidentität:** `GetCurrentPackageFullName`, `GetPackagePathByFullName`, `Windows.ApplicationModel.Package`, `ApplicationData` mit eigenen Ordnern je Paket, Start über den Namen der App, Klassen aus dem Manifest. Gewöhnliche Programme im Paket laufen damit | ein eigenes Probeprogramm findet im Paket seine Identität und seine Dateien, dann Claude als MSIX |
+| U6 | **`PackageManager`** und die Bibliothek `AppxPackaging` (Pakete lesen), damit `winget` und Installer Pakete selbst einspielen. Jede Installation fragt trotzdem über die Karte | ein Prüfprogramm installiert, findet und entfernt über WinRT |
+| U7 | **WinRT für gewöhnliche Programme**, eine Klasse nach der anderen, die häufigsten zuerst: `ToastNotificationManager`, `SystemMediaTransportControls`, `Windows.Storage`, `UISettings`, `Windows.Globalization`, `Windows.System.Launcher`, `Windows.Security.Credentials` | je Klasse ein Vergleich mit Windows und ein echtes Programm, das sie benutzt |
+| U8 | **Beschreibungen und Stellvertreter:** eigene `.winmd`-Dateien, `RoGetMetaDataFile`, `RoResolveNamespace`, Aufrufe zwischen Threads und Programmen anhand der Beschreibung | ein Objekt aus einem Fensterthread lässt sich in einem anderen benutzen |
+| U9 | **UWP ohne XAML:** `CoreApplication`, `CoreWindow`, `CoreDispatcher`, Anhalten und Fortsetzen, Bilder und Texte aus `resources.pri`, Auswahl von Dateien über einen Vermittler außerhalb des Containers | eine selbst gebaute App mit Direct3D läuft im AppContainer und kommt nur an freigegebene Dateien. Braucht Direct3D aus Etappe 8 |
+| U10 | **`Windows.UI.Composition`** und DirectComposition | eine selbst gebaute App bewegt Ebenen ohne eigenes Zeichnen |
+| U11 | **XAML** (`Windows.UI.Xaml`) | siehe unten, vorher neu entscheiden |
+
+### Was sehr groß ist
+
+- **XAML** ist eine ganze Oberfläche: Hunderte Klassen für Layout, Text, Stile, Bindungen, Animationen und Bedienhilfen, dazu ein eigenes Binärformat (XBF). Das ist Arbeit in der Größe des bisherigen Schreibtischs, und fast jede UWP-App benutzt es. Ohne U11 laufen deshalb nur Spiele und Apps, die selbst zeichnen. **Empfehlung:** U1 bis U7 bauen, denn davon haben auch gewöhnliche Programme etwas. U9 bis U11 erst angehen, wenn eine bestimmte App es lohnt.
+- **WinUI 3** (`Microsoft.UI.Xaml`) ist etwas anderes: Neuere Programme bringen es selbst im Paket mit. Es braucht U1, U5, U8 und Teile von U10, aber kein eigenes XAML. Dieser Weg lohnt sich deshalb vor U11.
+- **.NET Native:** UWP-Apps in C# brauchen Pakete wie `Microsoft.NET.Native.Runtime`. Sie sind fremder Code von Microsoft, siehe unten.
+- **Die Menge an Klassen:** Windows hat Tausende. NyuOS baut nur, was echte Programme verlangen. Alle anderen melden sich ehrlich als nicht vorhanden.
+
+### Was rechtlich oder technisch nicht geht
+
+- **Keine Dateien von Microsoft im System:** keine `.winmd` aus dem SDK, keine Laufzeiten, Schriften oder Symbole. Eigene Beschreibungen entstehen aus der öffentlichen Dokumentation. Laufzeiten wie `Microsoft.VCLibs` oder das Windows App SDK darf NyuOS nicht mitliefern. Bringt eine App sie im Bündel mit oder lädt der Benutzer sie selbst bei Microsoft, installiert NyuOS sie wie jedes andere Paket. Welche Bedingungen dabei gelten, ist je Laufzeit vorher zu lesen.
+- **Verschlüsselte Pakete aus dem Store** (`.eappx`, `.emsix`): Den Schlüssel bekommt nur ein lizenziertes Windows. NyuOS erkennt sie, sagt das und umgeht nichts.
+- **Der Microsoft Store selbst** und Apps, die ihre Lizenz dort prüfen, laufen nicht.
+- **Selbst unterschriebene Pakete** nimmt NyuOS nicht an, solange niemand dem Zertifikat ausdrücklich vertraut. Einen Schalter „ohne Prüfung installieren“ gibt es nicht.
+
+### Sicherheit
+
+- Installieren führt nie Code aus dem Paket aus. Es kopiert Dateien und trägt ein, was im Manifest steht.
+- Erst nach der Unterschrift wird das Manifest überhaupt gelesen. Beim Auspacken prüft NyuOS jede Datei noch einmal in Stücken von 64 KiB.
+- Der Herausgeber im Manifest muss der aus dem Zertifikat sein, sonst könnte sich ein Paket als neue Fassung eines anderen ausgeben. Aus demselben Grund ersetzt nur derselbe Herausgeber ein Paket.
+- UWP-Apps laufen immer im AppContainer, und zwar nur mit den Fähigkeiten aus dem Manifest. Eingeschränkte (`rescap`) außer `runFullTrust` lehnt NyuOS ab, bis es sie einzeln kennt.
