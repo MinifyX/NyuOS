@@ -602,6 +602,7 @@ impl Desktop {
     /// Schiebt sie hinaus, wenn sie sich ausblenden soll und niemand sie braucht, und wieder herein. Liefert, wann das nächste Bild fällig ist.
     pub fn animate_bar(&mut self) -> Option<u64> {
         if self.lock.is_some() || self.ask.is_some() {
+            self.settle_launches();
             return None;
         }
         let launches = self.animate_launches();

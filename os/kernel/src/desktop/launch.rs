@@ -223,6 +223,16 @@ impl Desktop {
         }
         self.launches.all = all;
     }
+    /// Solange eine Frage davor steht, ruht alles. Was inzwischen ein Fenster hat, soll trotzdem nicht doppelt dastehen.
+    pub fn settle_launches(&mut self) {
+        let count = self.launches.all.len();
+        self.find_windows();
+        self.launches.all.retain(|one| one.window.is_none());
+        if self.launches.all.len() != count {
+            core::mem::take(&mut self.launches.areas).into_iter().for_each(|area| self.damage(area));
+            self.damage_taskbar();
+        }
+    }
     /// Bewegt alles weiter. Liefert, wann das nächste Bild fällig ist.
     pub fn animate_launches(&mut self) -> Option<u64> {
         self.move_launches(time::now())
@@ -436,6 +446,19 @@ pub fn test() {
             d.damage(Rect::sized(300, 200, 300, 200).grown(SHADOW));
             d.paint();
             assert_eq!(d.stale(&screen), None, "{style:#x}: Fenster da");
+            // Auch hinter einer Frage bleibt nichts doppelt stehen.
+            ahead.set(0);
+            choose(Some(PATH));
+            later(d, SLIDE);
+            d.paint();
+            d.settle_launches();
+            assert!(d.launches.all.len() == 1, "{style:#x}: Ohne Fenster bleibt es");
+            d.launches.all[0].window = Some((window, time::now()));
+            d.settle_launches();
+            assert!(d.launches.all.is_empty(), "{style:#x}");
+            d.paint();
+            assert_eq!(d.stale(&screen), None, "{style:#x}: hinter einer Frage");
+            d.forget_launches();
             d.remove(window);
             // Es geht gleich wieder zu Ende.
             d.launch_child(1, 77, Some(PATH));
