@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Klang für die Kanäle des Mixers: gleich laute Stimmen, weniger scharfe S-Laute, hörbare Schritte und abgefangene Knalle.
+//!
+//! Gerechnet wird mit ganzen Zahlen, im Kernel gibt es keine anderen. Ein Stück sind Paare aus links und rechts bei 48000 in der Sekunde,
+//! voll ausgesteuert ist 32768. Beide Seiten werden immer gleich verändert, sonst wanderte der Ton.
+#![cfg_attr(not(test), no_std)]
+
+pub type Pair = [i32; 2];
+/// So viele Paare sind eine Millisekunde. In diesen Schritten ändert sich die Verstärkung, dazwischen gleitet sie.
+pub const STEP: usize = 48;
+/// Verstärkung 1
+const ONE: i64 = 1 << 16;
+
+/// Höhe des lautesten Werts, fällt danach langsam ab. Sonst folgte die Verstärkung jeder einzelnen Schwingung.
+#[derive(Clone, Copy, Default)]
+struct Height(i64);
+impl Height {
+    /// `fall`: in so vielen Schritten fällt sie auf gut ein Drittel.
+    fn follow(&mut self, pairs: &[Pair], fall: i64) -> i64 {
+        let top = pairs.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0) << 8;
+        self.0 = top.max(self.0 - self.0 / fall);
+        self.0 >> 8
+    }
+}
+/// Verstärkung, die sich ihrem Ziel nähert
+#[derive(Clone, Copy)]
+struct Gain(i64);
+impl Gain {
+    /// `down` und `up`: in so vielen Schritten kommt sie dem Ziel auf gut ein Drittel nahe. Liefert die vor und die nach diesem Schritt.
+    fn go(&mut self, goal: i64, down: i64, up: i64) -> (i64, i64) {
+        let (old, way) = (self.0, goal - self.0);
+        let part = way / if way < 0 { down } else { up };
+        // Das letzte Stück ginge beim Teilen verloren.
+        self.0 = if part == 0 { old + way.signum() } else { old + part };
+        (old, self.0)
+    }
+}
+fn between((from, to): (i64, i64), at: usize) -> i64 {
+    from + (to - from) * (at as i64 + 1) / STEP as i64
+}
+fn scaled(value: i32, gain: i64) -> i32 {
+    (i64::from(value) * gain >> 16).clamp(-(1 << 24), 1 << 24) as i32
+}
+fn apply(pairs: &mut [Pair], gain: (i64, i64)) {
+    for (at, pair) in pairs.iter_mut().enumerate() {
+        *pair = pair.map(|value| scaled(value, between(gain, at)));
+    }
+}
+
+/// Leise Stimmen werden lauter und laute leiser, bis alle etwa gleich laut sind.
+pub struct Even {
+    height: Height,
+    gain: Gain,
+}
+impl Even {
+    pub const NEW: Even = Even { height: Height(0), gain: Gain(ONE) };
+    /// Dahin sollen alle, und darunter ist es nur Rauschen. In Pausen bleibt die Verstärkung stehen, sonst würde es hochgezogen.
+    const GOAL: i64 = 11_000;
+    const QUIET: i64 = 250;
+    pub fn run(&mut self, pairs: &mut [Pair]) {
+        for step in pairs.chunks_mut(STEP) {
+            let height = self.height.follow(step, 60);
+            let goal = if height < Self::QUIET { self.gain.0 } else { (Self::GOAL * ONE / height).clamp(ONE / 8, 6 * ONE) };
+            apply(step, self.gain.go(goal, 8, 250));
+        }
+    }
+}
+
+/// Dämpft Zischen, wenn es deutlich lauter ist als das, was sonst gesprochen wird.
+pub struct Soft {
+    /// Die letzten zwei Ein- und Ausgaben des Filters je Seite
+    past: [[i64; 4]; 2],
+    high: Height,
+    voice: Height,
+    /// Mittlere Höhe der Stimme
+    usual: i64,
+    gain: Gain,
+}
+impl Soft {
+    pub const NEW: Soft = Soft { past: [[0; 4]; 2], high: Height(0), voice: Height(0), usual: 0, gain: Gain(ONE) };
+    /// Hochpass bei 5500 Hz nach Butterworth, zweiter Ordnung, mal 2^24
+    const FILTER: [i64; 5] = [10_022_700, -20_045_400, 10_022_700, -17_205_800, 6_107_600];
+    fn high(&mut self, side: usize, value: i32) -> i32 {
+        let [b0, b1, b2, a1, a2] = Self::FILTER;
+        let [x1, x2, y1, y2] = self.past[side];
+        // Acht Stellen mehr, sonst bliebe bei leisem Ton ein Rest stehen.
+        let x = i64::from(value) << 8;
+        let y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) >> 24;
+        self.past[side] = [x, x1, y, y1];
+        (y >> 8) as i32
+    }
+    pub fn run(&mut self, pairs: &mut [Pair]) {
+        for step in pairs.chunks_mut(STEP) {
+            let mut highs = [[0; 2]; STEP];
+            for (high, pair) in highs.iter_mut().zip(step.iter()) {
+                *high = [self.high(0, pair[0]), self.high(1, pair[1])];
+            }
+            let highs = &highs[..step.len()];
+            let (high, voice) = (self.high.follow(highs, 15), self.voice.follow(step, 60));
+            // Das Zischen selbst soll nicht bestimmen, was üblich ist.
+            if high * 3 < voice {
+                self.usual += (voice - self.usual) / 100;
+            }
+            let most = (self.usual / 4).max(300);
+            let goal = if high > most { (most * ONE / high).max(ONE / 5) } else { ONE };
+            let gain = self.gain.go(goal, 2, 25);
+            for (at, (pair, high)) in step.iter_mut().zip(highs).enumerate() {
+                let away = ONE - between(gain, at);
+                *pair = [0, 1].map(|side| pair[side] - scaled(high[side], away));
+            }
+        }
+    }
+}
+
+/// Hebt Leises an, damit Schritte zu hören sind. Alles Lautere bleibt, wie es ist.
+pub struct Steps {
+    height: Height,
+    gain: Gain,
+}
+impl Steps {
+    pub const NEW: Steps = Steps { height: Height(0), gain: Gain(ONE) };
+    const QUIET: i64 = 60;
+    const LOUD: i64 = 4000;
+    pub fn run(&mut self, pairs: &mut [Pair]) {
+        for step in pairs.chunks_mut(STEP) {
+            let height = self.height.follow(step, 60);
+            // Ganz leise doppelt so laut, bis LOUD gleitend weniger
+            let goal = if height < Self::QUIET { ONE } else { ONE + (Self::LOUD - height).max(0) * ONE / Self::LOUD };
+            apply(step, self.gain.go(goal, 4, 40));
+        }
+    }
+}
+
+/// Nimmt lauten Knallen die Spitze. Ein Stück lang sieht es voraus, so ist die Verstärkung schon unten, bevor der Knall kommt.
+pub struct Bangs {
+    gain: Gain,
+    /// So viele Schritte bleibt sie noch unten.
+    hold: u32,
+    low: i64,
+}
+impl Bangs {
+    pub const NEW: Bangs = Bangs { gain: Gain(ONE), hold: 0, low: ONE };
+    /// Darüber bleibt vom Mehr nur ein Viertel.
+    const MOST: i64 = 12_000;
+    pub fn run(&mut self, pairs: &mut [Pair]) {
+        let count = pairs.len().div_ceil(STEP);
+        for at in 0..count {
+            // Auch der nächste Schritt zählt schon, dann ist sie rechtzeitig unten.
+            let ahead = &pairs[at * STEP..((at + 2) * STEP).min(pairs.len())];
+            let top = ahead.iter().flatten().map(|value| i64::from(value.unsigned_abs())).max().unwrap_or(0);
+            let goal = if top > Self::MOST { (Self::MOST + (top - Self::MOST) / 4) * ONE / top } else { ONE };
+            if goal <= self.low || self.hold == 0 {
+                (self.low, self.hold) = (goal, 30);
+            } else {
+                self.hold -= 1;
+            }
+            let gain = self.gain.go(self.low, 1, 120);
+            let end = ((at + 1) * STEP).min(pairs.len());
+            apply(&mut pairs[at * STEP..end], gain);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

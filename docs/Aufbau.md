@@ -51,6 +51,7 @@ Viele Teile sind eigene Crates und wissen nichts vom Kernel. Uhr, Zufall und Ger
 | Verschlüsselung | `krypto`, `tls`, `zert` (Zertifikate) |
 | Konten und Protokolle | `konten`, `ereignisse`, `aufgaben` (geplante Aufgaben) |
 | Virenschutz | `signaturen` |
+| Ton | `klang` |
 | Kern der Apps | `ordner` (Dateien), `mediathek` (Fotos) |
 | Formate für Windows-Programme | `xml`, `dom`, `typen` |
 
