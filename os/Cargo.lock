@@ -517,6 +517,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pakete"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "nt",
+ "ordner",
+ "paket",
+ "secure",
+ "zert",
+]
+
+[[package]]
 name = "papierkorb"
 version = "0.1.0"
 dependencies = [

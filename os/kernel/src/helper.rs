@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Kleine Programme, die im Container etwas aus dem Netz holen und lesen, was der Kernel nicht selbst lesen soll
+//! Kleine Programme, die für den Kernel etwas aus dem Netz holen oder lesen, was er nicht selbst lesen soll
 use crate::{fat, firewall, object::Object, pipe, process::{self, Launch, Process}, scheduler::FOREVER, security::Token, time};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use nt::{access::*, system::SYSTEM_PROCESS, Status};
 
-/// Lässt das Programm höchstens so lange laufen und liefert, was es schreibt. `input` darf nicht größer sein als `room`.
-pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32) -> Result<Vec<u8>, Status> {
+/// Lässt das Programm höchstens so lange laufen und liefert, was es schreibt. `input` darf nicht größer sein als `room`. `online`: Es darf ins Netz.
+pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32, online: bool) -> Result<Vec<u8>, Status> {
+    // Was von selbst ins Netz geht, störte sonst die Messungen.
     #[cfg(feature = "selftest")]
-    crate::selftest::MEASURED.wait(FOREVER);
+    if online {
+        crate::selftest::MEASURED.wait(FOREVER);
+    }
     let place = String::from(r"C:\Windows\System32\") + name + ".exe";
     let path: Vec<u16> = place.encode_utf16().collect();
     let file = fat::open(&path)?;
@@ -17,7 +20,9 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32) -> 
         session: process::new_session(), ends, chosen: false })?;
     let work = || {
         // Es wartet auf seinen Auftrag, bis dahin steht die Erlaubnis fest.
-        firewall::trust(&process)?;
+        if online {
+            firewall::trust(&process)?;
+        }
         let mut rest = input;
         order.write(rest.len(), None, |piece| {
             let now;

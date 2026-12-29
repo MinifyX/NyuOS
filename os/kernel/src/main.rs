@@ -35,6 +35,7 @@ mod memory;
 mod mouse;
 mod network;
 mod object;
+mod packages;
 mod pci;
 mod pe;
 mod pipe;

@@ -4547,13 +4547,20 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 
 **Was UWP zusätzlich braucht:** alles aus der zweiten Hälfte der Tabelle unten. `CoreWindow` und das App-Modell sind überschaubar, XAML ist es nicht.
 
+### Stand
+
+- **U1 fertig (29.12.2026):** Das Prüfmodul `winrt` stimmt in 437 Zeilen mit Windows überein, mit 64 und 32 Bit. Klassen aus einer Bibliothek sind nur in NyuOS geprüft, nicht mit Windows verglichen.
+- **U2 fertig (29.12.2026):** `os/paket` liest eigene Prüfpakete, gebaut mit den Werkzeugen von Microsoft. Ob die Aussteller echter Pakete in unserer Liste stehen, ist noch an echten Paketen zu prüfen.
+- **U3 gebaut (29.12.2026), noch ohne Weg dorthin:** Die Arbeit macht `pakete.exe`, gestartet vom Kernel, im Namen des Systems und ohne Netz. Archive liest der Kernel nie selbst. Neben jedem Ordner in `C:\Programme\WindowsApps` liegt eine leere Datei `<voller Name>.fertig`. Sie entsteht zuletzt und verschwindet zuerst, deshalb ist ein Paket nach einem Stromausfall ganz da oder gar nicht. Den Rest räumt der nächste Start weg. Aufrufen kann es bis zur Karte (U4) nur der Selbsttest.
+- **Fehlt an U3:** Aus einem Bündel kommt nur das Programm, noch keine Teile für Sprachen oder Bildgrößen. Startmenü, Dateitypen und Adressen aus dem Manifest gehören zu U5, denn sie brauchen den Start mit Paketidentität.
+
 ### Reihenfolge
 
 | Schritt | Inhalt | Fertig, wenn |
 |---|---|---|
 | U1 | **WinRT-Kern** in `ole32`: HSTRING vollständig, eigene und angemeldete Fabriken, Klassen aus Bibliotheken (`DllGetActivationFactory`), Fehlerobjekte, `PropertyValue`, Arbeit im Hintergrund (`ThreadPool`, `IAsyncAction`) | das Prüfmodul `winrt` gibt in NyuOS mit 64 und 32 Bit dasselbe aus wie unter Windows |
 | U2 | **MSIX lesen** (`os/paket`): ZIP und ZIP64, Prüfsummen aller Dateien, Unterschrift samt Herausgeber, Manifest, Bündel | Pakete aus den Werkzeugen von Microsoft gehen auf, und jedes veränderte Byte fällt auf oder ändert nichts am Inhalt |
-| U3 | **Installieren und Entfernen** ohne Oberfläche, vom System selbst und nie durch das Paket: Dateien nach `C:\Program Files\WindowsApps\<voller Name>`, dorthin schreibt nur das System. Verzeichnis der Pakete, Ablösen einer älteren Fassung, gemeinsame Laufzeiten | nach Installieren und Entfernen ist die Platte wie vorher, auch nach einem Abbruch an jeder Stelle |
+| U3 | **Installieren und Entfernen** ohne Oberfläche, vom System selbst und nie durch das Paket: Dateien nach `C:\Programme\WindowsApps\<voller Name>`, dorthin schreibt nur das System. Verzeichnis der Pakete, Ablösen einer älteren Fassung, gemeinsame Laufzeiten | nach Installieren und Entfernen ist die Platte wie vorher, auch nach einem Abbruch an jeder Stelle |
 | U4 | **Karte zum Bestätigen:** Name, Herausgeber laut Unterschrift, was es verlangt. `runFullTrust` steht dort als „darf alles, was du darfst“ | der Entwurf ist freigegeben und gebaut |
 | U5 | **Paketidentität:** `GetCurrentPackageFullName`, `GetPackagePathByFullName`, `Windows.ApplicationModel.Package`, `ApplicationData` mit eigenen Ordnern je Paket, Start über den Namen der App, Klassen aus dem Manifest. Gewöhnliche Programme im Paket laufen damit | ein eigenes Probeprogramm findet im Paket seine Identität und seine Dateien, dann Claude als MSIX |
 | U6 | **`PackageManager`** und die Bibliothek `AppxPackaging` (Pakete lesen), damit `winget` und Installer Pakete selbst einspielen. Jede Installation fragt trotzdem über die Karte | ein Prüfprogramm installiert, findet und entfernt über WinRT |

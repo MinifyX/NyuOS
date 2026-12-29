@@ -88,7 +88,7 @@ TESTS = {
     "schutz": [OK, "Signaturen: OK", "Virenschutz: OK", "Virenschutz, fremd: OK", "Test Virenschutz: OK"],
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
     "schutz-ausfall": [OK, "Test Ausfall des Virenschutzes: OK"],
-    "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
+    "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Pakete: OK", "Test Dienste: OK"],
     # Räume der KI-Agenten, mit Netzwerkkarte am kleinen Netz aus gegennetz.py
     "agenten": [OK, "Agent, drinnen: OK", "Agent, Netz: OK", "Agent, Entzug: OK", "Test Agenten: OK"],
     "windows": [OK, "Test Installation: OK", "Test Standardorte: OK", "Test Windows-Bibliotheken: OK", "Konsole: Grüße",
@@ -363,7 +363,9 @@ def roots(selftest, file="stammzertifikate.pem"):
     all = [base64.b64decode(one) for one in re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)]
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
-    return b"".join(struct.pack("<I", len(one)) + one for one in all)
+    # Die Wurzel der Pakete liegt schon in dieser Form da.
+    own = (ROOT / "paket/pruef/wurzel.bin").read_bytes() if selftest else b""
+    return b"".join(struct.pack("<I", len(one)) + one for one in all) + own
 
 
 def build(selftest=False, measure=False):
@@ -406,6 +408,7 @@ def build(selftest=False, measure=False):
     files["Windows/System32/curl.exe"] = (cargo("curl", "x86_64-pc-windows-msvc") / "curl.exe").read_bytes()
     files["Windows/System32/widerruf.exe"] = (cargo("widerruf", "x86_64-pc-windows-msvc") / "widerruf.exe").read_bytes()
     files["Windows/System32/zeitabgleich.exe"] = (cargo("zeitabgleich", "x86_64-pc-windows-msvc") / "zeitabgleich.exe").read_bytes()
+    files["Windows/System32/pakete.exe"] = (cargo("pakete", "x86_64-pc-windows-msvc") / "pakete.exe").read_bytes()
     files["Windows/System32/virenschutz.exe"] = (cargo("virenschutz", "x86_64-pc-windows-msvc") / "virenschutz.exe").read_bytes()
     # Bis es eine Quelle für Signaturen gibt, kennt er nur die übliche Prüfdatei, und die nur als Prüfsumme.
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
@@ -549,6 +552,7 @@ def make_disk(path, files, selftest=False, room=2):
             "Test/zeilen.txt": b"eins\r\nzw\rei\r\n\r\nletzte\x1aunsichtbar",
             "Test/lang.txt": b"".join(b"x" * (i % 23) + b"\r\n" for i in range(3000)),
             "Test/probe.lz4": (ROOT / "fremd/probe.lz4").read_bytes(),
+            **{f"Test/{file.name}": file.read_bytes() for file in (ROOT / "paket/pruef").glob("*.msix*")},
             "Test/klein.img": small.read_bytes(),
             "Test/frei.img": empty.read_bytes(),
             "Test/tief.img": deep.read_bytes(),

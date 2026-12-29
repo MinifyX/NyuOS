@@ -1,0 +1,19 @@
+[package]
+name = "pakete"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pakete"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+secure = { path = "../secure" }
+ordner = { path = "../../ordner" }
+paket = { path = "../../paket" }
+zert = { path = "../../zert" }

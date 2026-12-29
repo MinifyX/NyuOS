@@ -1603,6 +1603,12 @@ pub fn make_locked(path: &str) -> Result<(), Status> {
     let volume = system()?;
     volume.make_guarded(&path[2..], &Sid::system(), &[(Sid::system(), FILE_ALL)]).map(drop)
 }
+/// Ein Ordner, in dem jeder liest und nur das System schreibt, auch kein Administrator
+#[cfg(feature = "selftest")]
+pub fn make_shown(path: &str) -> Result<(), Status> {
+    let all = [(Sid::system(), FILE_ALL), (Sid::admins(), FILE_READ_EXECUTE), (Sid::users(), FILE_READ_EXECUTE)];
+    system()?.make_guarded(&path[2..], &Sid::system(), &all).map(drop)
+}
 /// Öffnet einen vollständigen Pfad wie `C:\Ordner\Datei`, siehe `Volume::open`.
 pub fn open_as(path: &[u16], who: Option<&Token>, request: &Request) -> Result<(File, u32, u64), Status> {
     open_traced(path, who, request, None)

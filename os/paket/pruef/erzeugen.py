@@ -2,7 +2,7 @@
 """Baut die Pakete für die Tests neu, mit openssl und den Werkzeugen aus dem Windows SDK (makeappx, signtool).
 
 Die Schlüssel entstehen jedes Mal neu in einem Wegwerfordner und verschwinden danach. In den Paketen steckt nur, was hier steht."""
-import glob, os, pathlib, random, shutil, subprocess, tempfile
+import glob, os, pathlib, random, re, shutil, subprocess, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 KIT = pathlib.Path(sorted(glob.glob(os.environ["ProgramFiles(x86)"] + r"\Windows Kits\10\bin\10.*\x64\makeappx.exe"))[-1]).parent
@@ -33,13 +33,18 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+# Eine neuere Fassung, die eine Laufzeit braucht, und diese Laufzeit
+NEWER = MANIFEST.replace('Version="1.2.3.4"', 'Version="1.3.0.0"').replace("</Dependencies>", '<PackageDependency Name="NyuOS.Rahmen" MinVersion="2.0.0.0" Publisher="CN=NyuOS Paketpruefung, O=&quot;NyuOS, Pruefung&quot;, C=DE"/></Dependencies>')
+FRAME = re.sub("  <(Capabilities|Applications)>.*\n", "", MANIFEST).replace("NyuOS.Pruefung", "NyuOS.Rahmen").replace("1.2.3.4", "2.1.0.0").replace("<Properties>", "<Properties><Framework>true</Framework>")
+
+
 def run(*command, **more):
     subprocess.run([str(part) for part in command], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, **more)
 
 
-def fill(folder, architecture):
+def fill(folder, architecture, manifest=MANIFEST):
     (folder / "Unter").mkdir(parents=True)
-    (folder / "AppxManifest.xml").write_text(MANIFEST.format(architecture), encoding="utf-8", newline="\n")
+    (folder / "AppxManifest.xml").write_text(manifest.format(architecture), encoding="utf-8", newline="\n")
     (folder / "Programm.exe").write_bytes(b"kein Programm, nur Text. " * 8000)
     (folder / "Unter" / "Größe mit Leerzeichen & Prozent %20.txt").write_bytes(b"hallo")
     (folder / "leer.txt").write_bytes(b"")
@@ -67,5 +72,11 @@ with tempfile.TemporaryDirectory() as name:
     run(KIT / "makeappx.exe", "bundle", "/o", "/d", top / "teile", "/bv", "1.2.3.4", "/p", HERE / "bund.msixbundle")
     shutil.copy(top / "teile" / "x64.msix", HERE / "ohne.msix")
     shutil.copy(top / "teile" / "x64.msix", HERE / "gut.msix")
-    for kind, files in (("SHA256", ("gut.msix", "bund.msixbundle")), ("SHA512", ("lang.msix",))):
+    for name, manifest in (("neu", NEWER), ("rahmen", FRAME)):
+        fill(top / name, "x64", manifest)
+        (top / name / "leer.txt").unlink()
+        (top / name / "Unter" / name).mkdir()
+        (top / name / "Unter" / name / "tief.txt").write_bytes(name.encode())
+        run(KIT / "makeappx.exe", "pack", "/o", "/d", top / name, "/p", HERE / f"{name}.msix")
+    for kind, files in (("SHA256", ("gut.msix", "neu.msix", "rahmen.msix", "bund.msixbundle")), ("SHA512", ("lang.msix",))):
         run(KIT / "signtool.exe", "sign", "/fd", kind, "/f", top / "e.pfx", *(HERE / file for file in files))

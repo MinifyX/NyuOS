@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Pakete installieren und entfernen. Dabei läuft nie etwas aus dem Paket, es werden nur geprüfte Dateien abgelegt.
+//!
+//! Jedes Paket hat einen Ordner mit seinem vollen Namen. Daneben liegt eine leere Datei mit demselben Namen und `MARK` dahinter. Erst mit ihr gilt
+//! es als installiert: Sie entsteht nach der letzten Datei und verschwindet vor der ersten. Ein eigenes Verzeichnis, das dazu passen müsste, gibt
+//! es nicht. Fällt mittendrin der Strom aus, ist das Paket also ganz da oder gar nicht, und `clean` räumt den Rest weg.
+use crate::{is_bundle, Architecture, Bundle, CapabilityKind, Dependency, Fault, Manifest, Package, Version, MANIFEST};
+use alloc::{format, string::{String, ToString}, vec, vec::Vec};
+use ordner::{names, zip::{self, Source}, Path};
+use zert::{Examined, Roots};
+
+/// Endung der leeren Datei, mit der ein Paket als installiert gilt. In vollen Namen steht nach dem Herausgeber nie ein Punkt.
+const MARK: &str = ".fertig";
+
+/// Der Ordner mit allen Paketen. Pfade gelten ab dort, leer ist er selbst. Fehler sind Nummern von Windows.
+pub trait Store {
+    type File;
+    /// Namen und ob es Ordner sind
+    fn list(&mut self, folder: &[u16]) -> Result<Vec<(Path, bool)>, u32>;
+    fn read(&mut self, file: &[u16]) -> Result<Vec<u8>, u32>;
+    fn make_folder(&mut self, folder: &[u16]) -> Result<(), u32>;
+    /// Scheitert, wenn es sie schon gibt.
+    fn create(&mut self, file: &[u16]) -> Result<Self::File, u32>;
+    fn write(&mut self, file: &mut Self::File, data: &[u8]) -> Result<(), u32>;
+    /// Danach übersteht sie einen Stromausfall.
+    fn close(&mut self, file: Self::File) -> Result<(), u32>;
+    /// Ein Ordner muss schon leer sein.
+    fn remove(&mut self, path: &[u16], is_folder: bool) -> Result<(), u32>;
+}
+/// Was der Rechner kann und wem er vertraut
+pub struct System<'a> {
+    pub roots: &'a Roots,
+    /// Sekunden seit 1970
+    pub now: u64,
+    pub version: Version,
+    pub is_revoked: &'a mut dyn FnMut(&Examined) -> bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Refusal {
+    Package(Fault),
+    /// Das Zertifikat wurde zurückgezogen.
+    Revoked,
+    /// Für einen anderen Prozessor
+    Architecture,
+    /// Für ein anderes oder neueres Windows
+    Target,
+    /// Gehört nur als Teil zu einem anderen Paket
+    Part,
+    /// Verlangt etwas, das NyuOS nicht einzeln freigeben kann
+    Capability(String),
+    /// Genau diese Fassung ist schon da.
+    Present,
+    /// Eine neuere ist schon da.
+    Newer(Version),
+    /// Dieses Paket fehlt noch.
+    Needs(String),
+    /// Zum Entfernen: Dieses Paket braucht es noch.
+    NeededBy(String),
+    /// Zum Entfernen: Es ist nicht da.
+    Absent,
+    /// Fehlernummer des Datenträgers
+    Disk(u32),
+}
+impl From<Fault> for Refusal {
+    fn from(fault: Fault) -> Self {
+        Refusal::Package(fault)
+    }
+}
+impl From<u32> for Refusal {
+    fn from(number: u32) -> Self {
+        Refusal::Disk(number)
+    }
+}
+
+/// Gehören beide zusammen, sodass die neuere die ältere ablöst? Von einer Laufzeit braucht es für jeden Prozessor eine, von einer App nur eine.
+fn is_same_line(one: &Manifest, other: &Manifest) -> bool {
+    let (a, b) = (&one.identity, &other.identity);
+    a.family().eq_ignore_ascii_case(&b.family()) && a.resource.eq_ignore_ascii_case(&b.resource)
+        && (a.architecture == b.architecture || !one.is_framework && !other.is_framework)
+}
+fn is_met_by(need: &Dependency, architecture: Architecture, other: &Manifest) -> bool {
+    let own = &other.identity;
+    other.is_framework && own.name.eq_ignore_ascii_case(&need.name) && own.publisher == need.publisher && own.version >= need.least
+        && (own.architecture == architecture || own.architecture == Architecture::Neutral || architecture == Architecture::Neutral)
+}
+fn marked(full: &str) -> Path {
+    names::units(&format!("{full}{MARK}"))
+}
+/// Namen aller Pakete mit Marke und alles andere, das hier liegt
+fn look<S: Store>(store: &mut S) -> Result<(Vec<String>, Vec<(Path, bool)>), u32> {
+    let all = store.list(&[])?;
+    let is_there = |name: &[u16], folder: bool| all.iter().any(|one| one.1 == folder && names::same(&one.0, name));
+    let (mut done, mut rest) = (Vec::new(), Vec::new());
+    for (name, is_folder) in &all {
+        let text = names::text(name);
+        let is_whole = if *is_folder { is_there(&marked(&text), false) } else { text.strip_suffix(MARK).is_some_and(|full| is_there(&names::units(full), true)) };
+        match (is_folder, is_whole) {
+            (true, true) => done.push(text),
+            (false, true) => {}
+            _ => rest.push((name.clone(), *is_folder)),
+        }
+    }
+    Ok((done, rest))
+}
+/// Alle mit Marke, auch eine ältere Fassung, die nach einem Abbruch noch da ist
+fn whole<S: Store>(store: &mut S) -> Result<Vec<Manifest>, u32> {
+    let mut all = Vec::new();
+    for full in look(store)?.0 {
+        let bytes = store.read(&names::join(&names::units(&full), &names::units(MANIFEST)))?;
+        // Hierher schreibt nur das System. Passt etwas nicht, ist die Platte beschädigt, und dann gilt nur dieses Paket nicht.
+        all.extend(Manifest::read(&bytes).filter(|manifest| manifest.identity.full().eq_ignore_ascii_case(&full)));
+    }
+    Ok(all)
+}
+fn is_replaced(one: &Manifest, all: &[Manifest]) -> bool {
+    all.iter().any(|other| is_same_line(one, other) && other.identity.version > one.identity.version)
+}
+/// Alle installierten Pakete
+pub fn installed<S: Store>(store: &mut S) -> Result<Vec<Manifest>, u32> {
+    let all = whole(store)?;
+    let keep: Vec<bool> = all.iter().map(|one| !is_replaced(one, &all)).collect();
+    Ok(all.into_iter().zip(keep).filter(|one| one.1).map(|one| one.0).collect())
+}
+
+/// Löscht einen Ordner mit allem darin. Was gerade benutzt wird, bleibt liegen, der Rest geht trotzdem.
+fn remove_tree<S: Store>(store: &mut S, top: &[u16]) -> Result<(), u32> {
+    let (mut folders, mut at, mut result) = (vec![top.to_vec()], 0, Ok(()));
+    while at < folders.len() {
+        let folder = folders[at].clone();
+        at += 1;
+        for (name, is_folder) in store.list(&folder)? {
+            let path = names::join(&folder, &name);
+            if is_folder {
+                folders.push(path);
+            } else {
+                result = result.and(store.remove(&path, false));
+            }
+        }
+    }
+    for folder in folders.iter().rev() {
+        result = result.and(store.remove(folder, true));
+    }
+    result
+}
+/// Nimmt zuerst die Marke weg. Danach ist es nicht mehr installiert, auch wenn das Löschen dahinter scheitert.
+fn take_away<S: Store>(store: &mut S, full: &str) -> Result<(), u32> {
+    store.remove(&marked(full), false)?;
+    // Bleibt etwas liegen, holt es `clean` beim nächsten Mal.
+    let _ = remove_tree(store, &names::units(full));
+    Ok(())
+}
+/// Räumt weg, was nach einem Abbruch oder von einem noch laufenden Programm übrig ist.
+pub fn clean<S: Store>(store: &mut S) -> Result<(), u32> {
+    let mut result = Ok(());
+    for (name, is_folder) in look(store)?.1 {
+        result = result.and(if is_folder { remove_tree(store, &name) } else { store.remove(&name, false) });
+    }
+    let all = whole(store)?;
+    for one in all.iter().filter(|one| is_replaced(one, &all)) {
+        result = result.and(take_away(store, &one.identity.full()));
+    }
+    result
+}
+
+/// Passt es zu diesem Rechner und zu dem, was schon da ist?
+fn check(new: &Manifest, version: Version, others: &[Manifest]) -> Result<(), Refusal> {
+    if new.is_resource {
+        return Err(Refusal::Part);
+    }
+    if !matches!(new.identity.architecture, Architecture::X64 | Architecture::X86 | Architecture::Neutral) {
+        return Err(Refusal::Architecture);
+    }
+    let fits = |name: &str| ["Windows.Desktop", "Windows.Universal"].iter().any(|one| one.eq_ignore_ascii_case(name));
+    if !new.targets.is_empty() && !new.targets.iter().any(|target| fits(&target.name) && target.least <= version) {
+        return Err(Refusal::Target);
+    }
+    // Mit `runFullTrust` darf es ohnehin alles, was der Benutzer darf.
+    if let Some(one) = new.capabilities.iter().find(|one| one.kind == CapabilityKind::Restricted).filter(|_| !new.is_full_trust()) {
+        return Err(Refusal::Capability(one.name.clone()));
+    }
+    if let Some(old) = others.iter().find(|old| is_same_line(old, new)) {
+        let (old, new) = (&old.identity, &new.identity);
+        if old.version > new.version {
+            return Err(Refusal::Newer(old.version));
+        }
+        // Dieselbe Fassung für einen anderen Prozessor wäre ein Tausch, bei dem niemand weiß, welche gelten soll.
+        if old.version == new.version {
+            return Err(Refusal::Present);
+        }
+    }
+    match new.dependencies.iter().find(|need| !others.iter().any(|other| is_met_by(need, new.identity.architecture, other))) {
+        Some(need) => Err(Refusal::Needs(need.name.clone())),
+        None => Ok(()),
+    }
+}
+/// Legt alle Dateien ab. Jedes Stück ist geprüft, bevor es auf die Platte kommt.
+fn lay_out<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, top: &[u16]) -> Result<(), Refusal> {
+    store.make_folder(top)?;
+    let mut made: Vec<Vec<char>> = Vec::new();
+    for file in &package.files {
+        for (at, _) in file.name.iter().enumerate().filter(|one| *one.1 == u16::from(b'\\')) {
+            let key = names::folded(&file.name[..at]);
+            if let Err(place) = made.binary_search(&key) {
+                store.make_folder(&names::join(top, &file.name[..at]))?;
+                made.insert(place, key);
+            }
+        }
+        let mut target = store.create(&names::join(top, &file.name))?;
+        let done = package.unpack(source, file, &mut |part| store.write(&mut target, part).map_err(zip::Fault::Disk));
+        // Schließen auch nach einem Fehler, sonst ließe sie sich nicht löschen.
+        let closed = store.close(target);
+        done?;
+        closed?;
+    }
+    Ok(())
+}
+/// Installiert ein Paket oder das passende aus einem Bündel und löst eine ältere Fassung ab. Heraus kommt sein voller Name.
+pub fn install<S: Store>(store: &mut S, source: &mut dyn Source, system: System) -> Result<String, Refusal> {
+    let System { roots, now, version, is_revoked } = system;
+    if is_bundle(source)? {
+        let bundle = Bundle::open(source, roots, now)?;
+        if is_revoked(&bundle.signer) {
+            return Err(Refusal::Revoked);
+        }
+        let part = bundle.best(true).ok_or(Refusal::Architecture)?;
+        let package = bundle.part(source, part, roots, now)?;
+        put(store, &package, &mut bundle.inside(source, part), version, is_revoked)
+    } else {
+        let package = Package::open(source, roots, now)?;
+        put(store, &package, source, version, is_revoked)
+    }
+}
+fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, version: Version, is_revoked: &mut dyn FnMut(&Examined) -> bool) -> Result<String, Refusal> {
+    if is_revoked(&package.signer) {
+        return Err(Refusal::Revoked);
+    }
+    let _ = clean(store);
+    let others = installed(store)?;
+    check(&package.manifest, version, &others)?;
+    let full = package.manifest.identity.full();
+    let top = names::units(&full);
+    let done = lay_out(store, package, source, &top).and_then(|()| {
+        let mark = store.create(&marked(&full))?;
+        Ok(store.close(mark)?)
+    });
+    if let Err(fault) = done {
+        // Auch die Marke, falls sie schon da ist: Wer einen Fehler hört, soll kein installiertes Paket vorfinden.
+        let _ = store.remove(&marked(&full), false);
+        let _ = remove_tree(store, &top);
+        return Err(fault);
+    }
+    for old in others.iter().filter(|old| is_same_line(old, &package.manifest)) {
+        // Die neue Fassung gilt schon. Klappt es jetzt nicht, holt es `clean` nach.
+        let _ = take_away(store, &old.identity.full());
+    }
+    Ok(full)
+}
+/// Entfernt ein Paket mit diesem vollen Namen.
+pub fn remove<S: Store>(store: &mut S, full: &str) -> Result<(), Refusal> {
+    let all = installed(store)?;
+    let at = all.iter().position(|one| one.identity.full().eq_ignore_ascii_case(full)).ok_or(Refusal::Absent)?;
+    let is_enough = |one: &Manifest, without: Option<usize>| one.dependencies.iter().all(|need| {
+        all.iter().enumerate().any(|(place, other)| Some(place) != without && is_met_by(need, one.identity.architecture, other))
+    });
+    if let Some(user) = all.iter().find(|one| is_enough(one, None) && !is_enough(one, Some(at))) {
+        return Err(Refusal::NeededBy(user.identity.full()));
+    }
+    Ok(take_away(store, &all[at].identity.full())?)
+}
+
+impl core::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let text = match self {
+            Refusal::Package(fault) => fault.to_string(),
+            Refusal::Revoked => "Das Zertifikat des Herausgebers wurde zurückgezogen. Vielleicht wurde es gestohlen.".into(),
+            Refusal::Architecture => "Das Paket ist für einen anderen Prozessor gedacht.".into(),
+            Refusal::Target => "Das Paket ist für ein anderes oder neueres Windows gedacht.".into(),
+            Refusal::Part => "Das ist nur ein Teil eines anderen Pakets.".into(),
+            Refusal::Capability(name) => format!("Das Paket verlangt „{name}“. Das kann NyuOS noch nicht einzeln erlauben."),
+            Refusal::Present => "Diese Fassung ist schon installiert.".into(),
+            Refusal::Newer(version) => format!("Die neuere Fassung {version} ist schon installiert."),
+            Refusal::Needs(name) => format!("Zuerst muss „{name}“ installiert sein."),
+            Refusal::NeededBy(name) => format!("„{name}“ braucht dieses Paket noch."),
+            Refusal::Absent => "Dieses Paket ist nicht installiert.".into(),
+            Refusal::Disk(112) => "Auf dem Laufwerk ist nicht genug Platz.".into(),
+            Refusal::Disk(number) => format!("Das Laufwerk meldet Fehler {number}."),
+        };
+        f.write_str(&text)
+    }
+}
+
+#[cfg(test)]
+mod tests;

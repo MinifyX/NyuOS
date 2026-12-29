@@ -3,12 +3,12 @@
 use crate::*;
 use std::string::ToString;
 
-const GOOD: &[u8] = include_bytes!("../pruef/gut.msix");
-const LONG: &[u8] = include_bytes!("../pruef/lang.msix");
-const PLAIN: &[u8] = include_bytes!("../pruef/ohne.msix");
-const MANY: &[u8] = include_bytes!("../pruef/bund.msixbundle");
+pub const GOOD: &[u8] = include_bytes!("../pruef/gut.msix");
+pub const LONG: &[u8] = include_bytes!("../pruef/lang.msix");
+pub const PLAIN: &[u8] = include_bytes!("../pruef/ohne.msix");
+pub const MANY: &[u8] = include_bytes!("../pruef/bund.msixbundle");
 
-struct Memory(Vec<u8>);
+pub struct Memory(pub Vec<u8>);
 impl Source for Memory {
     fn size(&self) -> u64 {
         self.0.len() as u64
@@ -18,11 +18,11 @@ impl Source for Memory {
         Ok(())
     }
 }
-fn roots() -> Roots {
+pub fn roots() -> Roots {
     Roots::new(include_bytes!("../pruef/wurzel.bin").to_vec())
 }
 /// Ein Tag, an dem das Zertifikat der Pakete gilt
-const NOW: u64 = 1_830_000_000;
+pub const NOW: u64 = 1_830_000_000;
 
 type All = Vec<(String, Vec<u8>)>;
 fn unpack_all(package: &Package, source: &mut dyn Source) -> Result<All, Fault> {
