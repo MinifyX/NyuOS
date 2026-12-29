@@ -76,8 +76,8 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Test Fremde Programme: OK"],
-    "miteinander": [OK, "COM: OK", "Test Konsole: OK", "Test Miteinander: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],

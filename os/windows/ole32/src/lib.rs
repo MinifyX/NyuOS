@@ -4,16 +4,21 @@
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 extern crate alloc;
 
+mod activation;
 mod classes;
 mod clipboard;
 mod drag;
 mod files;
 mod automation;
+mod later;
+mod object;
 mod options;
 mod passing;
 mod remote;
 mod runtime;
 mod stream;
+mod trouble;
+mod values;
 
 use client::{kernel32::*, ntdll::*};
 use com::{guid, Guid};

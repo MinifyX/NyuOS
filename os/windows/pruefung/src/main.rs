@@ -137,6 +137,7 @@ mod system;
 mod task;
 mod threads;
 mod shortcuts;
+mod winrt;
 mod unloading;
 mod watch;
 mod windows;
@@ -514,6 +515,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "com" => {
             same(&com::run(), include_str!("com.txt"));
             say!("COM: OK");
+        }
+        "winrt" => {
+            same(&winrt::run(), include_str!("winrt.txt"));
+            say!("WinRT: OK");
         }
         "signaturen" => {
             signaturen::tests::run();
