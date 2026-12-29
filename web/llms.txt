@@ -16,6 +16,8 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Symbole und Einstellungen lassen sich in einer eigenen Farbe einfärben, ab Werk aus
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
 - Netzwerk mit Firewall, die vor dem ersten Zugriff eines Programms fragt, getrennt für private Netzwerke, Domänen und öffentliche Netzwerke. Dazu ein abschaltbarer Verlauf je Programm, der nur auf dem Rechner bleibt. Die IPv4-Adresse kommt vom Router oder lässt sich selbst eintragen
+- In fremden Netzen eine zufällige MAC-Adresse und kein PC-Name, je Netz einstellbar. Dazu Meldungen bei Anzeichen fürs Mithören, etwa wenn zwei Geräte für den Router antworten
+- Der Name des PCs lässt sich ohne Neustart ändern
 - Mehrere Bildschirme mit verschiedener Größe: Fenster, Schrift und Symbole sind auf jedem gleich groß. NyuOS erkennt die Diagonale selbst, oder man trägt sie ein. Auf Wunsch bekommt jeder Bildschirm seine eigene Größe
 - 36 Tastaturlayouts für 27 Sprachen mit lateinischer Schrift, je Tastatur einstellbar. Ein paar Tastendrücke verraten, welches passt
 - Tastenkürzel des Systems auf einem Bild der eigenen Tastatur ansehen, tauschen, ausschalten und freie Tasten mit einem Programm belegen. Auf Wunsch liegen sie wie bei macOS: Für ⌘C bekommen Windows-Programme dann Strg+C
