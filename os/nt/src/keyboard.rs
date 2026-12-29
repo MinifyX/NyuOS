@@ -70,6 +70,10 @@ pub fn number(layout: &Layout, scan: u8, extended: bool) -> Option<u8> {
         0x5b if extended => 0x5b,
         0x5c if extended => 0x5c,
         0x5d if extended => 0x5d,
+        // Stumm, leiser, lauter
+        0x20 if extended => 0xad,
+        0x2e if extended => 0xae,
+        0x30 if extended => 0xaf,
         _ if extended => 0,
         0x01 => 0x1b,
         0x0e => 0x08,

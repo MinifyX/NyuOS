@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was sich das Startmenü merkt, in der Registry des Benutzers. Die ist ein Ordner bei ihm: je Schlüssel ein Ordner, je Wert eine
 //! Datei mit der Art und den Daten, genau wie `advapi32` sie anlegt. Gelesen und geschrieben wird mit seinen Rechten.
-use crate::{accounts::{self, User}, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
+use crate::{accounts::{self, User}, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
     time::{self, MILLISECOND}};
 use alloc::{format, string::String, vec::Vec};
 use nt::{access::*, *};
@@ -10,6 +10,9 @@ const KEY: &str = r"Software\NyuOS\Startmenü";
 /// Die Mitteilungen: die Liste, wer stumm ist und bis wann niemand gestört wird
 const NEWS: &str = r"Software\NyuOS\Mitteilungen";
 const NEWS_VALUES: [&str; 3] = ["Liste", "Stumm", "Nicht stören"];
+/// Die Regler des Mixers
+const SOUND: &str = r"Software\NyuOS\Ton";
+const SOUND_VALUE: &str = "Regler";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
 /// REG_MULTI_SZ
@@ -122,6 +125,21 @@ pub fn keep_news(user: u32) {
         if NEWS_VALUES.into_iter().zip(&lines).any(|(name, lines)| write(&key, name, lines, &who).is_err()) {
             news::save_again(id);
         }
+    }
+}
+
+/// Lädt die Regler dieses Benutzers oder speichert, was sich daran geändert hat.
+pub fn keep_sound(user: &User, who: &Token) {
+    if sound::is_loaded(user.id) {
+        return save_sound(user.id);
+    }
+    sound::load(user.id, &read(&key(user, SOUND), SOUND_VALUE, who).unwrap_or_default());
+}
+/// Nur speichern, etwa kurz vor dem Ausschalten
+pub fn save_sound(id: u32) {
+    let (Some(lines), Some(user)) = (sound::unsaved(id), accounts::find(id)) else { return };
+    if write(&key(&user, SOUND), SOUND_VALUE, &lines, &user.token()).is_err() {
+        sound::save_again(id);
     }
 }
 

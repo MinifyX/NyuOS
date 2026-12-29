@@ -43,6 +43,7 @@ mod scheme;
 pub mod shortcuts;
 pub mod screens;
 pub mod shows;
+pub mod sound;
 pub mod start;
 mod tabs;
 pub mod news;
@@ -445,6 +446,8 @@ struct Desktop {
     energy: energy::Energy,
     /// Wie es dem Netz zuletzt ging, siehe `control::renew`
     net: control::Net,
+    /// Lautstärke und Mixer
+    sound: sound::Sound,
     /// KI-Agenten, die gerade laufen
     agents: Vec<control::Agent>,
     /// Kürzel des Tastaturlayouts, solange es mehrere zum Wechseln gibt
@@ -635,6 +638,7 @@ fn open(screen: Framebuffer, log: &str) {
         held: [0; 4],
         energy: energy::Energy::new(),
         net: Default::default(),
+        sound: Default::default(),
         agents: Vec::new(),
         layout: None,
     };
@@ -699,7 +703,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_shows()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1461,6 +1465,7 @@ impl Desktop {
             self.follow();
             self.drag_search();
             self.drag_run();
+            self.drag_loud();
         }
         let hit = self.hit(new.0, new.1);
         self.set_under(hit);
@@ -1722,6 +1727,10 @@ impl Desktop {
     }
     fn plain_key(&mut self, key: Key, keyboard: &Keyboard) {
         let (word, bit) = (usize::from(key.code) / 64, 1u64 << (key.code % 64));
+        if self.has_sound() && matches!(key.code, 0xad..=0xaf) {
+            // Die Tasten für die Lautstärke gehen immer, auch gesperrt und in jedem Programm.
+            return self.loud_key(&key);
+        }
         if self.lock.is_some() {
             let again = self.held[word] & bit != 0;
             if key.down { self.held[word] |= bit } else { self.held[word] &= !bit }

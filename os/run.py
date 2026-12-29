@@ -42,7 +42,7 @@ TESTS = {
                "Test Threads: OK", "Tastatur: bereit", "Maus: bereit", "Test Fenster: OK", "Test Sperrbild: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
     # Startmenü und Kalender in Bewegung und das Dock. Das kostet Sekunden, darum nur hier.
     "leiste": [OK, "Test Bewegungen: OK", "Test Dock: OK", "Test Glas: OK", "Test Mitteilungen: OK", "Test Startmenü: OK"],
-    "leiste-2": [OK, "Test Pille: OK", "Test Kontrollzentrum: OK"],
+    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
     # Der Übergang vom Sperrbild zum Schreibtisch, jede Art, auch auf drei Bildschirmen
     "entsperren": [OK, "Test Entsperren: OK"],
     # Mit simulierter Zeit: Windows weckt QEMU sonst oft nur alle 15,6 ms.

@@ -93,7 +93,7 @@ impl Desktop {
         self.pills.all.iter().any(|pill| !pill.leaves)
     }
     /// Der Platz für beide, auch wenn nur eine da ist
-    fn pill_room(&self) -> Rect {
+    pub(super) fn pill_room(&self) -> Rect {
         let screen = self.bounds;
         let big = if self.pills.all.iter().any(|pill| pill.notice.choices().is_some()) { WIDE } else { BIG.0 };
         let wide = (big + GAP + SMALL_MOST).min(screen.width() - 2 * AWAY);

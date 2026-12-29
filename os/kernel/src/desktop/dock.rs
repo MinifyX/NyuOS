@@ -290,7 +290,7 @@ impl Desktop {
     pub fn status_on(&self, at: usize) -> Rect {
         let (_, end) = self.ends(&self.area_on(at));
         let (look, thick, net, count) = (self.dock.look, self.status_thick(), self.net_size(), self.count_wide());
-        let agents = self.agents_long() + self.layout_long();
+        let agents = self.agents_long() + self.layout_long() + self.sound_long();
         let beside = if count > 0 { COUNT_AWAY + count } else { 0 };
         let long = if look.is_upright() {
             self.clock_size(&self.clock_lines(&Inks::MILK)).0 + net + 8 + 20 + if count > 0 { COUNT + COUNT_GAP } else { 0 } + agents
@@ -304,7 +304,7 @@ impl Desktop {
         let (status, side, count) = (self.status_on(at), self.net_size(), self.count_wide());
         let (left, top) = if self.dock.look.is_upright() { ((status.left + status.right - side) / 2, status.top + 10 + self.agents_long() + self.layout_long()) } else {
             let beside = if count > 0 { COUNT_AWAY + count } else { 0 };
-            (status.right - 15 - self.clock_wide() - beside - 12 - side, (status.top + status.bottom - side) / 2)
+            (status.right - 15 - self.clock_wide() - beside - 12 - self.sound_long() - side, (status.top + status.bottom - side) / 2)
         };
         Rect::sized(left, top, side, side)
     }
@@ -312,7 +312,7 @@ impl Desktop {
     pub fn dock_signs(&self, at: usize) -> Rect {
         let (status, net) = (self.status_on(at), self.dock_net(at));
         let agents = self.agents_long();
-        if self.dock.look.is_upright() { Rect { top: status.top + agents, bottom: net.bottom + 2, ..status } } else { Rect { left: status.left + agents, right: net.right + 6, ..status } }
+        if self.dock.look.is_upright() { Rect { top: status.top + agents, bottom: net.bottom + 2 + self.sound_long(), ..status } } else { Rect { left: status.left + agents, right: net.right + 6 + self.sound_long(), ..status } }
     }
     /// Davor steht, wie viele KI-Agenten laufen.
     pub fn dock_agents(&self, at: usize) -> Rect {
@@ -674,7 +674,7 @@ impl Desktop {
         }
         let (lines, upright) = (self.clock_lines(&inks), look.is_upright());
         let ((high, wide), side, count) = (self.clock_size(&lines), self.net_size(), self.count_wide());
-        let mut top = if upright { status.top + self.agents_long() + self.layout_long() + 10 + side + 8 } else { (status.top + status.bottom - high) / 2 };
+        let mut top = if upright { status.top + self.agents_long() + self.layout_long() + self.sound_long() + 10 + side + 8 } else { (status.top + status.bottom - high) / 2 };
         if count > 0 {
             let place = if upright { ((status.left + status.right) / 2, top + COUNT / 2) } else { (status.right - 15 - wide - COUNT_AWAY - count / 2, (status.top + status.bottom) / 2) };
             if upright { top += COUNT + COUNT_GAP }
@@ -682,6 +682,7 @@ impl Desktop {
         }
         let net = self.dock_net(at);
         self.net_into(canvas, &net, inks.ink);
+        self.sound_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
         self.clock_into(canvas, cache, &status, (status.right - 15, top), lines);

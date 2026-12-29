@@ -37,7 +37,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 |---|---|
 | Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
 | Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). |
-| Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Das ist bisher nur in der virtuellen Maschine geprüft. Mikrofon, Lautstärkeregler, HDMI, USB und Bluetooth fehlen noch. |
+| Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles und für jedes Programm einzeln. Das ist bisher nur in der virtuellen Maschine geprüft. Mikrofon, HDMI, USB und Bluetooth fehlen noch. |
 | Drucken und Scannen | Fehlt. |
 | WLAN und Bluetooth | Fehlen. |
 | 3D und Spiele | Fehlen. |

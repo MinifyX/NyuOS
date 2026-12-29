@@ -17,7 +17,8 @@ Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter 
 - **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
 - **Programm öffnen:** Das Symbol hüpft in der Leiste, bis das Fenster da ist. Dauert es länger oder klappt es nicht, steht es darüber.
 - **Startmenü:** Oben suchst du nach Programmen, Einstellungen und Dateien. Darunter stehen angeheftete, neue und zuletzt benutzte Programme. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
-- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, „Nicht stören“ und „Weniger Bewegung“.
+- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“ und „Weniger Bewegung“.
+- **Lautstärke:** Der Regler steht im Kontrollzentrum, die Tasten der Tastatur gehen auch. Der Pfeil daneben öffnet den Mixer: Jedes Programm mit Ton hat dort seinen eigenen Regler, ein Klick auf sein Symbol schaltet es stumm. NyuOS merkt sich alles je Benutzer.
 - **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie im Kontrollzentrum aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
 
@@ -29,6 +30,7 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 |---|---|
 | Windows | Startmenü |
 | Windows + A | Kontrollzentrum |
+| Lauter, leiser, stumm | Lautstärke für alles, auch auf dem Sperrbild |
 | Windows + N | Mitteilungen und Kalender |
 | Windows + V | Verlauf der Zwischenablage |
 | Windows + E | Dateien |

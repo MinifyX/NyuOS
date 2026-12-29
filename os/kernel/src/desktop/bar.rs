@@ -414,13 +414,14 @@ impl Desktop {
         if self.has_dock() {
             return self.dock_signs(at);
         }
-        let (clock, long) = (self.clock_on(at), self.net_size() + 18 + self.layout_long());
+        let (clock, long) = (self.clock_on(at), self.net_size() + 18 + self.layout_long() + self.sound_long());
         if self.dock.look.is_upright() { Rect { top: clock.top - long, bottom: clock.top, ..clock } } else { Rect { left: clock.left - long, right: clock.left, ..clock } }
     }
     /// Das Zeichen für das Netz, wenn es kein Dock gibt
     pub fn bar_net(&self, at: usize) -> Rect {
         let (signs, side, long) = (self.signs_on(at), self.net_size(), self.layout_long());
-        let own = if self.dock.look.is_upright() { Rect { top: signs.top + long, ..signs } } else { Rect { left: signs.left + long, ..signs } };
+        let sound = self.sound_long();
+        let own = if self.dock.look.is_upright() { Rect { top: signs.top + long, bottom: signs.bottom - sound, ..signs } } else { Rect { left: signs.left + long, right: signs.right - sound, ..signs } };
         Rect::sized((own.left + own.right - side) / 2, (own.top + own.bottom - side) / 2, side, side)
     }
     /// So viel Platz braucht davor das Kürzel des Tastaturlayouts, entlang der Leiste.
@@ -735,7 +736,7 @@ impl Desktop {
             let shown = clock.grown(-look.inset());
             plate(canvas, &shown, 10, inks.hover);
         }
-        let (signs, side, long) = (self.signs_on(at), self.net_size(), self.layout_long());
+        let (signs, side, long) = (self.signs_on(at), self.net_size(), self.layout_long() + self.sound_long());
         if self.is_over(Hit::Status, at) || self.control().is_some() && !self.shows_agents() && self.dock.here == at {
             let (x, y) = ((signs.left + signs.right) / 2, (signs.top + signs.bottom) / 2);
             // Ungefähr quadratisch, in einer hohen Leiste würde daraus sonst ein Turm.
@@ -745,6 +746,7 @@ impl Desktop {
         }
         let net = self.bar_net(at);
         self.net_into(canvas, &net, inks.ink);
+        self.sound_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
         let (high, wide) = self.clock_size(&lines);
@@ -767,7 +769,10 @@ impl Desktop {
         self.pale_mark_into(canvas, line, 255);
     }
     pub fn pale_mark_into(&self, canvas: &mut Canvas, line: Rect, alpha: u32) {
-        let upright = self.dock.look.is_upright();
+        self.rainbow_into(canvas, line, alpha, self.dock.look.is_upright());
+    }
+    /// Ein Strich in allen Farben, oder in der eigenen
+    pub fn rainbow_into(&self, canvas: &mut Canvas, line: Rect, alpha: u32, upright: bool) {
         let mut path = Path::default();
         path.pill(line);
         let mut canvas = canvas.real();

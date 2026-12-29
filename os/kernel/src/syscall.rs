@@ -1017,7 +1017,7 @@ impl Call<'_> {
             NyuOpenSound => {
                 let [target, room] = self.arguments()?;
                 check_memory()?;
-                let stream = sound::open(self.process().id, room as u32)?;
+                let stream = sound::open(self.process().id, &self.process().program, room as u32)?;
                 self.create(target, (FILE_READ_DATA | FILE_WRITE_DATA).into(), stream, 0)
             }
             NyuWriteSound => {

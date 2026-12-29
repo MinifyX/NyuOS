@@ -3,8 +3,9 @@
 //!
 //! Der Kernel rechnet nur mit ganzen Zahlen und kennt eine einzige Form: 48000 Paare in der Sekunde, 16 Bit. Umrechnen ist Sache
 //! der Bibliotheken. Läuft kein Strom, ruht nach einer Sekunde auch die Karte.
-use crate::{memory::user, object::Object, println, scheduler::{self, Event, Mutex, FOREVER, REALTIME}, sync::SpinLock, time::{self, MILLISECOND}};
-use alloc::{collections::VecDeque, sync::{Arc, Weak}, vec::Vec};
+use crate::{desktop, memory::user, object::Object, println, process::Program, scheduler::{self, Event, Mutex, FOREVER, REALTIME}, sync::SpinLock, time::{self, MILLISECOND}};
+use alloc::{collections::VecDeque, format, string::String, sync::{Arc, Weak}, vec::Vec};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use nt::{sound::*, Status};
 
 mod hda;
@@ -41,8 +42,46 @@ struct Inner {
 pub struct Stream {
     room: usize,
     process: u32,
+    /// Von welchem Programm er kommt und an wessen Schreibtisch es läuft. Danach richtet sich der Regler im Mixer.
+    path: String,
+    seat: u32,
+    /// Was dort eingestellt ist, stumm ist 0
+    share: AtomicU32,
+    /// Hat schon einmal gespielt. Vorher steht er nicht im Mixer, manche Programme öffnen einen nur auf Vorrat.
+    used: AtomicBool,
     inner: SpinLock<Inner>,
 }
+impl Drop for Stream {
+    fn drop(&mut self) {
+        if *self.used.get_mut() {
+            desktop::sound::changed();
+        }
+    }
+}
+
+/// Der Regler eines Programms im Mixer
+#[derive(Clone, PartialEq, Debug)]
+pub struct Voice {
+    pub path: String,
+    pub loud: u32,
+    pub mute: bool,
+}
+impl Voice {
+    fn share(&self) -> u32 {
+        if self.mute { 0 } else { self.loud }
+    }
+}
+/// Alles, was der Mixer zeigt
+#[derive(Clone, PartialEq, Debug)]
+pub struct Board {
+    pub loud: u32,
+    pub mute: bool,
+    pub voices: Vec<Voice>,
+}
+/// So viele Programme merkt er sich je Konto höchstens.
+const MOST_VOICES: usize = 200;
+/// So laut ist es, bis jemand etwas einstellt: 60 von 100. Mit Kopfhörern wäre alles andere ein Schreck.
+const FIRST: u32 = if cfg!(feature = "selftest") { SOUND_FULL } else { SOUND_FULL * 36 / 100 };
 
 struct Mixer {
     card: Option<Card>,
@@ -55,8 +94,13 @@ struct Mixer {
     mixed: u64,
     silent: u32,
     peak: [u32; 2],
+    /// Wessen Einstellungen gelten, `None` bis sie geladen sind. Ist etwas anders als gespeichert?
+    owner: Option<u32>,
+    unsaved: bool,
+    /// Programme, die jemand anders eingestellt hat als ganz laut
+    voices: Vec<(u32, Voice)>,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2] });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new() });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -73,6 +117,7 @@ pub fn init() {
         let found = card.is_some();
         MIXER.lock().card = card;
         SEARCHED.signal();
+        desktop::sound::changed();
         while found {
             let next = MIXER.lock().work();
             WAKE.wait(next);
@@ -154,7 +199,8 @@ impl Stream {
         let event = {
             let mut inner = self.inner.lock();
             let count = inner.data.len().min(FRAMES);
-            let (loud, mut peak) = (inner.loud, [0; 2]);
+            let share = self.share.load(Relaxed);
+            let (loud, mut peak) = (inner.loud.map(|side| quieter(side as i32, share) as u32), [0; 2]);
             for (sum, pair) in sum.iter_mut().zip(inner.data.drain(..count)) {
                 for side in 0..2 {
                     let value = quieter(pair[side].into(), loud[side]);
@@ -177,7 +223,7 @@ impl Stream {
 }
 
 /// Neuer Strom, der höchstens so viele Paare aufnimmt
-pub fn open(process: u32, room: u32) -> Result<Object, Status> {
+pub fn open(process: u32, program: &Program, room: u32) -> Result<Object, Status> {
     SEARCHED.wait_program(time::now() + SEARCH);
     if !(1..=MOST_SOUND).contains(&room) {
         return Err(Status::INVALID_PARAMETER);
@@ -192,7 +238,10 @@ pub fn open(process: u32, room: u32) -> Result<Object, Status> {
     if mixer.streams.len() >= MOST_TOGETHER || mixer.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.process == process).count() >= MOST_STREAMS {
         return Err(Status::INSUFFICIENT_RESOURCES);
     }
-    let stream = Arc::new(Stream { room: room as usize, process, inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
+    let path = String::from_utf16_lossy(&program.path);
+    let path = path.strip_prefix(r"\??\").map(String::from).unwrap_or(path);
+    let share = mixer.voice(program.seat, &path).share();
+    let stream = Arc::new(Stream { room: room as usize, process, path, seat: program.seat, share: AtomicU32::new(share), used: AtomicBool::new(false), inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
         heard: 0, peak: [0; 2], steady: false, event: None }) });
     mixer.streams.push(Arc::downgrade(&stream));
     Ok(Object::Sound(stream))
@@ -220,6 +269,9 @@ impl Stream {
     pub fn run(&self, on: bool) {
         self.inner.lock().running = on;
         WAKE.signal();
+        if on && !self.used.swap(true, Relaxed) {
+            desktop::sound::changed();
+        }
     }
     pub fn forget(&self) -> Result<(), Status> {
         let mut inner = self.inner.lock();
@@ -263,5 +315,124 @@ pub fn change(action: u32, value: u64) -> Result<(), Status> {
         (SOUND_MUTE, 0 | 1) => mixer.mute = value != 0,
         _ => return Err(Status::INVALID_PARAMETER),
     }
+    mixer.unsaved = true;
+    drop(mixer);
+    desktop::sound::changed();
     Ok(())
+}
+
+impl Mixer {
+    /// Was für dieses Programm eingestellt ist
+    fn voice(&self, seat: u32, path: &str) -> Voice {
+        let known = self.voices.iter().find(|(own, voice)| *own == seat && voice.path.eq_ignore_ascii_case(path));
+        known.map_or_else(|| Voice { path: path.into(), loud: SOUND_FULL, mute: false }, |known| known.1.clone())
+    }
+    /// Gibt jedem Strom dieses Kontos seine Lautstärke.
+    fn share_out(&self, seat: u32) {
+        for stream in self.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.seat == seat) {
+            stream.share.store(self.voice(seat, &stream.path).share(), Relaxed);
+        }
+    }
+}
+/// Für den Mixer dieses Kontos, `None` ohne Karte
+pub fn board(seat: u32) -> Option<Board> {
+    let mixer = MIXER.lock();
+    mixer.card.as_ref()?;
+    let mut voices: Vec<Voice> = Vec::new();
+    for stream in mixer.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.seat == seat && stream.used.load(Relaxed)) {
+        if !voices.iter().any(|voice| voice.path.eq_ignore_ascii_case(&stream.path)) {
+            voices.push(mixer.voice(seat, &stream.path));
+        }
+    }
+    Some(Board { loud: mixer.loud, mute: mixer.mute, voices })
+}
+/// Stellt den Regler eines Programms.
+pub fn set_voice(seat: u32, new: Voice) {
+    let mut mixer = MIXER.lock();
+    mixer.voices.retain(|(own, voice)| *own != seat || !voice.path.eq_ignore_ascii_case(&new.path));
+    if new.mute || new.loud < SOUND_FULL {
+        // Das am längsten nicht Angefasste muss weichen.
+        if mixer.voices.iter().filter(|one| one.0 == seat).count() >= MOST_VOICES {
+            let oldest = mixer.voices.iter().position(|one| one.0 == seat);
+            oldest.map(|at| mixer.voices.remove(at));
+        }
+        mixer.voices.push((seat, new));
+    }
+    mixer.unsaved = true;
+    mixer.share_out(seat);
+}
+
+/// Je Zeile Lautstärke, stumm und Pfad, die für alles zusammen hat keinen.
+fn line(voice: &Voice) -> String {
+    format!("{}|{}|{}", voice.loud, u32::from(voice.mute), voice.path)
+}
+fn read_line(line: &str) -> Option<Voice> {
+    let mut parts = line.splitn(3, '|');
+    let (loud, mute, path) = (parts.next()?.parse().ok()?, parts.next()?, parts.next()?);
+    (loud <= SOUND_FULL && matches!(mute, "0" | "1")).then(|| Voice { path: path.into(), loud, mute: mute == "1" })
+}
+pub fn is_loaded(user: u32) -> bool {
+    MIXER.lock().owner == Some(user)
+}
+/// Ab jetzt gilt, was dieser Benutzer gespeichert hat.
+pub fn load(user: u32, lines: &[String]) {
+    let mut mixer = MIXER.lock();
+    let mut voices: Vec<Voice> = lines.iter().take(MOST_VOICES + 1).filter_map(|line| read_line(line)).collect();
+    let whole = voices.iter().position(|voice| voice.path.is_empty()).map(|at| voices.remove(at));
+    (mixer.loud, mixer.mute) = whole.map_or((FIRST, false), |whole| (whole.loud, whole.mute));
+    voices.retain(|voice| !voice.path.is_empty());
+    mixer.voices.retain(|one| one.0 != user);
+    mixer.voices.extend(voices.into_iter().map(|voice| (user, voice)));
+    (mixer.owner, mixer.unsaved) = (Some(user), false);
+    mixer.share_out(user);
+    drop(mixer);
+    desktop::sound::changed();
+}
+/// Was zu speichern ist, wenn sich seit dem letzten Mal etwas geändert hat
+pub fn unsaved(user: u32) -> Option<Vec<String>> {
+    let mut mixer = MIXER.lock();
+    if mixer.owner != Some(user) || !core::mem::take(&mut mixer.unsaved) {
+        return None;
+    }
+    let whole = Voice { path: String::new(), loud: mixer.loud, mute: mixer.mute };
+    Some([&whole].into_iter().chain(mixer.voices.iter().filter(|one| one.0 == user).map(|one| &one.1)).map(line).collect())
+}
+/// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
+pub fn save_again(user: u32) {
+    let mut mixer = MIXER.lock();
+    mixer.unsaved |= mixer.owner == Some(user);
+}
+
+#[cfg(feature = "selftest")]
+pub fn test() {
+    let voice = Voice { path: r"C:\Büro|a.exe".into(), loud: 1234, mute: true };
+    assert!(read_line(&line(&voice)) == Some(voice.clone()));
+    assert!(["", "1", "1|0", "65537|0|a", "-1|0|a", "1|2|a", "x|0|a"].iter().all(|line| read_line(line).is_none()));
+    // Eigene Lautstärke des Stroms mal Regler des Programms
+    let stream = Stream { room: FRAMES, process: 0, path: String::new(), seat: 0, share: AtomicU32::new(SOUND_FULL / 2), used: AtomicBool::new(false), inner: SpinLock::new(Inner {
+        data: [[1000, -1000]; FRAMES].into_iter().collect(), running: true, loud: [SOUND_FULL, SOUND_FULL / 2], written: 0, played: 0, end: 0, heard: 0, peak: [0; 2], steady: false, event: None }) };
+    let mut sum = [[7; 2]; FRAMES];
+    stream.mix(&mut sum, FRAMES as u64);
+    assert!(sum.iter().all(|pair| *pair == [507, -243]) && stream.state().peak == [500, 250], "{:?}", sum[0]);
+    // Zwei Konten, eines davon speichert. Was wieder ganz laut ist, muss sich niemand merken.
+    const USERS: [u32; 2] = [0xffff_fff0, 0xffff_fff1];
+    let (owner, loud, mute, was) = { let mixer = MIXER.lock(); (mixer.owner, mixer.loud, mixer.mute, mixer.unsaved) };
+    load(USERS[0], &["16384|0|".into(), line(&voice), "kaputt".into()]);
+    assert!(is_loaded(USERS[0]) && unsaved(USERS[0]).is_none());
+    set_voice(USERS[1], Voice { loud: 5, ..voice.clone() });
+    set_voice(USERS[0], Voice { path: voice.path.to_uppercase().replace('Ü', "ü"), loud: 99, mute: false });
+    let find = |user| MIXER.lock().voice(user, &voice.path);
+    assert!((find(USERS[0]).share(), find(USERS[1]).share()) == (99, 0), "{:?}", find(USERS[0]));
+    let lines = unsaved(USERS[0]).unwrap();
+    assert!(lines.len() == 2 && lines[0] == "16384|0|" && lines[1].starts_with("99|0|") && unsaved(USERS[0]).is_none() && unsaved(USERS[1]).is_none(), "{lines:?}");
+    save_again(USERS[0]);
+    set_voice(USERS[0], Voice { loud: SOUND_FULL, mute: false, ..voice.clone() });
+    assert!(unsaved(USERS[0]).is_some_and(|lines| lines == ["16384|0|"]));
+    for at in 0..MOST_VOICES + 5 {
+        set_voice(USERS[0], Voice { path: format!("{at}"), loud: 1, mute: false });
+    }
+    assert!(unsaved(USERS[0]).is_some_and(|lines| lines.len() == MOST_VOICES + 1 && lines[1] == "1|0|5"));
+    let mut mixer = MIXER.lock();
+    mixer.voices.retain(|one| !USERS.contains(&one.0));
+    (mixer.owner, mixer.loud, mixer.mute, mixer.unsaved) = (owner, loud, mute, was);
 }

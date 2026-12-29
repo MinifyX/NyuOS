@@ -34,6 +34,16 @@ const LINE: i32 = 26;
 /// Trennlinie mit Abstand und darunter der Weg in die Einstellungen
 const LAST: (i32, i32) = (13, 40);
 const TINY: i32 = 12;
+/// Lautstärke: ihre Karte, wie tief darin der Regler beginnt, und wie hoch er samt den Knöpfen daneben ist
+const VOLUME: i32 = 74;
+const VOLUME_DOWN: i32 = 36;
+const SLIDER: i32 = 28;
+/// Der Mixer: Breite, Karte für alles zusammen, Zeile je Programm, sein Name und der Rand der Karte darum
+const SOUND_WIDTH: i32 = 420;
+const DEVICE: i32 = 98;
+const VOICE: i32 = 40;
+const VOICE_NAME: i32 = 104;
+const VOICES_PAD: i32 = 8;
 /// KI-Agenten: Breite, Abstand zum Rand, Überschrift, Zeile, Knopf darin, Knöpfe darunter und ihr Abstand nach oben
 const AGENTS_WIDTH: i32 = 400;
 const AGENTS_PAD: i32 = 16;
@@ -50,6 +60,7 @@ pub enum View {
     Energy,
     Power,
     Agents,
+    Sound,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Part {
@@ -68,12 +79,20 @@ pub enum Part {
     /// Diesen Agenten stoppen, oder alle
     Stop(u32),
     StopAll,
+    /// Regler und Lautsprecher davor: 0 für alles zusammen, danach die Programme im Mixer
+    Loud(usize),
+    Mute(usize),
 }
 #[derive(Clone, Copy)]
 pub struct Control {
     view: View,
     /// Der Benutzer ist mit Tasten unterwegs.
     pub keys: bool,
+}
+impl Control {
+    pub fn is(&self, view: View) -> bool {
+        self.view == view
+    }
 }
 /// Was über das Netz zu lesen ist
 #[derive(Default, PartialEq)]
@@ -169,6 +188,7 @@ pub fn network_changed() {
 }
 pub fn renew() {
     renew_agents();
+    sound::renew();
     if !WANTED.swap(false, Relaxed) {
         return;
     }
@@ -213,7 +233,7 @@ const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), 
 
 impl Desktop {
     /// Das Zeichen für das Netz in der Leiste dieses Bildschirms
-    fn net_on(&self, at: usize) -> Rect {
+    pub fn net_on(&self, at: usize) -> Rect {
         if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) }
     }
     fn damage_net(&mut self) {
@@ -262,8 +282,15 @@ impl Desktop {
                 let (count, room) = (self.agents.len(), self.agents_room());
                 if count as i32 * AGENT <= room { count } else { ((room - LINE) / AGENT).max(1) as usize }
             }
+            View::Sound => self.voices().len().min((self.voices_room() / VOICE).max(1) as usize),
             _ => 0,
         }
+    }
+    /// Platz für die Programme im Mixer
+    fn voices_room(&self) -> i32 {
+        let count = self.voices().len() as i32;
+        let room = self.work_on(self.dock.here).height() - 2 * calendar::AWAY - HEAD - DEVICE - GAP - 2 * VOICES_PAD - PAD;
+        if count * VOICE > room { room - LINE } else { room }
     }
     /// Platz für die Zeilen der Agenten
     fn agents_room(&self) -> i32 {
@@ -272,7 +299,12 @@ impl Desktop {
     /// Höhe ohne die Zeilen zum Wählen, wie hoch jede davon ist und wie viele nebeneinander liegen: Auf einem kleinen Bildschirm rücken sie zusammen.
     fn control_heights(&self, view: View) -> (i32, i32, i32) {
         let fixed = match view {
-            View::Main => return (2 * PAD + BIG + SMALL + BUTTON + 2 * GAP, 0, 1),
+            View::Main => return (2 * PAD + BIG + SMALL + BUTTON + 2 * GAP + if self.has_sound() { VOLUME + GAP } else { 0 }, 0, 1),
+            View::Sound => {
+                let count = self.control_rows(view);
+                let more = if count == 0 { VOICE } else if count < self.voices().len() { LINE } else { 0 };
+                return (HEAD + DEVICE + GAP + 2 * VOICES_PAD + more + PAD, VOICE, 1);
+            }
             View::Network => HEAD + BIG + SMALL_GAP + LINE * self.net.lines.len() as i32 + LAST.0 + LAST.1 + GAP,
             View::Energy => HEAD + LINE + LAST.0 + LAST.1 + GAP,
             View::Power => HEAD + PAD,
@@ -290,7 +322,7 @@ impl Desktop {
     }
     fn control_area(&self, view: View) -> Rect {
         let (fixed, row, across) = self.control_heights(view);
-        self.beside_bar(i32::MAX / 2, (if view == View::Agents { AGENTS_WIDTH } else { WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
+        self.beside_bar(i32::MAX / 2, (match view { View::Agents => AGENTS_WIDTH, View::Sound => SOUND_WIDTH, _ => WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
     }
     /// Alles, was sich darin wählen lässt, in der Reihenfolge der Tabulatortaste
     fn control_parts(&self, area: &Rect, view: View) -> Vec<(Part, Rect)> {
@@ -300,7 +332,14 @@ impl Desktop {
             let half = (wide - GAP) / 2;
             let quarter = (wide - 3 * SMALL_GAP) / 4;
             let mut parts = vec![(Part::Open(View::Network), Rect::sized(left, top, half, BIG)), (Part::Open(View::Energy), Rect::sized(left + half + GAP, top, half, BIG))];
-            parts.extend((0..).zip([Part::Quiet, Part::Calm, Part::Pill, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (quarter + SMALL_GAP), top + BIG + GAP, quarter, SMALL))));
+            let mut down = top + BIG + GAP;
+            if self.has_sound() {
+                let line = Rect::sized(left + 8, down + VOLUME_DOWN, wide - 16, SLIDER);
+                let more = Rect { left: line.right - SLIDER, ..line };
+                parts.extend([(Part::Mute(0), Rect { right: line.left + SLIDER, ..line }), (Part::Loud(0), Rect { left: line.left + SLIDER + 8, right: more.left - 8 - sound::NUMBER, ..line }), (Part::Open(View::Sound), more)]);
+                down += VOLUME + GAP;
+            }
+            parts.extend((0..).zip([Part::Quiet, Part::Calm, Part::Pill, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (quarter + SMALL_GAP), down, quarter, SMALL))));
             parts.extend((0..).zip([Part::Lock, Part::Settings, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
             return parts;
         }
@@ -310,6 +349,17 @@ impl Desktop {
                 (Part::Stop(agent.number), Rect::sized(area.right - AGENTS_PAD - STOP.0, area.top + AGENTS_PAD + AGENTS_HEAD + AGENT * at + (AGENT - STOP.1) / 2, STOP.0, STOP.1))).collect();
             let all = foot(area.right - AGENTS_PAD, 48 + NORMAL.width("Alles stoppen", TEXT_SIZE));
             parts.extend([(Part::More, foot(all.left - 10, 28 + NORMAL.width("Einstellungen", TEXT_SIZE))), (Part::StopAll, all)]);
+            return parts;
+        }
+        if view == View::Sound {
+            let mut parts = vec![(Part::Back, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON))];
+            let mut line = |at: usize, line: Rect, from: i32| parts.extend([(Part::Mute(at), Rect { right: line.left + SLIDER, ..line }), (Part::Loud(at), Rect { left: from, right: line.right - 4 - sound::NUMBER, ..line })]);
+            let first = Rect::sized(left + 12, area.top + HEAD + DEVICE - SLIDER - 10, wide - 24, SLIDER);
+            line(0, first, first.left + SLIDER + 8);
+            for at in 0..self.control_rows(view) {
+                let own = Rect::sized(first.left, area.top + HEAD + DEVICE + GAP + VOICES_PAD + VOICE * at as i32 + (VOICE - SLIDER) / 2, first.width(), SLIDER);
+                line(at + 1, own, own.left + SLIDER + 10 + VOICE_NAME);
+            }
             return parts;
         }
         let ((_, row, across), more) = (self.control_heights(view), Rect::sized(left, area.bottom - GAP - LAST.1, wide, LAST.1));
@@ -329,7 +379,13 @@ impl Desktop {
             View::Energy => "Energie",
             View::Power => "Ausschalten",
             View::Agents => "KI-Agenten",
+            View::Sound => "Ton",
         }
+    }
+    /// Wo dieser Teil gerade liegt, `None`, wenn er nicht zu sehen ist
+    pub fn control_place(&self, part: Part) -> Option<Rect> {
+        let control = self.control()?;
+        self.control_parts(&self.areas_at_bar()[0], control.view).into_iter().find(|one| one.0 == part).map(|one| one.1)
     }
     pub fn control_spot(&self, area: &Rect, control: Control, x: i32, y: i32) -> Option<Spot> {
         self.control_parts(area, control.view).into_iter().find(|(_, place)| place.contains(x, y)).map(|(part, _)| Spot::Control(part))
@@ -371,7 +427,7 @@ impl Desktop {
         }
     }
     /// Das Netz hat sich geändert, vielleicht passt jetzt mehr oder weniger hinein.
-    fn fit_control(&mut self) {
+    pub fn fit_control(&mut self) {
         let Some(control) = self.control() else { return };
         let (area, chosen) = (self.control_area(control.view), self.chosen_control());
         self.damage_popup();
@@ -387,6 +443,9 @@ impl Desktop {
         match (part, control.view) {
             (Part::Open(view), _) => self.turn_control(view, None),
             (Part::Back, view) => self.turn_control(View::Main, Some(Part::Open(view))),
+            // Den Regler bewegt schon das Drücken und Ziehen.
+            (Part::Loud(_), _) => {}
+            (Part::Mute(at), _) => self.mute_loud(at),
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
             (Part::Calm | Part::Pill, _) => {
                 self.set_bar(Look(self.dock.look.0 ^ if part == Part::Calm { BAR_CALM } else { BAR_NO_PILL }));
@@ -432,6 +491,13 @@ impl Desktop {
                 if !matches!(control.view, View::Main | View::Agents) {
                     self.keep_keys();
                     self.use_control(Part::Back);
+                }
+                return true;
+            }
+            (0x25 | 0x27, Some(at)) if matches!(parts[at].0, Part::Loud(_)) => {
+                self.keep_keys();
+                if let Part::Loud(at) = parts[at].0 {
+                    self.arrow_loud(at, code == 0x27);
                 }
                 return true;
             }
@@ -485,6 +551,29 @@ impl Desktop {
         let network = |canvas: &mut Canvas, x: i32, y: i32, ink| sign::network(canvas, x, y, 20, ink);
         let bolt = |canvas: &mut Canvas, x: i32, y: i32, ink| sign(canvas, sign::BOLT, x, y, 20, ink);
         let mut ring = None;
+        if control.view == View::Main && self.has_sound() {
+            let card = Rect::sized(area.left + PAD, area.top + PAD + BIG + GAP, WIDTH - 2 * PAD, VOLUME);
+            plate(canvas, &card, ROUND, inks.plate);
+            canvas.text(cache, &BOLD, TEXT_SIZE, card.left + 14, card.top + 10, "Lautstärke", inks.ink);
+        }
+        if control.view == View::Sound {
+            let card = Rect::sized(area.left + PAD, area.top + HEAD, SOUND_WIDTH - 2 * PAD, DEVICE);
+            plate(canvas, &card, ROUND, inks.plate);
+            circle(canvas, &Rect { bottom: card.top + BIG - 4, ..card }, true, &|canvas, x, y, ink| sign(canvas, sign::SOUND_LOUD, x, y, 20, ink));
+            two(canvas, cache, &Rect { bottom: card.top + BIG - 4, ..card }, "Lautsprecher", "Hier kommt der Ton heraus");
+            let card = Rect { top: card.bottom + GAP, bottom: area.bottom - PAD, ..card };
+            plate(canvas, &card, ROUND, inks.plate);
+            let (count, all) = (self.control_rows(control.view), self.voices());
+            for (at, voice) in (0..).zip(&all[..count]) {
+                let line = Rect::sized(card.left + 12 + SLIDER + 10, card.top + VOICES_PAD + VOICE * at, VOICE_NAME - 8, VOICE);
+                canvas.text_within(cache, &NORMAL, TEXT_SIZE, line.left, middle(&line, NORMAL.line(TEXT_SIZE)), line.width(), &self.start.name_of(&voice.path), inks.ink);
+            }
+            if count == 0 {
+                self.no_voices_into(canvas, cache, &card, &inks);
+            } else if count < all.len() {
+                canvas.text(cache, &NORMAL, TITLE_SIZE, card.left + 14, card.top + VOICES_PAD + VOICE * count as i32 + 4, &format!("und {} weitere", all.len() - count), inks.second);
+            }
+        }
         for (part, place) in self.control_parts(&area, control.view) {
             let hot = chosen == Some(part);
             let look = if hot { inks.hover } else { inks.plate };
@@ -516,6 +605,24 @@ impl Desktop {
                     for (at, text) in (0..).zip(&lines) {
                         centered(canvas, cache, &Rect::sized(place.left, top + 25 + line * at, place.width(), line), &NORMAL, TINY, text, ink);
                     }
+                }
+                Part::Loud(at) => {
+                    round = 10;
+                    self.slider_into(canvas, cache, &place, at, &inks);
+                }
+                Part::Mute(at) => {
+                    round = 8;
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    self.mute_into(canvas, cache, &place, at, &inks);
+                }
+                Part::Open(View::Sound) => {
+                    round = 8;
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    sign(canvas, sign::FORWARD, place.left + 5, place.top + 5, 18, inks.ink);
                 }
                 Part::Lock | Part::Settings | Part::Open(_) => {
                     round = BUTTON / 2;
