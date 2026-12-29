@@ -44,6 +44,8 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 - Symbole der Programme neben der Uhr. Geplant ist eine Übersicht mit allem, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch
 - Verlässliche Installer, Mikrofon, Drucken, WLAN und Bluetooth
 - Für KI-Agenten: Fenster und ein eigener Bildschirm, ein Protokoll mit Zurückrollen und Schlüssel, die der Agent benutzt, ohne sie zu sehen. Ein Agent wie Claude Code selbst läuft noch nicht, dafür fehlt Node.js
+- Umsteigen von Windows und vom Mac ist geplant: Beim Einrichten holt NyuOS deine Daten vom alten Rechner, von der angesteckten Festplatte oder übers eigene Netz, ohne Internet und ohne Konto. Für einen PC, auf dem schon Windows läuft, ist ein kleines Programm geplant, das NyuOS gleich daneben einrichtet
+- Mehr beim Ton ist geplant: mehrere Kopfhörer und Boxen zugleich, mehrere Mikrofone zu einem gemischt, 3D-Ton über Kopfhörer, eine eigene Mischung für den Stream und ein Künstlermodus, der gar nichts am Ton ändert. Dazu Mischpulte wie das RØDECaster Pro II ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO mit wenig Verzögerung und Bluetooth-Kopfhörer, die auch im Gespräch gut klingen. Ein Programm soll erst ans Mikrofon, wenn man es erlaubt
 - Anmelden mit Fingerabdruck, Gesicht und FIDO2-Schlüssel ist geplant. Direkt nach dem Einschalten braucht es noch das Kennwort, die PIN gilt erst danach
 - „Fotos“ kennt bisher nur Ordner auf dem PC mit JPEG und PNG. Abgleich mit NAS, Immich und weiteren Diensten, HEIC und andere Formate sind geplant, später die App auch für Windows und mit einer offenen Schnittstelle für andere Fotoserver
 - Handy als Webcam, iPhone wie Android, mit und ohne App, ist geplant

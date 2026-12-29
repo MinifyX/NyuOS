@@ -12,6 +12,16 @@ Ja, wenn dir ein paar Befehle im Terminal nichts ausmachen. Einen fertigen Downl
 
 Nein. Du kannst es von einem USB-Stick starten, dann läuft es nur im Arbeitsspeicher. Auf echten PCs ist es kaum getestet.
 
+## Kann ich von Windows oder vom Mac umsteigen und meine Daten mitnehmen?
+
+Noch nicht. Geplant sind drei Wege:
+
+- **Alte Festplatte anstecken:** NyuOS liest deine Daten beim Einrichten von der Windows-Platte und ändert dort nichts. Bei BitLocker (der Verschlüsselung von Windows) brauchst du den Wiederherstellungsschlüssel, oder du schaltest BitLocker vorher aus.
+- **Übers eigene Netz:** Der alte Rechner läuft noch und schickt alles per LAN oder WLAN. Das braucht weder Internet noch ein Konto und geht auch vom Mac.
+- **Auf demselben PC:** Ein kleines Programm für Windows richtet NyuOS daneben ein. Windows bleibt, bis du es selbst entfernst.
+
+Dateien, Fotos und Lesezeichen sollen mitkommen. Installierte Programme lassen sich nicht einfach kopieren, die soll NyuOS aus einer Liste neu installieren.
+
 ## Laufen alle Windows-Programme?
 
 Nein, und das wird auch nie so sein. Viele kleinere Programme laufen schon, große wie Browser erst in Teilen. Programme mit eigenen Treibern bleiben außen vor. Was gerade geht, steht unter [Was läuft](Was-laeuft.md).
