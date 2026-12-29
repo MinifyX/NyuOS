@@ -364,7 +364,11 @@ impl Desktop {
         let mut lines = Vec::new();
         match time.split_once(' ').filter(|_| look.is_upright()) {
             Some((time, half)) => lines.extend([time, half].map(|text| (text.into(), look.time_size(), inks.ink))),
-            None => lines.push((time, look.time_size(), inks.ink)),
+            None if self.timer.is_empty() || look.is_upright() => lines.push((time, look.time_size(), inks.ink)),
+            None => lines.push((format!("{}  ·  {time}", self.timer), look.time_size(), inks.ink)),
+        }
+        if look.is_upright() && !self.timer.is_empty() {
+            lines.insert(0, (self.timer.clone(), look.date_size(), inks.ink));
         }
         if !look.has(BAR_NO_DATE) {
             lines.push((if look.is_upright() { format!("{day:02}.{month:02}.") } else { format!("{day:02}.{month:02}.{year}") }, look.date_size(), inks.second));
@@ -402,11 +406,15 @@ impl Desktop {
         let (bar, look) = (self.bar_on(at), self.dock.look);
         let count = self.count_wide();
         if !look.is_upright() {
-            let wide = if count == 0 { 0 } else { self.clock_wide() + COUNT_AWAY + count + 18 + 10 };
+            let wide = match (count, self.timer.is_empty()) {
+                (0, true) => 0,
+                (0, false) => self.clock_wide() + 18 + 10,
+                _ => self.clock_wide() + COUNT_AWAY + count + 18 + 10,
+            };
             return Rect { left: bar.right - wide.max(look.clock()), ..bar };
         }
         let line = NORMAL.line(look.time_size()) * if look.has(BAR_TWELVE) { 2 } else { 1 };
-        let above = if count == 0 { 0 } else { COUNT + COUNT_GAP };
+        let above = if count == 0 { 0 } else { COUNT + COUNT_GAP } + if self.timer.is_empty() { 0 } else { NORMAL.line(look.date_size()) };
         Rect { top: bar.bottom - 28 - line - above - if look.has(BAR_NO_DATE) { 0 } else { NORMAL.line(look.date_size()) }, ..bar }
     }
     /// Platz des Zeichens daneben, wenn sie steht, darüber
@@ -526,6 +534,28 @@ impl Desktop {
     pub fn animate_clock(&self) -> Option<u64> {
         let shows = self.dock.look.has(BAR_SECONDS) && (0..self.count_screens()).any(|at| !self.bar_zone(at).is_empty()) || self.has_calendar() || self.control().is_some();
         (shows && self.lock.is_none()).then(|| time::now() + (10_000_000 - SystemTime::now().0 % 10_000_000) * 100)
+    }
+
+    /// Bringt die Restzeit in der Leiste auf den Stand von jetzt. Liefert, wann die nächste Sekunde um ist.
+    pub fn animate_timer(&mut self) -> Option<u64> {
+        let (text, next) = crate::alarm::look(|clock, now| {
+            let first = clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min().filter(|_| clock.options.in_bar);
+            first.map_or((String::new(), None), |left| (uhrwerk::left_text(left), Some(left % uhrwerk::SECOND + 1)))
+        });
+        if self.lock.is_none() {
+            self.set_timer(text);
+        }
+        next.filter(|_| self.lock.is_none()).map(|next| time::now() + next * MILLISECOND)
+    }
+    pub fn set_timer(&mut self, text: String) {
+        if text == self.timer {
+            return;
+        }
+        // Alle Ziffern sind gleich breit, meistens ändert sich also nur die Uhr selbst.
+        let moves = text.len() != self.timer.len();
+        if moves { self.damage_taskbar() } else { self.damage_clocks() }
+        self.timer = text;
+        if moves { self.damage_taskbar() } else { self.damage_clocks() }
     }
 
     /// Will der Benutzer weniger Bewegung?

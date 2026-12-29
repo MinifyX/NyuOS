@@ -189,7 +189,7 @@ impl Desktop {
         self.pills.all.retain(|pill| !pill.leaves);
         if self.pills.all.len() >= MOST {
             // Die Nummern steigen, die kleinste ist am längsten da.
-            let oldest = self.pills.all.iter().map(|pill| pill.notice.entry).min();
+            let oldest = self.pills.all.iter().map(|pill| (pill.notice.rings(), pill.notice.entry)).min().map(|oldest| oldest.1);
             self.drop_pills(|other| Some(other.entry) == oldest, Event::Late, false);
         }
         let now = time::now();
@@ -281,7 +281,7 @@ impl Desktop {
                 pill.since = now;
                 told.extend(pill.notice.answer);
             }
-            if matches!(under, Hit::Pill(id, _) if id == entry) {
+            if matches!(under, Hit::Pill(id, _) if id == entry) || pill.notice.rings() {
                 pill.since = now;
             }
             if now >= pill.since + LASTS {
@@ -392,6 +392,9 @@ impl Desktop {
         }
         if notice.is_drive() {
             return self.drive_into(canvas, area);
+        }
+        if notice.rings() {
+            return self.sign_into(canvas, area, grafik::sign::TIMER);
         }
         if notice.is_keyboard() {
             return self.keyboard_into(canvas, area);

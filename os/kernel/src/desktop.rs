@@ -465,6 +465,8 @@ struct Desktop {
     agents: Vec<control::Agent>,
     /// Kürzel des Tastaturlayouts, solange es mehrere zum Wechseln gibt
     layout: Option<&'static str>,
+    /// Restzeit des Timers, der als Nächstes um ist, für die Leiste. Leer, wenn keiner läuft oder sie dort nicht stehen soll
+    timer: String,
 }
 
 static DESKTOP: Mutex<Option<Desktop>> = Mutex::new(None);
@@ -656,6 +658,7 @@ fn open(screen: Framebuffer, log: &str) {
         sound: Default::default(),
         agents: Vec::new(),
         layout: None,
+        timer: String::new(),
     };
     desktop.wallpaper = Surface::new(real.0, real.1, 0);
     if let Some(image) = &mut desktop.wallpaper {
@@ -717,7 +720,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {

@@ -338,6 +338,7 @@ dependencies = [
  "nt",
  "nts",
  "ordner",
+ "uhrwerk",
  "zert",
 ]
 
@@ -719,6 +720,10 @@ version = "26.12.0-vorschau"
 
 [[package]]
 name = "typen"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "uhrwerk"
 version = "26.12.0-vorschau"
 
 [[package]]

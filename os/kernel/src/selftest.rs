@@ -324,6 +324,7 @@ pub fn with_threads(timer_port: u16) {
         }
         b"leiste-2" => {
             crate::sound::test();
+            crate::alarm::test();
             desktop::sound::test();
             desktop::pill::test(None);
             return desktop::control::test(None);

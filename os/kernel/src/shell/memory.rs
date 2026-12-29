@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was sich das Startmenü merkt, in der Registry des Benutzers. Die ist ein Ordner bei ihm: je Schlüssel ein Ordner, je Wert eine
 //! Datei mit der Art und den Daten, genau wie `advapi32` sie anlegt. Gelesen und geschrieben wird mit seinen Rechten.
-use crate::{accounts::{self, User}, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
+use crate::{accounts::{self, User}, alarm, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
     time::{self, MILLISECOND}};
 use alloc::{format, string::String, vec::Vec};
 use nt::{access::*, *};
@@ -13,6 +13,9 @@ const NEWS_VALUES: [&str; 3] = ["Liste", "Stumm", "Nicht stören"];
 /// Die Regler des Mixers
 const SOUND: &str = r"Software\NyuOS\Ton";
 const SOUND_VALUE: &str = "Regler";
+/// Timer, Wecker und Stoppuhr
+const CLOCK: &str = r"Software\NyuOS\Uhr";
+const CLOCK_VALUE: &str = "Stand";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
 /// REG_MULTI_SZ
@@ -140,6 +143,20 @@ pub fn save_sound(id: u32) {
     let (Some(lines), Some(user)) = (sound::unsaved(id), accounts::find(id)) else { return };
     if write(&key(&user, SOUND), SOUND_VALUE, &lines, &user.token()).is_err() {
         sound::save_again(id);
+    }
+}
+
+/// Dasselbe für Timer und Wecker
+pub fn keep_clock(user: &User, who: &Token) {
+    if alarm::is_loaded(user.id) {
+        return save_clock(user.id);
+    }
+    alarm::load(user.id, &read(&key(user, CLOCK), CLOCK_VALUE, who).unwrap_or_default());
+}
+pub fn save_clock(id: u32) {
+    let (Some(lines), Some(user)) = (alarm::unsaved(id), accounts::find(id)) else { return };
+    if write(&key(&user, CLOCK), CLOCK_VALUE, &lines, &user.token()).is_err() {
+        alarm::save_again(id);
     }
 }
 

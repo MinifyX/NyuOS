@@ -112,6 +112,8 @@ pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (5
 
 /// Lupe
 pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
+/// Küchenuhr: Ring mit Knopf und Zeiger
+pub const TIMER: &[Stroke] = &[Stroke::Arc((100, 112), 58, 0, 360), Stroke::Line(&[(82, 30), (118, 30)]), Stroke::Line(&[(100, 30), (100, 54)]), Stroke::Line(&[(100, 112), (100, 78)]), Stroke::Line(&[(100, 112), (124, 124)])];
 /// Dreieck: los
 pub const PLAY: &[Stroke] = &[Stroke::Line(&[(70, 48), (150, 100), (70, 152), (70, 48)])];
 pub const DIRECTORY: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];

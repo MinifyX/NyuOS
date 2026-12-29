@@ -1315,6 +1315,14 @@ unsafe fn network() {
     expect!(NyuChangeShield(3, 1, KERNEL as *const u8, 9), ACCESS_VIOLATION);
     expect!(NyuChangeShield(3, 1, KERNEL as *const u8, 1 << 40), NAME_TOO_LONG);
     let mut size = 0;
+    // Timer und Wecker: Der Stand ist Text, Aufträge sind es auch.
+    let mut known = 0;
+    expect!(NyuTimers(null(), 0, [0u8; 2].as_mut_ptr(), 2, &mut known), BUFFER_TOO_SMALL);
+    expect!(NyuTimers(null(), 0, KERNEL as *mut u8, 1 << 20, &mut known), ACCESS_VIOLATION);
+    expect!(NyuTimers(null(), 0, [0u8; 2].as_mut_ptr(), 2, KERNEL as *mut u32), ACCESS_VIOLATION);
+    expect!(NyuTimers(KERNEL as *const u8, 10, null_mut(), 0, &mut known), ACCESS_VIOLATION);
+    expect!(NyuTimers([b'a'; 2000].as_ptr(), 2000, null_mut(), 0, &mut known), NAME_TOO_LONG);
+    expect!(NyuTimers([0xffu8; 4].as_ptr(), 4, null_mut(), 0, &mut known), INVALID_PARAMETER);
     expect!(NyuQueryShield([0u8; 2].as_mut_ptr(), 2, &mut size), BUFFER_TOO_SMALL);
     expect!(NyuQueryShield(KERNEL as *mut u8, 1 << 20, &mut size), ACCESS_VIOLATION);
     expect!(NyuQueryShield([0u8; 2].as_mut_ptr(), 2, KERNEL as *mut u32), ACCESS_VIOLATION);
@@ -4877,6 +4885,7 @@ unsafe fn random_calls(order: u64) {
                 }
                 number::NyuWriteSound => &[songs[0], own, flags % 100],
                 number::NyuControlSound => &[songs[0], 1 + flags % 5, [0, 1, flags / 8 % 0x1_0000][flags as usize / 8 % 3]],
+                number::NyuTimers => &[own, 0, data, 256, result],
                 number::NyuQuerySound => &[[0, songs[0]][flags as usize % 2], data],
                 number::NyuCreateSocket => &[at_net(5), flags % 5],
                 number::NyuQueryNetwork => &[data],

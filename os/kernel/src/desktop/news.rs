@@ -299,6 +299,10 @@ pub fn mute(process: u32, path: &str, minutes: u32) -> Result<(), Status> {
     };
     set_by(process, |desktop| desktop.mute_program(path, until))
 }
+/// Gilt gerade „Nicht stören“?
+pub fn is_quiet() -> bool {
+    with(|desktop| desktop.has_quiet()).unwrap_or(false)
+}
 pub fn set_quiet(process: u32, on: bool) -> Result<(), Status> {
     set_by(process, |desktop| desktop.keep_quiet(on))
 }
