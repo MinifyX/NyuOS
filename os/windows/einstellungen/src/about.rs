@@ -19,7 +19,9 @@ extern "system" {
     fn GetSaveFileNameW(request: *mut Request) -> i32;
 }
 
-const VERSION: &str = concat!("Version ", env!("CARGO_PKG_VERSION"), " vom ", env!("STAND"), ", 64 Bit, UEFI");
+const VERSION: &str = concat!("Version ", env!("FASSUNG"), " vom ", env!("STAND"), ", 64 Bit, UEFI");
+/// Name, Version mit Build und Tag der letzten Änderung
+const PARTS: &[[&str; 3]] = include!(concat!(env!("OUT_DIR"), "/teile.rs"));
 const TOP: i32 = 88;
 /// Zeile, Platz für eine Überschrift und zwischen zwei Abschnitten
 const ROW: i32 = 36;
@@ -71,7 +73,10 @@ unsafe fn read() -> Vec<Section> {
     GetDiskFreeSpaceExW(wide("C:\\").as_ptr(), &mut usable, &mut all, &mut free);
     let screen = wallpaper::screen();
     let names = wallpaper::read_file(crate::hardware::NAMES).and_then(|bytes| String::from_utf8(bytes).ok()).unwrap_or_default();
-    report(&Facts { names: &names, smbios: table.get(8..).unwrap_or(&[]), edid: &ask(SYSTEM_SCREEN), shown: (screen[16], screen[17]), cards: &cards, disk: (disk, all), drives: &drives })
+    let parts = Section { title: "Teile von NyuOS".into(), head: vec!["Teil", "Version", "Zuletzt geändert"], rows: PARTS.iter().map(|row| row.map(String::from).to_vec()).collect() };
+    let mut sections = report(&Facts { names: &names, smbios: table.get(8..).unwrap_or(&[]), edid: &ask(SYSTEM_SCREEN), shown: (screen[16], screen[17]), cards: &cards, disk: (disk, all), drives: &drives });
+    sections.push(parts);
+    sections
 }
 /// So hoch wird ein Text, wenn er umbrechen darf.
 unsafe fn tall(dc: u64, text: &str, width: i32) -> i32 {

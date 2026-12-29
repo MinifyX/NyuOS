@@ -50,6 +50,14 @@ Ein eigenes Betriebssystem, das nicht auf Linux basiert und
 
 **Webseite:** Nach jeder fertigen Änderung am System wird auch nyuos.de angepasst (Was läuft, Was fehlt, Bilder) und mit `python web/hochladen.py` hochgeladen. Dazu gehört jedes Mal, und bei jedem Release, auch `web/llms.txt`: die Kurzfassung der Seite für KI-Programme.
 
+**Versionen (Entscheidung von Mini, 29.12.2026):**
+
+- **NyuOS** heißt nach Jahr und Monat, zum Beispiel „NyuOS 26.12“. Korrekturen hängen eine Stelle an: 26.12.1. Solange es nicht für den Alltag taugt, steht „Vorschau“ dahinter. Einen festen Takt gibt es nicht, die Nummer entsteht erst, wenn etwas fertig ist.
+- **Build:** zählt bei jeder eingecheckten Änderung von selbst weiter und steht in den Einstellungen unter „Über dieses System“.
+- **Teile** wie Kernel, Schreibtisch, Ton und die eigenen Programme haben eigene Versionen, zum Beispiel „Kernel 0.1.16“. Die ersten beiden Stellen setzen wir von Hand in `os/teile.txt`, die letzte ist der Build des Teils und zählt von selbst. Ab 1.0 ändert sich die vordere Stelle nur, wenn Altes nicht mehr passt.
+- **Windows-Programme** sehen weiter 10.0.19045, sonst starten manche nicht. Auch die Dateiversionen der DLLs bleiben wie beim Vorbild.
+- **Apps, die es einzeln gibt,** wie NyuPhotos, behalten eigene Versionen und Marken (`v0.1.0`).
+
 ## 3. Architektur
 
 ```
