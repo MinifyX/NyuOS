@@ -2,6 +2,7 @@
 """Baut das System und startet es in QEMU.
 
   python run.py          mit Fenster starten
+  python run.py --zweiter-bildschirm   mit zwei Bildschirmen, jeder in seinem Fenster
   python run.py --iso    build/nyuos.iso für echte PCs, zum Beispiel mit Ventoy
   python run.py --test   alle Tests ohne Fenster, Bilder landen in build/test
   python run.py --test programme smap   nur diese Tests
@@ -632,13 +633,13 @@ def command(boot, folder, *extra, memory="256M", cd=None):
             *(["-cdrom", cd] if cd else ["-drive", f"format=raw,file=fat:rw:{esp}"]), *extra]
 
 
-def display(folder, width, height, millimeters=0, card=False):
+def display(folder, width, height, millimeters=0, card=False, screens=2):
     """Ein Bildschirm mit dieser Auflösung. Die Firmware der VM verrät ihn nicht, deshalb liest es das Startprogramm selbst."""
     memory = 1
     while memory << 20 < width * height * 4:
         memory *= 2
     (folder / "bildschirm").write_bytes(b"".join(value.to_bytes(4, "big") for value in (width, height, millimeters)))
-    device = "virtio-vga,id=karte,max_outputs=2" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
+    device = f"virtio-vga,id=karte,max_outputs={screens}" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
     return ["-vga", "none", "-device", f"{device},edid=on,xres={width},yres={height}{'' if card else f',vgamem_mb={memory}'}",
             "-fw_cfg", f"name=opt/os/bildschirm,file={(folder / 'bildschirm').relative_to(ROOT).as_posix()}"]
 
@@ -1739,5 +1740,5 @@ if __name__ == "__main__":
         if not (BUILD / "d.img").exists():
             make_second_disk(BUILD / "d.img", (524_288,))
         more = second_disk("build/d.img", keep=True)
-    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True), *disk_options("build/c.img"), *more, "-serial", "stdio",
+    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True, screens=2 if "--zweiter-bildschirm" in sys.argv else 1), *disk_options("build/c.img"), *more, "-serial", "stdio",
                            "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *speakers(), memory="4G"), cwd=ROOT, check=True)

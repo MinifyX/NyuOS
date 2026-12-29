@@ -5,10 +5,10 @@
 //! Alles ist ein einziges Bild. `Page` zeichnet den Rand und merkt sich dabei, was wo anzuklicken ist, `Editor::show` das Abbild darüber.
 //! Bewegt sich nur etwas im Abbild, wird auch nur das neu gezeichnet.
 use crate::{lock::{self, Choice}, stage::{self, Back, People}, taskbar, thumbs::{self, Thumb}, tint, wallpaper};
-use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
-use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, RINGS};
+use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
 use gui::*;
 use nt::{lock::*, option::BAR_CALM};
 
@@ -337,7 +337,8 @@ struct Editor {
     hits: Vec<(Rect, Act)>,
     hot: Option<Act>,
     focus: Option<Act>,
-    ground: Option<(String, bool, Surface)>,
+    /// Dazu dasselbe weichgezeichnet. Das dauert, und beim Ziehen bleibt es gleich.
+    ground: Option<(String, bool, Rc<Soft>, Surface)>,
     /// Für welche Einstellung der Schleier gerechnet ist
     back: Option<(LockLook, Back)>,
     tiles: Vec<Tile>,
@@ -828,19 +829,19 @@ impl Editor {
         if self.ground.as_ref().is_none_or(|ground| ground.0 != key || ground.1 != lock) {
             // Lässt es sich nicht lesen, sagt das „Fertig“. Bis dahin steht eine leere Fläche da.
             let image = stage::ground(&key, lock, size).or_else(|| Surface::new(size.0, size.1, own(BORDER)));
-            (self.ground, self.back) = (image.map(|image| (key.clone(), lock, image)), None);
+            (self.ground, self.back) = (image.and_then(|image| Some((key.clone(), lock, Soft::new(&image)?.into(), image))), None);
         }
         let look = self.draft.lock.look;
         let part = self.tab == ON_LOGIN;
         if lock && self.back.as_ref().is_none_or(|(of, back)| !(is_same_veil(of, &look) && back.is_for(&key, part, size))) {
-            self.back = self.ground.as_ref().and_then(|ground| self.scene(&look, |scene| Back::new(&key, &ground.2, scene))).map(|back| (look, back));
+            self.back = self.ground.as_ref().and_then(|ground| self.scene(&look, |scene| Back::new(&key, &ground.3, ground.2.clone(), scene))).map(|back| (look, back));
         }
         let Some(mut image) = Surface::new(size.0, size.1, 0) else { return };
         image.set_scale(self.small);
         let canvas = &mut Canvas::new(&mut image);
         match (&self.back, &self.ground) {
             (Some((_, back)), _) if lock => back.onto(canvas),
-            (_, Some((_, _, ground))) => canvas.real().rows(&ground.bounds(), |y, first, row| row.copy_from_slice(&ground.read(y)[first as usize..][..row.len()])),
+            (_, Some((.., ground))) => canvas.real().rows(&ground.bounds(), |y, first, row| row.copy_from_slice(&ground.read(y)[first as usize..][..row.len()])),
             _ => {}
         }
         if taskbar::look() & BAR_CALM == 0 {
