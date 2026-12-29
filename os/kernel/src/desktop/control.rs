@@ -13,20 +13,20 @@ use netz::firewall::PRIVATE;
 use nt::{energy::*, option::*};
 
 const WIDTH: i32 = 384;
-const PAD: i32 = 14;
-const GAP: i32 = 10;
+pub const PAD: i32 = 14;
+pub const GAP: i32 = 10;
 /// Große Kachel mit Kreis und Pfeil, auch so hoch ist eine Zeile mit zwei Texten
 const BIG: i32 = 62;
 const CIRCLE: i32 = 38;
 const INNER: i32 = 11;
 /// Kleine Kachel und der Abstand dazwischen
 const SMALL: i32 = 72;
-const SMALL_GAP: i32 = 8;
-const ROUND: i32 = 16;
+pub const SMALL_GAP: i32 = 8;
+pub const ROUND: i32 = 16;
 /// Runde Knöpfe unten und der Kopf einer Ansicht
-const BUTTON: i32 = 34;
+pub const BUTTON: i32 = 34;
 const BUTTON_GAP: i32 = 4;
-const HEAD: i32 = PAD + BUTTON + 8;
+pub const HEAD: i32 = PAD + BUTTON + 8;
 /// Zeile zum Wählen: am liebsten und mindestens so hoch
 const ROW: (i32, i32) = (44, 24);
 /// Zeile, in der nur etwas steht, und die Überschrift über einer Auswahl
@@ -37,7 +37,7 @@ const TINY: i32 = 12;
 /// Lautstärke: ihre Karte, wie tief darin der Regler beginnt, und wie hoch er samt den Knöpfen daneben ist
 const VOLUME: i32 = 74;
 const VOLUME_DOWN: i32 = 36;
-const SLIDER: i32 = 28;
+pub const SLIDER: i32 = 28;
 /// Der Mixer: Breite, Karte für alles zusammen, Zeile je Programm, sein Name und der Rand der Karte darum
 const SOUND_WIDTH: i32 = 420;
 const DEVICE: i32 = 98;
@@ -82,6 +82,10 @@ pub enum Part {
     /// Regler und Lautsprecher davor: 0 für alles zusammen, danach die Programme im Mixer
     Loud(usize),
     Mute(usize),
+    /// Kanäle ein- und ausschalten, einen auf- und zuklappen, und ein Programm darin
+    Channels,
+    Fold(usize),
+    Voice(usize),
 }
 #[derive(Clone, Copy)]
 pub struct Control {
@@ -300,6 +304,7 @@ impl Desktop {
     fn control_heights(&self, view: View) -> (i32, i32, i32) {
         let fixed = match view {
             View::Main => return (2 * PAD + BIG + SMALL + BUTTON + 2 * GAP + if self.has_sound() { VOLUME + GAP } else { 0 }, 0, 1),
+            View::Sound if self.has_channels() => return (self.channels_height(), 0, 1),
             View::Sound => {
                 let count = self.control_rows(view);
                 let more = if count == 0 { VOICE } else if count < self.voices().len() { LINE } else { 0 };
@@ -325,7 +330,7 @@ impl Desktop {
         self.beside_bar(i32::MAX / 2, (match view { View::Agents => AGENTS_WIDTH, View::Sound => SOUND_WIDTH, _ => WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
     }
     /// Alles, was sich darin wählen lässt, in der Reihenfolge der Tabulatortaste
-    fn control_parts(&self, area: &Rect, view: View) -> Vec<(Part, Rect)> {
+    pub fn control_parts(&self, area: &Rect, view: View) -> Vec<(Part, Rect)> {
         let (left, top, wide) = (area.left + PAD, area.top + PAD, area.width() - 2 * PAD);
         let foot = |at: i32| Rect::sized(area.right - PAD - 2 - BUTTON * (3 - at) - BUTTON_GAP * (2 - at), area.bottom - PAD - BUTTON, BUTTON, BUTTON);
         if view == View::Main {
@@ -353,6 +358,12 @@ impl Desktop {
         }
         if view == View::Sound {
             let mut parts = vec![(Part::Back, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON))];
+            if self.has_channels() {
+                parts.extend(self.channel_parts(area));
+                return parts;
+            }
+            let button = NORMAL.width("Kanäle nutzen", TITLE_SIZE) + 24;
+            parts.push((Part::Channels, Rect::sized(area.right - PAD - button, top, button, BUTTON)));
             let mut line = |at: usize, line: Rect, from: i32| parts.extend([(Part::Mute(at), Rect { right: line.left + SLIDER, ..line }), (Part::Loud(at), Rect { left: from, right: line.right - 4 - sound::NUMBER, ..line })]);
             let first = Rect::sized(left + 12, area.top + HEAD + DEVICE - SLIDER - 10, wide - 24, SLIDER);
             line(0, first, first.left + SLIDER + 8);
@@ -446,6 +457,13 @@ impl Desktop {
             // Den Regler bewegt schon das Drücken und Ziehen.
             (Part::Loud(_), _) => {}
             (Part::Mute(at), _) => self.mute_loud(at),
+            (Part::Channels, _) => self.turn_channels(),
+            (Part::Fold(at), _) => self.fold_channel(at),
+            (Part::Voice(at), _) => {
+                if let Some(channel) = self.channel_of(at + 1) {
+                    self.fold_channel(channel);
+                }
+            }
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
             (Part::Calm | Part::Pill, _) => {
                 self.set_bar(Look(self.dock.look.0 ^ if part == Part::Calm { BAR_CALM } else { BAR_NO_PILL }));
@@ -503,7 +521,8 @@ impl Desktop {
             }
             (0x0d | 0x20, Some(at)) => {
                 self.keep_keys();
-                self.use_control(parts[at].0);
+                // Was die Maus zieht, schiebt die Tastatur einen Kanal weiter.
+                if let Part::Voice(voice) = parts[at].0 { self.next_channel(voice) } else { self.use_control(parts[at].0) }
                 return true;
             }
             (0x09, _) => at.map_or(if back { count - 1 } else { 0 }, |at| (at + if back { count - 1 } else { 1 }) % count),
@@ -556,7 +575,9 @@ impl Desktop {
             plate(canvas, &card, ROUND, inks.plate);
             canvas.text(cache, &BOLD, TEXT_SIZE, card.left + 14, card.top + 10, "Lautstärke", inks.ink);
         }
-        if control.view == View::Sound {
+        if control.view == View::Sound && self.has_channels() {
+            self.channels_into(canvas, cache, &area, &inks);
+        } else if control.view == View::Sound {
             let card = Rect::sized(area.left + PAD, area.top + HEAD, SOUND_WIDTH - 2 * PAD, DEVICE);
             plate(canvas, &card, ROUND, inks.plate);
             circle(canvas, &Rect { bottom: card.top + BIG - 4, ..card }, true, &|canvas, x, y, ink| sign(canvas, sign::SOUND_LOUD, x, y, 20, ink));
@@ -616,6 +637,25 @@ impl Desktop {
                         plate(canvas, &place, round, inks.hover);
                     }
                     self.mute_into(canvas, cache, &place, at, &inks);
+                }
+                Part::Channels => {
+                    round = BUTTON / 2;
+                    plate(canvas, &place, round, look);
+                    centered(canvas, cache, &place, &NORMAL, TITLE_SIZE, if self.has_channels() { "Ohne Kanäle" } else { "Kanäle nutzen" }, inks.ink);
+                }
+                Part::Fold(at) => {
+                    round = 8;
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    sign(canvas, if self.is_unfolded(at) { sign::UP } else { sign::DOWN }, place.left + 5, place.top + 5, 18, inks.ink);
+                }
+                Part::Voice(at) => {
+                    round = 8;
+                    if hot {
+                        plate(canvas, &place, round, inks.hover);
+                    }
+                    self.voice_into(canvas, cache, &place, at, &inks);
                 }
                 Part::Open(View::Sound) => {
                     round = 8;
@@ -679,6 +719,7 @@ impl Desktop {
                 ring = Some((place.grown(2), round + 2));
             }
         }
+        self.pulled_into(canvas, cache);
         // Wo die Tasten stehen, ist ein Ring. Er kommt zuletzt, sonst läge die nächste Zeile darauf.
         if let Some((place, round)) = ring {
             field(canvas, &place, round, 2, (inks.ink, 255), (inks.ink, 0));

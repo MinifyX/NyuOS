@@ -18,6 +18,7 @@ mod backdrop;
 mod bar;
 mod calendar;
 mod carry;
+mod channels;
 pub mod control;
 pub mod dock;
 pub mod escape;
@@ -1466,6 +1467,7 @@ impl Desktop {
             self.drag_search();
             self.drag_run();
             self.drag_loud();
+            self.drag_voice();
         }
         let hit = self.hit(new.0, new.1);
         self.set_under(hit);
