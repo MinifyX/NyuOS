@@ -510,6 +510,9 @@ impl Desktop {
             if let (Some(Spot::Control(control::Part::Loud(at))), 1) = (spot, button) {
                 return self.press_loud(at);
             }
+            if let (Some(Spot::Control(part)), 1) = (spot, button) {
+                self.press_voice(part);
+            }
             if (spot, button) == (Some(Spot::Run(run::Part::Field)), 1) {
                 self.press_run();
             }
@@ -517,9 +520,11 @@ impl Desktop {
     }
     /// Eine Maustaste ging hoch. `true`, wenn sie dem Aufgeklappten galt.
     pub fn release_popup(&mut self) -> bool {
+        let dragged = self.drop_voice();
         self.release_loud();
         let Some(pressed) = self.popup.as_mut().and_then(|popup| popup.pressed.take()) else { return false };
         match pressed {
+            _ if dragged => {}
             (Some(spot), button) if self.under == Hit::Popup(Some(spot)) => match (spot, button) {
                 (Spot::News(news::Part::Card(id) | news::Part::Close(id)), 2) => self.open_mute(id, false),
                 (Spot::News(_) | Spot::Run(_), 2 | 4) => {}

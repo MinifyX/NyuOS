@@ -2,7 +2,7 @@
 //! Lautstärke: das Zeichen in der Leiste, die Regler im Kontrollzentrum, die Tasten der Tastatur und die Anzeige, die dabei kurz erscheint.
 //!
 //! Gerechnet wird in `crate::sound`. Hier steht nur, was zuletzt gezeigt wurde. Ohne Tonkarte ist von alldem nichts zu sehen.
-use super::{control::{Part, View}, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, *};
+use super::{channels::{self, Carry, CHANNEL}, control::{Part, View}, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, *};
 use crate::sound::{self, Board, Voice};
 use alloc::format;
 use grafik::{pane::Inks, sign::{self, sign, Stroke}, Canvas, Color, NORMAL};
@@ -23,12 +23,15 @@ pub const NUMBER: i32 = 46;
 #[derive(Default)]
 pub struct Sound {
     /// `None` ohne Tonkarte
-    board: Option<Board>,
+    pub(super) board: Option<Board>,
     /// Dieser Regler hängt gerade an der Maus, und ob inzwischen etwas Neues kam.
     slide: Option<usize>,
     stale: bool,
     /// Bis dahin ist die Anzeige zu sehen, 0 = gar nicht
     shown: u64,
+    /// Dieser Kanal ist aufgeklappt, und dieses Programm hängt an der Maus.
+    pub(super) open: Option<usize>,
+    pub(super) carry: Option<Carry>,
 }
 /// Ein Programm fängt an oder hört auf, oder jemand hat die Lautstärke geändert.
 static CHANGED: AtomicBool = AtomicBool::new(true);
@@ -60,7 +63,7 @@ impl Desktop {
     }
     fn set_board(&mut self, mut board: Option<Board>) {
         // Wer gerade schiebt, dem rutscht nichts unter der Maus weg.
-        if self.sound.slide.is_some() {
+        if self.sound.slide.is_some() || self.sound.carry.is_some() {
             self.sound.stale = true;
             return;
         }
@@ -81,7 +84,7 @@ impl Desktop {
         self.show_sound();
     }
     /// Zeichnet alles neu, was die Lautstärke zeigt.
-    fn show_sound(&mut self) {
+    pub(super) fn show_sound(&mut self) {
         (0..self.count_screens()).for_each(|at| self.damage(self.sound_on(at).grown(1)));
         self.damage(self.loud_area());
         self.fit_control();
@@ -90,10 +93,11 @@ impl Desktop {
     pub fn voices(&self) -> &[Voice] {
         self.sound.board.as_ref().map_or(&[], |board| &board.voices)
     }
-    /// Lautstärke in Hundertsteln und ob es stumm ist: 0 für alles zusammen, danach die Programme
-    fn loud(&self, at: usize) -> (i32, bool) {
+    /// Lautstärke in Hundertsteln und ob es stumm ist: 0 für alles zusammen, danach die Programme, ab `CHANNEL` die Kanäle
+    pub(super) fn loud(&self, at: usize) -> (i32, bool) {
         match (&self.sound.board, at.checked_sub(1)) {
             (None, _) => (0, true),
+            (Some(board), _) if at >= CHANNEL => (to_percent(board.channels.set[at - CHANNEL].0), board.channels.set[at - CHANNEL].1),
             (Some(board), None) => (to_percent(board.loud), board.mute),
             (Some(board), Some(at)) => board.voices.get(at).map_or((0, true), |voice| (to_percent(voice.loud), voice.mute)),
         }
@@ -105,6 +109,10 @@ impl Desktop {
         }
         let Some(board) = &mut self.sound.board else { return };
         match at.checked_sub(1) {
+            _ if at >= CHANNEL => {
+                board.channels.set[at - CHANNEL] = (loud, mute);
+                sound::set_channels(user, board.channels.clone());
+            }
             None => {
                 (board.loud, board.mute) = (loud, mute);
                 let _ = sound::change(nt::sound::SOUND_LOUD, loud.into());
@@ -133,7 +141,7 @@ impl Desktop {
 
     // ---- Mit der Maus ----
     pub fn is_sliding(&self) -> bool {
-        self.sound.slide.is_some()
+        self.sound.slide.is_some() || self.is_carrying()
     }
     pub fn press_loud(&mut self, at: usize) {
         self.sound.slide = Some(at);
@@ -147,7 +155,8 @@ impl Desktop {
         self.set_loud(at, percent.clamp(0, 100), false);
     }
     pub fn release_loud(&mut self) {
-        if self.sound.slide.take().is_some() && core::mem::take(&mut self.sound.stale) {
+        self.sound.slide = None;
+        if core::mem::take(&mut self.sound.stale) {
             changed();
         }
     }
@@ -243,8 +252,14 @@ impl Desktop {
         plate(canvas, &line, LINE / 2, inks.edge);
         let knob = area.left + (area.width() - KNOB) * percent / 100;
         let done = Rect { right: knob + KNOB / 2, ..line };
-        if mute { plate(canvas, &done, LINE / 2, (inks.second, 160)) } else { self.rainbow_into(canvas, self.scale.rect(&done), 255, false) }
+        if mute { plate(canvas, &done, LINE / 2, (inks.second, 160)) } else if let Some(channel) = self.channel_of(at) {
+            plate(canvas, &done, LINE / 2, (channels::color(channel), 255));
+        } else { self.rainbow_into(canvas, self.scale.rect(&done), 255, false) }
         field(canvas, &Rect::sized(knob, middle - KNOB / 2, KNOB, KNOB), KNOB / 2, 1, (0xb9b9c0, 255), (0xff_ffff, 255));
+        // Im Kopf über den Kanälen ist kein Platz für die Zahl.
+        if at == 0 && self.has_channels() && self.control_place(Part::Loud(0)) == Some(*area) && self.control().is_some_and(|control| control.is(View::Sound)) {
+            return;
+        }
         let text = if mute { "Stumm".into() } else { format!("{percent} %") };
         let place = Rect::sized(area.right + 4, middle - 10, NUMBER, 20);
         let wide = NORMAL.width(&text, TITLE_SIZE);
@@ -252,6 +267,9 @@ impl Desktop {
     }
     /// Der Lautsprecher vor einem Regler, bei einem Programm dessen Symbol. Ein Klick schaltet stumm.
     pub fn mute_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, at: usize, inks: &Inks) {
+        if at >= CHANNEL {
+            return self.channel_tile(canvas, area, at - CHANNEL, self.loud(at).1);
+        }
         let Some(voice) = at.checked_sub(1).and_then(|at| self.voices().get(at)) else {
             return sign(canvas, self.loud_sign(), (area.left + area.right) / 2 - 10, (area.top + area.bottom) / 2 - 10, 20, inks.ink);
         };
@@ -300,7 +318,7 @@ pub fn test() {
         let (look, pointer) = (d.dock.look, d.pointer);
         news::start_over(d);
         let voice = |name: &str, percent| Voice { path: format!(r"C:\Programme\{name}.exe"), loud: to_loud(percent), mute: false };
-        let board = Board { loud: to_loud(40), mute: false, voices: alloc::vec![voice("Spiel", 70), voice("anruf", 100), voice("Musik", 30)] };
+        let board = Board { loud: to_loud(40), mute: false, voices: alloc::vec![voice("Spiel", 70), voice("anruf", 100), voice("Musik", 30)], channels: sound::Channels::NEW };
         let old = d.pretend_sound(None);
         let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
         let press = |d: &mut Desktop, code: u8, down: bool| d.key(Key { code, scan: 1, extended: true, down, c: None, dead: None }, &Keyboard::default());
@@ -385,6 +403,7 @@ pub fn test() {
             d.pretend_sound(None);
             assert!((d.clock_on(0), d.net_on(0)) == (clock, net) && d.sound_on(0).is_empty(), "{name}: Platz bleibt frei");
         }
+        channels::test(d);
         d.pretend_sound(old);
         d.set_bar(look);
         d.to(pointer.0, pointer.1);
@@ -396,5 +415,6 @@ pub fn test() {
     let (loud, mute) = was.unwrap_or((SOUND_FULL, false));
     let _ = sound::change(nt::sound::SOUND_LOUD, loud.into());
     let _ = sound::change(nt::sound::SOUND_MUTE, mute.into());
+    sound::set_channels(with(|d| d.session).unwrap_or(0), sound::Channels::NEW);
     crate::println!("Test Lautstärke: OK");
 }

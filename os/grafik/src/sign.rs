@@ -16,6 +16,8 @@ pub enum Stroke {
 pub const EYE: &[Stroke] = &[Stroke::Curve([(20, 100), (50, 50), (70, 50), (100, 50)]), Stroke::Curve([(100, 50), (130, 50), (150, 50), (180, 100)]),
     Stroke::Curve([(180, 100), (150, 150), (130, 150), (100, 150)]), Stroke::Curve([(100, 150), (70, 150), (50, 150), (20, 100)]), Stroke::Arc((100, 100), 23, 0, 360)];
 pub const FORWARD: &[Stroke] = &[Stroke::Line(&[(80, 55), (125, 100), (80, 145)])];
+pub const DOWN: &[Stroke] = &[Stroke::Line(&[(55, 80), (100, 125), (145, 80)])];
+pub const UP: &[Stroke] = &[Stroke::Line(&[(55, 120), (100, 75), (145, 120)])];
 pub const BACK: &[Stroke] = &[Stroke::Line(&[(120, 55), (75, 100), (120, 145)])];
 pub const CHECK: &[Stroke] = &[Stroke::Line(&[(48, 104), (84, 140), (152, 64)])];
 pub const MORE: &[Stroke] = &[Stroke::Dot((45, 100), 16), Stroke::Dot((100, 100), 16), Stroke::Dot((155, 100), 16)];
@@ -87,6 +89,13 @@ pub const SOUND: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (10
 pub const SOUND_LOUD: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Curve([(126, 78), (140, 91), (140, 109), (126, 122)]),
     Stroke::Curve([(146, 56), (174, 80), (174, 120), (146, 144)])];
 pub const SOUND_OFF: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Line(&[(130, 82), (166, 118)]), Stroke::Line(&[(166, 82), (130, 118)])];
+/// Spiel, Gespräch und Musik
+pub const GAMEPAD: &[Stroke] = &[Stroke::Line(&[(62, 60), (138, 60)]), Stroke::Curve([(138, 60), (172, 60), (180, 100), (180, 128)]), Stroke::Curve([(180, 128), (180, 156), (152, 152), (136, 124)]),
+    Stroke::Line(&[(136, 124), (64, 124)]), Stroke::Curve([(64, 124), (48, 152), (20, 156), (20, 128)]), Stroke::Curve([(20, 128), (20, 100), (28, 60), (62, 60)]),
+    Stroke::Line(&[(68, 78), (68, 106)]), Stroke::Line(&[(54, 92), (82, 92)]), Stroke::Dot((124, 100), 8), Stroke::Dot((142, 84), 8)];
+pub const HEADSET: &[Stroke] = &[Stroke::Line(&[(34, 118), (34, 100)]), Stroke::Arc((100, 100), 66, 270, 180), Stroke::Line(&[(166, 100), (166, 118)]),
+    Stroke::Line(&[(34, 112), (60, 112), (60, 156), (34, 156), (34, 112)]), Stroke::Line(&[(166, 112), (140, 112), (140, 156), (166, 156), (166, 112)])];
+pub const NOTE: &[Stroke] = &[Stroke::Line(&[(78, 146), (78, 52), (156, 36), (156, 130)]), Stroke::Line(&[(78, 82), (156, 66)]), Stroke::Arc((58, 146), 20, 0, 360), Stroke::Arc((136, 130), 20, 0, 360)];
 /// Baustein mit Beinchen
 pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (58, 142), (58, 58)]), Stroke::Line(&[(82, 30), (82, 58)]), Stroke::Line(&[(118, 30), (118, 58)]),
     Stroke::Line(&[(82, 142), (82, 170)]), Stroke::Line(&[(118, 142), (118, 170)]), Stroke::Line(&[(30, 82), (58, 82)]), Stroke::Line(&[(30, 118), (58, 118)]),

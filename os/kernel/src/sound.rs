@@ -110,10 +110,10 @@ pub struct Channels {
     /// Lautstärke und stumm, in der Reihenfolge von `Channel::ALL`
     pub set: [(u32, bool); 4],
     /// Programme, die jemand verschoben hat
-    moved: Vec<(String, Channel)>,
+    pub moved: Vec<(String, Channel)>,
 }
 impl Channels {
-    const NEW: Channels = Channels { on: false, set: [(SOUND_FULL, false); 4], moved: Vec::new() };
+    pub const NEW: Channels = Channels { on: false, set: [(SOUND_FULL, false); 4], moved: Vec::new() };
     pub fn of(&self, path: &str) -> Channel {
         self.moved.iter().find(|one| one.0.eq_ignore_ascii_case(path)).map_or_else(|| Channel::guess(path), |one| one.1)
     }
