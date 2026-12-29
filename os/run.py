@@ -736,9 +736,9 @@ def burst(port):
 
 
 # Knöpfe und Haken der Netzwerkfragen und Stellen in den Einstellungen bei 1280 x 800
-YES, NO = (821, 608), (703, 608)
-IN_DOMAIN, IN_PUBLIC = (420, 460), (420, 516)
-KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (420, 355), (420, 411), (826, 521)
+YES, NO = (755, 607), (524, 607)
+IN_DOMAIN, IN_PUBLIC = (640, 457), (640, 513)
+KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (640, 395), (640, 451), (755, 562)
 SETTINGS_NETWORK, SETTINGS_PROGRAM, SETTINGS_ALLOW = (281, 382), (700, 449), (875, 342)
 SETTINGS_LINE, SETTINGS_KIND = (1016, 151), (1016, 211)
 # Die Seite „Tastatur“, ihre erste Zeile und „Hinzufügen“, auf „Layout“ Englisch und „Übernehmen“

@@ -953,7 +953,7 @@ pub fn test(only: Option<usize>) {
         };
         windows_a(d);
         assert!(d.chosen_control() == Some(Part::Open(View::Network)) && !d.start.open);
-        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Quiet), (0x26, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
+        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Quiet), (0x26, Part::Open(View::Network)), (0x25, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
             (0x09, Part::Net), (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
             press(d, code);
             assert!(d.chosen_control() == Some(wanted), "{code:#x}: {:?} statt {wanted:?}", d.chosen_control());
