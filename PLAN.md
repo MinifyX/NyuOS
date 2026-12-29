@@ -216,6 +216,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - Dafür braucht es ein kleines offenes Modell mit passender Lizenz, das ist noch auszusuchen. Bis dahin lässt sich die Maske von Hand malen
 - **Kontrollzentrum bearbeiten:** Über einen Stift lassen sich Kacheln verschieben, herausnehmen und dazuholen, zum Beispiel „Hilfen“ weg und Flugmodus dazu. „Wie ab Werk“ stellt alles zurück. Dazu kommt eine Kachel für Timer: starten, verlängern, anhalten, beenden
 - **Klänge ganz anpassen, so wie bei Windows:** Jeder Anlass lässt sich einzeln anhören, ausschalten, leiser stellen und gegen einen anderen Klang oder eine eigene Datei tauschen. Dazu ein Schalter für alles, Schemas zum Speichern und der Startton
+  - **Eigene Klänge:** Eine Datei hineinwerfen genügt, auch ein Video oder eine Aufnahme. NyuOS sucht den Klang darin selbst, schneidet ihn zu, nimmt das Rauschen weg und gleicht die Lautstärke an. Ein kleiner Editor zeigt die Welle mit zwei Griffen, dazu Rauschen, Lautstärke und Ausklingen und „Vorher“ zum Vergleichen. Die Datei selbst bleibt unverändert
 - **Programm „Uhr“** (Wunsch vom 29.12.2026, Vorbild sind iPhone und Android, nicht die Uhr von Windows 11):
   - **Grundlage:** mehrere Timer mit Namen und Vorlagen, Wecker mit Wochentagen und eigenem Klang, der langsam lauter wird, Stoppuhr mit Runden zum Speichern, Weltzeit mit einem Regler zum Vergleichen. Alles läuft weiter, wenn das Fenster zu ist
   - **Läuft überall mit:** Die Restzeit steht in der Leiste, in der Pille, im Kontrollzentrum und auf dem Sperrbildschirm und lässt sich dort anhalten und verlängern
@@ -224,7 +225,19 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Danach:** Ist ein Timer um, kann er ein Programm starten oder den PC ausschalten. Mehrere Timer lassen sich hintereinander hängen. Wecker holen den PC aus dem Ruhezustand, sobald es ihn gibt
   - **Countdown** bis zu einem Datum
   - **Widgets:** Timer, Fokus, Wecker, Weltzeit und Countdown auf dem Desktop und dem Sperrbildschirm. Jedes gibt es auch als kleines Fenster, das vorn bleibt
-  - **Zeiterfassung:** Projekte von Hand starten oder an Programme hängen, Übersicht je Tag, Woche und Monat, als Tabelle speichern. Ab Werk aus, die Daten bleiben auf dem PC
+  - **Aussehen:** Keine Karten. Der NyuOS-Ring ist die Uhr und läuft bunt ab, jede Seite hat ihre eigene Stimmung: Wecker mit Sonnenaufgang, Weltzeit als Himmel des jeweiligen Orts, Fokus dunkel und ruhig
+  - **Sperrbildschirm:** Ein laufender Timer füllt den großen NyuOS-Ring und steht darin. Zeigt das Sperrbild keinen Ring, kommt eine kleine Karte
+  - **Zeiterfassung:** Ab Werk aus, die Daten bleiben auf dem PC. Projekte von Hand starten oder an Programme hängen, Übersicht je Tag, Woche und Monat
+    - NyuOS zählt je Programm, wie lange es vorn war und wie lange nur offen. Pausen ohne Eingabe zählen nicht, Filme schon
+    - „Alle außer …“ oder „Nur diese …“, jede Auswahl mit eigener Liste. Private Browserfenster zählen nie mit
+    - Speichern als Tabelle (XLSX, CSV), PDF oder JSON. Andere Programme können sich über eine offene Schnittstelle einklinken, Zeiten lesen, starten und anhalten. NyuOS fragt dabei einmal je Programm, was es sehen darf
+- **Suche wie bei macOS (Mini, 29.12.2026):** Starttaste+Leertaste öffnet ein Suchfeld mitten auf dem Bildschirm, über jedem Programm. Es ist dieselbe Suche wie in der Leiste und im Startmenü: Programme, Dateien, Einstellungen, Rechnen, Timer. Das Tastaturlayout wechselt dann mit Starttaste+Umschalt+Leertaste, wer es anders will, stellt es unter „Tastenkürzel“ um
+- **Wohlbefinden (Mini, 29.12.2026):** Ab Werk aus, alles bleibt auf dem PC, jeder Hinweis einzeln an und aus.
+  - **Drei Stufen:** Aus, Erinnern und Streng. Erinnern zeigt eine freundliche Karte mit „Zurück zu …“. Streng holt nach zehn Sekunden das eigentliche Programm nach vorn oder schließt das andere. Nichts Ungespeichertes geht dabei verloren, und mit „Ich brauche es kurz“ geht es immer weiter
+  - **Erkannt** werden Seiten und Programme von der eigenen Liste mit Zeit am Tag und endloses Scrollen: lange scrollen, ohne zu tippen oder etwas zu öffnen. Seiten im Browser erkennt NyuOS am Titel des Fensters. Auf Wunsch nur in Fokuszeiten
+  - **Pausen:** Augen ausruhen, aufstehen, trinken, eine Minute Atemübung, auch im Kontrollzentrum und als Widget
+  - **Feierabend:** blendet Programme für die Arbeit aus und sammelt Mitteilungen. Zur Schlafenszeit werden die Farben wärmer
+  - **Wochenrückblick:** zeigt ohne Wertung, wofür die Zeit da war
 - **Schneller werden:** NyuOS selbst und die Tests. Erst messen, dann die größten Bremsen beheben. Kein Test fällt dafür weg, keine Zeitgrenze wird gelockert
 - **Grafikkarten bald (Mini, 29.12.2026):** 10.1 rückt nach vorn, zuerst das Zusammensetzen der Fenster auf der GPU in der VM
 - **Entwürfe vom 29.12.2026** liegen in NyuOS-Design unter `entwuerfe/2026-12-29`. Neues Aussehen wird seitdem gebaut, ohne vorher zu warten, und danach geändert, wenn etwas nicht gefällt. „Fenster mit Tiefe“ gilt für alle eigenen Programme
