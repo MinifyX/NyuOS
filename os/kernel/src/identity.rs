@@ -96,6 +96,14 @@ pub fn settle() {
     let is_real = all.is_real(shown.router, home);
     network::show_as(shown.line, if is_real { shown.real } else { mac }, (is_real && home).then(computer::name));
 }
+/// Merkt sich die Nameserver dieses Netzes und liefert die von vorher, falls es andere waren.
+pub fn names(router: Mac, names: [u32; 2]) -> Option<[u32; 2]> {
+    let mut state = STATE.lock();
+    let all = state.all.as_mut()?;
+    let before = all.rename(router, names)?;
+    save(all);
+    Some(before)
+}
 fn save(all: &Identities) {
     // Ein schreibgeschützter Datenträger merkt sich nichts.
     let _ = fat::replace(PLACE, PLACE_NEW, all.write().as_bytes());

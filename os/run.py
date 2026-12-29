@@ -366,8 +366,21 @@ def roots(selftest, file="stammzertifikate.pem"):
     return b"".join(struct.pack("<I", len(one)) + one for one in all)
 
 
+def shipped_roots():
+    """Prüfsummen aller Stammzertifikate von NyuOS. Daran erkennt der Kernel, ob jemand eins dazugelegt hat."""
+    rest, sums = roots(False) + roots(False, "programmzertifikate.pem"), b""
+    while rest:
+        size = struct.unpack_from("<I", rest)[0]
+        sums += hashlib.sha256(rest[4:4 + size]).digest()
+        rest = rest[4 + size:]
+    file = ROOT / "daten" / "stammzertifikate.sum"
+    if not file.exists() or file.read_bytes() != sums:
+        file.write_bytes(sums)
+
+
 def build(selftest=False, measure=False):
     # Eigener Ordner, damit der normale Kernel nie Testcode enthält.
+    shipped_roots()
     out = ROOT / "target" / ("t" if selftest else "n")  # kurz wegen Windows-Pfadlänge
 
     def cargo(package, target, *extra, **env):
@@ -983,6 +996,11 @@ def switch_card(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41021, 0.5) is not None or net.seen:
         net.wrong.append(f"Ausgeschaltet, und trotzdem gesendet: {net.seen}")
     net.guest6 = None
+    # Bis hierher war alles in Ordnung, auch der eigene Nameserver. Ab jetzt drängt sich jemand dazwischen.
+    signs = lambda: re.findall("Anzeichen fürs Mithören: (.*)", (ROOT / path / "serial.log").read_text("utf-8", "replace"))
+    if signs():
+        net.wrong.append(f"Fehlalarm: {signs()}")
+    net.rival = True
     # Jetzt steht die Karte ganz oben und ist noch gewählt.
     mouse.drag((DEVICE_ON[0], DEVICE_ON[1] + lower))
     time.sleep(1.2)
@@ -997,6 +1015,16 @@ def switch_card(port, net, wait, path):
     time.sleep(1)
     screenshot(port, f"{path}/geraet-an.png")
     type_keys(port, "alt+f4")
+    for _ in range(4):
+        net.pretend()
+        time.sleep(0.7)
+    wanted = {f"83 {gegennetz.ROUTER} {gegennetz.EVIL}", f"81 {gegennetz.ROUTER} {gegennetz.MAC.hex('-')} {gegennetz.EVIL_MAC.hex('-')}"}
+    limit = time.time() + 5
+    while {*signs()} != wanted and time.time() < limit:
+        time.sleep(0.1)
+    if sorted(signs()) != sorted(wanted):
+        net.wrong.append(f"Anzeichen: {signs()} statt {wanted}")
+    screenshot(port, f"{path}/anzeichen.png")
 
 
 def open_devices(port, mouse, picture):

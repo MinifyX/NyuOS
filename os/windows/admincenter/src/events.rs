@@ -186,6 +186,12 @@ impl Event {
             (_, THREAT_DELETED) => (format!("{} gelöscht", file_name(text(1))), "Virenschutz"),
             (_, FOLDER_GUARDED) => ("Geschützter Ordner: Änderung blockiert".into(), "Virenschutz"),
             (_, RENAMED) => (format!("PC heißt jetzt {}", text(1)), "System"),
+            (_, TWO_ROUTERS) => ("Zwei Geräte geben sich als Router aus".into(), "Netzwerk"),
+            (_, OTHER_ROUTER) => ("Ein anderer Router antwortet".into(), "Netzwerk"),
+            (_, TWO_SERVERS) => ("Zwei Geräte verteilen Adressen".into(), "Netzwerk"),
+            (_, OTHER_NAMES) => ("Netzwerk nennt fremden Nameserver".into(), "Netzwerk"),
+            (_, PROXY) => ("Vermittler für Webseiten".into(), "Netzwerk"),
+            (_, NEW_ROOT) => ("Neues Stammzertifikat".into(), "Sicherheit"),
             (_, id) => (format!("Ereignis {id}"), "System"),
         };
         let service = (channel == SYSTEM && (SERVICE_RUNNING..MANAGER_CRASHED).contains(&entry.id)).then(|| String::from(text(0)));
@@ -278,6 +284,13 @@ impl Event {
             THREAT_DELETED => format!("{}. Die Datei ist endgültig weg.\n{}", text(0), text(1)),
             FOLDER_GUARDED => format!("{} wollte dort etwas ändern.\n{}", file_name(text(0)), text(1)),
             RENAMED => format!("Vorher hieß er {}.", text(0)),
+            TWO_ROUTERS => format!("Unter {} antworten zwei Geräte: {} und {}. Eines davon leitet vielleicht deine Daten um. Harmlos ist es, wenn dein Router zwei Anschlüsse in dasselbe Netz hat.", text(0), text(1), text(2)),
+            OTHER_ROUTER => format!("Unter {} antwortete erst {}, jetzt {}. Hast du gerade den Router getauscht, ist das normal.", text(0), text(1), text(2)),
+            TWO_SERVERS => format!("Deine Adresse kommt von {}. Auch {} wollte eine vergeben, aber mit einem anderen Weg ins Internet.", text(0), text(1)),
+            OTHER_NAMES => format!("Neu ist {}, vorher war es {}. Hast du ihn selbst im Router eingetragen, ist alles in Ordnung.", text(0), text(1)),
+            PROXY if text(1) == "netz" => format!("Das Netzwerk verlangt, dass Webseiten über {} laufen. NyuOS macht das nicht mit.", text(0)),
+            PROXY => format!("Ein Programm hat {} eingetragen. Browser schicken deine Daten dann dorthin.", text(0)),
+            NEW_ROOT => format!("{}. Es kommt nicht von NyuOS. Wer es ausgestellt hat, kann sich als jede Webseite ausgeben. In Firmen ist das üblich.", text(0)),
             _ => entry.texts.join("\n"),
         }
     }

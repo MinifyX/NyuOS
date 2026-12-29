@@ -4,7 +4,7 @@
 //! Zwei Wege bringen Pakete herein: die Leitung und der Rechner selbst. Welcher es war, steht an jedem Paket dabei, und nur
 //! danach richtet sich die Firewall.
 use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
-    wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, Error};
+    wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, watch::{Sign, Watch}, Error};
 use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, string::String, vec::Vec};
 
 /// IPv4: eigene Adresse, Netzmaske, Weg ins Internet und Nameserver. 0 heißt: gibt es nicht.
@@ -183,6 +183,7 @@ pub struct Stack {
     /// Bis wann der Router geantwortet haben muss, und was sonst wieder gilt
     trial: Option<(u64, Option<Manual>)>,
     line_since: u64,
+    pub watch: Watch,
     pub(crate) six: Place,
     sockets: Vec<(u32, Option<Socket>)>,
     neighbours: Vec<Neighbour>,
@@ -225,7 +226,7 @@ fn cost(length: usize) -> usize {
 impl Stack {
     /// Mit `line` holt er sich gleich eine Adresse.
     pub fn new(mac: Mac, random: fn() -> u32, line: bool) -> Self {
-        Stack { mac, random, config: None, line, host: None, called: String::new(), look: None, dhcp: line.then(|| Dhcp::new(random(), None)), manual: None, trial: None, line_since: 0,
+        Stack { mac, random, config: None, line, host: None, called: String::new(), look: None, dhcp: line.then(|| Dhcp::new(random(), None)), manual: None, trial: None, line_since: 0, watch: Watch::default(),
             six: line.then(|| Box::new(Discovery::new(mac, random))), sockets: Vec::new(), neighbours: Vec::new(), router: None,
             frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, refused: 0, passed: BTreeMap::new(), outside: Outside::default(), meter: Meter::default(), rooms: BTreeMap::new(),
             plenty: || true }
@@ -1006,6 +1007,13 @@ impl Stack {
                     let before = six.out.len();
                     let found = six.receive(now, sender, &packet);
                     let used = found.is_some() || six.out.len() > before;
+                    // Wer als Router spricht, zeigt dabei seine Karte.
+                    let gateway = six.config().gateway;
+                    if let Some((_, mac)) = found.filter(|found| gateway != 0 && found.0 == gateway) {
+                        self.watch.claim(now, gateway, mac);
+                    } else if gateway != 0 && packet.from == gateway && packet.hops == 255 && packet.content.first() == Some(&134) && wire::is_icmp6(&packet) {
+                        self.watch.claim(now, gateway, sender);
+                    }
                     if let Some((ip, mac)) = found {
                         self.found(now, ip, mac);
                     } else if !used && packet.content.first().is_some_and(|kind| !(130..=143).contains(kind)) {
@@ -1036,6 +1044,9 @@ impl Stack {
             return self.start(now);
         }
         let Some(config) = self.config else { return };
+        if config.gateway != 0 && arp.from.1 == config.gateway {
+            self.watch.claim(now, v4(config.gateway), arp.from.0);
+        }
         if arp.to.1 != config.ip {
             return;
         }
@@ -1193,6 +1204,14 @@ impl Stack {
             News::Has(config) => self.set_config(Some(config)),
             News::Lost => self.set_config(None),
         }
+        if let (Some(dhcp), Some(config)) = (&self.dhcp, &self.config) {
+            if let Some((server, other, router)) = dhcp.rival(config) {
+                self.watch.tell(Sign::TwoServers { server, other, router });
+            }
+            if !dhcp.proxy.is_empty() {
+                self.watch.tell(Sign::Proxy(dhcp.proxy.clone()));
+            }
+        }
         true
     }
     pub fn set_config(&mut self, config: Option<Config>) {
@@ -1340,6 +1359,7 @@ impl Stack {
         self.apply(self.manual);
         self.check_own(false);
         self.outside = Outside::default();
+        self.watch = Watch::default();
     }
     /// Fragt nach den bekannten Routern. Als Absender steht dabei keine IP-Adresse, wie bei der Prüfung, ob eine frei ist (RFC 5227).
     fn look(&mut self, now: u64) {
@@ -1401,6 +1421,9 @@ impl Stack {
         self.put_six();
         self.neighbour_timers(now);
         self.check_trial(now);
+        for ip in self.watch.run(now) {
+            self.ask(ip);
+        }
         for (_, socket) in &mut self.sockets {
             if let Some(Socket { role: Role::Connection(connection), .. }) = socket {
                 connection.timers(now);
@@ -1427,7 +1450,7 @@ impl Stack {
         let more = (!self.inner.is_empty()).then_some(now);
         let six = self.six.as_ref().map(|six| six.deadline());
         let look = self.look.as_ref().map(|look| look.again.min(look.until));
-        sockets.chain(look).chain(neighbours).chain(self.dhcp.as_ref().map(Dhcp::deadline)).chain(six).chain(more).chain(self.trial.map(|(until, _)| until)).min().unwrap_or(u64::MAX)
+        sockets.chain(look).chain([self.watch.deadline()]).chain(neighbours).chain(self.dhcp.as_ref().map(Dhcp::deadline)).chain(six).chain(more).chain(self.trial.map(|(until, _)| until)).min().unwrap_or(u64::MAX)
     }
     fn transmit(&mut self, now: u64) {
         let limit = self.limit();

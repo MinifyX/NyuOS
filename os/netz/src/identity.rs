@@ -41,6 +41,8 @@ pub struct Entry {
     /// Die zufällige Adresse und der Tag, an dem sie gilt
     pub day: u32,
     pub mac: Mac,
+    /// Die Nameserver, die das Netz zuletzt genannt hat, siehe `watch`
+    pub names: [u32; 2],
 }
 /// Das zuletzt besuchte Netz steht am Ende.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -76,8 +78,11 @@ impl Identities {
     pub fn write(&self) -> String {
         let mut out = format!("{HEAD}\nalle {}\n", self.all.word());
         for entry in &self.entries {
-            let [a, b, c, d] = entry.gateway.to_be_bytes();
-            out.push_str(&format!("{} {a}.{b}.{c}.{d} {} {} {}\n", write_mac(entry.router), entry.choice.word(), entry.day, write_mac(entry.mac)));
+            let [gateway, one, two] = [entry.gateway, entry.names[0], entry.names[1]].map(|ip| {
+                let [a, b, c, d] = ip.to_be_bytes();
+                format!("{a}.{b}.{c}.{d}")
+            });
+            out.push_str(&format!("{} {gateway} {} {} {} {one} {two}\n", write_mac(entry.router), entry.choice.word(), entry.day, write_mac(entry.mac)));
         }
         out
     }
@@ -95,7 +100,7 @@ impl Identities {
             let entry = || {
                 let mut parts = line.split(' ');
                 let entry = Entry { router: read_mac(parts.next()?)?, gateway: read_ip(parts.next()?)?, choice: Choice::read(parts.next()?)?, day: parts.next()?.parse().ok()?,
-                    mac: read_mac(parts.next()?).filter(|mac| mac[0] & 3 == 2)? };
+                    mac: read_mac(parts.next()?).filter(|mac| mac[0] & 3 == 2)?, names: [read_ip(parts.next()?)?, read_ip(parts.next()?)?] };
                 parts.next().is_none().then_some(entry)
             };
             if let Some(entry) = entry().filter(|_| found.entries.len() < MOST) {
@@ -118,7 +123,7 @@ impl Identities {
     /// Der PC ist in diesem Netz angekommen. Gibt es dort für heute schon eine zufällige Adresse, bleibt es bei der, sonst wird es `fresh`.
     pub fn arrive(&mut self, router: Mac, gateway: u32, day: u32, fresh: Mac) -> Mac {
         let old = self.entries.iter().position(|entry| entry.router == router).map(|at| self.entries.remove(at));
-        let mut entry = old.unwrap_or(Entry { router, gateway, choice: Choice::Auto, day, mac: fresh });
+        let mut entry = old.unwrap_or(Entry { router, gateway, choice: Choice::Auto, day, mac: fresh, names: [0; 2] });
         if entry.day != day {
             (entry.day, entry.mac) = (day, fresh);
         }
@@ -132,6 +137,11 @@ impl Identities {
         }
         self.entries.push(entry);
         entry.mac
+    }
+    /// Merkt sich die Nameserver dieses Netzes und sagt, welche es vorher waren. `None`: Es sind dieselben, oder das Netz ist unbekannt.
+    pub fn rename(&mut self, router: Mac, names: [u32; 2]) -> Option<[u32; 2]> {
+        let entry = self.entries.iter_mut().find(|entry| entry.router == router).filter(|entry| entry.names != names)?;
+        Some(core::mem::replace(&mut entry.names, names))
     }
     /// Die Netze, die er vor der ersten Anfrage erkennen soll, und wie er sich dort zeigt. Das letzte zuerst.
     pub fn known(&self, day: u32, real: Mac, is_home: impl Fn(Mac) -> bool) -> Vec<Known> {

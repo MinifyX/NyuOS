@@ -3,7 +3,7 @@
 //!
 //! Erst steht die Firewall, dann geht die Karte an. Ohne Karte können Programme trotzdem untereinander reden.
 use crate::{adapter, clock, desktop, devices, firewall, identity, intel::Intel, println, process::Process, random, scheduler::{self, Event, Mutex, INTERACTIVE},
-    memory::frames, time::{self, MILLISECOND}, virtio};
+    memory::frames, time::{self, MILLISECOND}, virtio, watch};
 use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use crate::security::Reach;
@@ -71,6 +71,8 @@ struct Net {
     doubt: bool,
     /// Seit wann eine Leitung da ist
     line_since: u64,
+    /// Von diesen Nameservern weiß der Wächter schon.
+    told_names: [u32; 2],
     /// Auf diese Adresse hört die Karte.
     heard: Option<Mac>,
     /// Zum wievielten Mal sie da ist
@@ -119,7 +121,7 @@ pub fn init() {
     stack.called = crate::computer::name();
     let has_card = card.is_some();
     stack.plenty = || frames::user_pages() > SPARE_PAGES;
-    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(), heard: None, lines: 0,
+    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(), told_names: [0; 2], heard: None, lines: 0,
         requests: requests::Requests::default() });
     let _ = with(Net::settle);
     let started = scheduler::spawn("Netzwerk", INTERACTIVE, || {
@@ -308,6 +310,11 @@ impl Net {
             self.place = found.map(|(mac, name)| (mac, name.into()));
             firewall::moved();
             adapter::changed();
+        }
+        let names = self.stack.config.map_or([0; 2], |config| config.names);
+        if self.stack.watch.has_signs() || names != self.told_names && names != [0; 2] && self.place.is_some() {
+            self.told_names = names;
+            watch::moved();
         }
         let tries = self.stack.trial(now()).is_some();
         if core::mem::replace(&mut self.tries, tries) && !tries {
@@ -737,6 +744,14 @@ pub fn show_as(line: u32, mac: Mac, host: Option<String>) {
         }
     });
 }
+/// Was dem Paketstapel aufgefallen ist, und die Nameserver, die das Netz nennt. Selbst eingetragene stehen dort nicht.
+pub fn watched() -> Option<(u32, Mac, [u32; 2], Vec<netz::watch::Sign>)> {
+    with(|net| {
+        let router = net.place.as_ref()?.0;
+        let names = net.stack.config.filter(|_| net.stack.manual().is_none()).map_or([0; 2], |config| config.names);
+        Some((net.lines, router, names, net.stack.watch.take()))
+    }).ok()?
+}
 /// Trennt den Rechner vom Netz, ohne das Kabel zu ziehen, oder verbindet ihn wieder. Eine ausgeschaltete Karte bleibt still.
 pub fn set_line(on: bool) -> Result<(), Status> {
     with(|net| {
@@ -872,6 +887,6 @@ pub fn info() -> NetworkInfo {
             own: net.stack.manual().map_or(0, |manual| if manual.here { ADDRESS_HERE } else { ADDRESS_ALL }),
             trial: net.stack.trial(now()).unwrap_or(0) as u32,
             since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip, computer, short,
-            real, choice: here.map_or(0, number), choice_all: number(everywhere), named: net.stack.is_named().into(), reserved: 0 }
+            real, choice: here.map_or(0, number), choice_all: number(everywhere), named: net.stack.is_named().into(), signs: watch::signs(net.lines) }
     }).unwrap_or(NetworkInfo { computer, short, ..NetworkInfo::default() })
 }

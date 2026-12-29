@@ -23,6 +23,7 @@ virtio/net or intel        network card
 | `manual` | Reads and writes manually entered addresses |
 | `ndp` | Finds neighbors and addresses with IPv6 |
 | `identity` | Chooses the MAC address per network |
+| `watch` | Looks for signs of eavesdropping |
 | `dns` | Looks up the address for a name |
 | `sha256` | Computes the hash of programs |
 | `ntp` | Queries the time |
@@ -67,6 +68,23 @@ Every network card has a fixed address, the MAC address. It makes a PC recogniza
 The rules are in `os/netz/src/identity.rs`, the kernel part in `os/kernel/src/identity.rs`. Everything is remembered in `C:\Windows\Netzadressen.txt`.
 
 Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "always real" there. Anyone who fakes your known router including its MAC address gets to see the real address.
+
+## Is someone listening?
+
+`os/netz/src/watch.rs` and `os/kernel/src/watch.rs` look for traces of someone getting in between:
+
+| Sign | When it counts |
+|---|---|
+| Two devices answer for the router | Always |
+| A known router has another MAC address | In private networks only in the event log, there it is usually a new router |
+| A second server hands out addresses | If it names other routers or name servers |
+| Other name servers than usual | Not for your own server in the private network |
+| New proxy | From a public network or new in the registry |
+| New root certificate | If it does not come with NyuOS |
+
+Your own name server in a private network, for example with a blocklist, is never a sign. A missing report is better than many wrong ones.
+
+Someone who only listens silently leaves no traces. So the text says "Keine Anzeichen gefunden" (No signs found) at most, never "nobody is listening". NyuOS does not check name servers over IPv6 yet.
 
 ## AFD: waiting for many connections
 

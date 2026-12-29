@@ -129,8 +129,21 @@ pub struct NetworkInfo {
     pub choice_all: u32,
     /// 1, wenn der PC in diesem Netz seinen Namen nennt
     pub named: u32,
-    pub reserved: u32,
+    /// Was darauf hindeutet, dass jemand mithört: `SIGN_ROUTERS` und so weiter. 0 heißt nur, dass nichts zu sehen ist.
+    pub signs: u32,
 }
+/// Zwei Geräte geben sich als Router aus.
+pub const SIGN_ROUTERS: u32 = 1;
+/// Mitten in der Verbindung antwortet ein anderer Router.
+pub const SIGN_ROUTER: u32 = 2;
+/// Ein zweites Gerät verteilt Adressen.
+pub const SIGN_SERVERS: u32 = 4;
+/// Das Netz nennt plötzlich einen fremden Nameserver.
+pub const SIGN_NAMES: u32 = 8;
+/// Jemand schiebt einen Vermittler unter.
+pub const SIGN_PROXY: u32 = 16;
+/// Diesem PC wurde ein Stammzertifikat hinzugefügt, das nicht von NyuOS kommt.
+pub const SIGN_ROOT: u32 = 32;
 /// In privaten Netzen und Domänen die echte Adresse, sonst eine zufällige
 pub const MAC_AUTO: u32 = 0;
 pub const MAC_REAL: u32 = 1;

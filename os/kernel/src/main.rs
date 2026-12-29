@@ -69,6 +69,7 @@ mod timer;
 mod trace;
 mod usb;
 mod virtio;
+mod watch;
 
 extern crate alloc;
 
@@ -193,6 +194,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     layouts::init();
     desktop::shortcuts::init();
     network::init();
+    watch::init();
     sound::init();
     pipe::init();
     timer::init();

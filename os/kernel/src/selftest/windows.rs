@@ -289,6 +289,7 @@ fn letters() {
 fn rights() {
     use crate::desktop::rights::test_key;
     crate::signature::test();
+    crate::watch::test();
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
     let ask = |mode: &str, keys: &[(u8, Option<char>)]| {
         let process = Process::start("pruefung", &file, &format!("rechte {mode}"), Token::user()).ok().unwrap();

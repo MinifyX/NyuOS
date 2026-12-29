@@ -103,6 +103,8 @@ fn place6(ip: IpAddr) -> [u8; 28] {
 const HERE: [u8; 4] = [127, 0, 0, 1];
 const OWN: [u8; 4] = [192, 0, 2, 50];
 const ROUTER: [u8; 4] = [192, 0, 2, 1];
+/// Der eigene Nameserver neben dem Router, siehe `gegennetz.py`
+const OWN_NAMES: [u8; 4] = [10, 0, 0, 53];
 const NEAR: [u8; 4] = [192, 0, 2, 9];
 const FAR: [u8; 4] = [192, 0, 2, 200];
 
@@ -138,7 +140,7 @@ pub unsafe fn run(card: bool) {
         let is_card = seen == 2;
         assert!(listed(at.add(24), &bytes) == if is_card { vec![OWN.into(), link, own6] } else { vec![HERE.into(), local6] });
         assert!(*pointer(at.add(24)).add(56) == if is_card { 25 } else { 8 });
-        assert!(listed(at.add(48), &bytes) == if is_card { vec![ROUTER.into(), names6] } else { vec![] });
+        assert!(listed(at.add(48), &bytes) == if is_card { vec![ROUTER.into(), OWN_NAMES.into(), names6] } else { vec![] });
         assert!(listed(at.add(208), &bytes) == if is_card { vec![ROUTER.into(), gateway6] } else { vec![] });
         let prefixes = listed(at.add(176), &bytes);
         let more = if is_card { vec![net(link), link, net(own6), own6] } else { vec![local6] };

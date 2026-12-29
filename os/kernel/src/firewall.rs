@@ -7,7 +7,7 @@
 //! Welche Art das Netz hat, fragt er beim ersten Verbinden. Bis zur Antwort gilt es als öffentlich. Wechselt es, gelten für alle
 //! laufenden Programme sofort die Regeln des neuen.
 use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self, File}, history, identity, network, println, process::{Process, Program}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
-    signature, time::{self, SECOND}};
+    signature, time::{self, SECOND}, watch};
 use alloc::{string::String, sync::{Arc, Weak}, vec::Vec};
 use core::sync::atomic::{AtomicU32, AtomicU8, Ordering::Relaxed};
 use netz::{firewall::{decide, describe, nets_of, read_places, read_rules, set_place, set_rule, used, write_places, write_rules, About, Permission, Place, Rule, DOMAIN, EVERYWHERE, PRIVATE, PUBLIC}, sha256::Sha256, wire::Mac};
@@ -160,6 +160,7 @@ pub fn init() {
         ANSWERED.wait(FOREVER);
         arrive();
         identity::settle();
+        watch::look();
         settle();
     });
     // Und ohne diesen käme keine Frage auf den Bildschirm.

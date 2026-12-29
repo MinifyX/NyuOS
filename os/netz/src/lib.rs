@@ -25,6 +25,7 @@ mod stack;
 mod tcp;
 #[cfg(test)]
 mod tests;
+pub mod watch;
 pub mod wire;
 
 pub use ndp::Config6;
