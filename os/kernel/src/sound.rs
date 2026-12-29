@@ -71,12 +71,102 @@ impl Voice {
         if self.mute { 0 } else { self.loud }
     }
 }
+/// Wer will, fasst Programme zu Kanälen zusammen. Jeder hat seinen eigenen Regler, der mit dem des Programms zusammen gilt.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Channel {
+    Game,
+    Talk,
+    Music,
+    System,
+}
+impl Channel {
+    pub const ALL: [Channel; 4] = [Channel::Game, Channel::Talk, Channel::Music, Channel::System];
+    /// Wohin ein Programm gehört, solange es niemand verschoben hat. Was hier niemand kennt, etwa ein Browser, kommt zu „System“.
+    pub fn guess(path: &str) -> Channel {
+        const TALK: &[&str] = &["discord", "discordptb", "discordcanary", "vesktop", "teams", "ms-teams", "zoom", "skype", "ts3client_win64", "ts3client_win32", "teamspeak", "mumble", "signal", "telegram",
+            "whatsapp", "element", "slack", "webex", "linphone", "microsip"];
+        const MUSIC: &[&str] = &["spotify", "tidal", "deezer", "vlc", "foobar2000", "winamp", "musicbee", "aimp", "itunes", "applemusic", "mpc-hc", "mpc-hc64", "mpv", "wmplayer"];
+        const GAME: &[&str] = &["minecraft", "minecraftlauncher", "javaw", "robloxplayerbeta"];
+        const GAME_FOLDERS: &[&str] = &[r"\steamapps\common\", r"\epic games\", r"\gog galaxy\games\", r"\riot games\", r"\xboxgames\"];
+        let path = path.to_lowercase();
+        let file = path.rsplit('\\').next().unwrap_or(&path);
+        let name = file.strip_suffix(".exe").unwrap_or(file);
+        if TALK.contains(&name) {
+            Channel::Talk
+        } else if MUSIC.contains(&name) {
+            Channel::Music
+        } else if GAME.contains(&name) || GAME_FOLDERS.iter().any(|folder| path.contains(folder)) {
+            Channel::Game
+        } else {
+            Channel::System
+        }
+    }
+}
+/// Die Kanäle eines Kontos
+#[derive(Clone, PartialEq, Debug)]
+pub struct Channels {
+    /// Aus gibt es nur die Regler der Programme.
+    pub on: bool,
+    /// Lautstärke und stumm, in der Reihenfolge von `Channel::ALL`
+    pub set: [(u32, bool); 4],
+    /// Programme, die jemand verschoben hat
+    moved: Vec<(String, Channel)>,
+}
+impl Channels {
+    const NEW: Channels = Channels { on: false, set: [(SOUND_FULL, false); 4], moved: Vec::new() };
+    pub fn of(&self, path: &str) -> Channel {
+        self.moved.iter().find(|one| one.0.eq_ignore_ascii_case(path)).map_or_else(|| Channel::guess(path), |one| one.1)
+    }
+    pub fn move_to(&mut self, path: &str, channel: Channel) {
+        self.moved.retain(|one| !one.0.eq_ignore_ascii_case(path));
+        if channel != Channel::guess(path) {
+            if self.moved.len() >= MOST_VOICES {
+                self.moved.remove(0);
+            }
+            self.moved.push((path.into(), channel));
+        }
+    }
+    fn share(&self, path: &str) -> u32 {
+        let (loud, mute) = self.set[self.of(path) as usize];
+        if !self.on { SOUND_FULL } else if mute { 0 } else { loud }
+    }
+    /// Je Zeile `Kanäle|an`, `Kanal|Nummer|Lautstärke|stumm` oder `Programm|Nummer|Pfad`
+    fn lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        if *self != Channels::NEW {
+            lines.push(format!("Kanäle|{}", u32::from(self.on)));
+            lines.extend(self.set.iter().enumerate().map(|(at, (loud, mute))| format!("Kanal|{at}|{loud}|{}", u32::from(*mute))));
+            lines.extend(self.moved.iter().map(|(path, channel)| format!("Programm|{}|{path}", *channel as u32)));
+        }
+        lines
+    }
+    /// `None`, wenn es in der Zeile nicht um Kanäle geht
+    fn read_line(&mut self, line: &str) -> Option<()> {
+        let (kind, rest) = line.split_once('|')?;
+        if kind == "Kanäle" {
+            self.on = rest == "1";
+            return Some(());
+        }
+        let (at, rest) = rest.split_once('|')?;
+        let channel = *Channel::ALL.get(at.parse::<usize>().ok()?)?;
+        match kind {
+            "Kanal" => {
+                let (loud, mute) = rest.split_once('|')?;
+                self.set[channel as usize] = (loud.parse().ok().filter(|&loud| loud <= SOUND_FULL)?, mute == "1");
+            }
+            "Programm" if !rest.is_empty() => self.move_to(rest, channel),
+            _ => return None,
+        }
+        Some(())
+    }
+}
 /// Alles, was der Mixer zeigt
 #[derive(Clone, PartialEq, Debug)]
 pub struct Board {
     pub loud: u32,
     pub mute: bool,
     pub voices: Vec<Voice>,
+    pub channels: Channels,
 }
 /// So viele Programme merkt er sich je Konto höchstens.
 const MOST_VOICES: usize = 200;
@@ -99,8 +189,9 @@ struct Mixer {
     unsaved: bool,
     /// Programme, die jemand anders eingestellt hat als ganz laut
     voices: Vec<(u32, Voice)>,
+    channels: Vec<(u32, Channels)>,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new() });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new() });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -240,7 +331,7 @@ pub fn open(process: u32, program: &Program, room: u32) -> Result<Object, Status
     }
     let path = String::from_utf16_lossy(&program.path);
     let path = path.strip_prefix(r"\??\").map(String::from).unwrap_or(path);
-    let share = mixer.voice(program.seat, &path).share();
+    let share = mixer.share(program.seat, &path);
     let stream = Arc::new(Stream { room: room as usize, process, path, seat: program.seat, share: AtomicU32::new(share), used: AtomicBool::new(false), inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
         heard: 0, peak: [0; 2], steady: false, event: None }) });
     mixer.streams.push(Arc::downgrade(&stream));
@@ -327,10 +418,17 @@ impl Mixer {
         let known = self.voices.iter().find(|(own, voice)| *own == seat && voice.path.eq_ignore_ascii_case(path));
         known.map_or_else(|| Voice { path: path.into(), loud: SOUND_FULL, mute: false }, |known| known.1.clone())
     }
+    fn channels(&self, seat: u32) -> Channels {
+        self.channels.iter().find(|one| one.0 == seat).map_or(Channels::NEW, |one| one.1.clone())
+    }
+    /// Der Regler des Programms und der seines Kanals zusammen
+    fn share(&self, seat: u32, path: &str) -> u32 {
+        quieter(self.voice(seat, path).share() as i32, self.channels(seat).share(path)) as u32
+    }
     /// Gibt jedem Strom dieses Kontos seine Lautstärke.
     fn share_out(&self, seat: u32) {
         for stream in self.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.seat == seat) {
-            stream.share.store(self.voice(seat, &stream.path).share(), Relaxed);
+            stream.share.store(self.share(seat, &stream.path), Relaxed);
         }
     }
 }
@@ -344,7 +442,7 @@ pub fn board(seat: u32) -> Option<Board> {
             voices.push(mixer.voice(seat, &stream.path));
         }
     }
-    Some(Board { loud: mixer.loud, mute: mixer.mute, voices })
+    Some(Board { loud: mixer.loud, mute: mixer.mute, voices, channels: mixer.channels(seat) })
 }
 /// Stellt den Regler eines Programms.
 pub fn set_voice(seat: u32, new: Voice) {
@@ -357,6 +455,16 @@ pub fn set_voice(seat: u32, new: Voice) {
             oldest.map(|at| mixer.voices.remove(at));
         }
         mixer.voices.push((seat, new));
+    }
+    mixer.unsaved = true;
+    mixer.share_out(seat);
+}
+
+pub fn set_channels(seat: u32, new: Channels) {
+    let mut mixer = MIXER.lock();
+    mixer.channels.retain(|one| one.0 != seat);
+    if new != Channels::NEW {
+        mixer.channels.push((seat, new));
     }
     mixer.unsaved = true;
     mixer.share_out(seat);
@@ -377,10 +485,14 @@ pub fn is_loaded(user: u32) -> bool {
 /// Ab jetzt gilt, was dieser Benutzer gespeichert hat.
 pub fn load(user: u32, lines: &[String]) {
     let mut mixer = MIXER.lock();
-    let mut voices: Vec<Voice> = lines.iter().take(MOST_VOICES + 1).filter_map(|line| read_line(line)).collect();
+    let mut channels = Channels::NEW;
+    let rest = lines.iter().take(2 * MOST_VOICES + 6).filter(|line| channels.read_line(line).is_none());
+    let mut voices: Vec<Voice> = rest.filter_map(|line| read_line(line)).take(MOST_VOICES + 1).collect();
     let whole = voices.iter().position(|voice| voice.path.is_empty()).map(|at| voices.remove(at));
     (mixer.loud, mixer.mute) = whole.map_or((FIRST, false), |whole| (whole.loud, whole.mute));
     voices.retain(|voice| !voice.path.is_empty());
+    mixer.channels.retain(|one| one.0 != user);
+    mixer.channels.push((user, channels));
     mixer.voices.retain(|one| one.0 != user);
     mixer.voices.extend(voices.into_iter().map(|voice| (user, voice)));
     (mixer.owner, mixer.unsaved) = (Some(user), false);
@@ -395,7 +507,7 @@ pub fn unsaved(user: u32) -> Option<Vec<String>> {
         return None;
     }
     let whole = Voice { path: String::new(), loud: mixer.loud, mute: mixer.mute };
-    Some([&whole].into_iter().chain(mixer.voices.iter().filter(|one| one.0 == user).map(|one| &one.1)).map(line).collect())
+    Some([&whole].into_iter().chain(mixer.voices.iter().filter(|one| one.0 == user).map(|one| &one.1)).map(line).chain(mixer.channels(user).lines()).collect())
 }
 /// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
 pub fn save_again(user: u32) {
@@ -432,7 +544,32 @@ pub fn test() {
         set_voice(USERS[0], Voice { path: format!("{at}"), loud: 1, mute: false });
     }
     assert!(unsaved(USERS[0]).is_some_and(|lines| lines.len() == MOST_VOICES + 1 && lines[1] == "1|0|5"));
+    // Kanäle: vorsortiert, verschoben, mit eigenem Regler, und alles übersteht das Speichern.
+    let names = [(r"C:\Spiele\Steam\steamapps\common\Portal\portal.exe", Channel::Game), (r"C:\a\Discord.exe", Channel::Talk), ("Spotify.exe", Channel::Music), (r"C:\firefox.exe", Channel::System)];
+    assert!(names.iter().all(|&(path, channel)| Channel::guess(path) == channel));
+    let mut channels = Channels { on: true, ..Channels::NEW };
+    channels.move_to(r"C:\firefox.exe", Channel::Music);
+    channels.set[Channel::Music as usize].0 = SOUND_FULL / 2;
+    channels.set[Channel::Talk as usize].1 = true;
+    load(USERS[0], &["65536|0|".into(), r"32768|0|C:\firefox.exe".into()]);
+    set_channels(USERS[0], channels.clone());
+    let shares = || names.map(|(path, _)| MIXER.lock().share(USERS[0], path));
+    assert!(shares() == [SOUND_FULL, 0, SOUND_FULL / 2, SOUND_FULL / 4], "{:?}", shares());
+    let lines = unsaved(USERS[0]).unwrap();
+    load(USERS[0], &[]);
+    assert!(shares() == [SOUND_FULL; 4]);
+    load(USERS[0], &lines);
+    assert!(shares() == [SOUND_FULL, 0, SOUND_FULL / 2, SOUND_FULL / 4] && MIXER.lock().channels(USERS[0]) == channels, "{lines:?}");
+    // Ausgeschaltet zählen nur noch die Programme, zurückgeschoben muss es sich niemand merken.
+    channels.on = false;
+    channels.move_to(r"c:\FIREFOX.exe", Channel::System);
+    assert!(channels.moved.is_empty());
+    set_channels(USERS[0], channels);
+    assert!(shares() == [SOUND_FULL, SOUND_FULL, SOUND_FULL, SOUND_FULL / 2]);
+    let mut broken = Channels::NEW;
+    assert!(["Kanal|4|1|0", "Kanal|0|65537|0", "Kanal|x|1|0", "Programm|1|", "Kanal", "", "5|0|C:\\a"].iter().all(|line| broken.read_line(line).is_none()) && broken == Channels::NEW);
     let mut mixer = MIXER.lock();
+    mixer.channels.retain(|one| !USERS.contains(&one.0));
     mixer.voices.retain(|one| !USERS.contains(&one.0));
     (mixer.owner, mixer.loud, mixer.mute, mixer.unsaved) = (owner, loud, mute, was);
 }
