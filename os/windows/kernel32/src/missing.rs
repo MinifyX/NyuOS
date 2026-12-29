@@ -80,6 +80,29 @@ pub unsafe extern "system" fn GetThreadPriorityBoost(_thread: u64, is_off: *mut 
 pub extern "system" fn SetThreadPriorityBoost(_thread: u64, off: i32) -> i32 {
     if off != 0 { 1 } else { fail(ERROR_NOT_SUPPORTED) }
 }
+#[bridge::export]
+pub unsafe extern "system" fn GetProcessPriorityBoost(_process: u64, is_off: *mut i32) -> i32 {
+    GetThreadPriorityBoost(0, is_off)
+}
+#[bridge::export]
+pub extern "system" fn SetProcessPriorityBoost(_process: u64, off: i32) -> i32 {
+    SetThreadPriorityBoost(0, off)
+}
+/// Berichte über Abstürze gehen nirgendwohin. Programme fragen aber ab, was sie dafür eingestellt haben.
+static REPORTS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+#[bridge::export]
+pub extern "system" fn WerSetFlags(flags: u32) -> u32 {
+    REPORTS.store(flags, core::sync::atomic::Ordering::Relaxed);
+    0
+}
+#[bridge::export]
+pub unsafe extern "system" fn WerGetFlags(_process: u64, flags: *mut u32) -> u32 {
+    if flags.is_null() {
+        return 0x8007_0057; // E_INVALIDARG
+    }
+    flags.write(REPORTS.load(core::sync::atomic::Ordering::Relaxed));
+    0
+}
 
 // ---- Was es nicht gibt, was aber viele zum Starten verlangen ----
 missing! {

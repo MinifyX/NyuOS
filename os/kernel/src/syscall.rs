@@ -3151,6 +3151,9 @@ impl Call<'_> {
             session: if is_console && !apart { self.process().session } else { process::new_session() },
             tab: if service.is_some() { None } else { self.process().tab.clone() },
             chosen: !apart && desktop::start::is_opener(&self.process().program.path),
+        }).inspect_err(|status| {
+            // Das Programm, das es starten wollte, zeigt oft nur, dass es nicht ging.
+            crate::println!("{} startet nicht: {} (0x{:08x})", String::from_utf16_lossy(image), status.text(), status.0);
         })?;
         self.process().unseen.store(false, Relaxed);
         let process = &thread.process;

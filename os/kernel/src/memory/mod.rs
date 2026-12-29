@@ -14,6 +14,7 @@ pub mod heap;
 pub mod image;
 pub mod paging;
 pub mod section;
+pub mod shared;
 pub mod space;
 pub mod stacks;
 pub mod tlb;

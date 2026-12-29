@@ -120,6 +120,17 @@ impl Write for Errors {
     }
 }
 
+/// Warum sich etwas nicht laden lässt. Ohne Konsole kommt es ins Protokoll des Systems, sonst läse es niemand.
+fn complain(text: &str) {
+    unsafe {
+        let handle = base::parameters::<Word>(PARAMETERS_STDERR).read().into();
+        let line = alloc::format!("{text}\n");
+        if NtWriteFile(handle, 0, 0, 0, &mut [0; 2], line.as_ptr(), line.len() as u32, 0, 0) != Status::SUCCESS {
+            NyuLastWords(text.as_ptr(), text.len() as u64, 0);
+        }
+    }
+}
+
 /// Beendet das Programm sofort, ohne dass noch etwas anderes läuft.
 fn die(status: Status, reason: fmt::Arguments) -> ! {
     let _ = writeln!(Errors, "{reason}");

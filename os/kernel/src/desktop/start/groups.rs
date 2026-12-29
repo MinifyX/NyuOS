@@ -22,7 +22,7 @@ impl Group {
 }
 
 /// Dateien ohne Endung, was sie sind und was unter dem Namen steht. Ein `*` am Ende steht für alles Weitere.
-const KNOWN: [(&str, Group, &str); 88] = [
+const KNOWN: [(&str, Group, &str); 89] = [
     ("dateien", Group::System, "Dateien und Ordner"),
     ("einstellungen", Group::System, "NyuOS einrichten"),
     ("systemmonitor", Group::System, "Programme und Auslastung"),
@@ -46,6 +46,7 @@ const KNOWN: [(&str, Group, &str); 88] = [
     ("keepass*", Group::System, "Kennwörter"),
     ("chrome", Group::Internet, "Webbrowser"),
     ("firefox", Group::Internet, "Webbrowser"),
+    ("private_browsing", Group::Internet, "Firefox ohne Spuren"),
     ("msedge", Group::Internet, "Webbrowser"),
     ("brave", Group::Internet, "Webbrowser"),
     ("opera", Group::Internet, "Webbrowser"),
@@ -121,6 +122,10 @@ const HINTS: [(Group, &[&str]); 5] = [
     (Group::System, &["archiver", "archive", "zip", "backup", "disk", "system", "utility", "installer", "uninstaller"]),
 ];
 
+/// Kennen wir es, ist es selbst ein Programm und kein Helfer eines anderen.
+pub fn is_known(file: &str) -> bool {
+    !guess(file, "").1.is_empty()
+}
 /// Kategorie eines Programms und was es ist, wenn wir es kennen. `about` ist, was es über sich selbst sagt.
 pub fn guess(file: &str, about: &str) -> (Group, &'static str) {
     let file = file.to_lowercase();

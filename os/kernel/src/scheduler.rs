@@ -7,7 +7,7 @@
 //!
 //! Alle Kerne holen sich ihre Arbeit aus denselben Warteschlangen, unter einer gemeinsamen Sperre. Wer sie ändert, sieht
 //! auch nach, ob ein anderer Kern etwas Unwichtigeres macht, und stößt ihn an. So laufen immer die wichtigsten Threads.
-use crate::{apic, cpu, interrupts::{self, this_core, MAX_CORES}, memory::{paging, tlb, space::Roots, stacks::{self, Stack}}, process, rules,
+use crate::{apic, cpu, interrupts::{self, this_core, MAX_CORES}, memory::{paging, shared, tlb, space::Roots, stacks::{self, Stack}}, process, rules,
     sync::{Guard, SpinLock}, time::{self, MILLISECOND}};
 use alloc::{borrow::Cow, boxed::Box, string::String, sync::Arc, vec::Vec};
 use core::{arch::{asm, global_asm}, cell::UnsafeCell, ops::{Deref, DerefMut}, sync::atomic::Ordering::Relaxed};
@@ -484,6 +484,11 @@ impl Scheduler {
         if self.best_ready(me).is_some() {
             alarm = alarm.min(self.cores[me].slice_end);
         }
+        let running = self.cores[me].current;
+        if self.thread(running).program.as_ref().is_some_and(|program| program.thread.process.usage.clock.load(Relaxed)) {
+            shared::refresh();
+            alarm = alarm.min(now + shared::TICK);
+        }
         self.cores[me].alarm = alarm;
         time::set_alarm(alarm);
 
@@ -837,6 +842,10 @@ pub fn set_priority(program: &Arc<process::Thread>, priority: u8) {
     s.schedule();
 }
 
+/// Stellt den Zeitgeber dieses Kerns neu, wenn sich geändert hat, was der laufende Thread braucht.
+pub fn look_again() {
+    SCHEDULER.lock().schedule();
+}
 /// Gibt den Rest der Zeitscheibe ab.
 pub fn give_way() {
     let mut s = SCHEDULER.lock();

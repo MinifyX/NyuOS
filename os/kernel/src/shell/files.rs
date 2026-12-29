@@ -138,7 +138,9 @@ fn mark_helpers(entries: &mut [Entry], folders: &[String], links: &Links, servic
     for entry in entries {
         let folder = parent(&entry.path);
         let (linked, real) = kinds[folder];
-        entry.helper = !folders.iter().any(|own| own == folder) && !links.contains_key(&tail(&entry.path))
+        // Firefox legt manchmal nur seinen privaten Modus ins Startmenü. Es selbst gehört trotzdem dorthin.
+        let known = groups::is_known(&entry.file) && !entry.file.eq_ignore_ascii_case("private_browsing");
+        entry.helper = !known && !folders.iter().any(|own| own == folder) && !links.contains_key(&tail(&entry.path))
             && (linked || is_service(entry) || real && sounds_like_helper(&entry.file));
     }
 }
@@ -214,6 +216,11 @@ pub fn test() {
     for (at, entry) in all.iter().enumerate() {
         assert!(entry.helper == (at >= shown.len()), "{}", entry.path);
     }
+    // Nur der private Modus hat eine Verknüpfung.
+    let mut all = [r"C:\Programme\Mozilla Firefox\firefox.exe", r"C:\Programme\Mozilla Firefox\private_browsing.exe", r"C:\Programme\Mozilla Firefox\updater.exe"].map(entry);
+    let path = r"C:\Programme\Mozilla Firefox\private_browsing.exe";
+    mark_helpers(&mut all, &[r"C:\Programme".into()], &[(tail(path), (String::new(), path.into()))].into(), &[]);
+    assert!(all.each_ref().map(|entry| entry.helper) == [false, false, true]);
 }
 /// Mit echten Verknüpfungen im Startmenü, auch in einem Ordner darin
 #[cfg(feature = "selftest")]

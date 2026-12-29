@@ -23,16 +23,26 @@ pub struct Console {
     pub terminals: Vec<Terminal>,
     pub at: usize,
     pub scroll: i32,
+    /// Meldungen des Systems und von Programmen ohne Tab. Zu sehen sind sie erst, wenn jemand danach fragt.
+    pub log: String,
 }
+/// So viel davon bleibt.
+const MOST_LOG: usize = 64 * 1024;
 impl Console {
     pub fn front(&mut self) -> Option<&mut Terminal> {
         self.terminals.get_mut(self.at)
     }
-    /// Dieser Tab, `None` ist der älteste. Ist er schon zu, gibt es ihn nicht mehr.
+    /// Dieser Tab. Ist er schon zu, gibt es ihn nicht mehr, und wer in keinem läuft, hat auch keinen.
     pub fn of(&mut self, tab: Option<u32>) -> Option<&mut Terminal> {
-        match tab {
-            Some(number) => self.terminals.iter_mut().find(|terminal| terminal.tab.number == number),
-            None => self.terminals.iter_mut().min_by_key(|terminal| terminal.tab.number),
+        self.terminals.iter_mut().find(|terminal| Some(terminal.tab.number) == tab)
+    }
+    /// Merkt sich, was das System meldet. Vom Ältesten fällt weg, was nicht mehr hineinpasst.
+    pub fn note(&mut self, text: &str) {
+        self.log.push_str(text);
+        if self.log.len() > MOST_LOG {
+            let from = self.log.len() - MOST_LOG / 2;
+            let start = self.log.as_bytes()[from..].iter().position(|&b| b == b'\n').map_or(self.log.len(), |at| from + at + 1);
+            self.log.drain(..start);
         }
     }
 }
@@ -106,6 +116,22 @@ impl Desktop {
             self.new_tab(admin, &line);
         } else if let Some(terminal) = self.console.front() {
             terminal.tab.type_text(&line);
+        }
+        self.show_console();
+    }
+    /// Zeigt in einem Tab, was das System gemeldet hat.
+    pub fn show_log(&mut self) {
+        let unused = self.console.terminals.len() == 1 && self.console.front().is_some_and(|terminal| terminal.tab.shell() == 0);
+        let before = self.console.terminals.len();
+        if !unused {
+            self.new_tab(false, "");
+        }
+        if unused || self.console.terminals.len() > before {
+            let log = core::mem::take(&mut self.console.log);
+            if let Some(terminal) = self.console.front() {
+                terminal.write(&log);
+            }
+            self.console.log = log;
         }
         self.show_console();
     }

@@ -445,7 +445,10 @@ fn rights(empty: &[u8]) {
         assert_eq!([(r"\ProgramData\Firma\fremd", user), (r"\ProgramData\gebracht", other)].map(|(path, who)| try_open(path, who)), [denied; 2]);
     }
     assert!(make(r"\ProgramData\Microsoft\neu", user, 0) == denied && make(&format!("{keys}\\eins"), user, 0).is_none());
-    for path in [r"\ProgramData", r"\ProgramData\Microsoft", keys] {
+    for path in [r"\ProgramData\Startmenü\neu", r"\ProgramData\Startmenü\Startup\neu", r"\ProgramData\Desktop\neu"] {
+        assert!(make(path, user, 0) == denied && make(path, admin, 0).is_none() && try_open(path, user, FILE_READ_DATA).is_none(), "{path}");
+    }
+    for path in [r"\ProgramData", r"\ProgramData\Microsoft", r"\ProgramData\Startmenü", keys] {
         assert_eq!([DELETE, WRITE_DAC, WRITE_OWNER].map(|access| try_open(path, user, access)), [denied; 3], "{path}");
     }
     assert_eq!([FILE_READ_DATA, DELETE].map(|access| try_open(&format!("{keys}\\eins"), other, access)), [denied; 2]);

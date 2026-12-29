@@ -448,6 +448,7 @@ unsafe fn trail(mut at: Context) -> nt::Trail {
 pub unsafe extern "system" fn dispatch(record: *mut Record, context: *mut Context) -> ! {
     let pointers = Pointers { record, context };
     if filter::first(&pointers) {
+        filter::continues(&pointers);
         RtlRestoreContext(context, null());
     }
     let mut at = *context;
@@ -459,6 +460,7 @@ pub unsafe extern "system" fn dispatch(record: *mut Record, context: *mut Contex
                 let mut own = Record { code: Status(0xc000_0025), flags: NONCONTINUABLE, next: record, address: 0, count: 0, information: [0; 15] };
                 RtlRaiseException(&mut own);
             }
+            filter::continues(&pointers);
             RtlRestoreContext(context, null());
         }
     }

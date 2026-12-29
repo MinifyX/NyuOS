@@ -111,7 +111,7 @@ impl Notice {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Purpose {
-    /// Ein Klick öffnet die Konsole.
+    /// Ein Klick zeigt das Protokoll.
     Tell,
     /// Mitteilung eines Programms, ein Klick meldet sich bei ihm.
     Program,
@@ -296,7 +296,7 @@ pub fn ended(name: &str, status: Status, seat: u32, seen: bool) {
         0xe06d_7363 => "unbehandelter Fehler im Programm",
         _ => status.text(),
     };
-    show_about(seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken öffnet die Konsole.", status.0), false, seen);
+    show_about(seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken zeigt das Protokoll.", status.0), false, seen);
 }
 /// Ein angeklicktes Programm ist gleich wieder zu Ende, ohne dass etwas zu sehen war. Abstürze meldet schon `ended`.
 pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
@@ -306,8 +306,8 @@ pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
     let name = name.rsplit(['\\', '/']).next().unwrap_or(name);
     let reason = match status {
         Status::SUCCESS => "Einen Grund hat es nicht genannt.".into(),
-        Status(result) if result < 0x1_0000 => format!("Es meldet Ergebnis {result}. Klicken öffnet die Konsole."),
-        Status(result) => format!("Es meldet Ergebnis 0x{result:08x}. Klicken öffnet die Konsole."),
+        Status(result) if result < 0x1_0000 => format!("Es meldet Ergebnis {result}. Klicken zeigt das Protokoll."),
+        Status(result) => format!("Es meldet Ergebnis 0x{result:08x}. Klicken zeigt das Protokoll."),
     };
     // Der Benutzer hat es gerade angeklickt und wartet darauf.
     show_about(seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true, seen);
@@ -530,7 +530,7 @@ impl Desktop {
             }
             _ if entry != 0 && self.has_entry(entry) => self.open_entry(entry),
             (Purpose::Program, _) => {}
-            _ => self.show_console(),
+            _ => self.show_log(),
         }
     }
     /// Zeichen eines Laufwerks, in jeder Größe
