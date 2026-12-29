@@ -181,7 +181,7 @@ impl Strip {
             pane(0, self.long());
         }
         let ring = self.part(start, to(6), to(6));
-        canvas.rounded(&ring, to(3), INK);
+        canvas.rounded(&ring, to(3), own(INK));
         canvas.rounded(&ring.grown(-to(2).max(1)), to(1), own(SURFACE));
         for (i, color) in (0..).zip([0x2f8fe0, TERMINAL, ACCENT]) {
             canvas.rounded(&self.part(first + to(9 * i), to(6), to(6)), to(2).max(1), if colored { tint().map_or(color, grafik::readable) } else { own(CONTROL) });

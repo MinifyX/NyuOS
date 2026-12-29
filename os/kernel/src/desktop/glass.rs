@@ -39,7 +39,12 @@ pub fn beside(area: &Rect, inner: &Rect) -> [Rect; 4] {
 
 /// Farben auf allem, was nicht durchscheint: im Dunkeln dieselben wie auf dunklem Glas
 pub fn milk() -> Inks {
-    if grafik::is_dark() { Inks::glass(false) } else { Inks::MILK }
+    if grafik::is_dark() {
+        return Inks::glass(false);
+    }
+    let (milk, over) = (Inks::MILK, |(color, alpha)| (tone(color), alpha));
+    Inks { ink: tone(milk.ink), second: tone(milk.second), faint: tone(milk.faint), on_ink: tone(milk.on_ink), dot: over(milk.dot), plate: over(milk.plate), hover: over(milk.hover),
+        line: over(milk.line), hair: over(milk.hair), field: over(milk.field), edge: over(milk.edge) }
 }
 
 impl Desktop {

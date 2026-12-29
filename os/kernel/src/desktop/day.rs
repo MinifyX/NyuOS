@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Hell, gedämpft, dunkel oder nach Uhrzeit, siehe `OPTION_SHADE`. Welche Farbe wann gilt, steht in `grafik::shade`.
 use super::*;
+use grafik::Pixels;
 use grafik::shade::{night, DARK, DIM, NIGHT};
 use nt::option::*;
 
 /// Wer so lange nichts angefasst hat, macht gerade Pause. Und so lange wartet der Wechsel höchstens darauf.
 const PAUSE: u64 = 5 * SECOND;
 const PATIENCE: u64 = 15 * 60 * SECOND;
+
+/// So lange blendet der Wechsel zwischen hell und dunkel über.
+const FADE: u64 = 420 * MILLISECOND;
+/// Was eben noch zu sehen war, ohne den Zeiger, und seit wann es verschwindet. `None`, solange noch kein Bild davon gezeichnet ist
+pub struct Fade {
+    old: Vec<Surface>,
+    since: Option<u64>,
+}
 
 pub struct Day {
     pub option: u32,
@@ -21,10 +30,11 @@ pub struct Day {
     own: Vec<u32>,
     /// Seit dann wartet der Wechsel zwischen hell und dunkel.
     waits: Option<u64>,
+    fade: Option<Fade>,
 }
 impl Default for Day {
     fn default() -> Self {
-        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None }
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None }
     }
 }
 
@@ -101,12 +111,63 @@ impl Desktop {
         if self.day.shade == shade && self.day.picture == picture && self.day.calm == calm {
             return;
         }
+        // Die kleinen Schritte über den Abend sieht niemand, der Tausch von Schrift und Fläche spränge.
+        #[cfg(not(feature = "selftest"))]
+        if (shade >= DARK) != (self.day.shade >= DARK) || shade.abs_diff(self.day.shade) > DIM / 4 {
+            self.start_fade();
+        }
         (self.day.shade, self.day.picture, self.day.calm) = (shade, picture, calm);
         grafik::set_shade(shade);
         // Gemalte Symbole der Leiste haben ihre Farbe fest im Bild.
         self.row.forget_signs();
         self.tell_backdrops();
         self.recolored();
+        // Auch der Sperrbildschirm wird dunkler, und seine Schrift richtet sich danach.
+        if self.lock.is_some() {
+            self.prepare_lock();
+        }
+    }
+}
+
+impl Desktop {
+    /// Hält fest, was gerade zu sehen ist. Ohne Speicher dafür geht es ohne Übergang.
+    fn start_fade(&mut self) {
+        self.day.fade = None;
+        if self.is_calm() || self.is_dark() || self.passage.is_some() {
+            return;
+        }
+        self.day.fade = self.copies_plain().map(|old| Fade { old, since: None });
+    }
+    /// Solange es überblendet, ist jedes Bild ganz neu.
+    pub fn animate_fade(&self) -> Option<u64> {
+        self.day.fade.as_ref().map(|_| time::now() + SECOND / 60)
+    }
+    /// Vor jedem Bild: Ist der Übergang vorbei, fehlt nur noch das letzte ohne ihn.
+    pub fn follow_fade(&mut self) {
+        let Some(fade) = &mut self.day.fade else { return };
+        let now = time::now();
+        if now - *fade.since.get_or_insert(now) >= FADE {
+            self.day.fade = None;
+        }
+        self.damage(self.all());
+    }
+    /// Legt über das fertige Bild, was vom alten noch da ist.
+    pub fn fade_into(&mut self) {
+        let Some(fade) = self.day.fade.take() else { return };
+        let left = 256 - (time::now() - fade.since.unwrap_or(time::now())).min(FADE) * 256 / FADE;
+        // Schnell los und sanft ans Ziel
+        let share = (left * left * left >> 16) * 255 >> 8;
+        for (at, old) in fade.old.iter().enumerate().take(self.count_screens()) {
+            self.on(at, |own| {
+                let area = own.image.bounds();
+                if old.bounds() == area {
+                    for y in area.top..area.bottom {
+                        own.image.row(y).iter_mut().zip(old.read(y)).for_each(|(new, &old)| *new = grafik::mix(*new, old, share as u32));
+                    }
+                }
+            });
+        }
+        self.day.fade = Some(fade);
     }
 }
 
@@ -124,7 +185,18 @@ pub fn test() {
     assert!(set(OPTION_SHADE, SHADE_DIM), "Gedämpft geht nicht");
     let calm = { sum(); bright() };
     assert!(set(OPTION_SHADE, SHADE_DARK), "Dunkel geht nicht");
-    let dark = { sum(); bright() };
+    // Beim Wechsel ist das erste Bild noch das alte, dann wird es immer dunkler, und danach bleibt nichts davon stehen.
+    with(|d| d.start_fade());
+    let dark = {
+        let first = { sum(); bright() };
+        assert!(first.abs_diff(calm) < calm / 50 || with(|d| d.is_calm()).unwrap(), "Der Wechsel springt: {first} statt {calm}");
+        with(|d| d.day.fade.iter_mut().for_each(|fade| fade.since = fade.since.map(|since| since.saturating_sub(FADE / 3))));
+        let middle = { sum(); bright() };
+        with(|d| d.day.fade.iter_mut().for_each(|fade| fade.since = Some(0)));
+        sum();
+        assert!(with(|d| d.day.fade.is_none()).unwrap() && middle <= first && middle >= bright(), "Der Wechsel hört nicht auf");
+        bright()
+    };
     assert!(light > calm && calm > 2 * dark, "Hell {light}, gedämpft {calm}, dunkel {dark}");
     assert!(!set(OPTION_SHADE, SHADE_ALL + 1) && !set(OPTION_SHADE_TIMES, 0), "Unsinn angenommen");
     assert!(set(OPTION_SHADE, SHADE_DAY) && set(OPTION_SHADE_TIMES, SHADE_TIMES_FIRST) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Uhrzeit stimmt nicht");

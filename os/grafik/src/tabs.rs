@@ -182,7 +182,7 @@ pub struct Colors {
     /// Unter dem Zeiger, ein Tab dahinter
     pub hover: Color,
 }
-pub const LIGHT: Colors = Colors { back: ELEVATED, front: SURFACE, ink: INK, text: [INK, MUTED], muted: MUTED, line: 0xcfced6, hover: 0xf8f8fa };
+pub const LIGHT: Colors = Colors { back: ELEVATED, front: SURFACE, ink: INK, text: [INK, MUTED], muted: MUTED, line: TAB_LINE, hover: TAB_HOVER };
 pub const DARK: Colors = Colors { back: 0x26252c, front: TERMINAL, ink: TERMINAL_INK, text: [TERMINAL_INK, 0xa9a8b2], muted: 0xa9a8b2, line: 0x45434e, hover: 0x34333c };
 
 pub struct State {

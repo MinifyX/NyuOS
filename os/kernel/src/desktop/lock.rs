@@ -700,12 +700,14 @@ impl Desktop {
         let look = &self.look_of_lock;
         let other = at.checked_sub(1).and_then(|at| self.others.get(at));
         if let Some(image) = other.map_or(&self.lock_picture, |other| &other.lock_picture) {
-            return super::screens::copy_row(image, y, first, row);
+            super::screens::copy_row(image, y, first, row);
+        } else if look.flags & LOCK_SKY != 0 {
+            row.fill(sky(look.sky, y, self.real_on(at).1));
+        } else {
+            // Der Hintergrund des Schreibtischs ist dann schon dunkel.
+            return self.wallpaper_on(at, y, first, row);
         }
-        if look.flags & LOCK_SKY != 0 {
-            return row.fill(sky(look.sky, y, self.real_on(at).1));
-        }
-        self.wallpaper_on(at, y, first, row);
+        grafik::shade::darken(row, self.day.picture);
     }
     /// Zeichnet jeden Hintergrund einmal weich und sieht nach, ob er hell ist.
     pub fn prepare_lock(&mut self) {

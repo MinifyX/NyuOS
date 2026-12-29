@@ -121,6 +121,8 @@ impl Row {
     /// Bei anderer Farbe entstehen sie neu.
     pub fn forget_signs(&mut self) {
         (self.bin, self.console) = (None, None);
+        // Im Dunkeln haben dunkle Symbole einen hellen Rand.
+        self.icons.clear();
     }
 }
 /// Symbole, die jemand vom Datenträger holen soll, siehe `shell::serve`
@@ -143,6 +145,10 @@ pub const ICON: i32 = PICTURE;
 fn picture(icon: &[u32]) -> Option<Surface> {
     let side = icon.len().isqrt();
     let mut image = Surface::new(side as i32, side as i32, 0).filter(|_| side > 0)?;
+    let mut icon = icon.to_vec();
+    if grafik::is_dark() {
+        grafik::icon::rim(&mut icon);
+    }
     (0..side).for_each(|y| grafik::Pixels::row(&mut image, y as i32).copy_from_slice(&icon[y * side..][..side]));
     Some(image)
 }
@@ -500,7 +506,7 @@ impl Desktop {
     /// Lässt fehlende Symbole vom Datenträger holen und vergisst, was niemand mehr braucht.
     pub fn fetch_icons(&mut self) {
         if self.row.bin.is_none() {
-            self.row.console = tile(TERMINAL, None, sign::PROMPT, 14, 0xececf0);
+            self.row.console = tile(TERMINAL, grafik::is_dark().then_some(tone(BORDER)), sign::PROMPT, 14, 0xececf0);
             self.row.bin = tile(tone(SURFACE), Some(tone(BORDER)), sign::BIN, 12, tone(MUTED));
             self.damage_taskbar();
         }

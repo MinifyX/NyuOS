@@ -128,8 +128,6 @@ impl Grid {
         if down { (first..self.count).take_while(fits).last() } else { (0..=first).rev().find(fits) }.unwrap_or(first)
     }
 }
-/// Hinter den Tabs, etwas dunkler als der Rahmen
-const BEHIND: u32 = 0xdce0e9;
 pub struct Layout {
     pub side: Option<Rect>,
     pub panes: Vec<Rect>,
@@ -299,13 +297,13 @@ impl App {
         };
         let washed = |colors: Colors| Colors { back: ui::washed(colors.back), front: ui::washed(colors.front), ink: ui::washed(colors.ink), text: colors.text.map(ui::washed),
             muted: ui::washed(colors.muted), line: ui::washed(colors.line), hover: ui::washed(colors.hover) };
-        let state = tabs::State { colors: washed(Colors { back: BEHIND, front: FRAME, ..tabs::LIGHT }), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(),
+        let state = tabs::State { colors: washed(Colors { back: TAB_BACK, front: FRAME, ..tabs::LIGHT }), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(),
             hot: strip.parts().map(|one| one.1).find(|&part| over == Some(action(part))) };
         // Wo ein Auftrag läuft, steht er statt des Ordners im Tab.
         let job = |tab: &Tab| self.job.as_ref().filter(|job| tab.panes.iter().any(|pane| pane.id == job.pane));
         let titles: Vec<String> = self.tabs.iter().map(|tab| job(tab).map_or_else(|| tab.panes[tab.active].place.title(), |job| job.title.clone())).collect();
         let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
-        ui.picture(area, BEHIND, |canvas| {
+        ui.picture(area, TAB_BACK, |canvas| {
             tabs::draw(canvas, &mut self.letters.borrow_mut(), &strip, &state, &titles, &mut |canvas, at, x, y| {
                 let tab = &self.tabs[at];
                 match &tab.panes[tab.active].place {

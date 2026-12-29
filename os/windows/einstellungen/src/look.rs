@@ -2,6 +2,7 @@
 //! Seite „Aussehen“: oben das Wichtigste, darunter die Wege zu den Unterseiten. Hier stehen auch „Startmenü und Bewegung“ und
 //! „Symbole und Farben“ und das Feld mit Vorschau, aus dem jede Auswahl besteht.
 use crate::{preview::{self, Show}, taskbar::{self, Do, PICK}, *};
+use grafik::Pixels;
 use nt::option::*;
 
 /// Höhe der Vorschau oben und der Karte daneben
@@ -223,6 +224,7 @@ unsafe fn paint_first(app: &App, dc: u64, client: &Rect) {
     let size = (desk.width(), desk.height());
     shade::paint(app, dc, &whole(client, HEAD - app.scroll, 0));
     framed(dc, &desk, 10, CANVAS, preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false).map(|mut image| {
+        at_night(&mut image);
         let part = |left: i32, top: i32, width: i32, height: i32| Rect::sized(size.0 * left / 100, size.1 * top / 100, size.0 * width / 100, size.1 * height / 100);
         let canvas = &mut Canvas::new(&mut image);
         preview::window(canvas, &part(14, 14, 46, 52));
@@ -255,6 +257,13 @@ unsafe fn paint_first(app: &App, dc: u64, client: &Rect) {
         }
     }
 }
+/// So dunkel, wie der Hintergrund gerade wirklich ist
+fn at_night(image: &mut Surface) {
+    if wallpaper::screen()[27] & SHADE_KEEPS_PICTURE == 0 {
+        let night = grafik::shade::night(grafik::shade::shade());
+        (0..image.bounds().bottom).for_each(|y| grafik::shade::darken(image.row(y), night));
+    }
+}
 /// Das kleine Bild am Anfang der Zeile
 fn small(app: &App, page: usize, size: (i32, i32)) -> Option<Surface> {
     let all = Rect::new(0, 0, size.0, size.1);
@@ -268,6 +277,7 @@ fn small(app: &App, page: usize, size: (i32, i32)) -> Option<Surface> {
     if matches!(page, PICTURE | LOCK) {
         let key = if page == LOCK { app.lock.picture().unwrap_or(&app.chosen) } else { &app.chosen };
         let mut image = preview::screen(app.grounds.borrow_mut(), key, size, false)?;
+        at_night(&mut image);
         if page == LOCK {
             let (text, ink) = (taskbar::time(taskbar::is_twelve(), 13, 42, None), if grafik::is_light(&image, &image.bounds()) { INK } else { 0xffffff });
             let text = text.trim_end_matches(" PM");

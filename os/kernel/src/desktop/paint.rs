@@ -201,7 +201,10 @@ pub fn picture_into(canvas: &mut Canvas, icon: &[u32], side: i32, tint: Option<C
     let (own, side) = (icon.len().isqrt() as i32, scale.size(side));
     let (left, top) = (scale.to(left), scale.to(top));
     // Gleich nach einer Umstellung passt es noch nicht.
-    let icon = if own == side { Cow::Borrowed(icon) } else { Cow::Owned(grafik::icon::scaled(own, own, icon, side)) };
+    let mut icon = if own == side { Cow::Borrowed(icon) } else { Cow::Owned(grafik::icon::scaled(own, own, icon, side)) };
+    if grafik::is_dark() {
+        grafik::icon::rim(icon.to_mut());
+    }
     canvas.real().rows(&Rect::sized(left, top, side, side), |y, first, row| {
         let start = ((y - top) * side + first - left) as usize;
         for (pixel, &color) in row.iter_mut().zip(&icon[start..]) {
@@ -270,6 +273,7 @@ impl Desktop {
         // Das Schild am Zeiger hängt auch davon ab, was offen ist und was sich gerade bewegt hat.
         self.renew_label();
         self.fit_panes();
+        self.follow_fade();
         let areas = core::mem::take(&mut self.dirty);
         // Erst wenn alles fertig ist, sonst wären die Teile einzeln zu sehen.
         for area in self.assemble(areas) {
@@ -475,10 +479,30 @@ impl Desktop {
                 own.carried_into(canvas);
             }
         });
+        self.fade_into();
         self.pointer_into(&areas);
         areas
     }
+    /// Was gerade auf jedem Bildschirm steht, ohne den Zeiger. `None`: Der Speicher reicht nicht.
+    pub fn copies_plain(&mut self) -> Option<Vec<Surface>> {
+        let area = [pointer_area(self.pointer)];
+        self.fit_panes();
+        let kept = core::mem::replace(&mut self.no_pointer, true);
+        self.assemble(area.into());
+        self.no_pointer = kept;
+        self.damage(area[0]);
+        (0..self.count_screens()).map(|at| self.on(at, |own| {
+            let all = own.image.bounds();
+            let mut old = Surface::new(all.width(), all.height(), 0)?;
+            old.set_corner((all.left, all.top));
+            copy(&own.image, &mut old);
+            Some(old)
+        })).collect()
+    }
     pub fn pointer_into(&mut self, areas: &[Rect]) {
+        if self.no_pointer {
+            return;
+        }
         let (kind, whole) = (self.pointer_kind(), pointer_area(self.pointer));
         for at in 0..self.count_screens() {
             if whole.meet(&self.area_on(at)).is_empty() {

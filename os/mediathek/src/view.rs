@@ -2,7 +2,7 @@
 //! Zeichnet das ganze Fenster, nach dem Entwurf `uebergabe/entwuerfe/fotos.png`.
 use crate::{library::Where, line::{Content, Span}, paint::*, recipe::FULL, state::*, time};
 use alloc::{format, string::String, vec::Vec};
-use grafik::{sign::*, theme::*, Canvas, Rect, Surface, TextCache, BOLD, NORMAL};
+use grafik::{shade::tone, sign::*, theme::*, Canvas, Rect, Surface, TextCache, BOLD, NORMAL};
 
 /// Eine Zeile der Seitenleiste
 const ROW: i32 = 34;
@@ -40,8 +40,8 @@ fn folder_name(state: &State, at: usize) -> String {
 }
 fn side(state: &State, ui: &mut Ui) {
     let area = state.frame().side;
-    ui.canvas.fill(&area, CANVAS);
-    ui.canvas.fill(&Rect { left: area.right - 1, ..area }, HAIRLINE);
+    ui.canvas.fill(&area, tone(CANVAS));
+    ui.canvas.fill(&Rect { left: area.right - 1, ..area }, tone(HAIRLINE));
     let mut y = 12;
     let row = |y: &mut i32| {
         *y += ROW;
@@ -52,7 +52,7 @@ fn side(state: &State, ui: &mut Ui) {
         ui.row(row(&mut y), mark, text, &number(place), state.place == place, Act::Place(place));
     }
     let label = |ui: &mut Ui, y: &mut i32, text: &str| {
-        ui.text(&NORMAL, SMALL_SIZE, &Rect::sized(18, *y + 8, 180, 22), text, MUTED);
+        ui.text(&NORMAL, SMALL_SIZE, &Rect::sized(18, *y + 8, 180, 22), text, tone(MUTED));
         *y += 34;
     };
     label(ui, &mut y, "Alben");
@@ -77,12 +77,12 @@ fn side(state: &State, ui: &mut Ui) {
         let one = Rect::sized(8, y, area.width() - 17, 44);
         y += 46;
         if state.place == place || ui.hot == Some(act) || ui.hot == Some(Act::DropFolder(at)) {
-            ui.canvas.rounded(&one, CONTROL_RADIUS, if state.place == place { HAIRLINE } else { ELEVATED });
+            ui.canvas.rounded(&one, CONTROL_RADIUS, if state.place == place { tone(HAIRLINE) } else { tone(ELEVATED) });
         }
         if ui.focus == Some(act) {
-            ui.canvas.field(&one, CONTROL_RADIUS, INK, ELEVATED);
+            ui.canvas.field(&one, CONTROL_RADIUS, tone(INK), tone(ELEVATED));
         }
-        sign(ui.canvas, if at == 0 { MONITOR } else { FOLDER }, one.left + 10, one.top + 13, 18, INK);
+        sign(ui.canvas, if at == 0 { MONITOR } else { FOLDER }, one.left + 10, one.top + 13, 18, tone(INK));
         let path = ordner::names::text(&state.library.folders[at]);
         let (name, below) = match (at, state.away.contains(&at)) {
             (_, true) => (folder_name(state, at), "Nicht angeschlossen".into()),
@@ -90,15 +90,15 @@ fn side(state: &State, ui: &mut Ui) {
             _ => (folder_name(state, at), path),
         };
         let text = Rect::sized(one.left + 38, one.top + 4, one.width() - 70, 18);
-        ui.text(&NORMAL, TEXT_SIZE, &text, &name, INK);
-        ui.text(&NORMAL, 12, &text.moved(0, 18), &below, MUTED);
+        ui.text(&NORMAL, TEXT_SIZE, &text, &name, tone(INK));
+        ui.text(&NORMAL, 12, &text.moved(0, 18), &below, tone(MUTED));
         ui.hit(one, act);
         if at > 0 && matches!(ui.hot, Some(hot) if hot == act || hot == Act::DropFolder(at)) {
             let cross = Rect::sized(one.right - 28, one.top + 11, 22, 22);
             if ui.hot == Some(Act::DropFolder(at)) {
-                ui.canvas.rounded(&cross, 6, BORDER);
+                ui.canvas.rounded(&cross, 6, tone(BORDER));
             }
-            sign(ui.canvas, CROSS, cross.left + 3, cross.top + 3, 16, MUTED);
+            sign(ui.canvas, CROSS, cross.left + 3, cross.top + 3, 16, tone(MUTED));
             ui.hit(cross, Act::DropFolder(at));
         }
     }
@@ -106,8 +106,8 @@ fn side(state: &State, ui: &mut Ui) {
 }
 fn head(state: &State, ui: &mut Ui) {
     let area = state.frame().head;
-    ui.canvas.fill(&area, SURFACE);
-    ui.canvas.fill(&Rect { top: area.bottom, bottom: area.bottom + 1, ..area }, HAIRLINE);
+    ui.canvas.fill(&area, tone(SURFACE));
+    ui.canvas.fill(&Rect { top: area.bottom, bottom: area.bottom + 1, ..area }, tone(HAIRLINE));
     let (mut right, top) = (area.right - EDGE, area.top + 11);
     // Von rechts nach links
     let place = |right: &mut i32, width: i32| {
@@ -129,7 +129,7 @@ fn head(state: &State, ui: &mut Ui) {
         for (mark, text, look, act) in buttons {
             ui.button(place(&mut right, Ui::wide(text, true)), Some(mark), text, look, act);
         }
-        return ui.text(&BOLD, 17, &Rect { right: right - 4, ..line }, &format!("{} ausgewählt", ordner::names::number(state.chosen.len() as u64)), INK);
+        return ui.text(&BOLD, 17, &Rect { right: right - 4, ..line }, &format!("{} ausgewählt", ordner::names::number(state.chosen.len() as u64)), tone(INK));
     }
     if let Place::Album(_) = state.place {
         ui.button(place(&mut right, Ui::wide("Entfernen", false)), None, "Entfernen", Look::Plain, Act::DropAlbum);
@@ -149,25 +149,25 @@ fn head(state: &State, ui: &mut Ui) {
         ui.hit(Rect { left: field.right - 34, ..field }, Act::Clear);
     }
     let switch = place(&mut right, all);
-    ui.canvas.rounded(&switch, CONTROL_RADIUS, ELEVATED);
+    ui.canvas.rounded(&switch, CONTROL_RADIUS, tone(ELEVATED));
     let mut left = switch.left + 2;
     for ((text, span), width) in spans.into_iter().zip(widths) {
         let (one, on) = (Rect::sized(left, switch.top + 2, width, 30), state.span == span);
         left += width;
         if ui.focus == Some(Act::Span(span)) {
-            ui.canvas.rounded(&one.grown(2), CONTROL_RADIUS, INK);
+            ui.canvas.rounded(&one.grown(2), CONTROL_RADIUS, tone(INK));
         }
         if on || ui.hot == Some(Act::Span(span)) || ui.focus == Some(Act::Span(span)) {
-            ui.canvas.rounded(&one, CONTROL_RADIUS - 2, if on { ACCENT } else { HAIRLINE });
+            ui.canvas.rounded(&one, CONTROL_RADIUS - 2, if on { tone(ACCENT) } else { tone(HAIRLINE) });
         }
-        ui.text(&NORMAL, TEXT_SIZE, &Rect { left: one.left + 13, ..one }, text, if on { ON_ACCENT } else { INK });
+        ui.text(&NORMAL, TEXT_SIZE, &Rect { left: one.left + 13, ..one }, text, if on { tone(ON_ACCENT) } else { tone(INK) });
         ui.hit(one, Act::Span(span));
     }
-    ui.text(&BOLD, 17, &Rect { right: right - 4, ..line }, &name, INK);
+    ui.text(&BOLD, 17, &Rect { right: right - 4, ..line }, &name, tone(INK));
 }
 fn grid(state: &State, ui: &mut Ui) {
     let area = state.frame().grid;
-    ui.canvas.fill(&area, SURFACE);
+    ui.canvas.fill(&area, tone(SURFACE));
     if state.list.is_empty() {
         return empty(state, ui, &area);
     }
@@ -178,16 +178,16 @@ fn grid(state: &State, ui: &mut Ui) {
         match &row.content {
             Content::Title(text, count) => {
                 let middle = y + 12;
-                let end = canvas.text(ui.cache, &BOLD, 15, area.left + EDGE, middle, text, INK);
-                canvas.text(ui.cache, &NORMAL, SMALL_SIZE, end + 10, middle + 2, &amount(*count), MUTED);
+                let end = canvas.text(ui.cache, &BOLD, 15, area.left + EDGE, middle, text, tone(INK));
+                canvas.text(ui.cache, &NORMAL, SMALL_SIZE, end + 10, middle + 2, &amount(*count), tone(MUTED));
             }
             Content::Tiles(tiles) => for tile in tiles {
                 let one = Rect::sized(area.left + EDGE + tile.x, y, tile.width, row.height);
                 let Some(photo) = state.photo(tile.id) else { continue };
                 let chosen = state.chosen.contains(&tile.id);
                 if state.keys && state.cursor == Some(tile.id) {
-                    canvas.rounded(&one.grown(3), 9, INK);
-                    canvas.rounded(&one.grown(1), 7, SURFACE);
+                    canvas.rounded(&one.grown(3), 9, tone(INK));
+                    canvas.rounded(&one.grown(1), 7, tone(SURFACE));
                 }
                 match state.thumbs.get(&tile.id) {
                     Some(thumb) => {
@@ -195,10 +195,10 @@ fn grid(state: &State, ui: &mut Ui) {
                         picture(&mut canvas, &one, 6, &thumb.picture, part);
                     }
                     None => {
-                        canvas.rounded(&one, 6, ELEVATED);
-                        sign(&mut canvas, if photo.broken { WARNING } else { PICTURE }, (one.left + one.right) / 2 - 12, (one.top + one.bottom) / 2 - 12, 24, FAINT);
+                        canvas.rounded(&one, 6, tone(ELEVATED));
+                        sign(&mut canvas, if photo.broken { WARNING } else { PICTURE }, (one.left + one.right) / 2 - 12, (one.top + one.bottom) / 2 - 12, 24, tone(FAINT));
                         if photo.broken && one.width() > 110 {
-                            canvas.text_within(ui.cache, &NORMAL, 12, one.left + 10, one.bottom - 24, one.width() - 20, &photo.name(), MUTED);
+                            canvas.text_within(ui.cache, &NORMAL, 12, one.left + 10, one.bottom - 24, one.width() - 20, &photo.name(), tone(MUTED));
                         }
                     }
                 }
@@ -221,11 +221,11 @@ fn grid(state: &State, ui: &mut Ui) {
                 if hot || chosen || !state.chosen.is_empty() {
                     let place = Rect::sized(one.left + 8, one.top + 8, 24, 24);
                     canvas.pill(&place, 0xffffff);
-                    canvas.pill(&place.grown(-2), if chosen { ACCENT } else { 0x9a99a1 });
+                    canvas.pill(&place.grown(-2), if chosen { tone(ACCENT) } else { 0x9a99a1 });
                     if chosen {
                         sign(&mut canvas, CHECK, place.left + 4, place.top + 4, 16, 0xffffff);
                     } else {
-                        canvas.pill(&place.grown(-3), if ui.hot == Some(Act::Pick(tile.id)) { HAIRLINE } else { 0xffffff });
+                        canvas.pill(&place.grown(-3), if ui.hot == Some(Act::Pick(tile.id)) { tone(HAIRLINE) } else { 0xffffff });
                     }
                     ui.hits.push(Hit { area: place.grown(4).meet(&area), act: Act::Pick(tile.id), stop: false });
                 }
@@ -234,7 +234,7 @@ fn grid(state: &State, ui: &mut Ui) {
     }
     ui.hits[first..].iter_mut().for_each(|hit| hit.area = hit.area.meet(&area));
     if let Some(thumb) = state.thumb() {
-        ui.canvas.pill(&thumb, if ui.hot == Some(Act::Thumb) { CONTROL } else { BORDER });
+        ui.canvas.pill(&thumb, if ui.hot == Some(Act::Thumb) { tone(CONTROL) } else { tone(BORDER) });
         ui.hits.push(Hit { area: Rect { left: area.right - 14, ..area }, act: Act::Thumb, stop: false });
     }
 }
@@ -252,17 +252,17 @@ fn empty(state: &State, ui: &mut Ui, area: &Rect) {
         }
     };
     let (middle, top) = ((area.left + area.right) / 2, (area.top + area.bottom) / 2 - 60);
-    sign(ui.canvas, PICTURE, middle - 22, top, 44, FAINT);
+    sign(ui.canvas, PICTURE, middle - 22, top, 44, tone(FAINT));
     let center = |ui: &mut Ui, font: &'static grafik::Font, size, y, text: &str, color| {
         let width = font.width(text, size).min(area.width() - 2 * EDGE);
         ui.text(font, size, &Rect::sized(middle - width / 2, y, width + 1, 24), text, color);
     };
-    center(ui, &BOLD, 17, top + 56, head, INK);
+    center(ui, &BOLD, 17, top + 56, head, tone(INK));
     // In zwei Zeilen, wenn es nicht passt
     let (mut line, mut y) = (String::new(), top + 84);
     for word in text.split(' ') {
         if !line.is_empty() && NORMAL.width(&line, TEXT_SIZE) + NORMAL.width(word, TEXT_SIZE) > 420 {
-            center(ui, &NORMAL, TEXT_SIZE, y, &line, MUTED);
+            center(ui, &NORMAL, TEXT_SIZE, y, &line, tone(MUTED));
             (line, y) = (String::new(), y + 22);
         }
         if !line.is_empty() {
@@ -270,18 +270,18 @@ fn empty(state: &State, ui: &mut Ui, area: &Rect) {
         }
         line.push_str(word);
     }
-    center(ui, &NORMAL, TEXT_SIZE, y, &line, MUTED);
+    center(ui, &NORMAL, TEXT_SIZE, y, &line, tone(MUTED));
 }
 fn foot(state: &State, ui: &mut Ui) {
     let area = state.frame().foot;
-    ui.canvas.fill(&area, CANVAS);
-    ui.canvas.fill(&Rect { bottom: area.top + 1, ..area }, HAIRLINE);
+    ui.canvas.fill(&area, tone(CANVAS));
+    ui.canvas.fill(&Rect { bottom: area.top + 1, ..area }, tone(HAIRLINE));
     let line = Rect { left: area.left + EDGE, right: area.right - EDGE, ..area };
     let mut count = amount(state.list.len());
     if state.others > 0 && state.place == Place::All {
         count += &format!(", {} in Formaten, die Fotos noch nicht zeigt", ordner::names::number(state.others as u64));
     }
-    ui.right(&NORMAL, SMALL_SIZE, &line, &count, MUTED);
+    ui.right(&NORMAL, SMALL_SIZE, &line, &count, tone(MUTED));
     let (mark, text) = if !state.notice.is_empty() {
         (INFO, state.notice.as_str())
     } else if state.busy {
@@ -291,8 +291,8 @@ fn foot(state: &State, ui: &mut Ui) {
     } else {
         (CHECK, "Auf dem neuesten Stand")
     };
-    sign(ui.canvas, mark, line.left, line.top + 9, 16, MUTED);
-    ui.text(&NORMAL, SMALL_SIZE, &Rect { left: line.left + 24, right: line.right - NORMAL.width(&count, SMALL_SIZE) - 20, ..line }, text, MUTED);
+    sign(ui.canvas, mark, line.left, line.top + 9, 16, tone(MUTED));
+    ui.text(&NORMAL, SMALL_SIZE, &Rect { left: line.left + 24, right: line.right - NORMAL.width(&count, SMALL_SIZE) - 20, ..line }, text, tone(MUTED));
 }
 fn viewer(state: &State, ui: &mut Ui) {
     let ((width, height), Some(viewer)) = (state.size, &state.viewer) else { return };
@@ -380,7 +380,7 @@ fn crop(state: &State, ui: &mut Ui, crop: [u16; 4]) {
     }
 }
 fn info(state: &State, ui: &mut Ui, area: Rect) {
-    ui.canvas.fill(&area, CANVAS);
+    ui.canvas.fill(&area, tone(CANVAS));
     let (Some(viewer), left, width) = (&state.viewer, area.left + 20, area.width() - 40) else { return };
     let Some(photo) = state.photo(viewer.id) else { return };
     let mut y = 20;
@@ -389,20 +389,20 @@ fn info(state: &State, ui: &mut Ui, area: Rect) {
         y += 34;
         for (i, name) in ["Helligkeit", "Kontrast", "Farbe"].into_iter().enumerate() {
             let value = draft.tone[i];
-            ui.text(&NORMAL, TEXT_SIZE, &Rect::sized(left, y, width, 22), name, INK);
-            ui.right(&NORMAL, SMALL_SIZE, &Rect::sized(left, y, width, 22), &if value > 0 { format!("+{value}") } else { format!("{value}") }, MUTED);
+            ui.text(&NORMAL, TEXT_SIZE, &Rect::sized(left, y, width, 22), name, tone(INK));
+            ui.right(&NORMAL, SMALL_SIZE, &Rect::sized(left, y, width, 22), &if value > 0 { format!("+{value}") } else { format!("{value}") }, tone(MUTED));
             let track = Rect::sized(left, y + 24, width, 24);
             let place = track.left + 8 + (i32::from(value) + 100) * (width - 16) / 200;
             let middle = track.left + width / 2;
-            ui.canvas.pill(&Rect::sized(track.left, track.top + 10, width, 4), BORDER);
-            ui.canvas.fill(&Rect::new(place.min(middle), track.top + 10, place.max(middle), track.top + 14), ACCENT);
-            ui.canvas.dot((place * 256, (track.top + 12) * 256), 8 * 256, ACCENT, 255);
-            ui.canvas.dot((place * 256, (track.top + 12) * 256), 5 * 256, SURFACE, 255);
+            ui.canvas.pill(&Rect::sized(track.left, track.top + 10, width, 4), tone(BORDER));
+            ui.canvas.fill(&Rect::new(place.min(middle), track.top + 10, place.max(middle), track.top + 14), tone(ACCENT));
+            ui.canvas.dot((place * 256, (track.top + 12) * 256), 8 * 256, tone(ACCENT), 255);
+            ui.canvas.dot((place * 256, (track.top + 12) * 256), 5 * 256, tone(SURFACE), 255);
             ui.hits.push(Hit { area: track, act: Act::Slider(i), stop: false });
             y += 62;
         }
         ui.button(Rect::sized(left, y, Ui::wide("Drehen", true), 34), Some(RESTART), "Drehen", Look::Plain, Act::Turn);
-        y = ui.lines(SMALL_SIZE, left, y + 48, width, "Zum Zuschneiden die Ecken im Bild ziehen. Das Original bleibt unverändert.", MUTED);
+        y = ui.lines(SMALL_SIZE, left, y + 48, width, "Zum Zuschneiden die Ecken im Bild ziehen. Das Original bleibt unverändert.", tone(MUTED));
         ui.button(Rect::sized(left, y + 12, Ui::wide("Zurücksetzen", false), 34), None, "Zurücksetzen", Look::Plain, Act::Reset);
         let done = Ui::wide("Fertig", false);
         let row = Rect::sized(area.right - 20 - done, area.bottom - 54, done, 34);
@@ -413,10 +413,10 @@ fn info(state: &State, ui: &mut Ui, area: Rect) {
     ui.head(left, y, width, "Aufnahme");
     y += 32;
     let row = |ui: &mut Ui, y: &mut i32, mark: &[Stroke], text: &str, more: &str| {
-        sign(ui.canvas, mark, left, *y + 2, 18, INK);
+        sign(ui.canvas, mark, left, *y + 2, 18, tone(INK));
         let room = NORMAL.width(more, SMALL_SIZE);
-        ui.text(&NORMAL, TEXT_SIZE, &Rect::sized(left + 30, *y, width - 38 - room, 22), text, INK);
-        ui.right(&NORMAL, SMALL_SIZE, &Rect::sized(left, *y, width, 22), more, MUTED);
+        ui.text(&NORMAL, TEXT_SIZE, &Rect::sized(left + 30, *y, width - 38 - room, 22), text, tone(INK));
+        ui.right(&NORMAL, SMALL_SIZE, &Rect::sized(left, *y, width, 22), more, tone(MUTED));
         *y += 32;
     };
     row(ui, &mut y, PICTURE, &photo.name(), "");
@@ -428,25 +428,25 @@ fn info(state: &State, ui: &mut Ui, area: Rect) {
     y += 32;
     let folder = ordner::names::parent(&photo.path).map_or(String::new(), |path| ordner::names::text(&path));
     row(ui, &mut y, MONITOR, "Dieser PC", "Original");
-    y = ui.lines(SMALL_SIZE, left + 30, y - 6, width - 30, &folder, MUTED) + 14;
+    y = ui.lines(SMALL_SIZE, left + 30, y - 6, width - 30, &folder, tone(MUTED)) + 14;
     if viewer.id >= LOOSE {
-        ui.lines(SMALL_SIZE, left, y, width, "Dieses Foto gehört nicht zur Mediathek. Bearbeiten geht, wenn sein Ordner dazugehört.", MUTED);
+        ui.lines(SMALL_SIZE, left, y, width, "Dieses Foto gehört nicht zur Mediathek. Bearbeiten geht, wenn sein Ordner dazugehört.", tone(MUTED));
         return;
     }
     let albums: Vec<&str> = state.library.albums.iter().filter(|album| album.photos.contains(&photo.id)).map(|album| album.name.as_str()).collect();
     if !albums.is_empty() {
         ui.head(left, y, width, "Alben");
-        y = ui.lines(TEXT_SIZE, left, y + 28, width, &albums.join(", "), INK) + 16;
+        y = ui.lines(TEXT_SIZE, left, y + 28, width, &albums.join(", "), tone(INK)) + 16;
     }
     if !photo.recipe.is_plain() {
         ui.head(left, y, width, "Bearbeitung");
-        y = ui.lines(TEXT_SIZE, left, y + 30, width, &format!("{}. Das Original bleibt unverändert.", photo.recipe.words()), MUTED) + 10;
+        y = ui.lines(TEXT_SIZE, left, y + 30, width, &format!("{}. Das Original bleibt unverändert.", photo.recipe.words()), tone(MUTED)) + 10;
         let text = if viewer.original { "Bearbeitung zeigen" } else { "Original zeigen" };
         ui.button(Rect::sized(left, y, Ui::wide(text, false), 34), None, text, Look::Plain, Act::Original);
         ui.button(Rect::sized(left, y + 42, Ui::wide("Als Kopie speichern", false), 34), None, "Als Kopie speichern", Look::Plain, Act::SaveCopy);
     }
     if !state.notice.is_empty() {
-        ui.lines(SMALL_SIZE, left, area.bottom - 60, width, &state.notice, MUTED);
+        ui.lines(SMALL_SIZE, left, area.bottom - 60, width, &state.notice, tone(MUTED));
     }
 }
 fn dialog(state: &State, ask: &Ask, ui: &mut Ui) {
@@ -470,9 +470,9 @@ fn dialog(state: &State, ask: &Ask, ui: &mut Ui) {
     let high = 24 + 34 + list + field + words + 58;
     let card = Rect::sized((width - 440) / 2, ((height - high) / 2).max(8), 440, high);
     ui.hits.push(Hit { area: Rect::new(0, 0, width, height), act: Act::Card, stop: false });
-    ui.canvas.field(&card, WINDOW_RADIUS, BORDER, SURFACE);
+    ui.canvas.field(&card, WINDOW_RADIUS, tone(BORDER), tone(SURFACE));
     let (left, inner) = (card.left + 24, card.width() - 48);
-    ui.text(&BOLD, 17, &Rect::sized(left, card.top + 20, inner, 26), &head, INK);
+    ui.text(&BOLD, 17, &Rect::sized(left, card.top + 20, inner, 26), &head, tone(INK));
     let mut y = card.top + 58;
     for album in &albums[..shown] {
         ui.row(Rect::sized(left - 8, y, inner + 16, ROW - 2), ALBUM, &album.name, &ordner::names::number(state.count(Place::Album(album.id)) as u64), false, Act::Album(album.id));
@@ -483,7 +483,7 @@ fn dialog(state: &State, ask: &Ask, ui: &mut Ui) {
         ui.field(Rect::sized(left, y, inner, 36), None, "Name des Albums", &state.name, true, Act::Name);
     }
     if !text.is_empty() {
-        ui.lines(TEXT_SIZE, left, y, inner, &text, MUTED);
+        ui.lines(TEXT_SIZE, left, y, inner, &text, tone(MUTED));
     }
     let wide = Ui::wide(yes, false);
     let row = Rect::sized(card.right - 24 - wide, card.bottom - 54, wide, 34);

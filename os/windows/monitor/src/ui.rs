@@ -28,8 +28,8 @@ pub const TALL: i32 = 60;
 pub const LEFT: u32 = 0x24; // senkrecht in der Mitte, eine Zeile
 pub const CENTER: u32 = LEFT | 1;
 pub const RIGHT: u32 = LEFT | 2;
-pub const WARNING: u32 = 0x8e5510;
-pub const WARNING_BACK: u32 = 0xfdf0d6;
+#[allow(unused_imports)] // Nur im Systemmonitor
+pub use grafik::theme::{CAUTION as WARNING, CAUTION_BACK as WARNING_BACK};
 
 #[derive(Clone, Copy)]
 pub enum Font {

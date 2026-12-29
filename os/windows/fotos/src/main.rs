@@ -57,6 +57,11 @@ extern "system" {
     fn OleInitialize(reserved: u64) -> i32;
     fn CoTaskMemFree(block: *mut u8);
 }
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+}
 const CLASS: &str = "NyuFotos";
 const NAME: &str = "Fotos";
 /// Speichert, was sich geändert hat, kurz danach und nicht nach jedem Klick.
@@ -314,6 +319,7 @@ impl App {
     unsafe fn paint(&mut self, window: u64) {
         let mut paint = Paint::default();
         let dc = BeginPaint(window, &mut paint);
+        grafik::set_shade(shade());
         let (width, height) = self.state.size;
         if self.surface.bounds() != Rect::new(0, 0, width, height) {
             self.surface = Surface::new(width, height, 0xffffff).unwrap_or_default();
@@ -362,6 +368,20 @@ impl App {
         CloseClipboard();
     }
 }
+/// Hell, gedämpft oder dunkel, siehe `grafik::shade`. Unter Windows gibt es nur hell und dunkel, und die eigenen Funktionen von NyuOS fehlen dort.
+unsafe fn shade() -> u32 {
+    let module = GetModuleHandleW(wide("user32.dll").as_ptr());
+    let (join, own) = (GetProcAddress(module, c"NyuUseShade".as_ptr().cast()), GetProcAddress(module, c"NyuShade".as_ptr().cast()));
+    if join != 0 && own != 0 {
+        core::mem::transmute::<usize, extern "system" fn()>(join as usize)();
+        return core::mem::transmute::<usize, extern "system" fn() -> u32>(own as usize)();
+    }
+    let (mut light, mut size) = (1u32, 4u32);
+    // HKEY_CURRENT_USER, RRF_RT_REG_DWORD
+    let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10,
+        core::ptr::null_mut(), (&raw mut light).cast(), &mut size);
+    if failed == 0 && light == 0 { (grafik::shade::DARK + grafik::shade::NIGHT) / 2 } else { 0 }
+}
 unsafe fn full(path: &[u16]) -> Path {
     let mut buffer = [0u16; 1024];
     let length = GetFullPathNameW(ended(path).as_ptr(), 1024, buffer.as_mut_ptr(), core::ptr::null_mut()) as usize;
@@ -404,6 +424,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             return 0;
         }
         0x14 => return 1,
+        // WM_SETTINGCHANGE: vielleicht ist es dunkel geworden, neu gezeichnet wird unten.
+        0x1a => {}
         // WM_GETMINMAXINFO: kleiner passt nicht alles hinein.
         0x24 => {
             let smallest = (second as *mut i32).add(6);

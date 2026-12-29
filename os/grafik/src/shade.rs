@@ -23,7 +23,7 @@ pub fn is_dark() -> bool {
 }
 
 /// Hell, ganz gedämpft, dunkel, ganz dunkel. Was in einer Spalte rechts steht, steht nie links, sonst würde zweimal gerechnet.
-const TONES: [[Color; 4]; 13] = [
+const TONES: [[Color; 4]; 19] = [
     [CANVAS, 0xdedfe5, 0x1a1a28, 0x101019],
     [FRAME, 0xcaced8, 0x20203c, 0x141426],
     [SURFACE, 0xeaebef, 0x2a2938, 0x1d1c28],
@@ -37,6 +37,12 @@ const TONES: [[Color; 4]; 13] = [
     [ACCENT, 0x57555e, 0xe4e3ea, 0xd4d3db],
     [ON_ACCENT, 0xf4f4f8, 0x1a191e, 0x16151a],
     [DANGER, 0xc92a40, 0xff7485, 0xf06a7a],
+    [TAB_BACK, 0xbdc2ce, 0x161627, 0x0d0d19],
+    [CAUTION, 0x764509, 0xf2bd6b, 0xe3ae5e],
+    [CAUTION_BACK, 0xe9dcc3, 0x40351f, 0x322918],
+    [SELECTED, 0xcdccd5, 0x4b495a, 0x3c3a4a],
+    [TAB_LINE, 0xb1b1bb, 0x474654, 0x373643],
+    [TAB_HOVER, 0xd8dbe3, 0x2d2d47, 0x222237],
 ];
 /// Eine Farbe des Designs bei dieser Stufe. Alle anderen bleiben, wie sie sind.
 pub fn shaded(color: Color, shade: u32) -> Color {
@@ -86,6 +92,7 @@ mod tests {
             for back in [SURFACE, CANVAS, FRAME, ELEVATED] {
                 assert!(contrast(at(INK), at(back)) >= 7.0 && contrast(at(MUTED), at(back)) >= 4.2, "{shade}: {back:06x}");
             }
+            assert!(contrast(at(CAUTION), at(CAUTION_BACK)) >= 4.5 && contrast(at(INK), at(SELECTED)) >= 7.0, "{shade}");
             assert!(contrast(at(ACCENT), at(ON_ACCENT)) >= 4.5 && contrast(at(DANGER), at(SURFACE)) >= 3.7, "{shade}");
             assert!(TONES.iter().all(|tones| shaded(at(tones[0]), shade) == at(tones[0]) || shade <= DIM), "{shade}");
             assert!(shaded(WHITE, shade) == WHITE && shaded(0x123456, shade) == 0x123456);

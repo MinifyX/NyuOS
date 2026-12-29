@@ -7,6 +7,10 @@ use crate::Color;
 pub const CANVAS: Color = 0xf5f5f7;
 /// Rund um die Inhaltsfläche und unter der Seitenleiste
 pub const FRAME: Color = 0xe9ecf2;
+/// Hinter Tabs, etwas dunkler als der Rahmen, dazu der Strich zwischen ihnen und der Tab unter dem Mauszeiger
+pub const TAB_BACK: Color = 0xdce0e9;
+pub const TAB_LINE: Color = 0xcfced6;
+pub const TAB_HOVER: Color = 0xf8f8fa;
 /// Titelleisten, Listen, Karten
 pub const SURFACE: Color = 0xffffff;
 /// Unter dem Mauszeiger
@@ -30,6 +34,11 @@ pub const WHITE: Color = 0xfffffd;
 /// Eingeschalteter Schalter
 pub const ON: Color = 0x1f9d76;
 pub const DANGER: Color = 0xd92d44;
+/// Hinweis: Schrift und Fläche
+pub const CAUTION: Color = 0x8e5510;
+pub const CAUTION_BACK: Color = 0xfdf0d6;
+/// Gewählte Zeile
+pub const SELECTED: Color = 0xe2e1e7;
 /// Schreibtisch, oben und unten
 pub const DESKTOP_COLORS: (Color, Color) = (0xeef0f4, 0xccd1db);
 /// Konsole

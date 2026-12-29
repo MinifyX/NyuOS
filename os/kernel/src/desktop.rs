@@ -369,6 +369,8 @@ struct Desktop {
     /// Alle Symbole und die Auswahl in dieser Farbe, wenn der Benutzer das will
     tint: Option<grafik::Color>,
     day: day::Day,
+    /// Der Zeiger fehlt im Bild, nur solange `copies_plain` eines macht.
+    no_pointer: bool,
     /// Hintergrundbild, fertig gerechnet. Ohne Speicher dafür gibt es nur einen Verlauf.
     wallpaper: Option<Surface>,
     /// Selbst gewählt, nicht das vom ersten Einschalten
@@ -596,6 +598,7 @@ fn open(screen: Framebuffer, log: &str) {
         cache: TextCache::new(),
         tint: None,
         day: Default::default(),
+        no_pointer: false,
         wallpaper: None,
         own_wallpaper: false,
         on_card: false,
@@ -713,7 +716,7 @@ fn run() {
             }
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
-            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_ask(), desktop.animate_bar(),
+            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_ask(), desktop.animate_bar(),
                 desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
