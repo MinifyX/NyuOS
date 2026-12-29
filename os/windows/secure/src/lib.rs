@@ -86,6 +86,11 @@ pub fn program_roots() -> Vec<u8> {
     read(r"C:\Windows\Programmzertifikate.bin").unwrap_or_default()
 }
 
+/// Die Liste der Aussteller, denen NyuOS nur bei Zeitstempeln vertraut
+pub fn stamp_roots() -> Vec<u8> {
+    read(r"C:\Windows\Zeitstempelzertifikate.bin").unwrap_or_default()
+}
+
 /// Hat jemand auf diesem Weg etwas zurückgezogen? Eine Antwort für jedes Zertifikat außer dem Stammzertifikat am Ende. `cached`: ohne ins Netz zu gehen
 pub fn revoked(path: &[Vec<u8>], cached: bool) -> Vec<State> {
     let below = &path[..path.len().saturating_sub(1)];

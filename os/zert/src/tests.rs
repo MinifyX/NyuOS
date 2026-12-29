@@ -124,7 +124,10 @@ mod programs {
     }
 
     fn parts() -> Vec<Vec<u8>> {
-        let (mut rest, mut parts) = (&include_bytes!("../pruef/programme.bin")[..], Vec::new());
+        split(include_bytes!("../pruef/programme.bin"))
+    }
+    fn split(mut rest: &[u8]) -> Vec<Vec<u8>> {
+        let mut parts = Vec::new();
         while let Some((length, after)) = rest.split_first_chunk() {
             let (one, after) = after.split_at(u32::from_le_bytes(*length) as usize);
             parts.push(one.to_vec());
@@ -156,6 +159,24 @@ mod programs {
         // Ein Stammzertifikat aus der Datei selbst zählt nicht.
         assert_eq!(signer(&parts[1], &roots(&crate::tests::chain("wurzeln")[0]), NOW), Err(Fault::Unknown));
     }
+    /// Wem das System nur bei Zeitstempeln vertraut, der bestätigt die Zeit und sonst nichts.
+    #[test]
+    fn only_stamps() {
+        let parts = split(include_bytes!("../pruef/zeitstempel.bin"));
+        let [root, clock, good, swapped] = &parts[..] else { panic!() };
+        let list = |one: &[u8]| [&(one.len() as u32).to_le_bytes()[..], one].concat();
+        assert_eq!(signer(good, &roots(root), NOW), Err(Fault::Expired));
+        let trusted = roots(root).with_stamps(list(clock));
+        assert_eq!(signer(good, &trusted, NOW).as_deref(), Ok("Beispiel GmbH"));
+        // Auch als es noch galt, war das Programm vom Falschen bestätigt.
+        for now in [NOW, 1_590_000_000] {
+            assert_eq!(signer(swapped, &trusted, now), Err(Fault::Unknown));
+        }
+        assert!(trusted.has(root) && !trusted.has(clock));
+        let own = crate::Certificate::read(clock).unwrap();
+        assert!(!crate::trace(own, &[], &trusted, None, NOW).is_trusted);
+        assert!(crate::path_to(std::slice::from_ref(clock), &trusted, "microsoft.com", NOW).is_none());
+    }
     #[test]
     fn nothing_may_change() {
         let parts = parts();
@@ -177,12 +198,13 @@ mod programs {
         }
         assert!(signer(&[&file[..], b"mehr"].concat(), &trusted, NOW).is_err());
     }
-    /// `PROGRAMM=setup.exe WURZELN=stammzertifikate.pem cargo test -- --ignored --nocapture real`
+    /// `PROGRAMM=setup.exe WURZELN=Stammzertifikate.bin ZEITSTEMPEL=Zeitstempelzertifikate.bin cargo test -- --ignored --nocapture real`
     #[test]
     #[ignore = "braucht eine echte Datei"]
     fn real() {
         let file = std::fs::read(std::env::var("PROGRAMM").unwrap()).unwrap();
-        let roots = Roots::new(std::fs::read(std::env::var("WURZELN").unwrap()).unwrap());
+        let roots = Roots::new(std::fs::read(std::env::var("WURZELN").unwrap()).unwrap())
+            .with_stamps(std::env::var("ZEITSTEMPEL").map(|file| std::fs::read(file).unwrap()).unwrap_or_default());
         let now = std::env::var("ZEIT").ok().map(|time| time.parse().unwrap()).unwrap_or(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs());
         println!("{:?}", signer(&file, &roots, now));
     }

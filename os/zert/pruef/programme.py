@@ -4,8 +4,11 @@
 Jedes Stück hat seine Länge (4 Bytes) davor: das Stammzertifikat, dann vier kleine PE-Dateien, unterschrieben von „Beispiel GmbH“ (RSA),
 „Beispiel GmbH“ (P-384), jemandem mit einem Zertifikat nur für Server und jemandem mit einem, das nicht sagt, wofür es ist.
 Danach sechs mit einem Zertifikat, das nur 2020 galt: mit gültigem Zeitstempel, ohne, mit einem von 2022, mit dem für ein anderes
-Programm, mit einem von jemandem, der keine ausstellen darf, und eins, dessen Zertifikat Zeitstempel ausschließt."""
-import hashlib, pathlib, struct, subprocess, tempfile
+Programm, mit einem von jemandem, der keine ausstellen darf, und eins, dessen Zertifikat Zeitstempel ausschließt.
+
+`python programme.py zeitstempel` erzeugt stattdessen nur zeitstempel.bin: zwei Stammzertifikate, dann eine Datei vom ersten mit einem Zeitstempel vom zweiten
+und eine umgekehrt. Die Zertifikate der Programme galten nur 2020."""
+import hashlib, pathlib, struct, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).parent
 
@@ -108,6 +111,17 @@ with tempfile.TemporaryDirectory() as folder:
     LONG = {"start": "20190101000000Z"}
     root = make("Wurzel", None, RSA, CA, **LONG)[0]
     middle = make("Mitte", "Wurzel", EC, CA + "extendedKeyUsage=codeSigning\n", **LONG)[0]
+    if sys.argv[1:] == ["zeitstempel"]:
+        make("Uhr", None, RSA, CA, **LONG)
+        pair, parts = ("Wurzel", "Uhr"), []
+        for name in pair:
+            parts.append((folder / f"{name}.der").read_bytes())
+        for name, other in (pair, pair[::-1]):
+            own = make(f"Programm {name}", name, EC, "extendedKeyUsage=codeSigning\n", start="20200101000000Z", end="20210101000000Z")
+            clock = make(f"Zeit {other}", other, EC, "extendedKeyUsage=critical,timeStamping\n", **LONG)
+            parts.append(signed(*own, [], stamp(b"20200601120000Z", *clock, [])))
+        (HERE / "zeitstempel.bin").write_bytes(b"".join(struct.pack("<I", len(part)) + part for part in parts))
+        sys.exit()
     parts = [root]
     for name, kind, extra in [("RSA", RSA, "extendedKeyUsage=critical,codeSigning"), ("EC", EC, "extendedKeyUsage=codeSigning"), ("Server", EC, "extendedKeyUsage=serverAuth"),
                               ("Ohne", EC, "basicConstraints=CA:FALSE")]:

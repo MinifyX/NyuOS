@@ -414,6 +414,7 @@ def build(selftest=False, measure=False):
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
     files["Windows/Programmzertifikate.bin"] = roots(False, "programmzertifikate.pem")
+    files["Windows/Zeitstempelzertifikate.bin"] = roots(False, "zeitstempelzertifikate.pem")
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)

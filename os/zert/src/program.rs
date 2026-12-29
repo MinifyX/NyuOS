@@ -25,7 +25,7 @@ const STAMP: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 3, 3, 1];
 /// Eine zweite Unterschrift an der ersten: Für ganz alte Windows-Versionen unterschreiben manche außen noch mit SHA-1.
 const NESTED: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 4, 1];
 /// Wofür das Zertifikat dessen gilt, der die Zeit bestätigt
-const STAMPS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 8];
+pub(crate) const STAMPS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 8];
 /// Mit diesem Zweck endet die Unterschrift mit dem Zertifikat, Zeitstempel hin oder her.
 const LIFETIME: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 10, 3, 13];
 const ORGANIZATION: &[u8] = &[0x55, 4, 10];
@@ -74,7 +74,8 @@ impl Layout {
         Some(Layout { parts: [0..checksum, checksum + 4..entry, entry + 8..at], signature: at..size })
     }
 }
-fn organization(name: &[u8]) -> Option<String> {
+/// Die Firma in einem Namen aus einem Zertifikat, etwa `Certificate::subject`
+pub fn organization(name: &[u8]) -> Option<String> {
     let (mut parts, mut found) = (Der(name), None);
     while !parts.is_empty() {
         let mut set = parts.inside(SET)?;
@@ -269,7 +270,7 @@ impl<'a> Signed<'a> {
 /// Durfte dieser hier die Zeit bestätigen?
 fn confirm(certificates: &[Vec<u8>], own: usize, roots: &Roots, then: u64) -> Option<(u64, Vec<Vec<u8>>)> {
     let own = Certificate::read(&certificates[own]).ok()?;
-    let found = chain::trace(own, certificates, roots, Some(STAMPS), then);
+    let found = chain::trace_stamp(own, certificates, roots, then);
     (own.purposes.is_some() && found.faults.is_empty()).then_some((then, found.path))
 }
 struct Signer<'a> {

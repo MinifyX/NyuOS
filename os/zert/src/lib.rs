@@ -19,7 +19,7 @@ mod tests;
 pub use chain::{check, describe, judge, path_to, trace, Roots, Trace};
 pub use name::{is_address, is_host};
 pub use krypto::rsa::Kind;
-pub use program::{examine, examine_package, has_signed, signer, signer_of, Examined, Layout, LONGEST};
+pub use program::{examine, examine_package, has_signed, organization, signer, signer_of, Examined, Layout, LONGEST};
 use der::*;
 use krypto::{ed25519, hash::{Hash, Sha256, Sha384, Sha512}, p256, p384, rsa};
 
