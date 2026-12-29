@@ -31,12 +31,12 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was fehlt
 
-- Browser, WLAN, MSI-Installer, Ton und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos auf YouTube laufen, aber ohne Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser, WLAN, MSI-Installer, Mikrofon und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Verlässlicher Betrieb auf echten PCs
 
 ## Was geplant ist
 
-- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Ton, Video, Drucken, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
+- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Mikrofon, Video, Drucken, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
 - Danach VS Code und Discord und 3D-Grafik mit DirectX 11
 - Den Kernel soll es auch einzeln geben, damit andere ein eigenes System darauf bauen können
 - Dokumente aus Scannen, Drucken und Mail in Paperless-ngx, Papra, UwUDocs, Nextcloud und anderen offenen Systemen ablegen und über die Suche wiederfinden, mit offener Schnittstelle für alle übrigen

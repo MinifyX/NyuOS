@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Ton auf drei Wegen: WASAPI, `waveOut` und `PlaySound`. `run.py` nimmt auf, was die Karte bekommt, und misst Höhe und Lautstärke nach.
+use crate::wide;
+use alloc::{vec, vec::Vec};
+use ::com::{guid, Guid};
+use core::ptr::{null, null_mut};
+use nt::Word;
+
+#[bridge::import]
+#[link(name = "ole32", kind = "raw-dylib")]
+extern "system" {
+    fn CoInitializeEx(reserved: u64, kind: u32) -> u32;
+    fn CoUninitialize();
+    fn CoCreateInstance(class: *const u8, outer: u64, context: u32, interface: *const u8, result: *mut u64) -> u32;
+    fn CoTaskMemFree(memory: *mut u16);
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateEventW(security: u64, manual: i32, set: i32, name: *const u16) -> u64;
+    fn CloseHandle(handle: u64) -> i32;
+    fn WaitForSingleObject(handle: u64, milliseconds: u32) -> u32;
+    fn Sleep(milliseconds: u32);
+}
+#[bridge::import]
+#[link(name = "winmm", kind = "raw-dylib")]
+extern "system" {
+    fn waveOutGetNumDevs() -> u32;
+    fn waveOutOpen(result: *mut u64, device: u32, format: *const u8, target: u64, instance: u64, flags: u32) -> u32;
+    fn waveOutPrepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveOutUnprepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveOutWrite(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveOutPause(handle: u64) -> u32;
+    fn waveOutRestart(handle: u64) -> u32;
+    fn waveOutReset(handle: u64) -> u32;
+    fn waveOutClose(handle: u64) -> u32;
+    fn waveOutGetPosition(handle: u64, time: *mut [u32; 3], size: u32) -> u32;
+    fn waveOutGetDevCapsW(device: u64, caps: *mut u8, size: u32) -> u32;
+    fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
+}
+/// WAVEHDR
+#[repr(C)]
+struct Header {
+    data: Word,
+    length: u32,
+    recorded: u32,
+    user: Word,
+    flags: u32,
+    loops: u32,
+    next: Word,
+    reserved: Word,
+}
+const DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e]);
+const ENUMERATOR: Guid = guid(0xa956_64d2, 0x9614, 0x4f35, [0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6]);
+const CLIENT: Guid = guid(0x1cb9_ad4c, 0xdbfa, 0x4c32, [0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2]);
+const RENDER: Guid = guid(0xf294_acfc, 0x3146, 0x4483, [0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2]);
+const CLOCK: Guid = guid(0xcd63_314f, 0x3fba, 0x4a1b, [0x81, 0x2c, 0xef, 0x96, 0x35, 0x87, 0x28, 0xe7]);
+const VOLUME: Guid = guid(0x87ce_5498, 0x68d6, 0x44e5, [0x92, 0x15, 0x6d, 0xa4, 0x7e, 0xf8, 0x83, 0xd8]);
+
+/// Ruft Methode `$at` auf. Alle Werte stehen in der Breite des Programms.
+macro_rules! call {
+    ($object:expr, $at:literal $(, $value:expr => $kind:ty)*) => {{
+        let object = $object;
+        let method: unsafe extern "system" fn(Word $(, $kind)*) -> u32 = ::com::method(object.into(), $at);
+        method(object $(, $value)*)
+    }};
+}
+/// Eine Sinuswelle, `steps` Werte je Runde. Ohne Bibliothek dreht sich dafür ein Zeiger im Kreis.
+fn wave(steps: f64, count: usize) -> Vec<f64> {
+    let angle = core::f64::consts::TAU / steps;
+    let square = angle * angle;
+    let turn = (1..16).rev().fold(1.0, |sum, n| 1.0 - sum * square / f64::from((2 * n - 1) * 2 * n));
+    let side = (1..16).rev().fold(1.0, |sum, n| 1.0 - sum * square / f64::from(2 * n * (2 * n + 1))) * angle;
+    let (mut x, mut y) = (1.0, 0.0);
+    (0..count).map(|_| {
+        let value = y;
+        (x, y) = (x * turn - y * side, x * side + y * turn);
+        value
+    }).collect()
+}
+
+/// Links 400 Hertz, halb laut, als Kommazahlen
+unsafe fn modern() {
+    let (mut devices, mut result) = (0u64, 0);
+    assert_eq!(CoCreateInstance((&DEVICES as *const Guid).cast(), 0, 1, (&ENUMERATOR as *const Guid).cast(), &mut devices), 0);
+    let devices = devices as Word;
+    let (mut device, mut list, mut count, mut name) = (0, 0, 9u32, null_mut::<u16>());
+    // Aufnehmen geht noch nicht: E_NOTFOUND
+    assert_eq!(call!(devices, 4, 1 => u32, 0 => u32, &mut result => *mut Word), 0x8007_0490);
+    assert_eq!(call!(devices, 3, 2 => u32, 1 => u32, &mut list => *mut Word), 0);
+    assert_eq!((call!(list, 3, &mut count => *mut u32), count), (0, 1));
+    assert_eq!(call!(devices, 4, 0 => u32, 0 => u32, &mut device => *mut Word), 0);
+    // Über seine Kennung findet man es wieder.
+    assert_eq!(call!(device, 5, &mut name => *mut *mut u16), 0);
+    assert_eq!(call!(devices, 5, name => *const u16, &mut result => *mut Word), 0);
+    ::com::release(result.into());
+    CoTaskMemFree(name);
+    let (mut client, mut format, mut period, mut frames) = (0, null_mut::<u8>(), 0i64, 0u32);
+    assert_eq!(call!(device, 3, &CLIENT => *const Guid, 1 => u32, 0 => Word, &mut client => *mut Word), 0);
+    assert_eq!(call!(client, 4, &mut frames => *mut u32), 0x8889_0001);
+    assert_eq!(call!(client, 8, &mut format => *mut *mut u8), 0);
+    // Zwei Kanäle, 48000 Hertz, 8 Bytes je Bild
+    assert_eq!((format.add(2).cast::<u16>().read(), format.add(4).cast::<u32>().read(), format.add(12).cast::<u16>().read()), (2, 48_000, 8));
+    assert_eq!((call!(client, 9, &mut period => *mut i64, null_mut() => *mut i64), period), (0, 100_000));
+    // Mit einer anderen Rate nur, wenn das Programm das Umrechnen erlaubt
+    let (other, mut closest) = (shape(1, 44_100, 16, 1), null_mut::<u8>());
+    assert_eq!(call!(client, 7, 0 => u32, other.as_ptr() => *const u8, &mut closest => *mut *mut u8), 1);
+    CoTaskMemFree(closest.cast());
+    assert_eq!(call!(client, 3, 0 => u32, 0 => u32, 0 => i64, 0 => i64, other.as_ptr() => *const u8, null() => *const Guid), 0x8889_0008);
+    assert_eq!(call!(client, 3, 1 => u32, 0 => u32, 0 => i64, 0 => i64, format => *const u8, null() => *const Guid), 0x8889_000e);
+    assert_eq!(call!(client, 3, 0 => u32, 0x4_0000 => u32, 1_000_000 => i64, 0 => i64, format => *const u8, null() => *const Guid), 0);
+    CoTaskMemFree(format.cast());
+    assert_eq!((call!(client, 4, &mut frames => *mut u32), frames), (0, 4800));
+    assert_eq!(call!(client, 10), 0x8889_0014, "Ohne Ereignis startet er nicht");
+    let event = CreateEventW(0, 0, 0, null());
+    assert_eq!(call!(client, 13, event as Word => Word), 0);
+    let (mut render, mut clock, mut volume) = (0, 0, 0);
+    for (kind, place) in [(&RENDER, &mut render), (&CLOCK, &mut clock), (&VOLUME, &mut volume)] {
+        assert_eq!(call!(client, 14, kind => *const Guid, place => *mut Word), 0);
+    }
+    assert_eq!(call!(volume, 3, 1.5 => f32, null() => *const Guid), 0x8007_0057);
+    assert_eq!(call!(volume, 3, 0.5 => f32, null() => *const Guid), 0);
+    let sound = wave(120.0, 24_000);
+    let (mut at, mut started, mut last) = (0, false, 0u64);
+    while at < sound.len() {
+        let (mut waiting, mut data) = (0u32, null_mut::<u8>());
+        assert_eq!(call!(client, 6, &mut waiting => *mut u32), 0);
+        assert_eq!(call!(render, 3, frames - waiting + 1 => u32, &mut data => *mut *mut u8), 0x8889_0006);
+        let count = ((frames - waiting) as usize).min(sound.len() - at);
+        if count > 0 {
+            assert_eq!(call!(render, 3, count as u32 => u32, &mut data => *mut *mut u8), 0);
+            for (i, value) in sound[at..at + count].iter().enumerate() {
+                data.cast::<[f32; 2]>().add(i).write([*value as f32, 0.0]);
+            }
+            assert_eq!(call!(render, 4, count as u32 => u32, 0 => u32), 0);
+            at += count;
+        }
+        if !started {
+            started = true;
+            assert_eq!(call!(client, 10), 0);
+            assert_eq!(call!(client, 10), 0x8889_0005);
+        }
+        assert_eq!(WaitForSingleObject(event, 2000), 0, "Der Mischer meldet sich nicht");
+        let (mut place, mut time) = (0u64, 0u64);
+        assert_eq!(call!(clock, 4, &mut place => *mut u64, &mut time => *mut u64), 0);
+        assert!(place >= last && place <= 8 * at as u64 && time != 0, "{place} nach {last}, {at}");
+        last = place;
+    }
+    // Am Ende war alles zu hören, und zwar genau so viel.
+    for _ in 0..200 {
+        assert_eq!(call!(clock, 4, &mut last => *mut u64, null_mut() => *mut u64), 0);
+        if last == 8 * sound.len() as u64 {
+            break;
+        }
+        Sleep(10);
+    }
+    assert_eq!(last, 8 * sound.len() as u64);
+    assert_eq!((call!(client, 11), call!(client, 11), call!(client, 12)), (0, 1, 0));
+    assert_eq!((call!(clock, 4, &mut last => *mut u64, null_mut() => *mut u64), last), (0, 0));
+    assert_eq!(call!(volume, 3, 1.0 => f32, null() => *const Guid), 0);
+    for object in [volume, clock, render, client, device, list, devices] {
+        ::com::release(object.into());
+    }
+    CloseHandle(event);
+}
+/// WAVEFORMATEX
+fn shape(channels: u16, rate: u32, bits: u16, kind: u16) -> Vec<u8> {
+    let frame = channels * bits / 8;
+    [&kind.to_le_bytes()[..], &channels.to_le_bytes(), &rate.to_le_bytes(), &(rate * u32::from(frame)).to_le_bytes(), &frame.to_le_bytes(), &bits.to_le_bytes(), &[0, 0]].concat()
+}
+/// Rechts 800 Hertz mit 44100 Werten in der Sekunde, in fünf Stücken
+unsafe fn older() {
+    const SIZE: u32 = size_of::<Header>() as u32;
+    let mut caps = [0u8; 84];
+    assert_eq!((waveOutGetNumDevs(), waveOutGetDevCapsW(0, caps.as_mut_ptr(), 84), caps[76]), (1, 0, 2));
+    let format = shape(2, 44_100, 16, 1);
+    let (event, mut out) = (CreateEventW(0, 0, 0, null()), 0);
+    assert_eq!(waveOutOpen(null_mut(), 0, format.as_ptr(), 0, 0, 1), 0);
+    assert_eq!(waveOutOpen(&mut out, u32::MAX, format.as_ptr(), event, 0, 0x5_0000), 0);
+    let sound: Vec<[i16; 2]> = wave(44_100.0 / 800.0, 22_050).into_iter().map(|value| [0, (value * 8000.0) as i16]).collect();
+    let mut headers: Vec<Header> = sound.chunks(4410).map(|part| Header { data: part.as_ptr() as Word, length: 4 * part.len() as u32, recorded: 0, user: 0, flags: 0, loops: 0,
+        next: 0, reserved: 0 }).collect();
+    assert_eq!(waveOutWrite(out, &mut headers[0], SIZE), 34, "Nicht vorbereitet");
+    // Angehalten wartet alles.
+    assert_eq!(waveOutPause(out), 0);
+    for header in &mut headers {
+        assert_eq!((waveOutPrepareHeader(out, header, SIZE), waveOutWrite(out, header, SIZE)), (0, 0));
+    }
+    Sleep(50);
+    assert!(headers.iter().all(|header| (&raw const header.flags).read_volatile() & 0x11 == 0x10));
+    assert_eq!((waveOutClose(out), waveOutRestart(out)), (33, 0));
+    for _ in 0..400 {
+        if headers.iter().all(|header| (&raw const header.flags).read_volatile() & 0x11 == 1) {
+            break;
+        }
+        WaitForSingleObject(event, 10);
+    }
+    assert!(headers.iter().all(|header| (&raw const header.flags).read_volatile() & 0x11 == 1), "Nicht alles gespielt");
+    Sleep(100);
+    let mut time = [2, 0, 0];
+    assert_eq!(waveOutGetPosition(out, &mut time, 12), 0);
+    // Beim Umrechnen bleiben zuletzt wenige Werte liegen.
+    assert!((22_000..=22_050).contains(&time[1]), "{}", time[1]);
+    for header in &mut headers {
+        assert_eq!(waveOutUnprepareHeader(out, header, SIZE), 0);
+    }
+    // Zurücksetzen gibt alles sofort wieder her.
+    let silence = vec![0u8; 44_100 * 4];
+    let mut long = Header { data: silence.as_ptr() as Word, length: silence.len() as u32, recorded: 0, user: 0, flags: 0, loops: 0, next: 0, reserved: 0 };
+    assert_eq!((waveOutPrepareHeader(out, &mut long, SIZE), waveOutWrite(out, &mut long, SIZE), waveOutReset(out)), (0, 0, 0));
+    assert_eq!((long.flags & 0x11, waveOutUnprepareHeader(out, &mut long, SIZE), waveOutClose(out), waveOutClose(out)), (1, 0, 0, 5));
+    CloseHandle(event);
+}
+/// Auf beiden Seiten 1000 Hertz, ein Kanal, 8 Bit, 24000 Werte in der Sekunde
+unsafe fn clip() {
+    let sound: Vec<u8> = wave(24.0, 12_000).into_iter().map(|value| (128.5 + value * 64.0) as u8).collect();
+    let form = &shape(1, 24_000, 8, 1)[..16];
+    let file = [b"RIFF", &(36 + sound.len() as u32).to_le_bytes()[..], b"WAVEfmt ", &16u32.to_le_bytes(), form, b"data", &(sound.len() as u32).to_le_bytes(), &sound].concat();
+    assert_eq!(PlaySoundW(file.as_ptr().cast(), 0, 4), 1);
+    assert_eq!(PlaySoundW(wide("C:\\gibt-es-nicht.wav").as_ptr(), 0, 0x2_0002), 0);
+    assert_eq!(PlaySoundW(null(), 0, 0), 1);
+}
+pub fn run() {
+    unsafe {
+        assert_eq!(CoInitializeEx(0, 0), 0);
+        modern();
+        CoUninitialize();
+        Sleep(100);
+        older();
+        Sleep(100);
+        clip();
+        Sleep(200);
+    }
+}

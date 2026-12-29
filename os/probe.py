@@ -23,6 +23,7 @@ Jede Angabe ist ein Schritt:
 
 --unsichtbar startet ohne Fenster, --langsam ohne Hilfe der echten CPU wie in den Tests.
 --netz steckt eine Netzwerkkarte ein, die VM kommt damit ins Internet und erreicht diesen Rechner unter 10.0.2.2.
+--ton nimmt auf, was die Tonkarte bekommt, und legt es in build/probe/ton.wav.
 --karte nimmt die Grafikkarte der VM mit eigenem Treiber statt nur ihren Bildspeicher.
 --bildschirm=1024x768 meldet einen anderen Bildschirm, --bildschirm=3840x2160x600 auch seine Breite in mm. Das Laufwerk ist jedes Mal neu."""
 import os, subprocess, sys, time
@@ -49,7 +50,7 @@ def main(steps):
     hidden, slow = "--unsichtbar" in steps, "--langsam" in steps
     screen = next((step.split("=")[1] for step in steps if step.startswith("--bildschirm=")), "1280x800")
     screen = tuple(map(int, screen.split("x")))
-    steps = [step for step in steps if not step.startswith(("--unsichtbar", "--langsam", "--bildschirm=", "--konten=", "--karte", "--netz", "--laufwerk"))]
+    steps = [step for step in steps if not step.startswith(("--unsichtbar", "--langsam", "--bildschirm=", "--konten=", "--karte", "--netz", "--ton", "--laufwerk"))]
     folder = run.BUILD / "probe"
     folder.mkdir(parents=True, exist_ok=True)
     accounts = next((step.split("=")[1] for step in sys.argv if step.startswith("--konten=")), None)
@@ -63,7 +64,7 @@ def main(steps):
     log.unlink(missing_ok=True)
     vm = subprocess.Popen(run.command(
         boot, folder, *run.disk_options("build/probe/c.img"), *(run.second_disk("build/probe/d.img") if "--laufwerk" in sys.argv else []), "-serial", "file:build/probe/log.txt", "-cpu", run.MODERN, "-smp", str(1 if slow else run.VIEW_CORES),
-        *(["-accel", "tcg"] if slow else run.FAST), *(run.NETWORK if "--netz" in sys.argv else []),
+        *(["-accel", "tcg"] if slow else run.FAST), *(run.NETWORK if "--netz" in sys.argv else []), *(run.sound_card("wav,path=build/probe/ton.wav") if "--ton" in sys.argv else []),
         *(["-display", "none"] if hidden else []),
         *(["-vnc", f"127.0.0.1:{PORT + 1 - 5900}", *run.second_screen(PORT + 2),
            # Mit dieser Maus geht es auf den zweiten Bildschirm, die andere meldet Stellen auf dem ersten.

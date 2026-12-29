@@ -7,10 +7,11 @@ Der Kernel hat nur wenige eigene Treiber. Sie reichen für eine virtuelle Maschi
 | Datenträger | virtio, dazu ein Laufwerk im Arbeitsspeicher |
 | Netzwerk | virtio und einige Karten von Intel |
 | Grafik | virtio, sonst das Bild der Firmware |
+| Ton | HD Audio, nur Ausgabe |
 | USB | Tastaturen, Mäuse und Verteiler an xHCI |
 | Ohne USB | Tastatur und Maus über PS/2 |
 
-Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. Ton, WLAN und 3D-Grafik fehlen ebenfalls.
+Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. WLAN und 3D-Grafik fehlen ebenfalls.
 
 ## Geräte finden: PCI und ACPI
 
@@ -21,6 +22,17 @@ ACPI sind Tabellen der Firmware, die den Rest beschreiben. `acpi.rs` liest darau
 ## Interrupts: APIC
 
 Mit einem Interrupt meldet ein Gerät, dass es etwas zu tun gibt. `apic.rs` leitet diese Meldungen an den ersten Prozessorkern. Dort passiert nur das Nötigste, die Arbeit macht danach ein Thread. Auch der Zeitgeber für den Scheduler sitzt hier.
+
+## Ton: HD Audio
+
+`sound.rs` ist der Mischer, `sound/hda.rs` der Treiber für die Karte. HD Audio ist ein offener Standard, nach dem fast jeder PC seinen Ton ausgibt.
+
+- **Form:** Der Kernel kennt nur eine: 48000 Paare in der Sekunde, links und rechts, je 16 Bit. Alles andere rechnen die Windows-Bibliotheken vorher um, siehe `os/windows/sysmisc/src/sound`.
+- **Mischen:** Jedes Programm öffnet eigene Ströme und schreibt hinein. Ein Thread mit hohem Vorrang legt alle 10 ms ein neues Stück zusammen und hält der Karte 30 ms voraus. Spielt eine Sekunde lang niemand etwas, ruht die Karte.
+- **Karte:** Der Treiber sucht von jedem Ausgang aus den Weg zurück zu einem Wandler und öffnet ihn. Was die Karte dabei antwortet, wird geprüft, bevor es jemand benutzt.
+- **Ausprobieren:** Der Test `ton` spielt drei bekannte Töne. QEMU nimmt sie auf, und `run.py` misst Höhe und Lautstärke nach.
+
+Aufnehmen, HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
 
 ## virtio
 

@@ -7,7 +7,7 @@
   python run.py --test programme smap   nur diese Tests
   python run.py --test --zeigen fremde  zum Zuschauen: nacheinander, jeder in einem Fenster
 """
-import base64, threading, hashlib, json, os, random, re, shutil, socket, struct, subprocess, sys, time
+import base64, cmath, threading, hashlib, json, math, operator, os, random, re, shutil, socket, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -79,6 +79,8 @@ TESTS = {
     "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Test Fremde Programme: OK"],
     "miteinander": [OK, "COM: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
+    # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
+    "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
     # Dateimanager und Speicherplatz
     "dateien": [OK, "dateimanager: OK", "Test Dateien: OK"],
@@ -142,7 +144,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "agenten": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "agenten": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -164,9 +166,9 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "miteinander", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten"):
+for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -191,6 +193,11 @@ USB = ["-machine", "i8042=off,vmport=off", "-device", "qemu-xhci", "-device", "u
        "-device", "usb-kbd,port=1.1", "-device", "usb-mouse,port=1.2"]
 # Nur beim Ansehen: Die VM kommt wie ein gewöhnliches Programm dieses PCs ins Netz, von außen ist sie nicht zu erreichen.
 NETWORK = ["-netdev", "user,id=netz,ipv6=off", "-device", "virtio-net-pci,netdev=netz,disable-legacy=on,romfile="]
+def sound_card(driver):
+    """Tonkarte der VM. `driver`: wohin QEMU den Ton gibt"""
+    return ["-audiodev", f"{driver},id=ton,out.frequency=48000", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton"]
+# Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs.
+SPEAKERS = sound_card({"win32": "dsound", "darwin": "coreaudio"}.get(sys.platform, "sdl"))
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
@@ -649,6 +656,31 @@ def resize_screen(port, width, height):
 def second_screen(port):
     """Betrachter für den zweiten Bildschirm der Karte. Erst wenn dort jemand eine Größe meldet, gilt er als angeschlossen."""
     return ["-vnc", f"127.0.0.1:{port - 5900},display=karte,head=1"]
+
+
+def check_sound(path):
+    """Misst in Schritten von 10 ms, ob die drei Töne aus `sound.rs` in der Aufnahme sind: Höhe und Lautstärke je Seite. Liefert, was fehlt."""
+    data = Path(path).read_bytes()[44:]
+    data = data[:len(data) // 1920 * 1920]
+    values = struct.unpack(f"<{len(data) // 2}h", data)
+    # Je Ton: links Hertz und Höhe, rechts dasselbe
+    wanted = {"WASAPI": ((400, 16384), None), "waveOut": (None, (800, 8000)), "PlaySound": ((1000, 16384), (1000, 16384))}
+    waves = {hertz: [cmath.exp(-2j * math.pi * hertz * at / 48000) for at in range(480)] for hertz in (400, 800, 1000)}
+    def is_tone(side, tone):
+        power = sum(value * value for value in side) / 480
+        if not tone:
+            return power < 4
+        height = abs(sum(map(operator.mul, side, waves[tone[0]]))) / 240
+        # Fast die ganze Leistung steckt in diesem einen Ton.
+        return abs(height - tone[1]) < tone[1] * 0.03 and height * height / 2 > power * 0.995
+    found = dict.fromkeys(wanted, 0)
+    for at in range(0, len(values), 960):
+        sides = values[at:at + 960:2], values[at + 1:at + 960:2]
+        if any(map(any, sides)):
+            for name, tones in wanted.items():
+                found[name] += all(map(is_tone, sides, tones))
+    # Jeder Ton dauert 50 Schritte, an den Rändern und bei einer Lücke zählt einer nicht.
+    return ", ".join(f"{name}: {count} von 50 Schritten" for name, count in found.items() if count < 40)
 
 
 def png_size(path):
@@ -1362,6 +1394,8 @@ def run_test(boot, name, broken_sector):
                 *(display(folder, 1280, 800, card=True) if name == "grafikkarte" else []),
                 *(["-vga", "none", "-device", "virtio-gpu-pci"] if name == "karte-allein" else []),
                 *(["-device", "qemu-xhci"] if name == "erkennen" else []),
+                *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
+                *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
                 memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
     started, text, wrong = time.time(), "", ""
@@ -1500,6 +1534,8 @@ def run_test(boot, name, broken_sector):
         vm.wait()
         if net:
             net.close()
+    if name.startswith("ton") and OK in text and (missing := check_sound(ROOT / path / "ton.wav")):
+        wrong = f"\nFalscher Ton: {missing}"
     if name == "agenten":
         # Was ein Agent nicht darf, verlässt den PC nicht einmal als Frage nach dem Namen.
         for protocol, place, to_port in {*net.seen}:
@@ -1690,4 +1726,4 @@ if __name__ == "__main__":
             make_second_disk(BUILD / "d.img", (524_288,))
         more = second_disk("build/d.img", keep=True)
     subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True), *disk_options("build/c.img"), *more, "-serial", "stdio",
-                           "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, memory="4G"), cwd=ROOT, check=True)
+                           "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *SPEAKERS, memory="4G"), cwd=ROOT, check=True)

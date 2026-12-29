@@ -13,4 +13,5 @@ bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
 base = { path = "../base" }
 client = { path = "../client" }
+com = { path = "../com" }
 netz = { path = "../../netz" }

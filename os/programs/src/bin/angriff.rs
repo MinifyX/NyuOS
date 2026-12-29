@@ -80,6 +80,7 @@ unsafe fn run(name: &[u8], number: u64) {
             idle(0)
         }
         b"netzflut" => network_flood(),
+        b"ton" => sounds(),
         b"handles" => exhaust_handles(),
         b"threads" => threads(),
         b"thread-flut" => thread_flood(),
@@ -1111,6 +1112,72 @@ unsafe fn history_closed() {
         expect!(NtQuerySystemInformation(system::SYSTEM_NETWORK_HISTORY, buffer, length, &mut needed), ACCESS_DENIED);
     }
     assert!(told == [7; 64] && needed == 7);
+}
+/// Falsche Ströme, Zeiger und Werte, dazu mehr Ströme, als es geben darf
+unsafe fn sounds() {
+    use nt::sound::*;
+    let bad = [0, KERNEL, DIRECT, USER_END - 2, 1 << 47, u64::MAX - 20];
+    let (mut stream, mut other, mut state) = (0, 0, SoundState::default());
+    for room in [0, MOST_SOUND + 1, u32::MAX] {
+        expect!(NyuOpenSound(&mut stream, room), INVALID_PARAMETER);
+    }
+    expect!(NyuOpenSound(&mut stream, 1000), SUCCESS);
+    let pairs = [[1i16; 2]; 1001];
+    for place in bad {
+        expect!(NyuOpenSound(place as *mut u64, 1000), ACCESS_VIOLATION);
+        expect!(NyuWriteSound(stream, place as *const [i16; 2], 100), ACCESS_VIOLATION);
+        expect!(NyuQuerySound(stream, place as *mut SoundState), ACCESS_VIOLATION);
+        expect!(NyuQuerySound(0, place as *mut SoundState), ACCESS_VIOLATION);
+    }
+    // Entweder alles oder nichts
+    expect!(NyuWriteSound(stream, pairs.as_ptr(), 1001), INVALID_BUFFER_SIZE);
+    expect!(NyuWriteSound(stream, pairs.as_ptr(), u32::MAX), INVALID_BUFFER_SIZE);
+    expect!(NyuWriteSound(stream, pairs.as_ptr(), 0), SUCCESS);
+    expect!(NyuWriteSound(stream, pairs.as_ptr(), 900), SUCCESS);
+    expect!(NyuWriteSound(stream, pairs.as_ptr(), 101), BUFFER_TOO_SMALL);
+    expect!(NyuQuerySound(stream, &mut state), SUCCESS);
+    assert!((state.written, state.heard, state.waiting, state.room, state.on) == (900, 0, 900, 1000, 0));
+    for (action, value) in [(0, 0), (6, 0), (u32::MAX, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_MUTE, 1), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 0x1_0001 << 32), (SOUND_LOUD, u64::MAX)] {
+        expect!(NyuControlSound(stream, action, value), INVALID_PARAMETER);
+    }
+    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
+        expect!(NyuControlSound(0, action, value), INVALID_PARAMETER);
+    }
+    // Ein Strom ist kein Ereignis, ein Ereignis ist kein Strom, und setzen muss man es dürfen.
+    let (event, weak) = (event(0, EVENT_ALL), event(0, 0x10_0000));
+    expect!(NyuControlSound(stream, SOUND_EVENT, stream), OBJECT_TYPE_MISMATCH);
+    expect!(NyuControlSound(stream, SOUND_EVENT, weak), ACCESS_DENIED);
+    expect!(NyuControlSound(stream, SOUND_EVENT, 0x7777_7770), INVALID_HANDLE);
+    expect!(NyuControlSound(stream, SOUND_EVENT, event), SUCCESS);
+    for wrong in [event, 0x7777_7770] {
+        let status = if wrong == event { Status::OBJECT_TYPE_MISMATCH } else { Status::INVALID_HANDLE };
+        assert!(NyuWriteSound(wrong, pairs.as_ptr(), 1) == status && NyuQuerySound(wrong, &mut state) == status && NyuControlSound(wrong, SOUND_RUN, 1) == status);
+    }
+    // Nur lesen heißt auch: nicht spielen.
+    expect!(NtDuplicateObject(CURRENT_PROCESS, stream, CURRENT_PROCESS, &mut other, FILE_READ_DATA, 0, 0), SUCCESS);
+    expect!(NyuQuerySound(other, &mut state), SUCCESS);
+    expect!(NyuWriteSound(other, pairs.as_ptr(), 1), ACCESS_DENIED);
+    expect!(NyuControlSound(other, SOUND_RUN, 1), ACCESS_DENIED);
+    expect!(NtClose(other), SUCCESS);
+    // Das Ereignis gehört dem Strom mit, auch wenn das Programm es schließt. Im Laufen wird nichts weggeworfen.
+    expect!(NyuControlSound(stream, SOUND_LOUD, 0), SUCCESS);
+    expect!(NyuControlSound(stream, SOUND_RUN, 1), SUCCESS);
+    expect!(NyuControlSound(stream, SOUND_FORGET, 0), INVALID_DEVICE_REQUEST);
+    expect!(NtWaitForSingleObject(event, 0, &-20_000_000), SUCCESS);
+    expect!(NtClose(event), SUCCESS);
+    // Mehr Ströme als erlaubt. Alle spielen, während sie wieder verschwinden.
+    let mut all = [0; MOST_STREAMS - 1];
+    for place in &mut all {
+        expect!(NyuOpenSound(place, MOST_SOUND), SUCCESS);
+        expect!(NyuControlSound(*place, SOUND_LOUD, 0), SUCCESS);
+        expect!(NyuWriteSound(*place, pairs.as_ptr(), 1001), SUCCESS);
+        expect!(NyuControlSound(*place, SOUND_RUN, 1), SUCCESS);
+    }
+    expect!(NyuOpenSound(&mut other, 1), INSUFFICIENT_RESOURCES);
+    for place in all {
+        expect!(NtClose(place), SUCCESS);
+    }
+    expect!(NyuOpenSound(&mut other, 1), SUCCESS);
 }
 unsafe fn network() {
     use net::*;
@@ -3767,6 +3834,7 @@ unsafe fn confined() -> u32 {
         expect!(NyuNotify(action, 1, 0, 0, null(), null()), ACCESS_DENIED);
     }
     expect!(NyuEndSession(0), ACCESS_DENIED);
+    expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
     history_closed();
     hot_keys(true);
@@ -3894,6 +3962,7 @@ unsafe fn contained(number: u64) -> u32 {
         expect!(NyuNotify(action, 1, 0, 0, null(), null()), ACCESS_DENIED);
     }
     expect!(NyuEndSession(0), ACCESS_DENIED);
+    expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
     history_closed();
     hot_keys(true);
@@ -4410,6 +4479,9 @@ unsafe fn random_calls(order: u64) {
     job_attributes.flags = OBJ_OPENIF;
     let mut jobs = [0u64; 3];
     let mut hive = 0u64;
+    // Ein Strom für Ton von Anfang an, einer immer neu
+    let mut songs = [0u64; 2];
+    NyuOpenSound(&mut songs[0], 4000);
     let (branch, sub) = (wide(r"\Registry\User\S-1-5-21-0-0-0-1000"), wide(r"\Registry\User\S-1-5-21-0-0-0-1000\Zufall"));
     let (branch, sub) = (Text::new(&branch.0[..branch.1]), Text::new(&sub.0[..sub.1]));
     let hive_attributes = [Attributes::new(&branch), Attributes::new(&sub)];
@@ -4793,6 +4865,13 @@ unsafe fn random_calls(order: u64) {
                 number::NyuWaitBreak => &[result, flags % 3],
                 number::NyuSetTint => &[[0, 1, 0x100_0000 | flags & 0xff_ffff][flags as usize % 3]],
                 number::NyuSetWindowIcon => &[good[11], [0, own][flags as usize % 2], flags % 100],
+                number::NyuOpenSound => {
+                    NtClose(songs[1]);
+                    &[&raw mut songs[1] as u64, flags % 1000]
+                }
+                number::NyuWriteSound => &[songs[0], own, flags % 100],
+                number::NyuControlSound => &[songs[0], 1 + flags % 5, [0, 1, flags / 8 % 0x1_0000][flags as usize / 8 % 3]],
+                number::NyuQuerySound => &[[0, songs[0]][flags as usize % 2], data],
                 number::NyuCreateSocket => &[at_net(5), flags % 5],
                 number::NyuQueryNetwork => &[data],
                 number::NyuQueryClock => &[data],

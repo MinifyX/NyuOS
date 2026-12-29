@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Geräte und Dienste, die Browser beim Laden verlangen, die es bei uns aber noch nicht gibt: Ton, Grafikkarten, Eingabegeräte,
+//! Geräte und Dienste, die Browser beim Laden verlangen, die es bei uns aber noch nicht gibt: Grafikkarten, Eingabegeräte,
 //! Anmeldung an Domänen, Vorlesehilfen. Alles sagt ehrlich ab. Echt sind nur die Funktionen ganz unten.
 use super::NOT_SUPPORTED;
 use alloc::{format, string::String, vec::Vec};
@@ -42,9 +42,6 @@ refuse! {
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D2D1CreateFactory(4);
     // tbs: kein Sicherheitschip
     NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsip_Submit_Command(7);
-    // avrt: Threads für Ton bevorzugen
-    NOT_SUPPORTED => u64 = 0 => AvSetMmThreadCharacteristicsA(2) AvSetMmThreadCharacteristicsW(2);
-    NOT_SUPPORTED => i32 = 0 => AvRevertMmThreadCharacteristics(1) AvSetMmThreadPriority(2);
     // dhcpcsvc, dnsapi, netapi32
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
         NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
@@ -117,14 +114,11 @@ refuse! {
     NOT_SUPPORTED => i32 = 0 => WinUsb_Initialize(2);
     6 => i32 = 0 => WinUsb_Free(1) WinUsb_GetAssociatedInterface(3) WinUsb_GetOverlappedResult(4) WinUsb_ReadPipe(6) WinUsb_ResetPipe(2)
         WinUsb_SetCurrentAlternateSetting(2) WinUsb_WritePipe(6);
-    // winmm: Es gibt noch keinen Ton, also auch kein Gerät dafür.
-    0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0) waveInGetNumDevs(0) waveOutGetNumDevs(0);
-    NOT_SUPPORTED => i32 = 0 => PlaySoundW(3) PlaySoundA(3);
+    // winmm: MIDI und Aufnehmen gibt es noch nicht, Ausgeben steht in `sound`.
+    0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0) waveInGetNumDevs(0);
     NOT_SUPPORTED => u32 = BAD_DEVICE => midiInAddBuffer(3) midiInClose(1) midiInGetDevCapsW(3) midiInMessage(4) midiInOpen(5) midiInPrepareHeader(3)
         midiInReset(1) midiInStart(1) midiInStop(1) midiInUnprepareHeader(3) midiOutClose(1) midiOutGetDevCapsW(3) midiOutLongMsg(3) midiOutMessage(4)
-        midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3) waveInGetDevCapsA(3) waveInMessage(4)
-        waveOutClose(1) waveOutGetDevCapsA(3) waveOutGetDevCapsW(3) waveOutGetPosition(3) waveOutMessage(4) waveOutOpen(6) waveOutPause(1)
-        waveOutPrepareHeader(3) waveOutReset(1) waveOutRestart(1) waveOutUnprepareHeader(3) waveOutWrite(3);
+        midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3) waveInGetDevCapsA(3) waveInMessage(4);
 }
 
 // Hier steckt ein Wert ganz im Aufruf, mit 32 Bit braucht er mehr Wörter als mit 64.

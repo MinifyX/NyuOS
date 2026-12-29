@@ -77,6 +77,7 @@ unsafe impl<T: Plain, const N: usize> Plain for [T; N] {}
 unsafe impl Plain for nt::afd::PollInfo {}
 unsafe impl Plain for nt::clock::ClockInfo {}
 unsafe impl Plain for nt::event::EventHead {}
+unsafe impl Plain for nt::sound::SoundState {}
 unsafe impl Plain for nt::net::SocketAddress {}
 unsafe impl Plain for nt::net::SocketInfo {}
 unsafe impl Plain for nt::net::SocketPoll {}

@@ -545,12 +545,14 @@ fn built_in(class: &Guid) -> Option<Make> {
     const TASKS: Guid = guid(0x0f87_369f, 0xa4e5, 0x4cfc, [0xbd, 0x3e, 0x73, 0xe6, 0x15, 0x45, 0x72, 0xdd]);
     const SHELL_LINK: Guid = guid(0x2_1401, 0, 0, SYSTEM);
     const DEFAULTS: Guid = guid(0x5912_09c7, 0x767b, 0x42b2, [0x9f, 0xba, 0x44, 0xee, 0x46, 0x15, 0xf2, 0xc7]);
+    const SOUND_DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e]);
     if let Some(new) = xml_version(class) {
         return Some(if new { |interface, result| unsafe { xml(6, interface, result) } } else { |interface, result| unsafe { xml(3, interface, result) } });
     }
     match *class {
         SHELL_LINK => Some(|interface, result| unsafe { shell(c"NyuShellLink", interface, result) }),
         DEFAULTS => Some(|interface, result| unsafe { shell(c"SHCreateAssociationRegistration", interface, result) }),
+        SOUND_DEVICES => Some(|interface, result| unsafe { sound(interface, result) }),
         TASKS => Some(|interface, result| unsafe { task_service(interface, result) }),
         OPEN_DIALOG => Some(|interface, result| unsafe { dialog(0, interface, result) }),
         SAVE_DIALOG => Some(|interface, result| unsafe { dialog(1, interface, result) }),
@@ -605,6 +607,13 @@ unsafe fn shell(name: &core::ffi::CStr, interface: *const Guid, result: *mut u64
 }
 unsafe fn task_service(interface: *const Guid, result: *mut u64) -> u32 {
     let make = GetProcAddress(LoadLibraryW(zero("taskschd.dll").as_ptr()), c"NyuTaskService".as_ptr().cast());
+    if make == 0 {
+        return CLASS_NOT_REGISTERED;
+    }
+    bridge::call!(make; unsafe extern "system" fn(*const Guid, *mut u64) -> u32; interface, result)
+}
+unsafe fn sound(interface: *const Guid, result: *mut u64) -> u32 {
+    let make = GetProcAddress(LoadLibraryW(zero("mmdevapi.dll").as_ptr()), c"NyuSoundDevices".as_ptr().cast());
     if make == 0 {
         return CLASS_NOT_REGISTERED;
     }

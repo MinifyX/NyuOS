@@ -2,7 +2,7 @@
 //! Ein- und Ausstieg des Kernels: Segmenttabelle, Notfall-Stapel, CPU-Ausnahmen,
 //! Interrupts und Systemaufrufe.
 use crate::{apic, console, halt, keyboard, memory::{space::Roots, stacks, tlb, user}, network, port::write_msr,
-    process, scheduler, syscall, usb, virtio};
+    process, scheduler, sound, syscall, usb, virtio};
 use nt::Status;
 use core::{arch::{asm, global_asm}, mem::{offset_of, size_of}, ptr::{addr_of, addr_of_mut, null_mut},
     sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering}};
@@ -29,6 +29,7 @@ pub const GRAPHICS: usize = 38;
 pub const TABLES: usize = 39;
 /// Ein anderer Kern bittet, neu zu entscheiden, wer läuft.
 pub const RESCHEDULE: usize = 40;
+pub const SOUND: usize = 42;
 pub const SPURIOUS: usize = 255;
 /// `int 29h`: So beendet sich ein Windows-Programm sofort, wenn es einen Angriff bemerkt.
 pub const FAST_FAIL: usize = 0x29;
@@ -36,7 +37,7 @@ pub const FAST_FAIL: usize = 0x29;
 const UNEXPECTED: usize = 254;
 /// Hierhin kommen Störimpulse des alten Interrupt-Controllers.
 pub const OLD_CONTROLLER: usize = 0xe0;
-const DEVICES: [usize; 12] = [TIMER, KEYBOARD, DISK, MOUSE, USB, NETWORK, GRAPHICS, TABLES, RESCHEDULE, FAST_FAIL, UNEXPECTED, SPURIOUS];
+const DEVICES: [usize; 13] = [TIMER, KEYBOARD, DISK, MOUSE, USB, NETWORK, GRAPHICS, TABLES, RESCHEDULE, FAST_FAIL, SOUND, UNEXPECTED, SPURIOUS];
 const GS_BASE: u32 = 0xc000_0101;
 /// Damit tauscht `swapgs`.
 const OTHER_GS_BASE: u32 = 0xc000_0102;
@@ -361,6 +362,7 @@ global_asm!(
     EXCEPTION 40 0
     EXCEPTION 255 0
     EXCEPTION 41 0
+    EXCEPTION 42 0
     EXCEPTION 254 0
 
     exception_common:
@@ -552,7 +554,7 @@ global_asm!(
         .endr
     device_table:
         .set device_count, 0
-        .irp number, 32,33,34,35,36,37,38,39,40,41,254,255
+        .irp number, 32,33,34,35,36,37,38,39,40,41,42,254,255
         .quad exception_\number
         .set device_count, device_count + 1
         .endr
@@ -812,6 +814,10 @@ extern "sysv64" fn handle(frame: &mut Frame) {
         NETWORK => {
             apic::end_of_interrupt();
             network::interrupt();
+        }
+        SOUND => {
+            apic::end_of_interrupt();
+            sound::interrupt();
         }
         TABLES => {
             tlb::serve();

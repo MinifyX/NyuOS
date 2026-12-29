@@ -4,7 +4,7 @@
 //! Programme sehen nie Kernel-Adressen, sondern nur Nummern (Handles), die in ihrem
 //! eigenen Prozess gelten. Jedes Handle merkt sich, was damit erlaubt ist. Mehr Rechte
 //! als das Original kann eine Kopie nie bekommen.
-use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, station::{Desk, Station}, timer::Timer};
+use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, sound::Stream, station::{Desk, Station}, timer::Timer};
 use alloc::{collections::{BTreeMap, VecDeque}, sync::{Arc, Weak}, vec::Vec};
 use nt::{access::*, Status};
 
@@ -278,6 +278,8 @@ pub enum Object {
     Afd(Arc<Device>),
     /// Ein Ende einer Leitung zwischen Programmen
     Pipe(Arc<pipe::End>),
+    /// Ton eines Programms
+    Sound(Arc<Stream>),
     /// Fensterstation
     Station(Arc<Station>),
     Desk(Arc<Desk>),
@@ -304,7 +306,7 @@ impl Object {
             Object::Token(_) => (TOKEN_ALL, 0x2_0008, 0x2_00e0, 0x2_0000),
             Object::Key(_) => (nt::registry::ALL, 0x2_0019, 0x2_0006, 0x2_0019),
             Object::Section(_) => (SECTION_ALL, 0x2_0005, 0x2_0002, 0x2_0008),
-            Object::Socket(_) => (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA, FILE_READ_DATA, FILE_WRITE_DATA, SYNCHRONIZE),
+            Object::Socket(_) | Object::Sound(_) => (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA, FILE_READ_DATA, FILE_WRITE_DATA, SYNCHRONIZE),
             Object::Station(_) => (0xf_037f, 0x2_0303, 0x2_001c, 0x2_0060),
             Object::Desk(_) => (0xf_01ff, 0x2_0041, 0x2_00be, 0x2_0100),
             Object::Answer(_) => (FILE_WRITE_DATA, 0, FILE_WRITE_DATA, 0),
@@ -352,7 +354,7 @@ impl Object {
                 _ => false,
             } };
         }
-        same!(Process Thread Event Semaphore Mutant Timer Completion Token Section File Key Watch Reply Answer Socket Afd Pipe Station Desk)
+        same!(Process Thread Event Semaphore Mutant Timer Completion Token Section File Key Watch Reply Answer Socket Afd Pipe Sound Station Desk)
     }
     /// Voller Name im Kernel. Den einer Datei kennt nur ihr Laufwerk.
     pub fn name(&self) -> Option<Vec<u16>> {
@@ -435,7 +437,7 @@ impl Object {
             Object::Reply(reply) => Some(&reply.done),
             Object::Pipe(end) => Some(&end.ready),
             Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Console
-                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Pipes | Object::Afd(_) => None,
+                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Pipes | Object::Afd(_) => None,
         }
     }
 }

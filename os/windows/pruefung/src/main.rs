@@ -127,6 +127,7 @@ mod modes;
 mod places;
 mod scale;
 mod services;
+mod sound;
 mod standing;
 mod slashes;
 mod streams;
@@ -566,6 +567,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "prozesse-kind" => processes::child(),
         "rechte-hoch" => return rights::elevated(),
         "leitungen" => pipes::run(),
+        "ton" => sound::run(),
         "leitung-haengt" => return pipes::hang(),
         "leitung-gruss" => {
             say!("Gruss aus dem Kind");

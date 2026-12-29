@@ -59,6 +59,7 @@ mod shield;
 mod signature;
 mod splash;
 mod station;
+mod sound;
 mod sync;
 mod syscall;
 mod time;
@@ -189,6 +190,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     layouts::init();
     desktop::shortcuts::init();
     network::init();
+    sound::init();
     pipe::init();
     timer::init();
     console::open_window();
