@@ -139,3 +139,26 @@ function home() {
     setTimeout(() => tap(logo, "outer"), 500);
   }
 }
+
+// Klänge zum Anhören. Geladen wird erst beim Klick, und es spielt immer nur einer.
+let sound, playing;
+const quiet = () => { const old = playing; playing = null; if (old) { old.source.stop(); old.button.classList.remove("an"); } };
+for (const button of document.querySelectorAll("[data-ton]")) button.onclick = async () => {
+  const again = playing?.button === button;
+  quiet();
+  if (again) return;
+  sound ??= new AudioContext();
+  sound.resume();
+  const mine = playing = { button, source: sound.createBufferSource() };
+  mine.source.stop = () => {}; // Bis er geladen ist, gibt es nichts anzuhalten.
+  try {
+    const buffer = await fetch(button.dataset.ton).then((answer) => answer.arrayBuffer()).then((data) => sound.decodeAudioData(data));
+    if (playing !== mine) return;
+    delete mine.source.stop;
+    mine.source.buffer = buffer;
+    mine.source.connect(sound.destination);
+    mine.source.onended = () => { if (playing === mine) quiet(); };
+    mine.source.start();
+    button.classList.add("an");
+  } catch { if (playing === mine) playing = null; }
+};

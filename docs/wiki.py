@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Bringt die Seiten aus docs/ in das GitHub-Wiki desselben Repos.
+"""Bringt die Seiten aus docs/ und docs/en/ in das GitHub-Wiki desselben Repos.
 
     python docs/wiki.py [REPO]
 
@@ -17,7 +17,14 @@ def git(folder, *args):
 
 def pages(docs):
     """Alle Seiten, Links ohne .md wie im Wiki. Zeigt ein Link ins Leere, bricht es ab."""
-    found = {file.name: file.read_text(encoding="utf-8") for file in sorted(docs.glob("*.md"))}
+    files = sorted(docs.glob("*.md")) + [file for file in sorted((docs / "en").glob("*.md")) if file.name != "_Sidebar.md"]
+    found = {file.name: file.read_text(encoding="utf-8") for file in files}
+    if len(found) != len(files):
+        raise SystemExit("Einen Namen gibt es in beiden Sprachen, im Wiki ist aber nur Platz für einen")
+    # Das Wiki hat nur eine Leiste. Beide Sprachen stehen darin untereinander.
+    english = docs / "en/_Sidebar.md"
+    if english.exists():
+        found["_Sidebar.md"] = "\n\n---\n\n".join([found["_Sidebar.md"].strip(), re.sub(r"^# .*\n+", "", english.read_text(encoding="utf-8")).strip()]) + "\n"
     if "Home.md" not in found:
         raise SystemExit(f"{docs}: Home.md fehlt")
     dead = [f"{name}: {link[1]}.md" for name, text in found.items() for link in LINK.finditer(text) if f"{link[1]}.md" not in found]

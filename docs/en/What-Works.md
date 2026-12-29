@@ -1,0 +1,72 @@
+# What works
+
+As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
+
+## This works
+
+**Windows programs**
+
+- Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY.
+- Scripts with `.bat` and `.cmd`.
+
+**User interface**
+
+- Windows, taskbar or dock, start menu with search, notifications, control center and settings.
+- Sharp display on high-resolution screens and several screens.
+- Several users with password or PIN, their own folders and a lock screen.
+
+**Own programs**
+
+- "Dateien" (Files) with a home page for drives, recently used items and favorites, plus photos, system monitor and admin center with device manager.
+- "Speicherplatz" (Disk usage), which shows what takes up space and cleans up old files. If a drive runs low, you get a notification.
+- A command line with tabs, its own `cmd.exe` and SSH (with it you control other computers remotely).
+
+**Network and protection**
+
+- Internet over IPv4 and IPv6.
+- A firewall that asks for every program separately.
+- Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
+
+**Technology**
+
+- Several processor cores, several drives and the graphics card of the virtual machine.
+
+## This is missing or shaky
+
+| Area | Status |
+|---|---|
+| Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. Japanese characters and others that our fonts don't have appear as boxes. All of them still draw without a graphics card, and extensions are untested. |
+| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). |
+| Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. So far this has only been tested in the virtual machine. Microphone, HDMI, USB and Bluetooth are still missing. |
+| Printing and scanning | Missing. |
+| Wi-Fi and Bluetooth | Missing. |
+| 3D and games | Missing. |
+| Real PCs | Hardly tested. Only network cards from Intel work there. |
+| Malware protection | Checks programs and watches their behavior, but has no detection lists for real malware yet. |
+| Signing in | Only with password or PIN. |
+| Photos | Only shows JPEG and PNG from folders on the device. The standalone app [NyuPhotos](https://github.com/MinifyX/NyuPhotos) already handles more formats and is meant to replace the built-in one later. |
+| Keyboard | 36 layouts for 27 languages with Latin script, adjustable per keyboard. A few key presses reveal which one fits. Keyboard shortcuts can be remapped, and if you want they are laid out as on macOS. Programs can register their own shortcuts that apply everywhere. |
+
+## This is planned
+
+There are no dates for it.
+
+- Planned: Signing in with finger, face and security key.
+- Planned: Switching from Windows and from the Mac. The data comes from the old disk or over your own network, without internet and without an account. More in the [FAQ](FAQ.md).
+- Planned: Several headphones and speakers at once, several microphones at once and a separate mix for the stream.
+- Planned: 3D sound over headphones. Plus an artist mode that changes nothing about the sound.
+- Planned: Mixing consoles like the RØDECaster Pro II, controls over MIDI and Stream Deck, ASIO and Bluetooth headphones.
+- Planned: A question before a program may use the microphone, and a sign in the bar while it is listening.
+- Planned: Reading and writing drives with Btrfs and NTFS.
+- Planned: More keyboard layouts.
+- Planned: Printing, scanning and a place to store documents.
+- Planned: Installing programs centrally and removing them completely. Installations are already being recorded.
+- Planned: Updates for system, drivers and programs in one place, also for many PCs in companies.
+- Planned: Apps for music, contacts, mail and messages and a connection to the phone.
+- Planned: Mello, an AI assistant. It stays off until you turn it on.
+- Planned: Linux programs through a layer of their own.
+- Planned: Versions for servers.
+
+## This will never be complete
+
+Not every Windows program will run. Some bring their own drivers for the Windows kernel, others rely on bugs in Windows. Games with copy protection or anti-cheat in the kernel belong here too. NyuOS does not get around such locks.

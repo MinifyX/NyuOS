@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Baut wiki.nyuos.de aus docs/ und bringt es per SSH auf den Webserver: python web/wiki/bauen.py [--nur-bauen]
 
-Dieselben Seiten landen mit docs/wiki.py im Wiki auf GitHub. Reihenfolge und Gruppen stehen in docs/_Sidebar.md.
+Dieselben Seiten landen mit docs/wiki.py im Wiki auf GitHub. Reihenfolge und Gruppen stehen in docs/_Sidebar.md, für Englisch in docs/en/_Sidebar.md.
+Beide Sprachen müssen zusammenpassen: gleich viele Seiten in derselben Reihenfolge und auf jeder dieselben Abschnitte. Sonst bricht es ab.
 Kann nur, was docs/ braucht: Überschriften, Absätze, Listen, Tabellen, Code, Fettes und Links. Bei allem anderen bricht es ab."""
 import hashlib, html, importlib.util, json, os, re, shutil, subprocess, sys
 from datetime import date
@@ -10,12 +11,22 @@ from pathlib import Path
 HERE = Path(__file__).parent
 WEB, REPO = HERE.parent, HERE.parent.parent
 DOCS, OUT = REPO / "docs", REPO / "os/build/wiki"
+# Texte rund um den Inhalt
+WORDS = {
+    "de": {"lang": "de", "ort": "de_DE", "vor": "", "start": "Home", "ordner": "docs", "Zurück": "Zurück", "Weiter": "Weiter", "HIERAUF": "Auf dieser Seite", "ZUMINHALT": "Zum Inhalt", "SUCHEN": "Im Wiki suchen", "TREFFER": "Treffer", "SEITEN": "Seiten",
+           "SEITENIM": "Seiten im Wiki", "GEAENDERT": "Zuletzt geändert am", "AUFGITHUB": "Diese Seite auf GitHub", "WEITERE": "Weitere Seiten", "PROJEKT": "NyuOS ist ein Projekt von", "IMPRESSUM": "Impressum", "DATENSCHUTZ": "Datenschutz",
+           "NYUOS": "https://nyuos.de/", "ANDERE": "English", "abschnitt": "Link zu diesem Abschnitt"},
+    "en": {"lang": "en", "ort": "en_US", "vor": "en/", "start": "English-Home", "ordner": "docs/en", "Zurück": "Previous", "Weiter": "Next", "HIERAUF": "On this page", "ZUMINHALT": "Skip to content", "SUCHEN": "Search the wiki", "TREFFER": "Results", "SEITEN": "Pages",
+           "SEITENIM": "Wiki pages", "GEAENDERT": "Last changed on", "AUFGITHUB": "This page on GitHub", "WEITERE": "More pages", "PROJEKT": "NyuOS is a project by", "IMPRESSUM": "Imprint (German)", "DATENSCHUTZ": "Privacy (German)",
+           "NYUOS": "https://nyuos.de/en/", "ANDERE": "Deutsch", "abschnitt": "Link to this section"}}
+MONTHS = "January February March April May June July August September October November December".split()
 SITE, FOLDER, CODE = "https://wiki.nyuos.de/", "/var/www/vhosts/wiki.nyuos.de", "https://github.com/MinifyX/NyuOS"
 
 
 def slug(name):
-    """was-laeuft/ für Was-laeuft, die Startseite liegt ganz oben"""
-    return "" if name == "Home" else name.lower() + "/"
+    """was-laeuft/ für Was-laeuft und en/what-works/ für What-Works, die Startseiten liegen ganz oben"""
+    words = WORDS["en" if (DOCS / "en" / f"{name}.md").exists() else "de"]
+    return words["vor"] + ("" if name == words["start"] else name.lower() + "/")
 
 
 def anchor(text, seen):
@@ -68,7 +79,7 @@ def items(lines, at, depth):
     return f"<{kind}>" + "".join(f"<li>{part}</li>" for part in parts) + f"</{kind}>", at
 
 
-def convert(name, text):
+def convert(name, text, words_around=WORDS["de"]):
     """Der Titel, der Inhalt und die Abschnitte als (Tiefe, Anker, Titel, Text)"""
     lines, out, title, seen, parts, at = text.splitlines(), [], None, {}, [], 0
     def add(block, words=None):
@@ -91,7 +102,7 @@ def convert(name, text):
                 assert title is None, f"{name}: zweiter Titel"
                 title = plain(words)
             else:
-                out.append(f'<h{depth} id="{key}">{words}<a class="hier" href="#{key}" aria-label="Link zu diesem Abschnitt">#</a></h{depth}>')
+                out.append(f'<h{depth} id="{key}">{words}<a class="hier" href="#{key}" aria-label="{words_around["abschnitt"]}">#</a></h{depth}>')
             at += 1
         elif line.startswith("|"):
             rows = []
@@ -116,10 +127,10 @@ def convert(name, text):
     return title, "\n".join(out), parts
 
 
-def groups():
+def groups(folder):
     """[(Gruppe, [(Seite, Name in der Leiste)])] aus der Seitenleiste von GitHub"""
     found = [["", []]]
-    for line in (DOCS / "_Sidebar.md").read_text(encoding="utf-8").splitlines():
+    for line in (folder / "_Sidebar.md").read_text(encoding="utf-8").splitlines():
         if link := re.fullmatch(r"(?:- )?\[(.+)\]\(([\w-]+)\.md\)", line):
             found[-1][1].append((link[2], link[1]))
         elif group := re.fullmatch(r"\*\*(.+)\*\*", line):
@@ -127,19 +138,31 @@ def groups():
     return found
 
 
-def changed(name):
-    day = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%cs", "--", f"docs/{name}.md"], check=True, capture_output=True, text=True).stdout.strip()
+def changed(file):
+    day = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%cs", "--", file], check=True, capture_output=True, text=True).stdout.strip()
     return date.fromisoformat(day) if day else date.today()
 
 
 def build():
     shutil.rmtree(OUT, ignore_errors=True)
-    menu = groups()
-    order = [page for _, pages in menu for page in pages]
-    files = {file.stem for file in DOCS.glob("*.md")} - {"_Sidebar"}
-    if files != {name for name, _ in order}:
-        raise SystemExit(f"Seitenleiste und Ordner passen nicht zusammen: {files ^ {name for name, _ in order}}")
-    ready = {name: convert(name, (DOCS / f"{name}.md").read_text(encoding="utf-8")) for name, _ in order}
+    menus, orders, ready = {}, {}, {}
+    for lang, words in WORDS.items():
+        folder = REPO / words["ordner"]
+        menus[lang] = groups(folder)
+        orders[lang] = [page for _, pages in menus[lang] for page in pages]
+        names, files = {name for name, _ in orders[lang]}, {file.stem for file in folder.glob("*.md")} - {"_Sidebar"}
+        if files != names:
+            raise SystemExit(f"{words['ordner']}: Seitenleiste und Ordner passen nicht zusammen: {files ^ names}")
+        if twice := names & set(ready):
+            raise SystemExit(f"Im Wiki auf GitHub gibt es jeden Namen nur einmal: {twice}")
+        ready |= {name: convert(name, (folder / f"{name}.md").read_text(encoding="utf-8"), words) for name, _ in orders[lang]}
+    if len(orders["de"]) != len(orders["en"]):
+        raise SystemExit("Die beiden Sprachen haben nicht gleich viele Seiten")
+    other = {}
+    for (german, _), (english, _) in zip(orders["de"], orders["en"]):
+        if [part[0] for part in ready[german][2]] != [part[0] for part in ready[english][2]]:
+            raise SystemExit(f"{german} und {english} haben nicht dieselben Abschnitte")
+        other[german], other[english] = english, german
     # Jeder Link auf eine Seite oder einen Abschnitt muss ankommen.
     known = {f"/{slug(name)}" for name in ready} | {f"/{slug(name)}#{part[1]}" for name, page in ready.items() for part in page[2]}
     for name, page in ready.items():
@@ -147,33 +170,39 @@ def build():
             if (to if to[0] == "/" else f"/{slug(name)}{to}") not in known:
                 raise SystemExit(f"{name}: Link ins Leere: {to}")
     content = {file: (HERE / file).read_bytes() for file in ("wiki.css", "wiki.js")}
-    content |= {file: (WEB / file).read_bytes() for file in ("logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "uwu-sans.woff2", "OFL.txt")}
-    index = [[f"/{slug(name)}" + (f"#{part[1]}" if part[0] > 1 else ""), ready[name][0], part[2] if part[0] > 1 else "", " ".join(part[3].split())] for name, _ in order for part in ready[name][2]]
-    content["suche.json"] = json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode()
+    content |= {file: (WEB / file).read_bytes() for file in ("logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "uwu-sans.woff2", "OFL.txt", "sprache.js")}
+    for lang, words in WORDS.items():
+        index = [[f"/{slug(name)}" + (f"#{part[1]}" if part[0] > 1 else ""), ready[name][0], part[2] if part[0] > 1 else "", " ".join(part[3].split())] for name, _ in orders[lang] for part in ready[name][2]]
+        content[f"{words['vor']}suche.json"] = json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode()
     mark = lambda file: f"/{file}?v={hashlib.sha256(content[file]).hexdigest()[:10]}"
     content["wiki.css"] = content["wiki.css"].replace(b"/uwu-sans.woff2", mark("uwu-sans.woff2").encode())
     frame = (HERE / "seite.html").read_text(encoding="utf-8")
-    for at, (name, short) in enumerate(order):
+    for lang, at, name in ((lang, at, name) for lang, order in orders.items() for at, (name, _) in enumerate(order)):
+        words, order, menu, home = WORDS[lang], orders[lang], menus[lang], name == WORDS[lang]["start"]
         title, body, parts = ready[name]
         side = "".join((f"<h2>{group}</h2>" if group else "") + "<ul>" + "".join(
             f'<li><a href="/{slug(page)}"{" aria-current=\"page\"" if page == name else ""}>{label}</a></li>' for page, label in pages) + "</ul>" for group, pages in menu)
         here = "".join(f'<li class="t{part[0]}"><a href="#{part[1]}">{html.escape(part[2])}</a></li>' for part in parts if part[0] > 1)
-        near = "".join(f'<a class="{kind}" href="/{slug(order[to][0])}"><small>{word}</small>{html.escape(ready[order[to][0]][0]) if order[to][0] != "Home" else order[to][1]}</a>' for kind, word, to in (("vor", "Zurück", at - 1), ("nach", "Weiter", at + 1)) if 0 <= to < len(order))
+        near = "".join(f'<a class="{kind}" href="/{slug(order[to][0])}"><small>{word}</small>{html.escape(ready[order[to][0]][0]) if to else order[to][1]}</a>' for kind, word, to in (("vor", words["Zurück"], at - 1), ("nach", words["Weiter"], at + 1)) if 0 <= to < len(order))
         first = re.search(r"<p>(.+?)</p>", body, re.S)
         about = plain(first[1]) if first else title
         about = about if len(about) <= 158 else about[:155].rsplit(" ", 1)[0] + " …"
-        day = changed(name)
-        filled = {"TITEL": html.escape(title if name != "Home" else "NyuOS Wiki"), "FENSTER": html.escape(f"{title} – NyuOS Wiki" if name != "Home" else "NyuOS Wiki"), "TEXT": html.escape(about), "ADRESSE": SITE + slug(name),
-                  "LEISTE": side, "HIER": f'<nav class="hierauf" aria-label="Auf dieser Seite"><h2>Auf dieser Seite</h2><ul>{here}</ul></nav>' if here else "", "INHALT": body, "NACHBARN": near,
-                  "QUELLE": f"{CODE}/blob/main/docs/{name}.md", "TAG": str(day), "STAND": f"{day.day}.{day.month}.{day.year}",
-                  "CSS": mark("wiki.css"), "JS": mark("wiki.js"), "SUCHE": mark("suche.json"), "LOGO": mark("logo.svg"), "SCHRIFT": mark("uwu-sans.woff2")}
+        source = f"{words['ordner']}/{name}.md"
+        day = changed(source)
+        german, english = (name, other[name]) if lang == "de" else (other[name], name)
+        filled = {"TITEL": html.escape("NyuOS Wiki" if home else title), "FENSTER": html.escape("NyuOS Wiki" if home else f"{title} – NyuOS Wiki"), "TEXT": html.escape(about), "ADRESSE": SITE + slug(name),
+                  "LEISTE": side, "HIER": f'<nav class="hierauf" aria-label="{words["HIERAUF"]}"><h2>{words["HIERAUF"]}</h2><ul>{here}</ul></nav>' if here else "", "INHALT": body, "NACHBARN": near,
+                  "QUELLE": f"{CODE}/blob/main/{source}", "TAG": str(day), "STAND": f"{day.day}.{day.month}.{day.year}" if lang == "de" else f"{MONTHS[day.month - 1]} {day.day}, {day.year}",
+                  "SPRACHE": lang, "ORT": words["ort"], "START": f"/{words['vor']}", "DEUTSCH": SITE + slug(german), "ENGLISCH": SITE + slug(english), "WECHSEL": f"/{slug(other[name])}", "ANDERESPRACHE": "en" if lang == "de" else "de",
+                  **{key: word for key, word in words.items() if key.isupper()},
+                  "CSS": mark("wiki.css"), "JS": mark("wiki.js"), "SPRACHJS": mark("sprache.js"), "SUCHE": mark(f"{words['vor']}suche.json"), "LOGO": mark("logo.svg"), "SCHRIFT": mark("uwu-sans.woff2")}
         page = re.sub(r"\{\{(\w+)\}\}", lambda found: filled[found[1]], frame)
         content[f"{slug(name)}index.html"] = page.encode()
-        if name == "Home":
+        if name == "Home":  # Der Server zeigt für beide Sprachen dieselbe.
             lost = filled | {"TITEL": "Diese Seite gibt es nicht", "FENSTER": "Nicht gefunden – NyuOS Wiki", "HIER": "", "NACHBARN": "",
-                             "INHALT": '<p>Vielleicht heißt sie jetzt anders. Such oben danach oder fang bei der <a href="/">Startseite</a> an.</p>', "LEISTE": side.replace(' aria-current="page"', "")}
+                             "INHALT": '<p>Vielleicht heißt sie jetzt anders. Such oben danach oder fang bei der <a href="/">Startseite</a> an.</p><p lang="en">This page does not exist. Search above or start at the <a href="/en/">English home page</a>.</p>', "LEISTE": side.replace(' aria-current="page"', "")}
             content["404.html"] = re.sub(r"\{\{(\w+)\}\}", lambda found: lost[found[1]], frame).replace("index, follow", "noindex").encode()
-    pages = "".join(f"<url><loc>{SITE}{slug(name)}</loc><lastmod>{changed(name)}</lastmod></url>" for name, _ in order)
+    pages = "".join(f"<url><loc>{SITE}{slug(name)}</loc><lastmod>{changed(f"{WORDS[lang]['ordner']}/{name}.md")}</lastmod></url>" for lang, order in orders.items() for name, _ in order)
     content["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{pages}</urlset>\n'.encode()
     content["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n".encode()
     for name, part in content.items():
