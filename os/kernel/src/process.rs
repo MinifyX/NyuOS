@@ -725,9 +725,15 @@ impl Process {
             events::ended(self, self.chosen, self.block_32.is_some(), fault);
         }
         // Wer an der Eingabezeile läuft, dessen Ende steht schon dort.
-        if !input::is_reading(self) && !job::dies_quietly(self) {
-            desktop::notice::ended(&self.name, self.status(), self.program.seat);
-            self.tell_unseen();
+        let tells = !input::is_reading(self) && !job::dies_quietly(self);
+        let (crashed, unseen) = (tells && desktop::notice::is_crash(self.status()), tells && self.is_unseen());
+        let reason = if crashed { Some("Das Programm ist abgestürzt.") } else { unseen.then_some("Das Programm hat sich gleich wieder beendet.") };
+        // Steht es schon über seinem Symbol, springt nicht auch noch eine Meldung auf. In der Liste steht sie trotzdem.
+        let seen = desktop::launch::ended(self.id, reason);
+        if crashed {
+            desktop::notice::ended(&self.name, self.status(), self.program.seat, seen);
+        } else if unseen {
+            desktop::notice::unseen(&self.name, self.status(), self.program.seat, seen);
         }
         self.ended.store(SystemTime::now().0, Relaxed);
         self.finished.signal();
@@ -748,18 +754,16 @@ impl Process {
         self.fault.lock().get_or_insert_with(|| (desktop::notice::plain(&words), None));
     }
     /// Wer ein Programm anklickt und nichts sieht, soll wenigstens erfahren, dass es schon wieder zu Ende ist.
-    fn tell_unseen(&self) {
+    fn is_unseen(&self) -> bool {
         const SOON: u64 = 100_000_000; // 10 s
         let passed = SystemTime::now().0.saturating_sub(self.started.0);
         if !self.unseen.load(Relaxed) || passed > SOON || self.status() == Status::CONTROL_C_EXIT {
-            return;
+            return false;
         }
         // Läuft es schon, hat es den Auftrag wohl dorthin weitergegeben.
         let mut others = false;
         scheduler::visit_programs(|thread| others |= thread.process.id != self.id && thread.process.program.is_same_file(&self.program));
-        if !others {
-            desktop::notice::unseen(&self.name, self.status(), self.program.seat);
-        }
+        !others
     }
 }
 

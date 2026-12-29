@@ -539,6 +539,7 @@ impl Desktop {
         for at in (0..self.count_screens()).filter(|&at| !area.meet(&self.bar_reach(at)).is_empty()) {
             part(Stage::Bar, || self.taskbar_into(canvas, cache, at));
         }
+        self.launch_hint_into(canvas, cache);
         part(Stage::Rest, || {
             if !self.has_glass() {
                 self.notice_into(canvas, cache);
@@ -592,7 +593,10 @@ impl Desktop {
             (0, Hit::Window(id, Part::Client)) => id,
             (id, _) => id,
         };
-        self.find(id).map_or(CURSOR_ARROW, |w| w.cursor)
+        match self.find(id).map_or(CURSOR_ARROW, |w| w.cursor) {
+            CURSOR_ARROW if self.has_ring() => CURSOR_BUSY,
+            cursor => cursor,
+        }
     }
 
     /// Ein durchscheinendes Fenster entsteht streifenweise wie jedes andere und wird dann mit dem gemischt, was vorher

@@ -155,11 +155,11 @@ impl Notice {
 
 /// Antwortet dem Benutzer auf etwas, das er gerade gewählt hat. Das springt auch bei „Nicht stören“ auf.
 pub fn show(title: String, text: String, more: String) {
-    show_about(services::SEAT, title, text, more, true);
+    show_about(services::SEAT, title, text, more, true, false);
 }
 /// Meldung über etwas von `seat`. Wer gerade nicht hier sitzt, findet sie später in seiner Liste. Dieselbe kommt nicht doppelt.
-fn show_about(seat: u32, title: String, text: String, more: String, asked: bool) {
-    with(|desktop| if let Some(entry) = desktop.note(seat, &title, &text, asked) {
+fn show_about(seat: u32, title: String, text: String, more: String, asked: bool, seen: bool) {
+    with(|desktop| if let Some(entry) = desktop.note(seat, &title, &text, asked).filter(|_| !seen) {
         desktop.show_notice(Notice { entry, ..Notice::system(title, text, more, Purpose::Tell) });
     });
 }
@@ -285,7 +285,8 @@ pub fn is_crash(status: Status) -> bool {
         || matches!(status, Status::BREAKPOINT | Status::SINGLE_STEP | Status::DATATYPE_MISALIGNMENT | Status(0xe000_0001 | 0xe06d_7363))
 }
 /// Ein Programm von `seat` ist zu Ende. Nur Abstürze werden gemeldet.
-pub fn ended(name: &str, status: Status, seat: u32) {
+/// `seen`: Der Benutzer hat es gerade schon woanders gelesen, dann kommt es nur in die Liste.
+pub fn ended(name: &str, status: Status, seat: u32, seen: bool) {
     if !is_crash(status) {
         return;
     }
@@ -295,10 +296,10 @@ pub fn ended(name: &str, status: Status, seat: u32) {
         0xe06d_7363 => "unbehandelter Fehler im Programm",
         _ => status.text(),
     };
-    show_about(seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken öffnet die Konsole.", status.0), false);
+    show_about(seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken öffnet die Konsole.", status.0), false, seen);
 }
 /// Ein angeklicktes Programm ist gleich wieder zu Ende, ohne dass etwas zu sehen war. Abstürze meldet schon `ended`.
-pub fn unseen(name: &str, status: Status, seat: u32) {
+pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
     if is_crash(status) {
         return;
     }
@@ -309,7 +310,7 @@ pub fn unseen(name: &str, status: Status, seat: u32) {
         Status(result) => format!("Es meldet Ergebnis 0x{result:08x}. Klicken öffnet die Konsole."),
     };
     // Der Benutzer hat es gerade angeklickt und wartet darauf.
-    show_about(seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true);
+    show_about(seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true, seen);
 }
 #[cfg(feature = "selftest")]
 pub fn clear() {

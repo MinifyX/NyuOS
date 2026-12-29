@@ -147,7 +147,8 @@ pub fn browse() {
 }
 /// Startet, was dort bestätigt wurde.
 pub fn obey(path: &str, arguments: &str, admin: bool) -> Result<(), String> {
-    super::launch_as(path, arguments, true, admin)?;
+    let process = super::launch_as(path, arguments, true, admin)?;
+    crate::desktop::launch::started(path, process.id);
     start::note_used(path);
     Ok(())
 }
