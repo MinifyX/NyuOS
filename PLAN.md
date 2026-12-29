@@ -3573,6 +3573,19 @@ Minis Idee vom 25.12.2026: Findet die Installation mehrere Datenträger, bietet 
 - **Später ändern:** Dasselbe geht auch nachträglich unter „Standardorte“, wenn man einen Datenträger nachrüstet.
 - Braucht mehrere Laufwerke, die Standardorte, Ordner, die auf ein anderes Laufwerk zeigen, und die Installation auf Festplatte (8.3).
 
+### Umsteigen von Windows und vom Mac (Wunsch vom 29.12.2026, noch nicht gebaut)
+
+Ziel: Wer wechselt, klickt sich durch wenige Fragen und findet danach alles wieder. Das Aussehen kommt vorher als Bild.
+
+- **Grundregel:** Das alte System bleibt unverändert, bis alles kopiert, verglichen und vom Benutzer bestätigt ist. Gelöscht wird nie von allein. Bricht etwas ab, startet weiter das alte System.
+- **Von Windows, derselbe PC:** Ein Helfer läuft noch unter Windows. Er prüft den PC, zählt auf, was mitkommt und was nicht, und bereitet den Start von NyuOS vor. NyuOS bekommt eine eigene Platte oder freien Platz neben Windows, beim Start lässt sich wählen. Erst später, auf ausdrücklichen Wunsch, verschwindet Windows und gibt den Platz frei.
+- **Von Windows, anderer PC:** Derselbe Helfer schickt alles verschlüsselt durchs Heimnetz oder legt es auf eine externe Platte.
+- **Vom Mac:** Ein Helfer für macOS, sonst derselbe Weg auf einen PC. Auf Macs mit Apple-Chip läuft NyuOS nicht, es ist für x86 gebaut. Bei Intel-Macs entscheidet der Versuch mit dem Mac mini 2014 (Abschnitt 16).
+- **Kommt mit:** eigene Ordner samt Datum, Fotos und Musik, Hintergrundbild, Sprache, Tastatur, WLAN, Lesezeichen und Browserprofile, soweit der Browser das zulässt, Schriften mit passender Lizenz, Spielstände, installierte Spiele, soweit der Launcher den Ordner wiedererkennt. Vom Mac dazu die Mediathek aus „Fotos“, Tastenkürzel über die fertige Vorlage.
+- **Programme:** Fertig installierte Programme lassen sich nicht zuverlässig herüberkopieren. Der Helfer macht eine Liste, NyuPack installiert daraus neu, was unter NyuOS läuft. Für Programme vom Mac schlägt er die Windows-Fassung oder eine Alternative vor. Was nicht geht, steht vorher da und nicht erst danach.
+- **Stolpersteine:** BitLocker und FileVault (gelesen wird deshalb im laufenden alten System), Kennwörter in Browsern hängen am alten Konto (Abgleich des Browsers oder eigener Export durch den Benutzer), Dateien, die nur in OneDrive oder iCloud liegen, müssen erst geladen werden, ebenso Lizenzen, die an den PC gebunden sind.
+- **Reihenfolge:** 1) Helfer für Windows mit Kopie auf Platte oder durchs Netz, 2) Helfer für den Mac, 3) Installation neben Windows auf derselben Platte. Braucht Installation auf echten PCs, 8.2b und für das direkte Lesen 8.2c, dazu NyuPack. Der erste Teil läuft ganz unter Windows und lässt sich früher bauen.
+
 ### Standardprogramme bei der Einrichtung
 
 Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer, E-Mail, Notizen, Passwörter, Musik und Video, Büro. Gewähltes wird gleich mitinstalliert und als Standard eingetragen, damit man das später nicht nachholen muss.
