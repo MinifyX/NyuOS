@@ -4,7 +4,7 @@
 //! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
 //! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
-use crate::{accounts, agents, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, space::{Roots, Space},
+use crate::{accounts, agents, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
     scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
@@ -722,6 +722,11 @@ impl Process {
         agents::ended(self);
         if !job::dies_quietly(self) {
             let fault = self.fault.lock().take();
+            // Im Protokoll des Systems steht es auch, wenn niemand die Ausgabe des Programms liest.
+            if desktop::notice::is_crash(self.status()) {
+                let words = fault.as_ref().map_or("", |fault| &fault.0);
+                crate::println!("{} abgestürzt: {} (0x{:08x}) {words}", self.name, self.status().text(), self.status().0);
+            }
             events::ended(self, self.chosen, self.block_32.is_some(), fault);
         }
         // Wer an der Eingabezeile läuft, dessen Ende steht schon dort.
@@ -749,7 +754,11 @@ impl Process {
         format!("{}+0x{:x}", path.rsplit(['\\', '/']).next().unwrap_or(&path), rip - start)
     }
     /// Die erste Meldung zählt, was danach kommt, ist nur die Folge. `place` liegt irgendwo in der Bibliothek, die sie schreibt.
+    /// Mit 0 geht das Programm nicht daran zu Ende, dann steht sie nur im Protokoll.
     pub fn say_last(&self, words: &str, place: u64) {
+        if place == 0 {
+            return crate::println!("{}: {}", self.name, desktop::notice::plain(words));
+        }
         let words = format!("{}: {words}", self.name_place(place));
         self.fault.lock().get_or_insert_with(|| (desktop::notice::plain(&words), None));
     }
@@ -965,7 +974,11 @@ fn exit() -> ! {
 
 /// Holt die fehlende Seite einer eingeblendeten Datei, siehe `Space::load`.
 pub fn load(address: u64, write: bool) -> Result<bool, Status> {
-    current().process.space.lock().as_mut().map_or(Ok(false), |space| space.load(address, write))
+    let result = current().process.space.lock().as_mut().map_or(Ok(false), |space| space.load(address, write));
+    if shared::meets(address, address + 1) && result == Ok(true) {
+        scheduler::look_again(); // Ab jetzt muss die Uhr darin gehen.
+    }
+    result
 }
 /// Das Programm darf auf dieser Seite schreiben und ausführen, aber nicht zugleich: Hat ein Zugriff an `instruction` gerade das Falsche
 /// vorgefunden, schaltet das um. Ein Befehl, der in seine eigene Seite schreibt, käme so nie voran, er bleibt verboten.

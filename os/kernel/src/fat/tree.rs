@@ -954,6 +954,8 @@ fn default_rights() -> BTreeMap<Vec<u16>, Arc<Descriptor>> {
     let keys = shared(&[(0, FILE_READ_EXECUTE | FILE_WRITE_DATA, Sid::users())]);
     BTreeMap::from([(vec![SEPARATOR], Arc::new(root)), (wide(r"\WINDOWS"), open(&both)), (wide(r"\PROGRAMME"), open(&both)),
         (wide(r"\WINDOWS\REGISTRY"), open(&both[..1])), (wide(r"\PROGRAMDATA"), data), (wide(r"\PROGRAMDATA\MICROSOFT"), open(&[])),
+        // Was hier liegt, sieht und startet jeder. Hinein legt es deshalb nur, wer den PC verwaltet.
+        (wide(r"\PROGRAMDATA\STARTMENÜ"), open(&[])), (wide(r"\PROGRAMDATA\DESKTOP"), open(&[])),
         (wide(r"\PROGRAMDATA\MICROSOFT\CRYPTO\KEYS"), keys)])
 }
 
@@ -1415,7 +1417,9 @@ pub fn shut_down() -> Result<(), Status> {
 }
 
 /// Was Programme für alle Benutzer ablegen, unter Windows ebenfalls versteckt
-const SHARED: [&str; 4] = [r"\ProgramData", r"\ProgramData\Microsoft", r"\ProgramData\Microsoft\Crypto", r"\ProgramData\Microsoft\Crypto\Keys"];
+/// Fehlen Startmenü oder Schreibtisch, legen Installer wie der von Firefox ihre Verknüpfungen gar nicht erst an.
+const SHARED: [&str; 7] = [r"\ProgramData", r"\ProgramData\Microsoft", r"\ProgramData\Microsoft\Crypto", r"\ProgramData\Microsoft\Crypto\Keys",
+    r"\ProgramData\Startmenü", r"\ProgramData\Startmenü\Startup", r"\ProgramData\Desktop"];
 impl Volume {
     /// Lädt die Rechte und legt den Ordner für die Benutzer an.
     pub fn set_up(self: &Arc<Self>) {

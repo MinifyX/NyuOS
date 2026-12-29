@@ -378,6 +378,52 @@ pub unsafe extern "system" fn SHCreateItemFromParsingName(name: *const u16, _con
     object: *mut u64) -> u32 {
     com::parse(name, kind, object)
 }
+#[bridge::import]
+#[link(name = "ole32", kind = "raw-dylib")]
+extern "system" {
+    fn ReleaseStgMedium(medium: *mut Medium);
+}
+/// FORMATETC und STGMEDIUM
+#[repr(C)]
+struct Format {
+    format: u16,
+    device: nt::Word,
+    aspect: u32,
+    index: i32,
+    medium: u32,
+}
+#[repr(C)]
+struct Medium {
+    kind: u32,
+    value: nt::Word,
+    owner: nt::Word,
+}
+/// Die Dateien, die jemand herüberzieht oder kopiert hat, als Liste von Einträgen
+#[bridge::export]
+pub unsafe extern "system" fn SHCreateShellItemArrayFromDataObject(data: u64, kind: *const com::Guid, result: *mut u64) -> u32 {
+    if result.is_null() {
+        return com::NULL_POINTER;
+    }
+    result.write(0);
+    if data == 0 || kind.is_null() {
+        return com::INVALID;
+    }
+    let files = Format { format: 15, device: 0, aspect: 1, index: -1, medium: 1 }; // CF_HDROP in gewöhnlichem Speicher
+    let mut medium = Medium { kind: 0, value: 0, owner: 0 };
+    let status = com::method::<unsafe extern "system" fn(nt::Word, *const Format, *mut Medium) -> u32>(data, 3)(data as nt::Word, &files, &mut medium);
+    if status != com::OK {
+        return if status as i32 >= 0 { com::FAILED } else { status };
+    }
+    let paths = if medium.kind == 1 { dropped(client::sign(medium.value)) } else { Vec::new() };
+    ReleaseStgMedium(&mut medium);
+    if paths.is_empty() {
+        return com::FAILED;
+    }
+    let list = com::items(paths);
+    let status = com::query(list, kind, result);
+    com::release(list);
+    status
+}
 #[bridge::export]
 pub unsafe extern "system" fn SHGetKnownFolderItem(folder: *const com::Guid, flags: u32, token: u64, kind: *const com::Guid, object: *mut u64) -> u32 {
     if object.is_null() {

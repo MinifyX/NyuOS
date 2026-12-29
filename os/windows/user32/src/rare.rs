@@ -104,6 +104,16 @@ pub unsafe extern "system" fn AnimateWindow(window: u64, _time: u32, flags: u32)
 pub extern "system" fn ClipCursor(area: *const Rect) -> i32 {
     if area.is_null() { 1 } else { fail(ERROR_ACCESS_DENIED) }
 }
+/// Die Maus darf also immer überall hin, wo ein Bildschirm ist.
+#[bridge::export]
+pub unsafe extern "system" fn GetClipCursor(area: *mut Rect) -> i32 {
+    if area.is_null() {
+        return fail(998); // ERROR_NOACCESS
+    }
+    let [left, top, wide, high] = [76, 77, 78, 79].map(|index| crate::system::GetSystemMetrics(index));
+    area.write(Rect::sized(left, top, wide, high));
+    1
+}
 /// Fenster nebeneinander einrasten gibt es noch nicht.
 #[bridge::export]
 pub extern "system" fn IsWindowArranged(_window: u64) -> i32 {

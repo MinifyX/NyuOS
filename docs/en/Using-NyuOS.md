@@ -1,0 +1,128 @@
+# Using NyuOS
+
+If you know Windows, you will find your way around quickly. This page shows where things are.
+
+## Signing in
+
+After booting you see a clock. Press a key or click, and the sign-in appears. If your account has no password, the button is enough.
+
+From the fifth wrong attempt on you have to wait a short time, longer each time after that, at most five minutes. An account is never locked completely.
+
+You set up new accounts, password and picture in the settings under "Konto" (Account).
+
+Instead of the password you can also use a PIN. You set it in the settings under "Anmelden" (Sign-in). With it you unlock and confirm requests for administrator rights. After switching on and after signing out, NyuOS needs the password once.
+
+## Desktop
+
+- **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
+- **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
+- **Start menu:** At the top you search for programs, settings and files. Below are pinned, new and recently used programs. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
+- **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb) and "Weniger Bewegung" (Reduce motion).
+- **Volume:** The slider is in the control center, and the keys on the keyboard work too. The arrow next to it opens the mixer: every program with sound has its own slider there, and clicking its icon mutes it. NyuOS remembers everything per user.
+- **Channels:** "Kanäle nutzen" (Use channels) in the mixer groups programs into game, chat, music and system, each channel with its own slider. NyuOS presorts known programs. You move a program to another channel by dragging it or with the Enter key on its icon.
+- **Sound:** With channels, NyuOS makes everyone in a conversation equally loud and softens sharp S sounds. In games it raises quiet sounds and catches loud bangs. You can turn each of these off in the settings under "Ton" (Sound). Music and system stay unchanged.
+- **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the control center, they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
+- **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
+
+Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
+
+## Keyboard shortcuts
+
+"Start" is the Start key. On most keyboards it is the key with the Windows logo, on Apple keyboards it is ⌘.
+
+| Keys | What happens |
+|---|---|
+| Start | Start menu |
+| Start + A | Control center |
+| Volume up, down, mute | Volume for everything, also on the lock screen |
+| Start + N | Notifications and calendar |
+| Start + V | Clipboard history |
+| Start + E | "Dateien" (Files) |
+| Start + S | Search |
+| Start + R | "Ausführen" (Run) |
+| Start + X | Administration, also by right-clicking the start button |
+| Start + I | Settings |
+| Start + U | Accessibility |
+| Start + Space | Switch keyboard layout |
+| Start + L | Lock |
+| Start + D | Hide all windows or bring them back |
+| Start + M | Minimize all windows to the bar |
+| Start + 1 to 9 | Program at that position in the bar |
+| Start + Left or Right | Window to half of the screen |
+| Start + Up | Maximize window |
+| Start + Down | Maximized window back to normal, normal window into the bar |
+| Start + Shift + Left or Right | Window to the next screen |
+| Alt + Tab | To the previous window |
+| Alt + F4 | Close window |
+| Ctrl + Shift + Esc | System monitor |
+
+All shortcuts are shown on a picture of your keyboard in the settings under "Tastatur" (Keyboard), "Tastenkürzel" (Keyboard shortcuts). There you can swap them, turn them off and assign a program to free keys. If you hold Ctrl, Alt, Shift or the Start key, you see what is on the keys then. Next to the layers you choose where the shortcuts apply: everywhere, in the console, in "Dateien" (Files), in the system monitor or in the settings.
+
+If you come from the Mac, switch "Tastatur" (Keyboard), "Vorlage" (Preset) to macOS. Then ⌘C copies, ⌘ with Space searches, ⌘Q quits a program and ⌃⌘Q locks. Windows programs receive a normal Ctrl+C for ⌘C. Without an Apple keyboard, ⌘ is on Alt next to the space bar or on the Windows key, as you like. Before switching you see what will change, and your own shortcuts are kept.
+
+## Run
+
+With Start + R you type a program, a folder or an address. Right below you see what will open. Enter opens it, Ctrl + Shift + Enter opens it as administrator.
+
+Many names from Windows work here too: `taskmgr` opens the system monitor, `control` the settings, `ncpa.cpl` the network adapters and `services.msc` the services. It also knows `%appdata%` and similar folders. If you make a typo, it suggests something.
+
+While the field is empty, it shows what you opened last. With Del you remove a line.
+
+If you copied something from the browser, NyuOS warns you first. Real websites never ask you to paste something here. Network folders (`\\server\ordner`) do not work yet.
+
+## Command line
+
+The program is called "Konsole" (Console) and has tabs. It understands the usual commands of the Windows command prompt and a few of its own.
+
+Messages from NyuOS itself are not shown there, they go to the log. When a program fails, clicking the notification opens the log in its own tab. It usually also says what was missing.
+
+| Command | What it does |
+|---|---|
+| `hilfe` | Lists the commands |
+| `cd ORDNER`, `dir` | Change and show folders |
+| `programme` | Shows what you can start |
+| `NAME` | Starts a program or opens a file |
+| `aufgaben`, `beenden NUMMER` | Show and end running programs |
+| `rechte DATEI` | Shows who may do what with the file |
+| `admin BEFEHL` | Runs something with administrator rights, after asking |
+| `zeit`, `speicher` | Time and free memory |
+| `sperren`, `abmelden`, `neustart`, `ausschalten` | Like in the start menu |
+| `ssh nutzer@example.com` | Control another computer |
+| `scp`, `curl` | Transfer and download files |
+
+With `|` you pass the output to the next program, for example `dir | find "txt"`. With `>` it goes into a file, with `>>` to the end of it. `<` reads from a file, `2>` takes only the error messages.
+
+Keys in the console:
+
+| Keys | What happens |
+|---|---|
+| Tab | Complete names, backwards with Shift |
+| Ctrl + C | Copy if something is selected, otherwise cancel |
+| Ctrl + V | Paste |
+| Ctrl + Shift + T | New tab |
+| Ctrl + Shift + W | Close tab |
+| Ctrl + Tab | Next tab |
+| Ctrl + mouse wheel | Font size |
+
+You select text with the mouse, a double-click takes the whole word. Esc or a click removes the selection. If you switched to the macOS preset, ⌘C copies, and Ctrl + C always cancels.
+
+## Included programs
+
+- **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. It shows images and text in a preview.
+- **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is.
+- **System monitor:** Running apps, processes, services, network, autostart and a history. Here you end programs or pause them.
+- **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.
+- **Admin center:** Overview, services, events, device manager and users. You may look at everything, changes ask first.
+- **Settings:** Appearance, display, sound, keyboard, account, storage, network, date and time, power, accessibility, default programs, privacy and security.
+
+Under "Netzwerk" (Network), "Adapter" (Adapters) you can enter your own IPv4 address if needed. If the gateway does not answer, the old values apply again after 15 seconds.
+
+The device manager (`devmgmt.msc`) shows at the top what has no driver or is turned off. You can turn off the network card, USB keyboard and USB mouse there, but not the only keyboard.
+
+A new resolution is first applied on a trial basis. If you don't confirm it within 15 seconds, the old one comes back.
+
+## When space runs low
+
+If a drive has little free space, NyuOS tells you: first with "Wird knapp" (Running low), later with "Fast voll" (Almost full). You turn off the message per drive, directly in the notification or in the settings under "Speicher" (Storage).
+
+If you want, NyuOS cleans up on its own, every week or when space runs low. This is off by default. It never touches your own files, setups or open files on its own.

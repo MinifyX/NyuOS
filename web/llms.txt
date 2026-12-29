@@ -94,9 +94,12 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [Startseite](https://nyuos.de/): Was NyuOS ist, mit Bildern aus dem System
 - [Ein eigener Raum für KI-Agenten](https://nyuos.de/#ki): Ordner und Netzwerkziele freigeben, Agenten stoppen, was davon läuft und was geplant ist
 - [Was läuft und was nicht](https://nyuos.de/was-laeuft/): Stand, Lücken, Pläne und die zwölf Etappen
-- [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS
+- [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS, 74 Klänge als Soundschema für Windows
 - [Fragen und Antworten](https://nyuos.de/fragen/)
 - [Wiki](https://wiki.nyuos.de/): NyuOS ausprobieren, bedienen und bauen, dazu der Aufbau des Kernels
+- [Wiki in English](https://wiki.nyuos.de/en/): the same pages in English
+- [Gestaltung](https://wiki.nyuos.de/gestaltung/): Kurzfassung der Regeln für das Aussehen von NyuOS
+- [What works](https://nyuos.de/en/what-works/), [Downloads](https://nyuos.de/en/downloads/) and [FAQ](https://nyuos.de/en/faq/) in English
 - [Code von NyuOS](https://github.com/MinifyX/NyuOS): Kernel, Programme, Tests und diese Webseite
 - [NyuOS-Design](https://github.com/MinifyX/NyuOS-Design): Logo, Farben, Schriften, Zeiger und Hintergründe
 - [Doku zu NyuPhotos](https://github.com/MinifyX/NyuPhotos/wiki): die Foto-App installieren, benutzen und bauen

@@ -1,0 +1,75 @@
+# Design
+
+What NyuOS looks like and how it feels. This page is the short version. All the rules are in [DESIGN.md](https://github.com/MinifyX/NyuOS-Design/blob/main/DESIGN.md) in the repo [NyuOS-Design](https://github.com/MinifyX/NyuOS-Design), in German.
+
+## The design pack
+
+The repo has everything you need to make something that looks like NyuOS. You can also [download it as a ZIP](https://github.com/MinifyX/NyuOS-Design/archive/refs/heads/main.zip).
+
+| Where | What |
+| --- | --- |
+| `DESIGN.md` | The rules |
+| `farben.css` | Colors and sizes as CSS variables |
+| `logo/` | Symbol, wordmark, app icon and favicon as SVG and PNG |
+| `schriften/` | UwU Sans and UwU Console |
+| `zeiger/` | Mouse pointers for Windows and macOS |
+| `hintergruende/` | Wallpapers for 16:9, ultrawide and MacBook |
+| `bewegung/ring.js` | The logo that reacts to clicks |
+| `entwuerfe/` | Approved drafts to look at and click through |
+
+`uebersicht.html` shows everything on one page. To see it, run `python -m http.server` in the folder and open `http://localhost:8000/uebersicht.html`.
+
+Just want wallpapers, mouse pointers or sounds? They are ready to use under [Downloads](https://nyuos.de/en/downloads/).
+
+## The idea
+
+The system is calm and gray, the programs bring the color. Only small spots are colorful, most of all the logo. The rainbow stands for the variety of systems that come together here, and for Pride.
+
+System programs are named after what they do: "Files", "Settings", "Console".
+
+## Colors
+
+| Name | Value | Used for |
+| --- | --- | --- |
+| canvas | `#f5f5f7` | Background inside windows |
+| surface | `#ffffff` | Title bars, lists, cards |
+| ink | `#1b1a1f` | Text |
+| muted | `#6b6a72` | Secondary text |
+| border | `#d9d9df` | Borders of windows, buttons, menus |
+| control | `#86858e` | Borders of everything that takes input |
+| accent | `#5f5d66` | Main action and selection, with white text on it |
+| danger | `#d92d44` | Errors and deleting, only on white |
+
+- **Rainbow:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` and `#9b5cff`, always in this order. It never carries a meaning on its own.
+- **Your own color:** In the settings you can tint everything in one color. This is off by default.
+- **Dimmed and dark:** Both are designed but not built yet.
+
+## Motion
+
+Motion answers something a person did, or shows that the system is waiting.
+
+- Nothing that has a destination moves at a constant speed. It starts fast and arrives gently, with the curve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Motion never holds you up. Typing and clicking work right away, even in the middle of it.
+- With "Weniger Bewegung" (reduce motion) in the settings it goes away.
+
+## Usable for everyone
+
+- Text has a contrast of at least 4.5:1, borders of inputs at least 3:1.
+- Everything also works with the keyboard, and the focus is always visible.
+- Color never says anything on its own.
+
+The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example there is no screen reader.
+
+## Language
+
+Short and direct. An error says what is wrong and what you can do about it. Buttons are named after what they do.
+
+## Rights
+
+| What | License |
+| --- | --- |
+| Code, rules and CSS | GPL-2.0-or-later |
+| Pictures, pointers and wallpapers | GPL-2.0-or-later or CC BY-SA 4.0, your choice |
+| Fonts | SIL Open Font License 1.1 |
+
+This does not include trademark rights for the NyuOS name and logo. If you release your own version, it needs its own name and its own logo.

@@ -1,0 +1,69 @@
+# Security and privacy
+
+This page explains what NyuOS protects for you and where the protection still has gaps. How it works inside is described in [Security in the kernel](Kernel-Security.md).
+
+NyuOS is young and has not been reviewed by anyone outside. Don't rely on it with important data yet.
+
+## Accounts
+
+- Every user has their own folders under `C:\Benutzer`.
+- The first account is an administrator and has no password at first. Set one if others can get to the computer.
+- Your password is not stored in plain text anywhere. Only a value is stored from which it is very hard to guess.
+- From the fifth wrong attempt on you have to wait, longer each time, up to five minutes.
+- A PIN is available in addition if your account has a password. It has at least six characters, and NyuOS does not accept simple ones like 123456. It only works on this computer and only after you have signed in once with the password since switching on or signing out.
+- Programs can have small secrets encrypted with your password. If someone else resets your password, these secrets are lost.
+
+Planned: Signing in with finger, face and security key.
+
+## When a program wants more rights
+
+Programs run with normal rights, even for administrators. If one wants more, the desktop goes dark and a card asks you. No program can see this card or click it for you.
+
+The card says which program is asking, what it intends to do and who signed it. With "Niemand hat dieses Programm unterschrieben" (Nobody signed this program) you should look closely. If NyuOS does not know the program, you have to type "Ja" (Yes). If your account is not an administrator, one has to enter their password.
+
+If you don't answer for two minutes, that counts as no. After the third no, the program may not ask again for ten minutes.
+
+## Firewall
+
+- If a program wants to access the internet for the first time, NyuOS asks you. Only NyuOS's own programs such as `curl` and `ssh` may go out without asking.
+- If it wants to accept connections from outside, it asks again separately. Without your yes nobody can reach it.
+- Private, public and company networks have their own rules. NyuOS treats an unknown network like a public one.
+- A permission applies to exactly this program file. If the file changes, NyuOS asks again.
+
+You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
+
+## Malware protection
+
+The malware protection works in two ways.
+
+**Checking files:** Programs are checked when they start. With a large file this takes a moment. If the check fails, the program does not start. What belongs to NyuOS always starts. **Something important is still missing here:** NyuOS has no detection lists for real malware yet. It only detects the usual test file.
+
+**Watching behavior:** This already works now. NyuOS stops a program if it suddenly encrypts many of your files, tries to spread to many devices on the network or keeps the processor busy for a long time without a window. You then choose between "Beenden" (End) and "Weiterlaufen lassen" (Let it run).
+
+There are also two things you set up yourself:
+
+- **Protected folders:** Only programs you allow, and those of NyuOS, may change anything in them. Even administrator rights do not help another program there.
+- **Exceptions:** Folders or files that are not checked. Only enter what you really know.
+
+Everything is in the settings under "Datenschutz & Sicherheit" (Privacy and security). Files that are found go into quarantine, encrypted, where they cannot do any harm.
+
+## Clipboard
+
+The history with Start + V only lives in memory and is gone after signing out. Entries normally disappear after five minutes. Programs cannot read the history. Only the program whose window is in front gets what was copied last. You can turn off the history in the settings.
+
+## No tracking
+
+NyuOS does not watch you and does not send any usage data. You do not need an online account.
+
+NyuOS only fetches two things from the network on its own:
+
+- **The time.** It asks securely first, so that nobody can change the answer on the way.
+- **Lists of revoked certificates**, when a program or a website identifies itself with one. That way a stolen identity gets noticed. Only if there is no list, NyuOS asks the issuer about exactly this certificate.
+
+Programs you start of course talk to their own servers. That is what the firewall is for.
+
+Planned: Crash reports. They stay off until you turn them on.
+
+## Found a security hole?
+
+Please write to [security@nyuos.de](mailto:security@nyuos.de) and not in public. More in [Contributing](Contributing.md).

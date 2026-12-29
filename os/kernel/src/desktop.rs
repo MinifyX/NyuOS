@@ -660,9 +660,8 @@ fn open(screen: Framebuffer, log: &str) {
     } else {
         desktop.close(console);
     }
-    let mut terminal = terminal::Terminal::new(size, input::front());
-    terminal.write(log);
-    desktop.console = tabs::Console { window: console, terminals: alloc::vec![terminal], ..Default::default() };
+    let terminal = terminal::Terminal::new(size, input::front());
+    desktop.console = tabs::Console { window: console, terminals: alloc::vec![terminal], log: log.into(), ..Default::default() };
     desktop.damage(desktop.bounds());
     if crate::accounts::asks() {
         desktop.lock(false);
@@ -784,9 +783,9 @@ pub fn show_time() {
     });
 }
 
-/// Schreibt in einen Tab der Konsole, `None` ist der älteste.
+/// Schreibt in einen Tab der Konsole. Ohne Tab kommt es ins Protokoll, siehe `Desktop::show_log`.
 pub fn print(tab: Option<u32>, text: &str) {
-    with(|desktop| if let Some(terminal) = desktop.console.of(tab) {
+    with(|desktop| if tab.is_none() { desktop.console.note(text) } else if let Some(terminal) = desktop.console.of(tab) {
         terminal.write(text);
     });
 }

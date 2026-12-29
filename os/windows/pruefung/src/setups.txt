@@ -1,0 +1,28 @@
+ohne: 1
+danach: 12
+davor: 132
+genug: 14
+weg: 1 1 1 1
+wieder weg: 1
+Fassung: true 1
+  oben: 1 52 feef04bd
+  Sprachen: 1 true
+  ProductVersion: 1 true true
+  OriginalFilename: 1 true true
+  productversion: 1 true true
+  falsch: 0 1813
+Frist: 0 1400 0
+Maus: 1 true
+Maus ohne Platz: 0 998
+Vorrang: 1 1 1
+  1
+Berichte: 0 0
+  4
+Kennwörter: 0 1168
+Fehler mit Text: 1 0
+nichts: 80070057
+  0
+Uhren: true true
+  geht weiter: true true
+  Millisekunden: true
+  C:\WINDOWS 0

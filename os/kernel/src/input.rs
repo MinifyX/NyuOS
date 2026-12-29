@@ -914,7 +914,8 @@ pub fn test() {
         (false, Some("neu")), (false, None)] {
         assert!(history.step(back, "neu").as_deref() == wanted, "Verlauf falsch bei {wanted:?}");
     }
-    let (mut line, reader) = (Line::default(), Reader { number: 1, process: 7, given: "dir ".into(), wake: Some(1 << 9), mode: USUAL_INPUT, limit: usize::MAX });
+    let own = Some(front().number);
+    let (mut line, reader) = (Line { tab: own, ..Default::default() }, Reader { number: 1, process: 7, given: "dir ".into(), wake: Some(1 << 9), mode: USUAL_INPUT, limit: usize::MAX });
     line.begin(&reader);
     "abc\u{8}\u{8}\u{1a}\u{8}x".chars().for_each(|c| assert!(line.edit(&reader, c).is_none()));
     let is = |line: &Line, wanted: &str, caret: usize| line.text.iter().collect::<String>() == wanted && line.caret == caret;
@@ -928,7 +929,8 @@ pub fn test() {
     assert!(line.edit(&reader, desktop::EARLIER).is_none() && is(&line, "dir ", 4));
     // Mitten in der Zeile. Nach jeder Taste muss im Fenster genau dastehen, was in der Zeile steht, auch über Umbrüche.
     use desktop::{read_console, BACK_WORD, DELETE, DELETE_WORD, EARLIER, HOME, LATER, LEFT, RIGHT, WORD_LEFT, WORD_RIGHT};
-    println!();
+    let new_line = || console::print_in(own, format_args!("\n"));
+    new_line();
     let (_, start, columns) = read_console();
     let long: String = "Straße über Köln ".chars().cycle().take(2 * columns + 7).collect();
     let steps: &[(&str, &str, usize)] = &[
@@ -938,7 +940,7 @@ pub fn test() {
         ("ab cd\u{fdd0}\u{fdd0}\u{fdd9}", "cd", 0), ("ab \u{fdda}", "ab ", 3), ("\u{1b}", "", 0), ("\u{8}\u{fdd6}\u{fdd7}\u{fdd8}\u{fdd0}\u{fdd1}", "", 0)];
     let check = |line: &Line| {
         let (text, caret, _) = read_console();
-        // `println` am Anfang kann gerollt haben, die Zeile endet aber immer im Fenster.
+        // `new_line` am Anfang kann gerollt haben, die Zeile endet aber immer im Fenster.
         let whole: String = line.text.iter().map(|&c| if c == END { "^Z".into() } else { String::from(c) }).collect();
         let first = caret - cells(&line.text[..line.caret]);
         let found: String = text.chars().skip(first).take(whole.chars().count() + 5).collect();
@@ -963,7 +965,7 @@ pub fn test() {
         }
         // Voll: Ohne Platz bleibt die Zeile, wie sie ist.
         line.begin(&Reader { given: String::new(), ..reader.clone() });
-        println!();
+        new_line();
         line.replace(0..0, &['x'; MAX_LINE]);
         assert!(line.edit(&reader, HOME).is_none() && line.edit(&reader, 'y').is_none() && line.text == ['x'; MAX_LINE]);
         assert!(matches!(line.edit(&reader, '\n'), Some(Answer::Line(text)) if text.len() == MAX_LINE));
@@ -976,5 +978,5 @@ pub fn test() {
     // Viele Programme verdrängen einander, nicht aber die Eingabezeile.
     (8..40).for_each(|process| line.history(process).remember("x"));
     assert!(line.histories.len() <= Line::MOST_HISTORIES && line.histories[0].process == 7);
-    println!();
+    new_line();
 }

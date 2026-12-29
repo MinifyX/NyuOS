@@ -592,7 +592,7 @@ impl Desktop {
                 // Es darf darauf einmal nach vorn kommen, wie nach einem Start.
                 self.known.retain(|&process| process != answer.process);
             }
-            _ if same(&entry.path, start::MONITOR) => self.show_console(),
+            _ if same(&entry.path, start::MONITOR) => self.show_log(),
             // Das Programm von damals läuft nicht mehr.
             _ if entry.path.to_ascii_lowercase().ends_with(".exe") => start::choose_path(entry.path),
             _ => {}

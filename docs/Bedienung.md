@@ -28,39 +28,41 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 
 ## Tastenkürzel
 
+„Start“ ist die Starttaste. Auf den meisten Tastaturen ist das die Taste mit dem Windows-Logo, bei Apple ist es ⌘.
+
 | Tasten | Was passiert |
 |---|---|
-| Windows | Startmenü |
-| Windows + A | Kontrollzentrum |
+| Start | Startmenü |
+| Start + A | Kontrollzentrum |
 | Lauter, leiser, stumm | Lautstärke für alles, auch auf dem Sperrbild |
-| Windows + N | Mitteilungen und Kalender |
-| Windows + V | Verlauf der Zwischenablage |
-| Windows + E | Dateien |
-| Windows + S | Suchen |
-| Windows + R | Ausführen |
-| Windows + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
-| Windows + I | Einstellungen |
-| Windows + U | Bedienungshilfen |
-| Windows + Leertaste | Tastaturlayout wechseln |
-| Windows + L | Sperren |
-| Windows + D | Alle Fenster verstecken oder zurückholen |
-| Windows + M | Alle Fenster in die Leiste |
-| Windows + 1 bis 9 | Programm an dieser Stelle der Leiste |
-| Windows + Links oder Rechts | Fenster auf die halbe Fläche |
-| Windows + Hoch | Fenster groß |
-| Windows + Runter | Großes Fenster wieder normal, normales Fenster in die Leiste |
-| Windows + Umschalt + Links oder Rechts | Fenster auf den nächsten Bildschirm |
+| Start + N | Mitteilungen und Kalender |
+| Start + V | Verlauf der Zwischenablage |
+| Start + E | Dateien |
+| Start + S | Suchen |
+| Start + R | Ausführen |
+| Start + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
+| Start + I | Einstellungen |
+| Start + U | Bedienungshilfen |
+| Start + Leertaste | Tastaturlayout wechseln |
+| Start + L | Sperren |
+| Start + D | Alle Fenster verstecken oder zurückholen |
+| Start + M | Alle Fenster in die Leiste |
+| Start + 1 bis 9 | Programm an dieser Stelle der Leiste |
+| Start + Links oder Rechts | Fenster auf die halbe Fläche |
+| Start + Hoch | Fenster groß |
+| Start + Runter | Großes Fenster wieder normal, normales Fenster in die Leiste |
+| Start + Umschalt + Links oder Rechts | Fenster auf den nächsten Bildschirm |
 | Alt + Tab | Zum vorigen Fenster |
 | Alt + F4 | Fenster schließen |
 | Strg + Umschalt + Esc | Systemmonitor |
 
-Alle Kürzel stehen in den Einstellungen unter „Tastatur“, „Tastenkürzel“ auf einem Bild deiner Tastatur. Dort kannst du sie tauschen, ausschalten und freie Tasten mit einem Programm belegen. Hältst du Strg, Alt, Umschalt oder die Windows-Taste, siehst du, was dann darauf liegt. Neben den Ebenen wählst du, wo die Kürzel gelten: überall, in der Konsole, in „Dateien“, im Systemmonitor oder in den Einstellungen.
+Alle Kürzel stehen in den Einstellungen unter „Tastatur“, „Tastenkürzel“ auf einem Bild deiner Tastatur. Dort kannst du sie tauschen, ausschalten und freie Tasten mit einem Programm belegen. Hältst du Strg, Alt, Umschalt oder die Starttaste, siehst du, was dann darauf liegt. Neben den Ebenen wählst du, wo die Kürzel gelten: überall, in der Konsole, in „Dateien“, im Systemmonitor oder in den Einstellungen.
 
 Kommst du vom Mac, stell unter „Tastatur“, „Vorlage“ auf macOS um. Dann kopiert ⌘C, ⌘ mit der Leertaste sucht, ⌘Q beendet ein Programm und ⌃⌘Q sperrt. Programme von Windows bekommen für ⌘C ganz normal Strg+C. Ohne Apple-Tastatur liegt ⌘ auf Alt neben der Leertaste oder auf der Windows-Taste, wie du willst. Vor dem Umstellen siehst du, was sich ändert, und deine eigenen Kürzel bleiben.
 
 ## Ausführen
 
-Mit Windows + R tippst du ein Programm, einen Ordner oder eine Adresse ein. Darunter steht gleich, was aufgeht. Die Eingabetaste öffnet es, Strg + Umschalt + Eingabe öffnet es als Administrator.
+Mit Start + R tippst du ein Programm, einen Ordner oder eine Adresse ein. Darunter steht gleich, was aufgeht. Die Eingabetaste öffnet es, Strg + Umschalt + Eingabe öffnet es als Administrator.
 
 Viele Namen aus Windows gehen auch hier: `taskmgr` öffnet den Systemmonitor, `control` die Einstellungen, `ncpa.cpl` die Netzwerkadapter und `services.msc` die Dienste. `%appdata%` und ähnliche Ordner kennt es auch. Vertippst du dich, schlägt es etwas vor.
 
@@ -71,6 +73,8 @@ Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verla
 ## Eingabezeile
 
 Das Programm heißt „Konsole“ und hat Tabs. Es versteht die üblichen Befehle der Windows-Eingabeaufforderung und einige eigene.
+
+Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert ein Programm, öffnet ein Klick auf die Mitteilung das Protokoll in einem eigenen Tab. Dort steht meist auch, was gefehlt hat.
 
 | Befehl | Was er macht |
 |---|---|

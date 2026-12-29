@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+const german = document.documentElement.lang === "de";
+
 // Menü auf kleinen Bildschirmen
 const more = document.querySelector(".mehr"), field = document.querySelector(".suche input"), list = document.querySelector("#treffer");
 const menu = (open) => more.setAttribute("aria-expanded", document.body.classList.toggle("offen", open));
@@ -47,7 +49,7 @@ const search = async () => {
     item.append(link);
     return item;
   }));
-  if (!found.length) list.append(Object.assign(document.createElement("li"), { className: "leer", textContent: all ? `Nichts gefunden zu „${typed}“` : "Die Suche lädt gerade nicht. Versuch es gleich noch einmal." }));
+  if (!found.length) list.append(Object.assign(document.createElement("li"), { className: "leer", textContent: all ? german ? `Nichts gefunden zu „${typed}“` : `Nothing found for "${typed}"` : german ? "Die Suche lädt gerade nicht. Versuch es gleich noch einmal." : "Search is not loading right now. Please try again in a moment." }));
   list.hidden = false;
   field.setAttribute("aria-expanded", true);
 };

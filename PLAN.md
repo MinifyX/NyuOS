@@ -3912,7 +3912,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
 - **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
 - **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.
-- Offen: Schutzmerkmale der Firmware-Seiten bis zum Wechsel der Seitentabellen, Rücksprungpuffer auf alten AMD-CPUs, Thread-Wechsel nach den strengen Regeln von Rust, `MEM_WRITE_WATCH`. Mit Etappe 3: TLS-Verzeichnis, `KUSER_SHARED_DATA`, angehaltene Threads. Mit mehreren CPU-Kernen: TLB auf allen Kernen leeren.
+- Offen: Schutzmerkmale der Firmware-Seiten bis zum Wechsel der Seitentabellen, Rücksprungpuffer auf alten AMD-CPUs, Thread-Wechsel nach den strengen Regeln von Rust, `MEM_WRITE_WATCH`. Mit Etappe 3: TLS-Verzeichnis, angehaltene Threads. `KUSER_SHARED_DATA` ist seit dem 29.12.2026 da (`memory/shared.rs`): Go und andere lesen dort die Zeit, ohne den Kernel zu fragen. Mit mehreren CPU-Kernen: TLB auf allen Kernen leeren.
 
 ### Fremde Windows-Programme (Etappe 3, 22.12.2026)
 
@@ -3924,7 +3924,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Texte:** Die Zeichentabelle für alte Programme ist UTF-8.
 - **Konsole:** Das gestartete Programm bekommt die Eingaben, Strg+C beendet es, Strg+Z beendet die Eingabe. Fensterprogramme laufen wie bei Windows nebenher, die Konsole wartet nicht auf sie. Der Bildschirm scrollt.
 - **Tests:** Ein eigenes Windows-Programm prüft Speicher, Threads, Sperren, Ausnahmen, Dateien und die C-Bibliothek. Dazu kommen 54 beschädigte Bibliotheken. 17 absichtlich eingebaute Fehler werden alle bemerkt.
-- Offen: Prozesse aus Programmen starten, `KUSER_SHARED_DATA`, Zeitzonen, 32-Bit-Programme
+- Offen: Prozesse aus Programmen starten, Zeitzonen, 32-Bit-Programme
 
 ### Windows-Fenster (Etappe 4, 22.12.2026)
 

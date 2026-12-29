@@ -1710,6 +1710,12 @@ def test(names):
 if __name__ == "__main__":
     # Umgeleitet kann Python unter Windows sonst nicht alle Zeichen ausgeben.
     sys.stdout.reconfigure(encoding="utf-8")
+    if os.name == "nt" and sys.stdout.isatty():
+        # NyuOS schreibt sein Protokoll in UTF-8, das Terminal liest sonst eine alte Zeichentabelle und zeigt keine Umlaute.
+        import atexit, ctypes
+        console = ctypes.windll.kernel32
+        atexit.register(console.SetConsoleOutputCP, console.GetConsoleOutputCP())
+        console.SetConsoleOutputCP(65001)
     if "--test" in sys.argv:
         chosen = [name for name in sys.argv[1:] if name not in ("--test", "--zeigen")]
         if unknown := set(chosen) - TESTS.keys():

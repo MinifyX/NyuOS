@@ -483,7 +483,7 @@ unsafe fn connect(module: &Module, search: Search, depth: u32) -> Result<(), Sta
                 source
             }
             Err(status) => {
-                let _ = writeln!(Errors, "{}: Bibliothek {library} fehlt", module.name());
+                complain(&format!("{}: Bibliothek {library} fehlt", module.name()));
                 return Err(status);
             }
         };
@@ -504,7 +504,7 @@ unsafe fn connect(module: &Module, search: Search, depth: u32) -> Result<(), Sta
                         Wanted::Name(name) => String::from(name),
                         Wanted::Number(number) => format!("Nummer {number}"),
                     };
-                    let _ = writeln!(Errors, "{}: {name} fehlt in {library}", module.name());
+                    complain(&format!("{}: {name} fehlt in {library}", module.name()));
                     result = Err(Status::ENTRYPOINT_NOT_FOUND);
                 }
             }

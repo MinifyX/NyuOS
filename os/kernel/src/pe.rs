@@ -227,10 +227,6 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let table = if is_32 { 96 } else { 112 };
     let size = u64::from(u32_at(file, optional + 56)?).next_multiple_of(PAGE);
     let headers = u32_at(file, optional + 60)? as usize;
-    if u32_at(file, optional + 32)? != PAGE as u32 || size == 0 || size > MAX_SIZE
-        || headers as u64 > size || headers > file.len() {
-        return Err(BAD);
-    }
     let directories = u32_at(file, optional + table - 4)? as usize;
     let directory = |index: usize| {
         if index >= directories || table + 8 * index + 8 > optional_size {
@@ -239,11 +235,19 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         let at = optional + table + 8 * index;
         Ok((u32_at(file, at)?, u32_at(file, at + 4)?))
     };
+    // Zuerst, denn .NET ordnet seine Dateien anders an, und das Startfenster soll den wahren Grund nennen.
+    if kind != Kind::Library && directory(DOT_NET)?.1 != 0 {
+        return Err(Status::NOT_SUPPORTED);
+    }
+    if u32_at(file, optional + 32)? != PAGE as u32 || size == 0 || size > MAX_SIZE
+        || headers as u64 > size || headers > file.len() {
+        return Err(BAD);
+    }
     let needs_library = !library && u16_at(file, optional + 68)? != NATIVE;
     if kind != Kind::Library && !needs_library && (directory(IMPORTS)?.1 != 0 || directory(DELAY_IMPORTS)?.1 != 0) {
         return Err(Status::DLL_NOT_FOUND);
     }
-    if kind != Kind::Library && (!needs_library && directory(THREAD_LOCAL)?.1 != 0 || directory(DOT_NET)?.1 != 0) {
+    if kind != Kind::Library && !needs_library && directory(THREAD_LOCAL)?.1 != 0 {
         return Err(Status::NOT_SUPPORTED);
     }
 

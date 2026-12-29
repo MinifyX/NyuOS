@@ -321,6 +321,7 @@ unsafe fn is_handler(handler: u32) -> bool {
 pub unsafe extern "C" fn dispatch(record: *mut Record, context: *mut Context) -> ! {
     let pointers = Pointers { record, context };
     if filter::first(&pointers) {
+        filter::continues(&pointers);
         nyu_restore(context);
     }
     let mut entry = base::thread_field::<*mut Entry>(TEB_EXCEPTIONS).read();
@@ -338,7 +339,10 @@ pub unsafe extern "C" fn dispatch(record: *mut Record, context: *mut Context) ->
             (*record).flags &= !NESTED;
         }
         match answer {
-            0 if (*record).flags & NONCONTINUABLE == 0 => nyu_restore(context),
+            0 if (*record).flags & NONCONTINUABLE == 0 => {
+                filter::continues(&pointers);
+                nyu_restore(context)
+            }
             0 => fail(record, 0xc000_0025),
             1 => {}
             2 => {

@@ -36,6 +36,8 @@ const OTHER: &[(&str, &str)] = &[
     ("SetUnhandledExceptionFilter", "RtlSetUnhandledExceptionFilter"),
     ("AddVectoredExceptionHandler", "RtlAddVectoredExceptionHandler"),
     ("RemoveVectoredExceptionHandler", "RtlRemoveVectoredExceptionHandler"),
+    ("AddVectoredContinueHandler", "RtlAddVectoredContinueHandler"),
+    ("RemoveVectoredContinueHandler", "RtlRemoveVectoredContinueHandler"),
 ];
 
 /// Rechte des eigenen Programms. Gesucht werden sie auch hier, seit Windows 7 liegen sie bei beiden.

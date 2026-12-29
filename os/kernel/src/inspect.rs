@@ -6,7 +6,7 @@
 //! Administratoren: Sonst könnte eines im Namen des anderen ins Netz.
 use crate::{desktop, fat::File, firewall, interrupts::core_count, memory::{frames, paging, user, PAGE}, network, object, pci, process::{Process, Thread}, scheduler::{self, Mutex, Seen}, shield, time::{self, SystemTime}, virtio};
 use alloc::{sync::Arc, vec, vec::Vec};
-use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use nt::{device::GearRow, layout::LayoutRow, window::MOST_SCREENS};
 use nt::{access::*, net::SocketAddress, system::*, Status};
 
@@ -37,6 +37,8 @@ pub struct Usage {
     most: [AtomicU64; 3],
     /// So oft fehlte eine Seite.
     pub faults: AtomicU64,
+    /// Er liest die Uhr aus `memory::shared`.
+    pub clock: AtomicBool,
 }
 impl Usage {
     pub fn set(&self, private: usize, shared: usize, size: u64) {

@@ -99,7 +99,7 @@ pub fn obey(order: notice::Space, user: &User, who: &Token) {
         notice::Space::Clean(letter) => {
             if let Err(message) = super::launch(PROGRAM, &format!("/aufraeumen {}:", char::from(letter))) {
                 println!("{message}");
-                notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
+                notice::show("Programm startet nicht".into(), message, "Klicken zeigt das Protokoll.".into());
             }
             return;
         }
