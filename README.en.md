@@ -28,7 +28,7 @@ Programs annoyed me, so I built my own. NyuOS is the same thing, just with the w
 
 ## How it works
 
-There is no Wine and no Linux in it. The kernel offers NT system calls, and the Windows libraries (`ntdll`, `kernel32`, `user32` and so on) are written from scratch in Rust. An unmodified `.exe` is loaded and runs against them. Results are compared with real Windows, and leaked Windows source code is neither used nor looked at.
+This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries (`ntdll`, `kernel32`, `user32` and so on) are written from scratch in Rust. An unmodified `.exe` is loaded and runs against them. Results are compared with real Windows, and leaked Windows source code is neither used nor looked at.
 
 ## What works
 
