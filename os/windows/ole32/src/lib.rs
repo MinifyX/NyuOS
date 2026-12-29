@@ -13,6 +13,7 @@ mod options;
 mod passing;
 mod remote;
 mod runtime;
+mod storage;
 mod stream;
 
 use client::{kernel32::*, ntdll::*};
@@ -329,17 +330,6 @@ pub unsafe extern "system" fn CoGetCallerTID(thread: *mut u32) -> u32 {
 pub extern "system" fn CoRegisterChannelHook(_extension: *const Guid, _hook: u64) -> u32 {
     0x8000_4001
 }
-/// Verbunddateien gibt es noch nicht.
-#[bridge::export]
-pub unsafe extern "system" fn StgCreateStorageEx(_name: *const u16, _mode: u32, _format: u32, _attributes: u32, _options: u64, _security: u64,
-    _kind: *const Guid, object: *mut nt::Word) -> u32 {
-    if object.is_null() {
-        return 0x8003_0009; // STG_E_INVALIDPOINTER
-    }
-    object.write(0);
-    0x8003_0001 // STG_E_INVALIDFUNCTION
-}
-
 /// Filter für Aufrufe zwischen Programmen. Solche Aufrufe gibt es nicht, gefragt würde er nie. CO_E_NOT_SUPPORTED
 #[bridge::export]
 pub extern "system" fn CoRegisterMessageFilter(_: nt::Values<2>) -> u32 {
@@ -354,20 +344,6 @@ pub unsafe extern "system" fn CoGetStdMarshalEx(_outer: u64, _flags: u32, result
     result.write(0);
     0x8000_4001
 }
-/// Verbunddateien im Arbeitsspeicher
-#[bridge::export]
-pub extern "system" fn CreateILockBytesOnHGlobal(_: nt::Values<3>) -> u32 {
-    0x8000_4001
-}
-#[bridge::export]
-pub extern "system" fn GetHGlobalFromILockBytes(_: nt::Values<2>) -> u32 {
-    0x8000_4001
-}
-#[bridge::export]
-pub extern "system" fn StgCreateDocfileOnILockBytes(_: nt::Values<4>) -> u32 {
-    0x8003_0001 // STG_E_INVALIDFUNCTION
-}
-
 /// Wer nach vorn darf, sagt der Kernel, weitergeben lässt sich das nicht. Ein Objekt braucht es aber.
 #[bridge::export]
 pub extern "system" fn CoAllowSetForegroundWindow(object: *mut u8, _reserved: *mut u8) -> u32 {

@@ -16,6 +16,7 @@ mod cabs;
 mod bin;
 mod drives;
 mod commands;
+mod compound;
 mod container;
 mod copying;
 mod setup;
@@ -387,6 +388,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
+            same(&compound::run(), include_str!("compound.txt"));
+            same(&compound::more::run(), include_str!("compound/more.txt"));
             same(&guise::run(), include_str!("guise.txt"));
             same(&hints::run(), include_str!("hints.txt"));
             same(&detours::run(), include_str!("detours.txt"));
