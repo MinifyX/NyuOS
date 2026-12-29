@@ -104,6 +104,8 @@ pub mod kind {
     pub const THREAT_DELETED: u32 = 77;
     /// Programm und Datei: Es durfte in einem geschützten Ordner nichts ändern.
     pub const FOLDER_GUARDED: u32 = 78;
+    /// Der PC heißt anders: alter und neuer Name
+    pub const RENAMED: u32 = 80;
 }
 
 /// So viel Text und so viele Bytes nimmt ein Eintrag höchstens auf.

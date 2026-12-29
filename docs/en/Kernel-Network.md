@@ -48,6 +48,12 @@ Normally the router assigns the address. In the settings under "Netzwerk" (Netwo
 
 `os/kernel/src/adapter.rs` first asks with a confirmation card and tries out the values. If the gateway does not answer within 15 seconds, the old ones apply again. Only then does the kernel save the address in `C:\Windows\Adressen.txt`. It recognizes a network by its router.
 
+## Name of the PC
+
+The name belongs to the kernel. `os/kernel/src/computer.rs` reads it from the registry at startup, under `Tcpip\Parameters`, and keeps all places there the same. Everything else asks the kernel: `hostname`, `GetComputerName` and the request to the router. Only administrators may change it, and it applies at once.
+
+Letters without umlauts, digits and hyphens are allowed. The short name for old programs is derived from it: capital letters and at most 15 characters.
+
 ## AFD: waiting for many connections
 
 Servers and browsers wait for many connections at once. On Windows this goes through the device `\Device\Afd`. Some programs talk to it directly, bypassing the usual library. So this device also exists in NyuOS, in `os/kernel/src/network/afd.rs`. It reports in the background as soon as something happens on a socket.

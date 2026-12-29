@@ -9,6 +9,7 @@
 extern crate alloc;
 
 pub mod agent;
+pub mod computer;
 mod dhcp;
 pub mod dns;
 pub mod firewall;

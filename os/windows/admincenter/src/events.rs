@@ -185,6 +185,7 @@ impl Event {
             (_, THREAT_RESTORED) => (format!("{} aus der Quarantäne geholt", file_name(text(1))), "Virenschutz"),
             (_, THREAT_DELETED) => (format!("{} gelöscht", file_name(text(1))), "Virenschutz"),
             (_, FOLDER_GUARDED) => ("Geschützter Ordner: Änderung blockiert".into(), "Virenschutz"),
+            (_, RENAMED) => (format!("PC heißt jetzt {}", text(1)), "System"),
             (_, id) => (format!("Ereignis {id}"), "System"),
         };
         let service = (channel == SYSTEM && (SERVICE_RUNNING..MANAGER_CRASHED).contains(&entry.id)).then(|| String::from(text(0)));
@@ -276,6 +277,7 @@ impl Event {
             THREAT_RESTORED => format!("{}. Diese Datei gilt jetzt als erlaubt.\n{}", text(0), text(1)),
             THREAT_DELETED => format!("{}. Die Datei ist endgültig weg.\n{}", text(0), text(1)),
             FOLDER_GUARDED => format!("{} wollte dort etwas ändern.\n{}", file_name(text(0)), text(1)),
+            RENAMED => format!("Vorher hieß er {}.", text(0)),
             _ => entry.texts.join("\n"),
         }
     }

@@ -13,6 +13,7 @@ mod apic;
 mod atoms;
 mod clipboard;
 mod clock;
+mod computer;
 mod console;
 mod cores;
 mod cpu;
@@ -182,6 +183,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
         println!("Laufwerk C: liegt im Arbeitsspeicher. Nach dem Ausschalten sind Änderungen weg.");
     }
     accounts::init();
+    computer::init();
     agents::init();
     clock::init(info.disk_size == 0);
     shield::init();

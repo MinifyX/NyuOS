@@ -48,6 +48,12 @@ Normalerweise vergibt der Router die Adresse. In den Einstellungen unter „Netz
 
 `os/kernel/src/adapter.rs` fragt vorher auf der Karte nach und probiert die Werte aus. Antwortet das Gateway nicht in 15 Sekunden, gelten wieder die alten. Erst danach merkt sich der Kernel die Adresse in `C:\Windows\Adressen.txt`. Ein Netzwerk erkennt er an seinem Router.
 
+## Name des PCs
+
+Der Name gehört dem Kernel. `os/kernel/src/computer.rs` liest ihn beim Start aus der Registry, unter `Tcpip\Parameters`, und hält dort alle Stellen gleich. Alles andere fragt beim Kernel nach: `hostname`, `GetComputerName` und die Anmeldung am Router. Ändern dürfen ihn nur Administratoren, und er gilt sofort.
+
+Erlaubt sind Buchstaben ohne Umlaute, Ziffern und Bindestriche. Der kurze Name für alte Programme entsteht daraus: große Buchstaben und höchstens 15 Zeichen.
+
 ## AFD: Warten auf viele Verbindungen
 
 Server und Browser warten auf viele Verbindungen zugleich. Unter Windows geht das über das Gerät `\Device\Afd`. Manche Programme sprechen es direkt an, ohne den Umweg über die übliche Bibliothek. Deshalb gibt es dieses Gerät auch in NyuOS, in `os/kernel/src/network/afd.rs`. Es meldet im Hintergrund, sobald sich an einem Socket etwas tut.

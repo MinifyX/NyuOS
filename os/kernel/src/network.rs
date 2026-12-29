@@ -793,6 +793,10 @@ pub fn ask<T>(to: Address, question: &[u8], deadline: u64, mut read: impl FnMut(
 
 pub fn info() -> NetworkInfo {
     let (kind, called) = firewall::here();
+    let own = crate::computer::name();
+    let (mut computer, mut short) = ([[0; 8]; 8], [0; 16]);
+    computer.as_flattened_mut().iter_mut().zip(own.bytes()).for_each(|(to, byte)| *to = byte);
+    short.iter_mut().zip(netz::computer::short(&own).bytes()).for_each(|(to, byte)| *to = byte);
     let mut name = [[0; 8]; 5];
     name.as_flattened_mut().iter_mut().zip(called.bytes()).for_each(|(to, byte)| *to = byte);
     with(|net| {
@@ -810,6 +814,6 @@ pub fn info() -> NetworkInfo {
             names6: six.names.map(u128::to_be_bytes), line: net.wanted.into(), kind: kind.into(), name,
             own: net.stack.manual().map_or(0, |manual| if manual.here { ADDRESS_HERE } else { ADDRESS_ALL }),
             trial: net.stack.trial(now()).unwrap_or(0) as u32,
-            since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip }
-    }).unwrap_or_default()
+            since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip, computer, short }
+    }).unwrap_or(NetworkInfo { computer, short, ..NetworkInfo::default() })
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Token, Privilegien und Namen von Konten
 use crate::{security::bytes, *};
+use alloc::string::String;
 
 const INSUFFICIENT_BUFFER: u32 = 122;
 const NOT_ALL_ASSIGNED: u32 = 1300;
@@ -154,9 +155,10 @@ pub fn sid(authority: u8, parts: &[u32]) -> Vec<u8> {
     sid
 }
 /// Alles, was einen Namen hat: Name, Bereich, Kennung, Art
-unsafe fn named() -> impl Iterator<Item = (Vec<u16>, &'static str, Vec<u8>, u32)> {
-    accounts().into_iter().map(|account| (account.name, "NYUOS", sid(5, &[21, 0, 0, 0, account.id]), 1))
-        .chain(GROUPS.iter().map(|group| (encode(group.0), group.1, sid(group.2, group.3), group.4)))
+unsafe fn named() -> impl Iterator<Item = (Vec<u16>, String, Vec<u8>, u32)> {
+    let computer = String::from_utf16_lossy(&crate::events::computer());
+    accounts().into_iter().map(move |account| (account.name, computer.clone(), sid(5, &[21, 0, 0, 0, account.id]), 1))
+        .chain(GROUPS.iter().map(|group| (encode(group.0), group.1.into(), sid(group.2, group.3), group.4)))
 }
 #[bridge::export]
 pub unsafe extern "system" fn LookupAccountSidW(_system: *const u16, wanted: *const u8, name: *mut u16,
@@ -165,17 +167,17 @@ pub unsafe extern "system" fn LookupAccountSidW(_system: *const u16, wanted: *co
         return fail(NONE_MAPPED);
     };
     let fits = [put_text(&account.0, name, name_size, false),
-        put_text(&encode(account.1), domain, domain_size, false)];
+        put_text(&encode(&account.1), domain, domain_size, false)];
     if fits != [true; 2] {
         // Fehlt irgendwo Platz, nennt Windows beide Längen mit der 0.
         name_size.write(account.0.len() as u32 + 1);
-        domain_size.write(encode(account.1).len() as u32 + 1);
+        domain_size.write(encode(&account.1).len() as u32 + 1);
         return fail(INSUFFICIENT_BUFFER);
     }
     kind.write(account.3);
     1
 }
-unsafe fn find(name: &[u16]) -> Option<(Vec<u16>, &'static str, Vec<u8>, u32)> {
+unsafe fn find(name: &[u16]) -> Option<(Vec<u16>, String, Vec<u8>, u32)> {
     let name = name.rsplit(|&c| c == u16::from(b'\\')).next().unwrap_or(name);
     let lower = |name: &[u16]| from_utf16(name).flat_map(char::to_lowercase).collect::<Vec<_>>();
     named().find(|account| lower(&account.0) == lower(name))
@@ -202,7 +204,7 @@ pub unsafe extern "system" fn LookupAccountNameW(_system: *const u16, name: *con
     if room < sid.len() {
         size.write(sid.len() as u32);
     }
-    let fits = put_text(&encode(account.1), domain, domain_size, false);
+    let fits = put_text(&encode(&account.1), domain, domain_size, false);
     if room < sid.len() || result.is_null() || !fits {
         return fail(INSUFFICIENT_BUFFER);
     }

@@ -1593,6 +1593,14 @@ pub fn make_home(name: &str, owner: &Sid) -> Result<(), Status> {
 pub fn text_value(path: &str, who: Option<&Token>) -> Option<String> {
     system().ok()?.text_value(path.get(2..)?, who)
 }
+/// Schreibt so einen Text, `key` ohne Laufwerk, und legt den Schlüssel dafür an.
+pub fn set_text_value(key: &str, name: &str, text: &str) -> Result<(), Status> {
+    let volume = system()?;
+    for end in key.match_indices('\\').map(|(at, _)| at).filter(|&at| at > 0).chain([key.len()]) {
+        volume.make_folder(&key[..end])?;
+    }
+    volume.set_text_value(&format!(r"{key}\={name}"), TEXT, text)
+}
 /// Wem gehört diese Datei oder dieser Ordner?
 pub fn owner(path: &str) -> Option<Sid> {
     let (file, ..) = open_as(&wide(path), None, &Request { access: READ_CONTROL, ..Request::reading() }).ok()?;

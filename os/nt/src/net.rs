@@ -119,6 +119,21 @@ pub struct NetworkInfo {
     pub since: u64,
     /// Was für eine Karte es ist, mit Nullen aufgefüllt
     pub chip: [[u8; 8]; 4],
+    /// So heißt dieser PC, und der kurze Name für alte Programme, beide mit Nullen aufgefüllt. Gilt auch ohne Karte.
+    pub computer: [[u8; 8]; 8],
+    pub short: [u8; 16],
+}
+impl NetworkInfo {
+    pub fn computer(&self) -> &str {
+        text(self.computer.as_flattened())
+    }
+    pub fn short(&self) -> &str {
+        text(&self.short)
+    }
+}
+fn text(bytes: &[u8]) -> &str {
+    let end = bytes.iter().position(|&byte| byte == 0).unwrap_or(bytes.len());
+    core::str::from_utf8(&bytes[..end]).unwrap_or_default()
 }
 /// Nur in diesem Netz, oder in allen
 pub const ADDRESS_HERE: u32 = 1;
@@ -217,3 +232,5 @@ pub const NETWORK_KIND: u32 = 0x22;
 /// Statt des Pfads `hier` oder `alle`, dann Adresse, Maske, Router und zwei Nameserver, mit Leerzeichen dazwischen, 0.0.0.0 = keiner.
 /// Ohne Text kommt die IPv4-Adresse wieder von selbst. Der Benutzer bestätigt das auf einer Karte.
 pub const NETWORK_ADDRESS: u32 = 0x23;
+/// Statt des Pfads der neue Name des PCs. Das dürfen Administratoren, und die Einstellungen, wenn der Benutzer es bestätigt.
+pub const NETWORK_NAME: u32 = 0x24;

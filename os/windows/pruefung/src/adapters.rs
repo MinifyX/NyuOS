@@ -45,6 +45,11 @@ extern "system" {
 
 const GUARD: u8 = 0xa5;
 /// Fragt erst nach der Größe. Ein Byte zu wenig darf nichts verändern, und dahinter schreibt niemand.
+/// So heißt der PC in den Angaben zum Netz.
+pub unsafe fn host() -> alloc::string::String {
+    let bytes = fetch(111, |target, size| GetNetworkParams(target, size));
+    alloc::string::String::from_utf8_lossy(slice(&bytes[0])).into()
+}
 unsafe fn fetch(small: u32, call: impl Fn(*mut u8, *mut u32) -> u32) -> Vec<u8> {
     let mut size = 0;
     assert!(call(null_mut(), null_mut()) == 87);
