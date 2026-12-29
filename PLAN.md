@@ -178,7 +178,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Wege:** OneDrive, Google Drive und Dropbox über ihre offiziellen Schnittstellen, NyuOS muss dort als App angemeldet sein. Bei Google vorher klären, was die Prüfung für vollen Zugriff verlangt. iCloud Drive nur über Apples eigenes Programm wie bei P6, eine Schnittstelle für andere bietet Apple nicht an
   - **Reihenfolge:** SMB (vor P2), dann mit K1 Nextcloud und WebDAV, OneDrive, Google Drive und Dropbox, danach der Abgleich, iCloud Drive mit P6. Vorher ein Bild zeigen
 - **Namen für den PC vergeben:** in den Einstellungen unter „Über dieses System“ und beim Einrichten. Bisher ist der Name fest. Er gilt sofort für alles, was danach fragt: `GetComputerName`, `gethostname`, die Registry, `hostname`, die Umgebungsvariable `COMPUTERNAME` und DHCP, damit der Router ihn anzeigt. Erlaubt sind Buchstaben, Ziffern und Bindestrich, der kurze NetBIOS-Name hat höchstens 15 Zeichen. Ändern darf ihn nur ein Administrator
-  - **In der Ersteinrichtung drei Wege:** automatisch (`NYUOS-` und eine kurze Nummer oder das Datum der Installation, empfohlen und vorausgewählt), ein Vorschlag wie „Workstation-Buero“, „Laptop“ oder „Wohnzimmer“, oder ein eigener Name. Doppelte Namen im selben Netz meldet NyuOS und schlägt einen freien vor
+  - **In der Ersteinrichtung drei Wege:** automatisch (`NYUOS-` und eine kurze Nummer oder das Datum der Installation, empfohlen und vorausgewählt), ein Vorschlag wie „Workstation-Buero“, „Laptop“ oder „Wohnzimmer“, oder ein eigener Name. Ein Klick auf einen Vorschlag lässt ihn in das Eingabefeld fliegen, dort lässt er sich gleich ändern (Mini, 29.12.2026). Doppelte Namen im selben Netz meldet NyuOS und schlägt einen freien vor
 - **Installieren mit Antwortdatei:** Der Installer für echte PCs läuft auf Wunsch ohne eine einzige Frage durch, wie bei Windows mit `autounattend.xml`.
   - Die Datei liegt auf dem USB-Stick oder wird im Installer ausgewählt. Darin stehen Sprache, Tastatur, Zeitzone, Laufwerk, PC-Name (auch als Muster mit Nummer oder Datum), Konten, Netz, Programme und Einstellungen. Was fehlt, fragt der Installer nach
   - Erstellen lässt sie sich am Ende einer Installation („Antworten speichern“), in den Einstellungen und mit einem eigenen kleinen Programm. Eigenes, lesbares Format, die wichtigsten Angaben aus `autounattend.xml` übernimmt es auch
@@ -3699,7 +3699,7 @@ Minis Idee vom 25.12.2026: Findet die Installation mehrere Datenträger, bietet 
 - **Später ändern:** Dasselbe geht auch nachträglich unter „Standardorte“, wenn man einen Datenträger nachrüstet.
 - Braucht mehrere Laufwerke, die Standardorte, Ordner, die auf ein anderes Laufwerk zeigen, und die Installation auf Festplatte (8.3).
 
-### Umsteigen von Windows und vom Mac (Wunsch vom 29.12.2026, noch nicht gebaut)
+### Umsteigen von Windows, Mac, Linux, Chromebook und einem anderen NyuOS (Wunsch vom 29.12.2026, noch nicht gebaut)
 
 Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2:** Bei der Einrichtung fragt es „Daten von einem anderen Rechner holen?“ und zieht sie herüber. Überspringen geht, später steht es in den Einstellungen. Das Aussehen kommt vorher als Bild.
 
@@ -3719,7 +3719,11 @@ Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2
 - **Kennwörter und WLAN-Schlüssel** sind unter Windows an das alte Konto gebunden. Über den laufenden Rechner kann der Helfer einen Teil davon holen, von der ausgebauten Platte meist nicht. Bei Browsern hilft deren eigener Abgleich oder ein Export durch den Benutzer.
 - **Dateien, die nur in OneDrive oder iCloud liegen,** sind auf der Platte bloß Platzhalter. NyuOS zählt sie auf, statt leere Dateien zu kopieren.
 - **Vom Mac:** derselbe Ablauf. Übers Netz mit einem Helfer für macOS, das ist der bessere Weg. Von der Platte braucht es APFS, bei FileVault auch dessen Schlüssel. Bei Macs mit Apple-Chip oder T2 geht nur das Netz, dort ist der Speicher fest an das Gerät gebunden.
-- **Reihenfolge:** 1) übers Netz von Windows, 2) Windows-Platte lesen (NTFS aus 8.2c, danach BitLocker), 3) übers Netz vom Mac, 4) fliegender Wechsel, 5) APFS nur, wenn es jemand wirklich braucht. Voraussetzung ist die Einrichtung auf echten PCs. Der Helfer für Windows lässt sich schon früher bauen und testen.
+- **Von Linux:** übers Netz mit einem Helfer oder von der Platte. Dafür liest NyuOS ext4, später Btrfs, verschlüsselte Platten (LUKS) mit dem Kennwort.
+- **Vom Chromebook:** Dort läuft kein eigenes Programm, darum übernimmt der Browser: Seite im Heimnetz öffnen, Ordner auswählen, hochladen. USB-Stick und Google Drive gehen auch. Die Platte selbst ist fest verschlüsselt und lässt sich nicht auslesen. Lesezeichen und Kennwörter kommen über einen Export aus Chrome.
+- **Von einem anderen NyuOS:** alles, auch Einstellungen, Programme und Kennwörter.
+- **Übersicht vor dem Start:** Eine Tabelle zeigt, was von welchem System von selbst mitkommt, was neu geladen wird und wo es nur Ersatz gibt. Entwurf `umzug.png` in NyuOS-Design.
+- **Reihenfolge:** 1) übers Netz von Windows, 2) Windows-Platte lesen (NTFS aus 8.2c, danach BitLocker), 3) übers Netz vom Mac, 4) fliegender Wechsel, 5) Linux und Chromebook, dazu der Umzug zwischen zwei NyuOS, 6) APFS nur, wenn es jemand wirklich braucht. Voraussetzung ist die Einrichtung auf echten PCs. Der Helfer für Windows lässt sich schon früher bauen und testen.
 - **Derselbe Helfer** für Weg 2 und 3: ein Programm, das Daten sammelt, den PC prüft und auf Wunsch gleich installiert.
 
 ### Standardprogramme bei der Einrichtung
