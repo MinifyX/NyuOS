@@ -117,6 +117,8 @@ pub struct Launches {
     chosen: u64,
     ring: bool,
     last: u64,
+    /// Wo im letzten Bild etwas hüpfte
+    areas: Vec<Rect>,
     hint: Option<Hint>,
 }
 
@@ -223,7 +225,9 @@ impl Desktop {
     }
     /// Bewegt alles weiter. Liefert, wann das nächste Bild fällig ist.
     pub fn animate_launches(&mut self) -> Option<u64> {
-        let now = time::now();
+        self.move_launches(time::now())
+    }
+    fn move_launches(&mut self, now: u64) -> Option<u64> {
         self.take_chosen();
         // Solange der Bildschirm gesperrt war oder eine Frage davor stand, zählt die Zeit nicht.
         let gap = now.saturating_sub(self.launches.last);
@@ -238,7 +242,6 @@ impl Desktop {
         self.find_windows();
         let (hops, calm) = (self.row.set.has(DOCK_HOPS), self.is_calm());
         let (mut moved, mut all) = (false, core::mem::take(&mut self.launches.all));
-        let before: Vec<Rect> = self.launch_areas(&all);
         all.retain_mut(|launch| {
             if launch.is_open() && now >= launch.since + ENOUGH {
                 launch.leaves = Some(now);
@@ -251,10 +254,14 @@ impl Desktop {
             launch.pose = pose;
             true
         });
-        let after = self.launch_areas(&all);
         self.launches.all = all;
-        // Rückt etwas, ist die ganze Leiste neu, sonst nur, was hüpft.
-        if moved { self.damage_taskbar() } else { before.into_iter().chain(after).for_each(|area| self.damage(area)) }
+        let after = self.launch_areas();
+        // Rückt etwas, ist die ganze Leiste neu, sonst nur, was hüpft. Ein Dock war vorher vielleicht breiter.
+        let before = core::mem::replace(&mut self.launches.areas, after.clone());
+        before.into_iter().chain(after).for_each(|area| self.damage(area));
+        if moved {
+            self.damage_taskbar();
+        }
         let hint = self.new_hint(now);
         if hint != self.launches.hint {
             for old in [core::mem::replace(&mut self.launches.hint, hint), self.launches.hint.clone()].into_iter().flatten() {
@@ -294,7 +301,8 @@ impl Desktop {
         self.launches.all.iter().find(|one| one.window.is_some_and(|window| window.0 == id)).map_or(0, |one| one.pose.up)
     }
     /// Was sich beim Hüpfen ändert, in der gewöhnlichen Leiste. Das Dock zeichnet sich als Ganzes neu.
-    fn launch_areas(&mut self, all: &[Launch]) -> Vec<Rect> {
+    fn launch_areas(&self) -> Vec<Rect> {
+        let all = &self.launches.all;
         if all.is_empty() {
             return Vec::new();
         }
@@ -378,12 +386,12 @@ impl Desktop {
 pub fn test() {
     const PATH: &str = r"C:\Programme\Probe\langsam.exe";
     let begun = time::now();
-    let back = |d: &mut Desktop, by: u64| {
-        let one = d.launches.all.last_mut().unwrap();
-        one.since -= by;
-        one.leaves.iter_mut().for_each(|at| *at -= by);
-        one.failed.iter_mut().for_each(|failed| failed.0 -= by);
-        d.animate_launches();
+    // So weit geht die Uhr vor. Zurückstellen ginge nicht, so lange läuft das System noch nicht.
+    let ahead = core::cell::Cell::new(0);
+    let later = |d: &mut Desktop, by: u64| {
+        ahead.set(ahead.get() + by);
+        d.launches.last = 0;
+        d.move_launches(time::now() + ahead.get());
     };
     with(|d| {
         let screen = d.bounds;
@@ -392,6 +400,7 @@ pub fn test() {
             d.set_bar(bar::Look(style));
             d.set_dock(dock::Set::default());
             d.forget_launches();
+            ahead.set(0);
             d.pointer = (screen.right / 2, screen.bottom / 2);
             d.under = Hit::Nothing;
             let count = d.slots().1.len();
@@ -400,12 +409,12 @@ pub fn test() {
             d.damage(d.all());
             d.paint();
             // Es wächst hinein, hüpft und kommt wieder herunter.
-            back(d, HOP_LONG * 30 / 100);
+            later(d, HOP_LONG * 30 / 100);
             let pose = d.launches.all[0].pose;
             assert!(pose.line.is_some() && if calm { (pose.up, pose.wide) == (0, 256) } else { pose.up > 20 * 256 && pose.wide > 200 }, "{style:#x}: {pose:?}");
             d.paint();
             assert_eq!(d.stale(&screen), None, "{style:#x}: hüpfend");
-            back(d, HOP_LONG);
+            later(d, HOP_LONG);
             assert!(d.launches.all[0].pose.up == 0 && d.launches.all[0].pose.wide == 256 && d.launches.hint.is_none(), "{style:#x}");
             assert!(d.slots().1.len() == count, "Ohne Fenster lässt sich nichts anklicken");
             if !dock {
@@ -414,16 +423,16 @@ pub fn test() {
             }
             d.paint();
             // Nach fünf Sekunden steht ein Hinweis da.
-            back(d, SLOW);
+            later(d, SLOW);
             let hint = d.launches.hint.clone().unwrap();
             assert!(hint.title == "langsam startet noch …" && hint.area.meet(&screen) == hint.area && hint.area.meet(&d.bar()).is_empty() && d.launches.all[0].pose.up == 0 && !d.has_ring(), "{style:#x}: {:?}", hint.area);
             d.paint();
             assert_eq!(d.stale(&screen), None, "{style:#x}: Hinweis");
             // Kommt das Fenster, ist beides weg.
             let window = d.add(None, 0, "Langsam".into(), Rect::sized(300, 200, 300, 200), VISIBLE | CAPTION).unwrap();
-            d.launches.all[0].window = Some((window, time::now()));
-            back(d, 0);
-            assert!(d.launches.all.is_empty() && d.launches.hint.is_none() && d.animate_launches().is_none(), "{style:#x}");
+            d.launches.all[0].window = Some((window, time::now() + ahead.get()));
+            later(d, 0);
+            assert!(d.launches.all.is_empty() && d.launches.hint.is_none() && d.move_launches(time::now() + ahead.get()).is_none(), "{style:#x}");
             d.damage(Rect::sized(300, 200, 300, 200).grown(SHADOW));
             d.paint();
             assert_eq!(d.stale(&screen), None, "{style:#x}: Fenster da");
@@ -442,21 +451,23 @@ pub fn test() {
     });
     // Erst wenn das Letzte zu Ende ist, zählt es.
     assert!(!ended(77, Some("Grund")) && ended(78, Some("Grund")) && !ended(78, Some("Grund")));
+    ahead.set(0);
     with(|d| {
         d.animate_launches();
         assert!(d.launches.hint.as_ref().is_some_and(|hint| hint.title == "langsam ließ sich nicht starten" && hint.text == "Grund"));
-        back(d, SHAKE / 10);
+        later(d, SHAKE / 10);
         assert!(d.launches.all[0].pose.aside < -500 && d.launches.all[0].pose.line.is_none(), "{:?}", d.launches.all[0].pose);
         d.paint();
         assert_eq!(d.stale(&d.all()), None, "geschüttelt");
-        back(d, TOLD + SLIDE);
+        later(d, TOLD + SLIDE);
         assert!(d.launches.all.is_empty() && d.launches.hint.is_none());
         // Gibt es den Auftrag weiter oder hat es nie ein Fenster, geht es still.
         for quick in [true, false] {
+            ahead.set(0);
             choose(Some(PATH));
             d.animate_launches();
-            if quick { d.launches.all[0].leaves = Some(time::now()) } else { back(d, ENOUGH) }
-            back(d, SLIDE);
+            if quick { d.launches.all[0].leaves = Some(time::now()) } else { later(d, ENOUGH) }
+            later(d, SLIDE);
             assert!(d.launches.all.is_empty() && d.launches.hint.is_none(), "{quick}");
         }
         // Eine Datei hat kein Symbol, aber der Klick kam an.
