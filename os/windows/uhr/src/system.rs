@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Zeit, Stand, Töne und Dateien, unter NyuOS und unter Windows. Was es nur unter NyuOS gibt, wird erst beim Start gesucht.
+use alloc::{format, string::{String, ToString}, vec, vec::Vec};
+use base::text::slice;
+use client::kernel32::*;
+use core::ptr::{null, null_mut};
+use grafik::Rect;
+use gui::*;
+use nt::{clock::ClockInfo, sounds, zone::PLACES};
+use uhrwerk::{Clock, Run};
+use zifferblatt::state::State;
+
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetSystemTimeAsFileTime(time: *mut u64);
+    fn QueryPerformanceCounter(count: *mut u64) -> i32;
+    fn QueryPerformanceFrequency(count: *mut u64) -> i32;
+    fn GlobalAlloc(flags: u32, size: usize) -> u64;
+    fn GlobalFree(block: u64) -> u64;
+    fn GlobalLock(block: u64) -> *mut u16;
+    fn GlobalUnlock(block: u64) -> i32;
+}
+#[bridge::import]
+#[link(name = "winmm", kind = "raw-dylib")]
+extern "system" {
+    fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "comdlg32", kind = "raw-dylib")]
+extern "system" {
+    fn GetOpenFileNameW(request: *mut Request) -> i32;
+    fn GetSaveFileNameW(request: *mut Request) -> i32;
+}
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+}
+/// OPENFILENAMEW
+#[repr(C)]
+struct Request {
+    size: u32,
+    owner: u64,
+    instance: u64,
+    filter: *const u16,
+    custom: u64,
+    custom_size: u32,
+    filter_index: u32,
+    file: *mut u16,
+    file_size: u32,
+    title: [u64; 2],
+    folder: *const u16,
+    caption: *const u16,
+    flags: u32,
+    offsets: u32,
+    ending: *const u16,
+    rest: [u64; 5],
+}
+const _: () = assert!(size_of::<Request>() == 152);
+pub const CITIES: &str = "Orte.txt";
+const CLOCK: &str = "Uhr.txt";
+/// So oft wird nachgesehen, ob sich beim Kernel etwas geändert hat, in Millisekunden.
+const FRESH: u64 = 200;
+
+type Timers = unsafe extern "system" fn(*const u8, u32, *mut u8, u32, *mut u32) -> i32;
+type Draw = unsafe extern "system" fn(u64, *const Rect, *const u32, i32, i32);
+/// Wer zählt und wer zeichnet: NyuOS oder dieses Programm
+pub struct Host {
+    timers: Option<Timers>,
+    draw: Option<Draw>,
+    percent: Option<unsafe extern "system" fn(u64) -> i32>,
+    /// Unter Windows misst das Fenster in echten Punkten, dann ist es entsprechend größer.
+    dots: i32,
+    looked: u64,
+    /// Zeit des Kernels minus die eigene
+    ahead: i64,
+    rings: bool,
+}
+unsafe fn find(module: &str, name: &core::ffi::CStr) -> u64 {
+    let module = GetModuleHandleW(wide(module).as_ptr());
+    GetProcAddress(module, name.as_ptr().cast())
+}
+/// Holt eine Funktion, die es nur auf manchen Systemen gibt. `T` ist ihr Typ.
+unsafe fn optional<T: Copy>(module: &str, name: &core::ffi::CStr) -> Option<T> {
+    let place = find(module, name) as usize;
+    (place != 0).then(|| core::mem::transmute_copy::<usize, T>(&place))
+}
+unsafe fn tick() -> u64 {
+    let (mut count, mut each) = (0, 0);
+    QueryPerformanceCounter(&mut count);
+    QueryPerformanceFrequency(&mut each);
+    (u128::from(count) * 1000 / u128::from(each.max(1))) as u64
+}
+unsafe fn utc() -> u64 {
+    let mut time = 0;
+    GetSystemTimeAsFileTime(&mut time);
+    time
+}
+/// In welcher Zeitzone dieser PC steht
+unsafe fn home() -> usize {
+    if let Some(query) = optional::<unsafe extern "system" fn(*mut ClockInfo) -> i32>("ntdll.dll", c"NyuQueryClock") {
+        let mut info: ClockInfo = core::mem::zeroed();
+        if query(&mut info) >= 0 {
+            return (info.zone as usize).min(PLACES.len() - 1);
+        }
+    }
+    let (mut name, mut size) = ([0u16; 128], 256u32);
+    // HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ
+    let failed = RegGetValueW(0x8000_0002, wide(r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation").as_ptr(), wide("TimeZoneKeyName").as_ptr(), 2,
+        null_mut(), name.as_mut_ptr().cast(), &mut size);
+    let name = String::from_utf16_lossy(slice(name.as_ptr()));
+    let berlin = PLACES.iter().position(|place| place.key == "Europe/Berlin").unwrap_or(0);
+    PLACES.iter().position(|place| failed == 0 && place.windows == name).unwrap_or(berlin)
+}
+impl Host {
+    pub unsafe fn new() -> Self {
+        let mut dots = 100;
+        if optional::<Timers>("ntdll.dll", c"NyuTimers").is_none() {
+            // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+            if let Some(aware) = optional::<unsafe extern "system" fn(i64) -> i32>("user32.dll", c"SetProcessDpiAwarenessContext") {
+                aware(-4);
+            }
+            if let Some(system) = optional::<unsafe extern "system" fn() -> u32>("user32.dll", c"GetDpiForSystem") {
+                dots = system() as i32 * 100 / 96;
+            }
+        }
+        Host { timers: optional("ntdll.dll", c"NyuTimers"), draw: optional("user32.dll", c"NyuDrawPixels").or(optional("gdi32.dll", c"NyuDrawPixels")),
+            percent: optional("gdi32.dll", c"NyuPercent").or(optional("user32.dll", c"NyuPercent")), dots, looked: 0, ahead: 0, rings: false }
+    }
+    pub fn is_nyu(&self) -> bool {
+        self.timers.is_some()
+    }
+    pub fn window_percent(&self) -> i32 {
+        self.dots.clamp(100, 300)
+    }
+    /// So viele echte Punkte sind hundert des Fensters.
+    pub unsafe fn percent(&self, dc: u64) -> i32 {
+        match (self.percent, self.draw) {
+            (Some(percent), Some(_)) => percent(dc).clamp(50, 400),
+            _ => 100,
+        }
+    }
+    pub unsafe fn draw(&self, dc: u64, area: &Rect, pixels: &[u32], width: i32, height: i32) -> bool {
+        self.draw.map(|draw| draw(dc, area, pixels.as_ptr(), width, height)).is_some()
+    }
+    pub unsafe fn state(&self) -> State {
+        let (utc, home) = (utc(), home());
+        let mut state = State::new(0, PLACES[home].zone().to_local(utc) / 10_000_000, utc, tick(), home);
+        state.towns = read_file(TOWNS).or_else(|| read_file(&beside("Orte.txt"))).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
+        if let Some(text) = read_file(&place(CITIES)) {
+            state.read(&String::from_utf8_lossy(&text));
+        }
+        let mut fresh = Host { rings: false, ..*self };
+        if fresh.timers.is_none() {
+            state.now = utc / 10_000;
+            let clock = read_file(&place(CLOCK)).map_or(Clock::NEW, |text| Clock::read(&String::from_utf8_lossy(&text)));
+            state.load(clock);
+        } else {
+            fresh.look(&mut state, true);
+        }
+        state
+    }
+    /// Stellt die Zeit neu und holt von Zeit zu Zeit den Stand.
+    pub unsafe fn look(&mut self, state: &mut State, whole: bool) {
+        let (tick, utc) = (tick(), utc());
+        if whole {
+            state.home = home();
+        }
+        let wall = PLACES[state.home].zone().to_local(utc) / 10_000_000;
+        let Some(timers) = self.timers else {
+            // Ohne Kernel laufen die Timer nach der Uhrzeit, so stimmen sie auch nach einem Neustart.
+            return state.set_time(utc / 10_000, wall, utc, tick);
+        };
+        if whole || tick >= self.looked + FRESH {
+            self.looked = tick;
+            if let Some(text) = list(timers) {
+                let (head, rest) = text.split_once('\n').unwrap_or((&text, ""));
+                if let Some(now) = head.split('\t').nth(1).and_then(|now| now.parse::<i64>().ok()) {
+                    let ahead = now - tick as i64;
+                    // Der Aufruf selbst dauert unterschiedlich lange, davon soll nichts wackeln.
+                    if (ahead - self.ahead).abs() > 20 {
+                        self.ahead = ahead;
+                    }
+                }
+                state.set_time((tick as i64 + self.ahead).max(0) as u64, wall, utc, tick);
+                return state.load(Clock::read(rest));
+            }
+        }
+        state.set_time((tick as i64 + self.ahead).max(0) as u64, wall, utc, tick);
+    }
+    /// Gibt einen Auftrag weiter. In `state` ist er schon ausgeführt.
+    pub unsafe fn order(&mut self, state: &mut State, order: &str) {
+        let Some(timers) = self.timers else {
+            write_file(&place(CLOCK), state.clock.write().as_bytes());
+            return;
+        };
+        let mut id = 0;
+        if timers(order.as_ptr(), order.len() as u32, null_mut(), 0, &mut id) < 0 {
+            state.exported("Das ging gerade nicht");
+        }
+        self.look(state, true);
+    }
+    /// Unter Windows klingelt dieses Programm selbst. Liefert, ob gerade etwas angefangen hat.
+    pub unsafe fn rings(&mut self, state: &mut State) -> bool {
+        if self.timers.is_some() {
+            return false;
+        }
+        let new = state.clock.tick(state.now, state.wall);
+        if !new.is_empty() {
+            write_file(&place(CLOCK), state.clock.write().as_bytes());
+        }
+        let alarm = state.clock.alarms.iter().find(|alarm| alarm.rings.is_some());
+        let over = state.clock.timers.iter().any(|timer| matches!(timer.run, Run::Over(_)));
+        let should = alarm.is_some() || over;
+        if should && (!self.rings || !new.is_empty()) {
+            play(&alarm.map_or("Fertig".to_string(), |alarm| if alarm.sound.is_empty() { "Notification.Looping.Alarm".into() } else { alarm.sound.clone() }), true);
+        } else if self.rings && !should {
+            play("", false);
+        }
+        self.rings = should;
+        !new.is_empty()
+    }
+}
+const TOWNS: &str = r"C:\Windows\Orte.txt";
+unsafe fn list(timers: Timers) -> Option<String> {
+    let (mut buffer, mut length) = (vec![0u8; 4096], 0u32);
+    for _ in 0..3 {
+        let status = timers(null(), 0, buffer.as_mut_ptr(), buffer.len() as u32, &mut length);
+        if status >= 0 {
+            buffer.truncate(length as usize);
+            return String::from_utf8(buffer).ok();
+        }
+        if length as usize <= buffer.len() {
+            return None;
+        }
+        buffer.resize(length as usize + 256, 0);
+    }
+    None
+}
+/// Unter Windows gibt es nur hell und dunkel, und die eigenen Funktionen von NyuOS fehlen dort.
+pub unsafe fn is_dark() -> bool {
+    if let (Some(join), Some(own)) = (optional::<unsafe extern "system" fn()>("user32.dll", c"NyuUseShade"), optional::<unsafe extern "system" fn() -> u32>("user32.dll", c"NyuShade")) {
+        join();
+        return own() >= grafik::shade::DARK;
+    }
+    let (mut light, mut size) = (1u32, 4u32);
+    // HKEY_CURRENT_USER, RRF_RT_REG_DWORD
+    let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10,
+        null_mut(), (&raw mut light).cast(), &mut size);
+    failed == 0 && light == 0
+}
+/// Spielt einen Ton, leer ist Stille. `on` = immer wieder
+pub unsafe fn play(sound: &str, on: bool) {
+    PlaySoundW(null(), 0, 0);
+    if sound.is_empty() {
+        return;
+    }
+    let looped = if on { 8 } else { 0 };
+    let file = match sounds::FILES.iter().find(|file| file.0 == sound) {
+        Some(file) => format!(r"{}\{}.wav", sounds::MEDIA, file.1),
+        None => sound.into(),
+    };
+    // SND_FILENAME, SND_ASYNC, SND_NODEFAULT. Gibt es ihn nicht, dann so, wie Windows ihn nennt (SND_ALIAS).
+    if PlaySoundW(wide(&file).as_ptr(), 0, 0x2_0003 | looped) == 0 {
+        PlaySoundW(wide(if sound == "Fertig" { "Notification.Looping.Alarm" } else { sound }).as_ptr(), 0, 0x1_0001 | looped);
+    }
+}
+
+unsafe fn variable(name: &str) -> String {
+    let mut text = [0u16; 512];
+    let length = GetEnvironmentVariableW(wide(name).as_ptr(), text.as_mut_ptr(), 512) as usize;
+    String::from_utf16_lossy(&text[..if length < 512 { length } else { 0 }])
+}
+/// Eigene Dateien dieses Programms
+pub unsafe fn place(name: &str) -> String {
+    format!(r"{}\NyuOS\Uhr\{name}", variable("LOCALAPPDATA"))
+}
+unsafe fn beside(name: &str) -> String {
+    let mut path = [0u16; 512];
+    GetModuleFileNameW(0, path.as_mut_ptr(), 511);
+    let path = String::from_utf16_lossy(slice(path.as_ptr()));
+    format!(r"{}\{name}", path.rsplit_once('\\').map_or("", |parts| parts.0))
+}
+unsafe fn read_file(path: &str) -> Option<Vec<u8>> {
+    let file = CreateFileW(wide(path).as_ptr(), 0x8000_0000, 7, 0, 3, 0, 0);
+    if file == u64::MAX {
+        return None;
+    }
+    let mut size = 0u64;
+    let mut data = Vec::new();
+    // Größer ist keine davon, das wäre dann etwas anderes.
+    let mut good = GetFileSizeEx(file, (&raw mut size).cast()) != 0 && size < 1 << 24;
+    if good {
+        data.resize(size as usize, 0u8);
+        let mut count = 0;
+        good = ReadFile(file, data.as_mut_ptr(), size as u32, &mut count, 0) != 0 && count == size as u32;
+    }
+    CloseHandle(file);
+    good.then_some(data)
+}
+/// Schreibt erst daneben und tauscht dann, so bleibt nie eine halbe Datei zurück.
+pub unsafe fn write_file(path: &str, data: &[u8]) -> bool {
+    for (at, _) in path.match_indices('\\').skip(1) {
+        CreateDirectoryW(wide(&path[..at]).as_ptr(), 0);
+    }
+    let spare = wide(&format!("{path}.neu"));
+    let file = CreateFileW(spare.as_ptr(), 0x4000_0000, 0, 0, 2, 0x80, 0);
+    if file == u64::MAX {
+        return false;
+    }
+    let mut count = 0;
+    let good = WriteFile(file, data.as_ptr(), data.len() as u32, &mut count, 0) != 0 && count as usize == data.len();
+    CloseHandle(file);
+    // MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH
+    good && MoveFileExW(spare.as_ptr(), wide(path).as_ptr(), 9) != 0
+}
+/// Fragt nach einer Datei, mit `ending` nach einer neuen.
+pub unsafe fn ask_file(window: u64, caption: &str, filter: &str, name: &str, ending: Option<&str>) -> Option<String> {
+    let mut file = [0u16; 1024];
+    file.iter_mut().zip(name.encode_utf16()).for_each(|(to, from)| *to = from);
+    let folder = wide(&format!(r"{}\{}", variable("USERPROFILE"), if ending.is_some() { "Documents" } else { "Music" }));
+    let (filter, caption, extra) = (wide(filter), wide(caption), wide(ending.unwrap_or("")));
+    // OFN_PATHMUSTEXIST, OFN_HIDEREADONLY, dazu OFN_OVERWRITEPROMPT oder OFN_FILEMUSTEXIST
+    let flags = 0x804 | if ending.is_some() { 2 } else { 0x1000 };
+    let mut request = Request { size: size_of::<Request>() as u32, owner: window, instance: 0, filter: filter.as_ptr(), custom: 0, custom_size: 0, filter_index: 1,
+        file: file.as_mut_ptr(), file_size: 1024, title: [0; 2], folder: folder.as_ptr(), caption: caption.as_ptr(), flags, offsets: 0, ending: extra.as_ptr(), rest: [0; 5] };
+    let good = if ending.is_some() { GetSaveFileNameW(&mut request) } else { GetOpenFileNameW(&mut request) };
+    (good != 0).then(|| String::from_utf16_lossy(slice(file.as_ptr())))
+}
+pub unsafe fn copy(window: u64, text: &str) -> bool {
+    let text = wide(text);
+    if OpenClipboard(window) == 0 {
+        return false;
+    }
+    EmptyClipboard();
+    // GMEM_MOVEABLE, CF_UNICODETEXT
+    let block = GlobalAlloc(2, text.len() * 2);
+    let to = GlobalLock(block);
+    let mut good = !to.is_null();
+    if good {
+        to.copy_from_nonoverlapping(text.as_ptr(), text.len());
+        GlobalUnlock(block);
+        good = SetClipboardData(13, block) != 0;
+    }
+    if !good && block != 0 {
+        GlobalFree(block);
+    }
+    CloseClipboard();
+    good
+}
+pub unsafe fn paste(window: u64) -> String {
+    let mut found = String::new();
+    if OpenClipboard(window) == 0 {
+        return found;
+    }
+    let block = GetClipboardData(13);
+    let text = if block != 0 { GlobalLock(block) } else { null_mut() };
+    if !text.is_null() {
+        found = String::from_utf16_lossy(slice(text));
+        GlobalUnlock(block);
+    }
+    CloseClipboard();
+    found
+}

@@ -66,7 +66,6 @@ mod store;
 mod taskbar;
 mod thumbs;
 mod tones;
-mod towns;
 mod traffic;
 mod wallpaper;
 mod web;

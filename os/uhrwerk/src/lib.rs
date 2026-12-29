@@ -9,6 +9,7 @@ extern crate alloc;
 pub mod sheet;
 #[cfg(test)]
 mod tests;
+pub mod towns;
 pub mod words;
 
 use alloc::{format, string::String, vec::Vec};
