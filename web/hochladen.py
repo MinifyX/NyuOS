@@ -85,12 +85,12 @@ def frame(part, page):
     bar = f"""<nav class="bar" aria-label="Seite">
   {start}
   <button class="more" type="button" aria-label="Menü" aria-expanded="false" aria-controls="menue"><i></i><i></i><i></i></button>
-  <div id="menue">{links}<a href="/#ki">KI-Agenten</a><a href="/#wer">Über mich</a><i class="strich fest"></i></div>
+  <div id="menue">{links}<a href="/#ki">KI-Agenten</a><a href="/#wer">Über mich</a><a href="https://github.com/MinifyX/NyuOS">Quellcode</a><i class="strich fest"></i></div>
 </nav>"""
     choice = "" if part else '<button class="wahl" type="button">Speicher-Einstellung</button>'
     foot = f"""<footer class="wide">
     <span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a> und gehört nicht zu Microsoft, Apple oder der Linux Foundation. Notepad++, 7-Zip, PuTTY, Claude Code und Codex sind Programme anderer Entwickler, die mit uns nichts zu tun haben.</span>
-    <a href="https://wiki.nyuos.de/">Wiki</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
+    <a href="https://github.com/MinifyX/NyuOS">Quellcode</a><a href="https://wiki.nyuos.de/">Wiki</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
   </footer>"""
     for mark, filled in (("KOPF", head), ("LEISTE", bar), ("FUSS", foot)):
         assert page.count(f"<!-- {mark} -->") == 1, f"{mark} fehlt in {part or 'der Startseite'}"
