@@ -18,7 +18,7 @@ extern "system" {
     fn GetProcessPriorityBoost(process: u64, off: *mut i32) -> i32;
     fn WerSetFlags(flags: u32) -> u32;
     fn WerGetFlags(process: u64, flags: *mut u32) -> u32;
-    fn GlobalAlloc(flags: u32, size: usize) -> u64;
+    fn GlobalAlloc(flags: u32, size: usize) -> *mut u8;
     fn GetTickCount64() -> nt::Full;
     fn GetSystemTimeAsFileTime(time: *mut nt::Full);
     fn GetWindowsDirectoryW(buffer: *mut u16, size: u32) -> u32;
