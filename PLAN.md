@@ -54,7 +54,17 @@ Ein eigenes Betriebssystem, das nicht auf Linux basiert und
 
 - **NyuOS** heißt nach Jahr und Monat, zum Beispiel „NyuOS 26.12“. Korrekturen hängen eine Stelle an: 26.12.1. Solange es nicht für den Alltag taugt, steht „Vorschau“ dahinter. Einen festen Takt gibt es nicht, die Nummer entsteht erst, wenn etwas fertig ist.
 - **Build:** zählt bei jeder eingecheckten Änderung von selbst weiter und steht in den Einstellungen unter „Über dieses System“.
-- **Teile** wie Kernel, Schreibtisch, Ton und die eigenen Programme haben eigene Versionen, zum Beispiel „Kernel 0.1.16“. Die ersten beiden Stellen setzen wir von Hand in `os/teile.txt`, die letzte ist der Build des Teils und zählt von selbst. Ab 1.0 ändert sich die vordere Stelle nur, wenn Altes nicht mehr passt.
+- **Teile** wie Kernel, Schreibtisch, Ton und die eigenen Programme haben eigene Versionen, zum Beispiel „Kernel 0.1.16“. Die ersten beiden Stellen setzen wir von Hand in `os/teile.txt`, die letzte ist der Build des Teils und zählt von selbst. Wann welche Stelle steigt:
+
+  | Stelle | Beispiel | Steigt, wenn |
+  |---|---|---|
+  | hinten | 0.1.16 → 0.1.17 | irgendetwas am Teil eingecheckt wird. Das zählt von selbst und fängt nie wieder bei null an, auch nicht nach einem Sprung vorn. Fehler beheben, schneller machen und Aufräumen ändern nur diese Stelle |
+  | Mitte | 0.1 → 0.2 | der Teil etwas Neues kann, das man merkt: eine fertige Zeile aus der Tabelle „Reihenfolge“ oder ein erfüllter Wunsch. Höchstens ein Schritt je Merge nach `main`, und erst mit grünen Tests. Nach 0.9 kommt 0.10, nicht von selbst 1.0 |
+  | vorn, das erste Mal | 0.x → 1.0 | der Teil für jeden Tag taugt: Alles ist da, was für die erste Fassung geplant war, kein bekannter Fehler kostet Daten oder reißt das System mit, und Mini sagt Ja |
+  | vorn, danach | 1.x → 2.0 | Altes nicht mehr passt, zum Beispiel ein Systemaufruf wegfällt oder alte Einstellungen nicht mehr gelten. Die Mitte fängt dann bei 0 an |
+
+  Ändert ein Merge mehrere Teile, steigt jeder für sich. Die neue Nummer kommt in denselben Merge wie das Neue.
+- **„Vorschau“** fällt weg, wenn Kernel, Schreibtisch, Netzwerk, Dateien und Windows-Bibliotheken alle 1.0 sind und NyuOS auf echten PCs läuft. Auch das entscheidet Mini.
 - **Windows-Programme** sehen weiter 10.0.19045, sonst starten manche nicht. Auch die Dateiversionen der DLLs bleiben wie beim Vorbild.
 - **Apps, die es einzeln gibt,** wie NyuPhotos, behalten eigene Versionen und Marken (`v0.1.0`).
 

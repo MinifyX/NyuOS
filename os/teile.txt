@@ -2,7 +2,8 @@
 #
 # Name | Version | Ordner, aus denen es besteht
 #
-# Die Version setzen wir von Hand: hinten für Neues, das zum Alten passt, vorn erst ab 1.0 und nur, wenn Altes nicht mehr geht.
+# Die Version setzen wir von Hand, die Regeln stehen in PLAN.md unter „Versionen“. Kurz: Die Mitte steigt um eins, wenn der Teil etwas Neues kann, das man
+# merkt, höchstens einmal je Merge. Vorn steht 1, sobald er für jeden Tag taugt, und danach steigt es nur, wenn Altes nicht mehr passt.
 # Der Build dahinter zählt sich selbst: Er ist die Zahl der eingecheckten Änderungen an diesen Ordnern.
 Kernel | 0.1 | kernel boot bootinfo :!kernel/src/desktop :!kernel/src/desktop.rs
 Systemaufrufe | 0.1 | nt
