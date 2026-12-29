@@ -318,7 +318,7 @@ impl Desktop {
             centered(canvas, cache, &Rect::sized(left, places.title.0 + TITLE_LINE * at, inner, TITLE_LINE), &BOLD, TITLE, line, inks.ink);
         }
         for (at, line) in (0..).zip(&places.about.1) {
-            centered(canvas, cache, &Rect::sized(left, places.about.0 + LINE * at, inner, LINE), &NORMAL, TEXT_SIZE, &notice::plain(line), inks.second);
+            centered(canvas, cache, &Rect::sized(left, places.about.0 + LINE * at, inner, LINE), &NORMAL, TEXT_SIZE, &notice::plain(line), if card.bad { look.on_glass(DANGER) } else { inks.second });
         }
         if let (Some(place), Some(chip)) = (&places.chip, card.chip()) {
             let lit = ask.under == Part::File || ask.focus == Part::File;

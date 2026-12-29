@@ -12,6 +12,8 @@ pub enum Do {
     Password,
     /// Wie ein Administrator Rechte gibt
     Proving,
+    /// Ob nach der PIN noch die Eingabetaste kommt
+    Enter,
 }
 const KINDS: [&str; 2] = ["Klick", "PIN oder Kennwort"];
 const ALWAYS: &str = "Immer so";
@@ -63,13 +65,13 @@ impl Page {
             return [card, Rect { top: card.bottom + 10, bottom: card.bottom + 74, ..card }];
         }
         let ways = Rect::sized(left, HEAD - scroll, width, 5 * RULE);
-        [ways, Rect { top: ways.bottom + 22 + TITLE, bottom: ways.bottom + 22 + TITLE + 2 * RULE, ..ways }]
+        [ways, Rect { top: ways.bottom + 22 + TITLE, bottom: ways.bottom + 22 + TITLE + 3 * RULE, ..ways }]
     }
     pub fn bottom(page: usize, client: &Rect, scroll: i32) -> i32 {
         Self::cards(page, client, scroll)[1].bottom
     }
     pub fn items(&self, page: usize, client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
-        let [card, _] = Self::cards(page, client, scroll);
+        let [card, other] = Self::cards(page, client, scroll);
         let place = |row: i32, right: i32, what: Do, more: i32| {
             let width = NORMAL.width(self.text(what), 14) + more;
             Rect::sized(right - width, card.top + RULE * row + 14, width, 32)
@@ -86,7 +88,13 @@ impl Page {
                 items.push((area, Action::SignIn(what)));
             }
         }
+        if self.has_digits() {
+            items.push((Rect::sized(other.right - TILE_GAP - 44, other.top + 18, 44, 24), Action::SignIn(Do::Enter)));
+        }
         items
+    }
+    fn has_digits(&self) -> bool {
+        self.accounts.pin.is_some_and(|pin| pin.1)
     }
     pub unsafe fn paint(&self, app: &App, dc: u64, client: &Rect, section: u64) {
         let (normal, [card, other]) = (GetStockObject(17), Self::cards(app.page, client, app.scroll));
@@ -114,19 +122,26 @@ impl Page {
             label(dc, &Rect { left: tile.right - TILE_GAP + 14, ..area }, name, &about, room + 8);
         }
         for (area, action) in items {
-            if let Action::SignIn(what) = action {
+            if let Action::SignIn(what @ (Do::Pin | Do::RemovePin | Do::Password)) = action {
                 app.button(dc, &area, action, self.text(what));
             }
         }
         write(dc, section, Rect { top: other.top - TITLE, bottom: other.top - 6, ..other }, INK, "Sperren", LINE);
         crate::card(dc, &other);
-        for (row, (name, about)) in [("PIN nach dem Einschalten", "Erst nach dem Kennwort"), ("Nach mehreren falschen Versuchen", "NyuOS wartet immer länger")].into_iter().enumerate() {
+        let quick = ("PIN ohne Eingabetaste", if self.has_digits() { "Mit der letzten Ziffer geht es auf" } else { "Dafür brauchst du eine PIN aus Ziffern" });
+        for (row, (name, about)) in [quick, ("PIN nach dem Einschalten", "Erst nach dem Kennwort"), ("Nach mehreren falschen Versuchen", "NyuOS wartet immer länger")].into_iter().enumerate() {
             let area = Rect { top: other.top + RULE * row as i32, bottom: other.top + RULE * (row as i32 + 1), ..other };
             if row > 0 {
                 fill(dc, &Rect::new(area.left + TILE_GAP, area.top, area.right - TILE_GAP, area.top + 1), color(HAIRLINE));
             }
             let wide = NORMAL.width(ALWAYS, 14) + 12;
             label(dc, &area, name, about, wide);
+            if row == 0 {
+                if self.has_digits() {
+                    app.switch(dc, &Rect::sized(area.right - TILE_GAP - 44, area.top + 18, 44, 24), Action::SignIn(Do::Enter), !self.accounts.enter);
+                }
+                continue;
+            }
             write(dc, normal, Rect { left: area.right - TILE_GAP - wide, right: area.right - TILE_GAP, ..area }, MUTED, ALWAYS, LINE | 2);
         }
     }
@@ -137,6 +152,7 @@ impl Page {
             Do::Pin => change(ACCOUNT_PIN, id, ""),
             Do::RemovePin => change(ACCOUNT_PIN_REMOVE, id, ""),
             Do::Password => Ok(()),
+            Do::Enter => change(ACCOUNT_ENTER, id, if self.accounts.enter { "0" } else { "1" }),
             Do::Proving => match taskbar::choose_from(window, area, &KINDS, Some(usize::from(self.accounts.proving))) {
                 Some(at) if (at == 1) != self.accounts.proving => change(ACCOUNT_PROVING, at as u32, ""),
                 _ => Ok(()),

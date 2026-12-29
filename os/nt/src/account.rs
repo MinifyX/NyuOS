@@ -5,7 +5,7 @@
 //! `Name/Ordner`. Ob es ein Kennwort gibt, erfahren nur die Einstellungen, für andere steht dort immer 1.
 //! Sie bekommen auch die Zeilen „Kennwort“ mit Nummer und Tag der letzten Änderung, je Konto, bei dem der feststeht, dazu
 //! „Anmeldebild“, „Eintippen“ und „Bestätigen“ mit den Werten von `ACCOUNT_VIEW`, `ACCOUNT_TYPING` und `ACCOUNT_PROVING`. Hat das
-//! angemeldete Konto eine PIN, folgt „PIN“ mit Nummer, Länge und ob es nur Ziffern sind.
+//! angemeldete Konto eine PIN, folgt „PIN“ mit Nummer, Länge, ob es nur Ziffern sind und ob danach noch die Eingabetaste kommt.
 //!
 //! Was nur ein Administrator darf, bestätigt vorher jemand auf einer Karte des Kernels. So lange wartet der Aufruf. Bei einem Nein
 //! kommt `CANCELLED`.
@@ -31,6 +31,8 @@ pub const ACCOUNT_PIN: u32 = 9;
 pub const ACCOUNT_PIN_REMOVE: u32 = 10;
 /// Statt der Nummer: Bestätigt ein Administrator mit PIN oder Kennwort (1) oder nur mit einem Klick (0)?
 pub const ACCOUNT_PROVING: u32 = 11;
+/// Nur fürs eigene Konto, mit dem Text „1“ oder „0“: Kommt nach der PIN noch die Eingabetaste?
+pub const ACCOUNT_ENTER: u32 = 12;
 /// Seite des Bilds eines Kontos in Punkten, siehe `NyuSetFace`. Es ist quadratisch, gezeigt wird der Kreis darin.
 pub const FACE_SIDE: usize = 160;
 pub const FACE_PIXELS: usize = FACE_SIDE * FACE_SIDE;

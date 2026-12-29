@@ -32,7 +32,7 @@ const RISE: i32 = 52;
 const MESSAGE: (i32, i32) = (24, 40);
 /// Hinweis unter dem Feld: Breite des Texts, Höhe einer Zeile, und so viel Platz braucht er
 const NOTE: (i32, i32, i32) = (340, 19, 66);
-const FIRST_PASSWORD: &str = "Nach dem Einschalten oder Abmelden brauchst du einmal dein Kennwort. Danach geht auch die PIN.";
+const FIRST_PASSWORD: &str = "Nach dem Einschalten brauchst du einmal dein Kennwort. Danach geht auch die PIN.";
 const LOADING: &str = "Deine Einstellungen werden geladen";
 /// So weit wackelt das Feld bei einem falschen Kennwort, und so lange stehen dabei noch Punkte darin.
 const SHAKE: i64 = 12;
@@ -547,7 +547,7 @@ impl Desktop {
         let pin = lock.way == Way::Pin;
         lock.problem = Some(match status {
             Status::NO_SUCH_LOGON_SESSION if pin => {
-                // Seit gesperrt ist, hat sich dieses Konto abgemeldet.
+                // Seit gesperrt ist, hat jemand sie entfernt.
                 let chosen = lock.chosen;
                 lock.people.iter_mut().skip(chosen).take(1).for_each(|person| person.pin = Some(false));
                 lock.choose(chosen);
@@ -1487,7 +1487,7 @@ fn test_fields(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>), fi
         d.key(Key { code, scan: 1, extended: false, down: false, c: None, dead: None }, &Keyboard::default());
     };
     let (people, named) = (core::mem::take(&mut lock(d).people), lock(d).named);
-    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None }).collect();
+    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None, digits: None }).collect();
     (lock(d).chosen, lock(d).named) = (0, true);
     // Was der Benutzer zuletzt kopiert hat, liest hier niemand, auch nicht mit offenem Kennwort.
     clipboard::set_text("Kontonummer");
@@ -1569,7 +1569,7 @@ fn test_moves(d: &mut Desktop) {
     }
     let people = core::mem::take(&mut lock(d).people);
     let named = core::mem::replace(&mut lock(d).named, false);
-    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None }).collect();
+    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None, digits: None }).collect();
     lock(d).chosen = 0;
     d.open_lock(false);
     d.finish_lock();
@@ -1837,7 +1837,7 @@ pub(super) fn test_mixed(d: &mut Desktop) {
         d.to(screen.left + 40, screen.top + 40);
         d.lock(true);
         let lock = d.lock.as_mut().unwrap();
-        lock.people = vec![accounts::Person { id: 1000, name: "Test".into(), secret: true, last: true, pin: Some(true) }];
+        lock.people = vec![accounts::Person { id: 1000, name: "Test".into(), secret: true, last: true, pin: Some(true), digits: None }];
         lock.choose(0);
         d.open_lock(true);
         d.finish_lock();

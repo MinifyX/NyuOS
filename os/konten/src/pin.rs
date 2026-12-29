@@ -6,7 +6,9 @@
 use crate::{read_hex, scrypt::{hmac, same, scrypt, Work}, Error, Key, LONGEST_PASSWORD};
 use alloc::{format, string::String, vec::Vec};
 
-pub const SHORTEST: usize = 6;
+pub const SHORTEST: usize = 4;
+/// Kürzer geht, aber wer sie einrichtet, liest vorher, dass davon abzuraten ist.
+pub const ADVISED: usize = 6;
 /// Ab so vielen verschiedenen Zeichen ist sie nicht mehr leicht zu raten, solange kein Muster darin steckt.
 const VARIED: usize = 3;
 /// Reihen auf Tastatur und Ziffernblock und was sich sonst fast von selbst tippt. Eine PIN daraus probieren andere zuerst.
@@ -83,7 +85,7 @@ fn is_easy(pin: &[char]) -> bool {
     let repeated = (1..=half).any(|size| pin[size..].iter().zip(pin).all(|(a, b)| a == b));
     // 456123: zwei Stücke, in jedem wird nur gezählt
     let counts = |part: &[char]| [1, -1].iter().any(|by| part.windows(2).all(|two| two[1] as i32 - two[0] as i32 == *by));
-    let halves = pin.len() % 2 == 0 && counts(&pin[..half]) && counts(&pin[half..]);
+    let halves = pin.len() >= ADVISED && pin.len() % 2 == 0 && counts(&pin[..half]) && counts(&pin[half..]);
     varied < VARIED || is_run(&single) || mirrored || repeated || halves
 }
 /// 2468, 9876, 7890, abcd oder nebeneinander auf der Tastatur, vorwärts oder rückwärts
@@ -108,17 +110,19 @@ mod tests {
     #[test]
     fn easy_ones() {
         for easy in ["123456", "654321", "000000", "111111", "121212", "123123", "112233", "123321", "246810", "135790", "789012", "987654", "abcdef", "QWERTZ", "qwerty", "asdfgh", "147258", "159357", "aaaaaa",
-            "100000", "111222", "aabbcc", "1234567890", "12341234", "1231231", "456789", "456123", "ööööööö"] {
+            "100000", "111222", "aabbcc", "1234567890", "12341234", "1231231", "456789", "456123", "ööööööö", "1234", "4321", "0000", "1212", "2468", "12345", "1221", "7890"] {
             assert_eq!(check(easy), Err(Error::EasyPin), "{easy}");
         }
-        for fine in ["482913", "730264", "805172", "nyu-42", "281290", "Katze7", "1492 5", "ä3ö7ü1", "13579x"] {
+        for fine in ["482913", "730264", "805172", "nyu-42", "281290", "Katze7", "1492 5", "ä3ö7ü1", "13579x", "4829", "48291", "1256", "ä3ö7ü"] {
             assert_eq!(check(fine), Ok(()), "{fine}");
         }
-        assert!(check("") == Err(Error::ShortPin) && check("48291") == Err(Error::ShortPin) && check("ä3ö7ü") == Err(Error::ShortPin));
+        assert!(check("") == Err(Error::ShortPin) && check("482") == Err(Error::ShortPin) && check("ä3ö") == Err(Error::ShortPin));
         assert!(check("4829\t3") == Err(Error::BadPassword) && check(&"x7k".repeat(200)) == Err(Error::BadPassword));
         // Von allen sechsstelligen bleiben fast alle übrig, sonst wäre das Raten danach leichter.
         let refused = (0..1_000_000).filter(|pin| check(&format!("{pin:06}")).is_err()).count();
         assert!((1_000..25_000).contains(&refused), "{refused}");
+        let refused = (0..10_000).filter(|pin| check(&format!("{pin:04}")).is_err()).count();
+        assert!((500..1_000).contains(&refused), "{refused}");
     }
     #[test]
     fn sealed_with_the_key() {
@@ -142,9 +146,10 @@ mod tests {
         accounts.set_secret(1000, Some(Secret::new("geheim", [7; 16], FAST).unwrap()), 5, Some(&KEY)).unwrap();
         accounts.set_pin(1000, pin()).unwrap();
         accounts.proving = true;
+        accounts.set_enter(1000, true).unwrap();
         let text = accounts.write();
         let read = Accounts::read(&text).unwrap();
-        assert!(read.list == accounts.list && read.proving && read.by_id(1000).unwrap().pin == pin() && read.by_id(1001).unwrap().pin.is_none());
+        assert!(read.list == accounts.list && read.proving && read.by_id(1000).unwrap().pin == pin() && read.by_id(1000).unwrap().enter && read.by_id(1001).unwrap().pin.is_none());
         // Ein neues Kennwort behält sie, solange der Schutzschlüssel derselbe bleibt.
         accounts.set_secret(1000, Some(Secret::new("neu", [8; 16], FAST).unwrap()), 6, Some(&KEY)).unwrap();
         assert!(accounts.by_id(1000).unwrap().pin.is_some());
@@ -160,5 +165,6 @@ mod tests {
         }
         assert!(Accounts::read(&format!("{text}{line}\n")).is_none() && Accounts::read(&text.replace(line, &format!("{line}:00"))).is_none() && Accounts::read(&text.replace(line, &line[..line.len() - 1])).is_none());
         assert!(Accounts::read(&text.replace("Bestätigen 1", "Bestätigen 2")).is_none() && Accounts::read(&format!("{text}Bestätigen 1\n")).is_none());
+        assert!(Accounts::read(&text.replace("Enter 1000", "Enter 1002")).is_none() && Accounts::read(&format!("{text}Enter 1000\n")).is_none());
     }
 }

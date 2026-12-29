@@ -51,7 +51,7 @@ pub const TOPICS: [(&str, &str, usize); 87] = [
     ("Sperren und Anmelden gestalten", "editor bausteine raster verschieben anordnen effekte pinsel schnee regen nebel sterne", LOCK),
     ("Effekte und Pinsel", "editor gestalten schreibtisch schnee regen nebel staub glitzern funken blätter glühwürmchen feuer malen animation", PICTURE),
     ("Kennwort", "passwort ändern setzen anmelden sicherheit", SIGNIN),
-    ("PIN", "anmelden einrichten ändern entfernen hello ziffern code entsperren kurz statt kennwort", SIGNIN),
+    ("PIN", "anmelden einrichten ändern entfernen hello ziffern code entsperren kurz statt kennwort eingabetaste enter sofort", SIGNIN),
     ("Fingerabdruck, Gesicht und Sicherheitsschlüssel", "anmelden hello finger kamera fido2 fido passkey yubikey biometrie", SIGNIN),
     ("Konten", "benutzer anlegen hinzufügen entfernen umbenennen administrator rechte familie", ACCOUNT),
     ("Administratorrechte", "uac abfrage ja eintippen unbekannter hersteller benutzerkontensteuerung sicherheit", SAFETY),

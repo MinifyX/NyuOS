@@ -150,19 +150,21 @@ pub fn choose_pin(caller: &Process, person: Person) -> Result<(), Status> {
             proof(answers)?;
             let mut bad = None;
             loop {
-                let (question, about) = bad.unwrap_or(("Welche PIN willst du nehmen?", "Mindestens 6 Ziffern ohne Muster."));
+                let (question, about) = bad.unwrap_or(("Welche PIN willst du nehmen?", "Am besten 6 Ziffern oder mehr, ohne Muster."));
                 next(bad.is_some(), question, about, HINT)?;
                 let pin = typed()?;
                 bad = match pin.with(konten::pin::check) {
-                    Err(konten::Error::ShortPin) => Some(("Die PIN ist zu kurz", "Nimm mindestens 6 Ziffern ohne Muster.")),
-                    Err(konten::Error::EasyPin) => Some(("Die PIN ist zu leicht zu raten", "123456 probieren andere zuerst. Nimm mindestens 6 Ziffern ohne Muster.")),
+                    Err(konten::Error::ShortPin) => Some(("Die PIN ist zu kurz", "Nimm mindestens 4 Ziffern, besser 6.")),
+                    Err(konten::Error::EasyPin) => Some(("Die PIN ist zu leicht zu raten", "So eine probieren andere zuerst. Nimm Ziffern ohne Muster.")),
                     Err(_) => Some(("Diese PIN geht nicht", "Nimm Ziffern oder Buchstaben, aber nicht zu viele.")),
                     Ok(()) => None,
                 };
                 if bad.is_some() {
                     continue;
                 }
-                next(false, "Noch einmal dieselbe PIN", "So merkst du gleich, wenn du dich vertippt hast.", "")?;
+                // Kurz ist erlaubt, aber einmal steht es rot da.
+                let short = pin.get().len() < konten::pin::ADVISED;
+                next(short, "Noch einmal dieselbe PIN", if short { "So kurz ist nicht empfohlen, sie ist schneller erraten. Willst du sie trotzdem, tipp sie noch einmal." } else { "So merkst du gleich, wenn du dich vertippt hast." }, "")?;
                 if pin.get() == typed()?.get() {
                     return pin.with(|pin| accounts::set_pin(id, Some(pin)));
                 }
