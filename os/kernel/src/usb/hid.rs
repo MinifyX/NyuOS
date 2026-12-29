@@ -17,6 +17,10 @@ const SCANS: [u16; 98] = [
     0x45, 0x135, 0x37, 0x4a, 0x4e, 0x11c, 0x4f, 0x50, 0x51, 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49, 0x52, 0x53, // Ziffernblock
     0x56, 0x15d,
 ];
+/// Stumm, leiser und lauter in derselben Zählung, auf der Tastaturseite und auf der für Unterhaltungsgeräte. Die meisten Tastaturen melden sie nur dort.
+pub const VOLUME: [u16; 3] = [0x120, 0x12e, 0x130];
+const VOLUME_KEYS: [u8; 3] = [0x7f, 0x81, 0x80];
+const VOLUME_USAGES: [u32; 3] = [0xc_00e2, 0xc_00ea, 0xc_00e9];
 const MODIFIERS: [u16; 8] = [0x1d, 0x2a, 0x38, 0x15b, 0x11d, 0x36, 0x138, 0x15c];
 
 /// Vergleicht zwei Meldungen einer Tastatur und meldet jede Änderung an `change`.
@@ -27,7 +31,8 @@ pub fn compare(old: &[u8; 8], new: &[u8; 8], mut change: impl FnMut(u16, bool)) 
             change(scan, down != 0);
         }
     }
-    let scan = |key: u8| SCANS.get(usize::from(key).wrapping_sub(4)).copied().filter(|&scan| scan != 0);
+    let volume = |key: u8| VOLUME_KEYS.iter().position(|&own| own == key).map(|at| VOLUME[at]);
+    let scan = |key: u8| SCANS.get(usize::from(key).wrapping_sub(4)).copied().filter(|&scan| scan != 0).or(volume(key));
     for (from, to, down) in [(old, new, false), (new, old, true)] {
         for (i, &key) in from.iter().enumerate().skip(2) {
             if !to[2..].contains(&key) && !from[2..i].contains(&key) {
@@ -72,6 +77,10 @@ pub struct Layout {
     x: Option<Field>,
     y: Option<Field>,
     wheel: Option<Field>,
+    /// Die drei aus `VOLUME`, jede mit eigenem Bit
+    volume: [Option<Field>; 3],
+    /// Oder ein Feld aus mehreren gleichen, in dem die Nummern der gedrückten Tasten stehen: das erste, wie viele, und welche Nummer welche Taste ist
+    pressed: Option<(Field, u32, [Option<i32>; 3])>,
 }
 
 /// Werte, die bis auf Widerruf gelten
@@ -90,10 +99,14 @@ impl Layout {
     pub fn simple() -> Self {
         let field = |at, size, low| Some(Field { report: 0, at, size, low, high: 127, relative: true });
         Layout { numbered: false, buttons: [0, 1, 2].map(|bit| field(bit, 1, 0)), x: field(8, 8, -127),
-            y: field(16, 8, -127), wheel: None }
+            y: field(16, 8, -127), ..Layout::default() }
     }
 
-    /// Liest die Beschreibung, die das Gerät liefert. `None`, wenn darin keine Maus vorkommt.
+    /// Ist es eine Maus? Sonst hat es nur Sondertasten.
+    pub fn has_pointer(&self) -> bool {
+        self.x.is_some() && self.y.is_some()
+    }
+    /// Liest die Beschreibung, die das Gerät liefert. `None`, wenn darin weder eine Maus noch Tasten für die Lautstärke vorkommen.
     pub fn parse(mut data: &[u8]) -> Option<Self> {
         let mut layout = Layout::default();
         let (mut global, mut saved) = (Global::default(), Vec::new());
@@ -150,7 +163,21 @@ impl Layout {
                     let start = *at;
                     *at = at.checked_add(global.size * global.count).filter(|&bits| bits <= 1 << 16)?;
                     // Bit 0: ohne Bedeutung, Bit 1: jeder Wert hat seine eigene
-                    let fields = if value & 3 == 2 && mouse.is_some() && global.size > 0 { global.count } else { 0 };
+                    let field = Field { report: global.report, at: start, size: global.size, low: global.low, high: global.high, relative: value & 4 != 0 };
+                    if value & 3 == 0 && (1..=32).contains(&global.size) && layout.pressed.is_none() {
+                        let known = VOLUME_USAGES.map(|wanted| {
+                            let at = match usages.iter().position(|&usage| usage == wanted) {
+                                Some(at) => at as u32,
+                                None if (range.0..=range.1).contains(&wanted) => wanted - range.0,
+                                None => return None,
+                            };
+                            global.low.checked_add(at as i32)
+                        });
+                        if known.iter().any(Option::is_some) {
+                            layout.pressed = Some((field, global.count.min(16), known));
+                        }
+                    }
+                    let fields = if value & 3 == 2 && global.size > 0 { global.count } else { 0 };
                     for i in 0..fields {
                         let usage = match usages.get(i as usize).or(usages.last()) {
                             Some(&usage) => usage,
@@ -159,15 +186,19 @@ impl Layout {
                                 _ => break,
                             },
                         };
+                        let volume = VOLUME_USAGES.iter().position(|&wanted| wanted == usage);
+                        if mouse.is_none() && volume.is_none() {
+                            continue;
+                        }
                         let place = match usage {
+                            _ if volume.is_some() => &mut layout.volume[volume.unwrap_or(0)],
                             0x9_0001..=0x9_0003 => &mut layout.buttons[usage as usize - 0x9_0001],
                             0x1_0030 => &mut layout.x,
                             0x1_0031 => &mut layout.y,
                             0x1_0038 => &mut layout.wheel,
                             _ => continue,
                         };
-                        place.get_or_insert(Field { report: global.report, at: start + i * global.size,
-                            size: global.size, low: global.low, high: global.high, relative: value & 4 != 0 });
+                        place.get_or_insert(Field { at: start + i * global.size, ..field });
                     }
                 }
                 _ => {}
@@ -178,7 +209,24 @@ impl Layout {
                 range = (0, 0);
             }
         }
-        (layout.x.is_some() && layout.y.is_some()).then_some(layout)
+        (layout.has_pointer() || layout.volume.iter().any(Option::is_some) || layout.pressed.is_some()).then_some(layout)
+    }
+    /// Welche Tasten aus `VOLUME` gerade gedrückt sind, je ein Bit. `None`, wenn es in dieser Meldung nicht darum geht.
+    pub fn read_volume(&self, mut report: &[u8]) -> Option<u8> {
+        let mut number = 0;
+        if self.numbered {
+            (number, report) = report.split_first().map(|(&number, rest)| (number, rest))?;
+        }
+        let single = self.volume.iter().flatten().any(|field| field.report == number);
+        let mut down = (0..3).filter(|&at| self.volume[at].is_some_and(|field| field.report == number && field.read(report) != 0)).fold(0, |all, at| all | 1 << at);
+        let list = self.pressed.filter(|list| list.0.report == number);
+        if let Some((field, count, known)) = list {
+            for i in 0..count {
+                let value = Field { at: field.at + i * field.size, ..field }.read(report);
+                down |= (0..3).filter(|&at| known[at] == Some(value)).fold(0, |all, at| all | 1 << at);
+            }
+        }
+        (single || list.is_some()).then_some(down)
     }
 
     /// Übersetzt eine Meldung. `buttons` sind die bisher gedrückten Knöpfe.
@@ -246,6 +294,16 @@ pub fn test() {
     assert!(layout.read(&[], &mut buttons).is_none());
     let event = Layout::simple().read(&[1, 0xff, 2], &mut buttons);
     assert!(event == Some(Event { motion: Motion::By(-1, 2), buttons: 1, wheel: 0 }));
+    assert!(layout.has_pointer() && layout.read_volume(&[2, 0xff, 0xff, 0xff]).is_none() && layout.read_volume(&[]).is_none());
+    // Sondertasten, einmal als Liste gedrückter Nummern, einmal mit einem Bit je Taste
+    const LIST: [u8; 25] = [0x05, 12, 0x09, 1, 0xa1, 1, 0x85, 3, 0x19, 0, 0x2a, 0x3c, 2, 0x15, 0, 0x26, 0x3c, 2, 0x95, 2, 0x75, 16, 0x81, 0, 0xc0];
+    const BITS: [u8; 27] = [0x05, 12, 0x09, 1, 0xa1, 1, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 4, 0x09, 0xb5, 0x09, 0xe9, 0x09, 0xea, 0x09, 0xe2, 0x81, 2, 0x95, 4, 0xc0];
+    let (list, bits) = (Layout::parse(&LIST).unwrap(), Layout::parse(&BITS).unwrap());
+    assert!(!list.has_pointer() && !bits.has_pointer() && list.read(&[3, 0xe9, 0, 0, 0], &mut buttons).is_none() && bits.read(&[0xf], &mut buttons).is_none());
+    for (report, down) in [([3, 0xe9, 0, 0, 0], Some(4)), ([3, 0xe2, 0, 0xea, 0], Some(3)), ([3, 0, 0, 0, 0], Some(0)), ([3, 0xe9, 1, 0, 0], Some(0)), ([4, 0xe9, 0, 0, 0], None)] {
+        assert!(list.read_volume(&report) == down, "{report:x?}: {:?}", list.read_volume(&report));
+    }
+    assert!([1, 2, 4, 8, 0xf0].map(|byte| bits.read_volume(&[byte])) == [Some(0), Some(4), Some(2), Some(1), Some(0)]);
     // Beschädigte Beschreibungen dürfen nichts anrichten.
     for length in 0..MOUSE.len() {
         let _ = Layout::parse(&MOUSE[..length]);
@@ -257,7 +315,7 @@ pub fn test() {
     for _ in 0..2000 {
         bytes.iter_mut().for_each(|b| *b = crate::random::below(256) as u8);
         if let Some(layout) = Layout::parse(&bytes) {
-            let _ = layout.read(&bytes, &mut buttons);
+            let _ = (layout.read(&bytes, &mut buttons), layout.read_volume(&bytes));
         }
         let mut changed = MOUSE;
         changed[crate::random::below(75) as usize] = bytes[0];

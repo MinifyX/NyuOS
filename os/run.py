@@ -42,7 +42,7 @@ TESTS = {
                "Test Threads: OK", "Tastatur: bereit", "Maus: bereit", "Test Fenster: OK", "Test Sperrbild: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
     # Startmenü und Kalender in Bewegung und das Dock. Das kostet Sekunden, darum nur hier.
     "leiste": [OK, "Test Bewegungen: OK", "Test Dock: OK", "Test Glas: OK", "Test Mitteilungen: OK", "Test Startmenü: OK"],
-    "leiste-2": [OK, "Test Pille: OK", "Test Kontrollzentrum: OK"],
+    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
     # Der Übergang vom Sperrbild zum Schreibtisch, jede Art, auch auf drei Bildschirmen
     "entsperren": [OK, "Test Entsperren: OK"],
     # Mit simulierter Zeit: Windows weckt QEMU sonst oft nur alle 15,6 ms.
@@ -196,8 +196,20 @@ NETWORK = ["-netdev", "user,id=netz,ipv6=off", "-device", "virtio-net-pci,netdev
 def sound_card(driver):
     """Tonkarte der VM. `driver`: wohin QEMU den Ton gibt"""
     return ["-audiodev", f"{driver},id=ton,out.frequency=48000", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton"]
-# Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs.
-SPEAKERS = sound_card({"win32": "dsound", "darwin": "coreaudio"}.get(sys.platform, "sdl"))
+def speakers():
+    """Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs. Hat er gerade keine, startet NyuOS trotzdem.
+    `dsound` bräuchte unter Windows auch ein Mikrofon, das fehlt oft, etwa über Remotedesktop."""
+    driver = "coreaudio" if sys.platform == "darwin" else "sdl"
+    trial = subprocess.Popen([QEMU, "-M", "none", "-display", "none", "-audiodev", f"{driver},id=ton"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        trial.wait(1)
+    except subprocess.TimeoutExpired:
+        # Es läuft, also geht der Ton.
+        trial.kill()
+        trial.wait()
+        return sound_card(driver)
+    print("Dieser PC hat gerade keine Tonausgabe, NyuOS läuft ohne Ton.")
+    return sound_card("none")
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
@@ -1713,9 +1725,11 @@ if __name__ == "__main__":
     listed = BUILD / "mitgeliefert.txt"
     if image.exists():
         try:
-            kept = keep(fat32.read(image), files, listed.read_text("utf-8").splitlines() if listed.exists() else None)
+            kept = keep(fat32.read(image, spare=True), files, listed.read_text("utf-8").splitlines() if listed.exists() else None)
         except ValueError as error:
-            image.replace(old := BUILD / "c-alt.img")
+            # Was schon beiseiteliegt, bleibt auch.
+            old = next(old for number in range(1, 1000) if not (old := BUILD / f"c-alt{number if number > 1 else ''}.img").exists())
+            image.replace(old)
             print(f"Datenträger beschädigt ({error}), aufgehoben als {old.name}")
     make_disk(image, files | kept, room=32)
     listed.write_text("\n".join(files), "utf-8")
@@ -1726,4 +1740,4 @@ if __name__ == "__main__":
             make_second_disk(BUILD / "d.img", (524_288,))
         more = second_disk("build/d.img", keep=True)
     subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True), *disk_options("build/c.img"), *more, "-serial", "stdio",
-                           "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *SPEAKERS, memory="4G"), cwd=ROOT, check=True)
+                           "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *speakers(), memory="4G"), cwd=ROOT, check=True)

@@ -535,6 +535,7 @@ impl Desktop {
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
         self.pills_into(canvas, cache);
+        self.loud_into(canvas, cache);
         self.motions_into(canvas);
         for at in (0..self.count_screens()).filter(|&at| !area.meet(&self.bar_reach(at)).is_empty()) {
             part(Stage::Bar, || self.taskbar_into(canvas, cache, at));

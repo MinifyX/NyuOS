@@ -426,7 +426,11 @@ impl Desktop {
             if core::mem::take(&mut control.keys) {
                 self.damage_popup();
             }
-            return self.point(spot);
+            // Beim Schieben bleibt es bei diesem Regler, auch wenn der Zeiger abrutscht.
+            if !self.is_sliding() {
+                self.point(spot);
+            }
+            return;
         }
         let (Some((open, area)), Some(Spot::Row(row))) = (popup.sub, spot) else {
             popup.from = at;
@@ -485,6 +489,9 @@ impl Desktop {
             }
             return self.turn_calendar(|page| page.turned(by > 0));
         }
+        if self.control().is_some() {
+            return self.scroll_loud(by);
+        }
         let Some(popup) = self.popup.as_mut().filter(|popup| popup.is_clips()) else { return };
         let most = popup.count().saturating_sub(ROWS);
         popup.first = popup.first.saturating_add_signed(by as isize).min(most);
@@ -500,6 +507,9 @@ impl Desktop {
             if beside {
                 self.close_sub();
             }
+            if let (Some(Spot::Control(control::Part::Loud(at))), 1) = (spot, button) {
+                return self.press_loud(at);
+            }
             if (spot, button) == (Some(Spot::Run(run::Part::Field)), 1) {
                 self.press_run();
             }
@@ -507,6 +517,7 @@ impl Desktop {
     }
     /// Eine Maustaste ging hoch. `true`, wenn sie dem Aufgeklappten galt.
     pub fn release_popup(&mut self) -> bool {
+        self.release_loud();
         let Some(pressed) = self.popup.as_mut().and_then(|popup| popup.pressed.take()) else { return false };
         match pressed {
             (Some(spot), button) if self.under == Hit::Popup(Some(spot)) => match (spot, button) {

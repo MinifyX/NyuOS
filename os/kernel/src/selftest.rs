@@ -323,6 +323,8 @@ pub fn with_threads(timer_port: u16) {
             return desktop::start::test::run(None);
         }
         b"leiste-2" => {
+            crate::sound::test();
+            desktop::sound::test();
             desktop::pill::test(None);
             return desktop::control::test(None);
         }

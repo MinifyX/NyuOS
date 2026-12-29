@@ -83,6 +83,10 @@ pub const SCREEN: &[Stroke] = &[Stroke::Line(&[(30, 42), (170, 42), (170, 132), 
 pub const DRIVE: &[Stroke] = &[Stroke::Line(&[(28, 68), (172, 68), (172, 132), (28, 132), (28, 68)]), Stroke::Dot((142, 100), 11)];
 /// Lautsprecher mit einer Welle
 pub const SOUND: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Curve([(130, 74), (148, 90), (148, 110), (130, 126)])];
+/// Dasselbe mit zwei Wellen, und stumm
+pub const SOUND_LOUD: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Curve([(126, 78), (140, 91), (140, 109), (126, 122)]),
+    Stroke::Curve([(146, 56), (174, 80), (174, 120), (146, 144)])];
+pub const SOUND_OFF: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Line(&[(130, 82), (166, 118)]), Stroke::Line(&[(166, 82), (130, 118)])];
 /// Baustein mit Beinchen
 pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (58, 142), (58, 58)]), Stroke::Line(&[(82, 30), (82, 58)]), Stroke::Line(&[(118, 30), (118, 58)]),
     Stroke::Line(&[(82, 142), (82, 170)]), Stroke::Line(&[(118, 142), (118, 170)]), Stroke::Line(&[(30, 82), (58, 82)]), Stroke::Line(&[(30, 118), (58, 118)]),

@@ -133,6 +133,7 @@ pub fn keep_desktop() {
 pub fn forget(id: u32) {
     KEEPERS.lock().retain(|keeper| keeper.0 != id);
     WELCOMED.lock().retain(|&other| other != id);
+    memory::save_sound(id);
     memory::keep_news(id);
 }
 
@@ -187,6 +188,7 @@ fn serve() {
             }
         }
         if let Some(kind) = desktop::start::next_wish() {
+            memory::save_sound(accounts::current().id);
             memory::keep_news(accounts::current().id);
             if let Err(message) = power::start(kind) {
                 if !desktop::lock::tell(message) {
@@ -201,6 +203,7 @@ fn serve() {
         }
         crate::layouts::keep();
         let recent = memory::keep(&user, &token);
+        memory::keep_sound(&user, &token);
         memory::keep_news(user.id);
         // Dieselben Ordner nennt `shell32` den Installationsprogrammen.
         let menus = [r"C:\ProgramData\Startmenü".into(), format!(r"{}\AppData\Roaming\Startmenü", user.home())];
@@ -213,6 +216,7 @@ fn serve() {
         // Abgelaufenes aus dem Verlauf der Zwischenablage soll auch dann aus dem Speicher, wenn niemand etwas tut.
         while !desktop::start::WANTED.wait(time::now() + 15 * time::SECOND) {
             clipboard::expire();
+            memory::save_sound(user.id);
             memory::keep_news(user.id);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {

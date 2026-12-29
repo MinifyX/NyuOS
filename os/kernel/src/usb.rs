@@ -81,7 +81,8 @@ struct Listener {
 enum Kind {
     /// Zuletzt gedrückt, und Hersteller und Modell für `layouts`
     Keyboard([u8; 8], u32),
-    Mouse(hid::Layout, u8),
+    /// Aufbau, gedrückte Knöpfe und gedrückte Tasten aus `hid::VOLUME`. Ohne Zeiger ist es der zweite Teil einer Tastatur, nur mit solchen Tasten.
+    Mouse(hid::Layout, u8, u8),
     Hub(u8),
 }
 
@@ -136,11 +137,18 @@ impl Drop for Node {
                     FOUND[0].fetch_sub(1, Relaxed);
                     KEYBOARD_GONE.store(true, Relaxed);
                 }
-                Kind::Mouse(_, buttons) => {
+                Kind::Mouse(layout, buttons, volume) => {
+                    if *volume != 0 {
+                        volume_keys(&mut volume.clone(), 0, &mut None);
+                        // Sonst wiederholte sich die Taste ohne Tastatur weiter.
+                        KEYBOARD_GONE.store(true, Relaxed);
+                    }
                     if *buttons != 0 {
                         mouse::add(mouse::Event { motion: mouse::Motion::By(0, 0), buttons: 0, wheel: 0 });
                     }
-                    FOUND[1].fetch_sub(1, Relaxed);
+                    if layout.has_pointer() {
+                        FOUND[1].fetch_sub(1, Relaxed);
+                    }
                 }
                 Kind::Hub(_) => {}
             }
@@ -329,6 +337,7 @@ fn attach(controller: &'static Controller, place: Place, port: u8) -> Result<Nod
     if !STARTED.load(Relaxed) {
         let kinds = node.listeners.iter().map(|listener| match listener.kind {
             Kind::Keyboard(..) => "Tastatur",
+            Kind::Mouse(ref layout, ..) if !layout.has_pointer() => "Sondertasten",
             Kind::Mouse(..) => "Maus",
             Kind::Hub(_) => "Verteiler",
         });
@@ -340,8 +349,8 @@ fn attach(controller: &'static Controller, place: Place, port: u8) -> Result<Nod
         let class = Some([about[4], about[5], about[6]]).filter(|class| class[0] != 0).or(interfaces.first().map(|one| one.class)).unwrap_or_default();
         let flags = node.listeners.iter().fold(0, |all, listener| all | match listener.kind {
             Kind::Keyboard(..) => GEAR_KEYBOARD,
-            Kind::Mouse(..) => GEAR_MOUSE,
-            Kind::Hub(_) => 0,
+            Kind::Mouse(ref layout, ..) if layout.has_pointer() => GEAR_MOUSE,
+            _ => 0,
         });
         SEEN.lock().push(Seen { key, port, class: u32::from_be_bytes([0, class[0], class[1], class[2]]), flags, answers: true });
         if flags & GEAR_KEYBOARD != 0 {
@@ -387,14 +396,17 @@ fn attach_input(node: &mut Node, device: &Device, interfaces: &[Interface], conf
                     if simple {
                         let _ = protocol(1);
                     }
-                    Kind::Mouse(layout, 0)
+                    Kind::Mouse(layout, 0, 0)
                 }
                 None if simple && interface.class[2] == 2 && protocol(0).is_ok() =>
-                    Kind::Mouse(hid::Layout::simple(), 0),
+                    Kind::Mouse(hid::Layout::simple(), 0, 0),
                 None => continue,
             }
         };
-        FOUND[usize::from(matches!(kind, Kind::Mouse(..)))].fetch_add(1, Relaxed);
+        match &kind {
+            Kind::Mouse(layout, ..) if !layout.has_pointer() => {}
+            _ => drop(FOUND[usize::from(matches!(kind, Kind::Mouse(..)))].fetch_add(1, Relaxed)),
+        }
         add_listener(node, device, pipe, &endpoint, kind)?;
     }
     Ok(())
@@ -543,13 +555,27 @@ fn listen(node: &mut Node, repeat: &mut Repeat) {
 fn quiet(kind: &mut Kind, repeat: &mut Repeat) {
     match kind {
         Kind::Keyboard(held, _) if *held != [0; 8] => drop(report(kind, &[0; 8], repeat)),
-        Kind::Mouse(_, buttons) if *buttons != 0 => {
+        Kind::Mouse(_, buttons, volume) if *buttons | *volume != 0 => {
+            volume_keys(volume, 0, repeat);
             *buttons = 0;
             mouse::add(mouse::Event { motion: mouse::Motion::By(0, 0), buttons: 0, wheel: 0 });
             keyboard::INPUT.signal();
         }
         _ => {}
     }
+}
+/// Meldet, welche Tasten für die Lautstärke jetzt anders stehen. Lauter und leiser wiederholen sich.
+fn volume_keys(held: &mut u8, new: u8, repeat: &mut Repeat) {
+    for (at, scan) in hid::VOLUME.into_iter().enumerate().filter(|(at, _)| (*held ^ new) >> at & 1 != 0) {
+        let down = new >> at & 1 != 0;
+        keyboard::add(0, scan, down);
+        if down && at > 0 {
+            *repeat = Some((0, scan, time::now() + REPEAT_FIRST));
+        } else if repeat.is_some_and(|(_, held, _)| held == scan) {
+            *repeat = None;
+        }
+    }
+    *held = new;
 }
 /// Eine Meldung. Bei Verteilern kommt die Zahl ihrer Anschlüsse zurück.
 fn report(kind: &mut Kind, bytes: &[u8], repeat: &mut Repeat) -> Option<u8> {
@@ -572,7 +598,12 @@ fn report(kind: &mut Kind, bytes: &[u8], repeat: &mut Repeat) -> Option<u8> {
             });
             *held = new;
         }
-        Kind::Mouse(layout, buttons) => mouse::add(layout.read(bytes, buttons)?),
+        Kind::Mouse(layout, buttons, volume) => {
+            if let Some(new) = layout.read_volume(bytes) {
+                volume_keys(volume, new, repeat);
+            }
+            layout.read(bytes, buttons).into_iter().for_each(mouse::add);
+        }
         Kind::Hub(ports) => return Some(*ports),
     }
     keyboard::INPUT.signal();
