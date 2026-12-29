@@ -12,7 +12,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Mehrere Benutzer mit Kennwort. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN, nach dem Einschalten braucht es einmal das Kennwort
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten
 - Die ersten Installer und 32-Bit-Programme
-- Fenster, Taskleiste, Startmenü mit Suche, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
+- Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
 - Symbole und Einstellungen lassen sich in einer eigenen Farbe einfärben, ab Werk aus
 - Helles, gedämpftes und dunkles Aussehen, von Hand oder nach Uhrzeit. Browser und Webseiten machen mit, andere fremde Programme bleiben hell
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe

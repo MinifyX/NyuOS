@@ -4,7 +4,7 @@
 //! Gerechnet wird entlang der Leiste und in der Tiefe, von ihrem äußeren Rand nach innen. So gilt für alle vier Kanten dasselbe.
 use super::{bar::{COUNT_AWAY, COUNT_GAP}, news::COUNT, paint::{cut, plate, TITLE_SIZE}, *};
 use alloc::{boxed::Box, collections::BTreeMap, vec};
-use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn}, Canvas, Color, BOLD, NORMAL, TURN};
+use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn, sign, LENS}, Canvas, Color, BOLD, NORMAL, TURN};
 use nt::option::*;
 
 pub const RADIUS: i32 = 20;
@@ -57,6 +57,7 @@ impl Set {
 #[derive(Clone, PartialEq, Debug)]
 enum Thing {
     Start,
+    Search,
     /// Pfad, leer ist die Konsole
     Program(String),
     /// Verkleinertes Fenster neben dem Papierkorb
@@ -198,7 +199,7 @@ impl Desktop {
     /// Alles darin, ohne Lage
     fn things(&self) -> Vec<Cell> {
         let cell = |thing, line, windows| Cell { thing, line, part: 256, windows, from: 0, to: 0 };
-        let mut cells = vec![cell(Thing::Start, false, Vec::new())];
+        let mut cells = vec![cell(Thing::Start, false, Vec::new()), cell(Thing::Search, false, Vec::new())];
         cells.extend([start::FILES, "", start::SETTINGS, start::MONITOR].map(|path| cell(Thing::Program(path.into()), false, Vec::new())));
         let mut listed = self.listed();
         for &id in &listed {
@@ -388,6 +389,7 @@ impl Desktop {
         }
         Some(self.cell_at(at, &plan, place).map_or(Hit::Bar, |i| match (&plan.cells[i].thing, plan.cells[i].windows.first()) {
             (Thing::Start, _) => Hit::Start,
+            (Thing::Search, _) => Hit::Search,
             (_, Some(&id)) => Hit::Taskbar(id),
             _ => Hit::Dock(i as u8),
         }))
@@ -443,11 +445,12 @@ impl Desktop {
 
     /// Name und Platz des Schilds zum Symbol unter dem Zeiger
     pub fn dock_label(&self) -> Option<(Rect, String)> {
-        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.start.open && matches!(self.under, Hit::Start | Hit::Taskbar(_) | Hit::Dock(_)))?;
+        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.start.open && matches!(self.under, Hit::Start | Hit::Search | Hit::Taskbar(_) | Hit::Dock(_)))?;
         let plan = self.plan(at);
         let cell = &plan.cells[self.cell_at(at, &plan, self.pointer)?];
         let name = match &cell.thing {
             Thing::Start => "Start".into(),
+            Thing::Search => "Suchen".into(),
             Thing::Bin => "Papierkorb".into(),
             Thing::Program(path) => self.start.name_of(path),
             Thing::Parked(id) => self.find(*id)?.title.clone(),
@@ -713,6 +716,11 @@ impl Desktop {
                 let area = self.real_spot(spot);
                 return grafik::moving_logo(&mut canvas.real(), area.left, area.top, area.width(), ink, self.start.ring.pose);
             }
+            Thing::Search => {
+                let area = self.real_spot(spot);
+                let side = area.width() * 3 / 4;
+                return sign(&mut canvas.real(), LENS, area.left + (area.width() - side) / 2, area.top + (area.height() - side) / 2, side, ink);
+            }
             Thing::Program(path) => path.clone(),
             Thing::Parked(id) => self.find(*id).map(path_of).unwrap_or_default(),
             Thing::Bin => String::new(),
@@ -856,6 +864,7 @@ pub fn test() {
                 let edge = match side { BAR_BOTTOM => (x, screen.bottom - 1), BAR_TOP => (x, 0), BAR_LEFT => (0, y), _ => (screen.right - 1, y) };
                 let wanted = match (&plan.cells[i].thing, plan.cells[i].windows.first()) {
                     (Thing::Start, _) => Hit::Start,
+                    (Thing::Search, _) => Hit::Search,
                     (_, Some(&id)) => Hit::Taskbar(id),
                     _ => Hit::Dock(i as u8),
                 };

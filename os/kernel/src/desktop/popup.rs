@@ -919,9 +919,7 @@ impl Desktop {
                         start::wish(at);
                     }
                     Do::Lock => self.lock(true),
-                    Do::Search => if !self.start.open {
-                        self.toggle_start();
-                    },
+                    Do::Search => self.toggle_spot(),
                     Do::Run => self.toggle_run(),
                 }
             }

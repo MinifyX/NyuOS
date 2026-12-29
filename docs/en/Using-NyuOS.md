@@ -19,7 +19,8 @@ The ring around your picture fills with every digit, and the last one unlocks by
 - **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
 - **Light, dimmed, dark:** Choose it at the top of "Aussehen" (Appearance) in the settings. "Nach Uhrzeit" (by time of day) slowly calms down from 4 pm, turns dark at 8 pm and very dark at 10 pm. At 7 am it is light again. Drag the four times to where they suit you on the page "Nach Uhrzeit". With "Nach Sonnenstand" (by the sun) they follow sunrise and sunset. The place is the city of your time zone, and it stays on this PC. While you type or use full screen, the change waits until you take a break. Browsers and websites follow, other programs stay light. "Fremde Programme dämpfen" (dim other programs) makes them less glaring in the dark.
 - **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
-- **Start menu:** At the top you search for programs, settings and files. Below are pinned, new and recently used programs. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
+- **Search:** The Start key and Space, or the magnifier in the bar, open it in the middle of the screen. It finds programs, settings and files, and it calculates: `149 € - 19 %` gives you the result right away, Enter copies it. It only searches the internet when you pick that line.
+- **Start menu:** Here you find pinned, new and recently used programs, and below them all programs by category. To search, just start typing and the menu turns into the search. Delete the text and the menu is back. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
 - **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb), "Dunkel" (Dark) and the accessibility options, with settings, lock and power off at the bottom. Right-clicking never switches anything, it takes you to the matching settings.
 - **Volume:** The slider is in the control center, and the keys on the keyboard work too. The arrow next to it opens the mixer: every program with sound has its own slider there, and clicking its icon mutes it. NyuOS remembers everything per user.
 - **Channels:** "Kanäle nutzen" (Use channels) in the mixer groups programs into game, chat, music and system, each channel with its own slider. NyuOS presorts known programs. You move a program to another channel by dragging it or with the Enter key on its icon.
@@ -42,12 +43,12 @@ Shut down, restart, lock and sign out are in the start menu. If programs are sti
 | Start + N | Notifications and calendar |
 | Start + V | Clipboard history |
 | Start + E | "Dateien" (Files) |
-| Start + S | Search |
+| Start + Space or Start + S | Search |
 | Start + R | "Ausführen" (Run) |
 | Start + X | Administration, also by right-clicking the start button |
 | Start + I | Settings |
 | Start + U | Accessibility |
-| Start + Space | Switch keyboard layout |
+| Start + Shift + Space | Switch keyboard layout |
 | Start + L | Lock |
 | Start + D | Hide all windows or bring them back |
 | Start + M | Minimize all windows to the bar |

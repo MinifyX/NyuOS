@@ -19,7 +19,8 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 - **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
 - **Hell, gedämpft, dunkel:** Das wählst du in den Einstellungen ganz oben unter „Aussehen“. „Nach Uhrzeit“ wird ab 16 Uhr langsam ruhiger, ab 20 Uhr dunkel und ab 22 Uhr ganz dunkel. Um 7 Uhr ist es wieder hell. Die vier Zeiten ziehst du auf der Seite „Nach Uhrzeit“ dorthin, wo sie passen. Mit „Nach Sonnenstand“ richten sie sich nach Auf- und Untergang der Sonne. Als Ort gilt die Stadt deiner Zeitzone, er bleibt auf diesem PC. Beim Tippen und im Vollbild wartet der Wechsel, bis du eine Pause machst. Browser und Webseiten machen mit, andere fremde Programme bleiben hell. „Fremde Programme dämpfen“ macht sie im Dunkeln weniger grell.
 - **Programm öffnen:** Das Symbol hüpft in der Leiste, bis das Fenster da ist. Dauert es länger oder klappt es nicht, steht es darüber.
-- **Startmenü:** Oben suchst du nach Programmen, Einstellungen und Dateien. Darunter stehen angeheftete, neue und zuletzt benutzte Programme. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
+- **Suche:** Starttaste und Leertaste oder die Lupe in der Leiste öffnen sie in der Mitte des Bildschirms. Sie findet Programme, Einstellungen und Dateien, und sie rechnet: `149 € - 19 %` ergibt gleich das Ergebnis, Enter kopiert es. Im Internet sucht sie erst, wenn du diese Zeile wählst.
+- **Startmenü:** Hier stehen angeheftete, neue und zuletzt benutzte Programme und darunter alle nach Kategorien. Zum Suchen tippst du einfach los, dann geht das Menü in die Suche über. Löschst du den Text, ist es wieder da. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
 - **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“, „Dunkel“ und die Bedienungshilfen, unten Einstellungen, Sperren und Ausschalten. Ein Rechtsklick schaltet nichts um, er führt in die passenden Einstellungen.
 - **Lautstärke:** Der Regler steht im Kontrollzentrum, die Tasten der Tastatur gehen auch. Der Pfeil daneben öffnet den Mixer: Jedes Programm mit Ton hat dort seinen eigenen Regler, ein Klick auf sein Symbol schaltet es stumm. NyuOS merkt sich alles je Benutzer.
 - **Kanäle:** „Kanäle nutzen“ im Mixer fasst Programme zu Spiel, Gespräch, Musik und System zusammen, jeder Kanal mit eigenem Regler. NyuOS sortiert bekannte Programme vor. Ein anderer Kanal geht mit Ziehen oder mit der Eingabetaste auf dem Symbol.
@@ -42,12 +43,12 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 | Start + N | Mitteilungen und Kalender |
 | Start + V | Verlauf der Zwischenablage |
 | Start + E | Dateien |
-| Start + S | Suchen |
+| Start + Leertaste oder Start + S | Suchen |
 | Start + R | Ausführen |
 | Start + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
 | Start + I | Einstellungen |
 | Start + U | Bedienungshilfen |
-| Start + Leertaste | Tastaturlayout wechseln |
+| Start + Umschalt + Leertaste | Tastaturlayout wechseln |
 | Start + L | Sperren |
 | Start + D | Alle Fenster verstecken oder zurückholen |
 | Start + M | Alle Fenster in die Leiste |

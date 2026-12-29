@@ -313,6 +313,8 @@ enum Part {
 enum Hit {
     Nothing,
     Start,
+    /// Lupe daneben
+    Search,
     /// Freie Stelle in der Taskleiste
     Bar,
     Clock,
@@ -1295,7 +1297,8 @@ impl Desktop {
         };
         self.end_drag();
         self.end_capture();
-        (self.start.open, self.popup, self.motions) = (false, None, Default::default());
+        self.start.hide();
+        (self.popup, self.motions) = (None, Default::default());
         for (at, (frame, normal, image, sheet, scale)) in ready.into_iter().enumerate() {
             let window = &mut self.windows[at];
             let (id, before) = (window.id, window.client());
@@ -1542,14 +1545,14 @@ impl Desktop {
     fn set_under(&mut self, hit: Hit) {
         // Dieselbe Stelle gibt es in der Leiste jedes Bildschirms.
         let screen = self.screen_at(self.pointer).unwrap_or(0);
-        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_));
+        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_));
         if hit == self.under && !moved {
             return;
         }
         let old = core::mem::replace(&mut self.under, hit);
         for hit in [old, hit] {
             match hit {
-                Hit::Taskbar(_) | Hit::Start | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_) => self.damage_taskbar(),
+                Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_) => self.damage_taskbar(),
                 Hit::Window(id, Part::Button(_) | Part::Strip(_)) => self.damage_title(id),
                 Hit::Notice(_) => self.damage_notice(),
                 Hit::Pill(..) => self.damage_pills(),
@@ -1597,7 +1600,7 @@ impl Desktop {
             self.drag = Some(Drag::Ignore);
             return;
         }
-        if !matches!(self.under, Hit::Start | Hit::Menu(_)) {
+        if !matches!(self.under, Hit::Start | Hit::Search | Hit::Menu(_)) {
             self.close_start();
         }
         let hit = self.under;
@@ -1628,6 +1631,7 @@ impl Desktop {
             Hit::Clock => self.toggle_calendar(),
             Hit::Status => self.toggle_control(false),
             Hit::Agents => self.show_agents(),
+            Hit::Search => self.toggle_spot(),
             Hit::Start => {
                 self.press_start();
                 self.start.ring.hold();
