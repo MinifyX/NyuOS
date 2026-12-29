@@ -88,6 +88,8 @@ impl Channel {
         const TALK: &[&str] = &["discord", "discordptb", "discordcanary", "vesktop", "teams", "ms-teams", "zoom", "skype", "ts3client_win64", "ts3client_win32", "teamspeak", "mumble", "signal", "telegram",
             "whatsapp", "element", "slack", "webex", "linphone", "microsip"];
         const MUSIC: &[&str] = &["spotify", "tidal", "deezer", "vlc", "foobar2000", "winamp", "musicbee", "aimp", "itunes", "applemusic", "mpc-hc", "mpc-hc64", "mpv", "wmplayer"];
+        // Programme zum Musikmachen, manche mit Version im Namen. Aus Steam lägen sie sonst bei den Spielen.
+        const STUDIO: &[&str] = &["reaper", "fl", "fl64", "ableton live", "cubase", "nuendo", "studio one", "bitwig studio", "protools", "audacity"];
         const GAME: &[&str] = &["minecraft", "minecraftlauncher", "javaw", "robloxplayerbeta"];
         const GAME_FOLDERS: &[&str] = &[r"\steamapps\common\", r"\epic games\", r"\gog galaxy\games\", r"\riot games\", r"\xboxgames\"];
         let path = path.to_lowercase();
@@ -95,7 +97,7 @@ impl Channel {
         let name = file.strip_suffix(".exe").unwrap_or(file);
         if TALK.contains(&name) {
             Channel::Talk
-        } else if MUSIC.contains(&name) {
+        } else if MUSIC.contains(&name) || STUDIO.iter().any(|studio| name.strip_prefix(studio).is_some_and(|rest| rest.chars().all(|c| !c.is_alphabetic()) || rest.starts_with(' '))) {
             Channel::Music
         } else if GAME.contains(&name) || GAME_FOLDERS.iter().any(|folder| path.contains(folder)) {
             Channel::Game
@@ -631,6 +633,10 @@ pub fn test() {
     }
     assert!(unsaved(USERS[0]).is_some_and(|lines| lines.len() == MOST_VOICES + 1 && lines[1] == "1|0|5"));
     // Kanäle: vorsortiert, verschoben, mit eigenem Regler, und alles übersteht das Speichern.
+    for (path, channel) in [(r"C:\Steam\steamapps\common\FL Studio\FL64.exe", Channel::Music), (r"C:\a\Ableton Live 12 Suite.exe", Channel::Music), (r"C:\a\Cubase14.exe", Channel::Music),
+        (r"C:\a\reaper.exe", Channel::Music), (r"C:\a\Flash.exe", Channel::System)] {
+        assert!(Channel::guess(path) == channel, "{path}");
+    }
     let names = [(r"C:\Spiele\Steam\steamapps\common\Portal\portal.exe", Channel::Game), (r"C:\a\Discord.exe", Channel::Talk), ("Spotify.exe", Channel::Music), (r"C:\firefox.exe", Channel::System)];
     assert!(names.iter().all(|&(path, channel)| Channel::guess(path) == channel));
     let mut channels = Channels { on: true, help: 0, ..Channels::NEW };
