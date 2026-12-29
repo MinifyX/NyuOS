@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NyuOS: an operating system written in Rust that runs Windows programs</title>
+<meta name="description" content="NyuOS is an open source operating system written from scratch in Rust. It runs Windows programs like Notepad++ directly, with no Linux and no tracking.">
+<!-- KOPF -->
+</head>
+<body>
+<!-- LEISTE -->
+<main>
+<header class="hero wide">
+<button class="big" type="button" aria-label="Spin the ring"><canvas></canvas></button><div class="words">
+  <h1>Welcome to NyuOS.</h1>
+  <p class="lead">An operating system that is meant to run your Windows programs directly, later Linux ones too and maybe macOS one day. With its own kernel in Rust, no Linux underneath and no tracking.</p>
+  <p><b>It's still early.</b> There is no download yet, but you can build it yourself and start it in a virtual machine.</p>
+  <p><a class="go" href="https://github.com/MinifyX/NyuOS">Source code on GitHub</a> &nbsp; <a class="go" href="https://github.com/MinifyX/NyuOS/blob/main/README.en.md#try-it">Build it and try it</a></p>
+</div></header>
+
+<section class="wide"><div class="head"><h2>This is the real <span id="was">Notepad++</span></h2><p class="lead">The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS. The user interface is only available in German so far.</p></div>
+  <div class="stage">
+    <figure id="bild-notepad" role="tabpanel" aria-labelledby="zu-notepad"><img class="round" src="/notepad.webp" width="1920" height="1200" alt="Notepad++ in a window on NyuOS" loading="lazy"></figure>
+    <figure id="bild-7zip" role="tabpanel" aria-labelledby="zu-7zip" hidden><img class="round" src="/7zip.webp" width="1920" height="1200" alt="The 7-Zip file manager showing drive C on NyuOS" loading="lazy"></figure>
+    <figure id="bild-putty" role="tabpanel" aria-labelledby="zu-putty" hidden><img class="round" src="/putty.webp" width="1920" height="1200" alt="The PuTTY settings in a window on NyuOS" loading="lazy"></figure>
+  </div>
+  <div class="dock" role="tablist" aria-label="Show a program"><button type="button" role="tab" id="zu-notepad" aria-controls="bild-notepad" aria-selected="true" data-text="Notepad++ with tabs and its context menu">Notepad++</button><button type="button" role="tab" id="zu-7zip" aria-controls="bild-7zip" aria-selected="false" tabindex=-1 data-text="7-Zip with its own file manager">7-Zip</button><button type="button" role="tab" id="zu-putty" aria-controls="bild-putty" aria-selected="false" tabindex=-1 data-text="PuTTY, SSH connections included">PuTTY</button></div>
+  <p class="say">Notepad++ with tabs and its context menu</p></section>
+
+<section class="wide"><div class="head"><h2>The rest is built from scratch</h2><p class="lead">Desktop, settings, files and whatever else you need. The pictures are real, taken straight from NyuOS.</p></div>
+  <div class="own">
+  <figure class="l"><img class="round" src="/startmenue.webp" alt="Dock and start menu made of glass" width="1920" height="1200" loading="lazy"><figcaption><h3>Dock or taskbar</h3><p>You can have either, in frosted glass, clear glass or fully solid.</p></figcaption></figure>
+  <figure class="s"><img class="round" src="/anmelden.webp" alt="Sign-in screen with three users" width="1920" height="1200" loading="lazy"><figcaption><h3>Several users</h3><p>Each with their own password, PIN and folders.</p></figcaption></figure>
+  <figure class="h"><img class="round" src="/speicherplatz.webp" alt="Folders shown as tiles by size" width="1920" height="1200" loading="lazy"><figcaption><h3>Disk usage</h3><p>Shows you which folder eats all the space, and cleans up.</p></figcaption></figure>
+  <figure class="h"><img class="round" src="/dateien.webp" alt="File manager with context menu" width="1920" height="1200" loading="lazy"><figcaption><h3>Files</h3><p>The file manager, with a home page, tabs, preview and recycle bin.</p></figcaption></figure>
+  </div></section>
+
+<section class="wide" id="how"><div class="head"><h2>How it works</h2><p class="lead">This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries such as ntdll, kernel32 and user32 are written from scratch in Rust.</p></div>
+  <div class="two"><div><h3>What already works</h3><ul><li>Unmodified programs <span>64-bit and 32-bit, among them Notepad++, 7-Zip and PuTTY.</span></li><li>Browsers <span>Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound, still without a graphics card.</span></li><li>Security <span>A sandbox, a firewall that asks first, and protection against programs that encrypt your files.</span></li><li>AI agents <span>Command line agents only get the folders and network targets you allow.</span></li></ul></div>
+  <div><h3>What's missing</h3><ul><li>3D graphics and therefore games</li><li>Wi-Fi, Bluetooth, microphone and printing</li><li>Reliable installers</li><li>Dependable use on real PCs</li></ul></div></div></section>
+
+<section class="wide who"><div><h2>Who builds this</h2><p>I'm Mini, also known as <a href="https://minifyx.de/">MinifyX</a>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.</p><p>The code is open under the GPL, and I keep working on it on the side. I can't promise how fast it will go. Claude writes almost all of the code, I decide what gets built and what it looks like. If you'd like to take over a part of it, write to me: <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.</p></div>
+  <div><h3>Write to me</h3><dl class="mails"><div><dt>You have an idea or found a bug</dt><dd><a href="mailto:ideas@nyuos.de">ideas@nyuos.de</a></dd></div><div><dt>You found a security issue</dt><dd><a href="mailto:security@nyuos.de">security@nyuos.de</a></dd></div><div><dt>Anything else</dt><dd><a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a></dd></div></dl></div></section>
+
+<!-- FUSS -->
+</main>
+<script type="module" src="/seite.js"></script>
+</body>
+</html>
