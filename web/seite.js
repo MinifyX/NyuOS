@@ -96,6 +96,7 @@ function home() {
   big.onclick = (e) => { if (!e.detail) tap(logo, "outer"); }; // Tastatur
   // Erst ein Ja speichert etwas. Ein Nein löscht es wieder und wird selbst nicht gespeichert.
   const ask = document.querySelector(".frage"), choice = document.querySelector(".wahl");
+  if (!ask) return; // Die englische Startseite hat keine Begrüßung.
   let back = null;
   const answer = (yes) => {
     try { if (yes) localStorage.setItem("begruesst", "ja"); else localStorage.removeItem("begruesst"); } catch { /* Der Browser erlaubt keinen Speicher. */ }
