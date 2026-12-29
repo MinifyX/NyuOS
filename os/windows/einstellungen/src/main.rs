@@ -34,6 +34,7 @@ mod fetch;
 mod gallery;
 mod getting;
 mod guess;
+mod guard;
 mod hardware;
 mod inches;
 mod keymap;
@@ -44,6 +45,7 @@ mod load;
 mod lock;
 mod look;
 mod names;
+mod naming;
 mod network;
 mod news;
 mod places;
@@ -268,6 +270,9 @@ const FIELD: i32 = 16;
 const LIST: i32 = FIELD + 32 + 14;
 /// Nummer des Suchfelds und Kennung für „zeig diesen Bereich“ von einem zweiten Start
 const SEARCH: u64 = 2;
+/// Der Schreibstrich kommt ins Suchfeld oder verlässt es.
+const FOUND: u64 = 0x100 << 16 | SEARCH;
+const LEFT: u64 = 0x200 << 16 | SEARCH;
 const SHOW_PAGE: u64 = 0x4e79_5345;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -321,6 +326,7 @@ enum Action {
     Energy(energy::Do),
     Sound(sound::Do),
     About(about::Do),
+    Naming(naming::Do),
     Storage(storage::Do),
     Place(places::Do),
     Display(display::Do),
@@ -346,6 +352,7 @@ struct App {
     gallery: gallery::Gallery,
     network: network::Page,
     adapter: adapter::Page,
+    naming: naming::Page,
     keyboards: keys::Page,
     map: keymap::Page,
     template: template::Page,
@@ -527,7 +534,7 @@ impl App {
             SCREEN | RESOLUTION..=ONE | INCHES => (self.display.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             STORAGE => (self.storage.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             PLACES | PLACE => (self.places.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
-            ABOUT => (self.about.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            ABOUT => (self.about.bottom(client, self.scroll, &self.naming) + self.scroll + EDGE - client.bottom).max(0),
             KINDS | BROWSER..=MEDIA => (self.defaults.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SHIELD..=FIND => (self.shield.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             AGENTS..=NEW_AGENT => (self.agents.bottom(self.page, client, self.scroll) + self.scroll + if self.page == NEW_AGENT { agents::TOP } else { EDGE } - client.bottom).max(0),
@@ -559,11 +566,13 @@ impl App {
     /// Schiebt das Suchfeld an seinen Platz oder versteckt es.
     unsafe fn arrange(&mut self, window: u64, client: &Rect) {
         let width = self.sidebar(client);
-        SetWindowPos(self.search, 0, 12, FIELD, width.unwrap_or(SIDE) - 24, 32, if width.is_some() && !self.display.is_trying() { 0x54 } else { 0x94 });
+        // Das Feld selbst hat keinen Rand, es liegt in der schwebenden Fläche aus `sidebar`.
+        SetWindowPos(self.search, 0, 12 + 34, FIELD + 6, width.unwrap_or(SIDE) - 24 - 44, 20, if width.is_some() && !self.display.is_trying() { 0x54 } else { 0x94 });
         let shown = side(client) > 0 || !self.list;
         self.clock.arrange(self.page, client, self.scroll, shown);
         self.display.arrange(self.page, client, self.scroll, shown);
         self.adapter.arrange(self.page, client, self.scroll, shown);
+        self.naming.arrange(client, about::below(client, self.scroll), shown && self.page == ABOUT);
         self.keyboards.arrange(self.page, client, self.scroll, shown);
         self.map.arrange(client, self.scroll, shown && self.page == KEYMAP);
         self.web.arrange(client, self.scroll, shown && self.page == WEB);
@@ -677,6 +686,7 @@ impl App {
         }
         if self.page == ABOUT {
             items.extend(about::items(client, self.scroll));
+            items.extend(self.naming.items(client, about::below(client, self.scroll)));
         }
         if self.page == NEWS {
             items.extend(self.news.items(client, self.scroll));
@@ -714,7 +724,8 @@ impl App {
     unsafe fn segment(&self, dc: u64, area: &Rect, action: Action, on: bool, text: &str) {
         let (hot, focus) = (self.hot == Some(action), self.keys && self.focus == action);
         if on || focus || hot {
-            round(dc, area, 6, color(if on { ACCENT } else { BORDER }), color(if focus { INK } else if on { ACCENT } else { BORDER }));
+            let back = if on { grafik::readable(page_color(owner(self.page))) } else { wash(BORDER) };
+            round(dc, area, 6, gui::color(back), if focus { color(INK) } else { gui::color(back) });
         }
         write(dc, GetStockObject(17), *area, if on { ON_ACCENT } else { INK }, text, LINE | 1);
     }
@@ -829,6 +840,13 @@ unsafe fn spin(app: &App, window: u64) {
 }
 unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
     fill(dc, &Rect { right: width, ..*client }, color(FRAME));
+    let field = Rect::sized(12, FIELD, width - 24, 32);
+    float(dc, &field, BUTTON_RADIUS, wash(SURFACE), Height::Button);
+    if GetFocus() == app.search {
+        let tone = grafik::readable(page_color(owner(app.page)));
+        round(dc, &field, BUTTON_RADIUS, color(SURFACE), gui::color(tone));
+    }
+    face::icon(dc, &Rect::sized(field.left + 10, field.top + 8, 16, 16), grafik::sign::LENS, MUTED, SURFACE);
     if app.found.as_ref().is_some_and(Vec::is_empty) {
         write(dc, GetStockObject(17), Rect::sized(24, LIST, width - 32, 24), MUTED, "Nichts gefunden", LINE);
     }
@@ -873,6 +891,23 @@ unsafe fn sign(dc: u64, page: usize, (x, y): (i32, i32), under: grafik::Color) {
     grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, SIDE, page_color(page));
     let pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
     NyuDrawPixels(dc, &Rect::sized(x, y, SIDE, SIDE), pixels.as_ptr(), side, side);
+}
+/// Farbiges Feld mit einem Zeichen am Anfang einer Zeile
+unsafe fn mark(dc: u64, strokes: &[grafik::sign::Stroke], area: &Rect, tone: u32, under: grafik::Color) {
+    let Some(mut image) = Surface::scaled(area.width(), area.height(), wallpaper::scale(), wash(under)) else { return };
+    // Das Zeichen ist kleiner als sein Feld, sonst wirkte es gedrängt.
+    let (width, side) = (image.bounds().right, area.width());
+    let mut canvas = Canvas::new(&mut image);
+    grafik::badge::plate(&mut canvas, &[], (0, 0), side, tone, 0);
+    grafik::sign::drawn(&mut canvas, strokes, side / 6, side / 6, side - side / 6 * 2, 0xffffff, 18);
+    let pixels: Vec<u32> = (0..image.bounds().bottom).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
+    NyuDrawPixels(dc, area, pixels.as_ptr(), width, image.bounds().bottom);
+}
+/// Der wichtigste Knopf einer Karte, in ihrer Farbe
+unsafe fn strong(dc: u64, area: &Rect, tone: u32, lit: bool, text: &str) {
+    let tone = grafik::readable(tone);
+    float(dc, area, BUTTON_RADIUS, if lit { grafik::mix(tone, 0, 32) } else { tone }, Height::Button);
+    write(dc, GetStockObject(17), *area, ON_ACCENT, text, LINE | 1);
 }
 /// Fragt nach einer Farbe, `now` ist schon gewählt.
 unsafe fn pick_color(window: u64, now: u32) -> Option<u32> {
@@ -1360,6 +1395,7 @@ unsafe fn act(window: u64, action: Action) {
                 }
                 if page == ABOUT {
                     app.about.refresh();
+                    app.naming.open();
                 }
                 if matches!(page, KINDS | BROWSER..=MEDIA) {
                     app.defaults.refresh(page);
@@ -1434,6 +1470,7 @@ unsafe fn act(window: u64, action: Action) {
             repaint(window);
         }
         Action::Adapter(what) => adapter::act(window, what),
+        Action::Naming(what) => naming::act(window, what),
         Action::Keys(what) => keys::act(window, what),
         Action::Map(what) => keymap::act(window, what),
         Action::Template(what) => template::act(window, what),
@@ -1703,6 +1740,7 @@ unsafe fn field_key(window: u64, field: u64, code: u64) -> bool {
         0x1b if app.agents.is_field(field) => act(window, Action::Agent(agents::Do::Leave)),
         0x0d if app.adapter.is_field(field) => act(window, Action::Adapter(adapter::Do::Take)),
         0x09 if app.adapter.is_field(field) => drop(SetFocus(app.adapter.beside(field, GetKeyState(0x10) < 0).unwrap_or(window))),
+        0x0d if app.naming.is_field(field) => act(window, Action::Naming(naming::Do::Take)),
         0x0d if app.web.is_field(field) => act(window, Action::Web(web::Do::Take)),
         0x0d if app.clock.is_town(field) => {
             if let Some(action) = app.clock.first_hit() {
@@ -1730,11 +1768,11 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
     match message {
         0x1 => {
             // WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, ES_AUTOHSCROLL
-            let search = CreateWindowExW(0x200, wide("EDIT").as_ptr(), null(), 0x5401_0080, 0, 0, 10, 10, window, SEARCH, 0, 0);
+            let search = CreateWindowExW(0, wide("EDIT").as_ptr(), null(), 0x5401_0080, 0, 0, 10, 10, window, SEARCH, 0, 0);
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), adapter: adapter::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -1816,6 +1854,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x111 if first == 0x300 << 16 | keymap::FIND => keymap::settle(window),
         0x111 if first == 0x300 << 16 | keys::FIND => keys::found(window),
         0x111 if first == 0x300 << 16 | gallery::FIND => gallery::found(window),
+        // EN_SETFOCUS, EN_KILLFOCUS
+        0x111 if matches!(first, FOUND | LEFT) => repaint(window),
+        0x111 if first == 0x300 << 16 | naming::FIELD => repaint(window),
         0x111 if first == 0x300 << 16 | gallery::RENAME => gallery::typed(window),
         // EN_KILLFOCUS: Wie im Dateimanager gilt der Name, sobald der Benutzer woanders hinklickt.
         0x111 if first == 0x200 << 16 | gallery::RENAME => gallery::finish(window, false),
@@ -1884,16 +1925,18 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),
+        naming::RENAMED => naming::answered(window, nt::Status(first as u32)),
         adapter::ANSWERED => adapter::answered(window, nt::Status(first as u32)),
         shield::CHANGED => shield::changed(window, nt::Status(first as u32)),
         CHANGED => {
             if let Some(app) = app(window) {
                 app.asking = false;
             }
+            network::renew(window);
             network::settle(window);
             // Ein Nein auf der Karte ist kein Fehler.
             if first != 0 && first as u32 != nt::Status::ACCESS_DENIED.0 {
-                MessageBoxW(window, wide("Die Regel ließ sich nicht ändern.").as_ptr(), wide(NAME).as_ptr(), 0x30);
+                MessageBoxW(window, wide("Das ließ sich gerade nicht ändern.").as_ptr(), wide(NAME).as_ptr(), 0x30);
             }
         }
         // WM_TIMER
@@ -2087,6 +2130,14 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 app.keys = false;
             }
             SetFocus(window); // auch wenn gerade jemand ins Eingabefeld geschrieben hat
+            // Die Fläche um das Suchfeld gehört dazu.
+            if let Some(app) = app(window) {
+                let width = app.sidebar(&size(window)).filter(|_| !app.display.is_trying());
+                if width.is_some_and(|width| Rect::sized(12, FIELD, width - 24, 32).contains(low(second), high(second))) {
+                    SetFocus(app.search);
+                    return 0;
+                }
+            }
             if let Some(action) = hit(window, low(second), high(second)) {
                 if let (Action::Account(what), Some(app)) = (action, app(window)) {
                     if app.account.grab(&size(window), app.scroll, what, low(second), high(second)) {

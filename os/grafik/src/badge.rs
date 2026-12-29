@@ -58,6 +58,10 @@ const SIGNS: [&[Stroke]; 13] = [
 
 /// `page` zählt die Bereiche wie in den Einstellungen links. Entworfen sind die Felder 24 mal 24 groß.
 pub fn badge(canvas: &mut Canvas, page: usize, left: i32, top: i32, side: i32, back: Color) {
+    plate(canvas, SIGNS[page.min(SIGNS.len() - 1)], (left, top), side, back, WIDE);
+}
+/// Dasselbe Feld mit einem beliebigen Zeichen, `wide` ist die Dicke seiner Linien
+pub fn plate(canvas: &mut Canvas, sign: &[Stroke], (left, top): (i32, i32), side: i32, back: Color, wide: i32) {
     let scale = canvas.scale();
     let (x, y, size) = (scale.to(left), scale.to(top), scale.size(side));
     let mut path = Path::default();
@@ -69,5 +73,5 @@ pub fn badge(canvas: &mut Canvas, page: usize, left: i32, top: i32, side: i32, b
         let color = mix(back, 0xffffff, (52 - 52 * row / size.max(1)) as u32);
         real.clipped(&Rect::sized(x, y + row, size, 1)).mask(&mask, 0, 0, color);
     }
-    sign::drawn(canvas, SIGNS[page.min(SIGNS.len() - 1)], left, top, side, 0xffffff, WIDE);
+    sign::drawn(canvas, sign, left, top, side, 0xffffff, wide);
 }

@@ -754,6 +754,8 @@ IN_DOMAIN, IN_PUBLIC = (640, 457), (640, 513)
 KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (640, 395), (640, 451), (755, 562)
 SETTINGS_NETWORK, SETTINGS_PROGRAM, SETTINGS_ALLOW = (281, 382), (700, 449), (875, 342)
 SETTINGS_LINE, SETTINGS_KIND = (1016, 151), (1016, 211)
+# So viele Stücke liegen zwischen dem Adapter und den Programmen „Unerkannt in fremden Netzen“ und „Hört jemand mit?“.
+SETTINGS_GUARD = 8
 # Die Seite „Tastatur“, ihre erste Zeile und „Hinzufügen“, auf „Layout“ Englisch und „Übernehmen“
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
@@ -902,7 +904,8 @@ def serve_network(port, net, wait, path):
     Mouse(port, False, (0, 0)).drag(SETTINGS_NETWORK)
     time.sleep(0.7)
     screenshot(port, f"{path}/listen.png")
-    Mouse(port, False, (0, 0)).wheel(700, 500)  # um eine Zeile
+    for _ in range(SETTINGS_GUARD + 1):
+        Mouse(port, False, (0, 0)).wheel(700, 500)
     time.sleep(0.5)
     # Eine andere Aufbewahrung speichert den Verlauf gleich, sonst käme er erst nach einer Viertelstunde auf den Datenträger.
     for step, place in zip(("jahr", "verlauf", "programm"), (HISTORY_YEAR, HISTORY_VIEW, HISTORY_PROGRAM)):
@@ -1108,6 +1111,10 @@ def use_network(port, net, wait, path):
     time.sleep(1.5)
     mouse.drag(SETTINGS_NETWORK)
     time.sleep(0.7)
+    screenshot(port, f"{path}/netz.png")
+    for _ in range(SETTINGS_GUARD):
+        mouse.wheel(700, 500)
+    time.sleep(0.5)
     screenshot(port, f"{path}/regeln.png")
     mouse.drag(SETTINGS_PROGRAM)
     time.sleep(0.7)
