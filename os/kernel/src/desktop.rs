@@ -25,6 +25,7 @@ pub mod escape;
 pub mod energy;
 mod field;
 mod glass;
+mod hung;
 pub mod hotkeys;
 pub mod keys;
 pub mod launch;
@@ -87,16 +88,20 @@ pub struct Queue {
     pub ready: Event,
     /// Seit dann hat der Thread nichts mehr abgeholt, zählt nur, wenn etwas da liegt.
     since: AtomicU64,
+    /// Der Thread hat etwas geholt und ist noch nicht wiedergekommen.
+    busy: AtomicBool,
 }
+/// So lange wartet auch Windows, bis ein Programm als hängend gilt.
+const PATIENCE: u64 = 5 * SECOND;
 impl Queue {
     const LIMIT: usize = 10_000;
 
     pub fn new() -> Self {
-        Queue { entries: Mutex::new(VecDeque::new()), letters: Mutex::new(VecDeque::new()), ready: Event::new(true), since: AtomicU64::new(0) }
+        Queue { entries: Mutex::new(VecDeque::new()), letters: Mutex::new(VecDeque::new()), ready: Event::new(true), since: AtomicU64::new(0), busy: AtomicBool::new(false) }
     }
-    /// Seit fünf Sekunden liegt etwas da, so lange wartet auch Windows.
+    /// Seit fünf Sekunden liegt etwas da.
     fn is_stuck(&self) -> bool {
-        !self.entries.lock().is_empty() && time::now().saturating_sub(self.since.load(Relaxed)) > 5 * time::SECOND
+        !self.entries.lock().is_empty() && time::now().saturating_sub(self.since.load(Relaxed)) > PATIENCE
     }
     fn add(&self, message: [u64; 6]) -> Result<(), Status> {
         {
@@ -122,11 +127,13 @@ impl Queue {
     }
     /// `None` bei Zeitablauf oder Ende des Programms.
     pub fn next(&self, deadline: u64) -> Option<[u64; 6]> {
+        self.busy.store(false, Relaxed);
         loop {
             {
                 let mut entries = self.entries.lock();
                 if let Some(message) = entries.pop_front() {
                     self.since.store(time::now(), Relaxed);
+                    self.busy.store(true, Relaxed);
                     return Some(message);
                 }
                 self.ready.reset();
@@ -436,6 +443,8 @@ struct Desktop {
     passage: Option<passage::Way>,
     /// Frage nach Administratorrechten. Bis zur Antwort geht nichts anderes.
     ask: Option<rights::Ask>,
+    /// Diese Fenster sollen zugehen, siehe `hung`.
+    closing: Vec<u32>,
     look_of_lock: nt::lock::LockLook,
     /// Eigenes Bild dafür
     lock_picture: Option<Surface>,
@@ -550,6 +559,7 @@ pub fn start(screen: Option<Framebuffer>, log: &str) {
         open(screen, log);
     }
     scheduler::spawn("Fenster", INTERACTIVE, run).expect("Speicher voll");
+    hung::start();
 }
 pub fn real_size(screen: &Framebuffer) -> (i32, i32) {
     (screen.width.min(16384) as i32, screen.height.min(16384) as i32)
@@ -632,6 +642,7 @@ fn open(screen: Framebuffer, log: &str) {
         lock: None,
         passage: None,
         ask: None,
+        closing: Vec::new(),
         look_of_lock: nt::lock::LockLook::FIRST,
         lock_picture: None,
         shows: Default::default(),
@@ -702,7 +713,7 @@ fn run() {
             }
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
-            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_ask(), desktop.animate_bar(),
+            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
                 desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
@@ -1167,7 +1178,7 @@ impl Desktop {
     fn close(&mut self, id: u32) {
         match self.find(id) {
             Some(window) if window.owner.is_none() => self.hide(id, VISIBLE | MINIMIZED, 0),
-            _ => self.send(id, WM_CLOSE, 0, 0),
+            _ => self.ask_to_close(id),
         }
     }
     fn minimize(&mut self, id: u32) {

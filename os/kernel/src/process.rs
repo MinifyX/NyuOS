@@ -273,6 +273,10 @@ fn terminate_where(member: impl Fn(&Arc<Thread>) -> bool, status: Status) {
     scheduler::interrupt(member);
 }
 
+/// Der Benutzer beendet ein Programm, das nicht mehr reagiert.
+pub fn terminate_one(id: u32, status: Status) {
+    terminate_where(|thread| thread.process.id == id, status);
+}
 /// Strg+C: Wer sich selbst darum kümmert, erfährt davon, alle anderen dieser Gruppe enden.
 pub fn interrupt_session(session: u64) {
     let member = |thread: &Arc<Thread>| thread.process.session == session && !thread.process.minds_break.load(Relaxed);
