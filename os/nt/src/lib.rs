@@ -15,6 +15,7 @@ pub mod registry;
 pub mod space;
 pub mod shield;
 pub mod shortcut;
+pub mod sound;
 pub mod energy;
 pub mod event;
 pub mod lock;
@@ -438,6 +439,10 @@ macro_rules! syscalls {
             192 NyuChangeShortcut;
             193 NyuHotKey;
             194 NyuLastWords;
+            195 NyuOpenSound;
+            196 NyuWriteSound;
+            197 NyuControlSound;
+            198 NyuQuerySound;
         }
     };
 }

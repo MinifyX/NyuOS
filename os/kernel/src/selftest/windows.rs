@@ -191,6 +191,11 @@ pub fn foreign() {
 
 /// Der zweite Teil davon: Programme untereinander, Administratorrechte und die Einstellungen. Ein eigener Lauf, damit beide Luft zur
 /// Zeitgrenze haben.
+/// Was die Karte bekommt, nimmt `run.py` auf und misst es nach.
+pub fn sound() {
+    run("pruefung", "ton", 0);
+    println!("Test Ton: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();

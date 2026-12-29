@@ -670,6 +670,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "netz",
  "nt",
 ]

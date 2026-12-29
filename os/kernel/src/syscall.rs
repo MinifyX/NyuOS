@@ -7,11 +7,11 @@
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
 use crate::{accounts, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
-    Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
+    Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
 use core::{fmt::Write, sync::atomic::Ordering::Relaxed};
-use nt::{access::*, afd::*, agent::*, job::*, net::*, notify::*, number::*, pipe::*, shield::*, system::*, *};
+use nt::{access::*, afd::*, agent::*, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
 
 /// Längster Pfad in Zeichen
 const MAX_PATH: usize = 1024;
@@ -129,6 +129,9 @@ impl Call<'_> {
     }
     fn get_thread(&self, handle: u64, access: u32) -> Result<Arc<Thread>, Status> {
         self.get(handle, access, |o| if let Object::Thread(t) = o { Some(t) } else { None })
+    }
+    fn get_sound(&self, handle: u64, access: u32) -> Result<Arc<sound::Stream>, Status> {
+        self.get(handle, access, |o| if let Object::Sound(stream) = o { Some(stream) } else { None })
     }
     fn get_event(&self, handle: u64, access: u32) -> Result<Arc<Event>, Status> {
         self.get(handle, access, |o| if let Object::Event(e) = o { Some(e) } else { None })
@@ -1009,6 +1012,42 @@ impl Call<'_> {
                 }
                 let text = core::str::from_utf8(place).map_err(|_| Status::INVALID_PARAMETER)?;
                 desktop::shortcuts::change(self.process(), action as u32, keys as u32, other as u32, text)?;
+                DONE
+            }
+            NyuOpenSound => {
+                let [target, room] = self.arguments()?;
+                check_memory()?;
+                let stream = sound::open(self.process().id, room as u32)?;
+                self.create(target, (FILE_READ_DATA | FILE_WRITE_DATA).into(), stream, 0)
+            }
+            NyuWriteSound => {
+                let [stream, pairs, count] = self.arguments()?;
+                self.get_sound(stream, FILE_WRITE_DATA)?.write(pairs, count as u32)?;
+                DONE
+            }
+            NyuControlSound => {
+                let [stream, action, value] = self.arguments()?;
+                if stream == 0 {
+                    if self.who()?.is_confined() {
+                        return Err(Status::ACCESS_DENIED);
+                    }
+                    sound::change(action as u32, value)?;
+                    return DONE;
+                }
+                let stream = self.get_sound(stream, FILE_WRITE_DATA)?;
+                match (action as u32, value) {
+                    (SOUND_RUN, 0 | 1) => stream.run(value != 0),
+                    (SOUND_FORGET, 0) => stream.forget()?,
+                    (SOUND_LOUD, _) => stream.set_loud(value)?,
+                    (SOUND_EVENT, 0) => stream.set_event(None),
+                    (SOUND_EVENT, _) => stream.set_event(Some(self.get_event(value, EVENT_MODIFY_STATE)?)),
+                    _ => return Err(Status::INVALID_PARAMETER),
+                }
+                DONE
+            }
+            NyuQuerySound => {
+                let [stream, target] = self.arguments()?;
+                write(target, if stream == 0 { sound::state() } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
                 DONE
             }
             NyuHotKey => {

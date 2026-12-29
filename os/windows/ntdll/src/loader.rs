@@ -532,7 +532,7 @@ fn real_name(name: &str) -> &str {
         "version.dll" | "uxtheme.dll" | "dwmapi.dll" | "msimg32.dll" | "dbghelp.dll"
             | "sensapi.dll" | "iphlpapi.dll" | "winspool.drv" | "psapi.dll" | "rstrtmgr.dll" | "userenv.dll"
             | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "windowscodecs.dll" | "propsys.dll" | "oleacc.dll"
-            | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
+            | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "d2d1.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
             | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" => "sysmisc.dll",

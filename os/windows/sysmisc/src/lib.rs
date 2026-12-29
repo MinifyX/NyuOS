@@ -14,6 +14,7 @@ mod media;
 mod printer;
 mod restart;
 mod sessions;
+mod sound;
 mod userenv;
 mod version;
 
