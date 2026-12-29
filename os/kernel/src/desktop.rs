@@ -26,6 +26,7 @@ mod field;
 mod glass;
 pub mod hotkeys;
 pub mod keys;
+pub mod launch;
 mod letter;
 mod mark;
 mod lines;
@@ -423,6 +424,7 @@ struct Desktop {
     second: u64,
     dock: bar::Dock,
     row: dock::Row,
+    launches: launch::Launches,
     /// Alles, was gerade aus Glas ist
     panes: Vec<glass::Pane>,
     /// Bild des Ladezeichens, siehe `animate`
@@ -620,6 +622,7 @@ fn open(screen: Framebuffer, log: &str) {
         second: 0,
         dock: bar::Dock::default(),
         row: dock::Row::default(),
+        launches: launch::Launches::default(),
         panes: Vec::new(),
         step: 0,
         lock: None,
@@ -1891,8 +1894,12 @@ fn with_own<T>(process: u32, id: u32, work: impl FnOnce(&mut Desktop) -> Result<
     }).unwrap_or(Err(Status::INVALID_HANDLE))
 }
 
-pub fn child_started(parent: u32, child: u32) {
-    with(|desktop| desktop.child(parent, child));
+/// `file`: Pfad des neuen, wenn es Fenster haben kann, und ob es jemand startet, der öffnet, was der Benutzer anklickt
+pub fn child_started(parent: u32, child: u32, file: Option<(&str, bool)>) {
+    with(|desktop| {
+        desktop.child(parent, child);
+        desktop.launch_child(parent, child, file.filter(|file| file.1 || desktop.is_opening(parent)).map(|file| file.0));
+    });
 }
 
 /// Nur der Thread, der es angelegt hat, darf ein Fenster zerstören.
@@ -2325,6 +2332,7 @@ pub fn test_moves() {
     scheduler::sleep_until(3 * SECOND);
     motion::test();
     dock::test();
+    launch::test();
     glass::test();
     scheme::test();
 }

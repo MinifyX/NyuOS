@@ -42,13 +42,14 @@ fn launch_with(path: &str, arguments: &str, chosen: bool, admin: bool, ends: [Op
 /// Öffnet, was im Startmenü oder in der Leiste gewählt wurde: Programm, Datei, Adresse oder den Papierkorb.
 fn open_chosen(path: &str, admin: bool) -> Result<(), String> {
     if path == desktop::start::BIN {
-        return launch(desktop::start::FILES, "/papierkorb").map(drop);
+        return launch(desktop::start::FILES, "/papierkorb").map(|process| desktop::launch::started(desktop::start::FILES, process.id));
     }
     // Welches Programm zu einer Datei gehört, steht in der Registry, und die kennt der Kernel nicht.
     if is_address(path) || !path.to_ascii_lowercase().ends_with(".exe") {
-        return launch(OPENER, &format!("\"{path}\"")).map(drop);
+        return launch(OPENER, &format!("\"{path}\"")).map(|process| desktop::launch::opens(process.id));
     }
-    launch_as(path, "", true, admin)?;
+    let process = launch_as(path, "", true, admin)?;
+    desktop::launch::started(path, process.id);
     desktop::start::note_used(path);
     Ok(())
 }
@@ -146,6 +147,7 @@ fn serve() {
             // Für sich allein: Bei einem großen Programm dauert die Prüfung auf Viren, und hier wartet noch anderes.
             let open = move || if let Err(message) = open_chosen(&path, admin) {
                 println!("{message}");
+                desktop::launch::failed(if path == desktop::start::BIN { desktop::start::FILES } else { &path });
                 desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
             };
             if scheduler::spawn("Programmstart", NORMAL, open).is_none() {
@@ -155,6 +157,7 @@ fn serve() {
         while let Some((path, arguments, admin)) = desktop::run::next_order() {
             let open = move || if let Err(message) = run::obey(&path, &arguments, admin) {
                 println!("{message}");
+                desktop::launch::failed(&path);
                 desktop::notice::show("Programm startet nicht".into(), message, "Klicken öffnet die Konsole.".into());
             };
             if scheduler::spawn("Programmstart", NORMAL, open).is_none() {

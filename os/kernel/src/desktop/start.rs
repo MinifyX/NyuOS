@@ -122,6 +122,9 @@ pub fn choose_path(path: String) {
     let mut chosen = CHOSEN.lock();
     // Mehr will niemand auf einmal, dann hängt der Datenträger.
     if chosen.len() < 8 {
+        // Bei allem anderen weiß erst `oeffnen.exe`, welches Programm es wird.
+        let program = if path == BIN { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
+        launch::choose(program);
         chosen.push_back(path);
     }
     drop(chosen);
@@ -141,6 +144,7 @@ pub fn next_wish() -> Option<Kind> {
 /// Als Administrator gewähltes Programm
 static ADMIN: Mutex<Option<String>> = Mutex::new(None);
 pub fn choose_admin(path: String) {
+    launch::choose(Some(&path));
     *ADMIN.lock() = Some(path);
     WANTED.signal();
 }
@@ -353,6 +357,10 @@ impl Start {
     }
     fn program(&self, path: &str) -> Option<usize> {
         self.entries.iter().position(|entry| entry.path.eq_ignore_ascii_case(path))
+    }
+    /// Das größte Symbol dieses Programms, das schon da ist
+    pub fn icon_of(&self, path: &str) -> Option<&[u32]> {
+        self.program(path).and_then(|at| self.entries[at].icons.iter().max_by_key(|icon| icon.len())).map(|icon| &**icon)
     }
     /// Alle, für die das gilt, nach Namen
     fn sorted(&self, fits: impl Fn(usize) -> bool) -> Vec<usize> {

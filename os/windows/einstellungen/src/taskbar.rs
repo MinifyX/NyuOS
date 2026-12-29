@@ -154,6 +154,10 @@ fn parts(client: &Rect, scroll: i32) -> Parts {
         lines.extend([Line::Pick(BAR_ORDER), Line::Pick(BAR_HEIGHT), Line::Exact]);
     }
     lines.push(Line::Hide);
+    if !docked {
+        // Als Einziges davon gilt es auch ohne Dock.
+        lines.extend(DOCKS.iter().position(|row| row.0 == DOCK_HOPS).map(Line::Dock));
+    }
     let mut at = whole(client, HEAD - scroll, 0);
     let bar = lines.into_iter().map(|line| {
         let tall = match line {

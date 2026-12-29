@@ -521,6 +521,7 @@ impl Desktop {
         match found.go {
             Go::Open(path) => start::choose_path(path),
             Go::Program(path, arguments) => {
+                launch::choose(Some(&path));
                 ORDERS.lock().push_back((path, arguments, admin));
                 start::WANTED.signal();
             }

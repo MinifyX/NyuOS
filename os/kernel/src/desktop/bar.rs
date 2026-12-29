@@ -18,7 +18,7 @@ pub const COUNT_AWAY: i32 = 13;
 pub const COUNT_GAP: i32 = 8;
 /// Schild mit dem Namen: Höhe, Abstand und Platz daneben, wenn sie steht
 pub const LABEL: i32 = 30;
-const LABEL_GAP: i32 = 8;
+pub const LABEL_GAP: i32 = 8;
 pub const LABEL_MOST: i32 = 344;
 /// So lange bleibt sie noch da, wenn der Zeiger weg ist, und so lange braucht sie hinaus oder hinein.
 const STAY: u64 = SECOND / 2;
@@ -290,18 +290,25 @@ impl Desktop {
         if self.has_dock() {
             return self.dock_slots(at);
         }
+        let (button, items, _) = self.cells_on(at);
+        (button, items)
+    }
+    /// Dazu am Ende die Programme, die gerade erst starten, siehe `launching`
+    pub fn cells_on(&self, at: usize) -> (Rect, Vec<(u32, Rect)>, Vec<Rect>) {
         let (bar, look, listed) = (self.bar_on(at), self.dock.look, self.listed());
         let (begin, end) = self.ends(&bar);
         let (first, last) = (begin + look.first() + 6, self.ends(&self.agents_on(at)).0);
-        let count = listed.len() as i32;
+        // In 1/256 Symbolen, denn neue schieben sich erst hinein.
+        let count = listed.len() as i32 * 256 + self.launching().map(|one| one.1).sum::<i32>();
         let (own, inset) = (look.cell(), look.inset());
-        let length = ((last - first) / count.max(1)).min(own);
+        let length = ((last - first) * 256 / count.max(256)).min(own);
+        let all = count * length / 256;
         // Wird es eng, rücken sie von der Mitte weg, aber nie über den Startknopf.
         let centered = |all: i32, least: i32| ((begin + end - all) / 2).min(last - all).max(least);
         let (button, left) = match look.0 & BAR_ORDER {
-            BAR_APART => (begin + 4, centered(count * length, first)),
+            BAR_APART => (begin + 4, centered(all, first)),
             BAR_MIDDLE => {
-                let button = centered(own + count * length, begin + 4);
+                let button = centered(own + all, begin + 4);
                 (button, button + own)
             }
             _ => (begin + 4, begin + 4 + own),
@@ -311,7 +318,16 @@ impl Desktop {
             true => Rect::sized(bar.left + 6, at + 2, bar.width() - 12, length - 4),
         };
         let items = listed.iter().enumerate().map(|(i, &id)| (id, cell(left + i as i32 * length, length)));
-        (cell(button, own), if length > 8 { items.collect() } else { Vec::new() })
+        if length <= 8 {
+            return (cell(button, own), Vec::new(), Vec::new());
+        }
+        let mut next = (left + listed.len() as i32 * length) * 256;
+        let new = self.launching().map(|(_, wide)| {
+            let from = next;
+            next += wide * length;
+            cell(from / 256, (next / 256 - from / 256).max(4))
+        }).collect();
+        (cell(button, own), items.collect(), new)
     }
     /// Was sich an dieser Stelle in der Leiste anklicken lässt
     pub fn hit_bar(&self, x: i32, y: i32) -> Option<Hit> {
@@ -588,12 +604,13 @@ impl Desktop {
         if self.lock.is_some() || self.ask.is_some() {
             return None;
         }
+        let launches = self.animate_launches();
         let dock = self.animate_dock();
         if !self.has_dock() && self.dock.look.icon() != ICON_SIDE {
             self.fetch_icons();
         }
         let net = self.animate_net();
-        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(dock).chain(net).min()
+        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(launches).chain(dock).chain(net).min()
     }
     fn slide_bar(&mut self, at: usize) -> Option<u64> {
         let (look, now) = (self.dock.look, time::now());
@@ -657,7 +674,7 @@ impl Desktop {
         }
         let (bar, look, inks) = (self.bar_on(at), self.dock.look, self.inks(at, 0));
         self.bar_face_into(canvas, at, 0, bar, 48);
-        let (button, items) = self.slots_on(at);
+        let (button, items, new) = self.cells_on(at);
         self.button_into(canvas, &button, at);
         for (id, area) in items {
             let Some(window) = self.find(id) else { continue };
@@ -677,12 +694,40 @@ impl Desktop {
                 BAR_LEFT => ((x - side / 2, y - side / 2), Rect::sized(area.left + 3, y - long / 2, 3, long)),
                 _ => ((x - side / 2, y - side / 2), Rect::sized(area.right - 6, y - long / 2, 3, long)),
             };
-            let canvas = &mut *canvas;
+            // Ist es gerade erst gekommen, geht sein letzter Hüpfer noch zu Ende.
+            let up = self.window_hop(id) * bar_hop(1) / 256;
+            let (place, area) = (self.inward(&Rect::sized(place.0, place.1, side, side), up), area.join(&self.inward(&area, up)));
+            let (place, canvas) = ((place.left, place.top), &mut *canvas);
             // Das Symbol des Fensters ist klein. In anderer Größe wäre es unscharf, dann nimmt sie das große aus der Datei.
             if side == ICON_SIDE || !self.large_icon_into(&mut canvas.clipped(&area), window, Rect::sized(place.0, place.1, side, side)) {
                 icon_into(&mut canvas.clipped(&area), cache, &window.icon, side, &window.title, window.owner.is_none(), self.tint, place);
             }
             if active { self.mark_into(canvas, self.scale.rect(&mark)) } else { plate(canvas, &mark, 2, inks.dot) }
+        }
+        for ((path, wide), area) in self.launching().zip(new) {
+            let ([up, aside], line) = self.launch_pose(path);
+            let side = look.icon();
+            let (mut x, mut y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
+            // Dieselbe Stelle wie bei einem Fenster, nur in 1/256 Punkten
+            let lift = (area.height() - side) * 128 - (area.height() - side - 5) * 5 / 9 * 256;
+            let up = up * bar_hop(256) / 256;
+            match look.side() {
+                BAR_BOTTOM => (x, y) = (x + aside, y - lift - up),
+                BAR_TOP => (x, y) = (x + aside, y + lift + up),
+                BAR_LEFT => (x, y) = (x + up, y + aside),
+                _ => (x, y) = (x - up, y + aside),
+            }
+            let half = side * wide / 2;
+            self.app_into(canvas, cache, path, None, [x - half, y - half, x + half, y + half]);
+            let Some(line) = line.filter(|_| wide == 256) else { continue };
+            let (x, y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
+            let mark = |from: i32, to: i32| self.real_spot(match look.side() {
+                BAR_BOTTOM => [x + from, (area.bottom - 5) * 256, x + to, (area.bottom - 2) * 256],
+                BAR_TOP => [x + from, (area.top + 2) * 256, x + to, (area.top + 5) * 256],
+                BAR_LEFT => [(area.left + 3) * 256, y + from, (area.left + 6) * 256, y + to],
+                _ => [(area.right - 6) * 256, y + from, (area.right - 3) * 256, y + to],
+            });
+            self.launch_line_into(canvas, mark, line, &inks);
         }
         let (clock, lines) = (self.clock_on(at), self.clock_lines(&inks));
         if self.is_over(Hit::Clock, at) || self.has_calendar() && self.dock.here == at {
@@ -718,6 +763,9 @@ impl Desktop {
     }
     /// Bunter Strich unter dem Fenster, das vorn ist, `line` in echten Punkten
     pub fn mark_into(&self, canvas: &mut Canvas, line: Rect) {
+        self.pale_mark_into(canvas, line, 255);
+    }
+    pub fn pale_mark_into(&self, canvas: &mut Canvas, line: Rect, alpha: u32) {
         let upright = self.dock.look.is_upright();
         let mut path = Path::default();
         path.pill(line);
@@ -728,7 +776,7 @@ impl Desktop {
             for ((x, pixel), &cover) in (first..).zip(row).zip(cover) {
                 let (at, length) = if upright { (y - line.top, line.height()) } else { (x - line.left, line.width()) };
                 let color = self.tint.unwrap_or_else(|| rainbow(i64::from(at) * 5 * 256 / i64::from(length - 1).max(1)));
-                *pixel = mix(*pixel, color, cover.into());
+                *pixel = mix(*pixel, color, u32::from(cover) * alpha / 255);
             }
         });
     }
@@ -760,6 +808,11 @@ impl Desktop {
         canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, INK);
         canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, MUTED);
     }
+}
+
+/// In der Leiste ist weniger Platz als im Dock, dort hüpft es 14 Punkte hoch.
+fn bar_hop(up: i32) -> i32 {
+    up * 14 / grafik::motion::HOP
 }
 
 /// Bei gewöhnlicher Höhe stimmt alles auf den Punkt mit früher überein, bei jeder anderen passt es zusammen.

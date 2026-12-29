@@ -4,7 +4,7 @@
 //! Gerechnet wird entlang der Leiste und in der Tiefe, von ihrem äußeren Rand nach innen. So gilt für alle vier Kanten dasselbe.
 use super::{bar::{COUNT_AWAY, COUNT_GAP}, news::COUNT, paint::{cut, plate, TITLE_SIZE}, *};
 use alloc::{boxed::Box, collections::BTreeMap, vec};
-use grafik::{around, motion::{hop, placed, Curve, HOP, HOP_LONG, WHOLE}, pane::Inks, sign::{self, drawn}, Canvas, Color, BOLD, NORMAL, TURN};
+use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn}, Canvas, Color, BOLD, NORMAL, TURN};
 use nt::option::*;
 
 pub const RADIUS: i32 = 20;
@@ -67,6 +67,8 @@ struct Cell {
     thing: Thing,
     /// Davor steht die Trennlinie.
     line: bool,
+    /// So viel seines Platzes hat es, bis 256. Neue schieben sich erst hinein.
+    part: i32,
     /// Offene Fenster, das vorderste zuerst
     windows: Vec<u32>,
     /// Entlang der Leiste in 1/256 Punkten
@@ -107,9 +109,6 @@ struct Flight {
 pub struct Row {
     pub set: Set,
     zooms: [Zoom; crate::virtio::gpu::MOST_SCREENS],
-    /// Pfad, Beginn und wie hoch es gerade ist, in 1/256 Punkten. Beim Zeichnen darf niemand auf die Uhr sehen: Ein Bild entsteht in
-    /// Teilen, und das Symbol stünde sonst in jedem woanders.
-    hops: Vec<(String, u64, i32)>,
     flights: Vec<Flight>,
     /// Pfade geschlossener Programme, das neueste zuerst
     recent: Vec<String>,
@@ -186,7 +185,7 @@ impl Desktop {
     }
     /// Alles darin, ohne Lage
     fn things(&self) -> Vec<Cell> {
-        let cell = |thing, line, windows| Cell { thing, line, windows, from: 0, to: 0 };
+        let cell = |thing, line, windows| Cell { thing, line, part: 256, windows, from: 0, to: 0 };
         let mut cells = vec![cell(Thing::Start, false, Vec::new())];
         cells.extend([start::FILES, "", start::SETTINGS, start::MONITOR].map(|path| cell(Thing::Program(path.into()), false, Vec::new())));
         let mut listed = self.listed();
@@ -198,6 +197,11 @@ impl Desktop {
                 cells.len() - 1
             });
             cells[at].windows.push(id);
+        }
+        for (path, part) in self.launching() {
+            if !cells.iter().any(|cell| matches!(&cell.thing, Thing::Program(other) if other.eq_ignore_ascii_case(path))) {
+                cells.push(Cell { part, ..cell(Thing::Program(path.into()), false, Vec::new()) });
+            }
         }
         // Vorn steht, was ein Klick meint: das vorderste, das zu sehen ist.
         let set = self.row.set;
@@ -231,7 +235,7 @@ impl Desktop {
         // Links und rechts bleibt gleich viel frei, außer die Uhr ist im Weg.
         let (from, end) = (from + BAR_BESIDE, self.ends(&self.status_on(at)).0 - GAP);
         let (mut side, set) = (self.dock_side(), self.row.set);
-        let length = |side: i32, cells: &[Cell]| 2 * PAD - GAP + cells.iter().map(|cell| side + GAP + if cell.line { APART } else { 0 }).sum::<i32>();
+        let length = |side: i32, cells: &[Cell]| 2 * PAD - GAP + cells.iter().map(|cell| (side + GAP) * cell.part / 256 + if cell.line { APART } else { 0 }).sum::<i32>();
         // So weit kann ein Ende hinauswachsen.
         let growth = |side: i32| (set.most(side) - side) * 135 / 88 + 1;
         while side > LEAST && length(side, &cells) + 2 * growth(side) > end - from {
@@ -262,8 +266,8 @@ impl Desktop {
         let mut x = left + PAD;
         for cell in &mut cells {
             x += if cell.line { APART } else { 0 };
-            (cell.from, cell.to) = (moved(x), moved(x + side));
-            x += side + GAP;
+            (cell.from, cell.to) = (moved(x), moved(x + side * cell.part / 256));
+            x += (side + GAP) * cell.part / 256;
         }
         Plan { cells, pane: (moved(left), moved(left + long)), most }
     }
@@ -379,10 +383,6 @@ impl Desktop {
     pub fn press_dock(&mut self, i: u8) {
         match self.things().into_iter().nth(i.into()).map(|cell| cell.thing) {
             Some(Thing::Program(path)) => {
-                if self.row.set.has(DOCK_HOPS) && !self.is_calm() {
-                    self.row.hops.retain(|hop| hop.0 != path);
-                    self.row.hops.push((path.clone(), time::now(), 0));
-                }
                 if path.is_empty() { self.show_console() } else { start::choose_path(path) }
             }
             Some(Thing::Bin) => start::choose_path(start::BIN.into()),
@@ -398,6 +398,16 @@ impl Desktop {
     fn dock_reach(&self, at: usize, plan: &Plan) -> Rect {
         let high = UNDER + plan.most.max(self.dock_side() + PAD) + HOP;
         near(self.spot(at, plan.pane, (0, high * 256))).grown(SHADOW)
+    }
+    /// Was sich ändert, wenn Symbole hüpfen
+    pub fn dock_part(&self, at: usize) -> Rect {
+        self.dock_reach(at, &self.plan(at)).meet(&self.area_on(at))
+    }
+    /// Mitte des Symbols entlang der Leiste, und wie weit ein Schild darüber von ihr wegbleibt
+    pub fn dock_middle(&self, at: usize, path: &str) -> Option<(i32, i32)> {
+        let plan = self.plan(at);
+        let cell = plan.cells.iter().find(|cell| matches!(&cell.thing, Thing::Program(other) if other.eq_ignore_ascii_case(path)))?;
+        Some(((cell.from + cell.to) / 512, UNDER + (cell.to - cell.from) / 256 + LABEL_AWAY - self.dock_thick()))
     }
     fn damage_row(&mut self, at: usize) {
         if self.bar_zone(at).is_empty() {
@@ -435,7 +445,7 @@ impl Desktop {
         (!name.is_empty()).then(|| (self.beside_on(at, (cell.from + cell.to) / 512, (width, bar::LABEL), away), name))
     }
 
-    /// Zoom, Hüpfen und Flüge. Liefert, wann das nächste Bild fällig ist.
+    /// Zoom und Flüge. Liefert, wann das nächste Bild fällig ist.
     pub fn animate_dock(&mut self) -> Option<u64> {
         if !self.has_dock() || self.lock.is_some() {
             return None;
@@ -448,7 +458,6 @@ impl Desktop {
             let plan = self.plan(at);
             let wants = self.row.set.has(DOCK_ZOOMS) && self.lock.is_none() && self.ask.is_none() && self.popup.is_none()
                 && self.screen_at(self.pointer) == Some(at) && self.is_on_dock(at, &plan, self.pointer);
-            let hops = !self.row.hops.is_empty();
             let mut new = Zoom { wants, ..zoom };
             if wants {
                 new.goal = (i64::from(self.along(self.pointer)) << 16) + (1 << 15);
@@ -460,36 +469,27 @@ impl Desktop {
             if (new.amount, new.mouse) == (want, new.goal) || !wants && new.amount == 0 {
                 (new.mouse, new.last) = (new.goal, 0);
                 self.row.zooms[at] = new;
-                if !hops {
-                    continue;
-                }
-            } else {
-                // In Schritten von einer Millisekunde, dann sieht es bei jeder Bildrate gleich aus.
-                let steps = if zoom.last == 0 { 8 } else { ((now - zoom.last) / MILLISECOND).min(50) };
-                for _ in 0..steps {
-                    new.mouse += (new.goal - new.mouse) * 45 / 1000;
-                    new.amount += (want - new.amount) * 22 / 1000;
-                }
-                if (want - new.amount).abs() < FULL * 3 / 1000 && (new.goal - new.mouse).abs() < 6554 {
-                    (new.amount, new.mouse) = (want, new.goal);
-                }
-                new.last = if steps == 0 { zoom.last } else { now };
+                continue;
             }
+            // In Schritten von einer Millisekunde, dann sieht es bei jeder Bildrate gleich aus.
+            let steps = if zoom.last == 0 { 8 } else { ((now - zoom.last) / MILLISECOND).min(50) };
+            for _ in 0..steps {
+                new.mouse += (new.goal - new.mouse) * 45 / 1000;
+                new.amount += (want - new.amount) * 22 / 1000;
+            }
+            if (want - new.amount).abs() < FULL * 3 / 1000 && (new.goal - new.mouse).abs() < 6554 {
+                (new.amount, new.mouse) = (want, new.goal);
+            }
+            new.last = if steps == 0 { zoom.last } else { now };
             self.damage_row(at);
             self.row.zooms[at] = new;
             self.damage_row(at);
             next = Some(now + SECOND / 120);
         }
-        self.row.hops.retain(|hop| now < hop.1 + HOP_LONG);
-        self.row.hops.iter_mut().for_each(|hop| hop.2 = self::hop(now.saturating_sub(hop.1)));
         if next.is_some() {
             self.look();
         }
         next
-    }
-    /// Höhe eines Symbols beim Hüpfen, in 1/256 Punkten
-    fn hop(&self, path: &str) -> i32 {
-        self.row.hops.iter().find(|hop| hop.0 == path).map_or(0, |hop| hop.2)
     }
     /// Lässt fehlende Symbole vom Datenträger holen und vergisst, was niemand mehr braucht.
     pub fn fetch_icons(&mut self) {
@@ -524,6 +524,7 @@ impl Desktop {
     /// Für einen anderen Benutzer fängt alles von vorn an.
     pub fn reset_dock(&mut self) {
         self.row = Row { set: self.row.set, ..Row::default() };
+        self.forget_launches();
         MISSING.lock().clear();
     }
 
@@ -619,7 +620,7 @@ impl Desktop {
     pub fn fine(&self, place: i32) -> i32 {
         (i64::from(place) * i64::from(self.scale.percent())).div_euclid(100) as i32
     }
-    fn real_spot(&self, spot: [i32; 4]) -> Rect {
+    pub fn real_spot(&self, spot: [i32; 4]) -> Rect {
         let [left, top, right, bottom] = spot.map(|place| (self.fine(place) + 128).div_euclid(256));
         Rect::new(left, top, right, bottom)
     }
@@ -643,15 +644,21 @@ impl Desktop {
                 if look.is_upright() { line.bottom = line.top + wide } else { line.right = line.left + wide }
                 plate(&mut canvas.real(), &line, 0, inks.line);
             }
-            let up = if let Thing::Program(path) = &cell.thing { self.hop(path) } else { 0 };
-            self.cell_into(canvas, cache, cell, self.icon_spot(at, cell, up), inks.ink);
+            let ([up, aside], busy) = if let Thing::Program(path) = &cell.thing { self.launch_pose(path) } else { Default::default() };
+            let [left, top, right, bottom] = self.icon_spot(at, cell, up);
+            let (x, y) = if look.is_upright() { (0, aside) } else { (aside, 0) };
+            self.cell_into(canvas, cache, cell, [left + x, top + y, right + x, bottom + y], inks.ink);
+            let middle = (cell.from + cell.to) / 2;
+            if let Some(line) = busy.filter(|_| cell.part == 256) {
+                self.launch_line_into(canvas, |from, to| self.real_spot(self.spot(at, (middle + from, middle + to), (8 * 256, 11 * 256))), line, &inks);
+                continue;
+            }
             if cell.windows.is_empty() || matches!(cell.thing, Thing::Parked(_)) {
                 continue;
             }
             // Ein Dialog gehört zu seinem Fenster.
             let parent = self.find(self.active).map_or(0, |w| w.parent);
             let active = cell.windows.iter().any(|&id| self.active == id || parent == id) && self.active != 0;
-            let middle = (cell.from + cell.to) / 2;
             let mark = |long: i32, thick: i32| self.real_spot(self.spot(at, (middle - long * 128, middle + long * 128), ((11 - thick) * 256, 11 * 256)));
             if active { self.mark_into(canvas, mark(18, 3)) } else { plate(&mut canvas.real(), &mark(5, 5), self.scale.size(3), inks.dot) }
         }
@@ -697,20 +704,28 @@ impl Desktop {
             Thing::Parked(id) => self.find(*id).map(path_of).unwrap_or_default(),
             Thing::Bin => String::new(),
         };
+        if let (Thing::Bin, Some(image)) = (&cell.thing, &self.row.bin) {
+            return self.placed_into(canvas, image, spot);
+        }
         let window = cell.windows.first().and_then(|&id| self.find(id));
-        let own = window.and_then(|window| picture(&window.icon));
-        let image = match &cell.thing {
-            Thing::Bin => self.row.bin.as_ref(),
-            _ if path.is_empty() => self.row.console.as_ref(),
-            _ => self.row.icons.get(&path).and_then(Option::as_ref).or(own.as_ref()),
-        };
+        self.app_into(canvas, cache, &path, window.and_then(|window| picture(&window.icon)), spot);
+    }
+    fn placed_into(&self, canvas: &mut Canvas, image: &Surface, spot: [i32; 4]) {
         let [left, top, right, bottom] = spot.map(|place| self.fine(place));
-        if let Some(image) = image {
-            let tint = |color: Color| self.tint.map_or(color, |tint| grafik::tinted(color, tint));
-            return placed(canvas, image, [left, top, right - left, bottom - top], 255, tint);
+        placed(canvas, image, [left, top, right - left, bottom - top], 255, |color| self.tint.map_or(color, |tint| grafik::tinted(color, tint)));
+    }
+    /// Symbol eines Programms, `own` ist das seines Fensters. `spot` in 1/256 Punkten
+    pub fn app_into(&self, canvas: &mut Canvas, cache: &mut TextCache, path: &str, own: Option<Surface>, spot: [i32; 4]) {
+        let large = if path.is_empty() { self.row.console.as_ref() } else { self.row.icons.iter().find(|icon| icon.0.eq_ignore_ascii_case(path)).and_then(|icon| icon.1.as_ref()) };
+        if let Some(image) = large {
+            return self.placed_into(canvas, image, spot);
+        }
+        // Bis das große vom Datenträger da ist, reicht das aus dem Startmenü.
+        if let Some(image) = own.or_else(|| self.start.icon_of(path).and_then(picture)) {
+            return self.placed_into(canvas, &image, spot);
         }
         // Ohne Symbol steht dort der Anfangsbuchstabe.
-        let (area, name) = (near(spot), self.start.name_of(&path));
+        let (area, name) = (near(spot), self.start.name_of(path));
         let (side, text) = (area.width(), name.chars().next().map(|c| Box::from(c.to_uppercase().collect::<String>())).unwrap_or(Box::from("")));
         let size = side * 14 / 24;
         canvas.rounded(&area, side * 9 / 40, grafik::accent(self.tint));
@@ -736,7 +751,6 @@ fn settle(d: &mut Desktop) {
     for i in 0..200 {
         d.row.zooms.iter_mut().for_each(|zoom| zoom.last = zoom.last.min(time::now() - 20 * MILLISECOND));
         d.row.flights.iter_mut().for_each(|flight| flight.since -= FLIGHT / 8);
-        d.row.hops.iter_mut().for_each(|hop| hop.1 -= HOP_LONG / 8);
         let next = d.animate_dock();
         if i == 3 || next.is_none() {
             d.paint();
@@ -866,17 +880,14 @@ pub fn test() {
             d.restore(console);
             settle(d);
         }
-        // Ein Klick startet, das Symbol hüpft und kommt wieder herunter.
+        // Ein Klick startet. Wie das Symbol dabei hüpft, prüft `launch`.
         d.set_dock(Set::default());
         let bin = d.things().len() - 1;
         d.press_dock(1);
         d.press_dock(bin as u8);
-        assert!(d.row.hops.len() == 1 && (d.hop(start::FILES) as u32) < 256 * 24);
-        d.row.hops[0].1 -= HOP_LONG * 30 / 100;
-        d.animate_dock();
-        assert!(d.hop(start::FILES) > 23 * 256, "{}", d.hop(start::FILES));
+        d.forget_launches();
         settle(d);
-        assert!(d.row.hops.is_empty() && start::next_chosen().as_deref() == Some(start::FILES) && start::next_chosen().as_deref() == Some(start::BIN));
+        assert!(start::next_chosen().as_deref() == Some(start::FILES) && start::next_chosen().as_deref() == Some(start::BIN));
         d.set_bar(old);
         d.pointer = pointer;
         d.damage(d.all());

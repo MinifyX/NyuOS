@@ -727,7 +727,7 @@ fn test_spy(victim: u32) {
     // gibt sein einziges Mal weiter, und nur an das erste.
     let [fresh, first, second, helper] = [2, 3, 4, 5].map(|n| THREAD - n);
     for (parent, child) in [(SPY, helper), (fresh, first), (fresh, second)] {
-        child_started(parent, child);
+        child_started(parent, child, None);
     }
     with(|d| assert!([SPY, helper, fresh, first, second].map(|p| d.known.contains(&p)) == [true, true, true, false, true]));
     with(|d| {
@@ -1675,16 +1675,16 @@ pub fn test_windows(rounds: i32) {
         d.set_bar(bar::Look(d.dock.look.0 | nt::option::BAR_NO_PILL));
     });
     for status in [Status::SUCCESS, Status(1), Status(u32::MAX), Status::CONTROL_C_EXIT] {
-        notice::ended("still", status, 0);
+        notice::ended("still", status, 0, false);
     }
     assert!(with(|d| d.notices.is_empty()).unwrap());
     // Was angeklickt wurde und nie zu sehen war, meldet sich auch ohne Absturz.
-    notice::unseen("abgestürzt", Status::ACCESS_VIOLATION, 0);
+    notice::unseen("abgestürzt", Status::ACCESS_VIOLATION, 0, false);
     assert!(with(|d| d.notices.is_empty()).unwrap());
-    [Status::SUCCESS, Status(5)].into_iter().for_each(|status| notice::unseen("still", status, 0));
+    [Status::SUCCESS, Status(5)].into_iter().for_each(|status| notice::unseen("still", status, 0, false));
     assert!(with(|d| d.notices.len() == 2).unwrap());
     notice::clear();
-    (0..30).for_each(|i| notice::ended(&format!(r"C:\Programme\laut{}.exe", i / 2), Status::ACCESS_VIOLATION, 0));
+    (0..30).for_each(|i| notice::ended(&format!(r"C:\Programme\laut{}.exe", i / 2), Status::ACCESS_VIOLATION, 0, false));
     on(&mut |d| {
         assert!(d.notices.len() == 4 && d.active == 1, "Meldung nimmt die Tastatur");
         d.close(1);

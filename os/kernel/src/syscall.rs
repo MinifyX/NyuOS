@@ -3140,7 +3140,9 @@ impl Call<'_> {
         if elevated && is_console {
             input::lend(self.process(), process);
         }
-        desktop::child_started(self.process().id, process.id);
+        let path = String::from_utf16_lossy(&process.program.path);
+        let opens = !apart && desktop::start::is_opener(&self.process().program.path);
+        desktop::child_started(self.process().id, process.id, (!is_console && service.is_none()).then_some((path.strip_prefix(r"\??\").unwrap_or(&path), opens)));
         if thread_flags & THREAD_CREATE_SUSPENDED == 0 {
             thread.resume();
         }
