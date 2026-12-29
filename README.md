@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nyuos.de/">Webseite</a> · <a href="https://wiki.nyuos.de/">Wiki</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
+  <a href="README.en.md">English</a> · <a href="https://nyuos.de/">Webseite</a> · <a href="https://wiki.nyuos.de/">Wiki</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
 </p>
 
 <p align="center">
@@ -77,7 +77,7 @@ Gerade baue ich NyuOS allein, nebenbei und ohne Garantie, wie schnell es geht. I
 - **Sicherheitslücken** bitte nicht öffentlich, sondern an [security@nyuos.de](mailto:security@nyuos.de).
 - **Was Eigenes daraus bauen** darfst du jetzt schon, dafür ist die Lizenz da. Gibst du deine Fassung weiter, muss ihr Quelltext auch offen sein. Nenn sie dann bitte nicht NyuOS und nimm ein eigenes Logo.
 
-Der Code entsteht mit KI: Fast alles schreibt Claude, ich entscheide, was gebaut wird und wie es aussieht. Ein Testlauf startet dafür 80 virtuelle Maschinen, viele Ergebnisse werden mit echtem Windows verglichen.
+Der Code entsteht mit KI: Fast alles schreibt Claude, ich entscheide, was gebaut wird und wie es aussieht. Ein Testlauf startet dafür rund 90 virtuelle Maschinen, viele Ergebnisse werden mit echtem Windows verglichen.
 
 ## Starten
 
