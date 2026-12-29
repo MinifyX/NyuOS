@@ -49,7 +49,7 @@ Alles steht in den Einstellungen unter „Datenschutz & Sicherheit“. Gefundene
 
 ## Zwischenablage
 
-Der Verlauf mit Windows + V steht nur im Arbeitsspeicher und ist nach dem Abmelden weg. Einträge verschwinden normalerweise nach fünf Minuten. Programme können den Verlauf nicht lesen. Das zuletzt Kopierte bekommt nur das Programm, dessen Fenster vorn ist. Du kannst den Verlauf in den Einstellungen abschalten.
+Der Verlauf mit Start + V steht nur im Arbeitsspeicher und ist nach dem Abmelden weg. Einträge verschwinden normalerweise nach fünf Minuten. Programme können den Verlauf nicht lesen. Das zuletzt Kopierte bekommt nur das Programm, dessen Fenster vorn ist. Du kannst den Verlauf in den Einstellungen abschalten.
 
 ## Kein Tracking
 
