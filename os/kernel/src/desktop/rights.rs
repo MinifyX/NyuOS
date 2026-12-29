@@ -254,9 +254,14 @@ fn wrap_in<'a>(font: &Font, size: i32, text: &'a str, width: i32) -> Vec<&'a str
 /// Teilt eine Zeile ohne passende Lücke, etwa einen langen Pfad. Es darf nichts am Rand verschwinden.
 fn pieces<'a>(font: &Font, size: i32, mut line: &'a str, width: i32) -> Vec<&'a str> {
     let mut all = Vec::new();
-    while font.width(line, size) > width {
-        let fits = line.char_indices().skip(1).map(|(at, _)| at).take_while(|&at| font.width(&line[..at], size) <= width).last();
-        let Some(at) = fits else { break };
+    loop {
+        // Das erste Zeichen, das nicht mehr passt. Schon das erste überhaupt? Dann hilft Teilen nicht.
+        let mut wide = 0;
+        let over = line.char_indices().find(|&(_, c)| {
+            wide += font.width(c.encode_utf8(&mut [0; 4]), size);
+            wide > width
+        });
+        let Some((at, _)) = over.filter(|over| over.0 > 0) else { break };
         let (first, rest) = line.split_at(at);
         all.push(first);
         line = rest;
@@ -651,12 +656,12 @@ pub fn test() {
         open(None, card(warning), admins(count), true).unwrap();
     };
     let click = |d: &mut Desktop, part: Part, late: bool| {
-        // Beides ausdrücklich: Das Zeichnen davor kann länger dauern als diese Zeit.
+        let area = d.ask_places(d.ask.as_ref().unwrap()).parts.into_iter().find(|found| found.0 == part).unwrap().1;
+        d.mouse(mouse::Event { motion: Motion::By((area.left + area.right) / 2 - d.pointer.0, (area.top + area.bottom) / 2 - d.pointer.1), buttons: 0, wheel: 0 });
+        // Beides ausdrücklich: Zeichnen und Hinzeigen davor können länger dauern als diese Zeit.
         if let Some(ask) = &mut d.ask {
             ask.since = Some(if late { time::now().saturating_sub(TOO_FAST) } else { time::now() });
         }
-        let area = d.ask_places(d.ask.as_ref().unwrap()).parts.into_iter().find(|found| found.0 == part).unwrap().1;
-        d.mouse(mouse::Event { motion: Motion::By((area.left + area.right) / 2 - d.pointer.0, (area.top + area.bottom) / 2 - d.pointer.1), buttons: 0, wheel: 0 });
         for buttons in [1, 0] {
             d.mouse(mouse::Event { motion: Motion::By(0, 0), buttons, wheel: 0 });
         }

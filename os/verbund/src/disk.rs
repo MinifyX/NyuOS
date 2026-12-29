@@ -603,8 +603,9 @@ impl<'a> Reader<'a> {
         }
         let (mut data, mut at) = (Vec::with_capacity(size as usize), start);
         while data.len() < size as usize {
-            let place = at as usize * PIECE;
-            let Some(piece) = self.small.get(place..place + PIECE).filter(|_| fresh(&mut self.seen_small, &mut self.again, at).is_some()) else { break };
+            // Auch bei 32 Bit darf eine verbogene Nummer nicht überlaufen.
+            let place = (at as usize).checked_mul(PIECE).and_then(|from| Some(from..from.checked_add(PIECE)?));
+            let Some(piece) = place.and_then(|place| self.small.get(place)).filter(|_| fresh(&mut self.seen_small, &mut self.again, at).is_some()) else { break };
             data.extend_from_slice(&piece[..PIECE.min(size as usize - data.len())]);
             at = self.small_table.get(at as usize).copied().unwrap_or(FREE);
         }
