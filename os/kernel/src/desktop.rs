@@ -2368,7 +2368,7 @@ pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
         if own { desktop.buttons.into() } else { 0 }, desktop.scale.percent() as u32]);
     let real = real_size(&desktop.screen);
     let work = desktop.work_area();
-    info[16..].copy_from_slice(&[real.0 as u32, real.1 as u32, recommended(&desktop.screen) as u32, desktop.tint.map_or(0, |tint| TINTED | tint),
+    info[16..26].copy_from_slice(&[real.0 as u32, real.1 as u32, recommended(&desktop.screen) as u32, desktop.tint.map_or(0, |tint| TINTED | tint),
         work.left as u32, work.top as u32, work.right as u32, desktop.dock.look.0, scheme::look(), layouts::current().id]);
     (info[26], info[27]) = (desktop.day.shade, desktop.day.option);
     if own {
