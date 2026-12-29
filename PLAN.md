@@ -308,7 +308,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | Z1 | Sicherung (Abschnitt 12, „Sicherung“): eigene Dateien verschlüsselt auf USB-Festplatte, NAS oder eigenen Server, ältere Stände zurückholen | braucht Schnappschüsse aus 8.2b, USB-Speicher aus 8.2a und die Zugangsdaten aus P2. Vor P3, denn bevor ein Abgleich löschen darf, soll es eine Sicherung geben |
 | P3 | Fotos in beide Richtungen abgleichen, auch Löschen | erst mit einem Dateisystem, das einen Stromausfall übersteht (8.2). Vorher könnte ein halb geschriebenes Verzeichnis wie eine Löschung aussehen |
 | P8 | Offene Schnittstelle für „Fotos“ (Abschnitt 12), Fassung 1 mit Beispielserver und Prüfprogramm | der Entwurf entsteht schon mit P2. Fest wird sie erst, wenn Löschen in P3 bewiesen ist, danach darf sie sich nicht mehr unverträglich ändern |
-| E4 | TPM: PIN auch direkt nach dem Einschalten | erst seit 8.2 bleibt auf echten PCs etwas gespeichert. Derselbe Treiber dient danach Secure Boot und dem Nachweis eines unveränderten Systems |
+| E4 | TPM: schützt die PIN auch auf einem kopierten Laufwerk. Die PIN gilt schon vorher immer. Eilt nicht (29.12.2026) | erst seit 8.2 bleibt auf echten PCs etwas gespeichert. Derselbe Treiber dient danach Secure Boot und dem Nachweis eines unveränderten Systems |
 | E5 | Fingerabdruckleser, eingebaut und über USB | Bulk-Übertragung ist mit den USB-Sticks aus 8.2 erprobt. Treiber je Chipfamilie, die verbreitetsten zuerst |
 | 8.3 | Installation auf Festplatte, signierte Updates mit Rückweg, Startmanager und Rettungssystem. Damit gehen auch Änderungen am Systemdatenträger, siehe Abschnitt 17 | braucht 8.2 und 6.7 |
 | I2 | Ruhezustand auf dem Datenträger, verschlüsselt, und von selbst nach einigen Stunden | nach 8.3, der Startmanager muss das Abbild finden |
@@ -1063,13 +1063,13 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 | Art | Direkt nach dem Einschalten | Zum Entsperren und Bestätigen | Woher der Schutzschlüssel kommt | Was fehlt |
 |---|---|---|---|---|
 | Kennwort | ja | ja | aus dem Kennwort, wie heute | nichts |
-| PIN | nur mit TPM | ja | aus dem TPM, das nach falschen Versuchen selbst sperrt | TPM-Treiber (E4) |
+| PIN | ja (Mini, 29.12.2026) | ja | aus dem TPM, das nach falschen Versuchen selbst sperrt. Ohne TPM aus der PIN selbst, mit viel Rechenarbeit | der Weg ohne TPM, danach der TPM-Treiber (E4) |
 | FIDO2-Schlüssel | ja, auch ohne TPM und Internet | ja | aus dem Schlüssel selbst (`hmac-secret`) | Senden an HID-Geräte, CTAP2, CBOR |
 | Fingerabdruck am USB-Leser | nein | ja | liegt seit dem Anmelden im Kernel | Treiber je Hersteller |
 | Immurok IK-1 | nein | ja | liegt seit dem Anmelden im Kernel | Bluetooth LE (6.12a), gekoppelt wird er wie jedes Gerät (Abschnitt 12, „Bluetooth“) |
 | Gesicht | nein | ja | liegt seit dem Anmelden im Kernel | isochrones USB, Kameratreiber (UVC), Erkennung |
 
-- **PIN:** mindestens 6 Zeichen, Buchstaben erlaubt, leicht zu Ratendes wird abgelehnt. Sie gilt nur auf diesem PC. Eine kurze PIN ist auf einem kopierten Datenträger schnell durchprobiert. Ohne TPM liegt ihr Prüfwert deshalb verschlossen beim Schutzschlüssel und gilt erst, wenn man sich seit dem Einschalten einmal mit Kennwort oder FIDO2-Schlüssel angemeldet hat
+- **PIN:** Empfohlen sind mindestens 6 Zeichen, 4 oder 5 gehen nach einer roten Warnung auch. Buchstaben erlaubt, leicht zu Ratendes wird abgelehnt. Sie gilt nur auf diesem PC, dort aber immer, auch nach dem Einschalten und Abmelden. Bisher verlangt NyuOS danach einmal das Kennwort, das ändert sich (siehe „Wünsche vom 29.12.2026“)
 - **Finger und Gesicht nach dem Einschalten:** erst nach PIN, Kennwort oder FIDO2-Schlüssel. Windows [geht gerade denselben Weg](https://learn.microsoft.com/windows/security/identity-protection/windows-hello#windows-hello-at-a-glance). Nach fünf falschen Fingern oder Gesichtern hilft bis zur nächsten richtigen Anmeldung nur noch etwas Getipptes oder der FIDO2-Schlüssel
 - **Einrichten und Entfernen** verlangt das Kennwort oder eine schon eingerichtete Art, nie nur eine offene Sitzung. Die Kennwortrichtlinien bekommen eigene Felder dafür
 - Setzt ein Administrator ein Kennwort neu, sind alle anderen Arten dieses Kontos weg, wie die geschützten Daten
@@ -1106,7 +1106,7 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 1. **E1 (gebaut):** PIN zum Entsperren und die gemeinsame Karte. Braucht keine neue Hardware
 2. **E2:** FIDO2-Schlüssel über USB, danach `webauthn.dll` für Browser
 3. **E3:** Immurok IK-1, das erste Gerät mit Fingerabdruck
-4. **E4:** TPM, damit gilt die PIN auch direkt nach dem Einschalten
+4. **E4:** TPM, damit lässt sich eine kurze PIN auch auf einem kopierten Laufwerk nicht durchprobieren. Eilt nicht
 5. **E5:** eingebaute und USB-Fingerabdruckleser
 6. **E6:** Gesicht
 
