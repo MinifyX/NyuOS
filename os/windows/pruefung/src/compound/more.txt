@@ -1,0 +1,208 @@
+ohne über Strom: Strom 80030050 0 | Ordner 80030050 0
+ohne über Ordner: Strom 80030050 0 | Ordner 80030050 0
+neu über Strom: Strom 0 "x" Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | Ordner 80030050 0
+neu über Ordner: Strom 80030050 0 | Ordner 0  80030002
+um über Strom: Strom 80030001 0 | Ordner 30200 "CONTENTS" 0 12 "alter Inhalt"
+um über Ordner: Strom 80030001 0 | Ordner 80030050 0
+beides über Strom: Strom 800300ff 0 | Ordner 800300ff 0
+beides über Ordner: Strom 800300ff 0 | Ordner 800300ff 0
+offenes ersetzen 0 80030050 80030102 0 ""
+nichts 800300fc 80030009 800300fc 80030009
+vorbehalten 80030057 80030057 80030057 80030057 0
+öffnen 800300fc 80030009 80030057 800300fc 80030057
+Angaben 800300ff 800300ff 800300ff 800300ff
+ohne Platz 80030009
+aufzählen 80030057 80030009
+weg 800300fc umbenennen 800300fc 800300fc
+Klasse 80030009 kopieren 80030009 verschieben 80030009 800300ff
+fertig 800300ff 800300ff
+Strom 80030009 80030009 0 80030009
+übertragen 80030009 [0, 0]
+weit 0 4294967296 80030111 0 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 0 0 ""
+groß 80030111 80030111 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+offen setzen 80030005
+Zeit offen: [1, 1, 1]
+Zeit geöffnet: [12884901888, 4294967296, 12884901888]
+Zeit Strom: [12884901888, 4294967296, 12884901888]
+Zeit geschrieben: [12884901888, 4294967296, 12884901888]
+Zeit Klasse: [12884901888, 4294967296, 12884901888]
+Zeit umbenannt: [12884901888, 4294967296, 12884901888]
+Zeit gelöscht: [12884901888, 4294967296, 12884901888]
+Zeit fertig: [1, 4294967296, 1]
+Zeit zu: [1, 4294967296, 1]
+Zeit umbenannt [12884901888, 4294967296, 12884901888]
+nur 0: 0 [12884901888, 12884901888, 12884901888]
+nur 1: 0 [12884901888, 12884901888, 12884901888]
+nur 2: 0 [4294967296, 12884901888, 4294967296]
+nur 3: 0 [4294967296, 12884901888, 4294967296]
+Datei 0 80030002
+Zeit nur geöffnet: [1, 1, 0] [12884901888, 4294967296, 12884901888]
+Zeit geändert und zu: [1, 1, 0] [1, 4294967296, 1]
+Zeit nur fertig: [1, 1, 0] [12884901888, 4294967296, 12884901888]
+Zeit mit Transaktion zu: [1, 1, 0] [12884901888, 4294967296, 12884901888]
+Zeit mit Transaktion nur fertig: [1, 1, 0] [12884901888, 4294967296, 12884901888]
+Zeit mit Transaktion fertig: [1, 1, 0] [1, 4294967296, 1]
+Zeit tiefer: [1, 4294967296, 1] Strom 80030002 [0, 0, 0]
+10 Kind 10: Strom 0 80030005 0 Ordner 0 80030005 80030005 neu 80030005
+10 Kind 11: Strom 800300ff  Ordner 800300ff  neu 80030005
+10 Kind 12: Strom 800300ff  Ordner 800300ff  neu 80030005
+10 Kind 10010: Strom 80030001  Ordner 0 0 80030005 neu 80030001
+10 Kind 10012: Strom 80030001  Ordner 800300ff  neu 80030001
+10 Kind 10002: Strom 80030001  Ordner 80030001  neu 80030001
+10: 80030005 80030005 80030005 80030005
+11 Kind 10: Strom 80030005  Ordner 80030005  neu 800300ff
+11 Kind 11: Strom 80030005  Ordner 80030005  neu 0
+11 Kind 12: Strom 80030005  Ordner 80030005  neu 800300ff
+11 Kind 10010: Strom 80030001  Ordner 80030005  neu 80030001
+11 Kind 10012: Strom 80030001  Ordner 80030005  neu 80030001
+11 Kind 10002: Strom 80030001  Ordner 80030001  neu 80030001
+11: 0 0 0 0
+10000 Kind 10: Strom 80030002  Ordner 0 80030005 80030005 neu 0
+10000 Kind 11: Strom 80030002  Ordner 0 800300ff 0 neu 80030050
+10000 Kind 12: Strom 80030002  Ordner 0 0 0 neu 80030050
+10000 Kind 10010: Strom 80030001  Ordner 0 80030050 80030005 neu 80030001
+10000 Kind 10012: Strom 80030001  Ordner 0 80030050 0 neu 80030001
+10000 Kind 10002: Strom 80030001  Ordner 80030001  neu 80030001
+10000: 0 0 80030005 80030005
+10010 Kind 10: Strom 80030002  Ordner 0 80030005 80030005 neu 0
+10010 Kind 11: Strom 80030002  Ordner 0 800300ff 0 neu 80030050
+10010 Kind 12: Strom 80030002  Ordner 0 0 0 neu 80030050
+10010 Kind 10010: Strom 80030001  Ordner 0 80030050 80030005 neu 80030001
+10010 Kind 10012: Strom 80030001  Ordner 0 80030050 0 neu 80030001
+10010 Kind 10002: Strom 80030001  Ordner 80030001  neu 80030001
+10010: 0 0 80030005 80030005
+10011 Kind 10: Strom 80030005  Ordner 80030005  neu 800300ff
+10011 Kind 11: Strom 80030005  Ordner 80030005  neu 0
+10011 Kind 12: Strom 80030005  Ordner 80030005  neu 800300ff
+10011 Kind 10010: Strom 80030001  Ordner 80030005  neu 80030001
+10011 Kind 10012: Strom 80030001  Ordner 80030005  neu 80030001
+10011 Kind 10002: Strom 80030001  Ordner 80030001  neu 80030001
+10011: 0 0 80030005 0
+ohne S und eins 0 0 21 "schon da, und laenger" 0 8 "von hier" "s" "eins" "zwei" 0 8 "von hier" ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 1 Bits 0 0
+Quelle offen 0 0 8 "von hier"
+Ziel offen 0 80030102 0 "" 0 8 "von hier"
+andere Art 80030002 "o" "s" "t"
+verschieben 80030050 "o" "s" "t" 0 8 "von hier"
+selber Ordner 80030005 0 0 "o" "t" "neu" "doppelt"
+in sich 80030005 "o" "t" "neu" "doppelt"
+nichts 0 0 80030009 80030057
+danach 0
+allein 0 1
+beide 0 0: 0 80030101 0
+wieder 80030101 "a" "erster" "nochmal"
+bleibt "a" "zweiter" 0 5000 Summe 6a4c72ed
+einfach 0 80030001
+einfach öffnen 8000012: 0
+einfach öffnen 8000010: 0
+umwandeln 30200 "CONTENTS"
+umwandeln mit Transaktion 30200 "CONTENTS" 0 8 "nur Text"
+nicht fertig: 1 8
+Klasse 0 0 ohne Zeiger 80070057 80070057
+Art 80030002 "nichts"
+Art 0 0 "Text" true | 65 [1, 0, fe, ff, 3, a, 0, 0, ff, ff, ff, ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 54, 65, 78, 74, 0, ff, ff, ff, ff, 1, 0, 0, 0, 0, 0, 0, 0, f4, 39, b2, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Art 0 0 "Eigene Art mit Ünterschied" true | 95 [1, 0, fe, ff, 3, a, 0, 0, ff, ff, ff, ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1b, 0, 0, 0, 45, 69, 67, 65, 6e, 65, 20, 41, 72, 74, 20, 6d, 69, 74, 20, dc, 6e, 74, 65, 72, 73, 63, 68, 69, 65, 64, 0, c, 0, 0, 0, 4e, 79, 75, 20, 56, 65, 72, 62, 75, 6e, 64, 0, 0, 0, 0, 0, f4, 39, b2, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Art 0 0 "ohne" true | 61 [1, 0, fe, ff, 3, a, 0, 0, ff, ff, ff, ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 6f, 68, 6e, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, f4, 39, b2, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Art 0 0 "nichts" true | 60 [1, 0, fe, ff, 3, a, 0, 0, ff, ff, ff, ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ff, ff, ff, ff, 3, 0, 0, 0, 0, 0, 0, 0, f4, 39, b2, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+nur Format 0 "nichts" nur Text 0 "nichts" Klasse danach 0
+Klasse im Strom 0 1 "\0"
+Strom neu 0 1 "\u{1}"
+nichts 80030009 0
+Klasse der Datei [800401ea, 800401e6, 0] 1
+wechseln 0 0
+fertig 0 "nyu-verbund3.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10012 Sperren 0 Klasse 0 Bits 0 0
+0 "a" "b" "c"
+0 "a"
+leer öffnen 80030050
+anlegen 12: 80030050 0
+  ohne Namen Art 3 Größe 0 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 10012: 80030050 0
+  ohne Namen Art 3 Größe 0 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 1002: 800300ff 0
+  ohne Namen Art 3 Größe 0 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 20012: 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+  ohne Namen Art 3 Größe 1536 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 11002: 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0
+  ohne Namen Art 3 Größe 1536 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 11012: 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 10012 Sperren 0 Klasse 0 Bits 0 0
+  ohne Namen Art 3 Größe 1536 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+anlegen 1012: 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+  ohne Namen Art 3 Größe 1536 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10: 0
+öffnen 20: 0
+öffnen 12: 0
+öffnen 42: 800300ff
+öffnen 10042: 0
+öffnen 4000012: 80030001
+zweimal 0 0
+sperren 0 0 spülen 0
+nichts 80070057 80030009 80030009
+kaputt heil: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt nur Kennung: ist eine 0, öffnen 80030050 
+kaputt nur Kopf: ist eine 0, öffnen 80030109 
+kaputt halber Kopf: ist eine 0, öffnen 80030050 
+kaputt Fassung 9: ist eine 0, öffnen 80030105 
+kaputt Nebenfassung: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt Reihenfolge: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt Block 8: ist eine 0, öffnen 80030109 
+kaputt kleiner Block 7: ist eine 0, öffnen 80030109 
+kaputt Grenze: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt Klasse im Kopf: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt Verzeichnis weit weg: ist eine 0, öffnen 80030109 
+kaputt Tabelle weit weg: ist eine 0, öffnen 80030109 
+kaputt eine Tabelle zu viel: ist eine 0, öffnen 80030109 
+kaputt Liste weit weg: ist eine 0, öffnen 80030109 
+kaputt Strom beginnt weit weg: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 80030109 0 ""
+kaputt Strom zu groß: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 3d50ec6d
+kaputt kleiner Strom zu groß: ist eine 0, öffnen 0 "o" "gross" "klein" | 80030109 0 "" | 0 5000 Summe 3d50ec6d
+kaputt Strom im Kreis: ist eine 0, öffnen 0 "o" "gross" "klein" | 0 5 "wenig" | 0 5000 Summe 9d74f50d
+kaputt Art 7: ist eine 0, öffnen 0 "o" Ende 80030109 0 | 0 5 "wenig" | 80030002
+kaputt Wurzel fehlt: ist eine 0, öffnen 80030109 
+offen false 10: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, true, true, false] leer false
+offen false 20: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, true, true, false] leer false
+offen false 11: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 12: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 10010: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, true, true, false] leer false
+offen false 10020: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, true, true, false] leer false
+offen false 10030: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, true, true, false] leer false
+offen false 10040: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, true, true, false] leer false
+offen false 10011: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 10021: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 10031: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer false
+offen false 10041: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer false
+offen false 10012: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 10022: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen false 10032: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer false
+offen false 10042: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer false
+offen true 11: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 12: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 10011: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 10021: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 10031: ist eine 1, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer true
+offen true 10041: ist eine 1, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer true
+offen true 10012: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 10022: ist eine 0, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, false, false, true, false] leer false
+offen true 10032: ist eine 1, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer true
+offen true 10042: ist eine 1, lesen, schreiben, lesen ohne Schreiber, lesen mit Schreiber, löschen [true, true, false, true, false] leer true
+zweimal [10, 20, 11, 12, 10010, 10020, 10030, 10040, 10011, 10021, 10031, 10041, 10012, 10022, 10032, 10042]
+zweimal 10 0: [20, 21, 20, 20, 20, 21, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 20 0: [20, 0, 20, 20, 20, 0, 20, 0, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 11 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 12 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10010 0: [20, 21, 20, 20, 20, 21, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10020 0: [20, 0, 20, 20, 20, 0, 20, 0, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10030 0: [20, 21, 21, 21, 20, 21, 20, 21, 21, 0, 21, 0, 21, 21, 21, 21] neu 80030021
+zweimal 10040 0: [20, 0, 21, 21, 20, 0, 20, 0, 21, 0, 21, 0, 21, 0, 21, 0] neu 80030021
+zweimal 10011 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10021 0: [20, 20, 20, 20, 20, 20, 20, 0, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10031 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 0, 0, 20, 20, 21, 21] neu 80030020
+zweimal 10041 0: [20, 20, 20, 20, 20, 20, 20, 0, 20, 20, 0, 0, 20, 20, 0, 0] neu 80030020
+zweimal 10012 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10022 0: [20, 20, 20, 20, 20, 20, 20, 0, 20, 20, 20, 20, 20, 20, 20, 20] neu 80030020
+zweimal 10032 0: [20, 20, 20, 20, 20, 20, 20, 21, 20, 20, 21, 0, 20, 20, 21, 21] neu 80030020
+zweimal 10042 0: [20, 20, 20, 20, 20, 20, 20, 0, 20, 20, 21, 0, 20, 20, 21, 0] neu 80030020
+Zeiten im Speicher 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 0 ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+Ordner auf Ordner 80030050 
+doppelt 0 80030005 80030050
+Strom auf Strom 0 0 3 "neu", andere Art 80030002 80030002
+fremde Schrift 0 0 [1, 0, fe, ff, 3, a, 0, 0, ff, ff, ff, ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ff, ff, ff, ff, 1, 0, 0, 0, 0, 0, 0, 0, f4, 39, b2, 71, e, 0, 0, 0, 1f, 4, 40, 4, 38, 4, 32, 4, 35, 4, 42, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Buchstaben 513 Summe b5bafc83
