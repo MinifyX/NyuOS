@@ -104,6 +104,20 @@ pub mod kind {
     pub const THREAT_DELETED: u32 = 77;
     /// Programm und Datei: Es durfte in einem geschützten Ordner nichts ändern.
     pub const FOLDER_GUARDED: u32 = 78;
+    /// Der PC heißt anders: alter und neuer Name
+    pub const RENAMED: u32 = 80;
+    /// Anzeichen fürs Mithören. Zwei Router: Adresse, beide Karten
+    pub const TWO_ROUTERS: u32 = 81;
+    /// Adresse, alte und neue Karte
+    pub const OTHER_ROUTER: u32 = 82;
+    /// Zwei Server, die Adressen verteilen
+    pub const TWO_SERVERS: u32 = 83;
+    /// Neuer Nameserver, vorherige
+    pub const OTHER_NAMES: u32 = 84;
+    /// Vermittler für Webseiten, und wer ihn verlangt: `netz` oder `pc`
+    pub const PROXY: u32 = 85;
+    /// Name des Stammzertifikats
+    pub const NEW_ROOT: u32 = 86;
 }
 
 /// So viel Text und so viele Bytes nimmt ein Eintrag höchstens auf.

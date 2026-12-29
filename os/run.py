@@ -2,6 +2,7 @@
 """Baut das System und startet es in QEMU.
 
   python run.py          mit Fenster starten
+  python run.py --zweiter-bildschirm   mit zwei Bildschirmen, jeder in seinem Fenster
   python run.py --iso    build/nyuos.iso für echte PCs, zum Beispiel mit Ventoy
   python run.py --test   alle Tests ohne Fenster, Bilder landen in build/test
   python run.py --test programme smap   nur diese Tests
@@ -366,8 +367,21 @@ def roots(selftest, file="stammzertifikate.pem"):
     return b"".join(struct.pack("<I", len(one)) + one for one in all)
 
 
+def shipped_roots():
+    """Prüfsummen aller Stammzertifikate von NyuOS. Daran erkennt der Kernel, ob jemand eins dazugelegt hat."""
+    rest, sums = roots(False) + roots(False, "programmzertifikate.pem"), b""
+    while rest:
+        size = struct.unpack_from("<I", rest)[0]
+        sums += hashlib.sha256(rest[4:4 + size]).digest()
+        rest = rest[4 + size:]
+    file = ROOT / "daten" / "stammzertifikate.sum"
+    if not file.exists() or file.read_bytes() != sums:
+        file.write_bytes(sums)
+
+
 def build(selftest=False, measure=False):
     # Eigener Ordner, damit der normale Kernel nie Testcode enthält.
+    shipped_roots()
     out = ROOT / "target" / ("t" if selftest else "n")  # kurz wegen Windows-Pfadlänge
 
     def cargo(package, target, *extra, **env):
@@ -632,13 +646,13 @@ def command(boot, folder, *extra, memory="256M", cd=None):
             *(["-cdrom", cd] if cd else ["-drive", f"format=raw,file=fat:rw:{esp}"]), *extra]
 
 
-def display(folder, width, height, millimeters=0, card=False):
+def display(folder, width, height, millimeters=0, card=False, screens=2):
     """Ein Bildschirm mit dieser Auflösung. Die Firmware der VM verrät ihn nicht, deshalb liest es das Startprogramm selbst."""
     memory = 1
     while memory << 20 < width * height * 4:
         memory *= 2
     (folder / "bildschirm").write_bytes(b"".join(value.to_bytes(4, "big") for value in (width, height, millimeters)))
-    device = "virtio-vga,id=karte,max_outputs=2" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
+    device = f"virtio-vga,id=karte,max_outputs={screens}" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
     return ["-vga", "none", "-device", f"{device},edid=on,xres={width},yres={height}{'' if card else f',vgamem_mb={memory}'}",
             "-fw_cfg", f"name=opt/os/bildschirm,file={(folder / 'bildschirm').relative_to(ROOT).as_posix()}"]
 
@@ -735,11 +749,13 @@ def burst(port):
 
 
 # Knöpfe und Haken der Netzwerkfragen und Stellen in den Einstellungen bei 1280 x 800
-YES, NO = (821, 608), (703, 608)
-IN_DOMAIN, IN_PUBLIC = (420, 460), (420, 516)
-KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (420, 355), (420, 411), (826, 521)
+YES, NO = (755, 607), (524, 607)
+IN_DOMAIN, IN_PUBLIC = (640, 457), (640, 513)
+KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (640, 395), (640, 451), (755, 562)
 SETTINGS_NETWORK, SETTINGS_PROGRAM, SETTINGS_ALLOW = (281, 382), (700, 449), (875, 342)
 SETTINGS_LINE, SETTINGS_KIND = (1016, 151), (1016, 211)
+# So viele Stücke liegen zwischen dem Adapter und den Programmen „Unerkannt in fremden Netzen“ und „Hört jemand mit?“.
+SETTINGS_GUARD = 8
 # Die Seite „Tastatur“, ihre erste Zeile und „Hinzufügen“, auf „Layout“ Englisch und „Übernehmen“
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
@@ -756,7 +772,7 @@ ADMIN_DEVICES = (268, 248)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.
 DEVICE_MOUSE, DEVICE_MOUSE_OFF = (500, 422), (966, 365)
 DEVICE_CARD, DEVICE_OFF, DEVICE_ON = (500, 422), (966, 430), (966, 390)
-ADAPTER_TAKE_AUTO, CHANGE_YES = (1012, 504), (819, 516)
+ADAPTER_TAKE_AUTO, CHANGE_YES = (1012, 504), (755, 556)
 HISTORY_YEAR, HISTORY_VIEW, HISTORY_PROGRAM = (1024, 656), (700, 494), (700, 434)
 SETTINGS_CLOCK, SETTINGS_SEARCH, SETTINGS_ZONE = (281, 424), (300, 82), (994, 154)
 
@@ -888,7 +904,8 @@ def serve_network(port, net, wait, path):
     Mouse(port, False, (0, 0)).drag(SETTINGS_NETWORK)
     time.sleep(0.7)
     screenshot(port, f"{path}/listen.png")
-    Mouse(port, False, (0, 0)).wheel(700, 500)  # um eine Zeile
+    for _ in range(SETTINGS_GUARD + 1):
+        Mouse(port, False, (0, 0)).wheel(700, 500)
     time.sleep(0.5)
     # Eine andere Aufbewahrung speichert den Verlauf gleich, sonst käme er erst nach einer Viertelstunde auf den Datenträger.
     for step, place in zip(("jahr", "verlauf", "programm"), (HISTORY_YEAR, HISTORY_VIEW, HISTORY_PROGRAM)):
@@ -897,6 +914,24 @@ def serve_network(port, net, wait, path):
         screenshot(port, f"{path}/{step}.png")
     type_keys(port, "alt+f4")
     time.sleep(0.5)
+
+
+REAL = bytes.fromhex("525400123456")  # So gibt QEMU die Karte aus.
+
+
+def is_stranger(net, leases, when):
+    """Hat sich die VM nur mit zufälliger Adresse und ohne Namen gezeigt?"""
+    if not leases or any(mac[0] & 3 != 2 or mac == REAL or called is not None for mac, called in leases):
+        net.wrong.append(f"{when} nicht unerkannt: {[(mac.hex(), called) for mac, called in leases]}")
+
+
+def shows_itself(net, before, mac, called, when, seconds=5):
+    """Wartet, bis die VM nach einer neuen Adresse fragt, und prüft, wie sie sich dabei zeigt."""
+    limit = time.time() + seconds
+    while len(net.leases) < before + 2 and time.time() < limit:
+        time.sleep(0.05)
+    if len(net.leases) < before + 2 or any(lease != (mac, called) for lease in net.leases[before:]):
+        net.wrong.append(f"{when}: {[(mac.hex(), called) for mac, called in net.leases[before:]]} statt {mac.hex()}, {called}")
 
 
 def change_network(port, net, wait, path):
@@ -912,8 +947,14 @@ def change_network(port, net, wait, path):
     time.sleep(1.2)
     screenshot(port, f"{path}/art-neu.png")
     mouse.drag(KIND_PUBLIC)
+    before = len(net.leases)
     mouse.drag(KIND_NEXT)
     time.sleep(1.5)
+    # In einem öffentlichen Netz zeigt sich der PC sofort wieder als Fremder, und zwar bis Mitternacht als derselbe.
+    is_stranger(net, net.leases[before:], "Nach „Öffentlich“")
+    if len(net.leases) < before + 2 or net.leases[before][0] == net.leases[0][0]:
+        net.wrong.append("Die Uhr ist seit dem Start weit gesprungen, trotzdem ist es am neuen Tag dieselbe zufällige Adresse")
+    stranger = net.leases[-1][0]
     screenshot(port, f"{path}/oeffentlich.png")
     mouse.drag(SETTINGS_LINE)
     time.sleep(1.2)
@@ -922,12 +963,14 @@ def change_network(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41020, 0.5) is not None or net.seen:
         net.wrong.append(f"Getrennt, und trotzdem gesendet: {net.seen}")
     net.guest6 = None  # Beim Verbinden würfelt NyuOS eine neue Adresse, danach gilt nur noch die.
+    before = len(net.leases)
     mouse.drag(SETTINGS_LINE)
     limit = time.time() + 10
     while not net.seen and time.time() < limit:
         time.sleep(0.1)
     if not net.seen:
         net.wrong.append("Nach dem Verbinden kommt nichts")
+    shows_itself(net, before, stranger, None, "Neu verbunden")
     time.sleep(2)
     screenshot(port, f"{path}/verbunden.png")
     type_keys(port, "alt+f4")
@@ -957,6 +1000,11 @@ def switch_card(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41021, 0.5) is not None or net.seen:
         net.wrong.append(f"Ausgeschaltet, und trotzdem gesendet: {net.seen}")
     net.guest6 = None
+    # Bis hierher war alles in Ordnung, auch der eigene Nameserver. Ab jetzt drängt sich jemand dazwischen.
+    signs = lambda: re.findall("Anzeichen fürs Mithören: (.*)", (ROOT / path / "serial.log").read_text("utf-8", "replace"))
+    if signs():
+        net.wrong.append(f"Fehlalarm: {signs()}")
+    net.rival = True
     # Jetzt steht die Karte ganz oben und ist noch gewählt.
     mouse.drag((DEVICE_ON[0], DEVICE_ON[1] + lower))
     time.sleep(1.2)
@@ -971,6 +1019,16 @@ def switch_card(port, net, wait, path):
     time.sleep(1)
     screenshot(port, f"{path}/geraet-an.png")
     type_keys(port, "alt+f4")
+    for _ in range(4):
+        net.pretend()
+        time.sleep(0.7)
+    wanted = {f"83 {gegennetz.ROUTER} {gegennetz.EVIL}", f"81 {gegennetz.ROUTER} {gegennetz.MAC.hex('-')} {gegennetz.EVIL_MAC.hex('-')}"}
+    limit = time.time() + 5
+    while {*signs()} != wanted and time.time() < limit:
+        time.sleep(0.1)
+    if sorted(signs()) != sorted(wanted):
+        net.wrong.append(f"Anzeichen: {signs()} statt {wanted}")
+    screenshot(port, f"{path}/anzeichen.png")
 
 
 def open_devices(port, mouse, picture):
@@ -1028,8 +1086,12 @@ def use_network(port, net, wait, path):
         return
     time.sleep(1.2)  # Die Karte nimmt eine Antwort erst nach einer kurzen Zeit an.
     screenshot(port, f"{path}/art.png")
+    # Bis zur Antwort ist es ein fremdes Netz. Ist es privat, zeigt sich der PC mit echter Adresse und Namen.
+    is_stranger(net, net.leases, "Vor der Antwort")
+    before = len(net.leases)
     mouse.drag(KIND_PRIVATE)
     mouse.drag(KIND_NEXT)
+    shows_itself(net, before, REAL, "nyuos", "Nach „Privat“")
     time.sleep(0.5)
     type_keys(port, "p r u e f u n g spc n e t y slash n e i n ret")
     wait("Verbindet, ohne zu warten\\s+(?:Frage: .*\\s+)?Will ins Netzwerk")
@@ -1049,6 +1111,10 @@ def use_network(port, net, wait, path):
     time.sleep(1.5)
     mouse.drag(SETTINGS_NETWORK)
     time.sleep(0.7)
+    screenshot(port, f"{path}/netz.png")
+    for _ in range(SETTINGS_GUARD):
+        mouse.wheel(700, 500)
+    time.sleep(0.5)
     screenshot(port, f"{path}/regeln.png")
     mouse.drag(SETTINGS_PROGRAM)
     time.sleep(0.7)
@@ -1745,5 +1811,5 @@ if __name__ == "__main__":
         if not (BUILD / "d.img").exists():
             make_second_disk(BUILD / "d.img", (524_288,))
         more = second_disk("build/d.img", keep=True)
-    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True), *disk_options("build/c.img"), *more, "-serial", "stdio",
+    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True, screens=2 if "--zweiter-bildschirm" in sys.argv else 1), *disk_options("build/c.img"), *more, "-serial", "stdio",
                            "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *speakers(), memory="4G"), cwd=ROOT, check=True)

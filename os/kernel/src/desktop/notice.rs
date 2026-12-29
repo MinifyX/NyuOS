@@ -276,7 +276,19 @@ pub fn shorten(text: &str, most: i32, width: impl Fn(&str) -> i32) -> String {
     if width(text) <= most {
         return text.into();
     }
-    (0..all.len()).rev().map(cut).find(|text| width(text) <= most).unwrap_or_default()
+    // Mehr Zeichen sind nie schmaler, deshalb reicht es, die Mitte immer weiter einzugrenzen.
+    let (mut fits, mut over) = (None, all.len());
+    let mut low = 0;
+    while low < over {
+        let keep = (low + over) / 2;
+        let text = cut(keep);
+        if width(&text) <= most {
+            (fits, low) = (Some(text), keep + 1);
+        } else {
+            over = keep;
+        }
+    }
+    fits.unwrap_or_default()
 }
 /// Ist ein Programm mit diesem Ergebnis abgestürzt, statt sich selbst zu beenden?
 pub fn is_crash(status: Status) -> bool {

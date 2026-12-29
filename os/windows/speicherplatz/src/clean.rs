@@ -614,8 +614,7 @@ pub fn view(ui: &mut Ui) {
             ui.round(&area, CONTROL_RADIUS, accent, accent);
             ui.write(Font::Label, area, ON_ACCENT, CLEAN, CENTER);
         } else {
-            ui.round(&area, CONTROL_RADIUS, SURFACE, BORDER);
-            ui.write(Font::Normal, area, FAINT, CLEAN, CENTER);
+            ui.resting(&area, CLEAN);
         }
         right = area.left - 8;
     }

@@ -4,11 +4,11 @@
 //!
 //! Alles ist ein einziges Bild. `Page` zeichnet den Rand und merkt sich dabei, was wo anzuklicken ist, `Editor::show` das Abbild darüber.
 //! Bewegt sich nur etwas im Abbild, wird auch nur das neu gezeichnet.
-use crate::{lock::{self, Choice}, stage::{self, Back, People}, taskbar, thumbs::{self, Thumb}, tint, wallpaper};
-use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
+use crate::{lock::{self, Choice}, slider::{self, Moving}, stage::{self, Back, People}, taskbar, thumbs::{self, Thumb}, tint, wallpaper};
+use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
-use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, RINGS};
+use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
 use gui::*;
 use nt::{lock::*, option::BAR_CALM};
 
@@ -28,6 +28,8 @@ const SHOW_TAB: u64 = 0x4e79_4544;
 /// Zeitgeber für Effekte und für die Uhr
 const MOVE: u64 = 1;
 const CLOCK: u64 = 2;
+/// Und solange ein Regler sich bewegt
+const SLIDE: u64 = 3;
 /// Spalten links und rechts, Rand und Abstand zur Mitte
 const COLUMN: i32 = 216;
 const EDGE: i32 = 24;
@@ -180,6 +182,7 @@ struct Page<'a> {
     focus: Option<Act>,
     /// Nur was darin liegt, ist zu sehen und zu treffen.
     room: Rect,
+    moving: &'a Moving<Slide>,
 }
 fn own(color: Color) -> Color {
     grafik::washed(color, tint())
@@ -264,11 +267,7 @@ impl Page<'_> {
         self.text(&NORMAL, 13, &Rect { right: line.right - 14, ..line }, 2, word, MUTED);
         let area = Rect::new(row.left + 14, row.top + 38, row.right - 14, row.top + 58);
         self.hit(area, Act::Slide(slide));
-        let (middle, at) = ((area.top + area.bottom) / 2, area.left + 8 + (area.width() - 16) * value.min(100) as i32 / 100);
-        self.canvas.pill(&Rect::new(area.left, middle - 2, area.right, middle + 2), own(BORDER));
-        self.canvas.pill(&Rect::new(area.left, middle - 2, at, middle + 2), accent());
-        self.canvas.pill(&Rect::sized(at - 8, middle - 8, 16, 16), accent());
-        self.canvas.pill(&Rect::sized(at - 6, middle - 6, 12, 12), 0xffffff);
+        slider::draw(&mut self.canvas, &area, &self.moving.shown(slide, area.width(), (value.min(100) as i32, 100)), SURFACE);
     }
     fn head(&mut self, column: &Rect, top: i32, name: &str, about: &str) -> i32 {
         self.text(&BOLD, 15, &Rect { top, bottom: top + 22, ..*column }, 0, name, INK);
@@ -334,10 +333,13 @@ struct Editor {
     frame: Surface,
     /// Der Rand muss neu gezeichnet werden.
     stale: bool,
+    /// Beim nächsten WM_PAINT ist zu zeichnen, siehe `later`.
+    due: bool,
     hits: Vec<(Rect, Act)>,
     hot: Option<Act>,
     focus: Option<Act>,
-    ground: Option<(String, bool, Surface)>,
+    /// Dazu dasselbe weichgezeichnet. Das dauert, und beim Ziehen bleibt es gleich.
+    ground: Option<(String, bool, Rc<Soft>, Surface)>,
     /// Für welche Einstellung der Schleier gerechnet ist
     back: Option<(LockLook, Back)>,
     tiles: Vec<Tile>,
@@ -346,6 +348,7 @@ struct Editor {
     all: Option<i32>,
     slid: i32,
     hold: Hold,
+    moving: Moving<Slide>,
     /// So war es, bevor die Maus etwas angefasst hat.
     first_of_drag: Option<Draft>,
     mouse: (i32, i32),
@@ -409,7 +412,7 @@ impl Editor {
         let draft = Draft { lock: Choice::load(), desk: wallpaper::chosen() };
         let mut new = Editor { window, size: (0, 0), scale: Scale::ONE, small: Scale::ONE, place: Rect::default(), first: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), tab, side: 0,
             pick: Pick::Nothing, grid: 0, snap: true, brush: BRUSH_FOG, set: [34, 50, 60], with: true, people: People::read(), time: Default::default(), cache: TextCache::default(), page: Surface::new(1, 1, 0)?,
-            frame: Surface::new(1, 1, 0)?, stale: true, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, first_of_drag: None,
+            frame: Surface::new(1, 1, 0)?, stale: true, due: false, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
             mouse: (-1, -1), clock: 60_000, last: 0, period: 0 };
         new.measure()?;
         new.look_around();
@@ -780,7 +783,25 @@ impl Editor {
 
     /// Zeichnet, was sich geändert hat, und bringt es ins Fenster.
     fn redraw(&mut self) {
-        let ghost = matches!(self.hold, Hold::Card(_, _, true)) || self.is_out();
+        let whole = self.render();
+        self.invalidate(whole);
+    }
+    /// Zeichnet erst, wenn die Schlange leer ist. Die Maus meldet sich öfter, als ein Bild fertig wird, sonst hinkt es hinterher.
+    fn later(&mut self) {
+        self.due = true;
+        self.invalidate(self.stale || self.has_ghost());
+    }
+    fn invalidate(&self, whole: bool) {
+        let area = self.scale.around(&self.place);
+        unsafe { InvalidateRect(self.window, if whole { null() } else { &area }, 0) };
+    }
+    fn has_ghost(&self) -> bool {
+        matches!(self.hold, Hold::Card(_, _, true)) || self.is_out()
+    }
+    /// Zeichnet und sagt, ob sich mehr als das Abbild geändert hat.
+    fn render(&mut self) -> bool {
+        self.due = false;
+        let ghost = self.has_ghost();
         let whole = self.stale || ghost;
         if self.stale {
             self.draw_page();
@@ -804,9 +825,8 @@ impl Editor {
             // Beim nächsten Mal ist sie woanders.
             self.stale = true;
         }
-        let area = self.scale.around(&self.place);
-        unsafe { InvalidateRect(self.window, if whole { null() } else { &area }, 0) };
         self.pace();
+        whole
     }
     /// Zieht die Maus gerade etwas vom Bildschirm herunter?
     fn is_out(&self) -> bool {
@@ -828,19 +848,19 @@ impl Editor {
         if self.ground.as_ref().is_none_or(|ground| ground.0 != key || ground.1 != lock) {
             // Lässt es sich nicht lesen, sagt das „Fertig“. Bis dahin steht eine leere Fläche da.
             let image = stage::ground(&key, lock, size).or_else(|| Surface::new(size.0, size.1, own(BORDER)));
-            (self.ground, self.back) = (image.map(|image| (key.clone(), lock, image)), None);
+            (self.ground, self.back) = (image.and_then(|image| Some((key.clone(), lock, Soft::new(&image)?.into(), image))), None);
         }
         let look = self.draft.lock.look;
         let part = self.tab == ON_LOGIN;
         if lock && self.back.as_ref().is_none_or(|(of, back)| !(is_same_veil(of, &look) && back.is_for(&key, part, size))) {
-            self.back = self.ground.as_ref().and_then(|ground| self.scene(&look, |scene| Back::new(&key, &ground.2, scene))).map(|back| (look, back));
+            self.back = self.ground.as_ref().and_then(|ground| self.scene(&look, |scene| Back::new(&key, &ground.3, ground.2.clone(), scene))).map(|back| (look, back));
         }
         let Some(mut image) = Surface::new(size.0, size.1, 0) else { return };
         image.set_scale(self.small);
         let canvas = &mut Canvas::new(&mut image);
         match (&self.back, &self.ground) {
             (Some((_, back)), _) if lock => back.onto(canvas),
-            (_, Some((_, _, ground))) => canvas.real().rows(&ground.bounds(), |y, first, row| row.copy_from_slice(&ground.read(y)[first as usize..][..row.len()])),
+            (_, Some((.., ground))) => canvas.real().rows(&ground.bounds(), |y, first, row| row.copy_from_slice(&ground.read(y)[first as usize..][..row.len()])),
             _ => {}
         }
         if taskbar::look() & BAR_CALM == 0 {
@@ -879,7 +899,8 @@ impl Editor {
                 frame(canvas, &area.meet(&Rect::new(4, 4, self.size.0 - 4, self.size.1 - 4)), self.small);
             }
         }
-        let pixels: Vec<Color> = (0..size.1).flat_map(|y| image.read(y)).copied().collect();
+        let mut pixels = Vec::with_capacity((size.0 * size.1) as usize);
+        (0..size.1).for_each(|y| pixels.extend_from_slice(&image.read(y)[..size.0 as usize]));
         stage::stamp(&mut Canvas::new(&mut self.frame), &place, self.scale.size(WINDOW_RADIUS), &pixels, size);
     }
     /// Das Raster und die Mitte, wenn beim Ziehen etwas darauf steht
@@ -917,12 +938,15 @@ impl Editor {
     /// Wo gemalt ist, liegt ein Hauch der Farbe des Pinsels. Um die Maus herum steht ein Kreis in seiner Größe.
     fn draw_painted(&self, canvas: &mut Canvas) {
         let cells = &self.draft.lock.painted()[self.tab * CELLS..][..CELLS];
+        // Ein Hauch Farbe zeigt nur beim Malen, wo schon etwas liegt. Danach zeigt es der Effekt selbst, außer wenn sich nichts bewegen soll.
+        let calm = taskbar::look() & BAR_CALM != 0;
+        let is_seen = |brush: u8| calm || brush != BRUSH_GLITTER && matches!(self.hold, Hold::Paint(_));
         let strong = |x: i32, y: i32| {
             let cell = cells[y.clamp(0, CELL_ROWS as i32 - 1) as usize * CELL_COLUMNS + x.clamp(0, CELL_COLUMNS as i32 - 1) as usize];
-            if cell >> 5 == 0 { (0, 0) } else { (cell >> 5, u32::from(cell & 31)) }
+            if cell >> 5 == 0 || !is_seen(cell >> 5) { (0, 0) } else { (cell >> 5, u32::from(cell & 31)) }
         };
         let whole = Rect::sized(0, 0, self.place.width(), self.place.height());
-        if cells.iter().any(|&cell| cell >> 5 != 0) {
+        if cells.iter().any(|&cell| cell >> 5 != 0 && is_seen(cell >> 5)) {
             canvas.real().rows(&whole, |y, _, row| {
                 // In 1/16 Feldern, zwischen den vier nächsten Mitten gemittelt
                 let down = (2 * y + 1) * CELL_ROWS as i32 * 8 / whole.bottom - 8;
@@ -994,7 +1018,7 @@ impl Editor {
         let mut cache = mem::take(&mut self.cache);
         let (width, height) = self.size;
         let whole = Rect::new(0, 0, width, height);
-        let mut page = Page { canvas: Canvas::new(&mut surface), cache: &mut cache, hits: Vec::new(), hot: self.hot, focus: self.focus, room: whole };
+        let mut page = Page { canvas: Canvas::new(&mut surface), cache: &mut cache, hits: Vec::new(), hot: self.hot, focus: self.focus, room: whole, moving: &self.moving };
         page.canvas.fill(&whole, own(HAIRLINE));
         page.button(Rect::sized(EDGE, 18, 105, 36), Act::Cancel, "Abbrechen", false);
         page.icon(Rect::sized(EDGE + 113, 18, 36, 36), Act::Undo, UNDO, !self.undo.is_empty());
@@ -1016,7 +1040,7 @@ impl Editor {
             self.draw_below(&mut page, &screen);
             let right = Rect::new(width - EDGE - COLUMN, TOP, width - EDGE, height - 8);
             let bottom = {
-                let mut inner = Page { canvas: page.canvas.clipped(&right.grown(6)), cache: page.cache, hits: Vec::new(), hot: page.hot, focus: page.focus, room: right.grown(6) };
+                let mut inner = Page { canvas: page.canvas.clipped(&right.grown(6)), cache: page.cache, hits: Vec::new(), hot: page.hot, focus: page.focus, room: right.grown(6), moving: page.moving };
                 let bottom = self.draw_right(&mut inner, &right.moved(0, -self.slid));
                 page.hits.append(&mut inner.hits);
                 bottom + self.slid
@@ -1145,7 +1169,7 @@ impl Editor {
         page.text(&BOLD, 16, &Rect { left: back.left + 24, ..head }, 0, "Alle Bilder", INK);
         page.text(&NORMAL, 13, &Rect { left: back.left + 122, ..head }, 0, &format!("{}", self.tiles.len()), MUTED);
         let room = Rect { top: head.bottom + 6, ..*area };
-        let mut inner = Page { canvas: page.canvas.clipped(&room), cache: page.cache, hits: Vec::new(), hot: page.hot, focus: page.focus, room };
+        let mut inner = Page { canvas: page.canvas.clipped(&room), cache: page.cache, hits: Vec::new(), hot: page.hot, focus: page.focus, room, moving: page.moving };
         for (area, i) in self.grid_of(&room) {
             self.draw_tile(&mut inner, area, i, self.chosen() == Some(i));
             inner.text(&NORMAL, 13, &Rect::sized(area.left, area.bottom + 6, area.width(), 20), 0, &self.tiles[i].choice.name, INK);
@@ -1528,8 +1552,40 @@ impl Editor {
     }
     fn follow_slide(&mut self, slide: Slide, x: i32) {
         if let Some(area) = self.slide_area(slide) {
-            self.slide_to(slide, ((x - area.left - 8) * 100 / (area.width() - 16).max(1)).clamp(0, 100) as u32);
+            self.slide_to(slide, self.moving.value(x - area.left, area.width(), 100) as u32);
+            self.move_slide();
         }
+    }
+    /// Nächstes Bild des Reglers, der sich bewegt. Ist sonst alles gezeichnet, dann nur er.
+    fn move_slide(&mut self) {
+        let Some(slide) = self.moving.what() else {
+            unsafe { KillTimer(self.window, SLIDE) };
+            return;
+        };
+        let Some(area) = self.slide_area(slide) else {
+            // Er ist nicht mehr zu sehen.
+            self.moving = Moving::default();
+            return;
+        };
+        let value = (self.slide_value(slide).min(100) as i32, 100);
+        let changed = self.moving.advance(value, taskbar::look() & BAR_CALM != 0);
+        unsafe { SetTimer(self.window, SLIDE, 15, 0) };
+        // Halb hinausgescrollt oder mit einem Rahmen darum wird alles neu.
+        let whole = area.height() < 20 || self.focus == Some(Act::Slide(slide));
+        if !changed || self.stale || whole {
+            self.stale |= changed;
+            return;
+        }
+        let band = slider::band(&area);
+        let mut canvas = Canvas::new(&mut self.page);
+        canvas.fill(&band, own(SURFACE));
+        slider::draw(&mut canvas, &area, &self.moving.shown(slide, area.width(), value), SURFACE);
+        let real = self.scale.rect(&band);
+        for y in real.top..real.bottom {
+            let row = real.left as usize..real.right as usize;
+            self.frame.row(y)[row.clone()].copy_from_slice(&self.page.read(y)[row]);
+        }
+        unsafe { InvalidateRect(self.window, &band, 0) };
     }
     /// Die Taste geht hinunter. Was sich ziehen lässt, tut erst beim Loslassen etwas.
     fn press(&mut self, at: (i32, i32)) -> Option<Act> {
@@ -1555,6 +1611,10 @@ impl Editor {
         match act {
             Act::Slide(slide) => {
                 self.hold = Hold::Slide(slide);
+                if let Some(area) = self.slide_area(slide) {
+                    let value = (self.slide_value(slide).min(100) as i32, 100);
+                    self.moving.grab(slide, at.0 - area.left, area.width(), value);
+                }
                 self.follow_slide(slide, at.0);
                 None
             }
@@ -1606,6 +1666,10 @@ impl Editor {
                     self.draft = old.clone();
                 }
                 self.turn(part, false);
+            }
+            Hold::Slide(slide) => {
+                self.moving.let_go((self.slide_value(slide).min(100) as i32, 100));
+                self.move_slide();
             }
             Hold::Card(act, _, false) => click = Some(act),
             Hold::Card(act, _, true) if self.is_over(at) => match act {
@@ -1683,7 +1747,12 @@ unsafe fn key(window: u64, code: u32) {
         0x25..=0x28 => match editor.focus {
             Some(Act::Slide(slide)) => {
                 let value = editor.slide_value(slide) as i32 + 5 * (way.0 - way.1);
-                editor.change(|editor| editor.slide_to(slide, value.clamp(0, 100) as u32));
+                let (old, value) = (editor.slide_value(slide).min(100) as i32, value.clamp(0, 100));
+                editor.change(|editor| editor.slide_to(slide, value as u32));
+                if let Some(area) = editor.slide_area(slide) {
+                    editor.moving.step(slide, area.width(), old, (value, 100));
+                    editor.move_slide();
+                }
             }
             _ => editor.nudge(way),
         },
@@ -1712,13 +1781,19 @@ unsafe fn next_tile(window: u64) {
     }
 }
 unsafe fn paint(window: u64) {
+    if let Some(editor) = editor(window).filter(|editor| editor.due) {
+        if editor.render() {
+            editor.invalidate(true);
+        }
+    }
     let mut paint = Paint::default();
     let dc = BeginPaint(window, &mut paint);
     if let Some(editor) = editor(window) {
         let area = paint.area.meet(&Rect::new(0, 0, editor.size.0, editor.size.1));
         let real = editor.scale.rect(&area).meet(&editor.frame.bounds());
         if !real.is_empty() {
-            let pixels: Vec<u32> = (real.top..real.bottom).flat_map(|y| &editor.frame.read(y)[real.left as usize..real.right as usize]).map(|pixel| pixel | 0xff00_0000).collect();
+            let mut pixels = Vec::with_capacity((real.width() * real.height()) as usize);
+            (real.top..real.bottom).for_each(|y| pixels.extend(editor.frame.read(y)[real.left as usize..real.right as usize].iter().map(|pixel| pixel | 0xff00_0000)));
             NyuDrawPixels(dc, &area, pixels.as_ptr(), real.width(), real.height());
         }
     }
@@ -1730,6 +1805,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x2 => {
             KillTimer(window, MOVE);
             KillTimer(window, CLOCK);
+            KillTimer(window, SLIDE);
             let old = SetWindowLongPtrW(window, -21, 0) as *mut Editor;
             if !old.is_null() {
                 drop(Box::from_raw(old));
@@ -1795,6 +1871,13 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 }
                 return 0;
             }
+            if first == SLIDE {
+                editor.move_slide();
+                if editor.stale {
+                    editor.redraw();
+                }
+                return 0;
+            }
             let now = GetTickCount64();
             editor.clock += now.saturating_sub(editor.last).min(200);
             editor.last = now;
@@ -1819,7 +1902,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window, time: 0 });
             if editor.hold != Hold::Nothing {
                 editor.drag(at);
-                editor.redraw();
+                editor.later();
                 return 0;
             }
             let was = editor.is_over(editor.mouse);
@@ -1833,7 +1916,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             }
             // Im Abbild ändert die Maus nur beim Malen etwas.
             if editor.stale || editor.side == 2 && (over || was) {
-                editor.redraw();
+                editor.later();
             }
             SetCursor(LoadCursorW(0, if hand { 32649 } else { 32512 } as *const u16));
         }

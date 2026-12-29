@@ -1,0 +1,241 @@
+anlegen false 10: 800300ff 0  | 99 false 0
+anlegen false 11: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 12: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 2: 800300ff 0  | 99 false 0
+anlegen false 22: 800300ff 0  | 99 false 0
+anlegen false 32: 800300ff 0  | 99 false 0
+anlegen false 42: 800300ff 0  | 99 false 0
+anlegen false 1012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 1010: 800300ff 0  | 99 false 0
+anlegen false 1011: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 1022: 800300ff 0  | 99 false 0
+anlegen false 10012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10012 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 10002: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0 | 0 true 0
+anlegen false 10022: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10022 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 10042: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0 | 0 true 0
+anlegen false 11002: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0 | 0 true 0
+anlegen false 20012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 400012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen false 8000012: 800300ff 0  | 99 false 0
+anlegen false 21012: 800300ff 0  | 99 false 0
+anlegen false 4001012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 false 0
+anlegen false 13: 800300ff 0  | 99 false 0
+anlegen true 10: 800300ff 0  | 99 true 3
+anlegen true 11: 80030050 0  | 99 true 3
+anlegen true 12: 80030050 0  | 99 true 3
+anlegen true 2: 800300ff 0  | 99 true 3
+anlegen true 22: 800300ff 0  | 99 true 3
+anlegen true 32: 800300ff 0  | 99 true 3
+anlegen true 42: 800300ff 0  | 99 true 3
+anlegen true 1012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen true 1010: 800300ff 0  | 99 true 3
+anlegen true 1011: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0 | 0 true 1536
+anlegen true 1022: 800300ff 0  | 99 true 3
+anlegen true 10012: 80030050 0  | 99 true 3
+anlegen true 10002: 80030050 0  | 99 true 3
+anlegen true 10022: 80030050 0  | 99 true 3
+anlegen true 10042: 80030050 0  | 99 true 3
+anlegen true 11002: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0 | 0 true 0
+anlegen true 20012: 30200 0  | 0 true 2560
+anlegen true 400012: 80030050 0  | 99 true 3
+anlegen true 8000012: 800300ff 0  | 99 true 3
+anlegen true 21012: 800300ff 0  | 99 true 3
+anlegen true 4001012: 0 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 false 0
+anlegen true 13: 800300ff 0  | 99 true 3
+0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+Strom "klein": 0 0 10 "klein" Art 2 Größe 10 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "leer": 0 0 0 "leer" Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "genau": 0 0 4096 "genau" Art 2 Größe 4096 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "knapp": 0 0 4095 "knapp" Art 2 Größe 4095 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "gross": 0 0 70000 "gross" Art 2 Größe 70000 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "Klein2": 0 0 64 "Klein2" Art 2 Größe 64 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "\u{1}Ole": 0 0 20 "\u{1}Ole" Art 2 Größe 20 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom "Ünter": 0 0 600 "Ünter" Art 2 Größe 600 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0
+Strom 10: 0 0 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 10 Sperren 0 Klasse 0 Bits 0 0 80030005 0 0 00 0 "" Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 10 Sperren 0 Klasse 0 Bits 0 0 | 0 0
+Strom 11: 0 0 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0 0 2 0 080030005 0 "" Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0 | 0 0
+Strom 2: 800300ff 0 Ordner 800300ff 0 | 80030002 80030002
+Strom 22: 800300ff 0 Ordner 800300ff 0 | 80030002 80030002
+Strom 42: 800300ff 0 Ordner 800300ff 0 | 80030002 80030002
+Strom 10012: 80030001 0 Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 10012 Sperren 0 Klasse 0 Bits 0 0 | 80030002 0
+Strom 1012: 0 0 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 0 2 0 00 2 "ab" Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 0
+Strom 20012: 80030001 0 Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 80030002 0
+Strom 4000012: 80030001 0 Ordner 80030001 0 | 80030002 80030002
+Strom 12: 0 0 ohne Namen Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 0 2 0 00 2 "ab" Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 | 0 0
+Name "": 0, öffnen 0, weg 0
+Name "a/b": 800300fc, öffnen 800300fc, weg 800300fc
+Name "a\\b": 800300fc, öffnen 800300fc, weg 800300fc
+Name "a:b": 800300fc, öffnen 800300fc, weg 800300fc
+Name "a!b": 800300fc, öffnen 800300fc, weg 800300fc
+Name ".": 0, öffnen 0, weg 0
+Name "a.b": 0, öffnen 0, weg 0
+Name " ": 0, öffnen 0, weg 0
+Name "1234567890123456789012345678901": 0, öffnen 0, weg 0
+Name "12345678901234567890123456789012": 800300fc, öffnen 800300fc, weg 800300fc
+Name "a*b?": 0, öffnen 0, weg 0
+darin 0 5000
+Klasse 0 Bits 0 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 1 Bits 10f 0
+Klasse mit Hilfe 0 0 1
+Reihenfolge "\u{1}Ole" "leer" "genau" "gross" "klein" "knapp" "Ünter" "Klein2" "Ordner"
+  "\u{1}Ole" Art 2 Größe 20 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "leer" Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "genau" Art 2 Größe 4096 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "gross" Art 2 Größe 70000 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "klein" Art 2 Größe 10 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "knapp" Art 2 Größe 4095 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Ünter" Art 2 Größe 600 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Klein2" Art 2 Größe 64 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Ordner" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 0 Sperren 0 Klasse 1 Bits 0 0
+zweimal 0 80030005 0, löschen 0, umbenennen 80030002
+weg, aber offen: 80030102 0 "" 80030102 0 80030102
+klein: Strom 80030002 Ordner 80030002
+KLEIN: Strom 80030002 Ordner 80030002
+kleiner: Strom 80030002 Ordner 80030002
+Ordner: Strom 80030002 Ordner 0
+gross: Strom 0 Ordner 80030005
+fehlt: Strom 80030002 Ordner 80030002
+öffnen 10: 0 0 3 "\u{3}\n\u{11}" 80030005 0 80030005 Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 10 Sperren 0 Klasse 1 Bits 0 0 80030005
+öffnen 11: 0 80030005 0 "" 0 3 0 Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 11 Sperren 0 Klasse 1 Bits 0 0 800300ff
+öffnen 2: 800300ff  Ordner 800300ff 
+öffnen 22: 800300ff  Ordner 800300ff 
+öffnen 0: 800300ff  Ordner 800300ff 
+öffnen 20: 80030001  Ordner 80030001 
+öffnen 10012: 80030001  Ordner 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 10012 Sperren 0 Klasse 1 Bits 0 0 0
+öffnen 1012: 800300ff  Ordner 800300ff 
+öffnen 4000012: 80030001  Ordner 80030001 
+umbenennen 80030002 80030005 80030005 800300fc
+"\u{1}Ole" "leer" "genau" "gross" "knapp" "Ünter" "Klein2" "Ordner"
+0 100 0 ohne Namen Art 2 Größe 5000 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+0 0 0 4999 Summe 5d44a1bb 0 1 "\0"
+0 9000 0 4 0 9004
+0 4990 0 4014 Summe 775c0eb1
+0 0 9004 0 40 0 10 "\u{1d}$+29@GNU\\"
+springen -1 0: 80030001 0
+springen 5 2: 0 55
+springen 0 7: 80030001 0
+springen -200 1: 80030001 0
+springen 4294967296 0: 0 4294967296
+springen 0 0: 0 0
+Kopie 0 0 5 0 5 "Hallo" 0 5
+übertragen 0 [45, 45] "abgelegt" Art 2 Größe 45 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+fertig 0 zurück 0
+sperren 80030001
+IUnknown: Strom 0 oben 0 Ordner 0
+IStorage: Strom 80004002 oben 0 Ordner 0
+IStream: Strom 0 oben 80004002 Ordner 80004002
+IRootStorage: Strom 80004002 oben 0 Ordner 80004002
+ILockBytes: Strom 80004002 oben 80004002 Ordner 80004002
+Zeiten 0 80030002 80030002 0
+  "Ordner" Art 1 Größe 0 Zeiten [12884901888, 4294967296, 12884901888] Zugriff 0 Sperren 0 Klasse 1 Bits 0 0
+  ohne Namen Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+oben fertig 0 zurück 0, zweimal offen 80030020
+offen 80030005 80030005 80030005 80030005
+"\u{1}Ole" "leer" "genau" "gross" "knapp" "Ünter" "Klein2" "Ordner" "wandel" "abgelegt" | "tief" "darin"
+0 3 "\u{1}\u{8}\u{f}" "darin" Art 2 Größe 5000 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+Ordner zu 80030102 0 "" 80030102 0 0
+80030005 80030002 80030005
+0 2 "\u{1}Ole" "leer" | 0 0 1 "gross"
+Kopie 0 0 1 "knapp"
+0 4 "knapp" "Ünter" "Klein2" "Ordner" 1 3 "wandel" "abgelegt" "zzzzzzzz" 1 1 0 
+von vorn 0 0 1 "\u{1}Ole"
+1 1 0 
+loslassen 1 0
+Strom danach 80030102 0 "" 80030102 0 80030102 | 0
+ist eine 0 1 80030002
+öffnen 10: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10 Sperren 0 Klasse 0 Bits 0 0
+öffnen 20: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 20 Sperren 0 Klasse 0 Bits 0 0
+öffnen 0: 800300ff 0
+öffnen 40: 800300ff 0
+öffnen 11: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 11 Sperren 0 Klasse 0 Bits 0 0
+öffnen 12: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+öffnen 2: 800300ff 0
+öffnen 22: 800300ff 0
+öffnen 42: 800300ff 0
+öffnen 10000: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10040 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10020: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10020 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10040: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10040 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10002: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10022: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10022 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10042: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10042 Sperren 0 Klasse 0 Bits 0 0
+öffnen 10012: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 10012 Sperren 0 Klasse 0 Bits 0 0
+öffnen 1012: 800300ff 0
+öffnen 4000012: 80030001 0
+öffnen 40040: 0 "nyu-verbund.ole" Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 40040 Sperren 0 Klasse 0 Bits 0 0
+keine: 80030050 0 80030050 0
+keine: 80030050 0 80030050 0
+keine: 80030050 0 80030050 0
+fehlt: 80030002
+  "\u{1}Ole" Art 2 Größe 20 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "leer" Art 2 Größe 0 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "genau" Art 2 Größe 4096 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "gross" Art 2 Größe 70000 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "knapp" Art 2 Größe 4095 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Ünter" Art 2 Größe 600 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Klein2" Art 2 Größe 64 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "Ordner" Art 1 Größe 0 Zeiten [12884901888, 4294967296, 12884901888] Zugriff 0 Sperren 0 Klasse 1 Bits 0 0
+  "wandel" Art 2 Größe 50 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+  "abgelegt" Art 2 Größe 45 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+klein 80030002 bad 77 Summe af093b59 bad 77
+knapp 0 0 4095 Summe 8551019d 80030005 0
+gross 0 0 70000 Summe 1a5a8ee2 80030005 0
+wandel 0 0 50 Summe 959f3ad3 80030005 0
+GENAU 0 0 4096 Summe 24cf320f 80030005 0
+nur lesen: 80030005 80030005 80030005 80030005 80030005 80030005
+schreibbar 800300ff
+noch einer 0 80030020
+kopieren 0 "\u{1}Ole" "leer" "genau" "gross" "knapp" "Ünter" "Klein2" "Ordner" "wandel" "abgelegt"
+ohne Ströme 0 "Ordner" darin "tief"
+ohne Ordner 0 "\u{1}Ole" "leer" "genau" "gross" "knapp" "Ünter" "Klein2" "wandel" "abgelegt"
+in sich selbst 80030005, in das eigene Kind 80030005
+verschieben 80030002 0 80030002 0
+"\u{1}Ole" "leer" "genau" "gross" "knapp" "Ünter" "Klein2" "wandel" "abgelegt" | "tief" "darin" "kopie" "tiefer"
+Klassen ohne Namen Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+fertig 0
+0 3
+darin fertig 0 0
+nochmal "a" "b"
+zurück 0 "c"
+danach 80030102 0 "" 80030102 0 80030102
+0 0 4 "drin"
+oben zurück 0 "a" innen 80030102 0 80030102
+0 3 "\u{1}\u{8}\u{f}"
+ohne Fertig bleibt "a"
+fertig mit 0: 0
+fertig mit 1: 0
+fertig mit 2: 0
+fertig mit 4: 0
+fertig mit 8: 0
+fertig mit 16: 800300ff
+ohne Fertig "e"
+0  0
+zugleich 0 0
+0 Schreiber "a" "später" Leser "a"
+Leser neu 0 "a"
+neuer Leser "a" "später"
+ohne Vater 80030102 80030102 0 80030102
+Speicher 0 1
+0
+ohne Namen Art 1 Größe 0 Zeiten [0, 0, 0] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0
+0 0
+Ende 0
+0 "im Speicher"
+0 9000 Summe bf2f725
+Handle 0 true true
+lesen 0 8 [d0, cf, 11, e0, a1, b1, 1a, e1]
+schreiben 0 8
+ohne Namen Art 3 Größe 100008 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+kürzen 0 ohne Namen Art 3 Größe 10 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+hinter dem Ende 0 0
+Ende 0
+Ex 0 0: Fassung 3 Block 9 auf 80030057 0 
+Ex 0 512: Fassung 3 Block 9 auf 80030057 0 
+Ex 0 4096: 80030057 0
+Ex 5 512: Fassung 3 Block 9 auf 0 512 "s"
+Ex 5 4096: Fassung 4 Block 12 auf 0 4096 "s"
+Ex 5 1024: 80030057 0
+Ex 3 0: 80004002 0
+Ex 4 0: 80030057 0
+Ex ohne Art 80004002 0
+Klasse der Datei 0 1
+viele 100 "Nr1" Art 2 Größe 169 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0 … "Nr199" Art 2 Größe 1431 Zeiten [0, 0, 0] Zugriff 0 Sperren 0 Klasse 0 Bits 0 0
+ 0 169 Summe 95224dd2 0 6413 Summe fb96a6a8 0 1431 Summe 96a61c3
+ohne Namen 0 ohne Namen Art 1 Größe 0 Zeiten [1, 1, 1] Zugriff 12 Sperren 0 Klasse 0 Bits 0 0

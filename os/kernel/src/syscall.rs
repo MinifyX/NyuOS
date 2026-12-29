@@ -975,6 +975,12 @@ impl Call<'_> {
                     _ => {}
                 }
                 let path = String::from_utf16(place).map_err(|_| Status::OBJECT_NAME_INVALID)?;
+                if action as u32 == NETWORK_NAME {
+                    return crate::computer::rename(self.process(), &path).and(DONE);
+                }
+                if action as u32 == NETWORK_MAC {
+                    return crate::identity::change(self.process(), &path).and(DONE);
+                }
                 if action as u32 == NETWORK_ADDRESS {
                     return adapter::change(self.process(), &path).and(DONE);
                 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Abbild von Sperrbild und Anmelden, mit denselben Teilen gezeichnet wie das echte. Die Seite „Sperrbild“ und der Editor zeigen es.
 use crate::{accounts::{self, Accounts}, lock, taskbar, tint, wallpaper};
-use alloc::{string::String, vec::Vec};
+use alloc::{rc::Rc, string::String, vec::Vec};
 use grafik::{mix, png::Picture, scene::{way, way_width, Crew, Scene, FACE, FIELD, FIELD_DOWN, POWER, ROW, WAYS}, sign::{self, sign}, theme::*, Canvas, Color, Path, Pixels, Rect, Soft, Surface, TextCache, BOLD, NORMAL};
 use nt::account::FACE_SIDE;
 
@@ -95,18 +95,18 @@ pub struct Back {
     key: String,
     login: bool,
     pub image: Surface,
-    soft: Soft,
+    soft: Rc<Soft>,
     pub light: bool,
 }
 impl Back {
-    /// Legt den Schleier über den Hintergrund. `None`, wenn der Speicher nicht reicht.
-    pub fn new(key: &str, ground: &Surface, scene: &Scene) -> Option<Self> {
+    /// Legt den Schleier über den Hintergrund. `soft` ist derselbe Hintergrund, weichgezeichnet. `None`, wenn der Speicher nicht reicht.
+    pub fn new(key: &str, ground: &Surface, soft: Rc<Soft>, scene: &Scene) -> Option<Self> {
         let size = ground.bounds();
         let mut image = Surface::new(size.right, size.bottom, 0)?;
         (0..size.bottom).for_each(|y| image.row(y).copy_from_slice(ground.read(y)));
         let light = light(ground, scene);
         scene.veil(&mut Canvas::new(&mut image), light);
-        Some(Back { key: key.into(), login: scene.part.veil > 512, soft: Soft::new(ground)?, image, light })
+        Some(Back { key: key.into(), login: scene.part.veil > 512, soft, image, light })
     }
     pub fn is_for(&self, key: &str, login: bool, size: (i32, i32)) -> bool {
         self.key == key && self.login == login && (self.image.bounds().right, self.image.bounds().bottom) == size

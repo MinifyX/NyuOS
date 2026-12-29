@@ -275,7 +275,7 @@ pub unsafe fn icon(dc: u64, area: &Rect, strokes: &[Stroke], ink: Color, back: C
 pub unsafe fn logo(dc: u64, area: &Rect, ink: Color, back: Color) {
     drawing(dc, area, back, |canvas| grafik::logo(canvas, 0, 0, area.width(), grafik::washed(ink, crate::tint())));
 }
-unsafe fn drawing(dc: u64, area: &Rect, back: Color, draw: impl FnOnce(&mut Canvas)) {
+pub unsafe fn drawing(dc: u64, area: &Rect, back: Color, draw: impl FnOnce(&mut Canvas)) {
     let Some(mut image) = Surface::scaled(area.width(), area.height(), wallpaper::scale(), grafik::washed(back, crate::tint())) else { return };
     draw(&mut Canvas::new(&mut image));
     let side = image.bounds().right;

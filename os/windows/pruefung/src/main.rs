@@ -16,6 +16,7 @@ mod cabs;
 mod bin;
 mod drives;
 mod commands;
+mod compound;
 mod container;
 mod copying;
 mod setup;
@@ -102,6 +103,7 @@ mod automation;
 mod basis;
 mod gaps;
 mod setups;
+mod named;
 mod ground;
 mod cycles;
 mod images;
@@ -387,6 +389,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
+            same(&compound::run(), include_str!("compound.txt"));
+            same(&compound::more::run(), include_str!("compound/more.txt"));
             same(&guise::run(), include_str!("guise.txt"));
             same(&hints::run(), include_str!("hints.txt"));
             same(&detours::run(), include_str!("detours.txt"));
@@ -414,6 +418,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&gaps::run(), include_str!("gaps.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             setups::dropped();
+            same(&named::run(), include_str!("named.txt"));
             same(&calm::run(), include_str!("calm.txt"));
             same(&dead::run(), include_str!("dead.txt"));
             same(&hotkey::run(), include_str!("hotkey.txt"));
@@ -510,6 +515,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
                 ("Config2 6: Fehler 122 138", "Config2 6: Fehler 122 134"), ("Config2 8: Fehler 122 24", "Config2 8: Fehler 122 12")]));
             say!("Dienste fragen: OK");
         }
+        "name-fremd" => named::stranger(),
+        "name" => named::change(),
         "com-admin" => com::elevated(),
         "com" => {
             same(&com::run(), include_str!("com.txt"));

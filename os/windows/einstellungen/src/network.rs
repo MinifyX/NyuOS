@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Netzwerk“: Zustand des Netzes und die Programme, über die die Firewall etwas weiß. Entschieden wird im Kernel, hier stehen
 //! nur Wünsche. Mehr zu erlauben oder die Art des Netzes zu ändern, bestätigt der Benutzer auf einer Karte des Kernels.
-use crate::{disk, face, load, look::{way, ROW}, names::{cleaned, file_name, is_setup, pick}, taskbar::line, traffic, *};
+use crate::{disk, face, guard, load, look::{way, ROW}, names::{cleaned, file_name, is_setup, pick}, taskbar::line, traffic, *};
 use client::ntdll::*;
 use grafik::{sign, NORMAL};
 use nt::{net::*, Status};
@@ -62,13 +62,14 @@ pub struct State {
     /// Die Art des Netzes, 0 = noch nicht erkannt
     kind: u8,
     name: String,
+    guard: guard::State,
 }
 fn state() -> State {
     let mut info = NetworkInfo::default();
     unsafe { NyuQueryNetwork(&mut info) };
     let name = info.name.as_flattened();
     let name = String::from_utf8_lossy(&name[..name.iter().position(|&byte| byte == 0).unwrap_or(name.len())]).into_owned();
-    let known = State { line: Some(info.line != 0), kind: info.kind as u8, name, ..State::default() };
+    let known = State { line: Some(info.line != 0), kind: info.kind as u8, name, guard: guard::State::from(&info), ..State::default() };
     match info {
         NetworkInfo { card: 0, .. } => State { word: "Nicht verbunden", about: "Keine Netzwerkkarte gefunden".into(), ..State::default() },
         NetworkInfo { line: 0, .. } => State { about: "Getrennt, bis du ihn wieder verbindest oder neu startest".into(), ..known },
@@ -127,6 +128,8 @@ const FEW: usize = 3;
 pub const TILE: i32 = 34;
 /// Zeile ganz oben auf der Seite
 const STATE_ROW: i32 = 60;
+/// Hier steht das Ereignisprotokoll.
+const CENTER: &str = r"C:\Programme\Admin Center.exe";
 /// Tabelle mit den Netzen: Platz für ihre Überschrift, Kopfzeile, Zeile, Spalte und Kästchen
 const CAPTION: i32 = 44;
 const TABLE_HEAD: i32 = 40;
@@ -151,6 +154,11 @@ pub enum Do {
     Line,
     /// Die Art des Netzes ändern
     Kind,
+    /// Mit welcher Adresse sich der PC hier zeigt oder in allen anderen Netzen (`true`), eins von `MAC_AUTO` und so weiter
+    Mac(bool, u32),
+    /// Bei einem Anzeichen fürs Mithören: sofort trennen, oder im Ereignisprotokoll nachlesen
+    Leave,
+    Details,
     Forget,
 }
 /// Ein Programm mit seinen Regeln für beide Richtungen
@@ -372,7 +380,7 @@ impl Page {
         if page == NETWORK { self.programs.len().min(FEW) } else { self.programs.len() }
     }
     fn row(&self, page: usize, at: usize, client: &Rect, scroll: i32) -> Rect {
-        whole(client, HEAD - scroll + if page == NETWORK { self.lines(client, 0)[3].bottom - HEAD + 58 } else { 0 } + ROW * at as i32, ROW)
+        whole(client, HEAD - scroll + if page == NETWORK { self.state.guard.bottom(client, self.lines(client, 0)[3].bottom) - HEAD + 60 } else { 0 } + ROW * at as i32, ROW)
     }
     /// Oben auf der Seite „Netzwerk“: Verbindung, Art des Netzes, sobald sie feststeht, Firewall und Adapter
     fn lines(&self, client: &Rect, scroll: i32) -> [Rect; 4] {
@@ -425,6 +433,7 @@ impl Page {
                 items.extend(self.state.line.map(|_| (button(&line, 100), Action::Network(Do::Line))));
                 items.extend((self.state.kind != 0).then(|| (button(&kind, 100), Action::Network(Do::Kind))));
                 items.push((adapters, Action::Page(ADAPTERS)));
+                items.extend(self.state.guard.items(client, adapters.bottom, asking));
             }
             items.extend((0..self.shown(page)).map(|at| (self.row(page, at, client, scroll), Action::Network(Do::Open(at)))));
             if page == NETWORK && self.programs.len() > FEW {
@@ -492,6 +501,7 @@ impl Page {
         let first = self.row(app.page, 0, client, app.scroll);
         if app.page == NETWORK {
             self.paint_state(app, dc, client);
+            self.state.guard.paint(app, dc, client, self.lines(client, app.scroll)[3].bottom, section);
             write(dc, section, Rect { top: first.top - 38, bottom: first.top - 12, ..first }, INK, "Programme mit Netzwerkzugriff", LINE);
         }
         let end = self.list_bottom(app.page, client, app.scroll);
@@ -640,9 +650,23 @@ pub unsafe fn act(window: u64, what: Do) {
         }
         return;
     }
-    if matches!(what, Do::Line | Do::Kind) {
+    if what == Do::Details {
+        if !disk::open(CENTER, "/ereignisse") {
+            complain(window, Err("Das Admin Center ließ sich nicht öffnen."));
+        }
+        return;
+    }
+    if let Do::Mac(all, choice) = what {
+        if !app.asking {
+            app.asking = change(window, &guard::wish(all, choice), vec![NETWORK_MAC]);
+            repaint(window);
+        }
+        return;
+    }
+    if matches!(what, Do::Line | Do::Kind | Do::Leave) {
         let action = match (what, app.network.state.line) {
             (Do::Kind, _) => NETWORK_KIND,
+            (Do::Leave, _) => NETWORK_OFF,
             (_, Some(true)) => NETWORK_OFF,
             _ => NETWORK_ON,
         };

@@ -17,11 +17,11 @@ Instead of the password you can also use a PIN. You set it in the settings under
 - **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
 - **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
 - **Start menu:** At the top you search for programs, settings and files. Below are pinned, new and recently used programs. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
-- **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb) and "Weniger Bewegung" (Reduce motion).
+- **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb) and the accessibility options, with settings, lock and power off at the bottom. Right-clicking never switches anything, it takes you to the matching settings.
 - **Volume:** The slider is in the control center, and the keys on the keyboard work too. The arrow next to it opens the mixer: every program with sound has its own slider there, and clicking its icon mutes it. NyuOS remembers everything per user.
 - **Channels:** "Kanäle nutzen" (Use channels) in the mixer groups programs into game, chat, music and system, each channel with its own slider. NyuOS presorts known programs. You move a program to another channel by dragging it or with the Enter key on its icon.
 - **Sound:** With channels, NyuOS makes everyone in a conversation equally loud and softens sharp S sounds. In games it raises quiet sounds and catches loud bangs. You can turn each of these off in the settings under "Ton" (Sound). Music and system stay unchanged.
-- **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the control center, they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
+- **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the settings under "Mitteilungen" (Notifications), they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
 - **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.

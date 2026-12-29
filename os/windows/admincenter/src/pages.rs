@@ -5,6 +5,7 @@ use alloc::{format, string::{String, ToString}, vec::Vec};
 use crate::ui::LEFT;
 use ereignisse::{kind::*, SECURITY};
 use grafik::{theme::*, Rect};
+use gui::{Height, CARD_RADIUS};
 use nt::space::Room;
 
 /// Was sich für sich bewegt: Liste und Karte rechts, je Platz und Höhe des Inhalts
@@ -250,7 +251,7 @@ pub fn overview(ui: &mut Ui, app: &App) {
         let left = ui.left + i as i32 * (width + 12);
         let area = Rect::new(left, ui.y, if i == 2 { ui.right } else { left + width }, ui.y + 84);
         ui.item(area, action);
-        ui.round(&area, WINDOW_RADIUS, if ui.hot(action) { ELEVATED } else { SURFACE }, if ui.focused(action) { CONTROL } else { BORDER });
+        ui.raised(&area, CARD_RADIUS, action, Height::Card);
         let text = Rect { left: area.left + 14, right: area.right - 8, ..area };
         ui.write(Font::Number, Rect { top: area.top + 12, bottom: area.top + 44, ..text }, INK, &value, LEFT);
         // Im schmalen Fenster passt der Name in kleiner Schrift.

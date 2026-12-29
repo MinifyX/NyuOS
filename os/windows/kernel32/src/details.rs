@@ -3,7 +3,7 @@
 use crate::{system::processors, *};
 use alloc::{string::String, vec};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use nt::THREAD_BASIC_INFORMATION;
+use nt::{net::{NetworkInfo, NETWORK_NAME}, THREAD_BASIC_INFORMATION};
 
 /// SYSTEM_POWER_STATUS: Einen Akku lesen wir noch nicht aus, darum steht überall „unbekannt“.
 #[bridge::export]
@@ -214,21 +214,34 @@ pub unsafe extern "system" fn ReOpenFile(old: u64, access: u32, share: u32, flag
 }
 
 // ---- Name ----
+/// Den Namen führt der Kernel, zusammen mit dem Netz. Dort dürfen ihn auch eingesperrte Programme lesen.
+pub fn own_name() -> NetworkInfo {
+    let mut info = NetworkInfo::default();
+    unsafe { NyuQueryNetwork(&mut info) };
+    info
+}
 /// Nur 0 bis 7 gibt es. Einer Domäne gehört der Rechner nicht an, ihr Name ist leer.
-fn computer(kind: u32) -> Option<&'static str> {
+fn computer(own: &NetworkInfo, kind: u32) -> Option<&str> {
     match kind {
-        0 | 4 => Some("NYUOS"),
-        1 | 3 | 5 | 7 => Some("nyuos"),
+        0 | 4 => Some(own.short()),
+        1 | 3 | 5 | 7 => Some(own.computer()),
         2 | 6 => Some(""),
         _ => None,
     }
 }
 macro_rules! computer {
-    ($($name:ident $unit:ty: $convert:expr;)*) => { $(
+    ($($name:ident $unit:ty: $convert:expr, $spare:expr;)*) => { $(
         #[bridge::export]
         pub unsafe extern "system" fn $name(kind: u32, buffer: *mut $unit, size: *mut u32) -> i32 {
-            let Some(name) = computer(kind) else { return fail(ERROR_INVALID_PARAMETER) };
+            let own = own_name();
+            let Some(name) = computer(&own, kind) else { return fail(ERROR_INVALID_PARAMETER) };
             let name: Vec<$unit> = $convert(name).collect();
+            // Für den Punkt vor der Domäne, auch wenn es keine gibt. So hält es Windows, aber nur bei Unicode.
+            let whole = name.len() as u32 + 1 + if matches!(kind, 3 | 7) { $spare } else { 0 };
+            if size.read() < whole {
+                size.write(whole);
+                return fail(234);
+            }
             let used = give(&name, buffer, size.read());
             size.write(used);
             if used as usize == name.len() { 1 } else { fail(234) }
@@ -236,6 +249,66 @@ macro_rules! computer {
     )* };
 }
 computer! {
-    GetComputerNameExW u16: str::encode_utf16;
-    GetComputerNameExA u8: str::bytes;
+    GetComputerNameExW u16: str::encode_utf16, 1;
+    GetComputerNameExA u8: str::bytes, 0;
+}
+/// Was Windows bei dieser Art von Namen gleich ablehnt, noch bevor es nach den Rechten sieht. Unsere Regeln sind strenger, die prüft der Kernel.
+fn fits(kind: u32, name: &[u16]) -> bool {
+    let has = |all: &str| name.iter().any(|&unit| all.encode_utf16().any(|other| other == unit));
+    let edge = |unit: Option<&u16>| unit == Some(&0x20);
+    match kind {
+        4 => (1..=netz::computer::LONGEST_SHORT).contains(&name.len()) && !edge(name.first()) && !edge(name.last()) && !has("\"/\\[]:|<>+=;,?"),
+        5 => (1..=netz::computer::LONGEST).contains(&name.len()) && !has("{|}~[\\]^':;<=>?@!\"#$%`()+/,*. "),
+        6 => name.split(|&unit| unit == 0x2e).all(|part| part.len() <= netz::computer::LONGEST) && !has("{|}~[\\]^':;<=>?@!\"#$%`()+/,* "),
+        _ => false,
+    }
+}
+/// Einen anderen Namen bekommt der PC nur von einem Administrator, dann gilt er sofort. Den kurzen und den langen gibt es bei uns nur zusammen.
+unsafe fn rename(kind: u32, name: Option<&[u16]>) -> i32 {
+    let Some(name) = name.filter(|name| fits(kind, name)) else { return fail(ERROR_INVALID_PARAMETER) };
+    let change = |name: &[u16]| NyuChangeFirewall(name.as_ptr(), name.len() as u64, NETWORK_NAME);
+    if kind == 6 {
+        // Einer Domäne gehört der PC nicht an. Ob der Aufrufer das ändern dürfte, zeigt derselbe Name noch einmal.
+        let own: Vec<u16> = own_name().computer().encode_utf16().collect();
+        let status = change(&own);
+        return if status == Status::SUCCESS && !name.is_empty() { fail(ERROR_NOT_SUPPORTED) } else { done(status) };
+    }
+    match change(name) {
+        Status::OBJECT_NAME_INVALID | Status::NAME_TOO_LONG => fail(ERROR_INVALID_PARAMETER),
+        status => done(status),
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetComputerNameExW(kind: u32, name: *const u16) -> i32 {
+    rename(kind, (!name.is_null()).then(|| text::slice(name)))
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetComputerNameExA(kind: u32, name: *const u8) -> i32 {
+    let name = (!name.is_null()).then(|| wide(name));
+    rename(kind, name.as_deref())
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetComputerNameW(name: *const u16) -> i32 {
+    SetComputerNameExW(4, name)
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetComputerNameA(name: *const u8) -> i32 {
+    SetComputerNameExA(4, name)
+}
+/// Der kurze Name zu einem langen
+#[bridge::export]
+pub unsafe extern "system" fn DnsHostnameToComputerNameW(name: *const u16, buffer: *mut u16, size: *mut u32) -> i32 {
+    if name.is_null() || size.is_null() {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    // Hier prüft Windows nichts, es kürzt nur. Was hinter dem ersten Punkt steht, gehört zur Domäne.
+    let long = String::from_utf16_lossy(text::slice(name));
+    let short: Vec<u16> = long.split('.').next().unwrap_or("").to_uppercase().encode_utf16().take(netz::computer::LONGEST_SHORT).collect();
+    if short.is_empty() {
+        return fail(1210);
+    }
+    // Wie bei Windows steht hier auch bei zu wenig Platz die Länge ohne die 0.
+    let used = give(&short, buffer, size.read());
+    size.write(short.len() as u32);
+    if used as usize == short.len() { 1 } else { fail(234) }
 }

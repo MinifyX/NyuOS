@@ -298,7 +298,7 @@ impl Page {
         let scene = Scene { look: &self.choice.look, size: screen, scale: small, clock: &self.time[0], date: &self.time[1], arc: Arc::REST, part: stand, crew: self.people.crew() };
         let key = self.choice.key();
         if self.back.as_ref().is_none_or(|back| !back.is_for(&key, self.login, size)) {
-            self.back = base(&key, size.0, size.1).and_then(|ground| Back::new(&key, &ground, &scene));
+            self.back = base(&key, size.0, size.1).and_then(|ground| Back::new(&key, &ground, grafik::Soft::new(&ground)?.into(), &scene));
         }
         let Some(back) = &self.back else { return false };
         let Some(mut image) = Surface::scaled(screen.0, screen.1, small, 0) else { return false };

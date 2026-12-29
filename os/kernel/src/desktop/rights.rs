@@ -12,26 +12,13 @@ use alloc::{borrow::Cow, boxed::Box, format};
 use grafik::{mix, sign::{self, Stroke}, Canvas, Color, Font, BOLD, CONSOLE, NORMAL};
 use netz::firewall::{DOMAIN, PRIVATE, PUBLIC};
 
-const WIDTH: i32 = 500;
-/// Bei KI-Agenten ist mehr zu lesen: Breite der Karte und Abstand bis zum Text in der Tabelle
-const AGENT_WIDTH: i32 = 540;
-const AGENT_LABEL: i32 = 121;
-const BESIDE: i32 = 26;
-const RADIUS: i32 = 16;
-const BUTTON: i32 = 32;
-const FIELD: i32 = 38;
-/// Breite der linken Spalte in der Tabelle, und wie weit darin Text vom Rand weg ist
-const LABEL: i32 = 106;
-const INSET: i32 = 14;
-const LINE: i32 = 20;
-const SMALL: i32 = 13;
-/// Bild des Administrators neben seinem Namen
-const PORTRAIT: i32 = 24;
+mod draw;
+
 /// Wer gerade woandershin klicken oder tippen wollte, soll nicht aus Versehen etwas erlauben, das eben erst erschienen ist.
 /// Zu frühes Klicken und Tippen lässt die Zeit neu beginnen, außer bei `Card::wished`.
 const TOO_FAST: u64 = 800 * MILLISECOND;
 const VEIL: (Color, u32) = (0x14121a, 115);
-const WARN: Color = 0xa32626;
+const SMALL: i32 = 13;
 /// Diese Zeilen stehen in der Schrift der Konsole. Dort sieht man, wo ein Leerzeichen ist und ob l oder I.
 const EXACT: [&str; 3] = ["Datei", "Befehl", "Auftrag"];
 
@@ -68,10 +55,6 @@ pub struct Card {
     pub lists: bool,
 }
 impl Card {
-    /// Breite und Abstand bis zum Text in der Tabelle
-    fn measures(&self) -> (i32, i32) {
-        if self.lists || self.lasts.is_some() { (AGENT_WIDTH, AGENT_LABEL) } else { (WIDTH, LABEL) }
-    }
     pub fn of_network(rows: Vec<(&'static str, String)>, wished: bool, network: Choice) -> Self {
         Card { rows, wished, network: Some(network), ..Card::default() }
     }
@@ -93,13 +76,8 @@ impl Choice {
     fn is_place(&self) -> bool {
         self.number == 0
     }
-    /// Welches Netz, wie es heißt und was damit gemeint ist
-    fn lines(&self) -> &'static [(u8, &'static str, &'static str)] {
-        if self.is_place() {
-            &[(PRIVATE, "Privat", "Du kennst die anderen Geräte"), (PUBLIC, "Öffentlich", "Empfohlen, wenn du dir nicht sicher bist")]
-        } else {
-            &[(PRIVATE, "Privaten Netzwerken", "Zu Hause und bei Freunden"), (DOMAIN, "Domänen", "Das Netzwerk deiner Firma oder Schule"), (PUBLIC, "Öffentlichen Netzwerken", "Café, Hotel, Bahn")]
-        }
+    fn nets_shown(&self) -> &'static [u8] {
+        if self.is_place() { &[PRIVATE, PUBLIC] } else { &[PRIVATE, DOMAIN, PUBLIC] }
     }
     /// Erst Nein, dann Ja
     fn buttons(&self) -> [&'static str; 2] {
@@ -112,7 +90,6 @@ pub struct Lasting {
     pub number: u32,
     pub always: bool,
 }
-const LASTS: [(bool, &str, &str); 2] = [(false, "Bis er beendet wird", "Beim nächsten Start fragt er wieder"), (true, "Immer", "Kommt auf die Liste seiner Ziele")];
 pub struct Halted {
     pub title: String,
     pub text: String,
@@ -145,6 +122,8 @@ pub enum Part {
     Other,
     /// Sich anders ausweisen
     Switch,
+    /// Zeigt, wo das Programm liegt, das ins Netz will
+    File,
     /// Eins der Netze
     Net(u8),
     /// Wie lange das Ja gilt, `true` = immer
@@ -173,6 +152,8 @@ pub struct Ask {
     since: Option<u64>,
     problem: Option<&'static str>,
     waiting: bool,
+    /// Bei der Firewall: Zu sehen ist, wo das Programm liegt.
+    file_open: bool,
 }
 impl Ask {
     fn has_password(&self) -> bool {
@@ -187,11 +168,16 @@ impl Ask {
         self.people.get(self.chosen)?.ways().find(|&way| Some(way) != self.way)
     }
     fn buttons(&self) -> [&'static str; 2] {
-        self.card.buttons.unwrap_or(["Nicht erlauben", "Erlauben"])
+        match &self.card.network {
+            _ if self.card.halted.is_some() => ["Beenden", "Weiterlaufen lassen"],
+            Some(choice) => choice.buttons(),
+            None => self.card.buttons.unwrap_or(["Nicht erlauben", "Erlauben"]),
+        }
     }
     fn hint(&self) -> &'static str {
         match self.way {
             _ if self.problem.is_some() => self.problem.unwrap_or_default(),
+            _ if self.card.network.is_some() => self.card.network.as_ref().map_or("", |choice| choice.hint),
             _ if !self.card.hint.is_empty() => self.card.hint,
             Some(Way::Pin) if self.own => "Deine PIN. Das Programm bekommt sie nicht zu sehen.",
             Some(Way::Password) if self.own => "Dein Kennwort. Das Programm bekommt es nicht zu sehen.",
@@ -268,9 +254,14 @@ fn wrap_in<'a>(font: &Font, size: i32, text: &'a str, width: i32) -> Vec<&'a str
 /// Teilt eine Zeile ohne passende Lücke, etwa einen langen Pfad. Es darf nichts am Rand verschwinden.
 fn pieces<'a>(font: &Font, size: i32, mut line: &'a str, width: i32) -> Vec<&'a str> {
     let mut all = Vec::new();
-    while font.width(line, size) > width {
-        let fits = line.char_indices().skip(1).map(|(at, _)| at).take_while(|&at| font.width(&line[..at], size) <= width).last();
-        let Some(at) = fits else { break };
+    loop {
+        // Das erste Zeichen, das nicht mehr passt. Schon das erste überhaupt? Dann hilft Teilen nicht.
+        let mut wide = 0;
+        let over = line.char_indices().find(|&(_, c)| {
+            wide += font.width(c.encode_utf8(&mut [0; 4]), size);
+            wide > width
+        });
+        let Some((at, _)) = over.filter(|over| over.0 > 0) else { break };
         let (first, rest) = line.split_at(at);
         all.push(first);
         line = rest;
@@ -297,7 +288,8 @@ pub fn open(asker: Option<&Program>, card: Card, people: Vec<Person>, typing: bo
         desktop.leave_programs();
         let own = people.first().is_some_and(|person| person.id == user);
         let mut ask = Ask { typing: typing && card.warning.is_some(), card, people, chosen: 0, way: None, own, password: Typed::password(), word: Typed::new(), focus: Part::No, under: Part::Nothing,
-            since: None, problem: None, waiting: false };
+            since: None, problem: None, waiting: false, file_open: false };
+        ask.file_open = ask.card.is_unknown();
         ask.choose(0);
         ask.focus = ask.first();
         desktop.ask = Some(ask);
@@ -366,107 +358,7 @@ pub fn withdraw_target(number: u32) {
     });
 }
 
-/// Wo alles auf der Karte steht
-struct Places<'a> {
-    area: Rect,
-    /// Oberkante der Frage
-    question: i32,
-    title: Vec<&'a str>,
-    about: Vec<&'a str>,
-    /// Rahmen der Tabelle
-    frame: Option<Rect>,
-    /// Oberkante, Bezeichnung, Zeilen
-    rows: Vec<(i32, &'static str, Vec<&'a str>)>,
-    /// Oberkanten der Zeilen über den Feldern
-    person: Option<i32>,
-    word: Option<i32>,
-    /// Oberkante und Zeilen des kleinen Texts
-    hint: Option<(i32, Vec<&'a str>)>,
-    parts: Vec<(Part, Rect)>,
-}
 impl Desktop {
-    fn ask_places<'a>(&self, ask: &'a Ask) -> Places<'a> {
-        if let Some(halted) = &ask.card.halted {
-            return self.halted_places(&ask.card, halted);
-        }
-        if let Some(choice) = &ask.card.network {
-            return self.choice_places(&ask.card, choice);
-        }
-        let (width, label_width) = ask.card.measures();
-        let inner = width - 2 * BESIDE;
-        // Erst ab 0, dann an ihren Platz
-        let left = (self.bounds.right - width) / 2;
-        let mut y = 24 + 36 + 14;
-        let question = y;
-        let title = wrap_in(&BOLD, 20, &ask.card.question, inner);
-        y += 26 * title.len() as i32 + 4;
-        let about = if ask.card.about.is_empty() { Vec::new() } else { wrap(&ask.card.about, inner) };
-        y += LINE * about.len() as i32 + 12;
-        let table = y;
-        let warning = ask.card.warning.as_ref().map(|text| ("Warnung", text));
-        let rows: Vec<_> = ask.card.rows.iter().map(|(label, text)| (*label, text)).chain(warning).map(|(label, text)| {
-            let (font, size) = font_of(label, text);
-            let lines: Vec<_> = if ask.card.lists { text.split('\n').collect() } else if label == "Datei" { alloc::vec![&**text] } else { text.split('\n').flat_map(|text| wrap_in(font, size, text, inner - INSET - label_width)).collect() };
-            let top = y;
-            y += 22 + LINE * lines.len() as i32;
-            (top, label, lines)
-        }).collect();
-        let frame = (!rows.is_empty()).then(|| Rect::new(left + BESIDE, table, left + width - BESIDE, y));
-        y += if frame.is_some() { 16 } else { 4 };
-        let mut parts = Vec::new();
-        if ask.card.lasts.is_some() {
-            // Darüber steht „Erlauben“.
-            y += LINE + 8;
-            for (always, ..) in LASTS {
-                parts.push((Part::Lasts(always), Rect::sized(left + BESIDE, y, inner, NET_ROW)));
-                y += NET_ROW;
-            }
-            y += 16;
-        }
-        let mut field = |part: Part, y: &mut i32| {
-            parts.push((part, Rect::sized(left + BESIDE, *y, inner, FIELD)));
-            *y += FIELD;
-        };
-        let word = ask.typing.then(|| {
-            let top = y;
-            y = top + LINE + 8;
-            field(Part::Word, &mut y);
-            y += 16;
-            top
-        });
-        let person = (!ask.people.is_empty() && !ask.own).then(|| {
-            let top = y + 2;
-            y = top + LINE + 10;
-            top
-        });
-        if ask.has_password() {
-            field(Part::Password, &mut y);
-            y += 16;
-        }
-        let hint = Some(ask.hint()).filter(|hint| !hint.is_empty()).map(|hint| {
-            let (top, lines) = (y - 4, wrap_small(hint, inner - 4));
-            y = top + HINT_LINE * lines.len() as i32 + 14;
-            (top, lines)
-        });
-        if let Some(top) = person.filter(|_| ask.people.len() > 1) {
-            let other = NORMAL.width("Anderes Konto", TEXT_SIZE);
-            parts.push((Part::Other, Rect::sized(left + width - BESIDE - other - 8, top - 4, other + 16, LINE + 8)));
-        }
-        y += 4;
-        let mut right = left + width - BESIDE;
-        let [no, yes] = ask.buttons();
-        for (part, text) in [(Part::Yes, yes), (Part::No, no)].into_iter().chain(ask.other_way().map(|way| (Part::Switch, instead(way)))) {
-            let wide = NORMAL.width(text, TEXT_SIZE) + 30;
-            parts.push((part, Rect::sized(right - wide, y, wide, BUTTON)));
-            right -= wide + 10;
-        }
-        y += BUTTON + 24;
-        let top = ((self.bounds.bottom - y) / 2).max(0);
-        let rows = rows.into_iter().map(|row| (row.0 + top, row.1, row.2)).collect();
-        parts.iter_mut().for_each(|part| part.1 = part.1.moved(0, top));
-        Places { area: Rect::sized(left, top, width, y), question: question + top, title, about, frame: frame.map(|frame| frame.moved(0, top)), rows, person: person.map(|y| y + top),
-            word: word.map(|y| y + top), hint: hint.map(|(y, lines)| (y + top, lines)), parts }
-    }
     fn damage_ask(&mut self) {
         let Some(ask) = &self.ask else { return };
         let area = self.ask_places(ask).area;
@@ -544,7 +436,7 @@ impl Desktop {
             return self.press_choice(part);
         }
         match part {
-            Part::Nothing | Part::Net(_) => {}
+            Part::Nothing | Part::Net(_) | Part::File => {}
             Part::Password | Part::Word => ask.focus = part,
             Part::Other if ask.card.halted.is_some() => {
                 ask.card.halted.iter_mut().for_each(|halted| halted.open = !halted.open);
@@ -630,8 +522,9 @@ impl Desktop {
                 let mut order = Vec::new();
                 order.extend(ask.typing.then_some(Part::Word));
                 order.extend((ask.people.len() > 1 || ask.card.halted.as_ref().is_some_and(|halted| !halted.files.is_empty())).then_some(Part::Other));
-                order.extend(ask.card.network.iter().flat_map(|choice| choice.lines()).map(|line| Part::Net(line.0)));
-                order.extend(ask.card.lasts.iter().flat_map(|_| LASTS).map(|line| Part::Lasts(line.0)));
+                order.extend(ask.card.has_file().then_some(Part::File));
+                order.extend(ask.card.network.iter().flat_map(|choice| choice.nets_shown()).map(|&net| Part::Net(net)));
+                order.extend(ask.card.lasts.iter().flat_map(|_| [Part::Lasts(false), Part::Lasts(true)]));
                 order.extend(ask.has_password().then_some(Part::Password));
                 order.extend(ask.other_way().map(|_| Part::Switch));
                 order.push(Part::No);
@@ -673,308 +566,11 @@ impl Desktop {
         Some(time::now() + SECOND / 30)
     }
 
-    pub fn ask_into(&self, canvas: &mut Canvas, cache: &mut TextCache) {
-        let Some(ask) = &self.ask else { return };
-        canvas.rows(&self.all(), |_, _, row| row.iter_mut().for_each(|pixel| *pixel = mix(*pixel, VEIL.0, VEIL.1)));
-        let places = self.ask_places(ask);
-        let (area, accent) = (places.area, grafik::accent(self.tint));
-        if area.grown(SHADOW).meet(&canvas.visible()).is_empty() {
-            return;
-        }
-        let radius = if ask.card.halted.is_some() || ask.card.network.is_some() { WINDOW_RADIUS } else { RADIUS };
-        paint::shadow(canvas, area, radius, 72);
-        canvas.field(&area, radius, BORDER, SURFACE);
-        if let Some(halted) = &ask.card.halted {
-            return halted_into(canvas, cache, ask, halted, &places, accent);
-        }
-        if let Some(choice) = &ask.card.network {
-            return choice_into(canvas, cache, ask, choice, &places, accent);
-        }
-        let (width, label_width) = ask.card.measures();
-        let (left, inner) = (area.left + BESIDE, width - 2 * BESIDE);
-
-        let tile = Rect::sized(left, area.top + 24, 36, 36);
-        canvas.rounded(&tile, 10, ELEVATED);
-        sign::drawn(canvas, ask.card.sign, tile.left + 8, tile.top + 8, 20, INK, 16);
-        let room = inner - 48;
-        let name = notice::shorten(&notice::plain(&ask.card.name), room, |text| BOLD.width(text, TEXT_SIZE));
-        canvas.text(cache, &BOLD, TEXT_SIZE, tile.right + 12, tile.top - 1, &name, INK);
-        let kind = notice::shorten(&notice::plain(&ask.card.kind), room, |text| NORMAL.width(text, SMALL));
-        canvas.text(cache, &NORMAL, SMALL, tile.right + 12, tile.top + 19, &kind, MUTED);
-
-        for (i, line) in places.title.iter().enumerate() {
-            canvas.text(cache, &BOLD, 20, left, places.question + 26 * i as i32, line, INK);
-        }
-        for (i, line) in places.about.iter().enumerate() {
-            canvas.text(cache, &NORMAL, TEXT_SIZE, left, places.question + 26 * places.title.len() as i32 + 4 + LINE * i as i32, line, MUTED);
-        }
-        if let Some(frame) = &places.frame {
-            canvas.field(frame, 10, HAIRLINE, SURFACE);
-        }
-        for (at, (top, label, lines)) in places.rows.iter().enumerate() {
-            if at > 0 {
-                canvas.fill(&Rect::sized(left + INSET, *top, inner - 2 * INSET, 1), HAIRLINE);
-            }
-            let ink = if *label == "Warnung" { WARN } else { INK };
-            // Neben einer Aufzählung steht die Bezeichnung in der Mitte.
-            let beside = if ask.card.lists { LINE * (lines.len() as i32 - 1) / 2 } else { 0 };
-            canvas.text(cache, &NORMAL, TEXT_SIZE, left + INSET, top + 11 + beside, label, MUTED);
-            let (font, size) = if ask.card.lists { (&NORMAL, TEXT_SIZE) } else { font_of(label, &lines.concat()) };
-            for (i, line) in lines.iter().enumerate() {
-                // Name und Ort kommen vom Programm. Nichts davon darf anders aussehen, als es ist.
-                let line = notice::shorten(&notice::plain(line), inner - INSET - label_width, |text| font.width(text, size));
-                let y = top + 11 + LINE * i as i32 + (NORMAL.line(TEXT_SIZE) - font.line(size)) / 2;
-                canvas.text(cache, font, size, left + label_width, y, &line, ink);
-            }
-        }
-        if let (Some(top), Some(Person { id, name, .. })) = (places.person, ask.people.get(ask.chosen)) {
-            super::lock::face(canvas, cache, (left, top - 2), PORTRAIT, (*id, name), true, true);
-            let text = match ask.way {
-                Some(Way::Pin) => format!("PIN von {name} (Administrator)"),
-                Some(Way::Password) => format!("Kennwort von {name} (Administrator)"),
-                None => format!("Du bestätigst als {name} (Administrator)"),
-            };
-            canvas.text_within(cache, &NORMAL, TEXT_SIZE, left + PORTRAIT + 8, top, inner - PORTRAIT - 8 - if ask.people.len() > 1 { 120 } else { 0 }, &text, INK);
-        }
-        if let Some(top) = places.word {
-            let x = canvas.text(cache, &NORMAL, TEXT_SIZE, left, top, "Tippe ", INK);
-            let x = canvas.text(cache, &BOLD, TEXT_SIZE, x, top, "Ja", INK);
-            canvas.text(cache, &NORMAL, TEXT_SIZE, x, top, " ein, wenn du dem Programm vertraust", INK);
-        }
-        if let Some((top, lines)) = &places.hint {
-            for (i, line) in lines.iter().enumerate() {
-                canvas.text(cache, &NORMAL, SMALL, left + 2, top + HINT_LINE * i as i32, line, if ask.problem.is_some() { DANGER } else { MUTED });
-            }
-        }
-        if let Some(frame) = frame_of(&places.parts) {
-            canvas.text(cache, &BOLD, TEXT_SIZE, left + 2, frame.top - LINE - 8, "Erlauben", INK);
-            canvas.field(&frame, 10, BORDER, SURFACE);
-        }
-        if ask.waiting {
-            let button = places.parts.iter().find(|part| part.0 == Part::No).map_or(area.bottom, |part| part.1.top);
-            grafik::loading(canvas, left, button + 4, 24, INK, time::now() / MILLISECOND);
-        }
-        for (part, place) in &places.parts {
-            let (focus, under) = (ask.focus == *part && !ask.waiting, ask.under == *part && !ask.waiting);
-            match part {
-                Part::Password | Part::Word => {
-                    let color = if *part == Part::Password && (ask.problem.is_some() || ask.card.bad) { DANGER } else if focus { accent } else { CONTROL };
-                    let line = if focus || color == DANGER { 2 } else { 1 };
-                    canvas.rounded(place, CONTROL_RADIUS, color);
-                    canvas.rounded(&place.grown(-line), CONTROL_RADIUS - line, SURFACE);
-                    let typed = if *part == Part::Password { &ask.password } else { &ask.word };
-                    let caret = typed.draw(canvas, cache, &self::place(*part, place), focus, accent, INK);
-                    if focus {
-                        canvas.fill(&Rect::sized(caret + 1, place.top + 9, 1, FIELD - 18), INK);
-                    }
-                }
-                Part::Other => {
-                    if focus || under {
-                        canvas.rounded(place, 6, ELEVATED);
-                    }
-                    canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + 8, place.top + 4, "Anderes Konto", MUTED);
-                }
-                Part::Switch | Part::No | Part::Yes => {
-                    let [no, yes] = ask.buttons();
-                    let (text, main) = match part {
-                        Part::Yes => (yes, true),
-                        Part::No => (no, false),
-                        _ => (ask.other_way().map_or("", instead), false),
-                    };
-                    let ready = *part != Part::Yes || ask.is_ready();
-                    button_into(canvas, cache, place, text, (main, ready, focus, under), accent);
-                }
-                Part::Lasts(always) => {
-                    let on = ask.card.lasts.as_ref().is_some_and(|lasting| lasting.always == *always);
-                    let (_, name, about) = LASTS[usize::from(*always)];
-                    pick_into(canvas, cache, place, (name, about), (on, true, focus || under, !always), accent);
-                }
-                Part::Nothing | Part::Net(_) => {}
-            }
-        }
-    }
 }
 
-fn instead(way: Way) -> &'static str {
-    match way {
-        Way::Pin => "Stattdessen PIN",
-        Way::Password => "Stattdessen Kennwort",
-    }
-}
-/// Der Rahmen um alles, was sich auswählen lässt
-fn frame_of(parts: &[(Part, Rect)]) -> Option<Rect> {
-    parts.iter().filter(|part| matches!(part.0, Part::Net(_) | Part::Lasts(_))).map(|part| part.1).reduce(|all, one| all.join(&one))
-}
-/// Eine Zeile zum Auswählen mit Name und Erklärung: gewählt, rund (es gilt immer genau eine), hervorgehoben, die erste
-fn pick_into(canvas: &mut Canvas, cache: &mut TextCache, place: &Rect, (name, about): (&str, &str), (on, round, lit, first): (bool, bool, bool, bool), accent: Color) {
-    if lit {
-        canvas.rounded(&place.grown(-4), CONTROL_RADIUS, ELEVATED);
-    }
-    if !first {
-        canvas.fill(&Rect::new(place.left + 14, place.top, place.right - 14, place.top + 1), HAIRLINE);
-    }
-    let tick = Rect::sized(place.left + 14, place.top + (NET_ROW - TICK) / 2, TICK, TICK);
-    let radius = if round { TICK / 2 } else { 6 };
-    canvas.rounded(&tick, radius, if on { accent } else { CONTROL });
-    if round {
-        canvas.rounded(&tick.grown(if on { -6 } else { -2 }), radius - if on { 6 } else { 2 }, SURFACE);
-    } else if on {
-        sign::drawn(canvas, sign::CHECK, tick.left + 3, tick.top + 3, 14, ON_ACCENT, 20);
-    } else {
-        canvas.rounded(&tick.grown(-2), radius - 2, SURFACE);
-    }
-    let x = tick.right + 14;
-    canvas.text(cache, &NORMAL, TEXT_SIZE, x, place.top + 9, name, INK);
-    canvas.text(cache, &NORMAL, SMALL, x, place.top + 29, about, MUTED);
-}
-/// Hauptknopf, geht gerade, hat den Rahmen, unter der Maus
-fn button_into(canvas: &mut Canvas, cache: &mut TextCache, place: &Rect, text: &str, (main, ready, focus, under): (bool, bool, bool, bool), accent: Color) {
-    if focus {
-        canvas.rounded(&place.grown(4), CONTROL_RADIUS + 4, accent);
-        canvas.rounded(&place.grown(2), CONTROL_RADIUS + 2, SURFACE);
-    }
-    let ink = if main {
-        canvas.rounded(place, CONTROL_RADIUS, if !ready { ELEVATED } else if under { mix(accent, INK, 96) } else { accent });
-        if ready { ON_ACCENT } else { FAINT }
-    } else {
-        canvas.field(place, CONTROL_RADIUS, BORDER, if under { ELEVATED } else { SURFACE });
-        INK
-    };
-    let x = place.left + (place.width() - NORMAL.width(text, TEXT_SIZE)) / 2;
-    canvas.text(cache, &NORMAL, TEXT_SIZE, x, place.top + (BUTTON - NORMAL.line(TEXT_SIZE)) / 2, text, ink);
-}
-
-const HALTED: i32 = 480;
-/// Zeile der Liste, und so viele Dateien sind höchstens zu sehen
-const HALTED_ROW: i32 = 44;
-const MOST_FILES: usize = 6;
-const FILE_LINE: i32 = 19;
-impl Desktop {
-    /// `about` ist der Text neben dem Zeichen, `frame` der Rahmen der Liste, `rows` haben nur ihre Oberkante.
-    fn halted_places<'a>(&self, card: &'a Card, halted: &'a Halted) -> Places<'a> {
-        let left = (self.bounds.right - HALTED) / 2;
-        let about = wrap(&halted.text, HALTED - 48 - 50);
-        let list = 22 + 30 + LINE * about.len() as i32 + 14;
-        let rows: Vec<_> = card.rows.iter().enumerate().map(|(at, (label, text))| (list + HALTED_ROW * at as i32, *label, alloc::vec![&**text])).collect();
-        let mut y = list + HALTED_ROW * rows.len() as i32;
-        let mut parts = Vec::new();
-        if !halted.files.is_empty() {
-            parts.push((Part::Other, Rect::sized(left + 24, y, HALTED - 48, HALTED_ROW)));
-            y += HALTED_ROW;
-            if halted.open {
-                y += FILE_LINE * halted.files.len().min(MOST_FILES + 1) as i32 + 12;
-            }
-        }
-        let frame = Rect::new(left + 24, list, left + HALTED - 24, y);
-        y += 18;
-        let mut right = left + HALTED - 24;
-        for (part, text) in [(Part::No, "Beenden"), (Part::Yes, "Weiterlaufen lassen")] {
-            let width = NORMAL.width(text, TEXT_SIZE) + 30;
-            parts.push((part, Rect::sized(right - width, y, width, BUTTON)));
-            right -= width + 10;
-        }
-        y += BUTTON + 22;
-        let top = (self.bounds.bottom * 2 / 5 - y / 2).min(self.bounds.bottom - y - 8).max(0);
-        parts.iter_mut().for_each(|part| part.1 = part.1.moved(0, top));
-        Places { area: Rect::sized(left, top, HALTED, y), question: top + 22, about, title: Vec::new(), frame: Some(frame.moved(0, top)), rows: rows.into_iter().map(|row| (row.0 + top, row.1, row.2)).collect(),
-            person: None, word: None, hint: None, parts }
-    }
-}
-fn halted_into(canvas: &mut Canvas, cache: &mut TextCache, ask: &Ask, halted: &Halted, places: &Places, accent: Color) {
-    let (left, right) = (places.area.left + 24, places.area.right - 24);
-    let sign = Rect::sized(left, places.question, 36, 36);
-    canvas.rounded(&sign, 10, DANGER);
-    [14, 20].iter().for_each(|x| canvas.fill(&Rect::sized(sign.left + x, sign.top + 11, 2, 14), ON_ACCENT));
-    let text = sign.right + 14;
-    let title = notice::shorten(&notice::plain(&halted.title), right - text, |text| BOLD.width(text, 18));
-    canvas.text(cache, &BOLD, 18, text, places.question, &title, INK);
-    for (i, line) in places.about.iter().enumerate() {
-        canvas.text(cache, &NORMAL, TEXT_SIZE, text, places.question + 30 + LINE * i as i32, line, MUTED);
-    }
-    if let Some(frame) = &places.frame {
-        canvas.field(frame, 10, BORDER, SURFACE);
-    }
-    let row = |canvas: &mut Canvas, cache: &mut TextCache, top: i32, label: &str, value: &str, first: bool, room: i32| {
-        if !first {
-            canvas.fill(&Rect::new(left + 14, top, right - 14, top + 1), HAIRLINE);
-        }
-        let y = top + (HALTED_ROW - NORMAL.line(TEXT_SIZE)) / 2;
-        let end = canvas.text(cache, &NORMAL, TEXT_SIZE, left + 14, y, label, INK);
-        let value = notice::shorten(&notice::plain(value), right - 14 - room - end - 20, |text| NORMAL.width(text, TEXT_SIZE));
-        canvas.text(cache, &NORMAL, TEXT_SIZE, right - 14 - room - NORMAL.width(&value, TEXT_SIZE), y, &value, MUTED);
-    };
-    for (at, (top, label, lines)) in places.rows.iter().enumerate() {
-        row(canvas, cache, *top, label, lines.first().copied().unwrap_or(""), at == 0, 0);
-    }
-    for (part, place) in &places.parts {
-        let (focus, under) = (ask.focus == *part, ask.under == *part);
-        if *part == Part::Other {
-            if focus || under {
-                canvas.rounded(&place.grown(-4), CONTROL_RADIUS, ELEVATED);
-            }
-            row(canvas, cache, place.top, "Betroffene Dateien", &format!("{}", halted.files.len()), places.rows.is_empty() || focus || under, 22);
-            let (x, y) = (right - 14 - 6, place.top + HALTED_ROW / 2);
-            let sign = if halted.open { &DOWN } else { grafik::sign::FORWARD };
-            grafik::sign::drawn(canvas, sign, x - 8, y - 8, 16, MUTED, 18);
-            if halted.open {
-                for (i, path) in halted.files.iter().take(MOST_FILES + 1).enumerate() {
-                    let more = halted.files.len() - i;
-                    let text = if i == MOST_FILES && more > 1 { format!("und {more} weitere") } else { notice::plain(path) };
-                    let text = notice::shorten(&text, right - left - 28, |text| NORMAL.width(text, SMALL));
-                    canvas.text(cache, &NORMAL, SMALL, left + 14, place.bottom + FILE_LINE * i as i32, &text, MUTED);
-                }
-            }
-            continue;
-        }
-        let ends = *part == Part::No;
-        button_into(canvas, cache, place, if ends { "Beenden" } else { "Weiterlaufen lassen" }, (ends, true, focus, under), accent);
-    }
-}
-const DOWN: [Stroke; 1] = [Stroke::Line(&[(55, 80), (100, 125), (145, 80)])];
-
-const CHOICE: i32 = 500;
-/// Zeile mit Hersteller oder Datei, Zeile mit einem Netz
-const CHOICE_ROW: i32 = 46;
-const NET_ROW: i32 = 56;
-const TICK: i32 = 20;
-const HINT_LINE: i32 = 18;
 /// Fenster eines Programms
 pub const WINDOW: &[Stroke] = &[Stroke::Line(&[(26, 38), (174, 38), (174, 162), (26, 162), (26, 38)]), Stroke::Line(&[(26, 70), (174, 70)]), Stroke::Line(&[(84, 94), (122, 116), (84, 138), (84, 94)])];
-/// Funkwellen
-const WAVES: [Stroke; 4] = [Stroke::Dot((100, 150), 12), Stroke::Arc((100, 150), 40, 315, 90), Stroke::Arc((100, 150), 72, 315, 90), Stroke::Arc((100, 150), 104, 315, 90)];
 impl Desktop {
-    /// `about` ist der Text neben dem Zeichen, `frame` der Rahmen um `rows`. Die Netze stehen in `parts`.
-    fn choice_places<'a>(&self, card: &'a Card, choice: &'a Choice) -> Places<'a> {
-        let (left, inner) = ((self.bounds.right - CHOICE) / 2, CHOICE - 48);
-        let about = wrap(&choice.text, inner - 50);
-        let mut y = 22 + 30 + LINE * about.len() as i32 + 14;
-        let rows: Vec<_> = card.rows.iter().enumerate().map(|(at, (label, text))| (y + CHOICE_ROW * at as i32, *label, alloc::vec![&**text])).collect();
-        let frame = (!rows.is_empty()).then(|| Rect::sized(left + 24, y, inner, CHOICE_ROW * rows.len() as i32));
-        if let Some(frame) = &frame {
-            // Dazwischen steht „Erlauben in“.
-            y = frame.bottom + 16 + LINE + 8;
-        }
-        let mut parts = Vec::new();
-        for (net, ..) in choice.lines() {
-            parts.push((Part::Net(*net), Rect::sized(left + 24, y, inner, NET_ROW)));
-            y += NET_ROW;
-        }
-        y += 12;
-        let hint = (y, wrap_small(choice.hint, inner - 4));
-        y += HINT_LINE * hint.1.len() as i32 + 18;
-        let mut right = left + CHOICE - 24;
-        let [no, yes] = choice.buttons();
-        for (part, text) in [(Part::Yes, yes), (Part::No, no)] {
-            let width = NORMAL.width(text, TEXT_SIZE) + 30;
-            parts.push((part, Rect::sized(right - width, y, width, BUTTON)));
-            right -= width + 10;
-        }
-        y += BUTTON + 22;
-        let top = ((self.bounds.bottom - y) / 2).max(0);
-        parts.iter_mut().for_each(|part| part.1 = part.1.moved(0, top));
-        Places { area: Rect::sized(left, top, CHOICE, y), question: top + 22, about, title: Vec::new(), frame: frame.map(|frame| frame.moved(0, top)),
-            rows: rows.into_iter().map(|row| (row.0 + top, row.1, row.2)).collect(), person: None, word: None, hint: Some((hint.0 + top, hint.1)), parts }
-    }
     fn press_choice(&mut self, part: Part) {
         let Some(ask) = &mut self.ask else { return };
         // Auch ein Nein bleibt stehen, bis sich das Programm ändert. Deshalb zählt hier kein Klick zu früh.
@@ -982,6 +578,11 @@ impl Desktop {
             return;
         }
         let ready = ask.is_ready();
+        if part == Part::File {
+            (ask.file_open, ask.focus) = (!ask.file_open, part);
+            // Die Karte ist danach verschieden hoch.
+            return self.damage(self.bounds);
+        }
         let Some(choice) = &mut ask.card.network else { return };
         match part {
             Part::Net(net) => {
@@ -998,60 +599,6 @@ impl Desktop {
         self.damage_ask();
     }
 }
-fn choice_into(canvas: &mut Canvas, cache: &mut TextCache, ask: &Ask, choice: &Choice, places: &Places, accent: Color) {
-    let (left, right) = (places.area.left + 24, places.area.right - 24);
-    let tile = Rect::sized(left, places.question, 36, 36);
-    canvas.rounded(&tile, 10, ELEVATED);
-    let (strokes, ink): (&[Stroke], Color) = if choice.is_place() { (&WAVES, INK) } else { (WINDOW, MUTED) };
-    sign::drawn(canvas, strokes, tile.left + 7, tile.top + 7, 22, ink, 16);
-    let text = tile.right + 14;
-    // Der Name kommt vom Programm oder vom Router. Er darf die Frage nicht aus der Karte schieben und nicht anders aussehen, als er ist.
-    let (before, name, after) = &choice.title;
-    let width = |text: &str| BOLD.width(text, 18);
-    let title = format!("{before}{}{after}", notice::shorten(&notice::plain(name), right - text - width(before) - width(after), width));
-    canvas.text(cache, &BOLD, 18, text, places.question, &title, INK);
-    for (i, line) in places.about.iter().enumerate() {
-        canvas.text(cache, &NORMAL, TEXT_SIZE, text, places.question + 30 + LINE * i as i32, line, MUTED);
-    }
-    let middle = |top: i32, height: i32, font: &grafik::Font, size: i32| top + (height - font.line(size)) / 2;
-    if let Some(frame) = &places.frame {
-        canvas.field(frame, 10, BORDER, SURFACE);
-        canvas.text(cache, &BOLD, TEXT_SIZE, left + 2, frame.bottom + 16, "Erlauben in", INK);
-    }
-    for (at, (top, label, lines)) in places.rows.iter().enumerate() {
-        if at > 0 {
-            canvas.fill(&Rect::new(left + 14, *top, right - 14, top + 1), HAIRLINE);
-        }
-        let y = middle(*top, CHOICE_ROW, &NORMAL, TEXT_SIZE);
-        let end = canvas.text(cache, &NORMAL, TEXT_SIZE, left + 14, y, label, INK);
-        let value = notice::shorten(&notice::plain(lines.first().copied().unwrap_or("")), right - 14 - end - 20, |text| NORMAL.width(text, TEXT_SIZE));
-        canvas.text(cache, &NORMAL, TEXT_SIZE, right - 14 - NORMAL.width(&value, TEXT_SIZE), y, &value, MUTED);
-    }
-    if let Some(frame) = frame_of(&places.parts) {
-        canvas.field(&frame, 10, BORDER, SURFACE);
-    }
-    for (at, ((part, place), (net, name, about))) in places.parts.iter().zip(choice.lines()).enumerate() {
-        pick_into(canvas, cache, place, (name, about), (choice.nets & net != 0, choice.is_place(), ask.focus == *part || ask.under == *part, at == 0), accent);
-        if choice.here & net != 0 {
-            let text = "Gerade verbunden";
-            let width = NORMAL.width(text, 12) + 18;
-            let pill = Rect::sized(right - 14 - width, place.top + (NET_ROW - 20) / 2, width, 20);
-            canvas.rounded(&pill, 10, ELEVATED);
-            canvas.text(cache, &NORMAL, 12, pill.left + 9, middle(pill.top, 20, &NORMAL, 12), text, MUTED);
-        }
-    }
-    if let Some((top, lines)) = &places.hint {
-        for (i, line) in lines.iter().enumerate() {
-            canvas.text(cache, &NORMAL, SMALL, left + 2, top + HINT_LINE * i as i32, line, MUTED);
-        }
-    }
-    let [no, yes] = choice.buttons();
-    for (part, place) in places.parts.iter().filter(|part| matches!(part.0, Part::No | Part::Yes)) {
-        let main = *part == Part::Yes;
-        button_into(canvas, cache, place, if main { yes } else { no }, (main, !main || ask.is_ready(), ask.focus == *part, ask.under == *part), accent);
-    }
-}
-
 /// Schreibt eine Frage der Firewall ins Protokoll, sobald sie zu sehen ist. Vorher zählt keine Antwort, auch kein Klick von `run.py`.
 #[cfg(feature = "selftest")]
 pub fn tell_shown() {
@@ -1109,12 +656,12 @@ pub fn test() {
         open(None, card(warning), admins(count), true).unwrap();
     };
     let click = |d: &mut Desktop, part: Part, late: bool| {
-        // Beides ausdrücklich: Das Zeichnen davor kann länger dauern als diese Zeit.
+        let area = d.ask_places(d.ask.as_ref().unwrap()).parts.into_iter().find(|found| found.0 == part).unwrap().1;
+        d.mouse(mouse::Event { motion: Motion::By((area.left + area.right) / 2 - d.pointer.0, (area.top + area.bottom) / 2 - d.pointer.1), buttons: 0, wheel: 0 });
+        // Beides ausdrücklich: Zeichnen und Hinzeigen davor können länger dauern als diese Zeit.
         if let Some(ask) = &mut d.ask {
             ask.since = Some(if late { time::now().saturating_sub(TOO_FAST) } else { time::now() });
         }
-        let area = d.ask_places(d.ask.as_ref().unwrap()).parts.into_iter().find(|found| found.0 == part).unwrap().1;
-        d.mouse(mouse::Event { motion: Motion::By((area.left + area.right) / 2 - d.pointer.0, (area.top + area.bottom) / 2 - d.pointer.1), buttons: 0, wheel: 0 });
         for buttons in [1, 0] {
             d.mouse(mouse::Event { motion: Motion::By(0, 0), buttons, wheel: 0 });
         }
@@ -1326,7 +873,7 @@ pub fn test() {
     }).unwrap();
     // Mit der Tastatur: Umschalten mit der Leertaste, Nein mit Enter, Esc heißt nur diesmal nicht.
     for (keys, expected) in [(&[(0x0d, None)][..], Some(Answer::No)), (&[(0x1b, None)], Some(Answer::Skip)), (&[(0x27, None), (0x0d, None)], Some(Answer::Nets(PRIVATE))),
-        (&[(9, None), (9, None), (0x20, Some(' ')), (9, None), (9, None), (9, None), (9, None), (0x0d, None)], None)] {
+        (&[(9, None), (9, None), (9, None), (0x20, Some(' ')), (9, None), (9, None), (9, None), (9, None), (9, None), (0x0d, None)], None)] {
         ask_about(7, PRIVATE);
         with(|d| {
             late(d);
@@ -1455,10 +1002,15 @@ pub fn test_mixed() {
         let place = |d: &Desktop, part| d.ask_places(d.ask.as_ref().unwrap()).parts.into_iter().find(|found| found.0 == part).unwrap().1;
         let area = place(d, Part::Switch);
         let middle = (area.top + area.bottom) / 2;
+        let look = |d: &mut Desktop| {
+            d.paint();
+            [-3, 3].map(|x| d.seen((area.left + x, middle)))
+        };
+        let before = look(d);
         d.to(area.right - 3, middle);
-        d.paint();
-        // Unter der Maus ist genau der Knopf grau, daneben die Karte weiß.
-        assert!([-3, 3].map(|x| d.seen((area.left + x, middle))) == [SURFACE, ELEVATED], "Knopf der Karte bei {:?}", d.scale);
+        let after = look(d);
+        // Unter der Maus ist genau der Knopf anders, daneben bleibt die Karte, wie sie war.
+        assert!(before[0] == after[0] && before[1] != after[1], "Knopf der Karte bei {:?}: {before:x?} {after:x?}", d.scale);
         assert_eq!(d.stale(&d.all()), None, "Karte");
         d.click(area.left + 3, middle);
         assert!(d.ask.as_ref().unwrap().way == Some(Way::Password), "Stattdessen Kennwort");

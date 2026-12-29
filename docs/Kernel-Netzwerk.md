@@ -22,6 +22,8 @@ virtio/net oder intel      Netzwerkkarte
 | `dhcp` | Holt eine IPv4-Adresse vom Router |
 | `manual` | Liest und schreibt selbst eingetragene Adressen |
 | `ndp` | Findet Nachbarn und Adressen bei IPv6 |
+| `identity` | Wählt je Netz die MAC-Adresse |
+| `watch` | Sucht Anzeichen fürs Mithören |
 | `dns` | Fragt zu einem Namen die Adresse ab |
 | `sha256` | Rechnet den Fingerabdruck von Programmen aus |
 | `ntp` | Fragt die Uhrzeit ab |
@@ -47,6 +49,42 @@ Jeder Socket gehört dem Prozess, der ihn geöffnet hat. Endet der Prozess, schl
 Normalerweise vergibt der Router die Adresse. In den Einstellungen unter „Netzwerk“, „Adapter“ kannst du sie auch selbst eintragen, für dieses Netzwerk oder für alle.
 
 `os/kernel/src/adapter.rs` fragt vorher auf der Karte nach und probiert die Werte aus. Antwortet das Gateway nicht in 15 Sekunden, gelten wieder die alten. Erst danach merkt sich der Kernel die Adresse in `C:\Windows\Adressen.txt`. Ein Netzwerk erkennt er an seinem Router.
+
+## Name des PCs
+
+Der Name gehört dem Kernel. `os/kernel/src/computer.rs` liest ihn beim Start aus der Registry, unter `Tcpip\Parameters`, und hält dort alle Stellen gleich. Alles andere fragt beim Kernel nach: `hostname`, `GetComputerName` und die Anmeldung am Router. Ändern dürfen ihn nur Administratoren, und er gilt sofort.
+
+Erlaubt sind Buchstaben ohne Umlaute, Ziffern und Bindestriche. Der kurze Name für alte Programme entsteht daraus: große Buchstaben und höchstens 15 Zeichen.
+
+## Unerkannt in fremden Netzen
+
+Jede Netzwerkkarte hat eine feste Adresse, die MAC-Adresse. Daran lässt sich ein PC überall wiedererkennen. In öffentlichen und unbekannten Netzen nimmt NyuOS deshalb eine zufällige und nennt seinen Namen nicht.
+
+- Eine zufällige Adresse gilt je Netz und Tag. Mitten in einer Verbindung wechselt sie nie.
+- In privaten Netzen und Domänen zeigt sich der PC mit echter Adresse und Namen.
+- Steckst du ein Kabel ein, ist das Netz noch unbekannt. NyuOS fängt zufällig an und wechselt, sobald du „Privat“ wählst. Beim nächsten Mal kennt es das Netz.
+- Je Netz gibt es Automatisch, Immer echt und Immer zufällig.
+
+Die Regeln stehen in `os/netz/src/identity.rs`, der Kernelteil in `os/kernel/src/identity.rs`. Gemerkt wird alles in `C:\Windows\Netzadressen.txt`.
+
+Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und lässt solange alles durch. Verteilt ein Netz nur an bekannte Geräte Adressen, brauchst du dort „Immer echt“. Täuscht jemand deinen bekannten Router samt seiner MAC-Adresse vor, bekommt er die echte Adresse zu sehen.
+
+## Hört jemand mit?
+
+`os/netz/src/watch.rs` und `os/kernel/src/watch.rs` suchen nach Spuren von jemandem, der sich dazwischendrängt:
+
+| Anzeichen | Wann es zählt |
+|---|---|
+| Zwei Geräte antworten für den Router | Immer |
+| Ein bekannter Router hat eine andere MAC-Adresse | In privaten Netzen nur im Ereignisprotokoll, dort ist es meist ein neuer Router |
+| Ein zweiter Server verteilt Adressen | Wenn er andere Router oder Nameserver nennt |
+| Andere Nameserver als sonst | Nicht bei einem eigenen Server im privaten Netz |
+| Neuer Proxy | Aus einem öffentlichen Netz oder neu in der Registry |
+| Neues Stammzertifikat | Wenn es nicht von NyuOS kommt |
+
+Ein eigener Nameserver im privaten Netz, zum Beispiel mit einer Sperrliste, ist nie ein Anzeichen. Lieber fehlt eine Meldung, als dass viele falsche kommen.
+
+Wer nur still mitliest, hinterlässt keine Spuren. Darum heißt es höchstens „Keine Anzeichen gefunden“ und nie „Niemand hört mit“. Nameserver über IPv6 prüft NyuOS noch nicht.
 
 ## AFD: Warten auf viele Verbindungen
 

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Bedienungshilfen“. Einen Schalter hat nur, was NyuOS schon kann. Beim Rest steht, dass es das noch nicht gibt.
-pub use grafik::badge::HUMAN;
 use crate::{look::{ROW, TITLE}, taskbar::{self, knob, line, Do}, *};
 use nt::option::BAR_CALM;
 
