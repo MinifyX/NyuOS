@@ -1395,6 +1395,7 @@ def run_test(boot, name, broken_sector):
                 *(["-vga", "none", "-device", "virtio-gpu-pci"] if name == "karte-allein" else []),
                 *(["-device", "qemu-xhci"] if name == "erkennen" else []),
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
+                *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
                 memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
     started, text, wrong = time.time(), "", ""

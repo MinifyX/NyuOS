@@ -18,7 +18,7 @@ Nein, und das wird auch nie so sein. Viele kleinere Programme laufen schon, gro√
 
 ## Laufen Spiele?
 
-Noch nicht. Ton und 3D fehlen. Spiele, die ein Anti-Cheat im Kernel verlangen, werden wohl nie laufen. NyuOS umgeht so etwas nicht.
+Noch nicht. Es fehlt vor allem 3D-Grafik. Spiele, die ein Anti-Cheat im Kernel verlangen, werden wohl nie laufen. NyuOS umgeht so etwas nicht.
 
 ## Ist das ein Linux?
 

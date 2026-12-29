@@ -12,6 +12,8 @@ use hda::{Card, FRAMES, PIECES};
 
 /// So viele Stücke sind fertig, bevor sie drankommen. Weniger, und eine kurze Verzögerung wäre zu hören.
 const AHEAD: usize = 3;
+/// So viele Ströme gibt es höchstens zugleich. Der Mischer hat Vorrang vor allen Programmen und darf sie nicht aufhalten.
+const MOST_TOGETHER: usize = 256;
 /// So lange läuft die Karte ohne Ton weiter. Jedes Einschalten kann knacken.
 const PATIENCE: u32 = 100;
 /// So oft wird nachgesehen, falls die Karte sich nicht selbst meldet.
@@ -31,6 +33,8 @@ struct Inner {
     /// So viel hat er schon als gehört gemeldet, zurück geht es nie.
     heard: u64,
     peak: [u32; 2],
+    /// Das letzte Stück war voll. Auf wen schon einmal vergeblich gewartet wurde, der hält die anderen nicht weiter auf.
+    steady: bool,
     event: Option<Arc<Event>>,
 }
 /// Ein Strom eines Programms. Mit dem letzten Handle ist er weg.
@@ -101,7 +105,11 @@ impl Mixer {
             (self.next, ahead) = ((playing + 1) % PIECES, 1);
         }
         let loud = if self.mute { 0 } else { self.loud };
-        for _ in ahead..=AHEAD {
+        for ahead in ahead..=AHEAD {
+            // Das letzte Stück eilt noch nicht. Ist ein Programm nur gerade etwas spät dran, gibt es so keine Lücke.
+            if ahead == AHEAD && all.iter().any(|stream| stream.is_late()) {
+                break;
+            }
             let mut sum = [[0i32; 2]; FRAMES];
             self.mixed += FRAMES as u64;
             all.iter().for_each(|stream| stream.mix(&mut sum, self.mixed));
@@ -136,6 +144,11 @@ fn quieter(value: i32, loud: u32) -> i32 {
 }
 
 impl Stream {
+    /// Bisher kam alles rechtzeitig, nur das nächste Stück ist noch nicht ganz da.
+    fn is_late(&self) -> bool {
+        let inner = self.inner.lock();
+        inner.steady && inner.data.len() < FRAMES
+    }
     /// Legt seinen Ton dazu. `end`: so weit reicht dieses Stück.
     fn mix(&self, sum: &mut [[i32; 2]; FRAMES], end: u64) {
         let event = {
@@ -150,6 +163,7 @@ impl Stream {
                 }
             }
             inner.peak = peak;
+            inner.steady = count == FRAMES;
             inner.played += count as u64;
             if count > 0 {
                 inner.end = end - (FRAMES - count) as u64;
@@ -175,11 +189,11 @@ pub fn open(process: u32, room: u32) -> Result<Object, Status> {
         return Err(Status::NO_SUCH_DEVICE);
     }
     mixer.streams.retain(|stream| stream.strong_count() > 0);
-    if mixer.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.process == process).count() >= MOST_STREAMS {
+    if mixer.streams.len() >= MOST_TOGETHER || mixer.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.process == process).count() >= MOST_STREAMS {
         return Err(Status::INSUFFICIENT_RESOURCES);
     }
     let stream = Arc::new(Stream { room: room as usize, process, inner: SpinLock::new(Inner { data, running: false, loud: [SOUND_FULL; 2], written: 0, played: 0, end: 0,
-        heard: 0, peak: [0; 2], event: None }) });
+        heard: 0, peak: [0; 2], steady: false, event: None }) });
     mixer.streams.push(Arc::downgrade(&stream));
     Ok(Object::Sound(stream))
 }

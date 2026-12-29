@@ -40,9 +40,9 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 ## Was fehlt
 
-- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos auf YouTube laufen, aber ohne Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Symbole der Programme neben der Uhr. Geplant ist eine Übersicht mit allem, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch
-- Verlässliche Installer, Ton, Drucken, WLAN und Bluetooth
+- Verlässliche Installer, Mikrofon und Lautstärkeregler, Drucken, WLAN und Bluetooth
 - Für KI-Agenten: Fenster und ein eigener Bildschirm, ein Protokoll mit Zurückrollen und Schlüssel, die der Agent benutzt, ohne sie zu sehen. Ein Agent wie Claude Code selbst läuft noch nicht, dafür fehlt Node.js
 - Anmelden mit Fingerabdruck, Gesicht und FIDO2-Schlüssel ist geplant. Direkt nach dem Einschalten braucht es noch das Kennwort, die PIN gilt erst danach
 - „Fotos“ kennt bisher nur Ordner auf dem PC mit JPEG und PNG. Abgleich mit NAS, Immich und weiteren Diensten, HEIC und andere Formate sind geplant, später die App auch für Windows und mit einer offenen Schnittstelle für andere Fotoserver

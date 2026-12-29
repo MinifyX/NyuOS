@@ -193,6 +193,7 @@ pub fn foreign() {
 /// Zeitgrenze haben.
 /// Was die Karte bekommt, nimmt `run.py` auf und misst es nach.
 pub fn sound() {
+    super::programs::expect("ton", Status::SUCCESS);
     run("pruefung", "ton", 0);
     println!("Test Ton: OK");
 }
