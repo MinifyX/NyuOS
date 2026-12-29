@@ -333,6 +333,8 @@ struct Editor {
     frame: Surface,
     /// Der Rand muss neu gezeichnet werden.
     stale: bool,
+    /// Beim nächsten WM_PAINT ist zu zeichnen, siehe `later`.
+    due: bool,
     hits: Vec<(Rect, Act)>,
     hot: Option<Act>,
     focus: Option<Act>,
@@ -410,7 +412,7 @@ impl Editor {
         let draft = Draft { lock: Choice::load(), desk: wallpaper::chosen() };
         let mut new = Editor { window, size: (0, 0), scale: Scale::ONE, small: Scale::ONE, place: Rect::default(), first: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), tab, side: 0,
             pick: Pick::Nothing, grid: 0, snap: true, brush: BRUSH_FOG, set: [34, 50, 60], with: true, people: People::read(), time: Default::default(), cache: TextCache::default(), page: Surface::new(1, 1, 0)?,
-            frame: Surface::new(1, 1, 0)?, stale: true, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
+            frame: Surface::new(1, 1, 0)?, stale: true, due: false, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
             mouse: (-1, -1), clock: 60_000, last: 0, period: 0 };
         new.measure()?;
         new.look_around();
@@ -781,7 +783,25 @@ impl Editor {
 
     /// Zeichnet, was sich geändert hat, und bringt es ins Fenster.
     fn redraw(&mut self) {
-        let ghost = matches!(self.hold, Hold::Card(_, _, true)) || self.is_out();
+        let whole = self.render();
+        self.invalidate(whole);
+    }
+    /// Zeichnet erst, wenn die Schlange leer ist. Die Maus meldet sich öfter, als ein Bild fertig wird, sonst hinkt es hinterher.
+    fn later(&mut self) {
+        self.due = true;
+        self.invalidate(self.stale || self.has_ghost());
+    }
+    fn invalidate(&self, whole: bool) {
+        let area = self.scale.around(&self.place);
+        unsafe { InvalidateRect(self.window, if whole { null() } else { &area }, 0) };
+    }
+    fn has_ghost(&self) -> bool {
+        matches!(self.hold, Hold::Card(_, _, true)) || self.is_out()
+    }
+    /// Zeichnet und sagt, ob sich mehr als das Abbild geändert hat.
+    fn render(&mut self) -> bool {
+        self.due = false;
+        let ghost = self.has_ghost();
         let whole = self.stale || ghost;
         if self.stale {
             self.draw_page();
@@ -805,9 +825,8 @@ impl Editor {
             // Beim nächsten Mal ist sie woanders.
             self.stale = true;
         }
-        let area = self.scale.around(&self.place);
-        unsafe { InvalidateRect(self.window, if whole { null() } else { &area }, 0) };
         self.pace();
+        whole
     }
     /// Zieht die Maus gerade etwas vom Bildschirm herunter?
     fn is_out(&self) -> bool {
@@ -880,7 +899,8 @@ impl Editor {
                 frame(canvas, &area.meet(&Rect::new(4, 4, self.size.0 - 4, self.size.1 - 4)), self.small);
             }
         }
-        let pixels: Vec<Color> = (0..size.1).flat_map(|y| image.read(y)).copied().collect();
+        let mut pixels = Vec::with_capacity((size.0 * size.1) as usize);
+        (0..size.1).for_each(|y| pixels.extend_from_slice(&image.read(y)[..size.0 as usize]));
         stage::stamp(&mut Canvas::new(&mut self.frame), &place, self.scale.size(WINDOW_RADIUS), &pixels, size);
     }
     /// Das Raster und die Mitte, wenn beim Ziehen etwas darauf steht
@@ -1761,13 +1781,19 @@ unsafe fn next_tile(window: u64) {
     }
 }
 unsafe fn paint(window: u64) {
+    if let Some(editor) = editor(window).filter(|editor| editor.due) {
+        if editor.render() {
+            editor.invalidate(true);
+        }
+    }
     let mut paint = Paint::default();
     let dc = BeginPaint(window, &mut paint);
     if let Some(editor) = editor(window) {
         let area = paint.area.meet(&Rect::new(0, 0, editor.size.0, editor.size.1));
         let real = editor.scale.rect(&area).meet(&editor.frame.bounds());
         if !real.is_empty() {
-            let pixels: Vec<u32> = (real.top..real.bottom).flat_map(|y| &editor.frame.read(y)[real.left as usize..real.right as usize]).map(|pixel| pixel | 0xff00_0000).collect();
+            let mut pixels = Vec::with_capacity((real.width() * real.height()) as usize);
+            (real.top..real.bottom).for_each(|y| pixels.extend(editor.frame.read(y)[real.left as usize..real.right as usize].iter().map(|pixel| pixel | 0xff00_0000)));
             NyuDrawPixels(dc, &area, pixels.as_ptr(), real.width(), real.height());
         }
     }
@@ -1876,7 +1902,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window, time: 0 });
             if editor.hold != Hold::Nothing {
                 editor.drag(at);
-                editor.redraw();
+                editor.later();
                 return 0;
             }
             let was = editor.is_over(editor.mouse);
@@ -1890,7 +1916,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             }
             // Im Abbild ändert die Maus nur beim Malen etwas.
             if editor.stale || editor.side == 2 && (over || was) {
-                editor.redraw();
+                editor.later();
             }
             SetCursor(LoadCursorW(0, if hand { 32649 } else { 32512 } as *const u16));
         }

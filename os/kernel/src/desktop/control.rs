@@ -906,7 +906,12 @@ pub fn test(only: Option<usize>) {
                 assert!(d.control().is_some_and(|control| control.view == view) && area.meet(&work) == area, "{name}: {area:?} in {work:?}");
                 let parts = d.control_parts(&area, view);
                 for (i, (part, place)) in parts.iter().enumerate() {
-                    assert!(place.meet(&area) == *place && place.width().min(place.height()) >= 24 && parts[..i].iter().all(|other| other.1.meet(place).is_empty()), "{name}: {part:?} {place:?}");
+                    // Nur der Kreis des Netzes liegt auf einer Kachel, und dann ganz.
+                    let apart = |other: &(Part, Rect)| match (other.0, *part) {
+                        (Part::Net, Part::Open(View::Network)) => other.1.meet(place) == other.1,
+                        _ => other.1.meet(place).is_empty(),
+                    };
+                    assert!(place.meet(&area) == *place && place.width().min(place.height()) >= 24 && parts[..i].iter().all(apart), "{name}: {part:?} {place:?}");
                     let (x, y) = middle(*place);
                     assert!(d.hit(x, y) == Hit::Popup(Some(Spot::Control(*part))), "{name}: {part:?}");
                 }
