@@ -52,6 +52,11 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 Termine gibt es dafür nicht.
 
 - Geplant: Anmelden mit Finger, Gesicht und Sicherheitsschlüssel.
+- Geplant: Umsteigen von Windows und vom Mac. Die Daten kommen von der alten Festplatte oder übers eigene Netz, ohne Internet und ohne Konto. Mehr dazu unter [Fragen und Antworten](Fragen.md).
+- Geplant: Mehrere Kopfhörer und Boxen zugleich, mehrere Mikrofone auf einmal und eine eigene Mischung für den Stream.
+- Geplant: 3D-Ton über Kopfhörer. Dazu ein Künstlermodus, der nichts am Ton ändert.
+- Geplant: Mischpulte wie das RØDECaster Pro II, Regler über MIDI und Stream Deck, ASIO und Bluetooth-Kopfhörer.
+- Geplant: Eine Frage, bevor ein Programm ans Mikrofon darf, und ein Zeichen in der Leiste, solange es zuhört.
 - Geplant: Laufwerke mit Btrfs und NTFS lesen und beschreiben.
 - Geplant: Weitere Tastaturbelegungen.
 - Geplant: Drucken, Scannen und eine Ablage für Dokumente.
