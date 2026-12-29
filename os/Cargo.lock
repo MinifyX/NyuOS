@@ -507,6 +507,16 @@ name = "ordner"
 version = "0.1.0"
 
 [[package]]
+name = "paket"
+version = "0.1.0"
+dependencies = [
+ "krypto",
+ "ordner",
+ "xml",
+ "zert",
+]
+
+[[package]]
 name = "papierkorb"
 version = "0.1.0"
 dependencies = [

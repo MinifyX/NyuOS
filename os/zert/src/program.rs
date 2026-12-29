@@ -17,6 +17,8 @@ const DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 7, 1];
 const DIGEST: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 4];
 /// „Das hier ist die Prüfsumme eines Programms“
 const PROGRAM_SUM: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 1, 4];
+/// Die Prüfsumme gehört zu etwas anderem als einer PE-Datei, etwa einem Paket.
+const PACKAGE: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 1, 30];
 /// „Das hier ist ein Zeitstempel“, und wo er an der Unterschrift hängt
 const STAMP_INFO: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 16, 1, 4];
 const STAMP: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 3, 3, 1];
@@ -125,7 +127,14 @@ impl Examined {
 }
 /// Der Fehler dagegen heißt, dass die Unterschrift nicht zur Datei gehört oder nicht lesbar ist.
 pub fn examine(signature: &[u8], digest: &mut dyn FnMut(Kind) -> Option<Vec<u8>>, roots: &Roots, now: u64) -> Result<Examined, Fault> {
-    let signed = program(signature, digest).ok_or(Fault::Broken)?;
+    judge(program(signature, digest).ok_or(Fault::Broken)?, roots, now)
+}
+/// Dasselbe für ein MSIX-Paket. Dort steht statt einer Prüfsumme eine kleine Tabelle mit mehreren, `check` vergleicht sie.
+/// `signature` ist `AppxSignature.p7x` ohne die vier Bytes am Anfang.
+pub fn examine_package(signature: &[u8], check: &mut dyn FnMut(Kind, &[u8]) -> bool, roots: &Roots, now: u64) -> Result<Examined, Fault> {
+    judge(package(signature, check).ok_or(Fault::Broken)?, roots, now)
+}
+fn judge(signed: Signed, roots: &Roots, now: u64) -> Result<Examined, Fault> {
     let own = Certificate::read(&signed.certificates[signed.own])?;
     let trace = |now| chain::trace(own, &signed.certificates, roots, Some(PROGRAMS), now);
     let first = trace(now);
@@ -154,11 +163,22 @@ fn program<'a>(table: &'a [u8], digest: &mut dyn FnMut(Kind) -> Option<Vec<u8>>)
     let bytes = table.get(8..length)?;
     let signed = Signed::read(bytes, PROGRAM_SUM, SEQUENCE).or_else(|| Signed::read(nested(bytes)?, PROGRAM_SUM, SEQUENCE))?;
     // Die Datei passt zur Prüfsumme.
-    let mut inner = Der(signed.content);
-    inner.take(SEQUENCE)?;
+    let (_, kind, sum) = imprint(signed.content)?;
+    (sum == digest(kind)?).then_some(signed)
+}
+fn package<'a>(bytes: &'a [u8], check: &mut dyn FnMut(Kind, &[u8]) -> bool) -> Option<Signed<'a>> {
+    let signed = Signed::read(bytes, PROGRAM_SUM, SEQUENCE)?;
+    let (found, kind, sum) = imprint(signed.content)?;
+    (found == PACKAGE && check(kind, sum)).then_some(signed)
+}
+/// Wovon die Prüfsumme ist, ihr Verfahren und sie selbst
+fn imprint(content: &[u8]) -> Option<(&[u8], Kind, &[u8])> {
+    let mut inner = Der(content);
+    let art = inner.inside(SEQUENCE)?.take(OID)?;
     let mut parts = inner.inside(SEQUENCE)?;
     let kind = sha2(parts.inside(SEQUENCE)?.take(OID)?)?;
-    (inner.is_empty() && parts.take(BYTES)? == digest(kind)?).then_some(signed)
+    let sum = parts.take(BYTES)?;
+    inner.is_empty().then_some((art, kind, sum))
 }
 
 /// Die Unterschrift, die an dieser hängt. Geprüft ist damit noch nichts.
