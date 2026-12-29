@@ -7,7 +7,7 @@
 use super::{bar::Look, calendar, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, popup::Spot, *};
 use crate::{agents, firewall, network::{self, Health}};
 use alloc::{format, vec};
-use core::net::{Ipv4Addr, Ipv6Addr};
+use core::{net::{Ipv4Addr, Ipv6Addr}, sync::atomic::AtomicU8};
 use grafik::{pane::Inks, sign::{self, sign, Link, Stroke}, Canvas, BOLD, NORMAL, TURN};
 use netz::firewall::PRIVATE;
 use nt::{energy::*, option::*};
@@ -66,6 +66,8 @@ pub enum View {
 pub enum Part {
     /// Kachel, die in eine Ansicht führt, und der Knopf zum Ausschalten
     Open(View),
+    /// Der Kreis mit dem Netz darin: trennt und verbindet
+    Net,
     Quiet,
     Calm,
     Pill,
@@ -110,8 +112,13 @@ impl Net {
     fn is_connected(&self) -> bool {
         matches!(self.health, Health::Connected | Health::Online | Health::Offline)
     }
+    /// Trennen und verbinden geht nur mit einer Karte, die an ist.
+    fn has_switch(&self) -> bool {
+        !matches!(self.health, Health::NoCard | Health::PowerOff)
+    }
     fn state(&self) -> &'static str {
         match self.health {
+            Health::LineOff => "Ausgeschaltet",
             Health::NoCard => "Keine Karte",
             Health::Connecting => "Verbindet …",
             Health::Connected | Health::Online => "Verbunden",
@@ -125,7 +132,7 @@ impl Net {
         match self.health {
             Health::NoCard => "Keine Netzwerkkarte gefunden".into(),
             Health::PowerOff => "Die Netzwerkkarte ist ausgeschaltet".into(),
-            Health::LineOff => "Von dir getrennt".into(),
+            Health::LineOff => "Von dir ausgeschaltet".into(),
             Health::NoCable => "Kein Kabel angeschlossen".into(),
             Health::Connecting => "Adresse wird geholt".into(),
             Health::NoAddress => "Das Netz gibt keine Adresse".into(),
@@ -179,6 +186,8 @@ fn renew_agents() {
         }
     });
 }
+/// Das Netz soll aus (1) oder an (2). Gewartet wird darauf erst, wenn der Schreibtisch frei ist.
+static LINE_WISH: AtomicU8 = AtomicU8::new(0);
 /// Nach dem Zeichnen soll jemand nachsehen, wie es dem Netz geht. Solange der Schreibtisch gesperrt ist, darf darauf niemand warten.
 static WANTED: AtomicBool = AtomicBool::new(true);
 pub fn want() {
@@ -193,6 +202,11 @@ pub fn network_changed() {
 pub fn renew() {
     renew_agents();
     sound::renew();
+    match LINE_WISH.swap(0, Relaxed) {
+        0 => {}
+        // Fehlt die Karte inzwischen, zeigt das schon die Kachel.
+        wish => _ = network::set_line(wish == 2),
+    }
     if !WANTED.swap(false, Relaxed) {
         return;
     }
@@ -231,6 +245,10 @@ fn short(minutes: u32) -> String {
         _ if minutes % 60 == 0 => format!("Nach {} Std.", minutes / 60),
         _ => format!("Nach {minutes} Min."),
     }
+}
+/// Der Kreis in einer Kachel ist etwas größer zu treffen, als er aussieht.
+fn switch(left: i32, top: i32) -> Rect {
+    Rect::sized(left + INNER, top + (BIG - CIRCLE) / 2, CIRCLE, CIRCLE).grown(4)
 }
 /// Name, Zeichen und Nummer für `start::wish`
 const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), ("Neustart", sign::RESTART, 0), ("Abmelden", sign::SIGN_OUT, 2)];
@@ -336,7 +354,9 @@ impl Desktop {
         if view == View::Main {
             let half = (wide - GAP) / 2;
             let quarter = (wide - 3 * SMALL_GAP) / 4;
-            let mut parts = vec![(Part::Open(View::Network), Rect::sized(left, top, half, BIG)), (Part::Open(View::Energy), Rect::sized(left + half + GAP, top, half, BIG))];
+            // Der Kreis liegt auf der Kachel und kommt deshalb vor ihr.
+            let mut parts: Vec<_> = self.net.has_switch().then(|| (Part::Net, switch(left, top))).into_iter().collect();
+            parts.extend([(Part::Open(View::Network), Rect::sized(left, top, half, BIG)), (Part::Open(View::Energy), Rect::sized(left + half + GAP, top, half, BIG))]);
             let mut down = top + BIG + GAP;
             if self.has_sound() {
                 let line = Rect::sized(left + 8, down + VOLUME_DOWN, wide - 16, SLIDER);
@@ -376,6 +396,7 @@ impl Desktop {
         let ((_, row, across), more) = (self.control_heights(view), Rect::sized(left, area.bottom - GAP - LAST.1, wide, LAST.1));
         let from = area.top + HEAD + if view == View::Energy { LINE } else { 0 };
         let mut parts = vec![(Part::Back, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON))];
+        parts.extend((view == View::Network && self.net.has_switch()).then(|| (Part::Net, switch(left, area.top + HEAD))));
         parts.extend((0..self.control_rows(view)).map(|at| {
             let (line, column) = (at as i32 / across, at as i32 % across);
             (Part::Row(at), Rect::sized(left + wide / across * column, from + row * line, wide / across, row))
@@ -463,6 +484,10 @@ impl Desktop {
                 if let Some(channel) = self.channel_of(at + 1) {
                     self.fold_channel(channel);
                 }
+            }
+            (Part::Net, _) => {
+                LINE_WISH.store(if self.net.health == Health::LineOff { 2 } else { 1 }, Relaxed);
+                want();
             }
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
             (Part::Calm | Part::Pill, _) => {
@@ -568,6 +593,14 @@ impl Desktop {
             canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, half, room, text, inks.second);
         };
         let network = |canvas: &mut Canvas, x: i32, y: i32, ink| sign::network(canvas, x, y, 20, ink);
+        // Der Schalter für das Netz. Unter der Maus wird sein Rand sichtbar.
+        let line = |canvas: &mut Canvas, tile: &Rect| {
+            if chosen == Some(Part::Net) {
+                let place = switch(tile.left, tile.top);
+                plate(canvas, &place, place.width() / 2, inks.hair);
+            }
+            circle(canvas, tile, net.is_connected(), &network);
+        };
         let bolt = |canvas: &mut Canvas, x: i32, y: i32, ink| sign(canvas, sign::BOLT, x, y, 20, ink);
         let mut ring = None;
         if control.view == View::Main && self.has_sound() {
@@ -603,7 +636,7 @@ impl Desktop {
                 Part::Open(view @ (View::Network | View::Energy)) => {
                     plate(canvas, &place, ROUND, look);
                     if view == View::Network {
-                        circle(canvas, &place, net.is_connected(), &network);
+                        line(canvas, &place);
                         two(canvas, cache, &place, "Netzwerk", net.state());
                     } else {
                         circle(canvas, &place, false, &bolt);
@@ -664,6 +697,8 @@ impl Desktop {
                     }
                     sign(canvas, sign::FORWARD, place.left + 5, place.top + 5, 18, inks.ink);
                 }
+                // Gezeichnet wird er mit seiner Kachel.
+                Part::Net => round = place.width() / 2,
                 Part::Lock | Part::Settings | Part::Open(_) => {
                     round = BUTTON / 2;
                     plate(canvas, &place, round, look);
@@ -748,7 +783,10 @@ impl Desktop {
             View::Network => {
                 let tile = Rect::sized(left, area.top + HEAD, wide, BIG);
                 plate(canvas, &tile, ROUND, inks.plate);
-                circle(canvas, &tile, net.is_connected(), &network);
+                line(canvas, &tile);
+                if let Some((place, round)) = ring.filter(|_| chosen == Some(Part::Net)) {
+                    field(canvas, &place, round, 2, (inks.ink, 255), (inks.ink, 0));
+                }
                 two(canvas, cache, &tile, if net.health != Health::NoCard { "Kabel" } else { "Kein Netzwerk" }, net.state());
                 if net.is_connected() && net.health != Health::Offline {
                     sign(canvas, sign::CHECK, tile.right - 30, tile.top + (BIG - 18) / 2, 18, inks.ink);
@@ -902,8 +940,8 @@ pub fn test(only: Option<usize>) {
         };
         windows_a(d);
         assert!(d.chosen_control() == Some(Part::Open(View::Network)) && !d.start.open);
-        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Pill), (0x25, Part::Calm), (0x25, Part::Quiet), (0x26, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
-            (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
+        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Pill), (0x25, Part::Calm), (0x25, Part::Quiet), (0x26, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
+            (0x09, Part::Net), (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
             press(d, code);
             assert!(d.chosen_control() == Some(wanted), "{code:#x}: {:?} statt {wanted:?}", d.chosen_control());
         }
@@ -917,6 +955,20 @@ pub fn test(only: Option<usize>) {
         assert!(d.dark() == 0 && energy::changed() == Some(d.energy.plan.0) && start::remembers(), "{}", d.dark());
         press(d, 0x1b);
         assert!(d.chosen_control() == Some(Part::Open(View::Energy)));
+        // Der Kreis trennt das Netz und verbindet es wieder, in der Kachel und in der Ansicht dahinter.
+        for (view, health, wish) in [(View::Main, Health::Online, 1), (View::Main, Health::LineOff, 2), (View::Network, Health::LineOff, 2), (View::Network, Health::NoCable, 1)] {
+            d.net.health = health;
+            d.turn_control(view, None);
+            let place = d.control_place(Part::Net).unwrap();
+            d.click((place.left + place.right) / 2, (place.top + place.bottom) / 2);
+            assert!(LINE_WISH.swap(0, Relaxed) == wish && d.control().is_some_and(|control| control.view == view), "{view:?}, {health:?}");
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "{view:?}, {health:?}");
+        }
+        d.net.health = Health::NoCard;
+        assert!(d.control_place(Part::Net).is_none());
+        d.net.health = Health::Online;
+        d.turn_control(View::Main, None);
         // Die Schalter wirken und lassen es offen.
         for _ in 0..2 {
             let before = (d.has_quiet(), d.dock.look.0);
