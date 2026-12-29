@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Der Hinweiston beim Einstellen der Lautstärke. Er ist fertig gerechnet, siehe `hinweis.py`.
+//! Der Hinweiston beim Einstellen der Lautstärke. Er heißt „Strömung“ und kommt aus `klaenge/Lautstaerke.flac`, über 5500 Hz abgeschnitten.
 use super::{quieter, FRAMES};
 
 /// Paare mit 16 Bit, 12000 in der Sekunde. Höheres kommt darin nicht vor, und so ist er nur ein Viertel so groß.

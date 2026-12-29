@@ -4,13 +4,15 @@
 //! Neben diesem Zeichen steht ein zweites, solange KI-Agenten laufen. Es öffnet dieselbe Fläche mit einer eigenen Ansicht.
 //!
 //! Es ist ein Aufgeklapptes wie der Kalender, siehe `popup`. Ein Pfeil führt in dieselbe Fläche hinein, dort steht dann mehr dazu.
-use super::{bar::Look, calendar, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, popup::Spot, *};
+use super::{calendar, news::{card_inks, centered}, paint::{field, plate, TITLE_SIZE}, popup::Spot, *};
 use crate::{agents, firewall, network::{self, Health}};
 use alloc::{format, vec};
 use core::{net::{Ipv4Addr, Ipv6Addr}, sync::atomic::AtomicU8};
 use grafik::{pane::Inks, sign::{self, sign, Link, Stroke}, Canvas, BOLD, NORMAL, TURN};
 use netz::firewall::PRIVATE;
-use nt::{energy::*, option::*};
+use nt::energy::*;
+#[cfg(feature = "selftest")]
+use {super::bar::Look, nt::option::*};
 
 const WIDTH: i32 = 384;
 pub const PAD: i32 = 14;
@@ -69,8 +71,6 @@ pub enum Part {
     /// Der Kreis mit dem Netz darin: trennt und verbindet
     Net,
     Quiet,
-    Calm,
-    Pill,
     Help,
     Lock,
     Settings,
@@ -353,7 +353,6 @@ impl Desktop {
         let foot = |at: i32| Rect::sized(area.right - PAD - 2 - BUTTON * (3 - at) - BUTTON_GAP * (2 - at), area.bottom - PAD - BUTTON, BUTTON, BUTTON);
         if view == View::Main {
             let half = (wide - GAP) / 2;
-            let quarter = (wide - 3 * SMALL_GAP) / 4;
             // Der Kreis liegt auf der Kachel und kommt deshalb vor ihr.
             let mut parts: Vec<_> = self.net.has_switch().then(|| (Part::Net, switch(left, top))).into_iter().collect();
             parts.extend([(Part::Open(View::Network), Rect::sized(left, top, half, BIG)), (Part::Open(View::Energy), Rect::sized(left + half + GAP, top, half, BIG))]);
@@ -364,8 +363,8 @@ impl Desktop {
                 parts.extend([(Part::Mute(0), Rect { right: line.left + SLIDER, ..line }), (Part::Loud(0), Rect { left: line.left + SLIDER + 8, right: more.left - 8 - sound::NUMBER, ..line }), (Part::Open(View::Sound), more)]);
                 down += VOLUME + GAP;
             }
-            parts.extend((0..).zip([Part::Quiet, Part::Calm, Part::Pill, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (quarter + SMALL_GAP), down, quarter, SMALL))));
-            parts.extend((0..).zip([Part::Lock, Part::Settings, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
+            parts.extend((0..).zip([Part::Quiet, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (half + GAP), down, half, SMALL))));
+            parts.extend((0..).zip([Part::Settings, Part::Lock, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
             return parts;
         }
         if view == View::Agents {
@@ -490,10 +489,6 @@ impl Desktop {
                 want();
             }
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
-            (Part::Calm | Part::Pill, _) => {
-                self.set_bar(Look(self.dock.look.0 ^ if part == Part::Calm { BAR_CALM } else { BAR_NO_PILL }));
-                start::remember();
-            }
             (Part::Help, _) => self.go_from_control("ms-settings:easeofaccess"),
             (Part::Settings, _) => self.go_from_control(start::SETTINGS),
             (Part::More, View::Network) => self.go_from_control("ms-settings:network"),
@@ -517,6 +512,21 @@ impl Desktop {
                 WISHES.get(at).into_iter().for_each(|wish| start::wish(wish.2));
             }
         }
+    }
+    /// Wohin ein Rechtsklick darauf führt: was da steht und die Adresse in den Einstellungen
+    pub fn control_help(&self, part: Part) -> Option<(&'static str, &'static str)> {
+        let view = self.control()?.view;
+        Some(match (part, view) {
+            (Part::Net | Part::Open(View::Network), _) | (_, View::Network) => ("Netzwerk einstellen", "ms-settings:network"),
+            (Part::Quiet, _) => ("Mitteilungen einstellen", "ms-settings:notifications"),
+            (Part::Help, _) => ("Bedienungshilfen einstellen", "ms-settings:easeofaccess"),
+            (Part::Lock, _) => ("Anmelden und Sperren einstellen", "ms-settings:signinoptions"),
+            (Part::Settings, _) => ("Einstellungen öffnen", start::SETTINGS),
+            (Part::Loud(_) | Part::Mute(_) | Part::Open(View::Sound), _) | (_, View::Sound) => ("Ton einstellen", "ms-settings:sound"),
+            (_, View::Agents) => ("KI-Agenten einstellen", "ms-settings:agents"),
+            (Part::Open(View::Energy | View::Power), _) | (_, View::Energy | View::Power) => ("Energie einstellen", "ms-settings:powersleep"),
+            _ => return None,
+        })
     }
     fn go_from_control(&mut self, path: &str) {
         self.close_popup();
@@ -644,11 +654,9 @@ impl Desktop {
                     }
                     sign(canvas, sign::FORWARD, place.right - 27, place.top + (BIG - 18) / 2, 18, inks.ink);
                 }
-                Part::Quiet | Part::Calm | Part::Pill | Part::Help => {
+                Part::Quiet | Part::Help => {
                     let (on, strokes, text) = match part {
                         Part::Quiet => (self.has_quiet(), sign::BELL, "Nicht stören"),
-                        Part::Calm => (self.is_calm(), sign::CALM, "Weniger Bewegung"),
-                        Part::Pill => (!self.dock.look.has(BAR_NO_PILL), sign::PILL, "Pille"),
                         _ => (false, grafik::badge::HUMAN, "Hilfen"),
                     };
                     plate(canvas, &place, ROUND, if on { (back, 255) } else { look });
@@ -702,7 +710,7 @@ impl Desktop {
                 Part::Lock | Part::Settings | Part::Open(_) => {
                     round = BUTTON / 2;
                     plate(canvas, &place, round, look);
-                    sign(canvas, match part { Part::Lock => sign::LOCK, Part::Settings => sign::SLIDERS, _ => sign::POWER }, place.left + 8, place.top + 8, 18, inks.ink);
+                    sign(canvas, match part { Part::Lock => sign::LOCK, Part::Settings => sign::GEAR, _ => sign::POWER }, place.left + 8, place.top + 8, 18, inks.ink);
                 }
                 Part::Back => {
                     round = BUTTON / 2;
@@ -812,7 +820,7 @@ impl Desktop {
 pub(super) fn stir(d: &mut Desktop, below: &mut impl FnMut(i32) -> i32) {
     let Some(control) = d.control() else { return d.toggle_control(below(2) == 0) };
     let mut parts: Vec<Part> = d.control_parts(&d.areas_at_bar()[0], control.view).into_iter().map(|one| one.0).collect();
-    parts.retain(|part| matches!(part, Part::Open(_) | Part::Quiet | Part::Calm | Part::Pill | Part::Back));
+    parts.retain(|part| matches!(part, Part::Open(_) | Part::Quiet | Part::Back));
     match below(3) {
         0 => drop(d.control_key([0x09, 0x25, 0x26, 0x27, 0x28][below(5) as usize], below(2) == 0)),
         _ => d.use_control(parts[below(parts.len() as i32) as usize]),
@@ -940,7 +948,7 @@ pub fn test(only: Option<usize>) {
         };
         windows_a(d);
         assert!(d.chosen_control() == Some(Part::Open(View::Network)) && !d.start.open);
-        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Pill), (0x25, Part::Calm), (0x25, Part::Quiet), (0x26, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
+        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Quiet), (0x26, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
             (0x09, Part::Net), (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
             press(d, code);
             assert!(d.chosen_control() == Some(wanted), "{code:#x}: {:?} statt {wanted:?}", d.chosen_control());
@@ -971,9 +979,22 @@ pub fn test(only: Option<usize>) {
         d.turn_control(View::Main, None);
         // Die Schalter wirken und lassen es offen.
         for _ in 0..2 {
-            let before = (d.has_quiet(), d.dock.look.0);
-            [Part::Quiet, Part::Calm, Part::Pill].into_iter().for_each(|part| d.use_control(part));
-            assert!(d.has_quiet() != before.0 && d.dock.look.0 ^ before.1 == BAR_CALM | BAR_NO_PILL && d.control().is_some() && start::remembers());
+            let before = d.has_quiet();
+            d.use_control(Part::Quiet);
+            assert!(d.has_quiet() != before && d.control().is_some());
+        }
+        // Ein Rechtsklick schaltet nichts um, sondern führt in die passenden Einstellungen.
+        for (part, address) in [(Part::Quiet, "ms-settings:notifications"), (Part::Net, "ms-settings:network"), (Part::Open(View::Energy), "ms-settings:powersleep"), (Part::Lock, "ms-settings:signinoptions")] {
+            let (quiet, place) = (d.has_quiet(), d.control_place(part).unwrap());
+            d.to((place.left + place.right) / 2, (place.top + place.bottom) / 2);
+            d.buttons(2);
+            d.buttons(0);
+            assert!(d.control().is_none() && d.popup.is_some() && d.lock.is_none() && d.has_quiet() == quiet && LINE_WISH.load(Relaxed) == 0, "{part:?}: Rechtsklick");
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "{part:?}: Menü");
+            d.use_popup(Spot::Row(0));
+            assert!(d.popup.is_none() && start::next_chosen().as_deref() == Some(address), "{part:?}: falsche Einstellungen");
+            windows_a(d);
         }
         press(d, 0x1b);
         assert!(d.popup.is_none());

@@ -161,6 +161,55 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 
 Danach oder nebenher kommen eine Server- und eine Home-Server-Version dazu, siehe Abschnitt 18.
 
+### Wünsche vom 29.12.2026
+
+Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen erst als Bild.
+
+- **PIN immer, auch direkt nach dem Einschalten und Abmelden.** Nach dem Abmelden bleibt der Schutzschlüssel dafür bis zum Ausschalten im Kernel. Nach dem Einschalten kommt er mit TPM (E4) von dort. E4 bleibt an seinem Platz weiter hinten, das eilt nicht (Mini, 29.12.2026). Zum Testen fehlt noch ein TPM: QEMU für Windows kann keines nachbilden, unter Linux geht es mit `swtpm`. Dafür darf auf Minis Rechnern eine Testumgebung eingerichtet werden (Mini, 29.12.2026). Ohne TPM liegt er mit der PIN verschlossen auf dem Laufwerk, mit so viel Rechenarbeit wie vertretbar. Das steht einmal beim Einrichten dabei, denn auf einem kopierten Laufwerk lässt sich eine kurze PIN dann durchprobieren. Das Kennwort bleibt als zweiter Weg. Ändert die Regel in Abschnitt 12, „Anmelden und Bestätigen“
+- **Startmenü-Ordner für alle Benutzer:** Fehlen sie, legen Installer wie der von Firefox keine Verknüpfung an. Bekannte Programme gelten nie als Helfer (in `claude/setup-programme`)
+- **Konsole:** Meldungen des Kernels stehen in einem eigenen Protokoll und nicht mehr im ersten Tab (in `claude/setup-programme`)
+- **Microsoft Store:** Der Store-Starter von Spotify ist ein .NET-Programm und braucht dazu Store-Pakete (MSIX, 6.8) und den Dienst dahinter. Ob der ohne echtes Windows antwortet, ist zu prüfen
+- **Mehr Tiefe:** Einstellungen und „Mail“ nach Entwurf 2 vom 29.12.2026, Leiste aus Glas, Karten mit Schatten statt Linien, Farbe je Bereich, Speicher mit zwei Balken. Von Mini am 29.12.2026 freigegeben, die Regeln stehen in NyuOS-Design, „Fenster mit Tiefe“
+- **„Zuletzt benutzt“ ausschalten:** ein Schalter auf der Startseite von „Dateien“ und unter „Datenschutz & Sicherheit“. Ist er aus, merkt sich NyuOS keine geöffneten Dateien mehr, leert die Liste und zeigt sie weder in „Dateien“ noch im Startmenü. Die Startseite zeigt dann nur Laufwerke und Favoriten. Ab Werk an
+- **Cloud-Speicher und Abgleich in „Dateien“:** Neben Netzwerkordnern vom NAS (SMB) stehen links auch OneDrive, Google Drive, Dropbox, Nextcloud und WebDAV, später iCloud Drive. Angemeldet wird einmal unter „Online-Konten“ (K1).
+  - **Zwei Stufen:** erst ansehen, öffnen, herunter- und hochladen. Danach Platzhalter, die erst beim Öffnen laden, mit „Immer offline“ und „Nur online“ je Ordner. Dieselben Platzhalter (`cldapi.dll`) brauchen auch die Programme der Anbieter
+  - **Abgleich einrichten:** Rechtsklick auf einen Ordner, „Abgleichen mit …“, Ziel wählen (Cloud, NAS, USB-Laufwerk, anderer Ordner), dann „Nur sichern“ oder „In beide Richtungen“. Danach läuft es von selbst, ein Zeichen am Ordner zeigt den Stand. Alle Abgleiche stehen auch in den Einstellungen
+  - **Schutz wie bei den Fotos:** Gelöscht wird nur über den Papierkorb, sehr viele Löschungen auf einmal halten an und fragen, bei zwei Änderungen bleiben beide Fassungen. In beide Richtungen erst mit dem Dateisystem aus 8.2
+  - **Wege:** OneDrive, Google Drive und Dropbox über ihre offiziellen Schnittstellen, NyuOS muss dort als App angemeldet sein. Bei Google vorher klären, was die Prüfung für vollen Zugriff verlangt. iCloud Drive nur über Apples eigenes Programm wie bei P6, eine Schnittstelle für andere bietet Apple nicht an
+  - **Reihenfolge:** SMB (vor P2), dann mit K1 Nextcloud und WebDAV, OneDrive, Google Drive und Dropbox, danach der Abgleich, iCloud Drive mit P6. Vorher ein Bild zeigen
+- **Namen für den PC vergeben:** in den Einstellungen unter „Über dieses System“ und beim Einrichten. Bisher ist der Name fest. Er gilt sofort für alles, was danach fragt: `GetComputerName`, `gethostname`, die Registry, `hostname`, die Umgebungsvariable `COMPUTERNAME` und DHCP, damit der Router ihn anzeigt. Erlaubt sind Buchstaben, Ziffern und Bindestrich, der kurze NetBIOS-Name hat höchstens 15 Zeichen. Ändern darf ihn nur ein Administrator
+  - **In der Ersteinrichtung drei Wege:** automatisch (`NYUOS-` und eine kurze Nummer oder das Datum der Installation, empfohlen und vorausgewählt), ein Vorschlag wie „Workstation-Buero“, „Laptop“ oder „Wohnzimmer“, oder ein eigener Name. Doppelte Namen im selben Netz meldet NyuOS und schlägt einen freien vor
+- **Installieren mit Antwortdatei:** Der Installer für echte PCs läuft auf Wunsch ohne eine einzige Frage durch, wie bei Windows mit `autounattend.xml`.
+  - Die Datei liegt auf dem USB-Stick oder wird im Installer ausgewählt. Darin stehen Sprache, Tastatur, Zeitzone, Laufwerk, PC-Name (auch als Muster mit Nummer oder Datum), Konten, Netz, Programme und Einstellungen. Was fehlt, fragt der Installer nach
+  - Erstellen lässt sie sich am Ende einer Installation („Antworten speichern“), in den Einstellungen und mit einem eigenen kleinen Programm. Eigenes, lesbares Format, die wichtigsten Angaben aus `autounattend.xml` übernimmt es auch
+  - **Schutz:** Bevor ein Laufwerk gelöscht wird, zählt nur ein eindeutiges Ziel (Seriennummer, Größe oder „einziges Laufwerk“), sonst fragt er. Kennwörter stehen nie im Klartext darin, sondern als Prüfwert oder werden beim ersten Anmelden vergeben
+  - **Reihenfolge:** erst die Ersteinrichtung und der Installer, dann die Antwortdatei auf denselben Schritten. Jeder Schritt speichert dafür von Anfang an seine Antwort an einer Stelle
+- **MSIX-Pakete vorgezogen (aus 6.8):** kommen nach Reglern und Darkmode, noch vor Office. Claude Setup, der Store und iCloud brauchen sie.
+  1. Ein `.msix` oder `.msixbundle` doppelt anklicken: Unterschrift und Prüfsummen (`AppxSignature.p7x`, `AppxBlockMap.xml`) prüfen, Manifest lesen, Karte mit Name, Hersteller und Rechten zeigen, nach `C:\Programme\WindowsApps` auspacken, ins Startmenü eintragen, restlos entfernen
+  2. Programme mit `runFullTrust` starten, so wie Claude: Paketkennung im Token, `GetCurrentPackageFullName` und Verwandte, `shell:AppsFolder`, eigene Protokolle und Dateiendungen
+  3. `PackageManager` über WinRT, damit Installer Pakete selbst einrichten können. Daran scheitert Claude Setup heute (0x80040154). Dazu `Add-AppxPackage`, `.appinstaller` und Updates
+  4. Eigene Dateien und Registry je Paket, Pakete im Container, danach der Store. Programme, die ganz auf UWP bauen, haben einen eigenen Strang
+- **Unerkannt in fremden Netzen (ab Werk an):** In öffentlichen und unbekannten Netzen meldet sich NyuOS mit einer zufälligen MAC-Adresse und ohne den Namen des PCs, auch nicht in DHCP, mDNS, LLMNR oder NetBIOS. Bisher schickt NyuOS den Namen nirgends mit.
+  - In privaten Netzen und Domänen gelten immer dieselbe, echte Adresse und der Name, damit feste IPs, Freigaben und der Router funktionieren
+  - Die zufällige Adresse gehört zum Netz und wechselt dort täglich, aber nie mitten in einer Verbindung. Im WLAN steht das Netz vorher fest. Am Kabel beginnt ein unbekanntes Netz mit der zufälligen, erst nach „Privat“ wechselt NyuOS auf die echte
+  - Je Netz einstellbar: Automatisch, Immer echt, Immer zufällig. Gleiches für die IPv6-Adressen
+- **Hört jemand mit? (Teil von „Datenschutz & Sicherheit“)** NyuOS meldet, was auf Mitlauschen hindeutet, und was es möglich macht:
+  - **Anzeichen:** Der Router hat plötzlich eine andere MAC-Adresse oder zwei Geräte antworten für ihn (ARP, bei IPv6 Neighbor Discovery), ein zweiter DHCP-Server, ein fremdes Zertifikat vor bekannten Seiten, ein neues Stammzertifikat, ein untergeschobener Proxy, ein WLAN mit bekanntem Namen und schwächerer Verschlüsselung
+  - **Auf dem PC:** Programme, die Netzverkehr mitschneiden, und wer gerade Mikrofon, Kamera oder Bildschirm benutzt
+  - **Möglich, aber kein Alarm:** offenes WLAN oder WEP, unverschlüsselte Verbindungen. Das steht ruhig beim Netz
+  - **Ein eigener DNS-Server im privaten Netz ist kein Grund für eine Warnung** (Mini, 29.12.2026), auch nicht ohne DNS-Verschlüsselung und auch nicht, wenn er wie Pi-hole Namen sperrt. Beim Netz steht nur sachlich, welcher Server antwortet. Gemeldet wird erst, wenn er unerwartet wechselt
+  - **Ehrlich bleiben:** Wer nur still mithört, ist nicht zu erkennen. Deshalb sagt NyuOS nie „Niemand hört mit“, sondern „Keine Anzeichen gefunden“
+- **UWP (parallel begonnen am 29.12.2026, eigene Sitzung):** Apps, die ganz auf Microsofts Universal Windows Platform bauen. Grundlage ist WinRT, das auch Browser, Benachrichtigungen, Mediensteuerung und MSIX brauchen. Reihenfolge und Stand stehen im eigenen Abschnitt, sobald die Bestandsaufnahme fertig ist
+- **Entwürfe** zeigen immer die echten Symbole der Programme
+- **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
+- **Hängt ein Programm,** hilft das X trotzdem: NyuOS fragt, ob es beendet werden soll
+- **Fehlende Schriftzeichen:** Griechisch, Kyrillisch und Japanisch erscheinen als Kästchen
+- **PIN ohne Enter:** Ein Schalter bei der PIN. Ist er an, stehen beim Entsperren so viele Punkte wie die PIN Zeichen hat statt des Eingabefelds, und nach dem letzten geht es von selbst weiter. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
+- **Kurze PIN:** 4 oder 5 Zeichen gehen auch. NyuOS empfiehlt weiter mindestens 6 und sagt einmal in Rot, warum. Wer sie trotzdem will, bestätigt das und bekommt sie
+- **Pinsel:** Jeder Effekt lässt sich auch malen, also auch Sterne, Blätter und Funken. Neu sind Prisma, Wind und Wellen, als Pinsel und für den ganzen Bildschirm. Ein Feld hat bisher nur Platz für sieben Pinsel, dafür braucht das Netz ein neues Format, das alte bleibt lesbar
+- **Editor für Sperrbild und Anmelden:** Er ruckelt beim Verschieben. Messen, dann beheben
+- **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design
+
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
 
 Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schritt baut nur auf Schritten auf, die vor ihm stehen. Vorgezogen wird nichts, außer ein Fehler auf einem echten PC oder eine Sicherheitslücke. Welche Programme womit gehen, steht in Abschnitt 10.

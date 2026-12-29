@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Energie“: wann der Bildschirm ausgeht und gesperrt wird, die Ausnahme für Videos und die Ein/Aus-Taste
-use crate::{face, taskbar::{choose_from, line, paint_choice}, wallpaper::{self, NyuSetOption}, *};
-use grafik::{sign::{self, Stroke}, Color, Path, NORMAL};
+use crate::{face, taskbar::{choose_from, line, paint_choice}, wallpaper::NyuSetOption, *};
+use grafik::{sign::{self, Stroke}, NORMAL};
 use nt::{energy::*, option::*, Status};
 
 const KEY: &str = r"Software\NyuOS\Energie";
@@ -141,22 +141,4 @@ pub unsafe fn paint(app: &App, dc: u64, client: &Rect, section: u64) {
             _ => {}
         }
     }
-}
-/// Weißer Blitz auf der Farbe der Seite, 24 mal 24 mit Rand
-pub unsafe fn bolt(dc: u64, x: i32, y: i32, back: Color) {
-    badge(dc, x, y, back, |canvas, side| {
-        let mut path = Path::default();
-        // In Zehnteln, die Ecke liegt bei 4
-        path.polygon([(130, 45), (70, 130), (115, 130), (110, 195), (170, 110), (125, 110)].map(|(x, y)| ((x - 40) * side * 256 / 160, (y - 40) * side * 256 / 160)));
-        canvas.real().path(path, 0xffffff);
-    });
-}
-/// Zeichen in der Mitte eines solchen Felds, 16 mal 16. `work` bekommt auch, wie viele echte Punkte das sind.
-pub unsafe fn badge(dc: u64, x: i32, y: i32, back: Color, work: impl FnOnce(&mut Canvas, i32)) {
-    let (scale, size) = (wallpaper::scale(), 16);
-    let Some(mut image) = Surface::scaled(size, size, scale, back) else { return };
-    let side = image.bounds().right;
-    work(&mut Canvas::new(&mut image), side);
-    let pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
-    NyuDrawPixels(dc, &Rect::sized(x + 4, y + 4, size, size), pixels.as_ptr(), side, side);
 }

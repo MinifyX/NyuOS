@@ -52,6 +52,7 @@ mod rebind;
 mod search;
 mod shield;
 mod signin;
+mod slider;
 mod sound;
 mod stage;
 mod storage;
@@ -91,7 +92,6 @@ extern "system" {
 #[bridge::import]
 #[link(name = "gdi32", kind = "raw-dylib")]
 extern "system" {
-    fn Polygon(dc: u64, points: *const [i32; 2], count: i32) -> i32;
     fn CreateCompatibleBitmap(dc: u64, width: i32, height: i32) -> u64;
     fn BitBlt(to: u64, x: i32, y: i32, width: i32, height: i32, from: u64, from_x: i32, from_y: i32, code: u32) -> i32;
 }
@@ -169,6 +169,8 @@ const REFRESH: u64 = 1;
 const SPIN: u64 = 2;
 /// Und der für bewegte Vorschauen
 const PLAY: u64 = 3;
+/// Zeitgeber, solange ein Regler sich bewegt
+const SLIDE: u64 = 5;
 /// Größe des Ladesymbols
 const SPINNER: i32 = 28;
 const RULE: i32 = 60;
@@ -845,8 +847,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
             round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { CONTROL } else { back }));
         }
         let badge = Rect::sized(area.left + 10, area.top + (area.height() - 24) / 2, 24, 24);
-        round(dc, &badge, 7, color(page_color(i)), color(page_color(i)));
-        sign(dc, i, badge.left, badge.top);
+        sign(dc, i, (badge.left, badge.top), if here || app.hot == Some(action) { ELEVATED } else { CANVAS });
         let text = Rect { left: badge.right + 10, right: area.right - 6, ..area };
         if below.is_empty() {
             write(dc, GetStockObject(17), text, INK, name, LINE);
@@ -856,79 +857,14 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
         }
     }
 }
-/// Weißes Zeichen im farbigen Feld
-unsafe fn sign(dc: u64, page: usize, x: i32, y: i32) {
-    let (white, back) = (gui::color(0xffffff), gui::color(page_color(page)));
-    let part = |left: i32, top: i32, right: i32, bottom: i32| Rect::new(x + left, y + top, x + right, y + bottom);
-    match page {
-        LOOK => {
-            round(dc, &part(5, 6, 19, 18), 3, white, white);
-            round(dc, &part(13, 8, 17, 12), 2, back, back);
-            for i in 0..4 {
-                fill(dc, &part(6 + i, 16 - i, 13 - i, 17 - i), back);
-            }
-        }
-        KEYS => energy::badge(dc, x, y, page_color(page), |canvas, _| grafik::sign::drawn(canvas, grafik::sign::KEYBOARD, -4, -4, 24, 0xffffff, 14)),
-        SOUND => sound::speaker(dc, x, y, page_color(page)),
-        ENERGY => energy::bolt(dc, x, y, page_color(page)),
-        // Das Zeichen ist für 24 Punkte gedacht, zu sehen ist die Mitte davon.
-        ACCESS => energy::badge(dc, x, y, page_color(page), |canvas, _| grafik::sign::drawn(canvas, access::HUMAN, -4, -4, 24, 0xffffff, 14)),
-        ACCOUNT => {
-            round(dc, &part(8, 5, 16, 13), 4, white, white);
-            round(dc, &part(5, 14, 19, 25), 5, white, white);
-            fill(dc, &part(5, 19, 19, 24), back);
-        }
-        // Bildschirm auf einem Fuß
-        SCREEN => {
-            round(dc, &part(5, 6, 19, 16), 2, white, white);
-            fill(dc, &part(11, 16, 13, 18), white);
-            fill(dc, &part(8, 18, 16, 19), white);
-        }
-        STORAGE => (0..3).for_each(|i| {
-            fill(dc, &part(6, 6 + 4 * i, 18, 9 + 4 * i), white);
-            fill(dc, &part(15, 7 + 4 * i, 17, 8 + 4 * i), back);
-        }),
-        NETWORK => {
-            for (left, top) in [(9, 5), (5, 14), (13, 14)] {
-                round(dc, &part(left, top, left + 6, top + 5), 1, white, white);
-            }
-            fill(dc, &part(11, 10, 13, 12), white);
-            fill(dc, &part(7, 12, 17, 13), white);
-            fill(dc, &part(7, 13, 9, 14), white);
-            fill(dc, &part(15, 13, 17, 14), white);
-        }
-        CLOCK => {
-            round(dc, &part(5, 5, 19, 19), 7, white, white);
-            fill(dc, &part(11, 8, 13, 13), back);
-            fill(dc, &part(11, 11, 16, 13), back);
-        }
-        // Schild
-        SAFETY => {
-            let points = [(12, 5), (18, 7), (18, 12), (16, 16), (12, 19), (8, 16), (6, 12), (6, 7)].map(|(left, top)| [x + left, y + top]);
-            let [pen, brush] = [CreatePen(0, 1, white), CreateSolidBrush(white)];
-            let old = [SelectObject(dc, pen), SelectObject(dc, brush)];
-            Polygon(dc, points.as_ptr(), points.len() as i32);
-            for old in old {
-                SelectObject(dc, old);
-            }
-            DeleteObject(pen);
-            DeleteObject(brush);
-        }
-        // Blatt mit einem Pfeil daneben
-        KINDS => {
-            round(dc, &part(5, 5, 14, 19), 2, white, white);
-            fill(dc, &part(7, 8, 12, 9), back);
-            fill(dc, &part(7, 11, 10, 12), back);
-            fill(dc, &part(12, 13, 17, 15), white);
-            for i in 0..3 {
-                fill(dc, &part(17 + i, 12 + i, 18 + i, 16 - i), white);
-            }
-        }
-        _ => {
-            fill(dc, &part(11, 6, 13, 8), white);
-            fill(dc, &part(11, 10, 13, 18), white);
-        }
-    }
+/// Farbiges Feld mit dem Zeichen eines Bereichs. `under` ist die Farbe, auf der es liegt.
+unsafe fn sign(dc: u64, page: usize, (x, y): (i32, i32), under: grafik::Color) {
+    const SIDE: i32 = 24;
+    let Some(mut image) = Surface::scaled(SIDE, SIDE, wallpaper::scale(), under) else { return };
+    let side = image.bounds().right;
+    grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, SIDE, page_color(page));
+    let pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
+    NyuDrawPixels(dc, &Rect::sized(x, y, SIDE, SIDE), pixels.as_ptr(), side, side);
 }
 /// Fragt nach einer Farbe, `now` ist schon gewählt.
 unsafe fn pick_color(window: u64, now: u32) -> Option<u32> {
@@ -1607,7 +1543,8 @@ unsafe fn key(window: u64, code: u32) {
         return;
     }
     if let (Action::Bar(what), true) = (app.focus, app.keys) {
-        if let Some(result) = taskbar::slide_key(what, code) {
+        if let Some(result) = app.bar.slide_key(&size(window), app.scroll, what, code) {
+            SetTimer(window, SLIDE, 15, 0);
             complain(window, result);
             return repaint(window);
         }
@@ -1948,6 +1885,16 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 play(app, window);
                 return 0;
             }
+            if first == SLIDE {
+                let (moves, area) = app.bar.advance(&size(window), app.scroll);
+                if let Some(area) = area {
+                    InvalidateRect(window, &area, 0);
+                }
+                if !moves {
+                    KillTimer(window, SLIDE);
+                }
+                return 0;
+            }
             if matches!(app.page, CLOCK | ZONES..=DISPLAY) {
                 if app.clock.refresh() {
                     repaint(window);
@@ -2071,6 +2018,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             }
             if app(window).is_some_and(|app| app.bar.is_held()) {
                 app(window).into_iter().for_each(|app| app.bar.let_go());
+                SetTimer(window, SLIDE, 15, 0);
                 ReleaseCapture();
                 repaint(window);
             }
@@ -2133,8 +2081,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                     return 0;
                 }
                 if let (Action::Bar(taskbar::Do::Slide(bits)), Some(app)) = (action, app(window)) {
-                    app.bar.grab(bits);
+                    app.bar.grab(bits, &size(window), app.scroll, low(second));
                     SetCapture(window);
+                    SetTimer(window, SLIDE, 15, 0);
                     let result = app.bar.drag(&size(window), app.scroll, low(second));
                     complain(window, result);
                 }

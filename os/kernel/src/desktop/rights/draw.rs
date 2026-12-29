@@ -5,7 +5,7 @@
 //! Sie ist aus Glas wie das Kontrollzentrum, wenn die Leiste es ist, und schimmert in der Farbe des Programms.
 use super::*;
 use crate::desktop::{news::{card_inks, centered}, paint::{icon_into, plate}};
-use grafik::{motion::WHOLE, pane::Inks, tint::readable, Path};
+use grafik::{motion::WHOLE, pane::Inks, readable, Path};
 
 const WIDTH: i32 = 500;
 /// Bei KI-Agenten ist mehr zu lesen: Breite der Karte und Abstand bis zum Text in der Tabelle
@@ -230,7 +230,7 @@ impl Desktop {
             y += 16;
             top
         });
-        let person = (!ask.people.is_empty() && !ask.own).then(|| {
+        let person = (!ask.people.is_empty() && (!ask.own || ask.has_password())).then(|| {
             let top = y + 2;
             y = top + LINE + 10;
             top
@@ -371,6 +371,9 @@ impl Desktop {
         if let (Some(top), Some(Person { id, name, .. })) = (places.person, ask.people.get(ask.chosen)) {
             crate::desktop::lock::face(canvas, cache, (left, top - 2), PORTRAIT, (*id, name), true, !look.dark);
             let text = match ask.way {
+                // Hier ist noch das alte gemeint, auch wenn es gerade um eine neue PIN geht.
+                Some(Way::Pin) if ask.own => "Deine jetzige PIN".into(),
+                Some(Way::Password) if ask.own => "Dein Kennwort zum Anmelden".into(),
                 Some(Way::Pin) => format!("PIN von {name} (Administrator)"),
                 Some(Way::Password) => format!("Kennwort von {name} (Administrator)"),
                 None => format!("Du bestätigst als {name} (Administrator)"),
