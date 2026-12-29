@@ -207,8 +207,27 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **PIN ohne Enter:** Ein Schalter bei der PIN. Ist er an, stehen beim Entsperren so viele Punkte wie die PIN Zeichen hat statt des Eingabefelds, und nach dem letzten geht es von selbst weiter. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
 - **Kurze PIN:** 4 oder 5 Zeichen gehen auch. NyuOS empfiehlt weiter mindestens 6 und sagt einmal in Rot, warum. Wer sie trotzdem will, bestätigt das und bekommt sie
 - **Pinsel:** Jeder Effekt lässt sich auch malen, also auch Sterne, Blätter und Funken. Neu sind Prisma, Wind und Wellen, als Pinsel und für den ganzen Bildschirm. Ein Feld hat bisher nur Platz für sieben Pinsel, dafür braucht das Netz ein neues Format, das alte bleibt lesbar
+  - **Prisma** wird gezogen: Aus Anfang, Richtung und Länge entstehen Regenbogenstreifen, die wie gebrochenes Licht über dem Bild liegen (Mini, 29.12.2026). Dafür speichert das Format auch Striche mit Richtung und nicht nur Felder. Wind weht ebenso in die gezogene Richtung
 - **Editor für Sperrbild und Anmelden:** Er ruckelt beim Verschieben. Messen, dann beheben
 - **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design
+- **Uhr hinter dem Motiv:** Erkennt NyuOS auf dem Sperrbild vorn eine Person, ein Tier oder einen Berg, liegt die Uhr ein Stück dahinter, so wie bei Apple.
+  - Die Erkennung läuft nur auf dem PC, einmal beim Auswählen des Bildes. Gespeichert wird eine Maske zum Bild. Der Rand lässt sich im Editor mit dem Pinsel nachbessern
+  - Die Uhrzeit bleibt immer lesbar: Wird zu viel verdeckt, rutscht die Uhr höher. Ohne klares Motiv bleibt sie vorn
+  - Dafür braucht es ein kleines offenes Modell mit passender Lizenz, das ist noch auszusuchen. Bis dahin lässt sich die Maske von Hand malen
+- **Kontrollzentrum bearbeiten:** Über einen Stift lassen sich Kacheln verschieben, herausnehmen und dazuholen, zum Beispiel „Hilfen“ weg und Flugmodus dazu. „Wie ab Werk“ stellt alles zurück. Dazu kommt eine Kachel für Timer: starten, verlängern, anhalten, beenden
+- **Klänge ganz anpassen, so wie bei Windows:** Jeder Anlass lässt sich einzeln anhören, ausschalten, leiser stellen und gegen einen anderen Klang oder eine eigene Datei tauschen. Dazu ein Schalter für alles, Schemas zum Speichern und der Startton
+- **Programm „Uhr“** (Wunsch vom 29.12.2026, Vorbild sind iPhone und Android, nicht die Uhr von Windows 11):
+  - **Grundlage:** mehrere Timer mit Namen und Vorlagen, Wecker mit Wochentagen und eigenem Klang, der langsam lauter wird, Stoppuhr mit Runden zum Speichern, Weltzeit mit einem Regler zum Vergleichen. Alles läuft weiter, wenn das Fenster zu ist
+  - **Läuft überall mit:** Die Restzeit steht in der Leiste, in der Pille, im Kontrollzentrum und auf dem Sperrbildschirm und lässt sich dort anhalten und verlängern
+  - **Tippen im Startmenü:** „Pizza 12 Minuten“, „weck mich um 7“, „wie spät ist es in Tokio“, Enter, läuft. In Deutsch und Englisch, ohne Internet
+  - **Fokus:** Arbeit und Pause im Wechsel, dabei geht „Nicht stören“ von selbst an und wieder aus. Schlaf-Timer, der Musik anhält
+  - **Danach:** Ist ein Timer um, kann er ein Programm starten oder den PC ausschalten. Mehrere Timer lassen sich hintereinander hängen. Wecker holen den PC aus dem Ruhezustand, sobald es ihn gibt
+  - **Countdown** bis zu einem Datum
+  - **Widgets:** Timer, Fokus, Wecker, Weltzeit und Countdown auf dem Desktop und dem Sperrbildschirm. Jedes gibt es auch als kleines Fenster, das vorn bleibt
+  - **Zeiterfassung:** Projekte von Hand starten oder an Programme hängen, Übersicht je Tag, Woche und Monat, als Tabelle speichern. Ab Werk aus, die Daten bleiben auf dem PC
+- **Schneller werden:** NyuOS selbst und die Tests. Erst messen, dann die größten Bremsen beheben. Kein Test fällt dafür weg, keine Zeitgrenze wird gelockert
+- **Grafikkarten bald (Mini, 29.12.2026):** 10.1 rückt nach vorn, zuerst das Zusammensetzen der Fenster auf der GPU in der VM
+- **Entwürfe vom 29.12.2026** liegen in NyuOS-Design unter `entwuerfe/2026-12-29`. Neues Aussehen wird seitdem gebaut, ohne vorher zu warten, und danach geändert, wenn etwas nicht gefällt. „Fenster mit Tiefe“ gilt für alle eigenen Programme
 
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
 
