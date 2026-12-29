@@ -140,7 +140,7 @@ impl State {
             let (name, about) = match (all, choice) {
                 (false, _) => ("Dieses Netz", match (self.online, self.masked, self.named) {
                     (false, ..) => "Gerade nicht verbunden",
-                    (_, true, _) => "Täglich andere Adresse, kein Name",
+                    (_, true, _) => "Täglich eine andere Adresse",
                     (.., true) => "Echte Adresse und Name",
                     _ => "Echte Adresse, kein Name",
                 }),
