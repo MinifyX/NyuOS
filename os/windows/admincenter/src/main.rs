@@ -189,7 +189,11 @@ impl App {
     /// Beschreibt das ganze Fenster und zeichnet es, wenn `dc` nicht 0 ist. Dazu kommt, wie weit sich die Seite schieben lässt.
     fn view(&self, client: Rect, dc: u64) -> (Ui<'_>, Parts, i32) {
         let (mut ui, mut parts) = (Ui::new(self, dc, client), Parts::default());
-        ui.fill(client, CANVAS);
+        if self.narrow {
+            ui.fill(client, CANVAS);
+        } else {
+            ui.sheet(SIDE, PAGES[self.page].1);
+        }
         if self.narrow && self.sidebar {
             self.draw_sidebar(&mut ui);
             return (ui, parts, 0);
@@ -206,14 +210,14 @@ impl App {
         // Listen enden etwas tiefer als eine Seite zum Schieben.
         let most = (ui.y + self.scroll + if parts.list.is_some() || parts.side.is_some() { 12 } else { EDGE } - client.bottom).max(0);
         if !self.narrow {
+            ui.end_sheet(SIDE);
             self.draw_sidebar(&mut ui);
         }
         (ui, parts, most)
     }
     fn draw_sidebar(&self, ui: &mut Ui) {
         let width = if self.narrow { ui.client.right } else { SIDE };
-        ui.fill(Rect::new(0, 0, width, ui.client.bottom), SURFACE);
-        ui.fill(Rect::new(width - 1, 0, width, ui.client.bottom), HAIRLINE);
+        ui.fill(Rect::new(0, 0, width, ui.client.bottom), FRAME);
         ui.items.retain(|item| item.0.left >= width);
         ui.write(Font::Label, Rect::sized(22, 16, width - 40, 22), MUTED, "Dieses Gerät", LEFT);
         for (page, (name, color)) in PAGES.into_iter().enumerate() {
@@ -221,10 +225,7 @@ impl App {
             let action = Action::Page(page);
             ui.item(area, action);
             let here = page == self.page && !self.narrow;
-            if here || ui.hot(action) || ui.focused(action) {
-                let back = if here { ELEVATED } else { CANVAS };
-                ui.round(&area, CONTROL_RADIUS, back, if ui.focused(action) { CONTROL } else { back });
-            }
+            ui.place(&area, action, here);
             ui.sign(area.left + 10, area.top + 7, color, match page {
                 OVERVIEW => &[&[(20, 90), (50, 90), (70, 40), (100, 130), (120, 90), (150, 90)]],
                 SERVICES => &[&[(85, 64), (70, 70), (64, 85), (70, 100), (85, 106), (100, 100), (106, 85), (100, 70), (85, 64)], &[(85, 30), (85, 44)], &[(85, 126), (85, 140)],

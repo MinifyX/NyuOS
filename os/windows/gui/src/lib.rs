@@ -5,10 +5,12 @@
 #![allow(clippy::missing_safety_doc)]
 extern crate alloc;
 
+pub mod depth;
 pub mod template;
 
 use alloc::vec::Vec;
 use grafik::{Point, Rect};
+pub use depth::*;
 use nt::shortcut::{Act, Keys, What, ALT, CONTROL, SHIFT};
 
 /// So groß ist BITMAP: vier Zahlen, zwei kurze und ein Zeiger.

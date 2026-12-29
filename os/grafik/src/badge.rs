@@ -3,7 +3,7 @@
 //!
 //! Alle Zeichen sind gleich dick und liegen auf einem Netz aus 24 mal 24 Feldern. Eine Linie ist zwei Felder breit und liegt mit ihrer
 //! Mitte auf einer ganzen, am besten ungeraden Zahl. So fallen ihre Kanten bei 100, 150 und 200 Prozent genau auf Bildpunkte.
-use crate::{sign::{self, Stroke}, Canvas, Color, Path, Rect};
+use crate::{mix, sign::{self, Stroke}, Canvas, Color, Path, Rect};
 
 /// Kopf und eine Figur mit ausgebreiteten Armen
 pub const HUMAN: &[Stroke] = &[Stroke::Dot((100, 54), 16), Stroke::Line(&[(50, 85), (100, 93), (150, 85)]), Stroke::Line(&[(100, 92), (100, 121), (77, 163)]), Stroke::Line(&[(100, 121), (123, 163)])];
@@ -62,6 +62,12 @@ pub fn badge(canvas: &mut Canvas, page: usize, left: i32, top: i32, side: i32, b
     let (x, y, size) = (scale.to(left), scale.to(top), scale.size(side));
     let mut path = Path::default();
     path.rounded(Rect::sized(x, y, size, size), size * 7 / 24, size * 7 / 24);
-    canvas.real().path(path, back);
+    // Oben etwas heller, so wirkt das Feld nicht flach. Weißes darauf bleibt gut zu sehen.
+    let mut real = canvas.real();
+    let mask = path.fill(&real.visible());
+    for row in 0..size {
+        let color = mix(back, 0xffffff, (52 - 52 * row / size.max(1)) as u32);
+        real.clipped(&Rect::sized(x, y + row, size, 1)).mask(&mask, 0, 0, color);
+    }
     sign::drawn(canvas, SIGNS[page.min(SIGNS.len() - 1)], left, top, side, 0xffffff, WIDE);
 }

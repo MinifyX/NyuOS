@@ -393,7 +393,11 @@ fn tint() -> Option<u32> {
 }
 /// Farbe aus dem Design als COLORREF. Flächen nehmen etwas von der Farbe des Benutzers an.
 fn color(rgb: u32) -> u32 {
-    gui::color(grafik::washed(rgb, tint()))
+    gui::color(wash(rgb))
+}
+/// Dasselbe in der Schreibweise des Designs
+fn wash(rgb: u32) -> u32 {
+    grafik::washed(rgb, tint())
 }
 /// Zu welchem Bereich eine Seite gehört
 fn owner(page: usize) -> usize {
@@ -696,7 +700,7 @@ impl App {
     }
     unsafe fn button(&self, dc: u64, area: &Rect, action: Action, text: &str) {
         let (hot, focus) = (self.hot == Some(action), self.keys && self.focus == action);
-        round(dc, area, CONTROL_RADIUS, color(if hot { ELEVATED } else { SURFACE }), color(if focus { CONTROL } else { BORDER }));
+        raised(dc, area, BUTTON_RADIUS, hot, focus, Height::Button);
         write(dc, GetStockObject(17), *area, INK, text, LINE | 1);
     }
     unsafe fn switch(&self, dc: u64, area: &Rect, action: Action, on: bool) {
@@ -704,7 +708,7 @@ impl App {
         if focus {
             round(dc, &area.grown(3), 15, color(SURFACE), color(INK));
         }
-        toggle(dc, area, on, gui::color(tint().map_or(ON, grafik::readable)), color(CONTROL), color(SURFACE));
+        toggle(dc, area, on, gui::color(grafik::readable(page_color(owner(self.page)))), color(CONTROL), color(SURFACE));
     }
     /// Feld in einer Auswahl aus mehreren nebeneinander
     unsafe fn segment(&self, dc: u64, area: &Rect, action: Action, on: bool, text: &str) {
@@ -824,8 +828,7 @@ unsafe fn spin(app: &App, window: u64) {
     ReleaseDC(window, dc);
 }
 unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
-    fill(dc, &Rect { right: width, ..*client }, color(SURFACE));
-    fill(dc, &Rect { left: width - 1, right: width, ..*client }, color(HAIRLINE));
+    fill(dc, &Rect { right: width, ..*client }, color(FRAME));
     if app.found.as_ref().is_some_and(Vec::is_empty) {
         write(dc, GetStockObject(17), Rect::sized(24, LIST, width - 32, 24), MUTED, "Nichts gefunden", LINE);
     }
@@ -843,11 +846,16 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
         let here = owner(app.page) == i && below.is_empty() && side(client) > 0;
         let focus = app.keys && app.focus == action;
         if here || app.hot == Some(action) || focus {
-            let back = if here { ELEVATED } else { CANVAS };
-            round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { CONTROL } else { back }));
+            if here {
+                float(dc, &area, BUTTON_RADIUS, wash(SURFACE), Height::Button);
+            }
+            if focus || !here {
+                let back = if here { SURFACE } else { CANVAS };
+                round(dc, &area, BUTTON_RADIUS, color(back), color(if focus { CONTROL } else { back }));
+            }
         }
         let badge = Rect::sized(area.left + 10, area.top + (area.height() - 24) / 2, 24, 24);
-        sign(dc, i, (badge.left, badge.top), if here || app.hot == Some(action) { ELEVATED } else { CANVAS });
+        sign(dc, i, (badge.left, badge.top), if here { SURFACE } else if app.hot == Some(action) || focus { CANVAS } else { FRAME });
         let text = Rect { left: badge.right + 10, right: area.right - 6, ..area };
         if below.is_empty() {
             write(dc, GetStockObject(17), text, INK, name, LINE);
@@ -860,7 +868,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
 /// Farbiges Feld mit dem Zeichen eines Bereichs. `under` ist die Farbe, auf der es liegt.
 unsafe fn sign(dc: u64, page: usize, (x, y): (i32, i32), under: grafik::Color) {
     const SIDE: i32 = 24;
-    let Some(mut image) = Surface::scaled(SIDE, SIDE, wallpaper::scale(), under) else { return };
+    let Some(mut image) = Surface::scaled(SIDE, SIDE, wallpaper::scale(), wash(under)) else { return };
     let side = image.bounds().right;
     grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, SIDE, page_color(page));
     let pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
@@ -875,10 +883,28 @@ unsafe fn pick_color(window: u64, now: u32) -> Option<u32> {
     (ChooseColorW(&mut request) != 0).then(|| gui::color(request.color))
 }
 unsafe fn card(dc: u64, area: &Rect) {
-    round(dc, area, WINDOW_RADIUS, color(SURFACE), color(BORDER));
+    float(dc, area, CARD_RADIUS, wash(SURFACE), Height::Card);
 }
+/// Karte oder Knopf zum Anklicken: unter der Maus etwas dunkler, mit der Tastatur gewählt ein Rahmen
+unsafe fn raised(dc: u64, area: &Rect, radius: i32, hot: bool, focus: bool, height: Height) {
+    let back = if hot { ELEVATED } else { SURFACE };
+    float(dc, area, radius, wash(back), height);
+    if focus {
+        round(dc, area, radius, color(back), color(CONTROL));
+    }
+}
+/// Der Inhalt liegt als eigene Fläche mit runden Ecken neben der Seitenleiste. Ist das Fenster schmal, füllt er es ganz.
 unsafe fn content(app: &App, dc: u64, client: &Rect) {
-    fill(dc, client, color(CANVAS));
+    let left = side(client);
+    if left == 0 {
+        fill(dc, client, color(CANVAS));
+        return page(app, dc, client);
+    }
+    sheet(dc, client, left, [wash(FRAME), wash(CANVAS), page_color(owner(app.page))]);
+    page(app, dc, client);
+    end_sheet(dc, client, left, wash(FRAME));
+}
+unsafe fn page(app: &App, dc: u64, client: &Rect) {
     let (normal, [large, section]) = (GetStockObject(17), app.fonts);
     let (left, right) = (side(client) + EDGE, client.right - EDGE);
     let narrow = side(client) == 0;
