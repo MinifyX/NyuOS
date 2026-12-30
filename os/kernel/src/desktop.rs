@@ -219,6 +219,8 @@ struct Window {
     takes: Option<bool>,
     /// Kommt gerade aus dem Dock geflogen, zu sehen ist solange nur sein Bild.
     flying: bool,
+    /// Möchte gesehen werden, steht aber hinten, siehe `alert`.
+    alert: bool,
     /// Nur beim Schreibtisch, siehe `backdrop`. `image` bleibt dann leer.
     sheet: Option<backdrop::Sheet>,
     /// Leer, solange ein verstecktes Fenster keines braucht. Viele Programme halten Dialoge bereit, die keiner öffnet.
@@ -951,7 +953,7 @@ impl Desktop {
         }
         let id = self.next;
         self.next = self.next.wrapping_add(1);
-        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, sheet: None, image });
+        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, image });
         Ok(id)
     }
     /// Bild für den Inhalt eines Fensters, leer für versteckte. `old` ist das Fenster, dessen Bild es ersetzt.
@@ -1098,6 +1100,7 @@ impl Desktop {
         let root = self.find(id).map_or(0, |w| w.parent);
         for next in [root, id] {
             self.raise(next);
+            self.quiet(next);
         }
         if self.active != id {
             let old = core::mem::replace(&mut self.active, id);
@@ -1139,8 +1142,40 @@ impl Desktop {
         let Some(process) = self.process_of(id) else { return };
         match self.may_come_forward(process) {
             true => self.activate(id),
-            false => self.put_behind(id),
+            false => {
+                self.put_behind(id);
+                self.alert(id);
+            }
         }
+    }
+    /// Das Fenster möchte gesehen werden. In der Leiste hüpft sein Symbol einmal, und der Strich darunter bleibt orange, bis es nach vorn kommt.
+    fn alert(&mut self, id: u32) {
+        let root = self.root_of(id);
+        // Wer schon vorn ist, wird gesehen.
+        if root == self.root_of(self.active) {
+            return;
+        }
+        let Some(window) = self.window(root).filter(|w| w.is_program() && !w.alert) else { return };
+        window.alert = true;
+        self.hop_window(root);
+        self.damage_taskbar();
+    }
+    fn quiet(&mut self, id: u32) {
+        let root = self.root_of(id);
+        if let Some(window) = self.window(root).filter(|w| w.alert) {
+            window.alert = false;
+            self.damage_taskbar();
+        }
+    }
+    /// Das Fenster, zu dem ein Dialog oder Menü gehört. In der Leiste steht nur dieses.
+    fn root_of(&self, mut id: u32) -> u32 {
+        for _ in 0..self.windows.len() {
+            match self.find(id) {
+                Some(window) if window.parent != 0 => id = window.parent,
+                _ => break,
+            }
+        }
+        id
     }
     /// Nutzt das eine Mal, falls es noch da ist.
     fn may_come_forward(&mut self, process: u32) -> bool {
@@ -2124,6 +2159,12 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
         }
         if flags & SET_ACTIVE != 0 && desktop.find(id).is_some_and(Window::is_shown) {
             desktop.request(id);
+        }
+        if flags & SET_ALERT != 0 {
+            desktop.alert(id);
+        }
+        if flags & SET_QUIET != 0 {
+            desktop.quiet(id);
         }
         Ok(())
     })

@@ -257,14 +257,36 @@ pub unsafe extern "system" fn FindWindowW(class: *const u16, title: *const u16) 
 pub unsafe extern "system" fn FindWindowA(class: *const u8, title: *const u8) -> u64 {
     FindWindowExA(0, 0, class, title)
 }
-/// Auf sich aufmerksam machen kann ein Fenster noch nicht. Zurück kommt, ob es aktiv war.
+/// Macht in der Leiste auf das Fenster aufmerksam. `invert` = 0 hört wieder auf. Zurück kommt, ob es aktiv war.
 #[bridge::export]
-pub extern "system" fn FlashWindow(window: u64, _invert: i32) -> i32 {
-    (window::GetActiveWindow() == window).into()
+pub unsafe extern "system" fn FlashWindow(window: u64, invert: i32) -> i32 {
+    flash(window, invert != 0)
 }
+#[repr(C)]
+pub struct Flash {
+    size: u32,
+    window: nt::Word,
+    flags: u32,
+    count: u32,
+    time: u32,
+}
+/// Wie oft und wie schnell es blinken soll, ist egal: Bei uns hüpft das Symbol einmal und bleibt dann markiert, bis das Fenster nach vorn kommt.
 #[bridge::export]
-pub unsafe extern "system" fn FlashWindowEx(info: *const [nt::Word; 4]) -> i32 {
-    FlashWindow(client::sign((*info)[1]), 0)
+pub unsafe extern "system" fn FlashWindowEx(info: *const Flash) -> i32 {
+    const KNOWN: u32 = 0xf; // Titelleiste, Taskleiste, ohne Ende, bis es vorn ist
+    let info = info.read();
+    if info.size as usize != size_of::<Flash>() || info.flags & !KNOWN != 0 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    flash(client::sign(info.window), info.flags & 3 != 0)
+}
+unsafe fn flash(handle: u64, on: bool) -> i32 {
+    let Some(id) = state().windows.get(&handle).map(|window| window.kernel) else { return fail(ERROR_INVALID_PARAMETER) };
+    let active = window::GetForegroundWindow() == handle;
+    if id != 0 {
+        NtUserSetWindowPos(id, &[0; 4], if on { nt::window::SET_ALERT } else { nt::window::SET_QUIET });
+    }
+    active.into()
 }
 // ---- Zugeschnittene Fenster ----
 

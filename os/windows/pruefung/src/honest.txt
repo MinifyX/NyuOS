@@ -50,3 +50,7 @@ Timer: 102 0 102 10
 Ende: 0 102
 Hinterlegt: 102 0 c0 5 102
 Falsch: 102 ffffffff/87 0 1004
+Aufmerksam 3: 0 87
+Aufmerksam 3: 0 87
+Aufmerksam 10: 0 87
+Aufmerksam: 0 87

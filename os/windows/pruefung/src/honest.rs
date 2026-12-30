@@ -41,6 +41,8 @@ extern "system" {
     fn SetTimer(window: nt::Word, number: nt::Word, time: u32, work: nt::Word) -> nt::Word;
     fn KillTimer(window: nt::Word, number: nt::Word) -> i32;
     fn PostQuitMessage(code: i32);
+    fn FlashWindow(window: nt::Word, invert: i32) -> i32;
+    fn FlashWindowEx(info: *const Flash) -> i32;
 }
 #[bridge::import]
 #[allow(clashing_extern_declarations)]
@@ -51,6 +53,14 @@ extern "system" {
     fn CreateEventW(security: nt::Word, manual: i32, set: i32, name: nt::Word) -> nt::Word;
     fn QueueUserAPC(work: unsafe extern "system" fn(nt::Word), thread: nt::Word, value: nt::Word) -> u32;
     fn Sleep(time: u32);
+}
+#[repr(C)]
+struct Flash {
+    size: u32,
+    window: nt::Word,
+    flags: u32,
+    count: u32,
+    time: u32,
 }
 #[repr(C)]
 struct Track {
@@ -278,5 +288,15 @@ pub unsafe fn run() -> String {
     }
     handlers(&mut out);
     waiting(&mut out);
+    // Auf sich aufmerksam machen. Mit einem richtigen Fenster prüft es der Kernel, dort ist die Leiste.
+    let size = core::mem::size_of::<Flash>() as u32;
+    for (size, flags) in [(size, 3), (size - 4, 3), (size, 0x10)] {
+        SetLastError(0);
+        let done = FlashWindowEx(&Flash { size, window: 1, flags, count: 1, time: 0 });
+        out += &format!("Aufmerksam {flags:x}: {done} {}\n", GetLastError());
+    }
+    SetLastError(0);
+    let done = FlashWindow(1, 1);
+    out += &format!("Aufmerksam: {done} {}\n", GetLastError());
     out
 }

@@ -1420,6 +1420,23 @@ pub fn test_windows(rounds: i32) {
     assert!(on(&mut |d| d.click(close.0, 105)).is_empty(), "Gesperrtes Fenster nimmt Klicks an");
     destroy(THREAD, THREAD, dialog).unwrap();
     set_position(THREAD, a, [0; 4], SET_ENABLED).unwrap();
+    // Ein Fenster hinten macht auf sich aufmerksam, bis es nach vorn kommt oder es lässt. Ein Dialog meldet sich über sein Fenster.
+    on(&mut |d| d.activate(b));
+    let alert = |d: &mut Desktop| d.find(a).unwrap().alert;
+    for (id, flag, wanted) in [(b, SET_ALERT, false), (a, SET_ALERT, true), (a, SET_QUIET, false), (a, SET_ALERT, true)] {
+        set_position(THREAD, id, [0; 4], flag).unwrap();
+        on(&mut |d| {
+            assert!(alert(d) == wanted && !d.find(b).unwrap().alert, "{id} {flag:x}");
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "aufmerksam {flag:x}");
+        });
+    }
+    on(&mut |d| {
+        d.activate(a);
+        assert!(!alert(d));
+        d.forget_launches();
+    });
+    messages();
     // Ein Menü bekommt Klicks, die Tastatur bleibt aber bei seinem Fenster.
     assert!(create(owner.clone(), 0, "".into(), [0, 0, 9, 9], POPUP, 0) == Err(Status::INVALID_PARAMETER));
     let menu = open(150, 200, a, POPUP);

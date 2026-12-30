@@ -101,6 +101,9 @@ pub const SET_DISABLED: u32 = 0x200;
 /// Rahmen vom Programm oder wieder von uns
 pub const SET_BARE: u32 = 0x400;
 pub const SET_FRAMED: u32 = 0x800;
+/// Macht in der Leiste auf sich aufmerksam, bis es nach vorn kommt, oder lässt es wieder.
+pub const SET_ALERT: u32 = 0x1000;
+pub const SET_QUIET: u32 = 0x2000;
 
 pub const TITLE_BAR: i32 = 34;
 /// Seite der Symbole in der Taskleiste, in echten Punkten entsprechend mehr
