@@ -958,6 +958,10 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::NewFolder | Action::NewFile => create_new(window, action == Action::NewFolder),
         Action::Pause => jobs::pause(!jobs::paused()),
         Action::Stop => jobs::stop(),
+        Action::Unfold => {
+            app.unfolded = !app.unfolded;
+            store::set_number(KEY, "Verlauf", app.unfolded.into());
+        }
         Action::All => app.all = !app.all,
         Action::Answer(at) => {
             let all = core::mem::take(&mut app.all);

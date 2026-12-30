@@ -15,6 +15,7 @@ mod desk;
 mod disk;
 mod fetch;
 mod folder;
+mod job;
 mod jobs;
 mod layer;
 mod menu;
@@ -67,6 +68,8 @@ const NAME: &str = "Dateien";
 const KEY: &str = r"Software\NyuOS\Dateien";
 const LOOKS_KEY: &str = r"Software\NyuOS\Dateien\Ansichten";
 const TICK: u64 = 1;
+/// Solange der Regenbogen über den Balken läuft
+const SHINE: u64 = 0x4e79_7533;
 /// Felder zum Tippen
 const FIND: usize = 0;
 const ADDRESS: usize = 1;
@@ -167,6 +170,8 @@ pub enum Action {
     Empty,
     Pause,
     Stop,
+    /// Verlauf und Einzelheiten dazu
+    Unfold,
     /// Antwort auf die Frage nach gleichen Namen, `All` gilt für alle weiteren
     Answer(usize),
     All,
@@ -237,6 +242,9 @@ pub struct App {
     /// Ausgeschnitten, gilt nur für diesen Stand der Zwischenablage.
     cut: (u32, Vec<Path>),
     job: Option<jobs::State>,
+    /// Der Verlauf dazu ist aufgeklappt.
+    unfolded: bool,
+    pass: job::Pass,
     all: bool,
     report: Option<Report>,
     notice: Option<String>,
@@ -460,7 +468,27 @@ unsafe fn ticked(window: u64) {
     }
     if had.0 || has.0 {
         update(window);
+        shine(window);
     }
+}
+/// Lässt den Regenbogen über den Balken laufen. Dabei ändert sich nur der Balken.
+unsafe fn shine(window: u64) {
+    let Some(app) = app(window) else { return };
+    let mut info = [0; nt::window::INFO_WORDS];
+    let _ = client::ntdll::NtUserGetDesktopInfo(&mut info);
+    let calm = info[23] & nt::option::BAR_CALM != 0;
+    let runs = !calm && app.job.as_ref().is_some_and(|job| app.pass.runs(job));
+    if !runs {
+        KillTimer(window, SHINE);
+        return;
+    }
+    SetTimer(window, SHINE, 16, 0);
+    let (target, area) = match (&app.desk, app.layout(size(window)).job) {
+        (Some(desk), _) => (desk.card, size(desk.card)),
+        (None, Some(area)) => (window, area),
+        _ => return,
+    };
+    InvalidateRect(target, &App::job_bar(&area), 0);
 }
 /// Der Stapel am Zeiger pendelt aus, wenn die Maus steht.
 unsafe fn settle(window: u64) {
@@ -1035,7 +1063,7 @@ unsafe fn create(window: u64) {
     let on = |name: &str| store::number(KEY, name) == Some(1);
     let new = App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
-        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), preview: None, asked: None,
+        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, asked: None,
         icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), carried: None };
@@ -1206,6 +1234,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             ((*limits)[6], (*limits)[7]) = (480, 380);
         }
         0x113 if first == TICK => ticked(window),
+        0x113 if first == SHINE => shine(window),
         0x100 => key(window, first as u32),
         0x102 => typed(window, first as u32),
         // WM_SYSKEYDOWN: Alt mit Enter, sonst was dort liegt

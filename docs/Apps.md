@@ -40,6 +40,7 @@ Baust du etwas, das fremde Formate liest, halte es ebenso.
 | `grafik` | Zeichnen, Farben, Schrift |
 | `bilder` | WebP und TIFF lesen |
 | `ordner` | Pfade, Ordner, Archive |
+| `restzeit` | Wie lange etwas noch dauert |
 | `windows/base`, `windows/client` | Grundlage für Programme ohne Standardbibliothek |
 | `windows/bridge` | Aufrufe für 64 und 32 Bit |
 | `windows/gui` | Fenster |

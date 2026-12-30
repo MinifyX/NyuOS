@@ -161,6 +161,17 @@ pub fn title(root: &[u16]) -> String {
     let label = if label.is_empty() { "Laufwerk" } else { &label };
     format!("{label} ({})", text(&root[..2.min(root.len())]))
 }
+/// Nummer des Datenträgers, auf dem das liegt. Bei Freigaben ohne Nummer steht der Name dafür.
+pub fn serial(path: &[u16]) -> Option<u32> {
+    let root: Path = match path {
+        [letter, 58, ..] => alloc::vec![*letter, 58, 92],
+        _ => path.split(|&unit| unit == 92).take(4).collect::<Vec<_>>().join(&92).into_iter().chain([92]).collect(),
+    };
+    let mut serial = 0u32;
+    unsafe { GetVolumeInformationW(ended(&root).as_ptr(), core::ptr::null_mut(), 0, &mut serial as *mut u32 as u64, 0, 0, 0, 0) };
+    // Der Name selbst wird nicht gemerkt.
+    Some(serial).filter(|&serial| serial != 0).or_else(|| Some(root.iter().fold(0x811c_9dc5, |sum: u32, &unit| (sum ^ u32::from(unit)).wrapping_mul(0x0100_0193))))
+}
 /// Startet einen Thread, der `work` ausführt und dann endet.
 pub fn spawn(work: Box<dyn FnOnce() + Send>) {
     unsafe extern "system" fn entry(argument: u64) -> u32 {

@@ -18,6 +18,7 @@ dateiart = { path = "../dateiart" }
 gui = { path = "../gui" }
 grafik = { path = "../../grafik" }
 ordner = { path = "../../ordner" }
+restzeit = { path = "../../restzeit" }
 papierkorb = { path = "../papierkorb" }
 
 [build-dependencies]
