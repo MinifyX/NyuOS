@@ -30,8 +30,46 @@ fn value(bytes: &[u8]) -> i32 {
         [] => 0,
     }
 }
+/// Nimmt Paare in irgendeinem Takt und legt sie im Takt des Mischers ab. Dazwischen geht es gerade weiter.
+pub struct Slow {
+    rate: u64,
+    most: usize,
+    last: [i32; 2],
+    /// So viele kamen schon.
+    count: u64,
+    all: Vec<[i16; 2]>,
+}
+impl Slow {
+    pub fn new(rate: u64, most: usize) -> Option<Slow> {
+        (rate > 0).then_some(Slow { rate, most, last: [0; 2], count: 0, all: Vec::new() })
+    }
+    pub fn is_full(&self) -> bool {
+        self.all.len() >= self.most
+    }
+    pub fn add(&mut self, pair: [i32; 2]) {
+        // Alle neuen Stellen zwischen dem letzten und diesem
+        while !self.is_full() && self.all.len() as u64 * self.rate <= self.count * RATE {
+            let place = self.all.len() as u64 * self.rate;
+            let part = (place + RATE - self.count * RATE) as i64;
+            let (from, whole) = (if self.count == 0 { pair } else { self.last }, RATE as i64);
+            if self.all.try_reserve(1).is_err() {
+                self.most = self.all.len();
+                return;
+            }
+            self.all.push([0, 1].map(|side| ((i64::from(from[side]) * (whole - part) + i64::from(pair[side]) * part) / whole).clamp(-32_768, 32_767) as i16));
+        }
+        (self.last, self.count) = (pair, self.count + 1);
+    }
+    pub fn finish(self) -> Option<Vec<[i16; 2]>> {
+        (!self.all.is_empty()).then_some(self.all)
+    }
+}
 /// `None`, wenn es keine WAV-Datei ist oder eine Art, die hier niemand kennt
 pub fn read(bytes: &[u8]) -> Option<Vec<[i16; 2]>> {
+    read_up_to(bytes, LONGEST)
+}
+/// Dasselbe für eine Aufnahme, aus der erst noch ein Klang wird. Höchstens `most` Paare
+pub fn read_up_to(bytes: &[u8], most: usize) -> Option<Vec<[i16; 2]>> {
     if bytes.get(..4)? != b"RIFF" || bytes.get(8..12)? != b"WAVE" {
         return None;
     }
@@ -57,7 +95,7 @@ pub fn read(bytes: &[u8]) -> Option<Vec<[i16; 2]>> {
             value(&data[from..from + form.wide])
         })
     };
-    let long = usize::try_from(count as u64 * RATE / form.rate).ok()?.min(LONGEST);
+    let long = usize::try_from(count as u64 * RATE / form.rate).ok()?.min(most);
     let mut all = Vec::new();
     all.try_reserve_exact(long).ok()?;
     all.extend((0..long as u64).map(|at| {
