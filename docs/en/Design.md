@@ -15,9 +15,9 @@ The repo has everything you need to make something that looks like NyuOS. You ca
 | `zeiger/` | Mouse pointers for Windows and macOS |
 | `hintergruende/` | Wallpapers for 16:9, ultrawide and MacBook |
 | `bewegung/ring.js` | The logo that reacts to clicks |
-| `entwuerfe/` | Approved drafts to look at and click through |
+| `entwuerfe/` | Current drafts to look at and click through |
 
-`uebersicht.html` shows everything on one page. To see it, run `python -m http.server` in the folder and open `http://localhost:8000/uebersicht.html`.
+Look at everything and try it out: [nyuos.de/en/design](https://nyuos.de/en/design/).
 
 Just want wallpapers, mouse pointers or sounds? They are ready to use under [Downloads](https://nyuos.de/en/downloads/).
 

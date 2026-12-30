@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="{{de||en}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{Das Design von NyuOS||The design of NyuOS}}</title>
+<meta name="description" content="{{Farben, Schrift, Zeichen, Bausteine und Bewegungen von NyuOS zum Ansehen und Ausprobieren, in Hell, Gedämpft und Dunkel.||Colors, type, icons, building blocks and motion of NyuOS to look at and try out, in light, dimmed and dark.}}">
+<!-- KOPF -->
+<link rel="stylesheet" href="/design.css">
+<style>:root{<!-- FARBEN -->}</style>
+</head>
+<body class="gestalt">
+<!-- LEISTE -->
+<main>
+<div class="fenster">
+<aside>
+  <nav class="inhalt" aria-label="{{Inhalt||Contents}}">
+    <a href="#grundsaetze"><i style="--f:#e8628f">%CHECK%</i>{{Grundsätze||Principles}}</a>
+    <a href="#farben"><i style="--f:#8a5ce6">%SLIDERS%</i>{{Farben||Colors}}</a>
+    <a href="#schein"><i style="--f:#e58a2b">%SUN%</i>{{Schein||Glow}}</a>
+    <a href="#schrift"><i style="--f:#4f6bd8">%PEN%</i>{{Schrift||Type}}</a>
+    <a href="#zeichen"><i style="--f:#2f8fe0">%GEAR%</i>{{Zeichen||Icons}}</a>
+    <a href="#logo"><i style="--f:#55555e">%POWER%</i>Logo</a>
+    <a href="#fenster"><i style="--f:#1f9d76">%SCREEN%</i>{{Fenster||Windows}}</a>
+    <a href="#bausteine"><i style="--f:#d9534f">%LIST%</i>{{Bausteine||Building blocks}}</a>
+    <a href="#bewegung"><i style="--f:#8a5ce6">%PULSE%</i>{{Bewegung||Motion}}</a>
+    <a href="#bilder"><i style="--f:#1f9d76">%MOON%</i>{{Hintergründe und Zeiger||Wallpapers and cursors}}</a>
+    <a href="#klaenge"><i style="--f:#e58a2b">%SOUND%</i>{{Klänge||Sounds}}</a>
+    <a href="#sprache"><i style="--f:#4f6bd8">%BUBBLE%</i>{{Sprache||Wording}}</a>
+    <a href="#mitnehmen"><i style="--f:#2f8fe0">%LOAD%</i>{{Mitnehmen||Take it with you}}</a>
+  </nav>
+  <div class="steuer">
+    <div class="wahlreihe" role="radiogroup" aria-label="{{Aussehen||Appearance}}" id="stufen">
+      <button type="button" role="radio" aria-checked="true" data-stufe="0">{{Hell||Light}}</button><button type="button" role="radio" aria-checked="false" data-stufe="100">{{Gedämpft||Dimmed}}</button><button type="button" role="radio" aria-checked="false" data-stufe="150">{{Dunkel||Dark}}</button>
+    </div>
+    <div class="punkte" role="radiogroup" aria-label="{{Akzentfarbe||Accent color}}" id="akzente"></div>
+    <label class="zeile"><span>{{Weniger Bewegung||Less motion}}</span><input type="checkbox" class="schalter" id="ruhe"></label>
+  </div>
+</aside>
+<div class="blatt">
+<header>
+  <i class="feld gross quelle">%SLIDERS%</i>
+  <h1>{{Das Design von NyuOS||The design of NyuOS}}</h1>
+  <p class="lead">{{Das System ist ruhig und grau, die Programme bringen die Farbe mit. Hier kannst du alles ansehen und ausprobieren: Schalte links auf Dunkel oder wähle eine Farbe, dann ändert sich die ganze Seite mit.||The system is calm and gray, the programs bring the color. Here you can look at everything and try it out: switch to dark or pick a color on the left and the whole page follows.}}</p>
+</header>
+
+<section id="grundsaetze"><h2>{{Grundsätze||Principles}}</h2>
+  <ol class="saetze">
+    <li><b>{{Ruhig zuerst||Calm first}}</b><p>{{Bunt wird es nur an kleinen Stellen, vor allem am Logo. Der Regenbogen kommt nie auf Flächen, Text oder Knöpfe.||Color appears only in small places, above all in the logo. The rainbow never goes on surfaces, text or buttons.}}</p></li>
+    <li><b>{{Jedes Leuchten hat eine Quelle||Every glow has a source}}</b><p>{{Ein Verlauf ist nie Dekoration. Er kommt von einem Symbol, das man sieht.||A gradient is never decoration. It comes from an icon you can see.}}</p></li>
+    <li><b>{{Schnell los, sanft ans Ziel||Off quickly, arrive gently}}</b><p>{{Nichts mit einem Ziel bewegt sich gleichförmig, und nichts hält dich auf.||Nothing with a destination moves evenly, and nothing holds you up.}}</p></li>
+    <li><b>{{Das Wichtigste zuerst||What matters first}}</b><p>{{Eine Seite zeigt nie eine endlose Liste. Der Rest liegt eine Ebene tiefer.||A page never shows an endless list. The rest is one level deeper.}}</p></li>
+    <li><b>{{Für alle bedienbar||Usable by everyone}}</b><p>{{Alles geht mit der Tastatur, und Farbe sagt nie allein etwas aus. Maßstab ist WCAG 2.2 AA.||Everything works from the keyboard, and color never carries meaning alone. The yardstick is WCAG 2.2 AA.}}</p></li>
+    <li><b>{{Klare Worte||Plain words}}</b><p>{{Ein Fehler sagt, was los ist und was du tun kannst.||An error says what happened and what you can do.}}</p></li>
+  </ol>
+</section>
+
+<section id="farben"><h2>{{Farben||Colors}}</h2>
+  <p>{{Diese Werte kommen direkt aus dem Quellcode von NyuOS. Jede Farbe hat einen Wert für jede Stufe von ganz hell bis ganz dunkel.||These values come straight from the source code of NyuOS. Each color has a value for every step from fully light to fully dark.}}</p>
+  <div class="karte tag">
+    <div class="kopf"><b>{{Ein Tag in NyuOS||A day in NyuOS}}</b><output id="uhrzeit">12:00</output></div>
+    <div class="streifen"><canvas aria-hidden="true"></canvas><input type="range" id="tag" min="0" max="1439" value="720" step="5" aria-label="{{Uhrzeit||Time of day}}"></div>
+    <small>{{Zieh durch den Tag. Morgens wird es zwei Stunden lang heller, ab 16 Uhr ruhiger und ab 20 Uhr dunkel.||Drag through the day. It gets lighter for two hours in the morning, calmer from 4 pm and dark from 8 pm.}}</small>
+  </div>
+  <div class="farbfelder" id="toene"></div>
+  <h3>{{Regenbogen||Rainbow}}</h3>
+  <p>{{Immer in dieser Reihenfolge und nur auf kleinen gezeichneten Dingen. Er trägt nie allein eine Bedeutung.||Always in this order and only on small drawn things. It never carries meaning alone.}}</p>
+  <div class="regenbogen"><i style="background:#ff4d8d"></i><i style="background:#ff9a3c"></i><i style="background:#ffd93b"></i><i style="background:#3ddc84"></i><i style="background:#38b6ff"></i><i style="background:#9b5cff"></i></div>
+  <h3>{{Kontrast, live gemessen||Contrast, measured live}}</h3>
+  <div class="kontrast" id="kontrast"></div>
+</section>
+
+<section id="schein"><h2>{{Schein||Glow}}</h2>
+  <p>{{Farbe leuchtet nur vom Symbol neben dem Titel aus, in genau dessen Farbe. Karten und Listen bleiben einfarbig. Je Fenster gibt es höchstens einen Schein. Auf dieser Seite sitzt er ganz oben am Titel.||Color only shines from the icon next to the title, in exactly that color. Cards and lists stay plain. A window has at most one glow. On this page it sits at the title at the very top.}}</p>
+  <div class="paar">
+    <figure><div class="mini gut" style="--f:#2f8fe0"><div><i class="feld">%DRIVE%</i><b>{{Speicher||Storage}}</b></div><span></span><span></span></div><figcaption><i class="ja">%CHECK%</i>{{Der Schein beginnt am Symbol und läuft weich aus.||The glow starts at the icon and fades out softly.}}</figcaption></figure>
+    <figure><div class="mini schlecht" style="--f:#2f8fe0"><div><i class="feld">%DRIVE%</i><b>{{Speicher||Storage}}</b></div><span></span><span></span></div><figcaption><i class="nein">%PLUS%</i>{{Verläufe ohne Quelle, auf Karten und in Ecken.||Gradients without a source, on cards and in corners.}}</figcaption></figure>
+    <figure><div class="mini gut" style="--f:#d92d44"><div><i class="feld">%WARNING%</i><b>{{Kennwort falsch||Wrong password}}</b></div><span></span><span></span></div><figcaption><i class="ja">%CHECK%</i>{{Stimmt etwas nicht, wechseln Symbol und Schein zusammen.||If something is wrong, icon and glow change together.}}</figcaption></figure>
+  </div>
+</section>
+
+<section id="schrift"><h2>{{Schrift||Type}}</h2>
+  <p>{{UwU Sans für alles, UwU Console in der Konsole. Beide sind frei und liegen NyuOS bei.||UwU Sans for everything, UwU Console in the console. Both are free and ship with NyuOS.}}</p>
+  <div class="karte probe" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="{{Eigenen Text ausprobieren||Try your own text}}">{{Franz jagt im komplett verwahrlosten Taxi quer durch Bayern||The quick brown fox jumps over the lazy dog}}</div>
+  <div class="gewichte"><span style="font-weight:300">300</span><span style="font-weight:400">400 Text</span><span style="font-weight:600">600 {{Knöpfe||Buttons}}</span><span style="font-weight:700">700 {{Titel||Titles}}</span></div>
+  <div class="paar zwei">
+    <div class="karte"><h3>{{Größen||Sizes}}</h3>
+      <dl class="masse"><div><dt style="font-size:23px;font-weight:700">{{Speicher||Storage}}</dt><dd>{{Seitentitel||Page title}} 23</dd></div><div><dt style="font-size:16px;font-weight:600">{{Was Platz braucht||What takes up space}}</dt><dd>{{Abschnitt||Section}} 16</dd></div><div><dt style="font-size:14px">{{Eigene Dateien||Your files}}</dt><dd>Text 14</dd></div><div><dt style="font-size:13px">{{12 Einträge||12 items}}</dt><dd>{{Statuszeile||Status bar}} 13</dd></div></dl></div>
+    <div class="karte"><h3>{{Ziffern||Digits}}</h3><p class="uhr" id="uhr">12:00:00</p><small>{{Alle Ziffern sind gleich breit. Läuft eine Uhr, wackelt nichts.||All digits have the same width. When a clock runs, nothing wobbles.}}</small></div>
+  </div>
+  <pre class="konsole"><b>C:\{{Benutzer||Benutzer}}\Mini></b> ping nyuos.de
+{{Antwort: 12 ms||Reply: 12 ms}}
+0O 1lI {} [] => != ~/ @#</pre>
+</section>
+
+<section id="zeichen"><h2>{{Zeichen||Icons}}</h2>
+  <p>{{Nur Striche mit runden Enden, 1,6 stark auf einem Feld von 20 × 20. Nie Emojis oder Buchstaben. Auch diese Zeichen kommen direkt aus dem Quellcode.||Only strokes with round ends, 1.6 wide on a 20 × 20 grid. Never emojis or letters. These icons come straight from the source code, too.}}</p>
+  <div class="zeichen"><!-- ZEICHEN --></div>
+  <h3>{{Farbe je Bereich||One color per area}}</h3>
+  <p>{{In Seitenleisten steht das Zeichen weiß auf einem farbigen Feld. Jeder Bereich behält seine Farbe, auch im Dunkeln.||In sidebars the icon sits in white on a colored tile. Each area keeps its color, even in the dark.}}</p>
+  <div class="bereiche">
+    <span><i class="feld" style="--f:#e8628f">%PEN%</i>{{Aussehen||Appearance}}</span><span><i class="feld" style="--f:#4f6bd8">%PERSON%</i>{{Konto||Account}}</span><span><i class="feld" style="--f:#2f8fe0">%DRIVE%</i>{{Speicher||Storage}}</span><span><i class="feld" style="--f:#1f9d76">%NET%</i>{{Netzwerk||Network}}</span><span><i class="feld" style="--f:#e58a2b">%TIMER%</i>{{Datum und Uhrzeit||Date and time}}</span><span><i class="feld" style="--f:#d9534f">%LIST%</i>{{Standardprogramme||Default programs}}</span><span><i class="feld" style="--f:#55555e">%SHIELD%</i>{{Datenschutz||Privacy}}</span><span><i class="feld" style="--f:#8a5ce6">%INFO%</i>{{Über dieses System||About this system}}</span>
+  </div>
+</section>
+
+<section id="logo"><h2>Logo</h2>
+  <p>{{Ein offener Ring mit einem Punkt. Drück drauf, halt ihn fest oder klick ein paarmal schnell hintereinander.||An open ring with a dot. Press it, hold it or click it a few times in quick succession.}}</p>
+  <div class="paar zwei">
+    <button type="button" class="karte ring" id="ring" aria-label="{{Logo drücken||Press the logo}}"><canvas></canvas></button>
+    <ul class="regeln">
+      <li><i class="ja">%CHECK%</i>{{Rundherum bleibt so viel frei, wie der Punkt breit ist.||Keep as much space around it as the dot is wide.}}</li>
+      <li><i class="ja">%CHECK%</i>{{Wartet das System, dreht sich der Ring einmal in 1,25 Sekunden.||When the system is waiting, the ring turns once every 1.25 seconds.}}</li>
+      <li><i class="ja">%CHECK%</i>{{Das Zeichen ist nie kleiner als 16 Punkte.||The symbol is never smaller than 16 points.}}</li>
+      <li><i class="nein">%PLUS%</i>{{Nicht verzerren, kippen oder umfärben.||Do not stretch, tilt or recolor it.}}</li>
+      <li><i class="nein">%PLUS%</i>{{Nicht zur Dekoration drehen lassen. Niemand wartet nur, damit man das Logo sieht.||Do not spin it for decoration. Nobody waits just to see the logo.}}</li>
+    </ul>
+  </div>
+</section>
+
+<section id="fenster"><h2>{{Fenster||Windows}}</h2>
+  <p>{{Eigene Programme haben Tiefe: Die Seitenleiste ist aus Glas, der Inhalt liegt als eigene Fläche darauf, und Karten schweben mit einem weichen Schatten. Links kannst du die Seiten wechseln.||Our own programs have depth: the sidebar is glass, the content is a sheet on top of it, and cards float with a soft shadow. You can switch pages on the left.}}</p>
+  <div class="tisch"><div class="demo" id="demo">
+    <div class="knopfzeichen" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="#e59a00"/></svg><svg viewBox="0 0 12 12"><path d="M1.500 1.500h9v9h-9z" stroke="#1fae58"/></svg><svg viewBox="0 0 12 12"><path d="M1.500 1.500l9 9m0-9l-9 9" stroke="#ee3f46"/></svg></div>
+    <div class="leiste" role="tablist" aria-label="{{Einstellungen||Settings}}"><b>{{Einstellungen||Settings}}</b>
+      <button type="button" role="tab" aria-selected="false" aria-controls="d0"><i class="feld" style="--f:#e8628f">%PEN%</i>{{Aussehen||Appearance}}</button>
+      <button type="button" role="tab" aria-selected="true" aria-controls="d1"><i class="feld" style="--f:#2f8fe0">%DRIVE%</i>{{Speicher||Storage}}</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="d2"><i class="feld" style="--f:#1f9d76">%NET%</i>{{Netzwerk||Network}}</button>
+    </div>
+    <div class="seite" id="d0" role="tabpanel" style="--f:#e8628f" hidden><h3><i class="feld mittel">%PEN%</i>{{Aussehen||Appearance}}</h3>
+      <div class="karte reihen"><label><span>{{Durchsichtige Leiste||See-through taskbar}}<small>{{Der Hintergrund scheint durch||The wallpaper shows through}}</small></span><input type="checkbox" class="schalter" checked></label><label><span>{{Alles einfärben||Tint everything}}<small>{{Ab Werk aus||Off by default}}</small></span><input type="checkbox" class="schalter"></label></div></div>
+    <div class="seite" id="d1" role="tabpanel" style="--f:#2f8fe0"><h3><i class="feld mittel">%DRIVE%</i>{{Speicher||Storage}}</h3>
+      <div class="karte"><div class="kopf"><b>{{Was Platz braucht||What takes up space}}</b><span>{{412 GB frei von 640 GB||412 GB free of 640 GB}}</span></div>
+        <div class="platz" role="img" aria-label="{{Programme 96 GB, eigene Dateien 78 GB, System 54 GB, frei 412 GB||Programs 96 GB, your files 78 GB, system 54 GB, free 412 GB}}"><i style="flex:96;background:#f47230"></i><i style="flex:78;background:#00b894"></i><i style="flex:54;background:#257de0"></i><i style="flex:412;background:var(--border)"></i></div>
+        <dl class="arten"><div><dt style="--f:#f47230">{{Programme||Programs}}</dt><dd>96 GB</dd></div><div><dt style="--f:#00b894">{{Eigene Dateien||Your files}}</dt><dd>78 GB</dd></div><div><dt style="--f:#257de0">System</dt><dd>54 GB</dd></div><div><dt style="--f:var(--border)">{{Frei||Free}}</dt><dd>412 GB</dd></div></dl></div></div>
+    <div class="seite" id="d2" role="tabpanel" style="--f:#1f9d76" hidden><h3><i class="feld mittel">%NET%</i>{{Netzwerk||Network}}</h3>
+      <div class="karte reihen"><label><span>{{Verbindung||Connection}}<small>{{Mit dem Internet verbunden||Connected to the internet}}</small></span><input type="checkbox" class="schalter" checked></label><label><span>Firewall<small>{{Fragt bei jedem Programm einmal||Asks once for every program}}</small></span><input type="checkbox" class="schalter" checked></label></div></div>
+  </div></div>
+</section>
+
+<section id="bausteine"><h2>{{Bausteine||Building blocks}}</h2>
+  <p>{{Alles hier lässt sich anklicken, auch mit der Tastatur.||Everything here can be used, with the keyboard too.}}</p>
+  <div class="teile">
+    <div class="karte"><h3>{{Knöpfe||Buttons}}</h3><div class="flucht"><button type="button" class="knopf voll">{{Speichern||Save}}</button><button type="button" class="knopf">{{Abbrechen||Cancel}}</button><button type="button" class="knopf rot">{{Löschen||Delete}}</button><button type="button" class="knopf" disabled>{{Zurück||Back}}</button></div><small>{{Je Karte ist nur einer gefüllt, die wichtigste Aktion.||Only one per card is filled, the main action.}}</small></div>
+    <div class="karte"><h3>{{Auswahl||Choices}}</h3><div class="wahlreihe breit" role="radiogroup" aria-label="{{Wann aufräumen||When to clean up}}"><button type="button" role="radio" aria-checked="false">{{Aus||Off}}</button><button type="button" role="radio" aria-checked="true">{{Wenn voll||When full}}</button><button type="button" role="radio" aria-checked="false">{{Wöchentlich||Weekly}}</button></div>
+      <div class="flucht"><label class="haken"><span><input type="checkbox" checked><svg viewBox="0 0 20 20" aria-hidden="true"><path pathLength="1" d="M5 10.6C6.4 11.5 7.6 12.9 8.5 14.6C10 11 12.2 7.8 15.4 5.3"/></svg></span>{{Papierkorb||Recycle bin}}</label><label class="haken"><span><input type="checkbox"><svg viewBox="0 0 20 20" aria-hidden="true"><path pathLength="1" d="M5 10.6C6.4 11.5 7.6 12.9 8.5 14.6C10 11 12.2 7.8 15.4 5.3"/></svg></span>Downloads</label></div></div>
+    <div class="karte"><h3>{{Felder||Fields}}</h3><label class="eingabe"><span>{{Name dieses PCs||Name of this PC}}</span><input type="text" value="{{Kirschblüte||Cherry blossom}}"></label><label class="eingabe falsch"><span>{{IP-Adresse||IP address}}</span><input type="text" value="192.168.1.300" aria-invalid="true"><small>{{Jede Zahl geht nur bis 255.||Each number only goes up to 255.}}</small></label></div>
+    <div class="karte"><h3>{{Regler||Sliders}}</h3><div class="regler"><div><span>{{Lautstärke||Volume}}</span><output></output></div><canvas tabindex="0" role="slider" aria-label="{{Lautstärke||Volume}}" aria-valuemin="0" aria-valuemax="100" data-wert="55" data-anfang="5"></canvas></div><div class="regler"><div><span>{{Musik||Music}}</span><output></output></div><canvas tabindex="0" role="slider" aria-label="{{Musik||Music}}" aria-valuemin="0" aria-valuemax="100" data-wert="38" data-anfang="0" data-farbe="#d9467e"></canvas></div><small>{{Der Strich verhält sich wie zähes Wasser. Zieh schnell und lass los.||The line behaves like thick water. Drag it quickly and let go.}}</small></div>
+    <div class="karte erlaubnis" style="--f:#ff7139"><img src="/design-firefox.webp" width="56" height="56" alt=""><h3>{{Darf Firefox ins Internet?||Allow Firefox to use the internet?}}</h3><p>{{NyuOS fragt bei jedem Programm einmal und merkt sich deine Antwort.||NyuOS asks once for every program and remembers your answer.}}</p><div class="zweier"><button type="button" class="knopf">{{Nicht erlauben||Don't allow}}</button><button type="button" class="knopf voll">{{Erlauben||Allow}}</button></div></div>
+    <div class="karte"><h3>{{Ladebalken||Progress}}</h3><div class="kopf"><span>Firefox<small id="schritt" data-schritte="{{Wird geladen …|Wird installiert …|Installiert||Downloading …|Installing …|Installed}}">{{Wird geladen …||Downloading …}}</small></span><output id="prozent">0 %</output></div><div class="balken" role="progressbar" aria-label="{{Installation||Installation}}" aria-valuemin="0" aria-valuemax="100"><i></i></div><button type="button" class="knopf" id="laden">{{Noch einmal||Once more}}</button><small>{{Der Stand kommt in Sprüngen, der Balken läuft trotzdem in einem Zug und überholt ihn nie.||Progress arrives in jumps, but the bar moves in one go and never overtakes it.}}</small></div>
+  </div>
+  <div class="karte prozente"><h3>{{Woher die Prozent kommen||Where the percentage comes from}}</h3>
+    <div class="anteile"><div><i></i><b>{{Laden||Download}}</b><span>0–60 %</span></div><div><i></i><b>{{Installieren||Install}}</b><span>60–100 %</span></div></div>
+    <dl>
+      <div><dt>{{Laden ist gemessen||Downloading is measured}}</dt><dd>{{Der Server sagt vorher, wie groß die Datei ist. NyuOS teilt, was schon da ist, durch diese Größe.||The server says up front how big the file is. NyuOS divides what has arrived by that size.}}</dd></div>
+      <div><dt>{{Installieren ist geschätzt||Installing is estimated}}</dt><dd>{{Ein Installer verrät nicht, wie weit er ist. NyuOS sieht deshalb zweimal pro Sekunde nach, wie viel auf der Platte dazugekommen ist. Erwartet wird das Vierfache der geladenen Datei, mindestens 400 MB.||An installer doesn't say how far along it is. So NyuOS checks twice a second how much has been added to the disk. It expects four times the size of the download, at least 400 MB.}}</dd></div>
+      <div><dt>{{Nie zu früh fertig||Never done too early}}</dt><dd>{{Kommt mehr dazu als erwartet, wird der Balken immer langsamer und wartet unter 100 %. Räumt der Installer auf, geht er nicht zurück. Fertig ist er erst, wenn der Installer sich beendet.||If more arrives than expected, the bar gets slower and slower and waits below 100%. If the installer cleans up, it doesn't go back. It is only done when the installer has finished.}}</dd></div>
+    </dl>
+    <p>{{Beispiel: Von einer Datei mit 80 MB sind 40 MB geladen. Das ist die Hälfte vom Laden, also 30 %. Später liegen 200 von erwarteten 400 MB auf der Platte, dann stehen dort 76 %. Schreibt gleichzeitig ein anderes Programm viel, liegt die Schätzung etwas daneben.||Example: 40 MB of an 80 MB file have arrived. That is half the download, so 30%. Later 200 of the expected 400 MB are on the disk, and it says 76%. If another program writes a lot at the same time, the estimate is a little off.}}</p></div>
+</section>
+
+<section id="bewegung"><h2>{{Bewegung||Motion}}</h2>
+  <p>{{Eine Bewegung antwortet auf etwas, das du getan hast, oder zeigt, dass gewartet wird. Sie hält nie auf: Tippen und Klicken gehen auch mittendrin.||Motion answers something you did or shows that the system is waiting. It never holds you up: typing and clicking work in the middle of it.}}</p>
+  <div class="karte bahnen" id="bahnen">
+    <div><span>{{Für alles mit einem Ziel||For everything with a destination}}<code>cubic-bezier(0.16, 1, 0.3, 1)</code></span><b><i style="transition-timing-function:cubic-bezier(.16,1,.3,1)"></i></b></div>
+    <div><span>{{Für Farbe auf langem Weg||For color over a long distance}}<code>cubic-bezier(0.33, 1, 0.68, 1)</code></span><b><i style="transition-timing-function:cubic-bezier(.33,1,.68,1)"></i></b></div>
+    <div class="aus"><span>{{Nie: gleichförmig||Never: even speed}}<code>linear</code></span><b><i style="transition-timing-function:linear"></i></b></div>
+    <button type="button" class="knopf voll">{{Abspielen||Play}}</button>
+  </div>
+  <p class="hinweis">{{Mit „Weniger Bewegung“ fallen Wellen und Gleiten weg. Das kannst du auch auf dieser Seite einschalten.||With less motion, waves and gliding are gone. You can turn that on for this page, too.}}</p>
+</section>
+
+<section id="bilder"><h2>{{Hintergründe und Zeiger||Wallpapers and cursors}}</h2>
+  <p>{{„Ring hell“ ist die Vorgabe. Jedes Motiv wird für jedes Bildschirmformat neu gesetzt und nie gestreckt.||The light ring is the default. Every picture is laid out anew for each screen format and never stretched.}}</p>
+  <div class="waende"><img src="/ring-hell.webp" width="960" height="540" alt="{{Ring hell||Light ring}}" loading="lazy"><img src="/ring-dunkel.webp" width="960" height="540" alt="{{Ring dunkel||Dark ring}}" loading="lazy"><img src="/ring-rosa.webp" width="960" height="540" alt="{{Ring rosa||Pink ring}}" loading="lazy"><img src="/ring-nacht.webp" width="960" height="540" alt="{{Ring Nacht||Night ring}}" loading="lazy"></div>
+  <img class="zeiger" src="/zeiger.webp" width="1152" height="512" alt="{{Alle 17 Mauszeiger auf hellem und dunklem Grund||All 17 cursors on light and dark}}" loading="lazy">
+  <p>{{17 Mauszeiger in dunkler Tinte mit weißem Rand. Farbe steht nur dort, wo sie etwas sagt.||17 cursors in dark ink with a white outline. Color appears only where it says something.}} <a href="/{{downloads||en/downloads}}/">{{Hintergründe und Zeiger herunterladen||Download wallpapers and cursors}}</a></p>
+</section>
+
+<section id="klaenge"><h2>{{Klänge||Sounds}}</h2>
+  <p>{{Leise und kurz, nie aufdringlich. Was selten vorkommt, darf länger klingen als das, was du ständig hörst.||Quiet and short, never pushy. Things that happen rarely may sound longer than what you hear all the time.}}</p>
+  <div class="flucht"><button type="button" class="knopf" data-ton="/laden/ton-start.mp3">Start</button><button type="button" class="knopf" data-ton="/laden/ton-nachricht.mp3">{{Nachricht||Message}}</button><button type="button" class="knopf" data-ton="/laden/ton-geraet.mp3">{{Gerät angesteckt||Device plugged in}}</button><button type="button" class="knopf" data-ton="/laden/ton-fertig.mp3">{{Fertig||Done}}</button><button type="button" class="knopf" data-ton="/laden/ton-wecker.mp3">{{Wecker||Alarm}}</button></div>
+  <details class="karte klaenge">
+    <summary><b>{{Alle <!-- ANZAHL --> Klänge||All <!-- ANZAHL --> sounds}}</b></summary>
+    <div class="spieler">
+      <button type="button" class="knopf" aria-label="{{Vorheriger Klang||Previous sound}}">%BACK%</button><button type="button" class="knopf" aria-label="{{Nächster Klang||Next sound}}">%FORWARD%</button>
+      <button type="button" class="knopf voll" data-an="{{Anhalten||Stop}}" data-aus="{{Alle nacheinander||Play all in a row}}">{{Alle nacheinander||Play all in a row}}</button><output></output>
+    </div>
+    <div class="klangliste"><!-- KLAENGE --></div>
+  </details>
+</section>
+
+<section id="sprache"><h2>{{Sprache||Wording}}</h2>
+  <p>{{Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun. Ein Fehlercode geht nie verloren, er steht unter „Mehr anzeigen“.||Short and direct. Buttons are named after what they do. An error code is never lost, it is under “Show more”.}}</p>
+  <div class="karte worte">
+    <div><span><i class="ja">%CHECK%</i>{{So||Like this}}</span><span><i class="nein">%PLUS%</i>{{So nicht||Not like this}}</span></div>
+    <div><span>{{Das Kennwort stimmt nicht. Versuch es noch einmal.||That password is not right. Try again.}}<details class="mehr"><summary><span class="zu">{{Mehr anzeigen||Show more}}</span><span class="auf">{{Weniger anzeigen||Show less}}</span></summary>{{Fehlercode||Error code}} <code>0x8007052E</code></details></span><span>{{Anmeldefehler 0x8007052E||Sign-in error 0x8007052E}}</span></div>
+    <div><span>{{Löschen||Delete}}</span><span>OK</span></div>
+    <div><span>{{Dieser Ordner ist leer.||This folder is empty.}}</span><span>{{Keine Elemente zur Anzeige vorhanden||No items available for display}}</span></div>
+    <div><span>{{Niemand hört mit.||Nobody is listening in.}}</span><span>{{Keine Anzeichen gefunden, dass jemand mithört.||No signs found that someone is listening in.}}</span></div>
+  </div>
+</section>
+
+<section id="mitnehmen"><h2>{{Mitnehmen||Take it with you}}</h2>
+  <p>{{Im Designpaket liegen die Regeln, Farben als CSS, Logo, Schriften, Zeiger, Hintergründe und die gültigen Entwürfe. Darin steht immer nur, was gerade gilt.||The design package contains the rules, colors as CSS, logo, fonts, cursors, wallpapers and the current mockups. It only ever holds what applies right now.}}</p>
+  <pre class="konsole">&lt;link rel="stylesheet" href="farben.css"&gt;
+
+.karte { background: var(--surface); color: var(--ink); }
+.knopf { background: var(--accent); transition: 300ms var(--ease); }</pre>
+  <div class="flucht"><a class="knopf voll" href="https://github.com/MinifyX/NyuOS-Design/archive/refs/heads/main.zip">{{Alles herunterladen||Download everything}}</a><a class="knopf" href="https://github.com/MinifyX/NyuOS-Design">{{Auf GitHub ansehen||View on GitHub}}</a><a class="knopf" href="https://github.com/MinifyX/NyuOS-Design/blob/main/DESIGN.md">{{Alle Regeln||All rules (German)}}</a></div>
+  <p class="hinweis">{{Code und Regeln stehen unter der GPL-2.0-or-later, Bilder wahlweise auch unter CC BY-SA 4.0, Schriften unter der OFL. Für den Namen und das Logo NyuOS gibt es keine Markenrechte dazu.||Code and rules are GPL-2.0-or-later, images alternatively CC BY-SA 4.0, fonts OFL. This does not include trademark rights to the NyuOS name and logo.}}</p>
+</section>
+</div></div>
+
+<!-- FUSS -->
+</main>
+<script type="application/json" id="werte"><!-- WERTE --></script>
+<script type="module" src="/seite.js"></script>
+<script type="module" src="/design.js"></script>
+</body>
+</html>

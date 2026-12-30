@@ -1680,7 +1680,7 @@ def run_test(boot, name, broken_sector):
         if strange := {asked for asked in net.names if asked != "server.test" and not asked.startswith("ptbtime")}:
             net.wrong.append(f"Vom Agenten gefragt: {strange}")
     if net and net.wrong:
-        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9])
+        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9]) + f"\nNach einer Adresse gefragt: {', '.join(net.leased)}"
     text += wrong
     # Die VM wurde hart beendet. Trotzdem muss der Datenträger in Ordnung sein.
     if own_disk and OK in text:
@@ -1774,7 +1774,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith("Test/")}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.
