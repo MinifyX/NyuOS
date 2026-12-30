@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod color;
 mod glyf;
+pub mod layout;
 mod map;
 pub mod paint;
 
