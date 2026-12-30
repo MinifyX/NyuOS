@@ -21,7 +21,8 @@ struct Resource {
 }
 type Connect = unsafe extern "system" fn(*const Resource, *const u16, *const u16, u32) -> u32;
 type Cancel = unsafe extern "system" fn(*const u16, u32, i32) -> u32;
-type Restore = unsafe extern "system" fn(u64, *const u16) -> u32;
+// Das Fenster ist in 32 Bit nur halb so breit, sonst verrutscht der Stapel.
+type Restore = unsafe extern "system" fn(nt::Word, *const u16) -> u32;
 
 const KEEP: u32 = 1; // CONNECT_UPDATE_PROFILE
 const BAD_LOGON: u32 = 1326;

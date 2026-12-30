@@ -114,5 +114,8 @@ unsafe fn library() {
     // Die Konsole vererbt sich, auch wenn der Aufrufer die Handles selbst nennt.
     let (text, code) = output("C:\\Programme\\pruefung.exe befehle-erbe", "C:\\", b"");
     assert!(code == 0 && text == b"geerbt\r\n", "{code} {}", String::from_utf8_lossy(&text));
+    // Ein eigener Befehl. Er holt seine Bibliothek erst beim Benutzen, mit `/n` wie an der Konsole.
+    let (text, code) = output("cmd /d /n /c rechte C:\\Windows", "C:\\", b"");
+    assert!(code == 0 && text.starts_with(b"Besitzer: "), "{code} {}", String::from_utf8_lossy(&text));
     say!("system und _popen: OK");
 }
