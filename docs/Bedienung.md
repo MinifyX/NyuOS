@@ -54,6 +54,8 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 
+Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt beim Öffnen von dort zurück. Beim Vergrößern und beim Anordnen am Rand gleitet es an seinen neuen Platz. Wer es ruhiger mag, stellt unter „Bedienungshilfen“ weniger Bewegung ein.
+
 ## Tastenkürzel
 
 „Start“ ist die Starttaste. Auf den meisten Tastaturen ist das die Taste mit dem Windows-Logo, bei Apple ist es ⌘.

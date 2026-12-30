@@ -54,6 +54,8 @@ The ring around your picture fills with every digit, and the last one unlocks by
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
 
+A window you minimize flies into its icon in the bar and comes back from there. When you maximize it or snap it to an edge, it glides to its new place. If you prefer it calmer, turn on less motion under "Bedienungshilfen" (accessibility).
+
 ## Keyboard shortcuts
 
 "Start" is the Start key. On most keyboards it is the key with the Windows logo, on Apple keyboards it is ⌘.
