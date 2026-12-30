@@ -804,6 +804,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 - **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
 - **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen. Jeder Ordner ist eine eigene Karte mit Abstand zur anderen, die aktive erkennt man an dunklerem Rand, fettem Namen und Strich (Wunsch vom 30.12.2026).
 - **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
+- **Mehr Formate, fest eingebaut (Wunsch vom 30.12.2026, Umfang wie bei den PowerToys):** In Vorschau und Detailbereich auch SVG, Markdown, Quelltext mit Farben, PDF, Druckdateien für 3D-Drucker (`.gcode`, `.bgcode`) und QOI. Vorschaubilder in den Kacheln für SVG, PDF, G-Code, QOI und 3D-Modelle (`.stl`, dazu `.3mf` für Bambu Studio). Nichts davon muss man einschalten. Fremde Dateien liest ein eigener Prozess ohne Rechte, Skripte darin laufen nie, und Bilder aus dem Netz lädt die Vorschau nicht. Markdown und Farben teilt sie sich mit dem Editor
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
   Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
@@ -834,7 +835,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 | Befehle | Eingabezeile im aktuellen Ordner, Pfad kopieren, als Administrator öffnen, eigene Befehle und Skripte als Knopf |
 | Arbeitsbereiche | Tabs und geteilte Fenster unter einem Namen speichern und mit einem Klick öffnen |
 
-Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen oder verschieben, führt ein Verweis dorthin. Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
+Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen, umbenennen, verschieben oder überschreiben, steht es künftig gleich in der Meldung von „Dateien“ (Wunsch vom 30.12.2026): Symbol und Name des Programms, bei mehreren alle, dazu „Zum Fenster“, „Beenden“ und „Noch einmal“. Beenden fragt das Programm erst freundlich, damit es sichern kann. Bei Ordnern steht auch, welche Datei darin es ist. Dieselbe Angabe bekommen „Editor“ und die anderen eigenen Programme beim Speichern, und im Rechtsklick gibt es „Wer benutzt das?“. Die Abfrage dafür gibt es schon (`rstrtmgr`). Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
 
 **Aussehen:** neutral wie Einstellungen und Systemmonitor, hell und dunkel, viel Luft. Der Pro-Modus ergänzt Werkzeuge, er baut das Fenster nicht um. Das Kontextmenü bleibt kurz, Seltenes steht unter „Mehr“. `Win+E` öffnet „Dateien“, `Strg+K` sucht Befehle, alles geht auch nur mit der Tastatur. Der Entwurf wird vor dem Bau als Bild abgestimmt.
 
@@ -1323,9 +1324,49 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
 - **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
 - **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
-- **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
+- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** wie in [UwUNotes](https://github.com/MinifyX/UwUNotes-Client), Schreibweise `Einfach`:
+  - **Bausteine** statt Regex: Zahl, Wort, Irgendwas, Leerzeichen, IP-Adresse, MAC-Adresse, Datum, E-Mail, Eins von, Zeilenanfang, Zeilenende, Neue Zeile, Leere Zeile. Sie stehen als kleine Marken im Suchfeld und sind nummeriert
+  - **Ersetzen** nutzt sie wieder: `{1}`, `{2}`, `{1+10}` rechnet, `{Nr}` zählt durch
+  - Darunter steht in einem Satz, was gesucht wird. Eine **Vorschau** zeigt jeden Treffer vorher und nachher, mit Haken zum Auslassen
+  - **Aus Markierung:** Ein markiertes Beispiel wird zum Muster. Dazu Vorlagen, eigene Muster und zuletzt benutzte
+  - Nichts gefunden: Er zeigt Zeilen, die fast passen, und warum
+  - **Regex** bleibt als zweite Schreibweise, Umschalten übersetzt in beide Richtungen. Ein Muster darf den Editor nie einfrieren
+  - Dieselbe Schreibweise und dieselben Tests wie `simple_pattern` in UwUNotes. Das dortige Paket `regex` kommt nicht mit, die Suche rechnet selbst und immer in linearer Zeit. UwUNotes steht unter GPL-3, NyuOS unter GPL-2 oder neuer: Übernommener Code braucht Minis Freigabe unter unserer Lizenz
+- **Markdown-Vorschau** neben dem Text, rollt mit. Bilder aus dem Netz lädt sie erst auf Klick, Skripte nie
+- **Zeilennummern** und einfache **Farben** für JSON, XML, INI, Batch und Markdown, von selbst passend zur Datei, abschaltbar
+- **Wörter zählen** unten in der Leiste, bei einer Markierung nur diese
+- **Bleibt schlicht:** Beim Öffnen einer Textdatei sieht man nur Text. Nummern und Farben kommen nur bei Dateien, zu denen sie passen, die Vorschau bei Markdown mit einem Klick
+- **Kann nicht:** Schriften und Bilder im Text wie in Word, Projekte und Erweiterungen. Dafür gibt es andere Programme
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Kleine Helfer im System (Wunsch vom 30.12.2026)
+
+Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von Microsoft. Mini geht die Liste der Reihe nach durch, hier steht der Stand. Jeder Helfer lässt sich abschalten, und jedes Kürzel steht bei den Tastenkürzeln und lässt sich ändern.
+
+**Beschlossen**
+
+- **Fenster bewegen sich (in Arbeit):** Verkleinern fliegt zum Symbol in der Leiste und zurück, Vergrößern, Zurück und Anordnen wachsen an den neuen Platz. Gilt auch für Programme mit eigener Titelleiste. Bedienen geht sofort, mitten in der Bewegung umkehren auch. Bei „Weniger Bewegung“ ist alles gleich da
+- **Fenster einrasten:** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon
+- **Eigene Aufteilungen (Vorbild FancyZones):** Man zeichnet sich die Felder für seinen Bildschirm selbst: teilen, ziehen, zusammenlegen, Abstand wählen, mehrere speichern und je Bildschirm eine benutzen. Beim Ziehen mit gedrückter Umschalttaste leuchten die Felder auf, über zwei Felder gezogen nimmt das Fenster beide. Programme merken sich ihr Feld, wenn man will. Zuerst kommt ein Entwurf als Bild
+- **Umgebungsvariablen:** eigene Seite im Admin Center, für das eigene Konto und für den ganzen PC (nur als Administrator). `PATH` steht als Liste, jeder Ordner eine Zeile, mit Verschieben und einem Hinweis, wenn es einen Ordner nicht gibt. Profile fassen mehrere zusammen und lassen sich an- und ausschalten. Jede Änderung lässt sich zurücknehmen. Die Suche findet die Seite unter „Umgebungsvariablen“ und „PATH“
+- **Immer vorn:** Starttaste+Umschalt+T heftet das vordere Fenster an, noch einmal löst es wieder. Man sieht am Rand, dass es angeheftet ist
+- **Wach bleiben:** Kachel mit einer Tasse im Kontrollzentrum. Solange sie an ist, geht der Bildschirm nicht aus und der PC nicht in den Ruhezustand. Wahlweise für 30 Minuten, 2 Stunden oder bis man sie ausschaltet. Von Hand sperren geht weiter. Ein Zeichen in der Leiste erinnert daran. Nach einem Neustart ist sie aus
+- **Farbpipette überall:** Starttaste+Umschalt+C, mit Lupe um den Zeiger. Ein Klick kopiert den Farbcode, die letzten Farben bleiben zur Auswahl. Dieselbe Pipette wie in „Bildschirmfoto“ und „Malen“
+- **Befehle in der Suche:** Die Suche mit Starttaste+Leertaste findet auch Befehle, zum Beispiel „Sperren“, „Dunkel“, „WLAN aus“ oder „Papierkorb leeren“. Kein eigenes Fenster dafür. Was löscht oder ausschaltet, fragt vorher
+- **„Meintest du …?“ in der Konsole:** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn. Bei Befehlen, die löschen oder überschreiben, steht er nur zum Nachbessern in der Zeile
+- **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
+- **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist
+- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+- **Wer blockiert die Datei?** Steht direkt in der Meldung von „Dateien“, siehe Abschnitt 11
+- **Vorschau für mehr Dateiarten** in „Dateien“, siehe Abschnitt 11
+
+**Noch nicht entschieden**
+
+- **Einfügen als …:** Kopiertes als reinen Text, Markdown oder anderes einfügen
+- **Mehrere virtuelle Schreibtische**
+
+**Gibt es schon oder steht woanders im Plan:** Regler für jedes Programm, Spielmodus, Fokus, Suche wie Spotlight, Verlauf der Zwischenablage, viele Dateien umbenennen, Schnellvorschau mit der Leertaste, Hell und Dunkel nach Uhrzeit, Lineal und Text lesen („Bildschirmfoto“)
 
 ### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
@@ -1334,8 +1375,15 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
-- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
+- **Umrechnen:** metrisch und imperial in beide Richtungen: Länge, Fläche, Volumen, Gewicht, Tempo, Temperatur, dazu Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
+- **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
+- **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
+- **Gehalt:** Brutto-Netto-Rechner für Deutschland: Steuerklasse, Kinder, Kirchensteuer, Krankenkasse. Er rechnet nach dem amtlichen Ablaufplan des Bundesfinanzministeriums, Werte je Jahr, das Jahr steht dabei. Fehlen Werte für ein neues Jahr, sagt er das. Keine Steuererklärung
+- **Kleines Fenster:** nur Anzeige und Tasten, bleibt über allen anderen Fenstern
+- **Variablen:** Ergebnisse unter a, b, c und so weiter merken und in der nächsten Rechnung benutzen
+- **Einfügen:** Eine ganze Rechnung lässt sich hineinkopieren, mit Komma oder Punkt
+- **Ideen, noch nicht entschieden:** Statistik, Brüche als Ergebnis, Gleichungen lösen, Taste für Mehrwertsteuer, Verlauf durchsuchen und speichern, Rabatt und Rechnung teilen
 - **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
 - **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
 - **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
@@ -1347,20 +1395,61 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
 - **Danach** liegt das Bild in der Zwischenablage und unter „Bilder\Screenshots“. Eine kleine Vorschau unten rechts führt zum Bearbeiten
-- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Geschwärztes ist wirklich weg und nicht nur überdeckt
+- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Solange man bearbeitet, lässt sich jeder Schritt zurücknehmen. Beim Speichern und Kopieren wird alles fest ins Bild gebrannt (Mini, 30.12.2026), Geschwärztes ist dann wirklich weg und nicht nur überdeckt
 - **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
 - **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
-- **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
+- **Verdecken:** schwärzen, verpixeln oder weichzeichnen. Verpixeltes und Weichgezeichnetes lässt sich bei Text manchmal zurückrechnen. Deshalb bleibt Schwärzen der Vorschlag für Geheimes, und verpixelt wird mit etwas Zufall
+- **Video und GIF:** Bereich, Fenster oder Bildschirm aufnehmen, mit Pause, danach vorn und hinten kürzen. Video mit Ton, GIF ohne
+- **Lange Seite:** rollt ein Fenster von selbst durch und setzt es zu einem Bild zusammen
+- **Text lesen (O1):** Text aus dem Bild auswählen und kopieren, auch QR-Codes. Einen Link öffnet er nie von selbst. Alles bleibt auf dem PC
+- **Messen und Farben:** Lineal für Abstände in Punkten, Pipette mit Farbcode zum Kopieren
+- **Anheften:** Eine Aufnahme bleibt als kleines Fenster über allen anderen
+- **Verlauf:** die letzten Aufnahmen zum Wiederfinden. Gelöschte verschwinden auch dort
+- **Mauszeiger:** wählbar, ob er mit aufs Bild kommt. Ab Werk nicht
+- **Fester Ordner:** ein eigenes Tastenkürzel, das ohne Nachfrage in einen gewählten Ordner speichert
+- **Kommt nicht (Mini, 30.12.2026):** Übersetzen. Ein Schmuckrahmen um Fenster ist nicht nötig
+- **Reihenfolge:** zuerst Aufnehmen, Bearbeiten, Verlauf, Messen und Anheften, dann lange Seite, zuletzt Texterkennung und Video, denn dafür fehlen noch Grundlagen (O1 und 9.2a)
 
 ### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
-- **Stift und Finger** auf Tablets und Convertibles, mit Druck
-- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig
+- **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
+- **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung. In der Pinselwerkstatt baut man eigene. Photoshop-Pinsel (`.abr`) lassen sich laden, zuerst nur die Pinselspitze: Das Format ist nicht offen beschrieben, Vorlage zum Nachlesen sind Krita und GIMP. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert
+- **Beim Zeichnen:** Linien glätten, am Ende einer Form kurz halten macht sie sauber, Verwischen, Verflüssigen, Symmetrie (zwei Seiten, vier Seiten, Kreis), Farbe auf eine Fläche ziehen zum Füllen, Vorlage daneben anheften
+- **Ebenen:** Deckkraft, Mischarten, Deckendes sperren, Schnittmaske, umsortieren, zusammenlegen
+- **Farben:** Farbkreis, passende Farben dazu, eigene Paletten speichern, Farbverläufe
+- **Pixelbilder:** Raster, harte Kanten, Vergrößern ohne Weichzeichnen. Das Raster erscheint beim Heranzoomen von selbst
+- **Filter:** Helligkeit, Kontrast, Sättigung, Weichzeichnen, Schärfen, mit Vorschau
+- **Hintergrund entfernen:** zuerst über Farbe und Kanten. Für Fotos mit Personen braucht es ein Modell wie bei der Motiverkennung, das ist noch offen
+- **Spiegeln** waagerecht und senkrecht
+- **Zeitraffer:** das Entstehen des Bildes als Video, abschaltbar. Braucht 9.2a
+- **Stift und Finger** auf Tablets und Convertibles, mit Druck. Zwei Finger tippen heißt rückgängig, drei Finger wiederholen
+- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig. Bilder mit Ebenen speichert es als OpenRaster (`.ora`), das lesen auch Krita und GIMP
+- **Reihenfolge:** zuerst Grundwerkzeuge, Ebenen, Pinsel, Symmetrie und Raster, dann Filter und Verflüssigen, zuletzt Zeitraffer und Hintergrund entfernen bei Fotos
 - **Dieselben Werkzeuge** wie beim Bearbeiten eines Bildschirmfotos, nur einmal gebaut. Fotos verbessern bleibt bei „Fotos“
 - **`mspaint`** öffnet es. Auch einzeln für Windows (W1)
+
+### Grafiktabletts (Wunsch vom 30.12.2026)
+
+Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon S620** (8192 Druckstufen, zwei Tasten am Stift, vier am Tablett).
+
+- **G1 Lesen:** Tabletts über USB-HID im Kern, zuerst das S620. Danach die Geräte aus den Beschreibungen von [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) (368 Dateien am 30.12.2026, je Gerät Größe, Druckstufen, Tasten und Kennung als JSON). Welches Format die Daten haben, steht dort in C#, das schreiben wir in Rust selbst
+- **Lizenz:** OpenTabletDriver steht unter LGPL-3.0. Vor dem Mitliefern der Beschreibungen klären, wie sie gekennzeichnet werden müssen und ob sie als eigene Dateien daneben liegen
+- **G2 Programme:** `WM_POINTER` mit Druck und Neigung, dazu `wintab32.dll`, denn viele Malprogramme und Photoshop fragen danach. Ohne beides bewegt das Tablett nur die Maus
+- **G3 Einstellen:** Einstellungen, Bluetooth & Geräte, Grafiktablett: Fläche auf dem Tablett, Bildschirm, Seitenverhältnis halten, Druckkurve mit Probefeld, Tasten belegen, drehen für Linkshänder. Eigene Einstellungen je Programm. Erkannt wird das Tablett von selbst
+- **G4 Von OpenTabletDriver übernehmen:** `settings.json` hineinziehen übernimmt Fläche, Bildschirm, Druckschwelle, Tasten und relativen Modus. Was sich nicht übernehmen lässt, etwa eigene Filter, steht danach mit Namen da. Eigene Gerätebeschreibungen lassen sich genauso laden
+- **Erweiterungen von OpenTabletDriver** sind .NET-Programme. Sie laufen nicht im Kern. Möglich wird das erst mit .NET, dann in einem eigenen Prozess mit wenig Rechten. Ob das geht, ist noch offen
+- **G5 iPad mit Apple Pencil als Grafiktablett (Mini, 30.12.2026, Testgerät iPad mit Pencil Pro):**
+  - **Ohne App:** QR-Code scannen, Safari öffnet eine Seite vom eigenen PC. Druck und Neigung kommen dort an, die Stiftspitze auch schon kurz vor dem Berühren. Handballen zählt nicht als Stift
+  - **Mit der NyuOS-App (N1):** dazu Drehen um die eigene Achse, Zusammendrücken und Rückmeldung zum Fühlen. Safari liefert Drehen nicht verlässlich und Zusammendrücken gar nicht (nachgelesen am 30.12.2026 im Quelltext von WebKit)
+  - **Bild:** wahlweise nur als Zeichenfläche oder mit dem Bild von „Malen“ auf dem iPad. Das zweite braucht schnelles Videopacken (9.2a)
+  - **Sicher:** nur nach dem Koppeln, verschlüsselt und nur im eigenen Netz. Das iPad darf nur zeichnen, keine Tasten senden. Eine Anzeige zeigt, wenn es verbunden ist, ein Klick trennt
+  - **Offen:** Das Zertifikat für die Seite, Safari verlangt HTTPS für die ganz feine Stiftspur. Safari verliert nach dem Wechsel in eine andere App die Verbindung, die Seite muss sich neu verbinden
+  - **USB-C-Kabel** erst später, dafür gibt es keinen amtlich beschriebenen Weg. Procreate selbst gibt den Stift nicht an andere Geräte weiter
+- **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
+- **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
