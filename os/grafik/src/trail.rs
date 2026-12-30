@@ -539,11 +539,13 @@ impl Glaze {
 /// Wie sehr eine Maske dieses Feld eines so großen Bilds deckt, bis 255
 fn covered(mask: &[u8], (x, y): (i32, i32), (wide, high): (i32, i32)) -> i32 {
     let at = |x: i32, y: i32| i32::from(is_in(mask, x, y)) * 255;
-    let (across, down) = ((2 * x + 1) * MASK_COLUMNS as i32 * 8 / wide - 8, (2 * y + 1) * MASK_ROWS as i32 * 8 / high - 8);
-    let ((column, right), (row, low)) = ((across.div_euclid(16), across.rem_euclid(16)), (down.div_euclid(16), down.rem_euclid(16)));
-    let sum = (at(column, row) * (16 - right) + at(column + 1, row) * right) * (16 - low) + (at(column, row + 1) * (16 - right) + at(column + 1, row + 1) * right) * low;
-    // Das Netz ist grob. Steiler sieht der Rand nicht unscharf aus.
-    ((sum / 256 - 128) * 2 + 128).clamp(0, 255)
+    let (across, down) = ((2 * x + 1) * MASK_COLUMNS as i32 * 8 / wide, (2 * y + 1) * MASK_ROWS as i32 * 8 / high);
+    // Das Netz ist grob. Über drei Felder verteilt wird aus Treppen eine Kurve (B-Spline), jede Gewichtung hat zusammen 512.
+    let shares = |part: i32| [(16 - part) * (16 - part), 512 - (16 - part) * (16 - part) - part * part, part * part];
+    let (columns, rows) = (shares(across.rem_euclid(16)), shares(down.rem_euclid(16)));
+    let sum: i32 = (-1..).zip(rows).map(|(dy, low)| low * (-1..).zip(columns).map(|(dx, right)| right * at(across.div_euclid(16) + dx, down.div_euclid(16) + dy)).sum::<i32>()).sum();
+    // Steiler sieht der Rand nicht unscharf aus.
+    (((sum >> 18) - 128) * 2 + 128).clamp(0, 255)
 }
 /// Färbt, was die Maske auf einem so großen Bild deckt. `size` und alles andere zählt in echten Punkten.
 pub fn wash(canvas: &mut Canvas, mask: &[u8], size: (i32, i32), color: Color, amount: i32) {

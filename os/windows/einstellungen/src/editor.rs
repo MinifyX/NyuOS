@@ -1409,7 +1409,8 @@ impl Editor {
         if self.side == 2 {
             self.draw_painted(canvas);
             if let Some((_, mask)) = &self.under {
-                trail::wash(canvas, mask, size, accent(), 110);
+                // Immer blau: Die Farbe der Bedienung kann grau sein, auf einem grauen Bild sähe man sie nicht.
+                trail::wash(canvas, mask, size, 0x4f7cff, 130);
             }
             if self.tool == PEN {
                 self.draw_pen(canvas);
