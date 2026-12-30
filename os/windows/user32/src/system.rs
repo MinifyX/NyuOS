@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Fragen an das System
 use crate::{gdi::{GetObjectA, GetObjectW, GetStockObject}, *};
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use nt::{lock::*, window::TINTED};
 
 /// Höchstens so viele ms zwischen zwei Klicks
@@ -72,8 +72,24 @@ pub fn accent() -> u32 {
         known => known & 0xff_ffff,
     }
 }
-/// Der Benutzer hat eine andere gewählt.
+/// Macht dieses Programm bei Gedämpft und Dunkel mit? Fremde bleiben hell, für sie sind die Systemfarben von Windows gemacht.
+static FOLLOWS: AtomicBool = AtomicBool::new(false);
+/// Ab jetzt macht es mit.
+#[bridge::export]
+pub extern "system" fn NyuUseShade() {
+    if !FOLLOWS.swap(true, Relaxed) {
+        unsafe { client::ntdll::NyuSetOption(nt::option::OPTION_SHADE_TELL, 1) };
+        forget_accent();
+    }
+}
+/// Stufe, in der dieses Programm gerade zeichnet, siehe `grafik::shade`
+#[bridge::export]
+pub extern "system" fn NyuShade() -> u32 {
+    grafik::shade::shade()
+}
+/// Der Benutzer hat eine andere gewählt, oder es ist heller oder dunkler geworden.
 pub fn forget_accent() {
+    grafik::set_shade(if FOLLOWS.load(Relaxed) { desktop()[26] } else { 0 });
     ACCENT.store(0, Relaxed);
     draw::forget_brushes();
 }
@@ -465,9 +481,14 @@ pub unsafe extern "system" fn ExitWindowsEx(flags: u32, _reason: u32) -> i32 {
     const RESTART_APPS: u32 = 0x40;
     done(NyuEndSession(if flags & (REBOOT | RESTART_APPS) != 0 { END_RESTART } else if flags & (SHUTDOWN | POWER_OFF) != 0 { END_OFF } else { END_SIGN_OUT }))
 }
-/// Töne gibt es noch nicht.
+/// Welcher Klang wozu gehört, weiß der Kernel. Er spielt ihn auch dann zu Ende, wenn das Programm gleich aufhört.
+pub fn play(event: usize) -> bool {
+    unsafe { client::ntdll::NyuControlSound(0, nt::sound::SOUND_PLAY, event as nt::Full) == nt::Status::SUCCESS }
+}
 #[bridge::export]
-pub extern "system" fn MessageBeep(_kind: u32) -> i32 {
+pub extern "system" fn MessageBeep(kind: u32) -> i32 {
+    play(nt::sounds::of_message(kind));
+    // Auch ohne Lautsprecher ist das unter Windows kein Fehler.
     1
 }
 static NAMES: Mutex<Vec<Vec<u16>>> = Mutex::new(Vec::new());

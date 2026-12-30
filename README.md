@@ -29,9 +29,11 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 ## Was läuft
 
 - **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager und PuTTY
-- **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum und Einstellungen, scharf auf hochauflösenden Bildschirmen
+- **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum, eigenen Klängen und Einstellungen, scharf auf hochauflösenden Bildschirmen
+- **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit
 - **Mehrere Benutzer** mit Kennwort, eigenen Ordnern und Sperrbild, dazu sechs Übergänge zum Schreibtisch zur Wahl. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN
 - **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten, Fotos, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager und eine Eingabezeile mit `cmd.exe` und SSH
+- **Eigene Klänge** für 50 Anlässe, vom Startton bis zum angesteckten USB-Stick. Jeder lässt sich tauschen, leiser stellen und ausschalten
 - **Netzwerk** mit IPv4, IPv6 und Firewall. Ein Programm kommt erst raus, wenn man es erlaubt, zu Hause und im Café auf Wunsch getrennt, und ein Verlauf zeigt, wie viel es mit wem überträgt. Die IPv4-Adresse kommt vom Router, oder man trägt sie selbst ein
 - **Unerkannt unterwegs:** In fremden Netzen nimmt der PC eine zufällige Adresse und nennt seinen Namen nicht. Deutet etwas auf Mithören hin, meldet NyuOS es
 - **Schutz:** Jedes Programm läuft für sich getrennt, dazu Rechte für Dateien, eine Sandbox und ein Virenschutz, der verschlüsselnde und sich ausbreitende Programme anhält. Signaturen für bekannte Schädlinge fehlen ihm noch

@@ -305,20 +305,20 @@ impl Desktop {
             None => {
                 shaded(canvas, &places.tile, side * 20 / 68, look.color);
                 let size = side / 2;
-                sign::drawn(canvas, card.strokes(), places.tile.left + (side - size) / 2, places.tile.top + (side - size) / 2, size, ON_ACCENT, 16);
+                sign::drawn(canvas, card.strokes(), places.tile.left + (side - size) / 2, places.tile.top + (side - size) / 2, size, WHITE, 16);
             }
         }
         if let Some((strokes, color)) = card.badge() {
             let place = Rect::sized(places.tile.right - 20, places.tile.bottom - 20, 28, 28);
             canvas.pill(&place.grown(3), look.solid());
             canvas.pill(&place, color);
-            sign::drawn(canvas, strokes, place.left + 6, place.top + 6, 16, ON_ACCENT, 18);
+            sign::drawn(canvas, strokes, place.left + 6, place.top + 6, 16, WHITE, 18);
         }
         for (at, line) in (0..).zip(&places.title.1) {
             centered(canvas, cache, &Rect::sized(left, places.title.0 + TITLE_LINE * at, inner, TITLE_LINE), &BOLD, TITLE, line, inks.ink);
         }
         for (at, line) in (0..).zip(&places.about.1) {
-            centered(canvas, cache, &Rect::sized(left, places.about.0 + LINE * at, inner, LINE), &NORMAL, TEXT_SIZE, &notice::plain(line), inks.second);
+            centered(canvas, cache, &Rect::sized(left, places.about.0 + LINE * at, inner, LINE), &NORMAL, TEXT_SIZE, &notice::plain(line), if card.bad { look.on_glass(DANGER) } else { inks.second });
         }
         if let (Some(place), Some(chip)) = (&places.chip, card.chip()) {
             let lit = ask.under == Part::File || ask.focus == Part::File;
@@ -441,7 +441,7 @@ impl Desktop {
                     button_into(canvas, cache, &look, place, text, (main, ready, focus, under));
                     if main && ask.waiting {
                         canvas.rounded(place, 14, look.color);
-                        grafik::loading(canvas, place.left + (place.width() - 24) / 2, place.top + (BUTTON - 24) / 2, 24, ON_ACCENT, time::now() / MILLISECOND);
+                        grafik::loading(canvas, place.left + (place.width() - 24) / 2, place.top + (BUTTON - 24) / 2, 24, WHITE, time::now() / MILLISECOND);
                     }
                 }
                 Part::Net(net) => if let Some(choice) = &card.network {
@@ -493,7 +493,7 @@ fn line_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &Re
     }
     let tile = Rect::sized(place.left + INSET, place.top + (CHOICE - 34) / 2, 34, 34);
     canvas.rounded(&tile, 11, color);
-    sign::drawn(canvas, strokes, tile.left + 8, tile.top + 8, 18, ON_ACCENT, 16);
+    sign::drawn(canvas, strokes, tile.left + 8, tile.top + 8, 18, WHITE, 16);
     let (x, middle) = (tile.right + 12, place.top + CHOICE / 2);
     let end = canvas.text(cache, &BOLD, TEXT_SIZE, x, middle - BOLD.line(TEXT_SIZE), name, inks.ink);
     canvas.text_within(cache, &NORMAL, SMALL, x, middle + 1, place.right - 66 - x, about, inks.second);
@@ -506,11 +506,11 @@ fn line_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &Re
     if !single {
         let switch = Rect::sized(place.right - INSET - 42, middle - 12, 42, 24);
         if on { canvas.pill(&switch, look.color) } else { plate(canvas, &switch, 12, (inks.ink, 90)) }
-        canvas.pill(&Rect::sized(if on { switch.right - 21 } else { switch.left + 3 }, switch.top + 3, 18, 18), SURFACE);
+        canvas.pill(&Rect::sized(if on { switch.right - 21 } else { switch.left + 3 }, switch.top + 3, 18, 18), WHITE);
     } else if on {
         let tick = Rect::sized(place.right - INSET - 24, middle - 12, 24, 24);
         canvas.pill(&tick, look.color);
-        sign::drawn(canvas, sign::CHECK, tick.left + 4, tick.top + 4, 16, ON_ACCENT, 20);
+        sign::drawn(canvas, sign::CHECK, tick.left + 4, tick.top + 4, 16, WHITE, 20);
     }
 }
 /// Hauptknopf, geht gerade, hat den Rahmen, unter der Maus
@@ -522,7 +522,7 @@ fn button_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &
     }
     let ink = if main && ready {
         canvas.rounded(place, 14, if under { mix(look.color, INK, 50) } else { look.color });
-        ON_ACCENT
+        WHITE
     } else if main {
         plate(canvas, place, 14, inks.plate);
         inks.second

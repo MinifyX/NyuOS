@@ -1193,12 +1193,12 @@ impl Call<'_> {
                 let only = |known: u32| if action & !0xff & !known == 0 { Ok(()) } else { Err(Status::INVALID_PARAMETER) };
                 match action & 0xff {
                     NOTIFY_SHOW => {
-                        only(NOTIFY_MODERN | NOTIFY_NOW)?;
+                        only(NOTIFY_MODERN | NOTIFY_NOW | NOTIFY_SILENT)?;
                         if self.process().token.is_confined() {
                             return Err(Status::ACCESS_DENIED);
                         }
                         check_memory()?;
-                        let order = desktop::news::Order { window, message: value, id, modern: action & NOTIFY_MODERN != 0, now: action & NOTIFY_NOW != 0,
+                        let order = desktop::news::Order { window, message: value, id, modern: action & NOTIFY_MODERN != 0, now: action & NOTIFY_NOW != 0, silent: action & NOTIFY_SILENT != 0,
                             title: &read_title(title)?, text: &read_title(text)? };
                         desktop::news::notify(self.process(), order)?;
                     }

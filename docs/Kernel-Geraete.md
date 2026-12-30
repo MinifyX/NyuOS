@@ -30,7 +30,8 @@ Mit einem Interrupt meldet ein Gerät, dass es etwas zu tun gibt. `apic.rs` leit
 - **Form:** Der Kernel kennt nur eine: 48000 Paare in der Sekunde, links und rechts, je 16 Bit. Alles andere rechnen die Windows-Bibliotheken vorher um, siehe `os/windows/sysmisc/src/sound`.
 - **Mischen:** Jedes Programm öffnet eigene Ströme und schreibt hinein. Ein Thread mit hohem Vorrang legt alle 10 ms ein neues Stück zusammen und hält der Karte 30 ms voraus. Spielt eine Sekunde lang niemand etwas, ruht die Karte.
 - **Karte:** Der Treiber sucht von jedem Ausgang aus den Weg zurück zu einem Wandler und öffnet ihn. Was die Karte dabei antwortet, wird geprüft, bevor es jemand benutzt.
-- **Ausprobieren:** Der Test `ton` spielt drei bekannte Töne. QEMU nimmt sie auf, und `run.py` misst Höhe und Lautstärke nach.
+- **Klänge des Systems:** `sound/events.rs` spielt sie. Wer einen auslöst, legt nur einen Auftrag ab, ein eigener Thread liest die Datei mit den Rechten des Benutzers. Welche Anlässe es gibt und wo Änderungen stehen, zeigt `os/nt/src/sounds.rs`. Die Orte in der Registry sind dieselben wie bei Windows. Die Aufnahmen liegen als FLAC in `klaenge/`, beim Bauen macht `os/klaenge.py` daraus WAV-Dateien.
+- **Ausprobieren:** Der Test `ton` spielt drei bekannte Töne und mehrere Klänge des Systems. QEMU nimmt alles auf, und `run.py` vergleicht es.
 
 Aufnehmen, HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
 

@@ -27,7 +27,7 @@ pub fn act(what: Do) -> Result<(), &'static str> {
 /// Ohne Kanäle steht nur die erste Zeile da, der Rest hätte keine Wirkung.
 fn rows(client: &Rect, scroll: i32, help: u32) -> Vec<Rect> {
     let (left, width) = (side(client) + EDGE, client.right - side(client) - 2 * EDGE);
-    let mut top = HEAD - scroll;
+    let mut top = HEAD - scroll + RULE + 22;
     let count = if help & HELP_CHANNELS != 0 { ROWS.len() } else { 1 };
     [0, TITLE + 22, 0, TITLE + 22, 0][..count].iter().map(|above| {
         let row = Rect::sized(left, top + above, width, RULE);
@@ -35,15 +35,26 @@ fn rows(client: &Rect, scroll: i32, help: u32) -> Vec<Rect> {
         row
     }).collect()
 }
+/// Führt zu den Klängen des Systems.
+fn tones(client: &Rect, scroll: i32) -> Rect {
+    Rect::sized(side(client) + EDGE, HEAD - scroll, client.right - side(client) - 2 * EDGE, RULE)
+}
 pub fn bottom(client: &Rect, scroll: i32) -> i32 {
     rows(client, scroll, help()).last().map_or(0, |row| row.bottom)
 }
 pub fn items(client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
-    rows(client, scroll, help()).iter().enumerate().map(|(at, row)| (Rect::sized(row.right - TILE_GAP - 44, row.top + 18, 44, 24), Action::Sound(at))).collect()
+    let mut items = vec![(tones(client, scroll), Action::Page(TONES))];
+    items.extend(rows(client, scroll, help()).iter().enumerate().map(|(at, row)| (Rect::sized(row.right - TILE_GAP - 44, row.top + 18, 44, 24), Action::Sound(at))));
+    items
 }
 pub unsafe fn paint(app: &App, dc: u64, client: &Rect, section: u64) {
     let help = help();
     let places = rows(client, app.scroll, help);
+    let first = tones(client, app.scroll);
+    card(dc, &first);
+    crate::look::way(app, dc, &first, Action::Page(TONES), true);
+    write(dc, GetStockObject(17), Rect { right: first.right - TILE_GAP - 28, ..first }, MUTED, &tones::about(), LINE | 2);
+    label(dc, &first, "Klänge", "Was NyuOS wann spielt, einzeln einstellbar", 170);
     card(dc, &places[0]);
     for (first, title) in [(1, "Gespräch"), (3, "Spiel")] {
         let Some(pair) = places.get(first..first + 2) else { break };

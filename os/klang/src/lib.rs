@@ -4,6 +4,9 @@
 //! Gerechnet wird mit ganzen Zahlen, im Kernel gibt es keine anderen. Ein Stück sind Paare aus links und rechts bei 48000 in der Sekunde,
 //! voll ausgesteuert ist 32768. Beide Seiten werden immer gleich verändert, sonst wanderte der Ton.
 #![cfg_attr(not(test), no_std)]
+extern crate alloc;
+
+pub mod wave;
 
 pub type Pair = [i32; 2];
 /// So viele Paare sind eine Millisekunde. In diesen Schritten ändert sich die Verstärkung, dazwischen gleitet sie.

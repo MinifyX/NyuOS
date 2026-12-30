@@ -114,3 +114,42 @@ fn nothing_clicks_or_breaks() {
         assert!(last(&both, 50).iter().all(|pair| (pair[0] + pair[1]).abs() <= 2), "{at}");
     }
 }
+
+fn file(kind: u16, channels: u16, rate: u32, bits: u16, extra: &[u8], data: &[u8]) -> Vec<u8> {
+    let frame = channels * bits / 8;
+    let mut form: Vec<u8> = [kind, channels].iter().flat_map(|v| v.to_le_bytes()).collect();
+    form.extend(rate.to_le_bytes());
+    form.extend((rate * u32::from(frame)).to_le_bytes());
+    form.extend([frame, bits].iter().flat_map(|v| v.to_le_bytes()));
+    form.extend(extra);
+    let part = |name: &[u8; 4], body: &[u8]| -> Vec<u8> { [name, &(body.len() as u32).to_le_bytes()[..], body, &[0][..body.len() % 2]].concat() };
+    let all = [part(b"fmt ", &form), part(b"LIST", b"abc"), part(b"data", data)].concat();
+    [b"RIFF", &(all.len() as u32 + 4).to_le_bytes()[..], b"WAVE", &all].concat()
+}
+#[test]
+fn reads_waves() {
+    // Schon in unserer Form: kommt heraus, wie es hineinging.
+    let own: Vec<u8> = [1i16, -2, 300, -400].iter().flat_map(|v| v.to_le_bytes()).collect();
+    assert_eq!(wave::read(&file(1, 2, 48_000, 16, &[], &own)).unwrap(), [[1, -2], [300, -400]]);
+    // Ein Kanal, 8 Bit, halb so viele Werte: beide Seiten gleich, dazwischen gerade Linien.
+    assert_eq!(wave::read(&file(1, 1, 24_000, 8, &[], &[128, 192, 0])).unwrap(), [[0; 2], [8192; 2], [16384; 2], [-8192; 2], [-32768; 2], [-32768; 2]]);
+    // 24 Bit in der erweiterten Form, sechs Kanäle
+    let mut six = [0u8; 18];
+    (six[1], six[2], six[4], six[5]) = (0x34, 0x12, 0, 0x80);
+    let extra: Vec<u8> = [22u16, 24, 0x3f, 0, 1].iter().flat_map(|v| v.to_le_bytes()).collect();
+    assert_eq!(wave::read(&file(0xfffe, 6, 48_000, 24, &extra, &six)).unwrap(), [[0x1234, -32768]]);
+    assert_eq!(wave::read(&file(1, 2, 48_000, 16, &[], &[])).unwrap(), Vec::<[i16; 2]>::new());
+    for (kind, channels, rate, bits) in [(3, 2, 48_000, 32), (1, 0, 48_000, 16), (1, 2, 0, 16), (1, 2, 48_000, 12), (1, 9, 48_000, 16), (0xfffe, 2, 48_000, 16)] {
+        assert!(wave::read(&file(kind, channels, rate, bits, &[], &own)).is_none(), "{kind} {channels} {rate} {bits}");
+    }
+    // Abgeschnitten oder verbogen: kein Absturz, egal wo.
+    let good = file(1, 2, 44_100, 16, &[], &own);
+    (0..good.len()).for_each(|end| drop(wave::read(&good[..end])));
+    for at in 0..good.len() {
+        for bad in [0, 1, 0x7f, 0xff] {
+            let mut broken = good.clone();
+            broken[at] = bad;
+            wave::read(&broken);
+        }
+    }
+}

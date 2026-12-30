@@ -10,17 +10,22 @@ From the fifth wrong attempt on you have to wait a short time, longer each time 
 
 You set up new accounts, password and picture in the settings under "Konto" (Account).
 
-Instead of the password you can also use a PIN. You set it in the settings under "Anmelden" (Sign-in). With it you unlock and confirm requests for administrator rights. After switching on and after signing out, NyuOS needs the password once.
+Instead of the password you can also use a PIN. If it is made of digits, the last one unlocks right away without pressing Enter. A ring fills up with every digit. You can turn off the number at its tip in the settings under "Anmelden" (Sign-in), where you also set the PIN. With it you unlock and confirm requests for administrator rights. After switching on, NyuOS needs the password once, then the PIN works too.
+
+The ring around your picture fills with every digit, and the last one unlocks by itself. The button in the field opens a number pad you can click. If you prefer to confirm with Enter or want the ring to show how many digits you have typed, you change that under "Anmelden".
 
 ## Desktop
 
 - **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
+- **Light, dimmed, dark:** Choose it at the top of "Aussehen" (Appearance) in the settings. "Nach Uhrzeit" (by time of day) slowly calms down from 4 pm, turns dark at 8 pm and very dark at 10 pm. At 7 am it is light again. Drag the four times to where they suit you on the page "Nach Uhrzeit". With "Nach Sonnenstand" (by the sun) they follow sunrise and sunset. The place is the city of your time zone, and it stays on this PC. While you type or use full screen, the change waits until you take a break. Browsers and websites follow, other programs stay light. "Fremde Programme dämpfen" (dim other programs) makes them less glaring in the dark.
 - **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
-- **Start menu:** At the top you search for programs, settings and files. Below are pinned, new and recently used programs. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
-- **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb) and the accessibility options, with settings, lock and power off at the bottom. Right-clicking never switches anything, it takes you to the matching settings.
+- **Search:** The Start key and Space, or the magnifier in the bar, open it in the middle of the screen. It finds programs, settings and files, and it calculates: `149 € - 19 %` gives you the result right away, Enter copies it. It only searches the internet when you pick that line.
+- **Start menu:** Here you find pinned, new and recently used programs, and below them all programs by category. To search, just start typing and the menu turns into the search. Delete the text and the menu is back. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
+- **Control center:** The icon next to the clock. It has network, power, volume, "Nicht stören" (Do not disturb), "Dunkel" (Dark) and the accessibility options, with settings, lock and power off at the bottom. Right-clicking never switches anything, it takes you to the matching settings.
 - **Volume:** The slider is in the control center, and the keys on the keyboard work too. The arrow next to it opens the mixer: every program with sound has its own slider there, and clicking its icon mutes it. NyuOS remembers everything per user.
 - **Channels:** "Kanäle nutzen" (Use channels) in the mixer groups programs into game, chat, music and system, each channel with its own slider. NyuOS presorts known programs. You move a program to another channel by dragging it or with the Enter key on its icon.
 - **Sound:** With channels, NyuOS makes everyone in a conversation equally loud and softens sharp S sounds. In games it raises quiet sounds and catches loud bangs. You can turn each of these off in the settings under "Ton" (Sound). Music and system stay unchanged.
+- **System sounds:** In the settings under "Ton" (Sound) and "Klänge" (Sounds) you find every event, from the startup sound to a device being plugged in. The round button plays it. You can turn it off, make it quieter or use your own WAV file. Your changes go into a scheme of your own, and "NyuOS" brings back the defaults.
 - **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the settings under "Mitteilungen" (Notifications), they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
 - **Name of the PC:** You change it in the settings under "Über dieses System" (About this system). It applies right away, without a restart. You need administrator rights for it.
 - **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
@@ -39,12 +44,12 @@ Shut down, restart, lock and sign out are in the start menu. If programs are sti
 | Start + N | Notifications and calendar |
 | Start + V | Clipboard history |
 | Start + E | "Dateien" (Files) |
-| Start + S | Search |
+| Start + Space or Start + S | Search |
 | Start + R | "Ausführen" (Run) |
 | Start + X | Administration, also by right-clicking the start button |
 | Start + I | Settings |
 | Start + U | Accessibility |
-| Start + Space | Switch keyboard layout |
+| Start + Shift + Space | Switch keyboard layout |
 | Start + L | Lock |
 | Start + D | Hide all windows or bring them back |
 | Start + M | Minimize all windows to the bar |

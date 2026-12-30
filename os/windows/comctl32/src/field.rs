@@ -2,6 +2,7 @@
 //! Was Kalender, Datumsfeld, IP-Adresse und Tastenkürzel gemeinsam haben: Rahmen, Winkel und Tage
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -107,5 +108,5 @@ pub unsafe fn bold(font: u64, larger: i32) -> u64 {
 pub unsafe fn chevron(dc: u64, x: i32, y: i32, points: &[(i32, i32)], ink: u32) {
     let (half, fine) = (grafik::CHEVRON / 2, grafik::CHEVRON_FINE);
     let area = Rect::sized(x - half, y - half, 2 * half, 2 * half);
-    NyuDrawPixels(dc, &area, grafik::chevron(points, ink).as_ptr(), fine, fine);
+    NyuDrawPixels(dc, &area, grafik::chevron(points, own(ink)).as_ptr(), fine, fine);
 }

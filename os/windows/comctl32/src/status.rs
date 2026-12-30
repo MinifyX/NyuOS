@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 struct Status {
     /// Rechte Kanten, -1 = bis zum Rand

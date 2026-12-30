@@ -71,6 +71,8 @@ pub enum Part {
     /// Der Kreis mit dem Netz darin: trennt und verbindet
     Net,
     Quiet,
+    /// Hell oder dunkel
+    Dark,
     Help,
     Lock,
     Settings,
@@ -363,7 +365,8 @@ impl Desktop {
                 parts.extend([(Part::Mute(0), Rect { right: line.left + SLIDER, ..line }), (Part::Loud(0), Rect { left: line.left + SLIDER + 8, right: more.left - 8 - sound::NUMBER, ..line }), (Part::Open(View::Sound), more)]);
                 down += VOLUME + GAP;
             }
-            parts.extend((0..).zip([Part::Quiet, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (half + GAP), down, half, SMALL))));
+            let third = (wide - 2 * GAP) / 3;
+            parts.extend((0..).zip([Part::Quiet, Part::Dark, Part::Help]).map(|(at, part)| (part, Rect::sized(left + at * (third + GAP), down, third, SMALL))));
             parts.extend((0..).zip([Part::Settings, Part::Lock, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
             return parts;
         }
@@ -489,6 +492,10 @@ impl Desktop {
                 want();
             }
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
+            (Part::Dark, _) => {
+                self.turn_dark();
+                start::remember();
+            }
             (Part::Help, _) => self.go_from_control("ms-settings:easeofaccess"),
             (Part::Settings, _) => self.go_from_control(start::SETTINGS),
             (Part::More, View::Network) => self.go_from_control("ms-settings:network"),
@@ -519,6 +526,7 @@ impl Desktop {
         Some(match (part, view) {
             (Part::Net | Part::Open(View::Network), _) | (_, View::Network) => ("Netzwerk einstellen", "ms-settings:network"),
             (Part::Quiet, _) => ("Mitteilungen einstellen", "ms-settings:notifications"),
+            (Part::Dark, _) => ("Aussehen einstellen", "ms-settings:personalization"),
             (Part::Help, _) => ("Bedienungshilfen einstellen", "ms-settings:easeofaccess"),
             (Part::Lock, _) => ("Anmelden und Sperren einstellen", "ms-settings:signinoptions"),
             (Part::Settings, _) => ("Einstellungen öffnen", start::SETTINGS),
@@ -654,9 +662,10 @@ impl Desktop {
                     }
                     sign(canvas, sign::FORWARD, place.right - 27, place.top + (BIG - 18) / 2, 18, inks.ink);
                 }
-                Part::Quiet | Part::Help => {
+                Part::Quiet | Part::Dark | Part::Help => {
                     let (on, strokes, text) = match part {
                         Part::Quiet => (self.has_quiet(), sign::BELL, "Nicht stören"),
+                        Part::Dark => (grafik::is_dark(), sign::MOON, "Dunkel"),
                         _ => (false, grafik::badge::HUMAN, "Hilfen"),
                     };
                     plate(canvas, &place, ROUND, if on { (back, 255) } else { look });
@@ -738,7 +747,7 @@ impl Desktop {
                 Part::Stop(_) | Part::StopAll | Part::More if control.view == View::Agents => {
                     round = 8;
                     let all = part == Part::StopAll;
-                    let (back, on_back) = (grafik::accent(self.tint), ON_ACCENT);
+                    let (back, on_back) = (grafik::accent(self.tint), grafik::on_accent(self.tint));
                     if all { plate(canvas, &place, round, (back, if hot { 225 } else { 255 })) } else { field(canvas, &place, round, 1, inks.edge, if hot { inks.hover } else { own.plate }) }
                     let (size, text) = match part { Part::Stop(_) => (TITLE_SIZE, "Stoppen"), Part::StopAll => (TEXT_SIZE, "Alles stoppen"), _ => (TEXT_SIZE, "Einstellungen") };
                     let text_area = if all {
@@ -820,7 +829,7 @@ impl Desktop {
 pub(super) fn stir(d: &mut Desktop, below: &mut impl FnMut(i32) -> i32) {
     let Some(control) = d.control() else { return d.toggle_control(below(2) == 0) };
     let mut parts: Vec<Part> = d.control_parts(&d.areas_at_bar()[0], control.view).into_iter().map(|one| one.0).collect();
-    parts.retain(|part| matches!(part, Part::Open(_) | Part::Quiet | Part::Back));
+    parts.retain(|part| matches!(part, Part::Open(_) | Part::Quiet | Part::Dark | Part::Back));
     match below(3) {
         0 => drop(d.control_key([0x09, 0x25, 0x26, 0x27, 0x28][below(5) as usize], below(2) == 0)),
         _ => d.use_control(parts[below(parts.len() as i32) as usize]),
@@ -953,7 +962,7 @@ pub fn test(only: Option<usize>) {
         };
         windows_a(d);
         assert!(d.chosen_control() == Some(Part::Open(View::Network)) && !d.start.open);
-        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Quiet), (0x26, Part::Open(View::Network)), (0x25, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
+        for (code, wanted) in [(0x27, Part::Open(View::Energy)), (0x28, Part::Help), (0x25, Part::Dark), (0x25, Part::Quiet), (0x26, Part::Net), (0x27, Part::Open(View::Network)), (0x25, Part::Net), (0x27, Part::Open(View::Network)), (0x23, Part::Open(View::Power)),
             (0x09, Part::Net), (0x09, Part::Open(View::Network)), (0x09, Part::Open(View::Energy))] {
             press(d, code);
             assert!(d.chosen_control() == Some(wanted), "{code:#x}: {:?} statt {wanted:?}", d.chosen_control());
@@ -988,6 +997,12 @@ pub fn test(only: Option<usize>) {
             let before = d.has_quiet();
             d.use_control(Part::Quiet);
             assert!(d.has_quiet() != before && d.control().is_some());
+        }
+        for dark in [true, false] {
+            d.use_control(Part::Dark);
+            assert!(grafik::is_dark() == dark && d.control().is_some() && start::remembers());
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "Dunkel: {dark}");
         }
         // Ein Rechtsklick schaltet nichts um, sondern führt in die passenden Einstellungen.
         for (part, address) in [(Part::Quiet, "ms-settings:notifications"), (Part::Net, "ms-settings:network"), (Part::Open(View::Energy), "ms-settings:powersleep"), (Part::Lock, "ms-settings:signinoptions")] {

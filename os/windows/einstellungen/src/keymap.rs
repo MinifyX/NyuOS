@@ -405,7 +405,7 @@ impl Page {
         });
         let (back, border) = match own {
             _ if pressed => (ACCENT, ACCENT),
-            Some(own) => (grafik::mix(SURFACE, own, if hot { 70 } else { 36 }), grafik::mix(SURFACE, own, 160)),
+            Some(own) => (grafik::mix(crate::wash(SURFACE), own, if hot { 70 } else { 36 }), grafik::mix(crate::wash(SURFACE), own, 160)),
             None => (if hot { ELEVATED } else { SURFACE }, BORDER),
         };
         round(dc, key, 6, color(back), color(border));
@@ -450,8 +450,8 @@ impl Page {
         for (area, held, text, count) in &places.chips {
             let (chosen, inner) = (*held == self.now(), Rect { left: area.left + 13, right: area.right - 12, ..*area });
             app.segment(dc, &area.grown(-2), Action::Map(Do::Layer(*held)), chosen, "");
-            write(dc, normal, inner, if chosen { ON_ACCENT } else { INK }, text, LINE);
-            write(dc, app.small, inner, if chosen { ON_ACCENT } else { MUTED }, count, LINE | 2);
+            write(dc, normal, inner, if chosen { WHITE } else { INK }, text, LINE);
+            write(dc, app.small, inner, if chosen { WHITE } else { MUTED }, count, LINE | 2);
         }
         app.button(dc, &places.scope, Action::Map(Do::Scope), "");
         write(dc, normal, Rect { left: places.scope.left + 14, ..places.scope }, INK, self.scope(), LINE);

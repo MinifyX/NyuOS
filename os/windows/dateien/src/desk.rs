@@ -4,6 +4,7 @@
 use crate::{act::*, folder::*, layer::{self, Layer}, ui, *};
 use alloc::string::ToString;
 use grafik::{Scale, NORMAL};
+use nt::option::{OPTION_SHADE_TELL, SHADE_BROWSERS, SHADE_KEY};
 use nt::window::{BACKDROP_BE, BACKDROP_LIGHT, BACKDROP_MENU, MOST_SCREENS, SCREEN_WORDS};
 use ordner::spots::{self, Area, Spot, CELL};
 
@@ -499,7 +500,7 @@ unsafe extern "system" fn name_proc(window: u64, message: u32, first: u64, secon
             let area = size(window);
             let border = ui::color(grafik::theme::ACCENT);
             fill(dc, &area, border);
-            fill(dc, &area.grown(-2), gui::color(0xff_ffff));
+            fill(dc, &area.grown(-2), ui::color(grafik::theme::SURFACE));
             EndPaint(window, &info);
         }
         // EN_CHANGE: Das Feld wächst mit.
@@ -616,11 +617,21 @@ pub unsafe fn run(module: u64) -> u32 {
         }
     }
 }
+/// Sagt Programmen von Windows, ob es dunkel ist: Browser lesen das hier und geben es an Webseiten weiter.
+pub unsafe fn tell_shade() {
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    let light = u32::from(ui::screen()[26] < grafik::shade::DARK || store::number(SHADE_KEY, SHADE_BROWSERS) == Some(0));
+    let names = ["AppsUseLightTheme", "SystemUsesLightTheme"];
+    if names.iter().any(|name| store::number(KEY, name) != Some(light)) && names.iter().all(|name| store::set_number(KEY, name, light)) {
+        NyuSetOption(OPTION_SHADE_TELL, 0);
+    }
+}
 /// Auflösung, Darstellungsgröße, Taskleiste oder Hintergrundbild sind anders. Mit `fresh` ist die Fläche danach leer.
 pub unsafe fn changed(window: u64, fresh: bool) {
     let Some(app) = app(window) else { return };
     if let Some(desk) = &mut app.desk {
         desk.look_around(window);
+        tell_shade();
         if fresh {
             desk.drawn.clear();
             desk.band = Rect::default();

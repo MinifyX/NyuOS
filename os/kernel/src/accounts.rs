@@ -23,6 +23,9 @@ static FACES: Mutex<BTreeMap<u32, Picture>> = Mutex::new(BTreeMap::new());
 static SMALL: Mutex<Vec<(u32, i32, Arc<Vec<Color>>)>> = Mutex::new(Vec::new());
 /// Offene Schutzschlüssel: von allen, deren Kennwort seit dem Start stimmte
 static KEYS: Mutex<BTreeMap<u32, Key>> = Mutex::new(BTreeMap::new());
+/// Die von abgemeldeten Konten mit PIN, bis zum Ausschalten. Kein Programm kommt daran, sie öffnen nur `check` den Weg mit der PIN.
+/// Gesperrt wird immer erst `KEYS`.
+static ASIDE: Mutex<BTreeMap<u32, Key>> = Mutex::new(BTreeMap::new());
 static SIGNED_IN: Mutex<Option<Arc<User>>> = Mutex::new(None);
 
 /// Der angemeldete Benutzer
@@ -255,12 +258,17 @@ pub struct Person {
     /// Hat ein Kennwort
     pub secret: bool,
     pub last: bool,
-    /// Hat eine PIN, und ob sie schon gilt: erst nach der ersten Anmeldung mit dem Kennwort
+    /// Hat eine PIN, und ob sie schon gilt: nach dem Einschalten erst nach dem Kennwort
     pub pin: Option<bool>,
+    /// So viele Ziffern hat sie, und mit der letzten geht es ohne Eingabetaste weiter.
+    pub digits: Option<usize>,
 }
 impl Person {
     fn new(account: &Account, last: Option<u32>, keys: &BTreeMap<u32, Key>) -> Self {
-        Person { id: account.id, name: account.name.clone(), secret: account.secret.is_some(), last: last == Some(account.id), pin: account.pin.as_ref().map(|_| keys.contains_key(&account.id)) }
+        let key = keys.get(&account.id).copied().or_else(|| ASIDE.lock().get(&account.id).copied());
+        let shape = account.pin.as_ref().zip(key).map(|(pin, key)| pin.shape(&key));
+        Person { id: account.id, name: account.name.clone(), secret: account.secret.is_some(), last: last == Some(account.id), pin: account.pin.as_ref().map(|_| key.is_some()),
+            digits: shape.filter(|shape| shape.1 && !account.enter).map(|shape| shape.0) }
     }
     /// Was gerade geht, das Bequemste zuerst
     pub fn ways(&self) -> impl Iterator<Item = Way> {
@@ -368,7 +376,7 @@ pub fn check(id: u32, way: Way, password: &str) -> Result<(), Status> {
     let pin = match way {
         Way::Password => None,
         Way::Pin => {
-            let key = KEYS.lock().get(&id).copied();
+            let key = KEYS.lock().get(&id).copied().or_else(|| ASIDE.lock().get(&id).copied());
             Some(pin.zip(key).ok_or(Status::NO_SUCH_LOGON_SESSION)?)
         }
     };
@@ -392,6 +400,11 @@ pub fn check(id: u32, way: Way, password: &str) -> Result<(), Status> {
         }
         if let Some(brake) = BRAKES.lock().get_mut(&id) {
             brake.right();
+        }
+        // War das Konto abgemeldet, kommen seine Programme jetzt wieder an ihre Daten.
+        let mut keys = KEYS.lock();
+        if let Some(key) = ASIDE.lock().remove(&id) {
+            keys.entry(id).or_insert(key);
         }
         return Ok(());
     }
@@ -429,6 +442,7 @@ fn unlock(id: u32, pad: Option<&Pad>) -> Result<Key, Status> {
         }
     };
     keys.insert(id, key);
+    ASIDE.lock().remove(&id);
     Ok(key)
 }
 /// Setzt oder entfernt die PIN eines Kontos, das angemeldet ist.
@@ -440,21 +454,37 @@ pub fn set_pin(id: u32, pin: Option<&str>) -> Result<(), Status> {
         }
         None => None,
     };
+    if pin.is_none() {
+        ASIDE.lock().remove(&id);
+    }
     update(|accounts| accounts.set_pin(id, pin))
 }
 fn set_password(id: u32, new: &str) -> Result<(), Status> {
     let secret = new_secret(new)?;
     // Setzt es jemand anderes neu und das Konto war seit dem Start nicht da, kommt niemand mehr an den alten Schlüssel. So ist es auch bei Windows.
     let key = unlock(id, None).ok();
+    if key.is_none() {
+        ASIDE.lock().remove(&id);
+    }
     update(|accounts| accounts.set_secret(id, secret, time::SystemTime::now().0, key.as_ref()))
 }
 fn new_key() -> Key {
     let words: [u64; 4] = core::array::from_fn(|_| random::next());
     core::array::from_fn(|at| words[at / 8].to_le_bytes()[at % 8])
 }
-/// Dieses Konto ist abgemeldet. Bis zum nächsten Mal öffnet nur sein Kennwort den Schlüssel.
+/// Dieses Konto ist abgemeldet. Bis zum nächsten Mal öffnen nur sein Kennwort oder seine PIN den Schlüssel.
 pub fn forget_key(id: u32) {
-    KEYS.lock().remove(&id);
+    let mut keys = KEYS.lock();
+    let has_pin = ACCOUNTS.lock().as_ref().is_some_and(|accounts| accounts.by_id(id).is_some_and(|account| account.pin.is_some()));
+    if let Some(key) = keys.remove(&id).filter(|_| has_pin) {
+        ASIDE.lock().insert(id, key);
+    }
+}
+/// Wie nach dem Ausschalten
+#[cfg(feature = "selftest")]
+fn forget_all_keys() {
+    KEYS.lock().clear();
+    ASIDE.lock().clear();
 }
 /// Siehe `NyuQueryGuard`
 pub fn guard_of(who: &Token, which: u32, process: u32) -> Result<Key, Status> {
@@ -561,7 +591,8 @@ pub fn list(caller: &Process) -> String {
         // Wie lang sie ist, erfährt nur, wem sie gehört.
         if let Some((id, pin, key)) = own.and_then(|id| Some((id, accounts.by_id(id)?.pin.as_ref()?, key?))) {
             let (count, digits) = pin.shape(&key);
-            text += &format!("PIN {id} {count} {}\n", u32::from(digits));
+            let enter = accounts.by_id(id).is_some_and(|account| account.enter);
+            text += &format!("PIN {id} {count} {} {}\n", u32::from(digits), u32::from(enter));
         }
     }
     text
@@ -655,6 +686,17 @@ pub fn change(caller: &Process, action: u32, id: u32, text: &str) -> Result<(), 
                 accounts.proving = id != 0;
                 Ok(())
             })
+        }
+        ACCOUNT_ENTER => {
+            let enter = match text {
+                "0" => false,
+                "1" => true,
+                _ => return Err(Status::INVALID_PARAMETER),
+            };
+            if !own {
+                return Err(Status::ACCESS_DENIED);
+            }
+            update(|accounts| accounts.set_enter(id, enter))
         }
         // Die neue PIN tippt niemand in ein Programm, nur auf eine Karte des Kernels.
         ACCOUNT_PIN | ACCOUNT_PIN_REMOVE => {
@@ -757,7 +799,7 @@ pub fn test() {
     assert!(check(id, Way::Password, "geheim") == Ok(()) && guard(&mia, false).is_ok_and(|new| new != key));
     // PIN: erst nach dem Kennwort, dieselbe Bremse, und wer das Kennwort eines anderen neu setzt, nimmt sie mit weg.
     assert!(set_pin(1000, Some("482913")) == Err(Status::PASSWORD_RESTRICTION) && check(id, Way::Pin, "482913") == Err(Status::NO_SUCH_LOGON_SESSION));
-    assert!(set_pin(id, Some("4829")) == Err(Status::PWD_TOO_SHORT) && set_pin(id, Some("123456")) == Err(Status::ILL_FORMED_PASSWORD));
+    assert!(set_pin(id, Some("482")) == Err(Status::PWD_TOO_SHORT) && set_pin(id, Some("123456")) == Err(Status::ILL_FORMED_PASSWORD));
     set_pin(id, Some("730264")).unwrap();
     assert!(stored().contains(&format!("PIN {id} 15:3:")) && !stored().contains("730264"));
     quick(true);
@@ -765,7 +807,18 @@ pub fn test() {
     set_pin(id, Some("482913")).unwrap();
     assert!(check(id, Way::Pin, "482913") == Ok(()) && check(id, Way::Pin, "482914") == Err(Status::WRONG_PASSWORD) && check(id, Way::Pin, "geheim").is_err() && check(id, Way::Password, "482913").is_err());
     assert!(check(id, Way::Password, "geheim") == Ok(()) && person(id).unwrap().ways().eq([Way::Pin, Way::Password]));
+    // Nach dem Abmelden gilt sie weiter, an die Daten kommt bis dahin niemand.
+    assert!(person(id).unwrap().digits == Some(6));
+    let key = guard(&mia, false).unwrap();
     forget_key(id);
+    assert!(guard(&mia, false).is_err() && set_pin(id, Some("730264")).is_err() && person(id).unwrap().ways().eq([Way::Pin, Way::Password]), "Schlüssel nach dem Abmelden noch da");
+    assert!(check(id, Way::Pin, "482914") == Err(Status::WRONG_PASSWORD) && guard(&mia, false).is_err());
+    assert!(check(id, Way::Pin, "482913") == Ok(()) && guard(&mia, false) == Ok(key), "PIN nach dem Abmelden");
+    update(|accounts| accounts.set_enter(id, true)).unwrap();
+    assert!(person(id).unwrap().digits.is_none());
+    update(|accounts| accounts.set_enter(id, false)).unwrap();
+    // Nach dem Einschalten
+    forget_all_keys();
     init();
     assert!(check(id, Way::Pin, "482913") == Err(Status::NO_SUCH_LOGON_SESSION) && set_pin(id, Some("730264")) == Err(Status::NO_SUCH_LOGON_SESSION), "PIN gilt vor dem Kennwort");
     assert!(people().iter().any(|person| person.id == id && person.pin == Some(false) && person.ways().eq([Way::Password])));

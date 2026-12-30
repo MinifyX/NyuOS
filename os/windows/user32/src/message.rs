@@ -410,7 +410,10 @@ unsafe fn convert(entry: [u64; 6]) {
         WM_CLOSE if first != 0 => end::ask(first),
         // WM_SETTINGCHANGE: Arbeitsfläche oder Hintergrundbild
         WM_TIMECHANGE | 0x1a => {
-            send(window, message, first, 0);
+            // Hell oder dunkel: Darauf hören Browser und viele andere Programme.
+            let name: Vec<u16> = "ImmersiveColorSet\0".encode_utf16().collect();
+            let told = message == 0x1a && first == nt::option::SHADE_TOLD;
+            send(window, message, if told { 0 } else { first }, if told { name.as_ptr() as i64 } else { 0 });
         }
         WM_CLOSE => post(window, WM_SYSCOMMAND, SC_CLOSE, pack(place.0, place.1)),
         WM_KEYDOWN..=WM_SYSKEYUP => {

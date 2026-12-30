@@ -10,7 +10,7 @@ NyuOS ist jung und von niemandem außerhalb geprüft. Verlass dich noch nicht mi
 - Das erste Konto ist Administrator und hat erst einmal kein Kennwort. Setz eins, wenn andere an den Rechner kommen.
 - Dein Kennwort steht nirgends im Klartext. Gespeichert ist nur ein Wert, aus dem es sich nur sehr mühsam erraten lässt.
 - Ab dem fünften falschen Versuch musst du warten, jedes Mal länger, bis zu fünf Minuten.
-- Eine PIN gibt es zusätzlich, wenn dein Konto ein Kennwort hat. Sie hat mindestens sechs Zeichen, einfache wie 123456 nimmt NyuOS nicht. Sie gilt nur auf diesem Rechner und erst, wenn du dich seit dem Einschalten oder Abmelden einmal mit dem Kennwort angemeldet hast.
+- Eine PIN gibt es zusätzlich, wenn dein Konto ein Kennwort hat. Sechs Zeichen oder mehr sind empfohlen, vier gehen nach einem Hinweis auch. Einfache wie 1234 oder 123456 nimmt NyuOS nicht. Sie gilt nur auf diesem Rechner und erst, wenn du dich seit dem Einschalten einmal mit dem Kennwort angemeldet hast. Damit es mit der letzten Ziffer aufgeht, merkt sich NyuOS, wie lang die PIN ist, und jeder sieht das am Ring. Der Schalter „PIN ohne Eingabetaste“ stellt das ab.
 - Programme können kleine Geheimnisse mit deinem Kennwort verschlüsseln lassen. Setzt jemand anderes dein Kennwort zurück, sind diese Geheimnisse verloren.
 
 Geplant: Anmelden mit Finger, Gesicht und Sicherheitsschlüssel.

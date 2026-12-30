@@ -110,6 +110,10 @@ pub fn thread_gone(thread: u32) {
 }
 
 impl Desktop {
+    /// Wann zuletzt jemand Maus oder Tasten benutzt hat
+    pub fn last_touch(&self) -> u64 {
+        self.energy.touched
+    }
     pub fn is_dark(&self) -> bool {
         self.energy.dark
     }

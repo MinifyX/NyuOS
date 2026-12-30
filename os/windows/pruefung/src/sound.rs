@@ -220,6 +220,38 @@ unsafe fn clip() {
     assert_eq!(PlaySoundW(wide("C:\\gibt-es-nicht.wav").as_ptr(), 0, 0x2_0002), 0);
     assert_eq!(PlaySoundW(null(), 0, 0), 1);
 }
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn MessageBeep(kind: u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegSetKeyValueW(key: u64, below: *const u16, name: *const u16, kind: u32, data: *const u8, size: u32) -> u32;
+    fn RegDeleteTreeW(key: u64, below: *const u16) -> u32;
+}
+/// Klänge des Systems: von `MessageBeep`, unter ihrem Namen, getauscht und ausgeschaltet. Was davon herauskommt, prüft auch `run.py`.
+unsafe fn events() {
+    const USER: u64 = 0x8000_0001;
+    const ALIAS: u32 = 0x1_0000;
+    let own = wide(r"AppEvents\Schemes\Apps\.Default\SystemAsterisk");
+    let choose = |file: &str| {
+        let text = wide(file);
+        assert_eq!(RegSetKeyValueW(USER, wide(r"AppEvents\Schemes\Apps\.Default\SystemAsterisk\.Current").as_ptr(), null(), 1, text.as_ptr().cast(), 2 * text.len() as u32), 0);
+    };
+    assert_eq!(MessageBeep(0x10), 1);
+    Sleep(2000);
+    assert_eq!(PlaySoundW(wide("SystemExclamation").as_ptr(), 0, ALIAS), 1);
+    choose(r"C:\Windows\Media\Textnachricht.wav");
+    assert_eq!(MessageBeep(0x40), 1);
+    Sleep(1500);
+    // Still heißt nicht, dass etwas schiefging.
+    choose("");
+    assert_eq!(PlaySoundW(wide("SystemAsterisk").as_ptr(), 0, ALIAS), 1);
+    assert_eq!(PlaySoundW(wide("SystemExit").as_ptr(), 0, ALIAS), 1);
+    assert_eq!(RegDeleteTreeW(USER, own.as_ptr()), 0);
+}
 pub fn run() {
     unsafe {
         assert_eq!(CoInitializeEx(0, 0), 0);
@@ -229,6 +261,8 @@ pub fn run() {
         older();
         Sleep(100);
         clip();
+        Sleep(200);
+        events();
         Sleep(200);
     }
 }

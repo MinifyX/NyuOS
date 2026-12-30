@@ -1146,7 +1146,7 @@ unsafe fn sounds() {
     for (action, value) in [(0, 0), (6, 0), (u32::MAX, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_MUTE, 1), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 0x1_0001 << 32), (SOUND_LOUD, u64::MAX)] {
         expect!(NyuControlSound(stream, action, value), INVALID_PARAMETER);
     }
-    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_HELP, 0x20), (SOUND_HELP, 1 << 32), (7, 0), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
+    for (action, value) in [(0, 0), (SOUND_RUN, 1), (SOUND_FORGET, 0), (SOUND_EVENT, 0), (SOUND_MUTE, 2), (SOUND_HELP, 0x20), (SOUND_HELP, 1 << 32), (8, 0), (SOUND_PLAY, 0xffff), (SOUND_PLAY, 2 * PLAY_ANYWAY), (SOUND_LOUD, 0x1_0001), (SOUND_LOUD, 1 << 32)] {
         expect!(NyuControlSound(0, action, value), INVALID_PARAMETER);
     }
     // Ein Strom ist kein Ereignis, ein Ereignis ist kein Strom, und setzen muss man es dürfen.
@@ -1992,7 +1992,7 @@ unsafe fn clipboard() {
     expect!(NyuSetLockLook(&first, null(), 0, 0), SUCCESS);
     let (spot, show) = (|at: usize, to: [u32; 2]| LockLook { spots: core::array::from_fn(|i| if i == at { to } else { [AUTO; 2] }), ..first },
         |show: Show| LockLook { shows: [[Show::default(); MOST_SHOWS], [Show::default(), Show::default(), show], [Show::default(); MOST_SHOWS]], ..first });
-    for bad in [LockLook { flags: 128, ..first }, LockLook { size: 3, ..first }, LockLook { bold: 2, ..first }, LockLook { place: [1001, 0], ..first },
+    for bad in [LockLook { flags: 256, ..first }, LockLook { size: 3, ..first }, LockLook { bold: 2, ..first }, LockLook { place: [1001, 0], ..first },
         LockLook { sky: [0, 0x100_0000], ..first }, LockLook { reserved: 1, ..first }, LockLook { rest: 1, ..first },
         LockLook { pace: [0, 0, 101], ..first }, spot(SPOT_DATE, [AUTO, 5]), spot(SPOT_INPUT, [500, 1001]), spot(SPOT_POWER, [AUTO - 1; 2]),
         show(Show { kind: SHOW_SPARKS + 1, ..Show::default() }), show(Show { kind: SHOW_SNOW, amount: 101, ..Show::default() }),
@@ -2031,10 +2031,10 @@ unsafe fn clipboard() {
     }
     for (option, value) in [(OPTION_HISTORY, 0), (OPTION_HISTORY, 1), (OPTION_HISTORY_LASTS, 0), (OPTION_HISTORY_LASTS, 300), (OPTION_HISTORY_CLEAR, 0),
         (OPTION_BAR, BAR_ALL & !BAR_FIRST & !BAR_SOLID & !BAR_MOTION & !BAR_HEIGHT & !BAR_UNLOCK & !BAR_PACE | BAR_MOTION_NONE | BAR_UNLOCK_NONE | BAR_PACE_FAST), (OPTION_BAR, bar_height_bits(BAR_LOW)), (OPTION_BAR, bar_height_bits(BAR_HIGH) | BAR_LEFT), (OPTION_BAR, BAR_LEFT | BAR_HIDES), (OPTION_BAR, 0), (OPTION_DOCK, 0), (OPTION_DOCK, DOCK_FIRST), (OPTION_CONSOLE, CONSOLE_OWN | CONSOLE_BLOCK | 20 * CONSOLE_SIZE_ONE),
-        (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST)] {
+        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST)] {
         expect!(NyuSetOption(option, value), SUCCESS);
     }
-    for (option, value) in [(0, 0), (10, 0), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
+    for (option, value) in [(0, 0), (13, 0), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
         expect!(NyuSetOption(option, value), INVALID_PARAMETER);
     }
     // Mitteilungen: nur für eigene Fenster, nur mit Text, und nichts, was es nicht gibt

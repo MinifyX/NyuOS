@@ -87,3 +87,40 @@ pub fn scaled(width: i32, height: i32, pixels: &[u32], side: i32) -> Vec<u32> {
     }
     result
 }
+
+/// Dunkle Symbole gehen auf dunklem Grund unter. Dort bekommt ihr Umriss eine feine helle Linie, helle und bunte bleiben, wie sie sind.
+pub fn rim(icon: &mut [u32]) {
+    let side = icon.len().isqrt();
+    let thick = (side / 48).max(1);
+    // Zuerst nur merken, sonst zählte ein schon aufgehellter Punkt für seinen Nachbarn mit.
+    let seen: Vec<u8> = icon.iter().map(|&pixel| (pixel >> 24) as u8).collect();
+    let empty = |x: Option<usize>, y: Option<usize>| match (x, y) {
+        (Some(x), Some(y)) if x < side && y < side => seen[y * side + x] < 128,
+        _ => true,
+    };
+    for (at, pixel) in icon.iter_mut().enumerate().take(side * side) {
+        let (x, y) = (at % side, at / side);
+        let bright = (*pixel >> 16 & 255).max(*pixel >> 8 & 255).max(*pixel & 255);
+        if *pixel >> 24 > 0 && bright < 80 && (empty(x.checked_sub(thick), Some(y)) || empty(Some(x + thick), Some(y)) || empty(Some(x), y.checked_sub(thick)) || empty(Some(x), Some(y + thick))) {
+            *pixel = *pixel & 0xff00_0000 | crate::mix(*pixel & 0xff_ffff, 0xff_ffff, 64);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_dark_icons_get_a_rim() {
+        for side in [16usize, 32, 256] {
+            for (color, rimmed) in [(0xff16_151au32, true), (0xff2f_8fe0, false), (0xffff_ffff, false)] {
+                let mut icon = alloc::vec![0u32; side * side];
+                (2..side - 2).for_each(|y| icon[y * side + 2..][..side - 4].fill(color));
+                rim(&mut icon);
+                assert!((icon[2 * side + 2] != color) == rimmed && icon[side / 2 * side + side / 2] == color && icon[0] == 0, "{side}: {color:x}");
+            }
+        }
+        rim(&mut []);
+    }
+}

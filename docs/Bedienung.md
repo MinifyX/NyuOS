@@ -10,17 +10,22 @@ Ab dem fünften falschen Versuch musst du kurz warten, danach jedes Mal länger,
 
 Neue Konten, Kennwort und Bild stellst du in den Einstellungen unter „Konto“ ein.
 
-Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter „Anmelden“ fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten und nach dem Abmelden braucht NyuOS einmal das Kennwort.
+Statt des Kennworts geht auch eine PIN. Besteht sie aus Ziffern, geht es mit der letzten von selbst auf, ohne Eingabetaste. Mit jeder Ziffer füllt sich ein Ring. Die Zahl an seiner Spitze lässt sich in den Einstellungen unter „Anmelden“ ausschalten. Dort legst du auch die PIN fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten braucht NyuOS einmal das Kennwort, danach geht auch die PIN.
+
+Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es von selbst auf. Der Knopf im Feld öffnet einen Ziffernblock zum Anklicken. Willst du lieber mit der Eingabetaste bestätigen oder am Ring sehen, wie viele Ziffern du schon hast, schaltest du das unter „Anmelden“ um.
 
 ## Desktop
 
 - **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
+- **Hell, gedämpft, dunkel:** Das wählst du in den Einstellungen ganz oben unter „Aussehen“. „Nach Uhrzeit“ wird ab 16 Uhr langsam ruhiger, ab 20 Uhr dunkel und ab 22 Uhr ganz dunkel. Um 7 Uhr ist es wieder hell. Die vier Zeiten ziehst du auf der Seite „Nach Uhrzeit“ dorthin, wo sie passen. Mit „Nach Sonnenstand“ richten sie sich nach Auf- und Untergang der Sonne. Als Ort gilt die Stadt deiner Zeitzone, er bleibt auf diesem PC. Beim Tippen und im Vollbild wartet der Wechsel, bis du eine Pause machst. Browser und Webseiten machen mit, andere fremde Programme bleiben hell. „Fremde Programme dämpfen“ macht sie im Dunkeln weniger grell.
 - **Programm öffnen:** Das Symbol hüpft in der Leiste, bis das Fenster da ist. Dauert es länger oder klappt es nicht, steht es darüber.
-- **Startmenü:** Oben suchst du nach Programmen, Einstellungen und Dateien. Darunter stehen angeheftete, neue und zuletzt benutzte Programme. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
-- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“ und die Bedienungshilfen, unten Einstellungen, Sperren und Ausschalten. Ein Rechtsklick schaltet nichts um, er führt in die passenden Einstellungen.
+- **Suche:** Starttaste und Leertaste oder die Lupe in der Leiste öffnen sie in der Mitte des Bildschirms. Sie findet Programme, Einstellungen und Dateien, und sie rechnet: `149 € - 19 %` ergibt gleich das Ergebnis, Enter kopiert es. Im Internet sucht sie erst, wenn du diese Zeile wählst.
+- **Startmenü:** Hier stehen angeheftete, neue und zuletzt benutzte Programme und darunter alle nach Kategorien. Zum Suchen tippst du einfach los, dann geht das Menü in die Suche über. Löschst du den Text, ist es wieder da. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
+- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“, „Dunkel“ und die Bedienungshilfen, unten Einstellungen, Sperren und Ausschalten. Ein Rechtsklick schaltet nichts um, er führt in die passenden Einstellungen.
 - **Lautstärke:** Der Regler steht im Kontrollzentrum, die Tasten der Tastatur gehen auch. Der Pfeil daneben öffnet den Mixer: Jedes Programm mit Ton hat dort seinen eigenen Regler, ein Klick auf sein Symbol schaltet es stumm. NyuOS merkt sich alles je Benutzer.
 - **Kanäle:** „Kanäle nutzen“ im Mixer fasst Programme zu Spiel, Gespräch, Musik und System zusammen, jeder Kanal mit eigenem Regler. NyuOS sortiert bekannte Programme vor. Ein anderer Kanal geht mit Ziehen oder mit der Eingabetaste auf dem Symbol.
 - **Klang:** Mit Kanälen macht NyuOS in Gesprächen alle gleich laut und dämpft scharfe S-Laute. In Spielen hebt es leise Geräusche an und fängt laute Knalle ab. Jedes davon schaltest du in den Einstellungen unter „Ton“ aus. Musik und System bleiben unverändert.
+- **Klänge des Systems:** In den Einstellungen unter „Ton“ und „Klänge“ steht jeder Anlass, vom Startton bis zum angesteckten Gerät. Du hörst ihn mit dem runden Knopf an, schaltest ihn aus, machst ihn leiser oder nimmst eine eigene WAV-Datei. Deine Änderungen kommen in ein eigenes Schema, mit „NyuOS“ ist alles wieder wie ab Werk.
 - **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie in den Einstellungen unter „Mitteilungen“ aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
 - **Name des PCs:** Den änderst du in den Einstellungen unter „Über dieses System“. Er gilt sofort, ohne Neustart. Dafür brauchst du Administratorrechte.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
@@ -39,12 +44,12 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 | Start + N | Mitteilungen und Kalender |
 | Start + V | Verlauf der Zwischenablage |
 | Start + E | Dateien |
-| Start + S | Suchen |
+| Start + Leertaste oder Start + S | Suchen |
 | Start + R | Ausführen |
 | Start + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
 | Start + I | Einstellungen |
 | Start + U | Bedienungshilfen |
-| Start + Leertaste | Tastaturlayout wechseln |
+| Start + Umschalt + Leertaste | Tastaturlayout wechseln |
 | Start + L | Sperren |
 | Start + D | Alle Fenster verstecken oder zurückholen |
 | Start + M | Alle Fenster in die Leiste |

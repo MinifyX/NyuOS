@@ -121,6 +121,10 @@ impl Desktop {
     /// Ist der Hintergrund dort eher hell? Es zählt der Bildschirm, auf dem die Ecke oben links liegt.
     fn is_light(&self, area: &Rect) -> bool {
         let at = self.screen_at((area.left, area.top)).unwrap_or(0);
+        // Nachts bleibt von keinem Bild genug Licht übrig.
+        if self.day.picture[0] < 128 {
+            return false;
+        }
         let wallpaper = if at == 0 { &self.wallpaper } else { &self.others[at - 1].wallpaper };
         let from = self.corner_on(at);
         wallpaper.as_ref().is_none_or(|image| grafik::is_light(image, &self.scale_on(at).rect(area).moved(-from.0, -from.1)))

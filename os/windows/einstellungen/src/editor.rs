@@ -8,7 +8,7 @@ use crate::{lock::{self, Choice}, slider::{self, Moving}, stage::{self, Back, Pe
 use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
-use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FACE, FIELD, FIELD_DOWN}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
+use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FIELD, FIELD_DOWN, GO}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
 use gui::*;
 use nt::{lock::*, option::BAR_CALM};
 
@@ -379,7 +379,9 @@ pub unsafe fn run(address: &str) -> u32 {
         SendMessageW(old, 0x4a, 0, &[SHOW_TAB, 4, &raw const number as u64] as *const _ as i64);
         return 0;
     }
-    crate::TINT.store(wallpaper::screen()[19], core::sync::atomic::Ordering::Relaxed);
+    let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
     let module = GetModuleHandleW(null());
     let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32), cursor: LoadCursorW(0, 32512 as *const u16),
@@ -475,9 +477,9 @@ impl Editor {
                 _ if self.tab != ON_LOGIN => None,
                 Person => Some(areas[0].grown(6)),
                 Input => {
-                    let wide = if scene.crew.named || self.people.accounts.own().is_none_or(|own| own.secret) { FIELD.0 } else { 140 };
-                    let first = if scene.crew.named { 64 } else { FIELD_DOWN[0] };
-                    Some(Rect::sized(places.fixed.input.0, places.fixed.input.1 + first, wide, FIELD_DOWN[usize::from(scene.crew.named)] + FIELD.1 - first))
+                    let wide = if scene.crew.named || self.people.accounts.own().is_none_or(|own| own.secret) { FIELD.0 } else { GO };
+                    let (left, top) = places.fixed.input;
+                    Some(Rect::sized(left + (FIELD.0 - wide) / 2, top, wide, FIELD_DOWN[usize::from(scene.crew.named)] + FIELD.1))
                 }
                 List => Some(areas[2]).filter(|area| !area.is_empty()),
                 Power => Some(areas[3]),
@@ -497,13 +499,14 @@ impl Editor {
         }
         let area = self.area(part).unwrap_or_default();
         match part {
-            Person => (area.left + 6 + FACE / 2, area.top + 6 + FACE / 2),
+            Person => self.scene(look, |scene| {
+                let fixed = scene.fixed();
+                (fixed.person.0 + fixed.face / 2, fixed.person.1 + fixed.face / 2)
+            }),
             Clock => self.scene(look, |scene| {
                 let places = scene.places();
                 ((places.clock.left + places.clock.right) / 2, places.clock.top + places.clock_size * if look.flags & LOCK_DATE != 0 { 64 } else { 50 } / 100)
             }),
-            // Ohne Kennwort steht dort nur ein Knopf, den Platz des Felds hat er trotzdem.
-            Input => (area.left + FIELD.0 / 2, (area.top + area.bottom) / 2),
             _ => ((area.left + area.right) / 2, (area.top + area.bottom) / 2),
         }
     }
@@ -1819,7 +1822,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         // WM_ACTIVATE: Die Taskleiste sieht jetzt vielleicht anders aus.
         0x6 => {
             if let Some(editor) = editor(window).filter(|_| first & 0xffff != 0) {
-                crate::TINT.store(wallpaper::screen()[19], core::sync::atomic::Ordering::Relaxed);
+                let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
                 editor.look_around();
                 editor.stale = true;
                 editor.redraw();

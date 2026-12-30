@@ -514,7 +514,7 @@ impl Page {
                 let (fill, strokes, name, about) = self.state();
                 let tile = Rect::sized(area.left + TILE_GAP, area.top + (ROW - TILE) / 2, TILE, TILE);
                 round(dc, &tile, 10, color(fill), color(fill));
-                face::icon(dc, &tile.grown(-6), strokes, 0xffffff, fill);
+                face::icon(dc, &tile.grown(-6), strokes, WHITE, fill);
                 let text = Rect { left: beside.left + TILE_GAP, right: area.right - TILE_GAP, ..*area };
                 write(dc, app.fonts[1], Rect { top: area.top + 7, bottom: area.top + 28, ..text }, INK, name, LINE);
                 write(dc, normal, Rect { top: area.top + 27, bottom: area.top + 47, ..text }, MUTED, &about, LINE);

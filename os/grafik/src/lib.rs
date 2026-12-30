@@ -23,6 +23,7 @@ pub mod passage;
 mod pointer;
 mod scale;
 pub mod scene;
+pub mod shade;
 pub mod jpeg;
 pub mod png;
 mod shape;
@@ -44,8 +45,9 @@ pub use line::stroke;
 pub use logo::{around, loading, logo, moving_logo, LogoPose, LOGO_TIME, TURN};
 pub use pointer::{pointer_area, rainbow, Pointers};
 pub use scale::Scale;
+pub use shade::{is_dark, set_shade, tone};
 pub use shape::{Mask, Path};
-pub use tint::{accent, readable, tinted, washed};
+pub use tint::{accent, on_accent, readable, tinted, washed};
 pub use wallpaper::{cover, wallpaper, Ring, RINGS};
 
 /// Farbe als 0xRRGGBB

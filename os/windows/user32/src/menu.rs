@@ -370,7 +370,7 @@ unsafe fn draw_sign(dc: u64, item: &Item, place: &Rect) {
 pub unsafe fn chevron(dc: u64, x: i32, y: i32, points: &[(i32, i32)], ink: u32) {
     let (half, fine) = (grafik::CHEVRON / 2, grafik::CHEVRON_FINE);
     let area = Rect::sized(x - half, y - half, 2 * half, 2 * half);
-    NyuDrawPixels(dc, &area, grafik::chevron(points, ink).as_ptr(), fine, fine);
+    NyuDrawPixels(dc, &area, grafik::chevron(points, grafik::tone(ink)).as_ptr(), fine, fine);
 }
 /// Dünner Linienzug
 unsafe fn line(dc: u64, points: &[(i32, i32)], ink: u32) {
@@ -1010,8 +1010,12 @@ unsafe fn popup(menu: u64, flags: u32, x: i32, y: i32, owner: u64, beside: Rect)
     }
     let beside = if beside.is_empty() { Rect::sized(x, y, 0, 0) } else { beside };
     open(menu, 0, false, &Place { beside, aside: false, align: flags & 0x3c });
+    system::play(nt::sounds::number("MenuPopup"));
     let chosen = run(owner, true);
     end(owner, true);
+    if chosen.is_some() {
+        system::play(nt::sounds::number("MenuCommand"));
+    }
     if flags & 0x100 != 0 {
         return chosen.map_or(0, |(_, _, id)| id as i32);
     }

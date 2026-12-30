@@ -11,7 +11,7 @@ use crate::{clipboard, input, keyboard::{self, Key, Keyboard}, layouts, memory::
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use alloc::{collections::VecDeque, string::String, sync::Arc, vec::Vec};
 use bootinfo::Framebuffer;
-use grafik::{tabs::{Button, Part as Strip}, theme::*, Rect, Scale, Surface, TextCache};
+use grafik::{tabs::{Button, Part as Strip}, theme::*, tone, Rect, Scale, Surface, TextCache};
 use nt::{shortcut::Act, window::*, Status};
 
 mod backdrop;
@@ -20,6 +20,7 @@ mod calendar;
 mod carry;
 mod channels;
 pub mod control;
+mod day;
 pub mod dock;
 pub mod escape;
 pub mod energy;
@@ -240,7 +241,9 @@ impl Window {
     fn bar(&self, tint: Option<grafik::Color>) -> grafik::Color {
         let frame = grafik::washed(grafik::theme::FRAME, tint);
         let first = (!self.image.bounds().is_empty()).then(|| self.image.read(0)[0] & 0xff_ffff);
-        if first == Some(frame) { frame } else { SURFACE }
+        // Im Dunkeln sagt die Farbe auch, ob das Programm mitmacht. Fremde bleiben hell.
+        let own = [frame, tone(SURFACE), tone(CANVAS)];
+        first.filter(|first| own[..if grafik::is_dark() { 3 } else { 1 }].contains(first)).unwrap_or(SURFACE)
     }
     /// Mit runden Ecken?
     fn is_round(&self) -> bool {
@@ -310,6 +313,8 @@ enum Part {
 enum Hit {
     Nothing,
     Start,
+    /// Lupe daneben
+    Search,
     /// Freie Stelle in der Taskleiste
     Bar,
     Clock,
@@ -365,6 +370,9 @@ struct Desktop {
     cache: TextCache,
     /// Alle Symbole und die Auswahl in dieser Farbe, wenn der Benutzer das will
     tint: Option<grafik::Color>,
+    day: day::Day,
+    /// Der Zeiger fehlt im Bild, nur solange `copies_plain` eines macht.
+    no_pointer: bool,
     /// Hintergrundbild, fertig gerechnet. Ohne Speicher dafür gibt es nur einen Verlauf.
     wallpaper: Option<Surface>,
     /// Selbst gewählt, nicht das vom ersten Einschalten
@@ -591,6 +599,8 @@ fn open(screen: Framebuffer, log: &str) {
         image,
         cache: TextCache::new(),
         tint: None,
+        day: Default::default(),
+        no_pointer: false,
         wallpaper: None,
         own_wallpaper: false,
         on_card: false,
@@ -708,7 +718,7 @@ fn run() {
             }
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
-            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_ask(), desktop.animate_bar(),
+            animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_ask(), desktop.animate_bar(),
                 desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
@@ -997,9 +1007,22 @@ impl Desktop {
             self.window(id).ok_or(Status::INVALID_HANDLE)?.image = image;
         }
         let window = self.window(id).ok_or(Status::INVALID_HANDLE)?;
-        let before = window.area();
+        let (before, old) = (window.area(), window.style);
         window.style = window.style & !clear | set;
-        let after = window.area();
+        let (after, new) = (window.area(), window.style);
+        // Nur Fenster, die auch in der Leiste stehen
+        if new & CAPTION != 0 && window.parent == 0 && !window.away {
+            let event = match (old & VISIBLE != 0, new & VISIBLE != 0) {
+                (false, true) => "Open",
+                (true, false) => "Close",
+                (true, true) if new & !old & MINIMIZED != 0 => "Minimize",
+                (true, true) if old & !new & MINIMIZED != 0 => "RestoreUp",
+                _ => "",
+            };
+            if !event.is_empty() {
+                self.sound(event);
+            }
+        }
         self.damage(before);
         self.damage(after);
         self.damage_taskbar();
@@ -1188,6 +1211,10 @@ impl Desktop {
         };
         if self.find(id).is_some_and(|w| w.has(VISIBLE) && w.has(MINIMIZED)) { self.begin_flight(id, show) } else { show(self) }
     }
+    /// Ein Klang für den, der am PC sitzt
+    fn sound(&self, event: &str) {
+        crate::sound::events::play(self.session, nt::sounds::number(event));
+    }
     fn maximize(&mut self, id: u32, on: bool) {
         let work = self.find(id).map_or(self.bounds, |window| self.work_on(self.screen_of(&window.frame)));
         let Some(window) = self.window(id) else { return };
@@ -1197,7 +1224,11 @@ impl Desktop {
         let (old, style) = (window.frame, window.style);
         let (frame, style) = if on { (work, style | MAXIMIZED) } else { (window.normal, style & !MAXIMIZED) };
         // Reicht der Speicher nicht, bleibt alles, wie es ist.
-        if self.reshape(id, frame, style).is_ok() && on {
+        if self.reshape(id, frame, style).is_err() {
+            return;
+        }
+        self.sound(if on { "Maximize" } else { "RestoreDown" });
+        if on {
             if let Some(window) = self.window(id) {
                 window.normal = old;
             }
@@ -1266,7 +1297,8 @@ impl Desktop {
         };
         self.end_drag();
         self.end_capture();
-        (self.start.open, self.popup, self.motions) = (false, None, Default::default());
+        self.start.hide();
+        (self.popup, self.motions) = (None, Default::default());
         for (at, (frame, normal, image, sheet, scale)) in ready.into_iter().enumerate() {
             let window = &mut self.windows[at];
             let (id, before) = (window.id, window.client());
@@ -1308,6 +1340,10 @@ impl Desktop {
             return;
         }
         self.tint = tint;
+        self.recolored();
+    }
+    /// Alles zeichnet sich in den neuen Farben.
+    fn recolored(&mut self) {
         for at in 0..self.windows.len() {
             self.send(self.windows[at].id, EVENT_TINT, 0, 0);
         }
@@ -1509,14 +1545,14 @@ impl Desktop {
     fn set_under(&mut self, hit: Hit) {
         // Dieselbe Stelle gibt es in der Leiste jedes Bildschirms.
         let screen = self.screen_at(self.pointer).unwrap_or(0);
-        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_));
+        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_));
         if hit == self.under && !moved {
             return;
         }
         let old = core::mem::replace(&mut self.under, hit);
         for hit in [old, hit] {
             match hit {
-                Hit::Taskbar(_) | Hit::Start | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_) => self.damage_taskbar(),
+                Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_) => self.damage_taskbar(),
                 Hit::Window(id, Part::Button(_) | Part::Strip(_)) => self.damage_title(id),
                 Hit::Notice(_) => self.damage_notice(),
                 Hit::Pill(..) => self.damage_pills(),
@@ -1564,7 +1600,7 @@ impl Desktop {
             self.drag = Some(Drag::Ignore);
             return;
         }
-        if !matches!(self.under, Hit::Start | Hit::Menu(_)) {
+        if !matches!(self.under, Hit::Start | Hit::Search | Hit::Menu(_)) {
             self.close_start();
         }
         let hit = self.under;
@@ -1595,6 +1631,7 @@ impl Desktop {
             Hit::Clock => self.toggle_calendar(),
             Hit::Status => self.toggle_control(false),
             Hit::Agents => self.show_agents(),
+            Hit::Search => self.toggle_spot(),
             Hit::Start => {
                 self.press_start();
                 self.start.ring.hold();
@@ -2233,6 +2270,12 @@ fn may_change(process: u32) -> bool {
 /// Siehe `NyuSetOption`.
 pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
     use nt::option::*;
+    // Der Schreibtisch meldet das und ist nie vorn. Schaden kann es nicht: Dieselbe Nachricht darf jedes Programm an alle schicken.
+    match (option, value) {
+        (OPTION_SHADE_TELL, 0) => return with(|desktop| desktop.tell_setting(SHADE_TOLD)).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_SHADE_TELL, 1) => return with(|desktop| desktop.follows_shade(process)).ok_or(Status::NOT_SUPPORTED),
+        _ => {}
+    }
     if !may_change(process) {
         return Err(Status::ACCESS_DENIED);
     }
@@ -2249,6 +2292,9 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
             return with(|desktop| desktop.energy.button = choice).ok_or(Status::NOT_SUPPORTED);
         }
         (OPTION_DOCK, set) if dock::Set(set).is_fine() => return with(|desktop| desktop.set_dock(dock::Set(set))).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_SHADE | OPTION_SHADE_TIMES, _) => {
+            return with(|desktop| desktop.set_day(option, value)).ok_or(Status::NOT_SUPPORTED)?.then_some(()).ok_or(Status::INVALID_PARAMETER);
+        }
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),
         _ => return Err(Status::INVALID_PARAMETER),
@@ -2329,8 +2375,9 @@ pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
         if own { desktop.buttons.into() } else { 0 }, desktop.scale.percent() as u32]);
     let real = real_size(&desktop.screen);
     let work = desktop.work_area();
-    info[16..].copy_from_slice(&[real.0 as u32, real.1 as u32, recommended(&desktop.screen) as u32, desktop.tint.map_or(0, |tint| TINTED | tint),
+    info[16..26].copy_from_slice(&[real.0 as u32, real.1 as u32, recommended(&desktop.screen) as u32, desktop.tint.map_or(0, |tint| TINTED | tint),
         work.left as u32, work.top as u32, work.right as u32, desktop.dock.look.0, scheme::look(), layouts::current().id]);
+    (info[26], info[27]) = (desktop.day.shade, desktop.day.option);
     if own {
         for (i, word) in desktop.seen.iter().enumerate() {
             info[8 + 2 * i] = *word as u32;
@@ -2344,6 +2391,7 @@ pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
 mod test;
 #[cfg(feature = "selftest")]
 pub fn test_bar() {
+    day::test();
     calendar::test();
     bar::test();
 }

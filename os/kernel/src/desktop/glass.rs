@@ -37,6 +37,16 @@ pub fn beside(area: &Rect, inner: &Rect) -> [Rect; 4] {
     [Rect { bottom: inner.top, ..*area }, Rect { right: inner.left, ..level }, Rect { left: inner.right, ..level }, Rect { top: inner.bottom, ..*area }]
 }
 
+/// Farben auf allem, was nicht durchscheint: im Dunkeln dieselben wie auf dunklem Glas
+pub fn milk() -> Inks {
+    if grafik::is_dark() {
+        return Inks::glass(false);
+    }
+    let (milk, over) = (Inks::MILK, |(color, alpha)| (tone(color), alpha));
+    Inks { ink: tone(milk.ink), second: tone(milk.second), faint: tone(milk.faint), on_ink: tone(milk.on_ink), dot: over(milk.dot), plate: over(milk.plate), hover: over(milk.hover),
+        line: over(milk.line), hair: over(milk.hair), field: over(milk.field), edge: over(milk.edge) }
+}
+
 impl Desktop {
     pub fn has_glass(&self) -> bool {
         self.dock.look.has(BAR_GLASS)
@@ -49,7 +59,8 @@ impl Desktop {
         let kind = if self.has_dock() { Glass::Dock } else { Glass::Bar };
         let mut places: Vec<_> = (0..self.count_screens()).filter(|&at| !self.bar_zone(at).is_empty()).map(|at| (self.home_on(at), Some(at), kind)).collect();
         let [popup, sub, news] = self.areas_at_bar();
-        for area in [self.menu_area(), popup, sub, news, self.pill_zone(), self.loud_area(), self.motion_area(MENU), self.motion_area(CALENDAR), self.motion_area(NEWS), self.motion_area(CONTROL), self.ask_area()] {
+        let chips = self.chip_areas();
+        for area in chips.into_iter().chain([self.menu_pane(), popup, sub, news, self.pill_zone(), self.loud_area(), self.motion_area(MENU), self.motion_area(CALENDAR), self.motion_area(NEWS), self.motion_area(CONTROL), self.ask_area()]) {
             if !area.is_empty() && places.iter().all(|place| place.0 != area) {
                 places.push((area, None, Glass::Menu));
             }
@@ -117,7 +128,7 @@ impl Desktop {
     }
     /// Farben auf der Leiste, `part` 1 ist die Fläche mit Netz und Uhr neben einem Dock
     pub fn inks(&self, at: usize, part: usize) -> Inks {
-        self.panes.iter().find(|pane| pane.bar == Some(at)).and_then(|pane| pane.light[part]).map_or(Inks::MILK, Inks::glass)
+        self.panes.iter().find(|pane| pane.bar == Some(at)).and_then(|pane| pane.light[part]).map_or_else(milk, Inks::glass)
     }
     /// Fläche der Leiste mit ihrem Schatten. `frame` und `strength` gelten für den Schatten bei Milchglas.
     pub fn bar_face_into(&self, canvas: &mut Canvas, at: usize, part: usize, frame: Rect, strength: i32) {
@@ -161,8 +172,8 @@ impl Desktop {
     /// Dasselbe für eine von mehreren Flächen auf demselben Stück Glas `place`
     pub fn face_part(&self, canvas: &mut Canvas, place: &Rect, area: &Rect, radius: i32) -> Inks {
         let Some((pane, light)) = self.pane_at(place) else {
-            canvas.field(area, radius, BORDER, SURFACE);
-            return Inks::MILK;
+            canvas.field(area, radius, tone(BORDER), tone(SURFACE));
+            return milk();
         };
         let scale = self.scale;
         let real = scale.rect(area);

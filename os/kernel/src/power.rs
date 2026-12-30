@@ -106,6 +106,7 @@ fn sign_out() {
     while process::terminate_all(Some(id), Status::SUCCESS) && time::now() < deadline {
         scheduler::sleep_until(time::now() + 10 * MILLISECOND);
     }
+    crate::sound::events::play_out(&accounts::current(), nt::sounds::number("WindowsLogoff"));
     events::left(id);
     crate::shell::forget(id);
     history::left(id);
@@ -153,6 +154,7 @@ fn finish(kind: Kind) {
     while process::terminate_all(None, Status::SUCCESS) && time::now() < deadline {
         scheduler::sleep_until(time::now() + 10 * MILLISECOND);
     }
+    crate::sound::events::play_out(&accounts::current(), nt::sounds::number("SystemExit"));
     history::shut_down();
     events::shut_down(kind == Kind::Restart);
     if let Err(status) = fat::shut_down() {

@@ -28,6 +28,8 @@ pub struct Accounts {
     pub proving: bool,
     /// Die eigene PIN: wie lang sie ist, und ob es nur Ziffern sind
     pub pin: Option<(u32, bool)>,
+    /// Nach ihr kommt noch die Eingabetaste, siehe `ACCOUNT_ENTER`.
+    pub enter: bool,
 }
 impl Accounts {
     pub fn read() -> Self {
@@ -48,6 +50,7 @@ impl Accounts {
             } else if let Some(pin) = line.strip_prefix("PIN ") {
                 let mut parts = pin.split(' ').skip(1);
                 new.pin = parts.next().and_then(|count| count.parse().ok()).zip(parts.next().map(|digits| digits == "1"));
+                new.enter = parts.next() == Some("1");
             } else if let Some((id, since)) = line.strip_prefix("Kennwort ").and_then(|rest| rest.split_once(' ')) {
                 let account = new.list.iter_mut().find(|account| id.parse() == Ok(account.id));
                 account.into_iter().for_each(|account| account.since = Some(since.into()));

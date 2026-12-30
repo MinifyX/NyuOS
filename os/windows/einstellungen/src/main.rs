@@ -52,6 +52,7 @@ mod places;
 mod preview;
 mod rebind;
 mod search;
+mod shade;
 mod shield;
 mod signin;
 mod slider;
@@ -64,6 +65,7 @@ mod disk;
 mod store;
 mod taskbar;
 mod thumbs;
+mod tones;
 mod towns;
 mod traffic;
 mod wallpaper;
@@ -191,7 +193,7 @@ const SAFETY: usize = 11;
 const ABOUT: usize = 12;
 /// Unterseiten und wozu sie gehören. Ihre Nummern fangen hier an, in der Liste links stehen sie nicht.
 const SUB: usize = 100;
-const SUBS: [(&str, usize); 49] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
+const SUBS: [(&str, usize); 52] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
     ("Webbrowser", KINDS), ("E-Mail", KINDS), ("Bilder", KINDS), ("Text", KINDS), ("Musik und Video", KINDS), ("Nach Dateiart festlegen", KINDS),
     ("Zeitzone", CLOCK), ("Uhr stellen", CLOCK), ("Darstellung", CLOCK),
     ("Konsole", LOOK), ("Eigene Farben", LOOK), ("Alle Programme", NETWORK), ("Programm", NETWORK),
@@ -200,7 +202,7 @@ const SUBS: [(&str, usize); 49] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK
     ("Virenschutz", SAFETY), ("Geschützte Ordner", SAFETY), ("Quarantäne", SAFETY), ("Verlauf", SAFETY), ("Ausnahmen", SAFETY), ("Erlaubte Programme", SAFETY), ("Eintrag", SAFETY), ("Fund", SAFETY),
     ("Anmelden", ACCOUNT), ("Bestätigen", SAFETY),
     ("KI-Agenten", SAFETY), ("Agent", SAFETY), (NEW_NAME, SAFETY), ("Bildschirmgröße", SCREEN),
-    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS)];
+    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS), ("Klänge", SOUND), ("Klang", SOUND), ("Nach Uhrzeit", LOOK)];
 const PICTURE: usize = SUB;
 const LOCK: usize = SUB + 1;
 const BAR: usize = SUB + 2;
@@ -261,6 +263,11 @@ const LAYOUT: usize = SUB + 46;
 const KEYMAP: usize = SUB + 47;
 /// Kürzel wie bei Windows oder macOS
 const TEMPLATE: usize = SUB + 48;
+const TONES: usize = SUB + 49;
+/// Ein einzelner Klang
+const TONE: usize = SUB + 50;
+/// Wann es hell und wann es dunkel ist
+const DAY: usize = SUB + 51;
 /// Platz der Zeilen „Virenschutz“ und „KI-Agenten“ über den Administratorrechten
 const PROTECT: i32 = 2 * look::ROW + look::REST - 6;
 /// Ab dieser Breite des Inhalts steht über einer Unterseite auch, wozu sie gehört.
@@ -325,6 +332,7 @@ enum Action {
     Agent(agents::Do),
     Energy(energy::Do),
     Sound(sound::Do),
+    Tone(tones::Do),
     About(about::Do),
     Naming(naming::Do),
     Storage(storage::Do),
@@ -332,6 +340,8 @@ enum Action {
     Display(display::Do),
     /// Taskleiste und Schreibweise der Uhrzeit
     Bar(taskbar::Do),
+    /// Hell oder dunkel
+    Shade(shade::Do),
 }
 struct Tile {
     choice: wallpaper::Choice,
@@ -362,6 +372,8 @@ struct App {
     web: web::Page,
     clock: clock::Page,
     bar: taskbar::Page,
+    shade: shade::Page,
+    tones: tones::Page,
     lock: lock::Page,
     account: account::Page,
     signin: signin::Page,
@@ -415,6 +427,7 @@ fn parent(page: usize) -> usize {
     match page {
         COLORS => CONSOLE,
         PLACE => PLACES,
+        TONE => TONES,
         EATERS => TRAFFIC,
         PEERS => PROGRAM,
         ADAPTER => ADAPTERS,
@@ -497,6 +510,7 @@ impl App {
             PROGRAM => self.network.title(),
             ONE => self.display.title(),
             PLACE => self.places.title(),
+            TONE => self.tones.title(),
             page => name(page),
         }
     }
@@ -515,11 +529,12 @@ impl App {
         }
         match self.page {
             CONSOLE | COLORS => (console::bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
-            LOOK | MOTION | TINTS => (look::bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            LOOK | MOTION | TINTS | DAY => (look::bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             PICTURE => (self.grid_bottom(client) + self.scroll + EDGE - client.bottom).max(0),
             BAR => (taskbar::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ACCESS => (access::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SOUND => (sound::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            TONES | TONE => (self.tones.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ENERGY => (energy::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SAFETY => (clips::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             LOCK => (self.lock.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
@@ -574,6 +589,7 @@ impl App {
         self.adapter.arrange(self.page, client, self.scroll, shown);
         self.naming.arrange(client, about::below(client, self.scroll), shown && self.page == ABOUT);
         self.keyboards.arrange(self.page, client, self.scroll, shown);
+        self.tones.arrange(self.page, client, self.scroll, shown);
         self.map.arrange(client, self.scroll, shown && self.page == KEYMAP);
         self.web.arrange(client, self.scroll, shown && self.page == WEB);
         self.traffic.arrange(self.page, client, self.scroll, shown);
@@ -611,7 +627,7 @@ impl App {
         if matches!(self.page, CONSOLE | COLORS) {
             items.extend(console::items(self.page, client, self.scroll));
         }
-        if matches!(self.page, LOOK | MOTION | TINTS) {
+        if matches!(self.page, LOOK | MOTION | TINTS | DAY) {
             items.extend(look::items(self.page, client, self.scroll));
         }
         if self.page == PICTURE {
@@ -658,6 +674,9 @@ impl App {
         }
         if self.page == SOUND {
             items.extend(sound::items(client, self.scroll));
+        }
+        if matches!(self.page, TONES | TONE) {
+            items.extend(self.tones.items(self.page, client, self.scroll));
         }
         if self.page == ENERGY {
             items.extend(energy::items(client, self.scroll));
@@ -727,7 +746,7 @@ impl App {
             let back = if on { grafik::readable(page_color(owner(self.page))) } else { wash(BORDER) };
             round(dc, area, 6, gui::color(back), if focus { color(INK) } else { gui::color(back) });
         }
-        write(dc, GetStockObject(17), *area, if on { ON_ACCENT } else { INK }, text, LINE | 1);
+        write(dc, GetStockObject(17), *area, if on { WHITE } else { INK }, text, LINE | 1);
     }
     /// Kreis rechts in einer Zeile, eine von mehreren
     unsafe fn radio(&self, dc: u64, area: &Rect, action: Action, on: bool) {
@@ -779,7 +798,9 @@ unsafe fn paint(window: u64) {
     let mut info = Paint::default();
     let screen = BeginPaint(window, &mut info);
     let client = size(window);
-    TINT.store(wallpaper::screen()[19], Relaxed);
+    let look = wallpaper::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
     // Erst im Speicher, sonst flackert es.
     let dc = CreateCompatibleDC(screen);
     let bitmap = CreateCompatibleBitmap(screen, client.right.max(1), client.bottom.max(1));
@@ -907,7 +928,7 @@ unsafe fn mark(dc: u64, strokes: &[grafik::sign::Stroke], area: &Rect, tone: u32
 unsafe fn strong(dc: u64, area: &Rect, tone: u32, lit: bool, text: &str) {
     let tone = grafik::readable(tone);
     float(dc, area, BUTTON_RADIUS, if lit { grafik::mix(tone, 0, 32) } else { tone }, Height::Button);
-    write(dc, GetStockObject(17), *area, ON_ACCENT, text, LINE | 1);
+    write(dc, GetStockObject(17), *area, WHITE, text, LINE | 1);
 }
 /// Fragt nach einer Farbe, `now` ist schon gewählt.
 unsafe fn pick_color(window: u64, now: u32) -> Option<u32> {
@@ -969,7 +990,7 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
             title(app.scroll);
             console::paint(app, dc, client, section);
         }
-        LOOK | MOTION | TINTS => {
+        LOOK | MOTION | TINTS | DAY => {
             title(app.scroll);
             look::paint(app, dc, client);
         }
@@ -1076,6 +1097,10 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
         SOUND => {
             title(app.scroll);
             sound::paint(app, dc, client, section);
+        }
+        TONES | TONE => {
+            title(app.scroll);
+            app.tones.paint(app, dc, client, section);
         }
         ENERGY => {
             title(app.scroll);
@@ -1224,7 +1249,9 @@ unsafe fn recolor(window: u64, color: u32, on: bool) {
     if let Err(message) = wallpaper::set_tint(color, on) {
         MessageBoxW(window, wide(message).as_ptr(), wide(NAME).as_ptr(), 0x30);
     }
-    TINT.store(wallpaper::screen()[19], Relaxed);
+    let look = wallpaper::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
     repaint(window);
 }
 /// Lässt eine Bilddatei auswählen.
@@ -1276,6 +1303,7 @@ unsafe fn act(window: u64, action: Action) {
                     PROGRAM => app.network.opened(app.page),
                     ONE => Action::Display(app.display.opened()),
                     PLACE => Action::Place(app.places.opened()),
+                    TONE => app.tones.opened(),
                     ITEM | FIND => app.shield.opened(from),
                     AGENT => app.agents.opened(),
                     from => Action::Page(from),
@@ -1326,7 +1354,11 @@ unsafe fn act(window: u64, action: Action) {
             app.clock.leave();
             app.defaults.leave();
             app.agents.leave();
-            if matches!(page, ADAPTERS | ADAPTER) {
+            app.tones.leave();
+            if matches!(page, TONES | TONE) {
+                app.tones.open();
+                SetTimer(window, REFRESH, 100, 0);
+            } else if matches!(page, ADAPTERS | ADAPTER) {
                 app.adapter.open();
                 SetTimer(window, REFRESH, 500, 0);
             } else if matches!(page, KEYS | LAYOUT) {
@@ -1432,6 +1464,10 @@ unsafe fn act(window: u64, action: Action) {
             settle_account(window);
         }
         Action::SignIn(what) => signin::act(window, what),
+        Action::Shade(what) => {
+            complain(window, shade::act(what));
+            repaint(window);
+        }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),
         Action::Bar(what) => {
             let what = match what {
@@ -1452,6 +1488,7 @@ unsafe fn act(window: u64, action: Action) {
             scroll(window, 0); // Die Vorschau wächst mit der Schrift.
             repaint(window);
         }
+        Action::Tone(what) => tones::act(window, what),
         Action::Sound(what) => {
             complain(window, sound::act(what));
             scroll(window, 0); // Mit Kanälen ist die Seite länger.
@@ -1612,6 +1649,19 @@ unsafe fn key(window: u64, code: u32) {
             return repaint(window);
         }
     }
+    if let (Action::Shade(what), true) = (app.focus, app.keys) {
+        if let Some(result) = shade::slide_key(what, code) {
+            complain(window, result);
+            return repaint(window);
+        }
+    }
+    if let (Action::Tone(tones::Do::Loud), true) = (app.focus, app.keys) {
+        if let Some(result) = app.tones.slide_key(&size(window), app.scroll, code) {
+            SetTimer(window, SLIDE, 15, 0);
+            complain(window, result);
+            return repaint(window);
+        }
+    }
     if let (Action::Display(display::Do::Measure), true) = (app.focus, app.keys) {
         if app.display.slide_key(code) {
             return repaint(window);
@@ -1727,6 +1777,12 @@ unsafe fn field_key(window: u64, field: u64, code: u64) -> bool {
             SetFocus(window);
         }
         0x09 | 0x0d | 0x28 if app.keyboards.is_find(field) => keys::leave_find(window, code == 0x0d),
+        0x0d if app.tones.is_name(field) => act(window, Action::Tone(tones::Do::Save)),
+        0x1b if app.tones.is_name(field) => act(window, Action::Tone(tones::Do::SaveAs)),
+        0x1b if app.tones.is_find(field) => {
+            SetWindowTextW(field, wide("").as_ptr());
+            SetFocus(window);
+        }
         0x1b if field == app.map.find => {
             SetWindowTextW(field, wide("").as_ptr());
             SetFocus(window);
@@ -1772,7 +1828,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -1852,6 +1908,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x111 if first == 0x300 << 16 | display::FIELD => display::typed(window),
         0x111 if first == 0x300 << 16 | traffic::FIND => traffic::filter(window),
         0x111 if first == 0x300 << 16 | keymap::FIND => keymap::settle(window),
+        0x111 if first == 0x300 << 16 | tones::FIND => tones::settle(window),
         0x111 if first == 0x300 << 16 | keys::FIND => keys::found(window),
         0x111 if first == 0x300 << 16 | gallery::FIND => gallery::found(window),
         // EN_SETFOCUS, EN_KILLFOCUS
@@ -1955,7 +2012,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 return 0;
             }
             if first == SLIDE {
-                let (moves, area) = app.bar.advance(&size(window), app.scroll);
+                let (moves, area) = if app.page == TONE { app.tones.advance(&size(window), app.scroll) } else { app.bar.advance(&size(window), app.scroll) };
                 if let Some(area) = area {
                     InvalidateRect(window, &area, 0);
                 }
@@ -1966,6 +2023,12 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             }
             if matches!(app.page, CLOCK | ZONES..=DISPLAY) {
                 if app.clock.refresh() {
+                    repaint(window);
+                }
+                return 0;
+            }
+            if matches!(app.page, TONES | TONE) {
+                if app.tones.refresh() {
                     repaint(window);
                 }
                 return 0;
@@ -2065,6 +2128,15 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             complain(window, result);
             repaint(window);
         }
+        0x200 if app(window).is_some_and(|app| app.shade.is_held()) => {
+            let (client, Some(app)) = (size(window), app(window)) else { return 0 };
+            complain(window, app.shade.drag(&client, app.scroll, low(second)));
+            repaint(window);
+        }
+        0x200 if app(window).is_some_and(|app| app.tones.is_held()) => {
+            app(window).into_iter().for_each(|app| app.tones.drag(&size(window), app.scroll, low(second)));
+            repaint(window);
+        }
         0x200 if app(window).is_some_and(|app| app.display.dragging()) => {
             app(window).into_iter().for_each(|app| app.display.drag(low(second), high(second)));
             repaint(window);
@@ -2090,6 +2162,18 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 SetTimer(window, SLIDE, 15, 0);
                 ReleaseCapture();
                 repaint(window);
+            }
+            if app(window).is_some_and(|app| app.shade.is_held()) {
+                app(window).into_iter().for_each(|app| app.shade.let_go());
+                ReleaseCapture();
+                repaint(window);
+            }
+            if app(window).is_some_and(|app| app.tones.is_held()) {
+                let done = app(window).map_or(Ok(()), |app| app.tones.let_go());
+                SetTimer(window, SLIDE, 15, 0);
+                ReleaseCapture();
+                repaint(window);
+                complain(window, done);
             }
             if app(window).is_some_and(|app| app.display.is_measuring()) {
                 app(window).into_iter().for_each(|app| app.display.let_go());
@@ -2157,6 +2241,21 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                     repaint(window);
                     return 0;
                 }
+                if let (Action::Tone(tones::Do::Loud), Some(app)) = (action, app(window)) {
+                    app.focus = action;
+                    app.tones.grab(&size(window), app.scroll, low(second));
+                    SetCapture(window);
+                    SetTimer(window, SLIDE, 15, 0);
+                    repaint(window);
+                    return 0;
+                }
+                if let (Action::Shade(shade::Do::Grip(at)), Some(app)) = (action, app(window)) {
+                    app.focus = action;
+                    app.shade.grab(at);
+                    SetCapture(window);
+                    repaint(window);
+                    return 0;
+                }
                 if let (Action::Bar(taskbar::Do::Slide(bits)), Some(app)) = (action, app(window)) {
                     app.bar.grab(bits, &size(window), app.scroll, low(second));
                     SetCapture(window);
@@ -2196,16 +2295,20 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         let failed = chosen != grafik::RINGS[0].key && wallpaper::show(&chosen).is_err();
         clips::start();
         energy::start();
+        shade::start();
         taskbar::start();
         console::start();
         lock::start();
         return failed.into();
     }
+    if let Some(done) = shade::choose(rest.trim()) {
+        return u32::from(!done);
+    }
     if rest == "/suche" {
         return web::tell();
     }
     if let Some(plan) = rest.strip_prefix("/merken") {
-        return u32::from(!(energy::remember(plan.trim()) & taskbar::remember() & console::remember() & wallpaper::remember_mode()));
+        return u32::from(!(energy::remember(plan.trim()) & taskbar::remember() & shade::remember() & console::remember() & wallpaper::remember_mode()));
     }
     if let Some(key) = rest.strip_prefix("/setze ") {
         return u32::from(wallpaper::choose(key.trim()).is_err());

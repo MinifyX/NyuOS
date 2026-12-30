@@ -44,6 +44,8 @@ const GUARD: &str = "Schutz ";
 /// Und so die mit den PINs, siehe `pin`, und wenn Administratoren mehr als einen Klick brauchen
 const PIN: &str = "PIN ";
 const PROVING: &str = "Bestätigen 1";
+/// Wer nach seiner PIN lieber noch die Eingabetaste drückt
+const ENTER: &str = "Enter ";
 
 #[derive(Clone, PartialEq)]
 pub struct Secret {
@@ -94,6 +96,8 @@ pub struct Account {
     /// Der Schutzschlüssel, mit dem Kennwort verschlossen. `None`: Es gibt noch keinen, oder jemand anderes hat das Kennwort neu gesetzt.
     guard: Option<Key>,
     pub pin: Option<pin::Pin>,
+    /// Nach der PIN kommt noch die Eingabetaste. Sonst geht es mit der letzten Ziffer auf.
+    pub enter: bool,
 }
 impl Account {
     pub fn key(&self, pad: Option<&Pad>) -> Option<Key> {
@@ -180,7 +184,7 @@ impl Accounts {
         }
         let id = self.next;
         self.next = id.checked_add(1).ok_or(Error::TooMany)?;
-        self.list.push(Account { id, name: name.into(), folder: name.into(), admin: admin || self.list.is_empty(), secret, since: 0, guard: None, pin: None });
+        self.list.push(Account { id, name: name.into(), folder: name.into(), admin: admin || self.list.is_empty(), secret, since: 0, guard: None, pin: None, enter: false });
         Ok(id)
     }
     fn change(&mut self, id: u32) -> Result<&mut Account, Error> {
@@ -222,6 +226,10 @@ impl Accounts {
         account.pin = pin;
         Ok(())
     }
+    pub fn set_enter(&mut self, id: u32, enter: bool) -> Result<(), Error> {
+        self.change(id)?.enter = enter;
+        Ok(())
+    }
     pub fn remove(&mut self, id: u32) -> Result<Account, Error> {
         if self.is_last_admin(id) {
             return Err(Error::LastAdmin);
@@ -249,6 +257,9 @@ impl Accounts {
         }
         for (id, pin) in self.list.iter().filter_map(|account| Some((account.id, account.pin.as_ref()?))) {
             out += &format!("{PIN}{id} {}\n", pin.write());
+        }
+        for account in self.list.iter().filter(|account| account.enter) {
+            out += &format!("{ENTER}{}\n", account.id);
         }
         if self.proving {
             out += PROVING;
@@ -293,6 +304,12 @@ impl Accounts {
                 }
                 continue;
             }
+            if let Some(id) = line.strip_prefix(ENTER) {
+                if core::mem::replace(&mut accounts.change(id.parse().ok()?).ok()?.enter, true) {
+                    return None;
+                }
+                continue;
+            }
             if line == PROVING && !accounts.proving {
                 accounts.proving = true;
                 continue;
@@ -315,7 +332,7 @@ impl Accounts {
             if id < FIRST || id >= accounts.next || accounts.by_id(id).is_some() || accounts.list.len() >= MOST {
                 return None;
             }
-            accounts.list.push(Account { id, name: name.into(), folder: folder.into(), admin, secret, since, guard: None, pin: None });
+            accounts.list.push(Account { id, name: name.into(), folder: folder.into(), admin, secret, since, guard: None, pin: None, enter: false });
         }
         (accounts.list.is_empty() || accounts.list.iter().any(|account| account.admin)).then_some(accounts)
     }

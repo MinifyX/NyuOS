@@ -30,7 +30,8 @@ A device uses an interrupt to report that there is something to do. `apic.rs` ro
 - **Format:** The kernel knows only one: 48000 pairs per second, left and right, 16 bits each. The Windows libraries convert everything else beforehand, see `os/windows/sysmisc/src/sound`.
 - **Mixing:** Every program opens its own streams and writes into them. A high-priority thread mixes a new chunk every 10 ms and stays 30 ms ahead of the card. If nobody plays anything for a second, the card rests.
 - **Card:** The driver searches from every output for the path back to a converter and opens it. What the card answers is checked before anyone uses it.
-- **Trying it out:** The test `ton` plays three known tones. QEMU records them, and `run.py` measures pitch and volume.
+- **System sounds:** `sound/events.rs` plays them. Whoever triggers one only leaves a request, and a separate thread reads the file with the rights of the user. `os/nt/src/sounds.rs` shows which events exist and where changes are stored. The places in the registry are the same as in Windows. The recordings are FLAC files in `klaenge/`, and `os/klaenge.py` turns them into WAV files during the build.
+- **Trying it out:** The test `ton` plays three known tones and several system sounds. QEMU records everything, and `run.py` compares it.
 
 Recording, HDMI, USB headphones and Bluetooth do not work yet.
 

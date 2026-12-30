@@ -131,9 +131,11 @@ fn short_name(process: &Process) -> String {
 }
 
 /// Jemand ist am PC: Er hat sich angemeldet oder war es schon.
-pub fn arrived(id: u32) {
+/// Hat er sich angemeldet und nicht nur entsperrt?
+pub fn arrived(id: u32) -> bool {
     let new = HERE.lock().insert(id);
     account(AUDIT_SUCCESS, if new { kind::SIGNED_IN } else { kind::UNLOCKED }, id);
+    new
 }
 pub fn left(id: u32) {
     if HERE.lock().remove(&id) {

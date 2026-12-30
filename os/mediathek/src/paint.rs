@@ -2,7 +2,7 @@
 //! Bausteine der Ansicht: Bilder mit runden Ecken, Knöpfe, Zeichen. Jeder Knopf merkt sich gleich, wo er liegt und was er tut.
 use crate::{field::Field, state::Act};
 use alloc::vec::Vec;
-use grafik::{mix, png::Picture, sign::{sign, Stroke}, theme::*, Canvas, Color, Font, Path, Rect, TextCache, BOLD, NORMAL};
+use grafik::{mix, png::Picture, sign::{sign, Stroke}, shade::tone, theme::*, Canvas, Color, Font, Path, Rect, TextCache, BOLD, NORMAL};
 
 pub const HEART: &[Stroke] = &[Stroke::Curve([(100, 164), (14, 104), (28, 42), (68, 42)]), Stroke::Curve([(68, 42), (84, 42), (96, 54), (100, 66)]),
     Stroke::Curve([(100, 66), (104, 54), (116, 42), (132, 42)]), Stroke::Curve([(132, 42), (172, 42), (186, 104), (100, 164)])];
@@ -73,8 +73,8 @@ impl Ui<'_, '_> {
     }
     fn ring(&mut self, area: &Rect, radius: i32, act: Act) {
         if self.focus == Some(act) {
-            self.canvas.rounded(&area.grown(3), radius + 3, INK);
-            self.canvas.rounded(&area.grown(1), radius + 1, SURFACE);
+            self.canvas.rounded(&area.grown(3), radius + 3, tone(INK));
+            self.canvas.rounded(&area.grown(1), radius + 1, tone(SURFACE));
         }
     }
     /// So breit wird ein Knopf mit diesem Text.
@@ -86,12 +86,12 @@ impl Ui<'_, '_> {
         let hot = self.hot == Some(act);
         let ink = match look {
             Look::Main => {
-                self.canvas.rounded(&area, CONTROL_RADIUS, if hot { INK } else { ACCENT });
-                ON_ACCENT
+                self.canvas.rounded(&area, CONTROL_RADIUS, if hot { tone(INK) } else { tone(ACCENT) });
+                tone(ON_ACCENT)
             }
             _ => {
-                self.canvas.field(&area, CONTROL_RADIUS, BORDER, if hot { ELEVATED } else { SURFACE });
-                if look == Look::Danger { DANGER } else { INK }
+                self.canvas.field(&area, CONTROL_RADIUS, tone(BORDER), if hot { tone(ELEVATED) } else { tone(SURFACE) });
+                if look == Look::Danger { tone(DANGER) } else { tone(INK) }
             }
         };
         let mut left = area.left + (area.width() - Self::wide(text, mark.is_some())) / 2 + 14;
@@ -118,13 +118,13 @@ impl Ui<'_, '_> {
     }
     /// Zeile zum Tippen. `typing` = die Marke ist zu sehen.
     pub fn field(&mut self, area: Rect, mark: Option<&[Stroke]>, hint: &str, field: &Field, typing: bool, act: Act) {
-        self.canvas.field(&area, CONTROL_RADIUS, if typing { ACCENT } else { CONTROL }, SURFACE);
+        self.canvas.field(&area, CONTROL_RADIUS, if typing { tone(ACCENT) } else { tone(CONTROL) }, tone(SURFACE));
         if typing {
-            self.canvas.field(&area.grown(-1), CONTROL_RADIUS - 1, ACCENT, SURFACE);
+            self.canvas.field(&area.grown(-1), CONTROL_RADIUS - 1, tone(ACCENT), tone(SURFACE));
         }
         let room = Rect { left: area.left + 12, right: area.right - if mark.is_some() { 34 } else { 12 }, ..area };
         if let Some(mark) = mark {
-            sign(self.canvas, mark, area.right - 28, area.top + (area.height() - 18) / 2, 18, MUTED);
+            sign(self.canvas, mark, area.right - 28, area.top + (area.height() - 18) / 2, 18, tone(MUTED));
         }
         let (text, before) = (field.text(), NORMAL.width(&field.before(), TEXT_SIZE));
         let y = area.top + (area.height() - NORMAL.line(TEXT_SIZE)) / 2;
@@ -132,11 +132,11 @@ impl Ui<'_, '_> {
         let shift = (before - room.width() + 2).max(0);
         let mut inner = self.canvas.clipped(&room);
         if text.is_empty() {
-            inner.text(self.cache, &NORMAL, TEXT_SIZE, room.left, y, hint, MUTED);
+            inner.text(self.cache, &NORMAL, TEXT_SIZE, room.left, y, hint, tone(MUTED));
         }
-        inner.text(self.cache, &NORMAL, TEXT_SIZE, room.left - shift, y, &text, INK);
+        inner.text(self.cache, &NORMAL, TEXT_SIZE, room.left - shift, y, &text, tone(INK));
         if typing {
-            inner.fill(&Rect::sized(room.left + before - shift, y, 1, NORMAL.line(TEXT_SIZE)), INK);
+            inner.fill(&Rect::sized(room.left + before - shift, y, 1, NORMAL.line(TEXT_SIZE)), tone(INK));
         }
         self.hit(area, act);
     }
@@ -144,16 +144,16 @@ impl Ui<'_, '_> {
     pub fn row(&mut self, area: Rect, mark: &[Stroke], text: &str, more: &str, chosen: bool, act: Act) {
         self.ring(&area, CONTROL_RADIUS, act);
         if chosen || self.hot == Some(act) {
-            self.canvas.rounded(&area, CONTROL_RADIUS, if chosen { HAIRLINE } else { ELEVATED });
+            self.canvas.rounded(&area, CONTROL_RADIUS, if chosen { tone(HAIRLINE) } else { tone(ELEVATED) });
         }
-        sign(self.canvas, mark, area.left + 10, area.top + (area.height() - 18) / 2, 18, INK);
+        sign(self.canvas, mark, area.left + 10, area.top + (area.height() - 18) / 2, 18, tone(INK));
         let room = NORMAL.width(more, SMALL_SIZE);
-        self.text(&NORMAL, TEXT_SIZE, &Rect { left: area.left + 38, right: area.right - 18 - room, ..area }, text, INK);
-        self.right(&NORMAL, SMALL_SIZE, &Rect { right: area.right - 10, ..area }, more, MUTED);
+        self.text(&NORMAL, TEXT_SIZE, &Rect { left: area.left + 38, right: area.right - 18 - room, ..area }, text, tone(INK));
+        self.right(&NORMAL, SMALL_SIZE, &Rect { right: area.right - 10, ..area }, more, tone(MUTED));
         self.hit(area, act);
     }
     pub fn head(&mut self, left: i32, top: i32, width: i32, text: &str) {
-        self.text(&BOLD, TEXT_SIZE, &Rect::sized(left, top, width, 22), text, INK);
+        self.text(&BOLD, TEXT_SIZE, &Rect::sized(left, top, width, 22), text, tone(INK));
     }
 }
 /// Hintergrund eines geöffneten Fotos und seiner Knöpfe

@@ -115,6 +115,8 @@ pub fn shield() -> u64 {
 fn system_icon(name: u16) -> u64 {
     let color = match name {
         32513 => theme::DANGER,
+        // Darauf steht ein weißes Zeichen.
+        _ if grafik::is_dark() => grafik::tone(theme::FAINT),
         _ => system::accent(),
     };
     let mut path = grafik::Path::default();

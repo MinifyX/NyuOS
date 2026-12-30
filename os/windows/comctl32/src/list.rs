@@ -7,6 +7,7 @@ use crate::{common::*, drag, drag::Press, header, images};
 use alloc::vec::Vec;
 use grafik::{theme, Point, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const REPORT: u32 = 1;
 const SINGLE: u32 = 4;
@@ -411,7 +412,7 @@ unsafe fn paint(handle: u64) {
         (rows, places, formats, list.row, list.font, list.colors, list.images, list.extended)
     });
     if let Some((rows, places, formats, height, font, colors, icons, extended)) = look {
-        let default = |color: u32, normal: u32| if color >= 0xff00_0000 { gui::color(normal) } else { color };
+        let default = |chosen: u32, normal: u32| if chosen >= 0xff00_0000 { color(normal) } else { chosen };
         let start = head(style);
         fill(dc, &Rect { top: start, ..all }, default(colors[0], theme::SURFACE));
         SetBkMode(dc, 1);

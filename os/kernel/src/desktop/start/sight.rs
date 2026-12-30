@@ -7,7 +7,7 @@ use super::*;
 use crate::clipboard::is_visible;
 use core::mem::{discriminant, Discriminant};
 use dateiart::Kind;
-use grafik::{badge::badge, pane::Inks, sign::sign, Canvas, Color, Path, BOLD, CONSOLE};
+use grafik::{badge::badge, pane::Inks, sign::{self, sign}, Canvas, Color, Path, CONSOLE};
 use ordner::names;
 
 pub const WEB: &str = "Im Web";
@@ -15,6 +15,8 @@ pub const WEB: &str = "Im Web";
 const FRAME: (i32, i32) = (380, 238);
 const CORNER: i32 = 10;
 const ICON: i32 = 80;
+/// Niedriger wird das Bild nicht, dann fällt die Vorschau weg.
+const LOW: i32 = 80;
 /// Alles darunter: Titel, Ort, zwei Zeilen und zwei Reihen Knöpfe
 const REST: i32 = 230;
 const LINE: i32 = 18;
@@ -201,6 +203,7 @@ impl Start {
     fn door_text(&self, door: Door) -> String {
         match (door, self.subject(), &self.facts.browser) {
             (Door::Open, Some(What::Web), Some(browser)) => format!("In {browser} öffnen"),
+            (Door::Open, Some(What::Sum), _) => "Kopieren".into(),
             (Door::Open, ..) => "Öffnen".into(),
             (Door::Show, ..) => "Im Ordner zeigen".into(),
             (Door::Admin, ..) => "Als Administrator öffnen".into(),
@@ -216,7 +219,12 @@ impl Start {
 impl Desktop {
     /// Die rechte Seite, leer, wenn dort nichts steht
     pub fn sight_area(&self) -> Rect {
-        Rect { left: self.list_area().right, ..self.menu_area() }
+        let area = self.menu_area();
+        Rect { left: self.list_area().right, top: (area.top + if self.start.is_spot() { FIELD } else { 0 }).min(area.bottom), ..area }
+    }
+    /// Reicht die Höhe für ein Bild und alles darunter?
+    pub fn has_sight_room(&self) -> bool {
+        self.spot_room() - FIELD - PAD - REST >= LOW
     }
     pub fn sight_frame(&self) -> Rect {
         let area = self.sight_area();
@@ -245,7 +253,7 @@ impl Desktop {
         let room = self.start.broad && self.menu_parts().0[1] > 0;
         let start = &mut self.start;
         start.subject = if room { start.selected.filter(|&at| at < start.count()).or(start.subject) } else { None };
-        if start.selected.is_some_and(|at| at >= start.count() + FEET.len() + start.doors().len()) {
+        if start.selected.is_some_and(|at| at >= start.count() + start.feet() + start.doors().len()) {
             start.selected = start.subject;
         }
         let about = start.subject().map(|what| (discriminant(&what), start.text_of(what).into()));
@@ -313,13 +321,17 @@ impl Desktop {
                 sight.lines.push(format!("Was du getippt hast, geht erst mit dem Öffnen an {engine}."));
                 return (sight, None);
             }
+            Some(What::Sum) => {
+                (sight.title, sight.place) = (start.text_of(What::Sum).into(), "Ergebnis".into());
+                return (sight, None);
+            }
             _ => return (sight, None),
         };
         (sight, Some(wanted))
     }
     /// Tabulator: vom Treffer zu den Knöpfen der Vorschau, dahinter wieder zurück
     pub fn walk_doors(&mut self, by: i32) {
-        let (first, count) = (self.start.count() + FEET.len(), self.start.doors().len() as i32);
+        let (first, count) = (self.start.count() + self.start.feet(), self.start.doors().len() as i32);
         let Some(subject) = self.start.subject.filter(|_| count > 0) else { return };
         // 0 ist der Treffer selbst.
         let now = self.start.selected.and_then(|at| at.checked_sub(first)).map_or(0, |at| at as i32 + 1);
@@ -342,11 +354,12 @@ impl Desktop {
             return;
         }
         // Ohne Glas ist der Knopf so gefärbt wie überall.
-        let mark = if self.has_glass() { self.mark_inks(inks) } else { (grafik::accent(self.tint), ON_ACCENT) };
+        let mark = if self.has_glass() { self.mark_inks(inks) } else { (grafik::accent(self.tint), grafik::on_accent(self.tint)) };
         if !self.has_glass() {
             // Die runden Ecken links liegen unter der Liste, der Rand bleibt frei.
-            let round = Rect { left: area.left - ROUND, ..area }.grown(-1);
-            paint::plate(&mut canvas.clipped(&area), &round, ROUND - 1, inks.plate);
+            let radius = self.menu_round();
+            let round = Rect { left: area.left - radius, top: area.top - radius, ..area }.grown(-1);
+            paint::plate(&mut canvas.clipped(&area), &round, radius - 1, inks.plate);
         }
         paint::plate(canvas, &Rect::new(area.left, area.top + 1, area.left + 1, area.bottom - 1), 0, inks.hair);
         let Some(what) = self.start.subject() else { return };
@@ -372,7 +385,7 @@ impl Desktop {
                 let code = kind_of(&self.start.files[at].name, false) == Kind::Code;
                 let (font, canvas) = (if code { &CONSOLE } else { &NORMAL }, &mut canvas.clipped(&frame.grown(-1)));
                 for (top, line) in (frame.top + 12..frame.bottom).step_by(TEXT as usize).zip(text) {
-                    canvas.text_within(cache, font, 12, frame.left + 14, top, frame.width() - 28, line, INK);
+                    canvas.text_within(cache, font, 12, frame.left + 14, top, frame.width() - 28, line, tone(INK));
                 }
             }
             (_, Shown::Folder(all, count)) => {
@@ -383,11 +396,11 @@ impl Desktop {
                 let line = |at: usize| frame.top + 8 + NAMES * at as i32 + (NAMES + 1 - NORMAL.line(SMALL_SIZE)) / 2;
                 for (at, (name, folder)) in all.iter().take(fits).enumerate() {
                     dateiart::draw(canvas, kind_of(name, *folder), frame.left + 12, frame.top + 8 + NAMES * at as i32 + 4, MINI, self.tint);
-                    canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, INK);
+                    canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, tone(INK));
                 }
                 if *count > fits || all.is_empty() {
                     let text = if all.is_empty() { "Der Ordner ist leer".into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
-                    canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, MUTED);
+                    canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, tone(MUTED));
                 }
             }
             (_, Shown::Program(icon, _)) if !icon.is_empty() => paint::picture_into(canvas, icon, symbol, self.tint, place),
@@ -397,6 +410,7 @@ impl Desktop {
                 badge(canvas, topic.badge, place.0, place.1, symbol, self.tint.map_or(topic.color, grafik::readable));
             }
             (What::Web, _) => globe_into(canvas, place, symbol, mark),
+            (What::Sum, _) => sum_into(canvas, place, symbol),
             (What::File(at), Shown::Nothing) => {
                 let file = &self.start.files[at];
                 let kind = kind_of(&file.name, file.folder);
@@ -431,7 +445,7 @@ impl Desktop {
                 paint::field(canvas, &place, CONTROL_RADIUS, 1, inks.edge, inks.field);
                 inks.ink
             };
-            if self.start.selected == Some(self.start.count() + FEET.len() + at) {
+            if self.start.selected == Some(self.start.count() + self.start.feet() + at) {
                 paint::field(canvas, &place.grown(4), CONTROL_RADIUS + 4, 2, (inks.ink, 255), (0, 0));
             }
             let text = notice::shorten(&self.start.door_text(door), place.width() - 16, |text| BOLD.width(text, TEXT_SIZE));
@@ -440,7 +454,7 @@ impl Desktop {
     }
     /// Weißes Blatt für Text und Namen, auch auf dunklem Glas
     fn paper_into(&self, canvas: &mut Canvas, frame: &Rect, inks: &Inks) {
-        paint::field(canvas, frame, CORNER, 1, inks.edge, (SURFACE, 255));
+        paint::field(canvas, frame, CORNER, 1, inks.edge, (tone(SURFACE), 255));
     }
     /// Mitten im Rahmen, mit runden Ecken und etwas Schatten
     fn image_into(&self, canvas: &mut Canvas, image: &Surface, frame: &Rect) {
@@ -465,6 +479,10 @@ impl Desktop {
             }
         });
     }
+}
+/// Steht für eine Rechnung.
+pub fn sum_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32) {
+    grafik::badge::plate(canvas, sign::SUM, (left, top), side, 0x4f6bd8, 20);
 }
 /// Steht für das Web.
 fn globe_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, (fill, ink): (Color, Color)) {

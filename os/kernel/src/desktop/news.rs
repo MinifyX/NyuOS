@@ -240,6 +240,8 @@ pub struct Order<'a> {
     pub modern: bool,
     /// Nur sofort oder gar nicht
     pub now: bool,
+    /// Ohne Klang
+    pub silent: bool,
     pub title: &'a str,
     pub text: &'a str,
 }
@@ -273,6 +275,9 @@ impl Desktop {
         notice.entry = desktop.change_news(seat, |news| news.add(&path, title, order.text, now, true, Some(answer)));
         if !still {
             desktop.fetch_icon(&path);
+            if !order.silent {
+                crate::sound::events::play(seat, nt::sounds::number("Notification.Default"));
+            }
             if desktop.takes_pill(&notice) { desktop.show_pill(notice, old) } else { desktop.show_notice(notice) }
         }
         Ok(())
@@ -469,7 +474,7 @@ fn day_text(time: u64, now: u64) -> String {
 }
 /// Ohne Glas ist die Fläche so weiß wie sonst die Karten.
 pub fn card_inks(own: Inks) -> Inks {
-    if own == Inks::MILK { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
+    if own == Inks::MILK && grafik::shade::shade() == 0 { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
 }
 /// Der nächste Morgen
 fn morning(now: u64) -> u64 {
@@ -670,7 +675,7 @@ impl Desktop {
         }
         canvas.rounded(area, area.width() * 3 / 10, grafik::accent(self.tint));
         let letter: String = self.start.name_of(path).chars().next().into_iter().flat_map(char::to_uppercase).collect();
-        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, ON_ACCENT);
+        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, grafik::on_accent(self.tint));
     }
 
     /// Alles, was in die Fläche kommt, von oben nach unten
@@ -927,7 +932,7 @@ impl Desktop {
                         canvas.text(cache, &NORMAL, TEXT_SIZE, left, place.top + INNER + LINE + (LINE - NORMAL.line(TEXT_SIZE)) / 2, &text, inks.second);
                         plate(canvas, &end, BUTTON / 2, if hot(Part::End) { inks.hover } else { inks.plate });
                         if own == Inks::MILK {
-                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (SURFACE, 255) });
+                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (tone(SURFACE), 255) });
                         }
                         centered(canvas, cache, &end, &NORMAL, TEXT_SIZE, END, inks.ink);
                         ring(canvas, &end, BUTTON / 2, Part::End);
@@ -1001,7 +1006,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
     let (process, texts) = (desktop.find(window).and_then(|window| window.process()).unwrap_or(0), ["Fertig", "Ein längerer Text, der auch in der Liste noch in mehrere Zeilen umbrochen werden muss, damit alles darin Platz findet"]);
     let text = texts[below(2) as usize];
     match below(10) {
-        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, title: ["", "Überschrift"][below(2) as usize], text })),
+        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, silent: true, title: ["", "Überschrift"][below(2) as usize], text })),
         2 => if let Some(entry) = desktop.note(0, &format!("Meldung {}", below(30)), text, false) {
             desktop.show_notice(notice::Notice::new("a"));
             desktop.see_entry(entry);
@@ -1027,7 +1032,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
 pub fn test_program(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
     // Der Schreibtisch selbst läuft nebenher und zeigt eine neue Mitteilung vielleicht schon vorher. Mausbewegungen zählen hier nicht.
     let messages = || messages().into_iter().filter(|message| message.1 == 0x8003).collect::<Vec<_>>();
-    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, title: "Titel", text };
+    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, silent: true, title: "Titel", text };
     // Erst als Karten, danach dasselbe mit der Pille
     let look = with(|d| d.dock.look).unwrap();
     let process = with(|d| {

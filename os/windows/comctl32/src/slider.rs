@@ -106,7 +106,7 @@ unsafe fn paint(handle: u64) {
     let dc = BeginPaint(handle, &mut info);
     let ((length, width), style) = (sides(handle), style(handle));
     let (upright, middle, enabled) = (style & UPRIGHT != 0, middle(handle, width), IsWindowEnabled(handle) != 0);
-    let Some(mut image) = Surface::scaled(length, width, Scale::new(NyuPercent(dc)), theme::CANVAS) else {
+    let Some(mut image) = Surface::scaled(length, width, Scale::new(NyuPercent(dc)), own(theme::CANVAS)) else {
         EndPaint(handle, &info);
         return;
     };
@@ -124,14 +124,14 @@ unsafe fn paint(handle: u64) {
         (if slider.touch.is_moving() { slider.touch.clone() } else { Slide::at(slider.at(slider.now, length) * 256) }, ticks.iter().map(|&tick| slider.at(tick, length)).collect::<Vec<_>>())
     }) {
         for tick in ticks {
-            canvas.fill(&Rect::sized(tick, middle + HALF + 4, 1, 4), theme::CONTROL);
+            canvas.fill(&Rect::sized(tick, middle + HALF + 4, 1, 4), own(theme::CONTROL));
         }
-        let ink = if enabled { Ink::Bright(wishes().1) } else { Ink::One(theme::CONTROL) };
+        let ink = if enabled { Ink::Bright(wishes().1) } else { Ink::One(own(theme::CONTROL)) };
         let area = Rect::new(0, middle - HALF, length, middle + HALF);
         if style & NO_THUMB == 0 {
-            slide::draw(canvas, &area, &touch, &Skin { ink, empty: (theme::BORDER, 255), body: 0xff_ffff });
+            slide::draw(canvas, &area, &touch, &Skin { ink, empty: (own(theme::BORDER), 255), body: 0xff_ffff });
         } else {
-            canvas.pill(&Rect::new(0, middle - 2, length, middle + 2), theme::BORDER);
+            canvas.pill(&Rect::new(0, middle - 2, length, middle + 2), own(theme::BORDER));
             canvas.pill(&Rect::new(0, middle - 2, touch.place() / 256, middle + 2), gui::color(crate::accent()));
         }
     }
