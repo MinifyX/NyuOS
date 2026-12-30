@@ -260,7 +260,7 @@ unsafe fn paint_first(app: &App, dc: u64, client: &Rect) {
     }
 }
 /// So dunkel, wie der Hintergrund gerade wirklich ist
-fn at_night(image: &mut Surface) {
+pub fn at_night(image: &mut Surface) {
     if wallpaper::screen()[27] & SHADE_KEEPS_PICTURE == 0 {
         let night = grafik::shade::night(grafik::shade::shade());
         (0..image.bounds().bottom).for_each(|y| grafik::shade::darken(image.row(y), night));
