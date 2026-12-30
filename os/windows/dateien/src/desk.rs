@@ -584,6 +584,8 @@ pub unsafe fn run(module: u64) -> u32 {
     let field = CreateWindowExW(0, wide("EDIT").as_ptr(), null(), 0x5000_0080, 5, 3, 90, 19, naming, 10 + RENAME as u64, 0, 0);
     SendMessageW(field, 0x30, font(13, 400), 0);
     SendMessageW(field, 0xc5, 255, 0);
+    // Gemerkte Netzlaufwerke stehen nach dem Anmelden wieder da. Ins Netz geht dabei noch nichts.
+    disk::spawn(Box::new(|| _ = disk::WNetRestoreConnectionW(0, null())));
     let Some(app) = app(window) else { return 1 };
     app.fields[RENAME] = field;
     let mut desk = Desk::new();

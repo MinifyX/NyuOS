@@ -20,6 +20,7 @@ extern "system" {
     fn GetCurrentThread() -> u64;
     fn SetThreadPriority(thread: u64, priority: i32) -> i32;
     fn GetLogicalDrives() -> u32;
+    fn GetDriveTypeW(root: *const u16) -> u32;
     fn GetDiskFreeSpaceW(root: *const u16, sectors: *mut u32, bytes: *mut u32, free: *mut u32, all: *mut u32) -> i32;
     fn GetDiskFreeSpaceExW(folder: *const u16, usable: *mut u64, all: *mut u64, free: *mut u64) -> i32;
     fn GetVolumeInformationW(root: *const u16, name: *mut u16, name_size: u32, serial: u64, longest: u64, flags: u64, system: *mut u16, system_size: u32) -> i32;
@@ -77,6 +78,9 @@ pub unsafe fn drives() -> Vec<Drive> {
     let set = GetLogicalDrives();
     (0..26u8).filter(|bit| set & 1 << bit != 0).filter_map(|bit| {
         let root = wide(&format!("{}:\\", char::from(b'A' + bit)));
+        if GetDriveTypeW(root.as_ptr()) == 4 {
+            return None; // Auf einem anderen Rechner räumt hier niemand auf.
+        }
         let (mut usable, mut all, mut free) = (0, 0, 0);
         if GetDiskFreeSpaceExW(root.as_ptr(), &mut usable, &mut all, &mut free) == 0 {
             return None; // etwa ein leeres CD-Laufwerk

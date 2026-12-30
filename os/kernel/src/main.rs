@@ -54,6 +54,7 @@ mod services;
 #[cfg(feature = "selftest")]
 mod selftest;
 mod serial;
+mod shares;
 mod shell;
 mod shield;
 mod signature;

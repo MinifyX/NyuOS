@@ -301,7 +301,8 @@ impl App {
     fn measure(&mut self) {
         self.free = match &self.pane().place {
             Place::Start => None, // Dort steht es auf jeder Karte.
-            place => disk::space(place.folder().unwrap_or(&units("C:\\"))),
+            // Einen anderen Rechner fragt das Fenster nie selbst.
+            place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).filter(|path| !disk::is_far(path)).and_then(|path| disk::space(&path)),
         };
     }
     /// Schiebt die Felder an ihren Platz oder versteckt sie.
@@ -425,7 +426,13 @@ unsafe fn ticked(window: u64) {
     }
     let (front, now) = (app.front.then_some(app.tab), GetTickCount64());
     for (at, pane) in app.tabs.iter_mut().enumerate().flat_map(|(at, tab)| tab.panes.iter_mut().map(move |pane| (at, pane))) {
-        let due = front == Some(at) && pane.place == Place::Start && !pane.loading && now - pane.read > start::EVERY;
+        // Was auf einem anderen Rechner geschieht, meldet auch niemand.
+        let every = match &pane.place {
+            Place::Start => start::EVERY,
+            _ if pane.far => folder::FAR_EVERY,
+            _ => u64::MAX,
+        };
+        let due = front == Some(at) && !pane.loading && now - pane.read > every;
         if due || pane.changed() {
             pane.load(window);
         }

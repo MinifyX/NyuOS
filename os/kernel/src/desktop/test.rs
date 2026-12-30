@@ -24,6 +24,17 @@ pub fn shown_windows() -> Vec<u32> {
     DESKTOP.lock().as_ref().map_or(Vec::new(), |d| d.windows.iter().filter(|w| w.has(VISIBLE)).map(|w| w.id).collect())
 }
 
+/// Drückt in jedem sichtbaren Fenster F5 und liefert, wie lange dort schon etwas liegt, das niemand abholt.
+pub fn press_f5() -> u64 {
+    let desktop = DESKTOP.lock();
+    let Some(desktop) = desktop.as_ref() else { return 0 };
+    let shown = || desktop.windows.iter().filter(|w| w.is_program() && w.has(VISIBLE));
+    let waits = |queue: &Queue| if queue.entries.lock().is_empty() { 0 } else { time::now().saturating_sub(queue.since.load(Relaxed)) };
+    let longest = shown().filter_map(|w| w.owner.as_ref()).map(|owner| waits(&owner.queue)).max().unwrap_or(0);
+    shown().for_each(|w| desktop.send(w.id, WM_KEYDOWN, 0x74, 0));
+    longest
+}
+
 /// Die Warnung bei wenig Platz: Je Laufwerk steht nur die neueste da, und ihre Knöpfe tun, was darauf steht.
 fn test_space() {
     use nt::{option::BAR_NO_PILL, space::Room};

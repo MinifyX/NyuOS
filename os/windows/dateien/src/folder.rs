@@ -8,6 +8,8 @@ use ordner::{exif, group, link::{self, is_link, Link}, names::*, work::{leftover
 
 /// Ein Ordner ist gelesen (`Listing`).
 pub const LISTED: u32 = 0x8002;
+/// So oft liest ein Ordner auf einem anderen Rechner neu, solange er vorn ist.
+pub const FAR_EVERY: u64 = 15_000;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Place {
@@ -210,6 +212,8 @@ pub struct Pane {
     pub want: Vec<Path>,
     pub show: bool,
     pub watch: u64,
+    /// Liegt der Ordner auf einem anderen Rechner?
+    pub far: bool,
     /// Der Schreibtisch zeigt auch den für alle Benutzer und den Papierkorb, geachtet wird dann auf alle drei.
     pub desk: bool,
     more: Vec<u64>,
@@ -219,7 +223,7 @@ impl Pane {
         static NEXT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
         Pane { id: NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed), place, generation: 0, loading: false, error: None, entries: Vec::new(), shown: Vec::new(),
             cursor: 0, anchor: 0, scroll: 0, view: View::new(Look::List, Sort::Name, false), groups: Vec::new(), closed: BTreeSet::new(), filter: String::new(), favorites: false, recent: true, read: 0, back: Vec::new(), forward: Vec::new(),
-            want: Vec::new(), show: false, watch: u64::MAX, desk: false, more: Vec::new() }
+            want: Vec::new(), show: false, watch: u64::MAX, far: false, desk: false, more: Vec::new() }
     }
     pub fn shows_favorites(&self) -> bool {
         self.favorites || !self.recent
@@ -244,7 +248,9 @@ impl Pane {
     }
     pub fn watch(&mut self) {
         self.unwatch();
+        self.far = self.place.folder().is_some_and(|path| disk::is_far(path));
         let path = match &self.place {
+            Place::Folder(_) if self.far => None, // Der Kernel erfährt nicht, was dort geschieht.
             Place::Folder(path) => Some(path.clone()),
             Place::Bin => unsafe { papierkorb::folders() }.into_iter().next(),
             Place::Start => None,

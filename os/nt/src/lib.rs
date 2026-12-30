@@ -15,6 +15,7 @@ pub mod registry;
 pub mod space;
 pub mod shield;
 pub mod shortcut;
+pub mod share;
 pub mod sound;
 pub mod energy;
 pub mod event;
@@ -210,6 +211,12 @@ statuses! {
     CONNECTION_INVALID = 0xc000_023a, "nicht verbunden";
     CONNECTION_ACTIVE = 0xc000_023b, "schon verbunden";
     NETWORK_UNREACHABLE = 0xc000_023c, "kein Netz oder kein Weg dorthin";
+    BAD_NETWORK_PATH = 0xc000_00be, "der andere Rechner ist nicht zu erreichen oder nicht verbunden";
+    BAD_NETWORK_NAME = 0xc000_00cc, "diese Freigabe gibt es dort nicht";
+    INVALID_NETWORK_RESPONSE = 0xc000_00c3, "der andere Rechner antwortet falsch";
+    NETWORK_NAME_DELETED = 0xc000_00c9, "die Verbindung zum anderen Rechner ist weg";
+    NETWORK_CREDENTIAL_CONFLICT = 0xc000_0195, "dort schon mit einem anderen Namen angemeldet";
+    LOGON_FAILURE = 0xc000_006d, "Benutzername oder Kennwort ist falsch";
     IO_TIMEOUT = 0xc000_00b5, "Datenträger antwortet nicht";
     FILE_IS_A_DIRECTORY = 0xc000_00ba, "ist ein Ordner";
     NOT_SUPPORTED = 0xc000_00bb, "nicht unterstützt";
@@ -443,6 +450,8 @@ macro_rules! syscalls {
             196 NyuWriteSound;
             197 NyuControlSound;
             198 NyuQuerySound;
+            199 NyuChangeShare;
+            200 NyuQueryShares;
         }
     };
 }

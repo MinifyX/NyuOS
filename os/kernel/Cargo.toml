@@ -14,6 +14,7 @@ ereignisse = { path = "../ereignisse" }
 krypto = { path = "../krypto" }
 klang = { path = "../klang" }
 zert = { path = "../zert" }
+smb = { path = "../smb" }
 nts = { path = "../nts" }
 ordner = { path = "../ordner" }
 dateiart = { path = "../windows/dateiart" }

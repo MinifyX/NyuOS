@@ -30,7 +30,8 @@ const TWO: i32 = 560;
 /// Was die Seite zeigt. Läuft in einem eigenen Thread.
 pub fn list(favorites: bool) -> Vec<Entry> {
     let drives = disk::drives().into_iter().filter_map(|path| {
-        let (all, free) = disk::space(&path)?; // etwa ein leeres CD-Laufwerk
+        // Schweigt ein Server, steht sein Laufwerk trotzdem da, nur ohne Zahlen.
+        let (all, free) = if disk::is_near(&path) { disk::space(&path) } else { None }.or_else(|| disk::is_far(&path).then_some((0, 0)))?; // `None`: etwa ein leeres CD-Laufwerk
         Some(Entry { name: units(&disk::title(&path)), path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, link: None,
             extra: Extra::Drive { all, free } })
     });
@@ -39,7 +40,7 @@ pub fn list(favorites: bool) -> Vec<Entry> {
     let files = if favorites { tree::saved(FAVORITES).unwrap_or_default().into_iter().map(|path| (None, path)).collect() } else { recent() };
     for (used, path) in files {
         // Nur ansehen darf kein anderer Rechner auslösen. Was es nicht gibt, steht nicht da.
-        let Some(found) = Some(&path).filter(|path| !path.starts_with(&[92, 92])).and_then(|path| ordner::work::Disk::info(&mut disk::Real, path).ok()) else { continue };
+        let Some(found) = Some(&path).filter(|path| disk::is_near(path)).and_then(|path| ordner::work::Disk::info(&mut disk::Real, path).ok()) else { continue };
         let name = name(&path).to_vec();
         let origin = origin(&parent(&path).unwrap_or_default(), &homes);
         let mut entry = Entry { kind: Kind::of(&name, found.folder), name, path, from: None, folder: found.folder, hidden: false, size: found.size, time: used.unwrap_or(found.written), more: [0; 3],
@@ -184,9 +185,11 @@ impl App {
         let blue = ui::tint().map_or(Kind::Folder.color(), grafik::readable);
         ui.bar(&Rect::new(left, area.top + 39, right, area.top + 47), all - free.min(all), all.max(1), match state { Room::Enough => blue, Room::Tight => TIGHT, Room::Full => DANGER });
         let line = Rect::new(left, area.top + 51, right, area.top + 71);
+        let unknown = all == 0;
         let (free, all) = (ordner::names::size(free), ordner::names::size(all));
         // Neben dem Knopf ist für beide Zahlen kein Platz.
         let (ink, sign, words) = match state {
+            Room::Enough if unknown => (MUTED, MUTED, "Im Netz".into()),
             Room::Enough => (MUTED, MUTED, format!("{free} frei von {all}")),
             Room::Tight => (INK, TIGHT, format!("Wird knapp, {free} frei von {all}")),
             Room::Full if button.is_some() => (DANGER, DANGER, format!("Fast voll, {free} frei")),

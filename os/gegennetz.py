@@ -6,6 +6,7 @@ Port 9 lehnt ab, 80 und 443 sind ein Webserver, 444 einer, der nur TLS 1.0 kann.
 wird streng geprüft, Auffälliges steht danach in `wrong`."""
 import gzip, pathlib, random, socket, ssl, struct, threading, time
 
+import gegensmb
 import gegenzeit
 
 ROUTER, VM, SERVER = "192.0.2.1", "192.0.2.50", "192.0.2.200"
@@ -19,6 +20,7 @@ CLOCKS = {"ptbtime1.ptb.de": "192.0.2.201", "ptbtime2.ptb.de": "192.0.2.202", "p
 KINDS = {"e1000e": (100 * 86400, None), "igb": (15 * 365 * 86400, "zeit-2040.pem")}
 USUAL = (100 * 86400, "zeit.pem")
 NOBODY = "192.0.2.9"  # Unter dieser Adresse antwortet niemand.
+SHARES = {"nas.test": SERVER, "stumm.test": NOBODY}  # Der Dateiserver und einer, der aus ist
 NAME = "heim.test"  # So nennt der Router sein Netz.
 MASK = "255.255.255.128"  # Der Server liegt außerhalb, der Weg dorthin führt über den Router.
 MAC, ALL = bytes.fromhex("020000000001"), b"\xff" * 6
@@ -140,6 +142,21 @@ class Web:
         return out
 
 
+class Files:
+    """Eine Verbindung zum Dateiserver"""
+
+    def __init__(self, server, wrong):
+        self.line, self.wrong, self.ended = gegensmb.Line(server), wrong, False
+
+    def feed(self, data):
+        try:
+            return self.line.feed(data)
+        except Exception as error:  # Was die VM falsch macht, soll im Ergebnis stehen und nicht diesen Thread beenden.
+            self.wrong.append(f"SMB: {error!r}")
+            self.ended = True
+            return b""
+
+
 class Stream:
     """Eine Verbindung zum Server"""
 
@@ -165,6 +182,7 @@ class Net:
         self.silent = 0  # So oft wurde nach dem Router gefragt, den es nicht gibt.
         self.guest6, self.found = None, False  # Adresse der VM, und ob sie auf die Frage danach geantwortet hat
         self.lost, self.attacked, self.running = random.Random(7), False, True
+        self.shares, self.muted = gegensmb.Server(), False
         self.calls = {}  # Eigene Verbindungen zu Port 4000 der VM
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -328,13 +346,27 @@ class Net:
         elif protocol == 17 and to_port == 5000 and target in (SERVER, SERVER6):
             if content[8:] == b"angriff":
                 self.attack()
-            self.datagram(target, 5000, port, b"fertig" if content[8:] == b"angriff" else content[8:])
+            self.datagram(target, 5000, port, b"fertig" if content[8:] == b"angriff" else self.order(content[12:]) if content[8:12] == b"smb " else content[8:])
+        elif protocol == 6 and to_port == 445 and target == SERVER:
+            if not self.muted:
+                self.stream(port, to_port, content, target)
         elif protocol == 6 and to_port == gegenzeit.PORT and target in CLOCKS.values():
             self.stream(port, to_port, content, target)
         elif protocol == 6 and target in (SERVER, SERVER6) and to_port in (7, 9, 80, 443, 444):
             self.stream(port, to_port, content, target)
         else:
             self.wrong.append(f"unerwartet: Protokoll {protocol} von Port {port} nach {target}:{to_port}")
+
+    def order(self, what):
+        """Der Test stellt den Dateiserver um. Zurück kommt, wie oft sich bis dahin jemand angemeldet hat."""
+        if what == b"auflegen":
+            for key in [key for key in self.streams if key[1] == 445]:
+                stream = self.streams.pop(key)
+                stream.web.line.close()
+                self.segment(key[2], key[1], key[0], stream.first + stream.sent, stream.next, RST | ACK)
+        elif what in (b"still", b"laut"):
+            self.muted = what == b"still"
+        return b"%d" % len(self.shares.logons)
 
     def dhcp(self, content):
         options, at, kind = content[240:], 0, 0
@@ -359,8 +391,8 @@ class Net:
         asked, body, six = ".".join(labels).lower(), question[12:at + 5], question[at + 1:at + 3] == b"\0\x1c"
         self.names.add(asked)
         # Von einem Namen weiß nur der Nameserver, den die VM über IPv6 erreicht.
-        good, failed = asked in ("sechs.test", *HOSTS, *CLOCKS), asked == "sechs.test" and resolver == ROUTER
-        place_of = {"server.test": SERVER6, "sechs.test": SERVER6} if six else {**dict.fromkeys(HOSTS, SERVER), **CLOCKS}
+        good, failed = asked in ("sechs.test", *HOSTS, *CLOCKS, *SHARES), asked == "sechs.test" and resolver == ROUTER
+        place_of = {"server.test": SERVER6, "sechs.test": SERVER6} if six else {**dict.fromkeys(HOSTS, SERVER), **CLOCKS, **SHARES}
         if asked.startswith("ptbtime"):
             self.seen.pop()  # Das war der Kernel, kein Programm.
         # Zuerst Fälschungen: falsche Nummer, andere Frage, fremder Absender, falscher Port auf beiden Seiten. Keine darf zählen.
@@ -411,7 +443,7 @@ class Net:
         if flags & SYN:
             stream = self.streams.setdefault(key, Stream(number, largest))
             if to_port != 7 and not stream.web:
-                stream.web = gegenzeit.Keys(self.secured) if to_port == gegenzeit.PORT else Web(to_port)
+                stream.web = gegenzeit.Keys(self.secured) if to_port == gegenzeit.PORT else Files(self.shares, self.wrong) if to_port == 445 else Web(to_port)
             return self.segment(server, to_port, port, stream.first - 1, stream.next, SYN | ACK, options=struct.pack(">BBH", 2, 4, SEGMENT))
         stream = self.streams.get(key)
         if not stream:

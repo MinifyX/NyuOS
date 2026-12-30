@@ -664,7 +664,9 @@ impl App {
         y += 8;
         let mut facts: Vec<(&str, String)> = alloc::vec![("Art", if entry.is_drive() { "Laufwerk".into() } else { entry.kind.text(&entry.name) })];
         if let Extra::Drive { all, free } = entry.extra {
-            facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            if all > 0 {
+                facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            }
         } else if !entry.folder || entry.from.is_some() {
             facts.push(("Größe", size(entry.size)));
         }

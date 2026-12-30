@@ -777,6 +777,47 @@ fn bar_heights() {
         assert!(crate::desktop::bar_look() == wanted, "{stored:#x}: {:#x} statt {wanted:#x}", crate::desktop::bar_look());
     }
 }
+/// „Dateien“ zeigt einen Ordner auf einem Server, der mittendrin verstummt, und nimmt trotzdem jeden Tastendruck an.
+fn still(process: &Process) {
+    use crate::desktop::{close_all, press_f5, shown_windows};
+    let end = soon(30_000);
+    while shown_windows().is_empty() {
+        assert!(process.status() == Status::PENDING && time::now() < end, "„Dateien“ zeigt kein Fenster");
+        scheduler::sleep_until(soon(10));
+    }
+    // So lange, dass auch der erste neue Versuch nach der Pause dabei ist
+    let (mut slowest, end) = (0, soon(30_000));
+    scheduler::sleep_until(soon(1_000));
+    while time::now() < end && process.status() == Status::PENDING {
+        slowest = slowest.max(press_f5());
+        scheduler::sleep_until(soon(100));
+    }
+    println!("„Dateien“ mit stillem Server: höchstens {} ms", slowest / 1_000_000);
+    assert!(slowest < 1_500_000_000, "„Dateien“ hängt");
+    close_all(true);
+}
+/// Laufwerke im Netz. Der Dateiserver steht in `gegensmb.py`.
+pub fn shares(part: &str) {
+    use crate::shares;
+    let user = Token::user();
+    let limited = user.contained(crate::security::Container::new(crate::security::Sid::new(15, &[2, 9, 2, 3, 4, 5, 6, 7]), Vec::new()).unwrap()).unwrap();
+    assert!(shares::query(&limited, "") == Err(Status::ACCESS_DENIED) && shares::query(&user, "") == Ok("".into()));
+    let program = open(r"C:\Programme\pruefung.exe").unwrap();
+    let process = Process::start("pruefung", &program, part, Token::user()).ok().unwrap();
+    crate::firewall::trust(&process).unwrap();
+    if part == "freigaben-still" {
+        still(&process);
+    }
+    assert!(process.finished.wait(soon(150_000)), "{part} hängt");
+    assert!(process.status() == Status::SUCCESS, "{part}: 0x{:x}", process.status().0);
+    // Verbindungen gehören dem Benutzer, nicht dem Programm. In einen Container kommen sie trotzdem nicht.
+    assert!(shares::drives(&user) == 1 << 25, "Z: fehlt nach {part}");
+    let path: Vec<u16> = r"Z:\Liesmich.txt".encode_utf16().collect();
+    assert!(matches!(shares::target(&path, &user), Some(Ok(_))) && matches!(shares::target(&path, &limited), None | Some(Err(Status::ACCESS_DENIED))));
+    shares::signed_out(crate::accounts::current().id);
+    assert!(shares::drives(&user) == 0 && shares::query(&user, "") == Ok("".into()));
+    println!("Test Freigaben: OK");
+}
 /// Dateimanager und Speicherplatz
 pub fn files() {
     run("pruefung", "dateimanager", 0);

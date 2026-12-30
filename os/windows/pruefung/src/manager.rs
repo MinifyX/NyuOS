@@ -48,7 +48,7 @@ extern "system" {
 }
 const PROGRAM: &str = r"C:\Programme\Dateien.exe";
 
-unsafe fn launch(line: &str, input: u64, output: u64) -> u64 {
+pub unsafe fn launch(line: &str, input: u64, output: u64) -> u64 {
     // STARTUPINFOW mit STARTF_USESTDHANDLES
     let (mut startup, mut result) = ([0u64; 13], [0u64; 3]);
     (startup[0], startup[7], startup[10], startup[11]) = (104, if output != 0 { 0x100 << 32 } else { 0 }, input, output);

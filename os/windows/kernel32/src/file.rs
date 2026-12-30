@@ -65,7 +65,10 @@ fn exact_path(name: &[u16]) -> Result<Vec<u16>, Status> {
     } else {
         full_path(name).ok_or(Status::OBJECT_PATH_NOT_FOUND)?
     };
-    let full: Vec<u16> = r"\??\".encode_utf16().chain(redirect(full)).collect();
+    let full: Vec<u16> = match crate::path::is_share(&full) {
+        true => r"\??\UNC\".encode_utf16().chain(full[2..].iter().copied()).collect(),
+        false => r"\??\".encode_utf16().chain(redirect(full)).collect(),
+    };
     if full.len() > 32_767 {
         return Err(Status::NAME_TOO_LONG);
     }
@@ -806,10 +809,21 @@ pub unsafe extern "system" fn GetDriveTypeW(root: *const u16) -> u32 {
     let name = text::slice(root);
     // `C:` allein geht auch. Sonst muss am Ende ein Schrägstrich stehen, und den Ordner muss es geben.
     if name.len() == 2 && name[1] == 0x3a {
-        return if crate::drive_of(root).is_some() { 3 } else { 1 };
+        return crate::drive_of(root).map_or(1, |letter| crate::drive_kind(letter as u8));
+    }
+    const REMOTE: u32 = 4;
+    // Ein Laufwerk im Netz ist auch dann eins, wenn der Server gerade nicht antwortet. Danach fragt hier niemand.
+    if let [letter, 0x3a, _] = name {
+        if u8::try_from(*letter).is_ok_and(|letter| crate::drive_kind(letter) == REMOTE) {
+            return REMOTE;
+        }
     }
     let is_folder = name.last().is_some_and(|&c| c == BACKSLASH || c == u16::from(b'/')) && has_folder(name);
-    if is_folder { 3 } else { 1 }
+    match full_path(name) {
+        Some(full) if is_folder && crate::path::is_share(&full) => REMOTE,
+        _ if is_folder => 3,
+        _ => 1,
+    }
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetDriveTypeA(root: *const u8) -> u32 {

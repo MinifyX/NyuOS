@@ -57,6 +57,7 @@ mod icons;
 mod large;
 mod lists;
 mod manager;
+mod shares;
 mod ending;
 mod eventlog;
 mod privileges;
@@ -558,6 +559,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-helfer" => setup::helper(),
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
+        "freigaben" => shares::run(),
+        "freigaben-still" => shares::silent(),
         "firmware" => {
             let table = firmware::run();
             firmware::broken(&table, &mut Random(0x5eed_1234));

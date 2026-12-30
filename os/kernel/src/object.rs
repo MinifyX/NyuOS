@@ -4,7 +4,7 @@
 //! Programme sehen nie Kernel-Adressen, sondern nur Nummern (Handles), die in ihrem
 //! eigenen Prozess gelten. Jedes Handle merkt sich, was damit erlaubt ist. Mehr Rechte
 //! als das Original kann eine Kopie nie bekommen.
-use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, sound::Stream, station::{Desk, Station}, timer::Timer};
+use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, shares, sound::Stream, station::{Desk, Station}, timer::Timer};
 use alloc::{collections::{BTreeMap, VecDeque}, sync::{Arc, Weak}, vec::Vec};
 use nt::{access::*, Status};
 
@@ -266,6 +266,8 @@ pub enum Object {
     Section(Arc<Section>),
     /// Datei oder Verzeichnis
     File(Arc<File>),
+    /// Datei oder Verzeichnis auf einem anderen Rechner
+    Share(Arc<shares::File>),
     /// Schlüssel der Registry
     Key(Arc<Key>),
     /// Meldet Änderungen in einem Ordner.
@@ -311,7 +313,7 @@ impl Object {
             Object::Desk(_) => (0xf_01ff, 0x2_0041, 0x2_00be, 0x2_0100),
             Object::Answer(_) => (FILE_WRITE_DATA, 0, FILE_WRITE_DATA, 0),
             Object::Watch(_) | Object::Reply(_) => (SYNCHRONIZE | FILE_READ_DATA, FILE_READ_DATA, 0, SYNCHRONIZE),
-            Object::File(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
+            Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
         }
     }
 
@@ -436,7 +438,7 @@ impl Object {
             Object::Watch(watch) => Some(&watch.event),
             Object::Reply(reply) => Some(&reply.done),
             Object::Pipe(end) => Some(&end.ready),
-            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Console
+            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console
                 | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Pipes | Object::Afd(_) => None,
         }
     }
