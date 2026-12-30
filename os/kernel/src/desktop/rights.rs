@@ -620,7 +620,6 @@ pub fn tell_shown() {
         crate::println!("Frage: {question}");
     }
 }
-/// Drückt eine Taste auf der Karte, sobald sie zählt. `false`, solange es keine gibt.
 /// Zeichnet die Karte und liefert, wie weit unten sie auf einem Bildschirm mit 600 Punkten Höhe endet.
 #[cfg(feature = "selftest")]
 pub fn test_picture() -> i32 {
@@ -633,6 +632,7 @@ pub fn test_picture() -> i32 {
         end
     }).unwrap()
 }
+/// Drückt eine Taste auf der Karte, sobald sie zählt. `false`, solange es keine gibt.
 #[cfg(feature = "selftest")]
 pub fn test_key(code: u8, c: Option<char>) -> bool {
     with(|d| {
