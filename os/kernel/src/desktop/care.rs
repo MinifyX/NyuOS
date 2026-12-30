@@ -771,10 +771,9 @@ impl Desktop {
 
 #[cfg(feature = "selftest")]
 pub fn test() {
-    use crate::println;
+    // Gemeldet wird erst hinterher: Die Konsole braucht selbst den Schreibtisch.
     with(|d| {
-        let front = d.front_window();
-        let Some(id) = front else { return println!("Test Wohlbefinden: kein Fenster offen") };
+        let id = d.front_window().expect("Wohlbefinden: kein Fenster offen");
         let settle = |d: &mut Desktop, from: u64| (1..=40).for_each(|step| { d.animate_care_at(from + step * SECOND / 40); });
         let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
         let remind = || Ask::Remind { place: "Instagram".into(), minutes: 12, endless: true };
@@ -833,6 +832,6 @@ pub fn test() {
         d.clear_pills();
         d.damage(d.all());
         d.paint();
-        println!("Test Wohlbefinden: OK");
     });
+    crate::println!("Test Wohlbefinden: OK");
 }
