@@ -323,7 +323,18 @@ pub unsafe extern "system" fn DrawIconEx(dc: u64, x: i32, y: i32, handle: u64, w
         draw::FillRect(dc, &area, brush);
     }
     let (width, height, pixels) = icon.best();
-    NyuDrawPixels(dc, &area, pixels.as_ptr(), width, height);
+    // Auf einem Bildschirm mit 150 % sind 24 Punkte 36 echte.
+    let side = area.width() * NyuPercent(dc).max(1) / 100;
+    if width == height && area.width() == area.height() && (1..=width).contains(&side) {
+        let mut all = grafik::icon::scaled(width, height, pixels, side);
+        // Das gilt nur in Programmen, die bei Dunkel mitmachen.
+        if grafik::is_dark() {
+            grafik::icon::rim(&mut all);
+        }
+        NyuDrawPixels(dc, &area, all.as_ptr(), side, side);
+    } else {
+        NyuDrawPixels(dc, &area, pixels.as_ptr(), width, height);
+    }
     1
 }
 #[bridge::export]

@@ -943,7 +943,7 @@ unsafe fn card(dc: u64, area: &Rect) {
 }
 /// Karte oder Knopf zum Anklicken: unter der Maus etwas dunkler, mit der Tastatur gewählt ein Rahmen
 unsafe fn raised(dc: u64, area: &Rect, radius: i32, hot: bool, focus: bool, height: Height) {
-    let back = if hot { ELEVATED } else { SURFACE };
+    let back = gui::back(hot, height);
     float(dc, area, radius, wash(back), height);
     if focus {
         round(dc, area, radius, color(back), color(CONTROL));

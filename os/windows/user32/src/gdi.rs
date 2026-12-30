@@ -13,6 +13,7 @@ extern "system" {
     pub fn NyuTakeChanged(dc: u64, bitmap: *mut u64, area: *mut Rect) -> i32;
     pub fn NyuBitmapBits(bitmap: u64, size: *mut [i32; 2]) -> *const u32;
     pub fn NyuCopyBitmap(bitmap: u64, pixels: *mut u32, width: i32, height: i32) -> i32;
+    pub fn NyuPercent(dc: u64) -> i32;
     pub fn NyuReadPixels(dc: u64, area: *const Rect, percent: i32, pixels: *mut u32) -> i32;
     pub fn NyuFillPill(dc: u64, area: *const Rect, color: u32);
     pub fn NyuFillRect(dc: u64, area: *const Rect, brush: u64) -> i32;
