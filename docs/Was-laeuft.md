@@ -11,7 +11,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 **Oberfläche**
 
-- Fenster, Taskleiste oder Dock, Startmenü mit Suche, Mitteilungen, Kontrollzentrum und Einstellungen.
+- Fenster, Taskleiste oder Dock, Startmenü, Suche mit Rechner, Mitteilungen, Kontrollzentrum und Einstellungen.
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
 - Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.
 

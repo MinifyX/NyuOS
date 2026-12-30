@@ -146,15 +146,17 @@ impl Desktop {
     pub fn follow_fade(&mut self) {
         let Some(fade) = &mut self.day.fade else { return };
         let now = time::now();
-        if now - *fade.since.get_or_insert(now) >= FADE {
+        if fade.since.is_some_and(|since| now.saturating_sub(since) >= FADE) {
             self.day.fade = None;
         }
         self.damage(self.all());
     }
     /// Legt über das fertige Bild, was vom alten noch da ist.
     pub fn fade_into(&mut self) {
-        let Some(fade) = self.day.fade.take() else { return };
-        let left = 256 - (time::now() - fade.since.unwrap_or(time::now())).min(FADE) * 256 / FADE;
+        let Some(mut fade) = self.day.fade.take() else { return };
+        // Alles neu zu zeichnen dauert. Die Zeit läuft erst, wenn das erste Bild fertig ist, sonst finge der Wechsel mittendrin an.
+        let now = time::now();
+        let left = 256 - now.saturating_sub(*fade.since.get_or_insert(now)).min(FADE) * 256 / FADE;
         // Schnell los und sanft ans Ziel
         let share = (left * left * left >> 16) * 255 >> 8;
         for (at, old) in fade.old.iter().enumerate().take(self.count_screens()) {
@@ -171,6 +173,15 @@ impl Desktop {
     }
 }
 
+/// So hell ist der Hintergrund auf halber Höhe. Fenster zählen nicht, die Konsole ist immer dunkel.
+#[cfg(feature = "selftest")]
+fn brightness(d: &Desktop) -> u64 {
+    let y = d.image.bounds().bottom / 2;
+    let free = |x: i32| !d.windows.iter().any(|window| window.is_shown() && window.frame.contains(x, y));
+    let row: Vec<_> = d.image.read(y).iter().zip(0..).filter(|&(_, x)| free(x)).map(|(pixel, _)| u64::from(pixel >> 8 & 255)).collect();
+    assert!(row.len() > 100, "Vom Hintergrund ist nichts zu sehen");
+    row.iter().sum()
+}
 /// Jede Stufe zeichnet ganz, und danach ist alles wieder wie vorher.
 #[cfg(feature = "selftest")]
 pub fn test() {
@@ -179,16 +190,20 @@ pub fn test() {
         let bounds = d.image.bounds();
         (bounds.top..bounds.bottom).step_by(7).flat_map(|y| d.image.read(y).iter().step_by(5)).fold(0u64, |all, &pixel| all.wrapping_mul(31).wrapping_add(pixel.into()))
     }).unwrap();
-    let (before, bright) = (sum(), || with(|d| d.image.read(d.image.bounds().bottom / 2).iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum::<u64>()).unwrap());
+    let (before, bright) = (sum(), || with(|d| brightness(d)).unwrap());
     let light = bright();
     let set = |option, value| with(|d| d.set_day(option, value)).unwrap();
     assert!(set(OPTION_SHADE, SHADE_DIM), "Gedämpft geht nicht");
     let calm = { sum(); bright() };
     assert!(set(OPTION_SHADE, SHADE_DARK), "Dunkel geht nicht");
-    // Beim Wechsel ist das erste Bild noch das alte, dann wird es immer dunkler, und danach bleibt nichts davon stehen.
-    with(|d| d.start_fade());
+    // Beim Wechsel ist das erste Bild noch das alte, dann wird es immer dunkler, und danach bleibt nichts davon stehen. In einem Zug, sonst malt der
+    // Schreibtisch vor dem Messen schon das zweite.
+    let first = with(|d| {
+        d.start_fade();
+        d.paint();
+        brightness(d)
+    }).unwrap();
     let dark = {
-        let first = { sum(); bright() };
         assert!(first.abs_diff(calm) < calm / 50 || with(|d| d.is_calm()).unwrap(), "Der Wechsel springt: {first} statt {calm}");
         with(|d| d.day.fade.iter_mut().for_each(|fade| fade.since = fade.since.map(|since| since.saturating_sub(FADE / 3))));
         let middle = { sum(); bright() };

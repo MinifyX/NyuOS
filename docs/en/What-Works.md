@@ -11,7 +11,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 **User interface**
 
-- Windows, taskbar or dock, start menu with search, notifications, control center and settings.
+- Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
 - Several users with password or PIN, their own folders and a lock screen.
 

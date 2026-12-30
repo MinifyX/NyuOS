@@ -697,8 +697,8 @@ impl Desktop {
                 Some(entry) => self.program_into(canvas, entry, 1, at),
                 None => dateiart::draw(canvas, Kind::Program, at.0, at.1, ICON, self.tint),
             },
-            Icon::Folder => self.file_into(canvas, "", true, at),
-            Icon::File(name) => self.file_into(canvas, name, false, at),
+            Icon::Folder => self.file_into(canvas, "", true, at, 30),
+            Icon::File(name) => self.file_into(canvas, name, false, at, 30),
             Icon::Web => sign(canvas, sign::GLOBE, at.0 + 3, at.1 + 3, 24, ink),
         }
     }

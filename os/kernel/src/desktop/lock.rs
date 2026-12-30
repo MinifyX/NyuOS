@@ -2093,7 +2093,7 @@ pub fn test(half: Option<u32>) {
         }
         accounts::pretend_face(FACED, None);
         // Verschoben ist beim Tippen und Zeigen nichts vergessen, was neu gezeichnet werden muss.
-        d.look_of_lock.spots = [[AUTO; 2], [AUTO; 2], [800, 200], [AUTO; 2], [500, 300], [500, 480], [820, 700], [60, 60]];
+        d.look_of_lock.spots = [[AUTO; 2], [AUTO; 2], [800, 200], [AUTO; 2], [500, 250], [500, 620], [820, 700], [60, 60]];
         let lock = d.lock.as_mut().unwrap();
         (lock.named, lock.menu, lock.asking, lock.waiting, lock.welcome) = (false, false, None, None, false);
         d.prepare_lock();

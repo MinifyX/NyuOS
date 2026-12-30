@@ -59,7 +59,8 @@ impl Desktop {
         let kind = if self.has_dock() { Glass::Dock } else { Glass::Bar };
         let mut places: Vec<_> = (0..self.count_screens()).filter(|&at| !self.bar_zone(at).is_empty()).map(|at| (self.home_on(at), Some(at), kind)).collect();
         let [popup, sub, news] = self.areas_at_bar();
-        for area in [self.menu_area(), popup, sub, news, self.pill_zone(), self.loud_area(), self.motion_area(MENU), self.motion_area(CALENDAR), self.motion_area(NEWS), self.motion_area(CONTROL), self.ask_area()] {
+        let chips = self.chip_areas();
+        for area in chips.into_iter().chain([self.menu_pane(), popup, sub, news, self.pill_zone(), self.loud_area(), self.motion_area(MENU), self.motion_area(CALENDAR), self.motion_area(NEWS), self.motion_area(CONTROL), self.ask_area()]) {
             if !area.is_empty() && places.iter().all(|place| place.0 != area) {
                 places.push((area, None, Glass::Menu));
             }

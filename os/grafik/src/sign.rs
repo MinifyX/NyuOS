@@ -110,6 +110,9 @@ pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (5
     Stroke::Line(&[(82, 142), (82, 170)]), Stroke::Line(&[(118, 142), (118, 170)]), Stroke::Line(&[(30, 82), (58, 82)]), Stroke::Line(&[(30, 118), (58, 118)]),
     Stroke::Line(&[(142, 82), (170, 82)]), Stroke::Line(&[(142, 118), (170, 118)])];
 
+/// Taschenrechner
+pub const SUM: &[Stroke] = &[Stroke::Line(&[(52, 32), (148, 32), (148, 168), (52, 168), (52, 32)]), Stroke::Line(&[(74, 64), (126, 64)]), Stroke::Dot((76, 102), 9), Stroke::Dot((100, 102), 9),
+    Stroke::Dot((124, 102), 9), Stroke::Dot((76, 136), 9), Stroke::Dot((100, 136), 9), Stroke::Dot((124, 136), 9)];
 /// Lupe
 pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
 /// Küchenuhr: Ring mit Knopf und Zeiger

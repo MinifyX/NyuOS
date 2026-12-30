@@ -340,9 +340,7 @@ impl Desktop {
                 layouts::next();
                 self.renew_layout();
             }
-            Act::Search => if !self.start.open {
-                self.toggle_start();
-            },
+            Act::Search => self.toggle_spot(),
             Act::Run => self.toggle_run(),
             Act::Manage => self.toggle_manage(),
             Act::Files => self.open_from_keys(start::FILES),
