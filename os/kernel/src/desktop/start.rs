@@ -183,6 +183,16 @@ pub fn next_show() -> Option<String> {
     SHOW.lock().take()
 }
 
+/// Paket, das der Benutzer entfernen möchte, mit vollem Namen
+static REMOVE: Mutex<Option<String>> = Mutex::new(None);
+pub fn choose_remove(package: String) {
+    *REMOVE.lock() = Some(package);
+    WANTED.signal();
+}
+pub fn next_remove() -> Option<String> {
+    REMOVE.lock().take()
+}
+
 /// Eine Datei oder ein Ordner des Benutzers. Unter dem Namen steht, wo es liegt.
 #[derive(Clone, Default)]
 pub struct Found {

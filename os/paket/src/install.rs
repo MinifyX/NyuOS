@@ -11,6 +11,9 @@ use zert::{Certificate, Examined, Roots};
 
 /// Endung der leeren Datei, mit der ein Paket als installiert gilt. In vollen Namen steht nach dem Herausgeber nie ein Punkt.
 const MARK: &str = ".fertig";
+/// Liegt im Ordner eines Pakets und nennt seine Programme fürs Startmenü, je Zeile Pfad und Titel mit einem Tabulator dazwischen. So muss der
+/// Kernel kein Manifest lesen.
+const PROGRAMS: &str = "NyuOS.Programme";
 
 /// Der Ordner mit allen Paketen. Pfade gelten ab dort, leer ist er selbst. Fehler sind Nummern von Windows.
 pub trait Store {
@@ -348,6 +351,13 @@ fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, vers
     let full = package.manifest.identity.full();
     let top = names::units(&full);
     let done = lay_out(store, package, source, &top).and_then(|()| {
+        let list = programs(&package.manifest);
+        if !list.is_empty() {
+            let mut file = store.create(&names::join(&top, &names::units(PROGRAMS)))?;
+            let done = store.write(&mut file, list.as_bytes());
+            store.close(file)?;
+            done?;
+        }
         let mark = store.create(&marked(&full))?;
         Ok(store.close(mark)?)
     });
@@ -362,6 +372,16 @@ fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, vers
         let _ = take_away(store, &old.identity.full());
     }
     Ok(full)
+}
+/// Was in der Liste `PROGRAMS` steht. Ohne Titel gilt der Name, den das Programm selbst nennt.
+fn programs(manifest: &Manifest) -> String {
+    let shown = |one: &&crate::Application| one.is_classic && !one.is_hidden && !one.program.is_empty();
+    manifest.applications.iter().filter(shown).map(|one| {
+        // Der Titel darf auch auf einen Text im Paket zeigen, den hier noch niemand liest.
+        let title = if one.title.starts_with("ms-resource:") { "" } else { &*one.title };
+        let title: String = title.chars().take(100).map(|c| if c.is_control() { ' ' } else { c }).collect();
+        format!("{}\t{}\n", names::text(&one.program), title.trim())
+    }).collect()
 }
 /// Entfernt ein Paket mit diesem vollen Namen.
 pub fn remove<S: Store>(store: &mut S, full: &str) -> Result<(), Refusal> {

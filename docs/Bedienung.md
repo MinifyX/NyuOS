@@ -128,7 +128,7 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 - Ohne gültige Unterschrift installiert NyuOS kein Paket.
 - Verschlüsselte Pakete aus dem Microsoft Store gehen nicht.
 - Apps, die nur begrenzte Rechte wollen, kann NyuOS noch nicht starten. Es sagt das und installiert sie nicht.
-- Ein installiertes Programm steht noch nicht im Startmenü. Du findest es in `C:\Programme\WindowsApps`.
+- Ein installiertes Programm steht im Startmenü. Mit Rechtsklick und „Entfernen …“ verschwindet es wieder, NyuOS fragt vorher nach.
 - Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
 
 ## Ordner im Netz
@@ -149,7 +149,7 @@ Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole.
 ## Mitgelieferte Programme
 
 - **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Soll sich NyuOS keine Dateien merken, schaltest du „Zuletzt benutzt“ mit einem Rechtsklick auf der Startseite aus, oder in den Einstellungen unter „Datenschutz & Sicherheit“. Bilder und Texte zeigt es in einer Vorschau.
-- **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist.
+- **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist. Knöpfe und Auswahl nehmen deine Akzentfarbe an, ebenso in „Uhr“, „Wohlbefinden“ und „Klang bearbeiten“.
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
 - **Programm auswählen:** Ob Standardprogramm, KI-Agent oder erlaubtes Programm, du suchst es aus einer Liste mit Namen und Symbol. Fehlt es dort, nimmst du unten „Datei auswählen …“.
 - **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.

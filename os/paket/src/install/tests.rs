@@ -113,7 +113,8 @@ fn whole_way() {
     let old = there(&mut disk).remove(0);
     assert!(old.starts_with("NyuOS.Pruefung_1.2.3.4_x64__"));
     assert_eq!(disk.read(&names::units(&format!("{old}\\programm.EXE"))).unwrap(), b"kein Programm, nur Text. ".repeat(8000));
-    assert_eq!(disk.names().len(), 8, "{:?}", disk.names());
+    assert_eq!(disk.names().len(), 9, "{:?}", disk.names());
+    assert_eq!(disk.read(&names::units(&format!("{old}\\{PROGRAMS}"))).unwrap(), "Programm.exe\tPrüfung\n".as_bytes());
     assert_eq!(put(&mut disk, GOOD), Err(Refusal::Present));
     // Die neue Fassung braucht erst ihre Laufzeit.
     assert_eq!(put(&mut disk, NEWER), Err(Refusal::Needs("NyuOS.Rahmen".into())));
@@ -128,6 +129,19 @@ fn whole_way() {
     remove(&mut disk, &frame).unwrap();
     assert!(disk.all.is_empty(), "{:?}", disk.names());
     assert_eq!(remove(&mut disk, r"..\Windows"), Err(Refusal::Absent));
+}
+#[test]
+fn in_the_start_menu() {
+    let good = crate::Package::open(&mut Memory(GOOD.to_vec()), &roots(), NOW).unwrap().manifest;
+    let test = |change: &dyn Fn(&mut crate::Application)| {
+        let mut new = good.clone();
+        change(&mut new.applications[0]);
+        programs(&new)
+    };
+    assert_eq!(test(&|one| one.title = "Zwei\nZeilen\tund mehr ".into()), "Programm.exe\tZwei Zeilen und mehr\n");
+    assert_eq!(test(&|one| one.title = "ms-resource:Titel".into()), "Programm.exe\t\n");
+    assert_eq!(test(&|one| one.is_hidden = true), "");
+    assert_eq!(test(&|one| one.is_classic = false), "");
 }
 #[test]
 fn from_a_bundle() {

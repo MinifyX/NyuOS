@@ -9,7 +9,12 @@ use grafik::sign::{self, Stroke};
 use nt::{package::*, Status};
 
 /// Hier liest jeder, und nur das System schreibt.
-const FOLDER: &str = r"C:\Programme\WindowsApps";
+pub const FOLDER: &str = r"C:\Programme\WindowsApps";
+/// In welchem Paket ein Programm steckt, mit vollem Namen
+pub fn package_of(path: &str) -> Option<&str> {
+    let rest = path.get(..FOLDER.len()).filter(|start| start.eq_ignore_ascii_case(FOLDER)).and_then(|_| path[FOLDER.len()..].strip_prefix('\\'))?;
+    rest.split_once('\\').map(|parts| parts.0)
+}
 /// Ein großes Spiel braucht auf einem langsamen Laufwerk so lange.
 const PATIENCE: u64 = 3600 * SECOND;
 /// Ab dieser Größe dauert es so lange, dass jemand wissen will, ob etwas passiert.
@@ -185,7 +190,7 @@ fn offer(caller: &Process, path: &str) -> Result<(), Status> {
     }
     let full = install(path, &look.seal, PATIENCE).map_err(|reason| failed(NO, &reason))?;
     println!("Paket installiert: {full}");
-    let place = if look.rights == "a" { "Du findest es in Programme\\WindowsApps." } else { "Andere Programme können es jetzt benutzen." };
+    let place = if look.rights == "a" { "Du findest es im Startmenü." } else { "Andere Programme können es jetzt benutzen." };
     inform(format!("{} ist installiert", look.title), place);
     Ok(())
 }
@@ -226,6 +231,9 @@ pub fn test() {
     assert!(old.starts_with("NyuOS.Pruefung_1.2.3.4_x64__") && names().len() == 2, "{old}: {:?}", names());
     let program = format!(r"{FOLDER}\{old}\Programm.exe");
     assert!(open(&program).unwrap().load().unwrap() == b"kein Programm, nur Text. ".repeat(8000));
+    let shown = || crate::shell::files::packed(&Token::user());
+    assert!(shown() == [(program.clone(), "Prüfung".into())] && package_of(&program) == Some(&*old), "{:?}", shown());
+    assert!(package_of(r"C:\Programme\Uhr.exe").is_none() && package_of(FOLDER).is_none());
     // Lesen darf jeder, ändern nicht einmal ein Administrator, und die Marke fälscht auch niemand.
     let path = |text: &str| text.encode_utf16().collect::<Vec<_>>();
     for who in [Token::user(), Token::admin()] {
@@ -250,7 +258,7 @@ pub fn test() {
     remove(&new).unwrap();
     remove(&frame).unwrap();
     refused(remove(&frame), "nicht installiert");
-    assert!(names().is_empty(), "{:?}", names());
+    assert!(names().is_empty() && shown().is_empty(), "{:?}", names());
 
     // Mittendrin beendet: Danach ist es ganz da oder gar nicht.
     let mut cut = 0;

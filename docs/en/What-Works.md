@@ -40,7 +40,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 | Area | Status |
 |---|---|
 | Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. Japanese characters and others that our fonts don't have appear as boxes. All of them still draw without a graphics card, and extensions are untested. |
-| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed but are not in the start menu yet. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
+| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Microphone, HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Missing. |
 | Wi-Fi and Bluetooth | Missing. |

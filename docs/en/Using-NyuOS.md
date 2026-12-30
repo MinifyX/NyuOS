@@ -128,7 +128,7 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 - NyuOS does not install packages without a valid signature.
 - Encrypted packages from the Microsoft Store do not work.
 - NyuOS cannot start apps that only want limited rights yet. It says so and does not install them.
-- An installed program is not in the start menu yet. You find it in `C:\Programme\WindowsApps`.
+- An installed program is in the start menu. Right-click it and choose "Entfernen …" (remove) to get rid of it, NyuOS asks first.
 - To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
 
 ## Folders on the network
@@ -149,7 +149,7 @@ For now you connect folders on a NAS or another PC in the console. After that th
 ## Included programs
 
 - **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. If NyuOS should not remember any files, turn off "Zuletzt benutzt" (recently used) with a right-click on the home page, or in the settings under "Datenschutz & Sicherheit". It shows images and text in a preview.
-- **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is.
+- **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is. Buttons and selections use your accent color, just like in "Uhr", "Wohlbefinden" and "Klang bearbeiten".
 - **System monitor:** Running apps, processes, services, network, autostart and a history. Here you end programs or pause them.
 - **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.
 - **Admin center:** Overview, services, events, device manager and users. You may look at everything, changes ask first.

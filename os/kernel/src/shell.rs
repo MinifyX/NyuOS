@@ -180,6 +180,12 @@ fn serve() {
                 println!("{message}");
             }
         }
+        if let Some(package) = desktop::start::next_remove() {
+            // Gefragt wird erst dort, und zwar vom Kernel.
+            if let Err(message) = launch(OPENER, &format!("/paket-entfernen \"{package}\"")) {
+                println!("{message}");
+            }
+        }
         while let Some(path) = desktop::dock::next_missing() {
             desktop::dock::set_icon(path.clone(), &files::icon(&path, &accounts::current().token()));
         }
