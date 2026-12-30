@@ -28,12 +28,21 @@ pub struct Ring {
     pub shadow: (Color, i64),
 }
 /// Der erste gilt, solange niemand etwas anderes wählt.
-pub const RINGS: [Ring; 4] = [
+pub const RINGS: [Ring; 5] = [
     Ring { key: "ring-hell", name: "Ring hell", sky: DESKTOP_COLORS, ring: (0xffffff, 0xe3e6ec), shadow: (0x3a4152, 56) },
     Ring { key: "ring-dunkel", name: "Ring dunkel", sky: (0x2b2a31, 0x131217), ring: (0x4a4852, 0x33323a), shadow: (0x000000, 120) },
     Ring { key: "ring-rosa", name: "Ring rosa", sky: (0xfdeef4, 0xf0c6d8), ring: (0xffffff, 0xfbe3ed), shadow: (0x7a2f50, 56) },
     Ring { key: "ring-nacht", name: "Ring Nacht", sky: (0x2c3566, 0x111530), ring: (0x56629f, 0x3b467e), shadow: (0x04061a, 120) },
+    Ring { key: "ring-beere", name: "Ring Beere", sky: (0x5b2744, 0x260f20), ring: (0x95496f, 0x6d2f51), shadow: (0x16040f, 120) },
 ];
+/// Wohin ein heller Ring von selbst übergeht, wenn es dunkel wird. Die dunklen bleiben, wie sie sind.
+pub fn evening(key: &str) -> Option<&'static Ring> {
+    match key {
+        "ring-hell" => Some(&RINGS[3]),
+        "ring-rosa" => Some(&RINGS[4]),
+        _ => None,
+    }
+}
 
 /// Zeichnet es für einen Bildschirm dieser Größe.
 pub fn wallpaper(canvas: &mut Canvas, width: i32, height: i32, look: &Ring) {

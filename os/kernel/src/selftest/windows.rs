@@ -208,6 +208,43 @@ pub fn sound() {
     run("pruefung", "ton", 0);
     println!("Test Ton: OK");
 }
+/// Pakete des Windows Installers
+pub fn installer() {
+    use crate::desktop::rights::test_key;
+    run("pruefung", "paketdatenbank", 0);
+    crate::rights::test_packages();
+    let file = open(r"C:\Programme\pruefung.exe").unwrap();
+    let ends = [("einbau-allein", Token::user()), ("einbau", Token::admin())].map(|(mode, token)| {
+        let process = Process::start("pruefung", &file, mode, token).ok().unwrap();
+        process.finished.wait(soon(120_000)) && process.status() == Status::SUCCESS
+    });
+    assert!(ends == [true; 2], "allein und für alle: {ends:?}");
+    // Die Fenster eines Pakets kommen vor der Frage. Wer sie schließt, bricht ab.
+    let process = Process::start("pruefung", &file, "einbau-fenster", Token::user()).ok().unwrap();
+    let end = soon(30_000);
+    while !crate::desktop::test_close("Nyu Einbau einrichten") {
+        assert!(time::now() < end, "Das Fenster des Pakets kommt nicht");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(60_000)) && process.status() == Status::SUCCESS, "Fenster: 0x{:x}", process.status().0);
+    // Ohne Administratorrechte fragt die Karte.
+    crate::rights::forget_refusals();
+    // Beim Entfernen gibt es keine Warnung, da reichen Pfeil und Enter.
+    let (no, yes) = ([(0x1b, None)], [(0x4a, Some('J')), (0x41, Some('a')), (0x0d, None)]);
+    for (mode, keys) in [("einbau-nein", &no[..]), ("einbau-ja", &yes), ("einbau-weg", &[(0x27, None), (0x0d, None)])] {
+        let process = Process::start("pruefung", &file, mode, Token::user()).ok().unwrap();
+        let end = soon(30_000);
+        for &(code, c) in keys {
+            while !test_key(code, c) {
+                assert!(time::now() < end, "{mode}: keine Frage");
+                scheduler::sleep_until(soon(2));
+            }
+        }
+        assert!(process.finished.wait(soon(60_000)) && process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+    }
+    crate::rights::forget_refusals();
+    println!("Test Windows Installer: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();
@@ -399,7 +436,7 @@ fn open_and_close(name: &str, file: &crate::fat::File, all: &[&str]) {
 fn manager() {
     let many = r"C:\Benutzer\Nutzer\Dokumente\viele";
     let file = open(crate::desktop::start::FILES).unwrap();
-    open_and_close("Dateien", &file, &["", &format!("\"{many}\""), &format!("/zeigen \"{many}\\Datei 700.txt\""), "/papierkorb", "\"C:\\gibt es nicht\""]);
+    open_and_close("Dateien", &file, &["", &format!("\"{many}\""), &format!("/zeigen \"{many}\\Datei 700.txt\""), "/papierkorb", "/netzwerk", "\"C:\\gibt es nicht\""]);
     run("Dateien", &format!("/auftrag loeschen \"{many}\""), 0);
     assert!(open(many).is_err());
 }
@@ -844,6 +881,75 @@ pub fn shares(part: &str) {
     shares::signed_out(crate::accounts::current().id);
     assert!(shares::drives(&user) == 0 && shares::query(&user, "") == Ok("".into()));
     println!("Test Freigaben: OK");
+}
+/// Das Fenster „Verbinden“, nur mit der Tastatur bedient: falsches Kennwort, Abbrechen, ein Laufwerk und ein Gerät, das nie antwortet.
+pub fn connecting() {
+    use crate::{desktop::{close_all, front_height, rights::test_keys, shown_windows}, shares};
+    let user = Token::user();
+    let file = open(crate::desktop::start::FILES).unwrap();
+    // Der Punkt hat seine eigene Taste, seine Nummer im Zeichensatz wäre Entf.
+    let keys = |line: &str| test_keys(&line.chars().map(|c| (if c == '.' { 0xbe } else { c.to_ascii_uppercase() as u8 }, c)).collect::<Vec<_>>());
+    let height = || front_height().map_or(0, |found| found.1);
+    let wait = |what: &str, seconds: u64, done: &dyn Fn() -> bool| {
+        let (begun, end) = (time::now(), soon(1000 * seconds));
+        while !done() {
+            assert!(time::now() < end, "Verbinden: {what} kommt nicht, Höhe {}", height());
+            scheduler::sleep_until(soon(5));
+        }
+        println!("Verbinden: {what} nach {} ms", (time::now() - begun) / 1_000_000);
+    };
+    let launch = |arguments: &str| {
+        let process = Process::start("Dateien", &file, arguments, Token::user()).ok().unwrap();
+        crate::firewall::trust(&process).unwrap();
+        wait("Fenster", 15, &|| crate::desktop::front() == Some(process.id) && crate::desktop::shows(process.id));
+        scheduler::sleep_until(soon(500));
+        process
+    };
+    let ends = |process: &Process, seconds: u64| assert!(process.finished.wait(soon(1000 * seconds)) && process.status() == Status::SUCCESS, "Verbinden endet nicht: {:x}", process.status().0);
+    let signed_in = || shares::query(&user, "").unwrap().contains(r"\\nas.test\|Nutzer|");
+
+    // Ein falsches Kennwort, dann das richtige. Wer danach abbricht, ist auch nicht angemeldet.
+    let process = launch("/verbinden");
+    let form = height();
+    keys("nas.test\tNutzer\tfalsch\r");
+    wait("falsches Kennwort", 20, &|| height() != form);
+    let login = height();
+    assert!(!signed_in());
+    keys("Käsekuchen 7\r");
+    wait("Freigaben", 20, &|| height() != login);
+    assert!(signed_in());
+    keys("\x1b");
+    ends(&process, 10);
+    assert!(shares::query(&user, "") == Ok("".into()), "Abgebrochen und trotzdem angemeldet");
+
+    // Steht die Freigabe schon in der Adresse, reicht danach Enter.
+    let process = launch(r"/verbinden \\nas.test\Archiv");
+    keys("Nutzer\tKäsekuchen 7\r");
+    wait("Freigaben", 20, &|| height() != form);
+    assert!(shares::drives(&user) == 0);
+    keys("\r");
+    ends(&process, 20);
+    assert!(shares::drives(&user) == 1 << 25 && shares::query(&user, "").unwrap().starts_with(r"Z|\\nas.test\Archiv|Nutzer|"), "Z: fehlt");
+    shares::signed_out(crate::accounts::current().id);
+
+    // Es antwortet nie: Abbrechen wirkt sofort, sonst hört es von selbst auf. Geschlossen ist es auch dann gleich, wenn noch etwas unterwegs ist.
+    let before = shown_windows();
+    let process = launch(r"/verbinden \\stumm.test");
+    let form = height();
+    keys("Nutzer\tegal\r");
+    scheduler::sleep_until(soon(1_000));
+    keys("\x1b");
+    scheduler::sleep_until(soon(300));
+    assert!(process.status() == Status::PENDING && height() == form, "Abbrechen schließt das Fenster");
+    keys("\r");
+    wait("Störung", 30, &|| height() != form);
+    keys("\r");
+    scheduler::sleep_until(soon(500));
+    close_all(true);
+    wait("Schließen", 2, &|| shown_windows().iter().all(|id| before.contains(id)));
+    ends(&process, 30);
+    assert!(shares::query(&user, "") == Ok("".into()));
+    println!("Test Verbinden: OK");
 }
 /// Dateimanager und Speicherplatz
 pub fn files() {

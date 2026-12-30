@@ -27,6 +27,8 @@ pub struct Day {
     pub shade: u32,
     /// Was vom Hintergrundbild übrig bleibt
     pub picture: [u32; 3],
+    /// Wie viel vom Bild für den Abend zu sehen ist, siehe `grafik::shade::share`
+    pub share: u32,
     /// Fremde Fenster blenden weniger.
     calm: bool,
     /// Programme, die selbst dunkel zeichnen
@@ -45,7 +47,7 @@ pub struct Day {
 }
 impl Default for Day {
     fn default() -> Self {
-        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None }
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], share: 0, calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None }
     }
 }
 
@@ -152,7 +154,7 @@ impl Desktop {
         !full && (now.saturating_sub(self.last_touch()) >= PAUSE || now.saturating_sub(since) >= PATIENCE)
     }
     fn shade_now(&mut self, shade: u32) {
-        let picture = if self.day.option & SHADE_KEEPS_PICTURE != 0 { [256; 3] } else { night(shade) };
+        let (picture, share) = if self.day.option & SHADE_KEEPS_PICTURE != 0 { ([256; 3], 0) } else { (night(shade), grafik::shade::share(shade)) };
         let calm = shade >= DARK && self.day.option & SHADE_CALM_OTHERS != 0;
         if self.day.shade == shade && self.day.picture == picture && self.day.calm == calm {
             return;
@@ -162,10 +164,11 @@ impl Desktop {
         if (shade >= DARK) != (self.day.shade >= DARK) || shade.abs_diff(self.day.shade) > DIM / 4 {
             self.start_fade();
         }
-        (self.day.shade, self.day.picture, self.day.calm) = (shade, picture, calm);
+        (self.day.shade, self.day.picture, self.day.share, self.day.calm) = (shade, picture, share, calm);
         grafik::set_shade(shade);
         // Gemalte Symbole der Leiste haben ihre Farbe fest im Bild.
         self.row.forget_signs();
+        self.fit_evening();
         self.tell_backdrops();
         self.recolored();
         // Auch der Sperrbildschirm wird dunkler, und seine Schrift richtet sich danach.
@@ -315,6 +318,21 @@ pub fn test() {
     assert!(set(OPTION_SHADE, SHADE_DAY) && set(OPTION_SHADE_TIMES, SHADE_TIMES_FIRST) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Uhrzeit stimmt nicht");
     assert!(set(OPTION_SHADE, SHADE_DAY | SHADE_SUN) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Sonnenstand stimmt nicht");
     assert!(set(OPTION_SHADE, SHADE_LIGHT));
+    // Ein eigenes Bild für den Abend: am Tag nichts davon, nachts nur noch das. Danach ist wieder der Ring da.
+    with(|d| {
+        let (width, height) = real_size(&d.screen);
+        let kept = d.evening.replace(Surface::new(width, height, 0x00c040).unwrap());
+        let mut row = [0; 8];
+        let mut look = |d: &mut Desktop, shade: u32| {
+            d.shade_now(shade);
+            d.wallpaper_on(0, height / 2, 0, &mut row);
+            row[0]
+        };
+        let [day, calm, night] = [0, DIM, NIGHT].map(|shade| look(d, shade));
+        assert!(day != night && calm != day && night == 0x00c040, "Bild für den Abend: {day:06x} {calm:06x} {night:06x}");
+        d.evening = kept;
+        d.shade_now(0);
+    });
     // Ruhiges Bild: Hinter dem Fenster vorn ist es dunkler, danach wieder wie vorher.
     let focus = with(|d| {
         let front = d.windows.iter().rfind(|window| window.is_shown() && !window.is_backdrop()).map(|window| window.id)?;

@@ -35,6 +35,8 @@ pub struct Tree {
     pins: Vec<Path>,
     /// Mit ihrem Namen
     drives: Vec<(Path, String)>,
+    /// Die davon auf einem anderen Rechner liegen
+    far: Vec<Path>,
     /// Fast volle Laufwerke
     full: Vec<Path>,
     /// Bekannte Ordner mit eigenem Zeichen
@@ -67,8 +69,13 @@ impl Tree {
         for (at, path) in self.pins.iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Angeheftet"), Place::Folder(path.clone()).title(), path, 0, true, true);
         }
-        for (at, (path, title)) in self.drives.iter().enumerate() {
+        let (far, near): (Vec<_>, Vec<_>) = self.drives.iter().partition(|drive| self.far.contains(&drive.0));
+        for (at, (path, title)) in near.into_iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Dieser PC"), title.clone(), path, 0, false, true);
+        }
+        all.push(Side { section: Some("Netzwerk"), name: Place::Network.title(), place: Place::Network, depth: 0, pinned: false, open: None });
+        for (path, title) in far {
+            self.grow(&mut all, None, title.clone(), path, 0, false, true);
         }
         all.push(Side { section: Some("Gelöscht"), name: "Papierkorb".into(), place: Place::Bin, depth: 0, pinned: false, open: None });
         all
@@ -153,6 +160,7 @@ pub unsafe fn grown(window: u64, new: Grown) {
 pub unsafe fn refresh(window: u64) {
     let Some(app) = app(window) else { return };
     (app.tree.pins, app.tree.drives) = (pins(), disk::drives().into_iter().map(|path| (path.clone(), disk::title(&path))).collect());
+    app.tree.far = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| disk::is_far(path)).cloned().collect();
     app.tree.full = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| !disk::is_far(path) && disk::space(path).is_some_and(|(all, free)| room(free, all) == Room::Full)).cloned().collect();
     let signs = [(shell::special(0x10), Sign::Desktop), (shell::downloads(), Sign::Downloads), (shell::special(5), Sign::Documents), (shell::special(0x27), Sign::Pictures),
         (shell::special(0xd), Sign::Music), (shell::special(0xe), Sign::Videos)];
@@ -244,11 +252,16 @@ pub unsafe fn context(window: u64, at: usize) {
     let Some(place) = app.side.get(at).map(|one| one.place.clone()).filter(|_| !app.busy) else { return };
     let all = match place.folder() {
         None if place == Place::Start => vec![Line::on(Action::Start, "Öffnen", "", false), Line::on(Action::NewTab, "In neuem Tab öffnen", "", false)],
+        None if place == Place::Network => vec![Line::on(Action::Network, "Öffnen", "", false), Line::GAP, Line::on(Action::Connect, "Verbinden …", "", false)],
         None => vec![Line::on(Action::Bin, "Öffnen", "", false), Line::GAP, Line::new(app, Action::Empty)],
         Some(path) => {
             app.tree.picked = path.clone();
-            vec![Line::on(Action::Branch(Branch::Open), "Öffnen", "Enter", false), Line::on(Action::Branch(Branch::Tab), "In neuem Tab öffnen", "", false),
-                Line::on(Action::Branch(Branch::Console), "In Konsole öffnen", "", false), Line::GAP, pin(app), Line::GAP, Line::on(Action::Branch(Branch::Properties), "Eigenschaften", "", false).sign(art::LIST)]
+            let mut all = vec![Line::on(Action::Branch(Branch::Open), "Öffnen", "Enter", false), Line::on(Action::Branch(Branch::Tab), "In neuem Tab öffnen", "", false),
+                Line::on(Action::Branch(Branch::Console), "In Konsole öffnen", "", false), Line::GAP, pin(app), Line::GAP, Line::on(Action::Branch(Branch::Properties), "Eigenschaften", "", false).sign(art::LIST)];
+            if app.tree.far.contains(&app.tree.picked) {
+                all.insert(5, Line::on(Action::Branch(Branch::Unplug), "Trennen", "", false));
+            }
+            all
         }
     };
     app.busy = true;
@@ -266,6 +279,8 @@ pub enum Branch {
     Console,
     Pin,
     Properties,
+    /// Netzlaufwerk trennen
+    Unplug,
 }
 /// Zeile im Menü, die `picked` anheftet oder löst
 pub fn pin(app: &App) -> Line {
@@ -278,6 +293,7 @@ pub unsafe fn run(window: u64, what: Branch) {
         Branch::Open => act::go(window, Place::Folder(path)),
         Branch::Tab => new_tab(window, Place::Folder(path)),
         Branch::Console => act::console(window, &path),
+        Branch::Unplug => net::unplug(window, &path),
         Branch::Properties => act::properties(window, &[path]),
         Branch::Pin => {
             // Ein anderes Fenster kann inzwischen auch etwas geändert haben.
@@ -329,11 +345,13 @@ impl App {
                 ui.picture(Rect::sized(left, y - LINE + 9, 14, 14), back, |canvas| art::lines(canvas, if open { art::DOWN } else { art::RIGHT }, 0, 0, 14, ink));
             }
             let sign = Rect::sized(left + 21, y - LINE + 7, 18, 18);
-            let lines = |lines| ui.picture(sign, back, |canvas| art::lines(canvas, lines, 0, 0, 18, ui::washed(INK)));
+            let tile = |color, lines| ui.sign_in(&Rect::sized(left + 19, y - LINE + 5, 22, 22), color, lines);
             match one.place.folder() {
-                None if one.place == Place::Start => lines(art::HOME),
-                None => lines(art::BIN),
-                Some(path) if path.len() <= 3 => lines(art::DRIVE),
+                None if one.place == Place::Start => tile(ACCENT, art::HOME),
+                None if one.place == Place::Network => tile(net::COLOR, net::NET),
+                None => tile(CONTROL, art::BIN),
+                Some(path) if self.tree.far.contains(path) => tile(net::COLOR, net::NAS),
+                Some(path) if path.len() <= 3 => tile(net::DRIVE_COLOR, art::DRIVE),
                 Some(path) => ui.picture(sign, back, |canvas| match self.tree.signs.iter().find(|known| same(&known.0, path)) {
                     Some(&(_, sign)) => signs::folder(canvas, sign, 0, 0, 18, ui::tint()),
                     None => art::draw(canvas, art::Kind::Folder, 0, 0, 18, ui::tint()),

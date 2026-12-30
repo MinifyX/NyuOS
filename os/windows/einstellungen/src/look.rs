@@ -225,8 +225,7 @@ unsafe fn paint_first(app: &App, dc: u64, client: &Rect) {
     let ([desk, first, rows], info, look, normal) = (parts(client, app.scroll), wallpaper::screen(), taskbar::look(), GetStockObject(17));
     let size = (desk.width(), desk.height());
     shade::paint(app, dc, &whole(client, HEAD - app.scroll, 0));
-    framed(dc, &desk, 10, CANVAS, preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false).map(|mut image| {
-        at_night(&mut image);
+    framed(dc, &desk, 10, CANVAS, self::desk(app, size).map(|mut image| {
         let part = |left: i32, top: i32, width: i32, height: i32| Rect::sized(size.0 * left / 100, size.1 * top / 100, size.0 * width / 100, size.1 * height / 100);
         let canvas = &mut Canvas::new(&mut image);
         preview::window(canvas, &part(14, 14, 46, 52));
@@ -266,6 +265,30 @@ pub fn at_night(image: &mut Surface) {
         (0..image.bounds().bottom).for_each(|y| grafik::shade::darken(image.row(y), night));
     }
 }
+/// Der Schreibtisch, so wie er gerade aussieht: mit dem Bild für den Abend, wenn es eines gibt
+fn desk(app: &App, size: (i32, i32)) -> Option<Surface> {
+    let share = if wallpaper::screen()[27] & SHADE_KEEPS_PICTURE == 0 { grafik::shade::share(grafik::shade::shade()) } else { 0 };
+    let mut image = preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false)?;
+    match wallpaper::evening_of(&app.chosen).and_then(|key| preview::screen(app.grounds.borrow_mut(), &key, size, false)) {
+        Some(evening) => (0..image.bounds().bottom).for_each(|y| image.row(y).iter_mut().zip(evening.read(y)).for_each(|(pixel, &other)| *pixel = grafik::mix(*pixel, other, share))),
+        None => at_night(&mut image),
+    }
+    Some(image)
+}
+/// Links von einer schrägen Linie der Tag, rechts davon die Nacht
+pub fn day_and_night(app: &App, size: (i32, i32)) -> Option<Surface> {
+    let mut image = preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false)?;
+    let evening = wallpaper::evening_of(&app.chosen).and_then(|key| preview::screen(app.grounds.borrow_mut(), &key, size, false));
+    let (wide, high) = (image.bounds().right, image.bounds().bottom);
+    for y in 0..high {
+        let from = (wide * 58 / 100 - y * wide * 16 / 100 / high.max(1)).clamp(0, wide) as usize;
+        match &evening {
+            Some(evening) => image.row(y)[from..].copy_from_slice(&evening.read(y)[from..]),
+            None => grafik::shade::darken(&mut image.row(y)[from..], grafik::shade::night(grafik::shade::NIGHT)),
+        }
+    }
+    Some(image)
+}
 /// Das kleine Bild am Anfang der Zeile
 fn small(app: &App, page: usize, size: (i32, i32)) -> Option<Surface> {
     let all = Rect::new(0, 0, size.0, size.1);
@@ -277,9 +300,14 @@ fn small(app: &App, page: usize, size: (i32, i32)) -> Option<Surface> {
         return shade::thumb(size);
     }
     if matches!(page, PICTURE | LOCK) {
-        let key = if page == LOCK { app.lock.picture().unwrap_or(&app.chosen) } else { &app.chosen };
-        let mut image = preview::screen(app.grounds.borrow_mut(), key, size, false)?;
-        at_night(&mut image);
+        let mut image = match app.lock.picture().filter(|_| page == LOCK) {
+            Some(key) => {
+                let mut image = preview::screen(app.grounds.borrow_mut(), key, size, false)?;
+                at_night(&mut image);
+                image
+            }
+            None => desk(app, size)?,
+        };
         if page == LOCK {
             let (text, ink) = (taskbar::time(taskbar::is_twelve(), 13, 42, None), if grafik::is_light(&image, &image.bounds()) { INK } else { 0xffffff });
             let text = text.trim_end_matches(" PM");

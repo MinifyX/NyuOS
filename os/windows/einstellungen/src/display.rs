@@ -162,6 +162,13 @@ impl Page {
     pub fn title(&self) -> &'static str {
         ["Bildschirm 1", "Bildschirm 2", "Bildschirm 3", "Bildschirm 4"][self.at.min(3)]
     }
+    /// Welcher Bildschirm, und ob „Größe“ für alle gilt
+    pub fn shown(&self) -> (usize, bool) {
+        (self.at, self.overall)
+    }
+    pub fn show(&mut self, shown: (usize, bool)) {
+        (self.at, self.overall) = shown;
+    }
     pub fn opened(&self) -> Do {
         Do::One(self.at)
     }
@@ -888,7 +895,7 @@ pub unsafe fn settle(window: u64) {
     let Some(app) = app(window) else { return };
     app.display.refresh();
     if !app.display.has(app.page) {
-        return crate::act(window, Action::Page(SCREEN));
+        return crate::act(window, Action::Back);
     }
     if app.display.is_trying() {
         app.focus = Action::Display(Do::Undo);

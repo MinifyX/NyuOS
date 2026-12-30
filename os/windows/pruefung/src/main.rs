@@ -69,6 +69,7 @@ mod old;
 mod certs;
 mod ciphers;
 mod inet;
+mod installs;
 #[allow(clashing_extern_declarations)]
 mod ink;
 #[allow(clashing_extern_declarations)]
@@ -109,6 +110,7 @@ mod automation;
 mod basis;
 mod gaps;
 mod setups;
+mod pakete;
 mod named;
 mod ground;
 mod cycles;
@@ -395,6 +397,16 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             kept_keys::run();
         }
         "dom" => same(&dom::run(), include_str!("dom.txt")),
+        "einbau" => {
+            installs::run();
+            say!("Installieren: OK");
+        }
+        "einbau-allein" => installs::alone(),
+        "einbau-fenster" | "einbau-nein" | "einbau-ja" | "einbau-weg" => installs::asked(&mode[7..]),
+        "paketdatenbank" => {
+            same(&pakete::run(), include_str!("pakete.txt"));
+            say!("Paketdatenbanken: OK");
+        }
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
             same(&compound::run(), include_str!("compound.txt"));

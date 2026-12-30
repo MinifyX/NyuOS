@@ -1,0 +1,152 @@
+Datensatz 3 0 4294967295
+Setzen 87 6 0
+Feld 0: leer 0 Größe 8 Zahl -2147483648
+Feld 1: leer 0 Größe 4 Zahl -5
+Feld 2: leer 0 Größe 5 Zahl -2147483648
+Feld 3: leer 1 Größe 0 Zahl -2147483648
+Feld 4: leer 1 Größe 0 Zahl -2147483648
+Text 0 false: 0 5 [2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text A 0 false: 0 2 [2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text 0 true: 234 5 [2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text A 0 true: 234 2 [2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text 1 true: 234 5 [0, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text A 1 true: 234 2 [0, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Text 3 true: 234 5 [47, 72, 0, 2a, 2a, 2a, 2a, 2a]
+Text A 3 true: 0 2 [2d, 35, 0, 2a, 2a, 2a, 2a, 2a]
+Text 5 true: 234 5 [47, 72, fc, df, 0, 2a, 2a, 2a]
+Text A 5 true: 0 2 [2d, 35, 0, 2a, 2a, 2a, 2a, 2a]
+Text 6 true: 0 5 [47, 72, fc, df, 65, 0, 2a, 2a]
+Text A 6 true: 0 2 [2d, 35, 0, 2a, 2a, 2a, 2a, 2a]
+Ohne Größe 87 87
+Feld 9: 0 0
+Format 0: 234 9 [2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Format 5: 234 9 [2d, 35, 3a, 20, 0, 2a, 2a, 2a, 2a, 2a, 2a, 2a]
+Format 10: 0 9 [2d, 35, 3a, 20, 47, 72, fc, df, 65, 0, 2a, 2a]
+Format 11: 0 9 [2d, 35, 3a, 20, 47, 72, fc, df, 65, 0, 2a, 2a]
+Format A 0 9
+Strom 0 161
+Strom: leer 0 Größe 10 Zahl 10
+Lesen 0 4 0123**
+Lesen 0 4 4567**
+Lesen 0 2 89****
+Lesen 0 0 ******
+Von vorn 0
+Lesen 0 1 1804
+Leeren 0 1 1
+Zu 0 6 0
+Fehlt 110 0 -
+Kein Paket 110 1619
+Falsch 87 87
+Neu 0 1
+> CREATE TABLE `Datei` (`Datei` CHAR(72) NOT NULL, `Zahl` LONG NOT NULL, `Text` LONGCHAR LOCALIZABLE, `Bild` OBJECT PRIMARY KEY `Datei`)
+> INSERT INTO `Datei` (`Datei`, `Zahl`, `Text`) VALUES ('eins', 1, 'Ä [x]')
+> INSERT INTO `Datei` (`Datei`, `Zahl`) VALUES ('zwei', 22)
+> INSERT INTO `Datei` (`Datei`) VALUES ('drei')
+! 1627 2259|ORDNER\a.msi||
+> SELECT * FROM `Datei`
+= eins|1|Ä [x]|
+= zwei|22||
+Ende 259 0
+> SELECT `Datei` FROM `Datei` WHERE `Zahl` > 5
+= zwei
+Ende 259 0
+> SELECT `X` FROM `Datei`
+! 1615 2235|ORDNER\a.msi|X|SELECT `X` FROM `Datei`
+> SELECT `Datei` FROM `Nichts`
+! 1615 2228|ORDNER\a.msi|Nichts|SELECT `Datei` FROM `Nichts`
+Spalten 0 Datei|Zahl|Text|Bild
+Spalten 0 s72|i4|L0|V0
+Spalten 87 
+Holen vor dem Ausführen 1627
+Ausführen 0 Holen 0 eins|1|Ä [x]|
+Ändern 0
+Einfügen 0 noch einmal 1627
+Zuweisen 0
+Zusammenführen gleich 0
+Zusammenführen anders 1627
+Unbekannt 87 6
+Schließen 0
+Ausführen 0 Holen 0 eins
+Löschen 0
+Fehler 0 0
+> SELECT * FROM `Datei`
+= zwei|22||
+= neu|6|Ä [x]|<10 Bytes>
+Ende 259 0
+> SELECT `Name` FROM `_Streams`
+= Datei.neu
+Ende 259 0
+Schlüssel Datei 0 Datei | Datei
+Bleibt 1
+Schlüssel Nichts 1628  | 
+Bleibt 2
+Schlüssel _Tables 1628  | 
+Bleibt 2
+Zusammenfassung 0 0 0
+Setzen 0 1629 0 0 1627 1608
+Angabe 1: 0 0 98 [97, 97] 
+Angabe 2: 0 30 98 [97, 97] Prüfung
+Angabe 12: 0 64 98 [5, 6] 
+Angabe 14: 0 3 200 [97, 97] 
+Angabe 15: 0 0 98 [97, 97] 
+Angabe 20: 1608 99 98 [97, 97] 
+Zu kurz 234 7
+Sichern 0 Zu 0
+Ausgeben 0 1627
+["Datei\tZahl\tText\tBild\r", "s72\ti4\tL0\tV0\r", "1252\tDatei\tDatei\r"]
+Strom daneben Some(10)
+Speichern 0 Zu 0
+Prüfen 0
+Lesen 0 0 Kopie 0 1
+> UPDATE `Datei` SET `Zahl` = 77 WHERE `Datei` = 'zwei'
+> DELETE FROM `Datei` WHERE `Datei` = 'neu'
+> CREATE TABLE `Mehr` (`K` SHORT NOT NULL PRIMARY KEY `K`)
+> INSERT INTO `Mehr` (`K`) VALUES (3)
+> INSERT INTO `Mehr` (`K`) VALUES (3)
+! 1627 2259|ORDNER\a.msi||
+Unterschied 0 0 gleich 0
+Beschreiben ohne Property 0
+Anwenden 0 fehlt 110
+> SELECT `Datei`, `Zahl` FROM `Datei`
+= zwei|77
+Ende 259 0
+> SELECT `K` FROM `Mehr`
+= 3
+Ende 259 0
+Einlesen fehlt 1627 2215|ORDNER\c.msi|fehlt.idt|
+Einlesen 0 -
+> SELECT * FROM `Mehr`
+= 3
+Ende 259 0
+Einlesen 0 -
+> SELECT * FROM `Ein`
+= x|5|lang
+er
+= y||Täst
+Ende 259 0
+Einlesen doppelt 1627 2216|ORDNER\c.msi|datei.idt|5
+> SELECT * FROM `Zwei`
+= x|5
+Ende 259 0
+> SELECT * FROM `Datei`
+! 1615 2228|ORDNER\c.msi|Datei|SELECT * FROM `Datei`
+> UPDATE `Ein` SET `B` = 6 WHERE `A` = 'x'
+> CREATE TABLE `Ein` (`A` CHAR(20) NOT NULL, `B` SHORT, `C` LONGCHAR LOCALIZABLE PRIMARY KEY `A`)
+> INSERT INTO `Ein` (`A`, `B`) VALUES ('x', 1)
+> INSERT INTO `Ein` (`A`, `B`) VALUES ('z', 1)
+Vereinen 1627
+> SELECT * FROM `Streit`
+= Ein|1
+Ende 259 0
+> SELECT `A`, `B` FROM `Ein`
+= x|6
+= y|
+= z|1
+Ende 259 0
+> SELECT * FROM `_Columns` WHERE `Table` = 'Streit'
+= Streit|1|Table|11775
+= Streit|2|NumRowMergeConflicts|1282
+Ende 259 0
+Falsches Handle 6 5 6 6 6
+Prüfsumme 0 [14, 245e1e78, 66b5695d, e2869b97, c7f2238d]
+Prüfsumme 0 [14, 0, 0, 0, 0]

@@ -144,6 +144,9 @@ fn numbers() -> Vec<u32> {
 /// Jede Installation im Ordner zählt, sonst bekäme eine neue die Nummer einer alten.
 #[cfg(feature = "selftest")]
 pub fn test_numbers() {
+    let is = |line: &str| is_package(r"\WINDOWS\SYSTEM32\MSIEXEC.EXE", line);
+    assert!(is(r"msiexec /i C:\a.msi") && is(r"msiexec.exe /qn /I{1} X=1") && is("msiexec -package a.msi") && !is(r"msiexec /x C:\a.msi") && !is("msiexec /nyu-aktion 1 2"));
+    assert!(!is_package(r"\BENUTZER\MSIEXEC.EXE", "msiexec /i a.msi"));
     let made = [9001, 9002].map(|number| format!(r"{FOLDER}\{number}"));
     made.iter().for_each(|folder| drop(open(folder, FILE_OPEN_IF, FILE_DIRECTORY_FILE).unwrap()));
     let found = numbers();
@@ -316,6 +319,15 @@ impl Link {
     }
 }
 
+/// Installiert `msiexec` gerade ein Paket? Beim Entfernen und Reparieren entsteht nichts Neues. `path` in Großbuchstaben
+fn is_package(path: &str, command_line: &str) -> bool {
+    let is_ours = path.strip_prefix("\\WINDOWS\\").is_some_and(|rest| ["SYSTEM32\\MSIEXEC.EXE", "SYSWOW64\\MSIEXEC.EXE"].contains(&rest));
+    is_ours && command_line.split([' ', '\t']).filter_map(|word| word.strip_prefix(['/', '-'])).any(|word| {
+        let word = word.to_lowercase();
+        word.starts_with('i') || word == "package" || word == "a"
+    })
+}
+
 /// Gehört ein Programm, das gleich startet, zu einer Installation? `parent` ist die Spur dessen, der es startet.
 pub fn for_program(parent: Option<&Link>, file: &dyn Source, path: &[u16], command_line: &[u16], token: &Token) -> Option<Link> {
     // Der wirkliche Pfad. Was beim Start angegeben war, kann auch der kurze Name sein.
@@ -341,7 +353,8 @@ pub fn for_program(parent: Option<&Link>, file: &dyn Source, path: &[u16], comma
     if let Some(number) = number {
         return Some(Link { trace: Trace::resume(number).ok()?, installing: false });
     }
-    if !plain.starts_with("\\WINDOWS\\") && resource::is_installer(file, plain.rsplit('\\').next().unwrap_or("")) {
+    let starts_package = || is_package(&plain, &String::from_utf16_lossy(command_line));
+    if !plain.starts_with("\\WINDOWS\\") && resource::is_installer(file, plain.rsplit('\\').next().unwrap_or("")) || starts_package() {
         let trace = Trace::begin(&String::from_utf16_lossy(path), &String::from_utf16_lossy(command_line), token).ok()?;
         return Some(Link { trace, installing: true });
     }

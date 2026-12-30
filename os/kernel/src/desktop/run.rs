@@ -66,8 +66,6 @@ pub enum Answer {
     Found(Found),
     /// Gibt es nicht. Vielleicht war dieser Name gemeint, und so heißt er in der Frage.
     Missing(Option<(String, String)>),
-    /// Ordner auf anderen Rechnern kann NyuOS noch nicht öffnen.
-    Far,
     /// Mehr, als ins Feld passt. Abgeschnitten hieße es vielleicht etwas anderes.
     Long,
 }
@@ -257,6 +255,20 @@ fn address(text: &str, browser: Option<&str>) -> Option<Found> {
     };
     Some(Found { icon, title, about, go: Go::Open(full), harmless })
 }
+/// `\\nas` oder `\\nas\Fotos\Urlaub` öffnet „Dateien“. Ob es den Rechner gibt, zeigt sich erst dort, hier fragt niemand danach: Schon
+/// die Frage würde einem fremden Rechner verraten, wer du bist.
+fn network(text: &str) -> Option<Found> {
+    let path = text.replace('/', "\\").replace('"', "");
+    let mut parts = path.split('\\').filter(|part| !part.is_empty());
+    let server = parts.next()?;
+    let inside: Vec<&str> = parts.collect();
+    let last = inside.last().copied().unwrap_or(server);
+    // Hinter der Freigabe kann mit einem Punkt eine Datei stehen. Die zeigt „Dateien“ in ihrem Ordner.
+    let file = inside.len() > 1 && last.contains('.');
+    let path = [&["\\", server][..], &inside].concat().join("\\");
+    Some(Found { icon: Icon::Folder, title: last.into(), about: if inside.is_empty() { "Zeigt die Ordner auf diesem Rechner".into() } else { format!("Im Netzwerk auf {server}") },
+        go: Go::Program(FILES.into(), format!("{}\"{path}\"", if file { "/zeigen " } else { "" })), harmless: false })
+}
 /// Wie viele Buchstaben fehlen, zu viel, falsch oder vertauscht sind
 fn distance(one: &str, other: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (one.chars().collect(), other.chars().collect());
@@ -412,8 +424,8 @@ impl Desktop {
         if text.is_empty() {
             return Some(Answer::Empty);
         }
-        if text.starts_with(r"\\") || text.starts_with("//") {
-            return Some(Answer::Far);
+        if text.trim_start_matches('"').starts_with(r"\\") || text.starts_with("//") {
+            return Some(network(text).map_or(Answer::Missing(None), Answer::Found));
         }
         // Darin stehen Namen, die erst jemand ersetzen muss.
         if text.matches('%').count() > 1 {
@@ -606,7 +618,7 @@ impl Desktop {
         let lit = |part: Part| run.is_on(part) && (under == Some(part) || run.focus == part);
         let center = |place: &Rect, font: &grafik::Font, size: i32| place.top + (place.height() + 1 - font.line(size)) / 2;
         canvas.text(cache, &BOLD, 16, area.left + PAD + 6, area.top + PAD + (32 - BOLD.line(16)) / 2, "Ausführen", inks.ink);
-        let bad = matches!(run.answer, Answer::Missing(_) | Answer::Far | Answer::Long) && !warns;
+        let bad = matches!(run.answer, Answer::Missing(_) | Answer::Long) && !warns;
         paint::field(canvas, &field, 11, 2, (if bad { danger } else { inks.ink }, 255), inks.field);
         let place = Run::place(&area);
         if run.text.is_empty() {
@@ -648,7 +660,6 @@ impl Desktop {
                 let name = run.text.with(|text| String::from(split(text).0));
                 warning(canvas, cache, &format!("„{}“ gibt es hier nicht", notice::shorten(&name, 260, |text| BOLD.width(text, TEXT_SIZE))), "Prüf die Schreibweise oder such im Startmenü.");
             }
-            Answer::Far => warning(canvas, cache, "Ordner im Netzwerk gehen noch nicht", "NyuOS kann andere Rechner und ein NAS noch nicht öffnen."),
             Answer::Long => warning(canvas, cache, "Das ist zu lang", "Hier passen höchstens 260 Zeichen hinein. In der Konsole geht mehr."),
         }
         for (part, place) in &parts {
@@ -780,8 +791,15 @@ pub fn test() {
         assert!(now(d) == "taskmrg" && d.run().unwrap().0.focus == Part::Guess);
         press(d, &[], 0x0d, None);
         assert!(d.has_run() && now(d) == "taskmgr" && matches!(answer(d), Answer::Found(_)));
-        // Im Netzwerk und zu lang
-        for (text, wanted) in [("\\\\nas\\Fotos".into(), Answer::Far), ("a".repeat(300), Answer::Long)] {
+        // Im Netzwerk
+        for (text, title, line) in [(r"\\nas", "nas", r#""\\nas""#), (r"//nas/Fotos/", "Fotos", r#""\\nas\Fotos""#), (r#""\\nas\Fotos\Mein Urlaub""#, "Mein Urlaub", r#""\\nas\Fotos\Mein Urlaub""#),
+            (r"\\nas\Fotos\a.jpg", "a.jpg", r#"/zeigen "\\nas\Fotos\a.jpg""#)] {
+            d.fill_run(text);
+            d.paint();
+            assert!(matches!(answer(d), Answer::Found(found) if found.title == title && !found.harmless && found.go == Go::Program(FILES.into(), line.into())));
+        }
+        // Kein Rechner und zu lang
+        for (text, wanted) in [("\\\\".into(), Answer::Missing(None)), ("a".repeat(300), Answer::Long)] {
             d.fill_run(&text);
             d.paint();
             assert!(answer(d) == wanted);

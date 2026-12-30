@@ -16,7 +16,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
-- Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
+- Light, dimmed or dark: by hand, by time of day or by the position of the sun. The wallpaper fades from the picture for the day to the one for the evening. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
 - Greek, Cyrillic, Vietnamese and Japanese kana. Programs that draw text on their own, such as browsers, also show Chinese and Korean, NyuOS itself still shows boxes for those.
 - Several users with password or PIN, their own folders and a lock screen.
@@ -31,7 +31,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Internet over IPv4 and IPv6.
 - A firewall that asks for every program separately.
-- Folders on a NAS or another PC as a drive (SMB). For now you connect them in the console, see [Using NyuOS](Using-NyuOS.md).
+- Folders on a NAS or another PC as a drive (SMB). You connect them in "Dateien" (Files) under "Netzwerk" or in the console, see [Using NyuOS](Using-NyuOS.md).
 - A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
 
@@ -44,7 +44,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 | Area | Status |
 |---|---|
 | Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound, but not everywhere: Instagram does not work in Firefox yet. All of them still draw without a graphics card, and extensions are untested. |
-| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
+| Installers | Do not run reliably yet. NyuOS installs, repairs and removes MSI packages (the package format of Windows), so far only tested with our own packages. It shows a package's own windows too. Patches and actions in VBScript or JScript are still missing. The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Programs can save their pages as PDF, with text you can select. Real printers and scanning are still missing. |
 | Wi-Fi and Bluetooth | Missing. |

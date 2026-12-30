@@ -329,11 +329,20 @@ impl Desktop {
     }
     /// Dasselbe ab der Ecke dieses Bildschirms gezählt und ohne das Licht der gezogenen Effekte
     pub fn wallpaper_on(&self, at: usize, y: i32, first: i32, row: &mut [Color]) {
-        match at.checked_sub(1).map_or(&self.wallpaper, |at| &self.others[at].wallpaper) {
+        let (wallpaper, evening) = at.checked_sub(1).map_or((&self.wallpaper, &self.evening), |at| (&self.others[at].wallpaper, &self.others[at].evening));
+        let share = self.day.share;
+        if let (Some(evening), 255) = (evening, share) {
+            return screens::copy_row(evening, y, first, row);
+        }
+        match wallpaper {
             Some(image) => screens::copy_row(image, y, first, row),
             None => row.fill(mix(DESKTOP_COLORS.0, DESKTOP_COLORS.1, (y * 255 / self.real_on(at).1.max(1)).min(255) as u32)),
         }
-        grafik::shade::darken(row, self.day.picture);
+        let Some(evening) = evening else { return grafik::shade::darken(row, self.day.picture) };
+        if share > 0 && y < evening.bounds().bottom {
+            let from = evening.read(y).get(first as usize..).unwrap_or(&[]);
+            row.iter_mut().zip(from).for_each(|(pixel, &other)| *pixel = mix(*pixel, other, share));
+        }
     }
     /// Feld aus Milchglas: Der Hintergrund scheint durch, Fenster nicht, sonst wäre nichts mehr zu lesen.
     /// `area` und `radius` zählen in echten Punkten.

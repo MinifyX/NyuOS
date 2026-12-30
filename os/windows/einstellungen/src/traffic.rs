@@ -603,7 +603,7 @@ pub unsafe fn act(window: u64, what: Do) {
         Do::Program(at) => {
             let path = if app.page == FRESH { page.firsts().nth(at).map(|first| first.path.clone()) } else { page.programs.get(at).map(|one| page.path(one.0).into()) };
             let Some(path) = path.filter(|path: &String| !path.is_empty()) else { return };
-            app.network.choose(path, app.page);
+            app.network.choose(path);
             return crate::act(window, Action::Page(PROGRAM));
         }
         Do::Record => match &page.history {
