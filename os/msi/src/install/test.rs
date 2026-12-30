@@ -781,7 +781,7 @@ fn with_dialogs(database: &mut Database) {
     for (name, attributes, first) in [("Willkommen", 3, "Ja"), ("Wahl", 3, "Baum"), ("Ordner", 3, "Pfad"), ("Laeuft", 1, "Balken"), ("Fertig", 3, "Zu"), ("Abbruch", 3, "Zu"), ("Sicher", 3, "Nein")] {
         run(database, &text!("INSERT INTO `Dialog` (`Dialog`, `HCentering`, `VCentering`, `Width`, `Height`, `Attributes`, `Title`, `Control_First`, `Control_Cancel`) VALUES ('{name}', 50, 50, 370, 270, {attributes}, '[ProductName] einrichten', '{first}', 'Weg')"));
     }
-    for (dialog, name, kind, attributes, property, words, next) in [("Willkommen", "Titel", "Text", 3, "", "{\\Titel}Hallo [ProductName]", ""), ("Willkommen", "Ja", "CheckBox", 3, "OK", "Einverstanden", "Weiter"), ("Willkommen", "Weiter", "PushButton", 1, "", "Weiter", "Weg"),
+    for (dialog, name, kind, attributes, property, words, next) in [("Willkommen", "Titel", "Text", 3, "", "{\\Titel}Hallo [ProductName]", ""), ("Willkommen", "Lizenz", "ScrollableText", 3, "", r"{\rtf1\ansi Die Lizenz [1]}", ""), ("Willkommen", "Ja", "CheckBox", 3, "OK", "Einverstanden", "Weiter"), ("Willkommen", "Weiter", "PushButton", 1, "", "Weiter", "Weg"),
         ("Willkommen", "Weg", "PushButton", 3, "", "Abbrechen", "Ja"), ("Wahl", "Baum", "SelectionTree", 3, "", "", "Weiter"), ("Wahl", "Weiter", "PushButton", 3, "", "Weiter", ""), ("Wahl", "Mehr", "Text", 3, "", "", ""), ("Wahl", "Suchen", "PushButton", 3, "", "Ordner", ""),
         ("Ordner", "Pfad", "PathEdit", 11, "_BrowseProperty", "{260}", ""), ("Ordner", "Liste", "DirectoryList", 11, "_BrowseProperty", "", ""), ("Ordner", "Hoch", "PushButton", 3, "", "Hoch", ""), ("Ordner", "Gut", "PushButton", 3, "", "Gut", ""),
         ("Fertig", "Zu", "PushButton", 3, "", "Fertig", ""), ("Abbruch", "Zu", "PushButton", 3, "", "Zu", ""), ("Sicher", "Ja", "PushButton", 3, "", "Ja", ""), ("Sicher", "Nein", "PushButton", 3, "", "Nein", "")] {
@@ -823,7 +823,8 @@ fn dialogs() {
     assert_eq!(machine.shape(), before);
     let pages = stage.pages.borrow();
     let first = &pages["Willkommen"];
-    assert_eq!(first.items.iter().map(|one| &*one.name).collect::<Vec<_>>(), ["Ja", "Weiter", "Weg", "Titel"]);
+    assert_eq!(first.items.iter().map(|one| &*one.name).collect::<Vec<_>>(), ["Ja", "Weiter", "Weg", "Titel", "Lizenz"]);
+    assert_eq!(first.items[4].text, r"{\rtf1\ansi Die Lizenz [1]}");
     assert!(first.title.ends_with(" einrichten") && !first.items[1].enabled && first.items[3].text.starts_with("Hallo ") && first.items[3].style.as_ref().unwrap().size == 12);
     drop(pages);
     // Ein anderer Ordner und ein Merkmal weniger

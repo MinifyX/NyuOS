@@ -42,6 +42,16 @@ extern "system" {
     fn MsiEnableLogW(modes: u32, path: *const u16, attributes: u32) -> u32;
 }
 #[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn FindWindowW(class: *const u16, title: *const u16) -> u64;
+    fn FindWindowExW(parent: u64, after: u64, class: *const u16, title: *const u16) -> u64;
+    fn SendMessageW(window: u64, message: u32, first: u64, second: i64) -> i64;
+    fn IsWindowEnabled(window: u64) -> i32;
+    fn GetWindowTextW(window: u64, text: *mut u16, room: i32) -> i32;
+    fn EnumWindows(call: unsafe extern "system" fn(nt::Word, nt::Word) -> i32, value: u64) -> i32;
+}
+#[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetSystemTimeAsFileTime(time: *mut nt::Full);
@@ -55,6 +65,10 @@ extern "system" {
     fn CopyFileW(from: *const u16, to: *const u16, keep: i32) -> i32;
     fn WaitForSingleObject(handle: u64, milliseconds: u32) -> u32;
     fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
+    fn GetExitCodeThread(thread: u64, code: *mut u32) -> i32;
+    fn CreateThread(security: u64, stack: u64, entry: unsafe extern "system" fn(nt::Word) -> u32, argument: u64, flags: u32, id: *mut u32) -> u64;
+    fn LoadLibraryW(name: *const u16) -> u64;
+    fn GetProcAddress(library: u64, name: *const u8) -> u64;
     fn ReleaseMutex(mutex: u64) -> i32;
     fn CreateMutexW(security: u64, owned: i32, name: *const u16) -> u64;
 }
@@ -362,7 +376,128 @@ pub unsafe fn run() {
     check!(start(&format!("msiexec /a \"{new}\" /qn TARGETDIR=\"{folder}\\offen\"")) == 0);
     check!(read(&format!("{folder}\\offen\\NyuEinbau\\app.txt")).or(read(&format!("{folder}\\offen\\app.txt"))).unwrap_or_default() == b"zweite Fassung");
     is_gone();
+    dialogs(&folder, &old);
     all_right();
+}
+/// Baut Dialoge in ein Paket.
+unsafe fn with_dialogs(path: &str) {
+    let mut db = 0;
+    assert!(MsiOpenDatabaseW(wide(path).as_ptr(), 1, &mut db) == 0);
+    for text in ["CREATE TABLE `Dialog` (`Dialog` CHAR(72) NOT NULL, `HCentering` SHORT NOT NULL, `VCentering` SHORT NOT NULL, `Width` SHORT NOT NULL, `Height` SHORT NOT NULL, `Attributes` LONG, `Title` CHAR(128), `Control_First` CHAR(50) NOT NULL, `Control_Default` CHAR(50), `Control_Cancel` CHAR(50) PRIMARY KEY `Dialog`)",
+        "CREATE TABLE `Control` (`Dialog_` CHAR(72) NOT NULL, `Control` CHAR(50) NOT NULL, `Type` CHAR(20) NOT NULL, `X` SHORT NOT NULL, `Y` SHORT NOT NULL, `Width` SHORT NOT NULL, `Height` SHORT NOT NULL, `Attributes` LONG, `Property` CHAR(50), `Text` LONGCHAR, `Control_Next` CHAR(50), `Help` CHAR(50) PRIMARY KEY `Dialog_`, `Control`)",
+        "CREATE TABLE `ControlEvent` (`Dialog_` CHAR(72) NOT NULL, `Control_` CHAR(50) NOT NULL, `Event` CHAR(50) NOT NULL, `Argument` CHAR(255) NOT NULL, `Condition` CHAR(255), `Ordering` SHORT PRIMARY KEY `Dialog_`, `Control_`, `Event`, `Argument`, `Condition`)",
+        "CREATE TABLE `ControlCondition` (`Dialog_` CHAR(72) NOT NULL, `Control_` CHAR(50) NOT NULL, `Action` CHAR(50) NOT NULL, `Condition` CHAR(255) NOT NULL PRIMARY KEY `Dialog_`, `Control_`, `Action`, `Condition`)",
+        "CREATE TABLE `RadioButton` (`Property` CHAR(72) NOT NULL, `Order` SHORT NOT NULL, `Value` CHAR(64) NOT NULL, `X` SHORT NOT NULL, `Y` SHORT NOT NULL, `Width` SHORT NOT NULL, `Height` SHORT NOT NULL, `Text` CHAR(64), `Help` CHAR(50) PRIMARY KEY `Property`, `Order`)",
+        "CREATE TABLE `ComboBox` (`Property` CHAR(72) NOT NULL, `Order` SHORT NOT NULL, `Value` CHAR(64) NOT NULL, `Text` CHAR(64) PRIMARY KEY `Property`, `Order`)",
+        "CREATE TABLE `TextStyle` (`TextStyle` CHAR(72) NOT NULL, `FaceName` CHAR(32) NOT NULL, `Size` SHORT NOT NULL, `Color` LONG, `StyleBits` SHORT PRIMARY KEY `TextStyle`)",
+        "CREATE TABLE `InstallUISequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)",
+        "INSERT INTO `TextStyle` (`TextStyle`, `FaceName`, `Size`, `StyleBits`) VALUES ('Titel', 'Tahoma', 12, 1)",
+        "INSERT INTO `Dialog` (`Dialog`, `HCentering`, `VCentering`, `Width`, `Height`, `Attributes`, `Title`, `Control_First`, `Control_Default`, `Control_Cancel`) VALUES ('Start', 50, 50, 370, 270, 3, '[ProductName] einrichten', 'Ja', 'Weiter', 'Weg')",
+        "INSERT INTO `Dialog` (`Dialog`, `HCentering`, `VCentering`, `Width`, `Height`, `Attributes`, `Title`, `Control_First`, `Control_Default`, `Control_Cancel`) VALUES ('Ende', 50, 50, 370, 270, 3, '[ProductName] ist fertig', 'Zu', 'Zu', 'Zu')",
+        "UPDATE `Feature` SET `Display` = 1, `Title` = 'Alles davon' WHERE `Feature` = 'Alles'", "UPDATE `Feature` SET `Display` = 2, `Title` = 'Mehr dazu' WHERE `Feature` = 'Extra'",
+        "INSERT INTO `RadioButton` (`Property`, `Order`, `Value`, `X`, `Y`, `Width`, `Height`, `Text`) VALUES ('ART', 1, 'a', 0, 0, 80, 14, 'Art A')", "INSERT INTO `RadioButton` (`Property`, `Order`, `Value`, `X`, `Y`, `Width`, `Height`, `Text`) VALUES ('ART', 2, 'b', 90, 0, 80, 14, 'Art B')",
+        "INSERT INTO `ComboBox` (`Property`, `Order`, `Value`, `Text`) VALUES ('FARBE', 1, 'r', 'Rot')", "INSERT INTO `ComboBox` (`Property`, `Order`, `Value`, `Text`) VALUES ('FARBE', 2, 'g', 'Grün')", "INSERT INTO `Property` (`Property`, `Value`) VALUES ('ART', 'a')"] {
+        sql(db, text, None);
+    }
+    for (dialog, name, kind, area, attributes, property, text) in [("Start", "Titel", "Text", [20, 10, 330, 20], 0x1_0003, "", "{\\Titel}Willkommen bei [ProductName]"), ("Start", "Strich", "Line", [0, 34, 370, 0], 1, "", ""), ("Start", "Lizenz", "ScrollableText", [20, 42, 330, 50], 3, "", r"{\rtf1\ansi Die Lizenz ist {\b kurz}.}"),
+        ("Start", "Ja", "CheckBox", [20, 98, 200, 16], 3, "OK", "Einverstanden"), ("Start", "Ort", "PathEdit", [20, 120, 330, 18], 3, "ORT", "{260}"), ("Start", "Art", "RadioButtonGroup", [20, 146, 200, 16], 3, "ART", ""), ("Start", "Farbe", "ComboBox", [240, 146, 110, 16], 3, "FARBE", ""),
+        ("Start", "Baum", "SelectionTree", [20, 168, 330, 60], 3, "", ""), ("Start", "Weiter", "PushButton", [230, 243, 56, 17], 1, "", "Weiter"), ("Start", "Weg", "PushButton", [300, 243, 56, 17], 3, "", "Abbrechen"), ("Ende", "Zu", "PushButton", [300, 243, 56, 17], 3, "", "Fertig")] {
+        let [x, y, width, height] = area;
+        sql(db, &format!("INSERT INTO `Control` (`Dialog_`, `Control`, `Type`, `X`, `Y`, `Width`, `Height`, `Attributes`, `Property`, `Text`) VALUES ('{dialog}', '{name}', '{kind}', {x}, {y}, {width}, {height}, {attributes}, '{property}', '{text}')"), None);
+    }
+    for (at, (dialog, name, event, argument)) in [("Start", "Weiter", "SetTargetPath", "ORT"), ("Start", "Weiter", "EndDialog", "Return"), ("Start", "Weg", "EndDialog", "Exit"), ("Ende", "Zu", "EndDialog", "Return")].into_iter().enumerate() {
+        sql(db, &format!("INSERT INTO `ControlEvent` (`Dialog_`, `Control_`, `Event`, `Argument`, `Condition`, `Ordering`) VALUES ('{dialog}', '{name}', '{event}', '{argument}', '1', {at})"), None);
+    }
+    for (action, condition) in [("Enable", "OK"), ("Disable", "NOT OK")] {
+        sql(db, &format!("INSERT INTO `ControlCondition` (`Dialog_`, `Control_`, `Action`, `Condition`) VALUES ('Start', 'Weiter', '{action}', '{condition}')"), None);
+    }
+    for (name, at) in [("CostInitialize", 1), ("FileCost", 2), ("CostFinalize", 3), ("Start", 4), ("ExecuteAction", 5), ("Ende", -1)] {
+        sql(db, &format!("INSERT INTO `InstallUISequence` (`Action`, `Sequence`) VALUES ('{name}', {at})"), None);
+    }
+    assert!(MsiDatabaseCommit(db) == 0 && MsiCloseHandle(db) == 0);
+}
+/// Der Einstieg von `msiexec.exe`, hier im eigenen Prozess
+unsafe extern "system" fn installer(line: nt::Word) -> u32 {
+    let entry = GetProcAddress(LoadLibraryW(wide("msi.dll").as_ptr()), c"NyuInstaller".as_ptr().cast());
+    let entry: unsafe extern "system" fn(*const u16) -> u32 = core::mem::transmute(entry as usize);
+    entry(line as usize as *const u16)
+}
+unsafe extern "system" fn tell_window(window: nt::Word, seen: nt::Word) -> i32 {
+    let seen = &mut *(seen as usize as *mut String);
+    let window = client::sign(window);
+    let title = |window: u64| {
+        let mut text = [0u16; 200];
+        let length = GetWindowTextW(window, text.as_mut_ptr(), 200);
+        String::from_utf16_lossy(&text[..length.max(0) as usize])
+    };
+    *seen += &format!("[{}]", title(window));
+    let mut child = 0;
+    loop {
+        child = FindWindowExW(window, child, null(), null());
+        if child == 0 {
+            return 1;
+        }
+        *seen += &format!(" {},", title(child));
+    }
+}
+/// Wartet auf ein Fenster oder etwas anderes, höchstens eine halbe Minute.
+unsafe fn found(what: &str, ask: impl Fn() -> u64) -> u64 {
+    for _ in 0..600 {
+        let window = ask();
+        if window != 0 {
+            return window;
+        }
+        client::kernel32::Sleep(50);
+    }
+    // Was stattdessen da ist, sagt meist schon, woran es liegt.
+    let mut seen = String::new();
+    EnumWindows(tell_window, &raw mut seen as usize as u64);
+    panic!("{what} kommt nicht. Es gibt: {seen}");
+}
+/// Bedient die Dialoge eines Pakets wie jemand am Bildschirm.
+unsafe fn dialogs(folder: &str, old: &str) {
+    let path = format!("{folder}\\dialoge.msi");
+    assert!(CopyFileW(wide(old).as_ptr(), wide(&path).as_ptr(), 0) != 0);
+    with_dialogs(&path);
+    let window = |title: &str| found(title, || FindWindowW(null(), wide(title).as_ptr()));
+    let part = |window: u64, class: &str, title: &str| {
+        let (class, text) = (wide(class), wide(title));
+        found(title, || FindWindowExW(window, 0, class.as_ptr(), if title.is_empty() { null() } else { text.as_ptr() }))
+    };
+    let click = |handle: u64| SendMessageW(handle, 0xf5, 0, 0);
+    // Knöpfe sieht nur der eigene Prozess, und mit 32 Bit übernimmt einer mit 64 Bit. Den schließt der Kernel im Schritt `einbau-fenster`.
+    if size_of::<usize>() == 4 {
+        return;
+    }
+
+    let line = wide(&format!("/i \"{path}\""));
+    let thread = CreateThread(0, 0, installer, line.as_ptr() as usize as u64, 0, null_mut());
+    let start = window("Nyu Einbau einrichten");
+    check!(IsWindowEnabled(part(start, "Button", "Weiter")) == 0);
+    click(part(start, "Button", "Einverstanden"));
+    let next = part(start, "Button", "Weiter");
+    found("Weiter", || IsWindowEnabled(next) as u64);
+    click(part(start, "Button", "Art B"));
+    let place = format!("{folder}\\Gewählt");
+    SendMessageW(part(start, "Edit", ""), 0xc, 0, wide(&place).as_ptr() as i64);
+    // Der Text der Lizenz ist da, und im Baum stehen beide Merkmale.
+    let license = SendMessageW(part(start, "RichEdit20W", ""), 0xe, 0, 0);
+    let entries = SendMessageW(part(start, "SysTreeView32", ""), 0x1105, 0, 0);
+    let colors = SendMessageW(part(start, "ComboBox", ""), 0x146, 0, 0);
+    check!((20..40).contains(&license) && entries == 2 && colors == 2, "{license} {entries} {colors}");
+    click(next);
+    let end = window("Nyu Einbau ist fertig");
+    check!(read(&format!("{place}\\app.txt")).unwrap_or_default() == b"erste Fassung" && read(APP_FILE).is_none() && state(CODES[0]) == DEFAULT);
+    click(part(end, "Button", "Fertig"));
+    let mut code = 0;
+    assert!(WaitForSingleObject(thread, 60_000) == 0 && GetExitCodeThread(thread, &mut code) != 0);
+    check!(code == 0, "{code}");
+    let code = start_quiet_removal();
+    check!(code == 0 && read(&format!("{place}\\app.txt")).is_none(), "{code}");
+    is_gone();
+}
+unsafe fn start_quiet_removal() -> u32 {
+    start(&format!("msiexec /x {} /qn", CODES[0]))
 }
 /// Ein Paket öffnen, ohne etwas zu installieren
 unsafe fn opened(path: &str) {
@@ -408,6 +543,14 @@ pub unsafe fn alone() {
 pub unsafe fn asked(mode: &str) {
     let path = package(&folder(), 0);
     match mode {
+        "fenster" => {
+            let dialogs = format!("{}\\dialoge.msi", folder());
+            assert!(CopyFileW(wide(&path).as_ptr(), wide(&dialogs).as_ptr(), 0) != 0);
+            with_dialogs(&dialogs);
+            let code = start(&format!("msiexec /i \"{dialogs}\""));
+            check!(code == 1602, "{code}");
+            is_gone();
+        }
         "nein" => {
             // So wie ein Doppelklick
             let code = crate::assoc::open("", &path, "", "");

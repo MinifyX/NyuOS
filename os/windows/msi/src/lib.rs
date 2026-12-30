@@ -14,6 +14,7 @@ mod product;
 mod record;
 mod runner;
 mod session;
+mod window;
 
 use client::letters::Letters;
 use msikern::code;

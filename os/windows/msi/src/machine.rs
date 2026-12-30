@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Der echte Rechner hinter einer Installation: Dateien, Registry, Dienste und Programme über die Funktionen von Windows
-use crate::{files::{self, wide}, host, package};
+use crate::{files::{self, wide}, host, package, window::Progress};
 use alloc::{format, string::{String, ToString}, sync::Arc, vec, vec::Vec};
 use client::{kernel32::*, last_error, sign, Found, Started, Startup, NO_HANDLE};
-use core::{cell::Cell, ptr::{null, null_mut}};
-use msikern::{calls::{Answer, Ask}, install::{is_name, order::Level, world::{Done, Key, Look, News, Service, Value, World}, ERROR, INFO, WARNING}, Record};
+use core::{cell::{Cell, RefCell}, ptr::{null, null_mut}};
+use msikern::{calls::{Answer, Ask}, install::{is_name, order::Level, world::{Done, Key, Look, News, Service, Value, World}, ACTION_START, ERROR, INFO, PROGRESS, WARNING}, Record};
 use nt::Word;
 use verbund::Source;
 
@@ -188,10 +188,11 @@ pub struct Machine {
     /// Ist ein Fehler schon gezeigt worden? Einer reicht.
     pub told: Cell<bool>,
     pub title: String,
+    pub progress: RefCell<Option<Progress>>,
 }
 impl Machine {
     pub fn new(level: Level, asks: bool) -> Machine {
-        Machine { log: None, written: Cell::new(0), level, asks, told: Cell::new(false), title: "Installation".into() }
+        Machine { log: None, written: Cell::new(0), level, asks, told: Cell::new(false), title: "Installation".into(), progress: RefCell::new(None) }
     }
     /// Protokoll in UTF-16, wie es auch `msiexec` schreibt
     pub fn write_log(&mut self, path: &str, adds: bool) -> Done {
@@ -212,7 +213,8 @@ impl Machine {
         Ok(())
     }
     pub fn show(&self, text: &str, kind: u32) -> i32 {
-        unsafe { MessageBoxW(0, wide(text).as_ptr(), wide(&self.title).as_ptr(), kind) }
+        let owner = self.progress.borrow().as_ref().map_or(0, Progress::window);
+        unsafe { MessageBoxW(owner, wide(text).as_ptr(), wide(&self.title).as_ptr(), kind) }
     }
 }
 pub fn is_admin() -> bool {
@@ -604,9 +606,19 @@ impl World for Machine {
         unsafe { GetLocalTime(&mut time) };
         format!("{}{:02}{:02}", time[0], time[1], time[3])
     }
-    fn message(&self, kind: u32, _record: &Record, text: &str) -> i32 {
+    fn message(&self, kind: u32, record: &Record, text: &str) -> i32 {
         const OK: i32 = 1;
+        const CANCEL: i32 = 2;
         let class = kind & 0xff00_0000;
+        if let (ACTION_START | PROGRESS, Some(progress)) = (kind & 0xff00_0000, &*self.progress.borrow()) {
+            if class == ACTION_START {
+                progress.name(&record.text(2));
+            } else {
+                let number = |at: usize| record.get(at).to_int().unwrap_or(0);
+                progress.count(number(1), number(2));
+            }
+            return if progress.pump() { OK } else { CANCEL };
+        }
         if self.level == Level::Silent || !self.asks || !matches!(class, ERROR | WARNING | INFO) || class == INFO && kind & 0xf == 0 {
             return if matches!(class, ERROR | WARNING | INFO) { 0 } else { OK };
         }

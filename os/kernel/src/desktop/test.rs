@@ -12,6 +12,13 @@ pub fn test() {
     keys::test();
     lines::test();
 }
+/// Schließt das Fenster eines Programms, so wie das Kreuz oben. `false`: Es ist noch nicht da.
+pub fn test_close(title: &str) -> bool {
+    with(|d| {
+        let id = d.windows.iter().find(|w| w.is_program() && w.has(VISIBLE) && w.title == title).map(|w| w.id);
+        id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
+    }).unwrap_or(false)
+}
 pub fn open_windows() -> Vec<u32> {
     let desktop = DESKTOP.lock();
     let mut ids: Vec<_> = desktop.as_ref().map_or(Vec::new(), |d| d.windows.iter().map(|w| w.id).collect());

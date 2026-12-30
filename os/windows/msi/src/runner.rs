@@ -4,8 +4,8 @@
 //! Gefragt wird mit der gewöhnlichen Karte von NyuOS. Der Prozess, der danach alles darf, bekommt seinen Auftrag ausgeschrieben auf der
 //! Befehlszeile, und die steht auf der Karte. Das Paket liegt oft dort, wo jedes Programm schreiben darf. Deshalb nennt der Auftrag auch die
 //! Prüfsumme, und gearbeitet wird mit einer Kopie in einem Ordner, in den nur Administratoren schreiben.
-use crate::{database, files::{self, wide}, host, machine::{self, Machine}};
-use alloc::{format, rc::Rc, string::String, vec, vec::Vec};
+use crate::{database, files::{self, wide}, host, machine::{self, Machine}, window::{Progress, Windows}};
+use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::{kernel32::CloseHandle, last_error};
 use core::ptr::null;
 use krypto::hash::Sha256;
@@ -81,6 +81,35 @@ fn run(mut order: Order) -> u32 {
         let parts: Vec<String> = list.1.split(';').map(|name| if name.starts_with([':', '@', '|']) || name.is_empty() { name.into() } else { files::full(name) }).collect();
         list.1 = parts.join(";");
     }
+    if order.level == Level::Full && order.asks && order.sum.is_none() && matches!(order.what, What::Install | What::Admin) {
+        if let Some(code) = dialogs(&order) {
+            return code;
+        }
+    }
+    execute(order)
+}
+/// Zeigt die Dialoge des Pakets, wenn es welche hat. Sie laufen mit den Rechten des Benutzers, erst zum Installieren fragt die Karte.
+fn dialogs(order: &Order) -> Option<u32> {
+    // Was hier ausgewählt wird, soll auch das Paket sein, das danach drankommt.
+    let _package = if order.is_product() { None } else { files::File::open(&order.target, files::READ, files::OPEN).ok() };
+    let mut machine = Machine::new(order.level, order.asks);
+    machine.title = order.target.rsplit('\\').next().unwrap_or("").into();
+    let mut session = match session(order, Rc::new(machine), &order.target) {
+        Ok(session) if session.has_dialogs() => session,
+        Ok(_) => return None,
+        Err(code) => return Some(fail(order, code)),
+    };
+    let order = order.clone();
+    let screen = Windows::new(Box::new(move |properties| {
+        let mut order = order.clone();
+        properties.iter().for_each(|(name, value)| order.set(name, value));
+        // Wie es ausging, sagt der letzte Dialog.
+        (order.level, order.tells) = (Level::Basic, false);
+        execute(order)
+    }));
+    Some(session.talk(screen))
+}
+fn execute(mut order: Order) -> u32 {
     if machine::is_admin() {
         return work(&order);
     }
@@ -284,8 +313,13 @@ fn carry_out(order: &Order, mut machine: Machine, copy: &str) -> u32 {
             return code::USER_EXIT;
         }
     }
+    if order.level > Level::Silent {
+        let does = if removes { "wird entfernt" } else if order.what == What::Admin { "wird ausgepackt" } else { "wird eingerichtet" };
+        *machine.progress.borrow_mut() = Some(Progress::new(&name, &format!("„{name}“ {does}."), order.asks || order.level == Level::Basic));
+    }
     let code = session.install();
     drop(session);
+    machine.progress.take();
     let done = matches!(code, code::SUCCESS | code::SUCCESS_REBOOT_REQUIRED);
     if !done && code != code::USER_EXIT && !machine.told.get() {
         return fail(order, code);

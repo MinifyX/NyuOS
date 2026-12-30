@@ -13,6 +13,8 @@ bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
 base = { path = "../base" }
 client = { path = "../client" }
+gui = { path = "../gui" }
+grafik = { path = "../../grafik" }
 verbund = { path = "../../verbund" }
 krypto = { path = "../../krypto" }
 msikern = { path = "../../msi" }

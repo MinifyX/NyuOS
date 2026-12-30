@@ -401,6 +401,8 @@ impl Session {
             }
             item.choices = self.choices(item, &property, &item.value);
             match item.kind {
+                // Hier gehören die Klammern zu RTF und nicht zum Installer.
+                Kind::Document => item.text = item.raw.clone(),
                 Kind::Features => {
                     item.branches = self.branches();
                     item.value = chosen.clone();

@@ -217,6 +217,14 @@ pub fn installer() {
         process.finished.wait(soon(120_000)) && process.status() == Status::SUCCESS
     });
     assert!(ends == [true; 2], "allein und für alle: {ends:?}");
+    // Die Fenster eines Pakets kommen vor der Frage. Wer sie schließt, bricht ab.
+    let process = Process::start("pruefung", &file, "einbau-fenster", Token::user()).ok().unwrap();
+    let end = soon(30_000);
+    while !crate::desktop::test_close("Nyu Einbau einrichten") {
+        assert!(time::now() < end, "Das Fenster des Pakets kommt nicht");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(60_000)) && process.status() == Status::SUCCESS, "Fenster: 0x{:x}", process.status().0);
     // Ohne Administratorrechte fragt die Karte.
     crate::rights::forget_refusals();
     // Beim Entfernen gibt es keine Warnung, da reichen Pfeil und Enter.

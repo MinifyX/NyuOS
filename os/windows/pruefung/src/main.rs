@@ -394,7 +394,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Installieren: OK");
         }
         "einbau-allein" => installs::alone(),
-        "einbau-nein" | "einbau-ja" | "einbau-weg" => installs::asked(&mode[7..]),
+        "einbau-fenster" | "einbau-nein" | "einbau-ja" | "einbau-weg" => installs::asked(&mode[7..]),
         "paketdatenbank" => {
             same(&pakete::run(), include_str!("pakete.txt"));
             say!("Paketdatenbanken: OK");

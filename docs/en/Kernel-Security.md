@@ -97,7 +97,8 @@ There is no service for `.msi`. `msiexec.exe` installs by itself (`os/windows/ms
 - If those are not enough, it starts itself again through the card for administrator rights. Everything the second process should do is on its command line, and so on the card.
 - The checksum of the package is there too. The work is done with a copy in `C:\Windows\Installer`, where only administrators can write. If it does not match the checksum, the installation ends.
 - The checksum does not cover archives next to the package. If the package is in a folder others can write to, they can swap these archives.
-- Libraries from the package run in a process of their own, with the same rights as the installation. NyuOS refuses scripts.
+- A package's windows run without these rights. What someone chooses in them is then spelled out on the card.
+- Libraries from the package run in a process of their own, with the same rights as the installation. If a window calls them, they only have the user's rights. NyuOS refuses scripts.
 - Paths with `..`, device names and network folders are forbidden as targets. No package replaces or deletes files of NyuOS.
 - Without administrator rights you can only install for yourself. The entries for that are in `HKEY_CURRENT_USER`.
 

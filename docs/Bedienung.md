@@ -136,7 +136,7 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 Ältere Programme kommen oft als `.msi`, dem Paket des Windows Installers. Auch da genügt ein Doppelklick.
 
 - NyuOS zeigt eine Karte mit dem Namen des Pakets. Erst mit deinem Ja installiert es für alle. Von wem das Paket kommt, kann NyuOS bei `.msi` noch nicht prüfen, deshalb tippst du das Ja ein.
-- Eigene Fenster des Pakets zeigt NyuOS noch nicht. Es installiert alles, was der Hersteller voreingestellt hat.
+- Bringt das Paket eigene Fenster mit, kommen die zuerst. Dort wählst du etwa den Ordner und was installiert wird. Erst danach fragt die Karte.
 - Geht etwas schief, nimmt NyuOS alles zurück, bis auf das, was eigene Programme des Pakets getan haben.
 - Reparieren und entfernen kannst du das Programm in der Konsole, mit `msiexec /f` oder `msiexec /x` und dahinter der Datei. `msiexec /?` zeigt mehr.
 

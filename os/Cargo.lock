@@ -406,6 +406,8 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "grafik",
+ "gui",
  "krypto",
  "msikern",
  "nt",

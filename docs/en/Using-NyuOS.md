@@ -136,7 +136,7 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 Older programs often come as `.msi`, the package of the Windows Installer. A double-click is enough there too.
 
 - NyuOS shows a card with the name of the package. Only after your yes does it install for everyone. NyuOS cannot check yet who made an `.msi`, so you type the yes.
-- NyuOS does not show the package's own windows yet. It installs everything the maker preselected.
+- If the package brings its own windows, they come first. There you choose things like the folder and what gets installed. Only after that does the card ask.
 - If something goes wrong, NyuOS undoes everything, except what the package's own programs did.
 - You can repair and remove the program in the console, with `msiexec /f` or `msiexec /x` followed by the file. `msiexec /?` shows more.
 
