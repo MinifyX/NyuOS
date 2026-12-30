@@ -1301,7 +1301,7 @@ Der Plan dazu:
 
 - **Ein Programm für alles:** Fotos, Videos und Musik öffnen sich im selben Fenster, die Bedienung passt sich der Datei an. Ein Foto braucht Blättern, Vergrößern und Drehen, ein Video Zeitleiste und Untertitel, Musik Bild, Titel und Warteschlange. In einem Ordner mit Gemischtem blättert man einfach weiter.
 - **Reihenfolge:** zuerst Fotos, denn Bilder lesen kann NyuOS schon (P1, mit der Mediathek aus dem nächsten Abschnitt). Musik und Video kommen dazu, sobald es Ton gibt (6.9).
-- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, das Aussehen ist unseres („Fenster mit Tiefe“, unsere Symbole und Farben). Alle Funktionen aus dem Video sollen drin sein:
+- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). Die [Designdatei](https://www.figma.com/community/file/1691465999134370980) steht unter CC BY 4.0: übernehmen ist erlaubt, der Name Juxtopposed kommt dann in „Über dieses System“ und in die Lizenzliste. **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, das Aussehen ist unseres („Fenster mit Tiefe“, unsere Symbole und Farben). Alle Funktionen aus dem Video sollen drin sein:
   - Eine einzige Leiste unten statt mehrerer Reihen: Abspielen, Zeitleiste, Lautstärke, rechts Ton, Untertitel, Einstellungen und Warteschlange.
   - Diese vier klappen als Spalte am Rand auf. Das Bild bleibt sichtbar, und jede Änderung sieht man sofort, statt in einem Fenster darüber.
   - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
