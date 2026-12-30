@@ -36,6 +36,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "nt",
 ]
 
 [[package]]
@@ -490,6 +491,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "gui",
  "nt",
 ]

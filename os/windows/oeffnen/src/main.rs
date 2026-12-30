@@ -10,6 +10,7 @@ mod autostart;
 #[path = "../../dienste/src/wire.rs"]
 #[allow(dead_code)] // Hier geht nur eine einzige Nachricht hinaus.
 mod wire;
+mod befehl;
 
 use client::{Started, Startup};
 
@@ -125,6 +126,16 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if line.iter().copied().rev().take(12).eq("/durchsuchen".bytes().rev().map(u16::from)) {
         browse();
         return 0;
+    }
+    // Das Programm davor steht in Anführungszeichen oder hat keine Leerzeichen.
+    let whole = alloc::string::String::from_utf16_lossy(line);
+    let rest = whole.strip_prefix('"').map_or_else(|| whole.split_once(' '), |rest| rest.split_once('"')).map_or("", |two| two.1);
+    let write = |bytes: &[u8]| {
+        const OUTPUT: u32 = -11i32 as u32;
+        WriteFile(GetStdHandle(OUTPUT), bytes.as_ptr(), bytes.len() as u32, &mut 0, 0);
+    };
+    if let Some(code) = befehl::run(rest, write) {
+        return code;
     }
     let mut parts = line.rsplit(|&c| c == b'"'.into()).skip(1);
     let mut path = [0u16; 1024];

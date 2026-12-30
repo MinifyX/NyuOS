@@ -361,6 +361,11 @@ impl Pane {
     pub fn paths(&self) -> Vec<Path> {
         self.selected().filter(|entry| !entry.is_bin()).map(|entry| entry.path.clone()).collect()
     }
+    /// Worum es im Rechtsklick geht: die Auswahl, sonst der Ordner selbst
+    pub fn meant(&self) -> Vec<Path> {
+        let paths = self.paths();
+        if paths.is_empty() { self.place.folder().cloned().into_iter().collect() } else { paths }
+    }
     /// Der eine ausgewählte Eintrag
     pub fn only(&self) -> Option<&Entry> {
         let mut all = self.selected();

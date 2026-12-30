@@ -148,6 +148,7 @@ pub unsafe fn run() {
     // Ein Befehl ohne Platzhalter bekommt die Datei ans Ende.
     assert!(open("print", &path, "", "") == Ok(42));
     assert!(open("edit", &path, "", "") == Err(1155));
+    handlers();
     assert!(open("", "fehlt.nyutest", "", FOLDER) == Err(2));
     assert!(query(2, ".nyutest").as_deref() == Ok(PROGRAM) && query(1, "Nyu.Test").unwrap() == line(r#""%1" %* %% ende%2"#));
     let mut size = 3;
@@ -202,6 +203,47 @@ unsafe fn choice() {
     assert!(assoc::fits(&class, &units(".png")));
     set(r"Nyu.Wahl\SupportedTypes", ".txt", "");
     assert!(assoc::fits(&class, &units(".TXT")) && !assoc::fits(&class, &units(".png")));
+}
+/// Einträge, die eine Bibliothek ausrechnet. `probe.dll` nennt die Zahl der Dateien und legt beim Ausführen eine Spur an.
+unsafe fn handlers() {
+    use ::assoc::Target;
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    const CLASS: &str = "{6E79756F-7343-5002-9F4D-546573744E79}";
+    set(&alloc::format!(r"CLSID\{CLASS}\InprocServer32"), "", r"C:\Test\probe.dll");
+    set(&alloc::format!(r"CLSID\{CLASS}\InprocServer32"), "ThreadingModel", "Apartment");
+    set(r".nyutest\shell\ANyu", "", "Name aus der Registry");
+    set(r".nyutest\shell\ANyu", "ExplorerCommandHandler", CLASS);
+    set(r".nyutest\shell\BNyu", "ExplorerCommandHandler", "{6E79756F-7343-5FFF-9F4D-546573744E79}");
+    let asked = |names: &[&str]| {
+        let paths: Vec<Vec<u16>> = names.iter().map(|name| units(&alloc::format!(r"{FOLDER}\{name}"))).collect();
+        let mut all = assoc::verbs(Target::File(&units("Ein Name.nyutest")), false);
+        let before = all.iter().filter(|verb| verb.together).count();
+        assoc::handler::ask(&mut all, &paths);
+        // `print` aus der Registry bleibt immer stehen.
+        assert!(before == 2 && all.iter().any(|verb| !verb.together && verb.enabled));
+        let found = all.into_iter().find(|verb| verb.together);
+        (found, paths)
+    };
+    let (one, _) = asked(&["Ein Name.nyutest"]);
+    assert!(one.is_some_and(|verb| verb.enabled && verb.title == units("&Prüfen: 1")), "Name aus der Bibliothek");
+    for name in ["x.versteckt", "x.absturz", "x.haengt"] {
+        assert!(asked(&[name]).0.is_none(), "{name}");
+    }
+    assert!(asked(&["x.grau"]).0.is_some_and(|verb| !verb.enabled), "grau");
+    let (two, paths) = asked(&["Ein Name.nyutest", "Ein Name.nyuauf"]);
+    let two = two.unwrap();
+    assert!(two.title == units("&Prüfen: 2"));
+    let all = assoc::handler::lines(&two.command, &paths);
+    assert!(all.len() == 1);
+    let line = String::from_utf16_lossy(&all[0]);
+    let (program, rest) = line[1..].split_once('"').unwrap();
+    assert!(open("", program, rest, "") == Ok(0), "Ausführen");
+    assert!(DeleteFileW(wide(&alloc::format!(r"{FOLDER}\Ein Name.nyutest.2")).as_ptr()) != 0, "Beide Dateien kamen in einem Aufruf an");
+    // Zu viel für eine Befehlszeile wird verteilt, und nichts fehlt.
+    let many: Vec<Vec<u16>> = (0..900).map(|at| units(&alloc::format!(r"{FOLDER}\Ein ziemlich langer Name {at}.txt"))).collect();
+    let parts = assoc::handler::lines(&two.command, &many);
+    assert!(parts.len() > 1 && parts.iter().all(|line| line.len() < 32_500));
+    assert!(parts.iter().map(|line| line.iter().filter(|&&c| c == 34).count() / 2 - 1).sum::<usize>() == 900);
 }
 /// Drückt im Dialog: 0 = Abbrechen, 1 = OK, 2 = OK mit Häkchen
 static PRESS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
@@ -260,7 +302,7 @@ pub unsafe fn remove() {
     for ending in ["nyutest", "nyuauf", "nyumit"] {
         assert!(DeleteFileW(wide(&alloc::format!(r"{FOLDER}\Ein Name.{ending}")).as_ptr()) != 0);
     }
-    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "Folder"] {
+    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "Folder", r"CLSID\{6E79756F-7343-5002-9F4D-546573744E79}"] {
         assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"Software\Classes\{class}")).as_ptr()) == 0);
     }
     for path in [r"Software\NyuPruefung", r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\nyutest"] {

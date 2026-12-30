@@ -14,3 +14,4 @@ bridge = { path = "../bridge" }
 base = { path = "../base" }
 client = { path = "../client" }
 gui = { path = "../gui" }
+com = { path = "../com" }

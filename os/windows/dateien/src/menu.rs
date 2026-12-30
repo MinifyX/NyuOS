@@ -179,7 +179,9 @@ pub unsafe fn context(window: u64) {
     };
     app.offers = if bin || only.as_ref().is_some_and(Entry::is_bin) { Offers::default() } else {
         let fits = only.as_ref().is_some_and(|entry| !entry.folder && entry.link.is_none() && assoc::ending(&entry.name).is_some());
-        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra: assoc::verbs(target, rare) }
+        let mut extra = assoc::verbs(target, rare);
+        assoc::handler::ask(&mut extra, &app.pane().meant());
+        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra }
     };
     app.offers.with.truncate(MOST_PROGRAMS);
     if let Some(entry) = &only {
@@ -187,7 +189,11 @@ pub unsafe fn context(window: u64) {
     }
     let app = &*app;
     let line = |action: Action| Line::new(app, action);
-    let extra = || Offers::lines(&app.offers.extra, Action::Extra, |verb| String::from_utf16_lossy(&verb.title));
+    let extra = || {
+        let mut all = Offers::lines(&app.offers.extra, Action::Extra, |verb| String::from_utf16_lossy(&verb.title));
+        all.iter_mut().zip(&app.offers.extra).for_each(|(line, verb)| line.enabled = verb.enabled);
+        all
+    };
     let (mut all, mut tiles) = (Vec::new(), 0);
     let with = || {
         let mut with = Offers::lines(&app.offers.with, Action::With, |one| plain(&String::from_utf16_lossy(&one.name)));

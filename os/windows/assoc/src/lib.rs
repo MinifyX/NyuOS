@@ -6,6 +6,7 @@
 //! Programm des Benutzers dort einen Befehl hinterlegen und so an diese Rechte kommen.
 #![no_std]
 extern crate alloc;
+pub mod handler;
 
 use alloc::vec::Vec;
 use base::text::slice;
@@ -392,6 +393,9 @@ pub struct Verb {
     /// Mit `&` vor dem Buchstaben, der ihn auswählt
     pub title: Vec<u16>,
     pub command: Vec<u16>,
+    /// Rechnet eine Bibliothek aus, siehe `handler`. Der Befehl bekommt dann alle Dateien auf einmal.
+    pub together: bool,
+    pub enabled: bool,
 }
 /// Einträge anderer Programme für das Menü. Mit `all` auch die, die Windows nur mit der Umschalttaste zeigt.
 ///
@@ -422,11 +426,13 @@ pub unsafe fn verbs(target: Target, all: bool) -> Vec<Verb> {
             if has("LegacyDisable") || has("ProgrammaticAccessOnly") || has("Extended") && !all {
                 continue;
             }
-            let Some(command) = read(&path, r"\command", "").filter(|command| !command.is_empty()) else { continue };
+            let class = read(&path, "", "ExplorerCommandHandler").filter(|class| class.first() == Some(&b'{'.into()) && !class.contains(&b' '.into()));
+            let together = class.is_some();
+            let Some(command) = class.map(|class| handler::command(&class)).or_else(|| read(&path, r"\command", "").filter(|command| !command.is_empty())) else { continue };
             // Ein Verweis in eine Bibliothek (`@`) ist kein Text.
             let title = ["MUIVerb", ""].into_iter().filter_map(|name| read(&path, "", name)).find(|title| !title.is_empty() && title[0] != b'@'.into())
                 .unwrap_or_else(|| if is("edit") { wide("Bearbeiten") } else if is("print") { wide("Drucken") } else { key.clone() });
-            found.push((key, Verb { title, command }));
+            found.push((key, Verb { title, command, together, enabled: true }));
         }
     }
     found.into_iter().map(|one| one.1).collect()

@@ -851,10 +851,15 @@ pub unsafe fn perform(window: u64, action: Action) {
             }
         }
         Action::Extra(at) => {
-            let Some(command) = app.offers.extra.get(at).map(|one| one.command.clone()) else { return };
-            let mut paths = app.pane().paths();
-            if paths.is_empty() {
-                paths.extend(app.pane().place.folder().cloned());
+            let Some((command, together)) = app.offers.extra.get(at).map(|one| (one.command.clone(), one.together)) else { return };
+            let paths = app.pane().meant();
+            if together {
+                for line in assoc::handler::lines(&command, &paths) {
+                    let program = assoc::program(&line).to_vec();
+                    let rest = text(&line[program.len() + 2..]);
+                    shell::apart(window, &program.clone(), false, move || unsafe { shell::run(window, "open", &program, rest.trim_start(), &[]) });
+                }
+                return;
             }
             // Mehr auf einmal startet auch Windows nicht.
             for path in paths.into_iter().take(15) {
