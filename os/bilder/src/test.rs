@@ -73,3 +73,44 @@ fn broken() {
         }
     }
 }
+/// Zwei Bilder, 100 und 250 Millisekunden, dreimal
+const MOVING: &[u8] = &[
+    71, 73, 70, 56, 57, 97, 5, 0, 4, 0, 129, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9, 33, 255, 11, 78, 69, 84, 83, 67, 65, 80, 69, 50, 46, 48, 3,
+    1, 3, 0, 0, 33, 249, 4, 0, 10, 0, 0, 0, 44, 0, 0, 0, 0, 5, 0, 4, 0, 0, 8, 17, 0, 1, 4, 16, 32, 48, 128, 65, 131, 2, 18, 38, 4, 192, 112, 96, 64, 0,
+    33, 249, 4, 0, 25, 0, 0, 0, 44, 0, 0, 0, 0, 5, 0, 4, 0, 129, 255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9, 8, 13, 0, 1, 8, 28, 8, 64, 0, 193, 131, 2, 3,
+    4, 4, 0, 59,
+];
+#[test]
+fn moving() {
+    let gif = crate::gif::read_up_to(MOVING, 100).unwrap();
+    assert_eq!((gif.width, gif.height, gif.frames.len(), &gif.delays[..], gif.rounds), (5, 4, 2, &[10, 25][..], Some(3)));
+    const COLORS: [u32; 3] = [0xffff_0000, 0xff00_ff00, 0xff00_00ff];
+    let first = [0, 1, 2, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 0, 0, 0, 1, 2].map(|i: usize| COLORS[i]);
+    let second: Vec<u32> = (0..20).map(|i| COLORS[match i { 7 => 2, 19 => 1, _ => 0 }]).collect();
+    assert_eq!((&gif.frames[0][..], &gif.frames[1]), (&first[..], &second));
+    assert!(crate::gif::read_up_to(MOVING, 4).is_none());
+    // Kaputte Dateien dürfen nichts umwerfen.
+    let mut random = 7u32;
+    for round in 0..20_000 {
+        let mut file = MOVING.to_vec();
+        for _ in 0..1 + round % 4 {
+            random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let at = (random >> 8) as usize % file.len();
+            file[at] = (random >> 4) as u8;
+        }
+        file.truncate(MOVING.len() - round % 40);
+        crate::gif::read_up_to(&file, 512);
+    }
+}
+/// Was wir schreiben, lesen wir genauso wieder.
+#[test]
+fn written() {
+    for (width, height) in [(1u32, 1u32), (300, 2), (37, 41), (64, 64)] {
+        let pixels: Vec<u32> = (0..width * height).map(|i| if i % 97 < 60 { 0x80ff_0040 } else { i.wrapping_mul(0x9e37_79b9) | 1 << 24 }).collect();
+        let file = crate::write::png(width, height, &pixels, [3780, 3780]);
+        let picture = grafik::png::read(&file).unwrap();
+        assert_eq!((picture.width as u32, picture.height as u32), (width, height));
+        let same = picture.pixels.iter().zip(&pixels).all(|(a, b)| a >> 24 == b >> 24 && (a >> 24 < 255 || a == b));
+        assert!(same, "{width} mal {height}");
+    }
+}
