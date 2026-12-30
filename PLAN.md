@@ -804,6 +804,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 - **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
 - **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen. Jeder Ordner ist eine eigene Karte mit Abstand zur anderen, die aktive erkennt man an dunklerem Rand, fettem Namen und Strich (Wunsch vom 30.12.2026).
 - **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
+- **Mehr Formate, fest eingebaut (Wunsch vom 30.12.2026, Umfang wie bei den PowerToys):** In Vorschau und Detailbereich auch SVG, Markdown, Quelltext mit Farben, PDF, Druckdateien für 3D-Drucker (`.gcode`, `.bgcode`) und QOI. Vorschaubilder in den Kacheln für SVG, PDF, G-Code, QOI und 3D-Modelle (`.stl`, dazu `.3mf` für Bambu Studio). Nichts davon muss man einschalten. Fremde Dateien liest ein eigener Prozess ohne Rechte, Skripte darin laufen nie, und Bilder aus dem Netz lädt die Vorschau nicht. Markdown und Farben teilt sie sich mit dem Editor
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
   Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
@@ -834,7 +835,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 | Befehle | Eingabezeile im aktuellen Ordner, Pfad kopieren, als Administrator öffnen, eigene Befehle und Skripte als Knopf |
 | Arbeitsbereiche | Tabs und geteilte Fenster unter einem Namen speichern und mit einem Klick öffnen |
 
-Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen oder verschieben, führt ein Verweis dorthin. Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
+Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen, umbenennen, verschieben oder überschreiben, steht es künftig gleich in der Meldung von „Dateien“ (Wunsch vom 30.12.2026): Symbol und Name des Programms, bei mehreren alle, dazu „Zum Fenster“, „Beenden“ und „Noch einmal“. Beenden fragt das Programm erst freundlich, damit es sichern kann. Bei Ordnern steht auch, welche Datei darin es ist. Dieselbe Angabe bekommen „Editor“ und die anderen eigenen Programme beim Speichern, und im Rechtsklick gibt es „Wer benutzt das?“. Die Abfrage dafür gibt es schon (`rstrtmgr`). Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
 
 **Aussehen:** neutral wie Einstellungen und Systemmonitor, hell und dunkel, viel Luft. Der Pro-Modus ergänzt Werkzeuge, er baut das Fenster nicht um. Das Kontextmenü bleibt kurz, Seltenes steht unter „Mehr“. `Win+E` öffnet „Dateien“, `Strg+K` sucht Befehle, alles geht auch nur mit der Tastatur. Der Entwurf wird vor dem Bau als Bild abgestimmt.
 
@@ -1357,6 +1358,8 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 - **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
 - **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist
 - **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+- **Wer blockiert die Datei?** Steht direkt in der Meldung von „Dateien“, siehe Abschnitt 11
+- **Vorschau für mehr Dateiarten** in „Dateien“, siehe Abschnitt 11
 
 **Noch nicht entschieden**
 
