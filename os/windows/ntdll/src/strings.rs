@@ -139,8 +139,10 @@ pub unsafe extern "system" fn RtlDosPathNameToNtPathName_U_WithStatus(name: *con
     // Geräte heißen überall gleich, und Freigaben im Netz liegen unter `UNC`.
     let (start, full) = match units {
         _ if path::same(units, "NUL") => (r"\??\", Some(units.to_vec())),
-        [path::BACKSLASH, path::BACKSLASH, first, ..] if ![b'?', b'.'].map(u16::from).contains(first) => (r"\??\UNC\", Some(units[2..].to_vec())),
-        _ => (r"\??\", path::full_path(units)),
+        _ => match path::full_path(units) {
+            Some(full) if path::is_share(&full) => (r"\??\UNC\", Some(full[2..].to_vec())),
+            full => (r"\??\", full),
+        },
     };
     let Some(full) = full else { return Status::OBJECT_NAME_INVALID };
     let full: alloc::vec::Vec<u16> = start.encode_utf16().chain(full).collect();

@@ -30,6 +30,8 @@ const AWAY: &[&[(i32, i32)]] = &[&[(-4, 4), (4, -4)], &[(-2, -4), (4, -4), (4, 2
 /// Wann von selbst aufgeräumt wird, in der Reihenfolge von `When`
 const WHENS: [&str; 3] = ["Aus", "Bei wenig Platz", "Jede Woche"];
 const ROW: i32 = 44;
+/// Über den Zeilen steht der Balken, der das Belegte aufteilt.
+const SPLIT: i32 = 56;
 const MORE: i32 = 60;
 const GAP: i32 = 16;
 const DRIVE: i32 = 113;
@@ -86,11 +88,11 @@ struct Places {
     cleans: Vec<Rect>,
 }
 
-const OWN: u32 = 0x1f9d76;
-const PROGRAMS: u32 = 0x2f8fe0;
-const LOADS: u32 = 0xe58a2b;
-const SYSTEM: u32 = 0x5f5d66;
-const THROWN: u32 = 0xb07a2a;
+const OWN: u32 = 0x00b894;
+const PROGRAMS: u32 = 0xf47230;
+const LOADS: u32 = 0xf2a600;
+const SYSTEM: u32 = 0x257de0;
+const THROWN: u32 = 0xee7fac;
 const OTHERS: u32 = 0xa0a0a8;
 fn amount(bytes: u64) -> String {
     ordner::names::rounded(bytes, 1024)
@@ -152,6 +154,9 @@ impl Page {
     fn drive(&self) -> Option<&Drive> {
         self.drives.get(self.chosen)
     }
+    fn above(&self) -> i32 {
+        if self.parts.is_empty() { 0 } else { SPLIT }
+    }
     fn places(&self, client: &Rect, scroll: i32) -> Places {
         let (left, width) = (side(client) + EDGE, client.right - side(client) - 2 * EDGE);
         let columns = (self.drives.len() as i32).clamp(1, ((width + GAP) / (LEAST + GAP)).clamp(1, 3));
@@ -160,7 +165,7 @@ impl Page {
         let drives: Vec<Rect> = (0..self.drives.len() as i32).map(|at| Rect::sized(left + at % columns * (one + GAP), top + at / columns * (DRIVE + GAP), one, DRIVE)).collect();
         let ways = Rect::sized(left, drives.last().map_or(top, |last| last.bottom) + GAP, width, look::ROW);
         let below = ways.bottom + 22;
-        let list = Rect::sized(left, below + 34, width, ROW * self.parts.len().max(1) as i32);
+        let list = Rect::sized(left, below + 34, width, self.above() + ROW * self.parts.len().max(1) as i32);
         let open = Rect::sized(left, list.bottom + GAP, width, MORE);
         // Solange gezählt wird, steht dazwischen, wie weit es ist. Danach soll nichts springen.
         let warn = Rect::sized(left, open.bottom + 50, width, 24);
@@ -189,7 +194,7 @@ impl Page {
     /// Liegt hier die Zeile des Papierkorbs?
     fn is_bin(&self, client: &Rect, scroll: i32, place: Point) -> bool {
         let list = self.places(client, scroll).list;
-        let at = usize::try_from((place.y - list.top).div_euclid(ROW));
+        let at = usize::try_from((place.y - list.top - self.above()).div_euclid(ROW));
         list.contains(place.x, place.y) && at.is_ok_and(|at| self.parts.get(at).is_some_and(|part| part.color == THROWN))
     }
     /// Wo sich das Ladesymbol dreht, solange gezählt wird
@@ -250,18 +255,12 @@ impl Page {
         for (at, (drive, area)) in self.drives.iter().zip(&places.drives).enumerate() {
             let action = Action::Storage(Do::Drive(at));
             let hot = app.hot == Some(action);
-            round(dc, area, WINDOW_RADIUS, color(if hot { ELEVATED } else { SURFACE }), color(if app.keys && app.focus == action { CONTROL } else { BORDER }));
+            raised(dc, area, CARD_RADIUS, hot, app.keys && app.focus == action, Height::Card);
             let line = |top: i32| Rect::new(area.left + TILE_GAP, area.top + top, area.right - TILE_GAP, area.top + top + 22);
             write(dc, section, line(14), INK, &drive.name(), LINE);
             write(dc, normal, line(34), MUTED, &format!("Dateisystem {}", drive.system), LINE);
-            let mut parts: Vec<(u64, u32)> = if at == self.chosen { self.parts.iter().map(|part| (part.size, color_of(part.color))).collect() } else { Vec::new() };
-            if parts.is_empty() {
-                parts.push((drive.used, color(page_color(STORAGE))));
-            }
-            if let Some(alarm) = drive.alarm() {
-                parts.last_mut().into_iter().for_each(|part| part.1 = color(alarm));
-            }
-            bar(dc, &Rect { bottom: area.top + 74, top: area.top + 64, ..line(0) }, color(HAIRLINE), &parts, drive.all);
+            let ink = color(drive.alarm().unwrap_or(page_color(STORAGE)));
+            bar(dc, &Rect { bottom: area.top + 74, top: area.top + 64, ..line(0) }, color(HAIRLINE), &[(drive.used, ink)], drive.all);
             let free = format!("{} frei", amount(drive.free()));
             write(dc, normal, line(80), INK, &free, LINE);
             write(dc, normal, Rect { left: area.left + TILE_GAP + measure(normal, &units(&free))[0] + 4, ..line(80) }, MUTED, &format!("von {}", amount(drive.all)), LINE);
@@ -275,8 +274,28 @@ impl Page {
         let on = if self.drives.len() > 1 { format!(" auf {}:", char::from(drive.letter)) } else { String::new() };
         write(dc, section, places.title, INK, &format!("Was Platz braucht{on}"), LINE);
         card(dc, &places.list);
+        if !self.parts.is_empty() {
+            let whole = Rect::new(places.list.left + TILE_GAP, places.list.top + 18, places.list.right - TILE_GAP, places.list.top + 40);
+            let sizes: Vec<u64> = self.parts.iter().map(|part| part.size).collect();
+            let spans = grafik::spans(whole.width(), 8, &sizes, 0);
+            let last = spans.iter().map(|span| span.1).max().unwrap_or(0);
+            for (&(from, to), part) in spans.iter().zip(&self.parts).filter(|(span, _)| span.1 > span.0) {
+                let (place, ink) = (Rect { left: whole.left + from, right: whole.left + to, ..whole }, color_of(part.color));
+                round(dc, &place, 2, ink, ink);
+                // Nur die beiden Enden des ganzen Balkens sind stärker rund.
+                for (end, inner) in [(from == 0, Rect { left: place.left + 8, ..place }), (to == last, Rect { right: place.right - 8, ..place })] {
+                    if end && place.width() > 16 {
+                        fill(dc, &place, color(SURFACE));
+                        round(dc, &place, 7, ink, ink);
+                        if from != 0 || to != last {
+                            round(dc, &inner, 2, ink, ink);
+                        }
+                    }
+                }
+            }
+        }
         for (at, part) in self.parts.iter().enumerate() {
-            let area = Rect::sized(places.list.left, places.list.top + ROW * at as i32, places.list.width(), ROW);
+            let area = Rect::sized(places.list.left, places.list.top + SPLIT + ROW * at as i32, places.list.width(), ROW);
             if area.bottom >= 0 && area.top <= client.bottom {
                 self.part(dc, &area, at, part, drive.used);
             }
@@ -285,7 +304,7 @@ impl Page {
             write(dc, normal, Rect { left: places.list.left + TILE_GAP, ..places.list }, MUTED, if self.counting { "Gleich steht hier, was am meisten Platz braucht." } else { "Hier liegt noch nichts." }, LINE);
         }
         let (open, action) = (places.open, Action::Storage(Do::Open));
-        round(dc, &open, WINDOW_RADIUS, color(if app.hot == Some(action) { ELEVATED } else { SURFACE }), color(if app.keys && app.focus == action { CONTROL } else { BORDER }));
+        raised(dc, &open, CARD_RADIUS, app.hot == Some(action), app.keys && app.focus == action, Height::Card);
         let line = |top: i32| Rect::new(open.left + TILE_GAP, open.top + top, open.right - TILE_GAP - 32, open.top + top + 22);
         write(dc, normal, line(9), INK, "Alle Ordner ansehen", LINE);
         write(dc, normal, line(29), MUTED, "Öffnet das Programm „Speicherplatz“", LINE);

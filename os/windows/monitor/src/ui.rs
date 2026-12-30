@@ -28,8 +28,8 @@ pub const TALL: i32 = 60;
 pub const LEFT: u32 = 0x24; // senkrecht in der Mitte, eine Zeile
 pub const CENTER: u32 = LEFT | 1;
 pub const RIGHT: u32 = LEFT | 2;
-pub const WARNING: u32 = 0x8e5510;
-pub const WARNING_BACK: u32 = 0xfdf0d6;
+#[allow(unused_imports)] // Nur im Systemmonitor
+pub use grafik::theme::{CAUTION as WARNING, CAUTION_BACK as WARNING_BACK};
 
 #[derive(Clone, Copy)]
 pub enum Font {
@@ -191,7 +191,53 @@ impl<'a> Ui<'a> {
         }
     }
     pub fn card(&self, area: &Rect) {
-        self.round(area, WINDOW_RADIUS, SURFACE, BORDER);
+        self.lift(area, CARD_RADIUS, SURFACE, Height::Card);
+    }
+    /// Schwebende Fläche mit Schatten statt Rahmen
+    pub fn lift(&self, area: &Rect, radius: i32, rgb: u32, height: Height) {
+        if self.draws(&area.grown(height.reach())) {
+            unsafe { float(self.dc, area, radius, washed(rgb), height) };
+        }
+    }
+    /// Knopf oder Karte zum Anklicken: unter der Maus etwas dunkler, mit der Tastatur gewählt ein Rahmen
+    pub fn raised(&self, area: &Rect, radius: i32, action: Action, height: Height) {
+        let back = gui::back(self.hot(action), height);
+        self.lift(area, radius, back, height);
+        if self.focused(action) {
+            self.round(area, radius, back, CONTROL);
+        }
+    }
+    /// Derselbe Knopf, solange es für ihn nichts zu tun gibt
+    #[allow(dead_code)]
+    pub fn resting(&self, area: &Rect, text: &str) {
+        self.round(area, BUTTON_RADIUS, ELEVATED, ELEVATED);
+        self.write(Font::Normal, *area, FAINT, text, CENTER);
+    }
+    /// Alles bis `end_sheet` liegt auf der Inhaltsfläche neben der Seitenleiste, siehe `gui::sheet`.
+    #[allow(dead_code)] // Nur Programme mit Seitenleiste
+    pub fn sheet(&self, left: i32, tone: u32) {
+        if self.dc != 0 {
+            unsafe { sheet(self.dc, &self.client, left, [washed(FRAME), washed(CANVAS), tint().map_or(tone, grafik::readable)]) };
+        }
+    }
+    #[allow(dead_code)]
+    pub fn end_sheet(&self, left: i32) {
+        if self.dc != 0 {
+            unsafe { end_sheet(self.dc, &self.client, left, washed(FRAME)) };
+        }
+    }
+    /// Zeile einer Seitenleiste: Die gewählte liegt als helle Karte da. Zurück kommt die Farbe unter ihrem Zeichen.
+    #[allow(dead_code)]
+    pub fn place(&self, area: &Rect, action: Action, here: bool) -> u32 {
+        let (hot, focus) = (self.hot(action), self.focused(action));
+        let back = if here { SURFACE } else if hot || focus { CANVAS } else { FRAME };
+        if here {
+            self.lift(area, BUTTON_RADIUS, SURFACE, Height::Button);
+        }
+        if focus || hot && !here {
+            self.round(area, BUTTON_RADIUS, back, if focus { CONTROL } else { back });
+        }
+        back
     }
     /// Runde Ecken über etwas, das darunter bis an den Rand reicht: außen die Farbe daneben, auf der Kante der Rand
     #[allow(dead_code)]
@@ -230,8 +276,7 @@ impl<'a> Ui<'a> {
     }
     pub fn button(&mut self, area: Rect, action: Action, text: &str, ink: u32) {
         self.item(area, action);
-        let (hot, focus) = (self.hot(action), self.focused(action));
-        self.round(&area, CONTROL_RADIUS, if hot { ELEVATED } else { SURFACE }, if focus { CONTROL } else { BORDER });
+        self.raised(&area, BUTTON_RADIUS, action, Height::Button);
         self.write(Font::Normal, area, ink, text, CENTER);
     }
     /// Breite eines Knopfs mit diesem Text
@@ -313,7 +358,7 @@ impl<'a> Ui<'a> {
         if icon != 0 {
             unsafe { DrawIconEx(self.dc, x, y, icon, size, size, 0, 0, 3) };
         } else {
-            self.picture(Rect::sized(x, y, size, size), SURFACE, |canvas| grafik::logo(canvas, 0, 0, size, INK));
+            self.picture(Rect::sized(x, y, size, size), SURFACE, |canvas| grafik::logo(canvas, 0, 0, size, washed(INK)));
         }
     }
     /// Fertige Punkte in 0xRRGGBB, auf diese Fläche gestreckt
@@ -339,8 +384,18 @@ impl<'a> Ui<'a> {
     #[allow(dead_code)]
     pub fn sign(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
         let back = tint().map_or(color, grafik::readable);
-        self.round(&Rect::sized(x, y, 24, 24), 7, back, back);
-        self.picture(Rect::sized(x + 4, y + 4, 17, 17), back, |canvas| {
+        let place = Rect::sized(x, y, 24, 24);
+        if !self.draws(&place) {
+            return;
+        }
+        let scale = Scale::new(unsafe { NyuPercent(self.dc) });
+        let Some(mut image) = Surface::scaled(24, 24, scale, back) else { return };
+        let side = image.bounds().right;
+        // Oben etwas heller wie in den Einstellungen
+        Canvas::new(&mut image).rows(&Rect::sized(0, 0, 24, 24), |y, _, row| row.fill(mix(back, 0xffffff, (52 - 52 * y / side) as u32)));
+        {
+            let mut whole = Canvas::new(&mut image);
+            let mut canvas = whole.from(4, 4);
             for line in lines {
                 for pair in line.windows(2) {
                     let steps = (pair[0].0 - pair[1].0).abs().max((pair[0].1 - pair[1].1).abs()).max(1);
@@ -350,7 +405,10 @@ impl<'a> Ui<'a> {
                     }
                 }
             }
-        });
+        }
+        let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y).to_vec()).collect();
+        grafik::depth::cut(&mut pixels, side, scale.size(7));
+        unsafe { NyuDrawPixels(self.dc, &place, pixels.as_ptr(), side, side) };
     }
     /// Winkel nach rechts auf einer Fläche dieser Farbe: Hier geht es eine Ebene tiefer.
     #[allow(dead_code)] // Der Dateimanager hat keinen.

@@ -40,7 +40,7 @@ pub fn face(ui: &Ui, area: Rect, id: u32, name: &str) {
     let back = tint().map_or(own, grafik::readable);
     ui.round(&area, area.width() / 2, back, back);
     let first: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-    ui.write(Font::Section, area, ON_ACCENT, &first, CENTER);
+    ui.write(Font::Section, area, WHITE, &first, CENTER);
 }
 /// Was vor dem Abmelden zu fragen ist
 pub fn question(name: &str, own: bool) -> String {

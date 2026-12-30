@@ -13,6 +13,7 @@ extern "system" {
     pub fn NyuTakeChanged(dc: u64, bitmap: *mut u64, area: *mut Rect) -> i32;
     pub fn NyuBitmapBits(bitmap: u64, size: *mut [i32; 2]) -> *const u32;
     pub fn NyuCopyBitmap(bitmap: u64, pixels: *mut u32, width: i32, height: i32) -> i32;
+    pub fn NyuPercent(dc: u64) -> i32;
     pub fn NyuReadPixels(dc: u64, area: *const Rect, percent: i32, pixels: *mut u32) -> i32;
     pub fn NyuFillPill(dc: u64, area: *const Rect, color: u32);
     pub fn NyuFillRect(dc: u64, area: *const Rect, brush: u64) -> i32;
@@ -58,8 +59,9 @@ extern "system" {
     pub fn GetTextExtentPoint32W(dc: u64, text: *const u16, count: i32, size: *mut [i32; 2]) -> i32;
 }
 
-/// Farbe aus dem Design (0xRRGGBB) als COLORREF
-pub const fn color(rgb: u32) -> u32 {
+/// Farbe aus dem Design (0xRRGGBB) als COLORREF, im Dunkeln die dunkle, wenn das Programm mitmacht
+pub fn color(rgb: u32) -> u32 {
+    let rgb = grafik::tone(rgb);
     rgb >> 16 & 0xff | rgb & 0xff00 | (rgb & 0xff) << 16
 }
 pub unsafe fn width(dc: u64, text: &[u16]) -> i32 {

@@ -119,6 +119,46 @@ pub struct NetworkInfo {
     pub since: u64,
     /// Was für eine Karte es ist, mit Nullen aufgefüllt
     pub chip: [[u8; 8]; 4],
+    /// So heißt dieser PC, und der kurze Name für alte Programme, beide mit Nullen aufgefüllt. Gilt auch ohne Karte.
+    pub computer: [[u8; 8]; 8],
+    pub short: [u8; 16],
+    /// Die echte Adresse der Karte. In `mac` steht die, mit der sich der PC gerade zeigt.
+    pub real: [u8; 8],
+    /// Was für dieses Netz gewählt ist, und für alle ohne eigene Wahl: `MAC_AUTO`, `MAC_REAL` oder `MAC_RANDOM`
+    pub choice: u32,
+    pub choice_all: u32,
+    /// 1, wenn der PC in diesem Netz seinen Namen nennt
+    pub named: u32,
+    /// Was darauf hindeutet, dass jemand mithört: `SIGN_ROUTERS` und so weiter. 0 heißt nur, dass nichts zu sehen ist.
+    pub signs: u32,
+}
+/// Zwei Geräte geben sich als Router aus.
+pub const SIGN_ROUTERS: u32 = 1;
+/// Mitten in der Verbindung antwortet ein anderer Router.
+pub const SIGN_ROUTER: u32 = 2;
+/// Ein zweites Gerät verteilt Adressen.
+pub const SIGN_SERVERS: u32 = 4;
+/// Das Netz nennt plötzlich einen fremden Nameserver.
+pub const SIGN_NAMES: u32 = 8;
+/// Jemand schiebt einen Vermittler unter.
+pub const SIGN_PROXY: u32 = 16;
+/// Diesem PC wurde ein Stammzertifikat hinzugefügt, das nicht von NyuOS kommt.
+pub const SIGN_ROOT: u32 = 32;
+/// In privaten Netzen und Domänen die echte Adresse, sonst eine zufällige
+pub const MAC_AUTO: u32 = 0;
+pub const MAC_REAL: u32 = 1;
+pub const MAC_RANDOM: u32 = 2;
+impl NetworkInfo {
+    pub fn computer(&self) -> &str {
+        text(self.computer.as_flattened())
+    }
+    pub fn short(&self) -> &str {
+        text(&self.short)
+    }
+}
+fn text(bytes: &[u8]) -> &str {
+    let end = bytes.iter().position(|&byte| byte == 0).unwrap_or(bytes.len());
+    core::str::from_utf8(&bytes[..end]).unwrap_or_default()
 }
 /// Nur in diesem Netz, oder in allen
 pub const ADDRESS_HERE: u32 = 1;
@@ -217,3 +257,8 @@ pub const NETWORK_KIND: u32 = 0x22;
 /// Statt des Pfads `hier` oder `alle`, dann Adresse, Maske, Router und zwei Nameserver, mit Leerzeichen dazwischen, 0.0.0.0 = keiner.
 /// Ohne Text kommt die IPv4-Adresse wieder von selbst. Der Benutzer bestätigt das auf einer Karte.
 pub const NETWORK_ADDRESS: u32 = 0x23;
+/// Statt des Pfads der neue Name des PCs. Das dürfen Administratoren, und die Einstellungen, wenn der Benutzer es bestätigt.
+pub const NETWORK_NAME: u32 = 0x24;
+/// Statt des Pfads `hier` oder `alle`, dann `automatisch`, `echt` oder `zufaellig`: mit welcher Adresse der Karte sich der PC zeigt.
+/// Der Benutzer bestätigt das auf einer Karte.
+pub const NETWORK_MAC: u32 = 0x25;

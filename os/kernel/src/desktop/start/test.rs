@@ -73,7 +73,7 @@ fn sights(d: &mut Desktop) {
     assert!(doors.iter().enumerate().all(|(at, door)| door.meet(&area) == *door && door.top >= d.sight_frame().bottom && doors[..at].iter().all(|other| other.meet(door).is_empty())), "{doors:?}");
     paint(d, "breit");
     // Tabulator geht durch die Knöpfe und zurück, die Vorschau bleibt dabei stehen.
-    let count = d.row_count() + FEET.len();
+    let count = d.row_count() + d.start.feet();
     for wanted in [count, count + 1, count + 2, 0, count] {
         press(d, 9, None);
         assert!(d.start.selected == Some(wanted) && sight::is_looking(number), "{:?} statt {wanted}", d.start.selected);
@@ -121,7 +121,7 @@ fn sights(d: &mut Desktop) {
         }
         assert!(d.start.subject == subject, "Schräg wechselt die Auswahl");
         to(d, goal);
-        assert!(d.start.selected == Some(d.row_count() + FEET.len()) && d.start.subject == subject);
+        assert!(d.start.selected == Some(d.row_count() + d.start.feet()) && d.start.subject == subject);
         to(d, from);
         (1..=4).for_each(|step| to(d, (from.0, from.1 + step * 12)));
         assert!(d.start.subject != subject, "Gerade nach unten bleibt die Auswahl stehen");
@@ -154,10 +154,67 @@ fn sights(d: &mut Desktop) {
     d.start.facts = Facts::default();
 }
 
+/// Die Suche in der Mitte: Knöpfe unter dem leeren Feld, Rechnen und der Weg ins Menü und zurück
+fn spot(d: &mut Desktop) {
+    d.toggle_spot();
+    let empty = d.menu_area();
+    assert!(d.start.is_spot() && empty.height() == FIELD && d.row_count() == CHIPS.len() && d.start.selected.is_none());
+    for at in 0..CHIPS.len() {
+        let area = d.row(at);
+        let (x, y) = middle(area);
+        assert!(area.top > empty.bottom && area.left >= empty.left && area.right <= empty.right && d.hit(x, y) == Hit::Menu(Some(at)), "{area:?}");
+    }
+    paint(d, "leere Suche");
+    press(d, 0x28, None);
+    assert!(d.start.selected == Some(0));
+    paint(d, "Knopf darunter");
+    type_in(d, "12*3,5");
+    assert!(matches!(d.start.cells[0].what, What::Sum) && d.start.selected == Some(0) && d.start.text_of(What::Sum) == "42");
+    paint(d, "Rechnung");
+    // Timer und Wecker stehen vor allen Treffern, mit der Eingabetaste laufen sie.
+    while notice::next_ring().is_some() {}
+    press(d, 0x1b, None);
+    for (text, title, order) in [("Pizza 12 Minuten", "Timer: 12 Min.", "start\t720000\tPizza"), ("weck mich um halb 8", "Wecker: 7:30 Uhr", "wecker\t0\t450\t0\t\t")] {
+        type_in(d, text);
+        assert!(matches!(d.start.cells[0].what, What::Clock) && d.start.selected == Some(0) && d.start.text_of(What::Clock) == title, "{text}");
+        paint(d, text);
+        press(d, 0x0d, None);
+        assert!(!d.start.open && notice::next_ring().as_deref() == Some(order), "{text}");
+        d.toggle_spot();
+    }
+    type_in(d, "12*3,5");
+    // Leer bleibt sie offen, anders als wenn sie aus dem Menü kam.
+    press(d, 0x1b, None);
+    assert!(d.start.open && d.start.is_spot() && d.menu_area() == empty);
+    paint(d, "wieder leer");
+    type_in(d, "6*7");
+    press(d, 0x0d, None);
+    assert!(!d.start.open && crate::clipboard::first_line(9) == "42");
+    crate::clipboard::clear();
+    paint(d, "zu");
+    // „Programme“ führt ins Menü, dort führt dasselbe Kürzel in die Suche und noch einmal hinaus.
+    d.toggle_spot();
+    on(d, What::Chip(0), 1);
+    assert!(d.start.open && !d.start.is_spot() && !names(d).is_empty());
+    paint(d, "Menü aus der Suche");
+    d.toggle_spot();
+    assert!(d.start.is_spot() && d.menu_area() == empty);
+    d.toggle_spot();
+    assert!(!d.start.open);
+    // Die Lupe in der Leiste
+    for open in [true, false] {
+        let place = middle(d.lens_on(0));
+        click(d, place, 1);
+        assert!(d.start.is_spot() == open);
+        paint(d, "Lupe");
+    }
+}
+
 /// `only`: Der Lauf hat wenig Zeit und nimmt nur diese Lage und Größe, sonst kommen alle dran.
 pub fn run(only: Option<usize>) {
     let begin = time::now();
     groups::test();
+    sums::test();
     memory::test();
     assert!([("Notepad++", "not", Some(0)), ("Meine Notiz", "not", Some(1)), ("Knoten", "not", Some(2)), ("Text", "not", None), ("Üben", "üb", Some(0))].iter().all(|(name, query, wanted)| rank(name, query) == *wanted));
     let time = |day, hour| SystemTime::from_parts([2026, 12, day, hour, 5, 0]);
@@ -287,6 +344,7 @@ pub fn run(only: Option<usize>) {
         assert!(!d.start.open);
 
         sights(d);
+        spot(d);
 
         // Der Name des Knopfs verschwindet unter seinem kleinen Menü und kommt danach wieder.
         d.toggle_start();
@@ -304,7 +362,16 @@ pub fn run(only: Option<usize>) {
         press(d, 0x5d, None);
         (0..2).for_each(|_| press(d, 0x28, None));
         press(d, 0x0d, None);
-        assert!(!d.start.open && d.popup.is_none());
+        assert!(!d.start.open && d.popup.is_none() && next_remove().is_none());
+        // Nur was aus einem Paket kommt, lässt sich hier entfernen.
+        d.start.set(vec![Entry { path: r"C:\Programme\WindowsApps\Ein.Paket_1.0.0.0_x64__abc\Epsilon.exe".into(), ..entry("Epsilon", Group::Other) }]);
+        d.toggle_start();
+        type_in(d, "epsilon");
+        press(d, 0x5d, None);
+        paint(d, "Paket");
+        (0..3).for_each(|_| press(d, 0x28, None));
+        press(d, 0x0d, None);
+        assert!(!d.start.open && next_remove().as_deref() == Some("Ein.Paket_1.0.0.0_x64__abc"));
 
         // Viele Programme: Rollen mit Rad und Tasten, was hinausgerollt ist, lässt sich nicht treffen.
         d.start.set((0..40).map(|i| entry(&format!("Programm {i:02}"), Group::Other)).collect());

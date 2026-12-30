@@ -175,6 +175,46 @@ unsafe extern "system" fn entry_flags(_this: u64, flags: *mut u32) -> u32 {
     OK
 }
 
+/// Dasselbe für die Windows Runtime: Man fragt mit einem Namen, und die Fabrik kann sich selbst beschreiben.
+#[bridge::export]
+pub unsafe extern "system" fn DllGetActivationFactory(class: u64, result: *mut u64) -> u32 {
+    let mut length = 0;
+    let text = WindowsGetStringRawBuffer(class, &mut length);
+    let known = core::slice::from_raw_parts(text, length as usize) == &wide("NyuOS.Probe.Klasse")[..18];
+    result.write(if known { &raw const MODERN as u64 } else { 0 });
+    if !known {
+        return 0x8004_0154;
+    }
+    wide_hold(0);
+    OK
+}
+#[bridge::import]
+#[link(name = "api-ms-win-core-winrt-string-l1-1-0", kind = "raw-dylib")]
+extern "system" {
+    fn WindowsGetStringRawBuffer(string: u64, length: *mut u32) -> *const u16;
+}
+const ACTIVATION: Guid = guid(0x35, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
+struct Modern(#[allow(dead_code)] &'static Table<7>);
+static MODERN: Modern = Modern(&MODERN_TABLE);
+static MODERN_TABLE: Table<7> = Table([modern_query as *const (), hold as *const (), release as *const (), com::refuse::<3> as *const (),
+    com::refuse::<2> as *const (), com::refuse::<2> as *const (), modern_create as *const ()]);
+#[bridge::callback]
+unsafe extern "system" fn modern_query(this: u64, kind: *const Guid, result: *mut u64) -> u32 {
+    let known = [UNKNOWN, ACTIVATION].contains(&*kind);
+    result.write(if known { this } else { 0 });
+    if !known {
+        return NO_INTERFACE;
+    }
+    wide_hold(this);
+    OK
+}
+#[bridge::callback]
+unsafe extern "system" fn modern_create(this: u64, result: *mut u64) -> u32 {
+    wide_hold(this);
+    result.write(this);
+    OK
+}
+
 /// Hängt an die Umgebungsvariable `PROBE` an, was der Lader meldet, dazu ein Buchstabe für den dritten Wert.
 #[bridge::export]
 unsafe extern "system" fn entry(_module: u64, reason: u32, more: u64) -> i32 {

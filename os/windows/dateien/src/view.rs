@@ -3,6 +3,7 @@
 use crate::{act::key_of, art, disk, folder::*, jobs, layer, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
+use gui::{Height, BUTTON_RADIUS};
 use ordner::{link::is_link, names::*, work::Info, Path};
 
 pub const TABS: i32 = tabs::HEIGHT;
@@ -146,10 +147,12 @@ impl App {
         let top = TABS + BAR;
         let side = (client.right >= NARROW).then(|| Rect::new(0, top, SIDE, bottom));
         let left = side.map_or(0, |side| side.right);
-        let mut right = client.right;
+        // Neben den Orten liegt der Inhalt als eigene Fläche mit etwas Luft zum Rand.
+        let edge = if side.is_some() { client.right - 10 } else { client.right };
+        let mut right = edge;
         let preview = (self.preview_on && right - left >= 560).then(|| {
             right -= PREVIEW;
-            Rect::new(right, top, client.right, bottom)
+            Rect::new(right, top, edge, bottom)
         });
         let count = self.tab().panes.len() as i32;
         let width = (right - left) / count;
@@ -201,7 +204,7 @@ impl App {
             return ui;
         }
         let layout = self.layout(client);
-        ui.fill(client, SURFACE);
+        ui.fill(client, if layout.side.is_some() { FRAME } else { SURFACE });
         for (i, &area) in layout.panes.iter().enumerate() {
             self.draw_pane(&mut ui, i, area);
         }
@@ -209,6 +212,8 @@ impl App {
             self.draw_preview(&mut ui, area);
         }
         if let Some(area) = layout.side {
+            let sheet = layout.panes.iter().chain(&layout.preview).copied().reduce(|all, one| all.join(&one));
+            sheet.into_iter().for_each(|sheet| ui.corners(&sheet, 14, FRAME, FRAME));
             self.draw_side(&mut ui, area);
         }
         self.draw_status(&mut ui, layout.status);
@@ -258,9 +263,9 @@ impl App {
             ui.item(area, action);
         }
         let (hot, focus) = (enabled && ui.hot(action), ui.focused(action));
-        let back = if on || hot { ELEVATED } else { SURFACE };
+        let back = if on || hot { SURFACE } else { FRAME };
         if on || hot || focus {
-            ui.round(&area, CONTROL_RADIUS, back, if focus { CONTROL } else { back });
+            ui.round(&area, BUTTON_RADIUS, back, if focus { CONTROL } else { back });
         }
         let side = 18;
         let place = Rect::sized(area.left + (area.width() - side) / 2, area.top + (area.height() - side) / 2, side, side);
@@ -292,13 +297,13 @@ impl App {
         };
         let washed = |colors: Colors| Colors { back: ui::washed(colors.back), front: ui::washed(colors.front), ink: ui::washed(colors.ink), text: colors.text.map(ui::washed),
             muted: ui::washed(colors.muted), line: ui::washed(colors.line), hover: ui::washed(colors.hover) };
-        let state = tabs::State { colors: washed(tabs::LIGHT), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(),
+        let state = tabs::State { colors: washed(Colors { back: TAB_BACK, front: FRAME, ..tabs::LIGHT }), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(),
             hot: strip.parts().map(|one| one.1).find(|&part| over == Some(action(part))) };
         // Wo ein Auftrag läuft, steht er statt des Ordners im Tab.
         let job = |tab: &Tab| self.job.as_ref().filter(|job| tab.panes.iter().any(|pane| pane.id == job.pane));
         let titles: Vec<String> = self.tabs.iter().map(|tab| job(tab).map_or_else(|| tab.panes[tab.active].place.title(), |job| job.title.clone())).collect();
         let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
-        ui.picture(area, ELEVATED, |canvas| {
+        ui.picture(area, TAB_BACK, |canvas| {
             tabs::draw(canvas, &mut self.letters.borrow_mut(), &strip, &state, &titles, &mut |canvas, at, x, y| {
                 let tab = &self.tabs[at];
                 match &tab.panes[tab.active].place {
@@ -321,8 +326,7 @@ impl App {
     }
     fn draw_bar(&self, ui: &mut Ui, area: Rect) {
         let pane = self.pane();
-        ui.fill(area, SURFACE);
-        ui.fill(Rect { top: area.bottom - 1, ..area }, HAIRLINE);
+        ui.fill(area, FRAME);
         // Über einem Laufwerk liegt die Startseite.
         let up = pane.place.folder().is_some();
         for (i, (action, lines, enabled)) in [(Action::Back, art::LEFT, !pane.back.is_empty()), (Action::Forward, art::RIGHT, !pane.forward.is_empty()), (Action::Up, art::UP, up)].into_iter().enumerate() {
@@ -335,13 +339,13 @@ impl App {
             self.glyph(ui, Rect::sized(find.right + 6 + 38 * i as i32, area.top + 9, 32, 32), action, lines, on, action != Action::Look || pane.place != Place::Start);
         }
         // Das Feld selbst liegt darüber, hier steht sein Rahmen und der Text, solange es verdeckt ist.
-        ui.round(&find, CONTROL_RADIUS, SURFACE, BORDER);
+        ui.lift(&find, BUTTON_RADIUS, SURFACE, Height::Button);
         if self.overlay().is_some() {
             ui.text(Rect { left: find.left + 8, ..find }, MUTED, if pane.filter.is_empty() { "Suchen" } else { &pane.filter });
         }
         // Pfadleiste: leer anklicken öffnet das Feld zum Tippen
         ui.item(path, Action::Address);
-        ui.round(&path, CONTROL_RADIUS, CANVAS, if ui.hot(Action::Address) { BORDER } else { CANVAS });
+        ui.lift(&path, BUTTON_RADIUS, if ui.hot(Action::Address) { SURFACE } else { CANVAS }, Height::Button);
         if self.address {
             return;
         }
@@ -664,7 +668,9 @@ impl App {
         y += 8;
         let mut facts: Vec<(&str, String)> = alloc::vec![("Art", if entry.is_drive() { "Laufwerk".into() } else { entry.kind.text(&entry.name) })];
         if let Extra::Drive { all, free } = entry.extra {
-            facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            if all > 0 {
+                facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            }
         } else if !entry.folder || entry.from.is_some() {
             facts.push(("Größe", size(entry.size)));
         }
@@ -672,7 +678,7 @@ impl App {
             facts.push(("Bild", format!("{width} × {height}")));
         }
         if !entry.is_drive() {
-            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.favorites { "Benutzt" } else { "Geändert" };
+            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.shows_favorites() { "Benutzt" } else { "Geändert" };
             facts.push((when, date(entry.time)));
         }
         if let Some(from) = entry.from.as_ref().and_then(|from| parent(from)) {
@@ -686,8 +692,7 @@ impl App {
         ui.clip(None);
     }
     fn draw_status(&self, ui: &mut Ui, area: Rect) {
-        ui.fill(area, SURFACE);
-        ui.fill(Rect { bottom: area.top + 1, ..area }, HAIRLINE);
+        ui.fill(area, FRAME);
         let pane = self.pane();
         // Auch was in einer zugeklappten Gruppe steckt, zählt mit.
         let all = if pane.groups.is_empty() { pane.shown.len() } else { pane.groups.iter().map(|group| group.count).sum() };

@@ -7,9 +7,9 @@ use alloc::{borrow::Cow, vec};
 use nt::window::ICON_SIDE;
 
 /// Halbe Breite der Schattenkante und wie weit er nach unten versetzt ist
-const BLUR: i32 = 20;
-const DROP: i32 = 8;
-const SHADE: Color = 0x14121a;
+pub const BLUR: i32 = 20;
+pub const DROP: i32 = 8;
+pub const SHADE: Color = 0x14121a;
 
 /// Obere linke Fensterecke: was zum Fenster gehört und was davon Rand ist. Alles in echten Punkten, `side` je Zeile
 pub struct Corner {
@@ -35,13 +35,18 @@ impl Corner {
         let border = inside.iter().zip(&inner).map(|(all, inner): (&u8, &u8)| all.saturating_sub(*inner)).collect();
         Corner { side, inside, border }
     }
-    /// Fertige Farbe eines Punkts, `x` und `y` ab der Ecke gezählt
-    fn shape(&self, x: usize, y: usize, under: Color, window: Color, edge: Color) -> Color {
+    pub fn side(&self) -> i32 {
+        self.side as i32
+    }
+    /// Farbe eines Punkts samt Rand und wie viel davon zum Fenster gehört, `x` und `y` ab der Ecke gezählt
+    pub fn inner(&self, x: usize, y: usize, window: Color, edge: Color) -> (Color, u32) {
         let (inside, border) = (u32::from(self.inside[y * self.side + x]), u32::from(self.border[y * self.side + x]));
-        if inside == 0 {
-            return under;
-        }
-        mix(under, mix(window, edge, border * 255 / inside), inside)
+        (if inside == 0 { window } else { mix(window, edge, border * 255 / inside) }, inside)
+    }
+    /// Fertige Farbe eines Punkts
+    fn shape(&self, x: usize, y: usize, under: Color, window: Color, edge: Color) -> Color {
+        let (color, inside) = self.inner(x, y, window, edge);
+        mix(under, color, inside)
     }
 }
 
@@ -201,7 +206,10 @@ pub fn picture_into(canvas: &mut Canvas, icon: &[u32], side: i32, tint: Option<C
     let (own, side) = (icon.len().isqrt() as i32, scale.size(side));
     let (left, top) = (scale.to(left), scale.to(top));
     // Gleich nach einer Umstellung passt es noch nicht.
-    let icon = if own == side { Cow::Borrowed(icon) } else { Cow::Owned(grafik::icon::scaled(own, own, icon, side)) };
+    let mut icon = if own == side { Cow::Borrowed(icon) } else { Cow::Owned(grafik::icon::scaled(own, own, icon, side)) };
+    if grafik::is_dark() {
+        grafik::icon::rim(icon.to_mut());
+    }
     canvas.real().rows(&Rect::sized(left, top, side, side), |y, first, row| {
         let start = ((y - top) * side + first - left) as usize;
         for (pixel, &color) in row.iter_mut().zip(&icon[start..]) {
@@ -225,7 +233,7 @@ pub fn icon_into(canvas: &mut Canvas, cache: &mut TextCache, icon: &[u32], side:
     };
     canvas.rounded(&area, part(6), back);
     let place = (left + (side - font.width(text, size)) / 2, top + (side - font.line(size)) / 2);
-    canvas.text(cache, font, size, place.0, place.1, text, ON_ACCENT);
+    canvas.text(cache, font, size, place.0, place.1, text, grafik::on_accent(tint));
 }
 
 /// Kleines Kreuz in der Mitte, `side` breit
@@ -248,6 +256,11 @@ impl Desktop {
             // Nach dem Wecken entsteht ohnehin alles neu.
             return self.dirty.clear();
         }
+        if self.on_3d.is_some() && (self.passage.is_some() || self.lock.is_some()) {
+            // Ab hier zeichnet der Prozessor, und er kennt nur seinen eigenen Stand.
+            self.on_3d = None;
+            self.damage(self.all());
+        }
         if self.paint_passage() {
             return;
         }
@@ -263,13 +276,23 @@ impl Desktop {
         if second != self.second {
             self.second = second;
             self.show_second();
+            self.follow_day();
         }
         self.render_terminal();
         self.keep_ground();
         // Das Schild am Zeiger hängt auch davon ab, was offen ist und was sich gerade bewegt hat.
         self.renew_label();
+        self.fit_card();
         self.fit_panes();
+        self.follow_fade();
         let areas = core::mem::take(&mut self.dirty);
+        if self.on_3d.is_some() {
+            part(Stage::Show, || self.paint_on_card(areas));
+            if let Some(ask) = &mut self.ask {
+                ask.mark_shown();
+            }
+            return;
+        }
         // Erst wenn alles fertig ist, sonst wären die Teile einzeln zu sehen.
         for area in self.assemble(areas) {
             part(Stage::Show, || self.show(&area));
@@ -302,13 +325,15 @@ impl Desktop {
     pub fn wallpaper_row(&self, y: i32, first: i32, row: &mut [Color]) {
         let corner = self.corner_on(self.view);
         self.wallpaper_on(self.view, y - corner.1, first - corner.0, row);
+        self.light_row(self.view, y - corner.1, first - corner.0, row);
     }
-    /// Eine Zeile des Hintergrunds, ab der Ecke dieses Bildschirms gezählt
+    /// Dasselbe ab der Ecke dieses Bildschirms gezählt und ohne das Licht der gezogenen Effekte
     pub fn wallpaper_on(&self, at: usize, y: i32, first: i32, row: &mut [Color]) {
         match at.checked_sub(1).map_or(&self.wallpaper, |at| &self.others[at].wallpaper) {
             Some(image) => screens::copy_row(image, y, first, row),
             None => row.fill(mix(DESKTOP_COLORS.0, DESKTOP_COLORS.1, (y * 255 / self.real_on(at).1.max(1)).min(255) as u32)),
         }
+        grafik::shade::darken(row, self.day.picture);
     }
     /// Feld aus Milchglas: Der Hintergrund scheint durch, Fenster nicht, sonst wäre nichts mehr zu lesen.
     /// `area` und `radius` zählen in echten Punkten.
@@ -318,6 +343,8 @@ impl Desktop {
     /// Was in `inner` läge, verdeckt gleich etwas anderes, dort bleibt es weg.
     pub fn glass_around(&self, canvas: &mut Canvas, area: &Rect, radius: i32, white: u32, inner: &Rect) {
         let canvas = &mut canvas.real();
+        // Im Dunkeln ist es dunkles Glas.
+        let milk = tone(SURFACE);
         // Zwischen den runden Ecken deckt es ganz, dort braucht es keine Maske.
         let middle = Rect { left: (area.left + radius + 1).min(area.right), right: (area.right - radius - 1).max(area.left), ..*area };
         let sides = if middle.left < middle.right {
@@ -325,7 +352,7 @@ impl Desktop {
             for part in if inner.is_empty() { [middle, inner, inner, inner] } else { glass::beside(&middle, &inner) } {
                 canvas.rows(&part, |y, first, row| {
                     self.wallpaper_row(y, first, row);
-                    row.iter_mut().for_each(|pixel| *pixel = mix(*pixel, 0xffffff, white));
+                    row.iter_mut().for_each(|pixel| *pixel = mix(*pixel, milk, white));
                 });
             }
             [Rect { right: middle.left, ..*area }, Rect { left: middle.right, ..*area }]
@@ -346,7 +373,7 @@ impl Desktop {
                 self.wallpaper_row(y, first, &mut line);
                 let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
                 for ((pixel, &under), &cover) in row.iter_mut().zip(&line).zip(cover) {
-                    *pixel = mix(*pixel, mix(under, 0xffffff, white), cover.into());
+                    *pixel = mix(*pixel, mix(under, milk, white), cover.into());
                 }
             });
         }
@@ -361,7 +388,7 @@ impl Desktop {
         let mut cache = core::mem::take(&mut self.cache);
         let image = self.find(id).and_then(|window| {
             let frame = window.frame;
-            let mut image = Surface::scaled(frame.width(), frame.height(), self.scale, BORDER)?;
+            let mut image = Surface::scaled(frame.width(), frame.height(), self.scale, tone(BORDER))?;
             let mut whole = Canvas::new(&mut image);
             self.window_into(&mut whole.from(-frame.left, -frame.top), &mut cache, window);
             let all = image.bounds();
@@ -423,7 +450,7 @@ impl Desktop {
         })).collect()
     }
     #[cfg(feature = "selftest")]
-    fn differs(&self, old: &Surface) -> Option<(Rect, Color, Color)> {
+    pub fn differs(&self, old: &Surface) -> Option<(Rect, Color, Color)> {
         let (all, mut found) = (old.bounds(), None);
         for y in all.top..all.bottom {
             let (old, new) = (old.read(y), self.image.read(y));
@@ -445,7 +472,7 @@ impl Desktop {
         self.assemble([*area].into());
     }
     /// Setzt diese Teile des Bilds neu zusammen, sie überschneiden sich nicht. Liefert sie und was sich dadurch im Glas geändert hat.
-    fn assemble(&mut self, mut areas: Vec<Rect>) -> Vec<Rect> {
+    pub fn assemble(&mut self, mut areas: Vec<Rect>) -> Vec<Rect> {
         if areas.is_empty() {
             return areas;
         }
@@ -471,10 +498,31 @@ impl Desktop {
                 own.carried_into(canvas);
             }
         });
+        self.warm_into(&areas);
+        self.fade_into();
         self.pointer_into(&areas);
         areas
     }
+    /// Was gerade auf jedem Bildschirm steht, ohne den Zeiger. `None`: Der Speicher reicht nicht.
+    pub fn copies_plain(&mut self) -> Option<Vec<Surface>> {
+        let area = [pointer_area(self.pointer)];
+        self.fit_panes();
+        let kept = core::mem::replace(&mut self.no_pointer, true);
+        self.assemble(area.into());
+        self.no_pointer = kept;
+        self.damage(area[0]);
+        (0..self.count_screens()).map(|at| self.on(at, |own| {
+            let all = own.image.bounds();
+            let mut old = Surface::new(all.width(), all.height(), 0)?;
+            old.set_corner((all.left, all.top));
+            copy(&own.image, &mut old);
+            Some(old)
+        })).collect()
+    }
     pub fn pointer_into(&mut self, areas: &[Rect]) {
+        if self.no_pointer {
+            return;
+        }
         let (kind, whole) = (self.pointer_kind(), pointer_area(self.pointer));
         for at in 0..self.count_screens() {
             if whole.meet(&self.area_on(at)).is_empty() {
@@ -526,8 +574,13 @@ impl Desktop {
     /// Nur die Fenster, ab dem mit dieser Nummer
     pub fn windows_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, first: usize) {
         for window in &self.windows[first..] {
+            if self.day.front == Some(window.id) && Self::solid(window).meet(area) != *area {
+                // Ruhiges Bild: Was hinter dem Fenster liegt, tritt zurück.
+                canvas.rows(area, |_, _, row| grafik::shade::darken(row, [112, 112, 124]));
+            }
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
+                self.veil_into(canvas, window);
             }
         }
         self.flights_into(canvas);
@@ -535,6 +588,7 @@ impl Desktop {
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
         self.pills_into(canvas, cache);
+        self.care_into(canvas, cache);
         self.loud_into(canvas, cache);
         self.motions_into(canvas);
         for at in (0..self.count_screens()).filter(|&at| !area.meet(&self.bar_reach(at)).is_empty()) {
@@ -672,6 +726,25 @@ impl Desktop {
                 });
             });
         }
+        self.body_into(canvas, cache, window);
+        if round {
+            let edge = if window.has(TABS) { tabs::EDGE } else { tone(BORDER) };
+            let saved = under.chunks_exact(radius * radius);
+            part(Stage::Corners, || for (i, (corner, saved)) in corners.iter().zip(saved).enumerate() {
+                canvas.real().rows(corner, |y, first, row| {
+                    let down = (y - corner.top) as usize;
+                    for (x, pixel) in ((first - corner.left) as usize..).zip(row) {
+                        let across = if i % 2 == 0 { x } else { radius - 1 - x };
+                        let from_edge = if i < 2 { down } else { radius - 1 - down };
+                        *pixel = self.corner.shape(across, from_edge, saved[down * radius + x], *pixel, edge);
+                    }
+                });
+            });
+        }
+    }
+    /// Rahmen und Inhalt eines Fensters, noch mit eckigen Ecken
+    pub fn body_into(&self, canvas: &mut Canvas, cache: &mut TextCache, window: &Window) {
+        let (frame, active, round) = (window.frame, window.id == self.active, window.is_round());
         if window.has(TABS) {
             part(Stage::Window, || self.tabs_into(&mut canvas.clipped(&frame), cache, window, active));
         } else if window.has(CAPTION) && !window.has(BARE) {
@@ -686,31 +759,22 @@ impl Desktop {
             let from = &window.image.read(y - client.top)[(first - client.left) as usize..];
             row.copy_from_slice(&from[..row.len()]);
         }));
+        if self.is_glaring(window) {
+            // So hell wie eine Lampe im Zimmer statt wie ein Scheinwerfer. Alles darin wird gleich viel dunkler, die Schrift bleibt also lesbar.
+            let real = self.scale.rect(&frame);
+            part(Stage::Window, || canvas.real().rows(&real, |_, _, row| grafik::shade::darken(row, [176, 174, 168])));
+        }
         if round && window.has(BARE) {
             // Wer die Titelleiste selbst zeichnet, bekommt trotzdem unseren Rand. Browser malen dort sonst nur oben eine Linie, die an den Ecken übersteht.
             part(Stage::Window, || [Rect { bottom: frame.top + 1, ..frame }, Rect { top: frame.bottom - 1, ..frame },
-                Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, BORDER)));
-        }
-        if round {
-            let edge = if window.has(TABS) { tabs::EDGE } else { BORDER };
-            let saved = under.chunks_exact(radius * radius);
-            part(Stage::Corners, || for (i, (corner, saved)) in corners.iter().zip(saved).enumerate() {
-                canvas.real().rows(corner, |y, first, row| {
-                    let down = (y - corner.top) as usize;
-                    for (x, pixel) in ((first - corner.left) as usize..).zip(row) {
-                        let across = if i % 2 == 0 { x } else { radius - 1 - x };
-                        let from_edge = if i < 2 { down } else { radius - 1 - down };
-                        *pixel = self.corner.shape(across, from_edge, saved[down * radius + x], *pixel, edge);
-                    }
-                });
-            });
+                Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, tone(BORDER))));
         }
     }
 
     /// Schließen-Zeichen außerhalb einer Titelleiste
     pub fn close_sign_into(&self, canvas: &mut Canvas, place: &Rect, lit: bool) {
         if lit {
-            canvas.rounded(place, 6, mix(SURFACE, CLOSE_COLOR, 36));
+            canvas.rounded(place, 6, mix(tone(SURFACE), CLOSE_COLOR, 36));
         }
         Button::Close.draw(canvas, false, place, CLOSE_COLOR);
     }
@@ -720,16 +784,19 @@ impl Desktop {
         if !window.has(MAXIMIZED) {
             let [left, right] = [Rect::new(frame.left, frame.top, frame.left + 1, frame.bottom),
                 Rect::new(frame.right - 1, frame.top, frame.right, frame.bottom)];
-            canvas.fill(&left, BORDER);
-            canvas.fill(&right, BORDER);
-            canvas.fill(&Rect::new(frame.left, frame.bottom - 1, frame.right, frame.bottom), BORDER);
+            canvas.fill(&left, tone(BORDER));
+            canvas.fill(&right, tone(BORDER));
+            canvas.fill(&Rect::new(frame.left, frame.bottom - 1, frame.right, frame.bottom), tone(BORDER));
         }
         let edge = i32::from(!window.has(MAXIMIZED));
         let title = Rect::new(frame.left + edge, frame.top, frame.right - edge, frame.top + TITLE_BAR);
-        canvas.fill(&title, SURFACE);
-        canvas.fill(&Rect { top: title.bottom - 1, ..title }, HAIRLINE);
+        let back = window.bar(self.tint);
+        canvas.fill(&title, back);
+        if back == SURFACE {
+            canvas.fill(&Rect { top: title.bottom - 1, ..title }, HAIRLINE);
+        }
         if edge == 1 {
-            canvas.fill(&Rect { bottom: title.top + 1, ..title }, BORDER);
+            canvas.fill(&Rect { bottom: title.top + 1, ..title }, tone(BORDER));
         }
         let mut end = title.right;
         for (button, area) in window.buttons() {
@@ -742,7 +809,7 @@ impl Desktop {
             let place = Rect::sized(area.left + 3, title.top + 5, 24, 24);
             if lit {
                 // Nur unter dem Zeiger liegt ein zartes Feld dahinter.
-                canvas.rounded(&place, 6, mix(SURFACE, color, if pressed { 72 } else { 36 }));
+                canvas.rounded(&place, 6, mix(back, color, if pressed { 72 } else { 36 }));
             }
             button.draw(canvas, window.has(MAXIMIZED), &place, color);
         }
@@ -750,6 +817,8 @@ impl Desktop {
         if width > 0 {
             let y = title.top + (TITLE_BAR - BOLD.line(TITLE_SIZE)) / 2;
             let color = if active { INK } else { MUTED };
+            // Auf der hellen Leiste eines fremden Programms bleibt die Schrift dunkel.
+            let color = if back == SURFACE { color } else { tone(color) };
             canvas.text_within(cache, &BOLD, TITLE_SIZE, title.left + 14, y, width, &window.title, color);
         }
     }

@@ -9,7 +9,12 @@ use nt::net::{NetworkInfo, SocketAddress, NETWORK_CARD};
 
 const LOCAL: u32 = 0x7f00_0001;
 const LOCAL6: u128 = 1;
-const OWN_NAME: &str = "nyuos";
+/// So heißt dieser PC.
+pub fn own_name() -> String {
+    let mut info = NetworkInfo::default();
+    unsafe { NyuQueryNetwork(&mut info) };
+    info.computer().into()
+}
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
@@ -104,7 +109,7 @@ fn resolve_any(name: &str, six: Option<bool>) -> Result<Vec<u128>> {
 /// `localhost` und alles darunter bleibt nach RFC 6761 auf diesem Rechner.
 fn is_here(name: &str) -> bool {
     let plain = name.strip_suffix('.').unwrap_or(name).to_ascii_lowercase();
-    plain == "localhost" || plain.ends_with(".localhost") || plain == OWN_NAME
+    plain == "localhost" || plain.ends_with(".localhost") || plain == own_name().to_ascii_lowercase()
 }
 /// Was von Hand in der Datei `hosts` steht, geht vor. Ändern dürfen sie nur Administratoren. `None`: Der Name steht nicht darin.
 fn listed(name: &str) -> Option<Vec<u128>> {
@@ -355,7 +360,7 @@ fn name_info(address: SocketAddress, six: bool, flags: u32) -> Result<(String, S
     if flags & NAME_REQUIRED != 0 && address.as_v4() != Some(LOCAL) && address.ip != LOCAL6.to_be_bytes() {
         return Err(HOST_NOT_FOUND);
     }
-    let host = if flags & NAME_REQUIRED != 0 { OWN_NAME.into() } else { text_of_address(&address, six) };
+    let host = if flags & NAME_REQUIRED != 0 { own_name() } else { text_of_address(&address, six) };
     let known = SERVICES.iter().find(|(_, port, tcp, udp)| u32::from(*port) == address.port && if flags & DATAGRAM != 0 { *udp } else { *tcp });
     Ok((host, match known {
         Some((name, ..)) if flags & NUMERIC_PORT == 0 => (*name).into(),
@@ -585,7 +590,7 @@ fn none<T>(error: u32) -> *mut T {
 }
 #[bridge::export]
 pub unsafe extern "system" fn gethostbyname(name: *const u8) -> *mut Host {
-    let name = narrow(name).filter(|name| !name.is_empty()).unwrap_or_else(|| OWN_NAME.into());
+    let name = narrow(name).filter(|name| !name.is_empty()).unwrap_or_else(|| own_name());
     match resolve(&name, false) {
         Ok(all) => host(name, all.into_iter().filter_map(as_v4).collect()),
         Err(error) => none(error),
@@ -597,7 +602,7 @@ pub unsafe extern "system" fn gethostbyaddr(address: *const u32, length: i32, fa
         return none(FAULT);
     }
     match u32::from_be(address.read_unaligned()) {
-        LOCAL => host(OWN_NAME.into(), Vec::from([LOCAL])),
+        LOCAL => host(own_name(), Vec::from([LOCAL])),
         _ => none(HOST_NOT_FOUND),
     }
 }
@@ -644,9 +649,10 @@ pub extern "system" fn getprotobynumber(number: i32) -> *const Protocol {
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetHostNameW(target: *mut u16, room: i32) -> i32 {
-    answer(match target.is_null() || room <= OWN_NAME.len() as i32 {
+    let own = own_name();
+    answer(match target.is_null() || room <= own.len() as i32 {
         true => Err(FAULT),
-        false => put(OWN_NAME.encode_utf16(), 0, target, room as usize),
+        false => put(own.encode_utf16(), 0, target, room as usize),
     })
 }
 

@@ -2,7 +2,7 @@
 //! Welches Layout für welche Tastatur gilt. Es hängt am Gerät, damit zwei verschiedene Tastaturen gleichzeitig passen, und liegt für alle
 //! Benutzer an einer Stelle, damit es schon beim Anmelden gilt.
 //!
-//! Starttaste+Leertaste wechselt zwischen den eingerichteten. Das gilt nur bis zum Ausschalten, die Einstellungen merken es sich.
+//! Starttaste+Umschalt+Leertaste wechselt zwischen den eingerichteten. Das gilt nur bis zum Ausschalten, die Einstellungen merken es sich.
 use crate::{desktop::{self, start}, fat, firewall, println, process::Process, scheduler::Mutex, sync::SpinLock, usb};
 use alloc::{format, string::String, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -18,11 +18,11 @@ const MOST: usize = 64;
 struct Known {
     /// Tastatur (Hersteller und Modell, 0 = am alten Anschluss) und ihr Layout, die neuesten hinten
     boards: Vec<(u32, u32)>,
-    /// Damit wechselt Starttaste+Leertaste zusätzlich.
+    /// Damit wechselt Starttaste+Umschalt+Leertaste zusätzlich.
     more: Vec<u32>,
 }
 static KNOWN: SpinLock<Known> = SpinLock::new(Known { boards: Vec::new(), more: Vec::new() });
-/// Mit Starttaste+Leertaste gewählt: Tastatur und Layout
+/// Mit Starttaste+Umschalt+Leertaste gewählt: Tastatur und Layout
 static CHOSEN: SpinLock<Vec<(u32, u32)>> = SpinLock::new(Vec::new());
 /// Für Tastaturen, die noch niemand eingerichtet hat
 struct Guess {
@@ -192,7 +192,7 @@ pub fn sign() -> Option<&'static str> {
     };
     several.then(|| of(board).short)
 }
-/// Starttaste+Leertaste. Gibt es nur eins, passiert nichts.
+/// Starttaste+Umschalt+Leertaste. Gibt es nur eins, passiert nichts.
 pub fn next() {
     let board = LAST.load(Relaxed);
     let now = of(board).id;

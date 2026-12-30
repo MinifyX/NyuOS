@@ -293,11 +293,17 @@ impl Desktop {
         let (button, items, _) = self.cells_on(at);
         (button, items)
     }
+    /// Die Lupe gleich hinter dem Startknopf, wenn es kein Dock gibt
+    pub fn lens_on(&self, at: usize) -> Rect {
+        let (button, own) = (self.slots_on(at).0, self.dock.look.cell());
+        if self.dock.look.is_upright() { button.moved(0, own) } else { button.moved(own, 0) }
+    }
     /// Dazu am Ende die Programme, die gerade erst starten, siehe `launching`
     pub fn cells_on(&self, at: usize) -> (Rect, Vec<(u32, Rect)>, Vec<Rect>) {
         let (bar, look, listed) = (self.bar_on(at), self.dock.look, self.listed());
         let (begin, end) = self.ends(&bar);
-        let (first, last) = (begin + look.first() + 6, self.ends(&self.agents_on(at)).0);
+        // Hinter dem Startknopf steht die Lupe.
+        let (first, last) = (begin + look.first() + look.cell() + 6, self.ends(&self.agents_on(at)).0);
         // In 1/256 Symbolen, denn neue schieben sich erst hinein.
         let count = listed.len() as i32 * 256 + self.launching().map(|one| one.1).sum::<i32>();
         let (own, inset) = (look.cell(), look.inset());
@@ -308,10 +314,10 @@ impl Desktop {
         let (button, left) = match look.0 & BAR_ORDER {
             BAR_APART => (begin + 4, centered(all, first)),
             BAR_MIDDLE => {
-                let button = centered(own + all, begin + 4);
-                (button, button + own)
+                let button = centered(2 * own + all, begin + 4);
+                (button, button + 2 * own)
             }
-            _ => (begin + 4, begin + 4 + own),
+            _ => (begin + 4, begin + 4 + 2 * own),
         };
         let cell = |at: i32, length: i32| match look.is_upright() {
             false => Rect::sized(at + 2, bar.top + inset, length - 4, bar.height() - 2 * inset),
@@ -347,6 +353,7 @@ impl Desktop {
         let corner = self.dock.look.0 & BAR_ORDER != BAR_MIDDLE && at < self.ends(&self.bar_on(screen)).0 + self.dock.look.first();
         Some(match items.iter().find(|(_, area)| within(area)) {
             _ if corner || within(&button) => Hit::Start,
+            _ if within(&self.lens_on(screen)) => Hit::Search,
             Some(item) => Hit::Taskbar(item.0),
             None if at >= self.ends(&self.clock_on(screen)).0 => Hit::Clock,
             None if at >= self.ends(&self.signs_on(screen)).0 => Hit::Status,
@@ -364,7 +371,11 @@ impl Desktop {
         let mut lines = Vec::new();
         match time.split_once(' ').filter(|_| look.is_upright()) {
             Some((time, half)) => lines.extend([time, half].map(|text| (text.into(), look.time_size(), inks.ink))),
-            None => lines.push((time, look.time_size(), inks.ink)),
+            None if self.timer.is_empty() || look.is_upright() => lines.push((time, look.time_size(), inks.ink)),
+            None => lines.push((format!("{}  ·  {time}", self.timer), look.time_size(), inks.ink)),
+        }
+        if look.is_upright() && !self.timer.is_empty() {
+            lines.insert(0, (self.timer.clone(), look.date_size(), inks.ink));
         }
         if !look.has(BAR_NO_DATE) {
             lines.push((if look.is_upright() { format!("{day:02}.{month:02}.") } else { format!("{day:02}.{month:02}.{year}") }, look.date_size(), inks.second));
@@ -402,11 +413,15 @@ impl Desktop {
         let (bar, look) = (self.bar_on(at), self.dock.look);
         let count = self.count_wide();
         if !look.is_upright() {
-            let wide = if count == 0 { 0 } else { self.clock_wide() + COUNT_AWAY + count + 18 + 10 };
+            let wide = match (count, self.timer.is_empty()) {
+                (0, true) => 0,
+                (0, false) => self.clock_wide() + 18 + 10,
+                _ => self.clock_wide() + COUNT_AWAY + count + 18 + 10,
+            };
             return Rect { left: bar.right - wide.max(look.clock()), ..bar };
         }
         let line = NORMAL.line(look.time_size()) * if look.has(BAR_TWELVE) { 2 } else { 1 };
-        let above = if count == 0 { 0 } else { COUNT + COUNT_GAP };
+        let above = if count == 0 { 0 } else { COUNT + COUNT_GAP } + if self.timer.is_empty() { 0 } else { NORMAL.line(look.date_size()) };
         Rect { top: bar.bottom - 28 - line - above - if look.has(BAR_NO_DATE) { 0 } else { NORMAL.line(look.date_size()) }, ..bar }
     }
     /// Platz des Zeichens daneben, wenn sie steht, darüber
@@ -528,6 +543,38 @@ impl Desktop {
         (shows && self.lock.is_none()).then(|| time::now() + (10_000_000 - SystemTime::now().0 % 10_000_000) * 100)
     }
 
+    /// Bringt die Restzeit in der Leiste auf den Stand von jetzt. Liefert, wann die nächste Sekunde um ist.
+    pub fn animate_timer(&mut self) -> Option<u64> {
+        let (text, next, [quiet, calm], evening, why) = crate::alarm::look(|clock, now| {
+            let (first, focus) = (clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min(), &clock.focus);
+            // Ein Timer läuft nebenbei und ist meistens früher um, der Fokus steht da, wenn es sonst keinen gibt.
+            let first = first.or_else(|| focus.is_running().then(|| focus.left(now))).filter(|_| clock.options.in_bar);
+            let (text, next) = first.map_or((String::new(), None), |left| (uhrwerk::left_text(left), Some(left % uhrwerk::SECOND + 1)));
+            let wall = SystemTime::now().local().0 / 10_000_000;
+            let evening = clock.care.is_evening(wall);
+            let [quiet, calm] = [focus.quiet, focus.calm].map(|on| on && focus.works());
+            let why = if quiet { "Solange du im Fokus bist" } else if evening { "Du hast Feierabend" } else if clock.care.span(wall).is_some() { "Es ist Fokuszeit" } else { "" };
+            (text, next, [!why.is_empty(), calm], evening, why)
+        });
+        self.follow_evening(evening, why);
+        self.follow_focus(quiet, calm && self.lock.is_none());
+        if self.lock.is_none() {
+            self.set_timer(text);
+        }
+        let next = next.into_iter().chain(self.renew_counts()).min();
+        next.filter(|_| self.lock.is_none()).map(|next| time::now() + next * MILLISECOND)
+    }
+    pub fn set_timer(&mut self, text: String) {
+        if text == self.timer {
+            return;
+        }
+        // Alle Ziffern sind gleich breit, meistens ändert sich also nur die Uhr selbst.
+        let moves = text.len() != self.timer.len();
+        if moves { self.damage_taskbar() } else { self.damage_clocks() }
+        self.timer = text;
+        if moves { self.damage_taskbar() } else { self.damage_clocks() }
+    }
+
     /// Will der Benutzer weniger Bewegung?
     pub fn is_calm(&self) -> bool {
         self.dock.look.has(BAR_CALM)
@@ -597,7 +644,7 @@ impl Desktop {
         self.look();
     }
     /// WM_SETTINGCHANGE an alle Fenster
-    fn tell_setting(&self, what: u64) {
+    pub fn tell_setting(&self, what: u64) {
         self.windows.iter().filter(|w| w.owner.is_some()).for_each(|w| self.send(w.id, 0x1a, what, 0));
     }
     /// Schiebt sie hinaus, wenn sie sich ausblenden soll und niemand sie braucht, und wieder herein. Liefert, wann das nächste Bild fällig ist.
@@ -618,7 +665,7 @@ impl Desktop {
         let (look, now) = (self.dock.look, time::now());
         let hides = look.has(BAR_HIDES);
         let full = self.is_full(at);
-        let needed = at == self.dock.here && (self.start.open || self.popup_at_bar()) || !full && (!hides || self.is_at_bar(at));
+        let needed = at == self.dock.here && (self.start.open && !self.start.is_spot() || self.popup_at_bar()) || !full && (!hides || self.is_at_bar(at));
         if needed {
             self.dock.slides[at].used = now;
         }
@@ -678,6 +725,12 @@ impl Desktop {
         self.bar_face_into(canvas, at, 0, bar, 48);
         let (button, items, new) = self.cells_on(at);
         self.button_into(canvas, &button, at);
+        let lens = self.lens_on(at);
+        if self.start.is_spot() && self.dock.here == at || self.is_over(Hit::Search, at) {
+            plate(canvas, &lens, 10, inks.hover);
+        }
+        let side = look.icon() - 2;
+        grafik::sign::sign(canvas, grafik::sign::LENS, (lens.left + lens.right - side) / 2, (lens.top + lens.bottom - side) / 2, side, inks.ink);
         for (id, area) in items {
             let Some(window) = self.find(id) else { continue };
             // Ein Dialog gehört zu seinem Fenster.
@@ -798,8 +851,13 @@ impl Desktop {
         if self.has_dock() {
             return self.dock_label();
         }
-        let Hit::Taskbar(id) = self.under else { return None };
         let screen = self.screen_at(self.pointer)?;
+        if self.under == Hit::Search && self.popup.is_none() && !self.start.open {
+            let lens = self.lens_on(screen);
+            let middle = self.along(((lens.left + lens.right) / 2, (lens.top + lens.bottom) / 2));
+            return Some((self.beside_on(screen, middle, (NORMAL.width("Suchen", TITLE_SIZE) + 24, LABEL), LABEL_GAP), "Suchen".into()));
+        }
+        let Hit::Taskbar(id) = self.under else { return None };
         let (_, item) = self.slots_on(screen).1.into_iter().find(|item| item.0 == id)?;
         let title = self.find(id).filter(|w| !w.title.is_empty())?.title.clone();
         let width = NORMAL.width(&title, TITLE_SIZE).min(LABEL_MOST - 24);
@@ -808,11 +866,11 @@ impl Desktop {
     }
     fn label_into(&self, canvas: &mut Canvas, cache: &mut TextCache, at: usize) {
         let Some((area, title)) = self.label().filter(|_| self.screen_at(self.pointer) == Some(at)) else { return };
-        canvas.field(&area, CONTROL_RADIUS, BORDER, SURFACE);
+        canvas.field(&area, CONTROL_RADIUS, tone(BORDER), tone(SURFACE));
         let y = area.top + (LABEL - NORMAL.line(TITLE_SIZE)) / 2;
         let (first, second) = title.split_once('\n').filter(|_| area.height() > LABEL).unwrap_or((&title, ""));
-        canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, INK);
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, MUTED);
+        canvas.text_within(cache, if second.is_empty() { &NORMAL } else { &BOLD }, TITLE_SIZE, area.left + 12, y, area.width() - 24, first, tone(INK));
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, area.left + 12, y + NORMAL.line(TITLE_SIZE), area.width() - 24, second, tone(MUTED));
     }
 }
 
@@ -876,7 +934,7 @@ pub fn test() {
             // Startknopf, Programme und Uhr liegen getrennt in der Leiste, und jedes ist bis zum Rand zu treffen.
             let (button, items) = d.slots();
             let mut places: Vec<(Hit, Rect)> = items.iter().map(|&(id, area)| (Hit::Taskbar(id), area)).collect();
-            places.extend([(Hit::Start, button), (Hit::Clock, d.clock_area()), (Hit::Status, d.signs_on(d.dock.here))]);
+            places.extend([(Hit::Start, button), (Hit::Search, d.lens_on(d.dock.here)), (Hit::Clock, d.clock_area()), (Hit::Status, d.signs_on(d.dock.here))]);
             for (i, (hit, area)) in places.iter().enumerate() {
                 assert!(area.meet(&home) == *area && places[..i].iter().all(|other| other.1.meet(area).is_empty()), "{name:#x}: {hit:?} {area:?}");
                 let (x, y) = ((area.left + area.right) / 2, (area.top + area.bottom) / 2);

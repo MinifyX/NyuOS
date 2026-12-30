@@ -4,7 +4,7 @@
 use crate::{accounts, card, color, editor, stage::{self, Back, People}, store, wallpaper, write, Action, App, EDGE, HEAD, LINE, side, TILE_GAP};
 use alloc::{format, string::String, vec::Vec};
 use client::ntdll::*;
-use grafik::{passage::Arc, scene::{detail, Crew, Scene, Stand}, theme::*, Canvas, Color, Rect, Scale, Surface, TextCache, RINGS};
+use grafik::{passage::Arc, scene::{detail, Crew, Scene, Stand}, theme::*, trail::{self, Trail}, Canvas, Color, Rect, Scale, Surface, TextCache, RINGS};
 use gui::*;
 use nt::{lock::*, Status};
 
@@ -15,7 +15,7 @@ extern "system" {
 }
 const KEY: &str = r"Software\NyuOS\Sperrbild";
 /// Was hier noch nicht steht, ist wie am ersten Tag.
-const FLAGS: [(&str, u32); 6] = [("Ring", LOCK_RING), ("OhneUhr", LOCK_NO_CLOCK), ("Sekunden", LOCK_SECONDS), ("Datum", LOCK_DATE), ("AnmeldeRing", LOCK_LOGIN_RING), ("AnmeldeUhr", LOCK_LOGIN_CLOCK)];
+const FLAGS: [(&str, u32); 7] = [("Ring", LOCK_RING), ("OhneUhr", LOCK_NO_CLOCK), ("Sekunden", LOCK_SECONDS), ("Datum", LOCK_DATE), ("AnmeldeRing", LOCK_LOGIN_RING), ("AnmeldeUhr", LOCK_LOGIN_CLOCK), ("Zahl", LOCK_COUNT)];
 const PICTURE: &str = "Bild";
 /// Eigene Stellen, Effekte und Tempo als Zahlen mit Leerzeichen dazwischen, das Gemalte als Bytes
 const SPOTS_AT: &str = "Stellen";
@@ -23,6 +23,7 @@ const SHOWS: &str = "Effekte";
 const PACE: &str = "Tempo";
 const HIDDEN: &str = "Ausgeblendet";
 const CELLS_AT: &str = "Gemalt";
+const TRAILS_AT: &str = "Gezogen";
 const DAYS: [&str; 7] = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 /// Ab diesem Unterschied zwischen Nachbarn liest sich Schrift schlecht. Himmel und Wolken bleiben darunter. Dort ist das
@@ -51,6 +52,8 @@ pub struct Choice {
     pub cells: Vec<u8>,
     /// Ausgeblendete Schichten auf jedem der drei Bildschirme, ein Bit für jeden Pinsel
     pub hidden: [u32; 3],
+    /// Gezogene Effekte und die auf einem Ding im Bild, siehe `grafik::trail`
+    pub trails: Vec<Trail>,
 }
 impl Choice {
     pub fn load() -> Self {
@@ -81,7 +84,12 @@ impl Choice {
         }))));
         try_on(&|look| numbers(PACE).map(|all| look.pace = all));
         let cells = store::bytes(KEY, CELLS_AT, PAINTED).filter(|cells| cells.len() == PAINTED).unwrap_or_else(|| alloc::vec![0; PAINTED]);
-        Choice { look, motif: store::number(KEY, "MotivFrei") != Some(0), picture: store::text(KEY, PICTURE).filter(|path| !path.is_empty()), cells, hidden: numbers(HIDDEN).unwrap_or_default() }
+        Choice { look, motif: store::number(KEY, "MotivFrei") != Some(0), picture: store::text(KEY, PICTURE).filter(|path| !path.is_empty()), cells, hidden: numbers(HIDDEN).unwrap_or_default(),
+            trails: store::bytes(KEY, TRAILS_AT, MOST_TRAIL_BYTES).and_then(|bytes| trail::unpack(&bytes)).unwrap_or_default() }
+    }
+    /// Zählt der Ring beim Tippen der PIN mit?
+    pub fn counts(&self) -> bool {
+        self.look.flags & LOCK_COUNT != 0
     }
     pub fn save(&self) -> bool {
         let look = &self.look;
@@ -92,7 +100,7 @@ impl Choice {
                 .iter().all(|(name, value)| store::set_number(KEY, name, *value))
             && store::set_text(KEY, PICTURE, self.picture.as_deref().unwrap_or(""))
             && set_numbers(SPOTS_AT, look.spots.as_flattened()) && set_numbers(SHOWS, &shows) && set_numbers(PACE, &look.pace) && set_numbers(HIDDEN, &self.hidden)
-            && store::set_bytes(KEY, CELLS_AT, cells)
+            && store::set_bytes(KEY, CELLS_AT, cells) && store::set_bytes(KEY, TRAILS_AT, &trail::pack(&self.trails))
     }
     fn key(&self) -> String {
         self.picture.clone().unwrap_or_else(wallpaper::chosen)
@@ -105,9 +113,11 @@ impl Choice {
     pub fn apply(&self) -> Result<(), &'static str> {
         let (mut look, key, info) = (self.look, self.key(), wallpaper::screen());
         let (width, height) = (info[16], info[17]);
-        let (mut pixels, cells) = (None, self.painted());
-        if cells.iter().any(|&cell| cell != 0) {
-            look.cells = cells.as_ptr() as u64;
+        let (mut pixels, mut cells, trails) = (None, self.painted(), trail::pack(&self.trails));
+        if !trails.is_empty() || cells.iter().any(|&cell| cell != 0) {
+            cells.resize(PAINTED, 0);
+            cells.extend(&trails);
+            (look.cells, look.trails) = (cells.as_ptr() as u64, trails.len() as u32);
         }
         if let Some(ring) = RINGS.iter().find(|ring| ring.key == key) {
             // Zwei Ringe übereinander sähen aus wie ein Fehler, deshalb nur der Himmel dahinter.
@@ -130,7 +140,7 @@ pub fn start() {
         let plain = Choice { picture: None, ..choice };
         // Nimmt der Kernel auch das nicht, bleibt alles wie am ersten Tag.
         if plain.apply().is_err() {
-            let _ = Choice { look: LockLook::FIRST, cells: Vec::new(), ..plain }.apply();
+            let _ = Choice { look: LockLook::FIRST, cells: Vec::new(), trails: Vec::new(), ..plain }.apply();
         }
     }
 }
@@ -298,7 +308,7 @@ impl Page {
         let scene = Scene { look: &self.choice.look, size: screen, scale: small, clock: &self.time[0], date: &self.time[1], arc: Arc::REST, part: stand, crew: self.people.crew() };
         let key = self.choice.key();
         if self.back.as_ref().is_none_or(|back| !back.is_for(&key, self.login, size)) {
-            self.back = base(&key, size.0, size.1).and_then(|ground| Back::new(&key, &ground, &scene));
+            self.back = base(&key, size.0, size.1).and_then(|ground| Back::new(&key, &ground, grafik::Soft::new(&ground)?.into(), &scene));
         }
         let Some(back) = &self.back else { return false };
         let Some(mut image) = Surface::scaled(screen.0, screen.1, small, 0) else { return false };

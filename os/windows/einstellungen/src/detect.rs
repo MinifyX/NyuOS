@@ -258,7 +258,9 @@ pub unsafe fn run() -> u32 {
         SetForegroundWindow(old);
         return 0;
     }
-    TINT.store(wallpaper::screen()[19], Relaxed);
+    let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    TINT.store(info[19], Relaxed);
     let module = GetModuleHandleW(null());
     let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),

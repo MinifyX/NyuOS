@@ -2,6 +2,7 @@
 """Baut das System und startet es in QEMU.
 
   python run.py          mit Fenster starten
+  python run.py --zweiter-bildschirm   mit zwei Bildschirmen, jeder in seinem Fenster
   python run.py --iso    build/nyuos.iso für echte PCs, zum Beispiel mit Ventoy
   python run.py --test   alle Tests ohne Fenster, Bilder landen in build/test
   python run.py --test programme smap   nur diese Tests
@@ -12,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import fat32, iso, schriftnamen
+import fat32, iso, klaenge, schriftnamen
 import gegennetz
 from gegennetz import Net
 
@@ -76,8 +77,8 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Test Fremde Programme: OK"],
-    "miteinander": [OK, "COM: OK", "Test Konsole: OK", "Test Miteinander: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
@@ -89,8 +90,13 @@ TESTS = {
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
     "schutz-ausfall": [OK, "Test Ausfall des Virenschutzes: OK"],
     "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
+    # MSIX installieren und entfernen, auch mittendrin abgebrochen, und die Karte davor
+    "pakete": [OK, "Pakete: OK"],
     # Räume der KI-Agenten, mit Netzwerkkarte am kleinen Netz aus gegennetz.py
     "agenten": [OK, "Agent, drinnen: OK", "Agent, Netz: OK", "Agent, Entzug: OK", "Test Agenten: OK"],
+    # Laufwerke im Netz, gegen den Dateiserver aus gegensmb.py
+    "freigaben": [OK, "Freigaben: OK", "Test Freigaben: OK"],
+    "freigaben-still": [OK, "Freigaben, stiller Server: OK", "Test Freigaben: OK"],
     "windows": [OK, "Test Installation: OK", "Test Standardorte: OK", "Test Windows-Bibliotheken: OK", "Konsole: Grüße",
                 "Ende: ohne Zeilenende", "Letzter Filter: e0123456",
                 "SetEnvironmentVariableX fehlt in kernel32.dll", "Bibliothek kernel99.dll fehlt",
@@ -106,6 +112,8 @@ TESTS = {
     "fein-2": ["Bildschirm: 1920 x 1200", OK, *LATER],
     # Grafikkarte der VM mit eigenem Treiber: Auflösungen wechseln, danach richtet es sich nach dem Bildschirm.
     "grafikkarte": [OK, "Grafikkarte: bereit, VirtIO\n", "Auflösungen gelesen", "Auflösung gewechselt", "Test Grafikkarte: OK\n"],
+    # Dieselbe Karte mit 3D: zeichnen, zurückholen und Punkt für Punkt vergleichen
+    "karte-3d": [OK, "Grafikkarte: bereit, VirtIO\n", "Grafikkarte: 3D mit virgl", "Test 3D: OK\n", "Test Zusammensetzen: OK"],
     # Ganz ohne Bildspeicher der Firmware
     "karte-allein": ["Grafikkarte: bereit, VirtIO\n", *WINDOW],
     # Wie auf einem neuen PC: von der ISO, ohne PS/2, Tastatur und Maus hinter einem USB-Verteiler
@@ -144,7 +152,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "agenten": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -165,10 +173,10 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten"):
+for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -180,7 +188,7 @@ for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "o
 CORES = 4
 # Beim Ansehen: So bleibt auf diesem PC genug für alles andere.
 VIEW_CORES = max(1, min(8, (os.cpu_count() or 2) // 2))
-for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "fremde", "miteinander", "datentraeger"):
+for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "fremde", "miteinander", "datentraeger"):
     TESTS[f"{name}-kerne"], CPUS[f"{name}-kerne"] = [*TESTS[name], f"CPU-Kerne: {CORES} von {CORES}\n"], CPUS.get(name, "qemu64")
     if name in WITH_DISK:
         WITH_DISK.add(f"{name}-kerne")
@@ -195,7 +203,11 @@ USB = ["-machine", "i8042=off,vmport=off", "-device", "qemu-xhci", "-device", "u
 NETWORK = ["-netdev", "user,id=netz,ipv6=off", "-device", "virtio-net-pci,netdev=netz,disable-legacy=on,romfile="]
 def sound_card(driver):
     """Tonkarte der VM. `driver`: wohin QEMU den Ton gibt"""
-    return ["-audiodev", f"{driver},id=ton,out.frequency=48000", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton"]
+    # Das Mikrofon hängt an einer eigenen Karte: Sitzen zwei Bausteine auf derselben, verschluckt QEMU 11.2 Teile vom Ton. In den Tests hört es nur Stille,
+    # beim Ansehen das Mikrofon dieses PCs, aber erst, wenn darin jemand aufnimmt.
+    still = [] if driver in ("sdl", "coreaudio") else ["-audiodev", "none,id=still"]
+    return ["-audiodev", f"{driver},id=ton,out.frequency=48000", *still, "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton",
+        "-device", "ich9-intel-hda,id=aufnahme", "-device", f"hda-micro,bus=aufnahme.0,audiodev={'still' if still else 'ton'}"]
 def speakers():
     """Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs. Hat er gerade keine, startet NyuOS trotzdem.
     `dsound` bräuchte unter Windows auch ein Mikrofon, das fehlt oft, etwa über Remotedesktop."""
@@ -213,7 +225,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "gdiplus", "cabinet", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "gdiplus", "cabinet", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -297,6 +309,13 @@ def pe_tables(data):
     return tables
 
 
+def package_endings():
+    """Registry: Pakete installiert der Kernel, nachdem er gefragt hat. Gilt auch in den Tests, `packages::test` öffnet so eins."""
+    classes = "Windows/Registry/Software/Classes"
+    return {f"{classes}/.{ending}/=": struct.pack("<I", 1) + "Nyu.Paket\0".encode("utf-16-le") for ending in ("msix", "appx", "msixbundle", "appxbundle")} | {
+        f"{classes}/Nyu.Paket/shell/open/command/=": struct.pack("<I", 1) + '"C:\\Windows\\System32\\oeffnen.exe" /paket "%1"\0'.encode("utf-16-le")}
+
+
 def associations(files):
     """Registry: welches der mitgelieferten Programme welche Dateien öffnet. Aufbau siehe advapi32/src/registry.rs"""
     classes, found = "Windows/Registry/Software/Classes", {}
@@ -363,12 +382,30 @@ def roots(selftest):
     all = [base64.b64decode(one) for one in re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)]
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
-    return b"".join(struct.pack("<I", len(one)) + one for one in all)
+    # Die Wurzel der Pakete liegt schon in dieser Form da.
+    own = (ROOT / "paket/pruef/wurzel.bin").read_bytes() if selftest else b""
+    return b"".join(struct.pack("<I", len(one)) + one for one in all) + own
+
+
+def shipped_roots():
+    """Prüfsummen aller Stammzertifikate von NyuOS. Daran erkennt der Kernel, ob jemand eins dazugelegt hat."""
+    sums = b""
+    # In der Liste von Microsoft steht vorn ein Kopf und vor jedem Zertifikat noch eine Regel, siehe `zert::lists`.
+    for rest, rule in [(roots(False), 0), (authorities(False)[32:], 32)]:
+        while rest:
+            start = 4 + rule
+            end = start + struct.unpack_from("<I", rest)[0]
+            sums += hashlib.sha256(rest[start:end]).digest()
+            rest = rest[end:]
+    file = ROOT / "daten" / "stammzertifikate.sum"
+    if not file.exists() or file.read_bytes() != sums:
+        file.write_bytes(sums)
 
 
 def authorities(selftest):
     """Wem NyuOS bei Programmen vertraut. In den Tests kommen deren eigene Wurzeln dazu, ohne Einschränkungen (`zert::lists::Rule::FREE`)."""
-    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"]] if selftest else []
+    # `wurzel.bin` hat seine Länge schon vorn stehen.
+    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], (ROOT / "paket/pruef/wurzel.bin").read_bytes()[4:]] if selftest else []
     return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
 
 
@@ -379,6 +416,7 @@ WINDOWS = {"CurrentBuild": "19045", "CurrentBuildNumber": "19045", "CurrentVersi
 
 def build(selftest=False, measure=False):
     # Eigener Ordner, damit der normale Kernel nie Testcode enthält.
+    shipped_roots()
     out = ROOT / "target" / ("t" if selftest else "n")  # kurz wegen Windows-Pfadlänge
 
     def cargo(package, target, *extra, **env):
@@ -400,6 +438,7 @@ def build(selftest=False, measure=False):
     files |= {f"Windows/System32/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES}
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
+    files |= klaenge.shipped(selftest)
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
@@ -418,12 +457,15 @@ def build(selftest=False, measure=False):
     files["Windows/System32/aussteller.exe"] = (cargo("aussteller", "x86_64-pc-windows-msvc") / "aussteller.exe").read_bytes()
     files["Windows/System32/widerruf.exe"] = (cargo("widerruf", "x86_64-pc-windows-msvc") / "widerruf.exe").read_bytes()
     files["Windows/System32/zeitabgleich.exe"] = (cargo("zeitabgleich", "x86_64-pc-windows-msvc") / "zeitabgleich.exe").read_bytes()
+    # Anders als die Crate, sonst verdeckt es `pakete` in der Konsole.
+    files["Windows/System32/paketdienst.exe"] = (cargo("pakete", "x86_64-pc-windows-msvc") / "pakete.exe").read_bytes()
     files["Windows/System32/virenschutz.exe"] = (cargo("virenschutz", "x86_64-pc-windows-msvc") / "virenschutz.exe").read_bytes()
     # Bis es eine Quelle für Signaturen gibt, kennt er nur die übliche Prüfdatei, und die nur als Prüfsumme.
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
     files["Windows/Aussteller.bin"] = authorities(selftest)
     files["Windows/Gesperrt.bin"] = (ROOT / "daten/gesperrt.bin").read_bytes()
+    files |= package_endings()
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)
@@ -438,6 +480,10 @@ def build(selftest=False, measure=False):
     files["Programme/Speicherplatz.exe"] = (folder / "speicherplatz.exe").read_bytes()
     folder = cargo("fotos", "x86_64-pc-windows-msvc")
     files["Programme/Fotos.exe"] = (folder / "fotos.exe").read_bytes()
+    folder = cargo("uhr", "x86_64-pc-windows-msvc")
+    files["Programme/Uhr.exe"] = (folder / "uhr.exe").read_bytes()
+    files["Programme/Wohlbefinden.exe"] = (folder / "wohlbefinden.exe").read_bytes()
+    files["Programme/Klang bearbeiten.exe"] = (folder / "klangbearbeiten.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")
@@ -567,6 +613,7 @@ def make_disk(path, files, selftest=False, room=2):
             "Test/zeilen.txt": b"eins\r\nzw\rei\r\n\r\nletzte\x1aunsichtbar",
             "Test/lang.txt": b"".join(b"x" * (i % 23) + b"\r\n" for i in range(3000)),
             "Test/probe.lz4": (ROOT / "fremd/probe.lz4").read_bytes(),
+            **{f"Test/{file.name}": file.read_bytes() for file in (ROOT / "paket/pruef").glob("*.msix*")},
             "Test/klein.img": small.read_bytes(),
             "Test/frei.img": empty.read_bytes(),
             "Test/tief.img": deep.read_bytes(),
@@ -650,13 +697,17 @@ def command(boot, folder, *extra, memory="256M", cd=None):
             *(["-cdrom", cd] if cd else ["-drive", f"format=raw,file=fat:rw:{esp}"]), *extra]
 
 
-def display(folder, width, height, millimeters=0, card=False):
+# Zeichnet mit der Grafikkarte dieses PCs, ohne Fenster. Bilder davon macht `screenshot` wie sonst auch.
+HIDDEN_3D = ["-display", "egl-headless"]
+
+
+def display(folder, width, height, millimeters=0, card=False, screens=2, three=False):
     """Ein Bildschirm mit dieser Auflösung. Die Firmware der VM verrät ihn nicht, deshalb liest es das Startprogramm selbst."""
     memory = 1
     while memory << 20 < width * height * 4:
         memory *= 2
     (folder / "bildschirm").write_bytes(b"".join(value.to_bytes(4, "big") for value in (width, height, millimeters)))
-    device = "virtio-vga,id=karte,max_outputs=2" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
+    device = f"virtio-vga{'-gl' if three else ''},id=karte,max_outputs={screens}" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
     return ["-vga", "none", "-device", f"{device},edid=on,xres={width},yres={height}{'' if card else f',vgamem_mb={memory}'}",
             "-fw_cfg", f"name=opt/os/bildschirm,file={(folder / 'bildschirm').relative_to(ROOT).as_posix()}"]
 
@@ -710,7 +761,16 @@ def check_sound(path):
             for name, tones in wanted.items():
                 found[name] += all(map(is_tone, sides, tones))
     # Jeder Ton dauert 50 Schritte, an den Rändern und bei einer Lücke zählt einer nicht.
-    return ", ".join(f"{name}: {count} von 50 Schritten" for name, count in found.items() if count < 40)
+    missing = [f"{name}: {count} von 50 Schritten" for name, count in found.items() if count < 40]
+    # Klänge des Systems kommen unverändert heraus, die lauteste Stelle muss also genau so in der Aufnahme stehen. „Information“ hat der Test
+    # gegen einen anderen getauscht, „Herunterfahren“ ist ab Werk aus.
+    for name, source in ({name: source for source, name in klaenge.names()}).items():
+        if (expected := name in ("Fehler", "Achtung", "Textnachricht")) or name in ("Information", "Herunterfahren"):
+            sound = klaenge.ready(source).read_bytes()[44:]
+            loudest = max(range(0, len(sound) - 1920, 1920), key=lambda at: max(map(abs, struct.unpack("<960h", sound[at:at + 1920]))))
+            if (sound[loudest:loudest + 1920] in data) != expected:
+                missing.append(f"{name}: {'nicht' if expected else 'trotzdem'} zu hören")
+    return ", ".join(missing)
 
 
 def png_size(path):
@@ -753,11 +813,13 @@ def burst(port):
 
 
 # Knöpfe und Haken der Netzwerkfragen und Stellen in den Einstellungen bei 1280 x 800
-YES, NO = (821, 608), (703, 608)
-IN_DOMAIN, IN_PUBLIC = (420, 460), (420, 516)
-KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (420, 355), (420, 411), (826, 521)
+YES, NO = (755, 607), (524, 607)
+IN_DOMAIN, IN_PUBLIC = (640, 457), (640, 513)
+KIND_PRIVATE, KIND_PUBLIC, KIND_NEXT = (640, 395), (640, 451), (755, 562)
 SETTINGS_NETWORK, SETTINGS_PROGRAM, SETTINGS_ALLOW = (281, 382), (700, 449), (875, 342)
 SETTINGS_LINE, SETTINGS_KIND = (1016, 151), (1016, 211)
+# So viele Stücke liegen zwischen dem Adapter und den Programmen „Unerkannt in fremden Netzen“ und „Hört jemand mit?“.
+SETTINGS_GUARD = 8
 # Die Seite „Tastatur“, ihre erste Zeile und „Hinzufügen“, auf „Layout“ Englisch und „Übernehmen“
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
@@ -774,7 +836,7 @@ ADMIN_DEVICES = (268, 248)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.
 DEVICE_MOUSE, DEVICE_MOUSE_OFF = (500, 422), (966, 365)
 DEVICE_CARD, DEVICE_OFF, DEVICE_ON = (500, 422), (966, 430), (966, 390)
-ADAPTER_TAKE_AUTO, CHANGE_YES = (1012, 504), (819, 516)
+ADAPTER_TAKE_AUTO, CHANGE_YES = (1012, 504), (755, 556)
 HISTORY_YEAR, HISTORY_VIEW, HISTORY_PROGRAM = (1024, 656), (700, 494), (700, 434)
 SETTINGS_CLOCK, SETTINGS_SEARCH, SETTINGS_ZONE = (281, 424), (300, 82), (994, 154)
 
@@ -906,7 +968,8 @@ def serve_network(port, net, wait, path):
     Mouse(port, False, (0, 0)).drag(SETTINGS_NETWORK)
     time.sleep(0.7)
     screenshot(port, f"{path}/listen.png")
-    Mouse(port, False, (0, 0)).wheel(700, 500)  # um eine Zeile
+    for _ in range(SETTINGS_GUARD + 1):
+        Mouse(port, False, (0, 0)).wheel(700, 500)
     time.sleep(0.5)
     # Eine andere Aufbewahrung speichert den Verlauf gleich, sonst käme er erst nach einer Viertelstunde auf den Datenträger.
     for step, place in zip(("jahr", "verlauf", "programm"), (HISTORY_YEAR, HISTORY_VIEW, HISTORY_PROGRAM)):
@@ -915,6 +978,24 @@ def serve_network(port, net, wait, path):
         screenshot(port, f"{path}/{step}.png")
     type_keys(port, "alt+f4")
     time.sleep(0.5)
+
+
+REAL = bytes.fromhex("525400123456")  # So gibt QEMU die Karte aus.
+
+
+def is_stranger(net, leases, when):
+    """Hat sich die VM nur mit zufälliger Adresse und ohne Namen gezeigt?"""
+    if not leases or any(mac[0] & 3 != 2 or mac == REAL or called is not None for mac, called in leases):
+        net.wrong.append(f"{when} nicht unerkannt: {[(mac.hex(), called) for mac, called in leases]}")
+
+
+def shows_itself(net, before, mac, called, when, seconds=5):
+    """Wartet, bis die VM nach einer neuen Adresse fragt, und prüft, wie sie sich dabei zeigt."""
+    limit = time.time() + seconds
+    while len(net.leases) < before + 2 and time.time() < limit:
+        time.sleep(0.05)
+    if len(net.leases) < before + 2 or any(lease != (mac, called) for lease in net.leases[before:]):
+        net.wrong.append(f"{when}: {[(mac.hex(), called) for mac, called in net.leases[before:]]} statt {mac.hex()}, {called}")
 
 
 def change_network(port, net, wait, path):
@@ -930,8 +1011,14 @@ def change_network(port, net, wait, path):
     time.sleep(1.2)
     screenshot(port, f"{path}/art-neu.png")
     mouse.drag(KIND_PUBLIC)
+    before = len(net.leases)
     mouse.drag(KIND_NEXT)
     time.sleep(1.5)
+    # In einem öffentlichen Netz zeigt sich der PC sofort wieder als Fremder, und zwar bis Mitternacht als derselbe.
+    is_stranger(net, net.leases[before:], "Nach „Öffentlich“")
+    if len(net.leases) < before + 2 or net.leases[before][0] == net.leases[0][0]:
+        net.wrong.append("Die Uhr ist seit dem Start weit gesprungen, trotzdem ist es am neuen Tag dieselbe zufällige Adresse")
+    stranger = net.leases[-1][0]
     screenshot(port, f"{path}/oeffentlich.png")
     mouse.drag(SETTINGS_LINE)
     time.sleep(1.2)
@@ -940,12 +1027,14 @@ def change_network(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41020, 0.5) is not None or net.seen:
         net.wrong.append(f"Getrennt, und trotzdem gesendet: {net.seen}")
     net.guest6 = None  # Beim Verbinden würfelt NyuOS eine neue Adresse, danach gilt nur noch die.
+    before = len(net.leases)
     mouse.drag(SETTINGS_LINE)
     limit = time.time() + 10
     while not net.seen and time.time() < limit:
         time.sleep(0.1)
     if not net.seen:
         net.wrong.append("Nach dem Verbinden kommt nichts")
+    shows_itself(net, before, stranger, None, "Neu verbunden")
     time.sleep(2)
     screenshot(port, f"{path}/verbunden.png")
     type_keys(port, "alt+f4")
@@ -975,6 +1064,11 @@ def switch_card(port, net, wait, path):
     if net.call(gegennetz.ROUTER, 41021, 0.5) is not None or net.seen:
         net.wrong.append(f"Ausgeschaltet, und trotzdem gesendet: {net.seen}")
     net.guest6 = None
+    # Bis hierher war alles in Ordnung, auch der eigene Nameserver. Ab jetzt drängt sich jemand dazwischen.
+    signs = lambda: re.findall("Anzeichen fürs Mithören: (.*)", (ROOT / path / "serial.log").read_text("utf-8", "replace"))
+    if signs():
+        net.wrong.append(f"Fehlalarm: {signs()}")
+    net.rival = True
     # Jetzt steht die Karte ganz oben und ist noch gewählt.
     mouse.drag((DEVICE_ON[0], DEVICE_ON[1] + lower))
     time.sleep(1.2)
@@ -989,6 +1083,16 @@ def switch_card(port, net, wait, path):
     time.sleep(1)
     screenshot(port, f"{path}/geraet-an.png")
     type_keys(port, "alt+f4")
+    for _ in range(4):
+        net.pretend()
+        time.sleep(0.7)
+    wanted = {f"83 {gegennetz.ROUTER} {gegennetz.EVIL}", f"81 {gegennetz.ROUTER} {gegennetz.MAC.hex('-')} {gegennetz.EVIL_MAC.hex('-')}"}
+    limit = time.time() + 5
+    while {*signs()} != wanted and time.time() < limit:
+        time.sleep(0.1)
+    if sorted(signs()) != sorted(wanted):
+        net.wrong.append(f"Anzeichen: {signs()} statt {wanted}")
+    screenshot(port, f"{path}/anzeichen.png")
 
 
 def open_devices(port, mouse, picture):
@@ -1046,8 +1150,12 @@ def use_network(port, net, wait, path):
         return
     time.sleep(1.2)  # Die Karte nimmt eine Antwort erst nach einer kurzen Zeit an.
     screenshot(port, f"{path}/art.png")
+    # Bis zur Antwort ist es ein fremdes Netz. Ist es privat, zeigt sich der PC mit echter Adresse und Namen.
+    is_stranger(net, net.leases, "Vor der Antwort")
+    before = len(net.leases)
     mouse.drag(KIND_PRIVATE)
     mouse.drag(KIND_NEXT)
+    shows_itself(net, before, REAL, "nyuos", "Nach „Privat“")
     time.sleep(0.5)
     type_keys(port, "p r u e f u n g spc n e t y slash n e i n ret")
     wait("Verbindet, ohne zu warten\\s+(?:Frage: .*\\s+)?Will ins Netzwerk")
@@ -1067,6 +1175,10 @@ def use_network(port, net, wait, path):
     time.sleep(1.5)
     mouse.drag(SETTINGS_NETWORK)
     time.sleep(0.7)
+    screenshot(port, f"{path}/netz.png")
+    for _ in range(SETTINGS_GUARD):
+        mouse.wheel(700, 500)
+    time.sleep(0.5)
     screenshot(port, f"{path}/regeln.png")
     mouse.drag(SETTINGS_PROGRAM)
     time.sleep(0.7)
@@ -1140,13 +1252,13 @@ def change_layout(port, path):
     time.sleep(0.5)
     type_keys(port, "e c h o spc y z minus ret")
     time.sleep(0.5)
-    type_keys(port, "meta_l+spc e c h o spc y z minus ret")
+    type_keys(port, "meta_l+shift+spc e c h o spc y z minus ret")
     time.sleep(0.7)
     screenshot(port, f"{path}/deutsch.png")
     # Auch auf dem Sperrbild lässt sich wechseln.
     type_keys(port, "meta_l+l")
     time.sleep(1.5)
-    type_keys(port, "meta_l+spc spc")
+    type_keys(port, "meta_l+shift+spc spc")
     time.sleep(1.5)
     screenshot(port, f"{path}/anmelden.png")
     type_keys(port, "ret")
@@ -1393,6 +1505,15 @@ def pause_between_writes(port, disk):
     qmp(port, ("stop", {}))
 
 
+def full_speed(vm):
+    """Windows drosselt Programme ohne Fenster, dann dauert alles anderthalbmal so lange. Eine Test-VM nimmt sich davon aus."""
+    if os.name == "nt":
+        import ctypes
+        # PROCESS_POWER_THROTTLING_STATE: Tempo und genaue Zeitgeber selbst bestimmen (1 | 4), beides ungedrosselt (0)
+        state = (ctypes.c_ulong * 3)(1, 1 | 4, 0)
+        ctypes.windll.kernel32.SetProcessInformation(ctypes.c_void_p(int(vm._handle)), 4, state, ctypes.sizeof(state))
+
+
 def run_test(boot, name, broken_sector):
     folder = BUILD / "test" / name
     path = folder.relative_to(ROOT).as_posix()
@@ -1411,12 +1532,12 @@ def run_test(boot, name, broken_sector):
         other.bind(("127.0.0.1", 0))
         viewer, viewer2 = probe.getsockname()[1], other.getsockname()[1]
     net = None
-    if name in CARDS or name == "agenten":
+    if name in CARDS or name == "agenten" or name.startswith("freigaben"):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
     vm = subprocess.Popen(
-        command(boot, folder, *(net.options() if net else []), *([] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
+        command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
                 "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
@@ -1430,12 +1551,14 @@ def run_test(boot, name, broken_sector):
                 *(display(folder, 1920, 1200, 295) if name in ("fein", "fein-2") else []),
                 *(["-vnc", f"127.0.0.1:{viewer - 5900}", *second_screen(viewer2)] if name == "grafikkarte" else []),
                 *(display(folder, 1280, 800, card=True) if name == "grafikkarte" else []),
+                *(display(folder, 1280, 800, card=True, three=True) if name == "karte-3d" else []),
                 *(["-vga", "none", "-device", "virtio-gpu-pci"] if name == "karte-allein" else []),
                 *(["-device", "qemu-xhci"] if name == "erkennen" else []),
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
                 *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
                 memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
+    full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:
         while time.time() - started < TIMEOUT and vm.poll() is None:
@@ -1564,7 +1687,9 @@ def run_test(boot, name, broken_sector):
         elif name == "neustart":
             alive = alive and text.count("Bildschirm:") == 2
         elif alive:
-            screenshot(port, f"{path}/screen.png")
+            # Zeigt die Karte ein Bild aus ihrem eigenen Speicher, macht QEMU davon keine Aufnahme. Der Test holt es selbst und vergleicht es.
+            if name != "karte-3d":
+                screenshot(port, f"{path}/screen.png")
             if own_disk and OK in text:
                 pause_between_writes(port, ROOT / disk)
     finally:
@@ -1773,5 +1898,5 @@ if __name__ == "__main__":
         if not (BUILD / "d.img").exists():
             make_second_disk(BUILD / "d.img", (524_288,))
         more = second_disk("build/d.img", keep=True)
-    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True), *disk_options("build/c.img"), *more, "-serial", "stdio",
+    subprocess.run(command(boot, BUILD, *display(BUILD, 1920, 1080, card=True, screens=2 if "--zweiter-bildschirm" in sys.argv else 1), *disk_options("build/c.img"), *more, "-serial", "stdio",
                            "-cpu", MODERN, "-smp", str(VIEW_CORES), *FAST, *NETWORK, *speakers(), memory="4G"), cwd=ROOT, check=True)

@@ -256,7 +256,7 @@ impl Desktop {
             });
         }
         // Beim Entsperren sind das schon die Effekte vom Schreibtisch. Im Kreis kämen sie an seinem Rand heraus.
-        if self.count_flakes() > 0 && hole.is_none() && now.kind() != passage::SLIDE {
+        if self.has_shows() && hole.is_none() && now.kind() != passage::SLIDE {
             let strength = if way.opens { view.back } else { 255 - view.back };
             fading(canvas, strength as i32, &room, |canvas| self.shows_into(&mut canvas.part(&room), at));
         }

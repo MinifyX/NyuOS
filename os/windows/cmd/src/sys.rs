@@ -621,7 +621,8 @@ pub fn start_elevated(line: &str) -> Result<u64, u32> {
 /// Wem eine Datei gehört und wer was damit darf, für Menschen
 pub fn rights(path: &str) -> Result<Vec<String>, u32> {
     type Read = unsafe extern "system" fn(*const u16, u32, *mut u8, u32, *mut u32) -> i32;
-    type Name = unsafe extern "system" fn(u64, *const u8, *mut u16, *mut u32, *mut u16, *mut u32, *mut u32) -> i32;
+    // Zuerst der Name eines Rechners, in 32 Bit nur halb so breit
+    type Name = unsafe extern "system" fn(*const u16, *const u8, *mut u16, *mut u32, *mut u16, *mut u32, *mut u32) -> i32;
     const NOT_FOUND: u32 = 127;
     const TOO_SMALL: u32 = 122;
     let library = "advapi32.dll";
@@ -640,7 +641,7 @@ pub fn rights(path: &str) -> Result<Vec<String>, u32> {
     let who = |at: usize| {
         let (mut text, mut size, mut domain, mut room, mut kind) = ([0u16; 256], 256, [0u16; 256], 256, 0);
         let known = at + 68 <= bytes.len()
-            && unsafe { name(0, bytes.as_ptr().add(at), text.as_mut_ptr(), &mut size, domain.as_mut_ptr(), &mut room, &mut kind) } != 0;
+            && unsafe { name(null(), bytes.as_ptr().add(at), text.as_mut_ptr(), &mut size, domain.as_mut_ptr(), &mut room, &mut kind) } != 0;
         if known { ending(&text) } else { "Unbekannt".into() }
     };
     let mut lines = vec![format!("Besitzer: {}", who(number(4) as usize))];

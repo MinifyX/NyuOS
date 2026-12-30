@@ -14,5 +14,7 @@ pub const NOTIFY_QUIET: u32 = 4;
 pub const NOTIFY_MODERN: u32 = 0x100;
 /// Ebenso: Kann sie nicht sofort erscheinen, soll es sie gar nicht geben.
 pub const NOTIFY_NOW: u32 = 0x200;
+/// Ebenso: ohne Klang
+pub const NOTIFY_SILENT: u32 = 0x800;
 /// Zusatz zu `NOTIFY_HIDE`: Auch in der Liste steht sie nicht mehr.
 pub const NOTIFY_FORGET: u32 = 0x400;

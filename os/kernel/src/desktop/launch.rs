@@ -103,8 +103,8 @@ impl Launch {
 }
 /// Hinweis über einem Symbol
 #[derive(Clone, PartialEq)]
-struct Hint {
-    area: Rect,
+pub struct Hint {
+    pub area: Rect,
     title: String,
     text: String,
 }
@@ -119,7 +119,7 @@ pub struct Launches {
     last: u64,
     /// Wo im letzten Bild etwas hüpfte
     areas: Vec<Rect>,
-    hint: Option<Hint>,
+    pub hint: Option<Hint>,
 }
 
 /// Der Kernel hat gestartet, was unter diesem Pfad gewählt wurde.
@@ -369,14 +369,14 @@ impl Desktop {
     }
     pub fn launch_hint_into(&self, canvas: &mut Canvas, cache: &mut TextCache) {
         let Some(Hint { area, title, text }) = &self.launches.hint else { return };
-        canvas.field(area, CONTROL_RADIUS, BORDER, SURFACE);
+        canvas.field(area, CONTROL_RADIUS, tone(BORDER), tone(SURFACE));
         let (left, width, line) = (area.left + 14, area.width() - 28, NORMAL.line(TITLE_SIZE));
         if text.is_empty() {
-            return canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, area.top + (area.height() - line) / 2, width, title, INK);
+            return canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, area.top + (area.height() - line) / 2, width, title, tone(INK));
         }
         let top = area.top + (area.height() - 2 * line) / 2;
-        canvas.text_within(cache, &BOLD, TITLE_SIZE, left, top, width, title, INK);
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top + line, width, text, MUTED);
+        canvas.text_within(cache, &BOLD, TITLE_SIZE, left, top, width, title, tone(INK));
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top + line, width, text, tone(MUTED));
     }
     /// Der Strich unter einem Symbol, solange es lädt. `at` steht in `Pose::line`.
     pub fn launch_line_into(&self, canvas: &mut Canvas, mark: impl Fn(i32, i32) -> Rect, at: i32, inks: &Inks) {

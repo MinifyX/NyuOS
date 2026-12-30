@@ -4,6 +4,7 @@ use crate::{common::*, subclass::{RemoveWindowSubclass, SetWindowSubclass, DefSu
 use alloc::vec::Vec;
 use grafik::{theme, Point, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const IS_WINDOW: u32 = 1;
 const CENTER: u32 = 2;

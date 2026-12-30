@@ -11,6 +11,7 @@ use core::{ops::{Deref, DerefMut}, sync::atomic::{compiler_fence, Ordering::SeqC
 
 pub mod aes;
 pub mod bcrypt;
+pub mod ccm;
 pub mod chacha;
 mod curve;
 pub mod dh;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was sich das Startmenü merkt, in der Registry des Benutzers. Die ist ein Ordner bei ihm: je Schlüssel ein Ordner, je Wert eine
 //! Datei mit der Art und den Daten, genau wie `advapi32` sie anlegt. Gelesen und geschrieben wird mit seinen Rechten.
-use crate::{accounts::{self, User}, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
-    time::{self, MILLISECOND}};
+use crate::{accounts::{self, User}, alarm, care, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
+    time::{self, MILLISECOND}, times};
 use alloc::{format, string::String, vec::Vec};
 use nt::{access::*, *};
 
@@ -13,8 +13,16 @@ const NEWS_VALUES: [&str; 3] = ["Liste", "Stumm", "Nicht stören"];
 /// Die Regler des Mixers
 const SOUND: &str = r"Software\NyuOS\Ton";
 const SOUND_VALUE: &str = "Regler";
+/// Timer, Wecker und Stoppuhr
+const CLOCK: &str = r"Software\NyuOS\Uhr";
+const CLOCK_VALUE: &str = "Stand";
+/// Davor steht der Tag seit 1601. So liest auch die „Uhr“ sie.
+const TIMES_VALUE: &str = "Zeiten";
+const CARE_VALUE: &str = "Wohl";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
+/// Steht hier eine 0, merkt sich NyuOS nichts zuletzt Benutztes. Den Schalter hat „Dateien“.
+const SHOWN: &str = "Zuletzt benutzt";
 /// REG_MULTI_SZ
 const LIST: u32 = 7;
 const MOST_LINES: usize = 1000;
@@ -42,6 +50,24 @@ fn encode(lines: &[String]) -> Vec<u8> {
 }
 pub fn read(key: &str, name: &str, who: &Token) -> Option<Vec<String>> {
     decode(&super::files::open(&format!("{key}\\={name}"), who)?.load().ok()?)
+}
+/// Will der Benutzer sehen, was er zuletzt benutzt hat? Ab Werk ja.
+fn shows_recent(key: &str, who: &Token) -> bool {
+    let value = super::files::open(&format!("{key}\\={SHOWN}"), who).and_then(|file| file.load().ok());
+    value.as_deref() != Some(&[4, 0, 0, 0, 0, 0, 0, 0])
+}
+/// Leert die Liste von `shell32`, falls etwas darin steht.
+fn clear_files(key: &str, who: &Token) {
+    if read(key, FILES, who).is_some_and(|lines| !lines.is_empty()) {
+        let _ = write(key, FILES, &[], who); // Beim nächsten Mal wieder.
+    }
+}
+/// Hat der Benutzer „Zuletzt benutzt“ gerade ausgeschaltet, soll das Menü es schon beim nächsten Öffnen nicht mehr zeigen.
+pub fn heed_switch(user: &User, who: &Token) {
+    if start::has_recent() && !shows_recent(&key(user, KEY), who) {
+        start::forget_used(user.id);
+        start::WANTED.signal();
+    }
 }
 /// Erst daneben, dann tauschen, so liest niemand etwas Halbes.
 pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(), Status> {
@@ -72,10 +98,16 @@ pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(),
 }
 
 /// Was von wem zuletzt gespeichert wurde
-static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 5])>> = Mutex::new(None);
+static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 6])>> = Mutex::new(None);
 /// Lädt, was sich das Menü für diesen Benutzer merkt, oder speichert, was sich daran geändert hat. Liefert, was er zuletzt benutzt hat.
 pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
     let (key, mut saved) = (key(user, KEY), SAVED.lock());
+    let shows = shows_recent(&key, who);
+    if !shows {
+        // Vor dem Speichern, sonst stünde das eben Geöffnete kurz in der Registry.
+        start::forget_used(user.id);
+        clear_files(&key, who);
+    }
     let memory = match start::memory_of(user.id) {
         Some((memory, changed)) => {
             if changed {
@@ -99,6 +131,9 @@ pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
             memory
         }
     };
+    if !shows {
+        return Vec::new();
+    }
     let mut recent = memory.used;
     recent.extend(read(&key, FILES, who).unwrap_or_default().iter().filter_map(|line| read_used(line)));
     recent.sort_by(|a, b| b.0.cmp(&a.0));
@@ -143,6 +178,42 @@ pub fn save_sound(id: u32) {
     }
 }
 
+/// Dasselbe für Timer und Wecker
+pub fn keep_clock(user: &User, who: &Token) {
+    if alarm::is_loaded(user.id) {
+        return save_clock(user.id);
+    }
+    alarm::load(user.id, &read(&key(user, CLOCK), CLOCK_VALUE, who).unwrap_or_default());
+    let today = alarm::wall() / 86_400;
+    times::load(user.id, today, &read(&key(user, CLOCK), &format!("{TIMES_VALUE} {today}"), who).unwrap_or_default());
+    care::load(user.id, today, &read(&key(user, CLOCK), &format!("{CARE_VALUE} {today}"), who).unwrap_or_default());
+}
+/// Speichert, was die Zeiterfassung gezählt hat, im Lauf des Tages nur alle Minuten einmal.
+pub fn save_times(id: u32, now: bool) {
+    let days = times::unsaved(id, now);
+    if let Some(user) = accounts::find(id).filter(|_| !days.is_empty()) {
+        for (date, lines) in days {
+            // Geht es schief, steht der laufende Tag beim nächsten Mal wieder ganz da.
+            let _ = write(&key(&user, CLOCK), &format!("{TIMES_VALUE} {date}"), &lines, &user.token());
+        }
+    }
+}
+/// Dasselbe fürs Wohlbefinden
+pub fn save_care(id: u32, now: bool) {
+    let days = care::unsaved(id, now);
+    if let Some(user) = accounts::find(id).filter(|_| !days.is_empty()) {
+        for (date, lines) in days {
+            let _ = write(&key(&user, CLOCK), &format!("{CARE_VALUE} {date}"), &lines, &user.token());
+        }
+    }
+}
+pub fn save_clock(id: u32) {
+    let (Some(lines), Some(user)) = (alarm::unsaved(id), accounts::find(id)) else { return };
+    if write(&key(&user, CLOCK), CLOCK_VALUE, &lines, &user.token()).is_err() {
+        alarm::save_again(id);
+    }
+}
+
 #[cfg(feature = "selftest")]
 pub fn test() {
     let lines = ["Büro|C:\\ä.exe".into(), "b".into()];
@@ -161,4 +232,25 @@ pub fn test_disk() {
         assert!(read(&key, "Probe", &who).as_deref() == Some(lines));
     }
     assert!(read(&key, "Nichts", &who).is_none());
+    // Der Schalter für „Zuletzt benutzt“, so wie `advapi32` ihn schreibt
+    let switch = |data: Option<&[u8]>| {
+        let path = wide(&format!("{key}\\={SHOWN}"));
+        match data {
+            Some(data) => {
+                let request = Request { access: FILE_ALL, share: 0, disposition: FILE_OVERWRITE_IF, ..Request::reading() };
+                let (file, ..) = fat::open_as(&path, Some(&who), &request).unwrap();
+                file.write(Start::At(0), data.len() as u64, |place| {
+                    place.copy_from_slice(&data[..place.len()]);
+                    Ok(())
+                }).unwrap();
+            }
+            None => _ = fat::open_as(&path, Some(&who), &Request { access: DELETE, options: FILE_DELETE_ON_CLOSE, ..Request::reading() }).unwrap(),
+        }
+        shows_recent(&key, &who)
+    };
+    assert!(shows_recent(&key, &who) && !switch(Some(&[4, 0, 0, 0, 0, 0, 0, 0])) && switch(Some(&[4, 0, 0, 0, 1, 0, 0, 0])) && switch(Some(&[1, 0, 0, 0, 0, 0])));
+    assert!(switch(None));
+    write(&key, FILES, &["5|a".into()], &who).unwrap();
+    clear_files(&key, &who);
+    assert!(read(&key, FILES, &who) == Some(Vec::new()));
 }

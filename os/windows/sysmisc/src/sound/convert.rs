@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Von jeder Form, die Programme liefern, zu Paaren mit 48000 Hertz und 16 Bit
+//! Von jeder Form, die Programme liefern, zu Paaren mit 48000 Hertz und 16 Bit, und für das Mikrofon zurück
 use super::math::sin;
 use alloc::{vec, vec::Vec};
 use core::f64::consts::PI;
@@ -73,29 +73,60 @@ const HALF: usize = 16;
 const TAPS: usize = 2 * HALF;
 /// So viele Zwischenstellen sind vorberechnet, dazwischen zählt die gerade Linie.
 const STEPS: usize = 256;
-pub struct Converter {
-    format: Format,
+/// Ändert die Rate.
+struct Turner {
+    from: u32,
+    to: u32,
     /// Gewichte je Zwischenstelle, leer bei gleicher Rate
     weights: Vec<[f32; TAPS]>,
-    /// Was noch gebraucht wird, und wo dazwischen das nächste Paar liegt, in 1/48000 des Abstands
+    /// Was noch gebraucht wird, und wo dazwischen das nächste Paar liegt, in Teilen des Abstands, ein ganzer ist `to`
     old: Vec<[f32; 2]>,
     between: u32,
 }
+/// Vom Programm zum Kernel
+pub struct Converter {
+    format: Format,
+    turner: Turner,
+}
 impl Converter {
     pub fn new(format: Format) -> Self {
-        let same = format.rate == SOUND_RATE;
-        Converter { format, weights: if same { Vec::new() } else { weights(format.rate) }, old: if same { Vec::new() } else { vec![[0.0; 2]; HALF] }, between: 0 }
+        Converter { format, turner: Turner::new(format.rate, SOUND_RATE) }
     }
     pub fn convert(&mut self, bytes: &[u8]) -> Vec<[i16; 2]> {
         let format = self.format;
-        let pairs = bytes.chunks_exact(format.frame()).map(|frame| down(frame, format));
+        self.turner.turn(bytes.chunks_exact(format.frame()).map(|frame| down(frame, format)), |pair| pair.map(short))
+    }
+}
+/// Vom Kernel zum Programm
+pub struct Giver {
+    format: Format,
+    turner: Turner,
+}
+impl Giver {
+    pub fn new(format: Format) -> Self {
+        Giver { format, turner: Turner::new(SOUND_RATE, format.rate) }
+    }
+    /// Hängt die Paare in der Form des Programms an.
+    pub fn convert(&mut self, pairs: &[[i16; 2]], out: &mut Vec<u8>) {
+        let format = self.format;
+        for pair in self.turner.turn(pairs.iter().map(|pair| pair.map(|side| f32::from(side) / 32768.0)), |pair| pair) {
+            up(pair, format, out);
+        }
+    }
+}
+impl Turner {
+    fn new(from: u32, to: u32) -> Self {
+        let same = from == to;
+        Turner { from, to, weights: if same { Vec::new() } else { weights(from, to) }, old: if same { Vec::new() } else { vec![[0.0; 2]; HALF] }, between: 0 }
+    }
+    fn turn<T>(&mut self, pairs: impl Iterator<Item = [f32; 2]>, form: impl Fn([f32; 2]) -> T) -> Vec<T> {
         if self.weights.is_empty() {
-            return pairs.map(|pair| pair.map(short)).collect();
+            return pairs.map(form).collect();
         }
         self.old.extend(pairs);
-        let (mut at, mut out) = (0, Vec::with_capacity(self.old.len() * SOUND_RATE as usize / format.rate as usize + 1));
+        let (mut at, mut out) = (0, Vec::with_capacity(self.old.len() * self.to as usize / self.from as usize + 1));
         while at + TAPS <= self.old.len() {
-            let place = self.between as f32 * STEPS as f32 / SOUND_RATE as f32;
+            let place = self.between as f32 * STEPS as f32 / self.to as f32;
             let (step, rest) = (place as usize, place - place as usize as f32);
             let mut sum = [0f32; 2];
             for ((pair, one), next) in self.old[at..at + TAPS].iter().zip(&self.weights[step]).zip(&self.weights[step + 1]) {
@@ -103,21 +134,21 @@ impl Converter {
                 sum[0] += pair[0] * weight;
                 sum[1] += pair[1] * weight;
             }
-            out.push(sum.map(short));
-            self.between += format.rate;
-            at += (self.between / SOUND_RATE) as usize;
-            self.between %= SOUND_RATE;
+            out.push(form(sum));
+            self.between += self.from;
+            at += (self.between / self.to) as usize;
+            self.between %= self.to;
         }
         // Bei sehr hohen Raten kann der nächste Schritt schon hinter dem Vorhandenen liegen.
         let done = at.min(self.old.len());
         self.old.drain(..done);
-        self.between += (at - done) as u32 * SOUND_RATE;
+        self.between += (at - done) as u32 * self.to;
         out
     }
 }
-fn weights(rate: u32) -> Vec<[f32; TAPS]> {
+fn weights(from: u32, to: u32) -> Vec<[f32; TAPS]> {
     // Was über der halben kleineren Rate liegt, muss weg, sonst klingt es falsch mit.
-    let edge = f64::from(SOUND_RATE.min(rate)) / f64::from(rate) * 0.94;
+    let edge = f64::from(to.min(from)) / f64::from(from) * 0.94;
     (0..=STEPS).map(|step| {
         let shift = step as f64 / STEPS as f64;
         let all: [f64; TAPS] = core::array::from_fn(|at| {
@@ -138,6 +169,28 @@ fn weights(rate: u32) -> Vec<[f32; TAPS]> {
 fn short(value: f32) -> i16 {
     let value = value * 32768.0;
     (value + if value < 0.0 { -0.5 } else { 0.5 }) as i16
+}
+/// Zwei Kanäle auf alle: Mit nur einem hört er beide Seiten, weitere bleiben still.
+fn up(pair: [f32; 2], format: Format, out: &mut Vec<u8>) {
+    for channel in 0..usize::from(format.channels) {
+        let value = match (format.channels, channel) {
+            (1, _) => (pair[0] + pair[1]) / 2.0,
+            (_, 0 | 1) => pair[channel],
+            _ => 0.0,
+        };
+        let whole = |full: f64| {
+            let value = (f64::from(value) * full).clamp(-full, full - 1.0);
+            (value + if value < 0.0 { -0.5 } else { 0.5 }) as i32
+        };
+        match (format.float, format.bits) {
+            (true, 32) => out.extend(value.to_le_bytes()),
+            (true, _) => out.extend(f64::from(value).to_le_bytes()),
+            (_, 8) => out.push((whole(128.0) + 128) as u8),
+            (_, 16) => out.extend((whole(32768.0) as i16).to_le_bytes()),
+            (_, 24) => out.extend(&whole(8_388_608.0).to_le_bytes()[..3]),
+            _ => out.extend(whole(2_147_483_648.0).to_le_bytes()),
+        }
+    }
 }
 /// Alle Kanäle auf zwei. Reihenfolge wie bei Windows: vorn links und rechts, Mitte, Tiefton, hinten, Seite
 fn down(frame: &[u8], format: Format) -> [f32; 2] {

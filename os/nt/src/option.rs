@@ -133,7 +133,86 @@ pub const CONSOLE_FIRST: u32 = 14 * CONSOLE_SIZE_ONE;
 /// Eine der eigenen Farben: oben ihre Nummer, 0 bis 15 die der Programme, 16 Hintergrund, 17 Text, darunter die Farbe
 pub const OPTION_CONSOLE_COLOR: u32 = 9;
 
+/// Hell oder dunkel. Der Wert besteht aus den Teilen darunter, 0 ist der Anfang. Die Stufe, die gerade gilt, steht in `NtUserGetDesktopInfo`.
+pub const OPTION_SHADE: u32 = 10;
+pub const SHADE_MODE: u32 = 3;
+pub const SHADE_LIGHT: u32 = 0;
+pub const SHADE_DIM: u32 = 1;
+pub const SHADE_DARK: u32 = 2;
+/// Nach Uhrzeit, siehe `OPTION_SHADE_TIMES`
+pub const SHADE_DAY: u32 = 3;
+/// Das Hintergrundbild bleibt, wie es ist.
+pub const SHADE_KEEPS_PICTURE: u32 = 4;
+/// Der Wechsel wartet nicht, bis niemand mehr tippt.
+pub const SHADE_AT_ONCE: u32 = 8;
+/// Statt der festen Zeiten gelten Auf- und Untergang der Sonne, siehe `sun`.
+pub const SHADE_SUN: u32 = 16;
+/// Fremde Programme, die im Dunkeln hell bleiben, blenden weniger.
+pub const SHADE_CALM_OTHERS: u32 = 32;
+pub const SHADE_ALL: u32 = 63;
+/// Ab wann es hell ist, langsam ruhiger wird, dunkel und ganz dunkel, je ein Byte in Schritten von zehn Minuten. Hell steht ganz unten.
+pub const OPTION_SHADE_TIMES: u32 = 11;
+/// Ob Programme hell oder dunkel sein sollen, steht neu in der Registry. Jedes Fenster bekommt WM_SETTINGCHANGE mit `SHADE_TOLD` und dazu den Namen,
+/// auf den Browser hören. Dafür ist der Wert 0. Mit 1 sagt ein Programm, dass es selbst dunkel zeichnet.
+pub const OPTION_SHADE_TELL: u32 = 12;
+pub const SHADE_TOLD: u64 = 0x4e59;
+/// Beides steht unter `HKCU\Software\NyuOS\Aussehen`. Der Schreibtisch rechnet daraus aus, was Browser erfahren, 0 = sie bleiben hell.
+pub const SHADE_KEY: &str = r"Software\NyuOS\Aussehen";
+pub const SHADE_BROWSERS: &str = "Browser";
+pub const SHADE_TIMES_FIRST: u32 = shade_times([7 * 6, 16 * 6, 20 * 6, 22 * 6]);
+pub const SHADE_STEPS: u32 = 24 * 6;
+pub const fn shade_times(times: [u32; 4]) -> u32 {
+    times[0] | times[1] << 8 | times[2] << 16 | times[3] << 24
+}
+/// Die vier Zeiten, wenn sie in dieser Reihenfolge kommen und zwischen je zweien wenigstens ein Schritt liegt
+pub const fn shade_parts(times: u32) -> Option<[u32; 4]> {
+    let all = [times & 255, times >> 8 & 255, times >> 16 & 255, times >> 24];
+    let mut at = 0;
+    while at < 4 {
+        // Ab der ersten gezählt, sie dürfen über Mitternacht gehen.
+        if all[at] >= SHADE_STEPS || at > 0 && (all[at] + SHADE_STEPS - all[0]) % SHADE_STEPS <= if at == 1 { 0 } else { (all[at - 1] + SHADE_STEPS - all[0]) % SHADE_STEPS } {
+            return None;
+        }
+        at += 1;
+    }
+    Some(all)
+}
+/// Stufe um diese Minute des Tags, siehe `grafik::shade`: bis 100 gedämpft, ab 101 dunkel, 200 ganz dunkel. Sie ändert sich in kleinen Sprüngen,
+/// bei jedem zeichnet sich alles neu.
+pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
+    let since = |time: u32| (time * 10 + 1440 - times[0] * 10) % 1440;
+    let now = (minute + 1440 - times[0] * 10) % 1440;
+    let [calmer, dark, night] = [1, 2, 3].map(|at| since(times[at]));
+    let part = |from: u32, to: u32| (now - from) * 10 / (to - from);
+    match now {
+        _ if now < calmer => 0,
+        _ if now < dark => part(calmer, dark) * 10,
+        _ if now < night => 101 + part(dark, night) * 9,
+        _ => 200,
+    }
+}
+/// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
+pub const OPTION_CARD: u32 = 13;
+
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {
     ((bar & BAR_WEEK) / BAR_WEEK_ONE).saturating_sub(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn day_gets_dark_step_by_step() {
+        let times = shade_parts(SHADE_TIMES_FIRST).unwrap();
+        for (hour, shade) in [(7, 0), (12, 0), (16, 0), (18, 50), (20, 101), (21, 146), (22, 200), (0, 200), (6, 200)] {
+            assert_eq!(shade_at(times, hour * 60), shade, "{hour} Uhr");
+        }
+        assert_eq!([shade_at(times, 419), shade_at(times, 1199), shade_at(times, 1319)], [200, 90, 182]);
+        // Über Mitternacht
+        let late = shade_parts(shade_times([60, 120, 143, 3])).unwrap();
+        assert_eq!([shade_at(late, 599), shade_at(late, 1430), shade_at(late, 10), shade_at(late, 30)], [200, 101, 146, 200]);
+        assert!(shade_parts(shade_times([42, 42, 120, 132])).is_none() && shade_parts(shade_times([42, 96, 90, 132])).is_none() && shade_parts(shade_times([42, 96, 120, 144])).is_none());
+    }
 }

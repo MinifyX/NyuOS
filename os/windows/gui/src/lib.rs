@@ -5,10 +5,12 @@
 #![allow(clippy::missing_safety_doc)]
 extern crate alloc;
 
+pub mod depth;
 pub mod template;
 
 use alloc::vec::Vec;
 use grafik::{Point, Rect};
+pub use depth::*;
 use nt::shortcut::{Act, Keys, What, ALT, CONTROL, SHIFT};
 
 /// So groß ist BITMAP: vier Zahlen, zwei kurze und ein Zeiger.
@@ -176,6 +178,29 @@ extern "system" {
     pub fn ExtTextOutW(dc: u64, x: i32, y: i32, options: u32, area: *const Rect, text: *const u16, count: u32,
         steps: *const i32) -> i32;
     pub fn GetTextExtentPoint32W(dc: u64, text: *const u16, count: i32, size: *mut [i32; 2]) -> i32;
+}
+
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn NyuUseShade();
+    fn NyuShade() -> u32;
+}
+/// Dieses Programm macht bei Gedämpft und Dunkel mit. `shade` steht im 27. Wort von `NtUserGetDesktopInfo`.
+pub fn use_shade(shade: u32) {
+    grafik::set_shade(shade);
+    unsafe { NyuUseShade() };
+}
+/// Für Bibliotheken: Sie sehen aus wie das Programm, in dem sie gerade laufen.
+pub fn follow_shade() {
+    grafik::set_shade(unsafe { NyuShade() });
+}
+/// Eine Farbe des Designs, wie sie in diesem Programm gerade aussieht
+pub fn own(rgb: u32) -> u32 {
+    grafik::shade::shaded(rgb, unsafe { NyuShade() })
+}
+pub fn own_color(rgb: u32) -> u32 {
+    color(own(rgb))
 }
 
 /// Farbe aus dem Design (0xRRGGBB) als COLORREF

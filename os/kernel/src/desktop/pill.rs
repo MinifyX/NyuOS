@@ -61,7 +61,7 @@ fn between(from: i32, to: i32, part: i32) -> i32 {
     from + (to - from) * part / WHOLE
 }
 /// Zeichnet etwas nur zu `part`. In Streifen, damit es wenig Speicher braucht.
-fn faded(canvas: &mut Canvas, area: &Rect, part: i32, mut draw: impl FnMut(&mut Canvas)) {
+pub(super) fn faded(canvas: &mut Canvas, area: &Rect, part: i32, mut draw: impl FnMut(&mut Canvas)) {
     const STRIP: i32 = 32;
     match part {
         0 => return,
@@ -189,7 +189,7 @@ impl Desktop {
         self.pills.all.retain(|pill| !pill.leaves);
         if self.pills.all.len() >= MOST {
             // Die Nummern steigen, die kleinste ist am längsten da.
-            let oldest = self.pills.all.iter().map(|pill| pill.notice.entry).min();
+            let oldest = self.pills.all.iter().map(|pill| (pill.notice.rings(), pill.notice.entry)).min().map(|oldest| oldest.1);
             self.drop_pills(|other| Some(other.entry) == oldest, Event::Late, false);
         }
         let now = time::now();
@@ -230,6 +230,9 @@ impl Desktop {
             self.tell_program(answer, event);
         }
     }
+    pub fn pill_of(&self, fits: impl Fn(&Notice) -> bool) -> Option<u32> {
+        self.pills.all.iter().find(|pill| !pill.leaves && fits(&pill.notice)).map(|pill| pill.notice.entry)
+    }
     pub fn pill_entries(&self) -> Vec<u32> {
         self.pills.all.iter().filter(|pill| !pill.leaves).map(|pill| pill.notice.entry).collect()
     }
@@ -246,9 +249,18 @@ impl Desktop {
             self.damage_pills();
             return self.look();
         }
-        if part == Part::Close || self.pills.all[at].notice.answered(part) {
+        // Es klingelt weiter, bis jemand darauf antwortet, hier oder im Programm.
+        if part == Part::Body && self.pills.all[at].notice.rings() {
+            return start::choose_path(start::CLOCK.into());
+        }
+        if part == Part::Close && !self.pills.all[at].notice.rings() || self.pills.all[at].notice.answered(part) {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             return self.see_entry(entry);
+        }
+        if let Some(path) = self.pills.all[at].notice.opens() {
+            self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
+            self.see_entry(entry);
+            return start::choose_path(path.into());
         }
         // Dass es angeklickt wurde, erfährt das Programm gleich, nicht auch noch, dass es weg ist.
         self.pills.all[at].notice.shown = false;
@@ -281,11 +293,11 @@ impl Desktop {
                 pill.since = now;
                 told.extend(pill.notice.answer);
             }
-            if matches!(under, Hit::Pill(id, _) if id == entry) {
+            if matches!(under, Hit::Pill(id, _) if id == entry) || pill.notice.rings() {
                 pill.since = now;
             }
             if now >= pill.since + LASTS {
-                if core::mem::take(&mut pill.big) { pill.since = now } else { old.push(entry) }
+                if core::mem::take(&mut pill.big) && !pill.notice.is_brief() { pill.since = now } else { old.push(entry) }
             }
         }
         for answer in &told {
@@ -387,18 +399,27 @@ impl Desktop {
     }
     /// Symbol des Programms, beim System ein Laufwerk oder ein Ausrufezeichen
     fn sender_into(&self, canvas: &mut Canvas, cache: &mut TextCache, notice: &Notice, area: &Rect) {
-        if !notice.is_system() {
+        if !notice.is_system() || !notice.path.is_empty() {
             return self.program_icon_into(canvas, cache, &notice.path, area);
         }
         if notice.is_drive() {
             return self.drive_into(canvas, area);
         }
+        if notice.rings() {
+            return self.sign_into(canvas, area, grafik::sign::TIMER);
+        }
+        if let Some(sign) = notice.mark() {
+            return self.sign_into(canvas, area, sign);
+        }
         if notice.is_keyboard() {
             return self.keyboard_into(canvas, area);
         }
+        if notice.is_good() {
+            return self.good_into(canvas, area);
+        }
         let size = area.width() * 4 / 7;
         canvas.rounded(area, area.width() * 3 / 10, DANGER);
-        news::centered(canvas, cache, area, &BOLD, size, "!", ON_ACCENT);
+        news::centered(canvas, cache, area, &BOLD, size, "!", WHITE);
     }
     /// Ohne Bewegung und ohne Rücksicht auf die Zeit weg
     pub fn clear_pills(&mut self) {

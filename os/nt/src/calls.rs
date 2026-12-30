@@ -259,6 +259,8 @@ macro_rules! calls {
             /// Hat ein Aussteller etwas auf diesem Weg zurückgezogen? `order` und die Antworten stehen in `zert::revoked`, eine für jedes Zertifikat außer
             /// dem letzten. `cached` nicht 0: nur, was schon bekannt ist, sonst dauert es ein paar Sekunden.
             pub fn NyuCheckRevoked(order: *const u8, length: u32, cached: u32, answers: *mut u8, room: u32) -> $crate::Status;
+            /// Installiert oder entfernt ein Paket, siehe `package`. Wie es ausging, meldet der Kernel dem Benutzer selbst. `text` ist UTF-8.
+            pub fn NyuChangePackage(action: u32, text: *const u8, length: u64) -> $crate::Status;
             /// Schaltet ein Gerät ein oder aus, siehe `device`. Das darf nur das Admin Center.
             pub fn NyuChangeDevice(key: u64, action: u32) -> $crate::Status;
             /// Welches Layout eine Tastatur hat, siehe `layout`. Das dürfen nur die Einstellungen.
@@ -274,6 +276,20 @@ macro_rules! calls {
             /// `action` siehe `SOUND_RUN`. Mit 0 statt eines Stroms gilt es für den ganzen PC, das darf kein eingesperrtes Programm.
             pub fn NyuControlSound(stream: u64, action: u32, value: $crate::Full) -> $crate::Status;
             pub fn NyuQuerySound(stream: u64, state: *mut $crate::sound::SoundState) -> $crate::Status;
+            /// Holt höchstens `count` Paare vom Mikrofon ab, `read` ist, wie viele es waren. Wartet nicht.
+            pub fn NyuReadSound(stream: u64, pairs: *mut [i16; 2], count: u32, read: *mut u32) -> $crate::Status;
+            /// Welche Programme ans Mikrofon dürfen, siehe `hearing`. Ändern dürfen es nur die Einstellungen. `buffer` ist bei `HEAR_LIST` der Platz für den
+            /// Text und sonst der Pfad des Programms, beides in UTF-8. `needed` ist nur dort nötig.
+            pub fn NyuMicrophone(action: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            /// Timer, Wecker und Stoppuhr des Benutzers, siehe `uhrwerk`. `order` ist ein Auftrag in UTF-8, mit `length` 0 kommt der Stand als Text nach
+            /// `buffer`. In `result` steht dann, wie lang er ist, sonst die Kennung, um die es ging.
+            pub fn NyuTimers(order: *const u8, length: u32, buffer: *mut u8, room: u32, result: *mut u32) -> $crate::Status;
+            /// Verbindet mit einer Freigabe auf einem anderen Rechner oder trennt sie, siehe `share`. `letter` 0: ohne Laufwerk. Das kann einige
+            /// Sekunden dauern.
+            pub fn NyuChangeShare(action: u32, letter: u32, address: *const $crate::net::SocketAddress, text: *const u16, units: u64) -> $crate::Status;
+            /// Die Verbindungen des Benutzers, je Zeile `Buchstabe|\\server\freigabe|Benutzername|Zustand|Netz|Adresse`, oder mit `server` dessen Freigaben,
+            /// `Name|Art|Bemerkung`. Zeilen enden mit `\n`, `length` und `needed` zählen Bytes.
+            pub fn NyuQueryShares(server: *const u16, units: u64, buffer: *mut u16, length: u32, needed: *mut u32) -> $crate::Status;
             pub fn NyuHotKey(window: u32, number: u32, keys: u32) -> $crate::Status;
             /// Woran eine unserer Bibliotheken gescheitert ist, gleich bevor sie das Programm beendet. Steht dann im Ereignisprotokoll. `text` ist UTF-8.
             pub fn NyuLastWords(text: *const u8, length: u64, place: u64) -> $crate::Status;

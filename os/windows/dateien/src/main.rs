@@ -110,6 +110,8 @@ pub enum Action {
     Favor,
     /// Aus „Zuletzt benutzt“ nehmen
     Forget,
+    /// „Zuletzt benutzt“ merken und zeigen oder nicht
+    Recent,
     /// Den Ordner öffnen, in dem es liegt
     Reveal,
     /// Zeigt in „Speicherplatz“, was dieses Laufwerk belegt.
@@ -299,7 +301,8 @@ impl App {
     fn measure(&mut self) {
         self.free = match &self.pane().place {
             Place::Start => None, // Dort steht es auf jeder Karte.
-            place => disk::space(place.folder().unwrap_or(&units("C:\\"))),
+            // Einen anderen Rechner fragt das Fenster nie selbst.
+            place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).filter(|path| !disk::is_far(path)).and_then(|path| disk::space(&path)),
         };
     }
     /// Schiebt die Felder an ihren Platz oder versteckt sie.
@@ -326,7 +329,9 @@ unsafe fn paint(window: u64) {
         let mut info = Paint::default();
         BeginPaint(window, &mut info);
         EndPaint(window, &info);
-        TINT.store(ui::screen()[19], Relaxed);
+        let look = ui::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
         return desk::draw(window);
     }
     paint_with(window, |client, dc| {
@@ -339,7 +344,9 @@ unsafe fn paint_with(window: u64, work: impl FnOnce(Rect, u64)) {
     let mut info = Paint::default();
     let screen = BeginPaint(window, &mut info);
     let client = size(window);
-    TINT.store(ui::screen()[19], Relaxed);
+    let look = ui::screen();
+    gui::use_shade(look[26]);
+    TINT.store(look[19], Relaxed);
     // Erst im Speicher, sonst flackert es.
     let dc = CreateCompatibleDC(screen);
     let bitmap = CreateCompatibleBitmap(screen, client.right.max(1), client.bottom.max(1));
@@ -423,7 +430,13 @@ unsafe fn ticked(window: u64) {
     }
     let (front, now) = (app.front.then_some(app.tab), GetTickCount64());
     for (at, pane) in app.tabs.iter_mut().enumerate().flat_map(|(at, tab)| tab.panes.iter_mut().map(move |pane| (at, pane))) {
-        let due = front == Some(at) && pane.place == Place::Start && !pane.loading && now - pane.read > start::EVERY;
+        // Was auf einem anderen Rechner geschieht, meldet auch niemand.
+        let every = match &pane.place {
+            Place::Start => start::EVERY,
+            _ if pane.far => folder::FAR_EVERY,
+            _ => u64::MAX,
+        };
+        let due = front == Some(at) && !pane.loading && now - pane.read > every;
         if due || pane.changed() {
             pane.load(window);
         }
@@ -1158,6 +1171,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         // WM_SIZE, 1 = verkleinert
         0x5 if first != 1 => update(window),
+        // WM_SYSCOLORCHANGE
+        0x15 if app(window).is_some_and(|app| app.desk.is_some()) => desk::tell_shade(),
         0x1a | 0x7e if app(window).is_some_and(|app| app.desk.is_some()) => desk::changed(window, message == 0x7e),
         0x1a | 0x7e => update(window),
         0xf => paint(window),

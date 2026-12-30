@@ -9,10 +9,14 @@
 use crate::{fat::{self, Request}, helper, network, println, scheduler::{self, sleep_until, NORMAL}, security::Token, time::{self, SystemTime, SECOND}};
 use alloc::{format, vec::Vec};
 use nt::{access::*, Status};
+use krypto::hash::{Hash, Sha256};
 use zert::{lists::{self, ANCHOR}, Roots};
 
 const ROOTS: &str = r"C:\Windows\Aussteller";
 const BLOCKED: &str = r"C:\Windows\Gesperrt";
+/// Prüfsummen aller Aussteller aus der letzten Liste, die der Kernel selbst von Microsoft angenommen hat, je 32 Bytes
+const TAKEN: &str = r"C:\Windows\Aussteller.sum";
+const TAKEN_NEW: &str = r"C:\Windows\Aussteller.stm";
 const SWITCH: &str = r"C:\Windows\Registry\Software\Policies\Microsoft\SystemCertificates\AuthRoot\=DisableRootAutoUpdate";
 /// Erst soll die Uhr stimmen, sonst scheinen die Listen aus der Zukunft zu kommen.
 const FIRST: u64 = 60 * SECOND;
@@ -33,6 +37,10 @@ fn load(place: &str) -> Vec<u8> {
 pub fn roots() -> Roots {
     Roots::for_programs(load(ROOTS)).with_blocked(load(BLOCKED))
 }
+/// Wer bei Programmen als Aussteller gilt und wen davon der Kernel selbst von Microsoft hat, für `watch`
+pub fn listed() -> (Roots, Vec<u8>) {
+    (Roots::for_programs(load(ROOTS)), fat::open(&wide(TAKEN)).and_then(|file| file.load()).unwrap_or_default())
+}
 /// Gibt eine neue Fassung an alle weiter. Klappt das nicht, weil gerade jemand liest, dann beim nächsten Mal.
 fn pass_on(place: &str) -> Result<(), Status> {
     let request = Request { access: FILE_ALL, share: 0, ..Request::reading() };
@@ -48,7 +56,7 @@ fn keep(place: &str, bytes: &[u8]) -> Result<(), Status> {
 /// Holt beide Listen. Liefert, welche davon neu ist.
 fn renew([roots, blocked]: [&str; 2], anchor: &[u8]) -> Result<[bool; 2], Status> {
     let order = ((HELP * 3 / 4 * 1000 / SECOND) as u32).to_le_bytes();
-    let bytes = helper::run("aussteller", &order, Token::collecting()?, HELP, MOST)?;
+    let bytes = helper::run("aussteller", &order, Token::collecting()?, HELP, MOST, true)?;
     let (mut rest, mut parts) = (&bytes[..], Vec::new());
     while let Some((length, after)) = rest.split_first_chunk() {
         let (part, after) = after.split_at_checked(u32::from_le_bytes(*length) as usize).ok_or(Status::INVALID_PARAMETER)?;
@@ -63,6 +71,11 @@ fn renew([roots, blocked]: [&str; 2], anchor: &[u8]) -> Result<[bool; 2], Status
     let found = [(roots, lists::authorities(new_roots, &load(roots), more, anchor, now)), (blocked, lists::blocked(new_blocked, &load(blocked), anchor, now))];
     for (place, list) in &found {
         if let Some(list) = list {
+            // Erst merken, wer dazukommt, sonst hielte `watch` ihn kurz für untergeschoben.
+            if *place == ROOTS {
+                let sums: Vec<u8> = Roots::for_programs(list.clone()).iter().flat_map(|one| Sha256::of(&[one.raw()])).collect();
+                fat::replace(TAKEN, TAKEN_NEW, &sums)?;
+            }
             keep(place, list)?;
         }
     }

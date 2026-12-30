@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Merkt sich, welche Dateien der Benutzer geöffnet hat, für „Zuletzt benutzt“ im Startmenü. Der Kernel liest es dort, siehe
-//! `shell/memory.rs`. Je Zeile stehen Zeit und Pfad.
+//! `shell/memory.rs`. Je Zeile stehen Zeit und Pfad. Will der Benutzer das nicht, steht unter `SHOWN` eine 0 und die Liste ist leer.
 use alloc::{format, vec, vec::Vec};
 
 const USER: u64 = 0x8000_0001;
 const KEY: &str = r"Software\NyuOS\Startmenü";
 const NAME: &str = "Dateien";
+const SHOWN: &str = "Zuletzt benutzt";
 const LIST: u32 = 7; // REG_MULTI_SZ
 const MOST: usize = 20;
 
@@ -13,6 +14,7 @@ const MOST: usize = 20;
 #[link(name = "advapi32", kind = "raw-dylib")]
 extern "system" {
     fn RegGetValueW(root: u64, path: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+    fn RegDeleteKeyValueW(root: u64, path: *const u16, name: *const u16) -> u32;
     fn RegSetKeyValueW(root: u64, path: *const u16, name: *const u16, kind: u32, data: *const u8, size: u32) -> u32;
 }
 #[bridge::import]
@@ -23,7 +25,13 @@ extern "system" {
 
 /// Setzt `path` nach vorn. Klappt es nicht, fehlt es im Menü, mehr passiert nicht.
 pub unsafe fn add(path: &[u16]) {
-    let [key, name] = [KEY, NAME].map(|text| text.encode_utf16().chain([0]).collect::<Vec<u16>>());
+    let [key, name, shown] = [KEY, NAME, SHOWN].map(|text| text.encode_utf16().chain([0]).collect::<Vec<u16>>());
+    let (mut wanted, mut size) = (1u32, 4);
+    // RRF_RT_REG_DWORD
+    if RegGetValueW(USER, key.as_ptr(), shown.as_ptr(), 0x10, core::ptr::null_mut(), (&raw mut wanted).cast(), &mut size) == 0 && wanted == 0 {
+        RegDeleteKeyValueW(USER, key.as_ptr(), name.as_ptr());
+        return;
+    }
     // In Bytes, Platz für 20 lange Pfade
     let mut old = vec![0u16; MOST * 300];
     let mut size = 2 * old.len() as u32;

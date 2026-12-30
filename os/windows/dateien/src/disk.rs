@@ -13,6 +13,7 @@ extern "system" {
     fn GetSystemTimeAsFileTime(now: *mut nt::Full);
     fn GetDiskFreeSpaceExW(folder: *const u16, usable: *mut nt::Full, all: *mut nt::Full, free: *mut nt::Full) -> i32;
     fn GetLogicalDrives() -> u32;
+    fn GetDriveTypeW(root: *const u16) -> u32;
     fn GetVolumeInformationW(root: *const u16, name: *mut u16, name_size: u32, serial: u64, longest: u64, flags: u64, system: u64, system_size: u32) -> i32;
     pub fn CreateThread(security: u64, stack: u64, entry: unsafe extern "system" fn(u64) -> u32, argument: u64, flags: u32, id: u64) -> u64;
     pub fn FindFirstChangeNotificationW(name: *const u16, tree: i32, filter: u32) -> u64;
@@ -20,6 +21,11 @@ extern "system" {
     pub fn FindCloseChangeNotification(watch: u64) -> i32;
     pub fn WaitForSingleObject(handle: u64, time: u32) -> u32;
     pub fn Sleep(time: u32);
+}
+#[bridge::import]
+#[link(name = "mpr", kind = "raw-dylib")]
+extern "system" {
+    pub fn WNetRestoreConnectionW(window: u64, letter: *const u16) -> u32;
 }
 pub const FOLDER: u32 = 0x10;
 pub const HIDDEN: u32 = 2;
@@ -82,6 +88,56 @@ pub fn any(path: &[u16], fits: impl Fn(u32) -> bool) -> bool {
         good
     }
 }
+/// Liegt das auf einem anderen Rechner? Danach zu fragen kostet nichts.
+pub fn is_far(path: &[u16]) -> bool {
+    const REMOTE: u32 = 4;
+    match path {
+        [92, 92, first, ..] => *first != 63,
+        [letter, 58, ..] => unsafe { GetDriveTypeW([*letter, 58, 92, 0].as_ptr()) == REMOTE },
+        _ => false,
+    }
+}
+/// Zu welcher Freigabe ein Laufwerk gehört, und ob der Server zuletzt geantwortet hat
+fn share(letter: u16) -> Option<(String, bool)> {
+    let (mut buffer, mut needed) = (alloc::vec![0u16; 16 << 10], 0);
+    let status = unsafe { client::ntdll::NyuQueryShares(core::ptr::null(), 0, buffer.as_mut_ptr(), 2 * buffer.len() as u32, &mut needed) };
+    if status != nt::Status::SUCCESS {
+        return None;
+    }
+    text(&buffer[..needed as usize / 2]).lines().find_map(|line| {
+        let mut parts = line.split('|');
+        let (own, path) = (parts.next()?, parts.next()?);
+        let ready = parts.nth(1)?.parse() == Ok(nt::share::SHARE_READY);
+        (units(own) == [letter]).then(|| (path.into(), ready))
+    })
+}
+/// Lohnt es sich zu warten? Liegt etwas auf einem Server, von dem gerade nichts kommt, reißt er sonst alles andere mit.
+pub fn is_near(path: &[u16]) -> bool {
+    !is_far(path) || path.get(1) == Some(&58) && share(path[0]).is_some_and(|(_, ready)| ready)
+}
+/// Für Kleinigkeiten, die das Fenster gleich selbst erledigt: Antwortet der Ort? Auf ein fernes Laufwerk wartet es höchstens eine Sekunde.
+pub fn answers(path: &[u16]) -> bool {
+    use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    if !is_far(path) {
+        return true;
+    }
+    let (state, place) = (alloc::sync::Arc::new(AtomicU32::new(0)), path.to_vec());
+    let told = state.clone();
+    spawn(Box::new(move || {
+        // Dass es etwas nicht gibt, ist auch eine Antwort.
+        let good = !matches!(real::info(&place), Err(53 | 58 | 59 | 64 | 121));
+        told.store(1 + u32::from(good), Relaxed);
+    }));
+    for _ in 0..100 {
+        if state.load(Relaxed) != 0 {
+            break;
+        }
+        unsafe { Sleep(10) };
+    }
+    state.load(Relaxed) == 2
+}
+/// Steht da, wenn `answers` Nein sagt.
+pub const SILENT: &str = "Der andere Rechner antwortet gerade nicht.";
 /// Ganzer und freier Platz
 pub fn space(path: &[u16]) -> Option<(u64, u64)> {
     let (mut all, mut free) = (0, 0);
@@ -93,6 +149,12 @@ pub fn drives() -> Vec<Path> {
 }
 /// Wie bei Windows, `Daten (D:)`
 pub fn title(root: &[u16]) -> String {
+    if is_far(root) {
+        // Den Namen weiß schon der Kernel, dafür braucht es den Server nicht.
+        let share = share(root[0]).map(|(path, _)| path).unwrap_or_default();
+        let name = share.rsplit('\\').next().filter(|name| !name.is_empty()).unwrap_or("Netzlaufwerk");
+        return format!("{name} ({})", text(&root[..2]));
+    }
     let mut label = [0u16; 64];
     unsafe { GetVolumeInformationW(ended(root).as_ptr(), label.as_mut_ptr(), 64, 0, 0, 0, 0, 0) };
     let label = text(label.split(|&unit| unit == 0).next().unwrap_or(&[]));
@@ -145,6 +207,9 @@ pub fn reason(error: u32) -> &'static str {
         32 | 33 => "ist noch geöffnet",
         NO_BIN => "geht hier nicht",
         EXISTS | 183 => "den Namen gibt es schon",
+        53 | 59 | 64 | 121 => "der andere Rechner antwortet nicht",
+        67 => "diese Freigabe gibt es dort nicht",
+        1326 => "dort stimmt der Benutzername oder das Kennwort nicht",
         111 | 206 => "der Pfad wird zu lang",
         112 => "der Datenträger ist voll",
         123 => "der Name geht nicht",

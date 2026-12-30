@@ -514,7 +514,7 @@ impl Page {
                 let (fill, strokes, name, about) = self.state();
                 let tile = Rect::sized(area.left + TILE_GAP, area.top + (ROW - TILE) / 2, TILE, TILE);
                 round(dc, &tile, 10, color(fill), color(fill));
-                face::icon(dc, &tile.grown(-6), strokes, 0xffffff, fill);
+                face::icon(dc, &tile.grown(-6), strokes, WHITE, fill);
                 let text = Rect { left: beside.left + TILE_GAP, right: area.right - TILE_GAP, ..*area };
                 write(dc, app.fonts[1], Rect { top: area.top + 7, bottom: area.top + 28, ..text }, INK, name, LINE);
                 write(dc, normal, Rect { top: area.top + 27, bottom: area.top + 47, ..text }, MUTED, &about, LINE);
@@ -683,7 +683,7 @@ pub unsafe fn act(window: u64, what: Do) {
             }
         }
         Do::AddProgram => {
-            if let Some(program) = open_file(window, "Programm erlauben", "Programme (*.exe)\0*.exe\0", &wide(r"C:\Programme")) {
+            if let Some(program) = pick::choose(window, "Programm erlauben") {
                 change(window, SHIELD_PROGRAM, 1, &program);
             }
         }

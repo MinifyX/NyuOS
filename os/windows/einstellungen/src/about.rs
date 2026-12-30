@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! „Über dieses System“: was im PC steckt, mit Modell. Nur Festes, was gerade ausgelastet ist, zeigt der Systemmonitor.
-use crate::{hardware::{plain, report, Card, Facts, Section}, *};
+use crate::{naming, hardware::{plain, report, Card, Facts, Section}, *};
 use client::ntdll::NtQuerySystemInformation;
 use nt::{system::*, Status};
 
@@ -19,7 +19,9 @@ extern "system" {
     fn GetSaveFileNameW(request: *mut Request) -> i32;
 }
 
-const VERSION: &str = concat!("Version ", env!("CARGO_PKG_VERSION"), " vom ", env!("STAND"), ", 64 Bit, UEFI");
+const VERSION: &str = concat!("Version ", env!("FASSUNG"), " vom ", env!("STAND"), ", 64 Bit, UEFI");
+/// Name, Version mit Build und Tag der letzten Änderung
+const PARTS: &[[&str; 3]] = include!(concat!(env!("OUT_DIR"), "/teile.rs"));
 const TOP: i32 = 88;
 /// Zeile, Platz für eine Überschrift und zwischen zwei Abschnitten
 const ROW: i32 = 36;
@@ -71,7 +73,10 @@ unsafe fn read() -> Vec<Section> {
     GetDiskFreeSpaceExW(wide("C:\\").as_ptr(), &mut usable, &mut all, &mut free);
     let screen = wallpaper::screen();
     let names = wallpaper::read_file(crate::hardware::NAMES).and_then(|bytes| String::from_utf8(bytes).ok()).unwrap_or_default();
-    report(&Facts { names: &names, smbios: table.get(8..).unwrap_or(&[]), edid: &ask(SYSTEM_SCREEN), shown: (screen[16], screen[17]), cards: &cards, disk: (disk, all), drives: &drives })
+    let parts = Section { title: "Teile von NyuOS".into(), head: vec!["Teil", "Version", "Zuletzt geändert"], rows: PARTS.iter().map(|row| row.map(String::from).to_vec()).collect() };
+    let mut sections = report(&Facts { names: &names, smbios: table.get(8..).unwrap_or(&[]), edid: &ask(SYSTEM_SCREEN), shown: (screen[16], screen[17]), cards: &cards, disk: (disk, all), drives: &drives });
+    sections.push(parts);
+    sections
 }
 /// So hoch wird ein Text, wenn er umbrechen darf.
 unsafe fn tall(dc: u64, text: &str, width: i32) -> i32 {
@@ -93,9 +98,9 @@ impl Page {
     pub fn refresh(&mut self) {
         self.sections = unsafe { read() };
     }
-    fn places(&self, client: &Rect, scroll: i32) -> Vec<Place> {
+    fn places(&self, client: &Rect, scroll: i32, naming: &naming::Page) -> Vec<Place> {
         let (left, width) = (side(client) + EDGE, client.right - side(client) - 2 * EDGE);
-        let top = HEAD + head(width) + GAP - scroll;
+        let top = naming.bottom(client, below(client, scroll)) + GAP;
         let mut ends = [top; 2];
         let half = (width - GAP) / 2;
         unsafe {
@@ -125,8 +130,8 @@ impl Page {
             places
         }
     }
-    pub fn bottom(&self, client: &Rect, scroll: i32) -> i32 {
-        self.places(client, scroll).iter().map(|place| place.area.bottom).max().unwrap_or(HEAD)
+    pub fn bottom(&self, client: &Rect, scroll: i32, naming: &naming::Page) -> i32 {
+        self.places(client, scroll, naming).iter().map(|place| place.area.bottom).max().unwrap_or(HEAD)
     }
     pub unsafe fn paint(&self, app: &App, dc: u64, client: &Rect, (large, section_font): (u64, u64)) {
         let normal = GetStockObject(17);
@@ -140,7 +145,8 @@ impl Page {
         for (area, action) in items(client, app.scroll) {
             app.button(dc, &area, action, if action == Action::About(Do::Copy) { "Alles kopieren" } else { "Als Textdatei speichern" });
         }
-        for (section, place) in self.sections.iter().zip(self.places(client, app.scroll)) {
+        app.naming.paint(app, dc, client, below(client, app.scroll), section_font);
+        for (section, place) in self.sections.iter().zip(self.places(client, app.scroll, &app.naming)) {
             let area = place.area;
             if area.bottom < 0 || area.top - TITLE > client.bottom {
                 continue;
@@ -217,6 +223,10 @@ const WIDTHS: [i32; 2] = [130, 200];
 /// Höhe der Karte oben, im schmalen Fenster stehen die Knöpfe darunter.
 fn head(width: i32) -> i32 {
     if width >= 700 { TOP } else { TOP + 48 }
+}
+/// Hier fängt an, wie der PC heißt.
+pub fn below(client: &Rect, scroll: i32) -> i32 {
+    HEAD + head(client.right - side(client) - 2 * EDGE) + GAP - scroll
 }
 pub fn items(client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
     let (left, right) = (side(client) + EDGE, client.right - EDGE);

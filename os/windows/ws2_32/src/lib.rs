@@ -139,7 +139,7 @@ pub unsafe extern "system" fn __WSAFDIsSet(s: u64, set: *const nt::Word) -> i32 
 }
 #[bridge::export]
 pub unsafe extern "system" fn gethostname(buffer: *mut u8, size: i32) -> i32 {
-    let name = b"nyuos\0";
+    let name = names::own_name() + "\0";
     if buffer.is_null() || (size as isize) < name.len() as isize {
         set_last_error(FAULT);
         return -1;

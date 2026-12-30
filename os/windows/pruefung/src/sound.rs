@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Ton auf drei Wegen: WASAPI, `waveOut` und `PlaySound`. `run.py` nimmt auf, was die Karte bekommt, und misst Höhe und Lautstärke nach.
+//! Vom Mikrofon kommt auf zwei Wegen Stille, denn erlaubt hat es hier niemand. Geprüft wird dabei der Takt.
 use crate::wide;
 use alloc::{vec, vec::Vec};
 use ::com::{guid, Guid};
@@ -36,6 +37,16 @@ extern "system" {
     fn waveOutClose(handle: u64) -> u32;
     fn waveOutGetPosition(handle: u64, time: *mut [u32; 3], size: u32) -> u32;
     fn waveOutGetDevCapsW(device: u64, caps: *mut u8, size: u32) -> u32;
+    fn waveInGetNumDevs() -> u32;
+    fn waveInGetDevCapsW(device: u64, caps: *mut u8, size: u32) -> u32;
+    fn waveInOpen(result: *mut u64, device: u32, format: *const u8, target: u64, instance: u64, flags: u32) -> u32;
+    fn waveInPrepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInUnprepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInAddBuffer(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInStart(handle: u64) -> u32;
+    fn waveInStop(handle: u64) -> u32;
+    fn waveInReset(handle: u64) -> u32;
+    fn waveInClose(handle: u64) -> u32;
     fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
 }
 /// WAVEHDR
@@ -54,6 +65,7 @@ const DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57,
 const ENUMERATOR: Guid = guid(0xa956_64d2, 0x9614, 0x4f35, [0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6]);
 const CLIENT: Guid = guid(0x1cb9_ad4c, 0xdbfa, 0x4c32, [0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2]);
 const RENDER: Guid = guid(0xf294_acfc, 0x3146, 0x4483, [0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2]);
+const CAPTURE: Guid = guid(0xc8ad_bd64, 0xe71e, 0x48a0, [0xa4, 0xde, 0x18, 0x5c, 0x39, 0x5c, 0xd3, 0x17]);
 const CLOCK: Guid = guid(0xcd63_314f, 0x3fba, 0x4a1b, [0x81, 0x2c, 0xef, 0x96, 0x35, 0x87, 0x28, 0xe7]);
 const VOLUME: Guid = guid(0x87ce_5498, 0x68d6, 0x44e5, [0x92, 0x15, 0x6d, 0xa4, 0x7e, 0xf8, 0x83, 0xd8]);
 
@@ -85,10 +97,8 @@ unsafe fn modern() {
     assert_eq!(CoCreateInstance((&DEVICES as *const Guid).cast(), 0, 1, (&ENUMERATOR as *const Guid).cast(), &mut devices), 0);
     let devices = devices as Word;
     let (mut device, mut list, mut count, mut name) = (0, 0, 9u32, null_mut::<u16>());
-    // Aufnehmen geht noch nicht: E_NOTFOUND
-    assert_eq!(call!(devices, 4, 1 => u32, 0 => u32, &mut result => *mut Word), 0x8007_0490);
     assert_eq!(call!(devices, 3, 2 => u32, 1 => u32, &mut list => *mut Word), 0);
-    assert_eq!((call!(list, 3, &mut count => *mut u32), count), (0, 1));
+    assert_eq!((call!(list, 3, &mut count => *mut u32), count), (0, 2));
     assert_eq!(call!(devices, 4, 0 => u32, 0 => u32, &mut device => *mut Word), 0);
     // Über seine Kennung findet man es wieder.
     assert_eq!(call!(device, 5, &mut name => *mut *mut u16), 0);
@@ -163,6 +173,88 @@ unsafe fn modern() {
     }
     CloseHandle(event);
 }
+/// Aufnehmen: Der Takt stimmt, und ohne Ja kommt nur Stille.
+unsafe fn listen() {
+    let mut devices = 0u64;
+    assert_eq!(CoCreateInstance((&DEVICES as *const Guid).cast(), 0, 1, (&ENUMERATOR as *const Guid).cast(), &mut devices), 0);
+    let devices = devices as Word;
+    let (mut device, mut same, mut name, mut client, mut capture, mut wrong) = (0, 0, null_mut::<u16>(), 0, 0, 0);
+    assert_eq!(call!(devices, 4, 1 => u32, 2 => u32, &mut device => *mut Word), 0);
+    assert_eq!(call!(device, 5, &mut name => *mut *mut u16), 0);
+    assert_eq!(call!(devices, 5, name => *const u16, &mut same => *mut Word), 0);
+    // Die zweite Stelle der Kennung nennt die Richtung.
+    assert_eq!(name.add(5).read(), u16::from(b'1'));
+    CoTaskMemFree(name);
+    assert_eq!(call!(same, 3, &CLIENT => *const Guid, 1 => u32, 0 => Word, &mut client => *mut Word), 0);
+    // Ein Kanal, 16000 Hertz, 16 Bit, so nimmt Sprache oft auf.
+    let (format, event, mut frames) = (shape(1, 16_000, 16, 1), CreateEventW(0, 0, 0, null()), 0u32);
+    assert_eq!(call!(client, 3, 0 => u32, 0x8004_0000 => u32, 2_000_000 => i64, 0 => i64, format.as_ptr() => *const u8, null() => *const Guid), 0);
+    assert_eq!((call!(client, 4, &mut frames => *mut u32), frames), (0, 3200));
+    assert_eq!((call!(client, 14, &RENDER => *const Guid, &mut wrong => *mut Word), wrong), (0x8000_4002, 0));
+    assert_eq!(call!(client, 14, &CAPTURE => *const Guid, &mut capture => *mut Word), 0);
+    let (mut data, mut flags, mut place, mut time) = (null_mut::<u8>(), 0u32, 0u64, 0u64);
+    assert_eq!(call!(capture, 3, &mut data => *mut *mut u8, &mut frames => *mut u32, &mut flags => *mut u32, null_mut() => *mut u64, null_mut() => *mut u64), 0x0889_0001);
+    assert_eq!((call!(client, 13, event as Word => Word), call!(client, 10)), (0, 0));
+    let (mut got, mut last, mut again) = (0u32, 0, true);
+    while got < 8000 {
+        assert_eq!(WaitForSingleObject(event, 2000), 0, "Vom Mikrofon kommt nichts");
+        loop {
+            let mut next = 0;
+            assert_eq!(call!(capture, 5, &mut next => *mut u32), 0);
+            if next == 0 {
+                break;
+            }
+            assert_eq!(call!(capture, 3, &mut data => *mut *mut u8, &mut frames => *mut u32, &mut flags => *mut u32, &mut place => *mut u64, &mut time => *mut u64), 0);
+            assert!(frames >= next && frames <= 160 && (place >= last || got == 0) && time != 0, "{frames} {next} {place} {last}");
+            assert!(core::slice::from_raw_parts(data.cast::<i16>(), frames as usize).iter().all(|value| *value == 0), "Das Mikrofon hört ohne Erlaubnis mit");
+            assert_eq!(call!(capture, 4, frames + 1 => u32), 0x8889_0009);
+            // Einmal zurückgelegt, kommt dasselbe noch einmal.
+            if core::mem::take(&mut again) {
+                let before = place;
+                assert_eq!(call!(capture, 4, 0 => u32), 0);
+                assert_eq!(call!(capture, 3, &mut data => *mut *mut u8, &mut frames => *mut u32, &mut flags => *mut u32, &mut place => *mut u64, &mut time => *mut u64), 0);
+                assert!(place == before, "{place} statt {before}");
+            }
+            assert_eq!(call!(capture, 4, frames => u32), 0);
+            (got, last) = (got + frames, place + u64::from(frames));
+        }
+    }
+    assert_eq!((call!(client, 11), call!(client, 12)), (0, 0));
+    for object in [capture, client, same, device, devices] {
+        ::com::release(object.into());
+    }
+    // Dasselbe mit `waveIn`: zwei Kanäle, 44100 Hertz, zwei ganze Stücke, und das dritte kommt halb voll zurück.
+    const SIZE: u32 = size_of::<Header>() as u32;
+    let mut caps = [0u8; 84];
+    assert_eq!((waveInGetNumDevs(), waveInGetDevCapsW(0, caps.as_mut_ptr(), 80), caps[8], caps[76]), (1, 0, b'M', 2));
+    let (format, mut wave) = (shape(2, 44_100, 16, 1), 0);
+    assert_eq!(waveInOpen(&mut wave, u32::MAX, format.as_ptr(), event, 0, 0x5_0000), 0);
+    assert_eq!(waveOutClose(wave), 5, "Das ist keine Ausgabe");
+    let mut sound = [vec![7u8; 17_640], vec![7u8; 17_640], vec![7u8; 176_400]];
+    let mut headers: Vec<Header> = sound.iter_mut().map(|part| Header { data: part.as_mut_ptr() as Word, length: part.len() as u32, recorded: 0, user: 0, flags: 0, loops: 0, next: 0, reserved: 0 }).collect();
+    for header in &mut headers {
+        assert_eq!((waveInPrepareHeader(wave, header, SIZE), waveInAddBuffer(wave, header, SIZE)), (0, 0));
+    }
+    assert_eq!((waveInStart(wave), waveInClose(wave)), (0, 33));
+    let is_done = |header: &Header| (&raw const header.flags).read_volatile() & 0x11 == 1;
+    for _ in 0..400 {
+        if headers[..2].iter().all(is_done) {
+            break;
+        }
+        WaitForSingleObject(event, 10);
+    }
+    Sleep(50);
+    assert_eq!(waveInStop(wave), 0);
+    assert!(headers.iter().all(is_done) && headers[0].recorded == 17_640 && headers[1].recorded == 17_640 && headers[2].recorded > 0 && headers[2].recorded < 176_400, "{:?}", headers.iter().map(|header| (header.flags, header.recorded)).collect::<Vec<_>>());
+    assert!(sound.iter().zip(&headers).all(|(part, header)| part[..header.recorded as usize].iter().all(|byte| *byte == 0) && part[header.recorded as usize..].iter().all(|byte| *byte == 7)));
+    // Zurücksetzen gibt auch ein leeres Stück her.
+    assert_eq!((waveInAddBuffer(wave, &mut headers[0], SIZE), waveInReset(wave), headers[0].flags & 0x11, headers[0].recorded), (0, 0, 1, 0));
+    for header in &mut headers {
+        assert_eq!(waveInUnprepareHeader(wave, header, SIZE), 0);
+    }
+    assert_eq!((waveInClose(wave), waveInClose(wave)), (0, 5));
+    CloseHandle(event);
+}
 /// WAVEFORMATEX
 fn shape(channels: u16, rate: u32, bits: u16, kind: u16) -> Vec<u8> {
     let frame = channels * bits / 8;
@@ -220,15 +312,50 @@ unsafe fn clip() {
     assert_eq!(PlaySoundW(wide("C:\\gibt-es-nicht.wav").as_ptr(), 0, 0x2_0002), 0);
     assert_eq!(PlaySoundW(null(), 0, 0), 1);
 }
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn MessageBeep(kind: u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegSetKeyValueW(key: u64, below: *const u16, name: *const u16, kind: u32, data: *const u8, size: u32) -> u32;
+    fn RegDeleteTreeW(key: u64, below: *const u16) -> u32;
+}
+/// Klänge des Systems: von `MessageBeep`, unter ihrem Namen, getauscht und ausgeschaltet. Was davon herauskommt, prüft auch `run.py`.
+unsafe fn events() {
+    const USER: u64 = 0x8000_0001;
+    const ALIAS: u32 = 0x1_0000;
+    let own = wide(r"AppEvents\Schemes\Apps\.Default\SystemAsterisk");
+    let choose = |file: &str| {
+        let text = wide(file);
+        assert_eq!(RegSetKeyValueW(USER, wide(r"AppEvents\Schemes\Apps\.Default\SystemAsterisk\.Current").as_ptr(), null(), 1, text.as_ptr().cast(), 2 * text.len() as u32), 0);
+    };
+    assert_eq!(MessageBeep(0x10), 1);
+    Sleep(2000);
+    assert_eq!(PlaySoundW(wide("SystemExclamation").as_ptr(), 0, ALIAS), 1);
+    choose(r"C:\Windows\Media\Textnachricht.wav");
+    assert_eq!(MessageBeep(0x40), 1);
+    Sleep(1500);
+    // Still heißt nicht, dass etwas schiefging.
+    choose("");
+    assert_eq!(PlaySoundW(wide("SystemAsterisk").as_ptr(), 0, ALIAS), 1);
+    assert_eq!(PlaySoundW(wide("SystemExit").as_ptr(), 0, ALIAS), 1);
+    assert_eq!(RegDeleteTreeW(USER, own.as_ptr()), 0);
+}
 pub fn run() {
     unsafe {
         assert_eq!(CoInitializeEx(0, 0), 0);
         modern();
+        listen();
         CoUninitialize();
         Sleep(100);
         older();
         Sleep(100);
         clip();
+        Sleep(200);
+        events();
         Sleep(200);
     }
 }

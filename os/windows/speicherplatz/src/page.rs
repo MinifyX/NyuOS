@@ -18,7 +18,6 @@ const TIGHT: i32 = 720;
 const SWITCH: i32 = 178;
 const TOP: i32 = 125;
 const STEP: i32 = 22;
-const SELECTED: u32 = 0xe2e1e7;
 /// Eine Farbe je Eintrag, der größte zuerst. Was danach kommt, ist grau.
 const COLORS: [u32; ordner::usage::SINGLE] = [0x1f9d76, 0x2f8fe0, 0x5f5d66, 0xe8628f, 0x8a5ce6, 0xe58a2b, 0xb07a2a];
 const OTHERS: u32 = 0x86858e;
@@ -484,8 +483,7 @@ fn foot(ui: &mut Ui, tree: &Tree) {
     } else {
         // Der Knopf bleibt an seiner Stelle und ist nur blass.
         let area = Rect::sized(client.right - EDGE - ui.button_width("Löschen …"), top, ui.button_width("Löschen …"), 32);
-        ui.round(&area, CONTROL_RADIUS, SURFACE, BORDER);
-        ui.write(Font::Normal, area, FAINT, "Löschen …", CENTER);
+        ui.resting(&area, "Löschen …");
         ui.buttons(area.left - 8, top, &[("Im Dateimanager zeigen", Action::Show, false)])
     };
     let mut area = if client.right < TIGHT { Rect::sized(EDGE, client.bottom - 80, client.right - 2 * EDGE, 24) } else { Rect::new(EDGE, top, left - 12, top + 32) };

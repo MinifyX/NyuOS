@@ -10,8 +10,10 @@ use grafik::{Canvas, Color, Font};
 /// So viel passt hinein, und so viel in ein Feld, dem niemand mehr erlaubt
 const MOST: usize = 260;
 const USUAL: usize = 128;
-/// Durchmesser der Punkte, die ein Kennwort verdecken
-const DOT: i32 = 8;
+/// Durchmesser der Punkte, die ein Kennwort verdecken, bei diesem Abstand
+fn dot(step: i32) -> i32 {
+    if step > 18 { 14 } else { 8 }
+}
 
 fn wipe(text: &mut [char]) {
     text.iter_mut().for_each(|c| unsafe { core::ptr::write_volatile(c, '\0') });
@@ -353,27 +355,28 @@ impl Typed {
         let x = |at: usize| room.left + place.width(&text[first..at.max(first)]);
         let whole = place.dots.unwrap_or(1);
         let last = (first..text.len()).find(|&at| x(at) + whole > room.right).unwrap_or(text.len());
+        let on = if accent == tone(ACCENT) { tone(ON_ACCENT) } else { WHITE };
         let height = place.font.line(place.size);
         let y = room.top + (room.height() - height) / 2;
         let selection = if focus { self.selection() } else { 0..0 };
         let (start, end) = (selection.start.clamp(first, last), selection.end.clamp(first, last));
         // Punkte stehen links in ihrem Abstand, die Auswahl soll sie in der Mitte haben.
-        let aside = place.dots.map_or(0, |step| (step - DOT) / 2);
+        let aside = place.dots.map_or(0, |step| (step - dot(step)) / 2);
         let marked = Rect::new(x(start) - aside, y, x(end) - aside, y + height);
         let mut canvas = canvas.clipped(&Rect::new(room.left - 4, room.top, room.right + 4, room.bottom));
         if start < end {
             canvas.fill(&marked, accent);
         }
-        if place.dots.is_some() {
+        if let Some(dot) = place.dots.map(dot) {
             for at in first..last {
-                let color = if (start..end).contains(&at) { ON_ACCENT } else { ink };
-                canvas.rounded(&Rect::sized(x(at), room.top + room.height() / 2 - DOT / 2, DOT, DOT), DOT / 2, color);
+                let color = if (start..end).contains(&at) { on } else { ink };
+                canvas.rounded(&Rect::sized(x(at), room.top + room.height() / 2 - dot / 2, dot, dot), dot / 2, color);
             }
         } else {
             spell(&text[first..last], |text| {
                 canvas.text(cache, place.font, place.size, room.left, y, text, ink);
                 if start < end {
-                    canvas.clipped(&marked).text(cache, place.font, place.size, room.left, y, text, ON_ACCENT);
+                    canvas.clipped(&marked).text(cache, place.font, place.size, room.left, y, text, on);
                 }
             });
         }
@@ -383,11 +386,12 @@ impl Typed {
     }
 }
 /// Punkte ohne Text dahinter. Liefert, wo die Schreibstelle dann ist.
-pub fn dots(canvas: &mut Canvas, place: &Place, count: usize) -> i32 {
-    let (room, step) = (&place.room, place.dots.unwrap_or(DOT));
+pub fn dots(canvas: &mut Canvas, place: &Place, count: usize, ink: Color) -> i32 {
+    let (room, step) = (&place.room, place.dots.unwrap_or(8));
+    let dot = dot(step);
     let count = (count as i32).min((room.width() / step).max(0));
     for at in 0..count {
-        canvas.rounded(&Rect::sized(room.left + at * step, room.top + room.height() / 2 - DOT / 2, DOT, DOT), DOT / 2, INK);
+        canvas.rounded(&Rect::sized(room.left + at * step, room.top + room.height() / 2 - dot / 2, dot, dot), dot / 2, ink);
     }
     room.left + count * step
 }

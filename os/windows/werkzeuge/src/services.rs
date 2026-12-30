@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `sc` verwaltet Dienste, `net start` und `net stop` starten und beenden sie. Installer rufen beides gern auf.
+//! `sc` verwaltet Dienste, `net start` und `net stop` starten und beenden sie. Der Rest von `net` steht in `shares.rs`. Installer rufen beides gern auf.
 use crate::{sys, tool::{fail, say, Word, Work}};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ptr::{null, null_mut};
@@ -489,8 +489,11 @@ fn net_failed(error: u32) -> Work {
 pub fn net(words: &[Word]) -> Work {
     let (order, rest) = words.split_first()?;
     let order = order.text.to_lowercase();
-    if !matches!(&order[..], "start" | "stop") {
-        return fail("net kennt hier nur start und stop.", 1);
+    match &order[..] {
+        "start" | "stop" => {}
+        "use" => return crate::shares::use_share(rest),
+        "view" => return crate::shares::view(rest),
+        _ => return fail("net kennt hier nur start, stop, use und view.", 1),
     }
     let Some(name) = rest.iter().find(|word| word.switch().is_none()) else {
         if order == "stop" {

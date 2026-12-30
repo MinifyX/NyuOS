@@ -10,8 +10,11 @@
 use super::{field::{Clip, Did, Place, Typed}, *};
 use crate::{accounts::{self, Way}, clipboard, events, power::{self, Kind}, process::Process, scheduler::FOREVER, shell};
 use alloc::{boxed::Box, vec};
-use grafik::{mix, passage::{self, Arc as Bow, Turn}, scene::{self, pale, sky, way_width, Crew, Fixed, Places, Scene, Stand, FIELD, FIELD_DOWN, POWER, ROW, WAYS}, sign::{self, sign}, swing::{self, shake, Swing}, Canvas, Color, Path, Pixels, Soft, BOLD, NORMAL};
+use grafik::{mix, passage::{self, Arc as Bow, Turn}, scene::{self, pale, sky, way_width, Crew, Edge, Fixed, Places, Scene, Stand, FIELD, FIELD_DOWN, GO, INSIDE, LABEL, POWER, ROW, WAYS}, sign::{self, sign}, swing::{self, shake, Swing}, Canvas, Color, Path, Pixels, Soft, BOLD, NORMAL};
 use nt::lock::*;
+
+mod timer;
+use timer::Tap;
 
 /// Bewegung zwischen Uhr und Anmelden, die Zahl dahinter ist die Verzögerung in Millisekunden. Erst Uhr, Ring und Schleier,
 /// dann Bild, Name und Feld. Zurück räumt erst das Anmelden den Platz.
@@ -28,11 +31,23 @@ const INPUT: usize = 2;
 const LIST: usize = 3;
 /// So weit unter seinem Platz fängt das Anmelden an.
 const RISE: i32 = 52;
-/// So weit rückt die Liste für eine Fehlermeldung nach unten, und so weit, wenn darüber noch etwas steht.
-const MESSAGE: (i32, i32) = (24, 40);
-/// Hinweis unter dem Feld: Breite des Texts, Höhe einer Zeile, und so viel Platz braucht er
-const NOTE: (i32, i32, i32) = (340, 19, 66);
-const FIRST_PASSWORD: &str = "Nach dem Einschalten oder Abmelden brauchst du einmal dein Kennwort. Danach geht auch die PIN.";
+/// Unter dem Feld: Breite von Meldung und Hinweis, Höhe einer Zeile, und so viel Platz braucht der Hinweis
+const NOTE: (i32, i32, i32) = (296, 19, 75);
+/// Abstand der Meldung zum Feld
+const SAID_BELOW: i32 = 12;
+/// Der Ziffernblock neben dem Feld: Größe einer Taste, Lücke dazwischen, Rand, und so weit steht er vom Feld weg
+const PAD: (i32, i32, i32, i32) = (78, 10, 16, 46);
+/// So folgt der Ring dem Tippen. Beim Prüfen ist er danach voll.
+const FILLS: swing::Way = swing::Way::Spring(100, 100);
+const LEAST_FULL: u64 = 560 * MILLISECOND;
+/// Durchmesser der Zahl an der Spitze des Rings
+const COUNT: i32 = 38;
+/// Die Schreibstelle blinkt.
+const BLINK: u64 = 550 * MILLISECOND;
+/// Stimmt die PIN, wird das Bild kurz größer: so viele 1024stel, so lange in Mikrosekunden
+const GLAD: (i64, i64) = (72, 320_000);
+const ELSE: &str = "Jemand anderes";
+const FIRST_PASSWORD: &str = "Nach dem Einschalten brauchst du einmal dein Kennwort. Danach geht auch die PIN.";
 const LOADING: &str = "Deine Einstellungen werden geladen";
 /// So weit wackelt das Feld bei einem falschen Kennwort, und so lange stehen dabei noch Punkte darin.
 const SHAKE: i64 = 12;
@@ -50,6 +65,10 @@ pub enum Part {
     Password,
     Eye,
     Go,
+    /// Öffnet den Ziffernblock.
+    Pad,
+    Digit(u8),
+    Wipe,
     /// PIN oder Kennwort
     Way(Way),
     /// Stelle in `people`
@@ -58,6 +77,7 @@ pub enum Part {
     Else,
     More,
     Menu(usize),
+    Timer(Tap),
 }
 
 /// Was ein Bildschirm vom Sperrbild behält
@@ -76,12 +96,13 @@ struct Moves {
     clock: Swing,
     ring: Swing,
     veil: Swing,
+    timer: Swing,
     pieces: [Swing; PIECES],
 }
 impl Moves {
     fn still(open: bool) -> Self {
         let still = Swing::still(open);
-        Moves { open, clock: still, ring: still, veil: still, pieces: [still; PIECES] }
+        Moves { open, clock: still, ring: still, veil: still, timer: Swing::still(false), pieces: [still; PIECES] }
     }
     fn all(&mut self) -> impl Iterator<Item = &mut Swing> {
         [&mut self.clock, &mut self.ring, &mut self.veil].into_iter().chain(&mut self.pieces)
@@ -98,7 +119,7 @@ impl Moves {
         }
     }
     fn stand(&self) -> Stand {
-        Stand { clock: self.clock.part(), ring: self.ring.part(), veil: self.veil.part() }
+        Stand { clock: self.clock.part(), ring: self.ring.part(), veil: self.veil.part(), timer: self.timer.part() }
     }
     fn parts(&self) -> [i32; PIECES] {
         self.pieces.map(|piece| piece.part())
@@ -150,6 +171,20 @@ pub struct Lock {
     aside: i32,
     /// So viele Punkte standen vor dem falschen Kennwort im Feld. Das Kennwort selbst ist dann schon weg.
     ghost: usize,
+    /// Der Ziffernblock ist offen, und wie weit er da ist
+    pad: bool,
+    padding: Swing,
+    /// Wie voll der Ring vom Tippen ist, und wie viel von seiner Farbe in Ruhe zu sehen ist
+    filling: Swing,
+    resting: Swing,
+    /// Die PIN war falsch, der Ring leert sich in Rot.
+    wrong: bool,
+    /// Die PIN stimmt: Der Ring geht voll in den Übergang, und seit wann sich das Bild freut
+    full: bool,
+    glad: Option<u64>,
+    bump: i32,
+    /// Die Schreibstelle ist gerade zu sehen.
+    blink: bool,
     /// Seit wann geprüft oder geladen wird
     waiting: Option<u64>,
     welcome: bool,
@@ -164,6 +199,7 @@ pub struct Lock {
     frozen: Option<(LockLook, Option<Color>)>,
     /// Vor der ersten Anmeldung laden noch Bild und Einstellungen.
     ready: bool,
+    timer: timer::State,
 }
 
 impl Lock {
@@ -181,14 +217,41 @@ impl Lock {
     /// Bringt die Farbe im Ring auf den Stand von jetzt. `true`: Sie bewegt sich noch.
     pub fn turn_ring(&mut self, now: u64, calm: bool) -> bool {
         let past = |since: u64| (now.saturating_sub(since) / 1000) as i64;
-        self.turn = match (self.waiting, self.turn) {
+        // Bei einer PIN, deren Länge feststeht, füllt er sich mit jeder Ziffer.
+        let fills = self.fills().filter(|_| self.open && !self.welcome);
+        self.turn = match (self.waiting.filter(|_| fills.is_none()), self.turn) {
             (Some(_), turn @ Some((Turn::Waits, _))) => turn,
             (Some(since), _) => Some((Turn::Waits, since)),
             (None, Some((Turn::Waits, since))) => (!calm).then(|| (Turn::returns(past(since)), now)),
             (None, turn) => turn,
         }.filter(|(turn, since)| !turn.is_done(past(*since)));
-        self.arc = self.turn.map_or(Bow::REST, |(turn, since)| turn.arc(past(since)));
-        self.turn.is_some()
+        let goal = fills.map_or(0, |most| if self.waiting.is_some() { 1024 } else { (self.password.get().len() * 1024 / most).min(1024) as i32 });
+        self.filling.aim(goal, FILLS, now);
+        self.filling.advance(now);
+        if calm {
+            self.filling.finish();
+        }
+        let empty = goal == 0 && self.filling.part() <= 0 && !self.filling.is_moving();
+        self.wrong &= !empty;
+        self.resting.aim(if empty && fills.is_none() { 1024 } else { 0 }, swing::Way::Slowing(260), now);
+        self.resting.advance(now);
+        if calm {
+            self.resting.finish();
+        }
+        self.arc = match self.turn {
+            Some((turn, since)) => turn.arc(past(since)),
+            None if empty => Bow::fading(self.resting.part()),
+            None => Bow::filled(self.filling.part(), self.wrong.then_some(scene::WRONG)),
+        };
+        self.turn.is_some() || self.filling.is_moving() || self.resting.is_moving()
+    }
+    /// So viele Ziffern hat die PIN, nach der letzten geht es von selbst weiter. `None`: Das steht nicht fest, oder es ist keine.
+    fn fills(&self) -> Option<usize> {
+        let person = self.people.get(self.chosen).filter(|person| !self.named && self.way == Way::Pin && person.pin == Some(true))?;
+        person.digits.filter(|&digits| digits > 0)
+    }
+    fn has_pad(&self) -> bool {
+        self.pad && self.open && self.way == Way::Pin
     }
     /// Ab jetzt wird der Schreibtisch daraus. Was jemand getippt hat, ist weg, seine Punkte gehen mit dem Feld.
     fn leave(&mut self) {
@@ -203,11 +266,25 @@ impl Lock {
             Some((Turn::Waits, since)) => (now.saturating_sub(since) / 1000) as i64,
             _ => 0,
         };
-        self.turn = if opens { Some(Turn::leaves(waited, kind, pace)) } else { Turn::locks(kind, pace) }.map(|turn| (turn, now));
+        self.full = opens && self.fills().is_some() && self.filling.part() > 0;
+        if self.full {
+            self.filling = Swing::still(true);
+            self.glad = Some(now);
+        }
+        self.turn = match (opens, self.full) {
+            (true, true) => Turn::empties(kind, pace),
+            (true, false) => Some(Turn::leaves(waited, kind, pace)),
+            _ => Turn::locks(kind, pace),
+        }.map(|turn| (turn, now));
     }
     /// Die Farbe auf dem Weg zum Schreibtisch. Ist sie am Ziel, bleibt sie dort.
     pub fn follow_ring(&mut self, now: u64) {
-        self.arc = self.turn.map_or(Bow::REST, |(turn, since)| turn.arc((now.saturating_sub(since) / 1000) as i64));
+        let past = |since: u64| (now.saturating_sub(since) / 1000) as i64;
+        self.arc = self.turn.map_or(if self.full { Bow::filled(1024, None) } else { Bow::REST }, |(turn, since)| turn.arc(past(since)));
+        self.bump = self.glad.map_or(0, |since| {
+            let gone = past(since).min(GLAD.1);
+            (GLAD.0 * 4 * gone * (GLAD.1 - gone) / (GLAD.1 * GLAD.1)) as i32
+        });
     }
     #[cfg(feature = "selftest")]
     pub fn age_ring(&mut self, by: u64) {
@@ -254,6 +331,11 @@ impl Lock {
     fn below(&self) -> i32 {
         if self.has_note() { NOTE.2 } else if self.ways().len() > 1 { WAYS.2 } else { 0 }
     }
+    /// So hoch ist die Meldung unter dem Feld samt Abstand, höchstens `scene::SAID`.
+    fn said_high(&self) -> i32 {
+        let said = self.problem.as_ref().unwrap_or(&self.said);
+        10 + NOTE.1 * super::rights::wrap(said, NOTE.0).len().min(3) as i32
+    }
     /// Das Feld und wo sein Text steht. `None`: kein Feld
     fn field(&mut self, part: Part, area: &Rect) -> Option<(&mut Typed, Place)> {
         let place = self.place(part, area);
@@ -263,10 +345,31 @@ impl Lock {
             _ => None,
         }
     }
+    /// Was im Feld für das Kennwort neben den Knöpfen frei ist. Mit einem Knopf stehen die Punkte in der Mitte des Felds, mit zweien
+    /// in der Mitte vom Rest.
+    fn free_room(&self, area: &Rect) -> Rect {
+        let buttons = if self.fills().is_some() { 1 } else { 2 };
+        let right = INSIDE.1 + buttons * (INSIDE.0 + 4) + 4;
+        Rect::new(area.left + if buttons == 1 { right } else { 26 }, area.top, area.right - right, area.bottom)
+    }
     fn place(&self, part: Part, area: &Rect) -> Place {
-        let secret = part == Part::Password;
-        let room = Rect::new(area.left + 14, area.top, area.right - if secret { 86 } else { 14 }, area.bottom);
-        Place { room, size: 16, dots: (secret && !self.visible).then_some(15), font: &NORMAL }
+        let mut room = if part == Part::Password { self.free_room(area) } else { Rect::new(area.left + 22, area.top, area.right - 22, area.bottom) };
+        if part == Part::Name || self.visible {
+            return Place { room, size: 17, dots: None, font: &NORMAL };
+        }
+        let count = if self.password.is_empty() { self.ghost } else { self.password.get().len() } as i32;
+        let step = (room.width() / count.max(1)).clamp(15, 26);
+        let wide = step * count;
+        if wide <= room.width() {
+            room.left += (room.width() - wide) / 2;
+            room.right = room.left + wide;
+        }
+        Place { room, size: 17, dots: Some(step), font: &NORMAL }
+    }
+    /// Nach jeder Änderung im Feld. `true`: Das war die letzte Ziffer, jetzt wird geprüft.
+    fn typed(&mut self) -> bool {
+        (self.problem, self.ghost, self.wrong) = (None, 0, false);
+        self.focus == Part::Password && self.fills().is_some_and(|most| self.password.get().len() >= most)
     }
 }
 
@@ -277,6 +380,8 @@ struct Request {
     /// Den Namen hat jemand getippt. Dann darf nichts verraten, wen es gibt und wer eine PIN hat.
     named: bool,
     password: Box<Typed>,
+    /// So lange dauert es mindestens.
+    least: u64,
 }
 static REQUEST: Mutex<Option<Request>> = Mutex::new(None);
 static REQUESTED: Event = Event::new(false);
@@ -299,7 +404,7 @@ fn answer() {
         None => accounts::check_nobody(password),
     });
     drop(request.password);
-    scheduler::sleep_until(start + LEAST);
+    scheduler::sleep_until(start + request.least);
     match (result, request.id) {
         (Ok(()), Some(id)) => enter(id),
         (Err(status), id) => {
@@ -315,7 +420,7 @@ fn enter(id: u32) {
     if same == Some(false) {
         accounts::sign_in(id);
     }
-    events::arrived(id);
+    crate::sound::events::play(id, nt::sounds::number(if events::arrived(id) { "WindowsLogon" } else { "WindowsUnlock" }));
     if same == Some(false) {
         with(|desktop| {
             let frozen = Some((desktop.look_of_lock, desktop.tint));
@@ -391,7 +496,7 @@ pub fn end_session(caller: &Process, kind: u32) -> Result<(), Status> {
 fn greeting() -> String {
     alloc::format!("Willkommen, {}", accounts::current().name)
 }
-/// Siehe `NyuSetLockLook`. `read` holt, was gemalt ist. `size` gehört zu einem eigenen Bild, `row` füllt eine Zeile davon.
+/// Siehe `NyuSetLockLook`. `read` holt, was gemalt und gezogen ist. `size` gehört zu einem eigenen Bild, `row` füllt eine Zeile davon.
 pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read: impl FnOnce(&mut [u8]) -> Result<(), Status>, mut row: impl FnMut(i32, &mut [Color]) -> Result<(), Status>) -> Result<(), Status> {
     if !may_change(process) {
         return Err(Status::ACCESS_DENIED);
@@ -400,13 +505,22 @@ pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read
         return Err(Status::INVALID_PARAMETER);
     }
     let session = DESKTOP.lock().as_ref().map(|desktop| desktop.session).ok_or(Status::NOT_SUPPORTED)?;
-    let mut cells = Vec::new();
+    let (mut cells, mut trails) = (Vec::new(), Vec::new());
     if look.cells != 0 {
-        cells.try_reserve_exact(PAINTED).map_err(|_| Status::NO_MEMORY)?;
-        cells.resize(PAINTED, 0);
+        let count = PAINTED + look.trails as usize;
+        cells.try_reserve_exact(count).map_err(|_| Status::NO_MEMORY)?;
+        cells.resize(count, 0);
         read(&mut cells)?;
-        look.cells = 0;
+        trails = grafik::trail::unpack(&cells[PAINTED..]).ok_or(Status::INVALID_PARAMETER)?;
+        cells.truncate(PAINTED);
+        (look.cells, look.trails) = (0, 0);
     }
+    // Das dauert auf großen Bildschirmen, und solange soll der Schreibtisch nicht stehen.
+    let sizes = DESKTOP.lock().as_ref().map(|desktop| desktop.screen_sizes()).ok_or(Status::NOT_SUPPORTED)?;
+    if !trails.is_empty() {
+        crate::process::check_room(32 << 20)?;
+    }
+    let scenery = if trails.is_empty() { Vec::new() } else { super::shows::scenes(&trails, &sizes) };
     let picture = match size {
         None => None,
         Some(size) => {
@@ -430,6 +544,8 @@ pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read
         }
         (desktop.look_of_lock, desktop.lock_picture) = (look, picture);
         desktop.shows.set(look.shows, look.pace, cells);
+        desktop.shows.set_trails(trails, scenery);
+        desktop.damage(desktop.all());
         desktop.fit_lock_pictures();
         if desktop.lock.is_some() {
             desktop.prepare_lock();
@@ -455,8 +571,9 @@ impl Desktop {
         self.under = Hit::Nothing;
         let mut way = if now { self.pass(false) } else { None };
         let chosen = people.iter().position(|person| person.last).unwrap_or(0);
-        let mut lock = Lock { at: self.screen_at(self.pointer).unwrap_or(0), views: Vec::new(), moves: Vec::new(), open: false, chosen, named: accounts::names_hidden(), way: Way::Password, everyone: false, people, name: Typed::new(), password: Typed::password(), clip: Typed::new(),
+        let mut lock = Lock { timer: timer::State::NEW, at: self.screen_at(self.pointer).unwrap_or(0), views: Vec::new(), moves: Vec::new(), open: false, chosen, named: accounts::names_hidden(), way: Way::Password, everyone: false, people, name: Typed::new(), password: Typed::password(), clip: Typed::new(),
             focus: Part::Password, under: Part::Nothing, visible: false, problem: None, said: String::new(), saying: Swing::still(false), says: false, shaken: None, aside: 0, ghost: 0,
+            pad: false, padding: Swing::still(false), filling: Swing::still(false), resting: Swing::still(true), wrong: false, full: false, glad: None, bump: 0, blink: true,
             waiting: None, welcome: false, menu: false, asking: None, touched: time::now(), turn: None, arc: Bow::REST, frozen: None, ready: now };
         lock.choose(chosen);
         self.lock = Some(lock);
@@ -471,6 +588,7 @@ impl Desktop {
     pub fn unlock(&mut self) {
         if let Some(mut lock) = self.lock.take() {
             (self.minute, self.windows_key) = (0, None);
+            crate::alarm::hide(false);
             self.forget_shows();
             self.send(self.active, EVENT_ACTIVE, 1, 0);
             self.damage(self.all());
@@ -513,6 +631,7 @@ impl Desktop {
         (self.look_of_lock, self.lock_picture) = (LockLook::FIRST, None);
         self.shows = Default::default();
         self.fit_lock_pictures();
+        self.forget_day();
         self.recolor(None);
         (self.energy.plan, self.energy.button) = (super::energy::Plan::FIRST, nt::energy::BUTTON_ASK);
         self.set_bar(super::bar::Look::default());
@@ -544,10 +663,11 @@ impl Desktop {
         (lock.shaken, lock.ghost) = (Some(time::now()), dots);
         lock.focus = Part::Password;
         lock.touched = time::now();
+        lock.wrong = true;
         let pin = lock.way == Way::Pin;
         lock.problem = Some(match status {
             Status::NO_SUCH_LOGON_SESSION if pin => {
-                // Seit gesperrt ist, hat sich dieses Konto abgemeldet.
+                // Seit gesperrt ist, hat jemand sie entfernt.
                 let chosen = lock.chosen;
                 lock.people.iter_mut().skip(chosen).take(1).for_each(|person| person.pin = Some(false));
                 lock.choose(chosen);
@@ -598,12 +718,14 @@ impl Desktop {
         let look = &self.look_of_lock;
         let other = at.checked_sub(1).and_then(|at| self.others.get(at));
         if let Some(image) = other.map_or(&self.lock_picture, |other| &other.lock_picture) {
-            return super::screens::copy_row(image, y, first, row);
+            super::screens::copy_row(image, y, first, row);
+        } else if look.flags & LOCK_SKY != 0 {
+            row.fill(sky(look.sky, y, self.real_on(at).1));
+        } else {
+            // Der Hintergrund des Schreibtischs ist dann schon dunkel.
+            return self.wallpaper_on(at, y, first, row);
         }
-        if look.flags & LOCK_SKY != 0 {
-            return row.fill(sky(look.sky, y, self.real_on(at).1));
-        }
-        self.wallpaper_on(at, y, first, row);
+        grafik::shade::darken(row, self.day.picture);
     }
     /// Zeichnet jeden Hintergrund einmal weich und sieht nach, ob er hell ist.
     pub fn prepare_lock(&mut self) {
@@ -623,9 +745,7 @@ impl Desktop {
                 // Gefragt ist die Stelle, an der die Schrift steht.
                 let scale = self.scale_on(at);
                 let clock = scale.rect(&self.places(at, Stand::all(0)).clock);
-                let last = self.places(at, Stand::all(1024));
-                let (left, top) = if last.fixed.usual { (last.clock.left, last.clock.top) } else { last.fixed.input };
-                let login = if last.fixed.usual { last.clock } else { Rect::sized(left, top, FIELD.0, FIELD_DOWN[0] + FIELD.1) };
+                let login = self.scene(at, Stand::all(1024), |scene| scene.written());
                 view.light = grafik::is_light(&image, &clock.join(&scale.rect(&login)));
                 view.soft = Soft::new(&image);
             }
@@ -661,9 +781,8 @@ impl Desktop {
         self.animate_lock();
         if let Some(lock) = &mut self.lock {
             lock.turn = lock.turn.filter(|turn| turn.0 == Turn::Waits);
-            if lock.turn.is_none() {
-                lock.arc = Bow::REST;
-            }
+            lock.turn_ring(time::now(), true);
+            lock.padding.finish();
             lock.moves.iter_mut().for_each(|moves| moves.all().for_each(Swing::finish));
             lock.saying.finish();
             (lock.shaken, lock.aside, lock.ghost) = (None, 0, 0);
@@ -698,7 +817,7 @@ impl Desktop {
     fn scene<T>(&self, at: usize, part: Stand, work: impl FnOnce(&Scene) -> T) -> T {
         let (clock, date) = (self.clock_text(), self.date_text());
         // Nur beim Anmelden läuft die Farbe, auf den anderen steht sie. Beim Sperren kommt sie überall so an.
-        let arc = self.lock.as_ref().filter(|lock| lock.at == at || matches!(lock.turn, Some((Turn::Locks { .. }, _)))).map_or(Bow::REST, |lock| lock.arc);
+        let arc = self.lock.as_ref().filter(|lock| lock.at == at || matches!(lock.turn, Some((Turn::Locks { .. }, _)))).map_or(Bow::REST, |lock| lock.timer.arc(lock.arc, part));
         let look = self.lock.as_ref().and_then(|lock| lock.frozen.as_ref()).map_or(&self.look_of_lock, |frozen| &frozen.0);
         let room = self.room_on(at);
         work(&Scene { look, size: (room.right, room.bottom), scale: self.scale_on(at), clock: &clock, date: &date, arc, part, crew: self.crew() })
@@ -707,12 +826,12 @@ impl Desktop {
     fn crew(&self) -> Crew {
         let Some(lock) = &self.lock else { return Crew::default() };
         if lock.named {
-            return Crew { name: BOLD.width("Anmelden", 32), named: true, below: lock.below(), ..Crew::default() };
+            return Crew { name: BOLD.width("Anmelden", scene::NAME), named: true, below: lock.below(), ..Crew::default() };
         }
         let name = lock.people.get(lock.chosen).map_or("", |person| &person.name);
         let all = accounts::shows_all() || lock.everyone;
         let others = lock.people.len() as i32 - 1;
-        Crew { name: BOLD.width(name, 32), named: false, others: if all { others } else { 0 }, else_wide: if all || others < 1 { 0 } else { NORMAL.width("Jemand anderes", 16) + 12 }, below: lock.below() }
+        Crew { name: BOLD.width(name, scene::NAME), named: false, others: if all { others } else { 0 }, else_wide: if all || others < 1 { 0 } else { NORMAL.width(ELSE, 16) + 12 }, below: lock.below() }
     }
     pub fn places(&self, at: usize, part: Stand) -> Places {
         self.scene(at, part, |scene| scene.places())
@@ -739,11 +858,19 @@ impl Desktop {
     /// Alle Stellen, die man anklicken kann, mit ihrer Fläche ab der Ecke des Bildschirms mit dem Anmelden
     fn lock_parts(&self) -> Vec<(Part, Rect)> {
         let Some(lock) = &self.lock else { return Vec::new() };
-        let mut parts = vec![(Part::More, self.power_place())];
+        let mut parts = Vec::new();
+        if lock.has_pad() && lock.waiting.is_none() && lock.ready && !lock.menu {
+            // Er liegt über allem anderen.
+            parts.extend(self.pad_keys(lock.at));
+        }
+        parts.push((Part::More, self.power_place()));
         if lock.menu {
             let area = self.lock_menu();
             let first = area.bottom - 6 - 2 * MENU.1;
             parts.extend((0..2).map(|i| (Part::Menu(i), Rect::sized(area.left + 6, first + i as i32 * MENU.1, MENU.0 - 12, MENU.1))));
+        }
+        if self.has_timer(lock) {
+            parts.extend(self.timer_parts(lock.at).into_iter().map(|(tap, area)| (Part::Timer(tap), area)));
         }
         if lock.open && lock.waiting.is_none() && lock.ready {
             parts.extend(self.login_parts(lock, lock.at, if lock.problem.is_some() { 1024 } else { 0 }));
@@ -752,13 +879,37 @@ impl Desktop {
     }
     /// Wo das Anmelden steht
     fn fixed(&self, at: usize) -> Fixed {
-        let mut fixed = self.scene(at, Stand::all(1024), |scene| scene.fixed());
-        if self.lock.as_ref().is_some_and(|lock| lock.waiting.is_some() && lock.welcome) {
-            // Die Begrüßung ist breiter als der Name. Steht er ganz rechts, rückt sie dafür nach links.
-            let wide = 96 + BOLD.width(&greeting(), 28).max(NORMAL.width(LOADING, 15));
-            fixed.person.0 = fixed.person.0.min((self.room_on(at).width() - 12 - wide).max(12));
-        }
-        fixed
+        self.scene(at, Stand::all(1024), |scene| scene.fixed())
+    }
+    /// Das Feld für Kennwort oder PIN
+    fn field_place(&self, at: usize) -> Rect {
+        let ((left, top), named) = (self.fixed(at).input, self.lock.as_ref().is_some_and(|lock| lock.named));
+        Rect::sized(left, top + FIELD_DOWN[usize::from(named)], FIELD.0, FIELD.1)
+    }
+    /// Der Ziffernblock und die Größe seiner Tasten. Er steht rechts vom Feld, und wenn dort weniger Platz ist als links, dann links.
+    fn pad_place(&self, at: usize) -> (Rect, i32) {
+        let (field, room) = (self.field_place(at), self.room_on(at));
+        let (side, gap, edge, away) = PAD;
+        let whole = |side: i32| 3 * side + 2 * gap + 2 * edge;
+        let (left, right) = (field.left - 12, room.right - field.right - 12);
+        let is_right = right >= whole(side) + away || right >= left;
+        let space = if is_right { right } else { left };
+        let away = away.min(space - whole(side)).max(12);
+        let side = ((space - away - 2 * gap - 2 * edge) / 3).min((room.bottom - 88 - 3 * gap - 2 * edge) / 4).clamp(36, side);
+        let (wide, high) = (whole(side), 4 * side + 3 * gap + 2 * edge);
+        let left = if is_right { field.right + away } else { field.left - away - wide };
+        (Rect::sized(left, (field.bottom + 28 - high).clamp(12, (room.bottom - 76 - high).max(12)), wide, high), side)
+    }
+    fn pad_keys(&self, at: usize) -> impl Iterator<Item = (Part, Rect)> {
+        let (area, side) = self.pad_place(at);
+        (0..12).filter(|&key| key != 9).map(move |key| {
+            let part = match key {
+                10 => Part::Digit(0),
+                11 => Part::Wipe,
+                key => Part::Digit(key as u8 + 1),
+            };
+            (part, Rect::sized(area.left + PAD.2 + key % 3 * (side + PAD.1), area.top + PAD.2 + key / 3 * (side + PAD.1), side, side))
+        })
     }
     /// Der Knopf zum Neustarten und Ausschalten
     fn power_place(&self) -> Rect {
@@ -778,24 +929,29 @@ impl Desktop {
     /// Was man beim Anmelden anklicken kann, auf diesem Bildschirm an seinem festen Platz. `said`: Wie weit ist die Meldung da, von 0 bis 1024? Sie rückt
     /// die Zeilen unter dem Feld tiefer.
     fn login_parts(&self, lock: &Lock, at: usize, said: i32) -> Vec<(Part, Rect)> {
-        let fixed = self.fixed(at);
-        let (left, top) = fixed.input;
+        let (fixed, field) = (self.fixed(at), self.field_place(at));
         let mut parts = Vec::new();
-        let field = Rect::sized(left, top + FIELD_DOWN[usize::from(lock.named)], FIELD.0, FIELD.1);
         if lock.named {
-            parts.push((Part::Name, Rect::sized(left, top + 90, FIELD.0, FIELD.1)));
+            parts.push((Part::Name, Rect::sized(field.left, fixed.input.1, FIELD.0, FIELD.1)));
         }
-        parts.push((Part::Go, if self.needs_password() { Rect::sized(field.right - 40, field.top + 4, 36, 36) } else { Rect::sized(left, field.top, 140, FIELD.1) }));
         if self.needs_password() {
-            parts.push((Part::Eye, Rect::sized(field.right - 80, field.top + 4, 36, 36)));
+            // Der letzte im Feld ist der zum Anmelden. Geht es nach der letzten Ziffer von selbst weiter, braucht es ihn nicht.
+            let go = lock.fills().is_none();
+            let inside = |at: i32| Rect::sized(field.right - INSIDE.1 - INSIDE.0 - at * (INSIDE.0 + 4), field.top + INSIDE.1, INSIDE.0, INSIDE.0);
+            if go {
+                parts.push((Part::Go, inside(0)));
+            }
+            parts.push((if lock.way == Way::Pin { Part::Pad } else { Part::Eye }, inside(go.into())));
             parts.push((Part::Password, field));
+        } else {
+            parts.push((Part::Go, Rect::sized(field.left + (FIELD.0 - GO) / 2, field.top, GO, FIELD.1)));
         }
         let ways = lock.ways();
-        let down = if lock.below() > 0 { MESSAGE.1 } else { MESSAGE.0 } * said / 1024;
         if ways.len() > 1 {
-            let mut left = left;
+            let wide = ways.iter().map(|&way| way_width(way_name(way))).sum::<i32>() + 8 * (ways.len() as i32 - 1);
+            let mut left = field.left + (FIELD.0 - wide) / 2;
             for way in ways {
-                let area = Rect::sized(left, field.bottom + WAYS.0 + down, way_width(way_name(way)), WAYS.1);
+                let area = Rect::sized(left, field.bottom + WAYS.0 + lock.said_high() * said / 1024, way_width(way_name(way)), WAYS.1);
                 left = area.right + 8;
                 parts.push((Part::Way(way), area));
             }
@@ -803,13 +959,12 @@ impl Desktop {
         if lock.named {
             return parts;
         }
-        // Steht die Liste unter dem Feld, passt die Meldung immer noch dazu, sonst fiele mit ihr die letzte Zeile weg.
-        let ((left, first), down) = (fixed.list, if fixed.joined { down } else { 0 });
+        let (left, first) = fixed.list;
         if accounts::shows_all() || lock.everyone {
             let others = (0..lock.people.len()).filter(|&at| at != lock.chosen);
-            parts.extend((0..fixed.rows).zip(others).map(|(row, at)| (Part::Person(at), Rect::sized(left - 6, first + down + ROW * row - 4, 320, 56))));
+            parts.extend((0..fixed.rows).zip(others).map(|(row, at)| (Part::Person(at), Rect::sized(left - 6, first + ROW * row + 2, fixed.wide, 56))));
         } else if lock.people.len() > 1 {
-            parts.push((Part::Else, Rect::sized(left, first + down - 8, NORMAL.width("Jemand anderes", 16) + 12, 36)));
+            parts.push((Part::Else, Rect::sized(left, first, NORMAL.width(ELSE, 16) + 12, 36)));
         }
         parts
     }
@@ -854,7 +1009,11 @@ impl Desktop {
         let (x, y) = (self.pointer.0 - screen.left, self.pointer.1 - screen.top);
         let part = self.lock_parts().into_iter().find(|(_, area)| area.contains(x, y)).map_or(Part::Nothing, |found| found.0);
         if let Some(lock) = self.lock.as_mut().filter(|lock| lock.under != part) {
-            lock.under = part;
+            let old = core::mem::replace(&mut lock.under, part);
+            if matches!(old, Part::Timer(_)) || matches!(part, Part::Timer(_)) {
+                let at = self.lock_at();
+                self.timer_parts(at).into_iter().for_each(|(_, area)| self.damage_login_part(area.grown(2)));
+            }
             self.damage_lock();
             // Über einem Feld sieht sie anders aus.
             self.damage(grafik::pointer_area(self.pointer));
@@ -878,6 +1037,19 @@ impl Desktop {
                 lock.focus = Part::Password;
             }
             Part::Go => return self.submit(),
+            Part::Pad => {
+                lock.pad = !lock.pad;
+                lock.focus = Part::Password;
+            }
+            Part::Digit(_) | Part::Wipe => {
+                let (code, c) = if let Part::Digit(digit) = part { (b'0' + digit, Some(char::from(b'0' + digit))) } else { (8, None) };
+                lock.focus = Part::Password;
+                let key = Key { code, scan: 0, extended: false, down: true, c, dead: None };
+                if lock.password.key(&key, &Keyboard::default(), Clip::Nothing) == Did::Changed && lock.typed() {
+                    return self.submit();
+                }
+                return self.damage_lock();
+            }
             Part::Way(way) => {
                 if way != lock.way {
                     lock.drop_password();
@@ -891,6 +1063,7 @@ impl Desktop {
                 lock.drop_password();
             }
             Part::Else => lock.everyone = true,
+            Part::Timer(tap) => return self.tap_timer(tap),
             Part::Nothing if !had_menu => return self.open_lock(true),
             Part::Nothing => {}
         }
@@ -928,9 +1101,14 @@ impl Desktop {
             return;
         }
         // Was hier steht, prüft gleich `serve`, ohne dass das Bild stehen bleibt.
+        // Weniger Ziffern sind nicht falsch, sondern noch nicht fertig.
+        if lock.fills().is_some_and(|most| lock.password.get().len() < most) {
+            return;
+        }
+        let least = if lock.fills().is_some() { LEAST_FULL } else { LEAST };
         let id = if lock.named { lock.name.with(accounts::by_name) } else { lock.people.get(lock.chosen).map(|person| person.id) };
         (lock.waiting, lock.problem, lock.menu) = (Some(time::now()), None, false);
-        *REQUEST.lock() = Some(Request { id, way: lock.way, named: lock.named, password: lock.password.copy() });
+        *REQUEST.lock() = Some(Request { id, way: lock.way, named: lock.named, password: lock.password.copy(), least });
         REQUESTED.signal();
         self.damage_login();
     }
@@ -968,16 +1146,18 @@ impl Desktop {
                 let order = |part: &Part| match part {
                     Part::Name => 0,
                     Part::Password => 1,
-                    Part::Eye => 2,
+                    Part::Eye | Part::Pad => 2,
                     Part::Go => 3,
                     Part::Way(way) => 4 + usize::from(*way == Way::Password),
                     Part::Person(at) => 6 + at,
                     Part::Else => 100,
                     Part::More => 101,
                     Part::Menu(at) => 102 + at,
-                    Part::Nothing => 200,
+                    Part::Digit(_) | Part::Wipe | Part::Timer(_) | Part::Nothing => 200,
                 };
+                // Die Ziffern tippt, wer eine Tastatur hat, gleich selbst.
                 let mut sorted = parts;
+                sorted.retain(|part| order(part) < 200);
                 sorted.sort_unstable_by_key(order);
                 let at = sorted.iter().position(|&part| part == lock.focus).unwrap_or(0);
                 let step = if keyboard.shift.contains(&true) { sorted.len() - 1 } else { 1 };
@@ -1001,25 +1181,33 @@ impl Desktop {
                 match field.key(&key, keyboard, Clip::Own(&mut lock.clip)) {
                     Did::Nothing => return,
                     Did::Moved => {}
-                    Did::Changed => (lock.problem, lock.ghost) = (None, 0),
+                    Did::Changed => if lock.typed() {
+                        return self.submit();
+                    },
                 }
             }
         }
         self.damage_lock();
     }
-    /// Dort steht das Anmelden, auch während es kommt und wackelt.
-    fn login_room(&self, at: usize) -> Rect {
-        let (fixed, room) = (self.fixed(at), self.room_on(at));
-        let reach = |(left, top): (i32, i32), bottom: i32| Rect::new(left - 14, top - 40, left + FIELD.0 + 290, bottom);
-        if fixed.usual {
-            return reach(fixed.person, room.bottom);
+    /// Dort steht das Anmelden, auch während es kommt und wackelt: in der Mitte und die Liste.
+    fn login_room(&self, at: usize) -> [Rect; 2] {
+        let (fixed, [person, input, list, _]) = self.scene(at, Stand::all(1024), |scene| {
+            let fixed = scene.fixed();
+            let areas = scene.areas(&fixed);
+            (fixed, areas)
+        });
+        // Die Begrüßung ist breiter als der Name.
+        let person = Rect::new(person.left.min(fixed.person.0 + (fixed.face - fixed.name) / 2), person.top, person.right.max(fixed.person.0 + (fixed.face + fixed.name) / 2), person.bottom);
+        let mut middle = person.join(&input);
+        if self.lock.as_ref().is_some_and(|lock| lock.pad || lock.padding.part() > 0) {
+            middle = middle.join(&self.pad_place(at).0.grown(SHADOW));
         }
-        let list = reach(fixed.list, fixed.list.1 + ROW * fixed.rows.max(1) + MESSAGE.1 + RISE);
-        reach(fixed.person, fixed.person.1 + 90 + RISE).join(&reach(fixed.input, fixed.input.1 + 300 + self.lock.as_ref().map_or(0, Lock::below))).join(&list)
+        let lower = |area: Rect| Rect { bottom: area.bottom + RISE, ..area.grown(24) };
+        [lower(middle), if list.is_empty() { list } else { lower(list) }]
     }
     /// Ohne den Ring und das ganze Bild neu zu zeichnen: die Anmeldung und das Menü unten rechts
     fn damage_lock(&mut self) {
-        self.damage_login_part(self.login_room(self.lock_at()));
+        self.login_room(self.lock_at()).into_iter().for_each(|area| self.damage_login_part(area));
         self.damage_login_part(self.lock_menu().grown(SHADOW).join(&self.power_place().grown(6)));
     }
     /// Bringt alles auf den Stand von jetzt. Nur hier ändert es sich, so passt in einem Bild alles zusammen. `true`: Es geht noch weiter.
@@ -1044,10 +1232,18 @@ impl Desktop {
                 }
                 moving |= swing.is_moving();
             }
+            moves.timer.advance(now);
+            if calm {
+                moves.timer.finish();
+            }
+            moving |= moves.timer.is_moving();
             // Neue stehen gleich am Ziel, gezeichnet war bis dahin der Anfang.
             changed.push((screen >= known && moves.open || moves.stand() != before.0, moves.parts() != before.1));
         }
-        let before = (lock.saying.part(), lock.aside, lock.ghost);
+        let before = (lock.saying.part(), lock.aside, lock.ghost, lock.padding.part());
+        let pad = lock.has_pad();
+        lock.padding.aim(if pad { 1024 } else { 0 }, if pad { swing::Way::Spring(150, 78) } else { swing::Way::Slowing(140) }, now);
+        lock.padding.advance(now);
         if lock.says != lock.problem.is_some() {
             lock.says = !lock.says;
             let way = if lock.says { swing::Way::Spring(180, 70) } else { swing::Way::Slowing(100) };
@@ -1059,6 +1255,7 @@ impl Desktop {
         lock.saying.advance(now);
         if calm {
             lock.saying.finish();
+            lock.padding.finish();
             lock.shaken = None;
         }
         let past = lock.shaken.map(|since| now.saturating_sub(since) / MILLISECOND);
@@ -1069,8 +1266,8 @@ impl Desktop {
         if past.is_some_and(|past| shake(past, SHAKE).is_none()) {
             lock.shaken = None;
         }
-        moving |= lock.saying.is_moving() || lock.shaken.is_some();
-        if (lock.saying.part(), lock.aside, lock.ghost) != before {
+        moving |= lock.saying.is_moving() || lock.padding.is_moving() || lock.shaken.is_some();
+        if (lock.saying.part(), lock.aside, lock.ghost, lock.padding.part()) != before {
             changed[at].1 = true;
         }
         for (screen, (scene, login)) in changed.into_iter().enumerate().take(count) {
@@ -1078,7 +1275,7 @@ impl Desktop {
             if scene {
                 self.damage(area);
             } else if login {
-                self.damage(self.login_room(screen).moved(area.left, area.top).meet(&area));
+                self.login_room(screen).into_iter().for_each(|room| self.damage(room.moved(area.left, area.top).meet(&area)));
             }
         }
         moving
@@ -1090,6 +1287,7 @@ impl Desktop {
         if lock.open && lock.waiting.is_none() && now > lock.touched + LEFT_ALONE {
             self.open_lock(false);
         }
+        let timers = self.animate_timers(now);
         let moving = self.move_lock(now);
         // Auch ohne dass die Maus sich bewegt, liegt jetzt vielleicht ein Feld unter ihr.
         self.point_lock();
@@ -1098,6 +1296,16 @@ impl Desktop {
         let before = lock.arc;
         let turning = lock.turn_ring(now, calm) || lock.arc != before;
         let (ready, at) = (lock.ready, lock.at);
+        // Die Schreibstelle steht beim Tippen still und blinkt danach.
+        let blinks = now.saturating_sub(lock.touched) / BLINK;
+        let shown = calm || !lock.open || lock.waiting.is_some() || blinks % 2 == 0;
+        let steady = calm || !lock.open || lock.waiting.is_some();
+        let turned = core::mem::replace(&mut lock.blink, shown) != shown;
+        let next_blink = lock.touched + (blinks + 1) * BLINK;
+        if turned {
+            let field = self.field_place(at);
+            self.damage_login_part(field.join(&field.moved(0, -FIELD_DOWN[1])));
+        }
         if !ready {
             self.damage(self.all());
             return Some(now + SECOND / 60);
@@ -1105,7 +1313,7 @@ impl Desktop {
         let stands: Vec<Stand> = (0..self.count_screens()).map(|screen| self.lock.as_ref().map_or(Stand::all(0), |lock| lock.stand_on(screen))).collect();
         if turning {
             match self.places(at, stands[at]).ring {
-                Some(ring) => self.damage_login_part(self.scale_on(at).around(&ring.area())),
+                Some(ring) => self.damage_login_part(self.scale_on(at).around(&ring.area()).grown(if self.look_of_lock.flags & LOCK_COUNT != 0 { COUNT } else { 0 })),
                 None => self.damage_lock(),
             }
         }
@@ -1114,6 +1322,13 @@ impl Desktop {
         }
         let lock = self.lock.as_ref()?;
         let mut next = lock.touched + LEFT_ALONE + MILLISECOND;
+        // Die nächste Sekunde eines Timers. Alles andere ist hier vielleicht schon vorbei.
+        if let Some(timers) = timers {
+            next = if next > now { next.min(timers) } else { timers };
+        }
+        if !steady {
+            next = next.min(next_blink);
+        }
         if self.look_of_lock.flags & LOCK_SECONDS != 0 {
             for (screen, stand) in stands.into_iter().enumerate() {
                 let (places, area) = (self.places(screen, stand), self.area_on(screen));
@@ -1130,7 +1345,7 @@ impl Desktop {
             let Some(lock) = self.lock.as_ref().filter(|lock| lock.ready) else { return };
             let Some(view) = lock.views.get(at) else { return };
             let (part, light) = (ground_of(lock.stand_on(at)), view.light);
-            if part != Stand::all(0) && part != Stand::all(1024) || view.base.as_ref().is_some_and(|base| base.0 == part) {
+            if part != Stand::all(1024) && (Stand { timer: 0, ..part } != Stand::all(0) || !matches!(part.timer, 0 | 1024)) || view.base.as_ref().is_some_and(|base| base.0 == part) {
                 continue;
             }
             let (width, height) = self.real_on(at);
@@ -1147,6 +1362,12 @@ impl Desktop {
     fn lock_ground(&self, canvas: &mut Canvas, at: usize, light: bool, part: Stand) {
         canvas.rows(&self.room_on(at), |y, first, row| self.lock_back(at, y, first, row));
         self.scene(at, part, |scene| scene.veil(canvas, light));
+    }
+    /// Hintergrund und Schleier, wie sie für jetzt gemerkt sind
+    pub fn lock_base(&self, at: usize) -> Option<&Surface> {
+        let lock = self.lock.as_ref()?;
+        let (of, image) = lock.views.get(at)?.base.as_ref()?;
+        (*of == ground_of(lock.stand_on(at))).then_some(image)
     }
     /// Dasselbe, wenn es geht aus dem Gemerkten
     pub fn lock_ground_into(&self, canvas: &mut Canvas, at: usize) {
@@ -1172,7 +1393,9 @@ impl Desktop {
         self.lock_ground_into(canvas, at);
         self.shows_into(canvas, at);
         if let (Some(ring), Some(soft)) = (places.ring, &view.soft) {
-            ring.draw(canvas, soft, light, 255);
+            // Ohne Ring im Sperrbild kommt er nur für den Timer.
+            let own = self.look_of_lock.flags & LOCK_RING != 0 || lock.stand_on(at).ring > 0;
+            ring.draw(canvas, soft, light, if own { 255 } else { faded(lock.stand_on(at).timer) as u32 });
         }
         self.lock_front(canvas, cache, at, &[(255, 0); 4]);
     }
@@ -1189,6 +1412,7 @@ impl Desktop {
                 fading(canvas, clock * left / 255, &places.clock.grown(places.clock_size), |canvas| scene.clock(canvas, cache, light));
                 fading(canvas, date * left / 255, &scene.date_area().grown(places.date_size), |canvas| scene.date(canvas, cache, light));
             });
+            self.timers_into(canvas, cache, lock, at, light, left);
             // Ausschalten geht von dort, wo auch das Anmelden ist.
             if lock.at == at {
                 let around = self.power_place().join(&if lock.menu { self.lock_menu() } else { Rect::default() }).grown(SHADOW);
@@ -1206,8 +1430,10 @@ impl Desktop {
     /// Bild, Name, Feld und jede Zeile darunter kommen einzeln. Angeklickt werden sie an ihrem festen Platz.
     #[allow(clippy::too_many_arguments)]
     fn login_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, moves: &Moves, at: usize, ink: Color, quiet: Color, pieces: &[(u32, i64); 4]) {
-        let fixed = self.fixed(at);
-        let ((left, top), light, accent) = (fixed.person, lock.views.get(at).is_none_or(|view| view.light), grafik::accent(lock.frozen.as_ref().map_or(self.tint, |frozen| frozen.1)));
+        let (fixed, room, field) = (self.fixed(at), self.room_on(at), self.field_place(at));
+        let view = lock.views.get(at);
+        let (light, soft) = (view.is_none_or(|view| view.light), view.and_then(|view| view.soft.as_ref()));
+        let accent = lock.frozen.as_ref().map_or(self.tint, |frozen| frozen.1).map_or(ACCENT, grafik::readable);
         let piece = |one: usize| {
             let (rise, amount) = moves.piece(one);
             let (left, lift) = self.piece(at, pieces[match one {
@@ -1217,64 +1443,64 @@ impl Desktop {
             }]);
             (rise - lift, amount * left / 255)
         };
-        let row_at = |(left, top): (i32, i32), rise: i32, from: i32, height: i32| Rect::sized(left - 14, top + rise + from, FIELD.0 + 280, height);
-        let row = |rise: i32, from: i32, height: i32| row_at(fixed.person, rise, from, height);
+        // Eine Zeile in der Mitte unter dem Bild. Steht es weit am Rand, rückt sie so weit wie nötig herein.
+        let line = |canvas: &mut Canvas, cache: &mut TextCache, font: &'static grafik::Font, size: i32, (middle, top): (i32, i32), text: &str, ink: Color| {
+            let wide = font.width(text, size).min(fixed.name);
+            canvas.text_within(cache, font, size, (middle - wide / 2).clamp(12, (room.right - 12 - wide).max(12)), top, fixed.name, text, ink);
+        };
+        let middle = fixed.person.0 + fixed.face / 2;
+        let below = fixed.person.1 + fixed.face + fixed.face / 6 + 8;
+        let wide = |top: i32, height: i32| Rect::new(0, top, room.right, top + height);
+        let welcome = lock.waiting.is_some() && lock.welcome;
+        let user = welcome.then(accounts::current);
+        let (id, name) = match &user {
+            Some(user) => (user.id, user.name.as_str()),
+            None => lock.people.get(lock.chosen).map_or((0, ""), |person| (person.id, &person.name)),
+        };
         let (rise, amount) = piece(FACE);
         let part = moves.pieces[FACE].part();
-        let portrait = |canvas: &mut Canvas, cache: &mut TextCache, id: u32, name: &str| {
-            // Es wächst dabei noch ein Stück.
-            let side = 76 - 76 * 14 * (1024 - part) / (100 * 1024);
-            face(canvas, cache, (left + (76 - side) / 2, top + rise + (76 - side) / 2), side, (id, name), light, true);
-        };
-        if lock.waiting.is_some() && lock.welcome {
-            let user = accounts::current();
-            fading(canvas, amount, &row(rise, -6, 90), |canvas| {
-                portrait(canvas, cache, user.id, &user.name);
-                canvas.text(cache, &BOLD, 28, left + 96, top + rise + 4, &greeting(), ink);
-                canvas.text(cache, &NORMAL, 15, left + 96, top + rise + 44, LOADING, quiet);
-            });
-            return;
-        }
-        let (id, name) = lock.people.get(lock.chosen).map_or((0, ""), |person| (person.id, &person.name));
-        fading(canvas, amount, &row(rise, -6, 90), |canvas| if lock.named {
-            canvas.text(cache, &BOLD, 32, left, top + rise - 2, "Anmelden", ink);
+        // Es wächst beim Kommen noch ein Stück, und kurz auch, wenn die PIN stimmt.
+        let side = (fixed.face - fixed.face * 14 * (1024 - part) / (100 * 1024)) * (1024 + lock.bump) / 1024;
+        let (left, top) = (middle - side / 2, fixed.person.1 + rise + (fixed.face - side) / 2);
+        fading(canvas, amount, &Rect::sized(left, top, side, side).grown(2), |canvas| if lock.named && !welcome {
+            let area = Rect::sized(left, top, side, side);
+            pale(canvas, &area, side / 2, if light { 0xffffff } else { 0xe8e6ee }, if light { 200 } else { 46 });
+            sign(canvas, sign::PERSON, left + side / 4, top + side / 4, side / 2, ink);
         } else {
-            portrait(canvas, cache, id, name);
+            face(canvas, cache, (left, top), side, (id, name), light, true);
         });
-        // Mit Namensfeld ist das der zweite Teil und nicht der Name daneben.
         let (rise, amount) = piece(NAME);
-        if !lock.named {
-            let area = Rect::sized(left + 90, top + rise, 580, 80);
-            fading(canvas, amount, &area, |canvas| canvas.text_within(cache, &BOLD, 32, left + 96, top + rise + (76 - BOLD.line(32)) / 2, 560, name, ink));
+        fading(canvas, amount, &wide(below + rise - 2, 36), |canvas| {
+            let text = if welcome { greeting() } else if lock.named { "Anmelden".into() } else { String::from(name) };
+            line(canvas, cache, &BOLD, scene::NAME, (middle, below + rise), &text, ink);
+        });
+        if welcome {
+            return fading(canvas, amount, &wide(below + rise + 38, 30), |canvas| line(canvas, cache, &NORMAL, 16, (middle, below + rise + 40), LOADING, quiet));
         }
         let parts = self.login_parts(lock, at, lock.saying.part());
-        // Ab hier zählt alles ab der Spalte mit den Feldern.
-        let (left, top) = fixed.input;
-        let row = |rise: i32, from: i32, height: i32| row_at(fixed.input, rise, from, height);
         let find = |wanted: Part| parts.iter().find(|part| part.0 == wanted).map(|part| part.1);
-        if lock.named {
-            fading(canvas, amount, &row(rise, 58, 80), |canvas| {
-                canvas.text(cache, &NORMAL, 15, left, top + rise + 64, "Benutzername", quiet);
-                if let Some(area) = find(Part::Name) {
-                    self.field_into(canvas, cache, lock, Part::Name, &area.moved(0, rise), accent);
-                }
+        let label = |canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, text: &str| canvas.text(cache, &NORMAL, 15, area.left + 22, area.top - LABEL, text, quiet);
+        if let Some(area) = find(Part::Name) {
+            let area = area.moved(0, rise);
+            fading(canvas, amount, &Rect { top: area.top - LABEL, ..area }.grown(2), |canvas| {
+                label(canvas, cache, &area, "Benutzername");
+                self.field_into(canvas, cache, lock, Part::Name, &area, (soft, light), accent);
             });
         }
         let (rise, amount) = piece(INPUT);
-        let from = if lock.named { 146 } else { 94 };
-        fading(canvas, amount, &row(rise, from, 130 + lock.below()), |canvas| {
-            if lock.named {
-                canvas.text(cache, &NORMAL, 15, left, top + rise + 152, way_name(lock.way), quiet);
-            }
+        let around = Rect { top: field.top - if lock.named { LABEL } else { 0 }, bottom: field.bottom + lock.below() + scene::SAID, ..field }.moved(0, rise).grown(16);
+        fading(canvas, amount, &around, |canvas| {
             let moved = |part: Part| find(part).map(|area| area.moved(lock.aside, rise));
             if let Some(area) = moved(Part::Password) {
-                self.field_into(canvas, cache, lock, Part::Password, &area, accent);
-            }
-            if let Some(area) = moved(Part::Eye) {
-                if lock.under == Part::Eye || lock.focus == Part::Eye || lock.visible {
-                    canvas.rounded(&area, 6, ELEVATED);
+                if lock.named {
+                    label(canvas, cache, &area, way_name(lock.way));
                 }
-                sign(canvas, sign::EYE, area.left + 8, area.top + 8, 20, if lock.visible { INK } else { MUTED });
+                self.field_into(canvas, cache, lock, Part::Password, &area, (soft, light), accent);
+            }
+            for (part, strokes, on) in [(Part::Eye, sign::EYE, lock.visible), (Part::Pad, sign::PIN, lock.pad)] {
+                if let Some(area) = moved(part) {
+                    scene::round(canvas, &area, strokes, light, false, on || lock.under == part || lock.focus == part);
+                }
             }
             for (part, area) in &parts {
                 let Part::Way(way) = *part else { continue };
@@ -1282,29 +1508,30 @@ impl Desktop {
                 let lit = lock.under == *part || lock.focus == *part;
                 scene::way(canvas, cache, &area, (if way == Way::Pin { sign::PIN } else { sign::KEYBOARD }, way_name(way)), (way == lock.way, lit), light, accent);
             }
-            if let (Some(field), true) = (find(Part::Password), lock.has_note()) {
-                let top = field.bottom + rise + WAYS.0 + MESSAGE.1 * lock.saying.part() / 1024;
+            if lock.has_note() {
+                let top = field.bottom + rise + WAYS.0 + lock.said_high() * lock.saying.part() / 1024;
                 let lines = super::rights::wrap(FIRST_PASSWORD, NOTE.0);
-                sign(canvas, sign::LOCK, left + 2, top + (NOTE.1 * lines.len() as i32 - 20) / 2, 20, quiet);
+                let left = field.left + (FIELD.0 - 34 - lines.iter().map(|line| NORMAL.width(line, TEXT_SIZE)).max().unwrap_or(0)) / 2;
+                sign(canvas, sign::LOCK, left, top + (NOTE.1 * lines.len() as i32 - 20) / 2, 20, quiet);
                 for (i, line) in lines.iter().enumerate() {
                     canvas.text(cache, &NORMAL, TEXT_SIZE, left + 34, top + NOTE.1 * i as i32, line, quiet);
                 }
             }
-            let Some(area) = moved(Part::Go) else { return };
-            let lit = lock.under == Part::Go || lock.focus == Part::Go;
-            canvas.rounded(&area, if area.width() > 40 { CONTROL_RADIUS } else { 6 }, if lit { mix(accent, 0, 48) } else { accent });
-            if area.width() > 40 {
-                canvas.text(cache, &BOLD, 16, area.left + (area.width() - BOLD.width("Anmelden", 16)) / 2, area.top + (area.height() - BOLD.line(16)) / 2, "Anmelden", ON_ACCENT);
-            } else {
-                sign(canvas, sign::FORWARD, area.left + 8, area.top + 8, 20, ON_ACCENT);
+            if let Some(area) = moved(Part::Go) {
+                let lit = lock.under == Part::Go || lock.focus == Part::Go;
+                if area.width() > INSIDE.0 {
+                    canvas.rounded(&area, area.height() / 2, if lit { mix(accent, 0, 48) } else { accent });
+                    canvas.text(cache, &BOLD, 17, area.left + (area.width() - BOLD.width("Anmelden", 17)) / 2, area.top + (area.height() - BOLD.line(17)) / 2, "Anmelden", ON_ACCENT);
+                } else {
+                    scene::round(canvas, &area, sign::FORWARD, light, true, lit);
+                }
             }
             // Die Meldung rutscht unter dem Feld hervor und wackelt nicht mit.
             let said = lock.saying.part();
-            let place = Rect::sized(left, area.bottom + if area.width() > 40 { 10 } else { 14 } - (1024 - said) * 8 / 1024, NORMAL.width(&lock.said, 15) + 52, 34);
-            fading(canvas, faded(said), &place, |canvas| {
-                canvas.field(&place, 6, BORDER, SURFACE);
-                sign(canvas, sign::WARNING, left + 11, place.top + 7, 20, DANGER);
-                canvas.text(cache, &NORMAL, 15, left + 39, place.top + (34 - NORMAL.line(15)) / 2, &lock.said, DANGER);
+            let lines = super::rights::wrap(&lock.said, NOTE.0);
+            let place = Rect::sized(field.left, field.bottom + rise + SAID_BELOW - (1024 - said) * 8 / 1024, FIELD.0, NOTE.1 * lines.len() as i32);
+            fading(canvas, faded(said), &place, |canvas| for (i, line) in lines.iter().take(3).enumerate() {
+                canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + (FIELD.0 - NORMAL.width(line, TEXT_SIZE)) / 2, place.top + NOTE.1 * i as i32, line, if light { DANGER } else { 0xff9ba8 });
             });
         });
         let left = fixed.list.0;
@@ -1320,35 +1547,85 @@ impl Desktop {
                     }
                     let accounts::Person { id, name, .. } = &lock.people[*at];
                     face(canvas, cache, (left, area.top + 4), 48, (*id, name), light, false);
-                    canvas.text_within(cache, &NORMAL, 17, left + 62, area.top + (56 - NORMAL.line(17)) / 2, 250, name, ink);
+                    canvas.text_within(cache, &NORMAL, 17, left + 62, area.top + (56 - NORMAL.line(17)) / 2, fixed.wide - 70, name, ink);
                 }
                 _ => {
-                    canvas.text(cache, &NORMAL, 16, left, area.top + (area.height() - NORMAL.line(16)) / 2, "Jemand anderes", quiet);
+                    canvas.text(cache, &NORMAL, 16, left, area.top + (area.height() - NORMAL.line(16)) / 2, ELSE, quiet);
                     if lit {
                         canvas.fill(&Rect::sized(left, area.bottom - 7, area.width() - 12, 1), quiet);
                     }
                 }
             });
         }
+        let (rise, amount) = piece(INPUT);
+        if self.look_of_lock.flags & LOCK_COUNT != 0 {
+            self.typed_into(canvas, cache, lock, at, amount);
+        }
+        if lock.padding.part() > 0 {
+            self.pad_into(canvas, cache, lock, at, rise, amount * faded(lock.padding.part()) / 255, (soft, light), ink);
+        }
     }
-    fn field_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, part: Part, area: &Rect, accent: Color) {
-        let focus = lock.focus == part;
-        let wrong = part == Part::Password && lock.problem.is_some();
-        let color = if wrong { DANGER } else if focus || part == Part::Password && matches!(lock.focus, Part::Go | Part::Eye) { accent } else { CONTROL };
-        canvas.rounded(area, CONTROL_RADIUS, color);
-        let line = if color == CONTROL { 1 } else { 2 };
-        canvas.rounded(&area.grown(-line), CONTROL_RADIUS - line, SURFACE);
+    /// Wie viele Ziffern schon getippt sind, an der Spitze des Rings
+    fn typed_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, at: usize, amount: i32) {
+        let count = lock.password.get().len();
+        let Some(ring) = self.places(at, lock.stand_on(at)).ring else { return };
+        if count == 0 || lock.fills().is_none() || lock.waiting.is_some() {
+            return;
+        }
+        let scale = self.scale_on(at);
+        let tip = grafik::around(i64::from(lock.filling.part().clamp(0, 1024)) * grafik::TURN / 1024, ring.radius.into());
+        let (x, y) = (scale.from(ring.center.0 + tip.0 as i32), scale.from(ring.center.1 + tip.1 as i32));
+        let area = Rect::sized(x - COUNT / 2, y - COUNT / 2, COUNT, COUNT);
+        fading(canvas, amount, &area, |canvas| {
+            canvas.rounded(&area, COUNT / 2, 0xffffff);
+            let text = alloc::format!("{count}");
+            canvas.text(cache, &BOLD, 16, x - BOLD.width(&text, 16) / 2, y - BOLD.line(16) / 2, &text, INK);
+        });
+    }
+    /// Der Ziffernblock kommt vom Feld her.
+    #[allow(clippy::too_many_arguments)]
+    fn pad_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, at: usize, rise: i32, amount: i32, (soft, light): (Option<&Soft>, bool), ink: Color) {
+        let (area, side) = self.pad_place(at);
+        let from = if area.left < self.field_place(at).left { 26 } else { -26 };
+        let by = (from * (1024 - lock.padding.part()) / 1024, rise);
+        let area = area.moved(by.0, by.1);
+        fading(canvas, amount, &area.grown(1), |canvas| {
+            let tint = if light { (0xffffff, 150) } else { (0x2a2e59, 170) };
+            scene::glass(canvas, soft, &area, 34 * side / PAD.0, tint, (0xffffff, if light { 220 } else { 46 }, 1));
+            for (part, place) in self.pad_keys(at) {
+                let place = place.moved(by.0, by.1);
+                let under = lock.under == part;
+                let strength = if under && self.buttons & 1 != 0 { 112 } else if under { 51 } else if part == Part::Wipe { 0 } else { 31 };
+                pale(canvas, &place, side / 2, ink, if light { strength * 2 / 3 } else { strength });
+                match part {
+                    Part::Digit(digit) => {
+                        let (text, size) = (char::from(b'0' + digit), side * 29 / PAD.0);
+                        let wide = NORMAL.advance(text, size);
+                        canvas.text(cache, &NORMAL, size, place.left + (side - wide) / 2, place.top + (side - NORMAL.line(size)) / 2, text.encode_utf8(&mut [0; 4]), ink);
+                    }
+                    _ => sign(canvas, sign::WIPE, place.left + (side - 28) / 2, place.top + (side - 28) / 2, 28, ink),
+                }
+            }
+        });
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn field_into(&self, canvas: &mut Canvas, cache: &mut TextCache, lock: &Lock, part: Part, area: &Rect, (soft, light): (Option<&Soft>, bool), accent: Color) {
+        let (focus, ink) = (lock.focus == part, Scene::inks(light).0);
+        let edge = if part == Part::Password && lock.problem.is_some() { Edge::Wrong } else if focus && lock.waiting.is_none() { Edge::Focus } else { Edge::Quiet };
+        scene::glass_field(canvas, soft, area, light, edge);
         let (typed, place) = (if part == Part::Name { &lock.name } else { &lock.password }, lock.place(part, area));
-        let mut caret = typed.draw(canvas, cache, &place, focus, accent, INK);
+        let mut caret = typed.draw(canvas, cache, &place, focus, accent, ink);
         if part == Part::Password && typed.is_empty() {
-            caret = super::field::dots(canvas, &place, lock.ghost);
-            if lock.ghost == 0 && !lock.named {
-                let text = if lock.way == Way::Pin { "PIN eingeben" } else { "Kennwort eingeben" };
-                canvas.text(cache, &NORMAL, 15, place.room.left + 3, area.top + (area.height() - NORMAL.line(15)) / 2, text, FAINT);
+            caret = super::field::dots(canvas, &place, lock.ghost, ink);
+            if lock.ghost == 0 {
+                let (room, text) = (lock.free_room(area), if lock.way == Way::Pin { "PIN eingeben" } else { "Kennwort eingeben" });
+                let left = room.left + (room.width() - NORMAL.width(text, 17)).max(0) / 2;
+                canvas.text_within(cache, &NORMAL, 17, left, area.top + (area.height() - NORMAL.line(17)) / 2, room.width(), text, mix(ink, if light { 0xffffff } else { 0x2a2e59 }, 70));
+                caret = left - 7;
             }
         }
-        if focus {
-            canvas.fill(&Rect::sized(caret, area.top + 12, 2, area.height() - 24), INK);
+        if focus && lock.blink && lock.waiting.is_none() {
+            canvas.fill(&Rect::sized(caret, area.top + 15, 2, area.height() - 30), ink);
         }
     }
     /// Drei Punkte unten rechts und das Menü darüber
@@ -1487,7 +1764,7 @@ fn test_fields(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>), fi
         d.key(Key { code, scan: 1, extended: false, down: false, c: None, dead: None }, &Keyboard::default());
     };
     let (people, named) = (core::mem::take(&mut lock(d).people), lock(d).named);
-    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None }).collect();
+    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None, digits: None }).collect();
     (lock(d).chosen, lock(d).named) = (0, true);
     // Was der Benutzer zuletzt kopiert hat, liest hier niemand, auch nicht mit offenem Kennwort.
     clipboard::set_text("Kontonummer");
@@ -1509,10 +1786,11 @@ fn test_fields(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>), fi
     control(d, b'C', Some('\u{3}'));
     assert!(lock(d).clip.get() == ['M', 'i', 'a'] && lock(d).password.marked() == (0..4));
     lock(d).visible = false;
-    // Mit der Maus: Punkte haben 15 Abstand.
+    // Mit der Maus: Punkte haben hier 26 Abstand und stehen in der Mitte.
     let screen = d.area_on(d.lock_at());
     let area = d.lock_parts().into_iter().find(|part| part.0 == Part::Password).unwrap().1.moved(screen.left, screen.top);
-    d.to(area.left + 14 + 16, area.top + 20);
+    let first = lock(d).place(Part::Password, &area).room.left;
+    d.to(first + 27, area.top + 20);
     let hold = |d: &mut Desktop, buttons| d.mouse(mouse::Event { motion: Motion::By(0, 0), buttons, wheel: 0 });
     hold(d, 1);
     assert!(lock(d).password.marked() == (1..1));
@@ -1551,6 +1829,8 @@ fn test_fields(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>), fi
     d.paint();
     lock(d).named = false;
     d.press_lock(Part::Person(2));
+    test_digits(d, key);
+    d.press_lock(Part::Person(2));
     // Zurück zur Uhr ist alles weg.
     key(d, b'X', Some('x'));
     key(d, 0x1b, None);
@@ -1561,6 +1841,63 @@ fn test_fields(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>), fi
     clipboard::clear();
 }
 
+/// Eine PIN aus vier Ziffern: Der Ring füllt sich, die letzte Ziffer schickt sie ab, und auf dem Ziffernblock geht es genauso.
+#[cfg(feature = "selftest")]
+fn test_digits(d: &mut Desktop, key: &dyn Fn(&mut Desktop, u8, Option<char>)) {
+    fn lock(d: &mut Desktop) -> &mut Lock {
+        d.lock.as_mut().unwrap()
+    }
+    (lock(d).people[0].pin, lock(d).people[0].digits) = (Some(true), Some(4));
+    d.press_lock(Part::Person(0));
+    let has = |d: &Desktop, part: Part| d.lock_parts().iter().any(|found| found.0 == part);
+    assert!(lock(d).way == Way::Pin && has(d, Part::Pad) && !has(d, Part::Go) && !has(d, Part::Digit(5)));
+    let full = |d: &mut Desktop| {
+        lock(d).turn_ring(time::now(), true);
+        lock(d).arc.length
+    };
+    assert!(full(d) == 0, "Ohne Ziffer ist schon Farbe im Ring");
+    for (count, c) in (1..4).zip(['7', '3', '9']) {
+        key(d, c as u8, Some(c));
+        assert!(full(d) == grafik::TURN * count / 4 && lock(d).waiting.is_none());
+        d.paint();
+    }
+    // Zu früh bestätigt zählt nicht als Versuch.
+    key(d, 0x0d, Some('\r'));
+    assert!(lock(d).waiting.is_none() && REQUEST.lock().is_none());
+    // Der Rest kommt vom Ziffernblock.
+    d.press_lock(Part::Pad);
+    d.finish_lock();
+    d.paint();
+    let room = d.lock_room();
+    let keys: Vec<(Part, Rect)> = d.lock_parts().into_iter().filter(|part| matches!(part.0, Part::Digit(_) | Part::Wipe)).collect();
+    assert!(keys.len() == 11 && keys.iter().all(|one| one.1.meet(&room) == one.1), "{keys:?}");
+    assert!((0..keys.len()).all(|a| (0..a).all(|b| keys[a].1.meet(&keys[b].1).is_empty())) && keys.iter().all(|one| one.1.meet(&d.field_place(d.lock_at())).is_empty()));
+    d.press_lock(Part::Wipe);
+    d.press_lock(Part::Digit(5));
+    assert!(lock(d).password.get() == ['7', '3', '5'] && lock(d).focus == Part::Password);
+    d.press_lock(Part::Digit(0));
+    let request = REQUEST.lock().take().unwrap();
+    assert!(lock(d).waiting.is_some() && request.least == LEAST_FULL && request.way == Way::Pin && request.password.get() == ['7', '3', '5', '0'], "Die letzte Ziffer schickt nicht ab");
+    assert!(full(d) == grafik::TURN && !has(d, Part::Digit(5)));
+    d.paint();
+    // Falsch: Er leert sich in Rot, und danach ist er wieder nur Glas.
+    d.refuse(Status::WRONG_PASSWORD);
+    let start = time::now();
+    lock(d).turn_ring(start, false);
+    assert!(lock(d).turn_ring(start + 60 * MILLISECOND, false) && lock(d).arc.hue == passage::Hue::Only(scene::WRONG) && (1..grafik::TURN).contains(&lock(d).arc.length));
+    d.paint();
+    for step in 0..200 {
+        lock(d).turn_ring(start + (60 + 16 * step) * MILLISECOND, false);
+    }
+    assert!(lock(d).arc.length == 0 && !lock(d).wrong);
+    // Mit einem Kennwort liegt die Farbe wieder an ihrem Platz.
+    d.press_lock(Part::Way(Way::Password));
+    assert!(full(d) == Bow::REST.length && !has(d, Part::Digit(5)) && has(d, Part::Go));
+    lock(d).pad = false;
+    d.finish_lock();
+    d.paint();
+}
+
 /// Umkehren mittendrin, der Zeiger über den Feldern und das Wackeln. Die Zeit läuft dabei nicht, sie wird gesagt.
 #[cfg(feature = "selftest")]
 fn test_moves(d: &mut Desktop) {
@@ -1569,7 +1906,7 @@ fn test_moves(d: &mut Desktop) {
     }
     let people = core::mem::take(&mut lock(d).people);
     let named = core::mem::replace(&mut lock(d).named, false);
-    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None }).collect();
+    lock(d).people = (0..3).map(|i| accounts::Person { id: 1000 + i, name: "Test".into(), secret: true, last: i == 0, pin: None, digits: None }).collect();
     lock(d).chosen = 0;
     d.open_lock(false);
     d.finish_lock();
@@ -1642,6 +1979,11 @@ fn test_moves(d: &mut Desktop) {
         assert!(!d.move_lock(time::now()) && lock(d).moves[at].stand() == Stand::all(if open { 1024 } else { 0 }), "Bewegt sich trotzdem");
     }
     d.dock.look = old;
+    d.open_lock(false);
+    d.finish_lock();
+    timer::test(d);
+    d.open_lock(true);
+    d.finish_lock();
     // Falsches Kennwort: Es ist sofort weg, nur seine Punkte wackeln noch kurz mit.
     let typed = |d: &mut Desktop| ['a', 'b', 'c'].into_iter().for_each(|c| {
         lock(d).password.key(&Key { code: b'A', scan: 1, extended: false, down: true, c: Some(c), dead: None }, &Keyboard::default(), Clip::Nothing);
@@ -1731,9 +2073,13 @@ pub fn test(half: Option<u32>) {
             let accounts = 1 + flags as usize % 12;
             accounts::pretend_face(FACED, (flags % 5 < 2).then_some(0x3366cc));
             let lock = d.lock.as_mut().unwrap();
-            lock.people = (0..accounts).map(|i| accounts::Person { id: FACED, name: "Ein langer Name mit W".into(), secret: i % 2 == 0, last: i == 0, pin: [None, Some(true), Some(false)][(i + flags as usize) % 3].filter(|_| i % 2 == 0) }).collect();
+            lock.people = (0..accounts).map(|i| accounts::Person { id: FACED, name: "Ein langer Name mit W".into(), secret: i % 2 == 0, last: i == 0, pin: [None, Some(true), Some(false)][(i + flags as usize) % 3].filter(|_| i % 2 == 0), digits: (flags % 9 < 6).then_some(4 + flags as usize % 7) }).collect();
             (lock.named, lock.everyone) = (flags % 5 == 0, flags % 3 == 0);
             lock.choose(accounts - 1);
+            (lock.pad, lock.wrong) = (flags % 5 < 3, flags % 6 < 2);
+            if flags & 8 != 0 {
+                d.look_of_lock.flags |= LOCK_COUNT;
+            }
             (lock.menu, lock.asking) = (flags % 4 == 0, (flags % 8 == 0).then_some(Kind::Off));
             (lock.waiting, lock.welcome, lock.visible) = ((flags % 7 == 0).then(time::now), flags % 14 == 0, flags % 2 == 0);
             d.open_lock(flags % 3 != 0);
@@ -1744,7 +2090,7 @@ pub fn test(half: Option<u32>) {
                 assert!(parts.iter().all(|part| part.1.meet(&room) == part.1), "{flags}: {parts:?}");
                 assert!(parts.iter().any(|part| part.0 == Part::More));
                 if d.lock.as_ref().is_some_and(|lock| lock.waiting.is_none() && lock.open) {
-                    assert!(parts.iter().any(|part| part.0 == Part::Go) && (accounts < 2 || flags % 5 == 0 || parts.iter().any(|part| matches!(part.0, Part::Person(_) | Part::Else))), "{flags}: {parts:?}");
+                    assert!(parts.iter().any(|part| matches!(part.0, Part::Go | Part::Pad)) && (accounts < 2 || flags % 5 == 0 || parts.iter().any(|part| matches!(part.0, Part::Person(_) | Part::Else))), "{flags}: {parts:?}");
                 }
             }
             if flags % 8 == 0 {
@@ -1764,7 +2110,7 @@ pub fn test(half: Option<u32>) {
         }
         accounts::pretend_face(FACED, None);
         // Verschoben ist beim Tippen und Zeigen nichts vergessen, was neu gezeichnet werden muss.
-        d.look_of_lock.spots = [[AUTO; 2], [AUTO; 2], [800, 200], [AUTO; 2], [500, 300], [500, 480], [820, 700], [60, 60]];
+        d.look_of_lock.spots = [[AUTO; 2], [AUTO; 2], [800, 200], [AUTO; 2], [500, 250], [500, 620], [820, 700], [60, 60]];
         let lock = d.lock.as_mut().unwrap();
         (lock.named, lock.menu, lock.asking, lock.waiting, lock.welcome) = (false, false, None, None, false);
         d.prepare_lock();
@@ -1837,7 +2183,7 @@ pub(super) fn test_mixed(d: &mut Desktop) {
         d.to(screen.left + 40, screen.top + 40);
         d.lock(true);
         let lock = d.lock.as_mut().unwrap();
-        lock.people = vec![accounts::Person { id: 1000, name: "Test".into(), secret: true, last: true, pin: Some(true) }];
+        lock.people = vec![accounts::Person { id: 1000, name: "Test".into(), secret: true, last: true, pin: Some(true), digits: None }];
         lock.choose(0);
         d.open_lock(true);
         d.finish_lock();

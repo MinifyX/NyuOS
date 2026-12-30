@@ -6,8 +6,8 @@ use alloc::{format, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::Ordering::Relaxed;
 use nt::Status;
 
-mod files;
-mod memory;
+pub mod files;
+pub mod memory;
 mod run;
 mod search;
 mod sight;
@@ -129,11 +129,18 @@ pub fn keep_desktop() {
         println!("Schreibtisch: {problem}");
     }
 }
+/// Holt die Regler dieses Benutzers, noch bevor er sich anmeldet. Der Startton soll nicht lauter sein, als er es eingestellt hat.
+pub fn keep_sound(user: &accounts::User) {
+    memory::keep_sound(user, &user.token());
+}
 /// Dieser Benutzer hat sich abgemeldet.
 pub fn forget(id: u32) {
     KEEPERS.lock().retain(|keeper| keeper.0 != id);
     WELCOMED.lock().retain(|&other| other != id);
     memory::save_sound(id);
+    memory::save_clock(id);
+    memory::save_times(id, true);
+    memory::save_care(id, true);
     memory::keep_news(id);
 }
 
@@ -173,6 +180,12 @@ fn serve() {
                 println!("{message}");
             }
         }
+        if let Some(package) = desktop::start::next_remove() {
+            // Gefragt wird erst dort, und zwar vom Kernel.
+            if let Err(message) = launch(OPENER, &format!("/paket-entfernen \"{package}\"")) {
+                println!("{message}");
+            }
+        }
         while let Some(path) = desktop::dock::next_missing() {
             desktop::dock::set_icon(path.clone(), &files::icon(&path, &accounts::current().token()));
         }
@@ -189,6 +202,9 @@ fn serve() {
         }
         if let Some(kind) = desktop::start::next_wish() {
             memory::save_sound(accounts::current().id);
+            memory::save_clock(accounts::current().id);
+            memory::save_times(accounts::current().id, true);
+            memory::save_care(accounts::current().id, true);
             memory::keep_news(accounts::current().id);
             if let Err(message) = power::start(kind) {
                 if !desktop::lock::tell(message) {
@@ -204,6 +220,7 @@ fn serve() {
         crate::layouts::keep();
         let recent = memory::keep(&user, &token);
         memory::keep_sound(&user, &token);
+        memory::keep_clock(&user, &token);
         memory::keep_news(user.id);
         // Dieselben Ordner nennt `shell32` den Installationsprogrammen.
         let menus = [r"C:\ProgramData\Startmenü".into(), format!(r"{}\AppData\Roaming\Startmenü", user.home())];
@@ -217,7 +234,11 @@ fn serve() {
         while !desktop::start::WANTED.wait(time::now() + 15 * time::SECOND) {
             clipboard::expire();
             memory::save_sound(user.id);
+            memory::save_clock(user.id);
+            memory::save_times(user.id, false);
+            memory::save_care(user.id, false);
             memory::keep_news(user.id);
+            memory::heed_switch(&user, &token);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {
                 space::look(&user, &token);
@@ -248,6 +269,7 @@ pub fn run() -> ! {
     {
         crate::shield::start();
         crate::services::start();
+        scheduler::spawn("Pakete", NORMAL, crate::packages::clean_up);
     }
     if scheduler::spawn("Startmenü", NORMAL, serve).is_none() {
         println!("Zu wenig Speicher für das Startmenü");

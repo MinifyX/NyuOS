@@ -11,6 +11,8 @@ pub const MENU: usize = 0;
 pub const CALENDAR: usize = 1;
 pub const NEWS: usize = 2;
 pub const CONTROL: usize = 3;
+/// Aufklappen: Damit erscheint die Suche, egal wie sich das Menü bewegt.
+const SPOT: usize = 1;
 
 pub struct Motion {
     kind: usize,
@@ -67,7 +69,7 @@ impl Motion {
         let near = |place: i32| (place + 128).div_euclid(256);
         Rect::new(near(left), near(top), near(right), near(bottom))
     }
-    fn reach(&self) -> Rect {
+    pub fn reach(&self) -> Rect {
         self.shown().grown(SHADOW + 1)
     }
     /// So groß muss der Kreis werden, bis alles darin liegt.
@@ -132,10 +134,6 @@ impl Motion {
         }
     }
 }
-/// Rundung ohne Glas
-fn round(which: usize) -> i32 {
-    if which == MENU { start::ROUND } else { WINDOW_RADIUS }
-}
 /// Findet die Zeilen in einem Bild: Dazwischen ist nur die Fläche. So muss niemand wissen, was darin steht.
 /// `right`: Bis dorthin zählt es, in echten Punkten. Die Vorschau daneben ist aus einem Stück.
 fn rows_of(image: &Surface, ground: &Surface, right: i32, scale: Scale) -> Vec<i32> {
@@ -172,7 +170,7 @@ impl Desktop {
             _ => (center[which - CALENDAR], center[0].join(&center[1]), self.clock_on(self.dock.here)),
         };
         // Nach dem Umzug auf einen anderen Bildschirm fängt es von vorn an.
-        let old = self.end_motion(which).filter(|old| (old.area, old.kind) == (area, kind));
+        let old = self.end_motion(which).filter(|old| old.area == area);
         if area.is_empty() || kind >= KINDS.len() || self.is_calm() || self.lock.is_some() || !opens && !self.is_ready(&area) {
             return;
         }
@@ -182,8 +180,10 @@ impl Desktop {
             BAR_LEFT => (-1, 0),
             _ => (1, 0),
         };
+        // Die Suche kommt aus keiner Leiste, sie wächst aus ihrer eigenen Mitte.
+        let (button, kind) = if which == MENU && self.start.is_spot() { (area, SPOT) } else { (button, kind) };
         let origin = ((button.left + button.right) / 2, (button.top + button.bottom) / 2);
-        let mut motion = Motion { kind, opens, since: time::now(), from: State::DONE, now: State::DONE, area, all, origin, toward, picture: None, ground: None, radius: round(which), scale: self.scale_for(&area), stale: true,
+        let mut motion = Motion { kind, opens, since: time::now(), from: State::DONE, now: State::DONE, area, all, origin, toward, picture: None, ground: None, radius: self.round(which), scale: self.scale_for(&area), stale: true,
             rows: Vec::new(), moved: None,
             run: if opens { 0 } else { ROWS_LONG }, last: time::now() };
         if let Some(old) = old {
@@ -202,19 +202,18 @@ impl Desktop {
             self.renew_rows(which);
         }
     }
+    /// Rundung ohne Glas
+    fn round(&self, which: usize) -> i32 {
+        if which == MENU { self.menu_round() } else { WINDOW_RADIUS }
+    }
+    /// Ab hier gleitet das Menü selbst, siehe `settle_menu`.
+    pub fn end_menu_motion(&mut self) {
+        self.end_motion(MENU);
+    }
     fn end_motion(&mut self, which: usize) -> Option<Motion> {
         let old = self.motions[which].take()?;
         self.damage(old.reach());
         Some(old)
-    }
-    /// Es ist noch unterwegs und wird dabei breiter oder schmaler.
-    pub fn move_motion(&mut self, which: usize, area: Rect) {
-        if let Some(motion) = self.motions[which].as_mut().filter(|motion| motion.opens && !area.is_empty()) {
-            let before = motion.reach();
-            (motion.area, motion.stale) = (area, true);
-            let reach = before.join(&motion.reach());
-            self.damage(reach);
-        }
     }
     /// Kalender, Mitteilungen oder Kontrollzentrum liegen jetzt anders, ihre Bilder passen nicht mehr.
     pub fn end_center(&mut self) {
@@ -270,7 +269,7 @@ impl Desktop {
             let Some(area) = self.motions[which].as_ref().filter(|motion| motion.stale).map(|motion| motion.area) else { continue };
             self.turn_to(self.screen_of(&area));
             let (picture, ground) = self.pictures_of(which, &area);
-            let radius = self.face_radius(&area, round(which));
+            let radius = self.face_radius(&area, self.round(which));
             let right = self.scale.to(if which == MENU { self.list_area().right } else { area.right }) - self.scale.to(Motion::corner(&area).0);
             if picture.is_none() {
                 self.end_motion(which);
@@ -288,8 +287,8 @@ impl Desktop {
         let (left, top) = Motion::corner(area);
         let place = Rect::new(-left, -top, area.right - left, area.bottom - top);
         // Der Rand ist an den Ecken schon in der Farbe da, durchsichtig wird er erst danach.
-        let Some(mut image) = Surface::scaled(area.right - left, area.bottom - top, self.scale, if self.has_glass() { 0xffffff } else { BORDER }) else { return (None, None) };
-        let inks = self.face_into(&mut Canvas::new(&mut image).part(&place), area, round(which));
+        let Some(mut image) = Surface::scaled(area.right - left, area.bottom - top, self.scale, if self.has_glass() { 0xffffff } else { tone(BORDER) }) else { return (None, None) };
+        let inks = self.face_into(&mut Canvas::new(&mut image).part(&place), area, self.round(which));
         let mut ground = self.motions[which].as_ref().filter(|motion| KINDS[motion.kind].rows).and_then(|_| Surface::new(image.bounds().right, image.bounds().bottom, 0));
         if let Some(ground) = &mut ground {
             paint::copy(&image, ground);
@@ -307,7 +306,7 @@ impl Desktop {
         }
         self.cache = cache;
         let real = self.scale.rect(area).moved(-self.scale.to(left), -self.scale.to(top));
-        let radius = self.scale.size(self.face_radius(area, round(which)));
+        let radius = self.scale.size(self.face_radius(area, self.round(which)));
         [Some(&mut image), ground.as_mut()].into_iter().flatten().for_each(|image| paint::cut(image, real, radius));
         (Some(image), ground)
     }
@@ -440,22 +439,53 @@ pub fn test() {
         for c in "kons".chars() {
             d.key(Key { code: 1, scan: 1, extended: false, down: true, c: Some(c), dead: None }, &Keyboard::default());
         }
-        assert!(d.start.query.with(|query| query == "kons") && d.start.selected == Some(0) && d.is_moving(MENU), "Tasten warten");
-        d.paint();
-        // Suche, Überschrift, jeder Treffer und der Fuß
-        let rows = d.motions[MENU].as_ref().unwrap().rows.clone();
-        let found = d.row_count();
-        assert!(rows.len() == 3 + found, "{rows:?}, {found} Treffer");
+        assert!(d.start.query.with(|query| query == "kons") && d.start.selected == Some(0), "Tasten warten");
         d.close_start();
         d.end_motions();
-        // Wird das Menü beim Tippen breiter, kommt die nächste Bewegung manchmal noch vor dem Zeichnen.
+        // Wer im Menü lostippt, sieht es in die Mitte zur Suche gleiten, und mit leerem Feld wieder zurück. Nichts bleibt dabei stehen.
         d.toggle_start();
         d.paint();
         let before = d.menu_area();
         "kons".chars().for_each(|c| d.key(Key { code: 1, scan: 1, extended: false, down: true, c: Some(c), dead: None }, &Keyboard::default()));
-        assert!(d.menu_area().width() > before.width(), "Das Menü wird beim Suchen nicht breiter");
-        d.animate_motions();
+        assert!(d.menu_area() == before && d.start.is_spot(), "Springt, statt zu gleiten");
+        let all = d.all();
+        let glide = |d: &mut Desktop, by: u64| {
+            d.age_glide(by);
+            let next = d.animate_start();
+            d.paint();
+            assert_eq!(d.stale(&all), None, "Gleiten nach {} ms", by / time::MILLISECOND);
+            next.is_some()
+        };
+        assert!(glide(d, 60 * time::MILLISECOND));
+        let half = d.menu_area();
+        glide(d, SECOND);
+        let spot = d.menu_area();
+        assert!(half != before && half != spot && spot.width() > before.width(), "{before:?} {half:?} {spot:?}");
+        assert!((spot.left + spot.right - all.left - all.right).abs() <= 1, "Die Suche liegt nicht in der Mitte: {spot:?}");
+        (0..4).for_each(|_| d.key(Key { code: 8, scan: 1, extended: false, down: true, c: Some('\u{8}'), dead: None }, &Keyboard::default()));
+        // Mitten darin schon wieder getippt: Es geht von dort weiter, wo es gerade ist.
+        assert!(glide(d, 60 * time::MILLISECOND) && !d.start.is_spot());
+        let half = d.menu_area();
+        d.key(Key { code: 1, scan: 1, extended: false, down: true, c: Some('k'), dead: None }, &Keyboard::default());
+        assert!(d.menu_area() == half);
+        d.key(Key { code: 8, scan: 1, extended: false, down: true, c: Some('\u{8}'), dead: None }, &Keyboard::default());
+        glide(d, SECOND);
+        assert!(d.menu_area() == before);
+        d.close_start();
+        d.end_motions();
+        // Die Knöpfe der leeren Suche kommen hinter dem Feld hervor, erst wenn es da ist.
+        d.toggle_spot();
         d.paint();
+        assert!(d.is_moving(MENU) && d.chip_areas().is_empty());
+        assert!(step(d, SECOND).is_none() && glide(d, 0));
+        let field = d.menu_area();
+        let hidden = d.chip_areas();
+        glide(d, 60 * time::MILLISECOND);
+        let half = d.chip_areas();
+        glide(d, SECOND);
+        let there = d.chip_areas();
+        assert!(hidden.iter().all(|area| area.bottom <= field.bottom + 1) && there.iter().all(|area| area.top > field.bottom), "{field:?} {hidden:?} {there:?}");
+        assert!(half[0].top > hidden[0].top && half[0].top < there[0].top && !glide(d, SECOND));
         d.close_start();
         d.end_motions();
         // Auch beim Hochgleiten: Was sich im Menü ändert, ist zu sehen, wo es gerade ist, nicht dort, wo es ankommt.

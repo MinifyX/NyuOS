@@ -73,9 +73,9 @@ unsafe extern "system" fn proc(dialog: u64, message: u32, first: u64, second: i6
             let mut paint = Paint::default();
             let dc = BeginPaint(dialog, &mut paint);
             for (column, row) in (0..ROWS).flat_map(|row| (0..COLUMNS).map(move |column| (column, row))) {
-                round(dc, &place(dialog, column, row), 4, swatch(column, row), color(theme::BORDER));
+                round(dc, &place(dialog, column, row), 4, swatch(column, row), own_color(theme::BORDER));
             }
-            round(dc, &sample(dialog), 6, *chosen, color(theme::BORDER));
+            round(dc, &sample(dialog), 6, *chosen, own_color(theme::BORDER));
             EndPaint(dialog, &paint);
         }
         _ => return 0,

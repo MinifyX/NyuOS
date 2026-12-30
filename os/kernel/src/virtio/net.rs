@@ -117,6 +117,8 @@ impl network::Card for Card {
     fn mac(&self) -> Mac {
         self.mac
     }
+    /// Filtern soll das Gerät nichts, denn darum haben wir es nicht gebeten. Dann gibt es alles weiter, und der Paketstapel sortiert aus.
+    fn listen_to(&mut self, _mac: Mac) {}
     fn cable(&mut self) -> bool {
         self.status.is_none_or(|status| unsafe { status.read_volatile() } & 1 != 0)
     }

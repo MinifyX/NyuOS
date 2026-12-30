@@ -16,6 +16,7 @@ mod cabs;
 mod bin;
 mod drives;
 mod commands;
+mod compound;
 mod container;
 mod copying;
 mod setup;
@@ -40,8 +41,6 @@ mod policies;
 mod firmware;
 #[path = "../../einstellungen/src/hardware.rs"]
 mod hardware;
-#[path = "../../einstellungen/src/towns.rs"]
-mod towns;
 mod clipboard;
 mod com;
 mod columns;
@@ -57,6 +56,7 @@ mod icons;
 mod large;
 mod lists;
 mod manager;
+mod shares;
 mod ending;
 mod eventlog;
 mod privileges;
@@ -105,6 +105,7 @@ mod updater;
 mod music;
 mod setups;
 mod webview;
+mod named;
 mod ground;
 mod cycles;
 mod images;
@@ -140,6 +141,7 @@ mod system;
 mod task;
 mod threads;
 mod shortcuts;
+mod winrt;
 mod unloading;
 mod watch;
 mod windows;
@@ -390,6 +392,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
+            same(&compound::run(), include_str!("compound.txt"));
+            same(&compound::more::run(), include_str!("compound/more.txt"));
             same(&guise::run(), include_str!("guise.txt"));
             same(&hints::run(), include_str!("hints.txt"));
             same(&detours::run(), include_str!("detours.txt"));
@@ -420,6 +424,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&webview::run(), include_str!("webview.txt"));
             same(&music::run(), include_str!("music.txt"));
             setups::dropped();
+            same(&named::run(), include_str!("named.txt"));
             same(&calm::run(), include_str!("calm.txt"));
             same(&dead::run(), include_str!("dead.txt"));
             same(&hotkey::run(), include_str!("hotkey.txt"));
@@ -516,10 +521,16 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
                 ("Config2 6: Fehler 122 138", "Config2 6: Fehler 122 134"), ("Config2 8: Fehler 122 24", "Config2 8: Fehler 122 12")]));
             say!("Dienste fragen: OK");
         }
+        "name-fremd" => named::stranger(),
+        "name" => named::change(),
         "com-admin" => com::elevated(),
         "com" => {
             same(&com::run(), include_str!("com.txt"));
             say!("COM: OK");
+        }
+        "winrt" => {
+            same(&winrt::run(), include_str!("winrt.txt"));
+            say!("WinRT: OK");
         }
         "signaturen" => {
             signaturen::tests::run();
@@ -564,6 +575,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-helfer" => setup::helper(),
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
+        "freigaben" => shares::run(),
+        "freigaben-still" => shares::silent(),
         "firmware" => {
             let table = firmware::run();
             firmware::broken(&table, &mut Random(0x5eed_1234));

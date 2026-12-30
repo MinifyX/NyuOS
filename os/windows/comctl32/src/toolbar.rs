@@ -4,6 +4,7 @@ use crate::{common::*, field::chevron, images, tips};
 use alloc::vec::Vec;
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const CHECKED: u8 = 1;
 const PRESSED: u8 = 2;

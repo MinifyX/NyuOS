@@ -229,7 +229,16 @@ pub unsafe extern "system" fn SHEmptyRecycleBinW(owner: u64, _root: *const u16, 
     if flags & 1 == 0 && !(Job { owner, flags: 0 }).ask(&alloc::format!("{what} im Papierkorb endgültig löschen?"), "Papierkorb leeren") {
         return 0x8007_0000 | STOPPED;
     }
-    papierkorb::empty().map_or_else(|error| 0x8007_0000 | error, |()| 0)
+    match papierkorb::empty() {
+        Ok(()) => {
+            // SHERB_NOSOUND
+            if flags & 4 == 0 {
+                client::ntdll::NyuControlSound(0, nt::sound::SOUND_PLAY, nt::sounds::number("EmptyRecycleBin") as nt::Full);
+            }
+            0
+        }
+        Err(error) => 0x8007_0000 | error,
+    }
 }
 fn folded(path: &[u16]) -> Vec<char> {
     from_utf16(path).flat_map(char::to_lowercase).collect()

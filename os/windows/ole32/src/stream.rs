@@ -11,14 +11,20 @@ const BAD_POINTER: u32 = 0x8003_0009;
 const BAD_SEEK: u32 = 0x8003_0019;
 pub const FULL: u32 = 0x8003_0070;
 
-struct Content {
-    memory: u64,
-    size: usize,
+pub struct Content {
+    pub memory: u64,
+    pub size: usize,
     /// Mit dem letzten Strom auch den Speicher freigeben
     delete: bool,
 }
 impl Content {
-    unsafe fn resize(&mut self, size: usize) -> bool {
+    /// Der Speicher vom Aufrufer oder, bei 0, ein neuer leerer
+    pub unsafe fn new(memory: u64, delete: bool) -> Option<Content> {
+        let own = if memory == 0 { RtlAllocateHeap(client::heap(), 0, 0) as u64 } else { memory };
+        let size = if memory == 0 { 0 } else { RtlSizeHeap(client::heap(), 0, memory as *mut u8) };
+        (own != 0).then_some(Content { memory: own, size, delete })
+    }
+    pub unsafe fn resize(&mut self, size: usize) -> bool {
         if size > RtlSizeHeap(client::heap(), 0, self.memory as *mut u8) {
             // Etwas mehr, sonst wird bei vielen kleinen Stücken jedes Mal alles kopiert.
             let room = size.saturating_add(size / 2).max(64);
@@ -66,12 +72,8 @@ pub unsafe extern "system" fn CreateStreamOnHGlobal(memory: u64, delete: i32, re
         return INVALID_ARGUMENT;
     }
     result.write(0);
-    let own = if memory == 0 { RtlAllocateHeap(client::heap(), 0, 0) as u64 } else { memory };
-    if own == 0 {
-        return com::NO_MEMORY;
-    }
-    let size = if memory == 0 { 0 } else { RtlSizeHeap(client::heap(), 0, memory as *mut u8) };
-    result.write(new(Arc::new(Mutex::new(Content { memory: own, size, delete: delete != 0 })), 0));
+    let Some(content) = Content::new(memory, delete != 0) else { return com::NO_MEMORY };
+    result.write(new(Arc::new(Mutex::new(content)), 0));
     OK
 }
 #[bridge::export]

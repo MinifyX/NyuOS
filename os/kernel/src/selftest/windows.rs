@@ -61,6 +61,14 @@ fn wallpaper() {
         crate::shell::apply_settings();
         assert!(crate::desktop::tint() == now, "Farbe {choice} kam nicht wieder");
     }
+    // Aus dem Bild wechselt sie mit ihm, aber nur, solange überhaupt eingefärbt wird.
+    let mut colors = Vec::new();
+    for order in ["/farbe bild", "/setze ring-rosa", "/farbe aus", "/setze ring-hell", "/farbe 1f9d76", "/setze ring-rosa", "/farbe aus"] {
+        STARTING.store(true, Relaxed);
+        run("Einstellungen", order, 0);
+        colors.push(crate::desktop::tint());
+    }
+    assert!(colors[0].is_some() && colors[1].is_some() && colors[0] != colors[1] && colors[2..] == [None, None, Some(0x1f9d76), Some(0x1f9d76), None], "{colors:x?}");
     STARTING.store(true, Relaxed);
     run("Einstellungen", "/setze ring-hell", 0);
     STARTING.store(false, Relaxed);
@@ -183,6 +191,7 @@ pub fn foreign() {
     run("pruefung", "felder", 0);
     run("pruefung", "ziehen", 0);
     run("pruefung", "bausteine", 0);
+    run("pruefung", "winrt", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
@@ -289,6 +298,7 @@ fn letters() {
 fn rights() {
     use crate::desktop::rights::test_key;
     crate::signature::test();
+    crate::watch::test();
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
     let ask = |mode: &str, keys: &[(u8, Option<char>)]| {
         let process = Process::start("pruefung", &file, &format!("rechte {mode}"), Token::user()).ok().unwrap();
@@ -312,6 +322,19 @@ fn rights() {
     // Nach dem dritten Nein kommt keine Frage mehr.
     ask("nein", &[]);
     crate::rights::forget_refusals();
+}
+
+/// Der PC bekommt einen anderen Namen: nur von einem Administrator, dann aber sofort und überall. Danach heißt er wieder wie vorher.
+fn renamed() {
+    let file = open(r"C:\Programme\pruefung.exe").unwrap();
+    for (mode, token) in [("name-fremd", Token::user()), ("name", Token::admin()), ("name-fremd", Token::user())] {
+        let process = Process::start("pruefung", &file, mode, token).ok().unwrap();
+        assert!(process.finished.wait(soon(15_000)) && process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+        assert!(crate::computer::name() == netz::computer::USUAL);
+    }
+    let events = ereignisse::read_all(&crate::events::list(&Token::admin(), ereignisse::SYSTEM, 0).unwrap());
+    let told = |old: &str, new: &str| events.iter().any(|entry| entry.id == ereignisse::kind::RENAMED && entry.texts == [old, new]);
+    assert!(told("nyuos", "Workstation-Buero") && told("Workstation-Buero", "nyuos"));
 }
 
 /// Getippt, während das Programm noch das Feld wechselt
@@ -782,6 +805,47 @@ fn bar_heights() {
         assert!(crate::desktop::bar_look() == wanted, "{stored:#x}: {:#x} statt {wanted:#x}", crate::desktop::bar_look());
     }
 }
+/// „Dateien“ zeigt einen Ordner auf einem Server, der mittendrin verstummt, und nimmt trotzdem jeden Tastendruck an.
+fn still(process: &Process) {
+    use crate::desktop::{close_all, press_f5, shown_windows};
+    let end = soon(30_000);
+    while shown_windows().is_empty() {
+        assert!(process.status() == Status::PENDING && time::now() < end, "„Dateien“ zeigt kein Fenster");
+        scheduler::sleep_until(soon(10));
+    }
+    // So lange, dass auch der erste neue Versuch nach der Pause dabei ist
+    let (mut slowest, end) = (0, soon(30_000));
+    scheduler::sleep_until(soon(1_000));
+    while time::now() < end && process.status() == Status::PENDING {
+        slowest = slowest.max(press_f5());
+        scheduler::sleep_until(soon(100));
+    }
+    println!("„Dateien“ mit stillem Server: höchstens {} ms", slowest / 1_000_000);
+    assert!(slowest < 1_500_000_000, "„Dateien“ hängt");
+    close_all(true);
+}
+/// Laufwerke im Netz. Der Dateiserver steht in `gegensmb.py`.
+pub fn shares(part: &str) {
+    use crate::shares;
+    let user = Token::user();
+    let limited = user.contained(crate::security::Container::new(crate::security::Sid::new(15, &[2, 9, 2, 3, 4, 5, 6, 7]), Vec::new()).unwrap()).unwrap();
+    assert!(shares::query(&limited, "") == Err(Status::ACCESS_DENIED) && shares::query(&user, "") == Ok("".into()));
+    let program = open(r"C:\Programme\pruefung.exe").unwrap();
+    let process = Process::start("pruefung", &program, part, Token::user()).ok().unwrap();
+    crate::firewall::trust(&process).unwrap();
+    if part == "freigaben-still" {
+        still(&process);
+    }
+    assert!(process.finished.wait(soon(150_000)), "{part} hängt");
+    assert!(process.status() == Status::SUCCESS, "{part}: 0x{:x}", process.status().0);
+    // Verbindungen gehören dem Benutzer, nicht dem Programm. In einen Container kommen sie trotzdem nicht.
+    assert!(shares::drives(&user) == 1 << 25, "Z: fehlt nach {part}");
+    let path: Vec<u16> = r"Z:\Liesmich.txt".encode_utf16().collect();
+    assert!(matches!(shares::target(&path, &user), Some(Ok(_))) && matches!(shares::target(&path, &limited), None | Some(Err(Status::ACCESS_DENIED))));
+    shares::signed_out(crate::accounts::current().id);
+    assert!(shares::drives(&user) == 0 && shares::query(&user, "") == Ok("".into()));
+    println!("Test Freigaben: OK");
+}
 /// Dateimanager und Speicherplatz
 pub fn files() {
     run("pruefung", "dateimanager", 0);
@@ -834,6 +898,7 @@ pub fn run_own() {
     for mode in ["speicher", "texte", "ausnahmen", "threads", "dateien", "meldungen", "schirme", "modi", "system", "strgc", "crt", "winsock", "leitungen", "prozesse", "symbole", "firmware", "kopieren", "papierkorb", "laufwerke"] {
         run("pruefung", mode, 0);
     }
+    renamed();
     traces();
     pipe_rights();
     moved_places();

@@ -60,7 +60,7 @@ unsafe fn state<'a>(window: u64) -> Option<&'a mut State> {
     (GetWindowLongPtrW(window, -21) as *mut State).as_mut()
 }
 /// Alles aus dem Startmenü und die eigenen Programme
-fn programs() -> Vec<(String, String)> {
+pub fn programs() -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut variable = [0u16; 300];
     let length = unsafe { GetEnvironmentVariableW(wide("APPDATA").as_ptr(), variable.as_mut_ptr(), variable.len() as u32) } as usize;
@@ -72,6 +72,12 @@ fn programs() -> Vec<(String, String)> {
     found.sort_by_key(|one| one.0.to_lowercase());
     found.dedup_by(|one, two| one.0 == two.0);
     found
+}
+/// Das Symbol einer Datei, 0 = keins
+pub unsafe fn icon(path: &str) -> u64 {
+    let mut info = FileInfo { icon: 0, rest: [0; 340] };
+    SHGetFileInfoW(wide(path).as_ptr(), 0, &mut info, size_of::<FileInfo>() as u32, 0x100);
+    client::sign(info.icon)
 }
 fn collect(folder: &str, ending: &str, deep: u32, found: &mut Vec<(String, String)>) {
     unsafe {
@@ -176,9 +182,7 @@ impl State {
     unsafe fn load(&mut self) {
         for hit in self.hits.iter_mut().skip(self.first).take(SHOWN).filter(|hit| hit.icon == 0) {
             if let Some(What::Program(path)) = What::read(&hit.what) {
-                let mut info = FileInfo { icon: 0, rest: [0; 340] };
-                SHGetFileInfoW(wide(path).as_ptr(), 0, &mut info, size_of::<FileInfo>() as u32, 0x100);
-                hit.icon = client::sign(info.icon);
+                hit.icon = icon(path);
             }
         }
     }
@@ -285,7 +289,7 @@ impl State {
                 DrawIconEx(dc, place.left, place.top, hit.icon, 28, 28, 0, 0, 3);
             } else if let Some(what) = What::read(&hit.what) {
                 round(dc, &place, 7, color(ink(what)), color(ink(what)));
-                face::icon(dc, &place.grown(-5), sign(what), ON_ACCENT, ink(what));
+                face::icon(dc, &place.grown(-5), sign(what), WHITE, ink(what));
             }
             let room = grafik::NORMAL.width(&hit.kind, 14) + 2;
             write(dc, normal, Rect { left: row.left + 54, right: row.right - 28 - room, ..row }, INK, &hit.name, LINE);
@@ -446,7 +450,9 @@ pub unsafe fn run(order: &str) -> u32 {
         SetForegroundWindow(old);
         return 0;
     }
-    TINT.store(wallpaper::screen()[19], Relaxed);
+    let info = wallpaper::screen();
+    gui::use_shade(info[26]);
+    TINT.store(info[19], Relaxed);
     let module = GetModuleHandleW(null());
     let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),

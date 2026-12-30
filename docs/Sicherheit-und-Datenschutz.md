@@ -10,7 +10,7 @@ NyuOS ist jung und von niemandem außerhalb geprüft. Verlass dich noch nicht mi
 - Das erste Konto ist Administrator und hat erst einmal kein Kennwort. Setz eins, wenn andere an den Rechner kommen.
 - Dein Kennwort steht nirgends im Klartext. Gespeichert ist nur ein Wert, aus dem es sich nur sehr mühsam erraten lässt.
 - Ab dem fünften falschen Versuch musst du warten, jedes Mal länger, bis zu fünf Minuten.
-- Eine PIN gibt es zusätzlich, wenn dein Konto ein Kennwort hat. Sie hat mindestens sechs Zeichen, einfache wie 123456 nimmt NyuOS nicht. Sie gilt nur auf diesem Rechner und erst, wenn du dich seit dem Einschalten oder Abmelden einmal mit dem Kennwort angemeldet hast.
+- Eine PIN gibt es zusätzlich, wenn dein Konto ein Kennwort hat. Sechs Zeichen oder mehr sind empfohlen, vier gehen nach einem Hinweis auch. Einfache wie 1234 oder 123456 nimmt NyuOS nicht. Sie gilt nur auf diesem Rechner und erst, wenn du dich seit dem Einschalten einmal mit dem Kennwort angemeldet hast. Damit es mit der letzten Ziffer aufgeht, merkt sich NyuOS, wie lang die PIN ist, und jeder sieht das am Ring. Der Schalter „PIN ohne Eingabetaste“ stellt das ab.
 - Programme können kleine Geheimnisse mit deinem Kennwort verschlüsseln lassen. Setzt jemand anderes dein Kennwort zurück, sind diese Geheimnisse verloren.
 
 Geplant: Anmelden mit Finger, Gesicht und Sicherheitsschlüssel.
@@ -31,6 +31,20 @@ Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein 
 - Eine Erlaubnis gilt für genau diese Programmdatei. Ändert sich die Datei, fragt NyuOS wieder.
 
 Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellungen unter „Netzwerk“. Den Verlauf kannst du löschen oder abschalten. Dort trennst du auch die Verbindung.
+
+## Mikrofon
+
+- Will ein Programm zum ersten Mal zuhören, fragt NyuOS dich. Ohne dein Ja hört es nur Stille.
+- Die Antwort gilt für dein Konto und genau diese Programmdatei. Ändern kannst du sie in den Einstellungen unter „Ton“ und „Mikrofon“.
+- Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Das zeichnet der Kernel, kein Programm kann es verstecken.
+
+## Unterwegs im fremden Netz
+
+- **Unerkannt:** In fremden Netzen meldet sich dein PC mit einer zufälligen Adresse und nennt seinen Namen nicht. So erkennt ihn dort morgen niemand wieder. In privaten Netzen gilt immer die echte Adresse, damit Freigaben und feste Adressen weiter gehen.
+- **Ein Netz lässt dich nicht rein?** Manche lassen nur bekannte Geräte zu. Stell dort auf „Immer echt“.
+- **Hört jemand mit?** NyuOS meldet Anzeichen, zum Beispiel wenn sich ein zweites Gerät als Router ausgibt. Wer nur still mitliest, hinterlässt keine Spuren. Darum steht da höchstens „Keine Anzeichen gefunden“.
+
+Beides findest du in den Einstellungen unter „Netzwerk“.
 
 ## Virenschutz
 

@@ -13,7 +13,9 @@ konten = { path = "../konten" }
 ereignisse = { path = "../ereignisse" }
 krypto = { path = "../krypto" }
 klang = { path = "../klang" }
+uhrwerk = { path = "../uhrwerk" }
 zert = { path = "../zert" }
+smb = { path = "../smb" }
 nts = { path = "../nts" }
 ordner = { path = "../ordner" }
 dateiart = { path = "../windows/dateiart" }

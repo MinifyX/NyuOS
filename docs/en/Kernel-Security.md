@@ -81,6 +81,7 @@ The kernel checks signatures on programs itself, see `os/kernel/src/signature.rs
 - It gets the path from the certificate to the root certificate from the kernel and only asks for known root certificates. Otherwise a program could use it to send something past the firewall.
 - `os/kernel/src/revocation.rs` keeps the answers in RAM. Only a few may ask at the same time.
 - Anything unclear is always "unknown", never "good".
+- Two lists say whom NyuOS believes: one for connections, the other for programs, packages and timestamps. The second one states for each issuer what it vouches for.
 - Programs ask with `NyuCheckRevoked`. It is more convenient with `revoked` in `os/windows/secure`.
 
 The Microsoft Trusted Root Program decides which issuers NyuOS believes for programs. It provides two lists: issuers with their rules (`authroot.stl`) and blocked certificates (`disallowedcert.stl`).
@@ -90,6 +91,14 @@ The Microsoft Trusted Root Program decides which issuers NyuOS believes for prog
 - The kernel itself checks that a list really comes from Microsoft and is newer, see `os/kernel/src/authorities.rs` and `os/zert/src/lists.rs`. It never accepts an older one.
 - You can turn it off as on Windows: `DisableRootAutoUpdate` = 1 under `HKLM\Software\Policies\Microsoft\SystemCertificates\AuthRoot`.
 - Running programs only read new lists after the program restarts, the kernel does so at once.
+
+## Packages
+
+Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A program can ask for it with `NyuChangePackage`.
+
+- `paketdienst.exe` reads the archive, not the kernel. It has no network access and runs nothing from the package.
+- The kernel shows a card with the maker and the rights. After a yes it only installs a package with exactly this signature. Swapping the file in the meantime achieves nothing.
+- Only the system writes to `C:\Programme\WindowsApps`, not even an administrator can.
 
 ## CPU protections
 

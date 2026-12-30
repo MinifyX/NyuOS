@@ -19,6 +19,8 @@ const INFO: u32 = 0x10;
 const GUID: u32 = 0x20;
 const REALTIME: u32 = 0x40;
 const HIDDEN: u32 = 1;
+/// NIIF_NOSOUND
+const NO_SOUND: u32 = 0x10;
 /// E_FAIL, so meldet es Windows.
 const FAILED: u32 = 0x8000_4005;
 
@@ -60,11 +62,11 @@ fn call(action: u32, icon: &Icon, title: &[u16], text: &[u16]) -> bool {
     unsafe { NyuNotify(action, (icon.window >> 4) as u32, icon.message, icon.id, &Text::new(title), &Text::new(text)) == Status::SUCCESS }
 }
 /// Zeigt den Hinweis oder nimmt mit einem leeren den vorigen zurück.
-fn hint(icon: &Icon, flags: u32, title: &[u16], text: &[u16]) -> bool {
+fn hint(icon: &Icon, (flags, kind): (u32, u32), title: &[u16], text: &[u16]) -> bool {
     if text.is_empty() {
         return call(NOTIFY_HIDE | NOTIFY_FORGET, icon, &[], &[]);
     }
-    let more = if icon.modern { NOTIFY_MODERN } else { 0 } | if flags & REALTIME != 0 { NOTIFY_NOW } else { 0 };
+    let more = if icon.modern { NOTIFY_MODERN } else { 0 } | if flags & REALTIME != 0 { NOTIFY_NOW } else { 0 } | if kind & NO_SOUND != 0 { NOTIFY_SILENT } else { 0 };
     call(NOTIFY_SHOW | more, icon, title, text)
 }
 fn work<T: Copy>(action: u32, data: &Data<T>, text: impl Fn(&[T]) -> Vec<u16>) -> bool {
@@ -96,7 +98,7 @@ fn work<T: Copy>(action: u32, data: &Data<T>, text: impl Fn(&[T]) -> Vec<u16>) -
     if hides {
         icon.hidden = data.state & HIDDEN != 0;
     }
-    let shown = data.flags & INFO != 0 && hint(icon, data.flags, &text(&data.title), &text(&data.info));
+    let shown = data.flags & INFO != 0 && hint(icon, (data.flags, data.kind), &text(&data.title), &text(&data.info));
     // Wer ein sichtbares Symbol haben will, soll wissen, dass es keines gibt.
     icon.hidden || action == MODIFY && shown
 }

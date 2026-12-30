@@ -10,6 +10,8 @@ pub const SOUND_STEP: u32 = 480;
 pub const MOST_SOUND: u32 = 2 * SOUND_RATE;
 /// So viele Ströme hat ein Programm höchstens.
 pub const MOST_STREAMS: usize = 64;
+/// Zu `room` bei `NyuOpenSound` dazu: Der Strom kommt vom Mikrofon, `NyuReadSound` holt ihn ab. Ist er voll, fällt das Älteste weg.
+pub const SOUND_HEAR: u32 = 0x8000_0000;
 /// Unverändert laut
 pub const SOUND_FULL: u32 = 0x1_0000;
 
@@ -25,6 +27,9 @@ pub const SOUND_EVENT: u32 = 4;
 pub const SOUND_MUTE: u32 = 5;
 /// Nur ohne Strom: was die Kanäle am Klang ändern, siehe `HELP_…`. Es gilt für das eigene Konto.
 pub const SOUND_HELP: u32 = 6;
+/// Nur ohne Strom: spielt einen Klang des Systems, die Nummer steht in `sounds::EVENTS`. Mit `PLAY_ANYWAY` auch, wenn er ausgeschaltet ist.
+pub const SOUND_PLAY: u32 = 7;
+pub const PLAY_ANYWAY: u64 = 0x1_0000;
 
 /// Gespräch: alle gleich laut, scharfe S-Laute dämpfen
 pub const HELP_EVEN: u32 = 1;
@@ -42,7 +47,7 @@ pub const HELP_FIRST: u32 = HELP_EVEN | HELP_SOFT | HELP_STEPS | HELP_BANGS;
 #[repr(C)]
 #[derive(Clone, Copy, Default, Debug)]
 pub struct SoundState {
-    /// Paare, die der Strom bekommen hat, und wie viele davon schon zu hören waren
+    /// Paare, die der Strom bekommen hat, und wie viele davon schon zu hören waren. Beim Aufnehmen: wie viele abgeholt oder verloren sind
     pub written: u64,
     pub heard: u64,
     /// Paare, die noch warten, und wie viele Platz haben
@@ -57,4 +62,7 @@ pub struct SoundState {
     pub peak: [u32; 2],
     /// Nur ohne Strom: `HELP_…` des eigenen Kontos
     pub help: u32,
+    /// Nur ohne Strom: Gibt es ein Mikrofon?
+    pub hears: u32,
+    pub reserved: u32,
 }

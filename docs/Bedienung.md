@@ -10,19 +10,34 @@ Ab dem fünften falschen Versuch musst du kurz warten, danach jedes Mal länger,
 
 Neue Konten, Kennwort und Bild stellst du in den Einstellungen unter „Konto“ ein.
 
-Statt des Kennworts geht auch eine PIN. Du legst sie in den Einstellungen unter „Anmelden“ fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten und nach dem Abmelden braucht NyuOS einmal das Kennwort.
+Statt des Kennworts geht auch eine PIN. Besteht sie aus Ziffern, geht es mit der letzten von selbst auf, ohne Eingabetaste. Mit jeder Ziffer füllt sich ein Ring. Die Zahl an seiner Spitze lässt sich in den Einstellungen unter „Anmelden“ ausschalten. Dort legst du auch die PIN fest. Mit ihr entsperrst du und bestätigst Fragen nach Administratorrechten. Nach dem Einschalten braucht NyuOS einmal das Kennwort, danach geht auch die PIN.
+
+Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es von selbst auf. Der Knopf im Feld öffnet einen Ziffernblock zum Anklicken. Willst du lieber mit der Eingabetaste bestätigen oder am Ring sehen, wie viele Ziffern du schon hast, schaltest du das unter „Anmelden“ um.
 
 ## Desktop
 
 - **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
+- **Hell, gedämpft, dunkel:** Das wählst du in den Einstellungen ganz oben unter „Aussehen“. „Nach Uhrzeit“ wird ab 16 Uhr langsam ruhiger, ab 20 Uhr dunkel und ab 22 Uhr ganz dunkel. Um 7 Uhr ist es wieder hell. Die vier Zeiten ziehst du auf der Seite „Nach Uhrzeit“ dorthin, wo sie passen. Mit „Nach Sonnenstand“ richten sie sich nach Auf- und Untergang der Sonne. Als Ort gilt die Stadt deiner Zeitzone, er bleibt auf diesem PC. Beim Tippen und im Vollbild wartet der Wechsel, bis du eine Pause machst. Browser und Webseiten machen mit, andere fremde Programme bleiben hell. „Fremde Programme dämpfen“ macht sie im Dunkeln weniger grell.
+- **Deine Farbe:** In den Einstellungen unter „Aussehen“ und „Einfärben“ wählst du „Eine Farbe“. Sie gilt für Symbole, Knöpfe und die Programme von NyuOS. Mit „Aus dem Hintergrundbild“ nimmt NyuOS die kräftigste Farbe deines Bilds und wechselt sie mit ihm. Wählst du selbst eine Farbe, bleibt es bei der.
 - **Programm öffnen:** Das Symbol hüpft in der Leiste, bis das Fenster da ist. Dauert es länger oder klappt es nicht, steht es darüber.
-- **Startmenü:** Oben suchst du nach Programmen, Einstellungen und Dateien. Darunter stehen angeheftete, neue und zuletzt benutzte Programme. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
-- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“ und „Weniger Bewegung“.
+- **Suche:** Starttaste und Leertaste oder die Lupe in der Leiste öffnen sie in der Mitte des Bildschirms. Sie findet Programme, Einstellungen und Dateien, und sie rechnet: `149 € - 19 %` ergibt gleich das Ergebnis, Enter kopiert es. Im Internet sucht sie erst, wenn du diese Zeile wählst.
+- **Startmenü:** Hier stehen angeheftete, neue und zuletzt benutzte Programme und darunter alle nach Kategorien. Zum Suchen tippst du einfach los, dann geht das Menü in die Suche über. Löschst du den Text, ist es wieder da. Rechtsklick auf ein Programm zeigt „Anheften“, „Als Administrator öffnen“ und „In andere Kategorie verschieben“.
+- **Kontrollzentrum:** Das Symbol neben der Uhr. Dort sind Netzwerk, Energie, Lautstärke, „Nicht stören“, „Dunkel“ und die Bedienungshilfen, unten Einstellungen, Sperren und Ausschalten. Ein Rechtsklick schaltet nichts um, er führt in die passenden Einstellungen. Über den Stift verschiebst du Kacheln, nimmst welche heraus und holst andere dazu. „Wie ab Werk“ stellt alles zurück. In der Kachel „Timer“ startest du einen und hältst ihn an, ohne die Uhr zu öffnen. „Durchatmen“ holst du über den Stift dazu: Eine Minute lang wird ein Kreis größer und kleiner, und du atmest mit.
 - **Lautstärke:** Der Regler steht im Kontrollzentrum, die Tasten der Tastatur gehen auch. Der Pfeil daneben öffnet den Mixer: Jedes Programm mit Ton hat dort seinen eigenen Regler, ein Klick auf sein Symbol schaltet es stumm. NyuOS merkt sich alles je Benutzer.
 - **Kanäle:** „Kanäle nutzen“ im Mixer fasst Programme zu Spiel, Gespräch, Musik und System zusammen, jeder Kanal mit eigenem Regler. NyuOS sortiert bekannte Programme vor. Ein anderer Kanal geht mit Ziehen oder mit der Eingabetaste auf dem Symbol.
 - **Klang:** Mit Kanälen macht NyuOS in Gesprächen alle gleich laut und dämpft scharfe S-Laute. In Spielen hebt es leise Geräusche an und fängt laute Knalle ab. Jedes davon schaltest du in den Einstellungen unter „Ton“ aus. Musik und System bleiben unverändert.
-- **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie im Kontrollzentrum aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
+- **Klänge des Systems:** In den Einstellungen unter „Ton“ und „Klänge“ steht jeder Anlass, vom Startton bis zum angesteckten Gerät. Du hörst ihn mit dem runden Knopf an, schaltest ihn aus, machst ihn leiser oder nimmst einen eigenen. Deine Änderungen kommen in ein eigenes Schema, mit „NyuOS“ ist alles wieder wie ab Werk.
+- **Mikrofon:** Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Im Kontrollzentrum siehst du, welches es ist, und schaltest das Mikrofon mit einem Klick für alle stumm. Welche Programme es benutzen dürfen, änderst du in den Einstellungen unter „Ton“ und „Mikrofon“.
+- **Eigener Klang:** „Eigene Datei …“ öffnet „Klang bearbeiten“. Zieh eine Aufnahme hinein, WAV oder FLAC bis drei Minuten, oder nimm mit „Aufnehmen“ gleich selbst eine auf. NyuOS findet den Klang darin, schneidet ihn zu, nimmt das Rauschen weg und macht ihn so laut wie die anderen. Passt etwas nicht, ziehst du an den Griffen oder den Reglern. „Vorher“ spielt zum Vergleich das Original. Deine Datei bleibt, wie sie ist, der fertige Klang liegt unter `%APPDATA%\NyuOS\Klänge`.
+- **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie in den Einstellungen unter „Mitteilungen“ aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
+- **Timer und Wecker:** Tipp in der Suche einfach „Pizza 12 Minuten“ oder „Weck mich um 7“ und Enter. Oder öffne „Uhr“, dort gibt es auch Stoppuhr und Weltzeit. Ein Timer läuft weiter, wenn das Fenster zu ist. Die Restzeit steht neben der Uhr in der Leiste und groß auf dem Sperrbildschirm, dort hältst du ihn auch an. Die Runden der Stoppuhr speicherst du als Excel-Tabelle oder CSV.
+- **Fokus:** In „Uhr“ arbeitest du in Runden von 25, 50 oder 90 Minuten, dazwischen kommen Pausen. Solange eine Runde läuft, ist „Nicht stören“ an, in der Pause ist es wieder aus. „Ruhiges Bild“ macht alles außer deinem Fenster dunkler. „Ablenkung zu“ legt YouTube, Instagram und Co. in der Runde gleich zur Seite. Bis zu vier Aufgaben hakst du dort ab, und du siehst, wie lange du an den letzten sieben Tagen gearbeitet hast.
+- **Zeiten:** Auf der Seite „Zeiten“ in „Uhr“ schaltest du die Zeiterfassung ein. NyuOS zählt dann mit, welches Programm vorn war und welche nur offen, für Tag, Woche und Monat. Fünf Minuten ohne Eingabe sind eine Pause, ein laufender Film zählt weiter. Ein Klick auf ein Programm ordnet es einem Projekt zu. Unter „Was zählt?“ nimmst du Programme aus oder zählst nur bestimmte, private Browserfenster zählen nie. „Weitergeben“ speichert alles als Excel-Tabelle, CSV, PDF oder JSON. Die Zeiten bleiben auf diesem PC, und „Alles löschen“ löscht sie ganz.
+- **Wohlbefinden:** Das Programm hilft dir, wenn du beim Scrollen hängen bleibst. Ab Werk ist alles aus. „Erinnern“ zeigt eine Karte, wenn du zehn Minuten am Stück scrollst oder deine Zeit für eine Seite um ist. „Streng“ holt nach zehn Sekunden dein anderes Programm nach vorn, hält ein Video an und legt das Fenster klein an den Rand. Geschlossen wird dabei nie etwas, und mit „Ich brauche es kurz“ bleiben dir zwei Minuten. Bei einem Video fragt NyuOS einmal, ob es für die Arbeit ist. Gezählt wird je Seite über alle Browser zusammen, private Fenster zählen nie.
+- **Fokuszeiten und Pausen:** In „Wohlbefinden“ legst du Zeiten fest, in denen „Nicht stören“ von selbst an ist, und welche Programme trotzdem melden dürfen. Unter „Gut zu dir“ erinnert dich NyuOS ans Ausruhen der Augen, ans Aufstehen und ans Trinken. Nach „Feierabend“ ist Ruhe, und die Farben werden wärmer.
+- **Name des PCs:** Den änderst du in den Einstellungen unter „Über dieses System“. Er gilt sofort, ohne Neustart. Dafür brauchst du Administratorrechte.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
+- **Bild bewegen:** Unter „Pinsel“ im Editor für Desktop und Sperrbildschirm malst du Effekte auf das Bild. Der „Zauberstab“ zeigt beim Darüberfahren, was zusammengehört, etwa Himmel oder Wasser, ein Klick legt den Effekt darauf. Der „Pinsel“ malt frei. Mit dem „Füller“ setzt du Punkte: Klicken macht eine Ecke, Ziehen eine Kurve, Enter beendet die Linie. „Wellen“ und „Wind“ bewegen das Bild selbst, „Prisma“ zieht Regenbogenstreifen, „Schein“ leuchtet.
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 
@@ -38,12 +53,12 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 | Start + N | Mitteilungen und Kalender |
 | Start + V | Verlauf der Zwischenablage |
 | Start + E | Dateien |
-| Start + S | Suchen |
+| Start + Leertaste oder Start + S | Suchen |
 | Start + R | Ausführen |
 | Start + X | Verwaltung, auch mit Rechtsklick auf den Startknopf |
 | Start + I | Einstellungen |
 | Start + U | Bedienungshilfen |
-| Start + Leertaste | Tastaturlayout wechseln |
+| Start + Umschalt + Leertaste | Tastaturlayout wechseln |
 | Start + L | Sperren |
 | Start + D | Alle Fenster verstecken oder zurückholen |
 | Start + M | Alle Fenster in die Leiste |
@@ -83,6 +98,8 @@ Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert e
 | `programme` | Zeigt, was du starten kannst |
 | `NAME` | Startet ein Programm oder öffnet eine Datei |
 | `aufgaben`, `beenden NUMMER` | Laufende Programme zeigen und beenden |
+| `pakete`, `pakete entfernen NAME` | Installierte Pakete (MSIX) zeigen und entfernen |
+| `net use`, `net view` | Ordner auf einem NAS oder anderen PC verbinden, siehe unten |
 | `rechte DATEI` | Zeigt, wer was mit der Datei darf |
 | `admin BEFEHL` | Führt etwas mit Administratorrechten aus, nach Rückfrage |
 | `zeit`, `speicher` | Uhrzeit und freier Speicher |
@@ -106,11 +123,37 @@ Tasten in der Konsole:
 
 Mit der Maus markierst du Text, ein Doppelklick nimmt das ganze Wort. Esc oder ein Klick hebt die Markierung wieder auf. Hast du auf die Vorlage macOS umgestellt, kopiert ⌘C, und Strg + C bricht immer ab.
 
+## Pakete installieren
+
+Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle` oder `.appxbundle`. Ein Doppelklick genügt. NyuOS prüft das Paket und zeigt dir, von wem es ist und was es danach darf. Erst mit „Installieren“ kommt es auf den PC.
+
+- Ohne gültige Unterschrift installiert NyuOS kein Paket.
+- Verschlüsselte Pakete aus dem Microsoft Store gehen nicht.
+- Apps, die nur begrenzte Rechte wollen, kann NyuOS noch nicht starten. Es sagt das und installiert sie nicht.
+- Ein installiertes Programm steht im Startmenü. Mit Rechtsklick und „Entfernen …“ verschwindet es wieder, NyuOS fragt vorher nach.
+- Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
+
+## Ordner im Netz
+
+Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole. Danach stehen sie als Laufwerk in „Dateien“. Ein Fenster dafür kommt noch.
+
+| Befehl | Was er macht |
+|---|---|
+| `net use Z: \\nas\daten /user:NAME` | Verbindet die Freigabe „daten“ als Laufwerk Z:. Nach dem Kennwort fragt er, beim Tippen siehst du es nicht |
+| `net use` | Zeigt, was verbunden ist |
+| `net view \\nas` | Zeigt, was der Rechner freigibt, sobald du dort angemeldet bist |
+| `net use Z: /delete` | Trennt das Laufwerk und vergisst es |
+
+- Das Laufwerk ist nach dem Anmelden wieder da. Mit `/persistent:no` gilt es nur bis dahin.
+- NyuOS speichert dein Kennwort verschlüsselt und verbindet nur in dem Netz, in dem du das Laufwerk eingerichtet hast.
+- Es geht mit SMB 2.1 bis 3.1.1. Die Übertragung ist immer unterschrieben, und ab SMB 3 verschlüsselt, wenn der Server das kann.
+
 ## Mitgelieferte Programme
 
-- **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Bilder und Texte zeigt es in einer Vorschau.
-- **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist.
+- **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Soll sich NyuOS keine Dateien merken, schaltest du „Zuletzt benutzt“ mit einem Rechtsklick auf der Startseite aus, oder in den Einstellungen unter „Datenschutz & Sicherheit“. Bilder und Texte zeigt es in einer Vorschau.
+- **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist. Knöpfe und Auswahl nehmen deine Akzentfarbe an, ebenso in „Uhr“, „Wohlbefinden“ und „Klang bearbeiten“.
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
+- **Programm auswählen:** Ob Standardprogramm, KI-Agent oder erlaubtes Programm, du suchst es aus einer Liste mit Namen und Symbol. Fehlt es dort, nimmst du unten „Datei auswählen …“.
 - **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.
 - **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
 - **Einstellungen:** Aussehen, Bildschirm, Ton, Tastatur, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.

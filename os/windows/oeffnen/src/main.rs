@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Öffnet eine Datei mit dem Programm, das dazu gehört. Die Konsole ruft es, denn der Kernel kennt die Registry nicht.
+//! Mit `/paket` davor bittet es den Kernel, ein Paket (MSIX) zu installieren, mit `/paket-entfernen`, eins zu entfernen.
 //! Mit `/anmeldung` startet es stattdessen alles, was beim Anmelden mitstarten soll.
 #![no_std]
 #![no_main]
@@ -13,6 +14,7 @@ mod wire;
 mod befehl;
 
 use client::{Started, Startup};
+use nt::package::*;
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -138,8 +140,15 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         return code;
     }
     let mut parts = line.rsplit(|&c| c == b'"'.into()).skip(1);
-    let mut path = [0u16; 1024];
+    let (mut path, order) = ([0u16; 1024], parts.clone().nth(1).unwrap_or_default());
     let Some(name) = parts.next().filter(|name| !name.is_empty() && name.len() < path.len()) else { return 87 };
+    for (word, action) in [("/paket", PACKAGE_INSTALL), ("/paket-entfernen", PACKAGE_REMOVE)] {
+        // Davor steht der eigene Name, mit oder ohne Anführungszeichen.
+        if order.split(|&c| c == b' '.into()).rfind(|word| !word.is_empty()).is_some_and(|last| last.iter().copied().eq(word.encode_utf16())) {
+            let name = alloc::string::String::from_utf16_lossy(name);
+            return u32::from(client::ntdll::NyuChangePackage(action, name.as_ptr(), name.len() as u64) != nt::Status::SUCCESS);
+        }
+    }
     path[..name.len()].copy_from_slice(name);
     // Schlägt es fehl, meldet `shell32` das selbst.
     let mut order = Execute { size: size_of::<Execute>() as u32, mask: 0, start: [0; 2], file: path.as_ptr() as nt::Word, more: [0; 2], show: 1, rest: [0; 7] };

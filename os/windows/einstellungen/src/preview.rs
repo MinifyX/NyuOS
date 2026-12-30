@@ -181,7 +181,7 @@ impl Strip {
             pane(0, self.long());
         }
         let ring = self.part(start, to(6), to(6));
-        canvas.rounded(&ring, to(3), INK);
+        canvas.rounded(&ring, to(3), own(INK));
         canvas.rounded(&ring.grown(-to(2).max(1)), to(1), own(SURFACE));
         for (i, color) in (0..).zip([0x2f8fe0, TERMINAL, ACCENT]) {
             canvas.rounded(&self.part(first + to(9 * i), to(6), to(6)), to(2).max(1), if colored { tint().map_or(color, grafik::readable) } else { own(CONTROL) });
@@ -368,7 +368,7 @@ pub fn unlock(desk: Surface, mut lock: Surface, (width, height): (i32, i32), loo
         lock.row(y).iter_mut().for_each(|pixel| *pixel = grafik::mix(*pixel, if light { 0xff_ffff } else { 0x0a0b20 }, 90));
     }
     let radius = all.bottom * 34 / 100;
-    let mut ring = GlassRing { center: (all.right * 66 / 100, all.bottom * 54 / 100), radius, arc: passage::Arc::REST };
+    let mut ring = GlassRing { center: (all.right * 66 / 100, all.bottom * 54 / 100), radius, thick: GlassRing::THICK, arc: passage::Arc::REST };
     let turn = if opens { Some(Turn::leaves(0, kind, 20)) } else { Turn::locks(kind, 20) };
     if let Some(turn) = turn.filter(|_| !none) {
         ring.arc = turn.arc(past);

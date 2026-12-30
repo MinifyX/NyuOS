@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 use client::{kernel32::*, resource::{Id, Resources}};
 use grafik::{icon, theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const CENTER: u32 = 1;
 const TRANSPARENT: u32 = 2;

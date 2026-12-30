@@ -19,6 +19,7 @@ const ENDINGS: [&str; 5] = ["png", "jpg", "jpeg", "jfif", "jpe"];
 const SIZE: &str = "Skalierung";
 const COLOR: &str = "Farbe";
 const TINT: &str = "Einfaerben";
+const FROM_PICTURE: &str = "FarbeAusBild";
 /// Zur Auswahl, die erste gilt beim ersten Einschalten.
 pub const SWATCHES: [u32; 8] = [0xe8628f, 0xd9534f, 0xe58a2b, 0x1f9d76, 0x1597a5, 0x2f8fe0, 0x8a5ce6, 0x5f5d66];
 pub const UNREADABLE: &str = "Dieses Bild lässt sich nicht lesen. Es muss eine PNG- oder JPEG-Datei mit höchstens 8192 Punkten je Seite sein.";
@@ -127,6 +128,23 @@ pub fn set_tint(color: u32, on: bool) -> Result<(), &'static str> {
     }
     if store_number(COLOR, color) && store_number(TINT, on.into()) { Ok(()) } else { Err("Die Farbe gilt, ließ sich aber nicht merken. Nach einem Neustart ist wieder die alte da.") }
 }
+/// Kommt die Farbe aus dem Hintergrundbild?
+pub fn is_from_picture() -> bool {
+    number(FROM_PICTURE) == Some(1)
+}
+/// Nimmt sie von jetzt an daher oder lässt sie so, wie sie gerade ist.
+pub fn from_picture(on: bool) -> Result<(), &'static str> {
+    if is_from_picture() != on && !store_number(FROM_PICTURE, on.into()) {
+        return Err("Das ließ sich nicht merken.");
+    }
+    if on { take_color() } else { Ok(()) }
+}
+fn take_color() -> Result<(), &'static str> {
+    // Dafür reicht es klein.
+    let color = grafik::liveliest(&picture(&chosen(), 320, 180).ok_or(UNREADABLE)?);
+    // Ohne eine kräftige Farbe im Bild bleibt es bei Grau.
+    set_tint(color.unwrap_or(SWATCHES[SWATCHES.len() - 1]), true)
+}
 pub fn apply_tint() {
     if let (color, true) = tint() {
         unsafe { NyuSetTint(TINTED | color) };
@@ -182,6 +200,9 @@ pub fn choose(choice: &str) -> Result<(), &'static str> {
     show(choice)?;
     let kept = store::set_text(KEY, VALUE, choice);
     crate::lock::follow();
+    if kept && is_from_picture() && tint().1 {
+        take_color()?;
+    }
     if kept { Ok(()) } else { Err("Das Bild ist da, ließ sich aber nicht merken. Nach einem Neustart ist wieder das alte zu sehen.") }
 }
 
@@ -302,4 +323,11 @@ pub unsafe fn ask_small(window: u64, key: &str, stamp: (u64, u64), size: (i32, i
         0
     }
     crate::disk::thread(work, (window, Small { key: key.into(), stamp, size, pixels: Vec::new() }))
+}
+
+/// Setzt die Grafikkarte die Fenster zusammen? Ab Werk nicht, siehe `docs/Kernel-Grafikkarte.md`.
+pub fn apply_card() {
+    if let Some(on) = store::number(r"Software\NyuOS\Bildschirm", "Grafikkarte") {
+        unsafe { NyuSetOption(nt::option::OPTION_CARD, on) };
+    }
 }

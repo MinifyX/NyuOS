@@ -49,7 +49,7 @@ fn tail(path: &str) -> String {
     path[start..].to_lowercase()
 }
 /// Setzt Variablen wie `%LOCALAPPDATA%` ein, soweit es sie gibt. `all` ist die Umgebung eines Programms.
-fn expand(path: &str, all: &str) -> String {
+pub fn expand(path: &str, all: &str) -> String {
     let mut full = String::from(path);
     for (name, value) in all.split('\0').filter_map(|one| one.split_once('=')) {
         let name = format!("%{name}%");
@@ -145,6 +145,21 @@ fn mark_helpers(entries: &mut [Entry], folders: &[String], links: &Links, servic
     }
 }
 
+/// Programme aus installierten Paketen: Pfad und Titel. `paketdienst.exe` schreibt sie auf, siehe `PROGRAMS` in `paket`.
+// shortcut: Ein Paket heißt nach jeder Aktualisierung anders, angeheftet ist es danach nicht mehr. Erst wenn sich Pakete selbst aktualisieren.
+pub fn packed(who: &Token) -> Vec<(String, String)> {
+    use crate::packages::FOLDER;
+    const MARK: &str = ".fertig";
+    let mut all = Vec::new();
+    for mark in list(FOLDER, MARK, who).into_iter().filter(|one| !one.folder).take(MOST) {
+        let folder = format!("{FOLDER}\\{}", &mark.name[..mark.name.len() - MARK.len()]);
+        let text = open(&format!("{folder}\\NyuOS.Programme"), who).filter(|file| file.size() < 1 << 16).and_then(|file| file.load().ok()).unwrap_or_default();
+        let lines = core::str::from_utf8(&text).unwrap_or("").lines().filter_map(|line| line.split_once('\t'));
+        all.extend(lines.map(|(path, title)| (format!("{folder}\\{path}"), title.into())));
+    }
+    all
+}
+
 /// Programme mit Fenstern in diesen Ordnern und denen darin, nach Namen, Helfer zuletzt. Alles für die Konsole bleibt weg, ebenso was nur
 /// etwas installiert oder entfernt: Das braucht man einmal, und danach stünde es für immer hier. `menus` sind die Ordner mit Verknüpfungen.
 pub fn programs(folders: &[String], menus: &[String], who: &Arc<Token>) -> Vec<Entry> {
@@ -187,9 +202,21 @@ pub fn programs(folders: &[String], menus: &[String], who: &Arc<Token>) -> Vec<E
         let Some((folder, file)) = target.rsplit_once('\\').filter(|_| !deep(&target)) else { continue };
         add(folder, list(folder, ".exe", who).into_iter().filter(|found| !found.folder && found.name.eq_ignore_ascii_case(file)).collect());
     }
+    let packed = packed(who);
+    for (folder, file) in packed.iter().filter_map(|one| one.0.rsplit_once('\\')) {
+        add(folder, list(folder, ".exe", who).into_iter().filter(|found| !found.folder && found.name.eq_ignore_ascii_case(file)).collect());
+    }
     let mut found: Vec<Entry> = now.values().filter_map(|known| known.3.clone()).collect();
     *known = now;
     mark_helpers(&mut found, folders, &hints.links, &hints.services);
+    for entry in &mut found {
+        // Was ein Paket fürs Startmenü nennt, gehört dorthin, und zwar unter diesem Namen.
+        let Some((_, title)) = packed.iter().find(|one| one.0.eq_ignore_ascii_case(&entry.path)) else { continue };
+        entry.helper = false;
+        if !title.is_empty() {
+            entry.name = title.clone();
+        }
+    }
     found.sort_by_cached_key(|entry| (entry.helper, entry.name.to_lowercase(), entry.path.clone()));
     // Nennen sich mehrere gleich, sagt es die Verknüpfung oder nur die Datei, welches welches ist.
     let names: Vec<(bool, String)> = found.iter().map(|entry| (entry.helper, entry.name.clone())).collect();

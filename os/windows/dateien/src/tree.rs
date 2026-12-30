@@ -153,7 +153,7 @@ pub unsafe fn grown(window: u64, new: Grown) {
 pub unsafe fn refresh(window: u64) {
     let Some(app) = app(window) else { return };
     (app.tree.pins, app.tree.drives) = (pins(), disk::drives().into_iter().map(|path| (path.clone(), disk::title(&path))).collect());
-    app.tree.full = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| disk::space(path).is_some_and(|(all, free)| room(free, all) == Room::Full)).cloned().collect();
+    app.tree.full = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| !disk::is_far(path) && disk::space(path).is_some_and(|(all, free)| room(free, all) == Room::Full)).cloned().collect();
     let signs = [(shell::special(0x10), Sign::Desktop), (shell::downloads(), Sign::Downloads), (shell::special(5), Sign::Documents), (shell::special(0x27), Sign::Pictures),
         (shell::special(0xd), Sign::Music), (shell::special(0xe), Sign::Videos)];
     app.tree.signs = signs.into_iter().filter_map(|(path, sign)| Some((path?, sign))).collect();
@@ -294,8 +294,7 @@ impl App {
     pub fn draw_side(&self, ui: &mut ui::Ui, area: Rect) {
         use grafik::theme::*;
         ui.clip(Some(area));
-        ui.fill(area, CANVAS);
-        ui.fill(Rect { left: area.right - 1, ..area }, HAIRLINE);
+        ui.fill(area, FRAME);
         // Steht ein Ordner zweimal da, gilt die Stelle beim Laufwerk.
         let here = self.side.iter().rposition(|one| one.place.same(&self.pane().place));
         let mut y = area.top + EDGE - self.tree.scroll;
@@ -318,9 +317,12 @@ impl App {
             }
             ui.item(place, action);
             let hot = ui.hot(action) || ui.hot(Action::Twist(i));
-            let back = if here == Some(i) || self.drops(action) { ELEVATED } else if hot { SURFACE } else { CANVAS };
-            if back != CANVAS || ui.focused(action) {
-                ui.round(&place, 7, back, if ui.focused(action) || self.drops(action) { CONTROL } else { back });
+            let back = if here == Some(i) || self.drops(action) { SURFACE } else if hot { CANVAS } else { FRAME };
+            if here == Some(i) {
+                ui.lift(&place, 9, SURFACE, gui::Height::Button);
+            }
+            if back != FRAME && here != Some(i) || ui.focused(action) || self.drops(action) {
+                ui.round(&place, 9, back, if ui.focused(action) || self.drops(action) { CONTROL } else { back });
             }
             if let Some(open) = one.open {
                 let ink = ui::washed(if ui.hot(Action::Twist(i)) { INK } else { MUTED });

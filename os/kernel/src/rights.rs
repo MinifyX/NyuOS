@@ -121,7 +121,7 @@ pub fn for_own(caller: &Process, person: Person, question: &'static str, about: 
         result
     })
 }
-/// Ein KI-Agent soll neu sein oder mehr dürfen. Rechte gibt es dafür keine.
+/// Ein KI-Agent soll neu sein oder mehr dürfen, oder ein Paket soll installiert werden. Rechte gibt es dafür keine.
 pub fn for_agent(caller: &Process, card: Card) -> Result<(), Status> {
     alone(Some(caller), || {
         let answers = card::open(Some(&caller.program), card, Vec::new(), false)?;
@@ -130,11 +130,18 @@ pub fn for_agent(caller: &Process, card: Card) -> Result<(), Status> {
         result
     })
 }
+/// Ein Paket soll weg. Das trifft alle an diesem PC, deshalb bestätigt es ein Administrator.
+pub fn for_removal(caller: &Process, card: Card) -> Result<(), Status> {
+    if caller.token.is_admin() {
+        return Ok(());
+    }
+    ask(Some(caller), card).map(drop)
+}
 /// Eine neue PIN: erst ausweisen, dann zweimal tippen. Das Programm erfährt nur, ob es geklappt hat.
 pub fn choose_pin(caller: &Process, person: Person) -> Result<(), Status> {
     let (id, whom) = (person.id, format!("Für {}, nur auf diesem PC", person.name));
     let question = if person.pin.is_some() { "PIN ändern?" } else { "PIN einrichten?" };
-    let first = Card { question: question.into(), about: "Bestätige erst, dass du es bist. Danach tippst du die neue PIN.".into(), buttons: Some(["Abbrechen", "Weiter"]), ..settings_card() };
+    let first = Card { question: question.into(), about: if person.pin.is_some() { "Gib zuerst deine jetzige PIN ein. Die neue kommt im nächsten Schritt." } else { "Gib zuerst dein Kennwort ein. Die PIN kommt im nächsten Schritt." }.into(), buttons: Some(["Abbrechen", "Weiter"]), ..settings_card() };
     let next = |bad: bool, question: &'static str, about: &'static str, hint: &'static str| {
         card::go_on(Card { name: "Neue PIN".into(), kind: whom.clone().into(), sign: sign::PIN, question: question.into(), about: about.into(), hint, buttons: Some(["Abbrechen", "Weiter"]),
             entry: true, bad, wished: true, ..Card::default() })
@@ -150,19 +157,21 @@ pub fn choose_pin(caller: &Process, person: Person) -> Result<(), Status> {
             proof(answers)?;
             let mut bad = None;
             loop {
-                let (question, about) = bad.unwrap_or(("Welche PIN willst du nehmen?", "Mindestens 6 Ziffern ohne Muster."));
+                let (question, about) = bad.unwrap_or(("Welche PIN willst du nehmen?", "Am besten 6 Ziffern oder mehr, ohne Muster."));
                 next(bad.is_some(), question, about, HINT)?;
                 let pin = typed()?;
                 bad = match pin.with(konten::pin::check) {
-                    Err(konten::Error::ShortPin) => Some(("Die PIN ist zu kurz", "Nimm mindestens 6 Ziffern ohne Muster.")),
-                    Err(konten::Error::EasyPin) => Some(("Die PIN ist zu leicht zu raten", "123456 probieren andere zuerst. Nimm mindestens 6 Ziffern ohne Muster.")),
+                    Err(konten::Error::ShortPin) => Some(("Die PIN ist zu kurz", "Nimm mindestens 4 Ziffern, besser 6.")),
+                    Err(konten::Error::EasyPin) => Some(("Die PIN ist zu leicht zu raten", "So eine probieren andere zuerst. Nimm Ziffern ohne Muster.")),
                     Err(_) => Some(("Diese PIN geht nicht", "Nimm Ziffern oder Buchstaben, aber nicht zu viele.")),
                     Ok(()) => None,
                 };
                 if bad.is_some() {
                     continue;
                 }
-                next(false, "Noch einmal dieselbe PIN", "So merkst du gleich, wenn du dich vertippt hast.", "")?;
+                // Kurz ist erlaubt, aber einmal steht es rot da.
+                let short = pin.get().len() < konten::pin::ADVISED;
+                next(short, "Noch einmal dieselbe PIN", if short { "So kurz ist nicht empfohlen, sie ist schneller erraten. Willst du sie trotzdem, tipp sie noch einmal." } else { "So merkst du gleich, wenn du dich vertippt hast." }, "")?;
                 if pin.get() == typed()?.get() {
                     return pin.with(|pin| accounts::set_pin(id, Some(pin)));
                 }
@@ -262,6 +271,7 @@ fn show(caller: Option<&Process>, mut card: Card) -> Result<Token, Status> {
     }
     let name = card.name.clone();
     let answers = card::open(caller.map(|caller| &*caller.program), card, people, accounts::types_yes())?;
+    crate::sound::events::play(user.id, nt::sounds::number("WindowsUAC"));
     let result = proof(answers).and_then(|id| accounts::admin_token(id.unwrap_or(user.id)));
     card::close();
     events::decided(&name, user.id, result.as_ref().ok());

@@ -8,6 +8,7 @@ Was du dafür installieren musst, steht unter [Ausprobieren](Ausprobieren.md). A
 |---|---|
 | `python run.py` | Bauen und mit Fenster starten |
 | `python run.py --laufwerk` | Dazu ein zweites Laufwerk, dessen Inhalt bleibt |
+| `python run.py --zweiter-bildschirm` | Mit zwei Bildschirmen, jeder in seinem Fenster |
 | `python run.py --iso` | `build/nyuos.iso` für echte PCs bauen |
 | `python run.py --test` | Alle Tests ohne Fenster |
 | `python run.py --test programme tastatur` | Nur einzelne Tests |

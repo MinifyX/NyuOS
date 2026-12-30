@@ -29,8 +29,8 @@ fn store_folder(letter: u8) -> &'static str {
 const SYSTEM_DRIVE: u8 = b'C';
 const STORES: [&str; 2] = ["Rechte.1", "Rechte.2"];
 /// Auch die Regeln der Firewall, die bekannten Netze, eigene Adressen, die Einstellungen der Uhr, die des Virenschutzes und noch nicht verteilte Vertrauenslisten gehören allein dem Kernel. Schon wer sie nur offen hielte, könnte das Speichern verhindern.
-const OTHERS: [&str; 18] = ["Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu",
-    "Aussteller.neu", "Aussteller.tmp", "Gesperrt.neu", "Gesperrt.tmp"];
+const OTHERS: [&str; 20] = ["Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu",
+    "Aussteller.neu", "Aussteller.tmp", "Aussteller.sum", "Aussteller.stm", "Gesperrt.neu", "Gesperrt.tmp"];
 /// Ebenso alles, was so anfängt: die Konten mit ihren Bildern, die KI-Agenten, das Ereignisprotokoll und mit wem ein Benutzer im Netz gesprochen hat
 const STARTS: [&str; 4] = ["Konten.", "Agenten.", "Ereignisse.", "Netzverlauf."];
 const MAGIC: &[u8; 8] = b"NyuRecht";
@@ -1402,7 +1402,7 @@ pub fn mount_system(source: Source) -> Result<Arc<Volume>, Status> {
 }
 /// Hängt ein weiteres Laufwerk unter dem nächsten freien Buchstaben ab D ein.
 pub fn mount_data(source: Source) -> Result<(char, Arc<Volume>), Status> {
-    let used = drives();
+    let used = drives() | crate::shares::letters();
     let letter = (b'D'..=b'Z').find(|letter| used >> (letter - b'A') & 1 == 0).ok_or(Status::INSUFFICIENT_RESOURCES)?;
     mount(source, letter).map(|volume| (letter.into(), volume))
 }
@@ -1594,6 +1594,14 @@ pub fn make_home(name: &str, owner: &Sid) -> Result<(), Status> {
 pub fn text_value(path: &str, who: Option<&Token>) -> Option<String> {
     system().ok()?.text_value(path.get(2..)?, who)
 }
+/// Schreibt so einen Text, `key` ohne Laufwerk, und legt den Schlüssel dafür an.
+pub fn set_text_value(key: &str, name: &str, text: &str) -> Result<(), Status> {
+    let volume = system()?;
+    for end in key.match_indices('\\').map(|(at, _)| at).filter(|&at| at > 0).chain([key.len()]) {
+        volume.make_folder(&key[..end])?;
+    }
+    volume.set_text_value(&format!(r"{key}\={name}"), TEXT, text)
+}
 /// Wem gehört diese Datei oder dieser Ordner?
 pub fn owner(path: &str) -> Option<Sid> {
     let (file, ..) = open_as(&wide(path), None, &Request { access: READ_CONTROL, ..Request::reading() }).ok()?;
@@ -1603,6 +1611,11 @@ pub fn owner(path: &str) -> Option<Sid> {
 pub fn make_locked(path: &str) -> Result<(), Status> {
     let volume = system()?;
     volume.make_guarded(&path[2..], &Sid::system(), &[(Sid::system(), FILE_ALL)]).map(drop)
+}
+/// Ein Ordner, in dem jeder liest und nur das System schreibt, auch kein Administrator
+pub fn make_shown(path: &str) -> Result<(), Status> {
+    let all = [(Sid::system(), FILE_ALL), (Sid::admins(), FILE_READ_EXECUTE), (Sid::users(), FILE_READ_EXECUTE)];
+    system()?.make_guarded(&path[2..], &Sid::system(), &all).map(drop)
 }
 /// Öffnet einen vollständigen Pfad wie `C:\Ordner\Datei`, siehe `Volume::open`.
 pub fn open_as(path: &[u16], who: Option<&Token>, request: &Request) -> Result<(File, u32, u64), Status> {

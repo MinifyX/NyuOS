@@ -150,13 +150,19 @@ pub fn test(owner: &Owner, window: u32) {
     // Die Karte: Vorausgewählt ist Warten. Meldet sich das Programm, geht sie von selbst zu.
     press();
     let question = Question { window, process: owner.process, name: "Probe".into(), title: "Fenster".into() };
-    super::rights::open(None, card(&question), Vec::new(), false).unwrap();
-    with(|d| {
+    // Für den Schreibtisch selbst hängt es noch nicht, die fünf Sekunden sind nur vorgespielt. Kommt er dazwischen, schließt er die Karte zu Recht.
+    while !with(|d| {
+        if d.ask.is_none() {
+            return false;
+        }
         d.paint();
         assert!(d.animate_hung_at(time::now() + PATIENCE + SECOND).is_some() && d.ask.is_some(), "Karte weg, obwohl es hängt");
         queue.entries.lock().clear();
         d.animate_hung_at(time::now() + PATIENCE + SECOND);
         assert!(d.ask.is_none() && matches!(super::rights::next_answer(), Some(Answer::Later)), "Karte bleibt stehen");
         d.closing.clear();
-    }).unwrap();
+        true
+    }).unwrap() {
+        super::rights::open(None, card(&question), Vec::new(), false).unwrap();
+    }
 }

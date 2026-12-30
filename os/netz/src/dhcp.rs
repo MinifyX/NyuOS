@@ -28,7 +28,15 @@ pub struct Dhcp {
     asked: bool,
     /// So nennt der Server das Netz, etwa `fritz.box`. Leer: gar nicht
     pub name: String,
+    /// So nennt sich der PC dem Server. `None`: Er sagt seinen Namen nicht.
+    host: Option<String>,
+    /// Wer sonst noch eine Adresse angeboten hat: er selbst, sein Router, seine Nameserver
+    others: Vec<(u32, u32, [u32; 2])>,
+    /// Wo das Netz Regeln für einen Vermittler hat. Benutzt wird er nicht, es fällt nur auf.
+    pub proxy: String,
 }
+/// Mehr merkt er sich davon nicht.
+const MOST_OTHERS: usize = 8;
 /// Der Name kommt von einem Fremden. Mehr als ein gewöhnlicher Name im Netz darf er nicht sein.
 pub fn name(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&byte| byte == 0).unwrap_or(bytes.len());
@@ -38,6 +46,16 @@ pub fn name(bytes: &[u8]) -> String {
 fn is_host(ip: u32) -> bool {
     wire::is_host(v4(ip))
 }
+/// Ein Vermittler, den man nicht direkt erreicht, taugt nicht. Dann geht es nur im eigenen Netz.
+fn is_near(gateway: u32, ip: u32, mask: u32) -> bool {
+    is_host(gateway) && gateway & mask == ip & mask && gateway != ip
+}
+/// Manche Router schicken hier absichtlich nur einen Zeilenumbruch, damit niemand weitersucht.
+fn web_address(bytes: &[u8]) -> String {
+    let end = bytes.iter().position(|byte| !byte.is_ascii_graphic()).unwrap_or(bytes.len());
+    let text = core::str::from_utf8(&bytes[..end]).unwrap_or("");
+    if text.starts_with("http://") || text.starts_with("https://") { text.into() } else { String::new() }
+}
 /// Was sich ändert
 pub enum News {
     Nothing,
@@ -46,8 +64,15 @@ pub enum News {
 }
 
 impl Dhcp {
-    pub fn new(number: u32) -> Self {
-        Dhcp { state: State::Looking, number, next: 0, wait: 1000, tries: 0, asked: false, name: String::new() }
+    pub fn new(number: u32, host: Option<String>) -> Self {
+        Dhcp { state: State::Looking, number, next: 0, wait: 1000, tries: 0, asked: false, name: String::new(), host, others: Vec::new(), proxy: String::new() }
+    }
+    /// Ein anderer Name, oder keiner mehr. Hat der PC schon eine Adresse, erfährt der Server es gleich.
+    pub fn call(&mut self, now: u64, host: Option<String>) {
+        if let (State::Bound { .. }, true) = (&self.state, self.host != host) {
+            self.next = now;
+        }
+        self.host = host;
     }
     pub fn deadline(&self) -> u64 {
         match self.state {
@@ -56,7 +81,7 @@ impl Dhcp {
         }
     }
     fn restart(&mut self, now: u64, number: u32) {
-        *self = Dhcp { next: now, ..Dhcp::new(number) };
+        *self = Dhcp { next: now, ..Dhcp::new(number, self.host.take()) };
     }
     /// Nachricht, die jetzt fällig ist, mit eigener Adresse und Ziel, falls sie nicht an alle geht. Dahinter: Ist die Adresse abgelaufen?
     #[allow(clippy::type_complexity)]
@@ -100,14 +125,27 @@ impl Dhcp {
         out.extend(mac);
         out.resize(236, 0);
         out.extend(COOKIE.to_be_bytes());
-        out.extend([53, 1, kind, 55, 5, 1, 3, 6, 15, 51]);
+        out.extend([53, 1, kind, 55, 6, 1, 3, 6, 15, 51, 252]);
         for &(option, value) in options {
             out.extend([option, 4]);
             out.extend(value.to_be_bytes());
         }
+        // Länger als 63 Zeichen ist er nie, siehe `computer`.
+        if let Some(host) = self.host.as_deref().filter(|host| crate::computer::is_valid(host)) {
+            out.extend([12, host.len() as u8]);
+            out.extend(host.bytes());
+        }
         out.push(255);
-        out.resize(300, 0);
+        out.resize(out.len().max(300), 0);
         out
+    }
+    /// Ein zweiter Server, der etwas anderes sagt als der, von dem die Adresse ist: beide, und ob er auch einen anderen Router nennt
+    pub fn rival(&self, config: &Config) -> Option<(u32, u32, bool)> {
+        let State::Bound { server, .. } = self.state else { return None };
+        let other_router = |gateway: u32| gateway != 0 && config.gateway != 0 && gateway != config.gateway;
+        let other_names = |names: [u32; 2]| names[0] != 0 && config.names[0] != 0 && names.iter().all(|name| *name == 0 || !config.names.contains(name));
+        let found = |by_router: bool| self.others.iter().find(|other| if by_router { other_router(other.1) } else { other_names(other.2) }).map(|other| (server, other.0, by_router));
+        found(true).or_else(|| found(false))
     }
     pub fn receive(&mut self, now: u64, mac: Mac, random: u32, from: u32, bytes: &[u8]) -> News {
         self.read(now, mac, random, from, bytes).unwrap_or(News::Nothing)
@@ -118,7 +156,7 @@ impl Dhcp {
         }
         let ip = u32_at(bytes, 16)?;
         let (mut kind, mut mask, mut gateway, mut names, mut time, mut server) = (0, 0, 0, [0; 2], 0, 0);
-        let mut called = String::new();
+        let (mut called, mut proxy) = (String::new(), String::new());
         let mut rest = &bytes[240..];
         while let [option, tail @ ..] = rest {
             rest = match option {
@@ -134,6 +172,7 @@ impl Dhcp {
                         3 => gateway = first?,
                         6 => names = [first?, u32_at(value, 4).unwrap_or(0)],
                         15 => called = name(value),
+                        252 => proxy = web_address(value),
                         51 => time = first?,
                         54 => server = first?,
                         _ => {}
@@ -142,6 +181,14 @@ impl Dhcp {
                 }
             };
         }
+        let gateway = if is_near(gateway, ip, mask) { gateway } else { 0 };
+        let chosen = match self.state {
+            State::Looking => None,
+            State::Asking(_, server) | State::Bound { server, .. } => Some(server),
+        };
+        if kind == OFFER && server != 0 && chosen.is_some_and(|chosen| chosen != server) && self.others.len() < MOST_OTHERS && self.others.iter().all(|other| other.0 != server) {
+            self.others.push((server, gateway, names));
+        }
         match (&self.state, kind) {
             (State::Looking, OFFER) if is_host(ip) && server != 0 => {
                 self.state = State::Asking(ip, server);
@@ -149,7 +196,7 @@ impl Dhcp {
                 None
             }
             (&State::Asking(wanted, chosen), ACK) if ip == wanted && server == chosen => {
-                self.name = called;
+                (self.name, self.proxy) = (called, proxy);
                 self.bind(now, ip, mask, gateway, names, time, server)
             }
             (&State::Bound { ip: old, server: chosen, .. }, ACK) if self.asked && ip == old && server == chosen && from == chosen => {
@@ -171,8 +218,6 @@ impl Dhcp {
         if !(Config { ip, mask, ..Config::default() }).is_good() {
             return None;
         }
-        // Ein Vermittler, den man nicht direkt erreicht, taugt nicht. Dann geht es nur im eigenen Netz.
-        let gateway = if is_host(gateway) && gateway & mask == ip & mask && gateway != ip { gateway } else { 0 };
         let time = u64::from(time.max(60)) * 1000;
         self.state = State::Bound { ip, server, renew: now + time / 2, end: now + time };
         (self.next, self.asked) = (now + time / 2, false);

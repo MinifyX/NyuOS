@@ -9,10 +9,12 @@
 extern crate alloc;
 
 pub mod agent;
+pub mod computer;
 mod dhcp;
 pub mod dns;
 pub mod firewall;
 pub mod history;
+pub mod identity;
 pub mod manual;
 pub mod meter;
 mod ndp;
@@ -23,6 +25,7 @@ mod stack;
 mod tcp;
 #[cfg(test)]
 mod tests;
+pub mod watch;
 pub mod wire;
 
 pub use ndp::Config6;

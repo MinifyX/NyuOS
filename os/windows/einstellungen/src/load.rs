@@ -3,7 +3,7 @@
 //!
 //! Ohne Ausnahme: nur die Adressen aus `defaults.rs`, nur HTTPS, Umleitungen nur zu Rechnern, die dort stehen. Gestartet wird nur, was
 //! die genannte Firma unterschrieben hat, und ab der Prüfung kann niemand mehr in die Datei schreiben.
-use crate::getting::News;
+use crate::{getting::{installed, News}, GetDiskFreeSpaceExW};
 use alloc::{format, string::String, vec, vec::Vec};
 use base::text::slice;
 use ordner::names::units;
@@ -230,13 +230,21 @@ pub unsafe fn examine(path: &str) -> Option<([u8; 32], Option<String>)> {
         (hash.finish(), signer(bytes))
     })
 }
+/// So viel ist auf `C:` noch frei.
+unsafe fn room() -> u64 {
+    let (mut usable, mut all, mut free) = Default::default();
+    GetDiskFreeSpaceExW(wide("C:\\").as_ptr(), &mut usable, &mut all, &mut free);
+    free as u64
+}
 /// Startet das Programm, wartet, bis es fertig ist, und liefert, was es am Ende meldet. Will der Benutzer nicht mehr, installiert es sich trotzdem zu Ende.
-unsafe fn install(place: &Place, source: &Source, tell: &dyn Fn(News) -> bool) -> Result<u32, Trouble> {
+unsafe fn install(place: &Place, source: &Source, size: u64, tell: &dyn Fn(News) -> bool) -> Result<u32, Trouble> {
     const KEEP_PROCESS: u64 = 0x40;
     const NO_MESSAGES: u64 = 0x400;
     const CANCELLED: u32 = 1223;
     // Sie installieren sich für alle, das braucht Administratorrechte. Ohne Fragen holen sie sich die nicht selbst.
     let (verb, arguments) = (wide("runas"), wide(source.arguments));
+    // Ausgepackt ist es etwa viermal so groß. Kleine laden den Rest selbst nach.
+    let (before, expected, mut most) = (room(), (size * 4).max(400 << 20), 0);
     let mut order = [0u64; 14];
     (order[0], order[2], order[3], order[4], order[6]) = (112 | (KEEP_PROCESS | NO_MESSAGES) << 32, verb.as_ptr() as u64, place.file.as_ptr() as u64, arguments.as_ptr() as u64, 1);
     if ShellExecuteExW(&mut order) == 0 {
@@ -244,7 +252,9 @@ unsafe fn install(place: &Place, source: &Source, tell: &dyn Fn(News) -> bool) -
     }
     let process = Handle(order[13]);
     while process.0 != 0 && WaitForSingleObject(process.0, 500) != 0 {
-        tell(News::Installing);
+        // Räumt er zwischendurch auf, geht der Balken nicht zurück.
+        most = most.max(before.saturating_sub(room()));
+        tell(News::Installing(installed(most, expected)));
     }
     let mut code = 0;
     if process.0 != 0 {
@@ -259,10 +269,12 @@ pub unsafe fn get(source: &Source, tell: &dyn Fn(News) -> bool) -> Result<u32, T
     if file.0 == NO_HANDLE || !is_from(&file, source.maker) {
         return Err(Trouble::Forged);
     }
-    if !tell(News::Installing) {
+    if !tell(News::Installing(0)) {
         return Err(Trouble::Stopped);
     }
-    let result = install(&place, source, tell);
+    let mut size = 0;
+    GetFileSizeEx(file.0, &mut size);
+    let result = install(&place, source, size, tell);
     drop(file);
     result
 }

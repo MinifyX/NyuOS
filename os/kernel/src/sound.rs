@@ -8,8 +8,11 @@ use alloc::{collections::VecDeque, format, string::String, sync::{Arc, Weak}, ve
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use nt::{sound::*, Status};
 
+pub mod ear;
+pub mod events;
 mod hda;
 use hda::{Card, FRAMES, PIECES};
+use events::Clip;
 
 /// So viele Stücke sind fertig, bevor sie drankommen. Weniger, und eine kurze Verzögerung wäre zu hören.
 const AHEAD: usize = 3;
@@ -247,10 +250,19 @@ struct Mixer {
     /// Programme, die jemand anders eingestellt hat als ganz laut
     voices: Vec<(u32, Voice)>,
     channels: Vec<(u32, Channels)>,
+    /// Klänge des Systems, die gerade zu hören sind
+    clips: Vec<Clip>,
     /// Spiel und Gespräch des Kontos, dessen Einstellungen gelten. Die anderen Kanäle ändern nichts am Klang.
     buses: [Bus; 2],
+    /// Wer aufnimmt, das nächste Stück vom Mikrofon, ist es stumm, und hört gerade jemand zu?
+    ears: Vec<Weak<ear::Ear>>,
+    /// Die Karte mit dem Mikrofon, wenn es nicht an `card` hängt
+    other: Option<Card>,
+    taken: usize,
+    deaf: bool,
+    listens: bool,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), buses: [Bus::NEW; 2] });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), other: None, taken: 0, deaf: false, listens: false });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -265,11 +277,19 @@ pub fn init() {
         let card = Card::find();
         println!("Tonkarte: {}", if card.is_some() { "bereit" } else { "nicht gefunden" });
         let found = card.is_some();
-        MIXER.lock().card = card;
+        // Ohne Ausgabe gibt es auch keinen Mischer, der etwas abholt.
+        let other = if card.as_ref().is_some_and(|card| !card.has_microphone()) { Card::find_microphone() } else { None };
+        {
+            let mut mixer = MIXER.lock();
+            (mixer.card, mixer.other) = (card, other);
+        }
         SEARCHED.signal();
         desktop::sound::changed();
+        if found {
+            scheduler::spawn("Klänge", scheduler::NORMAL, events::serve);
+        }
         while found {
-            let next = MIXER.lock().work();
+            let next = { let mut mixer = MIXER.lock(); mixer.work().min(mixer.hear()) };
             WAKE.wait(next);
         }
     });
@@ -286,7 +306,7 @@ impl Mixer {
         self.streams.retain(|stream| stream.strong_count() > 0);
         let all: Vec<Arc<Stream>> = self.streams.iter().filter_map(Weak::upgrade).filter(|stream| stream.inner.lock().running).collect();
         if !card.is_running() {
-            if all.is_empty() {
+            if all.is_empty() && self.clips.is_empty() {
                 return FOREVER;
             }
             self.next = (card.piece() + 1) % PIECES;
@@ -312,6 +332,9 @@ impl Mixer {
                 stream.mix(own.get_mut(stream.bus.load(Relaxed) as usize).unwrap_or(&mut sum), self.mixed);
             }
             self.buses.iter_mut().zip(&mut own).for_each(|(bus, own)| bus.mix(own, &mut sum));
+            let noted = !self.clips.is_empty();
+            self.clips.iter_mut().for_each(|clip| clip.mix(&mut sum));
+            self.clips.retain(Clip::is_on);
             let mut sound = [[0i16; 2]; FRAMES];
             self.peak = [0; 2];
             for (pair, sum) in sound.iter_mut().zip(sum) {
@@ -322,7 +345,7 @@ impl Mixer {
             }
             card.fill(self.next, &sound);
             self.next = (self.next + 1) % PIECES;
-            self.silent = if all.is_empty() { self.silent + 1 } else { 0 };
+            self.silent = if all.is_empty() && !noted { self.silent + 1 } else { 0 };
         }
         // Der ganze Ring ist dann längst still.
         if self.silent > PATIENCE {
@@ -456,13 +479,21 @@ impl Stream {
             ..SoundState::default() }
     }
 }
+/// Ist aus einem Programm mit diesem Pfad gerade etwas zu hören?
+pub fn is_heard(path: &str) -> bool {
+    let streams: Vec<Arc<Stream>> = MIXER.lock().streams.iter().filter_map(Weak::upgrade).collect();
+    streams.iter().any(|stream| stream.path.trim_start_matches(r"\??\").eq_ignore_ascii_case(path) && { let inner = stream.inner.lock(); inner.running && inner.peak != [0; 2] })
+}
 /// Was für alle Ströme zusammen gilt
 pub fn state(seat: u32) -> SoundState {
     SEARCHED.wait_program(time::now() + SEARCH);
     let mixer = MIXER.lock();
-    SoundState { on: mixer.card.is_some().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
+    SoundState { on: mixer.card.is_some().into(), hears: mixer.has_microphone().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
 }
 pub fn change(seat: u32, action: u32, value: u64) -> Result<(), Status> {
+    if action == SOUND_PLAY {
+        return events::ask(seat, value);
+    }
     let mut mixer = MIXER.lock();
     match (action, value) {
         (SOUND_LOUD, 0..=0x1_0000) => mixer.loud = value as u32,
@@ -535,6 +566,32 @@ pub fn board(seat: u32) -> Option<Board> {
     }
     Some(Board { loud: mixer.loud, mute: mixer.mute, voices, channels: mixer.channels(seat) })
 }
+/// Von wem der Hinweiston erzählt
+pub enum Heard<'a> {
+    All,
+    Program(&'a str),
+    Channel(usize),
+}
+/// Spielt den kurzen Ton nach dem Einstellen, so laut, wie es dort jetzt klingt. Den Regler für alles rechnet der Mischer dazu.
+pub fn play_note(seat: u32, whose: Heard) {
+    let mixer = MIXER.lock();
+    if mixer.card.is_none() {
+        return;
+    }
+    let loud = match whose {
+        Heard::All => SOUND_FULL,
+        Heard::Program(path) => {
+            let (bus, share) = mixer.share(seat, path);
+            mixer.buses.get(bus as usize).and_then(|bus| bus.way).map_or(share, |way| quieter(share as i32, way.loud) as u32)
+        }
+        Heard::Channel(at) => mixer.channels(seat).set.get(at).map_or(0, |set| if set.1 { 0 } else { set.0 }),
+    };
+    if loud == 0 {
+        return;
+    }
+    drop(mixer);
+    events::play_loud(seat, loud);
+}
 /// Stellt den Regler eines Programms.
 pub fn set_voice(seat: u32, new: Voice) {
     let mut mixer = MIXER.lock();
@@ -586,6 +643,8 @@ pub fn load(user: u32, lines: &[String]) {
     (mixer.owner, mixer.unsaved) = (Some(user), false);
     mixer.share_out();
     drop(mixer);
+    WAKE.signal();
+    crate::hearing::look();
     desktop::sound::changed();
 }
 /// Was zu speichern ist, wenn sich seit dem letzten Mal etwas geändert hat
@@ -611,6 +670,9 @@ pub fn test() {
     // Eigene Lautstärke des Stroms mal Regler des Programms
     let stream = Stream { room: FRAMES, process: 0, path: String::new(), seat: 0, share: AtomicU32::new(SOUND_FULL / 2), bus: AtomicU32::new(STRAIGHT), used: AtomicBool::new(false), inner: SpinLock::new(Inner {
         data: [[1000, -1000]; FRAMES].into_iter().collect(), running: true, loud: [SOUND_FULL, SOUND_FULL / 2], written: 0, played: 0, end: 0, heard: 0, peak: [0; 2], steady: false, event: None }) };
+    events::test();
+    ear::test();
+    crate::hearing::test();
     let mut sum = [[7; 2]; FRAMES];
     stream.mix(&mut sum, FRAMES as u64);
     assert!(sum.iter().all(|pair| *pair == [507, -243]) && stream.state().peak == [500, 250], "{:?}", sum[0]);

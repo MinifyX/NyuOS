@@ -6,6 +6,7 @@ use alloc::{boxed::Box, vec::Vec};
 use client::resource::{Id, Resources};
 use grafik::{theme, Rect};
 use gui::{template::*, *};
+use gui::own_color as color;
 
 /// PROPSHEETPAGEW bis zu den Texten im Kopf eines Assistenten. Ältere Programme hören früher auf.
 #[repr(C)]

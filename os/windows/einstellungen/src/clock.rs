@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Datum und Uhrzeit“ mit dem Kalender und dahinter Zeitzone, Uhr und Darstellung. Gestellt wird im Kernel, hier stehen nur Anzeige und Wünsche.
-use crate::{color, look::{way, ROW}, name, taskbar, towns, wide, write, Action, App, CLOCK, DISPLAY, EDGE, HEAD, LINE, SET, side, TILE_GAP, ZONES};
+use crate::{color, look::{way, ROW}, name, taskbar, wide, write, Action, App, CLOCK, DISPLAY, EDGE, HEAD, LINE, SET, side, TILE_GAP, ZONES};
 use alloc::{format, string::String, vec::Vec};
 use client::ntdll::*;
 use grafik::{theme::*, Rect, BOLD};
 use gui::*;
+use uhrwerk::towns;
 use nt::{clock::*, zone::{Zone, PLACES}, Status};
 
 #[bridge::import]
@@ -47,6 +48,13 @@ unsafe fn read() -> (ClockInfo, [u16; 8]) {
     NtQuerySystemTime(&mut time);
     FileTimeToSystemTime(&zone(&info).to_local(time), &mut parts);
     (info, parts)
+}
+/// Welcher Ort aus `PLACES` gilt, und die Zeit jetzt
+pub unsafe fn here() -> (usize, u64) {
+    let (mut info, mut now) = (ClockInfo::default(), 0);
+    NyuQueryClock(&mut info);
+    NtQuerySystemTime(&mut now);
+    ((info.zone as usize).min(PLACES.len() - 1), now)
 }
 /// Dieser Zeitpunkt nach der Uhr hier, und vor wie vielen Tagen das war
 pub unsafe fn local(time: u64) -> ([u16; 8], u64) {

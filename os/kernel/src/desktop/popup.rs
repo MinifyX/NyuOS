@@ -58,6 +58,8 @@ enum Do {
     Pin(String, bool),
     Sort(String, Group),
     Admin(String),
+    /// Fragt, ob ein Paket weg soll.
+    Remove(String),
     /// Neustart, Ausschalten oder Abmelden, siehe `start::wish`
     Wish(usize),
     /// Mitteilungen eines Programms so lange stumm, 0 = nicht mehr
@@ -162,7 +164,7 @@ pub struct Popup {
     /// Es liegt über dem offenen Startmenü.
     over: bool,
     /// Offenes Untermenü: zu welcher Zeile, und wo
-    sub: Option<(usize, Rect)>,
+    pub(super) sub: Option<(usize, Rect)>,
     /// Mitteilungen über dem Kalender
     news: Option<View>,
     /// Offenes Menü zu einer davon, es liegt dort, wo sonst ein Untermenü ist
@@ -512,6 +514,7 @@ impl Desktop {
             }
             if let (Some(Spot::Control(part)), 1) = (spot, button) {
                 self.press_voice(part);
+                self.press_tile(part);
             }
             if (spot, button) == (Some(Spot::Run(run::Part::Field)), 1) {
                 self.press_run();
@@ -520,14 +523,16 @@ impl Desktop {
     }
     /// Eine Maustaste ging hoch. `true`, wenn sie dem Aufgeklappten galt.
     pub fn release_popup(&mut self) -> bool {
-        let dragged = self.drop_voice();
+        let dragged = self.drop_voice() | self.drop_tile();
         self.release_loud();
         let Some(pressed) = self.popup.as_mut().and_then(|popup| popup.pressed.take()) else { return false };
         match pressed {
             _ if dragged => {}
             (Some(spot), button) if self.under == Hit::Popup(Some(spot)) => match (spot, button) {
                 (Spot::News(news::Part::Card(id) | news::Part::Close(id)), 2) => self.open_mute(id, false),
-                (Spot::News(_) | Spot::Run(_), 2 | 4) => {}
+                // Ein Rechtsklick schaltet im Kontrollzentrum nichts um.
+                (Spot::Control(part), 2) => self.control_menu(part),
+                (Spot::News(_) | Spot::Run(_) | Spot::Control(_), 2 | 4) => {}
                 _ => self.use_popup(spot),
             },
             _ => {}
@@ -539,6 +544,11 @@ impl Desktop {
         true
     }
 
+    fn control_menu(&mut self, part: control::Part) {
+        if let Some((text, address)) = self.control_help(part) {
+            self.open_menu(vec![Item::new(text, Do::Open(address.into()))], self.pointer, None, false);
+        }
+    }
     /// Menü an einer Stelle: nach unten rechts, und wo dafür kein Platz ist, zur anderen Seite. Über der Leiste steht es darüber.
     fn open_menu(&mut self, items: Vec<Item>, (x, y): (i32, i32), middle: Option<i32>, over: bool) {
         let (width, height) = size(&items);
@@ -621,8 +631,10 @@ impl Desktop {
         let Some((path, pinned, group)) = self.program_at(at) else { return };
         let item = |text: &str, what| Item::new(text, what);
         let groups = groups::ALL.into_iter().map(|other| Item { mark: Some(other == group), ..item(other.name(), Do::Sort(path.clone(), other)) }).collect();
-        let items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
+        let package = crate::packages::package_of(&path).map(String::from);
+        let mut items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
             Item { line: true, ..item("Als Administrator öffnen", Do::Admin(path)) }];
+        items.extend(package.map(|package| item("Entfernen …", Do::Remove(package))));
         self.select(at);
         self.open_menu(items, place, None, true);
         if by_key {
@@ -844,7 +856,7 @@ impl Desktop {
         self.look();
     }
 
-    fn use_popup(&mut self, spot: Spot) {
+    pub(super) fn use_popup(&mut self, spot: Spot) {
         let Some(popup) = &mut self.popup else { return };
         match spot {
             Spot::Turn(on) => return self.turn_calendar(|page| page.turned(on)),
@@ -907,14 +919,16 @@ impl Desktop {
                             start::choose_admin(path);
                         }
                     }
+                    Do::Remove(package) => {
+                        self.close_start();
+                        start::choose_remove(package);
+                    }
                     Do::Wish(at) => {
                         self.close_start();
                         start::wish(at);
                     }
                     Do::Lock => self.lock(true),
-                    Do::Search => if !self.start.open {
-                        self.toggle_start();
-                    },
+                    Do::Search => self.toggle_spot(),
                     Do::Run => self.toggle_run(),
                 }
             }
@@ -1162,13 +1176,13 @@ impl Desktop {
                 self.run_content(canvas, cache, inks, if let Some(Spot::Run(part)) = popup.chosen { Some(part) } else { None });
             }
             Content::Clips(clips, open) => {
-                canvas.field(&popup.area, WINDOW_RADIUS, BORDER, SURFACE);
-                canvas.text(cache, &BOLD, 16, popup.area.left + PAD + 6, popup.area.top + (HEAD - BOLD.line(16)) / 2, "Zwischenablage", INK);
+                canvas.field(&popup.area, WINDOW_RADIUS, tone(BORDER), tone(SURFACE));
+                canvas.text(cache, &BOLD, 16, popup.area.left + PAD + 6, popup.area.top + (HEAD - BOLD.line(16)) / 2, "Zwischenablage", tone(INK));
                 let all = popup.all_place();
                 if popup.chosen == Some(Spot::All) {
-                    canvas.rounded(&all, 6, ELEVATED);
+                    canvas.rounded(&all, 6, tone(ELEVATED));
                 }
-                canvas.text(cache, &NORMAL, TITLE_SIZE, all.left + 10, middle(&all, TITLE_SIZE), popup.all_text(), MUTED);
+                canvas.text(cache, &NORMAL, TITLE_SIZE, all.left + 10, middle(&all, TITLE_SIZE), popup.all_text(), tone(MUTED));
                 if clips.is_empty() {
                     let (on, lasts) = clipboard::options();
                     let lines = match (on, lasts) {
@@ -1178,8 +1192,8 @@ impl Desktop {
                         (_, 3600) => ("Hier ist noch nichts.", "Was du kopierst, steht hier eine Stunde lang.".into()),
                         (_, lasts) => ("Hier ist noch nichts.", format!("Was du kopierst, steht hier {} Minuten lang.", lasts / 60)),
                     };
-                    canvas.text(cache, &NORMAL, TEXT_SIZE, popup.area.left + PAD + 6, popup.area.top + HEAD + 14, lines.0, INK);
-                    canvas.text(cache, &NORMAL, TITLE_SIZE, popup.area.left + PAD + 6, popup.area.top + HEAD + 38, &lines.1, MUTED);
+                    canvas.text(cache, &NORMAL, TEXT_SIZE, popup.area.left + PAD + 6, popup.area.top + HEAD + 14, lines.0, tone(INK));
+                    canvas.text(cache, &NORMAL, TITLE_SIZE, popup.area.left + PAD + 6, popup.area.top + HEAD + 38, &lines.1, tone(MUTED));
                 }
                 for at in popup.shown() {
                     self.clip_into(canvas, cache, popup, at, &clips[at], open.contains(&clips[at].id));
@@ -1187,7 +1201,7 @@ impl Desktop {
                 if clips.len() > ROWS {
                     let (count, track) = (clips.len() as i32, ROWS as i32 * (CARD + GAP) - GAP);
                     let top = popup.area.top + HEAD + popup.first as i32 * track / count;
-                    canvas.pill(&Rect::sized(popup.area.right - 6, top, 3, ROWS as i32 * track / count), FAINT);
+                    canvas.pill(&Rect::sized(popup.area.right - 6, top, 3, ROWS as i32 * track / count), tone(FAINT));
                 }
             }
         }
@@ -1195,7 +1209,7 @@ impl Desktop {
     fn clip_into(&self, canvas: &mut Canvas, cache: &mut TextCache, popup: &Popup, at: usize, clip: &Shown, open: bool) {
         let row = popup.row(at);
         let chosen = matches!(popup.chosen, Some(Spot::Row(i) | Spot::Eye(i) | Spot::Forget(i)) if i == at);
-        canvas.field(&row, CONTROL_RADIUS, if chosen { grafik::accent(self.tint) } else { BORDER }, if chosen { ELEVATED } else { SURFACE });
+        canvas.field(&row, CONTROL_RADIUS, if chosen { grafik::accent(self.tint) } else { tone(BORDER) }, if chosen { tone(ELEVATED) } else { tone(SURFACE) });
         let mut left = row.left + 12;
         let (wide, pixels) = &*clip.small;
         if *wide > 0 {
@@ -1226,14 +1240,14 @@ impl Desktop {
         let quiet = clip.kind != Kind::Text && !(clip.kind == Kind::Secret && open);
         let line = NORMAL.line(TITLE_SIZE);
         let top = if second.is_empty() { row.top + (CARD - line) / 2 } else { row.top + (CARD - 2 * line - 2) / 2 };
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top, most, &first, INK);
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top + line + 2, most, &second, if quiet { MUTED } else { INK });
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top, most, &first, tone(INK));
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, top + line + 2, most, &second, if quiet { tone(MUTED) } else { tone(INK) });
         let mut button = |area: Rect, spot: Spot, eye: bool| {
             let lit = popup.chosen == Some(spot);
             if lit {
-                canvas.rounded(&area, 6, BORDER);
+                canvas.rounded(&area, 6, tone(BORDER));
             }
-            let color = if lit || eye && open { INK } else { MUTED };
+            let color = if lit || eye && open { tone(INK) } else { tone(MUTED) };
             if eye { sign(canvas, sign::EYE, area.left + 5, area.top + 3, 18, color) } else { paint::cross(canvas, &area, 8, color) }
         };
         if chosen {

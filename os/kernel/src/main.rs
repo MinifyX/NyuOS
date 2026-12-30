@@ -4,6 +4,7 @@
 #![no_main]
 
 mod accounts;
+mod alarm;
 mod adapter;
 mod authorities;
 mod devices;
@@ -12,8 +13,10 @@ mod agents;
 mod acpi;
 mod apic;
 mod atoms;
+mod care;
 mod clipboard;
 mod clock;
+mod computer;
 mod console;
 mod cores;
 mod cpu;
@@ -23,9 +26,11 @@ mod events;
 mod fat;
 mod firewall;
 mod font;
+mod hearing;
 mod helper;
 mod history;
 mod input;
+mod identity;
 mod inspect;
 mod intel;
 mod interrupts;
@@ -36,6 +41,7 @@ mod memory;
 mod mouse;
 mod network;
 mod object;
+mod packages;
 mod pci;
 mod pe;
 mod pipe;
@@ -55,6 +61,7 @@ mod services;
 #[cfg(feature = "selftest")]
 mod selftest;
 mod serial;
+mod shares;
 mod shell;
 mod shield;
 mod signature;
@@ -64,10 +71,12 @@ mod sound;
 mod sync;
 mod syscall;
 mod time;
+mod times;
 mod timer;
 mod trace;
 mod usb;
 mod virtio;
+mod watch;
 
 extern crate alloc;
 
@@ -183,6 +192,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
         println!("Laufwerk C: liegt im Arbeitsspeicher. Nach dem Ausschalten sind Änderungen weg.");
     }
     accounts::init();
+    computer::init();
     agents::init();
     clock::init(info.disk_size == 0);
     authorities::init();
@@ -192,7 +202,9 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     layouts::init();
     desktop::shortcuts::init();
     network::init();
+    watch::init();
     sound::init();
+    alarm::init();
     pipe::init();
     timer::init();
     console::open_window();

@@ -10,7 +10,7 @@ NyuOS is young and has not been reviewed by anyone outside. Don't rely on it wit
 - The first account is an administrator and has no password at first. Set one if others can get to the computer.
 - Your password is not stored in plain text anywhere. Only a value is stored from which it is very hard to guess.
 - From the fifth wrong attempt on you have to wait, longer each time, up to five minutes.
-- A PIN is available in addition if your account has a password. It has at least six characters, and NyuOS does not accept simple ones like 123456. It only works on this computer and only after you have signed in once with the password since switching on or signing out.
+- A PIN is available in addition if your account has a password. Six characters or more are recommended, four also work after a hint. NyuOS does not accept simple ones like 1234 or 123456. It only works on this computer and only after you have signed in once with the password since switching on. So that the last digit unlocks by itself, NyuOS remembers how long the PIN is, and anyone can tell from the ring. The switch "PIN ohne Eingabetaste" (PIN without Enter) turns that off.
 - Programs can have small secrets encrypted with your password. If someone else resets your password, these secrets are lost.
 
 Planned: Signing in with finger, face and security key.
@@ -31,6 +31,20 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 - A permission applies to exactly this program file. If the file changes, NyuOS asks again.
 
 You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
+
+## Microphone
+
+- If a program wants to listen for the first time, NyuOS asks you. Without your yes it only hears silence.
+- Your answer applies to your account and exactly this program file. You can change it in the settings under "Ton" (Sound) and "Mikrofon" (Microphone).
+- While a program is listening, there is a microphone next to the clock. The kernel draws it, so no program can hide it.
+
+## On the go in someone else's network
+
+- **Unrecognized:** In networks you don't know, your PC uses a random address and doesn't tell its name. That way nobody there recognizes it tomorrow. In private networks the real address always applies, so shares and fixed addresses keep working.
+- **A network won't let you in?** Some only allow known devices. Switch to "Immer echt" (Always real) there.
+- **Is someone listening?** NyuOS reports signs of it, for example when a second device pretends to be the router. Someone who only listens quietly leaves no traces. That is why it says "Keine Anzeichen gefunden" (No signs found) at most.
+
+You find both in the settings under "Netzwerk" (Network).
 
 ## Malware protection
 

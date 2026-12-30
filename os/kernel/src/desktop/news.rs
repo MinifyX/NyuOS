@@ -7,6 +7,7 @@
 use super::{bar::time_text, calendar, notice, paint::{cross, field, plate, TITLE_SIZE}, popup::Spot, *};
 use crate::{process::Process, scheduler::Mutex, services};
 use alloc::{collections::BTreeMap, format};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use grafik::{motion::placed, pane::Inks, sign::{self, sign}, Canvas, Color, Font, BOLD, NORMAL};
 use nt::option::{BAR_BOTTOM, BAR_TOP, BAR_TWELVE};
 
@@ -112,6 +113,8 @@ fn clean(text: &str, most: usize) -> String {
     let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect();
     notice::plain(line.trim_end())
 }
+/// Beim Fokus läuft eine Runde, und solange stört nichts. Wer es vorher ausschaltet, hat bis zur nächsten Runde wieder alles.
+static FOCUS: AtomicBool = AtomicBool::new(false);
 impl News {
     const fn new() -> Self {
         News { entries: Vec::new(), next: 1, muted: Vec::new(), quiet: 0, loaded: false, changed: false, recent: Vec::new() }
@@ -143,7 +146,7 @@ impl News {
         self.muted.iter().any(|own| same(&own.0, path) && own.1 > now)
     }
     fn is_quiet(&self, now: u64) -> bool {
-        self.quiet > now
+        self.quiet > now || FOCUS.load(Relaxed)
     }
     fn mute(&mut self, path: &str, until: u64) {
         self.muted.retain(|own| !same(&own.0, path));
@@ -240,6 +243,8 @@ pub struct Order<'a> {
     pub modern: bool,
     /// Nur sofort oder gar nicht
     pub now: bool,
+    /// Ohne Klang
+    pub silent: bool,
     pub title: &'a str,
     pub text: &'a str,
 }
@@ -262,7 +267,7 @@ impl Desktop {
         // Hängt dort schon etwas vom System oder sind die Mitteilungen ohnehin offen, kommt es nur in die Liste.
         let hidden = hidden || seat != desktop.session || !desktop.is_open() || desktop.has_calendar() || desktop.asks_or_tells();
         let news = desktop.center.all.entry(seat).or_insert_with(News::new);
-        let still = news.is_hasty(&path, now) || news.is_muted(&path, now) || news.is_quiet(now) || hidden;
+        let still = news.is_hasty(&path, now) || news.is_muted(&path, now) || news.is_quiet(now) && !(news.quiet <= now && may_tell(&path)) || hidden;
         if order.now && (still || desktop.notices.len() > 0 || desktop.has_pills()) {
             return Ok(());
         }
@@ -273,10 +278,17 @@ impl Desktop {
         notice.entry = desktop.change_news(seat, |news| news.add(&path, title, order.text, now, true, Some(answer)));
         if !still {
             desktop.fetch_icon(&path);
+            if !order.silent {
+                crate::sound::events::play(seat, nt::sounds::number("Notification.Default"));
+            }
             if desktop.takes_pill(&notice) { desktop.show_pill(notice, old) } else { desktop.show_notice(notice) }
         }
         Ok(())
     }
+}
+/// Darf dieses Programm auch in Fokuszeiten melden?
+fn may_tell(path: &str) -> bool {
+    crate::alarm::look(|clock, _| clock.care.allowed.iter().any(|own| own.path.eq_ignore_ascii_case(path)))
 }
 /// Das Programm nimmt seine Mitteilung zurück. Mit `forget` steht sie auch nicht mehr in der Liste.
 pub fn take_back(process: &Process, window: u32, id: u32, forget: bool) {
@@ -293,6 +305,10 @@ pub fn mute(process: u32, path: &str, minutes: u32) -> Result<(), Status> {
         _ => SystemTime::now().0 + u64::from(minutes) * 60 * TICKS,
     };
     set_by(process, |desktop| desktop.mute_program(path, until))
+}
+/// Gilt gerade „Nicht stören“?
+pub fn is_quiet() -> bool {
+    with(|desktop| desktop.has_quiet()).unwrap_or(false)
 }
 pub fn set_quiet(process: u32, on: bool) -> Result<(), Status> {
     set_by(process, |desktop| desktop.keep_quiet(on))
@@ -469,7 +485,7 @@ fn day_text(time: u64, now: u64) -> String {
 }
 /// Ohne Glas ist die Fläche so weiß wie sonst die Karten.
 pub fn card_inks(own: Inks) -> Inks {
-    if own == Inks::MILK { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
+    if own == Inks::MILK && grafik::shade::shade() == 0 { Inks { plate: (0xf3f3f6, 255), hover: (0xe6e6ea, 255), edge: (0xd1d1d2, 255), second: 0x4b4a52, ..own } } else { own }
 }
 /// Der nächste Morgen
 fn morning(now: u64) -> u64 {
@@ -604,7 +620,23 @@ impl Desktop {
     pub fn has_quiet(&self) -> bool {
         self.news().is_quiet(self.shown_time())
     }
+    /// Hat der Benutzer es selbst gewählt?
+    pub fn keeps_quiet(&self) -> bool {
+        self.news().quiet > self.shown_time()
+    }
+    /// Beim Fokus fängt eine Runde an oder hört auf.
+    pub fn focus_quiet(&mut self, on: bool) {
+        if FOCUS.swap(on, Relaxed) != on {
+            self.change_own(|_| ());
+            if on {
+                self.drop_noted();
+            }
+        }
+    }
     pub fn keep_quiet(&mut self, on: bool) {
+        if !on {
+            FOCUS.store(false, Relaxed);
+        }
         let until = if on { morning(SystemTime::now().0) } else { 0 };
         self.change_own(|news| news.quiet = until);
         if on {
@@ -623,7 +655,7 @@ impl Desktop {
         let over = news.quiet != 0 && news.quiet <= now || news.muted.iter().any(|own| own.1 <= now);
         if over {
             self.change_own(|news| {
-                news.quiet = if news.is_quiet(now) { news.quiet } else { 0 };
+                news.quiet = if news.quiet > now { news.quiet } else { 0 };
                 news.muted.retain(|own| own.1 > now);
             });
         } else if self.has_calendar() {
@@ -652,7 +684,7 @@ impl Desktop {
             self.damage_pills();
         }
     }
-    fn fetch_icon(&mut self, path: &str) {
+    pub fn fetch_icon(&mut self, path: &str) {
         if !self.center.icons.contains_key(path) {
             if self.center.icons.len() >= 64 {
                 self.center.icons.clear();
@@ -670,7 +702,7 @@ impl Desktop {
         }
         canvas.rounded(area, area.width() * 3 / 10, grafik::accent(self.tint));
         let letter: String = self.start.name_of(path).chars().next().into_iter().flat_map(char::to_uppercase).collect();
-        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, ON_ACCENT);
+        centered(canvas, cache, area, &BOLD, area.width() * 14 / 24, &letter, grafik::on_accent(self.tint));
     }
 
     /// Alles, was in die Fläche kommt, von oben nach unten
@@ -922,12 +954,12 @@ impl Desktop {
                         let (left, until) = (place.left + TEXT_LEFT, self.news().quiet);
                         let (morning, now) = (SystemTime(until).local(), SystemTime(self.shown_time()).local());
                         let day = if morning.0 / DAY_TICKS == now.0 / DAY_TICKS { "heute" } else { "morgen" };
-                        let text = format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE)));
+                        let text = if self.keeps_quiet() { format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE))) } else { self.day.why.into() };
                         canvas.text(cache, &BOLD, TEXT_SIZE, left, place.top + INNER + (LINE - BOLD.line(TEXT_SIZE)) / 2, "Nicht stören", inks.ink);
                         canvas.text(cache, &NORMAL, TEXT_SIZE, left, place.top + INNER + LINE + (LINE - NORMAL.line(TEXT_SIZE)) / 2, &text, inks.second);
                         plate(canvas, &end, BUTTON / 2, if hot(Part::End) { inks.hover } else { inks.plate });
                         if own == Inks::MILK {
-                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (SURFACE, 255) });
+                            field(canvas, &end, BUTTON / 2, 1, inks.edge, if hot(Part::End) { inks.hover } else { (tone(SURFACE), 255) });
                         }
                         centered(canvas, cache, &end, &NORMAL, TEXT_SIZE, END, inks.ink);
                         ring(canvas, &end, BUTTON / 2, Part::End);
@@ -1001,7 +1033,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
     let (process, texts) = (desktop.find(window).and_then(|window| window.process()).unwrap_or(0), ["Fertig", "Ein längerer Text, der auch in der Liste noch in mehrere Zeilen umbrochen werden muss, damit alles darin Platz findet"]);
     let text = texts[below(2) as usize];
     match below(10) {
-        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, title: ["", "Überschrift"][below(2) as usize], text })),
+        0 | 1 => drop(desktop.take_order(process, 0, Order { window, message: 0, id: 1, modern: false, now: false, silent: true, title: ["", "Überschrift"][below(2) as usize], text })),
         2 => if let Some(entry) = desktop.note(0, &format!("Meldung {}", below(30)), text, false) {
             desktop.show_notice(notice::Notice::new("a"));
             desktop.see_entry(entry);
@@ -1027,7 +1059,7 @@ pub(super) fn stir(desktop: &mut Desktop, window: u32, below: &mut impl FnMut(i3
 pub fn test_program(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
     // Der Schreibtisch selbst läuft nebenher und zeigt eine neue Mitteilung vielleicht schon vorher. Mausbewegungen zählen hier nicht.
     let messages = || messages().into_iter().filter(|message| message.1 == 0x8003).collect::<Vec<_>>();
-    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, title: "Titel", text };
+    let order = |id: u32, text: &'static str| Order { window, message: 0x8003, id, modern: id > 9, now: false, silent: true, title: "Titel", text };
     // Erst als Karten, danach dasselbe mit der Pille
     let look = with(|d| d.dock.look).unwrap();
     let process = with(|d| {

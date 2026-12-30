@@ -4,6 +4,7 @@ use crate::{common::*, images};
 use alloc::vec::Vec;
 use grafik::{theme, Rect};
 use gui::*;
+use gui::own_color as color;
 
 const HEIGHT: i32 = 34;
 const PADDING: i32 = 14;

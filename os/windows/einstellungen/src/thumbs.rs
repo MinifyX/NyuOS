@@ -2,7 +2,7 @@
 //! Bildchen für die Karten im Editor: ein kleines Stück Nacht mit dem darauf, was die Karte tut
 use crate::{lock::TEMPLATES, stage, wallpaper};
 use alloc::string::String;
-use grafik::{mix, show::{Flake, Shape}, sign::{self, Stroke}, Canvas, Color, Path, Pixels, Rect, Surface, TextCache, BOLD, NORMAL};
+use grafik::{mix, show::{Flake, Shape}, sign::{self, Stroke}, trail::{self, Anchor, Scenery, Trail}, Canvas, Color, Path, Pixels, Rect, Surface, TextCache, BOLD, NORMAL};
 use nt::lock::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -18,6 +18,8 @@ pub enum Thumb<'a> {
     Part(Kind, &'a [String; 2]),
     Show(u32),
     Brush(u8),
+    /// Ein gezogener Effekt, `trail::PRISM` bis `trail::GLOW`
+    Drawn(u8),
     Template(usize),
     Bar,
 }
@@ -77,6 +79,7 @@ pub fn draw(canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, radius: i32
             BRUSH_RAIN => SHOW_RAIN,
             _ => SHOW_FIREFLIES,
         }),
+        Thumb::Drawn(kind) => drawn(small, (width, height), kind),
         Thumb::Template(i) => {
             let (_, place, size, flags) = TEMPLATES[i];
             let (x, y) = (place[0] as i32 * width / 1000, place[1] as i32 * height / 1000);
@@ -91,6 +94,31 @@ pub fn draw(canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, radius: i32
     let size = (image.bounds().right, image.bounds().bottom);
     let pixels: alloc::vec::Vec<Color> = (0..size.1).flat_map(|y| image.read(y)).copied().collect();
     stage::stamp(canvas, &real, scale.size(radius), &pixels, size);
+}
+fn drawn(canvas: &mut Canvas, size: (i32, i32), kind: u8) {
+    match kind {
+        // Beide bewegen nur das Bild. Auf dem Bildchen steht, wie.
+        trail::WAVES => for row in 0..4 {
+            for x in 0..=48 {
+                let up = grafik::around(i64::from(x * 4096 + row * 14_000), 900).0 as i32;
+                Flake { at: (x * size.0 * 256 / 48, (28 + row * 15) * size.1 * 256 / 100 + up), shape: Shape::Dot(330), color: 0x9fd4ff, amount: (230 - 40 * row) as u8 }.draw(canvas);
+            }
+        },
+        trail::WIND => for (x, y, long) in [(20, 30, 60), (44, 48, 48), (14, 66, 52), (56, 80, 34)] {
+            Flake { at: (x * size.0 * 256 / 100, y * size.1 * 256 / 100), shape: Shape::Streak((long * size.0 * 256 / 100, -size.1 * 12), 420, true), color: 0xe6efff, amount: 230 }.draw(canvas);
+        },
+        _ => {
+            let anchors = [Anchor { at: (-9000, 8200), into: (0, 0), out: (5000, 600) }, Anchor { at: (9000, 2200), into: (-6000, 0), out: (0, 0) }].to_vec();
+            let width = match kind { trail::PRISM => 300, trail::GLOW => 240, _ => 420 };
+            let one = Trail { on: 0, kind, mirrored: false, strength: 80, bend: 100, width, number: 3, shape: trail::Shape::Path { anchors, closed: false } };
+            // Zwanzigfach verkleinert wären Sterne und Blätter nur Punkte, deshalb ist es ein Ausschnitt.
+            let scenery = Scenery::new(&[one], 0, size);
+            scenery.light_into(canvas, 255);
+            let mut all = alloc::vec::Vec::new();
+            scenery.flakes(61_300, 255, 40, &mut all);
+            all.iter().for_each(|flake| flake.draw(canvas));
+        }
+    }
 }
 fn ring(canvas: &mut Canvas, (x, y): (i32, i32), side: i32) {
     let (left, top) = (x - side / 2, y - side / 2);

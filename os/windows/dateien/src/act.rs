@@ -355,6 +355,9 @@ unsafe fn create_new(window: u64, folder: bool) {
     let Some(app) = app(window) else { return };
     let Some(place) = app.pane().place.folder().cloned() else { return };
     let name = units(if folder { "Neuer Ordner" } else { "Neue Textdatei.txt" });
+    if !disk::answers(&place) {
+        return tell(window, disk::SILENT);
+    }
     let mut real = disk::Real;
     let mut taken = |name: &[u16]| ordner::work::Disk::info(&mut real, &join(&place, name)).is_ok();
     let name = if taken(&name) { free(&name, folder, false, taken) } else { Some(name) };
@@ -400,7 +403,7 @@ pub unsafe fn finish_rename(window: u64) -> bool {
         new += &text(&name(&path)[name(&path).len() - 4..]);
     }
     if units(&new) != name(&path) {
-        let failed = check(&new).err().map(String::from).or_else(|| {
+        let failed = check(&new).err().map(String::from).or_else(|| (!disk::answers(&path)).then(|| disk::SILENT.into())).or_else(|| {
             let target = join(&parent(&path)?, &units(&new));
             match quick(window, Task::Rename(vec![(path.clone(), target.clone())])) {
                 Ok(()) => {
@@ -492,6 +495,9 @@ pub unsafe fn go_to(window: u64, line: &str) {
     let path = if expanded.contains(':') || expanded.starts_with('\\') { shell::full(&expanded) } else {
         shell::full(&format!("{}\\{expanded}", app.pane().place.folder().map(|path| text(path)).unwrap_or_default()))
     };
+    if !line.is_empty() && !disk::answers(&path) {
+        return tell(window, disk::SILENT);
+    }
     match ordner::work::Disk::info(&mut disk::Real, &path) {
         _ if line.is_empty() => {}
         Ok(info) if info.folder => go(window, Place::Folder(path)),
@@ -539,6 +545,9 @@ unsafe fn paste_into(window: u64, place: Place) {
 unsafe fn link_to(window: u64, folder: &[u16]) {
     let Some(app) = app(window) else { return };
     let chosen: Vec<_> = app.pane().selected().map(|entry| (entry.path.clone(), entry.title(), entry.folder, entry.link.clone())).collect();
+    if !disk::answers(folder) {
+        return tell(window, disk::SILENT);
+    }
     let (mut steps, mut made) = (Vec::new(), Vec::new());
     for (path, title, is_folder, link) in chosen {
         // Eine Verknüpfung auf eine Verknüpfung gibt es nicht, dann eben noch eine auf dasselbe Ziel.
@@ -636,6 +645,14 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::Favor | Action::Forget => {
             let paths = app.pane().paths();
             if !paths.is_empty() && !(if action == Action::Favor { start::favor(&paths) } else { start::forget(&paths) }) {
+                tell(window, "Das ließ sich nicht merken.");
+            }
+            if let Some(app) = self::app(window) {
+                app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).filter(|pane| pane.place == Place::Start).for_each(|pane| pane.load(window));
+            }
+        }
+        Action::Recent => {
+            if !start::keep_recent(!start::keeps_recent()) {
                 tell(window, "Das ließ sich nicht merken.");
             }
             if let Some(app) = self::app(window) {

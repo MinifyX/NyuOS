@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Das Sperrbild ohne alles, was man anklicken kann: Schleier, Ring, Uhr und Datum. Der Kernel zeichnet es damit, die
 //! Einstellungen ihre Vorschau, so sieht beides immer gleich aus.
-use crate::{mix, passage::Arc, sign::{drawn, Stroke}, theme::TEXT_SIZE, Canvas, Color, Font, GlassRing, Path, Rect, Scale, Surface, TextCache, Veil, BOLD, NORMAL};
+use crate::{mix, passage::Arc, sign::{drawn, Stroke}, theme::TEXT_SIZE, Canvas, Color, Font, GlassRing, Path, Rect, Soft, Scale, Surface, TextCache, Veil, BOLD, NORMAL};
 use nt::lock::*;
 
 pub struct Scene<'a> {
@@ -19,7 +19,7 @@ pub struct Scene<'a> {
 /// Wer beim Anmelden dasteht. Danach richtet sich, wie viel Platz es braucht.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Crew {
-    /// Breite des Namens neben dem Bild
+    /// Breite des Namens unter dem Bild
     pub name: i32,
     /// Wer sich anmeldet, tippt seinen Namen ein.
     pub named: bool,
@@ -30,20 +30,20 @@ pub struct Crew {
     /// So viel Platz braucht, was gleich unter dem Feld steht: PIN oder Kennwort, oder ein Hinweis. Siehe `WAYS`.
     pub below: i32,
 }
-/// Was zum Anmelden nötig ist. Alles davon liegt immer ganz auf dem Bildschirm, und nichts liegt auf dem anderen. Bild, Name und Feld
-/// zählen ab der Ecke einer gedachten Spalte, siehe `ROW_…`.
+/// Was zum Anmelden nötig ist. Alles davon liegt immer ganz auf dem Bildschirm, und nichts liegt auf dem anderen.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Fixed {
-    /// Linke obere Ecke von Bild und Name
+    /// Linke obere Ecke des Bilds und seine Größe. Der Name steht darunter in der Mitte und bekommt so viel Breite.
     pub person: (i32, i32),
-    /// Ecke der Spalte, zu der das Feld gehört
+    pub face: i32,
+    pub name: i32,
+    /// Ecke der Spalte mit den Feldern
     pub input: (i32, i32),
-    /// Ecke der Liste, und so viele Zeilen passen
+    /// Ecke der Liste, so viele Zeilen passen, und so breit ist sie
     pub list: (i32, i32),
     pub rows: i32,
+    pub wide: i32,
     pub power: (i32, i32),
-    /// Die Liste steht unter dem Feld und rückt nach unten, wenn dort eine Meldung kommt.
-    pub joined: bool,
     /// Alles steht dort, wo es ohne eigene Wahl hingehört.
     pub usual: bool,
 }
@@ -53,11 +53,29 @@ pub struct Stand {
     pub clock: i32,
     pub ring: i32,
     pub veil: i32,
+    /// So weit ist die Uhr zur Seite gerückt, damit der Ring einen Timer zeigen kann.
+    pub timer: i32,
+}
+/// Dorthin rücken Uhr und Ring, solange ein Timer läuft, in Punkten.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Aside {
+    /// Mitte und Halbmesser des Rings
+    pub center: (i32, i32),
+    pub radius: i32,
+    /// Ecke und Größe der Uhr, linker Rand und Größe des Datums
+    pub clock: (i32, i32),
+    pub size: i32,
+    pub date: i32,
+    pub date_size: i32,
+    /// Hier stehen die übrigen Timer: linker Rand oder bei `middle` ihre Mitte, oben, und so breit darf es werden.
+    pub others: (i32, i32),
+    pub wide: i32,
+    pub middle: bool,
 }
 impl Stand {
     /// Alles gleich weit
     pub const fn all(part: i32) -> Self {
-        Stand { clock: part, ring: part, veil: part }
+        Stand { clock: part, ring: part, veil: part, timer: 0 }
     }
 }
 /// Wo alles steht, in Punkten
@@ -70,20 +88,30 @@ pub struct Places {
     pub ring: Option<GlassRing>,
     pub fixed: Fixed,
 }
-/// Größe des Bilds und des Felds, und wie weit das Feld unter der Ecke seiner Spalte liegt, ohne und mit Feld für den Namen
-pub const FACE: i32 = 76;
-pub const FIELD: (i32, i32) = (380, 44);
-pub const FIELD_DOWN: [i32; 2] = [98, 178];
-/// Unter dem Feld: so weit darunter, so hoch, und so viel Platz braucht es über der Liste
+/// Das Bild ist so groß, auf einem niedrigen Bildschirm kleiner. Der Name darunter hat diese Schriftgröße und Höhe.
+const FACES: (i32, i32) = (76, 168);
+pub const NAME: i32 = 23;
+const NAME_HIGH: i32 = 32;
+pub const FIELD: (i32, i32) = (320, 58);
+/// So weit liegt das Feld unter der Ecke seiner Spalte, ohne und mit Feld für den Namen. Die Überschrift steht jeweils `LABEL` darüber.
+pub const FIELD_DOWN: [i32; 2] = [0, 120];
+pub const LABEL: i32 = 24;
+/// Ohne Kennwort steht dort nur ein Knopf.
+pub const GO: i32 = 180;
+/// Knopf rechts im Feld, so groß und so weit vom Rand
+pub const INSIDE: (i32, i32) = (44, 7);
+/// Unter dem Feld: so weit darunter, so hoch, und so viel Platz braucht es zusammen
 pub const WAYS: (i32, i32, i32) = (14, 36, 50);
 /// Zeile in der Liste der anderen
 pub const ROW: i32 = 60;
 /// Drei Punkte zum Neustarten und Ausschalten
 pub const POWER: i32 = 40;
-/// Platz unter dem Feld für eine Meldung
-const SAID: i32 = 48;
+/// Höchstens so viel Platz braucht eine Meldung unter dem Feld.
+pub const SAID: i32 = 67;
 /// So viel bleibt mindestens bis zum Rand.
 const MARGIN: i32 = 12;
+/// Abstand der Liste und des Knopfs unten rechts zum Rand
+const EDGE: i32 = 24;
 
 /// Ziffern sind alle gleich breit, sonst wackelte die Uhr. Die Zeichen stehen etwas enger als im Fließtext.
 fn steps<'a>(font: &'static Font, text: &'a str, size: i32) -> impl Iterator<Item = (char, i32, i32)> + 'a {
@@ -91,6 +119,16 @@ fn steps<'a>(font: &'static Font, text: &'a str, size: i32) -> impl Iterator<Ite
         let (inset, step) = font.steady(c, size);
         (c, inset, step - size * 3 / 100)
     })
+}
+/// Zeit in großen Ziffern, alle gleich breit. `digits_wide` sagt, wie breit das wird.
+pub fn digits(canvas: &mut Canvas, cache: &mut TextCache, font: &'static Font, size: i32, (mut x, y): (i32, i32), text: &str, ink: Color) {
+    for (c, inset, step) in steps(font, text, size) {
+        canvas.text(cache, font, size, x + inset, y, c.encode_utf8(&mut [0; 4]), ink);
+        x += step;
+    }
+}
+pub fn digits_wide(font: &'static Font, size: i32, text: &str) -> i32 {
+    steps(font, text, size).map(|step| step.2).sum::<i32>() + size * 3 / 100
 }
 fn faded(strength: i32, part: i32) -> u32 {
     (strength * part / 1024) as u32
@@ -101,8 +139,28 @@ impl Scene<'_> {
         if self.look.bold != 0 { &BOLD } else { &NORMAL }
     }
     /// Der Entwurf ist 1920 mal 1080 groß.
-    fn to(&self, value: i32) -> i32 {
+    pub fn to(&self, value: i32) -> i32 {
         value * (self.size.0 * 1000 / 1920).min(self.size.1 * 1000 / 1080) / 1000
+    }
+    fn clock_wide(&self, size: i32) -> i32 {
+        digits_wide(self.font(), size, self.clock)
+    }
+    /// Breit stehen Uhr und Ring nebeneinander, hochkant untereinander.
+    pub fn aside(&self) -> Aside {
+        let (width, height) = self.size;
+        let to = |value| self.to(value);
+        let middle = width * 10 < height * 13;
+        let (center, radius) = if middle { ((width / 2, height * 60 / 100), (width * 38 / 100).min(height * 28 / 100)) } else { ((width - to(560), height / 2), to(420)) };
+        let edge = to(150);
+        let wide = if middle { width - 2 * edge } else { center.0 - radius * 115 / 100 - edge - to(40) };
+        // Mit Sekunden ist sie länger und wird dafür kleiner.
+        let most = to(if middle { 280 } else { 210 });
+        let size = (most * wide / self.clock_wide(most).max(1)).clamp(1, most);
+        let date_size = to(36).max(14);
+        let top = if middle { height * 11 / 100 } else { height / 2 - to(105) - size / 2 };
+        let left = |own: i32| if middle { (width - own) / 2 } else { edge };
+        Aside { center, radius, clock: (left(self.clock_wide(size)), top), size, date: left(NORMAL.width(self.date, date_size)), date_size,
+            others: (if middle { width / 2 } else { edge }, top + size * 113 / 100 + date_size * 3 / 2 + to(36)), wide, middle }
     }
     pub fn places(&self) -> Places {
         let (look, part, (width, height)) = (self.look, self.part, self.size);
@@ -118,9 +176,8 @@ impl Scene<'_> {
         // Mit Sekunden muss die Uhr kleiner sein, sonst ragt sie in den Ring.
         let size = if long && ring { size * 3 / 4 } else { size };
         let middle = (look.place[0] as i32 * width / 1000, look.place[1] as i32 * height / 1000);
-        let clock_wide = |size: i32| steps(self.font(), self.clock, size).map(|step| step.2).sum::<i32>() + size * 3 / 100;
+        let clock_wide = |size: i32| self.clock_wide(size);
         let (first_size, first_date) = (to(size).max(least(24)), to((size * 3 / 20).max(22)).max(least(14)));
-        let clock_size = between(first_size, to(112)).max(least(24));
         // Mit allem, was darunter steht, bleibt sie auf dem Bildschirm.
         let inside = |top: i32, size: i32, date: i32, own: bool| {
             let high = if look.flags & LOCK_DATE != 0 && !own { size * 113 / 100 + date * 3 / 2 } else { size };
@@ -132,9 +189,15 @@ impl Scene<'_> {
         let first_wide = clock_wide(first_size);
         let start = (middle.0 - first_wide / 2).clamp(to(40), (width - first_wide - to(40)).max(to(40)));
         let (last_size, last_date) = (to(112).max(least(24)), to(22).max(least(14)));
-        let date_size = between(first_date, to(22)).max(least(14));
         let date_wide = NORMAL.width(self.date, first_date);
         let date_start = start + (first_wide - date_wide) / 2;
+        // Läuft ein Timer, beginnt der Weg zum Anmelden dort, wo Uhr und Ring dann stehen.
+        let aside = (part.timer != 0).then(|| self.aside());
+        let turned = |a: i32, b: fn(&Aside) -> i32| aside.as_ref().map_or(a, |aside| mix(a, b(aside), part.timer));
+        let (first_size, first_date) = (turned(first_size, |aside| aside.size), turned(first_date, |aside| aside.date_size));
+        let (start, top, date_start) = (turned(start, |aside| aside.clock.0), turned(top, |aside| aside.clock.1), turned(date_start, |aside| aside.date));
+        let clock_size = between(first_size, to(112)).max(least(24));
+        let date_size = between(first_date, to(22)).max(least(14));
         // Eigene Stellen, sonst steht beim Anmelden beides links oben.
         let (last, last_date) = match self.spot(SPOT_LOGIN_CLOCK) {
             Some((x, y)) => {
@@ -143,32 +206,50 @@ impl Scene<'_> {
                 let top = y - last_size * if look.flags & LOCK_DATE != 0 { 64 } else { 50 } / 100;
                 ((left, inside(top, last_size, last_date, false)), left + (wide - NORMAL.width(self.date, last_date)) / 2)
             }
-            None => ((to(150), to(150)), to(150)),
+            None => {
+                let (wide, top) = (clock_wide(last_size), to(86));
+                (((width - wide) / 2, top), (width - NORMAL.width(self.date, last_date)) / 2)
+            }
         };
         let clock = Rect::sized(between(start, last.0), between(top, last.1), clock_wide(clock_size), clock_size);
         let below = clock.top + clock_size * 113 / 100;
         let date = match self.spot(SPOT_DATE) {
             Some((x, y)) => {
                 let left = (x - date_wide / 2).clamp(to(20), (width - date_wide - to(20)).max(to(20)));
-                (between(left, last_date), between((y - first_date * 7 / 10).clamp(to(20), (height - first_date * 3 / 2 - to(20)).max(to(20))), last.1 + last_size * 113 / 100))
+                let high = (y - first_date * 7 / 10).clamp(to(20), (height - first_date * 3 / 2 - to(20)).max(to(20)));
+                let (left, high) = (turned(left, |aside| aside.date), turned(high, |aside| aside.clock.1 + aside.size * 113 / 100));
+                (between(left, last_date), between(high, last.1 + last_size * 113 / 100))
             }
             None => (between(date_start, last_date), below),
         };
         let real = |value: i32| self.scale.to(value);
-        let (from, goal) = (self.spot(SPOT_RING).unwrap_or(middle), self.spot(SPOT_LOGIN_RING).unwrap_or((width * 69 / 100, height * 54 / 100)));
+        let fixed = self.fixed();
+        let from = self.spot(SPOT_RING).unwrap_or(middle);
+        let from = (turned(from.0, |aside| aside.center.0), turned(from.1, |aside| aside.center.1));
+        let (radius, ring) = (turned(to(radius), |aside| aside.radius), ring || part.timer > 0);
+        // Beim Anmelden liegt er schmal um das Bild. Wer ihm eine eigene Stelle gab, behält ihn dort groß.
+        let (goal, last_radius, last_thick) = match self.spot(SPOT_LOGIN_RING) {
+            Some(own) => (own, to(420), GlassRing::THICK),
+            None => {
+                // In einer kleinen Vorschau hätte das Bild seine kleinste Größe und wäre damit viel zu groß.
+                let part = if width < 640 { 4 } else { 1 };
+                let fixed = Scene { size: (width * part, height * part), ..*self }.fixed();
+                (((fixed.person.0 + fixed.face / 2) / part, (fixed.person.1 + fixed.face / 2) / part), fixed.face * 5 / 8 / part, GlassRing::THIN)
+            }
+        };
         let ring = match (ring, look.flags & LOCK_LOGIN_RING != 0) {
             (false, false) => None,
             (true, false) if part.ring > 512 => None,
             (false, true) if part.ring <= 512 => None,
-            (true, true) => Some((ring_between(from.0, goal.0), ring_between(from.1, goal.1), ring_between(to(radius), to(420)))),
-            (true, false) => Some((from.0, from.1, to(radius))),
-            (false, true) => Some((goal.0, goal.1, to(420))),
+            (true, true) => Some((ring_between(from.0, goal.0), ring_between(from.1, goal.1), ring_between(radius, last_radius).max(1), ring_between(GlassRing::THICK, last_thick).max(1))),
+            (true, false) => Some((from.0, from.1, radius, GlassRing::THICK)),
+            (false, true) => Some((goal.0, goal.1, last_radius, last_thick)),
         };
         Places {
             clock, clock_size, date_size,
             date,
-            ring: ring.map(|(x, y, radius)| GlassRing { center: (real(x), real(y)), radius: real(radius), arc: self.arc }),
-            fixed: self.fixed(),
+            ring: ring.map(|(x, y, radius, thick)| GlassRing { center: (real(x), real(y)), radius: real(radius), thick, arc: self.arc }),
+            fixed,
         }
     }
     /// Eigene Stelle eines Teils in Punkten
@@ -184,59 +265,81 @@ impl Scene<'_> {
         // Wer gar nichts verschoben hat, bekommt immer die übliche Lage, auch auf einem sehr kleinen Bildschirm.
         if own.usual || !apart || own.rows == 0 && self.crew.others > 0 { self.stand(false) } else { own }
     }
+    /// So viel ragt der Ring über das Bild hinaus.
+    fn beyond(face: i32) -> i32 {
+        face / 6
+    }
+    /// Von oben kommen Uhr, Bild mit Ring, Name und Feld, alles in der Mitte. Die anderen stehen unten links.
     fn stand(&self, own: bool) -> Fixed {
         let ((width, height), crew) = (self.size, &self.crew);
         let spot = |at: usize| self.spot(at).filter(|_| own);
         // Mitte in Ecke umgerechnet, das Ganze bleibt auf dem Bildschirm.
         let corner = |(x, y): (i32, i32), (wide, high): (i32, i32), more: i32| ((x - wide / 2).clamp(MARGIN, (width - wide - MARGIN).max(MARGIN)),
             (y - high / 2).clamp(MARGIN, (height - high - more - MARGIN).max(MARGIN)));
+        // Neben der Spalte in der Mitte bleibt so viel für die Liste, und zwischen beiden Rändern so viel für den Namen.
+        let wide = ((width - FIELD.0) / 2 - 2 * EDGE + MARGIN).clamp(120, 320);
+        let name = (width - 2 * (EDGE + wide + MARGIN)).clamp(FIELD.0, 560);
         let down = FIELD_DOWN[usize::from(crew.named)];
-        // Auf einem niedrigen Bildschirm rückt alles höher, damit unter dem, was noch dazukommt, eine Zeile Platz hat.
-        let highest = if crew.below > 0 && crew.others > 0 { height - (down + FIELD.1 + crew.below + 40 + ROW + 44) } else { height };
-        let column = (self.to(150), (height / 2).min(highest.max(MARGIN)));
-        // Hier zählt die Mitte des Bilds. Sonst stünde es bei jedem Namen woanders.
-        let person = spot(SPOT_PERSON).map(|(x, y)| (corner((x - FACE / 2 + self.person_size().0 / 2, y), self.person_size(), 0).0, corner((x, y), (FACE, FACE), 0).1));
-        // Mit Feld für den Namen gehören beide Felder und ihre Überschriften zusammen.
-        let (first, high) = if crew.named { (64, down + FIELD.1 - 64) } else { (down, FIELD.1) };
-        let input = spot(SPOT_INPUT).map(|at| corner(at, (FIELD.0, high), SAID + crew.below)).map(|(x, y)| (x, y - first));
+        // Was unter dem Feld dazukommt, ändert nichts an der Höhe. Sonst spränge beim Wechsel zu jemand anderem alles.
+        let below = NAME_HIGH + 14 + down + if crew.named { LABEL } else { 0 } + FIELD.1 + crew.below.max(WAYS.2) + SAID;
+        let first = self.to(86) + self.to(112).max(24) * 113 / 100 + self.to(22).max(14) * 3 / 2;
+        let room = height - MARGIN - first;
+        let high = |face: i32| face + 2 * Self::beyond(face) + 8;
+        let face = ((room - below - 8) * 3 / 4).clamp(FACES.0, FACES.1);
+        let top = (first + (room - below - high(face)) / 2).max(MARGIN);
+        let column = ((width - face) / 2, top + Self::beyond(face));
+        let field = ((width - FIELD.0) / 2, top + high(face) + NAME_HIGH + 14 + if crew.named { LABEL } else { 0 });
+        // Hier zählt die Mitte des Bilds.
+        let person = spot(SPOT_PERSON).map(|(x, y)| {
+            let (half, over) = (self.person_wide(face, name), Self::beyond(face));
+            let (left, top) = corner((x, y), (half, face + 2 * over), 8 + NAME_HIGH);
+            (left + (half - face) / 2, top + over)
+        });
+        let input = spot(SPOT_INPUT).map(|at| corner(at, (FIELD.0, down + FIELD.1), SAID + crew.below)).map(|(x, y)| (x, y.max(MARGIN + if crew.named { LABEL } else { 0 })));
         // Gemerkt sind nur Tausendstel. Was untereinander gehört, steht trotzdem genau untereinander.
-        let input = input.map(|(x, y)| (person.map(|person| person.0).filter(|left| (left - x).abs() * 500 <= width).unwrap_or(x), y));
-        let bottom = input.unwrap_or(column).1 + down + FIELD.1;
-        let below = (input.unwrap_or(column).0, bottom + crew.below + 40);
+        let input = input.map(|(x, y)| (person.map(|person| person.0 + face / 2 - FIELD.0 / 2).filter(|left| (left - x).abs() * 500 <= width).unwrap_or(x), y));
+        let power = spot(SPOT_POWER).map(|at| corner(at, (POWER, POWER), 0));
+        let mut fixed = Fixed { person: person.unwrap_or(column), face, name, input: input.unwrap_or(field), list: (EDGE, 0), rows: 0, wide, power: power.unwrap_or((width - EDGE - POWER, height - EDGE - POWER)),
+            usual: person.is_none() && input.is_none() && spot(SPOT_LIST).is_none() && power.is_none() };
         let fit = |room: i32| (room / ROW).clamp(0, crew.others.max(0));
         let high_of = |rows: i32| if crew.else_wide > 0 { 36 } else { rows * ROW };
-        // Unten ist kein Platz mehr für wenigstens drei: Dann steht die Liste daneben.
-        let beside = input.is_some() && height - below.1 - 44 < high_of(crew.others.clamp(0, 3));
-        let (list, rows) = match spot(SPOT_LIST) {
-            Some(at) => {
-                let rows = fit(height - 2 * MARGIN);
-                (corner(at, (320, high_of(rows)), 0), rows)
+        if let Some(at) = spot(SPOT_LIST) {
+            fixed.rows = fit(height - 2 * MARGIN);
+            fixed.list = corner(at, (wide, high_of(fixed.rows)), 0);
+            return fixed;
+        }
+        // Liegt unten links schon etwas anderes, steht die Liste rechts, und wenn es eng wird, ist sie kürzer.
+        let most = fit(height * 2 / 3);
+        for rows in (most.min(1)..=most).rev() {
+            for (left, bottom) in [(EDGE, height - EDGE), (width - EDGE - wide, height - EDGE - POWER - 16), (EDGE, height / 2), (width - EDGE - wide, height / 2)] {
+                (fixed.list, fixed.rows) = ((left, bottom - high_of(rows)), rows);
+                let areas = self.areas(&fixed);
+                if areas[2].top >= MARGIN && (fixed.usual || [0, 1, 3].iter().all(|&other| areas[other].meet(&areas[2]).is_empty())) {
+                    return fixed;
+                }
             }
-            None if beside => {
-                let (rows, right) = (fit(height * 2 / 3), below.0 + FIELD.0 + 40);
-                let left = if right + 320 + MARGIN <= width { right } else { below.0 - 360 };
-                (corner((left + 160, bottom - high_of(rows) / 2), (320, high_of(rows)), 0), rows)
-            }
-            None => (below, fit(height - below.1 - 44)),
-        };
-        let power = spot(SPOT_POWER).map(|at| corner(at, (POWER, POWER), 0));
-        let usual = person.is_none() && input.is_none() && spot(SPOT_LIST).is_none() && power.is_none();
-        Fixed { person: person.unwrap_or(column), input: input.unwrap_or(column), list, rows, power: power.unwrap_or((width - 64, height - 64)), joined: spot(SPOT_LIST).is_none() && !beside, usual }
+        }
+        fixed
     }
-    /// Ohne Bild steht dort nur eine Überschrift.
-    fn person_size(&self) -> (i32, i32) {
-        if self.crew.named { (self.crew.name, 60) } else { (FACE + 20 + self.crew.name.min(560), FACE) }
+    /// So breit sind Bild mit Ring und Name zusammen.
+    fn person_wide(&self, face: i32, name: i32) -> i32 {
+        self.crew.name.min(name).max(face + 2 * Self::beyond(face))
     }
     /// Welche Fläche die vier brauchen, das Feld mit Platz für eine Meldung
     pub fn areas(&self, fixed: &Fixed) -> [Rect; 4] {
         let (crew, down) = (&self.crew, FIELD_DOWN[usize::from(self.crew.named)]);
-        let first = if crew.named { 64 } else { down };
-        let list = if crew.else_wide > 0 { (crew.else_wide, 36) } else { (320, fixed.rows * ROW) };
-        // Rutscht die Liste mit der Meldung, stehen die beiden nie aufeinander.
-        let said = if fixed.joined { 0 } else { SAID };
-        let person = self.person_size();
-        [Rect::sized(fixed.person.0, fixed.person.1, person.0, person.1), Rect::sized(fixed.input.0, fixed.input.1 + first, FIELD.0, down + FIELD.1 - first + crew.below + said),
+        let label = if crew.named { LABEL } else { 0 };
+        let list = if crew.else_wide > 0 { (crew.else_wide, 36) } else { (fixed.wide, fixed.rows * ROW) };
+        let (over, wide) = (Self::beyond(fixed.face), self.person_wide(fixed.face, fixed.name));
+        [Rect::sized(fixed.person.0 + (fixed.face - wide) / 2, fixed.person.1 - over, wide, fixed.face + 2 * over + 8 + NAME_HIGH),
+            Rect::sized(fixed.input.0, fixed.input.1 - label, FIELD.0, label + down + FIELD.1 + crew.below + SAID),
             Rect::sized(fixed.list.0, fixed.list.1, list.0, list.1), Rect::sized(fixed.power.0, fixed.power.1, POWER, POWER)]
+    }
+    /// Hier steht beim Anmelden Schrift. Danach richtet sich, ob sie hell oder dunkel ist.
+    pub fn written(&self) -> Rect {
+        let places = Scene { part: Stand::all(1024), ..*self }.places();
+        let input = Rect::sized(places.fixed.input.0, places.fixed.input.1, FIELD.0, FIELD_DOWN[usize::from(self.crew.named)] + FIELD.1);
+        if places.fixed.usual { places.clock.join(&input) } else { input }
     }
     /// Wie stark Uhr und Datum gerade zu sehen sind, von 0 bis 255
     pub fn shown(&self) -> [i32; 2] {
@@ -259,18 +362,19 @@ impl Scene<'_> {
         let middle = ((clock.left + clock.right) / 2, (clock.top + clock.bottom) / 2 + clock.height() / 6);
         let outer = if self.look.flags & LOCK_RING != 0 { places.ring.map_or(to(620), |ring| ring.radius * 11 / 10) } else { to(620).max(clock.width()) };
         // Steht das Anmelden woanders, kommt der Schleier dorthin mit.
-        let login = faded(if light { 178 } else { 173 }, part);
-        let login = match self.spot(SPOT_INPUT).or(self.spot(SPOT_PERSON)) {
-            Some((x, y)) => Veil::Around { center: (self.scale.to(x), self.scale.to(y)), inner: to(200), outer: to(900), strength: login },
-            None => Veil::Left { inner: to(300), outer: to(1150), strength: login },
-        };
+        let login = faded(if light { 150 } else { 128 }, part);
+        let (x, y) = self.spot(SPOT_INPUT).or(self.spot(SPOT_PERSON)).unwrap_or((self.size.0 / 2, self.size.1 * 45 / 100));
+        let login = Veil::Around { center: (self.scale.to(x), self.scale.to(y)), inner: to(200), outer: to(1150), strength: login };
+        let timer = self.part.timer.clamp(0, 1024) * shown / 1024;
+        let around = places.ring.map_or(((0, 0), 1), |ring| (ring.center, ring.radius));
         let veils = [
             login,
             Veil::All { strength: faded(if light { 13 } else { 41 }, shown) },
             Veil::Around { center: middle, inner: to(120), outer, strength: faded(if light { 158 } else { 112 }, shown) },
+            Veil::Around { center: around.0, inner: around.1 / 3, outer: around.1 * 13 / 10, strength: faded(if light { 140 } else { 105 }, timer) },
         ];
         // Was nicht zu sehen ist, wird auch nicht gerechnet.
-        Veil::draw(&veils[usize::from(part == 0)..if shown > 0 { 3 } else { 1 }], canvas, back);
+        Veil::draw(&veils[usize::from(part == 0)..if timer > 0 { 4 } else if shown > 0 { 3 } else { 1 }], canvas, back);
     }
     /// Uhr und Datum zusammen, in Punkten
     pub fn words(&self) -> Rect {
@@ -290,12 +394,8 @@ impl Scene<'_> {
     }
     pub fn clock(&self, canvas: &mut Canvas, cache: &mut TextCache, light: bool) {
         let (places, (ink, _), font) = (self.places(), Self::inks(light), self.font());
-        let (size, mut x) = (places.clock_size, places.clock.left);
-        let y = places.clock.top + (size - font.line(size)) / 2;
-        for (c, inset, step) in steps(font, self.clock, size) {
-            canvas.text(cache, font, size, x + inset, y, c.encode_utf8(&mut [0; 4]), ink);
-            x += step;
-        }
+        let size = places.clock_size;
+        digits(canvas, cache, font, size, (places.clock.left, places.clock.top + (size - font.line(size)) / 2), self.clock, ink);
     }
     pub fn date(&self, canvas: &mut Canvas, cache: &mut TextCache, light: bool) {
         let places = self.places();
@@ -313,6 +413,46 @@ pub fn pale(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color, amount:
         let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
         row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, color, u32::from(cover) * amount / 255));
     });
+}
+/// Das Feld für Namen, PIN oder Kennwort: Milchglas mit runden Enden und einem Rand
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Edge {
+    Quiet,
+    /// Hier landet, was man tippt.
+    Focus,
+    Wrong,
+}
+pub const WRONG: Color = 0xff5b6e;
+pub fn glass_field(canvas: &mut Canvas, soft: Option<&Soft>, area: &Rect, light: bool, edge: Edge) {
+    let ink = Scene::inks(light).0;
+    let edge = match edge {
+        Edge::Quiet => (ink, 92, 2),
+        Edge::Focus => (ink, 184, 2),
+        Edge::Wrong => (WRONG, 255, 2),
+    };
+    glass(canvas, soft, area, area.height() / 2, (0xffffff, if light { 120 } else { 36 }), edge);
+}
+/// Ohne weichgezeichneten Grund bleibt es bei der Tönung.
+pub fn glass(canvas: &mut Canvas, soft: Option<&Soft>, area: &Rect, radius: i32, tint: (Color, u32), edge: (Color, u32, i32)) {
+    match soft {
+        Some(soft) => soft.pane(canvas, area, radius, tint, edge),
+        None => {
+            pale(canvas, area, radius, edge.0, edge.1 / 2);
+            pale(canvas, &area.grown(-edge.2), radius - edge.2, tint.0, tint.1);
+        }
+    }
+}
+/// Runder Knopf im Feld mit seinem Zeichen. `full`: der zum Anmelden, `on`: gedrückt oder die Maus ist da
+pub fn round(canvas: &mut Canvas, area: &Rect, strokes: &[Stroke], light: bool, full: bool, on: bool) {
+    let (ink, radius) = (Scene::inks(light).0, area.height() / 2);
+    let color = if full {
+        pale(canvas, area, radius, ink, if on { 255 } else { 225 });
+        if light { 0xffffff } else { crate::theme::INK }
+    } else {
+        pale(canvas, area, radius, ink, if on { 77 } else { 41 });
+        ink
+    };
+    drawn(canvas, strokes, area.left + (area.width() - 20) / 2, area.top + (area.height() - 20) / 2, 20, color, 16);
 }
 /// Breite von „PIN“ oder „Kennwort“ unter dem Feld
 pub fn way_width(name: &str) -> i32 {
@@ -397,7 +537,7 @@ mod tests {
                 };
             }
             let others = random(9) as i32;
-            let crew = Crew { name: random(900) as i32, named: round % 5 == 0, others: if round % 5 == 0 { 0 } else { others }, else_wide: if round % 7 == 0 { 120 } else { 0 }, below: [0, WAYS.2, 66][round as usize % 3] };
+            let crew = Crew { name: random(900) as i32, named: round % 5 == 0, others: if round % 5 == 0 { 0 } else { others }, else_wide: if round % 7 == 0 { 120 } else { 0 }, below: [0, WAYS.2, 75][round as usize % 3] };
             let crew = if crew.else_wide > 0 { Crew { others: 0, ..crew } } else { crew };
             for size in [(1920, 1080), (1280, 800), (1024, 768), (3440, 1440)] {
                 let scene = Scene { look: &look, size, scale: Scale::ONE, clock: "20:47", date: "", arc: Arc::REST, part: Stand::all(1024), crew };
@@ -413,13 +553,47 @@ mod tests {
             }
         }
         // Auch auf dem kleinsten Bildschirm ist mit PIN und Kennwort noch jemand anderes zu wählen.
-        for below in [0, WAYS.2, 66] {
+        for below in [0, WAYS.2, 75] {
             let scene = Scene { look: &LockLook::FIRST, size: (800, 600), scale: Scale::ONE, clock: "20:47", date: "", arc: Arc::REST, part: Stand::all(1024), crew: Crew { name: 200, others: 3, below, ..Crew::default() } };
             let fixed = scene.places().fixed;
             let areas = scene.areas(&fixed);
-            assert!(fixed.rows > 0 && areas.iter().all(|area| area.top >= 0 && area.bottom <= 600) && areas[1].meet(&areas[2]).is_empty(), "{below}: {fixed:?} {areas:?}");
+            assert!(fixed.rows > 0 && areas.iter().enumerate().all(|(i, area)| area.top >= 0 && area.bottom <= 600 && areas[..i].iter().all(|other| other.meet(area).is_empty())), "{below}: {fixed:?} {areas:?}");
         }
         assert!(moved > 100_000, "Eigene Stellen gelten fast nie: {moved}");
+    }
+    /// Ohne eigene Stellen steht alles in der Mitte untereinander, und der Ring liegt um das Bild.
+    #[test]
+    fn login_stands_in_the_middle() {
+        for (size, face) in [((1920, 1080), 168), ((1280, 800), 168), ((1024, 768), 168), ((800, 600), 76), ((3440, 1440), 168)] {
+            for named in [false, true] {
+                let crew = Crew { name: 200, named, others: if named { 0 } else { 3 }, below: WAYS.2, ..Crew::default() };
+                let scene = Scene { look: &LockLook::FIRST, size, scale: Scale::ONE, clock: "20:47", date: "Mittwoch", arc: Arc::REST, part: Stand::all(1024), crew };
+                let (places, areas) = (scene.places(), scene.areas(&scene.fixed()));
+                let (fixed, ring) = (places.fixed, places.ring.unwrap());
+                assert!(fixed.face >= face && fixed.usual, "{size:?}: {fixed:?}");
+                assert!([places.clock, areas[0], areas[1]].iter().all(|area| (area.left + area.right - size.0).abs() <= 2), "{size:?}: {areas:?}");
+                assert!(scene.date_area().bottom <= areas[0].top + 8 && areas[0].bottom <= areas[1].top, "{size:?}: {:?} {areas:?}", places.clock);
+                assert!(ring.radius - fixed.face / 2 > 6 && ring.area().meet(&areas[0].grown(2)) == ring.area(), "{size:?}: {ring:?} {areas:?}");
+                assert!(areas.iter().all(|area| area.bottom <= size.1), "{size:?} {named}: {areas:?}");
+            }
+        }
+    }
+    /// Mit einem Timer stehen Uhr, die übrigen Timer und der Ring ganz auf dem Bildschirm und nie übereinander, auch hochkant und mit Sekunden.
+    #[test]
+    fn timer_stands_beside() {
+        for size in [(1920, 1080), (1280, 800), (1024, 768), (800, 600), (3440, 1440), (1080, 1920), (800, 1280), (2160, 1440)] {
+            for clock in ["20:47", "20:47:05"] {
+                let part = Stand { timer: 1024, ..Stand::all(0) };
+                let scene = Scene { look: &LockLook::FIRST, size, scale: Scale::ONE, clock, date: "Donnerstag, 23. September", arc: Arc::REST, part, crew: Crew::default() };
+                let (places, aside) = (scene.places(), scene.aside());
+                let ring = places.ring.unwrap().area();
+                let others = Rect::sized(aside.others.0 - if aside.middle { aside.wide / 2 } else { 0 }, aside.others.1, aside.wide, 64);
+                let all = [ring, scene.words(), others];
+                let screen = Rect::sized(0, 0, size.0, size.1);
+                assert!(all.iter().all(|area| area.meet(&screen) == *area), "{size:?} {clock}: {all:?}");
+                assert!((0..3).all(|a| (0..a).all(|b| all[a].meet(&all[b]).is_empty())), "{size:?} {clock}: {all:?}");
+            }
+        }
     }
     /// Verkleinert steht alles an derselben Stelle.
     #[test]

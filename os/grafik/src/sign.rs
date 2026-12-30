@@ -4,6 +4,7 @@ use crate::{logo::{angle, around, length, TURN}, mix, pointer::rainbow, Canvas, 
 use alloc::vec::Vec;
 
 type Place = (i32, i32);
+#[derive(PartialEq)]
 pub enum Stroke {
     Line(&'static [Place]),
     /// Anfang, zwei Griffe, Ende
@@ -53,6 +54,10 @@ pub const NET: &[Stroke] = &[Stroke::Line(&[(74, 30), (126, 30), (126, 72), (74,
 pub const INFO: &[Stroke] = &[Stroke::Arc((100, 100), 72, 0, 360), Stroke::Line(&[(100, 92), (100, 136)]), Stroke::Dot((100, 65), 9)];
 pub const WARNING: &[Stroke] = &[Stroke::Arc((100, 100), 72, 0, 360), Stroke::Line(&[(100, 62), (100, 106)]), Stroke::Dot((100, 134), 9)];
 /// Womit man sich anmeldet: Ziffernfeld, Finger, Gesicht, Sicherheitsschlüssel und Tastatur
+/// Letztes Zeichen löschen
+pub const WIPE: &[Stroke] = &[Stroke::Line(&[(72, 46), (166, 46), (166, 154), (72, 154), (26, 100), (72, 46)]), Stroke::Line(&[(98, 80), (138, 120)]), Stroke::Line(&[(138, 80), (98, 120)])];
+/// Wer noch keinen Namen genannt hat
+pub const PERSON: &[Stroke] = &[Stroke::Arc((100, 72), 34, 0, 360), Stroke::Curve([(38, 166), (42, 116), (158, 116), (162, 166)])];
 pub const PIN: &[Stroke] = &[Stroke::Dot((50, 50), 13), Stroke::Dot((100, 50), 13), Stroke::Dot((150, 50), 13), Stroke::Dot((50, 100), 13), Stroke::Dot((100, 100), 13),
     Stroke::Dot((150, 100), 13), Stroke::Dot((50, 150), 13), Stroke::Dot((100, 150), 13), Stroke::Dot((150, 150), 13)];
 pub const FINGER: &[Stroke] = &[Stroke::Arc((100, 100), 60, 287, 120), Stroke::Curve([(160, 93), (162, 112), (160, 130), (155, 146)]), Stroke::Curve([(40, 113), (40, 126), (38, 136), (34, 145)]),
@@ -67,7 +72,11 @@ pub const KEYBOARD: &[Stroke] = &[Stroke::Line(&[(48, 60), (152, 60)]), Stroke::
     Stroke::Line(&[(152, 140), (48, 140)]), Stroke::Arc((48, 120), 20, 180, 90), Stroke::Line(&[(28, 120), (28, 80)]), Stroke::Arc((48, 80), 20, 270, 90),
     Stroke::Dot((62, 100), 11), Stroke::Dot((100, 100), 11), Stroke::Dot((138, 100), 11)];
 
-/// Zwei Regler: Einstellungen
+/// Zahnrad: Einstellungen
+pub const GEAR: &[Stroke] = &[Stroke::Line(&[(86, 48), (88, 26), (112, 26), (114, 48), (127, 53), (144, 39), (161, 56), (147, 73), (152, 86), (174, 88), (174, 112), (152, 114),
+    (147, 127), (161, 144), (144, 161), (127, 147), (114, 152), (112, 174), (88, 174), (86, 152), (73, 147), (56, 161), (39, 144), (53, 127),
+    (48, 114), (26, 112), (26, 88), (48, 86), (53, 73), (39, 56), (56, 39), (73, 53), (86, 48)]), Stroke::Arc((100, 100), 24, 0, 360)];
+/// Zwei Regler: Einstellungen, wo daneben schon ein Zahnrad steht
 pub const SLIDERS: &[Stroke] = &[Stroke::Line(&[(35, 60), (105, 60)]), Stroke::Arc((125, 60), 20, 0, 360), Stroke::Line(&[(145, 60), (165, 60)]),
     Stroke::Line(&[(35, 140), (55, 140)]), Stroke::Arc((75, 140), 20, 0, 360), Stroke::Line(&[(95, 140), (165, 140)])];
 pub const BOLT: &[Stroke] = &[Stroke::Line(&[(110, 28), (48, 112), (92, 112), (90, 172), (152, 88), (108, 88), (110, 28)])];
@@ -89,6 +98,12 @@ pub const SOUND: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (10
 pub const SOUND_LOUD: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Curve([(126, 78), (140, 91), (140, 109), (126, 122)]),
     Stroke::Curve([(146, 56), (174, 80), (174, 120), (146, 144)])];
 pub const SOUND_OFF: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Line(&[(130, 82), (166, 118)]), Stroke::Line(&[(166, 82), (130, 118)])];
+/// Mikrofon
+pub const MICROPHONE: &[Stroke] = &[Stroke::Arc((100, 58), 24, 270, 180), Stroke::Line(&[(124, 58), (124, 96)]), Stroke::Arc((100, 96), 24, 90, 180), Stroke::Line(&[(76, 96), (76, 58)]),
+    Stroke::Arc((100, 96), 48, 90, 180), Stroke::Line(&[(100, 144), (100, 172)])];
+/// Dasselbe durchgestrichen
+pub const MICROPHONE_OFF: &[Stroke] = &[Stroke::Arc((100, 58), 24, 270, 180), Stroke::Line(&[(124, 58), (124, 96)]), Stroke::Arc((100, 96), 24, 90, 180), Stroke::Line(&[(76, 96), (76, 58)]),
+    Stroke::Arc((100, 96), 48, 90, 180), Stroke::Line(&[(100, 144), (100, 172)]), Stroke::Line(&[(44, 36), (156, 160)])];
 /// Spiel, Gespräch und Musik
 pub const GAMEPAD: &[Stroke] = &[Stroke::Line(&[(62, 60), (138, 60)]), Stroke::Curve([(138, 60), (172, 60), (180, 100), (180, 128)]), Stroke::Curve([(180, 128), (180, 156), (152, 152), (136, 124)]),
     Stroke::Line(&[(136, 124), (64, 124)]), Stroke::Curve([(64, 124), (48, 152), (20, 156), (20, 128)]), Stroke::Curve([(20, 128), (20, 100), (28, 60), (62, 60)]),
@@ -101,8 +116,13 @@ pub const CHIP: &[Stroke] = &[Stroke::Line(&[(58, 58), (142, 58), (142, 142), (5
     Stroke::Line(&[(82, 142), (82, 170)]), Stroke::Line(&[(118, 142), (118, 170)]), Stroke::Line(&[(30, 82), (58, 82)]), Stroke::Line(&[(30, 118), (58, 118)]),
     Stroke::Line(&[(142, 82), (170, 82)]), Stroke::Line(&[(142, 118), (170, 118)])];
 
+/// Taschenrechner
+pub const SUM: &[Stroke] = &[Stroke::Line(&[(52, 32), (148, 32), (148, 168), (52, 168), (52, 32)]), Stroke::Line(&[(74, 64), (126, 64)]), Stroke::Dot((76, 102), 9), Stroke::Dot((100, 102), 9),
+    Stroke::Dot((124, 102), 9), Stroke::Dot((76, 136), 9), Stroke::Dot((100, 136), 9), Stroke::Dot((124, 136), 9)];
 /// Lupe
 pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
+/// Küchenuhr: Ring mit Knopf und Zeiger
+pub const TIMER: &[Stroke] = &[Stroke::Arc((100, 112), 58, 0, 360), Stroke::Line(&[(82, 30), (118, 30)]), Stroke::Line(&[(100, 30), (100, 54)]), Stroke::Line(&[(100, 112), (100, 78)]), Stroke::Line(&[(100, 112), (124, 124)])];
 /// Dreieck: los
 pub const PLAY: &[Stroke] = &[Stroke::Line(&[(70, 48), (150, 100), (70, 152), (70, 48)])];
 pub const DIRECTORY: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];
@@ -245,19 +265,35 @@ pub fn drawn(canvas: &mut Canvas, strokes: &[Stroke], left: i32, top: i32, size:
         lines.extend(points.windows(2).map(|two| (two[0], two[1])));
     }
     let half = to(wide / 2).max(150);
+    // Weiter weg färbt ein Strich nichts mehr. Die 2 sind Luft fürs Runden.
+    let reach = half + 128 + 2;
+    let mut near: Vec<(Line, i64, i64)> = Vec::with_capacity(lines.len());
     canvas.real().rows(&Rect::sized(left, top, size, size), |y, first, row| {
+        let y = i64::from(y - top) * 256 + 128;
+        near.clear();
+        near.extend(lines.iter().filter(|(a, b)| (a.1.min(b.1) - reach..=a.1.max(b.1) + reach).contains(&y)).map(|&(a, b)| ((a, b), a.0.min(b.0) - reach, a.0.max(b.0) + reach)));
+        if near.is_empty() && dots.is_empty() {
+            return;
+        }
         for (x, pixel) in (first..).zip(row) {
-            let at = (i64::from(x - left) * 256 + 128, i64::from(y - top) * 256 + 128);
-            let line = lines.iter().map(|&line| half - away(at, line)).max().unwrap_or(-256);
-            let dot = dots.iter().map(|&(middle, radius)| radius - length(at.0 - middle.0, at.1 - middle.1)).max().unwrap_or(-256);
+            let x = i64::from(x - left) * 256 + 128;
+            // Die Wurzel braucht nur der nächste.
+            let line = near.iter().filter(|one| (one.1..=one.2).contains(&x)).map(|one| away((x, y), one.0)).min().map_or(-256, |square| half - root(square));
+            let dot = dots.iter().map(|&(middle, radius)| radius - length(x - middle.0, y - middle.1)).max().unwrap_or(-256);
             *pixel = mix(*pixel, color, (128 + line.max(dot)).clamp(0, 255) as u32);
         }
     });
 }
-/// Abstand zu einer Strecke
-fn away((x, y): (i64, i64), (a, b): ((i64, i64), (i64, i64))) -> i64 {
+type Line = ((i64, i64), (i64, i64));
+/// Abstand zu einer Strecke, im Quadrat
+fn away((x, y): (i64, i64), (a, b): Line) -> i64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let part = ((x - a.0) * dx + (y - a.1) * dy).clamp(0, dx * dx + dy * dy);
     let whole = (dx * dx + dy * dy).max(1);
-    length(x - a.0 - dx * part / whole, y - a.1 - dy * part / whole)
+    let part = ((x - a.0) * dx + (y - a.1) * dy).clamp(0, dx * dx + dy * dy);
+    // An den Enden braucht es das Teilen nicht.
+    let (x, y) = if part == 0 { (x - a.0, y - a.1) } else if part == whole { (x - b.0, y - b.1) } else { (x - a.0 - dx * part / whole, y - a.1 - dy * part / whole) };
+    x * x + y * y
+}
+fn root(square: i64) -> i64 {
+    (square as u64).isqrt() as i64
 }

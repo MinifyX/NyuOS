@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Startknopf und Startmenü: Angeheftetes, zuletzt Benutztes, Kategorien und die Suche. Beim Suchen steht rechts daneben eine Vorschau.
+//! Startknopf, Startmenü und Suche. Das Menü zeigt Angeheftetes, zuletzt Benutztes und Kategorien, und die Suche liegt in der Mitte des
+//! Bildschirms. Beides ist dieselbe Fläche: Wer im Menü lostippt, sieht, wie sie dorthin gleitet. Rechts neben den Treffern steht eine Vorschau.
 //!
 //! Hier wird nur gezeigt und gewählt. Programme suchen und starten macht ein eigener Thread (`shell::serve`), Dateien sucht ein
 //! zweiter (`shell::search`), und was in der Vorschau steht, holt ein dritter (`shell::sight`), sonst stünde der Bildaufbau still, solange der Datenträger arbeitet.
@@ -7,31 +8,50 @@ use super::{field::{Clip, Did, Place, Typed}, *};
 use crate::power::Kind;
 use alloc::{boxed::Box, format, sync::Arc};
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
-use grafik::{sign::{self, Stroke}, NORMAL};
-use nt::option::{BAR_BOTTOM, BAR_MIDDLE, BAR_ORDER, BAR_TOP, BAR_TWELVE};
+use grafik::{motion::{Curve, KINDS, WHOLE}, sign::{self, Stroke}, BOLD, NORMAL};
+use nt::option::{BAR_BOTTOM, BAR_MIDDLE, BAR_MOTION, BAR_MOTION_ONE, BAR_ORDER, BAR_TOP, BAR_TWELVE};
 
 pub mod groups;
 pub mod memory;
 pub mod sight;
+pub mod sums;
 #[cfg(feature = "selftest")]
 pub mod test;
 mod view;
 use groups::Group;
 use memory::Memory;
+use uhrwerk::words::Wish;
 use sight::{Facts, Sight};
 
-/// Maße aus dem Entwurf: das ganze Menü, sein Rand, das Feld oben und der Fuß
+/// Maße aus dem Entwurf: das ganze Menü, sein Rand, der Name einer Kategorie oben und der Fuß
 const SIZE: (i32, i32) = (533, 640);
 /// Beim Suchen: das ganze Menü, die Treffer darin und wie schmal beides höchstens wird
-const BROAD: (i32, i32) = (850, 430);
+const BROAD: (i32, i32) = (780, 420);
 const LEAST: (i32, i32) = (340, 280);
 const PAD: i32 = 20;
 const TOP: i32 = 18;
 const SEARCH: i32 = 38;
 const HEAD: i32 = TOP + SEARCH;
+/// Suche: das Feld, der Platz bis zu den Treffern und darunter, eine Zeile und die Schrift im Feld
+const FIELD: i32 = 66;
+const AFTER: i32 = 10;
+const HIT: i32 = 56;
+const QUERY_SIZE: i32 = 22;
+/// So hoch ist die Fläche mindestens, wenn eine Vorschau daneben steht, und so viele Zeilen sieht man höchstens auf einmal.
+const SIGHT: i32 = 430;
+const HITS: i32 = 7;
+/// Knöpfe unter dem leeren Feld: Höhe und Abstand, auch zum Feld
+const CHIP: i32 = 46;
+const CHIP_GAP: i32 = 12;
+const CHIPS: [(&str, &[Stroke], u32); 3] = [("Programme", sign::LIST, 0xd9534f), ("Dateien", sign::DIRECTORY, 0x2f8fe0), ("Zwischenablage", sign::PEN, 0x8a5ce6)];
+/// So lange gleitet die Fläche an ihren neuen Platz.
+const GLIDE: u64 = 340 * MILLISECOND;
+/// Schnell los und sanft ans Ziel
+const SOFT: Curve = Curve([160, 1000, 300, 1000]);
 const FOOT: i32 = 52;
 /// Rundung ohne Glas
 pub const ROUND: i32 = 18;
+pub const ROUND_SPOT: i32 = 26;
 /// Überschrift eines Abschnitts mit dem Platz darüber und darunter
 const TITLE: (i32, i32, i32) = (18, 20, 8);
 /// Platz für „Nichts gefunden“
@@ -111,6 +131,8 @@ pub fn next_chosen() -> Option<String> {
 pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
+pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
+pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
 pub fn is_opener(path: &[u16]) -> bool {
     FILES.len() == path.len() && FILES.bytes().zip(path).all(|(a, &b)| u8::try_from(b).is_ok_and(|b| b.eq_ignore_ascii_case(&a)))
@@ -161,6 +183,16 @@ pub fn next_show() -> Option<String> {
     SHOW.lock().take()
 }
 
+/// Paket, das der Benutzer entfernen möchte, mit vollem Namen
+static REMOVE: Mutex<Option<String>> = Mutex::new(None);
+pub fn choose_remove(package: String) {
+    *REMOVE.lock() = Some(package);
+    WANTED.signal();
+}
+pub fn next_remove() -> Option<String> {
+    REMOVE.lock().take()
+}
+
 /// Eine Datei oder ein Ordner des Benutzers. Unter dem Namen steht, wo es liegt.
 #[derive(Clone, Default)]
 pub struct Found {
@@ -206,6 +238,20 @@ pub fn set_memory(user: u32, memory: Memory) {
         desktop.change_start(|start| (start.memory, start.owner) = (memory, Some(user)));
     });
 }
+/// Vergisst, welche Programme dieser Benutzer zuletzt geöffnet hat, und zeigt auch keine Dateien mehr.
+pub fn forget_used(user: u32) {
+    with(|desktop| if desktop.start.owner == Some(user) && !(desktop.start.memory.used.is_empty() && desktop.start.recent.is_empty()) {
+        desktop.change_start(|start| {
+            start.changed |= !start.memory.used.is_empty();
+            start.memory.used.clear();
+            start.recent.clear();
+        });
+    });
+}
+/// Steht im Menü etwas unter „Zuletzt benutzt“, oder stünde es dort?
+pub fn has_recent() -> bool {
+    with(|desktop| !desktop.start.recent.is_empty()).unwrap_or(false)
+}
 /// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
 pub fn save_again(user: u32) {
     with(|desktop| desktop.start.changed |= desktop.start.owner == Some(user));
@@ -245,6 +291,12 @@ pub enum What {
     Setting(usize),
     /// Den Text im Browser suchen. Erst damit verlässt er den PC.
     Web,
+    /// Das Ergebnis der Rechnung im Feld, es kommt in die Zwischenablage.
+    Sum,
+    /// Der Timer oder Wecker aus dem Feld, „Pizza 12 Minuten“
+    Clock,
+    /// Einer aus `CHIPS`
+    Chip(usize),
     Recent(usize),
     Group(Group),
     All,
@@ -257,6 +309,8 @@ enum Look {
     Tile,
     /// Ein Wort oder Pfeil neben einer Überschrift
     Word,
+    /// Unter dem leeren Suchfeld
+    Chip,
 }
 /// Eine Stelle, von der linken Kante des Menüs und vom Anfang des Inhalts aus gezählt
 #[derive(Clone, Copy, Debug)]
@@ -279,9 +333,49 @@ struct Recent {
     program: Option<usize>,
 }
 
+/// Ein Timer oder Wecker, den man im Feld bestellt hat: was er tut, wie er heißt und der Auftrag für `alarm::obey`
+struct Clock {
+    title: String,
+    name: String,
+    order: String,
+    wakes: bool,
+}
+impl Clock {
+    fn read(query: &str) -> Option<Self> {
+        Some(match uhrwerk::words::read(query)? {
+            Wish::Timer(name, long) => Clock { title: format!("Timer: {}", uhrwerk::long_text(long)), order: format!("start\t{long}\t{name}"), name, wakes: false },
+            Wish::Alarm(name, at) => Clock { title: format!("Wecker: {}:{:02} Uhr", at / 60, at % 60), order: format!("wecker\t0\t{at}\t0\t\t{name}"), name, wakes: true },
+        })
+    }
+    fn about(&self) -> String {
+        let what = if self.wakes { "Klingelt einmal" } else { "Startet sofort" };
+        if self.name.is_empty() { what.into() } else { format!("{} · {what}", self.name) }
+    }
+    fn strokes(&self) -> &'static [Stroke] {
+        if self.wakes { grafik::clocks::ALARM } else { grafik::clocks::picture(&self.name) }
+    }
+}
+
+/// Unterwegs von einem Platz zum anderen. `now` rechnet nur `animate_start` aus, beim Zeichnen steht es fest.
+struct Glide {
+    from: Rect,
+    now: Rect,
+    since: u64,
+}
+
 #[derive(Default)]
 pub struct Start {
     pub open: bool,
+    /// Als Suche geöffnet, sie bleibt auch mit leerem Feld in der Mitte.
+    spot: bool,
+    /// Wohin die Fläche zuletzt gehörte, und ihr Weg dorthin
+    goal: Rect,
+    glide: Option<Glide>,
+    /// Seit wann die Knöpfe unter dem Feld hervorkommen, und wie weit sie schon sind, von `WHOLE`
+    chips: Option<(u64, i32)>,
+    /// Ergebnis, wenn im Feld eine Rechnung steht
+    sum: Option<String>,
+    clock: Option<Clock>,
     /// Name des angemeldeten Benutzers
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
@@ -328,6 +422,26 @@ enum Mark {
 impl Start {
     pub fn count(&self) -> usize {
         self.cells.len()
+    }
+    /// Steht gerade die Suche da und nicht das Menü?
+    pub fn is_spot(&self) -> bool {
+        self.open && (self.spot || self.is_searching())
+    }
+    /// Der Bildschirm ist gesperrt, danach geht es wieder mit dem Menü los.
+    pub fn hide(&mut self) {
+        (self.open, self.spot, self.glide, self.chips, self.goal) = (false, false, None, None, Rect::default());
+    }
+    /// Wie viele Knöpfe unten stehen, die Suche hat keine.
+    fn feet(&self) -> usize {
+        if self.is_spot() { 0 } else { FEET.len() }
+    }
+    /// Darüber beginnt der Inhalt.
+    fn head(&self) -> i32 {
+        match () {
+            _ if self.is_spot() => FIELD + AFTER,
+            _ if self.view == View::Home => 4,
+            _ => HEAD,
+        }
     }
     /// Die Suche geht vor, egal woher sie kommt.
     pub fn is_searching(&self) -> bool {
@@ -393,6 +507,9 @@ impl Start {
             What::File(at) => &self.files[at].path,
             What::Setting(at) => &self.facts.topics[at].title,
             What::Web => sight::WEB,
+            What::Sum => self.sum.as_deref().unwrap_or(""),
+            What::Clock => self.clock.as_ref().map_or("", |clock| &clock.title),
+            What::Chip(at) => CHIPS[at].0,
             What::Recent(at) => &self.shown[at].path,
             What::Group(group) => group.name(),
             What::All => "A bis Z",
@@ -457,25 +574,24 @@ impl Start {
         };
         self.shown = self.recents();
         if self.is_searching() {
-            let found = self.matches();
-            if !found.is_empty() {
-                title(&mut titles, &mut y, "Programme");
-                rows(&mut cells, &mut y, &mut found.into_iter().map(What::Program));
-            }
-            let settings = self.settings();
-            if !settings.is_empty() {
-                title(&mut titles, &mut y, "Einstellungen");
-                rows(&mut cells, &mut y, &mut settings.into_iter().map(What::Setting));
-            }
-            if !self.files.is_empty() {
-                title(&mut titles, &mut y, "Dateien");
-                rows(&mut cells, &mut y, &mut (0..self.files.len()).map(What::File));
-            }
-            if self.facts.browser.is_some() && self.facts.engine.is_some() && self.query.with(|query| !query.trim().is_empty()) {
-                // Ohne Treffer steht darüber, dass es keine gibt.
-                y += if cells.is_empty() { NONE } else { 0 };
-                title(&mut titles, &mut y, sight::WEB);
-                rows(&mut cells, &mut y, &mut [What::Web].into_iter());
+            // Was eine Zeile ist, steht unter ihrem Namen, deshalb braucht es keine Überschriften.
+            let (found, settings, asks) = (self.matches(), self.settings(), self.query.with(|query| !query.trim().is_empty()));
+            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain(found.into_iter().map(What::Program)).chain(settings.into_iter().map(What::Setting)).chain((0..self.files.len()).map(What::File));
+            let web = (asks && self.facts.browser.is_some() && self.facts.engine.is_some()).then_some(What::Web);
+            let mut hit = |y: &mut i32, what| {
+                cells.push(Cell { what, look: Look::Row, area: Rect::new(OUT, *y, self.wide - OUT, *y + HIT) });
+                *y += HIT;
+            };
+            all.for_each(|what| hit(&mut y, what));
+            // Ohne Treffer steht darüber, dass es keine gibt.
+            y += if y == 0 && asks { NONE } else { 0 };
+            web.into_iter().for_each(|what| hit(&mut y, what));
+        } else if self.is_spot() {
+            let long = |chip: &(&str, &[Stroke], u32)| BOLD.width(chip.0, TEXT_SIZE) + 62;
+            let mut x = (self.wide - CHIPS.iter().map(long).sum::<i32>() - CHIP_GAP * (CHIPS.len() as i32 - 1)) / 2;
+            for (at, chip) in CHIPS.iter().enumerate() {
+                cells.push(Cell { what: What::Chip(at), look: Look::Chip, area: Rect::sized(x, FIELD + CHIP_GAP + 6, long(chip), CHIP) });
+                x += long(chip) + CHIP_GAP;
             }
         } else if self.view != View::Home {
             y = GAP;
@@ -581,6 +697,19 @@ impl Desktop {
     /// beides Platz hat.
     fn menu_parts(&self) -> ([i32; 2], i32) {
         let screen = self.area_on(self.dock.here);
+        if self.start.is_spot() {
+            let work = self.work_on(self.dock.here);
+            let across = BROAD.0.min(work.width() - 2 * PAD);
+            let right = (across - BROAD.1).max(LEAST.1);
+            let sees = self.start.broad && self.start.cells.iter().any(|cell| !matches!(cell.what, What::Web | What::Sum | What::Clock)) && across - right >= LEAST.0 && self.has_sight_room();
+            let content = self.start.height.min(HIT * HITS);
+            let height = match () {
+                _ if !self.start.is_searching() || self.start.height == 0 => FIELD,
+                _ if sees => (FIELD + 2 * AFTER + content).max(FIELD + SIGHT),
+                _ => FIELD + 2 * AFTER + content,
+            };
+            return (if sees { [across - right, right] } else { [across, 0] }, height.min(self.spot_room()));
+        }
         // So viel nimmt die Leiste weg, wenn sie neben dem Menü steht, und so viel, wenn sie darunter oder darüber ist.
         let (corner, side) = (self.menu_at((0, 0)), self.dock.look.side());
         let room = match side {
@@ -593,9 +722,16 @@ impl Desktop {
             nt::option::BAR_LEFT => screen.right - corner.left - GAP,
             _ => corner.left - screen.left - GAP,
         };
-        let right = (BROAD.0.min(across) - BROAD.1).clamp(LEAST.1, BROAD.0 - BROAD.1);
-        let left = BROAD.0.min(across) - right;
-        (if self.start.broad && left >= LEAST.0 { [left, right] } else { [SIZE.0.min(across), 0] }, SIZE.1.min(room))
+        ([SIZE.0.min(across), 0], SIZE.1.min(room))
+    }
+    /// Etwas über der Mitte, damit Treffer darunter Platz haben
+    fn spot_top(&self) -> i32 {
+        let work = self.work_on(self.dock.here);
+        work.top + work.height() / 6
+    }
+    /// So hoch wird die Suche höchstens.
+    fn spot_room(&self) -> i32 {
+        self.work_on(self.dock.here).bottom - self.spot_top() - GAP
     }
     fn menu_at(&self, size: (i32, i32)) -> Rect {
         let screen = self.area_on(self.dock.here);
@@ -607,30 +743,91 @@ impl Desktop {
         };
         self.beside_bar(middle, size, 8)
     }
-    /// Lage des offenen Menüs, sonst leer
+    /// Dort liegt das Menü oder die Suche, sobald nichts mehr unterwegs ist.
+    fn menu_goal(&self) -> Rect {
+        let size = self.menu_size();
+        if !self.start.is_spot() {
+            return self.menu_at(size);
+        }
+        let work = self.work_on(self.dock.here);
+        Rect::sized((work.left + work.right - size.0) / 2, self.spot_top(), size.0, size.1)
+    }
+    /// Lage des offenen Menüs im Augenblick, sonst leer
     pub fn menu_area(&self) -> Rect {
-        if self.start.open { self.menu_at(self.menu_size()) } else { Rect::default() }
+        match &self.start.glide {
+            _ if !self.start.open => Rect::default(),
+            Some(glide) => glide.now,
+            None => self.menu_goal(),
+        }
+    }
+    /// Das Stück Glas dafür. Unterwegs reicht es über den ganzen Weg, sonst müsste jedes Bild alles neu weichzeichnen.
+    pub fn menu_pane(&self) -> Rect {
+        match &self.start.glide {
+            Some(glide) if self.start.open => glide.from.join(&self.menu_goal()),
+            _ => self.menu_area(),
+        }
+    }
+    /// Bewegt sich das Menü gar nicht, weil es so eingestellt ist?
+    fn is_still(&self) -> bool {
+        self.is_calm() || (self.dock.look.0 & BAR_MOTION) / BAR_MOTION_ONE >= KINDS.len() as u32
+    }
+    /// Die Knöpfe gleiten unter dem Feld hervor, sobald es an seinem Platz ist.
+    fn animate_chips(&mut self, now: u64) -> Option<u64> {
+        if !self.start.is_spot() || self.start.is_searching() || self.is_still() {
+            self.start.chips = None;
+            return None;
+        }
+        let areas = self.chip_areas();
+        let next = Some(now + SECOND / 60);
+        if areas.is_empty() {
+            self.start.chips = None;
+            return next;
+        }
+        let (since, before) = self.start.chips.unwrap_or((now, 0));
+        if before == WHOLE {
+            return None;
+        }
+        let part = SOFT.at((now.saturating_sub(since).min(GLIDE) * WHOLE as u64 / GLIDE) as i32);
+        self.start.chips = Some((since, if now - since >= GLIDE { WHOLE } else { part }));
+        areas.into_iter().chain(self.chip_areas()).for_each(|area| self.damage(area.grown(SHADOW)));
+        self.look();
+        next
+    }
+    /// Die Knöpfe unter dem leeren Suchfeld. Solange sich darüber etwas bewegt, sind sie noch nicht da.
+    pub fn chip_areas(&self) -> Vec<Rect> {
+        if self.start.glide.is_some() || self.is_moving(motion::MENU) || !self.start.is_spot() || self.start.is_searching() {
+            return Vec::new();
+        }
+        (0..self.start.count()).map(|at| self.row(at)).collect()
     }
     /// Der linke Teil mit den Treffern, meistens das ganze Menü
     pub fn list_area(&self) -> Rect {
         let area = self.menu_area();
-        Rect { right: area.right.min(area.left + self.menu_parts().0[0]), ..area }
+        // Beim Gleiten wächst nur die Liste, die Vorschau behält ihre Breite.
+        let right = self.menu_parts().0[1];
+        Rect { right: (area.right - right).max(area.left), ..area }
     }
     pub fn damage_menu(&mut self) {
         let area = self.menu_area();
         if !area.is_empty() {
             self.damage(area.grown(SHADOW));
         }
+        self.chip_areas().into_iter().for_each(|area| self.damage(area.grown(SHADOW)));
         self.renew_motion(motion::MENU);
     }
     /// Der Teil, in dem der Inhalt rollt
     fn content_area(&self) -> Rect {
-        let area = self.list_area();
-        Rect { top: area.top + HEAD, bottom: area.bottom - FOOT, ..area }
+        let (area, foot) = (self.list_area(), if self.start.is_spot() { AFTER } else { FOOT });
+        let top = (area.top + self.start.head()).min(area.bottom);
+        Rect { top, bottom: (area.bottom - foot).max(top), ..area }
+    }
+    /// So hoch ist er, wenn nichts mehr unterwegs ist.
+    fn content_room(&self) -> i32 {
+        (self.menu_size().1 - self.start.head() - if self.start.is_spot() { AFTER } else { FOOT }).max(0)
     }
     /// So weit ist gerade gerollt.
     fn scrolled(&self) -> i32 {
-        self.start.scroll.clamp(0, (self.start.height - self.content_area().height()).max(0))
+        self.start.scroll.clamp(0, (self.start.height - self.content_room()).max(0))
     }
     #[cfg(feature = "selftest")]
     pub fn row_count(&self) -> usize {
@@ -645,8 +842,8 @@ impl Desktop {
         let area = self.list_area();
         let Some(cell) = self.start.cells.get(at) else {
             let button = at - self.start.count();
-            if button >= FEET.len() {
-                return self.door(button - FEET.len());
+            if button >= self.start.feet() {
+                return self.door(button - self.start.feet());
             }
             let middle = area.bottom - FOOT / 2 - 2;
             let left = |button: usize| area.right - PAD - (BUTTON + 20) / 2 - (FEET.len() - 1 - button) as i32 * STEP;
@@ -654,16 +851,29 @@ impl Desktop {
             let (left, width) = if button == 0 { (area.left + OUT, name) } else { (left(button), BUTTON) };
             return Rect::sized(left, middle - BUTTON / 2, width, BUTTON);
         };
-        // Der Pfeil zurück steht oben fest.
-        cell.area.moved(area.left, area.top + HEAD - if cell.what == What::Back { 0 } else { self.scrolled() })
+        match cell.what {
+            // Noch nicht da, liegen sie hinter dem Feld.
+            What::Chip(_) => {
+                let part = if self.is_still() { WHOLE } else { self.start.chips.map_or(0, |chips| chips.1) };
+                cell.area.moved(area.left, area.top - (cell.area.bottom - FIELD) * (WHOLE - part) / WHOLE)
+            }
+            // Der Pfeil zurück steht oben fest.
+            What::Back => cell.area.moved(area.left, area.top + HEAD),
+            // Beim Gleiten ist die Liste noch schmaler oder breiter als am Ende.
+            _ if self.start.is_searching() => Rect { left: area.left + OUT, right: (area.right - OUT).max(area.left + OUT), ..cell.area.moved(area.left, area.top + self.start.head() - self.scrolled()) },
+            _ => cell.area.moved(area.left, area.top + self.start.head() - self.scrolled()),
+        }
     }
     pub fn hit_start(&self, x: i32, y: i32) -> Option<Hit> {
+        if let Some(at) = self.chip_areas().iter().position(|area| area.contains(x, y)) {
+            return Some(Hit::Menu(Some(at)));
+        }
         if !self.menu_area().contains(x, y) {
             return None;
         }
         let (count, content) = (self.start.count(), self.content_area());
         let seen = |at: usize| content.contains(x, y) || self.start.cells.get(at).is_none_or(|cell| cell.what == What::Back);
-        Some(Hit::Menu((0..count + FEET.len() + self.start.doors().len()).find(|&at| seen(at) && self.row(at).contains(x, y))))
+        Some(Hit::Menu((0..count + self.start.feet() + self.start.doors().len()).find(|&at| seen(at) && self.row(at).contains(x, y))))
     }
     /// Der Zeiger steht nach dem Öffnen oder Schließen über etwas anderem.
     pub fn look(&mut self) {
@@ -683,6 +893,10 @@ impl Desktop {
         self.damage_ring();
         let single = self.is_calm() || self.start.ring.press(time::now(), self.logo());
         self.damage_ring();
+        // Aus der Suche führt der Knopf ins Menü.
+        if single && self.start.is_spot() {
+            return self.turn_spot(false);
+        }
         // Wer darauf herumtrommelt, will das Menü nicht flackern sehen.
         if single { self.toggle_start() } else { self.close_start() }
     }
@@ -696,7 +910,74 @@ impl Desktop {
             before.into_iter().for_each(|area| self.damage(area));
             self.damage_ring();
         }
-        moving.then_some(now + SECOND / 60)
+        [moving.then_some(now + SECOND / 60), self.animate_glide(now), self.animate_chips(now)].into_iter().flatten().min()
+    }
+    /// Der Inhalt ist anders. Gehört die Fläche jetzt woandershin, gleitet sie von dort, wo sie gerade ist, an ihren neuen Platz.
+    fn settle_menu(&mut self) {
+        let goal = if self.start.open { self.menu_goal() } else { Rect::default() };
+        let old = core::mem::replace(&mut self.start.goal, goal);
+        if old == goal {
+            return;
+        }
+        let from = self.start.glide.take().map_or(old, |glide| glide.now);
+        if !old.is_empty() {
+            self.damage(from.join(&old).grown(SHADOW));
+            self.end_menu_motion();
+        }
+        if !self.is_still() && !old.is_empty() && !goal.is_empty() && from != goal {
+            self.start.glide = Some(Glide { from, now: from, since: time::now() });
+        }
+    }
+    fn animate_glide(&mut self, now: u64) -> Option<u64> {
+        let (from, since) = self.start.glide.as_ref().filter(|_| self.start.open).map(|glide| (glide.from, glide.since))?;
+        let (goal, gone) = (self.menu_goal(), now.saturating_sub(since));
+        self.damage_menu();
+        if gone >= GLIDE {
+            // Das große Stück Glas ist weg, was darunter lag, muss auch neu gezeichnet werden.
+            let pane = self.menu_pane();
+            self.start.glide = None;
+            self.damage(pane.grown(SHADOW));
+        } else {
+            let part = i64::from(SOFT.at((gone * WHOLE as u64 / GLIDE) as i32));
+            let between = |from: i32, to: i32| from + (i64::from(to - from) * part / i64::from(WHOLE)) as i32;
+            if let Some(glide) = &mut self.start.glide {
+                glide.now = Rect::new(between(from.left, goal.left), between(from.top, goal.top), between(from.right, goal.right), between(from.bottom, goal.bottom));
+            }
+        }
+        self.damage_menu();
+        self.look();
+        self.start.glide.is_some().then_some(now + SECOND / 60)
+    }
+    #[cfg(feature = "selftest")]
+    pub fn age_glide(&mut self, by: u64) {
+        if let Some(glide) = &mut self.start.glide {
+            glide.since = time::now() - by;
+        }
+        if let Some(chips) = &mut self.start.chips {
+            chips.0 = time::now() - by;
+        }
+    }
+    /// Starttaste+Leertaste und die Lupe in der Leiste: Suche auf, oder zu, wenn sie schon da ist
+    pub fn toggle_spot(&mut self) {
+        if self.start.is_spot() {
+            return self.close_start();
+        }
+        if self.start.open {
+            return self.turn_spot(true);
+        }
+        self.start.spot = true;
+        self.toggle_start();
+    }
+    /// Wechselt mit leerem Feld zwischen Menü und Suche, ohne etwas zu schließen.
+    fn turn_spot(&mut self, spot: bool) {
+        self.close_popup();
+        self.damage_menu();
+        self.start.query.clear();
+        (self.start.spot, self.start.view) = (spot, View::Home);
+        self.search();
+        self.damage_menu();
+        self.damage_taskbar();
+        self.look();
     }
     /// Seite des Zeichens im Startknopf
     pub fn logo(&self) -> i32 {
@@ -718,6 +999,7 @@ impl Desktop {
     pub fn change_start(&mut self, work: impl FnOnce(&mut Start)) {
         self.damage_menu();
         self.start.change(work);
+        self.settle_menu();
         self.turn_sight();
         self.damage_menu();
         if self.start.open {
@@ -764,6 +1046,8 @@ impl Desktop {
             self.ready_console_icon();
         }
         self.start.open = !self.start.open;
+        self.start.spot &= self.start.open;
+        (self.start.glide, self.start.chips, self.start.goal) = (None, None, Rect::default());
         (self.start.wide, self.start.twelve) = (self.menu_size().0, self.dock.look.has(BAR_TWELVE));
         (self.start.selected, self.start.view, self.start.aim) = (None, View::Home, self.pointer);
         self.start.query.clear();
@@ -780,18 +1064,21 @@ impl Desktop {
     fn search(&mut self) {
         let query = self.start.query.with(|query| query.trim().to_lowercase());
         let broad = self.start.open && self.start.is_searching();
-        if self.start.broad != broad {
-            self.damage_menu();
-            self.start.broad = broad;
-            self.start.wide = self.menu_parts().0[0];
-            self.move_motion(motion::MENU, self.menu_area());
+        if core::mem::replace(&mut self.start.broad, broad) != broad {
+            // Die Lupe in der Leiste leuchtet mit.
+            self.damage_taskbar();
         }
+        self.start.sum = self.start.query.with(sums::result);
+        self.start.clock = self.start.query.with(Clock::read);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
         start.files.retain(|file| !query.is_empty() && rank(&file.name, &query).is_some());
         start.scroll = 0;
-        start.lay();
-        (start.selected, start.subject) = (start.best(), None);
+        (start.selected, start.subject) = (None, None);
+        self.start.wide = self.menu_parts().0[0];
+        self.start.lay();
+        self.start.selected = self.start.best();
+        self.settle_menu();
         self.turn_sight();
         let start = &mut self.start;
         let mut wanted = SEARCH_FOR.lock();
@@ -838,6 +1125,9 @@ impl Desktop {
     }
     /// Das Menü mit „Ausschalten“ in der Hand, für die Ein/Aus-Taste am Gehäuse
     pub fn offer_power(&mut self) {
+        if self.start.is_spot() {
+            self.close_start();
+        }
         if !self.start.open {
             self.toggle_start();
             // Darüber geht gleich ein kleines Menü auf, darunter soll sich dann nichts mehr bewegen.
@@ -869,7 +1159,7 @@ impl Desktop {
     /// Nur was sich dabei ändert, wird neu gezeichnet. Unter Glas ist das ganze Menü teuer, und die Maus fährt oft darüber.
     pub fn select(&mut self, at: usize) {
         let old = self.start.selected.replace(at);
-        let (menu, feet) = (self.list_area(), self.start.count()..self.start.count() + FEET.len());
+        let (menu, feet) = (self.list_area(), self.start.count()..self.start.count() + self.start.feet());
         for at in old.into_iter().chain([at]) {
             // Über den Knöpfen unten steht noch ihr Name, mit Schatten.
             let area = if feet.contains(&at) { Rect { top: menu.bottom - 2 * FOOT, ..menu } } else { self.row(at) };
@@ -901,8 +1191,8 @@ impl Desktop {
     }
     /// Wählt etwas mit der Tastatur und rollt dorthin.
     fn reach(&mut self, at: usize) {
-        if let Some(cell) = self.start.cells.get(at).filter(|cell| cell.what != What::Back) {
-            let (room, now) = (self.content_area().height(), self.scrolled());
+        if let Some(cell) = self.start.cells.get(at).filter(|cell| !matches!(cell.what, What::Back | What::Chip(_))) {
+            let (room, now) = (self.content_room(), self.scrolled());
             // Ganz oben gehört die Überschrift dazu.
             let top = if cell.area.top <= TITLE.0 + TITLE.1 + TITLE.2 { 0 } else { cell.area.top - GAP };
             let to = now.max(cell.area.bottom + GAP - room).min(top);
@@ -927,8 +1217,8 @@ impl Desktop {
     fn press_cell(&mut self, at: usize, by_key: bool) {
         let Some(what) = self.start.cells.get(at).map(|cell| cell.what) else {
             let foot = at - self.start.count();
-            if foot >= FEET.len() {
-                return self.press_door(foot - FEET.len());
+            if foot >= self.start.feet() {
+                return self.press_door(foot - self.start.feet());
             }
             match FEET[foot].2 {
                 Foot::Account => {
@@ -947,6 +1237,23 @@ impl Desktop {
             What::Group(group) => return self.show_view(View::Group(group), by_key),
             What::All => return self.show_view(View::All, by_key),
             What::Back => return self.leave_view(by_key),
+            What::Chip(0) => return self.turn_spot(false),
+            What::Chip(1) => {
+                self.close_start();
+                return self.open_program(FILES.into());
+            }
+            What::Chip(_) => {
+                self.close_start();
+                return self.toggle_clips();
+            }
+            What::Sum => {
+                crate::clipboard::set_text(self.start.text_of(what));
+                return self.close_start();
+            }
+            What::Clock => {
+                self.start.clock.iter().for_each(|clock| notice::want_ring(clock.order.clone()));
+                return self.close_start();
+            }
             _ => {}
         }
         let path = match what {
@@ -978,7 +1285,10 @@ impl Desktop {
     /// Solange das Menü offen ist, gehören ihm die Tasten. `repeated`: Sie wird nur noch gehalten.
     pub fn menu_key(&mut self, key: &Key, keyboard: &Keyboard, repeated: bool) {
         let (count, empty) = (self.start.count(), self.start.query.is_empty());
-        let all = count + FEET.len();
+        let all = count + self.start.feet();
+        if all == 0 && matches!(key.code, 0x23..=0x28) && empty {
+            return;
+        }
         let shift = keyboard.shift != [false; 2];
         let way = match key.code {
             // Sonst ginge es mit einem Druck gleich mehrere Ebenen weit.
@@ -1011,10 +1321,10 @@ impl Desktop {
             }
         };
         let Some(from) = self.start.selected else {
-            return if way.1 < 0 { self.reach(all - 1) } else { self.reach(0) };
+            return if all > 0 { self.reach(if way.1 < 0 { all - 1 } else { 0 }) };
         };
         // Hinausgerolltes zählt dort, wo es stünde, und die Knöpfe unter allem.
-        let below = (self.start.height - self.content_area().height()).max(0);
+        let below = (self.start.height - self.content_room()).max(0);
         let places: Vec<(Rect, bool)> = (0..all).map(|at| match self.start.cells.get(at) {
             Some(cell) => (cell.area, cell.look == Look::Word),
             None => (self.row(at).moved(-self.list_area().left, below - self.content_area().top), false),
@@ -1036,20 +1346,19 @@ impl Desktop {
     }
 
     fn search_area(&self) -> Rect {
-        let area = self.list_area();
+        let area = self.menu_area();
+        if self.start.is_spot() {
+            return Rect::new(area.left + PAD, area.top, area.right - PAD, area.top + FIELD);
+        }
         Rect::new(area.left + PAD, area.top + TOP, area.right - PAD, area.top + HEAD)
     }
     fn search_place(&self) -> Place {
         let area = self.search_area();
-        Place { room: Rect::new(area.left + 14, area.top, area.right - 14, area.bottom), size: TEXT_SIZE, dots: None, font: &NORMAL }
-    }
-    /// Steht oben das Feld oder der Name einer Kategorie?
-    fn has_field(&self) -> bool {
-        self.start.view == View::Home || self.start.is_searching()
+        Place { room: Rect::new(area.left + 42, area.top, area.right - 8, area.bottom), size: QUERY_SIZE, dots: None, font: &NORMAL }
     }
     pub fn press_search(&mut self) {
         let ((x, y), place, shift) = (self.pointer, self.search_place(), self.has_shift());
-        if self.has_field() && self.search_area().contains(x, y) {
+        if self.start.is_spot() && self.search_area().contains(x, y) {
             self.start.query.press(x, &place, shift);
             self.damage_menu();
         }

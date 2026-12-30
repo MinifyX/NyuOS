@@ -4,7 +4,7 @@
 //! Gerechnet wird entlang der Leiste und in der Tiefe, von ihrem äußeren Rand nach innen. So gilt für alle vier Kanten dasselbe.
 use super::{bar::{COUNT_AWAY, COUNT_GAP}, news::COUNT, paint::{cut, plate, TITLE_SIZE}, *};
 use alloc::{boxed::Box, collections::BTreeMap, vec};
-use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn}, Canvas, Color, BOLD, NORMAL, TURN};
+use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn, sign, LENS}, Canvas, Color, BOLD, NORMAL, TURN};
 use nt::option::*;
 
 pub const RADIUS: i32 = 20;
@@ -57,6 +57,7 @@ impl Set {
 #[derive(Clone, PartialEq, Debug)]
 enum Thing {
     Start,
+    Search,
     /// Pfad, leer ist die Konsole
     Program(String),
     /// Verkleinertes Fenster neben dem Papierkorb
@@ -93,7 +94,7 @@ struct Zoom {
     last: u64,
 }
 const FULL: i64 = 1 << 24;
-struct Flight {
+pub struct Flight {
     id: u32,
     into: bool,
     since: u64,
@@ -109,13 +110,21 @@ struct Flight {
 pub struct Row {
     pub set: Set,
     zooms: [Zoom; crate::virtio::gpu::MOST_SCREENS],
-    flights: Vec<Flight>,
+    pub flights: Vec<Flight>,
     /// Pfade geschlossener Programme, das neueste zuerst
     recent: Vec<String>,
     /// Symbole nach Pfad, `None` = noch nicht geholt oder keines da
     icons: BTreeMap<String, Option<Surface>>,
     console: Option<Surface>,
     bin: Option<Surface>,
+}
+impl Row {
+    /// Bei anderer Farbe entstehen sie neu.
+    pub fn forget_signs(&mut self) {
+        (self.bin, self.console) = (None, None);
+        // Im Dunkeln haben dunkle Symbole einen hellen Rand.
+        self.icons.clear();
+    }
 }
 /// Symbole, die jemand vom Datenträger holen soll, siehe `shell::serve`
 static MISSING: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -137,6 +146,10 @@ pub const ICON: i32 = PICTURE;
 fn picture(icon: &[u32]) -> Option<Surface> {
     let side = icon.len().isqrt();
     let mut image = Surface::new(side as i32, side as i32, 0).filter(|_| side > 0)?;
+    let mut icon = icon.to_vec();
+    if grafik::is_dark() {
+        grafik::icon::rim(&mut icon);
+    }
     (0..side).for_each(|y| grafik::Pixels::row(&mut image, y as i32).copy_from_slice(&icon[y * side..][..side]));
     Some(image)
 }
@@ -186,7 +199,7 @@ impl Desktop {
     /// Alles darin, ohne Lage
     fn things(&self) -> Vec<Cell> {
         let cell = |thing, line, windows| Cell { thing, line, part: 256, windows, from: 0, to: 0 };
-        let mut cells = vec![cell(Thing::Start, false, Vec::new())];
+        let mut cells = vec![cell(Thing::Start, false, Vec::new()), cell(Thing::Search, false, Vec::new())];
         cells.extend([start::FILES, "", start::SETTINGS, start::MONITOR].map(|path| cell(Thing::Program(path.into()), false, Vec::new())));
         let mut listed = self.listed();
         for &id in &listed {
@@ -376,6 +389,7 @@ impl Desktop {
         }
         Some(self.cell_at(at, &plan, place).map_or(Hit::Bar, |i| match (&plan.cells[i].thing, plan.cells[i].windows.first()) {
             (Thing::Start, _) => Hit::Start,
+            (Thing::Search, _) => Hit::Search,
             (_, Some(&id)) => Hit::Taskbar(id),
             _ => Hit::Dock(i as u8),
         }))
@@ -431,11 +445,12 @@ impl Desktop {
 
     /// Name und Platz des Schilds zum Symbol unter dem Zeiger
     pub fn dock_label(&self) -> Option<(Rect, String)> {
-        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.start.open && matches!(self.under, Hit::Start | Hit::Taskbar(_) | Hit::Dock(_)))?;
+        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.start.open && matches!(self.under, Hit::Start | Hit::Search | Hit::Taskbar(_) | Hit::Dock(_)))?;
         let plan = self.plan(at);
         let cell = &plan.cells[self.cell_at(at, &plan, self.pointer)?];
         let name = match &cell.thing {
             Thing::Start => "Start".into(),
+            Thing::Search => "Suchen".into(),
             Thing::Bin => "Papierkorb".into(),
             Thing::Program(path) => self.start.name_of(path),
             Thing::Parked(id) => self.find(*id)?.title.clone(),
@@ -494,8 +509,8 @@ impl Desktop {
     /// Lässt fehlende Symbole vom Datenträger holen und vergisst, was niemand mehr braucht.
     pub fn fetch_icons(&mut self) {
         if self.row.bin.is_none() {
-            self.row.console = tile(TERMINAL, None, sign::PROMPT, 14, 0xececf0);
-            self.row.bin = tile(0xffffff, Some(BORDER), sign::BIN, 12, MUTED);
+            self.row.console = tile(TERMINAL, grafik::is_dark().then_some(tone(BORDER)), sign::PROMPT, 14, 0xececf0);
+            self.row.bin = tile(tone(SURFACE), Some(tone(BORDER)), sign::BIN, 12, tone(MUTED));
             self.damage_taskbar();
         }
         let paths: Vec<String> = self.things().into_iter().filter_map(|cell| match cell.thing {
@@ -561,7 +576,7 @@ impl Desktop {
         self.damage(Self::flight_area(&flight));
         self.row.flights.push(flight);
     }
-    fn land(&mut self, id: u32) {
+    pub fn land(&mut self, id: u32) {
         if let Some(window) = self.window(id) {
             window.flying = false;
             let area = window.area();
@@ -701,6 +716,11 @@ impl Desktop {
                 let area = self.real_spot(spot);
                 return grafik::moving_logo(&mut canvas.real(), area.left, area.top, area.width(), ink, self.start.ring.pose);
             }
+            Thing::Search => {
+                let area = self.real_spot(spot);
+                let side = area.width() * 3 / 4;
+                return sign(&mut canvas.real(), LENS, area.left + (area.width() - side) / 2, area.top + (area.height() - side) / 2, side, ink);
+            }
             Thing::Program(path) => path.clone(),
             Thing::Parked(id) => self.find(*id).map(path_of).unwrap_or_default(),
             Thing::Bin => String::new(),
@@ -730,7 +750,7 @@ impl Desktop {
         let (side, text) = (area.width(), name.chars().next().map(|c| Box::from(c.to_uppercase().collect::<String>())).unwrap_or(Box::from("")));
         let size = side * 14 / 24;
         canvas.rounded(&area, side * 9 / 40, grafik::accent(self.tint));
-        canvas.text(cache, &BOLD, size, area.left + (side - BOLD.width(&text, size)) / 2, area.top + (side - BOLD.line(size)) / 2, &text, ON_ACCENT);
+        canvas.text(cache, &BOLD, size, area.left + (side - BOLD.width(&text, size)) / 2, area.top + (side - BOLD.line(size)) / 2, &text, grafik::on_accent(self.tint));
     }
 }
 /// Nächste ganze Punkte
@@ -774,13 +794,15 @@ fn test_places() {
             d.set_dock(Set::default());
             for at in 0..2 {
                 let (area, name) = (d.area_on(at), [percent, side as i32, at as i32]);
-                let icon = near(d.icon_spot(at, &d.plan_with(at, Zoom::default()).cells[1], 0));
+                // Das erste Programm. Davor stehen Start und Lupe.
+                let first = d.things().iter().position(|cell| !matches!(cell.thing, Thing::Start | Thing::Search)).unwrap();
+                let icon = near(d.icon_spot(at, &d.plan_with(at, Zoom::default()).cells[first], 0));
                 move_to(d, ((icon.left + icon.right) / 2, (icon.top + icon.bottom) / 2));
                 settle(d);
                 let (plan, status) = (d.plan(at), d.status_on(at));
                 let pane = near(d.spot(at, plan.pane, (0, d.dock_thick() * 256)));
                 assert!(pane.meet(&area) == pane && status.meet(&area) == status && pane.meet(&status).is_empty(), "{name:?}: {pane:?} {status:?}");
-                assert!(d.hit_dock(d.pointer) == Some(Hit::Dock(1)) && d.row.zooms[1 - at].amount == 0, "{name:?}");
+                assert!(d.hit_dock(d.pointer) == Some(Hit::Dock(first as u8)) && d.row.zooms[1 - at].amount == 0, "{name:?}");
             }
             assert_eq!(d.stale(&d.all()), None, "{percent} {side}: etwas bleibt stehen");
         });
@@ -844,6 +866,7 @@ pub fn test() {
                 let edge = match side { BAR_BOTTOM => (x, screen.bottom - 1), BAR_TOP => (x, 0), BAR_LEFT => (0, y), _ => (screen.right - 1, y) };
                 let wanted = match (&plan.cells[i].thing, plan.cells[i].windows.first()) {
                     (Thing::Start, _) => Hit::Start,
+                    (Thing::Search, _) => Hit::Search,
                     (_, Some(&id)) => Hit::Taskbar(id),
                     _ => Hit::Dock(i as u8),
                 };
@@ -884,7 +907,8 @@ pub fn test() {
         // Ein Klick startet. Wie das Symbol dabei hüpft, prüft `launch`.
         d.set_dock(Set::default());
         let bin = d.things().len() - 1;
-        d.press_dock(1);
+        let files = d.things().iter().position(|cell| cell.thing == Thing::Program(start::FILES.into())).unwrap();
+        d.press_dock(files as u8);
         d.press_dock(bin as u8);
         d.forget_launches();
         settle(d);

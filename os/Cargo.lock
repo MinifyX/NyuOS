@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "admincenter"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "advapi32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "assoc"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -41,14 +41,14 @@ dependencies = [
 
 [[package]]
 name = "aufgaben"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "xml",
 ]
 
 [[package]]
 name = "aussteller"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -64,14 +64,14 @@ dependencies = [
 
 [[package]]
 name = "base"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "nt",
 ]
 
 [[package]]
 name = "bcrypt"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -81,7 +81,7 @@ dependencies = [
 
 [[package]]
 name = "bilder"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
@@ -89,22 +89,22 @@ dependencies = [
 
 [[package]]
 name = "boot"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bootinfo",
 ]
 
 [[package]]
 name = "bootinfo"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "bridge"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "cabinet"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -114,7 +114,7 @@ dependencies = [
 
 [[package]]
 name = "client"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "cmd"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "com"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -142,7 +142,7 @@ dependencies = [
 
 [[package]]
 name = "comctl32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "comdlg32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -170,7 +170,7 @@ dependencies = [
 
 [[package]]
 name = "crypt32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "curl"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -193,7 +193,7 @@ dependencies = [
 
 [[package]]
 name = "dateiart"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
@@ -201,7 +201,7 @@ dependencies = [
 
 [[package]]
 name = "dateien"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
@@ -217,7 +217,7 @@ dependencies = [
 
 [[package]]
 name = "dienste"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "aufgaben",
  "base",
@@ -230,14 +230,14 @@ dependencies = [
 
 [[package]]
 name = "dom"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "xml",
 ]
 
 [[package]]
 name = "dwrite"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -249,7 +249,7 @@ dependencies = [
 
 [[package]]
 name = "einstellungen"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
@@ -263,16 +263,17 @@ dependencies = [
  "ordner",
  "papierkorb",
  "secure",
+ "uhrwerk",
  "zert",
 ]
 
 [[package]]
 name = "ereignisse"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "fotos"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -287,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "gdi32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -299,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "gdiplus"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -311,14 +312,14 @@ dependencies = [
 
 [[package]]
 name = "grafik"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "nt",
 ]
 
 [[package]]
 name = "gui"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -328,11 +329,11 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "imm32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -342,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "kernel"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bootinfo",
  "dateiart",
@@ -355,12 +356,14 @@ dependencies = [
  "nt",
  "nts",
  "ordner",
+ "smb",
+ "uhrwerk",
  "zert",
 ]
 
 [[package]]
 name = "kernel32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -371,33 +374,51 @@ dependencies = [
 
 [[package]]
 name = "klang"
-version = "0.1.0"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "klangwerk"
+version = "26.12.0-vorschau"
+dependencies = [
+ "klang",
+]
 
 [[package]]
 name = "konten"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "netz",
 ]
 
 [[package]]
 name = "krypto"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "netz",
 ]
 
 [[package]]
 name = "mediathek"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
 ]
 
 [[package]]
+name = "mpr"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "krypto",
+ "nt",
+]
+
+[[package]]
 name = "msvcp100"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -407,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "msvcp120"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -417,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "msvcp140"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -427,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "msvcrt"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -437,7 +458,7 @@ dependencies = [
 
 [[package]]
 name = "msxml3"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -450,7 +471,7 @@ dependencies = [
 
 [[package]]
 name = "ncrypt"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -461,15 +482,15 @@ dependencies = [
 
 [[package]]
 name = "netz"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "nt"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "ntdll"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -478,7 +499,7 @@ dependencies = [
 
 [[package]]
 name = "nts"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
  "netz",
@@ -486,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "oeffnen"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -498,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "ole32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -506,11 +527,12 @@ dependencies = [
  "com",
  "nt",
  "typen",
+ "verbund",
 ]
 
 [[package]]
 name = "oleaut32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -522,11 +544,36 @@ dependencies = [
 
 [[package]]
 name = "ordner"
-version = "0.1.0"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "paket"
+version = "26.12.0-vorschau"
+dependencies = [
+ "krypto",
+ "ordner",
+ "xml",
+ "zert",
+]
+
+[[package]]
+name = "pakete"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "nt",
+ "ordner",
+ "paket",
+ "secure",
+ "zert",
+]
 
 [[package]]
 name = "papierkorb"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -536,7 +583,7 @@ dependencies = [
 
 [[package]]
 name = "probe"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -546,14 +593,14 @@ dependencies = [
 
 [[package]]
 name = "programs"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "nt",
 ]
 
 [[package]]
 name = "pruefung"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
@@ -566,11 +613,12 @@ dependencies = [
  "ordner",
  "papierkorb",
  "signaturen",
+ "uhrwerk",
 ]
 
 [[package]]
 name = "regsvr32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -580,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "riched20"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -593,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "secur32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -606,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "secure"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -618,7 +666,7 @@ dependencies = [
 
 [[package]]
 name = "shell32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
@@ -635,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "shlwapi"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
@@ -648,14 +696,21 @@ dependencies = [
 
 [[package]]
 name = "signaturen"
-version = "0.1.0"
+version = "26.12.0-vorschau"
+dependencies = [
+ "krypto",
+]
+
+[[package]]
+name = "smb"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
 ]
 
 [[package]]
 name = "speicherplatz"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -670,14 +725,14 @@ dependencies = [
 
 [[package]]
 name = "ssh"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
 ]
 
 [[package]]
 name = "ssh-programm"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
@@ -688,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "sysmisc"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -700,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "systemmonitor"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -712,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "taskschd"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -724,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "tls"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
  "zert",
@@ -732,15 +787,36 @@ dependencies = [
 
 [[package]]
 name = "truetype"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "typen"
-version = "0.1.0"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "uhr"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "uhrwerk",
+ "zifferblatt",
+]
+
+[[package]]
+name = "uhrwerk"
+version = "26.12.0-vorschau"
+dependencies = [
+ "nt",
+]
 
 [[package]]
 name = "urlmon"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -752,7 +828,7 @@ dependencies = [
 
 [[package]]
 name = "user32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -762,8 +838,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "verbund"
+version = "26.12.0-vorschau"
+dependencies = [
+ "nt",
+]
+
+[[package]]
 name = "virenschutz"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -774,16 +857,17 @@ dependencies = [
 
 [[package]]
 name = "werkzeuge"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "bridge",
  "client",
+ "krypto",
  "nt",
 ]
 
 [[package]]
 name = "widerruf"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -797,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "winhttp"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -811,7 +895,7 @@ dependencies = [
 
 [[package]]
 name = "wininet"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -822,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "ws2_32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -833,18 +917,18 @@ dependencies = [
 
 [[package]]
 name = "wsock32"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "client",
 ]
 
 [[package]]
 name = "xml"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "zeitabgleich"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
@@ -858,7 +942,17 @@ dependencies = [
 
 [[package]]
 name = "zert"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
+]
+
+[[package]]
+name = "zifferblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "klangwerk",
+ "nt",
+ "uhrwerk",
 ]

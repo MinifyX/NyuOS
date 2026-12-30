@@ -106,9 +106,12 @@ fn sign_out() {
     while process::terminate_all(Some(id), Status::SUCCESS) && time::now() < deadline {
         scheduler::sleep_until(time::now() + 10 * MILLISECOND);
     }
+    crate::sound::events::play_out(&accounts::current(), nt::sounds::number("WindowsLogoff"));
     events::left(id);
     crate::shell::forget(id);
+    crate::alarm::hide(true);
     history::left(id);
+    crate::shares::signed_out(id);
     accounts::forget_key(id);
     clipboard::clear();
     desktop::empty_console();
@@ -134,6 +137,7 @@ pub fn sign_out_other(id: u32) -> Result<(), Status> {
             events::left(id);
             crate::shell::forget(id);
             history::left(id);
+            crate::shares::signed_out(id);
             accounts::forget_key(id);
             break Ok(());
         }
@@ -153,6 +157,7 @@ fn finish(kind: Kind) {
     while process::terminate_all(None, Status::SUCCESS) && time::now() < deadline {
         scheduler::sleep_until(time::now() + 10 * MILLISECOND);
     }
+    crate::sound::events::play_out(&accounts::current(), nt::sounds::number("SystemExit"));
     history::shut_down();
     events::shut_down(kind == Kind::Restart);
     if let Err(status) = fat::shut_down() {

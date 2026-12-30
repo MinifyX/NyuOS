@@ -2,15 +2,16 @@
 //! Netzwerk der Programme. Pakete und Regeln macht die Kiste `netz`, hier kommen Karte, Uhr und wartende Programme dazu.
 //!
 //! Erst steht die Firewall, dann geht die Karte an. Ohne Karte können Programme trotzdem untereinander reden.
-use crate::{adapter, clock, desktop, devices, firewall, intel::Intel, println, process::Process, random, scheduler::{self, Event, Mutex, INTERACTIVE},
-    memory::frames, time::{self, MILLISECOND}, virtio};
+use crate::{adapter, clock, desktop, devices, firewall, identity, intel::Intel, println, process::Process, random, scheduler::{self, Event, Mutex, INTERACTIVE},
+    memory::frames, time::{self, MILLISECOND}, virtio, watch};
 use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use crate::security::Reach;
-use netz::{agent::Target, manual::Manual, v4, firewall::Permission, wire::{is_private, Mac, FRAME}, Address, Error, Family, Id, Kind, Stack, CONNECTED, DATA, FAILED, FINISHED, INCOMING, READABLE, UNOPENED, WRITABLE};
+use netz::{agent::Target, identity::Choice, manual::Manual, v4, firewall::Permission, wire::{is_private, Mac, FRAME}, Address, Error, Family, Id, Kind, Stack, CONNECTED, DATA, FAILED, FINISHED, INCOMING, READABLE, UNOPENED, WRITABLE};
 use nt::{net::*, Status};
 
 pub mod afd;
+pub mod line;
 pub mod requests;
 
 /// Mehr Rahmen am Stück nicht, damit zwischendurch auch Programme drankommen.
@@ -27,7 +28,10 @@ pub trait Card: Send {
     fn name(&self) -> &'static str;
     /// Kennung wie im Geräte-Manager
     fn key(&self) -> u64;
+    /// Die Adresse, mit der sie gebaut wurde
     fn mac(&self) -> Mac;
+    /// Was an eine Adresse geht, die nicht ihre ist, lässt eine Karte weg. Deshalb muss sie eine andere kennen.
+    fn listen_to(&mut self, mac: Mac);
     /// Steckt ein Kabel, und ist am anderen Ende jemand?
     fn cable(&mut self) -> bool;
     /// Der Interrupt ist angekommen, danach wird nachgesehen.
@@ -68,6 +72,12 @@ struct Net {
     doubt: bool,
     /// Seit wann eine Leitung da ist
     line_since: u64,
+    /// Von diesen Nameservern weiß der Wächter schon.
+    told_names: [u32; 2],
+    /// Auf diese Adresse hört die Karte.
+    heard: Option<Mac>,
+    /// Zum wievielten Mal sie da ist
+    lines: u32,
     requests: requests::Requests,
 }
 #[derive(Default)]
@@ -99,19 +109,23 @@ pub fn interrupt() {
 
 pub fn init() {
     firewall::init();
+    crate::hearing::init();
     let mut card = find_card();
     println!("Netzwerkkarte: {}", card.as_ref().map_or(String::from("nicht gefunden"), |card| alloc::format!("bereit, {}", card.name())));
     let mac = card.as_ref().map_or([2, 0, 0, 0, 0, 1], |card| card.mac());
     let power = card.as_ref().is_none_or(|card| !devices::is_off(card.key()));
     let (wanted, cable) = (card.is_some() && power, card.as_mut().is_some_and(|card| card.cable()));
-    let mut stack = Stack::new(mac, || random::next() as u32, wanted && cable);
+    identity::init(mac);
+    let mut stack = Stack::new(mac, || random::next() as u32, false);
     if let Some(first) = adapter::init() {
         let _ = stack.set_manual(Some(first), false, now()); // Schon beim Lesen geprüft
     }
+    stack.called = crate::computer::name();
     let has_card = card.is_some();
     stack.plenty = || frames::user_pages() > SPARE_PAGES;
-    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(),
+    *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(), told_names: [0; 2], heard: None, lines: 0,
         requests: requests::Requests::default() });
+    let _ = with(Net::settle);
     let started = scheduler::spawn("Netzwerk", INTERACTIVE, || {
         let mut rounds = 0;
         loop {
@@ -237,7 +251,13 @@ impl Net {
         let line = self.wanted && self.cable;
         if line != self.stack.has_line() {
             self.line_since = now();
-            self.stack.set_line(line, now());
+            if let (true, Some(card)) = (line, &self.card) {
+                self.lines = self.lines.wrapping_add(1);
+                let (mac, known) = identity::next(card.mac());
+                self.stack.connect_line(mac, known, now());
+            } else {
+                self.stack.set_line(false, now());
+            }
             self.push();
         }
     }
@@ -254,9 +274,18 @@ impl Net {
             _ => Health::NoAddress,
         }
     }
+    /// Die Karte hört auf die Adresse, die gerade gilt.
+    fn tune(&mut self) {
+        let mac = self.stack.mac();
+        if let Some(card) = self.card.as_mut().filter(|_| self.heard != Some(mac)) {
+            card.listen_to(mac);
+            self.heard = Some(mac);
+        }
+    }
     /// Alles Fällige in beide Richtungen
     fn work(&mut self) -> u64 {
         let mut more = false;
+        self.tune();
         if let Some(card) = &mut self.card {
             more = true;
             for _ in 0..AT_ONCE {
@@ -273,6 +302,7 @@ impl Net {
             self.next = self.stack.run(now());
         }
         self.next = self.next.min(self.requests.wake);
+        self.tune();
         let connected = self.names().next().is_some();
         if connected != core::mem::replace(&mut self.connected, connected) && connected {
             clock::connected();
@@ -282,6 +312,11 @@ impl Net {
             self.place = found.map(|(mac, name)| (mac, name.into()));
             firewall::moved();
             adapter::changed();
+        }
+        let names = self.stack.config.map_or([0; 2], |config| config.names);
+        if self.stack.watch.has_signs() || names != self.told_names && names != [0; 2] && self.place.is_some() {
+            self.told_names = names;
+            watch::moved();
         }
         let tries = self.stack.trial(now()).is_some();
         if core::mem::replace(&mut self.tries, tries) && !tries {
@@ -687,6 +722,38 @@ pub fn admit(process: u32, open: bool) {
 pub fn place() -> Option<(Mac, String)> {
     with(|net| net.place.clone()).ok()?
 }
+/// Wie sich der PC gerade zeigt
+pub struct Shown {
+    pub line: u32,
+    pub router: Mac,
+    /// Die IPv4-Adresse des Routers, 0 = keine
+    pub gateway: u32,
+    pub mac: Mac,
+    pub real: Mac,
+}
+/// `None`, solange das Netz nicht erkannt ist
+pub fn shown() -> Option<Shown> {
+    with(|net| Some(Shown { line: net.lines, router: net.place.as_ref()?.0, gateway: net.stack.config.map_or(0, |config| config.gateway), mac: net.stack.mac(),
+        real: net.card.as_ref()?.mac() })).ok()?
+}
+/// Zeigt sich ab jetzt so, aber nur, wenn es noch dieselbe Leitung ist.
+pub fn show_as(line: u32, mac: Mac, host: Option<String>) {
+    let _ = with(|net| {
+        net.stack.called = crate::computer::name();
+        if net.lines == line && net.stack.has_line() {
+            net.stack.show_as(mac, host, now());
+            net.push();
+        }
+    });
+}
+/// Was dem Paketstapel aufgefallen ist, und die Nameserver, die das Netz nennt. Selbst eingetragene stehen dort nicht.
+pub fn watched() -> Option<(u32, Mac, [u32; 2], Vec<netz::watch::Sign>)> {
+    with(|net| {
+        let router = net.place.as_ref()?.0;
+        let names = net.stack.config.filter(|_| net.stack.manual().is_none()).map_or([0; 2], |config| config.names);
+        Some((net.lines, router, names, net.stack.watch.take()))
+    }).ok()?
+}
 /// Trennt den Rechner vom Netz, ohne das Kabel zu ziehen, oder verbindet ihn wieder. Eine ausgeschaltete Karte bleibt still.
 pub fn set_line(on: bool) -> Result<(), Status> {
     with(|net| {
@@ -792,7 +859,17 @@ pub fn ask<T>(to: Address, question: &[u8], deadline: u64, mut read: impl FnMut(
 }
 
 pub fn info() -> NetworkInfo {
+    let number = |choice| match choice {
+        Choice::Auto => MAC_AUTO,
+        Choice::Real => MAC_REAL,
+        Choice::Random => MAC_RANDOM,
+    };
     let (kind, called) = firewall::here();
+    let own = crate::computer::name();
+    let (here, everywhere) = identity::chosen();
+    let (mut computer, mut short) = ([[0; 8]; 8], [0; 16]);
+    computer.as_flattened_mut().iter_mut().zip(own.bytes()).for_each(|(to, byte)| *to = byte);
+    short.iter_mut().zip(netz::computer::short(&own).bytes()).for_each(|(to, byte)| *to = byte);
     let mut name = [[0; 8]; 5];
     name.as_flattened_mut().iter_mut().zip(called.bytes()).for_each(|(to, byte)| *to = byte);
     with(|net| {
@@ -800,9 +877,10 @@ pub fn info() -> NetworkInfo {
         let six = net.stack.config6();
         let mut addresses = [[0; 16]; 4];
         addresses.iter_mut().zip(&six.addresses).for_each(|(to, ip)| *to = ip.to_be_bytes());
-        let (mut mac, mut chip) = ([0; 8], [[0; 8]; 4]);
+        let (mut mac, mut real, mut chip) = ([0; 8], [0; 8], [[0; 8]; 4]);
         if let Some(card) = &net.card {
-            mac[..6].copy_from_slice(&card.mac());
+            mac[..6].copy_from_slice(&net.stack.mac());
+            real[..6].copy_from_slice(&card.mac());
             chip.as_flattened_mut().iter_mut().zip(card.name().bytes()).for_each(|(to, byte)| *to = byte);
         }
         NetworkInfo { card: net.card.is_some().into(), ip: config.ip, mask: config.mask, gateway: config.gateway, names: config.names,
@@ -810,6 +888,7 @@ pub fn info() -> NetworkInfo {
             names6: six.names.map(u128::to_be_bytes), line: net.wanted.into(), kind: kind.into(), name,
             own: net.stack.manual().map_or(0, |manual| if manual.here { ADDRESS_HERE } else { ADDRESS_ALL }),
             trial: net.stack.trial(now()).unwrap_or(0) as u32,
-            since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip }
-    }).unwrap_or_default()
+            since: net.since.map_or(0, |since| (time::now() - since.1) / time::SECOND), chip, computer, short,
+            real, choice: here.map_or(0, number), choice_all: number(everywhere), named: net.stack.is_named().into(), signs: watch::signs(net.lines) }
+    }).unwrap_or(NetworkInfo { computer, short, ..NetworkInfo::default() })
 }

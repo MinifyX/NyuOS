@@ -2,7 +2,7 @@
 //! Von wem ist ein Programm? Liest die Unterschrift in einer PE-Datei („Authenticode“) und prüft sie.
 //!
 //! Ist das Zertifikat inzwischen abgelaufen, zählt ein Zeitstempel (RFC 3161): Damit bestätigt ein Dritter, dass es beim Unterschreiben noch galt.
-use crate::{chain, der::*, revoked::State, method, sha2, Certificate, Fault, Method, Roots, PROGRAMS, RSA, STAMPS};
+use crate::{chain, der::*, revoked::State, method, sha2, Certificate, Fault, Method, Roots, PROGRAMS, RSA};
 use alloc::{string::String, vec::Vec};
 use core::ops::Range;
 use krypto::{hash::{Hash, Sha256, Sha384, Sha512}, rsa::Kind};
@@ -16,6 +16,8 @@ const DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 7, 1];
 const DIGEST: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 4];
 /// „Das hier ist die Prüfsumme eines Programms“
 const PROGRAM_SUM: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 1, 4];
+/// Die Prüfsumme gehört zu etwas anderem als einer PE-Datei, etwa einem Paket.
+const PACKAGE: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 1, 30];
 /// „Das hier ist ein Zeitstempel“, und wo er an der Unterschrift hängt
 const STAMP_INFO: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 16, 1, 4];
 const STAMP: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 3, 3, 1];
@@ -69,7 +71,8 @@ impl Layout {
         Some(Layout { parts: [0..checksum, checksum + 4..entry, entry + 8..at], signature: at..size })
     }
 }
-fn organization(name: &[u8]) -> Option<String> {
+/// Die Firma in einem Namen aus einem Zertifikat, etwa `Certificate::subject`
+pub fn organization(name: &[u8]) -> Option<String> {
     let (mut parts, mut found) = (Der(name), None);
     while !parts.is_empty() {
         let mut set = parts.inside(SET)?;
@@ -86,6 +89,28 @@ fn organization(name: &[u8]) -> Option<String> {
         }
     }
     found
+}
+impl Certificate<'_> {
+    /// Wie sich der Inhaber nennt, nur zum Anzeigen: sein allgemeiner Name, sonst die Firma
+    pub fn label(&self) -> Option<String> {
+        let (mut parts, mut found) = (Der(self.subject()), None);
+        // Je nach Zertifikat steht der Name noch in einer Hülle.
+        if let Some(inner) = Der(self.subject()).inside(SEQUENCE).filter(|inner| !inner.is_empty()) {
+            parts = inner;
+        }
+        while !parts.is_empty() {
+            let mut one = parts.inside(SET)?.inside(SEQUENCE)?;
+            let kind = one.take(OID)?;
+            let (tag, text, _) = one.any()?;
+            if let (12 | 19, true, Ok(text)) = (tag, kind == ORGANIZATION || kind == [0x55, 4, 3], core::str::from_utf8(text)) {
+                found = Some(String::from(text));
+                if kind == [0x55, 4, 3] {
+                    break;
+                }
+            }
+        }
+        found
+    }
 }
 /// Die Firma, die dieses Programm unterschrieben hat, so wie der Aussteller des Zertifikats sie bestätigt.
 /// `now`: Sekunden seit 1970. `revoked` weiß, ob auf einem Weg etwas zurückgezogen ist.
@@ -122,7 +147,14 @@ impl Examined {
 }
 /// Der Fehler dagegen heißt, dass die Unterschrift nicht zur Datei gehört oder nicht lesbar ist.
 pub fn examine(signature: &[u8], digest: &mut dyn FnMut(Kind) -> Option<Vec<u8>>, roots: &Roots, now: u64) -> Result<Examined, Fault> {
-    let signed = program(signature, digest).ok_or(Fault::Broken)?;
+    judge(program(signature, digest).ok_or(Fault::Broken)?, roots, now)
+}
+/// Dasselbe für ein MSIX-Paket. Dort steht statt einer Prüfsumme eine kleine Tabelle mit mehreren, `check` vergleicht sie.
+/// `signature` ist `AppxSignature.p7x` ohne die vier Bytes am Anfang.
+pub fn examine_package(signature: &[u8], check: &mut dyn FnMut(Kind, &[u8]) -> bool, roots: &Roots, now: u64) -> Result<Examined, Fault> {
+    judge(package(signature, check).ok_or(Fault::Broken)?, roots, now)
+}
+fn judge(signed: Signed, roots: &Roots, now: u64) -> Result<Examined, Fault> {
     let own = Certificate::read(&signed.certificates[signed.own])?;
     let trace = |now| chain::trace(own, &signed.certificates, roots, Some(PROGRAMS), now);
     let first = trace(now);
@@ -151,11 +183,22 @@ fn program<'a>(table: &'a [u8], digest: &mut dyn FnMut(Kind) -> Option<Vec<u8>>)
     let bytes = table.get(8..length)?;
     let signed = Signed::read(bytes, PROGRAM_SUM, SEQUENCE).or_else(|| Signed::read(nested(bytes)?, PROGRAM_SUM, SEQUENCE))?;
     // Die Datei passt zur Prüfsumme.
-    let mut inner = Der(signed.content);
-    inner.take(SEQUENCE)?;
+    let (_, kind, sum) = imprint(signed.content)?;
+    (sum == digest(kind)?).then_some(signed)
+}
+fn package<'a>(bytes: &'a [u8], check: &mut dyn FnMut(Kind, &[u8]) -> bool) -> Option<Signed<'a>> {
+    let signed = Signed::read(bytes, PROGRAM_SUM, SEQUENCE)?;
+    let (found, kind, sum) = imprint(signed.content)?;
+    (found == PACKAGE && check(kind, sum)).then_some(signed)
+}
+/// Wovon die Prüfsumme ist, ihr Verfahren und sie selbst
+fn imprint(content: &[u8]) -> Option<(&[u8], Kind, &[u8])> {
+    let mut inner = Der(content);
+    let art = inner.inside(SEQUENCE)?.take(OID)?;
     let mut parts = inner.inside(SEQUENCE)?;
     let kind = sha2(parts.inside(SEQUENCE)?.take(OID)?)?;
-    (inner.is_empty() && parts.take(BYTES)? == digest(kind)?).then_some(signed)
+    let sum = parts.take(BYTES)?;
+    inner.is_empty().then_some((art, kind, sum))
 }
 
 /// Die Unterschrift, die an dieser hängt. Geprüft ist damit noch nichts.
@@ -246,7 +289,7 @@ impl<'a> Signed<'a> {
 /// Durfte dieser hier die Zeit bestätigen?
 fn confirm(certificates: &[Vec<u8>], own: usize, roots: &Roots, then: u64) -> Option<(u64, Vec<Vec<u8>>)> {
     let own = Certificate::read(&certificates[own]).ok()?;
-    let found = chain::trace(own, certificates, roots, Some(STAMPS), then);
+    let found = chain::trace_stamp(own, certificates, roots, then);
     (own.purposes.is_some() && found.faults.is_empty()).then_some((then, found.path))
 }
 struct Signer<'a> {

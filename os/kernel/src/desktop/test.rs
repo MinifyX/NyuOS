@@ -24,6 +24,17 @@ pub fn shown_windows() -> Vec<u32> {
     DESKTOP.lock().as_ref().map_or(Vec::new(), |d| d.windows.iter().filter(|w| w.has(VISIBLE)).map(|w| w.id).collect())
 }
 
+/// Drückt in jedem sichtbaren Fenster F5 und liefert, wie lange dort schon etwas liegt, das niemand abholt.
+pub fn press_f5() -> u64 {
+    let desktop = DESKTOP.lock();
+    let Some(desktop) = desktop.as_ref() else { return 0 };
+    let shown = || desktop.windows.iter().filter(|w| w.is_program() && w.has(VISIBLE));
+    let waits = |queue: &Queue| if queue.entries.lock().is_empty() { 0 } else { time::now().saturating_sub(queue.since.load(Relaxed)) };
+    let longest = shown().filter_map(|w| w.owner.as_ref()).map(|owner| waits(&owner.queue)).max().unwrap_or(0);
+    shown().for_each(|w| desktop.send(w.id, WM_KEYDOWN, 0x74, 0));
+    longest
+}
+
 /// Die Warnung bei wenig Platz: Je Laufwerk steht nur die neueste da, und ihre Knöpfe tun, was darauf steht.
 fn test_space() {
     use nt::{option::BAR_NO_PILL, space::Room};
@@ -1090,7 +1101,7 @@ fn test_start(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
         for (code, c) in [(1, Some('p')), (1, Some('g')), (0x25, None), (1, Some('r')), (1, Some('o')), (0x24, None), (1, Some('j')), (1, Some(' ')), (0x23, None), (0x28, None)] {
             d.press_key(code, c, &keyboard);
         }
-        assert!(d.start.query.with(|query| query == "j prog") && d.start.selected == Some(1), "{:?}", d.start.selected);
+        assert!(d.start.query.with(|query| query == "j prog") && d.start.selected == Some(0), "Bei nur einem Treffer bleibt es dabei: {:?}", d.start.selected);
         let control = Keyboard::control();
         d.press_key(1, Some('\u{1}'), &control);
         d.press_key(1, Some('\u{18}'), &control);
@@ -1125,6 +1136,13 @@ fn test_start(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
             d.start.ring = Default::default();
             d.press_key(0x5b, None, &keyboard);
             typed.chars().for_each(|c| d.press_key(1, Some(c), &keyboard));
+            if typed == "programm" {
+                // Bei mehreren gehen hoch und runter durch die Treffer.
+                for (code, now) in [(0x28, 1), (0x28, 2), (0x26, 1), (0x26, 0)] {
+                    d.press_key(code, None, &keyboard);
+                    assert!(d.start.selected == Some(now), "{code:#x}: {:?} statt {now}", d.start.selected);
+                }
+            }
             if typed != "kons" {
                 d.press_key(13, Some('\n'), &keyboard);
             }
