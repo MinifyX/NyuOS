@@ -400,6 +400,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "msikern"
+version = "26.12.0-vorschau"
+dependencies = [
+ "nt",
+ "verbund",
+]
+
+[[package]]
 name = "msvcp100"
 version = "26.12.0-vorschau"
 dependencies = [
