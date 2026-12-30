@@ -19,6 +19,33 @@ SIGNS = """GEAR SLIDERS LENS BELL MORE CHECK PLUS PEN BIN WIPE LOAD RESTART POWE
 SCREEN DRIVE CHIP DIRECTORY CONSOLE PROMPT KEYBOARD LIST SUM BUBBLE SOUND SOUND_LOUD SOUND_OFF MICROPHONE MICROPHONE_OFF HEADSET NOTE GAMEPAD EYE BACK FORWARD""".split()
 
 
+# Alle Klänge der Reihe nach. Die deutschen Namen stehen in `sounds.rs`, hier die englischen.
+SOUNDS = [
+    ("Start und Anmelden", "Start and sign-in", {"SystemStart": "Startup, Pearls", "SystemStart-Auftauchen": "Startup, Surfacing", "SystemStart-ZweiToene": "Startup, Two Notes", "WindowsLogon": "Sign in", "WindowsUnlock": "Unlock",
+        "WindowsLogoff": "Sign out", "SystemExit": "Shut down"}),
+    ("Hinweise und Nachrichten", "Notices and messages", {"SystemAsterisk": "Information", "SystemExclamation": "Warning", "SystemHand": "Error", "WindowsUAC": "Administrator", "AppGPFault": "Program crashed", "Virus": "Virus found",
+        "Fertig": "Done", "Notification.Default": "Notification", "Notification.SMS": "Text message", "MailBeep": "New email in the program", "Notification.Reminder": "Reminder", "MessageNudge": "Nudge", "PrintComplete": "Printing done"}),
+    ("Geräte und Akku", "Devices and battery", {"DeviceConnect": "Device plugged in", "DeviceDisconnect": "Device unplugged", "DeviceFail": "Device does not work", "LowBatteryAlarm": "Battery low", "CriticalBatteryAlarm": "Battery almost empty",
+        "ProximityConnection": "Tap, connected", "Notification.Proximity": "Tap, done", "Lautstaerke": "Volume changed", "MikrofonAus": "Microphone muted", "MikrofonAn": "Microphone back on", "Bildschirmfoto": "Screenshot"}),
+    ("Fenster und Menüs", "Windows and menus", {"Open": "Program opens", "Close": "Program closes", "Maximize": "Window maximized", "Minimize": "Window minimized", "RestoreUp": "Window brought back", "RestoreDown": "Window made smaller again",
+        "MenuPopup": "Menu opens", "MenuCommand": "Menu item chosen", "CCSelect": "Something selected", "MoveMenuItem": "Menu item moved", "ShowBand": "Toolbar shown", "ChangeTheme": "Appearance changed"}),
+    ("Dateien und Browser", "Files and browser", {"EmptyRecycleBin": "Recycle bin emptied", "Navigating": "Page or folder loading", "ActivatingDocument": "Page or folder ready", "BlockedPopup": "Pop-up blocked", "SecurityBand": "Notice bar", "FeedDiscovered": "Feed found"}),
+    ("Spracherkennung", "Speech recognition", {"HubOnSound": "Listening", "HubOffSound": "No longer listening", "HubSleepSound": "Waiting", "MisrecoSound": "Not understood", "DisNumbersSound": "Which one, with numbers"}),
+    ("Wecker", "Alarms", dict(zip(["Notification.Looping.Alarm", *(f"Notification.Looping.Alarm{i}" for i in range(2, 11))], "Morning,Dewdrops,Getting Up,Brook,Bells,Leap,Tides,Rain,Urgent,Upwards".split(",")))),
+    ("Klingeltöne", "Ringtones", dict(zip(["Notification.Looping.Call", *(f"Notification.Looping.Call{i}" for i in range(2, 11))], "Waves,Spring,Evening,Dolphin,Lantern,Pebbles,Trill,Lagoon,Cascade,Shell".split(",")))),
+]
+
+
+def sounds():
+    """Die Liste aller Klänge, noch mit beiden Sprachen"""
+    names = dict(re.findall(r'\n    \("([^"]+)", "([^"]+)"\)', (CODE.parent.parent / "nt/src/sounds.rs").read_text("utf-8").split("pub const FILES")[1].split("];")[0]))
+    listed = [key for *_, group in SOUNDS for key in group]
+    assert sorted(listed) == sorted(names), f"Klänge passen nicht: {set(listed) ^ set(names)}"
+    # Wecker und Klingeltöne heißen als Datei mit Nummer.
+    row = lambda key, english: f'<button type="button" data-klang="/laden/klang/{key}.mp3">%PLAY%<span>{{{{{re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])}||{english}}}}}</span></button>'
+    return "".join(f'<h4>{{{{{german}||{english}}}}}</h4><div>{"".join(row(*one) for one in group.items())}</div>' for german, english, group in SOUNDS), len(names)
+
+
 def number(value):
     return f"{value:.1f}".rstrip("0").rstrip(".")
 
@@ -61,6 +88,8 @@ def pages():
     """Beide Seiten, noch ohne Kopf, Leiste und Fuß"""
     page = (Path(__file__).parent / "design/vorlage.html").read_text("utf-8")
     code, tone = (CODE / "sign.rs").read_text("utf-8"), tones()
+    listed, count = sounds()
+    page = page.replace("<!-- KLAENGE -->", listed).replace("<!-- ANZAHL -->", str(count))
     page = re.sub(r"%([A-Z_]+)%", lambda found: sign(found[1], code), page)
     page = page.replace("<!-- ZEICHEN -->", "".join(f'<figure>{sign(name, code)}<figcaption>{name.lower().replace("_", " ")}</figcaption></figure>' for name in SIGNS))
     page = page.replace("<!-- FARBEN -->", "".join(f"--{css}:{tone[name][0]};" for name, css, *_ in (*SHOWN, *HIDDEN)))

@@ -105,3 +105,10 @@ section > h3 { margin-top: 34px; } section > p { color: var(--muted); max-width:
   .fenster { width: calc(100% - 16px); margin-top: 80px; } .blatt { padding: 26px 18px 36px; } .saetze, .zwei, .waende { grid-template-columns: 1fr; } .teile { columns: 1; } .gestalt section { padding-top: 54px; scroll-margin-top: 34px; } .steuer { grid-template-columns: 1fr; }
   .gestalt h1 { font-size: 1.75rem; } .demo { grid-template-columns: 1fr; height: auto; } .demo .leiste { grid-auto-flow: column; justify-content: start; overflow-x: auto; scrollbar-width: none; padding: 44px 12px 8px; } .demo .leiste b { position: absolute; left: 12px; top: 14px; } .seite { margin: 0 8px 8px; padding: 20px; min-height: 280px; } .seite::before { --x: 38px; --y: 38px; } .arten { grid-template-columns: 1fr; } .worte > div { gap: 14px; }
 }
+/* Alle Klänge */
+.klaenge { margin-top: 18px; }
+.spieler { position: sticky; top: 76px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 10px; background: var(--surface); }
+.spieler .knopf:has(svg) { width: 42px; padding: 0; display: grid; place-items: center; } .spieler svg { width: 26px; height: 26px; } .spieler output { color: var(--muted); font-size: .92rem; margin-left: 6px; }
+.klangliste > div { margin-left: -10px; } .klangliste h4 { margin: 16px 0 6px; font-size: .92rem; color: var(--muted); font-weight: 600; } .klangliste > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 2px 10px; }
+.klangliste button { font: inherit; font-size: .96rem; color: inherit; text-align: left; border: 0; background: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px; border-radius: 11px; cursor: pointer; scroll-margin: 170px 0 60px; }
+.klangliste button:hover { background: var(--elevated); } .klangliste [aria-current] { background: var(--selected); font-weight: 640; } .klangliste svg { flex: none; width: 22px; height: 22px; color: var(--muted); } .klangliste [aria-current] svg { color: var(--accent); }

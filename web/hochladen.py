@@ -4,6 +4,7 @@
 Wohin, steht in der Umgebungsvariable NYUOS_WEB_ZIEL (ein Name aus der SSH-Konfiguration). Zum Bauen allein braucht es sie nicht.
 Fragen und Antworten für Suchmaschinen kommen aus der Seite selbst, so passen beide immer zusammen."""
 import hashlib, html, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -133,8 +134,10 @@ def sounds():
     target.parent.mkdir(parents=True, exist_ok=True)
     pack.build(target)
     # Ein Wecker läuft im Kreis, für die Probe reicht eine Runde.
+    everything = SOUNDS | {f"laden/klang/{name}.mp3": name for *_, group in gestaltung.SOUNDS for name in group}
     short = lambda name: subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), "-t", "6", "-map_metadata", "-1", "-fflags", "+bitexact", "-b:a", "160k", "-f", "mp3", "pipe:1"], check=True, capture_output=True).stdout
-    return {PACK: target.read_bytes()} | {file: short(name) for file, name in SOUNDS.items()}
+    with ThreadPoolExecutor() as pool:
+        return {PACK: target.read_bytes()} | dict(zip(everything, pool.map(short, everything.values())))
 
 
 def build():
@@ -160,7 +163,7 @@ def build():
     fixed = {"robots.txt", "llms.txt", "OFL.txt"}
     for name in [name for name in FILES if name.endswith(".html")]:
         page = content[name].decode()
-        used = {path for path in re.findall(r'(?:href|src|data-ton)="(?:%s|/)([^"#?]+)"' % re.escape(SITE), page) if not path.endswith("/")}
+        used = {path for path in re.findall(r'(?:href|src|data-ton|data-klang)="(?:%s|/)([^"#?]+)"' % re.escape(SITE), page) if not path.endswith("/")}
         assert used <= set(content), f"{name} verweist auf {used - set(content)}"
         assert all(f"{path}index.html" in FILES for path in re.findall(r'href="/((?:[^"#?]+/)?)["#]', page)), f"{name} verweist auf eine Seite, die es nicht gibt"
         link(name, *(used - fixed), *(["vorschau.png"] if "vorschau.png" in page else []))

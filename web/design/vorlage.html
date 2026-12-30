@@ -171,6 +171,14 @@
 <section id="klaenge"><h2>{{Klänge||Sounds}}</h2>
   <p>{{Leise und kurz, nie aufdringlich. Was selten vorkommt, darf länger klingen als das, was du ständig hörst.||Quiet and short, never pushy. Things that happen rarely may sound longer than what you hear all the time.}}</p>
   <div class="flucht"><button type="button" class="knopf" data-ton="/laden/ton-start.mp3">Start</button><button type="button" class="knopf" data-ton="/laden/ton-nachricht.mp3">{{Nachricht||Message}}</button><button type="button" class="knopf" data-ton="/laden/ton-geraet.mp3">{{Gerät angesteckt||Device plugged in}}</button><button type="button" class="knopf" data-ton="/laden/ton-fertig.mp3">{{Fertig||Done}}</button><button type="button" class="knopf" data-ton="/laden/ton-wecker.mp3">{{Wecker||Alarm}}</button></div>
+  <details class="karte klaenge">
+    <summary><b>{{Alle <!-- ANZAHL --> Klänge||All <!-- ANZAHL --> sounds}}</b></summary>
+    <div class="spieler">
+      <button type="button" class="knopf" aria-label="{{Vorheriger Klang||Previous sound}}">%BACK%</button><button type="button" class="knopf" aria-label="{{Nächster Klang||Next sound}}">%FORWARD%</button>
+      <button type="button" class="knopf voll" data-an="{{Anhalten||Stop}}" data-aus="{{Alle nacheinander||Play all in a row}}">{{Alle nacheinander||Play all in a row}}</button><output></output>
+    </div>
+    <div class="klangliste"><!-- KLAENGE --></div>
+  </details>
 </section>
 
 <section id="sprache"><h2>{{Sprache||Wording}}</h2>

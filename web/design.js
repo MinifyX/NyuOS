@@ -176,6 +176,41 @@ tracks.querySelector("button").onclick = run;
 const seen = new IntersectionObserver((found) => { for (const one of found) if (one.isIntersecting) { seen.unobserve(one.target); one.target === tracks ? run() : begin(); } }, { threshold: 0.6 });
 seen.observe(tracks), seen.observe($(".balken").parentElement);
 
+// Alle Klänge: einzeln, mit den Pfeilen weiter oder alle nacheinander
+const pieces = all("[data-klang]"), player = $(".spieler"), [prior, later, whole] = player.children, sound = new Audio();
+let piece = -1, chain = 0, wait;
+const chained = (on) => { chain = on; whole.textContent = on ? whole.dataset.an : whole.dataset.aus; };
+const hear = (i) => {
+  clearTimeout(wait);
+  $("[data-ton].an")?.click();
+  pieces[piece]?.removeAttribute("aria-current");
+  piece = (i + pieces.length) % pieces.length;
+  const one = pieces[piece];
+  one.setAttribute("aria-current", "true");
+  one.scrollIntoView({ block: "nearest", behavior: quiet() ? "auto" : "smooth" });
+  player.querySelector("output").textContent = `${one.textContent}, ${piece + 1} ${say("von", "of")} ${pieces.length}`;
+  sound.src = one.dataset.klang;
+  sound.play().catch(() => {});
+};
+pieces.forEach((one, i) => {
+  one.onclick = () => { chained(false); hear(i); };
+  one.onkeydown = (e) => {
+    const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    chained(false), hear(i + way), pieces[piece].focus({ preventScroll: true });
+  };
+});
+prior.onclick = () => hear(piece < 0 ? -1 : piece - 1);
+later.onclick = () => hear(piece + 1);
+whole.onclick = () => {
+  if (chain) { clearTimeout(wait), sound.pause(), chained(false); return; }
+  chained(true), hear(piece + 1);
+};
+for (const one of all("[data-ton]")) one.addEventListener("click", (e) => { if (e.isTrusted) clearTimeout(wait), sound.pause(), chained(false); });
+sound.onended = () => { if (chain) piece + 1 < pieces.length ? wait = setTimeout(() => hear(piece + 1), 500) : chained(false); };
+$(".klaenge").ontoggle = (e) => { if (!e.target.open) clearTimeout(wait), sound.pause(), chained(false); };
+
 const time = $("#uhr"), tell = () => { time.textContent = new Date().toLocaleTimeString("de"); };
 tell(), setInterval(tell, 1000);
 calm.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
