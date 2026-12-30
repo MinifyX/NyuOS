@@ -13,6 +13,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 - Fenster, Taskleiste oder Dock, Startmenü, Suche mit Rechner, Mitteilungen, Kontrollzentrum und Einstellungen.
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
+- Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit.
 - Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.
 
 **Eigene Programme**
