@@ -302,7 +302,7 @@ pub unsafe extern "C" fn _exit(code: i32) -> ! {
 #[bridge::export]
 pub unsafe extern "C" fn abort() -> ! {
     let handler = core::mem::replace(&mut SIGNALS.lock()[SIGABRT], 0);
-    if handler > 1 {
+    if handler > DIE {
         core::mem::transmute::<usize, extern "C" fn(i32)>(handler)(SIGABRT as i32);
     }
     // Seit der Laufzeit von 2015 endet das Programm dabei wie nach einem Absturz.
@@ -353,43 +353,117 @@ pub extern "C" fn __set_app_type(_kind: i32) {}
 pub extern "C" fn __setusermatherr(_handler: usize) {}
 const SIGABRT: usize = 22;
 static SIGNALS: Mutex<[usize; 24]> = Mutex::new([0; 24]);
+const INTERRUPT: i32 = 2;
+const ILLEGAL: i32 = 4;
+const CALCULATION: i32 = 8;
+const MEMORY: i32 = 11;
+const BREAK: i32 = 21;
+/// Statt eines Zeigers: wie immer, nicht beachten, nur nachfragen, beenden
+const DEFAULT: usize = 0;
+const IGNORE: usize = 1;
+const ASK: usize = 2;
+const DIE: usize = 5;
+
+/// Tauscht aus, was bei diesem Signal geschieht, und liefert, was vorher galt. `None`: Das Signal gibt es nicht.
+fn change(number: i32, new: impl FnOnce(usize) -> usize) -> Option<usize> {
+    let mut all;
+    let place = match number {
+        ILLEGAL => &mut own().faults[0],
+        CALCULATION => &mut own().faults[1],
+        MEMORY => &mut own().faults[2],
+        INTERRUPT | 6 | 15 | BREAK | 22 => {
+            all = SIGNALS.lock();
+            // 6 heißt es auf anderen Systemen.
+            &mut all[if number == 6 { SIGABRT } else { number as usize }]
+        }
+        _ => return None,
+    };
+    let old = *place;
+    *place = new(old);
+    Some(old)
+}
 #[bridge::export]
 pub extern "C" fn signal(number: i32, handler: usize) -> usize {
-    if !matches!(number, 2 | 4 | 8 | 11 | 15 | 21 | 22) {
-        set_errno(code::EINVAL);
+    let old = if matches!(handler, 3 | 4) { None } else { change(number, |old| if handler == ASK { old } else { handler }) };
+    let Some(old) = old else {
+        // Diese gibt es auf anderen Systemen, da sagt Windows nur, dass es nicht geht.
+        if !matches!(number, 1 | 3 | 13 | 16 | 17) {
+            set_errno(code::EINVAL);
+        }
         return usize::MAX;
-    }
-    // Strg+C löst das System aus, alles andere nur `raise` und `abort`.
-    if number == INTERRUPT && handler != 0 && !LISTENS.swap(true, core::sync::atomic::Ordering::Relaxed) {
+    };
+    if matches!(number, INTERRUPT | BREAK) && !matches!(handler, DEFAULT | ASK) && !LISTENS.swap(true, core::sync::atomic::Ordering::Relaxed) {
         unsafe { SetConsoleCtrlHandler(interrupted, 1) };
     }
-    core::mem::replace(&mut SIGNALS.lock()[number as usize], handler)
+    old
 }
-const INTERRUPT: i32 = 2;
 static LISTENS: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// Strg+C ist das eine Signal, alles andere wie Strg+Untbr oder das Schließen der Konsole das zweite.
 unsafe extern "system" fn interrupted(event: u32) -> i32 {
+    let number = if event == 0 { INTERRUPT } else { BREAK };
     // Ohne eigene Behandlung endet das Programm wie jedes andere.
-    if event != 0 || SIGNALS.lock()[INTERRUPT as usize] == 0 {
+    if change(number, |old| old) == Some(DEFAULT) {
         return 0;
     }
-    raise(INTERRUPT);
+    raise(number);
     1
+}
+/// Ruft jemanden, der sich für ein Signal gemeldet hat. Solange er läuft, nennt `__pxcptinfoptrs` den Fehler und `__fpecode` seine Art.
+unsafe fn tell(handler: usize, number: i32, pointers: u64, detail: i32) {
+    let old = (own().signal_details, own().float_error);
+    if matches!(number, ILLEGAL | CALCULATION | MEMORY) {
+        own().signal_details = pointers as nt::Word;
+    }
+    if number == CALCULATION {
+        own().float_error = detail;
+    }
+    core::mem::transmute::<usize, extern "C" fn(i32, i32)>(handler)(number, detail);
+    (own().signal_details, own().float_error) = old;
 }
 #[bridge::export]
 pub unsafe extern "C" fn raise(number: i32) -> i32 {
-    if !matches!(number, 2 | 4 | 8 | 11 | 15 | 21 | 22) {
+    // Wer gerufen wird, muss sich danach neu melden.
+    let Some(handler) = change(number, |old| if old == IGNORE { old } else { DEFAULT }) else {
         set_errno(code::EINVAL);
         return -1;
-    }
-    let handler = core::mem::replace(&mut SIGNALS.lock()[number as usize], 0);
+    };
     match handler {
-        0 => _exit(3),
-        1 => {
-            SIGNALS.lock()[number as usize] = 1;
-        }
-        _ => core::mem::transmute::<usize, extern "C" fn(i32)>(handler)(number),
+        DEFAULT | DIE => _exit(3),
+        IGNORE => {}
+        _ => tell(handler, number, 0, 0x8c), // _FPE_EXPLICITGEN
     }
     0
+}
+/// Filter um `main`: Ein Fehler im Code wird zum Signal, wenn sich das Programm dafür gemeldet hat. Sonst bekommt ihn das System.
+#[bridge::export]
+pub unsafe extern "C" fn _seh_filter_exe(code: u32, pointers: u64) -> i32 {
+    const CALCULATIONS: [(u32, i32); 9] = [(0xc000_008d, 0x82), (0xc000_008e, 0x83), (0xc000_008f, 0x86), (0xc000_0090, 0x81), (0xc000_0091, 0x84),
+        (0xc000_0092, 0x8a), (0xc000_0093, 0x85), (0xc000_02b4, 0x8e), (0xc000_02b5, 0x8d)];
+    let (number, detail) = match (code, CALCULATIONS.iter().find(|kind| kind.0 == code)) {
+        (_, Some(kind)) => (CALCULATION, kind.1),
+        (0xc000_0005, _) => (MEMORY, 0),
+        (0xc000_001d | 0xc000_0096, _) => (ILLEGAL, 0),
+        _ => return 0,
+    };
+    match change(number, |old| if old == IGNORE { old } else { DEFAULT }) {
+        None | Some(DEFAULT) => 0,
+        Some(DIE) => 1,
+        Some(IGNORE) => -1,
+        Some(handler) => {
+            tell(handler, number, pointers, detail);
+            -1 // Es geht an derselben Stelle weiter.
+        }
+    }
+}
+/// Filter um den Anfang einer Bibliothek. Dort zählen nur C++-Ausnahmen, und für die gibt es kein Signal.
+#[bridge::export]
+pub extern "C" fn _seh_filter_dll(_code: u32, _pointers: u64) -> i32 {
+    0
+}
+/// Der ältere Name
+#[bridge::export]
+pub unsafe extern "C" fn _XcptFilter(code: u32, pointers: u64) -> i32 {
+    _seh_filter_exe(code, pointers)
 }
 
 struct Locks([core::cell::UnsafeCell<[u64; 5]>; 64]);

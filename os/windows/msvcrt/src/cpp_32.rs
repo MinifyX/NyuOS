@@ -92,6 +92,7 @@ global_asm!(
     "push ebp",
     "mov ebp, esp",
     "cld",
+    "push dword ptr [ebp + 16]",
     "push eax",
     "push dword ptr [ebp + 12]",
     "push dword ptr [ebp + 8]",
@@ -177,7 +178,7 @@ extern "C" {
 
 /// So räumt `longjmp` auf.
 const LEAVES: u32 = 0xc000_0027;
-unsafe extern "C" fn handle(record: *mut Record, node: *mut Node, table: *const Table) -> i32 {
+unsafe extern "C" fn handle(record: *mut Record, node: *mut Node, table: *const Table, context: u32) -> i32 {
     let (record, table) = (&*record, &*table);
     if !(MAGIC as u32..=MAGIC as u32 + 2).contains(&(table.magic & 0x1fff_ffff)) {
         return 1;
@@ -190,18 +191,21 @@ unsafe extern "C" fn handle(record: *mut Record, node: *mut Node, table: *const 
         table.clean(node, -1);
         return 1;
     }
+    if !table.tries().is_empty() && translated(record, context.into()) {
+        return 1;
+    }
     search(record, node as u32, node, table, -1);
     if table.flags() & NOTHING_ESCAPES != 0 && record.code == THROWN {
         terminate();
     }
     1
 }
-unsafe extern "C" fn guard(record: *mut Record, catching: *mut Catching) -> i32 {
+unsafe extern "C" fn guard(record: *mut Record, catching: *mut Catching, context: u32) -> i32 {
     let (record, now) = (&*record, &mut *catching);
     if record.flags & ANY_UNWIND != 0 {
         (now.node as *mut u32).sub(1).write(now.stack);
         now.running.leave(Some(record));
-    } else {
+    } else if !translated(record, context.into()) {
         search(record, catching as u32, now.node, &*now.table, now.floor);
     }
     1

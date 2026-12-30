@@ -41,7 +41,13 @@ pub unsafe fn module_of(place: u64) -> u64 {
     }
     base
 }
+impl Default for Record {
+    fn default() -> Record {
+        Record::NONE
+    }
+}
 impl Record {
+    pub const NONE: Record = Record { code: 0, flags: 0, next: null_mut(), address: 0, count: 0, information: [0; 15] };
     pub unsafe fn thrown(object: u64, description: u64) -> Record {
         let mut information = [0; 15];
         information[..4].copy_from_slice(&[MAGIC, object, description, module_of(description)].map(|word| word as nt::Word));
@@ -69,7 +75,11 @@ pub unsafe extern "system" fn _CxxThrowException(object: u64, description: u64) 
     if object == 0 && description == 0 {
         match (own().catching as *const Record).as_ref() {
             Some(current) => {
-                record = *current;
+                // Ein Fehler, aus dem das Programm eine Ausnahme gemacht hat, kommt selbst noch einmal.
+                record = match (*(own().catching as *const Running)).foreign {
+                    Record { code: 0, .. } => *current,
+                    fault => fault,
+                };
                 record.flags = NONCONTINUABLE;
             }
             None => terminate(),
@@ -161,16 +171,19 @@ pub unsafe fn destroy(record: &Record) {
 pub struct Running {
     pub record: Record,
     pub previous: *mut Running,
+    /// Der Fehler im Code, aus dem sie entstanden ist, sonst `NONE`
+    foreign: Record,
 }
 /// Zeiger darauf je Thread, der innerste zuerst
 pub type Innermost = usize;
 impl Running {
     pub const fn new(record: Record) -> Running {
-        Running { record, previous: null_mut() }
+        Running { record, previous: null_mut(), foreign: Record::NONE }
     }
     /// Der `catch`-Block fängt an.
     pub unsafe fn enter(&mut self) {
         self.previous = own().catching as *mut Running;
+        self.foreign = core::mem::take(&mut own().foreign);
         own().catching = self as *mut Running as usize;
     }
     /// Er ist zu Ende oder wird durch die Ausnahme `by` verlassen. Das Objekt lebt weiter, wenn die es wieder wirft oder ein
@@ -221,8 +234,25 @@ pub extern "C" fn set_terminate_plain(handler: usize) -> usize {
     set_terminate(handler)
 }
 //= ?_set_se_translator@@YAP6AXIPEAU_EXCEPTION_POINTERS@@@ZP6AXI0@Z@Z
-pub extern "C" fn set_translator(_translator: usize) -> usize {
-    0 // wirkt nur mit /EHa, das benutzt bisher niemand
+pub extern "C" fn set_translator(translator: usize) -> usize {
+    core::mem::replace(&mut own().translator, translator)
+}
+/// Lässt das Programm aus einem Fehler im Code eine C++-Ausnahme machen, meist wirft es sie gleich. Kehrt es zurück, ist diese Funktion
+/// für den Fehler nicht mehr zuständig. Das gilt nur für Funktionen mit `try`, die mit /EHa übersetzt sind.
+pub unsafe fn translated(record: &Record, context: u64) -> bool {
+    const BREAKPOINT: u32 = 0x8000_0003;
+    let translator = own().translator;
+    if translator == 0 || matches!(record.code, THROWN | BREAKPOINT) {
+        return false;
+    }
+    let pointers = [record as *const Record as nt::Word, context as nt::Word];
+    // Mit 32 Bit wirft `throw;` die Ausnahme des Programms noch einmal, nicht den Fehler.
+    if cfg!(target_pointer_width = "64") {
+        own().foreign = *record;
+    }
+    core::mem::transmute::<usize, extern "C" fn(u32, *const nt::Word)>(translator)(record.code, pointers.as_ptr());
+    own().foreign = Record::NONE;
+    true
 }
 //= ?uncaught_exception@@YA_NXZ
 pub extern "C" fn uncaught_exception() -> bool {
@@ -253,8 +283,4 @@ pub unsafe extern "thiscall" fn type_info_unequal(this: u64, other: u64) -> i32 
     1 - wide_type_info_equal(this, other)
 }
 
-/// Filter um `main`: Unbehandeltes bekommt das System.
-#[bridge::export]
-pub extern "C" fn _XcptFilter(_code: u32, _pointers: u64) -> i32 {
-    0
-}
+

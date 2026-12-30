@@ -30,6 +30,28 @@ extern "system" {
     fn SystemParametersInfoW(action: u32, number: u32, target: *mut u32, change: u32) -> i32;
     fn TrackMouseEvent(track: *mut Track) -> i32;
 }
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn MsgWaitForMultipleObjectsEx(count: u32, handles: *const nt::Word, time: u32, wake: u32, flags: u32) -> u32;
+    fn GetQueueStatus(flags: u32) -> u32;
+    fn PostThreadMessageW(thread: u32, message: u32, first: nt::Word, second: nt::SignedWord) -> i32;
+    fn PeekMessageW(message: *mut [nt::Word; 8], window: nt::Word, from: u32, to: u32, remove: u32) -> i32;
+    fn SetTimer(window: nt::Word, number: nt::Word, time: u32, work: nt::Word) -> nt::Word;
+    fn KillTimer(window: nt::Word, number: nt::Word) -> i32;
+    fn PostQuitMessage(code: i32);
+}
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetCurrentThreadId() -> u32;
+    fn GetCurrentThread() -> nt::Word;
+    fn CreateEventW(security: nt::Word, manual: i32, set: i32, name: nt::Word) -> nt::Word;
+    fn QueueUserAPC(work: unsafe extern "system" fn(nt::Word), thread: nt::Word, value: nt::Word) -> u32;
+    fn Sleep(time: u32);
+}
 #[repr(C)]
 struct Track {
     size: u32,
@@ -191,6 +213,48 @@ unsafe fn handlers(out: &mut String) {
     set(c"_set_new_handler", 0);
 }
 
+#[bridge::callback]
+unsafe extern "system" fn asked(value: nt::Word) {
+    SEEN.fetch_add(value as u32, Relaxed);
+}
+/// Warten auf Nachrichten einer bestimmten Art, auf Objekte und auf das, was andere für den Thread hinterlegen
+unsafe fn waiting(out: &mut String) {
+    const AVAILABLE: u32 = 4;
+    let (mut message, [quiet, set]) = ([0; 8], [0, 1].map(|set| CreateEventW(0, 1, set, 0)));
+    let clear = |message: &mut [nt::Word; 8]| while PeekMessageW(message, 0, 0, 0, 1) != 0 {};
+    let wait = |handles: &[nt::Word], time: u32, wake: u32, flags: u32| {
+        SetLastError(0);
+        let answer = MsgWaitForMultipleObjectsEx(handles.len() as u32, handles.as_ptr(), time, wake, flags);
+        format!(" {answer:x}{}", if answer == u32::MAX { format!("/{}", GetLastError()) } else { String::new() })
+    };
+    clear(&mut message);
+    *out += &format!("Warten, nichts da:{}{}{} {:x}", wait(&[], 0, 0x4ff, AVAILABLE), wait(&[quiet], 0, 0x4ff, AVAILABLE), wait(&[quiet, set], 0, 0x4ff, AVAILABLE),
+        GetQueueStatus(0x4ff) >> 16);
+    PostThreadMessageW(GetCurrentThreadId(), 0x401, 1, 2);
+    *out += &format!("\nGeschickt:{}{}{}{}{}{} {:x} {:x} {:x}", wait(&[quiet], 0, 0x4ff, AVAILABLE), wait(&[quiet], 0, 8, AVAILABLE), wait(&[quiet], 20, 0x37, AVAILABLE),
+        wait(&[quiet], 0, 0x100, AVAILABLE), wait(&[quiet, set], 0, 8, AVAILABLE), wait(&[quiet], 0, 0, AVAILABLE), GetQueueStatus(0x4ff) >> 16, GetQueueStatus(0x10) >> 16,
+        GetQueueStatus(8) >> 16);
+    clear(&mut message);
+    let timer = SetTimer(0, 0, 10, 0);
+    Sleep(40);
+    *out += &format!("\nTimer:{}{}{} {:x}", wait(&[], 0, 8, AVAILABLE), wait(&[], 5000, 0x10, AVAILABLE), wait(&[quiet], 30, 0x2f, AVAILABLE), GetQueueStatus(0x4ff) >> 16);
+    KillTimer(0, timer);
+    clear(&mut message);
+    PostQuitMessage(3);
+    *out += &format!("\nEnde:{}{}", wait(&[], 0, 0x4ff, AVAILABLE), wait(&[], 0, 0x10, AVAILABLE));
+    clear(&mut message);
+    SEEN.store(0, Relaxed);
+    QueueUserAPC(asked, GetCurrentThread(), 5);
+    *out += &format!("\nHinterlegt:{} {}", wait(&[quiet], 0, 0x4ff, AVAILABLE), SEEN.load(Relaxed));
+    *out += &format!("{} {}", wait(&[quiet], 5000, 0x4ff, AVAILABLE | 2), SEEN.load(Relaxed));
+    *out += &format!("{}", wait(&[quiet], 10, 0x4ff, AVAILABLE | 2));
+    *out += &format!("\nFalsch:{}{}", wait(&[], 0, 0x4ff, 8), wait(&[1; 64], 0, 0x4ff, 0));
+    SetLastError(0);
+    *out += &format!(" {} {}\n", GetQueueStatus(0x8000), GetLastError());
+    CloseHandle(quiet);
+    CloseHandle(set);
+}
+
 pub unsafe fn run() -> String {
     let mut out = String::new();
     replacing(&mut out);
@@ -213,5 +277,6 @@ pub unsafe fn run() -> String {
         out += &format!("Maus verfolgen {flags:x}: {}\n", ask(size, flags, window));
     }
     handlers(&mut out);
+    waiting(&mut out);
     out
 }

@@ -203,7 +203,7 @@ impl Table {
 }
 
 #[bridge::export]
-pub unsafe extern "system" fn __CxxFrameHandler4(record: *mut Record, frame: u64, _context: u64,
+pub unsafe extern "system" fn __CxxFrameHandler4(record: *mut Record, frame: u64, context: u64,
     found: *mut Dispatcher) -> i32 {
     let (record, found) = (&mut *record, &*found);
     let table = Table::new(found);
@@ -220,6 +220,9 @@ pub unsafe extern "system" fn __CxxFrameHandler4(record: *mut Record, frame: u64
             true => table.state_at(found.target),
         };
         table.unwind(state, end, Some(root));
+        return 1;
+    }
+    if table.tries != 0 && translated(record, context) {
         return 1;
     }
     // Kommt die Ausnahme aus einem `catch` zu diesem Rahmen, zählt der Zustand außerhalb davon.

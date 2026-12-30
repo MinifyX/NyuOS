@@ -281,14 +281,6 @@ pub unsafe extern "C" fn __dllonexit(work: Option<Work>, first: *mut *mut Option
     work
 }
 #[bridge::export]
-pub extern "C" fn _seh_filter_exe(_code: u32, _pointers: u64) -> i32 {
-    0 // unbehandelt bleibt unbehandelt
-}
-#[bridge::export]
-pub extern "C" fn _seh_filter_dll(_code: u32, _pointers: u64) -> i32 {
-    0
-}
-#[bridge::export]
 pub extern "C" fn _invalid_parameter_noinfo() {
     set_errno(code::EINVAL);
     unsafe { tell_wrong() };

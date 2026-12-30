@@ -654,6 +654,48 @@ pub unsafe fn next(filter: &Filter, remove: bool) -> Result<Message, u64> {
     }
 }
 
+/// Was gerade wartet, in den Bits von `GetQueueStatus`, und wann der nächste Timer abläuft.
+pub unsafe fn waiting() -> (u32, u64) {
+    const KEY: u32 = 1;
+    const MOVE: u32 = 2;
+    const BUTTON: u32 = 4;
+    const POSTED: u32 = 0x108; // QS_POSTMESSAGE und QS_ALLPOSTMESSAGE
+    const TIMER: u32 = 0x10;
+    const PAINT: u32 = 0x20;
+    const HOTKEY: u32 = 0x80;
+    // Holt ab, was der Kernel hat, und zeichnet, was dabei fällig ist.
+    let mut deadline = match next(&Filter { window: 0, from: 0, to: 0 }, false) {
+        Ok(_) => u64::MAX,
+        Err(deadline) => return (0, deadline),
+    };
+    let kind = |message: u32| match message {
+        WM_KEYDOWN..=WM_SYSKEYUP => KEY,
+        WM_MOUSEMOVE => MOVE,
+        WM_LBUTTONDOWN..=0x20e => BUTTON,
+        0x312 => HOTKEY,
+        _ => POSTED,
+    };
+    let mut state = state();
+    let mut bits = if state.to_paint().is_some() { PAINT } else { 0 };
+    let queue = state.queue();
+    bits |= queue.raw.iter().map(|entry| kind(entry[1] as u32)).chain(queue.posted.iter().map(|entry| kind(entry.0.message))).fold(0, |all, bit| all | bit);
+    if queue.quit.is_some() {
+        bits |= POSTED;
+    }
+    let time = now();
+    for timer in &queue.timers {
+        match timer.next <= time {
+            true if timer.number == input::BLINK => {}
+            true => bits |= TIMER,
+            false => deadline = deadline.min(timer.next),
+        }
+    }
+    if let Some(hovers) = queue.hovers {
+        if hovers.next <= time { bits |= POSTED } else { deadline = deadline.min(hovers.next) }
+    }
+    (bits, deadline)
+}
+
 /// Wie `next`, aber Hooks dürfen mitreden.
 unsafe fn next_shown(filter: &Filter, remove: bool) -> Result<Message, u64> {
     loop {

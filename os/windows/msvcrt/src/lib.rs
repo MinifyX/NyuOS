@@ -108,6 +108,12 @@ struct Own {
     uncaught: i32,
     float_error: i32,
     signal_details: nt::Word,
+    /// Was `signal` für Fehler im Code dieses Threads einstellt: ungültiger Befehl, Rechnen, Speicher
+    faults: [usize; 3],
+    /// Macht aus Fehlern im Code C++-Ausnahmen, siehe `_set_se_translator`.
+    translator: usize,
+    /// Den hat er gerade vor sich.
+    foreign: cpp::Record,
     /// Wen dieser Thread bei falschen Angaben ruft
     wrong: usize,
     /// Texte, die bis zum nächsten Aufruf gelten

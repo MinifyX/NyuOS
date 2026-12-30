@@ -199,7 +199,7 @@ pub fn only_cpp(limited: bool, record: &Record) -> bool {
 }
 /// Behandler aller Funktionen mit `try` oder mit Objekten, die aufzuräumen sind.
 #[bridge::export]
-pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64, _context: u64,
+pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64, context: u64,
     found: *mut Dispatcher) -> i32 {
     let (record, found) = (&mut *record, &*found);
     let Some(place) = Place::new(frame, found) else { return 1 };
@@ -213,6 +213,9 @@ pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64,
             true if record.code == CONSOLIDATE => record.information[3] as i64 as i32,
             true => table.state_at(found.target),
         });
+        return 1;
+    }
+    if !table.tries.is_empty() && translated(record, context) {
         return 1;
     }
     // Der innerste passende Bereich steht in der Tabelle zuerst. Ein `catch` sieht nur, was in

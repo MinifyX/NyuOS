@@ -281,6 +281,8 @@ pub fn runtimes() {
     run("cpp2013", "pruefen", 0);
     run("cpp2010", "pruefen", 0);
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("ausnahmen", "", 0);
     run("ausnahmen", "beenden", 3);
@@ -294,6 +296,8 @@ pub fn runtimes() {
 /// Dasselbe für 32 Bit. Ausnahmen, Zahlen und Methoden sind dort anders gebaut.
 pub fn runtimes_32() {
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("sprache", "niemand", 0xc000_0409);
     run("c2013", "pruefen", 0);
