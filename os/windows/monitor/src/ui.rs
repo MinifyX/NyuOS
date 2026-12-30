@@ -393,7 +393,8 @@ impl<'a> Ui<'a> {
     pub fn sign(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
         self.sign_in(&Rect::sized(x, y, 24, 24), color, lines);
     }
-    fn sign_in(&self, place: &Rect, color: u32, lines: &[&[(i32, i32)]]) {
+    /// Dasselbe in einer anderen Größe, ohne Schein
+    pub fn sign_in(&self, place: &Rect, color: u32, lines: &[&[(i32, i32)]]) {
         let back = tint().map_or(color, grafik::readable);
         if !self.draws(place) {
             return;

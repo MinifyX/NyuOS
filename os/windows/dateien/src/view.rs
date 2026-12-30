@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, disk, folder::*, jobs, layer, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::key_of, art, connect, disk, folder::*, jobs, layer, net, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
-use ordner::{link::is_link, names::*, work::Info, Path};
+use ordner::{link::is_link, names::*, work::Info};
 
 pub const TABS: i32 = tabs::HEIGHT;
 const BAR: i32 = 50;
@@ -163,9 +163,9 @@ impl App {
         let split = self.tab().panes.len() > 1;
         let pane = &self.tab().panes[pane];
         let top = area.top + if split { 34 } else { 0 } + if pane.place == Place::Bin { 52 } else { 0 };
-        if pane.place == Place::Start {
+        if matches!(pane.place, Place::Start | Place::Network) {
             let body = Rect::new(area.left, top, area.right, area.bottom.max(top));
-            let page = start::Page::new(pane, body.width());
+            let page = if pane.place == Place::Network { net::page(pane, body.width()) } else { start::Page::new(pane, body.width()) };
             return Grid { head: Rect { bottom: top, ..body }, body, columns: 1, cell: (body.width(), LINE), list: true, count: pane.shown.len(), groups: Vec::new(), height: page.height, page: Some(page) };
         }
         let list = pane.view.look == Look::List;
@@ -198,6 +198,9 @@ impl App {
     }
     /// Beschreibt das ganze Fenster und zeichnet es, wenn `dc` nicht 0 ist.
     pub fn view(&self, client: Rect, dc: u64) -> Ui<'_> {
+        if let Some(connect) = &self.connect {
+            return connect::view(self, connect, client, dc);
+        }
         let mut ui = Ui::new(self, dc, client);
         if let Some(desk) = &self.desk {
             self.desk_items(desk, &mut ui);
@@ -310,6 +313,8 @@ impl App {
                     _ if job(tab).is_some() => grafik::loading(canvas, x, y, 18, ui::washed(INK), unsafe { client::kernel32::GetTickCount64() }),
                     Place::Start => art::lines(canvas, art::HOME, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Bin => art::lines(canvas, art::BIN, x, y, 18, ui::washed(ACCENT)),
+                    Place::Network => art::lines(canvas, net::NET, x, y, 18, ui::washed(net::COLOR)),
+                    Place::Folder(path) if parent(path).is_none() && disk::is_far(path) => art::lines(canvas, net::NAS, x, y, 18, ui::washed(net::COLOR)),
                     Place::Folder(path) if parent(path).is_none() => art::lines(canvas, art::DRIVE, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Folder(_) => art::draw(canvas, art::Kind::Folder, x, y, 18, ui::tint()),
                 }
@@ -336,7 +341,7 @@ impl App {
         let wide = ui.client.right >= NARROW;
         let looks: &[(Action, art::Lines, bool)] = &[(Action::Look, art::LIST, false), (Action::Split, art::SPLIT, self.tab().panes.len() > 1), (Action::Preview, art::PREVIEW, self.preview_on), (Action::More, art::MORE, false)];
         for (i, &(action, lines, on)) in looks.iter().filter(|one| wide || matches!(one.0, Action::Look | Action::More)).enumerate() {
-            self.glyph(ui, Rect::sized(find.right + 6 + 38 * i as i32, area.top + 9, 32, 32), action, lines, on, action != Action::Look || pane.place != Place::Start);
+            self.glyph(ui, Rect::sized(find.right + 6 + 38 * i as i32, area.top + 9, 32, 32), action, lines, on, action != Action::Look || !matches!(pane.place, Place::Start | Place::Network));
         }
         // Das Feld selbst liegt darüber, hier steht sein Rahmen und der Text, solange es verdeckt ist.
         ui.lift(&find, BUTTON_RADIUS, SURFACE, Height::Button);
@@ -423,7 +428,7 @@ impl App {
             }
         }
         if let Some(page) = grid.page.as_ref().filter(|_| !pane.loading || !pane.entries.is_empty()) {
-            self.draw_start(ui, index, &grid, page, active);
+            if pane.place == Place::Network { self.draw_network(ui, index, &grid, page, active) } else { self.draw_start(ui, index, &grid, page, active) }
         }
         for at in grid.visible(pane.scroll).filter(|_| grid.page.is_none()) {
             let cell = grid.cell(at).moved(0, -pane.scroll);
@@ -434,9 +439,13 @@ impl App {
         if pane.shown.is_empty() && pane.groups.is_empty() && !pane.loading && grid.page.is_none() {
             let text = match pane.error {
                 Some(5) => "Für diesen Ordner fehlen dir die Rechte.".into(),
+                Some(53 | 59 | 64 | 121) => disk::SILENT.into(),
+                Some(67) => "Diese Freigabe gibt es dort nicht.".into(),
+                Some(2 | 3) => "Diesen Ordner gibt es nicht mehr.".into(),
                 Some(error) => format!("Dieser Ordner {}.", disk::reason(error)),
                 None if !pane.filter.is_empty() => format!("Nichts gefunden zu „{}“.", pane.filter),
                 None if pane.place == Place::Bin => "Der Papierkorb ist leer.".into(),
+                None if pane.place.is_server() => "Dieses Gerät gibt keine Ordner frei.".into(),
                 None => "Dieser Ordner ist leer.".into(),
             };
             ui.write(Font::Normal, Rect::sized(grid.body.left + 12, grid.body.top + 40, grid.body.width() - 24, 24), MUTED, &text, CENTER);
@@ -656,6 +665,10 @@ impl App {
                 signs::card(ui, entry.path.first() == Some(&67), left, y, CANVAS);
                 y += 60;
             }
+            _ if entry.is_net() && entry.extra != Extra::Offer => {
+                ui.sign_in(&Rect::sized(left, y, 44, 44), net::COLOR, net::NAS);
+                y += 60;
+            }
             _ => {
                 self.draw_icon(ui, entry, CANVAS, left + (width - 96) / 2, y + 10, 96);
                 y += 126;
@@ -666,7 +679,17 @@ impl App {
             y += 22;
         }
         y += 8;
-        let mut facts: Vec<(&str, String)> = alloc::vec![("Art", if entry.is_drive() { "Laufwerk".into() } else { entry.kind.text(&entry.name) })];
+        let mut facts: Vec<(&str, String)> = alloc::vec![("Art", match &entry.extra {
+            Extra::Drive { .. } => "Laufwerk".into(),
+            Extra::Share { .. } => "Netzlaufwerk".into(),
+            Extra::Device { .. } => "Gerät im Netz".into(),
+            Extra::Offer => "Freigabe".into(),
+            _ => entry.kind.text(&entry.name),
+        })];
+        if let Extra::Share { space, remote, .. } = &entry.extra {
+            facts.push(("Liegt auf", remote.clone()));
+            facts.extend(space.iter().flat_map(|space| [("Frei", size(space.1)), ("Ganz", size(space.0))]));
+        }
         if let Extra::Drive { all, free } = entry.extra {
             if all > 0 {
                 facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
@@ -677,7 +700,7 @@ impl App {
         if let Some((width, height)) = real {
             facts.push(("Bild", format!("{width} × {height}")));
         }
-        if !entry.is_drive() {
+        if !entry.is_drive() && !entry.is_net() {
             let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.shows_favorites() { "Benutzt" } else { "Geändert" };
             facts.push((when, date(entry.time)));
         }
@@ -696,7 +719,7 @@ impl App {
         let pane = self.pane();
         // Auch was in einer zugeklappten Gruppe steckt, zählt mit.
         let all = if pane.groups.is_empty() { pane.shown.len() } else { pane.groups.iter().map(|group| group.count).sum() };
-        let mut left = if pane.place == Place::Start { count(pane.entries.iter().filter(|entry| entry.is_drive()).count(), "Ort", "Orte") + &full(pane) } else { count(all, "Eintrag", "Einträge") };
+        let mut left = if pane.place == Place::Start { count(pane.entries.iter().filter(|entry| entry.is_drive()).count(), "Ort", "Orte") + &full(pane) } else if pane.place == Place::Network { net::summary(pane) } else { count(all, "Eintrag", "Einträge") };
         let selected = pane.selected().count();
         if selected > 0 {
             left += &format!(", {} ausgewählt", number(selected as u64));
@@ -856,10 +879,14 @@ fn count_text(number: usize) -> String {
 pub fn crumbs(place: &Place) -> Vec<(String, Place)> {
     let Place::Folder(path) = place else { return alloc::vec![(place.title(), place.clone())] };
     let mut all: Vec<(String, Place)> = Vec::new();
-    let mut at: Option<Path> = Some(path.clone());
-    while let Some(path) = at {
-        at = parent(&path);
-        all.push((if path.len() <= 3 { text(&path[..2]) } else { text(name(&path)) }, Place::Folder(path)));
+    let mut at = Some(Place::Folder(path.clone()));
+    while let Some(place) = at.filter(|place| *place != Place::Start) {
+        at = net::above(&place);
+        let title = match &place {
+            Place::Folder(path) if path.len() <= 3 && path.get(1) == Some(&58) && !disk::is_far(path) => text(&path[..2]),
+            place => place.title(),
+        };
+        all.push((title, place));
     }
     all.reverse();
     all

@@ -287,8 +287,8 @@ macro_rules! calls {
             /// Verbindet mit einer Freigabe auf einem anderen Rechner oder trennt sie, siehe `share`. `letter` 0: ohne Laufwerk. Das kann einige
             /// Sekunden dauern.
             pub fn NyuChangeShare(action: u32, letter: u32, address: *const $crate::net::SocketAddress, text: *const u16, units: u64) -> $crate::Status;
-            /// Die Verbindungen des Benutzers, je Zeile `Buchstabe|\\server\freigabe|Benutzername|Zustand|Netz|Adresse`, oder mit `server` dessen Freigaben,
-            /// `Name|Art|Bemerkung`. Zeilen enden mit `\n`, `length` und `needed` zählen Bytes.
+            /// Die Verbindungen des Benutzers, je Zeile `Buchstabe|\\server\freigabe|Benutzername|Zustand|Netz|Adresse|verschlüsselt`, oder mit `server` dessen
+            /// Freigaben, `Name|Art|Rechte|Bemerkung`. Rechte: `w` schreiben, `r` nur lesen, `-` kein Zutritt, leer unbekannt. Zeilen enden mit `\n`, `length` und `needed` zählen Bytes.
             pub fn NyuQueryShares(server: *const u16, units: u64, buffer: *mut u16, length: u32, needed: *mut u32) -> $crate::Status;
             pub fn NyuHotKey(window: u32, number: u32, keys: u32) -> $crate::Status;
             /// Woran eine unserer Bibliotheken gescheitert ist, gleich bevor sie das Programm beendet. Steht dann im Ereignisprotokoll. `text` ist UTF-8.

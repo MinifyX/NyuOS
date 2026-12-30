@@ -148,7 +148,18 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 
 ## Ordner im Netz
 
-Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole. Danach stehen sie als Laufwerk in „Dateien“. Ein Fenster dafür kommt noch.
+Ordner auf einem NAS oder einem anderen PC stehen in „Dateien“ links unter „Netzwerk“.
+
+1. Klick auf „Netzwerk“ und dann auf „Verbinden“.
+2. Gib den Namen oder die IP-Adresse ein, dazu deinen Benutzernamen und dein Kennwort auf dem Gerät.
+3. Hake an, welche Freigaben du brauchst. Den Laufwerksbuchstaben kannst du ändern.
+
+- Die Seite „Netzwerk“ zeigt verbundene Laufwerke und die Geräte, bei denen du schon einmal warst. Dort siehst du ihre Freigaben, meldest dich an und wieder ab.
+- NyuOS sucht nicht von selbst nach Geräten im Netz. Beim ersten Mal gibst du die Adresse also ein.
+- Antwortet ein Gerät nicht, hört NyuOS nach einigen Sekunden auf. Abbrechen geht jederzeit.
+- Mit „Anmeldung merken“ liegt dein Kennwort verschlüsselt in deinem Konto.
+
+In der Konsole geht es auch:
 
 | Befehl | Was er macht |
 |---|---|

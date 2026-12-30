@@ -97,6 +97,7 @@ TESTS = {
     # Laufwerke im Netz, gegen den Dateiserver aus gegensmb.py
     "freigaben": [OK, "Freigaben: OK", "Test Freigaben: OK"],
     "freigaben-still": [OK, "Freigaben, stiller Server: OK", "Test Freigaben: OK"],
+    "verbinden": [OK, "Test Verbinden: OK"],
     "windows": [OK, "Test Installation: OK", "Test Standardorte: OK", "Test Windows-Bibliotheken: OK", "Konsole: Grüße",
                 "Ende: ohne Zeilenende", "Letzter Filter: e0123456",
                 "SetEnvironmentVariableX fehlt in kernel32.dll", "Bibliothek kernel99.dll fehlt",
@@ -152,7 +153,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -173,10 +174,10 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still"):
+for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -1505,7 +1506,7 @@ def run_test(boot, name, broken_sector):
         other.bind(("127.0.0.1", 0))
         viewer, viewer2 = probe.getsockname()[1], other.getsockname()[1]
     net = None
-    if name in CARDS or name == "agenten" or name.startswith("freigaben"):
+    if name in CARDS or name == "agenten" or name.startswith(("freigaben", "verbinden")):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))

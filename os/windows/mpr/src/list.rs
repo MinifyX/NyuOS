@@ -43,8 +43,8 @@ unsafe fn begin(scope: u32, kind: u32, below: Option<String>, handle: *mut u64) 
                 Err(status) => return error_of(status),
             };
             shares.lines().filter_map(|line| {
-                let mut parts = line.splitn(3, '|');
-                let (name, own, about) = (parts.next()?, parts.next()?.parse::<u32>().ok()?, parts.next()?);
+                let mut parts = line.splitn(4, '|');
+                let (name, own, about) = (parts.next()?, parts.next()?.parse::<u32>().ok()?, parts.nth(1)?);
                 // Verwaltungsfreigaben zeigt auch Windows nicht.
                 let kind = match own { 0 => DISK, 1 => PRINTER, _ => return None };
                 (!name.ends_with('$')).then(|| Entry { scope, kind, shown: SHARE, usage: CONNECTABLE, local: None, remote: format!("\\\\{server}\\{name}"), about: Some(about.into()) })

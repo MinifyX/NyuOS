@@ -148,7 +148,18 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 
 ## Folders on the network
 
-For now you connect folders on a NAS or another PC in the console. After that they show up as a drive in "Dateien" (Files). A window for this is still to come.
+Folders on a NAS or another PC are in "Dateien" (Files), on the left under "Netzwerk" (Network).
+
+1. Click "Netzwerk", then "Verbinden" (Connect).
+2. Enter the name or IP address, plus your user name and password on that device.
+3. Tick the shares you need. You can change the drive letter.
+
+- The "Netzwerk" page shows connected drives and the devices you have used before. There you see their shares, sign in and sign out.
+- NyuOS does not search the network for devices by itself, so you type the address the first time.
+- If a device does not answer, NyuOS stops after a few seconds. You can cancel at any time.
+- With "Anmeldung merken" (remember sign-in) your password is stored encrypted in your account.
+
+It also works in the console:
 
 | Command | What it does |
 |---|---|

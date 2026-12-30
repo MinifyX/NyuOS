@@ -24,6 +24,14 @@ pub fn shown_windows() -> Vec<u32> {
     DESKTOP.lock().as_ref().map_or(Vec::new(), |d| d.windows.iter().filter(|w| w.has(VISIBLE)).map(|w| w.id).collect())
 }
 
+/// Wem das vorderste Fenster gehört und wie hoch es ist. Daran sieht man, was ein Programm gerade zeigt.
+pub fn front_height() -> Option<(u32, i32)> {
+    let guard = DESKTOP.lock();
+    let desktop = guard.as_ref()?;
+    let window = desktop.windows.iter().rfind(|w| w.is_program() && w.has(VISIBLE))?;
+    Some((window.id, desktop.frame(window.id).height()))
+}
+
 /// Drückt in jedem sichtbaren Fenster F5 und liefert, wie lange dort schon etwas liegt, das niemand abholt.
 pub fn press_f5() -> u64 {
     let desktop = DESKTOP.lock();

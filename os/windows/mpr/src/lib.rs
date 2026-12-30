@@ -107,13 +107,16 @@ pub fn known() -> Vec<Known> {
         Some(Known { letter: letter.chars().next(), remote: remote.trim_end_matches('\\').to_string(), user: user.into(), state: state.parse().ok()?, net: net.into(), address })
     }).collect()
 }
-/// Unter welchen Adressen der Rechner zu erreichen ist
-unsafe fn addresses(server: &str) -> Vec<SocketAddress> {
+/// Unter welchen Adressen der Rechner zu erreichen ist. Ein Fehler ist es nur, wenn das Programm nicht ins Netz darf, sonst bleibt es leer.
+unsafe fn addresses(server: &str) -> Result<Vec<SocketAddress>, u32> {
     WSAStartup(0x202, [0u8; 512].as_mut_ptr());
     let hints = Info { flags: 0, family: 0, kind: 1, protocol: 6, length: 0, name: core::ptr::null(), address: core::ptr::null(), next: core::ptr::null() };
     let mut list = core::ptr::null();
-    if GetAddrInfoW(wide(server).as_ptr(), wide("445").as_ptr(), &hints, &mut list) != 0 {
-        return Vec::new();
+    match GetAddrInfoW(wide(server).as_ptr(), wide("445").as_ptr(), &hints, &mut list) {
+        0 => {}
+        // WSAEACCES: Die Firewall oder der Benutzer hat abgelehnt.
+        10013 => return Err(error_of(Status::ACCESS_DENIED)),
+        _ => return Ok(Vec::new()),
     }
     let (mut all, mut next) = (Vec::new(), list);
     while let Some(info) = next.as_ref() {
@@ -132,7 +135,7 @@ unsafe fn addresses(server: &str) -> Vec<SocketAddress> {
     FreeAddrInfoW(list);
     all.dedup();
     all.truncate(2); // Jede tote kostet Zeit.
-    all
+    Ok(all)
 }
 unsafe fn change(action: u32, letter: Option<char>, address: Option<&SocketAddress>, parts: &[&[u8]]) -> Status {
     // Einmal groß genug, damit beim Wachsen kein Stück vom Kennwort liegen bleibt.
@@ -187,7 +190,7 @@ unsafe fn connect(local: Option<&str>, remote: &str, user: Option<&str>, passwor
         change(SHARE_CONNECT, letter, None, &parts)
     } else {
         let mut status = Status::BAD_NETWORK_PATH;
-        for address in addresses(server) {
+        for address in addresses(server)? {
             status = change(SHARE_CONNECT, letter, Some(&address), &parts);
             if !matches!(status, Status::BAD_NETWORK_PATH | Status::NETWORK_UNREACHABLE) {
                 break;
