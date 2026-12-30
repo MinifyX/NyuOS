@@ -142,6 +142,7 @@ mod places;
 mod scale;
 mod services;
 mod sound;
+mod spelling;
 mod standing;
 mod slashes;
 mod streams;
@@ -566,6 +567,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "json" => {
             same(&winrt::json(), include_str!("winrt/json.txt"));
             say!("Json: OK");
+        }
+        "schreibweise" => {
+            same(&spelling::run(), include_str!("spelling.txt"));
+            say!("Schreibweise: OK");
         }
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));
