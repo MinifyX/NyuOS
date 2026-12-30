@@ -77,7 +77,26 @@ Then restart. There is no switch in the settings yet.
 
 ### Measurement
 
-@@MESSUNG@@
+On this PC composing on the card is not faster, and menus are even slower. That is why it is off by default.
+
+Measured with `messen.py` and WHPX, median of three runs, in milliseconds. Other programs were allowed to compile at the same time, so small differences mean nothing.
+
+| Screen | Composed by | Frame to frame | Delay | Computing per frame | Start menu | Menu |
+|---|---|---:|---:|---:|---:|---:|
+| 1280 x 800 | Processor, card without 3D | 8.10 | 5.04 | 1.15 | 5.43 | 9.40 |
+| 1280 x 800 | Processor, card with 3D | 8.10 | 4.94 | 1.41 | 6.60 | 9.63 |
+| 1280 x 800 | Card | 8.10 | 5.22 | 1.54 | 14.51 | 13.49 |
+| 1920 x 1080 | Processor, card without 3D | 8.11 | 4.97 | 1.39 | 5.27 | 9.61 |
+| 1920 x 1080 | Processor, card with 3D | 8.11 | 4.54 | 1.30 | 5.40 | 9.57 |
+| 1920 x 1080 | Card | 8.10 | 5.30 | 1.53 | 9.78 | 14.71 |
+| 1920 x 1080, glass taskbar | Processor, card with 3D | 8.10 | 5.92 | 2.30 | 13.61 | 10.46 |
+| 1920 x 1080, glass taskbar | Card | 8.10 | 5.95 | 2.43 | 19.80 | 15.99 |
+
+- The card takes almost all of the shadows and windows off the processor. At 1920 x 1080 without glass that is about 0.7 ms per frame.
+- In return the way to the card costs about 1.3 ms per frame, 2.2 ms with glass: uploading, sending commands and waiting. Without composing on the card, showing takes only about 0.1 to 0.2 ms.
+- Glass, taskbar, menus and pointer are still drawn by the processor.
+
+It will probably only pay off once fewer orders wait one by one and the glass is made on the card too. That has not been measured.
 
 ## How to continue
 

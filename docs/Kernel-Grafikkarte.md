@@ -77,7 +77,26 @@ Danach neu starten. Einen Schalter in den Einstellungen gibt es noch nicht.
 
 ### Messung
 
-@@MESSUNG@@
+Auf diesem PC ist das Zusammensetzen auf der Karte nicht schneller, bei den Menüs sogar langsamer. Deshalb ist es ab Werk aus.
+
+Gemessen mit `messen.py` und WHPX, Median aus drei Läufen, in Millisekunden. Andere Programme durften nebenher übersetzen, kleine Unterschiede sagen deshalb nichts.
+
+| Bildschirm | Zusammensetzen | Bild zu Bild | Verzögerung | Rechnen je Bild | Startmenü | Menü |
+|---|---|---:|---:|---:|---:|---:|
+| 1280 x 800 | Prozessor, Karte ohne 3D | 8,10 | 5,04 | 1,15 | 5,43 | 9,40 |
+| 1280 x 800 | Prozessor, Karte mit 3D | 8,10 | 4,94 | 1,41 | 6,60 | 9,63 |
+| 1280 x 800 | Karte | 8,10 | 5,22 | 1,54 | 14,51 | 13,49 |
+| 1920 x 1080 | Prozessor, Karte ohne 3D | 8,11 | 4,97 | 1,39 | 5,27 | 9,61 |
+| 1920 x 1080 | Prozessor, Karte mit 3D | 8,11 | 4,54 | 1,30 | 5,40 | 9,57 |
+| 1920 x 1080 | Karte | 8,10 | 5,30 | 1,53 | 9,78 | 14,71 |
+| 1920 x 1080, Leiste aus Glas | Prozessor, Karte mit 3D | 8,10 | 5,92 | 2,30 | 13,61 | 10,46 |
+| 1920 x 1080, Leiste aus Glas | Karte | 8,10 | 5,95 | 2,43 | 19,80 | 15,99 |
+
+- Die Karte nimmt dem Prozessor Schatten und Fenster fast ganz ab. Bei 1920 x 1080 ohne Glas sind das zusammen etwa 0,7 ms je Bild.
+- Dafür kostet der Weg zur Karte etwa 1,3 ms je Bild, mit Glas 2,2 ms: hochladen, Befehle schicken und warten. Ohne Zusammensetzen braucht das Zeigen nur etwa 0,1 bis 0,2 ms.
+- Glas, Leiste, Menüs und Zeiger zeichnet weiter der Prozessor.
+
+Lohnen dürfte es sich erst, wenn weniger Aufträge einzeln warten und auch das Glas auf der Karte entsteht. Gemessen ist das nicht.
 
 ## Wie es weitergeht
 
