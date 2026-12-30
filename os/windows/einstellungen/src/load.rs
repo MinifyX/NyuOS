@@ -209,8 +209,7 @@ unsafe fn signer(bytes: &[u8]) -> Option<String> {
     let mut ticks = 0;
     GetSystemTimeAsFileTime(&mut ticks);
     let now = (ticks / 10_000_000).saturating_sub(11_644_473_600);
-    let read = |name| crate::wallpaper::read_file(name).unwrap_or_default();
-    let roots = zert::Roots::for_programs(read(r"C:\Windows\Aussteller.bin")).with_blocked(read(r"C:\Windows\Gesperrt.bin"));
+    let roots = zert::Roots::for_programs(secure::program_roots()).with_blocked(secure::blocked());
     zert::signer(bytes, &roots, now, &mut |path| zert::revoked::worst(&secure::revoked(path, false))).ok()
 }
 /// Ist die Datei von dieser Firma? Das Handle erlaubt niemandem zu schreiben, solange es offen ist.

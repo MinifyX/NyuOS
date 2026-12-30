@@ -86,7 +86,7 @@ Der Kernel prüft Unterschriften unter Programmen selbst, siehe `os/kernel/src/s
 
 Welchen Ausstellern NyuOS bei Programmen glaubt, steht im Microsoft Trusted Root Program. Von dort kommen zwei Listen: Aussteller mit ihren Regeln (`authroot.stl`) und gesperrte Zertifikate (`disallowedcert.stl`).
 
-- Die erste gilt nur für Programme und Zeitstempel. Bei verschlüsselten Verbindungen gilt weiter die Liste von Mozilla. Die Sperrliste gilt überall.
+- Die erste gilt nur für Programme und Zeitstempel. Bei verschlüsselten Verbindungen gilt weiter die Liste von Mozilla. Die Sperrliste gilt überall. Lässt sie sich nicht lesen, gilt gar kein Zertifikat.
 - NyuOS bringt eine Fassung mit und holt einmal am Tag die neue. Das macht `aussteller.exe` in einem Container.
 - Ob eine Liste wirklich von Microsoft und neuer ist, prüft der Kernel selbst, siehe `os/kernel/src/authorities.rs` und `os/zert/src/lists.rs`. Eine ältere nimmt er nie an.
 - Abschalten geht wie bei Windows: `DisableRootAutoUpdate` = 1 unter `HKLM\Software\Policies\Microsoft\SystemCertificates\AuthRoot`.

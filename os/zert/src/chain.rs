@@ -31,8 +31,11 @@ impl Roots {
     pub fn for_programs(list: Vec<u8>) -> Self {
         Roots { programs: list, ..Roots::new(Vec::new()) }
     }
-    /// Die Sperrliste gehört zu jeder Prüfung.
+    /// Die Sperrliste gehört zu jeder Prüfung. Lässt sie sich nicht ganz lesen, gilt kein Zertifikat, sonst ginge dann Gesperrtes durch.
     pub fn with_blocked(mut self, list: Vec<u8>) -> Self {
+        if !lists::is_whole(&list) {
+            return Roots::new(Vec::new());
+        }
         self.blocked = list;
         self
     }
@@ -47,25 +50,41 @@ impl Roots {
         self
     }
     /// Alle, die für diesen Rechner gelten
-    fn for_host(&self, host: Option<&Host>) -> Vec<Certificate<'_>> {
+    fn for_host(&self, host: Option<&Host>) -> impl Iterator<Item = Listed<'_>> {
         let limited = self.limited.as_ref().filter(|(_, area)| host.is_some_and(|host| host.is_below(area)));
-        self.iter().chain(limited.into_iter().flat_map(|(more, _)| read_all(more))).collect()
+        self.listed().chain(limited.into_iter().flat_map(|(more, _)| split(more)))
     }
     /// Steht es selbst in der Liste, auch wenn es nur für manche Rechner gilt?
     pub fn has(&self, raw: &[u8]) -> bool {
-        self.iter().chain(self.limited.iter().flat_map(|(more, _)| read_all(more))).any(|one| one.raw == raw)
+        self.listed().chain(self.limited.iter().flat_map(|(more, _)| split(more))).any(|one| one.1 == raw) && Certificate::read(raw).is_ok()
     }
     pub fn iter(&self) -> impl Iterator<Item = Certificate<'_>> {
-        read_all(&self.all).chain(lists::entries(&self.programs).filter_map(|(rule, raw)| Some(Certificate { rule: Some(rule), ..Certificate::read(raw).ok()? })))
+        self.listed().filter_map(read)
+    }
+    /// Alle so, wie sie in der Liste stehen
+    pub fn raw(&self) -> impl Iterator<Item = &[u8]> {
+        self.listed().map(|one| one.1)
+    }
+    fn listed(&self) -> impl Iterator<Item = Listed<'_>> {
+        split(&self.all).chain(lists::entries(&self.programs).map(|(rule, raw)| (Some(rule), raw)))
     }
 }
-fn read_all(mut rest: &[u8]) -> impl Iterator<Item = Certificate<'_>> {
+/// Ein noch nicht gelesenes Stammzertifikat und seine Regel
+type Listed<'a> = (Option<lists::Rule>, &'a [u8]);
+fn read((rule, raw): Listed) -> Option<Certificate> {
+    Some(Certificate { rule, ..Certificate::read(raw).ok()? })
+}
+/// Die, bei denen ein Weg aus diesen Zertifikaten enden kann. Alle anderen ganz zu lesen dauerte länger als der Rest der Prüfung.
+fn fitting<'a>(roots: impl Iterator<Item = Listed<'a>>, own: &Certificate, given: &[Certificate]) -> Vec<Certificate<'a>> {
+    roots.filter(|one| one.1 == own.raw || Certificate::subject_of(one.1).is_some_and(|name| name == own.issuer || given.iter().any(|given| given.issuer == name))).filter_map(read).collect()
+}
+fn split(mut rest: &[u8]) -> impl Iterator<Item = Listed<'_>> {
     core::iter::from_fn(move || {
         let (length, after) = rest.split_first_chunk()?;
         let (one, after) = after.split_at_checked(u32::from_le_bytes(*length) as usize)?;
         rest = after;
-        Some(one)
-    }).filter_map(|raw| Certificate::read(raw).ok())
+        Some((None, one))
+    })
 }
 
 struct Search<'a> {
@@ -177,14 +196,15 @@ pub struct Trace {
 }
 /// Was am Weg von `own` zu einem Stammzertifikat nicht stimmt, und der Weg selbst. Ohne `purpose` ist jeder Zweck recht.
 pub fn trace(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Option<&[u8]>, now: u64) -> Trace {
-    trace_to(own, given, roots.iter().collect(), &roots.blocked, purpose, now)
+    trace_to(own, given, roots.listed(), &roots.blocked, purpose, now)
 }
 /// Der Weg von jemandem, der die Zeit einer Unterschrift bestätigt
 pub(crate) fn trace_stamp(own: Certificate, given: &[Vec<u8>], roots: &Roots, then: u64) -> Trace {
-    trace_to(own, given, roots.iter().chain(read_all(&roots.stamps)).collect(), &roots.blocked, Some(STAMPS), then)
+    trace_to(own, given, roots.listed().chain(split(&roots.stamps)), &roots.blocked, Some(STAMPS), then)
 }
-fn trace_to(own: Certificate, given: &[Vec<u8>], roots: Vec<Certificate>, blocked: &[u8], purpose: Option<&[u8]>, now: u64) -> Trace {
-    let given = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
+fn trace_to<'a>(own: Certificate, given: &[Vec<u8>], roots: impl Iterator<Item = Listed<'a>>, blocked: &[u8], purpose: Option<&[u8]>, now: u64) -> Trace {
+    let given: Vec<_> = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
+    let roots = fitting(roots, &own, &given);
     let mut search = Search { blocked, given, roots, now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
     let (mut faults, mut path) = (Vec::new(), alloc::vec![own]);
     // Steht das eigene selbst in der Liste, ist der Weg schon zu Ende.
@@ -214,8 +234,8 @@ pub fn describe(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Opt
     if good.is_trusted {
         return good;
     }
-    let given = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
-    let mut search = Search { blocked: &roots.blocked, given, roots: roots.iter().collect(), now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
+    let given: Vec<_> = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
+    let mut search = Search { blocked: &roots.blocked, roots: fitting(roots.listed(), &own, &given), given, now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
     let (mut path, mut faults) = (alloc::vec![own], Vec::new());
     let mut ends_well = false;
     while path.len() <= DEEPEST && search.signatures < MOST_SIGNATURES && !ends_well {

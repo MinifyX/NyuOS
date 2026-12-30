@@ -428,6 +428,13 @@ mod lists {
             assert!(result.is_none() || result == good, "Byte {at}");
         }
     }
+    /// Der schnelle Blick auf den Inhaber sieht bei jedem Aussteller aus der echten Liste dasselbe wie das ganze Lesen.
+    #[test]
+    fn subjects() {
+        let roots = Roots::for_programs(include_bytes!("../../daten/aussteller.bin").to_vec());
+        assert!(roots.iter().count() > 300 && roots.iter().count() == roots.raw().count());
+        assert!(roots.iter().all(|one| Certificate::subject_of(one.raw()) == Some(one.subject())));
+    }
     #[test]
     fn only_newer() {
         let old = make("liste-frei", &[]).unwrap();
@@ -454,10 +461,12 @@ mod lists {
         }
     }
     #[test]
-    fn broken_files_block_nothing_and_vouch_for_nobody() {
+    fn broken_files_vouch_for_nobody() {
         for bytes in [&b""[..], b"NyuListe", &[7; 100]] {
             assert_eq!(Roots::for_programs(bytes.to_vec()).iter().count(), 0);
-            assert!(!faults(&Roots::for_programs(make("liste-frei", &[]).unwrap()).with_blocked(bytes.to_vec()), PROGRAMS).contains(&Fault::Blocked));
+            // Ohne lesbare Sperrliste gilt gar nichts mehr, auch nicht bei Verbindungen.
+            let roots = Roots::for_programs(make("liste-frei", &[]).unwrap()).with_blocked(bytes.to_vec());
+            assert!(roots.iter().count() == 0 && faults(&roots, PROGRAMS).contains(&Fault::Unknown));
         }
         let good = make("liste-frei", &[]).unwrap();
         for end in 0..good.len() {

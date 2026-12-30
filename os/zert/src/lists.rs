@@ -261,10 +261,18 @@ pub(crate) fn is_blocked(bytes: &[u8], one: &Certificate) -> bool {
         return false;
     }
     let names = [one.signed_sum(), one.key_bits().map(|bits| Md5::of(&[bits]).to_vec())];
-    core::iter::from_fn(|| {
-        let (&length, after) = rest.split_first()?;
-        let (name, after) = after.split_at_checked(length.into())?;
-        rest = after;
-        Some(name)
-    }).any(|name| names.iter().flatten().any(|own| own == name))
+    core::iter::from_fn(|| next_blocked(&mut rest)).any(|name| names.iter().flatten().any(|own| own == name))
+}
+fn next_blocked<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let (&length, after) = rest.split_first()?;
+    let (name, after) = after.split_at_checked(length.into())?;
+    *rest = after;
+    Some(name)
+}
+/// Ist die Sperrliste vom Datenträger da, nicht leer und bis zum Ende lesbar?
+pub(crate) fn is_whole(bytes: &[u8]) -> bool {
+    let mut rest = head(bytes).map_or(&[][..], |head| head.2);
+    let is_filled = !rest.is_empty();
+    while next_blocked(&mut rest).is_some() {}
+    is_filled && rest.is_empty()
 }

@@ -270,6 +270,17 @@ impl<'a> Certificate<'a> {
     pub fn is_named(&self, host: &str) -> bool {
         name::Host::read(host).is_some_and(|host| name::check(self, &host).is_ok())
     }
+    /// Nur der Inhaber, ohne alles andere zu lesen. In der Liste von Microsoft stehen hunderte, und zu einem Weg passen höchstens ein paar.
+    fn subject_of(raw: &'a [u8]) -> Option<&'a [u8]> {
+        let mut fields = Der(raw).inside(SEQUENCE)?.inside(SEQUENCE)?;
+        fields.maybe(0xa0)?;
+        fields.take(INTEGER)?;
+        // Verfahren, Aussteller und Zeiten
+        for _ in 0..3 {
+            fields.any()?;
+        }
+        fields.take(SEQUENCE)
+    }
     fn parse(raw: &'a [u8]) -> Option<Self> {
         let mut outer = Der(raw);
         let mut all = outer.inside(SEQUENCE)?;
