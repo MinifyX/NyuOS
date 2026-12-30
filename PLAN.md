@@ -987,7 +987,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - Einbinden nur für jetzt oder dauerhaft.
   - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
-- **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt.
+- **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt. Ausführlich im Abschnitt „Remotedesktop: verbinden und verbinden lassen“, noch nicht gebaut.
   - **Mehrere Leute gleichzeitig,** auch auf einem normalen PC, anders als bei Windows 11. Das lässt sich in den Einstellungen ein- und ausschalten.
   - Vor dem Bauen klären: was passiert, wenn derselbe Benutzer am Gerät und von fern angemeldet ist, und wer sich von fern anmelden darf. Die Seite in den Einstellungen kommt vorher als Bild.
 - **Mehrere Datenträger (gebaut am 25.12.2026):** bis zu 8 Datenträger mit GPT oder MBR, jede FAT32-Partition bekommt ab `D:` einen eigenen Buchstaben. `C:` liegt immer auf dem ersten Datenträger. Dateien, Konsole, Einstellungen und „Über dieses System“ zeigen alle, jedes Laufwerk hat seinen eigenen Papierkorb und eigene Rechte. Verschieben auf ein anderes Laufwerk kopiert und löscht das Original erst, wenn die Kopie ganz geschrieben ist.
@@ -1557,6 +1557,41 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
 - **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
 - **Auch für Windows,** wie die anderen Apps
 - **Reihenfolge:** Entwurf zeigen, dann Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+
+### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
+
+Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem Windows zusammenpassen.
+
+**Das Programm „Remotedesktop“ (wie `mstsc`):**
+
+- **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
+- `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
+- Vollbild mit einer Leiste, die oben verschwindet. Mehrere Verbindungen als Tabs oder eigene Fenster. Bildgröße und Skalierung passen sich beim Ziehen des Fensters an
+- Zwischenablage mit Text, Bildern und Dateien, Ton in beide Richtungen, dazu Laufwerke, Drucker, Kamera und mehrere Bildschirme, jedes einzeln freigegeben. Laufwerke sind ab Werk aus
+- Tastenkürzel gehen im Vollbild an den anderen Rechner, umschaltbar
+- Gateway und Verbindungen über einen Vermittler (RD Gateway, RD Web), denn Firmen nutzen das
+- Kennwörter liegen im Speicher aus P2, nie in der `.rdp`-Datei
+- **Schutz:** nur mit Anmeldung vor dem Verbindungsaufbau (NLA) und TLS. Ein unbekanntes Zertifikat wird einmal gezeigt und gemerkt, ändert es sich, warnt NyuOS deutlich. Was vom anderen Rechner kommt, wird in einem eigenen Prozess ohne Rechte entpackt
+
+**NyuOS fernsteuern lassen:**
+
+- **RD2:** ab Werk aus. Anschalten in den Einstellungen unter System, dann verbindet sich jeder RDP-Client, auch `mstsc` von Windows und die Apps auf Handy und Tablet
+- Man meldet sich mit dem eigenen Benutzer an und findet seine Sitzung, wie man sie verlassen hat. Der Bildschirm am Gerät ist solange gesperrt
+- Nur mit NLA und TLS, nur für ausgewählte Benutzer, ab Werk nur im eigenen Netz. Zu viele falsche Versuche sperren den Absender für eine Weile. Eine Anzeige in der Leiste zeigt, wer verbunden ist, ein Klick trennt
+- Schnell bleibt es durch Übertragen nur der geänderten Teile, bei Video mit H.264 (hängt an 9.2a)
+- **Hilfe geben:** jemanden mit Code einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen. Kommt nach RD2
+
+**Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
+
+**Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
+
+### Keine Attrappen bei Windows-Funktionen (Mini, 30.12.2026)
+
+Eine Funktion, die Erfolg meldet und nichts tut, führt Programme in die Irre. Spotify hing an `CoIncrementMTAUsage`, das nur so tat, als würde es zählen.
+
+- Neue und geänderte Funktionen tun, was Windows tut, gemessen an echtem Windows
+- Geht etwas noch nicht, kommt der passende Fehler zurück. Dann nimmt das Programm seinen Ersatzweg oder sagt, was fehlt
+- Alle vorhandenen Attrappen werden aufgelistet und nach Schaden sortiert abgearbeitet, zuerst die, auf die Browser, .NET, Office und Spiele bauen
 
 ### Controller (Wunsch vom 30.12.2026)
 
