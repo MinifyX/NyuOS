@@ -70,6 +70,8 @@ fn reason(trouble: Trouble) -> u32 {
         Trouble::Denied => 9,
     }
 }
+/// So fein fährt der Balken.
+const FINE: i32 = 64;
 /// Neues vom Thread, der lädt: Nummer des Anlaufs und `News::code`
 pub const HEARD: u32 = 0x8010;
 /// Der Anlauf, der noch zählt. Daran merkt der Thread, dass er aufhören soll.
@@ -98,6 +100,8 @@ pub struct Page {
     getting: Getting,
     /// Womit das letzte Installationsprogramm aufgehört hat, wenn es ein Fehler war
     ended: u32,
+    /// So weit steht der Balken gerade, in Teilen von `FINE` je Prozent. Er fährt dem Stand hinterher.
+    shown: i32,
     /// Symbole installierter Programme in einer Größe, 0 = es hat keins
     icons: RefCell<Vec<(Vec<u16>, i32, u64)>>,
 }
@@ -228,6 +232,19 @@ impl Page {
         let done = task(page).is_some_and(|at| choose(&TASKS[at], program));
         self.refresh(page);
         if done { Ok(()) } else { Err("Dieses Programm lässt sich dafür nicht verwenden.") }
+    }
+    /// Ein Schritt des Balkens. Liefert, ob er noch unterwegs ist, und was neu zu zeichnen ist.
+    pub fn advance(&mut self, client: &Rect, scroll: i32) -> (bool, Option<Rect>) {
+        let Some((which, _)) = self.getting.running() else {
+            self.shown = 0;
+            return (false, None);
+        };
+        let (old, goal) = (self.shown, self.getting.whole() as i32 * FINE);
+        // Erst schnell, dann sanft
+        let new = if goal > old { old + ((goal - old) / 16).max(1) } else { goal };
+        self.shown = new;
+        let list = self.cards(client, scroll)[0];
+        (new != goal, (new != old).then(|| Rect::sized(list.left, list.top + ROW * which as i32, list.width(), ROW)))
     }
     fn stop(&mut self) {
         ROUND.store(self.getting.stop(), Relaxed);
@@ -412,6 +429,7 @@ impl Page {
         app.radio(dc, &Rect { right: area.left + 2 * TILE_GAP + 20, ..*area }, action, self.is_chosen(app.page, at));
         let tile = Rect::sized(area.left + TILE_GAP + 32, area.top + 9, 36, 36);
         self.logo(app, dc, &tile, entry.browser, &entry.program, &entry.name);
+        let mut about = &*entry.about;
         let (right, narrow) = (area.right - TILE_GAP, area.width() < 480);
         let state = |strokes, ink: u32, text: &str| {
             let width = NORMAL.width(text, 14) + 2;
@@ -420,27 +438,32 @@ impl Page {
             width + 34
         };
         let room = match self.getting.running().filter(|now| app.page == BROWSER && entry.browser == Some(now.0)) {
-            Some((_, News::Percent(percent))) => {
-                let stop = Action::Default(Do::Stop);
-                let button = Rect::sized(right - 97, area.top + 11, 97, 32);
-                app.button(dc, &button, stop, "Abbrechen");
-                write(dc, normal, Rect { left: button.left - 60, right: button.left - 12, ..*area }, MUTED, &format!("{percent} %"), LINE | 2);
-                if narrow {
-                    160
-                } else {
-                    let bar = Rect::sized(button.left - 60 - 110, area.top + 23, 110, 8);
+            Some((_, news)) => {
+                // Was schon installiert wird, lässt sich nicht mehr abbrechen.
+                let mut right = right;
+                if let News::Percent(_) = news {
+                    let button = Rect::sized(right - 97, area.top + 11, 97, 32);
+                    app.button(dc, &button, Action::Default(Do::Stop), "Abbrechen");
+                    right = button.left - 12;
+                }
+                let shown = self.shown;
+                write(dc, normal, Rect { left: right - 48, right, ..*area }, MUTED, &format!("{} %", shown / FINE), LINE | 2);
+                let mut room = area.right - TILE_GAP - right + 60;
+                if !narrow {
+                    let bar = Rect::sized(right - 48 - 122, area.top + 23, 110, 8);
                     pill(dc, &bar, color(BORDER));
                     // Unter 8 Punkten wäre es kein Balken mit runden Enden mehr.
-                    pill(dc, &Rect { right: bar.left + (110 * percent as i32 / 100).max(8), ..bar }, color(page_color(STORAGE)));
-                    280
+                    pill(dc, &Rect { right: bar.left + (110 * shown / (100 * FINE)).max(8), ..bar }, color(page_color(STORAGE)));
+                    room += 122;
                 }
+                about = if let News::Percent(_) = news { "Wird geladen …" } else { "Wird installiert …" };
+                room
             }
-            Some(_) => state(sign::LOAD, MUTED, "Wird installiert …"),
             None if app.page != BROWSER => 0,
             None if entry.program.is_empty() => state(sign::LOAD, MUTED, "Nicht installiert"),
             None => state(sign::CHECK, page_color(NETWORK), "Installiert"),
         };
-        label(dc, &Rect { left: tile.right - TILE_GAP + 12, ..*area }, &entry.name, &entry.about, room);
+        label(dc, &Rect { left: tile.right - TILE_GAP + 12, ..*area }, &entry.name, about, room);
     }
 }
 /// Farbiges Feld mit dem ersten Buchstaben
@@ -467,6 +490,7 @@ pub unsafe fn act(window: u64, what: Do) {
                 Some(which) if app.defaults.getting.running().is_some_and(|now| now.0 == which) => Ok(()),
                 Some(which) => {
                     let round = app.defaults.getting.start(which);
+                    app.defaults.shown = 0;
                     ROUND.store(round, Relaxed);
                     if !disk::thread(work, (window, round, which)) {
                         app.defaults.getting.hear(round, News::Failed(NO_ROOM));
@@ -503,6 +527,6 @@ pub unsafe fn settle(window: u64) {
 }
 /// `None`, wenn nichts gewählt wurde. Dass es kein Programm ist, sagt sonst der Aufrufer.
 unsafe fn pick_program(window: u64) -> Option<String> {
-    let picked = open_file(window, "Programm auswählen", "Programme (*.exe)\0*.exe\0", &wide(r"C:\Programme"))?;
+    let picked = pick::choose(window, "Programm auswählen")?;
     Some(if picked.to_lowercase().ends_with(".exe") { picked } else { String::new() })
 }

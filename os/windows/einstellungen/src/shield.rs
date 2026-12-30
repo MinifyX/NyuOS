@@ -683,7 +683,7 @@ pub unsafe fn act(window: u64, what: Do) {
             }
         }
         Do::AddProgram => {
-            if let Some(program) = open_file(window, "Programm erlauben", "Programme (*.exe)\0*.exe\0", &wide(r"C:\Programme")) {
+            if let Some(program) = pick::choose(window, "Programm erlauben") {
                 change(window, SHIELD_PROGRAM, 1, &program);
             }
         }

@@ -48,6 +48,7 @@ mod names;
 mod naming;
 mod network;
 mod news;
+mod pick;
 mod places;
 mod preview;
 mod rebind;
@@ -1983,6 +1984,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         defaults::HEARD => {
             let result = app(window).map_or(Ok(()), |app| app.defaults.heard(app.page, first as u32, getting::News::from(second)));
             defaults::settle(window);
+            SetTimer(window, SLIDE, 15, 0);
             complain(window, result.as_ref().map(|_| ()).map_err(|why| &**why));
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
@@ -2017,7 +2019,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 return 0;
             }
             if first == SLIDE {
-                let (moves, area) = if app.page == TONE { app.tones.advance(&size(window), app.scroll) } else { app.bar.advance(&size(window), app.scroll) };
+                let (moves, area) = if app.page == TONE { app.tones.advance(&size(window), app.scroll) } else if app.page == BROWSER { app.defaults.advance(&size(window), app.scroll) } else { app.bar.advance(&size(window), app.scroll) };
                 if let Some(area) = area {
                     InvalidateRect(window, &area, 0);
                 }

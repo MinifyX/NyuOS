@@ -458,7 +458,7 @@ pub unsafe fn act(window: u64, what: Do) {
             return crate::act(window, Action::Page(AGENT));
         }
         Do::Add => {
-            if let Some(program) = open_file(window, "Agent hinzufügen", "Programme (*.exe)\0*.exe\0", &wide(r"C:\Programme")) {
+            if let Some(program) = pick::choose(window, "Agent hinzufügen") {
                 if !disk::open(OWN, &format!("/neueragent \"{program}\"")) {
                     complain(window, Err("Das Fenster dafür ließ sich nicht öffnen."));
                 }
