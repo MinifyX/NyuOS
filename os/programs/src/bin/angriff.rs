@@ -2009,7 +2009,7 @@ unsafe fn clipboard() {
     let (spot, show) = (|at: usize, to: [u32; 2]| LockLook { spots: core::array::from_fn(|i| if i == at { to } else { [AUTO; 2] }), ..first },
         |show: Show| LockLook { shows: [[Show::default(); MOST_SHOWS], [Show::default(), Show::default(), show], [Show::default(); MOST_SHOWS]], ..first });
     for bad in [LockLook { flags: 256, ..first }, LockLook { size: 3, ..first }, LockLook { bold: 2, ..first }, LockLook { place: [1001, 0], ..first },
-        LockLook { sky: [0, 0x100_0000], ..first }, LockLook { reserved: 1, ..first }, LockLook { rest: 1, ..first },
+        LockLook { sky: [0, 0x100_0000], ..first }, LockLook { reserved: 1, ..first }, LockLook { trails: 1, ..first }, LockLook { trails: u32::MAX, cells: 8, ..first },
         LockLook { pace: [0, 0, 101], ..first }, spot(SPOT_DATE, [AUTO, 5]), spot(SPOT_INPUT, [500, 1001]), spot(SPOT_POWER, [AUTO - 1; 2]),
         show(Show { kind: SHOW_SPARKS + 1, ..Show::default() }), show(Show { kind: SHOW_SNOW, amount: 101, ..Show::default() }),
         show(Show { wind: 101, ..Show::default() }), show(Show { speed: u32::MAX, ..Show::default() })] {

@@ -259,19 +259,35 @@ pub fn drawn(canvas: &mut Canvas, strokes: &[Stroke], left: i32, top: i32, size:
         lines.extend(points.windows(2).map(|two| (two[0], two[1])));
     }
     let half = to(wide / 2).max(150);
+    // Weiter weg färbt ein Strich nichts mehr. Die 2 sind Luft fürs Runden.
+    let reach = half + 128 + 2;
+    let mut near: Vec<(Line, i64, i64)> = Vec::with_capacity(lines.len());
     canvas.real().rows(&Rect::sized(left, top, size, size), |y, first, row| {
+        let y = i64::from(y - top) * 256 + 128;
+        near.clear();
+        near.extend(lines.iter().filter(|(a, b)| (a.1.min(b.1) - reach..=a.1.max(b.1) + reach).contains(&y)).map(|&(a, b)| ((a, b), a.0.min(b.0) - reach, a.0.max(b.0) + reach)));
+        if near.is_empty() && dots.is_empty() {
+            return;
+        }
         for (x, pixel) in (first..).zip(row) {
-            let at = (i64::from(x - left) * 256 + 128, i64::from(y - top) * 256 + 128);
-            let line = lines.iter().map(|&line| half - away(at, line)).max().unwrap_or(-256);
-            let dot = dots.iter().map(|&(middle, radius)| radius - length(at.0 - middle.0, at.1 - middle.1)).max().unwrap_or(-256);
+            let x = i64::from(x - left) * 256 + 128;
+            // Die Wurzel braucht nur der nächste.
+            let line = near.iter().filter(|one| (one.1..=one.2).contains(&x)).map(|one| away((x, y), one.0)).min().map_or(-256, |square| half - root(square));
+            let dot = dots.iter().map(|&(middle, radius)| radius - length(x - middle.0, y - middle.1)).max().unwrap_or(-256);
             *pixel = mix(*pixel, color, (128 + line.max(dot)).clamp(0, 255) as u32);
         }
     });
 }
-/// Abstand zu einer Strecke
-fn away((x, y): (i64, i64), (a, b): ((i64, i64), (i64, i64))) -> i64 {
+type Line = ((i64, i64), (i64, i64));
+/// Abstand zu einer Strecke, im Quadrat
+fn away((x, y): (i64, i64), (a, b): Line) -> i64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let part = ((x - a.0) * dx + (y - a.1) * dy).clamp(0, dx * dx + dy * dy);
     let whole = (dx * dx + dy * dy).max(1);
-    length(x - a.0 - dx * part / whole, y - a.1 - dy * part / whole)
+    let part = ((x - a.0) * dx + (y - a.1) * dy).clamp(0, dx * dx + dy * dy);
+    // An den Enden braucht es das Teilen nicht.
+    let (x, y) = if part == 0 { (x - a.0, y - a.1) } else if part == whole { (x - b.0, y - b.1) } else { (x - a.0 - dx * part / whole, y - a.1 - dy * part / whole) };
+    x * x + y * y
+}
+fn root(square: i64) -> i64 {
+    (square as u64).isqrt() as i64
 }
