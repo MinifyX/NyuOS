@@ -782,7 +782,9 @@ pub fn test() {
         let parts = || Vec::from(["Firefox", "Chrome"].map(String::from));
         // Jede Karte passt auf den Bildschirm, ihre Knöpfe liegen darin und nichts bleibt stehen.
         for ask in [remind(), strict(), Ask::Work { title: "Wie Licht funktioniert".into() }] {
-            assert!(d.open_care(ask.clone(), parts(), Some(7980), true) && !d.open_care(remind(), parts(), None, true), "Zwei Karten auf einmal");
+            // Ein Beispiel löst das vorige ab, eine echte Karte drängelt sich nicht davor.
+            assert!(d.open_care(remind(), parts(), None, true) && d.open_care(ask.clone(), parts(), Some(7980), true), "{ask:?}: Das Beispiel davor bleibt");
+            assert!(!d.open_care(remind(), parts(), None, false), "Zwei Karten auf einmal");
             settle(d, d.care.card.as_ref().unwrap().since);
             d.paint();
             let places = d.care_places(d.care.card.as_ref().unwrap());
@@ -814,6 +816,7 @@ pub fn test() {
             card.place = "Editor".into();
             card.since
         };
+        assert!(!d.open_care(remind(), parts(), None, true) && !d.open_care(remind(), parts(), None, false), "Zwei Karten auf einmal");
         d.animate_care_at(since + 5 * SECOND);
         assert!(d.care.card.as_ref().is_some_and(|card| card.rest == 5000) && d.find(id).unwrap().is_shown());
         d.animate_care_at(since + WAITS);
