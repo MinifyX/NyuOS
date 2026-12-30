@@ -3,24 +3,15 @@
 //! Zeichnen mit der „Uhr“. Hingesehen wird im Kernel, gerechnet in `uhrwerk::care`.
 use crate::{paint::{Arc, Hit, Shadow, Ui}, state::{Act, Field, Glide, Job, State, Typing, DAYS}, view::{choice, field, shut, veil, INK}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
-use grafik::{clocks as signs, mix, sign::{self, Stroke}, Color, Rect, BOLD, NORMAL, TURN};
+use grafik::{care::{site, DROP, HAND, HEART, WALK}, clocks as signs, mix, sign::{self, Stroke}, Color, Rect, BOLD, NORMAL, TURN};
 use uhrwerk::{care::{Day, Level, Limit, Place, Span, SITES}, times::Program};
 
 const OFF: &[Stroke] = &[Stroke::Line(&[(100, 30), (100, 90)]), Stroke::Arc((100, 105), 63, 38, 284)];
-const HAND: &[Stroke] = &[Stroke::Line(&[(58, 112), (58, 66)]), Stroke::Arc((70, 66), 12, 270, 180), Stroke::Line(&[(82, 96), (82, 48)]), Stroke::Arc((94, 48), 12, 270, 180), Stroke::Line(&[(106, 96), (106, 56)]),
-    Stroke::Arc((118, 56), 12, 270, 180), Stroke::Line(&[(130, 98), (130, 72)]), Stroke::Arc((142, 72), 12, 270, 180), Stroke::Line(&[(154, 72), (154, 122)]), Stroke::Curve([(154, 122), (154, 172), (92, 188), (64, 148)]),
-    Stroke::Line(&[(64, 148), (38, 114)]), Stroke::Curve([(38, 114), (32, 102), (48, 92), (58, 106)])];
 const STOP: &[Stroke] = &[Stroke::Line(&[(70, 30), (130, 30), (170, 70), (170, 130), (130, 170), (70, 170), (30, 130), (30, 70), (70, 30)]), Stroke::Line(&[(70, 100), (130, 100)])];
 const SCROLL: &[Stroke] = &[Stroke::Line(&[(55, 73), (55, 127)]), Stroke::Arc((100, 73), 45, 270, 180), Stroke::Line(&[(145, 73), (145, 127)]), Stroke::Arc((100, 127), 45, 90, 180), Stroke::Line(&[(100, 60), (100, 90)]),
     Stroke::Line(&[(85, 125), (100, 140), (115, 125)])];
-const WALK: &[Stroke] = &[Stroke::Dot((107, 36), 15), Stroke::Line(&[(100, 75), (87, 120), (115, 140), (122, 175)]), Stroke::Line(&[(87, 120), (75, 145), (55, 170)]), Stroke::Line(&[(65, 105), (75, 85), (100, 75), (115, 95), (140, 102)])];
-const DROP: &[Stroke] = &[Stroke::Curve([(100, 30), (100, 30), (150, 82), (150, 117)]), Stroke::Arc((100, 117), 50, 90, 180), Stroke::Curve([(50, 117), (50, 82), (100, 30), (100, 30)])];
 const TARGET: &[Stroke] = &[Stroke::Arc((100, 100), 68, 0, 360), Stroke::Arc((100, 100), 32, 0, 360), Stroke::Dot((100, 100), 9)];
 const BARS: &[Stroke] = &[Stroke::Line(&[(40, 160), (40, 100)]), Stroke::Line(&[(80, 160), (80, 50)]), Stroke::Line(&[(120, 160), (120, 80)]), Stroke::Line(&[(160, 160), (160, 120)])];
-pub const HEART: &[Stroke] = &[Stroke::Curve([(100, 165), (100, 165), (35, 126), (35, 82)]), Stroke::Curve([(35, 82), (35, 44), (84, 34), (100, 69)]), Stroke::Curve([(100, 69), (116, 34), (165, 44), (165, 82)]),
-    Stroke::Curve([(165, 82), (165, 126), (100, 165), (100, 165)])];
-const CAMERA: &[Stroke] = &[Stroke::Line(&[(66, 32), (134, 32)]), Stroke::Arc((134, 66), 34, 0, 90), Stroke::Line(&[(168, 66), (168, 134)]), Stroke::Arc((134, 134), 34, 90, 90), Stroke::Line(&[(134, 168), (66, 168)]),
-    Stroke::Arc((66, 134), 34, 180, 90), Stroke::Line(&[(32, 134), (32, 66)]), Stroke::Arc((66, 66), 34, 270, 90), Stroke::Arc((100, 100), 30, 0, 360), Stroke::Dot((139, 61), 9)];
 
 /// Links die Seiten, rechts der Inhalt
 const SIDE: i32 = 230;
@@ -343,19 +334,7 @@ fn picture(state: &State, ui: &mut Ui, area: &Rect, path: &str, name: &str) {
     if !path.is_empty() {
         return crate::book::picture(state, ui, area, path);
     }
-    let (color, strokes): (Color, &[Stroke]) = match name {
-        "YouTube" => (0xf00000, sign::PLAY),
-        "Instagram" => (0xd7327e, CAMERA),
-        "TikTok" => (0x1b1a1f, sign::NOTE),
-        "Facebook" => (0x1877f2, sign::PERSON),
-        "X" | "Threads" => (0x1b1a1f, sign::BUBBLE),
-        "Reddit" => (0xff4500, sign::BUBBLE),
-        "Twitch" => (0x9146ff, sign::GAMEPAD),
-        "Pinterest" => (0xe60023, sign::PIN),
-        "Netflix" => (0xb20710, sign::PLAY),
-        "Bluesky" => (0x1185fe, sign::BUBBLE),
-        _ => (0x8a90a6, signs::WORLD),
-    };
+    let (color, strokes) = site(name);
     tile(ui, area, strokes, color);
 }
 fn card(ui: &mut Ui, area: &Rect) {

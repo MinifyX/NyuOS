@@ -132,6 +132,7 @@ pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
+pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
 pub fn is_opener(path: &[u16]) -> bool {
     FILES.len() == path.len() && FILES.bytes().zip(path).all(|(a, &b)| u8::try_from(b).is_ok_and(|b| b.eq_ignore_ascii_case(&a)))

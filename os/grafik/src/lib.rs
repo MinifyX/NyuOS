@@ -8,6 +8,7 @@ pub mod arrange;
 pub mod badge;
 mod bar;
 mod canvas;
+pub mod care;
 mod chevron;
 pub mod clocks;
 pub mod depth;

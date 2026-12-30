@@ -8,6 +8,11 @@ license.workspace = true
 name = "uhr"
 test = false
 
+[[bin]]
+name = "wohlbefinden"
+path = "src/wohl.rs"
+test = false
+
 [dependencies]
 bridge = { path = "../bridge" }
 nt = { path = "../../nt" }

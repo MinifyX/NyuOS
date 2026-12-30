@@ -7,7 +7,7 @@ use core::ptr::{null, null_mut};
 use grafik::Rect;
 use gui::*;
 use nt::{clock::ClockInfo, sounds, zone::PLACES};
-use uhrwerk::{times::Day, Clock, Run};
+use uhrwerk::{care, times::Day, Clock, Run};
 use zifferblatt::state::State;
 
 #[bridge::import]
@@ -352,12 +352,13 @@ pub unsafe fn ask_file(window: u64, caption: &str, filter: &str, name: &str, end
     (good != 0).then(|| String::from_utf16_lossy(slice(file.as_ptr())))
 }
 const USER: u64 = 0xffff_ffff_8000_0001;
-/// Hier legt der Kernel jeden Tag der Zeiterfassung ab, dahinter steht sein Datum, siehe `shell::memory`.
+/// Hier legt der Kernel jeden Tag der Zeiterfassung und des Wohlbefindens ab, dahinter steht sein Datum, siehe `shell::memory`.
 const TIMES: &str = r"Software\NyuOS\Uhr";
 const TIMES_VALUE: &str = "Zeiten ";
+const CARE_VALUE: &str = "Wohl ";
 
-unsafe fn read_day(date: u64) -> Option<Day> {
-    let (key, name, mut size) = (wide(TIMES), wide(&format!("{TIMES_VALUE}{date}")), 0);
+unsafe fn read_day(kind: &str, date: u64) -> Option<Vec<String>> {
+    let (key, name, mut size) = (wide(TIMES), wide(&format!("{kind}{date}")), 0);
     // RRF_RT_REG_MULTI_SZ
     let get = |data: *mut u8, size: &mut u32| RegGetValueW(USER, key.as_ptr(), name.as_ptr(), 0x20, null_mut(), data, size);
     if get(null_mut(), &mut size) != 0 {
@@ -369,14 +370,17 @@ unsafe fn read_day(date: u64) -> Option<Day> {
     if get(text.as_mut_ptr().cast(), &mut size) != 0 {
         return None;
     }
-    let lines: Vec<String> = text[..size as usize / 2].split(|&unit| unit == 0).filter(|line| !line.is_empty()).map(String::from_utf16_lossy).collect();
-    Some(Day::read(lines.iter().map(String::as_str)))
+    Some(text[..size as usize / 2].split(|&unit| unit == 0).filter(|line| !line.is_empty()).map(String::from_utf16_lossy).collect())
 }
 /// Die Tage von hier bis da, an denen etwas gezählt wurde
 pub unsafe fn days(first: u64, last: u64) -> Vec<(u64, Day)> {
-    (first..=last).filter_map(|date| Some((date, read_day(date)?))).collect()
+    (first..=last).filter_map(|date| Some((date, Day::read(read_day(TIMES_VALUE, date)?.iter().map(String::as_str))))).collect()
 }
-/// Löscht alle Tage. Den laufenden vergisst der Kernel.
+/// Dasselbe für „Wohlbefinden“
+pub unsafe fn care_days(first: u64, last: u64) -> Vec<(u64, care::Day)> {
+    (first..=last).filter_map(|date| Some((date, care::Day::read(read_day(CARE_VALUE, date)?.iter().map(String::as_str))))).collect()
+}
+/// Löscht alle Tage dieses Programms. Den laufenden vergisst der Kernel.
 pub unsafe fn forget_days() -> bool {
     let mut key = 0;
     // KEY_QUERY_VALUE, KEY_SET_VALUE
@@ -392,7 +396,7 @@ pub unsafe fn forget_days() -> bool {
         }
         names.push(String::from_utf16_lossy(&name[..(length as usize).min(256)]));
     }
-    let good = names.iter().filter(|name| name.starts_with(TIMES_VALUE)).all(|name| RegDeleteValueW(key, wide(name).as_ptr()) == 0);
+    let good = names.iter().filter(|name| name.starts_with(if crate::CARE { CARE_VALUE } else { TIMES_VALUE })).all(|name| RegDeleteValueW(key, wide(name).as_ptr()) == 0);
     RegCloseKey(key);
     good
 }
