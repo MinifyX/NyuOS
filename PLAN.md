@@ -1564,7 +1564,7 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Auch als Widget auf dem Schreibtisch mit eigenen Feldern, zum Beispiel „Was gibt es zu essen?“
   - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
   - Nicht im Player und nicht für Streams
-  - Entwurf: `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
+  - Entwurf **freigegeben** (Mini, 30.12.2026): `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
 - **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
 
 ### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
