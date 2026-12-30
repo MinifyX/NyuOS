@@ -203,6 +203,10 @@ fn stopwatch_and_settings() {
     draw(&mut state, FULL, "stopp-dunkel");
     click(&mut state, Act::Tab(Page::Timer));
     draw(&mut state, FULL, "timer-dunkel");
+    state.tint = Some(0xd1006f);
+    draw(&mut state, FULL, "timer-dunkel-rosa");
+    state.dark = false;
+    draw(&mut state, FULL, "timer-rosa");
     // Mit der Tastatur kommt man überall hin.
     for _ in 0..40 {
         state.key(9, false, false);

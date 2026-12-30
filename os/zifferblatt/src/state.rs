@@ -280,6 +280,8 @@ pub struct State {
     /// Das Fenster ist vorn, füllt den Bildschirm, zeichnet dunkel.
     pub active: bool,
     pub dark: bool,
+    /// Farbe des Benutzers für alles Wichtige. Ohne sie ist es das Blau des Entwurfs.
+    pub tint: Option<grafik::Color>,
     pub jobs: Vec<Job>,
     pub page: Page,
     pub tab: Glide,
@@ -358,7 +360,7 @@ pub fn tone_name(sound: &str) -> String {
 
 impl State {
     pub fn new(now: u64, wall: u64, utc: u64, tick: u64, home: usize) -> Self {
-        let mut state = State { clock: Clock::NEW, now, wall, utc, tick, home, active: true, dark: false, jobs: Vec::new(), page: Page::Timer, tab: Glide::at(0), hot: None, down: None,
+        let mut state = State { clock: Clock::NEW, now, wall, utc, tick, home, active: true, dark: false, tint: None, jobs: Vec::new(), page: Page::Timer, tab: Glide::at(0), hot: None, down: None,
             focus: None, hits: Vec::new(), typing: None, typed: 0, front: None, rings: Vec::new(), drawn: tick, over: None, name: Field::default(), wheels: [0, 12 << 8, 0], preset: Some(0),
             alarm: None, alarm_name: Field::default(), hour: 7000, list: 0, digits: None, cities: Vec::new(), difference: true, slide: Glide::at(0), card: Glide::at(0),
             search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), care: Care::default(), sound: Sound::default(), tones: Glide::at(0), playing: None,

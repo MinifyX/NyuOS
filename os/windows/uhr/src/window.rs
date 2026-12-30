@@ -134,7 +134,7 @@ impl App {
     unsafe fn paint(&mut self, window: u64) {
         let mut paint = Paint::default();
         let dc = BeginPaint(window, &mut paint);
-        self.state.dark = is_dark();
+        (self.state.dark, self.state.tint) = (is_dark(), tint());
         let client = size(window);
         let percent = self.host.percent(dc);
         let (width, height) = (client.right * percent / 100, client.bottom * percent / 100);

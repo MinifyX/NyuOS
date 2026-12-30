@@ -20,15 +20,27 @@ pub fn fit(size: (i32, i32)) -> (Scale, i32, i32) {
     let scale = Scale::small((size.0 * 100 / WIDTH).min(size.1 * 100 / HEIGHT));
     (scale, (scale.from(size.0) - WIDTH).max(0) / 2, (scale.from(size.1) - HEIGHT).max(0) / 2)
 }
-fn palette(page: Page, dark: bool) -> Palette {
+/// Auf dunklem Grund zu lesen, mindestens 4,5 zu 1. Der Farbton bleibt.
+fn glowing(color: Color) -> Color {
+    let part = |color: Color, shift: u32| u64::from(color >> shift & 255).pow(2);
+    let bright = |color| (2126 * part(color, 16) + 7152 * part(color, 8) + 722 * part(color, 0)) * 100 / (255 * 255);
+    (0..=64).map(|step| mix(color, 0xffffff, step * 4)).find(|&color| bright(color) >= 400_000).unwrap_or(0xffffff)
+}
+fn palette(page: Page, dark: bool, tint: Option<Color>) -> Palette {
     let night = dark || matches!(page, Page::Alarm | Page::World | Page::Focus);
     let blue = dark || page == Page::Focus;
+    let accent = match tint {
+        Some(tint) if blue => glowing(tint),
+        Some(tint) => grafik::readable(tint),
+        None if blue => 0x8197ff,
+        None => ACCENT,
+    };
     let (panel, card, text, soft) = if dark { (0x24232c, 0x302f3a, 0xf2f1f5, 0xb0aebb) } else { (0xf5f5fa, 0xffffff, INK, 0x5f6270) };
     if night {
         return Palette { ink: 0xffffff, muted: 196, glass: (0xffffff, 36), glass_hot: (0xffffff, 66), edge: (0xffffff, 48), track: (0xffffff, 31), line: (0xffffff, 40),
-            accent: if blue { 0x8197ff } else { ACCENT }, on_accent: if blue { 0x14172b } else { 0xffffff }, shadow: 34, panel, card, text, soft };
+            accent, on_accent: if blue { 0x14172b } else { 0xffffff }, shadow: 34, panel, card, text, soft };
     }
-    Palette { ink: INK, muted: 176, glass: (0xffffff, 148), glass_hot: (0xffffff, 230), edge: (0xffffff, 90), track: (INK, 20), line: (INK, 23), accent: ACCENT, on_accent: 0xffffff,
+    Palette { ink: INK, muted: 176, glass: (0xffffff, 148), glass_hot: (0xffffff, 230), edge: (0xffffff, 90), track: (INK, 20), line: (INK, 23), accent, on_accent: 0xffffff,
         shadow: 30, panel, card, text, soft }
 }
 /// Jahr, Monat und Tag aus Sekunden seit 1601
@@ -156,7 +168,7 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
         let mut canvas = Canvas::new(image);
         let mut canvas = canvas.from(left, top);
         let (hot, down, focus) = (state.hot, state.down, state.focus);
-        let look = palette(if state.care.on || state.sound.on { Page::Times } else { state.page }, state.dark);
+        let look = palette(if state.care.on || state.sound.on { Page::Times } else { state.page }, state.dark, state.tint);
         if state.page == Page::World {
             world::ground(state, &mut canvas, &whole);
         }

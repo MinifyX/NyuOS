@@ -275,6 +275,15 @@ pub unsafe fn is_dark() -> bool {
         null_mut(), (&raw mut light).cast(), &mut size);
     failed == 0 && light == 0
 }
+/// Die Farbe des Benutzers, wenn er eine gewählt hat. Windows merkt sie sich mit Rot ganz hinten.
+pub unsafe fn tint() -> Option<u32> {
+    if let Some(own) = optional::<unsafe extern "system" fn() -> u32>("user32.dll", c"NyuTint") {
+        return Some(own()).filter(|&tint| tint != 0).map(|tint| tint & 0xff_ffff);
+    }
+    let (mut color, mut size) = (0u32, 4u32);
+    let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\DWM").as_ptr(), wide("AccentColor").as_ptr(), 0x10, null_mut(), (&raw mut color).cast(), &mut size);
+    (failed == 0).then(|| color.swap_bytes() >> 8)
+}
 /// Spielt einen Ton, leer ist Stille. `on` = immer wieder
 pub unsafe fn play(sound: &str, on: bool) {
     PlaySoundW(null(), 0, 0);
