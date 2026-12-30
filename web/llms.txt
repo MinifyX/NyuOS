@@ -43,7 +43,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was fehlt
 
-- Browser, WLAN und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser, WLAN und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Verlässlicher Betrieb auf echten PCs
 
 ## Was geplant ist

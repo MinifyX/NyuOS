@@ -277,6 +277,24 @@ fn picture(path: &str, color: u32) -> Picture {
     });
     Picture::new(path.into(), pixels.collect())
 }
+/// Wer eine Seite wählt, bleibt dort, auch wenn der Kernel seinen Stand schickt, bevor sie zum ersten Mal gezeichnet ist.
+#[test]
+fn stays() {
+    let mut state = state();
+    state.clock.obey("zeiten\tan", NOW, WALL).unwrap();
+    draw(&mut state, FULL, "bleibt");
+    for page in [Page::Times, Page::Alarm, Page::Focus] {
+        click(&mut state, Act::Tab(page));
+        state.load(state.clock.clone());
+        assert!(state.page == page && state.tab.goal() == page.tab() as i32 * 4096, "{page:?} wird zu {:?}", state.page);
+        draw(&mut state, FULL, "bleibt");
+    }
+    // Ebenso mit `/zeiten`, noch vor dem ersten Bild
+    let mut fresh = self::state();
+    fresh.act(Act::Tab(Page::Times));
+    fresh.load(fresh.clock.clone());
+    assert!(fresh.page == Page::Times);
+}
 #[test]
 fn times() {
     use uhrwerk::times::Day;
