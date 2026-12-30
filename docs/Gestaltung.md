@@ -73,6 +73,10 @@ Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 - Eine Auswahl nebeneinander hat höchstens 12 Zeichen je Wahl. So bricht sie nie um und bleibt immer gleich groß.
 - Ein Fehler sagt, was los ist und was man tun kann. Der Fehlercode steht unter „Mehr anzeigen“ und lässt sich kopieren.
 
+## Was als Nächstes kommt
+
+Editor, Rechner, Bildschirmfoto und Malen sind entworfen, aber noch nicht gebaut. Du kannst sie schon [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
+
 ## Rechte
 
 | Was | Lizenz |

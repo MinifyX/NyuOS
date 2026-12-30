@@ -606,12 +606,13 @@ def keep(old, files, shipped):
     return {name: content for name, content in old.items() if name.startswith(own) or name.lower() not in ours}
 
 
-def make_disk(path, files, selftest=False, room=2):
-    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien."""
+def make_disk(path, files, selftest=False, room=2, samples=True):
+    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien. Ohne `samples` fehlen die, dann passt es
+    auch in wenig Arbeitsspeicher."""
     files = files | {file.relative_to(ROOT / "disk").as_posix(): file.read_bytes()
                      for file in sorted((ROOT / "disk").rglob("*"))
                      if file.is_file() and file.name != ".DS_Store" and not file.name.startswith("._")}
-    if selftest:
+    if selftest and samples:
         def pattern(size):
             words = (i * 0x9E3779B1 & 0xFFFFFFFF for i in range(size // 4 + 1))
             return b"".join(word.to_bytes(4, "little") for word in words)[:size]
@@ -1820,7 +1821,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True, samples=False)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.
