@@ -75,6 +75,8 @@ pub struct Job {
     folders: Vec<String>,
     scratch: Vec<String>,
     count: usize,
+    /// Der Schlüssel, in den zuletzt etwas kam. Oft folgen Tausende Werte im selben.
+    present: Option<Key>,
 }
 /// Diese Schlüssel gehören niemandem allein.
 const SHARED: [&str; 14] = [r"SOFTWARE", r"SOFTWARE\Classes", r"SOFTWARE\Classes\CLSID", r"SOFTWARE\Classes\Interface", r"SOFTWARE\Classes\TypeLib", r"SOFTWARE\Classes\AppID", r"SOFTWARE\Microsoft", r"SOFTWARE\Microsoft\Windows",
@@ -145,7 +147,11 @@ impl Job {
         self.create(world, path)?.write(0, data).map_err(|_| 112u32)
     }
     fn make_key(&mut self, world: &dyn World, key: &Key) -> Done {
+        if self.present.as_ref() == Some(key) {
+            return Ok(());
+        }
         if world.keys(key).is_some() {
+            self.present = Some(key.clone());
             return Ok(());
         }
         if let Some(parent) = key.parent() {
@@ -172,6 +178,7 @@ impl Job {
         Ok(())
     }
     fn drop_key(&mut self, world: &dyn World, key: &Key, depth: usize) -> Done {
+        self.present = None;
         let Some(children) = world.keys(key).filter(|_| depth < 200) else { return Ok(()) };
         for child in children {
             self.drop_key(world, &key.child(&child), depth + 1)?;
@@ -291,6 +298,7 @@ impl Session {
         let job = self.job.clone();
         // Eigene Aktionen fragen zurück und dürfen den Auftrag nicht gesperrt finden.
         if let Step::Call(call) = step {
+            job.borrow_mut().present = None;
             return self.perform(&call, 16);
         }
         let mut job = job.borrow_mut();
@@ -382,6 +390,7 @@ impl Session {
                 }
             }
             Step::DropEmpty(key) => {
+                job.present = None;
                 let mut at = Some(key);
                 while let Some(key) = at.filter(|key| !is_shared(key) && world.keys(key).is_some_and(|keys| keys.is_empty()) && world.values(key).is_empty()) {
                     world.remove_key(&key).map_err(|error| failed(1402, &key.path, error))?;
