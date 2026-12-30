@@ -48,6 +48,14 @@ paths = [
 ]
 
 [[allowlists]]
+description = "Namen von Funktionen aus bcrypt, die ncrypt weiterreicht"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^os/windows/ncrypt/build\.rs$''']
+regexes = ['''^\s*(?:"BCrypt[A-Za-z0-9]+",?\s*)+$''']
+
+[[allowlists]]
 description = "Erfundenes Token: Die Zwischenablage soll es als geheim erkennen"
 targetRules = ["github-pat"]
 paths = ['''^os/kernel/src/clipboard\.rs$''']

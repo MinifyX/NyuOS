@@ -232,6 +232,28 @@ pub unsafe extern "system" fn StrStrIW(text: *const u16, wanted: *const u16) -> 
     let found = all.windows(wanted.len()).position(|part| part.iter().zip(wanted).all(|(a, b)| same(a, b)));
     found.map_or(core::ptr::null(), |at| text.add(at))
 }
+/// Vorschläge beim Tippen von Pfaden gibt es nicht, das Feld bleibt ein gewöhnliches.
+#[bridge::export]
+pub extern "system" fn SHAutoComplete(_edit: u64, _flags: u32) -> u32 {
+    com::NOT_IMPLEMENTED as u32
+}
+/// Nimmt Zeichen aus `unwanted` an beiden Enden weg.
+#[bridge::export]
+pub unsafe extern "system" fn StrTrimW(text: *mut u16, unwanted: *const u16) -> i32 {
+    if text.is_null() || unwanted.is_null() {
+        return 0;
+    }
+    let (all, unwanted) = (text_of(text).to_vec(), text_of(unwanted));
+    let wanted = |unit: &u16| !unwanted.contains(unit);
+    let start = all.iter().position(wanted).unwrap_or(all.len());
+    let end = all.iter().rposition(wanted).map_or(start, |last| last + 1);
+    if end - start == all.len() {
+        return 0;
+    }
+    core::ptr::copy_nonoverlapping(all[start..end].as_ptr(), text, end - start);
+    text.add(end - start).write(0);
+    1
+}
 /// Umgebungsvariablen setzt es nicht ein, der Pfad bleibt also, wie er ist.
 #[bridge::export]
 pub extern "system" fn PathUnExpandEnvStringsW(_path: *const u16, _target: *mut u16, _size: u32) -> i32 {
@@ -599,6 +621,14 @@ pub extern "system" fn ColorAdjustLuma(color: u32, change: i32, scale: i32) -> u
 #[bridge::export]
 pub unsafe extern "system" fn PathFileExistsW(path: *const u16) -> i32 {
     (!path.is_null() && client::kernel32::GetFileAttributesW(path) != u32::MAX).into()
+}
+#[bridge::export]
+pub unsafe extern "system" fn PathFileExistsA(path: *const u8) -> i32 {
+    if path.is_null() {
+        return 0;
+    }
+    let path: Vec<u16> = base::text::from_ansi(base::text::slice(path)).collect::<alloc::string::String>().encode_utf16().chain([0]).collect();
+    PathFileExistsW(path.as_ptr())
 }
 #[bridge::export]
 pub unsafe extern "system" fn PathIsDirectoryW(path: *const u16) -> i32 {

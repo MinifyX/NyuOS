@@ -62,6 +62,33 @@ pub fn checksum(data: &[u8], before: u32) -> u32 {
     sum ^ words.remainder().iter().fold(0, |rest, &byte| rest << 8 | u32::from(byte))
 }
 
+/// Die Datei aus einem Archiv, in dem nur eine steckt. `None` auch, wenn sie größer als `most` ist
+pub fn only(cab: &[u8], most: usize) -> Option<Vec<u8>> {
+    let short = |at: usize| Some(usize::from(u16::from_le_bytes(*cab.get(at..)?.first_chunk()?)));
+    let long = |at: usize| Some(u32::from_le_bytes(*cab.get(at..)?.first_chunk()?));
+    let (folders, files, flags) = (short(26)?, short(28)?, short(30)?);
+    if !cab.starts_with(b"MSCF") || [folders, files] != [1, 1] || flags & !4 != 0 {
+        return None;
+    }
+    // Hinter dem Kopf ist manchmal Platz für eine Unterschrift und bei jedem Block noch einmal.
+    let (head, extra) = if flags == 0 { (36, 0) } else { (40 + short(36)?, usize::from(*cab.get(39)?)) };
+    let (mut at, count) = (long(head)? as usize, short(head + 4)?);
+    let mut unpacker = Unpacker::new(short(head + 6)? as u16)?;
+    let mut out = Vec::new();
+    for _ in 0..count {
+        let (sum, length, size) = (long(at)?, short(at + 4)?, short(at + 6)?);
+        let start = at.checked_add(8 + extra)?;
+        let data = cab.get(start..start.checked_add(length)?)?;
+        if sum != 0 && sum != checksum(&cab[at + 4..start], checksum(data, 0)) || out.len() + size > most {
+            return None;
+        }
+        out.extend_from_slice(unpacker.block(data, size)?);
+        at = start + length;
+    }
+    let size = long(long(16)? as usize)? as usize;
+    (out.len() == size).then_some(out)
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -88,6 +115,23 @@ mod test {
         assert!(plain.starts_with(b"Zeile 0: ") && plain.len() > 80_000);
         assert!(all(include_bytes!("../test/zip.cab")).unwrap() == plain);
         assert!(all(include_bytes!("../test/lzx.cab")).unwrap() == plain);
+    }
+    #[test]
+    fn takes_the_only_file() {
+        for cab in [&include_bytes!("../test/ohne.cab")[..], include_bytes!("../test/zip.cab"), include_bytes!("../test/lzx.cab")] {
+            let plain = all(cab).unwrap();
+            // Darin stecken vier Dateien hintereinander. Im Kopf wird daraus eine.
+            assert!(only(cab, plain.len()).is_none());
+            let mut cab = cab.to_vec();
+            let file = u32::from_le_bytes(cab[16..20].try_into().unwrap()) as usize;
+            cab[28] = 1;
+            cab[file..file + 4].copy_from_slice(&(plain.len() as u32).to_le_bytes());
+            assert!(only(&cab, plain.len()).as_ref() == Some(&plain));
+            assert!(only(&cab, plain.len() - 1).is_none());
+            for end in (0..cab.len()).step_by(997).chain([cab.len() - 1]) {
+                assert!(only(&cab[..end], plain.len()).is_none());
+            }
+        }
     }
     /// Kaputte Daten dürfen nur scheitern oder Unsinn ergeben, nie abstürzen.
     #[test]
@@ -127,7 +171,8 @@ mod test {
     #[ignore]
     fn unpacks_outside() {
         if let (Ok(from), Ok(to)) = (std::env::var("CAB"), std::env::var("ZIEL")) {
-            std::fs::write(to, all(&std::fs::read(from).unwrap()).unwrap()).unwrap();
+            let cab = std::fs::read(from).unwrap();
+            std::fs::write(to, only(&cab, 1 << 24).or_else(|| all(&cab)).unwrap()).unwrap();
         }
     }
 }

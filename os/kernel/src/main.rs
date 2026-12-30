@@ -6,6 +6,7 @@
 mod accounts;
 mod alarm;
 mod adapter;
+mod authorities;
 mod devices;
 mod layouts;
 mod agents;
@@ -196,6 +197,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     computer::init();
     agents::init();
     clock::init(info.disk_size == 0);
+    authorities::init();
     shield::init();
     events::init(&unreadable);
     devices::init();

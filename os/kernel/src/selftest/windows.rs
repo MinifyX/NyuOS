@@ -596,6 +596,11 @@ fn interference() {
             assert!(time::now() < limit && other.status() == Status::PENDING, "Weg {way} klappt nicht");
             scheduler::sleep_until(soon(5));
         };
+        // Wer es gestartet hat, kommt auch später noch heran, dasselbe Programm ein zweites Mal gestartet nicht.
+        let twin = start("angriff", &attack, "warten");
+        assert!(!child.program.is_same_file(&other.program) && inside(&other, &child) == INSIDE && inside(&twin, &child) == 0 && inside(&child, &other) == 0);
+        twin.terminate(Status(1));
+        assert!(twin.finished.wait(soon(5_000)));
         assert!(child.touched.lock().len() == expected, "Weg {way}: {}", child.touched.lock().len());
         [child, other].iter().for_each(|process| {
             process.terminate(Status(1));

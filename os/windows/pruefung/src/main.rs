@@ -109,7 +109,10 @@ mod messages;
 mod automation;
 mod basis;
 mod gaps;
+mod updater;
+mod music;
 mod setups;
+mod webview;
 mod pakete;
 mod named;
 mod ground;
@@ -436,7 +439,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&words::run(), include_str!("words.txt"));
             packed::run();
             same(&gaps::run(), include_str!("gaps.txt"));
+            same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
+            same(&webview::run(), include_str!("webview.txt"));
+            same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&named::run(), include_str!("named.txt"));
             same(&calm::run(), include_str!("calm.txt"));
@@ -705,6 +711,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "netz-widerruf" => net::revoked(),
         "fenster" => windows::run(),
         "ring" => windows::show_ring(),
+        "haengt" => windows::hang(),
         "rahmen" => windows::show_frame(),
         "frage" => task::show(),
         "doppelt" => {

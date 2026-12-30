@@ -398,6 +398,10 @@ unsafe fn fail(record: *mut Record, code: u32) -> ! {
 unsafe fn trail(context: &Context) -> nt::Trail {
     let (mut pc, mut frame) = (context.register(EIP), context.register(EBP));
     let mut last = context.register(ESP);
+    // Hat das Programm die Adresse 0 aufgerufen, liegt der Aufrufer ganz oben auf dem Stapel.
+    if pc == 0 && is_on_stack(last as *mut Entry, 0) {
+        pc = (last as *const u32).read();
+    }
     filter::trail(|| {
         let now = pc;
         let more = is_on_stack(frame as *mut Entry, last);

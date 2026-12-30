@@ -1372,6 +1372,7 @@ pub fn test_windows(rounds: i32) {
     let told: Vec<_> = queue.entries.lock().drain(..).filter(|m| m[1] == u64::from(WM_INPUTLANGCHANGE)).map(|m| (m[0] as u32, m[3])).collect();
     assert!(told == [(a, 0x409_0409)], "{told:x?}");
     hotkeys::test(&owner, a);
+    hung::test(&owner, a);
     layouts::next();
     layouts::pretend(layouts);
     with(|d| d.renew_layout());

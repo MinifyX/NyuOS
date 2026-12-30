@@ -848,6 +848,25 @@ pub unsafe extern "system" fn CoGetObject(_name: *const u16, _options: u64, _kin
     result.cast::<nt::Word>().write(0);
     com::NOT_IMPLEMENTED
 }
+/// Womit sich später in diesem Thread etwas aufrufen ließe. Das gibt es noch nicht.
+#[bridge::export]
+pub unsafe extern "system" fn CoGetObjectContext(_kind: *const Guid, result: *mut nt::Word) -> u32 {
+    if result.is_null() {
+        return INVALID_ARGUMENT;
+    }
+    result.write(0);
+    if home().is_none() { NOT_INITIALIZED } else { com::NO_INTERFACE }
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn RaiseFailFastException(record: *const u32, context: u64, flags: u32);
+}
+/// Beendet das Programm mit diesem Fehler.
+#[bridge::export]
+pub unsafe extern "system" fn RoFailFastWithErrorContext(error: u32) {
+    RaiseFailFastException(&error, 0, 0);
+}
 type Move = unsafe extern "system" fn(nt::Word, *mut Guid, u32, *mut u32) -> u32;
 unsafe fn class_through(stream: u64, class: *mut Guid, method: usize, short: u32) -> u32 {
     if stream == 0 || class.is_null() {

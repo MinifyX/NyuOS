@@ -141,7 +141,7 @@ fn version() -> Version {
 fn with_file<T>(path: &str, work: impl FnOnce(&mut Archive, System) -> Result<T, Refusal>) -> Result<T, Refusal> {
     let file = Handle::open(&secure::wide(path), GENERIC_READ, 1, 3)?;
     let size = file.size()?;
-    let roots = zert::Roots::new(secure::general_roots()).with_programs(&secure::program_roots()).with_stamps(secure::stamp_roots());
+    let roots = zert::Roots::for_programs(secure::program_roots()).with_blocked(secure::blocked());
     let mut is_revoked = |signer: &zert::Examined| signer.is_revoked(zert::revoked::worst(&secure::revoked(&signer.path, false)));
     work(&mut Archive(file, size), System { roots: &roots, now: secure::now(), version: version(), is_revoked: &mut is_revoked })
 }

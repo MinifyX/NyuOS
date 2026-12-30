@@ -81,8 +81,16 @@ The kernel checks signatures on programs itself, see `os/kernel/src/signature.rs
 - It gets the path from the certificate to the root certificate from the kernel and only asks for known root certificates. Otherwise a program could use it to send something past the firewall.
 - `os/kernel/src/revocation.rs` keeps the answers in RAM. Only a few may ask at the same time.
 - Anything unclear is always "unknown", never "good".
-- Three lists say whom NyuOS believes: everywhere, only for programs and only for timestamps. An issuer on the third list cannot confirm a program.
+- Two lists say whom NyuOS believes: one for connections, the other for programs, packages and timestamps. The second one states for each issuer what it vouches for.
 - Programs ask with `NyuCheckRevoked`. It is more convenient with `revoked` in `os/windows/secure`.
+
+The Microsoft Trusted Root Program decides which issuers NyuOS believes for programs. It provides two lists: issuers with their rules (`authroot.stl`) and blocked certificates (`disallowedcert.stl`).
+
+- The first one only counts for programs and timestamps. Encrypted connections still use Mozilla's list. The block list counts everywhere. If it cannot be read, no certificate is valid at all.
+- NyuOS ships with a copy and fetches the new one once a day. `aussteller.exe` does that in a container.
+- The kernel itself checks that a list really comes from Microsoft and is newer, see `os/kernel/src/authorities.rs` and `os/zert/src/lists.rs`. It never accepts an older one.
+- You can turn it off as on Windows: `DisableRootAutoUpdate` = 1 under `HKLM\Software\Policies\Microsoft\SystemCertificates\AuthRoot`.
+- Running programs only read new lists after the program restarts, the kernel does so at once.
 
 ## Packages
 

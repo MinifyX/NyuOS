@@ -292,7 +292,7 @@ impl Work<'_> {
                 zert::Fault::Expired | zert::Fault::Early => 0x20,
                 zert::Fault::Purpose => 0x40,
                 zert::Fault::Broken => 2,
-                zert::Fault::Revoked => 4,
+                zert::Fault::Revoked | zert::Fault::Blocked => 4,
             });
             match fault {
                 // Da spricht niemand TLS.

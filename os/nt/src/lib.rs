@@ -628,6 +628,8 @@ pub const TOKEN_IMPERSONATION_LEVEL: u32 = 9;
 pub const TOKEN_STATISTICS: u32 = 10;
 pub const TOKEN_RESTRICTED_SIDS: u32 = 11;
 pub const TOKEN_SESSION_ID: u32 = 12;
+/// Ob der Benutzer Administrator werden könnte: 1 = da gibt es nichts zu unterscheiden, 2 = er ist es gerade, 3 = gerade nicht
+pub const TOKEN_ELEVATION_TYPE: u32 = 18;
 pub const TOKEN_ELEVATION: u32 = 20;
 pub const TOKEN_HAS_RESTRICTIONS: u32 = 21;
 pub const TOKEN_UI_ACCESS: u32 = 26;
@@ -712,6 +714,8 @@ pub const SYSTEM_MEMORY: u32 = 0x4e00;
 pub const SYSTEM_RANDOM: u32 = 0x4e01;
 /// Groß und klein ist ohnehin immer egal.
 pub const OBJ_CASE_INSENSITIVE: u32 = 0x40;
+/// Umleitungen auf dem Weg sind verboten. Hier gibt es keine.
+pub const OBJ_DONT_REPARSE: u32 = 0x1000;
 pub const FILE_SHARE_READ: u32 = 1;
 pub const FILE_SHARE_WRITE: u32 = 2;
 pub const FILE_SHARE_DELETE: u32 = 4;

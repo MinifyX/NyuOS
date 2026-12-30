@@ -4,7 +4,7 @@
 Darin stehen ein Router mit DHCP und Nameserver (192.0.2.1) und dahinter ein Server (192.0.2.200): Port 7 schickt alles zurück,
 Port 9 lehnt ab, 80 und 443 sind ein Webserver, 444 einer, der nur TLS 1.0 kann. Beide haben auch Adressen für IPv6. Daneben stehen drei Zeitserver, der erste kann seine Antworten unterschreiben, siehe gegenzeit.py. Auf das Wort "angriff" an UDP-Port 5000 versucht er, von außen in die VM zu kommen. Was die VM selbst schickt,
 wird streng geprüft, Auffälliges steht danach in `wrong`."""
-import gzip, pathlib, random, socket, ssl, struct, threading, time
+import gzip, hashlib, pathlib, random, socket, ssl, struct, threading, time, zlib
 
 import gegensmb
 import gegenzeit
@@ -53,9 +53,9 @@ def checksum(data):
     return ~total & 0xFFFF
 
 
-def pieces():
-    """Zertifikate, Sperrlisten, Auskünfte und Programme aus zert/pruef/widerruf.py"""
-    rest, all = (pathlib.Path(__file__).parent / "zert/pruef/widerruf.bin").read_bytes(), {}
+def pieces(name):
+    """Zertifikate, Sperrlisten, Auskünfte und Programme aus zert/pruef/widerruf.py oder Vertrauenslisten aus listen.py"""
+    rest, all = (pathlib.Path(__file__).parent / f"zert/pruef/{name}.bin").read_bytes(), {}
     while rest:
         end = 1 + rest[0]
         size = struct.unpack_from("<I", rest, end)[0]
@@ -66,15 +66,33 @@ def pieces():
 
 # Bei diesen Webservern ist etwas über zurückgezogene Zertifikate zu erfahren, oder eben nicht.
 REVOKED = ("gut", "gesperrt", "fehlt", "ohne", "gefragt-gut", "gefragt-gesperrt", "unter-tot")
-HOSTS = ("example.com", "server.test", "www.example.test", "falsch.test", *(f"{name}.test" for name in REVOKED))
-PIECES = pieces()
+HOSTS = ("ctldl.windowsupdate.com", "example.com", "server.test", "www.example.test", "falsch.test", *(f"{name}.test" for name in REVOKED))
+PIECES, TRUST = pieces("widerruf"), pieces("listen")
 LISTS = {b"/mitte.crl": "mitte.crl", b"/wurzel.crl": "wurzel.crl", b"/gefragt-gut.ocsp": "gefragt-gut.ocsp", b"/gefragt-gesperrt.ocsp": "gefragt-gesperrt.ocsp"}
+
+
+
+def cabinet(data):
+    """Ein Archiv mit einer Datei, gepackt wie die Listen von Microsoft"""
+    packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+    packed = b"CK" + packer.compress(data) + packer.flush()
+    file = struct.pack("<IIHHHH", len(data), 0, 0, 0, 0, 32) + b"liste.stl\0"
+    start = 44 + len(file)
+    return (struct.pack("<4sIIIIIBBHHHHH", b"MSCF", 0, start + 8 + len(packed), 0, 44, 0, 3, 1, 1, 1, 0, 0, 0) + struct.pack("<IHH", start, 1, 1)
+            + file + struct.pack("<IHH", 0, len(packed), len(data)) + packed)
+
+
+# Was es der Reihe nach gibt: erst Listen von jemand anderem, dann gute, danach nur noch ältere
+TRUSTED = b"/msdownload/update/v3/static/trustedr/en/"
+RENEWED = {b"authrootstl.cab": ["von-fremdem", "neuer", "liste-frei"], b"disallowedcertstl.cab": ["sperre-falscher-zweck", "sperre-eigenes", "sperre-andere"]}
 
 
 class Web:
     """Webserver ohne Socket: Bytes hinein, Bytes heraus"""
 
-    def __init__(self, port):
+    def __init__(self, port, renewed):
+        """`renewed`: was von `RENEWED` noch aussteht"""
+        self.renewed = renewed
         self.asked, self.ended, self.tls = b"", False, None
         if port != 80:
             context = self.context("server")
@@ -128,6 +146,15 @@ class Web:
                 extra = b"Location: https://www.example.test/stueck\r\nSet-Cookie: weg=1; Path=/\r\n"
             elif path == b"/gross":
                 body = bytes(at % 251 for at in range(300_000))
+            elif path.startswith(TRUSTED):
+                name = path[len(TRUSTED):]
+                if name in self.renewed:
+                    left = self.renewed[name]
+                    body = cabinet(TRUST[left.pop(0) if len(left) > 1 else left[0]])
+                elif name == hashlib.sha1(TRUST["wurzel"]).hexdigest().encode() + b".crt":
+                    body = TRUST["wurzel"]
+                else:
+                    kind = b"404 Fehlt"
             elif path in LISTS:
                 body = PIECES[LISTS[path]]
                 question = PIECES.get(LISTS[path].replace(".ocsp", ".frage"), b"") if path.endswith(b".ocsp") else b""
@@ -185,6 +212,7 @@ class Net:
         self.silent = 0  # So oft wurde nach dem Router gefragt, den es nicht gibt.
         self.guest6, self.found = None, False  # Adresse der VM, und ob sie auf die Frage danach geantwortet hat
         self.lost, self.attacked, self.running = random.Random(7), False, True
+        self.renewed = {name: list(all) for name, all in RENEWED.items()}
         self.rival = False  # Verteilt noch jemand Adressen?
         self.leases = []  # Mit welcher Adresse der Karte und welchem Namen jemand nach einer Adresse gefragt hat
         self.cards = []  # Alle Adressen der Karte, eine nach der anderen
@@ -472,7 +500,7 @@ class Net:
         if flags & SYN:
             stream = self.streams.setdefault(key, Stream(number, largest))
             if to_port != 7 and not stream.web:
-                stream.web = gegenzeit.Keys(self.secured) if to_port == gegenzeit.PORT else Files(self.shares, self.wrong) if to_port == 445 else Web(to_port)
+                stream.web = gegenzeit.Keys(self.secured) if to_port == gegenzeit.PORT else Files(self.shares, self.wrong) if to_port == 445 else Web(to_port, self.renewed)
             return self.segment(server, to_port, port, stream.first - 1, stream.next, SYN | ACK, options=struct.pack(">BBH", 2, 4, SEGMENT))
         stream = self.streams.get(key)
         if not stream:

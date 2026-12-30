@@ -73,6 +73,10 @@ Short and direct. Buttons are named after what they do.
 - Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
 - An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
 
+## What comes next
+
+A text editor, a calculator, a screenshot tool and a paint program are designed but not built yet. You can already [try them as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
+
 ## Rights
 
 | What | License |

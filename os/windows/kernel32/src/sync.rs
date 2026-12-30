@@ -104,6 +104,9 @@ pub unsafe extern "system" fn WaitForMultipleObjectsEx(count: u32, handles: *con
 /// Voller Name eines geteilten Objekts. `Local\\` und `Global\\` meinen dasselbe, solange es nur
 /// eine Sitzung gibt.
 fn shared_name(name: &[u16]) -> Vec<u16> {
+    if let Some(inside) = private::inside(name) {
+        return SHARED_NAMES.encode_utf16().chain(inside).collect();
+    }
     let folder = ["Local\\", "Global\\"].into_iter().find(|folder| name.len() > folder.len()
         && name.iter().zip(folder.bytes()).all(|(&c, wanted)| c == wanted.into()));
     SHARED_NAMES.encode_utf16().chain(name[folder.map_or(0, str::len)..].iter().copied()).collect()

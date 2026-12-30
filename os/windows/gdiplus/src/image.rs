@@ -192,6 +192,11 @@ pub unsafe extern "system" fn GdipCreateBitmapFromStream(stream: u64, bitmap: *m
     }
     give_read(&bytes, bitmap)
 }
+/// Für uns gibt es nur Bilder aus Punkten.
+#[bridge::export]
+pub unsafe extern "system" fn GdipLoadImageFromStream(stream: u64, image: *mut u64) -> Status {
+    GdipCreateBitmapFromStream(stream, image)
+}
 /// Mit `bits` zeichnet alles gleich in den Speicher des Programms.
 #[bridge::export]
 pub unsafe extern "system" fn GdipCreateBitmapFromScan0(width: i32, height: i32, stride: i32, format: i32, bits: *mut u8, bitmap: *mut u64) -> Status {
@@ -293,6 +298,49 @@ pub unsafe extern "system" fn GdipCreateHBITMAPFromBitmap(bitmap: u64, handle: *
         }
     }
     handle.write(new);
+    OK
+}
+/// Ein Symbol mit der Durchsicht des Bilds
+#[bridge::export]
+pub unsafe extern "system" fn GdipCreateHICONFromBitmap(bitmap: u64, icon: *mut u64) -> Status {
+    /// ICONINFO
+    #[repr(C)]
+    struct IconInfo {
+        icon: i32,
+        x: u32,
+        y: u32,
+        mask: Word,
+        color: Word,
+    }
+    #[bridge::import]
+    #[link(name = "user32", kind = "raw-dylib")]
+    extern "system" {
+        fn CreateIconIndirect(info: *const IconInfo) -> u64;
+    }
+    #[bridge::import]
+    #[link(name = "gdi32", kind = "raw-dylib")]
+    extern "system" {
+        fn CreateBitmap(width: i32, height: i32, planes: u32, bits: u32, data: *const u8) -> u64;
+        fn DeleteObject(object: u64) -> i32;
+    }
+    let (Some(image), false) = (take::<Image>(bitmap), icon.is_null()) else { return INVALID };
+    if image.is_locked() {
+        return BUSY;
+    }
+    let Some((color, bits)) = section(image.width, image.height) else { return NO_MEMORY };
+    for y in 0..image.height {
+        (0..image.width).for_each(|x| bits.add((y * image.width + x) as usize).write(plain(image.get(x, y))));
+    }
+    // Eine leere Maske, es zählt die Durchsicht der Farben. Ihre Zeilen gehen auf ganze 16 Bit.
+    let none = vec![0u8; (image.width as usize).div_ceil(16) * 2 * image.height as usize];
+    let mask = CreateBitmap(image.width, image.height, 1, 1, none.as_ptr());
+    let new = CreateIconIndirect(&IconInfo { icon: 1, x: 0, y: 0, mask: mask as Word, color: color as Word });
+    DeleteObject(mask);
+    DeleteObject(color);
+    if new == 0 {
+        return WIN32_ERROR;
+    }
+    icon.write(new);
     OK
 }
 /// 0 bis 3 drehen um Viertel nach rechts, 4 bis 7 spiegeln danach noch links und rechts.

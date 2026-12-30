@@ -21,6 +21,8 @@ extern "system" {
     fn GlobalAlloc(flags: u32, size: usize) -> *mut u8;
     fn GetTickCount64() -> nt::Full;
     fn GetSystemTimeAsFileTime(time: *mut nt::Full);
+    fn LoadLibraryW(name: *const u16) -> u64;
+    fn GetProcAddress(module: u64, name: *const u8) -> u64;
     fn GetWindowsDirectoryW(buffer: *mut u16, size: u32) -> u32;
 }
 #[bridge::import]
@@ -54,6 +56,8 @@ extern "system" {
 #[bridge::import]
 #[link(name = "shell32", kind = "raw-dylib")]
 extern "system" {
+    fn SHGetFolderPathW(owner: u64, number: i32, token: u64, flags: u32, path: *mut u16) -> u32;
+    fn SHGetPathFromIDListW(list: u64, path: *mut u16) -> i32;
     fn SHCreateShellItemArrayFromDataObject(data: u64, kind: *const [u8; 16], result: *mut u64) -> u32;
 }
 #[bridge::import]
@@ -118,7 +122,7 @@ unsafe extern "system" fn get(_: *mut Data, format: *const u16, medium: *mut nt:
         names.extend(name.iter().chain(&[0]));
     }
     names.push(0);
-    let memory = GlobalAlloc(0x40, 20 + names.len() * 2);
+    let memory = GlobalAlloc(0x40, 20 + names.len() * 2) as usize as u64;
     let list = client::sign(memory as nt::Word) as *mut u8;
     list.cast::<u32>().write(20);
     list.add(16).cast::<u32>().write(1);
@@ -160,6 +164,7 @@ pub unsafe fn run() -> String {
     say!("wieder weg: {}", RemoveVectoredExceptionHandler(handler));
 
     ansi(&mut out);
+    folders(&mut out);
     let mut area = [7; 4];
     let got = GetClipCursor(&mut area);
     let all = [76, 77, 78, 79].map(|index| GetSystemMetrics(index));
@@ -249,6 +254,30 @@ unsafe fn ansi(out: &mut String) {
     let mut answer = 7;
     SetLastError(0);
     *out += &format!("Frist: {} {} {answer}\n", SendMessageTimeoutA(0x7ffe_1234, 0, 0, 0, 2, 50, &mut answer), GetLastError());
+}
+/// So fragt NSIS nach Ordnern: über eine Bibliothek von früher und, wenn es die nicht gibt, ungeprüft über die Nummer 89.
+unsafe fn folders(out: &mut String) {
+    let library = |name: &str| LoadLibraryW(name.encode_utf16().chain([0]).collect::<Vec<_>>().as_ptr());
+    let old = GetProcAddress(library("shfolder.dll"), c"SHGetFolderPathW".as_ptr().cast());
+    let shell = library("shell32.dll");
+    let clone = GetProcAddress(shell, 89 as *const u8);
+    *out += &format!("Ordner: {} {} {}\n", old != 0, clone != 0, clone == GetProcAddress(shell, c"SHCloneSpecialIDList".as_ptr().cast()));
+    if old == 0 || clone == 0 {
+        return;
+    }
+    // Programme im Startmenü, Windows, System, Programme, AppData, eine erfundene
+    for number in [0x02, 0x24, 0x25, 0x26, 0x1a, 0x7e] {
+        let mut paths = [[0u16; 260]; 3];
+        let [new, other, third] = &mut paths;
+        let one = SHGetFolderPathW(0, number, 0, 0, new.as_mut_ptr());
+        let two = bridge::call!(old as usize; unsafe extern "system" fn(u64, i32, u64, u32, *mut u16) -> u32; 0, number, 0, 0, other.as_mut_ptr());
+        let list = bridge::call!(clone as usize; unsafe extern "system" fn(u64, i32, i32) -> u64; 0, number, 0);
+        let three = if list == 0 { 0 } else { SHGetPathFromIDListW(list, third.as_mut_ptr()) };
+        // Windows schreibt denselben Ordner mal groß und mal klein.
+        let [new, other, third] = paths.map(|path| String::from_utf16_lossy(&path).to_ascii_lowercase());
+        let same = new == other && other == third;
+        *out += &format!("  {number:x}: {} {} {} {three} {}\n", one == 0, two == 0, list != 0, same);
+    }
 }
 /// Dateien aus einem fremden `IDataObject`. Windows will dafür eine Liste seiner eigenen Kennungen sehen, uns reichen die Pfade.
 pub unsafe fn dropped() {

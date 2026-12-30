@@ -12,6 +12,13 @@ Fassung: true 1
   productversion: 1 true true
   falsch: 0 1813
 Frist: 0 1400 0
+Ordner: true true true
+  2: true true true 1 true
+  24: true true true 1 true
+  25: true true true 1 true
+  26: true true true 1 true
+  1a: true true true 1 true
+  7e: false false false 0 true
 Maus: 1 true
 Maus ohne Platz: 0 998
 Vorrang: 1 1 1

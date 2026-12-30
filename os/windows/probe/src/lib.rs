@@ -122,7 +122,11 @@ static TABLE: Table<5> = Table([query as *const (), hold as *const (), release a
 #[bridge::export]
 pub unsafe extern "system" fn DllGetClassObject(class: *const Guid, kind: *const Guid, result: *mut u64) -> u32 {
     result.write(0);
-    if *class != CLASS { 0x8004_0111 } else { wide_query(&raw const THING as u64, kind, result) }
+    match *class {
+        CLASS => wide_query(&raw const THING as u64, kind, result),
+        COMMAND_CLASS => wide_query(&raw const MAKER as u64, kind, result),
+        _ => 0x8004_0111,
+    }
 }
 #[bridge::callback]
 unsafe extern "system" fn query(this: u64, kind: *const Guid, result: *mut u64) -> u32 {
@@ -149,6 +153,71 @@ unsafe extern "system" fn create(this: u64, outer: u64, kind: *const Guid, resul
 #[bridge::callback]
 extern "system" fn lock(_this: u64, on: i32) -> u32 {
     LIVING.fetch_add(if on != 0 { 1 } else { u32::MAX }, SeqCst);
+    OK
+}
+
+/// Eintrag im Rechtsklick (`IExplorerCommand`). Er nennt, wie viele Dateien er bekam, und hinterlässt neben der ersten eine Spur.
+const COMMAND_CLASS: Guid = guid(0x6e79_756f, 0x7343, 0x5002, [0x9f, 0x4d, 0x54, 0x65, 0x73, 0x74, 0x4e, 0x79]);
+const COMMAND: Guid = guid(0xa08c_e4d0, 0xfa25, 0x44ab, [0xb5, 0x7c, 0xc7, 0xb1, 0xc3, 0x23, 0xe0, 0xb9]);
+struct Command(#[allow(dead_code)] &'static Table<11>);
+static MAKER: Thing = Thing(&MAKER_TABLE);
+static MAKER_TABLE: Table<5> = Table([query as *const (), hold as *const (), release as *const (), create_command as *const (), lock as *const ()]);
+static ENTRY: Command = Command(&ENTRY_TABLE);
+static ENTRY_TABLE: Table<11> = Table([entry_query as *const (), hold as *const (), release as *const (), entry_title as *const (), com::refuse::<3> as *const (),
+    com::refuse::<3> as *const (), com::refuse::<2> as *const (), entry_state as *const (), entry_invoke as *const (), entry_flags as *const (), com::refuse::<2> as *const ()]);
+#[bridge::callback]
+unsafe extern "system" fn create_command(_this: u64, outer: u64, kind: *const Guid, result: *mut u64) -> u32 {
+    if outer != 0 { 0x8004_0110 } else { wide_entry_query(&raw const ENTRY as u64, kind, result) }
+}
+#[bridge::callback]
+unsafe extern "system" fn entry_query(this: u64, kind: *const Guid, result: *mut u64) -> u32 {
+    let known = [UNKNOWN, COMMAND].contains(&*kind);
+    result.write(if known { this } else { 0 });
+    if !known {
+        return NO_INTERFACE;
+    }
+    wide_hold(this);
+    OK
+}
+/// Zahl der Dateien und der Pfad der ersten
+unsafe fn given(files: u64) -> (u32, Vec<u16>) {
+    let (mut count, mut first) = (0, 0u64);
+    com::method::<unsafe extern "system" fn(nt::Word, *mut u32) -> u32>(files, 7)(files as nt::Word, &mut count);
+    com::method::<unsafe extern "system" fn(nt::Word, u32, *mut u64) -> u32>(files, 8)(files as nt::Word, 0, &mut first);
+    let path = com::item_path(first).unwrap_or_default();
+    com::release(first);
+    (count, path)
+}
+fn ends(path: &[u16], ending: &str) -> bool {
+    path.ends_with(&wide(ending)[..ending.len()])
+}
+#[bridge::callback]
+unsafe extern "system" fn entry_title(_this: u64, files: u64, result: *mut *mut u16) -> u32 {
+    com::give(&wide(&format!("&Prüfen: {}\t", given(files).0)), result)
+}
+#[bridge::callback]
+unsafe extern "system" fn entry_state(_this: u64, files: u64, _slow: i32, state: *mut u32) -> u32 {
+    let (_, path) = given(files);
+    if ends(&path, ".absturz") {
+        ExitProcess(3);
+    }
+    while ends(&path, ".haengt") {
+        core::hint::spin_loop();
+    }
+    state.write(if ends(&path, ".versteckt") { 2 } else { ends(&path, ".grau").into() });
+    OK
+}
+#[bridge::callback]
+unsafe extern "system" fn entry_invoke(_this: u64, files: u64, _context: u64) -> u32 {
+    let (count, path) = given(files);
+    let name = format!("{}.{count}", alloc::string::String::from_utf16_lossy(&path));
+    let file = CreateFileW(wide(&name).as_ptr(), 0x4000_0000, 0, 0, 2, 0, 0);
+    CloseHandle(file);
+    OK
+}
+#[bridge::callback]
+unsafe extern "system" fn entry_flags(_this: u64, flags: *mut u32) -> u32 {
+    flags.write(0);
     OK
 }
 

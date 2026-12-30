@@ -25,8 +25,8 @@ const PLACE_NEW: &str = r"C:\Windows\Firewall.neu";
 const NETS: &str = r"C:\Windows\Netze.txt";
 const NETS_NEW: &str = r"C:\Windows\Netze.neu";
 /// Was sonst noch von NyuOS kommt und ins Netz geht. Auch in diesen Ordner schreiben nur Administratoren.
-const TOOLS: [&str; 5] = [r"\windows\system32\ssh.exe", r"\windows\system32\scp.exe", r"\windows\system32\curl.exe", r"\windows\system32\zeitabgleich.exe",
-    r"\windows\system32\widerruf.exe"];
+const TOOLS: [&str; 6] = [r"\windows\system32\ssh.exe", r"\windows\system32\scp.exe", r"\windows\system32\curl.exe", r"\windows\system32\zeitabgleich.exe",
+    r"\windows\system32\widerruf.exe", r"\windows\system32\aussteller.exe"];
 /// Programme von NyuOS, die nichts Besonderes dürfen. Sie fragen wie alle anderen, auf der Karte steht nur, woher sie kommen.
 const OWN: [&str; 4] = [r"\programme\uhr.exe", r"\programme\wohlbefinden.exe", r"\programme\klang bearbeiten.exe", r"\programme\fotos.exe"];
 /// Mehr Fragen stehen nicht gleichzeitig an, sonst schüttet jemand den Schreibtisch damit zu. Eine mehr dürfen die Einstellungen.

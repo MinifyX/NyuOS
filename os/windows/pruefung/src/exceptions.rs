@@ -173,6 +173,13 @@ unsafe extern "system" fn illegal(_: u64) {
     asm!("ud2");
 }
 unsafe extern "system" fn nothing(_: u64) {}
+/// Ein Zeiger auf eine Funktion, den niemand gefüllt hat. Dort steht kein Befehl, gefunden werden muss trotzdem der Aufrufer.
+unsafe extern "system" fn call_nowhere(target: u64) {
+    asm!("call {}", in(reg) target, clobber_abi("system"));
+}
+unsafe extern "system" fn call_nowhere_inside(target: u64) {
+    finally_call(call_nowhere, target);
+}
 unsafe extern "system" fn skip_and_go_on(target: u64) {
     asm!("mov byte ptr [rax], cl", in("rax") 0x10, in("cl") 1u8);
     (target as *mut u32).write(5);
@@ -187,6 +194,11 @@ pub unsafe fn run() {
     assert!(try_call(illegal, 0, 1) == 0xc000_001d);
     assert!(try_call(raise, 0xe000_1234, 1) == 0xe000_1234 && seen() == [0xe000_1234, 2, 11, 22]);
     assert!(try_call(inner_not_responsible, 0, 1) == 0xe000_0002);
+    CLEANED.store(0, Relaxed);
+    for target in [0, 0x3000] {
+        assert!(try_call(call_nowhere_inside, target, 1) == 0xc000_0005 && seen() == [0xc000_0005, 2, 8, target], "ins Leere: {:x?}", seen());
+    }
+    assert!(CLEANED.load(Relaxed) == 200, "{} statt 2 Aufräumer", CLEANED.load(Relaxed));
     let mut value = 0u32;
     assert!(try_call(skip_and_go_on, &raw mut value as u64, 2) == 0 && value == 5, "nicht fortgesetzt");
     say!("Fangen: OK");

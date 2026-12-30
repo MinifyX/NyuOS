@@ -11,6 +11,7 @@ extern crate alloc;
 mod adapters;
 mod connections;
 mod media;
+mod properties;
 mod printer;
 mod restart;
 mod sessions;
@@ -30,6 +31,7 @@ macro_rules! refuse {
     )*)* };
 }
 mod devices;
+mod directory;
 mod theme;
 const NOT_SUPPORTED: u32 = 50;
 const NOT_IMPLEMENTED: u32 = 0x8000_4001;
@@ -42,7 +44,7 @@ refuse! {
     NOT_SUPPORTED => u32 = NOT_IMPLEMENTED => BufferedPaintInit(0) BufferedPaintUnInit(0) BufferedPaintStopAllAnimations(1)
         EndBufferedAnimation(2) EndBufferedPaint(2) CloseThemeData(1) DrawThemeBackground(6) DrawThemeParentBackground(3)
         DrawThemeText(9) DrawThemeTextEx(9) EnableThemeDialogTexture(2) GetThemeBackgroundContentRect(6) GetThemeColor(5) GetThemeFont(6)
-        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) GetThemeMargins(7);
+        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) SetWindowThemeAttribute(4) GetThemeMargins(7);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmEnableBlurBehindWindow(2) DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);

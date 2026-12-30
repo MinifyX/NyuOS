@@ -253,8 +253,10 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         0x1b | 0x46 | 0x10 | 0x72 | 0x1002 | 0x1042 => target.cast::<u32>().write(0),
         // Bildschirm ohne Taskleiste
         0x30 => target.cast::<Rect>().write(work_area()),
-        // Breite des Schreibstrichs, Rand um das Feld, das die Tastatur hat, und nach so vielen Millisekunden hört der Strich auf zu blinken
-        0x2006 | 0x200e | 0x2010 => target.cast::<u32>().write(1),
+        // Breite des Schreibstrichs. Firefox fragt nicht danach und zeichnet immer einen Punkt.
+        0x2006 => target.cast::<u32>().write(crate::input::CARET_WIDTH as u32),
+        // Rand um das Feld, das die Tastatur hat, und nach so vielen Millisekunden hört der Strich auf zu blinken
+        0x200e | 0x2010 => target.cast::<u32>().write(1),
         0x2022 => target.cast::<u32>().write(5000),
         // Zeilen je Raste am Mausrad
         0x68 => target.cast::<u32>().write(3),
@@ -416,6 +418,24 @@ pub extern "system" fn AreDpiAwarenessContextsEqual(one: i64, other: i64) -> i32
 pub extern "system" fn IsValidDpiAwarenessContext(context: i64) -> i32 {
     AWARE.contains(&context).into()
 }
+/// 0 kennt die Vergrößerung nicht, 1 nur die des Systems, 2 die jedes Bildschirms. WebView2 verlangt diese Funktion.
+#[bridge::export]
+pub extern "system" fn GetAwarenessFromDpiAwarenessContext(context: i64) -> i32 {
+    match context {
+        -1 | -5 => 0,
+        -2 => 1,
+        -3 | -4 => 2,
+        _ => {
+            fail(ERROR_INVALID_PARAMETER);
+            -1
+        }
+    }
+}
+/// Punkte je Zoll, für die ein Programm zeichnet. 0, wenn es sich nach dem Bildschirm richtet.
+#[bridge::export]
+pub extern "system" fn GetDpiFromDpiAwarenessContext(context: i64) -> u32 {
+    if matches!(context, -1 | -2 | -5) { 96 } else { 0 }
+}
 /// Unter welcher Wahl ein Fenster entstand, merken wir uns nicht. Es ist fast immer die des Threads.
 #[bridge::export]
 pub extern "system" fn GetWindowDpiAwarenessContext(window: u64) -> i64 {
@@ -424,6 +444,11 @@ pub extern "system" fn GetWindowDpiAwarenessContext(window: u64) -> i64 {
 #[bridge::export]
 pub extern "system" fn EnableNonClientDpiScaling(window: u64) -> i32 {
     if crate::state().windows.contains_key(&window) { 1 } else { fail(ERROR_INVALID_WINDOW) }
+}
+/// Programme sehen immer dieselben Punkte wie der Bildschirm, umzurechnen gibt es nichts.
+#[bridge::export]
+pub extern "system" fn PhysicalToLogicalPointForPerMonitorDPI(_window: u64, _point: *mut [i32; 2]) -> i32 {
+    1
 }
 // `shcore`: dasselbe je Bildschirm. Die Vergrößerung macht das System, für Programme sind es immer 96 Punkte je Zoll.
 #[bridge::export]

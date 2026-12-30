@@ -7,4 +7,5 @@ license.workspace = true
 [dependencies]
 bridge = { path = "../bridge" }
 client = { path = "../client" }
+nt = { path = "../../nt" }
 base = { path = "../base" }

@@ -1,0 +1,55 @@
+BCryptOpenAlgorithmProvider: true
+BCryptCreateHash: true
+BCryptHashData: true
+BCryptFinishHash: true
+BCryptDestroyHash: true
+BCryptVerifySignature: true
+BCryptGenRandom: true
+ldap_sslinit 217: true
+ldap_set_option 211: true
+ldap_simple_bind_s 60: true
+ldap_bind_s 45: true
+ldap_unbind_s 46: true
+ldap_search_s 50: true
+ldap_msgfree 41: true
+ldap_err2string 22: true
+ldap_first_entry 26: true
+ldap_next_entry 27: true
+ldap_first_attribute 32: true
+ldap_next_attribute 33: true
+ldap_get_dn 30: true
+ldap_memfree 200: true
+ldap_get_values_len 35: true
+ldap_value_free_len 79: true
+ber_free 301: true
+Dateien: 1 0 0
+Sprachen: 1 0
+beides zugleich: 0 87
+Gerät: 3 0 true
+nur die Art: 3
+CurrentBuildNumber: 0 1 true
+CurrentBuild: 0 1 true
+CurrentVersion: 0 1 6.3
+CurrentType: 0 1 Multiprocessor Free
+CurrentMajorVersionNumber: 0 4 true
+CurrentMinorVersionNumber: 0 4 true
+UBR: 0 4 
+DisplayVersion: 0 1 
+EditionID: 0 1 
+InstallationType: 0 1 Client
+ProductName: 0 1 
+SystemRoot: 0 1 true
+RSA 0: 1 0 155 RSA 5253413100040000 true 0
+P-256 0: 1 0 72 ECDSA_P256 4543533120000000 true 0
+P-384 0: 1 0 104 ECDSA_P384 4543533330000000 true 0
+RSA 40000000: 1 0 155 RSA 5253413100040000 true 0
+P-256 40000000: 1 0 72 ECDH_P256 45434b3120000000 true 0
+P-384 40000000: 1 0 104 ECDH_P384 45434b3330000000 true 0
+RSA 80000000: 1 0 155 RSA 5253413100040000 true 0
+P-256 80000000: 1 0 72 ECDSA_P256 4543533120000000 true 0
+P-384 80000000: 1 0 104 ECDSA_P384 4543533330000000 true 0
+abgeschnitten 0: 0 80093102
+zu kurz 0: 0 80090015
+daneben 0: 0 c000000d
+andere Kurve 0: 0 80091002
+unbekannt 0: 0 80091002

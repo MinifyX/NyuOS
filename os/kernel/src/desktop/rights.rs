@@ -52,6 +52,8 @@ pub struct Card {
     pub halted: Option<Halted>,
     /// Oder eine Frage der Firewall. Auch dann gelten oben nur `rows` und `wished`.
     pub network: Option<Choice>,
+    /// Oder die Frage, ob das Programm dieses Fensters beendet werden soll, siehe `hung`
+    pub hung: Option<u32>,
     /// Oder ein Paket zum Installieren. Dann gelten oben nur `name`, `sign`, `rows`, `hint` und `buttons`.
     pub package: Option<Package>,
     /// Wer Ja sagt, wählt dazu, wie lange es gilt.
@@ -163,6 +165,10 @@ pub struct Ask {
     file_open: bool,
 }
 impl Ask {
+    /// Dieses Fenster reagiert nicht, darum geht es.
+    pub fn hangs(&self) -> Option<u32> {
+        self.card.hung
+    }
     fn has_password(&self) -> bool {
         self.card.entry || self.way.is_some()
     }
@@ -388,11 +394,11 @@ impl Desktop {
     /// Nein, zum Beispiel weil jemand den PC sperrt
     pub fn deny(&mut self) {
         if self.ask.as_ref().is_some_and(|ask| !ask.waiting) {
-            return self.answer_ask(if self.ask.as_ref().is_some_and(|ask| ask.card.halted.is_some() || ask.card.network.is_some() || ask.card.lasts.is_some()) { Answer::Later } else { Answer::No });
+            return self.answer_ask(if self.ask.as_ref().is_some_and(|ask| ask.card.halted.is_some() || ask.card.network.is_some() || ask.card.lasts.is_some() || ask.card.hung.is_some()) { Answer::Later } else { Answer::No });
         }
         self.close_ask();
     }
-    fn answer_ask(&mut self, answer: Answer) {
+    pub fn answer_ask(&mut self, answer: Answer) {
         *ANSWER.lock() = Some(answer);
         ANSWERED.signal();
         self.close_ask();

@@ -39,6 +39,20 @@ pub unsafe extern "system" fn RtlGetNtVersionNumbers(major: *mut u32, minor: *mu
         }
     }
 }
+/// Für welche Art Gerät es ist. Edge bricht ab, wenn es diese Funktion nicht gibt.
+#[bridge::export]
+pub unsafe extern "system" fn RtlGetDeviceFamilyInfoEnum(version: *mut nt::Full, family: *mut u32, form: *mut u32) {
+    const DESKTOP: u32 = 3;
+    // Vier Zahlen mit je 16 Bit. Die letzte steht auch in der Registry als `UBR`, siehe `run.py`.
+    if !version.is_null() {
+        version.write_unaligned(VERSION.iter().chain(&[1]).fold(0, |all, &part| all << 16 | nt::Full::from(part)));
+    }
+    for (place, value) in [(family, DESKTOP), (form, 0)] {
+        if !place.is_null() {
+            place.write(value);
+        }
+    }
+}
 /// Je drei Bits für jede Angabe, oben ein Zeichen, dass überhaupt etwas drinsteht
 #[bridge::export]
 pub extern "system" fn VerSetConditionMask(mask: nt::Full, parts: u32, condition: u8) -> nt::Full {

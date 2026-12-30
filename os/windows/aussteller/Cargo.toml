@@ -1,0 +1,21 @@
+[package]
+name = "aussteller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aussteller"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }
+secure = { path = "../secure" }
+zert = { path = "../../zert" }
+tls = { path = "../../tls" }
+http = { path = "../../http" }
+ordner = { path = "../../ordner" }
+krypto = { path = "../../krypto" }

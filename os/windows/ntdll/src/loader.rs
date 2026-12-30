@@ -105,6 +105,19 @@ impl Module {
         records::add(self.record.get(), records::About { base: self.base, entry: self.entry, size: self.size, path, name: &path[last_part(path)..],
             flags, has_tls: self.tls.is_some(), time });
     }
+    /// Was nach dem Entladen von ihm bleibt
+    unsafe fn last_words(&self) -> crate::gone::Gone {
+        let header = u64::from(self.read::<u32>(0x3c));
+        let mut name = [0; 32];
+        let whole = &self.path[last_part(&self.path[..self.path_length])..self.path_length];
+        let length = whole.len().min(name.len());
+        name[..length].copy_from_slice(&whole[..length]);
+        // VS_FIXEDFILEINFO steht auf einer durch vier teilbaren Stelle, an dritter Stelle die Dateiversion.
+        let (at, size) = self.directory(2);
+        let facts = (at..(at + size).saturating_sub(16)).step_by(4).find(|&at| self.read::<u32>(at) == 0xfeef_04bd);
+        crate::gone::Gone { base: self.base as Word, size: self.size as Word, number: 0, time: self.read(header + 8), sum: self.read(header + 88), name,
+            version: facts.map_or([0; 2], |at| self.read(at + 8)) }
+    }
     /// Es ist fertig geladen.
     unsafe fn ready(&self) {
         self.life().order = MODULES.order.fetch_add(1, Relaxed) + 1;
@@ -259,6 +272,7 @@ unsafe fn remove(module: &'static Module) {
             heap::RtlFreeHeap(&raw mut heap::MAIN, 0, block.replace(null_mut()));
         }
     }
+    crate::gone::note(module.last_words());
     drop(Area(module.base));
     let needs = core::mem::take(&mut module.life().needs);
     let old = &mut *MODULES.old.get();
@@ -534,16 +548,18 @@ fn real_name(name: &str) -> &str {
             | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "windowscodecs.dll" | "propsys.dll" | "oleacc.dll"
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
-            | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" => "sysmisc.dll",
+            | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
+            | "imagehlp.dll" | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
+        // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
+        "shfolder.dll" => "shell32.dll",
         _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",
         _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
         _ if name.starts_with("api-ms-win-core-version-") || name.starts_with("api-ms-win-power-") => "sysmisc.dll",
         "combase.dll" => "ole32.dll",
         _ if name.starts_with("api-ms-win-core-winrt-") || name.starts_with("api-ms-win-core-com-") => "ole32.dll",
-        _ if name.starts_with("api-ms-win-core-") || name == "kernelbase.dll" => "kernel32.dll",
+        _ if name.starts_with("api-ms-win-core-") || name.starts_with("api-ms-win-appmodel-") || name == "kernelbase.dll" => "kernel32.dll",
         _ => name,
     }
 }

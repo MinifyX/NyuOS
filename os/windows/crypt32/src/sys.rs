@@ -81,18 +81,12 @@ impl Drop for File {
 /// Welchen Ausstellern NyuOS vertraut. Die Liste liegt in einem Ordner, den nur Administratoren ändern.
 pub fn roots() -> Arc<Roots> {
     static ROOTS: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
-    ROOTS.lock().get_or_insert_with(|| Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")))).clone()
+    ROOTS.lock().get_or_insert_with(|| Arc::new(Roots::new(secure::general_roots()).with_blocked(secure::blocked()))).clone()
 }
-/// Dasselbe für die Unterschriften von Programmen. Hier gilt auch Microsoft, bei Verbindungen nur zu ihnen selbst (`secure`).
+/// Dasselbe für die Unterschriften von Programmen. Dafür gilt die Liste von Microsoft, siehe `zert::lists`.
 pub fn program_roots() -> Arc<Roots> {
     static ROOTS: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
     ROOTS.lock().get_or_insert_with(|| {
-        Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")).with_programs(&read("C:\\Windows\\Programmzertifikate.bin\0"))
-            .with_stamps(read("C:\\Windows\\Zeitstempelzertifikate.bin\0")))
+        Arc::new(Roots::for_programs(secure::program_roots()).with_blocked(secure::blocked()))
     }).clone()
-}
-/// Fehlt die Liste, gilt kein Zertifikat.
-fn read(path: &str) -> Vec<u8> {
-    let path: Vec<u16> = path.encode_utf16().collect();
-    unsafe { File::open(path.as_ptr()) }.and_then(|file| file.load(0, file.size()?)).unwrap_or_default()
 }

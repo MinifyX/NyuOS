@@ -270,3 +270,5 @@ pub unsafe extern "system" fn GetLayeredWindowAttributes(window: u64, key: *mut 
 /// Maus und Tastatur bedient nur der Benutzer.
 #[bridge::export]
 pub extern "system" fn mouse_event(_flags: u32, _x: u32, _y: u32, _data: u32, _extra: u64) {}
+#[bridge::export]
+pub extern "system" fn keybd_event(_key: u8, _scan: u8, _flags: u32, _extra: u64) {}
