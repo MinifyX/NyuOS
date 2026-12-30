@@ -706,6 +706,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "schreibwerk"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "schriftsatz"
 version = "26.12.0-vorschau"
 

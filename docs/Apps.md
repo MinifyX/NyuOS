@@ -42,6 +42,7 @@ Baust du etwas, das fremde Formate liest, halte es ebenso.
 | `ordner` | Pfade, Ordner, Archive |
 | `restzeit` | Wie lange etwas noch dauert |
 | `muster` | Suchen und Ersetzen mit Bausteinen wie `{Zahl}`, dazu reguläre Ausdrücke, die nie hängen bleiben |
+| `schreibwerk` | Text bearbeiten: Rückgängig, Markierung, Zeichensätze, Zeilenenden, auch sehr große Dateien |
 | `windows/base`, `windows/client` | Grundlage für Programme ohne Standardbibliothek |
 | `windows/bridge` | Aufrufe für 64 und 32 Bit |
 | `windows/gui` | Fenster |

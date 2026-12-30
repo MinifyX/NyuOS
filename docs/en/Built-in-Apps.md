@@ -42,6 +42,7 @@ If you build something that reads third-party formats, do it the same way.
 | `ordner` | Paths, folders, archives |
 | `restzeit` | How long something still takes |
 | `muster` | Find and replace with blocks like `{Zahl}`, plus regular expressions that never hang |
+| `schreibwerk` | Editing text: undo, selection, encodings, line endings, very large files too |
 | `windows/base`, `windows/client` | Foundation for programs without a standard library |
 | `windows/bridge` | Calls for 64 and 32 bit |
 | `windows/gui` | Windows |
