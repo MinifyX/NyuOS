@@ -44,6 +44,8 @@ pub struct Other {
     /// Ist er gerade dran, liegt hier das des Hauptbildschirms, siehe `turn_to`.
     pub view: View,
     pub wallpaper: Option<Surface>,
+    /// Dahin geht es über, wenn es dunkel wird.
+    pub evening: Option<Surface>,
     /// Eigenes Bild fürs Sperrbild
     pub lock_picture: Option<Surface>,
 }
@@ -76,7 +78,7 @@ pub fn layout(scales: &[Scale; MOST_SCREENS], sizes: &Sizes, places: &Places, mu
     spots.into_iter().zip(sizes).enumerate().skip(1).filter_map(|(output, (spot, &size))| {
         let spot = spot?;
         Some(image(output, size).map(|image| {
-            Other { output, size, area: spot.area, corner: spot.corner, view: View::new(image, scales[output], spot.corner), wallpaper: None, lock_picture: None }
+            Other { output, size, area: spot.area, corner: spot.corner, view: View::new(image, scales[output], spot.corner), wallpaper: None, evening: None, lock_picture: None }
         }))
     }).collect()
 }
@@ -197,6 +199,23 @@ impl Desktop {
                 _ => grafik::wallpaper(&mut grafik::Canvas::new(&mut image), other.size.0, other.size.1, &grafik::RINGS[0]),
             }
             other.wallpaper = Some(image);
+            other.evening = self.evening.as_ref().filter(|_| self.own_wallpaper).and_then(|own| {
+                let mut image = Surface::new(other.size.0, other.size.1, 0)?;
+                paint::stretch(own, &mut image);
+                Some(image)
+            });
+        }
+        self.fit_evening();
+    }
+    /// Der gezeichnete Ring bekommt seine Nachtfassung erst, wenn sie zu sehen ist. Reicht der Speicher nicht, wird er nur dunkler.
+    pub fn fit_evening(&mut self) {
+        let Some(ring) = grafik::evening(grafik::RINGS[0].key).filter(|_| self.day.share > 0 && !self.own_wallpaper) else { return };
+        let size = real_size(&self.screen);
+        for (evening, (width, height)) in core::iter::once((&mut self.evening, size)).chain(self.others.iter_mut().map(|other| (&mut other.evening, other.size))).filter(|one| one.0.is_none()) {
+            *evening = Surface::new(width, height, 0).map(|mut image| {
+                grafik::wallpaper(&mut grafik::Canvas::new(&mut image), width, height, ring);
+                image
+            });
         }
     }
     /// Windows+Umschalt mit einem Pfeil: auf den nächsten Bildschirm, an dieselbe Stelle

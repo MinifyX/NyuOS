@@ -64,6 +64,13 @@ pub fn night(shade: u32) -> [u32; 3] {
     };
     core::array::from_fn(|i| (from[i] * (256 - part) + to[i] * part) / 256)
 }
+/// Wie viel vom Bild für den Abend zu sehen ist, wenn es eines gibt: 0 nichts, 255 nur noch das. Den Sprung macht das ganze System zusammen.
+pub fn share(shade: u32) -> u32 {
+    match shade {
+        ..=DIM => shade * 70 / DIM,
+        _ => 185 + (shade.min(NIGHT) - DARK) * 70 / (NIGHT - DARK),
+    }
+}
 /// Rechnet das auf eine Zeile an.
 pub fn darken(row: &mut [Color], [red, green, blue]: [u32; 3]) {
     if red.min(green).min(blue) < 256 {
@@ -106,6 +113,7 @@ mod tests {
             assert!((0..3).all(|i| now[i] <= last[i]), "{shade}");
             last = now;
         }
+        assert!(share(0) == 0 && share(NIGHT) == 255 && (0..NIGHT).all(|shade| share(shade) <= share(shade + 1)));
         let mut row = [0xffffff, 0xff0000, 0];
         darken(&mut row, night(0));
         assert_eq!(row, [0xffffff, 0xff0000, 0]);

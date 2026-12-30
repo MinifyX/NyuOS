@@ -16,7 +16,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
-- Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
+- Light, dimmed or dark: by hand, by time of day or by the position of the sun. The wallpaper fades from the picture for the day to the one for the evening. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
 - Greek, Cyrillic, Vietnamese and Japanese kana. Programs that draw text on their own, such as browsers, also show Chinese and Korean, NyuOS itself still shows boxes for those.
 - Several users with password or PIN, their own folders and a lock screen.

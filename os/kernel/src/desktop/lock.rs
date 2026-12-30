@@ -649,7 +649,8 @@ impl Desktop {
         if let Some(image) = &mut self.wallpaper {
             grafik::wallpaper(&mut Canvas::new(image), width, height, &grafik::RINGS[0]);
         }
-        self.others.iter_mut().for_each(|other| other.wallpaper = None);
+        self.evening = None;
+        self.others.iter_mut().for_each(|other| (other.wallpaper, other.evening) = (None, None));
         self.fit_wallpapers();
         self.panes.clear();
         self.tell_backdrops();

@@ -358,6 +358,8 @@ struct Tile {
 }
 struct App {
     page: usize,
+    /// Die Liste der Orte kam von „Nach Uhrzeit“.
+    of_sun: bool,
     /// Im schmalen Fenster ist gerade die Liste zu sehen.
     list: bool,
     search: u64,
@@ -503,8 +505,13 @@ impl App {
             SIZES => RESOLUTION,
             SCALE if self.display.is_overall() => SCREEN,
             RESOLUTION | SCALE | INCHES if self.display.has_many() => ONE,
+            ZONES if self.of_sun => DAY,
             page => parent(page),
         }
+    }
+    /// Der Bereich, in dem jemand gerade ist. Der Ort für den Sonnenstand gehört zu „Aussehen“, auch wenn es dieselbe Liste ist wie bei der Uhr.
+    fn area(&self) -> usize {
+        if self.page == ZONES && self.of_sun { LOOK } else { owner(self.page) }
     }
     /// Ein Programm hat seinen eigenen Namen.
     fn title(&self) -> &str {
@@ -520,6 +527,7 @@ impl App {
             ONE => self.display.title(),
             PLACE => self.places.title(),
             TONE => self.tones.title(),
+            ZONES if self.of_sun => "Dein Ort",
             page => name(page),
         }
     }
@@ -750,13 +758,13 @@ impl App {
         if focus {
             round(dc, &area.grown(3), 15, color(SURFACE), color(INK));
         }
-        toggle(dc, area, on, gui::color(grafik::readable(page_color(owner(self.page)))), color(CONTROL), color(SURFACE));
+        toggle(dc, area, on, gui::color(grafik::readable(page_color(self.area()))), color(CONTROL), color(SURFACE));
     }
     /// Feld in einer Auswahl aus mehreren nebeneinander
     unsafe fn segment(&self, dc: u64, area: &Rect, action: Action, on: bool, text: &str) {
         let (hot, focus) = (self.hot == Some(action), self.keys && self.focus == action);
         if on || focus || hot {
-            let back = if on { grafik::readable(page_color(owner(self.page))) } else { wash(BORDER) };
+            let back = if on { grafik::readable(page_color(self.area())) } else { wash(BORDER) };
             round(dc, area, 6, gui::color(back), if focus { color(INK) } else { gui::color(back) });
         }
         write(dc, GetStockObject(17), *area, if on { WHITE } else { INK }, text, LINE | 1);
@@ -877,7 +885,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
     let field = Rect::sized(12, FIELD, width - 24, 32);
     float(dc, &field, BUTTON_RADIUS, wash(SURFACE), Height::Button);
     if GetFocus() == app.search {
-        let tone = grafik::readable(page_color(owner(app.page)));
+        let tone = grafik::readable(page_color(app.area()));
         round(dc, &field, BUTTON_RADIUS, color(SURFACE), gui::color(tone));
     }
     face::icon(dc, &Rect::sized(field.left + 10, field.top + 8, 16, 16), grafik::sign::LENS, MUTED, SURFACE);
@@ -895,7 +903,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
             }
             _ => continue,
         };
-        let here = owner(app.page) == i && below.is_empty() && side(client) > 0;
+        let here = app.area() == i && below.is_empty() && side(client) > 0;
         let focus = app.keys && app.focus == action;
         if here || app.hot == Some(action) || focus {
             if here {
@@ -978,7 +986,7 @@ unsafe fn head(dc: u64, app: &App, client: &Rect, left: i32, scroll: i32) -> i32
     if side(client) == 0 {
         return left;
     }
-    let (page, place) = (owner(app.page), Rect::sized(left, 19 - scroll, gui::MARK, gui::MARK));
+    let (page, place) = (app.area(), Rect::sized(left, 19 - scroll, gui::MARK, gui::MARK));
     shine(dc, (place.left + gui::MARK / 2, place.top + gui::MARK / 2), wash(CANVAS), page_color(page));
     let Some(mut image) = Surface::scaled(gui::MARK, gui::MARK, wallpaper::scale(), page_color(page)) else { return left };
     let side = image.bounds().right;
@@ -1396,6 +1404,8 @@ unsafe fn act(window: u64, action: Action) {
             if app.page == KEYMAP && page != KEYMAP {
                 keymap::listen(window, 0);
             }
+            // Zurück geht es dorthin, wo jemand herkam.
+            app.of_sun = page == ZONES && (app.page == DAY || app.page == ZONES && app.of_sun);
             (app.page, app.scroll, app.list, app.hot, app.play) = (page, 0, false, None, None);
             app.focus = app.home();
             gallery::stop(window);
@@ -1435,6 +1445,8 @@ unsafe fn act(window: u64, action: Action) {
             } else if matches!(page, CLOCK | ZONES..=DISPLAY) {
                 app.clock.refresh();
                 SetTimer(window, REFRESH, 250, 0);
+            } else if page == DAY {
+                SetTimer(window, REFRESH, 2000, 0);
             } else if page == LOCK {
                 app.lock.open();
                 reread(window);
@@ -1502,6 +1514,10 @@ unsafe fn act(window: u64, action: Action) {
         }
         Action::Tile(i) => {
             let Some(key) = app.tiles.get(i).map(|tile| tile.choice.key.clone()) else { return };
+            if app.gallery.evening && app.page == PICTURE {
+                complain(window, wallpaper::choose_evening(Some(&key)));
+                return repaint(window);
+            }
             choose(window, &key);
         }
         Action::Gallery(what) => gallery::act(window, what),
@@ -1887,7 +1903,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, of_sun: false, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -2094,6 +2110,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 if app.clock.refresh() {
                     repaint(window);
                 }
+                return 0;
+            }
+            if app.page == DAY {
+                repaint(window);
                 return 0;
             }
             if app.page == MICROPHONE {
@@ -2365,14 +2385,15 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         wallpaper::apply_tint();
         wallpaper::apply_card();
         let chosen = wallpaper::chosen();
-        // Das erste steht schon da.
-        let failed = chosen != grafik::RINGS[0].key && wallpaper::show(&chosen).is_err();
-        clips::start();
-        energy::start();
+        // Bilder zu lesen dauert, und der Kernel wartet nicht ewig. Deshalb kommt zuerst, was sofort geht.
         shade::start();
         taskbar::start();
+        clips::start();
+        energy::start();
         console::start();
         lock::start();
+        // Das erste steht schon da, samt seiner Nachtfassung.
+        let failed = (chosen != grafik::RINGS[0].key || wallpaper::evening().is_some()) && wallpaper::show(&chosen).is_err();
         return failed.into();
     }
     if let Some(done) = shade::choose(rest.trim()) {

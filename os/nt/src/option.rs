@@ -199,6 +199,10 @@ pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
         _ => 200,
     }
 }
+/// In der Breite von `NyuSetWallpaper`: Dieses Bild ist das für den Abend. Es kommt vor dem anderen, sonst wäre kurz das falsche zu sehen.
+pub const WALLPAPER_EVENING: u32 = 1 << 31;
+/// Ebenso: Das Bild für den Abend von eben gehört dazu. Ohne das verschwindet es.
+pub const WALLPAPER_PAIR: u32 = 1 << 30;
 /// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
 pub const OPTION_CARD: u32 = 13;
 

@@ -16,7 +16,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 - Eine Einrichtung beim ersten Start: Tastatur, Zeitzone, Konto, Name des PCs, Aussehen und Schutz.
 - Fenster, Taskleiste oder Dock, Startmenü, Suche mit Rechner, Mitteilungen, Kontrollzentrum und Einstellungen.
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
-- Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit.
+- Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Der Hintergrund blendet dabei vom Bild für den Tag in das für den Abend. Browser und Webseiten machen mit.
 - Effekte für Desktop und Sperrbildschirm, die du aufs Bild malst: Das Wasser wogt, Schnee fällt, eine Linie leuchtet.
 - Griechisch, Kyrillisch, Vietnamesisch und Japanisch in Kana. Programme mit eigener Textausgabe wie Browser zeigen auch Chinesisch und Koreanisch, NyuOS selbst dafür noch Kästchen.
 - Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.

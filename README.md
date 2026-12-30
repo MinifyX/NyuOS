@@ -30,7 +30,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 - **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager und PuTTY
 - **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum, eigenen Klängen und Einstellungen, scharf auf hochauflösenden Bildschirmen
-- **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit
+- **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit, und der Hintergrund blendet vom Bild für den Tag in das für den Abend
 - **Bilder, die sich bewegen:** Mit Zauberstab, Pinsel und Füller malt man Effekte aufs Hintergrundbild und aufs Sperrbild. Das Wasser wogt, Schnee fällt, eine Linie leuchtet
 - **Mehrere Benutzer** mit Kennwort, eigenen Ordnern und Sperrbild, dazu sechs Übergänge zum Schreibtisch zur Wahl. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN
 - **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten, Fotos, Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung, Wohlbefinden mit Hilfe gegen endloses Scrollen, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager und eine Eingabezeile mit `cmd.exe` und SSH
