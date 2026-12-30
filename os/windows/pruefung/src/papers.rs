@@ -61,6 +61,7 @@ extern "system" {
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
+    fn GetTempPathW(size: u32, buffer: *mut u16) -> u32;
     fn GetLastError() -> u32;
     fn GlobalFree(memory: u64) -> u64;
     fn CreateFileW(path: *const u16, access: u32, share: u32, security: u64, how: u32, flags: u32, template: u64) -> u64;
@@ -125,7 +126,7 @@ unsafe extern "system" fn answer(_: Word, _: u32, _: Word, _: u32) {
         SetDlgItemTextW(dialog, 30, wide("3,5").as_ptr());
         PostMessageW(dialog, COMMAND, 1, 0);
     } else if let Some(dialog) = find(NAME) {
-        SetDlgItemTextW(dialog, SAVE_NAME, wide(r"C:\Test\gefragt.pdf").as_ptr());
+        SetDlgItemTextW(dialog, SAVE_NAME, wide(&place("gefragt.pdf")).as_ptr());
         PostMessageW(dialog, COMMAND, 1, 0);
     }
 }
@@ -204,6 +205,12 @@ unsafe fn printers() {
     assert!(papers == 8 && DeviceCapabilitiesW(name.as_ptr(), 0, 16, core::ptr::null_mut(), null()) == papers);
     assert!(ClosePrinter(printer) == 1 && ClosePrinter(7) == 0 && GetLastError() == 6);
 }
+/// Eine Datei im Ordner für Vorläufiges, dort darf der Benutzer schreiben.
+fn place(name: &str) -> String {
+    let mut folder = [0u16; 300];
+    let used = unsafe { GetTempPathW(300, folder.as_mut_ptr()) } as usize;
+    String::from_utf16_lossy(&folder[..used]) + name
+}
 unsafe fn begin(dc: u64, name: &str, output: Option<&str>) -> i32 {
     let (name, output) = (wide(name), output.map(wide));
     StartDocW(dc, &Order { size: size_of::<Order>() as i32, name: name.as_ptr(), output: output.as_ref().map_or(null(), |path| path.as_ptr()), data: null(), kind: 0 })
@@ -219,7 +226,7 @@ unsafe fn paper() {
     // Ohne Auftrag gibt es keine Seite, und Zeichnen schadet nicht.
     assert!(StartPage(dc) == -1 && EndPage(dc) == -1 && EndDoc(dc) == -1);
     write(dc, 0, 0, "Nirgends");
-    let path = r"C:\Test\gedruckt.pdf";
+    let path = &*place("gedruckt.pdf");
     assert!(begin(dc, "Prüfung", Some(path)) > 0 && begin(dc, "Noch einer", Some(path)) == -1);
     assert!(StartPage(dc) > 0);
     let font = CreateFontW(-100, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, wide("Segoe UI").as_ptr());
@@ -264,7 +271,7 @@ unsafe fn paper() {
     let color = "1 0.376471 0 rg";
     assert!(pages[0].contains(color) && count(pages[0].as_bytes(), " Do") >= 2, "{}", pages[0]);
     // Abgebrochen bleibt keine Datei zurück.
-    let gone = r"C:\Test\abgebrochen.pdf";
+    let gone = &*place("abgebrochen.pdf");
     assert!(begin(dc, "Weg", Some(gone)) > 0 && StartPage(dc) > 0 && AbortDoc(dc) > 0 && EndPage(dc) == -1);
     assert!(CreateFileW(wide(gone).as_ptr(), 0x8000_0000, 1, 0, 3, 0, 0) as Word == Word::MAX);
     assert!(DeleteDC(dc) == 1);
@@ -294,9 +301,9 @@ unsafe fn dialogs() {
     write(dc, 300, 300, "Gefragt");
     assert!(EndPage(dc) > 0 && EndDoc(dc) > 0 && DeleteDC(dc) == 1);
     KillTimer(0, timer);
-    let path = r"C:\Test\gefragt.pdf";
+    let path = &*place("gefragt.pdf");
     assert!(count(&read(path), "/Type /Page ") == 1);
-    assert!(DeleteFileW(wide(path).as_ptr()) != 0 && DeleteFileW(wide(r"C:\Test\gedruckt.pdf").as_ptr()) != 0);
+    assert!(DeleteFileW(wide(path).as_ptr()) != 0 && DeleteFileW(wide(&place("gedruckt.pdf")).as_ptr()) != 0);
 }
 pub unsafe fn run() {
     printers();

@@ -428,5 +428,10 @@ pub extern "system" fn AbortDoc(dc: u64) -> i32 {
 /// Danach fragt Windows, ob es abbrechen soll. Bei uns ist ein Blatt sofort fertig.
 #[bridge::export]
 pub extern "system" fn SetAbortProc(dc: u64, _work: u64) -> i32 {
-    if gdi().is_paper(dc) { 1 } else { FAILED }
+    match gdi().dc(dc) {
+        Some(dc) if dc.paper.is_some() => return 1,
+        Some(_) => {}
+        None => client::set_last_error(6),
+    }
+    FAILED
 }
