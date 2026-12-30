@@ -242,6 +242,8 @@ fn clock(timer_port: u16) {
         assert!(time.parts()[3] == utc, "Ortszeit falsch umgerechnet: {day}.{month}. {hour} Uhr zu {time}");
     }
     assert!(alloc::format!("{}", SystemTime(date(2026, 7, 1).0).local()) == "01.07.2026 02:00:00", "Sommerzeit falsch");
+    // Eine unsinnige Zeit, etwa aus der Registry eines Programms, darf hier nichts anhalten.
+    assert!(SystemTime(u64::MAX).local().parts()[0] > 9999, "Sehr späte Zeit falsch");
     // Bekannter Abstand zwischen Windows- und Unix-Zeitrechnung.
     assert!(date(1970, 1, 1).0 == 116_444_736_000_000_000, "Datum falsch umgerechnet");
     assert!(date(1601, 1, 1).0 == 0, "Datum falsch umgerechnet");
