@@ -603,6 +603,9 @@ pub unsafe extern "system" fn RtlUnwindEx(frame: u64, target: u64, record: *mut 
     context.set(context::FLAGS, flags);
     RtlRestoreContext(context, null())
 }
+pub unsafe fn restore(context: *const Context) -> ! {
+    RtlRestoreContext(context, null())
+}
 #[bridge::export]
 pub unsafe extern "system" fn RtlUnwind(frame: u64, target: u64, record: *mut Record, value: u64) {
     RtlUnwindEx(frame, target, record, value, &mut Context::new(), null_mut());

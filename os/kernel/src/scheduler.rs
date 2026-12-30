@@ -762,6 +762,23 @@ pub fn visit_programs(mut work: impl FnMut(&Arc<process::Thread>)) {
     s.threads.iter().flatten().filter_map(|t| t.program.as_ref()).for_each(|p| work(&p.thread));
 }
 
+/// Womit er ins Programm zurückkehren wird. `false`, solange er auf einem Kern läuft oder noch nie dort war.
+pub fn registers_of(program: &process::Thread, frame: &mut interrupts::Frame, float: &mut cpu::FloatState) -> bool {
+    let s = SCHEDULER.lock();
+    let found = s.threads.iter().position(|t| t.as_ref().is_some_and(|t|
+        t.program.as_ref().is_some_and(|p| core::ptr::eq(&*p.thread, program))));
+    let Some(index) = found else { return false };
+    if !program.entered.load(core::sync::atomic::Ordering::Acquire) || (0..MAX_CORES).any(|core| s.is_online(core) && s.cores[core].current == index) {
+        return false;
+    }
+    let Some(thread) = &s.threads[index] else { return false };
+    let (Some(program), Some(stack)) = (&thread.program, &thread._stack) else { return false };
+    // Jeder Eintritt aus dem Programm legt die Register ganz oben ab. Solange er nicht läuft, ändert sie niemand.
+    *frame = unsafe { (*((stack.top() - size_of::<interrupts::Frame>() as u64) as *const interrupts::Frame)).clone() };
+    float.0 = program.float.0;
+    true
+}
+
 /// Holt alle passenden Threads in den Kernel, die gerade auf einem anderen Kern im Programm laufen. Beim Rückweg sehen sie nach,
 /// ob sie noch dürfen.
 pub fn nudge(matches: impl Fn(&Arc<process::Thread>) -> bool) {

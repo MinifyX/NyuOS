@@ -23,6 +23,7 @@ mod local;
 #[cfg(target_arch = "x86")]
 mod native_32;
 mod records;
+mod registers;
 mod search;
 #[path = "../../../netz/src/sha256.rs"]
 #[allow(dead_code)]

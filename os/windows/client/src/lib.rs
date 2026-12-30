@@ -46,6 +46,8 @@ pub mod ntdll {
         pub fn RtlWakeAddressAll(address: *const u8);
         pub fn RtlRunOnceExecuteOnce(once: *mut usize, work: usize, parameter: *mut u8, context: *mut *mut u8)
             -> Status;
+        pub fn NtGetContextThread(thread: u64, context: *mut u8) -> Status;
+        pub fn NtSetContextThread(thread: u64, context: *const u8) -> Status;
         pub fn RtlRaiseException(record: *mut nt::Word);
         pub fn RtlExitUserProcess(status: Status) -> !;
         pub fn RtlExitUserThread(status: Status) -> !;

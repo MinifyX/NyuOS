@@ -39,8 +39,8 @@ missing! {
     // Den Rechner wach halten
     u64 = INVALID_HANDLE, ERROR_NOT_SUPPORTED => PowerCreateRequest(1);
     i32 = 0, 6 => PowerSetRequest(2) PowerClearRequest(2);
-    // Register eines angehaltenen Threads
-    i32 = 0, ERROR_NOT_SUPPORTED => GetThreadContext(2) SetThreadContext(2) Wow64GetThreadContext(2) Wow64SetThreadContext(2);
+    // Register eines 32-Bit-Threads, aus einem 64-Bit-Programm heraus
+    i32 = 0, ERROR_NOT_SUPPORTED => Wow64GetThreadContext(2) Wow64SetThreadContext(2);
     // Aufträge ohne `Overlapped` bricht nichts ab, das meldet Windows genauso, wenn es keinen gibt.
     i32 = 0, 1168 => CancelSynchronousIo(1);
     // Speicher vergessen, ohne ihn zurückzugeben. Der Fehler ist auch das Ergebnis.

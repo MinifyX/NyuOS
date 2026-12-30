@@ -5,7 +5,7 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{hearing, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
@@ -131,6 +131,10 @@ impl Call<'_> {
     }
     fn get_thread(&self, handle: u64, access: u32) -> Result<Arc<Thread>, Status> {
         self.get(handle, access, |o| if let Object::Thread(t) = o { Some(t) } else { None })
+    }
+    /// Register gibt es nur von Threads im selben Prozess. Fremde umzuleiten braucht bei uns niemand.
+    fn get_own_thread(&self, handle: u64, access: u32) -> Result<Arc<Thread>, Status> {
+        self.get_thread(handle, access).and_then(|thread| if Arc::ptr_eq(&thread.process, self.process()) { Ok(thread) } else { Err(Status::ACCESS_DENIED) })
     }
     fn get_sound(&self, handle: u64, access: u32) -> Result<Arc<sound::Stream>, Status> {
         self.get(handle, access, |o| if let Object::Sound(stream) = o { Some(stream) } else { None })
@@ -816,6 +820,12 @@ impl Call<'_> {
             }
             NtQueryInformationThread => {
                 let [handle, class, buffer, length, needed] = self.arguments()?;
+                if class as u32 == THREAD_REGISTERS {
+                    let thread = self.get_own_thread(handle, THREAD_GET_CONTEXT)?;
+                    check_memory()?;
+                    let state = registers::read(&thread, Arc::ptr_eq(&thread, &self.thread).then_some(self.frame))?;
+                    return self.hand_over(&state, buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }
@@ -3791,6 +3801,18 @@ impl Call<'_> {
         let [handle, class, buffer, length] = self.arguments()?;
         if class as u32 == THREAD_IMPERSONATION_TOKEN {
             return if length as u32 == 8 { self.act_as(handle, buffer) } else { Err(Status::INFO_LENGTH_MISMATCH) };
+        }
+        if class as u32 == THREAD_REGISTERS {
+            let thread = self.get_own_thread(handle, THREAD_SET_CONTEXT)?;
+            if length as usize != registers::size(&thread) {
+                return Err(Status::INFO_LENGTH_MISMATCH);
+            }
+            if shield::is_halted(thread.process.id) {
+                return Err(Status::ACCESS_DENIED);
+            }
+            check_memory()?;
+            registers::write(&thread, buffer)?;
+            return DONE;
         }
         if class as u32 == THREAD_AFFINITY_MASK {
             if length as u32 != 8 {
