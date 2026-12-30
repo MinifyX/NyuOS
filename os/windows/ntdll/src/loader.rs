@@ -13,6 +13,7 @@ const EXPORTS: usize = 0;
 const IMPORTS: usize = 1;
 const FUNCTIONS: usize = 3;
 const THREAD_LOCAL: usize = 9;
+const DOT_NET: usize = 14;
 const PAGE: u64 = 4096;
 const SYSTEM: &str = r"C:\Windows\System32\";
 /// Wo die Bibliotheken für dieses Programm wirklich liegen
@@ -85,6 +86,11 @@ impl Module {
         let entry = (header + DIRECTORIES) as *const [u32; 2];
         let [at, size] = entry.add(index).read();
         if at == 0 || u64::from(at) + u64::from(size) > self.size { (0, 0) } else { (at.into(), size.into()) }
+    }
+    /// Nur Zwischencode von .NET: Darin gibt es nichts zu verbinden und nichts, das der Prozessor ausführt. Das macht alles die Laufzeit.
+    unsafe fn is_dot_net(&self) -> bool {
+        let (at, size) = self.directory(DOT_NET);
+        size >= 20 && self.read::<u32>(at + 16) & 1 != 0
     }
     unsafe fn read<T: Copy>(&self, offset: u64) -> T {
         if offset + size_of::<T>() as u64 > self.size {
@@ -404,7 +410,7 @@ unsafe fn describe(base: u64, path: &[u16]) -> Module {
     let optional = u64::from(module.read::<u32>(0x3c)) + 24;
     module.size = module.read::<u32>(optional + 56).into();
     let entry = module.read::<u32>(optional + 16);
-    module.entry = if entry == 0 { 0 } else { base + u64::from(entry) };
+    module.entry = if entry == 0 || module.is_dot_net() { 0 } else { base + u64::from(entry) };
     let (at, length) = module.directory(FUNCTIONS);
     if length > 0 {
         module.functions = ((base + at) as *const Function, length as usize / size_of::<Function>());
@@ -480,7 +486,7 @@ impl Drop for Writer {
 /// bei der ersten aufzuhören.
 unsafe fn connect(module: &Module, search: Search, depth: u32) -> Result<(), Status> {
     let (mut at, length) = module.directory(IMPORTS);
-    if length == 0 {
+    if length == 0 || module.is_dot_net() {
         return Ok(());
     }
     let mut result = Ok(());
@@ -566,9 +572,9 @@ fn real_name(name: &str) -> &str {
 include!("../../numbers.rs");
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 35] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 36] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
-    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "sysmisc.dll"];
+    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "sysmisc.dll"];
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
@@ -941,7 +947,8 @@ extern "C" {
     static __ImageBase: u8;
 }
 
-pub unsafe fn start_process() {
+/// Liefert, wo das Programm anfängt, wenn das nicht in seinem Kopf steht.
+pub unsafe fn start_process() -> Option<u64> {
     RtlInitializeCriticalSection(LOADER.0.get());
     // Chrome sieht dort nach, ob gerade der eigene Thread lädt.
     base::process_field::<*mut CriticalSection>(PEB_LOADER_LOCK).write(LOADER.0.get());
@@ -967,12 +974,23 @@ pub unsafe fn start_process() {
         Ok(files) => *PACKED.0.get() = files,
         Err(name) => die(Status::SXS_CANT_GEN_ACTCTX, format_args!("{} startet nicht: Das Paket {name} fehlt oder passt nicht", program.name())),
     }
-    if let Err(status) = connect(program, Search::default(), 0).and_then(|()| start(0, Some(program))) {
-        die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
-    }
+    // Bei reinem Zwischencode fängt immer die Laufzeit an. Mit 64 Bit nennt das Programm sie oft nicht einmal.
+    let runtime = if program.is_dot_net() { load("mscoree.dll", Search::default(), 0).map(Some) } else { Ok(None) };
+    let entry = runtime.and_then(|runtime| {
+        connect(program, Search::default(), 0)?;
+        start(0, Some(program))?;
+        let Some(runtime) = runtime else { return Ok(None) };
+        start(0, Some(runtime))?;
+        runtime.export(Wanted::Name("_CorExeMain"), 0).ok_or(Status::ENTRYPOINT_NOT_FOUND).map(Some)
+    });
+    let entry = match entry {
+        Ok(entry) => entry,
+        Err(status) => die(status, format_args!("{} startet nicht: {}", program.name(), status.text())),
+    };
     program.ready();
     RUNNING.store(true, Relaxed);
     call(program, PROCESS_ATTACH, true);
+    entry
 }
 pub unsafe fn start_thread() {
     let _guard = lock();
