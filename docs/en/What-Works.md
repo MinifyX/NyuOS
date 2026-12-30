@@ -7,6 +7,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 **Windows programs**
 
 - Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY.
+- Programs that use AVX and AVX2. AVX-512 is still missing.
 - Scripts with `.bat` and `.cmd`.
 
 **User interface**

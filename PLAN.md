@@ -293,7 +293,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | E2 | FIDO2-Schlüssel über USB, danach Passkeys für Browser (`webauthn.dll`) | nutzt die Karte aus E1 und den vorhandenen USB-Treiber, öffnet das Konto auch ohne TPM. Passkeys brauchen die Browser aus 9.2 |
 | A2 | Schlüssel-Vermittler für KI-Agenten (Abschnitt 14) | braucht A1 und TLS aus 6.7. Muss fertig sein, bevor sich der erste Agent mit einem Anbieter verbindet, auch der Assistent Mello |
 | M1 | Mello als Text in der Suche (Abschnitt 14): eigener Server, Anbieter, Home Assistant. Sie sucht, liest, öffnet und erklärt Markiertes, ändert aber noch nichts. Aussehen freigegeben am 26.12.2026. Dazu die Seite „Berechtigungen“, am selben Tag freigegeben | braucht A1 und A2, TLS und Suche sind da |
-| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Beginnt damit, dass der Kernel AVX sichert | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
+| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Der Kernel sichert AVX seit dem 30.12.2026 | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
 | R1 | Mitschreiben vollständig: jedes fremde Programm statt nur erkannter Installer, falsch Zugeordnetes verschieben, dazu Dienste und Firewall-Regeln gehören zur Spur des Programms, das sie wollte (Abschnitt 15, „Restlos entfernen und Programmübersicht“) | vor R2, sonst bliebe beim Entfernen etwas liegen. Nachträglich lässt es sich nicht nachholen |
 | R2 | Seite „Programme“ mit `appwiz.cpl`, restloses Entfernen und Reste von früher | gehört zu 6.6 und braucht R1. Vor 6.8, denn die Paketverwaltung entfernt auf demselben Weg |
 | Q1 | Infobereich neben der Uhr (Abschnitt 12): Symbole der Programme in der Leiste und als Kacheln mit Namen, mit Klicks, Menüs und Tastatur | der Anfang in `shell32` ist gebaut. Vor 6.8, denn viele Standardprogramme laufen im Hintergrund weiter und wären sonst nicht mehr erreichbar |
@@ -411,7 +411,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | S2 | Spielmodus: Spiele erkennen, Hintergrund bremsen oder pausieren, Wirkung messen | erst mit echten Spielen aus 10.2 lässt sich zeigen, ob er etwas bringt |
 | 10.3 | GPU-Berechnung: Blender, DaVinci Resolve | braucht 10.1 |
 | H3 | Bildeffekte für jede Kamera: im Bild bleiben, Hintergrund weich oder ersetzt, Gesicht aufhellen, Reaktionen, nur Stimme | rechnet auf der Grafikkarte, deshalb nach 10.3 |
-| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, sobald der Kernel AVX sichert |
+| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, AVX ist da |
 | 10.4 | Microsoft Office mit allen Programmen (siehe „Microsoft Office“ in Abschnitt 15), Photoshop, Premiere Pro | hängen an Installern, Diensten und Lizenzprüfung der Hersteller |
 
 - GIMP, LibreOffice, Thunderbird und FL Studio kommen ab 6.10 an die Reihe, wenn Installer, Ton und Drucken da sind.
@@ -3445,7 +3445,7 @@ NyuOS liest gedruckten Text aus Scans, Fotos und Screenshots. Umfang und Aussehe
 Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz, ohne Grafikkarte. Es waren drei künstlich erzeugte deutsche Seiten in einer Schriftart, PP-OCR lief mit ONNX Runtime, Tesseract ohne Vorbehandlung der Bilder. Das zeigt die Größenordnung, die Trefferquote mit echten Scans und Fotos muss O1 erst zeigen.
 
 - **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
-- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). Der Kernel lässt AVX heute bewusst nicht zu, weil es beim Threadwechsel noch nicht gesichert wird. Deshalb ist das der erste Teil von O1.
+- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). AVX gibt es seit dem 30.12.2026, dieser erste Teil von O1 ist fertig.
 - **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
 - **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
@@ -3566,7 +3566,7 @@ Die Assistentin heißt **Mello** und hört auf „Hey Mello“, wie der Sprachas
 | Netzziel im Heimnetz oder auf diesem PC aus einem Container heraus | eigener Server, lokales Modell | gebaut mit A1 |
 | Ton und Mikrofon | „Hey Mello“, Vorlesen | Ton in 6.9, Aufnahme stand bisher erst in 9.3 und kommt mit M2 |
 | UI Automation mit echten Elementen | Erklären in Browsern und fremden Programmen | Schnittstelle da, findet noch nichts |
-| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | im Kernel bewusst aus, kommt mit O1 |
+| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | gebaut am 30.12.2026, ohne AVX-512 |
 | Berechnung auf der Grafikkarte | größere Modelle auf diesem PC | 10.3 |
 
 TLS und HTTP gibt es schon, damit gehen Textfragen an Server und Anbieter.
@@ -3774,7 +3774,7 @@ Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer,
 Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
 
 1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
-2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. Dafür fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, OLE-Verbunddateien und Zeichnen über Direct2D und DirectWrite.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien und AVX sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Zeichnen über Direct2D und DirectWrite.
 3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
 4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
 5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
@@ -3937,7 +3937,7 @@ Bewusst noch offen: Vorräte pro CPU-Kern (mit mehreren Kernen), vorab geleerte 
 - **Ungetestet auf echter Hardware:** QEMU bildet Meltdown, Spectre und MDS nicht nach. Die Tests zeigen nur, dass die Umgehungen nichts kaputt machen, nicht dass sie wirken.
 - **Gerechtigkeit:** Ein Programm kann Shell und andere Programme weder mit vielen Threads noch mit Dauerausgaben aussperren. Hunderte rechnende Threads mit hoher Priorität bremsen das System aber noch stark, dafür braucht es später eine Aufteilung der CPU nach Prozessen.
 - **CPUs ohne UMIP** (vor etwa 2017) verraten Programmen die Lage des Kernels im Speicher. Die zufälligen Adressen helfen dort nicht, die übrigen Schutzgrenzen gelten weiter.
-- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
+- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX-512, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
 
 ### Datenträger und Dateisystem (2.6)
 

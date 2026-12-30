@@ -7,6 +7,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 **Windows-Programme**
 
 - Unveränderte Programme mit 64 und 32 Bit, zum Beispiel Notepad++, 7-Zip mit seinem Dateimanager und PuTTY.
+- Programme, die mit AVX und AVX2 rechnen. AVX-512 fehlt noch.
 - Skripte mit `.bat` und `.cmd`.
 
 **Oberfläche**
