@@ -206,6 +206,11 @@ pub fn sound() {
     run("pruefung", "ton", 0);
     println!("Test Ton: OK");
 }
+/// Pakete des Windows Installers
+pub fn installer() {
+    run("pruefung", "paketdatenbank", 0);
+    println!("Test Windows Installer: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();

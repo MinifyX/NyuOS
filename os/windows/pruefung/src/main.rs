@@ -102,6 +102,7 @@ mod automation;
 mod basis;
 mod gaps;
 mod setups;
+mod pakete;
 mod named;
 mod ground;
 mod cycles;
@@ -387,6 +388,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             kept_keys::run();
         }
         "dom" => same(&dom::run(), include_str!("dom.txt")),
+        "paketdatenbank" => {
+            same(&pakete::run(), include_str!("pakete.txt"));
+            say!("Paketdatenbanken: OK");
+        }
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
             same(&compound::run(), include_str!("compound.txt"));

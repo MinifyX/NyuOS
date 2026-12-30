@@ -400,10 +400,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "msi"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "krypto",
+ "msikern",
+ "nt",
+ "verbund",
+]
+
+[[package]]
 name = "msikern"
 version = "26.12.0-vorschau"
 dependencies = [
+ "krypto",
  "nt",
+ "ordner",
  "verbund",
 ]
 
