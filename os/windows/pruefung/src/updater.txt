@@ -25,6 +25,8 @@ ber_free 301: true
 Dateien: 1 0 0
 Sprachen: 1 0
 beides zugleich: 0 87
+Gerät: 3 0 true
+nur die Art: 3
 CurrentBuildNumber: 0 1 true
 CurrentBuild: 0 1 true
 CurrentVersion: 0 1 6.3

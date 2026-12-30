@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was der Updater und der Eintrag im Rechtsklick von Notepad++ verlangen. Läuft genauso auf echtem Windows, `updater.txt` ist von dort.
 use alloc::{format, string::String, vec::Vec};
-use core::ptr::null;
+use core::ptr::{null, null_mut};
 use nt::Word;
 
 #[bridge::import]
@@ -27,6 +27,7 @@ extern "system" {
 #[link(name = "ntdll", kind = "raw-dylib")]
 extern "system" {
     fn RtlGetVersion(version: *mut u32) -> u32;
+    fn RtlGetDeviceFamilyInfoEnum(version: *mut nt::Full, family: *mut u32, form: *mut u32);
 }
 #[bridge::import]
 #[link(name = "crypt32", kind = "raw-dylib")]
@@ -99,6 +100,15 @@ pub unsafe fn run() -> String {
     let mut version = [0u32; 69];
     version[0] = 276;
     RtlGetVersion(version.as_mut_ptr());
+    // Danach fragt der Installer von WebView2. Es ist dieselbe Fassung, und fehlen darf jeder Zeiger.
+    let (mut whole, mut family, mut form) = (0, 0, 9);
+    RtlGetDeviceFamilyInfoEnum(&mut whole, &mut family, &mut form);
+    let parts: [u16; 4] = core::array::from_fn(|at| (whole >> (48 - 16 * at)) as u16);
+    say!("Gerät: {family} {form} {}", parts[..3].iter().zip(&version[1..4]).all(|(&one, &two)| u32::from(one) == two));
+    family = 0;
+    RtlGetDeviceFamilyInfoEnum(null_mut(), &mut family, null_mut());
+    RtlGetDeviceFamilyInfoEnum(null_mut(), null_mut(), null_mut());
+    say!("nur die Art: {family}");
     for name in ["CurrentBuildNumber", "CurrentBuild", "CurrentVersion", "CurrentType", "CurrentMajorVersionNumber", "CurrentMinorVersionNumber", "UBR", "DisplayVersion", "EditionID", "InstallationType",
         "ProductName", "SystemRoot"] {
         let (mut kind, mut data, mut size) = (0, [0u16; 100], 200);
