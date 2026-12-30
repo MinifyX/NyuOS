@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Weltzeit: eine Spalte je Ort mit dem Himmel, der dort gerade ist, und der Streifen, auf dem man durch die Zeitzonen fährt.
-use crate::{paint::{Shadow, Ui}, signs, sky, state::{Act, State, Typing}, view, HEIGHT, WIDTH};
+use grafik::clocks as signs;
+use crate::{paint::{Shadow, Ui}, sky, state::{Act, State, Typing}, view, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{around, mix, sign, Canvas, Color, Rect, BOLD, NORMAL, TURN};
 use nt::zone::PLACES;

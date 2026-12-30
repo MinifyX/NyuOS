@@ -13,6 +13,9 @@ use alloc::{boxed::Box, vec};
 use grafik::{mix, passage::{self, Arc as Bow, Turn}, scene::{self, pale, sky, way_width, Crew, Edge, Fixed, Places, Scene, Stand, FIELD, FIELD_DOWN, GO, INSIDE, LABEL, POWER, ROW, WAYS}, sign::{self, sign}, swing::{self, shake, Swing}, Canvas, Color, Path, Pixels, Soft, BOLD, NORMAL};
 use nt::lock::*;
 
+mod timer;
+use timer::Tap;
+
 /// Bewegung zwischen Uhr und Anmelden, die Zahl dahinter ist die Verzögerung in Millisekunden. Erst Uhr, Ring und Schleier,
 /// dann Bild, Name und Feld. Zurück räumt erst das Anmelden den Platz.
 const OPEN: [(swing::Way, u64); 6] = [(swing::Way::Spring(145, 70), 0), (swing::Way::Spring(115, 64), 60), (swing::Way::Slowing(320), 0),
@@ -74,6 +77,7 @@ pub enum Part {
     Else,
     More,
     Menu(usize),
+    Timer(Tap),
 }
 
 /// Was ein Bildschirm vom Sperrbild behält
@@ -92,12 +96,13 @@ struct Moves {
     clock: Swing,
     ring: Swing,
     veil: Swing,
+    timer: Swing,
     pieces: [Swing; PIECES],
 }
 impl Moves {
     fn still(open: bool) -> Self {
         let still = Swing::still(open);
-        Moves { open, clock: still, ring: still, veil: still, pieces: [still; PIECES] }
+        Moves { open, clock: still, ring: still, veil: still, timer: Swing::still(false), pieces: [still; PIECES] }
     }
     fn all(&mut self) -> impl Iterator<Item = &mut Swing> {
         [&mut self.clock, &mut self.ring, &mut self.veil].into_iter().chain(&mut self.pieces)
@@ -114,7 +119,7 @@ impl Moves {
         }
     }
     fn stand(&self) -> Stand {
-        Stand { clock: self.clock.part(), ring: self.ring.part(), veil: self.veil.part() }
+        Stand { clock: self.clock.part(), ring: self.ring.part(), veil: self.veil.part(), timer: self.timer.part() }
     }
     fn parts(&self) -> [i32; PIECES] {
         self.pieces.map(|piece| piece.part())
@@ -194,6 +199,7 @@ pub struct Lock {
     frozen: Option<(LockLook, Option<Color>)>,
     /// Vor der ersten Anmeldung laden noch Bild und Einstellungen.
     ready: bool,
+    timer: timer::State,
 }
 
 impl Lock {
@@ -554,7 +560,7 @@ impl Desktop {
         self.under = Hit::Nothing;
         let mut way = if now { self.pass(false) } else { None };
         let chosen = people.iter().position(|person| person.last).unwrap_or(0);
-        let mut lock = Lock { at: self.screen_at(self.pointer).unwrap_or(0), views: Vec::new(), moves: Vec::new(), open: false, chosen, named: accounts::names_hidden(), way: Way::Password, everyone: false, people, name: Typed::new(), password: Typed::password(), clip: Typed::new(),
+        let mut lock = Lock { timer: timer::State::NEW, at: self.screen_at(self.pointer).unwrap_or(0), views: Vec::new(), moves: Vec::new(), open: false, chosen, named: accounts::names_hidden(), way: Way::Password, everyone: false, people, name: Typed::new(), password: Typed::password(), clip: Typed::new(),
             focus: Part::Password, under: Part::Nothing, visible: false, problem: None, said: String::new(), saying: Swing::still(false), says: false, shaken: None, aside: 0, ghost: 0,
             pad: false, padding: Swing::still(false), filling: Swing::still(false), resting: Swing::still(true), wrong: false, full: false, glad: None, bump: 0, blink: true,
             waiting: None, welcome: false, menu: false, asking: None, touched: time::now(), turn: None, arc: Bow::REST, frozen: None, ready: now };
@@ -571,6 +577,7 @@ impl Desktop {
     pub fn unlock(&mut self) {
         if let Some(mut lock) = self.lock.take() {
             (self.minute, self.windows_key) = (0, None);
+            crate::alarm::hide(false);
             self.forget_shows();
             self.send(self.active, EVENT_ACTIVE, 1, 0);
             self.damage(self.all());
@@ -799,7 +806,7 @@ impl Desktop {
     fn scene<T>(&self, at: usize, part: Stand, work: impl FnOnce(&Scene) -> T) -> T {
         let (clock, date) = (self.clock_text(), self.date_text());
         // Nur beim Anmelden läuft die Farbe, auf den anderen steht sie. Beim Sperren kommt sie überall so an.
-        let arc = self.lock.as_ref().filter(|lock| lock.at == at || matches!(lock.turn, Some((Turn::Locks { .. }, _)))).map_or(Bow::REST, |lock| lock.arc);
+        let arc = self.lock.as_ref().filter(|lock| lock.at == at || matches!(lock.turn, Some((Turn::Locks { .. }, _)))).map_or(Bow::REST, |lock| lock.timer.arc(lock.arc, part));
         let look = self.lock.as_ref().and_then(|lock| lock.frozen.as_ref()).map_or(&self.look_of_lock, |frozen| &frozen.0);
         let room = self.room_on(at);
         work(&Scene { look, size: (room.right, room.bottom), scale: self.scale_on(at), clock: &clock, date: &date, arc, part, crew: self.crew() })
@@ -850,6 +857,9 @@ impl Desktop {
             let area = self.lock_menu();
             let first = area.bottom - 6 - 2 * MENU.1;
             parts.extend((0..2).map(|i| (Part::Menu(i), Rect::sized(area.left + 6, first + i as i32 * MENU.1, MENU.0 - 12, MENU.1))));
+        }
+        if self.has_timer(lock) {
+            parts.extend(self.timer_parts(lock.at).into_iter().map(|(tap, area)| (Part::Timer(tap), area)));
         }
         if lock.open && lock.waiting.is_none() && lock.ready {
             parts.extend(self.login_parts(lock, lock.at, if lock.problem.is_some() { 1024 } else { 0 }));
@@ -988,7 +998,11 @@ impl Desktop {
         let (x, y) = (self.pointer.0 - screen.left, self.pointer.1 - screen.top);
         let part = self.lock_parts().into_iter().find(|(_, area)| area.contains(x, y)).map_or(Part::Nothing, |found| found.0);
         if let Some(lock) = self.lock.as_mut().filter(|lock| lock.under != part) {
-            lock.under = part;
+            let old = core::mem::replace(&mut lock.under, part);
+            if matches!(old, Part::Timer(_)) || matches!(part, Part::Timer(_)) {
+                let at = self.lock_at();
+                self.timer_parts(at).into_iter().for_each(|(_, area)| self.damage_login_part(area.grown(2)));
+            }
             self.damage_lock();
             // Über einem Feld sieht sie anders aus.
             self.damage(grafik::pointer_area(self.pointer));
@@ -1038,6 +1052,7 @@ impl Desktop {
                 lock.drop_password();
             }
             Part::Else => lock.everyone = true,
+            Part::Timer(tap) => return self.tap_timer(tap),
             Part::Nothing if !had_menu => return self.open_lock(true),
             Part::Nothing => {}
         }
@@ -1127,7 +1142,7 @@ impl Desktop {
                     Part::Else => 100,
                     Part::More => 101,
                     Part::Menu(at) => 102 + at,
-                    Part::Digit(_) | Part::Wipe | Part::Nothing => 200,
+                    Part::Digit(_) | Part::Wipe | Part::Timer(_) | Part::Nothing => 200,
                 };
                 // Die Ziffern tippt, wer eine Tastatur hat, gleich selbst.
                 let mut sorted = parts;
@@ -1206,6 +1221,11 @@ impl Desktop {
                 }
                 moving |= swing.is_moving();
             }
+            moves.timer.advance(now);
+            if calm {
+                moves.timer.finish();
+            }
+            moving |= moves.timer.is_moving();
             // Neue stehen gleich am Ziel, gezeichnet war bis dahin der Anfang.
             changed.push((screen >= known && moves.open || moves.stand() != before.0, moves.parts() != before.1));
         }
@@ -1256,6 +1276,7 @@ impl Desktop {
         if lock.open && lock.waiting.is_none() && now > lock.touched + LEFT_ALONE {
             self.open_lock(false);
         }
+        let timers = self.animate_timers(now);
         let moving = self.move_lock(now);
         // Auch ohne dass die Maus sich bewegt, liegt jetzt vielleicht ein Feld unter ihr.
         self.point_lock();
@@ -1290,6 +1311,10 @@ impl Desktop {
         }
         let lock = self.lock.as_ref()?;
         let mut next = lock.touched + LEFT_ALONE + MILLISECOND;
+        // Die nächste Sekunde eines Timers. Alles andere ist hier vielleicht schon vorbei.
+        if let Some(timers) = timers {
+            next = if next > now { next.min(timers) } else { timers };
+        }
         if !steady {
             next = next.min(next_blink);
         }
@@ -1309,7 +1334,7 @@ impl Desktop {
             let Some(lock) = self.lock.as_ref().filter(|lock| lock.ready) else { return };
             let Some(view) = lock.views.get(at) else { return };
             let (part, light) = (ground_of(lock.stand_on(at)), view.light);
-            if part != Stand::all(0) && part != Stand::all(1024) || view.base.as_ref().is_some_and(|base| base.0 == part) {
+            if part != Stand::all(1024) && (Stand { timer: 0, ..part } != Stand::all(0) || !matches!(part.timer, 0 | 1024)) || view.base.as_ref().is_some_and(|base| base.0 == part) {
                 continue;
             }
             let (width, height) = self.real_on(at);
@@ -1351,7 +1376,9 @@ impl Desktop {
         self.lock_ground_into(canvas, at);
         self.shows_into(canvas, at);
         if let (Some(ring), Some(soft)) = (places.ring, &view.soft) {
-            ring.draw(canvas, soft, light, 255);
+            // Ohne Ring im Sperrbild kommt er nur für den Timer.
+            let own = self.look_of_lock.flags & LOCK_RING != 0 || lock.stand_on(at).ring > 0;
+            ring.draw(canvas, soft, light, if own { 255 } else { faded(lock.stand_on(at).timer) as u32 });
         }
         self.lock_front(canvas, cache, at, &[(255, 0); 4]);
     }
@@ -1368,6 +1395,7 @@ impl Desktop {
                 fading(canvas, clock * left / 255, &places.clock.grown(places.clock_size), |canvas| scene.clock(canvas, cache, light));
                 fading(canvas, date * left / 255, &scene.date_area().grown(places.date_size), |canvas| scene.date(canvas, cache, light));
             });
+            self.timers_into(canvas, cache, lock, at, light, left);
             // Ausschalten geht von dort, wo auch das Anmelden ist.
             if lock.at == at {
                 let around = self.power_place().join(&if lock.menu { self.lock_menu() } else { Rect::default() }).grown(SHADOW);
@@ -1934,6 +1962,11 @@ fn test_moves(d: &mut Desktop) {
         assert!(!d.move_lock(time::now()) && lock(d).moves[at].stand() == Stand::all(if open { 1024 } else { 0 }), "Bewegt sich trotzdem");
     }
     d.dock.look = old;
+    d.open_lock(false);
+    d.finish_lock();
+    timer::test(d);
+    d.open_lock(true);
+    d.finish_lock();
     // Falsches Kennwort: Es ist sofort weg, nur seine Punkte wackeln noch kurz mit.
     let typed = |d: &mut Desktop| ['a', 'b', 'c'].into_iter().for_each(|c| {
         lock(d).password.key(&Key { code: b'A', scan: 1, extended: false, down: true, c: Some(c), dead: None }, &Keyboard::default(), Clip::Nothing);

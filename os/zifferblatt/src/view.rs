@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet das ganze Fenster: Grund, Seite, Karteireiter und was sich darüberlegt.
-use crate::{paint::{Arc, Palette, Shadow, Ui}, signs, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
+use crate::{paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
-use grafik::{around, mix, sign::{self, Stroke}, theme::{CLOSE_COLOR, MAXIMIZE_COLOR, MINIMIZE_COLOR, RESTING_COLOR}, Canvas, Color, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, TURN};
+use grafik::{around, clocks::{self as signs, picture}, mix, sign::{self, Stroke}, theme::{CLOSE_COLOR, MAXIMIZE_COLOR, MINIMIZE_COLOR, RESTING_COLOR}, Canvas, Color, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, TURN};
 use uhrwerk::{left_text, long_text, watch_text, Alarm, Timer, PRESETS, SECOND};
 
 const ACCENT: Color = 0x4f6bd8;
@@ -28,13 +28,6 @@ fn palette(page: Page, dark: bool) -> Palette {
     }
     Palette { ink: INK, muted: 176, glass: (0xffffff, 148), glass_hot: (0xffffff, 230), edge: (0xffffff, 90), track: (INK, 20), line: (INK, 23), accent: ACCENT, on_accent: 0xffffff,
         shadow: 30, panel, card, text, soft }
-}
-/// Bild zu einem Timer. Eigene Namen, in denen eine Vorlage steckt, bekommen ihres.
-fn picture(name: &str) -> &'static [Stroke] {
-    let name = name.to_lowercase();
-    const PICTURES: [(&str, &[Stroke]); 9] = [("pizza", signs::PIZZA), ("tee", signs::TEA), ("nudel", signs::PASTA), ("wäsche", signs::LAUNDRY), ("pause", signs::SOFA),
-        ("nickerchen", signs::NAP), ("besprechung", signs::TALK), ("stream", signs::STREAM), ("fokus", signs::HEADPHONES)];
-    PICTURES.iter().find(|picture| name.contains(picture.0)).map_or(signs::TIMER, |picture| picture.1)
 }
 /// Jahr, Monat und Tag aus Sekunden seit 1601
 pub fn date(wall: u64) -> (u64, u64, u64) {

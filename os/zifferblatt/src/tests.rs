@@ -68,6 +68,14 @@ fn pages() {
     click(&mut state, Act::New);
     draw(&mut state, FULL, "neu");
     assert!(state.page == Page::New);
+    // Über einem Rad stellen auch Ziffern und Pfeile.
+    state.focus = Some(Act::Wheel(1));
+    "07".chars().for_each(|c| state.letter(c));
+    state.key(0x28, false, false);
+    state.focus = Some(Act::Wheel(2));
+    "59".chars().for_each(|c| state.letter(c));
+    state.key(0x28, false, false);
+    assert!([0, 1, 2].map(|at| state.wheel_value(at)) == [0, 8, 0]);
     click(&mut state, Act::Preset(1));
     click(&mut state, Act::Go);
     assert!(state.page == Page::Timer && state.main().unwrap().name == "Tee" && state.main().unwrap().total == 240_000);

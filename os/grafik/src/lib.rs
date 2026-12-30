@@ -9,6 +9,7 @@ pub mod badge;
 mod bar;
 mod canvas;
 mod chevron;
+pub mod clocks;
 pub mod depth;
 mod font;
 mod glass;

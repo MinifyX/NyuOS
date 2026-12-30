@@ -755,15 +755,15 @@ impl State {
     pub fn wheel(&mut self, by: i32, x: i32, y: i32) {
         let step = -by.signum();
         match self.at(x, y) {
-            Some(Act::Wheel(at)) => {
-                self.wheels[at] = ((self.wheels[at] + 128 >> 8) + step) << 8;
-                self.preset = None;
-            }
+            Some(Act::Wheel(at)) => self.turn_wheel(at, step),
             Some(Act::Hour) => self.set_part(true, self.part(true) - step),
             Some(Act::Minute) => self.set_part(false, self.part(false) - step),
             Some(Act::Slide) => self.next_zone(step),
             _ => self.list = self.list.saturating_add(step * 60).max(0),
         }
+    }
+    fn turn_wheel(&mut self, at: usize, step: i32) {
+        (self.wheels[at], self.preset) = ((((self.wheels[at] + 128) >> 8) + step) << 8, None);
     }
     fn next_zone(&mut self, step: i32) {
         let zones = world::offsets(self);
@@ -787,6 +787,14 @@ impl State {
                 self.query.put(c, 40);
                 self.look_up();
             }
+            None if matches!(self.focus.or(self.hot), Some(Act::Wheel(_))) => if let (Some(act @ Act::Wheel(at)), Some(digit)) = (self.focus.or(self.hot), c.to_digit(10)) {
+                let most = if at == 0 { 24 } else { 60 };
+                let value = match self.digits {
+                    Some((old, value, since)) if old == act && self.tick < since + 1300 && value < 10 && value * 10 + digit < most => value * 10 + digit,
+                    _ => digit,
+                };
+                (self.digits, self.preset, self.wheels[at]) = (Some((act, value, self.tick)), None, (value as i32) << 8);
+            },
             None => if let (Some(act @ (Act::Hour | Act::Minute)), Some(digit)) = (self.focus.or(self.hot), c.to_digit(10)) {
                 let most = if act == Act::Hour { 24 } else { 60 };
                 // Zwei Ziffern kurz nacheinander gehören zusammen.
@@ -812,7 +820,7 @@ impl State {
     fn stops(&self) -> Vec<Act> {
         // Liegt etwas darüber, geht es nur dort weiter.
         let from = self.hits.iter().rposition(|hit| hit.act == Act::Nothing).map_or(0, |at| at + 1);
-        self.hits[from..].iter().map(|hit| hit.act).filter(|act| !matches!(act, Act::Minimize | Act::Maximize | Act::Close | Act::Shut | Act::Wheel(_) | Act::Column(_))).collect()
+        self.hits[from..].iter().map(|hit| hit.act).filter(|act| !matches!(act, Act::Minimize | Act::Maximize | Act::Close | Act::Shut | Act::Column(_))).collect()
     }
     /// Liefert, ob die Taste etwas bedeutet.
     pub fn key(&mut self, key: u32, ctrl: bool, shift: bool) -> bool {
@@ -875,6 +883,9 @@ impl State {
                 let hour = self.focus == Some(Act::Hour);
                 self.set_part(hour, self.part(hour) + if key == 0x26 { 1 } else { -1 });
             }
+            0x26 | 0x28 if matches!(self.focus, Some(Act::Wheel(_))) => if let Some(Act::Wheel(at)) = self.focus {
+                self.turn_wheel(at, if key == 0x26 { -1 } else { 1 });
+            },
             0x25 | 0x27 if self.page == Page::World => self.next_zone(if key == 0x27 { 1 } else { -1 }),
             0xd | 0x20 => match (self.focus, self.page) {
                 (Some(act), _) => self.act(act),

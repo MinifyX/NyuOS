@@ -230,6 +230,9 @@ impl Desktop {
             self.tell_program(answer, event);
         }
     }
+    pub fn pill_of(&self, fits: impl Fn(&Notice) -> bool) -> Option<u32> {
+        self.pills.all.iter().find(|pill| !pill.leaves && fits(&pill.notice)).map(|pill| pill.notice.entry)
+    }
     pub fn pill_entries(&self) -> Vec<u32> {
         self.pills.all.iter().filter(|pill| !pill.leaves).map(|pill| pill.notice.entry).collect()
     }
@@ -246,7 +249,11 @@ impl Desktop {
             self.damage_pills();
             return self.look();
         }
-        if part == Part::Close || self.pills.all[at].notice.answered(part) {
+        // Es klingelt weiter, bis jemand darauf antwortet, hier oder im Programm.
+        if part == Part::Body && self.pills.all[at].notice.rings() {
+            return start::choose_path(start::CLOCK.into());
+        }
+        if part == Part::Close && !self.pills.all[at].notice.rings() || self.pills.all[at].notice.answered(part) {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             return self.see_entry(entry);
         }

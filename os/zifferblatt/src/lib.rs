@@ -6,7 +6,6 @@ extern crate alloc;
 
 mod land;
 mod paint;
-mod signs;
 mod sky;
 pub mod state;
 #[cfg(test)]

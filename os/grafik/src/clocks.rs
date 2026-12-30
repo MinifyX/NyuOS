@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Zeichen der Uhr, aus dem Entwurf. Maße wie bei `grafik::sign`.
-use grafik::sign::Stroke;
+//! Zeichen für Timer und Wecker, aus dem Entwurf. Maße wie bei `sign`.
+use crate::sign::Stroke;
 
 /// Pizza
 pub const PIZZA: &[Stroke] = &[
@@ -131,3 +131,11 @@ pub const MINUS: &[Stroke] = &[
 ];
 /// Kreuz
 pub const CROSS: &[Stroke] = &[Stroke::Line(&[(60, 60), (140, 140)]), Stroke::Line(&[(140, 60), (60, 140)])];
+
+/// Bild zu einem Timer. Eigene Namen, in denen eine Vorlage steckt, bekommen ihres.
+pub fn picture(name: &str) -> &'static [Stroke] {
+    let name = name.to_lowercase();
+    const PICTURES: [(&str, &[Stroke]); 9] = [("pizza", PIZZA), ("tee", TEA), ("nudel", PASTA), ("wäsche", LAUNDRY), ("pause", SOFA),
+        ("nickerchen", NAP), ("besprechung", TALK), ("stream", STREAM), ("fokus", HEADPHONES)];
+    PICTURES.iter().find(|picture| name.contains(picture.0)).map_or(TIMER, |picture| picture.1)
+}

@@ -210,12 +210,13 @@ pub fn next_space() -> Option<Space> {
 }
 /// Was zu Timern und Weckern gewählt wurde. Ausgeführt wird es im Thread dafür: Hier ist der Schreibtisch gesperrt, und die Antwort nimmt dort die Meldung weg.
 static RINGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-fn want_ring(order: String) {
+pub fn want_ring(order: String) {
     RINGS.lock().push(order);
     crate::alarm::look_again();
 }
 pub fn next_ring() -> Option<String> {
-    RINGS.lock().pop()
+    let mut rings = RINGS.lock();
+    (!rings.is_empty()).then(|| rings.remove(0))
 }
 /// Es klingelt. Auch bei „Nicht stören“ ist es zu sehen, denn das hat der Benutzer selbst so gestellt.
 pub fn rings(ring: Ring, title: String, text: String) {
@@ -229,7 +230,16 @@ pub fn timers_changed() {
     with(|desktop| desktop.animate_timer());
 }
 pub fn rings_no_more(ring: Ring) {
-    with(|desktop| desktop.drop_notice(Purpose::Rings(ring)));
+    with(|desktop| {
+        let kind = Purpose::Rings(ring);
+        let waiting = desktop.notices.iter().find(|notice| notice.kind == kind).map(|notice| notice.entry);
+        let entry = waiting.or_else(|| desktop.pill_of(|notice| notice.kind == kind));
+        desktop.drop_notice(kind);
+        // Wer im Programm geantwortet hat, hat es auch gesehen.
+        if let Some(entry) = entry {
+            desktop.see_entry(entry);
+        }
+    });
 }
 /// Auf einem Laufwerk des Benutzers, der hier sitzt, wird der Platz knapp.
 pub fn space(letter: u8, label: &str, room: Room, free: u64, all: u64) {
@@ -569,6 +579,9 @@ impl Desktop {
     }
     pub fn press_notice(&mut self, part: Part) {
         let Some((kind, entry, own)) = self.notices.front().map(|notice| (notice.kind, notice.entry, notice.answer)) else { return };
+        if part == Part::Body && matches!(kind, Purpose::Rings(_)) {
+            return start::choose_path(start::CLOCK.into());
+        }
         let answered = self.notices.front().is_some_and(|notice| notice.answered(part));
         self.close_notice();
         if answered {

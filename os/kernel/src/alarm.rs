@@ -6,6 +6,7 @@
 //! läuft dort nach der Uhr weiter, siehe `shell::memory`.
 use crate::{accounts, desktop, scheduler::{self, Event, NORMAL}, sound::events, sync::SpinLock, time::{self, SystemTime, MILLISECOND}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use nt::{sounds::{FILES, MEDIA}, Status};
 use uhrwerk::{Clock, Ring, MINUTE, SECOND};
 
@@ -199,6 +200,57 @@ pub fn list(seat: u32) -> String {
 pub fn look<T>(work: impl FnOnce(&Clock, u64) -> T) -> T {
     let watch = WATCH.lock();
     work(&watch.clock, now())
+}
+
+/// Was davon auf dem Sperrbildschirm steht
+#[derive(Clone, PartialEq, Debug)]
+pub struct Tells {
+    pub ring: Ring,
+    pub name: String,
+    /// „06:42“, „Fertig“ oder wann der Wecker gestellt ist
+    pub text: String,
+    /// So viel ist noch übrig, von 1024
+    pub part: i32,
+    pub running: bool,
+    /// Alles, was gerade klingelt
+    pub finished: Vec<(Ring, String)>,
+    /// Name und Zeit der übrigen Timer
+    pub others: Vec<(String, String)>,
+    pub rainbow: bool,
+}
+/// Nach dem Abmelden geht es niemanden mehr etwas an, klingeln darf es trotzdem.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+pub fn hide(hidden: bool) {
+    HIDDEN.store(hidden, Relaxed);
+}
+/// Dazu, wie viele Millisekunden es dabei bleibt. `front` steht vorn, auch wenn ein anderer früher um ist.
+pub fn tells(user: u32, front: Option<u32>) -> Option<(Tells, Option<u64>)> {
+    let watch = WATCH.lock();
+    let (clock, now) = (&watch.clock, now());
+    if watch.owner != Some(user) || !clock.options.on_lock || HIDDEN.load(Relaxed) {
+        return None;
+    }
+    let time = |left: u64| {
+        let text = uhrwerk::left_text(left);
+        if text.len() == 4 { format!("0{text}") } else { text }
+    };
+    let named = |alarm: &uhrwerk::Alarm| if alarm.name.is_empty() { "Wecker".to_string() } else { alarm.name.clone() };
+    let rainbow = clock.options.rainbow;
+    let alarms = clock.alarms.iter().filter(|alarm| alarm.rings.is_some());
+    let mut finished: Vec<_> = alarms.clone().map(|alarm| (Ring::Alarm(alarm.id), named(alarm))).collect();
+    finished.extend(clock.timers.iter().filter(|timer| timer.is_over()).map(|timer| (Ring::Timer(timer.id), timer.name.clone())));
+    let mut waiting: Vec<_> = clock.timers.iter().filter(|timer| !timer.is_over()).collect();
+    waiting.sort_by_key(|timer| (Some(timer.id) != front, !timer.is_running(), timer.left(now)));
+    // Jede Sekunde sieht es anders aus.
+    let next = waiting.iter().filter(|timer| timer.is_running()).map(|timer| (timer.left(now).max(1) - 1) % uhrwerk::SECOND + 1).min();
+    let others = |from: usize| waiting.iter().skip(from).map(|timer| (timer.name.clone(), time(timer.left(now)))).collect();
+    if let Some((ring, name)) = finished.first().cloned() {
+        let text = alarms.clone().next().map_or("Fertig".into(), |alarm| format!("{}:{:02}", alarm.minute / 60, alarm.minute % 60));
+        return Some((Tells { ring, name, text, part: 1024, running: false, finished, others: others(0), rainbow }, next));
+    }
+    let first = waiting.first()?;
+    let left = first.left(now);
+    Some((Tells { ring: Ring::Timer(first.id), name: first.name.clone(), text: time(left), part: (left * 1024 / first.total.max(1)).min(1024) as i32, running: first.is_running(), finished, others: others(1), rainbow }, next))
 }
 
 pub fn is_loaded(user: u32) -> bool {
