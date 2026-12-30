@@ -2,7 +2,7 @@
 //! Sieht nach Anzeichen dafür, dass jemand mithört, und meldet sie. Was im Netz auffällt, erkennt `netz::watch`. Dazu kommt hier, was
 //! dieser PC selbst weiß: die Nameserver vom letzten Mal, seine Stammzertifikate und ein eingetragener Vermittler.
 //!
-//! Wer nur still mitliest, fällt nie auf. Deshalb heißt es überall höchstens „Keine Anzeichen gefunden“.
+//! Wer nur still mitliest, fällt nie auf. Deshalb steht das unter „Niemand hört mit“ dabei.
 use crate::{accounts, desktop::notice, events, fat, firewall, identity, network, println, scheduler::{self, Event, Mutex, NORMAL}, time::{self, SECOND}};
 use alloc::{collections::BTreeSet, format, string::{String, ToString}, vec, vec::Vec};
 use netz::{sha256::Sha256, watch::{strange_name, Sign}, wire::Mac};
