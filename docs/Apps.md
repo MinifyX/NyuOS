@@ -41,6 +41,7 @@ Baust du etwas, das fremde Formate liest, halte es ebenso.
 | `bilder` | WebP und TIFF lesen |
 | `ordner` | Pfade, Ordner, Archive |
 | `restzeit` | Wie lange etwas noch dauert |
+| `muster` | Suchen und Ersetzen mit Bausteinen wie `{Zahl}`, dazu reguläre Ausdrücke, die nie hängen bleiben |
 | `windows/base`, `windows/client` | Grundlage für Programme ohne Standardbibliothek |
 | `windows/bridge` | Aufrufe für 64 und 32 Bit |
 | `windows/gui` | Fenster |

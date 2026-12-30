@@ -520,6 +520,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "muster"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "ncrypt"
 version = "26.12.0-vorschau"
 dependencies = [
