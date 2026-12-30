@@ -14,6 +14,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
+- Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
 - Several users with password or PIN, their own folders and a lock screen.
 
 **Own programs**

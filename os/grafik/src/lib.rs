@@ -36,7 +36,9 @@ pub mod swing;
 pub mod tabs;
 pub mod theme;
 mod tint;
+pub mod trail;
 mod wallpaper;
+pub mod wand;
 
 pub use bar::spans;
 pub use canvas::{Canvas, Pixels, Surface};

@@ -35,6 +35,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 - **Focus times and breaks:** In "Wohlbefinden" you set times in which "Nicht stören" (Do not disturb) turns on by itself, and which programs may still notify you. Under "Gut zu dir" (Good to you) NyuOS reminds you to rest your eyes, stand up and drink. After "Feierabend" (end of work) it stays quiet and the colors get warmer.
 - **Name of the PC:** You change it in the settings under "Über dieses System" (About this system). It applies right away, without a restart. You need administrator rights for it.
 - **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
+- **Moving picture:** Under "Pinsel" (Brush) in the editor for desktop and lock screen you paint effects onto the picture. The "Zauberstab" (Magic wand) shows what belongs together as you move over it, such as sky or water, and a click puts the effect there. The "Pinsel" paints freely. With the "Füller" (Pen) you set points: a click makes a corner, dragging makes a curve, Enter ends the line. "Wellen" (Waves) and "Wind" move the picture itself, "Prisma" (Prism) draws rainbow stripes, "Schein" (Glow) shines.
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
 

@@ -35,6 +35,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 - **Fokuszeiten und Pausen:** In „Wohlbefinden“ legst du Zeiten fest, in denen „Nicht stören“ von selbst an ist, und welche Programme trotzdem melden dürfen. Unter „Gut zu dir“ erinnert dich NyuOS ans Ausruhen der Augen, ans Aufstehen und ans Trinken. Nach „Feierabend“ ist Ruhe, und die Farben werden wärmer.
 - **Name des PCs:** Den änderst du in den Einstellungen unter „Über dieses System“. Er gilt sofort, ohne Neustart. Dafür brauchst du Administratorrechte.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
+- **Bild bewegen:** Unter „Pinsel“ im Editor für Desktop und Sperrbildschirm malst du Effekte auf das Bild. Der „Zauberstab“ zeigt beim Darüberfahren, was zusammengehört, etwa Himmel oder Wasser, ein Klick legt den Effekt darauf. Der „Pinsel“ malt frei. Mit dem „Füller“ setzt du Punkte: Klicken macht eine Ecke, Ziehen eine Kurve, Enter beendet die Linie. „Wellen“ und „Wind“ bewegen das Bild selbst, „Prisma“ zieht Regenbogenstreifen, „Schein“ leuchtet.
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 

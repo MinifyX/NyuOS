@@ -307,8 +307,9 @@ impl Desktop {
     pub fn wallpaper_row(&self, y: i32, first: i32, row: &mut [Color]) {
         let corner = self.corner_on(self.view);
         self.wallpaper_on(self.view, y - corner.1, first - corner.0, row);
+        self.light_row(self.view, y - corner.1, first - corner.0, row);
     }
-    /// Eine Zeile des Hintergrunds, ab der Ecke dieses Bildschirms gezählt
+    /// Dasselbe ab der Ecke dieses Bildschirms gezählt und ohne das Licht der gezogenen Effekte
     pub fn wallpaper_on(&self, at: usize, y: i32, first: i32, row: &mut [Color]) {
         match at.checked_sub(1).map_or(&self.wallpaper, |at| &self.others[at].wallpaper) {
             Some(image) => screens::copy_row(image, y, first, row),
