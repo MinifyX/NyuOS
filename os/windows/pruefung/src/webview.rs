@@ -58,7 +58,31 @@ extern "system" {
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn LoadLibraryA(name: *const u8) -> u64;
+    fn CreateNamedPipeW(name: *const u16, mode: u32, kind: u32, most: u32, out: u32, into: u32, timeout: u32, security: *const [nt::Word; 3]) -> u64;
     fn GetProcAddress(module: u64, name: *const u8) -> u64;
+}
+#[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn ConvertStringSecurityDescriptorToSecurityDescriptorW(text: *const u16, revision: u32, result: *mut *mut u8, size: *mut u32) -> i32;
+}
+/// Rechte für den Besitzer (`OW`): So gibt WebView2 seine Leitung zum Browser frei. Ein solcher Eintrag ersetzt, was ein Besitzer
+/// sonst immer darf. Warten und Eigenschaften lesen darf hier jeder, `CreateFile` verlangt beides.
+unsafe fn owner(out: &mut String) {
+    for (at, rights) in ["(A;;GA;;;SY)", "(A;;GA;;;OW)", "(A;;GR;;;OW)", "(A;;GA;;;SY)(A;;GR;;;OW)(A;;GW;;;OW)", "(D;;0x2;;;OW)(A;;GA;;;OW)", "(A;IO;GA;;;OW)"].into_iter().enumerate() {
+        *out += &format!("{rights}:");
+        for access in [0x12_019b, 0x8000_0000, 0x2_0000, 0x4_0000, 0x8_0000u32] {
+            let mut descriptor = null_mut();
+            assert!(ConvertStringSecurityDescriptorToSecurityDescriptorW(crate::wide(&format!("D:(A;;0x100080;;;WD){rights}")).as_ptr(), 1, &mut descriptor, null_mut()) != 0);
+            let security = [size_of::<[nt::Word; 3]>() as nt::Word, descriptor as nt::Word, 0];
+            let name = crate::wide(&format!(r"\\.\pipe\pruefung-besitzer-{at}-{access:x}"));
+            let pipe = CreateNamedPipeW(name.as_ptr(), 3, 0, 1, 512, 512, 0, &security);
+            let file = CreateFileW(name.as_ptr(), access, 0, 0, 3, 0, 0);
+            *out += &format!(" {access:x}={}", if file as nt::Word == nt::Word::MAX { GetLastError() } else { CloseHandle(file); 0 });
+            CloseHandle(pipe);
+        }
+        *out += "\n";
+    }
 }
 /// Was Edge erst holt, wenn es gebraucht wird. Fehlt dann eine einzige Funktion, beendet es sich.
 const LATE: [(&str, &str); 24] = [
@@ -233,6 +257,7 @@ unsafe fn about(out: &mut String) {
         *out += &format!("Paket {rule:#x} {length}: {}\n", package_tree(rule, length));
     }
     late(out);
+    owner(out);
     for context in -6..=1 {
         SetLastError(0);
         let aware = GetAwarenessFromDpiAwarenessContext(context);
