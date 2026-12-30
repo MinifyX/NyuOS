@@ -1155,7 +1155,7 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
     }
 }
 unsafe fn logo(dc: u64, x: i32, y: i32) {
-    picture(dc, (x, y), 48, |canvas| grafik::logo(canvas, 0, 0, 48, INK));
+    picture(dc, (x, y), 48, |canvas| grafik::logo(canvas, 0, 0, 48, grafik::washed(INK, tint())));
 }
 /// Selbst gezeichnetes Quadrat auf einer Karte
 unsafe fn picture(dc: u64, place: (i32, i32), size: i32, work: impl FnOnce(&mut Canvas)) {

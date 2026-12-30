@@ -358,7 +358,7 @@ impl<'a> Ui<'a> {
         if icon != 0 {
             unsafe { DrawIconEx(self.dc, x, y, icon, size, size, 0, 0, 3) };
         } else {
-            self.picture(Rect::sized(x, y, size, size), SURFACE, |canvas| grafik::logo(canvas, 0, 0, size, INK));
+            self.picture(Rect::sized(x, y, size, size), SURFACE, |canvas| grafik::logo(canvas, 0, 0, size, washed(INK)));
         }
     }
     /// Fertige Punkte in 0xRRGGBB, auf diese Fläche gestreckt
