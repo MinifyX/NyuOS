@@ -670,7 +670,10 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 3 | Minecraft | noch nicht ausprobiert | Die Java-Fassung braucht OpenGL auf der Grafikkarte. Der Launcher braucht die Anmeldung bei Microsoft. Die Bedrock-Fassung kommt aus dem Store, siehe unten |
 | 3 | osu! | noch nicht ausprobiert | osu!(lazer) bringt sein .NET selbst mit und braucht 3D. Die ältere Fassung braucht das .NET Framework, also Wine Mono. Beide brauchen wenig Verzögerung beim Ton |
 | 3 | Blender | noch nicht ausprobiert | neueres OpenGL oder Vulkan auf der Grafikkarte, zum Rechnen später CUDA oder OpenCL |
+| 3 | Bambu Studio | noch nicht ausprobiert | OpenGL auf der Grafikkarte, WebView2 für die Anmeldung, Drucker im eigenen Netz finden |
 | 4 | Microsoft Office | Vorarbeiten fertig | siehe „Microsoft Office“ in Abschnitt 15 |
+| 4 | Microsoft Teams | noch nicht ausprobiert | kommt als MSIX-Paket, braucht WebView2, Mikrofon, Kamera und Benachrichtigungen |
+| 5 | Visual Studio | offen | großer Installer mit vielen Paketen, .NET Framework mit WPF. Das ist mit Wine Mono unsicher |
 | 5 | Microsoft Store | offen | Der Store selbst läuft nicht. Zu klären ist, wie Programme von dort trotzdem auf NyuOS kommen, ohne die Lizenzprüfung zu umgehen |
 | 6 | Docker Desktop | offen | Es startet eine Linux-VM über WSL 2 oder Hyper-V. Dafür muss NyuOS selbst VMs ausführen können, oder Container laufen später direkt auf der Linux-Schicht (Etappe 11) |
 | 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
