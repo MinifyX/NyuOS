@@ -1339,6 +1339,30 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
+### Kleine Helfer im System (Wunsch vom 30.12.2026)
+
+Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von Microsoft. Mini geht die Liste der Reihe nach durch, hier steht der Stand. Jeder Helfer lässt sich abschalten, und jedes Kürzel steht bei den Tastenkürzeln und lässt sich ändern.
+
+**Beschlossen**
+
+- **Fenster bewegen sich (in Arbeit):** Verkleinern fliegt zum Symbol in der Leiste und zurück, Vergrößern, Zurück und Anordnen wachsen an den neuen Platz. Gilt auch für Programme mit eigener Titelleiste. Bedienen geht sofort, mitten in der Bewegung umkehren auch. Bei „Weniger Bewegung“ ist alles gleich da
+- **Fenster einrasten:** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon
+- **Immer vorn:** Starttaste+Umschalt+T heftet das vordere Fenster an, noch einmal löst es wieder. Man sieht am Rand, dass es angeheftet ist
+- **Wach bleiben:** Kachel mit einer Tasse im Kontrollzentrum. Solange sie an ist, geht der Bildschirm nicht aus und der PC nicht in den Ruhezustand. Wahlweise für 30 Minuten, 2 Stunden oder bis man sie ausschaltet. Von Hand sperren geht weiter. Ein Zeichen in der Leiste erinnert daran. Nach einem Neustart ist sie aus
+- **Farbpipette überall:** Starttaste+Umschalt+C, mit Lupe um den Zeiger. Ein Klick kopiert den Farbcode, die letzten Farben bleiben zur Auswahl. Dieselbe Pipette wie in „Bildschirmfoto“ und „Malen“
+- **Befehle in der Suche:** Die Suche mit Starttaste+Leertaste findet auch Befehle, zum Beispiel „Sperren“, „Dunkel“, „WLAN aus“ oder „Papierkorb leeren“. Kein eigenes Fenster dafür. Was löscht oder ausschaltet, fragt vorher
+- **„Meintest du …?“ in der Konsole:** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn. Bei Befehlen, die löschen oder überschreiben, steht er nur zum Nachbessern in der Zeile
+- **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
+- **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist
+- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+
+**Noch nicht entschieden**
+
+- **Einfügen als …:** Kopiertes als reinen Text, Markdown oder anderes einfügen
+- **Mehrere virtuelle Schreibtische**
+
+**Gibt es schon oder steht woanders im Plan:** Regler für jedes Programm, Spielmodus, Fokus, Suche wie Spotlight, Verlauf der Zwischenablage, viele Dateien umbenennen, Schnellvorschau mit der Leertaste, Hell und Dunkel nach Uhrzeit, Lineal und Text lesen („Bildschirmfoto“)
+
 ### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein Taschenrechner, auf jedem NyuOS dabei.
