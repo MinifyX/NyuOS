@@ -97,7 +97,13 @@ const at = (minute) => {
 };
 const strip = $(".streifen canvas"), day = $("#tag");
 strip.width = 288, strip.height = 1;
-for (let x = 0, g = strip.getContext("2d"), steps = farben.find(([name]) => name === "surface")[1]; x < 288; x++) g.fillStyle = hex(shaded(steps, at(x * 5))), g.fillRect(x, 0, 1, 1);
+// Das System wechselt in Stufen, der Streifen läuft weich hinein, eine halbe Stunde nach beiden Seiten.
+const steps = farben.find(([name]) => name === "surface")[1], pen = strip.getContext("2d");
+for (let x = 0; x < 288; x++) {
+  const around = Array.from({ length: 13 }, (_, i) => shaded(steps, at((x + i - 6 + 288) % 288 * 5)));
+  pen.fillStyle = hex([0, 1, 2].map((i) => Math.round(around.reduce((sum, color) => sum + color[i], 0) / 13)));
+  pen.fillRect(x, 0, 1, 1);
+}
 const clock = (minute) => [minute / 60 | 0, minute % 60].map((v) => String(v).padStart(2, "0")).join(":");
 day.setAttribute("aria-valuetext", clock(+day.value));
 day.oninput = () => {
