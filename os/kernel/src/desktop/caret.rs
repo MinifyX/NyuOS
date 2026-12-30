@@ -104,7 +104,9 @@ impl Desktop {
     }
     /// Oben und unten. Die Farbe ab Werk ist fast schwarz und ginge neben Text unter.
     fn drop_colors(&self) -> [Color; 2] {
-        self.tint.map_or_else(|| [0, 4 * 256].map(|place| grafik::readable(grafik::rainbow(place))), |tint| [grafik::readable(tint); 2])
+        // Auf dunklen Flächen leuchten sie ungedämpft.
+        let clear = |color| if grafik::is_dark() { color } else { grafik::readable(color) };
+        self.tint.map_or_else(|| [0, 4 * 256].map(|place| clear(grafik::rainbow(place))), |tint| [clear(tint); 2])
     }
     pub fn caret_into(&self, canvas: &mut Canvas) {
         let Some(drops) = self.caret.drops.filter(|drops| drops.part > 0 && !drops.area().meet(&canvas.visible()).is_empty()) else { return };
@@ -172,6 +174,8 @@ pub fn test(process: u32, id: u32) {
     set_caret(process, id, line).unwrap();
     with(|d| {
         settled(d);
+        // Von der Prüfung davor blendet noch das Startmenü aus.
+        d.end_motions();
         let client = d.find(id).unwrap().client();
         let drops = d.caret.drops.expect("Keine Tropfen am Strich");
         assert!(drops == Drops { line: Rect::new(60, 80, 62, 100).moved(client.left, client.top), part: WHOLE, above: true, below: true });
@@ -179,7 +183,8 @@ pub fn test(process: u32, id: u32) {
         let (scale, [upper, lower]) = (d.scale, d.drop_colors());
         let color = |d: &Desktop, y: i32| d.image.read(scale.to(client.top + y))[scale.to(client.left + 61) as usize];
         // In den beiden Bäuchen steht die Farbe, der Strich selbst bleibt frei.
-        assert!(color(d, 80 - GAP - TALL + HALF) == upper && color(d, 100 + GAP + TALL - HALF) == lower && ![upper, lower].contains(&color(d, 90)));
+        let seen = [80 - GAP - TALL + HALF, 90, 100 + GAP + TALL - HALF].map(|y| color(d, y));
+        assert!(seen[0] == upper && seen[2] == lower && ![upper, lower].contains(&seen[1]), "{seen:06x?} statt {upper:06x} und {lower:06x}, {drops:?}");
         d.dirty.clear();
         d.fit_caret();
         assert!(d.dirty.is_empty(), "Ohne Änderung zeichnet es neu");

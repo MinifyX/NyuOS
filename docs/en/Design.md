@@ -59,7 +59,7 @@ Motion answers something a person did, or shows that the system is waiting.
 ## Usable for everyone
 
 - Text has a contrast of at least 4.5:1, borders of inputs at least 3:1.
-- Everything also works with the keyboard, and the focus is always visible. Two drops in the accent color, one above and one below the text cursor, show where you are typing.
+- Everything also works with the keyboard, and the focus is always visible. Two drops in the user's color or in pink and blue, one above and one below the text cursor, show where you are typing.
 - Color never says anything on its own.
 
 The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example there is no screen reader.
