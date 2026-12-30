@@ -50,6 +50,7 @@ System programs are named after what they do: "Files", "Settings", "Console".
 Motion answers something a person did, or shows that the system is waiting.
 
 - Nothing that has a destination moves at a constant speed. It starts fast and arrives gently, with the curve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- A check mark is written in 380 ms as if with a pen, first the short stroke, then the long one. It disappears right away.
 - Motion never holds you up. Typing and clicking work right away, even in the middle of it.
 - With "Weniger Bewegung" (reduce motion) in the settings it goes away.
 
@@ -63,7 +64,10 @@ The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example ther
 
 ## Language
 
-Short and direct. An error says what is wrong and what you can do about it. Buttons are named after what they do.
+Short and direct. Buttons are named after what they do.
+
+- Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
+- An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
 
 ## Rights
 

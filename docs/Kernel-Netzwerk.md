@@ -28,6 +28,8 @@ virtio/net oder intel      Netzwerkkarte
 | `sha256` | Rechnet den Fingerabdruck von Programmen aus |
 | `ntp` | Fragt die Uhrzeit ab |
 | `firewall` | Entscheidet je Paket |
+| `agent` | Vergleicht, welche Ordner und Ziele im Netz ein KI-Agent darf |
+| `outside` | Merkt an den Antworten, ob das Internet erreichbar ist. Eigene Pakete schickt es nie |
 | `meter`, `history` | Zählen, wer wie viel überträgt |
 
 Bei TCP steht im Kopf der Datei, welche RFCs gelten. RFCs sind die öffentlichen Normen des Internets.

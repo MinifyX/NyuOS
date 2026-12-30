@@ -28,6 +28,8 @@ virtio/net or intel        network card
 | `sha256` | Computes the hash of programs |
 | `ntp` | Queries the time |
 | `firewall` | Decides per packet |
+| `agent` | Compares which folders and network destinations an AI agent may use |
+| `outside` | Notices from the replies whether the internet is reachable. It never sends packets of its own |
 | `meter`, `history` | Count who transfers how much |
 
 For TCP, the top of the file says which RFCs apply. RFCs are the public standards of the internet.
@@ -63,7 +65,7 @@ Every network card has a fixed address, the MAC address. It makes a PC recogniza
 - A random address is valid per network and day. It never changes in the middle of a connection.
 - In private networks and domains the PC shows its real address and its name.
 - When you plug in a cable, the network is still unknown. NyuOS starts with a random address and switches once you choose "Privat" (Private). Next time it knows the network.
-- Per network there is automatic, always real and always random.
+- Per network there is "Automatisch" (automatic), "Echt" (real) and "Zufällig" (random).
 
 The rules are in `os/netz/src/identity.rs`, the kernel part in `os/kernel/src/identity.rs`. Everything is remembered in `C:\Windows\Netzadressen.txt`.
 

@@ -52,8 +52,8 @@ The entry point is `_start`. It switches to its own stack, which has a guard pag
 | Splash screen | Runs on the side. The boot never waits for it |
 | Power off, USB, virtio, disks | Drive C and further drives |
 | Accounts, clock, malware protection, logging | Services that need files |
-| Network, pipes, timers | Everything programs need to communicate |
-| User interface | The desktop comes last |
+| Network, sound, pipes, timers | Everything programs need to communicate |
+| User interface | The desktop comes last. On the first boot it opens the setup |
 
 The order is not arbitrary. For example, the heap needs randomness first, and threads need a clock.
 

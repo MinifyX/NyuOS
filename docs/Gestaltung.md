@@ -50,6 +50,7 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 Eine Bewegung antwortet auf etwas, das jemand getan hat, oder zeigt, dass gewartet wird.
 
 - Nichts mit einem Ziel bewegt sich gleichförmig. Es fängt schnell an und kommt sanft an, mit der Kurve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Ein Haken schreibt sich in 380 ms wie mit einem Stift, erst der kurze Strich, dann der lange. Weg ist er sofort.
 - Eine Bewegung hält nie auf. Tippen und Klicken gehen sofort, auch mittendrin.
 - Mit „Weniger Bewegung“ in den Einstellungen fällt sie weg.
 
@@ -63,7 +64,10 @@ Der Maßstab ist WCAG 2.2 AA. Noch hält NyuOS nicht alles davon ein, zum Beispi
 
 ## Sprache
 
-Kurz und direkt, mit Du. Ein Fehler sagt, was los ist und was man tun kann. Knöpfe heißen nach dem, was sie tun.
+Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
+
+- Eine Auswahl nebeneinander hat höchstens 12 Zeichen je Wahl. So bricht sie nie um und bleibt immer gleich groß.
+- Ein Fehler sagt, was los ist und was man tun kann. Der Fehlercode steht unter „Mehr anzeigen“ und lässt sich kopieren.
 
 ## Rechte
 
