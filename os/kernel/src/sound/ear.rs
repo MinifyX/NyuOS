@@ -111,7 +111,7 @@ pub fn open(process: u32, program: &Program, room: u32) -> Result<Object, Status
     // Nichts darf wachsen, während der Mischer wartet.
     data.try_reserve_exact(room as usize).map_err(|_| Status::NO_MEMORY)?;
     let mut mixer = MIXER.lock();
-    if !mixer.card.as_ref().is_some_and(Card::has_microphone) {
+    if !mixer.has_microphone() {
         return Err(Status::NO_SUCH_DEVICE);
     }
     mixer.ears.retain(|ear| ear.strong_count() > 0);
@@ -125,9 +125,12 @@ pub fn open(process: u32, program: &Program, room: u32) -> Result<Object, Status
     Ok(Object::Ear(ear))
 }
 impl Mixer {
+    pub(super) fn has_microphone(&self) -> bool {
+        self.card.iter().chain(&self.other).any(Card::has_microphone)
+    }
     /// Verteilt, was das Mikrofon inzwischen gehört hat. Will niemand etwas hören, ist es aus.
     pub(super) fn hear(&mut self) -> u64 {
-        let Some(card) = self.card.as_mut().filter(|card| card.has_microphone()) else { return FOREVER };
+        let Some(card) = self.card.iter_mut().chain(&mut self.other).find(|card| card.has_microphone()) else { return FOREVER };
         self.ears.retain(|ear| ear.strong_count() > 0);
         let all: Vec<Arc<Ear>> = self.ears.iter().filter_map(Weak::upgrade).filter(|ear| ear.is_running()).collect();
         let listeners = all.iter().any(|ear| Some(ear.seat) == self.owner && ear.hears());

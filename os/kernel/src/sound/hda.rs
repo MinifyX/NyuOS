@@ -122,7 +122,34 @@ impl Card {
     pub fn find() -> Option<Self> {
         pci::devices().filter(|(device, _)| device.read(8) >> 16 == 0x0403).find_map(|(device, _)| Card::open(device))
     }
-    fn open(device: Device) -> Option<Self> {
+    /// Ein Mikrofon an einer weiteren Tonkarte, wenn die zum Spielen keines hat. Ihr Ring wird nur abgefragt, einen Interrupt braucht sie nicht.
+    pub fn find_microphone() -> Option<Self> {
+        pci::devices().filter(|(device, _)| device.read(8) >> 16 == 0x0403 && !device.is_claimed()).find_map(|(device, _)| {
+            let card = Card::open_microphone(device);
+            if card.is_none() {
+                device.silence();
+            }
+            card
+        })
+    }
+    fn open_microphone(device: Device) -> Option<Self> {
+        let (registers, inputs, _) = Card::reset(device)?;
+        if inputs == 0 {
+            return None;
+        }
+        let mut card = Card { registers, lists: frames::allocate(0)?, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring: 0, running: false }, record: None };
+        device.wake();
+        card.open_lists()?;
+        let present: u16 = registers.read(PRESENT);
+        let codec = (0..15).find(|at| present & 1 << at != 0 && card.wire_microphone(*at).unwrap_or(false));
+        codec?;
+        card.record = card.open_record();
+        card.record?;
+        device.claim();
+        Some(card)
+    }
+    /// Setzt die Karte zurück. Liefert ihre Register und wie viele Ringe sie zum Aufnehmen und zum Spielen hat.
+    fn reset(device: Device) -> Option<(Registers, u32, u32)> {
         device.open();
         let registers = Registers(device.map(0, 0, REGISTERS)?);
         // Erst zurücksetzen, dann darf sie in den Speicher.
@@ -134,7 +161,10 @@ impl Card {
         // So lange haben die Bausteine laut Standard, sich zu melden.
         sleep_until(time::now() + MILLISECOND);
         let abilities: u16 = registers.read(ABILITIES);
-        let (inputs, outputs) = (u32::from(abilities >> 8 & 15), abilities >> 12);
+        Some((registers, u32::from(abilities >> 8 & 15), u32::from(abilities >> 12)))
+    }
+    fn open(device: Device) -> Option<Self> {
+        let (registers, inputs, outputs) = Card::reset(device)?;
         if outputs == 0 {
             return None;
         }
@@ -332,6 +362,9 @@ impl Card {
             if self.ask(group, GROUP)? & 0xff != 1 {
                 continue;
             }
+            // Spielt der Baustein auch, ist er schon wach.
+            self.tell(group, POWER, 0)?;
+            sleep_until(time::now() + 10 * MILLISECOND);
             for node in self.children(group)? {
                 // 1: Wandler für Aufnahmen, digitale gehören zu optischen Eingängen.
                 let kind = self.ask(Part(codec, node), KIND)?;

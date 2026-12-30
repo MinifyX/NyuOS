@@ -256,11 +256,13 @@ struct Mixer {
     buses: [Bus; 2],
     /// Wer aufnimmt, das nächste Stück vom Mikrofon, ist es stumm, und hört gerade jemand zu?
     ears: Vec<Weak<ear::Ear>>,
+    /// Die Karte mit dem Mikrofon, wenn es nicht an `card` hängt
+    other: Option<Card>,
     taken: usize,
     deaf: bool,
     listens: bool,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), taken: 0, deaf: false, listens: false });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), other: None, taken: 0, deaf: false, listens: false });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -275,7 +277,12 @@ pub fn init() {
         let card = Card::find();
         println!("Tonkarte: {}", if card.is_some() { "bereit" } else { "nicht gefunden" });
         let found = card.is_some();
-        MIXER.lock().card = card;
+        // Ohne Ausgabe gibt es auch keinen Mischer, der etwas abholt.
+        let other = if card.as_ref().is_some_and(|card| !card.has_microphone()) { Card::find_microphone() } else { None };
+        {
+            let mut mixer = MIXER.lock();
+            (mixer.card, mixer.other) = (card, other);
+        }
         SEARCHED.signal();
         desktop::sound::changed();
         if found {
@@ -481,7 +488,7 @@ pub fn is_heard(path: &str) -> bool {
 pub fn state(seat: u32) -> SoundState {
     SEARCHED.wait_program(time::now() + SEARCH);
     let mixer = MIXER.lock();
-    SoundState { on: mixer.card.is_some().into(), hears: mixer.card.as_ref().is_some_and(Card::has_microphone).into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
+    SoundState { on: mixer.card.is_some().into(), hears: mixer.has_microphone().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
 }
 pub fn change(seat: u32, action: u32, value: u64) -> Result<(), Status> {
     if action == SOUND_PLAY {
