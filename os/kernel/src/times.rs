@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sieht für die Zeiterfassung nach, welches Programm vorn ist und welche nur offen sind. Gezählt wird in `uhrwerk::times`, und nur,
 //! wenn der Benutzer es in der „Uhr“ eingeschaltet hat. Ein Tag steht in dessen Registry, sonst nirgends, siehe `shell::memory`.
-use crate::{alarm, desktop, sync::SpinLock, time::{self, MILLISECOND}};
+use crate::{alarm, desktop, sync::SpinLock, time};
 use alloc::{string::String, vec::Vec};
-use uhrwerk::times::{Day, Program, Seen, Tracker};
+use uhrwerk::times::{Day, Seen, Tracker};
 
 /// So oft wird nachgesehen, in Millisekunden.
 pub const LOOKS: u64 = 5_000;
@@ -61,7 +61,7 @@ pub fn unsaved(user: u32, now: bool) -> Vec<(u64, Vec<String>)> {
 /// Ein Fenster ist vorn, und es wird gezählt.
 #[cfg(feature = "selftest")]
 pub fn test(user: u32) {
-    use crate::scheduler;
+    use crate::{scheduler, time::MILLISECOND};
     let before = BOOK.lock().take();
     load(user, 1, &[]);
     assert!(look().is_none() && unsaved(user, true).is_empty());

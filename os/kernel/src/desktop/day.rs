@@ -53,7 +53,7 @@ pub fn shown_programs() -> (Vec<Counted>, Option<usize>, String, u64) {
         for window in desktop.listed().into_iter().filter_map(|id| desktop.find(id)) {
             let path = dock::path_of(window);
             let at = open.iter().position(|program| program.path == path).unwrap_or_else(|| {
-                open.push(Counted::new(&path, &desktop.name_of(&path)));
+                open.push(Counted::new(&path, &desktop.start.name_of(&path)));
                 open.len() - 1
             });
             if front == Some(window.id) {
