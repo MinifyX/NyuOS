@@ -28,6 +28,7 @@ mod scale;
 pub mod scene;
 pub mod shade;
 pub mod jpeg;
+pub mod plate;
 pub mod png;
 mod shape;
 pub mod show;
@@ -55,7 +56,7 @@ pub use progress::{progress, PASS};
 pub use scale::Scale;
 pub use shade::{is_dark, set_shade, tone};
 pub use shape::{Mask, Path};
-pub use tint::{accent, liveliest, on_accent, readable, tinted, washed};
+pub use tint::{accent, glowing, liveliest, on_accent, readable, tinted, washed};
 pub use wallpaper::{cover, evening, wallpaper, Ring, RINGS};
 
 /// Farbe als 0xRRGGBB
