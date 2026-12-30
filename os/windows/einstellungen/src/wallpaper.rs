@@ -324,3 +324,10 @@ pub unsafe fn ask_small(window: u64, key: &str, stamp: (u64, u64), size: (i32, i
     }
     crate::disk::thread(work, (window, Small { key: key.into(), stamp, size, pixels: Vec::new() }))
 }
+
+/// Setzt die Grafikkarte die Fenster zusammen? Ab Werk nicht, siehe `docs/Kernel-Grafikkarte.md`.
+pub fn apply_card() {
+    if let Some(on) = store::number(r"Software\NyuOS\Bildschirm", "Grafikkarte") {
+        unsafe { NyuSetOption(nt::option::OPTION_CARD, on) };
+    }
+}

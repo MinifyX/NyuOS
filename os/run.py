@@ -112,6 +112,8 @@ TESTS = {
     "fein-2": ["Bildschirm: 1920 x 1200", OK, *LATER],
     # Grafikkarte der VM mit eigenem Treiber: Auflösungen wechseln, danach richtet es sich nach dem Bildschirm.
     "grafikkarte": [OK, "Grafikkarte: bereit, VirtIO\n", "Auflösungen gelesen", "Auflösung gewechselt", "Test Grafikkarte: OK\n"],
+    # Dieselbe Karte mit 3D: zeichnen, zurückholen und Punkt für Punkt vergleichen
+    "karte-3d": [OK, "Grafikkarte: bereit, VirtIO\n", "Grafikkarte: 3D mit virgl", "Test 3D: OK\n", "Test Zusammensetzen: OK"],
     # Ganz ohne Bildspeicher der Firmware
     "karte-allein": ["Grafikkarte: bereit, VirtIO\n", *WINDOW],
     # Wie auf einem neuen PC: von der ISO, ohne PS/2, Tastatur und Maus hinter einem USB-Verteiler
@@ -150,7 +152,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -677,13 +679,17 @@ def command(boot, folder, *extra, memory="256M", cd=None):
             *(["-cdrom", cd] if cd else ["-drive", f"format=raw,file=fat:rw:{esp}"]), *extra]
 
 
-def display(folder, width, height, millimeters=0, card=False, screens=2):
+# Zeichnet mit der Grafikkarte dieses PCs, ohne Fenster. Bilder davon macht `screenshot` wie sonst auch.
+HIDDEN_3D = ["-display", "egl-headless"]
+
+
+def display(folder, width, height, millimeters=0, card=False, screens=2, three=False):
     """Ein Bildschirm mit dieser Auflösung. Die Firmware der VM verrät ihn nicht, deshalb liest es das Startprogramm selbst."""
     memory = 1
     while memory << 20 < width * height * 4:
         memory *= 2
     (folder / "bildschirm").write_bytes(b"".join(value.to_bytes(4, "big") for value in (width, height, millimeters)))
-    device = f"virtio-vga,id=karte,max_outputs={screens}" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
+    device = f"virtio-vga{'-gl' if three else ''},id=karte,max_outputs={screens}" if card else "VGA"  # mit eigenem Treiber oder nur mit dem Bildspeicher der Firmware
     return ["-vga", "none", "-device", f"{device},edid=on,xres={width},yres={height}{'' if card else f',vgamem_mb={memory}'}",
             "-fw_cfg", f"name=opt/os/bildschirm,file={(folder / 'bildschirm').relative_to(ROOT).as_posix()}"]
 
@@ -1505,7 +1511,7 @@ def run_test(boot, name, broken_sector):
             probe.bind(("127.0.0.1", 0))
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
     vm = subprocess.Popen(
-        command(boot, folder, *(net.options() if net else []), *([] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
+        command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
                 "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
@@ -1519,6 +1525,7 @@ def run_test(boot, name, broken_sector):
                 *(display(folder, 1920, 1200, 295) if name in ("fein", "fein-2") else []),
                 *(["-vnc", f"127.0.0.1:{viewer - 5900}", *second_screen(viewer2)] if name == "grafikkarte" else []),
                 *(display(folder, 1280, 800, card=True) if name == "grafikkarte" else []),
+                *(display(folder, 1280, 800, card=True, three=True) if name == "karte-3d" else []),
                 *(["-vga", "none", "-device", "virtio-gpu-pci"] if name == "karte-allein" else []),
                 *(["-device", "qemu-xhci"] if name == "erkennen" else []),
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
@@ -1654,7 +1661,9 @@ def run_test(boot, name, broken_sector):
         elif name == "neustart":
             alive = alive and text.count("Bildschirm:") == 2
         elif alive:
-            screenshot(port, f"{path}/screen.png")
+            # Zeigt die Karte ein Bild aus ihrem eigenen Speicher, macht QEMU davon keine Aufnahme. Der Test holt es selbst und vergleicht es.
+            if name != "karte-3d":
+                screenshot(port, f"{path}/screen.png")
             if own_disk and OK in text:
                 pause_between_writes(port, ROOT / disk)
     finally:

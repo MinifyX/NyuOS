@@ -2340,6 +2340,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         wallpaper::apply_mode();
         wallpaper::apply_scale();
         wallpaper::apply_tint();
+        wallpaper::apply_card();
         let chosen = wallpaper::chosen();
         // Das erste steht schon da.
         let failed = chosen != grafik::RINGS[0].key && wallpaper::show(&chosen).is_err();

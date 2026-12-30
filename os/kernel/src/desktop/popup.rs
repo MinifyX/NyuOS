@@ -164,7 +164,7 @@ pub struct Popup {
     /// Es liegt über dem offenen Startmenü.
     over: bool,
     /// Offenes Untermenü: zu welcher Zeile, und wo
-    sub: Option<(usize, Rect)>,
+    pub(super) sub: Option<(usize, Rect)>,
     /// Mitteilungen über dem Kalender
     news: Option<View>,
     /// Offenes Menü zu einer davon, es liegt dort, wo sonst ein Untermenü ist

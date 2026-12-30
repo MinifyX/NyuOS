@@ -11,7 +11,7 @@ Der Kernel hat nur wenige eigene Treiber. Sie reichen für eine virtuelle Maschi
 | USB | Tastaturen, Mäuse und Verteiler an xHCI |
 | Ohne USB | Tastatur und Maus über PS/2 |
 
-Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. WLAN und 3D-Grafik fehlen ebenfalls.
+Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. WLAN und 3D auf echten Grafikkarten fehlen ebenfalls.
 
 ## Geräte finden: PCI und ACPI
 
@@ -42,7 +42,7 @@ virtio ist eine Norm für Geräte, die es nur in virtuellen Maschinen gibt. QEMU
 
 - **Datenträger** (`virtio.rs`): Mehrere Aufträge laufen gleichzeitig. Das Gerät schreibt nur in eigene Puffer des Treibers, nie direkt in fremden Speicher. Antwortet es zu lange nicht, gilt es als gestört.
 - **Netzwerk** (`virtio/net.rs`)
-- **Grafik** (`virtio/gpu.rs`): Der Kernel zeichnet in den Speicher und sagt der Karte, welche Teile sich geändert haben. Die holt sie sich dann. Mehrere Bildschirme gehen auch.
+- **Grafik** (`virtio/gpu.rs`): Der Kernel zeichnet in den Speicher und sagt der Karte, welche Teile sich geändert haben. Die holt sie sich dann. Mehrere Bildschirme gehen auch. 3D steht unter [Grafikkarte](Kernel-Grafikkarte.md).
 
 Der Kernel prüft auch, was ein Gerät antwortet. Falsche Angaben dürfen ihn nicht zum Absturz bringen.
 

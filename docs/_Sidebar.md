@@ -28,6 +28,7 @@
 - [Systemaufrufe](Kernel-Systemaufrufe.md)
 - [Dateien](Kernel-Dateien.md)
 - [Geräte](Kernel-Geraete.md)
+- [Grafikkarte](Kernel-Grafikkarte.md)
 - [Netzwerk](Kernel-Netzwerk.md)
 - [Sicherheit](Kernel-Sicherheit.md)
 - [Entwickeln](Kernel-Entwickeln.md)

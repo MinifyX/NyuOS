@@ -46,6 +46,15 @@ pub fn milk() -> Inks {
     Inks { ink: tone(milk.ink), second: tone(milk.second), faint: tone(milk.faint), on_ink: tone(milk.on_ink), dot: over(milk.dot), plate: over(milk.plate), hover: over(milk.hover),
         line: over(milk.line), hair: over(milk.hair), field: over(milk.field), edge: over(milk.edge) }
 }
+impl Pane {
+    pub fn at(&self) -> usize {
+        self.at
+    }
+    /// Was sie braucht und wo sie zu sehen ist
+    pub fn reach(&self, scale: Scale) -> Rect {
+        scale.around(&self.back.area()).join(&self.place.grown(SHADOW))
+    }
+}
 
 impl Desktop {
     pub fn has_glass(&self) -> bool {

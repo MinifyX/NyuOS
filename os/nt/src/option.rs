@@ -191,6 +191,8 @@ pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
         _ => 200,
     }
 }
+/// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
+pub const OPTION_CARD: u32 = 13;
 
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {

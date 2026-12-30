@@ -11,7 +11,7 @@ The kernel has only a few drivers of its own. They are enough for a virtual mach
 | USB | Keyboards, mice and hubs on xHCI |
 | Without USB | Keyboard and mouse over PS/2 |
 
-There is no driver yet for the hard disks and SSDs of real PCs, that is, NVMe and SATA. So there NyuOS only runs from the RAM disk. Wi-Fi and 3D graphics are also missing.
+There is no driver yet for the hard disks and SSDs of real PCs, that is, NVMe and SATA. So there NyuOS only runs from the RAM disk. Wi-Fi and 3D on real graphics cards are also missing.
 
 ## Finding devices: PCI and ACPI
 
@@ -42,7 +42,7 @@ virtio is a standard for devices that only exist in virtual machines. QEMU provi
 
 - **Disk** (`virtio.rs`): Several requests run at the same time. The device only writes into the driver's own buffers, never directly into other memory. If it takes too long to answer, it is considered faulty.
 - **Network** (`virtio/net.rs`)
-- **Graphics** (`virtio/gpu.rs`): The kernel draws into memory and tells the card which parts have changed. The card then fetches them. Multiple screens work too.
+- **Graphics** (`virtio/gpu.rs`): The kernel draws into memory and tells the card which parts have changed. The card then fetches them. Multiple screens work too. 3D is described in [Graphics card](Kernel-Graphics-Card.md).
 
 The kernel also checks what a device answers. Wrong values must not crash it.
 

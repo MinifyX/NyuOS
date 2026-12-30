@@ -18,6 +18,7 @@ It natively understands what Windows programs expect. Processes, handles, access
 | [System calls](Kernel-System-Calls.md) | How programs talk to the kernel |
 | [Files](Kernel-Files.md) | FAT32, partitions, access rights, registry |
 | [Devices](Kernel-Devices.md) | Disks, USB, network cards, graphics |
+| [Graphics card](Kernel-Graphics-Card.md) | 3D in the VM, composing, how to continue |
 | [Network](Kernel-Network.md) | TCP/IP, sockets, firewall |
 | [Security](Kernel-Security.md) | Tokens, sandbox, CPU protections |
 | [Development](Kernel-Development.md) | Building, testing, debugging, rules |

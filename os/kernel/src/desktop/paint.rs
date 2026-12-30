@@ -7,9 +7,9 @@ use alloc::{borrow::Cow, vec};
 use nt::window::ICON_SIDE;
 
 /// Halbe Breite der Schattenkante und wie weit er nach unten versetzt ist
-const BLUR: i32 = 20;
-const DROP: i32 = 8;
-const SHADE: Color = 0x14121a;
+pub const BLUR: i32 = 20;
+pub const DROP: i32 = 8;
+pub const SHADE: Color = 0x14121a;
 
 /// Obere linke Fensterecke: was zum Fenster gehört und was davon Rand ist. Alles in echten Punkten, `side` je Zeile
 pub struct Corner {
@@ -35,13 +35,18 @@ impl Corner {
         let border = inside.iter().zip(&inner).map(|(all, inner): (&u8, &u8)| all.saturating_sub(*inner)).collect();
         Corner { side, inside, border }
     }
-    /// Fertige Farbe eines Punkts, `x` und `y` ab der Ecke gezählt
-    fn shape(&self, x: usize, y: usize, under: Color, window: Color, edge: Color) -> Color {
+    pub fn side(&self) -> i32 {
+        self.side as i32
+    }
+    /// Farbe eines Punkts samt Rand und wie viel davon zum Fenster gehört, `x` und `y` ab der Ecke gezählt
+    pub fn inner(&self, x: usize, y: usize, window: Color, edge: Color) -> (Color, u32) {
         let (inside, border) = (u32::from(self.inside[y * self.side + x]), u32::from(self.border[y * self.side + x]));
-        if inside == 0 {
-            return under;
-        }
-        mix(under, mix(window, edge, border * 255 / inside), inside)
+        (if inside == 0 { window } else { mix(window, edge, border * 255 / inside) }, inside)
+    }
+    /// Fertige Farbe eines Punkts
+    fn shape(&self, x: usize, y: usize, under: Color, window: Color, edge: Color) -> Color {
+        let (color, inside) = self.inner(x, y, window, edge);
+        mix(under, color, inside)
     }
 }
 
@@ -251,6 +256,11 @@ impl Desktop {
             // Nach dem Wecken entsteht ohnehin alles neu.
             return self.dirty.clear();
         }
+        if self.on_3d.is_some() && (self.passage.is_some() || self.lock.is_some()) {
+            // Ab hier zeichnet der Prozessor, und er kennt nur seinen eigenen Stand.
+            self.on_3d = None;
+            self.damage(self.all());
+        }
         if self.paint_passage() {
             return;
         }
@@ -272,9 +282,17 @@ impl Desktop {
         self.keep_ground();
         // Das Schild am Zeiger hängt auch davon ab, was offen ist und was sich gerade bewegt hat.
         self.renew_label();
+        self.fit_card();
         self.fit_panes();
         self.follow_fade();
         let areas = core::mem::take(&mut self.dirty);
+        if self.on_3d.is_some() {
+            part(Stage::Show, || self.paint_on_card(areas));
+            if let Some(ask) = &mut self.ask {
+                ask.mark_shown();
+            }
+            return;
+        }
         // Erst wenn alles fertig ist, sonst wären die Teile einzeln zu sehen.
         for area in self.assemble(areas) {
             part(Stage::Show, || self.show(&area));
@@ -432,7 +450,7 @@ impl Desktop {
         })).collect()
     }
     #[cfg(feature = "selftest")]
-    fn differs(&self, old: &Surface) -> Option<(Rect, Color, Color)> {
+    pub fn differs(&self, old: &Surface) -> Option<(Rect, Color, Color)> {
         let (all, mut found) = (old.bounds(), None);
         for y in all.top..all.bottom {
             let (old, new) = (old.read(y), self.image.read(y));
@@ -454,7 +472,7 @@ impl Desktop {
         self.assemble([*area].into());
     }
     /// Setzt diese Teile des Bilds neu zusammen, sie überschneiden sich nicht. Liefert sie und was sich dadurch im Glas geändert hat.
-    fn assemble(&mut self, mut areas: Vec<Rect>) -> Vec<Rect> {
+    pub fn assemble(&mut self, mut areas: Vec<Rect>) -> Vec<Rect> {
         if areas.is_empty() {
             return areas;
         }
@@ -708,6 +726,25 @@ impl Desktop {
                 });
             });
         }
+        self.body_into(canvas, cache, window);
+        if round {
+            let edge = if window.has(TABS) { tabs::EDGE } else { tone(BORDER) };
+            let saved = under.chunks_exact(radius * radius);
+            part(Stage::Corners, || for (i, (corner, saved)) in corners.iter().zip(saved).enumerate() {
+                canvas.real().rows(corner, |y, first, row| {
+                    let down = (y - corner.top) as usize;
+                    for (x, pixel) in ((first - corner.left) as usize..).zip(row) {
+                        let across = if i % 2 == 0 { x } else { radius - 1 - x };
+                        let from_edge = if i < 2 { down } else { radius - 1 - down };
+                        *pixel = self.corner.shape(across, from_edge, saved[down * radius + x], *pixel, edge);
+                    }
+                });
+            });
+        }
+    }
+    /// Rahmen und Inhalt eines Fensters, noch mit eckigen Ecken
+    pub fn body_into(&self, canvas: &mut Canvas, cache: &mut TextCache, window: &Window) {
+        let (frame, active, round) = (window.frame, window.id == self.active, window.is_round());
         if window.has(TABS) {
             part(Stage::Window, || self.tabs_into(&mut canvas.clipped(&frame), cache, window, active));
         } else if window.has(CAPTION) && !window.has(BARE) {
@@ -724,26 +761,13 @@ impl Desktop {
         }));
         if self.is_glaring(window) {
             // So hell wie eine Lampe im Zimmer statt wie ein Scheinwerfer. Alles darin wird gleich viel dunkler, die Schrift bleibt also lesbar.
+            let real = self.scale.rect(&frame);
             part(Stage::Window, || canvas.real().rows(&real, |_, _, row| grafik::shade::darken(row, [176, 174, 168])));
         }
         if round && window.has(BARE) {
             // Wer die Titelleiste selbst zeichnet, bekommt trotzdem unseren Rand. Browser malen dort sonst nur oben eine Linie, die an den Ecken übersteht.
             part(Stage::Window, || [Rect { bottom: frame.top + 1, ..frame }, Rect { top: frame.bottom - 1, ..frame },
                 Rect { right: frame.left + 1, ..frame }, Rect { left: frame.right - 1, ..frame }].iter().for_each(|side| canvas.fill(side, tone(BORDER))));
-        }
-        if round {
-            let edge = if window.has(TABS) { tabs::EDGE } else { tone(BORDER) };
-            let saved = under.chunks_exact(radius * radius);
-            part(Stage::Corners, || for (i, (corner, saved)) in corners.iter().zip(saved).enumerate() {
-                canvas.real().rows(corner, |y, first, row| {
-                    let down = (y - corner.top) as usize;
-                    for (x, pixel) in ((first - corner.left) as usize..).zip(row) {
-                        let across = if i % 2 == 0 { x } else { radius - 1 - x };
-                        let from_edge = if i < 2 { down } else { radius - 1 - down };
-                        *pixel = self.corner.shape(across, from_edge, saved[down * radius + x], *pixel, edge);
-                    }
-                });
-            });
         }
     }
 
