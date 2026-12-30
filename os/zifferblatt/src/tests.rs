@@ -482,3 +482,67 @@ fn care() {
     // Mit den Pfeiltasten und Strg kommt man überallhin.
     assert!(state.key(9, true, false) && state.care.page == 2 && state.key(0x31, true, false) && state.care.page == 0);
 }
+
+/// Rauschen mit drei Klängen, wie es ein Handy aufnimmt
+fn recording() -> Vec<u8> {
+    let (mut dice, rate) = (7u32, klangwerk::RATE);
+    let mut pairs: Vec<klangwerk::Pair> = (0..rate * 46 / 10).map(|_| {
+        dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        [((dice >> 8) as f32 / 8_388_608.0 - 1.0) * 0.03; 2]
+    }).collect();
+    for (at, loud) in [(0.5, 0.18), (1.95, 0.85), (2.33, 0.5), (3.75, 0.22)] {
+        for (step, pair) in pairs[(at * rate as f32) as usize..].iter_mut().take(rate / 2).enumerate() {
+            let time = step as f32 / rate as f32;
+            let value = loud * (time * 6900.0).sin() * (-time * 9.0).exp();
+            *pair = pair.map(|own| own + value);
+        }
+    }
+    klangwerk::write(&pairs)
+}
+#[test]
+fn own_sounds() {
+    use crate::sound::Do;
+    use nt::sounds::EVENTS;
+    let mut state = state();
+    state.open_sound("EmptyRecycleBin");
+    draw(&mut state, FULL, "klang-leer");
+    click(&mut state, Act::Sound(Do::Open));
+    assert_eq!(state.jobs.pop(), Some(Job::OpenSound));
+    state.give_sound("Notiz.txt", Some(b"kein Ton"));
+    draw(&mut state, FULL, "klang-falsch");
+    state.give_sound("Kamera.wav", Some(&recording()));
+    draw(&mut state, FULL, "klang");
+    assert!(state.area_of(Act::Sound(Do::Found(2))).is_some() && state.area_of(Act::Sound(Do::Found(3))).is_none());
+    click(&mut state, Act::Sound(Do::Listen));
+    let Some(Job::PlaySound(first)) = state.jobs.pop() else { panic!() };
+    assert!(klangwerk::Take::read(&first).is_some());
+    // Der Anfang rückt nach rechts, der Klang wird kürzer.
+    let grip = state.area_of(Act::Sound(Do::Start)).unwrap();
+    state.press(grip.left + 10, 300);
+    state.hover(grip.left + 40, 300);
+    state.release(grip.left + 40, 300);
+    draw(&mut state, FULL, "klang-kuerzer");
+    click(&mut state, Act::Sound(Do::Listen));
+    let Some(Job::PlaySound(second)) = state.jobs.pop() else { panic!() };
+    assert!(second.len() < first.len());
+    state.dark = true;
+    draw(&mut state, FULL, "klang-dunkel");
+    state.dark = false;
+    // Mit der Tastatur: ein Regler bis ganz nach links
+    state.focus = Some(Act::Sound(Do::Slide(0)));
+    (0..20).for_each(|_| assert!(state.key(0x25, false, false)));
+    state.focus = None;
+    draw(&mut state, FULL, "klang-ohne");
+    state.jobs.clear();
+    click(&mut state, Act::Sound(Do::Use));
+    let own = EVENTS.iter().position(|event| event.key == "EmptyRecycleBin");
+    assert!(state.jobs.iter().any(|job| matches!(job, Job::KeepSound(_, name, events) if name == "Kamera" && events.iter().copied().eq(own))), "{:?}", own);
+    state.sound_kept(Some("x".into()));
+    draw(&mut state, FULL, "klang-fertig");
+    click(&mut state, Act::Sound(Do::More));
+    draw(&mut state, FULL, "klang-mehr");
+    state.jobs.clear();
+    click(&mut state, Act::Sound(Do::Also(3)));
+    click(&mut state, Act::Sound(Do::Finish));
+    assert!(matches!(&state.jobs[..], [Job::KeepSound(_, _, events), Job::Leave] if *events == [3]));
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was die Uhr gerade zeigt und was Klicks, Tasten und das Mausrad daran ändern. Alles, was klingeln soll, geht als Auftrag an das Werk.
-use crate::{book::{Book, Range}, care::{Care, Do}, land::Land, view, world::{self, City}, HEIGHT, WIDTH};
+use crate::{book::{Book, Range}, care::{Care, Do}, land::Land, sound::{self, Sound}, view, world::{self, City}, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{motion::Curve, Rect, Surface};
 use nt::{sounds::FILES, zone::PLACES};
@@ -131,6 +131,8 @@ pub enum Act {
     NewProject,
     /// Alles aus „Wohlbefinden“
     Care(Do),
+    /// Alles aus „Klang bearbeiten“
+    Sound(sound::Do),
     // Seitenfläche und Töne
     Shut,
     Rainbow(bool),
@@ -164,6 +166,14 @@ pub enum Job {
     OwnProgram,
     /// Alle gespeicherten Tage löschen
     Forget,
+    /// Fragt nach einer Aufnahme.
+    OpenSound,
+    /// Spielt eine WAV-Datei, die nur im Speicher steht.
+    PlaySound(Vec<u8>),
+    /// Speichert den fertigen Klang unter diesem Namen und nimmt ihn für diese Anlässe, Stellen in `EVENTS`.
+    KeepSound(Vec<u8>, String, Vec<usize>),
+    /// Schließt das Fenster.
+    Leave,
 }
 
 /// Eine Zahl auf dem Weg zu ihrem Ziel
@@ -318,6 +328,7 @@ pub struct State {
     pub focus_ring: i64,
     pub book: Book,
     pub care: Care,
+    pub sound: Sound,
     pub tones: Glide,
     pub playing: Option<usize>,
     pub share: Glide,
@@ -350,7 +361,7 @@ impl State {
         let mut state = State { clock: Clock::NEW, now, wall, utc, tick, home, active: true, dark: false, jobs: Vec::new(), page: Page::Timer, tab: Glide::at(0), hot: None, down: None,
             focus: None, hits: Vec::new(), typing: None, typed: 0, front: None, rings: Vec::new(), drawn: tick, over: None, name: Field::default(), wheels: [0, 12 << 8, 0], preset: Some(0),
             alarm: None, alarm_name: Field::default(), hour: 7000, list: 0, digits: None, cities: Vec::new(), difference: true, slide: Glide::at(0), card: Glide::at(0),
-            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), care: Care::default(), tones: Glide::at(0), playing: None,
+            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), care: Care::default(), sound: Sound::default(), tones: Glide::at(0), playing: None,
             share: Glide::at(0), size: (0, 0), ground: Surface::default(), grounds: None, land: Land::default(), old: Surface::default(), fade: Glide::at(0), shown: false, drag: None };
         state.name = Field::new(PRESETS[0].0);
         state.cities = ["America/Los_Angeles", "America/New_York", "Asia/Tokyo"].iter().filter_map(|key| City::of(key)).collect();
@@ -384,6 +395,8 @@ impl State {
         }
         if self.care.on {
             self.follow_care();
+        } else if self.sound.on {
+            self.follow_sound();
         } else if self.page == Page::Times {
             self.follow_book();
         }
@@ -580,6 +593,9 @@ impl State {
     pub fn act(&mut self, act: Act) {
         if let Act::Care(act) = act {
             return self.care_act(act);
+        }
+        if let Act::Sound(act) = act {
+            return self.sound_act(act);
         }
         let tick = self.tick;
         if !matches!(act, Act::Share | Act::ShareAs(_)) {
@@ -792,6 +808,9 @@ impl State {
     }
     /// Liefert, ob sich etwas geändert hat.
     pub fn hover(&mut self, x: i32, y: i32) -> bool {
+        if self.sound.on && self.drag_sound(self.place(x, y).0) {
+            return true;
+        }
         if let Some(drag) = self.drag {
             let (x, y) = self.place(x, y);
             match drag {
@@ -819,6 +838,7 @@ impl State {
             self.typing = None;
         }
         match hit {
+            Some(Act::Sound(what)) => self.grab_sound(what, x),
             Some(Act::Wheel(at)) => self.drag = Some(Drag::Wheel(at, y, self.wheels[at])),
             Some(Act::Hour) => self.drag = Some(Drag::Hour(y, self.part(true))),
             Some(Act::Minute) => self.drag = Some(Drag::Minute(y, self.part(false))),
@@ -843,6 +863,9 @@ impl State {
     }
     pub fn release(&mut self, x: i32, y: i32) {
         let (down, drag) = (self.down.take(), self.drag.take());
+        if self.drop_sound() {
+            return;
+        }
         match drag {
             Some(Drag::Wheel(at, from, value)) => {
                 let y = self.place(x, y).1;
@@ -868,6 +891,9 @@ impl State {
         let step = -by.signum();
         if self.care.on {
             return self.care_scroll(step * 90);
+        }
+        if self.sound.on {
+            return self.wheel_sound(step);
         }
         if self.has_panel() {
             return self.slide_panel(step * 90);
@@ -995,6 +1021,9 @@ impl State {
         if let Some(done) = self.care.on.then(|| self.care_key(key, ctrl, shift)).flatten() {
             return done;
         }
+        if let Some(done) = self.sound.on.then(|| self.sound_key(key)).flatten() {
+            return done;
+        }
         match key {
             // Tab, mit Strg von einer Seite zur nächsten
             9 if ctrl => {
@@ -1089,6 +1118,9 @@ impl State {
         if self.care.on {
             let focus = self.care.page == 2 && self.clock.focus.is_running();
             return if self.care.breath.is_some() { 16 } else if self.typing.is_some() { 265 } else if focus { 250 } else { 1000 };
+        }
+        if self.sound.on {
+            return if self.sound.moves() { 16 } else { 1000 };
         }
         if self.page == Page::Watch && self.clock.watch.since.is_some() {
             return 33;

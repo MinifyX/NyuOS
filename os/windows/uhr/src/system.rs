@@ -2,7 +2,7 @@
 //! Zeit, Stand, Töne und Dateien, unter NyuOS und unter Windows. Was es nur unter NyuOS gibt, wird erst beim Start gesucht.
 use alloc::{format, string::{String, ToString}, vec, vec::Vec};
 use base::text::slice;
-use client::kernel32::*;
+use client::{kernel32::*, Started, Startup};
 use core::ptr::{null, null_mut};
 use grafik::Rect;
 use gui::*;
@@ -20,6 +20,8 @@ extern "system" {
     fn GlobalFree(block: u64) -> u64;
     fn GlobalLock(block: u64) -> *mut u16;
     fn GlobalUnlock(block: u64) -> i32;
+    fn WaitForSingleObject(handle: u64, wait: u32) -> u32;
+    fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
 }
 #[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
@@ -290,6 +292,33 @@ pub unsafe fn play(sound: &str, on: bool) {
     }
 }
 
+/// Spielt eine WAV-Datei aus dem Speicher: SND_MEMORY, SND_ASYNC, SND_NODEFAULT
+pub unsafe fn play_bytes(bytes: &[u8]) {
+    PlaySoundW(bytes.as_ptr().cast(), 0, 7);
+}
+/// Legt den fertigen Klang zu den eigenen. Heißt schon einer so, bekommt er eine Nummer, denn den alten benutzt vielleicht noch ein Anlass.
+pub unsafe fn keep_sound(bytes: &[u8], name: &str) -> Option<String> {
+    let folder = format!(r"{}\NyuOS\Klänge", variable("APPDATA"));
+    let path = (1..1000).map(|number| if number == 1 { format!(r"{folder}\{name}.wav") } else { format!(r"{folder}\{name} {number}.wav") })
+        .find(|path| read_whole(path, 1 << 28).is_none_or(|old| old == bytes))?;
+    write_file(&path, bytes).then_some(path)
+}
+/// Trägt ihn für diese Anlässe ein. Das macht „Einstellungen“ ohne sein Fenster, und ein offenes zeigt es gleich.
+pub unsafe fn use_sound(path: &str, events: &[usize]) -> bool {
+    let keys: Vec<&str> = events.iter().filter_map(|&at| sounds::EVENTS.get(at)).map(|event| event.key).collect();
+    let program = beside("Einstellungen.exe");
+    let mut line = wide(&format!("\"{program}\" /klang {} {path}", keys.join(",")));
+    let mut made = Started::default();
+    if CreateProcessW(wide(&program).as_ptr(), line.as_mut_ptr(), 0, 0, 0, 0, 0, null(), &Startup::EMPTY, &mut made) == 0 {
+        return false;
+    }
+    let mut code = 1;
+    let good = WaitForSingleObject(made.process as u64, 10_000) == 0 && GetExitCodeProcess(made.process as u64, &mut code) != 0 && code == 0;
+    CloseHandle(made.process as u64);
+    CloseHandle(made.thread as u64);
+    good
+}
+
 unsafe fn variable(name: &str) -> String {
     let mut text = [0u16; 512];
     let length = GetEnvironmentVariableW(wide(name).as_ptr(), text.as_mut_ptr(), 512) as usize;
@@ -306,14 +335,17 @@ unsafe fn beside(name: &str) -> String {
     format!(r"{}\{name}", path.rsplit_once('\\').map_or("", |parts| parts.0))
 }
 unsafe fn read_file(path: &str) -> Option<Vec<u8>> {
+    // Größer ist keine der eigenen Dateien, das wäre dann etwas anderes.
+    read_whole(path, 1 << 24)
+}
+pub unsafe fn read_whole(path: &str, most: u64) -> Option<Vec<u8>> {
     let file = CreateFileW(wide(path).as_ptr(), 0x8000_0000, 7, 0, 3, 0, 0);
     if file == u64::MAX {
         return None;
     }
     let mut size = 0u64;
     let mut data = Vec::new();
-    // Größer ist keine davon, das wäre dann etwas anderes.
-    let mut good = GetFileSizeEx(file, (&raw mut size).cast()) != 0 && size < 1 << 24;
+    let mut good = GetFileSizeEx(file, (&raw mut size).cast()) != 0 && size < most && data.try_reserve_exact(size as usize).is_ok();
     if good {
         data.resize(size as usize, 0u8);
         let mut count = 0;

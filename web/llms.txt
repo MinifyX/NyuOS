@@ -13,6 +13,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung. Timer laufen ohne offenes Fenster weiter, stehen in der Leiste und groß auf dem Sperrbildschirm und lassen sich in der Suche starten („Pizza 12 Minuten“)
 - Zeiterfassung, ab Werk aus: zählt je Programm, wie lange es vorn und wie lange nur offen war, mit Projekten und Ausgabe als Excel, CSV, PDF und JSON. Die Daten bleiben auf dem PC
 - Wohlbefinden, ab Werk aus: erinnert bei endlosem Scrollen und bei eigenen Zeitgrenzen je Seite oder Programm. In der strengen Stufe rückt das Fenster nach zehn Sekunden klein an den Rand, geschlossen wird nichts. Dazu Fokuszeiten, Pausen, Feierabend mit wärmeren Farben und eine Atemübung. Seiten erkennt NyuOS am Titel des Browserfensters, private Fenster zählen nie, und alles bleibt auf dem PC
+- „Klang bearbeiten“: macht aus einer Aufnahme (WAV oder FLAC) einen Klang fürs System. Es findet den Klang selbst, schneidet ihn zu, nimmt das Rauschen weg und gleicht die Lautstärke an
 - Kontrollzentrum, dessen Kacheln man verschieben, herausnehmen und dazuholen kann
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten
 - Die ersten Installer und 32-Bit-Programme

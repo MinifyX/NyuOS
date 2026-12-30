@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet das ganze Fenster: Grund, Seite, Karteireiter und was sich darüberlegt.
-use crate::{book, care, paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
+use crate::{book, care, sound, paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{around, clocks::{self as signs, picture}, mix, sign::{self, Stroke}, theme::{CLOSE_COLOR, MAXIMIZE_COLOR, MINIMIZE_COLOR, RESTING_COLOR}, Canvas, Color, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, TURN};
 use uhrwerk::{left_text, long_text, watch_text, Alarm, Timer, PRESETS, SECOND};
@@ -60,6 +60,9 @@ const TIMES_NIGHT: ([Spot; 3], Color) = ([((160, 60), (900, 720), 0x24386b), ((1
 /// „Wohlbefinden“
 const CARE: ([Spot; 3], Color) = ([((60, 0), (820, 700), 0xcdd6f8), ((1240, 0), (700, 600), 0xe6e8fb), ((0, 0), (1, 1), 0)], 0xf4f6fd);
 const CARE_NIGHT: ([Spot; 3], Color) = ([((60, 0), (820, 700), 0x2a3260), ((1240, 0), (700, 600), 0x272a44), ((0, 0), (1, 1), 0)], 0x181922);
+/// „Klang bearbeiten“
+const SOUND: ([Spot; 3], Color) = ([((160, 0), (900, 720), 0xe2d8ff), ((1240, 250), (760, 640), 0xffd9e6), ((620, 900), (1000, 560), 0xd9ecff)], 0xf7f6fd);
+const SOUND_NIGHT: ([Spot; 3], Color) = ([((160, 0), (900, 720), 0x3a3168), ((1240, 250), (760, 640), 0x4a2742), ((620, 900), (1000, 560), 0x213a5e)], 0x15151f);
 /// Ruhig und dunkel, bei Tag und Nacht
 const FOCUS: ([Spot; 3], Color) = ([((421, 215), (900, 760), 0x43409f), ((0, 860), (900, 760), 0x1f4a86), ((0, 0), (1, 1), 0)], 0x151430);
 
@@ -100,7 +103,7 @@ fn copy(to: &mut Surface, from: &Surface) {
 }
 /// Der Grund der Seite bleibt fertig liegen, bis sich etwas an ihm ändert.
 fn ground(state: &mut State, image: &mut Surface) {
-    let page = if state.care.on { Page::Times } else if state.page == Page::New { Page::Timer } else { state.page };
+    let page = if state.care.on || state.sound.on { Page::Times } else if state.page == Page::New { Page::Timer } else { state.page };
     let key = (page, if page == Page::Alarm { state.hour } else { 0 }, state.dark);
     let size = image.bounds();
     if state.ground.bounds() != size {
@@ -116,6 +119,7 @@ fn ground(state: &mut State, image: &mut Surface) {
             },
             Page::Focus => spots(to, &FOCUS),
             Page::Times if state.care.on => spots(to, if state.dark { &CARE_NIGHT } else { &CARE }),
+            Page::Times if state.sound.on => spots(to, if state.dark { &SOUND_NIGHT } else { &SOUND }),
             Page::Times => spots(to, if state.dark { &TIMES_NIGHT } else { &TIMES }),
             Page::Watch => spots(to, if state.dark { &FRESH_NIGHT } else { &FRESH }),
             _ => spots(to, if state.dark { &WARM_NIGHT } else { &WARM }),
@@ -152,13 +156,14 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
         let mut canvas = Canvas::new(image);
         let mut canvas = canvas.from(left, top);
         let (hot, down, focus) = (state.hot, state.down, state.focus);
-        let look = palette(if state.care.on { Page::Times } else { state.page }, state.dark);
+        let look = palette(if state.care.on || state.sound.on { Page::Times } else { state.page }, state.dark);
         if state.page == Page::World {
             world::ground(state, &mut canvas, &whole);
         }
         let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot, down, focus, look };
         match state.page {
             _ if state.care.on => care::draw(state, &mut ui, &whole),
+            _ if state.sound.on => sound::draw(state, &mut ui),
             Page::Timer => timer(state, &mut ui),
             Page::New => new_timer(state, &mut ui),
             Page::Alarm => alarm(state, &mut ui),
@@ -167,7 +172,7 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
             Page::Times => book::draw(state, &mut ui),
             Page::World => world::draw(state, &mut ui, &whole),
         }
-        if !state.care.on {
+        if !state.care.on && !state.sound.on {
             tabs(state, &mut ui);
         }
         title(state, &mut ui, &whole);
@@ -199,7 +204,9 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
 fn title(state: &State, ui: &mut Ui, whole: &Rect) {
     let (ink, middle) = (ui.look.ink, whole.top + 31);
     let right = whole.right;
-    if !state.care.on {
+    if state.sound.on {
+        ui.text(&BOLD, 17, whole.left + 28, middle, "Klang bearbeiten", ink);
+    } else if !state.care.on {
         ui.text(&BOLD, 17, whole.left + 28, middle, "Uhr", ink);
         let gear = Rect::sized(right - 212, whole.top + 12, 40, 40);
         if ui.is_hot(Act::Gear) {
@@ -269,7 +276,7 @@ fn clock_text(left: u64) -> String {
     let text = left_text(left);
     if text.find(':') == Some(1) && text.len() == 4 { format!("0{text}") } else { text }
 }
-fn rainbow(part: i64) -> Color {
+pub(crate) fn rainbow(part: i64) -> Color {
     let at = (part.rem_euclid(TURN) * 6 * 256 / TURN) as usize;
     mix(RAINBOW[at / 256], RAINBOW[at / 256 + 1], (at % 256) as u32)
 }

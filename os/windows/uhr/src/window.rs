@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Das Fenster von „Uhr“ und von „Wohlbefinden“. Was zu sehen ist und was ein Klick bewirkt, steht in `zifferblatt`. Unter NyuOS zählt der Kernel,
 //! dort klingelt es auch, wenn dieses Fenster zu ist. Unter Windows gibt es seinen Aufruf nicht, dann zählt das Programm selbst, solange es läuft.
-use crate::{system::*, CARE, CLASS, NAME};
+use crate::{system::*, CARE, CLASS, NAME, SOUND};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use client::kernel32::*;
 use core::ptr::null;
@@ -33,6 +33,13 @@ extern "system" {
     fn GetCommandLineW() -> *const u16;
     fn ExitProcess(code: u32) -> !;
 }
+#[bridge::import]
+#[link(name = "shell32", kind = "raw-dylib")]
+extern "system" {
+    fn DragAcceptFiles(window: u64, accept: i32);
+    fn DragQueryFileW(drop: u64, index: u32, target: *mut u16, size: u32) -> u32;
+    fn DragFinish(drop: u64);
+}
 const TICK: u64 = 1;
 /// Breite des Rands zum Ziehen unter Windows. Unter NyuOS macht das der Schreibtisch.
 const EDGE: i32 = 7;
@@ -43,6 +50,8 @@ struct App {
     cache: TextCache,
     surface: Surface,
     frame: Vec<u32>,
+    /// Der Klang, der gerade aus dem Speicher spielt. Er muss so lange liegen bleiben.
+    heard: Vec<u8>,
     /// Meldet Windows, wenn die Maus das Fenster verlässt.
     tracking: bool,
 }
@@ -90,6 +99,20 @@ impl App {
                     self.run(window);
                 },
                 Job::Forget => self.state.exported(if forget_days() { "Alles gelöscht" } else { "Einige Tage ließen sich nicht löschen" }),
+                Job::OpenSound => if let Some(path) = ask_file(window, "Aufnahme auswählen", "Aufnahmen (*.wav; *.flac)\0*.wav;*.flac\0", "", None) {
+                    self.take(&path);
+                },
+                Job::PlaySound(bytes) => {
+                    // Erst anhalten, sonst läse er noch aus dem alten Speicher.
+                    play("", false);
+                    self.heard = bytes;
+                    play_bytes(&self.heard);
+                }
+                Job::KeepSound(bytes, name, events) => {
+                    let path = keep_sound(&bytes, &name).filter(|path| use_sound(path, &events));
+                    self.state.sound_kept(path);
+                }
+                Job::Leave => _ = PostMessageW(window, 0x10, 0, 0),
                 Job::Export(Export::Copy, bytes, _) => {
                     let good = copy(window, &String::from_utf8_lossy(&bytes));
                     self.state.exported(if good { "Kopiert" } else { "Das ging nicht" });
@@ -135,8 +158,16 @@ impl App {
         // Klein in der Taskleiste gibt es nichts zu zeichnen.
         SetTimer(window, TICK, if IsIconic(window) != 0 { 500 } else { self.state.next() }, 0);
     }
+    /// Nimmt diese Datei als Aufnahme.
+    unsafe fn take(&mut self, path: &str) {
+        let bytes = read_whole(path, 200 << 20);
+        self.state.give_sound(path.rsplit('\\').next().unwrap_or(path), bytes.as_deref());
+    }
     /// Zeigt eine bestimmte Seite, so wie sie hinter dem Namen des Programms steht.
     fn show(&mut self, wanted: &str) {
+        if SOUND {
+            return self.state.open_sound(wanted.trim());
+        }
         let wanted = wanted.trim().trim_start_matches('/');
         if CARE {
             if let Some(page) = ["uebersicht", "scrollen", "fokuszeiten", "gut"].iter().position(|name| *name == wanted) {
@@ -237,6 +268,14 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 return 0;
             }
             app.show(&String::from_utf8_lossy(core::slice::from_raw_parts(from, length)));
+        }
+        // WM_DROPFILES, nur die erste zählt
+        0x233 => {
+            let mut name = alloc::vec![0u16; DragQueryFileW(first, 0, core::ptr::null_mut(), 0) as usize + 1];
+            let length = DragQueryFileW(first, 0, name.as_mut_ptr(), name.len() as u32) as usize;
+            DragFinish(first);
+            app.take(&String::from_utf16_lossy(&name[..length.min(name.len())]));
+            SetForegroundWindow(window);
         }
         // WM_NCCALCSIZE: Der Inhalt reicht über die Titelleiste.
         0x83 => {
@@ -385,10 +424,13 @@ unsafe fn open(wanted: &str) -> u32 {
     if CARE {
         state.open_care();
     }
-    let app = Box::into_raw(Box::new(App { state, host, cache: TextCache::new(), surface: Surface::default(), frame: Vec::new(), tracking: false }));
+    let app = Box::into_raw(Box::new(App { state, host, cache: TextCache::new(), surface: Surface::default(), frame: Vec::new(), heard: Vec::new(), tracking: false }));
     SetWindowLongPtrW(window, -21, app as i64);
     (*app).show(wanted);
     (*app).run(window);
+    if SOUND {
+        DragAcceptFiles(window, 1);
+    }
     // SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_FRAMECHANGED: Erst jetzt gilt der eigene Rand.
     SetWindowPos(window, 0, 0, 0, 0, 0, 0x27);
     ShowWindow(window, 5);

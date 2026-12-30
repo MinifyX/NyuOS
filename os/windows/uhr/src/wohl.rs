@@ -13,3 +13,5 @@ mod window;
 const CLASS: &str = "NyuWohl";
 const NAME: &str = "Wohlbefinden";
 const CARE: bool = true;
+/// Ist das hier „Klang bearbeiten“?
+const SOUND: bool = false;

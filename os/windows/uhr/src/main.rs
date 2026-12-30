@@ -13,3 +13,5 @@ const CLASS: &str = "NyuUhr";
 const NAME: &str = "Uhr";
 /// Ist das hier „Wohlbefinden“?
 const CARE: bool = false;
+/// Ist das hier „Klang bearbeiten“?
+const SOUND: bool = false;

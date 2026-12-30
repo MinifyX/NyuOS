@@ -9,6 +9,7 @@ pub mod care;
 mod land;
 mod paint;
 mod sky;
+pub mod sound;
 pub mod state;
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@
 //!
 //! Ein Schema ist ein Satz davon. „NyuOS“ hat nichts Eigenes. Wer darin etwas ändert, bekommt „Eigenes“, und jede weitere Änderung landet
 //! gleich in dem Schema, das gerade gilt. So geht beim Wechseln nichts verloren.
-use crate::{look::{way, ROW, TITLE}, slider::{self, Moving}, taskbar::{choose_from, knob, line, paint_choice}, *};
+use crate::{editor::ShellExecuteW, look::{way, ROW, TITLE}, slider::{self, Moving}, taskbar::{choose_from, knob, line, paint_choice}, *};
 use client::{ntdll::NyuControlSound, Found, NO_HANDLE};
 use grafik::sign::{self, Stroke};
 use nt::{sound::{PLAY_ANYWAY, SOUND_PLAY}, sounds::{self, *}, Status};
@@ -14,6 +14,10 @@ use nt::{sound::{PLAY_ANYWAY, SOUND_PLAY}, sounds::{self, *}, Status};
 extern "system" {
     fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
 }
+/// Macht aus einer Aufnahme einen Klang und meldet ihn mit `/klang` zurück.
+const EDITOR: &str = r"C:\Programme\Klang bearbeiten.exe";
+/// Ein eigener Klang ist dazugekommen, während das Fenster offen war.
+pub const FRESH: u32 = 0x8018;
 pub const FIND: u64 = 14;
 const NAMING: u64 = 15;
 /// Hier steht, welches Schema gilt, und darunter, welche es gibt.
@@ -198,7 +202,11 @@ impl Page {
             SendMessageW(field, 0x1501, 1, wide(hint).as_ptr() as i64);
             field
         };
-        Page { find: field(0, FIND, 60, "Suchen"), name: field(0x200, NAMING, LONGEST as u64, "Name für dein Schema"), naming: false, filter: 0, states: Vec::new(), long: Vec::new(),
+        Page { find: field(0, FIND, 60, "Suchen"), name: field(0x200, NAMING, LONGEST as u64, "Name für dein Schema"), ..Page::bare() }
+    }
+    /// Ohne Eingabefelder, so reicht es, um etwas zu ändern.
+    fn bare() -> Self {
+        Page { find: 0, name: 0, naming: false, filter: 0, states: Vec::new(), long: Vec::new(),
             scheme: String::new(), silent: false, open: 0, chosen: String::new(), all: false, held: false, moving: Moving::default(), heard: None }
     }
     pub fn is_find(&self, field: u64) -> bool {
@@ -478,7 +486,7 @@ impl Page {
         card(dc, &places.own);
         mark(dc, sign::DIRECTORY, &Rect::sized(places.own.left + TILE_GAP - 2, places.own.top + 13, 34, 34), page_color(SOUND), SURFACE);
         let file = self.chosen.rsplit('\\').next().unwrap_or("");
-        label(dc, &Rect { left: places.own.left + 46, ..places.own }, "Eigene Datei", if own { file } else { "WAV, höchstens eine Minute" }, 136);
+        label(dc, &Rect { left: places.own.left + 46, ..places.own }, "Eigene Datei", if own { file } else { "Aus irgendeiner Aufnahme" }, 136);
         for (area, action) in self.items(TONE, client, app.scroll).into_iter().filter(|item| seen(&item.0)) {
             let Action::Tone(what) = action else { continue };
             match what {
@@ -492,7 +500,7 @@ impl Page {
                     let (inner, shown) = (band.grown(-1), self.moving.shown(self.open, area.width(), (percent as i32, LOUDEST as i32)));
                     face::drawing(dc, &inner, SURFACE, |canvas| slider::draw(canvas, &area.moved(-inner.left, -inner.top), &shown, SURFACE));
                 }
-                Do::Own => app.button(dc, &area, action, "Auswählen …"),
+                Do::Own => app.button(dc, &area, action, "Bearbeiten …"),
                 Do::Apply => {
                     let new = self.chosen != self.states[self.open].path(&EVENTS[self.open]);
                     if new {
@@ -677,10 +685,26 @@ unsafe fn lengths() -> Vec<Option<u64>> {
     long
 }
 
-unsafe fn choose_own(window: u64) -> Option<String> {
-    let mut folder = vec![0u16; 300];
-    GetEnvironmentVariableW(wide("USERPROFILE").as_ptr(), folder.as_mut_ptr(), 300);
-    open_file(window, "Eigener Klang", "Klänge (*.wav)\0*.wav\0", &folder)
+/// Öffnet „Klang bearbeiten“ für diesen Anlass. Was dort herauskommt, kommt über `adopt` zurück.
+unsafe fn edit(event: &Event) -> Result<(), &'static str> {
+    let done = ShellExecuteW(0, wide("open").as_ptr(), wide(EDITOR).as_ptr(), wide(event.key).as_ptr(), null(), 1);
+    if done > 32 { Ok(()) } else { Err("„Klang bearbeiten“ lässt sich nicht öffnen.") }
+}
+/// „EmptyRecycleBin,MailBeep C:\…\Plopp.wav“: Diese Datei gilt ab jetzt für diese Anlässe.
+pub unsafe fn adopt(order: &str) -> bool {
+    let Some((keys, path)) = order.split_once(' ') else { return false };
+    let (path, mut page) = (path.trim().trim_matches('"'), Page::bare());
+    let events: Vec<usize> = keys.split(',').filter_map(|key| EVENTS.iter().position(|event| event.key == key)).collect();
+    if events.is_empty() || !path.to_lowercase().ends_with(".wav") || GetFileAttributesW(wide(path).as_ptr()) == u32::MAX {
+        return false;
+    }
+    page.open();
+    let done = events.into_iter().all(|at| page.change(at, State { file: Some(path.into()), ..page.states[at].clone() }).is_ok());
+    let open = FindWindowW(wide(CLASS).as_ptr(), null());
+    if open != 0 {
+        PostMessageW(open, FRESH, 0, 0);
+    }
+    done
 }
 /// Ein Menü an der Taste, mit der alles anfing
 unsafe fn menu(window: u64, what: Do, names: &[&str], now: Option<usize>) -> Option<usize> {
@@ -750,7 +774,6 @@ pub unsafe fn act(window: u64, what: Do) {
             let now = if path.is_empty() { 1 } else if path == usual(event) { 0 } else { 2 };
             // Ohne eigenen Klang ab Werk bleibt nur die Auswahl.
             let chosen = menu(window, what, &["NyuOS", "Kein Ton", "Anderer Ton …", "Eigene Datei …"], Some(now));
-            let own = if chosen == Some(3) { choose_own(window) } else { None };
             let Some(app) = self::app(window) else { return };
             let state = app.tones.states[at].clone();
             match chosen {
@@ -760,7 +783,8 @@ pub unsafe fn act(window: u64, what: Do) {
                     app.tones.open = at;
                     return crate::act(window, Action::Page(TONE));
                 }
-                _ => own.map_or(Ok(()), |file| app.tones.change(at, State { file: Some(file), ..state })),
+                Some(_) => edit(event),
+                None => Ok(()),
             }
         }
         Do::Toggle(at) => match tones.turn(at) {
@@ -785,13 +809,8 @@ pub unsafe fn act(window: u64, what: Do) {
             Ok(())
         }
         Do::Own => {
-            let file = choose_own(window);
-            let Some(app) = self::app(window) else { return };
-            if let Some(file) = file {
-                app.tones.chosen = file;
-                app.tones.play(Do::Hear);
-            }
-            Ok(())
+            tones.leave();
+            edit(&EVENTS[tones.open])
         }
         Do::Apply => {
             let (at, event) = (tones.open, &EVENTS[tones.open]);

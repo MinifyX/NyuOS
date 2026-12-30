@@ -1948,6 +1948,12 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             ((*limits)[6], (*limits)[7]) = (420, 380);
         }
         NEXT => next_preview(window),
+        tones::FRESH => {
+            if let Some(app) = app(window).filter(|app| matches!(app.page, TONES | TONE)) {
+                app.tones.open();
+            }
+            tones::settle(window);
+        }
         nt::shortcut::WM_SHORTCUT => if let Some(app) = app(window).filter(|app| app.page == KEYMAP) {
             app.map.held((first >> 8) as u8);
             keymap::settle(window);
@@ -2308,6 +2314,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(plan) = rest.strip_prefix("/merken") {
         return u32::from(!(energy::remember(plan.trim()) & taskbar::remember() & shade::remember() & console::remember() & wallpaper::remember_mode()));
+    }
+    if let Some(order) = rest.strip_prefix("/klang ") {
+        return u32::from(!tones::adopt(order.trim()));
     }
     if let Some(key) = rest.strip_prefix("/setze ") {
         return u32::from(wallpaper::choose(key.trim()).is_err());
