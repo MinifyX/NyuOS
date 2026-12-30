@@ -567,6 +567,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&winrt::json(), include_str!("winrt/json.txt"));
             say!("Json: OK");
         }
+        "gehalten" => {
+            same(&winrt::kept(), include_str!("winrt/kept.txt"));
+            say!("COM ohne Anmeldung: OK");
+        }
         "signaturen" => {
             signaturen::tests::run();
             say!("Signaturen: OK");

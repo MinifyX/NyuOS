@@ -58,17 +58,22 @@ struct Process {
     /// So viele Threads sind frei angemeldet und so viele überhaupt.
     free: u32,
     all: u32,
+    /// Gibt es das gemeinsame Zuhause der freien Threads? Dann darf auch ein nicht angemeldeter Thread COM benutzen.
+    lives: bool,
+    /// Wer es mit `CoIncrementMTAUsage` offen hält
+    keepers: Vec<usize>,
+    next_keeper: usize,
 }
-static PROCESS: Mutex<Process> = Mutex::new(Process { main: None, free: 0, all: 0 });
+static PROCESS: Mutex<Process> = Mutex::new(Process { main: None, free: 0, all: 0, lives: false, keepers: Vec::new(), next_keeper: 1 });
 
 unsafe fn own() -> (*mut *mut Joined, Option<&'static mut Joined>) {
     let place = base::thread_field::<*mut Joined>(TEB_OLE);
     (place, place.read().as_mut())
 }
-/// Wo der laufende Thread zu Hause ist. Solange es freie gibt, zählt auch ein nicht angemeldeter als einer.
+/// Wo der laufende Thread zu Hause ist. Ein nicht angemeldeter zählt als freier, solange es deren Zuhause gibt.
 pub unsafe fn home() -> Option<Home> {
     match own().1 {
-        None => (PROCESS.lock().free > 0).then_some(Home::Free),
+        None => PROCESS.lock().lives.then_some(Home::Free),
         Some(joined) if joined.flags == FREE_FLAGS => Some(Home::Free),
         _ => Some(Home::Single(GetCurrentThreadId())),
     }
@@ -98,6 +103,7 @@ pub unsafe extern "system" fn CoInitializeEx(reserved: u64, kind: u32) -> u32 {
     process.all += 1;
     if free {
         process.free += 1;
+        process.lives = true;
     } else if process.main.is_none() {
         process.main = Some(GetCurrentThreadId());
     }
@@ -113,7 +119,10 @@ pub unsafe extern "system" fn CoUninitialize() {
     }
     let free = joined.flags == FREE_FLAGS;
     // Was der Thread noch angemeldet hat, geht mit ihm. Dabei läuft fremder Code, also noch vor dem Abmelden.
-    let last_free = free && PROCESS.lock().free == 1;
+    let last_free = free && {
+        let process = PROCESS.lock();
+        process.free == 1 && process.keepers.is_empty()
+    };
     let gone = match free {
         true => last_free.then_some(Home::Free),
         false => Some(Home::Single(GetCurrentThreadId())),
@@ -130,16 +139,39 @@ pub unsafe extern "system" fn CoUninitialize() {
         process.all -= 1;
         if free {
             process.free -= 1;
+            process.lives = process.free > 0 || !process.keepers.is_empty();
         } else if process.main == Some(GetCurrentThreadId()) {
             process.main = None;
         }
-        process.all == 0
+        process.all == 0 && !process.lives
     };
     if last {
         remote::finish();
         let modules = core::mem::take(&mut *MODULES.lock());
         modules.iter().for_each(|module| { FreeLibrary(module.base); });
     }
+}
+/// Macht COM benutzbar, ohne dass sich ein Thread anmeldet. C++/WinRT ruft es von selbst.
+#[bridge::export]
+pub unsafe extern "system" fn CoIncrementMTAUsage(cookie: *mut usize) -> u32 {
+    if cookie.is_null() {
+        return INVALID_ARGUMENT;
+    }
+    let mut process = PROCESS.lock();
+    let number = process.next_keeper;
+    process.next_keeper += 1;
+    process.keepers.push(number);
+    process.lives = true;
+    cookie.write(number);
+    OK
+}
+/// Wie bei Windows ist danach noch nicht Schluss, sondern erst, wenn sich der letzte freie Thread abmeldet.
+#[bridge::export]
+pub extern "system" fn CoDecrementMTAUsage(cookie: usize) -> u32 {
+    let mut process = PROCESS.lock();
+    let Some(at) = process.keepers.iter().position(|&number| number == cookie) else { return INVALID_ARGUMENT };
+    process.keepers.swap_remove(at);
+    OK
 }
 #[bridge::export]
 pub unsafe extern "system" fn OleInitialize(reserved: u64) -> u32 {

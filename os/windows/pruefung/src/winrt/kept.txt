@@ -1,0 +1,37 @@
+anfangs: Art 800401f0 -1 0, WinRT 800401f0 false, Klasse 800401f0 false
+halten: 0 true
+gehalten: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+halten: 0 true
+verschieden: true
+loslassen: 0
+noch einmal gehalten: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+loslassen: 0
+losgelassen: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+etwas später: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+halten: 0 true
+allein anmelden: 0
+allein: Art 0 3 0, WinRT 0 true, Klasse 80040154 false
+wieder abgemeldet: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+frei anmelden: 0
+frei: Art 0 1 0, WinRT 0 true, Klasse 80040154 false
+wieder abgemeldet: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+loslassen: 0
+losgelassen: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+frei anmelden: 0
+halten: 0 true
+anbieten: 0
+angeboten: Art 0 1 0, WinRT 0 true, Klasse 0 true
+abgemeldet und gehalten: Art 0 1 1, WinRT 0 true, Klasse 0 true
+loslassen: 0
+losgelassen: Art 0 1 1, WinRT 0 true, Klasse 0 true
+halten: 0 true
+neu gehalten: Art 0 1 1, WinRT 0 true, Klasse 0 true
+zurückziehen: 0
+anbieten: 0
+ohne Anmeldung angeboten: Art 0 1 1, WinRT 0 true, Klasse 0 true
+zurückziehen: 0
+zurückgezogen: Art 0 1 1, WinRT 0 true, Klasse 80040154 false
+frei anmelden: 0
+loslassen: 0
+losgelassen, noch angemeldet: Art 0 1 0, WinRT 0 true, Klasse 80040154 false
+am Ende: Art 800401f0 -1 0, WinRT 800401f0 false, Klasse 800401f0 false
