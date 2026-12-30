@@ -661,6 +661,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
 | 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
+| 2 | Microsoft Edge | Der Installer macht noch Probleme | Aktualisierung (`0xc06d007f`), danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
 | 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
@@ -678,7 +679,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 6 | Docker Desktop | offen | Es startet eine Linux-VM über WSL 2 oder Hyper-V. Dafür muss NyuOS selbst VMs ausführen können, oder Container laufen später direkt auf der Linux-Schicht (Etappe 11) |
 | 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
 
-**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“) und ein einfacher Texteditor (Abschnitt 12, „Editor“). Beide kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
+**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“), ein einfacher Texteditor (Abschnitt 12, „Editor“) und ein Taschenrechner (Abschnitt 12, „Rechner“). Alle drei kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
 
 **Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
 
@@ -1323,6 +1324,19 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Rechner (Wunsch vom 30.12.2026)
+
+Ein Taschenrechner, auf jedem NyuOS dabei.
+
+- **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
+- **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
+- **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
+- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
+- **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
+- **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
+- **In der Suche:** Eine Rechnung wie `12*7,5` zeigt das Ergebnis sofort, mit demselben Rechenkern
+- **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
