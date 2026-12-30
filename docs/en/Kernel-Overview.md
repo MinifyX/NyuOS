@@ -33,14 +33,15 @@ All paths are under `os/kernel/src`. Almost every file starts with a paragraph t
 | Boot and output | `main.rs`, `splash.rs`, `console.rs`, `serial.rs`, `input.rs` |
 | Processor | `cpu.rs`, `cores.rs`, `interrupts.rs`, `apic.rs`, `port.rs` |
 | Memory | `memory/` |
-| Processes and threads | `process.rs`, `scheduler.rs`, `sync.rs`, `object.rs`, `job.rs`, `pe.rs`, `resource.rs`, `inspect.rs` |
-| Messages and time | `pipe.rs`, `delivery.rs`, `time.rs`, `timer.rs`, `clock.rs` |
+| Processes and threads | `process.rs`, `scheduler.rs`, `sync.rs`, `object.rs`, `job.rs`, `pe.rs`, `resource.rs`, `inspect.rs`, `helper.rs` |
+| Messages and time | `pipe.rs`, `pipe/`, `delivery.rs`, `time.rs`, `timer.rs`, `clock.rs`, `alarm.rs`, `times.rs`, `care.rs` |
 | System calls | `syscall.rs`, `rules.rs` |
 | Services and logs | `services.rs`, `events.rs`, `trace.rs` |
 | Files and registry | `fat.rs`, `fat/`, `registry.rs` |
-| Devices | `pci.rs`, `virtio.rs`, `virtio/`, `usb.rs`, `usb/`, `intel.rs`, `acpi.rs`, `keyboard.rs`, `mouse.rs`, `power.rs` |
-| Network | `network.rs`, `network/`, `firewall.rs`, `history.rs` |
-| Rights and protection | `security.rs`, `accounts.rs`, `rights.rs`, `signature.rs`, `shield.rs`, `shield/`, `random.rs` |
+| Devices | `pci.rs`, `virtio.rs`, `virtio/`, `usb.rs`, `usb/`, `intel.rs`, `acpi.rs`, `devices.rs`, `keyboard.rs`, `layouts.rs`, `mouse.rs`, `power.rs` |
+| Sound | `sound.rs`, `sound/` |
+| Network | `network.rs`, `network/`, `adapter.rs`, `computer.rs`, `identity.rs`, `watch.rs`, `firewall.rs`, `history.rs` |
+| Rights and protection | `security.rs`, `accounts.rs`, `rights.rs`, `agents.rs`, `signature.rs`, `revocation.rs`, `shield.rs`, `shield/`, `random.rs` |
 | User interface | `desktop.rs`, `desktop/`, `shell.rs`, `shell/`, `station.rs`, `clipboard.rs`, `atoms.rs`, `screen.rs`, `font.rs` |
 | Tests and measurements | `selftest.rs`, `selftest/`, `measure.rs` |
 

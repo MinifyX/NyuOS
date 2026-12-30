@@ -466,6 +466,11 @@ impl Stream {
             ..SoundState::default() }
     }
 }
+/// Ist aus einem Programm mit diesem Pfad gerade etwas zu hören?
+pub fn is_heard(path: &str) -> bool {
+    let streams: Vec<Arc<Stream>> = MIXER.lock().streams.iter().filter_map(Weak::upgrade).collect();
+    streams.iter().any(|stream| stream.path.trim_start_matches(r"\??\").eq_ignore_ascii_case(path) && { let inner = stream.inner.lock(); inner.running && inner.peak != [0; 2] })
+}
 /// Was für alle Ströme zusammen gilt
 pub fn state(seat: u32) -> SoundState {
     SEARCHED.wait_program(time::now() + SEARCH);

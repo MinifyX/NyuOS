@@ -4,11 +4,14 @@ use super::*;
 use grafik::Pixels;
 use grafik::shade::{night, DARK, DIM, NIGHT};
 use nt::option::*;
+use uhrwerk::times::Program as Counted;
 
 /// Wer so lange nichts angefasst hat, macht gerade Pause. Und so lange wartet der Wechsel höchstens darauf.
 const PAUSE: u64 = 5 * SECOND;
 const PATIENCE: u64 = 15 * 60 * SECOND;
 
+/// Wie die Wahl heißt, siehe `shade_name`
+pub const SHADE_NAMES: [&str; 5] = ["Hell", "Gedämpft", "Dunkel", "Nach Uhrzeit", "Nach Sonne"];
 /// So lange blendet der Wechsel zwischen hell und dunkel über.
 const FADE: u64 = 420 * MILLISECOND;
 /// Was eben noch zu sehen war, ohne den Zeiger, und seit wann es verschwindet. `None`, solange noch kein Bild davon gezeichnet ist
@@ -31,11 +34,50 @@ pub struct Day {
     /// Seit dann wartet der Wechsel zwischen hell und dunkel.
     waits: Option<u64>,
     fade: Option<Fade>,
+    /// Beim Fokus läuft eine Runde mit „Nicht stören“, oder es ist Fokuszeit oder Feierabend.
+    quiet: bool,
+    /// Bei welchem davon, so steht es bei den Mitteilungen
+    pub why: &'static str,
+    /// Feierabend: Das Bild ist wärmer.
+    pub warm: bool,
+    /// Ruhiges Bild: Alles hinter diesem Fenster ist dunkler.
+    pub front: Option<u32>,
 }
 impl Default for Day {
     fn default() -> Self {
-        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None }
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None }
     }
+}
+
+/// Für Zeiterfassung und Wohlbefinden: was offen ist und welches davon vorn
+#[derive(Default)]
+pub struct Shown {
+    pub open: Vec<Counted>,
+    pub front: Option<usize>,
+    /// Titel des Fensters vorn
+    pub title: String,
+    /// Wann zuletzt jemand etwas getan, getippt und am Rad gedreht hat
+    pub touched: u64,
+    pub typed: u64,
+    pub scrolled: u64,
+}
+pub fn shown_programs() -> Shown {
+    with(|desktop| {
+        let front = desktop.front_window();
+        let (mut open, mut first, mut title): (Vec<Counted>, _, _) = (Vec::new(), None, String::new());
+        for window in desktop.listed().into_iter().filter_map(|id| desktop.find(id)) {
+            let path = dock::path_of(window);
+            let at = open.iter().position(|program| program.path == path).unwrap_or_else(|| {
+                open.push(Counted::new(&path, &desktop.start.name_of(&path)));
+                open.len() - 1
+            });
+            if front == Some(window.id) {
+                (first, title) = (Some(at), window.title.clone());
+            }
+        }
+        let (typed, scrolled) = desktop.last_work();
+        Shown { open, front: first, title, touched: desktop.last_touch(), typed, scrolled }
+    }).unwrap_or_default()
 }
 
 impl Desktop {
@@ -50,6 +92,10 @@ impl Desktop {
         // Was jemand selbst umstellt, gilt sofort.
         self.shade_now(self.wanted_shade());
         true
+    }
+    pub fn shade_name(&self) -> usize {
+        let mode = self.day.option & SHADE_MODE;
+        (if mode == SHADE_DAY && self.day.option & SHADE_SUN != 0 { 4 } else { mode }) as usize
     }
     /// Der Schalter im Kontrollzentrum. Danach gilt keine Uhrzeit mehr.
     pub fn turn_dark(&mut self) {
@@ -131,12 +177,64 @@ impl Desktop {
 
 impl Desktop {
     /// Hält fest, was gerade zu sehen ist. Ohne Speicher dafür geht es ohne Übergang.
-    fn start_fade(&mut self) {
+    pub fn start_fade(&mut self) {
         self.day.fade = None;
         if self.is_calm() || self.is_dark() || self.passage.is_some() {
             return;
         }
         self.day.fade = self.copies_plain().map(|old| Fade { old, since: None });
+    }
+    /// Was der Fokus aus der Uhr gerade verlangt. Vor jedem Bild, denn vorn kann inzwischen ein anderes Fenster sein.
+    pub fn follow_focus(&mut self, quiet: bool, calm: bool) {
+        if core::mem::replace(&mut self.day.quiet, quiet) != quiet {
+            self.focus_quiet(quiet);
+        }
+        let front = if calm { self.front_window() } else { None };
+        if front != self.day.front {
+            #[cfg(not(feature = "selftest"))]
+            if self.day.fade.is_none() {
+                self.start_fade();
+            }
+            self.day.front = front;
+            self.damage(self.all());
+        }
+    }
+    /// Nach Feierabend bekommt alles wärmere Farben.
+    pub fn follow_evening(&mut self, on: bool, why: &'static str) {
+        self.day.why = why;
+        if on != self.day.warm {
+            #[cfg(not(feature = "selftest"))]
+            if self.day.fade.is_none() {
+                self.start_fade();
+            }
+            self.day.warm = on;
+            self.damage(self.all());
+        }
+    }
+    /// Macht diese Teile des fertigen Bilds wärmer. Jeder wurde gerade frisch gezeichnet, also trifft es keinen zweimal.
+    pub fn warm_into(&mut self, areas: &[Rect]) {
+        const WARM: [u32; 3] = [256, 236, 205];
+        if !self.day.warm {
+            return;
+        }
+        for at in 0..self.count_screens() {
+            let screen = self.area_on(at);
+            self.on(at, |own| {
+                for area in areas.iter().map(|area| area.meet(&screen)).filter(|area| !area.is_empty()) {
+                    let real = own.scale.rect(&area).meet(&own.image.bounds());
+                    (real.top..real.bottom).for_each(|y| grafik::shade::darken(&mut own.image.row(y)[real.left as usize..real.right as usize], WARM));
+                }
+            });
+        }
+    }
+    /// Das Fenster, in dem jemand arbeitet. Gehört es zu einem anderen, dann dieses, sonst wäre hinter einer Frage das eigene Programm dunkel.
+    pub fn front_window(&self) -> Option<u32> {
+        let mut front = self.find(self.active).filter(|window| window.is_shown() && !window.is_backdrop())?;
+        for _ in 0..8 {
+            let Some(parent) = self.find(front.parent).filter(|window| window.is_shown() && !window.is_backdrop()) else { break };
+            front = parent;
+        }
+        Some(front.id)
     }
     /// Solange es überblendet, ist jedes Bild ganz neu.
     pub fn animate_fade(&self) -> Option<u64> {
@@ -217,6 +315,18 @@ pub fn test() {
     assert!(set(OPTION_SHADE, SHADE_DAY) && set(OPTION_SHADE_TIMES, SHADE_TIMES_FIRST) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Uhrzeit stimmt nicht");
     assert!(set(OPTION_SHADE, SHADE_DAY | SHADE_SUN) && with(|d| d.day.shade == d.wanted_shade()).unwrap(), "Nach Sonnenstand stimmt nicht");
     assert!(set(OPTION_SHADE, SHADE_LIGHT));
+    // Ruhiges Bild: Hinter dem Fenster vorn ist es dunkler, danach wieder wie vorher.
+    let focus = with(|d| {
+        let front = d.windows.iter().rfind(|window| window.is_shown() && !window.is_backdrop()).map(|window| window.id)?;
+        let mut look = |front| {
+            d.day.front = front;
+            d.damage(d.all());
+            d.paint();
+            brightness(d)
+        };
+        Some((look(Some(front)), look(None)))
+    }).flatten();
+    assert!(focus.is_none_or(|(dim, full)| dim * 3 < full * 2), "Das ruhige Bild ist nicht dunkler: {focus:?}");
     // Uhr und Sekunden laufen weiter, deshalb zählt nur, dass es wieder so hell ist.
     let _ = (before, sum());
     assert!(bright().abs_diff(light) < light / 50, "Nicht wieder hell");

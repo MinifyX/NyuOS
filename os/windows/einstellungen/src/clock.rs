@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Datum und Uhrzeit“ mit dem Kalender und dahinter Zeitzone, Uhr und Darstellung. Gestellt wird im Kernel, hier stehen nur Anzeige und Wünsche.
-use crate::{color, look::{way, ROW}, name, taskbar, towns, wide, write, Action, App, CLOCK, DISPLAY, EDGE, HEAD, LINE, SET, side, TILE_GAP, ZONES};
+use crate::{color, look::{way, ROW}, name, taskbar, wide, write, Action, App, CLOCK, DISPLAY, EDGE, HEAD, LINE, SET, side, TILE_GAP, ZONES};
 use alloc::{format, string::String, vec::Vec};
 use client::ntdll::*;
 use grafik::{theme::*, Rect, BOLD};
 use gui::*;
+use uhrwerk::towns;
 use nt::{clock::*, zone::{Zone, PLACES}, Status};
 
 #[bridge::import]

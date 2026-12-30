@@ -309,6 +309,18 @@ impl Arc {
     pub fn filled(part: i32, wrong: Option<Color>) -> Arc {
         Arc { from: 0, length: i64::from(part.clamp(0, 1024)) * TURN / 1024, hue: wrong.map_or(Hue::Fixed, Hue::Only) }
     }
+    /// Ein Timer ist um: Der Bogen läuft andersherum voll und in derselben Bewegung wieder leer, immer weiter. `gone` sind Millisekunden.
+    pub fn ending(gone: u64, colorful: Option<Color>) -> Arc {
+        const LAP: i64 = 4400;
+        let turn = (gone % LAP as u64) as i64 * TURN / LAP;
+        let long = (4096 + crate::around(turn, 4096).1) * TURN / 8192;
+        Arc { from: (-2 * turn - long / 2).rem_euclid(TURN), length: long, hue: colorful.map_or(Hue::Fixed, Hue::Only) }
+    }
+    /// Davon nur `part` von 1024, die Mitte bleibt, wo sie ist.
+    pub fn shrunk(self, part: i32) -> Arc {
+        let length = self.length * i64::from(part.clamp(0, 1024)) / 1024;
+        Arc { from: (self.from + if self.length >= TURN { 0 } else { (self.length - length) / 2 }).rem_euclid(TURN), length, ..self }
+    }
     /// Der ruhende Bogen verschwindet, `part` von 1024 ist noch da.
     pub fn fading(part: i32) -> Arc {
         Arc { length: REST_ARC.1 * i64::from(part.clamp(0, 1024)) / 1024, ..Self::REST }

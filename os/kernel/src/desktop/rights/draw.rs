@@ -533,7 +533,7 @@ fn button_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &
     centered(canvas, cache, place, &BOLD, TEXT_SIZE, text, ink);
 }
 /// Runde Fläche, die von oben her heller ist
-fn shaded(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color) {
+pub fn shaded(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color) {
     let scale = canvas.scale();
     let real = scale.rect(area);
     let mut path = Path::default();
@@ -547,7 +547,7 @@ fn shaded(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color) {
     });
 }
 /// Schimmer von der Mitte der Oberkante aus. An den runden Ecken ist er schon weg.
-fn glow(canvas: &mut Canvas, area: &Rect, color: Color) {
+pub fn glow(canvas: &mut Canvas, area: &Rect, color: Color) {
     let scale = canvas.scale();
     let real = scale.rect(area).grown(-scale.line(1));
     let (middle, wide, tall) = (i64::from(real.left + real.right) / 2, i64::from(real.width() / 2).max(1), i64::from(scale.size(170)).max(1));

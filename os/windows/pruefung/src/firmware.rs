@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was die Firmware über den PC sagt. Läuft auch auf echtem Windows.
-use crate::{hardware::{plain, report, Card, Facts, NAMES}, say, towns, Random};
+use crate::{hardware::{plain, report, Card, Facts, NAMES}, say, Random};
+use uhrwerk::towns;
 use alloc::{string::String, vec, vec::Vec};
 use core::ptr::null_mut;
 

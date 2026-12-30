@@ -11,6 +11,8 @@ Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Sof
 | Dateien | `os/windows/dateien`, Kern in `os/ordner` |
 | Fotos | `os/windows/fotos`, Kern in `os/mediathek` |
 | Einstellungen | `os/windows/einstellungen` |
+| „Uhr“ | `os/windows/uhr`, Ansicht in `os/zifferblatt`, gerechnet wird in `os/uhrwerk`. Timer und Wecker laufen im Kernel (`kernel/src/alarm.rs`), die Zeiterfassung auch (`kernel/src/times.rs`) |
+| Wohlbefinden | Zweites Programm in `os/windows/uhr`, Ansicht in `os/zifferblatt/src/care.rs`, die Regeln in `os/uhrwerk/src/care.rs`. Hingesehen wird im Kernel (`kernel/src/care.rs`), die Karten zeichnet der Schreibtisch (`kernel/src/desktop/care.rs`) |
 | Systemmonitor | `os/windows/monitor` |
 | Admin Center | `os/windows/admincenter` |
 | Speicherplatz | `os/windows/speicherplatz` |

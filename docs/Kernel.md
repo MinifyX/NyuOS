@@ -33,14 +33,15 @@ Alle Pfade liegen unter `os/kernel/src`. Fast jede Datei beginnt mit einem Absat
 | Start und Ausgabe | `main.rs`, `splash.rs`, `console.rs`, `serial.rs`, `input.rs` |
 | Prozessor | `cpu.rs`, `cores.rs`, `interrupts.rs`, `apic.rs`, `port.rs` |
 | Speicher | `memory/` |
-| Prozesse und Threads | `process.rs`, `scheduler.rs`, `sync.rs`, `object.rs`, `job.rs`, `pe.rs`, `resource.rs`, `inspect.rs` |
-| Nachrichten und Zeit | `pipe.rs`, `delivery.rs`, `time.rs`, `timer.rs`, `clock.rs` |
+| Prozesse und Threads | `process.rs`, `scheduler.rs`, `sync.rs`, `object.rs`, `job.rs`, `pe.rs`, `resource.rs`, `inspect.rs`, `helper.rs` |
+| Nachrichten und Zeit | `pipe.rs`, `pipe/`, `delivery.rs`, `time.rs`, `timer.rs`, `clock.rs`, `alarm.rs`, `times.rs`, `care.rs` |
 | Systemaufrufe | `syscall.rs`, `rules.rs` |
 | Dienste und Protokolle | `services.rs`, `events.rs`, `trace.rs` |
 | Dateien und Registry | `fat.rs`, `fat/`, `registry.rs` |
-| Geräte | `pci.rs`, `virtio.rs`, `virtio/`, `usb.rs`, `usb/`, `intel.rs`, `acpi.rs`, `keyboard.rs`, `mouse.rs`, `power.rs` |
-| Netzwerk | `network.rs`, `network/`, `firewall.rs`, `history.rs` |
-| Rechte und Schutz | `security.rs`, `accounts.rs`, `rights.rs`, `signature.rs`, `shield.rs`, `shield/`, `random.rs` |
+| Geräte | `pci.rs`, `virtio.rs`, `virtio/`, `usb.rs`, `usb/`, `intel.rs`, `acpi.rs`, `devices.rs`, `keyboard.rs`, `layouts.rs`, `mouse.rs`, `power.rs` |
+| Ton | `sound.rs`, `sound/` |
+| Netzwerk | `network.rs`, `network/`, `adapter.rs`, `computer.rs`, `identity.rs`, `watch.rs`, `firewall.rs`, `history.rs` |
+| Rechte und Schutz | `security.rs`, `accounts.rs`, `rights.rs`, `agents.rs`, `signature.rs`, `revocation.rs`, `shield.rs`, `shield/`, `random.rs` |
 | Oberfläche | `desktop.rs`, `desktop/`, `shell.rs`, `shell/`, `station.rs`, `clipboard.rs`, `atoms.rs`, `screen.rs`, `font.rs` |
 | Tests und Messungen | `selftest.rs`, `selftest/`, `measure.rs` |
 

@@ -171,6 +171,18 @@ fn spot(d: &mut Desktop) {
     type_in(d, "12*3,5");
     assert!(matches!(d.start.cells[0].what, What::Sum) && d.start.selected == Some(0) && d.start.text_of(What::Sum) == "42");
     paint(d, "Rechnung");
+    // Timer und Wecker stehen vor allen Treffern, mit der Eingabetaste laufen sie.
+    while notice::next_ring().is_some() {}
+    press(d, 0x1b, None);
+    for (text, title, order) in [("Pizza 12 Minuten", "Timer: 12 Minuten", "start\t720000\tPizza"), ("weck mich um halb 8", "Wecker: 7:30 Uhr", "wecker\t0\t450\t0\t\t")] {
+        type_in(d, text);
+        assert!(matches!(d.start.cells[0].what, What::Clock) && d.start.selected == Some(0) && d.start.text_of(What::Clock) == title, "{text}");
+        paint(d, text);
+        press(d, 0x0d, None);
+        assert!(!d.start.open && notice::next_ring().as_deref() == Some(order), "{text}");
+        d.toggle_spot();
+    }
+    type_in(d, "12*3,5");
     // Leer bleibt sie offen, anders als wenn sie aus dem Menü kam.
     press(d, 0x1b, None);
     assert!(d.start.open && d.start.is_spot() && d.menu_area() == empty);

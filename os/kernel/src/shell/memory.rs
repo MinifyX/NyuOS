@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was sich das Startmenü merkt, in der Registry des Benutzers. Die ist ein Ordner bei ihm: je Schlüssel ein Ordner, je Wert eine
 //! Datei mit der Art und den Daten, genau wie `advapi32` sie anlegt. Gelesen und geschrieben wird mit seinen Rechten.
-use crate::{accounts::{self, User}, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
-    time::{self, MILLISECOND}};
+use crate::{accounts::{self, User}, alarm, care, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
+    time::{self, MILLISECOND}, times};
 use alloc::{format, string::String, vec::Vec};
 use nt::{access::*, *};
 
@@ -13,6 +13,12 @@ const NEWS_VALUES: [&str; 3] = ["Liste", "Stumm", "Nicht stören"];
 /// Die Regler des Mixers
 const SOUND: &str = r"Software\NyuOS\Ton";
 const SOUND_VALUE: &str = "Regler";
+/// Timer, Wecker und Stoppuhr
+const CLOCK: &str = r"Software\NyuOS\Uhr";
+const CLOCK_VALUE: &str = "Stand";
+/// Davor steht der Tag seit 1601. So liest auch die „Uhr“ sie.
+const TIMES_VALUE: &str = "Zeiten";
+const CARE_VALUE: &str = "Wohl";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
 /// REG_MULTI_SZ
@@ -72,7 +78,7 @@ pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(),
 }
 
 /// Was von wem zuletzt gespeichert wurde
-static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 5])>> = Mutex::new(None);
+static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 6])>> = Mutex::new(None);
 /// Lädt, was sich das Menü für diesen Benutzer merkt, oder speichert, was sich daran geändert hat. Liefert, was er zuletzt benutzt hat.
 pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
     let (key, mut saved) = (key(user, KEY), SAVED.lock());
@@ -140,6 +146,42 @@ pub fn save_sound(id: u32) {
     let (Some(lines), Some(user)) = (sound::unsaved(id), accounts::find(id)) else { return };
     if write(&key(&user, SOUND), SOUND_VALUE, &lines, &user.token()).is_err() {
         sound::save_again(id);
+    }
+}
+
+/// Dasselbe für Timer und Wecker
+pub fn keep_clock(user: &User, who: &Token) {
+    if alarm::is_loaded(user.id) {
+        return save_clock(user.id);
+    }
+    alarm::load(user.id, &read(&key(user, CLOCK), CLOCK_VALUE, who).unwrap_or_default());
+    let today = alarm::wall() / 86_400;
+    times::load(user.id, today, &read(&key(user, CLOCK), &format!("{TIMES_VALUE} {today}"), who).unwrap_or_default());
+    care::load(user.id, today, &read(&key(user, CLOCK), &format!("{CARE_VALUE} {today}"), who).unwrap_or_default());
+}
+/// Speichert, was die Zeiterfassung gezählt hat, im Lauf des Tages nur alle Minuten einmal.
+pub fn save_times(id: u32, now: bool) {
+    let days = times::unsaved(id, now);
+    if let Some(user) = accounts::find(id).filter(|_| !days.is_empty()) {
+        for (date, lines) in days {
+            // Geht es schief, steht der laufende Tag beim nächsten Mal wieder ganz da.
+            let _ = write(&key(&user, CLOCK), &format!("{TIMES_VALUE} {date}"), &lines, &user.token());
+        }
+    }
+}
+/// Dasselbe fürs Wohlbefinden
+pub fn save_care(id: u32, now: bool) {
+    let days = care::unsaved(id, now);
+    if let Some(user) = accounts::find(id).filter(|_| !days.is_empty()) {
+        for (date, lines) in days {
+            let _ = write(&key(&user, CLOCK), &format!("{CARE_VALUE} {date}"), &lines, &user.token());
+        }
+    }
+}
+pub fn save_clock(id: u32) {
+    let (Some(lines), Some(user)) = (alarm::unsaved(id), accounts::find(id)) else { return };
+    if write(&key(&user, CLOCK), CLOCK_VALUE, &lines, &user.token()).is_err() {
+        alarm::save_again(id);
     }
 }
 

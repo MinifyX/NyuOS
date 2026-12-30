@@ -5,7 +5,7 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{accounts, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
@@ -1054,6 +1054,30 @@ impl Call<'_> {
             NyuQuerySound => {
                 let [stream, target] = self.arguments()?;
                 write(target, if stream == 0 { sound::state(self.process().program.seat) } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
+                DONE
+            }
+            NyuTimers => {
+                let [order, length, buffer, room, result] = self.arguments()?;
+                if self.who()?.is_confined() {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                let (length, seat) = (length as u32, self.process().program.seat);
+                if length == 0 {
+                    let text = alarm::list(seat);
+                    write(result, text.len() as u32)?;
+                    if text.len() > room as u32 as usize {
+                        return Err(Status::BUFFER_TOO_SMALL);
+                    }
+                    user::write_bytes(buffer, text.as_bytes())?;
+                    return DONE;
+                }
+                if length > alarm::LONGEST_ORDER {
+                    return Err(Status::NAME_TOO_LONG);
+                }
+                let mut bytes = vec![0; length as usize];
+                user::read_bytes(order, &mut bytes)?;
+                let id = alarm::obey(seat, core::str::from_utf8(&bytes).map_err(|_| Status::INVALID_PARAMETER)?)?;
+                write(result, id)?;
                 DONE
             }
             NyuHotKey => {

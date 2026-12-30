@@ -173,6 +173,11 @@ impl Desktop {
                 let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: start.text_of(What::Sum), about: &about, right: "" });
                 sight::sum_into(canvas, icon, LARGE);
             }
+            (_, What::Clock) => {
+                let Some(clock) = &start.clock else { return };
+                let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &clock.title, about: &clock.about(), right: "" });
+                sight::clock_into(canvas, icon, LARGE, clock.strokes());
+            }
             (_, What::Chip(_)) => {}
             (_, What::Recent(at)) => {
                 let recent = &start.shown[at];

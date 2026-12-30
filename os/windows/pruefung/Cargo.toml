@@ -24,4 +24,5 @@ assoc = { path = "../assoc" }
 papierkorb = { path = "../papierkorb" }
 grafik = { path = "../../grafik" }
 ordner = { path = "../../ordner" }
+uhrwerk = { path = "../../uhrwerk" }
 signaturen = { path = "../../signaturen", features = ["probe"] }

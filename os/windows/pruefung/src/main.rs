@@ -41,8 +41,6 @@ mod policies;
 mod firmware;
 #[path = "../../einstellungen/src/hardware.rs"]
 mod hardware;
-#[path = "../../einstellungen/src/towns.rs"]
-mod towns;
 mod clipboard;
 mod com;
 mod columns;

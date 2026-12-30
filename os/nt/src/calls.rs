@@ -274,6 +274,9 @@ macro_rules! calls {
             /// `action` siehe `SOUND_RUN`. Mit 0 statt eines Stroms gilt es für den ganzen PC, das darf kein eingesperrtes Programm.
             pub fn NyuControlSound(stream: u64, action: u32, value: $crate::Full) -> $crate::Status;
             pub fn NyuQuerySound(stream: u64, state: *mut $crate::sound::SoundState) -> $crate::Status;
+            /// Timer, Wecker und Stoppuhr des Benutzers, siehe `uhrwerk`. `order` ist ein Auftrag in UTF-8, mit `length` 0 kommt der Stand als Text nach
+            /// `buffer`. In `result` steht dann, wie lang er ist, sonst die Kennung, um die es ging.
+            pub fn NyuTimers(order: *const u8, length: u32, buffer: *mut u8, room: u32, result: *mut u32) -> $crate::Status;
             pub fn NyuHotKey(window: u32, number: u32, keys: u32) -> $crate::Status;
             /// Woran eine unserer Bibliotheken gescheitert ist, gleich bevor sie das Programm beendet. Steht dann im Ereignisprotokoll. `text` ist UTF-8.
             pub fn NyuLastWords(text: *const u8, length: u64, place: u64) -> $crate::Status;

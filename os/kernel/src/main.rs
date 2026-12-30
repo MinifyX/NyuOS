@@ -4,6 +4,7 @@
 #![no_main]
 
 mod accounts;
+mod alarm;
 mod adapter;
 mod devices;
 mod layouts;
@@ -11,6 +12,7 @@ mod agents;
 mod acpi;
 mod apic;
 mod atoms;
+mod care;
 mod clipboard;
 mod clock;
 mod computer;
@@ -65,6 +67,7 @@ mod sound;
 mod sync;
 mod syscall;
 mod time;
+mod times;
 mod timer;
 mod trace;
 mod usb;
@@ -196,6 +199,7 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     network::init();
     watch::init();
     sound::init();
+    alarm::init();
     pipe::init();
     timer::init();
     console::open_window();

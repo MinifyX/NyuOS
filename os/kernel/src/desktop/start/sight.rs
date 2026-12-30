@@ -204,6 +204,7 @@ impl Start {
         match (door, self.subject(), &self.facts.browser) {
             (Door::Open, Some(What::Web), Some(browser)) => format!("In {browser} öffnen"),
             (Door::Open, Some(What::Sum), _) => "Kopieren".into(),
+            (Door::Open, Some(What::Clock), _) => if self.clock.as_ref().is_some_and(|clock| clock.wakes) { "Stellen" } else { "Starten" }.into(),
             (Door::Open, ..) => "Öffnen".into(),
             (Door::Show, ..) => "Im Ordner zeigen".into(),
             (Door::Admin, ..) => "Als Administrator öffnen".into(),
@@ -325,6 +326,10 @@ impl Desktop {
                 (sight.title, sight.place) = (start.text_of(What::Sum).into(), "Ergebnis".into());
                 return (sight, None);
             }
+            Some(What::Clock) => {
+                (sight.title, sight.place) = (start.text_of(What::Clock).into(), start.clock.as_ref().map_or(String::new(), Clock::about));
+                return (sight, None);
+            }
             _ => return (sight, None),
         };
         (sight, Some(wanted))
@@ -411,6 +416,7 @@ impl Desktop {
             }
             (What::Web, _) => globe_into(canvas, place, symbol, mark),
             (What::Sum, _) => sum_into(canvas, place, symbol),
+            (What::Clock, _) => self.start.clock.iter().for_each(|clock| clock_into(canvas, place, symbol, clock.strokes())),
             (What::File(at), Shown::Nothing) => {
                 let file = &self.start.files[at];
                 let kind = kind_of(&file.name, file.folder);
@@ -483,6 +489,10 @@ impl Desktop {
 /// Steht für eine Rechnung.
 pub fn sum_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32) {
     grafik::badge::plate(canvas, sign::SUM, (left, top), side, 0x4f6bd8, 20);
+}
+/// So blau wie das Programm „Uhr“
+pub fn clock_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, strokes: &[Stroke]) {
+    grafik::badge::plate(canvas, strokes, (left, top), side, 0x4f6bd8, 12);
 }
 /// Steht für das Web.
 fn globe_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, (fill, ink): (Color, Color)) {

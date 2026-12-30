@@ -6,6 +6,8 @@
 use super::*;
 use nt::{shortcut::{Keys, ALT, CONTROL, HOTKEY_GONE, HOTKEY_ONCE, SHIFT, START}, window::WM_HOTKEY};
 
+/// Die Taste „Wiedergabe/Pause“
+pub const MEDIA: u8 = 0xb3;
 /// So viele darf ein Programm haben, und so viele gibt es zusammen.
 const MOST: usize = 128;
 const MOST_ALL: usize = 1024;
@@ -69,6 +71,13 @@ pub fn thread_gone(thread: u32) {
 }
 
 impl Desktop {
+    /// Meldet eine einzelne Taste nur diesem Programm. `false`, wenn es sie nicht angemeldet hat
+    pub fn tell_hotkey(&mut self, path: &str, code: u8) -> bool {
+        let fits = |one: &&HotKey| one.keys == Keys { held: 0, code } && String::from_utf16_lossy(&one.owner.program.path).trim_start_matches(r"\??\").eq_ignore_ascii_case(path);
+        let Some(one) = self.hotkeys.iter().find(fits) else { return false };
+        let _ = post_thread(&one.owner.queue, u64::from(WM_HOTKEY) | u64::from(one.window) << 36, one.number.into(), u64::from(code) << 16);
+        true
+    }
     /// `true`: Ein Programm hat diese Tasten angemeldet, dann bekommt sie sonst niemand.
     pub fn hotkey(&mut self, key: &Key, keys: Keys, repeated: bool) -> bool {
         let Some(one) = self.hotkeys.iter().find(|one| key.down && one.keys == keys && !self.hides(&one.owner)) else { return false };

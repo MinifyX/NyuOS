@@ -479,6 +479,7 @@ impl Desktop {
                 own.carried_into(canvas);
             }
         });
+        self.warm_into(&areas);
         self.fade_into();
         self.pointer_into(&areas);
         areas
@@ -554,8 +555,13 @@ impl Desktop {
     /// Nur die Fenster, ab dem mit dieser Nummer
     pub fn windows_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, first: usize) {
         for window in &self.windows[first..] {
+            if self.day.front == Some(window.id) && Self::solid(window).meet(area) != *area {
+                // Ruhiges Bild: Was hinter dem Fenster liegt, tritt zurück.
+                canvas.rows(area, |_, _, row| grafik::shade::darken(row, [112, 112, 124]));
+            }
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
+                self.veil_into(canvas, window);
             }
         }
         self.flights_into(canvas);
@@ -563,6 +569,7 @@ impl Desktop {
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
         self.pills_into(canvas, cache);
+        self.care_into(canvas, cache);
         self.loud_into(canvas, cache);
         self.motions_into(canvas);
         for at in (0..self.count_screens()).filter(|&at| !area.meet(&self.bar_reach(at)).is_empty()) {
