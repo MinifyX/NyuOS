@@ -322,7 +322,7 @@ impl Desktop {
         self.face_shadow(canvas, &area, area, RADIUS, WHOLE);
         let inks = card_inks(self.face_into(canvas, &area, RADIUS));
         let look = Look { inks, dark: inks.ink == 0xffffff, color: self.ask_color(card) };
-        glow(canvas, &area, look.color);
+        glow(canvas, &area, RADIUS, &places.tile, look.color);
         let (left, right) = (area.left + BESIDE, area.right - BESIDE);
         let inner = right - left;
         let label = if card.lists || card.lasts.is_some() { AGENT_LABEL } else { LABEL };
@@ -581,18 +581,26 @@ pub fn shaded(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color) {
         row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, light, cover.into()));
     });
 }
-/// Schimmer von der Mitte der Oberkante aus. An den runden Ecken ist er schon weg.
-pub fn glow(canvas: &mut Canvas, area: &Rect, color: Color) {
+/// Schimmer um die Mitte des Symbols `tile`, nur auf der Karte mit den runden Ecken `radius`
+pub fn glow(canvas: &mut Canvas, area: &Rect, radius: i32, tile: &Rect, color: Color) {
     let scale = canvas.scale();
     let real = scale.rect(area).grown(-scale.line(1));
-    let (middle, wide, tall) = (i64::from(real.left + real.right) / 2, i64::from(real.width() / 2).max(1), i64::from(scale.size(170)).max(1));
-    canvas.real().rows(&Rect { bottom: (real.top + tall as i32).min(real.bottom), ..real }, |y, first, row| {
-        let down = i64::from(y - real.top);
-        let left = 65536 - down * down * 65536 / (tall * tall);
-        for (x, pixel) in (i64::from(first)..).zip(row) {
-            let rest = left - (x - middle) * (x - middle) * 65536 / (wide * wide);
+    let (source, reach) = (scale.rect(tile), scale.size(200).max(1));
+    let (middle, height) = ((source.left + source.right) / 2, (source.top + source.bottom) / 2);
+    let mut path = Path::default();
+    path.rounded(real, scale.size(radius), scale.size(radius));
+    let mut canvas = canvas.real();
+    let round = Rect::new(middle - reach, height - reach, middle + reach, height + reach);
+    let mask = path.fill(&canvas.visible().meet(&round));
+    let far = i64::from(reach);
+    canvas.rows(&mask.bounds, |y, first, row| {
+        let down = i64::from(y - height);
+        let left = 65536 - down * down * 65536 / (far * far);
+        let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
+        for ((x, pixel), &cover) in (i64::from(first - middle)..).zip(row).zip(cover) {
+            let rest = left - x * x * 65536 / (far * far);
             if rest > 0 {
-                *pixel = mix(*pixel, color, ((rest * rest >> 16) * 105 >> 16) as u32);
+                *pixel = mix(*pixel, color, ((rest * rest >> 16) * 105 * i64::from(cover) / 255 >> 16) as u32);
             }
         }
     });

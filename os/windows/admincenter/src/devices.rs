@@ -255,7 +255,7 @@ pub fn problem(status: u32) -> Option<&'static str> {
 
 pub fn page(ui: &mut Ui, app: &App, parts: &mut Parts) {
     if app.narrow && app.detail {
-        title(ui, "Gerät", true);
+        title(ui, app, "Gerät", true);
         let area = Rect::new(ui.left, ui.y, ui.right, ui.client.bottom - EDGE + 12);
         match chosen(app) {
             Some(gear) => side(ui, app, gear, area, parts),
@@ -263,7 +263,7 @@ pub fn page(ui: &mut Ui, app: &App, parts: &mut Parts) {
         }
         return;
     }
-    title(ui, PAGES[DEVICES].0, app.narrow);
+    title(ui, app, PAGES[DEVICES].0, app.narrow);
     ui.buttons(ui.right, ui.y - HEAD + 21, &[("Neu suchen", Action::Search, false)]);
     let ways = [("Nach Art", Action::Ports(false), !app.by_port), ("Nach Anschluss", Action::Ports(true), app.by_port)];
     let width = ui.segments_width(&ways.map(|way| way.0));

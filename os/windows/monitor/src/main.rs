@@ -282,7 +282,7 @@ impl App {
         // Neben der Seitenleiste liegt der Inhalt als eigene Fläche.
         let beside = !self.small && !self.narrow;
         if beside {
-            ui.sheet(SIDE, PAGES[self.page].1);
+            ui.sheet(SIDE);
         } else {
             ui.fill(client, CANVAS);
         }
@@ -362,7 +362,7 @@ impl App {
         ui.place(&area, action, here);
         let (x, y) = (area.left + 10, area.top + (area.height() - 24) / 2);
         match page {
-            Some(page) => sign(ui, page, x, y),
+            Some(page) => ui.sign(x, y, PAGES[page].1, lines(page)),
             None => ui.icon(icon, x, y, 24),
         }
         ui.label(&area, x + 34, area.right - 6, name, about);
@@ -414,8 +414,8 @@ impl App {
     }
 }
 /// Weißes Zeichen im farbigen Feld
-fn sign(ui: &Ui, page: usize, x: i32, y: i32) {
-    let lines: &[&[(i32, i32)]] = match page {
+fn lines(page: usize) -> &'static [&'static [(i32, i32)]] {
+    match page {
         OVERVIEW => &[&[(20, 90), (50, 90), (70, 40), (100, 130), (120, 90), (150, 90)]],
         APPS => &[&[(30, 30), (70, 30), (70, 70), (30, 70), (30, 30)], &[(100, 30), (140, 30), (140, 70), (100, 70), (100, 30)],
             &[(30, 100), (70, 100), (70, 140), (30, 140), (30, 100)], &[(100, 100), (140, 100), (140, 140), (100, 140), (100, 100)]],
@@ -430,8 +430,7 @@ fn sign(ui: &Ui, page: usize, x: i32, y: i32) {
         NETWORK => &[&[(85, 25), (55, 32), (32, 55), (25, 85), (32, 115), (55, 138), (85, 145), (115, 138), (138, 115), (145, 85), (138, 55), (115, 32), (85, 25)],
             &[(25, 85), (145, 85)], &[(85, 25), (60, 55), (60, 115), (85, 145), (110, 115), (110, 55), (85, 25)]],
         _ => &[&[(30, 50), (140, 50)], &[(30, 120), (140, 120)], &[(60, 30), (60, 70)], &[(110, 100), (110, 140)]],
-    };
-    ui.sign(x, y, PAGES[page].1, lines);
+    }
 }
 
 unsafe fn paint(window: u64) {

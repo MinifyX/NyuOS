@@ -30,7 +30,7 @@ const AWAY: &[&[(i32, i32)]] = &[&[(-4, 4), (4, -4)], &[(-2, -4), (4, -4), (4, 2
 /// Wann von selbst aufgeräumt wird, in der Reihenfolge von `When`
 const WHENS: [&str; 3] = ["Aus", "Bei wenig Platz", "Jede Woche"];
 const ROW: i32 = 44;
-/// Über den Zeilen steht der Balken, der das Belegte aufteilt.
+/// Über den Zeilen steht der Balken, der das ganze Laufwerk aufteilt, auch das Freie.
 const SPLIT: i32 = 56;
 const MORE: i32 = 60;
 const GAP: i32 = 16;
@@ -94,6 +94,8 @@ const LOADS: u32 = 0xf2a600;
 const SYSTEM: u32 = 0x257de0;
 const THROWN: u32 = 0xee7fac;
 const OTHERS: u32 = 0xa0a0a8;
+/// Freies ist so blass wie ein leerer Balken.
+const FREE: u32 = BORDER;
 fn amount(bytes: u64) -> String {
     ordner::names::rounded(bytes, 1024)
 }
@@ -165,7 +167,7 @@ impl Page {
         let drives: Vec<Rect> = (0..self.drives.len() as i32).map(|at| Rect::sized(left + at % columns * (one + GAP), top + at / columns * (DRIVE + GAP), one, DRIVE)).collect();
         let ways = Rect::sized(left, drives.last().map_or(top, |last| last.bottom) + GAP, width, look::ROW);
         let below = ways.bottom + 22;
-        let list = Rect::sized(left, below + 34, width, self.above() + ROW * self.parts.len().max(1) as i32);
+        let list = Rect::sized(left, below + 34, width, self.above() + ROW * if self.parts.is_empty() { 1 } else { self.parts.len() as i32 + 1 });
         let open = Rect::sized(left, list.bottom + GAP, width, MORE);
         // Solange gezählt wird, steht dazwischen, wie weit es ist. Danach soll nichts springen.
         let warn = Rect::sized(left, open.bottom + 50, width, 24);
@@ -276,11 +278,14 @@ impl Page {
         card(dc, &places.list);
         if !self.parts.is_empty() {
             let whole = Rect::new(places.list.left + TILE_GAP, places.list.top + 18, places.list.right - TILE_GAP, places.list.top + 40);
-            let sizes: Vec<u64> = self.parts.iter().map(|part| part.size).collect();
+            // Was noch nicht gezählt ist, darf nicht wie frei aussehen.
+            let known = self.parts.iter().map(|part| part.size).sum();
+            let rest = if self.counting { drive.used.saturating_sub(known) } else { 0 };
+            let (sizes, colors): (Vec<u64>, Vec<u32>) = self.parts.iter().map(|part| (part.size, part.color)).chain([(rest, OTHERS), (drive.free(), FREE)]).unzip();
             let spans = grafik::spans(whole.width(), 8, &sizes, 0);
             let last = spans.iter().map(|span| span.1).max().unwrap_or(0);
-            for (&(from, to), part) in spans.iter().zip(&self.parts).filter(|(span, _)| span.1 > span.0) {
-                let (place, ink) = (Rect { left: whole.left + from, right: whole.left + to, ..whole }, color_of(part.color));
+            for (&(from, to), &rgb) in spans.iter().zip(&colors).filter(|(span, _)| span.1 > span.0) {
+                let (place, ink) = (Rect { left: whole.left + from, right: whole.left + to, ..whole }, color_of(rgb));
                 round(dc, &place, 2, ink, ink);
                 // Nur die beiden Enden des ganzen Balkens sind stärker rund.
                 for (end, inner) in [(from == 0, Rect { left: place.left + 8, ..place }), (to == last, Rect { right: place.right - 8, ..place })] {
@@ -294,10 +299,11 @@ impl Page {
                 }
             }
         }
-        for (at, part) in self.parts.iter().enumerate() {
+        let free = (!self.parts.is_empty()).then(|| Part { name: "Frei", color: FREE, size: drive.free() });
+        for (at, part) in self.parts.iter().chain(&free).enumerate() {
             let area = Rect::sized(places.list.left, places.list.top + SPLIT + ROW * at as i32, places.list.width(), ROW);
             if area.bottom >= 0 && area.top <= client.bottom {
-                self.part(dc, &area, at, part, drive.used);
+                self.part(dc, &area, at, part, drive.all);
             }
         }
         if self.parts.is_empty() {
@@ -359,7 +365,7 @@ impl Page {
             }
         }
     }
-    unsafe fn part(&self, dc: u64, area: &Rect, at: usize, part: &Part, used: u64) {
+    unsafe fn part(&self, dc: u64, area: &Rect, at: usize, part: &Part, all: u64) {
         let normal = GetStockObject(17);
         let line = Rect { left: area.left + TILE_GAP, right: area.right - TILE_GAP, ..*area };
         if at > 0 {
@@ -372,10 +378,10 @@ impl Page {
         let place = Rect::sized(amounts - 4 - width, area.top + (ROW - 8) / 2, width, 8);
         write(dc, normal, Rect { left: line.left + 24, right: place.left - 12, ..line }, INK, part.name, LINE);
         if width > 0 {
-            bar(dc, &place, color(HAIRLINE), &[(part.size, ink)], used);
+            bar(dc, &place, color(HAIRLINE), &[(part.size, ink)], all);
         }
         write(dc, normal, Rect { left: amounts, right: percent, ..line }, INK, &amount(part.size), LINE | 2);
-        write(dc, normal, Rect { left: percent, ..line }, MUTED, &share(part.size, used), LINE | 2);
+        write(dc, normal, Rect { left: percent, ..line }, MUTED, &share(part.size, all), LINE | 2);
     }
 }
 /// So heißt ein Laufwerk in `QUIET`.
@@ -465,5 +471,5 @@ pub unsafe fn menu(window: u64, mut place: Point) {
     DestroyMenu(menu);
 }
 fn color_of(rgb: u32) -> u32 {
-    gui::color(shade(rgb))
+    if rgb == FREE { color(FREE) } else { gui::color(shade(rgb)) }
 }

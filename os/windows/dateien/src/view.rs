@@ -16,6 +16,8 @@ const HEAD: i32 = 32;
 const LINE: i32 = 34;
 /// Überschrift einer Gruppe
 const GROUP: i32 = 34;
+/// So viel Rahmen liegt zwischen zwei Ordnern nebeneinander.
+const GAP: i32 = 12;
 /// Darunter fällt die Seitenleiste weg.
 const NARROW: i32 = 640;
 const RIGHT: u32 = LEFT | 2;
@@ -155,8 +157,11 @@ impl App {
             Rect::new(right, top, edge, bottom)
         });
         let count = self.tab().panes.len() as i32;
-        let width = (right - left) / count;
-        let panes = (0..count).map(|i| Rect::new(left + i * width, top, if i + 1 == count { right } else { left + (i + 1) * width }, bottom)).collect();
+        if count > 1 && preview.is_some() {
+            right -= GAP;
+        }
+        let width = (right - left - GAP * (count - 1)) / count;
+        let panes = (0..count).map(|i| (i, left + i * (width + GAP))).map(|(i, left)| Rect::new(left, top, if i + 1 == count { right } else { left + width }, bottom)).collect();
         Layout { side, panes, preview, status, job }
     }
     pub fn grid(&self, pane: usize, area: Rect) -> Grid {
@@ -204,16 +209,24 @@ impl App {
             return ui;
         }
         let layout = self.layout(client);
-        ui.fill(client, if layout.side.is_some() { FRAME } else { SURFACE });
+        ui.fill(client, FRAME);
         for (i, &area) in layout.panes.iter().enumerate() {
+            ui.fill(area, SURFACE);
             self.draw_pane(&mut ui, i, area);
         }
         if let Some(area) = layout.preview {
             self.draw_preview(&mut ui, area);
         }
+        let sheets = layout.panes.iter().chain(&layout.preview).copied();
+        if layout.panes.len() > 1 {
+            // Zwei Ordner sind zwei Karten, jede mit eigenem Rand. Der dunklere gehört zu der, in der man gerade arbeitet.
+            for (i, sheet) in sheets.enumerate() {
+                self.draw_edge(&mut ui, &sheet, if i == self.tab().active { CONTROL } else { BORDER });
+            }
+        } else if layout.side.is_some() {
+            sheets.reduce(|all, one| all.join(&one)).into_iter().for_each(|sheet| ui.corners(&sheet, 14, FRAME, FRAME));
+        }
         if let Some(area) = layout.side {
-            let sheet = layout.panes.iter().chain(&layout.preview).copied().reduce(|all, one| all.join(&one));
-            sheet.into_iter().for_each(|sheet| ui.corners(&sheet, 14, FRAME, FRAME));
             self.draw_side(&mut ui, area);
         }
         self.draw_status(&mut ui, layout.status);
@@ -385,6 +398,13 @@ impl App {
     pub fn drops(&self, action: Action) -> bool {
         matches!(&self.drag, Drag::Files { over: Some(over), .. } if *over == action)
     }
+    /// Rand und runde Ecken einer Karte, die ihren Platz ganz ausfüllt
+    fn draw_edge(&self, ui: &mut Ui, area: &Rect, color: u32) {
+        for edge in [Rect { bottom: area.top + 1, ..*area }, Rect { top: area.bottom - 1, ..*area }, Rect { right: area.left + 1, ..*area }, Rect { left: area.right - 1, ..*area }] {
+            ui.fill(edge, color);
+        }
+        ui.corners(area, 14, FRAME, color);
+    }
     fn draw_pane(&self, ui: &mut Ui, index: usize, area: Rect) {
         let pane = &self.tab().panes[index];
         let grid = self.grid(index, area);
@@ -396,7 +416,7 @@ impl App {
             if active {
                 ui.fill(Rect { top: title.bottom - 2, ..title }, ACCENT);
             }
-            ui.write(Font::Normal, Rect { left: title.left + 16, right: title.right - 8, ..title }, if active { INK } else { MUTED }, &pane.place.title(), LEFT);
+            ui.write(if active { Font::Section } else { Font::Normal }, Rect { left: title.left + 16, right: title.right - 8, ..title }, if active { INK } else { MUTED }, &pane.place.title(), LEFT);
         }
         if self.drops(Action::Space(index)) {
             ui.round(&Rect { left: grid.body.left + 2, right: grid.body.right - 2, bottom: grid.body.bottom - 2, ..grid.body }, 6, CANVAS, CONTROL);
@@ -458,9 +478,6 @@ impl App {
             }
         }
         ui.clip(None);
-        if index > 0 {
-            ui.fill(Rect { right: area.left + 1, ..area }, HAIRLINE);
-        }
     }
     /// Der Griff zum Rollen, wenn nicht alles hinpasst
     pub fn thumb(&self, index: usize, grid: &Grid) -> Option<Rect> {

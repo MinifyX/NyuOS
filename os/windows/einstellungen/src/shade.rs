@@ -280,6 +280,12 @@ fn strip(size: (i32, i32), times: [u32; 4], back: u32) -> Option<Surface> {
         // Der Verlauf soll zu sehen sein, deshalb geht er hier weiter als auf den Flächen.
         if shade == 0 { 0xf4f5fa } else if shade <= 100 { grafik::mix(0xf4f5fa, 0x9b9dab, shade * 255 / 100) } else { grafik::mix(0x2d2b3a, 0x12111a, (shade - 101) * 255 / 99) }
     }).collect();
+    // Das System wechselt in Stufen. Auf dem Streifen läuft jede weich in die nächste, eine halbe Stunde nach beiden Seiten.
+    let (count, reach) = (row.len(), row.len() / 48);
+    let row: Vec<u32> = (0..count).map(|x| {
+        let around = || (0..=2 * reach).map(|i| row[(x + count + i - reach) % count]);
+        [16, 8, 0].iter().fold(0, |all, shift| all | around().map(|color| color >> shift & 255).sum::<u32>() / (2 * reach as u32 + 1) << shift)
+    }).collect();
     (0..image.bounds().bottom).for_each(|y| image.row(y).copy_from_slice(&row));
     Some(image)
 }

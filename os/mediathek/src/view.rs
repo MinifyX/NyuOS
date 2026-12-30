@@ -7,9 +7,9 @@ use grafik::{depth::{self, Height}, readable, sign::*, theme::*, Canvas, Color, 
 /// Eine Zeile der Seitenleiste
 const ROW: i32 = 34;
 
-/// Ecken der Inhaltsfläche, und so weit reicht der Schein darauf
+/// Ecken der Inhaltsfläche und das Symbol neben dem Titel
 const SHEET_RADIUS: i32 = 14;
-const SHINE: i32 = 300;
+const MARK: i32 = 28;
 
 /// Jeder Bereich hat seine Farbe, außer der Benutzer hat eine für alles gewählt.
 fn color(place: Place) -> Color {
@@ -21,7 +21,7 @@ fn color(place: Place) -> Color {
         Place::Folder(_) => 0xe58a2b,
     }, readable)
 }
-/// Glas und Inhaltsfläche mit dem Schein ihres Bereichs
+/// Glas und Inhaltsfläche mit dem Schein um das Symbol neben dem Titel
 fn sheet(state: &mut State, canvas: &mut Canvas) {
     let (frame, (width, height), accent) = (state.frame(), state.size, color(state.place));
     let area = Rect { top: 0, bottom: frame.foot.bottom, ..frame.head };
@@ -30,13 +30,19 @@ fn sheet(state: &mut State, canvas: &mut Canvas) {
     if area.is_empty() {
         return;
     }
-    let key = [tone(CANVAS), accent, area.width() as u32];
+    let key = [tone(CANVAS), accent, canvas.scale().percent() as u32];
     if state.glow.as_ref().map(|glow| glow.0) != Some(key) {
-        state.glow = Some((key, depth::glow((area.width(), SHINE), canvas.scale(), key[0], accent)));
+        state.glow = Some((key, depth::glow(canvas.scale().size(depth::SHINE), key[0], accent)));
     }
     if let Some((_, glow)) = &state.glow {
-        tile(&mut canvas.clipped(&area), area.left, 0, glow);
+        let mark = mark(state);
+        tile(&mut canvas.clipped(&area), mark.left + MARK / 2 - depth::SHINE, mark.top + MARK / 2 - depth::SHINE, glow);
     }
+}
+/// Platz des Symbols neben dem Titel
+fn mark(state: &State) -> Rect {
+    let head = state.frame().head;
+    Rect::sized(head.left + EDGE, (head.top + head.bottom - MARK) / 2, MARK, MARK)
 }
 /// Macht die Ecken der Inhaltsfläche rund.
 fn end_sheet(state: &State, canvas: &mut Canvas) {
@@ -155,7 +161,18 @@ fn head(state: &State, ui: &mut Ui) {
         *right -= width + 8;
         Rect::sized(*right + 8, top, width, 34)
     };
-    let line = Rect { left: area.left + EDGE, right: area.right - EDGE, ..area };
+    let badge = mark(state);
+    let sign = match state.place {
+        Place::All => PICTURE,
+        Place::Favorites => HEART,
+        Place::Deleted => BIN,
+        Place::Album(_) => ALBUM,
+        Place::Folder(0) => MONITOR,
+        Place::Folder(_) => FOLDER,
+    };
+    ui.canvas.rounded(&badge, 8, color(state.place));
+    grafik::sign::sign(ui.canvas, sign, badge.left + 4, badge.top + 4, MARK - 8, WHITE);
+    let line = Rect { left: badge.right + 10, right: area.right - EDGE, ..area };
     if !state.chosen.is_empty() {
         let mut buttons: Vec<(&[Stroke], &str, Look, Act)> = [(CROSS, "Aufheben", Look::Plain, Act::Unpick)].into();
         if state.place == Place::Deleted {

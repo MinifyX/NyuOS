@@ -293,7 +293,7 @@ impl App {
     pub unsafe fn paint_all(&self, dc: u64, client: &Rect) {
         let (normal, [large, section], layout) = (GetStockObject(17), self.fonts, self.layout(client));
         let left = side(client) + EDGE;
-        write(dc, large, Rect::new(left + 32, 16 - self.scroll, client.right - EDGE, HEAD - 16 - self.scroll), INK, "Alle Hintergründe", LINE);
+        write(dc, large, Rect::new(crate::head(dc, self, client, left + 32, self.scroll), 16 - self.scroll, client.right - EDGE, HEAD - 16 - self.scroll), INK, "Alle Hintergründe", LINE);
         let searching = !self.gallery.words.trim().is_empty();
         let empty = !self.has_own() && !searching;
         for &(area, own) in &layout.groups {
