@@ -1374,10 +1374,34 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
-- **Stift und Finger** auf Tablets und Convertibles, mit Druck
-- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig
+- **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
+- **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung, eigene Pinsel lassen sich anlegen. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert
+- **Beim Zeichnen:** Linien glätten, am Ende einer Form kurz halten macht sie sauber, Verwischen, Verflüssigen, Symmetrie (zwei Seiten, vier Seiten, Kreis), Farbe auf eine Fläche ziehen zum Füllen, Vorlage daneben anheften
+- **Ebenen:** Deckkraft, Mischarten, Deckendes sperren, Schnittmaske, umsortieren, zusammenlegen
+- **Farben:** Farbkreis, passende Farben dazu, eigene Paletten speichern, Farbverläufe
+- **Pixelbilder:** Raster, harte Kanten, Vergrößern ohne Weichzeichnen. Das Raster erscheint beim Heranzoomen von selbst
+- **Filter:** Helligkeit, Kontrast, Sättigung, Weichzeichnen, Schärfen, mit Vorschau
+- **Hintergrund entfernen:** zuerst über Farbe und Kanten. Für Fotos mit Personen braucht es ein Modell wie bei der Motiverkennung, das ist noch offen
+- **Spiegeln** waagerecht und senkrecht
+- **Zeitraffer:** das Entstehen des Bildes als Video, abschaltbar. Braucht 9.2a
+- **Stift und Finger** auf Tablets und Convertibles, mit Druck. Zwei Finger tippen heißt rückgängig, drei Finger wiederholen
+- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig. Bilder mit Ebenen speichert es als OpenRaster (`.ora`), das lesen auch Krita und GIMP
+- **Reihenfolge:** zuerst Grundwerkzeuge, Ebenen, Pinsel, Symmetrie und Raster, dann Filter und Verflüssigen, zuletzt Zeitraffer und Hintergrund entfernen bei Fotos
 - **Dieselben Werkzeuge** wie beim Bearbeiten eines Bildschirmfotos, nur einmal gebaut. Fotos verbessern bleibt bei „Fotos“
 - **`mspaint`** öffnet es. Auch einzeln für Windows (W1)
+
+### Grafiktabletts (Wunsch vom 30.12.2026)
+
+Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon S620** (8192 Druckstufen, zwei Tasten am Stift, vier am Tablett).
+
+- **G1 Lesen:** Tabletts über USB-HID im Kern, zuerst das S620. Danach die Geräte aus den Beschreibungen von [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) (368 Dateien am 30.12.2026, je Gerät Größe, Druckstufen, Tasten und Kennung als JSON). Welches Format die Daten haben, steht dort in C#, das schreiben wir in Rust selbst
+- **Lizenz:** OpenTabletDriver steht unter LGPL-3.0. Vor dem Mitliefern der Beschreibungen klären, wie sie gekennzeichnet werden müssen und ob sie als eigene Dateien daneben liegen
+- **G2 Programme:** `WM_POINTER` mit Druck und Neigung, dazu `wintab32.dll`, denn viele Malprogramme und Photoshop fragen danach. Ohne beides bewegt das Tablett nur die Maus
+- **G3 Einstellen:** Einstellungen, Bluetooth & Geräte, Grafiktablett: Fläche auf dem Tablett, Bildschirm, Seitenverhältnis halten, Druckkurve mit Probefeld, Tasten belegen, drehen für Linkshänder. Eigene Einstellungen je Programm. Erkannt wird das Tablett von selbst
+- **G4 Von OpenTabletDriver übernehmen:** `settings.json` hineinziehen übernimmt Fläche, Bildschirm, Druckschwelle, Tasten und relativen Modus. Was sich nicht übernehmen lässt, etwa eigene Filter, steht danach mit Namen da. Eigene Gerätebeschreibungen lassen sich genauso laden
+- **Erweiterungen von OpenTabletDriver** sind .NET-Programme. Sie laufen nicht im Kern. Möglich wird das erst mit .NET, dann in einem eigenen Prozess mit wenig Rechten. Ob das geht, ist noch offen
+- **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
+- **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
