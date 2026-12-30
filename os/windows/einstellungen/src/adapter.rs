@@ -15,7 +15,7 @@ const LINES: i32 = 50;
 const WAITS: u32 = 0xe0_8a1e;
 const FIELD_WIDTH: i32 = 230;
 const NAMES: [&str; 4] = ["IP-Adresse", "Subnetzmaske", "Gateway", "DNS-Server"];
-const WAYS: [&str; 2] = ["Automatisch", "Selbst eintragen"];
+const WAYS: [&str; 2] = ["Automatisch", "Von Hand"];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Do {
@@ -231,7 +231,7 @@ impl Page {
         items
     }
     fn scopes(&self) -> [&'static str; 2] {
-        ["Diesem Netzwerk", "Allen Netzwerken"]
+        ["Dieses Netz", "Alle Netze"]
     }
     pub unsafe fn arrange(&self, page: usize, client: &Rect, scroll: i32, shown: bool) {
         let card = self.places(client, scroll).card;
@@ -400,7 +400,7 @@ pub unsafe fn answered(window: u64, status: Status) {
     // Ein Nein auf der Karte ist kein Fehler.
     complain(window, match status {
         Status::SUCCESS | Status::ACCESS_DENIED | Status::CANCELLED => Ok(()),
-        Status::NETWORK_UNREACHABLE => Err("Dieses Netzwerk ist gerade nicht zu erkennen. Wähle „Allen Netzwerken“ oder warte, bis der PC verbunden ist."),
+        Status::NETWORK_UNREACHABLE => Err("Dieses Netzwerk ist gerade nicht zu erkennen. Wähle „Alle Netze“ oder warte, bis der PC verbunden ist."),
         Status::INVALID_PARAMETER => Err("Diese Werte passen nicht zusammen."),
         _ => Err("Die Adresse ließ sich nicht ändern."),
     });

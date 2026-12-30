@@ -14,7 +14,7 @@ const WAIT: u64 = 15_000;
 pub const TICK: u64 = 4;
 /// Die üblichen stehen vorn, der Rest hinter „Alle anzeigen“.
 const NAMED: [([u32; 2], &str); 5] = [([1920, 1080], "Full HD"), ([2560, 1440], "WQHD"), ([3840, 2160], "4K"), ([1600, 900], "HD+"), ([1280, 720], "HD")];
-const SIDES: [&str; 4] = ["Rechts daneben", "Links daneben", "Darüber", "Darunter"];
+const SIDES: [&str; 4] = ["Rechts", "Links", "Darüber", "Darunter"];
 /// Platz für die Bildschirme oben, ihr dunkler Rand und der Abstand zwischen ihnen. So nah an einer Ecke des Nachbarn rasten sie ein.
 const STAGE: i32 = 152;
 const BEZEL: i32 = 7;

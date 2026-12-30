@@ -482,7 +482,7 @@ pub unsafe fn check(dc: u64, x: i32, y: i32, on: bool) {
     let (back, border) = if on { (crate::accent(), crate::accent()) } else { (theme::SURFACE, theme::CONTROL) };
     round(dc, &Rect::sized(x, y, 16, 16), 4, color(back), color(border));
     if on {
-        NyuDrawPixels(dc, &Rect::sized(x, y, 16, 16), grafik::tick(grafik::motion::WHOLE, grafik::tone(theme::ON_ACCENT)).as_ptr(), grafik::TICK, grafik::TICK);
+        tick(dc, &Rect::sized(x, y, 16, 16), grafik::tone(theme::ON_ACCENT));
     }
 }
 

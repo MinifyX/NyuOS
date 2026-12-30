@@ -811,7 +811,7 @@ MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 330), (792, 387), (903, 552), (1010
 # Von dort zur Seite „Vorlage“, darauf macOS und „Umstellen“
 MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (820, 179), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
-ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (885, 218), (1000, 218), (940, 369), (1012, 554)
+ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
 ADMIN_DEVICES = (268, 248)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.

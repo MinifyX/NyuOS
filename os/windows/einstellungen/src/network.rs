@@ -606,7 +606,7 @@ impl Page {
                 }
                 if nets & net != 0 {
                     round(dc, &tick, 6, color(ACCENT), color(ACCENT));
-                    face::icon(dc, &tick.grown(-3), sign::CHECK, ON_ACCENT, ACCENT);
+                    gui::tick(dc, &tick, grafik::washed(ON_ACCENT, crate::tint()));
                 } else {
                     round(dc, &tick, 6, color(SURFACE), color(CONTROL));
                 }

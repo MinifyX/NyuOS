@@ -188,6 +188,10 @@ extern "system" {
     fn NyuUseShade();
     fn NyuShade() -> u32;
 }
+/// Der Haken in einem Kästchen, `area` ist das ganze Kästchen
+pub unsafe fn tick(dc: u64, area: &Rect, ink: u32) {
+    NyuDrawPixels(dc, area, grafik::tick(grafik::motion::WHOLE, ink).as_ptr(), grafik::TICK, grafik::TICK);
+}
 /// Dieses Programm macht bei Gedämpft und Dunkel mit. `shade` steht im 27. Wort von `NtUserGetDesktopInfo`.
 pub fn use_shade(shade: u32) {
     grafik::set_shade(shade);

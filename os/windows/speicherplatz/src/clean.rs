@@ -468,12 +468,13 @@ fn check(ui: &Ui, area: Rect, back: u32, on: bool, half: bool, focus: bool) {
     ui.round(&area, 5, fill, if on || half { ACCENT } else { CONTROL });
     let side = area.width();
     let at = |x: i32, y: i32| (x * side * 256 / 20, y * side * 256 / 20);
-    let points = if half { [at(6, 10), at(10, 10), at(14, 10)] } else { [at(5, 10), at(9, 14), at(15, 6)] };
-    if on || half {
+    if half {
         ui.picture(area.grown(-2), fill, |canvas| {
-            let points = points.map(|(x, y)| (x - 512, y - 512));
-            points.windows(2).for_each(|two| stroke(canvas, &[two[0], two[1]], 230, ui::washed(ON_ACCENT), false));
+            let points = [at(6, 10), at(14, 10)].map(|(x, y)| (x - 512, y - 512));
+            stroke(canvas, &points, 230, ui::washed(ON_ACCENT), false);
         });
+    } else if on {
+        ui.tick(&area);
     }
 }
 fn words(kind: Kind, group: &Group) -> (&'static str, String) {

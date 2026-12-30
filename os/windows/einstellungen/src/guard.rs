@@ -16,7 +16,7 @@ const TEXT: i32 = TILE_GAP + MARK + 14;
 const WARN: u32 = 0xc8720e;
 const WARN_INK: u32 = 0xa85800;
 const GOOD_INK: u32 = 0x17795a;
-const CHOICES: [&str; 3] = ["Automatisch", "Immer echt", "Immer zufällig"];
+const CHOICES: [&str; 3] = ["Automatisch", "Echt", "Zufällig"];
 const SHORT: [&str; 3] = ["Auto", "Echt", "Zufällig"];
 /// Schmaler passen die langen Namen nicht neben den Text.
 const WIDE: i32 = 540;
