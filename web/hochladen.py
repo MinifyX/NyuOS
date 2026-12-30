@@ -7,19 +7,22 @@ import hashlib, html, importlib.util, io, json, os, re, shutil, subprocess, sys,
 from datetime import date, timedelta
 from pathlib import Path
 
+import gestaltung
+
 WEB = Path(__file__).parent
 OUT = WEB.parent / "os/build/web"
 SITE, FOLDER = "https://nyuos.de/", "/var/www/vhosts/nyuos.de"
 LOOKS = ["hell", "dunkel", "rosa", "nacht"]
-PAGES = {"": "NyuOS", "was-laeuft/": "Was läuft", "downloads/": "Downloads", "fragen/": "Fragen"}
+PAGES = {"": "NyuOS", "was-laeuft/": "Was läuft", "downloads/": "Downloads", "design/": "Design", "fragen/": "Fragen"}
 # Dieselben Seiten für alle, die kein Deutsch lesen, in derselben Reihenfolge
-ENGLISH = {"en/": "NyuOS", "en/what-works/": "What works", "en/downloads/": "Downloads", "en/faq/": "FAQ"}
+ENGLISH = {"en/": "NyuOS", "en/what-works/": "What works", "en/downloads/": "Downloads", "en/design/": "Design", "en/faq/": "FAQ"}
 TWINS = dict(zip(PAGES, ENGLISH)) | dict(zip(ENGLISH, PAGES))
 # Das entsteht beim Bauen aus klaenge/: das Soundpaket und ein paar Töne zum Anhören.
 SOUNDS = {"laden/ton-start.mp3": "SystemStart", "laden/ton-nachricht.mp3": "Notification.Default", "laden/ton-geraet.mp3": "DeviceConnect", "laden/ton-fertig.mp3": "Fertig", "laden/ton-wecker.mp3": "Notification.Looping.Alarm3"}
 PACK = "laden/nyuos-klaenge-windows.zip"
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
          "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "notepad.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
+         "design.css", "design.js", "regler.js", "uwu-console.woff2", "design-firefox.webp",
          "7zip.webp", "putty.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",
          *(f"laden/nyuos-ring-{look}{size}.png" for look in LOOKS for size in ("", "-ultrawide", "-superwide", "-macbook")),
@@ -136,7 +139,8 @@ def sounds():
 
 def build():
     shutil.rmtree(OUT, ignore_errors=True)
-    content = {name: (WEB / name).read_bytes() for name in FILES} | sounds()
+    made = gestaltung.pages()
+    content = {name: made.get(name) or (WEB / name).read_bytes() for name in FILES} | sounds()
     mark = lambda name: name + "?v=" + hashlib.sha256(content[name]).hexdigest()[:10]
     # Erst was andere einbinden, sonst passt die Prüfsumme nicht mehr.
     def link(name, *parts):
@@ -146,6 +150,8 @@ def build():
             assert count, f"{part} fehlt in {name}"
         content[name] = page.encode()
     link("seite.js", "ring.js")
+    link("design.js", "ring.js", "regler.js")
+    link("design.css", "uwu-console.woff2", "ring-hell.webp")
     for name in ("text.css", "seite.css"):
         link(name, "uwu-sans.woff2")
     for part in (*PAGES, *ENGLISH):

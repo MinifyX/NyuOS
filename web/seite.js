@@ -2,7 +2,7 @@
 import { ring } from "./ring.js";
 const tap = (what, ...parts) => { what.down(...parts); what.up(true); };
 if (document.querySelector(".big")) home();
-const bar = document.querySelector(".bar"), start = bar.querySelector(".home"), more = bar.querySelector(".more"), small = ring(start.querySelector("canvas"), { pad: 1.2, depth: 0.12 });
+const bar = document.querySelector(".bar"), start = bar.querySelector(".home"), more = bar.querySelector(".more"), small = ring(start.querySelector("canvas"), { pad: 1.2, depth: 0.12, ink: () => getComputedStyle(bar).color });
 start.onpointerdown = (e) => { if (e.button === 0) small.down("inner", "outer"); };
 start.onpointerleave = start.onpointercancel = () => small.up(false);
 start.onclick = (e) => {
@@ -162,3 +162,5 @@ for (const button of document.querySelectorAll("[data-ton]")) button.onclick = a
     button.classList.add("an");
   } catch { if (playing === mine) playing = null; }
 };
+// Auf der Seite zum Design wechseln die Farben, dann muss auch das kleine Logo neu gemalt werden.
+addEventListener("farben", small.draw);
