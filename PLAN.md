@@ -198,7 +198,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Auf dem PC:** Programme, die Netzverkehr mitschneiden, und wer gerade Mikrofon, Kamera oder Bildschirm benutzt
   - **Möglich, aber kein Alarm:** offenes WLAN oder WEP, unverschlüsselte Verbindungen. Das steht ruhig beim Netz
   - **Ein eigener DNS-Server im privaten Netz ist kein Grund für eine Warnung** (Mini, 29.12.2026), auch nicht ohne DNS-Verschlüsselung und auch nicht, wenn er wie Pi-hole Namen sperrt. Beim Netz steht nur sachlich, welcher Server antwortet. Gemeldet wird erst, wenn er unerwartet wechselt
-  - **Ehrlich bleiben:** Wer nur still mithört, ist nicht zu erkennen. Deshalb sagt NyuOS nie „Niemand hört mit“, sondern „Keine Anzeichen gefunden“
+  - **Ehrlich bleiben:** Wer nur still mithört, ist nicht zu erkennen. NyuOS sagt kurz „Niemand hört mit“ (Mini, 30.12.2026), und klein darunter steht, dass stilles Mitlesen keine Spuren hinterlässt
 - **UWP (parallel begonnen am 29.12.2026, eigene Sitzung):** Apps, die ganz auf Microsofts Universal Windows Platform bauen. Grundlage ist WinRT, das auch Browser, Benachrichtigungen, Mediensteuerung und MSIX brauchen. Reihenfolge und Stand stehen im eigenen Abschnitt, sobald die Bestandsaufnahme fertig ist
 - **Entwürfe** zeigen immer die echten Symbole der Programme
 - **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
@@ -3979,6 +3979,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Speicher:** Leere Seitentabellen kommen zurück, abgebrochenes Belegen hinterlässt nichts, auch eine unsortierte oder überlappende Speicherkarte der Firmware stört nicht mehr.
 - **Fehlermeldungen:** erscheinen immer zuerst auf der seriellen Schnittstelle, danach läuft nichts mehr weiter.
 - **Hardware:** mehrere I/O-APICs, unerwartete Interrupts, stehender Zeitgeber, falsche Prüfsummen der Firmware.
+- **Fehlercodes unter „Mehr anzeigen“ (Wunsch vom 30.12.2026):** Meldungen der eigenen Programme sagen vorne nur, was los ist. Der Code steht aufklappbar darunter und lässt sich kopieren. `TaskDialogIndirect` kann das schon, umzustellen sind die Meldungen mit „(Fehler …)“ im Satz (`dateien`, `systemmonitor`, `einstellungen`, `admincenter`).
 - **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
 - **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
 - **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.

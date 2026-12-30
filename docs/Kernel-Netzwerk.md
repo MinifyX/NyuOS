@@ -84,7 +84,7 @@ Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und 
 
 Ein eigener Nameserver im privaten Netz, zum Beispiel mit einer Sperrliste, ist nie ein Anzeichen. Lieber fehlt eine Meldung, als dass viele falsche kommen.
 
-Wer nur still mitliest, hinterlässt keine Spuren. Darum heißt es höchstens „Keine Anzeichen gefunden“ und nie „Niemand hört mit“. Nameserver über IPv6 prüft NyuOS noch nicht.
+Wer nur still mitliest, hinterlässt keine Spuren. Ist nichts aufgefallen, steht da „Niemand hört mit“, und klein darunter dieser Hinweis. Nameserver über IPv6 prüft NyuOS noch nicht.
 
 ## AFD: Warten auf viele Verbindungen
 
