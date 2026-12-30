@@ -809,6 +809,16 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Blättern:** Pfeiltasten zeigen die nächste Datei, die Auswahl im Ordner geht mit. Die Nachbarn sind schon vorbereitet. Mehrere gewählte Dateien gibt es auch als Übersicht
   - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
   - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
+- **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo, freigegeben am 31.12.2026. Reihenfolge nach dem, was schon da ist
+  - **VD1: Text und Markdown (`.txt`, `.md`)**, auch `.log`, `.csv`, `.json`, `.ini`. Text zeigt „Dateien“ schon. Neu ist Markdown fertig formatiert, mit Umschalter auf den reinen Text. Abhaken geht in der Vorschau nicht, sie ändert nie etwas
+  - **VD2: Excel und Word (`.xlsx`, `.docx`)**, danach `.pptx`, `.odt`, `.ods`. ZIP und XML liest NyuOS schon. Excel zeigt Blätter, Zahlenformate und die gespeicherten Ergebnisse, gerechnet wird nichts. Word zeigt Überschriften, Listen, Tabellen und Bilder in Seiten. Schriften und Umbrüche können vom Original abweichen, das steht klein dabei. Makros laufen nie. Alte `.doc` und `.xls` später
+  - **VD3: PDF** mit PDFium, denselben Baustein brauchen Drucken und Texterkennung. Blättern mit Seitenzahl, Text markieren und kopieren. Bei Dateien mit Kennwort fragt die Vorschau danach
+  - **VD4: Fotos:** Bilder zeigt „Dateien“ schon. Neu sind HEIC, AVIF, WebP und Rohbilder, soweit „Fotos“ sie liest, dazu Aufnahmedaten und Drehen. Gedreht wird nur die Ansicht
+  - **VD5: Video und Ton** nach 9.2a: abspielen, spulen, Lautstärke. Es startet nie von selbst. In den Kacheln steht ein Bild aus dem Video mit der Länge. Musik zeigt Hülle und Titel
+  - **Schnell:** Rechts steht sofort das Vorschaubild, scharf wird es, sobald gelesen ist. Große Dateien liest NyuOS nur so weit wie nötig. Wer schnell durch die Liste läuft, löst keine Warteschlange aus. Vorschaubilder werden gemerkt und nach einer Änderung neu gemacht
+  - **Aus der Cloud** lädt die Vorschau nichts herunter, ohne zu fragen
+  - **Geht etwas nicht,** steht der Grund da, zum Beispiel „Die Datei ist beschädigt“, und nie eine leere Fläche
+  - **Für Windows-Programme:** eingebaute Vorschauen fremder Programme (`IPreviewHandler`, `IThumbnailProvider`) laufen in einem eigenen Prozess und kommen nur zum Zug, wenn NyuOS das Format nicht selbst kann
 - **Mehr Formate, fest eingebaut (Wunsch vom 30.12.2026, Umfang wie bei den PowerToys):** In Vorschau und Detailbereich auch SVG, Markdown, Quelltext mit Farben, PDF, Druckdateien für 3D-Drucker (`.gcode`, `.bgcode`) und QOI. Vorschaubilder in den Kacheln für SVG, PDF, G-Code, QOI und 3D-Modelle (`.stl`, dazu `.3mf` für Bambu Studio). Nichts davon muss man einschalten. Fremde Dateien liest ein eigener Prozess ohne Rechte, Skripte darin laufen nie, und Bilder aus dem Netz lädt die Vorschau nicht. Markdown und Farben teilt sie sich mit dem Editor
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
@@ -1597,11 +1607,14 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
 
 Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bleiben, denn Windows-Programme brauchen feste Pfade. Tags kommen obendrauf.
 
+**„Dateien“ bleibt der klassische Explorer (Mini, 30.12.2026):** Tabs, Pfad, Ordner, Laufwerke, Spalten und Statuszeile bleiben, wie sie sind. Tags sind nur eine Hilfe zum schnelleren Finden, in „Dateien“ und in der Suche. Wer keine benutzt, merkt nichts davon. Entwurf: `entwuerfe/2026-12-30/tags*.png` im Design-Repo, freigegeben am 31.12.2026
+
 **TG1: Tags von Hand**
 
 - **Vergeben** in „Dateien“: Rechtsklick, Detailbereich, Tastenkürzel oder auf einen Tag in der Seitenleiste ziehen. Geht für viele Dateien und ganze Ordner auf einmal. Beim Tippen kommen vorhandene Tags als Vorschlag, damit „Rechnung“ und „Rechnungen“ nicht doppelt entstehen
 - **Aussehen:** Name und Farbe, dazu auf Wunsch ein Symbol. Umbenennen, zusammenlegen und löschen an einer Stelle. Tags dürfen Untertags haben, zum Beispiel „Arbeit“ mit „Rechnung“
-- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten
+- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche von „Dateien“ geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten. „Zurück“ führt in den Ordner davor
+- **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
 
@@ -1623,7 +1636,7 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **Ab Werk aus,** eingeschaltet je Ordner. Läuft im Leerlauf und am Netzteil wie O2, in einem Prozess ohne Rechte und ohne Netz
 
 - **In Automationen:** „Tag bekommen“ ist ein Auslöser, „Tag setzen“ ein Schritt. Beispiel: Alles mit „Archiv“ geht aufs NAS
-- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Vorher ein Entwurf
+- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Der Entwurf ist freigegeben
 
 ### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
 
@@ -2387,13 +2400,20 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
   - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
+- **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
+  - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
+  - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
+  - **Grenzen der Kamera:** nur mit Kabel, kein Ton über den Webcam-Modus und keine Aufnahme nebenher. Als Mikrofon bleibt das gewählte Standardmikrofon. Mehrere GoPros gehen, jede bekommt einen eigenen Port
+  - **Vorher am Gerät prüfen:** Verzögerung, Format, HERO 8 (die offene Schnittstelle nennt sie nicht ausdrücklich) und ob sie am Kabel genug Strom bekommt
 - **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
   - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
   - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
   - Danach ist sie eine normale Webcam für alle Programme. Name und Kennwort liegen im Speicher aus P2. Schwenken und Zoomen, wo die Kamera es anbietet
   - Bricht die Verbindung ab, verbindet NyuOS von selbst neu, das Programm behält seine Kamera
   - Erlaubnis je Programm und das Zeichen in der Leiste gelten hier genauso
-- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras nach 9.2a
+- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras und GoPro nach 9.2a
 
 ### Handy als Kamera (Wunsch vom 26.12.2026)
 
@@ -4992,6 +5012,45 @@ Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
 **Fertig ist Y1, wenn** eine Richtlinie aus dem eigenen Editor und eine aus einer fremden ADMX-Vorlage wirken, das Schloss zeigen und in `gpresult` stehen. **Fertig ist Y2, wenn** ein NyuOS-PC ohne Änderung am Server beitritt, die Anmeldung auch ohne Server geht und dieselbe Richtlinie auf Windows und NyuOS gleich wirkt. **Fertig ist Y3, wenn** ein Windows-PC und ein NyuOS-PC derselben Domäne auf NyuOS Server beitreten und ihre Richtlinien bekommen.
 
 **Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
+
+### Alle optionalen Windows-Features (Mini, 30.12.2026)
+
+Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktivieren“ und „Optionale Features“ dazuschalten kann, soll es auch in NyuOS geben. Die Liste stammt von einem echten Windows 11 Pro vom 30.12.2026, dazu die nachladbaren Features von Microsoft.
+
+**Regeln**
+- Ab Werk aus wie jede Zusatzfunktion. Einschalten geht in den Einstellungen unter „Apps › Zusatzfunktionen“, die Suche findet jede auch unter ihrem Windows-Namen. Was die Installation anbietet, steht in Abschnitt 15
+- **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
+- `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
+- Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
+
+| Gruppe | Features in Windows | In NyuOS | Stufe |
+|---|---|---|---|
+| Netzwerkwerkzeuge | Telnet-Client, TFTP-Client, einfache TCP/IP-Dienste | kleine eigene Programme. Hinweis: Telnet und TFTP verschlüsseln nicht | WF1 |
+| Drucken | Print to PDF, Internetdruck, LPR-Anschluss, LPD-Dienst, XPS Document Writer, XPS-Anzeige | PDF und Internetdruck gehören zum Drucken, der Rest kommt dazu | WF1 |
+| Alte Spiele | DirectPlay | eigene Bibliothek mit derselben Schnittstelle | WF1 |
+| Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
+| .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
+| Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
+| Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
+| Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
+| Nachrichten | Message Queuing (MSMQ) mit allen Teilen | eigener Dienst mit derselben Schnittstelle | WF3 |
+| Verzeichnis | AD Lightweight Directory Services | LDAP-Dienst, zusammen mit den Domänen (D1) | WF3 |
+| Überwachung | Sysmon | schreibt ins Ereignisprotokoll, liest dieselben Regeldateien | WF3 |
+| Fester Einsatz | Sperrmodus für Geräte, Shell-Startprogramm, Tastaturfilter, einheitlicher Schreibfilter, eigene Anmeldung, Start ohne Logo | Kioskmodus: ein Programm im Vollbild, gesperrte Tasten, nach dem Neustart ist alles wie vorher | WF3 |
+| Schule | MultiPoint-Connector und -Manager | mehrere Arbeitsplätze ansehen und steuern, nur mit sichtbarem Hinweis dort | WF4 |
+| Netzwerk im Rechenzentrum | Data Center Bridging, SMB Direct | braucht passende Netzwerkkarten | WF4 |
+| Abgeschottet | Windows-Sandbox, Container, Application Guard | Wegwerf-Desktop. Bis zum eigenen Hypervisor vielleicht schon ein Bereich auf Grundlage der AppContainer, dann auch so benannt | mit HV3 |
+| Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
+| Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
+| Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
+
+- **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“, vorher als Entwurf. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
 
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
 
