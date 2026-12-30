@@ -183,7 +183,8 @@ impl Terminal {
                 }
                 self.set(0, Look::default());
             }
-            c if c.is_control() => {}
+            // Programme für .NET schicken vor dem ersten Text die Marke für UTF-8. Sie hat keine Breite.
+            c if c.is_control() || c == '\u{feff}' => {}
             c => {
                 if self.x == self.columns {
                     self.wrap();
@@ -310,6 +311,9 @@ pub fn test() {
     terminal.write("\u{8}\u{8}b");
     assert!(terminal.y == 0 && terminal.cells[terminal.columns - 1] == 'b'.into());
     assert!(terminal.cells[terminal.columns..].iter().all(|&c| c == 0));
+    let mut terminal = Terminal::new(size, Tab::new(false));
+    terminal.write("\u{feff}\u{feff}a");
+    assert!(terminal.x == 1 && terminal.cells[0] == 'a'.into(), "Marke für UTF-8 ist zu sehen");
     // Über Umbrüche hin und her
     let mut terminal = Terminal::new(size, Tab::new(false));
     let columns = terminal.columns;
