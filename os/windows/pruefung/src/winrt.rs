@@ -123,6 +123,8 @@ macro_rules! call {
         bridge::call!((object as usize as *const *const usize).read().add($number).read(); unsafe extern "system" fn(u64, $($kind),*) -> u32; object, $($value),*)
     }};
 }
+mod json;
+
 unsafe fn string(text: &str) -> u64 {
     let units: Vec<u16> = text.encode_utf16().collect();
     let mut result = 7;
@@ -823,6 +825,13 @@ pub unsafe fn run() -> String {
     errors();
     values();
     later();
+    RoUninitialize();
+    core::mem::take(&mut *&raw mut SEEN)
+}
+/// `Windows.Data.Json`, was Windows sagt, steht in `json.txt`.
+pub unsafe fn json() -> String {
+    assert!(RoInitialize(1) == 0);
+    json::run();
     RoUninitialize();
     core::mem::take(&mut *&raw mut SEEN)
 }

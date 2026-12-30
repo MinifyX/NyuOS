@@ -10,6 +10,7 @@ mod clipboard;
 mod drag;
 mod files;
 mod automation;
+mod json;
 mod later;
 mod object;
 mod options;

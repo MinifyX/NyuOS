@@ -4723,6 +4723,8 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 - **Aussehen:** Die Karte hat den Glas-Stil aller Fragen (`rights/draw.rs`), Inhalt und Texte sind die aus dem Entwurf. Von Rechten, die NyuOS nicht kennt, nennt sie zwei und zählt den Rest.
 - **Abweichungen vom Entwurf:** Der Hinweis auf das Entfernen in den Einstellungen fehlt, bis es dort geht. Apps mit begrenzten Rechten lehnt NyuOS vor der Karte ab: Eingesperrt starten kann es sie noch nicht, und ohne das dürften sie mehr, als die Karte verspricht. Ihre Karte ist gebaut und wird mit U5 frei.
 
+- **`Windows.Data.Json` fertig (30.12.2026, aus U7 vorgezogen für Spotify):** Lesen, Schreiben und Ändern stimmen in 366 Zeilen mit Windows überein, mit 64 und 32 Bit. Anders ist nur die Reihenfolge beim Durchzählen: Windows ordnet nach einer eigenen Rechnung, NyuOS so, wie die Einträge dazukamen.
+
 ### Reihenfolge
 
 | Schritt | Inhalt | Fertig, wenn |

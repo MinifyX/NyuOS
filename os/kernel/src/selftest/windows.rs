@@ -194,6 +194,7 @@ pub fn foreign() {
     run("pruefung", "ziehen", 0);
     run("pruefung", "bausteine", 0);
     run("pruefung", "winrt", 0);
+    run("pruefung", "json", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
