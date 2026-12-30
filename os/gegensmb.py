@@ -177,7 +177,7 @@ class Server:
     def __init__(self, dialect=0x311, cipher=2, lie=""):
         self.dialect, self.cipher, self.lie = dialect, cipher, lie
         self.id, self.logons, self.calls = os.urandom(16), [], []
-        self.shares = {name.lower(): Node(name, True) for name in ("Daten", "Archiv", "Geheim$")}
+        self.shares = {name.lower(): Node(name, True) for name in ("Daten", "Archiv", "Gäste", "Geheim$")}
         root = self.shares["daten"]
         root.add(Node("Liesmich.txt", data="Hallo vom NAS".encode()))
         music = root.add(Node("Musik", True))
@@ -348,7 +348,7 @@ class Line:
                 return NO_SHARE, b""
             self.next_tree = self.next = self.next + 1
             self.trees[self.next_tree] = root
-            return FINE, struct.pack("<HBBIII", 16, 1 if root else 2, 0, 0, 0, 0x1F01FF)
+            return FINE, struct.pack("<HBBIII", 16, 1 if root else 2, 0, 0, 0, 0x1200A9 if root and root.name == "Gäste" else 0x1F01FF)  # Bei „Gäste“ nur lesen
         if command == LOGOFF:
             self.close()
             return FINE, struct.pack("<HH", 4, 0)

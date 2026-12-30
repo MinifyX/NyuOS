@@ -26,7 +26,8 @@ pub fn name(path: &[u16]) -> &[u16] {
 /// Ordner darüber, über einem Laufwerk ist nichts.
 pub fn parent(path: &[u16]) -> Option<Path> {
     let end = path.len() - usize::from(path.last() == Some(&SLASH));
-    let at = path[..end].iter().rposition(|&unit| unit == SLASH)?;
+    // Über einem Rechner im Netz (`\\nas`) ist auch nichts.
+    let at = path[..end].iter().rposition(|&unit| unit == SLASH).filter(|&at| at > 1)?;
     Some(path[..if at == 2 { 3 } else { at }].to_vec())
 }
 /// Klein geschrieben, zum Vergleichen

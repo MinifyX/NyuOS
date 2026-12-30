@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Ein offener Ordner oder der Papierkorb: Inhalt, Reihenfolge, Auswahl, Verlauf. Gelesen wird in einem eigenen Thread,
 //! damit ein großer oder langsamer Ordner nie das Fenster aufhält.
-use crate::{art::Kind, disk, start, view};
+use crate::{art::Kind, disk, net, start, view};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec::Vec};
 use core::cmp::Ordering;
 use ordner::{exif, group, link::{self, is_link, Link}, names::*, work::{leftovers, Thrown}, Path};
@@ -15,6 +15,8 @@ pub const FAR_EVERY: u64 = 15_000;
 pub enum Place {
     /// Laufwerke, zuletzt Benutztes und Favoriten
     Start,
+    /// Verbundene Laufwerke und Geräte im Netz
+    Network,
     Folder(Path),
     Bin,
 }
@@ -23,15 +25,20 @@ impl Place {
         match self {
             Place::Start => "Start".into(),
             Place::Bin => "Papierkorb".into(),
-            Place::Folder(path) if path.len() <= 3 => format!("Laufwerk {}", text(&path[..2])),
+            Place::Network => "Netzwerk".into(),
+            Place::Folder(path) if path.len() <= 3 && path.get(1) == Some(&58) => if disk::is_far(path) { disk::title(path) } else { format!("Laufwerk {}", text(&path[..2])) },
             Place::Folder(path) => text(name(path)),
         }
     }
     pub fn folder(&self) -> Option<&Path> {
         match self {
             Place::Folder(path) => Some(path),
-            Place::Start | Place::Bin => None,
+            Place::Start | Place::Network | Place::Bin => None,
         }
+    }
+    /// Ein Rechner im Netz. Darin liegen nur seine Freigaben.
+    pub fn is_server(&self) -> bool {
+        self.folder().is_some_and(|path| net::is_server(path))
     }
     pub fn same(&self, other: &Place) -> bool {
         match (self, other) {
@@ -40,7 +47,7 @@ impl Place {
         }
     }
 }
-/// Was nur ein Eintrag der Startseite hat
+/// Was nur ein Eintrag der Startseite oder aus dem Netz hat
 #[derive(Clone, PartialEq, Debug)]
 pub enum Extra {
     None,
@@ -48,6 +55,12 @@ pub enum Extra {
     Drive { all: u64, free: u64 },
     /// Wo die Datei liegt, zum Lesen
     Listed(String),
+    /// Verbundenes Netzlaufwerk: ganzer und freier Platz, soweit bekannt, `SHARE_…` und die Freigabe
+    Share { space: Option<(u64, u64)>, state: u32, remote: String },
+    /// Rechner im Netz. Ohne `state` ist der Benutzer dort nicht angemeldet.
+    Device { user: String, state: Option<u32>, sealed: bool },
+    /// Freigabe, die ein Rechner anbietet
+    Offer,
 }
 #[derive(Clone)]
 pub struct Entry {
@@ -78,6 +91,9 @@ impl Entry {
     /// Ein Laufwerk auf der Startseite
     pub fn is_drive(&self) -> bool {
         matches!(self.extra, Extra::Drive { .. })
+    }
+    pub fn is_net(&self) -> bool {
+        matches!(self.extra, Extra::Share { .. } | Extra::Device { .. } | Extra::Offer)
     }
     /// So steht es da. Die Endung einer Verknüpfung zeigt auch Windows nie.
     pub fn title(&self) -> String {
@@ -238,7 +254,7 @@ impl Pane {
         }
         let (pane, generation, place, desk, photos, favorites) = (self.id, self.generation, self.place.clone(), self.desk, self.view.needs(Sort::Taken), self.shows_favorites());
         disk::spawn(Box::new(move || {
-            let listing = Box::into_raw(Box::new(Listing { pane, generation, result: if desk { list_desk(&place) } else if place == Place::Start { Ok(start::list(favorites)) } else { list(&place, photos) } }));
+            let listing = Box::into_raw(Box::new(Listing { pane, generation, result: if desk { list_desk(&place) } else if place == Place::Start { Ok(start::list(favorites)) } else if place == Place::Network { Ok(net::list(window)) } else { list(&place, photos) } }));
             unsafe {
                 if gui::PostMessageW(window, LISTED, 0, listing as i64) == 0 {
                     drop(Box::from_raw(listing));
@@ -253,7 +269,7 @@ impl Pane {
             Place::Folder(_) if self.far => None, // Der Kernel erfährt nicht, was dort geschieht.
             Place::Folder(path) => Some(path.clone()),
             Place::Bin => unsafe { papierkorb::folders() }.into_iter().next(),
-            Place::Start => None,
+            Place::Start | Place::Network => None,
         };
         if let Some(path) = path {
             // Namen, Ordner, Merkmale, Größe und Änderungszeit
@@ -292,7 +308,7 @@ impl Pane {
         }
         self.loading = false;
         // Auf der Startseite können zwei aus verschiedenen Ordnern gleich heißen.
-        let start = self.place == Place::Start;
+        let start = matches!(self.place, Place::Start | Place::Network);
         let key = |entry: &Entry| if start { entry.path.clone() } else { entry.name.clone() };
         let chosen: BTreeSet<Path> = if self.want.is_empty() { self.selected().map(key).collect() } else {
             core::mem::take(&mut self.want).iter().map(|path| if start { path.clone() } else { name(path).to_vec() }).collect()
@@ -323,6 +339,10 @@ impl Pane {
         // Die Startseite hat ihre eigene Reihenfolge.
         if self.place == Place::Start {
             shown.sort_by_key(|&at| !entries[at as usize].is_drive());
+            return self.settle(shown);
+        }
+        if self.place == Place::Network {
+            shown.sort_by_key(|&at| !matches!(entries[at as usize].extra, Extra::Share { .. }));
             return self.settle(shown);
         }
         // Ordner stehen immer oben, bei Gleichstand entscheidet der Name.
@@ -448,6 +468,9 @@ fn list(place: &Place, photos: bool) -> Result<Vec<Entry>, u32> {
             Entry { kind: Kind::of(&name, item.folder), name, path: item.now, from: Some(item.from), folder: item.folder, hidden: false, size: item.size, time: item.when, more: [0; 3], attributes: 0, selected: false, link: None, extra: Extra::None }
         }).collect());
     };
+    if net::is_server(path) {
+        return net::folders(path);
+    }
     let found = disk::read(path)?;
     let mut all: Vec<Entry> = Vec::with_capacity(found.len());
     all.extend(found.iter().map(|one| {

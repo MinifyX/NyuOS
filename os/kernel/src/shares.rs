@@ -40,6 +40,8 @@ pub struct Server {
     login: Mutex<Arc<Login>>,
     /// `SHARE_WAITS`, `SHARE_READY` oder `SHARE_LOST`. Zum Nachsehen, ohne auf jemanden zu warten, der gerade auf den Server wartet.
     state: AtomicU32,
+    /// Ist die Verbindung verschlüsselt?
+    sealed: AtomicBool,
     /// Das Netz, in dem der Benutzer ihn verbunden hat
     net: String,
     link: Mutex<Link>,
@@ -108,6 +110,7 @@ impl Server {
                 *link = match client {
                     Ok(client) => {
                         self.state.store(SHARE_READY, Relaxed);
+                        self.sealed.store(client.is_sealed(), Relaxed);
                         Link::Up { client, number: NUMBER.fetch_add(1, Relaxed) }
                     }
                     Err(error) => {
@@ -425,7 +428,7 @@ pub fn change(caller: &Arc<Process>, token: &Token, action: u32, letter: u32, ad
         (None, Some(address)) => {
             Line::permit(caller, address)?;
             let new = Arc::new(Server { owner: token.user.clone(), name: server.into(), address, gone: AtomicBool::new(false), open: Mutex::new(BTreeMap::new()),
-                login: Mutex::new(Arc::new(Login { user: user.into(), domain: domain.into(), password: Secret::new(password.as_bytes()) })), state: AtomicU32::new(SHARE_WAITS),
+                login: Mutex::new(Arc::new(Login { user: user.into(), domain: domain.into(), password: Secret::new(password.as_bytes()) })), state: AtomicU32::new(SHARE_WAITS), sealed: AtomicBool::new(false),
                 net: if action == SHARE_CONNECT { here() } else { net.into() }, link: Mutex::new(Link::Down { again: 0 }) });
             if action == SHARE_CONNECT {
                 new.with(None, PATIENCE, |client, _| if share.is_empty() { Ok(0) } else { client.tree(share) })?;
@@ -521,17 +524,33 @@ pub fn query(token: &Token, server: &str) -> Result<String, Status> {
     admits(token)?;
     if !server.is_empty() {
         let server = server_of(token, server).ok_or(Status::BAD_NETWORK_PATH)?;
-        let shares = server.with(None, PATIENCE, |client, _| client.shares())?;
+        let shares = server.with(None, PATIENCE, |client, _| {
+            let shares = client.shares()?;
+            let mut all = Vec::with_capacity(shares.len());
+            for (at, share) in shares.into_iter().enumerate() {
+                // Jede fragt den Server einmal. Bei sehr vielen bleibt es offen.
+                let rights = if share.kind != 0 || at >= MOST_PLACES { "" } else {
+                    match client.can_write(&share.name) {
+                        Ok(true) => "w",
+                        Ok(false) => "r",
+                        Err(Error::Status(_)) => "-",
+                        Err(error) => return Err(error),
+                    }
+                };
+                all.push((share, rights));
+            }
+            Ok(all)
+        })?;
         let clean = |text: &str| text.chars().filter(|c| !c.is_control()).collect::<String>();
         // Was sich nicht öffnen ließe, steht auch nicht da.
-        return Ok(shares.iter().filter(|share| is_name(&share.name)).map(|share| format!("{}|{}|{}\n", share.name, share.kind, clean(&share.about))).collect());
+        return Ok(shares.iter().filter(|(share, _)| is_name(&share.name)).map(|(share, rights)| format!("{}|{}|{rights}|{}\n", share.name, share.kind, clean(&share.about))).collect());
     }
     let row = |server: &Server, place: Option<&Place>| {
         let state = server.state.load(Relaxed);
         let ip: String = server.address.ip.iter().map(|byte| format!("{byte:02x}")).collect();
         let letter = place.and_then(|place| place.letter).map_or_else(String::new, |letter| char::from(letter).into());
         let (user, share) = (server.login.lock().user.clone(), place.map_or("", |place| &place.share));
-        format!("{letter}|\\\\{}\\{share}|{user}|{state}|{}|{ip}\n", server.name, server.net)
+        format!("{letter}|\\\\{}\\{share}|{user}|{state}|{}|{ip}|{}\n", server.name, server.net, u32::from(server.sealed.load(Relaxed)))
     };
     let places = PLACES.lock();
     let mut all: String = places.iter().filter(|place| place.server.owner == token.user).map(|place| row(&place.server, Some(place))).collect();

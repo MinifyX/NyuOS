@@ -396,6 +396,7 @@ fn naming() {
     }
     assert_eq!([number(0), number(999), number(1000), number(1_234_567)], ["0", "999", "1.000", "1.234.567"]);
     assert_eq!((text(&parent(&units(r"C:\a\b")).unwrap()), text(&parent(&units(r"C:\a")).unwrap()), parent(&units(r"C:\"))), (r"C:\a".into(), r"C:\".into(), None));
+    assert_eq!((text(&parent(&units(r"\\nas\Fotos")).unwrap()), parent(&units(r"\\nas"))), (r"\\nas".into(), None));
     assert_eq!((text(name(&units(r"C:\a\b.c"))), text(name(&units(r"C:\")))), ("b.c".into(), r"C:\".into()));
     assert!(inside(&units(r"C:\Ab"), &units(r"c:\aB\x")) && !inside(&units(r"C:\ab"), &units(r"C:\abc")) && inside(&units(r"C:\"), &units(r"C:\x")));
     for good in ["a", ".git", "a.b.c", "COM10", "Konto", "nul_", "ü ß"] {

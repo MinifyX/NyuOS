@@ -112,7 +112,7 @@ pub struct Page {
     /// So viele davon sind Karten.
     pub cards: usize,
     /// Wo die Auswahl zwischen zuletzt Benutztem und Favoriten anfängt
-    choice: i32,
+    pub choice: i32,
     pub height: i32,
 }
 impl Page {
