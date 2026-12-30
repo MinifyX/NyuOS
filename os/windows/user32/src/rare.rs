@@ -180,3 +180,8 @@ refuse! {
     // Listen mit Dateien füllt heute jedes Programm selbst.
     NOT_SUPPORTED => i32 = 0 => DlgDirListA(5) DlgDirListW(5) DlgDirSelectExA(4) DlgDirSelectExW(4) DrawStateA(10) DrawStateW(10);
 }
+/// Ob ein Fenster hängt, sieht nur der Kernel, und der verrät es fremden Programmen nicht. Er fragt selbst, wenn jemand es schließen will.
+#[bridge::export]
+pub extern "system" fn IsHungAppWindow(_window: u64) -> i32 {
+    0
+}

@@ -23,6 +23,15 @@ pub unsafe extern "system" fn GlobalMemoryStatusEx(status: *mut [nt::Full; 8]) -
     status.write_unaligned([64 | load << 32, all, free, all, free, addresses, addresses, 0]);
     1
 }
+/// In KiB. Was die Firmware für sich behält, fehlt darin, denn die Liste der Speicherriegel liest hier niemand.
+#[bridge::export]
+pub unsafe extern "system" fn GetPhysicallyInstalledSystemMemory(size: *mut nt::Full) -> i32 {
+    if size.is_null() {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    size.write_unaligned(memory()[0] >> 10);
+    1
+}
 /// MEMORYSTATUS: dasselbe, aber so breit wie ein Zeiger. Was nicht hineinpasst, wird zur größten Zahl.
 #[bridge::export]
 pub unsafe extern "system" fn GlobalMemoryStatus(status: *mut u8) {
@@ -366,6 +375,10 @@ pub extern "system" fn GetCurrentPackageFullName(_length: *mut u32, _name: *mut 
 }
 #[bridge::export]
 pub extern "system" fn GetCurrentPackageFamilyName(_length: *mut u32, _name: *mut u16) -> u32 {
+    15700
+}
+#[bridge::export]
+pub extern "system" fn GetCurrentPackagePath(_length: *mut u32, _path: *mut u16) -> u32 {
     15700
 }
 #[bridge::export]

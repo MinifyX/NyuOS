@@ -121,6 +121,40 @@ pub unsafe extern "system" fn PackageFamilyNameFromFullName(full: *const u16, si
         None => ERROR_INVALID_PARAMETER,
     }
 }
+/// Zu welchem Paket gehört ein Prozess? Installiert ist keins.
+#[bridge::export]
+pub unsafe extern "system" fn GetPackageFamilyName(process: u64, size: *mut u32, buffer: *mut u16) -> u32 {
+    const NO_PACKAGE: u32 = 15700;
+    if process == 0 || is_wrong(size, buffer) { ERROR_INVALID_PARAMETER } else { NO_PACKAGE }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetApplicationUserModelId(process: u64, size: *mut u32, buffer: *mut u16) -> u32 {
+    const NO_APPLICATION: u32 = 15703;
+    if process == 0 || is_wrong(size, buffer) { ERROR_INVALID_PARAMETER } else { NO_APPLICATION }
+}
+#[bridge::export]
+pub unsafe extern "system" fn FindPackagesByPackageFamily(family: *const u16, filters: u32, count: *mut u32, _names: *mut Word, length: *mut u32, _buffer: *mut u16,
+    _properties: *mut u32) -> u32 {
+    if family.is_null() || filters == 0 || count.is_null() || length.is_null() {
+        return ERROR_INVALID_PARAMETER;
+    }
+    let family = String::from_utf16_lossy(text::slice(family));
+    if !family.split_once('_').is_some_and(|(name, publisher)| is_name(name) && is_publisher(publisher)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    count.write(0);
+    length.write(0);
+    0
+}
+#[bridge::export]
+pub unsafe extern "system" fn OpenPackageInfoByFullName(full: *const u16, _reserved: u32, package: *mut Word) -> u32 {
+    if full.is_null() || package.is_null() || split(&String::from_utf16_lossy(text::slice(full))).is_none() { ERROR_INVALID_PARAMETER } else { ERROR_NOT_FOUND }
+}
+/// Ein geöffnetes Paket gibt es nicht, also ist auch keine Angabe dazu gültig.
+#[bridge::export]
+pub extern "system" fn GetPackageApplicationIds(_package: u64, _size: *mut u32, _buffer: *mut u8, _count: *mut u32) -> u32 {
+    ERROR_INVALID_PARAMETER
+}
 /// Name und Kennung des Herausgebers. Fehlt sie, folgt sie aus seinem vollen Namen.
 unsafe fn family(id: &Id) -> Option<(String, String)> {
     let name = read(id.name).filter(|name| is_name(name))?;

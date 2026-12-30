@@ -65,6 +65,33 @@ pub unsafe extern "system" fn SHGetPathFromIDListEx(list: *const u8, target: *mu
 pub unsafe extern "system" fn SHGetPathFromIDListW(list: *const u8, target: *mut u16) -> i32 {
     SHGetPathFromIDListEx(list, target, 260, 0)
 }
+/// Der Speicher gehört danach dem Programm (`CoTaskMemFree`).
+#[bridge::export]
+pub unsafe extern "system" fn SHGetNameFromIDList(list: *const u8, kind: u32, name: *mut *mut u16) -> i32 {
+    const SHOWN: u32 = 0;
+    const FULL: [u32; 3] = [0x8002_8000, 0x8004_c000, 0x8005_8000]; // zum Einlesen, zum Bearbeiten, als Pfad
+    if name.is_null() {
+        return INVALID;
+    }
+    name.write(core::ptr::null_mut());
+    let Some(path) = path(list) else { return INVALID };
+    let shown = match path.iter().rposition(|&unit| unit == 92) {
+        Some(at) if at + 1 < path.len() => &path[at + 1..],
+        _ => &path[..],
+    };
+    let text = match kind {
+        SHOWN => shown,
+        _ if FULL.contains(&kind) => &path[..],
+        _ => return INVALID,
+    };
+    let block = RtlAllocateHeap(client::heap(), 8, 2 * text.len() + 2).cast::<u16>();
+    if block.is_null() {
+        return 0x8007_000e_u32 as i32; // E_OUTOFMEMORY
+    }
+    core::ptr::copy_nonoverlapping(text.as_ptr(), block, text.len());
+    name.write(block);
+    0
+}
 /// `null`, wenn es den Pfad nicht gibt, wie unter Windows
 #[bridge::export]
 pub unsafe extern "system" fn ILCreateFromPathW(name: *const u16) -> *mut u8 {

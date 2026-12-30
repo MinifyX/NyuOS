@@ -2186,17 +2186,41 @@ impl Call<'_> {
         user::write_bytes(buffer, &facts)?;
         DONE
     }
+    /// Der ganze Pfad zu einem Namen, der ab einem geöffneten Ordner zählt. Aus dem führt er nie heraus: `..` ist kein gültiger Name.
+    /// Danach gelten dieselben Prüfungen wie bei jedem anderen Pfad, das Handle selbst gibt keine Rechte weiter.
+    fn below<'a>(&self, root: u64, name: u64, buffer: &'a mut [u16; MAX_PATH]) -> Result<&'a mut [u16], Status> {
+        const SEPARATOR: u16 = b'\\' as u16;
+        check_memory()?;
+        let file = self.get(root, 0, |object| if let Object::File(file) = object { Some(file) } else { None })?;
+        // An der Stelle eines gelöschten Ordners kann längst ein anderer liegen.
+        if file.is_gone() || file.is_deleted() {
+            return Err(Status::DELETE_PENDING);
+        }
+        let mut path: Vec<u16> = r"\??\".encode_utf16().chain(file.folder().full_path()).collect();
+        let name = read_text(name, buffer)?;
+        if name.first() == Some(&SEPARATOR) {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        if !name.is_empty() {
+            if path.last() != Some(&SEPARATOR) {
+                path.push(SEPARATOR);
+            }
+            path.extend_from_slice(name);
+        }
+        let units = buffer.get_mut(..path.len()).ok_or(Status::NAME_TOO_LONG)?;
+        units.copy_from_slice(&path);
+        Ok(units)
+    }
     /// Öffnet eine Datei nur kurz, um ihre Angaben zu lesen.
     fn look_at(&self, attributes: u64) -> Result<fat::File, Status> {
         let [length, root, name, flags, _descriptor, _quality]: [u64; 6] = read(attributes)?;
         if length as u32 != 48 {
             return Err(Status::INVALID_PARAMETER);
         }
-        if root != 0 || flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0 {
-            return Err(Status::NOT_SUPPORTED);
-        }
+        check_file_flags(flags as u32)?;
         let mut path = [0u16; MAX_PATH];
-        let path = on_drive(read_text(name, &mut path)?).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+        let path = if root == 0 { read_text(name, &mut path)? } else { self.below(root, name, &mut path)? };
+        let path = on_drive(path).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
         check_memory()?;
         // Geräte haben keine solchen Angaben.
         if path.len() == 3 && path.iter().zip(*b"NUL").all(|(&c, name)| c & !0x20 == name.into()) || pipe_name(path).is_some() {
@@ -2211,8 +2235,8 @@ impl Call<'_> {
         if length as u32 != 48 {
             return Err(Status::INVALID_PARAMETER);
         }
-        if root != 0 || flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0
-            || options & FILE_OPEN_BY_FILE_ID != 0 {
+        check_file_flags(flags as u32)?;
+        if options & FILE_OPEN_BY_FILE_ID != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
         let inherit = flags as u32 & OBJ_INHERIT != 0;
@@ -2222,7 +2246,7 @@ impl Call<'_> {
             return Err(Status::INVALID_PARAMETER);
         }
         let mut path = [0u16; MAX_PATH];
-        let path = read_text(name, &mut path)?;
+        let path = if root == 0 { read_text(name, &mut path)? } else { self.below(root, name, &mut path)? };
         if network::afd::is_name(path) {
             return self.open_afd(target, result, &request, inherit);
         }
@@ -4922,6 +4946,16 @@ fn object_name(attributes: u64, buffer: &mut [u16; MAX_PATH]) -> Result<(Option<
         return Err(Status::OBJECT_PATH_NOT_FOUND);
     }
     Ok((Some(name), flags))
+}
+
+/// Merkmale beim Öffnen einer Datei
+fn check_file_flags(flags: u32) -> Result<(), Status> {
+    const KNOWN: u32 = 0x1ff2; // OBJ_VALID_ATTRIBUTES
+    match flags {
+        _ if flags & !KNOWN != 0 => Err(Status::INVALID_PARAMETER),
+        _ if flags & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT | OBJ_DONT_REPARSE) != 0 => Err(Status::NOT_SUPPORTED),
+        _ => Ok(()),
+    }
 }
 
 /// Für Objekte ohne Namen. Liefert die Merkmale.

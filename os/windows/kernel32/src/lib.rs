@@ -35,6 +35,7 @@ mod messages;
 mod missing;
 mod module;
 mod pipe;
+mod private;
 mod older;
 mod oldpool;
 mod order;

@@ -103,6 +103,7 @@ mod basis;
 mod gaps;
 mod updater;
 mod setups;
+mod webview;
 mod ground;
 mod cycles;
 mod images;
@@ -415,6 +416,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&gaps::run(), include_str!("gaps.txt"));
             same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
+            same(&webview::run(), include_str!("webview.txt"));
             setups::dropped();
             same(&calm::run(), include_str!("calm.txt"));
             same(&dead::run(), include_str!("dead.txt"));

@@ -695,6 +695,8 @@ pub const SYSTEM_MEMORY: u32 = 0x4e00;
 pub const SYSTEM_RANDOM: u32 = 0x4e01;
 /// Groß und klein ist ohnehin immer egal.
 pub const OBJ_CASE_INSENSITIVE: u32 = 0x40;
+/// Umleitungen auf dem Weg sind verboten. Hier gibt es keine.
+pub const OBJ_DONT_REPARSE: u32 = 0x1000;
 pub const FILE_SHARE_READ: u32 = 1;
 pub const FILE_SHARE_WRITE: u32 = 2;
 pub const FILE_SHARE_DELETE: u32 = 4;

@@ -1,0 +1,32 @@
+Raum: ohne 3, neu 0, nochmal 183, geöffnet 0, andere Grenze 3
+Sperre: neu true 0, dort 0, außerhalb 2
+zu true true
+Land 3 DE, Platz 3, zu klein 0 122
+Arbeitsspeicher 1 true 10, eingebaut 1 true
+Sprachen 1 true true
+Paket 15700 15703 87, Familie 87 0 0, Familie 0 0 0, Familie 0 0 0, Familie 87 0 0, öffnen 1168 87
+Warten 0/1 0/1 80010115/9 80010115/9 80010120/0
+[a b] 1 [a] 0 [] 1 [A1] 1 [] 0 
+0: 0 Windows
+80028000: 0 C:\Windows
+80058000: 0 C:\Windows
+hängt 0
+ab dem Ordner [System32] 1: 0 0
+ab dem Ordner [System32] 40: c00000ba c00000ba
+ab dem Ordner [SYSTEM32\kernel32.dll] 40: 0 0
+ab dem Ordner [System32\kernel32.dll] 1: c0000103 c0000103
+ab dem Ordner [System32\] 1: 0 0
+ab dem Ordner [] 1: 0 0
+ab dem Ordner [fehlt.nyu] 40: c0000034 c0000034
+ab dem Ordner [fehlt\fehlt.nyu] 40: c000003a c000003a
+ab dem Ordner [..\Windows] 1: c0000033 c0000033
+ab dem Ordner [.] 1: c0000033 c0000033
+ab dem Ordner [\System32] 1: c000000d c000000d
+ab dem Ordner [\??\C:\Windows] 1: c000000d c000000d
+ab dem Ordner [C:\Windows] 1: c0000033 c0000033
+ab dem Ordner [System32\\kernel32.dll] 40: c0000033 c0000033
+ab dem Ordner [a*b] 40: c0000033 c0000033
+ab einer Datei: c000003a 0
+ab etwas anderem: c0000024 c0000008
+ganzer Pfad: 0 0
+unbekanntes Merkmal: c000000d

@@ -88,6 +88,20 @@ pub unsafe extern "system" fn GetGeoInfoW(place: i32, kind: u32, buffer: *mut u1
     };
     write_names(buffer, size, text)
 }
+#[bridge::export]
+pub unsafe extern "system" fn GetGeoInfoA(place: i32, kind: u32, buffer: *mut u8, size: i32, language: u16) -> i32 {
+    let mut text = [0u16; 32];
+    let length = GetGeoInfoW(place, kind, text.as_mut_ptr(), 32, language);
+    if length == 0 || size == 0 {
+        return length;
+    }
+    if size < length {
+        return fail(ERROR_INSUFFICIENT_BUFFER);
+    }
+    // Hier kommen nur einfache Buchstaben vor.
+    (0..length as usize).for_each(|at| buffer.add(at).write(text[at] as u8));
+    length
+}
 /// Sprachen der Oberfläche, jede mit 0 am Ende und dahinter noch einer
 #[bridge::export]
 pub unsafe extern "system" fn GetUserPreferredUILanguages(flags: u32, count: *mut u32, buffer: *mut u16, size: *mut u32) -> i32 {
@@ -97,6 +111,16 @@ pub unsafe extern "system" fn GetUserPreferredUILanguages(flags: u32, count: *mu
         _ => return fail(ERROR_INVALID_PARAMETER),
     };
     write_languages(name, 1, count, buffer, size)
+}
+/// Der Rechner hat dieselbe wie der Benutzer.
+#[bridge::export]
+pub unsafe extern "system" fn GetSystemPreferredUILanguages(flags: u32, count: *mut u32, buffer: *mut u16, size: *mut u32) -> i32 {
+    GetUserPreferredUILanguages(flags, count, buffer, size)
+}
+/// Als Nummer. Eine eigene hat kein Thread.
+#[bridge::export]
+pub extern "system" fn GetThreadUILanguage() -> u16 {
+    0x407
 }
 /// Dasselbe für den laufenden Thread, mit dem, was gilt, wenn es etwas in der ersten nicht gibt. Eigene Sprachen hat kein Thread.
 #[bridge::export]
