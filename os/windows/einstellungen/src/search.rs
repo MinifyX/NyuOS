@@ -47,7 +47,7 @@ pub const TOPICS: [(&str, &str, usize); 92] = [
     ("Eigene Farben der Konsole", "konsole terminal cmd hintergrund text farbe", COLORS),
     ("Hell, gedämpft oder dunkel", "darkmode dark mode dunkelmodus dunkles design nachtmodus helligkeit weiß schwarz augen abends", LOOK),
     ("Dunkel nach Uhrzeit", "darkmode automatisch abends nachts zeitplan sonnenuntergang wechsel", DAY),
-    ("Einfärben", "farbe farben farbig akzent thema theme erscheinungsbild symbole apps icons design darstellung", TINTS),
+    ("Einfärben", "farbe farben farbig akzent akzentfarbe hintergrundbild thema theme erscheinungsbild symbole apps icons design darstellung", TINTS),
     ("Sperrbild", "sperrbildschirm lockscreen anmeldebild uhr ring vorlage hintergrund motiv schrift", LOCK),
     ("Benutzer beim Anmelden", "namen verstecken anmeldebild login", LOCK),
     ("Sperren und Anmelden gestalten", "editor bausteine raster verschieben anordnen effekte pinsel schnee regen nebel sterne", LOCK),

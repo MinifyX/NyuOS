@@ -61,6 +61,14 @@ fn wallpaper() {
         crate::shell::apply_settings();
         assert!(crate::desktop::tint() == now, "Farbe {choice} kam nicht wieder");
     }
+    // Aus dem Bild wechselt sie mit ihm, aber nur, solange überhaupt eingefärbt wird.
+    let mut colors = Vec::new();
+    for order in ["/farbe bild", "/setze ring-rosa", "/farbe aus", "/setze ring-hell", "/farbe 1f9d76", "/setze ring-rosa", "/farbe aus"] {
+        STARTING.store(true, Relaxed);
+        run("Einstellungen", order, 0);
+        colors.push(crate::desktop::tint());
+    }
+    assert!(colors[0].is_some() && colors[1].is_some() && colors[0] != colors[1] && colors[2..] == [None, None, Some(0x1f9d76), Some(0x1f9d76), None], "{colors:x?}");
     STARTING.store(true, Relaxed);
     run("Einstellungen", "/setze ring-hell", 0);
     STARTING.store(false, Relaxed);

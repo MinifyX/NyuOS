@@ -48,10 +48,65 @@ pub fn washed(color: Color, tint: Option<Color>) -> Color {
     // Im Dunkeln fällt derselbe Hauch viel mehr auf.
     if shade >= DARK { mix(shaded(color, shade), readable(tint), amount / 2) } else { mix(shaded(color, shade), soft, amount) }
 }
+/// Der kräftigste Farbton eines Bilds. `None`, wenn es fast nur grau ist.
+pub fn liveliest(pixels: &[Color]) -> Option<Color> {
+    const PARTS: usize = 36;
+    // Je Abschnitt des Farbkreises: Gewicht und die Farben mal Gewicht. Kräftiges zählt im Quadrat, sonst gewinnt immer der Himmel.
+    let mut parts = [[0u64; 4]; PARTS];
+    for &pixel in pixels {
+        let [r, g, b] = [16, 8, 0].map(|shift| (pixel >> shift & 255) as i32);
+        let most = r.max(g).max(b);
+        let strong = most - r.min(g).min(b);
+        if strong < 24 || most < 40 {
+            continue;
+        }
+        let around = if most == r { (g - b) * 60 / strong + 360 } else if most == g { (b - r) * 60 / strong + 120 } else { (r - g) * 60 / strong + 240 };
+        let part = &mut parts[(around % 360) as usize * PARTS / 360];
+        let weight = (strong * strong) as u64;
+        for (sum, add) in part.iter_mut().zip([1, r as u64, g as u64, b as u64]) {
+            *sum += weight * add;
+        }
+    }
+    // Mit beiden Nachbarn, damit eine Farbe auf der Grenze nicht halbiert wird.
+    let near = |at: usize| [PARTS - 1, 0, 1].iter().fold([0; 4], |all: [u64; 4], step| {
+        let part = &parts[(at + step) % PARTS];
+        [0, 1, 2, 3].map(|i| all[i] + part[i])
+    });
+    let [weight, sums @ ..] = (0..PARTS).map(near).max_by_key(|part| part[0])?;
+    // Etwa ein Fünfzigstel des Bilds muss Farbe haben.
+    if weight < pixels.len() as u64 * 70 || weight == 0 {
+        return None;
+    }
+    let mut color = sums.map(|sum| (sum / weight) as i32);
+    let most = color[0].max(color[1]).max(color[2]);
+    let strong = most - color[0].min(color[1]).min(color[2]);
+    // Gemischt wird es matter und in dunklen Bildern zu dunkel. Der Farbton bleibt dabei gleich.
+    let (wanted, top) = ((most * 6 / 10).max(strong), most.max(150));
+    color.iter_mut().for_each(|part| *part = (most - (most - *part) * wanted / strong.max(1)).max(0) * top / most);
+    Some(color.iter().fold(0, |all, &part| all << 8 | part.clamp(0, 255) as u32))
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_strongest_color() {
+        let picture = |parts: &[(Color, usize)]| parts.iter().flat_map(|&(color, count)| core::iter::repeat_n(color, count)).collect::<alloc::vec::Vec<_>>();
+        let near = |one: Color, two: Color| [16, 8, 0].iter().all(|shift| (one >> shift & 255).abs_diff(two >> shift & 255) < 40);
+        // Ein wenig kräftiges Rot schlägt viel blassen Himmel.
+        let red = liveliest(&picture(&[(0xc8d8e8, 900), (0xd02030, 100)])).unwrap();
+        assert!(near(red, 0xd02030), "{red:06x}");
+        // Rot liegt am Anfang und am Ende des Farbkreises.
+        let around = liveliest(&picture(&[(0xe02028, 50), (0xe02820, 50), (0x2060c0, 60)])).unwrap();
+        assert!(near(around, 0xe02424), "{around:06x}");
+        // Dunkles wird heller, bleibt aber derselbe Ton.
+        let dark = liveliest(&picture(&[(0x102050, 1000)])).unwrap();
+        assert!(dark & 255 == 150 && (dark >> 16) < 40, "{dark:06x}");
+        for gray in [&[][..], &[(0x808080, 100)], &[(0x101018, 50), (0xf0eeee, 50)], &[(0x808080, 1000), (0xff0000, 1)]] {
+            assert_eq!(liveliest(&picture(gray)), None);
+        }
+    }
 
     fn contrast(one: Color, two: Color) -> f64 {
         let light = |color: Color| [(16, 0.2126), (8, 0.7152), (0, 0.0722)].map(|(shift, weight)| {

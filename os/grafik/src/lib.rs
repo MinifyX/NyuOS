@@ -51,7 +51,7 @@ pub use pointer::{pointer_area, rainbow, Pointers};
 pub use scale::Scale;
 pub use shade::{is_dark, set_shade, tone};
 pub use shape::{Mask, Path};
-pub use tint::{accent, on_accent, readable, tinted, washed};
+pub use tint::{accent, liveliest, on_accent, readable, tinted, washed};
 pub use wallpaper::{cover, wallpaper, Ring, RINGS};
 
 /// Farbe als 0xRRGGBB

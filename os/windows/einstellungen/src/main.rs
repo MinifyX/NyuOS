@@ -298,6 +298,8 @@ enum Action {
     Tint(bool),
     Color(usize),
     OwnColor,
+    /// Die Farbe kommt aus dem Hintergrundbild oder bleibt, wie sie ist.
+    PictureColor,
     Network(network::Do),
     Adapter(adapter::Do),
     Keys(keys::Do),
@@ -1244,11 +1246,22 @@ unsafe fn choose(window: u64, key: &str) {
         app.grounds.get_mut().forget();
         reread(window);
     }
+    if wallpaper::is_from_picture() {
+        relook(window);
+    }
 }
 unsafe fn recolor(window: u64, color: u32, on: bool) {
     if let Err(message) = wallpaper::set_tint(color, on) {
         MessageBoxW(window, wide(message).as_ptr(), wide(NAME).as_ptr(), 0x30);
     }
+    relook(window);
+}
+/// Wer selbst eine Farbe wählt, will keine aus dem Bild mehr.
+unsafe fn own_color(window: u64, color: u32) {
+    let _ = wallpaper::from_picture(false);
+    recolor(window, color, true);
+}
+unsafe fn relook(window: u64) {
     let look = wallpaper::screen();
     gui::use_shade(look[26]);
     TINT.store(look[19], Relaxed);
@@ -1552,10 +1565,16 @@ unsafe fn act(window: u64, action: Action) {
             recolor(window, wallpaper::tint().0, on);
             scroll(window, 0);
         }
-        Action::Color(i) => recolor(window, wallpaper::SWATCHES[i], true),
+        Action::Color(i) => own_color(window, wallpaper::SWATCHES[i]),
+        Action::PictureColor => {
+            if let Err(message) = wallpaper::from_picture(!wallpaper::is_from_picture()) {
+                MessageBoxW(window, wide(message).as_ptr(), wide(NAME).as_ptr(), 0x30);
+            }
+            relook(window);
+        }
         Action::OwnColor => {
             if let Some(color) = pick_color(window, wallpaper::tint().0) {
-                recolor(window, color, true);
+                own_color(window, color);
             }
         }
         Action::Network(what) => network::act(window, what),
@@ -2338,7 +2357,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(choice) = rest.strip_prefix("/farbe ").map(str::trim) {
         let done = match u32::from_str_radix(choice, 16) {
-            Ok(color) if color <= 0xff_ffff => wallpaper::set_tint(color, true).is_ok(),
+            Ok(color) if color <= 0xff_ffff => wallpaper::set_tint(color, true).is_ok() && wallpaper::from_picture(false).is_ok(),
+            _ if choice == "bild" => wallpaper::from_picture(true).is_ok(),
             _ => choice == "aus" && wallpaper::set_tint(wallpaper::tint().0, false).is_ok(),
         };
         return u32::from(!done);
