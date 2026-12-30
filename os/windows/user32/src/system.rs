@@ -253,7 +253,7 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         0x1b | 0x46 | 0x10 | 0x72 | 0x1002 | 0x1042 => target.cast::<u32>().write(0),
         // Bildschirm ohne Taskleiste
         0x30 => target.cast::<Rect>().write(work_area()),
-        // Breite des Schreibstrichs. Browser zeichnen ihren danach.
+        // Breite des Schreibstrichs. Firefox fragt nicht danach und zeichnet immer einen Punkt.
         0x2006 => target.cast::<u32>().write(crate::input::CARET_WIDTH as u32),
         // Rand um das Feld, das die Tastatur hat, und nach so vielen Millisekunden hört der Strich auf zu blinken
         0x200e | 0x2010 => target.cast::<u32>().write(1),
