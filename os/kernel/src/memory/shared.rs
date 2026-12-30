@@ -57,6 +57,19 @@ unsafe fn fill(page: *mut u8) {
     for feature in [3, 6, 8, 10, 12, 23] {
         page.add(0x274 + feature).write(1);
     }
+    let bits = core::arch::x86_64::__cpuid(1).ecx;
+    let seven = if core::arch::x86_64::__cpuid(0).eax >= 7 { core::arch::x86_64::__cpuid_count(7, 0).ebx } else { 0 };
+    let wide = crate::cpu::has_wide();
+    for (feature, present) in [(13, bits & 1 != 0), (14, bits >> 13 & 1 != 0), (17, wide), (36, bits >> 9 & 1 != 0), (37, bits >> 19 & 1 != 0),
+        (38, bits >> 20 & 1 != 0), (39, wide), (40, wide && seven >> 5 & 1 != 0)] {
+        page.add(0x274 + feature).write(present.into());
+    }
+    if wide {
+        // XSTATE_CONFIGURATION: welche Teile, wie groß alles ist, und je Teil Anfang und Größe
+        page.add(0x3d8).cast::<[u64; 2]>().write([crate::cpu::WIDE_PARTS; 2]);
+        long(0x3e8, (crate::cpu::WIDE_AT + nt::WIDE_SIZE) as u32);
+        page.add(0x3f0).cast::<[u32; 6]>().write([0, 160, 160, 256, 576, 256]);
+    }
     page.add(0x300).cast::<u64>().write(10_000_000);
     long(0x3c0, crate::scheduler::online().count_ones());
     page.add(0x3c4).write(1);

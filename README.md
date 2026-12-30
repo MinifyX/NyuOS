@@ -48,7 +48,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 - Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Symbole der Programme neben der Uhr. Geplant ist eine Übersicht mit allem, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch
-- Verlässliche Installer, Drucken, WLAN und Bluetooth
+- Verlässliche Installer, echte Drucker (als PDF sichern geht), WLAN und Bluetooth
 - Für KI-Agenten: Fenster und ein eigener Bildschirm, ein Protokoll mit Zurückrollen und Schlüssel, die der Agent benutzt, ohne sie zu sehen. Ein Agent wie Claude Code selbst läuft noch nicht, dafür fehlt Node.js
 - Umsteigen von Windows und vom Mac ist geplant: Beim Einrichten holt NyuOS deine Daten vom alten Rechner, von der angesteckten Festplatte oder übers eigene Netz, ohne Internet und ohne Konto. Für einen PC, auf dem schon Windows läuft, ist ein kleines Programm geplant, das NyuOS gleich daneben einrichtet
 - Mehr beim Ton ist geplant: mehrere Kopfhörer und Boxen zugleich, mehrere Mikrofone zu einem gemischt, 3D-Ton über Kopfhörer, eine eigene Mischung für den Stream und ein Künstlermodus, der gar nichts am Ton ändert. Dazu Mischpulte wie das RØDECaster Pro II ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO mit wenig Verzögerung und Bluetooth-Kopfhörer, die auch im Gespräch gut klingen.

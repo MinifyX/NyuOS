@@ -928,7 +928,26 @@ unsafe fn thread_flood() {
 
 /// Füllt alle Register mit einem eigenen Muster und prüft, dass kein anderes Programm
 /// und auch der Kernel nichts davon verändert oder eigene Werte hinterlässt.
+/// Hat jeder Thread seine eigenen oberen Hälften der AVX-Register?
+unsafe fn wide_registers(number: u64, by_call: bool) {
+    let pattern = [number * 0x0101_0101_0101_0101; 4];
+    let wrong: u32;
+    asm!(
+        "vmovups ymm0, [{p}]", "vmovaps ymm7, ymm0", "vmovaps ymm15, ymm0",
+        "test {c}, {c}", "jz 3f",
+        "mov eax, {give_way}", "syscall", "jmp 4f",
+        "3: mov ecx, 200000", "2: dec ecx", "jnz 2b",
+        "4: vxorps ymm0, ymm0, ymm7", "vxorps ymm15, ymm15, [{p}]", "vorps ymm0, ymm0, ymm15",
+        "vxorps ymm7, ymm7, [{p}]", "vorps ymm0, ymm0, ymm7",
+        "xor eax, eax", "vptest ymm0, ymm0", "setnz al", "vzeroupper",
+        p = in(reg) pattern.as_ptr(), c = in(reg) u64::from(by_call), give_way = const number::NtYieldExecution,
+        out("eax") wrong, out("rcx") _, out("r11") _, out("xmm0") _, out("xmm7") _, out("xmm15") _,
+    );
+    assert!(wrong == 0, "obere Hälften verändert");
+}
+
 unsafe fn registers(number: u64) {
+    let wide = core::arch::x86_64::__cpuid(1).ecx >> 27 & 3 == 3;
     let pattern = [number * 0x0101_0101_0101_0101; 2];
     let mut stop = 0u64;
     NtQuerySystemTime(&mut stop);
@@ -958,6 +977,9 @@ unsafe fn registers(number: u64) {
                 out("rsi") _, out("r12") _, out("r13") _, out("r14") _, out("r15") _,
             );
             assert!(wrong == 0, "Register verändert");
+            if wide {
+                wide_registers(number, by_call);
+            }
         }
         NtQuerySystemTime(&mut now);
     }

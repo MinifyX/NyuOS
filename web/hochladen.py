@@ -20,7 +20,7 @@ SOUNDS = {"laden/ton-start.mp3": "SystemStart", "laden/ton-nachricht.mp3": "Noti
 PACK = "laden/nyuos-klaenge-windows.zip"
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
          "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "notepad.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
-         "7zip.webp", "putty.webp", "startmenue.webp", "anmelden.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
+         "7zip.webp", "putty.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",
          *(f"laden/nyuos-ring-{look}{size}.png" for look in LOOKS for size in ("", "-ultrawide", "-superwide", "-macbook")),
          *(f"laden/nyuos-mondnacht{size}.png" for size in ("", "-ultrawide", "-macbook")),

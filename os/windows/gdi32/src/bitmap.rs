@@ -174,12 +174,12 @@ pub extern "system" fn CreateCompatibleBitmap(dc: u64, width: i32, height: i32) 
         return 0;
     }
     // Zu einem Speicher-DC passt, was darin steckt: am Anfang ein Bild mit nur zwei Farben.
-    let inside = gdi.dc(dc).filter(|dc| dc.visible.is_none() && !dc.display && dc.record.is_none()).map(|dc| dc.bitmap);
+    let inside = gdi.dc(dc).filter(|dc| dc.visible.is_none() && !dc.display && dc.record.is_none() && dc.paper.is_none()).map(|dc| dc.bitmap);
     if inside.and_then(|bitmap| gdi.bitmap(bitmap)).is_some_and(|bitmap| bitmap.is_mono()) {
         return Bitmap::plain(width, height, 1).map_or(0, |bitmap| gdi.add(Object::Bitmap(bitmap)));
     }
     // Ein Fenster kann auf einem Bildschirm mit eigener Größe liegen.
-    let scale = gdi.dc(dc).filter(|dc| dc.visible.is_some() || dc.scale != Scale::ONE).map_or_else(screen_scale, |dc| dc.scale);
+    let scale = gdi.dc(dc).filter(|dc| dc.visible.is_some() || dc.scale != Scale::ONE || dc.paper.is_some()).map_or_else(screen_scale, |dc| dc.scale);
     Bitmap::scaled(width, height, scale).map_or(0, |bitmap| gdi.add(Object::Bitmap(bitmap)))
 }
 
@@ -481,7 +481,7 @@ pub unsafe extern "system" fn CreateDIBitmap(dc: u64, header: *const Info, flags
     // Wie `CreateCompatibleBitmap`: Ohne DC oder zu einem mit zwei Farben hat auch das Bild nur zwei.
     let mono = {
         let mut gdi = gdi();
-        let inside = gdi.dc(dc).map(|dc| if dc.visible.is_none() && !dc.display && dc.record.is_none() { dc.bitmap } else { 0 });
+        let inside = gdi.dc(dc).map(|dc| if dc.visible.is_none() && !dc.display && dc.record.is_none() && dc.paper.is_none() { dc.bitmap } else { 0 });
         inside.is_none_or(|bitmap| gdi.bitmap(bitmap).is_some_and(|bitmap| bitmap.is_mono()))
     };
     let Some(mut bitmap) = Bitmap::plain(size.width, size.height.abs(), if mono { 1 } else { 32 }) else { return 0 };

@@ -88,29 +88,7 @@ struct Program {
     thread: Arc<process::Thread>,
     /// `None`, wenn der Thread den Adressraum schon verlassen hat.
     roots: Option<Roots>,
-    float: Box<FloatState>,
-}
-
-/// Gleitkomma- und SSE-Register im Format von `fxsave`. Der Kernel benutzt sie nicht,
-/// sie gehören immer dem zuletzt gelaufenen Programm.
-#[repr(C, align(16))]
-struct FloatState([u8; 512]);
-impl FloatState {
-    /// Grundzustand wie unter Windows.
-    fn new() -> Self {
-        let mut state = [0; 512];
-        state[..2].copy_from_slice(&0x027fu16.to_le_bytes());
-        state[24..28].copy_from_slice(&0x1f80u32.to_le_bytes());
-        FloatState(state)
-    }
-    unsafe fn save(&mut self) {
-        asm!("fxsave64 [{}]", in(reg) self, options(nostack));
-    }
-    unsafe fn load(&self) {
-        // `fninit` löscht auch die Fehleradressen, die manche AMD-CPUs sonst stehen
-        // lassen. Ein Programm könnte daran ein anderes ausspähen.
-        asm!("fninit", "fxrstor64 [{}]", in(reg) self, options(nostack));
-    }
+    float: Box<cpu::FloatState>,
 }
 
 /// Warteschlange. Ein Thread steht immer in höchstens einer.
@@ -504,7 +482,7 @@ impl Scheduler {
     /// Bereitet die CPU auf den neuen Thread vor und liefert dessen Stapel.
     fn prepare(&mut self, old: usize) -> u64 {
         if let Some(program) = &mut self.thread(old).program {
-            unsafe { program.float.save() };
+            program.float.save();
         }
         let me = this_core();
         let Core { current: new, last_process, .. } = self.cores[me];
@@ -519,8 +497,8 @@ impl Scheduler {
                 if let Some(roots) = program.roots {
                     interrupts::switch_program(roots, top, program.thread.block, program.thread.block_32());
                 }
-                program.float.load();
             }
+            program.float.load();
             let process = &program.thread.process;
             cpu::confine(interrupts::core(me), process.token.is_confined() || process.rules.has(rules::STORES));
             if id != last_process {
@@ -692,7 +670,7 @@ pub fn spawn_program(program: Arc<process::Thread>, priority: u8) -> Result<(), 
     let mut new = thread(name.into(), priority, Some(Box::new(|| {})), true)
         .ok_or(Status::NO_MEMORY)?;
     let (roots, affinity) = (Some(program.process.roots()), program.process.clone());
-    new.program = Some(Program { thread: program, roots, float: Box::new(FloatState::new()) });
+    new.program = Some(Program { thread: program, roots, float: Box::new(cpu::FloatState::new()) });
     let mut s = SCHEDULER.lock();
     // Unter der Sperre, sonst entginge der neue Thread einer Änderung, die gerade alle anderen trifft.
     new.allowed = affinity.affinity.load(Relaxed);

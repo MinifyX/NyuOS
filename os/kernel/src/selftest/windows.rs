@@ -748,6 +748,7 @@ pub fn scripts() {
     }
     // Gehört zur Verschlüsselung in `foreign`, dort würde die Zeit knapp.
     run("pruefung", "schluessel", 0);
+    run("pruefung", "drucken", 0);
     println!("Test Skripte: OK");
 }
 
@@ -770,6 +771,7 @@ fn editor() {
     let first = crate::desktop::lock_look();
     crate::desktop::STARTING.store(true, Relaxed);
     run("Einstellungen", "/editor pruefen", 0);
+    run("Einstellungen", "/einrichten pruefen", 0);
     crate::desktop::STARTING.store(false, Relaxed);
     println!("Test Editor allein: OK");
     let reg = |line: &str| assert!(start(r"C:\Windows\System32\reg.exe", &format!(r"{line} /f")) == Status::SUCCESS, "{line}");

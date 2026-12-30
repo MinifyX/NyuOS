@@ -203,7 +203,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Entwürfe** zeigen immer die echten Symbole der Programme
 - **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
 - **Hängt ein Programm,** hilft das X trotzdem: NyuOS fragt, ob es beendet werden soll
-- **Fehlende Schriftzeichen:** Griechisch, Kyrillisch und Japanisch erscheinen als Kästchen
+- **Fehlende Schriftzeichen (gebaut am 30.12.2026, Rest offen):** Noto Sans und Noto Sans CJK liegen in `C:\Windows\Fonts`, DirectWrite nimmt sie für alles, was die gewünschte Schrift nicht hat. Oberfläche, Konsole und `gdi32` haben Griechisch, Kyrillisch, Vietnamesisch, Kana und einfache Zeichen eingebaut (`grafik/schrift/mehr.py`). Offen: Chinesisch und Koreanisch dort, dafür müssten sie die große Datei von der Platte lesen
 - **PIN ohne Enter (gebaut, `kernel/src/desktop/lock.rs`):** Ein Schalter bei der PIN. Ist er an, legt sich ein bunter Ring um das Profilbild, auch schon bei vier Ziffern. Darunter bleibt ein Eingabefeld mit blinkendem Strich und einem Punkt je Ziffer, damit jeder sofort sieht, wo getippt wird. Ein Knopf darin öffnet Ziffern zum Anklicken (Mini, 29.12.2026). Der Ring füllt sich mit jedem Zeichen, das letzte macht ihn voll, und es geht von selbst weiter. Er springt nie, sondern gleitet mit Schwung weiter, auch wenn schnell getippt wird. Ein kleiner Kreis vorn am Ring kann die Zahl der Zeichen zeigen, der Schalter dafür ist ab Werk aus. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
 - **Entwurf fürs Entsperren:** `entsperren-ausprobieren.html` in NyuOS-Design, samt richtigem und falschem Finger von Mini freigegeben am 29.12.2026
 - **Convertibles und Tablets (Mini, 29.12.2026):** NyuOS soll auch auf Laptops gut gehen, die man umklappt oder von der Tastatur nimmt. Das stellt sich selbst um, abschalten geht:
@@ -293,7 +293,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | E2 | FIDO2-Schlüssel über USB, danach Passkeys für Browser (`webauthn.dll`) | nutzt die Karte aus E1 und den vorhandenen USB-Treiber, öffnet das Konto auch ohne TPM. Passkeys brauchen die Browser aus 9.2 |
 | A2 | Schlüssel-Vermittler für KI-Agenten (Abschnitt 14) | braucht A1 und TLS aus 6.7. Muss fertig sein, bevor sich der erste Agent mit einem Anbieter verbindet, auch der Assistent Mello |
 | M1 | Mello als Text in der Suche (Abschnitt 14): eigener Server, Anbieter, Home Assistant. Sie sucht, liest, öffnet und erklärt Markiertes, ändert aber noch nichts. Aussehen freigegeben am 26.12.2026. Dazu die Seite „Berechtigungen“, am selben Tag freigegeben | braucht A1 und A2, TLS und Suche sind da |
-| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Beginnt damit, dass der Kernel AVX sichert | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
+| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Der Kernel sichert AVX seit dem 30.12.2026 | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
 | R1 | Mitschreiben vollständig: jedes fremde Programm statt nur erkannter Installer, falsch Zugeordnetes verschieben, dazu Dienste und Firewall-Regeln gehören zur Spur des Programms, das sie wollte (Abschnitt 15, „Restlos entfernen und Programmübersicht“) | vor R2, sonst bliebe beim Entfernen etwas liegen. Nachträglich lässt es sich nicht nachholen |
 | R2 | Seite „Programme“ mit `appwiz.cpl`, restloses Entfernen und Reste von früher | gehört zu 6.6 und braucht R1. Vor 6.8, denn die Paketverwaltung entfernt auf demselben Weg |
 | Q1 | Infobereich neben der Uhr (Abschnitt 12): Symbole der Programme in der Leiste und als Kacheln mit Namen, mit Klicks, Menüs und Tastatur | der Anfang in `shell32` ist gebaut. Vor 6.8, denn viele Standardprogramme laufen im Hintergrund weiter und wären sonst nicht mehr erreichbar |
@@ -319,7 +319,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | Q4 | „Kennwörter“: Passkeys | nach Q2 und E2 |
 | L1 | Bildschirme mit dem Handy erkennen (Abschnitt 12), im Browser ohne App, dazu Bildschirme drehen | braucht die Handy-Seite aus D1 und die Größe nach Zoll. Hält das Drucken nicht auf |
 | 6.10 | Drucken und Scannen (Abschnitt 12, „Drucken und Scannen“), in fünf Teilen, die einzeln fertig werden: | gehört zum Alltag, Büroprogramme brauchen es |
-| 6.10a | Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
+| 6.10a | gebaut am 30.12.2026: Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
 | 6.10b | Echte Drucker: finden, hinzufügen, Aufträge, Seite in den Einstellungen | braucht die Gerätesuche aus D1. Am USB-Kabel erst mit der Bulk-Übertragung aus 8.2a oder 6.12a |
 | 6.10c | Scannen: App „Scannen“ und Windows-Programme über WIA | braucht Suche und Seite aus 6.10b. Hält die Schritte danach nicht auf. Auffindbarer Text nutzt O1 |
 | 6.10d | Alte Drucker und Scanner mit allen offenen Treibern, die wir mitliefern dürfen, jeder abgeschottet | nach 6.10b und 6.10c, am USB-Kabel erst mit der Bulk-Übertragung. Bis X3 kommen sie mit dem System, danach einzeln. Hält nichts auf |
@@ -411,7 +411,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | S2 | Spielmodus: Spiele erkennen, Hintergrund bremsen oder pausieren, Wirkung messen | erst mit echten Spielen aus 10.2 lässt sich zeigen, ob er etwas bringt |
 | 10.3 | GPU-Berechnung: Blender, DaVinci Resolve | braucht 10.1 |
 | H3 | Bildeffekte für jede Kamera: im Bild bleiben, Hintergrund weich oder ersetzt, Gesicht aufhellen, Reaktionen, nur Stimme | rechnet auf der Grafikkarte, deshalb nach 10.3 |
-| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, sobald der Kernel AVX sichert |
+| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, AVX ist da |
 | 10.4 | Microsoft Office mit allen Programmen (siehe „Microsoft Office“ in Abschnitt 15), Photoshop, Premiere Pro | hängen an Installern, Diensten und Lizenzprüfung der Hersteller |
 
 - GIMP, LibreOffice, Thunderbird und FL Studio kommen ab 6.10 an die Reihe, wenn Installer, Ton und Drucken da sind.
@@ -489,6 +489,9 @@ Darauf bauen auf:
 
 - **Verschlüsselter Zeitabgleich (NTS)**, damit niemand die Zeit fälschen kann. **Gebaut am 25.12.2026**, siehe „Zeitabgleich“ weiter unten. Voreingestellt ist „Automatisch“, als empfohlen markiert: der Server aus dem eigenen Netz, wenn es einen gibt, sonst die PTB, dann Cloudflare. PTB und Cloudflare können NTS und prüfen die Zeit gegen. Bei der Ersteinrichtung und in den Einstellungen lassen sich stattdessen Server aus dem eigenen Land, ein eigener oder gar keiner wählen. Die Server von Microsoft stehen nicht zur Auswahl.
 - **Ersteinrichtung:** In jedem Schritt ist schon eine Antwort ausgewählt und als empfohlen markiert. Wer nur auf „Weiter“ klickt, bekommt ein gutes System.
+  - **Gebaut am 30.12.2026** (`windows/einstellungen/src/setup.rs`, Aufruf `Einstellungen.exe /einrichten`): sechs Seiten für Tastatur und Zeitzone, Konto mit Kennwort und PIN, Name des PCs mit fliegenden Vorschlägen, Aussehen, Schutz und Fertig. Aussehen, Tastatur und Zeitzone gelten sofort, der Rest steht bis zum Ende in `Answers`. Darauf bauen Installer und Antwortdatei auf
+  - Beim allerersten Start legt der Kernel `C:\Windows\Einrichtung.txt` mit „offen“ an und startet sie mit Administratorrechten, deshalb fragt keine Karte nach. Am Ende steht darin „fertig“. Wer von einer älteren Fassung kommt, hat die Datei nicht und sieht nichts davon
+  - **Offen:** Sprache und Land wählen (bisher nur Deutsch), „Standard oder erfahren“, Netzwerk und Zeitserver, prüfen, ob der Name im Netz schon vergeben ist. Der Ordner des Kontos heißt nach dem Umbenennen weiter `C:\Benutzer\Nutzer`
 - **Standard oder erfahren:** Die Ersteinrichtung fragt „Wie soll NyuOS eingestellt sein?“. Empfohlen und ausgewählt ist „Standard“. „Für Erfahrene“ stellt ein paar Dinge anders vor ein, zum Beispiel weniger Rückfragen, und zeigt sie dort gleich mit an. Ein Info-Knopf auf beiden Karten öffnet eine Liste mit wirklich allen Unterschieden nebeneinander. Sie entsteht aus denselben Daten wie die Einstellung selbst und kann deshalb nichts vergessen. Alle Funktionen gibt es in beiden Fällen, und das steht dort auch so, damit niemand glaubt, mit „Standard“ etwas zu verpassen. Es ist keine Betriebsart: Jeder Punkt steht einzeln in den Einstellungen und lässt sich immer ändern. Was nur Profis und Systemintegratoren brauchen, steht nur in den Einstellungen und nicht in der Einrichtung.
 - **Rechtsklick (`desktop/popup.rs`):** Auf dem Schreibtisch, der Taskleiste, einem Programm darin und der Uhr öffnet das Loslassen der rechten Taste ein Menü, mit den Maßen der Programm-Menüs. Drin steht nur, was es schon gibt: Hintergrundbild, Darstellung, Konsole, alle Fenster ausblenden (auch mit Windows+D), Fenster nach vorn holen, neues Fenster, schließen, Lage und Anordnung der Taskleiste, Sekunden und Datum der Uhr, Uhrzeit kopieren, Uhr einstellen. Menüs können Untermenüs und Häkchen haben. Ansicht, Sortieren, Neu und Einfügen kommen mit dem Dateimanager (6.3), der Systemmonitor mit 6.2, Anheften später.
 - **Untermenüs folgen der Maus (gebaut am 23.12.2026, `user32/src/menu.rs`):** Linien von der Maus zu allen vier Ecken des offenen Untermenüs spannen eine unsichtbare Fläche auf, bei jeder Bewegung neu. Solange die Maus darin bleibt, bleibt das Untermenü offen, auch über anderen Einträgen. Verlässt sie die Fläche auf einen anderen Eintrag, wechselt es sofort. Neben dem Menü bleibt es offen, und unter 4 Punkten Weg zählt noch keine Richtung. Das gilt für jedes Menü, auch für die geplanten auf Schreibtisch und Leiste.
@@ -1085,7 +1088,7 @@ Die Hilfen sind schon beim Einrichten, beim Anmelden und auf der Karte für Admi
 2. **Die Tastatur sagt es selbst:** USB-Tastaturen haben dafür ein Feld (`bCountryCode`, 9 ist Deutsch). Viele lassen es auf 0, und PS/2-Tastaturen, also auch die meisten in Notebooks, haben es nicht. Ganz von selbst geht es deshalb nur manchmal. Ein Wert zählt als Vorschlag mit „Stimmt nicht“, nicht als Tatsache.
 3. **Tasten drücken:** NyuOS zeigt ein Zeichen, man drückt die Taste, auf der es steht. Die Lage verrät das Layout. Schon „Z“ trennt QWERTZ, QWERTY und AZERTY, danach fragt es nur noch, was die übrigen unterscheidet („ß“, „Å“, „Ñ“, „£“). Dazu gibt es immer „Diese Taste gibt es nicht“ und „Selbst auswählen“. Der Fragebaum entsteht beim Bauen aus den Layouts selbst.
 
-**Gebaut am 27.12.2026:** alle drei Wege, das Fenster (`windows/einstellungen/src/detect.rs`), die Fragen (`guess.rs`) und die Mitteilung. Sie kommt erst mit der ersten Taste, denn viele Mäuse und Funkempfänger geben sich auch als Tastatur aus. Offen ist die Ersteinrichtung, die es noch nicht gibt.
+**Gebaut am 27.12.2026:** alle drei Wege, das Fenster (`windows/einstellungen/src/detect.rs`), die Fragen (`guess.rs`) und die Mitteilung. Sie kommt erst mit der ersten Taste, denn viele Mäuse und Funkempfänger geben sich auch als Tastatur aus. In der Ersteinrichtung öffnet „Erkennen“ dasselbe Fenster.
 
 Das Fenster kommt bei der Ersteinrichtung, noch vor dem ersten Kennwort, und als Mitteilung, wenn eine unbekannte Tastatur angesteckt wird. Dann drängt es sich nicht vor: Bis dahin gilt das bisherige Layout.
 
@@ -2750,7 +2753,7 @@ Profile der Reihe nach: Eingabe (HID, klassisch und LE) und Akku mit 6.12a. Musi
 
 ### Drucken und Scannen (Wunsch vom 26.12.2026)
 
-Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut oder gemessen ist davon noch nichts. Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
+Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut ist seit dem 30.12.2026 6.10a (`os/pdf`, `gdi32/src/print.rs`, `comdlg32/src/print.rs`, `sysmisc/src/printer.rs`). Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
 
 **Grundsatz: keine Treiber von Herstellern.** NyuOS spricht nur die offenen Verfahren, die aktuelle Geräte von sich aus können. Auch Windows geht dorthin: Seit dem 15.1.2026 kommen [keine neuen Druckertreiber mehr über Windows Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows), und der [geschützte Druckmodus](https://learn.microsoft.com/windows/modern-print/windows-protected-print-mode/more-information-on-windows-protected-print-mode-for-enterprises-and-developers) lässt gar keine fremden mehr zu. Alte Geräte, die einen eigenen Treiber brauchen, bekommen mit 6.10d die offenen Treiber, nach dem Grundsatz aus Abschnitt 5. Bis dahin gehen sie nicht, und NyuOS sagt das gleich beim Suchen. Siehe „Alte Geräte mit Treiber“.
 
@@ -2808,7 +2811,7 @@ Kurz: Windows-Treiber abgeschottet laufen zu lassen geht grundsätzlich, bringt 
 | Scanner über WIA | Ja, am ehesten. Der Treiber ist ein [COM-Objekt in einem Dienst](https://learn.microsoft.com/windows-hardware/drivers/image/wia-architecture-overview) und spricht über wenige Aufrufe mit dem USB-Gerät | der WIA-Dienst für Treiber, Microsofts Hilfsbibliothek und ein Nachbau der Schnittstelle von `usbscan.sys` |
 | Scanner über TWAIN | Ja, aber nicht im scannenden Programm wie unter Windows, sondern in einem Hilfsprozess mit eigenem Fenster | der Vermittler zwischen Programm und Hilfsprozess, oft derselbe USB-Zugang wie bei WIA |
 
-- **Stand bei uns:** `winspool.drv` meldet bisher nur, dass es keinen Drucker gibt. `setupapi` listet Geräte auf, installiert aber nichts.
+- **Stand bei uns:** `winspool.drv` kennt genau einen Drucker, „Als PDF sichern“. `setupapi` listet Geräte auf, installiert aber nichts.
 - **Teile von Microsoft:** Eine Erlaubnis, Unidrv, Pscript5 oder die Klassentreiber mitzuliefern, haben wir nicht gefunden. Also liefern wir sie nicht mit und laden sie auch nicht nach. Ein eigener Unidrv nach der öffentlichen Beschreibung wäre möglich, ist aber ein großes Stück Arbeit.
 - **32 und 64 Bit:** Je Treiber ein Prozess in seiner Breite, der Auftrag geht als Daten hinüber. So kann ein 64-Bit-Programm mit einem alten 32-Bit-Treiber scannen. TWAIN-Treiber sind vermutlich meist 32 Bit, das zeigt erst der Versuch.
 - **Was nie geht:** Treiber, die eine eigene `.sys` im Kernel brauchen, und Installer, Dienste oder Anschlussmonitore mit Systemrechten.
@@ -3445,7 +3448,7 @@ NyuOS liest gedruckten Text aus Scans, Fotos und Screenshots. Umfang und Aussehe
 Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz, ohne Grafikkarte. Es waren drei künstlich erzeugte deutsche Seiten in einer Schriftart, PP-OCR lief mit ONNX Runtime, Tesseract ohne Vorbehandlung der Bilder. Das zeigt die Größenordnung, die Trefferquote mit echten Scans und Fotos muss O1 erst zeigen.
 
 - **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
-- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). Der Kernel lässt AVX heute bewusst nicht zu, weil es beim Threadwechsel noch nicht gesichert wird. Deshalb ist das der erste Teil von O1.
+- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). AVX gibt es seit dem 30.12.2026, dieser erste Teil von O1 ist fertig.
 - **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
 - **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
@@ -3566,7 +3569,7 @@ Die Assistentin heißt **Mello** und hört auf „Hey Mello“, wie der Sprachas
 | Netzziel im Heimnetz oder auf diesem PC aus einem Container heraus | eigener Server, lokales Modell | gebaut mit A1 |
 | Ton und Mikrofon | „Hey Mello“, Vorlesen | Ton in 6.9, Aufnahme stand bisher erst in 9.3 und kommt mit M2 |
 | UI Automation mit echten Elementen | Erklären in Browsern und fremden Programmen | Schnittstelle da, findet noch nichts |
-| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | im Kernel bewusst aus, kommt mit O1 |
+| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | gebaut am 30.12.2026, ohne AVX-512 |
 | Berechnung auf der Grafikkarte | größere Modelle auf diesem PC | 10.3 |
 
 TLS und HTTP gibt es schon, damit gehen Textfragen an Server und Anbieter.
@@ -3752,7 +3755,7 @@ Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2
 - **Vom Chromebook:** Dort läuft kein eigenes Programm, darum übernimmt der Browser: Seite im Heimnetz öffnen, Ordner auswählen, hochladen. USB-Stick und Google Drive gehen auch. Die Platte selbst ist fest verschlüsselt und lässt sich nicht auslesen. Lesezeichen und Kennwörter kommen über einen Export aus Chrome.
 - **Von einem anderen NyuOS:** alles, auch Einstellungen, Programme und Kennwörter.
 - **Übersicht vor dem Start:** Eine Tabelle zeigt, was von welchem System von selbst mitkommt, was neu geladen wird und wo es nur Ersatz gibt. Entwurf `umzug.png` in NyuOS-Design.
-- **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so.
+- **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so gebaut am 30.12.2026.
 - **Eigene Adresse je Rechner (Mini, 29.12.2026):** Beim Einrichten und beim Umzug ist ein PC nie einfach `nyuos.local`, sonst stören sich mehrere gleichzeitig. Jeder bekommt von selbst einen zufälligen Namen wie `roter-fuchs.local`, vorher fragt NyuOS im Netz nach, ob ihn schon jemand hat. Darunter steht die IP-Adresse als Ausweg. Sobald der PC einen Namen hat, gilt der, bei doppeltem Namen mit einer Zahl dahinter.
 - **Reihenfolge:** 1) übers Netz von Windows, 2) Windows-Platte lesen (NTFS aus 8.2c, danach BitLocker), 3) übers Netz vom Mac, 4) fliegender Wechsel, 5) Linux und Chromebook, dazu der Umzug zwischen zwei NyuOS, 6) APFS nur, wenn es jemand wirklich braucht. Voraussetzung ist die Einrichtung auf echten PCs. Der Helfer für Windows lässt sich schon früher bauen und testen.
 - **Derselbe Helfer** für Weg 2 und 3: ein Programm, das Daten sammelt, den PC prüft und auf Wunsch gleich installiert.
@@ -3774,7 +3777,7 @@ Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer,
 Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
 
 1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
-2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. Dafür fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, OLE-Verbunddateien und Zeichnen über Direct2D und DirectWrite.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien, AVX, Direct2D 1.0 und Absätze in DirectWrite sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Direct2D 1.1 mit DXGI.
 3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
 4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
 5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
@@ -3937,7 +3940,7 @@ Bewusst noch offen: Vorräte pro CPU-Kern (mit mehreren Kernen), vorab geleerte 
 - **Ungetestet auf echter Hardware:** QEMU bildet Meltdown, Spectre und MDS nicht nach. Die Tests zeigen nur, dass die Umgehungen nichts kaputt machen, nicht dass sie wirken.
 - **Gerechtigkeit:** Ein Programm kann Shell und andere Programme weder mit vielen Threads noch mit Dauerausgaben aussperren. Hunderte rechnende Threads mit hoher Priorität bremsen das System aber noch stark, dafür braucht es später eine Aufteilung der CPU nach Prozessen.
 - **CPUs ohne UMIP** (vor etwa 2017) verraten Programmen die Lage des Kernels im Speicher. Die zufälligen Adressen helfen dort nicht, die übrigen Schutzgrenzen gelten weiter.
-- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
+- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX-512, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
 
 ### Datenträger und Dateisystem (2.6)
 
@@ -4357,7 +4360,7 @@ Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateie
 - MSXML: kein XSLT, keine Schemas und DTDs, kein SAX, kein XMLHTTP, keine Ereignisse. `async` lädt sofort.
 - Reihenfolge beim Herunterfahren und `IGlobalOptions` werden nur gemerkt. `FormatMessage` antwortet immer auf Deutsch.
 - `cabinet` packt nicht, kennt Quantum nicht und keine Archive über mehrere Dateien.
-- GDI+ kann noch keine Schrift, Farbprofile, Metadateien und kein Speichern. DirectWrite kann noch keine Absätze, keinen senkrechten Text und bei Farbschriften nur solche mit fertigen Bildern (`sbix`).
+- GDI+ kann noch keine Schrift, Farbprofile, Metadateien und kein Speichern. DirectWrite kann noch keinen senkrechten Text, keine Regeln für indische Schriften und bei Farbschriften nur solche mit fertigen Bildern (`sbix`).
 - **Emojis (Wunsch vom 28.12.2026):** Mitgeliefert wird Noto Emoji im 3D-Stil von Google (`os/grafik/schrift/Noto3D.ttf`, OFL), ausgesucht, weil sie Apples Emojis am nächsten kommt und gepflegt wird. Programme bekommen sie über DirectWrite. Firefox und Zen können Bilder in Schriften nicht zeichnen und nehmen ihre eigenen Emojis, deshalb taucht unsere beim Durchzählen der Schriften nicht auf. Offen: gdi32, unsere eigene Oberfläche und die Konsole.
 - Atome gelten je Benutzer. Eingesperrte Programme haben keine gemeinsamen.
 - Wo ein fremdes Fenster liegt und ob es sichtbar ist, erfahren nur dasselbe Programm und von ihm selbst gestartete Hilfsprozesse aus derselben Datei. Bei Windows erfährt es jeder.
@@ -4370,7 +4373,7 @@ Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateie
 - `NotifyChangeEventLog` lässt das Ereignis gesetzt, statt es nur kurz auszulösen.
 - Dynamischer Datenaustausch (DDE), Doppelklickzeit und getauschte Maustasten aus Programmen lehnt `user32` ab.
 - Großschreibung ist wie bei Windows, bis auf seltene neuere Schriften und einen Teil der griechischen Zusatzzeichen.
-- Direct2D, Sicherheitschip (`tbs`), Mailslots, Debugger-Funktionen, ETW und Leistungswerte (`pdh`) sagen ehrlich ab.
+- Direct2D ab 1.1, Sicherheitschip (`tbs`), Mailslots, Debugger-Funktionen, ETW und Leistungswerte (`pdh`) sagen ehrlich ab.
 
 ### Zweite Sicherheitsprüfung (22.12.2026)
 

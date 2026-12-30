@@ -240,14 +240,17 @@ impl Shell {
                 loop {
                     let used = sys::read(handle, &mut piece);
                     // UTF-16 zeigt sich lesbar, alles andere geht unverändert durch.
-                    if core::mem::take(&mut first) && piece[..used].starts_with(&[0xff, 0xfe]) {
+                    let start = core::mem::take(&mut first);
+                    if start && piece[..used].starts_with(&[0xff, 0xfe]) {
                         let mut bytes = piece[2..used].to_vec();
                         bytes.extend(sys::read_rest(handle));
                         let units: Vec<u16> = bytes.chunks_exact(2).map(|unit| u16::from_le_bytes([unit[0], unit[1]])).collect();
                         self.say(&String::from_utf16_lossy(&units));
                         break;
                     }
-                    if used == 0 || sys::is_broken() || !sys::write_all(output, &piece[..used]) {
+                    // Die drei Bytes, an denen man UTF-8 erkennt, sind in der Konsole nur ein leeres Kästchen.
+                    let skip = if start && sys::is_console(output) && piece[..used].starts_with(b"\xef\xbb\xbf") { 3 } else { 0 };
+                    if used == 0 || sys::is_broken() || !sys::write_all(output, &piece[skip..used]) {
                         break;
                     }
                 }

@@ -97,6 +97,20 @@ pub fn about() -> String {
     format!("{} ab {}, dunkel ab {}", if option() & SHADE_MODE == SHADE_DAY { "Hell" } else { "Aus. Hell" }, clock(times[0]), clock(times[2]))
 }
 
+/// Für die Ersteinrichtung: welche der vier Stufen gewählt ist, wie sie heißt und wie sie aussieht
+pub fn mode() -> usize {
+    MODES.iter().position(|mode| mode.1 == option() & SHADE_MODE).unwrap_or(0)
+}
+pub fn mode_name(at: usize) -> &'static str {
+    MODES[at].0
+}
+pub fn number(at: usize) -> u32 {
+    MODES[at].1
+}
+pub fn choose_mode(at: usize) -> Result<(), &'static str> {
+    act(Do::Mode(MODES[at].1))
+}
+
 // ---- Oben auf „Aussehen“ ----
 
 /// Die Kacheln, ihre Karte und die Karte darunter
@@ -127,6 +141,23 @@ fn window(canvas: &mut Canvas, size: (i32, i32), shade: u32) {
         canvas.pill(&Rect::sized(22, top, (size.0 - 24) * part / 100, 6), grafik::mix(own(SURFACE), own(INK), 44));
     }
 }
+/// Die Vorschau einer Stufe
+pub fn tile_picture(size: (i32, i32), mode: u32) -> Option<Surface> {
+    let mut image = Surface::scaled(size.0, size.1, wallpaper::scale(), 0)?;
+    window(&mut Canvas::new(&mut image), size, [0, 100, 150, 0][mode as usize]);
+    if mode == SHADE_DAY {
+        // Rechts von einer schrägen Linie ist es dunkel.
+        if let Some(mut night) = Surface::scaled(size.0, size.1, wallpaper::scale(), 0) {
+            window(&mut Canvas::new(&mut night), size, 150);
+            let (wide, high) = (image.bounds().right, image.bounds().bottom);
+            for y in 0..high {
+                let from = (wide * 56 / 100 - y * wide * 16 / 100 / high.max(1)).clamp(0, wide) as usize;
+                image.row(y)[from..].copy_from_slice(&night.read(y)[from..]);
+            }
+        }
+    }
+    Some(image)
+}
 pub unsafe fn paint(app: &App, dc: u64, area: &Rect) {
     let (tiles, whole, [others, web, row]) = block(area);
     let (now, tone) = (option(), page_color(LOOK));
@@ -142,23 +173,7 @@ pub unsafe fn paint(app: &App, dc: u64, area: &Rect) {
             round(dc, &place.grown(2), 12, color(SURFACE), color(SURFACE));
         }
         let size = (place.width(), place.height());
-        let shade = [0, 100, 150, 0][mode as usize];
-        let image = Surface::scaled(size.0, size.1, wallpaper::scale(), 0).map(|mut image| {
-            window(&mut Canvas::new(&mut image), size, shade);
-            if mode == SHADE_DAY {
-                // Rechts von einer schrägen Linie ist es dunkel.
-                if let Some(mut night) = Surface::scaled(size.0, size.1, wallpaper::scale(), 0) {
-                    window(&mut Canvas::new(&mut night), size, 150);
-                    let (wide, high) = (image.bounds().right, image.bounds().bottom);
-                    for y in 0..high {
-                        let from = (wide * 56 / 100 - y * wide * 16 / 100 / high.max(1)).clamp(0, wide) as usize;
-                        image.row(y)[from..].copy_from_slice(&night.read(y)[from..]);
-                    }
-                }
-            }
-            image
-        });
-        look::framed(dc, &place, 10, SURFACE, image);
+        look::framed(dc, &place, 10, SURFACE, tile_picture(size, mode));
         write(dc, if chosen { app.fonts[1] } else { GetStockObject(17) }, Rect { top: place.bottom + 7, ..*tile }, INK, name, LINE | 1);
     }
     let bit = SHADE_CALM_OTHERS;

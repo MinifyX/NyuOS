@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import fat32, iso, klaenge, schriftnamen
+import browserzeichen, fat32, iso, klaenge, schriftnamen
 import gegennetz
 from gegennetz import Net
 
@@ -65,7 +65,7 @@ TESTS = {
                   "Test Gerechtigkeit: OK", "Test Fensterangriffe: OK", "Test Adressräume: OK",
                   "Test Aufräumen: OK", "Test Programme: OK"],
     # CPU mit Meltdown-Lücke und ohne SMEP/SMAP, alle Umgehungen eingeschaltet.
-    "altecpu": [OK, "Test Meltdown-Schutz: OK", "Test 32 Bit: OK", "Test Trennung: OK", "Test Programme: OK"],
+    "altecpu": [OK, "Test Meltdown-Schutz: OK", "Test 32 Bit: OK", "Test Trennung: OK", "Test AVX: diese CPU kann es nicht", "Test Programme: OK"],
     # Zufällige Aufrufe auf beiden
     "zufall": [OK, "Test Zufall: OK"],
     "zufall-alt": [OK, "Test Zufall: OK"],
@@ -424,6 +424,8 @@ def build(selftest=False, measure=False):
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
+    # Die Tests sollen ohne Internet gleich ausgehen.
+    files |= {} if selftest else browserzeichen.shipped()
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()

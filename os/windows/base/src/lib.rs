@@ -5,6 +5,7 @@ use core::{arch::asm, ffi::c_void};
 
 #[cfg(target_arch = "x86")]
 mod narrow;
+pub mod printer;
 pub mod text;
 
 use nt::Word;

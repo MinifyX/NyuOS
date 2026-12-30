@@ -122,6 +122,37 @@ global_asm!(
     // Alles auf einmal zurückladen geht nur mit iretq. Das ist auch Programmen erlaubt.
     "RtlRestoreContext:",
     "fxrstor64 [rcx + 0x100]",
+    // Stehen die oberen Hälften der AVX-Register dahinter? Wer den Zustand kopiert hat, hat sie womöglich nicht mitgenommen.
+    "test dword ptr [rcx + 0x30], 0x40",
+    "jz 2f",
+    "cmp dword ptr [rcx + 0x4d0], -0x4d0",
+    "jne 2f",
+    "cmp dword ptr [rcx + 0x4e4], 0x140",
+    "jb 2f",
+    "movsxd rax, dword ptr [rcx + 0x4e0]",
+    "lea rax, [rcx + rax + 0x4d0]",
+    "test dword ptr [rax], 4",
+    "jnz 3f",
+    "vzeroupper",
+    "jmp 2f",
+    "3:",
+    "vinsertf128 ymm0, ymm0, [rax + 64], 1",
+    "vinsertf128 ymm1, ymm1, [rax + 80], 1",
+    "vinsertf128 ymm2, ymm2, [rax + 96], 1",
+    "vinsertf128 ymm3, ymm3, [rax + 112], 1",
+    "vinsertf128 ymm4, ymm4, [rax + 128], 1",
+    "vinsertf128 ymm5, ymm5, [rax + 144], 1",
+    "vinsertf128 ymm6, ymm6, [rax + 160], 1",
+    "vinsertf128 ymm7, ymm7, [rax + 176], 1",
+    "vinsertf128 ymm8, ymm8, [rax + 192], 1",
+    "vinsertf128 ymm9, ymm9, [rax + 208], 1",
+    "vinsertf128 ymm10, ymm10, [rax + 224], 1",
+    "vinsertf128 ymm11, ymm11, [rax + 240], 1",
+    "vinsertf128 ymm12, ymm12, [rax + 256], 1",
+    "vinsertf128 ymm13, ymm13, [rax + 272], 1",
+    "vinsertf128 ymm14, ymm14, [rax + 288], 1",
+    "vinsertf128 ymm15, ymm15, [rax + 304], 1",
+    "2:",
     "mov eax, ss",
     "push rax",
     "push qword ptr [rcx + 0x98]",
@@ -554,6 +585,9 @@ pub unsafe extern "system" fn RtlUnwindEx(frame: u64, target: u64, record: *mut 
     }
     context.set_register(0, value);
     context.set(context::RIP, target);
+    // Unterwegs kam vielleicht der Zustand einer Ausnahme hinein. Dessen obere Hälften liegen woanders, und kein Aufrufer rechnet mit ihnen.
+    let flags = context.get(context::FLAGS) & !u64::from(nt::CONTEXT_WIDE);
+    context.set(context::FLAGS, flags);
     RtlRestoreContext(context, null())
 }
 #[bridge::export]

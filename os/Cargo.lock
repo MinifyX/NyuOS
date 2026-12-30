@@ -290,6 +290,7 @@ dependencies = [
  "client",
  "grafik",
  "nt",
+ "pdf",
  "truetype",
 ]
 
@@ -573,6 +574,14 @@ dependencies = [
  "bridge",
  "client",
  "nt",
+]
+
+[[package]]
+name = "pdf"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ordner",
+ "truetype",
 ]
 
 [[package]]
