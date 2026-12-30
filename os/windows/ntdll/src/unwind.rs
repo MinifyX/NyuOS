@@ -202,6 +202,7 @@ unsafe fn skip(context: &mut Context) -> u32 {
         if pc == start::exception_return as *const () as u64 {
             // Hier hat der Kernel eine Ausnahme gemeldet. Weiter geht es dort, wo sie auftrat.
             *context = load(context.rsp() + 0x40);
+            leave_nowhere(context);
         } else if pc == consolidate_return as *const () as u64 {
             *context = load(load(context.rsp() + 0x20));
         } else if pc == unwinder_return as *const () as u64 {
@@ -211,6 +212,16 @@ unsafe fn skip(context: &mut Context) -> u32 {
         } else {
             return done;
         }
+    }
+}
+
+/// Hat das Programm die Adresse 0 aufgerufen, geht es beim Aufrufer weiter. Sonst steht eine 0 für das Ende des Stapels.
+unsafe fn leave_nowhere(context: &mut Context) {
+    let rsp = context.rsp();
+    let limits = [TEB_STACK_LIMIT, TEB_STACK_BASE].map(|at| base::thread_block(at));
+    if context.rip() == 0 && rsp % 8 == 0 && rsp >= limits[0] && rsp + 8 <= limits[1] {
+        context.set(context::RIP, load(rsp));
+        context.set(context::RSP, rsp + 8);
     }
 }
 
@@ -438,6 +449,7 @@ unsafe fn step(context: &mut Context, kind: u8) -> Option<Dispatcher> {
 
 /// Die innersten Stellen, damit eine Absturzmeldung sagt, welche Bibliothek es war.
 unsafe fn trail(mut at: Context) -> nt::Trail {
+    leave_nowhere(&mut at);
     filter::trail(|| {
         let pc = at.rip();
         (pc, step(&mut at, 0).is_some())
@@ -452,6 +464,7 @@ pub unsafe extern "system" fn dispatch(record: *mut Record, context: *mut Contex
         RtlRestoreContext(context, null());
     }
     let mut at = *context;
+    leave_nowhere(&mut at);
     while let Some(mut found) = step(&mut at, EXCEPTION_HANDLER) {
         let Some(handler) = found.handler else { continue };
         if handler(record, found.frame, context, &mut found) == 0 {
