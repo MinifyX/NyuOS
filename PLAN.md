@@ -1334,7 +1334,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
-- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
+- **Umrechnen:** metrisch und imperial in beide Richtungen: Länge, Fläche, Volumen, Gewicht, Tempo, Temperatur, dazu Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
 - **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
 - **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
@@ -1354,7 +1354,7 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
 - **Danach** liegt das Bild in der Zwischenablage und unter „Bilder\Screenshots“. Eine kleine Vorschau unten rechts führt zum Bearbeiten
-- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Geschwärztes ist wirklich weg und nicht nur überdeckt
+- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Solange man bearbeitet, lässt sich jeder Schritt zurücknehmen. Beim Speichern und Kopieren wird alles fest ins Bild gebrannt (Mini, 30.12.2026), Geschwärztes ist dann wirklich weg und nicht nur überdeckt
 - **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
 - **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
 - **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
