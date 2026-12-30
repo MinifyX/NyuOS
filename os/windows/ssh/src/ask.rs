@@ -17,7 +17,7 @@ extern "system" {
     fn SetConsoleCtrlHandler(handler: unsafe extern "system" fn(u32) -> i32, add: i32) -> i32;
 }
 const PROCESSED: u32 = 1;
-const LINES: u32 = 2;
+pub const LINES: u32 = 2;
 const ECHO: u32 = 4;
 
 /// So war die Konsole vorher eingestellt.
@@ -48,7 +48,7 @@ unsafe extern "system" fn leaving(_event: u32) -> i32 {
     restore();
     0
 }
-fn show(handle: u64, text: &str) -> bool {
+pub fn show(handle: u64, text: &str) -> bool {
     let units: Vec<u16> = text.encode_utf16().collect();
     units.chunks(8000).all(|units| unsafe { WriteConsoleW(handle, units.as_ptr(), units.len() as u32, &mut 0, 0) != 0 })
 }
