@@ -282,6 +282,7 @@ pub enum Object {
     Pipe(Arc<pipe::End>),
     /// Ton eines Programms
     Sound(Arc<Stream>),
+    Ear(Arc<crate::sound::ear::Ear>),
     /// Fensterstation
     Station(Arc<Station>),
     Desk(Arc<Desk>),
@@ -308,7 +309,7 @@ impl Object {
             Object::Token(_) => (TOKEN_ALL, 0x2_0008, 0x2_00e0, 0x2_0000),
             Object::Key(_) => (nt::registry::ALL, 0x2_0019, 0x2_0006, 0x2_0019),
             Object::Section(_) => (SECTION_ALL, 0x2_0005, 0x2_0002, 0x2_0008),
-            Object::Socket(_) | Object::Sound(_) => (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA, FILE_READ_DATA, FILE_WRITE_DATA, SYNCHRONIZE),
+            Object::Socket(_) | Object::Sound(_) | Object::Ear(_) => (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA, FILE_READ_DATA, FILE_WRITE_DATA, SYNCHRONIZE),
             Object::Station(_) => (0xf_037f, 0x2_0303, 0x2_001c, 0x2_0060),
             Object::Desk(_) => (0xf_01ff, 0x2_0041, 0x2_00be, 0x2_0100),
             Object::Answer(_) => (FILE_WRITE_DATA, 0, FILE_WRITE_DATA, 0),
@@ -439,7 +440,7 @@ impl Object {
             Object::Reply(reply) => Some(&reply.done),
             Object::Pipe(end) => Some(&end.ready),
             Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console
-                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Pipes | Object::Afd(_) => None,
+                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Ear(_) | Object::Pipes | Object::Afd(_) => None,
         }
     }
 }

@@ -34,6 +34,7 @@ mod fetch;
 mod gallery;
 mod getting;
 mod guess;
+mod hearing;
 mod guard;
 mod hardware;
 mod inches;
@@ -193,7 +194,7 @@ const SAFETY: usize = 11;
 const ABOUT: usize = 12;
 /// Unterseiten und wozu sie gehören. Ihre Nummern fangen hier an, in der Liste links stehen sie nicht.
 const SUB: usize = 100;
-const SUBS: [(&str, usize); 52] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
+const SUBS: [(&str, usize); 53] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
     ("Webbrowser", KINDS), ("E-Mail", KINDS), ("Bilder", KINDS), ("Text", KINDS), ("Musik und Video", KINDS), ("Nach Dateiart festlegen", KINDS),
     ("Zeitzone", CLOCK), ("Uhr stellen", CLOCK), ("Darstellung", CLOCK),
     ("Konsole", LOOK), ("Eigene Farben", LOOK), ("Alle Programme", NETWORK), ("Programm", NETWORK),
@@ -202,7 +203,7 @@ const SUBS: [(&str, usize); 52] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK
     ("Virenschutz", SAFETY), ("Geschützte Ordner", SAFETY), ("Quarantäne", SAFETY), ("Verlauf", SAFETY), ("Ausnahmen", SAFETY), ("Erlaubte Programme", SAFETY), ("Eintrag", SAFETY), ("Fund", SAFETY),
     ("Anmelden", ACCOUNT), ("Bestätigen", SAFETY),
     ("KI-Agenten", SAFETY), ("Agent", SAFETY), (NEW_NAME, SAFETY), ("Bildschirmgröße", SCREEN),
-    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS), ("Klänge", SOUND), ("Klang", SOUND), ("Nach Uhrzeit", LOOK)];
+    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS), ("Klänge", SOUND), ("Klang", SOUND), ("Nach Uhrzeit", LOOK), ("Mikrofon", SOUND)];
 const PICTURE: usize = SUB;
 const LOCK: usize = SUB + 1;
 const BAR: usize = SUB + 2;
@@ -268,6 +269,8 @@ const TONES: usize = SUB + 49;
 const TONE: usize = SUB + 50;
 /// Wann es hell und wann es dunkel ist
 const DAY: usize = SUB + 51;
+/// Welche Programme zuhören dürfen
+const MICROPHONE: usize = SUB + 52;
 /// Platz der Zeilen „Virenschutz“ und „KI-Agenten“ über den Administratorrechten
 const PROTECT: i32 = 2 * look::ROW + look::REST - 6;
 /// Ab dieser Breite des Inhalts steht über einer Unterseite auch, wozu sie gehört.
@@ -335,6 +338,8 @@ enum Action {
     Energy(energy::Do),
     Sound(sound::Do),
     Tone(tones::Do),
+    /// Mikrofon
+    Hearing(hearing::Do),
     About(about::Do),
     Naming(naming::Do),
     Storage(storage::Do),
@@ -376,6 +381,7 @@ struct App {
     bar: taskbar::Page,
     shade: shade::Page,
     tones: tones::Page,
+    hearing: hearing::Page,
     lock: lock::Page,
     account: account::Page,
     signin: signin::Page,
@@ -536,6 +542,7 @@ impl App {
             BAR => (taskbar::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ACCESS => (access::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SOUND => (sound::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            MICROPHONE => (self.hearing.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             TONES | TONE => (self.tones.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ENERGY => (energy::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SAFETY => (clips::bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
@@ -676,6 +683,9 @@ impl App {
         }
         if self.page == SOUND {
             items.extend(sound::items(client, self.scroll));
+        }
+        if self.page == MICROPHONE {
+            items.extend(self.hearing.items(client, self.scroll));
         }
         if matches!(self.page, TONES | TONE) {
             items.extend(self.tones.items(self.page, client, self.scroll));
@@ -1100,6 +1110,10 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
             title(app.scroll);
             sound::paint(app, dc, client, section);
         }
+        MICROPHONE => {
+            title(app.scroll);
+            app.hearing.paint(app, dc, client);
+        }
         TONES | TONE => {
             title(app.scroll);
             app.tones.paint(app, dc, client, section);
@@ -1368,7 +1382,11 @@ unsafe fn act(window: u64, action: Action) {
             app.defaults.leave();
             app.agents.leave();
             app.tones.leave();
-            if matches!(page, TONES | TONE) {
+            if page == MICROPHONE {
+                app.hearing.open();
+                app.network.look_at(window, &app.hearing.paths());
+                SetTimer(window, REFRESH, 1000, 0);
+            } else if matches!(page, TONES | TONE) {
                 app.tones.open();
                 SetTimer(window, REFRESH, 100, 0);
             } else if matches!(page, ADAPTERS | ADAPTER) {
@@ -1502,6 +1520,7 @@ unsafe fn act(window: u64, action: Action) {
             repaint(window);
         }
         Action::Tone(what) => tones::act(window, what),
+        Action::Hearing(what) => hearing::act(window, what),
         Action::Sound(what) => {
             complain(window, sound::act(what));
             scroll(window, 0); // Mit Kanälen ist die Seite länger.
@@ -1847,7 +1866,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -2009,6 +2028,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),
         naming::RENAMED => naming::answered(window, nt::Status(first as u32)),
+        hearing::ANSWERED => hearing::answered(window, nt::Status(first as u32)),
         adapter::ANSWERED => adapter::answered(window, nt::Status(first as u32)),
         shield::CHANGED => shield::changed(window, nt::Status(first as u32)),
         CHANGED => {
@@ -2051,6 +2071,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 if app.clock.refresh() {
                     repaint(window);
                 }
+                return 0;
+            }
+            if app.page == MICROPHONE {
+                hearing::settle(window);
                 return 0;
             }
             if matches!(app.page, TONES | TONE) {

@@ -109,6 +109,7 @@ pub fn interrupt() {
 
 pub fn init() {
     firewall::init();
+    crate::hearing::init();
     let mut card = find_card();
     println!("Netzwerkkarte: {}", card.as_ref().map_or(String::from("nicht gefunden"), |card| alloc::format!("bereit, {}", card.name())));
     let mac = card.as_ref().map_or([2, 0, 0, 0, 0, 1], |card| card.mac());

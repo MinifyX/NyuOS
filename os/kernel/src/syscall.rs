@@ -5,13 +5,13 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{hearing, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
 use core::{fmt::Write, sync::atomic::Ordering::Relaxed};
-use nt::{access::*, afd::*, agent::*, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
+use nt::{access::*, afd::*, agent::*, hearing::HEAR_LIST, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
 
 mod share;
 
@@ -134,6 +134,9 @@ impl Call<'_> {
     }
     fn get_sound(&self, handle: u64, access: u32) -> Result<Arc<sound::Stream>, Status> {
         self.get(handle, access, |o| if let Object::Sound(stream) = o { Some(stream) } else { None })
+    }
+    fn get_ear(&self, handle: u64) -> Result<Arc<sound::ear::Ear>, Status> {
+        self.get(handle, FILE_READ_DATA, |o| if let Object::Ear(ear) = o { Some(ear) } else { None })
     }
     fn get_event(&self, handle: u64, access: u32) -> Result<Arc<Event>, Status> {
         self.get(handle, access, |o| if let Object::Event(e) = o { Some(e) } else { None })
@@ -1033,7 +1036,12 @@ impl Call<'_> {
             NyuOpenSound => {
                 let [target, room] = self.arguments()?;
                 check_memory()?;
-                let stream = sound::open(self.process().id, &self.process().program, room as u32)?;
+                let (process, room) = (self.process(), room as u32);
+                if room & SOUND_HEAR != 0 {
+                    let ear = sound::ear::open(process.id, &process.program, room & !SOUND_HEAR)?;
+                    return self.create(target, FILE_READ_DATA.into(), ear, 0);
+                }
+                let stream = sound::open(process.id, &process.program, room)?;
                 self.create(target, (FILE_READ_DATA | FILE_WRITE_DATA).into(), stream, 0)
             }
             NyuWriteSound => {
@@ -1050,6 +1058,16 @@ impl Call<'_> {
                     sound::change(self.process().program.seat, action as u32, value)?;
                     return DONE;
                 }
+                if let Ok(ear) = self.get_ear(stream) {
+                    match (action as u32, value) {
+                        (SOUND_RUN, 0 | 1) => ear.run(value != 0, self.process()),
+                        (SOUND_FORGET, 0) => ear.forget()?,
+                        (SOUND_EVENT, 0) => ear.set_event(None),
+                        (SOUND_EVENT, _) => ear.set_event(Some(self.get_event(value, EVENT_MODIFY_STATE)?)),
+                        _ => return Err(Status::INVALID_PARAMETER),
+                    }
+                    return DONE;
+                }
                 let stream = self.get_sound(stream, FILE_WRITE_DATA)?;
                 match (action as u32, value) {
                     (SOUND_RUN, 0 | 1) => stream.run(value != 0),
@@ -1063,7 +1081,43 @@ impl Call<'_> {
             }
             NyuQuerySound => {
                 let [stream, target] = self.arguments()?;
-                write(target, if stream == 0 { sound::state(self.process().program.seat) } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
+                write(target, match self.get_ear(stream) {
+                    _ if stream == 0 => sound::state(self.process().program.seat),
+                    Ok(ear) => ear.state(),
+                    Err(_) => self.get_sound(stream, FILE_READ_DATA)?.state(),
+                })?;
+                DONE
+            }
+            NyuReadSound => {
+                let [stream, pairs, count, target] = self.arguments()?;
+                let ear = self.get_ear(stream)?;
+                write(target, 0u32)?;
+                write(target, ear.read(pairs, count as u32)?)?;
+                DONE
+            }
+            NyuMicrophone => {
+                let [action, buffer, length, needed] = self.arguments()?;
+                let (action, length) = (action as u32, length as u32 as usize);
+                let user = self.who()?.user.account_id();
+                if self.who()?.is_confined() {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                if action == HEAR_LIST {
+                    let text = user.map(hearing::list).unwrap_or_default();
+                    write(needed, text.len() as u32)?;
+                    if text.len() > length {
+                        return Err(Status::BUFFER_TOO_SMALL);
+                    }
+                    if !text.is_empty() {
+                        user::write_bytes(buffer, text.as_bytes())?;
+                    }
+                    return DONE;
+                }
+                self.may_change(NO_PARAMETERS)?;
+                let mut bytes = [0; 1024];
+                let place = bytes.get_mut(..length).ok_or(Status::NAME_TOO_LONG)?;
+                user::read_bytes(buffer, place)?;
+                hearing::change(self.process(), action, core::str::from_utf8(place).map_err(|_| Status::OBJECT_NAME_INVALID)?)?;
                 DONE
             }
             NyuTimers => {

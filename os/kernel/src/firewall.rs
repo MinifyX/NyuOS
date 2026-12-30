@@ -337,7 +337,7 @@ pub fn touched(process: u32) {
 }
 /// Das Programm selbst und alle, die in den Prozess eingegriffen haben, ohne seine eigenen Helfer. Dazu, wie viele insgesamt eingegriffen
 /// haben: Sind es später mehr, gilt eine Antwort von vorher nicht für sie.
-fn everyone(process: &Process) -> Result<(Vec<(String, [u8; 32])>, usize), Status> {
+pub fn everyone(process: &Process) -> Result<(Vec<(String, [u8; 32])>, usize), Status> {
     let touched = process.touched.lock().clone();
     let own = identify(&process.program)?;
     let mut others = touched.iter().map(|program| identify(program)).collect::<Result<Vec<_>, _>>()?;
@@ -607,6 +607,7 @@ fn ask_next() -> bool {
             hint: if incoming { "In öffentlichen Netzwerken könnten es auch Fremde erreichen." } else { "Deine Antwort gilt, bis sich das Programm ändert." },
             nets: question.wish.nets,
             here: here().0,
+            microphone: false,
         })
     });
     if let Some(answer) = answer {
@@ -646,6 +647,7 @@ fn ask_place(router: Mac, name: String, wished: bool) {
         hint: "Eine Domäne erkennt NyuOS selbst. In den Einstellungen kannst du die Art jederzeit ändern.",
         nets: if KIND.load(Relaxed) == PRIVATE { PRIVATE } else { PUBLIC },
         here: 0,
+        microphone: false,
     }));
     let Some(answer) = answer else { return };
     let mut here = HERE.lock();
@@ -671,7 +673,7 @@ fn ask_place(router: Mac, name: String, wished: bool) {
     }
 }
 /// Zeigt eine Karte, bis jemand antwortet. Wer den PC sperrt, bekommt sie danach noch einmal. `None`: Die Frage hat sich erledigt.
-fn show(is_open: impl Fn() -> bool, card: impl Fn() -> Card) -> Option<card::Answer> {
+pub fn show(is_open: impl Fn() -> bool, card: impl Fn() -> Card) -> Option<card::Answer> {
     while is_open() {
         match rights::ask_network(card(), &is_open) {
             None => scheduler::sleep_until(time::now() + SECOND),
@@ -681,7 +683,7 @@ fn show(is_open: impl Fn() -> bool, card: impl Fn() -> Card) -> Option<card::Ans
     None
 }
 /// Wer das Programm gemacht hat. Es zählt nur, was in der Datei steht, nach der gefragt wird.
-fn maker(path: &str, wanted: &[u8; 32]) -> Option<String> {
+pub fn maker(path: &str, wanted: &[u8; 32]) -> Option<String> {
     let file = fat::open(&wide(path)).ok()?;
     let version = file.version();
     let signer = signature::signer(&file).ok();

@@ -115,6 +115,7 @@ pub fn touch(own: &Process, other: &Process) -> Result<(), Status> {
         if other.token.agent().is_none() {
             firewall::touched(other.id);
         }
+        crate::hearing::touched(other.id);
     }
     Ok(())
 }

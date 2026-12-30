@@ -17,6 +17,9 @@ const STEP: i32 = 2;
 const ARROW: i32 = 5;
 /// So lange ruht der Regler nach Rad oder Taste, dann kommt der Hinweiston. Gehalten gibt es so nur einen.
 const SETTLE: u64 = 150 * MILLISECOND;
+/// Farbe des Mikrofons, solange jemand mithört, auf hellem und auf dunklem Grund
+const HEARD: Color = super::rights::ORANGE;
+const HEARD_DARK: Color = 0xffb257;
 /// Platz für die Zahl dahinter
 pub const NUMBER: i32 = 46;
 
@@ -36,6 +39,8 @@ pub struct Sound {
     /// Dieser Kanal ist aufgeklappt, und dieses Programm hängt an der Maus.
     pub(super) open: Option<usize>,
     pub(super) carry: Option<Carry>,
+    /// Diese Programme hören gerade am Mikrofon mit, und ob es stumm ist
+    ears: (Vec<String>, bool),
 }
 /// Ein Programm fängt an oder hört auf, oder jemand hat die Lautstärke geändert.
 static CHANGED: AtomicBool = AtomicBool::new(true);
@@ -61,8 +66,11 @@ pub fn renew() {
         return;
     }
     let Some(user) = with(|desktop| desktop.session) else { return };
-    let board = sound::board(user);
-    with(|desktop| if desktop.session == user { desktop.set_board(board) } else { CHANGED.store(true, Relaxed) });
+    let (board, ears) = (sound::board(user), sound::ear::listeners(user));
+    with(|desktop| if desktop.session == user {
+        desktop.set_ears(ears);
+        desktop.set_board(board);
+    } else { CHANGED.store(true, Relaxed) });
 }
 
 fn loud_sign_place(area: &Rect) -> Rect {
@@ -94,6 +102,41 @@ impl Desktop {
             self.sound.board = board;
         }
         self.show_sound();
+    }
+    fn set_ears(&mut self, ears: (Vec<String>, bool)) {
+        if self.sound.ears == ears {
+            return;
+        }
+        self.damage_taskbar();
+        self.sound.ears = ears;
+        self.damage_taskbar();
+        self.fit_control();
+    }
+    /// Hört gerade jemand mit, oder ist das Mikrofon stumm? Nur dann ist etwas davon zu sehen.
+    pub fn shows_microphone(&self) -> bool {
+        !self.sound.ears.0.is_empty() || self.sound.ears.1
+    }
+    pub fn turn_microphone(&mut self) {
+        // Gemerkt wird es im Mischer, `renew` holt es von dort.
+        sound::ear::set_deaf(!self.sound.ears.1);
+    }
+    /// Die Zeile im Kontrollzentrum: wer mithört. Ein Klick macht das Mikrofon stumm.
+    pub fn microphone_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, inks: &Inks) {
+        let (names, deaf) = (&self.sound.ears.0, self.sound.ears.1);
+        let place = Rect::sized(area.left + 12, area.top + (area.height() - 38) / 2, 38, 38);
+        if deaf { paint::plate(canvas, &place, 19, inks.hair) } else { canvas.pill(&place, HEARD) }
+        sign(canvas, if deaf { sign::MICROPHONE_OFF } else { sign::MICROPHONE }, place.left + 9, place.top + 9, 20, if deaf { inks.ink } else { WHITE });
+        let title = match &names[..] {
+            [] => "Mikrofon".into(),
+            [one] => self.start.name_of(one),
+            [one, rest @ ..] => format!("{} und {} weitere", self.start.name_of(one), rest.len()),
+        };
+        let (left, half, wide) = (place.right + 10, area.top + area.height() / 2, NORMAL.width("Stumm schalten", TITLE_SIZE));
+        let room = area.right - 14 - wide - 12 - left;
+        canvas.text_within(cache, &grafik::BOLD, TEXT_SIZE, left, half - 1 - grafik::BOLD.line(TEXT_SIZE), room, &title, inks.ink);
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, half, room, if deaf { "Das Mikrofon ist stumm" } else { "Hört gerade zu" }, inks.second);
+        let text = if deaf { "Einschalten" } else { "Stumm schalten" };
+        canvas.text(cache, &NORMAL, TITLE_SIZE, area.right - 14 - NORMAL.width(text, TITLE_SIZE), half - NORMAL.line(TITLE_SIZE) / 2, text, inks.ink);
     }
     /// Zeichnet alles neu, was die Lautstärke zeigt.
     pub(super) fn show_sound(&mut self) {
@@ -315,12 +358,15 @@ impl Desktop {
             _ => sign::SOUND_LOUD,
         }
     }
-    /// So viel Platz braucht das Zeichen in der Leiste hinter dem für das Netz, entlang der Leiste.
+    /// So viel Platz brauchen Lautsprecher und Mikrofon in der Leiste hinter dem Zeichen für das Netz, entlang der Leiste.
     pub fn sound_long(&self) -> i32 {
-        if self.has_sound() { self.net_size() + if self.dock.look.is_upright() { 8 } else { 10 } } else { 0 }
+        (i32::from(self.has_sound()) + i32::from(self.shows_microphone())) * self.sign_step()
+    }
+    fn sign_step(&self) -> i32 {
+        self.net_size() + if self.dock.look.is_upright() { 8 } else { 10 }
     }
     fn beside_net(&self, net: &Rect) -> Rect {
-        let long = self.sound_long();
+        let long = self.sign_step();
         if self.dock.look.is_upright() { net.moved(0, long) } else { net.moved(long, 0) }
     }
     fn sound_on(&self, at: usize) -> Rect {
@@ -330,6 +376,12 @@ impl Desktop {
         if self.has_sound() {
             let place = self.beside_net(net);
             sign(canvas, self.loud_sign(), place.left, place.top, place.width(), ink);
+        }
+        if self.shows_microphone() {
+            let place = if self.has_sound() { self.beside_net(&self.beside_net(net)) } else { self.beside_net(net) };
+            // Orange fällt neben den anderen Zeichen auf, stumm muss es das nicht.
+            let (strokes, ink) = if self.sound.ears.1 { (sign::MICROPHONE_OFF, ink) } else { (sign::MICROPHONE, if ink == 0xff_ffff { HEARD_DARK } else { HEARD }) };
+            sign(canvas, strokes, place.left, place.top, place.width(), ink);
         }
     }
     /// Ein Regler. `area` ist auch die Fläche, in der er sich anfassen lässt, dahinter steht die Zahl.
@@ -513,6 +565,30 @@ pub fn test() {
             assert_eq!(d.stale(&d.all()), None, "{name}: Anzeige weg");
             d.pretend_sound(None);
             assert!((d.clock_on(0), d.net_on(0)) == (clock, net) && d.sound_on(0).is_empty(), "{name}: Platz bleibt frei");
+        }
+        // Hört jemand mit, steht das Mikrofon in der Leiste und im Kontrollzentrum. Beides verschwindet spurlos.
+        for set in [0, BAR_LEFT, BAR_DOCK] {
+            d.set_bar(Look(set | BAR_MOTION_NONE));
+            d.pretend_sound(Some(board.clone()));
+            d.paint();
+            let (long, clock) = (d.sound_long(), d.clock_on(0));
+            for ears in [(alloc::vec![board.voices[0].path.clone()], false), (board.voices.iter().map(|voice| voice.path.clone()).collect(), false), (Vec::new(), true), (alloc::vec![board.voices[0].path.clone()], true)] {
+                d.set_ears(ears);
+                assert!(d.shows_microphone() && d.sound_long() == 2 * d.sign_step(), "Mikrofon {set:#x}");
+                d.paint();
+                assert_eq!(d.stale(&d.all()), None, "Mikrofon {set:#x}");
+                d.toggle_control(false);
+                d.paint();
+                let (row, slider) = (d.control_place(Part::Deaf).unwrap(), d.control_place(Part::Loud(0)).unwrap());
+                assert!(row.bottom <= slider.top && d.areas_at_bar()[0].meet(&row) == row && d.stale(&d.all()).is_none(), "Mikrofon {set:#x}: {row:?} {slider:?}");
+                d.close_popup();
+            }
+            d.set_ears(Default::default());
+            d.toggle_control(false);
+            assert!((d.sound_long(), d.clock_on(0)) == (long, clock) && d.control_place(Part::Deaf).is_none());
+            d.close_popup();
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "Mikrofon {set:#x}: weg");
         }
         channels::test(d);
         d.sound.due = None;

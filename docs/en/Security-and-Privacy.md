@@ -32,6 +32,12 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 
 You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
 
+## Microphone
+
+- If a program wants to listen for the first time, NyuOS asks you. Without your yes it only hears silence.
+- Your answer applies to your account and exactly this program file. You can change it in the settings under "Ton" (Sound) and "Mikrofon" (Microphone).
+- While a program is listening, there is a microphone next to the clock. The kernel draws it, so no program can hide it.
+
 ## On the go in someone else's network
 
 - **Unrecognized:** In networks you don't know, your PC uses a random address and doesn't tell its name. That way nobody there recognizes it tomorrow. In private networks the real address always applies, so shares and fixed addresses keep working.

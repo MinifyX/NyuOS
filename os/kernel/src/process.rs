@@ -706,6 +706,7 @@ impl Process {
         let handles = self.handles.lock().close();
         drop(handles);
         firewall::forget(self.id);
+        crate::hearing::forget(self.id);
         pipe::process_ended(self.id);
         desktop::mode::ended(self.id);
         input::ended(self);

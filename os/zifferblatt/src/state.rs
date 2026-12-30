@@ -168,6 +168,8 @@ pub enum Job {
     Forget,
     /// Fragt nach einer Aufnahme.
     OpenSound,
+    /// Nimmt auf oder hört damit auf. Was ankommt, geht an `State::more_sound`.
+    Record(bool),
     /// Spielt eine WAV-Datei, die nur im Speicher steht.
     PlaySound(Vec<u8>),
     /// Speichert den fertigen Klang unter diesem Namen und nimmt ihn für diese Anlässe, Stellen in `EVENTS`.
@@ -1122,7 +1124,7 @@ impl State {
             return if self.care.breath.is_some() { 16 } else if self.typing.is_some() { 265 } else if focus { 250 } else { 1000 };
         }
         if self.sound.on {
-            return if self.sound.moves() { 16 } else { 1000 };
+            return if self.sound.records() { 33 } else if self.sound.moves() { 16 } else { 1000 };
         }
         if self.page == Page::Watch && self.clock.watch.since.is_some() {
             return 33;

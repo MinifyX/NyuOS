@@ -186,7 +186,7 @@ impl Desktop {
     /// Was zwischen den Kacheln und dem Rand liegt
     fn around_tiles(&self, view: View) -> i32 {
         if view == View::Main {
-            return 2 * PAD + BUTTON + if self.has_sound() { VOLUME + GAP } else { 0 };
+            return 2 * PAD + BUTTON + if self.has_sound() { VOLUME + GAP } else { 0 } + if self.shows_microphone() { HEARS + GAP } else { 0 };
         }
         HEAD + PAD - GAP + if self.spare_tiles().is_empty() { 0 } else { SPARE.0 + self.spare_rows() * SPARE.1.1 }
     }

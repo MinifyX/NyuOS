@@ -32,6 +32,12 @@ Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein 
 
 Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellungen unter „Netzwerk“. Den Verlauf kannst du löschen oder abschalten. Dort trennst du auch die Verbindung.
 
+## Mikrofon
+
+- Will ein Programm zum ersten Mal zuhören, fragt NyuOS dich. Ohne dein Ja hört es nur Stille.
+- Die Antwort gilt für dein Konto und genau diese Programmdatei. Ändern kannst du sie in den Einstellungen unter „Ton“ und „Mikrofon“.
+- Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Das zeichnet der Kernel, kein Programm kann es verstecken.
+
 ## Unterwegs im fremden Netz
 
 - **Unerkannt:** In fremden Netzen meldet sich dein PC mit einer zufälligen Adresse und nennt seinen Namen nicht. So erkennt ihn dort morgen niemand wieder. In privaten Netzen gilt immer die echte Adresse, damit Freigaben und feste Adressen weiter gehen.

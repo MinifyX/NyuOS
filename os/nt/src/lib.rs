@@ -4,6 +4,7 @@
 #![no_std]
 mod letters;
 pub use letters::upper;
+pub mod hearing;
 pub mod afd;
 pub mod account;
 pub mod agent;
@@ -457,6 +458,8 @@ macro_rules! syscalls {
             200 NyuChangeShare;
             201 NyuQueryShares;
             202 NyuChangePackage;
+            203 NyuReadSound;
+            204 NyuMicrophone;
         }
     };
 }

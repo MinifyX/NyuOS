@@ -14,8 +14,9 @@ pub const FRAMES: usize = 480;
 pub const PIECES: usize = 8;
 const PIECE_BYTES: usize = FRAMES * 4;
 const FORMAT: u16 = 0x0011;
-/// Nummer, unter der Karte und Baustein sich auf diese Töne einigen
+/// Nummern, unter denen Karte und Baustein sich auf diese Töne einigen: was sie spielt und was sie aufnimmt
 const STREAM: u32 = 1;
+const HEARD: u32 = 2;
 
 const REGISTERS: u32 = 0x4000;
 const ABILITIES: u32 = 0x00;
@@ -33,7 +34,7 @@ const LIST_STATUS: u32 = 0x0d;
 const LIST_SIZE: u32 = 0x0e;
 const ENTRIES: usize = 256;
 
-/// Abstände im Block einer Ausgabe
+/// Abstände im Block einer Aufnahme oder Ausgabe
 const FLOW_CONTROL: u32 = 0x00;
 const FLOW_STATUS: u32 = 0x03;
 const FLOW_PLACE: u32 = 0x04;
@@ -49,6 +50,8 @@ const TELL: u32 = 1 << 2;
 const ASK: u32 = 0xf00;
 const ASK_LINKS: u32 = 0xf02;
 const ASK_USE: u32 = 0xf1c;
+/// Steckt etwas in der Buchse?
+const ASK_PLUGGED: u32 = 0xf09;
 const PICK_LINK: u32 = 0x701;
 const POWER: u32 = 0x705;
 const LISTEN: u32 = 0x706;
@@ -62,6 +65,7 @@ const CHILDREN: u32 = 0x04;
 const GROUP: u32 = 0x05;
 const KIND: u32 = 0x09;
 const PIN_ABILITIES: u32 = 0x0c;
+const LEVELS_IN: u32 = 0x0d;
 const LINKS: u32 = 0x0e;
 const LEVELS_OUT: u32 = 0x12;
 /// So viele Teile liegen höchstens zwischen Ausgang und Wandler.
@@ -96,8 +100,15 @@ pub struct Card {
     /// Zwei Listen auf einer Seite: Befehle, dahinter Antworten
     lists: u64,
     seen: usize,
-    /// Der Block unserer Ausgabe
-    flow: u32,
+    /// Unsere Ausgabe
+    play: Flow,
+    /// Das Mikrofon, wenn es eines gibt
+    record: Option<Flow>,
+}
+/// Ein Ring aus Stücken und der Block von Registern dazu
+#[derive(Clone, Copy)]
+struct Flow {
+    block: u32,
     ring: u64,
     running: bool,
 }
@@ -128,7 +139,7 @@ impl Card {
             return None;
         }
         let (lists, ring) = (frames::allocate(0)?, frames::allocate(RING_ORDER)?);
-        let mut card = Card { registers, lists, seen: 0, flow: 0x80 + 0x20 * inputs, ring, running: false };
+        let mut card = Card { registers, lists, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring, running: false }, record: None };
         // Ohne eigene Meldung sieht der Mischer regelmäßig nach.
         if device.enable_single(SOUND).is_none() {
             device.wake();
@@ -143,8 +154,16 @@ impl Card {
             device.silence();
             return None;
         }
-        card.prepare()?;
-        registers.write(ALLOW, 1u32 << 31 | 1 << inputs);
+        card.prepare(card.play, STREAM)?;
+        // Ohne Mikrofon spielt sie trotzdem.
+        if inputs > 0 {
+            for codec in (0..15).filter(|at| present & 1 << at != 0) {
+                if card.record.is_none() && card.wire_microphone(codec).unwrap_or(false) {
+                    card.record = card.open_record();
+                }
+            }
+        }
+        registers.write(ALLOW, 1u32 << 31 | 1 << inputs | u32::from(card.record.is_some()));
         device.claim();
         Some(card)
     }
@@ -300,17 +319,110 @@ impl Card {
         }
         Some(())
     }
-    /// Meldet den Ring an, noch ohne zu spielen.
-    fn prepare(&mut self) -> Option<()> {
-        let (all, flow) = (self.registers, self.flow);
+    fn open_record(&mut self) -> Option<Flow> {
+        let record = Flow { block: 0x80, ring: frames::allocate(RING_ORDER)?, running: false };
+        self.prepare(record, HEARD)?;
+        Some(record)
+    }
+    /// Sucht das beste Mikrofon eines Bausteins und verbindet es mit einem Wandler. Liefert, ob es eines gibt.
+    fn wire_microphone(&mut self, codec: u32) -> Option<bool> {
+        let mut best: Option<(u32, Vec<(u32, u32)>)> = None;
+        for group in self.children(Part(codec, 0))? {
+            let group = Part(codec, group);
+            if self.ask(group, GROUP)? & 0xff != 1 {
+                continue;
+            }
+            for node in self.children(group)? {
+                // 1: Wandler für Aufnahmen, digitale gehören zu optischen Eingängen.
+                let kind = self.ask(Part(codec, node), KIND)?;
+                if kind >> 20 & 15 == 1 && kind & 1 << 9 == 0 && kind & 1 << 8 != 0 {
+                    self.microphones(Part(codec, node), &mut Vec::new(), &mut best)?;
+                }
+            }
+        }
+        let Some((_, way)) = best else { return Some(false) };
+        for &(node, link) in &way {
+            let part = Part(codec, node);
+            let kind = self.ask(part, KIND)?;
+            self.tell(part, POWER, 0)?;
+            match kind >> 20 & 15 {
+                1 => {
+                    self.tell(part, SET_FORMAT, FORMAT.into())?;
+                    self.tell(part, LISTEN, HEARD << 4)?;
+                    self.tell(part, PICK_LINK, link)?;
+                }
+                // Hinein, mit Spannung für das Mikrofon
+                4 => _ = self.tell(part, PIN, 0x24)?,
+                3 => _ = self.tell(part, PICK_LINK, link)?,
+                _ => {}
+            }
+            // Beide Verstärker so, dass sie nichts ändern
+            if kind & 1 << 1 != 0 {
+                let level = self.ask(part, LEVELS_IN)? & 0x7f;
+                self.tell(part, LEVEL, 0x7000 | link << 8 | level)?;
+            }
+            if kind & 1 << 2 != 0 && kind >> 20 & 15 != 4 {
+                let level = self.ask(part, LEVELS_OUT)? & 0x7f;
+                self.tell(part, LEVEL, 0xb000 | level)?;
+            }
+        }
+        Some(true)
+    }
+    /// Alle Wege von hier zu einem Mikrofon. `way` ist der bisherige, `best` der beste mit seiner Note.
+    fn microphones(&mut self, part: Part, way: &mut Vec<(u32, u32)>, best: &mut Option<(u32, Vec<(u32, u32)>)>) -> Option<()> {
+        for (at, node) in self.links(part)?.into_iter().enumerate() {
+            let next = Part(part.0, node);
+            let kind = self.ask(next, KIND)?;
+            way.push((part.1, at as u32));
+            match kind >> 20 & 15 {
+                4 => {
+                    let note = self.note(next)?;
+                    if note > best.as_ref().map_or(0, |best| best.0) {
+                        let mut all = way.clone();
+                        all.push((node, 0));
+                        *best = Some((note, all));
+                    }
+                }
+                2 | 3 if way.len() < DEEPEST && kind & 1 << 8 != 0 => self.microphones(next, way, best)?,
+                _ => {}
+            }
+            way.pop();
+        }
+        Some(())
+    }
+    /// Wie gut ein Anschluss als Mikrofon taugt, 0 gar nicht. Angestecktes gewinnt gegen Eingebautes, das gegen eine leere Buchse.
+    fn note(&mut self, pin: Part) -> Option<u32> {
+        let abilities = self.ask(pin, PIN_ABILITIES)?;
+        let usage = self.tell(pin, ASK_USE, 0)?;
+        // 10 ist ein Mikrofon, 8 ein Eingang für anderen Ton.
+        let microphone = match usage >> 20 & 15 {
+            10 => 1,
+            8 => 0,
+            _ => return Some(0),
+        };
+        if abilities & 1 << 5 == 0 || usage >> 30 == 1 {
+            return Some(0);
+        }
+        let place = if usage >> 30 == 2 {
+            2
+        } else if abilities & 1 << 2 != 0 && self.tell(pin, ASK_PLUGGED, 0)? >> 31 != 0 {
+            3
+        } else {
+            1
+        };
+        Some(place * 2 + microphone)
+    }
+    /// Meldet einen Ring an, noch ohne ihn laufen zu lassen.
+    fn prepare(&mut self, Flow { block: flow, ring, .. }: Flow, number: u32) -> Option<()> {
+        let all = self.registers;
         all.write(flow + FLOW_CONTROL, RESET as u8);
         all.wait(|all| all.read::<u8>(flow + FLOW_CONTROL) & RESET as u8 != 0)?;
         all.write(flow + FLOW_CONTROL, 0u8);
         all.wait(|all| all.read::<u8>(flow + FLOW_CONTROL) & RESET as u8 == 0)?;
-        // Die Liste der Stücke steht auf der Seite hinter Befehlen und Antworten.
-        let list = self.lists + 3072;
+        // Die Listen der Stücke stehen auf der Seite hinter Befehlen und Antworten.
+        let list = self.lists + 3072 + u64::from(number - 1) * 16 * PIECES as u64;
         for at in 0..PIECES {
-            let place = self.ring + (at * PIECE_BYTES) as u64;
+            let place = ring + (at * PIECE_BYTES) as u64;
             unsafe { pointer(list).cast::<[u32; 4]>().add(at).write_volatile([place as u32, (place >> 32) as u32, PIECE_BYTES as u32, 1]) };
         }
         fence(Ordering::SeqCst);
@@ -319,33 +431,66 @@ impl Card {
         all.write(flow + FLOW_LENGTH, (PIECES * PIECE_BYTES) as u32);
         all.write(flow + FLOW_LAST, PIECES as u16 - 1);
         all.write(flow + FLOW_FORMAT, FORMAT);
-        all.write(flow + FLOW_CONTROL + 2, (STREAM << 4) as u8);
+        all.write(flow + FLOW_CONTROL + 2, (number << 4) as u8);
         Some(())
     }
     pub fn run(&mut self, on: bool) {
-        self.running = on;
-        self.registers.write(self.flow + FLOW_CONTROL, if on { (RUN | TELL) as u8 } else { 0 });
+        self.play.running = on;
+        self.registers.write(self.play.block + FLOW_CONTROL, if on { (RUN | TELL) as u8 } else { 0 });
     }
     pub fn is_running(&self) -> bool {
-        self.running
+        self.play.running
+    }
+    pub fn has_microphone(&self) -> bool {
+        self.record.is_some()
+    }
+    /// Startet oder beendet die Aufnahme. Danach steht nichts Altes mehr im Ring.
+    pub fn record(&mut self, on: bool) {
+        let Some(record) = &mut self.record else { return };
+        if record.running != on {
+            record.running = on;
+            self.registers.write(record.block + FLOW_CONTROL, if on { (RUN | TELL) as u8 } else { 0 });
+            if !on {
+                unsafe { pointer(record.ring).cast::<u8>().write_bytes(0, PIECES * PIECE_BYTES) };
+            }
+        }
+    }
+    pub fn is_recording(&self) -> bool {
+        self.record.is_some_and(|record| record.running)
+    }
+    /// In welches Stück schreibt sie gerade?
+    pub fn heard_piece(&self) -> usize {
+        self.record.map_or(0, |record| self.registers.read::<u32>(record.block + FLOW_PLACE) as usize / PIECE_BYTES % PIECES)
+    }
+    /// Ein fertig aufgenommenes Stück
+    pub fn take(&self, piece: usize) -> [[i16; 2]; FRAMES] {
+        let mut sound = [[0; 2]; FRAMES];
+        if let Some(record) = self.record {
+            fence(Ordering::Acquire);
+            let place = pointer(record.ring + (piece % PIECES * PIECE_BYTES) as u64).cast::<[i16; 2]>();
+            unsafe { core::ptr::copy_nonoverlapping(place, sound.as_mut_ptr(), FRAMES) };
+        }
+        sound
     }
     /// Der Interrupt ist angekommen.
     pub fn quiet(&mut self) {
         let _: u32 = self.registers.read(CAUSE);
-        self.registers.write(self.flow + FLOW_STATUS, 0x1cu8);
+        for flow in [Some(self.play), self.record].into_iter().flatten() {
+            self.registers.write(flow.block + FLOW_STATUS, 0x1cu8);
+        }
     }
     /// Welches Paar im Ring spielt sie gerade?
     pub fn place(&self) -> usize {
-        self.registers.read::<u32>(self.flow + FLOW_PLACE) as usize / 4 % (PIECES * FRAMES)
+        self.registers.read::<u32>(self.play.block + FLOW_PLACE) as usize / 4 % (PIECES * FRAMES)
     }
     pub fn piece(&self) -> usize {
         self.place() / FRAMES
     }
     pub fn fill(&mut self, piece: usize, sound: &[[i16; 2]; FRAMES]) {
-        let place = pointer(self.ring + (piece % PIECES * PIECE_BYTES) as u64).cast::<[i16; 2]>();
+        let place = pointer(self.play.ring + (piece % PIECES * PIECE_BYTES) as u64).cast::<[i16; 2]>();
         unsafe { core::ptr::copy_nonoverlapping(sound.as_ptr(), place, FRAMES) };
         fence(Ordering::SeqCst);
     }
 }
 const RING_ORDER: usize = 2;
-const _: () = assert!(PIECES * PIECE_BYTES <= (PAGE as usize) << RING_ORDER && 3072 + 16 * PIECES <= PAGE as usize);
+const _: () = assert!(PIECES * PIECE_BYTES <= (PAGE as usize) << RING_ORDER && 3072 + 2 * 16 * PIECES <= PAGE as usize);

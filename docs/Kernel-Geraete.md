@@ -32,8 +32,9 @@ Mit einem Interrupt meldet ein Gerät, dass es etwas zu tun gibt. `apic.rs` leit
 - **Karte:** Der Treiber sucht von jedem Ausgang aus den Weg zurück zu einem Wandler und öffnet ihn. Was die Karte dabei antwortet, wird geprüft, bevor es jemand benutzt.
 - **Klänge des Systems:** `sound/events.rs` spielt sie. Wer einen auslöst, legt nur einen Auftrag ab, ein eigener Thread liest die Datei mit den Rechten des Benutzers. Welche Anlässe es gibt und wo Änderungen stehen, zeigt `os/nt/src/sounds.rs`. Die Orte in der Registry sind dieselben wie bei Windows. Die Aufnahmen liegen als FLAC in `klaenge/`, beim Bauen macht `os/klaenge.py` daraus WAV-Dateien.
 - **Ausprobieren:** Der Test `ton` spielt drei bekannte Töne und mehrere Klänge des Systems. QEMU nimmt alles auf, und `run.py` vergleicht es.
+- **Aufnehmen:** `sound/ear.rs` verteilt, was vom Mikrofon kommt, an alle, die zuhören. Die Karte nimmt nur auf, solange jemand zuhört. `hearing.rs` entscheidet, wer etwas hört. Alle anderen bekommen Stille im gleichen Takt, ein Programm merkt also nicht, dass es nichts darf.
 
-Aufnehmen, HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
+HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
 
 ## virtio
 

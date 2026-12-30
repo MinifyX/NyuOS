@@ -28,8 +28,6 @@ const PERSON: &[Stroke] = &[Stroke::Arc((100, 65), 32, 0, 360), Stroke::Curve([(
 const PLACE: &[Stroke] = &[Stroke::Arc((100, 85), 52, 270, 180), Stroke::Curve([(48, 85), (48, 110), (64, 135), (100, 175)]), Stroke::Curve([(152, 85), (152, 110), (136, 135), (100, 175)]),
     Stroke::Arc((100, 85), 19, 0, 360)];
 const CAMERA: &[Stroke] = &[Stroke::Line(&[(30, 62), (68, 62), (80, 44), (120, 44), (132, 62), (170, 62), (170, 156), (30, 156), (30, 62)]), Stroke::Arc((100, 106), 28, 0, 360)];
-const MICROPHONE: &[Stroke] = &[Stroke::Arc((100, 58), 24, 270, 180), Stroke::Line(&[(124, 58), (124, 96)]), Stroke::Arc((100, 96), 24, 90, 180), Stroke::Line(&[(76, 96), (76, 58)]),
-    Stroke::Arc((100, 96), 48, 90, 180), Stroke::Line(&[(100, 144), (100, 172)])];
 /// Der Buchstabe aus `paket::install::rights`, Zeichen und Farbe, Zeile und Erklärung, und wie es in einer Aufzählung heißt
 type Known = (char, &'static [Stroke], u32, &'static str, &'static str, &'static str);
 const RIGHTS: [Known; 10] = [
@@ -37,7 +35,7 @@ const RIGHTS: [Known; 10] = [
     ('t', sign::CHIP, INDIGO, "Von allein nichts", "Andere Programme brauchen diesen Teil", ""),
     ('d', sign::DIRECTORY, ORANGE, "Zu Dokumenten, Bildern, Musik oder Videos", "Lesen, ändern und löschen", "deine Dateien"),
     ('k', CAMERA, PURPLE, "Deine Kamera benutzen", "Fotos und Videos aufnehmen", "Kamera"),
-    ('m', MICROPHONE, PURPLE, "Dein Mikrofon benutzen", "Ton aufnehmen", "Mikrofon"),
+    ('m', sign::MICROPHONE, PURPLE, "Dein Mikrofon benutzen", "Ton aufnehmen", "Mikrofon"),
     ('o', PLACE, INDIGO, "Deinen Standort erfahren", "Wo dieser PC gerade steht", "Standort"),
     ('c', PERSON, BLUE, "Zu Kontakten und Terminen", "Lesen und ändern", "Kontakte und Termine"),
     ('i', sign::GLOBE, BLUE, "Ins Internet", "Daten senden und abrufen", "Internet"),

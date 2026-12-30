@@ -88,6 +88,7 @@ impl Card {
         match () {
             _ if self.has_facts() || self.wished && self.network.is_none() || self.entry || self.lists => None,
             _ if self.network.as_ref().is_some_and(Choice::is_place) => None,
+            _ if self.network.as_ref().is_some_and(|choice| choice.microphone) => Some((sign::MICROPHONE, PURPLE)),
             _ if self.network.is_some() || self.lasts.is_some() => Some((sign::NET, GREEN)),
             _ => Some((sign::SHIELD, ORANGE)),
         }

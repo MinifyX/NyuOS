@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Suche in den Einstellungen und Adressen wie `ms-settings:dateandtime`, mit denen Programme einen Bereich öffnen
-use crate::{DAY, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
+use crate::{DAY, MICROPHONE, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
 use alloc::{format, string::String, vec::Vec};
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 92] = [
+pub const TOPICS: [(&str, &str, usize); 93] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -88,6 +88,7 @@ pub const TOPICS: [(&str, &str, usize); 92] = [
     ("Kalender", "kalenderwochen kw woche beginnt wochenbeginn montag sonntag samstag tage nachbarmonate uhr", CLOCK),
     ("Profilbild", "bild konto avatar foto vorlage ausschnitt benutzerbild anfangsbuchstabe", ACCOUNT),
     ("Kanäle", "ton audio sound mixer lautstärke spiel gespräch musik system programme", SOUND),
+    ("Mikrofon", "ton audio aufnehmen aufnahme zuhören mithören erlauben programme datenschutz micro headset", MICROPHONE),
     ("Klänge", "ton sound töne signalton piepen schema hinweis meldung aus still stumm windows systemklänge anhören", TONES),
     ("Startton", "klang sound einschalten hochfahren perlen auftauchen musik", TONES),
     ("Alle gleich laut", "ton audio gespräch stimmen kompressor discord teams anruf leise laut", SOUND),
@@ -129,7 +130,7 @@ pub fn page(address: &str) -> Option<usize> {
         return number.parse().ok().filter(|page| (0..crate::PAGES.len()).contains(page) || (crate::SUB..crate::SUB + crate::SUBS.len()).contains(page));
     }
     // Das erste, das passt, gilt.
-    const NAMES: [(&str, usize); 44] = [("sounds", TONES), ("sound", SOUND), ("keyboard-shortcuts", KEYMAP), ("keyboard", KEYS), ("typing", KEYS), ("regionlanguage", KEYS), ("agents", AGENTS), ("virenschutz-ordner", GUARDED), ("virenschutz-quarantaene", KEPT), ("virenschutz-verlauf", FINDS), ("personalization-background", PICTURE), ("personalization-colors", TINTS), ("personalization-start", MOTION),
+    const NAMES: [(&str, usize); 45] = [("privacy-microphone", MICROPHONE), ("sounds", TONES), ("sound", SOUND), ("keyboard-shortcuts", KEYMAP), ("keyboard", KEYS), ("typing", KEYS), ("regionlanguage", KEYS), ("agents", AGENTS), ("virenschutz-ordner", GUARDED), ("virenschutz-quarantaene", KEPT), ("virenschutz-verlauf", FINDS), ("personalization-background", PICTURE), ("personalization-colors", TINTS), ("personalization-start", MOTION),
         ("easeofaccess-visualeffects", MOTION), ("easeofaccess", ACCESS), ("console", CONSOLE), ("personalization", LOOK), ("colors", TINTS), ("themes", LOOK), ("storage", STORAGE), ("savelocations", PLACES), ("disksandvolumes", STORAGE),
         ("datausage", TRAFFIC), ("network-ethernet", ADAPTERS), ("network", NETWORK), ("windowsdefender", SHIELD), ("dateandtime", CLOCK), ("about", ABOUT), ("deviceinfo", ABOUT), ("display", SCREEN),
         ("screenrotation", SCREEN), ("system", ABOUT), ("defaultbrowser", BROWSER), ("defaultapps", KINDS),

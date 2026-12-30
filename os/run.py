@@ -201,7 +201,9 @@ USB = ["-machine", "i8042=off,vmport=off", "-device", "qemu-xhci", "-device", "u
 NETWORK = ["-netdev", "user,id=netz,ipv6=off", "-device", "virtio-net-pci,netdev=netz,disable-legacy=on,romfile="]
 def sound_card(driver):
     """Tonkarte der VM. `driver`: wohin QEMU den Ton gibt"""
-    return ["-audiodev", f"{driver},id=ton,out.frequency=48000", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton"]
+    # Das Mikrofon hängt an einem eigenen Baustein. In den Tests hört es nur Stille, beim Ansehen das Mikrofon dieses PCs, aber erst, wenn darin jemand aufnimmt.
+    still = [] if driver in ("sdl", "coreaudio") else ["-audiodev", "none,id=still"]
+    return ["-audiodev", f"{driver},id=ton,out.frequency=48000", *still, "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton", "-device", f"hda-micro,audiodev={'still' if still else 'ton'}"]
 def speakers():
     """Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs. Hat er gerade keine, startet NyuOS trotzdem.
     `dsound` bräuchte unter Windows auch ein Mikrofon, das fehlt oft, etwa über Remotedesktop."""

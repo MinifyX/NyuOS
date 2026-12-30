@@ -41,7 +41,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 |---|---|
 | Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
 | Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren und stehen danach im Startmenü. Pakete aus dem Microsoft Store und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
-| Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Mikrofon, HDMI, USB und Bluetooth fehlen noch. |
+| Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Aufnehmen geht über den Mikrofon-Anschluss des PCs, ein echtes Mikrofon ist noch nicht geprüft. HDMI, USB und Bluetooth fehlen noch. |
 | Drucken und Scannen | Fehlt. |
 | WLAN und Bluetooth | Fehlen. |
 | 3D und Spiele | Fehlen. |
@@ -60,7 +60,7 @@ Termine gibt es dafür nicht.
 - Geplant: Mehrere Kopfhörer und Boxen zugleich, mehrere Mikrofone auf einmal und eine eigene Mischung für den Stream.
 - Geplant: 3D-Ton über Kopfhörer. Dazu ein Künstlermodus, der nichts am Ton ändert.
 - Geplant: Mischpulte wie das RØDECaster Pro II, Regler über MIDI und Stream Deck, ASIO und Bluetooth-Kopfhörer.
-- Geplant: Eine Frage, bevor ein Programm ans Mikrofon darf, und ein Zeichen in der Leiste, solange es zuhört.
+- Bevor ein Programm ans Mikrofon darf, fragt NyuOS dich. Solange es zuhört, steht ein Zeichen in der Leiste.
 - Geplant: Laufwerke mit Btrfs und NTFS lesen und beschreiben.
 - Geplant: Weitere Tastaturbelegungen.
 - Geplant: Drucken, Scannen und eine Ablage für Dokumente.

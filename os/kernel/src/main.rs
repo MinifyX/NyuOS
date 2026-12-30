@@ -25,6 +25,7 @@ mod events;
 mod fat;
 mod firewall;
 mod font;
+mod hearing;
 mod helper;
 mod history;
 mod input;

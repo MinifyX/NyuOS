@@ -1184,6 +1184,51 @@ unsafe fn sounds() {
         expect!(NtClose(place), SUCCESS);
     }
     expect!(NyuOpenSound(&mut other, 1), SUCCESS);
+    // Vom Mikrofon: Ohne Erlaubnis kommt nur Stille, aber im Takt. Spielen lässt sich dort nichts.
+    let (mut ear, mut read, mut heard) = (0, 7, [[7i16; 2]; 2000]);
+    for room in [0, MOST_SOUND + 1, u32::MAX >> 1] {
+        expect!(NyuOpenSound(&mut ear, room | SOUND_HEAR), INVALID_PARAMETER);
+    }
+    expect!(NyuOpenSound(&mut ear, 4800 | SOUND_HEAR), SUCCESS);
+    expect!(NyuWriteSound(ear, pairs.as_ptr(), 1), OBJECT_TYPE_MISMATCH);
+    expect!(NyuReadSound(stream, heard.as_mut_ptr(), 1, &mut read), OBJECT_TYPE_MISMATCH);
+    expect!(NyuReadSound(0x7777_7770, heard.as_mut_ptr(), 1, &mut read), INVALID_HANDLE);
+    expect!(NyuReadSound(ear, heard.as_mut_ptr(), 2000, &mut read), SUCCESS);
+    assert!(read == 0 && heard[0] == [7; 2]);
+    for (action, value) in [(0, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_LOUD, 0), (SOUND_MUTE, 1), (u32::MAX, 0)] {
+        expect!(NyuControlSound(ear, action, value), INVALID_PARAMETER);
+    }
+    let event = self::event(0, EVENT_ALL);
+    expect!(NyuControlSound(ear, SOUND_EVENT, event), SUCCESS);
+    expect!(NyuControlSound(ear, SOUND_RUN, 1), SUCCESS);
+    expect!(NyuControlSound(ear, SOUND_FORGET, 0), INVALID_DEVICE_REQUEST);
+    expect!(NtWaitForSingleObject(event, 0, &-50_000_000), SUCCESS);
+    for place in bad {
+        expect!(NyuReadSound(ear, heard.as_mut_ptr(), 1, place as *mut u32), ACCESS_VIOLATION);
+        expect!(NyuQuerySound(ear, place as *mut SoundState), ACCESS_VIOLATION);
+    }
+    expect!(NyuReadSound(ear, heard.as_mut_ptr(), 400, &mut read), SUCCESS);
+    assert!(read > 0 && heard[..read as usize].iter().all(|pair| *pair == [0; 2]) && heard[400] == [7; 2]);
+    expect!(NtWaitForSingleObject(event, 0, &-50_000_000), SUCCESS);
+    for place in bad {
+        expect!(NyuReadSound(ear, place as *mut [i16; 2], 1, &mut read), ACCESS_VIOLATION);
+    }
+    expect!(NyuControlSound(ear, SOUND_RUN, 0), SUCCESS);
+    expect!(NyuQuerySound(ear, &mut state), SUCCESS);
+    assert!(state.on == 0 && state.written >= 480 && state.written == state.heard + u64::from(state.waiting) && state.peak == [0; 2]);
+    expect!(NyuControlSound(ear, SOUND_FORGET, 0), SUCCESS);
+    expect!(NtClose(event), SUCCESS);
+    expect!(NtClose(ear), SUCCESS);
+    // Wer mithören darf, ändern nur die Einstellungen.
+    let (mut text, mut needed) = ([0u8; 8], 7);
+    expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, &mut needed), SUCCESS);
+    assert!(needed == 0);
+    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (u32::MAX, 0)] {
+        expect!(NyuMicrophone(action, c"C:\\a".as_ptr().cast_mut().cast(), length, null_mut()), ACCESS_DENIED);
+    }
+    for place in bad {
+        expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, place as *mut u32), ACCESS_VIOLATION);
+    }
 }
 unsafe fn network() {
     use net::*;
@@ -4508,8 +4553,9 @@ unsafe fn random_calls(order: u64) {
     let mut jobs = [0u64; 3];
     let mut hive = 0u64;
     // Ein Strom für Ton von Anfang an, einer immer neu
-    let mut songs = [0u64; 2];
+    let mut songs = [0u64; 3];
     NyuOpenSound(&mut songs[0], 4000);
+    NyuOpenSound(&mut songs[2], 4000 | nt::sound::SOUND_HEAR);
     let (branch, sub) = (wide(r"\Registry\User\S-1-5-21-0-0-0-1000"), wide(r"\Registry\User\S-1-5-21-0-0-0-1000\Zufall"));
     let (branch, sub) = (Text::new(&branch.0[..branch.1]), Text::new(&sub.0[..sub.1]));
     let hive_attributes = [Attributes::new(&branch), Attributes::new(&sub)];
@@ -4900,6 +4946,8 @@ unsafe fn random_calls(order: u64) {
                 number::NyuWriteSound => &[songs[0], own, flags % 100],
                 number::NyuControlSound => &[songs[0], 1 + flags % 5, [0, 1, flags / 8 % 0x1_0000][flags as usize / 8 % 3]],
                 number::NyuTimers => &[own, 0, data, 256, result],
+                number::NyuReadSound => &[songs[2], data, flags % 60, result],
+                number::NyuMicrophone => &[0, data, 256, result],
                 number::NyuQuerySound => &[[0, songs[0]][flags as usize % 2], data],
                 number::NyuCreateSocket => &[at_net(5), flags % 5],
                 number::NyuQueryNetwork => &[data],
