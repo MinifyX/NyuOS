@@ -38,9 +38,27 @@ impl Session {
         self.place_folders()?;
         self.read_features();
         self.read_components();
+        self.follow_installed();
         self.selected = true;
         self.choose();
         Ok(())
+    }
+    /// Was schon installiert ist, liegt noch dort, wo es hinkam. Beim Ändern und Entfernen gilt das mehr als jede Angabe.
+    fn follow_installed(&mut self) {
+        let own = super::products::packed(&self.get("ProductCode")).unwrap_or_default();
+        let mut places: Vec<(String, String)> = self.components.iter().filter(|one| one.own && !one.has(Component::REGISTRY_KEY)).filter_map(|one| {
+            let id = super::products::packed(&one.id)?;
+            let path = self.world.value(&self.whose.data("Components", &id), &own)?.to_text()?;
+            let place = if one.key.is_empty() { slashed(&path) } else { super::folder_of(&path).to_string() };
+            (is_safe(&place) && read_key_path(&path).is_none()).then(|| (one.folder.clone(), place))
+        }).collect();
+        // Von oben nach unten, sonst zöge der obere Ordner den unteren wieder mit.
+        places.sort_by_key(|(_, place)| place.len());
+        for (folder, place) in places {
+            if !super::same(&self.path(&folder), &place) {
+                self.set_path(&folder, &place);
+            }
+        }
     }
     /// Rechnet alle Ordner aus, die niemand festgelegt hat.
     fn place_folders(&mut self) -> Flow {

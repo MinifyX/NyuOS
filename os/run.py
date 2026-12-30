@@ -93,7 +93,7 @@ TESTS = {
     # MSIX installieren und entfernen, auch mittendrin abgebrochen, und die Karte davor
     "pakete": [OK, "Pakete: OK"],
     # Windows Installer: Datenbanken und Pakete
-    "msi": [OK, "Paketdatenbanken: OK", "Test Windows Installer: OK"],
+    "msi": [OK, "Paketdatenbanken: OK", "Installieren: OK", "Test Windows Installer: OK"],
     # Räume der KI-Agenten, mit Netzwerkkarte am kleinen Netz aus gegennetz.py
     "agenten": [OK, "Agent, drinnen: OK", "Agent, Netz: OK", "Agent, Entzug: OK", "Test Agenten: OK"],
     # Laufwerke im Netz, gegen den Dateiserver aus gegensmb.py
@@ -318,6 +318,16 @@ def package_endings():
         f"{classes}/Nyu.Paket/shell/open/command/=": struct.pack("<I", 1) + '"C:\\Windows\\System32\\oeffnen.exe" /paket "%1"\0'.encode("utf-16-le")}
 
 
+def installer_endings():
+    """Registry: Ein Doppelklick auf ein Paket des Windows Installers fragt erst und installiert dann."""
+    classes = "Windows/Registry/Software/Classes"
+    text = lambda value: struct.pack("<I", 1) + (value + "\0").encode("utf-16-le")
+    command = '"C:\\Windows\\System32\\msiexec.exe" '
+    return {f"{classes}/.msi/=": text("Msi.Package"), f"{classes}/Msi.Package/=": text("Installationspaket"), f"{classes}/Msi.Package/shell/open/command/=": text(command + '/i "%1" %*'),
+            f"{classes}/Msi.Package/shell/Repair/command/=": text(command + '/f "%1" %*'), f"{classes}/Msi.Package/shell/Uninstall/command/=": text(command + '/x "%1" %*'),
+            f"{classes}/Msi.Package/shell/Repair/=": text("Reparieren"), f"{classes}/Msi.Package/shell/Uninstall/=": text("Entfernen")}
+
+
 def associations(files):
     """Registry: welches der mitgelieferten Programme welche Dateien öffnet. Aufbau siehe advapi32/src/registry.rs"""
     classes, found = "Windows/Registry/Software/Classes", {}
@@ -426,16 +436,17 @@ def build(selftest=False, measure=False):
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
-    folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
+    folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "msiexec", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
-              for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"))}
+              for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"), ("msiexec", "msiexec"))}
     tools_32 = (folder / "werkzeuge.exe").read_bytes()
     folder = cargo("oeffnen", "x86_64-pc-windows-msvc")
     files["Windows/System32/oeffnen.exe"] = (folder / "oeffnen.exe").read_bytes()
     # Auch das ist ein Programm unter zwei Namen.
     folder = cargo("regsvr32", "x86_64-pc-windows-msvc")
     files |= {f"Windows/System32/{name}.exe": (folder / "regsvr32.exe").read_bytes() for name in ("regsvr32", "rundll32")}
+    files["Windows/System32/msiexec.exe"] = (cargo("msiexec", "x86_64-pc-windows-msvc") / "msiexec.exe").read_bytes()
     files["Windows/System32/services.exe"] = (cargo("dienste", "x86_64-pc-windows-msvc") / "services.exe").read_bytes()
     files["Windows/System32/cmd.exe"] = (cargo("cmd", "x86_64-pc-windows-msvc") / "cmd.exe").read_bytes()
     remote = (cargo("ssh-programm", "x86_64-pc-windows-msvc") / "ssh.exe").read_bytes()
@@ -451,6 +462,7 @@ def build(selftest=False, measure=False):
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
     files["Windows/Programmzertifikate.bin"] = roots(False, "programmzertifikate.pem")
     files |= package_endings()
+    files |= installer_endings()
     files["Windows/Zeitstempelzertifikate.bin"] = roots(False, "zeitstempelzertifikate.pem")
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()

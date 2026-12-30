@@ -652,6 +652,9 @@ fn only_for_one() {
     assert!(machine.keys.borrow().iter().all(|((hive, wide, path), values)| *hive != Hive::Machine || !path.contains("installer") || values.is_empty() || !wide), "Einträge für alle");
     assert!(machine.data(r"C:\Nutzer\Menü\Nyu\Probe.lnk").is_some());
     assert_eq!(Product::find(&*machine, CODES[0]).unwrap().whose, Whose::User("S-1-5-21-1".into()));
+    // Wohin es kam, muss beim Entfernen niemand mehr sagen.
+    assert_eq!(install(&machine, PLACE, &[("REMOVE", "ALL")]), 0, "{}", log(&machine));
+    assert!(machine.look(r"C:\Nutzer\Daten\Probe").is_none() && machine.data(r"C:\Nutzer\Menü\Nyu\Probe.lnk").is_none() && Product::find(&*machine, CODES[0]).is_none());
 }
 /// Eine Datei beginnt in einem Archiv und endet im nächsten, sogar mitten in einem Block.
 #[test]

@@ -92,6 +92,15 @@ Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A pro
 - The kernel shows a card with the maker and the rights. After a yes it only installs a package with exactly this signature. Swapping the file in the meantime achieves nothing.
 - Only the system writes to `C:\Programme\WindowsApps`, not even an administrator can.
 
+There is no service for `.msi`. `msiexec.exe` installs by itself (`os/windows/msi`, the rules are in `os/msi`), with the rights of whoever starts it.
+
+- If those are not enough, it starts itself again through the card for administrator rights. Everything the second process should do is on its command line, and so on the card.
+- The checksum of the package is there too. The work is done with a copy in `C:\Windows\Installer`, where only administrators can write. If it does not match the checksum, the installation ends.
+- The checksum does not cover archives next to the package. If the package is in a folder others can write to, they can swap these archives.
+- Libraries from the package run in a process of their own, with the same rights as the installation. NyuOS refuses scripts.
+- Paths with `..`, device names and network folders are forbidden as targets. No package replaces or deletes files of NyuOS.
+- Without administrator rights you can only install for yourself. The entries for that are in `HKEY_CURRENT_USER`.
+
 ## CPU protections
 
 `os/kernel/src/cpu.rs` decides at boot which of these are active. Workarounds for CPU bugs are only added if the CPU needs them, because they cost speed.

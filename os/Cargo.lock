@@ -413,6 +413,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "msiexec"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "nt",
+]
+
+[[package]]
 name = "msikern"
 version = "26.12.0-vorschau"
 dependencies = [

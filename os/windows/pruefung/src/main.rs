@@ -67,6 +67,7 @@ mod old;
 mod certs;
 mod ciphers;
 mod inet;
+mod installs;
 mod options;
 mod order;
 mod sspi;
@@ -388,6 +389,12 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             kept_keys::run();
         }
         "dom" => same(&dom::run(), include_str!("dom.txt")),
+        "einbau" => {
+            installs::run();
+            say!("Installieren: OK");
+        }
+        "einbau-allein" => installs::alone(),
+        "einbau-nein" | "einbau-ja" | "einbau-weg" => installs::asked(&mode[7..]),
         "paketdatenbank" => {
             same(&pakete::run(), include_str!("pakete.txt"));
             say!("Paketdatenbanken: OK");
