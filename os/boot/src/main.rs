@@ -3,7 +3,7 @@
 #![no_std]
 #![no_main]
 
-use bootinfo::{BootInfo, BootTime, Framebuffer, MAGIC, MAP_BYTES};
+use bootinfo::{BootInfo, BootTime, Framebuffer, DISK_PART, MAGIC, MAP_BYTES};
 use core::{arch::asm, ffi::c_void, mem::transmute, ptr};
 
 /// Der Kernel als ELF-Datei. `run.py` baut ihn vorher und setzt den Pfad.
@@ -503,20 +503,27 @@ unsafe fn load_disk(image: Handle, calls: &[usize; 38]) -> (u64, u64) {
         fail("Laufwerk ist beschaedigt");
     }
     print("NyuOS wird geladen\r\n");
-    let mut address = 0;
-    if allocate(0, 2, size.div_ceil(PAGE as u64) as usize, &mut address) != 0 {
-        fail("Zu wenig Speicher fuer das Laufwerk");
-    }
+    let room = |bytes: u64| {
+        let mut address = 0;
+        if allocate(0, 2, bytes.div_ceil(PAGE as u64) as usize, &mut address) != 0 {
+            fail("Zu wenig Speicher fuer das Laufwerk");
+        }
+        address
+    };
+    // Am Stück ist oft nicht genug frei, die Firmware liegt mittendrin. Manche verschluckt sich auch an großen Stücken.
+    let list = room(size.div_ceil(DISK_PART) * 8);
     ((*file).seek)(file, 0);
-    // Manche Firmware verschluckt sich an grossen Stuecken.
-    for at in (0..length).step_by(1 << 20) {
-        if !read_file(file, (address + at) as *mut u8, (length - at).min(1 << 20) as usize) {
+    for (i, at) in (0..size).step_by(DISK_PART as usize).enumerate() {
+        let long = (size - at).min(DISK_PART);
+        let (part, known) = (room(long), length.saturating_sub(at).min(long));
+        if !read_file(file, part as *mut u8, known as usize) {
             fail("Laufwerk nicht lesbar");
         }
+        ptr::write_bytes((part + known) as *mut u8, 0, (long - known) as usize);
+        *(list as *mut u64).add(i) = part;
     }
-    ptr::write_bytes((address + length) as *mut u8, 0, (size - length) as usize);
     ((*file).close)(file);
-    (address, size)
+    (list, size)
 }
 unsafe fn open_disk(protocol: HandleProtocol, handle: Handle) -> Option<*mut File> {
     let (mut system, mut root, mut file) = (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
