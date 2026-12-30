@@ -8,6 +8,7 @@ pub mod arrange;
 pub mod badge;
 mod bar;
 mod canvas;
+pub mod care;
 mod chevron;
 pub mod clocks;
 pub mod depth;
@@ -35,7 +36,9 @@ pub mod swing;
 pub mod tabs;
 pub mod theme;
 mod tint;
+pub mod trail;
 mod wallpaper;
+pub mod wand;
 
 pub use bar::spans;
 pub use canvas::{Canvas, Pixels, Surface};

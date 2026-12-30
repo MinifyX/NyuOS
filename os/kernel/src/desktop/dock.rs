@@ -576,7 +576,7 @@ impl Desktop {
         self.damage(Self::flight_area(&flight));
         self.row.flights.push(flight);
     }
-    fn land(&mut self, id: u32) {
+    pub fn land(&mut self, id: u32) {
         if let Some(window) = self.window(id) {
             window.flying = false;
             let area = window.area();

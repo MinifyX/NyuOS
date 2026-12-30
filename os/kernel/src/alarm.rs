@@ -4,7 +4,7 @@
 //!
 //! Es gilt immer, was der Benutzer vor dem Bildschirm gestellt hat. Meldet sich ein anderer an, steht seines in dessen Registry und
 //! läuft dort nach der Uhr weiter, siehe `shell::memory`.
-use crate::{accounts, desktop, scheduler::{self, Event, NORMAL}, sound::events, sync::SpinLock, time::{self, SystemTime, MILLISECOND}, times};
+use crate::{accounts, care, desktop, scheduler::{self, Event, NORMAL}, sound::events, sync::SpinLock, time::{self, SystemTime, MILLISECOND}, times};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use nt::{sounds::{FILES, MEDIA}, Status};
@@ -39,6 +39,11 @@ fn now() -> u64 {
 pub fn rules() -> Option<(u32, uhrwerk::times::Rules)> {
     let watch = WATCH.lock();
     watch.owner.map(|owner| (owner, watch.clock.times.clone()))
+}
+/// Was fürs Wohlbefinden eingestellt ist, ob beim Fokus gerade eine Runde läuft und ob dabei Ablenkung zur Seite soll
+pub fn care() -> Option<(u32, uhrwerk::care::Care, [bool; 2])> {
+    let watch = WATCH.lock();
+    watch.owner.map(|owner| (owner, watch.clock.care.clone(), { let focus = &watch.clock.focus; [focus.works(), focus.works() && focus.shut] }))
 }
 /// Sekunden seit 1601, so wie die Uhr an der Wand geht
 pub fn wall() -> u64 {
@@ -84,7 +89,7 @@ fn run() {
             desktop::start::WANTED.signal();
         }
         // Beim Zählen sieht es öfter nach.
-        let looks = times::look().unwrap_or(LOOKS);
+        let looks = [times::look(), care::look()].into_iter().flatten().min().unwrap_or(LOOKS);
         let next = sound().unwrap_or_else(until).min(looks);
         CHANGED.wait(time::now() + next * MILLISECOND);
     }
@@ -207,6 +212,12 @@ pub fn obey(seat: u32, order: &str) -> Result<u32, Status> {
     if order == "zeiten\tjetzt" {
         crate::shell::memory::save_times(seat, true);
         return Ok(0);
+    }
+    match order {
+        "wohl\tleeren" => { care::forget(seat); return Ok(0) }
+        "wohl\tjetzt" => { crate::shell::memory::save_care(seat, true); return Ok(0) }
+        "wohl\tzeigen" => { care::example(); return Ok(0) }
+        _ => {}
     }
     let (id, seen) = {
         let mut watch = WATCH.lock();
@@ -359,6 +370,7 @@ pub fn test() {
     obey(USER, "fokus\tweiter").unwrap();
     assert!(path(r"C:\a.wav", "Fertig") == r"C:\a.wav" && path("Notification.Looping.Alarm2", "Fertig").ends_with("Tautropfen.wav") && path("nichts", "Fertig").ends_with("Fertig.wav"));
     times::test(USER);
+    care::test(USER);
     *WATCH.lock() = before;
     CHANGED.signal();
     crate::println!("Test Wecker: OK");

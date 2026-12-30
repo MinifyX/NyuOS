@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet das ganze Fenster: Grund, Seite, Karteireiter und was sich darüberlegt.
-use crate::{book, paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
+use crate::{book, care, sound, paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{around, clocks::{self as signs, picture}, mix, sign::{self, Stroke}, theme::{CLOSE_COLOR, MAXIMIZE_COLOR, MINIMIZE_COLOR, RESTING_COLOR}, Canvas, Color, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, TURN};
 use uhrwerk::{left_text, long_text, watch_text, Alarm, Timer, PRESETS, SECOND};
@@ -57,6 +57,12 @@ const WARM_NIGHT: ([Spot; 3], Color) = ([((1091, 0), (900, 620), 0x55382c), ((0,
 const FRESH_NIGHT: ([Spot; 3], Color) = ([((372, 0), (900, 700), 0x1b4a41), ((1215, 731), (900, 800), 0x25386b), ((0, 0), (1, 1), 0)], 0x12191c);
 const TIMES: ([Spot; 3], Color) = ([((160, 60), (900, 720), 0xcfe0ff), ((1190, 250), (800, 680), 0xe6d2ff), ((800, 900), (900, 520), 0xffdde6)], 0xf8f7fc);
 const TIMES_NIGHT: ([Spot; 3], Color) = ([((160, 60), (900, 720), 0x24386b), ((1190, 250), (800, 680), 0x43306b), ((800, 900), (900, 520), 0x4a2742)], 0x15151f);
+/// „Wohlbefinden“
+const CARE: ([Spot; 3], Color) = ([((60, 0), (820, 700), 0xcdd6f8), ((1240, 0), (700, 600), 0xe6e8fb), ((0, 0), (1, 1), 0)], 0xf4f6fd);
+const CARE_NIGHT: ([Spot; 3], Color) = ([((60, 0), (820, 700), 0x2a3260), ((1240, 0), (700, 600), 0x272a44), ((0, 0), (1, 1), 0)], 0x181922);
+/// „Klang bearbeiten“
+const SOUND: ([Spot; 3], Color) = ([((160, 0), (900, 720), 0xe2d8ff), ((1240, 250), (760, 640), 0xffd9e6), ((620, 900), (1000, 560), 0xd9ecff)], 0xf7f6fd);
+const SOUND_NIGHT: ([Spot; 3], Color) = ([((160, 0), (900, 720), 0x3a3168), ((1240, 250), (760, 640), 0x4a2742), ((620, 900), (1000, 560), 0x213a5e)], 0x15151f);
 /// Ruhig und dunkel, bei Tag und Nacht
 const FOCUS: ([Spot; 3], Color) = ([((421, 215), (900, 760), 0x43409f), ((0, 860), (900, 760), 0x1f4a86), ((0, 0), (1, 1), 0)], 0x151430);
 
@@ -97,7 +103,7 @@ fn copy(to: &mut Surface, from: &Surface) {
 }
 /// Der Grund der Seite bleibt fertig liegen, bis sich etwas an ihm ändert.
 fn ground(state: &mut State, image: &mut Surface) {
-    let page = if state.page == Page::New { Page::Timer } else { state.page };
+    let page = if state.care.on || state.sound.on { Page::Times } else if state.page == Page::New { Page::Timer } else { state.page };
     let key = (page, if page == Page::Alarm { state.hour } else { 0 }, state.dark);
     let size = image.bounds();
     if state.ground.bounds() != size {
@@ -112,6 +118,8 @@ fn ground(state: &mut State, image: &mut Surface) {
                 spots(to, &WARM_NIGHT);
             },
             Page::Focus => spots(to, &FOCUS),
+            Page::Times if state.care.on => spots(to, if state.dark { &CARE_NIGHT } else { &CARE }),
+            Page::Times if state.sound.on => spots(to, if state.dark { &SOUND_NIGHT } else { &SOUND }),
             Page::Times => spots(to, if state.dark { &TIMES_NIGHT } else { &TIMES }),
             Page::Watch => spots(to, if state.dark { &FRESH_NIGHT } else { &FRESH }),
             _ => spots(to, if state.dark { &WARM_NIGHT } else { &WARM }),
@@ -148,12 +156,14 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
         let mut canvas = Canvas::new(image);
         let mut canvas = canvas.from(left, top);
         let (hot, down, focus) = (state.hot, state.down, state.focus);
-        let look = palette(state.page, state.dark);
+        let look = palette(if state.care.on || state.sound.on { Page::Times } else { state.page }, state.dark);
         if state.page == Page::World {
             world::ground(state, &mut canvas, &whole);
         }
         let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot, down, focus, look };
         match state.page {
+            _ if state.care.on => care::draw(state, &mut ui, &whole),
+            _ if state.sound.on => sound::draw(state, &mut ui),
             Page::Timer => timer(state, &mut ui),
             Page::New => new_timer(state, &mut ui),
             Page::Alarm => alarm(state, &mut ui),
@@ -162,8 +172,11 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
             Page::Times => book::draw(state, &mut ui),
             Page::World => world::draw(state, &mut ui, &whole),
         }
-        tabs(state, &mut ui);
+        if !state.care.on && !state.sound.on {
+            tabs(state, &mut ui);
+        }
         title(state, &mut ui, &whole);
+        care::popup(state, &mut ui, &whole);
         book::panels(state, &mut ui, &whole);
         settings(state, &mut ui, &whole);
         tone_list(state, &mut ui, &whole);
@@ -190,15 +203,19 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
 
 fn title(state: &State, ui: &mut Ui, whole: &Rect) {
     let (ink, middle) = (ui.look.ink, whole.top + 31);
-    ui.text(&BOLD, 17, whole.left + 28, middle, "Uhr", ink);
     let right = whole.right;
-    let gear = Rect::sized(right - 212, whole.top + 12, 40, 40);
-    if ui.is_hot(Act::Gear) {
-        let glass = ui.look.glass;
-        ui.plate(&gear, 20, glass, (0, 0), None);
+    if state.sound.on {
+        ui.text(&BOLD, 17, whole.left + 28, middle, "Klang bearbeiten", ink);
+    } else if !state.care.on {
+        ui.text(&BOLD, 17, whole.left + 28, middle, "Uhr", ink);
+        let gear = Rect::sized(right - 212, whole.top + 12, 40, 40);
+        if ui.is_hot(Act::Gear) {
+            let glass = ui.look.glass;
+            ui.plate(&gear, 20, glass, (0, 0), None);
+        }
+        ui.sign(sign::GEAR, (gear.left + 20, gear.top + 20), 27, ink);
+        ui.hit(gear, Act::Gear);
     }
-    ui.sign(sign::GEAR, (gear.left + 20, gear.top + 20), 27, ink);
-    ui.hit(gear, Act::Gear);
     for (at, (act, color)) in [(Act::Minimize, MINIMIZE_COLOR), (Act::Maximize, MAXIMIZE_COLOR), (Act::Close, CLOSE_COLOR)].into_iter().enumerate() {
         let (x, y) = (right - 105 + 39 * at as i32, middle - 1);
         let area = Rect::sized(x - 18, y - 18, 36, 36);
@@ -259,7 +276,7 @@ fn clock_text(left: u64) -> String {
     let text = left_text(left);
     if text.find(':') == Some(1) && text.len() == 4 { format!("0{text}") } else { text }
 }
-fn rainbow(part: i64) -> Color {
+pub(crate) fn rainbow(part: i64) -> Color {
     let at = (part.rem_euclid(TURN) * 6 * 256 / TURN) as usize;
     mix(RAINBOW[at / 256], RAINBOW[at / 256 + 1], (at % 256) as u32)
 }
@@ -384,7 +401,7 @@ fn play(ui: &mut Ui, (x, y): (i32, i32), running: bool, ink: Color) {
 pub(crate) fn field(ui: &mut Ui, state: &State, area: &Rect, field: &Field, which: Typing, (size, color): (i32, Color), hint: &str, center: bool) {
     let typing = state.typing == Some(which);
     let middle = (area.top + area.bottom) / 2;
-    let font = if matches!(which, Typing::City | Typing::Task | Typing::Project) { &NORMAL } else { &BOLD };
+    let font = if matches!(which, Typing::City | Typing::Task | Typing::Project | Typing::Span) { &NORMAL } else { &BOLD };
     let (wide, before) = (font.width(&field.text, size), font.width(&field.text[..field.at], size));
     // Passt es nicht, bleibt die Marke zu sehen.
     let room = area.width() - 28;
@@ -786,16 +803,16 @@ fn focus_page(state: &State, ui: &mut Ui) {
     let mut top = 463;
     if state.helps {
         focus_card(ui, top, top + 84);
-        for (at, (picture, word, below, on)) in [(sign::MOON, "Nicht stören", "Solange eine Runde läuft", focus.quiet), (sign::SUN, "Ruhiges Bild", "Alles andere abdunkeln", focus.calm)].into_iter().enumerate() {
-            let (left, y, act) = (TITLE + 245 * at as i32, top + 42, Act::Help(at as u8 + 1));
-            let area = Rect::new(left - 8, top + 10, left + 218, top + 74);
+        for (at, (picture, word, below, on)) in [(sign::MOON, "Nicht stören", "In jeder Runde", focus.quiet), (sign::SUN, "Ruhiges Bild", "Rest ist dunkler", focus.calm), (grafik::care::HAND, "Ablenkung zu", "Rückt zur Seite", focus.shut)].into_iter().enumerate() {
+            let (left, y, act) = (TITLE + 156 * at as i32, top + 42, Act::Help(at as u8 + 1));
+            let area = Rect::new(left - 8, top + 10, left + 146, top + 74);
             if ui.is_hot(act) {
                 ui.plate(&area, 22, (0xffffff, 18), (0, 0), None);
             }
             ui.plate(&Rect::sized(left, y - 22, 44, 44), 22, (0xffffff, if on { 255 } else { 36 }), (0, 0), None);
             ui.sign(picture, (left + 22, y), 23, if on { 0x2a2a66 } else { look.ink });
-            ui.text(&BOLD, 16, left + 57, y - 8, word, look.ink);
-            ui.soft(13, left + 57, y + 12, below);
+            ui.text(&BOLD, 15, left + 54, y - 8, word, look.ink);
+            ui.soft(13, left + 54, y + 12, below);
             ui.hit(area, act);
         }
         top += 100;

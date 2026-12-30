@@ -12,6 +12,7 @@ mod agents;
 mod acpi;
 mod apic;
 mod atoms;
+mod care;
 mod clipboard;
 mod clock;
 mod computer;

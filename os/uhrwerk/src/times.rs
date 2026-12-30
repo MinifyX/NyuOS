@@ -244,6 +244,10 @@ impl Day {
     }
 }
 
+/// Private Fenster zählen nie. Browser schreiben es in den Titel.
+pub(crate) fn is_private(title: &str) -> bool {
+    ["Privater Modus", "Private Browsing", "InPrivate", "Inkognito", "Incognito", "(Privat)", "(Private)", "Privates Fenster"].iter().any(|word| title.contains(word))
+}
 /// Was gerade zu sehen ist
 pub struct Seen<'a> {
     /// Sekunden seit 1601, so wie die Uhr an der Wand geht, und wann zuletzt jemand etwas getan hat
@@ -268,10 +272,6 @@ pub struct Tracker {
 impl Tracker {
     pub fn new(date: u64, day: Day) -> Self {
         Tracker { date, day, ..Self::default() }
-    }
-    /// Private Fenster zählen nie. Browser schreiben es in den Titel.
-    fn is_private(title: &str) -> bool {
-        ["Privater Modus", "Private Browsing", "InPrivate", "Inkognito", "Incognito", "(Privat)", "(Private)", "Privates Fenster"].iter().any(|word| title.contains(word))
     }
     /// Liefert den Tag von gestern, wenn gerade einer zu Ende ging.
     pub fn see(&mut self, rules: &Rules, seen: &Seen) -> Option<(u64, Day)> {
@@ -299,7 +299,7 @@ impl Tracker {
         if !rules.on {
             return done;
         }
-        let private = seen.front.is_some() && Self::is_private(seen.title);
+        let private = seen.front.is_some() && is_private(seen.title);
         for (at, program) in seen.open.iter().enumerate().filter(|(_, program)| rules.counts(&program.path)) {
             let Some(place) = self.day.find(program) else { continue };
             if !self.open.contains(&place) {

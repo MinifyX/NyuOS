@@ -14,6 +14,8 @@ use nt::energy::*;
 #[cfg(feature = "selftest")]
 use {super::bar::Look, nt::option::*};
 
+mod breath;
+pub use breath::Breath;
 mod tiles;
 pub use tiles::{Tile, Tiles};
 
@@ -66,6 +68,8 @@ pub enum View {
     Agents,
     Sound,
     Timer,
+    /// Eine Minute durchatmen
+    Breath,
     /// Kacheln anpassen
     Edit,
 }
@@ -104,6 +108,8 @@ pub enum Part {
     Hold(u32),
     End(u32),
     Type,
+    /// Der Kreis beim Durchatmen
+    Breathe,
     /// Beim Anpassen: eine Kachel verschieben, herausnehmen, dazuholen, und alles wie ab Werk
     Held(Tile),
     Out(Tile),
@@ -345,6 +351,7 @@ impl Desktop {
         let fixed = match view {
             View::Main | View::Edit => return (self.tiles_size(view).1, 0, 1),
             View::Timer => return (self.timer_height(), 0, 1),
+            View::Breath => return (self.breath_height(), 0, 1),
             View::Sound if self.has_channels() => return (self.channels_height(), 0, 1),
             View::Sound => {
                 let count = self.control_rows(view);
@@ -389,6 +396,9 @@ impl Desktop {
         }
         if view == View::Timer {
             return self.timer_view_parts(area);
+        }
+        if view == View::Breath {
+            return self.breath_parts(area, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON));
         }
         if view == View::Agents {
             let foot = |right: i32, wide: i32| Rect::sized(right - wide, area.bottom - AGENTS_PAD - FOOT, wide, FOOT);
@@ -435,6 +445,7 @@ impl Desktop {
             View::Agents => "KI-Agenten",
             View::Sound => "Ton",
             View::Timer => "Timer",
+            View::Breath => "Durchatmen",
             View::Edit => "Kacheln anpassen",
         }
     }
@@ -476,7 +487,7 @@ impl Desktop {
         self.end_center();
         self.settle_tiles();
         let area = self.control_area(view);
-        let first = from.or_else(|| self.control_parts(&area, view).get(usize::from(self.control_rows(view) > 0 || view == View::Timer)).map(|one| one.0));
+        let first = from.or_else(|| self.control_parts(&area, view).get(usize::from(self.control_rows(view) > 0 || matches!(view, View::Timer | View::Breath))).map(|one| one.0));
         self.set_control(area, Control { view, keys }, first.filter(|_| keys).map(Spot::Control));
         self.damage_popup();
         self.look();
@@ -503,7 +514,13 @@ impl Desktop {
             return;
         }
         match (part, control.view) {
-            (Part::Open(view), _) => self.turn_control(view, None),
+            (Part::Open(view), _) => {
+                self.turn_control(view, None);
+                if view == View::Breath {
+                    self.start_breath();
+                }
+            }
+            (Part::Breathe, _) => self.turn_breath(),
             (Part::Back, view) => self.turn_control(View::Main, Some(Part::Open(view))),
             // Den Regler bewegt schon das Drücken und Ziehen.
             (Part::Loud(_), _) => {}
@@ -562,6 +579,7 @@ impl Desktop {
             (Part::Settings, _) => ("Einstellungen öffnen", start::SETTINGS),
             (Part::Loud(_) | Part::Mute(_) | Part::Open(View::Sound), _) | (_, View::Sound) => ("Ton einstellen", "ms-settings:sound"),
             (Part::Watch | Part::Alarm | Part::Open(View::Timer) | Part::Longer(_) | Part::Hold(_) | Part::End(_), _) | (_, View::Timer) => ("„Uhr“ öffnen", start::CLOCK),
+            (Part::Open(View::Breath), _) | (_, View::Breath) => ("„Wohlbefinden“ öffnen", start::CARE),
             (_, View::Agents) => ("KI-Agenten einstellen", "ms-settings:agents"),
             (Part::Open(View::Energy | View::Power), _) | (_, View::Energy | View::Power) => ("Energie einstellen", "ms-settings:powersleep"),
             _ => return None,
@@ -716,6 +734,10 @@ impl Desktop {
                         plate(canvas, &place, round, inks.hover);
                     }
                     sign(canvas, if self.is_unfolded(at) { sign::UP } else { sign::DOWN }, place.left + 5, place.top + 5, 18, inks.ink);
+                }
+                Part::Breathe => {
+                    round = place.width() / 2;
+                    self.breath_into(canvas, cache, &place, &inks, hot);
                 }
                 Part::Voice(at) => {
                     round = 8;
@@ -928,7 +950,7 @@ pub fn test(only: Option<usize>) {
             let sign = middle(d.signs_on(0));
             assert!(d.hit(sign.0, sign.1) == Hit::Status, "{percent} {set:#x}: Zeichen nicht zu treffen");
             d.click(sign.0, sign.1);
-            for (at, view) in [View::Main, View::Network, View::Energy, View::Power, View::Timer, View::Edit].into_iter().enumerate() {
+            for (at, view) in [View::Main, View::Network, View::Energy, View::Power, View::Timer, View::Breath, View::Edit].into_iter().enumerate() {
                 let name = format!("Kontrollzentrum {percent} {set:#x} {view:?}");
                 if view != View::Main {
                     d.use_control(Part::Open(view));
@@ -952,7 +974,7 @@ pub fn test(only: Option<usize>) {
                 let (x, y) = middle(parts[parts.len() - 1].1);
                 d.to(x, y);
                 // Alles zu zeichnen dauert, deshalb in jeder Lage nur eine der Ansichten.
-                if at == (round + only.unwrap_or(0) / looks.len().max(8)) % 6 {
+                if at == (round + only.unwrap_or(0) / looks.len().max(8)) % 7 {
                     d.paint();
                     assert_eq!(d.stale(&d.all()), None, "{name}");
                 }

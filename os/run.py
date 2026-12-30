@@ -442,6 +442,8 @@ def build(selftest=False, measure=False):
     files["Programme/Fotos.exe"] = (folder / "fotos.exe").read_bytes()
     folder = cargo("uhr", "x86_64-pc-windows-msvc")
     files["Programme/Uhr.exe"] = (folder / "uhr.exe").read_bytes()
+    files["Programme/Wohlbefinden.exe"] = (folder / "wohlbefinden.exe").read_bytes()
+    files["Programme/Klang bearbeiten.exe"] = (folder / "klangbearbeiten.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")

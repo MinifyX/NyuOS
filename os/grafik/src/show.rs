@@ -37,16 +37,16 @@ pub struct Flake {
 }
 
 /// Zufall, der zu einer Nummer immer gleich ausfällt
-struct Dice(u32);
+pub(crate) struct Dice(u32);
 impl Dice {
-    fn new(number: u32, salt: u32) -> Self {
+    pub(crate) fn new(number: u32, salt: u32) -> Self {
         Dice(stir(number.wrapping_mul(0x9e37_79b1) ^ salt.wrapping_mul(0x85eb_ca6b)))
     }
-    fn below(&mut self, below: i32) -> i32 {
+    pub(crate) fn below(&mut self, below: i32) -> i32 {
         self.0 = stir(self.0.wrapping_add(0x6d2b_79f5));
         ((u64::from(self.0) * below.max(1) as u64) >> 32) as i32
     }
-    fn between(&mut self, from: i32, to: i32) -> i32 {
+    pub(crate) fn between(&mut self, from: i32, to: i32) -> i32 {
         from + self.below(to - from + 1)
     }
 }
@@ -56,7 +56,7 @@ fn stir(mut value: u32) -> u32 {
     value ^ value >> 15
 }
 /// Schwingt zwischen -1024 und 1024, `long` in Millisekunden
-fn wave(time: u64, long: i32, start: i32) -> i32 {
+pub(crate) fn wave(time: u64, long: i32, start: i32) -> i32 {
     let long = long.max(1) as u64;
     around((time % long * TURN as u64 / long) as i64 + i64::from(start), 1024).0 as i32
 }
@@ -227,7 +227,7 @@ fn firefly(dice: &mut Dice, home: (i32, i32), strong: i32, time: u64, out: &mut 
     out(Flake { at, shape: Shape::Dot(radius), color: GLOW, amount: byte(glow * 255 / 1024) });
 }
 /// Glut, die beim Steigen kleiner wird und von Gelb nach Rot geht
-fn ember(dice: &mut Dice, at: (i32, i32), part: i32, least: i32, amount: i32, out: &mut dyn FnMut(Flake)) {
+pub(crate) fn ember(dice: &mut Dice, at: (i32, i32), part: i32, least: i32, amount: i32, out: &mut dyn FnMut(Flake)) {
     let radius = dice.between(least, least * 5 / 2) * (1400 - part) / 1400;
     let color = mix(0xffd93b, 0xff4a20, (part / 4).clamp(0, 255) as u32);
     out(Flake { at, shape: Shape::Dot(radius), color, amount: byte(swell(part) * amount / 1024) });

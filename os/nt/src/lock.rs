@@ -21,7 +21,8 @@ pub struct LockLook {
     pub shows: [[Show; MOST_SHOWS]; 3],
     /// Tempo des Gemalten auf jedem davon, von 0 bis 100
     pub pace: [u32; 3],
-    pub rest: u32,
+    /// So viele Bytes gezogene Effekte liegen hinter dem Gemalten, siehe `grafik::trail`. Dann steht `cells` nicht auf 0.
+    pub trails: u32,
     /// Adresse von `PAINTED` Bytes, für jeden der drei `CELLS` von links oben an, 0 = nichts gemalt. Die oberen drei Bits sind der Pinsel
     /// (`BRUSH_…`), die unteren fünf die Stärke. Jedes Byte ist erlaubt, was es nicht gibt, ist nicht zu sehen.
     pub cells: u64,
@@ -64,6 +65,8 @@ pub const CELL_COLUMNS: usize = 128;
 pub const CELL_ROWS: usize = 72;
 pub const CELLS: usize = CELL_COLUMNS * CELL_ROWS;
 pub const PAINTED: usize = 3 * CELLS;
+/// Mehr gezogene Effekte gibt es nicht.
+pub const MOST_TRAIL_BYTES: usize = 120_000;
 pub const BRUSH_FOG: u8 = 1;
 pub const BRUSH_DUST: u8 = 2;
 pub const BRUSH_GLITTER: u8 = 3;
@@ -111,9 +114,9 @@ impl LockLook {
     /// So sieht es aus, bis jemand etwas ändert.
     pub const FIRST: LockLook = LockLook { flags: LOCK_RING | LOCK_DATE | LOCK_LOGIN_RING | LOCK_LOGIN_CLOCK | LOCK_SKY, size: 2, bold: 1, place: [500, 500],
         sky: [0xeef0f4, 0xccd1db], reserved: 0, spots: [[AUTO; 2]; SPOTS], shows: [[Show { kind: 0, amount: 0, wind: 0, speed: 0 }; MOST_SHOWS]; 3],
-        pace: [50; 3], rest: 0, cells: 0 };
+        pace: [50; 3], trails: 0, cells: 0 };
     pub fn is_fine(&self) -> bool {
-        self.reserved == 0 && self.rest == 0 && self.flags < 256 && self.size < 3 && self.bold < 2 && self.place.iter().all(|&at| at <= 1000) && self.sky.iter().all(|&color| color <= 0xff_ffff)
+        self.reserved == 0 && self.trails as usize <= MOST_TRAIL_BYTES && (self.trails == 0 || self.cells != 0) && self.flags < 256 && self.size < 3 && self.bold < 2 && self.place.iter().all(|&at| at <= 1000) && self.sky.iter().all(|&color| color <= 0xff_ffff)
             && self.spots.iter().all(|&[x, y]| x <= 1000 && y <= 1000 || [x, y] == [AUTO; 2]) && self.pace.iter().all(|&pace| pace <= 100)
             && self.shows.iter().flatten().all(Show::is_fine)
     }

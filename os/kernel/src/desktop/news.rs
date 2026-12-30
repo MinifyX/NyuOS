@@ -267,7 +267,7 @@ impl Desktop {
         // Hängt dort schon etwas vom System oder sind die Mitteilungen ohnehin offen, kommt es nur in die Liste.
         let hidden = hidden || seat != desktop.session || !desktop.is_open() || desktop.has_calendar() || desktop.asks_or_tells();
         let news = desktop.center.all.entry(seat).or_insert_with(News::new);
-        let still = news.is_hasty(&path, now) || news.is_muted(&path, now) || news.is_quiet(now) || hidden;
+        let still = news.is_hasty(&path, now) || news.is_muted(&path, now) || news.is_quiet(now) && !(news.quiet <= now && may_tell(&path)) || hidden;
         if order.now && (still || desktop.notices.len() > 0 || desktop.has_pills()) {
             return Ok(());
         }
@@ -285,6 +285,10 @@ impl Desktop {
         }
         Ok(())
     }
+}
+/// Darf dieses Programm auch in Fokuszeiten melden?
+fn may_tell(path: &str) -> bool {
+    crate::alarm::look(|clock, _| clock.care.allowed.iter().any(|own| own.path.eq_ignore_ascii_case(path)))
 }
 /// Das Programm nimmt seine Mitteilung zurück. Mit `forget` steht sie auch nicht mehr in der Liste.
 pub fn take_back(process: &Process, window: u32, id: u32, forget: bool) {
@@ -680,7 +684,7 @@ impl Desktop {
             self.damage_pills();
         }
     }
-    fn fetch_icon(&mut self, path: &str) {
+    pub fn fetch_icon(&mut self, path: &str) {
         if !self.center.icons.contains_key(path) {
             if self.center.icons.len() >= 64 {
                 self.center.icons.clear();
@@ -950,7 +954,7 @@ impl Desktop {
                         let (left, until) = (place.left + TEXT_LEFT, self.news().quiet);
                         let (morning, now) = (SystemTime(until).local(), SystemTime(self.shown_time()).local());
                         let day = if morning.0 / DAY_TICKS == now.0 / DAY_TICKS { "heute" } else { "morgen" };
-                        let text = if self.keeps_quiet() { format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE))) } else { "Solange du im Fokus bist".into() };
+                        let text = if self.keeps_quiet() { format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE))) } else { self.day.why.into() };
                         canvas.text(cache, &BOLD, TEXT_SIZE, left, place.top + INNER + (LINE - BOLD.line(TEXT_SIZE)) / 2, "Nicht stören", inks.ink);
                         canvas.text(cache, &NORMAL, TEXT_SIZE, left, place.top + INNER + LINE + (LINE - NORMAL.line(TEXT_SIZE)) / 2, &text, inks.second);
                         plate(canvas, &end, BUTTON / 2, if hot(Part::End) { inks.hover } else { inks.plate });

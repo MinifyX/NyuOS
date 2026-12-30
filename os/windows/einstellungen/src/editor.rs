@@ -8,7 +8,7 @@ use crate::{lock::{self, Choice}, slider::{self, Moving}, stage::{self, Back, Pe
 use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
-use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FIELD, FIELD_DOWN, GO}, show, sign::{self, Stroke}, theme::*, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
+use grafik::{mix, passage::Arc, png::Picture, scene::{Scene, Stand, FIELD, FIELD_DOWN, GO}, show, sign::{self, Stroke}, theme::*, trail::{self, Anchor, Scenery, Shape, Trail}, wand, Canvas, Color, Font, Path, Pixels, Rect, Scale, Soft, Surface, TextCache, BOLD, NORMAL, RINGS};
 use gui::*;
 use nt::{lock::*, option::BAR_CALM};
 
@@ -51,6 +51,13 @@ const SHOWS: [(&str, &str, u32, bool); 8] = [("Schnee", "fällt und weht", SHOW_
 const BRUSHES: [(&str, &str, u8, Color); 8] = [("Nebel", "zieht langsam", BRUSH_FOG, 0xc8d0ff), ("Staub", "schwebt im Licht", BRUSH_DUST, 0xffdca0), ("Glitzern", "kleine Lichter", BRUSH_GLITTER, 0xffffff),
     ("Feuer", "flackert", BRUSH_FIRE, 0xff8a2a), ("Schnee", "fällt nur hier", BRUSH_SNOW, 0xdff2ff), ("Regen", "fällt nur hier", BRUSH_RAIN, 0x7fb4ff), ("Glühwürmchen", "bleiben in der Nähe", BRUSH_FIREFLIES, 0xffe27a),
     ("Radierer", "nimmt weg", 0, 0xff8fb0)];
+/// Zauberstab, Pinsel und Füller
+const WAND: usize = 0;
+const BRUSH: usize = 1;
+const PEN: usize = 2;
+const TOOLS: [&str; 3] = ["Zauberstab", "Pinsel", "Füller"];
+/// Was sich ziehen und auf ein Ding legen lässt
+const DRAWN: [(&str, u8); 8] = [("Prisma", trail::PRISM), ("Wind", trail::WIND), ("Wellen", trail::WAVES), ("Sterne", trail::STARS), ("Blätter", trail::LEAVES), ("Funken", trail::SPARKS), ("Schnee", trail::SNOW), ("Schein", trail::GLOW)];
 const GRIDS: [(&str, i32); 4] = [("Aus", 0), ("Grob", 16), ("Mittel", 32), ("Fein", 64)];
 
 /// Etwas auf dem Bildschirm
@@ -109,6 +116,10 @@ enum Slide {
     Soft,
     Strong,
     Pace,
+    /// Stärke, Breite und Biegung von Gezogenem
+    Force,
+    Wide,
+    Bend,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Act {
@@ -141,6 +152,13 @@ enum Act {
     Layer(u8),
     Painted,
     BarSettings,
+    Tool(usize),
+    Drawn(u8),
+    Mirror,
+    /// Eins von denen, die schon auf dem Bild liegen
+    Trail(usize),
+    /// Mehr geht nicht.
+    Full,
 }
 /// Was gerade ausgewählt ist
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -148,6 +166,16 @@ enum Pick {
     Nothing,
     Part(Part),
     Show(u32),
+}
+/// Was der Füller angefasst hat
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Grip {
+    /// Dabei steht, wie weit daneben die Maus liegt.
+    Point((i32, i32)),
+    Into,
+    Out,
+    /// Ein neuer Punkt: Zieht man jetzt, bekommt er Griffe.
+    New,
 }
 /// Womit die Maus gerade beschäftigt ist
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -159,6 +187,12 @@ enum Hold {
     Card(Act, (i32, i32), bool),
     Paint((i32, i32)),
     Slide(Slide),
+    /// Ein Punkt der ausgewählten Linie
+    Pen(usize, Grip),
+    /// Mit dem Pinsel wird eine neue Linie gezogen, siehe `Editor::track`.
+    Draw,
+    /// Alles ist schon getan, es fehlt nur das Loslassen.
+    Click,
 }
 /// Alles, was „Fertig“ übernimmt
 #[derive(Clone, PartialEq)]
@@ -326,6 +360,23 @@ struct Editor {
     set: [u32; 3],
     /// Konto und Feld bewegen sich zusammen.
     with: bool,
+    tool: usize,
+    /// Was als Nächstes gezogen wird, mit der Stärke, Breite und Biegung dafür
+    tune: Trail,
+    /// Der Pinsel malt Felder wie Nebel und Feuer, sonst zieht er `tune`.
+    cells: bool,
+    /// Welcher von `Choice::trails` ausgewählt ist, und welcher Punkt davon
+    trail: Option<usize>,
+    anchor: Option<usize>,
+    /// Der nächste Klick mit dem Füller setzt die Linie fort.
+    open: bool,
+    /// Wo der Pinsel seit dem Drücken war
+    track: Vec<(i32, i32)>,
+    /// Fertig gerechnet. Was leuchtet, jedes für sich, denn das dauert und ändert sich selten.
+    scenes: Vec<(Vec<Trail>, Scenery)>,
+    /// Zu welchem Bild die Flächen gehören, und die unter der Maus
+    regions: Option<(String, bool, Vec<u16>)>,
+    under: Option<(u16, Vec<u8>)>,
     people: People,
     time: [String; 2],
     cache: TextCache,
@@ -413,7 +464,9 @@ impl Editor {
     fn new(window: u64, tab: usize) -> Option<Self> {
         let draft = Draft { lock: Choice::load(), desk: wallpaper::chosen() };
         let mut new = Editor { window, size: (0, 0), scale: Scale::ONE, small: Scale::ONE, place: Rect::default(), first: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), tab, side: 0,
-            pick: Pick::Nothing, grid: 0, snap: true, brush: BRUSH_FOG, set: [34, 50, 60], with: true, people: People::read(), time: Default::default(), cache: TextCache::default(), page: Surface::new(1, 1, 0)?,
+            pick: Pick::Nothing, grid: 0, snap: true, brush: BRUSH_FOG, set: [34, 50, 60], with: true, tool: BRUSH,
+            tune: Trail { on: 0, kind: trail::PRISM, mirrored: false, strength: 50, bend: 100, width: 100, number: 0, shape: Shape::Path { anchors: Vec::new(), closed: false } },
+            cells: true, trail: None, anchor: None, open: false, track: Vec::new(), scenes: Vec::new(), regions: None, under: None, people: People::read(), time: Default::default(), cache: TextCache::default(), page: Surface::new(1, 1, 0)?,
             frame: Surface::new(1, 1, 0)?, stale: true, due: false, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
             mouse: (-1, -1), clock: 60_000, last: 0, period: 0 };
         new.measure()?;
@@ -604,6 +657,411 @@ impl Editor {
         if gone {
             self.pick = Pick::Nothing;
         }
+        // Ein einzelner Punkt ist eine Linie, die gerade erst anfängt.
+        let first = self.draft.lock.trails.iter().position(|one| usize::from(one.on) == self.tab && one.anchors().len() == 1);
+        if first.is_some() {
+            (self.trail, self.open, self.tool) = (first, true, PEN);
+        }
+        let own = self.chosen_trail().map(|one| one.anchors().len());
+        self.anchor = self.anchor.filter(|&at| own.is_some_and(|count| at < count));
+        if self.open {
+            self.anchor = own.and_then(|count| count.checked_sub(1));
+        }
+        if own.is_none() {
+            (self.trail, self.open) = (None, false);
+        }
+    }
+
+    // ---- Ziehen, Füller und Zauberstab ----------------------------------------------------------------------------------------------
+
+    fn chosen_trail(&self) -> Option<&Trail> {
+        self.draft.lock.trails.get(self.trail?).filter(|one| usize::from(one.on) == self.tab)
+    }
+    fn chosen_trail_mut(&mut self) -> Option<&mut Trail> {
+        let tab = self.tab;
+        self.draft.lock.trails.get_mut(self.trail?).filter(|one| usize::from(one.on) == tab)
+    }
+    fn anchors_mut(&mut self) -> Option<&mut Vec<Anchor>> {
+        if let Shape::Path { anchors, .. } = &mut self.chosen_trail_mut()?.shape { Some(anchors) } else { None }
+    }
+    /// Malt der Pinsel gerade Felder?
+    fn uses_cells(&self) -> bool {
+        self.side == 2 && self.tool == BRUSH && self.cells
+    }
+    /// Beendet die Linie. Aus nur einem Punkt wird nichts.
+    fn end_path(&mut self) {
+        (self.open, self.anchor) = (false, None);
+        self.draft.lock.trails.retain(|one| one.anchors().len() != 1);
+        if self.chosen_trail().is_none() {
+            self.trail = None;
+        }
+    }
+    /// Zu einem anderen Bildschirm, Reiter oder Werkzeug. Was angefangen ist, ist damit fertig.
+    fn go(&mut self, tab: usize, side: usize, tool: usize) {
+        if self.open {
+            self.change(Self::end_path);
+        }
+        (self.trail, self.anchor, self.pick) = (None, None, Pick::Nothing);
+        (self.tab, self.side, self.tool, self.slid) = (tab, side, tool, 0);
+    }
+    fn add_trail(&mut self, shape: Shape) -> bool {
+        if self.draft.lock.trails.len() >= trail::MOST {
+            return false;
+        }
+        let number = self.draft.lock.trails.iter().map(|one| one.number).max().map_or(1, |most| most.wrapping_add(1));
+        self.draft.lock.trails.push(Trail { on: self.tab as u8, number, shape, ..self.tune.clone() });
+        self.trail = Some(self.draft.lock.trails.len() - 1);
+        true
+    }
+    /// So viele Punkte des Abbilds, in Punkten des Bildschirms
+    fn seen(&self, points: i32) -> i32 {
+        (self.scale.to(points) * 100 / self.small.percent()).max(1)
+    }
+    /// Ein Punkt der Linie oder das Ende eines Griffs auf dem Bildschirm
+    fn spot(&self, one: &Trail, at: usize, grip: Grip) -> (i32, i32) {
+        let anchor = one.anchors()[at];
+        let (dx, dy) = match grip {
+            Grip::Into => anchor.into,
+            Grip::Out => anchor.out,
+            _ => (0, 0),
+        };
+        let bent = |part: i32| part * i32::from(one.bend) / 100;
+        let (x, y) = trail::onto((anchor.at.0 + bent(dx), anchor.at.1 + bent(dy)), self.size);
+        ((x / 256) as i32, (y / 256) as i32)
+    }
+    /// Welchen Punkt oder Griff der ausgewählten Linie die Maus trifft
+    fn grip(&self, at: (i32, i32)) -> Option<(usize, Grip)> {
+        let one = self.chosen_trail()?;
+        let near = |place: (i32, i32), far: i32| (place.0 - at.0).abs().max((place.1 - at.1).abs()) <= self.seen(far);
+        if let Some((i, anchor)) = self.anchor.and_then(|i| Some((i, one.anchors().get(i)?))) {
+            for (grip, there) in [(Grip::Out, anchor.out), (Grip::Into, anchor.into)] {
+                if there != (0, 0) && near(self.spot(one, i, grip), 10) {
+                    return Some((i, grip));
+                }
+            }
+        }
+        (0..one.anchors().len()).rev().find(|&i| near(self.spot(one, i, Grip::New), 10)).map(|i| {
+            let place = self.spot(one, i, Grip::New);
+            (i, Grip::Point((place.0 - at.0, place.1 - at.1)))
+        })
+    }
+    /// Schließt ein Klick hier die Linie?
+    fn closes(&self, at: (i32, i32)) -> bool {
+        self.open && self.chosen_trail().is_some_and(|one| one.anchors().len() > 1) && {
+            let first = self.chosen_trail().map_or((0, 0), |one| self.spot(one, 0, Grip::New));
+            (first.0 - at.0).abs().max((first.1 - at.1).abs()) <= self.seen(11)
+        }
+    }
+    /// Der Füller geht hinunter, wie in Photoshop und Illustrator.
+    fn press_pen(&mut self, at: (i32, i32)) -> Option<Act> {
+        let (alt, control) = unsafe { (GetKeyState(0x12) < 0, GetKeyState(0x11) < 0) };
+        self.hold = Hold::Click;
+        let grip = self.grip(at);
+        let place = trail::from(at, self.size);
+        if self.open && !control {
+            if self.closes(at) {
+                if let Some(Shape::Path { closed, .. }) = self.chosen_trail_mut().map(|one| &mut one.shape) {
+                    *closed = true;
+                }
+                (self.open, self.anchor, self.hold) = (false, Some(0), Hold::Pen(0, Grip::New));
+                return None;
+            }
+            let last = self.chosen_trail().map_or(0, |one| one.anchors().len()).saturating_sub(1);
+            match grip {
+                Some((i, Grip::Point(_))) if i == last => self.end_path(),
+                Some((i, grip @ (Grip::Into | Grip::Out))) => self.hold = Hold::Pen(i, grip),
+                _ => if let Some(anchors) = self.anchors_mut().filter(|anchors| anchors.len() < trail::MOST_ANCHORS) {
+                    anchors.push(Anchor { at: place, ..Anchor::default() });
+                    (self.anchor, self.hold) = (Some(last + 1), Hold::Pen(last + 1, Grip::New));
+                },
+            }
+            return None;
+        }
+        if let Some((i, grip)) = grip {
+            self.anchor = Some(i);
+            match grip {
+                Grip::Point(_) if alt => _ = self.chosen_trail_mut().map(|one| one.turn(i)),
+                _ => self.hold = Hold::Pen(i, grip),
+            }
+            return None;
+        }
+        // Auf einer Linie: Ist es die ausgewählte, kommt dort ein Punkt dazu.
+        let own = self.trail;
+        let all = &self.draft.lock.trails;
+        let hit = own.into_iter().chain((0..all.len()).rev()).filter(|&i| usize::from(all[i].on) == self.tab)
+            .find_map(|i| Some((i, all[i].nearest(at, self.size).filter(|near| near.0 <= self.seen(9))?.1)));
+        if let Some((i, piece)) = hit {
+            (self.trail, self.anchor, self.open) = (Some(i), None, false);
+            self.tune.kind = self.draft.lock.trails[i].kind;
+            if own == Some(i) {
+                self.anchor = self.chosen_trail_mut().and_then(|one| one.split(piece));
+                if let Some(new) = self.anchor {
+                    self.hold = Hold::Pen(new, Grip::Point((0, 0)));
+                }
+            }
+            return None;
+        }
+        if !self.add_trail(Shape::Path { anchors: vec![Anchor { at: place, ..Anchor::default() }], closed: false }) {
+            self.hold = Hold::Nothing;
+            return Some(Act::Full);
+        }
+        (self.open, self.anchor, self.hold) = (true, Some(0), Hold::Pen(0, Grip::New));
+        None
+    }
+    fn drag_pen(&mut self, i: usize, grip: Grip, (x, y): (i32, i32)) {
+        let (alt, shift) = unsafe { (GetKeyState(0x12) < 0, GetKeyState(0x10) < 0) };
+        let (size, least) = (self.size, self.seen(5));
+        let Some(one) = self.chosen_trail().filter(|one| i < one.anchors().len()) else { return };
+        let (middle, bend) = (self.spot(one, i, Grip::New), i32::from(one.bend.max(5)));
+        let Some(anchor) = self.anchors_mut().and_then(|anchors| anchors.get_mut(i)) else { return };
+        if let Grip::Point((dx, dy)) = grip {
+            anchor.at = trail::from((x + dx, y + dy), size);
+            return;
+        }
+        let (mut dx, mut dy) = (x - middle.0, y - middle.1);
+        if grip == Grip::New && dx.abs().max(dy.abs()) < least {
+            return;
+        }
+        if shift {
+            // Nur gerade und schräg
+            let (wide, high) = (dx.abs(), dy.abs());
+            if wide > 2 * high {
+                dy = 0;
+            } else if high > 2 * wide {
+                dx = 0;
+            } else {
+                let both = wide.max(high);
+                (dx, dy) = (both * dx.signum(), both * dy.signum());
+            }
+        }
+        let to = |part: i32| (i64::from(part) * 1_000_000 / i64::from(size.1.max(1) * bend)).clamp(-30_000, 30_000) as i32;
+        let new = (to(dx), to(dy));
+        let length = |(x, y): (i32, i32)| (i64::from(x) * i64::from(x) + i64::from(y) * i64::from(y)).isqrt().max(1);
+        let (own, other) = if grip == Grip::Into { (&mut anchor.into, &mut anchor.out) } else { (&mut anchor.out, &mut anchor.into) };
+        let old = mem::replace(own, new);
+        if grip == Grip::New {
+            if !alt {
+                *other = (-new.0, -new.1);
+            }
+            return;
+        }
+        // Liegen beide Griffe auf einer Geraden, dreht der andere mit und behält seine Länge. Mit Alt bewegt sich nur dieser.
+        let cross = (i64::from(old.0) * i64::from(other.1) - i64::from(old.1) * i64::from(other.0)).abs();
+        let straight = *other != (0, 0) && i64::from(old.0) * i64::from(other.0) + i64::from(old.1) * i64::from(other.1) < 0 && cross * 50 < length(old) * length(*other);
+        if straight && !alt {
+            let (long, now) = (length(*other), length(new));
+            *other = ((-i64::from(new.0) * long / now) as i32, (-i64::from(new.1) * long / now) as i32);
+        }
+    }
+    /// Legt den Effekt auf die Fläche unter der Maus oder nimmt ihn dort wieder weg.
+    fn press_wand(&mut self, at: (i32, i32)) -> Option<Act> {
+        let number = self.regions.as_ref().and_then(|regions| wand::at(&regions.2, at, self.size))?;
+        let new = wand::mask(&self.regions.as_ref()?.2, number);
+        let (tab, kind) = (self.tab, self.tune.kind);
+        self.hold = Hold::Click;
+        let there = self.draft.lock.trails.iter().position(|one| usize::from(one.on) == tab && one.kind == kind && matches!(one.shape, Shape::Mask(_)));
+        let Some(i) = there else {
+            if !self.add_trail(Shape::Mask(new)) {
+                self.hold = Hold::Nothing;
+                return Some(Act::Full);
+            }
+            return None;
+        };
+        self.trail = Some(i);
+        if let Shape::Mask(mask) = &mut self.draft.lock.trails[i].shape {
+            let covered = mask.iter().zip(&new).all(|(old, new)| old & new == *new);
+            mask.iter_mut().zip(&new).for_each(|(old, new)| if covered { *old &= !new } else { *old |= new });
+            if mask.iter().all(|&byte| byte == 0) {
+                self.draft.lock.trails.remove(i);
+                self.trail = None;
+            }
+        }
+        None
+    }
+    fn press_draw(&mut self, at: (i32, i32)) -> Option<Act> {
+        self.track = vec![at];
+        let place = trail::from(at, self.size);
+        if !self.add_trail(Shape::Path { anchors: vec![Anchor { at: place, ..Anchor::default() }; 2], closed: false }) {
+            return Some(Act::Full);
+        }
+        self.hold = Hold::Draw;
+        None
+    }
+    fn drag_draw(&mut self, at: (i32, i32)) {
+        let last = self.track[self.track.len() - 1];
+        if (at.0 - last.0).abs().max((at.1 - last.1).abs()) < self.size.1 / 45 {
+            return;
+        }
+        self.track.push(at);
+        let anchors = trail::smoothed(&self.track.iter().map(|&at| trail::from(at, self.size)).collect::<Vec<_>>());
+        if let Some(own) = self.anchors_mut() {
+            *own = anchors;
+        }
+    }
+    /// Rechnet neu, was sich an Gezogenem geändert hat.
+    fn fit_scenes(&mut self) {
+        let tab = self.tab;
+        let (light, rest): (Vec<Trail>, Vec<Trail>) = self.draft.lock.trails.iter().filter(|one| usize::from(one.on) == tab).cloned().partition(|one| matches!(one.kind, trail::PRISM | trail::GLOW));
+        let mut old = mem::take(&mut self.scenes);
+        self.scenes = light.into_iter().map(|one| vec![one]).chain(Some(rest).filter(|rest| !rest.is_empty())).map(|group| match old.iter().position(|one| one.0 == group && one.1.is_for(self.size)) {
+            Some(at) => old.swap_remove(at),
+            None => {
+                let scene = Scenery::new(&group, tab, self.size);
+                (group, scene)
+            }
+        }).collect();
+    }
+    /// Teilt das Bild für den Zauberstab in Flächen und sieht nach, welche unter der Maus liegt.
+    fn fit_wand(&mut self) {
+        if self.side != 2 || self.tool != WAND {
+            self.under = None;
+            return;
+        }
+        let Some((key, lock, _, ground)) = &self.ground else { return };
+        if self.regions.as_ref().is_none_or(|regions| regions.0 != *key || regions.1 != *lock) {
+            let size = (ground.bounds().right, ground.bounds().bottom);
+            self.regions = Some((key.clone(), *lock, wand::regions(&wand::shrunk(size, |y| &ground.read(y)[..size.0 as usize]))));
+            self.under = None;
+        }
+        let number = if self.is_over(self.mouse) { self.regions.as_ref().and_then(|regions| wand::at(&regions.2, self.onto(self.mouse), self.size)) } else { None };
+        if number != self.under.as_ref().map(|under| under.0) {
+            self.under = number.zip(self.regions.as_ref()).map(|(number, regions)| (number, wand::mask(&regions.2, number)));
+        }
+    }
+    /// Linie, Punkte und Griffe. Alles bleibt gleich groß, egal wie klein das Abbild ist.
+    fn draw_pen(&self, canvas: &mut Canvas) {
+        let Some(one) = self.chosen_trail().filter(|one| !one.anchors().is_empty()) else { return };
+        let to = |part: i32| self.seen(1) * part / 4;
+        let mut line = |points: &[(i32, i32)], half: i32, color: Color| {
+            grafik::stroke(canvas, points, half + to(200), 0x1b1d40, false);
+            grafik::stroke(canvas, points, half, color, false);
+        };
+        let points = one.outline(self.size);
+        if points.len() > 1 {
+            line(&points, to(260), 0xffffff);
+        }
+        let fine = |(x, y): (i32, i32)| (x * 256, y * 256);
+        let count = one.anchors().len();
+        if self.open && self.hold == Hold::Nothing && self.is_over(self.mouse) {
+            // So ginge es mit dem nächsten Klick weiter.
+            let mouse = self.onto(self.mouse);
+            let goal = if self.closes(mouse) { Anchor { out: (0, 0), ..one.anchors()[0] } } else { Anchor { at: trail::from(mouse, self.size), ..Anchor::default() } };
+            let next = Trail { shape: Shape::Path { anchors: vec![Anchor { into: (0, 0), ..one.anchors()[count - 1] }, goal], closed: false }, ..one.clone() };
+            line(&next.outline(self.size), to(200), 0xa9bcff);
+            if self.closes(mouse) {
+                let at = (mouse.0 + self.seen(14), mouse.1 + self.seen(14));
+                canvas.dot(fine(at), self.seen(5) * 256, 0x1b1d40, 200);
+                canvas.dot(fine(at), self.seen(4) * 256, 0xffffff, 255);
+            }
+        }
+        if let Some((i, anchor)) = self.anchor.and_then(|i| Some((i, one.anchors().get(i)?))) {
+            let middle = self.spot(one, i, Grip::New);
+            for (grip, there) in [(Grip::Into, anchor.into), (Grip::Out, anchor.out)] {
+                if there != (0, 0) {
+                    let end = self.spot(one, i, grip);
+                    grafik::stroke(canvas, &[fine(middle), fine(end)], to(420), 0x1b1d40, false);
+                    grafik::stroke(canvas, &[fine(middle), fine(end)], to(220), 0xa9bcff, false);
+                    canvas.dot(fine(end), self.seen(6) * 256, accent(), 255);
+                    canvas.dot(fine(end), self.seen(4) * 256, 0xffffff, 255);
+                }
+            }
+        }
+        for i in 0..count {
+            let (x, y) = self.spot(one, i, Grip::New);
+            let own = self.anchor == Some(i);
+            for (half, color) in [(6, 0x1b1d40), (5, if own { 0xffffff } else { accent() }), (3, if own { accent() } else { 0xffffff })] {
+                let half = self.seen(half);
+                canvas.fill(&Rect::new(x - half, y - half, x + half, y + half), color);
+            }
+        }
+    }
+    /// Alle Effekte zum Malen, zwei nebeneinander
+    fn draw_kinds(&self, page: &mut Page, column: &Rect) {
+        page.choice(&Rect { bottom: column.top + 32, ..*column }, own(BORDER), &core::array::from_fn::<_, 3, _>(|i| (TOOLS[i], Act::Tool(i))), self.tool);
+        let mut all: Vec<(Thumb, &str, Act, bool)> = Vec::new();
+        if self.tool == BRUSH {
+            all.extend(BRUSHES.iter().map(|&(name, _, brush, _)| (Thumb::Brush(brush), name, Act::Brush(brush), self.cells && self.brush == brush)));
+        }
+        // Schnee malt der Pinsel schon als Feld.
+        all.extend(DRAWN.iter().filter(|one| self.tool != BRUSH || one.1 != trail::SNOW).map(|&(name, kind)| (Thumb::Drawn(kind), name, Act::Drawn(kind), !self.uses_cells() && self.tune.kind == kind)));
+        let top = column.top + 44;
+        let step = ((column.bottom - top + 8) / all.len().div_ceil(2) as i32).clamp(48, 86);
+        let wide = (column.width() - 10) / 2;
+        for ((thumb, name, act, chosen), i) in all.into_iter().zip(0..) {
+            let area = Rect::sized(column.left + i % 2 * (wide + 10), top + i / 2 * step, wide, step - 6);
+            page.hit(area, act);
+            let picture = Rect { bottom: area.bottom - 20, ..area };
+            if chosen || page.hot == Some(act) {
+                page.canvas.rounded(&picture.grown(3), CONTROL_RADIUS + 3, if chosen { accent() } else { own(CONTROL) });
+                page.canvas.rounded(&picture.grown(1), CONTROL_RADIUS + 1, own(HAIRLINE));
+            }
+            thumbs::draw(&mut page.canvas, page.cache, &picture, CONTROL_RADIUS, thumb);
+            page.text(&NORMAL, 13, &Rect { top: area.bottom - 18, ..area }, 1, name, if chosen { INK } else { MUTED });
+        }
+    }
+    /// Regler für das Ausgewählte oder für das, was als Nächstes kommt. Sie stehen neben dem Bild, damit dort jede Stelle frei bleibt.
+    fn draw_tuning(&self, page: &mut Page, column: &Rect, top: i32) -> i32 {
+        let one = self.chosen_trail();
+        let kind = one.unwrap_or(&self.tune).kind;
+        let name = DRAWN.iter().find(|drawn| drawn.1 == kind).map_or("", |drawn| drawn.0);
+        let is_mask = one.map_or(self.tool == WAND, |one| matches!(one.shape, Shape::Mask(_)));
+        let about = match (self.tool, one) {
+            (PEN, Some(_)) if self.open => "Enter beendet die Linie",
+            (_, Some(_)) if is_mask => "Liegt auf dem Bild",
+            (_, Some(_)) => "Linie ausgewählt",
+            (WAND, None) => "Klick etwas im Bild an",
+            (PEN, None) => "Klick: Ecke, Ziehen: Kurve",
+            _ => "Zieh damit über das Bild",
+        };
+        let mut top = page.head(column, top, name, about);
+        let slides: &[(Slide, &str)] = if is_mask { &[(Slide::Force, "Stärke")] } else { &[(Slide::Force, "Stärke"), (Slide::Wide, "Breite"), (Slide::Bend, "Biegung")] };
+        let row = |top: i32, high: i32| Rect::sized(column.left, top, column.width(), high);
+        let high = SLIDE_HIGH * slides.len() as i32 + 6;
+        page.card(&row(top, high + if is_mask { 0 } else { ROW_HIGH }));
+        for (&(slide, name), i) in slides.iter().zip(0..) {
+            let area = row(top + SLIDE_HIGH * i, SLIDE_HIGH);
+            if i > 0 {
+                page.line(&area);
+            }
+            let value = self.slide_value(slide);
+            let about = match slide {
+                Slide::Force => word(value, ["Leicht", "Mittel", "Kräftig"]).into(),
+                Slide::Wide => word(value, ["Schmal", "Mittel", "Breit"]).into(),
+                _ => format!("{} %", one.unwrap_or(&self.tune).bend),
+            };
+            page.slider(&area, slide, name, value, &about);
+        }
+        top += high;
+        if !is_mask {
+            page.line(&row(top, ROW_HIGH));
+            page.switch(&row(top, ROW_HIGH), Act::Mirror, "Spiegeln", one.unwrap_or(&self.tune).mirrored);
+            top += ROW_HIGH;
+        }
+        top + 12
+    }
+    /// Was schon auf diesem Bildschirm liegt, zum Auswählen
+    fn draw_trails(&self, page: &mut Page, column: &Rect, top: i32) -> i32 {
+        let all: Vec<(usize, &Trail)> = self.draft.lock.trails.iter().enumerate().filter(|one| usize::from(one.1.on) == self.tab).collect();
+        if all.is_empty() {
+            return top;
+        }
+        let top = page.head(column, top + 12, "Auf dem Bild", "Anklicken zum Ändern");
+        let card = Rect::sized(column.left, top, column.width(), ROW_HIGH * all.len() as i32);
+        page.card(&card);
+        for (&(i, one), at) in all.iter().zip(0..) {
+            let (row, act) = (Rect::sized(card.left, card.top + ROW_HIGH * at, card.width(), ROW_HIGH), Act::Trail(i));
+            page.hit(row, act);
+            if self.trail == Some(i) || page.hot == Some(act) {
+                page.canvas.rounded(&Rect::new(row.left + 4, row.top + 4, row.right - 4, row.bottom - 3), CONTROL_RADIUS, own(if self.trail == Some(i) { BORDER } else { ELEVATED }));
+            } else if at > 0 {
+                page.line(&row);
+            }
+            thumbs::draw(&mut page.canvas, page.cache, &Rect::sized(row.left + 14, row.top + 7, 38, 32), 6, Thumb::Drawn(one.kind));
+            let name = DRAWN.iter().find(|drawn| drawn.1 == one.kind).map_or("", |drawn| drawn.0);
+            page.text(&NORMAL, 14, &Rect { left: row.left + 62, right: row.right - 60, ..row }, 0, name, INK);
+            page.text(&NORMAL, 13, &Rect { right: row.right - 14, ..row }, 2, if one.anchors().is_empty() { "Fläche" } else { "Linie" }, MUTED);
+        }
+        card.bottom + 12
     }
     fn shows(&self, tab: usize) -> &[Show; MOST_SHOWS] {
         &self.draft.lock.look.shows[tab]
@@ -659,6 +1117,28 @@ impl Editor {
         self.tick();
     }
     fn remove(&mut self) {
+        if self.side == 2 && self.chosen_trail().is_some() {
+            return self.change(|editor| {
+                let (at, count) = (editor.anchor.filter(|_| editor.tool == PEN), editor.chosen_trail().map_or(0, |one| one.anchors().len()));
+                match (at, editor.trail) {
+                    (Some(at), _) if count > 2 => {
+                        let left = editor.anchors_mut().map_or(0, |anchors| {
+                            anchors.remove(at);
+                            anchors.len()
+                        });
+                        if let Some(Shape::Path { closed, .. }) = editor.chosen_trail_mut().filter(|_| left < 3).map(|one| &mut one.shape) {
+                            *closed = false;
+                        }
+                        editor.anchor = Some(at.min(left - 1));
+                    }
+                    (_, Some(i)) => {
+                        editor.draft.lock.trails.remove(i);
+                        (editor.trail, editor.anchor, editor.open) = (None, None, false);
+                    }
+                    _ => {}
+                }
+            });
+        }
         let pick = mem::replace(&mut self.pick, Pick::Nothing);
         let (tab, brush) = (self.tab, self.brush);
         self.change(|editor| match pick {
@@ -667,7 +1147,7 @@ impl Editor {
             Pick::Show(kind) => {
                 editor.set_show(tab, kind, false);
             }
-            Pick::Nothing if editor.side == 2 && brush != 0 => editor.painted_here().iter_mut().filter(|cell| **cell >> 5 == brush).for_each(|cell| *cell = 0),
+            Pick::Nothing if editor.uses_cells() && brush != 0 => editor.painted_here().iter_mut().filter(|cell| **cell >> 5 == brush).for_each(|cell| *cell = 0),
             Pick::Nothing => {}
         });
     }
@@ -720,6 +1200,16 @@ impl Editor {
     fn slide_to(&mut self, slide: Slide, value: u32) {
         let tab = self.tab;
         match slide {
+            Slide::Force | Slide::Wide | Slide::Bend => {
+                let set = |one: &mut Trail| match slide {
+                    Slide::Force => one.strength = value.min(100) as u8,
+                    Slide::Wide => one.width = 10 + value.min(100) as u16 * 3,
+                    _ => one.bend = (value.min(100) * 3 / 2) as u8,
+                };
+                // Das Nächste wird wieder so.
+                set(&mut self.tune);
+                self.chosen_trail_mut().into_iter().for_each(set);
+            }
             Slide::Brush => self.set[0] = value,
             Slide::Soft => self.set[1] = value,
             Slide::Strong => self.set[2] = value,
@@ -738,7 +1228,11 @@ impl Editor {
     }
     fn slide_value(&self, slide: Slide) -> u32 {
         let show = if let Pick::Show(kind) = self.pick { self.show_now(kind).unwrap_or_default() } else { Show::default() };
+        let drawn = self.chosen_trail().unwrap_or(&self.tune);
         match slide {
+            Slide::Force => drawn.strength.into(),
+            Slide::Wide => u32::from(drawn.width.saturating_sub(10)) / 3,
+            Slide::Bend => u32::from(drawn.bend).div_ceil(3) * 2,
             Slide::Brush => self.set[0],
             Slide::Soft => self.set[1],
             Slide::Strong => self.set[2],
@@ -777,6 +1271,7 @@ impl Editor {
             look.spots[spots].fill([AUTO; 2]);
             (look.shows[tab], look.pace[tab], editor.draft.lock.hidden[tab]) = (new.shows[tab], new.pace[tab], 0);
             editor.painted_here().fill(0);
+            editor.draft.lock.trails.retain(|one| usize::from(one.on) != tab);
         });
         self.settle_pick();
         self.tick();
@@ -838,7 +1333,9 @@ impl Editor {
     /// Wie oft das Abbild sich bewegt. Steht alles, läuft auch kein Zeitgeber.
     fn pace(&mut self) {
         let shows = &self.draft.lock.look.shows[self.tab];
-        let period = if self.all.is_some() || taskbar::look() & BAR_CALM != 0 { 0 } else { show::pause(shows, &self.draft.lock.painted()[self.tab * CELLS..][..CELLS]).unwrap_or(0) as u32 };
+        let period = if self.all.is_some() || taskbar::look() & BAR_CALM != 0 { 0 } else { 
+            show::pause(shows, &self.draft.lock.painted()[self.tab * CELLS..][..CELLS]).into_iter().chain(self.scenes.iter().filter_map(|one| one.1.pause())).min().unwrap_or(0) as u32
+        };
         if period != self.period {
             self.period = period;
             self.last = unsafe { GetTickCount64() };
@@ -858,6 +1355,8 @@ impl Editor {
         if lock && self.back.as_ref().is_none_or(|(of, back)| !(is_same_veil(of, &look) && back.is_for(&key, part, size))) {
             self.back = self.ground.as_ref().and_then(|ground| self.scene(&look, |scene| Back::new(&key, &ground.3, ground.2.clone(), scene))).map(|back| (look, back));
         }
+        self.fit_scenes();
+        self.fit_wand();
         let Some(mut image) = Surface::new(size.0, size.1, 0) else { return };
         image.set_scale(self.small);
         let canvas = &mut Canvas::new(&mut image);
@@ -866,8 +1365,21 @@ impl Editor {
             (_, Some((.., ground))) => canvas.real().rows(&ground.bounds(), |y, first, row| row.copy_from_slice(&ground.read(y)[first as usize..][..row.len()])),
             _ => {}
         }
-        if taskbar::look() & BAR_CALM == 0 {
+        let calm = taskbar::look() & BAR_CALM != 0;
+        let under = match (&self.back, &self.ground) {
+            (Some((_, back)), _) if lock => Some(&back.image),
+            (_, Some((.., ground))) => Some(ground),
+            _ => None,
+        };
+        if let Some(under) = under.filter(|_| !calm) {
+            for drift in self.scenes.iter().filter_map(|one| one.1.drift(self.clock, 255)) {
+                drift.draw(canvas, &|y, first, row| row.copy_from_slice(&under.read(y)[first as usize..][..row.len()]));
+            }
+        }
+        self.scenes.iter().for_each(|one| one.1.light_into(canvas, 255));
+        if !calm {
             let mut flakes = Vec::new();
+            self.scenes.iter().for_each(|one| one.1.flakes(self.clock, 255, 900, &mut flakes));
             show::flakes(self.shows(self.tab), &self.draft.lock.painted()[self.tab * CELLS..][..CELLS], look.pace[self.tab], self.size, self.clock, 255, &mut flakes);
             flakes.iter().for_each(|flake| flake.draw(canvas));
         }
@@ -896,6 +1408,13 @@ impl Editor {
         self.draw_grid(canvas);
         if self.side == 2 {
             self.draw_painted(canvas);
+            if let Some((_, mask)) = &self.under {
+                // Immer blau: Die Farbe der Bedienung kann grau sein, auf einem grauen Bild sähe man sie nicht.
+                trail::wash(canvas, mask, size, 0x4f7cff, 130);
+            }
+            if self.tool == PEN {
+                self.draw_pen(canvas);
+            }
         } else if let (Pick::Part(part), false) = (self.pick, self.is_out()) {
             if let Some(area) = self.area(part) {
                 // Was übersteht, bekommt den Rahmen am Rand.
@@ -972,9 +1491,9 @@ impl Editor {
                 }
             });
         }
-        if self.is_over(self.mouse) {
+        if self.is_over(self.mouse) && self.tool == BRUSH {
             let (x, y) = self.onto(self.mouse);
-            let radius = (10 + self.set[0].min(100) as i32 * 3) * self.size.0 / (16 * CELL_COLUMNS as i32);
+            let radius = if self.cells { (10 + self.set[0].min(100) as i32 * 3) * self.size.0 / (16 * CELL_COLUMNS as i32) } else { i32::from(self.tune.width) * self.size.1 / 2000 }.max(self.seen(5));
             let thick = (200 / self.small.percent()).max(2);
             let mut path = Path::default();
             path.rounded(Rect::new(x - radius, y - radius, x + radius, y + radius), radius, radius);
@@ -1093,9 +1612,7 @@ impl Editor {
                 let on = self.shows(self.tab).iter().any(|show| show.kind == kind);
                 page.block(place(i, fit(8, 88)), Act::Show(kind), Thumb::Show(kind), (name, if on { "läuft" } else { about }), on, false);
             },
-            _ => for ((name, about, brush, _), i) in BRUSHES.into_iter().zip(0..) {
-                page.block(place(i, fit(8, 76)), Act::Brush(brush), Thumb::Brush(brush), (name, about), self.brush == brush, false);
-            },
+            _ => self.draw_kinds(page, column),
         }
     }
     /// Raster und Hintergründe unter dem Abbild
@@ -1204,6 +1721,13 @@ impl Editor {
         if taskbar::look() & BAR_CALM != 0 && self.side > 0 {
             top = page.head(column, top, "Weniger Bewegung ist an", "Effekte sind deshalb nicht zu sehen.") + 8;
         }
+        if self.side == 2 && !self.uses_cells() {
+            top = self.draw_tuning(page, column, top);
+            if self.chosen_trail().is_some() {
+                top = remove(page, top, "Löschen") - 20;
+            }
+            return self.draw_trails(page, column, top);
+        }
         if self.side == 2 {
             let (name, _, brush, _) = *BRUSHES.iter().find(|one| one.2 == self.brush).unwrap_or(&BRUSHES[0]);
             top = page.head(column, top, name, "Pinsel ausgewählt");
@@ -1230,7 +1754,8 @@ impl Editor {
             top = card.bottom + 24;
             let layers: Vec<_> = BRUSHES.iter().filter(|one| one.2 != 0 && self.has_layer(one.2)).collect();
             if layers.is_empty() {
-                return page.head(column, top, "Gemalt", "Noch nichts. Mal auf das Bild.");
+                top = page.head(column, top, "Gemalt", "Noch nichts. Mal auf das Bild.");
+                return self.draw_trails(page, column, top - 12);
             }
             top = page.head(column, top, "Gemalt", "Jede Schicht einzeln");
             let high = 46;
@@ -1250,7 +1775,7 @@ impl Editor {
             if brush != 0 && self.has_layer(brush) {
                 top = remove(page, top, "Schicht entfernen");
             }
-            return top;
+            return self.draw_trails(page, column, top);
         }
         match self.pick {
             Pick::Show(kind) => {
@@ -1413,6 +1938,9 @@ unsafe fn tell(window: u64, text: &str) {
 /// Übernimmt alles. Klappt etwas nicht, bleibt der Editor offen und sagt es.
 unsafe fn finish(window: u64) {
     let Some(editor) = editor(window) else { return };
+    if editor.open {
+        editor.change(Editor::end_path);
+    }
     let (draft, desk) = (editor.draft.clone(), editor.draft.desk != editor.first.desk);
     let done = (|| {
         if desk {
@@ -1446,12 +1974,12 @@ unsafe fn act(window: u64, what: Act) {
         Act::Redo => editor.go_back(true),
         Act::Reset => editor.reset(),
         Act::Tab(to) => {
-            (editor.tab, editor.pick, editor.slid) = (to, Pick::Nothing, 0);
+            editor.go(to, editor.side, editor.tool);
             if editor.all.is_some() {
                 editor.all = None;
             }
         }
-        Act::Side(to) => (editor.side, editor.pick, editor.slid) = (to, Pick::Nothing, 0),
+        Act::Side(to) => editor.go(tab, to, editor.tool),
         Act::Part(part) => {
             editor.pick = Pick::Part(part);
             if !editor.is_on(part) {
@@ -1471,7 +1999,34 @@ unsafe fn act(window: u64, what: Act) {
                 return tell(window, "Mehr als drei Effekte zugleich gehen nicht. Nimm erst einen anderen weg.");
             }
         }
-        Act::Brush(brush) => editor.brush = brush,
+        Act::Brush(brush) => {
+            editor.go(tab, editor.side, BRUSH);
+            (editor.brush, editor.cells) = (brush, true);
+        }
+        Act::Tool(tool) => editor.go(tab, editor.side, tool),
+        Act::Drawn(kind) => {
+            // Ist etwas ausgewählt, wird es dazu.
+            if editor.chosen_trail().is_some() {
+                editor.change(|editor| editor.chosen_trail_mut().into_iter().for_each(|one| one.kind = kind));
+            }
+            (editor.tune.kind, editor.cells) = (kind, false);
+        }
+        Act::Mirror => {
+            let on = !editor.chosen_trail().unwrap_or(&editor.tune).mirrored;
+            editor.tune.mirrored = on;
+            editor.change(|editor| editor.chosen_trail_mut().into_iter().for_each(|one| one.mirrored = on));
+        }
+        Act::Trail(i) => {
+            let Some((is_line, kind)) = editor.draft.lock.trails.get(i).map(|one| (!one.anchors().is_empty(), one.kind)) else { return };
+            if editor.trail != Some(i) {
+                editor.go(tab, editor.side, if is_line { PEN } else { WAND });
+                (editor.trail, editor.tune.kind) = (Some(i), kind);
+            }
+        }
+        Act::Full => {
+            editor.redraw();
+            return tell(window, "Mehr als 24 gezogene Effekte gehen nicht. Lösch erst einen anderen.");
+        }
         Act::Grid(grid) => editor.grid = grid,
         Act::Snap => editor.snap = !editor.snap,
         Act::Tile(i) => {
@@ -1596,6 +2151,14 @@ impl Editor {
         self.stale = true;
         self.first_of_drag = Some(self.draft.clone());
         if self.is_over(at) {
+            if self.side == 2 && !self.uses_cells() {
+                let here = self.onto(at);
+                return match self.tool {
+                    WAND => self.press_wand(here),
+                    PEN => self.press_pen(here),
+                    _ => self.press_draw(here),
+                };
+            }
             if self.side == 2 {
                 let here = self.onto(at);
                 self.paint(here, here);
@@ -1651,6 +2214,8 @@ impl Editor {
                 self.hold = Hold::Paint(here);
             }
             Hold::Slide(slide) => self.follow_slide(slide, at.0),
+            Hold::Pen(i, grip) => self.drag_pen(i, grip, self.onto(at)),
+            Hold::Draw => self.drag_draw(self.onto(at)),
             _ => {}
         }
     }
@@ -1673,6 +2238,12 @@ impl Editor {
             Hold::Slide(slide) => {
                 self.moving.let_go((self.slide_value(slide).min(100) as i32, 100));
                 self.move_slide();
+            }
+            Hold::Draw if self.track.len() < 2 => {
+                // Nur angetippt
+                if let Some(i) = self.trail.take().filter(|&i| i < self.draft.lock.trails.len()) {
+                    self.draft.lock.trails.remove(i);
+                }
             }
             Hold::Card(act, _, false) => click = Some(act),
             Hold::Card(act, _, true) if self.is_over(at) => match act {
@@ -1727,13 +2298,19 @@ unsafe fn key(window: u64, code: u32) {
                 editor.draft = old;
             }
             editor.hold = Hold::Nothing;
+            editor.settle_pick();
             ReleaseCapture();
         }
+        // Mitten im Ziehen verschwindet nichts unter der Maus.
+        _ if editor.hold != Hold::Nothing => return,
         0x1b if editor.all.is_some() => editor.all = None,
+        0x0d | 0x1b if editor.open && editor.focus.is_none() => editor.change(Editor::end_path),
+        0x1b if editor.side == 2 && editor.trail.is_some() => (editor.trail, editor.anchor) = (None, None),
         0x1b => return cancel(window),
         0x5a if control => return act(window, if shift { Act::Redo } else { Act::Undo }),
         0x59 if control => return act(window, Act::Redo),
         0x2e => return act(window, Act::Remove),
+        0x08 if editor.side == 2 && editor.trail.is_some() => return act(window, Act::Remove),
         // Tabulator: das nächste zum Anklicken
         0x09 if !editor.hits.is_empty() => {
             let count = editor.hits.len();
@@ -1893,6 +2470,14 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x201 | 0x203 => {
             SetFocus(window);
             let Some(editor) = editor(window) else { return 0 };
+            let again = message == 0x203 && editor.side == 2 && editor.tool == PEN && !editor.open && editor.is_over(at);
+            if let Some((i, Grip::Point(_))) = Some(editor.onto(at)).filter(|_| again).and_then(|here| editor.grip(here)) {
+                // Doppelt geklickt: Aus der Ecke wird eine Kurve und umgekehrt.
+                editor.change(|editor| editor.chosen_trail_mut().into_iter().for_each(|one| one.turn(i)));
+                (editor.anchor, editor.stale) = (Some(i), true);
+                editor.redraw();
+                return 0;
+            }
             let what = editor.press(at);
             if editor.hold != Hold::Nothing {
                 SetCapture(window);
@@ -1923,7 +2508,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             if editor.stale || editor.side == 2 && (over || was) {
                 editor.later();
             }
-            SetCursor(LoadCursorW(0, if hand { 32649 } else { 32512 } as *const u16));
+            // Beim Zeichnen ein Fadenkreuz, auf einem Punkt oder Griff die Hand
+            let cross = over && editor.side == 2 && !editor.uses_cells() && editor.grip(editor.onto(at)).is_none();
+            let hand = hand || over && editor.side == 2 && editor.tool == PEN && !cross;
+            SetCursor(LoadCursorW(0, if hand { 32649 } else if cross { 32515 } else { 32512 } as *const u16));
         }
         // WM_SETCURSOR: Das macht die Mausbewegung.
         0x20 if low(second) == 1 => return 1,
@@ -1985,10 +2573,10 @@ fn check() -> Result<(), String> {
     for round in 0..200 {
         let (first, steps) = (editor.draft.clone(), editor.undo.len());
         match next(12) {
-            0 => (editor.tab, editor.pick) = (next(3) as usize, Pick::Nothing),
-            1 => (editor.side, editor.pick) = (next(3) as usize, Pick::Nothing),
+            0 => editor.go(next(3) as usize, editor.side, editor.tool),
+            1 => editor.go(editor.tab, next(3) as usize, next(3) as usize),
             2 => (editor.grid, editor.snap, editor.with) = (next(4) as usize, next(2) == 0, next(2) == 0),
-            3 => editor.brush = next(8) as u8,
+            3 => (editor.brush, editor.cells, editor.tune.kind) = (next(8) as u8, next(3) == 0, 1 + next(8) as u8),
             4 => {
                 let (tab, kind, on) = (next(3) as usize, 1 + next(8) as u32, next(3) > 0);
                 editor.change(|editor| _ = editor.set_show(tab, kind, on));
@@ -1999,6 +2587,10 @@ fn check() -> Result<(), String> {
             7 if editor.tab == ON_LOCK => {
                 let i = next(4) as usize;
                 editor.change(|editor| editor.draft.lock.look = lock::with_template(&editor.draft.lock.look, i));
+            }
+            8 if editor.trail.is_some() => {
+                let (slide, value) = ([Slide::Force, Slide::Wide, Slide::Bend][next(3) as usize], next(101) as u32);
+                editor.change(|editor| editor.slide_to(slide, value));
             }
             _ => {
                 let mut at = || (next(width + 200) - 100, next(height + 200) - 100);
@@ -2038,6 +2630,12 @@ fn check() -> Result<(), String> {
             editor.draw_page();
             editor.draw_screen();
         }
+    }
+    if editor.draft.lock.trails.is_empty() {
+        return Err("Nichts gezogen".into());
+    }
+    if editor.open {
+        editor.change(Editor::end_path);
     }
     // Die Taskleiste und das Bild gehören nicht zum Sperrbild, alles andere kommt wieder.
     editor.draft.lock.look.spots[SPOT_POWER] = [60, 60];

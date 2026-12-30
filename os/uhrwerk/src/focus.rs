@@ -29,6 +29,8 @@ pub struct Focus {
     /// Solange gearbeitet wird: „Nicht stören“ ist an, und alles außer dem Fenster vorn ist dunkler.
     pub quiet: bool,
     pub calm: bool,
+    /// Was unter „Wohlbefinden“ eine Grenze hat und Seiten zum Scrollen rücken in der Runde gleich zur Seite.
+    pub shut: bool,
     /// Ab 0
     pub round: u8,
     pub pause: bool,
@@ -40,7 +42,7 @@ pub struct Focus {
     days: Vec<(u64, u64)>,
 }
 impl Focus {
-    pub const NEW: Self = Focus { length: 25, rounds: 4, breaks: [5, 15], goes_on: true, quiet: true, calm: false, round: 0, pause: false, run: None, held: 25 * MINUTE,
+    pub const NEW: Self = Focus { length: 25, rounds: 4, breaks: [5, 15], goes_on: true, quiet: true, calm: false, shut: false, round: 0, pause: false, run: None, held: 25 * MINUTE,
         tasks: Vec::new(), days: Vec::new() };
     pub fn is_running(&self) -> bool {
         self.run.is_some()
@@ -192,10 +194,10 @@ impl Focus {
         Some(())
     }
     pub fn bits(&self) -> u64 {
-        u64::from(self.goes_on) | u64::from(self.quiet) << 1 | u64::from(self.calm) << 2
+        u64::from(self.goes_on) | u64::from(self.quiet) << 1 | u64::from(self.calm) << 2 | u64::from(self.shut) << 3
     }
     fn set_bits(&mut self, bits: u64) {
-        (self.goes_on, self.quiet, self.calm) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
+        (self.goes_on, self.quiet, self.calm, self.shut) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
     }
     pub(crate) fn write(&self) -> String {
         if *self == Self::NEW {

@@ -13,6 +13,7 @@ use grafik::{mix, sign::{self, Stroke}, Canvas, Color, Font, BOLD, CONSOLE, NORM
 use netz::firewall::{DOMAIN, PRIVATE, PUBLIC};
 
 mod draw;
+pub use draw::{glow, shaded};
 
 /// Wer gerade woandershin klicken oder tippen wollte, soll nicht aus Versehen etwas erlauben, das eben erst erschienen ist.
 /// Zu frühes Klicken und Tippen lässt die Zeit neu beginnen, außer bei `Card::wished`.

@@ -10,6 +10,7 @@ pub mod focus;
 pub mod sheet;
 #[cfg(test)]
 mod tests;
+pub mod care;
 pub mod times;
 pub mod towns;
 pub mod words;
@@ -185,6 +186,7 @@ pub struct Clock {
     pub focus: focus::Focus,
     /// Was die Zeiterfassung zählen darf. Die Zeiten selbst stehen je Tag in einer eigenen Datei.
     pub times: times::Rules,
+    pub care: care::Care,
     pub options: Options,
     /// Bis hierhin sind die Wecker geprüft. 0: noch nie
     seen: u64,
@@ -196,7 +198,7 @@ fn clean(name: &str) -> String {
     name.trim().into()
 }
 impl Clock {
-    pub const NEW: Self = Clock { timers: Vec::new(), alarms: Vec::new(), watch: Stopwatch::NEW, focus: focus::Focus::NEW, times: times::Rules::NEW, options: Options::FIRST, seen: 0, last: 0 };
+    pub const NEW: Self = Clock { timers: Vec::new(), alarms: Vec::new(), watch: Stopwatch::NEW, focus: focus::Focus::NEW, times: times::Rules::NEW, care: care::Care::NEW, options: Options::FIRST, seen: 0, last: 0 };
     fn fresh(&mut self) -> u32 {
         let taken = |id: u32| id == 0 || self.timers.iter().any(|timer| timer.id == id) || self.alarms.iter().any(|alarm| alarm.id == id);
         let mut id = self.last.wrapping_add(1);
@@ -345,6 +347,7 @@ impl Clock {
             // Hier steht hinter dem Wort keine Kennung.
             ("fokus", _) => return self.focus.obey(&parts, now, wall).map(|_| 0),
             ("zeiten", _) => return self.times.obey(&parts[1..]).map(|_| 0),
+            ("wohl", _) => return self.care.obey(&parts[1..]).map(|_| 0),
             ("einstellung", 3) => self.options = Options::read(number(1)?, number(2)?),
             _ => return None,
         }
@@ -370,7 +373,7 @@ impl Clock {
             watch.laps.iter().for_each(|lap| text += &format!("\t{lap}"));
             text.push('\n');
         }
-        text + &self.focus.write() + &self.times.write()
+        text + &self.focus.write() + &self.times.write() + &self.care.write()
     }
     /// Was nicht passt, wird übergangen. Eine kaputte Datei darf niemanden um seine übrigen Wecker bringen.
     pub fn read(text: &str) -> Self {
@@ -420,6 +423,7 @@ impl Clock {
                 self.watch = Stopwatch { since, before, laps };
             }
             "F" | "A" | "D" => self.focus.read_line(kind, &parts.collect::<Vec<_>>())?,
+            _ if kind.starts_with('G') => self.care.read_line(kind, &parts.collect::<Vec<_>>())?,
             _ if kind.starts_with('Z') => self.times.read_line(kind, &parts.collect::<Vec<_>>())?,
             _ => {}
         }

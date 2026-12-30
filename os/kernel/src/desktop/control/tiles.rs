@@ -16,9 +16,10 @@ pub enum Tile {
     Help,
     Watch,
     Alarm,
+    Breath,
 }
 use Tile::*;
-const ALL: [Tile; 8] = [Network, Energy, Timer, Quiet, Dark, Help, Watch, Alarm];
+const ALL: [Tile; 9] = [Network, Energy, Timer, Quiet, Dark, Help, Watch, Alarm, Breath];
 /// Ab Werk
 const FIRST: &[Tile] = &[Network, Energy, Timer, Quiet, Dark, Help];
 impl Tile {
@@ -33,6 +34,7 @@ impl Tile {
             Help => "Hilfen",
             Watch => "Stoppuhr",
             Alarm => "Wecker",
+            Breath => "Durchatmen",
         }
     }
     fn color(self) -> grafik::Color {
@@ -45,6 +47,7 @@ impl Tile {
             Help => 0x1d8794,
             Watch => 0xc2487e,
             Alarm => 0x4f6bd8,
+            Breath => 0x3f8fb8,
         }
     }
     pub fn part(self) -> Part {
@@ -57,6 +60,7 @@ impl Tile {
             Help => Part::Help,
             Watch => Part::Watch,
             Alarm => Part::Alarm,
+            Breath => Part::Open(View::Breath),
         }
     }
     pub fn of(part: Part) -> Option<Self> {
@@ -72,6 +76,7 @@ impl Tile {
             Help => grafik::badge::HUMAN,
             Watch => clocks::WATCH,
             Alarm => clocks::ALARM,
+            Breath => grafik::care::BREEZE,
         };
         sign(canvas, strokes, x, y, size, ink);
     }
@@ -473,6 +478,7 @@ impl Desktop {
             Dark => (grafik::shade::shade() > 0, SHADE_NAMES[self.shade_name()].into()),
             Help => (true, "Einstellen".into()),
             Watch => (counts.watches, counts.watch.clone()),
+            Breath => (true, "Eine Minute".into()),
             Alarm => (counts.alarm != "Aus", counts.alarm.clone()),
         }
     }
@@ -680,7 +686,7 @@ pub(super) fn test(d: &mut Desktop) {
     click(d, Part::Back);
     d.pretend_counts(0);
     click(d, Part::Open(View::Edit));
-    assert!(d.tiles() == FIRST && d.spare_tiles() == [Watch, Alarm]);
+    assert!(d.tiles() == FIRST && d.spare_tiles() == [Watch, Alarm, Breath]);
     // Ziehen: „Hilfen“ kommt auf den Platz vom Netzwerk, und die anderen rücken nach.
     let (from, to) = (middle(d.control_place(Part::Held(Help)).unwrap()), middle(d.control_place(Part::Held(Network)).unwrap()));
     d.to(from.0, from.1);
@@ -697,7 +703,7 @@ pub(super) fn test(d: &mut Desktop) {
     click(d, Part::In(Watch));
     settle(d, "getauscht");
     let wanted = [Help, Network, Timer, Quiet, Dark, Watch];
-    assert!(d.tiles() == wanted && d.spare_tiles() == [Energy, Alarm]);
+    assert!(d.tiles() == wanted && d.spare_tiles() == [Energy, Alarm, Breath]);
     // Nur mit Tasten: anheben, schieben, ablegen, herausnehmen
     d.keep_keys();
     d.point(Some(Spot::Control(Part::Held(Watch))));

@@ -48,6 +48,7 @@ mod names;
 mod naming;
 mod network;
 mod news;
+mod pick;
 mod places;
 mod preview;
 mod rebind;
@@ -942,7 +943,7 @@ unsafe fn card(dc: u64, area: &Rect) {
 }
 /// Karte oder Knopf zum Anklicken: unter der Maus etwas dunkler, mit der Tastatur gewählt ein Rahmen
 unsafe fn raised(dc: u64, area: &Rect, radius: i32, hot: bool, focus: bool, height: Height) {
-    let back = if hot { ELEVATED } else { SURFACE };
+    let back = gui::back(hot, height);
     float(dc, area, radius, wash(back), height);
     if focus {
         round(dc, area, radius, color(back), color(CONTROL));
@@ -1154,7 +1155,7 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
     }
 }
 unsafe fn logo(dc: u64, x: i32, y: i32) {
-    picture(dc, (x, y), 48, |canvas| grafik::logo(canvas, 0, 0, 48, INK));
+    picture(dc, (x, y), 48, |canvas| grafik::logo(canvas, 0, 0, 48, grafik::washed(INK, tint())));
 }
 /// Selbst gezeichnetes Quadrat auf einer Karte
 unsafe fn picture(dc: u64, place: (i32, i32), size: i32, work: impl FnOnce(&mut Canvas)) {
@@ -1948,6 +1949,12 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             ((*limits)[6], (*limits)[7]) = (420, 380);
         }
         NEXT => next_preview(window),
+        tones::FRESH => {
+            if let Some(app) = app(window).filter(|app| matches!(app.page, TONES | TONE)) {
+                app.tones.open();
+            }
+            tones::settle(window);
+        }
         nt::shortcut::WM_SHORTCUT => if let Some(app) = app(window).filter(|app| app.page == KEYMAP) {
             app.map.held((first >> 8) as u8);
             keymap::settle(window);
@@ -1977,6 +1984,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         defaults::HEARD => {
             let result = app(window).map_or(Ok(()), |app| app.defaults.heard(app.page, first as u32, getting::News::from(second)));
             defaults::settle(window);
+            SetTimer(window, SLIDE, 15, 0);
             complain(window, result.as_ref().map(|_| ()).map_err(|why| &**why));
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
@@ -2011,7 +2019,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 return 0;
             }
             if first == SLIDE {
-                let (moves, area) = if app.page == TONE { app.tones.advance(&size(window), app.scroll) } else { app.bar.advance(&size(window), app.scroll) };
+                let (moves, area) = if app.page == TONE { app.tones.advance(&size(window), app.scroll) } else if app.page == BROWSER { app.defaults.advance(&size(window), app.scroll) } else { app.bar.advance(&size(window), app.scroll) };
                 if let Some(area) = area {
                     InvalidateRect(window, &area, 0);
                 }
@@ -2308,6 +2316,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(plan) = rest.strip_prefix("/merken") {
         return u32::from(!(energy::remember(plan.trim()) & taskbar::remember() & shade::remember() & console::remember() & wallpaper::remember_mode()));
+    }
+    if let Some(order) = rest.strip_prefix("/klang ") {
+        return u32::from(!tones::adopt(order.trim()));
     }
     if let Some(key) = rest.strip_prefix("/setze ") {
         return u32::from(wallpaper::choose(key.trim()).is_err());

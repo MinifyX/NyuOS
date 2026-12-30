@@ -140,6 +140,7 @@ pub fn forget(id: u32) {
     memory::save_sound(id);
     memory::save_clock(id);
     memory::save_times(id, true);
+    memory::save_care(id, true);
     memory::keep_news(id);
 }
 
@@ -197,6 +198,7 @@ fn serve() {
             memory::save_sound(accounts::current().id);
             memory::save_clock(accounts::current().id);
             memory::save_times(accounts::current().id, true);
+            memory::save_care(accounts::current().id, true);
             memory::keep_news(accounts::current().id);
             if let Err(message) = power::start(kind) {
                 if !desktop::lock::tell(message) {
@@ -228,6 +230,7 @@ fn serve() {
             memory::save_sound(user.id);
             memory::save_clock(user.id);
             memory::save_times(user.id, false);
+            memory::save_care(user.id, false);
             memory::keep_news(user.id);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {

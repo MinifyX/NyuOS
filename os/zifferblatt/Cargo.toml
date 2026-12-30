@@ -9,5 +9,6 @@ doctest = false
 
 [dependencies]
 grafik = { path = "../grafik" }
+klangwerk = { path = "../klangwerk" }
 nt = { path = "../nt" }
 uhrwerk = { path = "../uhrwerk" }

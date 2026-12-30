@@ -496,7 +496,7 @@ pub fn end_session(caller: &Process, kind: u32) -> Result<(), Status> {
 fn greeting() -> String {
     alloc::format!("Willkommen, {}", accounts::current().name)
 }
-/// Siehe `NyuSetLockLook`. `read` holt, was gemalt ist. `size` gehört zu einem eigenen Bild, `row` füllt eine Zeile davon.
+/// Siehe `NyuSetLockLook`. `read` holt, was gemalt und gezogen ist. `size` gehört zu einem eigenen Bild, `row` füllt eine Zeile davon.
 pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read: impl FnOnce(&mut [u8]) -> Result<(), Status>, mut row: impl FnMut(i32, &mut [Color]) -> Result<(), Status>) -> Result<(), Status> {
     if !may_change(process) {
         return Err(Status::ACCESS_DENIED);
@@ -505,13 +505,22 @@ pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read
         return Err(Status::INVALID_PARAMETER);
     }
     let session = DESKTOP.lock().as_ref().map(|desktop| desktop.session).ok_or(Status::NOT_SUPPORTED)?;
-    let mut cells = Vec::new();
+    let (mut cells, mut trails) = (Vec::new(), Vec::new());
     if look.cells != 0 {
-        cells.try_reserve_exact(PAINTED).map_err(|_| Status::NO_MEMORY)?;
-        cells.resize(PAINTED, 0);
+        let count = PAINTED + look.trails as usize;
+        cells.try_reserve_exact(count).map_err(|_| Status::NO_MEMORY)?;
+        cells.resize(count, 0);
         read(&mut cells)?;
-        look.cells = 0;
+        trails = grafik::trail::unpack(&cells[PAINTED..]).ok_or(Status::INVALID_PARAMETER)?;
+        cells.truncate(PAINTED);
+        (look.cells, look.trails) = (0, 0);
     }
+    // Das dauert auf großen Bildschirmen, und solange soll der Schreibtisch nicht stehen.
+    let sizes = DESKTOP.lock().as_ref().map(|desktop| desktop.screen_sizes()).ok_or(Status::NOT_SUPPORTED)?;
+    if !trails.is_empty() {
+        crate::process::check_room(32 << 20)?;
+    }
+    let scenery = if trails.is_empty() { Vec::new() } else { super::shows::scenes(&trails, &sizes) };
     let picture = match size {
         None => None,
         Some(size) => {
@@ -535,6 +544,8 @@ pub fn set_look(process: u32, mut look: LockLook, size: Option<(u64, u64)>, read
         }
         (desktop.look_of_lock, desktop.lock_picture) = (look, picture);
         desktop.shows.set(look.shows, look.pace, cells);
+        desktop.shows.set_trails(trails, scenery);
+        desktop.damage(desktop.all());
         desktop.fit_lock_pictures();
         if desktop.lock.is_some() {
             desktop.prepare_lock();
@@ -1351,6 +1362,12 @@ impl Desktop {
     fn lock_ground(&self, canvas: &mut Canvas, at: usize, light: bool, part: Stand) {
         canvas.rows(&self.room_on(at), |y, first, row| self.lock_back(at, y, first, row));
         self.scene(at, part, |scene| scene.veil(canvas, light));
+    }
+    /// Hintergrund und Schleier, wie sie für jetzt gemerkt sind
+    pub fn lock_base(&self, at: usize) -> Option<&Surface> {
+        let lock = self.lock.as_ref()?;
+        let (of, image) = lock.views.get(at)?.base.as_ref()?;
+        (*of == ground_of(lock.stand_on(at))).then_some(image)
     }
     /// Dasselbe, wenn es geht aus dem Gemerkten
     pub fn lock_ground_into(&self, canvas: &mut Canvas, at: usize) {

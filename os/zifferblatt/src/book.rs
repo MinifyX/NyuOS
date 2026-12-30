@@ -248,7 +248,11 @@ impl State {
     }
     pub fn own_program(&mut self, path: &str) {
         let file = path.rsplit('\\').next().unwrap_or(path);
-        self.timed(&format!("liste\t{path}\t{}", file.rsplit_once('.').map_or(file, |parts| parts.0)));
+        let name = file.rsplit_once('.').map_or(file, |parts| parts.0);
+        if self.care.on {
+            return self.care_program(path, name);
+        }
+        self.timed(&format!("liste\t{path}\t{name}"));
         self.sort_days();
     }
     /// Programme, die schon einmal liefen und noch nicht in der Liste stehen
@@ -292,7 +296,7 @@ impl State {
     }
 }
 
-fn picture(state: &State, ui: &mut Ui, area: &Rect, path: &str) {
+pub(crate) fn picture(state: &State, ui: &mut Ui, area: &Rect, path: &str) {
     let found = state.book.pictures.iter().find(|picture| picture.path == path);
     if let Some(picture) = found.filter(|picture| !picture.pixels.is_empty()) {
         let real = ui.canvas.scale().rect(area);

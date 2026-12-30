@@ -359,6 +359,13 @@ name = "klang"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "klangwerk"
+version = "26.12.0-vorschau"
+dependencies = [
+ "klang",
+]
+
+[[package]]
 name = "konten"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -882,6 +889,7 @@ name = "zifferblatt"
 version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
+ "klangwerk",
  "nt",
  "uhrwerk",
 ]

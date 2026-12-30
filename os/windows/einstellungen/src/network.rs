@@ -22,8 +22,8 @@ extern "system" {
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
     pub fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut nt::Word, numbers: *mut u32, count: u32, flags: u32) -> u32;
+    pub fn DestroyIcon(icon: u64) -> i32;
     pub fn DrawIconEx(dc: u64, x: i32, y: i32, icon: u64, width: i32, height: i32, step: u32, brush: u64, flags: u32) -> i32;
-    fn DestroyIcon(icon: u64) -> i32;
 }
 #[derive(PartialEq)]
 pub struct Rule {

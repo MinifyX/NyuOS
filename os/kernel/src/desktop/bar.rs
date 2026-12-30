@@ -545,13 +545,18 @@ impl Desktop {
 
     /// Bringt die Restzeit in der Leiste auf den Stand von jetzt. Liefert, wann die nächste Sekunde um ist.
     pub fn animate_timer(&mut self) -> Option<u64> {
-        let (text, next, [quiet, calm]) = crate::alarm::look(|clock, now| {
+        let (text, next, [quiet, calm], evening, why) = crate::alarm::look(|clock, now| {
             let (first, focus) = (clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min(), &clock.focus);
             // Ein Timer läuft nebenbei und ist meistens früher um, der Fokus steht da, wenn es sonst keinen gibt.
             let first = first.or_else(|| focus.is_running().then(|| focus.left(now))).filter(|_| clock.options.in_bar);
             let (text, next) = first.map_or((String::new(), None), |left| (uhrwerk::left_text(left), Some(left % uhrwerk::SECOND + 1)));
-            (text, next, [focus.quiet, focus.calm].map(|on| on && focus.works()))
+            let wall = SystemTime::now().local().0 / 10_000_000;
+            let evening = clock.care.is_evening(wall);
+            let [quiet, calm] = [focus.quiet, focus.calm].map(|on| on && focus.works());
+            let why = if quiet { "Solange du im Fokus bist" } else if evening { "Du hast Feierabend" } else if clock.care.span(wall).is_some() { "Es ist Fokuszeit" } else { "" };
+            (text, next, [!why.is_empty(), calm], evening, why)
         });
+        self.follow_evening(evening, why);
         self.follow_focus(quiet, calm && self.lock.is_none());
         if self.lock.is_none() {
             self.set_timer(text);

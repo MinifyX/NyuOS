@@ -307,8 +307,9 @@ impl Desktop {
     pub fn wallpaper_row(&self, y: i32, first: i32, row: &mut [Color]) {
         let corner = self.corner_on(self.view);
         self.wallpaper_on(self.view, y - corner.1, first - corner.0, row);
+        self.light_row(self.view, y - corner.1, first - corner.0, row);
     }
-    /// Eine Zeile des Hintergrunds, ab der Ecke dieses Bildschirms gezählt
+    /// Dasselbe ab der Ecke dieses Bildschirms gezählt und ohne das Licht der gezogenen Effekte
     pub fn wallpaper_on(&self, at: usize, y: i32, first: i32, row: &mut [Color]) {
         match at.checked_sub(1).map_or(&self.wallpaper, |at| &self.others[at].wallpaper) {
             Some(image) => screens::copy_row(image, y, first, row),
@@ -479,6 +480,7 @@ impl Desktop {
                 own.carried_into(canvas);
             }
         });
+        self.warm_into(&areas);
         self.fade_into();
         self.pointer_into(&areas);
         areas
@@ -560,6 +562,7 @@ impl Desktop {
             }
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
+                self.veil_into(canvas, window);
             }
         }
         self.flights_into(canvas);
@@ -567,6 +570,7 @@ impl Desktop {
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
         self.pills_into(canvas, cache);
+        self.care_into(canvas, cache);
         self.loud_into(canvas, cache);
         self.motions_into(canvas);
         for at in (0..self.count_screens()).filter(|&at| !area.meet(&self.bar_reach(at)).is_empty()) {
