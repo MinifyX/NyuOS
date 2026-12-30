@@ -15,6 +15,8 @@ pub const WEB: &str = "Im Web";
 const FRAME: (i32, i32) = (380, 238);
 const CORNER: i32 = 10;
 const ICON: i32 = 80;
+/// Niedriger wird das Bild nicht, dann fällt die Vorschau weg.
+const LOW: i32 = 80;
 /// Alles darunter: Titel, Ort, zwei Zeilen und zwei Reihen Knöpfe
 const REST: i32 = 230;
 const LINE: i32 = 18;
@@ -220,6 +222,10 @@ impl Desktop {
     pub fn sight_area(&self) -> Rect {
         let area = self.menu_area();
         Rect { left: self.list_area().right, top: (area.top + if self.start.is_spot() { FIELD } else { 0 }).min(area.bottom), ..area }
+    }
+    /// Reicht die Höhe für ein Bild und alles darunter?
+    pub fn has_sight_room(&self) -> bool {
+        self.spot_room() - FIELD - PAD - REST >= LOW
     }
     pub fn sight_frame(&self) -> Rect {
         let area = self.sight_area();

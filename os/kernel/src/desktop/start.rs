@@ -676,14 +676,14 @@ impl Desktop {
             let work = self.work_on(self.dock.here);
             let across = BROAD.0.min(work.width() - 2 * PAD);
             let right = (across - BROAD.1).max(LEAST.1);
-            let sees = self.start.broad && self.start.cells.iter().any(|cell| !matches!(cell.what, What::Web | What::Sum | What::Clock)) && across - right >= LEAST.0;
+            let sees = self.start.broad && self.start.cells.iter().any(|cell| !matches!(cell.what, What::Web | What::Sum | What::Clock)) && across - right >= LEAST.0 && self.has_sight_room();
             let content = self.start.height.min(HIT * HITS);
             let height = match () {
                 _ if !self.start.is_searching() || self.start.height == 0 => FIELD,
                 _ if sees => (FIELD + 2 * AFTER + content).max(FIELD + SIGHT),
                 _ => FIELD + 2 * AFTER + content,
             };
-            return (if sees { [across - right, right] } else { [across, 0] }, height.min(work.bottom - self.spot_top() - GAP));
+            return (if sees { [across - right, right] } else { [across, 0] }, height.min(self.spot_room()));
         }
         // So viel nimmt die Leiste weg, wenn sie neben dem Menü steht, und so viel, wenn sie darunter oder darüber ist.
         let (corner, side) = (self.menu_at((0, 0)), self.dock.look.side());
@@ -703,6 +703,10 @@ impl Desktop {
     fn spot_top(&self) -> i32 {
         let work = self.work_on(self.dock.here);
         work.top + work.height() / 6
+    }
+    /// So hoch wird die Suche höchstens.
+    fn spot_room(&self) -> i32 {
+        self.work_on(self.dock.here).bottom - self.spot_top() - GAP
     }
     fn menu_at(&self, size: (i32, i32)) -> Rect {
         let screen = self.area_on(self.dock.here);
