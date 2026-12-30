@@ -1301,13 +1301,13 @@ Der Plan dazu:
 
 - **Ein Programm für alles:** Fotos, Videos und Musik öffnen sich im selben Fenster, die Bedienung passt sich der Datei an. Ein Foto braucht Blättern, Vergrößern und Drehen, ein Video Zeitleiste und Untertitel, Musik Bild, Titel und Warteschlange. In einem Ordner mit Gemischtem blättert man einfach weiter.
 - **Reihenfolge:** zuerst Fotos, denn Bilder lesen kann NyuOS schon (P1, mit der Mediathek aus dem nächsten Abschnitt). Musik und Video kommen dazu, sobald es Ton gibt (6.9).
-- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). Übernommen werden Ideen, nicht das Design:
+- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, gezeichnet wird mit unseren Symbolen, Farben und „Fenster mit Tiefe“. Bilder und Zeichen daraus kopieren wir nicht:
   - Eine einzige Leiste unten statt mehrerer Reihen: Abspielen, Zeitleiste, Lautstärke, rechts Ton, Untertitel, Einstellungen und Warteschlange.
   - Diese vier klappen als Spalte am Rand auf. Das Bild bleibt sichtbar, und jede Änderung sieht man sofort, statt in einem Fenster darüber.
   - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
   - Einen Abschnitt wiederholen direkt auf der Zeitleiste, Knöpfe der Leiste selbst zusammenstellen, Einstellungen mit Suche.
   - Vollbild gehört nach unten in die Leiste und nicht neben das Schließen, das haben dort viele bemängelt.
-- **Aussehen:** eigener Entwurf in unserem Design. Zuerst ein Bild.
+- **Aussehen:** Entwurf in Arbeit, dafür das Video noch einmal ansehen.
 - **Sicher:** Fremde Dateien entpackt wie überall ein eigener Prozess ohne Rechte.
 - **Viele Formate, alte wie ganz neue (Wunsch vom 25.12.2026):** Heute liest NyuOS PNG und JPEG. Dazu kommen:
   - Bilder: BMP, GIF mit Bewegung, ICO, TGA, PCX, TIFF, WebP, AVIF, HEIC, SVG, **JPEG XL** und die Rohbilder verbreiteter Kameras.
@@ -1491,6 +1491,25 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - **USB-C-Kabel** erst später, dafür gibt es keinen amtlich beschriebenen Weg. Procreate selbst gibt den Stift nicht an andere Geräte weiter
 - **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
 - **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
+
+### Controller (Wunsch vom 30.12.2026)
+
+Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bisher ganz.
+
+| Gerät | Über Kabel | Drahtlos | Besonderes |
+|---|---|---|---|
+| Xbox 360, One, Series | eigene Sprache von Microsoft, kein HID | Bluetooth, Funkstick später | Vibration, auch in den Schultertasten |
+| PlayStation: DualShock 4, DualSense | HID | Bluetooth | Touchpad, Licht, Bewegung. Die Tasten mit Widerstand am DualSense brauchen eigene Befehle |
+| Nintendo Switch: Pro Controller, Joy-Cons | HID mit eigenem Start | Bluetooth | zwei Joy-Cons als einer oder einzeln, Bewegung. Switch-2-Controller vorher prüfen |
+| Wii-Fernbedienung, dazu Nunchuk und Classic Controller | nur mit Adapter | Bluetooth | Bewegung. Zeigen braucht eine Sensorleiste, zwei Lichtpunkte reichen |
+| Andere Controller, Lenkräder, Joysticks, Arcade-Sticks | HID | je nach Gerät | erkannt an der Beschreibung des Geräts, Tasten lassen sich zuordnen |
+
+- **SP1 Lesen:** über USB zuerst Xbox, DualSense und alles mit normalem HID. Bluetooth kommt mit 6.12
+- **SP2 Für Programme:** XInput (`xinput1_4`, `1_3`, `9_1_0`), DirectInput (`dinput8`), Raw Input und `Windows.Gaming.Input`. Viele Spiele kennen nur Xbox, darum meldet NyuOS andere dort auf Wunsch als Xbox-Controller. Spiele, die PlayStation-Tasten selbst können, sehen den echten. Nie beides zugleich, sonst zählt jeder Druck doppelt
+- **SP3 Einstellungen, Spiele, Controller:** Bild des Geräts, das jeden Druck zeigt, dazu Akku, Vibration testen, tote Zone, Tasten umlegen, je Spiel ein Profil, Reihenfolge der Spieler
+- **SP4 NyuOS mit dem Controller bedienen:** Startmenü, Bildschirmtastatur und Kontrollzentrum, abschaltbar. In Spielen gehört der Controller allein dem Spiel
+- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Lizenz vor dem Mitliefern prüfen
+- Geräte zum Testen: noch offen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
