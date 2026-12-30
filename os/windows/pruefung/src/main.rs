@@ -113,6 +113,7 @@ mod updater;
 mod music;
 mod setups;
 mod webview;
+mod borrowed;
 mod pakete;
 mod named;
 mod ground;
@@ -302,6 +303,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if mode.starts_with("desk-kind") {
         return desktops::child(mode);
     }
+    if let Some(rest) = mode.strip_prefix("nachbar ") {
+        return borrowed::child(rest);
+    }
     if mode.starts_with("regel ") {
         return policies::child(mode);
     }
@@ -442,6 +446,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
+            same(&borrowed::run(), include_str!("borrowed.txt"));
+            borrowed::near();
             same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&named::run(), include_str!("named.txt"));

@@ -4213,10 +4213,25 @@ unsafe fn policies(end: impl Fn([u64; 2]) -> u64) {
     assert!(end(other) == 3);
 
     // Bibliotheken laden: Es muss eine sein, ganz und an einem freien Platz.
-    for (path, wanted) in [(r"\??\C:\Test\zeilen.txt", Status::INVALID_IMAGE_FORMAT), (r"\??\C:\Test\leer.bin", Status::INVALID_IMAGE_FORMAT),
-        (r"\??\C:\Test\angriff.exe", Status::INVALID_IMAGE_FORMAT)] {
+    for (path, wanted) in [(r"\??\C:\Test\zeilen.txt", Status::INVALID_IMAGE_FORMAT), (r"\??\C:\Test\leer.bin", Status::INVALID_IMAGE_FORMAT)] {
         assert!(load(path) == Err(wanted), "{path}");
     }
+    // Ein Programm lässt sich wie unter Windows zum Nachsehen laden, und danach ist der Platz wieder frei.
+    let base = load(r"\??\C:\Test\angriff.exe").unwrap();
+    assert!((base as *const u16).read() == 0x5a4d);
+    // Wie bei jeder Bibliothek ist nichts darin zugleich zu beschreiben und auszuführen.
+    let (mut at, mut about) = (base, [0u64; 6]);
+    loop {
+        expect!(NtQueryVirtualMemory(CURRENT_PROCESS, at, 0, &mut about, 48, null_mut()), SUCCESS);
+        if about[1] != base {
+            break;
+        }
+        assert!(about[5] as u32 == MEM_IMAGE && (about[4] >> 32) as u32 & 0xc0 == 0, "{about:x?}");
+        at += about[3];
+    }
+    assert!(at > base);
+    expect!(NtUnmapViewOfSection(CURRENT_PROCESS, base), SUCCESS);
+    expect!(NtUnmapViewOfSection(CURRENT_PROCESS, base), NOT_MAPPED_VIEW);
     // Bibliotheken, die ein Programm im Container dort abgelegt haben könnte
     let low = [0u64, 1 << 6 * 4];
     if let Ok(new) = spawn("ausgang 3", &with(PS_ATTRIBUTE_MITIGATION, 16, low.as_ptr() as u64)) {

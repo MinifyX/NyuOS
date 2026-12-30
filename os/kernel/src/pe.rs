@@ -215,8 +215,10 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         (0x014c, 0x10b) => true,
         _ => return Err(BAD),
     };
+    // Auch ein Programm lässt sich wie eine Bibliothek laden, etwa um nachzusehen, wo darin etwas liegt. Verbunden und gestartet wird es dann nicht.
+    let is_wrong = kind != Kind::Library && (traits & 0x2000 != 0) != library;
     // Beide Arten in einem Prozess gibt es nicht.
-    if library && is_32 != space.is_32() || traits & 0x2 == 0 || (traits & 0x2000 != 0) != library || count > MAX_SECTIONS {
+    if library && is_32 != space.is_32() || traits & 0x2 == 0 || is_wrong || count > MAX_SECTIONS {
         return Err(BAD);
     }
     let entry = u64::from(u32_at(file, optional + 16)?);

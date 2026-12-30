@@ -788,11 +788,20 @@ fn system_first() -> bool {
 unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<&'static Module, Status> {
     let mut area = Area(base);
     let mut module = describe(base, path);
-    prepare_tls(&mut module);
+    // Ein Programm liegt wie bei Windows danach nur da: ohne Importe, eigenen Speicher und Start.
+    let is_program = module.read::<u16>(u64::from(module.read::<u32>(0x3c)) + 22) & 0x2000 == 0;
+    if is_program {
+        module.entry = 0;
+    } else {
+        prepare_tls(&mut module);
+    }
     let module = add(module)?;
     area.0 = 0;
     // Die eigenen Bibliotheken bleiben: Fenster, Threads und angemeldete Aufrufe hängen an ihnen.
     module.life().pinned = !RUNNING.load(Relaxed) || PROTECTED.contains(&module.name()) && in_system(path);
+    if is_program {
+        return Ok(module);
+    }
     if let Err(status) = connect(module, search, depth) {
         give_up(module);
         return Err(status);
