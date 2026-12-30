@@ -373,14 +373,15 @@ fn toggle(ui: &mut Ui, right: i32, middle: i32, on: bool, act: Do) {
     ui.switch(right, middle, on, Act::Care(act), off);
 }
 /// Balken mit Beschriftung, der letzte ist heute oder jetzt.
-fn bars(ui: &mut Ui, area: &Rect, values: &[(String, u64)]) {
+/// `now`: Der Balken von jetzt, er steht nicht immer ganz rechts.
+fn bars(ui: &mut Ui, area: &Rect, values: &[(String, u64)], now: usize) {
     let look = ui.look;
     let (count, most) = (values.len() as i32, values.iter().map(|value| value.1).max().unwrap_or(0).max(1));
     let gap = if count > 10 { 10 } else { 14 };
     for (at, (word, value)) in values.iter().enumerate() {
         let left = area.left + (area.width() + gap) * at as i32 / count;
         let right = area.left + (area.width() + gap) * (at as i32 + 1) / count - gap;
-        let last = at + 1 == values.len();
+        let last = at == now;
         let tall = if *value == 0 { 0 } else { ((value * (area.height() - 28) as u64 / most) as i32).max(6) };
         let bar = Rect::new(left, area.bottom - 28 - tall, right, area.bottom - 28);
         if tall > 0 {
@@ -459,14 +460,16 @@ fn overview(state: &State, ui: &mut Ui, top: i32) -> i32 {
     let chart = Rect::new(LEFT, y, RIGHT, y + 190);
     card(ui, &chart);
     let now = (state.wall % 86_400 / 3600) as usize;
-    let values: Vec<(String, u64)> = if care.week {
-        care.days.iter().skip(1).map(|(date, day)| (if *date == state.wall / 86_400 { "Heute".into() } else { DAYS[(date % 7) as usize][..2].into() }, day.total())).collect()
+    let (values, place): (Vec<(String, u64)>, usize) = if care.week {
+        let days: Vec<_> = care.days.iter().skip(1).map(|(date, day)| (if *date == state.wall / 86_400 { "Heute".into() } else { DAYS[(date % 7) as usize][..2].into() }, day.total())).collect();
+        let last = days.len().saturating_sub(1);
+        (days, last)
     } else {
         // Vom ersten Mal am PC bis jetzt, und immer wenigstens acht Stunden
         let first = today.hours.iter().position(|&hour| hour > 0).unwrap_or(now).min(now.saturating_sub(7));
-        (first..=now.max(first + 7).min(23)).map(|hour| (format!("{hour} Uhr"), u64::from(today.hours[hour]))).collect()
+        ((first..=now.max(first + 7).min(23)).map(|hour| (format!("{hour} Uhr"), u64::from(today.hours[hour]))).collect(), now - first)
     };
-    bars(ui, &Rect::new(chart.left + 22, chart.top + 18, chart.right - 22, chart.bottom - 8), &values);
+    bars(ui, &Rect::new(chart.left + 22, chart.top + 18, chart.right - 22, chart.bottom - 8), &values, place);
     y = chart.bottom + 18;
     let half = (RIGHT - LEFT - 18) / 2;
     for sites in [false, true] {
@@ -803,7 +806,7 @@ fn good(state: &State, ui: &mut Ui, top: i32) -> i32 {
     ui.right(&NORMAL, 14, (right, area.top + 30), "letzte 7 Tage", look.soft);
     let values: Vec<(String, u64)> = care.days.iter().skip(1).map(|(date, day)| (if *date == state.wall / 86_400 { "Heute".into() } else { DAYS[(date % 7) as usize][..2].into() }, u64::from(day.pauses))).collect();
     if !values.is_empty() {
-        bars(ui, &Rect::new(left, area.top + 72, right, area.bottom - 10), &values);
+        bars(ui, &Rect::new(left, area.top + 72, right, area.bottom - 10), &values, values.len().saturating_sub(1));
         let (count, wide) = (values.len() as i32, right - left + 14);
         let (most, high) = (values.iter().map(|value| value.1).max().unwrap_or(0).max(1), area.bottom - 10 - (area.top + 72) - 28);
         for (at, value) in values.iter().enumerate().filter(|(_, value)| value.1 > 0) {
