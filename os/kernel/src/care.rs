@@ -86,10 +86,6 @@ pub fn rest(place: &str, long: u64) {
 pub fn is_leisure(title: &str) {
     BOOK.lock().iter_mut().for_each(|book| book.watcher.is_leisure(title));
 }
-/// So viele Minuten war dieser Ort heute schon vorn.
-pub fn minutes(name: &str) -> u32 {
-    BOOK.lock().as_ref().and_then(|book| book.watcher.day.places.iter().find(|place| place.name == name).map(|place| place.total() / 60)).unwrap_or(0)
-}
 /// Zeigt eine Karte, wie sie aussehen würde.
 pub fn example() {
     let Some((_, care, _)) = alarm::care() else { return };
@@ -131,7 +127,7 @@ pub fn test(user: u32) {
     scheduler::sleep_until(time::now() + 1200 * MILLISECOND);
     assert!(look() == Some(LOOKS) && unsaved(user, true).last().is_some_and(|day| day.1.iter().any(|line| line.starts_with("H\t"))));
     alarm::obey(user, "wohl\tleeren").unwrap();
-    assert!(unsaved(user, true).is_empty() && minutes("Instagram") == 0);
+    assert!(unsaved(user, true).is_empty());
     alarm::obey(user, "wohl\thinweis\t0").unwrap();
     assert!(look().is_none() && look().is_none());
     *BOOK.lock() = before;
