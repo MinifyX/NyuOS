@@ -284,6 +284,8 @@ pub struct Caret {
     hidden: i32,
     /// Gerade zu sehen
     drawn: bool,
+    /// War schon einmal zu sehen. Browser und Editoren zeichnen ihren Strich selbst und zeigen diesen hier nie, er sagt nur, wo sie sind.
+    seen: bool,
 }
 impl Caret {
     /// Fenster, Fläche darin und ob sie sich gerade zeigt
@@ -333,6 +335,20 @@ unsafe fn change(work: impl FnOnce(&mut Caret)) {
         flip(&mut state);
     }
 }
+/// Sagt dem Schreibtisch, wo gerade geschrieben wird. Er zeigt darauf, siehe `NyuCaret`.
+unsafe fn tell_place() {
+    let mut state = state();
+    let Caret { window, place, size, hidden, seen, .. } = state.queue().caret;
+    let Some((root, corner)) = state.root(window) else { return };
+    let line = Rect::sized(place.0, place.1, size.0, size.1);
+    // Aus dem Feld herausgerollt oder vom Programm wieder versteckt
+    let shown = (hidden == 0 || !seen) && state.is_visible(window) && state.windows[&window].size().contains(place.0, place.1 + size.1 / 2);
+    let line = line.moved(corner.0, corner.1);
+    let kernel = state.windows[&root].kernel;
+    drop(state);
+    let sides = [line.left, line.top, line.right, line.bottom];
+    NyuCaret(kernel, if shown { &raw const sides } else { core::ptr::null() });
+}
 /// Beim Zeichnen des Fensters darf sie nicht im Bild sein.
 pub unsafe fn pause_caret(window: u64, pause: bool) {
     let has = state().queue().caret.window == window;
@@ -347,12 +363,21 @@ pub unsafe extern "system" fn CreateCaret(window: u64, _bitmap: u64, width: i32,
 }
 #[bridge::export]
 pub unsafe extern "system" fn DestroyCaret() -> i32 {
+    let kernel = {
+        let mut state = state();
+        let window = state.queue().caret.window;
+        state.root(window).map(|(root, _)| state.windows[&root].kernel)
+    };
+    if let Some(kernel) = kernel {
+        NyuCaret(kernel, core::ptr::null());
+    }
     change(|caret| *caret = Caret::default());
     1
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetCaretPos(x: i32, y: i32) -> i32 {
     change(|caret| caret.place = (x, y));
+    tell_place();
     1
 }
 #[bridge::export]
@@ -367,7 +392,11 @@ unsafe fn show_caret(window: u64, by: i32) -> i32 {
         caret != 0 && (window == 0 || window == caret)
     };
     if mine {
-        change(|caret| caret.hidden = (caret.hidden + by).max(0));
+        change(|caret| {
+            caret.hidden = (caret.hidden + by).max(0);
+            caret.seen |= caret.hidden == 0;
+        });
+        tell_place();
     }
     mine.into()
 }

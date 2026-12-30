@@ -285,6 +285,7 @@ impl Desktop {
         self.fit_card();
         self.fit_panes();
         self.follow_fade();
+        self.fit_caret();
         let areas = core::mem::take(&mut self.dirty);
         if self.on_3d.is_some() {
             part(Stage::Show, || self.paint_on_card(areas));
@@ -566,6 +567,7 @@ impl Desktop {
         let mut pieces = Vec::new();
         self.split(*area, self.windows.len(), 0, &mut pieces);
         pieces.iter().for_each(|piece| self.desk_into(&mut canvas.clipped(piece), cache, piece));
+        self.caret_into(canvas);
         if self.has_glass() {
             part(Stage::Rest, || self.notice_into(canvas, cache));
         }

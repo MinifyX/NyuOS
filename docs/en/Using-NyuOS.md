@@ -198,6 +198,8 @@ NyuOS remembers how fast each drive was. That stays on your PC, and file names a
 - **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.
 - **Admin center:** Overview, services, events, device manager and users. You may look at everything, changes ask first.
 - **Settings:** Appearance, display, sound, keyboard, account, storage, network, date and time, power, accessibility, default programs, privacy and security.
+
+**Where am I typing?** Two small drops in your accent color point at the text cursor from above and below, in the apps that come with NyuOS and in Firefox. If they bother you, turn them off under "Bedienungshilfen" (accessibility), "Schreibstelle zeigen" (show where you type).
 - **Choosing a program:** For a default program, an AI agent or an allowed program you pick from a list with names and icons. If it is missing there, use "Datei auswählen …" (Choose file) at the bottom.
 
 Under "Netzwerk" (Network), "Adapter" (Adapters) you can enter your own IPv4 address if needed. If the gateway does not answer, the old values apply again after 15 seconds.

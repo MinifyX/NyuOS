@@ -1393,6 +1393,7 @@ pub fn test_windows(rounds: i32) {
     news::test_program(a, &messages);
     test_start(a, &messages);
     test_carry();
+    caret::test(THREAD, a);
     test_spy(a);
     test_many();
     test_opacity();

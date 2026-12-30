@@ -200,6 +200,8 @@ NyuOS merkt sich je Laufwerk, wie schnell es war. Das bleibt auf deinem PC, Date
 - **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
 - **Einstellungen:** Aussehen, Bildschirm, Ton, Tastatur, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
 
+**Wo schreibe ich gerade?** Zwei kleine Tropfen in deiner Akzentfarbe zeigen von oben und unten auf den Schreibstrich, in den Programmen von NyuOS und in Firefox. Stören sie dich, schaltest du sie unter „Bedienungshilfen“, „Schreibstelle zeigen“ aus.
+
 Unter „Netzwerk“, „Adapter“ trägst du bei Bedarf eine eigene IPv4-Adresse ein. Antwortet das Gateway nicht, gelten nach 15 Sekunden wieder die alten Werte.
 
 Der Geräte-Manager (`devmgmt.msc`) zeigt oben, was keinen Treiber hat oder ausgeschaltet ist. Netzwerkkarte, USB-Tastatur und USB-Maus lassen sich dort ausschalten, die einzige Tastatur nicht.
