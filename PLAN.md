@@ -1519,6 +1519,22 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
   - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
 
+### Home Assistant und Widgets (Wunsch vom 30.12.2026)
+
+- **Verbinden:** NyuOS findet Home Assistant im eigenen Netz, weil es sich dort selbst ankündigt (mDNS). Die Adresse geht auch von Hand. Anmelden läuft über die Seite von Home Assistant, das Kennwort sieht NyuOS nie. Der Zugang liegt im Speicher aus P2 und lässt sich in Home Assistant jederzeit zurücknehmen
+- **Widgets:** kleine Karten auf dem Schreibtisch und dem Sperrbildschirm, auf Wunsch auch im Kontrollzentrum
+  - Lichter mit Helligkeit und Farbe, Schalter, Heizung, Rollläden, Szenen, Sensoren mit Verlauf, Wetter, Energie, Musik, Kamerabild
+  - Klick oder Ziehen wirkt sofort. Kommt keine Antwort, springt die Karte zurück und sagt es
+  - Größe in Stufen, sie rasten aneinander ein. Fenster liegen immer darüber
+  - Auf dem Sperrbildschirm zeigen sie nur, was man dafür erlaubt. Schlösser, Tore und Alarm gehen nie ohne Entsperren
+- **Mehr als Home Assistant:** Dieselben Karten zeigen auch Uhr, Timer, Kalender, Wetter, Akku und Musik. Programme dürfen eigene mitbringen, sie laufen in einem eigenen Prozess ohne Rechte
+- **In der Suche:** „Licht Büro aus“ als Vorschlag. Kommt mit der Befehlspalette
+- **Der PC in Home Assistant:** auf Wunsch meldet NyuOS an, aus, gesperrt, Akku und was gerade läuft. Ab Werk aus, jede Angabe einzeln. Sperren oder Herunterfahren von dort ist ein eigener Schalter
+- **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
+- **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
+- **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
+- **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf. Vorher ein Entwurf
+
 ### Controller (Wunsch vom 30.12.2026)
 
 Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bisher ganz.
@@ -2198,6 +2214,8 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
   - NyuOS zeigt, was gerade ankommt, zum Beispiel „4K, 30 Bilder, kein Signal“, und warnt, wenn sie an USB 2 hängt
   - Vorher nachsehen: genaue Formate, und wie Linux mit bekannten Eigenheiten des Geräts umgeht. Ton aus dem HDMI-Signal, falls das Gerät ihn als USB-Ton anbietet
   - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
+- **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
+- **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
 - **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
   - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
   - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
