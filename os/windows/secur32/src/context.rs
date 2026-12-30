@@ -26,8 +26,12 @@ const ALLOCATE: u32 = 0x100;
 const EXTENDED_ERROR: u32 = 0x4000;
 const STREAM: u32 = 0x8000;
 const MANUAL: u32 = 0x8_0000;
+/// Statt eines Stroms einzelne Nachrichten. An den Paketen ändert das nichts, nur `STREAM` fehlt dann in der Antwort.
+const CONNECTION: u32 = 0x800;
+/// Was sonst noch unverändert zurückkommt: gegenseitig ausweisen, eigenes Zertifikat, DCE. libcurl gibt ohne ein Wort auf, wenn etwas davon fehlt.
+const ECHOED: u32 = 0xc82;
 /// Reihenfolge, Wiederholungen und Mitlesen: TLS schützt immer davor.
-const ALWAYS: u32 = 0x801c;
+const ALWAYS: u32 = 0x1c;
 
 /// So viel mehr als die Daten ist ein Paket höchstens, vorn und hinten.
 pub fn sizes(client: &Client) -> (usize, usize) {
@@ -205,7 +209,8 @@ unsafe fn initialize(letters: Letters, credentials: *const Handle, old: *const H
     let Some(target) = place(TOKEN).or_else(|| place(EMPTY).filter(|_| wishes & ALLOCATE != 0)) else { return INVALID_TOKEN };
     output[target].kind = TOKEN;
     if !attributes.is_null() {
-        attributes.write(wishes & (ALLOCATE | EXTENDED_ERROR | STREAM | MANUAL) | ALWAYS);
+        let stream = if wishes & CONNECTION != 0 { 0 } else { STREAM };
+        attributes.write(wishes & (ALLOCATE | EXTENDED_ERROR | MANUAL | ECHOED) | ALWAYS | stream);
     }
     never(expiry);
     if old.is_null() {

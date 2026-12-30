@@ -162,6 +162,19 @@ pub unsafe fn run() -> String {
     start(host.as_ptr(), 0x8010, 50);
     start(core::ptr::null(), 0x8010, 4000);
     let context = start(host.as_ptr(), 0x801c, 4000);
+    // Welche Wünsche in der Antwort stehen. libcurl vergleicht sie Bit für Bit.
+    let echoed = |wishes: u32| {
+        let (mut answer, mut context, mut attributes, mut expiry) = ([Buffer { size: 0, kind: 2, data: 0 }], [0; 2], 0, core::mem::zeroed());
+        let code = InitializeSecurityContextW(&own, none(), host.as_ptr(), wishes, 0, 0, none(), 0, &mut context, &Buffers::of(&mut answer), &mut attributes, &mut expiry);
+        FreeContextBuffer(answer[0].data as usize as *mut u8);
+        DeleteSecurityContext(&context);
+        (code, attributes)
+    };
+    out += &format!("Merkmale {:x?} {:x?}:", echoed(0x819c), echoed(0x100));
+    for bit in (0..32).filter(|&bit| bit != 8) {
+        out += &format!(" {:x}", echoed(1 << bit | 0x100).1);
+    }
+    out.push('\n');
     // libcurl gibt beim ersten Mal einen leeren Platz ohne Art her und lässt den Speicher anlegen (0x100).
     for (wishes, kinds) in [(0x8110, &[0][..]), (0x8010, &[0]), (0x8110, &[17, 0]), (0x8110, &[0, 2]), (0x8110, &[0, 0]), (0x8110, &[17]), (0x8110, &[1]), (0x8110, &[])] {
         let own_room = if wishes & 0x100 == 0 { (4000, space.as_mut_ptr() as usize as Word) } else { (0, 0) };
