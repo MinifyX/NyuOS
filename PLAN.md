@@ -4993,6 +4993,45 @@ Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
 
 **Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
 
+### Alle optionalen Windows-Features (Mini, 30.12.2026)
+
+Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktivieren“ und „Optionale Features“ dazuschalten kann, soll es auch in NyuOS geben. Die Liste stammt von einem echten Windows 11 Pro vom 30.12.2026, dazu die nachladbaren Features von Microsoft.
+
+**Regeln**
+- Ab Werk aus wie jede Zusatzfunktion. Einschalten geht in den Einstellungen unter „Apps › Zusatzfunktionen“, die Suche findet jede auch unter ihrem Windows-Namen. Was die Installation anbietet, steht in Abschnitt 15
+- **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
+- `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
+- Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
+
+| Gruppe | Features in Windows | In NyuOS | Stufe |
+|---|---|---|---|
+| Netzwerkwerkzeuge | Telnet-Client, TFTP-Client, einfache TCP/IP-Dienste | kleine eigene Programme. Hinweis: Telnet und TFTP verschlüsseln nicht | WF1 |
+| Drucken | Print to PDF, Internetdruck, LPR-Anschluss, LPD-Dienst, XPS Document Writer, XPS-Anzeige | PDF und Internetdruck gehören zum Drucken, der Rest kommt dazu | WF1 |
+| Alte Spiele | DirectPlay | eigene Bibliothek mit derselben Schnittstelle | WF1 |
+| Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
+| .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
+| Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
+| Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
+| Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
+| Nachrichten | Message Queuing (MSMQ) mit allen Teilen | eigener Dienst mit derselben Schnittstelle | WF3 |
+| Verzeichnis | AD Lightweight Directory Services | LDAP-Dienst, zusammen mit den Domänen (D1) | WF3 |
+| Überwachung | Sysmon | schreibt ins Ereignisprotokoll, liest dieselben Regeldateien | WF3 |
+| Fester Einsatz | Sperrmodus für Geräte, Shell-Startprogramm, Tastaturfilter, einheitlicher Schreibfilter, eigene Anmeldung, Start ohne Logo | Kioskmodus: ein Programm im Vollbild, gesperrte Tasten, nach dem Neustart ist alles wie vorher | WF3 |
+| Schule | MultiPoint-Connector und -Manager | mehrere Arbeitsplätze ansehen und steuern, nur mit sichtbarem Hinweis dort | WF4 |
+| Netzwerk im Rechenzentrum | Data Center Bridging, SMB Direct | braucht passende Netzwerkkarten | WF4 |
+| Abgeschottet | Windows-Sandbox, Container, Application Guard | Wegwerf-Desktop. Bis zum eigenen Hypervisor vielleicht schon ein Bereich auf Grundlage der AppContainer, dann auch so benannt | mit HV3 |
+| Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
+| Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
+| Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
+
+- **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“, vorher als Entwurf. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
+
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
 
 Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Seite im Admin Center. Der gewohnte Name (`devmgmt.msc` und so weiter) öffnet gleich die richtige Seite, auch aus der Suche und mit `mmc.exe` davor. Die Namen sind am 30.12.2026 auf Windows 11 Pro nachgesehen.
