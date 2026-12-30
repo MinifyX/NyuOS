@@ -94,7 +94,7 @@ static CURSOR: Mutex<(u64, i32)> = Mutex::new((cursor(0), 0));
 /// Zeigt den eingestellten Zeiger über dem Fenster unter der Maus.
 fn apply_cursor(hidden: bool, cursor_handle: u64) {
     let own = (cursor(0)..=cursor(CURSOR_NONE)).contains(&cursor_handle);
-    let kind = if hidden || cursor_handle == 0 { CURSOR_NONE } else if own { (cursor_handle - cursor(0)) as u32 } else { 0 };
+    let kind = if hidden || cursor_handle == 0 || image::is_blank(cursor_handle) { CURSOR_NONE } else if own { (cursor_handle - cursor(0)) as u32 } else { 0 };
     let mut state = state();
     let hover = state.queue().hover;
     if let Some((root, _)) = state.root(hover) {
@@ -272,6 +272,8 @@ pub extern "system" fn ChildWindowFromPoint(parent: u64, point: Point) -> u64 {
         .unwrap_or(parent)
 }
 
+/// So breit ist die Schreibmarke mindestens. Ein einzelner Punkt geht auf großen Bildschirmen unter, deshalb gilt das auch, wenn ein Programm nur einen verlangt.
+pub const CARET_WIDTH: i32 = 2;
 /// Schreibmarke. Sie kehrt die Farben um, zweimal zeichnen stellt also alles wieder her.
 #[derive(Clone, Copy, Default)]
 pub struct Caret {
@@ -340,7 +342,7 @@ pub unsafe fn pause_caret(window: u64, pause: bool) {
 }
 #[bridge::export]
 pub unsafe extern "system" fn CreateCaret(window: u64, _bitmap: u64, width: i32, height: i32) -> i32 {
-    change(|caret| *caret = Caret { window, size: (width.max(1), height.max(1)), hidden: 1, ..Caret::default() });
+    change(|caret| *caret = Caret { window, size: (width.max(CARET_WIDTH), height.max(1)), hidden: 1, ..Caret::default() });
     1
 }
 #[bridge::export]
