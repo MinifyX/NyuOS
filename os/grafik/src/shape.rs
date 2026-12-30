@@ -157,22 +157,62 @@ impl Path {
             ((y - bounds.top * ONE - ONE / STEPS / 2) as i64 + i64::from(ONE / STEPS) - 1)
                 .div_euclid((ONE / STEPS).into()).clamp(0, lines.into()) as i32
         };
-        let mut crossings: Vec<Vec<(i32, i32)>> = vec![Vec::new(); lines as usize];
+        // Alle Schnitte (Stelle, Richtung) in einer Liste, Zeile für Zeile. Wo eine Zeile anfängt, sagt das Abzählen vorweg.
+        let mut starts = vec![0u32; lines as usize + 2];
+        for &[_, y0, _, y1] in &self.edges {
+            let (first, last) = (line_from(y0.min(y1)), line_from(y0.max(y1)));
+            if first < last {
+                starts[first as usize + 1] = starts[first as usize + 1].wrapping_add(1);
+                starts[last as usize + 1] = starts[last as usize + 1].wrapping_sub(1);
+            }
+        }
+        let (mut open, mut all) = (0u32, 0u32);
+        for start in &mut starts {
+            open = open.wrapping_add(*start);
+            all += open;
+            *start = all;
+        }
+        let mut crossings = vec![(0i32, 0i32); all as usize];
+        // Beim Eintragen rückt der Anfang jeder Zeile bis zu ihrem Ende, also dem Anfang der nächsten.
         for &[x0, y0, x1, y1] in &self.edges {
             let (direction, x0, y0, x1, y1) = if y0 < y1 { (1, x0, y0, x1, y1) } else { (-1, x1, y1, x0, y0) };
-            for line in line_from(y0)..line_from(y1) {
-                let part = i64::from(y_of(line)) - i64::from(y0);
-                let x = i64::from(x0) + part * (i64::from(x1) - i64::from(x0)) / (i64::from(y1) - i64::from(y0));
-                crossings[line as usize].push((x as i32, direction));
+            let (first, last) = (line_from(y0), line_from(y1));
+            if first >= last {
+                continue;
+            }
+            // Geteilt wird einmal, danach wandert der Rest mit. Das trifft dieselbe Stelle wie das Teilen in jeder Zeile.
+            let (tall, wide) = (i64::from(y1) - i64::from(y0), i64::from(x1) - i64::from(x0));
+            let (begun, step) = ((i64::from(y_of(first)) - i64::from(y0)) * wide.abs(), i64::from(ONE / STEPS) * wide.abs());
+            let (mut moved, mut rest) = (begun / tall, begun % tall);
+            let (more, left) = (step / tall, step % tall);
+            for line in first..last {
+                let at = &mut starts[line as usize];
+                crossings[*at as usize] = ((i64::from(x0) + if wide < 0 { -moved } else { moved }) as i32, direction);
+                *at += 1;
+                (moved, rest) = (moved + more, rest + left);
+                if rest >= tall {
+                    (moved, rest) = (moved + 1, rest - tall);
+                }
             }
         }
         let mut cover = vec![0u8; width * height];
-        let mut sums = vec![0i32; width];
-        for (y, row) in cover.chunks_exact_mut(width).enumerate() {
-            sums.fill(0);
-            let first = y * STEPS as usize;
-            for line in &mut crossings[first..first + STEPS as usize] {
-                line.sort_unstable();
+        // Je Punkt: was nur er hat, und um wie viel es ab hier für alle mehr oder weniger wird
+        let mut sums = vec![[0i32; 2]; width + 1];
+        let mut from = 0;
+        for (row, ends) in cover.chunks_exact_mut(width).zip(starts.chunks_exact(STEPS as usize)) {
+            if ends[STEPS as usize - 1] as usize == from {
+                continue;
+            }
+            sums.fill([0; 2]);
+            for &end in ends {
+                let line = &mut crossings[from..end as usize];
+                from = end as usize;
+                // Meist sind es zwei.
+                if line.len() != 2 {
+                    line.sort_unstable();
+                } else if line[0] > line[1] {
+                    line.swap(0, 1);
+                }
                 let mut depth = 0;
                 for pair in line.windows(2) {
                     depth += pair[0].1;
@@ -181,8 +221,10 @@ impl Path {
                     }
                 }
             }
-            for (to, &sum) in row.iter_mut().zip(&sums) {
-                *to = (sum * 255 / (ONE * STEPS)).min(255) as u8;
+            let mut all = 0;
+            for (to, &[own, change]) in row.iter_mut().zip(&sums) {
+                all += change;
+                *to = ((own + all) * 255 / (ONE * STEPS)).min(255) as u8;
             }
         }
         Mask { bounds, cover }
@@ -190,18 +232,19 @@ impl Path {
 }
 
 /// Zählt zu jedem Punkt dazu, wie viel von ihm zwischen `from` und `to` liegt.
-fn add_span(sums: &mut [i32], from: i32, to: i32) {
-    let end = sums.len() as i32 * ONE;
+fn add_span(sums: &mut [[i32; 2]], from: i32, to: i32) {
+    let end = (sums.len() as i32 - 1) * ONE;
     let (from, to) = (from.clamp(0, end), to.clamp(0, end));
     if from >= to {
         return;
     }
     let (first, last) = (from / ONE, (to - 1) / ONE);
     if first == last {
-        sums[first as usize] += to - from;
+        sums[first as usize][0] += to - from;
         return;
     }
-    sums[first as usize] += (first + 1) * ONE - from;
-    sums[first as usize + 1..last as usize].iter_mut().for_each(|sum| *sum += ONE);
-    sums[last as usize] += to - last * ONE;
+    sums[first as usize][0] += (first + 1) * ONE - from;
+    sums[first as usize + 1][1] += ONE;
+    sums[last as usize][1] -= ONE;
+    sums[last as usize][0] += to - last * ONE;
 }
