@@ -109,6 +109,7 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [Fragen und Antworten](https://nyuos.de/fragen/)
 - [Wiki](https://wiki.nyuos.de/): NyuOS ausprobieren, bedienen und bauen, dazu der Aufbau des Kernels
 - [Wiki in English](https://wiki.nyuos.de/en/): the same pages in English
+- [Design](https://nyuos.de/design/) ([English](https://nyuos.de/en/design/)): Farben, Schrift, Zeichen, Bausteine und Bewegungen zum Ausprobieren, in Hell, Gedämpft und Dunkel
 - [Gestaltung](https://wiki.nyuos.de/gestaltung/): Kurzfassung der Regeln für das Aussehen von NyuOS
 - [What works](https://nyuos.de/en/what-works/), [Downloads](https://nyuos.de/en/downloads/) and [FAQ](https://nyuos.de/en/faq/) in English
 - [Code von NyuOS](https://github.com/MinifyX/NyuOS): Kernel, Programme, Tests und diese Webseite
