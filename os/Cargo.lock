@@ -551,6 +551,7 @@ dependencies = [
  "ordner",
  "papierkorb",
  "signaturen",
+ "uhrwerk",
 ]
 
 [[package]]
