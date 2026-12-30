@@ -1680,7 +1680,7 @@ def run_test(boot, name, broken_sector):
         if strange := {asked for asked in net.names if asked != "server.test" and not asked.startswith("ptbtime")}:
             net.wrong.append(f"Vom Agenten gefragt: {strange}")
     if net and net.wrong:
-        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9])
+        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9]) + f"\nNach einer Adresse gefragt: {', '.join(net.leased)}"
     text += wrong
     # Die VM wurde hart beendet. Trotzdem muss der Datenträger in Ordnung sein.
     if own_disk and OK in text:
