@@ -203,6 +203,11 @@ def sound_card(driver):
     """Tonkarte der VM. `driver`: wohin QEMU den Ton gibt"""
     # Das Mikrofon hängt an einem eigenen Baustein. In den Tests hört es nur Stille, beim Ansehen das Mikrofon dieses PCs, aber erst, wenn darin jemand aufnimmt.
     still = [] if driver in ("sdl", "coreaudio") else ["-audiodev", "none,id=still"]
+    if V := os.environ.get("TONVERSUCH"):
+        T = {"eins": ("", ""), "takt": (",timer-period=2000", ",timer-period=2000"), "still": ("", ",timer-period=100000"), "ohneuhr": ("", "")}[V]
+        A = ["-audiodev", f"{driver},id=ton,out.frequency=48000" + T[0]]; B = ["-audiodev", "none,id=still" + T[1]]
+        C = ["-device", "hda-output,audiodev=ton"]; D = ["-device", "hda-micro,audiodev=still" + (",use-timer=off" if V == "ohneuhr" else "")]
+        return [*(B + A if V == "eins" else A + B), "-device", "ich9-intel-hda", *(D + C if V == "eins" else C + D)]
     return ["-audiodev", f"{driver},id=ton,out.frequency=48000", *still, "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=ton", "-device", f"hda-micro,audiodev={'still' if still else 'ton'}"]
 def speakers():
     """Beim Ansehen kommt der Ton aus den Lautsprechern dieses PCs. Hat er gerade keine, startet NyuOS trotzdem.

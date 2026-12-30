@@ -749,7 +749,7 @@ pub unsafe fn learned(window: u64, news: News) {
     }
     if is_network(app.page) {
         traffic::filter(window);
-    } else if shield::is_page(app.page) || agents::is_page(app.page) {
+    } else if shield::is_page(app.page) || agents::is_page(app.page) || app.page == MICROPHONE {
         scroll(window, 0);
         repaint(window);
     }

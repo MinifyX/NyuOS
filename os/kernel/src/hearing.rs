@@ -202,11 +202,20 @@ fn decide(process: &Arc<Process>) {
 /// Fragt und merkt sich ein Ja oder Nein. Wer die Karte wegdrückt, sagt nur für dieses Mal nein. `into`: In dieses Programm greift es ein.
 fn question(path: &str, hash: &[u8; 32], user: u32, wished: bool, into: Option<&String>, is_open: impl Fn() -> bool) -> Option<bool> {
     let number = NUMBER.fetch_add(1, Relaxed) + 1;
-    let maker = firewall::maker(path, hash).unwrap_or_else(|| "Unbekannt".into());
+    let known = firewall::maker(path, hash);
     let file = |path: &str| String::from(path.rsplit('\\').next().unwrap_or(path));
+    // Nur bei bekanntem Hersteller fällt die Endung weg, sonst sähe `Rechnung.pdf.exe` harmlos aus.
+    let name = || {
+        let full = file(path);
+        match full.rsplit_once('.') {
+            Some((name, _)) if known.is_some() => name.into(),
+            _ => full,
+        }
+    };
+    let maker = known.clone().unwrap_or_else(|| "Unbekannt".into());
     let answer = firewall::show(is_open, || Card::of_network(alloc::vec![("Hersteller", maker.clone()), ("Datei", path.into())], wished, Choice {
         number,
-        title: ("Darf ", file(path), " dein Mikrofon benutzen?"),
+        title: ("Darf ", name(), " dein Mikrofon benutzen?"),
         text: into.map_or_else(|| "Bis dahin hört es nur Stille.".into(), |into| format!("Es greift in {} ein. Ohne dein Ja hören beide nur Stille.", file(into))),
         hint: "Solange etwas zuhört, siehst du in der Leiste ein Mikrofon.",
         nets: 1,

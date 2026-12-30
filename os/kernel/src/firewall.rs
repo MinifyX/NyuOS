@@ -27,6 +27,8 @@ const NETS_NEW: &str = r"C:\Windows\Netze.neu";
 /// Was sonst noch von NyuOS kommt und ins Netz geht. Auch in diesen Ordner schreiben nur Administratoren.
 const TOOLS: [&str; 5] = [r"\windows\system32\ssh.exe", r"\windows\system32\scp.exe", r"\windows\system32\curl.exe", r"\windows\system32\zeitabgleich.exe",
     r"\windows\system32\widerruf.exe"];
+/// Programme von NyuOS, die nichts Besonderes dürfen. Sie fragen wie alle anderen, auf der Karte steht nur, woher sie kommen.
+const OWN: [&str; 4] = [r"\programme\uhr.exe", r"\programme\wohlbefinden.exe", r"\programme\klang bearbeiten.exe", r"\programme\fotos.exe"];
 /// Mehr Fragen stehen nicht gleichzeitig an, sonst schüttet jemand den Schreibtisch damit zu. Eine mehr dürfen die Einstellungen.
 const MOST_QUESTIONS: usize = 8;
 
@@ -687,7 +689,7 @@ pub fn maker(path: &str, wanted: &[u8; 32]) -> Option<String> {
     let file = fat::open(&wide(path)).ok()?;
     let version = file.version();
     let signer = signature::signer(&file).ok();
-    let known = on_system(path).is_some_and(|path| is_ours(path) || TOOLS.contains(&&path.to_lowercase()[..]));
+    let known = on_system(path).is_some_and(|path| is_ours(path) || TOOLS.contains(&&path.to_lowercase()[..]) || OWN.contains(&&path.to_lowercase()[..]));
     let name = signer.or_else(|| known.then(|| "NyuOS".into()))?;
     (hash(&file).ok()? == *wanted && file.version() == version).then_some(name)
 }

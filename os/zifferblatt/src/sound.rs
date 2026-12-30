@@ -482,7 +482,7 @@ fn record(state: &State, ui: &mut Ui) {
     let title = own.event.map_or("Eigener Klang", |event| EVENTS[event].name);
     ui.text(&BOLD, 34, LEFT, 112, title, look.ink);
     let waits = own.record.is_empty();
-    ui.soft(17, LEFT, 150, if waits { "Sag auf der Karte Ja, dann geht es los." } else { "Mach das Geräusch ruhig ein paarmal, danach suchst du dir das beste aus." });
+    ui.soft(17, LEFT, 150, if waits { "Es geht los, sobald dein Mikrofon etwas hört. Fragt NyuOS vorher, sag Ja." } else { "Mach das Geräusch ruhig ein paarmal, danach suchst du dir das beste aus." });
     let area = Rect::sized(LEFT, 196, WIDE, 330);
     ui.glass(&area, 32, None);
     // Das Neueste steht rechts und schiebt den Rest nach links hinaus.
