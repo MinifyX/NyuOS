@@ -97,7 +97,13 @@ const at = (minute) => {
 };
 const strip = $(".streifen canvas"), day = $("#tag");
 strip.width = 288, strip.height = 1;
-for (let x = 0, g = strip.getContext("2d"), steps = farben.find(([name]) => name === "surface")[1]; x < 288; x++) g.fillStyle = hex(shaded(steps, at(x * 5))), g.fillRect(x, 0, 1, 1);
+// Das System wechselt in Stufen, der Streifen läuft weich hinein, eine halbe Stunde nach beiden Seiten.
+const steps = farben.find(([name]) => name === "surface")[1], pen = strip.getContext("2d");
+for (let x = 0; x < 288; x++) {
+  const around = Array.from({ length: 13 }, (_, i) => shaded(steps, at((x + i - 6 + 288) % 288 * 5)));
+  pen.fillStyle = hex([0, 1, 2].map((i) => Math.round(around.reduce((sum, color) => sum + color[i], 0) / 13)));
+  pen.fillRect(x, 0, 1, 1);
+}
 const clock = (minute) => [minute / 60 | 0, minute % 60].map((v) => String(v).padStart(2, "0")).join(":");
 day.setAttribute("aria-valuetext", clock(+day.value));
 day.oninput = () => {
@@ -154,17 +160,22 @@ tabs.forEach((tab, i) => {
 for (const slider of all(".regler canvas")) { const draw = regler(slider, quiet, () => shade > 100); redraw.push(draw); }
 
 // Der Stand kommt in Sprüngen, der Balken holt ihn weich ein und zeigt nie mehr.
-const fill = $(".balken i"), percent = $("#prozent");
+const fill = $(".balken i"), percent = $("#prozent"), stage = $("#schritt"), stages = stage.dataset.schritte.split("|");
 let done = 0, shown = 0, before = 0, next = 0, runs = false;
 const load = (time) => {
-  const dt = Math.min(0.05, (time - before) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (time - before) / 1000));
   before = time;
-  if (time > next && done < 100) [done, next] = [Math.min(100, done + 6 + Math.random() * 20), time + 200 + Math.random() * 600];
+  if (time > next && done < 100) {
+    // Wie im System: Laden bis 60, Installieren mit Erwartetem bis 94, fertig erst am Ende
+    const more = done + 6 + Math.random() * 14;
+    [done, next] = [done < 60 ? Math.min(60, more) : done < 94 ? Math.min(94, more) : 100, time + 250 + Math.random() * 600];
+  }
   shown = quiet() ? done : shown + (done - shown) * (1 - Math.exp(-dt * 3.2));
   if (done === 100 && shown > 99.8) shown = 100;
   fill.style.translate = `${shown - 100}%`;
   percent.textContent = `${Math.floor(shown)} %`;
   fill.parentElement.setAttribute("aria-valuenow", Math.floor(shown));
+  stage.textContent = stages[shown === 100 ? 2 : done < 60 || shown < 59 ? 0 : 1];
   runs = shown < 100;
   if (runs) requestAnimationFrame(load);
 };
