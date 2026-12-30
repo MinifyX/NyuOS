@@ -300,6 +300,8 @@ enum Action {
     Gallery(gallery::Do),
     /// Alles eine Stufe größer oder kleiner
     Size(bool),
+    /// Tropfen am Schreibstrich an oder aus
+    Drops,
     /// Einfärben an oder aus, eine der Farben, eine eigene
     Tint(bool),
     Color(usize),
@@ -1614,6 +1616,10 @@ unsafe fn act(window: u64, action: Action) {
             complain(window, shade::act(what));
             repaint(window);
         }
+        Action::Drops => {
+            complain(window, access::switch_drops());
+            repaint(window);
+        }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),
         Action::Bar(what) => {
             let what = match what {
@@ -2466,6 +2472,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         // Bilder zu lesen dauert, und der Kernel wartet nicht ewig. Deshalb kommt zuerst, was sofort geht.
         shade::start();
         taskbar::start();
+        access::start();
         clips::start();
         energy::start();
         console::start();

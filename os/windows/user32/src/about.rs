@@ -216,9 +216,17 @@ unsafe fn send_in_time(window: u64, message: u32, first: u64, second: i64, milli
 pub extern "system" fn LockWindowUpdate(_window: u64) -> i32 {
     1
 }
-/// Für Bildschirmleser, die es noch nicht gibt
+/// Bildschirmleser gibt es noch nicht. Nur wo der Schreibstrich ist, will schon jemand wissen: der Schreibtisch, siehe `NyuCaret`. Firefox legt
+/// ihn erst an, wenn jemand danach fragt, deshalb kommt hier dieselbe Frage zurück, die unter Windows die Anzeige des Textcursors stellt.
 #[bridge::export]
-pub extern "system" fn NotifyWinEvent(_event: u32, _window: u64, _object: i32, _child: i32) {}
+pub unsafe extern "system" fn NotifyWinEvent(event: u32, window: u64, object: i32, _child: i32) {
+    const EVENT_OBJECT_LOCATIONCHANGE: u32 = 0x800b;
+    const OBJID_CARET: i32 = -8;
+    if event == EVENT_OBJECT_LOCATIONCHANGE && object == OBJID_CARET && state().windows.get(&window).is_some_and(|w| w.thread == thread()) {
+        // WM_GETOBJECT
+        message::send(window, 0x3d, 0, OBJID_CARET.into());
+    }
+}
 /// Von anderen Programmen kommt nichts an, vom selben nur WM_COPYDATA. Zu filtern ist also nichts.
 #[bridge::export]
 pub extern "system" fn ChangeWindowMessageFilterEx(_window: u64, _message: u32, _action: u32, _result: u64) -> i32 {

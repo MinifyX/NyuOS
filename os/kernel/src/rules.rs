@@ -148,5 +148,5 @@ pub fn is_harmless_order(code: u32) -> bool {
 fn is_window_call(number: u32) -> bool {
     matches!(number, NtUserCreateWindowEx..=NtUserSetCapture | NyuSetClipboard..=NyuSetWindowIcon | NyuFindWindow..=NyuQueryWindowOwner
         | NyuSetWindowOpacity | NyuSetWallpaper | NyuDragWindow..=NyuSetTint | NyuSetLockLook..=NyuSetOption | NyuAcceptFiles..=NyuQueryScreens
-        | NyuOpenPlace..=NtUserBuildNameList | NyuBackdrop | NyuSetCarried | NyuNotify)
+        | NyuOpenPlace..=NtUserBuildNameList | NyuBackdrop | NyuSetCarried | NyuNotify | NyuCaret)
 }
