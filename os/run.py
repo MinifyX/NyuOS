@@ -383,7 +383,7 @@ def roots(selftest, file="stammzertifikate.pem"):
 
 def shipped_roots():
     """Prüfsummen aller Stammzertifikate von NyuOS. Daran erkennt der Kernel, ob jemand eins dazugelegt hat."""
-    rest, sums = roots(False) + roots(False, "programmzertifikate.pem"), b""
+    rest, sums = roots(False) + roots(False, "programmzertifikate.pem") + roots(False, "zeitstempelzertifikate.pem"), b""
     while rest:
         size = struct.unpack_from("<I", rest)[0]
         sums += hashlib.sha256(rest[4:4 + size]).digest()
