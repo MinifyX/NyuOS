@@ -215,10 +215,18 @@ impl<'a> Ui<'a> {
     }
     /// Alles bis `end_sheet` liegt auf der Inhaltsfläche neben der Seitenleiste, siehe `gui::sheet`.
     #[allow(dead_code)] // Nur Programme mit Seitenleiste
-    pub fn sheet(&self, left: i32, tone: u32) {
+    pub fn sheet(&self, left: i32) {
         if self.dc != 0 {
-            unsafe { sheet(self.dc, &self.client, left, [washed(FRAME), washed(CANVAS), tint().map_or(tone, grafik::readable)]) };
+            unsafe { sheet(self.dc, &self.client, left, [washed(FRAME), washed(CANVAS)]) };
         }
+    }
+    /// Das große Symbol links neben dem Titel mit seinem Schein
+    #[allow(dead_code)]
+    pub fn mark(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
+        if self.dc != 0 {
+            unsafe { shine(self.dc, (x + MARK / 2, y + MARK / 2), washed(CANVAS), tint().map_or(color, grafik::readable)) };
+        }
+        self.sign_in(&Rect::sized(x, y, MARK, MARK), color, lines);
     }
     #[allow(dead_code)]
     pub fn end_sheet(&self, left: i32) {
@@ -383,12 +391,15 @@ impl<'a> Ui<'a> {
     /// Weißes Zeichen in einem farbigen Feld, die Striche in Zehnteln von 17 Punkten
     #[allow(dead_code)]
     pub fn sign(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
+        self.sign_in(&Rect::sized(x, y, 24, 24), color, lines);
+    }
+    fn sign_in(&self, place: &Rect, color: u32, lines: &[&[(i32, i32)]]) {
         let back = tint().map_or(color, grafik::readable);
-        let place = Rect::sized(x, y, 24, 24);
-        if !self.draws(&place) {
+        if !self.draws(place) {
             return;
         }
-        let scale = Scale::new(unsafe { NyuPercent(self.dc) });
+        // Entworfen ist das Feld 24 breit.
+        let scale = Scale::new(unsafe { NyuPercent(self.dc) } * place.width() / 24);
         let Some(mut image) = Surface::scaled(24, 24, scale, back) else { return };
         let side = image.bounds().right;
         // Oben etwas heller wie in den Einstellungen
@@ -408,7 +419,7 @@ impl<'a> Ui<'a> {
         }
         let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y).to_vec()).collect();
         grafik::depth::cut(&mut pixels, side, scale.size(7));
-        unsafe { NyuDrawPixels(self.dc, &place, pixels.as_ptr(), side, side) };
+        unsafe { NyuDrawPixels(self.dc, place, pixels.as_ptr(), side, side) };
     }
     /// Winkel nach rechts auf einer Fläche dieser Farbe: Hier geht es eine Ebene tiefer.
     #[allow(dead_code)] // Der Dateimanager hat keinen.

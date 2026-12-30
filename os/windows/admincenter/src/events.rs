@@ -485,11 +485,11 @@ pub const LINE: i32 = 52;
 pub const DAYLINE: i32 = 32;
 pub fn page(ui: &mut Ui, app: &App, parts: &mut Parts) {
     if app.narrow && app.detail {
-        title(ui, "Ereignis", true);
+        title(ui, app, "Ereignis", true);
         let area = Rect::new(ui.left, ui.y, ui.right, ui.client.bottom - EDGE + 12);
         return side(ui, app, area, parts);
     }
-    title(ui, EVENTS_NAME, app.narrow);
+    title(ui, app, EVENTS_NAME, app.narrow);
     if !app.narrow && (app.view != SAFETY || app.admin) {
         ui.field = Some(Rect::sized(ui.right - 200, ui.y - HEAD + 21, 200, 32));
     }

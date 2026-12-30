@@ -969,9 +969,25 @@ unsafe fn content(app: &App, dc: u64, client: &Rect) {
         fill(dc, client, color(CANVAS));
         return page(app, dc, client);
     }
-    sheet(dc, client, left, [wash(FRAME), wash(CANVAS), page_color(owner(app.page))]);
+    sheet(dc, client, left, [wash(FRAME), wash(CANVAS)]);
     page(app, dc, client);
     end_sheet(dc, client, left, wash(FRAME));
+}
+/// Das Symbol des Bereichs mit seinem Schein, und wo daneben der Titel beginnt. Im schmalen Fenster fehlt beides.
+unsafe fn head(dc: u64, app: &App, client: &Rect, left: i32, scroll: i32) -> i32 {
+    if side(client) == 0 {
+        return left;
+    }
+    let (page, place) = (owner(app.page), Rect::sized(left, 19 - scroll, gui::MARK, gui::MARK));
+    shine(dc, (place.left + gui::MARK / 2, place.top + gui::MARK / 2), wash(CANVAS), page_color(page));
+    let Some(mut image) = Surface::scaled(gui::MARK, gui::MARK, wallpaper::scale(), page_color(page)) else { return left };
+    let side = image.bounds().right;
+    grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, gui::MARK, page_color(page));
+    let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).copied().collect();
+    // Darunter liegt der Schein, also bleiben die Ecken durchsichtig.
+    grafik::depth::cut(&mut pixels, side, side * 7 / 24);
+    NyuDrawPixels(dc, &place, pixels.as_ptr(), side, side);
+    place.right + 14
 }
 unsafe fn page(app: &App, dc: u64, client: &Rect) {
     let (normal, [large, section]) = (GetStockObject(17), app.fonts);
@@ -994,7 +1010,7 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
         }
     }
     let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
-    let title = |scroll: i32| write(dc, large, Rect::new(start, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+    let title = |scroll: i32| write(dc, large, Rect::new(head(dc, app, client, start, scroll), 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
     if app.gallery_bottom(client).is_some() {
         return app.paint_all(dc, client);
     }

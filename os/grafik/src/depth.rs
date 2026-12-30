@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Schwebende Flächen für „Fenster mit Tiefe“: Karten und Knöpfe mit weichem Schatten statt Rahmen, dazu der Schein oben auf einer Seite.
+//! Schwebende Flächen für „Fenster mit Tiefe“: Karten und Knöpfe mit weichem Schatten statt Rahmen, dazu der Schein um das Symbol neben dem Titel.
 //! Die Bilder sind durchsichtig, sie passen auf jeden Grund.
 use crate::{is_dark, mix, theme, Color, Rect, Scale};
 use alloc::vec::Vec;
@@ -97,23 +97,27 @@ pub fn cut(pixels: &mut [u32], side: i32, radius: i32) {
     }
 }
 
-/// Der zarte Schein oben auf einer Seite: `ground` mit etwas `color`, am stärksten links oben. Deckend.
-pub fn glow(size: (i32, i32), scale: Scale, ground: Color, color: Color) -> Tile {
-    let (width, height) = (scale.size(size.0).max(1), scale.size(size.1).max(1));
-    let (middle, wide) = (i64::from(width) / 3, i64::from(width) * 3 / 4);
-    let mut pixels = Vec::with_capacity((width * height) as usize);
-    for y in 0..i64::from(height) {
-        let down = y * 4096 / i64::from(height);
-        for x in 0..i64::from(width) {
-            let across = (x - middle) * 4096 / wide.max(1);
-            let rest = (4096 - (across * across + down * down).isqrt()).clamp(0, 4096);
+/// So weit reicht der Schein um die Mitte seines Symbols, und so groß ist das Symbol neben dem Titel.
+pub const SHINE: i32 = 220;
+pub const MARK: i32 = 36;
+/// Der zarte Schein um das Symbol neben dem Titel: ein Kreis aus `ground` mit etwas `color`, in der Mitte am stärksten. Deckend.
+/// `radius` sind echte Punkte, das Bild ist doppelt so breit und hoch.
+pub fn glow(radius: i32, ground: Color, color: Color) -> Tile {
+    let radius = radius.max(1);
+    // Auf dunklem Grund braucht es etwas mehr Farbe.
+    let strength = if ground >> 8 & 255 < 128 { 87 } else { 61 };
+    let mut pixels = Vec::with_capacity((radius * radius * 4) as usize);
+    for y in -radius..radius {
+        for x in -radius..radius {
+            let (across, down) = ((i64::from(x) * 2 + 1) * 2048 / i64::from(radius), (i64::from(y) * 2 + 1) * 2048 / i64::from(radius));
+            let rest = (4096 - (across * across + down * down).isqrt()).max(0);
             // Etwas versetzt gerundet, sonst sieht man in der blassen Fläche Stufen.
-            let grain = (x * 7 + y * 11 & 15) * 256;
-            let amount = (rest * rest / 4096 * (3 * 4096 - 2 * rest) / 4096 * 52 + grain) / 4096;
+            let grain = i64::from(x * 7 + y * 11 & 15) * 256;
+            let amount = (rest * rest / 4096 * (8 * 4096 - 3 * rest) / (5 * 4096) * strength + grain) / 4096;
             pixels.push(mix(ground, color, amount as u32) | 0xff00_0000);
         }
     }
-    Tile { width, height, pixels }
+    Tile { width: 2 * radius, height: 2 * radius, pixels }
 }
 
 #[cfg(test)]
@@ -149,7 +153,14 @@ mod tests {
     }
     #[test]
     fn glows() {
-        let tile = glow((300, 100), Scale::new(100), 0xf6f7fb, 0xe8628f);
-        assert!(tile.pixels[100] != 0xfff6_f7fb && tile.pixels[99 * 300 + 299] & 0xff_ffff == 0xf6f7fb);
+        for (ground, least) in [(0xf6f7fb, 50), (0x1b1a26, 75)] {
+            let tile = glow(100, ground, 0xe8628f);
+            let at = |x: usize, y: usize| tile.pixels[y * 200 + x] & 0xff_ffff;
+            // In der Mitte kräftig, nach außen immer weniger, am Rand ist nichts mehr. So bleibt keine Kante.
+            let far = |color: Color| (color >> 8 & 255).abs_diff(ground >> 8 & 255);
+            assert!(far(at(100, 100)) >= far(mix(ground, 0xe8628f, least)));
+            assert!((100..199).all(|x| far(at(x + 1, 100)) <= far(at(x, 100)) + 1));
+            assert!((0..200).all(|i| [at(i, 0), at(0, i), at(i, 199), at(199, i)] == [ground; 4]));
+        }
     }
 }
