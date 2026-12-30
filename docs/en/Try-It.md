@@ -27,7 +27,7 @@ cd os
 python run.py
 ```
 
-The first run takes a while because everything gets compiled. Then a window with NyuOS opens. The first time, the [setup](Using-NyuOS#first-start) comes up. There you enter your name and a password if you want one. If you only click "Weiter" (Next), the account is called "Nutzer" (User) and has none. It is always an administrator.
+The first run takes a while because everything gets compiled. Then a window with NyuOS opens. The first time, the [setup](Using-NyuOS.md#first-start) comes up. There you enter your name and a password if you want one. If you only click "Weiter" (Next), the account is called "Nutzer" (User) and has none. It is always an administrator.
 
 What comes next is described in [Using NyuOS](Using-NyuOS.md).
 

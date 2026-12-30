@@ -27,7 +27,7 @@ cd os
 python run.py
 ```
 
-Der erste Lauf dauert, weil alles übersetzt wird. Danach öffnet sich ein Fenster mit NyuOS. Beim ersten Mal kommt die [Einrichtung](Bedienung#beim-ersten-start). Dort gibst du dir einen Namen und auf Wunsch ein Kennwort. Klickst du nur auf „Weiter“, heißt das Konto „Nutzer“ und hat keins. Es ist immer Administrator.
+Der erste Lauf dauert, weil alles übersetzt wird. Danach öffnet sich ein Fenster mit NyuOS. Beim ersten Mal kommt die [Einrichtung](Bedienung.md#beim-ersten-start). Dort gibst du dir einen Namen und auf Wunsch ein Kennwort. Klickst du nur auf „Weiter“, heißt das Konto „Nutzer“ und hat keins. Es ist immer Administrator.
 
 Wie es weitergeht, steht unter [Bedienung](Bedienung.md).
 
