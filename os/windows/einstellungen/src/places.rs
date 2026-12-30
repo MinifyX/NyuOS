@@ -317,6 +317,14 @@ impl Page {
     pub fn title(&self) -> &'static str {
         KINDS[self.at].name
     }
+    pub fn shown(&self) -> usize {
+        self.at
+    }
+    pub fn show(&mut self, at: usize) {
+        if at != self.at {
+            unsafe { self.choose(at) };
+        }
+    }
     pub fn opened(&self) -> Do {
         Do::One(self.at)
     }
@@ -967,7 +975,7 @@ pub unsafe fn act(window: u64, what: Do) {
         }
         Do::Cancel => return crate::act(window, Action::Back),
         Do::Go => match page.go(window) {
-            Ok(()) => return crate::act(window, Action::Page(PLACES)),
+            Ok(()) => return crate::act(window, Action::Back),
             result => result,
         },
         Do::Stop => {

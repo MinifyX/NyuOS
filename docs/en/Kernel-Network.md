@@ -65,11 +65,11 @@ Every network card has a fixed address, the MAC address. It makes a PC recogniza
 - A random address is valid per network and day. It never changes in the middle of a connection.
 - In private networks and domains the PC shows its real address and its name.
 - When you plug in a cable, the network is still unknown. NyuOS starts with a random address and switches once you choose "Privat" (Private). Next time it knows the network.
-- Per network there is "Automatisch" (automatic), "Echt" (real) and "Zufällig" (random).
+- Per network there is "Automatisch" (automatic), "Erkennbar" (recognizable) and "Unerkannt" (unrecognized). Recognizable means always the same, real address. Unrecognized means a different one every day and no name.
 
 The rules are in `os/netz/src/identity.rs`, the kernel part in `os/kernel/src/identity.rs`. Everything is remembered in `C:\Windows\Netzadressen.txt`.
 
-Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "always real" there. Anyone who fakes your known router including its MAC address gets to see the real address.
+Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "Erkennbar" there. Anyone who fakes your known router including its MAC address gets to see the real address.
 
 ## Is someone listening?
 

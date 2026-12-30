@@ -68,6 +68,8 @@ Der Maßstab ist WCAG 2.2 AA. Noch hält NyuOS nicht alles davon ein, zum Beispi
 
 Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 
+- „Zurück“ führt immer zu der Seite, die man davor gesehen hat, an dieselbe Stelle. Auch wenn ein Knopf in einen ganz anderen Bereich geführt hat. Vor dem Titel steht, wohin es geht.
+- Eine Auswahl sagt ohne Erklärung, was sie bewirkt: „Erkennbar“ und „Unerkannt“, nicht „Echt“ und „Zufällig“.
 - Eine Auswahl nebeneinander hat höchstens 12 Zeichen je Wahl. So bricht sie nie um und bleibt immer gleich groß.
 - Ein Fehler sagt, was los ist und was man tun kann. Der Fehlercode steht unter „Mehr anzeigen“ und lässt sich kopieren.
 

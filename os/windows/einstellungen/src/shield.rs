@@ -63,7 +63,7 @@ pub enum List {
     Spared,
 }
 #[derive(Clone, PartialEq)]
-struct Find {
+pub struct Find {
     time: u64,
     origin: u32,
     done: u32,
@@ -78,6 +78,9 @@ struct Kept {
     name: String,
     path: String,
 }
+/// Welcher Eintrag und welcher Fund auf der Unterseite steht
+pub type Shown = ((List, String), Option<Find>);
+
 #[derive(Default)]
 pub struct Page {
     /// So kam es vom Kernel.
@@ -97,11 +100,10 @@ pub struct Page {
     icons: Vec<(String, u64)>,
     kind: u64,
     folder: String,
-    /// Was eine Unterseite gerade zeigt, und woher der Benutzer kam
+    /// Was eine Unterseite gerade zeigt
     item: (List, String),
     find: Option<Find>,
     chosen: Option<u64>,
-    from: usize,
 }
 /// Eine Zeile auf einer dieser Seiten
 #[derive(Clone, Copy)]
@@ -277,8 +279,11 @@ impl Page {
             network::DrawIconEx(dc, area.left, area.top, icon.1, area.width(), area.height(), 0, 0, 3);
         }
     }
-    pub fn from(&self) -> usize {
-        self.from
+    pub fn shown(&self) -> Shown {
+        (self.item.clone(), self.find.clone())
+    }
+    pub fn show(&mut self, shown: Shown) {
+        (self.item, self.find) = shown;
     }
     pub fn title(&self, page: usize) -> &str {
         match &self.find {
@@ -643,12 +648,12 @@ pub unsafe fn act(window: u64, what: Do) {
     match what {
         Do::Item(list, at) => {
             let Some(path) = page.lists[list as usize].get(at) else { return };
-            (page.item, page.from) = ((list, path.clone()), app.page);
+            page.item = (list, path.clone());
             return crate::act(window, Action::Page(ITEM));
         }
         Do::Find(at) => {
             let Some(find) = page.finds.get(at) else { return };
-            (page.find, page.from) = (Some(find.clone()), app.page);
+            page.find = Some(find.clone());
             return crate::act(window, Action::Page(FIND));
         }
         Do::Last => return crate::act(window, Action::Page(FINDS)),
@@ -705,7 +710,7 @@ pub unsafe fn settle(window: u64) {
     app.network.look_at(window, app.shield.programs());
     app.hot = None;
     if !app.shield.has(app.page) {
-        return crate::act(window, Action::Page(app.shield.from()));
+        return crate::act(window, Action::Back);
     }
     if !app.items(&size(window)).iter().any(|item| item.1 == app.focus) {
         app.focus = app.home();

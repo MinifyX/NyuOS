@@ -68,6 +68,8 @@ The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example ther
 
 Short and direct. Buttons are named after what they do.
 
+- Going back always leads to the page you saw before, at the same spot. Even when a button took you to a completely different section. In front of the title you see where it leads.
+- A choice tells what it does without an explanation: "Erkennbar" (recognizable) and "Unerkannt" (unrecognized), not "real" and "random".
 - Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
 - An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
 
