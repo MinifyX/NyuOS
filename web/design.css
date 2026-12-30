@@ -22,7 +22,10 @@ aside { position: sticky; top: 76px; align-self: start; max-height: calc(100vh -
 .mittel { width: 36px; height: 36px; border-radius: 12px; } .mittel svg { width: 22px; height: 22px; } .gross { width: 52px; height: 52px; border-radius: 17px; } .gross svg { width: 32px; height: 32px; }
 .steuer { display: grid; gap: 12px; padding: 14px 6px 2px; border-top: 1px solid var(--border); }
 .wahlreihe { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--elevated); }
-.wahlreihe button { flex: 1; font: inherit; font-size: .88rem; color: var(--muted); border: 0; background: none; min-height: 32px; padding: 0 8px; border-radius: 9px; cursor: pointer; }
+/* Gleich breit, einzeilig und fest in der Höhe, egal was gewählt ist */
+.wahlreihe button { flex: 1 1 0; min-width: 0; height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: inherit; font-size: .88rem; color: var(--muted); border: 0; background: none; padding: 0 2px; border-radius: 9px; cursor: pointer; }
+@media (max-width: 420px) { .wahlreihe button { font-size: .78rem; } }
+@media (max-width: 340px) { .wahlreihe button { font-size: .68rem; } }
 .wahlreihe [aria-checked=true] { background: var(--surface); color: var(--ink); font-weight: 640; box-shadow: var(--tief); }
 .punkte { display: flex; justify-content: space-between; } .punkte button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--c); cursor: pointer; position: relative; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
 .punkte [aria-checked=true]::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #fff; }
