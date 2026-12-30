@@ -143,6 +143,7 @@ impl Path {
         self.fill_by(clip, false)
     }
     /// `even`: Wo sich Umrisse überlagern, ist abwechselnd ein Loch.
+    #[inline(never)]
     pub fn fill_by(mut self, clip: &Rect, even: bool) -> Mask {
         self.close();
         let bounds = self.bounds().meet(clip);
@@ -150,14 +151,53 @@ impl Path {
             return Mask { bounds: Rect::default(), cover: Vec::new() };
         }
         let (width, height) = (bounds.width() as usize, bounds.height() as usize);
-        let lines = height as i32 * STEPS;
+        let (ends, mut crossings) = self.crossings(&bounds);
+        let mut cover = vec![0u8; width * height];
+        // Je Punkt: was nur er hat, und um wie viel es ab hier für alle mehr oder weniger wird
+        let mut sums = vec![[0i32; 2]; width + 1];
+        let mut from = 0;
+        for (row, ends) in cover.chunks_exact_mut(width).zip(ends.chunks_exact(STEPS as usize)) {
+            if ends[STEPS as usize - 1] as usize == from {
+                continue;
+            }
+            sums.fill([0; 2]);
+            for &end in ends {
+                let line = &mut crossings[from..end as usize];
+                from = end as usize;
+                // Meist sind es zwei.
+                if line.len() != 2 {
+                    line.sort_unstable();
+                } else if line[0] > line[1] {
+                    line.swap(0, 1);
+                }
+                let mut depth = 0;
+                for pair in line.windows(2) {
+                    depth += pair[0].1;
+                    if depth != 0 && (!even || depth % 2 != 0) {
+                        add_span(&mut sums, pair[0].0 - bounds.left * ONE, pair[1].0 - bounds.left * ONE);
+                    }
+                }
+            }
+            let mut all = 0;
+            for (to, &[own, change]) in row.iter_mut().zip(&sums) {
+                all += change;
+                *to = ((own + all) * 255 / (ONE * STEPS)).min(255) as u8;
+            }
+        }
+        Mask { bounds, cover }
+    }
+    /// Wo die Umrisse jede Abtastzeile schneiden, als (Stelle, Richtung) Zeile für Zeile, und wo jede Zeile darin endet. Eine eigene
+    /// Funktion, weil im Kernel jede der beiden Hälften in eine Seite passen muss, siehe `linker.ld`.
+    #[inline(never)]
+    fn crossings(&self, bounds: &Rect) -> (Vec<u32>, Vec<(i32, i32)>) {
+        let lines = bounds.height() * STEPS;
         // Abtastzeile `line` liegt in der Mitte ihres Streifens.
         let y_of = |line: i32| bounds.top * ONE + line * (ONE / STEPS) + ONE / STEPS / 2;
         let line_from = |y: i32| {
             ((y - bounds.top * ONE - ONE / STEPS / 2) as i64 + i64::from(ONE / STEPS) - 1)
                 .div_euclid((ONE / STEPS).into()).clamp(0, lines.into()) as i32
         };
-        // Alle Schnitte (Stelle, Richtung) in einer Liste, Zeile für Zeile. Wo eine Zeile anfängt, sagt das Abzählen vorweg.
+        // Wo eine Zeile anfängt, sagt das Abzählen vorweg.
         let mut starts = vec![0u32; lines as usize + 2];
         for &[_, y0, _, y1] in &self.edges {
             let (first, last) = (line_from(y0.min(y1)), line_from(y0.max(y1)));
@@ -195,39 +235,7 @@ impl Path {
                 }
             }
         }
-        let mut cover = vec![0u8; width * height];
-        // Je Punkt: was nur er hat, und um wie viel es ab hier für alle mehr oder weniger wird
-        let mut sums = vec![[0i32; 2]; width + 1];
-        let mut from = 0;
-        for (row, ends) in cover.chunks_exact_mut(width).zip(starts.chunks_exact(STEPS as usize)) {
-            if ends[STEPS as usize - 1] as usize == from {
-                continue;
-            }
-            sums.fill([0; 2]);
-            for &end in ends {
-                let line = &mut crossings[from..end as usize];
-                from = end as usize;
-                // Meist sind es zwei.
-                if line.len() != 2 {
-                    line.sort_unstable();
-                } else if line[0] > line[1] {
-                    line.swap(0, 1);
-                }
-                let mut depth = 0;
-                for pair in line.windows(2) {
-                    depth += pair[0].1;
-                    if depth != 0 && (!even || depth % 2 != 0) {
-                        add_span(&mut sums, pair[0].0 - bounds.left * ONE, pair[1].0 - bounds.left * ONE);
-                    }
-                }
-            }
-            let mut all = 0;
-            for (to, &[own, change]) in row.iter_mut().zip(&sums) {
-                all += change;
-                *to = ((own + all) * 255 / (ONE * STEPS)).min(255) as u8;
-            }
-        }
-        Mask { bounds, cover }
+        (starts, crossings)
     }
 }
 
