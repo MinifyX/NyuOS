@@ -758,7 +758,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 **Für alle (Voreinstellung)**
 
 - **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
-- **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen.
+- **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen. Jeder Ordner ist eine eigene Karte mit Abstand zur anderen, die aktive erkennt man an dunklerem Rand, fettem Namen und Strich (Wunsch vom 30.12.2026).
 - **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
