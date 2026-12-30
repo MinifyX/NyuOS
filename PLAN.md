@@ -1559,6 +1559,12 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Sie sieht nur die Flächen, für die man es erlaubt. Wohin etwas geschickt wird, steht sichtbar oben
 - **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
 - **Auch für Windows,** wie die anderen Apps
+- **Glücksrad (Mini, 30.12.2026):** in „Heute“ und in jeder Aufgabenliste, wenn man nicht weiß, womit man anfangen soll. Es zieht aus den offenen Aufgaben, „Damit anfangen“ springt hin und setzt sie auf heute
+  - Felder lassen sich ändern, ein gezogenes Feld lässt sich für die nächste Runde herausnehmen
+  - Auch als Widget auf dem Schreibtisch mit eigenen Feldern, zum Beispiel „Was gibt es zu essen?“
+  - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
+  - Nicht im Player und nicht für Streams
+  - Entwurf: `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
 - **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
 
 ### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
@@ -1589,7 +1595,8 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 **AU3: Automationen im Admin Center:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App.
 
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
-- **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1. Vorher ein Entwurf
+- **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
+- **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), seine Freigabe steht noch aus
 
 ### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
 
