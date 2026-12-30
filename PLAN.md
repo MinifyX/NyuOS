@@ -815,7 +815,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
 - **Rückgängig** für Verschieben, Umbenennen und Löschen.
 - **Archive** öffnen sich wie Ordner.
-- **Favoriten und farbige Markierungen,** um Dateien zu ordnen, ohne sie zu verschieben.
+- **Favoriten und farbige Markierungen,** um Dateien zu ordnen, ohne sie zu verschieben. Aus den Markierungen werden Tags, siehe „Tags für Dateien“.
 
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
@@ -1287,6 +1287,32 @@ Etwas wie Wallpaper Engine, direkt eingebaut.
 - **Sicher:** Animationen sind Daten und keine Programme. Fremdes läuft ohne Rechte, ohne Netz und mit einer Grenze für Rechenzeit.
 - **Vor dem Start zu klären:** Server und Kosten, Prüfung vor der Freigabe, Melden und Entfernen, Urheberrecht und Impressumspflichten, Kennzeichnung von KI-Bildern.
 
+### Erweiterte Firewall im Admin Center (Wunsch vom 30.12.2026)
+
+Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einfache Ansicht mit Ja und Nein je Programm bleibt in den Einstellungen, hier kommen die eigenen Regeln dazu.
+
+**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Regeln nach Port, Protokoll und Adresse gibt es noch nicht.
+
+- **FW1: Eigene Regeln, eingehend und ausgehend**
+  - Programm oder alle, dazu Dienst, Protokoll (TCP, UDP, ICMP oder Nummer), eigene und fremde Ports als Zahl, Liste oder Bereich, eigene und fremde Adressen als Adresse, Bereich, Subnetz oder „eigenes Netz“, IPv4 und IPv6
+  - Dazu Art des Netzes, Netzwerkkarte (LAN, WLAN, VPN) und Benutzer. Erlauben oder blockieren, an und aus, Name, Notiz, Gruppe
+  - **Schnell angelegt:** Vorlagen für Programm, Port und bekannte Dienste. Eine Zeile sagt in Worten, was die Regel tut, zum Beispiel „Minecraft darf aus dem eigenen Netz auf Port 25565 angesprochen werden“
+  - **Reihenfolge wie bei Windows:** Blockieren geht vor Erlauben, danach gilt die Voreinstellung des Profils. Eine Portregel öffnet nichts für ein Programm, das ein Nein hat. Widersprüche und doppelte Regeln zeigt die Liste an
+- **FW2: Überblick**
+  - Voreinstellung je Netzart für beide Richtungen, auch „alles blockieren, was nicht erlaubt ist“ und „alles von außen zu“ mit einem Klick
+  - Suche und Filter nach Programm, Port, Gruppe und Richtung. Bei jeder Regel steht, wann sie zuletzt gegriffen hat
+  - **Prüfen:** Programm, Adresse und Port eingeben, NyuOS sagt, was passieren würde und welche Regel entscheidet. Es wird nur gerechnet, nichts verschickt
+  - **Was gerade blockiert wird** läuft live mit, mit „Dafür eine Regel anlegen“. Protokoll auch als Datei, ab Werk aus
+- **FW3: Verträglich mit Windows**
+  - `netsh advfirewall`, die PowerShell-Befehle (`New-NetFirewallRule` und die anderen) und die COM-Schnittstelle `INetFwPolicy2`, die Installationsprogramme benutzen. Regeln einlesen und sichern, `.wfw` soweit lesbar
+  - Öffnet ein Programm darüber einen Port, fragt NyuOS so wie sonst auch. Ein Programm darf sich seine Regeln nie allein erlauben, auch nicht mit Administratorrechten
+  - Regeln tragen, wer sie angelegt hat, und gehen beim Entfernen des Programms mit weg (R1)
+- **Zeitlich begrenzt:** Eine Regel darf für eine Stunde oder bis zum Neustart gelten. „Automationen“ können Regeln ein- und ausschalten, die man dafür freigibt
+- **Sicher:** Ändern nur als Administrator und mit Bestätigung auf der Karte, die der Kernel zeichnet. Eine Änderung, die eine laufende Fernverbindung zu diesem PC trennen würde, sagt das vorher und geht nach 60 Sekunden ohne Antwort zurück
+- **Später:** verschlüsselte Verbindungen zwischen PCs (IPsec, bei Windows „Verbindungssicherheitsregeln“) und Vorgaben aus der Domäne
+- **Tests:** Regeln gegen ein Modell mit zufälligen Paketen, das Verhalten im Vergleich mit echtem Windows, dazu Zeitmessung mit 1000 Regeln. Eine lange Liste darf das Netz nicht bremsen
+- **Reihenfolge:** FW1, FW2, dann FW3. Vorher ein Entwurf
+
 ### Netzwerkverlauf in der Firewall (Wunsch vom 25.12.2026)
 
 Vorbild ist GlassWire, nachgebaut werden nur die Ideen. Entwurf `netzverlauf.png` vom 26.12.2026 freigegeben am 26.12.2026.
@@ -1564,8 +1590,40 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Auch als Widget auf dem Schreibtisch mit eigenen Feldern, zum Beispiel „Was gibt es zu essen?“
   - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
   - Nicht im Player und nicht für Streams
-  - Entwurf: `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
+  - Entwurf **freigegeben** (Mini, 30.12.2026): `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
 - **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+
+### Tags für Dateien (Wunsch vom 30.12.2026)
+
+Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bleiben, denn Windows-Programme brauchen feste Pfade. Tags kommen obendrauf.
+
+**TG1: Tags von Hand**
+
+- **Vergeben** in „Dateien“: Rechtsklick, Detailbereich, Tastenkürzel oder auf einen Tag in der Seitenleiste ziehen. Geht für viele Dateien und ganze Ordner auf einmal. Beim Tippen kommen vorhandene Tags als Vorschlag, damit „Rechnung“ und „Rechnungen“ nicht doppelt entstehen
+- **Aussehen:** Name und Farbe, dazu auf Wunsch ein Symbol. Umbenennen, zusammenlegen und löschen an einer Stelle. Tags dürfen Untertags haben, zum Beispiel „Arbeit“ mit „Rechnung“
+- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten
+- **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
+- **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
+
+**Wo die Tags liegen**
+
+- **Btrfs:** als erweitertes Attribut direkt an der Datei, unter dem Namen `user.xdg.tags`. Den benutzen auch Dateimanager unter Linux. So bleiben Tags beim Umbenennen, Verschieben und Kopieren dran und gehen mit Schnappschüssen mit
+- **FAT32, exFAT, Netzlaufwerke ohne Attribute:** in einer eigenen Liste von NyuOS. Umbenennen in „Dateien“ nimmt sie mit. Ändert ein anderer PC etwas, sucht NyuOS die Datei an Größe und Prüfsumme wieder. Vor dem Kopieren dorthin steht, dass die Tags nur auf diesem PC bleiben
+- **In die Datei selbst** schreibt NyuOS Tags nur auf Wunsch, bei Formaten mit Platz dafür: Fotos, Office, PDF, Musik. Vorhandene Schlagwörter darin werden gelesen und angezeigt
+- **Schnell** wird es über eine Liste „Tag zu Dateien“, die aus den Attributen neu aufgebaut werden kann. Sie braucht die Systemsuche nicht
+- **Privat:** Beim Verschicken, Teilen und Packen bleiben Tags weg, außer man nimmt sie mit
+
+**TG2: Tags von selbst (Mini, 30.12.2026)**
+
+- **Mit Regeln, ohne KI:** Herkunft (Bildschirmfoto, Download von welcher Seite, Kamera), Art, Projektordner, Name, Absender einer Rechnung. Eigene Regeln lassen sich anlegen, sie sind derselbe Baustein wie in „Automationen“
+- **Mit Erkennung auf dem PC:** Text aus Bildern und Scans (O2) erkennt Rechnung, Vertrag oder Zeugnis. Bei Fotos sieht ein kleines Modell, was darauf ist, zum Beispiel Hund, Strand, Essen. Personen nur über „Fotos“ und nur, wenn man es dort einschaltet
+- **Mit einer verbundenen KI** über Mello (M1): Sie liest den Inhalt und wählt aus den vorhandenen Tags. Neue Tags schlägt sie nur vor. Bei einer KI in der Cloud steht vorher da, welche Ordner sie sehen darf
+- **Unterscheidbar:** Tags von selbst sehen blasser aus und zeigen, woher sie kommen. Ein Klick bestätigt oder entfernt sie. Entfernte kommen bei dieser Datei nicht wieder, und die Regel lernt daraus. Bei Unsicherheit gibt es nur einen Vorschlag
+- **Alles zurück:** Jeder Durchgang lässt sich als Ganzes zurücknehmen
+- **Ab Werk aus,** eingeschaltet je Ordner. Läuft im Leerlauf und am Netzteil wie O2, in einem Prozess ohne Rechte und ohne Netz
+
+- **In Automationen:** „Tag bekommen“ ist ein Auslöser, „Tag setzen“ ein Schritt. Beispiel: Alles mit „Archiv“ geht aufs NAS
+- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Vorher ein Entwurf
 
 ### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
 
@@ -4948,7 +5006,7 @@ Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Sei
 | `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
 | `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd`. Einzelheiten unter „Aufgabenplaner und Automationen“ |
 | `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
-| `WF.msc` | Firewall mit Regeln | offen |
+| `WF.msc` | Firewall mit Regeln | offen, siehe „Erweiterte Firewall“ |
 | `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
 | `perfmon.msc` | Leistung, mit Aufzeichnung über Zeit | offen, der Systemmonitor zeigt schon das Aktuelle |
 | `gpedit.msc`, `secpol.msc`, `rsop.msc` | Richtlinien, samt „was gilt hier und woher kommt es“ | offen, nur Richtlinien, die in NyuOS etwas tun |
