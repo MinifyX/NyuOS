@@ -9,7 +9,7 @@
 use crate::{clipboard, input, keyboard::{self, Key, Keyboard}, layouts, memory::frames, mouse::{self, Motion}, process::Program,
     scheduler::{self, Event, Mutex, INTERACTIVE}, station::Desk, time::{self, SystemTime, MILLISECOND, SECOND}};
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
-use alloc::{collections::VecDeque, string::String, sync::Arc, vec::Vec};
+use alloc::{boxed::Box, collections::VecDeque, string::String, sync::Arc, vec::Vec};
 use bootinfo::Framebuffer;
 use grafik::{tabs::{Button, Part as Strip}, theme::*, Rect, Scale, Surface, TextCache};
 use nt::{shortcut::Act, window::*, Status};
@@ -17,6 +17,7 @@ use nt::{shortcut::Act, window::*, Status};
 mod backdrop;
 mod bar;
 mod calendar;
+pub mod card;
 mod carry;
 mod channels;
 pub mod control;
@@ -365,6 +366,8 @@ struct Desktop {
     own_wallpaper: bool,
     /// Die Grafikkarte zeigt es, nicht der Bildspeicher der Firmware.
     on_card: bool,
+    /// Die Karte setzt die Fenster zusammen, siehe `card`.
+    on_3d: Option<Box<card::Card>>,
     corner: paint::Corner,
     pointers: grafik::Pointers,
     /// Von hinten nach vorn
@@ -588,6 +591,7 @@ fn open(screen: Framebuffer, log: &str) {
         wallpaper: None,
         own_wallpaper: false,
         on_card: false,
+        on_3d: None,
         corner: paint::Corner::new(scale),
         pointers: grafik::Pointers::default(),
         windows: Vec::new(),
@@ -846,6 +850,7 @@ impl Desktop {
 
     /// Merkt vor, dass dieser Teil neu gezeichnet werden muss.
     fn damage(&mut self, area: Rect) {
+        self.spoil(&area);
         // Was die Effekte gemeldet haben, bleibt einzeln.
         let most = if self.dirty.len() > 16 { 280 } else { 16 };
         self.damage_within(area, most);
@@ -952,7 +957,7 @@ impl Desktop {
             image = if resized { Some(new(scale)?) } else { None };
         }
         let window = self.window(id).ok_or(Status::INVALID_HANDLE)?;
-        let old_area = window.area();
+        let (old_area, restyled) = (window.area(), window.style != style);
         (window.frame, window.style) = (frame, style);
         if let Some(mut image) = image {
             // Bis das Programm neu zeichnet, bleibt der alte Inhalt stehen.
@@ -961,8 +966,14 @@ impl Desktop {
         }
         let (after, shown) = (window.area(), window.is_shown());
         if shown {
-            self.damage(old_area);
-            self.damage(after);
+            // Bleiben Größe und Stil, sieht das Fenster selbst noch genauso aus.
+            if resized || restyled || scale != before {
+                self.damage(old_area);
+                self.damage(after);
+            } else {
+                self.damage_place(old_area);
+                self.damage_place(after);
+            }
         }
         if scale != before {
             if id == self.console.window {
@@ -1450,10 +1461,10 @@ impl Desktop {
         let new = self.pointed(event.motion);
         let moved = new != self.pointer;
         if moved {
-            self.damage(grafik::pointer_area(self.pointer));
+            self.damage_place(grafik::pointer_area(self.pointer));
             self.damage_carried();
             self.pointer = new;
-            self.damage(grafik::pointer_area(new));
+            self.damage_place(grafik::pointer_area(new));
             self.damage_carried();
         }
         if self.lock.is_some() {
@@ -2238,6 +2249,7 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
             return with(|desktop| desktop.energy.button = choice).ok_or(Status::NOT_SUPPORTED);
         }
         (OPTION_DOCK, set) if dock::Set(set).is_fine() => return with(|desktop| desktop.set_dock(dock::Set(set))).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_CARD, 0 | 1) => card::WANTED.store(value == 1, Relaxed),
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),
         _ => return Err(Status::INVALID_PARAMETER),

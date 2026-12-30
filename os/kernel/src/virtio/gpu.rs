@@ -11,10 +11,20 @@ use core::sync::atomic::{fence, AtomicPtr, AtomicU32, Ordering};
 use grafik::{Rect, Surface};
 use nt::Status;
 
+#[cfg(feature = "selftest")]
+pub mod test;
+pub mod three;
+pub mod virgl;
+
 const RING: usize = 64;
 /// Gleichzeitige Aufträge, je zwei Einträge für Frage und Antwort. Der letzte Platz ist für große, auf die jemand wartet.
 const SLOTS: usize = 32;
 const BIG: usize = SLOTS - 1;
+/// Davor liegen die für Zeichenbefehle, jeder mit eigenem Speicher. Ohne 3D bleiben sie leer.
+const STREAMS: usize = 4;
+const FIRST_STREAM: usize = BIG - STREAMS;
+/// Darunter liegen die kleinen.
+const SMALL: u32 = (1 << FIRST_STREAM) - 1;
 /// So viele kleine Aufträge sind höchstens unterwegs. Kommt die Karte nicht nach, sammelt sich Neues in `waiting`, statt
 /// dass Bilder Schlange stehen und die Maus hinterherhinkt.
 const BUSY: u32 = 4;
@@ -42,8 +52,12 @@ const DISPLAY_INFO: u32 = 0x1101;
 const EDID: u32 = 0x1104;
 /// Merkmal: Die Karte gibt weiter, wie sich die Bildschirme beschreiben.
 const HAS_EDID: u32 = 1 << 1;
+/// Merkmal: Die Karte nimmt Zeichenbefehle von virgl an.
+const HAS_3D: u32 = 1 << 0;
 /// Blau, Grün, Rot, ungenutzt, also 0xRRGGBB als Zahl
-const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 2;
+/// Dasselbe mit Deckkraft, für Flächen aus `sheet`
+pub const CLEAR: u32 = 1;
 
 #[repr(C)]
 struct Shared {
@@ -66,8 +80,9 @@ pub struct Image {
 impl Image {
     fn new(id: u32, width: i32, height: i32) -> Option<Self> {
         let line = width as usize * 4;
-        // Große Stücke sind schneller, bei zerstückeltem Speicher tun es auch kleine.
-        [8, 6, 4].into_iter().find_map(|order| {
+        // Passt alles in ein kleines Stück, reicht das. Sonst sind große schneller, bei zerstückeltem Speicher tun es auch kleine.
+        let small = [4, 6].into_iter().filter(|&order| line * height as usize <= (PAGE as usize) << order);
+        small.chain([8, 6, 4]).find_map(|order| {
             let rows = ((PAGE as usize) << order) / line;
             let count = (height as usize).div_ceil(rows.max(1));
             if rows == 0 || count > MOST_PIECES {
@@ -118,6 +133,9 @@ struct Inner {
     /// Seit wann die Karte etwas zu tun hat, und wie lange das davor zusammen war (ns)
     since: u64,
     busy: u64,
+    /// Nummer des Zauns, auf den jeder Platz für Zeichenbefehle wartet, 0 = keiner
+    fences: [u64; STREAMS],
+    last_fence: u64,
 }
 pub struct Gpu {
     shared: *mut Shared,
@@ -129,6 +147,8 @@ pub struct Gpu {
     inner: SpinLock<Inner>,
     images: scheduler::Mutex<[Option<Image>; MOST_SCREENS]>,
     describes: bool,
+    /// Nur mit einer Karte, die 3D kann
+    three: Option<three::Three>,
     done: Event,
     /// Nur einer stellt um.
     turn: scheduler::Mutex<()>,
@@ -149,16 +169,16 @@ pub fn active() -> Option<&'static Gpu> {
 /// Sucht die Karte und nimmt sie in Betrieb. Am Bild ändert das noch nichts.
 pub fn init() -> Option<&'static Gpu> {
     let (device, _) = pci::devices().find(|&(_, id)| id == 0x1050_1af4)?;
-    let transport = Transport::open(device, GRAPHICS, HAS_EDID, 16)?;
+    let transport = Transport::open(device, GRAPHICS, HAS_EDID | HAS_3D, 16)?;
     let [page, small, big, answer] = [(); 4].map(|()| frames::allocate(0));
     let (page, small, big, answer) = (page?, small?, big?, answer?);
     let parts = [core::mem::offset_of!(Shared, descriptors), core::mem::offset_of!(Shared, available), core::mem::offset_of!(Shared, used)];
     let notify = transport.queue(0, RING, parts.map(|offset| page + offset as u64))?;
     write!((*transport.common).config_vector, 0);
     transport.ready();
-    let inner = Inner { free: u32::MAX, seen: 0, next: 0, outputs: [Output::default(); MOST_SCREENS], turn: 0, since: 0, busy: 0 };
+    let inner = Inner { free: u32::MAX, seen: 0, next: 0, outputs: [Output::default(); MOST_SCREENS], turn: 0, since: 0, busy: 0, fences: [0; STREAMS], last_fence: 0 };
     let gpu = Gpu { shared: pointer(page).cast(), small, big, answer, notify, config: transport.config.cast(), inner: SpinLock::new(inner), images: scheduler::Mutex::new([const { None }; MOST_SCREENS]),
-        describes: transport.features & HAS_EDID != 0, done: Event::new(false), turn: scheduler::Mutex::new(()) };
+        describes: transport.features & HAS_EDID != 0, three: if transport.features & HAS_3D != 0 { three::Three::new() } else { None }, done: Event::new(false), turn: scheduler::Mutex::new(()) };
     let gpu = alloc::boxed::Box::leak(alloc::boxed::Box::new(gpu));
     COMMON.store(transport.common, Ordering::Release);
     ACTIVE.store(gpu, Ordering::Release);
@@ -213,6 +233,8 @@ impl Gpu {
             inner.free |= 1 << slot;
             if slot == BIG {
                 self.done.set();
+            } else if slot >= FIRST_STREAM {
+                self.collect_stream(inner, slot);
             } else if unsafe { pointer(self.small + (slot * STEP + REPLY) as u64).cast::<u32>().read_volatile() } != DONE {
                 REFUSED.fetch_add(1, Ordering::Relaxed);
             }
@@ -241,8 +263,8 @@ impl Gpu {
     }
     /// Ein kleiner Auftrag, auf den niemand wartet
     fn send(&self, inner: &mut Inner, values: impl Iterator<Item = u32>) {
-        let slot = (inner.free & !(1 << BIG)).trailing_zeros() as usize;
-        if slot >= BIG {
+        let slot = (inner.free & SMALL).trailing_zeros() as usize;
+        if slot >= FIRST_STREAM {
             return;
         }
         let address = self.small + (slot * STEP) as u64;
@@ -261,7 +283,7 @@ impl Gpu {
     }
     fn push_one(&self, inner: &mut Inner, at: usize) {
         let Output { current: (id, width, height), fresh, waiting: area } = inner.outputs[at];
-        let running = (!inner.free & !(1 << BIG)).count_ones();
+        let running = (!inner.free & SMALL).count_ones();
         if id == 0 || area.is_empty() || running + 3 > BUSY {
             return;
         }
@@ -294,6 +316,54 @@ impl Gpu {
         let mut inner = self.inner.lock();
         self.collect(&mut inner);
         self.push(&mut inner);
+    }
+
+    /// Bringt Teile des Bilds hin, jeden für sich: `own` liegt in `from`, `drawn` hat die Karte schon selbst gezeichnet. Was sonst noch im
+    /// eigenen Speicher des Bilds steht, darf veraltet sein. Beide zählen wie `from`.
+    pub fn show_parts(&self, output: usize, from: &Surface, own: &[Rect], drawn: &[Rect], corner: (i32, i32)) {
+        let images = self.images.lock();
+        let Some(image) = &images[output] else { return };
+        let here = |area: &Rect| area.moved(-corner.0, -corner.1).meet(&Rect::new(0, 0, image.width, image.height));
+        let whole = own.iter().chain(drawn).fold(Rect::default(), |all, area| all.join(&here(area)));
+        if whole.is_empty() {
+            return;
+        }
+        // Erst muss das vorige Bild ganz dort sein, sonst stünden sie Schlange.
+        let limit = time::now() + SECOND / 4;
+        while !self.is_quiet(output) && time::now() < limit {
+            scheduler::sleep_until(time::now() + MILLISECOND / 4);
+        }
+        own.iter().map(here).filter(|area| !area.is_empty()).for_each(|area| image.write(from, &area, corner));
+        let mut inner = self.inner.lock();
+        if inner.outputs[output].fresh {
+            let waiting = &mut inner.outputs[output].waiting;
+            *waiting = waiting.join(&whole);
+            return self.push(&mut inner);
+        }
+        let mut left = own.iter().map(here).filter(|area| !area.is_empty()).peekable();
+        while let Some(area) = left.next() {
+            let [x, y, w, h] = rect(&area);
+            let start = (u64::from(y) * image.width as u64 + u64::from(x)) * 4;
+            self.send(&mut inner, words(TRANSFER, [x, y, w, h, start as u32, (start >> 32) as u32, image.id, 0]));
+            // Einer muss für das Zeigen frei bleiben.
+            while left.peek().is_some() && (inner.free & SMALL).count_ones() < 2 && time::now() < limit {
+                self.announce();
+                drop(inner);
+                scheduler::sleep_until(time::now() + MILLISECOND / 4);
+                inner = self.inner.lock();
+                self.collect(&mut inner);
+            }
+        }
+        let [x, y, w, h] = rect(&whole);
+        self.send(&mut inner, words(FLUSH, [x, y, w, h, image.id, 0]));
+        self.announce();
+    }
+    /// Hat die Karte alles Kleine erledigt, und wartet für diesen Bildschirm nichts mehr?
+    fn is_quiet(&self, output: usize) -> bool {
+        let mut inner = self.inner.lock();
+        self.collect(&mut inner);
+        self.push(&mut inner);
+        inner.free & SMALL == SMALL && inner.outputs[output].waiting.is_empty()
     }
 
     /// Stellt einen Auftrag und wartet auf die Antwort. Liefert deren Art. Die ersten Wörter der Antwort stehen in `answer`.
@@ -369,6 +439,13 @@ impl Gpu {
     }
     /// Legt ein Bild dieser Größe an. Zu sehen ist es erst nach `adopt`.
     pub fn prepare(&self, width: i32, height: i32) -> Result<Image, Status> {
+        if self.is_3d() {
+            return self.screen(width, height);
+        }
+        self.make(width, height, |id| words(CREATE, [id, FORMAT, width as u32, height as u32]))
+    }
+    /// Legt eine Fläche an, `create` nennt den Auftrag dafür, und gibt ihr eigenen Speicher.
+    fn make<T: Iterator<Item = u32>>(&self, width: i32, height: i32, create: impl FnOnce(u32) -> T) -> Result<Image, Status> {
         if width <= 0 || height <= 0 || width as u32 > MOST_SIDE || height as u32 > MOST_SIDE {
             return Err(Status::INVALID_PARAMETER);
         }
@@ -382,7 +459,7 @@ impl Gpu {
         for &piece in &image.pieces {
             unsafe { pointer(piece).write_bytes(0, (PAGE as usize) << image.order) };
         }
-        self.order(words(CREATE, [id, FORMAT, width as u32, height as u32]))?;
+        self.order(create(id))?;
         let length = |at: usize| (image.rows.min(height - at as i32 * image.rows) * width * 4) as u32;
         let pieces = image.pieces.iter().enumerate().flat_map(|(at, &piece)| [piece as u32, (piece >> 32) as u32, length(at), 0]);
         match self.order(words(ATTACH, [id, image.pieces.len() as u32]).chain(pieces)) {

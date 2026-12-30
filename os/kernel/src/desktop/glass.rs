@@ -37,6 +37,16 @@ pub fn beside(area: &Rect, inner: &Rect) -> [Rect; 4] {
     [Rect { bottom: inner.top, ..*area }, Rect { right: inner.left, ..level }, Rect { left: inner.right, ..level }, Rect { top: inner.bottom, ..*area }]
 }
 
+impl Pane {
+    pub fn at(&self) -> usize {
+        self.at
+    }
+    /// Was sie braucht und wo sie zu sehen ist
+    pub fn reach(&self, scale: Scale) -> Rect {
+        scale.around(&self.back.area()).join(&self.place.grown(SHADOW))
+    }
+}
+
 impl Desktop {
     pub fn has_glass(&self) -> bool {
         self.dock.look.has(BAR_GLASS)

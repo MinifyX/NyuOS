@@ -28,6 +28,7 @@
 - [System calls](Kernel-System-Calls.md)
 - [Files](Kernel-Files.md)
 - [Devices](Kernel-Devices.md)
+- [Graphics card](Kernel-Graphics-Card.md)
 - [Network](Kernel-Network.md)
 - [Security](Kernel-Security.md)
 - [Development](Kernel-Development.md)

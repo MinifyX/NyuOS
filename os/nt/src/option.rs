@@ -133,6 +133,9 @@ pub const CONSOLE_FIRST: u32 = 14 * CONSOLE_SIZE_ONE;
 /// Eine der eigenen Farben: oben ihre Nummer, 0 bis 15 die der Programme, 16 Hintergrund, 17 Text, darunter die Farbe
 pub const OPTION_CONSOLE_COLOR: u32 = 9;
 
+/// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
+pub const OPTION_CARD: u32 = 10;
+
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {
     ((bar & BAR_WEEK) / BAR_WEEK_ONE).saturating_sub(1)

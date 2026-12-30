@@ -55,8 +55,10 @@ pub fn find(screen: Option<Framebuffer>) -> Option<Framebuffer> {
 }
 /// Übernimmt den Bildschirm und richtet sich danach nach ihm.
 pub fn start() {
-    if gpu::active().is_none() {
-        return;
+    let Some(card) = gpu::active() else { return };
+    if card.is_3d() {
+        let skills: Vec<_> = card.skills().iter().map(|skill| alloc::format!("{} {}", skill.name(), skill.version)).collect();
+        println!("Grafikkarte: 3D mit {}", if skills.is_empty() { "nichts Bekanntem".into() } else { skills.join(", ") });
     }
     if let Err(status) = follow() {
         println!("Grafikkarte: {}", status.text());

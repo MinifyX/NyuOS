@@ -18,6 +18,7 @@ Er versteht von sich aus, was Windows-Programme erwarten. Prozesse, Handles, Zug
 | [Systemaufrufe](Kernel-Systemaufrufe.md) | Wie Programme mit dem Kernel sprechen |
 | [Dateien](Kernel-Dateien.md) | FAT32, Partitionen, Rechte, Registry |
 | [Geräte](Kernel-Geraete.md) | Datenträger, USB, Netzwerkkarten, Grafik |
+| [Grafikkarte](Kernel-Grafikkarte.md) | 3D in der VM, Zusammensetzen, wie es weitergeht |
 | [Netzwerk](Kernel-Netzwerk.md) | TCP/IP, Sockets, Firewall |
 | [Sicherheit](Kernel-Sicherheit.md) | Tokens, Sandbox, Schutz in der CPU |
 | [Entwickeln](Kernel-Entwickeln.md) | Bauen, testen, Fehler suchen, Regeln |

@@ -30,7 +30,7 @@ const LARGEST: i32 = 480;
 
 impl Desktop {
     /// In echten Punkten des Bildschirms, der gerade dran ist
-    fn carried_area(&self) -> Option<Rect> {
+    pub(super) fn carried_area(&self) -> Option<Rect> {
         let Carried { image, scale, corner } = self.carried.as_ref()?;
         let here = |length: i32| length * self.scale.percent() / scale.percent();
         let size = image.bounds();

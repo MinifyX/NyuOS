@@ -5,6 +5,7 @@
   python messen.py 1920x1080 --laeufe=5
   python messen.py --beschleuniger=tcg   ohne Hilfe der CPU, wie in den Tests
   python messen.py --leiste=0x4000       mit dieser Taskleiste (hier Glas, siehe nt::option::BAR_*), gezogen wird das Fenster über ihr
+  python messen.py --karte=3d            mit einer Karte, die 3D kann (egl-headless), --karte=zusammen lässt sie auch die Fenster zusammensetzen
   python messen.py --bilder=vorher       zusätzlich Aufnahmen in build/messen/vorher, immer mit derselben Uhrzeit
   python messen.py --bilder=nachher --vergleich=vorher   und Punkt für Punkt vergleichen
 
@@ -77,7 +78,7 @@ def frames(text):
     return [tuple(map(int, line.split()[1:])) for line in re.findall(r"^BILD .*$", text, re.M)]
 
 
-def measure(boot, disk, screen, accelerator, pictures=None, earlier=None, bar=None):
+def measure(boot, disk, screen, accelerator, pictures=None, earlier=None, bar=None, card=None):
     name = f"messen/{screen[0]}x{screen[1]}"
     folder = run.BUILD / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -85,9 +86,11 @@ def measure(boot, disk, screen, accelerator, pictures=None, earlier=None, bar=No
     log = folder / "log.txt"
     log.unlink(missing_ok=True)
     arguments = run.command(boot, folder, *run.disk_options(f"build/{name}/c.img"), "-serial", f"file:build/{name}/log.txt",
-                            "-accel", accelerator, "-cpu", run.MODERN, "-display", "none", *run.display(folder, *screen),
+                            "-accel", accelerator, "-cpu", run.MODERN, *(run.HIDDEN_3D if card else ["-display", "none"]), *run.display(folder, *screen, card=bool(card), three=bool(card)),
                             "-qmp", f"tcp:127.0.0.1:{PORT},server=on,wait=off", memory="1G")
-    if bar is not None:
+    # Einstellungen, die erst nach einem Neustart gelten
+    settings = [("Taskleiste", "Aussehen", bar)] * (bar is not None) + [("Bildschirm", "Grafikkarte", 1)] * (card == "zusammen")
+    if settings:
         arguments.remove("-no-reboot")
     # Immer dieselbe Uhrzeit, damit Aufnahmen vergleichbar sind.
     arguments[arguments.index("-rtc") + 1] = "base=2026-12-24T12:00:01"
@@ -133,14 +136,12 @@ def measure(boot, disk, screen, accelerator, pictures=None, earlier=None, bar=No
         machine.keys("meta_l down ret")
         time.sleep(0.6)
         # Beim Start stehen dort gemessene Zeiten, die sind jedes Mal anders.
-        if bar is not None:
-            machine.keys(probe.keys(f"reg add HKCU\\Software\\NyuOS\\Taskleiste /v Aussehen /t REG_DWORD /d {bar} /f\n"))
-            time.sleep(1)
+        if settings:
+            for key, name_, value in settings:
+                machine.keys(probe.keys(f"reg add HKCU\\Software\\NyuOS\\{key} /v {name_} /t REG_DWORD /d {value} /f\n"))
+                time.sleep(1)
             # Beim Hochfahren holt der Kernel die Einstellungen zurück.
-            machine.keys("meta_l")
-            time.sleep(1)
-            machine.move(248, screen[1] - 94)
-            machine.click()
+            machine.keys(probe.keys("neustart\n"))
             wait(lambda now: now.count("Grundsystem: OK") == 2, "Neustart", 60)
             time.sleep(3)
             machine.keys("meta_l down ret")
@@ -226,13 +227,16 @@ def main(arguments):
     pictures = run.BUILD / "messen" / options["bilder"] if "bilder" in options else None
     earlier = run.BUILD / "messen" / options["vergleich"] if "vergleich" in options else None
     bar = int(options["leiste"], 0) if "leiste" in options else None
+    card = options.get("karte")
+    if card not in (None, "3d", "zusammen"):
+        sys.exit("--karte=3d oder --karte=zusammen")
     boot, files = run.build(measure=True)
     (run.BUILD / "messen").mkdir(parents=True, exist_ok=True)
     disk = run.BUILD / "messen/c.img"
     run.make_disk(disk, files)
     slow = 0
     for screen in screens:
-        all_runs = [measure(boot, disk, screen, accelerator, pictures, earlier, bar) for _ in range(count)]
+        all_runs = [measure(boot, disk, screen, accelerator, pictures, earlier, bar, card) for _ in range(count)]
         print(f"\n{screen[0]} x {screen[1]}, {accelerator}, Median aus {count} Läufen, in Millisekunden")
         for name in all_runs[0]:
             value = statistics.median(one[name] for one in all_runs)
