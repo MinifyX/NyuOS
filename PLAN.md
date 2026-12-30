@@ -1336,6 +1336,8 @@ Der Plan dazu:
   - **Entschieden am 25.12.2026:** HEVC (H.265) und AV1 entschlüsselt zuerst die Grafikkarte. Kann sie es nicht oder gibt es noch keinen Treiber dafür, übernimmt FFmpeg auf der CPU. In der VM ist das immer FFmpeg.
   - Zu klären: ob die anderen Formate denselben Weg gehen, dazu Lizenz und Patente (H.264, H.265, HEIC), bevor NyuOS weitergegeben wird. Alles läuft im Prozess ohne Rechte, denn alte Formate sind ein beliebtes Einfallstor.
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
+- **Entwurf freigegeben am 30.12.2026** („die können wir genauso reinmachen“): `entwuerfe/2026-12-30/player*.png` im Repo NyuOS-Design, zum Anklicken in `neue-apps-ausprobieren.html`.
+- **Visualizer für Musik (Mini, 30.12.2026):** eigener Abschnitt weiter unten
 - **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
 
 ### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
@@ -1592,6 +1594,21 @@ Eine Funktion, die Erfolg meldet und nichts tut, führt Programme in die Irre. S
 - Neue und geänderte Funktionen tun, was Windows tut, gemessen an echtem Windows
 - Geht etwas noch nicht, kommt der passende Fehler zurück. Dann nimmt das Programm seinen Ersatzweg oder sagt, was fehlt
 - Alle vorhandenen Attrappen werden aufgelistet und nach Schaden sortiert abgearbeitet, zuerst die, auf die Browser, .NET, Office und Spiele bauen
+
+### Liste der Attrappen (Stand 30.12.2026)
+
+Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig, rund 1017 sagen ehrlich ab, rund 337 feste Antworten sind harmlos. Der Kernel und Funktionen, die nur einen Teil tun, sind noch nicht durchgesehen. Die Reihenfolge:
+
+1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig), `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `_set_invalid_parameter_handler`, `_set_purecall_handler`, `_register_thread_local_exe_atexit_callback`, `Beep`
+2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten)
+3. **Warten:** `MsgWaitForMultipleObjectsEx`, `CoWaitForMultipleHandles`, Gruppen bei `CreateThreadpoolWork`
+4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetNumberFormat` und Verwandte antworten immer deutsch
+5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`, `CertControlStore`, `SHQueryUserNotificationState`, `FlashWindow`
+6. **Fehler abfangen:** `_set_se_translator`, `signal`
+7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`
+8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen
+
+Danach die großen ehrlichen Lücken: Direct3D und DXGI, Media Foundation, `SendInput` und Raw Input, `DwmSetWindowAttribute`, WebSockets in WinHTTP, `Cred*`, Eingabemethoden, Typbibliotheken.
 
 ### Controller (Wunsch vom 30.12.2026)
 
@@ -4922,6 +4939,28 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Fertig ist HV1, wenn** man auf einem echten Hyper-V-Server eine Test-VM starten, sichern und zurücksetzen kann
 
 **Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
+
+### Visualizer im Player (Mini, 30.12.2026)
+
+Wie früher im Windows Media Player, aber modern, so wie bei NCS.
+
+- Acht Stile: Cover, Ring, Strahlen, Kugel, Balken, Wellen, Tunnel, Sterne. Taste V wechselt
+- In der Mitte das Cover, ein eigenes Logo, das NyuOS-Zeichen oder nichts. Ein Bild lässt sich einfach hineinziehen. PNG und SVG mit durchsichtigem Rand
+- Farben vom Cover, vom Akzent oder weiß. Hintergrund aus Farbe, Schwarz oder einem eigenen Bild
+- Regler für Ausschlag, Weich und Leuchten, dazu Pulsieren im Takt und der Titel
+- „Sanft“ ist ab Werk an und verhindert Blitzen, wichtig bei lichtempfindlicher Epilepsie. Bei „weniger Bewegung“ zeigt der Player von selbst das Cover
+- Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
+- Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
+- **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+  - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
+  - Das Mikrofon kommt nie hinein, außer man wählt es
+  - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme
+  - Bei Stille blendet es sich aus. In Spielen, bei Vollbild, verdeckt und im Akkubetrieb ruht es
+- **Als Video speichern:** quer, quadrat oder hochkant, 1080p oder 4K mit 60 Bildern, Musik dabei. Hängt am Video-Encoder (9.2a)
+- Geht auch mit dem Ton des ganzen PCs, zum Beispiel für Spotify, und als eigenes Fenster ohne Rand für OBS
+- Später eigene Stile als Zusatz: eine kleine Datei mit einem Shader, abgeschottet ausgeführt
+- **Fertig, wenn** Bild und Schlag bei Boxen und AirPods Pro sichtbar zusammenpassen und 60 Bilder in 4K gehalten werden
 
 ### Datenträger und Abbilder im Admin Center (Wunsch vom 26.12.2026)
 
