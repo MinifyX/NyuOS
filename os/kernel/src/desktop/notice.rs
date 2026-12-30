@@ -56,15 +56,33 @@ impl PartialEq for Notice {
 impl Notice {
     /// Steht es in der Liste, und ist es keine Frage?
     pub fn is_noted(&self) -> bool {
-        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus)
+        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus | Purpose::Care(_))
     }
     /// Ein Timer oder Wecker. Das bleibt groß da, bis jemand darauf antwortet.
     pub fn rings(&self) -> bool {
         matches!(self.kind, Purpose::Rings(_))
     }
-    /// Ein Klick darauf öffnet diese Seite der Uhr.
-    pub fn opens_clock(&self) -> bool {
-        self.kind == Purpose::Focus
+    /// Ein Klick darauf öffnet dieses Programm.
+    pub fn opens(&self) -> Option<&'static str> {
+        match self.kind {
+            Purpose::Focus => Some(start::CLOCK),
+            Purpose::Care(_) => Some(start::CARE),
+            _ => None,
+        }
+    }
+    /// Gilt nur im Augenblick. Es steht nicht in der Liste und wird nicht erst klein.
+    pub fn is_brief(&self) -> bool {
+        matches!(self.kind, Purpose::Care(_))
+    }
+    pub fn mark(&self) -> Option<&'static [grafik::sign::Stroke]> {
+        let Purpose::Care(mark) = self.kind else { return None };
+        Some(match mark {
+            Mark::Hand => grafik::care::HEART,
+            Mark::Clock => grafik::clocks::TIMER,
+            Mark::Eye => grafik::sign::EYE,
+            Mark::Walk => grafik::care::WALK,
+            Mark::Drop => grafik::care::DROP,
+        })
     }
     pub fn is_keyboard(&self) -> bool {
         matches!(self.kind, Purpose::Keyboard(_))
@@ -148,7 +166,20 @@ enum Purpose {
     Rings(Ring),
     /// Beim Fokus fängt eine Runde oder eine Pause an.
     Focus,
+    /// Vom Wohlbefinden, mit diesem Zeichen
+    Care(Mark),
 }
+/// Zeichen einer Meldung vom Wohlbefinden
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mark {
+    Hand,
+    Clock,
+    Eye,
+    Walk,
+    Drop,
+}
+/// Diese Nummer hat keine Meldung in der Liste.
+const NOWHERE: u32 = u32::MAX;
 /// Stelle einer Meldung
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Part {
@@ -239,6 +270,19 @@ pub fn turned(title: String, text: String) -> bool {
         desktop.show_notice(Notice { entry, ..Notice::system(title, text, String::new(), Purpose::Focus) });
         true
     }).unwrap_or(false)
+}
+impl Desktop {
+    /// Kurz etwas vom Wohlbefinden. Mit `path` steht das Symbol dieses Programms dabei. Ohne die Pille gibt es das nicht, eine Karte bliebe stehen.
+    pub fn tell_care(&mut self, mark: Mark, title: String, text: String, path: String) {
+        self.drop_pills(|notice| notice.is_brief(), news::Event::Late, false);
+        if !path.is_empty() {
+            self.fetch_icon(&path);
+        }
+        let notice = Notice { entry: NOWHERE, path, ..Notice::system(title, text, String::new(), Purpose::Care(mark)) };
+        if self.takes_pill(&notice) {
+            self.show_pill(notice, None);
+        }
+    }
 }
 /// Die Leiste zeigt gleich etwas anderes.
 pub fn timers_changed() {

@@ -12,9 +12,21 @@ pub const WALK: &[Stroke] = &[Stroke::Dot((107, 36), 15), Stroke::Line(&[(100, 7
 pub const DROP: &[Stroke] = &[Stroke::Curve([(100, 30), (100, 30), (150, 82), (150, 117)]), Stroke::Arc((100, 117), 50, 90, 180), Stroke::Curve([(50, 117), (50, 82), (100, 30), (100, 30)])];
 pub const HEART: &[Stroke] = &[Stroke::Curve([(100, 165), (100, 165), (35, 126), (35, 82)]), Stroke::Curve([(35, 82), (35, 44), (84, 34), (100, 69)]), Stroke::Curve([(100, 69), (116, 34), (165, 44), (165, 82)]),
     Stroke::Curve([(165, 82), (165, 126), (100, 165), (100, 165)])];
+/// Durchatmen: Kreise, die größer werden
+pub const BREEZE: &[Stroke] = &[Stroke::Dot((100, 100), 24), Stroke::Arc((100, 100), 48, 0, 360), Stroke::Arc((100, 100), 76, 0, 360)];
 const CAMERA: &[Stroke] = &[Stroke::Line(&[(66, 32), (134, 32)]), Stroke::Arc((134, 66), 34, 0, 90), Stroke::Line(&[(168, 66), (168, 134)]), Stroke::Arc((134, 134), 34, 90, 90), Stroke::Line(&[(134, 168), (66, 168)]),
     Stroke::Arc((66, 134), 34, 180, 90), Stroke::Line(&[(32, 134), (32, 66)]), Stroke::Arc((66, 66), 34, 270, 90), Stroke::Arc((100, 100), 30, 0, 360), Stroke::Dot((139, 61), 9)];
 
+/// Wie weit der Kreis beim Durchatmen offen ist, von 4096. Weich hin und her, ohne Ruck beim Wechsel. Gleich viel Zeit für ein und aus
+pub fn rises(gone: u64, breath: u64) -> i32 {
+    let half = (gone % breath) as i64 * 4096 / breath as i64;
+    let soft = half * half / 4096 * (3 * 4096 - 2 * half) / 4096;
+    (if gone / breath % 2 == 0 { soft } else { 4096 - soft }) as i32
+}
+/// Eine Seite, die ein eigenes Zeichen hat. Alles andere ist ein Programm.
+pub fn is_site(name: &str) -> bool {
+    ["YouTube", "Instagram", "TikTok", "Facebook", "X", "Threads", "Reddit", "Twitch", "Pinterest", "Netflix", "Bluesky", "9GAG"].contains(&name)
+}
 /// Farbe und Zeichen einer Seite. Es sind eigene Zeichen, nicht die Logos.
 pub fn site(name: &str) -> (Color, &'static [Stroke]) {
     match name {

@@ -17,6 +17,7 @@ use nt::{shortcut::Act, window::*, Status};
 mod backdrop;
 mod bar;
 mod calendar;
+pub mod care;
 mod carry;
 mod channels;
 pub mod control;
@@ -58,7 +59,7 @@ pub mod timing;
 pub use backdrop::backdrop;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
-pub use day::shown_programs;
+pub use day::{shown_programs, Shown};
 pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
@@ -334,6 +335,8 @@ enum Hit {
     Notice(notice::Part),
     /// Pille mit dieser Nummer in der Liste, und wo darauf
     Pill(u32, notice::Part),
+    /// Karte oder kleines Fenster vom Wohlbefinden
+    Care(care::Spot),
     Window(u32, Part),
 }
 /// Was die gedrückte linke Taste gerade tut
@@ -471,6 +474,8 @@ struct Desktop {
     /// Restzeit des Timers, der als Nächstes um ist, für die Leiste. Leer, wenn keiner läuft oder sie dort nicht stehen soll
     timer: String,
     tiles: control::Tiles,
+    care: care::Care,
+    breath: control::Breath,
 }
 
 static DESKTOP: Mutex<Option<Desktop>> = Mutex::new(None);
@@ -664,6 +669,8 @@ fn open(screen: Framebuffer, log: &str) {
         layout: None,
         timer: String::new(),
         tiles: control::Tiles::default(),
+        care: care::Care::default(),
+        breath: control::Breath::default(),
     };
     desktop.wallpaper = Surface::new(real.0, real.1, 0);
     if let Some(image) = &mut desktop.wallpaper {
@@ -725,7 +732,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1453,11 +1460,17 @@ impl Desktop {
         if let Some(hit) = self.hit_pill(x, y) {
             return hit;
         }
+        if let Some(hit) = self.hit_care(x, y) {
+            return hit;
+        }
         for window in self.windows.iter().rev().filter(|w| w.is_shown()) {
             let edges = window.has(RESIZABLE) && window.has(CAPTION) && !window.has(MAXIMIZED);
             let frame = window.frame;
             if !frame.grown(if edges { EDGE } else { 0 }).contains(x, y) || window.is_open_at(x, y) {
                 continue;
+            }
+            if self.is_veiled(window.id) {
+                return Hit::Care(care::Spot::Body);
             }
             if edges {
                 let near = |distance: i32| distance < EDGE;
@@ -1563,6 +1576,7 @@ impl Desktop {
                 Hit::Window(id, Part::Button(_) | Part::Strip(_)) => self.damage_title(id),
                 Hit::Notice(_) => self.damage_notice(),
                 Hit::Pill(..) => self.damage_pills(),
+                Hit::Care(spot) => self.care_touched(spot),
                 _ => {}
             }
         }
@@ -1645,6 +1659,7 @@ impl Desktop {
             }
             Hit::Notice(part) => self.press_notice(part),
             Hit::Pill(entry, part) => self.press_pill(entry, part),
+            Hit::Care(spot) => self.press_care(spot),
             Hit::Menu(Some(at)) => self.choose(at),
             Hit::Dock(i) => self.press_dock(i),
             Hit::Taskbar(id) => self.press_slot(id),
@@ -1865,6 +1880,10 @@ impl Desktop {
             } else {
                 self.close_start();
             }
+        }
+        // Was das Programm schon als gedrückt kennt, muss es auch wieder loslassen.
+        if (key.down || !begun) && self.care_key(&key, repeated) {
+            return;
         }
         let Some(window) = self.find(self.active) else { return };
         if window.owner.is_none() {

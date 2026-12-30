@@ -34,19 +34,34 @@ pub struct Day {
     /// Seit dann wartet der Wechsel zwischen hell und dunkel.
     waits: Option<u64>,
     fade: Option<Fade>,
-    /// Beim Fokus läuft eine Runde mit „Nicht stören“.
+    /// Beim Fokus läuft eine Runde mit „Nicht stören“, oder es ist Fokuszeit oder Feierabend.
     quiet: bool,
+    /// Bei welchem davon, so steht es bei den Mitteilungen
+    pub why: &'static str,
+    /// Feierabend: Das Bild ist wärmer.
+    pub warm: bool,
     /// Ruhiges Bild: Alles hinter diesem Fenster ist dunkler.
     pub front: Option<u32>,
 }
 impl Default for Day {
     fn default() -> Self {
-        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, front: None }
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None }
     }
 }
 
-/// Für die Zeiterfassung: was offen ist, welches davon vorn, dessen Titel und wann zuletzt jemand etwas getan hat
-pub fn shown_programs() -> (Vec<Counted>, Option<usize>, String, u64) {
+/// Für Zeiterfassung und Wohlbefinden: was offen ist und welches davon vorn
+#[derive(Default)]
+pub struct Shown {
+    pub open: Vec<Counted>,
+    pub front: Option<usize>,
+    /// Titel des Fensters vorn
+    pub title: String,
+    /// Wann zuletzt jemand etwas getan, getippt und am Rad gedreht hat
+    pub touched: u64,
+    pub typed: u64,
+    pub scrolled: u64,
+}
+pub fn shown_programs() -> Shown {
     with(|desktop| {
         let front = desktop.front_window();
         let (mut open, mut first, mut title): (Vec<Counted>, _, _) = (Vec::new(), None, String::new());
@@ -60,7 +75,8 @@ pub fn shown_programs() -> (Vec<Counted>, Option<usize>, String, u64) {
                 (first, title) = (Some(at), window.title.clone());
             }
         }
-        (open, first, title, desktop.last_touch())
+        let (typed, scrolled) = desktop.last_work();
+        Shown { open, front: first, title, touched: desktop.last_touch(), typed, scrolled }
     }).unwrap_or_default()
 }
 
@@ -161,7 +177,7 @@ impl Desktop {
 
 impl Desktop {
     /// Hält fest, was gerade zu sehen ist. Ohne Speicher dafür geht es ohne Übergang.
-    fn start_fade(&mut self) {
+    pub fn start_fade(&mut self) {
         self.day.fade = None;
         if self.is_calm() || self.is_dark() || self.passage.is_some() {
             return;
@@ -183,8 +199,36 @@ impl Desktop {
             self.damage(self.all());
         }
     }
+    /// Nach Feierabend bekommt alles wärmere Farben.
+    pub fn follow_evening(&mut self, on: bool, why: &'static str) {
+        self.day.why = why;
+        if on != self.day.warm {
+            #[cfg(not(feature = "selftest"))]
+            if self.day.fade.is_none() {
+                self.start_fade();
+            }
+            self.day.warm = on;
+            self.damage(self.all());
+        }
+    }
+    /// Macht diese Teile des fertigen Bilds wärmer. Jeder wurde gerade frisch gezeichnet, also trifft es keinen zweimal.
+    pub fn warm_into(&mut self, areas: &[Rect]) {
+        const WARM: [u32; 3] = [256, 236, 205];
+        if !self.day.warm {
+            return;
+        }
+        for at in 0..self.count_screens() {
+            let screen = self.area_on(at);
+            self.on(at, |own| {
+                for area in areas.iter().map(|area| area.meet(&screen)).filter(|area| !area.is_empty()) {
+                    let real = own.scale.rect(&area).meet(&own.image.bounds());
+                    (real.top..real.bottom).for_each(|y| grafik::shade::darken(&mut own.image.row(y)[real.left as usize..real.right as usize], WARM));
+                }
+            });
+        }
+    }
     /// Das Fenster, in dem jemand arbeitet. Gehört es zu einem anderen, dann dieses, sonst wäre hinter einer Frage das eigene Programm dunkel.
-    fn front_window(&self) -> Option<u32> {
+    pub fn front_window(&self) -> Option<u32> {
         let mut front = self.find(self.active).filter(|window| window.is_shown() && !window.is_backdrop())?;
         for _ in 0..8 {
             let Some(parent) = self.find(front.parent).filter(|window| window.is_shown() && !window.is_backdrop()) else { break };

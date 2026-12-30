@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was sich das Startmenü merkt, in der Registry des Benutzers. Die ist ein Ordner bei ihm: je Schlüssel ein Ordner, je Wert eine
 //! Datei mit der Art und den Daten, genau wie `advapi32` sie anlegt. Gelesen und geschrieben wird mit seinen Rechten.
-use crate::{accounts::{self, User}, alarm, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
+use crate::{accounts::{self, User}, alarm, care, sound, desktop::{news, start::{self, memory::{read_used, Memory, VALUES}}}, fat::{self, Request, Start}, scheduler::{self, Mutex}, security::Token,
     time::{self, MILLISECOND}, times};
 use alloc::{format, string::String, vec::Vec};
 use nt::{access::*, *};
@@ -18,6 +18,7 @@ const CLOCK: &str = r"Software\NyuOS\Uhr";
 const CLOCK_VALUE: &str = "Stand";
 /// Davor steht der Tag seit 1601. So liest auch die „Uhr“ sie.
 const TIMES_VALUE: &str = "Zeiten";
+const CARE_VALUE: &str = "Wohl";
 /// Hier merkt sich `shell32`, welche Dateien der Benutzer geöffnet hat.
 const FILES: &str = "Dateien";
 /// REG_MULTI_SZ
@@ -156,6 +157,7 @@ pub fn keep_clock(user: &User, who: &Token) {
     alarm::load(user.id, &read(&key(user, CLOCK), CLOCK_VALUE, who).unwrap_or_default());
     let today = alarm::wall() / 86_400;
     times::load(user.id, today, &read(&key(user, CLOCK), &format!("{TIMES_VALUE} {today}"), who).unwrap_or_default());
+    care::load(user.id, today, &read(&key(user, CLOCK), &format!("{CARE_VALUE} {today}"), who).unwrap_or_default());
 }
 /// Speichert, was die Zeiterfassung gezählt hat, im Lauf des Tages nur alle Minuten einmal.
 pub fn save_times(id: u32, now: bool) {
@@ -164,6 +166,15 @@ pub fn save_times(id: u32, now: bool) {
         for (date, lines) in days {
             // Geht es schief, steht der laufende Tag beim nächsten Mal wieder ganz da.
             let _ = write(&key(&user, CLOCK), &format!("{TIMES_VALUE} {date}"), &lines, &user.token());
+        }
+    }
+}
+/// Dasselbe fürs Wohlbefinden
+pub fn save_care(id: u32, now: bool) {
+    let days = care::unsaved(id, now);
+    if let Some(user) = accounts::find(id).filter(|_| !days.is_empty()) {
+        for (date, lines) in days {
+            let _ = write(&key(&user, CLOCK), &format!("{CARE_VALUE} {date}"), &lines, &user.token());
         }
     }
 }

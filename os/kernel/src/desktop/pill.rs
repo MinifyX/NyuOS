@@ -61,7 +61,7 @@ fn between(from: i32, to: i32, part: i32) -> i32 {
     from + (to - from) * part / WHOLE
 }
 /// Zeichnet etwas nur zu `part`. In Streifen, damit es wenig Speicher braucht.
-fn faded(canvas: &mut Canvas, area: &Rect, part: i32, mut draw: impl FnMut(&mut Canvas)) {
+pub(super) fn faded(canvas: &mut Canvas, area: &Rect, part: i32, mut draw: impl FnMut(&mut Canvas)) {
     const STRIP: i32 = 32;
     match part {
         0 => return,
@@ -257,10 +257,10 @@ impl Desktop {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             return self.see_entry(entry);
         }
-        if self.pills.all[at].notice.opens_clock() {
+        if let Some(path) = self.pills.all[at].notice.opens() {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             self.see_entry(entry);
-            return start::choose_path(start::CLOCK.into());
+            return start::choose_path(path.into());
         }
         // Dass es angeklickt wurde, erfährt das Programm gleich, nicht auch noch, dass es weg ist.
         self.pills.all[at].notice.shown = false;
@@ -297,7 +297,7 @@ impl Desktop {
                 pill.since = now;
             }
             if now >= pill.since + LASTS {
-                if core::mem::take(&mut pill.big) { pill.since = now } else { old.push(entry) }
+                if core::mem::take(&mut pill.big) && !pill.notice.is_brief() { pill.since = now } else { old.push(entry) }
             }
         }
         for answer in &told {
@@ -399,7 +399,7 @@ impl Desktop {
     }
     /// Symbol des Programms, beim System ein Laufwerk oder ein Ausrufezeichen
     fn sender_into(&self, canvas: &mut Canvas, cache: &mut TextCache, notice: &Notice, area: &Rect) {
-        if !notice.is_system() {
+        if !notice.is_system() || !notice.path.is_empty() {
             return self.program_icon_into(canvas, cache, &notice.path, area);
         }
         if notice.is_drive() {
@@ -407,6 +407,9 @@ impl Desktop {
         }
         if notice.rings() {
             return self.sign_into(canvas, area, grafik::sign::TIMER);
+        }
+        if let Some(sign) = notice.mark() {
+            return self.sign_into(canvas, area, sign);
         }
         if notice.is_keyboard() {
             return self.keyboard_into(canvas, area);

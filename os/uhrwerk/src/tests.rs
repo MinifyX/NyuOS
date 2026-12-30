@@ -366,7 +366,7 @@ fn care_notices() {
     let mut run = |watcher: &mut Watcher, clock: &Clock, program: &Program, title: &str, long: u64, scrolls: bool, types: bool| {
         for _ in 0..long / 5 {
             wall += 5;
-            let seen = Seen { wall, touched: wall, typed: if types { wall } else { 0 }, scrolled: if scrolls { wall } else { 0 }, front: Some(program), title, focus: false };
+            let seen = Seen { wall, touched: wall, typed: if types { wall } else { 0 }, scrolled: if scrolls { wall } else { 0 }, front: Some(program), title, focus: false, shut: false };
             if let Some(ask) = watcher.see(&clock.care, &seen).0 {
                 return (wall, Some(ask));
             }
@@ -420,17 +420,27 @@ fn care_notices() {
     order(&mut clock, "wohl\tzeit\t0\tArbeit\t31\t540\t1020");
     assert!(clock.care.span(start).is_some() && clock.care.span(start + 5 * DAY).is_none() && clock.care.span(start + 8 * 3600).is_none());
     assert!(run(&mut watcher, &clock, &chrome, title, 60, false, false).1.is_some());
+    assert!(clock.care.left(start) == Some(7 * 3600) && clock.care.left(start + 7 * 3600 - 1) == Some(1) && clock.care.left(start + 7 * 3600).is_none());
     watcher.rest("YouTube", 0, 0);
 
     // Hinweise und Pausen
     order(&mut clock, "wohl\tstufe\t0");
     order(&mut clock, "wohl\thinweis\t0");
     let editor = Program::new(r"C:\editor.exe", "Editor");
+    // Ablenkung zu: In einer Runde rückt eine Seite gleich zur Seite, auch wenn sonst alles aus ist. Der Editor bleibt.
+    let mut shut = Watcher::default();
+    let (off, chrome_here) = (Clock::NEW.care, Program::new(r"C:\chrome.exe", "Chrome"));
+    let mut look = |at: u64, front: &Program, title: &str, on: bool| shut.see(&off, &Seen { wall: start + at, touched: start + at, typed: 0, scrolled: 0, front: Some(front), title, focus: on, shut: on }).0;
+    assert!((0..5).all(|at| look(at * 5, &editor, "a", true).is_none()) && look(30, &chrome_here, "Instagram - Google Chrome", true).is_none());
+    assert!(matches!(look(35, &chrome_here, "Instagram - Google Chrome", true), Some(Ask::Aside { focus: true, .. })));
+    shut.rest("Instagram", start + 35, 0);
+    let mut look = |at: u64, on: bool| shut.see(&off, &Seen { wall: start + at, touched: start + at, typed: 0, scrolled: 0, front: Some(&chrome_here), title: "Instagram - Google Chrome", focus: on, shut: on }).0;
+    assert!(look(40, false).is_none() && look(45, false).is_none());
     let mut fresh = Watcher::new(155_590, care::Day::default());
     assert_eq!(run(&mut fresh, &clock, &editor, "a", 1300, false, true).1, Some(Ask::Hint(Hint::Eyes)));
     let (now, _) = run(&mut fresh, &clock, &editor, "a", 600, false, true);
     for at in 1..100 {
-        fresh.see(&clock.care, &Seen { wall: now + at * 5, touched: now, typed: now, scrolled: 0, front: Some(&editor), title: "a", focus: false });
+        fresh.see(&clock.care, &Seen { wall: now + at * 5, touched: now, typed: now, scrolled: 0, front: Some(&editor), title: "a", focus: false, shut: false });
     }
     assert_eq!(fresh.day.pauses, 1);
     // Einstellungen und Tag überstehen das Speichern.
@@ -445,7 +455,7 @@ fn care_notices() {
     }
     // Um Mitternacht beginnt ein neuer Tag.
     let night = 155_591 * DAY;
-    fresh.see(&clock.care, &Seen { wall: night - 5, touched: night - 5, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false });
-    let done = fresh.see(&clock.care, &Seen { wall: night + 1, touched: night, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false }).1;
+    fresh.see(&clock.care, &Seen { wall: night - 5, touched: night - 5, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false, shut: false });
+    let done = fresh.see(&clock.care, &Seen { wall: night + 1, touched: night, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false, shut: false }).1;
     assert!(done.is_some_and(|done| done.0 == 155_590) && fresh.date == 155_591);
 }

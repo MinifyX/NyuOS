@@ -30,6 +30,9 @@ pub struct Energy {
     pub button: u32,
     /// Letzte Eingabe
     touched: u64,
+    /// Letzte Taste und letztes Mausrad
+    typed: u64,
+    scrolled: u64,
     dark: bool,
     /// Diese Taste hat geweckt. Bis sie wieder oben ist, geht sie niemanden etwas an.
     keys: [u64; 4],
@@ -39,7 +42,7 @@ pub struct Energy {
 }
 impl Energy {
     pub fn new() -> Self {
-        Energy { plan: Plan::FIRST, button: BUTTON_ASK, touched: time::now(), dark: false, keys: [0; 4], buttons: 0, before: 0 }
+        Energy { plan: Plan::FIRST, button: BUTTON_ASK, touched: time::now(), typed: 0, scrolled: 0, dark: false, keys: [0; 4], buttons: 0, before: 0 }
     }
 }
 
@@ -114,6 +117,10 @@ impl Desktop {
     pub fn last_touch(&self) -> u64 {
         self.energy.touched
     }
+    /// Wann zuletzt jemand getippt und am Mausrad gedreht hat
+    pub fn last_work(&self) -> (u64, u64) {
+        (self.energy.typed, self.energy.scrolled)
+    }
     pub fn is_dark(&self) -> bool {
         self.energy.dark
     }
@@ -171,6 +178,9 @@ impl Desktop {
                 self.energy.keys[word] |= bit;
             }
             self.wake();
+            // Mit den Pfeilen und Bild auf und ab liest man nur weiter.
+            let pages = matches!(key.code, 0x20..=0x28);
+            *(if pages { &mut self.energy.scrolled } else { &mut self.energy.typed }) = self.energy.touched;
         }
         let swallowed = self.energy.keys[word] & bit != 0;
         if !key.down {
@@ -195,6 +205,9 @@ impl Desktop {
                 return None;
             }
             self.wake();
+            if event.wheel != 0 {
+                self.energy.scrolled = self.energy.touched;
+            }
         }
         event.buttons &= !self.energy.buttons;
         Some(event)

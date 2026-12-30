@@ -66,7 +66,7 @@ pub fn night(shade: u32) -> [u32; 3] {
 }
 /// Rechnet das auf eine Zeile an.
 pub fn darken(row: &mut [Color], [red, green, blue]: [u32; 3]) {
-    if red < 256 {
+    if red.min(green).min(blue) < 256 {
         for pixel in row {
             *pixel = ((*pixel >> 16 & 255) * red >> 8) << 16 | (*pixel >> 8 & 255) * green & 0xff00 | (*pixel & 255) * blue >> 8;
         }

@@ -796,16 +796,16 @@ fn focus_page(state: &State, ui: &mut Ui) {
     let mut top = 463;
     if state.helps {
         focus_card(ui, top, top + 84);
-        for (at, (picture, word, below, on)) in [(sign::MOON, "Nicht stören", "Solange eine Runde läuft", focus.quiet), (sign::SUN, "Ruhiges Bild", "Alles andere abdunkeln", focus.calm)].into_iter().enumerate() {
-            let (left, y, act) = (TITLE + 245 * at as i32, top + 42, Act::Help(at as u8 + 1));
-            let area = Rect::new(left - 8, top + 10, left + 218, top + 74);
+        for (at, (picture, word, below, on)) in [(sign::MOON, "Nicht stören", "In jeder Runde", focus.quiet), (sign::SUN, "Ruhiges Bild", "Rest ist dunkler", focus.calm), (grafik::care::HAND, "Ablenkung zu", "Rückt zur Seite", focus.shut)].into_iter().enumerate() {
+            let (left, y, act) = (TITLE + 156 * at as i32, top + 42, Act::Help(at as u8 + 1));
+            let area = Rect::new(left - 8, top + 10, left + 146, top + 74);
             if ui.is_hot(act) {
                 ui.plate(&area, 22, (0xffffff, 18), (0, 0), None);
             }
             ui.plate(&Rect::sized(left, y - 22, 44, 44), 22, (0xffffff, if on { 255 } else { 36 }), (0, 0), None);
             ui.sign(picture, (left + 22, y), 23, if on { 0x2a2a66 } else { look.ink });
-            ui.text(&BOLD, 16, left + 57, y - 8, word, look.ink);
-            ui.soft(13, left + 57, y + 12, below);
+            ui.text(&BOLD, 15, left + 54, y - 8, word, look.ink);
+            ui.soft(13, left + 54, y + 12, below);
             ui.hit(area, act);
         }
         top += 100;

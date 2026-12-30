@@ -4,7 +4,7 @@
 use crate::{paint::{Arc, Hit, Shadow, Ui}, state::{Act, Field, Glide, Job, State, Typing, DAYS}, view::{choice, field, shut, veil, INK}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{care::{site, DROP, HAND, HEART, WALK}, clocks as signs, mix, sign::{self, Stroke}, Color, Rect, BOLD, NORMAL, TURN};
-use uhrwerk::{care::{Day, Level, Limit, Place, Span, SITES}, times::Program};
+use uhrwerk::{care::{Day, BREATH, BREATHS, Level, Limit, Place, Span, SITES}, times::Program};
 
 const OFF: &[Stroke] = &[Stroke::Line(&[(100, 30), (100, 90)]), Stroke::Arc((100, 105), 63, 38, 284)];
 const STOP: &[Stroke] = &[Stroke::Line(&[(70, 30), (130, 30), (170, 70), (170, 130), (130, 170), (70, 170), (30, 130), (30, 70), (70, 30)]), Stroke::Line(&[(70, 100), (130, 100)])];
@@ -23,9 +23,6 @@ const GRAY: Color = 0x8d93a8;
 const RED: Color = 0xc8344a;
 /// So oft wird der heutige Tag neu gelesen, in Millisekunden.
 const FRESH: u64 = 10_000;
-/// Einmal ein- oder ausatmen, und wie oft in einer Minute
-const BREATH: u64 = 4000;
-const BREATHS: u64 = 15;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Do {
@@ -821,12 +818,7 @@ fn good(state: &State, ui: &mut Ui, top: i32) -> i32 {
     ui.center(&BOLD, 16, (x, y + 30), "Durchatmen", look.text);
     ui.center(&NORMAL, 14, (x, y + 58), "Eine Minute, vier Sekunden ein und vier aus", look.soft);
     let gone = care.breath.map(|since| state.tick.saturating_sub(since));
-    // Weich hin und her, ohne Ruck beim Wechsel
-    let part = gone.map_or(0, |gone| {
-        let half = (gone % BREATH) as i64 * 4096 / BREATH as i64;
-        let soft = half * half / 4096 * (3 * 4096 - 2 * half) / 4096;
-        if gone / BREATH % 2 == 0 { soft } else { 4096 - soft }
-    }) as i32;
+    let part = gone.map_or(0, |gone| grafik::care::rises(gone, BREATH));
     let radius = 82 + 34 * part / 4096;
     let middle = (x, y + 262);
     for (more, alpha) in [(44, 26), (24, 48)] {

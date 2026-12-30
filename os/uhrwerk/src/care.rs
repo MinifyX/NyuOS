@@ -19,6 +19,9 @@ pub const SHORT: u64 = 2 * 60;
 const EYES: u64 = 20 * 60;
 const STAND: u64 = 60 * 60;
 const DRINK: u64 = 90 * 60;
+/// Einmal ein- oder ausatmen in Millisekunden, und wie oft in einer Minute
+pub const BREATH: u64 = 4000;
+pub const BREATHS: u64 = 15;
 const MOST_LIMITS: usize = 30;
 const MOST_VIDEOS: usize = 100;
 const MOST_SPANS: usize = 20;
@@ -139,6 +142,11 @@ impl Care {
     /// Läuft gerade eine Fokuszeit?
     pub fn span(&self, wall: u64) -> Option<&Span> {
         self.spans.iter().find(|span| span.holds(wall))
+    }
+    /// So lange dauert die laufende Fokuszeit noch, in Sekunden.
+    pub fn left(&self, wall: u64) -> Option<u64> {
+        let end = u64::from(self.span(wall)?.to) * 60;
+        Some((end + DAY - wall % DAY - 1) % DAY + 1)
     }
     pub fn is_evening(&self, wall: u64) -> bool {
         // Bis vier Uhr früh ist noch Abend.
@@ -331,14 +339,16 @@ pub struct Seen<'a> {
     pub title: &'a str,
     /// Läuft die Uhr „Fokus“ gerade?
     pub focus: bool,
+    /// Und soll dabei Ablenkung gleich zur Seite?
+    pub shut: bool,
 }
 /// Was der Schreibtisch jetzt tun soll
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
     /// Freundliche Karte. Die Minuten sind die von heute, bei endlosem Scrollen die am Stück.
     Remind { place: String, minutes: u32, endless: bool },
-    /// Nach zehn Sekunden zur Seite legen
-    Aside { place: String, minutes: u32, endless: bool, video: bool },
+    /// Nach zehn Sekunden zur Seite legen. `focus`: weil gerade eine Runde läuft
+    Aside { place: String, minutes: u32, endless: bool, video: bool, focus: bool },
     /// Ist dieses Video für die Arbeit?
     Work { title: String },
     Hint(Hint),
@@ -359,6 +369,8 @@ pub struct Watcher {
     quiet: Option<(String, u64)>,
     /// Nach diesem Video wurde schon gefragt.
     asked: String,
+    /// Dieses Video ist keines für die Arbeit, auch wenn sich das niemand merken soll.
+    leisure: String,
     /// Hier steht schon eine Karte. Bis jemand antwortet, kommt keine zweite.
     pub waits: bool,
 }
@@ -369,6 +381,9 @@ impl Watcher {
     /// Für diesen Ort ist erst einmal Ruhe.
     pub fn rest(&mut self, place: &str, wall: u64, long: u64) {
         (self.quiet, self.waits, self.streak) = (Some((place.into(), wall + long)), false, 0);
+    }
+    pub fn is_leisure(&mut self, title: &str) {
+        self.leisure = title.into();
     }
     /// Liefert, was zu fragen ist, und den Tag von gestern, wenn gerade einer zu Ende ging.
     pub fn see(&mut self, care: &Care, seen: &Seen) -> (Option<Ask>, Option<(u64, Day)>) {
@@ -382,7 +397,7 @@ impl Watcher {
         }
         self.last = seen.wall;
         let before = self.front.take();
-        if !care.is_on() {
+        if !care.is_on() && !seen.shut {
             (self.streak, self.sat, self.waits) = (0, [0; 3], false);
             return (None, done);
         }
@@ -418,18 +433,19 @@ impl Watcher {
         (self.ask(care, seen, found.map(|found| found.1)).or_else(|| self.hint(care)), done)
     }
     fn ask(&mut self, care: &Care, seen: &Seen, video: Option<&str>) -> Option<Ask> {
-        if care.level == Level::Off || self.waits || care.only_focus && !seen.focus && care.span(seen.wall).is_none() {
+        if self.waits || !seen.shut && (care.level == Level::Off || care.only_focus && !seen.focus && care.span(seen.wall).is_none()) {
             return None;
         }
         let (program, site) = self.front.clone()?;
         // Die Seite geht vor, sonst zählt das Programm.
         let place = site.and_then(|site| self.day.places.iter().find(|place| place.path.is_empty() && place.name == site));
-        let place = place.filter(|place| care.limit(place).is_some()).or_else(|| self.day.places.iter().find(|place| place.path.eq_ignore_ascii_case(&program.path)))?;
+        let place = place.filter(|place| seen.shut || care.limit(place).is_some()).or_else(|| self.day.places.iter().find(|place| place.path.eq_ignore_ascii_case(&program.path)))?;
         let name = if site.is_some() && !place.path.is_empty() { site?.to_string() } else { place.name.clone() };
         if self.quiet.as_ref().is_some_and(|quiet| quiet.0 == name && seen.wall < quiet.1) {
             return None;
         }
-        let over = care.limit(place).is_some_and(|limit| place.total() >= limit.minutes * 60);
+        let shut = seen.shut && (place.path.is_empty() || care.limit(place).is_some());
+        let over = shut || care.limit(place).is_some_and(|limit| place.total() >= limit.minutes * 60);
         // Endlos scrollen kann man nur im Browser. Woanders liest jemand ein langes Dokument.
         let endless = !over && care.endless && self.streak >= ENDLESS && browser(&program.path).is_some();
         if !over && !endless {
@@ -437,7 +453,7 @@ impl Watcher {
         }
         let video = video.filter(|title| over && name == "YouTube" && !title.is_empty());
         if let Some(title) = video.filter(|_| care.work) {
-            match care.video(title) {
+            match care.video(title).or((self.leisure == title).then_some(false)) {
                 Some(true) => return None,
                 // Im Zweifel wird gefragt und nichts angehalten.
                 None if self.asked != title => {
@@ -450,7 +466,7 @@ impl Watcher {
         }
         let minutes = if endless { (self.streak / 60) as u32 } else { place.total() / 60 };
         self.waits = true;
-        Some(if care.level == Level::Strict { Ask::Aside { place: name, minutes, endless, video: video.is_some() } } else { Ask::Remind { place: name, minutes, endless } })
+        Some(if shut || care.level == Level::Strict { Ask::Aside { place: name, minutes, endless, video: video.is_some(), focus: shut } } else { Ask::Remind { place: name, minutes, endless } })
     }
     fn hint(&mut self, care: &Care) -> Option<Ask> {
         if self.waits {

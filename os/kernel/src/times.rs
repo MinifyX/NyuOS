@@ -29,7 +29,7 @@ pub fn load(user: u32, date: u64, lines: &[String]) {
 pub fn look() -> Option<u64> {
     let (owner, rules) = alarm::rules()?;
     // Gesperrt oder abgemeldet ist nichts vorn und nichts offen.
-    let (open, front, title, touched) = if desktop::lock::is_open() { desktop::shown_programs() } else { Default::default() };
+    let desktop::Shown { open, front, title, touched, .. } = if desktop::lock::is_open() { desktop::shown_programs() } else { Default::default() };
     let wall = alarm::wall();
     let idle = time::now().saturating_sub(touched) / time::SECOND;
     let mut book = BOOK.lock();
@@ -69,7 +69,7 @@ pub fn test(user: u32) {
     assert!(look() == Some(LOOKS));
     scheduler::sleep_until(time::now() + 1200 * MILLISECOND);
     look();
-    let open = desktop::shown_programs().0;
+    let open = desktop::shown_programs().open;
     let days = unsaved(user, true);
     // Ist gerade kein Programm offen, gibt es auch nichts zu zählen.
     assert!(open.is_empty() || desktop::lock::is_open() && days.last().is_some_and(|day| day.1.iter().any(|line| line.starts_with("P\t"))), "{days:?}");
