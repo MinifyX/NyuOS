@@ -1287,6 +1287,32 @@ Etwas wie Wallpaper Engine, direkt eingebaut.
 - **Sicher:** Animationen sind Daten und keine Programme. Fremdes läuft ohne Rechte, ohne Netz und mit einer Grenze für Rechenzeit.
 - **Vor dem Start zu klären:** Server und Kosten, Prüfung vor der Freigabe, Melden und Entfernen, Urheberrecht und Impressumspflichten, Kennzeichnung von KI-Bildern.
 
+### Erweiterte Firewall im Admin Center (Wunsch vom 30.12.2026)
+
+Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einfache Ansicht mit Ja und Nein je Programm bleibt in den Einstellungen, hier kommen die eigenen Regeln dazu.
+
+**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Regeln nach Port, Protokoll und Adresse gibt es noch nicht.
+
+- **FW1: Eigene Regeln, eingehend und ausgehend**
+  - Programm oder alle, dazu Dienst, Protokoll (TCP, UDP, ICMP oder Nummer), eigene und fremde Ports als Zahl, Liste oder Bereich, eigene und fremde Adressen als Adresse, Bereich, Subnetz oder „eigenes Netz“, IPv4 und IPv6
+  - Dazu Art des Netzes, Netzwerkkarte (LAN, WLAN, VPN) und Benutzer. Erlauben oder blockieren, an und aus, Name, Notiz, Gruppe
+  - **Schnell angelegt:** Vorlagen für Programm, Port und bekannte Dienste. Eine Zeile sagt in Worten, was die Regel tut, zum Beispiel „Minecraft darf aus dem eigenen Netz auf Port 25565 angesprochen werden“
+  - **Reihenfolge wie bei Windows:** Blockieren geht vor Erlauben, danach gilt die Voreinstellung des Profils. Eine Portregel öffnet nichts für ein Programm, das ein Nein hat. Widersprüche und doppelte Regeln zeigt die Liste an
+- **FW2: Überblick**
+  - Voreinstellung je Netzart für beide Richtungen, auch „alles blockieren, was nicht erlaubt ist“ und „alles von außen zu“ mit einem Klick
+  - Suche und Filter nach Programm, Port, Gruppe und Richtung. Bei jeder Regel steht, wann sie zuletzt gegriffen hat
+  - **Prüfen:** Programm, Adresse und Port eingeben, NyuOS sagt, was passieren würde und welche Regel entscheidet. Es wird nur gerechnet, nichts verschickt
+  - **Was gerade blockiert wird** läuft live mit, mit „Dafür eine Regel anlegen“. Protokoll auch als Datei, ab Werk aus
+- **FW3: Verträglich mit Windows**
+  - `netsh advfirewall`, die PowerShell-Befehle (`New-NetFirewallRule` und die anderen) und die COM-Schnittstelle `INetFwPolicy2`, die Installationsprogramme benutzen. Regeln einlesen und sichern, `.wfw` soweit lesbar
+  - Öffnet ein Programm darüber einen Port, fragt NyuOS so wie sonst auch. Ein Programm darf sich seine Regeln nie allein erlauben, auch nicht mit Administratorrechten
+  - Regeln tragen, wer sie angelegt hat, und gehen beim Entfernen des Programms mit weg (R1)
+- **Zeitlich begrenzt:** Eine Regel darf für eine Stunde oder bis zum Neustart gelten. „Automationen“ können Regeln ein- und ausschalten, die man dafür freigibt
+- **Sicher:** Ändern nur als Administrator und mit Bestätigung auf der Karte, die der Kernel zeichnet. Eine Änderung, die eine laufende Fernverbindung zu diesem PC trennen würde, sagt das vorher und geht nach 60 Sekunden ohne Antwort zurück
+- **Später:** verschlüsselte Verbindungen zwischen PCs (IPsec, bei Windows „Verbindungssicherheitsregeln“) und Vorgaben aus der Domäne
+- **Tests:** Regeln gegen ein Modell mit zufälligen Paketen, das Verhalten im Vergleich mit echtem Windows, dazu Zeitmessung mit 1000 Regeln. Eine lange Liste darf das Netz nicht bremsen
+- **Reihenfolge:** FW1, FW2, dann FW3. Vorher ein Entwurf
+
 ### Netzwerkverlauf in der Firewall (Wunsch vom 25.12.2026)
 
 Vorbild ist GlassWire, nachgebaut werden nur die Ideen. Entwurf `netzverlauf.png` vom 26.12.2026 freigegeben am 26.12.2026.
@@ -4980,7 +5006,7 @@ Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Sei
 | `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
 | `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd`. Einzelheiten unter „Aufgabenplaner und Automationen“ |
 | `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
-| `WF.msc` | Firewall mit Regeln | offen |
+| `WF.msc` | Firewall mit Regeln | offen, siehe „Erweiterte Firewall“ |
 | `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
 | `perfmon.msc` | Leistung, mit Aufzeichnung über Zeit | offen, der Systemmonitor zeigt schon das Aktuelle |
 | `gpedit.msc`, `secpol.msc`, `rsop.msc` | Richtlinien, samt „was gilt hier und woher kommt es“ | offen, nur Richtlinien, die in NyuOS etwas tun |
