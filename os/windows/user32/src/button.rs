@@ -249,7 +249,9 @@ unsafe fn paint_button(handle: u64) {
             draw(dc, &text, Rect { top: (size.bottom - height) / 2, ..inner }, 0x11);
         } else {
             let left = style & 0x300 == 0x100;
-            let mut place = Rect::new(8, 0, size.right - 8, size.bottom);
+            // Passt der Text sonst nicht, rückt er näher an den Rand, statt vorn und hinten zu fehlen.
+            let edge = ((size.right - width(dc, &text)) / 2).clamp(3, 8);
+            let mut place = Rect::new(edge, 0, size.right - edge, size.bottom);
             if data.shield {
                 let start = if left { place.left } else { place.left + ((place.width() - width(dc, &text) - 20) / 2).max(0) };
                 image::DrawIconEx(dc, start, (size.bottom - 16) / 2, image::shield(), 16, 16, 0, 0, 3);
