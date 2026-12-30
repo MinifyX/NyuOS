@@ -4951,6 +4951,12 @@ Wie früher im Windows Media Player, aber modern, so wie bei NCS.
 - „Sanft“ ist ab Werk an und verhindert Blitzen, wichtig bei lichtempfindlicher Epilepsie. Bei „weniger Bewegung“ zeigt der Player von selbst das Cover
 - Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
 - Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
+- **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+  - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
+  - Das Mikrofon kommt nie hinein, außer man wählt es
+  - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme
+  - Bei Stille blendet es sich aus. In Spielen, bei Vollbild, verdeckt und im Akkubetrieb ruht es
 - **Als Video speichern:** quer, quadrat oder hochkant, 1080p oder 4K mit 60 Bildern, Musik dabei. Hängt am Video-Encoder (9.2a)
 - Geht auch mit dem Ton des ganzen PCs, zum Beispiel für Spotify, und als eigenes Fenster ohne Rand für OBS
 - Später eigene Stile als Zusatz: eine kleine Datei mit einem Shader, abgeschottet ausgeführt
