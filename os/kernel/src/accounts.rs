@@ -110,6 +110,13 @@ pub fn task_token(id: u32, elevated: bool) -> Result<Token, Status> {
 pub fn find(id: u32) -> Option<Arc<User>> {
     ACCOUNTS.lock().as_ref()?.by_id(id).map(|account| Arc::new(User::new(account)))
 }
+/// Antwort auf `TOKEN_ELEVATION_TYPE`. WebView2 öffnet ohne sie keine Webansicht.
+pub fn elevation_type(token: &Token) -> u32 {
+    match token.user.account_id().and_then(find) {
+        Some(user) if user.admin => if token.contains(&Sid::admins()) { 2 } else { 3 },
+        _ => 1,
+    }
+}
 /// Kennung und Ordner jedes Benutzers
 pub fn homes() -> Vec<(Sid, String)> {
     ACCOUNTS.lock().as_ref().map_or_else(Vec::new, |accounts| accounts.all().iter().map(|account| (Sid::account(account.id), User::new(account).home())).collect())
@@ -727,6 +734,7 @@ pub fn test() {
     assert!(open(home, &mia).is_ok() && open(home, &user.token()) == Err(Status::ACCESS_DENIED) && open(home, &Token::admin()).is_ok());
     assert!(open(r"C:\Benutzer\Nutzer", &mia) == Err(Status::ACCESS_DENIED) && open(PLACE, &Token::system()).is_err(), "Konten sind lesbar");
     assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
+    assert!([&user.token(), &user.token().elevated(), &mia, &Token::system()].map(elevation_type) == [3, 2, 1, 1], "Art der Erhöhung falsch");
     // Kennwort, und was nach dem Neustart gilt
     assert!(check(id, Way::Password, "geheim") == Ok(()));
     let text = stored();

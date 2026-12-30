@@ -1,8 +1,10 @@
 eigenes: Stufe 0x2000, Art 0x1, Vertretung Fehler 87
   eingeschränkt: 0 0
   Jeder 0x7, Benutzer 0x7, Mitglied 1 0
+  Klasse 18: 0x3
   Klasse 26: 0x0
   Klasse 29: 0x0
+  Klasse 18 ohne Platz: Fehler 122 4
 verdoppeln: ja, Art 0x2, Vertretung 0x2
   Mitglied damit: 1 0, mit einem anderen: Fehler 1309
   höher als erlaubt: Fehler 5

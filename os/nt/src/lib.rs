@@ -611,6 +611,8 @@ pub const TOKEN_IMPERSONATION_LEVEL: u32 = 9;
 pub const TOKEN_STATISTICS: u32 = 10;
 pub const TOKEN_RESTRICTED_SIDS: u32 = 11;
 pub const TOKEN_SESSION_ID: u32 = 12;
+/// Ob der Benutzer Administrator werden könnte: 1 = da gibt es nichts zu unterscheiden, 2 = er ist es gerade, 3 = gerade nicht
+pub const TOKEN_ELEVATION_TYPE: u32 = 18;
 pub const TOKEN_ELEVATION: u32 = 20;
 pub const TOKEN_HAS_RESTRICTIONS: u32 = 21;
 pub const TOKEN_UI_ACCESS: u32 = 26;

@@ -3853,6 +3853,7 @@ impl Call<'_> {
                 container.sid.bytes().last_chunk().map_or(1, |&last| u32::from_le_bytes(last) | 1)
             }).to_le_bytes()),
             TOKEN_IS_LESS_PRIVILEGED => return Err(Status::INVALID_INFO_CLASS),
+            TOKEN_ELEVATION_TYPE => add(&accounts::elevation_type(&token).to_le_bytes()),
             TOKEN_ELEVATION => add(&u32::from(token.is_admin()).to_le_bytes()),
             // S-1-16-…, wie bei Windows: hoch für Administratoren, sonst mittel oder tiefer
             TOKEN_INTEGRITY => {
