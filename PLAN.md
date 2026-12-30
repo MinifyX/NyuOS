@@ -5050,7 +5050,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
-- Mit WF1 kommt die Seite „Zusatzfunktionen“, vorher als Entwurf. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und wartet auf Minis Okay: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
 - Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
 
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
