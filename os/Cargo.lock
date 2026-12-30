@@ -175,6 +175,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "d2d1"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
 name = "dateiart"
 version = "26.12.0-vorschau"
 dependencies = [

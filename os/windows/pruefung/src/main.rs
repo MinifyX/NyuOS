@@ -37,6 +37,8 @@ mod remains;
 mod remote;
 mod desktops;
 mod detours;
+#[allow(clashing_extern_declarations)]
+mod direct;
 mod policies;
 mod firmware;
 #[path = "../../einstellungen/src/hardware.rs"]
@@ -67,6 +69,8 @@ mod old;
 mod certs;
 mod ciphers;
 mod inet;
+#[allow(clashing_extern_declarations)]
+mod ink;
 mod options;
 mod order;
 mod sspi;
@@ -443,6 +447,11 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             drawn(&pictures::run(), include_str!("pictures.txt"));
             say!("Zeichnen: OK");
         }
+        "direct2d" => {
+            ink::alike(&direct::run(), include_str!("direct.txt"), direct::MOST);
+            say!("Direct2D: OK");
+        }
+        "direct2d-zeigen" => crate::print(direct::run()),
         "kurven-zeigen" => crate::print(curves::run()),
         "abbildung-zeigen" => crate::print(mapping::run()),
         "reste-zeigen" => crate::print(remains::run()),

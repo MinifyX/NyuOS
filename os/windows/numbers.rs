@@ -12,6 +12,9 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("InitCommonControls", 17, 0), ("TaskDialog", 344, 32), ("TaskDialogIndirect", 345, 16), ("LoadIconMetric", 380, 16), ("LoadIconWithScaleDown", 381, 20),
         ("SetWindowSubclass", 410, 16), ("GetWindowSubclass", 411, 16), ("RemoveWindowSubclass", 412, 12), ("DefSubclassProc", 413, 16),
     ]),
+    ("d2d1", &[
+        ("D2D1CreateFactory", 1, 16), ("D2D1MakeRotateMatrix", 2, 16), ("D2D1MakeSkewMatrix", 3, 20), ("D2D1IsMatrixInvertible", 4, 4), ("D2D1InvertMatrix", 5, 4),
+    ]),
     ("oleaut32", &[
         ("SysAllocString", 2, 4), ("SysReAllocString", 3, 8), ("SysAllocStringLen", 4, 8), ("SysReAllocStringLen", 5, 12), ("SysFreeString", 6, 4),
         ("SysStringLen", 7, 4), ("VariantInit", 8, 4), ("VariantClear", 9, 4), ("VariantCopy", 10, 8), ("SysStringByteLen", 149, 4),
@@ -33,7 +36,7 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SHCreateMemStream", 12, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
     ]),
     ("sysmisc", &[
-        ("D2D1CreateFactory", 1, 16), ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
+        ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
     ]),
     ("ws2_32", &[
         ("accept", 1, 12), ("bind", 2, 12), ("closesocket", 3, 4), ("connect", 4, 12), ("getpeername", 5, 12), ("getsockname", 6, 12),
