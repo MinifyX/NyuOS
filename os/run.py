@@ -1447,6 +1447,15 @@ def pause_between_writes(port, disk):
     qmp(port, ("stop", {}))
 
 
+def full_speed(vm):
+    """Windows drosselt Programme ohne Fenster, dann dauert alles anderthalbmal so lange. Eine Test-VM nimmt sich davon aus."""
+    if os.name == "nt":
+        import ctypes
+        # PROCESS_POWER_THROTTLING_STATE: Tempo und genaue Zeitgeber selbst bestimmen (1 | 4), beides ungedrosselt (0)
+        state = (ctypes.c_ulong * 3)(1, 1 | 4, 0)
+        ctypes.windll.kernel32.SetProcessInformation(ctypes.c_void_p(int(vm._handle)), 4, state, ctypes.sizeof(state))
+
+
 def run_test(boot, name, broken_sector):
     folder = BUILD / "test" / name
     path = folder.relative_to(ROOT).as_posix()
@@ -1490,6 +1499,7 @@ def run_test(boot, name, broken_sector):
                 *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
                 memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
+    full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:
         while time.time() - started < TIMEOUT and vm.poll() is None:
