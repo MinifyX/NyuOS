@@ -1307,7 +1307,21 @@ Der Plan dazu:
   - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
   - Einen Abschnitt wiederholen direkt auf der Zeitleiste, Knöpfe der Leiste selbst zusammenstellen, Einstellungen mit Suche.
   - Vollbild gehört nach unten in die Leiste und nicht neben das Schließen, das haben dort viele bemängelt.
-- **Aussehen:** Entwurf in Arbeit, dafür das Video noch einmal ansehen.
+  - **Der Rest aus dem Video, am 30.12.2026 Szene für Szene nachgesehen:**
+    - Zeitleiste dicker, mit Vorschaubild beim Suchen, auf Wunsch mit Wellenform oder den Zeiten der Untertitel darauf. Titel oben und Leiste unten erscheinen im Vollbild nur, wenn die Maus dort ist. Alles ausblenden geht per Rechtsklick und Taste
+    - Untertitel für diese Datei, den Ordner oder die ganze Liste hinzufügen, vom PC oder aus einem Dienst wie OpenSubtitles (dafür braucht es ein Konto dort, Bedingungen vorher lesen). Folgen werden automatisch zugeordnet
+    - Untertitel verschieben mit Regler, dazu Tempo und Dauer, Schrift, Farbe, Rand, Lage, Größe grob oder in Punkten
+    - Tonspur und Ausgabegerät an einer Stelle, Ton verschieben, Klangbild mit fertigen Einstellungen, bevorzugte Sprache für Ton und Untertitel
+    - Bild spiegeln, drehen, vergrößern, HDR, Auflösung, Seitenverhältnis, Filter mit Vorschau
+    - Tempo, rückwärts, Einschlaf-Timer, Angaben zur Datei
+    - Alles davon als Vorlage je Serie speichern, die nächste Folge nimmt sie von selbst. Dazu Profile (Filme, Serien, Musik)
+    - Warteschlange und Listen sind zwei Dinge. Hineinziehen reicht, kleiner Player bleibt neben der Mediathek
+    - Mediathek: Ordnername oben öffnet sie neben dem Video. Raster, Liste, Einzelheiten, Sortieren auch nach „nicht gesehen“, Anheften, Zuletzt, Musik nach Titeln, Alben, Interpreten und Richtung
+    - Netzwerk-Streams, Senderlisten (M3U) werden zu einer Liste, Aufnahmegerät, Disc, Umwandeln, an ein anderes Gerät senden
+    - Lesezeichen mit einer Taste, sie und die Kapitel stehen in der Spalte
+    - „Weiter ab 12:30?“ erscheint mitten über der Leiste. Meldungen im Bild nennen auch die gedrückte Taste
+    - Tastenkürzel als eigene Seite, beim ersten Start eine kurze Übersicht. Einstellungen in einem Durchgang: das Übliche oben, Erweitertes darunter, jede mit Erklärung
+- **Aussehen:** Entwurf in Arbeit.
 - **Sicher:** Fremde Dateien entpackt wie überall ein eigener Prozess ohne Rechte.
 - **Viele Formate, alte wie ganz neue (Wunsch vom 25.12.2026):** Heute liest NyuOS PNG und JPEG. Dazu kommen:
   - Bilder: BMP, GIF mit Bewegung, ICO, TGA, PCX, TIFF, WebP, AVIF, HEIC, SVG, **JPEG XL** und die Rohbilder verbreiteter Kameras.
@@ -1480,6 +1494,7 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 - **Lizenz:** OpenTabletDriver steht unter LGPL-3.0. Vor dem Mitliefern der Beschreibungen klären, wie sie gekennzeichnet werden müssen und ob sie als eigene Dateien daneben liegen
 - **G2 Programme:** `WM_POINTER` mit Druck und Neigung, dazu `wintab32.dll`, denn viele Malprogramme und Photoshop fragen danach. Ohne beides bewegt das Tablett nur die Maus
 - **G3 Einstellen:** Einstellungen, Bluetooth & Geräte, Grafiktablett: Fläche auf dem Tablett, Bildschirm, Seitenverhältnis halten, Druckkurve mit Probefeld, Tasten belegen, drehen für Linkshänder. Eigene Einstellungen je Programm. Erkannt wird das Tablett von selbst
+- **Zielfläche (Mini, 30.12.2026):** Ab Werk wählt man einen Bildschirm. Wer will, nimmt nur einen Teil davon und zieht dort ein Rechteck auf. Absolut oder relativ (wie eine Maus, mit Tempo) lässt sich umschalten. An den Kanten zeigt die Maus den Pfeil in zwei Richtungen
 - **G4 Von OpenTabletDriver übernehmen:** `settings.json` hineinziehen übernimmt Fläche, Bildschirm, Druckschwelle, Tasten und relativen Modus. Was sich nicht übernehmen lässt, etwa eigene Filter, steht danach mit Namen da. Eigene Gerätebeschreibungen lassen sich genauso laden
 - **Erweiterungen von OpenTabletDriver** sind .NET-Programme. Sie laufen nicht im Kern. Möglich wird das erst mit .NET, dann in einem eigenen Prozess mit wenig Rechten. Ob das geht, ist noch offen
 - **G5 iPad mit Apple Pencil als Grafiktablett (Mini, 30.12.2026, Testgerät iPad mit Pencil Pro):**
@@ -1491,6 +1506,18 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - **USB-C-Kabel** erst später, dafür gibt es keinen amtlich beschriebenen Weg. Procreate selbst gibt den Stift nicht an andere Geräte weiter
 - **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
 - **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
+
+### Bild in Bild und Nachtlicht (Wunsch vom 30.12.2026)
+
+- **Bild in Bild:** ein Video läuft klein über allem weiter. **Ab Werk aus**, weil es nicht alle mögen. Anschalten in den Einstellungen unter Fenster, danach gibt es den Knopf im eigenen Player und in Browsern
+  - Das kleine Fenster lässt sich ziehen, in der Größe ändern und rastet weich in den Ecken ein. Darauf nur Pause, zurück zum Fenster und Schließen
+  - Browser bringen ihr Bild in Bild selbst mit, das bleibt, wie die Seite es anbietet. NyuOS öffnet nie von sich aus eins, solange der Schalter aus ist
+  - Geschützte Videos bleiben geschützt. Im Spielmodus und bei Vollbild auf demselben Bildschirm tritt es zurück
+- **Nachtlicht:** abends werden die Farben wärmer und morgens wieder normal
+  - Zeitplan: aus, feste Uhrzeiten oder **nach Sonnenstand**, mit demselben Ort und derselben Rechnung wie Hell und Dunkel. Wer beides nach der Sonne laufen lässt, stellt den Ort nur einmal ein
+  - Der Übergang dauert ungefähr eine Stunde, damit man ihn nicht sieht. Stärke mit Regler, beim Ziehen sofort sichtbar
+  - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
+  - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
 
 ### Controller (Wunsch vom 30.12.2026)
 
