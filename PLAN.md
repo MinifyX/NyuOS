@@ -623,7 +623,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | D | **Adobe Photoshop, Premiere Pro** | Creative-Cloud-Installer, Lizenzdienste, GPU |
 | Wunsch | **Valorant** | nur mit Unterstützung durch Riot |
 
-Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
+Bewusst nicht auf der Liste: Gerätesoftware der Hersteller (Logitech G HUB, SteelSeries GG, Elgato Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
 
 ### Hinweise
 
@@ -663,6 +663,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Microsoft Edge | Der Installer macht noch Probleme | Aktualisierung (`0xc06d007f`), danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
+| 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
 | 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
@@ -803,7 +804,12 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 - **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
 - **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen. Jeder Ordner ist eine eigene Karte mit Abstand zur anderen, die aktive erkennt man an dunklerem Rand, fettem Namen und Strich (Wunsch vom 30.12.2026).
-- **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
+- **Schnellvorschau (Mini, 30.12.2026: „so smooth wie auf macOS“):** Leertaste oder Strg+Leertaste auf einer Datei öffnet sie groß in einem eigenen, schlichten Fenster, ohne ein Programm zu starten. Geht in „Dateien“, auf dem Schreibtisch und in den Fenstern zum Öffnen und Speichern. Die gebaute Vorschau an der Seite bleibt als Detailbereich, die Leertaste wechselt dann zur Schnellvorschau
+  - **Bewegung:** Das Fenster wächst aus dem Symbol der Datei heraus und geht beim Schließen dorthin zurück, mit der Kurve aus dem Design-Repo. Das kleine Vorschaubild ist sofort da und wird scharf, sobald die Datei gelesen ist. Umkehren geht mitten in der Bewegung, nichts ruckelt
+  - **Blättern:** Pfeiltasten zeigen die nächste Datei, die Auswahl im Ordner geht mit. Die Nachbarn sind schon vorbereitet. Mehrere gewählte Dateien gibt es auch als Übersicht
+  - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
+  - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
+- **Mehr Formate, fest eingebaut (Wunsch vom 30.12.2026, Umfang wie bei den PowerToys):** In Vorschau und Detailbereich auch SVG, Markdown, Quelltext mit Farben, PDF, Druckdateien für 3D-Drucker (`.gcode`, `.bgcode`) und QOI. Vorschaubilder in den Kacheln für SVG, PDF, G-Code, QOI und 3D-Modelle (`.stl`, dazu `.3mf` für Bambu Studio). Nichts davon muss man einschalten. Fremde Dateien liest ein eigener Prozess ohne Rechte, Skripte darin laufen nie, und Bilder aus dem Netz lädt die Vorschau nicht. Markdown und Farben teilt sie sich mit dem Editor
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
   Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
@@ -825,7 +831,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 | Bereich | Inhalt |
 |---|---|
-| Umbenennen | viele Dateien auf einmal, mit Nummern, Datum, Aufnahmedaten und regulären Ausdrücken. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
+| Umbenennen | auch ohne Pro-Modus per Rechtsklick (Vorbild PowerRename, Mini, 30.12.2026). Viele Dateien auf einmal, mit Nummern, Datum und Aufnahmedaten. Suchen und Ersetzen geht mit der einfachen Mustersuche aus UwUNotes, denselben anklickbaren Bausteinen wie im Editor, echte reguläre Ausdrücke bleiben umschaltbar. Unterordner, nur Name oder nur Endung, Groß und Klein, alles rückgängig. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
 | Vergleichen | zwei Ordner gegenüberstellen und abgleichen. Vorher ist zu sehen, was kopiert, ersetzt und gelöscht wird |
 | Rechte | Besitzer und Zugriffsliste ansehen und ändern, dazu die wirksamen Rechte eines Benutzers |
 | Prüfen | Prüfsummen (SHA-256 und andere) berechnen und vergleichen, Signaturen anzeigen, nach dem Kopieren gegenlesen |
@@ -834,7 +840,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 | Befehle | Eingabezeile im aktuellen Ordner, Pfad kopieren, als Administrator öffnen, eigene Befehle und Skripte als Knopf |
 | Arbeitsbereiche | Tabs und geteilte Fenster unter einem Namen speichern und mit einem Klick öffnen |
 
-Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen oder verschieben, führt ein Verweis dorthin. Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
+Welches Programm eine Datei blockiert, zeigt der Systemmonitor. Lässt sich etwas nicht löschen, umbenennen, verschieben oder überschreiben, steht es künftig gleich in der Meldung von „Dateien“ (Wunsch vom 30.12.2026): Symbol und Name des Programms, bei mehreren alle, dazu „Zum Fenster“, „Beenden“ und „Noch einmal“. Beenden fragt das Programm erst freundlich, damit es sichern kann. Bei Ordnern steht auch, welche Datei darin es ist. Dieselbe Angabe bekommen „Editor“ und die anderen eigenen Programme beim Speichern, und im Rechtsklick gibt es „Wer benutzt das?“. Die Abfrage dafür gibt es schon (`rstrtmgr`). Standardprogramme stehen in den Einstellungen, Belegung und Aufräumen dort unter „Speicher“ (Abschnitt 12, Regel 1).
 
 **Aussehen:** neutral wie Einstellungen und Systemmonitor, hell und dunkel, viel Luft. Der Pro-Modus ergänzt Werkzeuge, er baut das Fenster nicht um. Das Kontextmenü bleibt kurz, Seltenes steht unter „Mehr“. `Win+E` öffnet „Dateien“, `Strg+K` sucht Befehle, alles geht auch nur mit der Tastatur. Der Entwurf wird vor dem Bau als Bild abgestimmt.
 
@@ -981,7 +987,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - Einbinden nur für jetzt oder dauerhaft.
   - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
-- **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt.
+- **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt. Ausführlich im Abschnitt „Remotedesktop: verbinden und verbinden lassen“, noch nicht gebaut.
   - **Mehrere Leute gleichzeitig,** auch auf einem normalen PC, anders als bei Windows 11. Das lässt sich in den Einstellungen ein- und ausschalten.
   - Vor dem Bauen klären: was passiert, wenn derselbe Benutzer am Gerät und von fern angemeldet ist, und wer sich von fern anmelden darf. Die Seite in den Einstellungen kommt vorher als Bild.
 - **Mehrere Datenträger (gebaut am 25.12.2026):** bis zu 8 Datenträger mit GPT oder MBR, jede FAT32-Partition bekommt ab `D:` einen eigenen Buchstaben. `C:` liegt immer auf dem ersten Datenträger. Dateien, Konsole, Einstellungen und „Über dieses System“ zeigen alle, jedes Laufwerk hat seinen eigenen Papierkorb und eigene Rechte. Verschieben auf ein anderes Laufwerk kopiert und löscht das Original erst, wenn die Kopie ganz geschrieben ist.
@@ -991,7 +997,12 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Dunkles Aussehen,** in den Einstellungen wählbar, auch ganz abschaltbar:
   - Hell, gedämpft (Programme bleiben hell, aber nichts blendet) und dunkel.
   - Nach Uhrzeit mit fließendem Übergang: mittags weiß, ab etwa 16 Uhr dunkler, gegen 22 Uhr ganz dunkel. Offene Programme wechseln die Farben mit.
-  - **Hintergrund für Tag und Abend (Mini, gebaut am 30.12.2026):** Zu jedem Bild gehört auf Wunsch ein zweites für den Abend, der Schreibtisch blendet mit der Helligkeit vom einen ins andere (`WALLPAPER_EVENING`, `grafik::shade::share`). Der helle Ring geht von selbst in „Ring Nacht“ über, der rosa in „Ring Beere“. Offen: mehr als zwei Bilder über den Tag, etwa für den Morgen, und Effekte je Tageszeit.
+  - **Hintergrund für Tag und Abend (Mini, gebaut am 30.12.2026):** Zu jedem Bild gehört auf Wunsch ein zweites für den Abend, der Schreibtisch blendet mit der Helligkeit vom einen ins andere (`WALLPAPER_EVENING`, `grafik::shade::share`). Der helle Ring geht von selbst in „Ring Nacht“ über, der rosa in „Ring Beere“. Offen: Effekte je Tageszeit und der nächste Punkt.
+  - **Hintergründe, in denen die Sonne wandert (Mini, 30.12.2026, wie bei Apple), noch nicht gebaut:** Morgen, Vormittag, Mittag, Nachmittag, Abendrot, Dämmerung und Nacht gehen im selben Bild ineinander über. Sonne und Mond stehen dort, wo sie am eigenen Ort gerade stehen
+    - Zwei Wege: eine Reihe von Bildern je Sonnenstand, zwischen denen NyuOS weich blendet, oder ein gezeichnetes Bild, in dem Himmel, Licht und Schatten zum Sonnenstand gerechnet werden. Der eigene Ring bekommt den zweiten Weg, dort wandern Licht und Schatten mit
+    - Eigene Reihen lassen sich anlegen, indem man mehrere Bilder auswählt und Uhrzeiten oder Sonnenständen zuordnet. Apples Bilder liefern wir nicht mit
+    - Neu gerechnet wird nur alle paar Minuten und bei einem Vollbildspiel gar nicht, damit es keine Leistung kostet
+    - Ort und Rechnung sind dieselben wie für Hell und Dunkel und das Nachtlicht
 - **Ziehen im Dateimanager (gebaut am 24.12.2026):** Die gezogenen Dateien hängen sichtbar gestapelt am Zeiger (`NyuSetCarried`). Offen: das Ziel hervorheben, wenn aus einem anderen Programm gezogen wird.
 - **Papierkorb auf dem Schreibtisch (gebaut am 24.12.2026):** oben links. Leer und voll sehen verschieden aus, Doppelklick öffnet ihn, Dateien lassen sich darauf ziehen, Rechtsklick leert ihn.
 - **Symbole auf dem Schreibtisch (gebaut am 24.12.2026):** Der Schreibtisch zeigt den Ordner „Desktop“ des Benutzers. Dateien, Ordner und Verknüpfungen lassen sich dort anordnen, umbenennen, kopieren, verschieben und löschen. „Dateien“ zeichnet sie in einem Fenster hinter allen anderen, das nur der vom Kernel gestartete Prozess bekommt (`NyuBackdrop`). Die Plätze stehen je Benutzer in der Registry unter `Software\NyuOS\Dateien\Schreibtisch`. Offen: Schreibtischmenü mit Raster und Sortieren (erst Bild), „Verknüpfung erstellen“ im Menü.
@@ -1295,13 +1306,27 @@ Der Plan dazu:
 
 - **Ein Programm für alles:** Fotos, Videos und Musik öffnen sich im selben Fenster, die Bedienung passt sich der Datei an. Ein Foto braucht Blättern, Vergrößern und Drehen, ein Video Zeitleiste und Untertitel, Musik Bild, Titel und Warteschlange. In einem Ordner mit Gemischtem blättert man einfach weiter.
 - **Reihenfolge:** zuerst Fotos, denn Bilder lesen kann NyuOS schon (P1, mit der Mediathek aus dem nächsten Abschnitt). Musik und Video kommen dazu, sobald es Ton gibt (6.9).
-- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). Übernommen werden Ideen, nicht das Design:
+- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). Die [Designdatei](https://www.figma.com/community/file/1691465999134370980) steht unter CC BY 4.0: übernehmen ist erlaubt, der Name Juxtopposed kommt dann in „Über dieses System“ und in die Lizenzliste. **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, das Aussehen ist unseres („Fenster mit Tiefe“, unsere Symbole und Farben). Alle Funktionen aus dem Video sollen drin sein:
   - Eine einzige Leiste unten statt mehrerer Reihen: Abspielen, Zeitleiste, Lautstärke, rechts Ton, Untertitel, Einstellungen und Warteschlange.
   - Diese vier klappen als Spalte am Rand auf. Das Bild bleibt sichtbar, und jede Änderung sieht man sofort, statt in einem Fenster darüber.
   - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
   - Einen Abschnitt wiederholen direkt auf der Zeitleiste, Knöpfe der Leiste selbst zusammenstellen, Einstellungen mit Suche.
   - Vollbild gehört nach unten in die Leiste und nicht neben das Schließen, das haben dort viele bemängelt.
-- **Aussehen:** eigener Entwurf in unserem Design. Zuerst ein Bild.
+  - **Der Rest aus dem Video, am 30.12.2026 Szene für Szene nachgesehen:**
+    - Zeitleiste dicker, mit Vorschaubild beim Suchen, auf Wunsch mit Wellenform oder den Zeiten der Untertitel darauf. Titel oben und Leiste unten erscheinen im Vollbild nur, wenn die Maus dort ist. Alles ausblenden geht per Rechtsklick und Taste
+    - Untertitel für diese Datei, den Ordner oder die ganze Liste hinzufügen, vom PC oder aus einem Dienst wie OpenSubtitles (dafür braucht es ein Konto dort, Bedingungen vorher lesen). Folgen werden automatisch zugeordnet
+    - Untertitel verschieben mit Regler, dazu Tempo und Dauer, Schrift, Farbe, Rand, Lage, Größe grob oder in Punkten
+    - Tonspur und Ausgabegerät an einer Stelle, Ton verschieben, Klangbild mit fertigen Einstellungen, bevorzugte Sprache für Ton und Untertitel
+    - Bild spiegeln, drehen, vergrößern, HDR, Auflösung, Seitenverhältnis, Filter mit Vorschau
+    - Tempo, rückwärts, Einschlaf-Timer, Angaben zur Datei
+    - Alles davon als Vorlage je Serie speichern, die nächste Folge nimmt sie von selbst. Dazu Profile (Filme, Serien, Musik)
+    - Warteschlange und Listen sind zwei Dinge. Hineinziehen reicht, kleiner Player bleibt neben der Mediathek
+    - Mediathek: Ordnername oben öffnet sie neben dem Video. Raster, Liste, Einzelheiten, Sortieren auch nach „nicht gesehen“, Anheften, Zuletzt, Musik nach Titeln, Alben, Interpreten und Richtung
+    - Netzwerk-Streams, Senderlisten (M3U) werden zu einer Liste, Aufnahmegerät, Disc, Umwandeln, an ein anderes Gerät senden
+    - Lesezeichen mit einer Taste, sie und die Kapitel stehen in der Spalte
+    - „Weiter ab 12:30?“ erscheint mitten über der Leiste. Meldungen im Bild nennen auch die gedrückte Taste
+    - Tastenkürzel als eigene Seite, beim ersten Start eine kurze Übersicht. Einstellungen in einem Durchgang: das Übliche oben, Erweitertes darunter, jede mit Erklärung
+- **Aussehen:** Entwurf in Arbeit.
 - **Sicher:** Fremde Dateien entpackt wie überall ein eigener Prozess ohne Rechte.
 - **Viele Formate, alte wie ganz neue (Wunsch vom 25.12.2026):** Heute liest NyuOS PNG und JPEG. Dazu kommen:
   - Bilder: BMP, GIF mit Bewegung, ICO, TGA, PCX, TIFF, WebP, AVIF, HEIC, SVG, **JPEG XL** und die Rohbilder verbreiteter Kameras.
@@ -1311,6 +1336,8 @@ Der Plan dazu:
   - **Entschieden am 25.12.2026:** HEVC (H.265) und AV1 entschlüsselt zuerst die Grafikkarte. Kann sie es nicht oder gibt es noch keinen Treiber dafür, übernimmt FFmpeg auf der CPU. In der VM ist das immer FFmpeg.
   - Zu klären: ob die anderen Formate denselben Weg gehen, dazu Lizenz und Patente (H.264, H.265, HEIC), bevor NyuOS weitergegeben wird. Alles läuft im Prozess ohne Rechte, denn alte Formate sind ein beliebtes Einfallstor.
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
+- **Entwurf freigegeben am 30.12.2026** („die können wir genauso reinmachen“): `entwuerfe/2026-12-30/player*.png` im Repo NyuOS-Design, zum Anklicken in `neue-apps-ausprobieren.html`.
+- **Visualizer für Musik (Mini, 30.12.2026):** eigener Abschnitt weiter unten
 - **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
 
 ### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
@@ -1323,9 +1350,85 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
 - **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
 - **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
-- **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
+- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** wie in [UwUNotes](https://github.com/MinifyX/UwUNotes-Client), Schreibweise `Einfach`:
+  - **Bausteine** statt Regex: Zahl, Wort, Irgendwas, Leerzeichen, IP-Adresse, MAC-Adresse, Datum, E-Mail, Eins von, Zeilenanfang, Zeilenende, Neue Zeile, Leere Zeile. Sie stehen als kleine Marken im Suchfeld und sind nummeriert
+  - **Ersetzen** nutzt sie wieder: `{1}`, `{2}`, `{1+10}` rechnet, `{Nr}` zählt durch
+  - Darunter steht in einem Satz, was gesucht wird. Eine **Vorschau** zeigt jeden Treffer vorher und nachher, mit Haken zum Auslassen
+  - **Aus Markierung:** Ein markiertes Beispiel wird zum Muster. Dazu Vorlagen, eigene Muster und zuletzt benutzte
+  - Nichts gefunden: Er zeigt Zeilen, die fast passen, und warum
+  - **Regex** bleibt als zweite Schreibweise, Umschalten übersetzt in beide Richtungen. Ein Muster darf den Editor nie einfrieren
+  - Dieselbe Schreibweise und dieselben Tests wie `simple_pattern` in UwUNotes. Das dortige Paket `regex` kommt nicht mit, die Suche rechnet selbst und immer in linearer Zeit. UwUNotes steht unter GPL-3, NyuOS unter GPL-2 oder neuer: Übernommener Code braucht Minis Freigabe unter unserer Lizenz
+- **Markdown-Vorschau** neben dem Text, rollt mit. Bilder aus dem Netz lädt sie erst auf Klick, Skripte nie
+- **Zeilennummern** und einfache **Farben** für JSON, XML, INI, Batch und Markdown, von selbst passend zur Datei, abschaltbar
+- **Wörter zählen** unten in der Leiste, bei einer Markierung nur diese
+- **Bleibt schlicht:** Beim Öffnen einer Textdatei sieht man nur Text. Nummern und Farben kommen nur bei Dateien, zu denen sie passen, die Vorschau bei Markdown mit einem Klick
+- **Kann nicht:** Schriften und Bilder im Text wie in Word, Projekte und Erweiterungen. Dafür gibt es andere Programme
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Kleine Helfer im System (Wunsch vom 30.12.2026)
+
+Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von Microsoft. Mini geht die Liste der Reihe nach durch, hier steht der Stand. Jeder Helfer lässt sich abschalten, und jedes Kürzel steht bei den Tastenkürzeln und lässt sich ändern.
+
+**Beschlossen**
+
+- **Fenster bewegen sich (in Arbeit):** Verkleinern fliegt zum Symbol in der Leiste und zurück, Vergrößern, Zurück und Anordnen wachsen an den neuen Platz. Gilt auch für Programme mit eigener Titelleiste. Bedienen geht sofort, mitten in der Bewegung umkehren auch. Bei „Weniger Bewegung“ ist alles gleich da
+- **Fenster einrasten:** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon
+- **Eigene Aufteilungen (Vorbild FancyZones):** Man zeichnet sich die Felder für seinen Bildschirm selbst: teilen, ziehen, zusammenlegen, Abstand wählen, mehrere speichern und je Bildschirm eine benutzen. Beim Ziehen mit gedrückter Umschalttaste leuchten die Felder auf, über zwei Felder gezogen nimmt das Fenster beide. Programme merken sich ihr Feld, wenn man will. Zuerst kommt ein Entwurf als Bild
+- **Maus-Helfer (Mini, 30.12.2026: „standardmäßig aus“):** in den Einstellungen unter „Maus“, jeder mit eigenem Schalter und kleiner Vorschau, die erst unter dem Zeiger läuft. Alle sind ab Werk aus
+  - **Größer beim Schütteln** (Wunsch, Vorbild KDE Plasma): Wer die Maus schnell hin und her bewegt, sieht den Zeiger weich größer werden und danach wieder schrumpfen. Der Zeiger wird dafür groß gezeichnet und nicht hochgezogen, damit er scharf bleibt
+  - **Zeiger finden:** zweimal Strg dunkelt alles bis auf einen Kreis um den Zeiger ab
+  - **Klicks zeigen:** ein Kreis oder eine Welle bei jedem Klick, für Aufnahmen und Vorträge
+  - **Fadenkreuz** durch den Zeiger, **Sprung** über eine kleine Karte aller Bildschirme, **Rand zu Rand,** **Taste einrasten** zum Ziehen ohne Halten, **Beim Tippen ausblenden**
+  - In Spielen wirkt keiner davon
+- **Maus ohne Grenzen (Mini, 30.12.2026):** eine Maus und Tastatur für bis zu vier PCs, in den Einstellungen, ab Werk aus. Der Zeiger läuft über den Bildschirmrand auf den nächsten PC, Zwischenablage und Dateien gehen mit. Die PCs ordnet man wie Bildschirme an. Zu einem anderen NyuOS-PC koppelt man mit einem Code
+  - **Mit Windows:** Es soll mit dem echten Mouse Without Borders aus den PowerToys zusammenarbeiten, mit dessen Schlüssel und dem Namen des PCs. Das Protokoll steht offen im [Quelltext](https://github.com/microsoft/PowerToys/tree/main/src/modules/MouseWithoutBorders), Lizenz MIT. Wir schreiben es in Rust selbst. Microsoft kann es ändern, darum steht dabei, mit welcher Fassung es geprüft ist
+  - **Sicher:** nur im eigenen Netz, das als „Privat“ gilt, die Firewall öffnet dafür nur, solange es an ist. Man sieht immer, wenn ein anderer PC steuert. Sperrbildschirm, Anmelden und Fragen nach Administratorrechten nimmt NyuOS von dort nicht an
+- **Eigene Vorlagen unter „Neu“ (Vorbild New+, Mini, 30.12.2026):** Rechtsklick, Neu zeigt neben den üblichen Dateiarten die eigenen Vorlagen: Dateien, ganze Ordner und Verknüpfungen. In den Einstellungen stellt man sie ein: hinzufügen, ordnen, umbenennen, eigener Ordner dafür (auch einer, der abgeglichen wird), Dateiendung zeigen oder nicht, übliche Einträge ausblenden. Im Namen gehen Datum, Uhrzeit, Name des Ordners und Umgebungsvariablen als anklickbare Bausteine, dieselben wie beim Umbenennen. Danach steht der Name gleich zum Ändern bereit
+- **Bildschirme steuern (Vorbild Power Display, Mini, 30.12.2026):** Helligkeit, Kontrast, Lautstärke und Eingang des Monitors selbst, ohne dessen Knöpfe. Die Regler stehen in Einstellungen, Bildschirm, bei jedem Bildschirm, Helligkeit auch im Kontrollzentrum, wahlweise für alle zusammen. Beim Verknüpfen mehrerer Bildschirme lassen sich einzelne ausnehmen
+  - **Profile** wie „Spielen“ oder „Abends“, die auch mit Hell und Dunkel nach Uhrzeit, Nachtlicht und Spielmodus wechseln
+  - **Weg:** DDC/CI über das Bildschirmkabel, dafür braucht jeder Grafiktreiber einen Zugang zu dieser Leitung. In einer VM geht das nicht, geprüft wird es an echten Monitoren
+  - **Vorsicht:** Manche Monitore antworten falsch. NyuOS prüft jede Antwort, zeigt nur, was der Monitor sicher kann, und fragt vor Eingang und Ausschalten. Kommt danach kein Bild, stellt es nach 15 Sekunden zurück, soweit der Monitor noch antwortet
+- **Arbeitsbereiche (Vorbild Workspaces, Mini, 30.12.2026):** NyuOS merkt sich, welche Programme gerade offen sind, wo ihre Fenster stehen und wie groß sie sind. Unter einem Namen gespeichert, öffnet ein Klick alles wieder am selben Platz, auch auf mehreren Bildschirmen. Zu finden im Startmenü, in der Suche, an der Leiste und als Verknüpfung
+  - Je Programm lassen sich Datei, Ordner, Webseite oder Parameter dazulegen und einzelne weglassen. Was schon offen ist, wird auf Wunsch nur hingeschoben statt doppelt gestartet
+  - Fehlt ein Bildschirm, rücken die Fenster auf die übrigen. Beim Öffnen zeigt eine kleine Karte, was schon da ist und was noch lädt
+  - Baut auf dem Einrasten und den eigenen Aufteilungen auf. Die Arbeitsbereiche in „Dateien“ (Tabs und geteilte Fenster) lassen sich mit hineinlegen
+- **Zoomen und Zeichnen (Vorbild ZoomIt, Mini, 30.12.2026):** für Vorträge und Streams. Ein Kürzel vergrößert den Bildschirm weich um den Zeiger, das Mausrad stellt die Stufe, das Bild läuft dahinter auf Wunsch weiter
+  - **Zeichnen** direkt auf dem Bildschirm mit Stift, Marker, Pfeil, Rechteck, Kreis und Text, dieselben Werkzeuge wie in „Bildschirmfoto“. Geht auch ohne Zoom und mit dem Grafiktablett. Esc räumt alles weg
+  - **Pausenuhr** im Vollbild mit Text und Bild. Sie benutzt den Timer der Uhr
+  - Aufnehmen übernimmt „Bildschirmfoto“. Die Lupe in den Bedienungshilfen ist etwas Eigenes, der Zoom darunter derselbe
+- **Stream Deck als Zusatz (Mini, 30.12.2026):** nicht ab Werk dabei, sondern zum Nachinstallieren. Grundlage soll ein offenes Projekt sein. Am besten passt [OpenDeck](https://github.com/nekename/OpenDeck) (nachgesehen am 30.12.2026: Rust, GPL-3.0, wird gepflegt, hat eine Fassung für Windows und kann viele der Erweiterungen von Elgato)
+  - **Weg 1:** OpenDeck läuft unverändert unter NyuOS. Dafür fehlen noch WebView2 (steckt auch hinter UwUMail) und direkter Zugriff auf USB-HID für Programme. Als eigenes Paket stört die GPL-3.0 nicht
+  - **Weg 2, falls das nicht reicht:** eine eigene Seite auf Grundlage der Bibliothek [elgato-streamdeck](https://github.com/OpenActionAPI/rust-elgato-streamdeck) (Rust, MPL-2.0), als Teil außerhalb des Kerns
+  - NyuOS legt eigene Aktionen dazu: Programm oder Arbeitsbereich öffnen, Soundboard, Regler für jedes Programm, Mikrofon stumm, Wach bleiben, Bildschirmprofil
+  - Erweiterungen sind fremde Programme und bekommen nur die Rechte, die man ihnen gibt. Testgerät: noch offen
+- **Umgebungsvariablen:** eigene Seite im Admin Center, für das eigene Konto und für den ganzen PC (nur als Administrator). `PATH` steht als Liste, jeder Ordner eine Zeile, mit Verschieben und einem Hinweis, wenn es einen Ordner nicht gibt. Profile fassen mehrere zusammen und lassen sich an- und ausschalten. Jede Änderung lässt sich zurücknehmen. Die Suche findet die Seite unter „Umgebungsvariablen“ und „PATH“
+- **Hosts-Datei:** eigene Seite im Admin Center (Mini, 30.12.2026). Jede Zeile ist ein Eintrag mit Adresse, Namen, Notiz und Schalter, Ausschalten setzt nur ein `#` davor. Falsche Adressen und doppelte Namen fallen beim Tippen auf. Vor dem Speichern wird der alte Stand gesichert, eigene Kommentare und die Reihenfolge bleiben erhalten. Ändern darf nur ein Administrator, gelten soll es sofort und ohne Neustart
+- **Greifen und verschieben:** Starttaste halten und ein Fenster irgendwo anfassen: links ziehen verschiebt, rechts ziehen ändert die Größe an der nächsten Ecke. Beim Loslassen geht das Startmenü nicht auf. Einrasten geht dabei auch. In Spielen und bei allem, was den Bildschirm füllt, wirkt es nicht (Mini, 30.12.2026), weitere Programme lassen sich ausnehmen. Alt statt der Starttaste ist wählbar, aber nicht ab Werk: Alt und Ziehen brauchen Photoshop, Premiere und Blender selbst
+- **Text vom Bildschirm lesen (Vorbild Text Extractor, Mini, 30.12.2026):** Starttaste+Umschalt+T, Bereich ziehen, der Text liegt in der Zwischenablage. Dieselbe Erkennung wie in „Bildschirmfoto“, alles bleibt auf dem PC. Danach zeigt eine kleine Karte den Text, zum Nachbessern oder Öffnen im Editor. QR-Codes und Tabellen erkennt sie auch, private Fenster bleiben schwarz
+- **Registrierungsvorschau (Mini, 30.12.2026):** im Admin Center. Eine `.reg`-Datei zeigt vor dem Eintragen, was sie ändert: links der Text mit Farben, rechts jeder Schlüssel mit altem und neuem Wert. Löschen ist rot, Heikles wie Autostart, Dienste und Sicherheit steht oben. Einzelne Zeilen lassen sich abwählen, der alte Stand wird vorher gesichert. Ein Doppelklick auf eine `.reg`-Datei öffnet diese Ansicht, statt nur Ja oder Nein zu fragen
+- **Immer vorn:** Starttaste+Strg+T (wie bei den PowerToys, denn Umschalt+T liest Text; Mini hatte zuerst Umschalt+T genannt) heftet das vordere Fenster an, noch einmal löst es wieder. Man sieht am Rand, dass es angeheftet ist
+- **Wach bleiben:** Kachel mit einer Tasse im Kontrollzentrum. Solange sie an ist, geht der Bildschirm nicht aus und der PC nicht in den Ruhezustand. Wahlweise für 30 Minuten, 2 Stunden oder bis man sie ausschaltet. Von Hand sperren geht weiter. Ein Zeichen in der Leiste erinnert daran. Nach einem Neustart ist sie aus
+- **Farbpipette überall:** Starttaste+Umschalt+C, mit Lupe um den Zeiger. Ein Klick kopiert den Farbcode, die letzten Farben bleiben zur Auswahl. Dieselbe Pipette wie in „Bildschirmfoto“ und „Malen“
+- **Befehle in der Suche:** Die Suche mit Starttaste+Leertaste findet auch Befehle, zum Beispiel „Sperren“, „Dunkel“, „WLAN aus“ oder „Papierkorb leeren“. Kein eigenes Fenster dafür. Was löscht oder ausschaltet, fragt vorher Dazu alles aus PowerToys Run und der Befehlspalette (Mini, 30.12.2026): offene Fenster, laufende Programme beenden, Dienste, Einstellungen, Registry, Rechnen und Umrechnen, Datum und Kalenderwoche, Prüfsummen, GUID, Base64, eigene Adresse im Netz und `>` für einen Befehl in der Konsole. Was gemeint ist, erkennt die Suche selbst, Kürzel davor sind möglich und nie nötig. Jede Quelle lässt sich ausschalten. Eine Suche im Internet passiert nur, wenn man sie auswählt
+- **„Meintest du …?“ in der Konsole:** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn. Bei Befehlen, die löschen oder überschreiben, steht er nur zum Nachbessern in der Zeile
+- **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
+- **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist
+- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+- **Bildgröße ändern (Mini, 30.12.2026: „ganz wichtig“):** Rechtsklick auf ein Bild oder viele in „Dateien“. Feste Größen wie Klein, Mittel und Groß, eigene in Pixeln, Prozent oder Zentimetern, einpassen, füllen oder strecken. Dazu Format und Qualität mit der geschätzten Dateigröße. Ab Werk entsteht eine Kopie, das Original bleibt. Aufnahmedaten bleiben oder kommen auf Wunsch weg. Dieselbe Rechnung nutzen „Malen“ und „Fotos“
+- **Hochskalieren (Mini, 30.12.2026):** im selben Fenster, 2-, 3- oder 4-fach, mit Vorher und Nachher zum Schieben. Drei Wege:
+  - **Scharf** ist ab Werk gewählt und kommt ohne KI aus: ein gutes Rechenverfahren, das Kanten glatt hält. Geht auf jedem PC
+  - **Pixelbild** vergrößert ohne Weichzeichnen, für Pixel-Grafik und alte Spiele
+  - **KI-Modell:** Wer mag, legt ein eigenes Modell als ONNX-Datei dazu. Es läuft nur auf dem PC, in einem Prozess ohne Rechte und ohne Netz, erst auf dem Prozessor mit ehrlicher Restzeit, auf der Grafikkarte, sobald das für Programme geht. NyuOS bringt keines mit, bis eines mit passender Lizenz ausgesucht ist. Die Laufzeit ist dieselbe wie bei der Texterkennung. Modelle zum Entrauschen und für „Hintergrund entfernen“ kommen später auf demselben Weg dazu
+- **Wer blockiert die Datei?** Steht direkt in der Meldung von „Dateien“, siehe Abschnitt 11
+- **Vorschau für mehr Dateiarten** in „Dateien“, siehe Abschnitt 11
+
+**Noch nicht entschieden**
+
+- **Einfügen als …:** Kopiertes als reinen Text, Markdown oder anderes einfügen
+- **Mehrere virtuelle Schreibtische**
+
+**Gibt es schon oder steht woanders im Plan:** Regler für jedes Programm, Spielmodus, Fokus, Suche wie Spotlight, Verlauf der Zwischenablage, Hell und Dunkel nach Uhrzeit, Lineal und Text lesen („Bildschirmfoto“)
 
 ### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
@@ -1334,8 +1437,15 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
-- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
+- **Umrechnen:** metrisch und imperial in beide Richtungen: Länge, Fläche, Volumen, Gewicht, Tempo, Temperatur, dazu Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
+- **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
+- **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
+- **Gehalt:** Brutto-Netto-Rechner für Deutschland: Steuerklasse, Kinder, Kirchensteuer, Krankenkasse. Er rechnet nach dem amtlichen Ablaufplan des Bundesfinanzministeriums, Werte je Jahr, das Jahr steht dabei. Fehlen Werte für ein neues Jahr, sagt er das. Keine Steuererklärung
+- **Kleines Fenster:** nur Anzeige und Tasten, bleibt über allen anderen Fenstern
+- **Variablen:** Ergebnisse unter a, b, c und so weiter merken und in der nächsten Rechnung benutzen
+- **Einfügen:** Eine ganze Rechnung lässt sich hineinkopieren, mit Komma oder Punkt
+- **Ideen, noch nicht entschieden:** Statistik, Brüche als Ergebnis, Gleichungen lösen, Taste für Mehrwertsteuer, Verlauf durchsuchen und speichern, Rabatt und Rechnung teilen
 - **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
 - **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
 - **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
@@ -1347,20 +1457,208 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
 - **Danach** liegt das Bild in der Zwischenablage und unter „Bilder\Screenshots“. Eine kleine Vorschau unten rechts führt zum Bearbeiten
-- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Geschwärztes ist wirklich weg und nicht nur überdeckt
+- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Solange man bearbeitet, lässt sich jeder Schritt zurücknehmen. Beim Speichern und Kopieren wird alles fest ins Bild gebrannt (Mini, 30.12.2026), Geschwärztes ist dann wirklich weg und nicht nur überdeckt
 - **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
 - **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
-- **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
+- **Verdecken:** schwärzen, verpixeln oder weichzeichnen. Verpixeltes und Weichgezeichnetes lässt sich bei Text manchmal zurückrechnen. Deshalb bleibt Schwärzen der Vorschlag für Geheimes, und verpixelt wird mit etwas Zufall
+- **Video und GIF:** Bereich, Fenster oder Bildschirm aufnehmen, mit Pause, danach vorn und hinten kürzen. Video mit Ton, GIF ohne
+- **Lange Seite:** rollt ein Fenster von selbst durch und setzt es zu einem Bild zusammen
+- **Text lesen (O1):** Text aus dem Bild auswählen und kopieren, auch QR-Codes. Einen Link öffnet er nie von selbst. Alles bleibt auf dem PC
+- **Messen und Farben:** Lineal für Abstände in Punkten, Pipette mit Farbcode zum Kopieren
+- **Anheften:** Eine Aufnahme bleibt als kleines Fenster über allen anderen
+- **Verlauf:** die letzten Aufnahmen zum Wiederfinden. Gelöschte verschwinden auch dort
+- **Mauszeiger:** wählbar, ob er mit aufs Bild kommt. Ab Werk nicht
+- **Fester Ordner:** ein eigenes Tastenkürzel, das ohne Nachfrage in einen gewählten Ordner speichert
+- **Kommt nicht (Mini, 30.12.2026):** Übersetzen. Ein Schmuckrahmen um Fenster ist nicht nötig
+- **Reihenfolge:** zuerst Aufnehmen, Bearbeiten, Verlauf, Messen und Anheften, dann lange Seite, zuletzt Texterkennung und Video, denn dafür fehlen noch Grundlagen (O1 und 9.2a)
 
 ### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
-- **Stift und Finger** auf Tablets und Convertibles, mit Druck
-- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig
+- **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
+- **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung. In der Pinselwerkstatt baut man eigene. Photoshop-Pinsel (`.abr`) lassen sich laden, zuerst nur die Pinselspitze: Das Format ist nicht offen beschrieben, Vorlage zum Nachlesen sind Krita und GIMP. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert
+- **Beim Zeichnen:** Linien glätten, am Ende einer Form kurz halten macht sie sauber, Verwischen, Verflüssigen, Symmetrie (zwei Seiten, vier Seiten, Kreis), Farbe auf eine Fläche ziehen zum Füllen, Vorlage daneben anheften
+- **Ebenen:** Deckkraft, Mischarten, Deckendes sperren, Schnittmaske, umsortieren, zusammenlegen
+- **Farben:** Farbkreis, passende Farben dazu, eigene Paletten speichern, Farbverläufe
+- **Pixelbilder:** Raster, harte Kanten, Vergrößern ohne Weichzeichnen. Das Raster erscheint beim Heranzoomen von selbst
+- **Filter:** Helligkeit, Kontrast, Sättigung, Weichzeichnen, Schärfen, mit Vorschau
+- **Hintergrund entfernen:** zuerst über Farbe und Kanten. Für Fotos mit Personen braucht es ein Modell wie bei der Motiverkennung, das ist noch offen
+- **Spiegeln** waagerecht und senkrecht
+- **Zeitraffer:** das Entstehen des Bildes als Video, abschaltbar. Braucht 9.2a
+- **Stift und Finger** auf Tablets und Convertibles, mit Druck. Zwei Finger tippen heißt rückgängig, drei Finger wiederholen
+- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig. Bilder mit Ebenen speichert es als OpenRaster (`.ora`), das lesen auch Krita und GIMP
+- **Reihenfolge:** zuerst Grundwerkzeuge, Ebenen, Pinsel, Symmetrie und Raster, dann Filter und Verflüssigen, zuletzt Zeitraffer und Hintergrund entfernen bei Fotos
 - **Dieselben Werkzeuge** wie beim Bearbeiten eines Bildschirmfotos, nur einmal gebaut. Fotos verbessern bleibt bei „Fotos“
 - **`mspaint`** öffnet es. Auch einzeln für Windows (W1)
+
+### Grafiktabletts (Wunsch vom 30.12.2026)
+
+Entwurf freigegeben am 30.12.2026: `entwuerfe/2026-12-30/grafiktablett*.png` im Repo NyuOS-Design.
+
+Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon S620** (8192 Druckstufen, zwei Tasten am Stift, vier am Tablett).
+
+- **G1 Lesen:** Tabletts über USB-HID im Kern, zuerst das S620. Danach die Geräte aus den Beschreibungen von [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) (368 Dateien am 30.12.2026, je Gerät Größe, Druckstufen, Tasten und Kennung als JSON). Welches Format die Daten haben, steht dort in C#, das schreiben wir in Rust selbst
+- **Lizenz:** OpenTabletDriver steht unter LGPL-3.0. Vor dem Mitliefern der Beschreibungen klären, wie sie gekennzeichnet werden müssen und ob sie als eigene Dateien daneben liegen
+- **G2 Programme:** `WM_POINTER` mit Druck und Neigung, dazu `wintab32.dll`, denn viele Malprogramme und Photoshop fragen danach. Ohne beides bewegt das Tablett nur die Maus
+- **G3 Einstellen:** Einstellungen, Bluetooth & Geräte, Grafiktablett: Fläche auf dem Tablett, Bildschirm, Seitenverhältnis halten, Druckkurve mit Probefeld, Tasten belegen, drehen für Linkshänder. Eigene Einstellungen je Programm. Erkannt wird das Tablett von selbst
+- **Zielfläche (Mini, 30.12.2026):** Ab Werk wählt man einen Bildschirm. Wer will, nimmt nur einen Teil davon und zieht dort ein Rechteck auf. Absolut oder relativ (wie eine Maus, mit Tempo) lässt sich umschalten. An den Kanten zeigt die Maus den Pfeil in zwei Richtungen
+- **G4 Von OpenTabletDriver übernehmen:** `settings.json` hineinziehen übernimmt Fläche, Bildschirm, Druckschwelle, Tasten und relativen Modus. Was sich nicht übernehmen lässt, etwa eigene Filter, steht danach mit Namen da. Eigene Gerätebeschreibungen lassen sich genauso laden
+- **Erweiterungen von OpenTabletDriver** sind .NET-Programme. Sie laufen nicht im Kern. Möglich wird das erst mit .NET, dann in einem eigenen Prozess mit wenig Rechten. Ob das geht, ist noch offen
+- **G5 iPad mit Apple Pencil als Grafiktablett (Mini, 30.12.2026, Testgerät iPad mit Pencil Pro):**
+  - **Ohne App:** QR-Code scannen, Safari öffnet eine Seite vom eigenen PC. Druck und Neigung kommen dort an, die Stiftspitze auch schon kurz vor dem Berühren. Handballen zählt nicht als Stift
+  - **Mit der NyuOS-App (N1):** dazu Drehen um die eigene Achse, Zusammendrücken und Rückmeldung zum Fühlen. Safari liefert Drehen nicht verlässlich und Zusammendrücken gar nicht (nachgelesen am 30.12.2026 im Quelltext von WebKit)
+  - **Bild:** wahlweise nur als Zeichenfläche oder mit dem Bild von „Malen“ auf dem iPad. Das zweite braucht schnelles Videopacken (9.2a)
+  - **Sicher:** nur nach dem Koppeln, verschlüsselt und nur im eigenen Netz. Das iPad darf nur zeichnen, keine Tasten senden. Eine Anzeige zeigt, wenn es verbunden ist, ein Klick trennt
+  - **Offen:** Das Zertifikat für die Seite, Safari verlangt HTTPS für die ganz feine Stiftspur. Safari verliert nach dem Wechsel in eine andere App die Verbindung, die Seite muss sich neu verbinden
+  - **USB-C-Kabel** erst später, dafür gibt es keinen amtlich beschriebenen Weg. Procreate selbst gibt den Stift nicht an andere Geräte weiter
+- **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
+- **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
+
+### Bild in Bild und Nachtlicht (Wunsch vom 30.12.2026)
+
+- **Bild in Bild:** ein Video läuft klein über allem weiter. **Ab Werk aus**, weil es nicht alle mögen. Anschalten in den Einstellungen unter Fenster, danach gibt es den Knopf im eigenen Player und in Browsern
+  - Das kleine Fenster lässt sich ziehen, in der Größe ändern und rastet weich in den Ecken ein. Darauf nur Pause, zurück zum Fenster und Schließen
+  - Browser bringen ihr Bild in Bild selbst mit, das bleibt, wie die Seite es anbietet. NyuOS öffnet nie von sich aus eins, solange der Schalter aus ist
+  - Geschützte Videos bleiben geschützt. Im Spielmodus und bei Vollbild auf demselben Bildschirm tritt es zurück
+- **Nachtlicht:** abends werden die Farben wärmer und morgens wieder normal
+  - Zeitplan: aus, feste Uhrzeiten oder **nach Sonnenstand**, mit demselben Ort und derselben Rechnung wie Hell und Dunkel. Wer beides nach der Sonne laufen lässt, stellt den Ort nur einmal ein
+  - Der Übergang dauert ungefähr eine Stunde, damit man ihn nicht sieht. Stärke mit Regler, beim Ziehen sofort sichtbar
+  - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
+  - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
+
+### Home Assistant und Widgets (Wunsch vom 30.12.2026)
+
+- **Verbinden:** NyuOS findet Home Assistant im eigenen Netz, weil es sich dort selbst ankündigt (mDNS). Die Adresse geht auch von Hand. Anmelden läuft über die Seite von Home Assistant, das Kennwort sieht NyuOS nie. Der Zugang liegt im Speicher aus P2 und lässt sich in Home Assistant jederzeit zurücknehmen
+- **Widgets:** kleine Karten auf dem Schreibtisch und dem Sperrbildschirm, auf Wunsch auch im Kontrollzentrum
+  - Lichter mit Helligkeit und Farbe, Schalter, Heizung, Rollläden, Szenen, Sensoren mit Verlauf, Wetter, Energie, Musik, Kamerabild
+  - Klick oder Ziehen wirkt sofort. Kommt keine Antwort, springt die Karte zurück und sagt es
+  - Größe in Stufen, sie rasten aneinander ein. Fenster liegen immer darüber
+  - Auf dem Sperrbildschirm zeigen sie nur, was man dafür erlaubt. Schlösser, Tore und Alarm gehen nie ohne Entsperren
+- **Mehr als Home Assistant:** Dieselben Karten zeigen auch Uhr, Timer, Kalender, Wetter, Akku und Musik. Programme dürfen eigene mitbringen, sie laufen in einem eigenen Prozess ohne Rechte
+- **In der Suche:** „Licht Büro aus“ als Vorschlag. Kommt mit der Befehlspalette
+- **Der PC in Home Assistant:** auf Wunsch meldet NyuOS an, aus, gesperrt, Akku und was gerade läuft. Ab Werk aus, jede Angabe einzeln. Sperren oder Herunterfahren von dort ist ein eigener Schalter
+- **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
+- **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
+- **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
+- **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf. Vorher ein Entwurf
+
+### Ideenfläche (Wunsch vom 30.12.2026)
+
+Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
+
+- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
+- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
+- **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
+- **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
+- **Aufgaben:** mit Datum und Erinnerung. „Heute“ sammelt sie aus allen Flächen, auf Wunsch als Widget auf dem Schreibtisch
+- **Mit einer KI verbinden:** ab Werk aus. Verbunden wird sie über Mello (M1), also auch mit eigenem Server statt Cloud
+  - Sie sortiert Zettel, fasst zusammen, macht aus einer Idee eine Aufgabenliste, beantwortet Fragen zur Fläche und legt Ideen dazu
+  - Ihre Vorschläge liegen erst blass daneben. Übernehmen oder wegwischen entscheidet der Mensch, alles lässt sich zurücknehmen
+  - Sie sieht nur die Flächen, für die man es erlaubt. Wohin etwas geschickt wird, steht sichtbar oben
+- **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
+- **Auch für Windows,** wie die anderen Apps
+- **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+
+### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
+
+Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die Automationen sind eine eigene App für alle und bauen darauf auf, so wie Power Automate bei Windows.
+
+**AU1: Aufgabenplaner im Admin Center**
+
+- **Stand:** Der Dienst und die COM-Schnittstelle von Windows laufen schon (`taskschd`), Programme legen darüber Aufgaben an. Es fehlen die Oberfläche und ein Teil der Auslöser
+- **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
+- **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
+- **Was der Dienst noch lernen muss:** Auslöser für Leerlauf, Ereignisse und Sitzungen, Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, zufällige Verzögerung, Priorität. Heute lehnt er sie ab oder merkt sie nur. Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie
+
+**AU2: App „Automationen“**
+
+- **Fläche mit Bausteinen,** die man mit Linien verbindet, Vorbild n8n. Links der Auslöser, danach die Schritte. Für Einfaches reicht ein Satz: „Wenn das passiert, dann mach das“
+- **Auslöser:** Uhrzeit, Anmelden, Sperren, Datei neu oder geändert, Laufwerk oder Gerät angesteckt, Netzwerk gewechselt, Programm gestartet oder beendet, Akkustand, Tastenkürzel, Stream Deck, Home Assistant, neue Mail, Aufruf über eine Adresse im eigenen Netz (Webhook)
+- **Schritte:** Programme und Arbeitsbereiche öffnen, Dateien verschieben, umbenennen, umwandeln und packen, Mitteilung, Ton und Lautstärke, Einstellungen wie Dunkel oder Nachtlicht, PowerShell und Python, Anfrage an eine Webseite (HTTP), Mail, Discord, Home Assistant, Zettel in die Ideenfläche, KI über Mello (M1)
+- **Dazwischen:** wenn und sonst, für jedes Element, warten, zusammenführen, Text und Werte umformen, bei Fehlern nochmal oder anderer Weg
+- **Ausprobieren:** einzelne Schritte laufen lassen und an jeder Linie sehen, welche Daten durchgehen. Bei Schritten, die löschen, senden oder etwas nach außen ändern, gibt es einen Probelauf ohne Wirkung
+- **Verlauf:** jeder Lauf mit Zeit, Ergebnis und Fehler. Ab dem fehlgeschlagenen Schritt noch einmal starten
+- **Vorlagen** zum Anpassen, zum Beispiel „Downloads sortieren“, „Aufnahmen aufs NAS“, „Stream vorbereiten“
+- **Mit KI bauen:** beschreiben, was passieren soll. Der Vorschlag liegt blass auf der Fläche und läuft erst, wenn man ihn übernimmt. Ab Werk aus
+- **Sicherheit:** Jede Automation bekommt nur die Rechte, die ihre Schritte brauchen, und fragt beim Einschalten danach. Zugänge und Schlüssel liegen im Speicher aus P2, nie in der Automation. Geteilte Automationen von anderen starten ausgeschaltet und zeigen vorher, was sie tun. Webhooks sind ab Werk aus und nur mit eigenem Schlüssel erreichbar
+- **Gegen Schleifen:** Eine Automation, die sich selbst auslöst, wird angehalten und gemeldet
+- **Läuft im Hintergrund** über den Aufgabenplaner, auch wenn die App zu ist
+
+**AU3: Automationen im Admin Center:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App.
+
+- **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
+- **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1. Vorher ein Entwurf
+
+### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
+
+Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem Windows zusammenpassen.
+
+**Das Programm „Remotedesktop“ (wie `mstsc`):**
+
+- **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
+- `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
+- Vollbild mit einer Leiste, die oben verschwindet. Mehrere Verbindungen als Tabs oder eigene Fenster. Bildgröße und Skalierung passen sich beim Ziehen des Fensters an
+- Zwischenablage mit Text, Bildern und Dateien, Ton in beide Richtungen, dazu Laufwerke, Drucker, Kamera und mehrere Bildschirme, jedes einzeln freigegeben. Laufwerke sind ab Werk aus
+- Tastenkürzel gehen im Vollbild an den anderen Rechner, umschaltbar
+- Gateway und Verbindungen über einen Vermittler (RD Gateway, RD Web), denn Firmen nutzen das
+- Kennwörter liegen im Speicher aus P2, nie in der `.rdp`-Datei
+- **Schutz:** nur mit Anmeldung vor dem Verbindungsaufbau (NLA) und TLS. Ein unbekanntes Zertifikat wird einmal gezeigt und gemerkt, ändert es sich, warnt NyuOS deutlich. Was vom anderen Rechner kommt, wird in einem eigenen Prozess ohne Rechte entpackt
+
+**NyuOS fernsteuern lassen:**
+
+- **RD2:** ab Werk aus. Anschalten in den Einstellungen unter System, dann verbindet sich jeder RDP-Client, auch `mstsc` von Windows und die Apps auf Handy und Tablet
+- Man meldet sich mit dem eigenen Benutzer an und findet seine Sitzung, wie man sie verlassen hat. Der Bildschirm am Gerät ist solange gesperrt
+- Nur mit NLA und TLS, nur für ausgewählte Benutzer, ab Werk nur im eigenen Netz. Zu viele falsche Versuche sperren den Absender für eine Weile. Eine Anzeige in der Leiste zeigt, wer verbunden ist, ein Klick trennt
+- Schnell bleibt es durch Übertragen nur der geänderten Teile, bei Video mit H.264 (hängt an 9.2a)
+- **Hilfe geben:** jemanden mit Code einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen. Kommt nach RD2
+
+**Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
+
+**Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
+
+### Keine Attrappen bei Windows-Funktionen (Mini, 30.12.2026)
+
+Eine Funktion, die Erfolg meldet und nichts tut, führt Programme in die Irre. Spotify hing an `CoIncrementMTAUsage`, das nur so tat, als würde es zählen.
+
+- Neue und geänderte Funktionen tun, was Windows tut, gemessen an echtem Windows
+- Geht etwas noch nicht, kommt der passende Fehler zurück. Dann nimmt das Programm seinen Ersatzweg oder sagt, was fehlt
+- Alle vorhandenen Attrappen werden aufgelistet und nach Schaden sortiert abgearbeitet, zuerst die, auf die Browser, .NET, Office und Spiele bauen
+
+### Liste der Attrappen (Stand 30.12.2026)
+
+Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig, rund 1017 sagen ehrlich ab, rund 337 feste Antworten sind harmlos. Der Kernel und Funktionen, die nur einen Teil tun, sind noch nicht durchgesehen. Die Reihenfolge:
+
+1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig), `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `_set_invalid_parameter_handler`, `_set_purecall_handler`, `_register_thread_local_exe_atexit_callback`, `Beep`
+2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten)
+3. **Warten:** `MsgWaitForMultipleObjectsEx`, `CoWaitForMultipleHandles`, Gruppen bei `CreateThreadpoolWork`
+4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetNumberFormat` und Verwandte antworten immer deutsch
+5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`, `CertControlStore`, `SHQueryUserNotificationState`, `FlashWindow`
+6. **Fehler abfangen:** `_set_se_translator`, `signal`
+7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`
+8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen
+
+Danach die großen ehrlichen Lücken: Direct3D und DXGI, Media Foundation, `SendInput` und Raw Input, `DwmSetWindowAttribute`, WebSockets in WinHTTP, `Cred*`, Eingabemethoden, Typbibliotheken.
+
+### Controller (Wunsch vom 30.12.2026)
+
+Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bisher ganz.
+
+| Gerät | Über Kabel | Drahtlos | Besonderes |
+|---|---|---|---|
+| Xbox 360, One, Series | eigene Sprache von Microsoft, kein HID | Bluetooth, Funkstick später | Vibration, auch in den Schultertasten |
+| PlayStation: DualShock 4, DualSense | HID | Bluetooth | Touchpad, Licht, Bewegung. Die Tasten mit Widerstand am DualSense brauchen eigene Befehle |
+| Nintendo Switch: Pro Controller, Joy-Cons | HID mit eigenem Start | Bluetooth | zwei Joy-Cons als einer oder einzeln, Bewegung. Switch-2-Controller vorher prüfen |
+| Wii-Fernbedienung, dazu Nunchuk und Classic Controller | nur mit Adapter | Bluetooth | Bewegung. Zeigen braucht eine Sensorleiste, zwei Lichtpunkte reichen |
+| Andere Controller, Lenkräder, Joysticks, Arcade-Sticks | HID | je nach Gerät | erkannt an der Beschreibung des Geräts, Tasten lassen sich zuordnen |
+
+- **SP1 Lesen:** über USB zuerst Xbox, DualSense und alles mit normalem HID. Bluetooth kommt mit 6.12
+- **SP2 Für Programme:** XInput (`xinput1_4`, `1_3`, `9_1_0`), DirectInput (`dinput8`), Raw Input und `Windows.Gaming.Input`. Viele Spiele kennen nur Xbox, darum meldet NyuOS andere dort auf Wunsch als Xbox-Controller. Spiele, die PlayStation-Tasten selbst können, sehen den echten. Nie beides zugleich, sonst zählt jeder Druck doppelt
+- **SP3 Einstellungen, Spiele, Controller:** Bild des Geräts, das jeden Druck zeigt, dazu Akku, Vibration testen, tote Zone, Tasten umlegen, je Spiel ein Profil, Reihenfolge der Spieler
+- **SP4 NyuOS mit dem Controller bedienen:** Startmenü, Bildschirmtastatur und Kontrollzentrum, abschaltbar. In Spielen gehört der Controller allein dem Spiel
+- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Sie steht unter der Zlib-Lizenz und darf mitgeliefert werden
+- Geräte zum Testen: noch offen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
@@ -2013,6 +2311,24 @@ Farben jedes Monitors anpassen, auch mit dem Handy, ähnlich wie „Smart Calibr
 - Programme bekommen die Korrektur nur gemeldet. Verstellen darf sie nur die Seite in den Einstellungen
 
 **In der VM** ändert der Abgleich nur das Bild im Fenster von NyuOS, nicht den Monitor selbst. Aussagekräftig ist er erst auf einem echten PC.
+
+### Webcams, Cam Link und Netzwerkkameras (Wunsch vom 30.12.2026)
+
+Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: OBS, Discord, Teams, Browser.
+
+- **Elgato Cam Link 4K (Mini: „wichtig“):** meldet sich als gewöhnliche USB-Webcam (UVC), einen eigenen Treiber braucht sie nicht. Neu ist die Menge: 4K mit 30 Bildern kommt unkomprimiert, das sind rund 3 Gbit/s über USB 3. Dafür muss der USB-Treiber große Datenmengen ohne Aussetzer liefern, und das Bild geht ohne Umkopieren weiter
+  - NyuOS zeigt, was gerade ankommt, zum Beispiel „4K, 30 Bilder, kein Signal“, und warnt, wenn sie an USB 2 hängt
+  - Vorher nachsehen: genaue Formate, und wie Linux mit bekannten Eigenheiten des Geräts umgeht. Ton aus dem HDMI-Signal, falls das Gerät ihn als USB-Ton anbietet
+  - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
+- **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
+- **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
+- **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
+  - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
+  - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
+  - Danach ist sie eine normale Webcam für alle Programme. Name und Kennwort liegen im Speicher aus P2. Schwenken und Zoomen, wo die Kamera es anbietet
+  - Bricht die Verbindung ab, verbindet NyuOS von selbst neu, das Programm behält seine Kamera
+  - Erlaubnis je Programm und das Zeichen in der Leiste gelten hier genauso
+- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras nach 9.2a
 
 ### Handy als Kamera (Wunsch vom 26.12.2026)
 
@@ -3804,6 +4120,23 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | Websuche im Suchfeld | Zeile „Im Web suchen“ an | Getipptes geht erst mit dem Klick hinaus, abschaltbar |
 | AI-Agent | aus | nicht installiert, keine Verbindung |
 
+**Auch Programme und Helfer zum Auswählen (Mini, 30.12.2026):** Viele der neuen Sachen lässt man beim Einrichten gleich mit installieren oder weg. Dafür bekommt die Seite Gruppen. Jede hat ein Symbol, einen Satz Erklärung und die Größe, ein Klick wählt sie ganz oder auf Wunsch einzeln:
+
+| Gruppe | Inhalt |
+|---|---|
+| Bilder und Zeichnen | „Malen“, Grafiktabletts und iPad als Tablett, Hochskalieren |
+| Musik und Video | Player, Soundboard |
+| Aufnehmen und Vortragen | Zoomen und Zeichnen, Klicks zeigen, Streamer-Modus |
+| Für mehrere PCs | Maus ohne Grenzen, Abgleich |
+| Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
+| Geräte | Stream Deck, Leuchtgeräte |
+
+- **Immer dabei** ist nur, was zum System gehört und kaum Platz braucht: „Dateien“, Einstellungen, Systemmonitor, Konsole, Editor, Rechner, Bildschirmfoto, Fenster einrasten, Immer vorn, Schnellvorschau
+- **Weglassen heißt nicht installiert,** nicht nur ausgeblendet: Die Teile sind Pakete von NyuPack. Nachholen und Entfernen geht jederzeit in den Einstellungen unter „Zusätze“
+- **Bei Bedarf fragt NyuOS einmal:** Wer ein Stream Deck oder ein Tablett ansteckt oder eine passende Datei öffnet, bekommt den Zusatz mit einem Klick angeboten. „Nein“ gilt dauerhaft für dieses Gerät
+- Ohne Internet installiert NyuOS aus dem Abbild, was darin liegt, und holt den Rest später nach. In der Antwortdatei stehen dieselben Gruppen
+- Welche Zusätze ins Abbild kommen und wie die Gruppen genau heißen, entscheidet der Entwurf der Seite
+
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
 - **Aus heißt wirklich aus:** kein Dienst, kein Hintergrundprozess, keine Netzwerkverbindung. Der AI-Agent wird gar nicht erst installiert.
@@ -4594,6 +4927,71 @@ Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
 **Fertig ist Y1, wenn** eine Richtlinie aus dem eigenen Editor und eine aus einer fremden ADMX-Vorlage wirken, das Schloss zeigen und in `gpresult` stehen. **Fertig ist Y2, wenn** ein NyuOS-PC ohne Änderung am Server beitritt, die Anmeldung auch ohne Server geht und dieselbe Richtlinie auf Windows und NyuOS gleich wirkt. **Fertig ist Y3, wenn** ein Windows-PC und ein NyuOS-PC derselben Domäne auf NyuOS Server beitreten und ihre Richtlinien bekommen.
 
 **Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
+
+### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
+
+Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Seite im Admin Center. Der gewohnte Name (`devmgmt.msc` und so weiter) öffnet gleich die richtige Seite, auch aus der Suche und mit `mmc.exe` davor. Die Namen sind am 30.12.2026 auf Windows 11 Pro nachgesehen.
+
+| Windows | Seite im Admin Center | Stand |
+|---|---|---|
+| `services.msc` | Dienste | gebaut |
+| `eventvwr.msc` | Ereignisse | gebaut |
+| `lusrmgr.msc` | Benutzer und Gruppen | gebaut, Aufruf mit diesem Namen prüfen |
+| `devmgmt.msc` | Geräte-Manager | Stand im Abschnitt „Admin Center“ |
+| `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
+| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd`. Einzelheiten unter „Aufgabenplaner und Automationen“ |
+| `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
+| `WF.msc` | Firewall mit Regeln | offen |
+| `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
+| `perfmon.msc` | Leistung, mit Aufzeichnung über Zeit | offen, der Systemmonitor zeigt schon das Aktuelle |
+| `gpedit.msc`, `secpol.msc`, `rsop.msc` | Richtlinien, samt „was gilt hier und woher kommt es“ | offen, nur Richtlinien, die in NyuOS etwas tun |
+| `printmanagement.msc` | Drucker und Warteschlangen | offen |
+| `virtmgmt.msc` | Hyper-V auf anderen Servern | offen, nächster Abschnitt |
+| `tpm.msc` | Sicherheitschip | offen, nach E4 |
+| `comexp.msc` | Komponenten (COM) | offen, für Fachleute, weit hinten |
+| `WmiMgmt.msc` | WMI | offen, braucht WMI |
+| `azman.msc` | Autorisierung | weit hinten, kaum genutzt |
+| `compmgmt.msc` | Übersicht des Admin Centers | offen |
+
+- Auch andere PCs und Server lassen sich damit verwalten, wenn man dort Administrator ist
+- Reihenfolge: Aufgaben, Zertifikate, Firewall, Freigaben, Datenträger, Leistung, Richtlinien, Drucker, dann der Rest
+- Snap-ins fremder Hersteller bleiben ein eigener, späterer Schritt
+
+### Hyper-V-Server verwalten (Mini, 30.12.2026)
+
+NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigenen Hypervisor braucht es dafür nicht.
+
+- **HV1:** Server hinzufügen und seine VMs sehen: Zustand, Prozessor, Speicher, Laufzeit. Starten, herunterfahren, anhalten, Prüfpunkte anlegen und zurückgehen. Mehrere Server in einer Liste
+- **HV2:** Bildschirm einer VM öffnen, auch bevor ihr System läuft. Das geht über RDP und baut auf RD1 auf
+- **HV3:** VMs anlegen und ändern: Speicher, Prozessoren, Datenträger, Netz, virtuelle Switches. Exportieren, verschieben, Replikat
+- **Weg:** die Verwaltung von Windows aus der Ferne (WinRM) mit den WMI-Klassen von Hyper-V. Vorher nachlesen, was davon beschrieben ist und wie die Anmeldung im Firmennetz läuft (Kerberos)
+- **Schutz:** nur verschlüsselt und mit Anmeldung, Kennwörter im Speicher aus P2. Ausschalten und Löschen fragt nach und nennt die VM beim Namen
+- Später mit derselben Oberfläche auch Proxmox und andere
+- **Fertig ist HV1, wenn** man auf einem echten Hyper-V-Server eine Test-VM starten, sichern und zurücksetzen kann
+
+**Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
+
+### Visualizer im Player (Mini, 30.12.2026)
+
+Wie früher im Windows Media Player, aber modern, so wie bei NCS.
+
+- Acht Stile: Cover, Ring, Strahlen, Kugel, Balken, Wellen, Tunnel, Sterne. Taste V wechselt
+- In der Mitte das Cover, ein eigenes Logo, das NyuOS-Zeichen oder nichts. Ein Bild lässt sich einfach hineinziehen. PNG und SVG mit durchsichtigem Rand
+- Farben vom Cover, vom Akzent oder weiß. Hintergrund aus Farbe, Schwarz oder einem eigenen Bild
+- Regler für Ausschlag, Weich und Leuchten, dazu Pulsieren im Takt und der Titel
+- „Sanft“ ist ab Werk an und verhindert Blitzen, wichtig bei lichtempfindlicher Epilepsie. Bei „weniger Bewegung“ zeigt der Player von selbst das Cover
+- Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
+- Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
+- **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026, Entwurf freigegeben):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+  - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
+  - Das Mikrofon kommt nie hinein, außer man wählt es
+  - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme
+  - Bei Stille blendet es sich aus. In Spielen, bei Vollbild, verdeckt und im Akkubetrieb ruht es
+- **Als Video speichern:** quer, quadrat oder hochkant, 1080p oder 4K mit 60 Bildern, Musik dabei. Hängt am Video-Encoder (9.2a)
+- Geht auch mit dem Ton des ganzen PCs, zum Beispiel für Spotify, und als eigenes Fenster ohne Rand für OBS
+- Später eigene Stile als Zusatz: eine kleine Datei mit einem Shader, abgeschottet ausgeführt
+- **Fertig, wenn** Bild und Schlag bei Boxen und AirPods Pro sichtbar zusammenpassen und 60 Bilder in 4K gehalten werden
 
 ### Datenträger und Abbilder im Admin Center (Wunsch vom 26.12.2026)
 
