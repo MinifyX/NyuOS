@@ -4880,6 +4880,49 @@ Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
 
 **Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
 
+### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
+
+Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Seite im Admin Center. Der gewohnte Name (`devmgmt.msc` und so weiter) öffnet gleich die richtige Seite, auch aus der Suche und mit `mmc.exe` davor. Die Namen sind am 30.12.2026 auf Windows 11 Pro nachgesehen.
+
+| Windows | Seite im Admin Center | Stand |
+|---|---|---|
+| `services.msc` | Dienste | gebaut |
+| `eventvwr.msc` | Ereignisse | gebaut |
+| `lusrmgr.msc` | Benutzer und Gruppen | gebaut, Aufruf mit diesem Namen prüfen |
+| `devmgmt.msc` | Geräte-Manager | Stand im Abschnitt „Admin Center“ |
+| `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
+| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd` |
+| `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
+| `WF.msc` | Firewall mit Regeln | offen |
+| `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
+| `perfmon.msc` | Leistung, mit Aufzeichnung über Zeit | offen, der Systemmonitor zeigt schon das Aktuelle |
+| `gpedit.msc`, `secpol.msc`, `rsop.msc` | Richtlinien, samt „was gilt hier und woher kommt es“ | offen, nur Richtlinien, die in NyuOS etwas tun |
+| `printmanagement.msc` | Drucker und Warteschlangen | offen |
+| `virtmgmt.msc` | Hyper-V auf anderen Servern | offen, nächster Abschnitt |
+| `tpm.msc` | Sicherheitschip | offen, nach E4 |
+| `comexp.msc` | Komponenten (COM) | offen, für Fachleute, weit hinten |
+| `WmiMgmt.msc` | WMI | offen, braucht WMI |
+| `azman.msc` | Autorisierung | weit hinten, kaum genutzt |
+| `compmgmt.msc` | Übersicht des Admin Centers | offen |
+
+- Auch andere PCs und Server lassen sich damit verwalten, wenn man dort Administrator ist
+- Reihenfolge: Aufgaben, Zertifikate, Firewall, Freigaben, Datenträger, Leistung, Richtlinien, Drucker, dann der Rest
+- Snap-ins fremder Hersteller bleiben ein eigener, späterer Schritt
+
+### Hyper-V-Server verwalten (Mini, 30.12.2026)
+
+NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigenen Hypervisor braucht es dafür nicht.
+
+- **HV1:** Server hinzufügen und seine VMs sehen: Zustand, Prozessor, Speicher, Laufzeit. Starten, herunterfahren, anhalten, Prüfpunkte anlegen und zurückgehen. Mehrere Server in einer Liste
+- **HV2:** Bildschirm einer VM öffnen, auch bevor ihr System läuft. Das geht über RDP und baut auf RD1 auf
+- **HV3:** VMs anlegen und ändern: Speicher, Prozessoren, Datenträger, Netz, virtuelle Switches. Exportieren, verschieben, Replikat
+- **Weg:** die Verwaltung von Windows aus der Ferne (WinRM) mit den WMI-Klassen von Hyper-V. Vorher nachlesen, was davon beschrieben ist und wie die Anmeldung im Firmennetz läuft (Kerberos)
+- **Schutz:** nur verschlüsselt und mit Anmeldung, Kennwörter im Speicher aus P2. Ausschalten und Löschen fragt nach und nennt die VM beim Namen
+- Später mit derselben Oberfläche auch Proxmox und andere
+- **Fertig ist HV1, wenn** man auf einem echten Hyper-V-Server eine Test-VM starten, sichern und zurücksetzen kann
+
+**Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
+
 ### Datenträger und Abbilder im Admin Center (Wunsch vom 26.12.2026)
 
 Zwei Werkzeuge mit Oberfläche: **Datenträger** kann alles, was AOMEI Partition Assistant kann, **Abbilder und Reparatur** alles, was DISM kann. Beide gibt es auch als Befehl (`diskpart`, `dism`), damit Skripte laufen. Verglichen mit der [Funktionsliste von AOMEI](https://www.diskpart.com/compare-edition.html) und Microsofts [DISM-Beschreibung](https://learn.microsoft.com/windows-hardware/manufacture/desktop/dism-reference--deployment-image-servicing-and-management), Stand 26.12.2026. Entwurf `datentraeger-abbilder.png`, freigegeben am 26.12.2026.
