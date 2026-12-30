@@ -25,6 +25,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 - Internet über IPv4 und IPv6.
 - Eine Firewall, die für jedes Programm einzeln fragt.
+- In fremden Netzen eine zufällige Adresse und kein Name, dazu eine Meldung, wenn etwas auf Mithören hindeutet.
 - Getrennte Programme, Rechte für Dateien und ein Schutz vor Programmen, die plötzlich viele Dateien verschlüsseln. Mehr dazu unter [Sicherheit und Datenschutz](Sicherheit-und-Datenschutz.md).
 
 **Technik**

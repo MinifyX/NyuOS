@@ -27,6 +27,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 - **Klang:** Mit Kanälen macht NyuOS in Gesprächen alle gleich laut und dämpft scharfe S-Laute. In Spielen hebt es leise Geräusche an und fängt laute Knalle ab. Jedes davon schaltest du in den Einstellungen unter „Ton“ aus. Musik und System bleiben unverändert.
 - **Klänge des Systems:** In den Einstellungen unter „Ton“ und „Klänge“ steht jeder Anlass, vom Startton bis zum angesteckten Gerät. Du hörst ihn mit dem runden Knopf an, schaltest ihn aus, machst ihn leiser oder nimmst eine eigene WAV-Datei. Deine Änderungen kommen in ein eigenes Schema, mit „NyuOS“ ist alles wieder wie ab Werk.
 - **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie in den Einstellungen unter „Mitteilungen“ aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
+- **Name des PCs:** Den änderst du in den Einstellungen unter „Über dieses System“. Er gilt sofort, ohne Neustart. Dafür brauchst du Administratorrechte.
 - **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.

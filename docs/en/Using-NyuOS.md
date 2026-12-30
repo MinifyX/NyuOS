@@ -27,6 +27,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 - **Sound:** With channels, NyuOS makes everyone in a conversation equally loud and softens sharp S sounds. In games it raises quiet sounds and catches loud bangs. You can turn each of these off in the settings under "Ton" (Sound). Music and system stay unchanged.
 - **System sounds:** In the settings under "Ton" (Sound) and "Klänge" (Sounds) you find every event, from the startup sound to a device being plugged in. The round button plays it. You can turn it off, make it quieter or use your own WAV file. Your changes go into a scheme of your own, and "NyuOS" brings back the defaults.
 - **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the settings under "Mitteilungen" (Notifications), they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
+- **Name of the PC:** You change it in the settings under "Über dieses System" (About this system). It applies right away, without a restart. You need administrator rights for it.
 - **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
