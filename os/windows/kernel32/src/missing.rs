@@ -49,8 +49,10 @@ missing! {
     i32 = 0, ERROR_NOT_SUPPORTED => DebugActiveProcess(1) DebugActiveProcessStop(1) WaitForDebugEvent(2) ContinueDebugEvent(3);
     // Briefkästen, an die jeder kurze Nachrichten schicken kann
     u64 = INVALID_HANDLE, ERROR_NOT_SUPPORTED => CreateMailslotW(4);
+    // Ereignisse zu Dateien im Fadenvorrat. Programme für .NET warten dann selbst.
+    u64 = 0, ERROR_NOT_SUPPORTED => CreateThreadpoolIo(4);
     // Serielle Anschlüsse
-    i32 = 0, NOT_READY => GetCommState(2) SetCommState(2) SetCommTimeouts(2) GetCommTimeouts(2) SetCommBreak(1) ClearCommBreak(1)
+    i32 = 0, NOT_READY => GetCommProperties(2) GetCommState(2) SetCommState(2) SetCommTimeouts(2) GetCommTimeouts(2) SetCommBreak(1) ClearCommBreak(1)
         ClearCommError(3) PurgeComm(2) SetCommMask(2) WaitCommEvent(3) GetCommModemStatus(2) EscapeCommFunction(2);
     // Kennt FAT32 nicht.
     i32 = 0, ERROR_NOT_SUPPORTED => CreateHardLinkA(3) CreateHardLinkW(3) CreateSymbolicLinkA(3) CreateSymbolicLinkW(3)

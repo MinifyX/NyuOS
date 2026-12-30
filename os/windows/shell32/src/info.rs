@@ -239,3 +239,19 @@ pub unsafe extern "system" fn ExtractIconA(instance: u64, file: *const u8, index
     let name = wide_name(file);
     ExtractIconW(instance, name.as_ptr(), index)
 }
+/// Das Symbol zu einer Datei, notfalls das ihrer Art
+#[bridge::export]
+pub unsafe extern "system" fn ExtractAssociatedIconW(_instance: u64, file: *mut u16, index: *mut u16) -> u64 {
+    if file.is_null() || index.is_null() {
+        return 0;
+    }
+    match ExtractIconW(0, file, i32::from(index.read())) {
+        icon @ 2.. => icon,
+        _ => {
+            const ICON: u32 = 0x100;
+            let mut info: Info = core::mem::zeroed();
+            SHGetFileInfoW(file, 0, &mut info, size_of::<Info>() as u32, ICON);
+            info.icon as u64
+        }
+    }
+}

@@ -494,3 +494,16 @@ pub unsafe extern "system" fn GetMaximumProcessorCount(group: u16) -> u32 {
 pub unsafe extern "system" fn GetPackagePathByFullName(name: *const u16, length: *mut u32, _path: *mut u16) -> u32 {
     if name.is_null() || length.is_null() { ERROR_INVALID_PARAMETER } else { 1168 } // ERROR_NOT_FOUND
 }
+/// Sonst nur Makros, aber viele Programme für .NET rufen sie unter diesem Namen.
+#[bridge::export]
+pub unsafe extern "system" fn RtlMoveMemory(target: *mut u8, source: *const u8, length: usize) {
+    core::ptr::copy(source, target, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlFillMemory(target: *mut u8, length: usize, value: u8) {
+    core::ptr::write_bytes(target, value, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlZeroMemory(target: *mut u8, length: usize) {
+    core::ptr::write_bytes(target, 0, length);
+}

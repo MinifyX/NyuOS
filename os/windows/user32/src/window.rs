@@ -1080,6 +1080,11 @@ pub unsafe extern "system" fn AdjustWindowRectEx(rect: *mut Rect, style: u32, me
     *r = Rect::new(r.left - left, r.top - top, r.right + right, r.bottom + bottom);
     1
 }
+/// Rahmen sind für Programme immer gleich breit, die feine Größe setzt der Kernel.
+#[bridge::export]
+pub unsafe extern "system" fn AdjustWindowRectExForDpi(rect: *mut Rect, style: u32, menu: i32, ex_style: u32, _density: u32) -> i32 {
+    AdjustWindowRectEx(rect, style, menu, ex_style)
+}
 #[bridge::export]
 pub unsafe extern "system" fn AdjustWindowRect(rect: *mut Rect, style: u32, menu: i32) -> i32 {
     AdjustWindowRectEx(rect, style, menu, 0)

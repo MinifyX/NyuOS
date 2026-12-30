@@ -131,6 +131,8 @@ mod swaps;
 mod bygone;
 mod words;
 mod dom;
+#[allow(clashing_extern_declarations)]
+mod dotnet;
 mod fern;
 mod guise;
 mod hints;
@@ -399,6 +401,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Schlüssel: OK");
             kept_keys::run();
         }
+        "dotnet-zeigen" => crate::print(dotnet::run()),
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "einbau" => {
             installs::run();
@@ -457,6 +460,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&images::run(), include_str!("images.txt"));
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
+            same(&dotnet::run(), include_str!("dotnet.txt"));
             say!("Kleinigkeiten: OK");
         }
         "drucken" => papers::run(),
