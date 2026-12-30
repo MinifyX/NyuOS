@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Aus Zeichen werden Bilder: `IDWriteGlyphRunAnalysis`, dazu die Vorgaben der Glättung
-use crate::{face::{Face, Run, BOLD, OBLIQUE, SLANT, WIDER}, kind, object::{Ref, This}};
+use crate::{face::{Face, Run, BOLD, OBLIQUE, SLANT, WIDER}};
+use com::{kind, object::{Ref, This}};
 use alloc::vec::Vec;
 use com::{guid, Guid, INVALID, OK};
 use truetype::paint::{ceil, floor, Shape};

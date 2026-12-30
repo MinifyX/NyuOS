@@ -3,7 +3,8 @@
 //!
 //! Zuerst zählt die gewünschte Familie, danach die erste installierte, die das Zeichen kennt. Eine Liste, welche Schrift zu welcher Sprache
 //! am besten passt, führen wir nicht. Bunt wird ein Zeichen, wenn es keine andere Schrift hat oder der Text es mit U+FE0F so verlangt.
-use crate::{fonts::{Collection, FontObject}, kind, object::{Ref, This}};
+use crate::{fonts::{Choice, Collection, FontObject}};
+use com::{kind, object::{Ref, This}};
 use alloc::vec::Vec;
 use base::text::slice;
 use com::{guid, Guid, INVALID, OK};

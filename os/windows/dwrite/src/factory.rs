@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFactory`: Hier fängt alles an.
-use crate::{face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, kind, object::{Held, Ref, This}, picture::{Params, Picture, Wish}, sets::*};
+use crate::{face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, picture::{Params, Picture, Wish}, sets::*};
+use com::{kind, object::{Held, Ref, This}};
 use alloc::vec::Vec;
 use client::Mutex;
 use com::{guid, Guid, INVALID, OK};

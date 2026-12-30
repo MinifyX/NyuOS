@@ -10,12 +10,11 @@ mod factory;
 mod fallback;
 mod file;
 mod fonts;
-mod object;
 mod picture;
 mod sets;
 
 use com::{Guid, INVALID, NULL_POINTER};
-use object::Ref;
+use com::object::Ref;
 
 /// 0 = eine Fabrik für alle im Programm, 1 = eine eigene
 #[no_mangle]

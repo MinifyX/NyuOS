@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFontSet`: alle Schnitte ohne Familien, durchsucht nach Namen und Eigenschaften. Chrome findet so Schriften, die eine Webseite mit
 //! `local()` verlangt. Tabellen und Verhalten nach der `dwrite_3.h` und am echten Windows gemessen.
-use crate::{face::Face, factory::Factory, file::File, fonts::{others, same, Collection, Strings}, kind, object::{Ref, This}};
+use crate::{face::Face, factory::Factory, file::File, fonts::{others, same, Choice, Collection, Strings}};
+use com::{kind, object::{Ref, This}};
 use alloc::{format, vec::Vec};
 use base::text::slice;
 use client::Mutex;

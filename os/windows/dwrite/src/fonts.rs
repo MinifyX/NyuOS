@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sammlungen von Schriften: Familien, ihre Schnitte und deren Namen
-use crate::{face::{ranges, Face, FontMetrics, FontMetrics1, BOLD, OBLIQUE}, file::File, kind, object::{Ref, This}, sets::{Reference, Set, HERE}};
+use crate::{face::{ranges, Face, FontMetrics, FontMetrics1, BOLD, OBLIQUE}, file::File, sets::{Reference, Set, HERE}};
+use com::{kind, object::{Ref, This}};
 use alloc::vec::Vec;
 use base::text::slice;
 use client::{kernel32::*, NO_HANDLE};
@@ -164,21 +165,27 @@ impl Collection {
         Ref::new(Collection { groups, hidden })
     }
 }
-impl Ref<Collection> {
+/// Auswählen in einer Sammlung. Die Ergebnisse halten sie fest, darum braucht es den Zeiger darauf.
+pub trait Choice {
     /// Alle Schnitte einer Familie, die passendsten zuerst
-    pub fn sorted(&self, name: &[u16], (weight, stretch, style): (u32, u32, u32)) -> Vec<Ref<Face>> {
+    fn sorted(&self, name: &[u16], wish: (u32, u32, u32)) -> Vec<Ref<Face>>;
+    fn font_of(&self, family: usize, wish: (u32, u32, u32)) -> Ref<FontObject>;
+    /// Erste Familie mit diesem Zeichen, darin der Schnitt, der am besten passt. Symbolschriften nur, wenn es sonst keine hat, und bunte zuletzt:
+    /// Die haben auch Ziffern und das Leerzeichen. Mit `colored` kommen sie zuerst.
+    fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>>;
+}
+impl Choice for Ref<Collection> {
+    fn sorted(&self, name: &[u16], (weight, stretch, style): (u32, u32, u32)) -> Vec<Ref<Face>> {
         let Some(index) = self.family(name) else { return Vec::new() };
         let order = Family { from: self.clone(), index }.sorted(weight, stretch, style);
         order.into_iter().map(|(cut, _)| self.groups[index].cuts[cut].face.clone()).collect()
     }
-    pub fn font_of(&self, family: usize, (weight, stretch, style): (u32, u32, u32)) -> Ref<FontObject> {
+    fn font_of(&self, family: usize, (weight, stretch, style): (u32, u32, u32)) -> Ref<FontObject> {
         let family = Family { from: self.clone(), index: family };
         // Jede Familie hat mindestens einen Schnitt.
         family.font(family.sorted(weight, stretch, style)[0])
     }
-    /// Erste Familie mit diesem Zeichen, darin der Schnitt, der am besten passt. Symbolschriften nur, wenn es sonst keine hat, und bunte zuletzt:
-    /// Die haben auch Ziffern und das Leerzeichen. Mit `colored` kommen sie zuerst.
-    pub fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>> {
+    fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>> {
         let has = |test: fn(&Cut) -> bool| self.groups.iter().position(|group| group.cuts.iter().any(|cut| test(cut) && cut.face.font.glyph(code) != 0));
         let colors = || has(|cut| cut.face.font.has_images());
         let family = if colored { colors() } else { None };

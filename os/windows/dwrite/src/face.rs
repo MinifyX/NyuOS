@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFontFace`: eine Schrift zum Ausmessen und Zeichnen
-use crate::{fonts::{Strings, WANTED}, sets::Reference, file::{face_kind, Data, File, FILE_FORMAT}, kind, object::{Ref, This}};
+use crate::{fonts::{Strings, WANTED}, sets::Reference, file::{face_kind, Data, File, FILE_FORMAT}};
+use com::{kind, object::{Ref, This}};
 use alloc::{sync::Arc, vec::Vec};
 use com::{guid, Guid, INVALID, OK};
 use core::{ptr::null, sync::atomic::Ordering::Relaxed};
