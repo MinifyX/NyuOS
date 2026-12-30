@@ -1548,6 +1548,7 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 
 Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
 
+- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`), die Freigabe steht noch aus. Vorschlag für schnelles Festhalten: Starttaste+Umschalt+N
 - **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche. Das Kürzel darf keins doppelt belegen
 - **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
 - **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
@@ -1626,7 +1627,7 @@ Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bishe
 - **SP2 Für Programme:** XInput (`xinput1_4`, `1_3`, `9_1_0`), DirectInput (`dinput8`), Raw Input und `Windows.Gaming.Input`. Viele Spiele kennen nur Xbox, darum meldet NyuOS andere dort auf Wunsch als Xbox-Controller. Spiele, die PlayStation-Tasten selbst können, sehen den echten. Nie beides zugleich, sonst zählt jeder Druck doppelt
 - **SP3 Einstellungen, Spiele, Controller:** Bild des Geräts, das jeden Druck zeigt, dazu Akku, Vibration testen, tote Zone, Tasten umlegen, je Spiel ein Profil, Reihenfolge der Spieler
 - **SP4 NyuOS mit dem Controller bedienen:** Startmenü, Bildschirmtastatur und Kontrollzentrum, abschaltbar. In Spielen gehört der Controller allein dem Spiel
-- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Lizenz vor dem Mitliefern prüfen
+- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Sie steht unter der Zlib-Lizenz und darf mitgeliefert werden
 - Geräte zum Testen: noch offen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
@@ -4952,7 +4953,7 @@ Wie früher im Windows Media Player, aber modern, so wie bei NCS.
 - Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
 - Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
 - **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
-- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026, Entwurf freigegeben):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
   - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
   - Das Mikrofon kommt nie hinein, außer man wählt es
   - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme
