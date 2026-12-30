@@ -161,6 +161,10 @@ refuse! {
         GetPointerDevice(2) GetPointerDevices(2) RegisterPointerDeviceNotifications(2) GetWindowDisplayAffinity(2) SetWindowDisplayAffinity(2);
     INVALID_HANDLE => i32 = 0 => GetTouchInputInfo(4) CloseTouchInputHandle(1) GetGestureInfo(2) CloseGestureInfoHandle(1);
     NOT_SUPPORTED => i32 = 0 => SetDisplayAutoRotationPreferences(1) GetDisplayAutoRotationPreferences(1);
+    // Erfahren, wann Fenster anderer Programme auf- und zugehen: Das geht niemanden etwas an.
+    ERROR_ACCESS_DENIED => i32 = 0 => RegisterShellHookWindow(2) DeregisterShellHookWindow(2);
+    // Wo ein Stift oder Finger im Fenster eines anderen Programms gerade ist
+    NOT_SUPPORTED => i32 = 0 => GetPointerInputTransform(3);
     // Mäuse und Tastaturen einzeln unterscheiden
     NOT_SUPPORTED => i32 = 0 => RegisterRawInputDevices(3);
     NOT_SUPPORTED => u32 = u32::MAX => GetRawInputDeviceList(3) GetRawInputData(5) GetRawInputDeviceInfoA(4) GetRawInputDeviceInfoW(4);
@@ -176,7 +180,14 @@ refuse! {
     NOT_SUPPORTED => u32 = 0x400f => DdeInitializeA(4) DdeInitializeW(4) DdeGetLastError(1);
     NOT_SUPPORTED => u64 = 0 => DdeAccessData(2) DdeClientTransaction(8) DdeConnect(4) DdeCreateDataHandle(7) DdeCreateStringHandleA(3) DdeCreateStringHandleW(3) DdeFreeDataHandle(1) DdeNameService(4);
     NOT_SUPPORTED => u32 = 0 => DdeGetData(4) DdeQueryConvInfo(3) DdeQueryStringA(5) DdeQueryStringW(5);
-    NOT_SUPPORTED => i32 = 0 => DdeDisconnect(1) DdeFreeStringHandle(2) DdeUnaccessData(1) DdeUninitialize(1);
+    NOT_SUPPORTED => i32 = 0 => DdeAbandonTransaction(3) DdeDisconnect(1) DdeFreeStringHandle(2) DdeUnaccessData(1) DdeUninitialize(1);
+    // Wohin ein Menü neben einem Punkt passt, rechnen nur unsere eigenen Menüs aus.
+    NOT_SUPPORTED => i32 = 0 => CalculatePopupWindowPosition(5);
     // Listen mit Dateien füllt heute jedes Programm selbst.
     NOT_SUPPORTED => i32 = 0 => DlgDirListA(5) DlgDirListW(5) DlgDirSelectExA(4) DlgDirSelectExW(4) DrawStateA(10) DrawStateW(10);
+}
+/// Ob ein Fenster hängt, sieht nur der Kernel, und der verrät es fremden Programmen nicht. Er fragt selbst, wenn jemand es schließen will.
+#[bridge::export]
+pub extern "system" fn IsHungAppWindow(_window: u64) -> i32 {
+    0
 }

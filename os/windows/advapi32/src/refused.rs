@@ -15,13 +15,17 @@ const NOT_SUPPORTED: u32 = 50;
 refused! {
     i32 = 0 => CredReadA(4) CredReadW(4) CredWriteA(2) CredWriteW(2) CredDeleteA(3) CredDeleteW(3) LogonUserW(6) CreatePrivateObjectSecurityEx(8)
         DestroyPrivateObjectSecurity(1) AddConditionalAce(8);
-    u32 = NOT_SUPPORTED => RegCreateKeyTransactedW(11) RegRenameKey(3)
+    u32 = NOT_SUPPORTED => GetEffectiveRightsFromAclW(3) RegCreateKeyTransactedW(11) RegRenameKey(3) InitiateShutdownW(5)
         RegLoadKeyW(3) RegUnLoadKeyW(2);
     // Handles sind hier immer 64 Bit breit, bei 32 Bit also zwei Wörter.
     u32 = NOT_SUPPORTED => RegisterTraceGuidsW(8)
         TraceEvent(3) UnregisterTraceGuids(2);
     // Ablaufprotokolle anlegen, steuern und auswerten
     u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5);
+    u32 = NOT_SUPPORTED => EnumerateTraceGuids(3);
+    // Eigene Zähler für die Leistungsüberwachung
+    u32 = NOT_SUPPORTED => PerfStartProviderEx(3) PerfStopProvider(1) PerfSetCounterSetInfo(3) PerfSetCounterRefValue(4) PerfDeleteInstance(2);
+    u64 = 0 => PerfCreateInstance(4);
     nt::Full = nt::Full::MAX => GetTraceLoggerHandle(1) OpenTraceW(1);
     u32 = 0 => GetTraceEnableFlags(2);
     u8 = 0 => GetTraceEnableLevel(2);
@@ -52,5 +56,24 @@ pub unsafe extern "system" fn AllocateLocallyUniqueId(id: *mut [u32; 2]) -> i32 
     }
     // Die kleinen Nummern gehören den Privilegien.
     id.write_unaligned([u32::from_le_bytes([random[0], random[1], random[2], random[3] | 1]), u32::from_le_bytes([random[4], random[5], random[6], random[7] & 0x7f])]);
+    1
+}
+/// HW_PROFILE_INFOW
+#[repr(C)]
+pub struct Profile {
+    dock: u32,
+    guid: [u16; 39],
+    name: [u16; 80],
+}
+/// Programme nehmen die Kennung gern, um einen PC wiederzuerkennen. Hier ist sie auf jedem gleich, wie auf vielen mit Windows auch.
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrentHwProfileW(profile: *mut Profile) -> i32 {
+    if profile.is_null() {
+        return fail(87);
+    }
+    let mut new = Profile { dock: 1, guid: [0; 39], name: [0; 80] };
+    new.guid.iter_mut().zip("{846ee340-7039-11de-9d20-806e6f6e6963}".encode_utf16()).for_each(|(to, unit)| *to = unit);
+    new.name.iter_mut().zip("NyuOS".encode_utf16()).for_each(|(to, unit)| *to = unit);
+    profile.write_unaligned(new);
     1
 }

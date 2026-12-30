@@ -95,6 +95,10 @@ impl Sid {
     pub fn creator() -> Self {
         Self::new(3, &[0])
     }
+    /// Meint in jeder Liste den, dem das Objekt gerade gehört (`OW`).
+    pub fn owner() -> Self {
+        Self::new(3, &[4])
+    }
 
     /// Die Kennung am Anfang von `bytes`.
     fn parse(bytes: &[u8]) -> Result<Self, Status> {
@@ -362,6 +366,10 @@ impl Token {
     /// Für das Programm, das bei Ausstellern nach zurückgezogenen Zertifikaten fragt. Dasselbe, aber die beiden kommen nicht aneinander heran.
     pub fn asking() -> Result<Self, Status> {
         Self::boxed(4, vec![Sid::ability(1)])
+    }
+    /// Für das Programm, das die Listen der Aussteller holt, wieder für sich
+    pub fn collecting() -> Result<Self, Status> {
+        Self::boxed(5, vec![Sid::ability(1)])
     }
     /// Für das Programm, das fremde Dateien für die Vorschau im Startmenü liest: Es kommt nirgends hin und hat nur, was ihm gegeben wird.
     pub fn viewing() -> Result<Self, Status> {
@@ -633,16 +641,21 @@ impl Descriptor {
         }
         granted
     }
+    /// Für wen ein Eintrag gilt
+    fn meant<'a>(&'a self, ace: &'a Ace) -> &'a Sid {
+        if ace.sid == Sid::owner() { &self.owner } else { &ace.sid }
+    }
     /// Geht die Liste durch. Für Verbote zählt mehr als für Erlaubnisse.
     fn granted(&self, all: u32, allows: impl Fn(&Sid) -> bool, denies: impl Fn(&Sid) -> bool) -> u32 {
         let Some(list) = &self.list else { return all };
-        // Der Besitzer kann die Rechte immer ansehen und ändern, sonst sperrt er sich aus.
-        let mut granted = if allows(&self.owner) { READ_CONTROL | WRITE_DAC } else { 0 };
+        let counting = || list.iter().filter(|ace| ace.flags & ONLY_INHERIT == 0);
+        // Der Besitzer kann die Rechte immer ansehen und ändern, sonst sperrt er sich aus. Außer die Liste sagt selbst, was er darf.
+        let mut granted = if allows(&self.owner) && !counting().any(|ace| ace.sid == Sid::owner()) { READ_CONTROL | WRITE_DAC } else { 0 };
         let mut denied = 0;
-        for ace in list.iter().filter(|ace| ace.flags & ONLY_INHERIT == 0) {
+        for ace in counting() {
             match ace.kind {
-                ALLOW if allows(&ace.sid) => granted |= ace.mask & !denied,
-                DENY if denies(&ace.sid) => denied |= ace.mask & !granted,
+                ALLOW if allows(self.meant(ace)) => granted |= ace.mask & !denied,
+                DENY if denies(self.meant(ace)) => denied |= ace.mask & !granted,
                 _ => {}
             }
         }
@@ -881,6 +894,12 @@ pub fn test() {
     assert!(rights(vec![]).allowed(&admin) == 0);
     assert!(Descriptor { list: None, ..rights(vec![]) }.allowed(&user) == FILE_ALL);
     assert!(Descriptor { owner: Sid::first_user(), ..rights(vec![]) }.allowed(&user) == READ_CONTROL | WRITE_DAC);
+    // Was ausdrücklich für den Besitzer gilt, bekommt nur er, und dafür nichts von selbst.
+    let own = |kind, flags| rights(vec![ace(kind, flags, 2, Sid::owner()), ace(ALLOW, 0, 3, Sid::everyone())]);
+    let mine = |list| Descriptor { owner: Sid::first_user(), ..list };
+    assert!(mine(rights(vec![ace(ALLOW, 0, 2, Sid::owner())])).allowed(&user) == 2 && rights(vec![ace(ALLOW, 0, 2, Sid::owner())]).allowed(&user) == 0);
+    assert!(mine(own(DENY, 0)).allowed(&user) == 1 && own(DENY, 0).allowed(&user) == 3);
+    assert!(mine(own(DENY, ONLY_INHERIT)).allowed(&user) == READ_CONTROL | WRITE_DAC | 3);
 
     let parent = rights(vec![ace(ALLOW, both, 1, Sid::everyone()), ace(ALLOW, TO_FILES, 2, Sid::everyone()),
         ace(ALLOW, TO_FOLDERS | ONE_LEVEL, 4, Sid::everyone()), ace(ALLOW, both | ONLY_INHERIT, 8, Sid::everyone()),

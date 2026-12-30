@@ -740,6 +740,19 @@ pub unsafe extern "system" fn RegSetKeyValueW(handle: u64, below: *const u16, na
         error => error,
     }
 }
+#[bridge::export]
+pub unsafe extern "system" fn RegSetKeyValueA(handle: u64, below: *const u8, name: *const u8, kind: u32, data: *const u8, size: u32) -> u32 {
+    let below = (!below.is_null()).then(|| zero(wide(below)));
+    let mut key = 0;
+    match RegCreateKeyExW(handle, below.as_ref().map_or(core::ptr::null(), |below| below.as_ptr()), 0, 0, 0, SET, 0, &mut key, null_mut()) {
+        0 => {
+            let result = RegSetValueExA(key, name, 0, kind, data, size);
+            RegCloseKey(key);
+            result
+        }
+        error => error,
+    }
+}
 unsafe fn delete_value(handle: u64, name: &[u16]) -> Result<(), u32> {
     let path = zero(value_path(&with_right(handle, SET)?.path, name));
     match DeleteFileW(path.as_ptr()) {

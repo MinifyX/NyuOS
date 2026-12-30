@@ -170,9 +170,35 @@ pub fn run() -> String {
     unsafe {
         files(&mut out);
         chains(&mut out);
+        makers(&mut out);
         texts(&mut out);
     }
     out
+}
+/// Regel 7: Endet eine Kette bei Microsoft? Edge prüft damit, was es herunterlädt.
+unsafe fn makers(out: &mut String) {
+    let other = chain("gut")[0];
+    let list: [(&str, &[u8]); 3] = [("2010", include_bytes!("../../../zert/listen/microsoft-2010.der")), ("2011", include_bytes!("../../../zert/listen/microsoft-2011.der")), ("andere", other)];
+    for (name, raw) in list {
+        let own = CertCreateCertificateContext(1, raw.as_ptr(), raw.len() as u32) as *const Context;
+        let mut wishes = [0 as Word; 12];
+        wishes[0] = 4 * size_of::<Word>() as Word;
+        let mut chain = 0;
+        assert!(CertGetCertificateChain(0, own, null(), 0, wishes.as_ptr(), 4, 0, &mut chain) != 0 && chain != 0);
+        *out += &format!("Microsoft {name}:");
+        for flags in [0, 0x1_0000, 0x2_0000, 0x3_0000] {
+            let (mut wishes, mut status) = ([0u64; 2], [0x77u32; 6]);
+            let start: *mut u32 = wishes.as_mut_ptr().cast();
+            start.write(if size_of::<Word>() == 8 { 16 } else { 12 });
+            start.add(1).write(flags);
+            status[0] = 24;
+            let known = CertVerifyCertificateChainPolicy(7 as *const u8, chain, wishes.as_ptr().cast(), status.as_mut_ptr());
+            *out += &format!(" {known}/{:x}/{}/{}", status[1], status[2] as i32, status[3] as i32);
+        }
+        *out += "\n";
+        CertFreeCertificateChain(chain);
+        CertFreeCertificateContext(own);
+    }
 }
 unsafe fn files(out: &mut String) {
     let all = programs();
@@ -431,10 +457,8 @@ unsafe fn texts(out: &mut String) {
         *out += "\n";
     }
 }
-
-/// Nur in NyuOS: Hier gehört unser Stammzertifikat zu denen, die gelten.
-/// Zurückgezogene Zertifikate, mit den Servern in gegennetz.py
-pub unsafe fn outside() {
+/// Alle Stücke aus `widerruf.py` mit ihren Namen
+fn pieces() -> Vec<(&'static [u8], &'static [u8])> {
     let mut rest = &include_bytes!("../../../zert/pruef/widerruf.bin")[..];
     let mut all = Vec::new();
     while !rest.is_empty() {
@@ -444,6 +468,39 @@ pub unsafe fn outside() {
         all.push((name, piece));
         rest = after;
     }
+    all
+}
+/// Wer nur wissen will, was schon da ist: Eine Liste nennt alle Zertifikate des Ausstellers, auch die, nach denen noch niemand gefragt hat. Daran
+/// scheiterte der Aktualisierer von Edge. Muss vor allem anderen laufen, danach ist zu viel bekannt.
+pub unsafe fn known() {
+    const REVOKED: u32 = 4;
+    const OFFLINE: u32 = 0x100_0040;
+    const WHOLE: u32 = 0x2000_0000;
+    const ONLY_KNOWN: u32 = 0x8000_0000;
+    let all = pieces();
+    let piece = |wanted: &str| all.iter().find(|one| one.0 == wanted.as_bytes()).unwrap().1;
+    let store = CertOpenStore(2 as *const u8, 0, 0, 0, null());
+    let raw = piece("mitte.der");
+    assert!(CertAddEncodedCertificateToStore(store, 1, raw.as_ptr(), raw.len() as u32, 3, null_mut()) != 0);
+    for (name, flags, wanted) in [("gesperrt", ONLY_KNOWN, OFFLINE), ("gut", 0, 0), ("gesperrt", ONLY_KNOWN, REVOKED)] {
+        let raw = piece(&format!("{name}.der"));
+        let context = CertCreateCertificateContext(1, raw.as_ptr(), raw.len() as u32) as *const Context;
+        let mut wishes = [0u64 as Word; 12];
+        wishes[0] = 4 * W as Word;
+        let mut chain = 0;
+        assert!(CertGetCertificateChain(0, context, null(), store, wishes.as_ptr(), WHOLE | flags, 0, &mut chain) != 0 && chain != 0);
+        let status = (chain as *const u32).add(1).read();
+        assert!(status == wanted, "{name} {flags:x}: {status:x} statt {wanted:x}");
+        CertFreeCertificateChain(chain);
+        CertFreeCertificateContext(context);
+    }
+    CertCloseStore(store, 0);
+}
+
+/// Nur in NyuOS: Hier gehört unser Stammzertifikat zu denen, die gelten.
+/// Zurückgezogene Zertifikate, mit den Servern in gegennetz.py
+pub unsafe fn outside() {
+    let all = pieces();
     let piece = |wanted: &str| all.iter().find(|one| one.0 == wanted.as_bytes()).unwrap().1;
     const REVOKED: u32 = 4;
     const UNNAMED: u32 = 0x40;

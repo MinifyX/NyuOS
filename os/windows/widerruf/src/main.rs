@@ -11,6 +11,7 @@ extern crate alloc;
 #[allow(dead_code)]
 #[path = "../../winhttp/src/errors.rs"]
 mod errors;
+mod fetch;
 #[allow(dead_code)]
 #[path = "../../winhttp/src/line.rs"]
 mod line;
@@ -18,10 +19,11 @@ mod line;
 #[path = "../../winhttp/src/sys.rs"]
 mod sys;
 
-use alloc::{boxed::Box, format, vec::Vec};
+use alloc::{boxed::Box, vec::Vec};
 use client::kernel32::*;
-use line::{Line, Patience};
-use zert::{revoked::{by_answer, by_list, place, question, read_order, Answer, State}, Certificate, Roots};
+use fetch::{fetch, left};
+use line::Patience;
+use zert::{revoked::{by_answer, by_list, question, read_order, Answer, State}, Certificate, Roots};
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -33,45 +35,6 @@ extern "system" {
 const LARGEST: usize = 12 << 20;
 const MOST_ANSWER: usize = 1 << 16;
 
-fn left(patience: Patience) -> i32 {
-    patience.until.map_or(0, |until| until.saturating_sub(sys::ticks())) as i32
-}
-/// Holt etwas mit HTTP. Umleitungen folgen wir nicht, das braucht hier niemand.
-fn fetch(url: &str, body: Option<&[u8]>, most: usize, patience: Patience) -> Option<Vec<u8>> {
-    let (host, port, path) = place(url)?;
-    let mut line = Line::open(&host, port, 0, (left(patience) / 2).max(1), &|_| {}).ok()?;
-    let name = if port == 80 { host } else { format!("{host}:{port}") };
-    // Mit 1.0 kommt die Antwort in einem Stück.
-    let more = body.map_or_else(alloc::string::String::new, |body| format!("Content-Type: application/ocsp-request\r\nContent-Length: {}\r\n", body.len()));
-    let method = if body.is_some() { "POST" } else { "GET" };
-    line.send(&[format!("{method} {path} HTTP/1.0\r\nHost: {name}\r\nConnection: close\r\n{more}\r\n").as_bytes(), body.unwrap_or_default()].concat(), patience).ok()?;
-    let (start, length) = loop {
-        if let Some(end) = line.input.windows(4).position(|four| four == b"\r\n\r\n") {
-            let (head, _) = http::head::Head::read(&line.input[..end + 4]).ok()??;
-            if head.code != 200 || head.headers.get("Transfer-Encoding").is_some() || head.headers.get("Content-Encoding").is_some() {
-                return None;
-            }
-            let length = head.headers.get("Content-Length").map(|value| value.trim().parse::<usize>());
-            break (end + 4, length.transpose().ok()?);
-        }
-        if line.input.len() > 1 << 16 || !line.fill(patience).ok()? {
-            return None;
-        }
-    };
-    if length.is_some_and(|length| length > most) {
-        return None;
-    }
-    while length.is_none_or(|length| line.input.len() < start + length) {
-        if line.input.len() > start + most {
-            return None;
-        }
-        if !line.fill(patience).ok()? {
-            break;
-        }
-    }
-    let all = line.input.get(start..length.map_or(line.input.len(), |length| start + length))?;
-    (all.len() <= most).then(|| all.to_vec())
-}
 fn ask(own: &Certificate, issuer: &Certificate, now: u64, patience: Patience) -> Answer {
     let lists = own.lists().into_iter().filter_map(|url| by_list(&fetch(url, None, LARGEST, patience)?, own, issuer, now));
     // Gefragt wird nur ohne Liste: Aus der Frage erfährt der Aussteller, wohin jemand geht.
@@ -98,7 +61,7 @@ unsafe extern "system" fn work(job: *mut Job) -> u32 {
 /// Führt der Weg Schritt für Schritt zu einem Stammzertifikat, dem NyuOS vertraut?
 fn is_trusted(path: &[&[u8]]) -> bool {
     let all: Vec<_> = path.iter().filter_map(|raw| Certificate::read(raw).ok()).collect();
-    let programs = Roots::new(Vec::new()).with_programs(&secure::program_roots());
+    let programs = Roots::for_programs(secure::program_roots());
     let is_root = path.last().is_some_and(|root| sys::roots().has(root) || programs.has(root));
     is_root && all.len() == path.len() && all.windows(2).all(|two| two[0].issuer() == two[1].subject() && two[0].is_signed_by(&two[1]))
 }

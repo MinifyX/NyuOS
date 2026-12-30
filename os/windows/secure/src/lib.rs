@@ -15,6 +15,7 @@ use zert::revoked::Answer;
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetSystemTimeAsFileTime(time: *mut nt::Full);
+    fn GetLastError() -> u32;
 }
 #[bridge::import]
 #[link(name = "advapi32", kind = "raw-dylib")]
@@ -44,7 +45,7 @@ pub fn roots() -> Arc<Roots> {
     if roots.is_none() {
         // Fehlt sie, gilt kein Zertifikat.
         let general = Roots::new(general_roots());
-        *roots = Some(Arc::new(general.with_limited(microsoft(), "microsoft.com")));
+        *roots = Some(Arc::new(general.with_limited(microsoft(), "microsoft.com").with_blocked(blocked())));
     }
     roots.clone().unwrap_or_else(|| Arc::new(Roots::new(Vec::new())))
 }
@@ -53,13 +54,26 @@ pub fn roots() -> Arc<Roots> {
 fn microsoft() -> Vec<u8> {
     const MICROSOFT: [u8; 32] = [0x84, 0x7d, 0xf6, 0xa7, 0x84, 0x97, 0x94, 0x3f, 0x27, 0xfc, 0x72, 0xeb, 0x93, 0xf9, 0xa6, 0x37,
         0x32, 0x0a, 0x02, 0xb5, 0x61, 0xd0, 0xa9, 0x1b, 0x09, 0xe8, 0x7a, 0x78, 0x07, 0xed, 0x7c, 0x61];
-    let all = Roots::new(program_roots());
-    let own = all.iter().find(|root| Sha256::of(&[root.raw()]) == MICROSOFT);
-    own.map_or(Vec::new(), |root| [&(root.raw().len() as u32).to_le_bytes(), root.raw()].concat())
+    /// So lang ist es. Von allen die Prüfsumme zu bilden, dauerte bei jedem Programm mit einer Verbindung spürbar.
+    const LENGTH: usize = 1521;
+    let all = Roots::for_programs(program_roots());
+    let own = all.raw().find(|root| root.len() == LENGTH && Sha256::of(&[root]) == MICROSOFT);
+    own.map_or(Vec::new(), |root| [&(root.len() as u32).to_le_bytes(), root].concat())
 }
 fn read(name: &str) -> Option<Vec<u8>> {
+    /// ERROR_SHARING_VIOLATION
+    const BUSY: u32 = 32;
     unsafe {
-        let file = CreateFileW(wide(name).as_ptr(), 0x8000_0000, 1, 0, 3, 0, 0);
+        let open = || CreateFileW(wide(name).as_ptr(), 0x8000_0000, 1, 0, 3, 0, 0);
+        let mut file = open();
+        // Der Kernel setzt gerade eine neue Fassung ein, das ist gleich vorbei.
+        for _ in 0..100 {
+            if file != client::NO_HANDLE || GetLastError() != BUSY {
+                break;
+            }
+            Sleep(10);
+            file = open();
+        }
         if file == client::NO_HANDLE {
             return None;
         }
@@ -81,14 +95,14 @@ fn read(name: &str) -> Option<Vec<u8>> {
 pub fn general_roots() -> Vec<u8> {
     read(r"C:\Windows\Stammzertifikate.bin").unwrap_or_default()
 }
-/// Die Liste der Aussteller, denen NyuOS nur bei Programmen vertraut
+/// Die Liste der Aussteller, denen NyuOS nur bei Programmen, Paketen und Zeitstempeln vertraut, für `Roots::for_programs`
 pub fn program_roots() -> Vec<u8> {
-    read(r"C:\Windows\Programmzertifikate.bin").unwrap_or_default()
+    read(r"C:\Windows\Aussteller.bin").unwrap_or_default()
 }
 
-/// Die Liste der Aussteller, denen NyuOS nur bei Zeitstempeln vertraut
-pub fn stamp_roots() -> Vec<u8> {
-    read(r"C:\Windows\Zeitstempelzertifikate.bin").unwrap_or_default()
+/// Die Liste der Zertifikate, die nirgends gelten. Fehlt sie, gilt keins, siehe `Roots::with_blocked`.
+pub fn blocked() -> Vec<u8> {
+    read(r"C:\Windows\Gesperrt.bin").unwrap_or_default()
 }
 
 /// Hat jemand auf diesem Weg etwas zurückgezogen? Eine Antwort für jedes Zertifikat außer dem Stammzertifikat am Ende. `cached`: ohne ins Netz zu gehen

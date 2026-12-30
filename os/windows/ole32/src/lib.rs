@@ -349,6 +349,12 @@ pub unsafe extern "system" fn CoGetStdMarshalEx(_outer: u64, _flags: u32, result
     result.write(0);
     0x8000_4001
 }
+/// Namen für Objekte (Moniker) gibt es nicht, also auch nichts, worin man sie auflöst.
+#[bridge::export]
+pub extern "system" fn CreateBindCtx(_: nt::Values<2>) -> u32 {
+    0x8000_4001
+}
+
 /// Wer nach vorn darf, sagt der Kernel, weitergeben lässt sich das nicht. Ein Objekt braucht es aber.
 #[bridge::export]
 pub extern "system" fn CoAllowSetForegroundWindow(object: *mut u8, _reserved: *mut u8) -> u32 {

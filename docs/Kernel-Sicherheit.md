@@ -81,8 +81,16 @@ Der Kernel prüft Unterschriften unter Programmen selbst, siehe `os/kernel/src/s
 - Es bekommt vom Kernel den Weg vom Zertifikat bis zum Stammzertifikat und fragt nur bei bekannten Stammzertifikaten nach. Sonst könnte ein Programm so an der Firewall vorbei etwas verschicken.
 - `os/kernel/src/revocation.rs` merkt sich die Antworten im Arbeitsspeicher. Es dürfen nur wenige zugleich fragen.
 - Unklares heißt immer „unbekannt“, nie „gut“.
-- Drei Listen sagen, wem NyuOS glaubt: überall, nur bei Programmen und nur bei Zeitstempeln. Wer auf der dritten steht, kann kein Programm bestätigen.
+- Zwei Listen sagen, wem NyuOS glaubt: eine bei Verbindungen, die andere bei Programmen, Paketen und Zeitstempeln. In der zweiten steht bei jedem Aussteller, wofür er bürgt.
 - Programme fragen mit `NyuCheckRevoked`. Bequemer geht es mit `revoked` in `os/windows/secure`.
+
+Welchen Ausstellern NyuOS bei Programmen glaubt, steht im Microsoft Trusted Root Program. Von dort kommen zwei Listen: Aussteller mit ihren Regeln (`authroot.stl`) und gesperrte Zertifikate (`disallowedcert.stl`).
+
+- Die erste gilt nur für Programme und Zeitstempel. Bei verschlüsselten Verbindungen gilt weiter die Liste von Mozilla. Die Sperrliste gilt überall. Lässt sie sich nicht lesen, gilt gar kein Zertifikat.
+- NyuOS bringt eine Fassung mit und holt einmal am Tag die neue. Das macht `aussteller.exe` in einem Container.
+- Ob eine Liste wirklich von Microsoft und neuer ist, prüft der Kernel selbst, siehe `os/kernel/src/authorities.rs` und `os/zert/src/lists.rs`. Eine ältere nimmt er nie an.
+- Abschalten geht wie bei Windows: `DisableRootAutoUpdate` = 1 unter `HKLM\Software\Policies\Microsoft\SystemCertificates\AuthRoot`.
+- Laufende Programme lesen neue Listen erst nach einem Neustart des Programms, der Kernel sofort.
 
 ## Pakete
 

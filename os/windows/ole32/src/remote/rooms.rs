@@ -37,6 +37,7 @@ extern "system" {
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn OpenThread(access: u32, inherit: i32, id: u32) -> u64;
+    fn GetTickCount64() -> nt::Full;
     fn WaitForMultipleObjects(count: u32, handles: *const Word, all: i32, milliseconds: u32) -> u32;
 }
 const DO: u32 = 0x400;
@@ -82,6 +83,54 @@ pub unsafe fn leave(home: Home) {
     if let Some(window) = window {
         take(window);
         DestroyWindow(window);
+    }
+}
+/// Wartet auf Handles. Aufrufe aus anderen Threads kommen solange an, mit `WINDOWS_TOO` auch alle übrigen Nachrichten.
+#[bridge::export]
+pub unsafe extern "system" fn CoWaitForMultipleHandles(flags: u32, milliseconds: u32, count: u32, handles: *const Word, which: *mut u32) -> u32 {
+    const ALL: u32 = 1;
+    const WINDOWS_TOO: u32 = 16;
+    const QUIT: u32 = 0x12;
+    const TIMEOUT: u32 = 258;
+    if handles.is_null() || which.is_null() {
+        return 0x8007_0057; // E_INVALIDARG
+    }
+    if count == 0 {
+        which.write(0);
+        return 0x8001_0120; // RPC_E_NO_SYNC
+    }
+    let window = WINDOWS.lock().get(&GetCurrentThreadId()).copied();
+    let start = GetTickCount64();
+    let left = || if milliseconds == FOREVER { FOREVER } else { u64::from(milliseconds).saturating_sub(GetTickCount64() - start) as u32 };
+    let result = match window {
+        Some(window) if flags & ALL == 0 => loop {
+            let first = MsgWaitForMultipleObjectsEx(count, handles, left(), 0x4ff, 4);
+            if first != count {
+                break first;
+            }
+            take(window);
+            let mut message: Message = core::mem::zeroed();
+            // Das Ende des Programms muss dessen eigene Schleife sehen.
+            while flags & WINDOWS_TOO != 0 && PeekMessageW(&mut message, 0, 0, 0, 0) != 0 && message.message != QUIT {
+                if PeekMessageW(&mut message, 0, 0, 0, 1) != 0 {
+                    DispatchMessageW(&message);
+                }
+            }
+            // Was liegen bleibt, weckt sonst sofort wieder.
+            let second = WaitForMultipleObjects(count, handles, 0, left().min(5));
+            if second != TIMEOUT || left() == 0 {
+                break second;
+            }
+        },
+        _ => WaitForMultipleObjects(count, handles, (flags & ALL) as i32, milliseconds),
+    };
+    match result {
+        TIMEOUT => 0x8001_0115, // RPC_S_CALLPENDING
+        u32::MAX => 0x8007_0000 | client::last_error(),
+        first => {
+            which.write(first);
+            0
+        }
     }
 }
 unsafe fn take(window: u64) {

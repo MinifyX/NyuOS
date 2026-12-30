@@ -718,6 +718,15 @@ pub unsafe extern "system" fn CloseWindow(handle: u64) -> i32 {
     ShowWindow(handle, 6);
     1
 }
+/// Holt ein verkleinertes Fenster zurück.
+#[bridge::export]
+pub unsafe extern "system" fn OpenIcon(handle: u64) -> i32 {
+    if !crate::state().windows.contains_key(&handle) {
+        return fail(ERROR_INVALID_WINDOW);
+    }
+    ShowWindow(handle, 9);
+    1
+}
 
 #[bridge::export]
 pub unsafe extern "system" fn EnableWindow(handle: u64, on: i32) -> i32 {

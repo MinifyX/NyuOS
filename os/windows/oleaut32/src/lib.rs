@@ -181,3 +181,12 @@ pub unsafe extern "system" fn SetErrorInfo(_reserved: u32, info: u64) -> u32 {
 /// Zeichenketten geben wir immer sofort frei, da gibt es keinen Vorrat abzuschalten.
 #[bridge::export]
 pub extern "system" fn SetOaNoCache() {}
+/// Objekte, die laufende Programme anderen anbieten. Das tut hier keines. MK_E_UNAVAILABLE
+#[bridge::export]
+pub unsafe extern "system" fn GetActiveObject(_class: *const com::Guid, _reserved: *mut u8, object: *mut nt::Word) -> u32 {
+    if object.is_null() {
+        return com::INVALID;
+    }
+    object.write(0);
+    0x8004_01e3
+}

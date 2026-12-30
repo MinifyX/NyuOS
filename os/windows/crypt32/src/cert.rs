@@ -55,7 +55,7 @@ impl<'a> Parts<'a> {
         self.extensions().find(|one| one.0 == oid).map(|one| one.2)
     }
     /// Die Bits des öffentlichen Schlüssels
-    fn key_bits(&self) -> &'a [u8] {
+    pub fn key_bits(&self) -> &'a [u8] {
         bits(self.key).1
     }
     /// Wofür es ausdrücklich gilt
@@ -376,6 +376,61 @@ pub unsafe extern "system" fn CryptImportPublicKeyInfoEx(provider: u64, _encodin
 #[bridge::export]
 pub unsafe extern "system" fn CryptImportPublicKeyInfo(provider: u64, encoding: u32, info: *const Word, key: *mut u64) -> i32 {
     CryptImportPublicKeyInfoEx(provider, encoding, info, 0, 0, 0, key)
+}
+#[bridge::import]
+#[link(name = "bcrypt", kind = "raw-dylib")]
+extern "system" {
+    fn BCryptImportKeyPair(algorithm: u64, wrapped: u64, kind: *const u16, key: *mut u64, input: *const u8, length: u32, flags: u32) -> u32;
+}
+/// Dasselbe für `bcrypt`, dort gehen auch Kurven. Ohne besonderen Wunsch ist ein Punkt zum Prüfen von Unterschriften da.
+#[bridge::export]
+pub unsafe extern "system" fn CryptImportPublicKeyInfoEx2(_encoding: u32, info: *const Word, flags: u32, _more: u64, key: *mut u64) -> i32 {
+    const FOR_SECRETS: u32 = 0x4000_0000;
+    const CUT_OFF: u32 = 0x8009_3102;
+    const BAD_KEY: u32 = 0x8009_0015;
+    const UNKNOWN: u32 = 0x8009_1002;
+    // BCRYPT_*_ALG_HANDLE
+    const RSA: u64 = 0xe1;
+    if info.is_null() || key.is_null() {
+        return fail(INVALID);
+    }
+    let raw = bytes_of(info.add(3));
+    let (algorithm, kind, blob) = match base::text::slice(info.read() as *const u8) {
+        b"1.2.840.113549.1.1.1" => {
+            let mut outer = Der(raw);
+            let numbers = || {
+                let mut parts = outer.inside(SEQUENCE)?;
+                Some((parts.number()?, parts.number()?))
+            };
+            let Some((n, e)) = { numbers }() else { return fail(CUT_OFF) };
+            let Some(first) = n.first() else { return fail(CUT_OFF) };
+            // BCRYPT_RSAKEY_BLOB
+            let head = [u32::from_le_bytes(*b"RSA1"), 8 * n.len() as u32 - first.leading_zeros(), e.len() as u32, n.len() as u32, 0, 0];
+            (RSA, "RSAPUBLICBLOB", [&head.map(u32::to_le_bytes).concat()[..], e, n].concat())
+        }
+        b"1.2.840.10045.2.1" => {
+            let for_secrets = flags & FOR_SECRETS != 0;
+            let (algorithm, mark, size) = match (bytes_of(info.add(1)), for_secrets) {
+                ([6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, 3, 1, 7], false) => (0x2e1, b"ECS1", 32),
+                ([6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, 3, 1, 7], true) => (0x2a1, b"ECK1", 32),
+                ([6, 5, 0x2b, 0x81, 4, 0, 0x22], false) => (0x2f1, b"ECS3", 48),
+                ([6, 5, 0x2b, 0x81, 4, 0, 0x22], true) => (0x2b1, b"ECK3", 48),
+                _ => return fail(UNKNOWN),
+            };
+            let [4, point @ ..] = raw else { return fail(BAD_KEY) };
+            if point.len() != 2 * size {
+                return fail(BAD_KEY);
+            }
+            (algorithm, "ECCPUBLICBLOB", [&mark[..], &(size as u32).to_le_bytes(), point].concat())
+        }
+        _ => return fail(UNKNOWN),
+    };
+    let kind: Vec<u16> = kind.encode_utf16().chain([0]).collect();
+    // Windows reicht den Fehler von `bcrypt` so weiter, wie er ist.
+    match BCryptImportKeyPair(algorithm, 0, kind.as_ptr(), key, blob.as_ptr(), blob.len() as u32, 0) {
+        0 => 1,
+        status => fail(status),
+    }
 }
 /// Wozu der Schlüssel laut Zertifikat da ist, als Bits. Steht nichts darin, gibt es 0 ohne Fehler.
 #[bridge::export]

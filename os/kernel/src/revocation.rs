@@ -26,6 +26,8 @@ struct Known {
     patience: u64,
 }
 static KNOWN: Mutex<BTreeMap<[u8; 32], Known>> = Mutex::new(BTreeMap::new());
+/// Aussteller, die schon einmal geantwortet haben, und bis wann das gilt
+static ISSUERS: Mutex<BTreeMap<[u8; 32], u64>> = Mutex::new(BTreeMap::new());
 /// Für wen gerade gefragt wird
 static BUSY: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
@@ -51,6 +53,10 @@ pub fn check(caller: Option<&Process>, path: &[&[u8]], patience: u64) -> Vec<Ans
         let (known, now) = (KNOWN.lock(), seconds());
         names.iter().map(|name| known.get(name).filter(|one| one.is_fresh(now, patience) || any && one.is_valid(now)).map(|one| one.answer).or(any.then_some(unknown))).collect::<Option<Vec<_>>>()
     };
+    // Wer nicht warten will, bekommt bei Windows trotzdem Auskunft aus jeder Liste, die schon da ist, und die nennt alle Zertifikate des Ausstellers.
+    // Hier liegen keine Listen, nur Ergebnisse. Gab es für denselben Aussteller schon eins, fragen wir deshalb doch.
+    let has_list = |at: usize| ISSUERS.lock().get(&name_of(&path[at + 1..])).is_some_and(|&until| until >= seconds());
+    let patience = if patience == 0 && look(false).is_none() && (0..names.len()).all(has_list) { HELP } else { patience };
     // Ohne Verbindung wartet niemand umsonst.
     if let Some(all) = look(patience == 0 || network::place().is_none()) {
         return all;
@@ -86,7 +92,15 @@ pub fn check(caller: Option<&Process>, path: &[&[u8]], patience: u64) -> Vec<Ans
             (all.len() == names.len() && all.len() * Answer::SIZE == bytes.len()).then_some(all)
         });
         // Auch ein Fehlschlag zählt, sonst wartete der Nächste gleich wieder.
-        keep(&names, &answers.unwrap_or_else(|| vec![unknown; names.len()]), patience);
+        let answers = answers.unwrap_or_else(|| vec![unknown; names.len()]);
+        for (at, answer) in answers.iter().enumerate().filter(|(_, answer)| matches!(answer.state, State::Good | State::Revoked(_))) {
+            let mut issuers = ISSUERS.lock();
+            if issuers.len() >= MOST {
+                issuers.clear();
+            }
+            issuers.insert(name_of(&path[at + 1..]), answer.until);
+        }
+        keep(&names, &answers, patience);
         None
     });
     let mut busy = BUSY.lock();

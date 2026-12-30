@@ -27,7 +27,7 @@ pub struct Point {
 #[derive(Default)]
 pub struct Message {
     window: nt::Word,
-    message: u32,
+    pub message: u32,
     first: nt::Word,
     second: nt::SignedWord,
     time: u32,

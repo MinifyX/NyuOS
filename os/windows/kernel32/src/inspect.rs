@@ -738,6 +738,15 @@ pub unsafe extern "system" fn GetProcessWorkingSetSize(process: u64, least: *mut
     most.write(wishes[1]);
     1
 }
+/// Fest sind die Grenzen nie: 2 und 8 sagen das für die untere und die obere.
+#[bridge::export]
+pub unsafe extern "system" fn GetProcessWorkingSetSizeEx(process: u64, least: *mut usize, most: *mut usize, flags: *mut u32) -> i32 {
+    if GetProcessWorkingSetSize(process, least, most) == 0 {
+        return 0;
+    }
+    flags.write(2 | 8);
+    1
+}
 /// `flags`: ob die Grenzen fest sein sollen, je Grenze zwei Bits für ja und nein
 #[bridge::export]
 pub unsafe extern "system" fn SetProcessWorkingSetSizeEx(process: u64, least: usize, most: usize, flags: u32) -> i32 {

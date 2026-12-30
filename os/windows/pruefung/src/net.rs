@@ -744,6 +744,7 @@ unsafe extern "system" fn echo_reader(s: u64) -> u32 {
 /// Zurückgezogene Zertifikate. Das sind viele Verbindungen, darum für sich.
 pub unsafe fn revoked() {
     begin();
+    crate::certs::known();
     web::revoked();
     secure::revoked();
     crate::certs::outside();

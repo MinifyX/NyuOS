@@ -35,7 +35,7 @@ WINDOW = [OK, "Fenster sagt: Hallo Nyu!\nAntwort: 2\nZähler: 1\nZähler: 2\nGez
 # Der zweite Teil der langsamen Läufe, eine eigene VM
 LATER = ["Test Effekte: OK", "Test Rechte-Abfrage: OK", "Test Taskleiste: OK", "Test Aufklappmenüs: OK", "Test Ausführen: OK", "Test Mitteilungen: OK", "Test Pille: OK", "Test Kontrollzentrum: OK",
          "Test Startmenü: OK"]
-NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
+NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Vertrauenslisten: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
 # Netzwerkkarten, die QEMU nachbildet
 CARDS = {"netz": "virtio-net-pci,disable-legacy=on", "netz-82574": "e1000e", "netz-82576": "igb"}
 TESTS = {
@@ -389,9 +389,9 @@ def signed_programs():
     return all
 
 
-def roots(selftest, file="stammzertifikate.pem"):
+def roots(selftest):
     """Stammzertifikate zum schnellen Lesen: hintereinander, vor jedem die Länge. In den Tests gehört die Wurzel des Webservers in gegennetz.py dazu."""
-    text = (ROOT / "daten" / file).read_text(encoding="utf-8")
+    text = (ROOT / "daten/stammzertifikate.pem").read_text(encoding="utf-8")
     all = [base64.b64decode(one) for one in re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)]
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
@@ -402,14 +402,29 @@ def roots(selftest, file="stammzertifikate.pem"):
 
 def shipped_roots():
     """Prüfsummen aller Stammzertifikate von NyuOS. Daran erkennt der Kernel, ob jemand eins dazugelegt hat."""
-    rest, sums = roots(False) + roots(False, "programmzertifikate.pem") + roots(False, "zeitstempelzertifikate.pem"), b""
-    while rest:
-        size = struct.unpack_from("<I", rest)[0]
-        sums += hashlib.sha256(rest[4:4 + size]).digest()
-        rest = rest[4 + size:]
+    sums = b""
+    # In der Liste von Microsoft steht vorn ein Kopf und vor jedem Zertifikat noch eine Regel, siehe `zert::lists`.
+    for rest, rule in [(roots(False), 0), (authorities(False)[32:], 32)]:
+        while rest:
+            start = 4 + rule
+            end = start + struct.unpack_from("<I", rest)[0]
+            sums += hashlib.sha256(rest[start:end]).digest()
+            rest = rest[end:]
     file = ROOT / "daten" / "stammzertifikate.sum"
     if not file.exists() or file.read_bytes() != sums:
         file.write_bytes(sums)
+
+
+def authorities(selftest):
+    """Wem NyuOS bei Programmen vertraut. In den Tests kommen deren eigene Wurzeln dazu, ohne Einschränkungen (`zert::lists::Rule::FREE`)."""
+    # `wurzel.bin` hat seine Länge schon vorn stehen.
+    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], (ROOT / "paket/pruef/wurzel.bin").read_bytes()[4:]] if selftest else []
+    return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
+
+
+# Wert in der Registry und was darin steht, dieselbe Fassung wie in `windows/ntdll/src/version.rs`
+WINDOWS = {"CurrentBuild": "19045", "CurrentBuildNumber": "19045", "CurrentVersion": "6.3", "CurrentType": "Multiprocessor Free", "CurrentMajorVersionNumber": 10, "CurrentMinorVersionNumber": 0,
+    "UBR": 1, "ReleaseId": "2009", "DisplayVersion": "22H2", "EditionID": "Professional", "InstallationType": "Client", "ProductName": "Windows 10 Pro", "SystemRoot": "C:\\Windows", "PathName": "C:\\Windows"}
 
 
 def build(selftest=False, measure=False):
@@ -455,6 +470,7 @@ def build(selftest=False, measure=False):
     remote = (cargo("ssh-programm", "x86_64-pc-windows-msvc") / "ssh.exe").read_bytes()
     files |= {f"Windows/System32/{name}.exe": remote for name in ("ssh", "scp")}
     files["Windows/System32/curl.exe"] = (cargo("curl", "x86_64-pc-windows-msvc") / "curl.exe").read_bytes()
+    files["Windows/System32/aussteller.exe"] = (cargo("aussteller", "x86_64-pc-windows-msvc") / "aussteller.exe").read_bytes()
     files["Windows/System32/widerruf.exe"] = (cargo("widerruf", "x86_64-pc-windows-msvc") / "widerruf.exe").read_bytes()
     files["Windows/System32/zeitabgleich.exe"] = (cargo("zeitabgleich", "x86_64-pc-windows-msvc") / "zeitabgleich.exe").read_bytes()
     # Anders als die Crate, sonst verdeckt es `pakete` in der Konsole.
@@ -463,10 +479,10 @@ def build(selftest=False, measure=False):
     # Bis es eine Quelle für Signaturen gibt, kennt er nur die übliche Prüfdatei, und die nur als Prüfsumme.
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
-    files["Windows/Programmzertifikate.bin"] = roots(False, "programmzertifikate.pem")
+    files["Windows/Aussteller.bin"] = authorities(selftest)
+    files["Windows/Gesperrt.bin"] = (ROOT / "daten/gesperrt.bin").read_bytes()
     files |= package_endings()
     files |= installer_endings()
-    files["Windows/Zeitstempelzertifikate.bin"] = roots(False, "zeitstempelzertifikate.pem")
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)
@@ -501,6 +517,10 @@ def build(selftest=False, measure=False):
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")
+        # Welches Windows das ist. Viele lesen es hier statt mit einem Aufruf, `NppShell.dll` bricht ohne die Nummer ab.
+        for name, value in WINDOWS.items():
+            value = struct.pack("<II", 4, value) if isinstance(value, int) else struct.pack("<I", 1) + f"{value}\0".encode("utf-16-le")
+            files[f"Windows/Registry/Software/{view}Microsoft/Windows NT/CurrentVersion/={name}"] = value
     if not selftest:
         # Eigene Programme zum Ausprobieren, liegen nicht im Repo.
         own = ROOT / "eigene"
@@ -516,6 +536,7 @@ def build(selftest=False, measure=False):
         _, good, _, server, _, stamped, expired, *_ = signed_programs()
         files |= {"Test/unterschrieben.exe": good, "Test/veraendert.exe": stamped.replace(b"Hallo", b"Hollo"), "Test/abgelaufen.exe": expired, "Test/fremd.exe": server}
         files |= {f"Test/widerruf-{name}": gegennetz.PIECES[name] for name in ("gut.exe", "gesperrt.exe", "vorher.exe", "nachher.exe")}
+        files |= {f"Test/listen-{name}.der": gegennetz.TRUST[name] for name in ("anker", "eigenes")}
         files["Test/foto.jpg"] = (ROOT / "grafik/pruefbilder/stufen.jpg").read_bytes()
         folder = cargo("pruefung", "i686-pc-windows-msvc")
         narrow = {"Programme/pruefung.exe": (folder / "pruefung.exe").read_bytes(), "Test/verlangt.exe": (folder / "verlangt.exe").read_bytes(),
@@ -585,12 +606,13 @@ def keep(old, files, shipped):
     return {name: content for name, content in old.items() if name.startswith(own) or name.lower() not in ours}
 
 
-def make_disk(path, files, selftest=False, room=2):
-    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien."""
+def make_disk(path, files, selftest=False, room=2, samples=True):
+    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien. Ohne `samples` fehlen die, dann passt es
+    auch in wenig Arbeitsspeicher."""
     files = files | {file.relative_to(ROOT / "disk").as_posix(): file.read_bytes()
                      for file in sorted((ROOT / "disk").rglob("*"))
                      if file.is_file() and file.name != ".DS_Store" and not file.name.startswith("._")}
-    if selftest:
+    if selftest and samples:
         def pattern(size):
             words = (i * 0x9E3779B1 & 0xFFFFFFFF for i in range(size // 4 + 1))
             return b"".join(word.to_bytes(4, "little") for word in words)[:size]
@@ -1199,7 +1221,7 @@ def use_network(port, net, wait, path):
         net.wrong.append("Die VM sagt ihren Nachbarn nicht, wo sie über IPv6 zu finden ist")
     type_keys(port, "p r u e f u n g spc n e t y slash w i d e r r u f ret")
     wait("netz-widerruf: OK", 40)
-    wait("Unterschriften im Netz: OK")  # Das prüft der Kernel gleichzeitig.
+    wait("Vertrauenslisten: OK", 40)  # Das prüft der Kernel gleichzeitig.
     serve_network(port, net, wait, path)
     # Die Uhr ging hundert Tage nach. In den Einstellungen kommt eine andere Zeitzone dazu.
     if not wait("Zeitabgleich mit " + (r"ptbtime1\.ptb\.de, gesichert" if net.secured else r"ptbtime[13]\.ptb\.de:"), 30):
@@ -1403,6 +1425,14 @@ def change_shortcuts(port, path):
     time.sleep(1)
     type_keys(port, "k u r y ret")
     shot("ordner")
+    # Umschalt+F10 öffnet das Menü zum Ordner. Darin steht „Kopieren“ als Zweites.
+    type_keys(port, "shift+f10")
+    shot("menue")
+    type_keys(port, "down right ret")
+    time.sleep(0.5)
+    type_keys(port, "ctrl+v")
+    time.sleep(1)
+    shot("kopiert")
     type_keys(port, "alt+f4")
     time.sleep(0.5)
     type_keys(port, "meta_l+e")
@@ -1711,6 +1741,8 @@ def run_test(boot, name, broken_sector):
                     raise ValueError(f"Tastenkürzel nicht gespeichert: {lines}")
                 if content.get("Benutzer/Nutzer/kurz") != {} or any(name.startswith("Benutzer/Nutzer/Neuer Ordner") for name in content):
                     raise ValueError("F7 legt in „Dateien“ keinen Ordner an, oder das alte Kürzel tut es noch")
+                if not any(name.startswith("Benutzer/Nutzer/kurz ") for name in content):
+                    raise ValueError("Umschalt+F10 öffnet in „Dateien“ kein Menü, oder „Kopieren“ darin tut nichts")
             if name == "vorlage":
                 if content.get("Windows/Kuerzel.txt") != "NyuOS Tastenkürzel 1\r\n000003e8 vorlage 1\r\n".encode():
                     raise ValueError(f"Vorlage nicht gespeichert: {content.get('Windows/Kuerzel.txt')}")
@@ -1789,7 +1821,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True, samples=False)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.

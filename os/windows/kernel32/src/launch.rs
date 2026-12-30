@@ -126,6 +126,16 @@ const WORD: usize = size_of::<Word>();
 /// In welchen AppContainer, und ob dort auch nicht gilt, was allen Containern erlaubt ist. Beides kennt der Kernel nur als Token.
 const SECURITY_CAPABILITIES: u64 = 0x2_0009;
 const ALL_PACKAGES: u64 = 0x2_000f;
+/// Ob die Kinder eines Programms aus einem Paket im Paket bleiben. Für alle anderen ändert das nichts. WebView2 startet nur damit.
+const PACKAGE_TREE: u64 = 0x2_0012;
+/// Was Windows beim Start zu dieser Regel sagt. Bekannt sind die unteren vier Bits.
+fn package_tree(rule: u32) -> Result<(), u32> {
+    match rule {
+        _ if rule & 3 == 3 => Err(ERROR_INVALID_PARAMETER), // bleiben und gehen zugleich
+        _ if rule & 8 != 0 => Err(1314), // ERROR_PRIVILEGE_NOT_HELD
+        _ => Ok(()),
+    }
+}
 unsafe fn extras(list: *const Word) -> Vec<[u64; 3]> {
     core::slice::from_raw_parts(list.add(LIST_HEAD).cast::<[Word; 3]>(), list.add(1).read() as usize).iter().map(|entry| entry.map(u64::from)).collect()
 }
@@ -153,7 +163,7 @@ pub unsafe extern "system" fn UpdateProcThreadAttribute(list: *mut Word, flags: 
     let fits = match kind {
         PS_ATTRIBUTE_HANDLE_LIST | PS_ATTRIBUTE_JOB_LIST => size != 0 && size % WORD as u64 == 0,
         PS_ATTRIBUTE_MITIGATION => matches!(size, 4 | 8 | 16),
-        PS_ATTRIBUTE_CHILDREN | ALL_PACKAGES => size == 4,
+        PS_ATTRIBUTE_CHILDREN | ALL_PACKAGES | PACKAGE_TREE => size == 4,
         SECURITY_CAPABILITIES => size == size_of::<Capabilities>() as u64,
         _ => return fail(ERROR_NOT_SUPPORTED),
     };
@@ -165,7 +175,7 @@ pub unsafe extern "system" fn UpdateProcThreadAttribute(list: *mut Word, flags: 
         return fail(31); // ERROR_GEN_FAILURE, kein Platz mehr in der Liste
     }
     if extras(list).iter().any(|entry| entry[0] == kind) {
-        return fail(183);
+        return fail(698); // ERROR_OBJECT_NAME_EXISTS
     }
     list.add(LIST_HEAD).cast::<[Word; 3]>().add(used as usize).write([kind as Word, size as Word, value as Word]);
     list.add(1).write(used + 1);
@@ -255,6 +265,9 @@ unsafe fn start(mut order: Order, startup: &Startup, result: *mut Started) -> i3
         false => null(),
     };
     let extra = if extra.is_null() { Vec::new() } else { extras(extra) };
+    if let Some(Err(error)) = extra.iter().find(|entry| entry[0] == PACKAGE_TREE).map(|entry| package_tree((entry[2] as *const u32).read())) {
+        return fail(error);
+    }
     let own_token = match contain(&mut order, &extra) {
         Ok(token) => token,
         Err(error) => return fail(error),
@@ -266,7 +279,7 @@ unsafe fn start(mut order: Order, startup: &Startup, result: *mut Started) -> i3
     result
 }
 unsafe fn start_in(order: Order, startup: &Startup, extra: &[[u64; 3]], result: *mut Started) -> i32 {
-    let extra: Vec<_> = extra.iter().filter(|entry| !matches!(entry[0], SECURITY_CAPABILITIES | ALL_PACKAGES)).collect();
+    let extra: Vec<_> = extra.iter().filter(|entry| !matches!(entry[0], SECURITY_CAPABILITIES | ALL_PACKAGES | PACKAGE_TREE)).collect();
     result.write(Started::default());
     let folder = match order.folder {
         None => file::current_directory().to_vec(),

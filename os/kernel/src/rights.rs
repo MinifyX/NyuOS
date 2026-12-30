@@ -249,6 +249,10 @@ pub fn ask_network(card: Card, is_open: impl Fn() -> bool) -> Option<card::Answe
 pub fn ask_target(card: Card, is_open: impl Fn() -> bool) -> Option<card::Answer> {
     ask_plain(card, is_open)
 }
+/// Soll ein Programm, das nicht reagiert, beendet werden? `None`: wie bei der Firewall
+pub fn ask_hung(card: Card, is_open: impl Fn() -> bool) -> Option<card::Answer> {
+    ask_plain(card, is_open)
+}
 /// Zeigt eine Karte, die keine Rechte vergibt. Hat sie sich erledigt, bevor sie da war, räumt sie niemand sonst weg.
 fn ask_plain(card: Card, is_open: impl Fn() -> bool) -> Option<card::Answer> {
     while BUSY.swap(true, Relaxed) {

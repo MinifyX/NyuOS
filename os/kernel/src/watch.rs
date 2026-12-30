@@ -3,12 +3,12 @@
 //! dieser PC selbst weiß: die Nameserver vom letzten Mal, seine Stammzertifikate und ein eingetragener Vermittler.
 //!
 //! Wer nur still mitliest, fällt nie auf. Deshalb steht das unter „Niemand hört mit“ dabei.
-use crate::{accounts, desktop::notice, events, fat, firewall, identity, network, println, scheduler::{self, Event, Mutex, NORMAL}, time::{self, SECOND}};
+use crate::{accounts, authorities, desktop::notice, events, fat, firewall, identity, network, println, scheduler::{self, Event, Mutex, NORMAL}, time::{self, SECOND}};
 use alloc::{collections::BTreeSet, format, string::{String, ToString}, vec, vec::Vec};
 use netz::{sha256::Sha256, watch::{strange_name, Sign}, wire::Mac};
 use nt::net::*;
 
-const ROOTS: [&str; 3] = [r"C:\Windows\Stammzertifikate.bin", r"C:\Windows\Programmzertifikate.bin", r"C:\Windows\Zeitstempelzertifikate.bin"];
+const ROOTS: &str = r"C:\Windows\Stammzertifikate.bin";
 /// Prüfsummen der Stammzertifikate, die NyuOS mitbringt, je 32 Bytes. `run.py` hält sie aktuell.
 const SHIPPED: &[u8] = include_bytes!("../../daten/stammzertifikate.sum");
 /// Welche fremden schon gemeldet sind, damit es bei einer Meldung bleibt
@@ -137,17 +137,22 @@ fn sum(bytes: &[u8]) -> [u8; 32] {
 /// Alle Stammzertifikate, die nicht von NyuOS kommen: Prüfsumme und Inhalt
 fn foreign_roots() -> Vec<([u8; 32], Vec<u8>)> {
     let mut found: Vec<([u8; 32], Vec<u8>)> = Vec::new();
-    for file in ROOTS.iter().filter_map(|place| firewall::load(place).ok()) {
-        let mut rest = &file[..];
-        while let Some((length, tail)) = rest.split_first_chunk() {
-            let Some((one, tail)) = tail.split_at_checked(u32::from_le_bytes(*length) as usize) else { break };
-            let sum = sum(one);
-            if !SHIPPED.chunks_exact(32).any(|shipped| shipped == sum) && found.iter().all(|other| other.0 != sum) {
-                found.push((sum, one.into()));
-            }
-            rest = tail;
+    let mut look = |one: &[u8], taken: &[u8]| {
+        let sum = sum(one);
+        if !SHIPPED.chunks_exact(32).chain(taken.chunks_exact(32)).any(|known| known == sum) && found.iter().all(|other| other.0 != sum) {
+            found.push((sum, one.into()));
         }
+    };
+    let file = firewall::load(ROOTS).unwrap_or_default();
+    let mut rest = &file[..];
+    while let Some((length, tail)) = rest.split_first_chunk() {
+        let Some((one, tail)) = tail.split_at_checked(u32::from_le_bytes(*length) as usize) else { break };
+        look(one, &[]);
+        rest = tail;
     }
+    // Wem NyuOS bei Programmen glaubt, ändert sich mit der Liste von Microsoft. Nur wer nicht von dort kommt, fällt auf.
+    let (listed, taken) = authorities::listed();
+    listed.iter().for_each(|one| look(one.raw(), &taken));
     found
 }
 fn check_roots() {
@@ -210,7 +215,7 @@ fn check_proxy() {
 #[cfg(feature = "selftest")]
 pub fn test() {
     // Auf dem Datenträger der Prüfungen liegen vier zusätzliche Stammzertifikate, siehe `roots` in run.py.
-    assert!(ROOTS.iter().all(|place| firewall::load(place).is_ok_and(|file| !file.is_empty())), "Eine Liste fehlt");
+    assert!(firewall::load(ROOTS).is_ok_and(|file| !file.is_empty()) && authorities::listed().0.iter().count() > 300, "Eine Liste fehlt");
     let found = foreign_roots();
     assert!(found.len() == 4, "{} fremde Stammzertifikate", found.len());
     let names: Vec<_> = found.iter().filter_map(|one| zert::Certificate::read(&one.1).ok()?.label()).collect();

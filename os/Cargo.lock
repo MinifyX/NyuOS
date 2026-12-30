@@ -36,6 +36,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "nt",
 ]
 
 [[package]]
@@ -43,6 +44,22 @@ name = "aufgaben"
 version = "26.12.0-vorschau"
 dependencies = [
  "xml",
+]
+
+[[package]]
+name = "aussteller"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "http",
+ "krypto",
+ "nt",
+ "ordner",
+ "secure",
+ "tls",
+ "zert",
 ]
 
 [[package]]
@@ -545,6 +562,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "gui",
  "nt",
 ]

@@ -10,6 +10,7 @@
 extern crate alloc;
 mod chain;
 pub mod der;
+pub mod lists;
 mod name;
 mod program;
 pub mod revoked;
@@ -21,6 +22,7 @@ pub use name::{is_address, is_host};
 pub use krypto::rsa::Kind;
 pub use program::{examine, examine_package, has_signed, organization, signer, signer_of, Examined, Layout, LONGEST};
 use der::*;
+use alloc::vec::Vec;
 use krypto::{ed25519, hash::{Hash, Sha256, Sha384, Sha512}, p256, p384, rsa};
 
 /// Warum ein Zertifikat nicht gilt
@@ -40,9 +42,11 @@ pub enum Fault {
     Forbidden,
     /// Der Aussteller hat es zurückgezogen. Das findet nur heraus, wer danach fragt, siehe `revoked`.
     Revoked,
+    /// Es steht auf der Sperrliste von Microsoft. Darüber hilft nichts hinweg.
+    Blocked,
 }
 impl Fault {
-    pub const ALL: [Fault; 8] = [Fault::Broken, Fault::Unknown, Fault::Name, Fault::Expired, Fault::Early, Fault::Purpose, Fault::Forbidden, Fault::Revoked];
+    pub const ALL: [Fault; 9] = [Fault::Broken, Fault::Unknown, Fault::Name, Fault::Expired, Fault::Early, Fault::Purpose, Fault::Forbidden, Fault::Revoked, Fault::Blocked];
 }
 impl core::fmt::Display for Fault {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -55,6 +59,7 @@ impl core::fmt::Display for Fault {
             Fault::Purpose => "Das Zertifikat ist nicht für einen Server gedacht.",
             Fault::Forbidden => "Der Aussteller durfte dieses Zertifikat nicht ausstellen.",
             Fault::Revoked => "Der Aussteller hat das Zertifikat des Servers zurückgezogen.",
+            Fault::Blocked => "Das Zertifikat des Servers ist gesperrt, weil es als gefährlich bekannt ist.",
         })
     }
 }
@@ -213,6 +218,8 @@ pub struct Certificate<'a> {
     /// Wo Sperrlisten liegen und wer Auskunft gibt, noch ungelesen
     points: Option<&'a [u8]>,
     access: Option<&'a [u8]>,
+    /// Nur bei Ausstellern aus der Liste für Programme: wofür sie bürgen
+    rule: Option<lists::Rule>,
 }
 impl<'a> Certificate<'a> {
     pub fn read(raw: &'a [u8]) -> Result<Self, Fault> {
@@ -234,6 +241,27 @@ impl<'a> Certificate<'a> {
     pub fn times(&self) -> (u64, u64) {
         (self.from, self.until)
     }
+    /// Die Prüfsumme, die der Aussteller unterschrieben hat, auch mit Verfahren, die sonst nicht mehr zählen
+    fn signed_sum(&self) -> Option<Vec<u8>> {
+        use krypto::old::{Md5, Sha1};
+        let mut all = Der(self.raw).inside(SEQUENCE)?;
+        all.any()?;
+        let mut kind = all.inside(SEQUENCE)?;
+        let body = &[self.body][..];
+        let by = |kind| match kind {
+            rsa::Kind::Sha256 => <Sha256 as Hash>::of(body).to_vec(),
+            rsa::Kind::Sha384 => Sha384::of(body).to_vec(),
+            _ => Sha512::of(body).to_vec(),
+        };
+        Some(match kind.take(OID)? {
+            [0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 1, 4] => Md5::of(body).to_vec(),
+            [0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 1, 5] | [0x2a, 0x86, 0x48, 0xce, 0x3d, 4, 1] => Sha1::of(body).to_vec(),
+            _ => match self.method? {
+                Method::Rsa(kind) | Method::Pss(kind) | Method::Ecdsa(kind) => by(kind),
+                Method::Ed25519 => by(rsa::Kind::Sha512),
+            },
+        })
+    }
     /// Hat `issuer` das unterschrieben? Ob er es durfte, steht auf einem anderen Blatt.
     pub fn is_signed_by(&self, issuer: &Certificate) -> bool {
         self.method.zip(issuer.key()).is_some_and(|(method, key)| key.verify(method, self.body, self.signature))
@@ -241,6 +269,17 @@ impl<'a> Certificate<'a> {
     /// Gehört es zu diesem Rechnernamen oder dieser Adresse?
     pub fn is_named(&self, host: &str) -> bool {
         name::Host::read(host).is_some_and(|host| name::check(self, &host).is_ok())
+    }
+    /// Nur der Inhaber, ohne alles andere zu lesen. In der Liste von Microsoft stehen hunderte, und zu einem Weg passen höchstens ein paar.
+    fn subject_of(raw: &'a [u8]) -> Option<&'a [u8]> {
+        let mut fields = Der(raw).inside(SEQUENCE)?.inside(SEQUENCE)?;
+        fields.maybe(0xa0)?;
+        fields.take(INTEGER)?;
+        // Verfahren, Aussteller und Zeiten
+        for _ in 0..3 {
+            fields.any()?;
+        }
+        fields.take(SEQUENCE)
     }
     fn parse(raw: &'a [u8]) -> Option<Self> {
         let mut outer = Der(raw);
@@ -269,7 +308,7 @@ impl<'a> Certificate<'a> {
         fields.maybe(0x81)?;
         fields.maybe(0x82)?;
         let mut new = Certificate { raw, body, method: method(Der(kind)), signature, issuer, serial, subject, from, until, owner, names: None, authority: false,
-            depth: None, usage: None, purposes: None, limits: None, points: None, access: None };
+            depth: None, usage: None, purposes: None, limits: None, points: None, access: None, rule: None };
         if let Some(extensions) = fields.maybe(0xa3)? {
             let mut outer = Der(extensions);
             let mut list = outer.inside(SEQUENCE)?;
@@ -356,3 +395,5 @@ impl<'a> Certificate<'a> {
 const ANY_PURPOSE: &[u8] = &[0x55, 0x1d, 37, 0];
 pub const SERVERS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 1];
 pub const PROGRAMS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 3];
+/// Wofür das Zertifikat dessen gilt, der die Zeit bestätigt
+pub const STAMPS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 8];

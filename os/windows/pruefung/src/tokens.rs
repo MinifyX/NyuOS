@@ -224,9 +224,14 @@ pub unsafe fn run() -> String {
     say!("eigenes: Stufe {}, Art {}, Vertretung {}", level(own), number(own, 8), number(own, 9));
     say!("  eingeschränkt: {} {}", IsTokenRestricted(own), count(own, 11));
     say!("  Jeder {}, Benutzer {}, Mitglied {} {}", group(own, 2, &EVERYONE.0), group(own, 2, &USERS.0), member(0, &EVERYONE.0), member(0, &NOBODY.0));
-    for class in [26, 29] {
+    for class in [18, 26, 29] {
         say!("  Klasse {class}: {}", number(own, class));
     }
+
+    // Ohne Platz kommt nur die Größe.
+    let mut size = 0;
+    let answer = result!(GetTokenInformation(own, 18, core::ptr::null_mut(), 0, &mut size));
+    say!("  Klasse 18 ohne Platz: {answer} {size}");
 
     // Verdoppeln
     let mut token = 0;

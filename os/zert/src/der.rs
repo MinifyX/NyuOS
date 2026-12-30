@@ -9,6 +9,7 @@ pub const OID: u8 = 6;
 pub const UTC: u8 = 23;
 pub const TIME: u8 = 24;
 pub const SEQUENCE: u8 = 0x30;
+pub const SET: u8 = 0x31;
 
 /// Was von einem Stück noch zu lesen ist
 #[derive(Clone, Copy)]

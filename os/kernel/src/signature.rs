@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wer hat ein Programm unterschrieben? Das Prüfen selbst macht `zert`, hier wird die Datei stückweise dafür gelesen.
-use crate::{desktop::notice::plain, fat, pe::{self, Source}, resource, revocation, time::{SystemTime, SECOND}};
+use crate::{authorities, desktop::notice::plain, pe::{self, Source}, resource, revocation, time::{SystemTime, SECOND}};
 use alloc::{string::String, vec::Vec};
 use krypto::hash::{Hash, Sha256, Sha384, Sha512};
-use zert::{revoked::{worst, State}, Fault, Kind, Layout, Roots};
+use zert::{revoked::{worst, State}, Fault, Kind, Layout};
 
-const ROOTS: &str = r"C:\Windows\Stammzertifikate.bin";
-/// Nur für Programme
-const PROGRAM_ROOTS: &str = r"C:\Windows\Programmzertifikate.bin";
-/// Nur für Zeitstempel
-const STAMP_ROOTS: &str = r"C:\Windows\Zeitstempelzertifikate.bin";
 /// Größere prüfen wir nicht, das dauerte zu lange.
 const LARGEST: u64 = 2 << 30;
 /// Von 1601 bis 1970
@@ -25,6 +20,7 @@ pub fn signer(file: &dyn Source) -> Result<String, &'static str> {
         Fault::Expired | Fault::Early => "Die Unterschrift dieses Programms gilt nicht mehr oder noch nicht.",
         Fault::Purpose | Fault::Forbidden | Fault::Name => "Die Unterschrift dieses Programms ist nicht für Programme gedacht.",
         Fault::Revoked => "Der Aussteller hat das Zertifikat zurückgezogen, mit dem dieses Programm unterschrieben ist. Vielleicht wurde es gestohlen.",
+        Fault::Blocked => "Microsoft hat das Zertifikat gesperrt, mit dem dieses Programm unterschrieben ist. Vielleicht wurde es missbraucht.",
         Fault::Broken => "Die Unterschrift dieses Programms passt nicht dazu. Vielleicht hat es jemand verändert.",
     })
 }
@@ -38,9 +34,6 @@ fn check(file: &dyn Source) -> Result<String, Fault> {
         table.extend_from_slice(bytes);
         Ok(())
     }).map_err(|_| Fault::Broken)?;
-    let load = |name: &str| fat::open(&name.encode_utf16().collect::<Vec<_>>()).and_then(|file| file.load());
-    let roots = Roots::new(load(ROOTS).map_err(|_| Fault::Unknown)?).with_programs(&load(PROGRAM_ROOTS).unwrap_or_default())
-        .with_stamps(load(STAMP_ROOTS).unwrap_or_default());
     let now = (SystemTime::now().0 / 10_000_000).saturating_sub(SECONDS_TO_1970);
     let mut digest = |kind| match kind {
         Kind::Sha256 => sum::<Sha256>(file, &layout),
@@ -48,7 +41,7 @@ fn check(file: &dyn Source) -> Result<String, Fault> {
         Kind::Sha512 => sum::<Sha512>(file, &layout),
         Kind::Sha1 | Kind::Md5Sha1 => None,
     };
-    zert::signer_of(&table, &mut digest, &roots, now, &mut revoked)
+    zert::signer_of(&table, &mut digest, &authorities::roots(), now, &mut revoked)
 }
 /// Ohne Antwort bleibt es beim Namen: Den bestätigt der Aussteller ja, und ohne Netz wäre sonst jedes Programm verdächtig.
 fn revoked(path: &[Vec<u8>]) -> State {
@@ -82,6 +75,7 @@ pub fn test_revoked() {
         assert!(if is_good { found.as_deref() == Ok("Beispiel GmbH") } else { found.as_ref().is_err_and(|text| text.contains("zurückgezogen")) }, "{file}: {found:?}");
     }
     crate::println!("Unterschriften im Netz: OK");
+    authorities::test();
 }
 #[cfg(feature = "selftest")]
 pub fn test() {

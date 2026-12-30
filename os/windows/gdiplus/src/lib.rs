@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! GDI+: Formen mit weichen Kanten, Verläufe und Bilder mit Durchsicht. Gebaut ist, was Installationsprogramme davon nutzen.
-//! Schriften, Farbprofile, Metadateien und Speichern von Bildern gibt es noch nicht, die Funktionen dafür fehlen ganz.
+//! Farbprofile, Metadateien und Speichern von Bildern gibt es noch nicht, die Funktionen dafür fehlen ganz.
 #![no_std]
 #![allow(non_snake_case, clippy::missing_safety_doc, clippy::too_many_arguments)]
 extern crate alloc;
@@ -8,6 +8,7 @@ extern crate alloc;
 mod brush;
 mod draw;
 mod image;
+mod letter;
 mod path;
 
 use alloc::boxed::Box;
