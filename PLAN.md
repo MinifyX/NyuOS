@@ -679,7 +679,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 6 | Docker Desktop | offen | Es startet eine Linux-VM über WSL 2 oder Hyper-V. Dafür muss NyuOS selbst VMs ausführen können, oder Container laufen später direkt auf der Linux-Schicht (Etappe 11) |
 | 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
 
-**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“), ein einfacher Texteditor (Abschnitt 12, „Editor“) und ein Taschenrechner (Abschnitt 12, „Rechner“). Alle drei kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
+**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“), ein einfacher Texteditor („Editor“), ein Taschenrechner („Rechner“), Bildschirmfotos („Bildschirmfoto“) und ein kleines Malprogramm („Malen“), alle in Abschnitt 12. Sie kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
 
 **Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
 
@@ -1335,8 +1335,30 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
 - **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
-- **In der Suche:** Eine Rechnung wie `12*7,5` zeigt das Ergebnis sofort, mit demselben Rechenkern
+- **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
 - **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Bildschirmfoto (Wunsch vom 30.12.2026)
+
+NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
+
+- **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
+- **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
+- **Danach** liegt das Bild in der Zwischenablage und unter „Bilder\Screenshots“. Eine kleine Vorschau unten rechts führt zum Bearbeiten
+- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Geschwärztes ist wirklich weg und nicht nur überdeckt
+- **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
+- **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
+- **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
+
+### Malen (Wunsch vom 30.12.2026)
+
+Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
+
+- **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
+- **Stift und Finger** auf Tablets und Convertibles, mit Druck
+- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig
+- **Dieselben Werkzeuge** wie beim Bearbeiten eines Bildschirmfotos, nur einmal gebaut. Fotos verbessern bleibt bei „Fotos“
+- **`mspaint`** öffnet es. Auch einzeln für Windows (W1)
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
