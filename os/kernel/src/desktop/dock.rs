@@ -905,7 +905,8 @@ pub fn test() {
         // Ein Klick startet. Wie das Symbol dabei hüpft, prüft `launch`.
         d.set_dock(Set::default());
         let bin = d.things().len() - 1;
-        d.press_dock(1);
+        let files = d.things().iter().position(|cell| cell.thing == Thing::Program(start::FILES.into())).unwrap();
+        d.press_dock(files as u8);
         d.press_dock(bin as u8);
         d.forget_launches();
         settle(d);

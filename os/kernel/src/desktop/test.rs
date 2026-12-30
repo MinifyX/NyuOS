@@ -1090,7 +1090,7 @@ fn test_start(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
         for (code, c) in [(1, Some('p')), (1, Some('g')), (0x25, None), (1, Some('r')), (1, Some('o')), (0x24, None), (1, Some('j')), (1, Some(' ')), (0x23, None), (0x28, None)] {
             d.press_key(code, c, &keyboard);
         }
-        assert!(d.start.query.with(|query| query == "j prog") && d.start.selected == Some(1), "{:?}", d.start.selected);
+        assert!(d.start.query.with(|query| query == "j prog") && d.start.selected == Some(0), "Bei nur einem Treffer bleibt es dabei: {:?}", d.start.selected);
         let control = Keyboard::control();
         d.press_key(1, Some('\u{1}'), &control);
         d.press_key(1, Some('\u{18}'), &control);
@@ -1125,6 +1125,13 @@ fn test_start(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
             d.start.ring = Default::default();
             d.press_key(0x5b, None, &keyboard);
             typed.chars().for_each(|c| d.press_key(1, Some(c), &keyboard));
+            if typed == "programm" {
+                // Bei mehreren gehen hoch und runter durch die Treffer.
+                for (code, now) in [(0x28, 1), (0x28, 2), (0x26, 1), (0x26, 0)] {
+                    d.press_key(code, None, &keyboard);
+                    assert!(d.start.selected == Some(now), "{code:#x}: {:?} statt {now}", d.start.selected);
+                }
+            }
             if typed != "kons" {
                 d.press_key(13, Some('\n'), &keyboard);
             }
