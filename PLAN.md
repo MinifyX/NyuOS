@@ -1357,7 +1357,17 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 - **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Solange man bearbeitet, lässt sich jeder Schritt zurücknehmen. Beim Speichern und Kopieren wird alles fest ins Bild gebrannt (Mini, 30.12.2026), Geschwärztes ist dann wirklich weg und nicht nur überdeckt
 - **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
 - **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
-- **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
+- **Verdecken:** schwärzen, verpixeln oder weichzeichnen. Verpixeltes und Weichgezeichnetes lässt sich bei Text manchmal zurückrechnen. Deshalb bleibt Schwärzen der Vorschlag für Geheimes, und verpixelt wird mit etwas Zufall
+- **Video und GIF:** Bereich, Fenster oder Bildschirm aufnehmen, mit Pause, danach vorn und hinten kürzen. Video mit Ton, GIF ohne
+- **Lange Seite:** rollt ein Fenster von selbst durch und setzt es zu einem Bild zusammen
+- **Text lesen (O1):** Text aus dem Bild auswählen und kopieren, auch QR-Codes. Einen Link öffnet er nie von selbst. Alles bleibt auf dem PC
+- **Messen und Farben:** Lineal für Abstände in Punkten, Pipette mit Farbcode zum Kopieren
+- **Anheften:** Eine Aufnahme bleibt als kleines Fenster über allen anderen
+- **Verlauf:** die letzten Aufnahmen zum Wiederfinden. Gelöschte verschwinden auch dort
+- **Mauszeiger:** wählbar, ob er mit aufs Bild kommt. Ab Werk nicht
+- **Fester Ordner:** ein eigenes Tastenkürzel, das ohne Nachfrage in einen gewählten Ordner speichert
+- **Kommt nicht (Mini, 30.12.2026):** Übersetzen. Ein Schmuckrahmen um Fenster ist nicht nötig
+- **Reihenfolge:** zuerst Aufnehmen, Bearbeiten, Verlauf, Messen und Anheften, dann lange Seite, zuletzt Texterkennung und Video, denn dafür fehlen noch Grundlagen (O1 und 9.2a)
 
 ### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
