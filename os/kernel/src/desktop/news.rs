@@ -7,6 +7,7 @@
 use super::{bar::time_text, calendar, notice, paint::{cross, field, plate, TITLE_SIZE}, popup::Spot, *};
 use crate::{process::Process, scheduler::Mutex, services};
 use alloc::{collections::BTreeMap, format};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use grafik::{motion::placed, pane::Inks, sign::{self, sign}, Canvas, Color, Font, BOLD, NORMAL};
 use nt::option::{BAR_BOTTOM, BAR_TOP, BAR_TWELVE};
 
@@ -112,6 +113,8 @@ fn clean(text: &str, most: usize) -> String {
     let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect();
     notice::plain(line.trim_end())
 }
+/// Beim Fokus läuft eine Runde, und solange stört nichts. Wer es vorher ausschaltet, hat bis zur nächsten Runde wieder alles.
+static FOCUS: AtomicBool = AtomicBool::new(false);
 impl News {
     const fn new() -> Self {
         News { entries: Vec::new(), next: 1, muted: Vec::new(), quiet: 0, loaded: false, changed: false, recent: Vec::new() }
@@ -143,7 +146,7 @@ impl News {
         self.muted.iter().any(|own| same(&own.0, path) && own.1 > now)
     }
     fn is_quiet(&self, now: u64) -> bool {
-        self.quiet > now
+        self.quiet > now || FOCUS.load(Relaxed)
     }
     fn mute(&mut self, path: &str, until: u64) {
         self.muted.retain(|own| !same(&own.0, path));
@@ -298,6 +301,10 @@ pub fn mute(process: u32, path: &str, minutes: u32) -> Result<(), Status> {
         _ => SystemTime::now().0 + u64::from(minutes) * 60 * TICKS,
     };
     set_by(process, |desktop| desktop.mute_program(path, until))
+}
+/// Gilt gerade „Nicht stören“?
+pub fn is_quiet() -> bool {
+    with(|desktop| desktop.has_quiet()).unwrap_or(false)
 }
 pub fn set_quiet(process: u32, on: bool) -> Result<(), Status> {
     set_by(process, |desktop| desktop.keep_quiet(on))
@@ -609,7 +616,23 @@ impl Desktop {
     pub fn has_quiet(&self) -> bool {
         self.news().is_quiet(self.shown_time())
     }
+    /// Hat der Benutzer es selbst gewählt?
+    pub fn keeps_quiet(&self) -> bool {
+        self.news().quiet > self.shown_time()
+    }
+    /// Beim Fokus fängt eine Runde an oder hört auf.
+    pub fn focus_quiet(&mut self, on: bool) {
+        if FOCUS.swap(on, Relaxed) != on {
+            self.change_own(|_| ());
+            if on {
+                self.drop_noted();
+            }
+        }
+    }
     pub fn keep_quiet(&mut self, on: bool) {
+        if !on {
+            FOCUS.store(false, Relaxed);
+        }
         let until = if on { morning(SystemTime::now().0) } else { 0 };
         self.change_own(|news| news.quiet = until);
         if on {
@@ -628,7 +651,7 @@ impl Desktop {
         let over = news.quiet != 0 && news.quiet <= now || news.muted.iter().any(|own| own.1 <= now);
         if over {
             self.change_own(|news| {
-                news.quiet = if news.is_quiet(now) { news.quiet } else { 0 };
+                news.quiet = if news.quiet > now { news.quiet } else { 0 };
                 news.muted.retain(|own| own.1 > now);
             });
         } else if self.has_calendar() {
@@ -927,7 +950,7 @@ impl Desktop {
                         let (left, until) = (place.left + TEXT_LEFT, self.news().quiet);
                         let (morning, now) = (SystemTime(until).local(), SystemTime(self.shown_time()).local());
                         let day = if morning.0 / DAY_TICKS == now.0 / DAY_TICKS { "heute" } else { "morgen" };
-                        let text = format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE)));
+                        let text = if self.keeps_quiet() { format!("Bis {day}, {}", time_text(morning, false, self.dock.look.has(BAR_TWELVE))) } else { "Solange du im Fokus bist".into() };
                         canvas.text(cache, &BOLD, TEXT_SIZE, left, place.top + INNER + (LINE - BOLD.line(TEXT_SIZE)) / 2, "Nicht stören", inks.ink);
                         canvas.text(cache, &NORMAL, TEXT_SIZE, left, place.top + INNER + LINE + (LINE - NORMAL.line(TEXT_SIZE)) / 2, &text, inks.second);
                         plate(canvas, &end, BUTTON / 2, if hot(Part::End) { inks.hover } else { inks.plate });

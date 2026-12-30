@@ -109,6 +109,7 @@ fn sign_out() {
     crate::sound::events::play_out(&accounts::current(), nt::sounds::number("WindowsLogoff"));
     events::left(id);
     crate::shell::forget(id);
+    crate::alarm::hide(true);
     history::left(id);
     accounts::forget_key(id);
     clipboard::clear();

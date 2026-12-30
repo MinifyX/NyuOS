@@ -11,6 +11,7 @@ All apps are `.exe` files and use the same libraries as third-party software. So
 | "Dateien" (Files) | `os/windows/dateien`, core in `os/ordner` |
 | "Fotos" (Photos) | `os/windows/fotos`, core in `os/mediathek` |
 | Settings | `os/windows/einstellungen` |
+| "Uhr" (Clock) | `os/windows/uhr`, view in `os/zifferblatt`, the logic is in `os/uhrwerk`. Timers and alarms run in the kernel (`kernel/src/alarm.rs`), and so does time tracking (`kernel/src/times.rs`) |
 | System monitor | `os/windows/monitor` |
 | Admin center | `os/windows/admincenter` |
 | "Speicherplatz" (Disk usage) | `os/windows/speicherplatz` |

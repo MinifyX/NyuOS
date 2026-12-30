@@ -58,6 +58,7 @@ pub mod timing;
 pub use backdrop::backdrop;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
+pub use day::shown_programs;
 pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
@@ -467,6 +468,9 @@ struct Desktop {
     agents: Vec<control::Agent>,
     /// Kürzel des Tastaturlayouts, solange es mehrere zum Wechseln gibt
     layout: Option<&'static str>,
+    /// Restzeit des Timers, der als Nächstes um ist, für die Leiste. Leer, wenn keiner läuft oder sie dort nicht stehen soll
+    timer: String,
+    tiles: control::Tiles,
 }
 
 static DESKTOP: Mutex<Option<Desktop>> = Mutex::new(None);
@@ -658,6 +662,8 @@ fn open(screen: Framebuffer, log: &str) {
         sound: Default::default(),
         agents: Vec::new(),
         layout: None,
+        timer: String::new(),
+        tiles: control::Tiles::default(),
     };
     desktop.wallpaper = Surface::new(real.0, real.1, 0);
     if let Some(image) = &mut desktop.wallpaper {
@@ -719,7 +725,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1510,6 +1516,7 @@ impl Desktop {
             self.drag_run();
             self.drag_loud();
             self.drag_voice();
+            self.drag_tile();
         }
         let hit = self.hit(new.0, new.1);
         self.set_under(hit);

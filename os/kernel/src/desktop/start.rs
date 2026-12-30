@@ -20,6 +20,7 @@ pub mod test;
 mod view;
 use groups::Group;
 use memory::Memory;
+use uhrwerk::words::Wish;
 use sight::{Facts, Sight};
 
 /// Maße aus dem Entwurf: das ganze Menü, sein Rand, der Name einer Kategorie oben und der Fuß
@@ -130,6 +131,7 @@ pub fn next_chosen() -> Option<String> {
 pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
+pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
 pub fn is_opener(path: &[u16]) -> bool {
     FILES.len() == path.len() && FILES.bytes().zip(path).all(|(a, &b)| u8::try_from(b).is_ok_and(|b| b.eq_ignore_ascii_case(&a)))
@@ -266,6 +268,8 @@ pub enum What {
     Web,
     /// Das Ergebnis der Rechnung im Feld, es kommt in die Zwischenablage.
     Sum,
+    /// Der Timer oder Wecker aus dem Feld, „Pizza 12 Minuten“
+    Clock,
     /// Einer aus `CHIPS`
     Chip(usize),
     Recent(usize),
@@ -304,6 +308,29 @@ struct Recent {
     program: Option<usize>,
 }
 
+/// Ein Timer oder Wecker, den man im Feld bestellt hat: was er tut, wie er heißt und der Auftrag für `alarm::obey`
+struct Clock {
+    title: String,
+    name: String,
+    order: String,
+    wakes: bool,
+}
+impl Clock {
+    fn read(query: &str) -> Option<Self> {
+        Some(match uhrwerk::words::read(query)? {
+            Wish::Timer(name, long) => Clock { title: format!("Timer: {}", uhrwerk::long_text(long)), order: format!("start\t{long}\t{name}"), name, wakes: false },
+            Wish::Alarm(name, at) => Clock { title: format!("Wecker: {}:{:02} Uhr", at / 60, at % 60), order: format!("wecker\t0\t{at}\t0\t\t{name}"), name, wakes: true },
+        })
+    }
+    fn about(&self) -> String {
+        let what = if self.wakes { "Klingelt einmal" } else { "Startet sofort" };
+        if self.name.is_empty() { what.into() } else { format!("{} · {what}", self.name) }
+    }
+    fn strokes(&self) -> &'static [Stroke] {
+        if self.wakes { grafik::clocks::ALARM } else { grafik::clocks::picture(&self.name) }
+    }
+}
+
 /// Unterwegs von einem Platz zum anderen. `now` rechnet nur `animate_start` aus, beim Zeichnen steht es fest.
 struct Glide {
     from: Rect,
@@ -323,6 +350,7 @@ pub struct Start {
     chips: Option<(u64, i32)>,
     /// Ergebnis, wenn im Feld eine Rechnung steht
     sum: Option<String>,
+    clock: Option<Clock>,
     /// Name des angemeldeten Benutzers
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
@@ -455,6 +483,7 @@ impl Start {
             What::Setting(at) => &self.facts.topics[at].title,
             What::Web => sight::WEB,
             What::Sum => self.sum.as_deref().unwrap_or(""),
+            What::Clock => self.clock.as_ref().map_or("", |clock| &clock.title),
             What::Chip(at) => CHIPS[at].0,
             What::Recent(at) => &self.shown[at].path,
             What::Group(group) => group.name(),
@@ -522,7 +551,7 @@ impl Start {
         if self.is_searching() {
             // Was eine Zeile ist, steht unter ihrem Namen, deshalb braucht es keine Überschriften.
             let (found, settings, asks) = (self.matches(), self.settings(), self.query.with(|query| !query.trim().is_empty()));
-            let all = self.sum.iter().map(|_| What::Sum).chain(found.into_iter().map(What::Program)).chain(settings.into_iter().map(What::Setting)).chain((0..self.files.len()).map(What::File));
+            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain(found.into_iter().map(What::Program)).chain(settings.into_iter().map(What::Setting)).chain((0..self.files.len()).map(What::File));
             let web = (asks && self.facts.browser.is_some() && self.facts.engine.is_some()).then_some(What::Web);
             let mut hit = |y: &mut i32, what| {
                 cells.push(Cell { what, look: Look::Row, area: Rect::new(OUT, *y, self.wide - OUT, *y + HIT) });
@@ -647,7 +676,7 @@ impl Desktop {
             let work = self.work_on(self.dock.here);
             let across = BROAD.0.min(work.width() - 2 * PAD);
             let right = (across - BROAD.1).max(LEAST.1);
-            let sees = self.start.broad && self.start.cells.iter().any(|cell| !matches!(cell.what, What::Web | What::Sum)) && across - right >= LEAST.0 && self.has_sight_room();
+            let sees = self.start.broad && self.start.cells.iter().any(|cell| !matches!(cell.what, What::Web | What::Sum | What::Clock)) && across - right >= LEAST.0 && self.has_sight_room();
             let content = self.start.height.min(HIT * HITS);
             let height = match () {
                 _ if !self.start.is_searching() || self.start.height == 0 => FIELD,
@@ -1015,6 +1044,7 @@ impl Desktop {
             self.damage_taskbar();
         }
         self.start.sum = self.start.query.with(sums::result);
+        self.start.clock = self.start.query.with(Clock::read);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
         start.files.retain(|file| !query.is_empty() && rank(&file.name, &query).is_some());
@@ -1193,6 +1223,10 @@ impl Desktop {
             }
             What::Sum => {
                 crate::clipboard::set_text(self.start.text_of(what));
+                return self.close_start();
+            }
+            What::Clock => {
+                self.start.clock.iter().for_each(|clock| notice::want_ring(clock.order.clone()));
                 return self.close_start();
             }
             _ => {}

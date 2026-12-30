@@ -22,6 +22,7 @@ ordner = { path = "../../ordner" }
 secure = { path = "../secure" }
 zert = { path = "../../zert" }
 krypto = { path = "../../krypto" }
+uhrwerk = { path = "../../uhrwerk" }
 
 [build-dependencies]
 grafik = { path = "../../grafik" }

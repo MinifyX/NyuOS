@@ -53,11 +53,29 @@ pub struct Stand {
     pub clock: i32,
     pub ring: i32,
     pub veil: i32,
+    /// So weit ist die Uhr zur Seite gerückt, damit der Ring einen Timer zeigen kann.
+    pub timer: i32,
+}
+/// Dorthin rücken Uhr und Ring, solange ein Timer läuft, in Punkten.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Aside {
+    /// Mitte und Halbmesser des Rings
+    pub center: (i32, i32),
+    pub radius: i32,
+    /// Ecke und Größe der Uhr, linker Rand und Größe des Datums
+    pub clock: (i32, i32),
+    pub size: i32,
+    pub date: i32,
+    pub date_size: i32,
+    /// Hier stehen die übrigen Timer: linker Rand oder bei `middle` ihre Mitte, oben, und so breit darf es werden.
+    pub others: (i32, i32),
+    pub wide: i32,
+    pub middle: bool,
 }
 impl Stand {
     /// Alles gleich weit
     pub const fn all(part: i32) -> Self {
-        Stand { clock: part, ring: part, veil: part }
+        Stand { clock: part, ring: part, veil: part, timer: 0 }
     }
 }
 /// Wo alles steht, in Punkten
@@ -102,6 +120,16 @@ fn steps<'a>(font: &'static Font, text: &'a str, size: i32) -> impl Iterator<Ite
         (c, inset, step - size * 3 / 100)
     })
 }
+/// Zeit in großen Ziffern, alle gleich breit. `digits_wide` sagt, wie breit das wird.
+pub fn digits(canvas: &mut Canvas, cache: &mut TextCache, font: &'static Font, size: i32, (mut x, y): (i32, i32), text: &str, ink: Color) {
+    for (c, inset, step) in steps(font, text, size) {
+        canvas.text(cache, font, size, x + inset, y, c.encode_utf8(&mut [0; 4]), ink);
+        x += step;
+    }
+}
+pub fn digits_wide(font: &'static Font, size: i32, text: &str) -> i32 {
+    steps(font, text, size).map(|step| step.2).sum::<i32>() + size * 3 / 100
+}
 fn faded(strength: i32, part: i32) -> u32 {
     (strength * part / 1024) as u32
 }
@@ -111,8 +139,28 @@ impl Scene<'_> {
         if self.look.bold != 0 { &BOLD } else { &NORMAL }
     }
     /// Der Entwurf ist 1920 mal 1080 groß.
-    fn to(&self, value: i32) -> i32 {
+    pub fn to(&self, value: i32) -> i32 {
         value * (self.size.0 * 1000 / 1920).min(self.size.1 * 1000 / 1080) / 1000
+    }
+    fn clock_wide(&self, size: i32) -> i32 {
+        digits_wide(self.font(), size, self.clock)
+    }
+    /// Breit stehen Uhr und Ring nebeneinander, hochkant untereinander.
+    pub fn aside(&self) -> Aside {
+        let (width, height) = self.size;
+        let to = |value| self.to(value);
+        let middle = width * 10 < height * 13;
+        let (center, radius) = if middle { ((width / 2, height * 60 / 100), (width * 38 / 100).min(height * 28 / 100)) } else { ((width - to(560), height / 2), to(420)) };
+        let edge = to(150);
+        let wide = if middle { width - 2 * edge } else { center.0 - radius * 115 / 100 - edge - to(40) };
+        // Mit Sekunden ist sie länger und wird dafür kleiner.
+        let most = to(if middle { 280 } else { 210 });
+        let size = (most * wide / self.clock_wide(most).max(1)).clamp(1, most);
+        let date_size = to(36).max(14);
+        let top = if middle { height * 11 / 100 } else { height / 2 - to(105) - size / 2 };
+        let left = |own: i32| if middle { (width - own) / 2 } else { edge };
+        Aside { center, radius, clock: (left(self.clock_wide(size)), top), size, date: left(NORMAL.width(self.date, date_size)), date_size,
+            others: (if middle { width / 2 } else { edge }, top + size * 113 / 100 + date_size * 3 / 2 + to(36)), wide, middle }
     }
     pub fn places(&self) -> Places {
         let (look, part, (width, height)) = (self.look, self.part, self.size);
@@ -128,9 +176,8 @@ impl Scene<'_> {
         // Mit Sekunden muss die Uhr kleiner sein, sonst ragt sie in den Ring.
         let size = if long && ring { size * 3 / 4 } else { size };
         let middle = (look.place[0] as i32 * width / 1000, look.place[1] as i32 * height / 1000);
-        let clock_wide = |size: i32| steps(self.font(), self.clock, size).map(|step| step.2).sum::<i32>() + size * 3 / 100;
+        let clock_wide = |size: i32| self.clock_wide(size);
         let (first_size, first_date) = (to(size).max(least(24)), to((size * 3 / 20).max(22)).max(least(14)));
-        let clock_size = between(first_size, to(112)).max(least(24));
         // Mit allem, was darunter steht, bleibt sie auf dem Bildschirm.
         let inside = |top: i32, size: i32, date: i32, own: bool| {
             let high = if look.flags & LOCK_DATE != 0 && !own { size * 113 / 100 + date * 3 / 2 } else { size };
@@ -142,9 +189,15 @@ impl Scene<'_> {
         let first_wide = clock_wide(first_size);
         let start = (middle.0 - first_wide / 2).clamp(to(40), (width - first_wide - to(40)).max(to(40)));
         let (last_size, last_date) = (to(112).max(least(24)), to(22).max(least(14)));
-        let date_size = between(first_date, to(22)).max(least(14));
         let date_wide = NORMAL.width(self.date, first_date);
         let date_start = start + (first_wide - date_wide) / 2;
+        // Läuft ein Timer, beginnt der Weg zum Anmelden dort, wo Uhr und Ring dann stehen.
+        let aside = (part.timer != 0).then(|| self.aside());
+        let turned = |a: i32, b: fn(&Aside) -> i32| aside.as_ref().map_or(a, |aside| mix(a, b(aside), part.timer));
+        let (first_size, first_date) = (turned(first_size, |aside| aside.size), turned(first_date, |aside| aside.date_size));
+        let (start, top, date_start) = (turned(start, |aside| aside.clock.0), turned(top, |aside| aside.clock.1), turned(date_start, |aside| aside.date));
+        let clock_size = between(first_size, to(112)).max(least(24));
+        let date_size = between(first_date, to(22)).max(least(14));
         // Eigene Stellen, sonst steht beim Anmelden beides links oben.
         let (last, last_date) = match self.spot(SPOT_LOGIN_CLOCK) {
             Some((x, y)) => {
@@ -163,13 +216,17 @@ impl Scene<'_> {
         let date = match self.spot(SPOT_DATE) {
             Some((x, y)) => {
                 let left = (x - date_wide / 2).clamp(to(20), (width - date_wide - to(20)).max(to(20)));
-                (between(left, last_date), between((y - first_date * 7 / 10).clamp(to(20), (height - first_date * 3 / 2 - to(20)).max(to(20))), last.1 + last_size * 113 / 100))
+                let high = (y - first_date * 7 / 10).clamp(to(20), (height - first_date * 3 / 2 - to(20)).max(to(20)));
+                let (left, high) = (turned(left, |aside| aside.date), turned(high, |aside| aside.clock.1 + aside.size * 113 / 100));
+                (between(left, last_date), between(high, last.1 + last_size * 113 / 100))
             }
             None => (between(date_start, last_date), below),
         };
         let real = |value: i32| self.scale.to(value);
         let fixed = self.fixed();
         let from = self.spot(SPOT_RING).unwrap_or(middle);
+        let from = (turned(from.0, |aside| aside.center.0), turned(from.1, |aside| aside.center.1));
+        let (radius, ring) = (turned(to(radius), |aside| aside.radius), ring || part.timer > 0);
         // Beim Anmelden liegt er schmal um das Bild. Wer ihm eine eigene Stelle gab, behält ihn dort groß.
         let (goal, last_radius, last_thick) = match self.spot(SPOT_LOGIN_RING) {
             Some(own) => (own, to(420), GlassRing::THICK),
@@ -184,8 +241,8 @@ impl Scene<'_> {
             (false, false) => None,
             (true, false) if part.ring > 512 => None,
             (false, true) if part.ring <= 512 => None,
-            (true, true) => Some((ring_between(from.0, goal.0), ring_between(from.1, goal.1), ring_between(to(radius), last_radius).max(1), ring_between(GlassRing::THICK, last_thick).max(1))),
-            (true, false) => Some((from.0, from.1, to(radius), GlassRing::THICK)),
+            (true, true) => Some((ring_between(from.0, goal.0), ring_between(from.1, goal.1), ring_between(radius, last_radius).max(1), ring_between(GlassRing::THICK, last_thick).max(1))),
+            (true, false) => Some((from.0, from.1, radius, GlassRing::THICK)),
             (false, true) => Some((goal.0, goal.1, last_radius, last_thick)),
         };
         Places {
@@ -308,13 +365,16 @@ impl Scene<'_> {
         let login = faded(if light { 150 } else { 128 }, part);
         let (x, y) = self.spot(SPOT_INPUT).or(self.spot(SPOT_PERSON)).unwrap_or((self.size.0 / 2, self.size.1 * 45 / 100));
         let login = Veil::Around { center: (self.scale.to(x), self.scale.to(y)), inner: to(200), outer: to(1150), strength: login };
+        let timer = self.part.timer.clamp(0, 1024) * shown / 1024;
+        let around = places.ring.map_or(((0, 0), 1), |ring| (ring.center, ring.radius));
         let veils = [
             login,
             Veil::All { strength: faded(if light { 13 } else { 41 }, shown) },
             Veil::Around { center: middle, inner: to(120), outer, strength: faded(if light { 158 } else { 112 }, shown) },
+            Veil::Around { center: around.0, inner: around.1 / 3, outer: around.1 * 13 / 10, strength: faded(if light { 140 } else { 105 }, timer) },
         ];
         // Was nicht zu sehen ist, wird auch nicht gerechnet.
-        Veil::draw(&veils[usize::from(part == 0)..if shown > 0 { 3 } else { 1 }], canvas, back);
+        Veil::draw(&veils[usize::from(part == 0)..if timer > 0 { 4 } else if shown > 0 { 3 } else { 1 }], canvas, back);
     }
     /// Uhr und Datum zusammen, in Punkten
     pub fn words(&self) -> Rect {
@@ -334,12 +394,8 @@ impl Scene<'_> {
     }
     pub fn clock(&self, canvas: &mut Canvas, cache: &mut TextCache, light: bool) {
         let (places, (ink, _), font) = (self.places(), Self::inks(light), self.font());
-        let (size, mut x) = (places.clock_size, places.clock.left);
-        let y = places.clock.top + (size - font.line(size)) / 2;
-        for (c, inset, step) in steps(font, self.clock, size) {
-            canvas.text(cache, font, size, x + inset, y, c.encode_utf8(&mut [0; 4]), ink);
-            x += step;
-        }
+        let size = places.clock_size;
+        digits(canvas, cache, font, size, (places.clock.left, places.clock.top + (size - font.line(size)) / 2), self.clock, ink);
     }
     pub fn date(&self, canvas: &mut Canvas, cache: &mut TextCache, light: bool) {
         let places = self.places();
@@ -519,6 +575,23 @@ mod tests {
                 assert!(scene.date_area().bottom <= areas[0].top + 8 && areas[0].bottom <= areas[1].top, "{size:?}: {:?} {areas:?}", places.clock);
                 assert!(ring.radius - fixed.face / 2 > 6 && ring.area().meet(&areas[0].grown(2)) == ring.area(), "{size:?}: {ring:?} {areas:?}");
                 assert!(areas.iter().all(|area| area.bottom <= size.1), "{size:?} {named}: {areas:?}");
+            }
+        }
+    }
+    /// Mit einem Timer stehen Uhr, die übrigen Timer und der Ring ganz auf dem Bildschirm und nie übereinander, auch hochkant und mit Sekunden.
+    #[test]
+    fn timer_stands_beside() {
+        for size in [(1920, 1080), (1280, 800), (1024, 768), (800, 600), (3440, 1440), (1080, 1920), (800, 1280), (2160, 1440)] {
+            for clock in ["20:47", "20:47:05"] {
+                let part = Stand { timer: 1024, ..Stand::all(0) };
+                let scene = Scene { look: &LockLook::FIRST, size, scale: Scale::ONE, clock, date: "Donnerstag, 23. September", arc: Arc::REST, part, crew: Crew::default() };
+                let (places, aside) = (scene.places(), scene.aside());
+                let ring = places.ring.unwrap().area();
+                let others = Rect::sized(aside.others.0 - if aside.middle { aside.wide / 2 } else { 0 }, aside.others.1, aside.wide, 64);
+                let all = [ring, scene.words(), others];
+                let screen = Rect::sized(0, 0, size.0, size.1);
+                assert!(all.iter().all(|area| area.meet(&screen) == *area), "{size:?} {clock}: {all:?}");
+                assert!((0..3).all(|a| (0..a).all(|b| all[a].meet(&all[b]).is_empty())), "{size:?} {clock}: {all:?}");
             }
         }
     }

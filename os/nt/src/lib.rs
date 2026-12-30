@@ -445,6 +445,7 @@ macro_rules! syscalls {
             196 NyuWriteSound;
             197 NyuControlSound;
             198 NyuQuerySound;
+            199 NyuTimers;
         }
     };
 }

@@ -8,6 +8,7 @@ use super::*;
 use crate::{power::{self, Kind}, services, time};
 use alloc::format;
 use grafik::{mix, Canvas, Color, BOLD, NORMAL};
+use uhrwerk::Ring;
 use nt::{option::{BAR_BOTTOM, BAR_RIGHT}, sounds::number, space::Room, Status};
 
 const WIDTH: i32 = 400;
@@ -55,7 +56,15 @@ impl PartialEq for Notice {
 impl Notice {
     /// Steht es in der Liste, und ist es keine Frage?
     pub fn is_noted(&self) -> bool {
-        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_))
+        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus)
+    }
+    /// Ein Timer oder Wecker. Das bleibt groß da, bis jemand darauf antwortet.
+    pub fn rings(&self) -> bool {
+        matches!(self.kind, Purpose::Rings(_))
+    }
+    /// Ein Klick darauf öffnet diese Seite der Uhr.
+    pub fn opens_clock(&self) -> bool {
+        self.kind == Purpose::Focus
     }
     pub fn is_keyboard(&self) -> bool {
         matches!(self.kind, Purpose::Keyboard(_))
@@ -79,6 +88,8 @@ impl Notice {
             Purpose::Space(_) => Some([(Part::Yes, "Aufräumen"), (Part::No, "Nicht mehr melden")]),
             Purpose::Cleaned => Some([(Part::Yes, "Ansehen"), (Part::No, "Nicht mehr von selbst")]),
             Purpose::Keyboard(_) => Some([(Part::Yes, DETECT), (Part::No, FITS)]),
+            Purpose::Rings(Ring::Timer(_)) => Some([(Part::Yes, "Fertig"), (Part::No, "+1 Min.")]),
+            Purpose::Rings(Ring::Alarm(_)) => Some([(Part::Yes, "Aus"), (Part::No, "Schlummern")]),
             _ => None,
         }
     }
@@ -90,6 +101,14 @@ impl Notice {
                 Part::No => layouts::want_keep(board),
                 _ => layouts::want_detect(),
             }
+            return true;
+        }
+        if let Purpose::Rings(ring) = self.kind {
+            want_ring(match (ring, part) {
+                (Ring::Timer(id), Part::No) => format!("länger\t{id}\t{}", uhrwerk::MINUTE),
+                (Ring::Alarm(id), Part::No) => format!("schlummern\t{id}"),
+                (Ring::Timer(id) | Ring::Alarm(id), _) => format!("fertig\t{id}"),
+            });
             return true;
         }
         let order = match (self.kind, part) {
@@ -125,6 +144,10 @@ enum Purpose {
     Cleaned,
     /// Diese Tastatur hat noch niemand eingerichtet.
     Keyboard(u32),
+    /// Ein Timer ist um, oder ein Wecker klingelt.
+    Rings(Ring),
+    /// Beim Fokus fängt eine Runde oder eine Pause an.
+    Focus,
 }
 /// Stelle einer Meldung
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -190,6 +213,48 @@ pub fn want_space(order: Space) {
 }
 pub fn next_space() -> Option<Space> {
     SPACE.lock().pop()
+}
+/// Was zu Timern und Weckern gewählt wurde. Ausgeführt wird es im Thread dafür: Hier ist der Schreibtisch gesperrt, und die Antwort nimmt dort die Meldung weg.
+static RINGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+pub fn want_ring(order: String) {
+    RINGS.lock().push(order);
+    crate::alarm::look_again();
+}
+pub fn next_ring() -> Option<String> {
+    let mut rings = RINGS.lock();
+    (!rings.is_empty()).then(|| rings.remove(0))
+}
+/// Es klingelt. Auch bei „Nicht stören“ ist es zu sehen, denn das hat der Benutzer selbst so gestellt.
+pub fn rings(ring: Ring, title: String, text: String) {
+    with(|desktop| if let Some(entry) = desktop.note(services::SEAT, &title, &text, true) {
+        desktop.drop_notice(Purpose::Rings(ring));
+        desktop.show_notice(Notice { entry, ..Notice::system(title, text, String::new(), Purpose::Rings(ring)) });
+    });
+}
+/// Beim Fokus ist etwas um. Liefert, ob es zu sehen ist: Wer selbst „Nicht stören“ gewählt hat, liest es später.
+pub fn turned(title: String, text: String) -> bool {
+    with(|desktop| {
+        let Some(entry) = desktop.note(services::SEAT, &title, &text, !desktop.keeps_quiet()) else { return false };
+        desktop.drop_notice(Purpose::Focus);
+        desktop.show_notice(Notice { entry, ..Notice::system(title, text, String::new(), Purpose::Focus) });
+        true
+    }).unwrap_or(false)
+}
+/// Die Leiste zeigt gleich etwas anderes.
+pub fn timers_changed() {
+    with(|desktop| desktop.animate_timer());
+}
+pub fn rings_no_more(ring: Ring) {
+    with(|desktop| {
+        let kind = Purpose::Rings(ring);
+        let waiting = desktop.notices.iter().find(|notice| notice.kind == kind).map(|notice| notice.entry);
+        let entry = waiting.or_else(|| desktop.pill_of(|notice| notice.kind == kind));
+        desktop.drop_notice(kind);
+        // Wer im Programm geantwortet hat, hat es auch gesehen.
+        if let Some(entry) = entry {
+            desktop.see_entry(entry);
+        }
+    });
 }
 /// Auf einem Laufwerk des Benutzers, der hier sitzt, wird der Platz knapp.
 pub fn space(letter: u8, label: &str, room: Room, free: u64, all: u64) {
@@ -464,7 +529,7 @@ impl Desktop {
     /// Lage der ältesten Meldung, sonst leer
     pub fn notice_area(&self) -> Rect {
         let height = match self.notices.front() {
-            Some(Notice { kind: Purpose::Threat(_) | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_), text, .. }) => THREAT_HEIGHT + TEXT_LINE * text.matches('\n').count() as i32,
+            Some(Notice { kind: Purpose::Threat(_) | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_), text, .. }) => THREAT_HEIGHT + TEXT_LINE * text.matches('\n').count() as i32,
             Some(notice) => HEIGHT + TEXT_LINE * notice.text.matches('\n').count() as i32,
             None => return Rect::default(),
         };
@@ -486,6 +551,11 @@ impl Desktop {
         let place = |left: i32, width: i32| Rect::sized(left, area.bottom - 14 - height, width, height);
         match self.notices.front()?.kind {
             Purpose::Threat(_) => Some([(place(area.left + 58, width), Part::Yes, "Ansehen".into()), (place(area.left + 66 + width, width), Part::No, "Schließen".into())]),
+            Purpose::Rings(_) => {
+                let [(_, yes), (_, no)] = self.notices.front()?.choices()?;
+                let wide = |text: &str| BOLD.width(text, TEXT_SIZE) + 28;
+                Some([(place(area.right - 16 - wide(yes), wide(yes)), Part::Yes, yes.into()), (place(area.left + 16, wide(no)), Part::No, no.into())])
+            }
             kind @ (Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_)) => {
                 let (yes, no) = match kind {
                     Purpose::Space(letter) => ("Aufräumen", format!("Für {}: nicht mehr melden", char::from(letter))),
@@ -524,12 +594,19 @@ impl Desktop {
     }
     pub fn press_notice(&mut self, part: Part) {
         let Some((kind, entry, own)) = self.notices.front().map(|notice| (notice.kind, notice.entry, notice.answer)) else { return };
+        if part == Part::Body && matches!(kind, Purpose::Rings(_)) {
+            return start::choose_path(start::CLOCK.into());
+        }
         let answered = self.notices.front().is_some_and(|notice| notice.answered(part));
         self.close_notice();
         if answered {
             return self.see_entry(entry);
         }
         match (kind, part) {
+            (Purpose::Focus, Part::Body) => {
+                self.see_entry(entry);
+                start::choose_path(start::CLOCK.into());
+            }
             (Purpose::Power, _) => power::answer(part != Part::Close),
             (Purpose::Threat(page), Part::Body | Part::Yes) => {
                 self.see_entry(entry);
@@ -561,9 +638,13 @@ impl Desktop {
     }
     /// Zeichen einer Tastatur, in jeder Größe
     pub fn keyboard_into(&self, canvas: &mut Canvas, area: &Rect) {
+        self.sign_into(canvas, area, grafik::sign::KEYBOARD);
+    }
+    /// Ein Zeichen auf der Akzentfarbe
+    pub fn sign_into(&self, canvas: &mut Canvas, area: &Rect, sign: &[grafik::sign::Stroke]) {
         let (size, back) = (area.width() * 5 / 7, grafik::accent(self.tint));
         canvas.rounded(area, area.width() * 3 / 10, back);
-        grafik::sign::drawn(canvas, grafik::sign::KEYBOARD, area.left + (area.width() - size) / 2, area.top + (area.height() - size) / 2, size, grafik::on_accent(self.tint), 14);
+        grafik::sign::drawn(canvas, sign, area.left + (area.width() - size) / 2, area.top + (area.height() - size) / 2, size, grafik::on_accent(self.tint), 14);
     }
     pub fn notice_into(&self, canvas: &mut Canvas, cache: &mut TextCache) {
         let area = self.notice_area();
@@ -578,6 +659,8 @@ impl Desktop {
             grafik::sign::drawn(canvas, &SHIELD, sign.left + 4, sign.top + 4, 20, WHITE, 16);
         } else if notice.is_drive() {
             self.drive_into(canvas, &sign);
+        } else if notice.rings() {
+            self.sign_into(canvas, &sign, grafik::sign::TIMER);
         } else if notice.is_keyboard() {
             self.keyboard_into(canvas, &sign);
         } else {

@@ -97,6 +97,41 @@ pub fn play_out(user: &User, event: usize) {
     scheduler::sleep_until(time::now() + 60 * MILLISECOND);
 }
 
+/// Unter dieser Nummer klingelt ein Wecker. Einen Anlass gibt es dazu nicht.
+const RINGS: usize = EVENTS.len();
+/// Lässt es klingeln, zu `percent` von dem, was „System“ laut ist. Spielt es schon, wird es nur so laut gestellt, ist es zu Ende, fängt es von vorn an.
+/// Gelesen wird mit den Rechten des Benutzers, deshalb ruft das nur der Thread der Wecker auf. Wer alle Klänge ausgeschaltet hat, wird trotzdem wach.
+pub fn ring(user: &User, path: &str, percent: u32) {
+    /// Was zuletzt klingelte, damit nicht jede Runde von der Platte kommt
+    static LAST: Mutex<Option<(String, Arc<Vec<Pair>>)>> = Mutex::new(None);
+    if !FREE || !READY.load(Relaxed) {
+        return;
+    }
+    let mut last = LAST.lock();
+    let same = last.as_ref().is_some_and(|last| last.0 == path);
+    if !same {
+        hush();
+        let read = |path: &str| files::open(path, &user.token()).and_then(|file| file.load().ok()).and_then(|bytes| klang::wave::read(&bytes)).filter(|sound| !sound.is_empty());
+        // Die eigene Datei ist weg oder kaputt. Verschlafen soll deshalb niemand.
+        let sound = read(path).or_else(|| read(&format!(r"{MEDIA}\Fertig.wav")));
+        *last = sound.map(|sound| (path.into(), Arc::new(sound)));
+    }
+    let Some((_, sound)) = &*last else { return };
+    let mut mixer = MIXER.lock();
+    let loud = quieter(mixer.system_loud(user.id) as i32, SOUND_FULL * percent * percent / (LOUDEST * LOUDEST)) as u32;
+    if let Some(clip) = mixer.clips.iter_mut().find(|clip| clip.event == RINGS && !clip.ending && clip.is_on()) {
+        clip.loud = loud;
+        return;
+    }
+    mixer.play(Clip { event: RINGS, sound: sound.clone(), at: 0, loud, ending: false });
+    drop(mixer);
+    WAKE.signal();
+}
+/// Still, aber ohne zu knacken
+pub fn hush() {
+    MIXER.lock().clips.iter_mut().filter(|clip| clip.event == RINGS).for_each(|clip| clip.ending = true);
+}
+
 /// Arbeitet die Aufträge ab. Als Erstes kommt der Startton, so laut wie es der eingestellt hat, der zuletzt am PC war.
 pub(super) fn serve() {
     READY.store(true, Relaxed);
@@ -152,11 +187,7 @@ fn start(user: &User, order: &Order, kept: &mut Vec<(String, u32, Arc<Vec<Pair>>
         }
     };
     let mut mixer = MIXER.lock();
-    let loud = order.loud.unwrap_or_else(|| {
-        let channels = mixer.channels(user.id);
-        let (loud, mute) = channels.set[Channel::System as usize];
-        if !channels.on { SOUND_FULL } else if mute { 0 } else { loud }
-    });
+    let loud = order.loud.unwrap_or_else(|| mixer.system_loud(user.id));
     // Unser Gehör braucht für „halb so laut“ viel weniger als die Hälfte, wie bei allen Reglern.
     let loud = quieter(loud as i32, SOUND_FULL * percent * percent / (LOUDEST * LOUDEST)) as u32;
     if loud == 0 || sound.is_empty() {
@@ -168,6 +199,12 @@ fn start(user: &User, order: &Order, kept: &mut Vec<(String, u32, Arc<Vec<Pair>>
     true
 }
 impl Mixer {
+    /// So laut ist der Kanal „System“.
+    fn system_loud(&self, user: u32) -> u32 {
+        let channels = self.channels(user);
+        let (loud, mute) = channels.set[Channel::System as usize];
+        if !channels.on { SOUND_FULL } else if mute { 0 } else { loud }
+    }
     fn play(&mut self, clip: Clip) {
         self.clips.iter_mut().filter(|old| old.event == clip.event).for_each(|old| old.ending = true);
         if self.clips.len() >= MOST {

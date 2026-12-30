@@ -189,7 +189,7 @@ impl Desktop {
         self.pills.all.retain(|pill| !pill.leaves);
         if self.pills.all.len() >= MOST {
             // Die Nummern steigen, die kleinste ist am längsten da.
-            let oldest = self.pills.all.iter().map(|pill| pill.notice.entry).min();
+            let oldest = self.pills.all.iter().map(|pill| (pill.notice.rings(), pill.notice.entry)).min().map(|oldest| oldest.1);
             self.drop_pills(|other| Some(other.entry) == oldest, Event::Late, false);
         }
         let now = time::now();
@@ -230,6 +230,9 @@ impl Desktop {
             self.tell_program(answer, event);
         }
     }
+    pub fn pill_of(&self, fits: impl Fn(&Notice) -> bool) -> Option<u32> {
+        self.pills.all.iter().find(|pill| !pill.leaves && fits(&pill.notice)).map(|pill| pill.notice.entry)
+    }
     pub fn pill_entries(&self) -> Vec<u32> {
         self.pills.all.iter().filter(|pill| !pill.leaves).map(|pill| pill.notice.entry).collect()
     }
@@ -246,9 +249,18 @@ impl Desktop {
             self.damage_pills();
             return self.look();
         }
-        if part == Part::Close || self.pills.all[at].notice.answered(part) {
+        // Es klingelt weiter, bis jemand darauf antwortet, hier oder im Programm.
+        if part == Part::Body && self.pills.all[at].notice.rings() {
+            return start::choose_path(start::CLOCK.into());
+        }
+        if part == Part::Close && !self.pills.all[at].notice.rings() || self.pills.all[at].notice.answered(part) {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             return self.see_entry(entry);
+        }
+        if self.pills.all[at].notice.opens_clock() {
+            self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
+            self.see_entry(entry);
+            return start::choose_path(start::CLOCK.into());
         }
         // Dass es angeklickt wurde, erfährt das Programm gleich, nicht auch noch, dass es weg ist.
         self.pills.all[at].notice.shown = false;
@@ -281,7 +293,7 @@ impl Desktop {
                 pill.since = now;
                 told.extend(pill.notice.answer);
             }
-            if matches!(under, Hit::Pill(id, _) if id == entry) {
+            if matches!(under, Hit::Pill(id, _) if id == entry) || pill.notice.rings() {
                 pill.since = now;
             }
             if now >= pill.since + LASTS {
@@ -392,6 +404,9 @@ impl Desktop {
         }
         if notice.is_drive() {
             return self.drive_into(canvas, area);
+        }
+        if notice.rings() {
+            return self.sign_into(canvas, area, grafik::sign::TIMER);
         }
         if notice.is_keyboard() {
             return self.keyboard_into(canvas, area);

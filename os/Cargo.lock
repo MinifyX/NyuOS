@@ -246,6 +246,7 @@ dependencies = [
  "ordner",
  "papierkorb",
  "secure",
+ "uhrwerk",
  "zert",
 ]
 
@@ -338,6 +339,7 @@ dependencies = [
  "nt",
  "nts",
  "ordner",
+ "uhrwerk",
  "zert",
 ]
 
@@ -549,6 +551,7 @@ dependencies = [
  "ordner",
  "papierkorb",
  "signaturen",
+ "uhrwerk",
 ]
 
 [[package]]
@@ -722,6 +725,27 @@ name = "typen"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "uhr"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "uhrwerk",
+ "zifferblatt",
+]
+
+[[package]]
+name = "uhrwerk"
+version = "26.12.0-vorschau"
+dependencies = [
+ "nt",
+]
+
+[[package]]
 name = "urlmon"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -851,4 +875,13 @@ name = "zert"
 version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
+]
+
+[[package]]
+name = "zifferblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "nt",
+ "uhrwerk",
 ]
