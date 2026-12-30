@@ -300,7 +300,13 @@ unsafe fn found(library: &str, name: &core::ffi::CStr) -> Option<usize> {
 /// Fragt wie Windows bei seinem PDF-Drucker, wohin die Datei soll. `None`: abgebrochen
 unsafe fn ask(name: &[u16]) -> Option<Vec<u16>> {
     type Ask = unsafe extern "system" fn(*mut Question) -> i32;
-    // Aus „C:\Briefe\Brief.txt – Editor“ soll kein Pfad werden.
+    // Aus „C:\Briefe\Brief.txt“ wird „Brief“, und kein anderer Name darf ein Pfad werden.
+    let name = name.rsplit(|&unit| unit == u16::from(b'\\') || unit == u16::from(b'/')).next().unwrap_or(name);
+    let short = |tail: &[u16]| (1..=5).contains(&tail.len()) && tail.iter().all(|&unit| char::from_u32(unit.into()).is_some_and(|c| c.is_ascii_alphanumeric()));
+    let name = match name.iter().rposition(|&unit| unit == u16::from(b'.')) {
+        Some(at) if at > 0 && short(&name[at + 1..]) => &name[..at],
+        _ => name,
+    };
     let name: String = from_utf16(name).map(|c| if c < ' ' || "\\/:*?\"<>|".contains(c) { '-' } else { c }).take(100).collect();
     let name = name.trim_matches([' ', '.']);
     let start = format!("{}.pdf", if name.is_empty() { "Dokument" } else { name });
@@ -308,8 +314,14 @@ unsafe fn ask(name: &[u16]) -> Option<Vec<u16>> {
     file[..1023].iter_mut().zip(start.encode_utf16()).for_each(|(to, unit)| *to = unit);
     let (filter, caption, extension) = (wide("PDF-Dokument\0*.pdf\0"), wide(NAME), wide("pdf"));
     let owner = found("user32.dll", c"GetActiveWindow").map_or(0, |found| transmute::<usize, unsafe extern "system" fn() -> nt::Word>(found)());
+    // Der Ordner des Programms ist oft gesperrt, „Dokumente“ gehört immer dem Benutzer.
+    type Place = unsafe extern "system" fn(nt::Word, i32, nt::Word, u32, *mut u16) -> i32;
+    let mut place = [0u16; 260];
+    if let Some(find) = found("shell32.dll", c"SHGetFolderPathW") {
+        transmute::<usize, Place>(find)(0, 5, 0, 0, place.as_mut_ptr());
+    }
     let mut question = Question { size: size_of::<Question>() as u32, owner, instance: 0, filter: filter.as_ptr(), custom: core::ptr::null_mut(), custom_size: 0, filter_index: 1,
-        file: file.as_mut_ptr(), file_size: 1024, title: core::ptr::null_mut(), title_size: 0, folder: null(), caption: caption.as_ptr(),
+        file: file.as_mut_ptr(), file_size: 1024, title: core::ptr::null_mut(), title_size: 0, folder: place.as_ptr(), caption: caption.as_ptr(),
         flags: 2 | 4 | 0x800, // vorm Ersetzen fragen, nicht nur zum Lesen, Ordner muss es geben
         offsets: [0; 2], extension: extension.as_ptr(), data: 0, hook: 0, template: null(), more: core::ptr::null_mut(), reserved: 0, extra: 0 };
     let show = found("comdlg32.dll", c"GetSaveFileNameW")?;

@@ -278,7 +278,9 @@ unsafe extern "system" fn proc(dialog: u64, message: u32, first: u64, second: i6
         (COMMAND, 1, _) => match (*choice).take(dialog) {
             Ok(()) => drop(EndDialog(dialog, 1)),
             Err((text, field)) => {
-                MessageBoxW(dialog, wide(&text).as_ptr(), wide("Drucken").as_ptr(), 0x30);
+                let mut title = [0u16; 64];
+                GetWindowTextW(dialog, title.as_mut_ptr(), 64);
+                MessageBoxW(dialog, wide(&text).as_ptr(), title.as_ptr(), 0x30);
                 SetFocus(GetDlgItem(dialog, field));
                 SendDlgItemMessageW(dialog, field, 0xb1, 0, -1);
             }

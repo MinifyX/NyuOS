@@ -38,7 +38,7 @@ extern "system" {
     fn CommDlgExtendedError() -> u32;
 }
 #[bridge::import]
-#[link(name = "winspool.drv", kind = "raw-dylib")]
+#[link(name = "winspool.drv", kind = "raw-dylib", modifiers = "+verbatim")]
 extern "system" {
     fn EnumPrintersW(flags: u32, name: *const u16, level: u32, buffer: *mut u8, size: u32, needed: *mut u32, count: *mut u32) -> i32;
     fn GetDefaultPrinterW(name: *mut u16, size: *mut u32) -> i32;
