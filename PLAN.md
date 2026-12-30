@@ -623,7 +623,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | D | **Adobe Photoshop, Premiere Pro** | Creative-Cloud-Installer, Lizenzdienste, GPU |
 | Wunsch | **Valorant** | nur mit Unterstützung durch Riot |
 
-Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
+Bewusst nicht auf der Liste: Gerätesoftware der Hersteller (Logitech G HUB, SteelSeries GG, Elgato Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
 
 ### Hinweise
 
@@ -1375,6 +1375,11 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
   - **Zeichnen** direkt auf dem Bildschirm mit Stift, Marker, Pfeil, Rechteck, Kreis und Text, dieselben Werkzeuge wie in „Bildschirmfoto“. Geht auch ohne Zoom und mit dem Grafiktablett. Esc räumt alles weg
   - **Pausenuhr** im Vollbild mit Text und Bild. Sie benutzt den Timer der Uhr
   - Aufnehmen übernimmt „Bildschirmfoto“. Die Lupe in den Bedienungshilfen ist etwas Eigenes, der Zoom darunter derselbe
+- **Stream Deck als Zusatz (Mini, 30.12.2026):** nicht ab Werk dabei, sondern zum Nachinstallieren. Grundlage soll ein offenes Projekt sein. Am besten passt [OpenDeck](https://github.com/nekename/OpenDeck) (nachgesehen am 30.12.2026: Rust, GPL-3.0, wird gepflegt, hat eine Fassung für Windows und kann viele der Erweiterungen von Elgato)
+  - **Weg 1:** OpenDeck läuft unverändert unter NyuOS. Dafür fehlen noch WebView2 (steckt auch hinter UwUMail) und direkter Zugriff auf USB-HID für Programme. Als eigenes Paket stört die GPL-3.0 nicht
+  - **Weg 2, falls das nicht reicht:** eine eigene Seite auf Grundlage der Bibliothek [elgato-streamdeck](https://github.com/OpenActionAPI/rust-elgato-streamdeck) (Rust, MPL-2.0), als Teil außerhalb des Kerns
+  - NyuOS legt eigene Aktionen dazu: Programm oder Arbeitsbereich öffnen, Soundboard, Regler für jedes Programm, Mikrofon stumm, Wach bleiben, Bildschirmprofil
+  - Erweiterungen sind fremde Programme und bekommen nur die Rechte, die man ihnen gibt. Testgerät: noch offen
 - **Umgebungsvariablen:** eigene Seite im Admin Center, für das eigene Konto und für den ganzen PC (nur als Administrator). `PATH` steht als Liste, jeder Ordner eine Zeile, mit Verschieben und einem Hinweis, wenn es einen Ordner nicht gibt. Profile fassen mehrere zusammen und lassen sich an- und ausschalten. Jede Änderung lässt sich zurücknehmen. Die Suche findet die Seite unter „Umgebungsvariablen“ und „PATH“
 - **Hosts-Datei:** eigene Seite im Admin Center (Mini, 30.12.2026). Jede Zeile ist ein Eintrag mit Adresse, Namen, Notiz und Schalter, Ausschalten setzt nur ein `#` davor. Falsche Adressen und doppelte Namen fallen beim Tippen auf. Vor dem Speichern wird der alte Stand gesichert, eigene Kommentare und die Reihenfolge bleiben erhalten. Ändern darf nur ein Administrator, gelten soll es sofort und ohne Neustart
 - **Greifen und verschieben:** Starttaste halten und ein Fenster irgendwo anfassen: links ziehen verschiebt, rechts ziehen ändert die Größe an der nächsten Ecke. Beim Loslassen geht das Startmenü nicht auf. Einrasten geht dabei auch. In Spielen und bei allem, was den Bildschirm füllt, wirkt es nicht (Mini, 30.12.2026), weitere Programme lassen sich ausnehmen. Alt statt der Starttaste ist wählbar, aber nicht ab Werk: Alt und Ziehen brauchen Photoshop, Premiere und Blender selbst
@@ -3927,6 +3932,23 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | Dokumentenarchiv | aus | kein Dienst, keine Verbindung, kein Eintrag „In … ablegen“ |
 | Websuche im Suchfeld | Zeile „Im Web suchen“ an | Getipptes geht erst mit dem Klick hinaus, abschaltbar |
 | AI-Agent | aus | nicht installiert, keine Verbindung |
+
+**Auch Programme und Helfer zum Auswählen (Mini, 30.12.2026):** Viele der neuen Sachen lässt man beim Einrichten gleich mit installieren oder weg. Dafür bekommt die Seite Gruppen. Jede hat ein Symbol, einen Satz Erklärung und die Größe, ein Klick wählt sie ganz oder auf Wunsch einzeln:
+
+| Gruppe | Inhalt |
+|---|---|
+| Bilder und Zeichnen | „Malen“, Grafiktabletts und iPad als Tablett, Hochskalieren |
+| Musik und Video | Player, Soundboard |
+| Aufnehmen und Vortragen | Zoomen und Zeichnen, Klicks zeigen, Streamer-Modus |
+| Für mehrere PCs | Maus ohne Grenzen, Abgleich |
+| Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
+| Geräte | Stream Deck, Leuchtgeräte |
+
+- **Immer dabei** ist nur, was zum System gehört und kaum Platz braucht: „Dateien“, Einstellungen, Systemmonitor, Konsole, Editor, Rechner, Bildschirmfoto, Fenster einrasten, Immer vorn, Schnellvorschau
+- **Weglassen heißt nicht installiert,** nicht nur ausgeblendet: Die Teile sind Pakete von NyuPack. Nachholen und Entfernen geht jederzeit in den Einstellungen unter „Zusätze“
+- **Bei Bedarf fragt NyuOS einmal:** Wer ein Stream Deck oder ein Tablett ansteckt oder eine passende Datei öffnet, bekommt den Zusatz mit einem Klick angeboten. „Nein“ gilt dauerhaft für dieses Gerät
+- Ohne Internet installiert NyuOS aus dem Abbild, was darin liegt, und holt den Rest später nach. In der Antwortdatei stehen dieselben Gruppen
+- Welche Zusätze ins Abbild kommen und wie die Gruppen genau heißen, entscheidet der Entwurf der Seite
 
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
