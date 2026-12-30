@@ -15,7 +15,7 @@ Dateien | 0.2 | windows/dateien ordner
 Fotos | 0.2 | windows/fotos mediathek bilder
 Uhr | 0.1 | windows/uhr uhrwerk zifferblatt
 Wohlbefinden | 0.1 | uhrwerk/src/care.rs zifferblatt/src/care.rs kernel/src/care.rs kernel/src/desktop/care.rs
-Einstellungen | 0.2 | windows/einstellungen
+Einstellungen | 0.3 | windows/einstellungen
 Eingabezeile | 0.1 | windows/cmd
 Systemmonitor | 0.1 | windows/monitor
 Speicherplatz | 0.1 | windows/speicherplatz

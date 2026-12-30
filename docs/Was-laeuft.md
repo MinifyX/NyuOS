@@ -11,6 +11,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 **Oberfläche**
 
+- Eine Einrichtung beim ersten Start: Tastatur, Zeitzone, Konto, Name des PCs, Aussehen und Schutz.
 - Fenster, Taskleiste oder Dock, Startmenü, Suche mit Rechner, Mitteilungen, Kontrollzentrum und Einstellungen.
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
 - Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit.

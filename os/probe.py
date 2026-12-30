@@ -50,11 +50,13 @@ def main(steps):
     hidden, slow = "--unsichtbar" in steps, "--langsam" in steps
     screen = next((step.split("=")[1] for step in steps if step.startswith("--bildschirm=")), "1280x800")
     screen = tuple(map(int, screen.split("x")))
-    steps = [step for step in steps if not step.startswith(("--unsichtbar", "--langsam", "--bildschirm=", "--konten=", "--karte", "--netz", "--ton", "--laufwerk"))]
+    steps = [step for step in steps if not step.startswith(("--unsichtbar", "--langsam", "--bildschirm=", "--konten=", "--karte", "--netz", "--ton", "--laufwerk", "--einrichten"))]
     folder = run.BUILD / "probe"
     folder.mkdir(parents=True, exist_ok=True)
     accounts = next((step.split("=")[1] for step in sys.argv if step.startswith("--konten=")), None)
     boot, files = run.build()
+    if "--einrichten" not in sys.argv:
+        files["Windows/Einrichtung.txt"] = b"fertig"
     if accounts:
         files["Windows/Konten.txt"] = Path(accounts).read_bytes()
     run.make_disk(folder / "c.img", files)
