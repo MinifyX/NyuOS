@@ -119,6 +119,10 @@ pub struct Window {
 pub struct Data {
     pub font: u64,
     pub checked: u64,
+    /// Seit wann sich der Haken schreibt. 0: Er steht schon da.
+    pub since: u64,
+    /// Der Benutzer klickt gerade und will Bewegungen sehen.
+    pub writes: bool,
     pub pressed: bool,
     pub hover: bool,
     /// Eingabefeld: Schreibstelle und anderes Ende der Auswahl
