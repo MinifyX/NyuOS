@@ -31,6 +31,7 @@ macro_rules! refuse {
 }
 mod devices;
 mod theme;
+mod directory;
 const NOT_SUPPORTED: u32 = 50;
 const NOT_IMPLEMENTED: u32 = 0x8000_4001;
 const NO_COMPOSITION: u32 = 0x8026_3001;

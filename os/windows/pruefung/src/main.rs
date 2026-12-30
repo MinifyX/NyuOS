@@ -101,6 +101,7 @@ mod messages;
 mod automation;
 mod basis;
 mod gaps;
+mod updater;
 mod setups;
 mod ground;
 mod cycles;
@@ -412,6 +413,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&words::run(), include_str!("words.txt"));
             packed::run();
             same(&gaps::run(), include_str!("gaps.txt"));
+            same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             setups::dropped();
             same(&calm::run(), include_str!("calm.txt"));
@@ -658,6 +660,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "netz-widerruf" => net::revoked(),
         "fenster" => windows::run(),
         "ring" => windows::show_ring(),
+        "haengt" => windows::hang(),
         "rahmen" => windows::show_frame(),
         "frage" => task::show(),
         "doppelt" => {

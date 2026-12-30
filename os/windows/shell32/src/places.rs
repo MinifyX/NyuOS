@@ -38,6 +38,13 @@ pub unsafe extern "system" fn SHGetSpecialFolderLocation(_owner: u64, number: i3
     list.write(make(&path));
     0
 }
+/// Dasselbe, nur kommt die Liste selbst zurück. Setups von NSIS rufen das über die Nummer 89 und prüfen nicht, ob es sie gibt.
+#[bridge::export]
+pub unsafe extern "system" fn SHCloneSpecialIDList(owner: u64, number: i32, create: i32) -> *mut u8 {
+    let mut list = core::ptr::null_mut();
+    SHGetSpecialFolderLocation(owner, number | if create != 0 { 0x8000 } else { 0 }, &mut list);
+    list
+}
 #[bridge::export]
 pub unsafe extern "system" fn SHGetPathFromIDListEx(list: *const u8, target: *mut u16, size: u32, _flags: u32) -> i32 {
     match path(list) {

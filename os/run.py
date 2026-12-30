@@ -372,6 +372,11 @@ def authorities(selftest):
     return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
 
 
+# Wert in der Registry und was darin steht, dieselbe Fassung wie in `windows/ntdll/src/version.rs`
+WINDOWS = {"CurrentBuild": "19045", "CurrentBuildNumber": "19045", "CurrentVersion": "6.3", "CurrentType": "Multiprocessor Free", "CurrentMajorVersionNumber": 10, "CurrentMinorVersionNumber": 0,
+    "UBR": 1, "ReleaseId": "2009", "DisplayVersion": "22H2", "EditionID": "Professional", "InstallationType": "Client", "ProductName": "Windows 10 Pro", "SystemRoot": "C:\\Windows", "PathName": "C:\\Windows"}
+
+
 def build(selftest=False, measure=False):
     # Eigener Ordner, damit der normale Kernel nie Testcode enthält.
     out = ROOT / "target" / ("t" if selftest else "n")  # kurz wegen Windows-Pfadlänge
@@ -449,6 +454,10 @@ def build(selftest=False, measure=False):
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")
+        # Welches Windows das ist. Viele lesen es hier statt mit einem Aufruf, `NppShell.dll` bricht ohne die Nummer ab.
+        for name, value in WINDOWS.items():
+            value = struct.pack("<II", 4, value) if isinstance(value, int) else struct.pack("<I", 1) + f"{value}\0".encode("utf-16-le")
+            files[f"Windows/Registry/Software/{view}Microsoft/Windows NT/CurrentVersion/={name}"] = value
     if not selftest:
         # Eigene Programme zum Ausprobieren, liegen nicht im Repo.
         own = ROOT / "eigene"

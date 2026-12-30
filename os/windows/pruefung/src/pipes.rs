@@ -129,6 +129,15 @@ unsafe fn child(mode: &str, input: u64, output: u64, only: Option<&[u64]>) -> u6
         assert!(UpdateProcThreadAttribute(list.as_mut_ptr(), 0, 0x2_0002, only.as_ptr().cast(), size_of_val(&only[..]) as u64, 0, 0) != 0);
         startup[0] = 112;
         startup[13] = list.as_ptr() as u64;
+        // Jede Art geht nur einmal, und eine volle Liste nimmt nichts mehr an.
+        let (mut other, mut room, rule) = ([0 as nt::Word; 16], 0, 0u64);
+        InitializeProcThreadAttributeList(null_mut(), 2, 0, &mut room);
+        assert!(room <= size_of_val(&other) as u64 && InitializeProcThreadAttributeList(other.as_mut_ptr(), 2, 0, &mut room) != 0);
+        let list = other.as_mut_ptr();
+        assert!(UpdateProcThreadAttribute(list, 0, 0x2_0007, (&raw const rule).cast(), 8, 0, 0) != 0);
+        fails!(UpdateProcThreadAttribute(list, 0, 0x2_0007, (&raw const rule).cast(), 8, 0, 0), 698);
+        assert!(UpdateProcThreadAttribute(list, 0, 0x2_0002, only.as_ptr().cast(), size_of_val(&only[..]) as u64, 0, 0) != 0);
+        fails!(UpdateProcThreadAttribute(list, 0, 0x2_0007, (&raw const rule).cast(), 8, 0, 0), 31);
     }
     let mut result = [0; 3];
     let line = &mut wide(&format!("{PROGRAM} {mode}"));

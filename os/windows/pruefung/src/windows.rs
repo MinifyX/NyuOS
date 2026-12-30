@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Fenster: Verweise im Text (SysLink), Menüs und Dialoge, die sich selbst verschieben
-use crate::api::{GetMessageW, DispatchMessageW, HEAD};
+use crate::api::{GetMessageW, GetTickCount64, PeekMessageW, DispatchMessageW, Sleep, HEAD};
 use crate::{say, wide, LoadLibraryA};
 use alloc::{string::String, vec::Vec};
 use core::sync::atomic::{AtomicI32, Ordering::Relaxed};
@@ -474,6 +474,24 @@ pub unsafe fn show_ring() {
     while GetMessageW(&mut message, 0, 0, 0) > 0 {
         DispatchMessageW(&message);
     }
+}
+
+/// Ein Fenster, das nach zwei Sekunden nicht mehr reagiert, zum Ausprobieren der Frage danach (`hung.rs` im Kernel)
+pub unsafe fn hang() {
+    let name = wide("Hängt gleich");
+    let class = Class { size: size_of::<Class>() as u32, style: 0, proc: outer, class_extra: 0, window_extra: 0, instance: 0, icon: 0, cursor: 0, background: 6,
+        menu: core::ptr::null(), name: name.as_ptr(), small_icon: 0 };
+    assert!(RegisterClassExW(&class) != 0);
+    let window = CreateWindowExW(0, name.as_ptr(), name.as_ptr(), 0xcf_0000, 340, 200, 600, 360, 0, 0, 0, 0);
+    ShowWindow(window, 5);
+    let (start, mut message) = (GetTickCount64(), [0; 6]);
+    while GetTickCount64() - start < 2000 {
+        while PeekMessageW(&mut message, 0, 0, 0, 1) != 0 {
+            DispatchMessageW(&message);
+        }
+        Sleep(10);
+    }
+    Sleep(u32::MAX);
 }
 
 /// Umbruch von Text, gemessen an echtem Windows: Leerzeichen an der Bruchstelle gehören zu keiner Zeile.

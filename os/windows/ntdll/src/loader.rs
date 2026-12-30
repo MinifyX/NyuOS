@@ -535,7 +535,7 @@ fn real_name(name: &str) -> &str {
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "d2d1.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" => "sysmisc.dll",
+            | "imagehlp.dll" | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
         _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",
@@ -551,6 +551,8 @@ include!("../../numbers.rs");
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
 const PROTECTED: [&str; 32] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+        // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
+        "shfolder.dll" => "shell32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
     "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "gdiplus.dll", "cabinet.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "sysmisc.dll"];
 

@@ -165,7 +165,7 @@ pub unsafe extern "system" fn UpdateProcThreadAttribute(list: *mut Word, flags: 
         return fail(31); // ERROR_GEN_FAILURE, kein Platz mehr in der Liste
     }
     if extras(list).iter().any(|entry| entry[0] == kind) {
-        return fail(183);
+        return fail(698); // ERROR_OBJECT_NAME_EXISTS
     }
     list.add(LIST_HEAD).cast::<[Word; 3]>().add(used as usize).write([kind as Word, size as Word, value as Word]);
     list.add(1).write(used + 1);

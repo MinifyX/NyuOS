@@ -27,13 +27,18 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("DispGetIDsOfNames", 29, 16), ("CreateStdDispatch", 32, 16), ("VarBstrFromCy", 113, 20),
     ]),
     ("shell32", &[
-        ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("IsUserAnAdmin", 680, 0), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
+        ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("IsUserAnAdmin", 680, 0), ("SHCloneSpecialIDList", 89, 12), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
     ]),
     ("shlwapi", &[
         ("SHCreateMemStream", 12, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
     ]),
     ("sysmisc", &[
         ("D2D1CreateFactory", 1, 16), ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
+        // wldap32
+        ("ldap_sslinit", 217, CDECL), ("ldap_set_option", 211, CDECL), ("ldap_simple_bind_s", 60, CDECL), ("ldap_bind_s", 45, CDECL), ("ldap_unbind_s", 46, CDECL),
+        ("ldap_search_s", 50, CDECL), ("ldap_msgfree", 41, CDECL), ("ldap_err2string", 22, CDECL), ("ldap_first_entry", 26, CDECL), ("ldap_next_entry", 27, CDECL),
+        ("ldap_first_attribute", 32, CDECL), ("ldap_next_attribute", 33, CDECL), ("ldap_get_dn", 30, CDECL), ("ldap_memfree", 200, CDECL), ("ldap_get_values_len", 35, CDECL),
+        ("ldap_value_free_len", 79, CDECL), ("ber_free", 301, CDECL),
     ]),
     ("ws2_32", &[
         ("accept", 1, 12), ("bind", 2, 12), ("closesocket", 3, 4), ("connect", 4, 12), ("getpeername", 5, 12), ("getsockname", 6, 12),

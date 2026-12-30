@@ -84,7 +84,7 @@ refuse! {
     i32 = 0 => CryptAcquireCertificatePrivateKey(6);
     // Einzelne Teile eines Zertifikats auseinandernehmen, Nummern von Verfahren auflisten
     i32 = 0 => CryptDecodeObject(7) CryptDecodeObjectEx(8) CryptEnumOIDInfo(4);
-    u64 = 0 => CertFindChainInStore(6);
+    u64 = 0 => CertFindChainInStore(6) CryptFindOIDInfo(3);
     // Kataloge: Listen mit Prüfsummen von Dateien, die selbst keine Unterschrift tragen
     i32 = 0 => CryptCATAdminAcquireContext(3) CryptCATAdminAcquireContext2(5) CryptCATAdminCalcHashFromFileHandle(4) CryptCATAdminCalcHashFromFileHandle2(5)
         CryptCATAdminReleaseCatalogContext(3) CryptCATAdminReleaseContext(2) CryptCATCatalogInfoFromContext(3);
