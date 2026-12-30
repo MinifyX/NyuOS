@@ -15,13 +15,9 @@ use ordner::names::{self, text};
 nt::calls!(#[link(name = "ntdll", kind = "raw-dylib")]);
 
 #[bridge::import]
-#[link(name = "user32", kind = "raw-dylib")]
-extern "system" {
-    fn GetSysColorBrush(index: i32) -> u64;
-}
-#[bridge::import]
 #[link(name = "gdi32", kind = "raw-dylib")]
 extern "system" {
+    fn CreateSolidBrush(color: u32) -> u64;
     fn CreateCompatibleBitmap(dc: u64, width: i32, height: i32) -> u64;
     fn BitBlt(to: u64, x: i32, y: i32, width: i32, height: i32, from: u64, from_x: i32, from_y: i32, how: u32) -> i32;
 }
@@ -50,6 +46,8 @@ const BAR: i32 = 58;
 const SIDE: i32 = 168;
 const PREVIEW: i32 = 238;
 const EDGE: i32 = 14;
+/// So weit bleibt die Inhaltsfläche rechts vom Rand weg.
+const SHEET: i32 = 10;
 /// Höhe von Feldern und Knöpfen
 const FIELD: i32 = 32;
 const TILE: (i32, i32) = (122, 116);
@@ -114,6 +112,7 @@ fn wants_pictures(patterns: &[u16]) -> bool {
 struct Spot {
     name: String,
     lines: art::Lines,
+    color: u32,
     path: Vec<u16>,
 }
 #[derive(Default)]
@@ -295,7 +294,7 @@ impl View {
         for at in self.visible(area) {
             let (item, cell) = (&self.items[at], self.cell(at, area));
             let on = chosen == Some(at);
-            let back = if on || self.hot == Some(at) { ELEVATED } else { CANVAS };
+            let back = if on { SURFACE } else if self.hot == Some(at) { ELEVATED } else { CANVAS };
             if self.tiles {
                 self.draw_tile(dc, item, &cell, folder, back, on);
             } else {
@@ -308,14 +307,17 @@ impl View {
     }
     unsafe fn draw_tile(&self, dc: u64, item: &Item, cell: &Rect, folder: &[u16], back: u32, on: bool) {
         if back != CANVAS {
-            round(dc, cell, 9, color(back), color(if on { ACCENT } else { back }));
+            if on {
+                float(dc, cell, 9, own(back), Height::Button);
+            }
+            round(dc, cell, 9, color(back), if on { GetSysColor(13) } else { color(back) });
         }
         let place = Rect { left: cell.left + 7, right: cell.right - 7, top: cell.top + 8, bottom: cell.top + 8 + PICTURE };
         if item.is_picture() {
             match self.thumbs.get(&(join(folder, &item.name), item.time)) {
                 Some(Thumb::Ready(image, _)) => photo(dc, &place, image, back, 6, false),
                 found => {
-                    round(dc, &place, 6, color(BLANK), color(if back == ELEVATED { BORDER } else { BLANK }));
+                    round(dc, &place, 6, color(BLANK), color(if back == CANVAS { BLANK } else { BORDER }));
                     // Fehlt es nur noch, bleibt die Fläche leer.
                     if found.is_some() || !item.is_readable() {
                         sign(dc, IMAGE, (place.left + place.right) / 2 - 15, place.top + PICTURE / 2 - 15, 30, BLANK, FAINT);
@@ -331,6 +333,9 @@ impl View {
     }
     unsafe fn draw_line(dc: u64, item: &Item, cell: &Rect, back: u32, ring: bool) {
         if back != CANVAS {
+            if back == SURFACE {
+                float(dc, cell, 7, own(back), Height::Button);
+            }
             round(dc, cell, 7, color(back), color(if ring { CONTROL } else { back }));
         }
         picture(dc, &Rect::sized(cell.left + 10, cell.top + 6, 20, 20), back, |canvas| dateiart::draw(canvas, item.kind(), 0, 0, 20, None));
@@ -348,10 +353,10 @@ impl View {
     // ---- Vorschau rechts ----
 
     fn preview_area(&self, client: &Rect) -> Rect {
-        Rect::new(client.right - PREVIEW, BAR, client.right, client.bottom - self.foot())
+        Rect::new(client.right - SHEET - PREVIEW, BAR, client.right - SHEET, client.bottom - self.foot())
     }
     unsafe fn draw_preview(&self, dc: u64, area: &Rect, chosen: Option<usize>, folder: &[u16]) {
-        fill(dc, area, color(SURFACE));
+        fill(dc, area, color(CANVAS));
         fill(dc, &Rect { right: area.left + 1, ..*area }, color(HAIRLINE));
         let (left, width) = (area.left + EDGE, BIG.0);
         let Some(item) = chosen.and_then(|at| self.items.get(at)) else {
@@ -364,7 +369,7 @@ impl View {
         let mut facts = Vec::new();
         let mut trouble = "";
         if let Some(Thumb::Ready(image, real)) = found {
-            photo(dc, &big, image, SURFACE, 9, true);
+            photo(dc, &big, image, CANVAS, 9, true);
             facts.push(("Maße", format!("{} × {}", real.0, real.1)));
         } else {
             round(dc, &big, 9, color(BLANK), color(BLANK));
@@ -523,7 +528,7 @@ pub unsafe fn open(dialog: u64, extras: i32) {
     if GetWindowRect(GetWindow(dialog, 4), &mut around) == 0 || around.is_empty() {
         around = work;
     }
-    let width = (822 + frame.width() - client.width()).min(work.width() - 16);
+    let width = (832 + frame.width() - client.width()).min(work.width() - 16);
     let height = (height + frame.height() - client.height()).min(work.height() - 16);
     let x = ((around.left + around.right - width) / 2).clamp(work.left + 8, (work.right - width - 8).max(work.left + 8));
     let y = ((around.top + around.bottom - height) / 2).clamp(work.top + 8, (work.bottom - height - 8).max(work.top + 8));
@@ -557,8 +562,8 @@ pub unsafe fn arrange(dialog: u64) {
     put(TILES, Rect::sized(client.right - EDGE - 75, 15, 36, 28));
     put(LINES, Rect::sized(client.right - EDGE - 39, 15, 36, 28));
     put(FOLDER, Rect::new(EDGE + 80, 13, client.right - EDGE - 86, 13 + FIELD));
-    let end = if view.preview { client.right - PREVIEW } else { client.right };
-    put(LIST_BOX, Rect::new(SIDE + 1, BAR, end, foot));
+    let end = client.right - SHEET - if view.preview { PREVIEW } else { 0 };
+    put(LIST_BOX, Rect::new(SIDE, BAR, end, foot));
     for at in 0..view.spots.len() as i32 {
         let top = BAR + 10 + 36 * at;
         let window = GetDlgItem(dialog, PLACE + at);
@@ -639,16 +644,18 @@ pub unsafe fn draw(dialog: u64) {
     let now = chosen(dialog);
     let Some(files) = files_of(dialog) else { return };
     paint(dialog, |dc, client| {
-        let (view, line) = (&files.view, color(HAIRLINE));
+        let view = &files.view;
         let foot = client.bottom - view.foot();
-        fill(dc, &client, color(SURFACE));
-        fill(dc, &Rect::new(0, BAR - 1, client.right, BAR), line);
-        fill(dc, &Rect::new(SIDE, BAR, SIDE + 1, foot), line);
-        round(dc, &Rect::sized(client.right - EDGE - 78, 12, 78, 34), 9, color(ELEVATED), color(ELEVATED));
+        fill(dc, &client, color(FRAME));
+        // Der Schatten der Knöpfe darauf. Sie selbst zeichnen nur ihre eigene Fläche.
+        let round_part = Rect::sized(client.right - EDGE - 78, 12, 78, 34);
+        for area in [Rect::sized(EDGE, 13, FIELD, FIELD), Rect::sized(EDGE + 40, 13, FIELD, FIELD), Rect::new(EDGE + 80, 13, client.right - EDGE - 86, 13 + FIELD), round_part] {
+            float(dc, &area, CONTROL_RADIUS, own(back(false, Height::Button)), Height::Button);
+        }
         if view.preview {
             view.draw_preview(dc, &view.preview_area(&client), now, &files.folder);
         }
-        fill(dc, &Rect::new(0, foot, client.right, foot + 1), line);
+        round_off(dc, &Rect::new(SIDE, BAR, client.right - SHEET, foot), own(FRAME));
     });
 }
 
@@ -680,22 +687,24 @@ pub unsafe fn draw_button(dialog: u64, order: i64) {
     SetBkMode(dc, 1);
     match number {
         BACK | UP => {
-            fill(dc, &area, color(SURFACE));
-            let back = if hot && !dead { ELEVATED } else { SURFACE };
-            round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { CONTROL } else { BORDER }));
+            fill(dc, &area, color(FRAME));
+            let back = back(hot && !dead, Height::Button);
+            round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { CONTROL } else { back }));
             sign(dc, if number == UP { art::UP } else { art::LEFT }, area.width() / 2 - 8, area.height() / 2 - 8, 16, back, if dead { FAINT } else { INK });
         }
         TILES | LINES => {
-            fill(dc, &area, color(ELEVATED));
+            let ground = back(false, Height::Button);
+            fill(dc, &area, color(ground));
             let on = files.view.tiles == (number == TILES);
             let accent = gui::color(GetSysColor(13));
-            let back = if on { accent } else { ELEVATED };
+            let back = if on { accent } else { ground };
             round(dc, &area, 6, color(back), color(if focus { INK } else { back }));
             sign(dc, if number == TILES { GRID } else { art::LIST }, area.width() / 2 - 8, area.height() / 2 - 8, 16, back, if on { ON_ACCENT } else { INK });
         }
         FOLDER => {
-            fill(dc, &area, color(SURFACE));
-            round(dc, &area, CONTROL_RADIUS, color(SURFACE), color(if focus { INK } else { CONTROL }));
+            let back = back(false, Height::Button);
+            fill(dc, &area, color(FRAME));
+            round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { INK } else { back }));
             let over = pointer_in(client::sign(order.window));
             let (trail, cut) = files.view.trail(&files.folder, &area);
             if cut {
@@ -713,11 +722,12 @@ pub unsafe fn draw_button(dialog: u64, order: i64) {
         PLACE..=LAST_PLACE => {
             let Some(spot) = files.view.spots.get((number - PLACE) as usize) else { return };
             let on = text(&spot.path).to_lowercase() == text(&files.folder).to_lowercase();
-            let back = if on { ELEVATED } else if hot { CANVAS } else { SURFACE };
-            fill(dc, &area, color(SURFACE));
+            let back = if on { back(false, Height::Button) } else if hot { HAIRLINE } else { FRAME };
+            fill(dc, &area, color(FRAME));
             round(dc, &area, CONTROL_RADIUS, color(back), color(if focus { CONTROL } else { back }));
-            sign(dc, spot.lines, 10, 8, 18, back, INK);
-            write(dc, normal(), &Rect { left: 38, right: area.right - 6, ..area }, INK, &spot.name, LEFT);
+            picture(dc, &Rect::sized(7, 5, 24, 24), back, |canvas| canvas.rounded(&Rect::sized(0, 0, 24, 24), 7, spot.color));
+            sign(dc, spot.lines, 11, 9, 16, spot.color, WHITE);
+            write(dc, normal(), &Rect { left: 40, right: area.right - 6, ..area }, INK, &spot.name, LEFT);
         }
         _ => {}
     }
@@ -736,20 +746,28 @@ pub unsafe fn place(dialog: u64, number: i32) -> Option<Vec<u16>> {
 /// Orte links, soweit es sie gibt
 pub unsafe fn find_places(view: &mut View) -> Vec<String> {
     view.home = special(0x28).unwrap_or_default();
-    let own = [("Eigener Ordner", HOME, Some(view.home.clone())), ("Dokumente", art::PAGE, special(5)), ("Bilder", IMAGE, special(0x27)), ("Downloads", art::LOAD, downloads())];
-    view.spots = own.into_iter().filter_map(|(name, lines, path)| Some(Spot { name: name.into(), lines, path: path.filter(|path| !path.is_empty() && is_folder(path))? })).collect();
+    let own = [("Eigener Ordner", HOME, 0x4f6bd8, Some(view.home.clone())), ("Dokumente", art::PAGE, 0x2f8fe0, special(5)), ("Bilder", IMAGE, 0xe8628f, special(0x27)),
+        ("Downloads", art::LOAD, 0x1f9d76, downloads())];
+    view.spots = own.into_iter().filter_map(|(name, lines, color, path)| Some(Spot { name: name.into(), lines, color, path: path.filter(|path| !path.is_empty() && is_folder(path))? })).collect();
     let drives = GetLogicalDrives();
     let room = (LAST_PLACE - PLACE) as usize + 1 - view.spots.len();
     view.spots.extend((0..26u8).filter(|bit| drives & 1 << bit != 0).take(room).map(|bit| {
         let letter = char::from(b'A' + bit);
-        Spot { name: format!("Laufwerk {letter}:"), lines: art::DRIVE, path: units(&format!("{letter}:\\")) }
+        Spot { name: format!("Laufwerk {letter}:"), lines: art::DRIVE, color: 0x6b6e7b, path: units(&format!("{letter}:\\")) }
     }));
     view.spots.iter().map(|spot| spot.name.clone()).collect()
 }
 /// So sehen die Knöpfe aus, die `draw_button` zeichnet.
 pub const DRAWN: u32 = template::TAB | OWNER_DRAWN;
-pub unsafe fn white() -> i64 {
-    GetSysColorBrush(5) as i64
+/// Der Pinsel für alles hinter Text und Knöpfen, passend zum Glas
+pub unsafe fn glass() -> i64 {
+    static KEPT: client::Mutex<(u32, u64)> = client::Mutex::new((0, 0));
+    let (now, mut kept) = (color(FRAME), KEPT.lock());
+    if kept.0 != now || kept.1 == 0 {
+        // Den alten kann noch jemand benutzen, es gibt je Stufe von Hell nach Dunkel aber nur einen.
+        *kept = (now, CreateSolidBrush(now));
+    }
+    kept.1 as i64
 }
 
 unsafe fn select(list: u64, dialog: u64, at: usize) {
@@ -773,7 +791,10 @@ unsafe extern "system" fn list_proc(list: u64, message: u32, first: u64, second:
         0xf => {
             let now = chosen(dialog);
             let focus = GetFocus() == list;
-            paint(list, |dc, area| files.view.draw(dc, &area, now, &files.folder, focus));
+            paint(list, |dc, area| {
+                files.view.draw(dc, &area, now, &files.folder, focus);
+                round_off(dc, &Rect { right: area.right + if files.view.preview { PREVIEW } else { 0 }, ..area }, own(FRAME));
+            });
             return 0;
         }
         0x14 => return 1,

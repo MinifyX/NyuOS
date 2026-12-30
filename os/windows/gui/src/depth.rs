@@ -83,7 +83,10 @@ pub unsafe fn sheet(dc: u64, client: &Rect, left: i32, [frame, ground, tone]: [u
 /// Macht die Ecken der Inhaltsfläche rund, `client`, `left` und `frame` wie bei `sheet`.
 pub unsafe fn end_sheet(dc: u64, client: &Rect, left: i32, frame: u32) {
     RestoreDC(dc, -1);
-    let place = Rect::new(left, 0, client.right - SHEET, client.bottom - SHEET);
+    round_off(dc, &Rect::new(left, 0, client.right - SHEET, client.bottom - SHEET), frame);
+}
+/// Runde Ecken für eine eckig gemalte Fläche auf `frame`
+pub unsafe fn round_off(dc: u64, place: &Rect, frame: u32) {
     let tile = grafik::depth::corners(SHEET_RADIUS, Scale::new(NyuPercent(dc)), frame);
     let half = tile.width / 2;
     for (x, y) in [(0, 0), (half, 0), (0, half), (half, half)] {
