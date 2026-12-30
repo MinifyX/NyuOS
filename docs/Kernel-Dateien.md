@@ -72,6 +72,7 @@ Ordner auf anderen Rechnern erreicht NyuOS über SMB 2.1 bis 3.1.1. Programme ö
 | Das Protokoll, ohne Netz und ohne Kernel | `os/smb` |
 | Verbindungen, offene Dateien und Laufwerksbuchstaben | `os/kernel/src/shares.rs` |
 | Verbinden, Trennen und gemerkte Laufwerke für Programme | `os/windows/mpr` |
+| Seite „Netzwerk“ und Fenster „Verbinden“ | `net.rs` und `connect.rs` in `os/windows/dateien/src` |
 
 - **Niemand meldet sich von selbst an.** Ein Pfad allein reicht nicht. Erst wenn ein Programm die Verbindung mit Namen und Kennwort herstellt, geht etwas ins Netz. Sonst könnte schon ein Bild mit einem Pfad zu einem fremden Rechner die Anmeldung verraten.
 - **Verbindungen gehören dem Benutzer.** Andere Benutzer sehen sie nicht, Programme in einem Container kommen nicht heran.
@@ -79,7 +80,7 @@ Ordner auf anderen Rechnern erreicht NyuOS über SMB 2.1 bis 3.1.1. Programme ö
 - **Ein stiller Server hält nichts lange auf.** Der erste Zugriff wartet höchstens zehn Sekunden. Danach scheitern alle weiteren 15 Sekunden lang sofort.
 - **Gemerkte Laufwerke** stehen in der Registry unter `HKEY_CURRENT_USER\Network`, das Kennwort verschlüsselt. Nach dem Anmelden sind sie wieder da. Verbunden wird erst beim ersten Zugriff, und nur im selben Netz wie damals.
 
-Programme direkt von einer Freigabe starten, Änderungen dort melden und verteilte Freigaben (DFS) gehen noch nicht. Die Tests heißen `freigaben` und `freigaben-still` (der Server verstummt mitten im Betrieb), ihr Dateiserver steht in `os/gegensmb.py`.
+Programme direkt von einer Freigabe starten, Änderungen dort melden und verteilte Freigaben (DFS) gehen noch nicht. Die Tests heißen `freigaben`, `freigaben-still` (der Server verstummt mitten im Betrieb) und `verbinden` (das Fenster, mit der Tastatur bedient), ihr Dateiserver steht in `os/gegensmb.py`.
 
 ## Papierkorb
 

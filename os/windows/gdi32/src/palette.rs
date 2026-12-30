@@ -40,7 +40,7 @@ impl Gdi {
     }
     /// Farbtafel des Bilds in diesem DC
     fn table(&mut self, dc: u64) -> Option<&[u32]> {
-        let bitmap = self.dc(dc)?.bitmap;
+        let bitmap = self.dc(dc).filter(|dc| dc.paper.is_none())?.bitmap;
         match &self.bitmap(bitmap)?.dib.as_ref()?.format {
             Format::Table(_, table) => Some(table),
             _ => None,

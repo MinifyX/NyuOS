@@ -39,8 +39,6 @@ refuse! {
     // dcomp: Flächen, die die Grafikkarte zusammensetzt
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateDevice2(3) DCompositionCreateDevice3(3) DCompositionCreateSurfaceHandle(3);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
-    // d2d1: gezeichnet mit der Grafikkarte
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D2D1CreateFactory(4);
     // tbs: kein Sicherheitschip
     NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsi_Get_TCG_Log_Ex(3) Tbsip_Submit_Command(7);
     // dhcpcsvc, dnsapi, netapi32

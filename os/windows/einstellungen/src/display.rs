@@ -14,7 +14,7 @@ const WAIT: u64 = 15_000;
 pub const TICK: u64 = 4;
 /// Die üblichen stehen vorn, der Rest hinter „Alle anzeigen“.
 const NAMED: [([u32; 2], &str); 5] = [([1920, 1080], "Full HD"), ([2560, 1440], "WQHD"), ([3840, 2160], "4K"), ([1600, 900], "HD+"), ([1280, 720], "HD")];
-const SIDES: [&str; 4] = ["Rechts daneben", "Links daneben", "Darüber", "Darunter"];
+const SIDES: [&str; 4] = ["Rechts", "Links", "Darüber", "Darunter"];
 /// Platz für die Bildschirme oben, ihr dunkler Rand und der Abstand zwischen ihnen. So nah an einer Ecke des Nachbarn rasten sie ein.
 const STAGE: i32 = 152;
 const BEZEL: i32 = 7;
@@ -161,6 +161,13 @@ impl Page {
     /// Name der Unterseite eines Bildschirms
     pub fn title(&self) -> &'static str {
         ["Bildschirm 1", "Bildschirm 2", "Bildschirm 3", "Bildschirm 4"][self.at.min(3)]
+    }
+    /// Welcher Bildschirm, und ob „Größe“ für alle gilt
+    pub fn shown(&self) -> (usize, bool) {
+        (self.at, self.overall)
+    }
+    pub fn show(&mut self, shown: (usize, bool)) {
+        (self.at, self.overall) = shown;
     }
     pub fn opened(&self) -> Do {
         Do::One(self.at)
@@ -888,7 +895,7 @@ pub unsafe fn settle(window: u64) {
     let Some(app) = app(window) else { return };
     app.display.refresh();
     if !app.display.has(app.page) {
-        return crate::act(window, Action::Page(SCREEN));
+        return crate::act(window, Action::Back);
     }
     if app.display.is_trying() {
         app.focus = Action::Display(Do::Undo);

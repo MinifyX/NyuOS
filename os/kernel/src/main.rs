@@ -81,7 +81,7 @@ mod watch;
 extern crate alloc;
 
 use alloc::boxed::Box;
-use bootinfo::{BootInfo, MAGIC};
+use bootinfo::{BootInfo, DISK_PART, MAGIC};
 use core::arch::{asm, global_asm};
 
 // Damit cargo bei Änderungen am Linker-Skript neu baut.
@@ -159,7 +159,9 @@ extern "sysv64" fn kernel_main(info: *const BootInfo) -> ! {
     usb::start();
     // Ein Laufwerk vom Startmedium geht vor. Was sich darauf ändert, ist nach dem Neustart weg.
     let loaded = (info.disk_size > 0).then(|| unsafe {
-        let base = memory::paging::map(info.disk, info.disk_size, memory::paging::Access::Write);
+        let count = info.disk_size.div_ceil(DISK_PART) as usize;
+        let list = memory::paging::map(info.disk, count as u64 * 8, memory::paging::Access::Read);
+        let base = memory::paging::map_parts(core::slice::from_raw_parts(list.cast(), count), DISK_PART, info.disk_size);
         fat::Source::Ram(scheduler::Mutex::new(core::slice::from_raw_parts_mut(base, info.disk_size as usize)))
     });
     let mut disks = virtio::init().into_iter().map(|disk| disk.ok_or(nt::Status::IO_DEVICE_ERROR).and_then(fat::find_volumes));

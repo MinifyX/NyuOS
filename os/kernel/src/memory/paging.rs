@@ -163,17 +163,24 @@ pub unsafe fn map(address: u64, length: u64, access: Access) -> *mut u8 {
         Access::Device => WRITABLE | UNCACHED,
     };
     let (start, end) = (address & !(PAGE - 1), address + length);
+    map_pages((start..end).step_by(PAGE as usize), flags).add((address - start) as usize)
+}
+/// Blendet Stücke zu je `size` Byte hintereinander ein, zusammen `length` Byte. Alle beginnen auf einer Seite.
+///
+/// # Safety
+/// Wie bei `map`
+pub unsafe fn map_parts(parts: &[u64], size: u64, length: u64) -> *mut u8 {
+    map_pages((0..length).step_by(PAGE as usize).map(|at| parts[(at / size) as usize] + at % size), WRITABLE)
+}
+unsafe fn map_pages(pages: impl Iterator<Item = u64>, flags: u64) -> *mut u8 {
     let mut next = NEXT_DEVICE.lock();
     let base = *next;
-    let mut at = start;
-    while at < end {
+    for page in pages {
         let mut table = || frames::allocate(0);
-        *entry(root(), *next, 1, Some(&mut table)).expect("Speicher voll") =
-            at | PRESENT | NO_EXECUTE | GLOBAL | flags;
+        *entry(root(), *next, 1, Some(&mut table)).expect("Speicher voll") = page | PRESENT | NO_EXECUTE | GLOBAL | flags;
         *next += PAGE;
-        at += PAGE;
     }
-    (base + (address - start)) as *mut u8
+    base as *mut u8
 }
 
 /// Blendet eine Seite eines Thread-Stapels ein. `false` bei Speichermangel.

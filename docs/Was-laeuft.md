@@ -8,6 +8,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 - Unveränderte Programme mit 64 und 32 Bit, zum Beispiel Notepad++, 7-Zip mit seinem Dateimanager und PuTTY.
 - Programme, die mit AVX und AVX2 rechnen. AVX-512 fehlt noch.
+- Programme, die über Direct2D und DirectWrite zeichnen, bisher auf dem Prozessor. Direct2D ab 1.1 fehlt.
 - Skripte mit `.bat` und `.cmd`.
 
 **Oberfläche**
@@ -15,8 +16,9 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 - Eine Einrichtung beim ersten Start: Tastatur, Zeitzone, Konto, Name des PCs, Aussehen und Schutz.
 - Fenster, Taskleiste oder Dock, Startmenü, Suche mit Rechner, Mitteilungen, Kontrollzentrum und Einstellungen.
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
-- Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit.
+- Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Der Hintergrund blendet dabei vom Bild für den Tag in das für den Abend. Browser und Webseiten machen mit.
 - Effekte für Desktop und Sperrbildschirm, die du aufs Bild malst: Das Wasser wogt, Schnee fällt, eine Linie leuchtet.
+- Griechisch, Kyrillisch, Vietnamesisch und Japanisch in Kana. Programme mit eigener Textausgabe wie Browser zeigen auch Chinesisch und Koreanisch, NyuOS selbst dafür noch Kästchen.
 - Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.
 
 **Eigene Programme**
@@ -29,7 +31,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 - Internet über IPv4 und IPv6.
 - Eine Firewall, die für jedes Programm einzeln fragt.
-- Ordner auf einem NAS oder anderen PC als Laufwerk (SMB). Verbunden wird bisher in der Konsole, siehe [Bedienung](Bedienung.md).
+- Ordner auf einem NAS oder anderen PC als Laufwerk (SMB). Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole, siehe [Bedienung](Bedienung.md).
 - In fremden Netzen eine zufällige Adresse und kein Name, dazu eine Meldung, wenn etwas auf Mithören hindeutet.
 - Getrennte Programme, Rechte für Dateien und ein Schutz vor Programmen, die plötzlich viele Dateien verschlüsseln. Mehr dazu unter [Sicherheit und Datenschutz](Sicherheit-und-Datenschutz.md).
 
@@ -41,10 +43,10 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 | Bereich | Stand |
 |---|---|
-| Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
-| Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren und stehen danach im Startmenü. Pakete aus dem Microsoft Store und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
+| Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
+| Installationsprogramme | Laufen noch nicht zuverlässig. MSI-Pakete (das Paketformat von Windows) installiert, repariert und entfernt NyuOS, geprüft bisher nur mit eigenen Paketen. Auch die Fenster eines Pakets zeigt es. Patches und Aktionen in VBScript oder JScript fehlen noch. Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren und stehen danach im Startmenü. Pakete aus dem Microsoft Store und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
 | Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Aufnehmen geht über den Mikrofon-Anschluss des PCs, ein echtes Mikrofon ist noch nicht geprüft. HDMI, USB und Bluetooth fehlen noch. |
-| Drucken und Scannen | Fehlt. |
+| Drucken und Scannen | Programme können ihre Seiten als PDF sichern, der Text darin lässt sich markieren. Echte Drucker und Scannen fehlen noch. |
 | WLAN und Bluetooth | Fehlen. |
 | 3D und Spiele | Fehlen für Programme noch. In der virtuellen Maschine kann NyuOS selbst schon 3D auf der Grafikkarte nutzen, ab Werk ist das aus. |
 | Echte PCs | Kaum getestet. Netzwerkkarten gehen dort nur von Intel. |
@@ -61,11 +63,13 @@ Termine gibt es dafür nicht.
 - Geplant: Umsteigen von Windows und vom Mac. Die Daten kommen von der alten Festplatte oder übers eigene Netz, ohne Internet und ohne Konto. Mehr dazu unter [Fragen und Antworten](Fragen.md).
 - Geplant: Mehrere Kopfhörer und Boxen zugleich, mehrere Mikrofone auf einmal und eine eigene Mischung für den Stream.
 - Geplant: 3D-Ton über Kopfhörer. Dazu ein Künstlermodus, der nichts am Ton ändert.
+- Geplant: Ein eingebautes Soundboard für eigene Klangdateien, zu hören für dich, im Gespräch und im Stream. Auf Wunsch liegen die Tasten immer sichtbar über allen Fenstern.
+- Geplant: Beleuchtung von Tastatur, Maus, Lüftern und RAM mit OpenRGB, ohne Programm des Herstellers.
 - Geplant: Mischpulte wie das RØDECaster Pro II, Regler über MIDI und Stream Deck, ASIO und Bluetooth-Kopfhörer.
 - Bevor ein Programm ans Mikrofon darf, fragt NyuOS dich. Solange es zuhört, steht ein Zeichen in der Leiste.
 - Geplant: Laufwerke mit Btrfs und NTFS lesen und beschreiben.
 - Geplant: Weitere Tastaturbelegungen.
-- Geplant: Drucken, Scannen und eine Ablage für Dokumente.
+- Geplant: Echte Drucker, Scannen und eine Ablage für Dokumente.
 - Geplant: Programme zentral installieren und restlos entfernen. Mitgeschrieben wird eine Installation schon.
 - Geplant: Updates für System, Treiber und Programme an einer Stelle, auch für viele PCs in Firmen.
 - Geplant: Apps für Musik, Kontakte, Mail und Nachrichten und eine Verbindung zum Handy.

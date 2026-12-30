@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! „Fenster mit Tiefe“: schwebende Karten und Knöpfe, dazu die Inhaltsfläche neben der Seitenleiste mit dem Schein ihres Bereichs.
+//! „Fenster mit Tiefe“: schwebende Karten und Knöpfe, dazu die Inhaltsfläche neben der Seitenleiste und der Schein um das Symbol neben dem Titel.
 use crate::{fill, IntersectClipRect, NyuDrawPixels, NyuPercent, RestoreDC, SaveDC};
 use alloc::vec::Vec;
-pub use grafik::depth::{back, Height};
-use grafik::{depth::Tile, Rect, Scale};
+pub use grafik::depth::{back, Height, MARK, SHINE};
+use grafik::{depth::Tile, mix, Canvas, Rect, Scale, Surface};
 
 /// Ecken von Karten, Knöpfen und der Inhaltsfläche
 pub const CARD_RADIUS: i32 = 17;
@@ -11,8 +11,6 @@ pub const BUTTON_RADIUS: i32 = 10;
 const SHEET_RADIUS: i32 = 14;
 /// So weit bleibt die Inhaltsfläche rechts und unten vom Rand des Fensters weg.
 const SHEET: i32 = 10;
-/// So hoch reicht der farbige Schein.
-const SHINE: i32 = 300;
 
 /// Fertige schwebende Flächen: Größe, Ecken, Maßstab, Farbe und Höhe
 type Floating = ((i32, i32), i32, i32, u32, Height, Tile);
@@ -58,26 +56,58 @@ pub unsafe fn float(dc: u64, area: &Rect, radius: i32, fill: u32, height: Height
         }
     }
 }
-/// Fängt die Inhaltsfläche an: Rundherum liegt `frame`, darauf ab `left` eine Fläche in `ground` mit einem Schein in `tone`, alle Farben wie im Design.
+/// Selbst gezeichnetes Bild auf einer Fläche dieser Farbe. Alle Farben schon so, wie sie erscheinen.
+pub unsafe fn draw_picture(dc: u64, area: &Rect, back: u32, work: impl FnOnce(&mut Canvas)) {
+    let Some(mut image) = Surface::scaled(area.width(), area.height(), Scale::new(NyuPercent(dc)), back) else { return };
+    work(&mut Canvas::new(&mut image));
+    let bounds = image.bounds();
+    let pixels: Vec<u32> = (0..bounds.bottom).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
+    NyuDrawPixels(dc, area, pixels.as_ptr(), bounds.right, bounds.bottom);
+}
+/// Weißes Zeichen in einem Feld dieser Farbe, die Striche in Zehnteln von 17 Punkten
+pub unsafe fn draw_sign(dc: u64, place: &Rect, back: u32, lines: &[&[(i32, i32)]]) {
+    // Entworfen ist das Feld 24 breit.
+    let scale = Scale::new(NyuPercent(dc) * place.width() / 24);
+    let Some(mut image) = Surface::scaled(24, 24, scale, back) else { return };
+    let side = image.bounds().right;
+    // Oben etwas heller wie in den Einstellungen
+    Canvas::new(&mut image).rows(&Rect::sized(0, 0, 24, 24), |y, _, row| row.fill(mix(back, 0xffffff, (52 - 52 * y / side) as u32)));
+    {
+        let mut whole = Canvas::new(&mut image);
+        let mut canvas = whole.from(4, 4);
+        for line in lines {
+            for pair in line.windows(2) {
+                let steps = (pair[0].0 - pair[1].0).abs().max((pair[0].1 - pair[1].1).abs()).max(1);
+                for i in 0..=steps {
+                    let at = |from: i32, to: i32| (from * (steps - i) + to * i) * 256 / steps / 10;
+                    canvas.dot((at(pair[0].0, pair[1].0), at(pair[0].1, pair[1].1)), 215, 0xffffff, 255);
+                }
+            }
+        }
+    }
+    let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y).to_vec()).collect();
+    grafik::depth::cut(&mut pixels, side, scale.size(7));
+    NyuDrawPixels(dc, place, pixels.as_ptr(), side, side);
+}
+/// Fängt die Inhaltsfläche an: Rundherum liegt `frame`, darauf ab `left` eine Fläche in `ground`, beide Farben wie im Design.
 /// Bis `end_sheet` bleibt alles, was gemalt wird, in ihr.
-pub unsafe fn sheet(dc: u64, client: &Rect, left: i32, [frame, ground, tone]: [u32; 3]) {
-    type Shine = ([u32; 2], i32, Tile);
-    static KEPT: client::Mutex<Option<Shine>> = client::Mutex::new(None);
+pub unsafe fn sheet(dc: u64, client: &Rect, left: i32, [frame, ground]: [u32; 2]) {
     let place = Rect::new(left, 0, client.right - SHEET, client.bottom - SHEET);
     fill(dc, client, crate::color(frame));
     SaveDC(dc);
     IntersectClipRect(dc, place.left, place.top, place.right, place.bottom);
     fill(dc, &place, crate::color(ground));
-    if place.is_empty() {
-        return;
-    }
+}
+/// Der Schein um die Mitte des Symbols neben dem Titel, in dessen Farbe. Er liegt unter allem, also gleich nach der Fläche malen.
+pub unsafe fn shine(dc: u64, (x, y): (i32, i32), ground: u32, tone: u32) {
+    static KEPT: client::Mutex<Option<([u32; 2], Tile)>> = client::Mutex::new(None);
     let mut kept = KEPT.lock();
-    if !kept.as_ref().is_some_and(|one| one.0 == [ground, tone] && one.1 == place.width()) {
+    if !kept.as_ref().is_some_and(|one| one.0 == [ground, tone]) {
         // Halb so fein reicht, es gibt darin keine Kanten.
-        *kept = Some(([ground, tone], place.width(), grafik::depth::glow((place.width() / 2, SHINE / 2), Scale::new(100), ground, tone)));
+        *kept = Some(([ground, tone], grafik::depth::glow(SHINE / 2, ground, tone)));
     }
-    if let Some((.., tile)) = &*kept {
-        NyuDrawPixels(dc, &Rect { bottom: place.top + SHINE, ..place }, tile.pixels.as_ptr(), tile.width, tile.height);
+    if let Some((_, tile)) = &*kept {
+        NyuDrawPixels(dc, &Rect::sized(x - SHINE, y - SHINE, 2 * SHINE, 2 * SHINE), tile.pixels.as_ptr(), tile.width, tile.height);
     }
 }
 /// Macht die Ecken der Inhaltsfläche rund, `client`, `left` und `frame` wie bei `sheet`.

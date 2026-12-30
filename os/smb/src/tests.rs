@@ -122,7 +122,7 @@ fn use_files(client: &mut Client<Line>) {
     client.close(many.file).unwrap();
     let shares = client.shares().unwrap();
     let names: Vec<_> = shares.iter().map(|share| (&share.name[..], &share.about[..], share.kind)).collect();
-    assert_eq!(names, [("Daten", "Fotos und mehr", 0), ("Archiv", "", 0), ("Geheim$", "", 0), ("IPC$", "", 0x8000_0003)]);
+    assert_eq!(names, [("Daten", "Fotos und mehr", 0), ("Archiv", "", 0), ("Gäste", "", 0), ("Geheim$", "", 0), ("IPC$", "", 0x8000_0003)]);
     client.leave("daten").unwrap();
     assert!(client.open(tree, &[], &FOLDER).is_err());
     client.logoff().unwrap();
@@ -167,6 +167,7 @@ fn liars() {
 fn bad_names() {
     let server = Server::start(0x311, 2, "böser Name");
     let mut client = server.connect().unwrap();
+    assert_eq!([client.can_write("Archiv"), client.can_write("Gäste")], [Ok(true), Ok(false)]);
     let tree = client.tree("Archiv").unwrap();
     let root = client.open(tree, &[], &FOLDER).unwrap();
     let names: Vec<_> = client.list(root.file, true).unwrap().into_iter().map(|found| String::from_utf16(&found.name).unwrap()).collect();

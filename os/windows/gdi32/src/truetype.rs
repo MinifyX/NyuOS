@@ -11,7 +11,7 @@ static CONSOLE: &[u8] = include_bytes!("../../../grafik/schrift/UwUConsole-Regul
 static CONSOLE_BOLD: &[u8] = include_bytes!("../../../grafik/schrift/UwUConsole-Bold.ttf");
 const ERROR: u32 = u32::MAX;
 
-fn file(font: &Font) -> &'static [u8] {
+pub fn file(font: &Font) -> &'static [u8] {
     match (font.console, font.weight >= 600) {
         (false, false) => NORMAL,
         (false, true) => BOLD,

@@ -28,6 +28,8 @@ virtio/net oder intel      Netzwerkkarte
 | `sha256` | Rechnet den Fingerabdruck von Programmen aus |
 | `ntp` | Fragt die Uhrzeit ab |
 | `firewall` | Entscheidet je Paket |
+| `agent` | Vergleicht, welche Ordner und Ziele im Netz ein KI-Agent darf |
+| `outside` | Merkt an den Antworten, ob das Internet erreichbar ist. Eigene Pakete schickt es nie |
 | `meter`, `history` | Zählen, wer wie viel überträgt |
 
 Bei TCP steht im Kopf der Datei, welche RFCs gelten. RFCs sind die öffentlichen Normen des Internets.
@@ -63,11 +65,11 @@ Jede Netzwerkkarte hat eine feste Adresse, die MAC-Adresse. Daran lässt sich ei
 - Eine zufällige Adresse gilt je Netz und Tag. Mitten in einer Verbindung wechselt sie nie.
 - In privaten Netzen und Domänen zeigt sich der PC mit echter Adresse und Namen.
 - Steckst du ein Kabel ein, ist das Netz noch unbekannt. NyuOS fängt zufällig an und wechselt, sobald du „Privat“ wählst. Beim nächsten Mal kennt es das Netz.
-- Je Netz gibt es Automatisch, Immer echt und Immer zufällig.
+- Je Netz gibt es Automatisch, Erkennbar und Unerkannt. Erkennbar heißt immer dieselbe, echte Adresse. Unerkannt heißt jeden Tag eine andere und kein Name.
 
 Die Regeln stehen in `os/netz/src/identity.rs`, der Kernelteil in `os/kernel/src/identity.rs`. Gemerkt wird alles in `C:\Windows\Netzadressen.txt`.
 
-Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und lässt solange alles durch. Verteilt ein Netz nur an bekannte Geräte Adressen, brauchst du dort „Immer echt“. Täuscht jemand deinen bekannten Router samt seiner MAC-Adresse vor, bekommt er die echte Adresse zu sehen.
+Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und lässt solange alles durch. Verteilt ein Netz nur an bekannte Geräte Adressen, brauchst du dort „Erkennbar“. Täuscht jemand deinen bekannten Router samt seiner MAC-Adresse vor, bekommt er die echte Adresse zu sehen.
 
 ## Hört jemand mit?
 
@@ -84,7 +86,7 @@ Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und 
 
 Ein eigener Nameserver im privaten Netz, zum Beispiel mit einer Sperrliste, ist nie ein Anzeichen. Lieber fehlt eine Meldung, als dass viele falsche kommen.
 
-Wer nur still mitliest, hinterlässt keine Spuren. Darum heißt es höchstens „Keine Anzeichen gefunden“ und nie „Niemand hört mit“. Nameserver über IPv6 prüft NyuOS noch nicht.
+Wer nur still mitliest, hinterlässt keine Spuren. Ist nichts aufgefallen, steht da „Niemand hört mit“, und klein darunter dieser Hinweis. Nameserver über IPv6 prüft NyuOS noch nicht.
 
 ## AFD: Warten auf viele Verbindungen
 

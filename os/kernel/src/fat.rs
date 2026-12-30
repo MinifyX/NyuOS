@@ -168,6 +168,8 @@ impl Source {
 }
 
 const BLOCK: usize = 4096;
+/// Einträge eines Verzeichnisses je Sektor
+const PER_ENTRY_SECTOR: u32 = (SECTOR / ENTRY) as u32;
 /// Zusammen 1 MiB. Auch ein Ordner mit ein paar Tausend Dateien soll hineinpassen, sonst liest jede Suche darin alles neu.
 const BLOCKS: usize = 256;
 
@@ -625,9 +627,13 @@ impl Volume {
         let mut name = Name::new();
         let mut cluster = first;
         let mut index = 0;
+        // Was sicher davor liegt, wird übersprungen. Ein langer Name steht in höchstens 20 Einträgen vor seinem eigentlichen.
+        let mut skip = from.saturating_sub(20) / PER_ENTRY_SECTOR;
         loop {
             let start = self.sector(cluster)?;
-            for sector in start..start + u64::from(self.cluster) {
+            let over = skip.min(self.cluster);
+            (skip, index) = (skip - over, index + over * PER_ENTRY_SECTOR);
+            for sector in start + u64::from(over)..start + u64::from(self.cluster) {
                 if sector % 8 == 0 && scheduler::program_is_ending() {
                     return Err(Status::PROCESS_IS_TERMINATING);
                 }

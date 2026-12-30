@@ -205,6 +205,7 @@ class Net:
         self.wire.settimeout(0.02)
         self.port, self.lossy, self.card = port, lossy, card
         self.wrong, self.seen, self.guest, self.streams = [], [], None, {}
+        self.leased, self.began = [], time.time()
         self.names = set()  # Danach hat jemand gefragt.
         self.ahead, certificate = KINDS.get(card.split(",")[0], USUAL)
         self.secured = certificate and gegenzeit.Clock(self.wrong, certificate)
@@ -242,7 +243,11 @@ class Net:
             try:
                 # Nachbarn und Router gehen nie verloren, das würde nur dauern. Den Fall prüft die Kiste `netz`.
                 neighbour = frame and frame[12:14] == b"\x86\xdd" and frame[20] in (0, ICMP6)
-                if frame and (neighbour or not (self.lossy and self.lost.random() < 0.05)):
+                gone = frame and not neighbour and self.lossy and self.lost.random() < 0.05
+                # Geht etwas schief, zeigt das, ob eine Anfrage nach einer Adresse nie kam oder hier verloren ging.
+                if frame and frame[12:14] == b"\x08\x00" and frame[23] == 17 and frame[36:38] == b"\0\x43":
+                    self.leased.append(f"{time.time() - self.began:.1f} s{' (verloren)' if gone else ''}")
+                if frame and not gone:
                     self.frame(frame)
             except (struct.error, IndexError, ValueError) as error:
                 self.wrong.append(f"unlesbar: {frame.hex()} ({error})")

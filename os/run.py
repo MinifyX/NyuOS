@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import fat32, iso, klaenge, schriftnamen
+import browserzeichen, fat32, iso, klaenge, schriftnamen
 import gegennetz
 from gegennetz import Net
 
@@ -77,7 +77,7 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Direct2D: OK", "Absätze: OK", "WinRT: OK", "Test Fremde Programme: OK"],
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
@@ -92,11 +92,14 @@ TESTS = {
     "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
     # MSIX installieren und entfernen, auch mittendrin abgebrochen, und die Karte davor
     "pakete": [OK, "Pakete: OK"],
+    # Windows Installer: Datenbanken und Pakete
+    "msi": [OK, "Paketdatenbanken: OK", "Installieren: OK", "Test Windows Installer: OK"],
     # Räume der KI-Agenten, mit Netzwerkkarte am kleinen Netz aus gegennetz.py
     "agenten": [OK, "Agent, drinnen: OK", "Agent, Netz: OK", "Agent, Entzug: OK", "Test Agenten: OK"],
     # Laufwerke im Netz, gegen den Dateiserver aus gegensmb.py
     "freigaben": [OK, "Freigaben: OK", "Test Freigaben: OK"],
     "freigaben-still": [OK, "Freigaben, stiller Server: OK", "Test Freigaben: OK"],
+    "verbinden": [OK, "Test Verbinden: OK"],
     "windows": [OK, "Test Installation: OK", "Test Standardorte: OK", "Test Windows-Bibliotheken: OK", "Konsole: Grüße",
                 "Ende: ohne Zeilenende", "Letzter Filter: e0123456",
                 "SetEnvironmentVariableX fehlt in kernel32.dll", "Bibliothek kernel99.dll fehlt",
@@ -152,7 +155,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -173,10 +176,10 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still"):
+for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -225,7 +228,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "gdiplus", "cabinet", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -314,6 +317,16 @@ def package_endings():
     classes = "Windows/Registry/Software/Classes"
     return {f"{classes}/.{ending}/=": struct.pack("<I", 1) + "Nyu.Paket\0".encode("utf-16-le") for ending in ("msix", "appx", "msixbundle", "appxbundle")} | {
         f"{classes}/Nyu.Paket/shell/open/command/=": struct.pack("<I", 1) + '"C:\\Windows\\System32\\oeffnen.exe" /paket "%1"\0'.encode("utf-16-le")}
+
+
+def installer_endings():
+    """Registry: Ein Doppelklick auf ein Paket des Windows Installers fragt erst und installiert dann."""
+    classes = "Windows/Registry/Software/Classes"
+    text = lambda value: struct.pack("<I", 1) + (value + "\0").encode("utf-16-le")
+    command = '"C:\\Windows\\System32\\msiexec.exe" '
+    return {f"{classes}/.msi/=": text("Msi.Package"), f"{classes}/Msi.Package/=": text("Installationspaket"), f"{classes}/Msi.Package/shell/open/command/=": text(command + '/i "%1" %*'),
+            f"{classes}/Msi.Package/shell/Repair/command/=": text(command + '/f "%1" %*'), f"{classes}/Msi.Package/shell/Uninstall/command/=": text(command + '/x "%1" %*'),
+            f"{classes}/Msi.Package/shell/Repair/=": text("Reparieren"), f"{classes}/Msi.Package/shell/Uninstall/=": text("Entfernen")}
 
 
 def associations(files):
@@ -439,16 +452,19 @@ def build(selftest=False, measure=False):
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
-    folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
+    # Die Tests sollen ohne Internet gleich ausgehen.
+    files |= {} if selftest else browserzeichen.shipped()
+    folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "msiexec", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
-              for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"))}
+              for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"), ("msiexec", "msiexec"))}
     tools_32 = (folder / "werkzeuge.exe").read_bytes()
     folder = cargo("oeffnen", "x86_64-pc-windows-msvc")
     files["Windows/System32/oeffnen.exe"] = (folder / "oeffnen.exe").read_bytes()
     # Auch das ist ein Programm unter zwei Namen.
     folder = cargo("regsvr32", "x86_64-pc-windows-msvc")
     files |= {f"Windows/System32/{name}.exe": (folder / "regsvr32.exe").read_bytes() for name in ("regsvr32", "rundll32")}
+    files["Windows/System32/msiexec.exe"] = (cargo("msiexec", "x86_64-pc-windows-msvc") / "msiexec.exe").read_bytes()
     files["Windows/System32/services.exe"] = (cargo("dienste", "x86_64-pc-windows-msvc") / "services.exe").read_bytes()
     files["Windows/System32/cmd.exe"] = (cargo("cmd", "x86_64-pc-windows-msvc") / "cmd.exe").read_bytes()
     remote = (cargo("ssh-programm", "x86_64-pc-windows-msvc") / "ssh.exe").read_bytes()
@@ -466,6 +482,7 @@ def build(selftest=False, measure=False):
     files["Windows/Aussteller.bin"] = authorities(selftest)
     files["Windows/Gesperrt.bin"] = (ROOT / "daten/gesperrt.bin").read_bytes()
     files |= package_endings()
+    files |= installer_endings()
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)
@@ -830,7 +847,7 @@ MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 330), (792, 387), (903, 552), (1010
 # Von dort zur Seite „Vorlage“, darauf macOS und „Umstellen“
 MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (820, 179), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
-ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (885, 218), (1000, 218), (940, 369), (1012, 554)
+ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
 ADMIN_DEVICES = (268, 248)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.
@@ -1532,7 +1549,7 @@ def run_test(boot, name, broken_sector):
         other.bind(("127.0.0.1", 0))
         viewer, viewer2 = probe.getsockname()[1], other.getsockname()[1]
     net = None
-    if name in CARDS or name == "agenten" or name.startswith("freigaben"):
+    if name in CARDS or name == "agenten" or name.startswith(("freigaben", "verbinden")):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
@@ -1707,7 +1724,7 @@ def run_test(boot, name, broken_sector):
         if strange := {asked for asked in net.names if asked != "server.test" and not asked.startswith("ptbtime")}:
             net.wrong.append(f"Vom Agenten gefragt: {strange}")
     if net and net.wrong:
-        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9])
+        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9]) + f"\nNach einer Adresse gefragt: {', '.join(net.leased)}"
     text += wrong
     # Die VM wurde hart beendet. Trotzdem muss der Datenträger in Ordnung sein.
     if own_disk and OK in text:
@@ -1803,7 +1820,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith("Test/")}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.

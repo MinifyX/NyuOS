@@ -62,15 +62,40 @@ pub fn is_address(text: &str) -> bool {
 /// Holt das Hintergrundbild zurück, das der Benutzer gewählt hat. Bilder zu lesen ist Sache eines Programms, nicht des Kernels.
 pub fn apply_settings() {
     static TURN: Mutex<()> = Mutex::new(());
+    /// Braucht noch Zeit vom letzten Mal
+    static LATE: Mutex<Option<Arc<Process>>> = Mutex::new(None);
+    /// So lange wartet das Anmelden, und so lange darf es danach noch weiterlaufen.
+    const PATIENCE: u64 = 5 * SECOND;
+    const LONGEST: u64 = 120 * SECOND;
     let _turn = TURN.lock();
+    if let Some(late) = LATE.lock().take() {
+        late.terminate(Status::SUCCESS);
+    }
     // Bis die Nummer feststeht, warten alle, die etwas ändern wollen.
     desktop::STARTER.store(u32::MAX, Relaxed);
     desktop::STARTING.store(true, Relaxed);
     let launched = launch(desktop::start::SETTINGS, "/start");
     desktop::STARTER.store(launched.as_ref().map_or(0, |process| process.id), Relaxed);
     if let Ok(process) = launched {
-        if !process.finished.wait(time::now() + 5 * SECOND) {
-            process.terminate(Status::SUCCESS);
+        if !process.finished.wait(time::now() + PATIENCE) {
+            // Ist der PC gerade beschäftigt, kommt der Rest der Wahl eben später. Bräche es hier ab, wäre abends alles hell und das Bild ein anderes.
+            *LATE.lock() = Some(process.clone());
+            let follow = move || {
+                if !process.finished.wait(time::now() + LONGEST) {
+                    process.terminate(Status::SUCCESS);
+                }
+                // Inzwischen kann schon das nächste laufen, dann gilt dessen Nummer.
+                let _turn = TURN.lock();
+                if desktop::STARTER.load(Relaxed) == process.id {
+                    LATE.lock().take();
+                    // In dieser Reihenfolge, sonst dürfte dazwischen jeder etwas ändern.
+                    desktop::STARTING.store(false, Relaxed);
+                    desktop::STARTER.store(0, Relaxed);
+                }
+            };
+            if scheduler::spawn("Einstellungen laden", NORMAL, follow).is_some() {
+                return;
+            }
         }
     }
     desktop::STARTING.store(false, Relaxed);

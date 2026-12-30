@@ -28,6 +28,8 @@ virtio/net or intel        network card
 | `sha256` | Computes the hash of programs |
 | `ntp` | Queries the time |
 | `firewall` | Decides per packet |
+| `agent` | Compares which folders and network destinations an AI agent may use |
+| `outside` | Notices from the replies whether the internet is reachable. It never sends packets of its own |
 | `meter`, `history` | Count who transfers how much |
 
 For TCP, the top of the file says which RFCs apply. RFCs are the public standards of the internet.
@@ -63,11 +65,11 @@ Every network card has a fixed address, the MAC address. It makes a PC recogniza
 - A random address is valid per network and day. It never changes in the middle of a connection.
 - In private networks and domains the PC shows its real address and its name.
 - When you plug in a cable, the network is still unknown. NyuOS starts with a random address and switches once you choose "Privat" (Private). Next time it knows the network.
-- Per network there is automatic, always real and always random.
+- Per network there is "Automatisch" (automatic), "Erkennbar" (recognizable) and "Unerkannt" (unrecognized). Recognizable means always the same, real address. Unrecognized means a different one every day and no name.
 
 The rules are in `os/netz/src/identity.rs`, the kernel part in `os/kernel/src/identity.rs`. Everything is remembered in `C:\Windows\Netzadressen.txt`.
 
-Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "always real" there. Anyone who fakes your known router including its MAC address gets to see the real address.
+Limits: The virtio card cannot filter for another address and lets everything through meanwhile. If a network only gives addresses to known devices, you need "Erkennbar" there. Anyone who fakes your known router including its MAC address gets to see the real address.
 
 ## Is someone listening?
 
@@ -84,7 +86,7 @@ Limits: The virtio card cannot filter for another address and lets everything th
 
 Your own name server in a private network, for example with a blocklist, is never a sign. A missing report is better than many wrong ones.
 
-Someone who only listens silently leaves no traces. So the text says "Keine Anzeichen gefunden" (No signs found) at most, never "nobody is listening". NyuOS does not check name servers over IPv6 yet.
+Someone who only listens silently leaves no traces. If nothing stood out, it says "Niemand hört mit" (Nobody is listening in), with this note in small print below. NyuOS does not check name servers over IPv6 yet.
 
 ## AFD: waiting for many connections
 

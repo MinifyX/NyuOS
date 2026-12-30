@@ -68,7 +68,7 @@ pub struct Desk {
     /// Dort gehört hin, was gerade hierher gezogen wurde.
     aim: Option<Spot>,
     naming: u64,
-    card: u64,
+    pub card: u64,
     since: u64,
 }
 fn number(window: u64) -> u32 {
@@ -341,7 +341,7 @@ fn card_size(app: &App) -> Option<(i32, i32)> {
     match app.overlay() {
         Some(Overlay::Question) => Some((540, 262)),
         Some(Overlay::Report) => Some((560, app.report_height())),
-        _ => app.job.as_ref().filter(|_| app.desk.as_ref().is_some_and(|desk| unsafe { GetTickCount64() } - desk.since > SHORT)).map(|_| (460, 66)),
+        _ => app.job.as_ref().filter(|_| app.desk.as_ref().is_some_and(|desk| unsafe { GetTickCount64() } - desk.since > SHORT)).map(|_| app.job_card()),
     }
 }
 unsafe fn show_card(window: u64, card: u64) {
@@ -487,7 +487,7 @@ pub fn allows(action: Action) -> bool {
     matches!(action, Action::Row(..) | Action::Space(_) | Action::Open | Action::OpenWith | Action::Copy | Action::Cut | Action::Paste | Action::CopyPath | Action::Rename
         | Action::Delete | Action::Destroy | Action::Undo | Action::NewFolder | Action::NewFile | Action::Refresh | Action::SelectAll | Action::Invert | Action::Empty
         | Action::PasteInto | Action::Zip | Action::Extract | Action::Link | Action::Console | Action::RunAsAdmin | Action::RunAsAgent | Action::Properties | Action::With(_) | Action::Send(_) | Action::Extra(_)
-        | Action::NewWindow | Action::Pause | Action::Stop | Action::Answer(_) | Action::All | Action::Close | Action::Again | Action::Admin)
+        | Action::NewWindow | Action::Pause | Action::Stop | Action::Unfold | Action::Answer(_) | Action::All | Action::Close | Action::Again | Action::Admin)
 }
 
 unsafe extern "system" fn name_proc(window: u64, message: u32, first: u64, second: i64) -> i64 {

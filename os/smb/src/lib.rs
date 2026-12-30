@@ -138,7 +138,7 @@ pub struct Client<W: Wire> {
     signer: Option<Signer>,
     sealer: Option<Sealer>,
     large: bool,
-    trees: Vec<(String, u32)>,
+    trees: Vec<(String, u32, u32)>,
 }
 impl<W: Wire> Client<W> {
     /// Handelt aus, was beide können, und meldet an. `random` füllt mit Zufall, `time` ist die Uhr in 100 ns seit 1601.
@@ -379,7 +379,7 @@ impl<W: Wire> Client<W> {
 
     /// Betritt eine Freigabe. Beim zweiten Mal ist sie noch offen.
     pub fn tree(&mut self, share: &str) -> Result<u32, Error> {
-        if let Some((_, tree)) = self.trees.iter().find(|(name, _)| name.eq_ignore_ascii_case(share)) {
+        if let Some((_, tree, _)) = self.trees.iter().find(|(name, ..)| name.eq_ignore_ascii_case(share)) {
             return Ok(*tree);
         }
         let path = utf16(&format!(r"\\{}\{share}", self.server));
@@ -394,12 +394,17 @@ impl<W: Wire> Client<W> {
         if (answer.view().u8(HEAD + 2)? != 1) != share.eq_ignore_ascii_case("IPC$") {
             return Err(Error::Status(0xc000_00cb)); // STATUS_BAD_DEVICE_TYPE
         }
-        self.trees.push((share.into(), tree));
+        self.trees.push((share.into(), tree, answer.view().u32(HEAD + 12)?));
         Ok(tree)
     }
+    /// Darf man in dieser Freigabe schreiben? Das sagt der Server beim Betreten. Für einzelne Ordner darin kann noch weniger gelten.
+    pub fn can_write(&mut self, share: &str) -> Result<bool, Error> {
+        let tree = self.tree(share)?;
+        Ok(self.trees.iter().any(|one| one.1 == tree && one.2 & 2 != 0)) // FILE_WRITE_DATA, FILE_ADD_FILE
+    }
     pub fn leave(&mut self, share: &str) -> Result<(), Error> {
-        let Some(at) = self.trees.iter().position(|(name, _)| name.eq_ignore_ascii_case(share)) else { return Ok(()) };
-        let (_, tree) = self.trees.remove(at);
+        let Some(at) = self.trees.iter().position(|(name, ..)| name.eq_ignore_ascii_case(share)) else { return Ok(()) };
+        let (_, tree, _) = self.trees.remove(at);
         self.ask(Command::Leave, tree, vec![4, 0, 0, 0], 0).map(drop)
     }
     pub fn logoff(&mut self) -> Result<(), Error> {

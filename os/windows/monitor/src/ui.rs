@@ -4,7 +4,7 @@
 use crate::{Action, App, TINT};
 use alloc::vec::Vec;
 use core::sync::atomic::Ordering::Relaxed;
-use grafik::{mix, stroke, Path, theme::*, Canvas, Rect, Scale, Surface};
+use grafik::{mix, stroke, Path, theme::*, Canvas, Rect, Scale};
 use gui::*;
 use nt::window::{INFO_WORDS, TINTED};
 
@@ -215,10 +215,18 @@ impl<'a> Ui<'a> {
     }
     /// Alles bis `end_sheet` liegt auf der Inhaltsfläche neben der Seitenleiste, siehe `gui::sheet`.
     #[allow(dead_code)] // Nur Programme mit Seitenleiste
-    pub fn sheet(&self, left: i32, tone: u32) {
+    pub fn sheet(&self, left: i32) {
         if self.dc != 0 {
-            unsafe { sheet(self.dc, &self.client, left, [washed(FRAME), washed(CANVAS), tint().map_or(tone, grafik::readable)]) };
+            unsafe { sheet(self.dc, &self.client, left, [washed(FRAME), washed(CANVAS)]) };
         }
+    }
+    /// Das große Symbol links neben dem Titel mit seinem Schein
+    #[allow(dead_code)]
+    pub fn mark(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
+        if self.dc != 0 {
+            unsafe { shine(self.dc, (x + MARK / 2, y + MARK / 2), washed(CANVAS), tint().map_or(color, grafik::readable)) };
+        }
+        self.sign_in(&Rect::sized(x, y, MARK, MARK), color, lines);
     }
     #[allow(dead_code)]
     pub fn end_sheet(&self, left: i32) {
@@ -374,41 +382,27 @@ impl<'a> Ui<'a> {
         if !self.draws(&area) {
             return;
         }
-        let Some(mut image) = Surface::scaled(area.width(), area.height(), Scale::new(unsafe { NyuPercent(self.dc) }), washed(back)) else { return };
-        work(&mut Canvas::new(&mut image));
-        let bounds = image.bounds();
-        let pixels: Vec<u32> = (0..bounds.bottom).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
-        unsafe { NyuDrawPixels(self.dc, &area, pixels.as_ptr(), bounds.right, bounds.bottom) };
+        unsafe { draw_picture(self.dc, &area, washed(back), work) };
+    }
+    /// Der Haken in einem Kästchen
+    #[allow(dead_code)]
+    pub fn tick(&self, area: &Rect) {
+        if self.draws(area) {
+            unsafe { gui::tick(self.dc, area, washed(ON_ACCENT)) };
+        }
     }
     /// Weißes Zeichen in einem farbigen Feld, die Striche in Zehnteln von 17 Punkten
     #[allow(dead_code)]
     pub fn sign(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {
+        self.sign_in(&Rect::sized(x, y, 24, 24), color, lines);
+    }
+    /// Dasselbe in einer anderen Größe, ohne Schein
+    pub fn sign_in(&self, place: &Rect, color: u32, lines: &[&[(i32, i32)]]) {
         let back = tint().map_or(color, grafik::readable);
-        let place = Rect::sized(x, y, 24, 24);
-        if !self.draws(&place) {
+        if !self.draws(place) {
             return;
         }
-        let scale = Scale::new(unsafe { NyuPercent(self.dc) });
-        let Some(mut image) = Surface::scaled(24, 24, scale, back) else { return };
-        let side = image.bounds().right;
-        // Oben etwas heller wie in den Einstellungen
-        Canvas::new(&mut image).rows(&Rect::sized(0, 0, 24, 24), |y, _, row| row.fill(mix(back, 0xffffff, (52 - 52 * y / side) as u32)));
-        {
-            let mut whole = Canvas::new(&mut image);
-            let mut canvas = whole.from(4, 4);
-            for line in lines {
-                for pair in line.windows(2) {
-                    let steps = (pair[0].0 - pair[1].0).abs().max((pair[0].1 - pair[1].1).abs()).max(1);
-                    for i in 0..=steps {
-                        let at = |from: i32, to: i32| (from * (steps - i) + to * i) * 256 / steps / 10;
-                        canvas.dot((at(pair[0].0, pair[1].0), at(pair[0].1, pair[1].1)), 215, 0xffffff, 255);
-                    }
-                }
-            }
-        }
-        let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y).to_vec()).collect();
-        grafik::depth::cut(&mut pixels, side, scale.size(7));
-        unsafe { NyuDrawPixels(self.dc, &place, pixels.as_ptr(), side, side) };
+        unsafe { draw_sign(self.dc, place, back, lines) };
     }
     /// Winkel nach rechts auf einer Fläche dieser Farbe: Hier geht es eine Ebene tiefer.
     #[allow(dead_code)] // Der Dateimanager hat keinen.

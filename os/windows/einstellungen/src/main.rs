@@ -290,9 +290,11 @@ const SHOW_PAGE: u64 = 0x4e79_5345;
 enum Action {
     Console(console::Do),
     Page(usize),
+    /// Dasselbe, ohne dass „Zurück“ sich die Seite davor merkt
+    Show(usize),
     /// Treffer der Suche
     Found(usize),
-    /// Von einer Unterseite zu ihrem Bereich, im schmalen Fenster von einem Bereich zur Liste
+    /// Zu der Seite, die davor zu sehen war, im schmalen Fenster von einem Bereich zur Liste
     Back,
     Tile(usize),
     Gallery(gallery::Do),
@@ -356,8 +358,30 @@ struct Tile {
     /// Punkte in dieser Größe, leer = nicht lesbar
     preview: Option<(i32, i32, Vec<u32>)>,
 }
+/// Eine Seite, die der Benutzer schon gesehen hat, und was darauf gerade zu sehen war
+struct Step {
+    page: usize,
+    of_sun: bool,
+    scroll: i32,
+    /// Im schmalen Fenster war es die Liste der Bereiche.
+    list: bool,
+    program: String,
+    shield: shield::Shown,
+    agent: u32,
+    place: usize,
+    tone: usize,
+    screen: (usize, bool),
+    board: Option<usize>,
+}
+/// So viele Seiten merkt sich „Zurück“.
+const STEPS: usize = 50;
+
 struct App {
     page: usize,
+    /// Die Liste der Orte kam von „Nach Uhrzeit“.
+    of_sun: bool,
+    /// Der Weg hierher, die letzte Seite steht hinten.
+    steps: Vec<Step>,
     /// Im schmalen Fenster ist gerade die Liste zu sehen.
     list: bool,
     search: u64,
@@ -431,7 +455,7 @@ fn wash(rgb: u32) -> u32 {
 fn owner(page: usize) -> usize {
     if page < SUB { page } else { SUBS[page - SUB].1 }
 }
-/// Wohin es von einer Seite zurückgeht
+/// Wohin es von einer Seite zurückgeht, die jemand direkt geöffnet hat
 fn parent(page: usize) -> usize {
     match page {
         COLORS => CONSOLE,
@@ -439,6 +463,7 @@ fn parent(page: usize) -> usize {
         TONE => TONES,
         EATERS => TRAFFIC,
         PEERS => PROGRAM,
+        ITEM | FIND => SHIELD,
         ADAPTER => ADAPTERS,
         GUARDED..=SPARED => SHIELD,
         ALLOWED => GUARDED,
@@ -495,16 +520,57 @@ impl App {
             _ => Action::Back,
         }
     }
-    /// Wohin es von der Seite zurückgeht, die gerade offen ist
+    /// Wohin es von der Seite zurückgeht, die gerade offen ist: immer zu der, die der Benutzer davor gesehen hat
+    fn behind(&self) -> usize {
+        self.steps.last().map_or_else(|| self.parent(), |step| step.page)
+    }
+    /// Merkt sich die offene Seite, bevor eine andere kommt.
+    fn remember(&mut self, client: &Rect, next: usize) {
+        let list = self.list && side(client) == 0;
+        // Das Fenster für einen neuen Agenten hat kein Zurück.
+        if self.page == NEW_AGENT || self.page == next && !list {
+            return;
+        }
+        if self.steps.len() == STEPS {
+            self.steps.remove(0);
+        }
+        self.steps.push(Step { page: self.page, of_sun: self.of_sun, scroll: self.scroll, list, program: self.network.chosen().into(), shield: self.shield.shown(), agent: self.agents.shown(),
+            place: self.places.shown(), tone: self.tones.at(), screen: self.display.shown(), board: self.keyboards.shown() });
+    }
+    /// Holt die letzte Seite, die es noch gibt. Ein entferntes Programm überspringt „Zurück“.
+    fn last_step(&mut self) -> Option<Step> {
+        while let Some(step) = self.steps.pop() {
+            self.network.choose(step.program.clone());
+            self.shield.show(step.shield.clone());
+            self.agents.show(step.agent);
+            self.places.show(step.place);
+            self.tones.show(step.tone);
+            self.display.show(step.screen);
+            self.keyboards.show(step.board);
+            self.of_sun = step.of_sun;
+            let there = match step.page {
+                PROGRAM | PEERS => self.has_program(),
+                page if agents::is_page(page) => self.agents.has(page),
+                page => self.display.has(page) && self.shield.has(page),
+            };
+            if there || step.list {
+                return Some(step);
+            }
+        }
+        None
+    }
     fn parent(&self) -> usize {
         match self.page {
-            PROGRAM => self.network.from(),
-            ITEM | FIND => self.shield.from(),
             SIZES => RESOLUTION,
             SCALE if self.display.is_overall() => SCREEN,
             RESOLUTION | SCALE | INCHES if self.display.has_many() => ONE,
+            ZONES if self.of_sun => DAY,
             page => parent(page),
         }
+    }
+    /// Der Bereich, in dem jemand gerade ist. Der Ort für den Sonnenstand gehört zu „Aussehen“, auch wenn es dieselbe Liste ist wie bei der Uhr.
+    fn area(&self) -> usize {
+        if self.page == ZONES && self.of_sun { LOOK } else { owner(self.page) }
     }
     /// Ein Programm hat seinen eigenen Namen.
     fn title(&self) -> &str {
@@ -520,6 +586,7 @@ impl App {
             ONE => self.display.title(),
             PLACE => self.places.title(),
             TONE => self.tones.title(),
+            ZONES if self.of_sun => "Dein Ort",
             page => name(page),
         }
     }
@@ -629,9 +696,9 @@ impl App {
         }
     }
     fn content_items(&self, client: &Rect, mut items: Vec<(Rect, Action)>) -> Vec<(Rect, Action)> {
-        if (side(client) == 0 || self.page >= SUB) && self.page != NEW_AGENT && self.gallery_bottom(client).is_none() {
+        if (side(client) == 0 || self.page >= SUB || !self.steps.is_empty()) && self.page != NEW_AGENT && self.gallery_bottom(client).is_none() {
             let left = side(client) + EDGE - 12;
-            let width = if self.has_crumbs(client) { 38 + unsafe { measure(self.thin, &self.name(self.parent()).encode_utf16().collect::<Vec<_>>()) }[0] } else { 32 };
+            let width = if self.has_crumbs(client) { 38 + unsafe { measure(self.thin, &self.name(self.behind()).encode_utf16().collect::<Vec<_>>()) }[0] } else { 32 };
             items.push((Rect::sized(left, 21 - self.scroll, width, 32), Action::Back));
         }
         if matches!(self.page, CONSOLE | COLORS) {
@@ -750,13 +817,13 @@ impl App {
         if focus {
             round(dc, &area.grown(3), 15, color(SURFACE), color(INK));
         }
-        toggle(dc, area, on, gui::color(grafik::readable(page_color(owner(self.page)))), color(CONTROL), color(SURFACE));
+        toggle(dc, area, on, gui::color(grafik::readable(page_color(self.area()))), color(CONTROL), color(SURFACE));
     }
     /// Feld in einer Auswahl aus mehreren nebeneinander
     unsafe fn segment(&self, dc: u64, area: &Rect, action: Action, on: bool, text: &str) {
         let (hot, focus) = (self.hot == Some(action), self.keys && self.focus == action);
         if on || focus || hot {
-            let back = if on { grafik::readable(page_color(owner(self.page))) } else { wash(BORDER) };
+            let back = if on { grafik::readable(page_color(self.area())) } else { wash(BORDER) };
             round(dc, area, 6, gui::color(back), if focus { color(INK) } else { gui::color(back) });
         }
         write(dc, GetStockObject(17), *area, if on { WHITE } else { INK }, text, LINE | 1);
@@ -877,7 +944,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
     let field = Rect::sized(12, FIELD, width - 24, 32);
     float(dc, &field, BUTTON_RADIUS, wash(SURFACE), Height::Button);
     if GetFocus() == app.search {
-        let tone = grafik::readable(page_color(owner(app.page)));
+        let tone = grafik::readable(page_color(app.area()));
         round(dc, &field, BUTTON_RADIUS, color(SURFACE), gui::color(tone));
     }
     face::icon(dc, &Rect::sized(field.left + 10, field.top + 8, 16, 16), grafik::sign::LENS, MUTED, SURFACE);
@@ -895,7 +962,7 @@ unsafe fn sidebar(app: &App, dc: u64, client: &Rect, width: i32) {
             }
             _ => continue,
         };
-        let here = owner(app.page) == i && below.is_empty() && side(client) > 0;
+        let here = app.area() == i && below.is_empty() && side(client) > 0;
         let focus = app.keys && app.focus == action;
         if here || app.hot == Some(action) || focus {
             if here {
@@ -969,32 +1036,52 @@ unsafe fn content(app: &App, dc: u64, client: &Rect) {
         fill(dc, client, color(CANVAS));
         return page(app, dc, client);
     }
-    sheet(dc, client, left, [wash(FRAME), wash(CANVAS), page_color(owner(app.page))]);
+    sheet(dc, client, left, [wash(FRAME), wash(CANVAS)]);
     page(app, dc, client);
     end_sheet(dc, client, left, wash(FRAME));
+}
+/// Das Symbol des Bereichs mit seinem Schein, und wo daneben der Titel beginnt. Im schmalen Fenster fehlt beides.
+unsafe fn head(dc: u64, app: &App, client: &Rect, left: i32, scroll: i32) -> i32 {
+    if side(client) == 0 {
+        return left;
+    }
+    let (page, place) = (app.area(), Rect::sized(left, 19 - scroll, gui::MARK, gui::MARK));
+    shine(dc, (place.left + gui::MARK / 2, place.top + gui::MARK / 2), wash(CANVAS), page_color(page));
+    let Some(mut image) = Surface::scaled(gui::MARK, gui::MARK, wallpaper::scale(), page_color(page)) else { return left };
+    let side = image.bounds().right;
+    grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, gui::MARK, page_color(page));
+    let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).copied().collect();
+    // Darunter liegt der Schein, also bleiben die Ecken durchsichtig.
+    grafik::depth::cut(&mut pixels, side, side * 7 / 24);
+    NyuDrawPixels(dc, &place, pixels.as_ptr(), side, side);
+    place.right + 14
 }
 unsafe fn page(app: &App, dc: u64, client: &Rect) {
     let (normal, [large, section]) = (GetStockObject(17), app.fonts);
     let (left, right) = (side(client) + EDGE, client.right - EDGE);
     let narrow = side(client) == 0;
     let back = app.content_items(client, Vec::new()).into_iter().find(|item| item.1 == Action::Back);
-    if let Some((area, action)) = back {
-        if narrow && app.page < SUB {
-            app.button(dc, &area, action, "‹");
-        } else {
-            let focus = app.keys && app.focus == action;
-            if focus || app.hot == Some(action) {
-                round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
-            }
-            gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
-            if app.has_crumbs(client) {
-                write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.parent()), LINE);
-                gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
+    // Erst der Schein, dann alles, was darauf liegt.
+    let title = |scroll: i32| {
+        let from = head(dc, app, client, start, scroll);
+        if let Some((area, action)) = back {
+            if narrow && app.page < SUB {
+                app.button(dc, &area, action, "‹");
+            } else {
+                let focus = app.keys && app.focus == action;
+                if focus || app.hot == Some(action) {
+                    round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
+                }
+                gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
+                if app.has_crumbs(client) {
+                    write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.behind()), LINE);
+                    gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+                }
             }
         }
-    }
-    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
-    let title = |scroll: i32| write(dc, large, Rect::new(start, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+        write(dc, large, Rect::new(from, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+    };
     if app.gallery_bottom(client).is_some() {
         return app.paint_all(dc, client);
     }
@@ -1322,9 +1409,23 @@ unsafe fn act(window: u64, action: Action) {
     let Some(app) = app(window) else { return };
     app.focus = action;
     match action {
-        Action::Back if app.page >= SUB => {
+        Action::Back if app.page >= SUB || !app.steps.is_empty() => {
             let from = app.page;
-            act(window, Action::Page(app.parent()));
+            let step = app.last_step();
+            act(window, Action::Show(step.as_ref().map_or_else(|| app.parent(), |step| step.page)));
+            if let Some(app) = self::app(window) {
+                if let Some(step) = &step {
+                    if step.page == SCALE {
+                        app.display.show(step.screen);
+                    }
+                    if step.list && side(&size(window)) == 0 {
+                        (app.list, app.focus) = (true, Action::Page(owner(from)));
+                        app.arrange(window, &size(window));
+                        return repaint(window);
+                    }
+                    scroll(window, step.scroll);
+                }
+            }
             if let Some(app) = self::app(window) {
                 app.focus = match from {
                     PROGRAM if is_traffic(app.page) => app.traffic.opened(app.page, app.network.chosen()),
@@ -1336,6 +1437,9 @@ unsafe fn act(window: u64, action: Action) {
                     AGENT => app.agents.opened(),
                     from => Action::Page(from),
                 };
+                if !app.items(&size(window)).iter().any(|item| item.1 == app.focus) {
+                    app.focus = app.home();
+                }
             }
         }
         Action::Back => {
@@ -1360,7 +1464,10 @@ unsafe fn act(window: u64, action: Action) {
             };
             scroll(window, down);
         }
-        Action::Page(page) => {
+        Action::Page(page) | Action::Show(page) => {
+            if action == Action::Page(page) {
+                app.remember(&size(window), page);
+            }
             // Wer woanders hingeht, hat die neue Auflösung nicht bestätigt.
             let undone = app.display.answer(window, false);
             if matches!(page, SCREEN | RESOLUTION..=ONE | INCHES) {
@@ -1370,12 +1477,13 @@ unsafe fn act(window: u64, action: Action) {
                 }
                 app.display.enter(app.page, page);
                 if !app.display.has(page) {
-                    return act(window, Action::Page(SCREEN));
+                    return act(window, Action::Show(SCREEN));
                 }
             }
             if app.page == KEYMAP && page != KEYMAP {
                 keymap::listen(window, 0);
             }
+            app.of_sun = page == ZONES && (app.page == DAY || app.of_sun);
             (app.page, app.scroll, app.list, app.hot, app.play) = (page, 0, false, None, None);
             app.focus = app.home();
             gallery::stop(window);
@@ -1409,12 +1517,14 @@ unsafe fn act(window: u64, action: Action) {
                 traffic::refresh(window);
                 let Some(app) = self::app(window) else { return };
                 if matches!(page, PROGRAM | PEERS) && !app.has_program() {
-                    return act(window, Action::Page(NETWORK));
+                    return act(window, Action::Show(NETWORK));
                 }
                 SetTimer(window, REFRESH, 1000, 0);
             } else if matches!(page, CLOCK | ZONES..=DISPLAY) {
                 app.clock.refresh();
                 SetTimer(window, REFRESH, 250, 0);
+            } else if page == DAY {
+                SetTimer(window, REFRESH, 2000, 0);
             } else if page == LOCK {
                 app.lock.open();
                 reread(window);
@@ -1430,14 +1540,14 @@ unsafe fn act(window: u64, action: Action) {
                 app.shield.refresh();
                 app.agents.refresh();
                 if !app.shield.has(page) {
-                    return act(window, Action::Page(SHIELD));
+                    return act(window, Action::Show(SHIELD));
                 }
                 app.network.look_at(window, app.shield.programs());
                 SetTimer(window, REFRESH, 1000, 0);
             } else if agents::is_page(page) {
                 app.agents.refresh();
                 if !app.agents.has(page) {
-                    return act(window, Action::Page(AGENTS));
+                    return act(window, Action::Show(AGENTS));
                 }
                 app.network.look_at(window, &app.agents.paths());
                 app.shield.load_icon("\\");
@@ -1482,6 +1592,10 @@ unsafe fn act(window: u64, action: Action) {
         }
         Action::Tile(i) => {
             let Some(key) = app.tiles.get(i).map(|tile| tile.choice.key.clone()) else { return };
+            if app.gallery.evening && app.page == PICTURE {
+                complain(window, wallpaper::choose_evening(Some(&key)));
+                return repaint(window);
+            }
             choose(window, &key);
         }
         Action::Gallery(what) => gallery::act(window, what),
@@ -1867,7 +1981,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, steps: Vec::new(), of_sun: false, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -2024,7 +2138,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             let result = app(window).map_or(Ok(()), |app| app.defaults.heard(app.page, first as u32, getting::News::from(second)));
             defaults::settle(window);
             SetTimer(window, SLIDE, 15, 0);
-            complain(window, result.as_ref().map(|_| ()).map_err(|why| &**why));
+            if let Err(why) = result {
+                gui::trouble(window, NAME, &why, app(window).map_or(0, |app| app.defaults.code()));
+            }
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),
@@ -2072,6 +2188,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 if app.clock.refresh() {
                     repaint(window);
                 }
+                return 0;
+            }
+            if app.page == DAY {
+                repaint(window);
                 return 0;
             }
             if app.page == MICROPHONE {
@@ -2343,14 +2463,15 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         wallpaper::apply_tint();
         wallpaper::apply_card();
         let chosen = wallpaper::chosen();
-        // Das erste steht schon da.
-        let failed = chosen != grafik::RINGS[0].key && wallpaper::show(&chosen).is_err();
-        clips::start();
-        energy::start();
+        // Bilder zu lesen dauert, und der Kernel wartet nicht ewig. Deshalb kommt zuerst, was sofort geht.
         shade::start();
         taskbar::start();
+        clips::start();
+        energy::start();
         console::start();
         lock::start();
+        // Das erste steht schon da, samt seiner Nachtfassung.
+        let failed = (chosen != grafik::RINGS[0].key || wallpaper::evening().is_some()) && wallpaper::show(&chosen).is_err();
         return failed.into();
     }
     if let Some(done) = shade::choose(rest.trim()) {
@@ -2441,7 +2562,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if let Some(program) = fresh {
         agents::begin(window, program);
     } else if let Some(page) = page {
-        act(window, Action::Page(page));
+        // Davor war noch nichts zu sehen.
+        act(window, Action::Show(page));
     }
     let mut message = [0; 6];
     while GetMessageW(&mut message, 0, 0, 0) > 0 {

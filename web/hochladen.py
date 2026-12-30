@@ -4,22 +4,26 @@
 Wohin, steht in der Umgebungsvariable NYUOS_WEB_ZIEL (ein Name aus der SSH-Konfiguration). Zum Bauen allein braucht es sie nicht.
 Fragen und Antworten für Suchmaschinen kommen aus der Seite selbst, so passen beide immer zusammen."""
 import hashlib, html, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+
+import gestaltung
 
 WEB = Path(__file__).parent
 OUT = WEB.parent / "os/build/web"
 SITE, FOLDER = "https://nyuos.de/", "/var/www/vhosts/nyuos.de"
 LOOKS = ["hell", "dunkel", "rosa", "nacht"]
-PAGES = {"": "NyuOS", "was-laeuft/": "Was läuft", "downloads/": "Downloads", "fragen/": "Fragen"}
+PAGES = {"": "NyuOS", "was-laeuft/": "Was läuft", "downloads/": "Downloads", "design/": "Design", "fragen/": "Fragen"}
 # Dieselben Seiten für alle, die kein Deutsch lesen, in derselben Reihenfolge
-ENGLISH = {"en/": "NyuOS", "en/what-works/": "What works", "en/downloads/": "Downloads", "en/faq/": "FAQ"}
+ENGLISH = {"en/": "NyuOS", "en/what-works/": "What works", "en/downloads/": "Downloads", "en/design/": "Design", "en/faq/": "FAQ"}
 TWINS = dict(zip(PAGES, ENGLISH)) | dict(zip(ENGLISH, PAGES))
 # Das entsteht beim Bauen aus klaenge/: das Soundpaket und ein paar Töne zum Anhören.
 SOUNDS = {"laden/ton-start.mp3": "SystemStart", "laden/ton-nachricht.mp3": "Notification.Default", "laden/ton-geraet.mp3": "DeviceConnect", "laden/ton-fertig.mp3": "Fertig", "laden/ton-wecker.mp3": "Notification.Looping.Alarm3"}
 PACK = "laden/nyuos-klaenge-windows.zip"
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
          "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "notepad.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
+         "design.css", "design.js", "regler.js", "uwu-console.woff2", "design-firefox.webp",
          "7zip.webp", "putty.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",
          *(f"laden/nyuos-ring-{look}{size}.png" for look in LOOKS for size in ("", "-ultrawide", "-superwide", "-macbook")),
@@ -130,13 +134,20 @@ def sounds():
     target.parent.mkdir(parents=True, exist_ok=True)
     pack.build(target)
     # Ein Wecker läuft im Kreis, für die Probe reicht eine Runde.
+    everything = SOUNDS | {f"laden/klang/{name}.mp3": name for *_, group in gestaltung.SOUNDS for name in group}
     short = lambda name: subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), "-t", "6", "-map_metadata", "-1", "-fflags", "+bitexact", "-b:a", "160k", "-f", "mp3", "pipe:1"], check=True, capture_output=True).stdout
-    return {PACK: target.read_bytes()} | {file: short(name) for file, name in SOUNDS.items()}
+    with ThreadPoolExecutor() as pool:
+        return {PACK: target.read_bytes()} | dict(zip(everything, pool.map(short, everything.values())))
 
 
 def build():
     shutil.rmtree(OUT, ignore_errors=True)
-    content = {name: (WEB / name).read_bytes() for name in FILES} | sounds()
+    made = gestaltung.pages()
+    content = {name: made.get(name) or (WEB / name).read_bytes() for name in FILES} | sounds()
+    for english, name in enumerate(("index.html", "en/index.html")):
+        page = content[name].decode()
+        assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
+        content[name] = page.replace("<!-- REST -->", gestaltung.rest(english)).encode()
     mark = lambda name: name + "?v=" + hashlib.sha256(content[name]).hexdigest()[:10]
     # Erst was andere einbinden, sonst passt die Prüfsumme nicht mehr.
     def link(name, *parts):
@@ -146,6 +157,8 @@ def build():
             assert count, f"{part} fehlt in {name}"
         content[name] = page.encode()
     link("seite.js", "ring.js")
+    link("design.js", "ring.js", "regler.js")
+    link("design.css", "uwu-console.woff2", "ring-hell.webp")
     for name in ("text.css", "seite.css"):
         link(name, "uwu-sans.woff2")
     for part in (*PAGES, *ENGLISH):
@@ -154,7 +167,7 @@ def build():
     fixed = {"robots.txt", "llms.txt", "OFL.txt"}
     for name in [name for name in FILES if name.endswith(".html")]:
         page = content[name].decode()
-        used = {path for path in re.findall(r'(?:href|src|data-ton)="(?:%s|/)([^"#?]+)"' % re.escape(SITE), page) if not path.endswith("/")}
+        used = {path for path in re.findall(r'(?:href|src|data-ton|data-klang)="(?:%s|/)([^"#?]+)"' % re.escape(SITE), page) if not path.endswith("/")}
         assert used <= set(content), f"{name} verweist auf {used - set(content)}"
         assert all(f"{path}index.html" in FILES for path in re.findall(r'href="/((?:[^"#?]+/)?)["#]', page)), f"{name} verweist auf eine Seite, die es nicht gibt"
         link(name, *(used - fixed), *(["vorschau.png"] if "vorschau.png" in page else []))

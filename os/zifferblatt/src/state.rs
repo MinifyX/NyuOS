@@ -345,6 +345,8 @@ pub struct State {
     pub old: Surface,
     pub fade: Glide,
     pub shown: bool,
+    /// Die erste Seite steht fest. Von da an wechselt sie nur noch der Benutzer.
+    settled: bool,
     drag: Option<Drag>,
 }
 /// Wecktöne: der Name in `FILES` und wie er heißt. „Fertig“ steht zuletzt, das ist sonst der Ton der Timer.
@@ -366,7 +368,7 @@ impl State {
             focus: None, hits: Vec::new(), typing: None, typed: 0, front: None, rings: Vec::new(), drawn: tick, over: None, name: Field::default(), wheels: [0, 12 << 8, 0], preset: Some(0),
             alarm: None, alarm_name: Field::default(), hour: 7000, list: 0, digits: None, cities: Vec::new(), difference: true, slide: Glide::at(0), card: Glide::at(0),
             search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), care: Care::default(), sound: Sound::default(), tones: Glide::at(0), playing: None,
-            share: Glide::at(0), size: (0, 0), ground: Surface::default(), grounds: None, land: Land::default(), old: Surface::default(), fade: Glide::at(0), shown: false, drag: None };
+            share: Glide::at(0), size: (0, 0), ground: Surface::default(), grounds: None, land: Land::default(), old: Surface::default(), fade: Glide::at(0), shown: false, settled: false, drag: None };
         state.name = Field::new(PRESETS[0].0);
         state.cities = ["America/Los_Angeles", "America/New_York", "Asia/Tokyo"].iter().filter_map(|key| City::of(key)).collect();
         state.settle_cities();
@@ -384,8 +386,9 @@ impl State {
             self.choose(first);
             self.hour = self.wanted_hour();
         }
-        if !self.shown {
+        if !self.settled {
             // Beim Öffnen steht gleich da, was gerade zählt.
+            self.settled = true;
             self.page = if self.clock.timers.is_empty() { Page::New } else { Page::Timer };
         } else if self.page == Page::Timer && self.clock.timers.is_empty() {
             self.turn(Page::New);
@@ -454,7 +457,7 @@ impl State {
             // Das alte Bild geht über in das neue.
             (self.fade, self.shown) = (Glide { from: 0, to: 4096, since: self.tick, long: FADE }, false);
         }
-        self.page = page;
+        (self.page, self.settled) = (page, true);
         self.tab.go(page.tab() as i32 * 4096, FADE, self.tick);
         (self.typing, self.focus, self.hot, self.list) = (None, None, None, 0);
         for one in [&mut self.settings, &mut self.tones, &mut self.share, &mut self.search, &mut self.book.what, &mut self.book.give] {

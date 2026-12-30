@@ -25,7 +25,7 @@ pub const TOP: i32 = 22;
 const HEADER: i32 = 50;
 const DEVICE: &[Stroke] = &[Stroke::Line(&[(36, 66), (164, 66), (164, 134), (36, 134), (36, 66)]), Stroke::Dot((132, 100), 10)];
 const CROSS: &[&[(i32, i32)]] = &[&[(-3, -3), (3, 3)], &[(3, -3), (-3, 3)]];
-const RIGHTS: [&str; 2] = ["Lesen und ändern", "Nur lesen"];
+const RIGHTS: [&str; 2] = ["Ändern", "Nur lesen"];
 const ASKS: [&str; 2] = ["Nachfragen", "Ablehnen"];
 /// Zur Wahl für den Arbeitsspeicher, in GB
 const MEMORIES: [u32; 6] = [1, 2, 4, 8, 16, 32];
@@ -186,6 +186,12 @@ impl Page {
     /// Der, um den es auf dieser Seite geht
     fn rules(&self, page: usize) -> Option<&Rules> {
         if page == NEW_AGENT { self.draft.as_ref() } else { self.agents.iter().find(|one| one.0 == self.chosen).map(|one| &one.1) }
+    }
+    pub fn shown(&self) -> u32 {
+        self.chosen
+    }
+    pub fn show(&mut self, agent: u32) {
+        self.chosen = agent;
     }
     pub fn has(&self, page: usize) -> bool {
         page == AGENTS || self.rules(page).is_some()
@@ -579,7 +585,7 @@ pub unsafe fn settle(window: u64) {
     let Some(app) = app(window) else { return };
     app.hot = None;
     if !app.agents.has(app.page) {
-        return crate::act(window, Action::Page(AGENTS));
+        return crate::act(window, Action::Back);
     }
     if !app.items(&size(window)).iter().any(|item| item.1 == app.focus) {
         app.focus = app.home();

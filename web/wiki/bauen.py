@@ -218,6 +218,7 @@ if __name__ == "__main__":
     ready = build()
     print(f"Gebaut: {OUT}, {sum(name.endswith('index.html') for name in ready)} Seiten, {sum(map(len, ready.values())) // 1024} KiB")
     if not only_build:
+        sys.path.insert(0, str(WEB))  # hochladen.py lädt von dort weitere Dateien
         spec = importlib.util.spec_from_file_location("hochladen", WEB / "hochladen.py")
         site = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(site)

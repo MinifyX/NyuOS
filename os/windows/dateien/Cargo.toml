@@ -17,7 +17,9 @@ client = { path = "../client" }
 dateiart = { path = "../dateiart" }
 gui = { path = "../gui" }
 grafik = { path = "../../grafik" }
+krypto = { path = "../../krypto" }
 ordner = { path = "../../ordner" }
+restzeit = { path = "../../restzeit" }
 papierkorb = { path = "../papierkorb" }
 
 [build-dependencies]

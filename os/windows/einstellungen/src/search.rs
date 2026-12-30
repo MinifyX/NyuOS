@@ -60,7 +60,7 @@ pub const TOPICS: [(&str, &str, usize); 93] = [
     ("Bestätigen", "administratorrechte pin kennwort klick abfrage uac zustimmen erlauben", PROVE),
     ("Virenschutz", "virus viren defender antivirus schädling malware trojaner prüfen scannen sicherheit schutz", SHIELD),
     ("Name dieses PCs", "umbenennen rechnername computername hostname gerätename heißen netz", ABOUT),
-    ("Unerkannt in fremden Netzen", "mac adresse zufällig wechselnd echt tracking privatsphäre anonym wlan hotel name", NETWORK),
+    ("Unerkannt in fremden Netzen", "mac adresse zufällig wechselnd echt erkennbar unerkannt tracking privatsphäre anonym wlan hotel name", NETWORK),
     ("Hört jemand mit?", "abhören mitlesen mitlauschen router spoofing arp nameserver dns stammzertifikat proxy sicherheit angriff", NETWORK),
     ("KI-Agenten", "agent claude code codex ki künstliche intelligenz abschotten sandbox erlauben ordner internet stoppen ai", AGENTS),
     ("Quarantäne", "virus fund weggesperrt wiederherstellen löschen bedrohung", KEPT),

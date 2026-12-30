@@ -15,9 +15,9 @@ Im Repo liegt alles, was du für etwas im Aussehen von NyuOS brauchst. Du kannst
 | `zeiger/` | Mauszeiger für Windows und macOS |
 | `hintergruende/` | Hintergründe für 16:9, Ultrawide und MacBook |
 | `bewegung/ring.js` | Das Logo, das auf Klicks reagiert |
-| `entwuerfe/` | Freigegebene Entwürfe, zum Ansehen und Durchklicken |
+| `entwuerfe/` | Gültige Entwürfe, zum Ansehen und Durchklicken |
 
-`uebersicht.html` zeigt alles auf einer Seite. Starte dafür im Ordner `python -m http.server` und öffne `http://localhost:8000/uebersicht.html`.
+Alles zum Ansehen und Ausprobieren: [nyuos.de/design](https://nyuos.de/design/).
 
 Nur Hintergründe, Mauszeiger oder Klänge? Die gibt es fertig unter [Downloads](https://nyuos.de/downloads/).
 
@@ -42,6 +42,7 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 
 - **Regenbogen:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` und `#9b5cff`, immer in dieser Reihenfolge. Er trägt nie allein eine Bedeutung.
 - **Eigene Farbe:** In den Einstellungen lässt sich alles auf eine Farbe stimmen. Ab Werk ist das aus.
+- **Schein:** Farbe leuchtet nie einfach irgendwo. In den eigenen Programmen kommt der zarte Schein immer vom Symbol neben dem Titel und hat dessen Farbe. Karten und Listen decken ihn zu und bleiben einfarbig, ohne Symbol gibt es keinen.
 - **Gedämpft und Dunkel:** Gedämpft macht aus Weiß ein ruhiges Grau. Dunkel hat dunkle Flächen und helle Schrift, der gefüllte Knopf wird hell. Farbige Symbole behalten ihre Farbe. Dunkle Symbole bekommen in Taskleiste und Startmenü einen feinen hellen Rand. Der Wechsel blendet in 420 ms über. Jede Farbe hat ihren Wert für jede Stufe in `grafik/src/shade.rs`, ein Test prüft den Kontrast in allen.
 
 ## Bewegung
@@ -49,6 +50,9 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 Eine Bewegung antwortet auf etwas, das jemand getan hat, oder zeigt, dass gewartet wird.
 
 - Nichts mit einem Ziel bewegt sich gleichförmig. Es fängt schnell an und kommt sanft an, mit der Kurve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Ein Haken schreibt sich in 380 ms wie mit einem Stift, erst der kurze Strich, dann der lange. Weg ist er sofort.
+- Ein Fortschrittsbalken zeigt den Anteil der Zeit, nicht der Bytes, und geht beim Kopieren nie zurück. Darunter steht in einem Satz, wie lange es noch dauert, bei Zweifel als Spanne.
+- Der Regenbogen läuft in 1,1 s einmal durch den Balken, höchstens alle 3 s und nur, wenn wirklich etwas fertig wurde.
 - Eine Bewegung hält nie auf. Tippen und Klicken gehen sofort, auch mittendrin.
 - Mit „Weniger Bewegung“ in den Einstellungen fällt sie weg.
 
@@ -62,7 +66,12 @@ Der Maßstab ist WCAG 2.2 AA. Noch hält NyuOS nicht alles davon ein, zum Beispi
 
 ## Sprache
 
-Kurz und direkt, mit Du. Ein Fehler sagt, was los ist und was man tun kann. Knöpfe heißen nach dem, was sie tun.
+Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
+
+- „Zurück“ führt immer zu der Seite, die man davor gesehen hat, an dieselbe Stelle. Auch wenn ein Knopf in einen ganz anderen Bereich geführt hat. Vor dem Titel steht, wohin es geht.
+- Eine Auswahl sagt ohne Erklärung, was sie bewirkt: „Erkennbar“ und „Unerkannt“, nicht „Echt“ und „Zufällig“.
+- Eine Auswahl nebeneinander hat höchstens 12 Zeichen je Wahl. So bricht sie nie um und bleibt immer gleich groß.
+- Ein Fehler sagt, was los ist und was man tun kann. Der Fehlercode steht unter „Mehr anzeigen“ und lässt sich kopieren.
 
 ## Rechte
 

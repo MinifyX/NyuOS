@@ -16,8 +16,9 @@ const TEXT: i32 = TILE_GAP + MARK + 14;
 const WARN: u32 = 0xc8720e;
 const WARN_INK: u32 = 0xa85800;
 const GOOD_INK: u32 = 0x17795a;
-const CHOICES: [&str; 3] = ["Automatisch", "Immer echt", "Immer zufällig"];
-const SHORT: [&str; 3] = ["Auto", "Echt", "Zufällig"];
+const CHOICES: [&str; 3] = ["Automatisch", "Erkennbar", "Unerkannt"];
+const SHORT: [&str; 3] = ["Auto", "Erkennbar", "Unerkannt"];
+/// Was die Wahl heißt, sagt auch die Zeile: Erkennbar mit fester Adresse und Namen, unerkannt mit täglich neuer Adresse ohne Namen.
 /// Schmaler passen die langen Namen nicht neben den Text.
 const WIDE: i32 = 540;
 const WORDS: [&str; 3] = ["automatisch", "echt", "zufaellig"];
@@ -140,13 +141,13 @@ impl State {
             let (name, about) = match (all, choice) {
                 (false, _) => ("Dieses Netz", match (self.online, self.masked, self.named) {
                     (false, ..) => "Gerade nicht verbunden",
-                    (_, true, _) => "Täglich eine andere Adresse",
-                    (.., true) => "Echte Adresse und Name",
-                    _ => "Echte Adresse, kein Name",
+                    (_, true, _) => "Erkennt dich nicht wieder",
+                    (.., true) => "Kennt Adresse und Name",
+                    _ => "Kennt nur die Adresse",
                 }),
-                (_, MAC_REAL) => ("Alle anderen Netze", "Überall die echte Adresse"),
-                (_, MAC_RANDOM) => ("Alle anderen Netze", "Überall täglich eine andere"),
-                _ => ("Alle anderen Netze", "Echt nur in privaten Netzen"),
+                (_, MAC_REAL) => ("Alle anderen Netze", "Erkennen dich immer"),
+                (_, MAC_RANDOM) => ("Alle anderen Netze", "Erkennen dich nie wieder"),
+                _ => ("Alle anderen Netze", "Nur private erkennen dich"),
             };
             badge(&row, if all { sign::LIST } else { sign::FACE }, page_color(if all { SOUND } else { ACCOUNT }));
             label(dc, &text(&row), name, about, row.right - TILE_GAP - segments[0].left + 12);
@@ -160,9 +161,13 @@ impl State {
         caption(&places.watch, "Hört jemand mit?");
         card(dc, &places.watch);
         match self.sign() {
+            None if !self.online => {
+                badge(&places.top, sign::SHIELD, green);
+                label(dc, &text(&places.top), "Gerade nicht verbunden", "Sobald du im Netz bist, passt NyuOS auf.", 0);
+            }
             None => {
                 badge(&places.top, sign::SHIELD, green);
-                label(dc, &text(&places.top), "Keine Anzeichen gefunden", "Wer nur still mitliest, hinterlässt keine Spuren. Ganz ausschließen lässt es sich nie.", 0);
+                label(dc, &text(&places.top), "Niemand hört mit", "Nichts Auffälliges gefunden. Wer nur still mitliest, hinterlässt aber keine Spuren.", 0);
             }
             Some((_, name, about)) => {
                 badge(&places.top, sign::WARNING, WARN);
@@ -177,6 +182,11 @@ impl State {
             let sign = SIGNS.iter().find(|sign| sign.0 & signs & self.signs != 0);
             let (tone, ink, word) = if sign.is_some() { (WARN, WARN_INK, "Auffällig") } else { (green, GOOD_INK, "In Ordnung") };
             badge(&row, strokes, tone);
+            // Ohne Netz gibt es bei Router und Nameserver nichts zu prüfen.
+            if !self.online && sign.is_none() && signs & SIGN_ROOT == 0 {
+                label(dc, &text(&row), name, &about, 0);
+                continue;
+            }
             let width = NORMAL.width(word, 14) + 2;
             label(dc, &text(&row), name, sign.map_or(&about, |sign| sign.1), width + 34);
             write(dc, normal, Rect { left: row.right - TILE_GAP - width, right: row.right - TILE_GAP, ..row }, ink, word, LINE | 2);

@@ -185,6 +185,20 @@ pub fn has_service(app: &App, name: &str) -> bool {
     matches!(&app.services, Some(Ok(all)) if all.iter().any(|service| service.name.eq_ignore_ascii_case(name)))
 }
 
+/// Die Striche im Zeichen eines Bereichs
+fn lines(page: usize) -> &'static [&'static [(i32, i32)]] {
+    match page {
+        OVERVIEW => &[&[(20, 90), (50, 90), (70, 40), (100, 130), (120, 90), (150, 90)]],
+        SERVICES => &[&[(85, 64), (70, 70), (64, 85), (70, 100), (85, 106), (100, 100), (106, 85), (100, 70), (85, 64)], &[(85, 30), (85, 44)], &[(85, 126), (85, 140)],
+            &[(30, 85), (44, 85)], &[(126, 85), (140, 85)], &[(46, 46), (56, 56)], &[(114, 114), (124, 124)], &[(124, 46), (114, 56)], &[(56, 114), (46, 124)]],
+        EVENTS => &[&[(35, 45), (135, 45)], &[(35, 85), (135, 85)], &[(35, 125), (95, 125)]],
+        DEVICES => &[&[(50, 50), (120, 50), (120, 120), (50, 120), (50, 50)], &[(70, 28), (70, 50)], &[(100, 28), (100, 50)], &[(70, 120), (70, 142)], &[(100, 120), (100, 142)],
+            &[(28, 70), (50, 70)], &[(28, 100), (50, 100)], &[(120, 70), (142, 70)], &[(120, 100), (142, 100)]],
+        _ => &[&[(85, 45), (68, 52), (61, 68), (68, 84), (85, 91), (102, 84), (109, 68), (102, 52), (85, 45)],
+            &[(46, 134), (52, 116), (66, 104), (85, 100), (104, 104), (118, 116), (124, 134)]],
+    }
+}
+
 impl App {
     /// Beschreibt das ganze Fenster und zeichnet es, wenn `dc` nicht 0 ist. Dazu kommt, wie weit sich die Seite schieben lässt.
     fn view(&self, client: Rect, dc: u64) -> (Ui<'_>, Parts, i32) {
@@ -192,7 +206,7 @@ impl App {
         if self.narrow {
             ui.fill(client, CANVAS);
         } else {
-            ui.sheet(SIDE, PAGES[self.page].1);
+            ui.sheet(SIDE);
         }
         if self.narrow && self.sidebar {
             self.draw_sidebar(&mut ui);
@@ -226,16 +240,7 @@ impl App {
             ui.item(area, action);
             let here = page == self.page && !self.narrow;
             ui.place(&area, action, here);
-            ui.sign(area.left + 10, area.top + 7, color, match page {
-                OVERVIEW => &[&[(20, 90), (50, 90), (70, 40), (100, 130), (120, 90), (150, 90)]],
-                SERVICES => &[&[(85, 64), (70, 70), (64, 85), (70, 100), (85, 106), (100, 100), (106, 85), (100, 70), (85, 64)], &[(85, 30), (85, 44)], &[(85, 126), (85, 140)],
-                    &[(30, 85), (44, 85)], &[(126, 85), (140, 85)], &[(46, 46), (56, 56)], &[(114, 114), (124, 124)], &[(124, 46), (114, 56)], &[(56, 114), (46, 124)]],
-                EVENTS => &[&[(35, 45), (135, 45)], &[(35, 85), (135, 85)], &[(35, 125), (95, 125)]],
-                DEVICES => &[&[(50, 50), (120, 50), (120, 120), (50, 120), (50, 50)], &[(70, 28), (70, 50)], &[(100, 28), (100, 50)], &[(70, 120), (70, 142)], &[(100, 120), (100, 142)],
-                    &[(28, 70), (50, 70)], &[(28, 100), (50, 100)], &[(120, 70), (142, 70)], &[(120, 100), (142, 100)]],
-                _ => &[&[(85, 45), (68, 52), (61, 68), (68, 84), (85, 91), (102, 84), (109, 68), (102, 52), (85, 45)],
-                    &[(46, 134), (52, 116), (66, 104), (85, 100), (104, 104), (118, 116), (124, 134)]],
-            });
+            ui.sign(area.left + 10, area.top + 7, color, lines(page));
             ui.label(&area, area.left + 44, area.right - 6, name, "");
         }
     }
@@ -744,8 +749,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         service::CHANGED => {
             ask_services(window, true);
-            if let Some(text) = service::problem() {
-                tell(window, &text);
+            if let Some((text, code)) = service::problem() {
+                gui::trouble(window, NAME, text, code);
             }
         }
         0x200 => {

@@ -3,6 +3,7 @@
 use crate::{common, connections, data::{bytes, count, duration, percent, rate, Data, Group, Kind, Process, POINTS}, past::{self, limit, Past, PAST}, ui::*, Action, App, Asking, HISTORY, PAGES, SPEEDS};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{theme::*, Rect};
+use gui::MARK;
 
 pub const RES: [&str; 5] = ["CPU", "Arbeitsspeicher", "Grafikkarte", "Datenträger", "Netzwerk"];
 const CPU: usize = 0;
@@ -65,12 +66,16 @@ fn scale(values: &[u64], res: usize) -> (u64, String) {
     (limit, format!("{} MB/s", limit >> 20))
 }
 
-pub fn title(ui: &mut Ui, name: &str, back: bool) {
+pub fn title(ui: &mut Ui, app: &App, name: &str, back: bool) {
     let mut left = ui.left;
     if back {
         let area = Rect::sized(left - 12, ui.y - HEAD + 21, 32, 32);
         ui.button(area, Action::Back, "‹", INK);
         left += 32;
+    }
+    if !app.narrow {
+        ui.mark(left, ui.y - HEAD + 19, PAGES[app.page].1, crate::lines(app.page));
+        left += MARK + 14;
     }
     ui.write(Font::Title, Rect::new(left, ui.y - HEAD + 16, ui.right, ui.y - 16), INK, name, LEFT);
 }
@@ -125,7 +130,7 @@ fn hint(data: &Data) -> (String, String, Option<u64>) {
 }
 pub fn overview(ui: &mut Ui, app: &App) {
     let data = &app.data;
-    title(ui, "Übersicht", app.narrow);
+    title(ui, app, "Übersicht", app.narrow);
     ui.buttons(ui.right, ui.y - HEAD + 21, &[("Kleine Ansicht", Action::Small, false)]);
     if app.options.tips {
         let (text, below, key) = hint(data);
@@ -286,7 +291,7 @@ fn all_cores_row(ui: &mut Ui, count: usize) {
 /// Unteransicht: jeder Kern, auch bei sehr vielen
 pub fn cores(ui: &mut Ui, app: &App) {
     let data = &app.data;
-    title(ui, "Alle Kerne", true);
+    title(ui, app, "Alle Kerne", true);
     ui.segments(ui.right, ui.y - HEAD + 20, &[("Nach Nummer", Action::ByLoad(false), !app.by_load), ("Nach Last", Action::ByLoad(true), app.by_load)]);
     let then = if app.page == HISTORY { data.past.at(app.moment) } else { None };
     let load = |at: usize| then.map_or(data.cores[at].now(), |past| past.core(at));
@@ -359,7 +364,7 @@ pub fn sorts(ui: &mut Ui, app: &App, first: &str) -> i32 {
     shown
 }
 pub fn apps(ui: &mut Ui, app: &App) {
-    title(ui, "Apps", app.narrow);
+    title(ui, app, "Apps", app.narrow);
     let start = ui.buttons(ui.right, ui.y - HEAD + 21, &[("Programm starten", Action::Run, false)]);
     let wide = if app.narrow { 0 } else { 200.min(start - ui.left - 100) };
     if wide > 90 {
@@ -444,10 +449,10 @@ fn facts(ui: &mut Ui, all: &[(&str, String)]) {
 /// Eine App für sich
 pub fn group(ui: &mut Ui, app: &App, key: u64) {
     let Some(group) = app.data.group(key) else {
-        title(ui, "Beendet", true);
+        title(ui, app, "Beendet", true);
         return empty(ui, "Dieses Programm läuft nicht mehr.");
     };
-    title(ui, &group.name, true);
+    title(ui, app, &group.name, true);
     let own = group.members.contains(&app.own);
     if group.hung {
         ui.paragraph("Reagiert gerade nicht. Warte kurz oder starte das Programm neu.");
@@ -563,7 +568,7 @@ pub fn history(ui: &mut Ui, app: &App) {
     if let Some(res) = app.measure {
         return measure(ui, app, res);
     }
-    title(ui, "Verlauf", app.narrow);
+    title(ui, app, "Verlauf", app.narrow);
     ui.buttons(ui.right, ui.y - HEAD + 21, &[("Jetzt", Action::Now, false)]);
     let data = &app.data;
     let Some(chosen) = data.past.at(app.moment) else { return empty(ui, WAITING) };
@@ -606,7 +611,7 @@ pub fn history(ui: &mut Ui, app: &App) {
 /// Ein Wert groß
 fn measure(ui: &mut Ui, app: &App, res: usize) {
     let data = &app.data;
-    title(ui, RES[res], true);
+    title(ui, app, RES[res], true);
     let count = data.cores.len();
     if res == CPU && count > 1 {
         cores_switch(ui, app, ui.right, ui.y - HEAD + 20);
@@ -659,7 +664,7 @@ fn measure(ui: &mut Ui, app: &App, res: usize) {
 }
 
 pub fn start(ui: &mut Ui, app: &App) {
-    title(ui, "Autostart", app.narrow);
+    title(ui, app, "Autostart", app.narrow);
     ui.paragraph("Diese Programme starten zusammen mit dem PC.");
     if app.start.is_empty() {
         return empty(ui, "Kein Programm startet mit.");
@@ -682,7 +687,7 @@ pub fn start(ui: &mut Ui, app: &App) {
 }
 
 pub fn files(ui: &mut Ui, app: &App) {
-    title(ui, "Blockierte Dateien", app.narrow);
+    title(ui, app, "Blockierte Dateien", app.narrow);
     ui.paragraph("Eine Datei lässt sich nicht löschen oder verschieben? Dann hat ein Programm sie noch offen. Wähle sie aus oder zieh sie hierher, dann siehst du, welches.");
     let area = Rect::sized(ui.left, ui.y, ui.width(), TALL);
     ui.card(&area);
@@ -782,7 +787,7 @@ pub fn rows(app: &App) -> Vec<(&Process, i32, bool)> {
 pub const LINE: i32 = 30;
 const DETAILS: i32 = 210;
 pub fn processes(ui: &mut Ui, app: &App) {
-    title(ui, "Prozesse", app.narrow);
+    title(ui, app, "Prozesse", app.narrow || app.came.is_some());
     let top = ui.y - HEAD + 21;
     let mut left = ui.segments(ui.right, top - 1, &[("Baum", Action::Tree(true), app.tree), ("Liste", Action::Tree(false), !app.tree)]) - 8;
     left = ui.buttons(left, top, &[("Spalten", Action::Columns, false)]) - 8;
@@ -903,7 +908,7 @@ fn seconds(time: u64) -> String {
 }
 
 pub fn network(ui: &mut Ui, app: &App) {
-    title(ui, "Netzwerk", app.narrow);
+    title(ui, app, "Netzwerk", app.narrow);
     if !app.narrow {
         ui.field = Some(Rect::sized(ui.right - 220, ui.y - HEAD + 21, 220, 32));
     }
@@ -943,7 +948,7 @@ pub fn network(ui: &mut Ui, app: &App) {
 }
 
 pub fn options(ui: &mut Ui, app: &App) {
-    title(ui, "Optionen", app.narrow);
+    title(ui, app, "Optionen", app.narrow);
     let options = &app.options;
     let start = Rect::sized(ui.left, ui.y, ui.width(), TALL);
     ui.card(&Rect { bottom: start.bottom + TALL, ..start });

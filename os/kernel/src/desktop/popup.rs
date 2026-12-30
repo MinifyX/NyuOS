@@ -611,7 +611,7 @@ impl Desktop {
             Hit::Bar => {
                 let back = !self.put_away.is_empty() && !self.windows.iter().any(Window::is_in_the_way);
                 let text = if back { "Fenster wieder zeigen" } else { "Alle Fenster ausblenden" };
-                let names = if look.is_upright() { ["Start oben, Rest mittig", "Alles mittig", "Alles oben"] } else { ["Start links, Rest mittig", "Alles mittig", "Alles links"] };
+                let names = if look.is_upright() { ["Start oben", "Alles mittig", "Alles oben"] } else { ["Start links", "Alles mittig", "Alles links"] };
                 let orders = names.into_iter().zip([BAR_APART, BAR_MIDDLE, BAR_FIRST]).map(|(text, order)| one(text, BAR_ORDER, order)).collect();
                 let sides = [("Unten", BAR_BOTTOM), ("Oben", BAR_TOP), ("Links", BAR_LEFT), ("Rechts", BAR_RIGHT)].map(|(text, side)| one(text, BAR_SIDE, side));
                 let mut items = vec![Item { sub: orders, ..item("Anordnung", Do::More) }, Item { sub: sides.into(), ..item("Lage am Bildschirm", Do::More) },

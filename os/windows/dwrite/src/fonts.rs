@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sammlungen von Schriften: Familien, ihre Schnitte und deren Namen
-use crate::{face::{ranges, Face, FontMetrics, FontMetrics1, BOLD, OBLIQUE}, file::File, kind, object::{Ref, This}, sets::{Reference, Set, HERE}};
+use crate::{face::{ranges, Face, FontMetrics, FontMetrics1, BOLD, OBLIQUE}, file::File, sets::{Reference, Set, HERE}};
+use com::{kind, object::{Ref, This}};
 use alloc::vec::Vec;
 use base::text::slice;
 use client::{kernel32::*, NO_HANDLE};
@@ -164,21 +165,27 @@ impl Collection {
         Ref::new(Collection { groups, hidden })
     }
 }
-impl Ref<Collection> {
+/// Auswählen in einer Sammlung. Die Ergebnisse halten sie fest, darum braucht es den Zeiger darauf.
+pub trait Choice {
     /// Alle Schnitte einer Familie, die passendsten zuerst
-    pub fn sorted(&self, name: &[u16], (weight, stretch, style): (u32, u32, u32)) -> Vec<Ref<Face>> {
+    fn sorted(&self, name: &[u16], wish: (u32, u32, u32)) -> Vec<Ref<Face>>;
+    fn font_of(&self, family: usize, wish: (u32, u32, u32)) -> Ref<FontObject>;
+    /// Erste Familie mit diesem Zeichen, darin der Schnitt, der am besten passt. Symbolschriften nur, wenn es sonst keine hat, und bunte zuletzt:
+    /// Die haben auch Ziffern und das Leerzeichen. Mit `colored` kommen sie zuerst.
+    fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>>;
+}
+impl Choice for Ref<Collection> {
+    fn sorted(&self, name: &[u16], (weight, stretch, style): (u32, u32, u32)) -> Vec<Ref<Face>> {
         let Some(index) = self.family(name) else { return Vec::new() };
         let order = Family { from: self.clone(), index }.sorted(weight, stretch, style);
         order.into_iter().map(|(cut, _)| self.groups[index].cuts[cut].face.clone()).collect()
     }
-    pub fn font_of(&self, family: usize, (weight, stretch, style): (u32, u32, u32)) -> Ref<FontObject> {
+    fn font_of(&self, family: usize, (weight, stretch, style): (u32, u32, u32)) -> Ref<FontObject> {
         let family = Family { from: self.clone(), index: family };
         // Jede Familie hat mindestens einen Schnitt.
         family.font(family.sorted(weight, stretch, style)[0])
     }
-    /// Erste Familie mit diesem Zeichen, darin der Schnitt, der am besten passt. Symbolschriften nur, wenn es sonst keine hat, und bunte zuletzt:
-    /// Die haben auch Ziffern und das Leerzeichen. Mit `colored` kommen sie zuerst.
-    pub fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>> {
+    fn covering(&self, code: u32, wish: (u32, u32, u32), colored: bool) -> Option<Ref<FontObject>> {
         let has = |test: fn(&Cut) -> bool| self.groups.iter().position(|group| group.cuts.iter().any(|cut| test(cut) && cut.face.font.glyph(code) != 0));
         let colors = || has(|cut| cut.face.font.has_images());
         let family = if colored { colors() } else { None };
@@ -332,6 +339,23 @@ impl FontObject {
     pub fn is(&self, other: &FontObject) -> bool {
         (self.from.raw(), self.group, self.cut, self.simulations) == (other.from.raw(), other.group, other.cut, other.simulations)
     }
+    pub fn family_name(&self) -> &[u16] {
+        // Jede Familie hat mindestens einen Namen.
+        &self.from.groups[self.group].names[0].1
+    }
+    pub fn weight(&self) -> u32 {
+        if self.simulations & BOLD != 0 { 700 } else { self.cut().weight.into() }
+    }
+    pub fn is_italic(&self) -> bool {
+        self.cut().italic || self.simulations & OBLIQUE != 0
+    }
+    pub fn is_in(&self, collection: &Ref<Collection>) -> bool {
+        self.from.raw() == collection.raw()
+    }
+    pub unsafe fn open(&self) -> Result<Ref<Face>, u32> {
+        let face = &self.cut().face;
+        if self.simulations == 0 { Ok(face.clone()) } else { Face::open(face.file.clone(), face.index, self.simulations) }
+    }
     fn cut(&self) -> &Cut {
         &self.from.groups[self.group].cuts[self.cut]
     }
@@ -341,8 +365,7 @@ unsafe extern "system" fn font_family(this: This<FontObject>, result: *mut *mut 
     Ref::new(Family { from: font.from.clone(), index: font.group }).give(result)
 }
 unsafe extern "system" fn font_weight(this: This<FontObject>) -> u32 {
-    let font = &(*this).inner;
-    if font.simulations & BOLD != 0 { 700 } else { font.cut().weight.into() }
+    (*this).inner.weight()
 }
 unsafe extern "system" fn font_stretch(this: This<FontObject>) -> u32 {
     (*this).inner.cut().stretch.into()
@@ -378,11 +401,7 @@ unsafe extern "system" fn font_has(this: This<FontObject>, code: u32, exists: *m
 }
 unsafe extern "system" fn font_face(this: This<FontObject>, result: *mut *mut ()) -> u32 {
     let font = &(*this).inner;
-    let face = &font.cut().face;
-    if font.simulations == 0 {
-        return face.clone().give(result);
-    }
-    match Face::open(face.file.clone(), face.index, font.simulations) {
+    match font.open() {
         Ok(face) => face.give(result),
         Err(status) => {
             result.write(null_mut());

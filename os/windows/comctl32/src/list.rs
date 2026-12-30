@@ -482,13 +482,7 @@ pub unsafe fn check(dc: u64, x: i32, y: i32, on: bool) {
     let (back, border) = if on { (crate::accent(), crate::accent()) } else { (theme::SURFACE, theme::CONTROL) };
     round(dc, &Rect::sized(x, y, 16, 16), 4, color(back), color(border));
     if on {
-        let pen = CreatePen(0, 2, color(theme::ON_ACCENT));
-        let old = SelectObject(dc, pen);
-        MoveToEx(dc, x + 4, y + 8, core::ptr::null_mut());
-        LineTo(dc, x + 7, y + 11);
-        LineTo(dc, x + 12, y + 5);
-        SelectObject(dc, old);
-        DeleteObject(pen);
+        tick(dc, &Rect::sized(x, y, 16, 16), grafik::tone(theme::ON_ACCENT));
     }
 }
 
@@ -874,6 +868,9 @@ unsafe fn after_press(handle: u64, message: u32, first: u64, x: i32, y: i32) {
 }
 unsafe fn toggle_check(handle: u64, at: usize) {
     let on = with(handle, |list| list.rows.get(at).is_some_and(|row| row.state & STATE_IMAGE == 0x2000)).unwrap_or(false);
+    if let Some(row) = area(handle, at, 0, 0).filter(|_| !on) {
+        write_tick(handle, &Rect { right: row.left + PADDING + 18, ..row }, 500);
+    }
     set_state(handle, at, if on { 0x1000 } else { 0x2000 }, STATE_IMAGE);
     repaint(handle);
 }

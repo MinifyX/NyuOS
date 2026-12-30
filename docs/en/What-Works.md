@@ -8,6 +8,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY.
 - Programs that use AVX and AVX2. AVX-512 is still missing.
+- Programs that draw with Direct2D and DirectWrite, for now on the processor. Direct2D 1.1 and newer is missing.
 - Scripts with `.bat` and `.cmd`.
 
 **User interface**
@@ -15,8 +16,9 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
-- Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
+- Light, dimmed or dark: by hand, by time of day or by the position of the sun. The wallpaper fades from the picture for the day to the one for the evening. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
+- Greek, Cyrillic, Vietnamese and Japanese kana. Programs that draw text on their own, such as browsers, also show Chinese and Korean, NyuOS itself still shows boxes for those.
 - Several users with password or PIN, their own folders and a lock screen.
 
 **Own programs**
@@ -29,7 +31,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Internet over IPv4 and IPv6.
 - A firewall that asks for every program separately.
-- Folders on a NAS or another PC as a drive (SMB). For now you connect them in the console, see [Using NyuOS](Using-NyuOS.md).
+- Folders on a NAS or another PC as a drive (SMB). You connect them in "Dateien" (Files) under "Netzwerk" or in the console, see [Using NyuOS](Using-NyuOS.md).
 - A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
 
@@ -41,10 +43,10 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 | Area | Status |
 |---|---|
-| Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. Japanese characters and others that our fonts don't have appear as boxes. All of them still draw without a graphics card, and extensions are untested. |
-| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
+| Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound, but not everywhere: Instagram does not work in Firefox yet. All of them still draw without a graphics card, and extensions are untested. |
+| Installers | Do not run reliably yet. NyuOS installs, repairs and removes MSI packages (the package format of Windows), so far only tested with our own packages. It shows a package's own windows too. Patches and actions in VBScript or JScript are still missing. The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
-| Printing and scanning | Missing. |
+| Printing and scanning | Programs can save their pages as PDF, with text you can select. Real printers and scanning are still missing. |
 | Wi-Fi and Bluetooth | Missing. |
 | 3D and games | Still missing for programs. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
 | Real PCs | Hardly tested. Only network cards from Intel work there. |
@@ -61,11 +63,13 @@ There are no dates for it.
 - Planned: Switching from Windows and from the Mac. The data comes from the old disk or over your own network, without internet and without an account. More in the [FAQ](FAQ.md).
 - Planned: Several headphones and speakers at once, several microphones at once and a separate mix for the stream.
 - Planned: 3D sound over headphones. Plus an artist mode that changes nothing about the sound.
+- Planned: A built-in soundboard for your own sound files, heard by you, in calls and on stream. If you like, its buttons stay visible on top of all windows.
+- Planned: Lighting for keyboard, mouse, fans and RAM with OpenRGB, without the vendor's software.
 - Planned: Mixing consoles like the RØDECaster Pro II, controls over MIDI and Stream Deck, ASIO and Bluetooth headphones.
 - Before a program may use the microphone, NyuOS asks you. While it is listening, there is a sign in the bar.
 - Planned: Reading and writing drives with Btrfs and NTFS.
 - Planned: More keyboard layouts.
-- Planned: Printing, scanning and a place to store documents.
+- Planned: Real printers, scanning and a place to store documents.
 - Planned: Installing programs centrally and removing them completely. Installations are already being recorded.
 - Planned: Updates for system, drivers and programs in one place, also for many PCs in companies.
 - Planned: Apps for music, contacts, mail and messages and a connection to the phone.

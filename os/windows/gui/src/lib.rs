@@ -7,10 +7,14 @@ extern crate alloc;
 
 pub mod depth;
 pub mod template;
+mod tick;
+mod trouble;
 
 use alloc::vec::Vec;
 use grafik::{Point, Rect};
 pub use depth::*;
+pub use tick::{tick, write_tick};
+pub use trouble::trouble;
 use nt::shortcut::{Act, Keys, What, ALT, CONTROL, SHIFT};
 
 /// So groß ist BITMAP: vier Zahlen, zwei kurze und ein Zeiger.

@@ -1,0 +1,14 @@
+[package]
+name = "msikern"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+nt = { path = "../nt" }
+verbund = { path = "../verbund" }
+ordner = { path = "../ordner" }
+krypto = { path = "../krypto" }

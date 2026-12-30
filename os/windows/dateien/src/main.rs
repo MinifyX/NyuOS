@@ -11,13 +11,16 @@ extern crate alloc;
 mod act;
 mod archive;
 mod art;
+mod connect;
 mod desk;
 mod disk;
 mod fetch;
 mod folder;
+mod job;
 mod jobs;
 mod layer;
 mod menu;
+mod net;
 mod preview;
 mod real;
 mod shell;
@@ -67,6 +70,8 @@ const NAME: &str = "Dateien";
 const KEY: &str = r"Software\NyuOS\Dateien";
 const LOOKS_KEY: &str = r"Software\NyuOS\Dateien\Ansichten";
 const TICK: u64 = 1;
+/// Solange der Regenbogen über den Balken läuft
+const SHINE: u64 = 0x4e79_7533;
 /// Felder zum Tippen
 const FIND: usize = 0;
 const ADDRESS: usize = 1;
@@ -104,6 +109,20 @@ pub enum Action {
     Everywhere,
     Bin,
     Start,
+    Network,
+    /// Fenster „Verbinden“ öffnen
+    Connect,
+    /// Knöpfe an einem Gerät auf der Seite „Netzwerk“
+    SignIn(usize, usize),
+    SignOut(usize, usize),
+    Shares(usize, usize),
+    /// Die ausgewählte Freigabe als Laufwerk verbinden
+    Attach,
+    /// Ein Netzlaufwerk trennen
+    Unplug,
+    ForgetDevice,
+    /// Im Fenster „Verbinden“
+    Dialog(connect::Press),
     /// Startseite in diesem der beiden Ordner: zuletzt Benutztes oder Favoriten
     List(usize, bool),
     /// Zu den Favoriten oder wieder heraus
@@ -167,6 +186,8 @@ pub enum Action {
     Empty,
     Pause,
     Stop,
+    /// Verlauf und Einzelheiten dazu
+    Unfold,
     /// Antwort auf die Frage nach gleichen Namen, `All` gilt für alle weiteren
     Answer(usize),
     All,
@@ -237,6 +258,9 @@ pub struct App {
     /// Ausgeschnitten, gilt nur für diesen Stand der Zwischenablage.
     cut: (u32, Vec<Path>),
     job: Option<jobs::State>,
+    /// Der Verlauf dazu ist aufgeklappt.
+    unfolded: bool,
+    pass: job::Pass,
     all: bool,
     report: Option<Report>,
     notice: Option<String>,
@@ -254,6 +278,10 @@ pub struct App {
     /// Nur, wenn dieses Programm den Schreibtisch zeichnet
     desk: Option<desk::Desk>,
     cache: grafik::TextCache,
+    /// Wer womit verbunden war, siehe `net::state`
+    net: String,
+    /// Nur, wenn dies das Fenster „Verbinden“ ist
+    connect: Option<connect::Connect>,
     /// Text und Neigung des Stapels, der gerade am Zeiger hängt
     carried: Option<(String, i32)>,
 }
@@ -298,11 +326,12 @@ impl App {
         !self.cut.1.is_empty() && self.cut.0 == unsafe { shell::GetClipboardSequenceNumber() } && self.cut.1.contains(&entry.path)
     }
     /// Freier Platz dort, wo man gerade ist
-    fn measure(&mut self) {
+    fn measure(&mut self, window: u64) {
         self.free = match &self.pane().place {
-            Place::Start => None, // Dort steht es auf jeder Karte.
+            Place::Start | Place::Network => None, // Dort steht es auf jeder Karte.
             // Einen anderen Rechner fragt das Fenster nie selbst.
-            place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).filter(|path| !disk::is_far(path)).and_then(|path| disk::space(&path)),
+            Place::Folder(path) if disk::is_far(path) => net::space(window, path),
+            place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).and_then(|path| disk::space(&path)),
         };
     }
     /// Schiebt die Felder an ihren Platz oder versteckt sie.
@@ -433,12 +462,23 @@ unsafe fn ticked(window: u64) {
         // Was auf einem anderen Rechner geschieht, meldet auch niemand.
         let every = match &pane.place {
             Place::Start => start::EVERY,
+            Place::Network => net::EVERY,
             _ if pane.far => folder::FAR_EVERY,
             _ => u64::MAX,
         };
         let due = front == Some(at) && !pane.loading && now - pane.read > every;
         if due || pane.changed() {
             pane.load(window);
+        }
+    }
+    if app.desk.is_none() {
+        let state = net::state();
+        if app.net != state {
+            app.net = state;
+            tree::refresh(window);
+            net::changed(window);
+        } else if app.pane().far {
+            app.measure(window); // Alte Zahlen lässt es im Hintergrund neu messen.
         }
     }
     settle(window);
@@ -460,7 +500,27 @@ unsafe fn ticked(window: u64) {
     }
     if had.0 || has.0 {
         update(window);
+        shine(window);
     }
+}
+/// Lässt den Regenbogen über den Balken laufen. Dabei ändert sich nur der Balken.
+unsafe fn shine(window: u64) {
+    let Some(app) = app(window) else { return };
+    let mut info = [0; nt::window::INFO_WORDS];
+    let _ = client::ntdll::NtUserGetDesktopInfo(&mut info);
+    let calm = info[23] & nt::option::BAR_CALM != 0;
+    let runs = !calm && app.job.as_ref().is_some_and(|job| app.pass.runs(job));
+    if !runs {
+        KillTimer(window, SHINE);
+        return;
+    }
+    SetTimer(window, SHINE, 16, 0);
+    let (target, area) = match (&app.desk, app.layout(size(window)).job) {
+        (Some(desk), _) => (desk.card, size(desk.card)),
+        (None, Some(area)) => (window, area),
+        _ => return,
+    };
+    InvalidateRect(target, &App::job_bar(&area), 0);
 }
 /// Der Stapel am Zeiger pendelt aus, wenn die Maus steht.
 unsafe fn settle(window: u64) {
@@ -481,7 +541,7 @@ fn target(app: &App, client: Rect, x: i32, y: i32) -> Option<(Place, Action)> {
     let (place, action) = place_at(app, client, x, y)?;
     // Dorthin, wo es schon liegt, zieht man nichts. Auch nicht in sich selbst.
     // Auf der Startseite liegt nichts, und was sie zeigt, verschwindet von dort nicht in den Papierkorb.
-    if place == Place::Start || pane.place == Place::Start && place == Place::Bin {
+    if matches!(place, Place::Start | Place::Network) || place.is_server() || pane.place == Place::Start && place == Place::Bin {
         return None;
     }
     let fits = !place.same(&pane.place) && place.folder().is_none_or(|to| !pane.selected().any(|entry| entry.folder && inside(&entry.path, to)));
@@ -512,7 +572,8 @@ unsafe extern "system" fn arrived(window: u64, list: u64, mut place: grafik::Poi
     let (Some(first), Some((to, _))) = (files.first(), place_at(app, size(window), place.x, place.y)) else { return 0 };
     let moving = match &to {
         Place::Bin => true,
-        Place::Start => return 0,
+        Place::Start | Place::Network => return 0,
+        to if to.is_server() => return 0,
         // Wie beim Ziehen im selben Fenster
         Place::Folder(to) => allowed == 2 || allowed == 3 && folded(&to[..1]) == folded(&first[..first.len().min(1)]),
     };
@@ -633,7 +694,7 @@ unsafe fn pressed(window: u64, x: i32, y: i32, double: bool) {
                 app.pane_mut().choose(at, add, range);
             }
             // Ein ganzes Laufwerk zieht niemand irgendwohin.
-            if !app.pane().selected().any(folder::Entry::is_drive) {
+            if app.pane().place != Place::Network && !app.pane().selected().any(folder::Entry::is_drive) {
                 app.drag = Drag::Ready { from: (x, y), at, solo: already && !add && !range };
                 SetCapture(window);
             }
@@ -1032,21 +1093,25 @@ unsafe fn create(window: u64) {
     let fields = if desk { [0; 4] } else { [field(FIND), field(ADDRESS), field(RENAME), field(COMMAND)] };
     SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen").as_ptr() as i64);
     SendMessageW(fields[COMMAND], 0x1501, 1, wide("Befehl suchen").as_ptr() as i64);
-    let on = |name: &str| store::number(KEY, name) == Some(1);
-    let new = App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
-        letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
-        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), preview: None, asked: None,
-        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
-        typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
-        desk: None, cache: Default::default(), carried: None };
-    SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
+    SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(App::new(fields))) as i64);
     shell::NyuTakeFiles(window, arrived);
     tick(window);
+}
+impl App {
+    unsafe fn new(fields: [u64; 4]) -> App {
+        let on = |name: &str| store::number(KEY, name) == Some(1);
+        App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
+        letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
+        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, asked: None,
+        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
+        typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
+        desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
+    }
 }
 /// Was die Befehlszeile verlangt: ein Ordner, eine Datei zum Zeigen oder der Papierkorb
 unsafe fn first(window: u64, parts: &[String]) {
     let select = parts.iter().position(|part| part == "/zeigen").and_then(|at| parts.get(at + 1)).map(|path| shell::full(path));
-    let place = if parts.iter().any(|part| part == "/papierkorb") { Place::Bin } else if let Some(folder) = select.as_ref().and_then(|path| parent(path)) { Place::Folder(folder) } else {
+    let place = if parts.iter().any(|part| part == "/papierkorb") { Place::Bin } else if parts.iter().any(|part| part == "/netzwerk") { Place::Network } else if let Some(folder) = select.as_ref().and_then(|path| parent(path)) { Place::Folder(folder) } else {
         parts.iter().find(|part| !part.starts_with('/')).map_or(Place::Start, |path| Place::Folder(shell::full(path)))
     };
     tree::refresh(window);
@@ -1078,7 +1143,7 @@ unsafe fn listed(window: u64, listing: Listing) {
         app.icons.extend(wanted.iter().map(|one| (one.path.clone(), 0)));
         shell::icons(window, wanted, app.desk.as_ref().map(|_| layer::scale().to(48)));
     }
-    app.measure();
+    app.measure(window);
     if let Some(path) = changed {
         tree::changed(window, &path);
     }
@@ -1162,7 +1227,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             if let Some(app) = app(window) {
                 app.front = first & 0xffff != 0;
                 // Inzwischen kann etwas geöffnet oder gelöscht worden sein.
-                if app.front && app.desk.is_none() && app.pane().place == Place::Start && !app.pane().loading {
+                if app.front && app.desk.is_none() && matches!(app.pane().place, Place::Start | Place::Network) && !app.pane().loading {
                     app.pane_mut().load(window);
                 }
                 repaint(window);
@@ -1206,6 +1271,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             ((*limits)[6], (*limits)[7]) = (480, 380);
         }
         0x113 if first == TICK => ticked(window),
+        0x113 if first == SHINE => shine(window),
         // Umschalt+F10 ist dasselbe wie die Menütaste.
         0x100 | 0x104 if first == 0x79 && GetKeyState(0x10) < 0 => key(window, 0x5d),
         0x100 => key(window, first as u32),
@@ -1317,6 +1383,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 repaint(window);
             }
         }
+        net::MEASURED => net::changed(window),
+        net::LEFT_DEVICE => net::left(window, *Box::from_raw(second as *mut net::Left)),
         shell::REFUSED => act::refused(window, *Box::from_raw(second as *mut shell::Refused)),
         shell::ICON => {
             let found = Box::from_raw(second as *mut shell::Icon);
@@ -1356,6 +1424,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if parts.first().is_some_and(|part| part == "/schreibtisch") {
         return desk::run(GetModuleHandleW(null()));
+    }
+    if parts.first().is_some_and(|part| part == "/verbinden") {
+        return connect::run(GetModuleHandleW(null()), parts.get(1).map_or("", |path| path));
     }
     let (class, name) = (wide(CLASS), wide(NAME));
     let module = GetModuleHandleW(null());

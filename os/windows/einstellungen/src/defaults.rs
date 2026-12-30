@@ -280,6 +280,10 @@ impl Page {
         let now = task(page).and_then(|at| self.now[at].as_ref());
         !entry.program.is_empty() && now.is_some_and(|now| assoc::same(&now.1, &entry.program))
     }
+    /// Der Fehlercode zu dem, was zuletzt nicht ging, 0 = keiner
+    pub fn code(&self) -> u32 {
+        if self.getting.failed().is_some_and(|(_, why)| why == NOT_FOUND) { self.ended } else { 0 }
+    }
     /// Was unter der Browserwahl steht
     fn hint(&self) -> String {
         let keeps = match self.now.first() {
@@ -289,8 +293,8 @@ impl Page {
         if let Some((which, why)) = self.getting.failed() {
             let rest = keeps.map_or("Es bleibt alles, wie es war.".into(), |name| format!("Deine Links öffnet weiter {name}."));
             let why = match self.ended {
-                code if code != 0 && why == NOT_FOUND => format!("Das Installationsprogramm hat mit dem Fehler {code} (0x{code:08X}) aufgehört."),
-                _ => WHY[(why as usize).min(WHY.len() - 1)].into(),
+                code if code != 0 && why == NOT_FOUND => "Das Installationsprogramm hat mit einem Fehler aufgehört.",
+                _ => WHY[(why as usize).min(WHY.len() - 1)],
             };
             return format!("{} ist noch nicht installiert. {why} {rest}", BROWSERS[which].name);
         }
@@ -395,10 +399,14 @@ impl Page {
             write(dc, GetStockObject(17), area, MUTED, &self.hint(), 0x10);
         }
     }
-    /// Das Symbol aus dem Programm selbst. Fehlt es noch, bei Browsern eine Weltkugel, sonst der erste Buchstabe.
+    /// Das Symbol aus dem Programm selbst. Fehlt ein Browser noch, liegt es im System (`browserzeichen.py`), und ohne das ist es eine Weltkugel, sonst der erste Buchstabe.
     unsafe fn logo(&self, app: &App, dc: u64, area: &Rect, browser: Option<usize>, program: &[u16], name: &str) {
         let side = wallpaper::scale().size(area.width());
-        let icon = if program.is_empty() { 0 } else { self.icon(program, side) };
+        let icon = match browser {
+            _ if !program.is_empty() => self.icon(program, side),
+            Some(which) => self.icon(&units(&format!(r"C:\Windows\Symbole\{}.ico", BROWSERS[which].program.trim_end_matches(".exe"))), side),
+            None => 0,
+        };
         if icon != 0 {
             DrawIconEx(dc, area.left, area.top, icon, area.width(), area.height(), 0, 0, 3);
         } else if browser.is_some() {

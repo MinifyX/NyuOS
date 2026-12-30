@@ -1,25 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! COM-Objekte mit Zähler. Eigene hält `Ref`, fremde `Held`.
 use alloc::boxed::Box;
-use com::{drop_count, Guid, NO_INTERFACE, NULL_POINTER, OK, UNKNOWN};
+use crate::{drop_count, Guid, NO_INTERFACE, NULL_POINTER, OK, UNKNOWN};
 use core::{ops::Deref, sync::atomic::{AtomicU32, Ordering::SeqCst}};
 
 /// Alles, was hinter einem Objekt steckt. Die Tabelle gibt es je Art genau einmal, daran erkennen wir unsere wieder.
 pub trait Kind: Sized {
     const KINDS: &'static [Guid];
     fn table() -> *const *const ();
+    /// Für Schnittstellen, die ein eigenes Objekt braucht
+    ///
+    /// # Safety
+    /// `result` muss gültig sein.
+    unsafe fn more(_this: This<Self>, _interface: &Guid, _result: *mut *mut ()) -> u32 {
+        NO_INTERFACE
+    }
 }
 /// Tabelle einer Art: ihre Schnittstellen, dann die Methoden nach den drei von `IUnknown`
 #[macro_export]
 macro_rules! kind {
-    ($name:ty, [$($guid:expr),*], $count:literal, [$($method:expr),* $(,)?]) => {
+    ($name:ty, [$($guid:expr),*], $count:literal, [$($method:expr),* $(,)?] $(, $more:path)?) => {
         impl $crate::object::Kind for $name {
-            const KINDS: &'static [com::Guid] = &[$($guid),*];
+            const KINDS: &'static [$crate::Guid] = &[$($guid),*];
             fn table() -> *const *const () {
-                static TABLE: com::Table<$count> = com::Table([$crate::object::query::<$name> as *const (), $crate::object::hold::<$name> as *const (),
+                static TABLE: $crate::Table<$count> = $crate::Table([$crate::object::query::<$name> as *const (), $crate::object::hold::<$name> as *const (),
                     $crate::object::release::<$name> as *const (), $($method as *const ()),*]);
                 TABLE.0.as_ptr()
             }
+            $(unsafe fn more(this: $crate::object::This<Self>, interface: &$crate::Guid, result: *mut *mut ()) -> u32 {
+                $more(this, interface, result)
+            })?
         }
     };
 }
@@ -38,7 +48,7 @@ pub unsafe extern "system" fn query<T: Kind>(this: This<T>, interface: *const Gu
     let known = *interface == UNKNOWN || T::KINDS.contains(&*interface);
     result.write(if known { this.cast() } else { core::ptr::null_mut() });
     if !known {
-        return NO_INTERFACE;
+        return T::more(this, &*interface, result);
     }
     hold(this);
     OK
@@ -111,7 +121,7 @@ unsafe impl Send for Held {}
 unsafe impl Sync for Held {}
 impl Held {
     pub unsafe fn new(object: *mut ()) -> Held {
-        com::hold(object as u64);
+        crate::hold(object as u64);
         Held(object)
     }
     /// Die Bindung gehört schon uns.
@@ -122,12 +132,12 @@ impl Held {
         self.0
     }
     pub unsafe fn method<F: Copy>(&self, number: usize) -> F {
-        com::method(self.0 as u64, number)
+        crate::method(self.0 as u64, number)
     }
 }
 impl Drop for Held {
     fn drop(&mut self) {
-        unsafe { com::release(self.0 as u64) };
+        unsafe { crate::release(self.0 as u64) };
     }
 }
 impl Clone for Held {

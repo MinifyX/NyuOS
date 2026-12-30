@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was Knöpfe, Tasten und Menüs auslösen
-use crate::{archive, disk, folder::*, menu::{self, Line}, jobs::{self, Done, Order}, preview, shell, store, *};
+use crate::{archive, disk, folder::*, net, menu::{self, Line}, jobs::{self, Done, Order}, preview, shell, store, *};
 use alloc::{format, vec, vec::Vec};
 use nt::shortcut::Act;
 use ordner::{link::{self, Link}, work::{run, Choice, Clash, Control, Info, Outcome, Progress, Step, EXISTS, NO_BIN}};
@@ -9,7 +9,7 @@ const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 41] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 43] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
     (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""),
     (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
@@ -18,7 +18,7 @@ pub const COMMANDS: [(Action, &str, &str); 41] = [(Action::Open, "Öffnen", "Ent
     (Action::Preview, "Vorschau", "Leertaste"), (Action::Hidden, "Versteckte Dateien zeigen", ""), (Action::SelectAll, "Alles auswählen", "Strg+A"), (Action::Invert, "Auswahl umkehren", ""),
     (Action::Refresh, "Neu laden", ""), (Action::Address, "Pfad eingeben", ""), (Action::As(Look::List), "Liste", ""), (Action::As(Look::Small), "Kleine Kacheln", ""),
     (Action::As(Look::Medium), "Mittlere Kacheln", ""), (Action::As(Look::Large), "Große Kacheln", ""), (Action::Start, "Startseite öffnen", ""), (Action::Favor, "Zu Favoriten", ""), (Action::Reveal, "Speicherort öffnen", ""),
-    (Action::Forget, "Aus der Liste entfernen", ""), (Action::Bin, "Papierkorb öffnen", ""), (Action::Empty, "Papierkorb leeren", "")];
+    (Action::Forget, "Aus der Liste entfernen", ""), (Action::Network, "Netzwerk öffnen", ""), (Action::Connect, "Mit Netzlaufwerk verbinden …", ""), (Action::Bin, "Papierkorb öffnen", ""), (Action::Empty, "Papierkorb leeren", "")];
 
 /// Kürzel, die sich umlegen lassen
 const OWN: [(Act, Action); 19] = [(Act::FilePath, Action::CopyPath), (Act::FileFolder, Action::NewFolder), (Act::FileTab, Action::NewTab), (Act::FileWindow, Action::NewWindow),
@@ -44,6 +44,12 @@ impl App {
         let pane = self.pane();
         if pane.place == Place::Start {
             return self.can_here(action);
+        }
+        if pane.place == Place::Network {
+            return self.can_network(action);
+        }
+        if pane.place.is_server() && !net::can_server(action) {
+            return false;
         }
         let (selected, bin) = (pane.selected().any(|entry| !entry.is_bin()), pane.place == Place::Bin);
         match action {
@@ -106,7 +112,7 @@ impl Control for Quiet {
 pub fn tell(window: u64, text: &str) {
     unsafe { MessageBoxW(window, wide(text).as_ptr(), wide(NAME).as_ptr(), 0x30) };
 }
-fn sure(window: u64, text: &str) -> bool {
+pub fn sure(window: u64, text: &str) -> bool {
     // MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2
     unsafe { MessageBoxW(window, wide(text).as_ptr(), wide(NAME).as_ptr(), 0x134) == 6 }
 }
@@ -119,11 +125,7 @@ pub unsafe fn go(window: u64, place: Place) {
     }
     let old = (pane.place.clone(), pane.scroll);
     // Geht es nach oben, ist danach der Ordner ausgewählt, aus dem man kommt.
-    let from = old.0.folder().filter(|path| match (parent(path), &place) {
-        (Some(up), Place::Folder(to)) => same(&up, to),
-        (up, Place::Start) => up.is_none(),
-        _ => false,
-    }).cloned();
+    let from = old.0.folder().filter(|_| net::above(&old.0).is_some_and(|up| up.same(&place))).cloned();
     pane.back.push(old);
     pane.forward.clear();
     enter(window, place, 0);
@@ -158,7 +160,7 @@ pub unsafe fn sync(window: u64) {
     let filter = wide(&app.pane().filter);
     SetWindowTextW(app.fields[FIND], filter.as_ptr());
     if let Some(app) = self::app(window) {
-        app.measure();
+        app.measure(window);
     }
 }
 /// Jeder Ordner merkt sich, wie er aussieht. Ein Pfad geht nicht als Name in die Registry, deshalb seine Prüfsumme (FNV-1a).
@@ -171,7 +173,7 @@ fn memory(place: &Place) -> String {
 const ALL_FOLDERS: &str = "Alle";
 fn remembered(place: &Place) -> View {
     let pictures = || place.folder().is_some_and(|path| [0x27, 0x0e].iter().filter_map(|&number| shell::special(number)).any(|own| same(&own, path)));
-    if *place == Place::Start {
+    if matches!(place, Place::Start | Place::Network) {
         return View::new(Look::List, Sort::Name, false);
     }
     match store::number(LOOKS_KEY, &memory(place)) {
@@ -226,7 +228,7 @@ pub unsafe fn transfer(window: u64, from: Vec<Path>, to: &Place, moving: bool) {
     match to {
         Place::Folder(to) => order(window, title, if moving { Task::Move { from, to: to.clone() } } else { Task::Copy { from, to: to.clone() } }),
         Place::Bin => order(window, format!("{} löschen", named(&from)), Task::Throw(from)),
-        Place::Start => {}
+        Place::Start | Place::Network => {}
     }
 }
 fn keep_favorites(steps: &[Step]) {
@@ -257,7 +259,7 @@ pub unsafe fn finished(window: u64, done: Done) {
     }
     // Ein neues Archiv bekommt wie bei Windows gleich das Feld für seinen Namen.
     app.rename_next |= matches!(order.task, Task::Pack { .. }) && app.renaming.is_none() && folder.is_some_and(|folder| folder.same(&app.pane().place));
-    app.measure();
+    app.measure(window);
     app.job = jobs::state();
     if let (true, None) = (app.desk.is_some(), &app.job) {
         tick(window);
@@ -445,6 +447,9 @@ unsafe fn open(window: u64, tab: bool) {
     if pane.place == Place::Bin {
         return;
     }
+    if let Some(Entry { extra: Extra::Device { state: None, .. }, path, .. }) = pane.only() {
+        return net::connect(path);
+    }
     // Eine Verknüpfung auf einen Ordner öffnet ihn hier, alles andere löst `shell32` auf.
     let chosen: Vec<(Path, bool)> = pane.selected().map(|entry| match &entry.link {
         Some(link) if entry.kind == art::Kind::Folder => (link.target.clone(), true),
@@ -487,6 +492,9 @@ pub unsafe fn go_to(window: u64, line: &str) {
     if line.eq_ignore_ascii_case("start") {
         return go(window, Place::Start);
     }
+    if line.eq_ignore_ascii_case("netzwerk") {
+        return go(window, Place::Network);
+    }
     let mut target = [0u16; 1024];
     let length = ExpandEnvironmentStringsW(wide(line).as_ptr(), target.as_mut_ptr(), 1024) as usize;
     let expanded = String::from_utf16_lossy(&target[..length.clamp(1, 1024) - 1]);
@@ -495,6 +503,15 @@ pub unsafe fn go_to(window: u64, line: &str) {
     let path = if expanded.contains(':') || expanded.starts_with('\\') { shell::full(&expanded) } else {
         shell::full(&format!("{}\\{expanded}", app.pane().place.folder().map(|path| text(path)).unwrap_or_default()))
     };
+    if let Some(server) = net::server_of(&path).filter(|_| !line.is_empty()) {
+        // Wo man noch nicht angemeldet ist, führt der Pfad erst zur Anmeldung.
+        if !net::is_known(&server) {
+            return net::connect(&path);
+        }
+        if net::is_server(&path) {
+            return go(window, Place::Folder(path));
+        }
+    }
     if !line.is_empty() && !disk::answers(&path) {
         return tell(window, disk::SILENT);
     }
@@ -516,7 +533,7 @@ unsafe fn failed_open(window: u64, path: &[u16], result: Result<(), u32>) {
         },
         // ERROR_ACCESS_DISABLED_BY_POLICY: Er konnte sie nicht prüfen, auch das sagt er selbst.
         Err(1260) => {}
-        Err(error) => tell(window, &format!("„{name}“ ließ sich nicht öffnen (Fehler {error}).")),
+        Err(error) => gui::trouble(window, NAME, &format!("„{name}“ ließ sich nicht öffnen."), error),
     }
 }
 /// Verschwindet die Datei gleich? Der Virenschutz schließt sie erst nach der Absage weg.
@@ -586,7 +603,7 @@ unsafe fn link_to(window: u64, folder: &[u16]) {
 }
 pub unsafe fn perform(window: u64, action: Action) {
     let Some(app) = app(window) else { return };
-    if app.pane().place == Place::Start && !app.can(action) {
+    if (matches!(app.pane().place, Place::Start | Place::Network) || app.pane().place.is_server()) && !app.can(action) {
         return;
     }
     match action {
@@ -603,6 +620,7 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::NewWindow => {
             let line = match &app.pane().place {
                 Place::Start => String::new(),
+                Place::Network => "/netzwerk".into(),
                 Place::Bin => "/papierkorb".into(),
                 Place::Folder(path) => format!("\"{}\"", text(path)),
             };
@@ -618,7 +636,7 @@ pub unsafe fn perform(window: u64, action: Action) {
             }
         }
         Action::Up => {
-            if let Some(up) = app.pane().place.folder().map(|path| parent(path).map_or(Place::Start, Place::Folder)) {
+            if let Some(up) = net::above(&app.pane().place) {
                 go(window, up);
             }
         }
@@ -636,6 +654,9 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::Branch(what) => tree::run(window, what),
         Action::Bin => go(window, Place::Bin),
         Action::Start => go(window, Place::Start),
+        Action::Network => go(window, Place::Network),
+        Action::Connect | Action::SignIn(..) | Action::SignOut(..) | Action::Shares(..) | Action::Attach | Action::Unplug | Action::ForgetDevice => net::run(window, action),
+        Action::Dialog(press) => connect::pressed(window, press),
         Action::List(index, favorites) => {
             app.tab_mut().active = index;
             store::set_number(KEY, start::SHOWS_FAVORITES, favorites.into());
@@ -963,6 +984,10 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::NewFolder | Action::NewFile => create_new(window, action == Action::NewFolder),
         Action::Pause => jobs::pause(!jobs::paused()),
         Action::Stop => jobs::stop(),
+        Action::Unfold => {
+            app.unfolded = !app.unfolded;
+            store::set_number(KEY, "Verlauf", app.unfolded.into());
+        }
         Action::All => app.all = !app.all,
         Action::Answer(at) => {
             let all = core::mem::take(&mut app.all);

@@ -14,6 +14,7 @@
 
 - [Architecture](Architecture.md)
 - [Windows programs](Windows-Programs.md)
+- [Direct2D and text](Direct2D-and-Text.md)
 - [Built-in apps](Built-in-Apps.md)
 - [Design](Design.md)
 - [Build and test](Build-and-Test.md)

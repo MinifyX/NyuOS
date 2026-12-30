@@ -284,7 +284,7 @@ unsafe fn draw(handle: u64, x: i32, y: i32, options: u32, area: *const Rect, tex
         return gdi.remember(handle, outline);
     }
     if let Some(area) = area.filter(|_| options & OPAQUE != 0) {
-        gdi.paint(handle, &area, |canvas, _| canvas.fill(&area, back));
+        gdi.flood(handle, &area, &Brush::Solid(back), 13);
     }
     let straight = b == 0.0 && c == 0.0;
     if font.angle != 0 || !straight {
@@ -304,6 +304,11 @@ unsafe fn draw(handle: u64, x: i32, y: i32, options: u32, area: *const Rect, tex
             gdi.fill_shape(handle, path, &Brush::Solid(back), false);
         }
         let (mut at, base) = (along, down.saturating_add(face.ascent(font.size)));
+        if gdi.is_paper(handle) {
+            let start = turn(f64::from(at) * fine, f64::from(base) * fine);
+            gdi.paper_text(handle, &font, (f64::from(start.0) / 256.0, f64::from(start.1) / 256.0), (x, y), &glyphs, color, None);
+            return 1;
+        }
         for &(c, width, lower) in &glyphs {
             let (left, base) = (f64::from(at) * fine, f64::from(base + lower) * fine);
             let path = face.outline(c, size, font.italic).mapped(|(x, y)| turn(left + f64::from(x), base + f64::from(y)));
@@ -314,6 +319,21 @@ unsafe fn draw(handle: u64, x: i32, y: i32, options: u32, area: *const Rect, tex
     }
     let (left, top) = (start.0.saturating_add(along), start.1.saturating_add(down));
     let line = scale.rect(&Rect::sized(left, top, width, face.line(font.size)));
+    if gdi.is_paper(handle) {
+        let clip = area.filter(|_| options & CLIPPED != 0);
+        if opaque {
+            gdi.flood(handle, &clip.map_or(line, |clip| line.meet(&clip)), &Brush::Solid(back), 13);
+        }
+        let base = top.saturating_add(face.ascent(font.size));
+        gdi.paper_text(handle, &font, (left.into(), base.into()), (1.0, 0.0), &glyphs, color, clip.as_ref());
+        let (thick, middle) = ((size / 14).max(1), base - size * 3 / 10);
+        for (on, top) in [(font.underline, base + thick), (font.strike, middle)] {
+            if on {
+                gdi.flood(handle, &Rect { top, bottom: top + thick, ..line }, &Brush::Solid(color), 13);
+            }
+        }
+        return 1;
+    }
     // Kursives und überhängende Zeichen ragen seitlich etwas hinaus.
     let mut reach = line.grown(size);
     if let Some(area) = area.filter(|_| options & CLIPPED != 0) {

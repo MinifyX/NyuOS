@@ -732,10 +732,11 @@ impl App {
         }
         let full = on != Some(false);
         ui.round(&place, 5, if full { ACCENT } else { SURFACE }, if full { ACCENT } else { CONTROL });
-        if full {
-            const TICK: art::Lines = &[&[(40, 82), (68, 110), (120, 54)]];
+        if on == Some(true) {
+            ui.tick(&place);
+        } else if full {
             const DASH: art::Lines = &[&[(45, 80), (115, 80)]];
-            ui.picture(Rect::sized(x + 2, y + 2, 14, 14), ACCENT, |canvas| art::lines(canvas, if on.is_some() { TICK } else { DASH }, 0, 0, 14, ON_ACCENT));
+            ui.picture(Rect::sized(x + 2, y + 2, 14, 14), ACCENT, |canvas| art::lines(canvas, DASH, 0, 0, 14, ON_ACCENT));
         }
     }
     fn view_rights(&self, ui: &mut Ui) {
@@ -923,6 +924,11 @@ unsafe fn add_user(window: u64) {
 }
 unsafe fn act(window: u64, action: Action) {
     let Some(app) = app(window) else { return };
+    if matches!(action, Action::Flag(_) | Action::Right(..)) {
+        if let Some((area, _)) = app.view(size(window), 0).items.into_iter().find(|item| item.1 == action) {
+            write_tick(window, &area, 500);
+        }
+    }
     match action {
         Action::Name => {}
         Action::Page(at) => (app.page, app.scroll) = (at, 0),

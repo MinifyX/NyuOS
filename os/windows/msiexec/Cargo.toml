@@ -1,0 +1,15 @@
+[package]
+name = "msiexec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "msiexec"
+test = false
+
+[dependencies]
+nt = { path = "../../nt" }
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+client = { path = "../client" }

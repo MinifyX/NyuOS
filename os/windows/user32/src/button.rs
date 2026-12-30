@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Knöpfe, Kästchen, Gruppen und feste Texte, im Design der UwUSuite
 use crate::{draw::draw, gdi::*, message::*, window::*, *};
-use grafik::theme::*;
+use grafik::{motion::WHOLE, theme::*};
 
 const BM_GETCHECK: u32 = 0xf0;
 const BM_SETCHECK: u32 = 0xf1;
@@ -30,9 +30,16 @@ pub fn ignores_mouse(window: &Window) -> bool {
 fn change<R>(handle: u64, work: impl FnOnce(&mut Data) -> R) -> Option<R> {
     let mut state = state();
     let window = state.windows.get_mut(&handle)?;
+    let old = window.data.checked;
     let look = |data: &Data| (data.font, data.checked, data.pressed, data.hover, data.shield);
     let (before, size) = (look(&window.data), window.size());
     let result = work(&mut window.data);
+    let (new, style) = (window.data.checked, window.style);
+    if new != old {
+        // Nur was der Benutzer gerade selbst ankreuzt, schreibt sich. Was ein Fenster beim Öffnen setzt, steht gleich da.
+        let writes = new == 1 && matches!(kind(style), 2 | 3 | 5 | 6) && window.data.writes;
+        window.data.since = if writes { now().max(1) } else { 0 };
+    }
     if look(&window.data) != before {
         state.invalidate(handle, &size, true);
     }
@@ -86,7 +93,18 @@ pub unsafe fn begin(handle: u64, paint: &mut paint::Paint, message: u32) -> Opti
     Some((dc, brush))
 }
 
+/// Zeitgeber, solange sich ein Haken schreibt
+const WRITES: u64 = 0x4e79_7531;
+
 unsafe fn click(handle: u64) {
+    let moves = system::desktop()[23] & nt::option::BAR_CALM == 0;
+    change(handle, |data| data.writes = moves);
+    choose(handle);
+    if change(handle, |data| core::mem::take(&mut data.writes) && data.since != 0) == Some(true) {
+        input::SetTimer(handle, WRITES, 16, 0);
+    }
+}
+unsafe fn choose(handle: u64) {
     let Some((data, style, _, _, parent)) = snapshot(handle) else { return };
     match kind(style) {
         3 => {
@@ -119,7 +137,7 @@ unsafe fn click(handle: u64) {
 }
 
 /// Kästchen oder Kreis. `checked`: 0 leer, 1 mit Haken, 2 unbestimmt. `edge`: Rand und Fläche, wenn es leer ist
-pub unsafe fn mark(dc: u64, area: &Rect, radio: bool, checked: u64, enabled: bool, edge: Option<(u32, u32)>) {
+pub unsafe fn mark(dc: u64, area: &Rect, radio: bool, checked: u64, enabled: bool, edge: Option<(u32, u32)>, done: i32) {
     let (side, on) = (area.width(), checked != 0);
     let at = |part: i32| part * side / 18;
     let (border, inside) = match (enabled, on) {
@@ -133,8 +151,12 @@ pub unsafe fn mark(dc: u64, area: &Rect, radio: bool, checked: u64, enabled: boo
     } else if checked == 2 {
         fill(dc, &Rect::sized(area.left + at(5), area.top + at(8), side - 2 * at(5), 2), ON_ACCENT);
     } else if on {
-        strokes(dc, area, &[(5, 9), (8, 12), (13, 6)], ON_ACCENT);
+        tick(dc, area, done);
     }
+}
+/// Haken in einem Kästchen, soweit er geschrieben ist, siehe `grafik::tick`
+unsafe fn tick(dc: u64, area: &Rect, done: i32) {
+    NyuDrawPixels(dc, area, grafik::tick(done, grafik::tone(ON_ACCENT)).as_ptr(), grafik::TICK, grafik::TICK);
 }
 /// Verbundene Linien auf einem Feld mit 18 mal 18 Punkten, auf `area` umgerechnet
 pub unsafe fn strokes(dc: u64, area: &Rect, points: &[(i32, i32)], rgb: u32) {
@@ -191,7 +213,8 @@ unsafe fn paint_button(handle: u64) {
         let area = Rect::sized(1, top, side, side);
         let on = data.checked != 0;
         let edge = if on || !enabled { None } else { Some((if focus { INK } else { CONTROL }, if data.hover { ELEVATED } else { SURFACE })) };
-        mark(dc, &area, is_radio(kind), data.checked, enabled, edge);
+        let done = if data.since == 0 { WHOLE } else { grafik::written(now().saturating_sub(data.since)) };
+        mark(dc, &area, is_radio(kind), data.checked, enabled, edge, done);
         let flags = if style & 0x2000 != 0 { 0x10 } else { 0x24 };
         let mut place = Rect { left: 27, ..size };
         draw(dc, &text, place, flags);
@@ -226,7 +249,9 @@ unsafe fn paint_button(handle: u64) {
             draw(dc, &text, Rect { top: (size.bottom - height) / 2, ..inner }, 0x11);
         } else {
             let left = style & 0x300 == 0x100;
-            let mut place = Rect::new(8, 0, size.right - 8, size.bottom);
+            // Passt der Text sonst nicht, rückt er näher an den Rand, statt vorn und hinten zu fehlen.
+            let edge = ((size.right - width(dc, &text)) / 2).clamp(3, 8);
+            let mut place = Rect::new(edge, 0, size.right - edge, size.bottom);
             if data.shield {
                 let start = if left { place.left } else { place.left + ((place.width() - width(dc, &text) - 20) / 2).max(0) };
                 image::DrawIconEx(dc, start, (size.bottom - 16) / 2, image::shield(), 16, 16, 0, 0, 3);
@@ -333,6 +358,19 @@ pub unsafe extern "system" fn button_proc(handle: u64, message: u32, first: u64,
         }
         WM_SETFOCUS | WM_KILLFOCUS => {
             change(handle, |data| data.pressed = false);
+            paint::InvalidateRect(handle, core::ptr::null(), 1);
+        }
+        WM_TIMER if first == WRITES => {
+            let over = change(handle, |data| {
+                let over = data.since == 0 || now().saturating_sub(data.since) >= grafik::TICK_LONG;
+                if over {
+                    data.since = 0;
+                }
+                over
+            });
+            if over != Some(false) {
+                input::KillTimer(handle, WRITES);
+            }
             paint::InvalidateRect(handle, core::ptr::null(), 1);
         }
         BM_CLICK => click(handle),

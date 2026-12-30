@@ -6,11 +6,14 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use client::{kernel32::*, Found, NO_HANDLE};
 use grafik::{jpeg, png, png::Picture, Canvas, Color, Scale, Surface, RINGS};
 use gui::{wide, NyuPercent, PostMessageW};
+use nt::option::{WALLPAPER_EVENING, WALLPAPER_PAIR};
 use nt::window::{mode_other, INFO_WORDS, MODE_KEEP, MODE_OUTPUT, MODE_PLACE, MODE_WORDS, MOST_SCREENS, SCREEN_WORDS, TINTED};
 
 nt::calls!(#[link(name = "ntdll", kind = "raw-dylib")]);
 const KEY: &str = r"Software\NyuOS\Darstellung";
 const VALUE: &str = "Hintergrund";
+/// Das Bild für den Abend. Leer oder nicht da: Ein Ring nimmt seine Nachtfassung, alles andere wird nur dunkler.
+const EVENING: &str = "HintergrundAbends";
 const FOLDER: &str = r"C:\Windows\Bilder";
 /// Eigene Bilder in diesem Ordner des Benutzers stehen mit zur Auswahl.
 const OWN: &str = "Wallpaper";
@@ -30,6 +33,24 @@ const MOST_BYTES: u64 = 256 << 20;
 /// Was in der Registry steht: der Schlüssel eines gezeichneten oder der Pfad eines Bilds
 pub fn chosen() -> String {
     store::text(KEY, VALUE).unwrap_or_else(|| RINGS[0].key.into())
+}
+/// Das eigene Bild für den Abend
+pub fn evening() -> Option<String> {
+    store::text(KEY, EVENING).filter(|key| !key.is_empty())
+}
+/// Wohin dieses Bild übergeht, wenn es dunkel wird
+pub fn evening_of(choice: &str) -> Option<String> {
+    evening().or_else(|| grafik::evening(choice).map(|ring| ring.key.into()))
+}
+/// Nimmt dieses Bild für den Abend, `None` für keins.
+pub fn choose_evening(choice: Option<&str>) -> Result<(), &'static str> {
+    let old = evening().unwrap_or_default();
+    if !store::set_text(KEY, EVENING, choice.unwrap_or("")) {
+        return Err("Das ließ sich nicht merken.");
+    }
+    show(&chosen()).inspect_err(|_| {
+        store::set_text(KEY, EVENING, &old);
+    })
 }
 fn number(name: &str) -> Option<u32> {
     store::number(KEY, name)
@@ -180,16 +201,18 @@ pub fn show(choice: &str) -> Result<(), &'static str> {
     sizes.dedup();
     let mut shown = Err("Das Hintergrundbild lässt sich gerade nicht ändern.");
     for (width, height) in sizes {
-        shown = show_sized(choice, width, height);
+        // Fehlt das Bild für den Abend oder reicht der Speicher nicht, geht es auch ohne.
+        let pair = evening_of(choice).is_some_and(|evening| show_sized(&evening, width, height, WALLPAPER_EVENING).is_ok());
+        shown = show_sized(choice, width, height, if pair { WALLPAPER_PAIR } else { 0 });
         if shown.is_err() {
             break;
         }
     }
     shown
 }
-fn show_sized(choice: &str, width: i32, height: i32) -> Result<(), &'static str> {
+fn show_sized(choice: &str, width: i32, height: i32, kind: u32) -> Result<(), &'static str> {
     let pixels = picture(choice, width, height).ok_or(UNREADABLE)?;
-    match unsafe { NyuSetWallpaper(pixels.as_ptr(), width as u32, height as u32) } {
+    match unsafe { NyuSetWallpaper(pixels.as_ptr(), width as u32 | kind, height as u32) } {
         nt::Status::SUCCESS => Ok(()),
         nt::Status::NO_MEMORY => Err("Für das Bild reicht der Speicher nicht."),
         _ => Err("Das Hintergrundbild lässt sich gerade nicht ändern."),
@@ -242,7 +265,8 @@ pub fn is_picture(file: &str) -> bool {
 }
 /// Eine Datei heißt jetzt anders. Ist sie das Hintergrundbild, gilt das beim nächsten Start auch.
 pub fn moved(old: &str, new: &str) -> bool {
-    !chosen().eq_ignore_ascii_case(old) || store::set_text(KEY, VALUE, new)
+    let follow = |now: bool, name: &str| !now || store::set_text(KEY, name, new);
+    follow(chosen().eq_ignore_ascii_case(old), VALUE) && follow(evening().is_some_and(|key| key.eq_ignore_ascii_case(old)), EVENING)
 }
 /// So heißt ein Bild in der Auswahl.
 pub fn name(key: &str) -> String {
@@ -277,10 +301,10 @@ pub fn all(wanted: &[&str]) -> Vec<Choice> {
     found.sort_by(|a, b| b.since.cmp(&a.since).then_with(|| a.name.cmp(&b.name)));
     let own = found.len();
     let plain = |key: &str, own: bool| Choice { key: key.into(), name: name(key), stamp: (0, 0), since: 0, own, movable: false };
-    let [light, dark, pink, night] = &RINGS;
+    let [light, dark, pink, night, berry] = &RINGS;
     found.extend([light, dark].map(|ring| plain(ring.key, false)));
     found.extend(pictures(FOLDER, false));
-    found.extend([night, pink].map(|ring| plain(ring.key, false)));
+    found.extend([night, pink, berry].map(|ring| plain(ring.key, false)));
     for key in wanted {
         if !key.is_empty() && !found.iter().any(|one| one.key.eq_ignore_ascii_case(key)) {
             found.insert(own, plain(key, true));

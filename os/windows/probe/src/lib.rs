@@ -64,6 +64,52 @@ extern "system" {
     fn ExitProcess(code: u32) -> !;
 }
 
+#[bridge::import]
+#[link(name = "msi", kind = "raw-dylib")]
+extern "system" {
+    fn MsiGetPropertyW(install: u32, name: *const u16, buffer: *mut u16, size: *mut u32) -> u32;
+    fn MsiSetPropertyW(install: u32, name: *const u16, value: *const u16) -> u32;
+    fn MsiGetActiveDatabase(install: u32) -> u32;
+    fn MsiDatabaseOpenViewW(database: u32, query: *const u16, view: *mut u32) -> u32;
+    fn MsiViewExecute(view: u32, record: u32) -> u32;
+    fn MsiViewFetch(view: u32, record: *mut u32) -> u32;
+    fn MsiRecordGetStringW(record: u32, field: u32, buffer: *mut u16, size: *mut u32) -> u32;
+    fn MsiGetMode(install: u32, mode: i32) -> i32;
+}
+const FAILURE: u32 = 1603;
+/// Eigene Aktion eines Pakets, bevor sich etwas ändert: liest über die Installation und setzt eine Eigenschaft.
+#[bridge::export]
+pub unsafe extern "system" fn MsiSetzen(install: u32) -> u32 {
+    let (mut text, mut size) = ([0u16; 200], 200);
+    if MsiGetPropertyW(install, wide("ProductName").as_ptr(), text.as_mut_ptr(), &mut size) != 0 {
+        return FAILURE;
+    }
+    let (mut view, mut record, mut version, mut length) = (0, 0, [0u16; 50], 50);
+    let query = wide("SELECT `Value` FROM `Property` WHERE `Property`='ProductVersion'");
+    if MsiDatabaseOpenViewW(MsiGetActiveDatabase(install), query.as_ptr(), &mut view) | MsiViewExecute(view, 0) | MsiViewFetch(view, &mut record) | MsiRecordGetStringW(record, 1, version.as_mut_ptr(), &mut length) != 0 {
+        return FAILURE;
+    }
+    let value = [&text[..size as usize], &[32], &version[..length as usize + 1]].concat();
+    MsiSetPropertyW(install, wide("VON_AUSSEN").as_ptr(), value.as_ptr())
+}
+/// Aufgeschoben: Dann gibt es nur noch die eigenen Angaben.
+#[bridge::export]
+pub unsafe extern "system" fn MsiSpaeter(install: u32) -> u32 {
+    const SCHEDULED: i32 = 16;
+    const MACHINE: u64 = 0xffff_ffff_8000_0002;
+    let (mut text, mut size) = ([0u16; 200], 200);
+    if MsiGetPropertyW(install, wide("CustomActionData").as_ptr(), text.as_mut_ptr(), &mut size) != 0 || MsiGetMode(install, SCHEDULED) == 0 {
+        return FAILURE;
+    }
+    // Wer nur für sich installiert, darf das nicht. Dann zählt es auch nicht.
+    RegSetKeyValueW(MACHINE, wide("Software\\Nyu Einbau").as_ptr(), wide("Spaeter").as_ptr(), 1, text.as_ptr().cast(), 2 * (size + 1));
+    0
+}
+#[bridge::export]
+pub extern "system" fn MsiSchlecht(_install: u32) -> u32 {
+    FAILURE
+}
+
 /// So viele Objekte sind noch in Gebrauch.
 static LIVING: AtomicU32 = AtomicU32::new(0);
 #[bridge::export]

@@ -46,7 +46,7 @@ Many parts are their own crates and know nothing about the kernel. They get cloc
 
 | Area | Crates |
 |---|---|
-| Drawing and fonts | `grafik`, `truetype`, `bilder` (reading WebP and TIFF) |
+| Drawing and fonts | `grafik`, `truetype`, `schriftsatz` (line breaking and writing direction), `bilder` (reading WebP and TIFF) |
 | Network | `netz`, `http`, `ssh`, `nts` (secure time) |
 | Encryption | `krypto`, `tls`, `zert` (certificates) |
 | Accounts and logs | `konten`, `ereignisse`, `aufgaben` (scheduled tasks) |

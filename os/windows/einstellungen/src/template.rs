@@ -178,7 +178,7 @@ pub unsafe fn act(window: u64, what: Do) {
             page.pick = if page.known.0.is_mac() { page.known.0 } else { Template::Mac(true) };
         },
         Do::Spot(on) => page.pick = Template::Mac(on),
-        Do::Leave => return crate::act(window, Action::Page(KEYS)),
+        Do::Leave => return crate::act(window, Action::Back),
         Do::Take => {
             page.refresh();
             let (pick, (taken, fixed)) = (page.pick, page.trouble());
@@ -199,7 +199,7 @@ pub unsafe fn act(window: u64, what: Do) {
             }
             let result = change(SHORTCUT_TEMPLATE, pick.number(), clean, "").map_err(|_| "Die Vorlage ließ sich nicht speichern.");
             if result.is_ok() {
-                crate::act(window, Action::Page(KEYS));
+                crate::act(window, Action::Back);
             }
             return complain(window, result);
         }

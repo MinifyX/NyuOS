@@ -218,6 +218,12 @@ impl Page {
     pub fn title(&self) -> &'static str {
         EVENTS[self.open].name
     }
+    pub fn at(&self) -> usize {
+        self.open
+    }
+    pub fn show(&mut self, at: usize) {
+        self.open = at;
+    }
     pub fn opened(&self) -> Action {
         Action::Tone(Do::Choose(self.open))
     }

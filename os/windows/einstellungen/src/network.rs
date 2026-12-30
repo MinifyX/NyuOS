@@ -205,8 +205,6 @@ pub struct Page {
     /// Aus dem Verlauf, vielleicht ohne Regel
     others: Vec<String>,
     chosen: String,
-    /// Von welcher Seite der Benutzer zu diesem Programm kam
-    from: Option<usize>,
     looking: bool,
     /// Was in der Zeile „Adapter“ steht
     adapter: String,
@@ -343,8 +341,8 @@ impl Page {
         self.others = paths;
         self.study(window, false);
     }
-    pub fn choose(&mut self, path: String, from: usize) {
-        (self.chosen, self.from) = (path, Some(from));
+    pub fn choose(&mut self, path: String) {
+        self.chosen = path;
     }
     pub fn chosen(&self) -> &str {
         &self.chosen
@@ -364,9 +362,6 @@ impl Page {
     }
     pub fn has_chosen(&self) -> bool {
         self.program().is_some()
-    }
-    pub fn from(&self) -> usize {
-        self.from.unwrap_or(NETWORK)
     }
     pub fn title(&self) -> &str {
         self.fact(&self.chosen).map_or(file_name(&self.chosen), |fact| &fact.name)
@@ -606,7 +601,7 @@ impl Page {
                 }
                 if nets & net != 0 {
                     round(dc, &tick, 6, color(ACCENT), color(ACCENT));
-                    face::icon(dc, &tick.grown(-3), sign::CHECK, ON_ACCENT, ACCENT);
+                    gui::tick(dc, &tick, grafik::washed(ON_ACCENT, crate::tint()));
                 } else {
                     round(dc, &tick, 6, color(SURFACE), color(CONTROL));
                 }
@@ -641,7 +636,7 @@ pub unsafe fn act(window: u64, what: Do) {
     if let Do::Open(at) = what {
         let Some(one) = app.network.programs.get(at) else { return };
         let path = one.path.clone();
-        app.network.choose(path, app.page);
+        app.network.choose(path);
         return crate::act(window, Action::Page(PROGRAM));
     }
     if what == Do::Folder {
@@ -682,6 +677,10 @@ pub unsafe fn act(window: u64, what: Do) {
     let actions = match what {
         Do::Allow(incoming, net) => {
             let Some(nets) = (if incoming { one.enter } else { one.out }) else { return };
+            // Der Haken kommt erst nach dem Ja auf der Karte.
+            if let Some((area, _)) = app.items(&size(window)).into_iter().find(|item| item.1 == Action::Network(what)) {
+                gui::write_tick(window, &area, 60_000);
+            }
             let nets = u32::from(nets ^ net);
             vec![if nets == 0 { RULE_DENY } else { RULE_ALLOW | nets << RULE_NETS } | if incoming { RULE_INCOMING } else { 0 }]
         }
@@ -715,7 +714,7 @@ pub unsafe fn settle(window: u64) {
     app.network.study(window, false);
     app.hot = None;
     if matches!(app.page, PROGRAM | PEERS) && !app.has_program() {
-        return crate::act(window, Action::Page(app.network.from()));
+        return crate::act(window, Action::Back);
     }
     if matches!(app.focus, Action::Network(Do::Open(_))) || !app.items(&size(window)).iter().any(|item| item.1 == app.focus) {
         app.focus = app.home();

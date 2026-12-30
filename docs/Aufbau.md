@@ -46,7 +46,7 @@ Viele Teile sind eigene Crates und wissen nichts vom Kernel. Uhr, Zufall und Ger
 
 | Bereich | Crates |
 |---|---|
-| Zeichnen und Schrift | `grafik`, `truetype`, `bilder` (WebP und TIFF lesen) |
+| Zeichnen und Schrift | `grafik`, `truetype`, `schriftsatz` (Umbruch und Schreibrichtung), `bilder` (WebP und TIFF lesen) |
 | Netzwerk | `netz`, `http`, `ssh`, `nts` (sichere Uhrzeit) |
 | Verschlüsselung | `krypto`, `tls`, `zert` (Zertifikate) |
 | Konten und Protokolle | `konten`, `ereignisse`, `aufgaben` (geplante Aufgaben) |

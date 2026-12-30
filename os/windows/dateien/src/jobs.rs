@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Die Warteschlange: Ein Thread arbeitet einen Auftrag nach dem anderen ab, das Fenster schaut nur zu.
-use crate::disk::{spawn, Real};
-use alloc::{boxed::Box, collections::VecDeque, string::String, vec::Vec};
+use crate::{disk::{self, spawn, Real}, store};
+use alloc::{boxed::Box, collections::VecDeque, format, string::String, vec::Vec};
 use client::{kernel32::{GetTickCount64, Sleep}, Mutex};
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use ordner::{work::*, Path};
+use restzeit::{Amount, Estimate, Price};
 
 /// Fertig: Auftrag samt Ergebnis (`Done`). Fortschritt und Fragen holt sich das Fenster selbst.
 pub const FINISHED: u32 = 0x8001;
@@ -37,6 +38,9 @@ pub struct State {
     pub worked: u64,
     pub waiting: usize,
     pub question: Option<Question>,
+    pub estimate: Option<Estimate>,
+    /// Wann es zuletzt weiterging
+    pub moved: u64,
 }
 struct Queue {
     orders: VecDeque<Order>,
@@ -45,7 +49,7 @@ struct Queue {
     answer: Option<(Choice, bool)>,
 }
 static QUEUE: Mutex<Queue> = Mutex::new(Queue { orders: VecDeque::new(), running: false, state: State { title: String::new(), pane: 0, now: Vec::new(),
-    progress: Progress { files: 0, all_files: 0, bytes: 0, all_bytes: 0 }, worked: 0, waiting: 0, question: None }, answer: None });
+    progress: Progress { files: 0, all_files: 0, bytes: 0, all_bytes: 0, counting: false }, worked: 0, waiting: 0, question: None, estimate: None, moved: 0 }, answer: None });
 const RUN: u8 = 0;
 const PAUSE: u8 = 1;
 const STOP: u8 = 2;
@@ -118,9 +122,19 @@ impl Control for Watcher {
         }
         let time = unsafe { GetTickCount64() };
         let mut queue = QUEUE.lock();
-        queue.state.worked += time - self.last;
+        let state = &mut queue.state;
+        if !progress.counting {
+            state.worked += time - self.last;
+            let amount = |files, bytes| Amount { files, bytes };
+            if let Some(estimate) = &mut state.estimate {
+                estimate.see(state.worked, amount(progress.files, progress.bytes), amount(progress.all_files, progress.all_bytes));
+            }
+        }
         self.last = time;
-        queue.state.progress = *progress;
+        if state.progress != *progress {
+            state.moved = time;
+        }
+        state.progress = *progress;
         if queue.state.now != now {
             queue.state.now = now.to_vec();
         }
@@ -147,6 +161,37 @@ impl Control for Watcher {
         }
     }
 }
+/// Was ein Gerät beim letzten Mal gekostet hat, liegt hier. Dateinamen stehen nie darin.
+const PRICES: &str = r"Software\NyuOS\Tempo";
+/// Mehr Geräte merkt es sich nicht.
+const DEVICES: usize = 200;
+
+/// Unter diesem Namen merkt es sich den Preis: was geschieht und auf welchen Datenträgern
+fn device(task: &Task) -> Option<String> {
+    let (what, from, to) = match task {
+        Task::Copy { from, to } => ("Kopieren", from.first()?, to),
+        Task::Move { from, to } => ("Verschieben", from.first()?, to),
+        Task::Delete(all) => ("Löschen", all.first()?, all.first()?),
+        Task::Pack { from, to } => ("Packen", from.first()?, to),
+        Task::Unpack(from) => ("Entpacken", from, from),
+        _ => return None,
+    };
+    let (from, to) = (disk::serial(from)?, disk::serial(to)?);
+    Some(format!("{what} {from:08x} {to:08x}"))
+}
+fn known(device: &str) -> Option<Price> {
+    let number = |part| store::number(PRICES, &format!("{device} {part}"));
+    Price::unpack([number("Datei")?, number("Byte")?])
+}
+fn remember(device: &str, price: Price) {
+    let old = store::numbers(PRICES);
+    if old.len() >= 2 * DEVICES {
+        old.iter().for_each(|one| store::remove(PRICES, &one.0));
+    }
+    for (part, value) in ["Datei", "Byte"].into_iter().zip(price.pack()) {
+        store::set_number(PRICES, &format!("{device} {part}"), value);
+    }
+}
 fn work() {
     loop {
         let order = {
@@ -157,11 +202,17 @@ fn work() {
                 return;
             };
             WISH.store(RUN, SeqCst);
-            queue.state = State { title: order.title.clone(), pane: order.pane, ..State::default() };
+            queue.state = State { title: order.title.clone(), pane: order.pane, moved: unsafe { GetTickCount64() }, ..State::default() };
             order
         };
+        let device = device(&order.task);
+        QUEUE.lock().state.estimate = Some(Estimate::new(device.as_deref().and_then(known)));
         let mut watcher = Watcher { always: None, last: unsafe { GetTickCount64() } };
         let outcome = run(&mut Real, &mut watcher, &order.task);
+        let learned = QUEUE.lock().state.estimate.as_ref().and_then(Estimate::learned);
+        if let (Some(device), Some(price)) = (device, learned) {
+            remember(&device, price);
+        }
         let window = order.window;
         let done = Box::into_raw(Box::new(Done { order, outcome }));
         unsafe {

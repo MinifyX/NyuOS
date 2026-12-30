@@ -11,7 +11,7 @@ It does the following, in order:
 1. It collects randomness from the CPU, the firmware and the timestamp counter.
 2. It looks for free memory for the kernel and puts it there. The address the kernel later runs at is random on every boot. This is called KASLR and makes attacks harder.
 3. It builds page tables. They define which address belongs to which memory and what is allowed there. Code is executable but not writable. Data is never executable.
-4. If the boot medium has the file `\NYUOS\C.IMG`, it loads it into RAM. This way NyuOS boots from an ISO or a USB stick without touching the hard disk.
+4. If the boot medium has the file `\NYUOS\C.IMG`, it loads it into RAM, in pieces of 1 MiB wherever there is room. The kernel puts them together. This way NyuOS boots from an ISO or a USB stick without touching the hard disk.
 5. It sets up the screen. It prefers the resolution that the monitor itself reports as its best.
 6. It reads the clock, the ACPI tables and information about the machine.
 7. It exits the firmware and jumps into the kernel.
@@ -32,7 +32,7 @@ Both programs use the same description from `os/bootinfo`:
 | `acpi`, `smbios` | Where the hardware tables are |
 | `edid` | What the monitor says about itself |
 | `time` | Date and time from the firmware |
-| `disk`, `disk_size` | The RAM disk, if there is one |
+| `disk`, `disk_size` | List of the pieces of the RAM disk and its size, if there is one |
 | `show_text` | Whether messages are shown instead of the splash screen |
 | `seed` | Seed for the random generator. The kernel erases it after reading |
 
@@ -52,8 +52,8 @@ The entry point is `_start`. It switches to its own stack, which has a guard pag
 | Splash screen | Runs on the side. The boot never waits for it |
 | Power off, USB, virtio, disks | Drive C and further drives |
 | Accounts, clock, malware protection, logging | Services that need files |
-| Network, pipes, timers | Everything programs need to communicate |
-| User interface | The desktop comes last |
+| Network, sound, pipes, timers | Everything programs need to communicate |
+| User interface | The desktop comes last. On the first boot it opens the setup |
 
 The order is not arbitrary. For example, the heap needs randomness first, and threads need a clock.
 

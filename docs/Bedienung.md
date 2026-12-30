@@ -30,7 +30,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 ## Desktop
 
 - **Taskleiste oder Dock:** Unten liegt die Leiste mit deinen Programmen. In den Einstellungen unter „Aussehen“ machst du ein Dock daraus oder legst sie an einen anderen Rand.
-- **Hell, gedämpft, dunkel:** Das wählst du in den Einstellungen ganz oben unter „Aussehen“. „Nach Uhrzeit“ wird ab 16 Uhr langsam ruhiger, ab 20 Uhr dunkel und ab 22 Uhr ganz dunkel. Um 7 Uhr ist es wieder hell. Die vier Zeiten ziehst du auf der Seite „Nach Uhrzeit“ dorthin, wo sie passen. Mit „Nach Sonnenstand“ richten sie sich nach Auf- und Untergang der Sonne. Als Ort gilt die Stadt deiner Zeitzone, er bleibt auf diesem PC. Beim Tippen und im Vollbild wartet der Wechsel, bis du eine Pause machst. Browser und Webseiten machen mit, andere fremde Programme bleiben hell. „Fremde Programme dämpfen“ macht sie im Dunkeln weniger grell.
+- **Hell, gedämpft, dunkel:** Das wählst du in den Einstellungen ganz oben unter „Aussehen“. „Nach Uhrzeit“ wird ab 16 Uhr langsam ruhiger, ab 20 Uhr dunkel und ab 22 Uhr ganz dunkel. Der Strich mit dem Punkt zeigt, wo der Tag gerade steht. Morgens geht es genauso sanft zurück: ab 3 Uhr weg von ganz dunkel, ab 5 Uhr nur noch ruhiger, um 7 Uhr ganz hell. Verschiebst du „hell“, geht der ganze Morgen mit. Die vier Zeiten ziehst du auf der Seite „Nach Uhrzeit“ dorthin, wo sie passen. Mit „Nach Sonnenstand“ richten sie sich nach Auf- und Untergang der Sonne. Als Ort gilt die Stadt deiner Zeitzone, er bleibt auf diesem PC. Beim Tippen und im Vollbild wartet der Wechsel, bis du eine Pause machst. Browser und Webseiten machen mit, andere fremde Programme bleiben hell. „Fremde Programme dämpfen“ macht sie im Dunkeln weniger grell.
 - **Deine Farbe:** In den Einstellungen unter „Aussehen“ und „Einfärben“ wählst du „Eine Farbe“. Sie gilt für Symbole, Knöpfe und die Programme von NyuOS. Mit „Aus dem Hintergrundbild“ nimmt NyuOS die kräftigste Farbe deines Bilds und wechselt sie mit ihm. Wählst du selbst eine Farbe, bleibt es bei der.
 - **Programm öffnen:** Das Symbol hüpft in der Leiste, bis das Fenster da ist. Dauert es länger oder klappt es nicht, steht es darüber.
 - **Suche:** Starttaste und Leertaste oder die Lupe in der Leiste öffnen sie in der Mitte des Bildschirms. Sie findet Programme, Einstellungen und Dateien, und sie rechnet: `149 € - 19 %` ergibt gleich das Ergebnis, Enter kopiert es. Im Internet sucht sie erst, wenn du diese Zeile wählst.
@@ -49,7 +49,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 - **Wohlbefinden:** Das Programm hilft dir, wenn du beim Scrollen hängen bleibst. Ab Werk ist alles aus. „Erinnern“ zeigt eine Karte, wenn du zehn Minuten am Stück scrollst oder deine Zeit für eine Seite um ist. „Streng“ holt nach zehn Sekunden dein anderes Programm nach vorn, hält ein Video an und legt das Fenster klein an den Rand. Geschlossen wird dabei nie etwas, und mit „Ich brauche es kurz“ bleiben dir zwei Minuten. Bei einem Video fragt NyuOS einmal, ob es für die Arbeit ist. Gezählt wird je Seite über alle Browser zusammen, private Fenster zählen nie.
 - **Fokuszeiten und Pausen:** In „Wohlbefinden“ legst du Zeiten fest, in denen „Nicht stören“ von selbst an ist, und welche Programme trotzdem melden dürfen. Unter „Gut zu dir“ erinnert dich NyuOS ans Ausruhen der Augen, ans Aufstehen und ans Trinken. Nach „Feierabend“ ist Ruhe, und die Farben werden wärmer.
 - **Name des PCs:** Den änderst du in den Einstellungen unter „Über dieses System“. Er gilt sofort, ohne Neustart. Dafür brauchst du Administratorrechte.
-- **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“.
+- **Hintergrund:** Rechtsklick auf den Desktop, dann „Hintergrundbild ändern“. Wird es dunkel, geht der helle Ring langsam in seine Nachtfassung über. Für jedes andere Bild wählst du unter „Im Dunkeln“ ein zweites, dann blendet NyuOS über den Abend vom einen ins andere. Ohne zweites wird dein Bild nur dunkler.
 - **Bild bewegen:** Unter „Pinsel“ im Editor für Desktop und Sperrbildschirm malst du Effekte auf das Bild. Der „Zauberstab“ zeigt beim Darüberfahren, was zusammengehört, etwa Himmel oder Wasser, ein Klick legt den Effekt darauf. Der „Pinsel“ malt frei. Mit dem „Füller“ setzt du Punkte: Klicken macht eine Ecke, Ziehen eine Kurve, Enter beendet die Linie. „Wellen“ und „Wind“ bewegen das Bild selbst, „Prisma“ zieht Regenbogenstreifen, „Schein“ leuchtet.
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
@@ -96,7 +96,7 @@ Viele Namen aus Windows gehen auch hier: `taskmgr` öffnet den Systemmonitor, `c
 
 Solange das Feld leer ist, steht dort, was du zuletzt geöffnet hast. Mit Entf nimmst du eine Zeile heraus.
 
-Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verlangen nie, dass du hier etwas einfügst. Ordner im Netzwerk (`\\server\ordner`) gehen noch nicht.
+Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verlangen nie, dass du hier etwas einfügst. Ordner im Netzwerk (`\\server\ordner`) öffnet „Dateien“.
 
 ## Eingabezeile
 
@@ -146,9 +146,27 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 - Ein installiertes Programm steht im Startmenü. Mit Rechtsklick und „Entfernen …“ verschwindet es wieder, NyuOS fragt vorher nach.
 - Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
 
+Ältere Programme kommen oft als `.msi`, dem Paket des Windows Installers. Auch da genügt ein Doppelklick.
+
+- NyuOS zeigt eine Karte mit dem Namen des Pakets. Erst mit deinem Ja installiert es für alle. Von wem das Paket kommt, kann NyuOS bei `.msi` noch nicht prüfen, deshalb tippst du das Ja ein.
+- Bringt das Paket eigene Fenster mit, kommen die zuerst. Dort wählst du etwa den Ordner und was installiert wird. Erst danach fragt die Karte.
+- Geht etwas schief, nimmt NyuOS alles zurück, bis auf das, was eigene Programme des Pakets getan haben.
+- Reparieren und entfernen kannst du das Programm in der Konsole, mit `msiexec /f` oder `msiexec /x` und dahinter der Datei. `msiexec /?` zeigt mehr.
+
 ## Ordner im Netz
 
-Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole. Danach stehen sie als Laufwerk in „Dateien“. Ein Fenster dafür kommt noch.
+Ordner auf einem NAS oder einem anderen PC stehen in „Dateien“ links unter „Netzwerk“.
+
+1. Klick auf „Netzwerk“ und dann auf „Verbinden“.
+2. Gib den Namen oder die IP-Adresse ein, dazu deinen Benutzernamen und dein Kennwort auf dem Gerät.
+3. Hake an, welche Freigaben du brauchst. Den Laufwerksbuchstaben kannst du ändern.
+
+- Die Seite „Netzwerk“ zeigt verbundene Laufwerke und die Geräte, bei denen du schon einmal warst. Dort siehst du ihre Freigaben, meldest dich an und wieder ab.
+- NyuOS sucht nicht von selbst nach Geräten im Netz. Beim ersten Mal gibst du die Adresse also ein.
+- Antwortet ein Gerät nicht, hört NyuOS nach einigen Sekunden auf. Abbrechen geht jederzeit.
+- Mit „Anmeldung merken“ liegt dein Kennwort verschlüsselt in deinem Konto.
+
+In der Konsole geht es auch:
 
 | Befehl | Was er macht |
 |---|---|
@@ -160,6 +178,17 @@ Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole.
 - Das Laufwerk ist nach dem Anmelden wieder da. Mit `/persistent:no` gilt es nur bis dahin.
 - NyuOS speichert dein Kennwort verschlüsselt und verbindet nur in dem Netz, in dem du das Laufwerk eingerichtet hast.
 - Es geht mit SMB 2.1 bis 3.1.1. Die Übertragung ist immer unterschrieben, und ab SMB 3 verschlüsselt, wenn der Server das kann.
+
+## Kopieren und Verschieben
+
+Dauert etwas länger, siehst du in „Dateien“ unten einen Streifen mit Balken und Restzeit. Auf dem Schreibtisch ist es eine kleine Karte.
+
+- NyuOS zählt zuerst, wie viel es ist. Danach rechnet es mit der Zeit je Datei und je Byte. Viele kleine Dateien dauern nämlich länger als eine große.
+- Ist die Schätzung noch unsicher, steht dort eine Spanne wie „Noch 2 bis 5 Minuten“.
+- Läuft ein Regenbogen über den Balken, ist seit dem letzten Mal wirklich etwas fertig geworden. Kommt nichts mehr, steht das da.
+- Das Zeichen mit der Kurve klappt den Verlauf auf: Tempo, Dateien je Sekunde und wann es fertig ist.
+
+NyuOS merkt sich je Laufwerk, wie schnell es war. Das bleibt auf deinem PC, Dateinamen stehen nicht dabei.
 
 ## Mitgelieferte Programme
 

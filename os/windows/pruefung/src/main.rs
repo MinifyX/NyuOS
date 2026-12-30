@@ -37,6 +37,8 @@ mod remains;
 mod remote;
 mod desktops;
 mod detours;
+#[allow(clashing_extern_declarations)]
+mod direct;
 mod policies;
 mod firmware;
 #[path = "../../einstellungen/src/hardware.rs"]
@@ -67,6 +69,11 @@ mod old;
 mod certs;
 mod ciphers;
 mod inet;
+mod installs;
+#[allow(clashing_extern_declarations)]
+mod ink;
+#[allow(clashing_extern_declarations)]
+mod paragraphs;
 mod options;
 mod order;
 mod sspi;
@@ -77,6 +84,7 @@ mod fibers;
 mod narrows;
 mod odds;
 mod packed;
+mod papers;
 mod placing;
 mod stubs;
 mod pipes;
@@ -105,6 +113,7 @@ mod updater;
 mod music;
 mod setups;
 mod webview;
+mod pakete;
 mod named;
 mod ground;
 mod cycles;
@@ -391,6 +400,16 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             kept_keys::run();
         }
         "dom" => same(&dom::run(), include_str!("dom.txt")),
+        "einbau" => {
+            installs::run();
+            say!("Installieren: OK");
+        }
+        "einbau-allein" => installs::alone(),
+        "einbau-fenster" | "einbau-nein" | "einbau-ja" | "einbau-weg" => installs::asked(&mode[7..]),
+        "paketdatenbank" => {
+            same(&pakete::run(), include_str!("pakete.txt"));
+            say!("Paketdatenbanken: OK");
+        }
         "kleinigkeiten" => {
             same(&odds::run(), include_str!("odds.txt"));
             same(&compound::run(), include_str!("compound.txt"));
@@ -440,6 +459,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&ground::run(), include_str!("ground.txt"));
             say!("Kleinigkeiten: OK");
         }
+        "drucken" => papers::run(),
         "zeichnen" => {
             drawn(&curves::run(), include_str!("curves.txt"));
             drawn(&mapping::run(), include_str!("mapping.txt"));
@@ -450,6 +470,16 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             drawn(&pictures::run(), include_str!("pictures.txt"));
             say!("Zeichnen: OK");
         }
+        "direct2d" => {
+            ink::alike(&direct::run(), include_str!("direct.txt"), direct::MOST);
+            say!("Direct2D: OK");
+        }
+        "direct2d-zeigen" => crate::print(direct::run()),
+        "absatz" => {
+            ink::alike(&paragraphs::run(), include_str!("paragraphs.txt"), paragraphs::MOST);
+            say!("Absätze: OK");
+        }
+        "absatz-zeigen" => crate::print(paragraphs::run()),
         "kurven-zeigen" => crate::print(curves::run()),
         "abbildung-zeigen" => crate::print(mapping::run()),
         "reste-zeigen" => crate::print(remains::run()),
@@ -906,13 +936,13 @@ unsafe fn texts() {
     assert!(GetProcAddress(shell, 680 as *const u8) == GetProcAddress(shell, c"IsUserAnAdmin".as_ptr().cast()) && GetProcAddress(shell, 681 as *const u8) == 0);
     assert!(LoadLibraryA(c"fehlt.dll".as_ptr().cast()) == 0 && GetLastError() == 126);
     assert!(LoadLibraryA(c"C:\\Willkommen.txt".as_ptr().cast()) == 0 && GetLastError() == 193);
-    // Auch mit vollem Pfad, und ohne Drucker ist die Liste leer statt nicht vorhanden.
+    // Auch mit vollem Pfad. Was es für Drucker gibt, prüft `papers`.
     let spool = LoadLibraryA(c"C:\\Windows\\System32\\winspool.drv".as_ptr().cast());
     let list = GetProcAddress(spool, c"EnumPrintersA".as_ptr().cast());
     assert!(spool != 0 && spool == LoadLibraryA(c"winspool.drv".as_ptr().cast()) && list != 0);
     let list: unsafe extern "system" fn(u32, nt::Word, u32, nt::Word, u32, *mut u32, *mut u32) -> i32 = core::mem::transmute(list as usize);
     let (mut needed, mut count) = (9, 9);
-    assert!(list(2, 0, 4, 0, 0, &mut needed, &mut count) == 1 && (needed, count) == (0, 0));
+    assert!(list(2, 0, 4, 0, 0, &mut needed, &mut count) == 0 && needed > 0 && count == 0 && GetLastError() == 122);
     let length = GetModuleFileNameA(0, bytes.as_mut_ptr(), 60) as usize;
     assert!(&bytes[..length] == br"C:\Programme\pruefung.exe");
     assert!(GetModuleFileNameA(0, bytes.as_mut_ptr(), 5) == 5 && GetLastError() == 122 && &bytes[..5] == b"C:\\P\0");

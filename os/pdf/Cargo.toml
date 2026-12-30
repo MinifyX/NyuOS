@@ -1,0 +1,12 @@
+[package]
+name = "pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+ordner = { path = "../ordner" }
+truetype = { path = "../truetype" }

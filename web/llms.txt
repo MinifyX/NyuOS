@@ -16,13 +16,14 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - „Klang bearbeiten“: macht aus einer Aufnahme (WAV oder FLAC) einen Klang fürs System. Es findet den Klang selbst, schneidet ihn zu, nimmt das Rauschen weg und gleicht die Lautstärke an
 - Effekte auf Hintergrundbild und Sperrbild malen: mit Zauberstab (nimmt ähnliche Farben), Pinsel oder Füller. Es gibt unter anderem Prisma, Wind, Wellen, Sterne, Schnee und Schein
 - Kontrollzentrum, dessen Kacheln man verschieben, herausnehmen und dazuholen kann
-- Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten
-- Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird bisher in der Konsole mit `net use`
+- Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten. Beim Kopieren, Verschieben und Löschen steht dort die Restzeit, auf Wunsch mit Verlauf
+- Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
+- MSI-Pakete: installieren, reparieren und entfernen, auch mit den Fenstern aus dem Paket. Geprüft bisher nur mit eigenen Paketen, Patches und Aktionen in VBScript oder JScript fehlen noch
 - MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren und stehen danach im Startmenü. Apps mit begrenzten Rechten und Pakete aus dem Microsoft Store gehen noch nicht
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
 - Symbole, Einstellungen und die eigenen Programme lassen sich in einer Farbe einfärben, selbst gewählt oder aus dem Hintergrundbild, ab Werk aus
-- Helles, gedämpftes und dunkles Aussehen, von Hand oder nach Uhrzeit. Browser und Webseiten machen mit, andere fremde Programme bleiben hell
+- Helles, gedämpftes und dunkles Aussehen, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Der Hintergrund blendet dabei vom Bild für den Tag in das für den Abend. Browser und Webseiten machen mit, andere fremde Programme bleiben hell
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
 - Netzwerk mit Firewall, die vor dem ersten Zugriff eines Programms fragt, getrennt für private Netzwerke, Domänen und öffentliche Netzwerke. Dazu ein abschaltbarer Verlauf je Programm, der nur auf dem Rechner bleibt. Die IPv4-Adresse kommt vom Router oder lässt sich selbst eintragen
 - In fremden Netzen eine zufällige MAC-Adresse und kein PC-Name, je Netz einstellbar. Dazu Meldungen bei Anzeichen fürs Mithören, etwa wenn zwei Geräte für den Router antworten
@@ -42,15 +43,16 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was fehlt
 
-- Browser, WLAN, MSI-Installer und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser, WLAN und 3D-Grafik. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Verlässlicher Betrieb auf echten PCs
 
 ## Was geplant ist
 
-- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Video, Drucken, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
+- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (Paketverwaltung, Video, echte Drucker, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
 - Danach VS Code und Discord und 3D-Grafik mit DirectX 11
 - Umsteigen von Windows und vom Mac: Beim Einrichten holt NyuOS die Daten von der angesteckten alten Festplatte (bei BitLocker mit dem Wiederherstellungsschlüssel) oder vom laufenden alten Rechner per LAN oder WLAN, ohne Internet und ohne Konto. Dazu ein kleines Programm für Windows, das NyuOS auf demselben PC daneben einrichtet. Windows bleibt, bis man es selbst entfernt. Noch nicht angefangen
-- Ton: mehrere Ausgaben und mehrere Mikrofone zugleich, 3D-Ton über Kopfhörer, Künstlermodus ohne jede Bearbeitung, eigene Mischung für den Stream, Mischpulte wie RØDECaster Pro II und GoXLR ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO, Bluetooth-Kopfhörer mit gutem Klang im Gespräch. Aufnehmen geht schon, NyuOS fragt vorher je Programm
+- Beleuchtung: Tastatur, Maus, Lüfter, RAM und Mainboard mit OpenRGB, ohne Programm des Herstellers
+- Ton: mehrere Ausgaben und mehrere Mikrofone zugleich, 3D-Ton über Kopfhörer, Künstlermodus ohne jede Bearbeitung, eigene Mischung für den Stream, eingebautes Soundboard für eigene Klangdateien, Mischpulte wie RØDECaster Pro II und GoXLR ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO, Bluetooth-Kopfhörer mit gutem Klang im Gespräch. Aufnehmen geht schon, NyuOS fragt vorher je Programm
 - Den Kernel soll es auch einzeln geben, damit andere ein eigenes System darauf bauen können
 - Dokumente aus Scannen, Drucken und Mail in Paperless-ngx, Papra, UwUDocs, Nextcloud und anderen offenen Systemen ablegen und über die Suche wiederfinden, mit offener Schnittstelle für alle übrigen
 - Ein Kennwort-Manager, der ohne Server auf dem eigenen PC läuft und sich auf Wunsch mit Vaultwarden, Bitwarden oder UwULock abgleicht
@@ -80,7 +82,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 - Ein Infobereich neben der Uhr, der alles, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch zeigt und sich auch beenden lässt. Noch nicht angefangen
 - Ein Standardordner für Spiele: einmal festlegen, NyuOS richtet Launcher wie Steam und Epic Games darauf ein. Noch nicht angefangen
 - Auf der Startseite im Dateimanager auch NAS und USB-Sticks und auf Wunsch Mello beim Heraussuchen. Noch nicht angefangen
-- Eine gemeinsame Ladeanzeige für NyuOS und die eigenen Apps, mit Restzeiten, die näher an der Wirklichkeit liegen: gerechnet mit Anzahl und Größe der Dateien und dem gemerkten Tempo des Laufwerks, ohne KI. Ist sie unsicher, zeigt sie eine Spanne. Aufgeklappt zeigt sie den Verlauf des Tempos als Kurve und was gerade bremst. Noch nicht angefangen
+- Eine gemeinsame Ladeanzeige für NyuOS und die eigenen Apps, mit Restzeiten, die näher an der Wirklichkeit liegen: gerechnet mit Anzahl und Größe der Dateien und dem gemerkten Tempo des Laufwerks, ohne KI. Ist sie unsicher, zeigt sie eine Spanne. Aufgeklappt zeigt sie den Verlauf des Tempos als Kurve und was gerade bremst. In „Dateien“ geht das beim Kopieren, Verschieben und Löschen schon, nur nicht, was bremst. In den anderen Apps noch nicht
 - Kein Tracking, Fehlerberichte sind ab Werk aus
 
 ## Abgrenzung
@@ -109,6 +111,7 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [Fragen und Antworten](https://nyuos.de/fragen/)
 - [Wiki](https://wiki.nyuos.de/): NyuOS ausprobieren, bedienen und bauen, dazu der Aufbau des Kernels
 - [Wiki in English](https://wiki.nyuos.de/en/): the same pages in English
+- [Design](https://nyuos.de/design/) ([English](https://nyuos.de/en/design/)): Farben, Schrift, Zeichen, Bausteine und Bewegungen zum Ausprobieren, in Hell, Gedämpft und Dunkel
 - [Gestaltung](https://wiki.nyuos.de/gestaltung/): Kurzfassung der Regeln für das Aussehen von NyuOS
 - [What works](https://nyuos.de/en/what-works/), [Downloads](https://nyuos.de/en/downloads/) and [FAQ](https://nyuos.de/en/faq/) in English
 - [Code von NyuOS](https://github.com/MinifyX/NyuOS): Kernel, Programme, Tests und diese Webseite

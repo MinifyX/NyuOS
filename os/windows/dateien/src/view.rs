@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, disk, folder::*, jobs, layer, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::key_of, art, connect, disk, folder::*, layer, net, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
-use ordner::{link::is_link, names::*, work::Info, Path};
+use ordner::{link::is_link, names::*, work::Info};
 
 pub const TABS: i32 = tabs::HEIGHT;
 const BAR: i32 = 50;
 const STATUS: i32 = 32;
-const JOB: i32 = 62;
 const SIDE: i32 = 230;
 const PREVIEW: i32 = 272;
 const HEAD: i32 = 32;
 const LINE: i32 = 34;
 /// Überschrift einer Gruppe
 const GROUP: i32 = 34;
+/// So viel Rahmen liegt zwischen zwei Ordnern nebeneinander.
+const GAP: i32 = 12;
 /// Darunter fällt die Seitenleiste weg.
 const NARROW: i32 = 640;
 const RIGHT: u32 = LEFT | 2;
@@ -43,6 +44,10 @@ pub fn time([year, month, day, hour, minute, second]: [u16; 6]) -> u64 {
     let (mut local, mut time) = (0, 0);
     let good = unsafe { SystemTimeToFileTime(&[year, month, 0, day, hour, minute, second, 0], &mut local) != 0 && LocalFileTimeToFileTime(&local, &mut time) != 0 };
     if good { time } else { 0 }
+}
+/// `14:35 Uhr`
+pub fn clock(time: u64) -> String {
+    local(time).map_or_else(String::new, |(_, parts)| format!("{}:{:02} Uhr", parts[4], parts[5]))
 }
 /// `24.12.2026 01:53`
 pub fn date(time: u64) -> String {
@@ -133,7 +138,7 @@ pub struct Layout {
     pub panes: Vec<Rect>,
     preview: Option<Rect>,
     status: Rect,
-    job: Option<Rect>,
+    pub job: Option<Rect>,
 }
 
 impl App {
@@ -141,8 +146,9 @@ impl App {
         let mut bottom = client.bottom - STATUS;
         let status = Rect::new(0, bottom, client.right, client.bottom);
         let job = self.job.as_ref().map(|_| {
-            bottom -= JOB;
-            Rect::new(0, bottom, client.right, bottom + JOB)
+            let height = self.job_height(bottom - TABS - BAR);
+            bottom -= height;
+            Rect::new(0, bottom, client.right, bottom + height)
         });
         let top = TABS + BAR;
         let side = (client.right >= NARROW).then(|| Rect::new(0, top, SIDE, bottom));
@@ -155,17 +161,20 @@ impl App {
             Rect::new(right, top, edge, bottom)
         });
         let count = self.tab().panes.len() as i32;
-        let width = (right - left) / count;
-        let panes = (0..count).map(|i| Rect::new(left + i * width, top, if i + 1 == count { right } else { left + (i + 1) * width }, bottom)).collect();
+        if count > 1 && preview.is_some() {
+            right -= GAP;
+        }
+        let width = (right - left - GAP * (count - 1)) / count;
+        let panes = (0..count).map(|i| (i, left + i * (width + GAP))).map(|(i, left)| Rect::new(left, top, if i + 1 == count { right } else { left + width }, bottom)).collect();
         Layout { side, panes, preview, status, job }
     }
     pub fn grid(&self, pane: usize, area: Rect) -> Grid {
         let split = self.tab().panes.len() > 1;
         let pane = &self.tab().panes[pane];
         let top = area.top + if split { 34 } else { 0 } + if pane.place == Place::Bin { 52 } else { 0 };
-        if pane.place == Place::Start {
+        if matches!(pane.place, Place::Start | Place::Network) {
             let body = Rect::new(area.left, top, area.right, area.bottom.max(top));
-            let page = start::Page::new(pane, body.width());
+            let page = if pane.place == Place::Network { net::page(pane, body.width()) } else { start::Page::new(pane, body.width()) };
             return Grid { head: Rect { bottom: top, ..body }, body, columns: 1, cell: (body.width(), LINE), list: true, count: pane.shown.len(), groups: Vec::new(), height: page.height, page: Some(page) };
         }
         let list = pane.view.look == Look::List;
@@ -198,22 +207,33 @@ impl App {
     }
     /// Beschreibt das ganze Fenster und zeichnet es, wenn `dc` nicht 0 ist.
     pub fn view(&self, client: Rect, dc: u64) -> Ui<'_> {
+        if let Some(connect) = &self.connect {
+            return connect::view(self, connect, client, dc);
+        }
         let mut ui = Ui::new(self, dc, client);
         if let Some(desk) = &self.desk {
             self.desk_items(desk, &mut ui);
             return ui;
         }
         let layout = self.layout(client);
-        ui.fill(client, if layout.side.is_some() { FRAME } else { SURFACE });
+        ui.fill(client, FRAME);
         for (i, &area) in layout.panes.iter().enumerate() {
+            ui.fill(area, SURFACE);
             self.draw_pane(&mut ui, i, area);
         }
         if let Some(area) = layout.preview {
             self.draw_preview(&mut ui, area);
         }
+        let sheets = layout.panes.iter().chain(&layout.preview).copied();
+        if layout.panes.len() > 1 {
+            // Zwei Ordner sind zwei Karten, jede mit eigenem Rand. Der dunklere gehört zu der, in der man gerade arbeitet.
+            for (i, sheet) in sheets.enumerate() {
+                self.draw_edge(&mut ui, &sheet, if i == self.tab().active { CONTROL } else { BORDER });
+            }
+        } else if layout.side.is_some() {
+            sheets.reduce(|all, one| all.join(&one)).into_iter().for_each(|sheet| ui.corners(&sheet, 14, FRAME, FRAME));
+        }
         if let Some(area) = layout.side {
-            let sheet = layout.panes.iter().chain(&layout.preview).copied().reduce(|all, one| all.join(&one));
-            sheet.into_iter().for_each(|sheet| ui.corners(&sheet, 14, FRAME, FRAME));
             self.draw_side(&mut ui, area);
         }
         self.draw_status(&mut ui, layout.status);
@@ -258,7 +278,7 @@ impl App {
         }
         ui
     }
-    fn glyph(&self, ui: &mut Ui, area: Rect, action: Action, lines: art::Lines, on: bool, enabled: bool) {
+    pub fn glyph(&self, ui: &mut Ui, area: Rect, action: Action, lines: art::Lines, on: bool, enabled: bool) {
         if enabled {
             ui.item(area, action);
         }
@@ -310,6 +330,8 @@ impl App {
                     _ if job(tab).is_some() => grafik::loading(canvas, x, y, 18, ui::washed(INK), unsafe { client::kernel32::GetTickCount64() }),
                     Place::Start => art::lines(canvas, art::HOME, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Bin => art::lines(canvas, art::BIN, x, y, 18, ui::washed(ACCENT)),
+                    Place::Network => art::lines(canvas, net::NET, x, y, 18, ui::washed(net::COLOR)),
+                    Place::Folder(path) if parent(path).is_none() && disk::is_far(path) => art::lines(canvas, net::NAS, x, y, 18, ui::washed(net::COLOR)),
                     Place::Folder(path) if parent(path).is_none() => art::lines(canvas, art::DRIVE, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Folder(_) => art::draw(canvas, art::Kind::Folder, x, y, 18, ui::tint()),
                 }
@@ -336,7 +358,7 @@ impl App {
         let wide = ui.client.right >= NARROW;
         let looks: &[(Action, art::Lines, bool)] = &[(Action::Look, art::LIST, false), (Action::Split, art::SPLIT, self.tab().panes.len() > 1), (Action::Preview, art::PREVIEW, self.preview_on), (Action::More, art::MORE, false)];
         for (i, &(action, lines, on)) in looks.iter().filter(|one| wide || matches!(one.0, Action::Look | Action::More)).enumerate() {
-            self.glyph(ui, Rect::sized(find.right + 6 + 38 * i as i32, area.top + 9, 32, 32), action, lines, on, action != Action::Look || pane.place != Place::Start);
+            self.glyph(ui, Rect::sized(find.right + 6 + 38 * i as i32, area.top + 9, 32, 32), action, lines, on, action != Action::Look || !matches!(pane.place, Place::Start | Place::Network));
         }
         // Das Feld selbst liegt darüber, hier steht sein Rahmen und der Text, solange es verdeckt ist.
         ui.lift(&find, BUTTON_RADIUS, SURFACE, Height::Button);
@@ -385,6 +407,13 @@ impl App {
     pub fn drops(&self, action: Action) -> bool {
         matches!(&self.drag, Drag::Files { over: Some(over), .. } if *over == action)
     }
+    /// Rand und runde Ecken einer Karte, die ihren Platz ganz ausfüllt
+    fn draw_edge(&self, ui: &mut Ui, area: &Rect, color: u32) {
+        for edge in [Rect { bottom: area.top + 1, ..*area }, Rect { top: area.bottom - 1, ..*area }, Rect { right: area.left + 1, ..*area }, Rect { left: area.right - 1, ..*area }] {
+            ui.fill(edge, color);
+        }
+        ui.corners(area, 14, FRAME, color);
+    }
     fn draw_pane(&self, ui: &mut Ui, index: usize, area: Rect) {
         let pane = &self.tab().panes[index];
         let grid = self.grid(index, area);
@@ -396,7 +425,7 @@ impl App {
             if active {
                 ui.fill(Rect { top: title.bottom - 2, ..title }, ACCENT);
             }
-            ui.write(Font::Normal, Rect { left: title.left + 16, right: title.right - 8, ..title }, if active { INK } else { MUTED }, &pane.place.title(), LEFT);
+            ui.write(if active { Font::Section } else { Font::Normal }, Rect { left: title.left + 16, right: title.right - 8, ..title }, if active { INK } else { MUTED }, &pane.place.title(), LEFT);
         }
         if self.drops(Action::Space(index)) {
             ui.round(&Rect { left: grid.body.left + 2, right: grid.body.right - 2, bottom: grid.body.bottom - 2, ..grid.body }, 6, CANVAS, CONTROL);
@@ -423,7 +452,7 @@ impl App {
             }
         }
         if let Some(page) = grid.page.as_ref().filter(|_| !pane.loading || !pane.entries.is_empty()) {
-            self.draw_start(ui, index, &grid, page, active);
+            if pane.place == Place::Network { self.draw_network(ui, index, &grid, page, active) } else { self.draw_start(ui, index, &grid, page, active) }
         }
         for at in grid.visible(pane.scroll).filter(|_| grid.page.is_none()) {
             let cell = grid.cell(at).moved(0, -pane.scroll);
@@ -434,9 +463,13 @@ impl App {
         if pane.shown.is_empty() && pane.groups.is_empty() && !pane.loading && grid.page.is_none() {
             let text = match pane.error {
                 Some(5) => "Für diesen Ordner fehlen dir die Rechte.".into(),
+                Some(53 | 59 | 64 | 121) => disk::SILENT.into(),
+                Some(67) => "Diese Freigabe gibt es dort nicht.".into(),
+                Some(2 | 3) => "Diesen Ordner gibt es nicht mehr.".into(),
                 Some(error) => format!("Dieser Ordner {}.", disk::reason(error)),
                 None if !pane.filter.is_empty() => format!("Nichts gefunden zu „{}“.", pane.filter),
                 None if pane.place == Place::Bin => "Der Papierkorb ist leer.".into(),
+                None if pane.place.is_server() => "Dieses Gerät gibt keine Ordner frei.".into(),
                 None => "Dieser Ordner ist leer.".into(),
             };
             ui.write(Font::Normal, Rect::sized(grid.body.left + 12, grid.body.top + 40, grid.body.width() - 24, 24), MUTED, &text, CENTER);
@@ -458,9 +491,6 @@ impl App {
             }
         }
         ui.clip(None);
-        if index > 0 {
-            ui.fill(Rect { right: area.left + 1, ..area }, HAIRLINE);
-        }
     }
     /// Der Griff zum Rollen, wenn nicht alles hinpasst
     pub fn thumb(&self, index: usize, grid: &Grid) -> Option<Rect> {
@@ -656,6 +686,10 @@ impl App {
                 signs::card(ui, entry.path.first() == Some(&67), left, y, CANVAS);
                 y += 60;
             }
+            _ if entry.is_net() && entry.extra != Extra::Offer => {
+                ui.sign_in(&Rect::sized(left, y, 44, 44), net::COLOR, net::NAS);
+                y += 60;
+            }
             _ => {
                 self.draw_icon(ui, entry, CANVAS, left + (width - 96) / 2, y + 10, 96);
                 y += 126;
@@ -666,7 +700,17 @@ impl App {
             y += 22;
         }
         y += 8;
-        let mut facts: Vec<(&str, String)> = alloc::vec![("Art", if entry.is_drive() { "Laufwerk".into() } else { entry.kind.text(&entry.name) })];
+        let mut facts: Vec<(&str, String)> = alloc::vec![("Art", match &entry.extra {
+            Extra::Drive { .. } => "Laufwerk".into(),
+            Extra::Share { .. } => "Netzlaufwerk".into(),
+            Extra::Device { .. } => "Gerät im Netz".into(),
+            Extra::Offer => "Freigabe".into(),
+            _ => entry.kind.text(&entry.name),
+        })];
+        if let Extra::Share { space, remote, .. } = &entry.extra {
+            facts.push(("Liegt auf", remote.clone()));
+            facts.extend(space.iter().flat_map(|space| [("Frei", size(space.1)), ("Ganz", size(space.0))]));
+        }
         if let Extra::Drive { all, free } = entry.extra {
             if all > 0 {
                 facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
@@ -677,7 +721,7 @@ impl App {
         if let Some((width, height)) = real {
             facts.push(("Bild", format!("{width} × {height}")));
         }
-        if !entry.is_drive() {
+        if !entry.is_drive() && !entry.is_net() {
             let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.shows_favorites() { "Benutzt" } else { "Geändert" };
             facts.push((when, date(entry.time)));
         }
@@ -696,7 +740,7 @@ impl App {
         let pane = self.pane();
         // Auch was in einer zugeklappten Gruppe steckt, zählt mit.
         let all = if pane.groups.is_empty() { pane.shown.len() } else { pane.groups.iter().map(|group| group.count).sum() };
-        let mut left = if pane.place == Place::Start { count(pane.entries.iter().filter(|entry| entry.is_drive()).count(), "Ort", "Orte") + &full(pane) } else { count(all, "Eintrag", "Einträge") };
+        let mut left = if pane.place == Place::Start { count(pane.entries.iter().filter(|entry| entry.is_drive()).count(), "Ort", "Orte") + &full(pane) } else if pane.place == Place::Network { net::summary(pane) } else { count(all, "Eintrag", "Einträge") };
         let selected = pane.selected().count();
         if selected > 0 {
             left += &format!(", {} ausgewählt", number(selected as u64));
@@ -712,28 +756,6 @@ impl App {
         if let Some((_, free)) = self.free {
             ui.write(Font::Normal, Rect { left: area.right - 170, right: area.right - 16, ..area }, MUTED, &format!("{} frei", size(free)), RIGHT);
         }
-    }
-    fn draw_job(&self, ui: &mut Ui, area: Rect) {
-        let Some(job) = &self.job else { return };
-        ui.fill(area, CANVAS);
-        ui.fill(Rect { bottom: area.top + 1, ..area }, HAIRLINE);
-        let paused = jobs::paused();
-        self.glyph(ui, Rect::sized(area.right - 44, area.top + 15, 32, 32), Action::Stop, art::CROSS, false, true);
-        self.glyph(ui, Rect::sized(area.right - 80, area.top + 15, 32, 32), Action::Pause, if paused { art::PLAY } else { art::PAUSE }, false, true);
-        let (left, right) = (area.left + 16, area.right - 94);
-        let mut title = job.title.clone();
-        if job.waiting > 0 {
-            title += &format!(", danach {}", count(job.waiting, "weiterer Auftrag", "weitere Aufträge"));
-        }
-        ui.text(Rect::new(left, area.top + 6, right - 190, area.top + 28), INK, &title);
-        let progress = &job.progress;
-        let (done, all) = if progress.all_bytes > 0 { (progress.bytes, progress.all_bytes) } else { (progress.files, progress.all_files.max(1)) };
-        let rest = if paused { "Angehalten".into() } else if job.question.is_some() { "Wartet auf dich".into() } else { remaining(job.worked, done, all) };
-        ui.write(Font::Normal, Rect::new(right - 190, area.top + 6, right, area.top + 28), MUTED, &rest, RIGHT);
-        let bar = Rect::new(left, area.top + 32, right, area.top + 38);
-        ui.bar(&bar, done, all, ACCENT);
-        let (files, now) = (format!("{} von {}", number(progress.files), number(progress.all_files)), text(name(&job.now)));
-        ui.text(Rect::new(left, area.top + 40, right, area.top + 60), MUTED, &format!("{files}   {now}"));
     }
     /// Karte in der Mitte, alles dahinter ist solange gesperrt.
     fn card(&self, ui: &mut Ui, width: i32, height: i32) -> Rect {
@@ -856,26 +878,17 @@ fn count_text(number: usize) -> String {
 pub fn crumbs(place: &Place) -> Vec<(String, Place)> {
     let Place::Folder(path) = place else { return alloc::vec![(place.title(), place.clone())] };
     let mut all: Vec<(String, Place)> = Vec::new();
-    let mut at: Option<Path> = Some(path.clone());
-    while let Some(path) = at {
-        at = parent(&path);
-        all.push((if path.len() <= 3 { text(&path[..2]) } else { text(name(&path)) }, Place::Folder(path)));
+    let mut at = Some(Place::Folder(path.clone()));
+    while let Some(place) = at.filter(|place| *place != Place::Start) {
+        at = net::above(&place);
+        let title = match &place {
+            Place::Folder(path) if path.len() <= 3 && path.get(1) == Some(&58) && !disk::is_far(path) => text(&path[..2]),
+            place => place.title(),
+        };
+        all.push((title, place));
     }
     all.reverse();
     all
-}
-fn remaining(worked: u64, done: u64, all: u64) -> String {
-    // In den ersten Augenblicken wäre es nur geraten.
-    if worked < 1500 || done == 0 {
-        return String::new();
-    }
-    let seconds = (u128::from(worked) * u128::from(all.saturating_sub(done)) / u128::from(done) / 1000) as u64;
-    match seconds {
-        0..=9 => "Gleich fertig".into(),
-        10..=59 => format!("Noch etwa {} Sekunden", seconds.next_multiple_of(10)),
-        60..=3599 => format!("Noch etwa {}", count(seconds.div_ceil(60) as usize, "Minute", "Minuten")),
-        _ => format!("Noch etwa {}", count(seconds.div_ceil(3600) as usize, "Stunde", "Stunden")),
-    }
 }
 /// Bricht einen langen Namen um, auch mitten im Wort.
 fn wrap(ui: &Ui, text: &str, width: i32) -> Vec<String> {

@@ -240,7 +240,7 @@ pub fn knob(row: &Rect) -> Rect {
 }
 const SIDES: [(&str, u32); 4] = [("Unten", BAR_BOTTOM), ("Oben", BAR_TOP), ("Links", BAR_LEFT), ("Rechts", BAR_RIGHT)];
 fn orders(look: u32) -> [(&'static str, u32); 3] {
-    let names = if look & BAR_SIDE >= BAR_LEFT { ["Start oben, Rest mittig", "Alles mittig", "Alles oben"] } else { ["Start links, Rest mittig", "Alles mittig", "Alles links"] };
+    let names = if look & BAR_SIDE >= BAR_LEFT { ["Start oben", "Alles mittig", "Alles oben"] } else { ["Start links", "Alles mittig", "Alles links"] };
     [(names[0], BAR_APART), (names[1], BAR_MIDDLE), (names[2], BAR_FIRST)]
 }
 const HEIGHTS: [(&str, i32); 3] = [("Klein", BAR_LOW), ("Normal", BAR_USUAL), ("Groß", BAR_HIGH)];

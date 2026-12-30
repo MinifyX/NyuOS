@@ -59,7 +59,13 @@ section { padding-top: clamp(96px, 11vw, 160px); }
 .own .l { grid-column: span 7; } .own .s { grid-column: span 5; } .own .h { grid-column: span 6; }
 .own .l img { aspect-ratio: 1.6; object-fit: cover; } .own .s img { aspect-ratio: 1.13; object-fit: cover; object-position: left; } .own .h img { aspect-ratio: 1.6; object-fit: cover; }
 .own .two { margin: 0; gap: 32px; }
-.more-list { margin: 64px 0 0; padding: 26px 0 0; border-top: 1px solid var(--line); columns: 3; column-gap: 32px; list-style: none; } .more-list li { padding: 5px 0; break-inside: avoid; }
+/* Kärtchen für alles ohne eigenes Bild. Der Schein geht vom Zeichen aus. */
+.rest { margin: 64px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.rest li { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 17px; background: radial-gradient(circle at 38px 50%, color-mix(in srgb, var(--f), transparent 82%), transparent 130px), var(--white); box-shadow: 0 1px 2px rgb(27 26 31 / .08), 0 6px 18px rgb(27 26 31 / .07); }
+.rest i { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--f), #fff 16%), var(--f)); box-shadow: 0 3px 9px color-mix(in srgb, var(--f), transparent 62%); }
+.rest svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; } .rest circle { fill: currentColor; stroke: none; }
+.rest h3 { font-size: 1.12rem; } .rest p { color: var(--soft); font-size: 1rem; line-height: 1.35; margin-top: 2px; }
+@media (min-width: 821px) and (max-width: 1080px) { .rest { grid-template-columns: repeat(2, 1fr); } }
 
 /* Schutz: der Hintergrund „Ring Nacht“ */
 .night { margin-top: clamp(96px, 11vw, 160px); padding: 120px 0; color: #fff; background: radial-gradient(circle at 78% 40%, #333d78, var(--night) 62%); overflow: clip; position: relative; }
@@ -108,7 +114,7 @@ details:last-child { border-bottom: 1px solid var(--line); }
   .bar.open { background: rgb(255 255 255 / .94); }
   .bar.open div { display: grid; flex: 1 0 100%; padding: 6px 0 4px; }
   .bar div a { height: 54px; justify-content: start; font-size: 1.25rem; font-weight: 640; }
-  .own { grid-template-columns: 1fr; gap: 44px; } .own > * { grid-column: 1 !important; } .own .s img { aspect-ratio: 1.6; } .more-list { columns: 1; }
+  .own { grid-template-columns: 1fr; gap: 44px; } .own > * { grid-column: 1 !important; } .own .s img { aspect-ratio: 1.6; } .rest { grid-template-columns: 1fr; gap: 10px; margin-top: 52px; } .rest li { padding: 13px 15px; }
   .dock button { padding: 0 16px; }
   .night .wide, .way, .two, .who, .name, .table > div { grid-template-columns: 1fr; gap: 36px; } .table > div { gap: 14px; }
   .night { padding: 84px 0; } .cards { padding-bottom: 90px; } .cards img:first-child { width: 100%; } .cards img:last-child { width: 82%; right: -8px; bottom: 30px; }

@@ -555,6 +555,8 @@ pub unsafe extern "system" fn GetFileTime(file: u64, created: *mut nt::Full, rea
     }
 }
 
+/// Platz für geholte Einträge, in Stücken zu 8 Bytes
+const READY: usize = 1024;
 /// Laufende Suche. Der Zeiger darauf ist das Handle.
 pub struct Search {
     directory: u64,
@@ -562,6 +564,9 @@ pub struct Search {
     /// So viele von `.` und `..` kommen noch. Der Kernel meldet sie nicht, Windows zeigt sie überall
     /// außer ganz oben.
     dots: usize,
+    /// Schon geholte Einträge und wo der nächste davon beginnt. Einzeln geholt, kostete jeder einen Systemaufruf.
+    ready: Vec<u64>,
+    at: Option<usize>,
 }
 /// Passt der Name zum Muster? Die Regeln kennt `ntdll`.
 unsafe fn matches(pattern: &[u16], name: &[u16]) -> bool {
@@ -606,13 +611,23 @@ impl Search {
             }
         }
         loop {
-            let mut entry = [0u64; 80];
-            let status = NtQueryDirectoryFile(self.directory, 0, 0, 0, &mut [0; 2], entry.as_mut_ptr().cast(),
-                640, FILE_DIRECTORY_INFORMATION, 1, 0, 0);
-            if status != Status::SUCCESS {
-                return Err(status);
-            }
-            let length = ((entry[7] >> 32) as usize / 2).min(288);
+            let at = match self.at {
+                Some(at) => at,
+                None => {
+                    self.ready.resize(READY, 0);
+                    let status = NtQueryDirectoryFile(self.directory, 0, 0, 0, &mut [0; 2], self.ready.as_mut_ptr().cast(),
+                        8 * READY as u32, FILE_DIRECTORY_INFORMATION, 0, 0, 0);
+                    if status != Status::SUCCESS {
+                        return Err(status);
+                    }
+                    0
+                }
+            };
+            // Jeder Eintrag beginnt bei einem Vielfachen von 8 und nennt vorn den Abstand zum nächsten, der letzte 0.
+            let entry = &self.ready[at..];
+            let next = entry[0] as u32 as usize / 8;
+            self.at = (next != 0).then_some(at + next);
+            let length = ((entry[7] >> 32) as usize / 2).min(4 * (entry.len() - 8));
             let name = core::slice::from_raw_parts(entry.as_ptr().add(8).cast::<u16>(), length);
             if matches(&self.pattern, name) {
                 return Ok(Found { attributes: entry[7] as u32, times: [entry[1], entry[2], entry[3]], size: entry[5], name: name.into() });
@@ -658,7 +673,7 @@ unsafe fn find_first(name: &[u16], data: *mut u32, put_name: unsafe fn(&Found, *
     if let Some(device) = device_name(name).filter(|_| has_folder(name)) {
         // Ein Gerät ist der einzige Fund, danach kommt nichts mehr.
         let found = Found { attributes: nt::FILE_ATTRIBUTE_ARCHIVE, times: [0; 3], size: 0, name: device.into() };
-        let search = Box::new(Search { directory: 0, pattern: Vec::new(), dots: 0 });
+        let search = Box::new(Search { directory: 0, pattern: Vec::new(), dots: 0, ready: Vec::new(), at: None });
         return if put_name(&found, data) != 0 { Box::into_raw(search) as u64 } else { INVALID_HANDLE };
     }
     let directory = match open(folder, GENERIC_READ, 7, FILE_OPEN, FILE_DIRECTORY_FILE) {
@@ -669,7 +684,7 @@ unsafe fn find_first(name: &[u16], data: *mut u32, put_name: unsafe fn(&Found, *
     };
     let folder: Vec<u16> = folder.iter().copied().chain([0]).collect();
     let top = GetFullPathNameW(folder.as_ptr(), 0, core::ptr::null_mut(), core::ptr::null_mut()) <= 4; // `C:\` und die 0
-    let mut search = Box::new(Search { directory, pattern, dots: if top { 0 } else { 2 } });
+    let mut search = Box::new(Search { directory, pattern, dots: if top { 0 } else { 2 }, ready: Vec::new(), at: None });
     match search.next() {
         Ok(found) if put_name(&found, data) != 0 => Box::into_raw(search) as u64,
         Ok(_) => INVALID_HANDLE,

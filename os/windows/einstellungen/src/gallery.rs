@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Auswahl der Hintergründe, für Schreibtisch und Sperrbild dieselbe. Auf der Seite stehen nur einige, alle stehen in der Unteransicht
 //! „Alle Hintergründe“. Eigene Bilder liegen im Ordner „Wallpaper“, hinzufügen heißt dorthin kopieren, umbenennen heißt die Datei umbenennen.
-use crate::{card, color, disk, label, lock, side, storage, wallpaper, write, Action, App, Tile, EDGE, HEAD, LINE, NAME, PICTURE, RULE, TILE_GAP};
+use crate::{card, color, disk, label, lock, look, side, storage, wallpaper, write, Action, App, Tile, EDGE, HEAD, LINE, NAME, PICTURE, RULE, TILE_GAP};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use client::{kernel32::*, last_error};
 use core::ptr::{null, null_mut};
@@ -38,10 +38,16 @@ pub enum Do {
     Rename(usize),
     /// Der Editor für den Schreibtisch
     Edit,
+    /// Die Bilder gelten jetzt für den Abend, oder wieder für den Tag.
+    Evening,
+    /// Ohne eigenes Bild für den Abend
+    NoEvening,
 }
 pub struct Gallery {
     /// Die Unteransicht ist offen.
     pub open: bool,
+    /// Ein Klick auf ein Bild nimmt es für den Abend.
+    pub evening: bool,
     /// Wo die Seite davor stand
     back: i32,
     /// Steht auf der Seite vorn. Das bleibt so, bis sie neu aufgeht, sonst rutschten die Bilder unter der Maus weg.
@@ -61,9 +67,15 @@ struct Layout {
     groups: Vec<(Rect, bool)>,
     /// Zeile „Alle Hintergründe“
     more: Option<Rect>,
-    /// Darunter „Effekte und Pinsel“
+    /// Darunter „Im Dunkeln“
+    evening: Option<Rect>,
+    /// Und „Effekte und Pinsel“
     edit: Option<Rect>,
     bottom: i32,
+}
+/// Der Knopf rechts in einer Zeile unter den Bildern
+fn on_right(row: &Rect) -> Rect {
+    Rect::new(row.right - TILE_GAP - 112, row.top + 15, row.right - TILE_GAP, row.top + 47)
 }
 /// Bild und Name darunter
 fn grid(inner: i32) -> (i32, i32, i32) {
@@ -88,7 +100,7 @@ impl Gallery {
         };
         let (find, field) = (field(0x200, FIND, 60), field(0, RENAME, 255));
         SendMessageW(find, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-        Gallery { open: false, back: 0, lead: wallpaper::chosen(), find, words: String::new(), field, renaming: None, trouble: None, accepts: false }
+        Gallery { open: false, evening: false, back: 0, lead: wallpaper::chosen(), find, words: String::new(), field, renaming: None, trouble: None, accepts: false }
     }
     pub fn is_find(&self, field: u64) -> bool {
         field == self.find
@@ -98,7 +110,7 @@ impl Gallery {
     }
     /// Eine Seite geht auf, vorn steht dieses Bild.
     pub fn enter(&mut self, lead: String) {
-        (self.open, self.lead) = (false, lead);
+        (self.open, self.evening, self.lead) = (false, false, lead);
     }
     /// Bekommt dieses Bild gerade einen neuen Namen? Ohne Umbenennen gilt das für jedes.
     pub fn is_renamed(&self, key: &str) -> bool {
@@ -114,8 +126,8 @@ impl App {
         self.gallery.open && self.page == PICTURE
     }
     /// Das gewählte Bild auf dieser Seite
-    fn picked(&self) -> &str {
-        &self.chosen
+    fn picked(&self) -> String {
+        if self.gallery.evening { wallpaper::evening_of(&self.chosen).unwrap_or_default() } else { self.chosen.clone() }
     }
     /// Einige für die Seite: das gewählte, die neuesten eigenen, dann welche von NyuOS
     fn some(&self, count: usize, own: usize) -> Vec<usize> {
@@ -173,8 +185,9 @@ impl App {
             let shown = self.some(2 * columns, columns);
             let bottom = self.lay(&mut all.tiles, &shown, (left + TILE_GAP, HEAD + 44 - self.scroll, inner), 40) + 40;
             all.more = Some(Rect::new(left, bottom, right, bottom + 62));
-            all.edit = Some(Rect::new(left, bottom + 62, right, bottom + 124));
-            all.bottom = bottom + 124;
+            all.evening = Some(Rect::new(left, bottom + 62, right, bottom + 124));
+            all.edit = Some(Rect::new(left, bottom + 124, right, bottom + 186));
+            all.bottom = bottom + 186;
         }
         all
     }
@@ -206,8 +219,14 @@ impl App {
         if let Some(more) = layout.more {
             items.push((more, Action::Gallery(Do::All)));
         }
+        if let Some(evening) = layout.evening {
+            items.push((on_right(&evening), Action::Gallery(Do::Evening)));
+            if wallpaper::evening().is_some() {
+                items.push((on_right(&evening).moved(-120, 0), Action::Gallery(Do::NoEvening)));
+            }
+        }
         if let Some(edit) = layout.edit {
-            items.push((Rect::new(edit.right - TILE_GAP - 112, edit.top + 15, edit.right - TILE_GAP, edit.top + 47), Action::Gallery(Do::Edit)));
+            items.push((on_right(&edit), Action::Gallery(Do::Edit)));
         }
         open
     }
@@ -283,17 +302,34 @@ impl App {
         label(dc, &more, "Alle Hintergründe", &format!("{own} eigene, {} von NyuOS", self.tiles.len() - own), 70);
         write(dc, GetStockObject(17), Rect { left: more.right - TILE_GAP - 70, right: more.right - TILE_GAP - 28, ..more }, MUTED, &format!("{}", self.tiles.len()), LINE | 2);
         icon(dc, more.right - TILE_GAP - 10, (more.top + more.bottom) / 2, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], MUTED);
+        if let Some(evening) = layout.evening {
+            fill(dc, &Rect::new(evening.left + TILE_GAP, evening.top, evening.right - TILE_GAP, evening.top + 1), color(HAIRLINE));
+            let (own, thumb) = (wallpaper::evening(), Rect::sized(evening.left + TILE_GAP, evening.top + 11, 62, 39));
+            look::framed(dc, &thumb, 7, SURFACE, look::day_and_night(self, (62, 39)));
+            let about = if self.gallery.evening {
+                "Klick oben das Bild dafür an".into()
+            } else if wallpaper::screen()[27] & nt::option::SHADE_KEEPS_PICTURE != 0 {
+                "Aus, das Bild bleibt immer gleich".into()
+            } else {
+                wallpaper::evening_of(&self.chosen).map_or("Dasselbe Bild, nur dunkler".into(), |key| format!("Geht über in „{}“", wallpaper::name(&key)))
+            };
+            label(dc, &Rect { left: thumb.right - TILE_GAP + 12, ..evening }, "Im Dunkeln", &about, if own.is_some() { 250 } else { 130 });
+            self.button(dc, &on_right(&evening), Action::Gallery(Do::Evening), if self.gallery.evening { "Fertig" } else { "Auswählen" });
+            if own.is_some() {
+                self.button(dc, &on_right(&evening).moved(-120, 0), Action::Gallery(Do::NoEvening), "Entfernen");
+            }
+        }
         if let Some(edit) = layout.edit {
             fill(dc, &Rect::new(edit.left + TILE_GAP, edit.top, edit.right - TILE_GAP, edit.top + 1), color(HAIRLINE));
             label(dc, &edit, "Effekte und Pinsel", "Schnee, Regen, Nebel und mehr auf dem Bild", 130);
-            self.button(dc, &Rect::new(edit.right - TILE_GAP - 112, edit.top + 15, edit.right - TILE_GAP, edit.top + 47), Action::Gallery(Do::Edit), "Gestalten");
+            self.button(dc, &on_right(&edit), Action::Gallery(Do::Edit), "Gestalten");
         }
     }
     /// Die Unteransicht
     pub unsafe fn paint_all(&self, dc: u64, client: &Rect) {
         let (normal, [large, section], layout) = (GetStockObject(17), self.fonts, self.layout(client));
         let left = side(client) + EDGE;
-        write(dc, large, Rect::new(left + 32, 16 - self.scroll, client.right - EDGE, HEAD - 16 - self.scroll), INK, "Alle Hintergründe", LINE);
+        write(dc, large, Rect::new(crate::head(dc, self, client, left + 32, self.scroll), 16 - self.scroll, client.right - EDGE, HEAD - 16 - self.scroll), INK, "Alle Hintergründe", LINE);
         let searching = !self.gallery.words.trim().is_empty();
         let empty = !self.has_own() && !searching;
         for &(area, own) in &layout.groups {
@@ -346,7 +382,7 @@ impl App {
     }
     unsafe fn tile(&self, dc: u64, area: &Rect, i: usize) {
         let (tile, action, pencil) = (&self.tiles[i], Action::Tile(i), Action::Gallery(Do::Rename(i)));
-        let chosen = tile.choice.key.eq_ignore_ascii_case(self.picked());
+        let chosen = tile.choice.key.eq_ignore_ascii_case(&self.picked());
         let (focus, renaming) = (self.keys && self.focus == action, self.is_renaming(i));
         let hot = self.hot == Some(action) || self.hot == Some(pencil);
         if chosen || focus || hot || renaming {
@@ -415,10 +451,21 @@ pub unsafe fn act(window: u64, what: Do) {
                 (app.gallery.back, app.scroll, app.focus) = (app.scroll, 0, Action::Gallery(Do::Leave));
                 SetWindowTextW(app.gallery.find, wide("").as_ptr());
             } else {
-                app.gallery.lead = app.picked().into();
+                app.gallery.lead = app.picked();
                 (app.scroll, app.focus) = (app.gallery.back, Action::Gallery(Do::All));
             }
             app.hot = None;
+            crate::reread(window);
+        }
+        Do::Evening => {
+            app.gallery.evening = !app.gallery.evening;
+            app.gallery.lead = app.picked();
+            crate::reread(window);
+        }
+        Do::NoEvening => {
+            crate::complain(window, wallpaper::choose_evening(None));
+            app.gallery.evening = false;
+            app.gallery.lead = app.picked();
             crate::reread(window);
         }
         Do::Edit => crate::editor::open(nt::lock::ON_DESKTOP),

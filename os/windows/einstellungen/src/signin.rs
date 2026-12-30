@@ -17,7 +17,7 @@ pub enum Do {
     /// Ob am Ring steht, wie viele Ziffern schon getippt sind
     Count,
 }
-const KINDS: [&str; 2] = ["Klick", "PIN oder Kennwort"];
+const KINDS: [&str; 2] = ["Klick", "PIN/Kennwort"];
 const ALWAYS: &str = "Immer so";
 
 #[derive(Default)]
@@ -109,7 +109,7 @@ impl Page {
                 label(dc, &card, "Administratorrechte", "Für Administratoren", area.width() + 12);
                 taskbar::paint_choice(app, dc, &area, action, self.text(Do::Proving));
             }
-            let about = "„PIN oder Kennwort“ heißt: was du unter „Konto › Anmelden“ eingerichtet hast. Wer kein Kennwort hat, bestätigt weiter mit einem Klick, und wer kein Administrator ist, braucht immer PIN oder Kennwort von einem.";
+            let about = "„PIN/Kennwort“ heißt: was du unter „Konto › Anmelden“ eingerichtet hast. Wer kein Kennwort hat, bestätigt weiter mit einem Klick, und wer kein Administrator ist, braucht immer PIN oder Kennwort von einem.";
             // DT_WORDBREAK
             return write(dc, normal, Rect { left: other.left + 2, ..other }, MUTED, about, 0x10);
         }

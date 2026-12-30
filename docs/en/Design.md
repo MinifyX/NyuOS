@@ -15,9 +15,9 @@ The repo has everything you need to make something that looks like NyuOS. You ca
 | `zeiger/` | Mouse pointers for Windows and macOS |
 | `hintergruende/` | Wallpapers for 16:9, ultrawide and MacBook |
 | `bewegung/ring.js` | The logo that reacts to clicks |
-| `entwuerfe/` | Approved drafts to look at and click through |
+| `entwuerfe/` | Current drafts to look at and click through |
 
-`uebersicht.html` shows everything on one page. To see it, run `python -m http.server` in the folder and open `http://localhost:8000/uebersicht.html`.
+Look at everything and try it out: [nyuos.de/en/design](https://nyuos.de/en/design/).
 
 Just want wallpapers, mouse pointers or sounds? They are ready to use under [Downloads](https://nyuos.de/en/downloads/).
 
@@ -42,6 +42,7 @@ System programs are named after what they do: "Files", "Settings", "Console".
 
 - **Rainbow:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` and `#9b5cff`, always in this order. It never carries a meaning on its own.
 - **Your own color:** In the settings you can tint everything in one color. This is off by default.
+- **Glow:** Color never glows just anywhere. In NyuOS's own programs the soft glow always comes from the icon next to the title and has its color. Cards and lists cover it and stay plain, and without an icon there is no glow.
 - **Dimmed and dark:** Dimmed turns white into a calm gray. Dark has dark surfaces and light text, and the filled button turns light. Colored icons keep their color. Dark icons get a thin light edge in the taskbar and the start menu. The change cross-fades in 420 ms. Every color has its value for each level in `grafik/src/shade.rs`, and a test checks the contrast in all of them.
 
 ## Motion
@@ -49,6 +50,9 @@ System programs are named after what they do: "Files", "Settings", "Console".
 Motion answers something a person did, or shows that the system is waiting.
 
 - Nothing that has a destination moves at a constant speed. It starts fast and arrives gently, with the curve `cubic-bezier(0.16, 1, 0.3, 1)`.
+- A check mark is written in 380 ms as if with a pen, first the short stroke, then the long one. It disappears right away.
+- A progress bar shows the share of time, not of bytes, and never goes back while copying. One sentence below says how long it will take, as a range when in doubt.
+- The rainbow runs through the bar once in 1.1 s, at most every 3 s and only when something really got done.
 - Motion never holds you up. Typing and clicking work right away, even in the middle of it.
 - With "Weniger Bewegung" (reduce motion) in the settings it goes away.
 
@@ -62,7 +66,12 @@ The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example ther
 
 ## Language
 
-Short and direct. An error says what is wrong and what you can do about it. Buttons are named after what they do.
+Short and direct. Buttons are named after what they do.
+
+- Going back always leads to the page you saw before, at the same spot. Even when a button took you to a completely different section. In front of the title you see where it leads.
+- A choice tells what it does without an explanation: "Erkennbar" (recognizable) and "Unerkannt" (unrecognized), not "real" and "random".
+- Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
+- An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
 
 ## Rights
 

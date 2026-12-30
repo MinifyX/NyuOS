@@ -387,6 +387,8 @@ struct Desktop {
     no_pointer: bool,
     /// Hintergrundbild, fertig gerechnet. Ohne Speicher dafür gibt es nur einen Verlauf.
     wallpaper: Option<Surface>,
+    /// Dahin geht es über, wenn es dunkel wird. Fehlt es, wird der Hintergrund nur dunkler.
+    evening: Option<Surface>,
     /// Selbst gewählt, nicht das vom ersten Einschalten
     own_wallpaper: bool,
     /// Die Grafikkarte zeigt es, nicht der Bildspeicher der Firmware.
@@ -624,6 +626,7 @@ fn open(screen: Framebuffer, log: &str) {
         day: Default::default(),
         no_pointer: false,
         wallpaper: None,
+        evening: None,
         own_wallpaper: false,
         on_card: false,
         on_3d: None,
@@ -1357,7 +1360,9 @@ impl Desktop {
         self.pointer = (place(self.pointer.0, before[from].left, area.left, area.right), place(self.pointer.1, before[from].top, area.top, area.bottom));
         // Hintergründe in der richtigen Größe bleiben.
         for other in &mut others {
-            other.wallpaper = self.others.iter_mut().find(|old| (old.output, old.size) == (other.output, other.size)).and_then(|old| old.wallpaper.take());
+            if let Some(old) = self.others.iter_mut().find(|old| (old.output, old.size) == (other.output, other.size)) {
+                (other.wallpaper, other.evening) = (old.wallpaper.take(), old.evening.take());
+            }
         }
         self.others = others;
         self.dock.here = 0;
@@ -2350,8 +2355,8 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
     }
     Ok(())
 }
-/// Neues Hintergrundbild. `row` füllt eine Zeile. Scheitert das, bleibt das alte.
-pub fn set_wallpaper(process: u32, size: (u64, u64), mut row: impl FnMut(i32, &mut [grafik::Color]) -> Result<(), Status>)
+/// Neues Hintergrundbild. `row` füllt eine Zeile. Scheitert das, bleibt das alte. `evening` und `pair` siehe `WALLPAPER_EVENING` und `WALLPAPER_PAIR`
+pub fn set_wallpaper(process: u32, size: (u64, u64), evening: bool, pair: bool, mut row: impl FnMut(i32, &mut [grafik::Color]) -> Result<(), Status>)
     -> Result<(), Status> {
     if !may_change(process) {
         return Err(Status::ACCESS_DENIED);
@@ -2374,10 +2379,20 @@ pub fn set_wallpaper(process: u32, size: (u64, u64), mut row: impl FnMut(i32, &m
             if let Some(own) = &mut own {
                 paint::copy(&image, own);
             }
-            other.wallpaper = own;
+            if evening {
+                other.evening = own;
+            } else {
+                other.wallpaper = own;
+                other.evening = other.evening.take().filter(|_| pair);
+            }
         }
         if real_size(&desktop.screen) == (width, height) {
-            desktop.wallpaper = Some(image);
+            if evening {
+                desktop.evening = Some(image);
+            } else {
+                desktop.wallpaper = Some(image);
+                desktop.evening = desktop.evening.take().filter(|_| pair);
+            }
             desktop.own_wallpaper = true;
         }
         desktop.panes.clear();

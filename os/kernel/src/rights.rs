@@ -59,9 +59,12 @@ pub fn for_program(caller: Option<&Process>, file: &File, arguments: &str) -> Re
     // `admin BEFEHL` in der Konsole: Auf der Karte zählt der Befehl, nicht die Eingabezeile, die ihn ausführt.
     let words = words.join(" ");
     let command = words.strip_prefix("/s /c \"").and_then(|rest| rest.strip_suffix('"')).filter(|_| shell);
-    let order = plain(command.unwrap_or(&words));
+    // Die Prüfsumme hat `msiexec` selbst angehängt, sie sagt niemandem etwas.
+    let order = plain(without_sum(command.unwrap_or(&words)));
     let long = order.chars().count() > MOST_SHOWN;
-    let mut card = if ours {
+    let mut card = if let Some(card) = package_card(&path, &words) {
+        card
+    } else if ours {
         Card { name: if command.is_some() || shell && caller.is_none() { "Konsole".into() } else { name.trim_end_matches(".exe").into() }, kind: "Gehört zu NyuOS".into(),
             sign: if shell { sign::PROMPT } else { WINDOW }, question: "Administratorrechte geben?".into(),
             about: if command.is_some() { "Der Befehl darf damit alles am System ändern." } else { "Damit darf das Programm alles am System ändern." }.into(),
@@ -89,6 +92,57 @@ pub fn for_program(caller: Option<&Process>, file: &File, arguments: &str) -> Re
     let token = ask(caller, card)?;
     // Es zählt die Datei, nach der gefragt wurde.
     if file.version() != version { Err(Status::ACCESS_DENIED) } else { Ok(token) }
+}
+/// Der Auftrag ohne die Prüfsumme am Ende. Steht dahinter noch etwas, bleibt alles stehen, sonst ließe sich dort etwas verstecken.
+fn without_sum(words: &str) -> &str {
+    words.rsplit_once(" /nyu-summe ").filter(|parts| parts.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(words, |parts| parts.0)
+}
+/// `msiexec` arbeitet für ein Paket, deshalb zählt auf der Karte das Paket. Beim Reparieren und Entfernen nennt der Auftrag nur die Kennung
+/// eines Programms, das ein Administrator schon installiert hat.
+fn package_card(path: &str, words: &str) -> Option<Card> {
+    if !path.eq_ignore_ascii_case(r"\Windows\System32\msiexec.exe") {
+        return None;
+    }
+    // Nur die Schreibweise von `msiexec` selbst. Bei jeder anderen sagt die Karte nichts über das Paket, der ganze Auftrag steht ja darunter.
+    let own = words.strip_prefix('/').and_then(|rest| rest.split_once(" \"")).filter(|own| own.0.chars().all(|c| c.is_ascii_lowercase()));
+    let (switch, rest) = own.unwrap_or(("", ""));
+    let (target, more) = rest.split_once('"').unwrap_or(("", ""));
+    let more = without_sum(more);
+    let is_product = target.starts_with('{') && target.ends_with('}');
+    let name = if is_product || target.is_empty() { "Windows Installer" } else { target.rsplit('\\').next().unwrap_or(target) };
+    let what = match switch.chars().next() {
+        Some('x') => "entfernen",
+        Some('f') => "reparieren",
+        Some('a') => "auspacken",
+        Some('i') if is_product => "ändern",
+        _ => "installieren",
+    };
+    let warning = if !is_product {
+        Some("Von wem das Paket kommt, ist nicht bestätigt. Erlaube es nur, wenn du weißt, woher es ist.")
+    } else if more.split_whitespace().any(|word| !word.starts_with("/q")) {
+        // Was ein Aufrufer sonst noch einstellt, kann das Paket zu etwas anderem bringen.
+        Some("Der Auftrag stellt dabei selbst etwas ein. Erlaube es nur, wenn du das gerade angestoßen hast.")
+    } else {
+        None
+    };
+    Some(Card { name: plain(name), kind: "Installationspaket".into(), sign: WINDOW, question: format!("Mit Administratorrechten {what}?").into(), about: "Das Paket darf dabei alles am System ändern.".into(),
+        warning: warning.map(String::from), rows: if is_product || target.is_empty() { Vec::new() } else { vec![("Paket", plain(target))] }, ..Card::default() })
+}
+#[cfg(feature = "selftest")]
+pub fn test_packages() {
+    let card = |words: &str| package_card(r"\Windows\System32\MSIEXEC.exe", words).unwrap();
+    let new = card(r#"/i "C:\Ein Ort\a.msi" ORT="C:\b" /qf /nyu-summe 00"#);
+    assert!(new.name == "a.msi" && new.question == "Mit Administratorrechten installieren?" && new.warning.is_some() && new.rows == [("Paket", r"C:\Ein Ort\a.msi".into())]);
+    let old = card(r#"/x "{11111111-2222-3333-4444-555555555501}" /qf"#);
+    assert!(old.name == "Windows Installer" && old.question == "Mit Administratorrechten entfernen?" && old.warning.is_none());
+    assert!(card(r#"/i "{11111111-2222-3333-4444-555555555501}" TRANSFORMS="C:\b.mst" /qf"#).warning.is_some());
+    // Hinter der Prüfsumme lässt sich nichts verstecken.
+    let more = r#"/x "{11111111-2222-3333-4444-555555555501}" /nyu-summe 0 TRANSFORMS="C:\b.mst""#;
+    assert!(card(more).warning.is_some() && without_sum(more) == more && without_sum("/x a /nyu-summe 0aF") == "/x a");
+    // Ein anderer Name lässt sich nicht vorschieben.
+    let hidden = card(r#"/l*v "C:\harmlos.msi" /i C:\b.msi"#);
+    assert!(hidden.name == "Windows Installer" && hidden.rows.is_empty() && hidden.warning.is_some());
+    assert!(package_card(r"\Benutzer\Nutzer\msiexec.exe", "/i a.msi").is_none());
 }
 /// Die Einstellungen wollen genau das hier ändern.
 pub fn for_change(caller: &Process, what: String) -> Result<(), Status> {
