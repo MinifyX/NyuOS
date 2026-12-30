@@ -81,6 +81,11 @@ fn is_own_kind(own: &Process, other: &Process) -> bool {
     // In den Raum eines KI-Agenten greift auch dasselbe Programm von draußen nicht hinein, sonst hätte es seine Ziele im Netz.
     !own.token.is_confined() && other.token.agent().is_none() && may_control(own, other) && own.program.is_same_file(&other.program)
 }
+/// Hat er ihn selbst gestartet? Dann bekam er schon beim Start ein Handle mit allen Rechten, WebView2 öffnet sich später noch eines.
+/// Kinder von Eingesperrten, eines KI-Agenten und solche mit mehr Rechten gehören nicht dazu.
+fn is_starter(own: &Process, other: &Process) -> bool {
+    !own.token.is_confined() && other.token.agent().is_none() && may_control(own, other) && other.parent == own.id
+}
 /// Darf er wissen, was wo im Speicher des anderen liegt? `granted`: die Rechte seines Handles
 pub fn may_map(own: &Process, other: &Process, granted: u32) -> bool {
     const WRITE: u32 = PROCESS_VM_OPERATION | PROCESS_VM_WRITE;
@@ -139,7 +144,7 @@ pub fn find(own: &Arc<Process>, id: u64) -> Result<(Arc<Process>, u32), Status> 
     let found = found.filter(|other| may_see(own, other)).ok_or(hidden)?;
     let most = match may_control(own, &found) {
         // Wie bei Windows. Bei fremden Programmen ist NyuOS strenger: Deren Speicher und Handles gehen nur die an, die sie gestartet haben.
-        true if is_own_kind(own, &found) => PROCESS_ALL,
+        true if is_own_kind(own, &found) || is_starter(own, &found) => PROCESS_ALL,
         true => CONTROL,
         false => LOOK,
     };
