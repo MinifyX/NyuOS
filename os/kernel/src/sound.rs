@@ -8,6 +8,7 @@ use alloc::{collections::VecDeque, format, string::String, sync::{Arc, Weak}, ve
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use nt::{sound::*, Status};
 
+pub mod ear;
 pub mod events;
 mod hda;
 use hda::{Card, FRAMES, PIECES};
@@ -253,8 +254,15 @@ struct Mixer {
     clips: Vec<Clip>,
     /// Spiel und Gespräch des Kontos, dessen Einstellungen gelten. Die anderen Kanäle ändern nichts am Klang.
     buses: [Bus; 2],
+    /// Wer aufnimmt, das nächste Stück vom Mikrofon, ist es stumm, und hört gerade jemand zu?
+    ears: Vec<Weak<ear::Ear>>,
+    /// Die Karte mit dem Mikrofon, wenn es nicht an `card` hängt
+    other: Option<Card>,
+    taken: usize,
+    deaf: bool,
+    listens: bool,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2] });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), other: None, taken: 0, deaf: false, listens: false });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -269,14 +277,19 @@ pub fn init() {
         let card = Card::find();
         println!("Tonkarte: {}", if card.is_some() { "bereit" } else { "nicht gefunden" });
         let found = card.is_some();
-        MIXER.lock().card = card;
+        // Ohne Ausgabe gibt es auch keinen Mischer, der etwas abholt.
+        let other = if card.as_ref().is_some_and(|card| !card.has_microphone()) { Card::find_microphone() } else { None };
+        {
+            let mut mixer = MIXER.lock();
+            (mixer.card, mixer.other) = (card, other);
+        }
         SEARCHED.signal();
         desktop::sound::changed();
         if found {
             scheduler::spawn("Klänge", scheduler::NORMAL, events::serve);
         }
         while found {
-            let next = MIXER.lock().work();
+            let next = { let mut mixer = MIXER.lock(); mixer.work().min(mixer.hear()) };
             WAKE.wait(next);
         }
     });
@@ -475,7 +488,7 @@ pub fn is_heard(path: &str) -> bool {
 pub fn state(seat: u32) -> SoundState {
     SEARCHED.wait_program(time::now() + SEARCH);
     let mixer = MIXER.lock();
-    SoundState { on: mixer.card.is_some().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
+    SoundState { on: mixer.card.is_some().into(), hears: mixer.has_microphone().into(), loud: mixer.loud, mute: mixer.mute.into(), peak: mixer.peak, help: { let channels = mixer.channels(seat); channels.help | if channels.on { HELP_CHANNELS } else { 0 } }, ..SoundState::default() }
 }
 pub fn change(seat: u32, action: u32, value: u64) -> Result<(), Status> {
     if action == SOUND_PLAY {
@@ -630,6 +643,8 @@ pub fn load(user: u32, lines: &[String]) {
     (mixer.owner, mixer.unsaved) = (Some(user), false);
     mixer.share_out();
     drop(mixer);
+    WAKE.signal();
+    crate::hearing::look();
     desktop::sound::changed();
 }
 /// Was zu speichern ist, wenn sich seit dem letzten Mal etwas geändert hat
@@ -656,6 +671,8 @@ pub fn test() {
     let stream = Stream { room: FRAMES, process: 0, path: String::new(), seat: 0, share: AtomicU32::new(SOUND_FULL / 2), bus: AtomicU32::new(STRAIGHT), used: AtomicBool::new(false), inner: SpinLock::new(Inner {
         data: [[1000, -1000]; FRAMES].into_iter().collect(), running: true, loud: [SOUND_FULL, SOUND_FULL / 2], written: 0, played: 0, end: 0, heard: 0, peak: [0; 2], steady: false, event: None }) };
     events::test();
+    ear::test();
+    crate::hearing::test();
     let mut sum = [[7; 2]; FRAMES];
     stream.mix(&mut sum, FRAMES as u64);
     assert!(sum.iter().all(|pair| *pair == [507, -243]) && stream.state().peak == [500, 250], "{:?}", sum[0]);

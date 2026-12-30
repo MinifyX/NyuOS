@@ -16,10 +16,10 @@ const BESIDE: i32 = 24;
 const RADIUS: i32 = 24;
 const TITLE: i32 = 21;
 const TITLE_LINE: i32 = 27;
-const LINE: i32 = 20;
+pub(super) const LINE: i32 = 20;
 const SMALL: i32 = 13;
-const SMALL_LINE: i32 = 18;
-const INSET: i32 = 14;
+pub(super) const SMALL_LINE: i32 = 18;
+pub(super) const INSET: i32 = 14;
 const CHIP: i32 = 28;
 const BUTTON: i32 = 44;
 const FIELD: i32 = 40;
@@ -32,14 +32,14 @@ const MOST_FILES: usize = 6;
 /// So lang darf ein Name in der Frage höchstens sein. Er kommt vom Programm und darf sie nicht aus der Karte schieben.
 const MOST_NAME: i32 = 300;
 
-const BLUE: Color = 0x2f8fe0;
-const GREEN: Color = 0x1f9d76;
-const INDIGO: Color = 0x4f6bd8;
-const ORANGE: Color = 0xc9731a;
-const PURPLE: Color = 0x8a5ce6;
+pub const BLUE: Color = 0x2f8fe0;
+pub const GREEN: Color = 0x1f9d76;
+pub const INDIGO: Color = 0x4f6bd8;
+pub const ORANGE: Color = 0xc9731a;
+pub const PURPLE: Color = 0x8a5ce6;
 const CLAY: Color = 0xc4613a;
 
-const HOUSE: &[Stroke] = &[Stroke::Line(&[(35, 95), (100, 40), (165, 95)]), Stroke::Line(&[(55, 85), (55, 160), (145, 160), (145, 85)]), Stroke::Line(&[(85, 160), (85, 120), (115, 120), (115, 160)])];
+pub const HOUSE: &[Stroke] = &[Stroke::Line(&[(35, 95), (100, 40), (165, 95)]), Stroke::Line(&[(55, 85), (55, 160), (145, 160), (145, 85)]), Stroke::Line(&[(85, 160), (85, 120), (115, 120), (115, 160)])];
 const CASE: &[Stroke] = &[Stroke::Line(&[(30, 70), (170, 70), (170, 160), (30, 160), (30, 70)]), Stroke::Line(&[(75, 70), (75, 45), (125, 45), (125, 70)]), Stroke::Line(&[(30, 110), (170, 110)])];
 const CUP: &[Stroke] = &[Stroke::Line(&[(40, 125), (40, 80), (140, 80), (140, 125)]), Stroke::Arc((105, 125), 35, 90, 90), Stroke::Line(&[(105, 160), (75, 160)]), Stroke::Arc((75, 125), 35, 180, 90),
     Stroke::Arc((142, 108), 20, 0, 180), Stroke::Line(&[(70, 35), (70, 55)]), Stroke::Line(&[(110, 35), (110, 55)])];
@@ -69,7 +69,7 @@ impl Card {
         self.network.is_some() && self.row("Hersteller") == Some("Unbekannt")
     }
     fn chip(&self) -> Option<Chip<'_>> {
-        if self.halted.is_some() {
+        if self.has_facts() {
             return None;
         }
         if self.network.is_some() {
@@ -86,8 +86,9 @@ impl Card {
     /// Das kleine Zeichen am großen: worum es geht
     fn badge(&self) -> Option<(&'static [Stroke], Color)> {
         match () {
-            _ if self.halted.is_some() || self.wished && self.network.is_none() || self.entry || self.lists => None,
+            _ if self.has_facts() || self.wished && self.network.is_none() || self.entry || self.lists => None,
             _ if self.network.as_ref().is_some_and(Choice::is_place) => None,
+            _ if self.network.as_ref().is_some_and(|choice| choice.microphone) => Some((sign::MICROPHONE, PURPLE)),
             _ if self.network.is_some() || self.lasts.is_some() => Some((sign::NET, GREEN)),
             _ => Some((sign::SHIELD, ORANGE)),
         }
@@ -105,6 +106,10 @@ impl Card {
         match (&self.halted, &self.network) {
             (Some(halted), _) => short(&halted.title, WIDTH - 2 * BESIDE),
             (_, Some(Choice { title: (before, name, after), .. })) => format!("{before}{}{after}", short(name, MOST_NAME)),
+            _ if self.package.is_some() => {
+                let rest = " installieren?";
+                short(&self.name, AGENT_WIDTH - 2 * BESIDE - BOLD.width(rest, TITLE)) + rest
+            }
             _ => self.question.clone().into_owned(),
         }
     }
@@ -112,8 +117,12 @@ impl Card {
         match (&self.halted, &self.network) {
             (Some(halted), _) => &halted.text,
             (_, Some(choice)) => &choice.text,
-            _ => &self.about,
+            _ => self.package.as_ref().map_or(&self.about, |package| &package.about),
         }
+    }
+    /// Kurze Angaben, die Werte stehen rechts
+    fn has_facts(&self) -> bool {
+        self.halted.is_some() || self.package.is_some()
     }
 }
 fn net_line(net: u8, place: bool) -> Line {
@@ -144,6 +153,8 @@ pub(super) struct Places<'a> {
     rows: Vec<(i32, &'static str, Vec<&'a str>)>,
     /// Betroffene Dateien eines angehaltenen Programms
     files: i32,
+    /// Überschrift über den Rechten eines Pakets, und jedes davon
+    rights: (i32, Vec<Rect>),
     /// Oberkanten der Zeilen über den Feldern
     person: Option<i32>,
     word: Option<i32>,
@@ -157,11 +168,14 @@ impl Desktop {
     }
     pub(super) fn ask_places<'a>(&self, ask: &'a Ask) -> Places<'a> {
         let card = &ask.card;
-        let (width, label) = if card.lists || card.lasts.is_some() { (AGENT_WIDTH, AGENT_LABEL) } else { (WIDTH, LABEL) };
+        let (width, label) = if card.lists || card.lasts.is_some() || card.package.is_some() { (AGENT_WIDTH, AGENT_LABEL) } else { (WIDTH, LABEL) };
         let (left, inner) = ((self.bounds.right - width) / 2 + BESIDE, width - 2 * BESIDE);
         // Erst ab 0, dann an ihren Platz. Auf einem niedrigen Bildschirm ist das Bild oben kleiner.
-        let side = if self.bounds.height() < 700 { 44 } else { 68 };
-        let mut y = 26;
+        let small = self.bounds.height() < 700;
+        let side = if small { 44 } else { 68 };
+        // Ein Paket hat am meisten zu zeigen.
+        let tight = small && card.package.is_some();
+        let mut y = if tight { 16 } else { 26 };
         let tile = Rect::sized(left + (inner - side) / 2, y, side, side);
         y += side + 14;
         let title = (y, wrap_in(&BOLD, TITLE, &card.title(), inner).into_iter().map(String::from).collect::<Vec<_>>());
@@ -195,10 +209,10 @@ impl Desktop {
         let warning = card.warning.as_ref().map(|text| ("Warnung", text));
         let rows: Vec<_> = card.rows.iter().filter(|_| card.network.is_none()).map(|(label, text)| (*label, text)).chain(warning).map(|(name, text)| {
             let (font, size) = font_of(name, text);
-            let whole = card.halted.is_some() || name == "Datei";
+            let whole = card.has_facts() || name == "Datei";
             let lines: Vec<_> = if card.lists { text.split('\n').collect() } else if whole { alloc::vec![&**text] } else { text.split('\n').flat_map(|text| wrap_in(font, size, text, inner - INSET - label)).collect() };
             let top = y;
-            y += if card.halted.is_some() { FACT } else { 22 + LINE * lines.len() as i32 };
+            y += if tight { 34 } else if card.has_facts() { FACT } else { 22 + LINE * lines.len() as i32 };
             (top, name, lines)
         }).collect();
         let mut files = 0;
@@ -212,6 +226,17 @@ impl Desktop {
         }
         let frame = (y > table).then(|| Rect::new(left, table, left + inner, y));
         y += if frame.is_some() { 16 } else { 0 };
+        let rights = card.package.as_ref().map(|package| {
+            let top = y;
+            y += LINE + 8;
+            let places = package.rights.iter().map(|right| {
+                let place = Rect::sized(left, y, inner, right.height(inner, tight));
+                y = place.bottom;
+                place
+            }).collect::<Vec<_>>();
+            y += 16;
+            (top, places)
+        }).unwrap_or_default();
         let nets = card.network.iter().flat_map(|choice| choice.nets_shown()).map(|&net| Part::Net(net));
         let choices: Vec<Part> = nets.chain(card.lasts.iter().flat_map(|_| [Part::Lasts(false), Part::Lasts(true)])).collect();
         for &part in &choices {
@@ -264,7 +289,7 @@ impl Desktop {
         let top = ((self.bounds.bottom - y) / 2).max(0);
         parts.iter_mut().for_each(|part| part.1 = part.1.moved(0, top));
         Places { area: Rect::sized(left - BESIDE, top, width, y), tile: tile.moved(0, top), title: (title.0 + top, title.1), about: (about.0 + top, about.1), chip: chip.map(|chip| chip.moved(0, top)),
-            file: file.map(|(y, lines)| (y + top, lines)), frame: frame.map(|frame| frame.moved(0, top)), rows: rows.into_iter().map(|row| (row.0 + top, row.1, row.2)).collect(), files: files + top,
+            file: file.map(|(y, lines)| (y + top, lines)), frame: frame.map(|frame| frame.moved(0, top)), rows: rows.into_iter().map(|row| (row.0 + top, row.1, row.2)).collect(), files: files + top, rights: (rights.0 + top, rights.1.into_iter().map(|place| place.moved(0, top)).collect()),
             person: person.map(|y| y + top), word: word.map(|y| y + top), hint: hint.map(|(y, lines)| (y + top, lines)), parts }
     }
 
@@ -277,9 +302,12 @@ impl Desktop {
             _ => readable(self.ask_icon(card).and_then(strong).unwrap_or(BLUE)),
         }
     }
-    fn ask_icon(&self, card: &Card) -> Option<&[u32]> {
+    fn ask_icon<'a>(&'a self, card: &'a Card) -> Option<&'a [u32]> {
         if card.halted.is_some() || card.sign == sign::BUBBLE {
             return None;
+        }
+        if let Some(package) = &card.package {
+            return Some(&package.picture[..]).filter(|picture| !picture.is_empty());
         }
         self.start.icon_of(card.row("Datei")?).filter(|icon| !icon.is_empty())
     }
@@ -304,8 +332,7 @@ impl Desktop {
             Some(icon) => icon_into(canvas, cache, icon, side, "", false, self.tint, (places.tile.left, places.tile.top)),
             None => {
                 shaded(canvas, &places.tile, side * 20 / 68, look.color);
-                let size = side / 2;
-                sign::drawn(canvas, card.strokes(), places.tile.left + (side - size) / 2, places.tile.top + (side - size) / 2, size, WHITE, 16);
+                centered_sign(canvas, card.strokes(), &places.tile, side / 2);
             }
         }
         if let Some((strokes, color)) = card.badge() {
@@ -353,8 +380,9 @@ impl Desktop {
             if at > 0 {
                 hair(canvas, *top);
             }
-            if card.halted.is_some() {
-                self.fact_into(canvas, cache, &look, &Rect::sized(left, *top, inner, FACT), name, lines.first().copied().unwrap_or(""), 0);
+            if card.has_facts() {
+                let end = places.rows.get(at + 1).map(|row| row.0).or(places.frame.map(|frame| frame.bottom)).filter(|_| card.package.is_some()).unwrap_or(top + FACT);
+                self.fact_into(canvas, cache, &look, &Rect::new(left, *top, right, end), name, lines.first().copied().unwrap_or(""), 0);
                 continue;
             }
             let ink = if *name == "Warnung" { look.on_glass(DANGER) } else { inks.ink };
@@ -367,6 +395,9 @@ impl Desktop {
                 let line = notice::shorten(&notice::plain(line), inner - INSET - label, |text| font.width(text, size));
                 canvas.text(cache, font, size, left + label, top + 11 + LINE * at + (NORMAL.line(TEXT_SIZE) - font.line(size)) / 2, &line, ink);
             }
+        }
+        if let Some(package) = &card.package {
+            super::package::into(canvas, cache, &look, package, places.rights.0, &places.rights.1);
         }
         if let (Some(top), Some(Person { id, name, .. })) = (places.person, ask.people.get(ask.chosen)) {
             crate::desktop::lock::face(canvas, cache, (left, top - 2), PORTRAIT, (*id, name), true, !look.dark);
@@ -467,8 +498,8 @@ impl Desktop {
     }
 }
 
-struct Look {
-    inks: Inks,
+pub(super) struct Look {
+    pub inks: Inks,
     dark: bool,
     /// Farbe des Programms, dunkel genug für weiße Schrift
     color: Color,
@@ -483,6 +514,10 @@ impl Look {
         if self.dark { mix(color, 0xffffff, 130) } else { readable(color) }
     }
 }
+/// Helles Zeichen in der Mitte einer farbigen Fläche
+pub(super) fn centered_sign(canvas: &mut Canvas, strokes: &[Stroke], area: &Rect, side: i32) {
+    sign::drawn(canvas, strokes, area.left + (area.width() - side) / 2, area.top + (area.height() - side) / 2, side, WHITE, 16);
+}
 /// Eine Zeile zum Auswählen: gewählt, es gilt immer genau eine, hervorgehoben, die erste. `here`: Daran hängt der PC gerade.
 fn line_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &Rect, (name, about, strokes, color): Line, (on, single, lit, first): (bool, bool, bool, bool), here: bool) {
     let inks = &look.inks;
@@ -493,7 +528,7 @@ fn line_into(canvas: &mut Canvas, cache: &mut TextCache, look: &Look, place: &Re
     }
     let tile = Rect::sized(place.left + INSET, place.top + (CHOICE - 34) / 2, 34, 34);
     canvas.rounded(&tile, 11, color);
-    sign::drawn(canvas, strokes, tile.left + 8, tile.top + 8, 18, WHITE, 16);
+    centered_sign(canvas, strokes, &tile, 18);
     let (x, middle) = (tile.right + 12, place.top + CHOICE / 2);
     let end = canvas.text(cache, &BOLD, TEXT_SIZE, x, middle - BOLD.line(TEXT_SIZE), name, inks.ink);
     canvas.text_within(cache, &NORMAL, SMALL, x, middle + 1, place.right - 66 - x, about, inks.second);

@@ -1184,6 +1184,51 @@ unsafe fn sounds() {
         expect!(NtClose(place), SUCCESS);
     }
     expect!(NyuOpenSound(&mut other, 1), SUCCESS);
+    // Vom Mikrofon: Ohne Erlaubnis kommt nur Stille, aber im Takt. Spielen lässt sich dort nichts.
+    let (mut ear, mut read, mut heard) = (0, 7, [[7i16; 2]; 2000]);
+    for room in [0, MOST_SOUND + 1, u32::MAX >> 1] {
+        expect!(NyuOpenSound(&mut ear, room | SOUND_HEAR), INVALID_PARAMETER);
+    }
+    expect!(NyuOpenSound(&mut ear, 4800 | SOUND_HEAR), SUCCESS);
+    expect!(NyuWriteSound(ear, pairs.as_ptr(), 1), OBJECT_TYPE_MISMATCH);
+    expect!(NyuReadSound(stream, heard.as_mut_ptr(), 1, &mut read), OBJECT_TYPE_MISMATCH);
+    expect!(NyuReadSound(0x7777_7770, heard.as_mut_ptr(), 1, &mut read), INVALID_HANDLE);
+    expect!(NyuReadSound(ear, heard.as_mut_ptr(), 2000, &mut read), SUCCESS);
+    assert!(read == 0 && heard[0] == [7; 2]);
+    for (action, value) in [(0, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_LOUD, 0), (SOUND_MUTE, 1), (u32::MAX, 0)] {
+        expect!(NyuControlSound(ear, action, value), INVALID_PARAMETER);
+    }
+    let event = self::event(0, EVENT_ALL);
+    expect!(NyuControlSound(ear, SOUND_EVENT, event), SUCCESS);
+    expect!(NyuControlSound(ear, SOUND_RUN, 1), SUCCESS);
+    expect!(NyuControlSound(ear, SOUND_FORGET, 0), INVALID_DEVICE_REQUEST);
+    expect!(NtWaitForSingleObject(event, 0, &-50_000_000), SUCCESS);
+    for place in bad {
+        expect!(NyuReadSound(ear, heard.as_mut_ptr(), 1, place as *mut u32), ACCESS_VIOLATION);
+        expect!(NyuQuerySound(ear, place as *mut SoundState), ACCESS_VIOLATION);
+    }
+    expect!(NyuReadSound(ear, heard.as_mut_ptr(), 400, &mut read), SUCCESS);
+    assert!(read > 0 && heard[..read as usize].iter().all(|pair| *pair == [0; 2]) && heard[400] == [7; 2]);
+    expect!(NtWaitForSingleObject(event, 0, &-50_000_000), SUCCESS);
+    for place in bad {
+        expect!(NyuReadSound(ear, place as *mut [i16; 2], 1, &mut read), ACCESS_VIOLATION);
+    }
+    expect!(NyuControlSound(ear, SOUND_RUN, 0), SUCCESS);
+    expect!(NyuQuerySound(ear, &mut state), SUCCESS);
+    assert!(state.on == 0 && state.written >= 480 && state.written == state.heard + u64::from(state.waiting) && state.peak == [0; 2]);
+    expect!(NyuControlSound(ear, SOUND_FORGET, 0), SUCCESS);
+    expect!(NtClose(event), SUCCESS);
+    expect!(NtClose(ear), SUCCESS);
+    // Wer mithören darf, ändern nur die Einstellungen.
+    let (mut text, mut needed) = ([0u8; 8], 7);
+    expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, &mut needed), SUCCESS);
+    assert!(needed == 0);
+    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (u32::MAX, 0)] {
+        expect!(NyuMicrophone(action, c"C:\\a".as_ptr().cast_mut().cast(), length, null_mut()), ACCESS_DENIED);
+    }
+    for place in bad {
+        expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, place as *mut u32), ACCESS_VIOLATION);
+    }
 }
 unsafe fn network() {
     use net::*;
@@ -1270,6 +1315,14 @@ unsafe fn network() {
     for action in [3, RULE_INCOMING | 3, 8, RULE_ALLOW, RULE_ALLOW | RULE_INCOMING, RULE_DENY | RULE_PUBLIC, RULE_FORGET | RULE_PRIVATE, RULE_ALLOW | 0x800, NETWORK_OFF, NETWORK_KIND, HISTORY_ON, HISTORY_CLEAR, HISTORY_YEAR + 1, u32::MAX] {
         expect!(NyuChangeFirewall(path.as_ptr(), length as u64, action), INVALID_PARAMETER);
     }
+    // Ohne ein Paket, das es gibt und das der Aufrufer lesen darf, fragt niemand den Benutzer.
+    for (action, name, wanted) in [(0, "x", Status::INVALID_PARAMETER), (3, "x", Status::INVALID_PARAMETER), (1, "", Status::OBJECT_NAME_INVALID), (1, "C:\\Test\\a\nb", Status::OBJECT_NAME_INVALID), (1, "C:\\Test\\fehlt.msix", Status::OBJECT_NAME_NOT_FOUND),
+        (2, "..\\..\\Windows", Status::OBJECT_NAME_INVALID), (2, "Fremd", Status::OBJECT_NAME_NOT_FOUND)] {
+        assert!(NyuChangePackage(action, name.as_ptr(), name.len() as u64) == wanted, "{action} {name}");
+    }
+    expect!(NyuChangePackage(1, KERNEL as *const u8, 9), ACCESS_VIOLATION);
+    expect!(NyuChangePackage(1, b"a".as_ptr(), 1025), NAME_TOO_LONG);
+    expect!(NyuChangePackage(1, [0xffu8; 2].as_ptr(), 2), OBJECT_NAME_INVALID);
     // Den Netzwerkverlauf lesen, abschalten und löschen auch nur sie, und sagen nicht einmal, wie lang er ist.
     history_closed();
     hot_keys(false);
@@ -2039,10 +2092,10 @@ unsafe fn clipboard() {
     }
     for (option, value) in [(OPTION_HISTORY, 0), (OPTION_HISTORY, 1), (OPTION_HISTORY_LASTS, 0), (OPTION_HISTORY_LASTS, 300), (OPTION_HISTORY_CLEAR, 0),
         (OPTION_BAR, BAR_ALL & !BAR_FIRST & !BAR_SOLID & !BAR_MOTION & !BAR_HEIGHT & !BAR_UNLOCK & !BAR_PACE | BAR_MOTION_NONE | BAR_UNLOCK_NONE | BAR_PACE_FAST), (OPTION_BAR, bar_height_bits(BAR_LOW)), (OPTION_BAR, bar_height_bits(BAR_HIGH) | BAR_LEFT), (OPTION_BAR, BAR_LEFT | BAR_HIDES), (OPTION_BAR, 0), (OPTION_DOCK, 0), (OPTION_DOCK, DOCK_FIRST), (OPTION_CONSOLE, CONSOLE_OWN | CONSOLE_BLOCK | 20 * CONSOLE_SIZE_ONE),
-        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST)] {
+        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0)] {
         expect!(NyuSetOption(option, value), SUCCESS);
     }
-    for (option, value) in [(0, 0), (13, 0), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
+    for (option, value) in [(0, 0), (14, 0), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
         expect!(NyuSetOption(option, value), INVALID_PARAMETER);
     }
     // Mitteilungen: nur für eigene Fenster, nur mit Text, und nichts, was es nicht gibt
@@ -3850,6 +3903,9 @@ unsafe fn confined() -> u32 {
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
+    for action in 0..4 {
+        expect!(NyuChangePackage(action, b"x".as_ptr(), 1), ACCESS_DENIED);
+    }
     history_closed();
     hot_keys(true);
     // Der, der es gestartet hat: höchstens ansehen
@@ -3978,6 +4034,9 @@ unsafe fn contained(number: u64) -> u32 {
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
+    for action in 0..4 {
+        expect!(NyuChangePackage(action, b"x".as_ptr(), 1), ACCESS_DENIED);
+    }
     history_closed();
     hot_keys(true);
     assert!(spawn("ausgang 3", &Spawn { kind: PS_ATTRIBUTE_ELEVATED, ..Default::default() }).is_err());
@@ -4494,8 +4553,9 @@ unsafe fn random_calls(order: u64) {
     let mut jobs = [0u64; 3];
     let mut hive = 0u64;
     // Ein Strom für Ton von Anfang an, einer immer neu
-    let mut songs = [0u64; 2];
+    let mut songs = [0u64; 3];
     NyuOpenSound(&mut songs[0], 4000);
+    NyuOpenSound(&mut songs[2], 4000 | nt::sound::SOUND_HEAR);
     let (branch, sub) = (wide(r"\Registry\User\S-1-5-21-0-0-0-1000"), wide(r"\Registry\User\S-1-5-21-0-0-0-1000\Zufall"));
     let (branch, sub) = (Text::new(&branch.0[..branch.1]), Text::new(&sub.0[..sub.1]));
     let hive_attributes = [Attributes::new(&branch), Attributes::new(&sub)];
@@ -4886,6 +4946,8 @@ unsafe fn random_calls(order: u64) {
                 number::NyuWriteSound => &[songs[0], own, flags % 100],
                 number::NyuControlSound => &[songs[0], 1 + flags % 5, [0, 1, flags / 8 % 0x1_0000][flags as usize / 8 % 3]],
                 number::NyuTimers => &[own, 0, data, 256, result],
+                number::NyuReadSound => &[songs[2], data, flags % 60, result],
+                number::NyuMicrophone => &[0, data, 256, result],
                 number::NyuQuerySound => &[[0, songs[0]][flags as usize % 2], data],
                 number::NyuCreateSocket => &[at_net(5), flags % 5],
                 number::NyuQueryNetwork => &[data],

@@ -6,6 +6,7 @@
 extern crate alloc;
 use client as _; // Speicher und Panik
 
+mod ask;
 mod console;
 mod login;
 mod net;

@@ -183,6 +183,16 @@ pub fn next_show() -> Option<String> {
     SHOW.lock().take()
 }
 
+/// Paket, das der Benutzer entfernen möchte, mit vollem Namen
+static REMOVE: Mutex<Option<String>> = Mutex::new(None);
+pub fn choose_remove(package: String) {
+    *REMOVE.lock() = Some(package);
+    WANTED.signal();
+}
+pub fn next_remove() -> Option<String> {
+    REMOVE.lock().take()
+}
+
 /// Eine Datei oder ein Ordner des Benutzers. Unter dem Namen steht, wo es liegt.
 #[derive(Clone, Default)]
 pub struct Found {
@@ -227,6 +237,20 @@ pub fn set_memory(user: u32, memory: Memory) {
     with(|desktop| if desktop.session == user {
         desktop.change_start(|start| (start.memory, start.owner) = (memory, Some(user)));
     });
+}
+/// Vergisst, welche Programme dieser Benutzer zuletzt geöffnet hat, und zeigt auch keine Dateien mehr.
+pub fn forget_used(user: u32) {
+    with(|desktop| if desktop.start.owner == Some(user) && !(desktop.start.memory.used.is_empty() && desktop.start.recent.is_empty()) {
+        desktop.change_start(|start| {
+            start.changed |= !start.memory.used.is_empty();
+            start.memory.used.clear();
+            start.recent.clear();
+        });
+    });
+}
+/// Steht im Menü etwas unter „Zuletzt benutzt“, oder stünde es dort?
+pub fn has_recent() -> bool {
+    with(|desktop| !desktop.start.recent.is_empty()).unwrap_or(false)
 }
 /// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
 pub fn save_again(user: u32) {

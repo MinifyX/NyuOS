@@ -1401,7 +1401,7 @@ pub fn mount_system(source: Source) -> Result<Arc<Volume>, Status> {
 }
 /// Hängt ein weiteres Laufwerk unter dem nächsten freien Buchstaben ab D ein.
 pub fn mount_data(source: Source) -> Result<(char, Arc<Volume>), Status> {
-    let used = drives();
+    let used = drives() | crate::shares::letters();
     let letter = (b'D'..=b'Z').find(|letter| used >> (letter - b'A') & 1 == 0).ok_or(Status::INSUFFICIENT_RESOURCES)?;
     mount(source, letter).map(|volume| (letter.into(), volume))
 }
@@ -1610,6 +1610,11 @@ pub fn owner(path: &str) -> Option<Sid> {
 pub fn make_locked(path: &str) -> Result<(), Status> {
     let volume = system()?;
     volume.make_guarded(&path[2..], &Sid::system(), &[(Sid::system(), FILE_ALL)]).map(drop)
+}
+/// Ein Ordner, in dem jeder liest und nur das System schreibt, auch kein Administrator
+pub fn make_shown(path: &str) -> Result<(), Status> {
+    let all = [(Sid::system(), FILE_ALL), (Sid::admins(), FILE_READ_EXECUTE), (Sid::users(), FILE_READ_EXECUTE)];
+    system()?.make_guarded(&path[2..], &Sid::system(), &all).map(drop)
 }
 /// Öffnet einen vollständigen Pfad wie `C:\Ordner\Datei`, siehe `Volume::open`.
 pub fn open_as(path: &[u16], who: Option<&Token>, request: &Request) -> Result<(File, u32, u64), Status> {

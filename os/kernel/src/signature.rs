@@ -8,6 +8,8 @@ use zert::{revoked::{worst, State}, Fault, Kind, Layout, Roots};
 const ROOTS: &str = r"C:\Windows\Stammzertifikate.bin";
 /// Nur für Programme
 const PROGRAM_ROOTS: &str = r"C:\Windows\Programmzertifikate.bin";
+/// Nur für Zeitstempel
+const STAMP_ROOTS: &str = r"C:\Windows\Zeitstempelzertifikate.bin";
 /// Größere prüfen wir nicht, das dauerte zu lange.
 const LARGEST: u64 = 2 << 30;
 /// Von 1601 bis 1970
@@ -37,7 +39,8 @@ fn check(file: &dyn Source) -> Result<String, Fault> {
         Ok(())
     }).map_err(|_| Fault::Broken)?;
     let load = |name: &str| fat::open(&name.encode_utf16().collect::<Vec<_>>()).and_then(|file| file.load());
-    let roots = Roots::new(load(ROOTS).map_err(|_| Fault::Unknown)?).with_programs(&load(PROGRAM_ROOTS).unwrap_or_default());
+    let roots = Roots::new(load(ROOTS).map_err(|_| Fault::Unknown)?).with_programs(&load(PROGRAM_ROOTS).unwrap_or_default())
+        .with_stamps(load(STAMP_ROOTS).unwrap_or_default());
     let now = (SystemTime::now().0 / 10_000_000).saturating_sub(SECONDS_TO_1970);
     let mut digest = |kind| match kind {
         Kind::Sha256 => sum::<Sha256>(file, &layout),

@@ -27,6 +27,7 @@ extern "system" {
     fn QueryPerformanceCounter(count: *mut nt::Full) -> i32;
     fn LocalFree(memory: u64) -> u64;
     fn GetLogicalDrives() -> u32;
+    fn GetDriveTypeW(root: *const u16) -> u32;
 }
 
 pub type Path = Vec<u16>;
@@ -136,6 +137,11 @@ pub unsafe fn folders() -> Vec<Path> {
 }
 /// Ordner des Benutzers im Papierkorb dieses Laufwerks, `None` = er hat keinen
 pub unsafe fn folder(drive: u16) -> Option<Path> {
+    const REMOTE: u32 = 4;
+    // Auf anderen Rechnern gibt es keinen, und fragen könnte dauern.
+    if drive == 92 || GetDriveTypeW([drive, 58, 92, 0].as_ptr()) == REMOTE {
+        return None;
+    }
     let (mut token, mut data, mut needed, mut text) = (0, [0u64; 16], 0, null_mut());
     // TOKEN_QUERY, TokenUser
     if OpenProcessToken(u64::MAX, 8, &mut token) == 0 {

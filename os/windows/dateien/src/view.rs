@@ -668,7 +668,9 @@ impl App {
         y += 8;
         let mut facts: Vec<(&str, String)> = alloc::vec![("Art", if entry.is_drive() { "Laufwerk".into() } else { entry.kind.text(&entry.name) })];
         if let Extra::Drive { all, free } = entry.extra {
-            facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            if all > 0 {
+                facts.extend([("Frei", size(free)), ("Ganz", size(all))]);
+            }
         } else if !entry.folder || entry.from.is_some() {
             facts.push(("Größe", size(entry.size)));
         }
@@ -676,7 +678,7 @@ impl App {
             facts.push(("Bild", format!("{width} × {height}")));
         }
         if !entry.is_drive() {
-            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.favorites { "Benutzt" } else { "Geändert" };
+            let when = if entry.from.is_some() { "Gelöscht" } else if pane.place == Place::Start && !pane.shows_favorites() { "Benutzt" } else { "Geändert" };
             facts.push((when, date(entry.time)));
         }
         if let Some(from) = entry.from.as_ref().and_then(|from| parent(from)) {

@@ -69,7 +69,7 @@ impl Motion {
         let near = |place: i32| (place + 128).div_euclid(256);
         Rect::new(near(left), near(top), near(right), near(bottom))
     }
-    fn reach(&self) -> Rect {
+    pub fn reach(&self) -> Rect {
         self.shown().grown(SHADOW + 1)
     }
     /// So groß muss der Kreis werden, bis alles darin liegt.

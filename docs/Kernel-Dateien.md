@@ -63,6 +63,24 @@ Dateien des Kernels sind für alle Programme tabu, auch für Administratoren. Da
 
 Steckst du ein Laufwerk an ein anderes System, gelten diese Rechte dort nicht. Verschlüsselt ist nichts.
 
+## Netzlaufwerke
+
+Ordner auf anderen Rechnern erreicht NyuOS über SMB 2.1 bis 3.1.1. Programme öffnen sie wie jede andere Datei, als `\\server\freigabe\datei` oder über einen Laufwerksbuchstaben. Das alte, unsichere SMB 1 gibt es nicht.
+
+| Teil | Liegt in |
+|---|---|
+| Das Protokoll, ohne Netz und ohne Kernel | `os/smb` |
+| Verbindungen, offene Dateien und Laufwerksbuchstaben | `os/kernel/src/shares.rs` |
+| Verbinden, Trennen und gemerkte Laufwerke für Programme | `os/windows/mpr` |
+
+- **Niemand meldet sich von selbst an.** Ein Pfad allein reicht nicht. Erst wenn ein Programm die Verbindung mit Namen und Kennwort herstellt, geht etwas ins Netz. Sonst könnte schon ein Bild mit einem Pfad zu einem fremden Rechner die Anmeldung verraten.
+- **Verbindungen gehören dem Benutzer.** Andere Benutzer sehen sie nicht, Programme in einem Container kommen nicht heran.
+- **Jede Antwort ist unterschrieben oder verschlüsselt.** Passt das nicht, endet die Verbindung.
+- **Ein stiller Server hält nichts lange auf.** Der erste Zugriff wartet höchstens zehn Sekunden. Danach scheitern alle weiteren 15 Sekunden lang sofort.
+- **Gemerkte Laufwerke** stehen in der Registry unter `HKEY_CURRENT_USER\Network`, das Kennwort verschlüsselt. Nach dem Anmelden sind sie wieder da. Verbunden wird erst beim ersten Zugriff, und nur im selben Netz wie damals.
+
+Programme direkt von einer Freigabe starten, Änderungen dort melden und verteilte Freigaben (DFS) gehen noch nicht. Die Tests heißen `freigaben` und `freigaben-still` (der Server verstummt mitten im Betrieb), ihr Dateiserver steht in `os/gegensmb.py`.
+
 ## Papierkorb
 
 Jeder Benutzer hat auf jedem Laufwerk einen eigenen Bereich in `$Recycle.Bin`, aufgebaut wie bei Windows. Hinein legen Programme und Bibliotheken, der Kernel stellt nur die passenden Rechte.

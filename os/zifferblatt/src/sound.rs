@@ -19,6 +19,9 @@ const GRIP: i32 = 12;
 const SHOWN: usize = 12 * RATE;
 /// Kürzer lässt sich ein Klang nicht ziehen.
 const LEAST: usize = RATE / 20;
+/// Länger nimmt NyuOS nicht am Stück auf, ein Strich zeigt davon so viele Paare.
+const LONGEST_RECORD: usize = 60 * RATE;
+const PIECE: usize = RATE / 20;
 /// So viele Funde stehen zur Wahl.
 const MOST: usize = 6;
 const GREEN: (u32, u32) = (0xdcf5e6, 0x1f6b43);
@@ -28,6 +31,9 @@ const PAUSE: &[Stroke] = &[Stroke::Line(&[(72, 56), (72, 144)]), Stroke::Line(&[
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Do {
     Open,
+    /// Ins Mikrofon, und fertig damit
+    Record,
+    Stop,
     /// Anfang und Ende des Klangs
     Start,
     End,
@@ -50,6 +56,7 @@ pub enum Do {
 enum Step {
     #[default]
     Empty,
+    Record,
     Edit,
     Done,
 }
@@ -77,6 +84,7 @@ pub struct Sound {
     more: bool,
     /// Der fertige Klang liegt hier.
     pub path: String,
+    record: Vec<Pair>,
     trouble: Option<&'static str>,
 }
 /// „1,1 Sekunden“
@@ -87,6 +95,10 @@ fn seconds(count: usize) -> String {
 impl Sound {
     fn set(&self) -> Set {
         self.set.unwrap_or(Set::FIRST)
+    }
+    /// Kam bisher gar nichts an, nicht einmal Rauschen?
+    fn is_mute(&self) -> bool {
+        self.record.iter().all(|pair| *pair == [0.0; 2])
     }
     fn found(&self) -> &[Range<usize>] {
         &self.take.found
@@ -137,6 +149,10 @@ impl Sound {
             self.cut = self.take.cut(self.part.clone(), &self.set());
         }
     }
+    /// Nimmt es gerade auf?
+    pub fn records(&self) -> bool {
+        self.step == Step::Record
+    }
     pub fn moves(&self) -> bool {
         self.heard.is_some()
     }
@@ -159,6 +175,9 @@ impl State {
             self.sound.trouble = Some("Das kann NyuOS noch nicht lesen. Nimm WAV oder FLAC.");
             return;
         };
+        self.edit_take(take, name);
+    }
+    fn edit_take(&mut self, take: Take, name: &str) {
         let own = &mut self.sound;
         (own.trouble, own.file, own.set, own.part) = (None, name.into(), None, take.found[take.best].clone());
         (own.take, own.step, own.stale, own.path) = (take, Step::Edit, true, String::new());
@@ -166,6 +185,33 @@ impl State {
         own.look();
         own.rest();
         self.focus = None;
+    }
+    /// Das Mikrofon hat mehr gehört. `None`: Es gibt keins, oder es ging unterwegs verloren.
+    pub fn more_sound(&mut self, pairs: Option<&[[i16; 2]]>) {
+        if !self.sound.records() {
+            return;
+        }
+        let Some(pairs) = pairs else {
+            (self.sound.step, self.sound.record) = (Step::Empty, Vec::new());
+            self.sound.trouble = Some("NyuOS findet gerade kein Mikrofon.");
+            return;
+        };
+        self.sound.record.extend(pairs.iter().map(|pair| pair.map(|side| f32::from(side) / 32_768.0)));
+        // Bis zum Ja auf der Karte kommt nur Stille. Die zählt nicht mit.
+        if self.sound.is_mute() {
+            self.sound.record.clear();
+        }
+        if self.sound.record.len() >= LONGEST_RECORD {
+            self.sound_act(Do::Stop);
+        }
+    }
+    fn end_record(&mut self) {
+        self.jobs.push(Job::Record(false));
+        (self.sound.step, self.focus) = (Step::Empty, None);
+        match Take::new(core::mem::take(&mut self.sound.record)) {
+            Some(take) => self.edit_take(take, "Aufnahme"),
+            None => self.sound.trouble = Some("Es war nichts zu hören. Darf dieses Programm dein Mikrofon benutzen?"),
+        }
     }
     /// Das Fenster hat den Klang gespeichert, und bei den Anlässen gilt er jetzt.
     pub fn sound_kept(&mut self, path: Option<String>) {
@@ -202,6 +248,13 @@ impl State {
     pub(crate) fn sound_act(&mut self, act: Do) {
         match act {
             Do::Open => self.jobs.push(Job::OpenSound),
+            Do::Record => {
+                self.hush();
+                (self.sound.step, self.sound.trouble, self.focus) = (Step::Record, None, None);
+                self.sound.record.clear();
+                self.jobs.push(Job::Record(true));
+            }
+            Do::Stop => self.end_record(),
             Do::Listen | Do::Before => self.hear(act),
             Do::Found(at) => {
                 self.hush();
@@ -214,6 +267,10 @@ impl State {
             }
             Do::Cancel => {
                 self.hush();
+                if self.sound.records() {
+                    self.jobs.push(Job::Record(false));
+                }
+                self.sound.record = Vec::new();
                 (self.sound.step, self.sound.take, self.sound.cut) = (Step::Empty, Take::default(), Vec::new());
             }
             Do::Use => {
@@ -328,10 +385,11 @@ impl State {
                 self.sound.slide(at, value);
                 self.sound.rest();
             }
-            (0x1b, Step::Edit, _) => self.sound_act(Do::Cancel),
+            (0x1b, Step::Edit | Step::Record, _) => self.sound_act(Do::Cancel),
             (0x1b, Step::Done, _) => self.sound_act(Do::Back),
+            (0x20, Step::Record, None) => self.sound_act(Do::Stop),
             (0x20, Step::Edit, None) => self.sound_act(Do::Listen),
-            (0xd, step, None) => self.sound_act(match step { Step::Empty => Do::Open, Step::Edit => Do::Use, Step::Done => Do::Finish }),
+            (0xd, step, None) => self.sound_act(match step { Step::Empty => Do::Open, Step::Record => Do::Stop, Step::Edit => Do::Use, Step::Done => Do::Finish }),
             (9 | 0xd | 0x20, ..) => return None,
             _ => return Some(false),
         }
@@ -378,6 +436,7 @@ fn wave(ui: &mut Ui, area: &Rect, values: &[f32], shown: impl Fn(i32) -> bool) {
 pub(crate) fn draw(state: &mut State, ui: &mut Ui) {
     match state.sound.step {
         Step::Empty => empty(state, ui),
+        Step::Record => record(state, ui),
         Step::Edit => edit(state, ui),
         Step::Done => done(state, ui),
     }
@@ -401,8 +460,12 @@ fn empty(state: &State, ui: &mut Ui) {
     ui.center(&BOLD, 22, (middle, 422), "Datei hier ablegen", look.ink);
     let color = ui.faded(middle, 454, look.ink, look.muted);
     ui.center(&NORMAL, 16, (middle, 454), "WAV oder FLAC, bis drei Minuten", color);
-    let word = "Auswählen …";
-    button(ui, Rect::sized(middle - wide(word, true) / 2, 500, wide(word, true), 52), Some(sign::DIRECTORY), word, true, Do::Open);
+    let words = [("Auswählen …", sign::DIRECTORY, Do::Open), ("Aufnehmen", sign::MICROPHONE, Do::Record)];
+    let mut left = middle - (words.iter().map(|word| wide(word.0, true)).sum::<i32>() + 14) / 2;
+    for (at, (word, strokes, act)) in words.into_iter().enumerate() {
+        button(ui, Rect::sized(left, 500, wide(word, true), 52), Some(strokes), word, at == 0, act);
+        left += wide(word, true) + 14;
+    }
     let left = area.right + 64;
     ui.text(&BOLD, 20, left, 226, "Das passiert von selbst", look.ink);
     let steps = [("Klang suchen", "Findet alles, was sich vom Rauschen abhebt"), ("Zuschneiden", "Ohne Stille davor und danach"), ("Säubern", "Rauschen und Brummen weg"), ("Angleichen", "So laut wie deine anderen Klänge")];
@@ -412,6 +475,34 @@ fn empty(state: &State, ui: &mut Ui) {
         ui.center(&BOLD, 18, (left + 24, y), &format!("{}", at + 1), look.accent);
         ui.text(&BOLD, 17, left + 66, y - 12, word, look.ink);
         ui.soft(15, left + 66, y + 13, below);
+    }
+}
+fn record(state: &State, ui: &mut Ui) {
+    let (look, own) = (ui.look, &state.sound);
+    let title = own.event.map_or("Eigener Klang", |event| EVENTS[event].name);
+    ui.text(&BOLD, 34, LEFT, 112, title, look.ink);
+    let waits = own.record.is_empty();
+    ui.soft(17, LEFT, 150, if waits { "Es geht los, sobald dein Mikrofon etwas hört. Fragt NyuOS vorher, sag Ja." } else { "Mach das Geräusch ruhig ein paarmal, danach suchst du dir das beste aus." });
+    let area = Rect::sized(LEFT, 196, WIDE, 330);
+    ui.glass(&area, 32, None);
+    // Das Neueste steht rechts und schiebt den Rest nach links hinaus.
+    let (inner, middle) = (area.grown(-36), (area.top + area.bottom) / 2);
+    let room = (inner.width() / STEP) as usize;
+    let count = own.record.len() / PIECE;
+    for at in 0..room {
+        let value = (count + at).checked_sub(room).map_or(0.0, |piece| own.record[piece * PIECE..(piece + 1) * PIECE].iter().flatten().fold(0.0f32, |most, side| most.max(side.abs())));
+        // Auch Leises soll man sehen.
+        let half = ((value * (2.0 - value).max(1.0) * (inner.height() / 2) as f32) as i32).clamp(2, inner.height() / 2);
+        let x = inner.left + at as i32 * STEP;
+        ui.plate(&Rect::new(x, middle - half, x + 3, middle + half), 1, if value > 0.0 { (look.accent, 255) } else { (look.ink, 44) }, (0, 0), None);
+    }
+    let tenths = own.record.len() * 10 / RATE;
+    ui.center(&BOLD, 44, (WIDTH / 2, 584), &format!("{},{} s", tenths / 10, tenths % 10), look.ink);
+    let words = [("Fertig", true, Do::Stop), ("Abbrechen", false, Do::Cancel)];
+    let mut left = WIDTH / 2 - (wide(words[0].0, true) + 14 + wide(words[1].0, false)) / 2;
+    for (word, main, act) in words {
+        button(ui, Rect::sized(left, 650, wide(word, main), 52), main.then_some(sign::CHECK), word, main, act);
+        left += wide(word, main) + 14;
     }
 }
 fn edit(state: &mut State, ui: &mut Ui) {

@@ -5,13 +5,15 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
-    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
-    Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
+use crate::{hearing, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
+    Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
 use core::{fmt::Write, sync::atomic::Ordering::Relaxed};
-use nt::{access::*, afd::*, agent::*, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
+use nt::{access::*, afd::*, agent::*, hearing::HEAR_LIST, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
+
+mod share;
 
 /// Längster Pfad in Zeichen
 const MAX_PATH: usize = 1024;
@@ -132,6 +134,9 @@ impl Call<'_> {
     }
     fn get_sound(&self, handle: u64, access: u32) -> Result<Arc<sound::Stream>, Status> {
         self.get(handle, access, |o| if let Object::Sound(stream) = o { Some(stream) } else { None })
+    }
+    fn get_ear(&self, handle: u64) -> Result<Arc<sound::ear::Ear>, Status> {
+        self.get(handle, FILE_READ_DATA, |o| if let Object::Ear(ear) = o { Some(ear) } else { None })
     }
     fn get_event(&self, handle: u64, access: u32) -> Result<Arc<Event>, Status> {
         self.get(handle, access, |o| if let Object::Event(e) = o { Some(e) } else { None })
@@ -285,18 +290,14 @@ impl Call<'_> {
             }
             NtQueryAttributesFile => {
                 let [attributes, target] = self.arguments()?;
-                let file = self.look_at(attributes)?;
-                let entry = file.entry();
-                let [created, accessed, written] = entry.times();
-                write(target, [created, accessed, written, written, entry.attributes().into()])?;
+                let ([created, accessed, written, changed], _, _, attributes) = self.look_at(attributes)?;
+                write(target, [created, accessed, written, changed, attributes.into()])?;
                 DONE
             }
             NtQueryFullAttributesFile => {
                 let [attributes, target] = self.arguments()?;
-                let file = self.look_at(attributes)?;
-                let entry = file.entry();
-                let [created, accessed, written] = entry.times();
-                write(target, [created, accessed, written, written, file.allocated(), file.size().into(), entry.attributes().into()])?;
+                let ([created, accessed, written, changed], allocated, size, attributes) = self.look_at(attributes)?;
+                write(target, [created, accessed, written, changed, allocated, size, attributes.into()])?;
                 DONE
             }
             NtAddAtom | NtFindAtom => {
@@ -730,6 +731,13 @@ impl Call<'_> {
                     return Err(Status::NOT_SUPPORTED);
                 }
                 let (start, length): (u64, u64) = (read(offset)?, read(length)?);
+                if let Some((file, granted)) = self.get_share(handle)? {
+                    if granted & (FILE_READ_DATA | FILE_WRITE_DATA) == 0 {
+                        return Err(Status::ACCESS_DENIED);
+                    }
+                    write(result, [0u64; 2])?;
+                    return self.lock_share(&file, start, length, exclusive as u8 != 0, at_once as u8 != 0);
+                }
                 let file = self.lockable(handle)?;
                 write(result, [0u64; 2])?;
                 check_memory()?;
@@ -739,6 +747,10 @@ impl Call<'_> {
             NtUnlockFile => {
                 let [handle, result, offset, length, key] = self.arguments()?;
                 let (start, length): (u64, u64) = (read(offset)?, read(length)?);
+                if let Some((file, _)) = self.get_share(handle)? {
+                    write(result, [0u64; 2])?;
+                    return file.lock_part(start, length, None).and(DONE);
+                }
                 let file = self.lockable(handle)?;
                 write(result, [0u64; 2])?;
                 file.unlock_part(self.process().id.into(), key as u32, start, length)?;
@@ -753,6 +765,7 @@ impl Call<'_> {
                 }
                 match object {
                     Object::File(file) => file.flush()?,
+                    Object::Share(file) => file.flush()?,
                     Object::Pipe(end) => end.flush()?,
                     Object::Console | Object::Null => {}
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
@@ -1023,7 +1036,12 @@ impl Call<'_> {
             NyuOpenSound => {
                 let [target, room] = self.arguments()?;
                 check_memory()?;
-                let stream = sound::open(self.process().id, &self.process().program, room as u32)?;
+                let (process, room) = (self.process(), room as u32);
+                if room & SOUND_HEAR != 0 {
+                    let ear = sound::ear::open(process.id, &process.program, room & !SOUND_HEAR)?;
+                    return self.create(target, FILE_READ_DATA.into(), ear, 0);
+                }
+                let stream = sound::open(process.id, &process.program, room)?;
                 self.create(target, (FILE_READ_DATA | FILE_WRITE_DATA).into(), stream, 0)
             }
             NyuWriteSound => {
@@ -1040,6 +1058,16 @@ impl Call<'_> {
                     sound::change(self.process().program.seat, action as u32, value)?;
                     return DONE;
                 }
+                if let Ok(ear) = self.get_ear(stream) {
+                    match (action as u32, value) {
+                        (SOUND_RUN, 0 | 1) => ear.run(value != 0, self.process()),
+                        (SOUND_FORGET, 0) => ear.forget()?,
+                        (SOUND_EVENT, 0) => ear.set_event(None),
+                        (SOUND_EVENT, _) => ear.set_event(Some(self.get_event(value, EVENT_MODIFY_STATE)?)),
+                        _ => return Err(Status::INVALID_PARAMETER),
+                    }
+                    return DONE;
+                }
                 let stream = self.get_sound(stream, FILE_WRITE_DATA)?;
                 match (action as u32, value) {
                     (SOUND_RUN, 0 | 1) => stream.run(value != 0),
@@ -1053,7 +1081,43 @@ impl Call<'_> {
             }
             NyuQuerySound => {
                 let [stream, target] = self.arguments()?;
-                write(target, if stream == 0 { sound::state(self.process().program.seat) } else { self.get_sound(stream, FILE_READ_DATA)?.state() })?;
+                write(target, match self.get_ear(stream) {
+                    _ if stream == 0 => sound::state(self.process().program.seat),
+                    Ok(ear) => ear.state(),
+                    Err(_) => self.get_sound(stream, FILE_READ_DATA)?.state(),
+                })?;
+                DONE
+            }
+            NyuReadSound => {
+                let [stream, pairs, count, target] = self.arguments()?;
+                let ear = self.get_ear(stream)?;
+                write(target, 0u32)?;
+                write(target, ear.read(pairs, count as u32)?)?;
+                DONE
+            }
+            NyuMicrophone => {
+                let [action, buffer, length, needed] = self.arguments()?;
+                let (action, length) = (action as u32, length as u32 as usize);
+                let user = self.who()?.user.account_id();
+                if self.who()?.is_confined() {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                if action == HEAR_LIST {
+                    let text = user.map(hearing::list).unwrap_or_default();
+                    write(needed, text.len() as u32)?;
+                    if text.len() > length {
+                        return Err(Status::BUFFER_TOO_SMALL);
+                    }
+                    if !text.is_empty() {
+                        user::write_bytes(buffer, text.as_bytes())?;
+                    }
+                    return DONE;
+                }
+                self.may_change(NO_PARAMETERS)?;
+                let mut bytes = [0; 1024];
+                let place = bytes.get_mut(..length).ok_or(Status::NAME_TOO_LONG)?;
+                user::read_bytes(buffer, place)?;
+                hearing::change(self.process(), action, core::str::from_utf8(place).map_err(|_| Status::OBJECT_NAME_INVALID)?)?;
                 DONE
             }
             NyuTimers => {
@@ -1111,6 +1175,18 @@ impl Call<'_> {
                 clock::change(self.process(), action as u32, value, text)?;
                 DONE
             }
+            NyuChangePackage => {
+                self.may_change(NO_PARAMETERS)?;
+                let [action, text, length] = self.arguments()?;
+                let mut buffer = [0; MAX_PATH];
+                let place = buffer.get_mut(..length as usize).ok_or(Status::NAME_TOO_LONG)?;
+                if !place.is_empty() {
+                    user::read_bytes(text, place)?;
+                }
+                let text = core::str::from_utf8(place).map_err(|_| Status::OBJECT_NAME_INVALID)?;
+                packages::change(self.process(), action as u32, text)?;
+                DONE
+            }
             NyuCheckRevoked => {
                 let [order, length, cached, answers, room] = self.arguments()?;
                 let length = length as u32 as usize;
@@ -1161,6 +1237,8 @@ impl Call<'_> {
                 write(result, answer)?;
                 DONE
             }
+            NyuChangeShare => self.change_share(),
+            NyuQueryShares => self.query_shares(),
             NyuQueryShield => {
                 let [buffer, length, needed] = self.arguments()?;
                 let text = shield::list(self.process());
@@ -1355,6 +1433,9 @@ impl Call<'_> {
             }
             NyuWatchDirectory => {
                 let [target, directory, filter, flags] = self.arguments()?;
+                if self.get_share(directory)?.is_some() {
+                    return Err(Status::NOT_SUPPORTED); // Der Kernel erfährt nicht, was andere dort ändern.
+                }
                 let directory = self.get_file(directory, FILE_READ_DATA)?;
                 check_memory()?;
                 let watch = directory.watch(self.process().id, self.who()?, filter as u32, flags as u32)?;
@@ -2092,6 +2173,12 @@ impl Call<'_> {
         if class as u32 != FILE_DIRECTORY_INFORMATION {
             return Err(Status::INVALID_INFO_CLASS);
         }
+        if let Some((file, granted)) = self.get_share(handle)? {
+            if granted & FILE_READ_DATA == 0 {
+                return Err(Status::ACCESS_DENIED);
+            }
+            return self.list_share(&file, [result, buffer, length, single], restart as u8 != 0);
+        }
         let file = self.get_file(handle, FILE_READ_DATA)?;
         if !file.is_directory() {
             return Err(Status::INVALID_PARAMETER);
@@ -2183,6 +2270,7 @@ impl Call<'_> {
                         let volume = alloc::format!("{VOLUME}{}", file.volume().letter - b'A' + 1);
                         volume.encode_utf16().chain(file.local_path()).collect()
                     }
+                    Object::Share(file) => r"\Device\Mup".encode_utf16().chain(file.local_path()).collect(),
                     _ => object.name().unwrap_or_default(),
                 };
                 if name.len() > 32_766 {
@@ -2216,8 +2304,8 @@ impl Call<'_> {
         user::write_bytes(buffer, &facts)?;
         DONE
     }
-    /// Öffnet eine Datei nur kurz, um ihre Angaben zu lesen.
-    fn look_at(&self, attributes: u64) -> Result<fat::File, Status> {
+    /// Öffnet eine Datei nur kurz, um ihre Angaben zu lesen: Zeiten, belegter Platz, Größe und Merkmale.
+    fn look_at(&self, attributes: u64) -> Result<([u64; 4], u64, u64, u32), Status> {
         let [length, root, name, flags, _descriptor, _quality]: [u64; 6] = read(attributes)?;
         if length as u32 != 48 {
             return Err(Status::INVALID_PARAMETER);
@@ -2233,7 +2321,15 @@ impl Call<'_> {
             return Err(Status::INVALID_INFO_CLASS);
         }
         let request = fat::Request { access: FILE_READ_ATTRIBUTES, share: 7, disposition: FILE_OPEN, options: 0, attributes: 0, rights: None };
-        fat::open_traced(path, Some(&*self.who()?), &request, self.process().trace()).map(|(file, _, _)| file)
+        let who = self.who()?;
+        if let Some(place) = shares::target(path, &who) {
+            let info = shares::File::open(place?, &request)?.0.info()?;
+            return Ok((info.times, info.allocated, info.size, info.attributes));
+        }
+        let (file, _, _) = fat::open_traced(path, Some(&*who), &request, self.process().trace())?;
+        let entry = file.entry();
+        let [created, accessed, written] = entry.times();
+        Ok(([created, accessed, written, written], file.allocated(), file.size().into(), entry.attributes()))
     }
     fn open_file(&self, target: u64, attributes: u64, result: u64, mut request: fat::Request) -> Outcome {
         let options = request.options;
@@ -2281,6 +2377,9 @@ impl Call<'_> {
         if synchronous != 0 && request.access & (SYNCHRONIZE | MAXIMUM_ALLOWED | GENERIC_ALL | GENERIC_READ
             | GENERIC_WRITE | GENERIC_EXECUTE) == 0 {
             return Err(Status::INVALID_PARAMETER);
+        }
+        if let Some(place) = shares::target(path, &*self.who()?) {
+            return self.open_share(place?, target, result, &request, inherit);
         }
         let (file, access, action) = fat::open_traced(path, Some(&*self.who()?), &request, self.process().trace())?;
         if action == FILE_OVERWRITTEN {
@@ -2380,8 +2479,16 @@ impl Call<'_> {
         }
         let object = self.get(handle, FILE_READ_DATA, Some)?;
         write(result, [0u64; 2])?;
+        let at = || match offset {
+            0 => Ok(None),
+            _ => read::<i64>(offset).map(|offset| Some(offset).filter(|&offset| offset != CURRENT_POSITION)),
+        };
         let file = match object {
             Object::File(file) => file,
+            Object::Share(file) => {
+                write(result, [0u64, self.read_share(&file, buffer, length as u32, at()?)?])?;
+                return DONE;
+            }
             Object::Console => {
                 let (mut line, _) = input::read(self.process(), length as u32 as usize, "", None)?;
                 let copied = user::write_bytes(buffer, &line);
@@ -2394,11 +2501,7 @@ impl Call<'_> {
             Object::Pipe(end) => return self.read_pipe(&end, result, buffer, length as u32 as usize),
             _ => return Err(Status::OBJECT_TYPE_MISMATCH),
         };
-        let offset = match offset {
-            0 => None,
-            _ => Some(read::<i64>(offset)?).filter(|&offset| offset != CURRENT_POSITION),
-        };
-        write(result, [0u64, self.read_at(&file, buffer, length as u32, offset)?])?;
+        write(result, [0u64, self.read_at(&file, buffer, length as u32, at()?)?])?;
         DONE
     }
     /// Siehe `NyuReadConsole`.
@@ -2499,6 +2602,9 @@ impl Call<'_> {
     fn query_file(&self) -> Outcome {
         let [handle, result, buffer, length, class] = self.arguments()?;
         let (length, class) = (length as u32, class as u32);
+        if let Some((file, granted)) = self.get_share(handle)? {
+            return self.query_share(&file, granted, [result, buffer], length, class);
+        }
         let used = match class {
             FILE_ACCESS_INFORMATION => {
                 let (object, access) = self.object(handle)?;
@@ -2629,6 +2735,9 @@ impl Call<'_> {
         if length < wanted {
             return Err(Status::INFO_LENGTH_MISMATCH);
         }
+        if let Some((file, granted)) = self.get_share(handle)? {
+            return self.set_share(&file, granted, [result, buffer], length, class);
+        }
         if class == FILE_PIPE_INFORMATION {
             self.get_pipe(handle, FILE_WRITE_ATTRIBUTES)?.set_mode(read(buffer)?)?;
             write(result, [0u64; 2])?;
@@ -2720,6 +2829,7 @@ impl Call<'_> {
         let object = self.get(handle, 0, Some)?;
         let mut data: Vec<u8> = Vec::new();
         match (class as u32, &object) {
+            (class, Object::Share(file)) => data = self.share_volume(file, class)?.ok_or(Status::INVALID_INFO_CLASS)?,
             (FILE_FS_DEVICE_INFORMATION, _) => {
                 let kind = match object {
                     Object::File(_) => FILE_DEVICE_DISK,
@@ -3240,6 +3350,12 @@ impl Call<'_> {
                 write(result, [0u64, self.write_at(&file, buffer, length as u64, offset, only_append)?])?;
                 return DONE;
             }
+            Object::Share(file) => {
+                write(result, [0u64; 2])?;
+                let offset = if offset == 0 { CURRENT_POSITION } else { read(offset)? };
+                write(result, [0u64, self.write_share(&file, buffer, length as u64, offset, granted & FILE_WRITE_DATA == 0)?])?;
+                return DONE;
+            }
             Object::Console if offset == 0 => {}
             Object::Console => return Err(Status::NOT_SUPPORTED),
             Object::Null => {
@@ -3351,7 +3467,7 @@ impl Call<'_> {
         Ok(count)
     }
     /// Auftrag an eine Datei, die für den Hintergrund geöffnet ist. Er ist fertig, bevor der Aufruf zurückkehrt.
-    fn start_file(&self, file: &fat::File, only_append: bool, order: Order) -> Result<(Status, u32), Status> {
+    fn start_file(&self, binding: &scheduler::Mutex<delivery::Binding>, order: Order, run: impl FnOnce(u32, u64, u32, i64) -> Result<u64, Status>) -> Result<(Status, u32), Status> {
         let Order { request, buffers, event, quiet, port, .. } = order;
         let [SocketBuffer { length, data, .. }] = buffers[..] else { return Err(Status::INVALID_PARAMETER) };
         if request.flags != 0 {
@@ -3360,7 +3476,7 @@ impl Call<'_> {
         let (port, lasting, skip) = match port {
             Some(port) => (Some((Slot::new(port)?, request.key)), false, false),
             None => {
-                let target = file.binding.lock().target();
+                let target = binding.lock().target();
                 target.slot(quiet)?
             }
         };
@@ -3369,8 +3485,7 @@ impl Call<'_> {
         }
         let offset = self.read_overlapped(request.overlapped)?.0;
         let count = match request.kind {
-            REQUEST_RECEIVE => self.read_at(file, data, length, Some(offset))?,
-            REQUEST_SEND => self.write_at(file, data, length.into(), offset, only_append)?,
+            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset)?,
             _ => return Err(Status::INVALID_DEVICE_REQUEST),
         };
         Delivery { process: self.process().clone(), thread: self.thread.id, overlapped: request.overlapped, context: request.overlapped,
@@ -4571,7 +4686,7 @@ impl Call<'_> {
                 // Eine Datei kennt den Auftrag nicht, was sich gar nicht lesen lässt, ist etwas anderes.
                 let end = self.get(handle, 0, |o| match o {
                     Object::Pipe(end) => Some(Some(end)),
-                    Object::File(_) => Some(None),
+                    Object::File(_) | Object::Share(_) => Some(None),
                     _ => None,
                 })?.ok_or(Status::INVALID_DEVICE_REQUEST)?;
                 let token = end.guise()?;
@@ -4659,7 +4774,7 @@ impl Call<'_> {
             }
             _ => {
                 // Erst zählt, ob dort überhaupt eine Datei ist, dann der Auftrag.
-                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Pipe(_) | Object::Pipes | Object::Console | Object::Null
+                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Console | Object::Null
                     | Object::Afd(_) | Object::Socket(_)).then_some(()))?;
                 return Err(Status::INVALID_DEVICE_REQUEST);
             }
@@ -4796,9 +4911,10 @@ impl Call<'_> {
                 let access = match (&object, request.kind) {
                     (Object::Pipe(end), _) if !end.is_background() => return Err(Status::OBJECT_TYPE_MISMATCH),
                     (Object::File(file), _) if !file.background => return Err(Status::OBJECT_TYPE_MISMATCH),
+                    (Object::Share(file), _) if !file.background => return Err(Status::OBJECT_TYPE_MISMATCH),
                     (Object::Pipe(_), REQUEST_ACCEPT) => u32::MAX, // Auf einen Client warten darf jeder, der die Pipe anbietet.
-                    (Object::Pipe(_) | Object::File(_) | Object::Socket(_), REQUEST_RECEIVE | REQUEST_ACCEPT) => FILE_READ_DATA,
-                    (Object::Pipe(_) | Object::File(_), _) => FILE_WRITE_DATA | FILE_APPEND_DATA,
+                    (Object::Pipe(_) | Object::File(_) | Object::Share(_) | Object::Socket(_), REQUEST_RECEIVE | REQUEST_ACCEPT) => FILE_READ_DATA,
+                    (Object::Pipe(_) | Object::File(_) | Object::Share(_), _) => FILE_WRITE_DATA | FILE_APPEND_DATA,
                     (Object::Socket(_), _) => FILE_WRITE_DATA,
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 };
@@ -4841,7 +4957,14 @@ impl Call<'_> {
                 let result = match &object {
                     Object::Socket(socket) => socket.0.start(self.process(), self.thread.id, order),
                     Object::Pipe(end) => end.start(self.process(), self.thread.id, &self.face(), order),
-                    Object::File(file) => self.start_file(file, granted & FILE_WRITE_DATA == 0, order),
+                    Object::File(file) => self.start_file(&file.binding, order, |kind, data, length, offset| match kind {
+                        REQUEST_RECEIVE => self.read_at(file, data, length, Some(offset)),
+                        _ => self.write_at(file, data, length.into(), offset, granted & FILE_WRITE_DATA == 0),
+                    }),
+                    Object::Share(file) => self.start_file(&file.binding, order, |kind, data, length, offset| match kind {
+                        REQUEST_RECEIVE => self.read_share(file, data, length, Some(offset)),
+                        _ => self.write_share(file, data, length.into(), offset, granted & FILE_WRITE_DATA == 0),
+                    }),
                     _ => Err(Status::OBJECT_TYPE_MISMATCH),
                 };
                 match result {
@@ -4863,7 +4986,7 @@ impl Call<'_> {
                     Object::Pipe(end) => end.cancel(self.process().id, wanted, thread)?,
                     Object::Afd(device) => network::requests::cancel(device.origin(), self.process().id, wanted, thread)?,
                     // Was eine Datei tut, ist immer schon fertig.
-                    Object::File(_) => return Err(Status::NOT_FOUND),
+                    Object::File(_) | Object::Share(_) => return Err(Status::NOT_FOUND),
                     _ => self.get_socket(first, SYNCHRONIZE)?.cancel(self.process().id, wanted, thread)?,
                 }
                 DONE
@@ -4874,6 +4997,8 @@ impl Call<'_> {
                 match self.get(first, 0, Some)? {
                     Object::Pipe(end) if end.is_background() => end.binding.lock().bind(port, key, mode as u32)?,
                     Object::File(file) if file.background => file.binding.lock().bind(port, key, mode as u32)?,
+                    Object::Share(file) if file.background => file.binding.lock().bind(port, key, mode as u32)?,
+                    Object::Share(_) => return Err(Status::INVALID_PARAMETER),
                     Object::Afd(device) => device.binding.lock().bind(port, key, mode as u32)?,
                     // Gewöhnlich geöffnet, da gibt es nichts zu melden.
                     Object::Pipe(_) => return Err(Status::INVALID_PARAMETER),

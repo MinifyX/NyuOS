@@ -103,8 +103,8 @@ impl Launch {
 }
 /// Hinweis über einem Symbol
 #[derive(Clone, PartialEq)]
-struct Hint {
-    area: Rect,
+pub struct Hint {
+    pub area: Rect,
     title: String,
     text: String,
 }
@@ -119,7 +119,7 @@ pub struct Launches {
     last: u64,
     /// Wo im letzten Bild etwas hüpfte
     areas: Vec<Rect>,
-    hint: Option<Hint>,
+    pub hint: Option<Hint>,
 }
 
 /// Der Kernel hat gestartet, was unter diesem Pfad gewählt wurde.

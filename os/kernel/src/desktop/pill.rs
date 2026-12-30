@@ -414,6 +414,9 @@ impl Desktop {
         if notice.is_keyboard() {
             return self.keyboard_into(canvas, area);
         }
+        if notice.is_good() {
+            return self.good_into(canvas, area);
+        }
         let size = area.width() * 4 / 7;
         canvas.rounded(area, area.width() * 3 / 10, DANGER);
         news::centered(canvas, cache, area, &BOLD, size, "!", WHITE);

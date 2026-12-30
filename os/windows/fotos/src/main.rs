@@ -320,6 +320,7 @@ impl App {
         let mut paint = Paint::default();
         let dc = BeginPaint(window, &mut paint);
         grafik::set_shade(shade());
+        mediathek::paint::set_tint(tint());
         let (width, height) = self.state.size;
         if self.surface.bounds() != Rect::new(0, 0, width, height) {
             self.surface = Surface::new(width, height, 0xffffff).unwrap_or_default();
@@ -381,6 +382,17 @@ unsafe fn shade() -> u32 {
     let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10,
         core::ptr::null_mut(), (&raw mut light).cast(), &mut size);
     if failed == 0 && light == 0 { (grafik::shade::DARK + grafik::shade::NIGHT) / 2 } else { 0 }
+}
+/// Die Farbe des Benutzers, wenn er eine gewählt hat. Windows merkt sie sich mit Rot ganz hinten.
+unsafe fn tint() -> Option<u32> {
+    let own = GetProcAddress(GetModuleHandleW(wide("user32.dll").as_ptr()), c"NyuTint".as_ptr().cast());
+    if own != 0 {
+        return Some(core::mem::transmute::<usize, extern "system" fn() -> u32>(own as usize)()).filter(|&tint| tint != 0).map(|tint| tint & 0xff_ffff);
+    }
+    let (mut color, mut size) = (0u32, 4u32);
+    let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\DWM").as_ptr(), wide("AccentColor").as_ptr(), 0x10, core::ptr::null_mut(),
+        (&raw mut color).cast(), &mut size);
+    (failed == 0).then(|| color.swap_bytes() >> 8)
 }
 unsafe fn full(path: &[u16]) -> Path {
     let mut buffer = [0u16; 1024];

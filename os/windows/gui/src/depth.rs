@@ -2,8 +2,8 @@
 //! „Fenster mit Tiefe“: schwebende Karten und Knöpfe, dazu die Inhaltsfläche neben der Seitenleiste mit dem Schein ihres Bereichs.
 use crate::{fill, IntersectClipRect, NyuDrawPixels, NyuPercent, RestoreDC, SaveDC};
 use alloc::vec::Vec;
-pub use grafik::depth::Height;
-use grafik::{depth::Tile, theme, Rect, Scale};
+pub use grafik::depth::{back, Height};
+use grafik::{depth::Tile, Rect, Scale};
 
 /// Ecken von Karten, Knöpfen und der Inhaltsfläche
 pub const CARD_RADIUS: i32 = 17;
@@ -14,14 +14,6 @@ const SHEET: i32 = 10;
 /// So hoch reicht der farbige Schein.
 const SHINE: i32 = 300;
 
-/// Farbe von etwas zum Anklicken, unter der Maus eine andere. Einen Schatten sieht man im Dunkeln kaum, dort hebt sich ein Knopf durch seine Farbe ab.
-pub fn back(hot: bool, height: Height) -> u32 {
-    match (hot, grafik::is_dark() && height == Height::Button) {
-        (false, false) => theme::SURFACE,
-        (true, true) => theme::BORDER,
-        _ => theme::ELEVATED,
-    }
-}
 /// Fertige schwebende Flächen: Größe, Ecken, Maßstab, Farbe und Höhe
 type Floating = ((i32, i32), i32, i32, u32, Height, Tile);
 static FLOATING: client::Mutex<Vec<Floating>> = client::Mutex::new(Vec::new());
@@ -91,7 +83,10 @@ pub unsafe fn sheet(dc: u64, client: &Rect, left: i32, [frame, ground, tone]: [u
 /// Macht die Ecken der Inhaltsfläche rund, `client`, `left` und `frame` wie bei `sheet`.
 pub unsafe fn end_sheet(dc: u64, client: &Rect, left: i32, frame: u32) {
     RestoreDC(dc, -1);
-    let place = Rect::new(left, 0, client.right - SHEET, client.bottom - SHEET);
+    round_off(dc, &Rect::new(left, 0, client.right - SHEET, client.bottom - SHEET), frame);
+}
+/// Runde Ecken für eine eckig gemalte Fläche auf `frame`
+pub unsafe fn round_off(dc: u64, place: &Rect, frame: u32) {
     let tile = grafik::depth::corners(SHEET_RADIUS, Scale::new(NyuPercent(dc)), frame);
     let half = tile.width / 2;
     for (x, y) in [(0, 0), (half, 0), (0, half), (half, half)] {

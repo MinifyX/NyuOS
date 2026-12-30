@@ -95,9 +95,10 @@ fn motion(client: &Rect, scroll: i32) -> Motion {
     let calm = whole(client, panes[2].bottom + 14, RULE);
     Motion { kinds, unlocks, pace, panes, calm }
 }
+/// Beide Arten und die Karte mit den Farben, darunter der Schalter fürs Hintergrundbild
 fn tints(client: &Rect, scroll: i32) -> (Vec<Rect>, Rect) {
     let ways = ops(&whole(client, HEAD - scroll, 0), 2, 150, 74, true);
-    let card = whole(client, ways[1].bottom + REST + TITLE, RULE);
+    let card = whole(client, ways[1].bottom + REST + TITLE, 2 * RULE);
     (ways, card)
 }
 pub fn bottom(page: usize, client: &Rect, scroll: i32) -> i32 {
@@ -131,6 +132,7 @@ pub fn items(page: usize, client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
                 let place = |i: usize| Rect::sized(card.left + TILE_GAP + 38 * i as i32, card.top + 15, 30, 30);
                 items.extend((0..wallpaper::SWATCHES.len()).map(|i| (place(i), Action::Color(i))));
                 items.push((place(wallpaper::SWATCHES.len()), Action::OwnColor));
+                items.push((taskbar::knob(&Rect { top: card.top + RULE, ..card }), Action::PictureColor));
             }
             items
         }
@@ -359,6 +361,9 @@ unsafe fn paint_tints(app: &App, dc: u64, client: &Rect) {
     if tint().is_some() {
         head(app, dc, client, field.top, "Deine Farbe");
         card(dc, &field);
+        let row = Rect { top: field.top + RULE, ..field };
+        taskbar::line(dc, &row);
+        label(dc, &row, "Aus dem Hintergrundbild", "Nimmt die kräftigste Farbe und wechselt mit dem Bild", 60);
     }
     let own = tint().filter(|color| !wallpaper::SWATCHES.contains(color));
     for (area, action) in items(TINTS, client, app.scroll) {
@@ -373,6 +378,7 @@ unsafe fn paint_tints(app: &App, dc: u64, client: &Rect) {
                 });
             }
             Action::Color(i) => app.swatch(dc, &area, action, Some(wallpaper::SWATCHES[i])),
+            Action::PictureColor => app.switch(dc, &area, action, wallpaper::is_from_picture()),
             _ => app.swatch(dc, &area, action, own),
         }
     }

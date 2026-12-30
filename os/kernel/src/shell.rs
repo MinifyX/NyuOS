@@ -180,6 +180,12 @@ fn serve() {
                 println!("{message}");
             }
         }
+        if let Some(package) = desktop::start::next_remove() {
+            // Gefragt wird erst dort, und zwar vom Kernel.
+            if let Err(message) = launch(OPENER, &format!("/paket-entfernen \"{package}\"")) {
+                println!("{message}");
+            }
+        }
         while let Some(path) = desktop::dock::next_missing() {
             desktop::dock::set_icon(path.clone(), &files::icon(&path, &accounts::current().token()));
         }
@@ -232,6 +238,7 @@ fn serve() {
             memory::save_times(user.id, false);
             memory::save_care(user.id, false);
             memory::keep_news(user.id);
+            memory::heed_switch(&user, &token);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {
                 space::look(&user, &token);
@@ -262,6 +269,7 @@ pub fn run() -> ! {
     {
         crate::shield::start();
         crate::services::start();
+        scheduler::spawn("Pakete", NORMAL, crate::packages::clean_up);
     }
     if scheduler::spawn("Startmenü", NORMAL, serve).is_none() {
         println!("Zu wenig Speicher für das Startmenü");

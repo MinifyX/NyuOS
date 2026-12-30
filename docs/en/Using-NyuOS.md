@@ -18,6 +18,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 
 - **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
 - **Light, dimmed, dark:** Choose it at the top of "Aussehen" (Appearance) in the settings. "Nach Uhrzeit" (by time of day) slowly calms down from 4 pm, turns dark at 8 pm and very dark at 10 pm. At 7 am it is light again. Drag the four times to where they suit you on the page "Nach Uhrzeit". With "Nach Sonnenstand" (by the sun) they follow sunrise and sunset. The place is the city of your time zone, and it stays on this PC. While you type or use full screen, the change waits until you take a break. Browsers and websites follow, other programs stay light. "Fremde Programme dämpfen" (dim other programs) makes them less glaring in the dark.
+- **Your color:** In the settings under "Aussehen" (Appearance) and "Einfärben" (Tint) choose "Eine Farbe" (One color). It applies to icons, buttons and the programs that come with NyuOS. With "Aus dem Hintergrundbild" (From the wallpaper) NyuOS takes the strongest color of your picture and changes it with the picture. Pick a color yourself and it stays that way.
 - **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
 - **Search:** The Start key and Space, or the magnifier in the bar, open it in the middle of the screen. It finds programs, settings and files, and it calculates: `149 € - 19 %` gives you the result right away, Enter copies it. It only searches the internet when you pick that line.
 - **Start menu:** Here you find pinned, new and recently used programs, and below them all programs by category. To search, just start typing and the menu turns into the search. Delete the text and the menu is back. Right-clicking a program shows "Anheften" (Pin), "Als Administrator öffnen" (Open as administrator) and "In andere Kategorie verschieben" (Move to another category).
@@ -26,7 +27,8 @@ The ring around your picture fills with every digit, and the last one unlocks by
 - **Channels:** "Kanäle nutzen" (Use channels) in the mixer groups programs into game, chat, music and system, each channel with its own slider. NyuOS presorts known programs. You move a program to another channel by dragging it or with the Enter key on its icon.
 - **Sound:** With channels, NyuOS makes everyone in a conversation equally loud and softens sharp S sounds. In games it raises quiet sounds and catches loud bangs. You can turn each of these off in the settings under "Ton" (Sound). Music and system stay unchanged.
 - **System sounds:** In the settings under "Ton" (Sound) and "Klänge" (Sounds) you find every event, from the startup sound to a device being plugged in. The round button plays it. You can turn it off, make it quieter or use one of your own. Your changes go into a scheme of your own, and "NyuOS" brings back the defaults.
-- **Your own sound:** "Eigene Datei …" (Own file) opens "Klang bearbeiten" (Edit sound). Drag a recording in, WAV or FLAC, up to three minutes. NyuOS finds the sound in it, trims it, removes the noise and makes it as loud as the others. If something is off, drag the handles or the sliders. "Vorher" (Before) plays the original to compare. Your file stays as it is, the finished sound is in `%APPDATA%\NyuOS\Klänge`.
+- **Microphone:** While a program is listening, there is a microphone next to the clock. The control center shows which one it is, and one click there mutes the microphone for everyone. You change which programs may use it in the settings under "Ton" (Sound) and "Mikrofon" (Microphone).
+- **Your own sound:** "Eigene Datei …" (Own file) opens "Klang bearbeiten" (Edit sound). Drag a recording in, WAV or FLAC, up to three minutes, or make one right there with "Aufnehmen" (Record). NyuOS finds the sound in it, trims it, removes the noise and makes it as loud as the others. If something is off, drag the handles or the sliders. "Vorher" (Before) plays the original to compare. Your file stays as it is, the finished sound is in `%APPDATA%\NyuOS\Klänge`.
 - **Notifications:** New ones appear at the top center in the "Pille" (pill). If you turn it off in the settings under "Mitteilungen" (Notifications), they appear as cards at the bottom right. Clicking the clock opens the list with the calendar. There you can right-click to mute a program for one hour or forever.
 - **Timers and alarms:** Type "Pizza 12 Minuten" or "wake me at 7" into the search and press Enter. Or open "Uhr" (Clock), which also has a stopwatch and world time. A timer keeps running when the window is closed. The time left is next to the clock in the bar and large on the lock screen, where you can pause it too. You can save the laps of the stopwatch as an Excel table or CSV.
 - **Focus:** In "Uhr" you work in rounds of 25, 50 or 90 minutes with breaks in between. While a round is running, "Nicht stören" (Do not disturb) is on, and in the break it is off again. "Ruhiges Bild" (Calm screen) darkens everything except your window. "Ablenkung zu" (No distractions) moves YouTube, Instagram and the like aside during a round. You can tick off up to four tasks there and see how long you worked on the last seven days.
@@ -96,6 +98,8 @@ Messages from NyuOS itself are not shown there, they go to the log. When a progr
 | `programme` | Shows what you can start |
 | `NAME` | Starts a program or opens a file |
 | `aufgaben`, `beenden NUMMER` | Show and end running programs |
+| `pakete`, `pakete entfernen NAME` | Show and remove installed packages (MSIX) |
+| `net use`, `net view` | Connect folders on a NAS or another PC, see below |
 | `rechte DATEI` | Shows who may do what with the file |
 | `admin BEFEHL` | Runs something with administrator rights, after asking |
 | `zeit`, `speicher` | Time and free memory |
@@ -119,10 +123,35 @@ Keys in the console:
 
 You select text with the mouse, a double-click takes the whole word. Esc or a click removes the selection. If you switched to the macOS preset, ⌘C copies, and Ctrl + C always cancels.
 
+## Installing packages
+
+Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle` or `.appxbundle`. A double-click is enough. NyuOS checks the package and shows you who made it and what it may do afterwards. It only goes onto the PC once you choose "Installieren".
+
+- NyuOS does not install packages without a valid signature.
+- Encrypted packages from the Microsoft Store do not work.
+- NyuOS cannot start apps that only want limited rights yet. It says so and does not install them.
+- An installed program is in the start menu. Right-click it and choose "Entfernen …" (remove) to get rid of it, NyuOS asks first.
+- To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
+
+## Folders on the network
+
+For now you connect folders on a NAS or another PC in the console. After that they show up as a drive in "Dateien" (Files). A window for this is still to come.
+
+| Command | What it does |
+|---|---|
+| `net use Z: \\nas\data /user:NAME` | Connects the share "data" as drive Z:. It asks for the password, which stays hidden while you type |
+| `net use` | Shows what is connected |
+| `net view \\nas` | Shows what the computer shares, once you are signed in there |
+| `net use Z: /delete` | Disconnects the drive and forgets it |
+
+- The drive is back after you sign in. With `/persistent:no` it only lasts until then.
+- NyuOS stores your password encrypted and only connects in the network where you set up the drive.
+- It works with SMB 2.1 to 3.1.1. The transfer is always signed, and from SMB 3 on encrypted if the server supports it.
+
 ## Included programs
 
-- **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. It shows images and text in a preview.
-- **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is.
+- **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. If NyuOS should not remember any files, turn off "Zuletzt benutzt" (recently used) with a right-click on the home page, or in the settings under "Datenschutz & Sicherheit". It shows images and text in a preview.
+- **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is. Buttons and selections use your accent color, just like in "Uhr", "Wohlbefinden" and "Klang bearbeiten".
 - **System monitor:** Running apps, processes, services, network, autostart and a history. Here you end programs or pause them.
 - **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.
 - **Admin center:** Overview, services, events, device manager and users. You may look at everything, changes ask first.

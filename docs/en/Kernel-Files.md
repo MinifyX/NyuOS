@@ -63,6 +63,24 @@ Kernel files are off limits for all programs, including administrators. This cov
 
 If you plug a drive into another system, these rights do not apply there. Nothing is encrypted.
 
+## Network drives
+
+NyuOS reaches folders on other computers over SMB 2.1 to 3.1.1. Programs open them like any other file, as `\\server\share\file` or through a drive letter. The old, insecure SMB 1 does not exist here.
+
+| Part | Located in |
+|---|---|
+| The protocol, without network and without kernel | `os/smb` |
+| Connections, open files and drive letters | `os/kernel/src/shares.rs` |
+| Connecting, disconnecting and remembered drives for programs | `os/windows/mpr` |
+
+- **Nobody is signed in automatically.** A path alone is not enough. Only when a program makes the connection with a name and password does anything go out. Otherwise a picture with a path to a stranger's computer could already give the sign-in away.
+- **Connections belong to the user.** Other users do not see them, programs in a container cannot reach them.
+- **Every answer is signed or encrypted.** If that does not match, the connection ends.
+- **A silent server does not hold anything up for long.** The first access waits ten seconds at most. After that, all others fail at once for 15 seconds.
+- **Remembered drives** are in the registry under `HKEY_CURRENT_USER\Network`, with the password encrypted. They are back after signing in. The connection is only made on first access, and only in the same network as before.
+
+Starting programs directly from a share, reporting changes there and distributed shares (DFS) do not work yet. The tests are called `freigaben` and `freigaben-still` (the server falls silent mid-use), their file server is in `os/gegensmb.py`.
+
 ## Recycle bin
 
 Every user has their own area in `$Recycle.Bin` on every drive, laid out as on Windows. Programs and libraries put things in there, the kernel only sets the matching rights.

@@ -58,6 +58,8 @@ enum Do {
     Pin(String, bool),
     Sort(String, Group),
     Admin(String),
+    /// Fragt, ob ein Paket weg soll.
+    Remove(String),
     /// Neustart, Ausschalten oder Abmelden, siehe `start::wish`
     Wish(usize),
     /// Mitteilungen eines Programms so lange stumm, 0 = nicht mehr
@@ -162,7 +164,7 @@ pub struct Popup {
     /// Es liegt über dem offenen Startmenü.
     over: bool,
     /// Offenes Untermenü: zu welcher Zeile, und wo
-    sub: Option<(usize, Rect)>,
+    pub(super) sub: Option<(usize, Rect)>,
     /// Mitteilungen über dem Kalender
     news: Option<View>,
     /// Offenes Menü zu einer davon, es liegt dort, wo sonst ein Untermenü ist
@@ -629,8 +631,10 @@ impl Desktop {
         let Some((path, pinned, group)) = self.program_at(at) else { return };
         let item = |text: &str, what| Item::new(text, what);
         let groups = groups::ALL.into_iter().map(|other| Item { mark: Some(other == group), ..item(other.name(), Do::Sort(path.clone(), other)) }).collect();
-        let items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
+        let package = crate::packages::package_of(&path).map(String::from);
+        let mut items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
             Item { line: true, ..item("Als Administrator öffnen", Do::Admin(path)) }];
+        items.extend(package.map(|package| item("Entfernen …", Do::Remove(package))));
         self.select(at);
         self.open_menu(items, place, None, true);
         if by_key {
@@ -914,6 +918,10 @@ impl Desktop {
                         } else {
                             start::choose_admin(path);
                         }
+                    }
+                    Do::Remove(package) => {
+                        self.close_start();
+                        start::choose_remove(package);
                     }
                     Do::Wish(at) => {
                         self.close_start();

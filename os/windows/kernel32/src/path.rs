@@ -17,7 +17,18 @@ pub fn current_directory() -> &'static [u16] {
     }
 }
 
-/// Macht aus jeder erlaubten Schreibweise einen vollständigen Pfad mit Laufwerk.
+pub fn is_share(full: &[u16]) -> bool {
+    matches!(full, [BACKSLASH, BACKSLASH, first, ..] if ![b'?', b'.'].map(u16::from).contains(first))
+}
+/// So lang ist der Anfang, über den `..` nicht hinausführt: `C:\` oder `\\server\freigabe`.
+pub fn root_length(full: &[u16]) -> usize {
+    if !is_share(full) {
+        return 3;
+    }
+    let mut ends = full.iter().enumerate().skip(2).filter(|(_, &unit)| unit == BACKSLASH).map(|(at, _)| at);
+    ends.nth(1).unwrap_or(full.len())
+}
+/// Macht aus jeder erlaubten Schreibweise einen vollständigen Pfad mit Laufwerk oder Freigabe.
 pub fn full_path(name: &[u16]) -> Option<Vec<u16>> {
     if name.is_empty() {
         return None;
@@ -41,9 +52,19 @@ pub fn full_path(name: &[u16]) -> Option<Vec<u16>> {
             }
             rest
         }
-        [BACKSLASH, BACKSLASH, ..] => return None, // Netzwerk
+        _ if is_share(&name) => {
+            let end = root_length(&name);
+            full.extend_from_slice(&name[..end]);
+            // `\\server\` nennt noch keine Freigabe.
+            while full.len() > 2 && full.last() == Some(&BACKSLASH) {
+                full.pop();
+            }
+            &name[end..]
+        }
+        [BACKSLASH, BACKSLASH, ..] => return None, // Geräte
         [BACKSLASH, ref rest @ ..] => {
-            full.extend_from_slice(&current_directory()[..3]);
+            let folder = current_directory();
+            full.extend_from_slice(&folder[..root_length(folder)]);
             rest
         }
         ref rest => {
@@ -51,7 +72,8 @@ pub fn full_path(name: &[u16]) -> Option<Vec<u16>> {
             rest
         }
     };
-    while full.len() > 3 && full.last() == Some(&BACKSLASH) {
+    let root = root_length(&full);
+    while full.len() > root && full.last() == Some(&BACKSLASH) {
         full.pop();
     }
     let folder = rest.last() == Some(&BACKSLASH);
@@ -61,7 +83,7 @@ pub fn full_path(name: &[u16]) -> Option<Vec<u16>> {
         }
         if same(part, "..") {
             let end = full.iter().rposition(|&c| c == BACKSLASH).unwrap_or(2);
-            full.truncate(end.max(3));
+            full.truncate(end.max(root));
             continue;
         }
         if full.last() != Some(&BACKSLASH) {

@@ -362,7 +362,16 @@ pub fn run(only: Option<usize>) {
         press(d, 0x5d, None);
         (0..2).for_each(|_| press(d, 0x28, None));
         press(d, 0x0d, None);
-        assert!(!d.start.open && d.popup.is_none());
+        assert!(!d.start.open && d.popup.is_none() && next_remove().is_none());
+        // Nur was aus einem Paket kommt, lässt sich hier entfernen.
+        d.start.set(vec![Entry { path: r"C:\Programme\WindowsApps\Ein.Paket_1.0.0.0_x64__abc\Epsilon.exe".into(), ..entry("Epsilon", Group::Other) }]);
+        d.toggle_start();
+        type_in(d, "epsilon");
+        press(d, 0x5d, None);
+        paint(d, "Paket");
+        (0..3).for_each(|_| press(d, 0x28, None));
+        press(d, 0x0d, None);
+        assert!(!d.start.open && next_remove().as_deref() == Some("Ein.Paket_1.0.0.0_x64__abc"));
 
         // Viele Programme: Rollen mit Rad und Tasten, was hinausgerollt ist, lässt sich nicht treffen.
         d.start.set((0..40).map(|i| entry(&format!("Programm {i:02}"), Group::Other)).collect());

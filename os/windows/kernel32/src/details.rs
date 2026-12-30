@@ -174,6 +174,10 @@ pub unsafe extern "system" fn SetThreadErrorMode(mode: u32, old: *mut u32) -> i3
 pub unsafe extern "system" fn GetVolumePathNameW(name: *const u16, buffer: *mut u16, size: u32) -> i32 {
     let given = text::slice(name);
     let Some(path) = file::full_path(given) else { return fail(123) };
+    if crate::path::is_share(&path) {
+        let root: Vec<u16> = path[..crate::path::root_length(&path)].iter().copied().chain([92]).collect();
+        return if give(&root, buffer, size) as usize == root.len() { 1 } else { fail(206) };
+    }
     let ended: Vec<u16> = path.iter().copied().chain([0]).collect();
     let Some(letter) = crate::drive_of(ended.as_ptr()).filter(|_| path.get(1) == Some(&58)) else { return fail(2) };
     let mut root = if given.starts_with(&[92, 92, 63, 92]) { given[..4].to_vec() } else { Vec::new() };
@@ -192,6 +196,7 @@ pub unsafe extern "system" fn QueryDosDeviceW(name: *const u16, buffer: *mut u16
         let name = String::from_utf16_lossy(text::slice(name)).to_ascii_uppercase();
         match name.as_str() {
             "NUL" => "\\Device\\Null\0\0".into(),
+            _ if all.contains(&name) && crate::drive_kind(name.as_bytes()[0]) == 4 => alloc::format!("\\Device\\LanmanRedirector\\;{name}\0\0"),
             _ if all.contains(&name) => alloc::format!("\\Device\\HarddiskVolume{}\0\0", name.as_bytes()[0] - 64),
             _ => return fail(2) as u32,
         }

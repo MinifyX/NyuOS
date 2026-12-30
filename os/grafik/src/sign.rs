@@ -98,6 +98,12 @@ pub const SOUND: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (10
 pub const SOUND_LOUD: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Curve([(126, 78), (140, 91), (140, 109), (126, 122)]),
     Stroke::Curve([(146, 56), (174, 80), (174, 120), (146, 144)])];
 pub const SOUND_OFF: &[Stroke] = &[Stroke::Line(&[(36, 80), (66, 80), (102, 48), (102, 152), (66, 120), (36, 120), (36, 80)]), Stroke::Line(&[(130, 82), (166, 118)]), Stroke::Line(&[(166, 82), (130, 118)])];
+/// Mikrofon
+pub const MICROPHONE: &[Stroke] = &[Stroke::Arc((100, 58), 24, 270, 180), Stroke::Line(&[(124, 58), (124, 96)]), Stroke::Arc((100, 96), 24, 90, 180), Stroke::Line(&[(76, 96), (76, 58)]),
+    Stroke::Arc((100, 96), 48, 90, 180), Stroke::Line(&[(100, 144), (100, 172)])];
+/// Dasselbe durchgestrichen
+pub const MICROPHONE_OFF: &[Stroke] = &[Stroke::Arc((100, 58), 24, 270, 180), Stroke::Line(&[(124, 58), (124, 96)]), Stroke::Arc((100, 96), 24, 90, 180), Stroke::Line(&[(76, 96), (76, 58)]),
+    Stroke::Arc((100, 96), 48, 90, 180), Stroke::Line(&[(100, 144), (100, 172)]), Stroke::Line(&[(44, 36), (156, 160)])];
 /// Spiel, Gespräch und Musik
 pub const GAMEPAD: &[Stroke] = &[Stroke::Line(&[(62, 60), (138, 60)]), Stroke::Curve([(138, 60), (172, 60), (180, 100), (180, 128)]), Stroke::Curve([(180, 128), (180, 156), (152, 152), (136, 124)]),
     Stroke::Line(&[(136, 124), (64, 124)]), Stroke::Curve([(64, 124), (48, 152), (20, 156), (20, 128)]), Stroke::Curve([(20, 128), (20, 100), (28, 60), (62, 60)]),

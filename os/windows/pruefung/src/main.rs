@@ -56,6 +56,7 @@ mod icons;
 mod large;
 mod lists;
 mod manager;
+mod shares;
 mod ending;
 mod eventlog;
 mod privileges;
@@ -137,6 +138,7 @@ mod system;
 mod task;
 mod threads;
 mod shortcuts;
+mod winrt;
 mod unloading;
 mod watch;
 mod windows;
@@ -520,6 +522,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&com::run(), include_str!("com.txt"));
             say!("COM: OK");
         }
+        "winrt" => {
+            same(&winrt::run(), include_str!("winrt.txt"));
+            say!("WinRT: OK");
+        }
         "signaturen" => {
             signaturen::tests::run();
             say!("Signaturen: OK");
@@ -563,6 +569,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-helfer" => setup::helper(),
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
+        "freigaben" => shares::run(),
+        "freigaben-still" => shares::silent(),
         "firmware" => {
             let table = firmware::run();
             firmware::broken(&table, &mut Random(0x5eed_1234));

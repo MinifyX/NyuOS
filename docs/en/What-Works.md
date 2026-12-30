@@ -27,6 +27,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Internet over IPv4 and IPv6.
 - A firewall that asks for every program separately.
+- Folders on a NAS or another PC as a drive (SMB). For now you connect them in the console, see [Using NyuOS](Using-NyuOS.md).
 - A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
 
@@ -39,11 +40,11 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 | Area | Status |
 |---|---|
 | Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. Japanese characters and others that our fonts don't have appear as boxes. All of them still draw without a graphics card, and extensions are untested. |
-| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. Packages from the Microsoft Store (MSIX) and programs using .NET do not work yet, NyuOS then tells you why. |
-| Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Microphone, HDMI, USB and Bluetooth are still missing. |
+| Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
+| Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Missing. |
 | Wi-Fi and Bluetooth | Missing. |
-| 3D and games | Missing. |
+| 3D and games | Still missing for programs. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
 | Real PCs | Hardly tested. Only network cards from Intel work there. |
 | Malware protection | Checks programs and watches their behavior, but has no detection lists for real malware yet. |
 | Signing in | Only with password or PIN. |
@@ -59,7 +60,7 @@ There are no dates for it.
 - Planned: Several headphones and speakers at once, several microphones at once and a separate mix for the stream.
 - Planned: 3D sound over headphones. Plus an artist mode that changes nothing about the sound.
 - Planned: Mixing consoles like the RØDECaster Pro II, controls over MIDI and Stream Deck, ASIO and Bluetooth headphones.
-- Planned: A question before a program may use the microphone, and a sign in the bar while it is listening.
+- Before a program may use the microphone, NyuOS asks you. While it is listening, there is a sign in the bar.
 - Planned: Reading and writing drives with Btrfs and NTFS.
 - Planned: More keyboard layouts.
 - Planned: Printing, scanning and a place to store documents.

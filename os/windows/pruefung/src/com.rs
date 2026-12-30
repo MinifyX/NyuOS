@@ -595,9 +595,11 @@ pub unsafe fn library(step: &str) {
         }
         assert!(read("NyuOS.Probe", "Angaben") == "anzwei Worte", "{}", read("NyuOS.Probe", "Angaben"));
         assert!(start(r"rundll32 C:\Test\probe.dll,Probe  AB") == 65 + 66);
+        crate::winrt::enroll(true);
         return;
     }
     if step == "ab" {
+        crate::winrt::enroll(false);
         assert!(start(r"regsvr32 /u /s C:\Test\probe.dll") == 0 && read(r"NyuOS.Probe\CLSID", "") == "Fehler 2");
         return;
     }
@@ -612,6 +614,8 @@ pub unsafe fn library(step: &str) {
     CoFreeUnusedLibraries();
     CoUninitialize();
     assert!(GetModuleHandleW(wide("probe.dll").as_ptr()) == 0, "bleibt geladen");
+    crate::winrt::library();
+    crate::print("WinRT-Bibliothek: OK\n".into());
 
     // HKEY_CLASSES_ROOT zeigt beide Zweige zusammen, der Benutzer gewinnt.
     let class = &key(&one)[6..];

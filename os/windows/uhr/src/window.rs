@@ -52,6 +52,7 @@ struct App {
     frame: Vec<u32>,
     /// Der Klang, der gerade aus dem Speicher spielt. Er muss so lange liegen bleiben.
     heard: Vec<u8>,
+    recorder: Option<Recorder>,
     /// Meldet Windows, wenn die Maus das Fenster verlässt.
     tracking: bool,
 }
@@ -102,6 +103,12 @@ impl App {
                 Job::OpenSound => if let Some(path) = ask_file(window, "Aufnahme auswählen", "Aufnahmen (*.wav; *.flac)\0*.wav;*.flac\0", "", None) {
                     self.take(&path);
                 },
+                Job::Record(on) => {
+                    self.recorder = if on { Recorder::start() } else { None };
+                    if on && self.recorder.is_none() {
+                        self.state.more_sound(None);
+                    }
+                }
                 Job::PlaySound(bytes) => {
                     // Erst anhalten, sonst läse er noch aus dem alten Speicher.
                     play("", false);
@@ -134,7 +141,7 @@ impl App {
     unsafe fn paint(&mut self, window: u64) {
         let mut paint = Paint::default();
         let dc = BeginPaint(window, &mut paint);
-        self.state.dark = is_dark();
+        (self.state.dark, self.state.tint) = (is_dark(), tint());
         let client = size(window);
         let percent = self.host.percent(dc);
         let (width, height) = (client.right * percent / 100, client.bottom * percent / 100);
@@ -336,6 +343,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         // WM_TIMER
         0x113 => {
             app.host.look(&mut app.state, false);
+            if let Some(recorder) = &mut app.recorder {
+                app.state.more_sound(Some(&recorder.more()));
+            }
             if app.host.rings(&mut app.state) {
                 ShowWindow(window, 9);
                 SetForegroundWindow(window);
@@ -424,7 +434,7 @@ unsafe fn open(wanted: &str) -> u32 {
     if CARE {
         state.open_care();
     }
-    let app = Box::into_raw(Box::new(App { state, host, cache: TextCache::new(), surface: Surface::default(), frame: Vec::new(), heard: Vec::new(), tracking: false }));
+    let app = Box::into_raw(Box::new(App { state, host, cache: TextCache::new(), surface: Surface::default(), frame: Vec::new(), heard: Vec::new(), recorder: None, tracking: false }));
     SetWindowLongPtrW(window, -21, app as i64);
     (*app).show(wanted);
     (*app).run(window);

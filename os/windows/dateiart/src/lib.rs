@@ -32,7 +32,7 @@ impl Kind {
         }
         let ending: String = names::text(name.get(names::ending(name, false) + 1..).unwrap_or(&[])).to_lowercase();
         match ending.as_str() {
-            "exe" | "com" | "bat" | "cmd" | "msi" => Kind::Program,
+            "exe" | "com" | "bat" | "cmd" | "msi" | "msix" | "appx" | "msixbundle" | "appxbundle" => Kind::Program,
             "dll" | "sys" | "ocx" | "cpl" => Kind::Library,
             "png" | "jpg" | "jpeg" | "gif" | "bmp" | "ico" | "webp" | "svg" | "tif" | "tiff" | "heic" | "avif" => Kind::Picture,
             "mp3" | "wav" | "flac" | "ogg" | "opus" | "m4a" | "aac" | "wma" | "mid" => Kind::Sound,

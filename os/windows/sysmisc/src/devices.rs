@@ -114,11 +114,11 @@ refuse! {
     NOT_SUPPORTED => i32 = 0 => WinUsb_Initialize(2);
     6 => i32 = 0 => WinUsb_Free(1) WinUsb_GetAssociatedInterface(3) WinUsb_GetOverlappedResult(4) WinUsb_ReadPipe(6) WinUsb_ResetPipe(2)
         WinUsb_SetCurrentAlternateSetting(2) WinUsb_WritePipe(6);
-    // winmm: MIDI und Aufnehmen gibt es noch nicht, Ausgeben steht in `sound`.
-    0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0) waveInGetNumDevs(0);
+    // winmm: MIDI gibt es noch nicht, Ton steht in `sound`.
+    0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0);
     NOT_SUPPORTED => u32 = BAD_DEVICE => midiInAddBuffer(3) midiInClose(1) midiInGetDevCapsW(3) midiInMessage(4) midiInOpen(5) midiInPrepareHeader(3)
         midiInReset(1) midiInStart(1) midiInStop(1) midiInUnprepareHeader(3) midiOutClose(1) midiOutGetDevCapsW(3) midiOutLongMsg(3) midiOutMessage(4)
-        midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3) waveInGetDevCapsA(3) waveInMessage(4);
+        midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3);
 }
 
 // Hier steckt ein Wert ganz im Aufruf, mit 32 Bit braucht er mehr Wörter als mit 64.

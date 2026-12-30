@@ -27,6 +27,76 @@ extern "system" {
 #[link(name = "winmm", kind = "raw-dylib")]
 extern "system" {
     fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
+    fn waveInOpen(result: *mut nt::Word, device: u32, format: *const u16, target: u64, instance: u64, flags: u32) -> u32;
+    fn waveInPrepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInUnprepareHeader(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInAddBuffer(handle: u64, header: *mut Header, size: u32) -> u32;
+    fn waveInStart(handle: u64) -> u32;
+    fn waveInReset(handle: u64) -> u32;
+    fn waveInClose(handle: u64) -> u32;
+}
+/// WAVEHDR
+#[repr(C)]
+struct Header {
+    data: *mut [i16; 2],
+    length: u32,
+    recorded: u32,
+    user: nt::Word,
+    flags: u32,
+    loops: u32,
+    next: nt::Word,
+    reserved: nt::Word,
+}
+/// Nimmt vom Mikrofon auf, in Stücken von 20 ms, die im Kreis herum gefüllt werden. Zusammen reichen sie eine halbe Sekunde.
+pub struct Recorder {
+    handle: u64,
+    headers: Vec<Header>,
+    _room: Vec<[i16; 2]>,
+    next: usize,
+}
+const SIZE: u32 = size_of::<Header>() as u32;
+impl Recorder {
+    pub unsafe fn start() -> Option<Recorder> {
+        const PIECE: usize = 960;
+        const PIECES: usize = 25;
+        // WAVEFORMATEX: zwei Kanäle, 48000 Hertz, 16 Bit
+        let format: [u16; 9] = [1, 2, 48_000, 0, (192_000 & 0xffff) as u16, (192_000 >> 16) as u16, 4, 16, 0];
+        let mut handle = 0;
+        if waveInOpen(&mut handle, u32::MAX, format.as_ptr(), 0, 0, 0) != 0 {
+            return None;
+        }
+        let mut room = vec![[0; 2]; PIECE * PIECES];
+        let headers = (0..PIECES).map(|at| Header { data: room.as_mut_ptr().add(at * PIECE), length: 4 * PIECE as u32, recorded: 0, user: 0, flags: 0, loops: 0, next: 0, reserved: 0 }).collect();
+        let mut new = Recorder { handle: client::sign(handle), headers, _room: room, next: 0 };
+        let ready = new.headers.iter_mut().all(|header| waveInPrepareHeader(new.handle, header, SIZE) == 0 && waveInAddBuffer(new.handle, header, SIZE) == 0);
+        (ready && waveInStart(new.handle) == 0).then_some(new)
+    }
+    /// Was seit dem letzten Mal ankam
+    pub unsafe fn more(&mut self) -> Vec<[i16; 2]> {
+        let mut all = Vec::new();
+        for _ in 0..self.headers.len() {
+            let header = &mut self.headers[self.next];
+            // WHDR_DONE
+            if (&raw const header.flags).read_volatile() & 1 == 0 {
+                break;
+            }
+            all.extend_from_slice(core::slice::from_raw_parts(header.data, header.recorded as usize / 4));
+            waveInAddBuffer(self.handle, header, SIZE);
+            self.next = (self.next + 1) % self.headers.len();
+        }
+        all
+    }
+}
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        unsafe {
+            waveInReset(self.handle);
+            for header in &mut self.headers {
+                waveInUnprepareHeader(self.handle, header, SIZE);
+            }
+            waveInClose(self.handle);
+        }
+    }
 }
 #[bridge::import]
 #[link(name = "comdlg32", kind = "raw-dylib")]
@@ -274,6 +344,15 @@ pub unsafe fn is_dark() -> bool {
     let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10,
         null_mut(), (&raw mut light).cast(), &mut size);
     failed == 0 && light == 0
+}
+/// Die Farbe des Benutzers, wenn er eine gewählt hat. Windows merkt sie sich mit Rot ganz hinten.
+pub unsafe fn tint() -> Option<u32> {
+    if let Some(own) = optional::<unsafe extern "system" fn() -> u32>("user32.dll", c"NyuTint") {
+        return Some(own()).filter(|&tint| tint != 0).map(|tint| tint & 0xff_ffff);
+    }
+    let (mut color, mut size) = (0u32, 4u32);
+    let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\DWM").as_ptr(), wide("AccentColor").as_ptr(), 0x10, null_mut(), (&raw mut color).cast(), &mut size);
+    (failed == 0).then(|| color.swap_bytes() >> 8)
 }
 /// Spielt einen Ton, leer ist Stille. `on` = immer wieder
 pub unsafe fn play(sound: &str, on: bool) {

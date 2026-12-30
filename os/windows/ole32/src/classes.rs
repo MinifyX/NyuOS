@@ -344,21 +344,29 @@ pub fn zero(text: &str) -> Vec<u16> {
 pub unsafe fn setting(path: &str, name: &str) -> Option<Vec<u16>> {
     const USER: u64 = 0x8000_0001;
     const MACHINE: u64 = 0x8000_0002;
-    let (path, name) = (zero(&format!(r"Software\Classes\{path}")), zero(name));
+    let path = format!(r"Software\Classes\{path}");
     let roots = if elevated() { &[MACHINE][..] } else { &[USER, MACHINE] };
-    roots.iter().find_map(|&root| {
-        let mut size = 0;
-        // Nur Text, Umgebungsvariablen darin eingesetzt
-        if RegGetValueW(root, path.as_ptr(), name.as_ptr(), 2, null_mut(), null_mut(), &mut size) != 0 {
-            return None;
-        }
-        // Zwischen Fragen und Holen könnte er sich ändern, dann gilt er eben nicht.
-        let mut text = vec![0u16; (size as usize).div_ceil(2) + 1];
-        let mut size = 2 * text.len() as u32;
-        let read = RegGetValueW(root, path.as_ptr(), name.as_ptr(), 2, null_mut(), text.as_mut_ptr().cast(), &mut size);
-        text.truncate(text.iter().position(|&c| c == 0).unwrap_or(text.len()));
-        (read == 0).then_some(text)
-    })
+    roots.iter().find_map(|&root| value(root, &path, name))
+}
+/// Ein Text aus der Registry
+pub unsafe fn value(root: u64, path: &str, name: &str) -> Option<Vec<u16>> {
+    let (path, name, mut size) = (zero(path), zero(name), 0);
+    // Nur Text, Umgebungsvariablen darin eingesetzt
+    if RegGetValueW(root, path.as_ptr(), name.as_ptr(), 2, null_mut(), null_mut(), &mut size) != 0 {
+        return None;
+    }
+    // Zwischen Fragen und Holen könnte er sich ändern, dann gilt er eben nicht.
+    let mut text = vec![0u16; (size as usize).div_ceil(2) + 1];
+    let mut size = 2 * text.len() as u32;
+    let read = RegGetValueW(root, path.as_ptr(), name.as_ptr(), 2, null_mut(), text.as_mut_ptr().cast(), &mut size);
+    text.truncate(text.iter().position(|&c| c == 0).unwrap_or(text.len()));
+    (read == 0).then_some(text)
+}
+/// Eine Zahl aus der Registry
+pub unsafe fn number(root: u64, path: &str, name: &str) -> Option<u32> {
+    let (path, name, mut number, mut size) = (zero(path), zero(name), 0u32, 4);
+    let read = RegGetValueW(root, path.as_ptr(), name.as_ptr(), 0x10, null_mut(), (&raw mut number).cast(), &mut size);
+    (read == 0).then_some(number)
 }
 
 type GetClass = unsafe extern "system" fn(*const Guid, *const Guid, *mut nt::Word) -> u32;
@@ -377,6 +385,10 @@ unsafe fn library(class: &Guid, home: Home) -> Result<GetClass, u32> {
     if !fits {
         return Err(NO_INTERFACE);
     }
+    entry(file, c"DllGetClassObject").map(|entry| core::mem::transmute::<usize, GetClass>(entry as usize))
+}
+/// Lädt eine Bibliothek mit Klassen und sucht darin den Einstieg `name`.
+pub unsafe fn entry(file: Vec<u16>, name: &core::ffi::CStr) -> Result<u64, u32> {
     let mut file: Vec<u16> = file.into_iter().filter(|&c| c != u16::from(b'"')).collect();
     file.push(0);
     // Was sie selbst braucht, liegt oft neben ihr.
@@ -384,7 +396,7 @@ unsafe fn library(class: &Guid, home: Home) -> Result<GetClass, u32> {
     if base == 0 {
         return Err(0x8007_0000 | client::last_error() & 0xffff);
     }
-    let entry = GetProcAddress(base, c"DllGetClassObject".as_ptr().cast());
+    let entry = GetProcAddress(base, name.as_ptr().cast());
     let known = {
         let mut modules = MODULES.lock();
         let known = modules.iter_mut().find(|module| module.base == base).map(|module| module.idle = None).is_some();
@@ -396,7 +408,7 @@ unsafe fn library(class: &Guid, home: Home) -> Result<GetClass, u32> {
     if known || entry == 0 {
         FreeLibrary(base);
     }
-    if entry == 0 { Err(BAD_LIBRARY) } else { Ok(core::mem::transmute::<usize, GetClass>(entry as usize)) }
+    if entry == 0 { Err(BAD_LIBRARY) } else { Ok(entry) }
 }
 
 /// Eine Klasse kann eine andere an ihre Stelle setzen.
@@ -835,21 +847,6 @@ pub unsafe extern "system" fn CoGetObject(_name: *const u16, _options: u64, _kin
     }
     result.cast::<nt::Word>().write(0);
     com::NOT_IMPLEMENTED
-}
-/// Fehler von WinRT mit einem Text dazu. Zuhören tut niemand. Die Antwort sagt, ob es überhaupt ein Fehler war.
-#[bridge::export]
-pub extern "system" fn RoOriginateError(error: u32, _message: u64) -> i32 {
-    (error >> 31) as i32
-}
-/// Dasselbe mit einem gewöhnlichen Text und seiner Länge
-#[bridge::export]
-pub extern "system" fn RoOriginateErrorW(error: u32, _length: u32, _message: *const u16) -> i32 {
-    (error >> 31) as i32
-}
-/// Dasselbe mit einem Fehler aus der Sprache des Programms, etwa einer Ausnahme von C++
-#[bridge::export]
-pub extern "system" fn RoOriginateLanguageException(error: u32, _message: u64, _exception: u64) -> i32 {
-    (error >> 31) as i32
 }
 type Move = unsafe extern "system" fn(nt::Word, *mut Guid, u32, *mut u32) -> u32;
 unsafe fn class_through(stream: u64, class: *mut Guid, method: usize, short: u32) -> u32 {

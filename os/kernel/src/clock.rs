@@ -312,7 +312,7 @@ impl Deals {
         }
         let list = names.iter().map(|one| one.1).collect::<Vec<_>>().join(" ");
         let reports = match security::Token::fetching().and_then(|token| {
-            helper::run("zeitabgleich", format!("{} {list}", (now / 10_000_000).saturating_sub(11_644_473_600)).as_bytes(), token, HELP, 1 << 16)
+            helper::run("zeitabgleich", format!("{} {list}", (now / 10_000_000).saturating_sub(11_644_473_600)).as_bytes(), token, HELP, 1 << 16, true)
         }) {
             Ok(bytes) => nts::read_reports(&bytes),
             Err(status) => {

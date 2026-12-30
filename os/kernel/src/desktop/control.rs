@@ -43,6 +43,8 @@ const TINY: i32 = 12;
 /// Lautstärke: ihre Karte, wie tief darin der Regler beginnt, und wie hoch er samt den Knöpfen daneben ist
 const VOLUME: i32 = 74;
 const VOLUME_DOWN: i32 = 36;
+/// Wer gerade mithört, darüber
+const HEARS: i32 = 56;
 pub const SLIDER: i32 = 28;
 /// Der Mixer: Breite, Karte für alles zusammen, Zeile je Programm, sein Name und der Rand der Karte darum
 const SOUND_WIDTH: i32 = 420;
@@ -95,6 +97,8 @@ pub enum Part {
     /// Regler und Lautsprecher davor: 0 für alles zusammen, danach die Programme im Mixer
     Loud(usize),
     Mute(usize),
+    /// Das Mikrofon für alle Programme stumm und wieder an
+    Deaf,
     /// Kanäle ein- und ausschalten, einen auf- und zuklappen, und ein Programm darin
     Channels,
     Fold(usize),
@@ -383,6 +387,10 @@ impl Desktop {
         let foot = |at: i32| Rect::sized(area.right - PAD - 2 - BUTTON * (4 - at) - BUTTON_GAP * (3 - at), area.bottom - PAD - BUTTON, BUTTON, BUTTON);
         if view == View::Main {
             let (mut parts, down) = self.tile_parts(area);
+            if self.shows_microphone() {
+                parts.push((Part::Deaf, Rect::sized(left, down, wide, HEARS)));
+            }
+            let down = down + if self.shows_microphone() { HEARS + GAP } else { 0 };
             if self.has_sound() {
                 let line = Rect::sized(left + 8, down + VOLUME_DOWN, wide - 16, SLIDER);
                 let more = Rect { left: line.right - SLIDER, ..line };
@@ -525,6 +533,7 @@ impl Desktop {
             // Den Regler bewegt schon das Drücken und Ziehen.
             (Part::Loud(_), _) => {}
             (Part::Mute(at), _) => self.mute_loud(at),
+            (Part::Deaf, _) => self.turn_microphone(),
             (Part::Channels, _) => self.turn_channels(),
             (Part::Fold(at), _) => self.fold_channel(at),
             (Part::Voice(at), _) => {
@@ -577,7 +586,7 @@ impl Desktop {
             (Part::Help, _) => ("Bedienungshilfen einstellen", "ms-settings:easeofaccess"),
             (Part::Lock, _) => ("Anmelden und Sperren einstellen", "ms-settings:signinoptions"),
             (Part::Settings, _) => ("Einstellungen öffnen", start::SETTINGS),
-            (Part::Loud(_) | Part::Mute(_) | Part::Open(View::Sound), _) | (_, View::Sound) => ("Ton einstellen", "ms-settings:sound"),
+            (Part::Loud(_) | Part::Mute(_) | Part::Deaf | Part::Open(View::Sound), _) | (_, View::Sound) => ("Ton einstellen", "ms-settings:sound"),
             (Part::Watch | Part::Alarm | Part::Open(View::Timer) | Part::Longer(_) | Part::Hold(_) | Part::End(_), _) | (_, View::Timer) => ("„Uhr“ öffnen", start::CLOCK),
             (Part::Open(View::Breath), _) | (_, View::Breath) => ("„Wohlbefinden“ öffnen", start::CARE),
             (_, View::Agents) => ("KI-Agenten einstellen", "ms-settings:agents"),
@@ -715,6 +724,10 @@ impl Desktop {
                 Part::Loud(at) => {
                     round = 10;
                     self.slider_into(canvas, cache, &place, at, &inks);
+                }
+                Part::Deaf => {
+                    plate(canvas, &place, round, look);
+                    self.microphone_into(canvas, cache, &place, &inks);
                 }
                 Part::Mute(at) => {
                     round = 8;

@@ -11,7 +11,7 @@ Der Kernel hat nur wenige eigene Treiber. Sie reichen für eine virtuelle Maschi
 | USB | Tastaturen, Mäuse und Verteiler an xHCI |
 | Ohne USB | Tastatur und Maus über PS/2 |
 
-Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. WLAN und 3D-Grafik fehlen ebenfalls.
+Für Festplatten und SSDs echter PCs, also NVMe und SATA, gibt es noch keinen Treiber. Dort läuft NyuOS deshalb nur vom Laufwerk im Arbeitsspeicher. WLAN und 3D auf echten Grafikkarten fehlen ebenfalls.
 
 ## Geräte finden: PCI und ACPI
 
@@ -32,8 +32,9 @@ Mit einem Interrupt meldet ein Gerät, dass es etwas zu tun gibt. `apic.rs` leit
 - **Karte:** Der Treiber sucht von jedem Ausgang aus den Weg zurück zu einem Wandler und öffnet ihn. Was die Karte dabei antwortet, wird geprüft, bevor es jemand benutzt.
 - **Klänge des Systems:** `sound/events.rs` spielt sie. Wer einen auslöst, legt nur einen Auftrag ab, ein eigener Thread liest die Datei mit den Rechten des Benutzers. Welche Anlässe es gibt und wo Änderungen stehen, zeigt `os/nt/src/sounds.rs`. Die Orte in der Registry sind dieselben wie bei Windows. Die Aufnahmen liegen als FLAC in `klaenge/`, beim Bauen macht `os/klaenge.py` daraus WAV-Dateien.
 - **Ausprobieren:** Der Test `ton` spielt drei bekannte Töne und mehrere Klänge des Systems. QEMU nimmt alles auf, und `run.py` vergleicht es.
+- **Aufnehmen:** `sound/ear.rs` verteilt, was vom Mikrofon kommt, an alle, die zuhören. Die Karte nimmt nur auf, solange jemand zuhört. Hat die Karte, die spielt, kein Mikrofon, sucht der Kernel es an den anderen Tonkarten. `hearing.rs` entscheidet, wer etwas hört. Alle anderen bekommen Stille im gleichen Takt, ein Programm merkt also nicht, dass es nichts darf.
 
-Aufnehmen, HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
+HDMI, USB-Kopfhörer und Bluetooth gehen noch nicht.
 
 ## virtio
 
@@ -41,7 +42,7 @@ virtio ist eine Norm für Geräte, die es nur in virtuellen Maschinen gibt. QEMU
 
 - **Datenträger** (`virtio.rs`): Mehrere Aufträge laufen gleichzeitig. Das Gerät schreibt nur in eigene Puffer des Treibers, nie direkt in fremden Speicher. Antwortet es zu lange nicht, gilt es als gestört.
 - **Netzwerk** (`virtio/net.rs`)
-- **Grafik** (`virtio/gpu.rs`): Der Kernel zeichnet in den Speicher und sagt der Karte, welche Teile sich geändert haben. Die holt sie sich dann. Mehrere Bildschirme gehen auch.
+- **Grafik** (`virtio/gpu.rs`): Der Kernel zeichnet in den Speicher und sagt der Karte, welche Teile sich geändert haben. Die holt sie sich dann. Mehrere Bildschirme gehen auch. 3D steht unter [Grafikkarte](Kernel-Grafikkarte.md).
 
 Der Kernel prüft auch, was ein Gerät antwortet. Falsche Angaben dürfen ihn nicht zum Absturz bringen.
 

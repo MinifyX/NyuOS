@@ -11,7 +11,7 @@ The kernel has only a few drivers of its own. They are enough for a virtual mach
 | USB | Keyboards, mice and hubs on xHCI |
 | Without USB | Keyboard and mouse over PS/2 |
 
-There is no driver yet for the hard disks and SSDs of real PCs, that is, NVMe and SATA. So there NyuOS only runs from the RAM disk. Wi-Fi and 3D graphics are also missing.
+There is no driver yet for the hard disks and SSDs of real PCs, that is, NVMe and SATA. So there NyuOS only runs from the RAM disk. Wi-Fi and 3D on real graphics cards are also missing.
 
 ## Finding devices: PCI and ACPI
 
@@ -32,8 +32,9 @@ A device uses an interrupt to report that there is something to do. `apic.rs` ro
 - **Card:** The driver searches from every output for the path back to a converter and opens it. What the card answers is checked before anyone uses it.
 - **System sounds:** `sound/events.rs` plays them. Whoever triggers one only leaves a request, and a separate thread reads the file with the rights of the user. `os/nt/src/sounds.rs` shows which events exist and where changes are stored. The places in the registry are the same as in Windows. The recordings are FLAC files in `klaenge/`, and `os/klaenge.py` turns them into WAV files during the build.
 - **Trying it out:** The test `ton` plays three known tones and several system sounds. QEMU records everything, and `run.py` compares it.
+- **Recording:** `sound/ear.rs` hands what comes from the microphone to everyone who is listening. The card only records while someone listens. If the card that plays has no microphone, the kernel looks for one on the other sound cards. `hearing.rs` decides who hears anything. Everyone else gets silence at the same pace, so a program does not notice that it isn't allowed.
 
-Recording, HDMI, USB headphones and Bluetooth do not work yet.
+HDMI, USB headphones and Bluetooth do not work yet.
 
 ## virtio
 
@@ -41,7 +42,7 @@ virtio is a standard for devices that only exist in virtual machines. QEMU provi
 
 - **Disk** (`virtio.rs`): Several requests run at the same time. The device only writes into the driver's own buffers, never directly into other memory. If it takes too long to answer, it is considered faulty.
 - **Network** (`virtio/net.rs`)
-- **Graphics** (`virtio/gpu.rs`): The kernel draws into memory and tells the card which parts have changed. The card then fetches them. Multiple screens work too.
+- **Graphics** (`virtio/gpu.rs`): The kernel draws into memory and tells the card which parts have changed. The card then fetches them. Multiple screens work too. 3D is described in [Graphics card](Kernel-Graphics-Card.md).
 
 The kernel also checks what a device answers. Wrong values must not crash it.
 

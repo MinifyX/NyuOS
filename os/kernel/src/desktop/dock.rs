@@ -94,7 +94,7 @@ struct Zoom {
     last: u64,
 }
 const FULL: i64 = 1 << 24;
-struct Flight {
+pub struct Flight {
     id: u32,
     into: bool,
     since: u64,
@@ -110,7 +110,7 @@ struct Flight {
 pub struct Row {
     pub set: Set,
     zooms: [Zoom; crate::virtio::gpu::MOST_SCREENS],
-    flights: Vec<Flight>,
+    pub flights: Vec<Flight>,
     /// Pfade geschlossener Programme, das neueste zuerst
     recent: Vec<String>,
     /// Symbole nach Pfad, `None` = noch nicht geholt oder keines da

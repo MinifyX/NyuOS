@@ -52,7 +52,8 @@ pub struct Item {
     pub fault: Option<Fault>,
     method: u16,
     sum: u32,
-    at: u64,
+    /// Wo sein Kopf vor den Daten beginnt
+    pub at: u64,
 }
 
 const fn sums() -> [u32; 256] {
@@ -106,8 +107,32 @@ fn find_end(source: &mut dyn Source) -> Result<(u64, Vec<u8>), Fault> {
     (0..tail.len().saturating_sub(21)).rev().find(|&at| long(&tail, at) == Ok(END) && word(&tail, at + 20).is_ok_and(|note| at + 22 + usize::from(note) == tail.len()))
         .map(|at| (start + at as u64, tail[at..].to_vec())).ok_or(Fault::Broken)
 }
+/// Das Verzeichnis eines Archivs, so wie es in der Datei steht
+pub struct Directory {
+    pub start: u64,
+    pub data: Vec<u8>,
+    count: u64,
+    /// So viel steht vor dem Archiv.
+    pub shift: u64,
+}
+impl Directory {
+    /// Die Einträge der Reihe nach, jeder mit seinem Namen und ganz
+    pub fn records(&self) -> impl Iterator<Item = Result<(&[u8], &[u8]), Fault>> {
+        let mut at = 0;
+        (0..self.count).map(move |_| {
+            let head = self.data.get(at..at + 46).ok_or(Fault::Broken)?;
+            let [name, extra, note] = [word(head, 28)?, word(head, 30)?, word(head, 32)?].map(usize::from);
+            let whole = self.data.get(at..at + 46 + name + extra + note).filter(|_| long(head, 0) == Ok(CENTRAL)).ok_or(Fault::Broken)?;
+            at += whole.len();
+            Ok((&whole[46..46 + name], whole))
+        })
+    }
+}
 /// Alle Einträge. Einer, der nicht geht, sagt warum, die anderen gehen trotzdem.
 pub fn list(source: &mut dyn Source) -> Result<Vec<Item>, Fault> {
+    items(&directory(source)?)
+}
+pub fn directory(source: &mut dyn Source) -> Result<Directory, Fault> {
     let (mut end_at, end) = find_end(source)?;
     let (mut count, mut size, mut start) = (u64::from(word(&end, 10)?), u64::from(long(&end, 12)?), u64::from(long(&end, 16)?));
     let mut disks = (u32::from(word(&end, 4)?), u32::from(word(&end, 6)?));
@@ -130,15 +155,15 @@ pub fn list(source: &mut dyn Source) -> Result<Vec<Item>, Fault> {
     }
     // Vor dem Archiv darf etwas stehen, etwa ein Programm, das sich selbst entpackt.
     let shift = end_at.checked_sub(size).and_then(|at| at.checked_sub(start)).ok_or(Fault::Broken)?;
-    let data = load(source, start + shift, size)?;
-    let (mut items, mut at) = (Vec::with_capacity((count as usize).min(data.len() / 46)), 0);
-    for _ in 0..count {
-        let head = data.get(at..at + 46).ok_or(Fault::Broken)?;
-        if long(head, 0)? != CENTRAL {
-            return Err(Fault::Broken);
-        }
-        let [name_size, extra_size, note_size] = [word(head, 28)?, word(head, 30)?, word(head, 32)?].map(usize::from);
-        let rest = data.get(at + 46..at + 46 + name_size + extra_size + note_size).ok_or(Fault::Broken)?;
+    Ok(Directory { start: start + shift, data: load(source, start + shift, size)?, count, shift })
+}
+pub fn items(directory: &Directory) -> Result<Vec<Item>, Fault> {
+    let shift = directory.shift;
+    let mut items = Vec::with_capacity((directory.count as usize).min(directory.data.len() / 46));
+    for record in directory.records() {
+        let (raw, whole) = record?;
+        let (head, rest) = whole.split_at(46);
+        let (name_size, extra_size) = (raw.len(), usize::from(word(head, 30)?));
         let (flags, method, attributes) = (word(head, 8)?, word(head, 10)?, long(head, 38)?);
         let mut numbers = [long(head, 24)?, long(head, 20)?, long(head, 42)?].map(u64::from);
         let mut extra = &rest[name_size..name_size + extra_size];
@@ -152,7 +177,6 @@ pub fn list(source: &mut dyn Source) -> Result<Vec<Item>, Fault> {
             }
             extra = &extra[4 + usize::from(length)..];
         }
-        let raw = &rest[..name_size];
         let written: String = match core::str::from_utf8(raw) {
             Ok(name) if flags & UTF_8 != 0 || raw.is_ascii() => name.into(),
             _ => raw.iter().map(|&byte| if byte < 128 { byte.into() } else { OLD.chars().nth(usize::from(byte) - 128).unwrap_or('_') }).collect(),
@@ -165,26 +189,35 @@ pub fn list(source: &mut dyn Source) -> Result<Vec<Item>, Fault> {
         items.push(Item { name: name.unwrap_or_else(|| units(&written)), folder, size: numbers[0], packed: numbers[1],
             time: u32::from(word(head, 14)?) << 16 | u32::from(word(head, 12)?), fault, method, sum: long(head, 16)?,
             at: numbers[2].checked_add(shift).ok_or(Fault::Broken)? });
-        at += 46 + rest.len();
     }
     // Zeigen viele Einträge auf dieselben Daten, wird aus wenig beliebig viel.
     let mut places: Vec<(u64, u64)> = items.iter().map(|item| (item.at, item.at.saturating_add(30).saturating_add(item.packed))).collect();
     places.sort_unstable();
-    if places.windows(2).any(|two| two[0].1 > two[1].0) || places.last().is_some_and(|last| last.1 > start + shift) {
+    if places.windows(2).any(|two| two[0].1 > two[1].0) || places.last().is_some_and(|last| last.1 > directory.start) {
         return Err(Fault::Bomb);
     }
     Ok(items)
+}
+/// Wo die Daten eines Eintrags anfangen
+pub fn data_at(source: &mut dyn Source, item: &Item) -> Result<u64, Fault> {
+    let head = load(source, item.at, 30)?;
+    if long(&head, 0)? != LOCAL || word(&head, 8)? != item.method {
+        return Err(Fault::Broken);
+    }
+    Ok(item.at + 30 + u64::from(word(&head, 26)?) + u64::from(word(&head, 28)?))
+}
+impl Item {
+    /// Liegt er ungepackt im Archiv?
+    pub fn is_plain(&self) -> bool {
+        self.method == 0
+    }
 }
 /// Entpackt einen Eintrag. `out` bekommt die Stücke der Reihe nach, nie mehr als angegeben.
 pub fn unpack(source: &mut dyn Source, item: &Item, out: &mut dyn FnMut(&[u8]) -> Result<(), Fault>) -> Result<(), Fault> {
     if let Some(fault) = item.fault {
         return Err(fault);
     }
-    let head = load(source, item.at, 30)?;
-    if long(&head, 0)? != LOCAL || word(&head, 8)? != item.method {
-        return Err(Fault::Broken);
-    }
-    let mut at = item.at + 30 + u64::from(word(&head, 26)?) + u64::from(word(&head, 28)?);
+    let mut at = data_at(source, item)?;
     let end = at.checked_add(item.packed).ok_or(Fault::Broken)?;
     let mut more = |part: &mut Vec<u8>| {
         *part = load(source, at, (end - at).min(PART as u64))?;

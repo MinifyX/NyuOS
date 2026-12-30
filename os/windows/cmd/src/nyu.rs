@@ -6,10 +6,12 @@ use crate::{shell::{locate, split_name, Shell}, sys::{self, Typed}, text::bare};
 use alloc::{format, string::String, vec::Vec};
 
 const PROGRAMS: &str = "C:\\Programme";
+const PACKAGES: &str = "C:\\Programme\\WindowsApps";
 const HELP: &str = "\
 Ordner      cd ORDNER, dir [ORDNER], mkdir, rmdir\r\n\
 Dateien     type, copy, move, ren, del, echo, rechte\r\n\
 Programme   programme, NAME, DATEI (öffnet sie), start NAME (im Hintergrund), aufgaben, beenden NUMMER\r\n\
+Pakete      DATEI.msix installiert eins, pakete zeigt alle, pakete entfernen NAME\r\n\
 Verbinden   BEFEHL | NAME gibt die Ausgabe weiter, etwa dir | find \"txt\"\r\n\
 \u{20}           BEFEHL > DATEI schreibt sie in eine Datei, >> ans Ende, NAME < DATEI liest daraus\r\n\
 \u{20}           2> DATEI schreibt nur die Fehlermeldungen, 2>&1 zur Ausgabe dazu\r\n\
@@ -60,6 +62,24 @@ impl Shell {
             }
             "ls" | "dateien" => run(&format!("dir {rest}")),
             "programme" => run(&format!("dir {PROGRAMS}")),
+            "pakete" if rest.is_empty() => {
+                if sys::attributes(PACKAGES).is_none() {
+                    self.say("Es sind keine Pakete installiert.\r\n");
+                    return Some(0);
+                }
+                run(&format!("dir /b /ad {PACKAGES}"))
+            }
+            "pakete" => {
+                let (order, full) = split_name(rest);
+                let full = bare(full.trim());
+                if !order.eq_ignore_ascii_case("entfernen") || full.is_empty() {
+                    return Some(self.complain("Beispiel: pakete entfernen NAME (die Namen zeigt pakete)"));
+                }
+                if sys::attributes(&format!("{PACKAGES}\\{full}")).is_none() {
+                    return Some(self.complain("Dieses Paket ist nicht installiert."));
+                }
+                run(&format!("C:\\Windows\\System32\\oeffnen.exe /paket-entfernen \"{full}\""))
+            }
             "cat" => run(&format!("type {rest}")),
             "cp" => run(&format!("copy {rest}")),
             "mv" => run(&format!("move {rest}")),

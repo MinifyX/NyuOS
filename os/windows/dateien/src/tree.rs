@@ -153,7 +153,7 @@ pub unsafe fn grown(window: u64, new: Grown) {
 pub unsafe fn refresh(window: u64) {
     let Some(app) = app(window) else { return };
     (app.tree.pins, app.tree.drives) = (pins(), disk::drives().into_iter().map(|path| (path.clone(), disk::title(&path))).collect());
-    app.tree.full = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| disk::space(path).is_some_and(|(all, free)| room(free, all) == Room::Full)).cloned().collect();
+    app.tree.full = app.tree.drives.iter().map(|drive| &drive.0).filter(|path| !disk::is_far(path) && disk::space(path).is_some_and(|(all, free)| room(free, all) == Room::Full)).cloned().collect();
     let signs = [(shell::special(0x10), Sign::Desktop), (shell::downloads(), Sign::Downloads), (shell::special(5), Sign::Documents), (shell::special(0x27), Sign::Pictures),
         (shell::special(0xd), Sign::Music), (shell::special(0xe), Sign::Videos)];
     app.tree.signs = signs.into_iter().filter_map(|(path, sign)| Some((path?, sign))).collect();

@@ -2,15 +2,60 @@
 //! Zeichnet das ganze Fenster, nach dem Entwurf `uebergabe/entwuerfe/fotos.png`.
 use crate::{library::Where, line::{Content, Span}, paint::*, recipe::FULL, state::*, time};
 use alloc::{format, string::String, vec::Vec};
-use grafik::{shade::tone, sign::*, theme::*, Canvas, Rect, Surface, TextCache, BOLD, NORMAL};
+use grafik::{depth::{self, Height}, readable, sign::*, theme::*, Canvas, Color, Rect, Surface, TextCache, BOLD, NORMAL};
 
 /// Eine Zeile der Seitenleiste
 const ROW: i32 = 34;
 
+/// Ecken der Inhaltsfläche, und so weit reicht der Schein darauf
+const SHEET_RADIUS: i32 = 14;
+const SHINE: i32 = 300;
+
+/// Jeder Bereich hat seine Farbe, außer der Benutzer hat eine für alles gewählt.
+fn color(place: Place) -> Color {
+    tint().map_or(match place {
+        Place::All => 0x2f8fe0,
+        Place::Favorites => 0xe8628f,
+        Place::Deleted => 0x6b6e7b,
+        Place::Album(_) => 0x8a5ce6,
+        Place::Folder(_) => 0xe58a2b,
+    }, readable)
+}
+/// Glas und Inhaltsfläche mit dem Schein ihres Bereichs
+fn sheet(state: &mut State, canvas: &mut Canvas) {
+    let (frame, (width, height), accent) = (state.frame(), state.size, color(state.place));
+    let area = Rect { top: 0, bottom: frame.foot.bottom, ..frame.head };
+    canvas.fill(&Rect::new(0, 0, width, height), tone(FRAME));
+    canvas.fill(&area, tone(CANVAS));
+    if area.is_empty() {
+        return;
+    }
+    let key = [tone(CANVAS), accent, area.width() as u32];
+    if state.glow.as_ref().map(|glow| glow.0) != Some(key) {
+        state.glow = Some((key, depth::glow((area.width(), SHINE), canvas.scale(), key[0], accent)));
+    }
+    if let Some((_, glow)) = &state.glow {
+        tile(&mut canvas.clipped(&area), area.left, 0, glow);
+    }
+}
+/// Macht die Ecken der Inhaltsfläche rund.
+fn end_sheet(state: &State, canvas: &mut Canvas) {
+    let frame = state.frame();
+    let area = Rect { top: 0, bottom: frame.foot.bottom, ..frame.head };
+    let corners = depth::corners(SHEET_RADIUS, canvas.scale(), tone(FRAME));
+    for (x, y) in [(area.left, 0), (area.right - SHEET_RADIUS, 0), (area.left, area.bottom - SHEET_RADIUS), (area.right - SHEET_RADIUS, area.bottom - SHEET_RADIUS)] {
+        let (left, top) = (if x > area.left { x - SHEET_RADIUS } else { x }, if y > 0 { y - SHEET_RADIUS } else { y });
+        tile(&mut canvas.clipped(&Rect::sized(x, y, SHEET_RADIUS, SHEET_RADIUS)), left, top, &corners);
+    }
+}
 /// Zeichnet alles neu und merkt sich, wo jetzt welcher Knopf liegt.
 pub fn draw(state: &mut State, surface: &mut Surface, cache: &mut TextCache) {
     let mut canvas = Canvas::new(surface);
-    let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: state.hot, focus: state.focus.filter(|_| state.keys) };
+    if state.viewer.is_none() {
+        sheet(state, &mut canvas);
+    }
+    let mut floats = core::mem::take(&mut state.floats);
+    let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: state.hot, focus: state.focus.filter(|_| state.keys), accent: readable(color(state.place)), floats: &mut floats };
     if state.viewer.is_some() {
         viewer(state, &mut ui);
     } else {
@@ -18,6 +63,7 @@ pub fn draw(state: &mut State, surface: &mut Surface, cache: &mut TextCache) {
         grid(state, &mut ui);
         head(state, &mut ui);
         foot(state, &mut ui);
+        end_sheet(state, ui.canvas);
     }
     if let Some(ask) = &state.ask {
         // Dahinter ist nichts mehr zu bedienen.
@@ -25,6 +71,7 @@ pub fn draw(state: &mut State, surface: &mut Surface, cache: &mut TextCache) {
         dialog(state, ask, &mut ui);
     }
     state.hits = ui.hits;
+    state.floats = floats;
 }
 fn title(state: &State) -> String {
     match state.place {
@@ -40,8 +87,6 @@ fn folder_name(state: &State, at: usize) -> String {
 }
 fn side(state: &State, ui: &mut Ui) {
     let area = state.frame().side;
-    ui.canvas.fill(&area, tone(CANVAS));
-    ui.canvas.fill(&Rect { left: area.right - 1, ..area }, tone(HAIRLINE));
     let mut y = 12;
     let row = |y: &mut i32| {
         *y += ROW;
@@ -49,7 +94,7 @@ fn side(state: &State, ui: &mut Ui) {
     };
     let number = |place| match state.count(place) { 0 => String::new(), count => ordner::names::number(count as u64) };
     for (mark, text, place) in [(PICTURE, "Alle Fotos", Place::All), (HEART, "Favoriten", Place::Favorites), (BIN, "Zuletzt gelöscht", Place::Deleted)] {
-        ui.row(row(&mut y), mark, text, &number(place), state.place == place, Act::Place(place));
+        ui.row(row(&mut y), (mark, Some(color(place))), text, &number(place), state.place == place, Act::Place(place));
     }
     let label = |ui: &mut Ui, y: &mut i32, text: &str| {
         ui.text(&NORMAL, SMALL_SIZE, &Rect::sized(18, *y + 8, 180, 22), text, tone(MUTED));
@@ -65,9 +110,9 @@ fn side(state: &State, ui: &mut Ui) {
     let from = (open + 1).saturating_sub(room);
     for album in albums.iter().skip(from).take(room) {
         let place = Place::Album(album.id);
-        ui.row(row(&mut y), ALBUM, &album.name, &number(place), state.place == place, Act::Place(place));
+        ui.row(row(&mut y), (ALBUM, Some(color(place))), &album.name, &number(place), state.place == place, Act::Place(place));
     }
-    ui.row(row(&mut y), PLUS, "Neues Album", "", false, Act::NewAlbum);
+    ui.row(row(&mut y), (PLUS, None), "Neues Album", "", false, Act::NewAlbum);
     label(ui, &mut y, "Ordner");
     for at in 0..state.library.folders.len() {
         if y + 46 + ROW > area.bottom {
@@ -76,13 +121,8 @@ fn side(state: &State, ui: &mut Ui) {
         let (place, act) = (Place::Folder(at), Act::Place(Place::Folder(at)));
         let one = Rect::sized(8, y, area.width() - 17, 44);
         y += 46;
-        if state.place == place || ui.hot == Some(act) || ui.hot == Some(Act::DropFolder(at)) {
-            ui.canvas.rounded(&one, CONTROL_RADIUS, if state.place == place { tone(HAIRLINE) } else { tone(ELEVATED) });
-        }
-        if ui.focus == Some(act) {
-            ui.canvas.field(&one, CONTROL_RADIUS, tone(INK), tone(ELEVATED));
-        }
-        sign(ui.canvas, if at == 0 { MONITOR } else { FOLDER }, one.left + 10, one.top + 13, 18, tone(INK));
+        ui.back(&one, state.place == place, ui.hot == Some(act) || ui.hot == Some(Act::DropFolder(at)), act);
+        ui.mark((one.left + 7, one.top + 10), (if at == 0 { MONITOR } else { FOLDER }, Some(color(place))));
         let path = ordner::names::text(&state.library.folders[at]);
         let (name, below) = match (at, state.away.contains(&at)) {
             (_, true) => (folder_name(state, at), "Nicht angeschlossen".into()),
@@ -102,12 +142,13 @@ fn side(state: &State, ui: &mut Ui) {
             ui.hit(cross, Act::DropFolder(at));
         }
     }
-    ui.row(row(&mut y), PLUS, "Ordner hinzufügen", "", false, Act::AddFolder);
+    ui.row(row(&mut y), (PLUS, None), "Ordner hinzufügen", "", false, Act::AddFolder);
 }
 fn head(state: &State, ui: &mut Ui) {
     let area = state.frame().head;
-    ui.canvas.fill(&area, tone(SURFACE));
-    ui.canvas.fill(&Rect { top: area.bottom, bottom: area.bottom + 1, ..area }, tone(HAIRLINE));
+    if state.scroll > 0 {
+        ui.canvas.fill(&Rect { top: area.bottom, bottom: area.bottom + 1, ..area }, tone(HAIRLINE));
+    }
     let (mut right, top) = (area.right - EDGE, area.top + 11);
     // Von rechts nach links
     let place = |right: &mut i32, width: i32| {
@@ -149,7 +190,7 @@ fn head(state: &State, ui: &mut Ui) {
         ui.hit(Rect { left: field.right - 34, ..field }, Act::Clear);
     }
     let switch = place(&mut right, all);
-    ui.canvas.rounded(&switch, CONTROL_RADIUS, tone(ELEVATED));
+    ui.float(&switch, CONTROL_RADIUS, tone(depth::back(false, Height::Button)), Height::Button);
     let mut left = switch.left + 2;
     for ((text, span), width) in spans.into_iter().zip(widths) {
         let (one, on) = (Rect::sized(left, switch.top + 2, width, 30), state.span == span);
@@ -158,16 +199,15 @@ fn head(state: &State, ui: &mut Ui) {
             ui.canvas.rounded(&one.grown(2), CONTROL_RADIUS, tone(INK));
         }
         if on || ui.hot == Some(Act::Span(span)) || ui.focus == Some(Act::Span(span)) {
-            ui.canvas.rounded(&one, CONTROL_RADIUS - 2, if on { tone(ACCENT) } else { tone(HAIRLINE) });
+            ui.canvas.rounded(&one, CONTROL_RADIUS - 2, if on { ui.accent } else { tone(HAIRLINE) });
         }
-        ui.text(&NORMAL, TEXT_SIZE, &Rect { left: one.left + 13, ..one }, text, if on { tone(ON_ACCENT) } else { tone(INK) });
+        ui.text(&NORMAL, TEXT_SIZE, &Rect { left: one.left + 13, ..one }, text, if on { WHITE } else { tone(INK) });
         ui.hit(one, Act::Span(span));
     }
     ui.text(&BOLD, 17, &Rect { right: right - 4, ..line }, &name, tone(INK));
 }
 fn grid(state: &State, ui: &mut Ui) {
     let area = state.frame().grid;
-    ui.canvas.fill(&area, tone(SURFACE));
     if state.list.is_empty() {
         return empty(state, ui, &area);
     }
@@ -186,16 +226,16 @@ fn grid(state: &State, ui: &mut Ui) {
                 let Some(photo) = state.photo(tile.id) else { continue };
                 let chosen = state.chosen.contains(&tile.id);
                 if state.keys && state.cursor == Some(tile.id) {
-                    canvas.rounded(&one.grown(3), 9, tone(INK));
-                    canvas.rounded(&one.grown(1), 7, tone(SURFACE));
+                    canvas.rounded(&one.grown(3), 13, tone(INK));
+                    canvas.rounded(&one.grown(1), 11, tone(SURFACE));
                 }
                 match state.thumbs.get(&tile.id) {
                     Some(thumb) => {
                         let part = [0, 0, i64::from(thumb.picture.width) * 256, i64::from(thumb.picture.height) * 256];
-                        picture(&mut canvas, &one, 6, &thumb.picture, part);
+                        picture(&mut canvas, &one, 10, &thumb.picture, part);
                     }
                     None => {
-                        canvas.rounded(&one, 6, tone(ELEVATED));
+                        canvas.rounded(&one, 10, tone(ELEVATED));
                         sign(&mut canvas, if photo.broken { WARNING } else { PICTURE }, (one.left + one.right) / 2 - 12, (one.top + one.bottom) / 2 - 12, 24, tone(FAINT));
                         if photo.broken && one.width() > 110 {
                             canvas.text_within(ui.cache, &NORMAL, 12, one.left + 10, one.bottom - 24, one.width() - 20, &photo.name(), tone(MUTED));
@@ -221,7 +261,7 @@ fn grid(state: &State, ui: &mut Ui) {
                 if hot || chosen || !state.chosen.is_empty() {
                     let place = Rect::sized(one.left + 8, one.top + 8, 24, 24);
                     canvas.pill(&place, 0xffffff);
-                    canvas.pill(&place.grown(-2), if chosen { tone(ACCENT) } else { 0x9a99a1 });
+                    canvas.pill(&place.grown(-2), if chosen { ui.accent } else { 0x9a99a1 });
                     if chosen {
                         sign(&mut canvas, CHECK, place.left + 4, place.top + 4, 16, 0xffffff);
                     } else {
@@ -274,7 +314,6 @@ fn empty(state: &State, ui: &mut Ui, area: &Rect) {
 }
 fn foot(state: &State, ui: &mut Ui) {
     let area = state.frame().foot;
-    ui.canvas.fill(&area, tone(CANVAS));
     ui.canvas.fill(&Rect { bottom: area.top + 1, ..area }, tone(HAIRLINE));
     let line = Rect { left: area.left + EDGE, right: area.right - EDGE, ..area };
     let mut count = amount(state.list.len());
@@ -395,8 +434,8 @@ fn info(state: &State, ui: &mut Ui, area: Rect) {
             let place = track.left + 8 + (i32::from(value) + 100) * (width - 16) / 200;
             let middle = track.left + width / 2;
             ui.canvas.pill(&Rect::sized(track.left, track.top + 10, width, 4), tone(BORDER));
-            ui.canvas.fill(&Rect::new(place.min(middle), track.top + 10, place.max(middle), track.top + 14), tone(ACCENT));
-            ui.canvas.dot((place * 256, (track.top + 12) * 256), 8 * 256, tone(ACCENT), 255);
+            ui.canvas.fill(&Rect::new(place.min(middle), track.top + 10, place.max(middle), track.top + 14), ui.accent);
+            ui.canvas.dot((place * 256, (track.top + 12) * 256), 8 * 256, ui.accent, 255);
             ui.canvas.dot((place * 256, (track.top + 12) * 256), 5 * 256, tone(SURFACE), 255);
             ui.hits.push(Hit { area: track, act: Act::Slider(i), stop: false });
             y += 62;
@@ -470,12 +509,12 @@ fn dialog(state: &State, ask: &Ask, ui: &mut Ui) {
     let high = 24 + 34 + list + field + words + 58;
     let card = Rect::sized((width - 440) / 2, ((height - high) / 2).max(8), 440, high);
     ui.hits.push(Hit { area: Rect::new(0, 0, width, height), act: Act::Card, stop: false });
-    ui.canvas.field(&card, WINDOW_RADIUS, tone(BORDER), tone(SURFACE));
+    ui.float(&card, WINDOW_RADIUS, tone(depth::back(false, Height::Card)), Height::Card);
     let (left, inner) = (card.left + 24, card.width() - 48);
     ui.text(&BOLD, 17, &Rect::sized(left, card.top + 20, inner, 26), &head, tone(INK));
     let mut y = card.top + 58;
     for album in &albums[..shown] {
-        ui.row(Rect::sized(left - 8, y, inner + 16, ROW - 2), ALBUM, &album.name, &ordner::names::number(state.count(Place::Album(album.id)) as u64), false, Act::Album(album.id));
+        ui.row(Rect::sized(left - 8, y, inner + 16, ROW - 2), (ALBUM, Some(color(Place::Album(album.id)))), &album.name, &ordner::names::number(state.count(Place::Album(album.id)) as u64), false, Act::Album(album.id));
         y += ROW;
     }
     y += if shown > 0 { 14 } else { 0 };

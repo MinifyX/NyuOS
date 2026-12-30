@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Ton für Programme: `wasapi` ist WASAPI (`mmdevapi`), `wave` das ältere `waveOut` und `PlaySound` aus `winmm`.
-//! Der Kernel mischt nur eine einzige Form, umgerechnet wird hier.
+//! Der Kernel mischt nur eine einzige Form, umgerechnet wird hier. Aufnehmen läuft denselben Weg andersherum.
 mod convert;
 mod math;
 mod wasapi;
 mod wave;
 
+use alloc::{vec, vec::Vec};
 use client::ntdll::*;
-use convert::{Converter, Format};
+use convert::{Converter, Format, Giver};
 use nt::{sound::*, Status};
 
 #[bridge::import]
@@ -31,6 +32,72 @@ struct Stream {
     convert: Converter,
     /// So viele Bilder des Programms passen hinein. Ein Bild ist ein Wert je Kanal.
     frames: u32,
+}
+/// Ein Strom vom Mikrofon, abgeholt in der Form des Programms
+struct Ear {
+    handle: u64,
+    format: Format,
+    convert: Giver,
+    /// So viele Bilder hebt der Kernel höchstens auf.
+    frames: u32,
+    /// Schon umgerechnet, aber noch nicht abgeholt
+    ready: Vec<u8>,
+    /// So viele Paare kamen bisher aus dem Kernel, verlorene mitgezählt.
+    taken: u64,
+    /// Seit dem letzten Nachsehen ging etwas verloren.
+    lost: bool,
+}
+impl Ear {
+    unsafe fn open(format: Format, frames: u32) -> Result<Self, Status> {
+        let mut handle = 0;
+        let room = (u64::from(frames) * u64::from(SOUND_RATE)).div_ceil(format.rate.into()) as u32 + SPARE;
+        match NyuOpenSound(&mut handle, room.min(MOST_SOUND) | SOUND_HEAR) {
+            Status::SUCCESS => Ok(Ear { handle, format, convert: Giver::new(format), frames, ready: Vec::new(), taken: 0, lost: false }),
+            status => Err(status),
+        }
+    }
+    unsafe fn control(&self, action: u32, value: u64) -> Status {
+        NyuControlSound(self.handle, action, value)
+    }
+    unsafe fn state(&self) -> SoundState {
+        let mut state = SoundState::default();
+        NyuQuerySound(self.handle, &mut state);
+        state
+    }
+    /// Holt alles, was der Kernel hat, und liefert, wie viele Bilder bereitliegen.
+    unsafe fn fetch(&mut self) -> usize {
+        let mut pairs = vec![[0i16; 2]; 480];
+        loop {
+            let mut count = 0;
+            if NyuReadSound(self.handle, pairs.as_mut_ptr(), pairs.len() as u32, &mut count) != Status::SUCCESS || count == 0 {
+                break;
+            }
+            self.taken += u64::from(count);
+            self.convert.convert(&pairs[..count as usize], &mut self.ready);
+        }
+        // Holt es lange niemand ab, zählt nur das Neueste.
+        let frame = self.format.frame();
+        let over = (self.ready.len() / frame).saturating_sub(self.frames as usize);
+        self.ready.drain(..over * frame);
+        let heard = self.state().heard;
+        self.lost |= over > 0 || heard > self.taken;
+        self.taken = self.taken.max(heard);
+        self.ready.len() / frame
+    }
+    /// An dieser Stelle der Aufnahme steht das älteste, was bereitliegt.
+    fn place(&self) -> u64 {
+        (self.taken * u64::from(self.format.rate) / u64::from(SOUND_RATE)).saturating_sub((self.ready.len() / self.format.frame()) as u64)
+    }
+    unsafe fn forget(&mut self) {
+        (self.convert, self.taken, self.lost) = (Giver::new(self.format), 0, false);
+        self.ready.clear();
+        self.control(SOUND_FORGET, 0);
+    }
+}
+impl Drop for Ear {
+    fn drop(&mut self) {
+        unsafe { NtClose(self.handle) };
+    }
 }
 /// Beim Umrechnen kommen mal ein paar Paare mehr heraus.
 const SPARE: u32 = 64;

@@ -203,6 +203,10 @@ fn stopwatch_and_settings() {
     draw(&mut state, FULL, "stopp-dunkel");
     click(&mut state, Act::Tab(Page::Timer));
     draw(&mut state, FULL, "timer-dunkel");
+    state.tint = Some(0xd1006f);
+    draw(&mut state, FULL, "timer-dunkel-rosa");
+    state.dark = false;
+    draw(&mut state, FULL, "timer-rosa");
     // Mit der Tastatur kommt man überall hin.
     for _ in 0..40 {
         state.key(9, false, false);
@@ -510,6 +514,36 @@ fn own_sounds() {
     assert_eq!(state.jobs.pop(), Some(Job::OpenSound));
     state.give_sound("Notiz.txt", Some(b"kein Ton"));
     draw(&mut state, FULL, "klang-falsch");
+    // Vom Mikrofon: Bis zum Ja auf der Karte kommt Stille, die zählt nicht mit.
+    click(&mut state, Act::Sound(Do::Record));
+    assert!(state.jobs.pop() == Some(Job::Record(true)) && state.next() == 33);
+    state.more_sound(Some(&[[0; 2]; 4800]));
+    draw(&mut state, FULL, "klang-frage");
+    let spoken: Vec<[i16; 2]> = recording()[44..].chunks_exact(4).map(|pair| [i16::from_le_bytes([pair[0], pair[1]]), i16::from_le_bytes([pair[2], pair[3]])]).collect();
+    spoken.chunks(960).for_each(|part| state.more_sound(Some(part)));
+    draw(&mut state, FULL, "klang-aufnahme");
+    click(&mut state, Act::Sound(Do::Stop));
+    assert!(state.jobs.pop() == Some(Job::Record(false)) && state.area_of(Act::Sound(Do::Start)).is_none());
+    draw(&mut state, FULL, "klang-aufgenommen");
+    assert!(state.area_of(Act::Sound(Do::Found(2))).is_some());
+    assert!(state.key(0x1b, false, false));
+    // Ohne Ja, ohne Mikrofon, abgebrochen und von selbst zu Ende
+    for (part, stops) in [(Some(&[[0i16; 2]; 960][..]), Some(Do::Stop)), (None, None), (Some(&[[9; 2]; 960][..]), Some(Do::Cancel))] {
+        draw(&mut state, FULL, "klang-leer");
+        click(&mut state, Act::Sound(Do::Record));
+        state.more_sound(part);
+        draw(&mut state, FULL, "klang-aus");
+        if let Some(act) = stops {
+            click(&mut state, Act::Sound(act));
+        }
+        draw(&mut state, FULL, "klang-aus");
+        assert!(state.area_of(Act::Sound(Do::Record)).is_some() && state.next() == 1000, "{stops:?}");
+    }
+    click(&mut state, Act::Sound(Do::Record));
+    (0..61).for_each(|_| state.more_sound(Some(&vec![[900; 2]; klangwerk::RATE])));
+    assert!(state.jobs.pop() == Some(Job::Record(false)) && state.next() != 33);
+    draw(&mut state, FULL, "klang-lang");
+    state.jobs.clear();
     state.give_sound("Kamera.wav", Some(&recording()));
     draw(&mut state, FULL, "klang");
     assert!(state.area_of(Act::Sound(Do::Found(2))).is_some() && state.area_of(Act::Sound(Do::Found(3))).is_none());

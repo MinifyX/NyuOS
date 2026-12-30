@@ -11,6 +11,7 @@ use netz::{agent::Target, identity::Choice, manual::Manual, v4, firewall::Permis
 use nt::{net::*, Status};
 
 pub mod afd;
+pub mod line;
 pub mod requests;
 
 /// Mehr Rahmen am Stück nicht, damit zwischendurch auch Programme drankommen.
@@ -108,6 +109,7 @@ pub fn interrupt() {
 
 pub fn init() {
     firewall::init();
+    crate::hearing::init();
     let mut card = find_card();
     println!("Netzwerkkarte: {}", card.as_ref().map_or(String::from("nicht gefunden"), |card| alloc::format!("bereit, {}", card.name())));
     let mac = card.as_ref().map_or([2, 0, 0, 0, 0, 1], |card| card.mac());

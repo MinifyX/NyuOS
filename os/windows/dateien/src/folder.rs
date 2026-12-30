@@ -8,6 +8,8 @@ use ordner::{exif, group, link::{self, is_link, Link}, names::*, work::{leftover
 
 /// Ein Ordner ist gelesen (`Listing`).
 pub const LISTED: u32 = 0x8002;
+/// So oft liest ein Ordner auf einem anderen Rechner neu, solange er vorn ist.
+pub const FAR_EVERY: u64 = 15_000;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Place {
@@ -200,6 +202,8 @@ pub struct Pane {
     pub filter: String,
     /// Auf der Startseite: Favoriten statt zuletzt Benutztem
     pub favorites: bool,
+    /// Ist „Zuletzt benutzt“ an? Sonst stehen dort immer die Favoriten.
+    pub recent: bool,
     /// Wann zuletzt gelesen wurde, siehe `start::EVERY`
     pub read: u64,
     pub back: Vec<(Place, i32)>,
@@ -208,6 +212,8 @@ pub struct Pane {
     pub want: Vec<Path>,
     pub show: bool,
     pub watch: u64,
+    /// Liegt der Ordner auf einem anderen Rechner?
+    pub far: bool,
     /// Der Schreibtisch zeigt auch den für alle Benutzer und den Papierkorb, geachtet wird dann auf alle drei.
     pub desk: bool,
     more: Vec<u64>,
@@ -216,15 +222,21 @@ impl Pane {
     pub fn new(place: Place) -> Self {
         static NEXT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
         Pane { id: NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed), place, generation: 0, loading: false, error: None, entries: Vec::new(), shown: Vec::new(),
-            cursor: 0, anchor: 0, scroll: 0, view: View::new(Look::List, Sort::Name, false), groups: Vec::new(), closed: BTreeSet::new(), filter: String::new(), favorites: false, read: 0, back: Vec::new(), forward: Vec::new(),
-            want: Vec::new(), show: false, watch: u64::MAX, desk: false, more: Vec::new() }
+            cursor: 0, anchor: 0, scroll: 0, view: View::new(Look::List, Sort::Name, false), groups: Vec::new(), closed: BTreeSet::new(), filter: String::new(), favorites: false, recent: true, read: 0, back: Vec::new(), forward: Vec::new(),
+            want: Vec::new(), show: false, watch: u64::MAX, far: false, desk: false, more: Vec::new() }
+    }
+    pub fn shows_favorites(&self) -> bool {
+        self.favorites || !self.recent
     }
     /// Liest neu. Was da ist, bleibt bis dahin stehen.
     pub fn load(&mut self, window: u64) {
         self.generation += 1;
         self.loading = true;
         self.read = unsafe { client::kernel32::GetTickCount64() };
-        let (pane, generation, place, desk, photos, favorites) = (self.id, self.generation, self.place.clone(), self.desk, self.view.needs(Sort::Taken), self.favorites);
+        if self.place == Place::Start {
+            self.recent = start::keeps_recent();
+        }
+        let (pane, generation, place, desk, photos, favorites) = (self.id, self.generation, self.place.clone(), self.desk, self.view.needs(Sort::Taken), self.shows_favorites());
         disk::spawn(Box::new(move || {
             let listing = Box::into_raw(Box::new(Listing { pane, generation, result: if desk { list_desk(&place) } else if place == Place::Start { Ok(start::list(favorites)) } else { list(&place, photos) } }));
             unsafe {
@@ -236,7 +248,9 @@ impl Pane {
     }
     pub fn watch(&mut self) {
         self.unwatch();
+        self.far = self.place.folder().is_some_and(|path| disk::is_far(path));
         let path = match &self.place {
+            Place::Folder(_) if self.far => None, // Der Kernel erfährt nicht, was dort geschieht.
             Place::Folder(path) => Some(path.clone()),
             Place::Bin => unsafe { papierkorb::folders() }.into_iter().next(),
             Place::Start => None,

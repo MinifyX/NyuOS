@@ -87,6 +87,12 @@ pub extern "system" fn NyuUseShade() {
 pub extern "system" fn NyuShade() -> u32 {
     grafik::shade::shade()
 }
+/// Die Farbe, die der Benutzer für NyuOS gewählt hat, mit `TINTED`. Sonst 0
+#[bridge::export]
+pub extern "system" fn NyuTint() -> u32 {
+    let tint = desktop()[19];
+    if tint & TINTED != 0 { tint } else { 0 }
+}
 /// Der Benutzer hat eine andere gewählt, oder es ist heller oder dunkler geworden.
 pub fn forget_accent() {
     grafik::set_shade(if FOLLOWS.load(Relaxed) { desktop()[26] } else { 0 });

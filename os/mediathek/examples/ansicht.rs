@@ -98,6 +98,13 @@ fn main() {
     state.act(Act::Place(Place::Deleted), false);
     shot(&mut state, "8-gelöscht");
     state.act(Act::Place(Place::All), false);
+    grafik::set_shade(grafik::shade::DARK);
+    shot(&mut state, "10-dunkel");
+    paint::set_tint(Some(0xd1006f));
+    shot(&mut state, "11-dunkel-rosa");
+    grafik::set_shade(0);
+    shot(&mut state, "12-rosa");
+    paint::set_tint(None);
     "gibt es nicht".chars().for_each(|c| {
         state.typing = true;
         state.letter(c);
