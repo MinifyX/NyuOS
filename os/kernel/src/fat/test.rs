@@ -337,6 +337,29 @@ fn growing(empty: &[u8]) {
     }
 }
 
+/// Wer mitten in einem Ordner weiterliest, bekommt dasselbe wie einer, der von vorn beginnt, auch mit langen Namen und Lücken.
+fn resuming(empty: &[u8]) {
+    let volume = mount(empty);
+    for i in 0..60usize {
+        let file = open(&volume, &format!("\\{}{i}", "n".repeat(1 + i * 37 % 250)), None, FILE_WRITE_DATA | DELETE, FILE_CREATE, 0).unwrap();
+        file.set_delete(i % 5 == 0).unwrap();
+    }
+    let folder = open(&volume, "\\", None, FILE_READ_DATA, FILE_OPEN, 0).unwrap();
+    let from = |from: u32| {
+        let mut all = Vec::new();
+        folder.list_from(from, |name, _, index| {
+            all.push((index, name.text().to_vec()));
+            false
+        }).unwrap();
+        all
+    };
+    let all = from(0);
+    assert_eq!(all.len(), 48);
+    for start in 0..all.last().unwrap().0 + 3 {
+        assert!(from(start)[..] == all[all.partition_point(|one| one.0 < start)..], "ab {start}");
+    }
+}
+
 /// Zwei Dateien wachsen und schrumpfen durcheinander, jede ist zweimal offen. Wo ihre Cluster liegen, merkt sich der Kernel für alle
 /// gemeinsam: Was der eine kürzt, darf der andere nie an der alten Stelle lesen, dort liegt vielleicht schon die zweite Datei.
 fn scattered(empty: &[u8], random: &mut Random) {
@@ -690,6 +713,7 @@ pub fn run(empty: &[u8], seed: u64) {
     }
     scattered(empty, &mut random);
     growing(empty);
+    resuming(empty);
     println!("Test Schreiben: OK");
     // Manche Folge schreibt zufällig zu wenig. Dann kommt eine weitere dran, geprüft wird jede.
     let sectors = [3, seed].map(|seed| {
