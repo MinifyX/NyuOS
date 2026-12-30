@@ -177,11 +177,12 @@ const seen = new IntersectionObserver((found) => { for (const one of found) if (
 seen.observe(tracks), seen.observe($(".balken").parentElement);
 
 // Alle Klänge: einzeln, mit den Pfeilen weiter oder alle nacheinander
-const pieces = all("[data-klang]"), player = $(".spieler"), [prior, later, whole] = player.children, sound = new Audio();
-let piece = -1, chain = 0, wait;
+const pieces = all("[data-klang]"), player = $(".spieler"), [prior, later, whole] = player.children;
+let piece = -1, chain = 0, wait, speaker, source;
 const chained = (on) => { chain = on; whole.textContent = on ? whole.dataset.an : whole.dataset.aus; };
-const hear = (i) => {
-  clearTimeout(wait);
+const hush = () => { clearTimeout(wait); if (source) source.onended = null, source.disconnect(), source = null; };
+const hear = async (i) => {
+  hush();
   $("[data-ton].an")?.click();
   pieces[piece]?.removeAttribute("aria-current");
   piece = (i + pieces.length) % pieces.length;
@@ -189,8 +190,17 @@ const hear = (i) => {
   one.setAttribute("aria-current", "true");
   one.scrollIntoView({ block: "nearest", behavior: quiet() ? "auto" : "smooth" });
   player.querySelector("output").textContent = `${one.textContent}, ${piece + 1} ${say("von", "of")} ${pieces.length}`;
-  sound.src = one.dataset.klang;
-  sound.play().catch(() => {});
+  speaker ??= new AudioContext();
+  speaker.resume();
+  const mine = source = speaker.createBufferSource();
+  try {
+    const data = await fetch(one.dataset.klang).then((answer) => answer.arrayBuffer()).then((bytes) => speaker.decodeAudioData(bytes));
+    if (source !== mine) return;
+    mine.buffer = data;
+    mine.connect(speaker.destination);
+    mine.onended = () => { if (chain) piece + 1 < pieces.length ? wait = setTimeout(() => hear(piece + 1), 500) : chained(false); };
+    mine.start();
+  } catch { if (source === mine) chained(false); }
 };
 pieces.forEach((one, i) => {
   one.onclick = () => { chained(false); hear(i); };
@@ -204,12 +214,11 @@ pieces.forEach((one, i) => {
 prior.onclick = () => hear(piece < 0 ? -1 : piece - 1);
 later.onclick = () => hear(piece + 1);
 whole.onclick = () => {
-  if (chain) { clearTimeout(wait), sound.pause(), chained(false); return; }
+  if (chain) { hush(), chained(false); return; }
   chained(true), hear(piece + 1);
 };
-for (const one of all("[data-ton]")) one.addEventListener("click", (e) => { if (e.isTrusted) clearTimeout(wait), sound.pause(), chained(false); });
-sound.onended = () => { if (chain) piece + 1 < pieces.length ? wait = setTimeout(() => hear(piece + 1), 500) : chained(false); };
-$(".klaenge").ontoggle = (e) => { if (!e.target.open) clearTimeout(wait), sound.pause(), chained(false); };
+for (const one of all("[data-ton]")) one.addEventListener("click", (e) => { if (e.isTrusted) hush(), chained(false); });
+$(".klaenge").ontoggle = (e) => { if (!e.target.open) hush(), chained(false); };
 
 const time = $("#uhr"), tell = () => { time.textContent = new Date().toLocaleTimeString("de"); };
 tell(), setInterval(tell, 1000);
