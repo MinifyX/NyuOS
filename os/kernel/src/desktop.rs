@@ -19,6 +19,7 @@ mod bar;
 mod calendar;
 pub mod card;
 pub mod care;
+mod caret;
 mod carry;
 mod channels;
 pub mod control;
@@ -59,6 +60,7 @@ mod terminal;
 pub mod timing;
 
 pub use backdrop::backdrop;
+pub use caret::set_caret;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
 pub use day::{shown_programs, Shown};
@@ -413,6 +415,8 @@ struct Desktop {
     dropped: Option<carry::Dropped>,
     /// Bild, das ein Programm beim Ziehen an den Zeiger hängt
     carried: Option<carry::Carried>,
+    /// Zeigt, wo gerade geschrieben wird.
+    caret: caret::Caret,
     keys: [u64; 4],
     /// Die Windows-Taste ist unten, und noch keine andere kam dazu.
     windows_key: Option<bool>,
@@ -638,6 +642,7 @@ fn open(screen: Framebuffer, log: &str) {
         capture: 0,
         dropped: None,
         carried: None,
+        caret: caret::Caret::default(),
         hover: 0,
         under: Hit::Nothing,
         pointer: (width / 2, height / 2),
@@ -750,7 +755,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1595,7 +1600,10 @@ impl Desktop {
                 Hit::Window(_, Part::Strip(_)) => self.scroll_tabs(-event.wheel),
                 // Strg
                 Hit::Window(id, Part::Client) if id == self.console.window && self.keys[0] >> 0x11 & 1 != 0 => self.zoom_console(event.wheel),
-                _ => self.deliver(WM_MOUSEWHEEL, event.wheel * 120),
+                _ => {
+                    self.scroll_caret();
+                    self.deliver(WM_MOUSEWHEEL, event.wheel * 120);
+                }
             }
         }
     }
@@ -2368,6 +2376,7 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
         (OPTION_SHADE | OPTION_SHADE_TIMES, _) => {
             return with(|desktop| desktop.set_day(option, value)).ok_or(Status::NOT_SUPPORTED)?.then_some(()).ok_or(Status::INVALID_PARAMETER);
         }
+        (OPTION_CARET, 0 | 1) => return with(|desktop| desktop.caret.off = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CARD, 0 | 1) => card::WANTED.store(value == 1, Relaxed),
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),
