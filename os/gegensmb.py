@@ -7,7 +7,7 @@ import hashlib, hmac, os, struct, sys, time
 
 from gegenzeit import BOX
 
-USER, PASSWORD = "mini", "Käsekuchen 7"
+USER, PASSWORD = "nutzer", "Käsekuchen 7"
 NAME = "NAS"
 (NEGOTIATE, SETUP, LOGOFF, TREE, LEAVE, CREATE, CLOSE, FLUSH, READ, WRITE, LOCK, CONTROL, CANCEL, ECHO, LIST, NOTIFY, QUERY, SET) = range(18)
 FINE, PENDING, OVERFLOW, NO_MORE, MORE = 0, 0x103, 0x80000005, 0x80000006, 0xC0000016

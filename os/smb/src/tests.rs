@@ -27,7 +27,7 @@ impl Server {
         Client::connect(Line(line), "nas", &Login { user, domain: "", password }, 133_000_000_000_000_000, &mut random)
     }
     fn connect(&self) -> Result<Client<Line>, Error> {
-        self.try_as("Mini", "Käsekuchen 7")
+        self.try_as("Nutzer", "Käsekuchen 7")
     }
 }
 impl Drop for Server {
@@ -139,7 +139,7 @@ fn every_dialect() {
 #[test]
 fn wrong_people() {
     let server = Server::start(0x311, 2, "");
-    for (user, password) in [("Mini", "käsekuchen 7"), ("Mini", ""), ("Maxi", "Käsekuchen 7")] {
+    for (user, password) in [("Nutzer", "käsekuchen 7"), ("Nutzer", ""), ("Maxi", "Käsekuchen 7")] {
         assert_eq!(server.try_as(user, password).err(), Some(Error::Status(0xc000_006d)));
     }
     server.connect().unwrap();
