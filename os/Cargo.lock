@@ -318,6 +318,7 @@ name = "gdiplus"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
+ "bilder",
  "bridge",
  "client",
  "com",
@@ -428,6 +429,17 @@ dependencies = [
  "bridge",
  "client",
  "krypto",
+ "nt",
+]
+
+[[package]]
+name = "mscoree"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
  "nt",
 ]
 

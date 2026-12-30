@@ -1,15 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! GDI+: Formen mit weichen Kanten, Verläufe und Bilder mit Durchsicht. Gebaut ist, was Installationsprogramme davon nutzen.
-//! Farbprofile, Metadateien und Speichern von Bildern gibt es noch nicht, die Funktionen dafür fehlen ganz.
+//! GDI+: Formen mit weichen Kanten, Verläufe, Muster, Bereiche und Bilder mit Durchsicht. Fensterprogramme für .NET malen
+//! fast alles damit. Farbprofile, Metadateien, Pfeile an Linien und das Speichern als JPEG gibt es noch nicht, die Funktionen dafür lehnen ab.
 #![no_std]
 #![allow(non_snake_case, clippy::missing_safety_doc, clippy::too_many_arguments)]
 extern crate alloc;
 
+/// Was es noch nicht gibt. Der Name muss da sein, sonst endet das Programm schon beim Aufruf.
+macro_rules! refused {
+    ($($name:ident($words:literal))*) => { $(
+        #[bridge::export]
+        pub extern "system" fn $name(_: nt::Values<$words>) -> $crate::Status {
+            $crate::NOT_IMPLEMENTED
+        }
+    )* };
+}
+mod attributes;
 mod brush;
+mod codec;
 mod draw;
+mod figures;
 mod image;
 mod letter;
+mod matrix;
+mod meta;
 mod path;
+mod pen;
+mod region;
+mod state;
 
 use alloc::boxed::Box;
 use client::ntdll::*;
@@ -39,6 +56,14 @@ pub unsafe fn give<T>(place: *mut u64, new: T) -> Status {
         return INVALID;
     }
     place.write(Box::into_raw(Box::new(new)) as u64);
+    OK
+}
+/// Schreibt eine Antwort an die Stelle, die das Programm genannt hat.
+pub unsafe fn put<T>(place: *mut T, value: T) -> Status {
+    if place.is_null() {
+        return INVALID;
+    }
+    place.write_unaligned(value);
     OK
 }
 /// Das Objekt hinter einem Zeiger, den wir einmal ausgegeben haben

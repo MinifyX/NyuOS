@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Umrisse, ihre Verzerrungen, und wie ein Stift daraus eine Fläche macht.
-use crate::{brush::End, *};
+use crate::{matrix::*, pen::{End, Style}, *};
 use alloc::{vec, vec::Vec};
 use grafik::{Mask, Rect};
 
 #[link(name = "msvcrt", kind = "raw-dylib")]
 extern "C" {
+    fn atan2(y: f64, x: f64) -> f64;
     fn sin(x: f64) -> f64;
     fn cos(x: f64) -> f64;
-    fn atan2(y: f64, x: f64) -> f64;
     fn sqrt(x: f64) -> f64;
 }
 
@@ -38,33 +38,38 @@ impl core::ops::Mul<f64> for Point {
 pub fn at(x: f64, y: f64) -> Point {
     Point { x, y }
 }
-fn length(point: Point) -> f64 {
+pub fn length(point: Point) -> f64 {
     unsafe { sqrt(point.x * point.x + point.y * point.y) }
 }
 
-/// x' = x·m0 + y·m2 + m4, y' = x·m1 + y·m3 + m5
-pub struct Matrix(pub [f32; 6]);
-impl Matrix {
-    fn apply(&self, p: Point) -> Point {
-        let m = self.0.map(f64::from);
-        at(p.x * m[0] + p.y * m[2] + m[4], p.x * m[1] + p.y * m[3] + m[5])
+/// Sinus und Kosinus eines Winkels in Grad
+pub fn angle(degrees: f64) -> (f64, f64) {
+    // Viertel genau, sonst kippen gerade Kanten um ein Millionstel.
+    let turn = degrees / 90.0;
+    let whole = turn.clamp(-1e9, 1e9) as i64;
+    if whole as f64 == turn {
+        return [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)][whole.rem_euclid(4) as usize];
     }
+    let angle = degrees * core::f64::consts::PI / 180.0;
+    unsafe { (sin(angle), cos(angle)) }
 }
-
+pub fn root(value: f64) -> f64 {
+    unsafe { sqrt(value) }
+}
 /// Nach dem Anfang geht es immer in Kurven weiter. Eine Gerade ist auch eine.
 #[derive(Clone)]
 pub struct Figure {
-    start: Point,
-    parts: Vec<Part>,
-    closed: bool,
+    pub start: Point,
+    pub parts: Vec<Part>,
+    pub closed: bool,
 }
 #[derive(Clone, Copy)]
-enum Part {
+pub enum Part {
     Line(Point),
     Curve([Point; 3]),
 }
 impl Part {
-    fn end(&self) -> Point {
+    pub fn end(&self) -> Point {
         match self {
             Part::Line(end) | Part::Curve([_, _, end]) => *end,
         }
@@ -77,11 +82,11 @@ impl Part {
     }
 }
 impl Figure {
-    fn end(&self) -> Point {
+    pub fn end(&self) -> Point {
         self.parts.last().map_or(self.start, Part::end)
     }
     /// Alles aus geraden Stücken, ohne doppelte Punkte
-    fn points(&self) -> Vec<Point> {
+    pub fn points(&self) -> Vec<Point> {
         let mut all = vec![self.start];
         let mut add = |point: Point| if all.last() != Some(&point) { all.push(point) };
         let mut last = self.start;
@@ -102,14 +107,16 @@ impl Figure {
 }
 #[derive(Clone, Default)]
 pub struct Path {
-    figures: Vec<Figure>,
+    pub figures: Vec<Figure>,
+    /// Der nächste Strich beginnt einen neuen Umriss, auch wenn der letzte offen ist.
+    pub cut: bool,
     /// Wo sich Umrisse überlagern, ist abwechselnd ein Loch.
     pub even: bool,
 }
 impl Path {
     /// Setzt den offenen Umriss mit einer Geraden dorthin fort oder beginnt einen neuen.
-    fn reach(&mut self, point: Point) -> &mut Figure {
-        if self.figures.last().is_none_or(|figure| figure.closed) {
+    pub fn reach(&mut self, point: Point) -> &mut Figure {
+        if core::mem::take(&mut self.cut) || self.figures.last().is_none_or(|figure| figure.closed) {
             self.figures.push(Figure { start: point, parts: Vec::new(), closed: false });
         }
         let last = self.figures.len() - 1;
@@ -172,7 +179,7 @@ impl Path {
         path.reach(to);
         path
     }
-    fn close(&mut self) {
+    pub fn close(&mut self) {
         if let Some(figure) = self.figures.last_mut() {
             figure.closed = true;
         }
@@ -183,53 +190,124 @@ impl Path {
             parts: figure.parts.iter().map(|part| part.mapped(&work)).collect(),
             closed: figure.closed,
         });
-        Path { figures: figures.collect(), even: self.even }
+        Path { figures: figures.collect(), even: self.even, cut: self.cut }
     }
     pub fn filled(&self) -> Outline {
         Outline(self.figures.iter().map(Figure::points).collect())
     }
-    /// Die Fläche, die ein Stift dieser Breite überstreicht. Ecken laufen spitz zu.
-    pub fn stroked(&self, width: f64, ends: [End; 2]) -> Outline {
-        const LONGEST: f64 = 10.0; // so weit steht eine Spitze höchstens vor, in halben Breiten
-        let (mut shape, half) = (Outline::default(), width / 2.0);
+    /// Die Fläche, die ein Stift dieser Breite überstreicht
+    pub fn stroked(&self, width: f64, style: &Style) -> Outline {
+        let mut shape = Outline::default();
         for figure in &self.figures {
             let mut points = figure.points();
             if figure.closed && points.len() > 1 && points.first() == points.last() {
                 points.pop();
             }
-            let count = points.len();
-            if count < 2 {
+            if points.len() < 2 {
                 continue;
             }
-            let lines = if figure.closed { count } else { count - 1 };
-            let side = |i: usize| {
-                let way = points[(i + 1) % count] - points[i % count];
-                at(-way.y, way.x) * (half / length(way))
-            };
-            if !figure.closed {
-                add_end(&mut shape, ends[0], points[0], side(0) * -1.0);
-                add_end(&mut shape, ends[1], points[count - 1], side(lines - 1));
+            if style.dashes.is_empty() {
+                add_line(&mut shape, &points, figure.closed, width, style, style.ends);
+                continue;
             }
-            for i in 0..lines {
-                let (from, to, out) = (points[i], points[(i + 1) % count], side(i));
-                add_forward(&mut shape, &[from + out, to + out, to - out, from - out]);
-                if i + 1 < lines || figure.closed {
-                    let next = side((i + 1) % count);
-                    let turn = out.x * next.y - out.y * next.x;
-                    let (a, b) = if turn > 0.0 { (out * -1.0, next * -1.0) } else { (out, next) };
-                    let both = a + b;
-                    let reach = both.x * both.x + both.y * both.y;
-                    // Die Spitze liegt auf der Mitte zwischen beiden Richtungen.
-                    let tip = both * (2.0 * half * half / reach.max(1e-9));
-                    if length(tip) <= LONGEST * half {
-                        add_forward(&mut shape, &[to, to + a, to + tip, to + b]);
-                    } else {
-                        add_forward(&mut shape, &[to, to + a, to + b]);
-                    }
-                }
+            for (piece, first, last) in dashed(&points, figure.closed, width, style) {
+                let ends = [if first { style.ends[0] } else { style.dash_end }, if last { style.ends[1] } else { style.dash_end }];
+                add_line(&mut shape, &piece, false, width, style, ends);
             }
         }
         shape
+    }
+    /// Kleinstes Rechteck darum: links, oben, rechts, unten
+    pub fn bounds(&self) -> Option<[f64; 4]> {
+        let mut all = self.figures.iter().flat_map(Figure::points);
+        let first = all.next()?;
+        Some(all.fold([first.x, first.y, first.x, first.y], |[l, t, r, b], p| [l.min(p.x), t.min(p.y), r.max(p.x), b.max(p.y)]))
+    }
+}
+/// Teilt eine Linie in Striche. Dazu, ob dort ihr Anfang oder ihr Ende liegt.
+fn dashed(points: &[Point], closed: bool, width: f64, style: &Style) -> Vec<(Vec<Point>, bool, bool)> {
+    const MOST: usize = 20_000;
+    let lengths: Vec<f64> = style.dashes.iter().map(|part| (part * width).max(1e-3)).collect();
+    let whole: f64 = lengths.iter().sum::<f64>() * if lengths.len() % 2 == 1 { 2.0 } else { 1.0 };
+    let mut skip = style.offset * width;
+    skip -= (skip / whole) as i64 as f64 * whole;
+    if skip < 0.0 {
+        skip += whole;
+    }
+    let mut index = 0;
+    while skip >= lengths[index % lengths.len()] {
+        skip -= lengths[index % lengths.len()];
+        index += 1;
+    }
+    let mut left = lengths[index % lengths.len()] - skip;
+    let mut way = points.to_vec();
+    if closed {
+        way.push(points[0]);
+    }
+    let (mut all, mut piece) = (Vec::new(), if index % 2 == 0 { vec![way[0]] } else { Vec::new() });
+    let mut first = index % 2 == 0;
+    for pair in way.windows(2) {
+        let (mut from, to) = (pair[0], pair[1]);
+        loop {
+            let rest = length(to - from);
+            if rest <= left {
+                left -= rest;
+                if !piece.is_empty() && rest > 0.0 {
+                    piece.push(to);
+                }
+                break;
+            }
+            from = from + (to - from) * (left / rest);
+            if piece.is_empty() {
+                piece = vec![from];
+            } else {
+                piece.push(from);
+                all.push((core::mem::take(&mut piece), core::mem::take(&mut first), false));
+            }
+            index += 1;
+            left = lengths[index % lengths.len()];
+            if all.len() > MOST {
+                return all;
+            }
+        }
+    }
+    if piece.len() > 1 {
+        all.push((piece, first, true));
+    }
+    all
+}
+fn add_line(shape: &mut Outline, points: &[Point], closed: bool, width: f64, style: &Style, ends: [End; 2]) {
+    let (count, half) = (points.len(), width / 2.0);
+    let lines = if closed { count } else { count - 1 };
+    let side = |i: usize| {
+        let way = points[(i + 1) % count] - points[i % count];
+        at(-way.y, way.x) * (half / length(way).max(1e-9))
+    };
+    if !closed {
+        add_end(shape, ends[0], points[0], side(0) * -1.0);
+        add_end(shape, ends[1], points[count - 1], side(lines - 1));
+    }
+    for i in 0..lines {
+        let (from, to, out) = (points[i], points[(i + 1) % count], side(i));
+        add_forward(shape, &[from + out, to + out, to - out, from - out]);
+        if i + 1 < lines || closed {
+            let next = side((i + 1) % count);
+            let turn = out.x * next.y - out.y * next.x;
+            let (a, b) = if turn > 0.0 { (out * -1.0, next * -1.0) } else { (out, next) };
+            if style.joint == 2 {
+                add_end(shape, End::Round, to, out);
+                continue;
+            }
+            let both = a + b;
+            let reach = both.x * both.x + both.y * both.y;
+            // Die Spitze liegt auf der Mitte zwischen beiden Richtungen.
+            let tip = both * (2.0 * half * half / reach.max(1e-9));
+            if style.joint != 1 && length(tip) <= style.longest * half {
+                add_forward(shape, &[to, to + a, to + tip, to + b]);
+            } else {
+                add_forward(shape, &[to, to + a, to + b]);
+            }
+        }
     }
 }
 /// Weiter draußen ist ohnehin nichts zu sehen.
@@ -240,8 +318,8 @@ fn fine(value: f64) -> i32 {
 }
 
 /// Vielecke, die zusammen eine Fläche umschließen
-#[derive(Default)]
-pub struct Outline(Vec<Vec<Point>>);
+#[derive(Default, Clone)]
+pub struct Outline(pub Vec<Vec<Point>>);
 impl Outline {
     /// Mit weichen Kanten zählt, wie viel von jedem Punkt bedeckt ist, sonst nur seine Mitte.
     pub fn mask(&self, clip: &Rect, even: bool, smooth: bool) -> Mask {
@@ -316,12 +394,12 @@ fn add_forward(shape: &mut Outline, points: &[Point]) {
     }
 }
 
-fn is_good(values: &[f32]) -> bool {
+pub fn is_good(values: &[f32]) -> bool {
     values.iter().all(|value| value.is_finite())
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipCreatePath(mode: i32, path: *mut u64) -> Status {
-    if ready() { give(path, Path { figures: Vec::new(), even: mode == 0 }) } else { NOT_STARTED }
+    if ready() { give(path, Path { even: mode == 0, ..Path::default() }) } else { NOT_STARTED }
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipDeletePath(path: u64) -> Status {
@@ -337,7 +415,7 @@ pub unsafe extern "system" fn GdipClosePathFigure(path: u64) -> Status {
 #[bridge::export]
 pub unsafe extern "system" fn GdipResetPath(path: u64) -> Status {
     let Some(path) = take::<Path>(path) else { return INVALID };
-    *path = Path { figures: Vec::new(), even: true };
+    *path = Path { even: true, ..Path::default() };
     OK
 }
 #[bridge::export]
@@ -367,14 +445,6 @@ pub unsafe extern "system" fn GdipAddPathBezier(path: u64, x1: f32, y1: f32, x2:
     let point = |x: f32, y: f32| at(x.into(), y.into());
     path.reach(point(x1, y1)).parts.push(Part::Curve([point(x2, y2), point(x3, y3), point(x4, y4)]));
     OK
-}
-#[bridge::export]
-pub unsafe extern "system" fn GdipCreateMatrix2(m11: f32, m12: f32, m21: f32, m22: f32, dx: f32, dy: f32, matrix: *mut u64) -> Status {
-    if ready() { give(matrix, Matrix([m11, m12, m21, m22, dx, dy])) } else { NOT_STARTED }
-}
-#[bridge::export]
-pub unsafe extern "system" fn GdipDeleteMatrix(matrix: u64) -> Status {
-    drop_of::<Matrix>(matrix)
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipTransformPath(path: u64, matrix: u64) -> Status {
