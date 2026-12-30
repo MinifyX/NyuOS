@@ -144,6 +144,10 @@ def build():
     shutil.rmtree(OUT, ignore_errors=True)
     made = gestaltung.pages()
     content = {name: made.get(name) or (WEB / name).read_bytes() for name in FILES} | sounds()
+    for english, name in enumerate(("index.html", "en/index.html")):
+        page = content[name].decode()
+        assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
+        content[name] = page.replace("<!-- REST -->", gestaltung.rest(english)).encode()
     mark = lambda name: name + "?v=" + hashlib.sha256(content[name]).hexdigest()[:10]
     # Erst was andere einbinden, sonst passt die Prüfsumme nicht mehr.
     def link(name, *parts):
