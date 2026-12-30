@@ -841,7 +841,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 | Bereich | Inhalt |
 |---|---|
-| Umbenennen | auch ohne Pro-Modus per Rechtsklick (Vorbild PowerRename, Mini, 30.12.2026). Viele Dateien auf einmal, mit Nummern, Datum und Aufnahmedaten. Suchen und Ersetzen geht mit der einfachen Mustersuche aus UwUNotes, denselben anklickbaren Bausteinen wie im Editor, echte reguläre Ausdrücke bleiben umschaltbar. Unterordner, nur Name oder nur Endung, Groß und Klein, alles rückgängig. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
+| Umbenennen | auch ohne Pro-Modus per Rechtsklick (Vorbild PowerRename, Mini, 30.12.2026). Viele Dateien auf einmal, mit Nummern, Datum und Aufnahmedaten. Suchen und Ersetzen geht mit der einfachen Mustersuche und denselben anklickbaren Bausteinen wie im Editor, echte reguläre Ausdrücke bleiben umschaltbar. Unterordner, nur Name oder nur Endung, Groß und Klein, alles rückgängig. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
 | Vergleichen | zwei Ordner gegenüberstellen und abgleichen. Vorher ist zu sehen, was kopiert, ersetzt und gelöscht wird |
 | Rechte | Besitzer und Zugriffsliste ansehen und ändern, dazu die wirksamen Rechte eines Benutzers |
 | Prüfen | Prüfsummen (SHA-256 und andere) berechnen und vergleichen, Signaturen anzeigen, nach dem Kopieren gegenlesen |
@@ -1321,7 +1321,7 @@ Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einf
 - **Sicher:** Ändern nur als Administrator und mit Bestätigung auf der Karte, die der Kernel zeichnet. Eine Änderung, die eine laufende Fernverbindung zu diesem PC trennen würde, sagt das vorher und geht nach 60 Sekunden ohne Antwort zurück
 - **Später:** verschlüsselte Verbindungen zwischen PCs (IPsec, bei Windows „Verbindungssicherheitsregeln“) und Vorgaben aus der Domäne
 - **Tests:** Regeln gegen ein Modell mit zufälligen Paketen, das Verhalten im Vergleich mit echtem Windows, dazu Zeitmessung mit 1000 Regeln. Eine lange Liste darf das Netz nicht bremsen
-- **Reihenfolge:** FW1, FW2, dann FW3. Vorher ein Entwurf
+- **Reihenfolge:** FW1, FW2, dann FW3. Der Entwurf ist freigegeben (Mini, 31.12.2026)
 
 ### Netzwerkverlauf in der Firewall (Wunsch vom 25.12.2026)
 
@@ -1386,14 +1386,14 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
 - **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
 - **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
-- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** wie in [UwUNotes](https://github.com/MinifyX/UwUNotes-Client), Schreibweise `Einfach`:
+- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** Schreibweise `Einfach`:
   - **Bausteine** statt Regex: Zahl, Wort, Irgendwas, Leerzeichen, IP-Adresse, MAC-Adresse, Datum, E-Mail, Eins von, Zeilenanfang, Zeilenende, Neue Zeile, Leere Zeile. Sie stehen als kleine Marken im Suchfeld und sind nummeriert
   - **Ersetzen** nutzt sie wieder: `{1}`, `{2}`, `{1+10}` rechnet, `{Nr}` zählt durch
   - Darunter steht in einem Satz, was gesucht wird. Eine **Vorschau** zeigt jeden Treffer vorher und nachher, mit Haken zum Auslassen
   - **Aus Markierung:** Ein markiertes Beispiel wird zum Muster. Dazu Vorlagen, eigene Muster und zuletzt benutzte
   - Nichts gefunden: Er zeigt Zeilen, die fast passen, und warum
   - **Regex** bleibt als zweite Schreibweise, Umschalten übersetzt in beide Richtungen. Ein Muster darf den Editor nie einfrieren
-  - Dieselbe Schreibweise und dieselben Tests wie `simple_pattern` in UwUNotes. Das dortige Paket `regex` kommt nicht mit, die Suche rechnet selbst und immer in linearer Zeit. UwUNotes steht unter GPL-3, NyuOS unter GPL-2 oder neuer: Übernommener Code braucht Minis Freigabe unter unserer Lizenz
+  - Die Suche rechnet selbst, ohne fremdes Paket und immer in linearer Zeit
 - **Markdown-Vorschau** neben dem Text, rollt mit. Bilder aus dem Netz lädt sie erst auf Klick, Skripte nie
 - **Zeilennummern** und einfache **Farben** für JSON, XML, INI, Batch und Markdown, von selbst passend zur Datei, abschaltbar
 - **Wörter zählen** unten in der Leiste, bei einer Markierung nur diese
@@ -1667,7 +1667,7 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
-- **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), seine Freigabe steht noch aus
+- **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
 ### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
 
