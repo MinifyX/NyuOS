@@ -92,6 +92,16 @@ Pakete (MSIX) installiert nur der Kernel, siehe `os/kernel/src/packages.rs`. Ein
 - Der Kernel zeigt eine Karte mit Hersteller und Rechten. Nach dem Ja installiert er nur ein Paket mit genau dieser Unterschrift. Wer die Datei inzwischen tauscht, erreicht nichts.
 - In `C:\Programme\WindowsApps` schreibt nur das System, auch kein Administrator.
 
+Für `.msi` gibt es keinen eigenen Dienst. `msiexec.exe` installiert selbst (`os/windows/msi`, die Regeln stehen in `os/msi`), mit den Rechten dessen, der es startet.
+
+- Reichen die nicht, startet es sich über die Karte für Administratorrechte noch einmal. Alles, was der zweite Prozess tun soll, steht auf seiner Befehlszeile und damit auf der Karte.
+- Dort steht auch die Prüfsumme des Pakets. Gearbeitet wird mit einer Kopie in `C:\Windows\Installer`, wo nur Administratoren schreiben. Passt sie nicht zur Prüfsumme, endet die Installation.
+- Archive neben dem Paket sind von der Prüfsumme nicht erfasst. Liegt das Paket in einem Ordner, in den andere schreiben, können sie diese Archive tauschen.
+- Die Fenster eines Pakets laufen ohne diese Rechte. Was jemand darin wählt, steht danach ausgeschrieben auf der Karte.
+- Bibliotheken aus dem Paket laufen in einem eigenen Prozess, mit denselben Rechten wie die Installation. Ruft ein Fenster sie auf, sind es nur die des Benutzers. Skripte lehnt NyuOS ab.
+- Wege mit `..`, Gerätenamen und Netzwerkordner sind als Ziel verboten. Dateien von NyuOS ersetzt und löscht kein Paket.
+- Wer keine Administratorrechte hat, kann nur für sich allein installieren. Die Einträge dafür liegen in `HKEY_CURRENT_USER`.
+
 ## Schutz in der CPU
 
 Was davon läuft, entscheidet `os/kernel/src/cpu.rs` beim Start. Umgehungen für Fehler der CPU kommen nur dazu, wenn die CPU sie braucht, denn sie kosten Tempo.

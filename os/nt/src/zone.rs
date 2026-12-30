@@ -138,6 +138,8 @@ fn days(year: u64, month: u64, day: u64) -> u64 {
     y * 365 + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + day - 1 - 584_694
 }
 fn year(time: u64) -> u64 {
+    // Spätere Zeiten gibt es bei Windows nicht. Hier liefe die Rechnung über.
+    let time = time.min(i64::MAX as u64);
     let mut year = 1601 + time / DAY / 366;
     while days(year + 1, 1, 1) * DAY <= time {
         year += 1;
@@ -209,5 +211,20 @@ impl Zone {
             _ => false,
         };
         self.to_utc_from(local, summer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PLACES;
+
+    #[test]
+    fn any_time_is_fine() {
+        for zone in PLACES.iter().map(|place| place.zone()) {
+            for time in [0, 1, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX - 1, u64::MAX] {
+                let away = zone.to_local(time).abs_diff(time).max(zone.to_utc(time).abs_diff(time));
+                assert!(away <= 14 * 60 * super::MINUTE as u64);
+            }
+        }
     }
 }

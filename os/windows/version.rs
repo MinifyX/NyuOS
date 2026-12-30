@@ -2,14 +2,14 @@
 // Eingebunden in `build.rs`, der Name des Pakets ist auch der der Datei.
 
 /// Name, Beschreibung und, wo Programme darauf achten, die Fassung des Vorbilds. Sonst gilt die des Systems (`ntdll/src/version.rs`).
-const FILES: [(&str, &str, [u16; 4]); 34] = [
+const FILES: [(&str, &str, [u16; 4]); 35] = [
     ("advapi32", "Rechte, Dienste und Registry", SYSTEM), ("comctl32", "Bedienelemente", [6, 10, 19045, 1]), ("comdlg32", "Dialoge", SYSTEM),
     ("gdi32", "Zeichnen", SYSTEM), ("imm32", "Eingabemethoden", SYSTEM), ("kernel32", "Grundfunktionen für Programme", SYSTEM),
     ("msvcp100", "Laufzeit für C++", [10, 0, 40219, 325]), ("msvcp120", "Laufzeit für C++", [12, 0, 40664, 0]), ("msvcp140", "Laufzeit für C++", [14, 44, 35211, 0]),
     ("msvcrt", "Laufzeit für C", [14, 44, 35211, 0]), ("ntdll", "Systemaufrufe und Lader", SYSTEM), ("ole32", "COM", SYSTEM), ("oleaut32", "COM für Skripte", SYSTEM),
     ("riched20", "Textfelder", [5, 31, 23, 1231]), ("shell32", "Dateien und Ordner", SYSTEM), ("shlwapi", "Pfade und Texte", SYSTEM), ("sysmisc", "Kleinere Bibliotheken", SYSTEM),
     ("user32", "Fenster", SYSTEM), ("winhttp", "Abrufen über HTTP", SYSTEM), ("ws2_32", "Netzwerk", SYSTEM), ("wsock32", "Netzwerk für ältere Programme", SYSTEM), ("crypt32", "Zertifikate und Unterschriften", SYSTEM),
-    ("bcrypt", "Verschlüsselung", SYSTEM), ("ncrypt", "Aufbewahrte Schlüssel", SYSTEM), ("dwrite", "Schriften ausmessen und zeichnen", SYSTEM), ("d2d1", "Direct2D auf dem Prozessor", SYSTEM), ("gdiplus", "Formen und Bilder mit weichen Kanten", SYSTEM), ("cabinet", "Cabinet-Dateien entpacken", SYSTEM), ("taskschd", "Geplante Aufgaben", SYSTEM), ("msxml3", "XML-Dokumente", SYSTEM), ("wininet", "Abrufen über HTTP für ältere Programme", SYSTEM),
+    ("bcrypt", "Verschlüsselung", SYSTEM), ("ncrypt", "Aufbewahrte Schlüssel", SYSTEM), ("dwrite", "Schriften ausmessen und zeichnen", SYSTEM), ("d2d1", "Direct2D auf dem Prozessor", SYSTEM), ("gdiplus", "Formen und Bilder mit weichen Kanten", SYSTEM), ("cabinet", "Cabinet-Dateien entpacken", SYSTEM), ("msi", "Windows Installer", [5, 0, 19041, 1]), ("taskschd", "Geplante Aufgaben", SYSTEM), ("msxml3", "XML-Dokumente", SYSTEM), ("wininet", "Abrufen über HTTP für ältere Programme", SYSTEM),
     ("urlmon", "Adressen und Herunterladen", SYSTEM), ("secur32", "Verschlüsselte Verbindungen", SYSTEM), ("mpr", "Laufwerke im Netz", SYSTEM)];
 const SYSTEM: [u16; 4] = [10, 0, 19045, 1];
 

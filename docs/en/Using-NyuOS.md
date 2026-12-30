@@ -146,6 +146,13 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 - An installed program is in the start menu. Right-click it and choose "Entfernen …" (remove) to get rid of it, NyuOS asks first.
 - To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
 
+Older programs often come as `.msi`, the package of the Windows Installer. A double-click is enough there too.
+
+- NyuOS shows a card with the name of the package. Only after your yes does it install for everyone. NyuOS cannot check yet who made an `.msi`, so you type the yes.
+- If the package brings its own windows, they come first. There you choose things like the folder and what gets installed. Only after that does the card ask.
+- If something goes wrong, NyuOS undoes everything, except what the package's own programs did.
+- You can repair and remove the program in the console, with `msiexec /f` or `msiexec /x` followed by the file. `msiexec /?` shows more.
+
 ## Folders on the network
 
 For now you connect folders on a NAS or another PC in the console. After that they show up as a drive in "Dateien" (Files). A window for this is still to come.

@@ -208,6 +208,43 @@ pub fn sound() {
     run("pruefung", "ton", 0);
     println!("Test Ton: OK");
 }
+/// Pakete des Windows Installers
+pub fn installer() {
+    use crate::desktop::rights::test_key;
+    run("pruefung", "paketdatenbank", 0);
+    crate::rights::test_packages();
+    let file = open(r"C:\Programme\pruefung.exe").unwrap();
+    let ends = [("einbau-allein", Token::user()), ("einbau", Token::admin())].map(|(mode, token)| {
+        let process = Process::start("pruefung", &file, mode, token).ok().unwrap();
+        process.finished.wait(soon(120_000)) && process.status() == Status::SUCCESS
+    });
+    assert!(ends == [true; 2], "allein und für alle: {ends:?}");
+    // Die Fenster eines Pakets kommen vor der Frage. Wer sie schließt, bricht ab.
+    let process = Process::start("pruefung", &file, "einbau-fenster", Token::user()).ok().unwrap();
+    let end = soon(30_000);
+    while !crate::desktop::test_close("Nyu Einbau einrichten") {
+        assert!(time::now() < end, "Das Fenster des Pakets kommt nicht");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(60_000)) && process.status() == Status::SUCCESS, "Fenster: 0x{:x}", process.status().0);
+    // Ohne Administratorrechte fragt die Karte.
+    crate::rights::forget_refusals();
+    // Beim Entfernen gibt es keine Warnung, da reichen Pfeil und Enter.
+    let (no, yes) = ([(0x1b, None)], [(0x4a, Some('J')), (0x41, Some('a')), (0x0d, None)]);
+    for (mode, keys) in [("einbau-nein", &no[..]), ("einbau-ja", &yes), ("einbau-weg", &[(0x27, None), (0x0d, None)])] {
+        let process = Process::start("pruefung", &file, mode, Token::user()).ok().unwrap();
+        let end = soon(30_000);
+        for &(code, c) in keys {
+            while !test_key(code, c) {
+                assert!(time::now() < end, "{mode}: keine Frage");
+                scheduler::sleep_until(soon(2));
+            }
+        }
+        assert!(process.finished.wait(soon(60_000)) && process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+    }
+    crate::rights::forget_refusals();
+    println!("Test Windows Installer: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();

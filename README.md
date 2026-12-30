@@ -36,8 +36,9 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 - **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten, Fotos, Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung, Wohlbefinden mit Hilfe gegen endloses Scrollen, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager und eine Eingabezeile mit `cmd.exe` und SSH
 - **Eigene Klänge** für 50 Anlässe, vom Startton bis zum angesteckten USB-Stick. Jeder lässt sich tauschen, leiser stellen und ausschalten, auch gegen eine eigene Aufnahme
 - **Netzwerk** mit IPv4, IPv6 und Firewall. Ein Programm kommt erst raus, wenn man es erlaubt, zu Hause und im Café auf Wunsch getrennt, und ein Verlauf zeigt, wie viel es mit wem überträgt. Die IPv4-Adresse kommt vom Router, oder man trägt sie selbst ein
-- **Ordner auf dem NAS** oder einem anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird bisher in der Konsole mit `net use`, ein Fenster dafür kommt noch
+- **Ordner auf dem NAS** oder einem anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
 - **MSIX-Pakete:** Ein Doppelklick zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket stehen danach im Startmenü und lassen sich dort mit einem Rechtsklick wieder entfernen
+- **MSI-Pakete** lassen sich installieren, reparieren und wieder entfernen, auch mit den Fenstern aus dem Paket. Geprüft ist das bisher nur mit eigenen Paketen
 - **Unerkannt unterwegs:** In fremden Netzen nimmt der PC eine zufällige Adresse und nennt seinen Namen nicht. Deutet etwas auf Mithören hin, meldet NyuOS es
 - **Schutz:** Jedes Programm läuft für sich getrennt, dazu Rechte für Dateien, eine Sandbox und ein Virenschutz, der verschlüsselnde und sich ausbreitende Programme anhält. Signaturen für bekannte Schädlinge fehlen ihm noch
 - **Mehrere Bildschirme**, frei anzuordnen. Fenster, Schrift und Symbole sind auf jedem gleich groß, auch wenn die Monitore verschieden groß sind. Die Diagonale erkennt NyuOS selbst, oder man trägt sie ein
@@ -46,7 +47,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 ## Was fehlt
 
-- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Symbole der Programme neben der Uhr. Geplant ist eine Übersicht mit allem, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch
 - Verlässliche Installer, echte Drucker (als PDF sichern geht), WLAN und Bluetooth
 - Für KI-Agenten: Fenster und ein eigener Bildschirm, ein Protokoll mit Zurückrollen und Schlüssel, die der Agent benutzt, ohne sie zu sehen. Ein Agent wie Claude Code selbst läuft noch nicht, dafür fehlt Node.js

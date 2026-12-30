@@ -3779,7 +3779,7 @@ Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer,
 Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
 
 1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
-2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien, AVX, Direct2D 1.0 und Absätze in DirectWrite sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Direct2D 1.1 mit DXGI.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien, AVX, Direct2D 1.0 und Absätze in DirectWrite sind gebaut (30.12.2026), `msi.dll` und `msiexec` auch, geprüft mit eigenen Paketen. Bei MSI fehlen Unterschriftsprüfung, Patches, VBScript/JScript, .NET- und WinSxS-Teile, benutzte Dateien beim Neustart ersetzen, das Aufräumen nach einem Stromausfall und ein Test mit fremden Paketen. Sonst fehlen vor allem COM über Prozessgrenzen, Typbibliotheken und Direct2D 1.1 mit DXGI.
 3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
 4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
 5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
