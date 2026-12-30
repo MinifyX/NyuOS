@@ -1548,8 +1548,8 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 
 Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
 
-- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Vorschlag für schnelles Festhalten: Starttaste+Umschalt+N
-- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche. Das Kürzel darf keins doppelt belegen
+- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
+- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
 - **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
 - **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
 - **Aufgaben:** mit Datum und Erinnerung. „Heute“ sammelt sie aus allen Flächen, auf Wunsch als Widget auf dem Schreibtisch
