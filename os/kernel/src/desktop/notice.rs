@@ -55,7 +55,7 @@ impl PartialEq for Notice {
 impl Notice {
     /// Steht es in der Liste, und ist es keine Frage?
     pub fn is_noted(&self) -> bool {
-        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_))
+        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Inform | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_))
     }
     pub fn is_keyboard(&self) -> bool {
         matches!(self.kind, Purpose::Keyboard(_))
@@ -69,6 +69,9 @@ impl Notice {
     }
     fn system(title: String, text: String, more: String, kind: Purpose) -> Self {
         Notice { title, text, more, short: String::new(), kind, entry: 0, path: String::new(), answer: None, shown: false }
+    }
+    pub fn is_good(&self) -> bool {
+        self.kind == Purpose::Inform
     }
     pub fn is_drive(&self) -> bool {
         matches!(self.kind, Purpose::Space(_) | Purpose::Cleaned)
@@ -113,6 +116,8 @@ impl Notice {
 enum Purpose {
     /// Ein Klick zeigt das Protokoll.
     Tell,
+    /// Etwas ist fertig oder läuft gerade, und nichts ging schief.
+    Inform,
     /// Mitteilung eines Programms, ein Klick meldet sich bei ihm.
     Program,
     /// Fragt, ob es trotz offener Fenster ausgehen soll.
@@ -160,6 +165,12 @@ pub fn show(title: String, text: String, more: String) {
 /// Dasselbe mit einem Text, der mehr als eine Zeile braucht
 pub fn tell(title: String, text: &str) {
     show(title, news::wrapped(text, WIDTH - 74, TEXT_LINES, |text| NORMAL.width(text, TEXT_SIZE)).join("\n"), String::new());
+}
+/// Eine gute Nachricht des Systems
+pub fn inform(title: String, text: &str) {
+    with(|desktop| if let Some(entry) = desktop.note(services::SEAT, &title, text, true) {
+        desktop.show_notice(Notice { entry, ..Notice::system(title, text.into(), String::new(), Purpose::Inform) });
+    });
 }
 /// Meldung über etwas von `seat`. Wer gerade nicht hier sitzt, findet sie später in seiner Liste. Dieselbe kommt nicht doppelt.
 fn show_about(seat: u32, title: String, text: String, more: String, asked: bool, seen: bool) {
@@ -545,7 +556,7 @@ impl Desktop {
                 self.see_entry(entry);
             }
             _ if entry != 0 && self.has_entry(entry) => self.open_entry(entry),
-            (Purpose::Program, _) => {}
+            (Purpose::Program | Purpose::Inform, _) => {}
             _ => self.show_log(),
         }
     }
@@ -560,6 +571,12 @@ impl Desktop {
         part(0, 10, 28, 12, 3, blue);
         part(4, 15, 10, 2, 1, 0xffffff);
         part(21, 14, 3, 3, 1, 0xffffff);
+    }
+    /// Ein Fenster in der Farbe des Benutzers, in jeder Größe
+    pub fn good_into(&self, canvas: &mut Canvas, area: &Rect) {
+        let size = area.width() * 4 / 7;
+        canvas.rounded(area, area.width() * 3 / 10, grafik::accent(self.tint));
+        grafik::sign::drawn(canvas, super::rights::WINDOW, area.left + (area.width() - size) / 2, area.top + (area.height() - size) / 2, size, ON_ACCENT, 16);
     }
     /// Zeichen einer Tastatur, in jeder Größe
     pub fn keyboard_into(&self, canvas: &mut Canvas, area: &Rect) {
@@ -582,6 +599,8 @@ impl Desktop {
             self.drive_into(canvas, &sign);
         } else if notice.is_keyboard() {
             self.keyboard_into(canvas, &sign);
+        } else if notice.is_good() {
+            self.good_into(canvas, &sign);
         } else {
             canvas.rounded(&sign, CONTROL_RADIUS, if notice.kind == Purpose::Tell { DANGER } else { accent });
             canvas.text(cache, &BOLD, 16, sign.left + (28 - BOLD.width("!", 16)) / 2, sign.top + (28 - BOLD.line(16)) / 2, "!", ON_ACCENT);

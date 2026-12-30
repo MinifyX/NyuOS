@@ -14,6 +14,7 @@ use netz::firewall::{DOMAIN, PRIVATE, PUBLIC};
 
 mod draw;
 mod package;
+pub use draw::{BLUE, GREEN, HOUSE, INDIGO, ORANGE, PURPLE};
 pub use package::{Package, Right};
 
 /// Wer gerade woandershin klicken oder tippen wollte, soll nicht aus Versehen etwas erlauben, das eben erst erschienen ist.
@@ -618,12 +619,16 @@ pub fn tell_shown() {
     }
 }
 /// Drückt eine Taste auf der Karte, sobald sie zählt. `false`, solange es keine gibt.
-/// Zeichnet die Karte und liefert ihre Höhe.
+/// Zeichnet die Karte und liefert, wie weit unten sie auf einem Bildschirm mit 600 Punkten Höhe endet.
 #[cfg(feature = "selftest")]
 pub fn test_picture() -> i32 {
     with(|d| {
         d.paint();
-        d.ask_places(d.ask.as_ref().unwrap()).area.height()
+        let bounds = d.bounds;
+        d.bounds.bottom = d.bounds.top + 600;
+        let end = d.ask_places(d.ask.as_ref().unwrap()).area.bottom;
+        d.bounds = bounds;
+        end
     }).unwrap()
 }
 #[cfg(feature = "selftest")]

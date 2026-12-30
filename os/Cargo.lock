@@ -509,7 +509,7 @@ version = "26.12.0-vorschau"
 
 [[package]]
 name = "paket"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "krypto",
  "ordner",
@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "pakete"
-version = "0.1.0"
+version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",

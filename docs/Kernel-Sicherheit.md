@@ -88,7 +88,7 @@ Der Kernel prüft Unterschriften unter Programmen selbst, siehe `os/kernel/src/s
 
 Pakete (MSIX) installiert nur der Kernel, siehe `os/kernel/src/packages.rs`. Ein Programm kann mit `NyuChangePackage` darum bitten.
 
-- `pakete.exe` liest das Archiv, nicht der Kernel. Es darf nicht ins Netz und führt nichts aus dem Paket aus.
+- `paketdienst.exe` liest das Archiv, nicht der Kernel. Es darf nicht ins Netz und führt nichts aus dem Paket aus.
 - Der Kernel zeigt eine Karte mit Hersteller und Rechten. Nach dem Ja installiert er nur ein Paket mit genau dieser Unterschrift. Wer die Datei inzwischen tauscht, erreicht nichts.
 - In `C:\Programme\WindowsApps` schreibt nur das System, auch kein Administrator.
 

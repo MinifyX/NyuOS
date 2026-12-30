@@ -18,6 +18,19 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32, onl
     let ends = [Some((Object::Pipe(Arc::new(from)), FILE_READ_DATA)), Some((Object::Pipe(Arc::new(into)), FILE_WRITE_DATA)), None];
     let process = Process::launch(Launch { name, path: &place, file: &file, arguments: "", directory: r"C:\Windows\System32", token: Arc::new(token), tab: None,
         session: process::new_session(), ends, chosen: false })?;
+    // Die Leitung fasst weniger als `room`. Wer erst nach dem Ende läse, wartete auf ein Programm, das auf uns wartet.
+    result.set_mode([0, 1])?;
+    let (mut all, mut part) = (Vec::new(), vec![0; 4096]);
+    let mut take = || loop {
+        match result.read(&mut part) {
+            Ok((count, _)) => all.extend_from_slice(&part[..count]),
+            Err(Status::PIPE_EMPTY | Status::PIPE_BROKEN) => return Ok(()),
+            Err(status) => return Err(status),
+        }
+        if all.len() > room as usize {
+            return Err(Status::INVALID_BUFFER_SIZE);
+        }
+    };
     let work = || {
         // Es wartet auf seinen Auftrag, bis dahin steht die Erlaubnis fest.
         if online {
@@ -31,8 +44,15 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32, onl
             Ok(())
         })?;
         drop(order);
-        process.finished.wait_program(time::now() + patience);
-        Ok(())
+        let deadline = time::now() + patience;
+        loop {
+            let next = deadline.min(time::now() + 10 * time::MILLISECOND);
+            // Kommt es früher zurück, wird der Aufrufer gerade beendet.
+            if process.finished.wait_program(next) || time::now() < next || next == deadline {
+                return Ok(());
+            }
+            take()?;
+        }
     };
     let done = work();
     process.terminate(Status::CANCELLED);
@@ -42,13 +62,6 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32, onl
     if !process.touched.lock().is_empty() {
         return Err(Status::ACCESS_DENIED);
     }
-    let (mut all, mut part) = (Vec::new(), vec![0; 4096]);
-    while all.len() <= room as usize {
-        match result.read(&mut part) {
-            Ok((count, _)) => all.extend_from_slice(&part[..count]),
-            Err(Status::PIPE_BROKEN) => return Ok(all),
-            Err(status) => return Err(status),
-        }
-    }
-    Err(Status::INVALID_BUFFER_SIZE)
+    take()?;
+    Ok(all)
 }

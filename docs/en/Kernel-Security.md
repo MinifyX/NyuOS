@@ -88,7 +88,7 @@ The kernel checks signatures on programs itself, see `os/kernel/src/signature.rs
 
 Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A program can ask for it with `NyuChangePackage`.
 
-- `pakete.exe` reads the archive, not the kernel. It has no network access and runs nothing from the package.
+- `paketdienst.exe` reads the archive, not the kernel. It has no network access and runs nothing from the package.
 - The kernel shows a card with the maker and the rights. After a yes it only installs a package with exactly this signature. Swapping the file in the meantime achieves nothing.
 - Only the system writes to `C:\Programme\WindowsApps`, not even an administrator can.
 

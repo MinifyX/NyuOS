@@ -132,7 +132,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     let (mut path, order) = ([0u16; 1024], parts.clone().nth(1).unwrap_or_default());
     let Some(name) = parts.next().filter(|name| !name.is_empty() && name.len() < path.len()) else { return 87 };
     for (word, action) in [("/paket", PACKAGE_INSTALL), ("/paket-entfernen", PACKAGE_REMOVE)] {
-        if order.iter().copied().filter(|&c| c != b' '.into()).eq(word.encode_utf16()) {
+        // Davor steht der eigene Name, mit oder ohne Anführungszeichen.
+        if order.split(|&c| c == b' '.into()).rfind(|word| !word.is_empty()).is_some_and(|last| last.iter().copied().eq(word.encode_utf16())) {
             let name = alloc::string::String::from_utf16_lossy(name);
             return u32::from(client::ntdll::NyuChangePackage(action, name.as_ptr(), name.len() as u64) != nt::Status::SUCCESS);
         }

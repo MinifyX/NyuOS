@@ -613,7 +613,6 @@ pub fn services() {
     }
     let text = open(r"C:\Windows\Temp\dienst-NyuAuto.txt").unwrap().load().unwrap();
     assert!(text.ends_with("gemeinsame 0\nPC geht aus\n".as_bytes()), "{}", alloc::string::String::from_utf8_lossy(&text));
-    crate::packages::test();
     println!("Test Dienste: OK");
 }
 

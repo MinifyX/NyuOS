@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `pakete.exe` sieht sich Pakete an, installiert und entfernt Pakete (MSIX) für den Kernel, siehe dort `packages`. Archive und Zertifikate liest so nie der Kernel selbst.
+//! `paketdienst.exe` sieht sich Pakete an, installiert und entfernt Pakete (MSIX) für den Kernel, siehe dort `packages`. Archive und Zertifikate liest so nie der Kernel selbst.
 //!
 //! Nur der Kernel startet es, und zwar im Namen des Systems: Niemand sonst darf in den Ordner der Pakete schreiben. Ins Netz darf es nicht. Aus
 //! einem Paket führt es nichts aus. Der Auftrag kommt über die Eingabe, heraus kommt `+` mit dem Ergebnis oder `-` mit dem Grund.
