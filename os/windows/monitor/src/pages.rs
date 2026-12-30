@@ -787,7 +787,7 @@ pub fn rows(app: &App) -> Vec<(&Process, i32, bool)> {
 pub const LINE: i32 = 30;
 const DETAILS: i32 = 210;
 pub fn processes(ui: &mut Ui, app: &App) {
-    title(ui, app, "Prozesse", app.narrow);
+    title(ui, app, "Prozesse", app.narrow || app.came.is_some());
     let top = ui.y - HEAD + 21;
     let mut left = ui.segments(ui.right, top - 1, &[("Baum", Action::Tree(true), app.tree), ("Liste", Action::Tree(false), !app.tree)]) - 8;
     left = ui.buttons(left, top, &[("Spalten", Action::Columns, false)]) - 8;

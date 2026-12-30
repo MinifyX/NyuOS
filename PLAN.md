@@ -192,7 +192,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Unerkannt in fremden Netzen (ab Werk an):** In öffentlichen und unbekannten Netzen meldet sich NyuOS mit einer zufälligen MAC-Adresse und ohne den Namen des PCs, auch nicht in DHCP, mDNS, LLMNR oder NetBIOS. Bisher schickt NyuOS den Namen nirgends mit.
   - In privaten Netzen und Domänen gelten immer dieselbe, echte Adresse und der Name, damit feste IPs, Freigaben und der Router funktionieren
   - Die zufällige Adresse gehört zum Netz und wechselt dort täglich, aber nie mitten in einer Verbindung. Im WLAN steht das Netz vorher fest. Am Kabel beginnt ein unbekanntes Netz mit der zufälligen, erst nach „Privat“ wechselt NyuOS auf die echte
-  - Je Netz einstellbar: Automatisch, Echt, Zufällig. Gleiches für die IPv6-Adressen
+  - Je Netz einstellbar: Automatisch, Erkennbar, Unerkannt. Gleiches für die IPv6-Adressen
 - **Hört jemand mit? (Teil von „Datenschutz & Sicherheit“)** NyuOS meldet, was auf Mitlauschen hindeutet, und was es möglich macht:
   - **Anzeichen:** Der Router hat plötzlich eine andere MAC-Adresse oder zwei Geräte antworten für ihn (ARP, bei IPv6 Neighbor Discovery), ein zweiter DHCP-Server, ein fremdes Zertifikat vor bekannten Seiten, ein neues Stammzertifikat, ein untergeschobener Proxy, ein WLAN mit bekanntem Namen und schwächerer Verschlüsselung
   - **Auf dem PC:** Programme, die Netzverkehr mitschneiden, und wer gerade Mikrofon, Kamera oder Bildschirm benutzt

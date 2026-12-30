@@ -16,8 +16,9 @@ const TEXT: i32 = TILE_GAP + MARK + 14;
 const WARN: u32 = 0xc8720e;
 const WARN_INK: u32 = 0xa85800;
 const GOOD_INK: u32 = 0x17795a;
-const CHOICES: [&str; 3] = ["Automatisch", "Echt", "Zufällig"];
-const SHORT: [&str; 3] = ["Auto", "Echt", "Zufällig"];
+const CHOICES: [&str; 3] = ["Automatisch", "Erkennbar", "Unerkannt"];
+const SHORT: [&str; 3] = ["Auto", "Erkennbar", "Unerkannt"];
+/// Was die Wahl heißt, sagt auch die Zeile: Erkennbar mit fester Adresse und Namen, unerkannt mit täglich neuer Adresse ohne Namen.
 /// Schmaler passen die langen Namen nicht neben den Text.
 const WIDE: i32 = 540;
 const WORDS: [&str; 3] = ["automatisch", "echt", "zufaellig"];
@@ -140,13 +141,13 @@ impl State {
             let (name, about) = match (all, choice) {
                 (false, _) => ("Dieses Netz", match (self.online, self.masked, self.named) {
                     (false, ..) => "Gerade nicht verbunden",
-                    (_, true, _) => "Täglich eine andere Adresse",
-                    (.., true) => "Echte Adresse und Name",
-                    _ => "Echte Adresse, kein Name",
+                    (_, true, _) => "Erkennt dich nicht wieder",
+                    (.., true) => "Kennt Adresse und Name",
+                    _ => "Kennt nur die Adresse",
                 }),
-                (_, MAC_REAL) => ("Alle anderen Netze", "Überall die echte Adresse"),
-                (_, MAC_RANDOM) => ("Alle anderen Netze", "Überall täglich eine andere"),
-                _ => ("Alle anderen Netze", "Echt nur in privaten Netzen"),
+                (_, MAC_REAL) => ("Alle anderen Netze", "Erkennen dich immer"),
+                (_, MAC_RANDOM) => ("Alle anderen Netze", "Erkennen dich nie wieder"),
+                _ => ("Alle anderen Netze", "Nur private erkennen dich"),
             };
             badge(&row, if all { sign::LIST } else { sign::FACE }, page_color(if all { SOUND } else { ACCOUNT }));
             label(dc, &text(&row), name, about, row.right - TILE_GAP - segments[0].left + 12);

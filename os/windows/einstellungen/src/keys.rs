@@ -227,6 +227,12 @@ struct Places {
     template: Rect,
 }
 impl Page {
+    pub fn shown(&self) -> Option<usize> {
+        self.target
+    }
+    pub fn show(&mut self, board: Option<usize>) {
+        self.target = board;
+    }
     pub unsafe fn new(window: u64) -> Self {
         // WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, ES_AUTOHSCROLL
         let field = CreateWindowExW(0x200, wide("EDIT").as_ptr(), wide("").as_ptr(), 0x4401_0080, 0, 0, 10, 10, window, 1, 0, 0);
@@ -467,7 +473,7 @@ pub unsafe fn act(window: u64, what: Do) {
         }
         Do::Shortcuts => return crate::act(window, Action::Page(KEYMAP)),
         Do::Template => return crate::act(window, Action::Page(TEMPLATE)),
-        Do::Leave => return crate::act(window, Action::Page(KEYS)),
+        Do::Leave => return crate::act(window, Action::Back),
         Do::Pick(at) => {
             page.pick = page.choices().get(at).map_or(page.pick, |layout| layout.id);
             // Aus der langen Liste kommt es nach oben, sonst stünden Bild und Knöpfe weit darunter.
@@ -493,7 +499,7 @@ pub unsafe fn act(window: u64, what: Do) {
                 Some(None) => Err("Diese Tastatur ist nicht mehr angeschlossen."),
                 None => change(LAYOUT_ADD, 0, page.pick),
             };
-            crate::act(window, Action::Page(KEYS));
+            crate::act(window, Action::Back);
         }
     }
     let Some(app) = crate::app(window) else { return };
