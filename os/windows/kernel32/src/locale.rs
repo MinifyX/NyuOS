@@ -452,21 +452,37 @@ fn information(kind: u32) -> Option<&'static str> {
         _ => return None,
     })
 }
-/// Steht in den Angaben zur Version einer Datei. Zu kleiner Platz schneidet ab, wie bei Windows.
+/// Die verbreiteten Sprachen, ihre Namen sind an Windows gemessen. 0x800 und 0x1000 meinen die Sprache des Nutzers.
+static LANGUAGE_NAMES: [(u16, &str); 98] = [
+    (0x1, "Arabisch"), (0x2, "Bulgarisch"), (0x3, "Katalanisch"), (0x4, "Chinesisch (vereinfacht)"), (0x5, "Tschechisch"), (0x6, "Dänisch"),
+    (0x7, "Deutsch"), (0x8, "Griechisch"), (0x9, "Englisch"), (0xa, "Spanisch"), (0xb, "Finnisch"), (0xc, "Französisch"), (0xd, "Hebräisch"),
+    (0xe, "Ungarisch"), (0x10, "Italienisch"), (0x11, "Japanisch"), (0x12, "Koreanisch"), (0x13, "Niederländisch"), (0x14, "Norwegisch"),
+    (0x15, "Polnisch"), (0x16, "Portugiesisch"), (0x18, "Rumänisch"), (0x19, "Russisch"), (0x1a, "Kroatisch"), (0x1b, "Slowakisch"),
+    (0x1d, "Schwedisch"), (0x1e, "Thai"), (0x1f, "Türkisch"), (0x22, "Ukrainisch"), (0x24, "Slowenisch"), (0x25, "Estnisch"), (0x26, "Lettisch"),
+    (0x27, "Litauisch"), (0x2a, "Vietnamesisch"), (0x7f, "Unveränderliche Sprache (Unveränderliches Land bzw. unveränderliche Region)"),
+    (0x400, "Standardsprache des Prozesses"), (0x401, "Arabisch (Saudi-Arabien)"), (0x402, "Bulgarisch (Bulgarien)"),
+    (0x403, "Katalanisch (Katalanisch)"), (0x404, "Chinesisch (traditionell, Taiwan)"), (0x405, "Tschechisch (Tschechien)"),
+    (0x406, "Dänisch (Dänemark)"), (0x407, "Deutsch (Deutschland)"), (0x408, "Griechisch (Griechenland)"), (0x409, "Englisch (Vereinigte Staaten)"),
+    (0x40a, "Spanisch (Spanien, traditionelle Sortierung)"), (0x40b, "Finnisch (Finnland)"), (0x40c, "Französisch (Frankreich)"),
+    (0x40d, "Hebräisch (Israel)"), (0x40e, "Ungarisch (Ungarn)"), (0x410, "Italienisch (Italien)"), (0x411, "Japanisch (Japan)"),
+    (0x412, "Koreanisch (Korea)"), (0x413, "Niederländisch (Niederlande)"), (0x414, "Norwegisch, Bokmål (Norwegen)"), (0x415, "Polnisch (Polen)"),
+    (0x416, "Portugiesisch (Brasilien)"), (0x418, "Rumänisch (Rumänien)"), (0x419, "Russisch (Russische Föderation)"),
+    (0x41a, "Kroatisch (Kroatien)"), (0x41b, "Slowakisch (Slowakei)"), (0x41d, "Schwedisch (Schweden)"), (0x41e, "Thailändisch (Thailand)"),
+    (0x41f, "Türkisch (Türkei)"), (0x421, "Indonesisch (Indonesien)"), (0x422, "Ukrainisch (Ukraine)"), (0x424, "Slowenisch (Slowenien)"),
+    (0x425, "Estnisch (Estland)"), (0x426, "Lettisch (Lettland)"), (0x427, "Litauisch (Litauen)"), (0x42a, "Vietnamesisch (Vietnam)"),
+    (0x42d, "Baskisch (Baskisch)"), (0x439, "Hindi (Indien)"), (0x43e, "Malaiisch (Malaysia)"), (0x456, "Galicisch (Spanien)"),
+    (0x800, "Deutsch (Deutschland)"), (0x804, "Chinesisch (vereinfacht, Festlandchina)"), (0x807, "Deutsch (Schweiz)"),
+    (0x809, "Englisch (Vereinigtes Königreich)"), (0x80a, "Spanisch (Mexiko)"), (0x80c, "Französisch (Belgien)"), (0x810, "Italienisch (Schweiz)"),
+    (0x813, "Niederländisch (Belgien)"), (0x814, "Norwegisch, Nynorsk (Norwegen)"), (0x816, "Portugiesisch (Portugal)"),
+    (0xc04, "Chinesisch (traditionell, Hongkong SAR)"), (0xc07, "Deutsch (Österreich)"), (0xc09, "Englisch (Australien)"),
+    (0xc0a, "Spanisch (Spanien, internationale Sortierung)"), (0xc0c, "Französisch (Kanada)"), (0x1000, "Deutsch (Deutschland)"),
+    (0x1004, "Chinesisch (vereinfacht, Singapur)"), (0x1007, "Deutsch (Luxemburg)"), (0x1009, "Englisch (Kanada)"),
+    (0x100c, "Französisch (Schweiz)"), (0x1407, "Deutsch (Liechtenstein)"), (0x1409, "Englisch (Neuseeland)"), (0x140c, "Französisch (Luxemburg)"),
+];
+/// Steht in den Angaben zur Version einer Datei. Zu kleiner Platz schneidet ab, wie bei Windows. Was keine Sprache ist, heißt dort „Sprachneutral“.
 #[bridge::export]
 pub unsafe extern "system" fn VerLanguageNameW(language: u32, buffer: *mut u16, size: u32) -> u32 {
-    let name = match language {
-        0x7 => "Deutsch",
-        0x407 | 0x800 => "Deutsch (Deutschland)",
-        0xc07 => "Deutsch (Österreich)",
-        0x807 => "Deutsch (Schweiz)",
-        0x9 => "Englisch",
-        0x409 => "Englisch (Vereinigte Staaten)",
-        0x809 => "Englisch (Vereinigtes Königreich)",
-        0x40c => "Französisch (Frankreich)",
-        0x400 => "Standardsprache des Prozesses",
-        _ => "Sprachneutral",
-    };
+    let name = LANGUAGE_NAMES.iter().find(|known| u32::from(known.0) == language).map_or("Sprachneutral", |known| known.1);
     if buffer.is_null() || size == 0 {
         return 0;
     }

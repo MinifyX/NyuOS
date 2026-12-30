@@ -49,8 +49,7 @@ refuse! {
         GetCurrentThemeName(6) GetThemeBackgroundExtent(6) GetThemeBackgroundRegion(6) GetThemeBool(5) GetThemeDocumentationProperty(4) GetThemeEnumValue(5)
         GetThemeFilename(6) GetThemeInt(5) GetThemePosition(5) GetThemeString(6) GetThemeSysInt(3) GetThemeTextExtent(9) GetThemeTextMetrics(5)
         HitTestThemeBackground(10);
-    0 => u32 = 0 => GetThemeAppProperties(0) GetThemeSysBool(2);
-    0 => () = () => SetThemeAppProperties(1);
+    0 => u32 = 0 => GetThemeSysBool(2);
     // powrprof: Schlafen kann NyuOS nur über das Startmenü.
     NOT_SUPPORTED => u8 = 0 => SetSuspendState(3);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
