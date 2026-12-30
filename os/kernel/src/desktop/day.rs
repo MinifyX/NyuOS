@@ -173,6 +173,15 @@ impl Desktop {
     }
 }
 
+/// So hell ist der Hintergrund auf halber Höhe. Fenster zählen nicht, die Konsole ist immer dunkel.
+#[cfg(feature = "selftest")]
+fn brightness(d: &Desktop) -> u64 {
+    let y = d.image.bounds().bottom / 2;
+    let free = |x: i32| !d.windows.iter().any(|window| window.is_shown() && window.frame.contains(x, y));
+    let row: Vec<_> = d.image.read(y).iter().zip(0..).filter(|&(_, x)| free(x)).map(|(pixel, _)| u64::from(pixel >> 8 & 255)).collect();
+    assert!(row.len() > 100, "Vom Hintergrund ist nichts zu sehen");
+    row.iter().sum()
+}
 /// Jede Stufe zeichnet ganz, und danach ist alles wieder wie vorher.
 #[cfg(feature = "selftest")]
 pub fn test() {
@@ -181,7 +190,7 @@ pub fn test() {
         let bounds = d.image.bounds();
         (bounds.top..bounds.bottom).step_by(7).flat_map(|y| d.image.read(y).iter().step_by(5)).fold(0u64, |all, &pixel| all.wrapping_mul(31).wrapping_add(pixel.into()))
     }).unwrap();
-    let (before, bright) = (sum(), || with(|d| d.image.read(d.image.bounds().bottom / 2).iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum::<u64>()).unwrap());
+    let (before, bright) = (sum(), || with(|d| brightness(d)).unwrap());
     let light = bright();
     let set = |option, value| with(|d| d.set_day(option, value)).unwrap();
     assert!(set(OPTION_SHADE, SHADE_DIM), "Gedämpft geht nicht");
@@ -192,7 +201,7 @@ pub fn test() {
     let first = with(|d| {
         d.start_fade();
         d.paint();
-        d.image.read(d.image.bounds().bottom / 2).iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum::<u64>()
+        brightness(d)
     }).unwrap();
     let dark = {
         assert!(first.abs_diff(calm) < calm / 50 || with(|d| d.is_calm()).unwrap(), "Der Wechsel springt: {first} statt {calm}");

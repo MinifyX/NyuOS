@@ -794,13 +794,15 @@ fn test_places() {
             d.set_dock(Set::default());
             for at in 0..2 {
                 let (area, name) = (d.area_on(at), [percent, side as i32, at as i32]);
-                let icon = near(d.icon_spot(at, &d.plan_with(at, Zoom::default()).cells[1], 0));
+                // Das erste Programm. Davor stehen Start und Lupe.
+                let first = d.things().iter().position(|cell| !matches!(cell.thing, Thing::Start | Thing::Search)).unwrap();
+                let icon = near(d.icon_spot(at, &d.plan_with(at, Zoom::default()).cells[first], 0));
                 move_to(d, ((icon.left + icon.right) / 2, (icon.top + icon.bottom) / 2));
                 settle(d);
                 let (plan, status) = (d.plan(at), d.status_on(at));
                 let pane = near(d.spot(at, plan.pane, (0, d.dock_thick() * 256)));
                 assert!(pane.meet(&area) == pane && status.meet(&area) == status && pane.meet(&status).is_empty(), "{name:?}: {pane:?} {status:?}");
-                assert!(d.hit_dock(d.pointer) == Some(Hit::Dock(1)) && d.row.zooms[1 - at].amount == 0, "{name:?}");
+                assert!(d.hit_dock(d.pointer) == Some(Hit::Dock(first as u8)) && d.row.zooms[1 - at].amount == 0, "{name:?}");
             }
             assert_eq!(d.stale(&d.all()), None, "{percent} {side}: etwas bleibt stehen");
         });
