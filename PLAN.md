@@ -1493,6 +1493,8 @@ Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
 ### Grafiktabletts (Wunsch vom 30.12.2026)
 
+Entwurf freigegeben am 30.12.2026: `entwuerfe/2026-12-30/grafiktablett*.png` im Repo NyuOS-Design.
+
 Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon S620** (8192 Druckstufen, zwei Tasten am Stift, vier am Tablett).
 
 - **G1 Lesen:** Tabletts über USB-HID im Kern, zuerst das S620. Danach die Geräte aus den Beschreibungen von [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) (368 Dateien am 30.12.2026, je Gerät Größe, Druckstufen, Tasten und Kennung als JSON). Welches Format die Daten haben, steht dort in C#, das schreiben wir in Rust selbst
@@ -1539,6 +1541,22 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 - **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
 - **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf. Vorher ein Entwurf
+
+### Ideenfläche (Wunsch vom 30.12.2026)
+
+Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
+
+- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche. Das Kürzel darf keins doppelt belegen
+- **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
+- **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
+- **Aufgaben:** mit Datum und Erinnerung. „Heute“ sammelt sie aus allen Flächen, auf Wunsch als Widget auf dem Schreibtisch
+- **Mit einer KI verbinden:** ab Werk aus. Verbunden wird sie über Mello (M1), also auch mit eigenem Server statt Cloud
+  - Sie sortiert Zettel, fasst zusammen, macht aus einer Idee eine Aufgabenliste, beantwortet Fragen zur Fläche und legt Ideen dazu
+  - Ihre Vorschläge liegen erst blass daneben. Übernehmen oder wegwischen entscheidet der Mensch, alles lässt sich zurücknehmen
+  - Sie sieht nur die Flächen, für die man es erlaubt. Wohin etwas geschickt wird, steht sichtbar oben
+- **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
+- **Auch für Windows,** wie die anderen Apps
+- **Reihenfolge:** Entwurf zeigen, dann Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
 
 ### Controller (Wunsch vom 30.12.2026)
 
