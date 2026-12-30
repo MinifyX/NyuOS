@@ -623,7 +623,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | D | **Adobe Photoshop, Premiere Pro** | Creative-Cloud-Installer, Lizenzdienste, GPU |
 | Wunsch | **Valorant** | nur mit Unterstützung durch Riot |
 
-Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht, sowie Docker Desktop, das auf WSL oder Hyper-V aufbaut.
+Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
 
 ### Hinweise
 
@@ -663,12 +663,16 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
 | 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
+| 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
+| 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
 | 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
 | 3 | FL Studio | noch nicht ausprobiert | ASIO und wenig Verzögerung (Abschnitt 6, Ton), Plugins, Lizenzprüfung |
 | 3 | Minecraft | noch nicht ausprobiert | Die Java-Fassung braucht OpenGL auf der Grafikkarte. Der Launcher braucht die Anmeldung bei Microsoft. Die Bedrock-Fassung kommt aus dem Store, siehe unten |
 | 3 | osu! | noch nicht ausprobiert | osu!(lazer) bringt sein .NET selbst mit und braucht 3D. Die ältere Fassung braucht das .NET Framework, also Wine Mono. Beide brauchen wenig Verzögerung beim Ton |
+| 3 | Blender | noch nicht ausprobiert | neueres OpenGL oder Vulkan auf der Grafikkarte, zum Rechnen später CUDA oder OpenCL |
 | 4 | Microsoft Office | Vorarbeiten fertig | siehe „Microsoft Office“ in Abschnitt 15 |
 | 5 | Microsoft Store | offen | Der Store selbst läuft nicht. Zu klären ist, wie Programme von dort trotzdem auf NyuOS kommen, ohne die Lizenzprüfung zu umgehen |
+| 6 | Docker Desktop | offen | Es startet eine Linux-VM über WSL 2 oder Hyper-V. Dafür muss NyuOS selbst VMs ausführen können, oder Container laufen später direkt auf der Linux-Schicht (Etappe 11) |
 | 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
 
 **Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“) und ein einfacher Texteditor (Abschnitt 12, „Editor“). Beide kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
