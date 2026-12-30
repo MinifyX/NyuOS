@@ -13,6 +13,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
+- Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
 - Several users with password or PIN, their own folders and a lock screen.
 
 **Own programs**
@@ -25,6 +26,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 - Internet over IPv4 and IPv6.
 - A firewall that asks for every program separately.
+- A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
 
 **Technology**
