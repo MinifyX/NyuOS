@@ -1313,7 +1313,9 @@ Der Plan dazu:
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
 - **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
 
-### Editor (Wunsch vom 30.12.2026)
+### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+Editor, Rechner, Bildschirmfoto und Malen werden genau wie im Entwurf gebaut: `entwuerfe/2026-12-30/neue-apps-ausprobieren.html` in NyuOS-Design, die Regeln dazu stehen dort in `DESIGN.md`.
 
 Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er öffnet `.txt`, `.log`, `.ini`, `.cfg`, `.md`, `.json`, `.xml`, `.csv`, `.bat` und andere reine Texte, solange niemand ein anderes Programm wählt.
 
@@ -1325,7 +1327,7 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
-### Rechner (Wunsch vom 30.12.2026)
+### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein Taschenrechner, auf jedem NyuOS dabei.
 
@@ -1338,7 +1340,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
 - **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
-### Bildschirmfoto (Wunsch vom 30.12.2026)
+### Bildschirmfoto (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
 
@@ -1350,7 +1352,7 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 - **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
 - **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
 
-### Malen (Wunsch vom 30.12.2026)
+### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
