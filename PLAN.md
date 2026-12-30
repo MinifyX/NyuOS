@@ -1301,7 +1301,7 @@ Der Plan dazu:
 
 - **Ein Programm für alles:** Fotos, Videos und Musik öffnen sich im selben Fenster, die Bedienung passt sich der Datei an. Ein Foto braucht Blättern, Vergrößern und Drehen, ein Video Zeitleiste und Untertitel, Musik Bild, Titel und Warteschlange. In einem Ordner mit Gemischtem blättert man einfach weiter.
 - **Reihenfolge:** zuerst Fotos, denn Bilder lesen kann NyuOS schon (P1, mit der Mediathek aus dem nächsten Abschnitt). Musik und Video kommen dazu, sobald es Ton gibt (6.9).
-- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, gezeichnet wird mit unseren Symbolen, Farben und „Fenster mit Tiefe“. Bilder und Zeichen daraus kopieren wir nicht:
+- **Vorbild:** das neu gestaltete VLC von Juxtopposed (youtube.com/watch?v=ERFeOgqk324, ein Entwurf, kein fertiges Programm). **Mini, 30.12.2026: genauso gestalten.** Aufbau und Bedienung folgen dem Video, das Aussehen ist unseres („Fenster mit Tiefe“, unsere Symbole und Farben). Alle Funktionen aus dem Video sollen drin sein:
   - Eine einzige Leiste unten statt mehrerer Reihen: Abspielen, Zeitleiste, Lautstärke, rechts Ton, Untertitel, Einstellungen und Warteschlange.
   - Diese vier klappen als Spalte am Rand auf. Das Bild bleibt sichtbar, und jede Änderung sieht man sofort, statt in einem Fenster darüber.
   - Mediathek links zum Ausklappen: Start mit „Weiter ansehen“, Videos, Musik, Netzwerk, Listen.
@@ -2162,6 +2162,22 @@ Farben jedes Monitors anpassen, auch mit dem Handy, ähnlich wie „Smart Calibr
 - Programme bekommen die Korrektur nur gemeldet. Verstellen darf sie nur die Seite in den Einstellungen
 
 **In der VM** ändert der Abgleich nur das Bild im Fenster von NyuOS, nicht den Monitor selbst. Aussagekräftig ist er erst auf einem echten PC.
+
+### Webcams, Cam Link und Netzwerkkameras (Wunsch vom 30.12.2026)
+
+Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: OBS, Discord, Teams, Browser.
+
+- **Elgato Cam Link 4K (Mini: „wichtig“):** meldet sich als gewöhnliche USB-Webcam (UVC), einen eigenen Treiber braucht sie nicht. Neu ist die Menge: 4K mit 30 Bildern kommt unkomprimiert, das sind rund 3 Gbit/s über USB 3. Dafür muss der USB-Treiber große Datenmengen ohne Aussetzer liefern, und das Bild geht ohne Umkopieren weiter
+  - NyuOS zeigt, was gerade ankommt, zum Beispiel „4K, 30 Bilder, kein Signal“, und warnt, wenn sie an USB 2 hängt
+  - Vorher nachsehen: genaue Formate, und wie Linux mit bekannten Eigenheiten des Geräts umgeht. Ton aus dem HDMI-Signal, falls das Gerät ihn als USB-Ton anbietet
+  - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
+- **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
+  - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
+  - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
+  - Danach ist sie eine normale Webcam für alle Programme. Name und Kennwort liegen im Speicher aus P2. Schwenken und Zoomen, wo die Kamera es anbietet
+  - Bricht die Verbindung ab, verbindet NyuOS von selbst neu, das Programm behält seine Kamera
+  - Erlaubnis je Programm und das Zeichen in der Leiste gelten hier genauso
+- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras nach 9.2a
 
 ### Handy als Kamera (Wunsch vom 26.12.2026)
 
