@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Der Weg vom Zertifikat eines Servers zu einem Stammzertifikat (RFC 5280, 6.1)
-use crate::{name::{self, Host}, Certificate, Fault, Key, Method, SERVERS};
+use crate::{lists, name::{self, Host}, Certificate, Fault, Key, Method, SERVERS};
 use alloc::vec::Vec;
 
 /// Mehr Aussteller hintereinander gibt es nirgends.
@@ -16,14 +16,22 @@ pub struct Roots {
     all: Vec<u8>,
     /// Gelten nur für diesen Namen und alles darunter
     limited: Option<(Vec<u8>, &'static str)>,
+    /// Bürgen nur für Programme und Zeitstempel, jeder mit eigenen Regeln, siehe `lists`
+    programs: Vec<u8>,
+    /// Was darin steht, gilt nirgends.
+    blocked: Vec<u8>,
 }
 impl Roots {
     pub fn new(bytes: Vec<u8>) -> Self {
-        Roots { all: bytes, limited: None }
+        Roots { all: bytes, limited: None, programs: Vec::new(), blocked: Vec::new() }
     }
-    /// Für Unterschriften von Programmen gelten noch ein paar mehr. Verbindungen prüft man damit nie.
-    pub fn with_programs(mut self, more: &[u8]) -> Self {
-        self.all.extend_from_slice(more);
+    /// Die Aussteller für Unterschriften von Programmen. Verbindungen prüft man damit nie.
+    pub fn for_programs(list: Vec<u8>) -> Self {
+        Roots { programs: list, ..Roots::new(Vec::new()) }
+    }
+    /// Die Sperrliste gehört zu jeder Prüfung.
+    pub fn with_blocked(mut self, list: Vec<u8>) -> Self {
+        self.blocked = list;
         self
     }
     /// Stammzertifikate, die bei Verbindungen nur für `area` und alles darunter gelten
@@ -41,7 +49,7 @@ impl Roots {
         self.iter().chain(self.limited.iter().flat_map(|(more, _)| read_all(more))).any(|one| one.raw == raw)
     }
     pub fn iter(&self) -> impl Iterator<Item = Certificate<'_>> {
-        read_all(&self.all)
+        read_all(&self.all).chain(lists::entries(&self.programs).filter_map(|(rule, raw)| Some(Certificate { rule: Some(rule), ..Certificate::read(raw).ok()? })))
     }
 }
 fn read_all(mut rest: &[u8]) -> impl Iterator<Item = Certificate<'_>> {
@@ -54,6 +62,7 @@ fn read_all(mut rest: &[u8]) -> impl Iterator<Item = Certificate<'_>> {
 }
 
 struct Search<'a> {
+    blocked: &'a [u8],
     given: Vec<Certificate<'a>>,
     roots: Vec<Certificate<'a>>,
     now: u64,
@@ -84,6 +93,12 @@ impl<'a> Search<'a> {
     }
     /// Darf dieser Aussteller alles ausgestellt haben, was darunter hängt?
     fn may(&self, issuer: &Certificate, path: &[Certificate<'a>], is_root: bool) -> Result<(), Fault> {
+        if is_root && issuer.rule.is_some_and(|rule| !rule.allows(self.purpose, self.now, path[0].from)) {
+            return Err(Fault::Unknown);
+        }
+        if lists::is_blocked(self.blocked, issuer) {
+            return Err(Fault::Blocked);
+        }
         // Alte Stammzertifikate sagen selbst nicht, dass sie Aussteller sind. Dass wir ihnen vertrauen, genügt.
         if !is_root && !issuer.authority || issuer.usage.is_some_and(|usage| usage & SIGNS_CERTIFICATES == 0) {
             return Err(Fault::Forbidden);
@@ -155,14 +170,14 @@ pub struct Trace {
 }
 /// Was am Weg von `own` zu einem Stammzertifikat nicht stimmt, und der Weg selbst. Ohne `purpose` ist jeder Zweck recht.
 pub fn trace(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Option<&[u8]>, now: u64) -> Trace {
-    trace_to(own, given, roots.iter().collect(), purpose, now)
+    trace_to(own, given, roots.iter().collect(), &roots.blocked, purpose, now)
 }
-fn trace_to(own: Certificate, given: &[Vec<u8>], roots: Vec<Certificate>, purpose: Option<&[u8]>, now: u64) -> Trace {
+fn trace_to(own: Certificate, given: &[Vec<u8>], roots: Vec<Certificate>, blocked: &[u8], purpose: Option<&[u8]>, now: u64) -> Trace {
     let given = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
-    let mut search = Search { given, roots, now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
+    let mut search = Search { blocked, given, roots, now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
     let (mut faults, mut path) = (Vec::new(), alloc::vec![own]);
     // Steht das eigene selbst in der Liste, ist der Weg schon zu Ende.
-    let is_root = search.roots.iter().any(|root| root.raw == own.raw);
+    let is_root = search.roots.iter().any(|root| root.raw == own.raw && root.rule.is_none_or(|rule| rule.allows(purpose, now, own.from)));
     let is_trusted = is_root || search.climb(&mut path);
     if !is_trusted {
         path = core::mem::take(&mut search.longest);
@@ -176,6 +191,9 @@ fn trace_to(own: Certificate, given: &[Vec<u8>], roots: Vec<Certificate>, purpos
     if purpose.is_some_and(|purpose| !own.is_for(purpose)) {
         faults.push(Fault::Purpose);
     }
+    if lists::is_blocked(blocked, &own) {
+        faults.insert(0, Fault::Blocked);
+    }
     Trace { path: path.iter().chain(&search.root).map(|one| one.raw.to_vec()).collect(), is_trusted, faults }
 }
 /// Für jemanden, der auch bei einer schlechten Kette wissen will, wie sie aussieht: Der Weg geht so weit wie möglich nach oben, auch über Aussteller, die nicht
@@ -186,7 +204,7 @@ pub fn describe(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Opt
         return good;
     }
     let given = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();
-    let mut search = Search { given, roots: roots.iter().collect(), now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
+    let mut search = Search { blocked: &roots.blocked, given, roots: roots.iter().collect(), now, purpose, root: None, longest: Vec::new(), signatures: 0, fault: Fault::Unknown };
     let (mut path, mut faults) = (alloc::vec![own], Vec::new());
     let mut ends_well = false;
     while path.len() <= DEEPEST && search.signatures < MOST_SIGNATURES && !ends_well {
@@ -205,6 +223,9 @@ pub fn describe(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Opt
     if purpose.is_some_and(|purpose| !own.is_for(purpose)) {
         faults.push(Fault::Purpose);
     }
+    if lists::is_blocked(&roots.blocked, &own) {
+        faults.insert(0, Fault::Blocked);
+    }
     if faults.is_empty() {
         return good;
     }
@@ -213,7 +234,7 @@ pub fn describe(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Opt
 /// Der Weg vom Zertifikat eines Servers zu dem Stammzertifikat, dem wir dafür vertrauen. `None`, wenn es keinen gibt.
 pub fn path_to(given: &[Vec<u8>], roots: &Roots, host: &str, now: u64) -> Option<Vec<Vec<u8>>> {
     let own = Certificate::read(given.first()?).ok()?;
-    let found = trace_to(own, &given[1..], roots.for_host(Host::read(host).as_ref()), Some(SERVERS), now);
+    let found = trace_to(own, &given[1..], roots.for_host(Host::read(host).as_ref()), &roots.blocked, Some(SERVERS), now);
     found.is_trusted.then_some(found.path)
 }
 /// Gilt das erste Zertifikat für `host`? Die übrigen helfen nur beim Weg nach oben, ihre Reihenfolge ist egal.
@@ -228,7 +249,7 @@ pub fn judge(given: &[Vec<u8>], roots: &Roots, host: &str, now: u64) -> Result<V
     let host = Host::read(host);
     // Den Schlüssel braucht gleich der Handschlag.
     own.key().ok_or(Fault::Broken)?;
-    let mut faults = trace_to(own, &given[1..], roots.for_host(host.as_ref()), Some(SERVERS), now).faults;
+    let mut faults = trace_to(own, &given[1..], roots.for_host(host.as_ref()), &roots.blocked, Some(SERVERS), now).faults;
     faults.extend(host.map_or(Err(Fault::Name), |host| name::check(&own, &host)).err());
     Ok(faults)
 }

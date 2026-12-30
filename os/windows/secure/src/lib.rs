@@ -44,7 +44,7 @@ pub fn roots() -> Arc<Roots> {
     if roots.is_none() {
         // Fehlt sie, gilt kein Zertifikat.
         let general = Roots::new(read(r"C:\Windows\Stammzertifikate.bin").unwrap_or_default());
-        *roots = Some(Arc::new(general.with_limited(microsoft(), "microsoft.com")));
+        *roots = Some(Arc::new(general.with_limited(microsoft(), "microsoft.com").with_blocked(read(r"C:\Windows\Gesperrt.bin").unwrap_or_default())));
     }
     roots.clone().unwrap_or_else(|| Arc::new(Roots::new(Vec::new())))
 }
@@ -53,7 +53,7 @@ pub fn roots() -> Arc<Roots> {
 fn microsoft() -> Vec<u8> {
     const MICROSOFT: [u8; 32] = [0x84, 0x7d, 0xf6, 0xa7, 0x84, 0x97, 0x94, 0x3f, 0x27, 0xfc, 0x72, 0xeb, 0x93, 0xf9, 0xa6, 0x37,
         0x32, 0x0a, 0x02, 0xb5, 0x61, 0xd0, 0xa9, 0x1b, 0x09, 0xe8, 0x7a, 0x78, 0x07, 0xed, 0x7c, 0x61];
-    let all = Roots::new(program_roots());
+    let all = Roots::for_programs(program_roots());
     let own = all.iter().find(|root| Sha256::of(&[root.raw()]) == MICROSOFT);
     own.map_or(Vec::new(), |root| [&(root.raw().len() as u32).to_le_bytes(), root.raw()].concat())
 }
@@ -79,7 +79,7 @@ fn read(name: &str) -> Option<Vec<u8>> {
 
 /// Die Liste der Aussteller, denen NyuOS nur bei Programmen vertraut
 pub fn program_roots() -> Vec<u8> {
-    read(r"C:\Windows\Programmzertifikate.bin").unwrap_or_default()
+    read(r"C:\Windows\Aussteller.bin").unwrap_or_default()
 }
 
 /// Hat jemand auf diesem Weg etwas zurückgezogen? Eine Antwort für jedes Zertifikat außer dem Stammzertifikat am Ende. `cached`: ohne ins Netz zu gehen

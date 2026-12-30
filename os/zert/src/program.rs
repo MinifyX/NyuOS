@@ -2,12 +2,11 @@
 //! Von wem ist ein Programm? Liest die Unterschrift in einer PE-Datei („Authenticode“) und prüft sie.
 //!
 //! Ist das Zertifikat inzwischen abgelaufen, zählt ein Zeitstempel (RFC 3161): Damit bestätigt ein Dritter, dass es beim Unterschreiben noch galt.
-use crate::{chain, der::*, revoked::State, method, sha2, Certificate, Fault, Method, Roots, PROGRAMS, RSA};
+use crate::{chain, der::*, revoked::State, method, sha2, Certificate, Fault, Method, Roots, PROGRAMS, RSA, STAMPS};
 use alloc::{string::String, vec::Vec};
 use core::ops::Range;
 use krypto::{hash::{Hash, Sha256, Sha384, Sha512}, rsa::Kind};
 
-const SET: u8 = 0x31;
 const SIGNED: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 7, 2];
 const CONTENT_TYPE: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 3];
 const TIME_SIGNED: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 5];
@@ -22,8 +21,6 @@ const STAMP_INFO: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 13, 1, 9, 16, 1, 4];
 const STAMP: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 3, 3, 1];
 /// Eine zweite Unterschrift an der ersten: Für ganz alte Windows-Versionen unterschreiben manche außen noch mit SHA-1.
 const NESTED: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 2, 4, 1];
-/// Wofür das Zertifikat dessen gilt, der die Zeit bestätigt
-const STAMPS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 8];
 /// Mit diesem Zweck endet die Unterschrift mit dem Zertifikat, Zeitstempel hin oder her.
 const LIFETIME: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 10, 3, 13];
 const ORGANIZATION: &[u8] = &[0x55, 4, 10];
@@ -182,18 +179,18 @@ fn attached<'a>(extra: &'a [u8], name: &[u8]) -> Option<&'a [u8]> {
 }
 
 /// Etwas Unterschriebenes nach PKCS #7
-struct Signed<'a> {
-    certificates: Vec<Vec<u8>>,
+pub(crate) struct Signed<'a> {
+    pub certificates: Vec<Vec<u8>>,
     /// Welches davon unterschrieben hat
-    own: usize,
-    content: &'a [u8],
+    pub own: usize,
+    pub content: &'a [u8],
     signature: &'a [u8],
     /// Was nachträglich dazukam, etwa der Zeitstempel. Es ist nicht mit unterschrieben.
     extra: &'a [u8],
 }
 impl<'a> Signed<'a> {
     /// Prüft, ob die Unterschrift zum Inhalt gehört. `kind` ist die Art des Inhalts, `tag` seine Kennung.
-    fn read(bytes: &'a [u8], kind: &[u8], tag: u8) -> Option<Self> {
+    pub fn read(bytes: &'a [u8], kind: &[u8], tag: u8) -> Option<Self> {
         let mut outer = Der(bytes).inside(SEQUENCE)?;
         if outer.take(OID)? != SIGNED {
             return None;

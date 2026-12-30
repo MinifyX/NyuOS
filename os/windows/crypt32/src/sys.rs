@@ -81,13 +81,13 @@ impl Drop for File {
 /// Welchen Ausstellern NyuOS vertraut. Die Liste liegt in einem Ordner, den nur Administratoren ändern.
 pub fn roots() -> Arc<Roots> {
     static ROOTS: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
-    ROOTS.lock().get_or_insert_with(|| Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")))).clone()
+    ROOTS.lock().get_or_insert_with(|| Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")).with_blocked(read("C:\\Windows\\Gesperrt.bin\0")))).clone()
 }
-/// Dasselbe für die Unterschriften von Programmen. Hier gilt auch Microsoft, bei Verbindungen nur zu ihnen selbst (`secure`).
+/// Dasselbe für die Unterschriften von Programmen. Dafür gilt die Liste von Microsoft, siehe `zert::lists`.
 pub fn program_roots() -> Arc<Roots> {
     static ROOTS: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
     ROOTS.lock().get_or_insert_with(|| {
-        Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")).with_programs(&read("C:\\Windows\\Programmzertifikate.bin\0")))
+        Arc::new(Roots::for_programs(read("C:\\Windows\\Aussteller.bin\0")).with_blocked(read("C:\\Windows\\Gesperrt.bin\0")))
     }).clone()
 }
 /// Fehlt die Liste, gilt kein Zertifikat.

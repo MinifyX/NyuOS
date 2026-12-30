@@ -39,7 +39,7 @@ pub fn code(fault: Fault) -> u32 {
         Fault::Certificate(zert::Fault::Name) => WRONG_NAME,
         Fault::Certificate(zert::Fault::Purpose) => WRONG_USE,
         Fault::Certificate(zert::Fault::Broken) => BAD_CERTIFICATE,
-        Fault::Certificate(zert::Fault::Revoked) => REVOKED,
+        Fault::Certificate(zert::Fault::Revoked | zert::Fault::Blocked) => REVOKED,
         Fault::Alert(20 | 51) => ALTERED,
         Fault::Alert(42 | 46) => BAD_CERTIFICATE,
         Fault::Alert(45) => OUT_OF_DATE,

@@ -34,7 +34,7 @@ WINDOW = [OK, "Fenster sagt: Hallo Nyu!\nAntwort: 2\nZähler: 1\nZähler: 2\nGez
 # Der zweite Teil der langsamen Läufe, eine eigene VM
 LATER = ["Test Effekte: OK", "Test Rechte-Abfrage: OK", "Test Taskleiste: OK", "Test Aufklappmenüs: OK", "Test Ausführen: OK", "Test Mitteilungen: OK", "Test Pille: OK", "Test Kontrollzentrum: OK",
          "Test Startmenü: OK"]
-NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
+NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Vertrauenslisten: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
 # Netzwerkkarten, die QEMU nachbildet
 CARDS = {"netz": "virtio-net-pci,disable-legacy=on", "netz-82574": "e1000e", "netz-82576": "igb"}
 TESTS = {
@@ -357,13 +357,19 @@ def signed_programs():
     return all
 
 
-def roots(selftest, file="stammzertifikate.pem"):
+def roots(selftest):
     """Stammzertifikate zum schnellen Lesen: hintereinander, vor jedem die Länge. In den Tests gehört die Wurzel des Webservers in gegennetz.py dazu."""
-    text = (ROOT / "daten" / file).read_text(encoding="utf-8")
+    text = (ROOT / "daten/stammzertifikate.pem").read_text(encoding="utf-8")
     all = [base64.b64decode(one) for one in re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)]
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
     return b"".join(struct.pack("<I", len(one)) + one for one in all)
+
+
+def authorities(selftest):
+    """Wem NyuOS bei Programmen vertraut. In den Tests kommen deren eigene Wurzeln dazu, ohne Einschränkungen (`zert::lists::Rule::FREE`)."""
+    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"]] if selftest else []
+    return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
 
 
 def build(selftest=False, measure=False):
@@ -404,13 +410,15 @@ def build(selftest=False, measure=False):
     remote = (cargo("ssh-programm", "x86_64-pc-windows-msvc") / "ssh.exe").read_bytes()
     files |= {f"Windows/System32/{name}.exe": remote for name in ("ssh", "scp")}
     files["Windows/System32/curl.exe"] = (cargo("curl", "x86_64-pc-windows-msvc") / "curl.exe").read_bytes()
+    files["Windows/System32/aussteller.exe"] = (cargo("aussteller", "x86_64-pc-windows-msvc") / "aussteller.exe").read_bytes()
     files["Windows/System32/widerruf.exe"] = (cargo("widerruf", "x86_64-pc-windows-msvc") / "widerruf.exe").read_bytes()
     files["Windows/System32/zeitabgleich.exe"] = (cargo("zeitabgleich", "x86_64-pc-windows-msvc") / "zeitabgleich.exe").read_bytes()
     files["Windows/System32/virenschutz.exe"] = (cargo("virenschutz", "x86_64-pc-windows-msvc") / "virenschutz.exe").read_bytes()
     # Bis es eine Quelle für Signaturen gibt, kennt er nur die übliche Prüfdatei, und die nur als Prüfsumme.
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
-    files["Windows/Programmzertifikate.bin"] = roots(False, "programmzertifikate.pem")
+    files["Windows/Aussteller.bin"] = authorities(selftest)
+    files["Windows/Gesperrt.bin"] = (ROOT / "daten/gesperrt.bin").read_bytes()
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)
@@ -456,6 +464,7 @@ def build(selftest=False, measure=False):
         _, good, _, server, _, stamped, expired, *_ = signed_programs()
         files |= {"Test/unterschrieben.exe": good, "Test/veraendert.exe": stamped.replace(b"Hallo", b"Hollo"), "Test/abgelaufen.exe": expired, "Test/fremd.exe": server}
         files |= {f"Test/widerruf-{name}": gegennetz.PIECES[name] for name in ("gut.exe", "gesperrt.exe", "vorher.exe", "nachher.exe")}
+        files |= {f"Test/listen-{name}.der": gegennetz.TRUST[name] for name in ("anker", "eigenes")}
         files["Test/foto.jpg"] = (ROOT / "grafik/pruefbilder/stufen.jpg").read_bytes()
         folder = cargo("pruefung", "i686-pc-windows-msvc")
         narrow = {"Programme/pruefung.exe": (folder / "pruefung.exe").read_bytes(), "Test/verlangt.exe": (folder / "verlangt.exe").read_bytes(),
@@ -1073,7 +1082,7 @@ def use_network(port, net, wait, path):
         net.wrong.append("Die VM sagt ihren Nachbarn nicht, wo sie über IPv6 zu finden ist")
     type_keys(port, "p r u e f u n g spc n e t y slash w i d e r r u f ret")
     wait("netz-widerruf: OK", 40)
-    wait("Unterschriften im Netz: OK")  # Das prüft der Kernel gleichzeitig.
+    wait("Vertrauenslisten: OK", 40)  # Das prüft der Kernel gleichzeitig.
     serve_network(port, net, wait, path)
     # Die Uhr ging hundert Tage nach. In den Einstellungen kommt eine andere Zeitzone dazu.
     if not wait("Zeitabgleich mit " + (r"ptbtime1\.ptb\.de, gesichert" if net.secured else r"ptbtime[13]\.ptb\.de:"), 30):

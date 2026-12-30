@@ -177,14 +177,16 @@ mod programs {
         }
         assert!(signer(&[&file[..], b"mehr"].concat(), &trusted, NOW).is_err());
     }
-    /// `PROGRAMM=setup.exe WURZELN=stammzertifikate.pem cargo test -- --ignored --nocapture real`
+    /// `PROGRAMM=setup.exe LISTEN=daten cargo test -- --ignored --nocapture real`
     #[test]
     #[ignore = "braucht eine echte Datei"]
     fn real() {
-        let file = std::fs::read(std::env::var("PROGRAMM").unwrap()).unwrap();
-        let roots = Roots::new(std::fs::read(std::env::var("WURZELN").unwrap()).unwrap());
+        let read = |name: &str| std::fs::read(std::path::Path::new(&std::env::var("LISTEN").unwrap()).join(name)).unwrap();
+        let roots = Roots::for_programs(read("aussteller.bin")).with_blocked(read("gesperrt.bin"));
         let now = std::env::var("ZEIT").ok().map(|time| time.parse().unwrap()).unwrap_or(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs());
-        println!("{:?}", signer(&file, &roots, now));
+        for name in std::env::var("PROGRAMM").unwrap().split(';') {
+            println!("{name}: {:?}", signer(&std::fs::read(name).unwrap(), &roots, now));
+        }
     }
 }
 
@@ -316,6 +318,129 @@ mod withdrawn {
         assert_eq!(put("HTTP://a.test:81").as_deref(), Some("a.test 81 /"));
         for bad in ["https://a.test/", "ldap://a.test/", "http://", "http://a b/", "http://nutzer@a.test/", "http://a.test:x/", "http://a.test/\r\nX: 1"] {
             assert!(put(bad).is_none(), "{bad}");
+        }
+    }
+}
+
+mod lists {
+    use super::NOW;
+    use crate::{check, judge, lists::*, trace, Certificate, Fault, Roots, PROGRAMS, STAMPS};
+
+    fn piece(wanted: &str) -> &'static [u8] {
+        let mut rest = &include_bytes!("../pruef/listen.bin")[..];
+        loop {
+            let (name, after) = rest[1..].split_at(rest[0].into());
+            let (length, after) = after.split_first_chunk().unwrap();
+            let (one, after) = after.split_at(u32::from_le_bytes(*length) as usize);
+            if name == wanted.as_bytes() {
+                return one;
+            }
+            rest = after;
+        }
+    }
+    fn make(name: &str, old: &[u8]) -> Option<Vec<u8>> {
+        authorities(piece(name), old, &[piece("wurzel")], piece("anker"), NOW)
+    }
+    fn block(name: &str) -> Option<Vec<u8>> {
+        blocked(piece(name), &[], piece("anker"), NOW)
+    }
+    fn faults(roots: &Roots, purpose: &[u8]) -> Vec<Fault> {
+        trace(Certificate::read(piece("eigenes")).unwrap(), &[], roots, Some(purpose), NOW).faults
+    }
+    #[test]
+    fn rules() {
+        for (name, programs, stamps) in [("frei", true, true), ("beides", true, true), ("nur-zeit", false, true), ("verboten", false, true), ("server-verboten", true, true),
+            ("zu-ende", false, false), ("endet", true, true), ("keine-neuen", false, false), ("neue-ab", true, true), ("aufgehoben", true, true), ("aussteller-zu-ende", false, false), ("keine-neuen-server", true, true),
+            ("keine-neuen-programme", false, true)] {
+            let roots = Roots::for_programs(make(&format!("liste-{name}"), &[]).unwrap());
+            assert_eq!(faults(&roots, PROGRAMS).is_empty(), programs, "{name}");
+            // Für Zeitstempel ist das eigene Zertifikat nicht gedacht. Hier zählt nur, ob der Aussteller dafür bürgt.
+            assert_eq!(!faults(&roots, STAMPS).contains(&Fault::Unknown), stamps, "{name}");
+        }
+        assert_eq!(make("liste-nur-server", &[]).map(|list| Roots::for_programs(list).iter().count()), Some(0));
+        assert_eq!(make("liste-kaputt", &[]), None);
+    }
+    /// Für Server bürgt aus dieser Liste niemand, auch wenn er es bei Windows darf.
+    #[test]
+    fn never_for_servers() {
+        let roots = Roots::for_programs(make("liste-nur-zeit", &[]).unwrap());
+        assert_eq!(check(&[piece("server").to_vec()], &roots, "www.example.test", NOW), Err(Fault::Unknown));
+        let roots = Roots::for_programs(make("liste-endet", &[]).unwrap());
+        assert_eq!(check(&[piece("server").to_vec()], &roots, "www.example.test", NOW), Err(Fault::Unknown));
+        let roots = Roots::for_programs(make("liste-beides", &[]).unwrap());
+        assert_eq!(check(&[piece("server").to_vec()], &roots, "www.example.test", NOW), Err(Fault::Unknown));
+    }
+    #[test]
+    fn only_from_microsoft() {
+        for name in ["von-programm", "falscher-zweck", "von-fremdem", "zu-spaet", "unvollstaendig", "ohne-summe", "sperre-andere"] {
+            assert_eq!(make(name, &[]), None, "{name}");
+        }
+        for name in ["sperre-falscher-zweck", "sperre-leer", "sperre-zu-kurz", "liste-frei"] {
+            assert_eq!(block(name), None, "{name}");
+        }
+        let list = piece("liste-frei");
+        let new = |list: &[u8], more: &[&[u8]], anchor: &str, now| authorities(list, &[], more, piece(anchor), now);
+        assert!(new(list, &[piece("wurzel")], "anker", NOW).is_some());
+        // Falscher Anker, fehlendes oder vertauschtes Zertifikat, Liste aus der Zukunft
+        assert!(new(list, &[piece("wurzel")], "wurzel", NOW).is_none());
+        assert!(new(list, &[], "anker", NOW).is_none() && new(list, &[piece("eigenes")], "anker", NOW).is_none());
+        assert!(new(list, &[piece("wurzel")], "anker", 1_770_000_000).is_none());
+        assert!(authorities(list, &[], &[piece("wurzel")], ANCHOR, NOW).is_none());
+    }
+    #[test]
+    fn nothing_may_change() {
+        let good = make("liste-endet", &[]);
+        let list = piece("liste-endet");
+        for at in 0..list.len() {
+            let mut other = list.to_vec();
+            other[at] ^= 1;
+            let result = authorities(&other, &[], &[piece("wurzel")], piece("anker"), NOW);
+            assert!(result.is_none() || result == good, "Byte {at}");
+            assert!(authorities(&list[..at], &[], &[piece("wurzel")], piece("anker"), NOW).is_none());
+        }
+        let good = block("sperre-eigenes");
+        let list = piece("sperre-eigenes");
+        for at in 0..list.len() {
+            let mut other = list.to_vec();
+            other[at] ^= 1;
+            let result = blocked(&other, &[], piece("anker"), NOW);
+            assert!(result.is_none() || result == good, "Byte {at}");
+        }
+    }
+    #[test]
+    fn only_newer() {
+        let old = make("liste-frei", &[]).unwrap();
+        // Das Zertifikat kommt jetzt aus der alten Liste.
+        let new = authorities(piece("neuer"), &old, &[], piece("anker"), NOW).unwrap();
+        assert!(time_of(&new) > time_of(&old));
+        assert_eq!(make("liste-frei", &old), None);
+        assert_eq!(make("liste-frei", &new), None);
+        // Mit einer kaputten alten geht es von vorn los.
+        assert!(make("liste-frei", b"NyuListe kaputt").is_some());
+    }
+    #[test]
+    fn blocked_everywhere() {
+        let plain = [&(piece("wurzel").len() as u32).to_le_bytes()[..], piece("wurzel")].concat();
+        let server = [piece("server").to_vec()];
+        let programs = |name: &str| Roots::for_programs(make("liste-frei", &[]).unwrap()).with_blocked(block(name).unwrap());
+        let servers = |name: &str| Roots::new(plain.clone()).with_blocked(block(name).unwrap());
+        for (name, wanted) in [("eigenes", true), ("schluessel", true), ("wurzel", true), ("andere", false), ("server", false), ("gekuerzt", false)] {
+            assert_eq!(faults(&programs(&format!("sperre-{name}")), PROGRAMS).contains(&Fault::Blocked), wanted, "{name}");
+        }
+        for (name, wanted) in [("server", true), ("wurzel", true), ("andere", false), ("eigenes", false)] {
+            let found = judge(&server, &servers(&format!("sperre-{name}")), "www.example.test", NOW).unwrap();
+            assert_eq!((found.contains(&Fault::Blocked), found.is_empty()), (wanted, !wanted), "{name}");
+        }
+    }
+    #[test]
+    fn broken_files_block_nothing_and_vouch_for_nobody() {
+        for bytes in [&b""[..], b"NyuListe", &[7; 100]] {
+            assert_eq!(Roots::for_programs(bytes.to_vec()).iter().count(), 0);
+            assert!(!faults(&Roots::for_programs(make("liste-frei", &[]).unwrap()).with_blocked(bytes.to_vec()), PROGRAMS).contains(&Fault::Blocked));
+        }
+        let good = make("liste-frei", &[]).unwrap();
+        for end in 0..good.len() {
+            assert_eq!(Roots::for_programs(good[..end].to_vec()).iter().count(), 0);
         }
     }
 }

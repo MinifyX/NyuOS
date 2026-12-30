@@ -363,6 +363,10 @@ impl Token {
     pub fn asking() -> Result<Self, Status> {
         Self::boxed(4, vec![Sid::ability(1)])
     }
+    /// Für das Programm, das die Listen der Aussteller holt, wieder für sich
+    pub fn collecting() -> Result<Self, Status> {
+        Self::boxed(5, vec![Sid::ability(1)])
+    }
     /// Für das Programm, das fremde Dateien für die Vorschau im Startmenü liest: Es kommt nirgends hin und hat nur, was ihm gegeben wird.
     pub fn viewing() -> Result<Self, Status> {
         Self::boxed(2, Vec::new())

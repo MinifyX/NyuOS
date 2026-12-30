@@ -92,7 +92,7 @@ impl<'a> Certificate<'a> {
         !self.lists().is_empty() || !self.responders().is_empty()
     }
     /// Der Schlüssel ohne sein Verfahren
-    fn key_bits(&self) -> Option<&'a [u8]> {
+    pub(crate) fn key_bits(&self) -> Option<&'a [u8]> {
         let mut owner = self.owner;
         owner.take(SEQUENCE)?;
         owner.bits()

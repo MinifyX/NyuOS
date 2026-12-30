@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Kleine Programme, die im Container etwas aus dem Netz holen und lesen, was der Kernel nicht selbst lesen soll
-use crate::{fat, firewall, object::Object, pipe, process::{self, Launch, Process}, scheduler::FOREVER, security::Token, time};
+use crate::{fat, firewall, object::Object, pipe, process::{self, Launch, Process}, scheduler::FOREVER, security::Token, time::{self, SECOND}};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use nt::{access::*, system::SYSTEM_PROCESS, Status};
 
@@ -26,24 +26,34 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32) -> 
             Ok(())
         })?;
         drop(order);
-        process.finished.wait_program(time::now() + patience);
-        Ok(())
+        // In die Leitung passt weniger, als manche schicken. Also schon lesen, während es läuft.
+        let (end, mut all) = (time::now() + patience, Vec::new());
+        while !process.finished.wait_program(end.min(time::now() + SECOND / 50)) && time::now() < end && all.len() <= room as usize {
+            drain(&result, &mut all, room, true)?;
+        }
+        Ok(all)
     };
     let done = work();
     process.terminate(Status::CANCELLED);
     process.finished.wait(FOREVER);
-    done?;
+    let mut all = done?;
     // Hat jemand eingegriffen, ist es vielleicht nicht, was der Server geschickt hat.
     if !process.touched.lock().is_empty() {
         return Err(Status::ACCESS_DENIED);
     }
-    let (mut all, mut part) = (Vec::new(), vec![0; 4096]);
+    drain(&result, &mut all, room, false)?;
+    if all.len() > room as usize { Err(Status::INVALID_BUFFER_SIZE) } else { Ok(all) }
+}
+/// Liest, bis das Programm nichts mehr schreiben kann oder es zu viel wird. Mit `hasty` nur, was schon da ist.
+fn drain(result: &pipe::End, all: &mut Vec<u8>, room: u32, hasty: bool) -> Result<(), Status> {
+    result.set_mode([0, hasty.into()])?;
+    let mut part = vec![0; 4096];
     while all.len() <= room as usize {
         match result.read(&mut part) {
             Ok((count, _)) => all.extend_from_slice(&part[..count]),
-            Err(Status::PIPE_BROKEN) => return Ok(all),
+            Err(Status::PIPE_BROKEN | Status::PIPE_EMPTY) => break,
             Err(status) => return Err(status),
         }
     }
-    Err(Status::INVALID_BUFFER_SIZE)
+    Ok(())
 }

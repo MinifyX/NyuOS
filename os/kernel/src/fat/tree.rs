@@ -28,8 +28,9 @@ fn store_folder(letter: u8) -> &'static str {
 /// Das Laufwerk mit dem System. Nur für dessen Pfade gilt, was der Kernel über `\Windows` und andere Ordner weiß.
 const SYSTEM_DRIVE: u8 = b'C';
 const STORES: [&str; 2] = ["Rechte.1", "Rechte.2"];
-/// Auch die Regeln der Firewall, die bekannten Netze, eigene Adressen, die Einstellungen der Uhr und die des Virenschutzes gehören allein dem Kernel. Schon wer sie nur offen hielte, könnte das Speichern verhindern.
-const OTHERS: [&str; 14] = ["Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu"];
+/// Auch die Regeln der Firewall, die bekannten Netze, eigene Adressen, die Einstellungen der Uhr, die des Virenschutzes und noch nicht verteilte Vertrauenslisten gehören allein dem Kernel. Schon wer sie nur offen hielte, könnte das Speichern verhindern.
+const OTHERS: [&str; 18] = ["Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu",
+    "Aussteller.neu", "Aussteller.tmp", "Gesperrt.neu", "Gesperrt.tmp"];
 /// Ebenso alles, was so anfängt: die Konten mit ihren Bildern, die KI-Agenten, das Ereignisprotokoll und mit wem ein Benutzer im Netz gesprochen hat
 const STARTS: [&str; 4] = ["Konten.", "Agenten.", "Ereignisse.", "Netzverlauf."];
 const MAGIC: &[u8; 8] = b"NyuRecht";
