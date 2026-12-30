@@ -124,6 +124,9 @@ refuse! {
         ExportSecurityContext(4) ImportSecurityContextA(4) ImportSecurityContextW(4) AddCredentialsA(8) AddCredentialsW(8) QuerySecurityContextToken(2)
         SetContextAttributesA(4) SetContextAttributesW(4) SetCredentialsAttributesA(4) SetCredentialsAttributesW(4) AddSecurityPackageA(2) AddSecurityPackageW(2)
         DeleteSecurityPackageA(1) DeleteSecurityPackageW(1) ChangeAccountPasswordA(8) ChangeAccountPasswordW(8);
+    0 => u32 = UNSUPPORTED => SspiEncodeAuthIdentityAsStrings(4);
+    // Ausgegeben haben wir nie etwas, also gibt es auch nichts freizugeben.
+    0 => () = () => SspiFreeAuthIdentity(1) SspiLocalFree(1);
     50 => u8 = 0 => TranslateNameA(5) TranslateNameW(5) GetComputerObjectNameA(3) GetComputerObjectNameW(3);
     50 => u32 = 0xc000_0002 => LsaConnectUntrusted(1) LsaRegisterLogonProcess(3) LsaDeregisterLogonProcess(1) LsaFreeReturnBuffer(1) LsaLogonUser(14)
         LsaLookupAuthenticationPackage(3) LsaCallAuthenticationPackage(7) LsaEnumerateLogonSessions(2) LsaGetLogonSessionData(2);

@@ -180,7 +180,9 @@ refuse! {
     NOT_SUPPORTED => u32 = 0x400f => DdeInitializeA(4) DdeInitializeW(4) DdeGetLastError(1);
     NOT_SUPPORTED => u64 = 0 => DdeAccessData(2) DdeClientTransaction(8) DdeConnect(4) DdeCreateDataHandle(7) DdeCreateStringHandleA(3) DdeCreateStringHandleW(3) DdeFreeDataHandle(1) DdeNameService(4);
     NOT_SUPPORTED => u32 = 0 => DdeGetData(4) DdeQueryConvInfo(3) DdeQueryStringA(5) DdeQueryStringW(5);
-    NOT_SUPPORTED => i32 = 0 => DdeDisconnect(1) DdeFreeStringHandle(2) DdeUnaccessData(1) DdeUninitialize(1);
+    NOT_SUPPORTED => i32 = 0 => DdeAbandonTransaction(3) DdeDisconnect(1) DdeFreeStringHandle(2) DdeUnaccessData(1) DdeUninitialize(1);
+    // Wohin ein Menü neben einem Punkt passt, rechnen nur unsere eigenen Menüs aus.
+    NOT_SUPPORTED => i32 = 0 => CalculatePopupWindowPosition(5);
     // Listen mit Dateien füllt heute jedes Programm selbst.
     NOT_SUPPORTED => i32 = 0 => DlgDirListA(5) DlgDirListW(5) DlgDirSelectExA(4) DlgDirSelectExW(4) DrawStateA(10) DrawStateW(10);
 }

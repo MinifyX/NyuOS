@@ -860,6 +860,16 @@ pub extern "system" fn RoOriginateErrorW(error: u32, _length: u32, _message: *co
 pub extern "system" fn RoOriginateLanguageException(error: u32, _message: u64, _exception: u64) -> i32 {
     (error >> 31) as i32
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn RaiseFailFastException(record: *const u32, context: u64, flags: u32);
+}
+/// Beendet das Programm mit diesem Fehler.
+#[bridge::export]
+pub unsafe extern "system" fn RoFailFastWithErrorContext(error: u32) {
+    RaiseFailFastException(&error, 0, 0);
+}
 type Move = unsafe extern "system" fn(nt::Word, *mut Guid, u32, *mut u32) -> u32;
 unsafe fn class_through(stream: u64, class: *mut Guid, method: usize, short: u32) -> u32 {
     if stream == 0 || class.is_null() {

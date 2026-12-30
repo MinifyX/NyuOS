@@ -190,3 +190,10 @@ pub unsafe extern "system" fn PackageFamilyNameFromId(id: *const Id, size: *mut 
         None => ERROR_INVALID_PARAMETER,
     }
 }
+/// Ob ein Programm aus einem Paket gerade ruht. Für alle anderen meldet das auch Windows nicht. APPMODEL_ERROR_NO_PACKAGE
+#[bridge::export]
+pub extern "system" fn RegisterAppStateChangeNotification(_: nt::Values<3>) -> u32 {
+    15700
+}
+#[bridge::export]
+pub extern "system" fn UnregisterAppStateChangeNotification(_registration: u64) {}

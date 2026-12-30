@@ -421,6 +421,11 @@ pub extern "system" fn GetWindowDpiAwarenessContext(window: u64) -> i64 {
 pub extern "system" fn EnableNonClientDpiScaling(window: u64) -> i32 {
     if crate::state().windows.contains_key(&window) { 1 } else { fail(ERROR_INVALID_WINDOW) }
 }
+/// Programme sehen immer dieselben Punkte wie der Bildschirm, umzurechnen gibt es nichts.
+#[bridge::export]
+pub extern "system" fn PhysicalToLogicalPointForPerMonitorDPI(_window: u64, _point: *mut [i32; 2]) -> i32 {
+    1
+}
 // `shcore`: dasselbe je Bildschirm. Die Vergrößerung macht das System, für Programme sind es immer 96 Punkte je Zoll.
 #[bridge::export]
 pub unsafe extern "system" fn GetDpiForMonitor(monitor: u64, kind: u32, across: *mut u32, down: *mut u32) -> u32 {

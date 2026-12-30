@@ -82,6 +82,9 @@ pub unsafe extern "system" fn CryptHashCertificate(_provider: u64, kind: u32, _f
 refuse! {
     // Schlüssel zu eigenen Zertifikaten
     i32 = 0 => CryptAcquireCertificatePrivateKey(6);
+    // Eigene Zertifikate ausstellen
+    u64 = 0 => CertCreateSelfSignCertificate(8);
+    i32 = 0 => CertStrToNameW(7) CryptEncodeObjectEx(7) CryptExportPublicKeyInfo(5) CryptSignAndEncodeCertificate(9);
     // Einzelne Teile eines Zertifikats auseinandernehmen, Nummern von Verfahren auflisten
     i32 = 0 => CryptDecodeObject(7) CryptDecodeObjectEx(8) CryptEnumOIDInfo(4);
     u64 = 0 => CertFindChainInStore(6) CryptFindOIDInfo(3);

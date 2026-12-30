@@ -27,6 +27,8 @@ refuse! {
     NO_MORE_ITEMS => u64 = 0 => FindFirstUrlCacheEntryA(3) FindFirstUrlCacheEntryW(3) FindFirstUrlCacheEntryExA(10) FindFirstUrlCacheEntryExW(10) FindFirstUrlCacheGroup(6);
     NO_MORE_ITEMS => i32 = 0 => FindNextUrlCacheEntryA(3) FindNextUrlCacheEntryW(3) FindNextUrlCacheEntryExA(6) FindNextUrlCacheEntryExW(6) FindNextUrlCacheGroup(3);
     INVALID_HANDLE => i32 = 0 => FindCloseUrlCache(1) UnlockUrlCacheEntryStream(2);
-    NOT_SUPPORTED => i32 = 0 => CreateUrlCacheEntryA(5) CreateUrlCacheEntryW(5) CommitUrlCacheEntryA(11) CommitUrlCacheEntryW(11) UnlockUrlCacheEntryFileA(2)
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => InternetGetCookieEx2(5);
+    0 => () = () => InternetFreeCookies(2);
+    NOT_SUPPORTED => i32 = 0 => DeleteUrlCacheContainerW(2) CreateUrlCacheEntryA(5) CreateUrlCacheEntryW(5) CommitUrlCacheEntryA(11) CommitUrlCacheEntryW(11) UnlockUrlCacheEntryFileA(2)
         UnlockUrlCacheEntryFileW(2);
 }

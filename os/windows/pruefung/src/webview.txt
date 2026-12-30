@@ -18,6 +18,38 @@ Paket 0x8 4: Start 1314
 Paket 0x10 4: Ende 7
 Paket 0x100 4: Ende 7
 Paket 0xffffffff 4: Start 87
+spät advapi32: true fehlen []
+spät api-ms-win-core-psm-appnotify-l1-1-0: true fehlen []
+spät combase: true fehlen []
+spät credui: true fehlen []
+spät crypt32: true fehlen []
+spät d2d1: true fehlen []
+spät d3d12: true fehlen []
+spät dcomp: true fehlen []
+spät esent: true fehlen []
+spät mfsensorgroup: true fehlen []
+spät mmdevapi: true fehlen []
+spät ole32: true fehlen []
+spät oleaut32: true fehlen []
+spät propsys: true fehlen []
+spät secur32: true fehlen []
+spät shell32: true fehlen []
+spät shlwapi: true fehlen []
+spät tbs: true fehlen []
+spät user32: true fehlen []
+spät wevtapi: true fehlen []
+spät wevtapi: true fehlen []
+spät wevtapi: true fehlen []
+spät wininet: true fehlen []
+spät winusb: true fehlen []
+laufendes Objekt: 800401e3 0
+Sprache 0: 8007010a 0 
+Sprache 1: 8007010a 0 
+Sprache 3: 8007010a 0 de
+Sprache 5: 8007010a 0 de-D
+Sprache 6: 0 5 de-DE
+Sprache 20: 0 5 de-DE
+Fenster von nichts: 80004005 0
 Vergrößerung -6: -1 87 0
 Vergrößerung -5: 0 0 96
 Vergrößerung -4: 2 0 0

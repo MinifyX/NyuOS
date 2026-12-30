@@ -49,6 +49,71 @@ extern "system" {
     fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
     fn WaitForSingleObject(handle: u64, time: u32) -> u32;
 }
+#[bridge::import]
+#[link(name = "oleaut32", kind = "raw-dylib")]
+extern "system" {
+    fn GetActiveObject(class: *const [u8; 16], reserved: *mut u8, object: *mut nt::Word) -> u32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn LoadLibraryA(name: *const u8) -> u64;
+    fn GetProcAddress(module: u64, name: *const u8) -> u64;
+}
+/// Was Edge erst holt, wenn es gebraucht wird. Fehlt dann eine einzige Funktion, beendet es sich.
+const LATE: [(&str, &str); 24] = [
+    ("advapi32", "EnumerateTraceGuids PerfCreateInstance PerfDeleteInstance PerfSetCounterRefValue PerfSetCounterSetInfo PerfStartProviderEx PerfStopProvider"),
+    ("api-ms-win-core-psm-appnotify-l1-1-0", "RegisterAppStateChangeNotification UnregisterAppStateChangeNotification"),
+    ("combase", "RoFailFastWithErrorContext"),
+    ("credui", "SspiPromptForCredentialsW CredUIPromptForWindowsCredentialsW"),
+    ("crypt32", "CertCreateSelfSignCertificate CertStrToNameW CryptEncodeObjectEx CryptExportPublicKeyInfo CryptSignAndEncodeCertificate"),
+    ("d2d1", "1"),
+    ("d3d12", "101"),
+    ("dcomp", "DCompositionCreateDevice DCompositionCreateDevice3 DCompositionCreateSurfaceHandle"),
+    ("esent", "JetCloseDatabase JetDetachDatabase2W JetEndSession JetGetSystemParameterW"),
+    ("mfsensorgroup", "MFCreateSensorGroup"),
+    ("mmdevapi", "17"),
+    ("ole32", "CreateBindCtx StgOpenStorageOnILockBytes"),
+    ("oleaut32", "35"),
+    ("propsys", "PSFormatForDisplayAlloc PSGetPropertyDescriptionListFromString"),
+    ("secur32", "SspiEncodeAuthIdentityAsStrings SspiFreeAuthIdentity SspiLocalFree"),
+    ("shell32", "644 645 SHGetIDListFromObject"),
+    ("shlwapi", "14 15 168 172 AssocCreate"),
+    ("tbs", "Tbsi_GetDeviceInfo Tbsi_Get_TCG_Log_Ex Tbsip_Submit_Command"),
+    ("user32", "CalculatePopupWindowPosition DdeAbandonTransaction OpenIcon PhysicalToLogicalPointForPerMonitorDPI keybd_event GetAwarenessFromDpiAwarenessContext"),
+    ("wevtapi", "EvtCreateBookmark EvtFormatMessage EvtGetChannelConfigProperty EvtGetEventMetadataProperty EvtGetLogInfo EvtGetObjectArrayProperty EvtGetObjectArraySize"),
+    ("wevtapi", "EvtGetPublisherMetadataProperty EvtNextChannelPath EvtNextEventMetadata EvtNextPublisherId EvtOpenChannelConfig EvtOpenChannelEnum EvtOpenEventMetadataEnum"),
+    ("wevtapi", "EvtOpenLog EvtOpenPublisherEnum EvtOpenPublisherMetadata EvtSubscribe EvtUpdateBookmark"),
+    ("wininet", "DeleteUrlCacheContainerW InternetFreeCookies InternetGetCookieEx2"),
+    ("winusb", "WinUsb_ControlTransfer WinUsb_Initialize"),
+];
+unsafe fn find(library: u64, name: &str) -> u64 {
+    match name.parse::<usize>() {
+        Ok(number) => GetProcAddress(library, number as *const u8),
+        Err(_) => GetProcAddress(library, format!("{name}\0").as_ptr()),
+    }
+}
+unsafe fn late(out: &mut String) {
+    for (library, names) in LATE {
+        let module = LoadLibraryA(format!("{library}.dll\0").as_ptr());
+        let missing: Vec<&str> = names.split(' ').filter(|name| find(module, name) == 0).collect();
+        *out += &format!("spät {library}: {} fehlen {missing:?}\n", module != 0);
+    }
+    let mut object = 7;
+    let answer = GetActiveObject(&[7; 16], null_mut(), &mut object);
+    *out += &format!("laufendes Objekt: {answer:x} {object}\n");
+    let shlwapi = LoadLibraryA(c"shlwapi.dll".as_ptr().cast());
+    let languages = find(shlwapi, "15");
+    for size in [0u32, 1, 3, 5, 6, 20] {
+        let (mut text, mut room) = ([0u16; 32], size);
+        let answer = bridge::call!(languages; unsafe extern "system" fn(*mut u16, *mut u32) -> u32; text.as_mut_ptr(), &mut room);
+        let length = text.iter().position(|&unit| unit == 0).unwrap_or(0);
+        *out += &format!("Sprache {size}: {answer:x} {room} {}\n", String::from_utf16_lossy(&text[..length]));
+    }
+    let (window, mut found) = (find(shlwapi, "172"), 5 as nt::Word);
+    let answer = bridge::call!(window; unsafe extern "system" fn(u64, *mut nt::Word) -> u32; 0, &mut found);
+    *out += &format!("Fenster von nichts: {answer:x} {found}\n");
+}
 /// Startet ein Programm mit der Regel, ob seine Kinder im Paket bleiben. Mit 2 startet WebView2 den Browser.
 unsafe fn package_tree(rule: u32, length: u64) -> String {
     let (mut list, mut size, mut startup, mut made, mut code) = ([0 as nt::Word; 32], 32 * size_of::<nt::Word>() as u64, [0u64; 14], [0u64; 3], 0);
@@ -167,6 +232,7 @@ unsafe fn about(out: &mut String) {
     for (rule, length) in [(2, 0), (2, 2), (2, 8), (0, 4), (1, 4), (2, 4), (3, 4), (4, 4), (6, 4), (7, 4), (8, 4), (16, 4), (256, 4), (u32::MAX, 4)] {
         *out += &format!("Paket {rule:#x} {length}: {}\n", package_tree(rule, length));
     }
+    late(out);
     for context in -6..=1 {
         SetLastError(0);
         let aware = GetAwarenessFromDpiAwarenessContext(context);

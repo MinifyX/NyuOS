@@ -368,6 +368,16 @@ pub extern "system" fn StgCreateDocfileOnILockBytes(_: nt::Values<4>) -> u32 {
     0x8003_0001 // STG_E_INVALIDFUNCTION
 }
 
+#[bridge::export]
+pub extern "system" fn StgOpenStorageOnILockBytes(_: nt::Values<6>) -> u32 {
+    0x8003_0001 // STG_E_INVALIDFUNCTION
+}
+/// Namen für Objekte (Moniker) gibt es nicht, also auch nichts, worin man sie auflöst.
+#[bridge::export]
+pub extern "system" fn CreateBindCtx(_: nt::Values<2>) -> u32 {
+    0x8000_4001
+}
+
 /// Wer nach vorn darf, sagt der Kernel, weitergeben lässt sich das nicht. Ein Objekt braucht es aber.
 #[bridge::export]
 pub extern "system" fn CoAllowSetForegroundWindow(object: *mut u8, _reserved: *mut u8) -> u32 {

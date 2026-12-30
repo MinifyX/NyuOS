@@ -29,19 +29,20 @@ refuse! {
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WICConvertBitmapSource(3) PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
         UiaGetReservedMixedAttributeValue(1) UiaGetReservedNotSupportedValue(1) UiaHostProviderFromHwnd(2) UiaRaiseAutomationEvent(2)
         UiaRaiseAutomationPropertyChangedEvent(10) UiaDisconnectAllProviders(0) UiaDisconnectProvider(1) UiaRaiseStructureChangedEvent(4)
-        AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2);
+        AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2)
+        PSFormatForDisplayAlloc(4) PSGetPropertyDescriptionListFromString(3);
     NOT_SUPPORTED => u64 = 0 => LresultFromObject(3) UiaReturnRawElementProvider(4);
     0 => i32 = 0 => UiaClientsAreListening(0);
     // d3d11, d3dcompiler, dxgi: Fremde Programme kommen noch nicht an die Grafikkarte.
     NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDevice(10) D3D11CreateDeviceAndSwapChain(12) CreateDXGIFactory(2) CreateDXGIFactory1(2) CreateDXGIFactory2(3)
         D3D12CreateDevice(4);
     // dcomp: Flächen, die die Grafikkarte zusammensetzt
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateDevice2(3) DCompositionCreateSurfaceHandle(3);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateDevice2(3) DCompositionCreateDevice3(3) DCompositionCreateSurfaceHandle(3);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
     // d2d1: gezeichnet mit der Grafikkarte
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D2D1CreateFactory(4);
     // tbs: kein Sicherheitschip
-    NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsip_Submit_Command(7);
+    NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsi_Get_TCG_Log_Ex(3) Tbsip_Submit_Command(7);
     // dhcpcsvc, dnsapi, netapi32
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
         NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
@@ -59,7 +60,7 @@ refuse! {
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WsCreateError(3) WsCreateReader(4) WsGetErrorProperty(4) WsGetErrorString(3) WsGetReaderNode(3) WsReadNode(2) WsSetInput(6);
     0 => () = () => WsFreeError(1);
     // credui
-    NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9) CredUIPromptForCredentialsW(10);
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9) CredUIPromptForCredentialsW(10) SspiPromptForCredentialsW(8);
     // dbghelp: Namen zu Adressen
     NOT_SUPPORTED => i32 = 0 => SymInitializeW(3) SymFromAddr(5) SymGetLineFromAddr64(5) SymGetModuleInfo64(4) EnumerateLoadedModules64(3) SymCleanup(1) MiniDumpWriteDump(7)
         SymInitialize(3) SymGetSearchPathW(3) SymSetSearchPathW(2);
@@ -101,19 +102,23 @@ refuse! {
     NOT_SUPPORTED => i32 = 0 => CryptUIDlgCertMgr(1) CryptUIDlgViewCertificateW(2);
     // esent: die Datenbank von Windows. JET_errFeatureNotAvailable
     NOT_SUPPORTED => i32 = -1001 => JetAttachDatabase2W(4) JetBeginSessionW(4) JetCloseTable(2) JetCreateInstanceW(2) JetGetTableColumnInfoW(6) JetInit(1)
-        JetMove(4) JetOpenDatabaseW(5) JetOpenTableW(7) JetRetrieveColumn(8) JetSetSystemParameterW(5) JetTerm(1);
+        JetMove(4) JetOpenDatabaseW(5) JetOpenTableW(7) JetRetrieveColumn(8) JetSetSystemParameterW(5) JetTerm(1)
+        JetCloseDatabase(3) JetDetachDatabase2W(3) JetEndSession(2) JetGetSystemParameterW(6);
     // mf, mfplat, mfreadwrite, mmdevapi: Bilder und Töne umrechnen, Kamera und Ton
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => MFCreateDeviceSource(2) MFEnumDeviceSources(3) MFCreateAlignedMemoryBuffer(3) MFCreateAsyncResult(4)
         MFCreateAttributes(2) MFCreateDXGIDeviceManager(2) MFCreateDXGISurfaceBuffer(5) MFCreateEventQueue(1) MFCreateMediaBufferWrapper(4)
         MFCreateMediaEvent(5) MFCreateMediaType(1) MFCreateMemoryBuffer(2) MFCreatePresentationDescriptor(3) MFCreateSample(1)
         MFCreateStreamDescriptor(4) MFCreateWaveFormatExFromMFMediaType(4) MFFrameRateToAverageTimePerFrame(3) MFInitMediaTypeFromWaveFormatEx(3)
         MFLockDXGIDeviceManager(2) MFUnlockDXGIDeviceManager(0) MFSerializeAttributesToStream(3) MFStartup(2) MFShutdown(0)
-        MFCreateSourceReaderFromMediaSource(3) ActivateAudioInterfaceAsync(5);
+        MFCreateSourceReaderFromMediaSource(3) ActivateAudioInterfaceAsync(5) MFCreateSensorGroup(2);
     // ndfapi: die Netzwerkdiagnose
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => NdfCloseIncident(1) NdfCreateWebIncident(2) NdfExecuteDiagnosis(2);
     // wevtapi: Ereignisse lesen. Unsere haben einen anderen Aufbau, siehe Admin Center.
-    NOT_SUPPORTED => u64 = 0 => EvtCreateRenderContext(3) EvtQuery(4);
-    6 => i32 = 0 => EvtClose(1) EvtNext(6) EvtRender(7);
+    NOT_SUPPORTED => u64 = 0 => EvtCreateRenderContext(3) EvtQuery(4) EvtCreateBookmark(1) EvtOpenChannelConfig(3) EvtOpenChannelEnum(2)
+        EvtOpenLog(3) EvtOpenPublisherEnum(2) EvtOpenPublisherMetadata(5) EvtSubscribe(8);
+    6 => u64 = 0 => EvtNextEventMetadata(2) EvtOpenEventMetadataEnum(2);
+    6 => i32 = 0 => EvtClose(1) EvtNext(6) EvtRender(7) EvtFormatMessage(9) EvtGetChannelConfigProperty(6) EvtGetEventMetadataProperty(6) EvtGetLogInfo(5)
+        EvtGetObjectArrayProperty(7) EvtGetObjectArraySize(2) EvtGetPublisherMetadataProperty(6) EvtNextChannelPath(4) EvtNextPublisherId(4) EvtUpdateBookmark(2);
     // wer: Berichte über Abstürze gehen nirgendwohin.
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WerReportCreate(4) WerReportAddDump(7) WerReportAddFile(4) WerReportSetParameter(4) WerReportSubmit(4)
         WerReportCloseHandle(1);

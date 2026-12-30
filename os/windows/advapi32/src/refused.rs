@@ -22,6 +22,10 @@ refused! {
         TraceEvent(3) UnregisterTraceGuids(2);
     // Ablaufprotokolle anlegen, steuern und auswerten
     u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5);
+    u32 = NOT_SUPPORTED => EnumerateTraceGuids(3);
+    // Eigene Zähler für die Leistungsüberwachung
+    u32 = NOT_SUPPORTED => PerfStartProviderEx(3) PerfStopProvider(1) PerfSetCounterSetInfo(3) PerfSetCounterRefValue(4) PerfDeleteInstance(2);
+    u64 = 0 => PerfCreateInstance(4);
     nt::Full = nt::Full::MAX => GetTraceLoggerHandle(1) OpenTraceW(1);
     u32 = 0 => GetTraceEnableFlags(2);
     u8 = 0 => GetTraceEnableLevel(2);

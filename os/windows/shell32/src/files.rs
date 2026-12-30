@@ -284,6 +284,22 @@ pub extern "system" fn SHChangeNotifyRegister(_: nt::Values<6>) -> u32 {
 pub extern "system" fn SHChangeNotifyDeregister(_number: u32) -> i32 {
     0
 }
+#[bridge::export]
+pub extern "system" fn SHChangeNotification_Lock(_: nt::Values<4>) -> u64 {
+    0
+}
+#[bridge::export]
+pub extern "system" fn SHChangeNotification_Unlock(_lock: u64) -> i32 {
+    1
+}
+/// Woher ein Objekt der Oberfläche kommt. Unsere geben ihren Platz nur als Pfad her.
+#[bridge::export]
+pub unsafe extern "system" fn SHGetIDListFromObject(_object: *mut u8, list: *mut nt::Word) -> u32 {
+    if !list.is_null() {
+        list.write(0);
+    }
+    com::NO_INTERFACE
+}
 /// Die Leiste gehört dem Kernel, eigene Leisten meldet hier niemand an.
 #[bridge::export]
 pub extern "system" fn SHAppBarMessage(_message: u32, _data: u64) -> usize {

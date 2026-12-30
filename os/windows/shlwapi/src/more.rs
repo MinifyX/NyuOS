@@ -137,3 +137,98 @@ pub unsafe extern "system" fn QISearch(this: u64, table: *const nt::Word, kind: 
     result.write(found);
     0
 }
+
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetUserDefaultLocaleName(buffer: *mut u16, size: i32) -> i32;
+}
+/// Die Sprache für Anfragen ans Netz, etwa `de-DE`. `room` zählt vorher die 0 am Ende mit, danach nicht.
+unsafe fn languages<T: Copy + From<u8>>(target: *mut T, room: *mut u32) -> u32 {
+    if target.is_null() || room.is_null() {
+        return com::INVALID;
+    }
+    let mut name = [0u16; 85];
+    let length = GetUserDefaultLocaleName(name.as_mut_ptr(), 85).max(1) as usize - 1;
+    let space = room.replace(0) as usize;
+    let fits = length < space;
+    // Was nicht ganz passt, kommt gekürzt an.
+    for at in 0..length.min(space.saturating_sub(1)) {
+        target.add(at).write(T::from(name[at] as u8));
+    }
+    if space > 0 {
+        target.add(length.min(space - 1)).write(T::from(0));
+    }
+    if fits {
+        room.write(length as u32);
+        0
+    } else {
+        0x8007_010a // ERROR_CANNOT_COPY
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetAcceptLanguagesW(target: *mut u16, room: *mut u32) -> u32 {
+    languages(target, room)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetAcceptLanguagesA(target: *mut u8, room: *mut u32) -> u32 {
+    languages(target, room)
+}
+/// Das Fenster eines Objekts, wenn es eines hat (`IOleWindow`)
+#[bridge::export]
+pub unsafe extern "system" fn IUnknown_GetWindow(object: u64, window: *mut nt::Word) -> u32 {
+    const OLE_WINDOW: com::Guid = com::guid(0x114, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
+    if window.is_null() {
+        return com::INVALID;
+    }
+    window.write(0);
+    let mut found = 0;
+    if object == 0 {
+        return com::FAILED;
+    }
+    match com::query(object, &OLE_WINDOW, &mut found) {
+        0 => {
+            let status = com::method::<unsafe extern "system" fn(nt::Word, *mut nt::Word) -> u32>(found, 3)(found as nt::Word, window);
+            com::release(found);
+            status
+        }
+        status => status,
+    }
+}
+/// Meldet `target` für die Ereignisse eines Objekts an (`connect`) oder die Anmeldung `cookie` wieder ab.
+#[bridge::export]
+pub unsafe extern "system" fn ConnectToConnectionPoint(target: u64, events: *const com::Guid, connect: i32, object: u64, cookie: *mut u32, point: *mut nt::Word) -> u32 {
+    const CONTAINER: com::Guid = com::guid(0xb196_b284, 0xbab4, 0x101a, [0xb6, 0x9c, 0, 0xaa, 0, 0x34, 0x1d, 0x07]);
+    if !point.is_null() {
+        point.write(0);
+    }
+    if object == 0 || cookie.is_null() || connect != 0 && target == 0 {
+        return com::FAILED;
+    }
+    let (mut container, mut found) = (0, 0 as nt::Word);
+    let status = com::query(object, &CONTAINER, &mut container);
+    if status != 0 {
+        return status;
+    }
+    let status = com::method::<unsafe extern "system" fn(nt::Word, *const com::Guid, *mut nt::Word) -> u32>(container, 4)(container as nt::Word, events, &mut found);
+    com::release(container);
+    if status != 0 {
+        return status;
+    }
+    let status = if connect != 0 {
+        com::method::<unsafe extern "system" fn(nt::Word, nt::Word, *mut u32) -> u32>(found as u64, 5)(found, target as nt::Word, cookie)
+    } else {
+        com::method::<unsafe extern "system" fn(nt::Word, u32) -> u32>(found as u64, 6)(found, cookie.replace(0))
+    };
+    if status == 0 && !point.is_null() {
+        point.write(found);
+    } else {
+        com::release(found as u64);
+    }
+    status
+}
+/// Verknüpfungen von Endungen als Objekt. Die Klasse kommt als Wert, mit 32 Bit braucht sie vier Wörter.
+#[bridge::export]
+pub extern "system" fn AssocCreate(_: nt::Values<{ if size_of::<usize>() == 4 { 6 } else { 3 } }>) -> u32 {
+    com::NOT_IMPLEMENTED
+}

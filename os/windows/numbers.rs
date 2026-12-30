@@ -24,13 +24,13 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SafeArrayCreateVector", 411, 12), ("LoadTypeLib", 161, 8), ("SystemTimeToVariantTime", 184, 8), ("VariantTimeToSystemTime", 185, 12),
         ("VariantChangeType", 12, 16), ("VariantChangeTypeEx", 147, 20), ("LoadRegTypeLib", 162, 20), ("VarUI4FromStr", 277, 16),
         ("VarBstrCat", 313, 12), ("VarBstrCmp", 314, 16), ("OleCreateFontIndirect", 420, 12), ("OleLoadPicture", 418, 20), ("OleCreatePropertyFrame", 417, 44),
-        ("DispGetIDsOfNames", 29, 16), ("CreateStdDispatch", 32, 16), ("VarBstrFromCy", 113, 20),
+        ("GetActiveObject", 35, 12), ("DispGetIDsOfNames", 29, 16), ("CreateStdDispatch", 32, 16), ("VarBstrFromCy", 113, 20),
     ]),
     ("shell32", &[
-        ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("IsUserAnAdmin", 680, 0), ("SHCloneSpecialIDList", 89, 12), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
+        ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("SHChangeNotification_Lock", 644, 16), ("SHChangeNotification_Unlock", 645, 4), ("IsUserAnAdmin", 680, 0), ("SHCloneSpecialIDList", 89, 12), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
     ]),
     ("shlwapi", &[
-        ("SHCreateMemStream", 12, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
+        ("SHCreateMemStream", 12, 8), ("GetAcceptLanguagesA", 14, 8), ("GetAcceptLanguagesW", 15, 8), ("ConnectToConnectionPoint", 168, 24), ("IUnknown_GetWindow", 172, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
     ]),
     ("sysmisc", &[
         ("D2D1CreateFactory", 1, 16), ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
