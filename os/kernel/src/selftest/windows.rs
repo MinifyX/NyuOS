@@ -251,6 +251,7 @@ pub fn together() {
     run("pruefung", "zuordnung", 0);
     run("pruefung", "com", 0);
     letters();
+    lingering();
     ending();
     quick();
     rights();
@@ -301,6 +302,17 @@ pub fn runtimes_32() {
     run("manifest", "", 0);
     run("browser", "", 0);
     println!("Test Laufzeiten: OK");
+}
+
+/// Bleibt die Maus auf einem Fenster stehen, erfährt es davon.
+fn lingering() {
+    let process = Process::start("pruefung", &open(r"C:\Programme\pruefung.exe").unwrap(), "verweilen", Token::user()).ok().unwrap();
+    let end = soon(10_000);
+    while !crate::desktop::test_point("Verweilen") {
+        assert!(time::now() < end, "Das Fenster zum Verweilen fehlt");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(10_000)) && process.status() == Status::SUCCESS, "Verweilen: 0x{:x}", process.status().0);
 }
 
 /// Fenster desselben Programms finden einander, aber nicht mit verschiedenen Rechten, in keiner Richtung.

@@ -19,6 +19,13 @@ pub fn test_close(title: &str) -> bool {
         id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
     }).unwrap_or(false)
 }
+/// Bewegt die Maus über den Inhalt dieses Fensters. `false`: Es ist noch nicht da.
+pub fn test_point(title: &str) -> bool {
+    with(|d| {
+        let client = d.windows.iter().find(|w| w.is_program() && w.has(VISIBLE) && w.title == title).map(Window::client);
+        client.inspect(|client| d.to(client.left + 40, client.top + 40)).is_some()
+    }).unwrap_or(false)
+}
 pub fn open_windows() -> Vec<u32> {
     let desktop = DESKTOP.lock();
     let mut ids: Vec<_> = desktop.as_ref().map_or(Vec::new(), |d| d.windows.iter().map(|w| w.id).collect());

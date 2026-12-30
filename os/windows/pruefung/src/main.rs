@@ -110,6 +110,7 @@ mod automation;
 mod basis;
 mod gaps;
 mod honest;
+mod linger;
 mod updater;
 mod music;
 mod setups;
@@ -641,6 +642,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "kalender-monate" => fields::show_calendar(0),
         "kalender-jahr" => fields::show_calendar(1),
         "ziehen" => dragging::run(),
+        "verweilen" => linger::run(),
         "ziehen-zeigen" => dragging::show(false),
         "ziehen-halten" => dragging::show(true),
         "spalten" => columns::run(),
