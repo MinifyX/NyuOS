@@ -297,7 +297,7 @@ impl Session {
         let failed = |number: u32, what: &str, error: u32| self.error(number, &[what, &error.to_string()]);
         match step {
             Step::Begin(name) => {
-                let record = Record::of([&*name, "", ""].into_iter().map(Field::text).collect());
+                let record = Record::of([&*name, &self.about(&name).0, ""].into_iter().map(Field::text).collect());
                 world.message(super::ACTION_START, &record, &name);
             }
             Step::Folder(path) => job.folder(&*world, &path).map_err(|error| failed(1303, &path, error))?,

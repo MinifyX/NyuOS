@@ -10,6 +10,7 @@
 //! - `search`: Suche nach Dateien, Werten und älteren Fassungen
 //! - `standard`: die eingebauten Aktionen, `files` die mit Dateien, `classes` die für COM und Dateiarten, `enroll` die Einträge über das Produkt
 //! - `custom`: eigene Aktionen eines Pakets
+//! - `dialog`: die Dialoge eines Pakets
 //! - `order`: die Befehlszeile von `msiexec`
 //! - `products`: was installiert ist
 //! - `cabinet`: Archive
@@ -19,6 +20,7 @@
 mod cabinet;
 mod classes;
 mod custom;
+pub mod dialog;
 mod enroll;
 mod execute;
 mod files;
@@ -176,6 +178,8 @@ pub struct Session {
     is_admin_copy: bool,
     pub reboot: bool,
     depth: usize,
+    /// Solange die Dialoge laufen
+    talk: Option<dialog::Talk>,
 }
 
 impl condition::Values for Session {
@@ -209,7 +213,7 @@ impl Session {
     pub fn new(world: Rc<dyn World>, database: Database, path: &str, copy: &str, line: &[(String, String)]) -> Flow<Session> {
         let mut session = Session { world, database: Rc::new(RefCell::new(database)), store: Store::new(), properties: BTreeMap::new(), package: path.into(), copy: copy.into(), windows: String::new(), known: BTreeSet::new(), folders: BTreeMap::new(),
             fixed: BTreeSet::new(), features: Vec::new(), components: Vec::new(), selected: false, whose: Whose::Everyone, product: None, steps: Vec::new(), in_script: false, lasting: Vec::new(), related: Vec::new(),
-            job: Rc::new(RefCell::new(Job::default())), nested: false, limited: None, ran: BTreeSet::new(), transforms: Vec::new(), is_admin_copy: false, reboot: false, depth: 0 };
+            job: Rc::new(RefCell::new(Job::default())), nested: false, limited: None, ran: BTreeSet::new(), transforms: Vec::new(), is_admin_copy: false, reboot: false, depth: 0, talk: None };
         session.prepare(line)?;
         Ok(session)
     }
@@ -421,6 +425,13 @@ impl Session {
         // Ohne `InstallFinalize` am Ende bleibt nichts liegen.
         if self.in_script { self.finish() } else { Ok(()) }
     }
+    /// Was eine Aktion tut, in Worten, dazu die Vorlage für Einzelheiten
+    fn about(&self, name: &str) -> (String, String) {
+        let words = self.rows("SELECT `Description`, `Template` FROM `ActionText` WHERE `Action`=?", &[name]);
+        let (own, template) = words.first().map_or_else(Default::default, |row| (row.text(1), row.text(2)));
+        let known = ACTIONS.iter().find(|one| one.0 == name).map_or("", |one| one.1);
+        (if own.is_empty() { known.into() } else { own }, template)
+    }
     /// Eine Aktion beim Namen
     pub fn action(&mut self, name: &str) -> Flow {
         // Eine Aktion kann über eine eigene sich selbst rufen.
@@ -428,8 +439,7 @@ impl Session {
             return Err(self.error(2762, &[name]));
         }
         self.world.log(&text!("Aktion: {name}"));
-        let words = self.rows("SELECT `Description`, `Template` FROM `ActionText` WHERE `Action`=?", &[name]);
-        let (about, template) = words.first().map_or_else(Default::default, |row| (row.text(1), row.text(2)));
+        let (about, template) = self.about(name);
         let record = Record::of([name, &about, &template].into_iter().map(Field::text).collect());
         if self.world.message(ACTION_START, &record, &about) == CANCEL {
             return Err(Stop::CANCELED);
@@ -437,7 +447,10 @@ impl Session {
         self.depth += 1;
         let done = match self.rows("SELECT `Type`, `Source`, `Target` FROM `CustomAction` WHERE `Action`=?", &[name]).first() {
             Some(row) => self.custom(name, row),
-            None => self.standard(name),
+            None => match self.dialog(name) {
+                Some(done) => done,
+                None => self.standard(name),
+            },
         };
         self.depth -= 1;
         done
@@ -574,6 +587,10 @@ pub fn transform(world: &dyn World, database: &mut Database, list: &str, beside:
     }
     Ok(used)
 }
+/// Was gerade geschieht, für Pakete ohne eigene Worte dafür
+const ACTIONS: &[(&str, &str)] = &[("CostFinalize", "Der Platz wird berechnet"), ("AppSearch", "Vorhandene Programme werden gesucht"), ("InstallValidate", "Das Paket wird geprüft"), ("RemoveExistingProducts", "Die ältere Fassung wird entfernt"),
+    ("RemoveFiles", "Dateien werden entfernt"), ("InstallFiles", "Dateien werden kopiert"), ("CreateShortcuts", "Verknüpfungen werden angelegt"), ("WriteRegistryValues", "Einstellungen werden eingetragen"),
+    ("InstallServices", "Dienste werden eingerichtet"), ("StartServices", "Dienste werden gestartet"), ("RegisterProduct", "Das Programm wird eingetragen"), ("InstallFinalize", "Alles wird abgeschlossen")];
 /// Meldungen für Pakete, die keine eigenen mitbringen. Die Angaben beginnen bei `[2]`.
 const MESSAGES: &[(u32, &str)] = &[
     (1304, "In die Datei [2] ließ sich nicht schreiben ([3])."),

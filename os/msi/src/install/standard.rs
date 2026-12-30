@@ -80,6 +80,9 @@ impl Session {
             }
             "RemoveExistingProducts" => self.remove_related(),
             "ExecuteAction" => {
+                if let Some(done) = self.execute_talk() {
+                    return done;
+                }
                 let table = if self.get("ACTION") == "ADMIN" { "AdminExecuteSequence" } else { "InstallExecuteSequence" };
                 self.sequence(table)
             }

@@ -8,7 +8,7 @@ use alloc::{collections::BTreeMap, format, string::{String, ToString}, vec::Vec}
 const DEEPEST: usize = 64;
 const FEATURE_FOLLOWS: i32 = 2;
 
-fn slashed(path: &str) -> String {
+pub(super) fn slashed(path: &str) -> String {
     let path = path.replace('/', "\\");
     if path.is_empty() || path.ends_with('\\') { path } else { path + "\\" }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Dateien: welche kommen, welche bleiben, welche gehen, und woher sie kommen
 use super::{cabinet, execute::{Job, Step}, folder_of, is_name, is_safe, long_name, products::COUNTS, same, world::{Hive, Key}, Component, Flow, Session, Stop};
-use crate::{base::Memory, pages};
+use crate::{base::Memory, pages, Field, Record};
 use alloc::{collections::{BTreeMap, BTreeSet}, format, string::{String, ToString}, sync::Arc, vec, vec::Vec};
 use krypto::{hash::Hash, old::Md5};
 use verbund::Source;
@@ -160,6 +160,10 @@ impl cabinet::Sink for Target<'_> {
         }
         let file = self.job.create(&*self.session.world, &wanted.path).map_err(|error| self.session.error(1310, &[&wanted.path, &error.to_string()]))?;
         self.session.world.log(&format!("Datei: {}", wanted.path));
+        // Große Archive dauern, und solange will jemand vielleicht abbrechen.
+        if self.session.world.message(super::PROGRESS, &Record::of([2, 0, 0, 0].map(Field::Int).into()), "") == super::CANCEL {
+            return Err(Stop::CANCELED);
+        }
         self.now = Some((wanted, file, 0));
         Ok(true)
     }

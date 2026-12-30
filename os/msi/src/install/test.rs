@@ -718,3 +718,124 @@ fn ini_files() {
     assert_eq!(ini("[S]\na=1,2\n", "a", "3", 3).unwrap(), "[S]\r\na=1,2,3\r\n");
     assert_eq!(ini("[S]\na=1,2,3\n", "a", "2", 4).unwrap(), "[S]\r\na=1,3\r\n");
 }
+
+/// Ein Bildschirm, auf dem schon vorher feststeht, was jemand drückt
+struct Stage {
+    inputs: RefCell<Vec<(&'static str, Act)>>,
+    seen: RefCell<Vec<String>>,
+    told: RefCell<Vec<String>>,
+    machine: Rc<Machine>,
+    pages: RefCell<BTreeMap<String, dialog::Page>>,
+}
+#[derive(Clone, Copy)]
+enum Act {
+    Press,
+    Type(&'static str),
+    Feature(&'static str, bool),
+    Open,
+    Close,
+}
+impl dialog::Screen for Stage {
+    fn ask(&self, page: &dialog::Page) -> dialog::Input {
+        self.pages.borrow_mut().insert(page.name.clone(), page.clone());
+        if self.seen.borrow().last() != Some(&page.name) {
+            self.seen.borrow_mut().push(page.name.clone());
+        }
+        assert!(!self.inputs.borrow().is_empty(), "{} wartet noch", page.name);
+        let (name, act) = self.inputs.borrow_mut().remove(0);
+        let at = page.items.iter().position(|one| one.name == name);
+        let at = at.unwrap_or_else(|| if let Act::Close = act { 0 } else { panic!("{} hat kein {name}", page.name) });
+        match act {
+            Act::Press => dialog::Input::Press(at),
+            Act::Type(text) => dialog::Input::Value(at, text.into()),
+            Act::Feature(name, on) => dialog::Input::Feature(at, name.into(), Some(on)),
+            Act::Open => dialog::Input::Open(at),
+            Act::Close => dialog::Input::Close,
+        }
+    }
+    fn close(&self, _name: &str) {}
+    fn tell(&self, text: &str) {
+        self.told.borrow_mut().push(text.into());
+    }
+    fn execute(&self, properties: &[(String, String)]) -> u32 {
+        self.seen.borrow_mut().push(text!("{properties:?}"));
+        let line: Vec<(&str, &str)> = properties.iter().map(|(name, value)| (&**name, &**value)).collect();
+        install(&self.machine, PLACE, &line)
+    }
+}
+fn with_dialogs(database: &mut Database) {
+    for sql in ["CREATE TABLE `Dialog` (`Dialog` CHAR(72) NOT NULL, `HCentering` SHORT NOT NULL, `VCentering` SHORT NOT NULL, `Width` SHORT NOT NULL, `Height` SHORT NOT NULL, `Attributes` LONG, `Title` CHAR(128), `Control_First` CHAR(50) NOT NULL, `Control_Default` CHAR(50), `Control_Cancel` CHAR(50) PRIMARY KEY `Dialog`)",
+        "CREATE TABLE `Control` (`Dialog_` CHAR(72) NOT NULL, `Control` CHAR(50) NOT NULL, `Type` CHAR(20) NOT NULL, `X` SHORT NOT NULL, `Y` SHORT NOT NULL, `Width` SHORT NOT NULL, `Height` SHORT NOT NULL, `Attributes` LONG, `Property` CHAR(50), `Text` LONGCHAR, `Control_Next` CHAR(50), `Help` CHAR(50) PRIMARY KEY `Dialog_`, `Control`)",
+        "CREATE TABLE `ControlEvent` (`Dialog_` CHAR(72) NOT NULL, `Control_` CHAR(50) NOT NULL, `Event` CHAR(50) NOT NULL, `Argument` CHAR(255) NOT NULL, `Condition` CHAR(255), `Ordering` SHORT PRIMARY KEY `Dialog_`, `Control_`, `Event`, `Argument`, `Condition`)",
+        "CREATE TABLE `ControlCondition` (`Dialog_` CHAR(72) NOT NULL, `Control_` CHAR(50) NOT NULL, `Action` CHAR(50) NOT NULL, `Condition` CHAR(255) NOT NULL PRIMARY KEY `Dialog_`, `Control_`, `Action`, `Condition`)",
+        "CREATE TABLE `EventMapping` (`Dialog_` CHAR(72) NOT NULL, `Control_` CHAR(50) NOT NULL, `Event` CHAR(50) NOT NULL, `Attribute` CHAR(50) NOT NULL PRIMARY KEY `Dialog_`, `Control_`, `Event`)",
+        "CREATE TABLE `TextStyle` (`TextStyle` CHAR(72) NOT NULL, `FaceName` CHAR(32) NOT NULL, `Size` SHORT NOT NULL, `Color` LONG, `StyleBits` SHORT PRIMARY KEY `TextStyle`)",
+        "CREATE TABLE `InstallUISequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)",
+        "INSERT INTO `TextStyle` (`TextStyle`, `FaceName`, `Size`, `Color`, `StyleBits`) VALUES ('Titel', 'Tahoma', 12, 255, 1)",
+        "INSERT INTO `Property` (`Property`, `Value`) VALUES ('_BrowseProperty', 'ZIEL')",
+        // Nur ein Ordner mit großen Buchstaben kommt bei der Installation an.
+        "INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('ZIEL', 'ProgramFiles64Folder', 'NYU~1|Nyu Probe')", "UPDATE `Directory` SET `Directory_Parent` = 'ZIEL', `DefaultDir` = '.' WHERE `Directory` = 'Haupt'",
+        "UPDATE `Feature` SET `Display` = 1, `Title` = 'Alles davon' WHERE `Feature` = 'Alles'", "UPDATE `Feature` SET `Display` = 2, `Description` = 'Mehr' WHERE `Feature` = 'Extra'", "UPDATE `Feature` SET `Display` = 0 WHERE `Feature` = 'Selten'"] {
+        run(database, sql);
+    }
+    for (name, attributes, first) in [("Willkommen", 3, "Ja"), ("Wahl", 3, "Baum"), ("Ordner", 3, "Pfad"), ("Laeuft", 1, "Balken"), ("Fertig", 3, "Zu"), ("Abbruch", 3, "Zu"), ("Sicher", 3, "Nein")] {
+        run(database, &text!("INSERT INTO `Dialog` (`Dialog`, `HCentering`, `VCentering`, `Width`, `Height`, `Attributes`, `Title`, `Control_First`, `Control_Cancel`) VALUES ('{name}', 50, 50, 370, 270, {attributes}, '[ProductName] einrichten', '{first}', 'Weg')"));
+    }
+    for (dialog, name, kind, attributes, property, words, next) in [("Willkommen", "Titel", "Text", 3, "", "{\\Titel}Hallo [ProductName]", ""), ("Willkommen", "Ja", "CheckBox", 3, "OK", "Einverstanden", "Weiter"), ("Willkommen", "Weiter", "PushButton", 1, "", "Weiter", "Weg"),
+        ("Willkommen", "Weg", "PushButton", 3, "", "Abbrechen", "Ja"), ("Wahl", "Baum", "SelectionTree", 3, "", "", "Weiter"), ("Wahl", "Weiter", "PushButton", 3, "", "Weiter", ""), ("Wahl", "Mehr", "Text", 3, "", "", ""), ("Wahl", "Suchen", "PushButton", 3, "", "Ordner", ""),
+        ("Ordner", "Pfad", "PathEdit", 11, "_BrowseProperty", "{260}", ""), ("Ordner", "Liste", "DirectoryList", 11, "_BrowseProperty", "", ""), ("Ordner", "Hoch", "PushButton", 3, "", "Hoch", ""), ("Ordner", "Gut", "PushButton", 3, "", "Gut", ""),
+        ("Fertig", "Zu", "PushButton", 3, "", "Fertig", ""), ("Abbruch", "Zu", "PushButton", 3, "", "Zu", ""), ("Sicher", "Ja", "PushButton", 3, "", "Ja", ""), ("Sicher", "Nein", "PushButton", 3, "", "Nein", "")] {
+        run(database, &text!("INSERT INTO `Control` (`Dialog_`, `Control`, `Type`, `X`, `Y`, `Width`, `Height`, `Attributes`, `Property`, `Text`, `Control_Next`) VALUES ('{dialog}', '{name}', '{kind}', 10, 20, 80, 17, {attributes}, '{property}', '{words}', '{next}')"));
+    }
+    for (at, (dialog, name, event, argument, condition)) in [("Willkommen", "Weiter", "NewDialog", "Wahl", "OK = \"1\""), ("Willkommen", "Weiter", "[NAME]", "[ProductName]!", "1"), ("Willkommen", "Weg", "SpawnDialog", "Sicher", "1"), ("Sicher", "Ja", "EndDialog", "Exit", "1"), ("Sicher", "Nein", "EndDialog", "Return", ""),
+        ("Wahl", "Weiter", "EndDialog", "Return", "1"), ("Wahl", "Suchen", "SpawnDialog", "Ordner", "1"), ("Ordner", "Hoch", "DirectoryListUp", "0", "1"), ("Ordner", "Gut", "SetTargetPath", "[_BrowseProperty]", "1"), ("Ordner", "Gut", "EndDialog", "Return", "1"), ("Fertig", "Zu", "EndDialog", "Return", "1"), ("Abbruch", "Zu", "EndDialog", "Exit", "1")].into_iter().enumerate() {
+        run(database, &text!("INSERT INTO `ControlEvent` (`Dialog_`, `Control_`, `Event`, `Argument`, `Condition`, `Ordering`) VALUES ('{dialog}', '{name}', '{event}', '{argument}', '{condition}', {at})"));
+    }
+    for (action, condition) in [("Enable", "OK = \"1\""), ("Disable", "OK <> \"1\"")] {
+        run(database, &text!("INSERT INTO `ControlCondition` (`Dialog_`, `Control_`, `Action`, `Condition`) VALUES ('Willkommen', 'Weiter', '{action}', '{condition}')"));
+    }
+    run(database, "INSERT INTO `EventMapping` (`Dialog_`, `Control_`, `Event`, `Attribute`) VALUES ('Wahl', 'Mehr', 'SelectionDescription', 'Text')");
+    for (name, at) in [("CostInitialize", 1), ("CostFinalize", 2), ("Willkommen", 3), ("Laeuft", 4), ("ExecuteAction", 5), ("Fertig", -1), ("Abbruch", -2)] {
+        run(database, &text!("INSERT INTO `InstallUISequence` (`Action`, `Sequence`) VALUES ('{name}', {at})"));
+    }
+}
+fn talk(machine: &Rc<Machine>, inputs: &[(&'static str, Act)]) -> (u32, Rc<Stage>) {
+    let world: Rc<dyn World> = machine.clone();
+    let database = Database::open(machine.open(PLACE).unwrap(), PLACE, Mode::Read).unwrap();
+    let mut session = Session::new(world, database, PLACE, PLACE, &[]).unwrap();
+    assert!(session.has_dialogs());
+    let stage = Rc::new(Stage { inputs: RefCell::new(inputs.into()), seen: Default::default(), told: Default::default(), machine: machine.clone(), pages: Default::default() });
+    let code = session.talk(stage.clone());
+    assert!(stage.inputs.borrow().is_empty(), "{:?}", stage.seen.borrow());
+    (code, stage)
+}
+#[test]
+fn dialogs() {
+    let machine = Machine::new();
+    let mut database = package(0);
+    with_dialogs(&mut database);
+    place(&machine, &mut database, PLACE);
+    machine.folders(r"C:\Eigene\Programme\");
+    let before = machine.shape();
+    // Gesperrt tut der Knopf nichts. Beim Abbrechen erst Nein, dann Ja.
+    let (code, stage) = talk(&machine, &[("Weiter", Act::Press), ("", Act::Close), ("Nein", Act::Press), ("Weg", Act::Press), ("Ja", Act::Press), ("Zu", Act::Press)]);
+    assert_eq!((code, stage.seen.borrow().join(" ")), (1602, "Willkommen Sicher Willkommen Sicher Abbruch".into()));
+    assert_eq!(machine.shape(), before);
+    let pages = stage.pages.borrow();
+    let first = &pages["Willkommen"];
+    assert_eq!(first.items.iter().map(|one| &*one.name).collect::<Vec<_>>(), ["Ja", "Weiter", "Weg", "Titel"]);
+    assert!(first.title.ends_with(" einrichten") && !first.items[1].enabled && first.items[3].text.starts_with("Hallo ") && first.items[3].style.as_ref().unwrap().size == 12);
+    drop(pages);
+    // Ein anderer Ordner und ein Merkmal weniger
+    let (code, stage) = talk(&machine, &[("Ja", Act::Type("1")), ("Weiter", Act::Press), ("Baum", Act::Feature("Extra", false)), ("Suchen", Act::Press), ("Pfad", Act::Type(r"C:\Eigene\..\Windows")), ("Gut", Act::Press), ("Pfad", Act::Type(r"C:\Eigene\Programme")), ("Hoch", Act::Press),
+        ("Liste", Act::Type("Programme")), ("Liste", Act::Open), ("Gut", Act::Press), ("Weiter", Act::Press), ("Zu", Act::Press)]);
+    assert_eq!(code, 0, "{:?} {}", stage.seen.borrow(), log(&machine));
+    assert_eq!(stage.told.borrow().len(), 1, "Der falsche Ordner bleibt nicht unbemerkt");
+    let seen = stage.seen.borrow().join(" ");
+    assert!(seen.contains(r#"("ADDLOCAL", "Alles")"#) && seen.contains(r#"("NAME", "#) && seen.contains(r#"("OK", "1")"#) && !seen.contains("ProgramFiles64Folder") && !seen.contains("TARGETDIR") && !seen.contains("Laeuft") && seen.ends_with("Fertig"), "{seen}");
+    assert!(machine.data(r"C:\Eigene\Programme\Nyu App.exe").is_some() && machine.data(r"C:\Eigene\Programme\Unter\zusatz.txt").is_none(), "{seen} {}", log(&machine));
+    let pages = stage.pages.borrow();
+    let tree = &pages["Wahl"].items[0].branches;
+    assert_eq!(tree.iter().map(|one| (&*one.title, one.depth, one.on)).collect::<Vec<_>>(), [("Alles davon", 0, true), ("Extra", 1, false)]);
+    assert!(pages["Wahl"].items.iter().any(|one| one.text == "Mehr"));
+}
