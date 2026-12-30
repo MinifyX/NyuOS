@@ -652,6 +652,21 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 
 - Die Reihenfolge richtet sich danach, was viele andere freischaltet: 32-Bit und Installer, Ton, dann Chromium. Wann was gebaut wird, steht in Abschnitt 6.
 
+**Als Nächstes sollen laufen (Mini, 30.12.2026).** Diese Liste geht der Tabelle darunter vor. Installiert und ausprobiert wird in der Test-VM, anmelden tut sich nur Mini.
+
+| Platz | Programm | Stand | Was noch fehlt |
+|---|---|---|---|
+| 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
+| 1 | UwUMail | Installiert und startet, das Fenster bleibt leer | WebView2 meldet `0x80070057` |
+| 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
+| 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
+| 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
+| 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
+| 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
+| 4 | Microsoft Office | Vorarbeiten fertig | siehe „Microsoft Office“ in Abschnitt 15 |
+| 5 | Microsoft Store | offen | Der Store selbst läuft nicht. Zu klären ist, wie Programme von dort trotzdem auf NyuOS kommen, ohne die Lizenzprüfung zu umgehen |
+| 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
+
 **Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
 
 | Stufe | Programme | Dann geht auch |
