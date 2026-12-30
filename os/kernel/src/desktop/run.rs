@@ -601,11 +601,13 @@ impl Desktop {
     pub fn run_content(&self, canvas: &mut Canvas, cache: &mut TextCache, inks: Inks, under: Option<Part>) {
         let Some((run, area)) = self.run() else { return };
         let (field, parts, warns) = (Run::field(&area), run.parts(&area), run.warns());
+        // Auf dunklem Glas heller, wie in den Fragen
+        let danger = if inks.ink == 0xffffff { grafik::mix(DANGER, 0xffffff, 130) } else { DANGER };
         let lit = |part: Part| run.is_on(part) && (under == Some(part) || run.focus == part);
         let center = |place: &Rect, font: &grafik::Font, size: i32| place.top + (place.height() + 1 - font.line(size)) / 2;
         canvas.text(cache, &BOLD, 16, area.left + PAD + 6, area.top + PAD + (32 - BOLD.line(16)) / 2, "Ausführen", inks.ink);
         let bad = matches!(run.answer, Answer::Missing(_) | Answer::Far | Answer::Long) && !warns;
-        paint::field(canvas, &field, 11, 2, (if bad { DANGER } else { inks.ink }, 255), inks.field);
+        paint::field(canvas, &field, 11, 2, (if bad { danger } else { inks.ink }, 255), inks.field);
         let place = Run::place(&area);
         if run.text.is_empty() {
             canvas.text_within(cache, &CONSOLE, SIZE, place.room.left, center(&field, &CONSOLE, SIZE), place.room.width(), "Programm, Ordner oder Adresse", inks.faint);
@@ -619,14 +621,14 @@ impl Desktop {
         };
         let top = field.bottom + 10 + (HIT - 36) / 2;
         let warning = |canvas: &mut Canvas, cache: &mut TextCache, title: &str, about: &str| {
-            sign(canvas, sign::WARNING, field.left + 9, top + 6, 24, DANGER);
+            sign(canvas, sign::WARNING, field.left + 9, top + 6, 24, danger);
             two(canvas, cache, field.left + 45, top, title, about);
         };
         match &run.answer {
             _ if warns => {
                 let card = Rect::sized(field.left, field.bottom + 12, field.width(), WARN);
                 paint::plate(canvas, &card, 12, inks.hover);
-                sign(canvas, sign::WARNING, card.left + 14, card.top + 12, 22, DANGER);
+                sign(canvas, sign::WARNING, card.left + 14, card.top + 12, 22, danger);
                 let (left, right) = (card.left + 48, card.right - 14);
                 canvas.text_within(cache, &BOLD, TEXT_SIZE, left, card.top + 13, right - left, "Das hast du aus dem Browser kopiert", inks.ink);
                 const WHY: &str = "Eine echte Webseite verlangt nie, dass du hier etwas einfügst. Mit solchen Befehlen kommen Schadprogramme auf den Rechner.";

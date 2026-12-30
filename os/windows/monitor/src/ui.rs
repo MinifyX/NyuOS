@@ -201,7 +201,7 @@ impl<'a> Ui<'a> {
     }
     /// Knopf oder Karte zum Anklicken: unter der Maus etwas dunkler, mit der Tastatur gewählt ein Rahmen
     pub fn raised(&self, area: &Rect, radius: i32, action: Action, height: Height) {
-        let back = if self.hot(action) { ELEVATED } else { SURFACE };
+        let back = gui::back(self.hot(action), height);
         self.lift(area, radius, back, height);
         if self.focused(action) {
             self.round(area, radius, back, CONTROL);

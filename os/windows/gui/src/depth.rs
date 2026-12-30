@@ -3,7 +3,7 @@
 use crate::{fill, IntersectClipRect, NyuDrawPixels, NyuPercent, RestoreDC, SaveDC};
 use alloc::vec::Vec;
 pub use grafik::depth::Height;
-use grafik::{depth::Tile, Rect, Scale};
+use grafik::{depth::Tile, theme, Rect, Scale};
 
 /// Ecken von Karten, Knöpfen und der Inhaltsfläche
 pub const CARD_RADIUS: i32 = 17;
@@ -14,6 +14,14 @@ const SHEET: i32 = 10;
 /// So hoch reicht der farbige Schein.
 const SHINE: i32 = 300;
 
+/// Farbe von etwas zum Anklicken, unter der Maus eine andere. Einen Schatten sieht man im Dunkeln kaum, dort hebt sich ein Knopf durch seine Farbe ab.
+pub fn back(hot: bool, height: Height) -> u32 {
+    match (hot, grafik::is_dark() && height == Height::Button) {
+        (false, false) => theme::SURFACE,
+        (true, true) => theme::BORDER,
+        _ => theme::ELEVATED,
+    }
+}
 /// Fertige schwebende Flächen: Größe, Ecken, Maßstab, Farbe und Höhe
 type Floating = ((i32, i32), i32, i32, u32, Height, Tile);
 static FLOATING: client::Mutex<Vec<Floating>> = client::Mutex::new(Vec::new());
