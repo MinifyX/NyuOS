@@ -2,6 +2,19 @@
 
 Wer Windows kennt, findet sich schnell zurecht. Diese Seite zeigt, wo was ist.
 
+## Beim ersten Start
+
+NyuOS stellt dir sechs kurze Seiten. Überall ist schon etwas Gutes gewählt, du kannst also einfach auf „Weiter“ klicken.
+
+1. **Hallo:** Tastatur und Zeitzone. Weißt du nicht, welche Tastatur du hast, hilft „Erkennen“. Den Ort suchst du mit dem Namen einer Stadt.
+2. **Konto:** dein Name, ein Kennwort, wenn du willst, und dazu eine PIN.
+3. **Name des PCs:** So findest du ihn im Netzwerk wieder. Klick einen Vorschlag an und tippe gleich weiter.
+4. **Aussehen:** hell, gedämpft, dunkel oder nach Uhrzeit, dazu Hintergrund und Farbe. Du siehst es sofort.
+5. **Schutz:** Virenschutz und die Liste der zuletzt benutzten Dateien.
+6. **Fertig:** noch einmal alles auf einen Blick.
+
+Alles davon änderst du später in den Einstellungen. Schaltest du den PC mittendrin aus, kommt die Einrichtung beim nächsten Start wieder.
+
 ## Anmelden
 
 Nach dem Start siehst du eine Uhr. Drück eine Taste oder klick, dann kommt das Anmelden. Hat dein Konto kein Kennwort, genügt der Knopf.

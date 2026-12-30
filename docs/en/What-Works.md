@@ -12,6 +12,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 **User interface**
 
+- A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.

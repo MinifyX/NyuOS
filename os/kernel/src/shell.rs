@@ -89,6 +89,19 @@ fn welcome() {
     if let Err(message) = launch(OPENER, "/anmeldung") {
         println!("Autostart: {message}");
     }
+    if accounts::wants_setup() {
+        if let Err(message) = set_up(&user) {
+            println!("Einrichtung: {message}");
+        }
+    }
+}
+/// Die Ersteinrichtung bekommt Administratorrechte ohne Karte: Sie gehört zu NyuOS, und noch hat niemand etwas anderes gestartet.
+fn set_up(user: &accounts::User) -> Result<(), String> {
+    let path = desktop::start::SETTINGS;
+    let file = fat::open(&path.encode_utf16().collect::<Vec<_>>()).map_err(|status| format!("{path}: {}", status.text()))?;
+    let token = Arc::new(accounts::admin_token(user.id).map_err(|status| String::from(status.text()))?);
+    Process::launch(Launch { name: "Einstellungen", path, file: &file, arguments: "/einrichten", directory: &user.home(), token, tab: None, session: process::new_session(), ends: [None, None, None], chosen: true })
+        .map(drop).map_err(|status| String::from(status.text()))
 }
 /// Ist dieser Benutzer angemeldet? Vor dem ersten Anmelden ist es niemand.
 pub fn is_here(id: u32) -> bool {
