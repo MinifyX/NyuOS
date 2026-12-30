@@ -4,10 +4,10 @@
 use crate::files::wide;
 use alloc::{boxed::Box, collections::VecDeque, rc::Rc, string::String, vec::Vec};
 use core::{cell::{Cell, RefCell}, ptr::null};
-use grafik::{Point, Rect};
+use grafik::{theme::{ACCENT, BORDER, CANVAS, INK, MUTED, SURFACE}, Point, Rect};
 use gui::*;
 use msikern::install::dialog::{Choice, Input, Item, Kind, Page, Screen, Style};
-use nt::{SignedWord, Word};
+use nt::{window::{INFO_WORDS, TINTED}, SignedWord, Word};
 
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
@@ -602,33 +602,70 @@ impl Screen for Windows {
 /// Die eigene Anzeige: was gerade geschieht, ein Balken und „Abbrechen“
 pub struct Progress {
     window: u64,
-    bar: u64,
-    label: u64,
-    stopped: Box<Cell<bool>>,
+    view: Box<View>,
     total: Cell<i32>,
     done: Cell<i32>,
+}
+/// Was in der Anzeige steht. Die Fensterfunktion liest es über einen Zeiger.
+struct View {
+    stopped: Cell<bool>,
+    title: String,
+    what: String,
+    now: RefCell<String>,
+    /// Von 1000
+    share: Cell<u64>,
+    font: u64,
+}
+const PROGRESS_SIZE: [i32; 2] = [460, 196];
+const CARD: Rect = Rect { left: 20, top: 70, right: 440, bottom: 134 };
+const BAR: Rect = Rect { left: 36, top: 110, right: 424, bottom: 118 };
+/// Ein Pfeil in eine Schale
+const ARROW: [&[(i32, i32)]; 3] = [&[(80, 20), (80, 105)], &[(48, 73), (80, 105), (112, 73)], &[(25, 110), (25, 140), (135, 140), (135, 110)]];
+impl View {
+    unsafe fn paint(&self, window: u64) {
+        let mut info = [0; INFO_WORDS];
+        client::ntdll::NtUserGetDesktopInfo(&mut info);
+        let tint = (info[19] & TINTED != 0).then_some(info[19] & 0xff_ffff);
+        let washed = |rgb: u32| grafik::washed(rgb, tint);
+        let blue = tint.map_or(0x2f8fe0, grafik::readable);
+        let mut paint = Paint::default();
+        let dc = BeginPaint(window, &mut paint);
+        fill(dc, &gui::size(window), color(washed(CANVAS)));
+        let mark = Rect::sized(20, 18, MARK, MARK);
+        shine(dc, (mark.left + MARK / 2, mark.top + MARK / 2), washed(CANVAS), blue);
+        draw_sign(dc, &mark, blue, &ARROW);
+        SetBkMode(dc, 1);
+        let write = |font: u64, area: Rect, ink: u32, text: &str| {
+            let text: Vec<u16> = text.encode_utf16().collect();
+            SelectObject(dc, font);
+            SetTextColor(dc, color(washed(ink)));
+            // Eine Zeile, ohne Unterstriche, am Ende mit Punkten
+            DrawTextW(dc, text.as_ptr(), text.len() as i32, &mut { area }, 0x8824);
+        };
+        let normal = GetStockObject(NORMAL_FONT);
+        write(self.font, Rect::new(68, 14, 440, 38), INK, &self.title);
+        write(normal, Rect::new(68, 37, 440, 58), MUTED, &self.what);
+        float(dc, &CARD, CARD_RADIUS, washed(SURFACE), Height::Card);
+        write(normal, Rect::new(BAR.left, 80, BAR.right, 102), INK, &self.now.borrow());
+        SelectObject(dc, normal);
+        draw_picture(dc, &BAR, washed(SURFACE), |canvas| grafik::progress(canvas, &Rect::sized(0, 0, BAR.width(), BAR.height()), (self.share.get(), 1000), (washed(ACCENT), washed(BORDER)), None));
+        EndPaint(window, &paint);
+    }
 }
 impl Progress {
     pub fn new(title: &str, what: &str, stops: bool) -> Progress {
         unsafe {
             register(PROGRESS_CLASS, progress);
-            let window = frame(PROGRESS_CLASS, title, [440, 136], None, 0);
-            let stopped = Box::new(Cell::new(false));
-            SetWindowLongPtrW(window, -21, &raw const *stopped as i64);
-            let make = |class: &str, text: &str, style: u32, [x, y, width, height]: [i32; 4], number: u64| {
-                let handle = CreateWindowExW(0, wide(class).as_ptr(), wide(text).as_ptr(), CHILD | style, x, y, width, height, window, number, 0, 0);
-                SendMessageW(handle, 0x30, GetStockObject(NORMAL_FONT), 0);
-                handle
-            };
-            make("Static", what, 0x4080, [18, 16, 404, 20], 0);
-            let label = make("Static", "", 0x4080, [18, 38, 404, 20], 0);
-            let bar = make("msctls_progress32", "", 0, [18, 66, 404, 12], 0);
-            SendMessageW(bar, 0x406, 0, 1000);
+            let window = frame(PROGRESS_CLASS, title, PROGRESS_SIZE, None, 0);
+            let bold = Style { face: "Segoe UI".into(), size: 12, bits: 1, color: 0 };
+            let view = Box::new(View { stopped: Cell::new(false), title: title.into(), what: what.into(), now: RefCell::new("Bereitet vor".into()), share: Cell::new(0), font: font(&bold) });
+            SetWindowLongPtrW(window, -21, &raw const *view as i64);
             if stops {
-                make("Button", "Abbrechen", TAB, [322, 92, 100, 32], 2);
+                let button = CreateWindowExW(0, wide("Button").as_ptr(), wide("Abbrechen").as_ptr(), CHILD | TAB, 330, 148, 110, 32, window, 2, 0, 0);
+                SendMessageW(button, 0x30, GetStockObject(NORMAL_FONT), 0);
             }
             ShowWindow(window, 5);
-            let new = Progress { window, bar, label, stopped, total: Cell::new(0), done: Cell::new(0) };
+            let new = Progress { window, view, total: Cell::new(0), done: Cell::new(0) };
             new.pump();
             new
         }
@@ -637,8 +674,9 @@ impl Progress {
         self.window
     }
     pub fn name(&self, text: &str) {
-        if !text.is_empty() {
-            unsafe { SetWindowTextW(self.label, wide(text).as_ptr()) };
+        if !text.is_empty() && *self.view.now.borrow() != text {
+            self.view.now.replace(text.into());
+            unsafe { InvalidateRect(self.window, &CARD, 0) };
         }
     }
     /// `[0, alle, …]` fängt neu an, `[2, Schritte, …]` geht weiter.
@@ -651,8 +689,10 @@ impl Progress {
             2 => self.done.set(self.done.get().saturating_add(number)),
             _ => return,
         }
-        let part = i64::from(self.done.get().max(0)) * 1000 / i64::from(self.total.get().max(1));
-        unsafe { SendMessageW(self.bar, 0x402, part.min(1000) as u64, 0) };
+        let part = (i64::from(self.done.get().max(0)) * 1000 / i64::from(self.total.get().max(1))).min(1000) as u64;
+        if self.view.share.replace(part) != part {
+            unsafe { InvalidateRect(self.window, &BAR, 0) };
+        }
     }
     /// Lässt das Fenster zu Wort kommen. `false`: Jemand will abbrechen.
     pub fn pump(&self) -> bool {
@@ -665,7 +705,7 @@ impl Progress {
                 }
             }
         }
-        !self.stopped.get()
+        !self.view.stopped.get()
     }
 }
 impl Drop for Progress {
@@ -673,22 +713,25 @@ impl Drop for Progress {
         unsafe {
             SetWindowLongPtrW(self.window, -21, 0);
             DestroyWindow(self.window);
+            DeleteObject(self.view.font);
         }
     }
 }
 unsafe extern "system" fn progress(window: Word, message: u32, first: Word, second: SignedWord) -> SignedWord {
     let handle = client::sign(window);
+    let view = (GetWindowLongPtrW(handle, -21) as usize as *const View).as_ref();
     // Schließen geht nur, wo es auch den Knopf gibt.
     let stops = message == 0x10 && GetDlgItem(handle, 2) != 0 || message == 0x111 && first as usize & 0xffff == 2;
-    if stops {
-        if let Some(stopped) = (GetWindowLongPtrW(handle, -21) as usize as *const Cell<bool>).as_ref() {
-            stopped.set(true);
+    match (message, view) {
+        (0xf, Some(view)) => view.paint(handle),
+        (0x10 | 0x111, Some(view)) if stops => {
+            view.stopped.set(true);
             EnableWindow(GetDlgItem(handle, 2), 0);
         }
-        return 0;
+        // Gemalt wird alles in `paint`, sonst blinkt es.
+        (0x14, Some(_)) => return 1,
+        (0x10, _) => {}
+        _ => return DefWindowProcW(handle, message, first.into(), second.into()) as SignedWord,
     }
-    if message == 0x10 {
-        return 0;
-    }
-    DefWindowProcW(handle, message, first.into(), second.into()) as SignedWord
+    0
 }

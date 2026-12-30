@@ -314,8 +314,8 @@ fn carry_out(order: &Order, mut machine: Machine, copy: &str) -> u32 {
         }
     }
     if order.level > Level::Silent {
-        let does = if removes { "wird entfernt" } else if order.what == What::Admin { "wird ausgepackt" } else { "wird eingerichtet" };
-        *machine.progress.borrow_mut() = Some(Progress::new(&name, &format!("„{name}“ {does}."), order.asks || order.level == Level::Basic));
+        let does = if removes { "Wird entfernt" } else if order.what == What::Admin { "Wird ausgepackt" } else { "Wird installiert" };
+        *machine.progress.borrow_mut() = Some(Progress::new(&name, does, order.asks || order.level == Level::Basic));
     }
     let code = session.install();
     drop(session);
