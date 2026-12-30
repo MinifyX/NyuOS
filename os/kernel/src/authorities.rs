@@ -6,8 +6,8 @@
 //!
 //! Programme lesen die Listen auch. Damit niemand die neuen aufhält, indem er die alten offen lässt, liegen sie erst als `.neu` da. Die liest nur
 //! der Kernel, und für ihn gelten sie sofort. Für alle anderen ersetzen sie die alten, sobald es geht.
-use crate::{fat::{self, Request}, helper, network, println, scheduler::{self, sleep_until, NORMAL}, security::Token, time::{self, SystemTime, SECOND}};
-use alloc::{format, vec::Vec};
+use crate::{fat::{self, Request}, helper, network, println, scheduler::{self, sleep_until, Mutex, NORMAL}, security::Token, time::{self, SystemTime, SECOND}};
+use alloc::{format, sync::Arc, vec::Vec};
 use nt::{access::*, Status};
 use krypto::hash::{Hash, Sha256};
 use zert::{lists::{self, ANCHOR}, Roots};
@@ -33,9 +33,20 @@ fn wide(text: &str) -> Vec<u16> {
 fn load(place: &str) -> Vec<u8> {
     ["neu", "bin"].iter().find_map(|end| fat::open(&wide(&format!("{place}.{end}"))).and_then(|file| file.load()).ok()).unwrap_or_default()
 }
+/// Fast ein halbes Megabyte. Das bei jeder Unterschrift neu vom Datenträger zu lesen, dauerte länger als die Prüfung.
+static KEPT: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
 /// Womit der Kernel Unterschriften von Programmen prüft
-pub fn roots() -> Roots {
-    Roots::for_programs(load(ROOTS)).with_blocked(load(BLOCKED))
+pub fn roots() -> Arc<Roots> {
+    let mut kept = KEPT.lock();
+    if let Some(roots) = &*kept {
+        return roots.clone();
+    }
+    let roots = Arc::new(Roots::for_programs(load(ROOTS)).with_blocked(load(BLOCKED)));
+    // Ging das Lesen schief, dann beim nächsten Mal noch einmal.
+    if roots.raw().next().is_some() {
+        *kept = Some(roots.clone());
+    }
+    roots
 }
 /// Wer bei Programmen als Aussteller gilt und wen davon der Kernel selbst von Microsoft hat, für `watch`
 pub fn listed() -> (Roots, Vec<u8>) {
@@ -49,6 +60,7 @@ fn pass_on(place: &str) -> Result<(), Status> {
 }
 fn keep(place: &str, bytes: &[u8]) -> Result<(), Status> {
     fat::replace(&format!("{place}.neu"), &format!("{place}.tmp"), bytes)?;
+    *KEPT.lock() = None;
     // Die Liste gilt schon, auch wenn das nicht klappt.
     let _ = pass_on(place);
     Ok(())
@@ -130,7 +142,11 @@ pub fn test() {
     fat::replace(r"C:\Test\Aussteller.bin", r"C:\Test\Aussteller.tmp", b"alt").unwrap();
     // Wer die alte offen lässt, hält die neue nicht auf.
     let held = crate::selftest::disk::open(r"C:\Test\Aussteller.bin").unwrap();
+    // Bis dahin liest der Kernel seine Listen nur einmal, danach gelten die neuen sofort.
+    let before = roots();
+    assert!(before.raw().count() > 300 && Arc::ptr_eq(&before, &roots()));
     assert!(renew(PLACES, &anchor).unwrap() == [true; 2]);
+    assert!(!Arc::ptr_eq(&before, &roots()));
     let new = load(PLACES[0]);
     assert!(lists::time_of(&new) == Some(THEN) && read(r"C:\Test\Aussteller.bin") == b"alt");
     drop(held);
