@@ -994,23 +994,27 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
     let (left, right) = (side(client) + EDGE, client.right - EDGE);
     let narrow = side(client) == 0;
     let back = app.content_items(client, Vec::new()).into_iter().find(|item| item.1 == Action::Back);
-    if let Some((area, action)) = back {
-        if narrow && app.page < SUB {
-            app.button(dc, &area, action, "‹");
-        } else {
-            let focus = app.keys && app.focus == action;
-            if focus || app.hot == Some(action) {
-                round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
-            }
-            gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
-            if app.has_crumbs(client) {
-                write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.parent()), LINE);
-                gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
+    // Erst der Schein, dann alles, was darauf liegt.
+    let title = |scroll: i32| {
+        let from = head(dc, app, client, start, scroll);
+        if let Some((area, action)) = back {
+            if narrow && app.page < SUB {
+                app.button(dc, &area, action, "‹");
+            } else {
+                let focus = app.keys && app.focus == action;
+                if focus || app.hot == Some(action) {
+                    round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
+                }
+                gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
+                if app.has_crumbs(client) {
+                    write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.parent()), LINE);
+                    gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+                }
             }
         }
-    }
-    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
-    let title = |scroll: i32| write(dc, large, Rect::new(head(dc, app, client, start, scroll), 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+        write(dc, large, Rect::new(from, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+    };
     if app.gallery_bottom(client).is_some() {
         return app.paint_all(dc, client);
     }
