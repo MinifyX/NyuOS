@@ -1191,6 +1191,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             ((*limits)[6], (*limits)[7]) = (480, 380);
         }
         0x113 if first == TICK => ticked(window),
+        // Umschalt+F10 ist dasselbe wie die Menütaste.
+        0x100 | 0x104 if first == 0x79 && GetKeyState(0x10) < 0 => key(window, 0x5d),
         0x100 => key(window, first as u32),
         0x102 => typed(window, first as u32),
         // WM_SYSKEYDOWN: Alt mit Enter, sonst was dort liegt

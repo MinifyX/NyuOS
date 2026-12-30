@@ -1295,6 +1295,14 @@ def change_shortcuts(port, path):
     time.sleep(1)
     type_keys(port, "k u r y ret")
     shot("ordner")
+    # Umschalt+F10 öffnet das Menü zum Ordner. Darin steht „Kopieren“ als Zweites.
+    type_keys(port, "shift+f10")
+    shot("menue")
+    type_keys(port, "down right ret")
+    time.sleep(0.5)
+    type_keys(port, "ctrl+v")
+    time.sleep(1)
+    shot("kopiert")
     type_keys(port, "alt+f4")
     time.sleep(0.5)
     type_keys(port, "meta_l+e")
@@ -1590,6 +1598,8 @@ def run_test(boot, name, broken_sector):
                     raise ValueError(f"Tastenkürzel nicht gespeichert: {lines}")
                 if content.get("Benutzer/Nutzer/kurz") != {} or any(name.startswith("Benutzer/Nutzer/Neuer Ordner") for name in content):
                     raise ValueError("F7 legt in „Dateien“ keinen Ordner an, oder das alte Kürzel tut es noch")
+                if not any(name.startswith("Benutzer/Nutzer/kurz ") for name in content):
+                    raise ValueError("Umschalt+F10 öffnet in „Dateien“ kein Menü, oder „Kopieren“ darin tut nichts")
             if name == "vorlage":
                 if content.get("Windows/Kuerzel.txt") != "NyuOS Tastenkürzel 1\r\n000003e8 vorlage 1\r\n".encode():
                     raise ValueError(f"Vorlage nicht gespeichert: {content.get('Windows/Kuerzel.txt')}")
