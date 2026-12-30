@@ -321,6 +321,7 @@ fn arranged(id: u32, sides: [u32; 2]) {
         assert_eq!(d.stale(&all), None, "{sides:?}");
         // Jeder zeigt seinen eigenen Hintergrund, von der ersten Zeile an.
         d.minimize(id);
+        d.end_flights();
         d.to(5, 5);
         d.compose(&all);
         for at in 1..3 {
@@ -524,6 +525,7 @@ pub fn test_screens() {
             d.set_bar(bar::Look::default());
             // Gezeichnet kommt überall genau der Hintergrund dieses Bildschirms heraus.
             d.minimize(id);
+            d.end_flights();
             d.to(5, 5);
             d.dirty.clear();
             d.compose(&d.all());

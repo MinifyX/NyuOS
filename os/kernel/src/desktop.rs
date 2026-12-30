@@ -788,7 +788,7 @@ pub fn wait_drawn() {
     let mut quiet = 0;
     while quiet < 2 {
         scheduler::sleep_until(time::now() + SECOND / 4);
-        quiet = if with(|desktop| desktop.dirty.is_empty() && desktop.passage.is_none()).unwrap_or(true) { quiet + 1 } else { 0 };
+        quiet = if with(|desktop| desktop.dirty.is_empty() && desktop.passage.is_none() && desktop.row.flights.is_empty()).unwrap_or(true) { quiet + 1 } else { 0 };
     }
 }
 
@@ -988,6 +988,10 @@ impl Desktop {
             return Ok(());
         }
         let (old_client, client) = (window.client(), client_of(&frame, style));
+        if window.frame != frame {
+            self.drop_glide(id);
+        }
+        let window = self.find(id).ok_or(Status::INVALID_HANDLE)?;
         let size = |client: &Rect| (client.width().max(0), client.height().max(0));
         let resized = size(&old_client) != size(&client);
         // Liegt es jetzt zum größten Teil auf einem Bildschirm mit anderer Größe, zeichnet das Programm dafür neu.
@@ -1220,6 +1224,7 @@ impl Desktop {
         let Some(window) = self.window(id) else { return };
         let (area, parent) = (window.area(), window.parent);
         window.style = window.style & !clear | set;
+        self.end_flight(id);
         self.damage(area);
         self.damage_taskbar();
         self.let_go(id);
@@ -1254,6 +1259,10 @@ impl Desktop {
         crate::sound::events::play(self.session, nt::sounds::number(event));
     }
     fn maximize(&mut self, id: u32, on: bool) {
+        self.glide(id, |own| own.fill(id, on));
+    }
+    /// Dasselbe ohne Bewegung
+    fn fill(&mut self, id: u32, on: bool) {
         let work = self.find(id).map_or(self.bounds, |window| self.work_on(self.screen_of(&window.frame)));
         let Some(window) = self.window(id) else { return };
         if window.has(MAXIMIZED) == on {
@@ -1414,17 +1423,19 @@ impl Desktop {
             Act::ScreenLeft | Act::ScreenRight => self.carry_over(id, act == Act::ScreenRight),
             Act::Up if can(MAXIMIZABLE) => self.maximize(id, true),
             Act::Down if maximized => self.maximize(id, false),
-            Act::Down if snapped && normal != frame => drop(self.set_frame(id, normal)),
+            Act::Down if snapped && normal != frame => drop(self.glide(id, |own| own.set_frame(id, normal))),
             Act::Down if can(MINIMIZABLE) => self.minimize(id),
             Act::Left | Act::Right if can(RESIZABLE) => {
                 let before = if maximized || snapped { normal } else { frame };
-                self.maximize(id, false);
-                // Reicht der Speicher nicht, bleibt es, wo es ist.
-                if self.set_frame(id, self.half_on(screen, act == Act::Right)).is_ok() {
-                    if let Some(window) = self.window(id) {
-                        window.normal = before;
+                self.glide(id, |own| {
+                    own.fill(id, false);
+                    // Reicht der Speicher nicht, bleibt es, wo es ist.
+                    if own.set_frame(id, own.half_on(screen, act == Act::Right)).is_ok() {
+                        if let Some(window) = own.window(id) {
+                            window.normal = before;
+                        }
                     }
-                }
+                });
             }
             _ => {}
         }
@@ -2061,13 +2072,18 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
             let style = window.style & !BARE | if bare == SET_BARE { BARE } else { 0 };
             desktop.reshape(id, window.frame, style)?;
         }
-        if flags & SET_RESTORED != 0 {
-            desktop.set_style(id, MINIMIZED, 0)?;
-            desktop.maximize(id, false);
-        }
-        if flags & SET_MAXIMIZED != 0 {
-            desktop.set_style(id, MINIMIZED, 0)?;
-            desktop.maximize(id, true);
+        for (_, on) in [(SET_RESTORED, false), (SET_MAXIMIZED, true)].into_iter().filter(|one| flags & one.0 != 0) {
+            if desktop.find(id).is_some_and(|w| w.has(VISIBLE) && w.has(MINIMIZED)) {
+                let mut shown = Ok(());
+                desktop.begin_flight(id, |own| {
+                    shown = own.set_style(id, MINIMIZED, 0);
+                    own.fill(id, on);
+                });
+                shown?;
+            } else {
+                desktop.set_style(id, MINIMIZED, 0)?;
+                desktop.maximize(id, on);
+            }
         }
         if flags & SET_ENABLED != 0 {
             desktop.set_style(id, DISABLED, 0)?;
@@ -2079,7 +2095,11 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
             desktop.hide(id, VISIBLE, 0);
         }
         if flags & SET_MINIMIZED != 0 {
-            desktop.hide(id, 0, MINIMIZED | VISIBLE);
+            if desktop.find(id).is_some_and(Window::is_shown) {
+                desktop.begin_flight(id, |own| own.hide(id, 0, MINIMIZED));
+            } else {
+                desktop.hide(id, 0, MINIMIZED | VISIBLE);
+            }
         }
         if flags & SET_SHOWN != 0 {
             let foreign = desktop.is_foreign(process);
