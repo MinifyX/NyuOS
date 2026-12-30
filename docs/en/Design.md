@@ -51,6 +51,8 @@ Motion answers something a person did, or shows that the system is waiting.
 
 - Nothing that has a destination moves at a constant speed. It starts fast and arrives gently, with the curve `cubic-bezier(0.16, 1, 0.3, 1)`.
 - A check mark is written in 380 ms as if with a pen, first the short stroke, then the long one. It disappears right away.
+- A progress bar shows the share of time, not of bytes, and never goes back while copying. One sentence below says how long it will take, as a range when in doubt.
+- The rainbow runs through the bar once in 1.1 s, at most every 3 s and only when something really got done.
 - Motion never holds you up. Typing and clicking work right away, even in the middle of it.
 - With "Weniger Bewegung" (reduce motion) in the settings it goes away.
 
@@ -66,6 +68,8 @@ The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example ther
 
 Short and direct. Buttons are named after what they do.
 
+- Going back always leads to the page you saw before, at the same spot. Even when a button took you to a completely different section. In front of the title you see where it leads.
+- A choice tells what it does without an explanation: "Erkennbar" (recognizable) and "Unerkannt" (unrecognized), not "real" and "random".
 - Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
 - An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
 

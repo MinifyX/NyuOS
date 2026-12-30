@@ -187,6 +187,12 @@ impl Page {
     fn rules(&self, page: usize) -> Option<&Rules> {
         if page == NEW_AGENT { self.draft.as_ref() } else { self.agents.iter().find(|one| one.0 == self.chosen).map(|one| &one.1) }
     }
+    pub fn shown(&self) -> u32 {
+        self.chosen
+    }
+    pub fn show(&mut self, agent: u32) {
+        self.chosen = agent;
+    }
     pub fn has(&self, page: usize) -> bool {
         page == AGENTS || self.rules(page).is_some()
     }
@@ -579,7 +585,7 @@ pub unsafe fn settle(window: u64) {
     let Some(app) = app(window) else { return };
     app.hot = None;
     if !app.agents.has(app.page) {
-        return crate::act(window, Action::Page(AGENTS));
+        return crate::act(window, Action::Back);
     }
     if !app.items(&size(window)).iter().any(|item| item.1 == app.focus) {
         app.focus = app.home();

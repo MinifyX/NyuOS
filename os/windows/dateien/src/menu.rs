@@ -167,7 +167,7 @@ pub unsafe fn more_columns(window: u64) {
 /// Rechtsklick
 pub unsafe fn context(window: u64) {
     let Some(app) = app(window) else { return };
-    let (selected, bin) = (app.pane().selected().count(), app.pane().place == Place::Bin);
+    let (selected, bin) = (app.pane().selected().count(), matches!(app.pane().place, Place::Bin | Place::Network) || app.pane().place.is_server());
     let only = app.pane().only().cloned();
     // Mit der Umschalttaste kommen wie bei Windows auch die selteneren Einträge.
     let rare = GetKeyState(0x10) < 0;
@@ -198,7 +198,9 @@ pub unsafe fn context(window: u64) {
         Line::more("Öffnen mit", with)
     };
     let send = || Line::more("Senden an", Offers::lines(&app.offers.send, Action::Send, |one| plain(&one.0)));
-    if app.pane().place == Place::Start {
+    if app.pane().place == Place::Network || app.pane().place.is_server() {
+        all = net::context(app);
+    } else if app.pane().place == Place::Start {
         all = start::context(app, app.can(Action::OpenWith).then(with), send(), if selected > 0 { extra() } else { Vec::new() });
     } else if app.desk.is_some() && only.as_ref().is_some_and(Entry::is_bin) {
         all.extend([line(Action::Open), Line::GAP, line(Action::Empty)]);

@@ -147,8 +147,8 @@ pub fn change(caller: &Process, text: &str) -> Result<(), Status> {
 }
 fn describe(choice: Choice) -> String {
     match choice {
-        Choice::Auto => "selbst entscheiden, ob sich dieser PC mit echter oder zufälliger Adresse zeigt",
-        Choice::Real => "immer die echte Adresse dieses PCs zeigen",
-        Choice::Random => "immer eine zufällige Adresse statt der echten zeigen",
+        Choice::Auto => "selbst entscheiden, ob dieser PC erkennbar ist",
+        Choice::Real => "immer erkennbar sein, mit fester Adresse",
+        Choice::Random => "immer unerkannt bleiben, mit täglich neuer Adresse und ohne Namen",
     }.into()
 }

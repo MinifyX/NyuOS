@@ -30,7 +30,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 ## Desktop
 
 - **Taskbar or dock:** The bar with your programs is at the bottom. In the settings under "Aussehen" (Appearance) you can turn it into a dock or move it to another edge.
-- **Light, dimmed, dark:** Choose it at the top of "Aussehen" (Appearance) in the settings. "Nach Uhrzeit" (by time of day) slowly calms down from 4 pm, turns dark at 8 pm and very dark at 10 pm. In the morning it slowly gets lighter from 5 am and is fully light at 7 am. Drag the four times to where they suit you on the page "Nach Uhrzeit". With "Nach Sonnenstand" (by the sun) they follow sunrise and sunset. The place is the city of your time zone, and it stays on this PC. While you type or use full screen, the change waits until you take a break. Browsers and websites follow, other programs stay light. "Fremde Programme dämpfen" (dim other programs) makes them less glaring in the dark.
+- **Light, dimmed, dark:** Choose it at the top of "Aussehen" (Appearance) in the settings. "Nach Uhrzeit" (by time of day) slowly calms down from 4 pm, turns dark at 8 pm and very dark at 10 pm. The line with the dot shows where the day is right now. The morning is just as gentle: it leaves very dark from 3 am, is only dimmed from 5 am and fully light at 7 am. Move "hell" (light) and the whole morning moves along. Drag the four times to where they suit you on the page "Nach Uhrzeit". With "Nach Sonnenstand" (by the sun) they follow sunrise and sunset. The place is the city of your time zone, and it stays on this PC. While you type or use full screen, the change waits until you take a break. Browsers and websites follow, other programs stay light. "Fremde Programme dämpfen" (dim other programs) makes them less glaring in the dark.
 - **Your color:** In the settings under "Aussehen" (Appearance) and "Einfärben" (Tint) choose "Eine Farbe" (One color). It applies to icons, buttons and the programs that come with NyuOS. With "Aus dem Hintergrundbild" (From the wallpaper) NyuOS takes the strongest color of your picture and changes it with the picture. Pick a color yourself and it stays that way.
 - **Opening a program:** The icon bounces in the bar until the window is there. If it takes longer or fails, that is shown above it.
 - **Search:** The Start key and Space, or the magnifier in the bar, open it in the middle of the screen. It finds programs, settings and files, and it calculates: `149 € - 19 %` gives you the result right away, Enter copies it. It only searches the internet when you pick that line.
@@ -49,7 +49,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 - **Wellbeing:** The program "Wohlbefinden" helps when you get stuck scrolling. Everything is off by default. "Erinnern" (Remind) shows a card when you scroll for ten minutes in a row or your time for a page is up. "Streng" (Strict) brings your other program to the front after ten seconds, pauses a video and puts the window at the edge as a small picture. Nothing is ever closed, and "Ich brauche es kurz" (I need it briefly) gives you two more minutes. For a video NyuOS asks once whether it is for work. Time is counted per page across all browsers, private windows never count.
 - **Focus times and breaks:** In "Wohlbefinden" you set times in which "Nicht stören" (Do not disturb) turns on by itself, and which programs may still notify you. Under "Gut zu dir" (Good to you) NyuOS reminds you to rest your eyes, stand up and drink. After "Feierabend" (end of work) it stays quiet and the colors get warmer.
 - **Name of the PC:** You change it in the settings under "Über dieses System" (About this system). It applies right away, without a restart. You need administrator rights for it.
-- **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper).
+- **Wallpaper:** Right-click the desktop, then "Hintergrundbild ändern" (Change wallpaper). When it gets dark, the light ring slowly turns into its night version. For any other picture choose a second one under "Im Dunkeln" (In the dark), and NyuOS fades from one to the other over the evening. Without a second one your picture just gets darker.
 - **Moving picture:** Under "Pinsel" (Brush) in the editor for desktop and lock screen you paint effects onto the picture. The "Zauberstab" (Magic wand) shows what belongs together as you move over it, such as sky or water, and a click puts the effect there. The "Pinsel" paints freely. With the "Füller" (Pen) you set points: a click makes a corner, dragging makes a curve, Enter ends the line. "Wellen" (Waves) and "Wind" move the picture itself, "Prisma" (Prism) draws rainbow stripes, "Schein" (Glow) shines.
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
@@ -96,7 +96,7 @@ Many names from Windows work here too: `taskmgr` opens the system monitor, `cont
 
 While the field is empty, it shows what you opened last. With Del you remove a line.
 
-If you copied something from the browser, NyuOS warns you first. Real websites never ask you to paste something here. Network folders (`\\server\ordner`) do not work yet.
+If you copied something from the browser, NyuOS warns you first. Real websites never ask you to paste something here. Network folders (`\\server\folder`) open in "Dateien" (Files).
 
 ## Command line
 
@@ -146,9 +146,27 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 - An installed program is in the start menu. Right-click it and choose "Entfernen …" (remove) to get rid of it, NyuOS asks first.
 - To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
 
+Older programs often come as `.msi`, the package of the Windows Installer. A double-click is enough there too.
+
+- NyuOS shows a card with the name of the package. Only after your yes does it install for everyone. NyuOS cannot check yet who made an `.msi`, so you type the yes.
+- If the package brings its own windows, they come first. There you choose things like the folder and what gets installed. Only after that does the card ask.
+- If something goes wrong, NyuOS undoes everything, except what the package's own programs did.
+- You can repair and remove the program in the console, with `msiexec /f` or `msiexec /x` followed by the file. `msiexec /?` shows more.
+
 ## Folders on the network
 
-For now you connect folders on a NAS or another PC in the console. After that they show up as a drive in "Dateien" (Files). A window for this is still to come.
+Folders on a NAS or another PC are in "Dateien" (Files), on the left under "Netzwerk" (Network).
+
+1. Click "Netzwerk", then "Verbinden" (Connect).
+2. Enter the name or IP address, plus your user name and password on that device.
+3. Tick the shares you need. You can change the drive letter.
+
+- The "Netzwerk" page shows connected drives and the devices you have used before. There you see their shares, sign in and sign out.
+- NyuOS does not search the network for devices by itself, so you type the address the first time.
+- If a device does not answer, NyuOS stops after a few seconds. You can cancel at any time.
+- With "Anmeldung merken" (remember sign-in) your password is stored encrypted in your account.
+
+It also works in the console:
 
 | Command | What it does |
 |---|---|

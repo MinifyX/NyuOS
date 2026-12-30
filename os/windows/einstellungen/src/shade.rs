@@ -8,7 +8,9 @@ const KEY: &str = SHADE_KEY;
 const VALUE: &str = "Helligkeit";
 const TIMES: &str = "Tageszeiten";
 const MODES: [(&str, u32); 4] = [("Hell", SHADE_LIGHT), ("Gedämpft", SHADE_DIM), ("Dunkel", SHADE_DARK), ("Nach Uhrzeit", SHADE_DAY)];
-const NAMES: [&str; 4] = ["hell", "ruhiger", "dunkel", "ganz dunkel"];
+const NAMES: [&str; 4] = ["hell", "ruhiger", "dunkel", "Nacht"];
+/// Die beiden Stufen vor „hell“. Sie gehen mit, wenn man es verschiebt.
+const MORNING: [&str; 2] = ["dunkel", "ruhiger"];
 /// Kleines Fenster in einer Kachel, der Name darunter, und der Abstand der Kacheln
 const SMALL: i32 = 72;
 const NAME: i32 = 34;
@@ -89,7 +91,10 @@ pub fn choose(name: &str) -> Option<bool> {
 }
 /// Uhrzeit eines Griffs, so wie der Benutzer Uhrzeiten schreibt
 fn clock(step: u32) -> String {
-    taskbar::time(taskbar::is_twelve(), (step / 6) as u16, (step % 6 * 10) as u16, None)
+    at_minute(step * 10)
+}
+fn at_minute(minute: u32) -> String {
+    taskbar::time(taskbar::is_twelve(), (minute / 60) as u16, (minute % 60) as u16, None)
 }
 /// Was in der Zeile auf „Aussehen“ steht
 pub fn about() -> String {
@@ -210,7 +215,10 @@ pub fn bottom(client: &Rect, scroll: i32) -> i32 {
 }
 /// Mitte des Griffs für diese Zeit
 fn place(bar: &Rect, step: u32) -> i32 {
-    bar.left + GRIP / 2 + (bar.width() - GRIP) * step as i32 / SHADE_STEPS as i32
+    spot(bar, step * 10)
+}
+fn spot(bar: &Rect, minute: u32) -> i32 {
+    bar.left + GRIP / 2 + (bar.width() - GRIP) * minute as i32 / 1440
 }
 pub fn day_items(client: &Rect, scroll: i32) -> Vec<(Rect, Action)> {
     let parts = parts(client, scroll);
@@ -271,6 +279,16 @@ pub fn slide_key(what: Do, code: u32) -> Option<Result<(), &'static str>> {
         _ => None,
     }
 }
+/// Minuten seit Mitternacht
+unsafe fn local_minute() -> u32 {
+    let (place, now) = crate::clock::here();
+    (nt::zone::PLACES[place].zone().to_local(now) / 600_000_000 % 1440) as u32
+}
+/// Wartet der Wechsel gerade darauf, dass jemand eine Pause macht?
+fn is_waiting() -> bool {
+    let dark = |shade: u32| shade >= grafik::shade::DARK;
+    option() & (SHADE_MODE | SHADE_AT_ONCE) == SHADE_DAY && dark(shade_at(today(), unsafe { local_minute() })) != dark(wallpaper::screen()[26])
+}
 /// Der Tag als Streifen, von Mitternacht bis Mitternacht
 fn strip(size: (i32, i32), times: [u32; 4], back: u32) -> Option<Surface> {
     let mut image = Surface::scaled(size.0, size.1, wallpaper::scale(), back)?;
@@ -278,10 +296,10 @@ fn strip(size: (i32, i32), times: [u32; 4], back: u32) -> Option<Surface> {
     let row: Vec<u32> = (0..wide).map(|x| {
         let shade = shade_at(times, (x * 1439 / (wide - 1).max(1)) as u32);
         // Der Verlauf soll zu sehen sein, deshalb geht er hier weiter als auf den Flächen.
-        if shade == 0 { 0xf4f5fa } else if shade <= 100 { grafik::mix(0xf4f5fa, 0x9b9dab, shade * 255 / 100) } else { grafik::mix(0x2d2b3a, 0x12111a, (shade - 101) * 255 / 99) }
+        if shade == 0 { 0xf4f5fa } else if shade <= 100 { grafik::mix(0xf4f5fa, 0x9b9dab, shade * 255 / 100) } else { grafik::mix(0x4a4860, 0x12111a, (shade - 101) * 255 / 99) }
     }).collect();
-    // Das System wechselt in Stufen. Auf dem Streifen läuft jede weich in die nächste, eine halbe Stunde nach beiden Seiten.
-    let (count, reach) = (row.len(), row.len() / 48);
+    // Das System wechselt in Stufen. Auf dem Streifen läuft jede weich in die nächste, eine Dreiviertelstunde nach beiden Seiten.
+    let (count, reach) = (row.len(), row.len() / 32);
     let row: Vec<u32> = (0..count).map(|x| {
         let around = || (0..=2 * reach).map(|i| row[(x + count + i - reach) % count]);
         [16, 8, 0].iter().fold(0, |all, shift| all | around().map(|color| color >> shift & 255).sum::<u32>() / (2 * reach as u32 + 1) << shift)
@@ -301,13 +319,14 @@ pub unsafe fn paint_day(app: &App, dc: u64, client: &Rect) {
     }
     look::framed(dc, &bar, 12, SURFACE, strip((bar.width(), bar.height()), times, 0));
     // Rücken zwei Griffe zusammen, weichen ihre Texte aus.
-    let widths: Vec<i32> = times.iter().zip(NAMES).map(|(&step, name)| grafik::BOLD.width(&clock(step), 14).max(grafik::NORMAL.width(name, 14)) + 10).collect();
-    let mut order = [0, 1, 2, 3];
-    order.sort_by_key(|&at| times[at]);
-    let mut left = [0; 4];
+    let marks: Vec<(u32, &str)> = times.iter().map(|step| step * 10).zip(NAMES).chain(shade_morning(times).into_iter().zip(MORNING)).collect();
+    let widths: Vec<i32> = marks.iter().map(|&(minute, name)| grafik::BOLD.width(&at_minute(minute), 14).max(grafik::NORMAL.width(name, 14)) + 4).collect();
+    let mut order = [0, 1, 2, 3, 4, 5];
+    order.sort_by_key(|&at| marks[at].0);
+    let mut left = [0; 6];
     let mut free = bar.left - 8;
     for at in order {
-        left[at] = (place(&bar, times[at]) - widths[at] / 2).max(free);
+        left[at] = (spot(&bar, marks[at].0) - widths[at] / 2).max(free);
         free = left[at] + widths[at];
     }
     let mut most = bar.right + 8;
@@ -316,12 +335,18 @@ pub unsafe fn paint_day(app: &App, dc: u64, client: &Rect) {
         most = left[at];
     }
     let by_sun = option() & SHADE_SUN != 0;
-    for (at, &step) in times.iter().enumerate() {
+    // Wo der Tag gerade steht
+    let minute = unsafe { local_minute() };
+    let now = spot(&bar, minute);
+    round(dc, &Rect::sized(now - 2, bar.top - 5, 4, BAR_TALL + 10), 2, color(SURFACE), color(SURFACE));
+    round(dc, &Rect::sized(now - 1, bar.top - 5, 2, BAR_TALL + 10), 1, color(INK), color(INK));
+    round(dc, &Rect::sized(now - 4, bar.top - 9, 8, 8), 4, color(INK), color(INK));
+    for (at, &(minute, name)) in marks.iter().enumerate() {
         let action = Action::Shade(Do::Grip(at));
         let lit = app.hot == Some(action) || app.shade.held == Some(at) || app.keys && app.focus == action;
-        let grip = Rect::sized(place(&bar, step) - GRIP / 2, bar.top - 5, GRIP, BAR_TALL + 10);
-        if by_sun {
-            let line = Rect::sized(place(&bar, step) - 1, bar.top, 2, BAR_TALL);
+        let grip = Rect::sized(spot(&bar, minute) - GRIP / 2, bar.top - 5, GRIP, BAR_TALL + 10);
+        if by_sun || at >= NAMES.len() {
+            let line = Rect::sized(spot(&bar, minute) - 1, bar.top, 2, BAR_TALL);
             round(dc, &line, 1, gui::color(tone), gui::color(tone));
         } else {
             round(dc, &grip, GRIP / 2, gui::color(tone), gui::color(tone));
@@ -329,8 +354,8 @@ pub unsafe fn paint_day(app: &App, dc: u64, client: &Rect) {
             round(dc, &inner, inner.width() / 2, gui::color(0xffffff), gui::color(0xffffff));
         }
         let text = Rect::sized(left[at], bar.bottom + 8, widths[at], 20);
-        write(dc, app.fonts[1], text, INK, &clock(step), LINE | 1);
-        write(dc, GetStockObject(17), text.moved(0, 19), MUTED, NAMES[at], LINE | 1);
+        write(dc, app.fonts[1], text, INK, &at_minute(minute), LINE | 1);
+        write(dc, GetStockObject(17), text.moved(0, 19), MUTED, name, LINE | 1);
     }
     card(dc, &sun);
     let row = Rect { bottom: sun.top + RULE, ..sun };
@@ -346,6 +371,6 @@ pub unsafe fn paint_day(app: &App, dc: u64, client: &Rect) {
     }
     card(dc, &wait);
     mark(dc, grafik::sign::KEYBOARD, &Rect::sized(wait.left + TILE_GAP - 2, wait.top + 15, 30, 30), page_color(KEYS), SURFACE);
-    label(dc, &Rect { left: wait.left + 42, ..wait }, "Nicht beim Tippen oder im Vollbild", "Der Wechsel wartet, bis du eine Pause machst", 60);
+    label(dc, &Rect { left: wait.left + 42, ..wait }, "Nicht beim Tippen oder im Vollbild", if is_waiting() { "Wartet gerade, bis du eine Pause machst" } else { "Der Wechsel wartet, bis du eine Pause machst" }, 60);
     app.switch(dc, &knob(&wait), Action::Shade(Do::Toggle(SHADE_AT_ONCE)), option() & SHADE_AT_ONCE == 0);
 }

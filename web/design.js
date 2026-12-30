@@ -85,14 +85,14 @@ choices($("#akzente"), (one) => { const at = [...one.parentElement.children].ind
 const step = choices($("#stufen"), (one) => { shade = +one.dataset.stufe; paint(true); });
 all("#bausteine .wahlreihe").forEach((row) => choices(row));
 
-// Ein Tag: hell ab 7, ruhiger ab 16, dunkel ab 20, ganz dunkel ab 22 Uhr, die zwei Stunden vor 7 wird es wieder hell.
+// Ein Tag: hell ab 7, ruhiger ab 16, dunkel ab 20, ganz dunkel ab 22 Uhr, die vier Stunden vor 7 wird es wieder hell.
 const at = (minute) => {
   const now = (minute + 1440 - 420) % 1440, left = 1440 - now;
   if (now < 540) return 0;
   if (now < 780) return Math.floor((now - 540) / 24) * 10;
   if (now < 900) return 101 + Math.floor((now - 780) / 12) * 9;
-  if (left >= 120) return 200;
-  const back = Math.ceil(left / 6);
+  if (left >= 240) return 200;
+  const back = Math.ceil(left / 12);
   return back <= 10 ? back * 10 : 101 + (back - 11) * 11;
 };
 const strip = $(".streifen canvas"), day = $("#tag");

@@ -88,6 +88,15 @@ const SEARCH: u64 = 2;
 const FILTER: u64 = 3;
 const SMALL: (i32, i32) = (300, 402);
 
+/// Was vor der Seite „Prozesse“ zu sehen war
+pub struct Came {
+    page: usize,
+    group: Option<u64>,
+    person: Option<u32>,
+    detail: bool,
+    scroll: i32,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Page(usize),
@@ -198,6 +207,8 @@ pub struct App {
     pub pro: bool,
     /// Einzelne App statt der Liste
     pub group: Option<u64>,
+    /// Von hier führte ein Klick zu einem Prozess, und dorthin geht es zurück.
+    pub came: Option<Came>,
     /// Alle Kerne statt der Übersicht, oder im Verlauf statt der CPU
     pub all_cores: bool,
     pub by_load: bool,
@@ -271,7 +282,7 @@ unsafe fn tell(window: u64, text: &str) {
 impl App {
     /// Steht statt des Bereichs etwas aus ihm für sich da?
     fn deeper(&self) -> bool {
-        self.group.is_some() || self.all_cores || self.measure.is_some() || self.person.is_some() || self.detail
+        self.group.is_some() || self.all_cores || self.measure.is_some() || self.person.is_some() || self.detail || self.came.is_some()
     }
     fn sidebar(&self) -> bool {
         !self.small && (!self.narrow || self.list)
@@ -532,7 +543,7 @@ unsafe fn set_page(window: u64, page: usize) {
         store::set_number(KEY, "Pro", 1);
     }
     (app.page, app.group, app.all_cores, app.scroll, app.list, app.moment, app.measure) = (page, None, false, 0, false, None, None);
-    (app.person, app.detail) = (None, false);
+    (app.person, app.detail, app.came) = (None, false, None);
     if app.small {
         set_small(window, false);
     }
@@ -651,6 +662,13 @@ unsafe fn perform(window: u64, action: Action) {
             if !app.pro && (PRO..OPTIONS).contains(&app.page) {
                 set_page(window, OVERVIEW);
             }
+        }
+        Action::Back if app.came.is_some() => {
+            let Some(came) = app.came.take() else { return };
+            set_page(window, came.page);
+            let Some(app) = self::app(window) else { return };
+            (app.group, app.person, app.detail, app.scroll) = (came.group, came.person, came.detail, came.scroll);
+            app.focus = Action::Page(came.page);
         }
         Action::Back if app.group.is_some() => (app.group, app.scroll) = (None, 0),
         Action::Back if app.all_cores => (app.all_cores, app.scroll) = (false, 0),
@@ -789,10 +807,11 @@ unsafe fn perform(window: u64, action: Action) {
         Action::EndProcess => end(window, Asking::Process(selected), false),
         Action::EndTree => end(window, Asking::Tree(selected), false),
         Action::Process(id) => {
+            let came = (app.page != PROCESSES).then(|| Came { page: app.page, group: app.group, person: app.person, detail: app.detail, scroll: app.scroll });
             set_page(window, PROCESSES);
             let client = size(window);
             let Some(app) = self::app(window) else { return };
-            app.selected = id;
+            (app.selected, app.came) = (id, came);
             app.folded.clear();
             let at = pages::rows(app).iter().position(|row| row.0.id == id).unwrap_or(0) as i32;
             let height = app.view(client, 0).0.table.map_or(0, |table| table.0.height());
@@ -974,7 +993,7 @@ unsafe fn create(window: u64) {
     let fields = [field(SEARCH), field(FILTER)];
     SendMessageW(fields[0], 0x1501, 1, wide("Suchen").as_ptr() as i64);
     let new = App { data: Data::new(), options: Options::read(), fonts: [font(15, 600), font(20, 600), font(22, 600)], page: 0, pro: store::number(KEY, "Pro") == Some(1),
-        group: None, all_cores: false, by_load: false, small: false, before: Rect::default(), narrow: false, list: false, resource: 0, more: false, share: false, sort: 1, filter: String::new(),
+        group: None, came: None, all_cores: false, by_load: false, small: false, before: Rect::default(), narrow: false, list: false, resource: 0, more: false, share: false, sort: 1, filter: String::new(),
         moment: None, measure: None, accounts: Vec::new(), open: Vec::new(), person: None, services: None, service: 0, detail: false, asked: 0, start: Vec::new(), start_icons: Vec::new(), file: String::new(), users: Vec::new(), tree: true, column: None,
         // PID, CPU, Speicher, Benutzer, dazu Datenträger und Netzwerk
         columns: store::number(KEY, "Spalten").unwrap_or(0b01_0011_1101), folded: Vec::new(), selected: 0, threads: false, table_scroll: 0, connections: Vec::new(),

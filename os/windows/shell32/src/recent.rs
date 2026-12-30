@@ -20,7 +20,7 @@ extern "system" {
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
-    fn GetSystemTimeAsFileTime(time: *mut u64);
+    fn GetSystemTimeAsFileTime(time: *mut nt::Full);
 }
 
 /// Setzt `path` nach vorn. Klappt es nicht, fehlt es im Menü, mehr passiert nicht.

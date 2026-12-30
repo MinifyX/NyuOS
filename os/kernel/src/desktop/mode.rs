@@ -332,6 +332,7 @@ impl Desktop {
             new
         })).transpose();
         let picture = stretched(&self.lock_picture)?;
+        let evening = if self.own_wallpaper { stretched(&self.evening)? } else { None };
         let wallpaper = if self.own_wallpaper {
             stretched(&self.wallpaper)?
         } else {
@@ -344,7 +345,7 @@ impl Desktop {
             self.screen = old;
             return Err(status);
         }
-        (self.wallpaper, self.lock_picture) = (wallpaper, picture);
+        (self.wallpaper, self.evening, self.lock_picture) = (wallpaper, evening, picture);
         self.fit_screens();
         Ok(())
     }

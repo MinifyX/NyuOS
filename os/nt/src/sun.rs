@@ -11,7 +11,9 @@ const SPOTS: [(i16, i16); PLACES.len()] = [(-143, -1707), (213, -1579), (612, -1
     (-349, 1386), (-275, 1530), (-339, 1512), (-94, 1600), (-369, 1748), (530, 1587), (-211, -1752)];
 const MINUTE: u64 = 600_000_000;
 const DAY: u64 = 1440 * MINUTE;
-/// Der Himmel wird erst nach dem Untergang dunkel: so viele Minuten davor und danach liegen die Stufen.
+/// Der Himmel wird erst nach dem Untergang dunkel: so viele Minuten davor und danach liegen die Stufen. Morgens ist es genauso: Eine halbe Stunde vor
+/// dem Aufgang ist es nicht mehr dunkel, ganz hell erst danach. Wann die Stufen davor kommen, sagt `shade_morning`.
+const LIGHT: i64 = 90;
 const CALMER: i64 = 120;
 const DUSK: i64 = 30;
 const NIGHT: i64 = 150;
@@ -54,7 +56,9 @@ pub fn rise_and_set(place: usize, time: u64) -> (i64, i64) {
 pub fn times(place: usize, time: u64) -> [u32; 4] {
     let (rise, set) = rise_and_set(place, time);
     let calmer = (set - CALMER).max((rise + set) / 2);
-    [rise, calmer, set + DUSK, set + NIGHT].map(|minute| ((minute + 5).div_euclid(10)).rem_euclid(SHADE_STEPS.into()) as u32)
+    // An sehr kurzen Tagen bleibt zwischen hell und ruhiger wenigstens etwas.
+    let light = (rise + LIGHT).min(calmer - 20);
+    [light, calmer, set + DUSK, set + NIGHT].map(|minute| ((minute + 5).div_euclid(10)).rem_euclid(SHADE_STEPS.into()) as u32)
 }
 
 #[cfg(test)]

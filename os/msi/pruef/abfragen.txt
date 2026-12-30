@@ -1,0 +1,2454 @@
+> SELECT `F_` FROM `FC` WHERE (`F_` IS NOT NULL AND `F_` <> 'f1' AND `F_` <> 'f1' AND `F_` = `C_`) ORDER BY `F_`, `C_`
+> SELECT `C_` FROM `FC` WHERE `F_` <> 'F' ORDER BY `F_`
+= c
+= a
+= e
+> SELECT DISTINCT `C_` FROM `FC` WHERE ((`C_` = 'D1' AND `C_` <> 'f1') AND `C_` = 'n1')
+> SELECT `Component_` FROM `Component`, `File`, `FC` WHERE `C_` = `Component` AND `Component_` = `C_` AND (`File` <> 'a' AND (`Dir` <> 'nie' OR `Guid` = `File`))
+= c
+= a
+= a
+= b
+= a
+= a
+= e
+> SELECT `F_`, `Component` FROM `Component`, `FC` WHERE `C_` = `Component`
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `F_`, `C_` FROM `FC` WHERE ((`F_` = 'nie' AND `C_` <> 'a') OR (`C_` = 'G0' AND `F_` <> 'a')) ORDER BY `C_`
+> SELECT `Seq`, `Attr` FROM `Component`, `File` WHERE `Component` = `Component_` AND `Component_` <> 'a' AND `Size` IS NULL OR `Dir` = `Name`
+> SELECT `Seq` FROM `FC`, `File` WHERE `Name` = 'F'
+> SELECT `Component` FROM `Component` WHERE (`Attr` <> 98 AND `Guid` = 'nie' AND `Attr` <= -1 AND `Guid` <> '') ORDER BY `Attr`
+> SELECT `File`, `Guid` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `C_` IS NOT NULL
+! 1615 2237|SELECT `File`, `Guid` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `C_` IS NOT NULL|
+> SELECT `Size`, `Seq`, `Name` FROM `Component`, `File` WHERE `Component` = `Component_`
+= 94|6|n0
+= 100|0|n0
+= 99|1|n1
+= 98|2|n2
+= 96|4|n1
+= 95|5|n2
+> SELECT `Seq` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `Dir`
+= 4
+= 0
+= 2
+= 5
+= 6
+= 1
+> SELECT `C_`, `F_` FROM `FC` WHERE ((`F_` = 'f1' AND `F_` <> '') AND `C_` <> `F_` AND `F_` <> '') ORDER BY `C_`, `F_`
+! 1615 2237|SELECT `C_`, `F_` FROM `FC` WHERE ((`F_` = 'f1' AND `F_` <> '') AND `C_` <> `F_` AND `F_` <> '') ORDER BY `C_`, `F_`|
+> SELECT `C_` FROM `FC` WHERE (`F_` = `C_` OR `F_` IS NULL)
+= c
+> SELECT `Seq`, `Size` FROM `Component`, `File`, `FC` WHERE `Component_` = `C_` AND `Guid` = 'c' OR `Name` = 'nie' OR (`Size` <> 2 OR `Attr` <> `Attr`)
+! 1615 2237|SELECT `Seq`, `Size` FROM `Component`, `File`, `FC` WHERE `Component_` = `C_` AND `Guid` = 'c' OR `Name` = 'nie' OR (`Size` <> 2 OR `Attr` <> `Attr`)|
+> SELECT `Size`, `F_` FROM `FC`, `File` WHERE `Component_` = `C_` AND ((`Name` <> 'F' AND `Size` IS NULL) OR `Size` = 98) ORDER BY `F_`
+= 98|F
+= 98|G
+> SELECT `Seq`, `File`, `Component` FROM `Component`, `File` WHERE `Component` = `Component_`
+= 6|a|b
+= 0|f3|a
+= 1|f1|b
+= 2|f2|a
+= 4|f5|c
+= 5|f6|e
+> SELECT `Dir`, `Attr`, `Component` FROM `Component` WHERE `Component` IS NULL
+> SELECT `Dir`, `Size`, `Guid` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `Name`, `Guid`
+= D1|100|
+= D2|94|G2
+= D0|96|G0
+= D2|99|G2
+= D1|98|
+= D1|95|G4
+> SELECT DISTINCT `Guid` FROM `Component`, `File` WHERE `Size` = `Size` AND `File` = 'f1'
+> SELECT `Component`, `Dir` FROM `Component` WHERE (`Guid` <> 'F' AND `Guid` IS NOT NULL) ORDER BY `Attr`, `Dir`
+= c|D0
+= b|D2
+= e|D1
+> SELECT `Component` FROM `Component`, `File` WHERE `Component` <> 'n1'
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+= c
+= a
+= b
+= d
+= e
+> SELECT `Attr` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT `Attr` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT DISTINCT `Dir`, `Attr` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`, `Size`
+! 1615 2237|SELECT DISTINCT `Dir`, `Attr` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`, `Size`|
+> SELECT `Dir`, `Guid`, `File` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `Component_` = `C_` ORDER BY `F_`
+= D0|G0|f5
+= D1||f3
+= D1||f2
+= D2|G2|a
+= D2|G2|f1
+= D1||f3
+= D1||f2
+= D1|G4|f6
+> SELECT `File`, `Size` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Size`, `F_`
+= a|94
+= f6|95
+= f5|96
+= f2|98
+= f2|98
+= f1|99
+= f3|100
+= f3|100
+> SELECT `C_` FROM `FC` WHERE `F_` <> 'b' AND `F_` <> 'D1' ORDER BY `F_`
+= c
+= a
+= b
+= a
+= e
+> SELECT `Guid`, `Component` FROM `Component` WHERE `Dir` <> `Dir` OR `Component` = 'a' AND `Guid` = `Dir`
+! 1615 2237|SELECT `Guid`, `Component` FROM `Component` WHERE `Dir` <> `Dir` OR `Component` = 'a' AND `Guid` = `Dir`|
+> SELECT DISTINCT `Guid` FROM `Component` WHERE `Component` <> 'G0' ORDER BY `Dir`, `Guid`
+= G0
+= 
+= G4
+= G2
+> SELECT DISTINCT `Size` FROM `File`, `FC` WHERE (`Component_` <> `Name` AND `Seq` > 1 AND `Component_` = '')
+! 1615 2237|SELECT DISTINCT `Size` FROM `File`, `FC` WHERE (`Component_` <> `Name` AND `Seq` > 1 AND `Component_` = '')|
+> SELECT `Size`, `File` FROM `File`, `FC` WHERE `C_` = `Component_`
+= 96|f5
+= 100|f3
+= 98|f2
+= 94|a
+= 99|f1
+= 100|f3
+= 98|f2
+= 95|f6
+> SELECT `F_` FROM `FC` WHERE `C_` = `C_`
+> SELECT DISTINCT `Component_` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Dir` = 'c' OR `Size` <= 96 AND `Dir` <> 'f1'
+= b
+= c
+= e
+> SELECT `F_`, `C_` FROM `FC` WHERE `F_` = '' OR (`F_` <> 'b' OR `F_` = '')
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `File`, `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` IS NOT NULL ORDER BY `Size`
+! 1615 2237|SELECT `File`, `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` IS NOT NULL ORDER BY `Size`|
+> SELECT `Seq`, `Name`, `File` FROM `File` WHERE `File` IS NULL ORDER BY `Component_`, `Seq`
+> SELECT `F_` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` <> 'c'
+! 1615 2237|SELECT `F_` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` <> 'c'|
+> SELECT `Seq`, `File` FROM `File` WHERE `Seq` < 3 AND `Component_` <> 'D1'
+= 0|f3
+= 1|f1
+= 2|f2
+> SELECT `Attr`, `Size`, `Component_` FROM `Component`, `FC`, `File` WHERE `C_` = `Component` AND `Component_` = `C_`
+= -1|96|c
+= 0|100|a
+= 0|98|a
+= 1|94|b
+= 1|99|b
+= 0|100|a
+= 0|98|a
+= 3|95|e
+> SELECT `Attr`, `C_` FROM `FC`, `Component` WHERE `C_` = `Component` ORDER BY `Component`
+= -1|c
+= 0|a
+= 0|a
+= 1|b
+= 3|e
+> SELECT `Name`, `Seq` FROM `File` WHERE `File` = 'D1' ORDER BY `Name`, `Size`
+> SELECT `Component`, `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT `Component`, `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT `Name`, `F_` FROM `File`, `FC` WHERE (`Name` <> 'n1' OR `Name` = 'F') AND `Component_` = 'f1' AND `Component_` IS NOT NULL ORDER BY `F_`, `File`
+> SELECT `Dir`, `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `C_` = 'F'
+> SELECT `Size`, `Component_`, `File` FROM `File` WHERE `Size` > 2 OR `File` = 'F' ORDER BY `Size`
+= 94|b|a
+= 95|e|f6
+= 96|c|f5
+= 97|zz|f4
+= 98|a|f2
+= 99|b|f1
+= 100|a|f3
+> SELECT `Dir`, `Seq`, `Size` FROM `File`, `FC`, `Component` WHERE `Component_` = `C_` AND `File` <> 'f1' OR `Size` <= 0 ORDER BY `F_`
+= D0|4|96
+= D1|4|96
+= D2|4|96
+= D0|4|96
+= D1|4|96
+= D0|0|100
+= D0|2|98
+= D0|6|94
+= D1|0|100
+= D1|2|98
+= D1|6|94
+= D2|0|100
+= D2|2|98
+= D2|6|94
+= D0|0|100
+= D0|2|98
+= D0|6|94
+= D1|0|100
+= D1|2|98
+= D1|6|94
+= D0|0|100
+= D0|2|98
+= D0|5|95
+= D1|0|100
+= D1|2|98
+= D1|5|95
+= D2|0|100
+= D2|2|98
+= D2|5|95
+= D0|0|100
+= D0|2|98
+= D0|5|95
+= D1|0|100
+= D1|2|98
+= D1|5|95
+> SELECT DISTINCT `F_`, `C_` FROM `FC` WHERE `F_` <> `F_` ORDER BY `F_`
+! 1615 2237|SELECT DISTINCT `F_`, `C_` FROM `FC` WHERE `F_` <> `F_` ORDER BY `F_`|
+> SELECT `Attr` FROM `Component` WHERE `Guid` <> 'n1' AND (`Attr` >= 98 AND `Component` <> 'b') ORDER BY `Component`
+> SELECT `C_`, `File`, `Component_` FROM `File`, `FC` WHERE `Component_` = `C_`
+= c|f5|c
+= a|f3|a
+= a|f2|a
+= b|a|b
+= b|f1|b
+= a|f3|a
+= a|f2|a
+= e|f6|e
+> SELECT `C_`, `Seq`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Component_` IS NULL
+> SELECT `Size` FROM `File`, `FC` WHERE `Component_` = `C_` ORDER BY `F_`, `Size`
+= 96
+= 94
+= 98
+= 99
+= 100
+= 95
+= 98
+= 100
+> SELECT `Component` FROM `Component` WHERE `Guid` <> '' AND `Guid` = ''
+> SELECT `Component_`, `Name`, `File` FROM `File` WHERE `Component_` IS NOT NULL OR (`Seq` = -1 AND `Size` <> 96) ORDER BY `Size`
+= b|n0|a
+= e|n2|f6
+= c|n1|f5
+= zz|n0|f4
+= a|n2|f2
+= b|n1|f1
+= a|n0|f3
+> SELECT `Attr`, `Dir`, `Guid` FROM `Component` WHERE (`Dir` IS NULL AND (`Attr` > 1 AND `Component` <> 'f1'))
+> SELECT `C_` FROM `Component`, `FC` WHERE `C_` = `Component` AND `F_` IS NOT NULL ORDER BY `Component`
+= c
+= a
+= a
+= b
+= e
+> SELECT `Seq` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`File` = `Dir` AND `Component` = '')
+> SELECT `Attr`, `Component_` FROM `Component`, `File` WHERE `Component` = `Component_`
+= 1|b
+= 0|a
+= 1|b
+= 0|a
+= -1|c
+= 3|e
+> SELECT `Seq`, `Name`, `Guid` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Size` > 3 AND (`Component_` = 'c' AND `Attr` <> -1) ORDER BY `Seq`, `Dir`
+> SELECT `Attr`, `Component`, `Dir` FROM `Component` WHERE `Dir` = 'n1'
+> SELECT `Component_` FROM `FC`, `File` WHERE `Component_` = `C_` AND `Component_` = 'D1'
+> SELECT `Component`, `Dir` FROM `FC`, `Component` WHERE `Dir` = 'G0' OR `Component` = 'G0' OR `Dir` = 'f1'
+> SELECT DISTINCT `Name` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `Dir`
+! 1615 2237|SELECT DISTINCT `Name` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `Dir`|
+> SELECT `Size` FROM `FC`, `File` WHERE `Component_` = `C_` AND (`Seq` = `Seq` OR `C_` <> 'G0' AND (`Name` = 'b' AND `Size` IS NOT NULL))
+= 96
+= 100
+= 98
+= 94
+= 99
+= 100
+= 98
+= 95
+> SELECT DISTINCT `Dir`, `F_`, `Guid` FROM `FC`, `Component` WHERE `C_` = `Component`
+= D0|c|G0
+= D1|F|
+= D2|F|G2
+= D1|G|
+= D1|G|G4
+> SELECT DISTINCT `Seq`, `Component`, `Size` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT DISTINCT `Seq`, `Component`, `Size` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT `Name`, `File`, `Seq` FROM `File` WHERE `Component_` <> 'c' OR `Seq` <> 3 ORDER BY `Component_`, `Name`
+= n1|f5|4
+= n0|f3|0
+= n2|f2|2
+= n0|a|6
+= n1|f1|1
+= n2|f6|5
+= n0|f4|
+> SELECT DISTINCT `Seq` FROM `File` WHERE `Component_` <> 'b'
+= 0
+= 2
+= 
+= 4
+= 5
+> SELECT `Attr`, `Guid` FROM `Component` WHERE `Guid` IS NOT NULL ORDER BY `Dir`
+= -1|G0
+= 3|G4
+= 1|G2
+> SELECT `Seq`, `Component_`, `Name` FROM `File`, `FC` WHERE (`Name` = '' AND `File` = '' OR (`F_` IS NOT NULL AND `Seq` >= 2))
+= 6|b|n0
+= 2|a|n2
+= 4|c|n1
+= 5|e|n2
+= 6|b|n0
+= 2|a|n2
+= 4|c|n1
+= 5|e|n2
+= 6|b|n0
+= 2|a|n2
+= 4|c|n1
+= 5|e|n2
+= 6|b|n0
+= 2|a|n2
+= 4|c|n1
+= 5|e|n2
+= 6|b|n0
+= 2|a|n2
+= 4|c|n1
+= 5|e|n2
+> SELECT `Component_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `Component_` = `C_` AND `Seq` <> `Size` OR `C_` <> `C_` OR `Attr` >= -1
+! 1615 2237|SELECT `Component_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `Component_` = `C_` AND `Seq` <> `Size` OR `C_` <> `C_` OR `Attr` >= -1|
+> SELECT `Attr`, `Dir`, `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND (`F_` = 'F' AND `Seq` > 0) ORDER BY `Name`, `Seq`
+! 1615 2237|SELECT `Attr`, `Dir`, `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND (`F_` = 'F' AND `Seq` > 0) ORDER BY `Name`, `Seq`|
+> SELECT `F_` FROM `FC` WHERE `C_` <> 'G0' AND `F_` <> 'a'
+= c
+= F
+= F
+= G
+= G
+> SELECT DISTINCT `C_` FROM `FC`, `File` WHERE `Component_` = `C_` AND `C_` = 'b'
+= b
+> SELECT `F_` FROM `FC` WHERE ((`F_` = 'n1' OR `C_` = `F_`) AND `C_` = `C_`) ORDER BY `C_`, `F_`
+> SELECT `Attr`, `Dir` FROM `Component` WHERE `Component` <> 'G0' AND `Guid` <> 'f1' AND (`Component` = 'c' AND `Attr` < 98)
+= -1|D0
+> SELECT DISTINCT `F_`, `C_` FROM `FC` WHERE (`F_` = 'c' AND `C_` = `F_`) ORDER BY `C_`, `F_`
+> SELECT `C_`, `F_` FROM `FC` WHERE (`C_` IS NOT NULL OR (`C_` <> `F_` OR `C_` <> '')) ORDER BY `C_`
+! 1615 2237|SELECT `C_`, `F_` FROM `FC` WHERE (`C_` IS NOT NULL OR (`C_` <> `F_` OR `C_` <> '')) ORDER BY `C_`|
+> SELECT `Name`, `Seq` FROM `File` WHERE `Seq` <> `Seq`
+! 1615 2237|SELECT `Name`, `Seq` FROM `File` WHERE `Seq` <> `Seq`|
+> SELECT `Dir`, `Seq`, `C_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Guid` IS NULL ORDER BY `Seq`, `F_`
+! 1615 2237|SELECT `Dir`, `Seq`, `C_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Guid` IS NULL ORDER BY `Seq`, `F_`|
+> SELECT `F_`, `C_` FROM `FC` WHERE (`C_` = `F_` AND `C_` <> '') ORDER BY `F_`, `C_`
+> SELECT `Name`, `Dir` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `Component_` = `C_`
+= n1|D0
+= n0|D1
+= n2|D1
+= n0|D2
+= n1|D2
+= n0|D1
+= n2|D1
+= n2|D1
+> SELECT `Seq`, `Component_` FROM `File`, `FC` WHERE `Component_` = `C_` ORDER BY `Seq`
+= 0|a
+= 0|a
+= 1|b
+= 2|a
+= 2|a
+= 4|c
+= 5|e
+= 6|b
+> SELECT `F_`, `Dir`, `C_` FROM `FC`, `Component` WHERE ((`Component` <> 'D1' AND `Attr` IS NULL) OR `C_` = 'f1')
+> SELECT DISTINCT `File`, `Component_` FROM `File` WHERE ((`Seq` >= 0 OR `Size` IS NULL) OR (`File` <> 'f1' OR `Component_` <> 'a')) ORDER BY `File`
+= a|b
+= f3|a
+= f1|b
+= f2|a
+= f4|zz
+= f5|c
+= f6|e
+> SELECT DISTINCT `Size` FROM `File` WHERE `Component_` = 'G0' ORDER BY `Component_`
+> SELECT `Component`, `Component_`, `Attr` FROM `Component`, `File` WHERE `Component` = `Component_` AND `Attr` IS NULL ORDER BY `Component`, `Size`
+> SELECT `Dir` FROM `File`, `Component` WHERE (`Guid` <> 'nie' AND `Size` <> 0) ORDER BY `Component_`
+= D0
+= D1
+= D2
+= D0
+= D1
+= D0
+= D0
+= D1
+= D1
+= D2
+= D2
+= D0
+= D0
+= D1
+= D1
+= D0
+= D0
+= D1
+= D1
+= D2
+= D2
+= D0
+= D0
+= D1
+= D1
+= D0
+= D1
+= D2
+= D0
+= D1
+= D0
+= D1
+= D2
+= D0
+= D1
+> SELECT `Name`, `File`, `Seq` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `F_`, `Size`
+= n1|f5|4
+= n0|a|6
+= n2|f2|2
+= n1|f1|1
+= n0|f3|0
+= n2|f6|5
+= n2|f2|2
+= n0|f3|0
+> SELECT `Component_`, `File`, `Seq` FROM `File` WHERE `Component_` = 'F' AND `File` <> `File` AND `Name` IS NULL ORDER BY `Seq`, `Size`
+! 1615 2237|SELECT `Component_`, `File`, `Seq` FROM `File` WHERE `Component_` = 'F' AND `File` <> `File` AND `Name` IS NULL ORDER BY `Seq`, `Size`|
+> SELECT `F_`, `File` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` <> 'b' ORDER BY `Name`
+! 1615 2237|SELECT `F_`, `File` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` <> 'b' ORDER BY `Name`|
+> SELECT `File` FROM `FC`, `File` WHERE `Component_` = `C_` AND `F_` <> `Component_` AND `File` = '' AND (`File` = 'b' AND `Name` <> 'G0')
+! 1615 2237|SELECT `File` FROM `FC`, `File` WHERE `Component_` = `C_` AND `F_` <> `Component_` AND `File` = '' AND (`File` = 'b' AND `Name` <> 'G0')|
+> SELECT `Dir`, `Name`, `Size` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `Component`, `Name`
+! 1615 2237|SELECT `Dir`, `Name`, `Size` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `Component`, `Name`|
+> SELECT `File`, `Size` FROM `File` WHERE (`Size` <= 3 AND `Size` <> `Seq` AND `File` = 'a')
+! 1615 2237|SELECT `File`, `Size` FROM `File` WHERE (`Size` <= 3 AND `Size` <> `Seq` AND `File` = 'a')|
+> SELECT `Guid`, `Component`, `C_` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT `Guid`, `Component`, `C_` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT DISTINCT `F_` FROM `FC` WHERE `F_` = `F_`
+> SELECT `Attr`, `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Dir` <> `C_`
+! 1615 2237|SELECT `Attr`, `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Dir` <> `C_`|
+> SELECT `Attr` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` IS NOT NULL ORDER BY `Component_`, `Seq`
+! 1615 2237|SELECT `Attr` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` IS NOT NULL ORDER BY `Component_`, `Seq`|
+> SELECT `Name`, `Component_` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Size`, `File`
+= n0|b
+= n2|e
+= n1|c
+= n2|a
+= n2|a
+= n1|b
+= n0|a
+= n0|a
+> SELECT `Component_`, `Name` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Component_`
+= c|n1
+= a|n0
+= a|n2
+= a|n0
+= a|n2
+= b|n0
+= b|n1
+= e|n2
+> SELECT `C_` FROM `FC` WHERE (`C_` <> '' AND `F_` = 'f1') AND `F_` IS NOT NULL OR `F_` <> `C_`
+! 1615 2237|SELECT `C_` FROM `FC` WHERE (`C_` <> '' AND `F_` = 'f1') AND `F_` IS NOT NULL OR `F_` <> `C_`|
+> SELECT `Component`, `Attr`, `Guid` FROM `Component` WHERE ((`Guid` = `Dir` OR `Component` = 'nie') OR `Attr` = 96 AND `Guid` <> 'b')
+> SELECT `Component_`, `Seq`, `F_` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Name` <> 'nie'
+= c|4|c
+= a|0|F
+= a|2|F
+= b|6|F
+= b|1|F
+= a|0|G
+= a|2|G
+= e|5|G
+> SELECT `C_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND (`Attr` IS NULL AND `File` = 'b') OR `Attr` <= 2 AND `Seq` = 96
+> SELECT `File`, `Size` FROM `File`, `FC`, `Component` WHERE `C_` = `Component` AND `Component_` = `C_`
+= f5|96
+= f3|100
+= f2|98
+= a|94
+= f1|99
+= f3|100
+= f2|98
+= f6|95
+> SELECT `Size`, `File` FROM `File` WHERE `Seq` IS NOT NULL ORDER BY `Name`, `Seq`
+= 100|f3
+= 94|a
+= 99|f1
+= 96|f5
+= 98|f2
+= 95|f6
+> SELECT `Seq` FROM `File` WHERE (`Component_` = 'D1' OR `Seq` IS NULL AND (`Size` = `Size` AND `Seq` = `Seq`))
+= 
+> SELECT `File`, `Seq`, `Guid` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND (`C_` = 'F' OR `C_` <> 'b') AND `Seq` < 2 AND `Size` IS NOT NULL ORDER BY `File`
+= f3|0|
+= f3|0|
+> SELECT `Attr`, `Guid` FROM `Component` WHERE ((`Component` IS NULL AND `Dir` = 'nie') AND `Attr` = `Attr` OR `Component` IS NOT NULL) ORDER BY `Dir`, `Guid`
+= 2|
+= -1|G0
+= 0|
+= 3|G4
+= 1|G2
+> SELECT `Attr` FROM `Component` WHERE (`Component` = 'b' AND `Guid` <> 'n1' OR `Component` = 'n1')
+= 1
+> SELECT `Size` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Seq` IS NOT NULL
+! 1615 2237|SELECT `Size` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Seq` IS NOT NULL|
+> SELECT `Guid`, `Attr` FROM `Component` WHERE `Component` = `Component` OR `Dir` = 'c' OR `Attr` = -1 AND `Component` <> 'c'
+= G0|-1
+= |0
+= G2|1
+= |2
+= G4|3
+> SELECT `Seq`, `Size` FROM `File` WHERE (`Size` IS NULL AND `Seq` IS NOT NULL OR `Size` <> `Seq` AND `Component_` <> 'F')
+! 1615 2237|SELECT `Seq`, `Size` FROM `File` WHERE (`Size` IS NULL AND `Seq` IS NOT NULL OR `Size` <> `Seq` AND `Component_` <> 'F')|
+> SELECT `Seq`, `Component_` FROM `File` WHERE `Size` = `Size` AND `File` IS NULL AND `Size` < 96
+> SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE (`F_` IS NOT NULL OR `F_` = 'D1' AND (`C_` = 'F' AND `F_` <> '')) ORDER BY `C_`, `F_`
+= c|c
+= a|F
+= a|G
+= b|F
+= e|G
+> SELECT `Component`, `Name` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `Guid`
+= a|n0
+= a|n2
+= c|n1
+= b|n0
+= b|n1
+= e|n2
+> SELECT `Guid`, `Attr`, `Component` FROM `Component`, `FC` WHERE `Guid` <> ''
+= G0|-1|c
+= G2|1|b
+= G4|3|e
+= G0|-1|c
+= G2|1|b
+= G4|3|e
+= G0|-1|c
+= G2|1|b
+= G4|3|e
+= G0|-1|c
+= G2|1|b
+= G4|3|e
+= G0|-1|c
+= G2|1|b
+= G4|3|e
+> SELECT DISTINCT `Seq`, `Name` FROM `File` WHERE (`File` IS NULL AND `File` = 'G0' AND `Name` = `Component_`)
+> SELECT `F_` FROM `FC` WHERE ((`C_` = 'a' OR `F_` = `F_`) AND `F_` = 'n1' AND `C_` = 'n1') ORDER BY `F_`, `C_`
+> SELECT `Name` FROM `File`, `FC` WHERE `C_` = 'f1'
+> SELECT `Seq`, `F_`, `Component_` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Size`, `C_`
+= 6|F|b
+= 5|G|e
+= 4|c|c
+= 2|F|a
+= 2|G|a
+= 1|F|b
+= 0|F|a
+= 0|G|a
+> SELECT `Size`, `C_` FROM `File`, `FC` WHERE `Size` IS NOT NULL OR `F_` = 'b'
+= 94|c
+= 100|c
+= 99|c
+= 98|c
+= 97|c
+= 96|c
+= 95|c
+= 94|a
+= 100|a
+= 99|a
+= 98|a
+= 97|a
+= 96|a
+= 95|a
+= 94|b
+= 100|b
+= 99|b
+= 98|b
+= 97|b
+= 96|b
+= 95|b
+= 94|a
+= 100|a
+= 99|a
+= 98|a
+= 97|a
+= 96|a
+= 95|a
+= 94|e
+= 100|e
+= 99|e
+= 98|e
+= 97|e
+= 96|e
+= 95|e
+> SELECT `Seq`, `C_`, `Component_` FROM `FC`, `File` WHERE `Component_` = `C_`
+= 4|c|c
+= 0|a|a
+= 2|a|a
+= 6|b|b
+= 1|b|b
+= 0|a|a
+= 2|a|a
+= 5|e|e
+> SELECT DISTINCT `Seq` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Seq` <> 2 AND `Attr` >= 0 OR `Attr` >= -1 OR `File` IS NOT NULL
+= 6
+= 0
+= 1
+= 2
+= 
+= 4
+= 5
+> SELECT DISTINCT `File` FROM `FC`, `File` WHERE `Component_` = `C_` AND `Component_` <> `File` OR (`Seq` <> `Size` AND `Component_` <> `C_`)
+! 1615 2237|SELECT DISTINCT `File` FROM `FC`, `File` WHERE `Component_` = `C_` AND `Component_` <> `File` OR (`Seq` <> `Size` AND `Component_` <> `C_`)|
+> SELECT `F_` FROM `FC` WHERE `C_` = 'f1'
+> SELECT `Dir`, `Attr`, `Guid` FROM `Component` WHERE ((`Dir` <> 'b' OR `Dir` <> 'a') AND (`Dir` <> 'D1' OR `Component` <> 'c'))
+= D0|-1|G0
+= D1|0|
+= D2|1|G2
+= D0|2|
+= D1|3|G4
+> SELECT `C_`, `Seq`, `File` FROM `File`, `FC` WHERE (`F_` <> 'G0' AND (`Name` = 'G0' OR `Name` = 'b'))
+> SELECT `Component`, `Component_` FROM `FC`, `File`, `Component` WHERE `C_` = `Component` AND `Component_` = `C_` AND (`File` = 'nie' AND `Component` = 'a') AND `Component` <> 'n1' AND `Size` <> 1
+> SELECT `Component_` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Attr` <> 2
+= c
+= a
+= a
+= b
+= b
+= a
+= a
+= e
+> SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE `F_` <> `F_`
+! 1615 2237|SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE `F_` <> `F_`|
+> SELECT `Seq`, `File`, `Size` FROM `File` WHERE `Component_` <> 'f1'
+= 6|a|94
+= 0|f3|100
+= 1|f1|99
+= 2|f2|98
+= |f4|97
+= 4|f5|96
+= 5|f6|95
+> SELECT `Seq`, `Component_`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND (`Size` >= 1 AND `F_` <> `Name` OR `C_` = 'b')
+! 1615 2237|SELECT `Seq`, `Component_`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND (`Size` >= 1 AND `F_` <> `Name` OR `C_` = 'b')|
+> SELECT `Component` FROM `Component` WHERE `Dir` <> `Dir`
+! 1615 2237|SELECT `Component` FROM `Component` WHERE `Dir` <> `Dir`|
+> SELECT `F_`, `Seq`, `Attr` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND ((`Size` >= -1 AND `Component` <> `Dir`) AND `File` = 'nie' OR `Component_` <> 'n1') ORDER BY `File`
+! 1615 2237|SELECT `F_`, `Seq`, `Attr` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND ((`Size` >= -1 AND `Component` <> `Dir`) AND `File` = 'nie' OR `Component_` <> 'n1') ORDER BY `File`|
+> SELECT `F_`, `Component` FROM `FC`, `Component`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` AND `F_` = 'nie' ORDER BY `Dir`
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` = `F_` AND `F_` = 'c' OR (`F_` = 'f1' AND `C_` <> 'f1') ORDER BY `F_`
+= c|c
+> SELECT DISTINCT `Dir`, `Guid`, `Attr` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Guid` <> `Component`
+! 1615 2237|SELECT DISTINCT `Dir`, `Guid`, `Attr` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Guid` <> `Component`|
+> SELECT `File`, `Seq`, `Component_` FROM `FC`, `File` WHERE `Component_` = 'F'
+> SELECT DISTINCT `Name`, `File` FROM `File` WHERE `File` <> 'a' ORDER BY `Size`
+= n2|f6
+= n1|f5
+= n0|f4
+= n2|f2
+= n1|f1
+= n0|f3
+> SELECT `Guid`, `File`, `C_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`
+! 1615 2237|SELECT `Guid`, `File`, `C_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`|
+> SELECT `Seq` FROM `File` WHERE (`Component_` = '' AND `File` <> '' AND `Name` <> 'G0') ORDER BY `File`
+> SELECT `Component` FROM `Component` WHERE (`Component` = `Component` AND `Attr` IS NULL) AND `Attr` = 96 ORDER BY `Dir`
+> SELECT `Seq`, `Name` FROM `File` WHERE `File` = 'nie'
+> SELECT DISTINCT `Component_`, `Name` FROM `File` WHERE `Component_` = `File` ORDER BY `Seq`
+> SELECT `Dir`, `Attr`, `Component` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `F_`, `Component_`
+! 1615 2237|SELECT `Dir`, `Attr`, `Component` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `F_`, `Component_`|
+> SELECT `Component`, `Guid`, `Dir` FROM `Component` WHERE `Attr` = `Attr` OR `Dir` <> 'F' AND (`Guid` <> `Guid` OR `Dir` = 'b') ORDER BY `Attr`, `Dir`
+! 1615 2237|SELECT `Component`, `Guid`, `Dir` FROM `Component` WHERE `Attr` = `Attr` OR `Dir` <> 'F' AND (`Guid` <> `Guid` OR `Dir` = 'b') ORDER BY `Attr`, `Dir`|
+> SELECT DISTINCT `Component`, `Guid` FROM `Component` WHERE `Component` = `Component` AND `Component` = `Guid` AND `Component` = 'c' ORDER BY `Dir`
+> SELECT `Component_`, `File`, `Size` FROM `File` WHERE `Size` = `Seq`
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` = 'D1' OR `F_` = `F_`
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `Name`, `File`, `Seq` FROM `File` WHERE `File` = 'D1' AND `Component_` <> 'f1' OR `Component_` = 'a'
+= n0|f3|0
+= n2|f2|2
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` <> 'D1'
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `Component_` FROM `File` WHERE (`Component_` = `Name` OR `Size` <= 0 AND `Size` IS NOT NULL)
+> SELECT DISTINCT `Name`, `File` FROM `File` WHERE `Size` <> 0 AND `File` = 'D1' ORDER BY `Name`
+> SELECT `C_` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `Component_` = `C_`
+= c
+= a
+= a
+= b
+= b
+= a
+= a
+= e
+> SELECT `File` FROM `File` WHERE `Name` IS NULL
+> SELECT DISTINCT `Component_` FROM `FC`, `Component`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` AND `Guid` = 'n1' AND `F_` = `Name` AND `F_` <> 'G0' OR `Size` > 0
+= b
+= a
+= zz
+= c
+= e
+> SELECT `C_`, `F_` FROM `FC` WHERE `C_` <> 'a' AND `F_` <> 'c' ORDER BY `C_`
+= b|F
+= e|G
+> SELECT `Dir`, `F_`, `Component` FROM `Component`, `FC` WHERE `C_` = `Component` AND (`Guid` <> 'nie' OR `Attr` <= 3) OR (`Attr` <= 0 AND `Component` <> 'f1')
+= D0|c|c
+= D1|c|a
+= D0|F|c
+= D1|F|a
+= D0|F|c
+= D1|F|a
+= D2|F|b
+= D0|G|c
+= D1|G|a
+= D0|G|c
+= D1|G|a
+= D1|G|e
+> SELECT DISTINCT `Component` FROM `FC`, `Component` WHERE `C_` = `Component`
+= c
+= a
+= b
+= e
+> SELECT DISTINCT `Seq` FROM `FC`, `File` WHERE `Component_` = `C_`
+= 4
+= 0
+= 2
+= 6
+= 1
+= 5
+> SELECT DISTINCT `Size`, `Seq`, `File` FROM `File` WHERE `Component_` <> 'D1'
+= 94|6|a
+= 100|0|f3
+= 99|1|f1
+= 98|2|f2
+= 97||f4
+= 96|4|f5
+= 95|5|f6
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` <> 'c'
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `F_`, `C_` FROM `FC` WHERE `F_` <> 'G0'
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `File`, `Component_`, `Size` FROM `File`, `Component` WHERE `Component` = `Component_` ORDER BY `Size`
+= a|b|94
+= f6|e|95
+= f5|c|96
+= f2|a|98
+= f1|b|99
+= f3|a|100
+> SELECT `Name`, `Guid`, `F_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT `Name`, `Guid`, `F_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT DISTINCT `Attr`, `Guid` FROM `Component` WHERE `Dir` = 'G0' AND `Component` <> 'G0' OR `Component` = `Dir` AND `Attr` IS NULL ORDER BY `Guid`, `Component`
+> SELECT `F_`, `C_` FROM `FC` WHERE ((`C_` = 'b' OR `C_` <> 'D1') OR `C_` <> 'c')
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `Attr` FROM `Component` WHERE (`Guid` <> 'D1' OR `Dir` = `Component` OR (`Attr` < 2 OR `Component` IS NOT NULL))
+= -1
+= 0
+= 1
+= 2
+= 3
+> SELECT `Component_`, `Seq` FROM `File` WHERE (`Size` IS NOT NULL OR `Seq` < -1 AND `Seq` <> `Seq`) ORDER BY `File`, `Size`
+! 1615 2237|SELECT `Component_`, `Seq` FROM `File` WHERE (`Size` IS NOT NULL OR `Seq` < -1 AND `Seq` <> `Seq`) ORDER BY `File`, `Size`|
+> SELECT `C_`, `F_` FROM `FC` WHERE `C_` = 'F'
+> SELECT `Component` FROM `FC`, `Component` WHERE `C_` = `Component` AND (`Guid` <> 'a' AND `Component` IS NOT NULL AND `Guid` <> 'D1' AND `Component` <> 'nie')
+= c
+= a
+= b
+= a
+= e
+> SELECT `Guid`, `Name` FROM `File`, `Component` WHERE `Component` = `Component_`
+= G2|n0
+= |n0
+= G2|n1
+= |n2
+= G0|n1
+= G4|n2
+> SELECT `Guid`, `File`, `Seq` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`Size` = 96 AND `Component_` IS NOT NULL OR `Size` < 3) ORDER BY `File`, `Component`
+= G0|f5|4
+> SELECT `Size`, `Attr`, `Seq` FROM `Component`, `File` WHERE ((`Component_` IS NULL OR `File` <> 'f1') OR `Seq` <> `Seq`) ORDER BY `Component`
+! 1615 2237|SELECT `Size`, `Attr`, `Seq` FROM `Component`, `File` WHERE ((`Component_` IS NULL OR `File` <> 'f1') OR `Seq` <> `Seq`) ORDER BY `Component`|
+> SELECT DISTINCT `Guid` FROM `Component` WHERE `Guid` = 'a'
+> SELECT DISTINCT `Guid` FROM `Component` WHERE (`Dir` = '' OR `Component` <> 'c' OR `Guid` <> `Dir`)
+! 1615 2237|SELECT DISTINCT `Guid` FROM `Component` WHERE (`Dir` = '' OR `Component` <> 'c' OR `Guid` <> `Dir`)|
+> SELECT `Component` FROM `FC`, `Component` WHERE `C_` = `Component`
+= c
+= a
+= b
+= a
+= e
+> SELECT `C_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Component` = 'c' AND `Component` <> 'D1' OR `Component` = 'c'
+= c
+= a
+= b
+= a
+= e
+> SELECT `Name`, `Size`, `File` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Component_`, `Name`
+= n1|96|f5
+= n0|100|f3
+= n0|100|f3
+= n2|98|f2
+= n2|98|f2
+= n0|94|a
+= n1|99|f1
+= n2|95|f6
+> SELECT DISTINCT `Seq` FROM `File`, `Component` WHERE `Component` = `Component_` ORDER BY `Attr`
+= 4
+= 0
+= 2
+= 6
+= 1
+= 5
+> SELECT DISTINCT `Seq`, `Attr` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Component` <> `Component_` ORDER BY `Size`
+! 1615 2237|SELECT DISTINCT `Seq`, `Attr` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Component` <> `Component_` ORDER BY `Size`|
+> SELECT `Attr` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` < 1
+! 1615 2237|SELECT `Attr` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` < 1|
+> SELECT DISTINCT `F_`, `Size`, `Name` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND (`Component` <> `Name` OR `F_` = `Name`) OR (`Size` IS NOT NULL AND `Name` <> 'n1') ORDER BY `C_`, `Seq`
+! 1615 2237|SELECT DISTINCT `F_`, `Size`, `Name` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND (`Component` <> `Name` OR `F_` = `Name`) OR (`Size` IS NOT NULL AND `Name` <> 'n1') ORDER BY `C_`, `Seq`|
+> SELECT `Dir`, `F_`, `Guid` FROM `Component`, `FC` WHERE (`Guid` <> '' AND `Dir` <> 'a' OR `Dir` <> 'b')
+= D0|c|G0
+= D1|c|
+= D2|c|G2
+= D0|c|
+= D1|c|G4
+= D0|F|G0
+= D1|F|
+= D2|F|G2
+= D0|F|
+= D1|F|G4
+= D0|F|G0
+= D1|F|
+= D2|F|G2
+= D0|F|
+= D1|F|G4
+= D0|G|G0
+= D1|G|
+= D2|G|G2
+= D0|G|
+= D1|G|G4
+= D0|G|G0
+= D1|G|
+= D2|G|G2
+= D0|G|
+= D1|G|G4
+> SELECT `Size`, `Guid` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`
+! 1615 2237|SELECT `Size`, `Guid` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_`|
+> SELECT `C_` FROM `FC` WHERE `C_` IS NOT NULL ORDER BY `C_`
+= c
+= a
+= a
+= b
+= e
+> SELECT DISTINCT `File`, `Component_`, `Size` FROM `File` WHERE (`Name` IS NOT NULL OR `Size` > 0) AND `File` = 'n1'
+> SELECT `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Guid` IS NULL AND `Component` <> `Dir` ORDER BY `Attr`, `C_`
+! 1615 2237|SELECT `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Guid` IS NULL AND `Component` <> `Dir` ORDER BY `Attr`, `C_`|
+> SELECT `Attr`, `Dir`, `Guid` FROM `Component` WHERE `Component` = `Guid` ORDER BY `Guid`
+> SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE ((`C_` IS NULL AND `C_` <> 'n1') AND `C_` <> `C_` OR `F_` <> `F_`) ORDER BY `C_`, `F_`
+! 1615 2237|SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE ((`C_` IS NULL AND `C_` <> 'n1') AND `C_` <> `C_` OR `F_` <> `F_`) ORDER BY `C_`, `F_`|
+> SELECT `Dir`, `Attr`, `Guid` FROM `Component` WHERE `Guid` <> 'F'
+= D0|-1|G0
+= D1|0|
+= D2|1|G2
+= D0|2|
+= D1|3|G4
+> SELECT `File`, `Seq` FROM `File` WHERE `Seq` <> `Size` AND `File` <> 'n1'
+! 1615 2237|SELECT `File`, `Seq` FROM `File` WHERE `Seq` <> `Size` AND `File` <> 'n1'|
+> SELECT `File` FROM `File` WHERE (`Seq` > 98 OR `Seq` > 96) AND `Seq` >= 2
+> SELECT `F_`, `C_` FROM `FC` WHERE ((`F_` <> 'D1' AND `C_` <> 'nie') AND `F_` = `C_`) ORDER BY `F_`, `C_`
+> SELECT `File`, `Seq`, `Component_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `F_` <> `File` ORDER BY `Attr`, `Component_`
+! 1615 2237|SELECT `File`, `Seq`, `Component_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `F_` <> `File` ORDER BY `Attr`, `Component_`|
+> SELECT DISTINCT `Component_`, `Seq` FROM `File` WHERE `Size` <= 1 AND `Size` = `Size` OR (`Seq` >= 1 AND `Size` <> 2) ORDER BY `Name`, `Component_`
+= b|6
+= c|4
+= b|1
+= a|2
+= e|5
+> SELECT `Seq`, `Name`, `File` FROM `File` WHERE ((`File` IS NOT NULL AND `Name` <> 'b') OR `Name` = `File`)
+= 6|n0|a
+= 0|n0|f3
+= 1|n1|f1
+= 2|n2|f2
+= |n0|f4
+= 4|n1|f5
+= 5|n2|f6
+> SELECT `F_`, `Seq` FROM `File`, `FC` WHERE `Component_` = `C_`
+= c|4
+= F|0
+= F|2
+= F|6
+= F|1
+= G|0
+= G|2
+= G|5
+> SELECT `C_`, `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` IS NULL
+! 1615 2237|SELECT `C_`, `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` IS NULL|
+> SELECT `F_`, `File`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Name` = 'F' ORDER BY `File`
+> SELECT DISTINCT `Component`, `Guid`, `Dir` FROM `Component` WHERE `Attr` <= 1 ORDER BY `Attr`
+= c|G0|D0
+= a||D1
+= b|G2|D2
+> SELECT `Name`, `File`, `Size` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Component_` <> ''
+= n0|a|94
+= n0|f3|100
+= n1|f1|99
+= n2|f2|98
+= n1|f5|96
+= n2|f6|95
+> SELECT `Attr`, `Component` FROM `Component` WHERE `Component` <> 'G0' OR `Attr` IS NULL AND `Component` = `Component` ORDER BY `Attr`
+= -1|c
+= 0|a
+= 1|b
+= 2|d
+= 3|e
+> SELECT DISTINCT `Size`, `Component_` FROM `FC`, `File` WHERE `Component_` = `C_`
+= 96|c
+= 100|a
+= 98|a
+= 94|b
+= 99|b
+= 95|e
+> SELECT `Dir` FROM `Component` WHERE `Component` IS NULL ORDER BY `Dir`, `Component`
+> SELECT DISTINCT `File`, `Component_`, `Seq` FROM `FC`, `File` WHERE (`Component_` = 'n1' AND `C_` = `C_` OR `Size` <> `Seq`)
+! 1615 2237|SELECT DISTINCT `File`, `Component_`, `Seq` FROM `FC`, `File` WHERE (`Component_` = 'n1' AND `C_` = `C_` OR `Size` <> `Seq`)|
+> SELECT `C_`, `F_` FROM `FC` WHERE `C_` IS NULL OR (`C_` <> `C_` AND `F_` = 'nie') ORDER BY `C_`, `F_`
+! 1615 2237|SELECT `C_`, `F_` FROM `FC` WHERE `C_` IS NULL OR (`C_` <> `C_` AND `F_` = 'nie') ORDER BY `C_`, `F_`|
+> SELECT `Size`, `Seq`, `F_` FROM `Component`, `FC`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` AND `Name` = 'G0' OR (`Component` = 'a' AND `Component` = 'D1')
+> SELECT `Attr` FROM `Component`, `FC` WHERE `C_` = `Component` AND `F_` = 'F' ORDER BY `Component`
+= 0
+= 1
+> SELECT `F_`, `C_` FROM `FC` WHERE `F_` IS NULL ORDER BY `C_`, `F_`
+> SELECT `Guid`, `Dir`, `Seq` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `Component_` = `C_` AND `Size` = -1 ORDER BY `Component_`
+> SELECT `F_` FROM `FC` WHERE (`C_` <> 'G0' AND (`F_` <> 'F' OR `F_` = 'G0'))
+= c
+= G
+= G
+> SELECT DISTINCT `Dir`, `F_`, `C_` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Component` IS NULL
+> SELECT `Component`, `Dir` FROM `Component` WHERE (`Component` IS NOT NULL AND `Dir` = 'n1')
+> SELECT `Attr` FROM `Component` WHERE `Attr` <> `Attr` ORDER BY `Component`
+! 1615 2237|SELECT `Attr` FROM `Component` WHERE `Attr` <> `Attr` ORDER BY `Component`|
+> SELECT `File`, `Seq` FROM `File` WHERE `Name` = 'b' ORDER BY `Component_`, `Size`
+> SELECT `Component_` FROM `FC`, `File` WHERE `Component_` = `C_` AND ((`F_` <> 'b' AND `Seq` <> 96) AND `F_` = `Component_`)
+= c
+> SELECT `Component`, `Dir` FROM `Component`, `File` WHERE `Size` = `Size` OR `Guid` = 'D1' ORDER BY `Size`
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+= c|D0
+= a|D1
+= b|D2
+= d|D0
+= e|D1
+> SELECT `Seq`, `F_`, `C_` FROM `File`, `FC` WHERE `F_` IS NULL
+> SELECT `File`, `Name`, `Component_` FROM `File` WHERE `Seq` <> `Size`
+! 1615 2237|SELECT `File`, `Name`, `Component_` FROM `File` WHERE `Seq` <> `Size`|
+> SELECT `Component`, `Seq` FROM `Component`, `File`, `FC` WHERE `C_` = `Component` AND `Component_` = `C_` AND (`Seq` IS NULL AND `Dir` = `Component_` OR (`Seq` <> `Attr` OR `Seq` = 1))
+! 1615 2237|SELECT `Component`, `Seq` FROM `Component`, `File`, `FC` WHERE `C_` = `Component` AND `Component_` = `C_` AND (`Seq` IS NULL AND `Dir` = `Component_` OR (`Seq` <> `Attr` OR `Seq` = 1))|
+> SELECT `Size`, `Guid` FROM `Component`, `File` WHERE (`Size` < -1 OR `Attr` IS NULL) OR (`Size` > 98 AND `Seq` IS NULL)
+> SELECT `C_` FROM `FC` WHERE `F_` = 'n1'
+> SELECT `F_`, `C_` FROM `FC` WHERE (`F_` = 'c' AND `C_` <> 'b')
+= c|c
+> SELECT `Component_`, `Name`, `Size` FROM `File` WHERE `Name` IS NULL ORDER BY `Size`, `Seq`
+> SELECT DISTINCT `File`, `Name` FROM `File` WHERE `File` = `File` AND `File` <> `File` AND `Component_` <> 'G0' ORDER BY `Name`
+! 1615 2237|SELECT DISTINCT `File`, `Name` FROM `File` WHERE `File` = `File` AND `File` <> `File` AND `Component_` <> 'G0' ORDER BY `Name`|
+> SELECT `Dir`, `Attr` FROM `Component` WHERE `Guid` <> 'n1'
+= D0|-1
+= D1|0
+= D2|1
+= D0|2
+= D1|3
+> SELECT DISTINCT `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Component_` <> ''
+= n1
+= n0
+= n2
+> SELECT DISTINCT `Size` FROM `File` WHERE (`Size` < 0 OR `Name` <> `File` AND (`Size` IS NULL OR `Seq` = 1))
+! 1615 2237|SELECT DISTINCT `Size` FROM `File` WHERE (`Size` < 0 OR `Name` <> `File` AND (`Size` IS NULL OR `Seq` = 1))|
+> SELECT DISTINCT `Name`, `Size`, `Component` FROM `File`, `Component` WHERE `Component` = `Component_` AND (`Component_` <> 'c' OR (`File` <> 'F' AND `File` = 'b')) ORDER BY `Dir`
+= n0|100|a
+= n2|98|a
+= n2|95|e
+= n0|94|b
+= n1|99|b
+> SELECT `F_` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Guid` <> '' ORDER BY `Component`, `Guid`
+= c
+= F
+= G
+> SELECT `Component_`, `Name` FROM `File` WHERE `Name` IS NOT NULL
+= b|n0
+= a|n0
+= b|n1
+= a|n2
+= zz|n0
+= c|n1
+= e|n2
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` = 'nie' AND `F_` <> 'nie' AND (`F_` <> 'c' OR `C_` = 'c')
+> SELECT `Size`, `Dir` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`, `Seq`
+! 1615 2237|SELECT `Size`, `Dir` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` ORDER BY `File`, `Seq`|
+> SELECT `Dir`, `Component` FROM `Component` WHERE (`Attr` <= 0 OR `Attr` = `Attr`) ORDER BY `Dir`
+= D0|c
+= D0|d
+= D1|a
+= D1|e
+= D2|b
+> SELECT `File`, `Seq`, `Size` FROM `File` WHERE `Size` = -1 OR `Component_` <> 'n1' OR `Name` = 'D1' ORDER BY `Seq`, `Size`
+= f4||97
+= f3|0|100
+= f1|1|99
+= f2|2|98
+= f5|4|96
+= f6|5|95
+= a|6|94
+> SELECT `Seq` FROM `File` WHERE `Component_` IS NULL AND `Size` < -1 OR (`Seq` = -1 AND `Name` <> 'n1') ORDER BY `Seq`
+> SELECT `Guid`, `Size` FROM `Component`, `File` WHERE `Component` = `Component_`
+= G2|94
+= |100
+= G2|99
+= |98
+= G0|96
+= G4|95
+> SELECT `Size` FROM `File` WHERE `Size` = `Seq` ORDER BY `Size`, `Component_`
+> SELECT `Dir`, `Name` FROM `File`, `Component` WHERE `Component` IS NOT NULL ORDER BY `Guid`
+= D1|n0
+= D1|n0
+= D1|n1
+= D1|n2
+= D1|n0
+= D1|n1
+= D1|n2
+= D0|n0
+= D0|n0
+= D0|n1
+= D0|n2
+= D0|n0
+= D0|n1
+= D0|n2
+= D0|n0
+= D0|n0
+= D0|n1
+= D0|n2
+= D0|n0
+= D0|n1
+= D0|n2
+= D2|n0
+= D2|n0
+= D2|n1
+= D2|n2
+= D2|n0
+= D2|n1
+= D2|n2
+= D1|n0
+= D1|n0
+= D1|n1
+= D1|n2
+= D1|n0
+= D1|n1
+= D1|n2
+> SELECT `C_` FROM `Component`, `FC` WHERE `C_` = `Component`
+= c
+= a
+= b
+= a
+= e
+> SELECT `C_`, `Component`, `Guid` FROM `Component`, `FC` WHERE `C_` = `Component` AND (`Attr` <> 2 OR (`Guid` <> 'F' AND `C_` = `Component`)) ORDER BY `Dir`, `C_`
+= c|c|G0
+= a|a|
+= a|a|
+= e|e|G4
+= b|b|G2
+> SELECT DISTINCT `Dir` FROM `Component` WHERE `Component` <> 'n1'
+= D0
+= D1
+= D2
+> SELECT `Size` FROM `FC`, `File`, `Component` WHERE `C_` = `Component` AND `Component_` = `C_` AND `Seq` = `Seq`
+= 96
+= 100
+= 98
+= 94
+= 99
+= 100
+= 98
+= 95
+> SELECT `C_` FROM `Component`, `FC` WHERE `C_` = `Component` AND (`F_` = `F_` AND `Dir` IS NULL OR `Component` IS NOT NULL)
+= c
+= a
+= b
+= a
+= e
+> SELECT `Size`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `File` = ''
+> SELECT DISTINCT `Dir`, `Component` FROM `Component` WHERE ((`Guid` = 'c' OR `Dir` IS NOT NULL) AND `Guid` <> 'f1')
+= D0|c
+= D1|a
+= D2|b
+= D0|d
+= D1|e
+> SELECT `Dir` FROM `Component` WHERE `Component` = `Component` OR `Attr` IS NULL ORDER BY `Component`, `Guid`
+= D0
+= D1
+= D2
+= D0
+= D1
+> SELECT `Component`, `C_`, `Guid` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Size` < -1 ORDER BY `Component_`
+! 1615 2237|SELECT `Component`, `C_`, `Guid` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Size` < -1 ORDER BY `Component_`|
+> SELECT `Attr` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Component` <> 'n1' AND `Guid` = 'F' AND `Component` <> 'nie'
+> SELECT `Component` FROM `Component` WHERE `Dir` <> 'F'
+= c
+= a
+= b
+= d
+= e
+> SELECT `File`, `Name`, `Size` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component_` <> 'c'
+! 1615 2237|SELECT `File`, `Name`, `Size` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component_` <> 'c'|
+> SELECT `Size` FROM `File` WHERE `Component_` = 'a'
+= 100
+= 98
+> SELECT `Attr`, `Dir`, `Guid` FROM `Component`, `File` WHERE `Component` = `Component_`
+= 1|D2|G2
+= 0|D1|
+= 1|D2|G2
+= 0|D1|
+= -1|D0|G0
+= 3|D1|G4
+> SELECT `Dir`, `Seq`, `Attr` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`Component` <> 'F' AND `File` IS NOT NULL AND `Component` IS NOT NULL)
+= D2|6|1
+= D1|0|0
+= D2|1|1
+= D1|2|0
+= D0|4|-1
+= D1|5|3
+> SELECT `File`, `Component_` FROM `File` WHERE `Name` <> 'G0' AND (`File` <> 'a' AND `Seq` < 0) ORDER BY `Name`
+> SELECT `File`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `File` <> `F_` AND `Seq` < 96 AND `Component_` <> `C_`
+! 1615 2237|SELECT `File`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `File` <> `F_` AND `Seq` < 96 AND `Component_` <> `C_`|
+> SELECT `Dir`, `Attr`, `Component` FROM `Component` WHERE `Component` = 'G0' ORDER BY `Attr`
+> SELECT `F_` FROM `FC` WHERE (`C_` <> 'F' OR `F_` <> 'G0' AND `F_` IS NOT NULL) ORDER BY `C_`, `F_`
+= c
+= F
+= G
+= F
+= G
+> SELECT `Component_`, `Seq` FROM `File`, `FC` WHERE `Component_` = `C_` ORDER BY `File`
+= b|6
+= a|0
+= a|0
+= b|1
+= a|2
+= a|2
+= c|4
+= e|5
+> SELECT `File`, `Size`, `Name` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `Size`, `Guid`
+= a|94|n0
+= f6|95|n2
+= f5|96|n1
+= f2|98|n2
+= f1|99|n1
+= f3|100|n0
+> SELECT `Component` FROM `FC`, `File`, `Component` WHERE `C_` = `Component` AND `Dir` <> '' AND `C_` = 'F' AND `Seq` = 3
+> SELECT `Attr` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Attr` = `Attr` AND `F_` <> 'nie' OR `Guid` = 'a' ORDER BY `Dir`
+= -1
+= 0
+= 0
+= 3
+= 1
+> SELECT `Guid` FROM `FC`, `Component`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` AND `File` = 'G0' AND `Dir` = 'D1' AND `C_` = 'n1'
+> SELECT `Name`, `Seq` FROM `File` WHERE `Name` IS NULL
+> SELECT DISTINCT `File` FROM `File` WHERE `File` IS NOT NULL AND `File` <> 'n1' OR `File` = 'a'
+= a
+= f3
+= f1
+= f2
+= f4
+= f5
+= f6
+> SELECT `Name`, `Component_`, `Size` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `Size`
+= n0|b|94
+= n2|e|95
+= n1|c|96
+= n2|a|98
+= n2|a|98
+= n1|b|99
+= n0|a|100
+= n0|a|100
+> SELECT `Guid`, `Attr` FROM `FC`, `Component` WHERE `C_` = `Component` AND `F_` = `Component` ORDER BY `C_`
+= G0|-1
+> SELECT `Size` FROM `Component`, `File` WHERE `Component` = `Component_` AND ((`Component_` <> 'n1' OR `Seq` >= 3) AND (`File` IS NOT NULL AND `Component_` = 'c'))
+= 96
+> SELECT `Size` FROM `File` WHERE `Component_` = `Component_` ORDER BY `Size`
+> SELECT `Dir`, `Attr` FROM `FC`, `Component` WHERE `C_` = `Component` AND (`Attr` <= 1 AND `Dir` = 'F' OR `Dir` = 'b') ORDER BY `F_`
+> SELECT `Attr`, `Dir` FROM `Component` WHERE `Guid` <> `Guid` OR `Dir` = 'n1' AND (`Component` IS NULL AND `Guid` <> 'c')
+! 1615 2237|SELECT `Attr`, `Dir` FROM `Component` WHERE `Guid` <> `Guid` OR `Dir` = 'n1' AND (`Component` IS NULL AND `Guid` <> 'c')|
+> SELECT `C_` FROM `FC` WHERE (`F_` = 'F' AND `C_` = 'a') ORDER BY `F_`, `C_`
+= a
+> SELECT `C_` FROM `FC` WHERE `C_` IS NOT NULL ORDER BY `F_`
+= c
+= a
+= b
+= a
+= e
+> SELECT `Name`, `Component_`, `F_` FROM `FC`, `File` WHERE `Component_` = `C_` ORDER BY `File`
+= n0|b|F
+= n0|a|F
+= n0|a|G
+= n1|b|F
+= n2|a|F
+= n2|a|G
+= n1|c|c
+= n2|e|G
+> SELECT `Dir`, `Guid`, `Attr` FROM `Component` WHERE (`Component` = `Component` AND `Component` = '' AND `Attr` > 96)
+> SELECT `Seq` FROM `File`, `Component` WHERE `Component` = `Component_` AND `File` = 'b'
+> SELECT `F_`, `C_`, `Dir` FROM `Component`, `FC` WHERE `C_` = `Component` ORDER BY `Dir`
+= c|c|D0
+= F|a|D1
+= G|a|D1
+= G|e|D1
+= F|b|D2
+> SELECT DISTINCT `Seq` FROM `Component`, `File` WHERE `Component` = `Component_` AND `Dir` = `Name`
+> SELECT `Seq` FROM `File` WHERE `Name` = `File`
+> SELECT DISTINCT `F_`, `Component` FROM `Component`, `FC` WHERE `C_` = `Component` ORDER BY `C_`
+= c|c
+= F|a
+= G|a
+= F|b
+= G|e
+> SELECT `File`, `Name`, `Size` FROM `File` WHERE `Size` <> 2 ORDER BY `Component_`
+= f5|n1|96
+= f3|n0|100
+= f2|n2|98
+= a|n0|94
+= f1|n1|99
+= f6|n2|95
+= f4|n0|97
+> SELECT `Seq` FROM `File`, `FC` WHERE `Component_` = `C_`
+= 4
+= 0
+= 2
+= 6
+= 1
+= 0
+= 2
+= 5
+> SELECT `Component_` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Guid` IS NULL
+= a
+= a
+= a
+= a
+> SELECT `Dir` FROM `FC`, `Component` WHERE `Attr` <> `Attr` AND `Guid` <> 'F' OR (`Guid` = `Component` AND `C_` IS NULL) ORDER BY `Attr`, `Dir`
+! 1615 2237|SELECT `Dir` FROM `FC`, `Component` WHERE `Attr` <> `Attr` AND `Guid` <> 'F' OR (`Guid` = `Component` AND `C_` IS NULL) ORDER BY `Attr`, `Dir`|
+> SELECT `Component`, `Dir` FROM `Component` WHERE `Component` <> 'a'
+= c|D0
+= b|D2
+= d|D0
+= e|D1
+> SELECT DISTINCT `Size`, `Seq`, `Component_` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `C_` <> 'f1' OR `Guid` = `Guid` AND `File` = 'G0' ORDER BY `Guid`
+= 100|0|a
+= 98|2|a
+= 96|4|c
+= 94|6|b
+= 99|1|b
+= 95|5|e
+> SELECT `F_`, `Seq`, `File` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` < 96 OR `Seq` < 98 ORDER BY `File`
+= c|6|a
+= F|6|a
+= F|6|a
+= G|6|a
+= G|6|a
+= c|6|a
+= F|6|a
+= F|6|a
+= G|6|a
+= G|6|a
+= c|6|a
+= F|6|a
+= F|6|a
+= G|6|a
+= G|6|a
+= c|6|a
+= F|6|a
+= F|6|a
+= G|6|a
+= G|6|a
+= c|6|a
+= F|6|a
+= F|6|a
+= G|6|a
+= G|6|a
+= c|0|f3
+= F|0|f3
+= F|0|f3
+= G|0|f3
+= G|0|f3
+= c|0|f3
+= F|0|f3
+= F|0|f3
+= G|0|f3
+= G|0|f3
+= c|0|f3
+= F|0|f3
+= F|0|f3
+= G|0|f3
+= G|0|f3
+= c|0|f3
+= F|0|f3
+= F|0|f3
+= G|0|f3
+= G|0|f3
+= c|0|f3
+= F|0|f3
+= F|0|f3
+= G|0|f3
+= G|0|f3
+= c|1|f1
+= F|1|f1
+= F|1|f1
+= G|1|f1
+= G|1|f1
+= c|1|f1
+= F|1|f1
+= F|1|f1
+= G|1|f1
+= G|1|f1
+= c|1|f1
+= F|1|f1
+= F|1|f1
+= G|1|f1
+= G|1|f1
+= c|1|f1
+= F|1|f1
+= F|1|f1
+= G|1|f1
+= G|1|f1
+= c|1|f1
+= F|1|f1
+= F|1|f1
+= G|1|f1
+= G|1|f1
+= c|2|f2
+= F|2|f2
+= F|2|f2
+= G|2|f2
+= G|2|f2
+= c|2|f2
+= F|2|f2
+= F|2|f2
+= G|2|f2
+= G|2|f2
+= c|2|f2
+= F|2|f2
+= F|2|f2
+= G|2|f2
+= G|2|f2
+= c|2|f2
+= F|2|f2
+= F|2|f2
+= G|2|f2
+= G|2|f2
+= c|2|f2
+= F|2|f2
+= F|2|f2
+= G|2|f2
+= G|2|f2
+= c|4|f5
+= F|4|f5
+= F|4|f5
+= G|4|f5
+= G|4|f5
+= c|4|f5
+= F|4|f5
+= F|4|f5
+= G|4|f5
+= G|4|f5
+= c|4|f5
+= F|4|f5
+= F|4|f5
+= G|4|f5
+= G|4|f5
+= c|4|f5
+= F|4|f5
+= F|4|f5
+= G|4|f5
+= G|4|f5
+= c|4|f5
+= F|4|f5
+= F|4|f5
+= G|4|f5
+= G|4|f5
+= c|5|f6
+= F|5|f6
+= F|5|f6
+= G|5|f6
+= G|5|f6
+= c|5|f6
+= F|5|f6
+= F|5|f6
+= G|5|f6
+= G|5|f6
+= c|5|f6
+= F|5|f6
+= F|5|f6
+= G|5|f6
+= G|5|f6
+= c|5|f6
+= F|5|f6
+= F|5|f6
+= G|5|f6
+= G|5|f6
+= c|5|f6
+= F|5|f6
+= F|5|f6
+= G|5|f6
+= G|5|f6
+> SELECT `Dir`, `F_`, `Guid` FROM `Component`, `FC` WHERE `C_` = `Component` AND (`Attr` > 3 AND `C_` IS NOT NULL) AND (`Guid` = 'n1' AND `F_` <> 'f1') ORDER BY `Guid`
+> SELECT `C_`, `Component`, `Guid` FROM `FC`, `Component` WHERE `C_` = `Component` AND `F_` <> 'G0' ORDER BY `Guid`, `F_`
+= a|a|
+= a|a|
+= c|c|G0
+= b|b|G2
+= e|e|G4
+> SELECT `File` FROM `File` WHERE `Component_` = `File`
+> SELECT `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `C_` <> 'F'
+! 1615 2237|SELECT `Size`, `Attr` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `C_` <> 'F'|
+> SELECT DISTINCT `Seq`, `Name` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Size` = `Size`
+> SELECT `Component_`, `Name`, `Seq` FROM `File`, `Component` WHERE `Component` = `Component_`
+= b|n0|6
+= a|n0|0
+= b|n1|1
+= a|n2|2
+= c|n1|4
+= e|n2|5
+> SELECT `File`, `Seq`, `Size` FROM `File` WHERE `Seq` < 3
+= f3|0|100
+= f1|1|99
+= f2|2|98
+> SELECT DISTINCT `Size`, `Dir` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`Dir` = `Name` AND `Size` <> `Attr` AND `Component` = 'nie')
+! 1615 2237|SELECT DISTINCT `Size`, `Dir` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`Dir` = `Name` AND `Size` <> `Attr` AND `Component` = 'nie')|
+> SELECT `Seq` FROM `Component`, `FC`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` ORDER BY `Size`, `Component_`
+= 6
+= 5
+= 4
+= 2
+= 2
+= 1
+= 0
+= 0
+> SELECT `Component`, `Guid` FROM `Component` WHERE ((`Dir` <> 'nie' OR `Guid` <> 'nie') OR `Attr` = -1 AND `Attr` >= -1) ORDER BY `Dir`, `Component`
+= c|G0
+= d|
+= a|
+= e|G4
+= b|G2
+> SELECT `Size`, `Guid`, `C_` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` <> 'a' OR `Component` = `Component_` OR `C_` <> `File`
+! 1615 2237|SELECT `Size`, `Guid`, `C_` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` <> 'a' OR `Component` = `Component_` OR `C_` <> `File`|
+> SELECT DISTINCT `Size`, `Component`, `Attr` FROM `File`, `Component` WHERE `File` = 'D1' OR `Seq` <> 0 AND (`Component` <> 'a' AND `Name` = `Component`)
+> SELECT `Component`, `Attr` FROM `Component` WHERE `Attr` = `Attr` AND `Attr` = 96 AND `Attr` = `Attr`
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` <> ''
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `Size` FROM `Component`, `File`, `FC` WHERE ((`C_` <> 'c' OR `Component_` <> 'nie') AND `Guid` <> 'n1' AND `C_` IS NOT NULL) ORDER BY `Guid`, `Name`
+= 94
+= 94
+= 100
+= 100
+= 97
+= 97
+= 94
+= 94
+= 100
+= 100
+= 97
+= 97
+= 94
+= 94
+= 100
+= 100
+= 97
+= 97
+= 94
+= 94
+= 100
+= 100
+= 97
+= 97
+= 94
+= 94
+= 100
+= 100
+= 97
+= 97
+= 99
+= 99
+= 96
+= 96
+= 99
+= 99
+= 96
+= 96
+= 99
+= 99
+= 96
+= 96
+= 99
+= 99
+= 96
+= 96
+= 99
+= 99
+= 96
+= 96
+= 98
+= 98
+= 95
+= 95
+= 98
+= 98
+= 95
+= 95
+= 98
+= 98
+= 95
+= 95
+= 98
+= 98
+= 95
+= 95
+= 98
+= 98
+= 95
+= 95
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 94
+= 100
+= 97
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 99
+= 96
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+= 98
+= 95
+> SELECT `Component` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `Guid`
+= a
+= a
+= c
+= b
+= b
+= e
+> SELECT `Attr`, `Name`, `Component_` FROM `Component`, `File` WHERE `Component` = `Component_`
+= 1|n0|b
+= 0|n0|a
+= 1|n1|b
+= 0|n2|a
+= -1|n1|c
+= 3|n2|e
+> SELECT `F_`, `C_` FROM `FC` WHERE ((`F_` IS NULL OR `F_` = 'nie') OR (`F_` = 'b' AND `C_` <> 'D1'))
+> SELECT `Attr`, `Component`, `Guid` FROM `Component` WHERE ((`Guid` <> 'nie' AND `Component` = 'nie') AND (`Component` <> 'f1' OR `Dir` <> 'f1')) ORDER BY `Component`, `Guid`
+> SELECT `Dir`, `Guid` FROM `Component` WHERE `Component` <> `Dir`
+! 1615 2237|SELECT `Dir`, `Guid` FROM `Component` WHERE `Component` <> `Dir`|
+> SELECT `C_` FROM `FC` WHERE (`C_` <> 'nie' AND `C_` IS NULL) OR `F_` = 'c' ORDER BY `C_`
+= c
+> SELECT `F_`, `Dir` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND `Component_` = `C_`
+= c|D0
+= F|D1
+= F|D1
+= F|D2
+= F|D2
+= G|D1
+= G|D1
+= G|D1
+> SELECT `C_`, `F_` FROM `FC` WHERE (`F_` = `C_` AND (`F_` = `F_` AND `C_` = 'f1')) ORDER BY `F_`, `C_`
+> SELECT `Name`, `F_`, `Dir` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Dir` <> `F_` AND `Size` = 1 AND (`Guid` <> 'F' AND `Size` <= 98)
+! 1615 2237|SELECT `Name`, `F_`, `Dir` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Dir` <> `F_` AND `Size` = 1 AND (`Guid` <> 'F' AND `Size` <= 98)|
+> SELECT `F_` FROM `FC` WHERE `F_` IS NULL
+> SELECT `Dir` FROM `Component` WHERE `Guid` <> 'n1' AND `Attr` <= 2 AND `Dir` = 'D1' OR `Guid` <> 'a'
+= D0
+= D1
+= D2
+= D0
+= D1
+> SELECT `C_`, `F_` FROM `FC`, `Component`, `File` WHERE `C_` = `Component` AND `Component_` = `C_` AND ((`Component_` = `Component` OR `Attr` = `Seq`) AND (`F_` = `C_` OR `File` <> 'a'))
+= c|c
+= a|F
+= a|F
+= b|F
+= a|G
+= a|G
+= e|G
+> SELECT `Component_` FROM `File`, `FC` WHERE `Component_` = `C_` AND `C_` = '' AND `C_` = '' AND (`File` <> 'a' AND `F_` = 'G0') ORDER BY `Component_`, `Name`
+> SELECT `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `File` <> 'a' AND (`Component` = `Guid` AND `File` <> '') ORDER BY `Attr`, `F_`
+! 1615 2237|SELECT `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `File` <> 'a' AND (`Component` = `Guid` AND `File` <> '') ORDER BY `Attr`, `F_`|
+> SELECT `Name` FROM `File` WHERE (`Component_` IS NOT NULL OR `Seq` < 98) AND (`File` <> 'c' OR `Name` = 'c') ORDER BY `Size`, `Name`
+= n0
+= n2
+= n1
+= n0
+= n2
+= n1
+= n0
+> SELECT `Size` FROM `FC`, `File` WHERE `Component_` = `C_`
+= 96
+= 100
+= 98
+= 94
+= 99
+= 100
+= 98
+= 95
+> SELECT `F_`, `C_` FROM `FC` WHERE `F_` = 'nie'
+> SELECT `Guid`, `Component`, `Attr` FROM `Component` WHERE `Attr` = `Attr` AND `Component` = `Guid` AND `Component` = 'F'
+> SELECT `Component`, `Seq`, `Component_` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND (`F_` = '' AND `Attr` >= 3 AND `Component_` = 'F' OR `F_` = 'F') ORDER BY `Name`, `C_`
+= a|0|a
+= b|6|b
+= b|1|b
+= a|2|a
+> SELECT `Seq`, `Name` FROM `File` WHERE `Seq` IS NOT NULL OR `File` <> 'b' AND `Seq` = 2 AND `Component_` = 'c' ORDER BY `Component_`
+= 4|n1
+= 0|n0
+= 2|n2
+= 6|n0
+= 1|n1
+= 5|n2
+> SELECT `Size`, `Component_`, `Dir` FROM `File`, `Component` WHERE `Component` = `Component_` ORDER BY `Attr`, `File`
+= 96|c|D0
+= 100|a|D1
+= 98|a|D1
+= 94|b|D2
+= 99|b|D2
+= 95|e|D1
+> SELECT `Seq`, `Name` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND ((`Component_` = 'G0' OR `Attr` <> 3) AND `Seq` > -1 OR `Component` = 'f1')
+! 1615 2237|SELECT `Seq`, `Name` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND ((`Component_` = 'G0' OR `Attr` <> 3) AND `Seq` > -1 OR `Component` = 'f1')|
+> SELECT `Size`, `Guid`, `Seq` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `File` = 'b'
+! 1615 2237|SELECT `Size`, `Guid`, `Seq` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `File` = 'b'|
+> SELECT `Component`, `Attr` FROM `Component` WHERE ((`Attr` >= 3 OR `Guid` IS NULL) OR `Component` IS NULL) ORDER BY `Guid`, `Dir`
+= d|2
+= a|0
+= e|3
+> SELECT `F_`, `C_` FROM `FC` WHERE `C_` <> 'f1'
+= c|c
+= F|a
+= F|b
+= G|a
+= G|e
+> SELECT `Guid`, `Component` FROM `Component` WHERE `Guid` <> 'a'
+= G0|c
+= |a
+= G2|b
+= |d
+= G4|e
+> SELECT `Seq` FROM `FC`, `File` WHERE `Component_` = `C_` AND `F_` = 'f1' ORDER BY `C_`
+> SELECT `F_` FROM `FC` WHERE `C_` IS NOT NULL
+= c
+= F
+= F
+= G
+= G
+> SELECT `Attr` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` IS NOT NULL ORDER BY `File`, `Attr`
+! 1615 2237|SELECT `Attr` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Name` IS NOT NULL ORDER BY `File`, `Attr`|
+> SELECT `Name`, `Seq`, `Component_` FROM `File` WHERE (`File` = `Name` AND `Size` IS NULL AND `File` = `File` AND `Component_` = `Component_`)
+> SELECT `Name`, `Dir` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component` <> 'G0' OR (`Name` <> 'c' AND `Dir` = '') ORDER BY `C_`, `Guid`
+= n1|D0
+= n0|D1
+= n0|D1
+= n2|D1
+= n2|D1
+= n0|D2
+= n1|D2
+= n2|D1
+> SELECT `F_` FROM `FC` WHERE ((`C_` = `C_` AND `C_` = `F_`) AND (`C_` = '' OR `F_` = 'c')) ORDER BY `F_`, `C_`
+> SELECT DISTINCT `F_`, `C_` FROM `FC` WHERE `C_` = 'F' ORDER BY `C_`
+> SELECT `F_` FROM `FC` WHERE (`C_` = 'nie' AND (`C_` = `F_` OR `C_` = 'nie'))
+> SELECT `Guid`, `Component` FROM `Component` WHERE (`Guid` IS NOT NULL AND `Guid` <> 'F' AND `Attr` = 0 AND `Guid` IS NULL) ORDER BY `Attr`
+> SELECT `Component_`, `Seq` FROM `File`, `FC` WHERE `Component_` = `Component_` ORDER BY `Size`
+> SELECT DISTINCT `File`, `Dir`, `Component_` FROM `Component`, `File` WHERE `Name` = 'F' ORDER BY `Guid`
+> SELECT `Component_` FROM `File` WHERE ((`Component_` = `Name` OR `Component_` <> 'nie') AND (`Name` IS NULL AND `Component_` IS NOT NULL))
+> SELECT `Guid`, `Dir`, `Attr` FROM `Component` WHERE `Component` = 'f1'
+> SELECT `Component_`, `File`, `Size` FROM `Component`, `File` WHERE `Component` = `Component_` AND `Name` <> 'G0' AND `Dir` = `Guid` AND `Dir` IS NOT NULL AND `Component` = 'D1' ORDER BY `File`
+> SELECT `Name`, `Seq` FROM `File` WHERE (`Size` >= 96 OR `Size` > 96)
+= n0|0
+= n1|1
+= n2|2
+= n0|
+= n1|4
+> SELECT DISTINCT `Name`, `Component`, `Attr` FROM `Component`, `File` WHERE `Dir` IS NULL
+> SELECT `C_` FROM `FC` WHERE (`F_` <> 'F' AND (`C_` = '' OR `F_` <> '')) ORDER BY `F_`, `C_`
+= c
+= a
+= e
+> SELECT `Dir` FROM `FC`, `Component` WHERE `C_` = `Component` AND (`C_` <> 'b' AND `Attr` <= 1 OR `C_` = 'G0' OR `Guid` IS NULL) ORDER BY `Guid`
+= D1
+= D1
+= D0
+> SELECT `C_`, `F_` FROM `FC` WHERE `F_` <> '' AND `C_` <> '' OR `F_` <> `C_` OR `C_` <> 'b'
+! 1615 2237|SELECT `C_`, `F_` FROM `FC` WHERE `F_` <> '' AND `C_` <> '' OR `F_` <> `C_` OR `C_` <> 'b'|
+> SELECT `C_` FROM `FC` WHERE `F_` = 'c'
+= c
+> SELECT DISTINCT `Guid`, `Name`, `Component` FROM `Component`, `File` WHERE `Seq` < 3 ORDER BY `Attr`, `File`
+= G0|n0|c
+= G0|n1|c
+= G0|n2|c
+= |n0|a
+= |n1|a
+= |n2|a
+= G2|n0|b
+= G2|n1|b
+= G2|n2|b
+= |n0|d
+= |n1|d
+= |n2|d
+= G4|n0|e
+= G4|n1|e
+= G4|n2|e
+> SELECT `Dir` FROM `Component`, `File` WHERE `Component` = `Component_` ORDER BY `File`
+= D2
+= D1
+= D2
+= D1
+= D0
+= D1
+> SELECT `Size` FROM `File` WHERE `Seq` >= 3 ORDER BY `Component_`, `Seq`
+= 96
+= 94
+= 95
+> SELECT `Component_`, `Name` FROM `File` WHERE (`File` <> 'F' AND `Component_` IS NULL) OR `Component_` = ''
+> SELECT DISTINCT `Size` FROM `File`, `Component`, `FC` WHERE `C_` = `Component` AND `Component_` = `C_`
+= 96
+= 100
+= 98
+= 94
+= 99
+= 95
+> SELECT `Size`, `Name` FROM `File`, `Component` WHERE `Component` = `Component_` AND `Dir` = 'G0'
+> SELECT `File`, `Seq`, `Dir` FROM `File`, `Component` WHERE `Component` = `Component_` ORDER BY `Name`, `Component_`
+= f3|0|D1
+= a|6|D2
+= f5|4|D0
+= f1|1|D2
+= f2|2|D1
+= f6|5|D1
+> SELECT DISTINCT `F_`, `Size`, `C_` FROM `File`, `FC` WHERE `Component_` = `C_` ORDER BY `Size`, `C_`
+= F|94|b
+= G|95|e
+= c|96|c
+= F|98|a
+= G|98|a
+= F|99|b
+= F|100|a
+= G|100|a
+> SELECT `Seq` FROM `File`, `Component`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` ORDER BY `C_`
+= 4
+= 0
+= 2
+= 0
+= 2
+= 6
+= 1
+= 5
+> SELECT `F_` FROM `Component`, `File`, `FC` WHERE `C_` = `Component` ORDER BY `Dir`
+= c
+= c
+= c
+= c
+= c
+= c
+= c
+= F
+= F
+= F
+= F
+= F
+= F
+= F
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= G
+= F
+= F
+= F
+= F
+= F
+= F
+= F
+> SELECT `F_`, `C_`, `Seq` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component_` = `Component` AND `C_` <> `Dir` AND `F_` = `File` ORDER BY `F_`
+! 1615 2237|SELECT `F_`, `C_`, `Seq` FROM `Component`, `File`, `FC` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Component_` = `Component` AND `C_` <> `Dir` AND `F_` = `File` ORDER BY `F_`|
+> SELECT `C_`, `Size` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` = `Seq`
+! 1615 2237|SELECT `C_`, `Size` FROM `FC`, `Component`, `File` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` = `Seq`|
+> SELECT `C_`, `Guid`, `Dir` FROM `FC`, `File`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Size` = 96
+= c|G0|D0
+> SELECT `Dir`, `Guid` FROM `Component`, `FC` WHERE `Dir` = `F_` ORDER BY `Component`
+> SELECT `Dir`, `Guid`, `Component` FROM `Component` WHERE (`Dir` <> 'f1' AND `Attr` <> `Attr` AND `Component` <> 'nie') ORDER BY `Dir`
+! 1615 2237|SELECT `Dir`, `Guid`, `Component` FROM `Component` WHERE (`Dir` <> 'f1' AND `Attr` <> `Attr` AND `Component` <> 'nie') ORDER BY `Dir`|
+> SELECT `Dir`, `Attr`, `Component` FROM `Component` WHERE `Component` <> `Guid`
+! 1615 2237|SELECT `Dir`, `Attr`, `Component` FROM `Component` WHERE `Component` <> `Guid`|
+> SELECT `Seq`, `Name`, `C_` FROM `FC`, `File` WHERE `Component_` = `C_` AND `C_` = 'D1' ORDER BY `Component_`
+> SELECT DISTINCT `C_`, `Component`, `F_` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Dir` IS NULL AND `Guid` = 'c' AND `Component` IS NULL
+> SELECT DISTINCT `Component_` FROM `Component`, `FC`, `File` WHERE `Component` = `Component_` AND (`Attr` >= 0 AND `C_` = `Component` OR `Attr` = 0) ORDER BY `Guid`
+= a
+= b
+= e
+> SELECT `Attr`, `F_`, `C_` FROM `Component`, `FC` WHERE `Component` = `Component`
+> SELECT `Attr`, `Component` FROM `Component` WHERE `Guid` <> 'c' AND (`Attr` IS NULL OR `Dir` <> '')
+= -1|c
+= 0|a
+= 1|b
+= 2|d
+= 3|e
+> SELECT `Guid`, `Component` FROM `Component` WHERE ((`Guid` = 'nie' OR `Dir` <> `Component`) AND `Component` <> 'G0' AND `Attr` <> 98) ORDER BY `Dir`, `Guid`
+! 1615 2237|SELECT `Guid`, `Component` FROM `Component` WHERE ((`Guid` = 'nie' OR `Dir` <> `Component`) AND `Component` <> 'G0' AND `Attr` <> 98) ORDER BY `Dir`, `Guid`|
+> SELECT DISTINCT `Name` FROM `FC`, `File` WHERE `Seq` = `Seq` ORDER BY `Name`, `Component_`
+= n0
+= n1
+= n2
+> SELECT `Seq`, `File`, `Name` FROM `File`, `FC` WHERE `Component_` = 'n1' ORDER BY `C_`, `F_`
+> SELECT DISTINCT `Dir` FROM `Component`, `File` WHERE `Component` = `Component_`
+= D2
+= D1
+= D0
+> SELECT `Dir`, `Component` FROM `Component` WHERE (`Dir` = `Guid` OR `Attr` <= 3 OR `Guid` <> `Component`) ORDER BY `Dir`
+! 1615 2237|SELECT `Dir`, `Component` FROM `Component` WHERE (`Dir` = `Guid` OR `Attr` <= 3 OR `Guid` <> `Component`) ORDER BY `Dir`|
+> SELECT `Component`, `Attr` FROM `Component`, `FC` WHERE `C_` = `Component` AND `Dir` <> 'a'
+= c|-1
+= a|0
+= b|1
+= a|0
+= e|3
+> SELECT `F_`, `Attr`, `Dir` FROM `FC`, `Component` WHERE `C_` = `Component` AND (`C_` = `F_` OR `Dir` = 'a' OR `Component` = `F_`) ORDER BY `Guid`
+= c|-1|D0
+> SELECT DISTINCT `C_`, `F_` FROM `FC` WHERE (`F_` <> 'c' AND `C_` = 'n1' AND (`F_` = 'n1' AND `C_` <> 'nie')) ORDER BY `F_`
+> SELECT `Component_`, `C_` FROM `FC`, `File` WHERE `Component_` = `C_` AND `Component_` IS NULL
+> SELECT `Seq`, `Name` FROM `Component`, `File` WHERE `Component_` = 'c'
+= 4|n1
+= 4|n1
+= 4|n1
+= 4|n1
+= 4|n1
+> SELECT DISTINCT `Name`, `Component_`, `Size` FROM `File` WHERE ((`Seq` <> `Seq` OR `Name` <> '') OR `Component_` <> 'F')
+! 1615 2237|SELECT DISTINCT `Name`, `Component_`, `Size` FROM `File` WHERE ((`Seq` <> `Seq` OR `Name` <> '') OR `Component_` <> 'F')|
+> SELECT DISTINCT `Size`, `Name` FROM `File` WHERE ((`Component_` <> `File` AND `Name` <> 'a') AND (`Component_` <> 'D1' OR `Name` IS NULL))
+! 1615 2237|SELECT DISTINCT `Size`, `Name` FROM `File` WHERE ((`Component_` <> `File` AND `Name` <> 'a') AND (`Component_` <> 'D1' OR `Name` IS NULL))|
+> SELECT `Dir` FROM `Component` WHERE (`Attr` = -1 AND `Guid` = `Guid`)
+= D0
+> SELECT `Component_`, `Size` FROM `File` WHERE `File` = ''
+> SELECT `Dir`, `Guid` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Dir` = `Component`
+> SELECT `Attr`, `Name` FROM `Component`, `File` WHERE `Component` = `Component_` AND (`Component` IS NOT NULL OR `Name` <> 'G0') AND `Guid` = `Dir`
+> SELECT `File` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Name` <> `Name` OR (`F_` = 'F' OR `Name` <> `Component_`) ORDER BY `File`, `F_`
+! 1615 2237|SELECT `File` FROM `File`, `FC` WHERE `Component_` = `C_` AND `Name` <> `Name` OR (`F_` = 'F' OR `Name` <> `Component_`) ORDER BY `File`, `F_`|
+> SELECT `Guid`, `Attr`, `Component` FROM `Component` WHERE `Attr` <= 0
+= G0|-1|c
+= |0|a
+> SELECT `Dir`, `F_` FROM `Component`, `FC` WHERE `Component` = `F_`
+= D0|c
+> SELECT `C_`, `F_`, `Component` FROM `FC`, `Component` WHERE `C_` = `Component` AND `Guid` = 'b' AND `Guid` = 'F' ORDER BY `F_`
+> SELECT `Component_` FROM `File` WHERE (`File` <> 'a' OR (`File` = 'D1' AND `Seq` > 3)) ORDER BY `File`, `Seq`
+= a
+= b
+= a
+= zz
+= c
+= e
+> SELECT `Seq`, `Name` FROM `Component`, `File` WHERE `Component` = `Component_` AND `Component_` = 'c' ORDER BY `Size`
+= 4|n1
+> SELECT DISTINCT `Dir`, `Seq`, `Name` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` IS NULL AND (`Seq` IS NULL AND `Component` = `Guid`)
+! 1615 2237|SELECT DISTINCT `Dir`, `Seq`, `Name` FROM `File`, `FC`, `Component` WHERE `Component` = `Component_` AND `C_` = `Component` AND `Component_` = `C_` AND `Attr` IS NULL AND (`Seq` IS NULL AND `Component` = `Guid`)|
+> SELECT DISTINCT `C_` FROM `FC` WHERE `F_` = `C_`
+> SELECT `Seq`, `Component_`, `Name` FROM `File` WHERE `File` <> 'nie'
+= 6|b|n0
+= 0|a|n0
+= 1|b|n1
+= 2|a|n2
+= |zz|n0
+= 4|c|n1
+= 5|e|n2
+> SELECT DISTINCT `F_`, `C_` FROM `FC` WHERE `F_` = `C_` ORDER BY `C_`, `F_`
+> SELECT `Dir`, `C_` FROM `Component`, `FC` WHERE `Dir` <> 'b' ORDER BY `F_`, `Guid`
+= D1|c
+= D0|c
+= D0|c
+= D2|c
+= D1|c
+= D1|a
+= D0|a
+= D1|b
+= D0|b
+= D0|a
+= D0|b
+= D2|a
+= D2|b
+= D1|a
+= D1|b
+= D1|a
+= D0|a
+= D1|e
+= D0|e
+= D0|a
+= D0|e
+= D2|a
+= D2|e
+= D1|a
+= D1|e
+> SELECT `File` FROM `File` WHERE (`Seq` <= -1 AND `Name` <> 'a' OR `Size` IS NOT NULL) ORDER BY `Seq`
+= f4
+= f3
+= f1
+= f2
+= f5
+= f6
+= a
+> SELECT `File`, `Name` FROM `File` WHERE (`Seq` = `Seq` AND `Name` = 'b' OR `Name` <> '')
+= a|n0
+= f3|n0
+= f1|n1
+= f2|n2
+= f4|n0
+= f5|n1
+= f6|n2
+> SELECT `Dir` FROM `Component`, `FC` WHERE `C_` = `Component`
+= D0
+= D1
+= D2
+= D1
+= D1
+> SELECT `File`,`Dir` FROM `File`,`Component` WHERE `Component_`=`Component`
+= a|D2
+= f3|D1
+= f1|D2
+= f2|D1
+= f5|D0
+= f6|D1
+> SELECT `File`,`Dir` FROM `Component`,`File` WHERE `Component_`=`Component`
+= a|D2
+= f3|D1
+= f1|D2
+= f2|D1
+= f5|D0
+= f6|D1
+> SELECT `File`.`File`,`Component`.`Dir` FROM `File`,`Component` WHERE `File`.`Component_`=`Component`.`Component` AND `Component`.`Attr`=1
+= a|D2
+= f1|D2
+> SELECT `File`,`Component` FROM `File`,`Component`
+= a|c
+= f3|c
+= f1|c
+= f2|c
+= f4|c
+= f5|c
+= f6|c
+= a|a
+= f3|a
+= f1|a
+= f2|a
+= f4|a
+= f5|a
+= f6|a
+= a|b
+= f3|b
+= f1|b
+= f2|b
+= f4|b
+= f5|b
+= f6|b
+= a|d
+= f3|d
+= f1|d
+= f2|d
+= f4|d
+= f5|d
+= f6|d
+= a|e
+= f3|e
+= f1|e
+= f2|e
+= f4|e
+= f5|e
+= f6|e
+> SELECT * FROM `File`,`Component` WHERE `Component_`=`Component`
+= a|b|94|n0|6|b|G2|D2|1
+= f3|a|100|n0|0|a||D1|0
+= f1|b|99|n1|1|b|G2|D2|1
+= f2|a|98|n2|2|a||D1|0
+= f5|c|96|n1|4|c|G0|D0|-1
+= f6|e|95|n2|5|e|G4|D1|3
+> SELECT `File` FROM `File` ORDER BY `Size`
+= a
+= f6
+= f5
+= f4
+= f2
+= f1
+= f3
+> SELECT `File` FROM `File` ORDER BY `Seq`,`Size`
+= f4
+= f3
+= f1
+= f2
+= f5
+= f6
+= a
+> SELECT `File` FROM `File` ORDER BY `File`
+= a
+= f3
+= f1
+= f2
+= f4
+= f5
+= f6
+> SELECT `File` FROM `File` WHERE `Size`>97
+= f3
+= f1
+= f2
+> SELECT `File` FROM `File` WHERE `Size`>=97 AND `Seq`<=2
+= f3
+= f1
+= f2
+> SELECT `File` FROM `File` WHERE (`Size`=97 OR `Seq`=0) AND `Component_`='a'
+= f3
+> SELECT `File` FROM `File` WHERE `Size`=97 OR `Seq`=0 AND `Component_`='b'
+= f4
+> SELECT `File` FROM `File` WHERE `Name`='N1'
+> SELECT `File` FROM `File` WHERE `Name`>'n1'
+! 1615 2237|SELECT `File` FROM `File` WHERE `Name`>'n1'|
+> SELECT `File` FROM `File` WHERE 97=`Size`
+! 1615 2232|97|SELECT `File` FROM `File` WHERE 97=`Size`
+> SELECT `File` FROM `File` WHERE `Size`='97'
+! 1615 2232|97|SELECT `File` FROM `File` WHERE `Size`='97'
+> SELECT `File` FROM `File` WHERE `Name`=97
+! 1615 2232|97|SELECT `File` FROM `File` WHERE `Name`=97
+> SELECT `File` FROM `File` WHERE `Size`=`Seq`
+> SELECT `File` FROM `File` WHERE `Size`>`Seq`
+! 1615 2237|SELECT `File` FROM `File` WHERE `Size`>`Seq`|
+> SELECT `File` FROM `File` WHERE NOT `Size`=97
+! 1615 2232|NOT|SELECT `File` FROM `File` WHERE NOT `Size`=97
+> SELECT `File` FROM `File` WHERE `Size` IS NOT NULL
+= a
+= f3
+= f1
+= f2
+= f4
+= f5
+= f6
+> SELECT `File` FROM `File` WHERE `Size` = NULL
+> SELECT `File` FROM `File` WHERE `Size`>-5
+= a
+= f3
+= f1
+= f2
+= f4
+= f5
+= f6
+> SELECT `File` FROM `File` WHERE `Size`>+5
+! 1615 2235|+5|SELECT `File` FROM `File` WHERE `Size`>+5
+> select `File` from `File` where `Size`=97
+= f4
+> SELECT `file` FROM `File`
+! 1615 2235|file|SELECT `file` FROM `File`
+> SELECT `File` FROM `file`
+! 1615 2228|file|SELECT `File` FROM `file`
+> SELECT File FROM File
+= a
+= f3
+= f1
+= f2
+= f4
+= f5
+= f6
+> SELECT Name.X FROM File
+! 1615 2228|Name|SELECT Name.X FROM File
+> SELECT `Nope` FROM `File`
+! 1615 2235|Nope|SELECT `Nope` FROM `File`
+> SELECT `File.File` FROM `File`
+! 1615 2235|File.File|SELECT `File.File` FROM `File`
+> SELECT `File`.File, 'x' FROM `File`
+= a|x
+= f3|x
+= f1|x
+= f2|x
+= f4|x
+= f5|x
+= f6|x
+> SELECT 5 FROM `File`
+= 5
+= 5
+= 5
+= 5
+= 5
+= 5
+= 5
+> SELECT 'x',`File` FROM `File`
+= x|a
+= x|f3
+= x|f1
+= x|f2
+= x|f4
+= x|f5
+= x|f6
+> SELECT `Dir` FROM `File`,`File`
+! 1615 2230|File|SELECT `Dir` FROM `File`,`File`
+> SELECT `Dir` FROM `File`,`Nope`
+! 1615 2228|Nope|SELECT `Dir` FROM `File`,`Nope`
+> SELECT DISTINCT `Component_` FROM `File`
+= b
+= a
+= zz
+= c
+= e
+> SELECT COUNT(*) FROM `File`
+! 1615 2235|COUNT|SELECT COUNT(*) FROM `File`
+> SELECT `File` AS `X` FROM `File`
+! 1615 2237|SELECT `File` AS `X` FROM `File`|
+> SELECT `File` FROM `File` x
+! 1615 2237|SELECT `File` FROM `File` x|
+> SELECT `File` FROM `File`;
+! 1615 2237|SELECT `File` FROM `File`;|
+> SELECT `File` FROM `File` WHERE
+! 1615 2232||SELECT `File` FROM `File` WHERE
+> SELECT  FROM `File`
+! 1615 2227|FROM|SELECT  FROM `File`
+> SELECT `File`,`Attr` FROM `File`,`Component`,`FC` WHERE `C_`=`Component` AND `Component_`=`Component`
+= f5|-1
+= f3|0
+= f2|0
+= a|1
+= f1|1
+= f3|0
+= f2|0
+= f6|3
+> SELECT `C_`,`File` FROM `FC`,`File` WHERE `F_`='F' AND `Component_`=`C_` ORDER BY `C_`
+= a|f3
+= a|f2
+= b|a
+= b|f1
+> SELECT `File` FROM `File` WHERE `File`=?	f1
+= f1
+> SELECT `File` FROM `File` WHERE `Size`<?	99
+= a
+= f2
+= f4
+= f5
+= f6
+> SELECT `Component` FROM `Component` WHERE `Guid`=''
+= a
+= d
+> SELECT `Component` FROM `Component` WHERE `Guid`<>'x'
+= c
+= a
+= b
+= d
+= e
+> SELECT `Component` FROM `Component` WHERE `Guid`=`Guid`
+= c
+= a
+= b
+= d
+= e
+> SELECT `Component` FROM `Component` WHERE `Dir`<>'D1'
+= c
+= b
+= d
+> INSERT INTO `Component` VALUES ('q','','D',1)
+! 1615 2237|INSERT INTO `Component` VALUES ('q','','D',1)|
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q','D',1) TEMPORARY
+> INSERT INTO `Component` (`Component`,`Dir`) VALUES ('q')
+! 1615 2239|INSERT INTO `Component` (`Component`,`Dir`) VALUES ('q')|
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q2','D','7')
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q3',5,7)
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q4','D',-32767)
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q5','D',-32768)
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q6','D',32767)
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('q7','D',32768)
+! 1627 2210|2
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`,`Guid`) VALUES ('q8','D',1,'1234567890123456789012345678901234567890123')
+> INSERT INTO `Component` (`Attr`,`Component`,`Dir`) VALUES (4,'q9','D')
+> INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('it''s','D',1)
+! 1615 2237|INSERT INTO `Component` (`Component`,`Dir`,`Attr`) VALUES ('it''s','D',1)|
+> INSERT INTO `File` (`File`,`Component_`,`Size`,`Name`,`Seq`) VALUES ('g1','c',2147483647,'n',NULL)
+> INSERT INTO `File` (`File`,`Component_`,`Size`,`Name`,`Seq`) VALUES ('g2','c',-2147483647,'n',1)
+> INSERT INTO `File` (`File`,`Component_`,`Size`,`Name`,`Seq`) VALUES ('g3','c',-2147483648,'n',1)
+! 1627 2259||
+> INSERT INTO `File` (`File`,`Component_`,`Size`,`Name`,`Seq`) VALUES ('g4','c',4294967295,'n',1)
+> SELECT * FROM `Component`
+= c|G0|D0|-1
+= a||D1|0
+= b|G2|D2|1
+= d||D0|2
+= e|G4|D1|3
+= q||D|1
+= q2||D|7
+= q3||5|7
+= q4||D|-32767
+= q5||D|-32768
+= q6||D|32767
+= q8|1234567890123456789012345678901234567890123|D|1
+= q9||D|4
+> SELECT * FROM `File`
+= a|b|94|n0|6
+= f3|a|100|n0|0
+= f1|b|99|n1|1
+= f2|a|98|n2|2
+= f4|zz|97|n0|
+= f5|c|96|n1|4
+= f6|e|95|n2|5
+= g1|c|2147483647|n|
+= g2|c|-2147483647|n|1
+= g4|c|-1|n|1
+> UPDATE `Component` SET `Guid`='g', `Attr`=9 WHERE `Component`='a' OR `Component`='b'
+> UPDATE `Component` SET `Guid`=NULL
+> UPDATE `Component` SET `Guid`='' WHERE `Component`='a'
+> UPDATE `Component` SET `Dir`=NULL
+! 1627 2210|0
+> UPDATE `Component`,`File` SET `Guid`='j' WHERE `Component`=`Component_`
+> SELECT * FROM `Component`
+= c|j|D0|-1
+= a|j|D1|9
+= b|j|D2|9
+= d||D0|2
+= e|j|D1|3
+= q||D|1
+= q2||D|7
+= q3||5|7
+= q4||D|-32767
+= q5||D|-32768
+= q6||D|32767
+= q8||D|1
+= q9||D|4
+> DELETE `FC` FROM `FC`,`Component` WHERE `C_`=`Component` AND `Component`='a'
+! 1615 2237|DELETE `FC` FROM `FC`,`Component` WHERE `C_`=`Component` AND `Component`='a'|
+> DELETE FROM `Component` WHERE `Attr`=1
+> DELETE FROM `FC`
+> SELECT * FROM `FC`
+> CREATE TABLE `X` (`A` INT NOT NULL PRIMARY KEY `Z`)
+! 1615 2235|Z|CREATE TABLE `X` (`A` INT NOT NULL PRIMARY KEY `Z`)
+> CREATE TABLE `X` (`A` INT NOT NULL)
+! 1615 2237|CREATE TABLE `X` (`A` INT NOT NULL)|
+> CREATE TABLE `X` (`A` INT NOT NULL, `A` INT PRIMARY KEY `A`)
+! 1615 2242|A|CREATE TABLE `X` (`A` INT NOT NULL, `A` INT PRIMARY KEY `A`)
+> CREATE TABLE `X` (`A` INT NOT NULL, `B` CHAR(300), `C` CHAR(256) PRIMARY KEY `A`)
+! 1615 2237|CREATE TABLE `X` (`A` INT NOT NULL, `B` CHAR(300), `C` CHAR(256) PRIMARY KEY `A`)|
+> CREATE TABLE `X` (`A` INT NOT NULL, `B` CHAR(255), `C` CHAR PRIMARY KEY `A`) HOLD
+> CREATE TABLE `Y` (`B` INT NOT NULL, `A` INT NOT NULL TEMPORARY PRIMARY KEY `B`)
+> CREATE TABLE `Y1` (`B` INT TEMPORARY PRIMARY KEY `B`)
+> CREATE TABLE `Y2` (`B` INT NOT NULL, `A` INT NOT NULL PRIMARY KEY `A`)
+> CREATE TABLE `ThisTableNameIsMuchLongerThan31CharactersReally` (`B` INT PRIMARY KEY `B`)
+> CREATE TABLE `Bad Name-1` (`B x` INT PRIMARY KEY `B x`)
+> SELECT * FROM `_Columns`
+= Component|1|Component|11592
+= Component|2|Guid|7462
+= Component|3|Dir|3400
+= Component|4|Attr|1282
+= File|1|File|11592
+= File|2|Component_|3400
+= File|3|Size|260
+= File|4|Name|4095
+= File|5|Seq|5378
+= FC|1|F_|11558
+= FC|2|C_|11592
+= ThisTableNameIsMuchLongerThan31CharactersReally|1|B|13570
+= Bad Name-1|1|B x|13570
+= Y|1|B|9474
+= X|1|A|9474
+= X|2|B|7679
+= X|3|C|7424
+= Y2|1|A|9474
+= Y2|2|B|1282
+> SELECT `Name` FROM `_Tables` WHERE `Name`='File'
+= File
+> SELECT `Number`,`Name` FROM `_Columns` WHERE `Table`='File'
+= 1|File
+= 2|Component_
+= 3|Size
+= 4|Name
+= 5|Seq
+> DROP TABLE `Nope`
+! 1615 2228|Nope|DROP TABLE `Nope`
+> DROP TABLE `X`
+> SELECT `A` FROM `X`
+! 1615 2228|X|SELECT `A` FROM `X`
+> ALTER TABLE `FC` ADD `Neu` CHAR(20)
+> ALTER TABLE `FC` ADD `Neu` CHAR(20)
+! 1615 2242|Neu|ALTER TABLE `FC` ADD `Neu` CHAR(20)
+> ALTER TABLE `FC` ADD `Neu3` CHAR(20) NOT NULL
+> ALTER TABLE `FC` ADD `Neu2` CHAR(20) LOCALIZABLE HOLD
+> INSERT INTO `FC` (`F_`,`C_`,`Neu`) VALUES ('1','2','3')
+! 1627 2259||
+> SELECT * FROM `FC`
+> INSERT INTO `Q` (`A`) VALUES ('5')
+! 1615 2228|Q|INSERT INTO `Q` (`A`) VALUES ('5')
+> SELECT * FROM `_Validation`
+! 1615 2228|_Validation|SELECT * FROM `_Validation`
+> GRANT x
+! 1615 2237|GRANT x|
+> SELECT `Name` FROM `_Tables`
+= Component
+= File
+= FC
+= ThisTableNameIsMuchLongerThan31CharactersReally
+= Bad Name-1
+= Y
+= Y2
+> CREATE TABLE `Lang` (`K` CHAR(20) NOT NULL, `V` LONGCHAR, `N` LONG PRIMARY KEY `K`)
+> INSERT INTO `Lang` (`K`,`V`,`N`) VALUES (?,?,?)	umlaut	äöüß€	-2
+> INSERT INTO `Lang` (`K`,`V`) VALUES (?,?)	lang	LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+> INSERT INTO `Lang` (`K`,`V`) VALUES (?,?)	la	x

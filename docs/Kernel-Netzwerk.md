@@ -65,11 +65,11 @@ Jede Netzwerkkarte hat eine feste Adresse, die MAC-Adresse. Daran lässt sich ei
 - Eine zufällige Adresse gilt je Netz und Tag. Mitten in einer Verbindung wechselt sie nie.
 - In privaten Netzen und Domänen zeigt sich der PC mit echter Adresse und Namen.
 - Steckst du ein Kabel ein, ist das Netz noch unbekannt. NyuOS fängt zufällig an und wechselt, sobald du „Privat“ wählst. Beim nächsten Mal kennt es das Netz.
-- Je Netz gibt es Automatisch, Echt und Zufällig.
+- Je Netz gibt es Automatisch, Erkennbar und Unerkannt. Erkennbar heißt immer dieselbe, echte Adresse. Unerkannt heißt jeden Tag eine andere und kein Name.
 
 Die Regeln stehen in `os/netz/src/identity.rs`, der Kernelteil in `os/kernel/src/identity.rs`. Gemerkt wird alles in `C:\Windows\Netzadressen.txt`.
 
-Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und lässt solange alles durch. Verteilt ein Netz nur an bekannte Geräte Adressen, brauchst du dort „Immer echt“. Täuscht jemand deinen bekannten Router samt seiner MAC-Adresse vor, bekommt er die echte Adresse zu sehen.
+Grenzen: Die Karte von virtio kann nicht nach einer anderen Adresse filtern und lässt solange alles durch. Verteilt ein Netz nur an bekannte Geräte Adressen, brauchst du dort „Erkennbar“. Täuscht jemand deinen bekannten Router samt seiner MAC-Adresse vor, bekommt er die echte Adresse zu sehen.
 
 ## Hört jemand mit?
 

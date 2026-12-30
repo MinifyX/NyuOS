@@ -246,7 +246,7 @@ pub unsafe fn run() {
     assert_eq!(resources(1, ""), [("Z:".into(), SHARE.into())]);
     let mut shares: Vec<String> = resources(2, r"\\nas.test").into_iter().map(|one| one.1).collect();
     shares.sort();
-    assert_eq!(shares, [r"\\nas.test\Archiv", SHARE]);
+    assert_eq!(shares, [r"\\nas.test\Archiv", SHARE, r"\\nas.test\Gäste"]);
     assert_eq!(order("zahl"), logons + 1, "Mehr Anmeldungen als nötig"); // die mit dem falschen Kennwort
 
     // Der Server legt auf. Was offen war, ist verloren, danach geht es von selbst weiter.

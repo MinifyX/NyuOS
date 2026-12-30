@@ -1,0 +1,60 @@
+> SELECT `Name` FROM `_Tables`
+= Component
+= File
+= FC
+= ThisTableNameIsMuchLongerThan31CharactersReally
+= Bad Name-1
+= Y
+= Y2
+= Lang
+> SELECT * FROM `_Columns`
+= Component|1|Component|11592
+= Component|2|Guid|7462
+= Component|3|Dir|3400
+= Component|4|Attr|1282
+= File|1|File|11592
+= File|2|Component_|3400
+= File|3|Size|260
+= File|4|Name|4095
+= File|5|Seq|5378
+= FC|1|F_|11558
+= FC|2|C_|11592
+= FC|3|Neu|7444
+= FC|4|Neu3|3348
+= FC|5|Neu2|7956
+= ThisTableNameIsMuchLongerThan31CharactersReally|1|B|13570
+= Bad Name-1|1|B x|13570
+= Y|1|B|9474
+= Y2|1|A|9474
+= Y2|2|B|1282
+= Lang|1|K|11540
+= Lang|2|V|7424
+= Lang|3|N|4356
+> SELECT * FROM `Component`
+= c|j|D0|-1
+= a|j|D1|9
+= b|j|D2|9
+= d||D0|2
+= e|j|D1|3
+= q2||D|7
+= q3||5|7
+= q4||D|-32767
+= q5||D|
+= q6||D|32767
+= q9||D|4
+> SELECT * FROM `File`
+= a|b|94|n0|6
+= f3|a|100|n0|0
+= f1|b|99|n1|1
+= f2|a|98|n2|2
+= f4|zz|97|n0|
+= f5|c|96|n1|4
+= f6|e|95|n2|5
+= g1|c|2147483647|n|
+= g2|c|-2147483647|n|1
+= g4|c|-1|n|1
+> SELECT * FROM `FC`
+> SELECT * FROM `Lang`
+= umlaut|äöüß€|-2
+= lang|LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL|
+= la|x|

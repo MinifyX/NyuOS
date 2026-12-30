@@ -12,6 +12,13 @@ pub fn test() {
     keys::test();
     lines::test();
 }
+/// Schließt das Fenster eines Programms, so wie das Kreuz oben. `false`: Es ist noch nicht da.
+pub fn test_close(title: &str) -> bool {
+    with(|d| {
+        let id = d.windows.iter().find(|w| w.is_program() && w.has(VISIBLE) && w.title == title).map(|w| w.id);
+        id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
+    }).unwrap_or(false)
+}
 pub fn open_windows() -> Vec<u32> {
     let desktop = DESKTOP.lock();
     let mut ids: Vec<_> = desktop.as_ref().map_or(Vec::new(), |d| d.windows.iter().map(|w| w.id).collect());
@@ -22,6 +29,14 @@ pub fn open_windows() -> Vec<u32> {
 /// Nur die, die schon zu sehen sind. Angelegt wird ein Fenster vorher, und solange es unsichtbar ist, schließt es niemand.
 pub fn shown_windows() -> Vec<u32> {
     DESKTOP.lock().as_ref().map_or(Vec::new(), |d| d.windows.iter().filter(|w| w.has(VISIBLE)).map(|w| w.id).collect())
+}
+
+/// Wem das vorderste Fenster gehört und wie hoch es ist. Daran sieht man, was ein Programm gerade zeigt.
+pub fn front_height() -> Option<(u32, i32)> {
+    let guard = DESKTOP.lock();
+    let desktop = guard.as_ref()?;
+    let window = desktop.windows.iter().rfind(|w| w.is_program() && w.has(VISIBLE))?;
+    Some((window.id, desktop.frame(window.id).height()))
 }
 
 /// Drückt in jedem sichtbaren Fenster F5 und liefert, wie lange dort schon etwas liegt, das niemand abholt.
