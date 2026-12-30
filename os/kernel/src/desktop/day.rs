@@ -9,6 +9,8 @@ use nt::option::*;
 const PAUSE: u64 = 5 * SECOND;
 const PATIENCE: u64 = 15 * 60 * SECOND;
 
+/// Wie die Wahl heißt, siehe `shade_name`
+pub const SHADE_NAMES: [&str; 5] = ["Hell", "Gedämpft", "Dunkel", "Nach Uhrzeit", "Nach Sonne"];
 /// So lange blendet der Wechsel zwischen hell und dunkel über.
 const FADE: u64 = 420 * MILLISECOND;
 /// Was eben noch zu sehen war, ohne den Zeiger, und seit wann es verschwindet. `None`, solange noch kein Bild davon gezeichnet ist
@@ -50,6 +52,10 @@ impl Desktop {
         // Was jemand selbst umstellt, gilt sofort.
         self.shade_now(self.wanted_shade());
         true
+    }
+    pub fn shade_name(&self) -> usize {
+        let mode = self.day.option & SHADE_MODE;
+        (if mode == SHADE_DAY && self.day.option & SHADE_SUN != 0 { 4 } else { mode }) as usize
     }
     /// Der Schalter im Kontrollzentrum. Danach gilt keine Uhrzeit mehr.
     pub fn turn_dark(&mut self) {

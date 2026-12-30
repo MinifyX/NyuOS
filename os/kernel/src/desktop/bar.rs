@@ -552,6 +552,7 @@ impl Desktop {
         if self.lock.is_none() {
             self.set_timer(text);
         }
+        let next = next.into_iter().chain(self.renew_counts()).min();
         next.filter(|_| self.lock.is_none()).map(|next| time::now() + next * MILLISECOND)
     }
     pub fn set_timer(&mut self, text: String) {

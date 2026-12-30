@@ -486,7 +486,7 @@ pub fn sum_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32) {
 }
 /// So blau wie das Programm „Uhr“
 pub fn clock_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, strokes: &[Stroke]) {
-    grafik::badge::plate(canvas, strokes, (left, top), side, 0x4f6bd8, 20);
+    grafik::badge::plate(canvas, strokes, (left, top), side, 0x4f6bd8, 12);
 }
 /// Steht für das Web.
 fn globe_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, (fill, ink): (Color, Color)) {
