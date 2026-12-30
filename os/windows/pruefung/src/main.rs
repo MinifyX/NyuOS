@@ -137,6 +137,7 @@ mod hints;
 mod planer;
 mod facts;
 mod keyrights;
+mod mnemonic;
 mod modes;
 mod places;
 mod scale;
@@ -571,6 +572,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "schreibweise" => {
             same(&spelling::run(), include_str!("spelling.txt"));
             say!("Schreibweise: OK");
+        }
+        "menuetasten" => {
+            same(&mnemonic::run(), include_str!("mnemonic.txt"));
+            say!("Tasten in Menüs: OK");
         }
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));
