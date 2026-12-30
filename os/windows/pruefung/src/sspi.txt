@@ -28,6 +28,14 @@ falscher Zusammenhang 80090301, schließen 80090301, Ausweis 80090301
 Anfang 8010 50: 80090321 801c true []
 Anfang 8010 4000: 90312 801c false [22, 3, 3]
 Anfang 801c 4000: 90312 801c false [22, 3, 3]
+Platz 8110 [0]: 90312 [(2, true, true)]
+Platz 8010 [0]: 80090308 [(0, false, true)]
+Platz 8110 [17, 0]: 90312 [(17, false, false), (2, true, true)]
+Platz 8110 [0, 2]: 90312 [(0, false, false), (2, true, true)]
+Platz 8110 [0, 0]: 90312 [(2, true, true), (0, false, false)]
+Platz 8110 [17]: 80090308 [(17, false, false)]
+Platz 8110 [1]: 80090308 [(1, false, false)]
+Platz 8110 []: 80090308 []
 Angabe 0: 80090301
 Angabe 1: 80090301
 Angabe 2: 80090301

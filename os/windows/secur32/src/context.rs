@@ -200,7 +200,10 @@ fn errors_of(fault: tls::Fault) -> u32 {
 unsafe fn initialize(letters: Letters, credentials: *const Handle, old: *const Handle, host: *const u8, wishes: u32, input: *const Buffers, new: *mut Handle, output: *const Buffers,
     attributes: *mut u32, expiry: *mut [u32; 2]) -> u32 {
     let (input, output) = (Buffers::all(input), Buffers::all(output));
-    let Some(target) = output.iter().position(|buffer| buffer.is(TOKEN)) else { return INVALID_TOKEN };
+    let place = |kind: u32| output.iter().position(|buffer| buffer.is(kind));
+    // Legt die Bibliothek den Speicher an, genügt ein Platz ohne Art. So macht es libcurl.
+    let Some(target) = place(TOKEN).or_else(|| place(EMPTY).filter(|_| wishes & ALLOCATE != 0)) else { return INVALID_TOKEN };
+    output[target].kind = TOKEN;
     if !attributes.is_null() {
         attributes.write(wishes & (ALLOCATE | EXTENDED_ERROR | STREAM | MANUAL) | ALWAYS);
     }

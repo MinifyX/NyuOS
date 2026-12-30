@@ -162,6 +162,18 @@ pub unsafe fn run() -> String {
     start(host.as_ptr(), 0x8010, 50);
     start(core::ptr::null(), 0x8010, 4000);
     let context = start(host.as_ptr(), 0x801c, 4000);
+    // libcurl gibt beim ersten Mal einen leeren Platz ohne Art her und lässt den Speicher anlegen (0x100).
+    for (wishes, kinds) in [(0x8110, &[0][..]), (0x8010, &[0]), (0x8110, &[17, 0]), (0x8110, &[0, 2]), (0x8110, &[0, 0]), (0x8110, &[17]), (0x8110, &[1]), (0x8110, &[])] {
+        let own_room = if wishes & 0x100 == 0 { (4000, space.as_mut_ptr() as usize as Word) } else { (0, 0) };
+        let mut answer: Vec<Buffer> = kinds.iter().map(|&kind| Buffer { size: own_room.0, kind, data: own_room.1 }).collect();
+        let mut other = [0; 2];
+        let code = InitializeSecurityContextW(&own, none(), host.as_ptr(), wishes, 0, 0, none(), 0, &mut other, &Buffers::of(&mut answer), &mut attributes, &mut expiry);
+        out += &format!("Platz {wishes:x} {kinds:?}: {code:x} {:?}\n", answer.iter().map(|one| (one.kind, one.size > 0 && one.size < 4000, one.data != 0)).collect::<Vec<_>>());
+        if code == 0x90312 {
+            DeleteSecurityContext(&other);
+        }
+        answer.iter().filter(|one| wishes & 0x100 != 0 && one.data != 0).for_each(|one| _ = FreeContextBuffer(one.data as usize as *mut u8));
+    }
     for what in [0, 1, 2, 3, 4, 5, 8, 9, 10, 0x23, 0x53, 0x54, 0x5a, 0x64] {
         let mut room = [0u64; 256];
         out += &format!("Angabe {what:x}: {:x}\n", QueryContextAttributesW(&context, what, room.as_mut_ptr().cast()));
