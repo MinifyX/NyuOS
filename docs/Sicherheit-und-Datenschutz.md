@@ -42,7 +42,7 @@ Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellun
 
 - **Unerkannt:** In fremden Netzen meldet sich dein PC mit einer zufälligen Adresse und nennt seinen Namen nicht. So erkennt ihn dort morgen niemand wieder. In privaten Netzen gilt immer die echte Adresse, damit Freigaben und feste Adressen weiter gehen.
 - **Ein Netz lässt dich nicht rein?** Manche lassen nur bekannte Geräte zu. Stell dort auf „Immer echt“.
-- **Hört jemand mit?** NyuOS meldet Anzeichen, zum Beispiel wenn sich ein zweites Gerät als Router ausgibt. Wer nur still mitliest, hinterlässt keine Spuren. Darum steht da höchstens „Keine Anzeichen gefunden“.
+- **Hört jemand mit?** NyuOS meldet Anzeichen, zum Beispiel wenn sich ein zweites Gerät als Router ausgibt. Wer nur still mitliest, hinterlässt keine Spuren. Ist nichts aufgefallen, steht da „Niemand hört mit“ und darunter dieser Hinweis.
 
 Beides findest du in den Einstellungen unter „Netzwerk“.
 

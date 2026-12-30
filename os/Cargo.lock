@@ -175,6 +175,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "d2d1"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
 name = "dateiart"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -227,6 +238,7 @@ dependencies = [
  "client",
  "com",
  "nt",
+ "schriftsatz",
  "truetype",
 ]
 
@@ -278,6 +290,7 @@ dependencies = [
  "client",
  "grafik",
  "nt",
+ "pdf",
  "truetype",
 ]
 
@@ -564,6 +577,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ordner",
+ "truetype",
+]
+
+[[package]]
 name = "probe"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -620,6 +641,10 @@ dependencies = [
  "gui",
  "nt",
 ]
+
+[[package]]
+name = "schriftsatz"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "secur32"

@@ -5,7 +5,7 @@ use alloc::{format, string::{String, ToString}, vec::Vec};
 use crate::ui::LEFT;
 use ereignisse::{kind::*, SECURITY};
 use grafik::{theme::*, Rect};
-use gui::{Height, CARD_RADIUS};
+use gui::{Height, CARD_RADIUS, MARK};
 use nt::space::Room;
 
 /// Was sich für sich bewegt: Liste und Karte rechts, je Platz und Höhe des Inhalts
@@ -17,12 +17,16 @@ pub struct Parts {
 /// Breite der Karte rechts
 const SIDE_CARD: i32 = 248;
 
-pub fn title(ui: &mut Ui, name: &str, back: bool) {
+pub fn title(ui: &mut Ui, app: &App, name: &str, back: bool) {
     let mut left = ui.left;
     if back {
         let area = Rect::sized(left, ui.y - HEAD + 21, 32, 32);
         ui.button(area, Action::Back, "‹", INK);
         left += 44;
+    }
+    if !app.narrow {
+        ui.mark(left, ui.y - HEAD + 19, PAGES[app.page].1, crate::lines(app.page));
+        left += MARK + 14;
     }
     ui.write(Font::Title, Rect::new(left, ui.y - HEAD + 16, ui.right, ui.y - 16), INK, name, LEFT);
 }
@@ -238,7 +242,7 @@ pub fn amount(bytes: u64) -> String {
 /// So viele Zeilen zeigt die Übersicht, alles Weitere steht unter „Ereignisse“.
 const FEW: usize = 5;
 pub fn overview(ui: &mut Ui, app: &App) {
-    title(ui, PAGES[0].0, app.narrow);
+    title(ui, app, PAGES[0].0, app.narrow);
     let services = app.services.as_ref().and_then(|all| all.as_ref().ok());
     let running = services.map_or("–".into(), |all| format!("{} von {}", all.iter().filter(|service| service.runs()).count(), all.len()));
     let today = events::day(events::now());
@@ -323,7 +327,7 @@ pub fn fits(service: &Service, wanted: &str) -> bool {
 pub fn services(ui: &mut Ui, app: &App, parts: &mut Parts) {
     let chosen = crate::chosen_service(app);
     if app.narrow && app.detail {
-        title(ui, "Dienst", true);
+        title(ui, app, "Dienst", true);
         let area = Rect::new(ui.left, ui.y, ui.right, ui.client.bottom - EDGE + 12);
         match chosen {
             Some(service) => service_card(ui, app, service, area, parts),
@@ -331,7 +335,7 @@ pub fn services(ui: &mut Ui, app: &App, parts: &mut Parts) {
         }
         return;
     }
-    title(ui, PAGES[SERVICES].0, app.narrow);
+    title(ui, app, PAGES[SERVICES].0, app.narrow);
     if !app.narrow {
         ui.field = Some(Rect::sized(ui.right - 200, ui.y - HEAD + 21, 200, 32));
     }
@@ -439,7 +443,7 @@ fn service_card(ui: &mut Ui, app: &App, service: &Service, area: Rect, parts: &m
 pub fn users(ui: &mut Ui, app: &App, parts: &mut Parts) {
     let chosen = app.accounts.iter().find(|account| account.id == app.account);
     if app.narrow && app.detail {
-        title(ui, "Benutzer", true);
+        title(ui, app, "Benutzer", true);
         let area = Rect::new(ui.left, ui.y, ui.right, ui.client.bottom - EDGE + 12);
         match chosen {
             Some(account) => user_card(ui, app, account, area, parts),
@@ -447,7 +451,7 @@ pub fn users(ui: &mut Ui, app: &App, parts: &mut Parts) {
         }
         return;
     }
-    title(ui, PAGES[USERS].0, app.narrow);
+    title(ui, app, PAGES[USERS].0, app.narrow);
     if app.accounts.is_empty() {
         return empty(ui, "Die Konten lassen sich gerade nicht lesen.");
     }

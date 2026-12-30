@@ -4,6 +4,8 @@
 #![allow(clippy::missing_safety_doc)]
 extern crate alloc;
 
+pub mod object;
+
 use client::{heap, kernel32::*, ntdll::*};
 use alloc::{boxed::Box, vec::Vec};
 use base::text::{from_utf16, slice};

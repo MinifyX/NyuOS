@@ -11,6 +11,7 @@ use gui::{template::*, *};
 
 pub const OVERWRITE: u32 = 2;
 pub const MUST_EXIST: u32 = 0x1000;
+const NO_TEST: u32 = 0x1_0000;
 
 /// OPENFILENAME
 #[repr(C)]
@@ -219,6 +220,19 @@ unsafe fn ask(dialog: u64, text: &str, flags: u32) -> i32 {
     });
     MessageBoxW(dialog, wide(text).as_ptr(), title.as_ptr(), flags)
 }
+/// Darf hier niemand schreiben, sagt es wie bei Windows der Dialog. Viele Programme melden es selbst nicht.
+unsafe fn is_locked(path: &[u16], there: bool) -> bool {
+    let path = with_zero(path);
+    let file = CreateFileW(path.as_ptr(), 0x4000_0000, 7, 0, if there { 3 } else { 1 }, 0x80, 0);
+    if file == NO_HANDLE {
+        return client::last_error() == 5;
+    }
+    CloseHandle(file);
+    if !there {
+        DeleteFileW(path.as_ptr());
+    }
+    false
+}
 /// Was im Feld steht, ist ein Ordner, ein Muster oder der Name einer Datei.
 unsafe fn accept(dialog: u64, files: *mut Files) {
     let typed = item_text(dialog, NAME);
@@ -271,6 +285,10 @@ unsafe fn accept(dialog: u64, files: *mut Files) {
         if !answer.unwrap_or_else(|| ask(dialog, &format!("„{shown}“ gibt es schon. Ersetzen?"), 0x134) == 6) {
             return;
         }
+    }
+    if save && !(*files).pick && flags & NO_TEST == 0 && is_locked(&path, there) {
+        ask(dialog, &format!("Du darfst „{shown}“ hier nicht speichern. Nimm einen anderen Ordner, zum Beispiel „Dokumente“."), 0x30);
+        return;
     }
     finish_with(dialog, files, path);
 }

@@ -11,7 +11,7 @@ Es macht der Reihe nach das hier:
 1. Es sammelt Zufall aus der CPU, der Firmware und dem Taktzähler.
 2. Es sucht freien Speicher für den Kernel und legt ihn dorthin. An welcher Adresse der Kernel später läuft, ist bei jedem Start zufällig. Das heißt KASLR und macht Angriffe schwerer.
 3. Es baut Seitentabellen. Sie legen fest, welche Adresse zu welchem Speicher gehört und was man dort darf. Code ist ausführbar, aber nicht beschreibbar. Daten sind nie ausführbar.
-4. Liegt auf dem Startmedium die Datei `\NYUOS\C.IMG`, lädt es sie in den Arbeitsspeicher. So startet NyuOS von einer ISO oder einem USB-Stick, ohne die Festplatte anzufassen.
+4. Liegt auf dem Startmedium die Datei `\NYUOS\C.IMG`, lädt es sie in den Arbeitsspeicher, in Stücken zu 1 MiB, wo gerade Platz ist. Der Kernel setzt sie zusammen. So startet NyuOS von einer ISO oder einem USB-Stick, ohne die Festplatte anzufassen.
 5. Es stellt den Bildschirm ein. Am liebsten nimmt es die Auflösung, die der Monitor selbst als seine beste meldet.
 6. Es liest Uhr, ACPI-Tabellen und Angaben zum Gerät.
 7. Es verabschiedet die Firmware und springt in den Kernel.
@@ -32,7 +32,7 @@ Beide Programme benutzen dieselbe Beschreibung aus `os/bootinfo`:
 | `acpi`, `smbios` | Wo die Tabellen zur Hardware liegen |
 | `edid` | Was der Monitor über sich sagt |
 | `time` | Datum und Uhrzeit der Firmware |
-| `disk`, `disk_size` | Das Laufwerk im Arbeitsspeicher, falls es eins gibt |
+| `disk`, `disk_size` | Liste der Stücke des Laufwerks im Arbeitsspeicher und seine Größe, falls es eins gibt |
 | `show_text` | Ob Meldungen statt des Startbilds kommen |
 | `seed` | Startwert für den Zufall. Der Kernel löscht ihn nach dem Lesen |
 

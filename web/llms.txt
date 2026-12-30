@@ -47,7 +47,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was geplant ist
 
-- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Video, Drucken, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
+- Reihenfolge: als Nächstes Browser wie Firefox, Chrome, Zen, Brave und Opera, danach der Rest für den Alltag (MSI-Installer, Paketverwaltung, Video, echte Drucker, WLAN und Bluetooth), dann Git, Python und Node.js, dann die Installation auf echten PCs
 - Danach VS Code und Discord und 3D-Grafik mit DirectX 11
 - Umsteigen von Windows und vom Mac: Beim Einrichten holt NyuOS die Daten von der angesteckten alten Festplatte (bei BitLocker mit dem Wiederherstellungsschlüssel) oder vom laufenden alten Rechner per LAN oder WLAN, ohne Internet und ohne Konto. Dazu ein kleines Programm für Windows, das NyuOS auf demselben PC daneben einrichtet. Windows bleibt, bis man es selbst entfernt. Noch nicht angefangen
 - Ton: mehrere Ausgaben und mehrere Mikrofone zugleich, 3D-Ton über Kopfhörer, Künstlermodus ohne jede Bearbeitung, eigene Mischung für den Stream, Mischpulte wie RØDECaster Pro II und GoXLR ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO, Bluetooth-Kopfhörer mit gutem Klang im Gespräch. Aufnehmen geht schon, NyuOS fragt vorher je Programm

@@ -969,32 +969,52 @@ unsafe fn content(app: &App, dc: u64, client: &Rect) {
         fill(dc, client, color(CANVAS));
         return page(app, dc, client);
     }
-    sheet(dc, client, left, [wash(FRAME), wash(CANVAS), page_color(owner(app.page))]);
+    sheet(dc, client, left, [wash(FRAME), wash(CANVAS)]);
     page(app, dc, client);
     end_sheet(dc, client, left, wash(FRAME));
+}
+/// Das Symbol des Bereichs mit seinem Schein, und wo daneben der Titel beginnt. Im schmalen Fenster fehlt beides.
+unsafe fn head(dc: u64, app: &App, client: &Rect, left: i32, scroll: i32) -> i32 {
+    if side(client) == 0 {
+        return left;
+    }
+    let (page, place) = (owner(app.page), Rect::sized(left, 19 - scroll, gui::MARK, gui::MARK));
+    shine(dc, (place.left + gui::MARK / 2, place.top + gui::MARK / 2), wash(CANVAS), page_color(page));
+    let Some(mut image) = Surface::scaled(gui::MARK, gui::MARK, wallpaper::scale(), page_color(page)) else { return left };
+    let side = image.bounds().right;
+    grafik::badge::badge(&mut Canvas::new(&mut image), page, 0, 0, gui::MARK, page_color(page));
+    let mut pixels: Vec<u32> = (0..side).flat_map(|y| image.read(y)).copied().collect();
+    // Darunter liegt der Schein, also bleiben die Ecken durchsichtig.
+    grafik::depth::cut(&mut pixels, side, side * 7 / 24);
+    NyuDrawPixels(dc, &place, pixels.as_ptr(), side, side);
+    place.right + 14
 }
 unsafe fn page(app: &App, dc: u64, client: &Rect) {
     let (normal, [large, section]) = (GetStockObject(17), app.fonts);
     let (left, right) = (side(client) + EDGE, client.right - EDGE);
     let narrow = side(client) == 0;
     let back = app.content_items(client, Vec::new()).into_iter().find(|item| item.1 == Action::Back);
-    if let Some((area, action)) = back {
-        if narrow && app.page < SUB {
-            app.button(dc, &area, action, "‹");
-        } else {
-            let focus = app.keys && app.focus == action;
-            if focus || app.hot == Some(action) {
-                round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
-            }
-            gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
-            if app.has_crumbs(client) {
-                write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.parent()), LINE);
-                gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
+    // Erst der Schein, dann alles, was darauf liegt.
+    let title = |scroll: i32| {
+        let from = head(dc, app, client, start, scroll);
+        if let Some((area, action)) = back {
+            if narrow && app.page < SUB {
+                app.button(dc, &area, action, "‹");
+            } else {
+                let focus = app.keys && app.focus == action;
+                if focus || app.hot == Some(action) {
+                    round(dc, &area, CONTROL_RADIUS, color(ELEVATED), color(if focus { CONTROL } else { ELEVATED }));
+                }
+                gallery::icon(dc, area.left + 14, area.top + 16, 16, &[&[(2, -4), (-2, 0), (2, 4)]], INK);
+                if app.has_crumbs(client) {
+                    write(dc, app.thin, Rect { left: area.left + 30, right: area.right + 8, ..area }, MUTED, app.name(app.parent()), LINE);
+                    gallery::icon(dc, area.right + 12, area.top + 17, 16, &[&[(-2, -4), (2, 0), (-2, 4)]], FAINT);
+                }
             }
         }
-    }
-    let start = back.map_or(left, |(area, _)| if app.has_crumbs(client) { area.right + 26 } else { area.right + 12 });
-    let title = |scroll: i32| write(dc, large, Rect::new(start, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+        write(dc, large, Rect::new(from, 16 - scroll, right - if app.page == AGENT { 104 } else { traffic::room(app.page, client) }, HEAD - 16 - scroll), INK, app.title(), LINE);
+    };
     if app.gallery_bottom(client).is_some() {
         return app.paint_all(dc, client);
     }
@@ -2024,7 +2044,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             let result = app(window).map_or(Ok(()), |app| app.defaults.heard(app.page, first as u32, getting::News::from(second)));
             defaults::settle(window);
             SetTimer(window, SLIDE, 15, 0);
-            complain(window, result.as_ref().map(|_| ()).map_err(|why| &**why));
+            if let Err(why) = result {
+                gui::trouble(window, NAME, &why, app(window).map_or(0, |app| app.defaults.code()));
+            }
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),

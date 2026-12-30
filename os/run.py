@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import fat32, iso, klaenge, schriftnamen
+import browserzeichen, fat32, iso, klaenge, schriftnamen
 import gegennetz
 from gegennetz import Net
 
@@ -77,7 +77,7 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Direct2D: OK", "Absätze: OK", "WinRT: OK", "Test Fremde Programme: OK"],
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
@@ -225,7 +225,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "gdiplus", "cabinet", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -424,6 +424,8 @@ def build(selftest=False, measure=False):
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
+    # Die Tests sollen ohne Internet gleich ausgehen.
+    files |= {} if selftest else browserzeichen.shipped()
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "oeffnen", "werkzeuge"]))
     files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
@@ -1678,7 +1680,7 @@ def run_test(boot, name, broken_sector):
         if strange := {asked for asked in net.names if asked != "server.test" and not asked.startswith("ptbtime")}:
             net.wrong.append(f"Vom Agenten gefragt: {strange}")
     if net and net.wrong:
-        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9])
+        text += "\nAuf der Leitung: " + "\n".join(net.wrong[:9]) + f"\nNach einer Adresse gefragt: {', '.join(net.leased)}"
     text += wrong
     # Die VM wurde hart beendet. Trotzdem muss der Datenträger in Ordnung sein.
     if own_disk and OK in text:
@@ -1772,7 +1774,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith("Test/")}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.

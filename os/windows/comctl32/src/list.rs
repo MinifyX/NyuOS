@@ -482,13 +482,7 @@ pub unsafe fn check(dc: u64, x: i32, y: i32, on: bool) {
     let (back, border) = if on { (crate::accent(), crate::accent()) } else { (theme::SURFACE, theme::CONTROL) };
     round(dc, &Rect::sized(x, y, 16, 16), 4, color(back), color(border));
     if on {
-        let pen = CreatePen(0, 2, color(theme::ON_ACCENT));
-        let old = SelectObject(dc, pen);
-        MoveToEx(dc, x + 4, y + 8, core::ptr::null_mut());
-        LineTo(dc, x + 7, y + 11);
-        LineTo(dc, x + 12, y + 5);
-        SelectObject(dc, old);
-        DeleteObject(pen);
+        NyuDrawPixels(dc, &Rect::sized(x, y, 16, 16), grafik::tick(grafik::motion::WHOLE, grafik::tone(theme::ON_ACCENT)).as_ptr(), grafik::TICK, grafik::TICK);
     }
 }
 

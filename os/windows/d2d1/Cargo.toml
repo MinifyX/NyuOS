@@ -1,0 +1,16 @@
+[package]
+name = "d2d1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+base = { path = "../base" }
+nt = { path = "../../nt" }
+client = { path = "../client" }
+com = { path = "../com" }

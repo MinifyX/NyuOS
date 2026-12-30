@@ -650,7 +650,7 @@ impl Desktop {
         let inks = card_inks(self.face_part(canvas, zone, &area, RADIUS));
         let dark = inks.ink == 0xffffff;
         let (solid, light) = (self.care_accent(false), self.care_accent(dark));
-        rights::glow(canvas, &area, solid);
+        rights::glow(canvas, &area, RADIUS, &places.tile, solid);
         let (left, right) = (area.left + PAD, area.right - PAD);
         let lit = |spot: Spot| self.under == Hit::Care(spot);
         match &card.ask {

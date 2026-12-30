@@ -18,7 +18,7 @@ pub fn page(ui: &mut Ui, app: &App) {
     if app.detail {
         return detail(ui, app);
     }
-    title(ui, PAGES[app.page].0, app.narrow);
+    title(ui, app, PAGES[app.page].0, app.narrow);
     if !app.narrow {
         ui.field = Some(Rect::sized(ui.right - 200, ui.y - HEAD + 21, 200, 32));
     }
@@ -85,17 +85,17 @@ fn orders(service: &Service) -> Vec<(&'static str, Action, bool)> {
 /// Ein Dienst für sich
 fn detail(ui: &mut Ui, app: &App) {
     let Some(service) = chosen(app) else {
-        title(ui, "Entfernt", true);
+        title(ui, app, "Entfernt", true);
         return empty(ui, "Diesen Dienst gibt es nicht mehr.");
     };
     let orders = orders(service);
     let head = ui.right;
     if app.narrow {
-        title(ui, &service.display, true);
+        title(ui, app, &service.display, true);
     } else {
         // Ein langer Name endet vor den Knöpfen.
         ui.right = ui.buttons(head, ui.y - HEAD + 21, &orders) - 12;
-        title(ui, &service.display, true);
+        title(ui, app, &service.display, true);
         ui.right = head;
     }
     if !service.about.is_empty() {

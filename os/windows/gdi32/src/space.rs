@@ -148,6 +148,10 @@ impl Space {
         let near = |value: f64| if value < 0.0 { -round(-value) } else { round(value) };
         (near(a * x + c * y).saturating_add(round(dx)), near(b * x + d * y).saturating_add(round(dy)))
     }
+    /// Ein Drucker mit so vielen Punkten und mm
+    pub fn set_device(&mut self, resolution: [i32; 4]) {
+        self.resolution = resolution;
+    }
     fn screen(&self) -> [i32; 4] {
         if self.resolution[0] == 0 { resolution() } else { self.resolution }
     }

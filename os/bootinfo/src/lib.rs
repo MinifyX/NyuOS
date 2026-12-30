@@ -2,7 +2,7 @@
 //! Übergabe vom Startprogramm an den Kernel.
 #![no_std]
 
-pub const MAGIC: u64 = 0x4F53_424F_4F54_0007;
+pub const MAGIC: u64 = 0x4F53_424F_4F54_0008;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -22,6 +22,9 @@ pub struct Framebuffer {
 /// Platz für die Speicherkarte von UEFI. Ein Eintrag hat mindestens 40 Byte.
 pub const MAP_BYTES: usize = 64 * 1024;
 pub const MAX_DESCRIPTORS: usize = MAP_BYTES / 40;
+
+/// So groß ist ein Stück des Laufwerks im Arbeitsspeicher, nur das letzte ist oft kleiner.
+pub const DISK_PART: u64 = 1 << 20;
 
 /// Hardware-Uhr, gelesen beim Taktzähler-Stand `cycles`.
 #[repr(C)]
@@ -56,6 +59,7 @@ pub struct BootInfo {
     pub edid: [u8; 128],
     pub time: BootTime,
     /// Laufwerk C: im Arbeitsspeicher, wenn es vom Startmedium geladen wurde. Größe 0 = keines.
+    /// Es liegt in Stücken zu `DISK_PART` Byte, wo gerade Platz war. Hier steht die Adresse der Liste mit ihren Adressen.
     pub disk: u64,
     pub disk_size: u64,
     /// Nicht 0: Beim Start Meldungen zeigen statt des Startbilds.

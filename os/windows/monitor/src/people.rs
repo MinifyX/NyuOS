@@ -98,7 +98,7 @@ pub fn page(ui: &mut Ui, app: &App) {
     if let Some(id) = app.person {
         return alone(ui, app, people.iter().find(|person| person.id == id));
     }
-    title(ui, PAGES[app.page].0, app.narrow);
+    title(ui, app, PAGES[app.page].0, app.narrow);
     let shown = sorts(ui, app, "Benutzer");
     let open = |person: &Person| app.open.contains(&person.id);
     let extra = |person: &Person| match person.programs.len() {
@@ -142,10 +142,10 @@ pub fn page(ui: &mut Ui, app: &App) {
 /// Alle Programme eines Benutzers
 fn alone(ui: &mut Ui, app: &App, person: Option<&Person>) {
     let Some(person) = person else {
-        title(ui, "Abgemeldet", true);
+        title(ui, app, "Abgemeldet", true);
         return empty(ui, "Von diesem Benutzer läuft nichts mehr.");
     };
-    title(ui, &person.name, true);
+    title(ui, app, &person.name, true);
     let shown = sorts(ui, app, "Programm");
     ui.card(&Rect::sized(ui.left, ui.y, ui.width(), PROGRAM * person.programs.len() as i32));
     let mut programs: Vec<&(u64, Use)> = person.programs.iter().collect();

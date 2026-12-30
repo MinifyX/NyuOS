@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod color;
 mod glyf;
+pub mod layout;
 mod map;
 pub mod paint;
 
@@ -155,6 +156,14 @@ impl<'a> Font<'a> {
     /// Zeichnet den Umriss. Bei `false` hat das Zeichen keinen.
     pub fn outline(&self, glyph: u16, pen: &mut dyn Pen) -> bool {
         glyf::draw(self, glyph, pen)
+    }
+    /// So steht der Umriss in der Datei.
+    pub fn glyph_data(&self, glyph: u16) -> Option<&'a [u8]> {
+        glyf::data(self, glyph)
+    }
+    /// Aus welchen anderen er zusammengesetzt ist
+    pub fn parts(&self, glyph: u16) -> Vec<u16> {
+        glyf::data(self, glyph).map(glyf::parts).unwrap_or_default()
     }
     /// Stärke (400 = normal), Breite (5 = normal) und ob kursiv
     pub fn style(&self) -> (u16, u16, bool) {

@@ -14,6 +14,7 @@ mod fetch;
 mod file;
 mod font;
 mod object;
+mod print;
 #[path = "../../einstellungen/src/store.rs"]
 #[allow(dead_code)]
 mod store;
@@ -49,14 +50,3 @@ unsafe fn data<T>(dialog: u64, message: u32, second: i64) -> Option<*mut T> {
 }
 const INIT: u32 = 0x110;
 const COMMAND: u32 = 0x111;
-/// Einen Drucker gibt es noch nicht.
-#[bridge::export]
-pub extern "system" fn PrintDlgExW(_request: u64) -> u32 {
-    ERROR.store(0x1008, Relaxed);
-    0x8000_4005
-}
-#[bridge::export]
-pub extern "system" fn PrintDlgW(_request: u64) -> i32 {
-    ERROR.store(0x1008, Relaxed); // PDERR_NODEFAULTPRN
-    0
-}

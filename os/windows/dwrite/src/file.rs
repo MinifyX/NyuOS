@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Schriftdateien. Woher die Daten kommen, sagt ein Lader: unserer liest Dateien, eigene Lader der Programme zum Beispiel Schriften aus dem Netz.
-use crate::{kind, object::{Held, Ref, This}};
+use com::{kind, object::{Held, Ref, This}};
 use alloc::{sync::{Arc, Weak}, vec::Vec};
 use base::text::slice;
 use client::{kernel32::*, Mutex, NO_HANDLE};

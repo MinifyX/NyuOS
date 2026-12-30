@@ -176,7 +176,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Abgleich einrichten:** Rechtsklick auf einen Ordner, „Abgleichen mit …“, Ziel wählen (Cloud, NAS, USB-Laufwerk, anderer Ordner), dann „Nur sichern“ oder „In beide Richtungen“. Danach läuft es von selbst, ein Zeichen am Ordner zeigt den Stand. Alle Abgleiche stehen auch in den Einstellungen
   - **Schutz wie bei den Fotos:** Gelöscht wird nur über den Papierkorb, sehr viele Löschungen auf einmal halten an und fragen, bei zwei Änderungen bleiben beide Fassungen. In beide Richtungen erst mit dem Dateisystem aus 8.2
   - **Wege:** OneDrive, Google Drive und Dropbox über ihre offiziellen Schnittstellen, NyuOS muss dort als App angemeldet sein. Bei Google vorher klären, was die Prüfung für vollen Zugriff verlangt. iCloud Drive nur über Apples eigenes Programm wie bei P6, eine Schnittstelle für andere bietet Apple nicht an
-  - **Reihenfolge:** SMB (vor P2), dann mit K1 Nextcloud und WebDAV, OneDrive, Google Drive und Dropbox, danach der Abgleich, iCloud Drive mit P6. Vorher ein Bild zeigen
+  - **Reihenfolge:** SMB (vor P2), dann mit K1 Nextcloud und WebDAV, OneDrive, Google Drive und Dropbox, danach der Abgleich, iCloud Drive mit P6. Die Entwürfe für „Netzwerk“, „Verbinden“, „Cloud-Dienste“ und „Abgleichen mit …“ sind am 30.12.2026 freigegeben, „Netzwerk“ und „Verbinden“ werden zuerst gebaut
 - **Namen für den PC vergeben:** in den Einstellungen unter „Über dieses System“ und beim Einrichten. Bisher ist der Name fest. Er gilt sofort für alles, was danach fragt: `GetComputerName`, `gethostname`, die Registry, `hostname`, die Umgebungsvariable `COMPUTERNAME` und DHCP, damit der Router ihn anzeigt. Erlaubt sind Buchstaben, Ziffern und Bindestrich, der kurze NetBIOS-Name hat höchstens 15 Zeichen. Ändern darf ihn nur ein Administrator
   - **In der Ersteinrichtung drei Wege:** automatisch (`NYUOS-` und eine kurze Nummer oder das Datum der Installation, empfohlen und vorausgewählt), ein Vorschlag wie „Workstation-Buero“, „Laptop“ oder „Wohnzimmer“, oder ein eigener Name. Ein Klick auf einen Vorschlag lässt ihn in das Eingabefeld fliegen, dort lässt er sich gleich ändern (Mini, 29.12.2026). Doppelte Namen im selben Netz meldet NyuOS und schlägt einen freien vor
 - **Installieren mit Antwortdatei:** Der Installer für echte PCs läuft auf Wunsch ohne eine einzige Frage durch, wie bei Windows mit `autounattend.xml`.
@@ -198,12 +198,12 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Auf dem PC:** Programme, die Netzverkehr mitschneiden, und wer gerade Mikrofon, Kamera oder Bildschirm benutzt
   - **Möglich, aber kein Alarm:** offenes WLAN oder WEP, unverschlüsselte Verbindungen. Das steht ruhig beim Netz
   - **Ein eigener DNS-Server im privaten Netz ist kein Grund für eine Warnung** (Mini, 29.12.2026), auch nicht ohne DNS-Verschlüsselung und auch nicht, wenn er wie Pi-hole Namen sperrt. Beim Netz steht nur sachlich, welcher Server antwortet. Gemeldet wird erst, wenn er unerwartet wechselt
-  - **Ehrlich bleiben:** Wer nur still mithört, ist nicht zu erkennen. Deshalb sagt NyuOS nie „Niemand hört mit“, sondern „Keine Anzeichen gefunden“
+  - **Ehrlich bleiben:** Wer nur still mithört, ist nicht zu erkennen. NyuOS sagt kurz „Niemand hört mit“ (Mini, 30.12.2026), und klein darunter steht, dass stilles Mitlesen keine Spuren hinterlässt
 - **UWP (parallel begonnen am 29.12.2026, eigene Sitzung):** Apps, die ganz auf Microsofts Universal Windows Platform bauen. Grundlage ist WinRT, das auch Browser, Benachrichtigungen, Mediensteuerung und MSIX brauchen. Reihenfolge und Stand stehen im eigenen Abschnitt, sobald die Bestandsaufnahme fertig ist
 - **Entwürfe** zeigen immer die echten Symbole der Programme
 - **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
 - **Hängt ein Programm,** hilft das X trotzdem: NyuOS fragt, ob es beendet werden soll
-- **Fehlende Schriftzeichen:** Griechisch, Kyrillisch und Japanisch erscheinen als Kästchen
+- **Fehlende Schriftzeichen (gebaut am 30.12.2026, Rest offen):** Noto Sans und Noto Sans CJK liegen in `C:\Windows\Fonts`, DirectWrite nimmt sie für alles, was die gewünschte Schrift nicht hat. Oberfläche, Konsole und `gdi32` haben Griechisch, Kyrillisch, Vietnamesisch, Kana und einfache Zeichen eingebaut (`grafik/schrift/mehr.py`). Offen: Chinesisch und Koreanisch dort, dafür müssten sie die große Datei von der Platte lesen
 - **PIN ohne Enter (gebaut, `kernel/src/desktop/lock.rs`):** Ein Schalter bei der PIN. Ist er an, legt sich ein bunter Ring um das Profilbild, auch schon bei vier Ziffern. Darunter bleibt ein Eingabefeld mit blinkendem Strich und einem Punkt je Ziffer, damit jeder sofort sieht, wo getippt wird. Ein Knopf darin öffnet Ziffern zum Anklicken (Mini, 29.12.2026). Der Ring füllt sich mit jedem Zeichen, das letzte macht ihn voll, und es geht von selbst weiter. Er springt nie, sondern gleitet mit Schwung weiter, auch wenn schnell getippt wird. Ein kleiner Kreis vorn am Ring kann die Zahl der Zeichen zeigen, der Schalter dafür ist ab Werk aus. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
 - **Entwurf fürs Entsperren:** `entsperren-ausprobieren.html` in NyuOS-Design, samt richtigem und falschem Finger von Mini freigegeben am 29.12.2026
 - **Convertibles und Tablets (Mini, 29.12.2026):** NyuOS soll auch auf Laptops gut gehen, die man umklappt oder von der Tastatur nimmt. Das stellt sich selbst um, abschalten geht:
@@ -225,7 +225,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
   - **Schein:** leuchtet hinter einer Person oder entlang einer Linie, auch zusammen mit „Uhr hinter dem Motiv“
   - Bewegung läuft nur mit Netzteil oder genug Akku und nicht bei „Weniger Bewegung“
 - **Editor für Sperrbild und Anmelden:** Er ruckelt beim Verschieben. Messen, dann beheben
-- **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design. Der Wechsel richtet sich nach der Uhrzeit, Sonnenstand ist ein Schalter dazu. Er sagt gleich dabei, dass er den Standort benutzt, welcher gilt und dass er auf dem PC bleibt. Man trägt ihn selbst ein, sonst gilt grob die Stadt der Zeitzone. **Gebaut am 29.12.2026:** Hell, Gedämpft, Dunkel und nach Uhrzeit für Schreibtisch und eigene Programme, dazu Browser über `AppsUseLightTheme` (`grafik/src/shade.rs`, `kernel/src/desktop/day.rs`, `einstellungen/src/shade.rs`). Der Sonnenstand rechnet mit der Stadt der Zeitzone (`nt/src/sun.rs`). Offen: Ort selbst eintragen (die Ortsliste hat noch keine Koordinaten), weicher Tausch zwischen Hell und Dunkel
+- **Dunkles und gedämpftes Aussehen** direkt nach den neuen Reglern, siehe Abschnitt „Hell, gedämpft, dunkel“ im Design. Der Wechsel richtet sich nach der Uhrzeit, Sonnenstand ist ein Schalter dazu. Er sagt gleich dabei, dass er den Standort benutzt, welcher gilt und dass er auf dem PC bleibt. Der Sonnenstand wird jeden Tag neu gerechnet. Der Ort kommt von selbst und wird nie eingetippt (Mini, 30.12.2026): aus dem Standort des Geräts, sobald NyuOS GPS oder WLAN-Ortung kann, bis dahin grob die Stadt der Zeitzone. In Deutschland liegt das bis zu einer halben Stunde daneben. **Gebaut am 29.12.2026:** Hell, Gedämpft, Dunkel und nach Uhrzeit für Schreibtisch und eigene Programme, dazu Browser über `AppsUseLightTheme` (`grafik/src/shade.rs`, `kernel/src/desktop/day.rs`, `einstellungen/src/shade.rs`). Der Sonnenstand rechnet mit der Stadt der Zeitzone (`nt/src/sun.rs`). Offen: echter Standort statt der Stadt der Zeitzone (braucht GPS oder WLAN-Ortung), weicher Tausch zwischen Hell und Dunkel
 - **Uhr hinter dem Motiv:** Erkennt NyuOS auf dem Sperrbild vorn eine Person, ein Tier oder einen Berg, liegt die Uhr ein Stück dahinter, so wie bei Apple.
   - Die Erkennung läuft nur auf dem PC, einmal beim Auswählen des Bildes. Gespeichert wird eine Maske zum Bild. Der Rand lässt sich im Editor mit dem Pinsel nachbessern
   - Die Uhrzeit bleibt immer lesbar: Wird zu viel verdeckt, rutscht die Uhr höher. Ohne klares Motiv bleibt sie vorn
@@ -319,7 +319,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | Q4 | „Kennwörter“: Passkeys | nach Q2 und E2 |
 | L1 | Bildschirme mit dem Handy erkennen (Abschnitt 12), im Browser ohne App, dazu Bildschirme drehen | braucht die Handy-Seite aus D1 und die Größe nach Zoll. Hält das Drucken nicht auf |
 | 6.10 | Drucken und Scannen (Abschnitt 12, „Drucken und Scannen“), in fünf Teilen, die einzeln fertig werden: | gehört zum Alltag, Büroprogramme brauchen es |
-| 6.10a | Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
+| 6.10a | gebaut am 30.12.2026: Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
 | 6.10b | Echte Drucker: finden, hinzufügen, Aufträge, Seite in den Einstellungen | braucht die Gerätesuche aus D1. Am USB-Kabel erst mit der Bulk-Übertragung aus 8.2a oder 6.12a |
 | 6.10c | Scannen: App „Scannen“ und Windows-Programme über WIA | braucht Suche und Seite aus 6.10b. Hält die Schritte danach nicht auf. Auffindbarer Text nutzt O1 |
 | 6.10d | Alte Drucker und Scanner mit allen offenen Treibern, die wir mitliefern dürfen, jeder abgeschottet | nach 6.10b und 6.10c, am USB-Kabel erst mit der Bulk-Übertragung. Bis X3 kommen sie mit dem System, danach einzeln. Hält nichts auf |
@@ -758,7 +758,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 **Für alle (Voreinstellung)**
 
 - **Ansichten:** Kacheln, Liste oder Spalten, die den ganzen Weg zum Ordner zeigen. Jeder Ordner merkt sich seine Ansicht.
-- **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen.
+- **Zwei Ordner nebeneinander:** ein Knopf teilt das Fenster, kopiert wird von einer Seite zur anderen. Jeder Ordner ist eine eigene Karte mit Abstand zur anderen, die aktive erkennt man an dunklerem Rand, fettem Namen und Strich (Wunsch vom 30.12.2026).
 - **Schnellvorschau:** Leertaste zeigt Bilder, Text, PDF, Ton und Video, ohne ein Programm zu öffnen.
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
@@ -2753,7 +2753,7 @@ Profile der Reihe nach: Eingabe (HID, klassisch und LE) und Akku mit 6.12a. Musi
 
 ### Drucken und Scannen (Wunsch vom 26.12.2026)
 
-Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut oder gemessen ist davon noch nichts. Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
+Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut ist seit dem 30.12.2026 6.10a (`os/pdf`, `gdi32/src/print.rs`, `comdlg32/src/print.rs`, `sysmisc/src/printer.rs`). Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
 
 **Grundsatz: keine Treiber von Herstellern.** NyuOS spricht nur die offenen Verfahren, die aktuelle Geräte von sich aus können. Auch Windows geht dorthin: Seit dem 15.1.2026 kommen [keine neuen Druckertreiber mehr über Windows Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows), und der [geschützte Druckmodus](https://learn.microsoft.com/windows/modern-print/windows-protected-print-mode/more-information-on-windows-protected-print-mode-for-enterprises-and-developers) lässt gar keine fremden mehr zu. Alte Geräte, die einen eigenen Treiber brauchen, bekommen mit 6.10d die offenen Treiber, nach dem Grundsatz aus Abschnitt 5. Bis dahin gehen sie nicht, und NyuOS sagt das gleich beim Suchen. Siehe „Alte Geräte mit Treiber“.
 
@@ -2811,7 +2811,7 @@ Kurz: Windows-Treiber abgeschottet laufen zu lassen geht grundsätzlich, bringt 
 | Scanner über WIA | Ja, am ehesten. Der Treiber ist ein [COM-Objekt in einem Dienst](https://learn.microsoft.com/windows-hardware/drivers/image/wia-architecture-overview) und spricht über wenige Aufrufe mit dem USB-Gerät | der WIA-Dienst für Treiber, Microsofts Hilfsbibliothek und ein Nachbau der Schnittstelle von `usbscan.sys` |
 | Scanner über TWAIN | Ja, aber nicht im scannenden Programm wie unter Windows, sondern in einem Hilfsprozess mit eigenem Fenster | der Vermittler zwischen Programm und Hilfsprozess, oft derselbe USB-Zugang wie bei WIA |
 
-- **Stand bei uns:** `winspool.drv` meldet bisher nur, dass es keinen Drucker gibt. `setupapi` listet Geräte auf, installiert aber nichts.
+- **Stand bei uns:** `winspool.drv` kennt genau einen Drucker, „Als PDF sichern“. `setupapi` listet Geräte auf, installiert aber nichts.
 - **Teile von Microsoft:** Eine Erlaubnis, Unidrv, Pscript5 oder die Klassentreiber mitzuliefern, haben wir nicht gefunden. Also liefern wir sie nicht mit und laden sie auch nicht nach. Ein eigener Unidrv nach der öffentlichen Beschreibung wäre möglich, ist aber ein großes Stück Arbeit.
 - **32 und 64 Bit:** Je Treiber ein Prozess in seiner Breite, der Auftrag geht als Daten hinüber. So kann ein 64-Bit-Programm mit einem alten 32-Bit-Treiber scannen. TWAIN-Treiber sind vermutlich meist 32 Bit, das zeigt erst der Versuch.
 - **Was nie geht:** Treiber, die eine eigene `.sys` im Kernel brauchen, und Installer, Dienste oder Anschlussmonitore mit Systemrechten.
@@ -3777,7 +3777,7 @@ Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer,
 Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
 
 1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
-2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien und AVX sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Zeichnen über Direct2D und DirectWrite.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien, AVX, Direct2D 1.0 und Absätze in DirectWrite sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Direct2D 1.1 mit DXGI.
 3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
 4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
 5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
@@ -3979,6 +3979,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Speicher:** Leere Seitentabellen kommen zurück, abgebrochenes Belegen hinterlässt nichts, auch eine unsortierte oder überlappende Speicherkarte der Firmware stört nicht mehr.
 - **Fehlermeldungen:** erscheinen immer zuerst auf der seriellen Schnittstelle, danach läuft nichts mehr weiter.
 - **Hardware:** mehrere I/O-APICs, unerwartete Interrupts, stehender Zeitgeber, falsche Prüfsummen der Firmware.
+- **Fehlercodes unter „Mehr anzeigen“ (Wunsch vom 30.12.2026):** Meldungen der eigenen Programme sagen vorne nur, was los ist. Der Code steht aufklappbar darunter und lässt sich kopieren. **Gebaut:** `gui::trouble` in „Dateien“, Systemmonitor, Einstellungen und Admin Center. Neue Meldungen mit Code nehmen das auch. Offen: Fehler im Kernel (Fragekarten).
 - **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
 - **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
 - **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.
@@ -4360,7 +4361,7 @@ Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateie
 - MSXML: kein XSLT, keine Schemas und DTDs, kein SAX, kein XMLHTTP, keine Ereignisse. `async` lädt sofort.
 - Reihenfolge beim Herunterfahren und `IGlobalOptions` werden nur gemerkt. `FormatMessage` antwortet immer auf Deutsch.
 - `cabinet` packt nicht, kennt Quantum nicht und keine Archive über mehrere Dateien.
-- GDI+ kann noch keine Schrift, Farbprofile, Metadateien und kein Speichern. DirectWrite kann noch keine Absätze, keinen senkrechten Text und bei Farbschriften nur solche mit fertigen Bildern (`sbix`).
+- GDI+ kann noch keine Schrift, Farbprofile, Metadateien und kein Speichern. DirectWrite kann noch keinen senkrechten Text, keine Regeln für indische Schriften und bei Farbschriften nur solche mit fertigen Bildern (`sbix`).
 - **Emojis (Wunsch vom 28.12.2026):** Mitgeliefert wird Noto Emoji im 3D-Stil von Google (`os/grafik/schrift/Noto3D.ttf`, OFL), ausgesucht, weil sie Apples Emojis am nächsten kommt und gepflegt wird. Programme bekommen sie über DirectWrite. Firefox und Zen können Bilder in Schriften nicht zeichnen und nehmen ihre eigenen Emojis, deshalb taucht unsere beim Durchzählen der Schriften nicht auf. Offen: gdi32, unsere eigene Oberfläche und die Konsole.
 - Atome gelten je Benutzer. Eingesperrte Programme haben keine gemeinsamen.
 - Wo ein fremdes Fenster liegt und ob es sichtbar ist, erfahren nur dasselbe Programm und von ihm selbst gestartete Hilfsprozesse aus derselben Datei. Bei Windows erfährt es jeder.
@@ -4373,7 +4374,7 @@ Die Installer der Hersteller laufen unverändert, geprüft mit den echten Dateie
 - `NotifyChangeEventLog` lässt das Ereignis gesetzt, statt es nur kurz auszulösen.
 - Dynamischer Datenaustausch (DDE), Doppelklickzeit und getauschte Maustasten aus Programmen lehnt `user32` ab.
 - Großschreibung ist wie bei Windows, bis auf seltene neuere Schriften und einen Teil der griechischen Zusatzzeichen.
-- Direct2D, Sicherheitschip (`tbs`), Mailslots, Debugger-Funktionen, ETW und Leistungswerte (`pdh`) sagen ehrlich ab.
+- Direct2D ab 1.1, Sicherheitschip (`tbs`), Mailslots, Debugger-Funktionen, ETW und Leistungswerte (`pdh`) sagen ehrlich ab.
 
 ### Zweite Sicherheitsprüfung (22.12.2026)
 

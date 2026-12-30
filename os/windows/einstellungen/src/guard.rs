@@ -162,7 +162,7 @@ impl State {
         match self.sign() {
             None => {
                 badge(&places.top, sign::SHIELD, green);
-                label(dc, &text(&places.top), "Keine Anzeichen gefunden", "Wer nur still mitliest, hinterlässt keine Spuren. Ganz ausschließen lässt es sich nie.", 0);
+                label(dc, &text(&places.top), "Niemand hört mit", "Nichts Auffälliges gefunden. Wer nur still mitliest, hinterlässt aber keine Spuren.", 0);
             }
             Some((_, name, about)) => {
                 badge(&places.top, sign::WARNING, WARN);

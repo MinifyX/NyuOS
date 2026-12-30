@@ -48,7 +48,7 @@ pub unsafe extern "system" fn DrawFrameControl(dc: u64, rect: *mut Rect, kind: u
         (BUTTON, form) => {
             // 8 = drei Zustände, angekreuzt heißt dort unbestimmt
             let checked = if checked { if form == 8 { 2 } else { 1 } } else { 0 };
-            button::mark(dc, &square, matches!(form, 1 | 2 | 4), checked, enabled, None);
+            button::mark(dc, &square, matches!(form, 1 | 2 | 4), checked, enabled, None, grafik::motion::WHOLE);
             &[]
         }
         (MENU, 1) => &[&[(4, 9), (8, 13), (14, 5)]],

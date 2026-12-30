@@ -15,3 +15,4 @@ nt = { path = "../../nt" }
 client = { path = "../client" }
 com = { path = "../com" }
 truetype = { path = "../../truetype" }
+schriftsatz = { path = "../../schriftsatz" }

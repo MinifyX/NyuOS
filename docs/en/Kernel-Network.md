@@ -84,7 +84,7 @@ Limits: The virtio card cannot filter for another address and lets everything th
 
 Your own name server in a private network, for example with a blocklist, is never a sign. A missing report is better than many wrong ones.
 
-Someone who only listens silently leaves no traces. So the text says "Keine Anzeichen gefunden" (No signs found) at most, never "nobody is listening". NyuOS does not check name servers over IPv6 yet.
+Someone who only listens silently leaves no traces. If nothing stood out, it says "Niemand hört mit" (Nobody is listening in), with this note in small print below. NyuOS does not check name servers over IPv6 yet.
 
 ## AFD: waiting for many connections
 

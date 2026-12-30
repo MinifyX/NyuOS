@@ -10,6 +10,7 @@ SANS = ("Arial", "Helvetica", "Segoe UI", "Tahoma", "Verdana", "Calibri", "Micro
 CONSOLE = ("Consolas", "Courier New", "Courier", "Lucida Console")
 # Daraus holen Programme die Zeichen für ihre Fensterknöpfe.
 SIGNS = ("Segoe Fluent Icons", "Segoe MDL2 Assets")
+EAST = ("Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft YaHei UI", "Microsoft YaHei", "SimSun", "Microsoft JhengHei UI", "Microsoft JhengHei", "Malgun Gothic")
 EMOJIS = ("Segoe UI Emoji",)
 # Hier stehen die Namen ohne die zusätzlichen. Unsere Bibliotheken nehmen dann diese, siehe `Font::plain_names` in `truetype`.
 PLAIN_NAMES = b"NyuN"
@@ -64,4 +65,6 @@ def shipped(file):
     # Chrome sucht Emojis nur unter dem Namen von Windows. Firefox kann ihre Bilder nicht zeichnen und nähme sie dann statt seiner eigenen.
     if file.stem == "Noto3D":
         return with_names(data, EMOJIS, secret=True)
-    return with_names(data, {"UwUConsole": CONSOLE, "UwUZeichen": SIGNS}.get(file.stem.split("-")[0], SANS))
+    if file.stem == "NotoSans":
+        return data
+    return with_names(data, {"UwUConsole": CONSOLE, "UwUZeichen": SIGNS, "NotoSansCJK": EAST}.get(file.stem.split("-")[0], SANS))

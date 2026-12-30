@@ -42,7 +42,7 @@ You find allowed programs and the connection history in the settings under "Netz
 
 - **Unrecognized:** In networks you don't know, your PC uses a random address and doesn't tell its name. That way nobody there recognizes it tomorrow. In private networks the real address always applies, so shares and fixed addresses keep working.
 - **A network won't let you in?** Some only allow known devices. Switch to "Immer echt" (Always real) there.
-- **Is someone listening?** NyuOS reports signs of it, for example when a second device pretends to be the router. Someone who only listens quietly leaves no traces. That is why it says "Keine Anzeichen gefunden" (No signs found) at most.
+- **Is someone listening?** NyuOS reports signs of it, for example when a second device pretends to be the router. Someone who only listens quietly leaves no traces. If nothing stood out, it says "Niemand hört mit" (Nobody is listening in), with this note below.
 
 You find both in the settings under "Netzwerk" (Network).
 

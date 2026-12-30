@@ -49,7 +49,7 @@ refuse! {
     // Den Rahmen zeichnet und bedient der Kernel, `dwmapi` nimmt keine Nachricht an.
     0 => i32 = 0 => DwmDefWindowProc(5);
     // winspool: Ohne Drucker gibt es auch kein gültiges Handle.
-    6 => i32 = 0 => ClosePrinter(1) EndDocPrinter(1) EndPagePrinter(1) StartPagePrinter(1) AbortPrinter(1) WritePrinter(4) GetPrinterDriverW(6) GetPrinterW(5);
+    6 => i32 = 0 => EndDocPrinter(1) EndPagePrinter(1) StartPagePrinter(1) AbortPrinter(1) WritePrinter(4) GetPrinterDriverW(6);
     6 => u32 = 0 => StartDocPrinterA(3) StartDocPrinterW(3);
     // sensapi
     NOT_SUPPORTED => i32 = 0 => IsDestinationReachableW(2);

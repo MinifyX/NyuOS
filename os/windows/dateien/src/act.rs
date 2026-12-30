@@ -516,7 +516,7 @@ unsafe fn failed_open(window: u64, path: &[u16], result: Result<(), u32>) {
         },
         // ERROR_ACCESS_DISABLED_BY_POLICY: Er konnte sie nicht prüfen, auch das sagt er selbst.
         Err(1260) => {}
-        Err(error) => tell(window, &format!("„{name}“ ließ sich nicht öffnen (Fehler {error}).")),
+        Err(error) => gui::trouble(window, NAME, &format!("„{name}“ ließ sich nicht öffnen."), error),
     }
 }
 /// Verschwindet die Datei gleich? Der Virenschutz schließt sie erst nach der Absage weg.

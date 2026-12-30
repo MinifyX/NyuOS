@@ -157,11 +157,8 @@ macro_rules! refuse_with {
     )* };
 }
 refuse_with! {
-    // Treiber mit eigenen Wünschen und Drucker
+    // Treiber mit eigenen Wünschen
     DrawEscape(_kind _size _data) = 0;
-    ResetDCW(_mode) = 0;
-    ResetDCA(_mode) = 0;
-    SetAbortProc(_work) = -1;
     // Es gibt keine Dateien mit Farbprofilen.
     SetICMProfileW(_name) = 0 => 2016;
     SetICMProfileA(_name) = 0 => 2016;
@@ -216,6 +213,4 @@ refuse! {
         RemoveFontResourceW(1) RemoveFontResourceA(1) RemoveFontResourceExW(3) RemoveFontResourceExA(3);
     87 => 0 => CreateScalableFontResourceW(4) CreateScalableFontResourceA(4);
     50 => 0 => AddFontMemResourceEx(4) RemoveFontMemResourceEx(1);
-    // Drucken geht noch nicht.
-    50 => -1 => StartDocW(2) StartDocA(2) StartPage(1) EndPage(1) EndDoc(1) AbortDoc(1);
 }

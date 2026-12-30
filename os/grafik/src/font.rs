@@ -10,6 +10,9 @@ pub static BOLD: Font = Font(include_bytes!("../schrift/UwUSans-fett.schrift"));
 /// UwU Console, alle Zeichen gleich breit
 pub static CONSOLE: Font = Font(include_bytes!("../schrift/UwUConsole.schrift"));
 
+/// Noto Sans, springt ein für Zeichen, die unsere Schriften nicht haben, siehe `schrift/mehr.py`
+static MORE: Font = Font(include_bytes!("../schrift/NotoSans-mehr.schrift"));
+
 pub struct Font(&'static [u8]);
 
 pub struct Glyph {
@@ -60,7 +63,7 @@ fn drawn(c: char) -> &'static [&'static [(i32, i32)]] {
     }
 }
 
-/// Breite eines Zeichens, das der Schrift fehlt. Die für ⌘, ⌥ und ⇧ sind so groß wie Großbuchstaben.
+/// Breite eines Zeichens, das jeder Schrift fehlt. Die für ⌘, ⌥ und ⇧ sind so groß wie Großbuchstaben.
 fn missing(c: char) -> i32 {
     if matches!(c, '⌘' | '⌥' | '⇧') { 780 } else { 600 }
 }
@@ -108,9 +111,22 @@ impl Font {
         }
         None
     }
+    /// Wo das Zeichen in `MORE` steht, wenn es hier fehlt und wir es auch nicht selbst zeichnen
+    fn elsewhere(&self, c: char) -> Option<usize> {
+        if drawn(c).is_empty() { MORE.entry(c) } else { None }
+    }
+    /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld.
+    fn units(&self, c: char) -> i32 {
+        match (self.find(c), self.elsewhere(c)) {
+            (Some(at), _) => self.u16(at + 4),
+            (None, Some(_)) if core::ptr::eq(self, &CONSOLE) => self.units('x'),
+            (None, Some(at)) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
+            _ => missing(c),
+        }
+    }
     /// Breite eines Zeichens in ganzen Punkten. Fehlt es, zählt der Platzhalter.
     pub fn advance(&self, c: char, size: i32) -> i32 {
-        let width = self.find(c).map_or(missing(c), |at| self.u16(at + 4));
+        let width = self.units(c);
         (width * size + self.u16(4) / 2) / self.u16(4)
     }
     pub fn width(&self, text: &str, size: i32) -> i32 {
@@ -139,7 +155,7 @@ impl Font {
             }
             return x;
         }
-        let units = |c: char| i64::from(self.find(c).map_or(missing(c), |at| self.u16(at + 4)));
+        let units = |c: char| i64::from(self.units(c));
         loop {
             let rest = glyphs.clone();
             let (mut count, mut width, mut all) = (0, 0i32, 0);
@@ -171,6 +187,18 @@ impl Font {
         let mut path = Path::default();
         let units = i64::from(self.u16(4));
         let Some(entry) = self.find(c) else {
+            if let Some(at) = self.elsewhere(c) {
+                let path = MORE.outline(c, size, slant);
+                let (own, cell) = (MORE.u16(at + 4), self.units(c) * MORE.u16(4) / self.u16(4));
+                if own <= cell || own == 0 {
+                    let shift = if own == 0 { 0 } else { (cell - own) * size * 128 / MORE.u16(4) };
+                    return path.mapped(|(x, y)| (x + shift, y));
+                }
+                // Zu breit für sein Feld: kleiner, aber mit der Mitte auf derselben Höhe
+                let by = |value: i32| (i64::from(value) * i64::from(cell) / i64::from(own)) as i32;
+                let middle = -size * 256 * 38 / 100;
+                return path.mapped(|(x, y)| (by(x), middle + by(y - middle)));
+            }
             // Leerer Kasten für fehlende Zeichen, Steuerzeichen bleiben unsichtbar
             let to = |value: i32| value * size * 256 / 1000;
             let shapes = drawn(c);

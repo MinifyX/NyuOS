@@ -78,3 +78,70 @@ fn survives_damage() {
         }
     }
 }
+use truetype::layout::{is_mark, names, place, replace, Feature, Glyph};
+fn line(font: &Font, text: &str, features: &[Feature]) -> Vec<Glyph> {
+    let mut line: Vec<Glyph> = text.chars().enumerate().map(|(i, c)| Glyph { glyph: font.glyph(c.into()), from: i as u32, ..Glyph::default() }).collect();
+    replace(font, &mut line, false, b"latn", b"DEU ", features);
+    place(font, &mut line, 0, false, b"latn", b"DEU ", features);
+    line
+}
+fn feature(name: &[u8; 4], value: u32) -> [Feature; 1] {
+    [Feature { name: *name, value, from: 0, to: u32::MAX }]
+}
+#[test]
+fn letters_move_closer() {
+    let font = Font::new(SANS, 0).unwrap();
+    let width = |features: &[Feature]| line(&font, "AVAT", features).iter().map(|one| one.step).sum::<i32>();
+    let plain: i32 = "AVAT".chars().map(|c| i32::from(font.step(font.glyph(c.into())).0)).sum();
+    assert_eq!(width(&feature(b"kern", 0)), plain);
+    assert!(width(&[]) < plain);
+}
+#[test]
+fn accents_sit_on_their_letter() {
+    let font = Font::new(SANS, 0).unwrap();
+    let all = line(&font, "x\u{308}\u{301}y", &[]);
+    assert_eq!(all.len(), 4);
+    assert!(is_mark(&font, all[1].glyph) && is_mark(&font, all[2].glyph) && !is_mark(&font, all[0].glyph));
+    assert_eq!([all[1].step, all[2].step], [0, 0]);
+    // Beide liegen über der Breite von „x“, nicht dahinter.
+    assert!(all[1].offset[0] < 0 && all[2].offset[0] < 0, "{all:?}");
+}
+#[test]
+fn features_change_glyphs() {
+    let font = Font::new(SANS, 0).unwrap();
+    assert!(names(&font, b"latn", b"DEU ").contains(b"frac"));
+    let numbers = |features: &[Feature]| line(&font, "1/2", features).iter().map(|one| one.glyph).collect::<Vec<_>>();
+    assert_ne!(numbers(&feature(b"frac", 1)), numbers(&[]));
+    // Nur die erste Stelle
+    let part = [Feature { name: *b"sups", value: 1, from: 0, to: 1 }];
+    let (some, plain) = (line(&font, "11", &part), line(&font, "11", &[]));
+    assert!(some[0].glyph != plain[0].glyph && some[1].glyph == plain[1].glyph);
+}
+/// Kaputte Tabellen dürfen den Satz verderben, aber weder abstürzen noch hängen.
+#[test]
+fn layout_survives_damage() {
+    let start = |name: &[u8; 4]| {
+        let entry = SANS[12..].chunks_exact(16).find(|entry| entry.starts_with(name)).unwrap();
+        [8, 12].map(|at| u32::from_be_bytes(entry[at..at + 4].try_into().unwrap()) as usize)
+    };
+    let tables = [start(b"GSUB"), start(b"GPOS"), start(b"GDEF")];
+    let mut random = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = |below: usize| {
+        random ^= random << 13;
+        random ^= random >> 7;
+        random ^= random << 17;
+        (random % below as u64) as usize
+    };
+    let wishes = [b"aalt", b"frac", b"ordn", b"sups"].map(|name| Feature { name: *name, value: 1, from: 0, to: u32::MAX });
+    for _ in 0..3000 {
+        let mut data = SANS.to_vec();
+        for _ in 0..1 + next(10) {
+            let [from, length] = tables[next(3)];
+            let at = from + if next(2) == 0 { next(length.min(200)) } else { next(length) };
+            data[at] = next(256) as u8;
+        }
+        let font = Font::new(&data, 0).unwrap();
+        line(&font, "AVATAR a\u{308}\u{301}x\u{330} 1\u{2044}2 fi 1a", &wishes);
+        names(&font, b"grek", b"dflt");
+    }
+}
