@@ -336,27 +336,74 @@ pub fn functions(pc: u64) -> Option<(u64, &'static [Function])> {
                 return Some((module.base, core::slice::from_raw_parts(module.functions.0, module.functions.1)));
             }
         }
-        (*EXTRA.0.get()).iter().flatten().copied().find_map(|(base, table, count)| {
+        extra().filter_map(|place| *place).find_map(|Extra { base, end, table, count }| {
+            if pc < base || pc >= end {
+                return None;
+            }
             let table = core::slice::from_raw_parts(table as *const Function, count);
-            let at = u32::try_from(pc.checked_sub(base)?).ok()?;
+            let at = u32::try_from(pc - base).ok()?;
             table.iter().any(|f| (f.start..f.end).contains(&at)).then_some((base, table))
         })
     }
 }
+/// Eine Tabelle, die das Programm für selbst erzeugten Code anmeldet
 #[cfg(target_arch = "x86_64")]
-struct Extra(UnsafeCell<[Option<(u64, usize, usize)>; 32]>);
+#[derive(Clone, Copy)]
+struct Extra {
+    base: u64,
+    end: u64,
+    table: usize,
+    count: usize,
+}
+/// Mono meldet für jedes Stück Code eine eigene an, es dürfen also beliebig viele sein. Ein voller Block bekommt einen Nachfolger. Freigegeben
+/// wird keiner, denn beim Suchen hält niemand die Sperre.
 #[cfg(target_arch = "x86_64")]
-unsafe impl Sync for Extra {}
+struct Tables {
+    places: UnsafeCell<[Option<Extra>; 64]>,
+    next: core::sync::atomic::AtomicPtr<Tables>,
+}
 #[cfg(target_arch = "x86_64")]
-static EXTRA: Extra = Extra(UnsafeCell::new([None; 32]));
+unsafe impl Sync for Tables {}
+#[cfg(target_arch = "x86_64")]
+impl Tables {
+    const fn new() -> Self {
+        Tables { places: UnsafeCell::new([None; 64]), next: core::sync::atomic::AtomicPtr::new(null_mut()) }
+    }
+}
+#[cfg(target_arch = "x86_64")]
+static EXTRA: Tables = Tables::new();
+/// Alle Plätze, auch die freien
+#[cfg(target_arch = "x86_64")]
+unsafe fn extra() -> impl Iterator<Item = *mut Option<Extra>> {
+    let blocks = core::iter::successors(Some(&raw const EXTRA), |block| {
+        let next = (**block).next.load(core::sync::atomic::Ordering::Acquire);
+        (!next.is_null()).then_some(next.cast_const())
+    });
+    blocks.flat_map(|block| (0..64).map(move |i| (*block).places.get().cast::<Option<Extra>>().add(i)))
+}
+/// Nur mit der Sperre des Laders
+#[cfg(target_arch = "x86_64")]
+unsafe fn announce_table(new: Extra) -> *mut Option<Extra> {
+    let place = extra().find(|place| (**place).is_none()).unwrap_or_else(|| {
+        let mut last = &raw const EXTRA;
+        while !(*last).next.load(core::sync::atomic::Ordering::Acquire).is_null() {
+            last = (*last).next.load(core::sync::atomic::Ordering::Acquire);
+        }
+        let block = Box::into_raw(Box::new(Tables::new()));
+        (*last).next.store(block, core::sync::atomic::Ordering::Release);
+        (*block).places.get().cast()
+    });
+    place.write(Some(new));
+    place
+}
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlAddFunctionTable(table: usize, count: u32, base: u64) -> u8 {
     let _guard = lock();
-    let free = (*EXTRA.0.get()).iter_mut().find(|place| place.is_none());
-    free.map(|place| *place = Some((base, table, count as usize))).is_some().into()
+    announce_table(Extra { base, end: u64::MAX, table, count: count as usize });
+    1
 }
-/// Tabellen, die noch wachsen. Was herauskommt, ist ihr Platz in `EXTRA`, ab 1.
+/// Tabellen, die noch wachsen. Was herauskommt, ist die Adresse ihres Platzes.
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlAddGrowableFunctionTable(number: *mut usize, table: usize, count: u32, most: u32, base: u64, end: u64) -> Status {
@@ -364,24 +411,22 @@ pub unsafe extern "system" fn RtlAddGrowableFunctionTable(number: *mut usize, ta
         return Status::INVALID_PARAMETER;
     }
     let _guard = lock();
-    let Some((at, free)) = (*EXTRA.0.get()).iter_mut().enumerate().find(|(_, place)| place.is_none()) else { return Status::NO_MEMORY };
-    *free = Some((base, table, count as usize));
-    number.write(at + 1);
+    number.write(announce_table(Extra { base, end, table, count: count as usize }) as usize);
     Status::SUCCESS
 }
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlGrowFunctionTable(number: usize, count: u32) {
     let _guard = lock();
-    if let Some(Some(place)) = (*EXTRA.0.get()).get_mut(number.wrapping_sub(1)) {
-        place.2 = place.2.max(count as usize);
+    if let Some(Some(place)) = extra().find(|place| *place as usize == number).map(|place| &mut *place) {
+        place.count = place.count.max(count as usize);
     }
 }
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlDeleteGrowableFunctionTable(number: usize) {
     let _guard = lock();
-    if let Some(place) = (*EXTRA.0.get()).get_mut(number.wrapping_sub(1)) {
+    if let Some(place) = extra().find(|place| *place as usize == number) {
         *place = None;
     }
 }
@@ -389,7 +434,7 @@ pub unsafe extern "system" fn RtlDeleteGrowableFunctionTable(number: usize) {
 #[bridge::export]
 pub unsafe extern "system" fn RtlDeleteFunctionTable(table: usize) -> u8 {
     let _guard = lock();
-    let found = (*EXTRA.0.get()).iter_mut().find(|place| place.is_some_and(|(_, at, _)| at == table));
+    let found = extra().find(|place| (**place).is_some_and(|extra| extra.table == table));
     found.map(|place| *place = None).is_some().into()
 }
 
