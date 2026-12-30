@@ -22,6 +22,8 @@ refuse! {
     NOT_SUPPORTED => u8 = 0 => HidD_FreePreparsedData(1) HidD_GetPreparsedData(2) HidD_GetAttributes(2) HidD_GetProductString(3) HidD_GetSerialNumberString(3);
     NOT_SUPPORTED => u32 = 0xc011_0001 => HidP_GetCaps(2) HidP_GetButtonCaps(4) HidP_GetLinkCollectionNodes(3) HidP_GetScaledUsageValue(8)
         HidP_GetUsageValue(8) HidP_GetUsagesEx(7) HidP_GetValueCaps(4);
+    // Anweisungen aus einer .inf-Datei. Sie richten fast immer Treiber ein, und einen Rückgabewert gibt es nicht.
+    NOT_SUPPORTED => () = () => InstallHinfSectionW(4) InstallHinfSectionA(4);
     // ktmw32: Änderungen an Dateien, die nur zusammen gelten
     NOT_SUPPORTED => u64 = NO_HANDLE => CreateTransaction(7);
     6 => i32 = 0 => CommitTransaction(1) RollbackTransaction(1);

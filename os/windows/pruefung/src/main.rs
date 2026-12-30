@@ -461,6 +461,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
             same(&dotnet::run(), include_str!("dotnet.txt"));
+            #[cfg(target_pointer_width = "64")]
+            dotnet::without_runtime();
             say!("Kleinigkeiten: OK");
         }
         "drucken" => papers::run(),

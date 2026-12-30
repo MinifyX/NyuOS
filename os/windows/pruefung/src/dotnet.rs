@@ -22,6 +22,10 @@ extern "system" {
     fn CloseHandle(handle: u64) -> i32;
     fn Sleep(milliseconds: u32);
     fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
+    #[allow(dead_code)] // nur mit 64 Bit
+    fn GetTempPathW(size: u32, buffer: *mut u16) -> u32;
+    fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, disposition: u32, flags: u32, template: u64) -> u64;
+    fn WriteFile(file: u64, buffer: *const u8, length: u32, count: *mut u32, overlapped: u64) -> i32;
     fn RtlMoveMemory(target: *mut u8, source: *const u8, length: usize);
 }
 #[bridge::import]
@@ -265,4 +269,37 @@ unsafe fn described(list: u64) -> String {
     DeleteObject(bitmap);
     DeleteDC(dc);
     out
+}
+
+#[cfg(target_pointer_width = "64")]
+/// Ein Programm mit reinem Zwischencode. Bis dorthin kommt es hier nie, der Kopf reicht.
+fn program(only_32: bool) -> Vec<u8> {
+    const TEXT: usize = 0x200;
+    let mut file = alloc::vec![0u8; 0x400];
+    let mut put = |at: usize, values: &[u32]| values.iter().enumerate().for_each(|(i, value)| file[at + 4 * i..at + 4 * i + 4].copy_from_slice(&value.to_le_bytes()));
+    put(0, &[0x5a4d]);
+    put(0x3c, &[0x40]);
+    // Kennung, Prozessor und Abschnitte, dann Größe des zweiten Kopfs und Merkmale
+    put(0x40, &[0x4550, 0x1_014c, 0, 0, 0, 0x0022_00e0, 0x10b]);
+    // Wunschadresse, Ausrichtung, Fassung von Windows, Größen, Konsole, Stapel, Verzeichnisse
+    put(0x58 + 28, &[0x40_0000, 0x2000, 0x200, 4, 0, 4, 0, 0x4000, 0x200, 0, 0x8540_0003, 0x10_0000, 0x1000, 0x10_0000, 0x1000, 0, 16]);
+    put(0x58 + 96 + 14 * 8, &[0x2000, 72]);
+    put(0x58 + 224, &[u32::from_le_bytes(*b".tex"), u32::from(b't'), 0x200, 0x2000, 0x200, TEXT as u32, 0, 0, 0, 0x6000_0020]);
+    put(TEXT, &[72, 5 << 16 | 2, 0, 0, if only_32 { 3 } else { 1 }]);
+    file
+}
+/// Fehlt die Laufzeit, sagt NyuOS das und stürzt nicht ab. Wine Mono gehört nicht zu den Tests, hier ist sie deshalb nie da.
+#[cfg(target_pointer_width = "64")]
+pub unsafe fn without_runtime() {
+    for only_32 in [false, true] {
+        let mut folder = [0u16; 300];
+        let length = GetTempPathW(300, folder.as_mut_ptr()) as usize;
+        let path = format!("{}nyu-dotnet.exe", String::from_utf16_lossy(&folder[..length]));
+        let (file, bytes, mut done) = (CreateFileW(crate::wide(&path).as_ptr(), 0x4000_0000, 0, 0, 2, 0, 0), program(only_32), 0);
+        assert!(WriteFile(file, bytes.as_ptr(), bytes.len() as u32, &mut done, 0) != 0 && done as usize == bytes.len());
+        CloseHandle(file);
+        let (text, code) = crate::commands::output(&format!("C:\\Windows\\System32\\cmd.exe /c \"\"{path}\" 2>&1\""), "C:\\", &[]);
+        let text = String::from_utf8_lossy(&text);
+        assert!(text.contains("Dieses Programm braucht das .NET Framework.") && code as u32 == 0x8013_1700, "{text} mit {code:x}");
+    }
 }
