@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Tasten einzeln lesen, Ausgabe des Servers zeigen
-use crate::{ask::change, sys};
+use crate::{ask::{change, show, LINES}, sys};
 pub use crate::ask::{ask, restore};
 use alloc::{string::String, vec, vec::Vec};
 use client::Mutex;
 use core::ptr::{null, null_mut};
-use krypto::{wipe, Secret};
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
