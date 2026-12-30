@@ -41,6 +41,33 @@ extern "system" {
     fn GetAwarenessFromDpiAwarenessContext(context: i64) -> i32;
     fn GetDpiFromDpiAwarenessContext(context: i64) -> u32;
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn InitializeProcThreadAttributeList(list: *mut nt::Word, count: u32, flags: u32, size: *mut u64) -> i32;
+    fn UpdateProcThreadAttribute(list: *mut nt::Word, flags: u32, kind: u64, value: *const u8, size: u64, old: u64, old_size: u64) -> i32;
+    fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
+    fn WaitForSingleObject(handle: u64, time: u32) -> u32;
+}
+/// Startet ein Programm mit der Regel, ob seine Kinder im Paket bleiben. Mit 2 startet WebView2 den Browser.
+unsafe fn package_tree(rule: u32, length: u64) -> String {
+    let (mut list, mut size, mut startup, mut made, mut code) = ([0 as nt::Word; 32], 32 * size_of::<nt::Word>() as u64, [0u64; 14], [0u64; 3], 0);
+    InitializeProcThreadAttributeList(list.as_mut_ptr(), 1, 0, &mut size);
+    SetLastError(0);
+    if UpdateProcThreadAttribute(list.as_mut_ptr(), 0, 0x2_0012, (&raw const rule).cast(), length, 0, 0) == 0 {
+        return format!("Liste {}", GetLastError());
+    }
+    (startup[0], startup[13]) = (112, list.as_ptr() as u64);
+    // Ohne eigenes Fenster
+    if crate::api::CreateProcessW(null(), wide("cmd.exe /c exit 7").as_mut_ptr(), 0, 0, 0, 0x808_0000, 0, null(), startup.as_ptr().cast(), &mut made) == 0 {
+        return format!("Start {}", GetLastError());
+    }
+    WaitForSingleObject(made[0], 8000);
+    GetExitCodeProcess(made[0], &mut code);
+    CloseHandle(made[0]);
+    CloseHandle(made[1]);
+    format!("Ende {code}")
+}
 /// UNICODE_STRING
 #[repr(C)]
 struct Name {
@@ -137,6 +164,9 @@ unsafe fn about(out: &mut String) {
     let (mut count, mut size) = (0, 0);
     let good = GetSystemPreferredUILanguages(8, &mut count, null_mut(), &mut size);
     *out += &format!("Sprachen {good} {} {}\n", count > 0, size > 2);
+    for (rule, length) in [(2, 0), (2, 2), (2, 8), (0, 4), (1, 4), (2, 4), (3, 4), (4, 4), (6, 4), (7, 4), (8, 4), (16, 4), (256, 4), (u32::MAX, 4)] {
+        *out += &format!("Paket {rule:#x} {length}: {}\n", package_tree(rule, length));
+    }
     for context in -6..=1 {
         SetLastError(0);
         let aware = GetAwarenessFromDpiAwarenessContext(context);

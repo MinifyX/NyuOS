@@ -4,6 +4,20 @@ zu true true
 Land 3 DE, Platz 3, zu klein 0 122
 Arbeitsspeicher 1 true 10, eingebaut 1 true
 Sprachen 1 true true
+Paket 0x2 0: Liste 24
+Paket 0x2 2: Liste 24
+Paket 0x2 8: Liste 24
+Paket 0x0 4: Ende 7
+Paket 0x1 4: Ende 7
+Paket 0x2 4: Ende 7
+Paket 0x3 4: Start 87
+Paket 0x4 4: Ende 7
+Paket 0x6 4: Ende 7
+Paket 0x7 4: Start 87
+Paket 0x8 4: Start 1314
+Paket 0x10 4: Ende 7
+Paket 0x100 4: Ende 7
+Paket 0xffffffff 4: Start 87
 Vergrößerung -6: -1 87 0
 Vergrößerung -5: 0 0 96
 Vergrößerung -4: 2 0 0
