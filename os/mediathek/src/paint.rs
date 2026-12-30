@@ -2,7 +2,24 @@
 //! Bausteine der Ansicht: Bilder mit runden Ecken, Knöpfe, Zeichen. Jeder Knopf merkt sich gleich, wo er liegt und was er tut.
 use crate::{field::Field, state::Act};
 use alloc::vec::Vec;
-use grafik::{mix, png::Picture, sign::{sign, Stroke}, shade::tone, theme::*, Canvas, Color, Font, Path, Rect, TextCache, BOLD, NORMAL};
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use grafik::{depth::{back, floating, Height, Tile}, mix, png::Picture, sign::{sign, Stroke}, theme::*, washed, Canvas, Color, Font, Path, Rect, TextCache, BOLD, NORMAL};
+
+/// Farbe, die der Benutzer für das System gewählt hat, sonst `NONE`
+static TINT: AtomicU32 = AtomicU32::new(NONE);
+const NONE: u32 = u32::MAX;
+pub fn set_tint(tint: Option<Color>) {
+    TINT.store(tint.unwrap_or(NONE), Relaxed);
+}
+pub fn tint() -> Option<Color> {
+    Some(TINT.load(Relaxed)).filter(|&tint| tint != NONE)
+}
+/// Farbe aus dem Design, wie sie jetzt aussieht
+pub fn tone(color: Color) -> Color {
+    washed(color, tint())
+}
+/// Eine schwebende Fläche und wofür sie gilt: Größe in echten Punkten, Ecken, Farbe, Höhe
+pub type Floating = ([i32; 3], Color, Height, Tile);
 
 pub const HEART: &[Stroke] = &[Stroke::Curve([(100, 164), (14, 104), (28, 42), (68, 42)]), Stroke::Curve([(68, 42), (84, 42), (96, 54), (100, 66)]),
     Stroke::Curve([(100, 66), (104, 54), (116, 42), (132, 42)]), Stroke::Curve([(132, 42), (172, 42), (186, 104), (100, 164)])];
@@ -40,8 +57,26 @@ pub struct Ui<'a, 'b> {
     pub hot: Option<Act>,
     /// Nur, wenn mit der Tastatur bedient wird
     pub focus: Option<Act>,
+    /// Farbe des Bereichs, dunkel genug für weiße Schrift
+    pub accent: Color,
+    pub floats: &'a mut Vec<Floating>,
 }
 impl Ui<'_, '_> {
+    /// Schwebende Fläche mit weichem Schatten statt Rahmen. `fill` ist schon die fertige Farbe.
+    pub fn float(&mut self, area: &Rect, radius: i32, fill: Color, height: Height) {
+        if area.is_empty() {
+            return;
+        }
+        let size = [area.width(), area.height(), radius];
+        let at = self.floats.iter().position(|one| one.0 == size && one.1 == fill && one.2 == height).unwrap_or_else(|| {
+            if self.floats.len() >= 48 {
+                self.floats.remove(0);
+            }
+            self.floats.push((size, fill, height, floating((size[0], size[1]), radius, self.canvas.scale(), fill, height)));
+            self.floats.len() - 1
+        });
+        tile(self.canvas, area.left - height.reach(), area.top - height.reach(), &self.floats[at].3);
+    }
     pub fn hit(&mut self, area: Rect, act: Act) {
         self.hits.push(Hit { area, act, stop: true });
     }
@@ -86,11 +121,11 @@ impl Ui<'_, '_> {
         let hot = self.hot == Some(act);
         let ink = match look {
             Look::Main => {
-                self.canvas.rounded(&area, CONTROL_RADIUS, if hot { tone(INK) } else { tone(ACCENT) });
-                tone(ON_ACCENT)
+                self.float(&area, CONTROL_RADIUS, if hot { mix(self.accent, 0, 40) } else { self.accent }, Height::Button);
+                WHITE
             }
             _ => {
-                self.canvas.field(&area, CONTROL_RADIUS, tone(BORDER), if hot { tone(ELEVATED) } else { tone(SURFACE) });
+                self.float(&area, CONTROL_RADIUS, tone(back(hot, Height::Button)), Height::Button);
                 if look == Look::Danger { tone(DANGER) } else { tone(INK) }
             }
         };
@@ -118,9 +153,10 @@ impl Ui<'_, '_> {
     }
     /// Zeile zum Tippen. `typing` = die Marke ist zu sehen.
     pub fn field(&mut self, area: Rect, mark: Option<&[Stroke]>, hint: &str, field: &Field, typing: bool, act: Act) {
-        self.canvas.field(&area, CONTROL_RADIUS, if typing { tone(ACCENT) } else { tone(CONTROL) }, tone(SURFACE));
+        self.float(&area, CONTROL_RADIUS, tone(back(false, Height::Button)), Height::Button);
         if typing {
-            self.canvas.field(&area.grown(-1), CONTROL_RADIUS - 1, tone(ACCENT), tone(SURFACE));
+            self.canvas.field(&area, CONTROL_RADIUS, self.accent, self.accent);
+            self.canvas.rounded(&area.grown(-2), CONTROL_RADIUS - 2, tone(back(false, Height::Button)));
         }
         let room = Rect { left: area.left + 12, right: area.right - if mark.is_some() { 34 } else { 12 }, ..area };
         if let Some(mark) = mark {
@@ -141,16 +177,29 @@ impl Ui<'_, '_> {
         self.hit(area, act);
     }
     /// Zeile der Seitenleiste oder einer Liste, mit Zeichen, Text und einer Zahl rechts
-    pub fn row(&mut self, area: Rect, mark: &[Stroke], text: &str, more: &str, chosen: bool, act: Act) {
-        self.ring(&area, CONTROL_RADIUS, act);
-        if chosen || self.hot == Some(act) {
-            self.canvas.rounded(&area, CONTROL_RADIUS, if chosen { tone(HAIRLINE) } else { tone(ELEVATED) });
-        }
-        sign(self.canvas, mark, area.left + 10, area.top + (area.height() - 18) / 2, 18, tone(INK));
+    pub fn row(&mut self, area: Rect, mark: (&[Stroke], Option<Color>), text: &str, more: &str, chosen: bool, act: Act) {
+        self.back(&area, chosen, self.hot == Some(act), act);
+        self.mark((area.left + 7, area.top + (area.height() - 24) / 2), mark);
         let room = NORMAL.width(more, SMALL_SIZE);
         self.text(&NORMAL, TEXT_SIZE, &Rect { left: area.left + 38, right: area.right - 18 - room, ..area }, text, tone(INK));
         self.right(&NORMAL, SMALL_SIZE, &Rect { right: area.right - 10, ..area }, more, tone(MUTED));
         self.hit(area, act);
+    }
+    /// Grund einer Zeile auf dem Glas. Die gewählte liegt als helle Karte darauf.
+    pub fn back(&mut self, area: &Rect, chosen: bool, hot: bool, act: Act) {
+        self.ring(area, CONTROL_RADIUS, act);
+        if chosen {
+            self.float(area, CONTROL_RADIUS, tone(back(false, Height::Button)), Height::Button);
+        } else if hot {
+            self.canvas.rounded(area, CONTROL_RADIUS, tone(HAIRLINE));
+        }
+    }
+    /// Farbiges Feld mit weißem Zeichen, ohne Farbe nur das Zeichen
+    pub fn mark(&mut self, (left, top): (i32, i32), (mark, color): (&[Stroke], Option<Color>)) {
+        if let Some(color) = color {
+            self.canvas.rounded(&Rect::sized(left, top, 24, 24), 7, color);
+        }
+        sign(self.canvas, mark, left + 3, top + 3, 18, if color.is_some() { WHITE } else { tone(MUTED) });
     }
     pub fn head(&mut self, left: i32, top: i32, width: i32, text: &str) {
         self.text(&BOLD, TEXT_SIZE, &Rect::sized(left, top, width, 22), text, tone(INK));
@@ -172,6 +221,25 @@ pub fn heart(canvas: &mut Canvas, left: i32, top: i32, size: i32, color: Color) 
     }
     path.close();
     canvas.path(path, color);
+}
+/// Legt ein durchsichtiges Bild in echten Punkten auf die Fläche.
+pub fn tile(canvas: &mut Canvas, left: i32, top: i32, tile: &Tile) {
+    let scale = canvas.scale();
+    let (left_edge, top_edge) = (scale.to(left), scale.to(top));
+    let area = Rect::sized(left, top, scale.covering(tile.width), scale.covering(tile.height));
+    canvas.rows(&area, |y, first, row| {
+        let (y, from) = (y - top_edge, (first - left_edge).max(0));
+        if y < 0 || y >= tile.height || from >= tile.width {
+            return;
+        }
+        for (pixel, &new) in row.iter_mut().zip(&tile.pixels[(y * tile.width + from) as usize..((y + 1) * tile.width) as usize]) {
+            *pixel = match new >> 24 {
+                0 => *pixel,
+                255 => new & 0xff_ffff,
+                alpha => mix(*pixel, new & 0xff_ffff, alpha),
+            };
+        }
+    });
 }
 /// Zeichnet `picture` in `area`, gestreckt und mit weichen Ecken. `part` ist der Ausschnitt daraus in 1/256 Punkt: Stelle, Breite, Höhe.
 pub fn picture(canvas: &mut Canvas, area: &Rect, radius: i32, picture: &Picture, part: [i64; 4]) {

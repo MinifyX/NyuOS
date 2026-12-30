@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Schwebende Flächen für „Fenster mit Tiefe“: Karten und Knöpfe mit weichem Schatten statt Rahmen, dazu der Schein oben auf einer Seite.
 //! Die Bilder sind durchsichtig, sie passen auf jeden Grund.
-use crate::{mix, Color, Rect, Scale};
+use crate::{is_dark, mix, theme, Color, Rect, Scale};
 use alloc::vec::Vec;
 
 /// Wie hoch eine Fläche schwebt. Je Schatten: Versatz nach unten, Unschärfe, beide in Punkten, und Deckkraft bis 255
@@ -28,6 +28,14 @@ impl Height {
     }
 }
 
+/// Farbe von etwas zum Anklicken, unter der Maus eine andere. Einen Schatten sieht man im Dunkeln kaum, dort hebt sich ein Knopf durch seine Farbe ab.
+pub fn back(hot: bool, height: Height) -> Color {
+    match (hot, is_dark() && height == Height::Button) {
+        (false, false) => theme::SURFACE,
+        (true, true) => theme::BORDER,
+        _ => theme::ELEVATED,
+    }
+}
 /// Ein Bild mit Durchsichtigkeit, in echten Punkten
 pub struct Tile {
     pub width: i32,

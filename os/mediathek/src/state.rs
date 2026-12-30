@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was das Fenster gerade zeigt und was Maus und Tastatur daran ändern. Was nur das Betriebssystem kann, steht danach als Auftrag in `jobs`.
-use crate::{field::{Field, Key}, head, library::*, line::{self, Content, Row, Span}, paint::Hit, recipe::*, time, Moment, Path, Recipe};
+use crate::{field::{Field, Key}, head, library::*, line::{self, Content, Row, Span}, paint::{Floating, Hit}, recipe::*, time, Moment, Path, Recipe};
 use alloc::{collections::{BTreeMap, BTreeSet}, format, string::String, vec::Vec};
-use grafik::{png::Picture, Rect};
+use grafik::{depth::Tile, png::Picture, Rect};
 
 /// Fotos, die nicht zur Mediathek gehören, aber von hier geöffnet wurden, haben Nummern ab hier.
 pub const LOOSE: u32 = 0xf000_0000;
@@ -152,6 +152,9 @@ pub struct State {
     pub notice: String,
     held: Option<Drag>,
     pressed: Option<Act>,
+    /// Fertige Schatten und der Schein, damit nicht jedes Bild sie neu rechnet
+    pub(crate) floats: Vec<Floating>,
+    pub(crate) glow: Option<([u32; 3], Tile)>,
 }
 /// Wohin gezeichnet wird
 pub struct Frame {
@@ -160,7 +163,8 @@ pub struct Frame {
     pub grid: Rect,
     pub foot: Rect,
 }
-pub const EDGE: i32 = 16;
+pub const EDGE: i32 = 20;
+const SHEET: i32 = 10;
 /// Breite der Infospalte neben einem geöffneten Foto
 pub const SIDE: i32 = 300;
 
@@ -170,13 +174,14 @@ impl State {
         library.settle();
         let mut state = State { library, loose: Vec::new(), now, size: (1080, 720), place: Place::All, span: Span::Days, search: Field::default(), typing: false, name: Field::default(),
             chosen: BTreeSet::new(), cursor: None, list: Vec::new(), rows: Vec::new(), counts: Vec::new(), scroll: 0, viewer: None, ask: None, hot: None, focus: None, keys: false, hits: Vec::new(),
-            jobs: Vec::new(), thumbs: BTreeMap::new(), busy: true, away: BTreeSet::new(), others: 0, notice: String::new(), held: None, pressed: None };
+            jobs: Vec::new(), thumbs: BTreeMap::new(), busy: true, away: BTreeSet::new(), others: 0, notice: String::new(), held: None, pressed: None, floats: Vec::new(), glow: None };
         state.refresh();
         state
     }
     pub fn frame(&self) -> Frame {
-        let (width, height) = self.size;
-        Frame { side: Rect::new(0, 0, 214, height), head: Rect::new(214, 0, width, 56), grid: Rect::new(214, 57, width, height - 34), foot: Rect::new(214, height - 34, width, height) }
+        // Die Inhaltsfläche liegt auf dem Glas und bleibt rechts und unten vom Rand weg.
+        let (width, height) = (self.size.0 - SHEET, self.size.1 - SHEET);
+        Frame { side: Rect::new(0, 0, 214, height + SHEET), head: Rect::new(214, 0, width, 56), grid: Rect::new(214, 57, width, height - 34), foot: Rect::new(214, height - 34, width, height) }
     }
     pub fn photo(&self, id: u32) -> Option<&Photo> {
         if id >= LOOSE { self.loose.get((id - LOOSE) as usize) } else { self.library.get(id) }
