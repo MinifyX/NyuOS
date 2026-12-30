@@ -43,16 +43,16 @@ fn color(x: i32, y: i32, seed: u32) -> u32 {
     mixed ^ mixed >> 13
 }
 /// Alles für ein Bild. Nummern der Objekte ab `first`
-fn scene(stream: &mut Stream, first: u32, (target, format): (&Image, u32), from: [&Image; 2], more: u32) {
+fn scene(stream: &mut Stream, first: u32, (target, turned): (&Image, bool), from: [&Image; 2], more: u32) {
     stream.flat_state(first);
     let id = first + Stream::STATE;
-    stream.surface(id, target.id(), format);
+    stream.surface(id, target.id(), CLEAR);
     from.iter().enumerate().for_each(|(at, image)| stream.view(id + 1 + at as u32, image.id(), CLEAR));
     stream.shader(id + 3, Stage::Vertex, CORNERS);
     stream.shader(id + 4, Stage::Fragment, MIX);
     stream.use_shader(id + 3, Stage::Vertex);
     stream.use_shader(id + 4, Stage::Fragment);
-    stream.target(id, WIDE, HIGH, format == FORMAT);
+    stream.target(id, WIDE, HIGH, turned);
     stream.read_from(first + 4, &[id + 1, id + 2]);
     stream.constants(Stage::Fragment, &[more, 0, 0, 0]);
 }
@@ -86,11 +86,11 @@ pub fn run() {
     // Erst in ein Bild, wie es auch am Bildschirm hängt, dann in eine eigene Fläche
     let shown = gpu.prepare(WIDE, HIGH).unwrap();
     gpu.join(&context, &shown).unwrap();
-    let draw = |mut target: Image, format: u32, first: u32| {
+    let draw = |mut target: Image, turned: bool, first: u32| {
         // Erst alles, dann nur ein Teil mit anderem Blau
         let part = Rect::new(10, 20, 33, 150);
         let mut stream = Stream::default();
-        scene(&mut stream, first, (&target, format), [&under, &over], 0);
+        scene(&mut stream, first, (&target, turned), [&under, &over], 0);
         stream.scissor(&all);
         stream.draw();
         stream.constants(Stage::Fragment, &[1, 0, 0, 0]);
@@ -116,11 +116,29 @@ pub fn run() {
                 }
             }
         }
-        assert!(wrong == 0, "{wrong} Punkte falsch, Format {format}");
+        assert!(wrong == 0, "{wrong} Punkte falsch, gedreht: {turned}");
         target
     };
-    let shown = draw(shown, FORMAT, 1);
-    let target = draw(gpu.sheet(&context, WIDE, HIGH, true).unwrap(), CLEAR, 100);
+    let shown = draw(shown, true, 1);
+    let target = draw(gpu.sheet(&context, WIDE, HIGH, true).unwrap(), false, 100);
+    // Auch der Prozessor malt in beide, und zwar nur ein Stück. Der Rest bleibt, wie ihn die Karte gezeichnet hat.
+    let load = |mut target: Image| {
+        let part = Rect::new(40, 4, 130, 24);
+        gpu.fetch(&context, &target, &all).unwrap();
+        let before: Vec<u32> = (0..HIGH).flat_map(|y| target.line(y).to_vec()).collect();
+        target.fill(&part, |y, first, row| row.iter_mut().zip(first..).for_each(|(pixel, x)| *pixel = color(x, y, 7)));
+        gpu.upload(&context, &target, &part).unwrap();
+        target.fill(&all, |_, _, row| row.fill(0x123456));
+        gpu.fetch(&context, &target, &all).unwrap();
+        for y in 0..HIGH {
+            for (x, &found) in (0..).zip(target.line(y)) {
+                let wanted = if part.contains(x, y) { color(x, y, 7) } else { before[(y * WIDE + x) as usize] };
+                assert!((found ^ wanted) & 0xff_ffff == 0, "Hochgeladen {x}, {y}: {found:08x} statt {wanted:08x}");
+            }
+        }
+        target
+    };
+    let (shown, target) = (load(shown), load(target));
     // Viele Bilder hintereinander: Sind alle Plätze belegt, sagt er es, und jeder Zaun fällt irgendwann.
     let (mut fences, mut full) = (Vec::new(), 0);
     let mut again = Stream::default();
@@ -149,7 +167,7 @@ pub fn run() {
     // Befehle, die keine sind, verderben nur ihren Kontext. Der Zaun fällt trotzdem, und im nächsten geht alles.
     let bad = gpu.context("Kaputt").unwrap();
     let mut nonsense = Stream::default();
-    nonsense.surface(1, 0x7fff_0000, FORMAT);
+    nonsense.surface(1, 0x7fff_0000, CLEAR);
     nonsense.target(1, WIDE, HIGH, false);
     nonsense.draw();
     gpu.wait_for(gpu.submit(&bad, &nonsense).unwrap()).unwrap();

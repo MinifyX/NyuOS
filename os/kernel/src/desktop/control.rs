@@ -971,6 +971,7 @@ pub fn test(only: Option<usize>) {
         // Der Kreis trennt das Netz und verbindet es wieder, in der Kachel und in der Ansicht dahinter.
         for (view, health, wish) in [(View::Main, Health::Online, 1), (View::Main, Health::LineOff, 2), (View::Network, Health::LineOff, 2), (View::Network, Health::NoCable, 1)] {
             d.net.health = health;
+            d.damage_net();
             d.turn_control(view, None);
             let place = d.control_place(Part::Net).unwrap();
             d.click((place.left + place.right) / 2, (place.top + place.bottom) / 2);

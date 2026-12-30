@@ -57,7 +57,7 @@ impl Skill {
 pub struct Limits {
     /// Version der Sprache für Schattierer, 130 = 1.30
     pub language: u32,
-    /// Lassen sich Bilder mit `CLEAR` lesen und welche mit `FORMAT` beschreiben?
+    /// Lassen sich Bilder mit `CLEAR` lesen und beschreiben?
     pub reads: bool,
     pub paints: bool,
 }
@@ -173,7 +173,7 @@ impl Gpu {
             return None;
         }
         let knows = |list: usize, format: u32| self.answered(1 + 16 * list + format as usize / 32) & 1 << (format % 32) != 0;
-        Some(Limits { language: self.answered(LANGUAGE), reads: knows(0, CLEAR), paints: knows(1, CLEAR) && knows(1, FORMAT) })
+        Some(Limits { language: self.answered(LANGUAGE), reads: knows(0, CLEAR), paints: knows(1, CLEAR) })
     }
     pub fn context(&self, name: &str) -> Result<Context, Status> {
         let three = self.three()?;
@@ -213,8 +213,9 @@ impl Gpu {
     }
     /// Ein Bild für den Bildschirm, wie `prepare`. QEMU unter Windows zeigt nur solche, die ausdrücklich dafür gedacht sind. Legt man sie mit
     /// dem Auftrag ohne 3D an, fehlt ihnen das, und die Karte lehnt sie beim Zeigen ab. Die erste Zeile ist wie dort oben.
+    /// Im Format ohne Deckkraft scheitert dort jedes Hochladen, deshalb hat es welche. Am Bildschirm zählt sie nicht.
     pub(super) fn screen(&self, width: i32, height: i32) -> Result<Image, Status> {
-        self.make(width, height, |id| flat(id, width, height, FORMAT, TARGET | SCREEN, 1))
+        self.make(width, height, |id| flat(id, width, height, CLEAR, TARGET | SCREEN, 1))
     }
     /// Ab jetzt darf der Kontext diese Fläche benutzen, auch ein Bild aus `prepare`.
     pub fn join(&self, context: &Context, image: &Image) -> Result<(), Status> {

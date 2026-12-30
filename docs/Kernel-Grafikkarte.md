@@ -21,7 +21,7 @@ Geprüft mit QEMU 11.2.0 unter Windows 11 mit einer Karte von NVIDIA. `virtio-vg
 | `sdl,gl=es` | stürzt beim Start ab |
 | `sdl` und `none` ohne `gl` | startet nicht, weil OpenGL fehlt |
 
-Ohne VGA-Teil meldet QEMU einen Fehler, solange noch die Firmware zeichnet, und Bildschirmfotos gab es im Versuch nur mit `egl-headless`. Für NyuOS nehmen wir deshalb `virtio-vga-gl`.
+Ohne VGA-Teil meldet QEMU einen Fehler, solange noch die Firmware zeichnet. Bildschirmfotos über QEMU gehen nur, solange die Firmware zu sehen ist: Sobald NyuOS sein Bild auf der 3D-Karte zeigt, antwortet QEMU mit „no surface“. Für NyuOS nehmen wir deshalb `virtio-vga-gl`.
 
 QEMU rechnet dabei mit OpenGL ES 3.1. Die Karte bietet zwei Fähigkeiten an, `virgl` und `virgl 2`. **Vulkan gibt es damit nicht.** Die Option `venus=on` ist zwar da, die Bibliothek darunter (`virglrenderer`) wurde für Windows aber ohne den nötigen Teil gebaut („Render server support was not enabled“).
 
@@ -51,6 +51,7 @@ Diese Dinge meldet niemand als Fehler. Das Bild ist dann einfach falsch oder lee
 - Ein Minus vor einer ganzen Zahl (`-TEMP[0]`) gilt als Minus einer Gleitkommazahl. Stattdessen mit -1 malnehmen.
 - Bilder für den Bildschirm liegen auf der Karte verkehrt herum. `Stream::target` und `Stream::scissor` drehen das um.
 - Bilder für den Bildschirm brauchen die Kennzeichnung dafür (`SCANOUT`). Sonst lehnt QEMU unter Windows sie beim Zeigen ab, und stehen bleibt das Bild der Firmware.
+- Solche Bilder brauchen dort ein Format mit Deckkraft. Ohne scheitert jedes Hochladen, ohne dass die Karte einen Fehler meldet.
 - Ein Zaun fällt manchmal erst, wenn die Karte wieder etwas anderes tut. `Gpu::wait_for` liest dann einen Punkt zurück, das schiebt sie an.
 
 ## Zusammensetzen auf der Karte

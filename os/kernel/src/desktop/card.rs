@@ -7,7 +7,7 @@
 //!
 //! `Desktop::image` ist an diesen Stellen veraltet. Das macht nichts: Der Prozessor zeichnet jeden Teil immer von Grund auf.
 use super::{paint::{BLUR, DROP, SHADE}, *};
-use crate::virtio::gpu::{self, three::{Context, Fence}, virgl::{Stage, Stream, CORNERS}, Gpu, Image, CLEAR, FORMAT, MOST_SCREENS};
+use crate::virtio::gpu::{self, three::{Context, Fence}, virgl::{Stage, Stream, CORNERS}, Gpu, Image, CLEAR, MOST_SCREENS};
 use alloc::{boxed::Box, format};
 use core::fmt::Write;
 use grafik::{Canvas, TextCache};
@@ -356,7 +356,7 @@ impl Desktop {
             card.gpu.join_shown(&card.context, output).ok()?;
             let ground = card.gpu.sheet(&card.context, size.0, size.1, false).ok()?;
             let (surface, view) = (card.number(), card.number());
-            stream.surface(surface, shown, FORMAT);
+            stream.surface(surface, shown, CLEAR);
             stream.view(view, ground.id(), CLEAR);
             let dirty = ground.bounds();
             card.views.push(View { output, shown, surface, size, ground, view, dirty });
@@ -511,7 +511,8 @@ pub fn test() {
             let shown = d.shown_on_card();
             d.stale(&all);
             for (at, shown) in shown.iter().enumerate() {
-                assert_eq!(d.on(at, |own| own.differs(shown)), None, "{what}: Bildschirm {at} sieht anders aus");
+                let found = d.on(at, |own| own.differs(shown));
+                assert!(found.is_none(), "{what}: Bildschirm {at} sieht anders aus: {found:x?}{}", d.on(at, |own| own.explain(shown)));
             }
         };
         d.set_bar(bar::Look(BAR_MOTION_NONE));
@@ -525,10 +526,11 @@ pub fn test() {
             let window = d.window(id).unwrap();
             let whole = window.image.bounds();
             Canvas::new(&mut window.image).real().rows(&whole, |y, first, row| {
-                row.iter_mut().enumerate().for_each(|(x, pixel)| *pixel = ((first + x as i32) as u32).wrapping_mul(0x1_0307) ^ (y as u32 * 0x5_0b01 + at as u32) & 0xff_ffff);
+                row.iter_mut().enumerate().for_each(|(x, pixel)| *pixel = (((first + x as i32) as u32).wrapping_mul(0x1_0307) ^ (y as u32 * 0x5_0b01 + at as u32)) & 0xff_ffff);
             });
             let area = d.find(id).unwrap().area();
             d.damage(area);
+            d.damage_taskbar();
             ids.push(id);
             check(d, "Neues Fenster", true);
         }
@@ -556,6 +558,7 @@ pub fn test() {
         }
         for look in [BAR_MOTION_NONE, BAR_MOTION_NONE | BAR_GLASS] {
             d.set_bar(bar::Look(look));
+            d.damage(all);
             check(d, "Leiste", true);
             for toggle in [Desktop::toggle_start as fn(&mut Desktop), Desktop::toggle_calendar] {
                 toggle(d);
@@ -572,7 +575,10 @@ pub fn test() {
             ids.push(d.add(None, 0, "Stapel".into(), Rect::sized(300 + at, 200 + at, 200, 150), VISIBLE | CAPTION).unwrap());
         }
         d.damage(all);
-        check(d, "Stapel", true);
+        // Das eine große Stück mit allen Fenstern macht der Prozessor, eines daneben wieder die Karte.
+        check(d, "Stapel", false);
+        d.damage(Rect::sized(8, 8, 40, 40));
+        check(d, "Neben dem Stapel", true);
         d.lock(true);
         d.finish_passage();
         d.paint();
@@ -580,12 +586,13 @@ pub fn test() {
         d.unlock();
         d.finish_passage();
         d.damage(all);
-        check(d, "Entsperrt", true);
+        check(d, "Entsperrt", false);
         for &id in &ids {
             let area = d.find(id).unwrap().area();
             d.remove(id);
             d.damage(area);
         }
+        d.damage_taskbar();
         check(d, "Geschlossen", true);
         // Aus und wieder an
         WANTED.store(false, Relaxed);
@@ -600,6 +607,19 @@ pub fn test() {
 }
 #[cfg(feature = "selftest")]
 impl Desktop {
+    /// Wo die Karte etwas anderes zeigt, und zu welcher Zeile es passen würde.
+    fn explain(&self, shown: &Surface) -> String {
+        let mut text = String::new();
+        let all = shown.bounds();
+        for y in (all.top..all.bottom).step_by(50) {
+            let (card, own) = (shown.read(y), self.image.read(y));
+            let wrong = card.iter().zip(own).filter(|(a, b)| a != b).count();
+            let fits = (all.top..all.bottom).find(|&other| self.image.read(other)[..40] == card[..40]);
+            let at = card.iter().zip(own).position(|(a, b)| a != b).unwrap_or(0);
+            let _ = write!(text, "\nZeile {y}: {wrong} falsch, ab {at}: {:06x} statt {:06x}, Anfang wie Zeile {fits:?}", card[at], own[at]);
+        }
+        text
+    }
     /// Holt zurück, was die Karte auf jedem Bildschirm zeigt.
     fn shown_on_card(&self) -> Vec<Surface> {
         let card = self.on_3d.as_ref().expect("Die Karte hat aufgegeben");

@@ -1546,7 +1546,9 @@ def run_test(boot, name, broken_sector):
         elif name == "neustart":
             alive = alive and text.count("Bildschirm:") == 2
         elif alive:
-            screenshot(port, f"{path}/screen.png")
+            # Zeigt die Karte ein Bild aus ihrem eigenen Speicher, macht QEMU davon keine Aufnahme. Der Test holt es selbst und vergleicht es.
+            if name != "karte-3d":
+                screenshot(port, f"{path}/screen.png")
             if own_disk and OK in text:
                 pause_between_writes(port, ROOT / disk)
     finally:
