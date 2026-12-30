@@ -17,6 +17,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - Sharp display on high-resolution screens and several screens.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
+- Greek, Cyrillic, Vietnamese and Japanese kana. Programs that draw text on their own, such as browsers, also show Chinese and Korean, NyuOS itself still shows boxes for those.
 - Several users with password or PIN, their own folders and a lock screen.
 
 **Own programs**
@@ -41,10 +42,10 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 
 | Area | Status |
 |---|---|
-| Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. Japanese characters and others that our fonts don't have appear as boxes. All of them still draw without a graphics card, and extensions are untested. |
+| Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound. All of them still draw without a graphics card, and extensions are untested. |
 | Installers | Do not run reliably yet, especially those with MSI (the package format of Windows). The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
-| Printing and scanning | Missing. |
+| Printing and scanning | Programs can save their pages as PDF, with text you can select. Real printers and scanning are still missing. |
 | Wi-Fi and Bluetooth | Missing. |
 | 3D and games | Still missing for programs. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
 | Real PCs | Hardly tested. Only network cards from Intel work there. |
@@ -65,7 +66,7 @@ There are no dates for it.
 - Before a program may use the microphone, NyuOS asks you. While it is listening, there is a sign in the bar.
 - Planned: Reading and writing drives with Btrfs and NTFS.
 - Planned: More keyboard layouts.
-- Planned: Printing, scanning and a place to store documents.
+- Planned: Real printers, scanning and a place to store documents.
 - Planned: Installing programs centrally and removing them completely. Installations are already being recorded.
 - Planned: Updates for system, drivers and programs in one place, also for many PCs in companies.
 - Planned: Apps for music, contacts, mail and messages and a connection to the phone.

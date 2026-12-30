@@ -203,7 +203,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Entwürfe** zeigen immer die echten Symbole der Programme
 - **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
 - **Hängt ein Programm,** hilft das X trotzdem: NyuOS fragt, ob es beendet werden soll
-- **Fehlende Schriftzeichen:** Griechisch, Kyrillisch und Japanisch erscheinen als Kästchen
+- **Fehlende Schriftzeichen (gebaut am 30.12.2026, Rest offen):** Noto Sans und Noto Sans CJK liegen in `C:\Windows\Fonts`, DirectWrite nimmt sie für alles, was die gewünschte Schrift nicht hat. Oberfläche, Konsole und `gdi32` haben Griechisch, Kyrillisch, Vietnamesisch, Kana und einfache Zeichen eingebaut (`grafik/schrift/mehr.py`). Offen: Chinesisch und Koreanisch dort, dafür müssten sie die große Datei von der Platte lesen
 - **PIN ohne Enter (gebaut, `kernel/src/desktop/lock.rs`):** Ein Schalter bei der PIN. Ist er an, legt sich ein bunter Ring um das Profilbild, auch schon bei vier Ziffern. Darunter bleibt ein Eingabefeld mit blinkendem Strich und einem Punkt je Ziffer, damit jeder sofort sieht, wo getippt wird. Ein Knopf darin öffnet Ziffern zum Anklicken (Mini, 29.12.2026). Der Ring füllt sich mit jedem Zeichen, das letzte macht ihn voll, und es geht von selbst weiter. Er springt nie, sondern gleitet mit Schwung weiter, auch wenn schnell getippt wird. Ein kleiner Kreis vorn am Ring kann die Zahl der Zeichen zeigen, der Schalter dafür ist ab Werk aus. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
 - **Entwurf fürs Entsperren:** `entsperren-ausprobieren.html` in NyuOS-Design, samt richtigem und falschem Finger von Mini freigegeben am 29.12.2026
 - **Convertibles und Tablets (Mini, 29.12.2026):** NyuOS soll auch auf Laptops gut gehen, die man umklappt oder von der Tastatur nimmt. Das stellt sich selbst um, abschalten geht:
@@ -319,7 +319,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | Q4 | „Kennwörter“: Passkeys | nach Q2 und E2 |
 | L1 | Bildschirme mit dem Handy erkennen (Abschnitt 12), im Browser ohne App, dazu Bildschirme drehen | braucht die Handy-Seite aus D1 und die Größe nach Zoll. Hält das Drucken nicht auf |
 | 6.10 | Drucken und Scannen (Abschnitt 12, „Drucken und Scannen“), in fünf Teilen, die einzeln fertig werden: | gehört zum Alltag, Büroprogramme brauchen es |
-| 6.10a | Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
+| 6.10a | gebaut am 30.12.2026: Drucken als PDF, das Druckfenster und die Druckfunktionen für Windows-Programme | braucht keinen Drucker. Reicht für alles, was weiter unten „Drucken“ braucht |
 | 6.10b | Echte Drucker: finden, hinzufügen, Aufträge, Seite in den Einstellungen | braucht die Gerätesuche aus D1. Am USB-Kabel erst mit der Bulk-Übertragung aus 8.2a oder 6.12a |
 | 6.10c | Scannen: App „Scannen“ und Windows-Programme über WIA | braucht Suche und Seite aus 6.10b. Hält die Schritte danach nicht auf. Auffindbarer Text nutzt O1 |
 | 6.10d | Alte Drucker und Scanner mit allen offenen Treibern, die wir mitliefern dürfen, jeder abgeschottet | nach 6.10b und 6.10c, am USB-Kabel erst mit der Bulk-Übertragung. Bis X3 kommen sie mit dem System, danach einzeln. Hält nichts auf |
@@ -2753,7 +2753,7 @@ Profile der Reihe nach: Eingabe (HID, klassisch und LE) und Akku mit 6.12a. Musi
 
 ### Drucken und Scannen (Wunsch vom 26.12.2026)
 
-Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut oder gemessen ist davon noch nichts. Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
+Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf `uebergabe/entwuerfe/drucker.png`, freigegeben am 26.12.2026. Gebaut ist seit dem 30.12.2026 6.10a (`os/pdf`, `gdi32/src/print.rs`, `comdlg32/src/print.rs`, `sysmisc/src/printer.rs`). Text in Scans erkennt O1, Scannen mit dem Handy kommt mit N3.
 
 **Grundsatz: keine Treiber von Herstellern.** NyuOS spricht nur die offenen Verfahren, die aktuelle Geräte von sich aus können. Auch Windows geht dorthin: Seit dem 15.1.2026 kommen [keine neuen Druckertreiber mehr über Windows Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows), und der [geschützte Druckmodus](https://learn.microsoft.com/windows/modern-print/windows-protected-print-mode/more-information-on-windows-protected-print-mode-for-enterprises-and-developers) lässt gar keine fremden mehr zu. Alte Geräte, die einen eigenen Treiber brauchen, bekommen mit 6.10d die offenen Treiber, nach dem Grundsatz aus Abschnitt 5. Bis dahin gehen sie nicht, und NyuOS sagt das gleich beim Suchen. Siehe „Alte Geräte mit Treiber“.
 
@@ -2811,7 +2811,7 @@ Kurz: Windows-Treiber abgeschottet laufen zu lassen geht grundsätzlich, bringt 
 | Scanner über WIA | Ja, am ehesten. Der Treiber ist ein [COM-Objekt in einem Dienst](https://learn.microsoft.com/windows-hardware/drivers/image/wia-architecture-overview) und spricht über wenige Aufrufe mit dem USB-Gerät | der WIA-Dienst für Treiber, Microsofts Hilfsbibliothek und ein Nachbau der Schnittstelle von `usbscan.sys` |
 | Scanner über TWAIN | Ja, aber nicht im scannenden Programm wie unter Windows, sondern in einem Hilfsprozess mit eigenem Fenster | der Vermittler zwischen Programm und Hilfsprozess, oft derselbe USB-Zugang wie bei WIA |
 
-- **Stand bei uns:** `winspool.drv` meldet bisher nur, dass es keinen Drucker gibt. `setupapi` listet Geräte auf, installiert aber nichts.
+- **Stand bei uns:** `winspool.drv` kennt genau einen Drucker, „Als PDF sichern“. `setupapi` listet Geräte auf, installiert aber nichts.
 - **Teile von Microsoft:** Eine Erlaubnis, Unidrv, Pscript5 oder die Klassentreiber mitzuliefern, haben wir nicht gefunden. Also liefern wir sie nicht mit und laden sie auch nicht nach. Ein eigener Unidrv nach der öffentlichen Beschreibung wäre möglich, ist aber ein großes Stück Arbeit.
 - **32 und 64 Bit:** Je Treiber ein Prozess in seiner Breite, der Auftrag geht als Daten hinüber. So kann ein 64-Bit-Programm mit einem alten 32-Bit-Treiber scannen. TWAIN-Treiber sind vermutlich meist 32 Bit, das zeigt erst der Versuch.
 - **Was nie geht:** Treiber, die eine eigene `.sys` im Kernel brauchen, und Installer, Dienste oder Anschlussmonitore mit Systemrechten.
