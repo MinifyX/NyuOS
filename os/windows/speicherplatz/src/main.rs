@@ -298,6 +298,11 @@ unsafe fn act(window: u64, action: Action) {
     let client = size(window);
     let Some(app) = app(window) else { return };
     let was_choosing = core::mem::take(&mut app.choosing);
+    if matches!(action, Action::Clean(clean::Do::Group(_) | clean::Do::Item(..))) {
+        if let Some((area, _)) = page::view(app, client, 0).items.into_iter().find(|item| item.1 == action) {
+            gui::write_tick(window, &area, 500);
+        }
+    }
     if !matches!(action, Action::Stop | Action::Drive(_)) {
         app.focus = action;
     }

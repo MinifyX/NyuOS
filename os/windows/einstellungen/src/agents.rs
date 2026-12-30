@@ -25,7 +25,7 @@ pub const TOP: i32 = 22;
 const HEADER: i32 = 50;
 const DEVICE: &[Stroke] = &[Stroke::Line(&[(36, 66), (164, 66), (164, 134), (36, 134), (36, 66)]), Stroke::Dot((132, 100), 10)];
 const CROSS: &[&[(i32, i32)]] = &[&[(-3, -3), (3, 3)], &[(3, -3), (-3, 3)]];
-const RIGHTS: [&str; 2] = ["Lesen und ändern", "Nur lesen"];
+const RIGHTS: [&str; 2] = ["Ändern", "Nur lesen"];
 const ASKS: [&str; 2] = ["Nachfragen", "Ablehnen"];
 /// Zur Wahl für den Arbeitsspeicher, in GB
 const MEMORIES: [u32; 6] = [1, 2, 4, 8, 16, 32];

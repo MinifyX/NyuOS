@@ -28,7 +28,7 @@ const FRESH: u64 = 300_000;
 const AWAY: &[&[(i32, i32)]] = &[&[(-4, 4), (4, -4)], &[(-2, -4), (4, -4), (4, 2)]];
 
 /// Wann von selbst aufgeräumt wird, in der Reihenfolge von `When`
-const WHENS: [&str; 3] = ["Aus", "Bei wenig Platz", "Jede Woche"];
+const WHENS: [&str; 3] = ["Aus", "Wenn voll", "Wöchentlich"];
 const ROW: i32 = 44;
 /// Über den Zeilen steht der Balken, der das ganze Laufwerk aufteilt, auch das Freie.
 const SPLIT: i32 = 56;

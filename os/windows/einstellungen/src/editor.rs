@@ -20,7 +20,7 @@ extern "system" {
 const CLASS: &str = "NyuEditor";
 const NAME: &str = "Gestalten";
 pub const PROGRAM: &str = r"C:\Programme\Einstellungen.exe";
-const TABS: [&str; 3] = ["Schreibtisch", "Sperrbildschirm", "Anmelden"];
+const TABS: [&str; 3] = ["Schreibtisch", "Sperrbild", "Anmelden"];
 const ADDRESSES: [&str; 3] = ["schreibtisch", "sperrbild", "anmelden"];
 const SIDES: [&str; 3] = ["Bausteine", "Effekte", "Pinsel"];
 /// „Zeig diesen Teil“ von einem zweiten Start

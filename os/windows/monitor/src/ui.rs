@@ -388,6 +388,13 @@ impl<'a> Ui<'a> {
         let pixels: Vec<u32> = (0..bounds.bottom).flat_map(|y| image.read(y)).map(|&pixel| pixel | 0xff00_0000).collect();
         unsafe { NyuDrawPixels(self.dc, &area, pixels.as_ptr(), bounds.right, bounds.bottom) };
     }
+    /// Der Haken in einem Kästchen
+    #[allow(dead_code)]
+    pub fn tick(&self, area: &Rect) {
+        if self.draws(area) {
+            unsafe { gui::tick(self.dc, area, washed(ON_ACCENT)) };
+        }
+    }
     /// Weißes Zeichen in einem farbigen Feld, die Striche in Zehnteln von 17 Punkten
     #[allow(dead_code)]
     pub fn sign(&self, x: i32, y: i32, color: u32, lines: &[&[(i32, i32)]]) {

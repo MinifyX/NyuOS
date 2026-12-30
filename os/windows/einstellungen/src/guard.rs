@@ -16,7 +16,7 @@ const TEXT: i32 = TILE_GAP + MARK + 14;
 const WARN: u32 = 0xc8720e;
 const WARN_INK: u32 = 0xa85800;
 const GOOD_INK: u32 = 0x17795a;
-const CHOICES: [&str; 3] = ["Automatisch", "Immer echt", "Immer zufällig"];
+const CHOICES: [&str; 3] = ["Automatisch", "Echt", "Zufällig"];
 const SHORT: [&str; 3] = ["Auto", "Echt", "Zufällig"];
 /// Schmaler passen die langen Namen nicht neben den Text.
 const WIDE: i32 = 540;
@@ -160,6 +160,10 @@ impl State {
         caption(&places.watch, "Hört jemand mit?");
         card(dc, &places.watch);
         match self.sign() {
+            None if !self.online => {
+                badge(&places.top, sign::SHIELD, green);
+                label(dc, &text(&places.top), "Gerade nicht verbunden", "Sobald du im Netz bist, passt NyuOS auf.", 0);
+            }
             None => {
                 badge(&places.top, sign::SHIELD, green);
                 label(dc, &text(&places.top), "Niemand hört mit", "Nichts Auffälliges gefunden. Wer nur still mitliest, hinterlässt aber keine Spuren.", 0);
@@ -177,6 +181,11 @@ impl State {
             let sign = SIGNS.iter().find(|sign| sign.0 & signs & self.signs != 0);
             let (tone, ink, word) = if sign.is_some() { (WARN, WARN_INK, "Auffällig") } else { (green, GOOD_INK, "In Ordnung") };
             badge(&row, strokes, tone);
+            // Ohne Netz gibt es bei Router und Nameserver nichts zu prüfen.
+            if !self.online && sign.is_none() && signs & SIGN_ROOT == 0 {
+                label(dc, &text(&row), name, &about, 0);
+                continue;
+            }
             let width = NORMAL.width(word, 14) + 2;
             label(dc, &text(&row), name, sign.map_or(&about, |sign| sign.1), width + 34);
             write(dc, normal, Rect { left: row.right - TILE_GAP - width, right: row.right - TILE_GAP, ..row }, ink, word, LINE | 2);

@@ -52,8 +52,8 @@ Der Einsprung heißt `_start`. Er wechselt auf einen eigenen Stapel, unter dem e
 | Startbild | Läuft nebenher. Der Start wartet nie darauf |
 | Ausschalten, USB, virtio, Datenträger | Laufwerk C und weitere Laufwerke |
 | Konten, Uhr, Virenschutz, Protokoll | Dienste, die Dateien brauchen |
-| Netzwerk, Pipes, Zeitgeber | Alles, was Programme zum Reden brauchen |
-| Oberfläche | Zum Schluss kommt der Schreibtisch |
+| Netzwerk, Ton, Pipes, Zeitgeber | Alles, was Programme zum Reden brauchen |
+| Oberfläche | Zum Schluss kommt der Schreibtisch. Beim ersten Start öffnet er die Einrichtung |
 
 Die Reihenfolge ist nicht beliebig. Der Heap braucht zum Beispiel vorher Zufall, und Threads brauchen eine Uhr.
 

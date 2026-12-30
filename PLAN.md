@@ -192,7 +192,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Unerkannt in fremden Netzen (ab Werk an):** In öffentlichen und unbekannten Netzen meldet sich NyuOS mit einer zufälligen MAC-Adresse und ohne den Namen des PCs, auch nicht in DHCP, mDNS, LLMNR oder NetBIOS. Bisher schickt NyuOS den Namen nirgends mit.
   - In privaten Netzen und Domänen gelten immer dieselbe, echte Adresse und der Name, damit feste IPs, Freigaben und der Router funktionieren
   - Die zufällige Adresse gehört zum Netz und wechselt dort täglich, aber nie mitten in einer Verbindung. Im WLAN steht das Netz vorher fest. Am Kabel beginnt ein unbekanntes Netz mit der zufälligen, erst nach „Privat“ wechselt NyuOS auf die echte
-  - Je Netz einstellbar: Automatisch, Immer echt, Immer zufällig. Gleiches für die IPv6-Adressen
+  - Je Netz einstellbar: Automatisch, Echt, Zufällig. Gleiches für die IPv6-Adressen
 - **Hört jemand mit? (Teil von „Datenschutz & Sicherheit“)** NyuOS meldet, was auf Mitlauschen hindeutet, und was es möglich macht:
   - **Anzeichen:** Der Router hat plötzlich eine andere MAC-Adresse oder zwei Geräte antworten für ihn (ARP, bei IPv6 Neighbor Discovery), ein zweiter DHCP-Server, ein fremdes Zertifikat vor bekannten Seiten, ein neues Stammzertifikat, ein untergeschobener Proxy, ein WLAN mit bekanntem Namen und schwächerer Verschlüsselung
   - **Auf dem PC:** Programme, die Netzverkehr mitschneiden, und wer gerade Mikrofon, Kamera oder Bildschirm benutzt
@@ -3980,6 +3980,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Fehlermeldungen:** erscheinen immer zuerst auf der seriellen Schnittstelle, danach läuft nichts mehr weiter.
 - **Hardware:** mehrere I/O-APICs, unerwartete Interrupts, stehender Zeitgeber, falsche Prüfsummen der Firmware.
 - **Fehlercodes unter „Mehr anzeigen“ (Wunsch vom 30.12.2026):** Meldungen der eigenen Programme sagen vorne nur, was los ist. Der Code steht aufklappbar darunter und lässt sich kopieren. **Gebaut:** `gui::trouble` in „Dateien“, Systemmonitor, Einstellungen und Admin Center. Neue Meldungen mit Code nehmen das auch. Offen: Fehler im Kernel (Fragekarten).
+- **Kurze Auswahl und Haken wie mit dem Stift:** Auswahlfelder haben höchstens 12 Zeichen je Wahl (gebaut: Speicher, Taskleiste, Bildschirm, Netzwerk, Netzwerkadapter, KI-Agenten, Anmelden, Editor). Den Haken gibt es überall in derselben Form (`gui::tick`, `sign::CHECK`). Er schreibt sich beim Anklicken: in Kästchen von `user32`, in Listen, beim Aufräumen, in den Eigenschaften und bei der Firewall (`gui::write_tick`).
 - **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
 - **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
 - **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.
