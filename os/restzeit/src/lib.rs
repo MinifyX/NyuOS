@@ -20,7 +20,7 @@ pub struct Price {
 }
 const MIB: f64 = 1048576.0;
 /// Von einem fremden Gerät ist nichts bekannt, dann gilt etwas Mittleres.
-const USUAL: Price = Price { file: 0.5, byte: 1000.0 / (100.0 * MIB) };
+const USUAL: Price = Price { file: 1.0, byte: 1000.0 / (100.0 * MIB) };
 impl Price {
     /// Zum Merken: Mikrosekunden je Datei, Nanosekunden je KiB
     pub fn pack(self) -> [u32; 2] {
@@ -48,7 +48,7 @@ pub struct Piece {
 const PIECES: usize = 160;
 /// Öfter wird nicht gemessen, sonst zählt vor allem, wann das System gerade Zeit hatte.
 const STEP: u64 = 100;
-/// So lange muss eine neue Schätzung abweichen, bis sie zu sehen ist.
+/// So lange muss eine neue Schätzung abweichen, bis sie zu sehen ist. Ganz am Anfang geht es schneller.
 const PATIENCE: u64 = 3000;
 /// Vorher wäre es geraten.
 const FIRST: u64 = 1500;
@@ -110,9 +110,12 @@ impl Estimate {
     fn learn(&mut self, step: f64, new: Amount) {
         let (files, bytes) = (new.files as f64, new.bytes as f64);
         let told = self.price.file * files + self.price.byte * bytes;
-        let keep = half(step / 8000.0);
+        let keep = half(step / 5000.0);
         self.noise = self.noise * keep + (1.0 - keep) * ((step - told) / step).abs().min(1.0);
-        for (sum, new) in self.sums.iter_mut().zip([files * files / step, files * bytes / step, bytes * bytes / step, files, bytes]) {
+        // Jede Sekunde zählt gleich viel. Nach Menge gewogen, bestimmten die schnellen Augenblicke alles, und bei langsamen stünde „Gleich fertig“ da.
+        let much = self.known.file * files + self.known.byte * bytes;
+        let much = much * much / step;
+        for (sum, new) in self.sums.iter_mut().zip([files * files / much, files * bytes / much, bytes * bytes / much, files * step / much, bytes * step / much]) {
             *sum = *sum * keep + new;
         }
         let [ff, fb, bb, ft, bt] = self.sums;
@@ -149,8 +152,11 @@ impl Estimate {
         let ((file, byte), (pf, pb)) = (self.left(), self.weight());
         // Was in diesem Auftrag noch kaum vorkam, ist nur geraten.
         let guess = file * pf / (self.sums[0] + pf) + byte * pb / (self.sums[2] + pb);
-        let guess = guess / (file + byte).max(1.0) * if self.trust > 100.0 { 0.4 } else { 1.0 };
-        (guess + self.noise * 0.5).min(0.8)
+        let strange = self.trust < 100.0;
+        let guess = guess / (file + byte).max(1.0) * if strange { 1.0 } else { 0.4 };
+        // Ein fremdes Gerät zeigt sich in den ersten Sekunden oft schneller, als es ist.
+        let early = if strange { 0.45 * (1.0 - self.seen.0 as f64 / 8000.0).max(0.0) } else { 0.0 };
+        (guess + early + self.noise * 0.5).min(0.8)
     }
     /// Zieht nach, was zu sehen ist.
     fn settle(&mut self, time: u64, step: u64) {
@@ -161,7 +167,11 @@ impl Estimate {
             return;
         }
         // Der Balken geht immer so schnell, dass er mit der Schätzung ankommt. Dauert es länger, wird er nur langsamer.
-        self.share += (1.0 - self.share) * (step as f64 / (left + step as f64));
+        // Am Anfang hält er sich an das, was es höchstens dauern kann, sonst wäre er voll, bevor es fertig ist.
+        let most = left * (1.0 + 2.0 * self.doubt());
+        let true_share = time as f64 / (time as f64 + most);
+        let speed = if self.share > true_share { 0.35 } else { 1.0 };
+        self.share += (1.0 - self.share) * (speed * step as f64 / (most + step as f64));
         if self.sums[2] > 0.0 && time > 5000 {
             let worse = self.price.byte > 1.6 * *self.best.get_or_insert(self.price.byte);
             self.best = self.best.map(|best| best.min(self.price.byte));
@@ -179,7 +189,7 @@ impl Estimate {
             }
             Some(shown) if (end - shown).abs() > (0.15 * left).max(2000.0) => {
                 let since = *self.apart.get_or_insert(time);
-                if time - since >= PATIENCE {
+                if time - since >= (time / 4).min(PATIENCE) {
                     (self.end, self.apart) = (Some(end), None);
                 }
             }

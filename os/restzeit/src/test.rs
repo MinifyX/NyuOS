@@ -94,6 +94,20 @@ fn a_full_buffer_is_noticed_once() {
     }
     assert!(estimate.slower());
 }
+/// So war es in NyuOS selbst: Ein Film, dann viele kleine Dateien, und die gehen erst schnell und dann zehnmal so langsam.
+#[test]
+fn small_files_get_slower() {
+    let sizes: Vec<u64> = std::iter::once(80 * MB).chain((0..600).map(|_| 6)).collect();
+    let count = std::cell::Cell::new(0);
+    let (_, end, shown) = play(&sizes, None, |_| {
+        count.set(count.get() + 1);
+        (if count.get() < 260 { 4.0 } else { 50.0 }, 400.0)
+    });
+    let at = |time: f64| shown.iter().find(|one| one.0 >= time).unwrap();
+    assert!(at(end - 8000.0).2.unwrap().high > 4000, "{:?}", at(end - 8000.0));
+    assert!(at(end / 2.0).1 < 850, "{:?}", at(end / 2.0));
+    assert!(at(end - 1500.0).1 < 995, "{:?}", at(end - 1500.0));
+}
 #[test]
 fn words() {
     let one = |time| Time { low: time, high: time }.text();
