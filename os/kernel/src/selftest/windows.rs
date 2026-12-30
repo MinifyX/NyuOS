@@ -182,6 +182,7 @@ pub fn foreign() {
     run("pruefung", "kleinigkeiten", 0);
     run("pruefung", "zeichnen", 0);
     run("pruefung", "direct2d", 0);
+    run("pruefung", "absatz", 0);
     run("pruefung", "dom", 0);
     run("pruefung", "verschluesseln", 0);
     run("pruefung", "ereignisse", 0);

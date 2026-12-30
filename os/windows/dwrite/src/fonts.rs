@@ -339,6 +339,23 @@ impl FontObject {
     pub fn is(&self, other: &FontObject) -> bool {
         (self.from.raw(), self.group, self.cut, self.simulations) == (other.from.raw(), other.group, other.cut, other.simulations)
     }
+    pub fn family_name(&self) -> &[u16] {
+        // Jede Familie hat mindestens einen Namen.
+        &self.from.groups[self.group].names[0].1
+    }
+    pub fn weight(&self) -> u32 {
+        if self.simulations & BOLD != 0 { 700 } else { self.cut().weight.into() }
+    }
+    pub fn is_italic(&self) -> bool {
+        self.cut().italic || self.simulations & OBLIQUE != 0
+    }
+    pub fn is_in(&self, collection: &Ref<Collection>) -> bool {
+        self.from.raw() == collection.raw()
+    }
+    pub unsafe fn open(&self) -> Result<Ref<Face>, u32> {
+        let face = &self.cut().face;
+        if self.simulations == 0 { Ok(face.clone()) } else { Face::open(face.file.clone(), face.index, self.simulations) }
+    }
     fn cut(&self) -> &Cut {
         &self.from.groups[self.group].cuts[self.cut]
     }
@@ -348,8 +365,7 @@ unsafe extern "system" fn font_family(this: This<FontObject>, result: *mut *mut 
     Ref::new(Family { from: font.from.clone(), index: font.group }).give(result)
 }
 unsafe extern "system" fn font_weight(this: This<FontObject>) -> u32 {
-    let font = &(*this).inner;
-    if font.simulations & BOLD != 0 { 700 } else { font.cut().weight.into() }
+    (*this).inner.weight()
 }
 unsafe extern "system" fn font_stretch(this: This<FontObject>) -> u32 {
     (*this).inner.cut().stretch.into()
@@ -385,11 +401,7 @@ unsafe extern "system" fn font_has(this: This<FontObject>, code: u32, exists: *m
 }
 unsafe extern "system" fn font_face(this: This<FontObject>, result: *mut *mut ()) -> u32 {
     let font = &(*this).inner;
-    let face = &font.cut().face;
-    if font.simulations == 0 {
-        return face.clone().give(result);
-    }
-    match Face::open(face.file.clone(), face.index, font.simulations) {
+    match font.open() {
         Ok(face) => face.give(result),
         Err(status) => {
             result.write(null_mut());

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Aus Zeichen werden Bilder: `IDWriteGlyphRunAnalysis`, dazu die Vorgaben der Glättung
-use crate::{face::{Face, Run, BOLD, OBLIQUE, SLANT, WIDER}};
+use crate::face::{Face, Run, BOLD, OBLIQUE, SLANT, WIDER};
 use com::{kind, object::{Ref, This}};
 use alloc::vec::Vec;
 use com::{guid, Guid, INVALID, OK};
@@ -77,6 +77,10 @@ pub struct Wish {
     pub origin: (f32, f32),
 }
 impl Picture {
+    /// Wo das Bild liegt (links, oben, rechts, unten), wie viele Bytes ein Bildpunkt hat und die Deckung
+    pub fn parts(&self) -> ([i32; 4], usize, &[u8]) {
+        ([self.area.left, self.area.top, self.area.right, self.area.bottom], if self.kind == THREE { 3 } else { 1 }, &self.bytes)
+    }
     pub unsafe fn new(run: &Run, wish: &Wish) -> Result<Ref<Picture>, u32> {
         const ALIASED: u32 = 1;
         let Some(face) = Ref::<Face>::known(run.face) else { return Err(INVALID) };
@@ -87,7 +91,10 @@ impl Picture {
             return Err(com::NOT_IMPLEMENTED);
         }
         let kind = if wish.mode == ALIASED || wish.gray { ONE } else { THREE };
-        let wide = if kind == THREE { 3.0 } else { 1.0 };
+        // Ohne Glättung zählt nur die Mitte jedes Bildpunkts. Dafür zeichnen wir feiner und nehmen den mittleren Teil.
+        const PARTS: usize = 9;
+        let fine = if wish.mode == ALIASED { PARTS as f32 } else { 1.0 };
+        let wide = if kind == THREE { 3.0 } else { fine };
         let [a, b, c, d, e, f] = wish.matrix.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
         let size = run.size / f32::from(face.font.units()) * wish.scale;
         let slant = if face.simulations & OBLIQUE != 0 { SLANT } else { 0.0 };
@@ -96,7 +103,12 @@ impl Picture {
             for i in 0..if face.simulations & BOLD != 0 { 3 } else { 1 } {
                 let x = (wish.origin.0 + x + i as f32 * run.size * WIDER / 2.0) * wish.scale;
                 let y = (wish.origin.1 + y) * wish.scale;
-                shape.matrix = [size * a * wide, size * b, size * (slant * a - c) * wide, size * (slant * b - d), (x * a + y * c + e) * wide, x * b + y * d + f];
+                let (mut left, mut top) = (x * a + y * c + e, x * b + y * d + f);
+                // Ohne Glättung steht jedes Zeichen auf einem ganzen Bildpunkt.
+                if wish.mode == ALIASED {
+                    (left, top) = (floor(left + 0.5), floor(top + 0.5));
+                }
+                shape.matrix = [size * a * wide, size * b * fine, size * (slant * a - c) * wide, size * (slant * b - d) * fine, left * wide, top * fine];
                 face.font.outline(glyph, &mut shape);
             }
         }
@@ -104,12 +116,15 @@ impl Picture {
         let Some([left, top, right, bottom]) = shape.bounds() else { return Ok(Ref::new(empty)) };
         // Das Verteilen auf die Nachbarn braucht links und rechts einen Punkt mehr.
         let more = if kind == THREE { 1 } else { 0 };
-        let area = Rect { left: floor(left / wide) as i32 - more, top: floor(top) as i32, right: ceil(right / wide) as i32 + more, bottom: ceil(bottom) as i32 };
-        let (width, height) = ((area.right - area.left) as usize * wide as usize, (area.bottom - area.top) as usize);
-        let parts = shape.fill(area.left * wide as i32, area.top, width, height).ok_or(INVALID)?;
+        let area = Rect { left: floor(left / wide) as i32 - more, top: floor(top / fine) as i32, right: ceil(right / wide) as i32 + more, bottom: ceil(bottom / fine) as i32 };
+        let (width, height) = ((area.right - area.left) as usize * wide as usize, (area.bottom - area.top) as usize * fine as usize);
+        let parts = shape.fill(area.left * wide as i32, area.top * fine as i32, width, height).ok_or(INVALID)?;
+        if wish.mode == ALIASED {
+            let (area, bytes) = hard(&parts, area, width, height, PARTS);
+            return Ok(Ref::new(Picture { kind, area, bytes }));
+        }
         let byte = |part: f32| (part * 255.0 + 0.5) as u8;
         let bytes = match kind {
-            ONE if wish.mode == ALIASED => parts.iter().map(|&part| if part >= 0.5 { 255 } else { 0 }).collect(),
             ONE => parts.iter().map(|&part| byte(part)).collect(),
             _ => parts.chunks_exact(width.max(1)).flat_map(|line| {
                 // Damit die Farben nicht auffallen, bekommt jeder Streifen etwas von zwei Nachbarn auf jeder Seite.
@@ -121,6 +136,40 @@ impl Picture {
         };
         Ok(Ref::new(Picture { kind, area, bytes }))
     }
+}
+/// Harte Kanten: Ein Bildpunkt ist an, wenn seine Mitte in der Form liegt. Striche, die so dünn sind, dass sie keine Mitte treffen, bekommen den Punkt,
+/// in dem sie liegen. `parts` ist auf jeder Seite `fine`-mal so fein. Übrig bleibt nur die Fläche, auf der etwas zu sehen ist.
+fn hard(parts: &[f32], area: Rect, width: usize, height: usize, fine: usize) -> (Rect, Vec<u8>) {
+    let (columns, rows) = (width / fine, height / fine);
+    let mut bytes = alloc::vec![0u8; columns * rows];
+    let mut line = |count: usize, is_on: &dyn Fn(usize) -> bool, place: &dyn Fn(usize) -> usize| {
+        let mut at = 0;
+        while at < count {
+            let end = (at..count).find(|&next| is_on(next) != is_on(at)).unwrap_or(count);
+            if is_on(at) {
+                // Die Mitten liegen bei fine / 2, fine / 2 + fine und so weiter.
+                let (first, after) = ((at + fine / 2) / fine, (end + fine / 2) / fine);
+                (first..after).for_each(|pixel| bytes[place(pixel)] = 255);
+                if first == after {
+                    bytes[place((at + end) / 2 / fine)] = 255;
+                }
+            }
+            at = end;
+        }
+    };
+    for y in 0..rows {
+        line(width, &|x| parts[(y * fine + fine / 2) * width + x] >= 0.5, &|x| y * columns + x);
+    }
+    for x in 0..columns {
+        line(height, &|y| parts[y * width + x * fine + fine / 2] >= 0.5, &|y| y * columns + x);
+    }
+    let is_row = |y: &usize| bytes[y * columns..(y + 1) * columns].contains(&255);
+    let is_column = |x: &usize| (0..rows).any(|y| bytes[y * columns + x] != 0);
+    let (Some(top), Some(bottom), Some(left), Some(right)) = ((0..rows).find(is_row), (0..rows).rfind(is_row), (0..columns).find(is_column), (0..columns).rfind(is_column)) else {
+        return (Rect::default(), Vec::new());
+    };
+    let kept = (top..=bottom).flat_map(|y| bytes[y * columns + left..=y * columns + right].iter().copied()).collect();
+    (Rect { left: area.left + left as i32, top: area.top + top as i32, right: area.left + right as i32 + 1, bottom: area.top + bottom as i32 + 1 }, kept)
 }
 unsafe extern "system" fn picture_bounds(this: This<Picture>, kind: u32, area: *mut Rect) -> u32 {
     if kind > THREE {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `IDWriteFactory`: Hier fängt alles an.
-use crate::{face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, picture::{Params, Picture, Wish}, sets::*};
+use crate::{analysis::Analyzer, format::{self, Format, Typography}, gdi, layout::{Layout, Sign}, face::{Face, Run}, fallback::Fallback, file::File, fonts::Collection, picture::{Params, Picture, Wish}, sets::*};
 use com::{kind, object::{Held, Ref, This}};
 use alloc::vec::Vec;
 use client::Mutex;
@@ -51,10 +51,10 @@ impl Default for Factory {
         Factory { files: Loaders(Mutex::new(Vec::new())), collections: Loaders(Mutex::new(Vec::new())), system: Mutex::new(None) }
     }
 }
-// Texte setzen, eigene Listen für den Ersatz fehlender Zeichen und die Brücke zu GDI fehlen noch.
+// Eigene Listen für den Ersatz fehlender Zeichen gibt es noch nicht.
 kind!(Factory, [FACTORY, FACTORY_1, FACTORY_2, FACTORY_3], 40, [system_collection, own_collection, add_collections, remove_collections, file_reference, own_file, font_face,
-    params, params_of_monitor, own_params, add_files, remove_files, none_9, none_2, none_2, none_7, none_10,
-    none_3, none_2, none_5, analysis,
+    params, params_of_monitor, own_params, add_files, remove_files, text_format, typography, interop, text_layout, gdi_layout,
+    ellipsis, analyzer, substitution, analysis,
     private_collection, own_params_1,
     system_fallback, none_2, no_colors, own_params_2, analysis_2,
     analysis_2, own_params_2, reference_to_file, reference_to_path, system_set, builder, collection_of_set, system_collection_3, queue]);
@@ -72,7 +72,7 @@ macro_rules! none {
         }
     )* };
 }
-none! { none_2(a) none_3(a b) none_5(a b c d) none_7(a b c d e f) none_9(a b c d e f g h) none_10(a b c d e f g h i) }
+none! { none_2(a) }
 impl Factory {
     pub unsafe fn fonts(&self, renew: bool) -> Ref<Collection> {
         if let Some(collection) = self.system.lock().clone().filter(|_| !renew) {
@@ -233,4 +233,41 @@ unsafe extern "system" fn no_colors(_this: This<Factory>, _x: f32, _y: f32, _run
         result.write(null_mut());
     }
     NO_COLOR
+}
+unsafe fn give<T: com::object::Kind>(new: Result<Ref<T>, u32>, result: *mut *mut ()) -> u32 {
+    if result.is_null() {
+        return INVALID;
+    }
+    result.write(null_mut());
+    match new {
+        Ok(new) => new.give(result),
+        Err(status) => status,
+    }
+}
+unsafe extern "system" fn text_format(this: This<Factory>, family: *const u16, fonts: *mut (), weight: u32, style: u32, stretch: u32, size: f32, language: *const u16, result: *mut *mut ()) -> u32 {
+    give(Format::create(|| (*this).inner.fonts(false), family, fonts, weight, style, stretch, size, language), result)
+}
+unsafe extern "system" fn typography(_this: This<Factory>, result: *mut *mut ()) -> u32 {
+    give(Ok(Ref::new(Typography::default())), result)
+}
+unsafe extern "system" fn interop(this: This<Factory>, result: *mut *mut ()) -> u32 {
+    gdi::interop(&(*this).inner, result)
+}
+unsafe extern "system" fn text_layout(this: This<Factory>, text: *const u16, length: u32, format: *mut (), width: f32, height: f32, result: *mut *mut ()) -> u32 {
+    give(Layout::create((*this).inner.fonts(false), text, length, format, [width, height], None), result)
+}
+unsafe extern "system" fn gdi_layout(this: This<Factory>, text: *const u16, length: u32, format: *mut (), width: f32, height: f32, scale: f32, _matrix: *const [f32; 6], natural: i32, result: *mut *mut ()) -> u32 {
+    if !(scale > 0.0 && scale.is_finite()) {
+        return give::<Layout>(Err(INVALID), result);
+    }
+    give(Layout::create((*this).inner.fonts(false), text, length, format, [width, height], Some((scale, natural != 0))), result)
+}
+unsafe extern "system" fn ellipsis(this: This<Factory>, format: *mut (), result: *mut *mut ()) -> u32 {
+    give(Sign::create((*this).inner.fonts(false), format), result)
+}
+unsafe extern "system" fn analyzer(_this: This<Factory>, result: *mut *mut ()) -> u32 {
+    give(Ok(Ref::new(Analyzer)), result)
+}
+unsafe extern "system" fn substitution(_this: This<Factory>, method: u32, language: *const u16, _ignore: i32, result: *mut *mut ()) -> u32 {
+    format::substitution(method, language, result)
 }

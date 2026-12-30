@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! DirectWrite für Programme, die Text selbst setzen: Schriften finden, ausmessen und als geglättete Bilder liefern. Ganze Absätze setzen wir
-//! noch nicht. Tabellen und Werte nach der öffentlichen Doku und der `dwrite.h` aus dem SDK, gelesen werden die Schriften in `truetype`.
+//! DirectWrite für Programme, die Text selbst setzen: Schriften finden, ausmessen, als geglättete Bilder liefern
+//! und ganze Absätze setzen. Tabellen und Werte nach der öffentlichen Doku und der `dwrite.h` aus dem SDK, gelesen werden die Schriften in `truetype`.
 #![no_std]
 #![allow(non_snake_case, clippy::missing_safety_doc, clippy::too_many_arguments)]
 extern crate alloc;
 
+mod analysis;
 mod face;
 mod factory;
 mod fallback;
 mod file;
 mod fonts;
+mod format;
+mod gdi;
+mod layout;
 mod picture;
+mod set;
 mod sets;
+mod shape;
 
 use com::{Guid, INVALID, NULL_POINTER};
 use com::object::Ref;

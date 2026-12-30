@@ -71,6 +71,8 @@ mod ciphers;
 mod inet;
 #[allow(clashing_extern_declarations)]
 mod ink;
+#[allow(clashing_extern_declarations)]
+mod paragraphs;
 mod options;
 mod order;
 mod sspi;
@@ -452,6 +454,11 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Direct2D: OK");
         }
         "direct2d-zeigen" => crate::print(direct::run()),
+        "absatz" => {
+            ink::alike(&paragraphs::run(), include_str!("paragraphs.txt"), paragraphs::MOST);
+            say!("Absätze: OK");
+        }
+        "absatz-zeigen" => crate::print(paragraphs::run()),
         "kurven-zeigen" => crate::print(curves::run()),
         "abbildung-zeigen" => crate::print(mapping::run()),
         "reste-zeigen" => crate::print(remains::run()),
