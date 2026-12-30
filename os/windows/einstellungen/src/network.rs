@@ -682,6 +682,10 @@ pub unsafe fn act(window: u64, what: Do) {
     let actions = match what {
         Do::Allow(incoming, net) => {
             let Some(nets) = (if incoming { one.enter } else { one.out }) else { return };
+            // Der Haken kommt erst nach dem Ja auf der Karte.
+            if let Some((area, _)) = app.items(&size(window)).into_iter().find(|item| item.1 == Action::Network(what)) {
+                gui::write_tick(window, &area, 60_000);
+            }
             let nets = u32::from(nets ^ net);
             vec![if nets == 0 { RULE_DENY } else { RULE_ALLOW | nets << RULE_NETS } | if incoming { RULE_INCOMING } else { 0 }]
         }

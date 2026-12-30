@@ -7,11 +7,13 @@ extern crate alloc;
 
 pub mod depth;
 pub mod template;
+mod tick;
 mod trouble;
 
 use alloc::vec::Vec;
 use grafik::{Point, Rect};
 pub use depth::*;
+pub use tick::{tick, write_tick};
 pub use trouble::trouble;
 use nt::shortcut::{Act, Keys, What, ALT, CONTROL, SHIFT};
 
@@ -187,10 +189,6 @@ extern "system" {
 extern "system" {
     fn NyuUseShade();
     fn NyuShade() -> u32;
-}
-/// Der Haken in einem Kästchen, `area` ist das ganze Kästchen
-pub unsafe fn tick(dc: u64, area: &Rect, ink: u32) {
-    NyuDrawPixels(dc, area, grafik::tick(grafik::motion::WHOLE, ink).as_ptr(), grafik::TICK, grafik::TICK);
 }
 /// Dieses Programm macht bei Gedämpft und Dunkel mit. `shade` steht im 27. Wort von `NtUserGetDesktopInfo`.
 pub fn use_shade(shade: u32) {

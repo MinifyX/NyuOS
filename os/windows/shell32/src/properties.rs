@@ -924,6 +924,11 @@ unsafe fn add_user(window: u64) {
 }
 unsafe fn act(window: u64, action: Action) {
     let Some(app) = app(window) else { return };
+    if matches!(action, Action::Flag(_) | Action::Right(..)) {
+        if let Some((area, _)) = app.view(size(window), 0).items.into_iter().find(|item| item.1 == action) {
+            write_tick(window, &area, 500);
+        }
+    }
     match action {
         Action::Name => {}
         Action::Page(at) => (app.page, app.scroll) = (at, 0),
