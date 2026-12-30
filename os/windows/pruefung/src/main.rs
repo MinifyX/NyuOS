@@ -102,6 +102,7 @@ mod automation;
 mod basis;
 mod gaps;
 mod updater;
+mod music;
 mod setups;
 mod webview;
 mod ground;
@@ -417,6 +418,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
+            same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&calm::run(), include_str!("calm.txt"));
             same(&dead::run(), include_str!("dead.txt"));

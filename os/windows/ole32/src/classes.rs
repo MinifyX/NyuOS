@@ -836,6 +836,15 @@ pub unsafe extern "system" fn CoGetObject(_name: *const u16, _options: u64, _kin
     result.cast::<nt::Word>().write(0);
     com::NOT_IMPLEMENTED
 }
+/// Womit sich später in diesem Thread etwas aufrufen ließe. Das gibt es noch nicht.
+#[bridge::export]
+pub unsafe extern "system" fn CoGetObjectContext(_kind: *const Guid, result: *mut nt::Word) -> u32 {
+    if result.is_null() {
+        return INVALID_ARGUMENT;
+    }
+    result.write(0);
+    if home().is_none() { NOT_INITIALIZED } else { com::NO_INTERFACE }
+}
 /// Fehler von WinRT mit einem Text dazu. Zuhören tut niemand. Die Antwort sagt, ob es überhaupt ein Fehler war.
 #[bridge::export]
 pub extern "system" fn RoOriginateError(error: u32, _message: u64) -> i32 {

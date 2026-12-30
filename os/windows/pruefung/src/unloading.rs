@@ -32,6 +32,12 @@ extern "system" {
     fn GetTempPathW(size: u32, buffer: *mut u16) -> u32;
 }
 
+#[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn RtlGetUnloadEventTraceEx(size: *mut nt::Word, count: *mut nt::Word, first: *mut nt::Word);
+}
+
 static mut SEEN: String = String::new();
 macro_rules! say {
     ($($text:tt)*) => {{
@@ -116,6 +122,36 @@ unsafe fn folders(folder: &str) {
     told();
 }
 
+/// Was Windows sich über Entladenes merkt: Größe, Plätze, und die letzten beiden Einträge ohne Adresse und Nummer
+unsafe fn remembered(modules: &[(&[u16], u32)]) {
+    let mut found = [0; 3];
+    let [size, count, first] = &mut found;
+    RtlGetUnloadEventTraceEx(size, count, first);
+    let (size, count) = ((found[0] as *const u32).read() as usize, (found[1] as *const u32).read() as usize);
+    say!("gemerkt {} {count}", size == 2 * size_of::<nt::Word>() + 84 + (size_of::<nt::Word>() - 4));
+    let mut bases = Vec::new();
+    for (name, flags) in modules {
+        let module = LoadLibraryExW(name.as_ptr(), 0, *flags);
+        bases.push(module);
+        FreeLibrary(module);
+    }
+    let list = (found[2] as *const nt::Word).read() as usize;
+    let entry = |i: usize| {
+        let at = list + i * size;
+        let words = at as *const nt::Word;
+        let rest = (at + 2 * size_of::<nt::Word>()) as *const u32;
+        let name = core::slice::from_raw_parts(rest.add(3).cast::<u16>(), 32);
+        let end = name.iter().position(|&c| c == 0).unwrap_or(32);
+        (rest.read(), u64::from(words.read()), words.add(1).read() != 0, rest.add(1).read() != 0, String::from_utf16_lossy(&name[..end]))
+    };
+    let mut all: Vec<_> = (0..count).map(entry).collect();
+    all.sort();
+    let last = &all[count - bases.len()..];
+    for (i, (number, base, sized, dated, name)) in last.iter().enumerate() {
+        say!("  {} {} {sized} {dated} {name:?}", number - last[0].0, *base == bases[i]);
+    }
+}
+
 /// `folder` enthält `probe.dll`. Die Kopie kommt in den Ordner für Vorübergehendes, denn dorthin darf jeder schreiben.
 pub unsafe fn run(folder: &str) -> String {
     let path = wide(&format!(r"{folder}\probe.dll"));
@@ -171,6 +207,8 @@ pub unsafe fn run(folder: &str) -> String {
     }
     told();
     say!("oft {good}");
+    remembered(&[(&path, 0), (&other, 8), (&path, 0)]);
+    told();
     let one = LoadLibraryW(path.as_ptr());
     let mut pinned = 0;
     say!("angeheftet {} {}", GetModuleHandleExW(1, short.as_ptr(), &mut pinned), pinned == one);

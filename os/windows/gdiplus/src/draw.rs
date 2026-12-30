@@ -55,7 +55,10 @@ impl Graphics {
     fn new(target: Target) -> Self {
         Graphics { target, smooth: false, from_edge: false, scale: 1.0, replaces: false }
     }
-    unsafe fn bounds(&self) -> Rect {
+    pub fn scale(&self) -> f64 {
+        self.scale
+    }
+    pub unsafe fn bounds(&self) -> Rect {
         match self.target {
             Target::Window(dc) => {
                 let mut area = Rect::default();
@@ -119,7 +122,7 @@ impl Graphics {
     unsafe fn fill(&self, shape: Outline, even: bool, brush: &Brush) -> Status {
         self.fill_mask(&shape.mask(&self.bounds(), even, self.smooth), brush)
     }
-    unsafe fn fill_mask(&self, mask: &Mask, brush: &Brush) -> Status {
+    pub unsafe fn fill_mask(&self, mask: &Mask, brush: &Brush) -> Status {
         let middle = if self.from_edge { 0.5 } else { 0.0 };
         self.paint(&mask.bounds.clone(), |x, y| {
             let cover = mask.row(y)[(x - mask.bounds.left) as usize];
@@ -212,17 +215,21 @@ pub unsafe extern "system" fn GdipSetInterpolationMode(graphics: u64, mode: i32)
     if graphics != 0 && (0..=7).contains(&mode) { OK } else { INVALID }
 }
 /// 1 und 2 meinen Punkte auf dem Bildschirm, dann Schriftpunkte, Zoll, 1/300 Zoll und Millimeter bei 96 Punkten je Zoll.
-#[bridge::export]
-pub unsafe extern "system" fn GdipSetPageUnit(graphics: u64, unit: i32) -> Status {
-    let Some(graphics) = take::<Graphics>(graphics) else { return INVALID };
-    graphics.scale = match unit {
+pub fn unit(unit: i32) -> Option<f64> {
+    Some(match unit {
         1 | 2 => 1.0,
         3 => 96.0 / 72.0,
         4 => 96.0,
         5 => 96.0 / 300.0,
         6 => 96.0 / 25.4,
-        _ => return INVALID,
-    };
+        _ => return None,
+    })
+}
+#[bridge::export]
+pub unsafe extern "system" fn GdipSetPageUnit(graphics: u64, unit: i32) -> Status {
+    let Some(graphics) = take::<Graphics>(graphics) else { return INVALID };
+    let Some(scale) = self::unit(unit) else { return INVALID };
+    graphics.scale = scale;
     OK
 }
 
@@ -268,10 +275,30 @@ pub unsafe extern "system" fn GdipDrawEllipse(graphics: u64, pen: u64, x: f32, y
     let Some(graphics) = take::<Graphics>(graphics).filter(|_| pen != 0) else { return INVALID };
     area(x, y, width, height).map_or(OK, |(corner, size)| graphics.draw_path(pen, &Path::ellipse(corner, size)))
 }
-/// Vergrößert und verkleinert weich, zwischen den vier nächsten Punkten.
 #[bridge::export]
 pub unsafe extern "system" fn GdipDrawImageRect(graphics: u64, image: u64, x: f32, y: f32, width: f32, height: f32) -> Status {
+    let Some(size) = take::<Image>(image).map(|image| [0, 0, image.width, image.height]) else { return INVALID };
+    draw_part(graphics, image, [x, y, width, height], size)
+}
+/// Ein Stück des Bilds. Angaben zu Farben und der Rückruf zum Abbrechen gelten bei uns nicht.
+#[bridge::export]
+pub unsafe extern "system" fn GdipDrawImageRectRectI(graphics: u64, image: u64, x: i32, y: i32, width: i32, height: i32, from_x: i32, from_y: i32, from_width: i32, from_height: i32,
+    unit: i32, _attributes: u64, _callback: usize, _data: u64) -> Status {
+    if unit != 2 {
+        return if graphics == 0 || image == 0 { INVALID } else { NOT_IMPLEMENTED };
+    }
+    draw_part(graphics, image, [x, y, width, height].map(|value| value as f32), [from_x, from_y, from_width, from_height])
+}
+/// Vergrößert und verkleinert weich, zwischen den vier nächsten Punkten. Neben dem Bild ist es durchsichtig.
+unsafe fn draw_part(graphics: u64, image: u64, [x, y, width, height]: [f32; 4], [from_x, from_y, from_width, from_height]: [i32; 4]) -> Status {
     let (Some(graphics), Some(image)) = (take::<Graphics>(graphics), take::<Image>(image)) else { return INVALID };
+    if from_width <= 0 || from_height <= 0 {
+        return OK;
+    }
+    let get = |x: i32, y: i32| {
+        let (x, y) = (x.saturating_add(from_x), y.saturating_add(from_y));
+        if (0..image.width).contains(&x) && (0..image.height).contains(&y) { image.get(x, y) } else { 0 }
+    };
     if image.is_locked() {
         return BUSY;
     }
@@ -283,16 +310,16 @@ pub unsafe extern "system" fn GdipDrawImageRect(graphics: u64, image: u64, x: f3
     let whole = |value: f64| ((value + 0.5).clamp(1.0, 1e6)) as i32;
     let (wide, high) = (whole(size.x), whole(size.y));
     let shown = Rect::sized(left, top, wide, high);
-    if (wide, high) == (image.width, image.height) {
-        return graphics.paint(&shown, |x, y| Some(image.get(x - left, y - top)));
+    if (wide, high) == (from_width, from_height) {
+        return graphics.paint(&shown, |x, y| Some(get(x - left, y - top)));
     }
     // Stelle im Bild in 1/256 Punkt
     let source = |at: i32, shown: i32, there: i32| ((2 * i64::from(at) + 1) * i64::from(there) * 128 / i64::from(shown) - 128).clamp(0, (i64::from(there) - 1) * 256);
     graphics.paint(&shown, |x, y| {
-        let (sx, sy) = (source(x - left, wide, image.width), source(y - top, high, image.height));
+        let (sx, sy) = (source(x - left, wide, from_width), source(y - top, high, from_height));
         let (px, py, fx, fy) = ((sx >> 8) as i32, (sy >> 8) as i32, (sx & 255) as u32, (sy & 255) as u32);
-        let (nx, ny) = ((px + 1).min(image.width - 1), (py + 1).min(image.height - 1));
-        let four = [image.get(px, py), image.get(nx, py), image.get(px, ny), image.get(nx, ny)];
+        let (nx, ny) = ((px + 1).min(from_width - 1), (py + 1).min(from_height - 1));
+        let four = [get(px, py), get(nx, py), get(px, ny), get(nx, ny)];
         Some([24, 16, 8, 0].iter().fold(0, |all, &shift| {
             let [a, b, c, d] = four.map(|color| color >> shift & 255);
             let (up, down) = (a * (256 - fx) + b * fx, c * (256 - fx) + d * fx);

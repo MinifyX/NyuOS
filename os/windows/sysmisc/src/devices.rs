@@ -36,7 +36,7 @@ refuse! {
     NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDevice(10) D3D11CreateDeviceAndSwapChain(12) CreateDXGIFactory(2) CreateDXGIFactory1(2) CreateDXGIFactory2(3)
         D3D12CreateDevice(4);
     // dcomp: Flächen, die die Grafikkarte zusammensetzt
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateSurfaceHandle(3);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateDevice2(3) DCompositionCreateSurfaceHandle(3);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
     // d2d1: gezeichnet mit der Grafikkarte
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D2D1CreateFactory(4);
@@ -45,6 +45,10 @@ refuse! {
     // dhcpcsvc, dnsapi, netapi32
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
         NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
+    // dnsapi: Geräte im Heimnetz, die sich selbst ansagen (mDNS)
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => DnsServiceBrowse(2) DnsServiceBrowseCancel(1) DnsServiceRegister(2) DnsServiceDeRegister(2);
+    NOT_SUPPORTED => u64 = 0 => DnsServiceConstructInstance(10);
+    0 => () = () => DnsServiceFreeInstance(1);
     // rasapi32: Einwahl und VPN
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => RasDeleteEntryW(2) RasEnumConnectionsW(3) RasGetConnectStatusW(2) RasGetErrorStringW(3) RasHangUpW(1) RasValidateEntryNameW(2)
         RasConnectionNotificationW(3) RasDialW(6) RasGetCredentialsW(3) RasSetCredentialsW(4) RasSetEntryPropertiesW(6);
@@ -110,6 +114,14 @@ refuse! {
     // wevtapi: Ereignisse lesen. Unsere haben einen anderen Aufbau, siehe Admin Center.
     NOT_SUPPORTED => u64 = 0 => EvtCreateRenderContext(3) EvtQuery(4);
     6 => i32 = 0 => EvtClose(1) EvtNext(6) EvtRender(7);
+    // wer: Berichte über Abstürze gehen nirgendwohin.
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WerReportCreate(4) WerReportAddDump(7) WerReportAddFile(4) WerReportSetParameter(4) WerReportSubmit(4)
+        WerReportCloseHandle(1);
+    // wtsapi32: Den Ausweis eines Benutzers bekommt auch unter Windows nur ein Dienst mit dem Recht dazu. ERROR_PRIVILEGE_NOT_HELD
+    1314 => i32 = 0 => WTSQueryUserToken(2);
+    // powrprof: Niemand meldet, wenn sich die Energieeinstellungen ändern.
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => PowerSettingRegisterNotification(4) PowerSettingUnregisterNotification(1);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => PowerRegisterForEffectivePowerModeNotifications(4) PowerUnregisterFromEffectivePowerModeNotifications(1);
     // winusb: Geräte öffnet kein Programm selbst, darum ist auch kein Handle gültig.
     NOT_SUPPORTED => i32 = 0 => WinUsb_Initialize(2);
     6 => i32 = 0 => WinUsb_Free(1) WinUsb_GetAssociatedInterface(3) WinUsb_GetOverlappedResult(4) WinUsb_ReadPipe(6) WinUsb_ResetPipe(2)

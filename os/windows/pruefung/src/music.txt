@@ -1,0 +1,29 @@
+Sprache: true
+Paket: 15700 0
+Paket ohne Länge: 87
+Uhr: 0 1 1 0, danach 0, gelaufen 1
+Hardware: 1 true true, Name true
+Registry: 0 0 1 5 [75, 62, 65, 72, 00] 0
+Anbieter 0: 1 0, zu klein 0 234 true, 1 true
+Anbieter 3: 1 0, zu klein 0 234 true, 1 true
+Anbieter 99: 0 259, zu klein 0 259 false, 0 false
+Eigenschaft: 0 {F29F85E0-4FF9-1068-AB91-08002B27B3D9} 14
+  zu kurz: 8007007a
+Stück gleich groß: 0 Some(Some([3, 5, 4, 6])) ff00ff00
+Stück doppelt: 0 None ffff0000
+Stück nichts: 0 Some(None) 00000000
+Stück ohne Bild: 2
+Symbol: 0 1, 1 4x4 32
+  ohne Bild: 2, weg 1
+Familie: 0 0
+Schrift: 0 2 2 2 2
+Text 0 0: (0, 0) 0 Anfang Anfang
+Text 0 1: (0, 0) 0 Anfang Mitte
+Text 0 2: (0, 0) 0 Anfang Ende
+Text 1 0: (0, 0) 0 Mitte Anfang
+Text 1 1: (0, 0) 0 Mitte Mitte
+Text 1 2: (0, 0) 0 Mitte Ende
+Text 2 0: (0, 0) 0 Ende Anfang
+Text 2 1: (0, 0) 0 Ende Mitte
+Text 2 2: (0, 0) 0 Ende Ende
+ohne Text 2, ohne Schrift 2, ohne Pinsel 2, ohne Format 0, Rand [2, 2], Ausrichtung ohne Format 2

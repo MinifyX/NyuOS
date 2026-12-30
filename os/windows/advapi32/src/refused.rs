@@ -54,3 +54,22 @@ pub unsafe extern "system" fn AllocateLocallyUniqueId(id: *mut [u32; 2]) -> i32 
     id.write_unaligned([u32::from_le_bytes([random[0], random[1], random[2], random[3] | 1]), u32::from_le_bytes([random[4], random[5], random[6], random[7] & 0x7f])]);
     1
 }
+/// HW_PROFILE_INFOW
+#[repr(C)]
+pub struct Profile {
+    dock: u32,
+    guid: [u16; 39],
+    name: [u16; 80],
+}
+/// Programme nehmen die Kennung gern, um einen PC wiederzuerkennen. Hier ist sie auf jedem gleich, wie auf vielen mit Windows auch.
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrentHwProfileW(profile: *mut Profile) -> i32 {
+    if profile.is_null() {
+        return fail(87);
+    }
+    let mut new = Profile { dock: 1, guid: [0; 39], name: [0; 80] };
+    new.guid.iter_mut().zip("{846ee340-7039-11de-9d20-806e6f6e6963}".encode_utf16()).for_each(|(to, unit)| *to = unit);
+    new.name.iter_mut().zip("NyuOS".encode_utf16()).for_each(|(to, unit)| *to = unit);
+    profile.write_unaligned(new);
+    1
+}

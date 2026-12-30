@@ -137,6 +137,15 @@ pub unsafe extern "system" fn GetThreadPreferredUILanguages(flags: u32, count: *
     };
     write_languages(name, all, count, buffer, size)
 }
+/// Eigene Sprachen bekommt kein Thread, es bleibt bei der des Systems. Sie zurückzunehmen gelingt deshalb immer.
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadPreferredUILanguages(flags: u32, names: *const u16, _count: *mut u32) -> i32 {
+    const FILTERS: u32 = 0x100 | 0x200;
+    if flags & !(4 | 8 | FILTERS) != 0 || flags & 12 == 12 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    if names.is_null() { 1 } else { fail(50) }
+}
 unsafe fn write_languages(name: &str, all: u32, count: *mut u32, buffer: *mut u16, size: *mut u32) -> i32 {
     let (room, needed) = (size.read(), name.len() as u32);
     size.write(needed);
@@ -161,15 +170,6 @@ pub struct Digits {
     groups: u32,
     point: *const u16,
     between: *const u16,
-/// Eigene Sprachen bekommt kein Thread, es bleibt bei der des Systems. Sie zurückzunehmen gelingt deshalb immer.
-#[bridge::export]
-pub unsafe extern "system" fn SetThreadPreferredUILanguages(flags: u32, names: *const u16, _count: *mut u32) -> i32 {
-    const FILTERS: u32 = 0x100 | 0x200;
-    if flags & !(4 | 8 | FILTERS) != 0 || flags & 12 == 12 {
-        return fail(ERROR_INVALID_PARAMETER);
-    }
-    if names.is_null() { 1 } else { fail(50) }
-}
     negative: u32,
 }
 #[repr(C)]

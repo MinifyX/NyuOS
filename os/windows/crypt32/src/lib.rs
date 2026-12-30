@@ -87,6 +87,7 @@ refuse! {
     u64 = 0 => CertFindChainInStore(6) CryptFindOIDInfo(3);
     // Kataloge: Listen mit Prüfsummen von Dateien, die selbst keine Unterschrift tragen
     i32 = 0 => CryptCATAdminAcquireContext(3) CryptCATAdminAcquireContext2(5) CryptCATAdminCalcHashFromFileHandle(4) CryptCATAdminCalcHashFromFileHandle2(5)
-        CryptCATAdminReleaseCatalogContext(3) CryptCATAdminReleaseContext(2) CryptCATCatalogInfoFromContext(3);
-    u64 = 0 => CryptCATAdminEnumCatalogFromHash(5);
+        CryptCATAdminReleaseCatalogContext(3) CryptCATAdminReleaseContext(2) CryptCATCatalogInfoFromContext(3) CryptCATClose(1);
+    u64 = 0 => CryptCATAdminEnumCatalogFromHash(5) CryptCATEnumerateMember(2);
+    u64 = u64::MAX => CryptCATOpen(5);
 }

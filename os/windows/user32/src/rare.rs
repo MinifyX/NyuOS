@@ -161,6 +161,10 @@ refuse! {
         GetPointerDevice(2) GetPointerDevices(2) RegisterPointerDeviceNotifications(2) GetWindowDisplayAffinity(2) SetWindowDisplayAffinity(2);
     INVALID_HANDLE => i32 = 0 => GetTouchInputInfo(4) CloseTouchInputHandle(1) GetGestureInfo(2) CloseGestureInfoHandle(1);
     NOT_SUPPORTED => i32 = 0 => SetDisplayAutoRotationPreferences(1) GetDisplayAutoRotationPreferences(1);
+    // Erfahren, wann Fenster anderer Programme auf- und zugehen: Das geht niemanden etwas an.
+    ERROR_ACCESS_DENIED => i32 = 0 => RegisterShellHookWindow(2) DeregisterShellHookWindow(2);
+    // Wo ein Stift oder Finger im Fenster eines anderen Programms gerade ist
+    NOT_SUPPORTED => i32 = 0 => GetPointerInputTransform(3);
     // Mäuse und Tastaturen einzeln unterscheiden
     NOT_SUPPORTED => i32 = 0 => RegisterRawInputDevices(3);
     NOT_SUPPORTED => u32 = u32::MAX => GetRawInputDeviceList(3) GetRawInputData(5) GetRawInputDeviceInfoA(4) GetRawInputDeviceInfoW(4);

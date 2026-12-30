@@ -223,6 +223,21 @@ pub unsafe extern "system" fn CryptAcquireContextA(result: *mut u64, container: 
     let (container, name) = (text(container), text(name));
     CryptAcquireContextW(result, pointer(&container), pointer(&name), kind, flags)
 }
+/// Die Anbieter der Reihe nach, `size` zählt Bytes mit der 0 am Ende.
+#[bridge::export]
+pub unsafe extern "system" fn CryptEnumProvidersW(at: u32, reserved: u64, flags: u32, kind: *mut u32, name: *mut u16, size: *mut u32) -> i32 {
+    const NO_MORE: u32 = 259;
+    if reserved != 0 || kind.is_null() || size.is_null() {
+        return fail(INVALID);
+    }
+    if flags != 0 {
+        return fail(BAD_FLAGS);
+    }
+    let Some(provider) = PROVIDERS.get(at as usize) else { return fail(NO_MORE) };
+    kind.write(provider.0);
+    let bytes: Vec<u8> = provider.1.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    answer(&bytes, name.cast(), size)
+}
 #[bridge::export]
 pub unsafe extern "system" fn CryptContextAddRef(handle: u64, _reserved: u64, _flags: u32) -> i32 {
     with(handle, |object| if let Object::Provider { users, .. } = object { Some(*users += 1) } else { None }).is_some().into()

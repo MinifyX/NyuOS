@@ -243,6 +243,13 @@ pub unsafe extern "system" fn CreateThreadpoolTimer(callback: usize, context: u6
 pub unsafe extern "system" fn SetThreadpoolTimer(timer: *const Later, due: *const i64, period: u32, _window: u32) {
     plan(timer, if due.is_null() { None } else { Some((0, until(due), period)) });
 }
+/// Sagt auch, ob bis eben noch etwas geplant war, das jetzt nicht mehr kommt.
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadpoolTimerEx(timer: *const Later, due: *const i64, period: u32, window: u32) -> i32 {
+    let before = IsThreadpoolTimerSet(timer);
+    SetThreadpoolTimer(timer, due, period, window);
+    before
+}
 #[bridge::export]
 pub unsafe extern "system" fn IsThreadpoolTimerSet(timer: *const Later) -> i32 {
     (*timer).plan.lock().is_some().into()

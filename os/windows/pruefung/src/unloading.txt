@@ -20,6 +20,10 @@ eine weg 1 "E." (43, 3)
 bleibt 1 "E."
 abgelehnt 0 1114 "tA.E." 0
 oft 300
+gemerkt true 64
+  0 true true true "probe.dll"
+  1 true true true "kopie-probe.dll"
+  2 true true true "probe.dll"
 angeheftet 1 true
 los 1 true, 1 true
 Ordner "C:\\Windows" 1 7 (10, "C:\\Windows")
