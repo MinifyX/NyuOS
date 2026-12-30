@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Programme ohne .NET, die eine Laufzeit in sich starten: `ICLRRuntimeHost` und das ältere `ICorRuntimeHost`
 use crate::{mono, put, text, NO_RUNTIME};
+use client::Mutex;
 use com::{guid, kind, object::{Ref, This}, Guid, NOT_IMPLEMENTED, NULL_POINTER, OK};
 use nt::Word;
 
@@ -24,24 +25,69 @@ unsafe fn begin() -> u32 {
 }
 
 struct Host;
-kind!(Host, [NEW], 12, [start, stop, set_control, com::refuse::<2>, com::refuse::<3>, run_there, current, com::refuse::<7>, run_default]);
+kind!(Host, [NEW], 12, [start, stop, set_control, com::refuse::<2>, unload, run_there, current, com::refuse::<7>, run_default]);
 #[bridge::callback]
 unsafe extern "system" fn start(_: This<Host>) -> u32 {
-    begin()
+    count_start()
 }
-/// Mono lässt sich in einem Prozess nur einmal starten, es bleibt deshalb bis zum Ende.
 #[bridge::callback]
 unsafe extern "system" fn stop(_: This<Host>) -> u32 {
-    OK
+    count_stop()
 }
+/// Wie oft das Programm die Laufzeit gestartet und noch nicht wieder angehalten hat
+static STARTS: Mutex<u32> = Mutex::new(0);
+unsafe fn count_start() -> u32 {
+    let mut starts = STARTS.lock();
+    let answer = begin();
+    if answer != OK {
+        return answer;
+    }
+    *starts += 1;
+    if *starts == 1 { OK } else { com::NO }
+}
+/// Auch bei Windows bleibt die Laufzeit danach bis zum Ende des Prozesses geladen.
+fn count_stop() -> u32 {
+    let mut starts = STARTS.lock();
+    match *starts {
+        0 => com::UNEXPECTED,
+        left => {
+            *starts = left - 1;
+            if left == 1 { OK } else { com::NO }
+        }
+    }
+}
+/// COR_E_APPDOMAINUNLOADED
+const NO_DOMAIN: u32 = 0x8013_1014;
+/// Die erste Domäne lässt sich nie entladen. Andere kann nur das .NET-Programm selbst entladen, das sie angelegt hat.
+#[bridge::callback]
+unsafe extern "system" fn unload(_: This<Host>, number: u32, _wait: i32) -> u32 {
+    /// COR_E_CANNOTUNLOADAPPDOMAIN
+    const STAYS: u32 = 0x8013_1015;
+    match mono::running() {
+        None => NOT_STARTED,
+        Some(running) if is_first(&running, number) => STAYS,
+        Some(running) => other_domain(&running, number),
+    }
+}
+unsafe fn is_first(running: &mono::Running, number: u32) -> bool {
+    (running.mono.mono_domain_get_id)(running.domain) as u32 == number
+}
+unsafe fn other_domain(running: &mono::Running, number: u32) -> u32 {
+    if (running.mono.mono_domain_get_by_id)(number as i32) == 0 { NO_DOMAIN } else { NOT_IMPLEMENTED }
+}
+const NOT_STARTED: u32 = 0x8013_1023;
 #[bridge::callback]
 unsafe extern "system" fn set_control(_: This<Host>, _control: u64) -> u32 {
     NOT_IMPLEMENTED
 }
 #[bridge::callback]
-unsafe extern "system" fn run_there(_: This<Host>, _domain: u32, work: u64, value: u64) -> u32 {
+unsafe extern "system" fn run_there(_: This<Host>, domain: u32, work: u64, value: u64) -> u32 {
     if work == 0 {
         return NULL_POINTER;
+    }
+    let Some(running) = mono::running() else { return NOT_STARTED };
+    if !is_first(&running, domain) {
+        return other_domain(&running, domain);
     }
     match begin() {
         OK => bridge::call!(work; unsafe extern "system" fn(u64) -> u32; value),
@@ -50,8 +96,6 @@ unsafe extern "system" fn run_there(_: This<Host>, _domain: u32, work: u64, valu
 }
 #[bridge::callback]
 unsafe extern "system" fn current(_: This<Host>, number: *mut u32) -> u32 {
-    /// HOST_E_CLRNOTAVAILABLE
-    const NOT_STARTED: u32 = 0x8013_1022;
     let Some(running) = mono::running() else { return NOT_STARTED };
     put((running.mono.mono_domain_get_id)(running.domain) as u32, number)
 }
@@ -68,11 +112,21 @@ unsafe extern "system" fn run_default(_: This<Host>, path: *const u16, class: *c
 }
 
 struct OldHost;
-kind!(OldHost, [OLD], 22, [fine, fine, com::refuse::<2>, com::refuse::<2>, number, com::refuse::<3>, com::refuse::<2>, old_start, fine, com::refuse::<4>, domain, com::refuse::<2>,
+kind!(OldHost, [OLD], 22, [no_fibers, no_fibers, no_switch, no_switch, number, com::refuse::<3>, com::refuse::<2>, old_start, old_stop, com::refuse::<4>, domain, com::refuse::<2>,
     com::refuse::<3>, com::refuse::<2>, com::refuse::<5>, com::refuse::<2>, com::refuse::<2>, com::refuse::<2>, domain]);
 #[bridge::callback]
-unsafe extern "system" fn fine(_: This<OldHost>) -> u32 {
-    OK
+unsafe extern "system" fn no_fibers(_: This<OldHost>) -> u32 {
+    NO_FIBERS
+}
+#[bridge::callback]
+unsafe extern "system" fn no_switch(_: This<OldHost>, _state: u64) -> u32 {
+    NO_FIBERS
+}
+/// HOST_E_CLRNOTAVAILABLE. Seit .NET 4 lehnt auch Windows ab, was für mehrere Fäden auf einem Thread gedacht war.
+const NO_FIBERS: u32 = 0x8013_1022;
+#[bridge::callback]
+unsafe extern "system" fn old_stop(_: This<OldHost>) -> u32 {
+    count_stop()
 }
 #[bridge::callback]
 unsafe extern "system" fn number(_: This<OldHost>, count: *mut u32) -> u32 {
@@ -80,7 +134,7 @@ unsafe extern "system" fn number(_: This<OldHost>, count: *mut u32) -> u32 {
 }
 #[bridge::callback]
 unsafe extern "system" fn old_start(_: This<OldHost>) -> u32 {
-    begin()
+    count_start()
 }
 #[bridge::callback]
 unsafe extern "system" fn domain(_: This<OldHost>, result: *mut Word) -> u32 {

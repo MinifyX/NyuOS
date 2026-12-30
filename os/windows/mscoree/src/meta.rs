@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Welche Laufzeiten es gibt: `ICLRMetaHost`, `ICLRMetaHostPolicy` und `ICLRRuntimeInfo`
-use crate::{give, host, mono, old, put, text, NO_RUNTIME};
+use crate::{give, host, mono, old, put, settings, text, GetProcessId, NO_RUNTIME};
 use alloc::{format, string::String, vec::Vec};
 use client::{kernel32::*, Mutex};
 use com::{guid, kind, object::{Ref, This}, Guid, NO_INTERFACE, NULL_POINTER, OK, UNKNOWN};
@@ -64,18 +64,21 @@ unsafe extern "system" fn version_from_file(_: This<MetaHost>, path: *const u16,
 }
 #[bridge::callback]
 unsafe extern "system" fn installed(_: This<MetaHost>, result: *mut *mut ()) -> u32 {
-    list(mono::is_installed(), result)
+    list(if mono::is_installed() { &VERSIONS } else { &[] }, result)
 }
 #[bridge::callback]
-unsafe extern "system" fn loaded(_: This<MetaHost>, _process: u64, result: *mut *mut ()) -> u32 {
-    list(false, result)
+unsafe extern "system" fn loaded(_: This<MetaHost>, process: u64, result: *mut *mut ()) -> u32 {
+    // In fremde Prozesse sehen wir nicht hinein.
+    if GetProcessId(process) != GetCurrentProcessId() {
+        return com::NOT_IMPLEMENTED;
+    }
+    list(if mono::running().is_some() { &[mono::VERSION] } else { &[] }, result)
 }
-unsafe fn list(all: bool, result: *mut *mut ()) -> u32 {
+unsafe fn list(versions: &[&'static str], result: *mut *mut ()) -> u32 {
     if result.is_null() {
         return NULL_POINTER;
     }
-    let versions = if all { VERSIONS.to_vec() } else { Vec::new() };
-    Ref::new(List { versions, at: Mutex::new(0) }).give(result)
+    Ref::new(List { versions: versions.to_vec(), at: Mutex::new(0) }).give(result)
 }
 #[bridge::callback]
 unsafe extern "system" fn exit(_: This<MetaHost>, code: i32) -> u32 {
@@ -131,11 +134,11 @@ unsafe extern "system" fn copy(this: This<List>, result: *mut *mut ()) -> u32 {
     Ref::new(List { versions: list.versions.clone(), at: Mutex::new(at) }).give(result)
 }
 
-/// Sucht die passende Laufzeit zu einer Datei. Einstellungen aus einem Strom liest es noch nicht.
+/// Sucht die passende Laufzeit zu einer Datei. Nennen die Einstellungen eine, gilt nur die.
 struct Policy;
 kind!(Policy, [POLICY], 4, [requested]);
 #[bridge::callback]
-unsafe extern "system" fn requested(_: This<Policy>, _flags: u32, path: *const u16, _settings: u64, version: *mut u16, room: *mut u32,
+unsafe extern "system" fn requested(_: This<Policy>, _flags: u32, path: *const u16, stream: u64, version: *mut u16, room: *mut u32,
     image: *mut u16, image_room: *mut u32, settings: *mut u32, interface: *const Guid, result: *mut *mut ()) -> u32 {
     let mut wanted = if version.is_null() { String::new() } else { text(version) };
     if !path.is_null() {
@@ -153,7 +156,8 @@ unsafe extern "system" fn requested(_: This<Policy>, _flags: u32, path: *const u
             wanted = own;
         }
     }
-    let Some(found) = find_newer(&wanted) else { return NO_RUNTIME };
+    let choice = if stream == 0 { None } else { settings::choice(&settings::from_stream(stream)) };
+    let Some(found) = choice.unwrap_or_else(|| find(&wanted)) else { return NO_RUNTIME };
     if !room.is_null() {
         let answer = give(found, version, room.read(), room);
         if !version.is_null() && answer != OK {
@@ -219,7 +223,17 @@ unsafe extern "system" fn is_loadable(_: This<Info>, answer: *mut i32) -> u32 {
 }
 #[bridge::callback]
 unsafe extern "system" fn set_start(this: This<Info>, flags: u32, settings: *const u16) -> u32 {
-    *(*this).inner.start.lock() = (flags, base::text::slice(settings).to_vec());
+    if !settings.is_null() {
+        let path = text(settings);
+        if GetFileAttributesW(settings) == u32::MAX {
+            return 0x8007_0002;
+        }
+        // Danach liest sie niemand mehr.
+        if mono::running().is_none() {
+            *mono::SETTINGS.lock() = Some(path);
+        }
+    }
+    *(*this).inner.start.lock() = (flags, if settings.is_null() { Vec::new() } else { base::text::slice(settings).to_vec() });
     OK
 }
 #[bridge::callback]

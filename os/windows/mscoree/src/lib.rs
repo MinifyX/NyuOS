@@ -11,6 +11,7 @@ mod image;
 mod meta;
 mod mono;
 mod old;
+mod settings;
 
 use alloc::{string::String, vec::Vec};
 use base::text::{from_utf16, slice};
@@ -27,7 +28,8 @@ pub const TOO_SMALL: u32 = 0x8007_007a;
 extern "system" {
     pub fn ExitProcess(code: u32) -> !;
     pub fn GetCommandLineW() -> *const u16;
-    pub fn GetProcessHeap() -> u64;
+    pub fn HeapCreate(flags: u32, start: usize, limit: usize) -> u64;
+    pub fn GetProcessId(process: u64) -> u32;
     pub fn GetWindowsDirectoryW(buffer: *mut u16, size: u32) -> u32;
     fn GetStdHandle(number: u32) -> u64;
 }
@@ -91,10 +93,12 @@ pub unsafe extern "system" fn _CorExeMain() -> i32 {
 pub unsafe extern "system" fn _CorExeMain2(_image: u64, _size: u32, _file: *const u16, _loader: *const u16, _command: *const u16) -> i32 {
     _CorExeMain()
 }
-/// Einstieg gemischter Bibliotheken (C++/CLI). Reiner Zwischencode kommt hier nicht an, den liest die Laufzeit selbst.
+/// Einstieg gemischter Bibliotheken (C++/CLI). Mono kann sie nicht ausführen, deshalb lassen sie sich nicht laden. Reiner Zwischencode kommt
+/// hier nicht an, den liest die Laufzeit selbst.
 #[bridge::export]
-pub unsafe extern "system" fn _CorDllMain(_module: u64, _reason: u32, _reserved: u64) -> i32 {
-    1
+pub unsafe extern "system" fn _CorDllMain(_module: u64, reason: u32, _reserved: u64) -> i32 {
+    const ATTACH: u32 = 1;
+    (reason != ATTACH).into()
 }
 /// Bei Windows macht das den Kopf im Speicher passend. In NyuOS hat das der Kernel schon beim Laden getan.
 #[bridge::export]

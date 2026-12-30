@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Die Funktionen aus der Zeit vor .NET 4. Seither sind sie veraltet, ältere Programme und Installationsprogramme rufen sie noch auf.
-use crate::{give, host, image, meta, mono, put, text, GetProcessHeap, NO_RUNTIME};
+use crate::{give, host, image, meta, mono, put, settings, text, NO_RUNTIME};
 use alloc::string::String;
-use client::kernel32::*;
+use client::{kernel32::*, Mutex};
+use crate::HeapCreate;
 use com::{Guid, NULL_POINTER, OK};
 
 /// Welche Laufzeit ohne weitere Angabe gilt: die, für die das Programm gebaut ist, sonst die neueste
@@ -36,13 +37,16 @@ pub unsafe extern "system" fn CorBindToRuntime(version: *const u16, flavor: *con
     CorBindToRuntimeEx(version, flavor, 0, class, interface, result)
 }
 #[bridge::export]
-pub unsafe extern "system" fn CorBindToRuntimeHost(version: *const u16, flavor: *const u16, _settings: *const u16, _reserved: u64, flags: u32, class: *const Guid,
+pub unsafe extern "system" fn CorBindToRuntimeHost(version: *const u16, flavor: *const u16, settings: *const u16, _reserved: u64, flags: u32, class: *const Guid,
     interface: *const Guid, result: *mut *mut ()) -> u32 {
+    if settings::from_file(settings).is_some_and(|choice| choice.is_none()) {
+        return NO_RUNTIME;
+    }
     CorBindToRuntimeEx(version, flavor, flags, class, interface, result)
 }
 #[bridge::export]
-pub unsafe extern "system" fn CorBindToCurrentRuntime(_settings: *const u16, class: *const Guid, interface: *const Guid, result: *mut *mut ()) -> u32 {
-    CorBindToRuntimeEx(core::ptr::null(), core::ptr::null(), 0, class, interface, result)
+pub unsafe extern "system" fn CorBindToCurrentRuntime(settings: *const u16, class: *const Guid, interface: *const Guid, result: *mut *mut ()) -> u32 {
+    CorBindToRuntimeHost(core::ptr::null(), core::ptr::null(), settings, 0, 0, class, interface, result)
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetCORVersion(buffer: *mut u16, room: u32, needed: *mut u32) -> u32 {
@@ -72,7 +76,7 @@ pub unsafe extern "system" fn GetFileVersion(path: *const u16, buffer: *mut u16,
     }
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetRequestedRuntimeInfo(path: *const u16, version: *const u16, _settings: *const u16, _start: u32, flags: u32, folder: *mut u16,
+pub unsafe extern "system" fn GetRequestedRuntimeInfo(path: *const u16, version: *const u16, settings: *const u16, _start: u32, flags: u32, folder: *mut u16,
     folder_room: u32, folder_needed: *mut u32, buffer: *mut u16, room: u32, needed: *mut u32) -> u32 {
     /// RUNTIME_INFO_UPGRADE_VERSION
     const NEWER: u32 = 1;
@@ -86,7 +90,7 @@ pub unsafe extern "system" fn GetRequestedRuntimeInfo(path: *const u16, version:
     let own = if path.is_null() { None } else { mono::wanted(&text(path)).ok() };
     let wanted = if version.is_null() { own } else { Some(text(version)) };
     let find = if flags & NEWER != 0 { meta::find_newer } else { meta::find };
-    let Some(found) = wanted.and_then(|version| find(&version)) else { return NO_RUNTIME };
+    let Some(found) = settings::from_file(settings).unwrap_or_else(|| wanted.and_then(|version| find(&version))) else { return NO_RUNTIME };
     let mut answer = OK;
     for (text, place, room, needed, skip) in [(meta::folder(), folder, folder_room, folder_needed, NO_FOLDER), (String::from(found), buffer, room, needed, NO_VERSION)] {
         // Wie viel Platz es wäre, steht auch dann da, wenn das Programm es gar nicht haben will.
@@ -117,5 +121,11 @@ pub unsafe extern "system" fn GetRealProcAddress(name: *const u8, address: *mut 
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetProcessExecutableHeap() -> u64 {
-    GetProcessHeap()
+    const EXECUTABLE: u32 = 0x4_0000;
+    static HEAP: Mutex<u64> = Mutex::new(0);
+    let mut heap = HEAP.lock();
+    if *heap == 0 {
+        *heap = HeapCreate(EXECUTABLE, 0, 0);
+    }
+    *heap
 }

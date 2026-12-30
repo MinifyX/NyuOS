@@ -51,7 +51,7 @@ fn version(data: &[u8]) -> Option<String> {
 pub unsafe fn version_of(path: &str) -> Result<String, u32> {
     version(&read(path).ok_or(NOT_FOUND)?).ok_or(BAD_FORMAT)
 }
-unsafe fn read(path: &str) -> Option<Vec<u8>> {
+pub unsafe fn read(path: &str) -> Option<Vec<u8>> {
     const READ: u32 = 0x8000_0000;
     const MOST: u64 = 1 << 30;
     let file = CreateFileW(wide(path).as_ptr(), READ, 5, 0, 3, 0, 0);

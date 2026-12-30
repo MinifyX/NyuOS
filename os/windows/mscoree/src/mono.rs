@@ -30,6 +30,7 @@ functions! {
     mono_jit_init_version(Text, Text) -> Pointer;
     mono_domain_set_config(Pointer, Text, Text);
     mono_domain_get_id(Pointer) -> i32;
+    mono_domain_get_by_id(i32) -> Pointer;
     mono_domain_assembly_open(Pointer, Text) -> Pointer;
     mono_jit_exec(Pointer, Pointer, i32, *const Text) -> i32;
     mono_thread_manage();
@@ -87,6 +88,8 @@ pub struct Running {
     pub mono: Mono,
     pub domain: Pointer,
 }
+/// Einstellungen, die ein Programm vor dem Start statt der üblichen nennt
+pub static SETTINGS: Mutex<Option<String>> = Mutex::new(None);
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 pub fn running() -> Option<Running> {
     *RUNNING.lock()
@@ -118,7 +121,7 @@ pub unsafe fn start() -> Result<Running, String> {
     if domain == 0 {
         return Err("Das .NET Framework startet nicht.".into());
     }
-    let (folder, config) = (narrow(&format!(r"{folder}\")), narrow(&format!("{program}.config")));
+    let (folder, config) = (narrow(&format!(r"{folder}\")), narrow(&SETTINGS.lock().clone().unwrap_or_else(|| format!("{program}.config"))));
     (mono.mono_domain_set_config)(domain, pointer(&folder), pointer(&config));
     let running = Running { mono, domain };
     *place = Some(running);
