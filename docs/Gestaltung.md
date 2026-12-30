@@ -15,9 +15,9 @@ Im Repo liegt alles, was du für etwas im Aussehen von NyuOS brauchst. Du kannst
 | `zeiger/` | Mauszeiger für Windows und macOS |
 | `hintergruende/` | Hintergründe für 16:9, Ultrawide und MacBook |
 | `bewegung/ring.js` | Das Logo, das auf Klicks reagiert |
-| `entwuerfe/` | Freigegebene Entwürfe, zum Ansehen und Durchklicken |
+| `entwuerfe/` | Gültige Entwürfe, zum Ansehen und Durchklicken |
 
-`uebersicht.html` zeigt alles auf einer Seite. Starte dafür im Ordner `python -m http.server` und öffne `http://localhost:8000/uebersicht.html`.
+Alles zum Ansehen und Ausprobieren: [nyuos.de/design](https://nyuos.de/design/).
 
 Nur Hintergründe, Mauszeiger oder Klänge? Die gibt es fertig unter [Downloads](https://nyuos.de/downloads/).
 
