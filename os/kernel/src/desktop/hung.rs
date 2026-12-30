@@ -18,7 +18,8 @@ struct Question {
     title: String,
 }
 static QUESTIONS: Mutex<VecDeque<Question>> = Mutex::new(VecDeque::new());
-static ASK: Event = Event::new(true);
+/// Setzt sich beim Aufwachen selbst zurück. Bliebe es gesetzt, liefe der Thread nach der ersten Frage ohne Pause.
+static ASK: Event = Event::new(false);
 
 impl Queue {
     /// Wie `is_stuck`, zählt aber auch mit, wenn der Thread schon das Letzte geholt hat und seitdem nicht wiederkommt.
@@ -131,7 +132,10 @@ pub fn test(owner: &Owner, window: u32) {
     press();
     press();
     assert!(closes() == 1 && turn(0).is_some() && turn(PATIENCE - SECOND).is_some() && asked().is_empty(), "Zu früh gefragt");
+    ASK.wait(0);
     assert!(turn(PATIENCE + SECOND).is_none() && asked() == [(window, owner.process)], "Nicht gefragt");
+    // Eine Frage weckt einmal, danach schläft der Thread wieder.
+    assert!(ASK.wait(0) && !ASK.wait(0), "Der Thread für die Fragen liefe ohne Pause");
     // Danach erst wieder nach dem nächsten Klick
     assert!(turn(2 * PATIENCE).is_none() && asked().is_empty());
     press();
