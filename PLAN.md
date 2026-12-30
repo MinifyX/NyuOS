@@ -1334,8 +1334,15 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
-- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
+- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
+- **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
+- **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
+- **Gehalt:** Brutto-Netto-Rechner für Deutschland: Steuerklasse, Kinder, Kirchensteuer, Krankenkasse. Er rechnet nach dem amtlichen Ablaufplan des Bundesfinanzministeriums, Werte je Jahr, das Jahr steht dabei. Fehlen Werte für ein neues Jahr, sagt er das. Keine Steuererklärung
+- **Kleines Fenster:** nur Anzeige und Tasten, bleibt über allen anderen Fenstern
+- **Variablen:** Ergebnisse unter a, b, c und so weiter merken und in der nächsten Rechnung benutzen
+- **Einfügen:** Eine ganze Rechnung lässt sich hineinkopieren, mit Komma oder Punkt
+- **Ideen, noch nicht entschieden:** Statistik, Brüche als Ergebnis, Gleichungen lösen, Taste für Mehrwertsteuer, Verlauf durchsuchen und speichern, Rabatt und Rechnung teilen
 - **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
 - **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
 - **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
