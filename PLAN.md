@@ -1548,7 +1548,8 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 
 Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
 
-- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche. Das Kürzel darf keins doppelt belegen
+- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
+- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
 - **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
 - **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
 - **Aufgaben:** mit Datum und Erinnerung. „Heute“ sammelt sie aus allen Flächen, auf Wunsch als Widget auf dem Schreibtisch
@@ -1558,7 +1559,37 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Sie sieht nur die Flächen, für die man es erlaubt. Wohin etwas geschickt wird, steht sichtbar oben
 - **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
 - **Auch für Windows,** wie die anderen Apps
-- **Reihenfolge:** Entwurf zeigen, dann Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+- **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+
+### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
+
+Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die Automationen sind eine eigene App für alle und bauen darauf auf, so wie Power Automate bei Windows.
+
+**AU1: Aufgabenplaner im Admin Center**
+
+- **Stand:** Der Dienst und die COM-Schnittstelle von Windows laufen schon (`taskschd`), Programme legen darüber Aufgaben an. Es fehlen die Oberfläche und ein Teil der Auslöser
+- **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
+- **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
+- **Was der Dienst noch lernen muss:** Auslöser für Leerlauf, Ereignisse und Sitzungen, Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, zufällige Verzögerung, Priorität. Heute lehnt er sie ab oder merkt sie nur. Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie
+
+**AU2: App „Automationen“**
+
+- **Fläche mit Bausteinen,** die man mit Linien verbindet, Vorbild n8n. Links der Auslöser, danach die Schritte. Für Einfaches reicht ein Satz: „Wenn das passiert, dann mach das“
+- **Auslöser:** Uhrzeit, Anmelden, Sperren, Datei neu oder geändert, Laufwerk oder Gerät angesteckt, Netzwerk gewechselt, Programm gestartet oder beendet, Akkustand, Tastenkürzel, Stream Deck, Home Assistant, neue Mail, Aufruf über eine Adresse im eigenen Netz (Webhook)
+- **Schritte:** Programme und Arbeitsbereiche öffnen, Dateien verschieben, umbenennen, umwandeln und packen, Mitteilung, Ton und Lautstärke, Einstellungen wie Dunkel oder Nachtlicht, PowerShell und Python, Anfrage an eine Webseite (HTTP), Mail, Discord, Home Assistant, Zettel in die Ideenfläche, KI über Mello (M1)
+- **Dazwischen:** wenn und sonst, für jedes Element, warten, zusammenführen, Text und Werte umformen, bei Fehlern nochmal oder anderer Weg
+- **Ausprobieren:** einzelne Schritte laufen lassen und an jeder Linie sehen, welche Daten durchgehen. Bei Schritten, die löschen, senden oder etwas nach außen ändern, gibt es einen Probelauf ohne Wirkung
+- **Verlauf:** jeder Lauf mit Zeit, Ergebnis und Fehler. Ab dem fehlgeschlagenen Schritt noch einmal starten
+- **Vorlagen** zum Anpassen, zum Beispiel „Downloads sortieren“, „Aufnahmen aufs NAS“, „Stream vorbereiten“
+- **Mit KI bauen:** beschreiben, was passieren soll. Der Vorschlag liegt blass auf der Fläche und läuft erst, wenn man ihn übernimmt. Ab Werk aus
+- **Sicherheit:** Jede Automation bekommt nur die Rechte, die ihre Schritte brauchen, und fragt beim Einschalten danach. Zugänge und Schlüssel liegen im Speicher aus P2, nie in der Automation. Geteilte Automationen von anderen starten ausgeschaltet und zeigen vorher, was sie tun. Webhooks sind ab Werk aus und nur mit eigenem Schlüssel erreichbar
+- **Gegen Schleifen:** Eine Automation, die sich selbst auslöst, wird angehalten und gemeldet
+- **Läuft im Hintergrund** über den Aufgabenplaner, auch wenn die App zu ist
+
+**AU3: Automationen im Admin Center:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App.
+
+- **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
+- **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1. Vorher ein Entwurf
 
 ### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
 
@@ -1626,7 +1657,7 @@ Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bishe
 - **SP2 Für Programme:** XInput (`xinput1_4`, `1_3`, `9_1_0`), DirectInput (`dinput8`), Raw Input und `Windows.Gaming.Input`. Viele Spiele kennen nur Xbox, darum meldet NyuOS andere dort auf Wunsch als Xbox-Controller. Spiele, die PlayStation-Tasten selbst können, sehen den echten. Nie beides zugleich, sonst zählt jeder Druck doppelt
 - **SP3 Einstellungen, Spiele, Controller:** Bild des Geräts, das jeden Druck zeigt, dazu Akku, Vibration testen, tote Zone, Tasten umlegen, je Spiel ein Profil, Reihenfolge der Spieler
 - **SP4 NyuOS mit dem Controller bedienen:** Startmenü, Bildschirmtastatur und Kontrollzentrum, abschaltbar. In Spielen gehört der Controller allein dem Spiel
-- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Lizenz vor dem Mitliefern prüfen
+- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Sie steht unter der Zlib-Lizenz und darf mitgeliefert werden
 - Geräte zum Testen: noch offen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
@@ -4908,7 +4939,7 @@ Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Sei
 | `lusrmgr.msc` | Benutzer und Gruppen | gebaut, Aufruf mit diesem Namen prüfen |
 | `devmgmt.msc` | Geräte-Manager | Stand im Abschnitt „Admin Center“ |
 | `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
-| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd` |
+| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd`. Einzelheiten unter „Aufgabenplaner und Automationen“ |
 | `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
 | `WF.msc` | Firewall mit Regeln | offen |
 | `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
@@ -4952,7 +4983,7 @@ Wie früher im Windows Media Player, aber modern, so wie bei NCS.
 - Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
 - Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
 - **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
-- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026, Entwurf freigegeben):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
   - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
   - Das Mikrofon kommt nie hinein, außer man wählt es
   - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme
