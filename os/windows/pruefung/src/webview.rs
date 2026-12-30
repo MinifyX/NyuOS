@@ -35,6 +35,12 @@ extern "system" {
 extern "system" {
     fn NtOpenFile(file: *mut Word, access: u32, attributes: *const Place, result: *mut [Word; 2], share: u32, options: u32) -> u32;
 }
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetAwarenessFromDpiAwarenessContext(context: i64) -> i32;
+    fn GetDpiFromDpiAwarenessContext(context: i64) -> u32;
+}
 /// UNICODE_STRING
 #[repr(C)]
 struct Name {
@@ -131,6 +137,11 @@ unsafe fn about(out: &mut String) {
     let (mut count, mut size) = (0, 0);
     let good = GetSystemPreferredUILanguages(8, &mut count, null_mut(), &mut size);
     *out += &format!("Sprachen {good} {} {}\n", count > 0, size > 2);
+    for context in -6..=1 {
+        SetLastError(0);
+        let aware = GetAwarenessFromDpiAwarenessContext(context);
+        *out += &format!("Vergrößerung {context}: {aware} {} {}\n", GetLastError(), GetDpiFromDpiAwarenessContext(context));
+    }
     let mut size = 0;
     *out += &format!("Paket {}", GetCurrentPackagePath(&mut size, null_mut()));
     *out += &format!(" {} {}", GetApplicationUserModelId(nt::CURRENT_PROCESS, &mut size, null_mut()), GetApplicationUserModelId(nt::CURRENT_PROCESS, null_mut(), null_mut()));

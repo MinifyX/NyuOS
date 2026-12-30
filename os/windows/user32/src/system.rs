@@ -394,6 +394,24 @@ pub extern "system" fn AreDpiAwarenessContextsEqual(one: i64, other: i64) -> i32
 pub extern "system" fn IsValidDpiAwarenessContext(context: i64) -> i32 {
     AWARE.contains(&context).into()
 }
+/// 0 kennt die Vergrößerung nicht, 1 nur die des Systems, 2 die jedes Bildschirms. WebView2 verlangt diese Funktion.
+#[bridge::export]
+pub extern "system" fn GetAwarenessFromDpiAwarenessContext(context: i64) -> i32 {
+    match context {
+        -1 | -5 => 0,
+        -2 => 1,
+        -3 | -4 => 2,
+        _ => {
+            fail(ERROR_INVALID_PARAMETER);
+            -1
+        }
+    }
+}
+/// Punkte je Zoll, für die ein Programm zeichnet. 0, wenn es sich nach dem Bildschirm richtet.
+#[bridge::export]
+pub extern "system" fn GetDpiFromDpiAwarenessContext(context: i64) -> u32 {
+    if matches!(context, -1 | -2 | -5) { 96 } else { 0 }
+}
 /// Unter welcher Wahl ein Fenster entstand, merken wir uns nicht. Es ist fast immer die des Threads.
 #[bridge::export]
 pub extern "system" fn GetWindowDpiAwarenessContext(window: u64) -> i64 {

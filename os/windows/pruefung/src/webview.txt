@@ -4,6 +4,14 @@ zu true true
 Land 3 DE, Platz 3, zu klein 0 122
 Arbeitsspeicher 1 true 10, eingebaut 1 true
 Sprachen 1 true true
+Vergrößerung -6: -1 87 0
+Vergrößerung -5: 0 0 96
+Vergrößerung -4: 2 0 0
+Vergrößerung -3: 2 0 0
+Vergrößerung -2: 1 0 96
+Vergrößerung -1: 0 0 96
+Vergrößerung 0: -1 87 0
+Vergrößerung 1: -1 87 0
 Paket 15700 15703 87, Familie 87 0 0, Familie 0 0 0, Familie 0 0 0, Familie 87 0 0, öffnen 1168 87
 Warten 0/1 0/1 80010115/9 80010115/9 80010120/0
 [a b] 1 [a] 0 [] 1 [A1] 1 [] 0 
