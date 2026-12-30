@@ -123,6 +123,7 @@ Mit der Maus markierst du Text, ein Doppelklick nimmt das ganze Wort. Esc oder e
 - **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Bilder und Texte zeigt es in einer Vorschau.
 - **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist.
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
+- **Programm auswählen:** Ob Standardprogramm, KI-Agent oder erlaubtes Programm, du suchst es aus einer Liste mit Namen und Symbol. Fehlt es dort, nimmst du unten „Datei auswählen …“.
 - **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.
 - **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
 - **Einstellungen:** Aussehen, Bildschirm, Ton, Tastatur, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
