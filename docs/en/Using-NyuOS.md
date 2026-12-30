@@ -161,6 +161,17 @@ For now you connect folders on a NAS or another PC in the console. After that th
 - NyuOS stores your password encrypted and only connects in the network where you set up the drive.
 - It works with SMB 2.1 to 3.1.1. The transfer is always signed, and from SMB 3 on encrypted if the server supports it.
 
+## Copying and moving
+
+When something takes a bit longer, "Dateien" (Files) shows a strip with a bar and the remaining time at the bottom. On the desktop it is a small card.
+
+- NyuOS first counts how much there is. Then it calculates with the time per file and per byte, because many small files take longer than one large file.
+- While the estimate is still uncertain, you see a range such as "Noch 2 bis 5 Minuten" (2 to 5 minutes left).
+- When a rainbow runs across the bar, something has really been finished since the last time. When nothing arrives anymore, it says so.
+- The icon with the curve opens the history: speed, files per second and when it will be done.
+
+NyuOS remembers how fast each drive was. That stays on your PC, and file names are not included.
+
 ## Included programs
 
 - **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. If NyuOS should not remember any files, turn off "Zuletzt benutzt" (recently used) with a right-click on the home page, or in the settings under "Datenschutz & Sicherheit". It shows images and text in a preview.

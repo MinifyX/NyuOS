@@ -161,6 +161,17 @@ Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole.
 - NyuOS speichert dein Kennwort verschlüsselt und verbindet nur in dem Netz, in dem du das Laufwerk eingerichtet hast.
 - Es geht mit SMB 2.1 bis 3.1.1. Die Übertragung ist immer unterschrieben, und ab SMB 3 verschlüsselt, wenn der Server das kann.
 
+## Kopieren und Verschieben
+
+Dauert etwas länger, siehst du in „Dateien“ unten einen Streifen mit Balken und Restzeit. Auf dem Schreibtisch ist es eine kleine Karte.
+
+- NyuOS zählt zuerst, wie viel es ist. Danach rechnet es mit der Zeit je Datei und je Byte. Viele kleine Dateien dauern nämlich länger als eine große.
+- Ist die Schätzung noch unsicher, steht dort eine Spanne wie „Noch 2 bis 5 Minuten“.
+- Läuft ein Regenbogen über den Balken, ist seit dem letzten Mal wirklich etwas fertig geworden. Kommt nichts mehr, steht das da.
+- Das Zeichen mit der Kurve klappt den Verlauf auf: Tempo, Dateien je Sekunde und wann es fertig ist.
+
+NyuOS merkt sich je Laufwerk, wie schnell es war. Das bleibt auf deinem PC, Dateinamen stehen nicht dabei.
+
 ## Mitgelieferte Programme
 
 - **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Soll sich NyuOS keine Dateien merken, schaltest du „Zuletzt benutzt“ mit einem Rechtsklick auf der Startseite aus, oder in den Einstellungen unter „Datenschutz & Sicherheit“. Bilder und Texte zeigt es in einer Vorschau.

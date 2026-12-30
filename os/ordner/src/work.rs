@@ -88,6 +88,8 @@ pub struct Progress {
     pub all_files: u64,
     pub bytes: u64,
     pub all_bytes: u64,
+    /// Es wird noch gezählt, wie viel es ist.
+    pub counting: bool,
 }
 pub trait Control {
     /// Kommt vor jeder Datei und während des Kopierens. `false` bricht ab. Zum Anhalten einfach nicht zurückkommen.
@@ -209,6 +211,11 @@ impl Job<'_> {
     }
     /// Zählt vorher, damit der Fortschritt stimmt. Was sich nicht lesen lässt, meldet sich später selbst.
     fn count(&mut self, path: &[u16]) {
+        self.progress.counting = true;
+        self.count_all(path);
+        self.progress.counting = false;
+    }
+    fn count_all(&mut self, path: &[u16]) {
         let Ok(info) = self.disk.info(path) else { return };
         let mut folders = Vec::new();
         self.progress.all_files += 1;

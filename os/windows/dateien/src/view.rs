@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, disk, folder::*, jobs, layer, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::key_of, art, disk, folder::*, layer, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
@@ -9,7 +9,6 @@ use ordner::{link::is_link, names::*, work::Info, Path};
 pub const TABS: i32 = tabs::HEIGHT;
 const BAR: i32 = 50;
 const STATUS: i32 = 32;
-const JOB: i32 = 62;
 const SIDE: i32 = 230;
 const PREVIEW: i32 = 272;
 const HEAD: i32 = 32;
@@ -45,6 +44,10 @@ pub fn time([year, month, day, hour, minute, second]: [u16; 6]) -> u64 {
     let (mut local, mut time) = (0, 0);
     let good = unsafe { SystemTimeToFileTime(&[year, month, 0, day, hour, minute, second, 0], &mut local) != 0 && LocalFileTimeToFileTime(&local, &mut time) != 0 };
     if good { time } else { 0 }
+}
+/// `14:35 Uhr`
+pub fn clock(time: u64) -> String {
+    local(time).map_or_else(String::new, |(_, parts)| format!("{}:{:02} Uhr", parts[4], parts[5]))
 }
 /// `24.12.2026 01:53`
 pub fn date(time: u64) -> String {
@@ -135,7 +138,7 @@ pub struct Layout {
     pub panes: Vec<Rect>,
     preview: Option<Rect>,
     status: Rect,
-    job: Option<Rect>,
+    pub job: Option<Rect>,
 }
 
 impl App {
@@ -143,8 +146,9 @@ impl App {
         let mut bottom = client.bottom - STATUS;
         let status = Rect::new(0, bottom, client.right, client.bottom);
         let job = self.job.as_ref().map(|_| {
-            bottom -= JOB;
-            Rect::new(0, bottom, client.right, bottom + JOB)
+            let height = self.job_height(bottom - TABS - BAR);
+            bottom -= height;
+            Rect::new(0, bottom, client.right, bottom + height)
         });
         let top = TABS + BAR;
         let side = (client.right >= NARROW).then(|| Rect::new(0, top, SIDE, bottom));
@@ -271,7 +275,7 @@ impl App {
         }
         ui
     }
-    fn glyph(&self, ui: &mut Ui, area: Rect, action: Action, lines: art::Lines, on: bool, enabled: bool) {
+    pub fn glyph(&self, ui: &mut Ui, area: Rect, action: Action, lines: art::Lines, on: bool, enabled: bool) {
         if enabled {
             ui.item(area, action);
         }
@@ -730,28 +734,6 @@ impl App {
             ui.write(Font::Normal, Rect { left: area.right - 170, right: area.right - 16, ..area }, MUTED, &format!("{} frei", size(free)), RIGHT);
         }
     }
-    fn draw_job(&self, ui: &mut Ui, area: Rect) {
-        let Some(job) = &self.job else { return };
-        ui.fill(area, CANVAS);
-        ui.fill(Rect { bottom: area.top + 1, ..area }, HAIRLINE);
-        let paused = jobs::paused();
-        self.glyph(ui, Rect::sized(area.right - 44, area.top + 15, 32, 32), Action::Stop, art::CROSS, false, true);
-        self.glyph(ui, Rect::sized(area.right - 80, area.top + 15, 32, 32), Action::Pause, if paused { art::PLAY } else { art::PAUSE }, false, true);
-        let (left, right) = (area.left + 16, area.right - 94);
-        let mut title = job.title.clone();
-        if job.waiting > 0 {
-            title += &format!(", danach {}", count(job.waiting, "weiterer Auftrag", "weitere Aufträge"));
-        }
-        ui.text(Rect::new(left, area.top + 6, right - 190, area.top + 28), INK, &title);
-        let progress = &job.progress;
-        let (done, all) = if progress.all_bytes > 0 { (progress.bytes, progress.all_bytes) } else { (progress.files, progress.all_files.max(1)) };
-        let rest = if paused { "Angehalten".into() } else if job.question.is_some() { "Wartet auf dich".into() } else { remaining(job.worked, done, all) };
-        ui.write(Font::Normal, Rect::new(right - 190, area.top + 6, right, area.top + 28), MUTED, &rest, RIGHT);
-        let bar = Rect::new(left, area.top + 32, right, area.top + 38);
-        ui.bar(&bar, done, all, ACCENT);
-        let (files, now) = (format!("{} von {}", number(progress.files), number(progress.all_files)), text(name(&job.now)));
-        ui.text(Rect::new(left, area.top + 40, right, area.top + 60), MUTED, &format!("{files}   {now}"));
-    }
     /// Karte in der Mitte, alles dahinter ist solange gesperrt.
     fn card(&self, ui: &mut Ui, width: i32, height: i32) -> Rect {
         let client = ui.client;
@@ -880,19 +862,6 @@ pub fn crumbs(place: &Place) -> Vec<(String, Place)> {
     }
     all.reverse();
     all
-}
-fn remaining(worked: u64, done: u64, all: u64) -> String {
-    // In den ersten Augenblicken wäre es nur geraten.
-    if worked < 1500 || done == 0 {
-        return String::new();
-    }
-    let seconds = (u128::from(worked) * u128::from(all.saturating_sub(done)) / u128::from(done) / 1000) as u64;
-    match seconds {
-        0..=9 => "Gleich fertig".into(),
-        10..=59 => format!("Noch etwa {} Sekunden", seconds.next_multiple_of(10)),
-        60..=3599 => format!("Noch etwa {}", count(seconds.div_ceil(60) as usize, "Minute", "Minuten")),
-        _ => format!("Noch etwa {}", count(seconds.div_ceil(3600) as usize, "Stunde", "Stunden")),
-    }
 }
 /// Bricht einen langen Namen um, auch mitten im Wort.
 fn wrap(ui: &Ui, text: &str, width: i32) -> Vec<String> {

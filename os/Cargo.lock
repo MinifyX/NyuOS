@@ -207,6 +207,7 @@ dependencies = [
  "nt",
  "ordner",
  "papierkorb",
+ "restzeit",
 ]
 
 [[package]]
@@ -628,6 +629,10 @@ dependencies = [
  "client",
  "nt",
 ]
+
+[[package]]
+name = "restzeit"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "riched20"
