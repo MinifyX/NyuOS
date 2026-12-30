@@ -77,11 +77,13 @@ pub struct Dc {
     pub watch: (bool, Rect),
     /// Zeichnet nicht, sondern schreibt mit.
     pub record: Option<Box<meta::Record>>,
+    /// Aus `CreateDC` für einen Drucker
+    pub paper: Option<Box<print::Paper>>,
 }
 impl Dc {
     pub fn new(bitmap: u64, origin: (i32, i32), visible: Option<Vec<Rect>>) -> Self {
         Dc { bitmap, scale: Scale::ONE, origin, visible, changed: Rect::default(), palette: stock(15), state: State::new(), saved: Vec::new(),
-            floor: 0, display: false, watch: (false, Rect::default()), record: None }
+            floor: 0, display: false, watch: (false, Rect::default()), record: None, paper: None }
     }
     /// Rechteck im Bild in echten Punkten
     pub fn rect(&self, rect: &Rect) -> Rect {
@@ -165,6 +167,9 @@ impl Gdi {
         if dc.display && told {
             return region::within(&region, &[Rect::new(0, 0, screen()[0] as i32, screen()[1] as i32)]);
         }
+        if let Some(paper) = &dc.paper {
+            return region::within(&region, &[Rect::new(0, 0, paper.size.0, paper.size.1)]);
+        }
         let Some(bitmap) = self.bitmap(bitmap) else { return Vec::new() };
         region.iter_mut().for_each(|part| *part = scale.rect(part));
         region::within(&region, &[Rect::new(0, 0, bitmap.width, bitmap.height)])
@@ -183,7 +188,9 @@ impl Gdi {
         }
         let bitmap = dc.bitmap;
         let mut cache = core::mem::take(&mut self.cache);
-        if let Some(bitmap) = self.bitmap(bitmap) {
+        if let Some(paper) = self.dc(handle).and_then(|dc| dc.paper.as_mut()) {
+            paper.raster(&region, &mut cache, &mut work);
+        } else if let Some(bitmap) = self.bitmap(bitmap) {
             let mut canvas = Canvas::new(bitmap);
             for part in &region {
                 work(&mut canvas.clipped(part), &mut cache);
@@ -213,7 +220,7 @@ impl Gdi {
         (found.style & 15 != 5).then_some((found, mode))
     }
     fn is_two_colored(&mut self, handle: u64) -> bool {
-        let Some(bitmap) = self.dc(handle).map(|dc| dc.bitmap) else { return false };
+        let Some(bitmap) = self.dc(handle).filter(|dc| dc.paper.is_none()).map(|dc| dc.bitmap) else { return false };
         self.bitmap(bitmap).is_some_and(|bitmap| bitmap.is_mono())
     }
     /// Pinsel mit den Farben und dem Anfang des Musters in dieser Zeichenfläche
@@ -260,6 +267,9 @@ impl Gdi {
     }
     /// Füllt ein Rechteck in echten Punkten, verknüpft wie bei `SetROP2`.
     pub fn flood(&mut self, handle: u64, area: &Rect, brush: &Brush, mode: u32) {
+        if self.is_paper(handle) && self.paper_flood(handle, area, brush, mode) {
+            return;
+        }
         let Some(scale) = self.dc(handle).map(|dc| dc.scale) else { return };
         self.paint(handle, area, |canvas, _| canvas.rows(area, |y, first, row| {
             if let (Brush::Solid(color), 13) = (brush, mode) {
@@ -282,6 +292,11 @@ impl Gdi {
         if recording {
             // Hier zählt nur, wie weit sie reicht.
             return self.paint(handle, &path.bounds(), |_, _| {});
+        }
+        if let (true, Brush::Solid(color)) = (self.is_paper(handle), brush) {
+            if self.paper_shape(handle, &path, *color, mode, even) {
+                return;
+            }
         }
         let bounds = region::bounds(&self.region(handle));
         let mask = path.fill_by(&bounds, even);
@@ -310,6 +325,9 @@ impl Gdi {
         let steps = dx.abs().max(dy.abs());
         let (pattern, start) = (pen.pattern(), *step);
         *step += steps;
+        if self.is_paper(handle) && self.paper_line(handle, pen, mode, from, to, back, start) {
+            return;
+        }
         // Bei einer ungeraden Zahl werden beim zweiten Mal aus Strichen Lücken.
         let whole = 2 * pattern.iter().sum::<i64>();
         let color = |i: i64| {
@@ -370,6 +388,18 @@ impl Gdi {
             }
             return 1;
         }
+        if self.is_paper(handle) {
+            if let Some((pen, _)) = &pen {
+                let line = Brush::Solid(pen.color);
+                let (top, bottom) = (Rect { bottom: inner.top, ..area }, Rect { top: inner.bottom.max(inner.top), ..area });
+                let (left, right) = (Rect { left: area.left, right: inner.left, ..inner }, Rect { left: inner.right.max(inner.left), right: area.right, ..inner });
+                [top, bottom, left, right].iter().filter(|part| !part.is_empty()).for_each(|part| self.flood(handle, part, &line, mode));
+            }
+            if !inner.is_empty() {
+                self.flood(handle, &inner, &brush, mode);
+            }
+            return 1;
+        }
         self.paint(handle, &area, |canvas, _| {
             canvas.rows(&area, |y, first, row| {
                 for (x, pixel) in (first..).zip(row) {
@@ -416,7 +446,7 @@ pub extern "system" fn CreateCompatibleDC(dc: u64) -> u64 {
     gdi.add(Object::Dc(Dc::new(stock(STOCK), (0, 0), None)))
 }
 /// Zum Nachfragen, wie der Bildschirm ist. Darauf zu zeichnen, ohne ein Fenster zu haben, geht nicht: Es landet im Nichts.
-unsafe fn screen_dc(driver: Option<Vec<u16>>, device: Option<Vec<u16>>) -> u64 {
+unsafe fn screen_dc(driver: Option<Vec<u16>>, device: Option<Vec<u16>>, mode: *const u8, narrow: bool) -> u64 {
     let is = |name: &Option<Vec<u16>>, wanted: &str| {
         let name = name.as_deref().unwrap_or_default();
         name.get(..wanted.len()).is_some_and(|start| start.iter().zip(wanted.bytes()).all(|(&unit, c)| (unit as u8).eq_ignore_ascii_case(&c) && unit < 128))
@@ -424,27 +454,30 @@ unsafe fn screen_dc(driver: Option<Vec<u16>>, device: Option<Vec<u16>>) -> u64 {
     if is(&driver, "DISPLAY") || is(&driver, r"\\.\DISPLAY") || driver.is_none() && is(&device, r"\\.\DISPLAY") {
         return gdi().add(Object::Dc(Dc { display: true, ..Dc::new(stock(STOCK), (0, 0), None) }));
     }
-    client::set_last_error(1801); // Den Drucker gibt es nicht.
-    0
+    let printer = print::open(device.as_deref().unwrap_or_default(), mode, narrow);
+    if printer == 0 {
+        client::set_last_error(1801); // Den Drucker gibt es nicht.
+    }
+    printer
 }
 unsafe fn name<T: Copy + Default + PartialEq>(text: *const T, change: impl Fn(&[T]) -> Vec<u16>) -> Option<Vec<u16>> {
     (!text.is_null()).then(|| change(base::text::slice(text)))
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateDCW(driver: *const u16, device: *const u16, _port: u64, _mode: u64) -> u64 {
-    screen_dc(name(driver, |text| text.to_vec()), name(device, |text| text.to_vec()))
+pub unsafe extern "system" fn CreateDCW(driver: *const u16, device: *const u16, _port: u64, mode: *const u8) -> u64 {
+    screen_dc(name(driver, |text| text.to_vec()), name(device, |text| text.to_vec()), mode, false)
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateDCA(driver: *const u8, device: *const u8, _port: u64, _mode: u64) -> u64 {
+pub unsafe extern "system" fn CreateDCA(driver: *const u8, device: *const u8, _port: u64, mode: *const u8) -> u64 {
     let change = |text: &[u8]| base::text::utf16(base::text::from_ansi(text)).collect();
-    screen_dc(name(driver, change), name(device, change))
+    screen_dc(name(driver, change), name(device, change), mode, true)
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateICW(driver: *const u16, device: *const u16, port: u64, mode: u64) -> u64 {
+pub unsafe extern "system" fn CreateICW(driver: *const u16, device: *const u16, port: u64, mode: *const u8) -> u64 {
     CreateDCW(driver, device, port, mode)
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateICA(driver: *const u8, device: *const u8, port: u64, mode: u64) -> u64 {
+pub unsafe extern "system" fn CreateICA(driver: *const u8, device: *const u8, port: u64, mode: *const u8) -> u64 {
     CreateDCA(driver, device, port, mode)
 }
 #[bridge::export]
@@ -510,7 +543,7 @@ pub extern "system" fn SelectObject(handle: u64, object: u64) -> u64 {
         Kind::Bitmap if dc.visible.is_some() => return 0,
         Kind::Bitmap => {
             // Auch in etwas, das nur mitschreibt, passt keins.
-            if dc.record.is_some() || dc.display || strange {
+            if dc.record.is_some() || dc.paper.is_some() || dc.display || strange {
                 return 0;
             }
             dc.scale = scale.unwrap_or_default();
@@ -539,6 +572,7 @@ pub extern "system" fn GetDeviceCaps(dc: u64, index: i32) -> i32 {
         None => return curves::missing(),
         // In einer WMF gibt es kein Gerät.
         Some(dc) if dc.record.as_ref().is_some_and(|record| record.is_old()) => return if index == 2 { 5 } else { 0 },
+        Some(Dc { paper: Some(paper), .. }) => return print::caps(paper, index),
         _ => {}
     }
     match index {
@@ -679,6 +713,10 @@ pub extern "system" fn SetPixel(handle: u64, x: i32, y: i32, color: u32) -> u32 
         gdi.paint(handle, &area, |_, _| {});
         return color & 0xff_ffff;
     }
+    if gdi.is_paper(handle) {
+        gdi.flood(handle, &area, &Brush::Solid(own), 13);
+        return swap(own);
+    }
     let mut drawn = INVALID;
     gdi.paint(handle, &area, |canvas, _| {
         canvas.fill(&area, own);
@@ -697,6 +735,9 @@ pub extern "system" fn GetPixel(handle: u64, x: i32, y: i32) -> u32 {
     let Some(dc) = gdi.dc(handle) else { return INVALID };
     let (area, bitmap) = (dc.point(x, y), dc.bitmap);
     let (x, y) = (area.left, area.top);
+    if dc.paper.is_some() {
+        return INVALID;
+    }
     if !region.iter().any(|r| r.contains(x, y)) {
         return INVALID;
     }
@@ -710,6 +751,16 @@ pub extern "system" fn PatBlt(dc: u64, x: i32, y: i32, width: i32, height: i32, 
     }
     let mut gdi = gdi();
     let Some(area) = gdi.dc(dc).map(|dc| dc.rect(&Rect::new(x, y, x.saturating_add(width), y.saturating_add(height)))) else { return 0 };
+    if gdi.is_paper(dc) {
+        let color = match gdi.brush_of(dc) {
+            Brush::Solid(color) => Some(color),
+            _ => (!matches!(code >> 16 & 0xff, 0xf0 | 0x5a | 0xa0 | 0xfa)).then_some(0),
+        };
+        if let Some((mix, color)) = color.and_then(|color| print::filled(code, color)) {
+            gdi.paper_fill(dc, &area, mix, color);
+            return 1;
+        }
+    }
     gdi.transfer(dc, &area, code, |_| |_| Some(0))
 }
 /// Füllt mit einem Pinsel, der nicht ausgewählt sein muss. Dafür ruft die `user32` an.
@@ -833,7 +884,7 @@ impl Link {
     fn new(gdi: &mut Gdi, to: u64, area: &Rect, from: u64, source: &Rect) -> Option<Self> {
         let mut mono = |handle: u64| {
             let bitmap = gdi.dc(handle)?.bitmap;
-            Some(gdi.bitmap(bitmap)?.is_mono())
+            Some(gdi.bitmap(bitmap)?.is_mono() && !gdi.is_paper(handle))
         };
         let (thin, thick) = (mono(from)?, mono(to)?);
         // Hat die Quelle nur zwei Farben, wird die weiß, die dem Hintergrund näher ist.
@@ -896,6 +947,11 @@ pub extern "system" fn StretchBlt(to: u64, x: i32, y: i32, width: i32, height: i
     let (source, area) = (stretched(from_x, from_y, from_width, from_height), stretched(x, y, width, height));
     let Some(link) = Link::new(&mut gdi, to, &area, from, &source) else { return curves::missing() };
     if link.area.is_empty() || link.ends[1].iter().any(|side| side.wide == 0) {
+        return 1;
+    }
+    if let (true, Some(mix)) = (gdi.is_paper(to), print::copied(code)) {
+        let size = (link.ends[1][0].wide, link.ends[1][1].wide);
+        gdi.paper_image(to, &link.area, size, link.mirrored, mix, 255, |x, y| link.pixel(x, y).map_or((0, 0), |pixel| (pixel, 255)));
         return 1;
     }
     if !link.inside.is_empty() && gdi.dc(to).is_some_and(|dc| dc.visible.is_some()) && link.mirrored == [false; 2] && soft(&link.ends[0], &link.ends[1], code) {
@@ -979,6 +1035,9 @@ pub unsafe extern "system" fn PlgBlt(to: u64, corners: *const Point, from: u64, 
 #[bridge::export]
 pub extern "system" fn ExtFloodFill(handle: u64, x: i32, y: i32, color: u32, kind: u32) -> i32 {
     let mut gdi = gdi();
+    if gdi.is_paper(handle) {
+        return 0;
+    }
     if gdi.is_recording(handle) {
         let at = if gdi.is_flat(handle) { gdi.dc(handle).map_or((x, y), |dc| dc.place(x, y)) } else { (x, y) };
         gdi.note(handle, 53, &[at.0, at.1, color as i32, kind as i32]);
@@ -1031,6 +1090,15 @@ pub extern "system" fn FloodFill(dc: u64, x: i32, y: i32, color: u32) -> i32 {
 fn blend(gdi: &mut Gdi, dc: u64, area: &Rect, (from_width, from_height): (i32, i32), ready: bool, opacity: u32,
     pixel: impl Fn(i32, i32) -> u32) {
     let Some((area, scale)) = gdi.dc(dc).map(|dc| (dc.rect(area), dc.scale)).filter(|found| !found.0.is_empty()) else { return };
+    if gdi.is_paper(dc) {
+        return gdi.paper_image(dc, &area, (from_width, from_height), [false; 2], pdf::Mix::Cover, opacity.min(255) as u8, |x, y| {
+            let value = pixel(x, y);
+            let own = value >> 24;
+            // Im PDF steht jede Farbe so da, als deckte sie ganz.
+            let color = if ready && own != 0 { [16, 8, 0].iter().fold(0, |all, &shift| all | ((value >> shift & 255) * 255 / own).min(255) << shift) } else { value & 0xff_ffff };
+            (color, own as u8)
+        });
+    }
     let (width, height) = (area.width(), area.height());
     // Punkt auf Punkt ist der häufigste Fall, und die Rechnung darunter kostet das Zwanzigfache. Heraus kommt dasselbe.
     if (width, height) == (from_width, from_height) {
@@ -1168,6 +1236,12 @@ pub extern "system" fn GdiTransparentBlt(to: u64, x: i32, y: i32, width: i32, he
     let mut gdi = gdi();
     let (source, area) = (Rect::sized(from_x, from_y, from_width, from_height), Rect::sized(x, y, width, height));
     let Some(link) = Link::new(&mut gdi, to, &area, from, &source) else { return 0 };
+    if gdi.is_paper(to) {
+        let size = (link.ends[1][0].wide, link.ends[1][1].wide);
+        let shown = |pixel: &u32| pixel & 0xff_ffff != swap(missing);
+        gdi.paper_image(to, &link.area, size, link.mirrored, pdf::Mix::Cover, 255, |x, y| link.pixel(x, y).filter(shown).map_or((0, 0), |pixel| (pixel, 255)));
+        return 1;
+    }
     let (across, down, link) = (link.way(0), link.way(1), &link);
     gdi.transfer(to, &link.area, 0xcc_0020, |y| {
         let y = down(y);
@@ -1194,6 +1268,13 @@ pub unsafe extern "system" fn StretchDIBits(dc: u64, x: i32, y: i32, width: i32,
     let mirrored = [flipped[0] != (from_width < 0), flipped[1] != (from_height < 0)];
     let (left, top) = (from[0].place.0, from[1].place.0);
     let (inside, area) = (Rect::new(0, 0, source.width, source.height), scale.rect(&area).meet(&EVERYWHERE));
+    if let (true, Some(mix)) = (gdi.is_paper(dc), print::copied(code)) {
+        gdi.paper_image(dc, &area, (from[0].wide, from[1].wide), mirrored, mix, 255, |x, y| {
+            let (x, y) = (x.saturating_add(left), y.saturating_add(top));
+            if inside.contains(x, y) { (source.at(x, y), 255) } else { (0, 0) }
+        });
+        return lines;
+    }
     if shown && mirrored == [false; 2] && soft(&to, &from, code) {
         let (across, down) = (finely(to[0]), finely(to[1]));
         // Nur was übertragen wird, darf hineinspielen.

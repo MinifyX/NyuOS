@@ -13,5 +13,6 @@ bridge = { path = "../bridge" }
 base = { path = "../base" }
 client = { path = "../client" }
 grafik = { path = "../../grafik" }
+pdf = { path = "../../pdf" }
 truetype = { path = "../../truetype" }
 nt = { path = "../../nt" }

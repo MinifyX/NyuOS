@@ -16,6 +16,7 @@ mod meta;
 mod object;
 mod palette;
 mod player;
+mod print;
 mod region;
 mod remains;
 mod space;

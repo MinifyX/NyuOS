@@ -126,6 +126,21 @@ impl Path {
         (self.start, self.last) = (work(self.start), work(self.last));
         self
     }
+    /// Jeder Umriss als Folge seiner Ecken, zum Weitergeben an etwas, das selbst füllt
+    pub fn figures(&self) -> Vec<Vec<(i32, i32)>> {
+        let mut all: Vec<Vec<(i32, i32)>> = Vec::new();
+        for &[a, b, c, d] in &self.edges {
+            match all.last_mut().filter(|figure| figure.last() == Some(&(a, b))) {
+                Some(figure) => figure.push((c, d)),
+                // Bei einem Loch kommen die Stücke von hinten nach vorn.
+                None => match all.last_mut().filter(|figure| figure.first() == Some(&(c, d)) && figure.last() != Some(&(c, d))) {
+                    Some(figure) => figure.insert(0, (a, b)),
+                    None => all.push(vec![(a, b), (c, d)]),
+                },
+            }
+        }
+        all
+    }
     /// So viele Abtastzeilen schneiden die Kanten zusammen.
     pub fn cost(&self) -> usize {
         self.edges.iter().map(|edge| (edge[1].abs_diff(edge[3]) / (ONE / STEPS) as u32) as usize + 1).sum()

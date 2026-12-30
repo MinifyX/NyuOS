@@ -167,7 +167,7 @@ fn date(time: u64) -> String {
 
 // ---- Zeichnen ----
 
-unsafe fn write(dc: u64, font: u64, area: &Rect, ink: u32, text: &str, format: u32) {
+pub unsafe fn write(dc: u64, font: u64, area: &Rect, ink: u32, text: &str, format: u32) {
     let text = units(text);
     SelectObject(dc, font);
     SetTextColor(dc, color(ink));
@@ -175,9 +175,9 @@ unsafe fn write(dc: u64, font: u64, area: &Rect, ink: u32, text: &str, format: u
     DrawTextW(dc, text.as_ptr(), text.len() as i32, &mut { *area }, format | 0x8800);
 }
 const LEFT: u32 = 0x24;
-const CENTER: u32 = 0x25;
+pub const CENTER: u32 = 0x25;
 const RIGHT: u32 = 0x26;
-unsafe fn normal() -> u64 {
+pub unsafe fn normal() -> u64 {
     GetStockObject(17)
 }
 /// Selbst gezeichnetes Bild auf einer Fläche dieser Farbe
@@ -222,7 +222,7 @@ unsafe fn photo(dc: u64, area: &Rect, image: &Picture, back: u32, radius: i32, w
     NyuDrawPixels(dc, area, all.as_ptr(), width, height);
 }
 /// Erst im Speicher, sonst flackert es.
-unsafe fn paint(window: u64, work: impl FnOnce(u64, Rect)) {
+pub unsafe fn paint(window: u64, work: impl FnOnce(u64, Rect)) {
     let mut info = Paint::default();
     let screen = BeginPaint(window, &mut info);
     let area = size(window);

@@ -110,6 +110,19 @@ fn simple(data: &[u8], contours: usize, dots: &mut Vec<Dot>) -> Option<()> {
     dots.last_mut()?.last = true;
     Some(())
 }
+/// Die Nummern der Teile, wenn der Umriss aus anderen besteht
+pub fn parts(data: &[u8]) -> Vec<u16> {
+    let (mut all, mut at) = (Vec::new(), 10);
+    while i16_at(data, 0) < 0 && at + 4 <= data.len() && all.len() < MOST as usize {
+        let flags = u16_at(data, at);
+        all.push(u16_at(data, at + 2) as u16);
+        at += 4 + if flags & 1 != 0 { 4 } else { 2 } + match flags & 0xc8 { 0x80.. => 8, 0x40.. => 4, 0x08.. => 2, _ => 0 };
+        if flags & 0x20 == 0 {
+            break;
+        }
+    }
+    all
+}
 fn combined(font: &Font, data: &[u8], depth: u32, left: &mut u32, dots: &mut Vec<Dot>) {
     const WORDS: usize = 1;
     const OFFSETS: usize = 2;
