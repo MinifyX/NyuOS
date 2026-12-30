@@ -662,10 +662,13 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
+| 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
 | 4 | Microsoft Office | Vorarbeiten fertig | siehe „Microsoft Office“ in Abschnitt 15 |
 | 5 | Microsoft Store | offen | Der Store selbst läuft nicht. Zu klären ist, wie Programme von dort trotzdem auf NyuOS kommen, ohne die Lizenzprüfung zu umgehen |
 | 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
+
+**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“) und ein einfacher Texteditor (Abschnitt 12, „Editor“). Beide kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
 
 **Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
 
@@ -1297,6 +1300,19 @@ Der Plan dazu:
   - **Entschieden am 25.12.2026:** HEVC (H.265) und AV1 entschlüsselt zuerst die Grafikkarte. Kann sie es nicht oder gibt es noch keinen Treiber dafür, übernimmt FFmpeg auf der CPU. In der VM ist das immer FFmpeg.
   - Zu klären: ob die anderen Formate denselben Weg gehen, dazu Lizenz und Patente (H.264, H.265, HEIC), bevor NyuOS weitergegeben wird. Alles läuft im Prozess ohne Rechte, denn alte Formate sind ein beliebtes Einfallstor.
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
+- **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
+
+### Editor (Wunsch vom 30.12.2026)
+
+Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er öffnet `.txt`, `.log`, `.ini`, `.cfg`, `.md`, `.json`, `.xml`, `.csv`, `.bat` und andere reine Texte, solange niemand ein anderes Programm wählt.
+
+- **Kann:** öffnen, speichern, drucken, rückgängig machen, suchen und ersetzen, Zeilenumbruch, Schrift und Größe, zu einer Zeile springen, Datum einfügen. Mehrere Dateien liegen in Tabs
+- **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
+- **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
+- **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
+- **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
+- **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
+- Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
