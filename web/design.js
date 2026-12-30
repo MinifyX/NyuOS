@@ -163,7 +163,7 @@ for (const slider of all(".regler canvas")) { const draw = regler(slider, quiet,
 const fill = $(".balken i"), percent = $("#prozent"), stage = $("#schritt"), stages = stage.dataset.schritte.split("|");
 let done = 0, shown = 0, before = 0, next = 0, runs = false;
 const load = (time) => {
-  const dt = Math.min(0.05, (time - before) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (time - before) / 1000));
   before = time;
   if (time > next && done < 100) {
     // Wie im System: Laden bis 60, Installieren mit Erwartetem bis 94, fertig erst am Ende
