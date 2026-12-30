@@ -231,6 +231,10 @@ pub extern "C" fn uncaught_exception() -> bool {
 /// Aufruf einer Methode, die es nur in abgeleiteten Klassen gibt
 #[bridge::export]
 pub unsafe extern "C" fn _purecall() -> ! {
+    let handler = ucrt::_get_purecall_handler();
+    if handler != 0 {
+        core::mem::transmute::<usize, unsafe extern "C" fn()>(handler)();
+    }
     file::error_output(b"pure virtual function call\n");
     start::abort()
 }

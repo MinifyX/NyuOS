@@ -109,6 +109,7 @@ mod messages;
 mod automation;
 mod basis;
 mod gaps;
+mod honest;
 mod updater;
 mod music;
 mod setups;
@@ -457,6 +458,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&images::run(), include_str!("images.txt"));
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
+            same(&honest::run(), include_str!("honest.txt"));
             say!("Kleinigkeiten: OK");
         }
         "drucken" => papers::run(),

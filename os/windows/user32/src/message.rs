@@ -65,6 +65,7 @@ pub const WM_LBUTTONDBLCLK: u32 = 0x203;
 pub const WM_RBUTTONDOWN: u32 = 0x204;
 pub const WM_RBUTTONUP: u32 = 0x205;
 pub const WM_MOUSEWHEEL: u32 = 0x20a;
+pub const WM_MOUSEHOVER: u32 = 0x2a1;
 pub const WM_MOUSELEAVE: u32 = 0x2a3;
 pub const EM_REPLACESEL: u32 = 0xc2;
 const SC_CLOSE: u64 = 0xf060;
@@ -100,6 +101,7 @@ pub struct Queue {
     pub active: u64,
     /// Fenster unter der Maus
     pub hover: u64,
+    pub hovers: Option<input::Hover>,
     pub caret: Caret,
     /// Letzte Taste und was sie schreibt, für `TranslateMessage`
     pub typed: (Message, char),
@@ -119,6 +121,7 @@ impl Queue {
     pub fn forget(&mut self, window: u64) {
         self.posted.retain(|entry| entry.0.window != window as nt::Word);
         self.timers.retain(|timer| timer.window != window);
+        self.hovers = self.hovers.filter(|hovers| hovers.window != window);
         for place in [&mut self.focus, &mut self.active, &mut self.hover] {
             if *place == window {
                 *place = 0;
@@ -447,6 +450,9 @@ unsafe fn convert(entry: [u64; 6]) {
                 (target, (place.0 - corner.0, place.1 - corner.1), captured)
             };
             hover(target);
+            if let Some(hovers) = &mut state().queue().hovers {
+                hovers.moved(place);
+            }
             if !captured {
                 let screen = pack(place.0, place.1);
                 let hit = send(target, WM_NCHITTEST, 0, screen);
@@ -517,7 +523,9 @@ unsafe fn hover(window: u64) {
     }
     let left = {
         let mut state = state();
-        state.queue().hover = window;
+        let queue = state.queue();
+        queue.hover = window;
+        queue.hovers = queue.hovers.filter(|hovers| hovers.window == window);
         let tracked = state.windows.get_mut(&old).filter(|_| old != window)
             .is_some_and(|window| core::mem::take(&mut window.track));
         tracked.then_some(old)
@@ -624,6 +632,20 @@ pub unsafe fn next(filter: &Filter, remove: bool) -> Result<Message, u64> {
                 return Ok(message);
             }
             deadline = deadline.min(timer.next);
+        }
+        if let Some(hovers) = state.queue().hovers {
+            let (keys, corner) = (state.queue().keys, state.on_screen(hovers.window).unwrap_or((0, 0)));
+            let (first, second) = hovers.message(&keys, corner);
+            let message = make(hovers.window as nt::Word, WM_MOUSEHOVER, first as nt::Word, second as nt::SignedWord);
+            if filter.takes(state, &message) {
+                if hovers.next <= time {
+                    if remove {
+                        state.queue().hovers = None;
+                    }
+                    return Ok(message);
+                }
+                deadline = deadline.min(hovers.next);
+            }
         }
         if !blink {
             return Err(deadline);

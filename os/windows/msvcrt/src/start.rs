@@ -272,6 +272,7 @@ pub extern "C" fn atexit(work: Work) -> i32 {
 /// Führt alles aus, was für das Ende angemeldet ist, und kehrt zurück.
 #[bridge::export]
 pub unsafe extern "C" fn _cexit() {
+    ucrt::clean_last_thread();
     loop {
         // Ein Aufräumer darf selbst noch etwas anmelden, deshalb ohne Sperre aufrufen.
         let next = AT_EXIT.lock().pop();

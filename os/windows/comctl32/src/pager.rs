@@ -163,7 +163,7 @@ pub unsafe extern "system" fn button(handle: u64, message: u32, first: u64, seco
         0x200 => {
             let inside = size(handle).contains(low(second), high(second));
             if inside && with(pager, |pager| pager.hot.is_none()) == Some(true) {
-                TrackMouseEvent(&Track { size: 24, flags: 2, window: handle as nt::Word, time: 0 });
+                TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window: handle as nt::Word, time: 0 });
                 // Mit PGS_AUTOSCROLL reicht es, die Maus darauf zu lassen.
                 if style(pager) & AUTO != 0 {
                     SetTimer(handle, 1, 400, 0);

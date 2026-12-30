@@ -715,7 +715,7 @@ unsafe fn hover(handle: u64, part: Part) {
     if with(handle, |calendar| core::mem::replace(&mut calendar.hot, hot) != hot) == Some(true) {
         repaint(handle);
         if hot != Part::Outside {
-            TrackMouseEvent(&Track { size: 24, flags: 2, window: handle as nt::Word, time: 0 });
+            TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window: handle as nt::Word, time: 0 });
         }
     }
 }

@@ -108,6 +108,8 @@ struct Own {
     uncaught: i32,
     float_error: i32,
     signal_details: nt::Word,
+    /// Wen dieser Thread bei falschen Angaben ruft
+    wrong: usize,
     /// Texte, die bis zum nächsten Aufruf gelten
     digits: alloc::vec::Vec<u8>,
     wide_message: alloc::vec::Vec<u16>,

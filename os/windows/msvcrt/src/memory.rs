@@ -11,7 +11,12 @@ fn checked(pointer: *mut u8) -> *mut u8 {
 }
 #[bridge::export]
 pub unsafe extern "C" fn malloc(size: usize) -> *mut u8 {
-    checked(ntdll::RtlAllocateHeap(heap(), 0, size))
+    loop {
+        let block = ntdll::RtlAllocateHeap(heap(), 0, size);
+        if !block.is_null() || !ucrt::finds_memory(size) {
+            return checked(block);
+        }
+    }
 }
 #[bridge::export]
 pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut u8 {

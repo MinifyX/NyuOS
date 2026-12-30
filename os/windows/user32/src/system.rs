@@ -218,6 +218,9 @@ fn is_change(action: u32) -> bool {
         | 0x2a | 0x2c | 0x2e | 0x2f | 0x31 | 0x33 | 0x35 | 0x37 | 0x39 | 0x3b | 0x3d | 0x3f | 0x41 | 0x43 | 0x45 | 0x47 | 0x49 | 0x4b | 0x4c | 0x4d | 0x4e
         | 0x51 | 0x55 | 0x57 | 0x58 | 0x5a | 0x5b | 0x5d | 0x61 | 0x63 | 0x65 | 0x67 | 0x69 | 0x6b | 0x6d | 0x6f | 0x71 | 0x75 | 0x77) || action >= 0x1000 && action % 2 == 1
 }
+fn moves() -> u32 {
+    u32::from(desktop()[23] & nt::option::BAR_CALM == 0)
+}
 unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i32 {
     if is_change(action) && is_forbidden(nt::job::NO_PARAMETERS) {
         return fail(ERROR_ACCESS_DENIED);
@@ -249,8 +252,17 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         0x200a => target.cast::<u32>().write(2),
         // Kontrast der Glättung, die Vorgabe von Windows
         0x200c => target.cast::<u32>().write(1400),
-        // Menüs rechtsbündig, Bildschirmleser, Bildschirmschoner, Animationen: nichts davon
-        0x1b | 0x46 | 0x10 | 0x72 | 0x1002 | 0x1042 => target.cast::<u32>().write(0),
+        // Menüs, Listen, Hinweise und Inhalt von Fenstern bewegen sich, außer der Benutzer will weniger davon. Browser lassen danach auch Seiten ruhen.
+        0x1002 | 0x1004 | 0x1006 | 0x1012 | 0x1014 | 0x1016 | 0x1018 | 0x1042 => target.cast::<u32>().write(moves()),
+        // Dasselbe beim Verkleinern, mit der Größe davor
+        0x48 => target.add(4).cast::<u32>().write(moves()),
+        // Flache Menüs
+        0x103e => target.cast::<u32>().write(1),
+        // So weit darf die Maus wandern und so lange muss sie bleiben, damit sie verweilt
+        0x62 | 0x64 => target.cast::<u32>().write(crate::input::HOVER_AREA as u32),
+        0x66 => target.cast::<u32>().write(crate::input::HOVER_TIME),
+        // Menüs rechtsbündig, Bildschirmleser, Bildschirmschoner: nichts davon
+        0x1b | 0x46 | 0x10 | 0x72 => target.cast::<u32>().write(0),
         // Bildschirm ohne Taskleiste
         0x30 => target.cast::<Rect>().write(work_area()),
         // Breite des Schreibstrichs. Firefox fragt nicht danach und zeichnet immer einen Punkt.

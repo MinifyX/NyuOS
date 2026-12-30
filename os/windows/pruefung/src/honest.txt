@@ -1,0 +1,46 @@
+ohne Sicherung: 1 0, alt zwei, neu -, sicherung -
+mit Sicherung: 1 0, alt zwei, neu -, sicherung eins
+Sicherung gibt es schon: 1 0, alt zwei, neu -, sicherung eins
+alt fehlt: 0 2, alt -, neu zwei, sicherung -
+alt fehlt, mit Sicherung: 0 2, alt -, neu zwei, sicherung -
+neu fehlt: 0 2, alt eins, neu -, sicherung -
+neu fehlt, mit Sicherung: 0 2, alt eins, neu -, sicherung -
+Schalter 1: 1 0, alt zwei, neu -, sicherung -
+Schalter 2: 1 0, alt zwei, neu -, sicherung -
+Schalter 4: 1 0, alt zwei, neu -, sicherung -
+Schalter 7: 1 0, alt zwei, neu -, sicherung -
+Schalter 8: 0 87, alt eins, neu zwei, sicherung -
+alt ist schreibgeschützt: 0 5, alt eins, neu zwei, sicherung -
+neu ist schreibgeschützt: 0 5, alt eins, neu zwei, sicherung -
+Sicherung im fehlenden Ordner: 0 1175, alt eins, neu zwei, sicherung -
+versteckt: 1 0, alt zwei, neu -, sicherung eins
+Merkmale: alt 2, Sicherung 2
+Tage: alt (150000, 150003)
+alt offen 0 false: 0 32, alt eins, neu zwei
+alt offen 0 true: 0 32, alt eins, neu zwei
+alt offen 3 false: 0 32, alt eins, neu zwei
+alt offen 3 true: 0 32, alt eins, neu zwei
+neu offen 0 false: 0 32, alt eins, neu zwei
+neu offen 0 true: 0 32, alt eins, neu zwei
+neu offen 3 false: 0 32, alt eins, neu zwei
+neu offen 3 true: 0 32, alt eins, neu zwei
+Angabe 1042: 1 1
+Angabe 1002: 1 1
+Angabe 1004: 1 1
+Angabe 1006: 1 1
+Angabe 1012: 1 1
+Angabe 1014: 1 1
+Angabe 1016: 1 1
+Angabe 1018: 1 1
+Angabe 103e: 1 1
+Angabe 62: 1 4
+Angabe 64: 1 4
+Angabe 66: 1 400
+Verkleinern: 1 [8, 1]
+Maus verfolgen 40000000: 1 0 0 0 0
+Maus verfolgen 2: 0 87 2 0 5
+Maus verfolgen 1: 0 1400 1 0 5
+Maus verfolgen 2: 0 1400 2 0 5
+Maus verfolgen 20: 0 1004 20 0 5
+Behandlung: vorher false, gerufen 1, nur im Thread 1
+Kein Speicher: (0, 0), [0, 1] (0, 1), 1

@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Funktionen, die früher Erfolg meldeten und nichts taten. Läuft genauso auf echtem Windows, `honest.txt` ist von dort.
+use alloc::{format, string::String, vec, vec::Vec};
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLastError() -> u32;
+    fn SetLastError(error: u32);
+    fn CloseHandle(handle: nt::Word) -> i32;
+    fn CreateFileW(name: *const u16, access: u32, share: u32, security: nt::Word, action: u32, flags: u32, template: nt::Word) -> nt::Word;
+    fn ReadFile(file: nt::Word, to: *mut u8, size: u32, read: *mut u32, overlapped: nt::Word) -> i32;
+    fn WriteFile(file: nt::Word, from: *const u8, size: u32, written: *mut u32, overlapped: nt::Word) -> i32;
+    fn GetFileTime(file: nt::Word, created: *mut nt::Full, read: *mut nt::Full, written: *mut nt::Full) -> i32;
+    fn SetFileTime(file: nt::Word, created: *const nt::Full, read: *const nt::Full, written: *const nt::Full) -> i32;
+    fn GetTempPathW(size: u32, to: *mut u16) -> u32;
+    fn CreateDirectoryW(name: *const u16, security: nt::Word) -> i32;
+    fn RemoveDirectoryW(name: *const u16) -> i32;
+    fn DeleteFileW(name: *const u16) -> i32;
+    fn GetFileAttributesW(name: *const u16) -> u32;
+    fn SetFileAttributesW(name: *const u16, attributes: u32) -> i32;
+    fn ReplaceFileW(replaced: *const u16, new: *const u16, backup: *const u16, flags: u32, exclude: nt::Word, reserved: nt::Word) -> i32;
+    fn LoadLibraryA(name: *const u8) -> nt::Word;
+    fn GetProcAddress(library: nt::Word, name: *const u8) -> nt::Word;
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn SystemParametersInfoW(action: u32, number: u32, target: *mut u32, change: u32) -> i32;
+    fn TrackMouseEvent(track: *mut Track) -> i32;
+}
+#[repr(C)]
+struct Track {
+    size: u32,
+    flags: u32,
+    window: nt::Word,
+    time: u32,
+}
+const READ: u32 = 0x8000_0000;
+const WRITE: u32 = 0x4000_0000;
+const NONE: nt::Word = nt::Word::MAX;
+
+struct Place(String);
+impl Place {
+    fn of(&self, name: &str) -> Vec<u16> {
+        format!("{}{name}", self.0).encode_utf16().chain([0]).collect()
+    }
+    unsafe fn write(&self, name: &str, text: &str) {
+        let (path, mut done) = (self.of(name), 0);
+        SetFileAttributesW(path.as_ptr(), 0x80);
+        let file = CreateFileW(path.as_ptr(), WRITE, 0, 0, 2, 0x80, 0);
+        assert!(file != NONE && WriteFile(file, text.as_ptr(), text.len() as u32, &mut done, 0) == 1);
+        CloseHandle(file);
+    }
+    unsafe fn read(&self, name: &str) -> String {
+        let file = CreateFileW(self.of(name).as_ptr(), READ, 7, 0, 3, 0, 0);
+        if file == NONE {
+            return String::from("-");
+        }
+        let (mut text, mut done) = (vec![0u8; 100], 0);
+        assert!(ReadFile(file, text.as_mut_ptr(), 100, &mut done, 0) == 1);
+        CloseHandle(file);
+        String::from_utf8_lossy(&text[..done as usize]).into_owned()
+    }
+    /// Ersetzt `alt` durch `neu` und beschreibt, was danach da ist.
+    unsafe fn replace(&self, backup: Option<&str>, flags: u32) -> String {
+        let backup = backup.map(|name| self.of(name));
+        SetLastError(0);
+        let done = ReplaceFileW(self.of("alt").as_ptr(), self.of("neu").as_ptr(), backup.as_ref().map_or(core::ptr::null(), |name| name.as_ptr()), flags, 0, 0);
+        let error = if done == 0 { GetLastError() } else { 0 };
+        format!("{done} {error}, alt {}, neu {}, sicherung {}", self.read("alt"), self.read("neu"), self.read("sicherung"))
+    }
+    unsafe fn fresh(&self) {
+        self.write("alt", "eins");
+        self.write("neu", "zwei");
+        SetFileAttributesW(self.of("sicherung").as_ptr(), 0x80);
+        DeleteFileW(self.of("sicherung").as_ptr());
+    }
+}
+
+unsafe fn replacing(out: &mut String) {
+    let mut buffer = [0u16; 300];
+    let length = GetTempPathW(300, buffer.as_mut_ptr()) as usize;
+    let place = Place(format!("{}ehrlich\\", String::from_utf16_lossy(&buffer[..length])));
+    CreateDirectoryW(place.of("").as_ptr(), 0);
+    let mut line = |what: &str, text: String| *out += &format!("{what}: {text}\n");
+
+    place.fresh();
+    line("ohne Sicherung", place.replace(None, 0));
+    place.fresh();
+    line("mit Sicherung", place.replace(Some("sicherung"), 0));
+    place.fresh();
+    place.write("sicherung", "null");
+    line("Sicherung gibt es schon", place.replace(Some("sicherung"), 0));
+    place.fresh();
+    DeleteFileW(place.of("alt").as_ptr());
+    line("alt fehlt", place.replace(None, 0));
+    line("alt fehlt, mit Sicherung", place.replace(Some("sicherung"), 0));
+    place.fresh();
+    DeleteFileW(place.of("neu").as_ptr());
+    line("neu fehlt", place.replace(None, 0));
+    line("neu fehlt, mit Sicherung", place.replace(Some("sicherung"), 0));
+    for flags in [1, 2, 4, 7, 8] {
+        place.fresh();
+        line(&format!("Schalter {flags}"), place.replace(None, flags));
+    }
+    place.fresh();
+    SetFileAttributesW(place.of("alt").as_ptr(), 1);
+    line("alt ist schreibgeschützt", place.replace(None, 0));
+    place.fresh();
+    SetFileAttributesW(place.of("neu").as_ptr(), 1);
+    line("neu ist schreibgeschützt", place.replace(None, 0));
+    place.fresh();
+    line("Sicherung im fehlenden Ordner", place.replace(Some("gibtesnicht\\sicherung"), 0));
+    // Merkmale und Alter gehören danach zur alten Datei, das Datum der letzten Änderung zur neuen.
+    place.fresh();
+    let times = |name: &str, set: Option<(u64, u64)>| {
+        let file = CreateFileW(place.of(name).as_ptr(), READ | WRITE, 7, 0, 3, 0, 0);
+        let (mut created, mut written) = set.unwrap_or_default();
+        if set.is_some() {
+            assert!(SetFileTime(file, &created, core::ptr::null(), &written) == 1);
+        } else {
+            assert!(GetFileTime(file, &mut created, core::ptr::null_mut(), &mut written) == 1);
+        }
+        CloseHandle(file);
+        (created / 864_000_000_000, written / 864_000_000_000)
+    };
+    let day = |day: u64| day * 864_000_000_000 + 432_000_000_000;
+    times("alt", Some((day(150_000), day(150_001))));
+    times("neu", Some((day(150_002), day(150_003))));
+    SetFileAttributesW(place.of("alt").as_ptr(), 2);
+    line("versteckt", place.replace(Some("sicherung"), 0));
+    line("Merkmale", format!("alt {:x}, Sicherung {:x}", GetFileAttributesW(place.of("alt").as_ptr()) & !0x20, GetFileAttributesW(place.of("sicherung").as_ptr()) & !0x20));
+    SetFileAttributesW(place.of("alt").as_ptr(), 0x80);
+    line("Tage", format!("alt {:?}", times("alt", None)));
+    // Jemand hält eine davon offen.
+    for (name, share) in [("alt", 0), ("alt", 3), ("neu", 0), ("neu", 3)] {
+        for backup in [None, Some("sicherung")] {
+            place.fresh();
+            let file = CreateFileW(place.of(name).as_ptr(), READ, share, 0, 3, 0, 0);
+            let backup = backup.map(|name| place.of(name));
+            let done = ReplaceFileW(place.of("alt").as_ptr(), place.of("neu").as_ptr(), backup.as_ref().map_or(core::ptr::null(), |name| name.as_ptr()), 0, 0, 0);
+            let error = if done == 0 { GetLastError() } else { 0 };
+            CloseHandle(file);
+            line(&format!("{name} offen {share} {}", backup.is_some()), format!("{done} {error}, alt {}, neu {}", place.read("alt"), place.read("neu")));
+        }
+    }
+    for name in ["alt", "neu", "sicherung"] {
+        SetFileAttributesW(place.of(name).as_ptr(), 0x80);
+        DeleteFileW(place.of(name).as_ptr());
+    }
+    RemoveDirectoryW(place.of("").as_ptr());
+}
+
+static SEEN: AtomicU32 = AtomicU32::new(0);
+#[bridge::callback]
+unsafe extern "C" fn wrong(_what: nt::Word, _where: nt::Word, _file: nt::Word, _line: u32, _: nt::Word) {
+    SEEN.fetch_add(1, Relaxed);
+}
+#[bridge::callback]
+unsafe extern "C" fn no_memory(_size: nt::Word) -> i32 {
+    SEEN.fetch_add(1, Relaxed);
+    0
+}
+/// Wen die C-Bibliothek ruft, wenn etwas nicht stimmt
+unsafe fn handlers(out: &mut String) {
+    let library = LoadLibraryA(c"ucrtbase.dll".as_ptr().cast());
+    let find = |name: &core::ffi::CStr| { let found = GetProcAddress(library, name.as_ptr().cast()); assert!(found != 0); found as usize };
+    let set = |name: &core::ffi::CStr, value: usize| core::mem::transmute::<usize, unsafe extern "C" fn(usize) -> usize>(find(name))(value);
+    let call = |name: &core::ffi::CStr| core::mem::transmute::<usize, unsafe extern "C" fn()>(find(name))();
+    let count = || SEEN.swap(0, Relaxed);
+    let wrong = wrong as *const () as usize;
+    *out += &format!("Behandlung: vorher {}, ", set(c"_set_invalid_parameter_handler", wrong) != 0);
+    call(c"_invalid_parameter_noinfo");
+    *out += &format!("gerufen {}, ", count());
+    set(c"_set_thread_local_invalid_parameter_handler", wrong);
+    set(c"_set_invalid_parameter_handler", 0);
+    call(c"_invalid_parameter_noinfo");
+    *out += &format!("nur im Thread {}\n", count());
+    set(c"_set_thread_local_invalid_parameter_handler", 0);
+
+    let malloc = core::mem::transmute::<usize, unsafe extern "C" fn(usize) -> usize>(find(c"malloc"));
+    let mode = core::mem::transmute::<usize, unsafe extern "C" fn(i32) -> i32>(find(c"_set_new_mode"));
+    set(c"_set_new_handler", no_memory as *const () as usize);
+    let huge = usize::MAX / 2 - 4096;
+    let first = (malloc(huge), count());
+    let modes = [mode(1), mode(1)];
+    let second = (malloc(huge), count());
+    *out += &format!("Kein Speicher: {first:?}, {modes:?} {second:?}, {}\n", mode(0));
+    set(c"_set_new_handler", 0);
+}
+
+pub unsafe fn run() -> String {
+    let mut out = String::new();
+    replacing(&mut out);
+    // Animationen: im Fenster, von Menüs, beim Verkleinern (mit Größe davor), von Listen und Hinweisen. Dazu Zeit und Fläche für das Verweilen.
+    for action in [0x1042, 0x1002, 0x1004, 0x1006, 0x1012, 0x1014, 0x1016, 0x1018, 0x103e, 0x62, 0x64, 0x66] {
+        let mut value = 77;
+        let done = SystemParametersInfoW(action, 0, &mut value, 0);
+        out += &format!("Angabe {action:x}: {done} {value}\n");
+    }
+    let mut small = [8, 77];
+    out += &format!("Verkleinern: {} {small:?}\n", SystemParametersInfoW(0x48, 8, small.as_mut_ptr(), 0));
+    let ask = |size: u32, flags: u32, window: nt::Word| {
+        let mut track = Track { size, flags, window, time: 5 };
+        SetLastError(0);
+        let done = TrackMouseEvent(&mut track);
+        format!("{done} {} {:x} {} {}", if done == 0 { GetLastError() } else { 0 }, track.flags, track.window, track.time)
+    };
+    let size = core::mem::size_of::<Track>() as u32;
+    for (size, flags, window) in [(size, 0x4000_0000, 0), (size - 4, 2, 0), (size, 1, 0), (size, 2, 0), (size, 0x20, 0)] {
+        out += &format!("Maus verfolgen {flags:x}: {}\n", ask(size, flags, window));
+    }
+    handlers(&mut out);
+    out
+}
