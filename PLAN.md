@@ -809,7 +809,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Blättern:** Pfeiltasten zeigen die nächste Datei, die Auswahl im Ordner geht mit. Die Nachbarn sind schon vorbereitet. Mehrere gewählte Dateien gibt es auch als Übersicht
   - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
   - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
-- **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo. Reihenfolge nach dem, was schon da ist
+- **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo, freigegeben am 31.12.2026. Reihenfolge nach dem, was schon da ist
   - **VD1: Text und Markdown (`.txt`, `.md`)**, auch `.log`, `.csv`, `.json`, `.ini`. Text zeigt „Dateien“ schon. Neu ist Markdown fertig formatiert, mit Umschalter auf den reinen Text. Abhaken geht in der Vorschau nicht, sie ändert nie etwas
   - **VD2: Excel und Word (`.xlsx`, `.docx`)**, danach `.pptx`, `.odt`, `.ods`. ZIP und XML liest NyuOS schon. Excel zeigt Blätter, Zahlenformate und die gespeicherten Ergebnisse, gerechnet wird nichts. Word zeigt Überschriften, Listen, Tabellen und Bilder in Seiten. Schriften und Umbrüche können vom Original abweichen, das steht klein dabei. Makros laufen nie. Alte `.doc` und `.xls` später
   - **VD3: PDF** mit PDFium, denselben Baustein brauchen Drucken und Texterkennung. Blättern mit Seitenzahl, Text markieren und kopieren. Bei Dateien mit Kennwort fragt die Vorschau danach
@@ -1607,7 +1607,7 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
 
 Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bleiben, denn Windows-Programme brauchen feste Pfade. Tags kommen obendrauf.
 
-**„Dateien“ bleibt der klassische Explorer (Mini, 30.12.2026):** Tabs, Pfad, Ordner, Laufwerke, Spalten und Statuszeile bleiben, wie sie sind. Tags sind nur eine Hilfe zum schnelleren Finden, in „Dateien“ und in der Suche. Wer keine benutzt, merkt nichts davon. Entwurf: `entwuerfe/2026-12-30/tags*.png` im Design-Repo
+**„Dateien“ bleibt der klassische Explorer (Mini, 30.12.2026):** Tabs, Pfad, Ordner, Laufwerke, Spalten und Statuszeile bleiben, wie sie sind. Tags sind nur eine Hilfe zum schnelleren Finden, in „Dateien“ und in der Suche. Wer keine benutzt, merkt nichts davon. Entwurf: `entwuerfe/2026-12-30/tags*.png` im Design-Repo, freigegeben am 31.12.2026
 
 **TG1: Tags von Hand**
 
@@ -1636,7 +1636,7 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **Ab Werk aus,** eingeschaltet je Ordner. Läuft im Leerlauf und am Netzteil wie O2, in einem Prozess ohne Rechte und ohne Netz
 
 - **In Automationen:** „Tag bekommen“ ist ein Auslöser, „Tag setzen“ ein Schritt. Beispiel: Alles mit „Archiv“ geht aufs NAS
-- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Vorher ein Entwurf
+- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Der Entwurf ist freigegeben
 
 ### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
 
