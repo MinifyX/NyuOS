@@ -74,6 +74,11 @@ pub extern "system" fn GetCurrentProcessorNumber() -> u32 {
     unsafe { core::arch::asm!("lsl {0:e}, {0:e}", inout(reg) 0x53 => length, options(nomem, nostack)) };
     length >> 14
 }
+/// Gruppe, Nummer darin und ein Byte frei. Es gibt nur Gruppe 0.
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrentProcessorNumberEx(result: *mut [u8; 4]) {
+    result.write([0, 0, GetCurrentProcessorNumber() as u8, 0]);
+}
 /// Danach sieht jeder Thread, was andere vorher geschrieben haben.
 #[bridge::export]
 pub unsafe extern "system" fn FlushProcessWriteBuffers() {

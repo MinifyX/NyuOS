@@ -452,6 +452,28 @@ fn information(kind: u32) -> Option<&'static str> {
         _ => return None,
     })
 }
+/// Steht in den Angaben zur Version einer Datei. Zu kleiner Platz schneidet ab, wie bei Windows.
+#[bridge::export]
+pub unsafe extern "system" fn VerLanguageNameW(language: u32, buffer: *mut u16, size: u32) -> u32 {
+    let name = match language {
+        0x7 => "Deutsch",
+        0x407 | 0x800 => "Deutsch (Deutschland)",
+        0xc07 => "Deutsch (Österreich)",
+        0x807 => "Deutsch (Schweiz)",
+        0x9 => "Englisch",
+        0x409 => "Englisch (Vereinigte Staaten)",
+        0x809 => "Englisch (Vereinigtes Königreich)",
+        0x40c => "Französisch (Frankreich)",
+        0x400 => "Standardsprache des Prozesses",
+        _ => "Sprachneutral",
+    };
+    if buffer.is_null() || size == 0 {
+        return 0;
+    }
+    let count = name.encode_utf16().take(size as usize - 1).enumerate().map(|(at, unit)| buffer.add(at).write(unit)).count();
+    buffer.add(count).write(0);
+    count as u32
+}
 #[bridge::export]
 pub unsafe extern "system" fn GetLocaleInfoW(_locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32 {
     const AS_NUMBER: u32 = 0x2000_0000;

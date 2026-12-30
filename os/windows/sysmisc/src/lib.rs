@@ -16,6 +16,7 @@ mod printer;
 mod restart;
 mod sessions;
 mod sound;
+mod ticks;
 mod userenv;
 mod version;
 
