@@ -1323,7 +1323,19 @@ Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er 
 - **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
 - **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
 - **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
-- **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
+- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** wie in [UwUNotes](https://github.com/MinifyX/UwUNotes-Client), Schreibweise `Einfach`:
+  - **Bausteine** statt Regex: Zahl, Wort, Irgendwas, Leerzeichen, IP-Adresse, MAC-Adresse, Datum, E-Mail, Eins von, Zeilenanfang, Zeilenende, Neue Zeile, Leere Zeile. Sie stehen als kleine Marken im Suchfeld und sind nummeriert
+  - **Ersetzen** nutzt sie wieder: `{1}`, `{2}`, `{1+10}` rechnet, `{Nr}` zählt durch
+  - Darunter steht in einem Satz, was gesucht wird. Eine **Vorschau** zeigt jeden Treffer vorher und nachher, mit Haken zum Auslassen
+  - **Aus Markierung:** Ein markiertes Beispiel wird zum Muster. Dazu Vorlagen, eigene Muster und zuletzt benutzte
+  - Nichts gefunden: Er zeigt Zeilen, die fast passen, und warum
+  - **Regex** bleibt als zweite Schreibweise, Umschalten übersetzt in beide Richtungen. Ein Muster darf den Editor nie einfrieren
+  - Dieselbe Schreibweise und dieselben Tests wie `simple_pattern` in UwUNotes. Das dortige Paket `regex` kommt nicht mit, die Suche rechnet selbst und immer in linearer Zeit. UwUNotes steht unter GPL-3, NyuOS unter GPL-2 oder neuer: Übernommener Code braucht Minis Freigabe unter unserer Lizenz
+- **Markdown-Vorschau** neben dem Text, rollt mit. Bilder aus dem Netz lädt sie erst auf Klick, Skripte nie
+- **Zeilennummern** und einfache **Farben** für JSON, XML, INI, Batch und Markdown, von selbst passend zur Datei, abschaltbar
+- **Wörter zählen** unten in der Leiste, bei einer Markierung nur diese
+- **Bleibt schlicht:** Beim Öffnen einer Textdatei sieht man nur Text. Nummern und Farben kommen nur bei Dateien, zu denen sie passen, die Vorschau bei Markdown mit einem Klick
+- **Kann nicht:** Schriften und Bilder im Text wie in Word, Projekte und Erweiterungen. Dafür gibt es andere Programme
 - **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
 - Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
 
@@ -1375,7 +1387,7 @@ Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
 - **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
-- **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung, eigene Pinsel lassen sich anlegen. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert
+- **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung. In der Pinselwerkstatt baut man eigene. Photoshop-Pinsel (`.abr`) lassen sich laden, zuerst nur die Pinselspitze: Das Format ist nicht offen beschrieben, Vorlage zum Nachlesen sind Krita und GIMP. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert
 - **Beim Zeichnen:** Linien glätten, am Ende einer Form kurz halten macht sie sauber, Verwischen, Verflüssigen, Symmetrie (zwei Seiten, vier Seiten, Kreis), Farbe auf eine Fläche ziehen zum Füllen, Vorlage daneben anheften
 - **Ebenen:** Deckkraft, Mischarten, Deckendes sperren, Schnittmaske, umsortieren, zusammenlegen
 - **Farben:** Farbkreis, passende Farben dazu, eigene Paletten speichern, Farbverläufe
@@ -1400,6 +1412,13 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 - **G3 Einstellen:** Einstellungen, Bluetooth & Geräte, Grafiktablett: Fläche auf dem Tablett, Bildschirm, Seitenverhältnis halten, Druckkurve mit Probefeld, Tasten belegen, drehen für Linkshänder. Eigene Einstellungen je Programm. Erkannt wird das Tablett von selbst
 - **G4 Von OpenTabletDriver übernehmen:** `settings.json` hineinziehen übernimmt Fläche, Bildschirm, Druckschwelle, Tasten und relativen Modus. Was sich nicht übernehmen lässt, etwa eigene Filter, steht danach mit Namen da. Eigene Gerätebeschreibungen lassen sich genauso laden
 - **Erweiterungen von OpenTabletDriver** sind .NET-Programme. Sie laufen nicht im Kern. Möglich wird das erst mit .NET, dann in einem eigenen Prozess mit wenig Rechten. Ob das geht, ist noch offen
+- **G5 iPad mit Apple Pencil als Grafiktablett (Mini, 30.12.2026, Testgerät iPad mit Pencil Pro):**
+  - **Ohne App:** QR-Code scannen, Safari öffnet eine Seite vom eigenen PC. Druck und Neigung kommen dort an, die Stiftspitze auch schon kurz vor dem Berühren. Handballen zählt nicht als Stift
+  - **Mit der NyuOS-App (N1):** dazu Drehen um die eigene Achse, Zusammendrücken und Rückmeldung zum Fühlen. Safari liefert Drehen nicht verlässlich und Zusammendrücken gar nicht (nachgelesen am 30.12.2026 im Quelltext von WebKit)
+  - **Bild:** wahlweise nur als Zeichenfläche oder mit dem Bild von „Malen“ auf dem iPad. Das zweite braucht schnelles Videopacken (9.2a)
+  - **Sicher:** nur nach dem Koppeln, verschlüsselt und nur im eigenen Netz. Das iPad darf nur zeichnen, keine Tasten senden. Eine Anzeige zeigt, wenn es verbunden ist, ein Klick trennt
+  - **Offen:** Das Zertifikat für die Seite, Safari verlangt HTTPS für die ganz feine Stiftspur. Safari verliert nach dem Wechsel in eine andere App die Verbindung, die Seite muss sich neu verbinden
+  - **USB-C-Kabel** erst später, dafür gibt es keinen amtlich beschriebenen Weg. Procreate selbst gibt den Stift nicht an andere Geräte weiter
 - **OpenTabletDriver selbst** unter NyuOS zu starten wäre der zweite Weg, braucht .NET und rohen HID-Zugriff
 - **osu!** profitiert davon auch, deshalb kurze Verzögerung messen
 
