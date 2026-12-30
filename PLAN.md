@@ -2387,13 +2387,20 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
   - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
+- **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
+  - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
+  - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
+  - **Grenzen der Kamera:** nur mit Kabel, kein Ton über den Webcam-Modus und keine Aufnahme nebenher. Als Mikrofon bleibt das gewählte Standardmikrofon. Mehrere GoPros gehen, jede bekommt einen eigenen Port
+  - **Vorher am Gerät prüfen:** Verzögerung, Format, HERO 8 (die offene Schnittstelle nennt sie nicht ausdrücklich) und ob sie am Kabel genug Strom bekommt
 - **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
   - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
   - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
   - Danach ist sie eine normale Webcam für alle Programme. Name und Kennwort liegen im Speicher aus P2. Schwenken und Zoomen, wo die Kamera es anbietet
   - Bricht die Verbindung ab, verbindet NyuOS von selbst neu, das Programm behält seine Kamera
   - Erlaubnis je Programm und das Zeichen in der Leiste gelten hier genauso
-- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras nach 9.2a
+- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras und GoPro nach 9.2a
 
 ### Handy als Kamera (Wunsch vom 26.12.2026)
 
