@@ -4,16 +4,13 @@
 //! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
 //! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
-use crate::{accounts, agents, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
+use crate::{accounts, agents, cpu, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
     scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
 use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed}};
 use nt::{access::*, context, context_32, offset::*, offset_32, Status, EXCEPTION_RECORD_SIZE, EXCEPTION_RECORD_SIZE_32};
 
-/// Gleitkomma-Register im Format von `fxsave`.
-#[repr(C, align(16))]
-struct FloatState([u8; 512]);
 
 /// Unbenutzter Bereich unter jedem Stapel. Ein Zugriff dort heißt: übergelaufen.
 const STACK_GUARD: u64 = 64 * 1024;
@@ -1011,8 +1008,8 @@ pub fn fetch(address: u64, write: bool, always: bool) -> Result<bool, Status> {
 /// Liefert `false`, wenn das nicht geht. `cause` ist bei `IN_PAGE_ERROR`, warum die Datei nicht zu lesen war.
 pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status) -> bool {
     // Die Register gehören noch dem Programm, der Kernel benutzt sie nicht.
-    let mut float = FloatState([0; 512]);
-    unsafe { asm!("fxsave64 [{}]", in(reg) &mut float, options(nostack)) };
+    let mut float = cpu::FloatState::new();
+    float.save();
     unsafe { asm!("sti", options(nostack)) };
     let thread = current();
     let Some(library) = thread.process.library else { return false };
@@ -1035,7 +1032,8 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
 
     let mut state = [0u8; context::SIZE];
     let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
-    put(context::FLAGS, &context::FULL.to_le_bytes());
+    let extra = if cpu::has_wide() { nt::WIDE_ROOM as u64 } else { 0 };
+    put(context::FLAGS, &(context::FULL | if extra != 0 { nt::CONTEXT_WIDE } else { 0 }).to_le_bytes());
     put(context::MXCSR, &float.0[24..28]);
     for (i, segment) in [frame.cs, 0x2b, 0x2b, 0x53, 0x2b, frame.ss].into_iter().enumerate() {
         put(context::SEGMENTS + 2 * i, &(segment as u16).to_le_bytes());
@@ -1047,7 +1045,7 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
     for (i, register) in registers.iter().enumerate() {
         put(context::REGISTERS + 8 * i, &register.to_le_bytes());
     }
-    put(context::FLOAT, &float.0);
+    put(context::FLOAT, &float.0[..cpu::WIDE_AT]);
 
     let mut record = [0u64; EXCEPTION_RECORD_SIZE / 8];
     record[0] = status.0.into();
@@ -1064,12 +1062,13 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
         }
     }
 
-    // Von unten: Platz für Parameter, Zustand, Beschreibung. Ausgerichtet wie nach `call`.
-    let size = 0x40 + context::SIZE + EXCEPTION_RECORD_SIZE;
-    let Some(base) = frame.rsp.checked_sub(size as u64 + 16) else { return false };
+    // Von unten: Platz für Parameter, Zustand, obere Hälften der Register, Beschreibung. Ausgerichtet wie nach `call`.
+    let size = (0x40 + context::SIZE + EXCEPTION_RECORD_SIZE) as u64 + extra;
+    let Some(base) = frame.rsp.checked_sub(size + 16) else { return false };
     let base = base & !15;
-    let (state_at, record_at) = (base + 0x40, base + 0x40 + context::SIZE as u64);
-    if user::write_bytes(state_at, &state).is_err() || user::write(record_at, record).is_err() {
+    let (state_at, record_at) = (base + 0x40, base + 0x40 + context::SIZE as u64 + extra);
+    if user::write_bytes(state_at, &state).is_err() || user::write(record_at, record).is_err()
+        || extra != 0 && write_wide(state_at, context::SIZE, &float).is_err() {
         return false;
     }
     frame.leave_32();
@@ -1081,15 +1080,27 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
     true
 }
 
+/// Legt die oberen Hälften der AVX-Register hinter den Zustand, wie es Windows tut: erst, wo was liegt (CONTEXT_EX), dann der Teil,
+/// den `xsave` hinter das alte Format schreibt.
+fn write_wide(state: u64, size: usize, float: &cpu::FloatState) -> Result<(), Status> {
+    let about = state + size as u64;
+    let at = nt::wide_place(about);
+    let (back, size) = ((size as u32).wrapping_neg(), size as u32);
+    let whole = (at - state) as u32 + nt::WIDE_SIZE as u32;
+    user::write(about, [back, whole, back, size, (at - about) as u32, nt::WIDE_SIZE as u32])?;
+    user::write_bytes(at, &float.0[cpu::WIDE_AT..])
+}
+
 /// Dasselbe für ein 32-Bit-Programm. Alle Angaben kommen auf den Stapel.
-fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, float: &FloatState, eip: u32, library: u64) -> bool {
+fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, float: &cpu::FloatState, eip: u32, library: u64) -> bool {
     const HEAD: u64 = 0x20;
     let mut state = [0u8; context_32::SIZE];
     let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
-    put(0, &context_32::FULL.to_le_bytes());
-    let float = &float.0;
-    put(context_32::FLOAT, &old_float(float));
-    put(context_32::EXTENDED, float);
+    let extra = if cpu::has_wide() { nt::WIDE_ROOM as u64 } else { 0 };
+    put(0, &(context_32::FULL | if extra != 0 { nt::CONTEXT_WIDE } else { 0 }).to_le_bytes());
+    let old: &[u8; cpu::WIDE_AT] = float.0.first_chunk().unwrap();
+    put(context_32::FLOAT, &old_float(old));
+    put(context_32::EXTENDED, old);
     let registers = [0x2b, 0x53, 0x2b, 0x2b, frame.rdi, frame.rsi, frame.rbx, frame.rdx, frame.rcx, frame.rax, frame.rbp,
         eip.into(), frame.cs, frame.flags, frame.rsp, frame.ss];
     for (i, &register) in registers.iter().enumerate() {
@@ -1112,11 +1123,11 @@ fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, flo
     }
 
     // Von unten: Rücksprung und Parameter, Beschreibung, Zustand
-    let size = HEAD + (EXCEPTION_RECORD_SIZE_32 + context_32::SIZE) as u64;
+    let size = HEAD + (EXCEPTION_RECORD_SIZE_32 + context_32::SIZE) as u64 + extra;
     let Some(base) = (frame.rsp & 0xffff_ffff).checked_sub(size).map(|base| base & !15) else { return false };
     let (record_at, state_at) = (base + HEAD, base + HEAD + EXCEPTION_RECORD_SIZE_32 as u64);
     if user::write(base, [0, record_at as u32, state_at as u32, 1]).is_err() || user::write(record_at, record).is_err()
-        || user::write_bytes(state_at, &state).is_err() {
+        || user::write_bytes(state_at, &state).is_err() || extra != 0 && write_wide(state_at, context_32::SIZE, float).is_err() {
         return false;
     }
     (frame.rip, frame.rsp) = (library, base);

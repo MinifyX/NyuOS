@@ -231,7 +231,7 @@ impl Page<'_> {
             self.hits.push((area, act));
         }
         if self.focus == Some(act) {
-            self.canvas.rounded(&area.grown(4), CONTROL_RADIUS + 4, INK);
+            self.canvas.rounded(&area.grown(4), CONTROL_RADIUS + 4, own(INK));
             self.canvas.rounded(&area.grown(2), CONTROL_RADIUS + 2, own(HAIRLINE));
         }
     }
@@ -239,7 +239,7 @@ impl Page<'_> {
     fn text(&mut self, font: &'static Font, size: i32, area: &Rect, side: i32, text: &str, color: Color) {
         let left = area.left + side * (area.width() - font.width(text, size)).max(0) / 2;
         let top = area.top + (area.height() - font.line(size)) / 2;
-        self.canvas.text_within(self.cache, font, size, left, top, area.width(), text, color);
+        self.canvas.text_within(self.cache, font, size, left, top, area.width(), text, own(color));
     }
     fn card(&mut self, area: &Rect) {
         self.canvas.field(area, WINDOW_RADIUS, own(BORDER), own(SURFACE));
@@ -259,7 +259,7 @@ impl Page<'_> {
             self.hit(area, act);
         }
         self.canvas.field(&area, 10, own(BORDER), own(if can && self.hot == Some(act) { ELEVATED } else { SURFACE }));
-        sign::sign(&mut self.canvas, strokes, area.left + (area.width() - 18) / 2, area.top + (area.height() - 18) / 2, 18, if can { INK } else { FAINT });
+        sign::sign(&mut self.canvas, strokes, area.left + (area.width() - 18) / 2, area.top + (area.height() - 18) / 2, 18, own(if can { INK } else { FAINT }));
     }
     /// Mehrere zur Auswahl nebeneinander, `area` ist die gemeinsame Fläche.
     fn choice(&mut self, area: &Rect, back: Color, all: &[(&str, Act)], chosen: usize) {
@@ -331,8 +331,8 @@ fn block(canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, thumb: Thumb, 
         canvas.blend(&picture, back, 128);
     }
     let (left, middle) = (picture.right + 14, (area.top + area.bottom) / 2);
-    canvas.text_within(cache, &NORMAL, 14, left, middle - 20, area.right - 8 - left, name, if faint { MUTED } else { INK });
-    canvas.text_within(cache, &NORMAL, 12, left, middle + 2, area.right - 8 - left, about, MUTED);
+    canvas.text_within(cache, &NORMAL, 14, left, middle - 20, area.right - 8 - left, name, own(if faint { MUTED } else { INK }));
+    canvas.text_within(cache, &NORMAL, 12, left, middle + 2, area.right - 8 - left, about, own(MUTED));
 }
 fn word(value: u32, words: [&'static str; 3]) -> &'static str {
     words[(value.min(99) / 34) as usize]
@@ -920,6 +920,8 @@ impl Editor {
         let Some((key, lock, _, ground)) = &self.ground else { return };
         if self.regions.as_ref().is_none_or(|regions| regions.0 != *key || regions.1 != *lock) {
             let size = (ground.bounds().right, ground.bounds().bottom);
+            // Im Dunkeln lägen seine Farben zu nah beieinander.
+            let Some(ground) = stage::ground(key, *lock, size) else { return };
             self.regions = Some((key.clone(), *lock, wand::regions(&wand::shrunk(size, |y| &ground.read(y)[..size.0 as usize]))));
             self.under = None;
         }
@@ -1347,7 +1349,8 @@ impl Editor {
         let (size, place) = ((self.place.width(), self.place.height()), self.place);
         if self.ground.as_ref().is_none_or(|ground| ground.0 != key || ground.1 != lock) {
             // Lässt es sich nicht lesen, sagt das „Fertig“. Bis dahin steht eine leere Fläche da.
-            let image = stage::ground(&key, lock, size).or_else(|| Surface::new(size.0, size.1, own(BORDER)));
+            let mut image = stage::ground(&key, lock, size).or_else(|| Surface::new(size.0, size.1, own(BORDER)));
+            image.iter_mut().for_each(crate::look::at_night);
             (self.ground, self.back) = (image.and_then(|image| Some((key.clone(), lock, Soft::new(&image)?.into(), image))), None);
         }
         let look = self.draft.lock.look;
@@ -1604,7 +1607,7 @@ impl Editor {
                             page.line(&row);
                         }
                         page.text(&NORMAL, 14, &Rect { left: row.left + 14, right: row.right - 40, ..row }, 0, part.name(), INK);
-                        sign::sign(&mut page.canvas, sign::LOCK, row.right - 32, row.top + 14, 18, MUTED);
+                        sign::sign(&mut page.canvas, sign::LOCK, row.right - 32, row.top + 14, 18, own(MUTED));
                     }
                 }
             }
@@ -1685,7 +1688,7 @@ impl Editor {
         let head = Rect { bottom: area.top + 32, ..*area };
         let back = Rect::sized(head.left - 4, head.top, 160, 32);
         page.hit(back, Act::AllPictures);
-        sign::sign(&mut page.canvas, sign::BACK, back.left, back.top + 7, 18, INK);
+        sign::sign(&mut page.canvas, sign::BACK, back.left, back.top + 7, 18, own(INK));
         page.text(&BOLD, 16, &Rect { left: back.left + 24, ..head }, 0, "Alle Bilder", INK);
         page.text(&NORMAL, 13, &Rect { left: back.left + 122, ..head }, 0, &format!("{}", self.tiles.len()), MUTED);
         let room = Rect { top: head.bottom + 6, ..*area };
@@ -1715,7 +1718,7 @@ impl Editor {
             page.hit(area, Act::Remove);
             page.canvas.field(&area, WINDOW_RADIUS, own(BORDER), own(if page.hot == Some(Act::Remove) { ELEVATED } else { SURFACE }));
             page.text(&NORMAL, 14, &Rect { left: area.left + 14, ..area }, 0, name, INK);
-            sign::sign(&mut page.canvas, sign::BIN, area.right - 34, area.top + 16, 20, INK);
+            sign::sign(&mut page.canvas, sign::BIN, area.right - 34, area.top + 16, 20, own(INK));
             area.bottom + 32
         };
         if taskbar::look() & BAR_CALM != 0 && self.side > 0 {
@@ -1849,7 +1852,7 @@ impl Editor {
                 if part.is_fixed() {
                     let card = row(top, 64);
                     page.card(&card);
-                    sign::sign(&mut page.canvas, sign::LOCK, card.left + 14, card.top + 23, 18, MUTED);
+                    sign::sign(&mut page.canvas, sign::LOCK, card.left + 14, card.top + 23, 18, own(MUTED));
                     let text = Rect { left: card.left + 44, right: card.right - 8, ..card };
                     page.text(&NORMAL, 13, &Rect { bottom: card.top + 32, top: card.top + 12, ..text }, 0, "Gehört zum Anmelden", INK);
                     page.text(&NORMAL, 13, &Rect { top: card.top + 32, bottom: card.top + 52, ..text }, 0, "und bleibt immer da.", INK);
@@ -2400,8 +2403,11 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x6 => {
             if let Some(editor) = editor(window).filter(|_| first & 0xffff != 0) {
                 let info = wallpaper::screen();
-    gui::use_shade(info[26]);
-    crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
+                if info[26] != grafik::shade::shade() {
+                    (editor.ground, editor.back) = (None, None);
+                }
+                gui::use_shade(info[26]);
+                crate::TINT.store(info[19], core::sync::atomic::Ordering::Relaxed);
                 editor.look_around();
                 editor.stale = true;
                 editor.redraw();

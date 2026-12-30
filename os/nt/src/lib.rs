@@ -883,6 +883,16 @@ pub mod context_32 {
     /// Alles außer den Debug-Registern
     pub const FULL: u32 = 0x1_002f;
 }
+/// Steht in den Merkmalen eines Zustands, wenn dahinter noch die oberen Hälften der AVX-Register folgen (CONTEXT_XSTATE).
+pub const CONTEXT_WIDE: u32 = 0x40;
+/// Kopf von `xsave` und 16 Hälften zu 16 Byte
+pub const WIDE_SIZE: usize = 64 + 256;
+/// Sechs Zahlen, die sagen, wo was liegt (CONTEXT_EX), bis zu 63 Byte zum Ausrichten und die Hälften
+pub const WIDE_ROOM: usize = 0x1a0;
+/// Wo die Hälften liegen, wenn CONTEXT_EX bei `about` steht
+pub const fn wide_place(about: u64) -> u64 {
+    (about + 24 + 63) & !63
+}
 /// EXCEPTION_RECORD bei 32 Bit: fünf Zahlen und bis zu 15 Angaben
 pub const EXCEPTION_RECORD_SIZE_32: usize = 0x50;
 /// EXCEPTION_RECORD: Code und Merkmale, Verweis, Adresse, Anzahl, bis zu 15 Angaben

@@ -11,6 +11,7 @@
 //! | Retbleed und SRSO (AMD Zen 1 bis 4) | IBPB bei jedem Eintritt in den Kernel, dazu der Rücksprungstapel gefüllt |
 //! | Speculative Store Bypass (Spectre v4) | SSBD, solange ein eingesperrtes Programm läuft, siehe `confine` |
 //! | Reste in CPU-Puffern (MDS) | `verw` vor jeder Rückkehr ins Programm |
+//! | Reste in breiten Registern (Downfall, Zenbleed) | Microcode bei Intel, ein Schalter bei Zen 2 |
 //!
 //! Teilen sich zwei Threads einen Kern, sehen sie auf manchen CPUs die Puffer des anderen. Dort nutzt `cores` nur einen davon.
 //!
@@ -47,6 +48,52 @@ static STORES: AtomicBool = AtomicBool::new(false);
 /// Sie liest gar nicht erst an älteren Schreibzugriffen vorbei.
 static STORES_SAFE: AtomicBool = AtomicBool::new(false);
 static SERIALIZE: AtomicBool = AtomicBool::new(false);
+/// Zen 2 zeigt mit `vzeroupper` sonst Register anderer Programme (Zenbleed). Dieses Bit verhindert es auch ohne neuen Microcode.
+static ZENBLEED: AtomicBool = AtomicBool::new(false);
+/// Programme dürfen AVX benutzen, `FloatState` sichert dann auch die oberen Hälften der Register.
+static WIDE: AtomicBool = AtomicBool::new(false);
+
+/// Was die CPU mit `xsave` sichert: Gleitkomma, SSE und AVX. AVX-512 fehlt noch.
+pub const WIDE_PARTS: u64 = 7;
+/// Hier steht in `FloatState`, welche Teile belegt sind, dahinter kommen die oberen Hälften.
+pub const WIDE_AT: usize = 512;
+/// Gleitkomma-, SSE- und AVX-Register im Format von `xsave`, vorn dasselbe wie bei `fxsave`. Der Kernel benutzt sie nicht,
+/// sie gehören immer dem zuletzt gelaufenen Programm.
+#[repr(C, align(64))]
+pub struct FloatState(pub [u8; WIDE_AT + nt::WIDE_SIZE]);
+impl FloatState {
+    /// Grundzustand wie unter Windows.
+    pub fn new() -> Self {
+        let mut state = [0; WIDE_AT + nt::WIDE_SIZE];
+        state[..2].copy_from_slice(&0x027fu16.to_le_bytes());
+        state[24..28].copy_from_slice(&0x1f80u32.to_le_bytes());
+        state[WIDE_AT] = 3; // Die beiden stehen da, der Rest ist null.
+        FloatState(state)
+    }
+    pub fn save(&mut self) {
+        unsafe {
+            if has_wide() {
+                asm!("xsave64 [{}]", in(reg) self, in("eax") WIDE_PARTS as u32, in("edx") 0, options(nostack));
+            } else {
+                asm!("fxsave64 [{}]", in(reg) self, options(nostack));
+            }
+        }
+    }
+    pub fn load(&self) {
+        // `fninit` löscht auch die Fehleradressen, die manche AMD-CPUs sonst stehen
+        // lassen. Ein Programm könnte daran ein anderes ausspähen.
+        unsafe {
+            if has_wide() {
+                asm!("fninit", "xrstor64 [{}]", in(reg) self, in("eax") WIDE_PARTS as u32, in("edx") 0, options(nostack));
+            } else {
+                asm!("fninit", "fxrstor64 [{}]", in(reg) self, options(nostack));
+            }
+        }
+    }
+}
+pub fn has_wide() -> bool {
+    WIDE.load(Relaxed)
+}
 
 /// Muss der Kernel aus den Seitentabellen laufender Programme verschwinden?
 pub fn isolate_kernel() -> bool {
@@ -128,11 +175,27 @@ pub unsafe fn init(force: bool) {
     }
     FEATURES.store(efer, Relaxed);
 
-    // Ausdrücklich alles festlegen, was die Firmware hinterlassen haben könnte. Aus sind
-    // damit auch AVX (würde beim Threadwechsel noch nicht gesichert) und RDPMC.
+    // XSAVE und AVX, und die oberen Hälften liegen da, wo `FloatState` sie erwartet. AVX-512 bleibt aus.
+    let wide = version.ecx >> 26 & 1 != 0 && version.ecx >> 28 & 1 != 0 && basic.eax >= 13 && {
+        let (all, upper) = (__cpuid_count(13, 0), __cpuid_count(13, 2));
+        u64::from(all.eax) & WIDE_PARTS == WIDE_PARTS && upper.ebx as usize == WIDE_AT + 64 && upper.eax == 256
+    };
+    WIDE.store(wide, Relaxed);
+    let model = version.eax >> 4 & 15 | version.eax >> 12 & 0xf0;
+    ZENBLEED.store(amd && family == 0x17 && matches!(model, 0x30..=0x4f | 0x60..=0x7f | 0x90..=0xaf) && !in_vm, Relaxed);
+    // Downfall: Auf diesen CPUs von Intel liest `gather` ohne neuen Microcode fremde Register mit. Bit 25 heißt, er ist da.
+    let gathers = !amd && family == 6 && matches!(model, 0x4e | 0x55 | 0x5e | 0x6a | 0x6c | 0x7e | 0x8c | 0x8d | 0x8e | 0x9e | 0xa5 | 0xa6 | 0xa7);
+    if wide && gathers && !in_vm && capabilities & 3 << 25 == 0 {
+        println!("Hinweis: CPU ohne Schutz gegen Downfall, Firmware aktualisieren");
+    }
+
+    // Ausdrücklich alles festlegen, was die Firmware hinterlassen haben könnte. Aus ist damit auch RDPMC.
     let mut cr4: u64 = 1 << 5 | 1 << 6 | 1 << 9 | 1 << 10; // PAE, MCE, FXSAVE, SSE-Ausnahmen
     if !isolate {
         cr4 |= 1 << 7; // globale Seiten: Sonst blieben Kernel-Adressen im Puffer
+    }
+    if wide {
+        cr4 |= 1 << 18; // XSAVE
     }
     for (register, bit, flag) in [(1, 2, 11u64), (0, 7, 20), (0, 20, 21)] {
         if has(register, bit) {
@@ -157,8 +220,9 @@ pub fn siblings_teach() -> bool {
 /// # Safety
 /// Einmal auf jedem Kern, nach `init` auf dem ersten.
 pub unsafe fn init_core() {
-    if SERIALIZE.load(Relaxed) {
-        write_msr(DECODE_CONFIG, read_msr(DECODE_CONFIG) | 2);
+    let decode = u64::from(SERIALIZE.load(Relaxed)) << 1 | u64::from(ZENBLEED.load(Relaxed)) << 9;
+    if decode != 0 {
+        write_msr(DECODE_CONFIG, read_msr(DECODE_CONFIG) | decode);
     }
     let speculation = SPECULATION.load(Relaxed);
     if speculation != NOTHING {
@@ -173,6 +237,9 @@ pub unsafe fn init_core() {
     // Gleitkommaeinheit nie abschalten, keine Fehler bei krummen Adressen.
     cr0 &= !(1 << 2 | 1 << 3 | 1 << 18);
     asm!("mov cr0, {}", in(reg) cr0, options(nostack));
+    if has_wide() {
+        asm!("xsetbv", in("ecx") 0, in("eax") WIDE_PARTS as u32, in("edx") 0, options(nostack));
+    }
     interrupts::enable_syscalls();
 }
 

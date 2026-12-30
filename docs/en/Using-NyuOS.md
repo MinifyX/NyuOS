@@ -2,6 +2,19 @@
 
 If you know Windows, you will find your way around quickly. This page shows where things are.
 
+## First start
+
+NyuOS shows you six short pages. A good choice is already made everywhere, so you can simply click "Weiter" (Next).
+
+1. **Hello:** keyboard and time zone. If you don't know which keyboard you have, "Erkennen" (Detect) helps. You find your place by typing the name of a city.
+2. **Account:** your name, a password if you want one, and a PIN to go with it.
+3. **Name of the PC:** this is how you find it on the network. Click a suggestion and just keep typing.
+4. **Look:** light, dimmed, dark or by time of day, plus wallpaper and color. You see it right away.
+5. **Protection:** virus protection and the list of recently used files.
+6. **Done:** everything at a glance once more.
+
+You can change all of it later in the settings. If you turn off the PC halfway through, the setup comes back at the next start.
+
 ## Signing in
 
 After booting you see a clock. Press a key or click, and the sign-in appears. If your account has no password, the button is enough.

@@ -141,6 +141,7 @@ mod shortcuts;
 mod winrt;
 mod unloading;
 mod watch;
+mod wide;
 mod windows;
 
 use alloc::{string::String, vec::Vec};
@@ -633,7 +634,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "zuordnung-weg" => assoc::remove(),
         "speicher" => memory(),
         "threads" => threads::run(),
-        "ausnahmen" => exceptions::run(),
+        "ausnahmen" => {
+            exceptions::run();
+            wide::run();
+        }
         "dateien" => files::run(),
         "meldungen" => watch::run(),
         "texte" => texts(),

@@ -463,6 +463,9 @@ pub extern "system" fn IsProcessorFeaturePresent(feature: u32) -> i32 {
         36 => bits.ecx >> 9 & 1 != 0,
         37 => bits.ecx >> 19 & 1 != 0,
         38 => bits.ecx >> 20 & 1 != 0,
+        // XSAVE, AVX, AVX2
+        17 | 39 => crate::wide::GetEnabledXStateFeatures() & 4 != 0,
+        40 => crate::wide::GetEnabledXStateFeatures() & 4 != 0 && cpu::__cpuid_count(7, 0).ebx >> 5 & 1 != 0,
         _ => false,
     };
     present.into()

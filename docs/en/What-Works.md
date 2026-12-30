@@ -7,10 +7,12 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 **Windows programs**
 
 - Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY.
+- Programs that use AVX and AVX2. AVX-512 is still missing.
 - Scripts with `.bat` and `.cmd`.
 
 **User interface**
 
+- A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
 - Sharp display on high-resolution screens and several screens.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. Browsers and websites follow along.

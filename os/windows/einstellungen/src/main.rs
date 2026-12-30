@@ -54,6 +54,7 @@ mod places;
 mod preview;
 mod rebind;
 mod search;
+mod setup;
 mod shade;
 mod shield;
 mod signin;
@@ -2393,6 +2394,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if rest == "/erkennen" {
         return detect::run();
+    }
+    if let Some(order) = rest.strip_prefix("/einrichten") {
+        return setup::run(order.trim());
     }
     if let Some(tab) = rest.strip_prefix("/editor") {
         return editor::run(tab.trim());

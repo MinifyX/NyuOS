@@ -89,7 +89,7 @@ pub fn run() {
         ("division", S::INTEGER_DIVIDE_BY_ZERO),
         ("befehl", S::ILLEGAL_INSTRUCTION),
         ("richtung", S::ILLEGAL_INSTRUCTION),
-        ("avx", S::ILLEGAL_INSTRUCTION),
+        ("avx", if cpu::has_wide() { S::SUCCESS } else { S::ILLEGAL_INSTRUCTION }),
         ("ausrichtung", S::SUCCESS),
         ("ausgang 1234", S(1234)),
         ("pruefen", S::SUCCESS),
@@ -119,6 +119,7 @@ pub fn run() {
         assert!(process.finished.wait(soon(20_000)) && process.status() == Status::SUCCESS);
     }
     println!("Test Trennung: OK");
+    println!("Test AVX: {}", if cpu::has_wide() { "OK" } else { "diese CPU kann es nicht" });
 
     let process = Process::start("angriff", &ATTACK, "echtzeit", Token::system()).ok().unwrap();
     assert!(process.finished.wait(soon(5000)) && process.status() == Status::SUCCESS);
