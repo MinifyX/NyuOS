@@ -57,7 +57,7 @@ impl Ending {
     pub fn name(self) -> &'static str {
         match self {
             Ending::CrLf => "Windows",
-            Ending::Lf => "Unix",
+            Ending::Lf => "Linux",
             Ending::Cr => "Mac (alt)",
         }
     }

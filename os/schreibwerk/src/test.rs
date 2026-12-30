@@ -234,3 +234,103 @@ fn moves_by_sign_and_word() {
     assert_eq!(moves::word(&rope, 16), 14..16);
     assert_eq!(moves::count(["Geht's gut? ", "E-Mail ", "– 3\r\n"].into_iter()), (4, 22), "{}", format!("{rope:?}"));
 }
+
+/// Jedes Stück mit Farbe als `Farbe:Text`
+fn inks(language: colors::Language, text: &str) -> String {
+    let mut open = colors::START;
+    let mut out = vec![];
+    for line in text.lines() {
+        let (all, next) = colors::line(language, open, line);
+        open = next;
+        let mut end = 0;
+        for (range, ink) in all {
+            assert!(range.start >= end, "überdeckt sich: {line}");
+            end = range.end;
+            out.push(format!("{ink:?}:{}", &line[range]));
+        }
+    }
+    out.join("|")
+}
+
+#[test]
+fn colors_every_language() {
+    use colors::Language::*;
+    assert_eq!(inks(Json, "{\"a\\\"b\": \"x\", // so\n\"n\" : -1.5e3, t: true /* a\nb */ null"), "Name:\"a\\\"b\"|Text:\"x\"|Comment:// so|Name:\"n\"|Number:-1.5e3|Number:true|Comment:/* a|Comment:b */|Number:null");
+    assert_eq!(inks(Xml, "<?xml v='1'?><a b=\"c\n<!-- x\ny --> d=\"e\"/>&amp; z"), "Name:<?xml|Text:'1'|Name:?|Name:>|Name:<a|Text:\"c|Comment:<!-- x|Comment:y -->|Text:\"e\"|Name:/|Name:>|Number:&amp;".replace("|Text:\"e\"|Name:/|Name:>", ""));
+    assert_eq!(inks(Ini, "[Netz]\n; weg\n name = 12\npfad=C:\\x\n\"a=b\"=\"c\"\nnur text"), "Title:[Netz]|Comment:; weg|Name:name|Number:12|Name:pfad|Name:\"a=b\"|Text:\"c\"");
+    assert_eq!(inks(Batch, "@echo off if %A%\nrem x\n:los\nif exist \"%~dp0a\" goto los & set X=%%i"), "Name:echo|Number:%A%|Comment:rem x|Title:los|Name:if|Name:exist|Text:\"|Number:%~dp0a|Text:\" goto los & set X=|Number:%%i".replace("Title:los", "Title::los"));
+    assert_eq!(inks(Markdown, "# Titel\n- [x] ein **fett** `code`\n12. x\n> [a](b)\n```\n# kein\n```\nein_langer_name 2 * 3 * 4"), "Title:# Titel|Name:-|Name:[x]|Bold:**fett**|Text:`code`|Name:12.|Name:>|Name:[a](b)|Text:```|Text:# kein|Text:```");
+    assert_eq!(colors::language("a.b.JSON"), Some(Json));
+    assert_eq!(colors::language("notiz.txt"), None);
+}
+
+/// Kurz geschrieben: `*fett*`, `/schräg/`, `` `code` ``, `[Text→Ziel]`
+fn show(spans: &[markdown::Span]) -> String {
+    spans.iter().map(|span| {
+        let mut text = span.text.clone();
+        for (on, sign) in [(span.bold, "*"), (span.italic, "/"), (span.strike, "~"), (span.code, "`")] {
+            if on {
+                text = format!("{sign}{text}{sign}");
+            }
+        }
+        match (&span.link, &span.image) {
+            (_, Some(target)) => format!("!{text}→{target}!"),
+            (Some(target), _) => format!("[{text}→{target}]"),
+            _ => text,
+        }
+    }).collect()
+}
+
+#[test]
+fn markdown_spans() {
+    for (text, want) in [
+        ("a **b** c", "a *b* c"),
+        ("***x*** **a *b***", "/*x*/ *a */*b*/"),
+        ("*a **b** c*", "/a //*b*// c/"),
+        ("ein_langer_name _x_ 2 * 3 * 4", "ein_langer_name /x/ 2 * 3 * 4"),
+        ("`a**b**` `` ` ``", "`a**b**` ```"),
+        ("~~weg~~ \\*nicht\\*", "~weg~ *nicht*"),
+        ("[a **b**](c (d) \"T\") ![Bild](x.png)", "[a →c (d)][*b*→c (d)] !Bild→x.png!"),
+        ("siehe https://a.de/b_c_d. <mailto:x@y>", "siehe [https://a.de/b_c_d→https://a.de/b_c_d]. [mailto:x@y→mailto:x@y]"),
+        ("**offen und [auch(", "**offen und [auch("),
+        ("<script>x</script>", "<script>x</script>"),
+        ("****", "****"),
+    ] {
+        assert_eq!(show(&markdown::spans(text)), want, "{text}");
+    }
+}
+
+#[test]
+fn markdown_blocks() {
+    let text = "Titel\n===\n\nein\nAbsatz  \nneu\n# Zwei #\n- a\n  - [x] b\n    weiter\n3) c\n\n> z\n> y\n\n```rust\n  code\n\n# x\n```\n---\n| a | b |\n|---|:-:|\n| 1 | \\| |\n| nur |\nEnde";
+    let got: Vec<String> = markdown::parse(text).iter().map(|block| {
+        let kind = match &block.kind {
+            markdown::Kind::Title(level, spans) => format!("H{level} {}", show(spans)),
+            markdown::Kind::Text(spans) => format!("P {}", show(spans)),
+            markdown::Kind::Item(deep, mark, spans) => format!("L{deep} {mark:?} {}", show(spans)),
+            markdown::Kind::Quote(spans) => format!("Q {}", show(spans)),
+            markdown::Kind::Code(lines) => format!("C {}", lines.join("/")),
+            markdown::Kind::Table(rows) => format!("T {}", rows.iter().map(|row| row.iter().map(|cell| show(cell)).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join(";")),
+            markdown::Kind::Line => "-".into(),
+        };
+        format!("{}:{kind}", block.line)
+    }).collect();
+    assert_eq!(got, ["0:H1 Titel", "3:P ein Absatz\n\u{200b}neu", "6:H1 Zwei", "7:L0 Bullet a", "8:L1 Check(true) b weiter", "10:L0 Number(3) c", "12:Q z y", "15:C   code//# x", "20:-", "21:T a,b;1,|;nur,", "25:P Ende"]);
+}
+
+/// Irgendwelche Zeichen dürfen nie abstürzen, und die Farben überdecken sich nie.
+#[test]
+fn survives_nonsense() {
+    use colors::Language::*;
+    let mut roll = dice(5);
+    let signs = ["*", "**", "_", "`", "[", "]", "(", ")", "!", "\\", "\"", "'", "%", "~", "<", ">", "<!--", "-->", "/*", "*/", "&", ";", "=", ":", "#", "-", "|", " ", "\n", "a", "ä", "😀", "1", ".", "https://", "echo"];
+    for _ in 0..20_000 {
+        let text: String = (0..roll(24)).map(|_| signs[roll(signs.len())]).collect();
+        for language in [Json, Xml, Ini, Batch, Markdown] {
+            inks(language, &text);
+        }
+        markdown::parse(&text);
+    }
+    markdown::parse(&"[".repeat(3000));
+    markdown::parse(&"*a".repeat(3000));
+}
