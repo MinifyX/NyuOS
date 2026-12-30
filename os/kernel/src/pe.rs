@@ -138,7 +138,7 @@ struct DotNet {
 impl DotNet {
     const SIZE: u32 = 72;
     /// Liest ihn aus der Datei. `sections`: Stelle der Abschnitte in `head`, `at`: wo er im Speicher liegen soll
-    fn read(source: &dyn Source, head: &[u8], sections: usize, count: usize, at: u32) -> Result<Self, Status> {
+    fn read(source: &dyn Source, head: &[u8], sections: usize, count: usize, at: u32, library: bool) -> Result<Self, Status> {
         const PURE: u32 = 1;
         const ONLY_32: u32 = 2;
         for section in (0..count.min(MAX_SECTIONS)).map(|i| sections + 40 * i) {
@@ -157,8 +157,9 @@ impl DotNet {
             })?;
             let (version, flags) = ((u16_at(&bytes, 4)?, u16_at(&bytes, 6)?), u32_at(&bytes, 16)?);
             let is_pure = flags & PURE != 0;
-            // Aus der Zeit vor .NET 2.0 stammt, wer eine kleinere Fassung nennt. Windows startet das nur mit 32 Bit.
-            return Ok(Self { is_pure, fits_64: is_pure && flags & ONLY_32 == 0 && version >= (2, 5) });
+            // Aus der Zeit vor .NET 2.0 stammt, wer eine kleinere Fassung nennt. So ein Programm startet Windows nur mit 32 Bit, eine
+            // Bibliothek lädt es trotzdem überall. Wine Mono hat noch solche.
+            return Ok(Self { is_pure, fits_64: is_pure && flags & ONLY_32 == 0 && (library || version >= (2, 5)) });
         }
         Err(BAD)
     }
@@ -288,7 +289,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         (_, 0) => None,
         // Dafür braucht es die `ntdll`, und die ist selbst keines.
         _ if matches!(kind, Kind::First { .. }) || !library && u16_at(file, optional + 68)? == NATIVE => return Err(Status::NOT_SUPPORTED),
-        (at, _) => Some(DotNet::read(source, file, optional + optional_size, count, at)?),
+        (at, _) => Some(DotNet::read(source, file, optional + optional_size, count, at, library)?),
     };
     let is_pure = dot_net.as_ref().is_some_and(|it| it.is_pure);
     let is_widened = narrow && dot_net.is_some_and(|it| it.fits_64) && !(library && space.is_32());
