@@ -77,6 +77,7 @@ mod fibers;
 mod narrows;
 mod odds;
 mod packed;
+mod papers;
 mod placing;
 mod stubs;
 mod pipes;
@@ -434,6 +435,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&ground::run(), include_str!("ground.txt"));
             say!("Kleinigkeiten: OK");
         }
+        "drucken" => papers::run(),
         "zeichnen" => {
             drawn(&curves::run(), include_str!("curves.txt"));
             drawn(&mapping::run(), include_str!("mapping.txt"));
@@ -899,13 +901,13 @@ unsafe fn texts() {
     assert!(GetProcAddress(shell, 680 as *const u8) == GetProcAddress(shell, c"IsUserAnAdmin".as_ptr().cast()) && GetProcAddress(shell, 681 as *const u8) == 0);
     assert!(LoadLibraryA(c"fehlt.dll".as_ptr().cast()) == 0 && GetLastError() == 126);
     assert!(LoadLibraryA(c"C:\\Willkommen.txt".as_ptr().cast()) == 0 && GetLastError() == 193);
-    // Auch mit vollem Pfad, und ohne Drucker ist die Liste leer statt nicht vorhanden.
+    // Auch mit vollem Pfad. Was es für Drucker gibt, prüft `papers`.
     let spool = LoadLibraryA(c"C:\\Windows\\System32\\winspool.drv".as_ptr().cast());
     let list = GetProcAddress(spool, c"EnumPrintersA".as_ptr().cast());
     assert!(spool != 0 && spool == LoadLibraryA(c"winspool.drv".as_ptr().cast()) && list != 0);
     let list: unsafe extern "system" fn(u32, nt::Word, u32, nt::Word, u32, *mut u32, *mut u32) -> i32 = core::mem::transmute(list as usize);
     let (mut needed, mut count) = (9, 9);
-    assert!(list(2, 0, 4, 0, 0, &mut needed, &mut count) == 1 && (needed, count) == (0, 0));
+    assert!(list(2, 0, 4, 0, 0, &mut needed, &mut count) == 0 && needed > 0 && count == 0 && GetLastError() == 122);
     let length = GetModuleFileNameA(0, bytes.as_mut_ptr(), 60) as usize;
     assert!(&bytes[..length] == br"C:\Programme\pruefung.exe");
     assert!(GetModuleFileNameA(0, bytes.as_mut_ptr(), 5) == 5 && GetLastError() == 122 && &bytes[..5] == b"C:\\P\0");

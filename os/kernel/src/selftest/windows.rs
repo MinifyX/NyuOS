@@ -746,6 +746,7 @@ pub fn scripts() {
     }
     // Gehört zur Verschlüsselung in `foreign`, dort würde die Zeit knapp.
     run("pruefung", "schluessel", 0);
+    run("pruefung", "drucken", 0);
     println!("Test Skripte: OK");
 }
 
