@@ -3979,7 +3979,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 - **Speicher:** Leere Seitentabellen kommen zurück, abgebrochenes Belegen hinterlässt nichts, auch eine unsortierte oder überlappende Speicherkarte der Firmware stört nicht mehr.
 - **Fehlermeldungen:** erscheinen immer zuerst auf der seriellen Schnittstelle, danach läuft nichts mehr weiter.
 - **Hardware:** mehrere I/O-APICs, unerwartete Interrupts, stehender Zeitgeber, falsche Prüfsummen der Firmware.
-- **Fehlercodes unter „Mehr anzeigen“ (Wunsch vom 30.12.2026):** Meldungen der eigenen Programme sagen vorne nur, was los ist. Der Code steht aufklappbar darunter und lässt sich kopieren. `TaskDialogIndirect` kann das schon, umzustellen sind die Meldungen mit „(Fehler …)“ im Satz (`dateien`, `systemmonitor`, `einstellungen`, `admincenter`).
+- **Fehlercodes unter „Mehr anzeigen“ (Wunsch vom 30.12.2026):** Meldungen der eigenen Programme sagen vorne nur, was los ist. Der Code steht aufklappbar darunter und lässt sich kopieren. **Gebaut:** `gui::trouble` in „Dateien“, Systemmonitor, Einstellungen und Admin Center. Neue Meldungen mit Code nehmen das auch. Offen: Fehler im Kernel (Fragekarten).
 - **Näher an Windows:** genauere Fehlercodes und Rechte, `Sleep(0)`, `__fastfail`, Programme ohne Relokationen.
 - **Tests:** Für fast jede behobene Lücke gibt es einen Test, der ohne die Korrektur nachweislich fehlschlägt. Der Zufallstest verlangt, dass jeder Aufruf auch oft genug gelingt, sonst prüft er nur die Eingangskontrolle. Grenzen hängen möglichst an Zählern statt an der Uhr.
 - **Ohne eigenen Test:** die streng gerechte Reihenfolge am Datenträger, der AMD-Schutz über `lfence`, alles, was echte Hardware braucht.

@@ -2044,7 +2044,9 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             let result = app(window).map_or(Ok(()), |app| app.defaults.heard(app.page, first as u32, getting::News::from(second)));
             defaults::settle(window);
             SetTimer(window, SLIDE, 15, 0);
-            complain(window, result.as_ref().map(|_| ()).map_err(|why| &**why));
+            if let Err(why) = result {
+                gui::trouble(window, NAME, &why, app(window).map_or(0, |app| app.defaults.code()));
+            }
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),

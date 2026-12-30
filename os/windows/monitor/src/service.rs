@@ -372,20 +372,21 @@ pub unsafe fn change(window: u64, name: &str, order: Order) {
         CloseHandle(thread);
     }
 }
-/// Woran die letzte Änderung gescheitert ist
-pub fn problem() -> Option<String> {
-    Some(match RESULT.lock().take()? {
+/// Woran die letzte Änderung gescheitert ist, dazu der Code
+pub fn problem() -> Option<(&'static str, u32)> {
+    let code = RESULT.lock().take()?;
+    Some((match code {
         0 | CANCELLED => return None,
-        5 => "Dafür fehlen die Rechte.".into(),
-        1051 => "Andere Dienste brauchen ihn noch. Halte zuerst die an.".into(),
-        1052 | 1061 => "Der Dienst nimmt das gerade nicht an.".into(),
-        1053 | 258 => "Der Dienst antwortet nicht.".into(),
-        1056 => "Der Dienst läuft schon.".into(),
-        1058 => "Der Dienst ist ausgeschaltet.".into(),
-        1060 => "Diesen Dienst gibt es nicht mehr.".into(),
-        1062 => "Der Dienst läuft gerade nicht.".into(),
-        1068 | 1075 => "Ein Dienst, den er braucht, lässt sich nicht starten.".into(),
-        2 | 3 => "Das Programm dieses Diensts fehlt.".into(),
-        code => format!("Das ging nicht (Fehler {code})."),
-    })
+        5 => "Dafür fehlen die Rechte.",
+        1051 => "Andere Dienste brauchen ihn noch. Halte zuerst die an.",
+        1052 | 1061 => "Der Dienst nimmt das gerade nicht an.",
+        1053 | 258 => "Der Dienst antwortet nicht.",
+        1056 => "Der Dienst läuft schon.",
+        1058 => "Der Dienst ist ausgeschaltet.",
+        1060 => "Diesen Dienst gibt es nicht mehr.",
+        1062 => "Der Dienst läuft gerade nicht.",
+        1068 | 1075 => "Ein Dienst, den er braucht, lässt sich nicht starten.",
+        2 | 3 => "Das Programm dieses Diensts fehlt.",
+        _ => "Das ging nicht.",
+    }, code))
 }

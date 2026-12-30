@@ -749,8 +749,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         service::CHANGED => {
             ask_services(window, true);
-            if let Some(text) = service::problem() {
-                tell(window, &text);
+            if let Some((text, code)) = service::problem() {
+                gui::trouble(window, NAME, text, code);
             }
         }
         0x200 => {
