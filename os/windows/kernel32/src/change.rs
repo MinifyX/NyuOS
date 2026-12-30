@@ -392,6 +392,10 @@ unsafe fn check_root(name: &[u16]) -> Result<(), u32> {
         return Err(3);
     }
     let full = path::full_path(name).ok_or(123u32)?;
+    if path::is_share(&full) {
+        let rest = full.len() - path::root_length(&full);
+        return if rest == 1 { Ok(()) } else { Err(if rest == 0 { 123 } else { 144 }) };
+    }
     match name {
         [_, 0x3a] if full.len() == 3 => Ok(()),
         [.., last] if !is_slash(last) => Err(123),
@@ -424,7 +428,15 @@ pub unsafe extern "system" fn GetVolumeInformationW(root: *const u16, name: *mut
             target.write(value);
         }
     }
-    for (target, size, value) in [(name, name_size, label), (system, system_size, "FAT32".encode_utf16().collect())] {
+    let mut about = [0u32; 32];
+    let status = with(&place, FILE_READ_ATTRIBUTES, FILE_DIRECTORY_FILE, |folder| {
+        NtQueryVolumeInformationFile(folder, &mut [0; 2], about.as_mut_ptr(), 128, FILE_FS_ATTRIBUTE_INFORMATION)
+    });
+    let format = match status {
+        Status::SUCCESS => core::slice::from_raw_parts(about.as_ptr().add(3).cast::<u16>(), (about[2] as usize / 2).min(32)).to_vec(),
+        _ => "FAT32".encode_utf16().collect(),
+    };
+    for (target, size, value) in [(name, name_size, label), (system, system_size, format)] {
         if !target.is_null() && give(&value, target, size) > value.len() as u32 {
             return fail(234); // ERROR_MORE_DATA
         }
@@ -596,7 +608,10 @@ pub unsafe extern "system" fn GetFinalPathNameByHandleW(file: u64, buffer: *mut 
                 return 0;
             }
             let start = volume.as_ptr().cast::<u16>();
-            full.extend([92, 92, 63, 92, start.add(6).read(), 58]);
+            match start.read() / 2 {
+                6 => full.extend([92, 92, 63, 92, start.add(6).read(), 58]),
+                _ => full.extend(r"\\?\UNC".encode_utf16()), // auf einer Freigabe
+            }
         }
         2 => {
             // VOLUME_NAME_NT, dort steht der Pfad gleich mit dabei.

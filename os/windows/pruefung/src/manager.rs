@@ -21,6 +21,7 @@ extern "system" {
     fn ShellExecuteExW(order: *mut Order) -> i32;
     fn SHObjectProperties(owner: u64, kind: u32, name: *const u16, page: *const u16) -> i32;
     fn NyuChangeProperties(line: *const u16) -> u32;
+    fn SHAddToRecentDocs(kind: u32, what: *const u16);
 }
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
@@ -41,10 +42,13 @@ extern "system" {
 extern "system" {
     fn InitializeSecurityDescriptor(descriptor: *mut u8, revision: u32) -> i32;
     fn SetSecurityDescriptorDacl(descriptor: *mut u8, present: i32, list: *const u8, default: i32) -> i32;
+    fn RegGetValueW(root: u64, path: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+    fn RegSetKeyValueW(root: u64, path: *const u16, name: *const u16, kind: u32, data: *const u8, size: u32) -> u32;
+    fn RegDeleteKeyValueW(root: u64, path: *const u16, name: *const u16) -> u32;
 }
 const PROGRAM: &str = r"C:\Programme\Dateien.exe";
 
-unsafe fn launch(line: &str, input: u64, output: u64) -> u64 {
+pub unsafe fn launch(line: &str, input: u64, output: u64) -> u64 {
     // STARTUPINFOW mit STARTF_USESTDHANDLES
     let (mut startup, mut result) = ([0u64; 13], [0u64; 3]);
     (startup[0], startup[7], startup[10], startup[11]) = (104, if output != 0 { 0x100 << 32 } else { 0 }, input, output);
@@ -211,6 +215,33 @@ unsafe fn properties(path: &dyn Fn(&str) -> String) {
     assert_eq!(order(&format!("loeschen \"{file}\"")), 0);
     say!("Eigenschaften: OK nach {} ms", GetTickCount64() - begun);
 }
+/// „Zuletzt benutzt“ ist ab Werk an. Ausgeschaltet kommt nichts mehr dazu, und was da stand, ist weg.
+unsafe fn recent(path: &dyn Fn(&str) -> String) {
+    const USER: u64 = 0x8000_0001;
+    let [key, list, shown] = [r"Software\NyuOS\Startmenü", "Dateien", "Zuletzt benutzt"].map(wide);
+    let (key, list, shown) = (key.as_ptr(), list.as_ptr(), shown.as_ptr());
+    let read = || {
+        let (mut text, mut size) = (vec![0u16; 8000], 16_000);
+        let code = RegGetValueW(USER, key, list, 0x20, core::ptr::null_mut(), text.as_mut_ptr().cast(), &mut size);
+        (code == 0).then(|| String::from_utf16_lossy(&text[..size as usize / 2]))
+    };
+    let file = path("benutzt.txt");
+    store(&file, b"");
+    let open = || SHAddToRecentDocs(3, wide(&file).as_ptr());
+    open();
+    assert!(read().is_some_and(|all| all.contains(&file)), "Ab Werk merkt sich NyuOS die Datei");
+    assert_eq!(RegSetKeyValueW(USER, key, shown, 4, [0u8; 4].as_ptr(), 4), 0);
+    for _ in 0..2 {
+        open();
+        assert!(read().is_none_or(|all| !all.contains('|')), "Ausgeschaltet steht noch etwas in der Liste");
+    }
+    assert_eq!(RegSetKeyValueW(USER, key, shown, 4, [1u8, 0, 0, 0].as_ptr(), 4), 0);
+    open();
+    assert!(read().is_some_and(|all| all.contains(&file) && all.matches('|').count() == 1), "Wieder an fängt die Liste neu an");
+    assert!(RegDeleteKeyValueW(USER, key, shown) == 0 && RegDeleteKeyValueW(USER, key, list) == 0);
+    assert_eq!(order(&format!("loeschen \"{file}\"")), 0);
+    say!("Zuletzt benutzt: OK");
+}
 pub unsafe fn run() {
     let folder = r"C:\Benutzer\Nutzer\Dokumente\manager";
     let path = |name: &str| format!("{folder}\\{name}");
@@ -236,6 +267,7 @@ pub unsafe fn run() {
     }
     archives(&path);
     properties(&path);
+    recent(&path);
     // Vorschau: Text in drei Schreibweisen, ein Bild, dann Kaputtes. Abstürzen darf der Prozess, antworten nur mit etwas Passendem.
     let (file, begun) = (path("probe"), GetTickCount64());
     for (data, wanted) in [(&b"Gr\xc3\xbc\xc3\x9fe\r\n"[..], "Grüße\n"), (b"\xff\xfeA\0\xfc\0", "Aü"), (b"Gr\xfc\xdfe \x80", "Grüße €")] {

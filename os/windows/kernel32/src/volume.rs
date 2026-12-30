@@ -20,7 +20,8 @@ unsafe fn name_of(letter: u8) -> Option<String> {
 }
 unsafe fn letters() -> impl Iterator<Item = u8> {
     let drives = crate::drives();
-    (b'A'..=b'Z').filter(move |letter| drives >> (letter - b'A') & 1 != 0)
+    // Laufwerke im Netz haben so einen Namen nicht, und fragen würde vielleicht lange dauern.
+    (b'A'..=b'Z').filter(move |&letter| drives >> (letter - b'A') & 1 != 0 && drive_kind(letter) != 4)
 }
 /// Steht am Anfang so ein Name? Dann der Buchstabe dazu und was dahinter kommt.
 pub fn split(path: &[u16]) -> Option<(u8, &[u16])> {

@@ -111,6 +111,7 @@ fn sign_out() {
     crate::shell::forget(id);
     crate::alarm::hide(true);
     history::left(id);
+    crate::shares::signed_out(id);
     accounts::forget_key(id);
     clipboard::clear();
     desktop::empty_console();
@@ -136,6 +137,7 @@ pub fn sign_out_other(id: u32) -> Result<(), Status> {
             events::left(id);
             crate::shell::forget(id);
             history::left(id);
+            crate::shares::signed_out(id);
             accounts::forget_key(id);
             break Ok(());
         }

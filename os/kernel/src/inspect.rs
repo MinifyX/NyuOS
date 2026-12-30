@@ -543,8 +543,10 @@ pub fn process(process: &Process, class: u32, whole: bool, base: u64) -> Result<
         PROCESS_AFFINITY_MASK => (process.affinity.load(Relaxed) & scheduler::online()).to_le_bytes().to_vec(),
         PROCESS_DEVICE_MAP => {
             const FIXED: u8 = 3;
-            let drives = crate::fat::drives();
-            drives.to_le_bytes().into_iter().chain((0..32).map(|bit| if drives >> bit & 1 != 0 { FIXED } else { 0 })).collect()
+            const REMOTE: u8 = 4;
+            let (own, far) = (crate::fat::drives(), crate::shares::drives(&process.token));
+            let kind = |bit: u32| if own >> bit & 1 != 0 { FIXED } else if far >> bit & 1 != 0 { REMOTE } else { 0 };
+            (own | far).to_le_bytes().into_iter().chain((0..32).map(kind)).collect()
         }
         PROCESS_SESSION => process.program.seat.to_le_bytes().to_vec(),
         // Wo der PEB liegt, erfährt nur, wer mehr darf als ansehen.

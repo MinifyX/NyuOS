@@ -277,6 +277,12 @@ macro_rules! calls {
             /// Timer, Wecker und Stoppuhr des Benutzers, siehe `uhrwerk`. `order` ist ein Auftrag in UTF-8, mit `length` 0 kommt der Stand als Text nach
             /// `buffer`. In `result` steht dann, wie lang er ist, sonst die Kennung, um die es ging.
             pub fn NyuTimers(order: *const u8, length: u32, buffer: *mut u8, room: u32, result: *mut u32) -> $crate::Status;
+            /// Verbindet mit einer Freigabe auf einem anderen Rechner oder trennt sie, siehe `share`. `letter` 0: ohne Laufwerk. Das kann einige
+            /// Sekunden dauern.
+            pub fn NyuChangeShare(action: u32, letter: u32, address: *const $crate::net::SocketAddress, text: *const u16, units: u64) -> $crate::Status;
+            /// Die Verbindungen des Benutzers, je Zeile `Buchstabe|\\server\freigabe|Benutzername|Zustand|Netz|Adresse`, oder mit `server` dessen Freigaben,
+            /// `Name|Art|Bemerkung`. Zeilen enden mit `\n`, `length` und `needed` zählen Bytes.
+            pub fn NyuQueryShares(server: *const u16, units: u64, buffer: *mut u16, length: u32, needed: *mut u32) -> $crate::Status;
             pub fn NyuHotKey(window: u32, number: u32, keys: u32) -> $crate::Status;
             /// Woran eine unserer Bibliotheken gescheitert ist, gleich bevor sie das Programm beendet. Steht dann im Ereignisprotokoll. `text` ist UTF-8.
             pub fn NyuLastWords(text: *const u8, length: u64, place: u64) -> $crate::Status;

@@ -339,6 +339,7 @@ dependencies = [
  "nt",
  "nts",
  "ordner",
+ "smb",
  "uhrwerk",
  "zert",
 ]
@@ -385,6 +386,17 @@ version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
+]
+
+[[package]]
+name = "mpr"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "krypto",
+ "nt",
 ]
 
 [[package]]
@@ -642,6 +654,13 @@ dependencies = [
 [[package]]
 name = "signaturen"
 version = "26.12.0-vorschau"
+dependencies = [
+ "krypto",
+]
+
+[[package]]
+name = "smb"
+version = "0.1.0"
 dependencies = [
  "krypto",
 ]

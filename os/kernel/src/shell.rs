@@ -232,6 +232,7 @@ fn serve() {
             memory::save_times(user.id, false);
             memory::save_care(user.id, false);
             memory::keep_news(user.id);
+            memory::heed_switch(&user, &token);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {
                 space::look(&user, &token);

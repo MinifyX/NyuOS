@@ -89,9 +89,21 @@ pub fn drive_folder(drive: u16) -> Option<Vec<u16>> {
 }
 /// Ein Bit je Laufwerk
 pub fn drives() -> u32 {
+    device_map()[0]
+}
+/// Art eines Laufwerks wie bei `GetDriveTypeW`, 4 liegt im Netz.
+pub fn drive_kind(letter: u8) -> u32 {
+    let at = letter.to_ascii_uppercase().wrapping_sub(b'A');
+    if at > 25 { 1 } else { u32::from(device_map()[1 + usize::from(at) / 4].to_le_bytes()[usize::from(at) % 4]).max(1) }
+}
+fn device_map() -> [u32; 9] {
     let mut data = [0u32; 9];
     let status = unsafe { NtQueryInformationProcess(nt::CURRENT_PROCESS, nt::system::PROCESS_DEVICE_MAP, data.as_mut_ptr().cast(), 36, core::ptr::null_mut()) };
-    if status == Status::SUCCESS { data[0] } else { 1 << 2 }
+    if status == Status::SUCCESS {
+        return data;
+    }
+    data[..2].copy_from_slice(&[1 << 2, 3 << 16]); // nur C
+    data
 }
 /// Buchstabe am Anfang eines Pfads, wenn es das Laufwerk gibt. Ohne Angabe ist das aktuelle gemeint.
 pub unsafe fn drive_of(root: *const u16) -> Option<u16> {

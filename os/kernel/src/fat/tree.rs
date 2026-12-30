@@ -1401,7 +1401,7 @@ pub fn mount_system(source: Source) -> Result<Arc<Volume>, Status> {
 }
 /// Hängt ein weiteres Laufwerk unter dem nächsten freien Buchstaben ab D ein.
 pub fn mount_data(source: Source) -> Result<(char, Arc<Volume>), Status> {
-    let used = drives();
+    let used = drives() | crate::shares::letters();
     let letter = (b'D'..=b'Z').find(|letter| used >> (letter - b'A') & 1 == 0).ok_or(Status::INSUFFICIENT_RESOURCES)?;
     mount(source, letter).map(|volume| (letter.into(), volume))
 }
