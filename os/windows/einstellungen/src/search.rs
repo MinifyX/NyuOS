@@ -4,7 +4,7 @@ use crate::{DAY, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, S
 use alloc::{format, string::String, vec::Vec};
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 91] = [
+pub const TOPICS: [(&str, &str, usize); 92] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -66,6 +66,7 @@ pub const TOPICS: [(&str, &str, usize); 91] = [
     ("Quarantäne", "virus fund weggesperrt wiederherstellen löschen bedrohung", KEPT),
     ("Geschützte Ordner", "ransomware erpressung verschlüsseln überwachter ordnerzugriff virus schutz", GUARDED),
     ("Ausnahmen vom Virenschutz", "ausschluss ausschließen virus nicht prüfen ordner", SPARED),
+    ("Zuletzt benutzte Dateien", "verlauf merken ausschalten leeren privatsphäre recent files startmenü datenschutz", SAFETY),
     ("Zwischenablage", "verlauf windows v kopieren einfügen vergessen leeren clipboard", SAFETY),
     ("Sperren und Abmelden", "windows l benutzer wechseln ausloggen", ACCOUNT),
     ("Lage der Taskleiste", "leiste oben unten links rechts rand anordnung start mittig mitte zentriert", BAR),

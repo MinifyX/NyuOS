@@ -339,6 +339,7 @@ unsafe fn remembered() {
     let (sealed, plain) = (value("Kennwort").unwrap(), bytes(PASSWORD));
     assert!(sealed.len() > 40 && !sealed.windows(8).any(|part| part == &plain[..8] || part == &PASSWORD.as_bytes()[..8]), "Das Kennwort steht offen da");
 
+    tools();
     let file = open(r"Z:\Liesmich.txt", READ, 7, 3, 0);
     assert_eq!(WNetCancelConnection2W(place.as_ptr(), 0, 0), 2401);
     assert_eq!(WNetCancelConnection2W(place.as_ptr(), 0, 1), 0);
@@ -352,6 +353,26 @@ unsafe fn remembered() {
     assert_eq!(WNetRestoreConnectionW(0, null()), 0);
     assert_eq!((GetDriveTypeW(wide("Z:\\").as_ptr()), order("zahl")), (4, logons));
     assert_eq!((load(r"Z:\Liesmich.txt").len(), order("zahl")), (13, logons + 1));
+}
+/// `net use` und `net view`. Z: ist schon verbunden und bleibt es.
+unsafe fn tools() {
+    let expect = |line: &str, code: i32, parts: &[&str]| {
+        let (text, found) = crate::commands::output(line, "C:\\", b"");
+        let text = String::from_utf8_lossy(&text);
+        assert!(found == code && parts.iter().all(|part| text.contains(part)), "{line}: {found} statt {code}, {text}");
+    };
+    expect("net use", 0, &[r"Verbunden     Z:    \\nas.test\Daten"]);
+    expect(r"net view \\nas.test", 0, &["Daten ", "Archiv "]);
+    expect(r"net view \\anderer.test", 2, &[]);
+    expect(r"net use X: \\nas.test\Archiv /persistent:no", 0, &[r"X: ist jetzt \\nas.test\Archiv."]);
+    assert!(GetDriveTypeW(wide("X:\\").as_ptr()) == 4 && RegGetValueW(0xffff_ffff_8000_0001, wide(r"Network\X").as_ptr(), wide("RemotePath").as_ptr(), 0xffff, null_mut(), null_mut(), null_mut()) == 2);
+    expect(r"net use X: \\nas.test\Archiv", 2, &[]);
+    expect("net use X: /delete", 0, &["X: ist getrennt."]);
+    expect("net use X: /delete", 2, &[]);
+    expect(r"net use Y: \\nas.test\Fehlt", 2, &[]);
+    expect(&format!(r#"net use Y: \\nas.test\Archiv "{PASSWORD}" /user:Andere"#), 2, &[]);
+    expect("net use Y:", 1, &[]);
+    assert!(GetLogicalDrives() >> 23 == 4);
 }
 /// Unsinn direkt an den Kernel
 unsafe fn broken_calls() {

@@ -6,10 +6,13 @@
 extern crate alloc;
 use client as _; // Speicher und Panik
 
+#[path = "../../ssh/src/ask.rs"]
+mod ask;
 mod files;
 mod lines;
 mod registry;
 mod services;
+mod shares;
 #[allow(dead_code)]
 #[path = "../../cmd/src/sys.rs"]
 mod sys;

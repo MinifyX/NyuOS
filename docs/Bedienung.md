@@ -97,6 +97,7 @@ Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert e
 | `NAME` | Startet ein Programm oder öffnet eine Datei |
 | `aufgaben`, `beenden NUMMER` | Laufende Programme zeigen und beenden |
 | `pakete`, `pakete entfernen NAME` | Installierte Pakete (MSIX) zeigen und entfernen |
+| `net use`, `net view` | Ordner auf einem NAS oder anderen PC verbinden, siehe unten |
 | `rechte DATEI` | Zeigt, wer was mit der Datei darf |
 | `admin BEFEHL` | Führt etwas mit Administratorrechten aus, nach Rückfrage |
 | `zeit`, `speicher` | Uhrzeit und freier Speicher |
@@ -130,9 +131,24 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 - Ein installiertes Programm steht noch nicht im Startmenü. Du findest es in `C:\Programme\WindowsApps`.
 - Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
 
+## Ordner im Netz
+
+Ordner auf einem NAS oder einem anderen PC verbindest du zurzeit in der Konsole. Danach stehen sie als Laufwerk in „Dateien“. Ein Fenster dafür kommt noch.
+
+| Befehl | Was er macht |
+|---|---|
+| `net use Z: \\nas\daten /user:NAME` | Verbindet die Freigabe „daten“ als Laufwerk Z:. Nach dem Kennwort fragt er, beim Tippen siehst du es nicht |
+| `net use` | Zeigt, was verbunden ist |
+| `net view \\nas` | Zeigt, was der Rechner freigibt, sobald du dort angemeldet bist |
+| `net use Z: /delete` | Trennt das Laufwerk und vergisst es |
+
+- Das Laufwerk ist nach dem Anmelden wieder da. Mit `/persistent:no` gilt es nur bis dahin.
+- NyuOS speichert dein Kennwort verschlüsselt und verbindet nur in dem Netz, in dem du das Laufwerk eingerichtet hast.
+- Es geht mit SMB 2.1 bis 3.1.1. Die Übertragung ist immer unterschrieben, und ab SMB 3 verschlüsselt, wenn der Server das kann.
+
 ## Mitgelieferte Programme
 
-- **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Bilder und Texte zeigt es in einer Vorschau.
+- **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Soll sich NyuOS keine Dateien merken, schaltest du „Zuletzt benutzt“ mit einem Rechtsklick auf der Startseite aus, oder in den Einstellungen unter „Datenschutz & Sicherheit“. Bilder und Texte zeigt es in einer Vorschau.
 - **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist.
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
 - **Programm auswählen:** Ob Standardprogramm, KI-Agent oder erlaubtes Programm, du suchst es aus einer Liste mit Namen und Symbol. Fehlt es dort, nimmst du unten „Datei auswählen …“.

@@ -17,6 +17,8 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Effekte auf Hintergrundbild und Sperrbild malen: mit Zauberstab (nimmt ähnliche Farben), Pinsel oder Füller. Es gibt unter anderem Prisma, Wind, Wellen, Sterne, Schnee und Schein
 - Kontrollzentrum, dessen Kacheln man verschieben, herausnehmen und dazuholen kann
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten
+- Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird bisher in der Konsole mit `net use`
+- MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren, stehen aber noch nicht im Startmenü. Apps mit begrenzten Rechten und Pakete aus dem Microsoft Store gehen noch nicht
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
 - Symbole und Einstellungen lassen sich in einer eigenen Farbe einfärben, ab Werk aus

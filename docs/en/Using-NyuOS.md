@@ -97,6 +97,7 @@ Messages from NyuOS itself are not shown there, they go to the log. When a progr
 | `NAME` | Starts a program or opens a file |
 | `aufgaben`, `beenden NUMMER` | Show and end running programs |
 | `pakete`, `pakete entfernen NAME` | Show and remove installed packages (MSIX) |
+| `net use`, `net view` | Connect folders on a NAS or another PC, see below |
 | `rechte DATEI` | Shows who may do what with the file |
 | `admin BEFEHL` | Runs something with administrator rights, after asking |
 | `zeit`, `speicher` | Time and free memory |
@@ -130,9 +131,24 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 - An installed program is not in the start menu yet. You find it in `C:\Programme\WindowsApps`.
 - To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
 
+## Folders on the network
+
+For now you connect folders on a NAS or another PC in the console. After that they show up as a drive in "Dateien" (Files). A window for this is still to come.
+
+| Command | What it does |
+|---|---|
+| `net use Z: \\nas\data /user:NAME` | Connects the share "data" as drive Z:. It asks for the password, which stays hidden while you type |
+| `net use` | Shows what is connected |
+| `net view \\nas` | Shows what the computer shares, once you are signed in there |
+| `net use Z: /delete` | Disconnects the drive and forgets it |
+
+- The drive is back after you sign in. With `/persistent:no` it only lasts until then.
+- NyuOS stores your password encrypted and only connects in the network where you set up the drive.
+- It works with SMB 2.1 to 3.1.1. The transfer is always signed, and from SMB 3 on encrypted if the server supports it.
+
 ## Included programs
 
-- **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. It shows images and text in a preview.
+- **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. If NyuOS should not remember any files, turn off "Zuletzt benutzt" (recently used) with a right-click on the home page, or in the settings under "Datenschutz & Sicherheit". It shows images and text in a preview.
 - **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is.
 - **System monitor:** Running apps, processes, services, network, autostart and a history. Here you end programs or pause them.
 - **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.

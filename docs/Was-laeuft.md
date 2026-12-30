@@ -27,6 +27,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 
 - Internet über IPv4 und IPv6.
 - Eine Firewall, die für jedes Programm einzeln fragt.
+- Ordner auf einem NAS oder anderen PC als Laufwerk (SMB). Verbunden wird bisher in der Konsole, siehe [Bedienung](Bedienung.md).
 - In fremden Netzen eine zufällige Adresse und kein Name, dazu eine Meldung, wenn etwas auf Mithören hindeutet.
 - Getrennte Programme, Rechte für Dateien und ein Schutz vor Programmen, die plötzlich viele Dateien verschlüsseln. Mehr dazu unter [Sicherheit und Datenschutz](Sicherheit-und-Datenschutz.md).
 
@@ -39,7 +40,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 | Bereich | Stand |
 |---|---|
 | Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton. Japanische Zeichen und andere, die unsere Schriften nicht haben, erscheinen als Kästchen. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
-| Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. Pakete aus dem Microsoft Store (MSIX) und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
+| Installationsprogramme | Laufen noch nicht zuverlässig, vor allem solche mit MSI (dem Paketformat von Windows). Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren, stehen aber noch nicht im Startmenü. Pakete aus dem Microsoft Store und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
 | Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Mikrofon, HDMI, USB und Bluetooth fehlen noch. |
 | Drucken und Scannen | Fehlt. |
 | WLAN und Bluetooth | Fehlen. |
