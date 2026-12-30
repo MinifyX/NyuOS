@@ -1597,11 +1597,14 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
 
 Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bleiben, denn Windows-Programme brauchen feste Pfade. Tags kommen obendrauf.
 
+**„Dateien“ bleibt der klassische Explorer (Mini, 30.12.2026):** Tabs, Pfad, Ordner, Laufwerke, Spalten und Statuszeile bleiben, wie sie sind. Tags sind nur eine Hilfe zum schnelleren Finden, in „Dateien“ und in der Suche. Wer keine benutzt, merkt nichts davon. Entwurf: `entwuerfe/2026-12-30/tags*.png` im Design-Repo
+
 **TG1: Tags von Hand**
 
 - **Vergeben** in „Dateien“: Rechtsklick, Detailbereich, Tastenkürzel oder auf einen Tag in der Seitenleiste ziehen. Geht für viele Dateien und ganze Ordner auf einmal. Beim Tippen kommen vorhandene Tags als Vorschlag, damit „Rechnung“ und „Rechnungen“ nicht doppelt entstehen
 - **Aussehen:** Name und Farbe, dazu auf Wunsch ein Symbol. Umbenennen, zusammenlegen und löschen an einer Stelle. Tags dürfen Untertags haben, zum Beispiel „Arbeit“ mit „Rechnung“
-- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten
+- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche von „Dateien“ geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten. „Zurück“ führt in den Ordner davor
+- **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
 
