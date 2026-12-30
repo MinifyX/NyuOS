@@ -623,7 +623,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | D | **Adobe Photoshop, Premiere Pro** | Creative-Cloud-Installer, Lizenzdienste, GPU |
 | Wunsch | **Valorant** | nur mit Unterstützung durch Riot |
 
-Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht, sowie Docker Desktop, das auf WSL oder Hyper-V aufbaut.
+Bewusst nicht auf der Liste: Gerätesoftware (Logitech G HUB, SteelSeries GG, Stream Deck, RODECaster), weil sie eigene Treiber oder direkten Gerätezugriff braucht. Docker Desktop steht seit dem 30.12.2026 auf der Liste, aber weit hinten.
 
 ### Hinweise
 
@@ -651,6 +651,35 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | Entwicklung | VS Code, Git, Python, Node.js | Dateien und Pipes am Port, `AFD`, Electron |
 
 - Die Reihenfolge richtet sich danach, was viele andere freischaltet: 32-Bit und Installer, Ton, dann Chromium. Wann was gebaut wird, steht in Abschnitt 6.
+
+**Als Nächstes sollen laufen (Mini, 30.12.2026).** Diese Liste geht der Tabelle darunter vor. Installiert und ausprobiert wird in der Test-VM, anmelden tut sich nur Mini.
+
+| Platz | Programm | Stand | Was noch fehlt |
+|---|---|---|---|
+| 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
+| 1 | UwUMail | Installiert und startet, das Fenster bleibt leer | WebView2 meldet `0x80070057` |
+| 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
+| 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
+| 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
+| 2 | Microsoft Edge | Der Installer macht noch Probleme | Aktualisierung (`0xc06d007f`), danach dasselbe wie bei Chrome |
+| 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
+| 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
+| 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
+| 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
+| 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
+| 3 | FL Studio | noch nicht ausprobiert | ASIO und wenig Verzögerung (Abschnitt 6, Ton), Plugins, Lizenzprüfung |
+| 3 | Minecraft | noch nicht ausprobiert | Die Java-Fassung braucht OpenGL auf der Grafikkarte. Der Launcher braucht die Anmeldung bei Microsoft. Die Bedrock-Fassung kommt aus dem Store, siehe unten |
+| 3 | osu! | noch nicht ausprobiert | osu!(lazer) bringt sein .NET selbst mit und braucht 3D. Die ältere Fassung braucht das .NET Framework, also Wine Mono. Beide brauchen wenig Verzögerung beim Ton |
+| 3 | Blender | noch nicht ausprobiert | neueres OpenGL oder Vulkan auf der Grafikkarte, zum Rechnen später CUDA oder OpenCL |
+| 3 | Bambu Studio | noch nicht ausprobiert | OpenGL auf der Grafikkarte, WebView2 für die Anmeldung, Drucker im eigenen Netz finden |
+| 4 | Microsoft Office | Vorarbeiten fertig | siehe „Microsoft Office“ in Abschnitt 15 |
+| 4 | Microsoft Teams | noch nicht ausprobiert | kommt als MSIX-Paket, braucht WebView2, Mikrofon, Kamera und Benachrichtigungen |
+| 5 | Visual Studio | offen | großer Installer mit vielen Paketen, .NET Framework mit WPF. Das ist mit Wine Mono unsicher |
+| 5 | Microsoft Store | offen | Der Store selbst läuft nicht. Zu klären ist, wie Programme von dort trotzdem auf NyuOS kommen, ohne die Lizenzprüfung zu umgehen |
+| 6 | Docker Desktop | offen | Es startet eine Linux-VM über WSL 2 oder Hyper-V. Dafür muss NyuOS selbst VMs ausführen können, oder Container laufen später direkt auf der Linux-Schicht (Etappe 11) |
+| 6 | Adobe Premiere Pro, Photoshop | offen | Creative Cloud mit Diensten und Lizenzprüfung, Grafikkarte. Den Installer gibt Mini, wenn es so weit ist |
+
+**Fest dabei auf jedem NyuOS (Mini, 30.12.2026):** ein eigener Player für Videos und Musik (Abschnitt 12, „Fotos, Musik und Video ansehen“), ein einfacher Texteditor („Editor“), ein Taschenrechner („Rechner“), Bildschirmfotos („Bildschirmfoto“) und ein kleines Malprogramm („Malen“), alle in Abschnitt 12. Sie kommen nach Platz 1 dieser Liste, zuerst als Entwurf.
 
 **Darauf wird zuerst hingearbeitet** (Auswahl abgestimmt am 23.12.2026), jede Stufe schaltet die nächste frei:
 
@@ -1282,6 +1311,56 @@ Der Plan dazu:
   - **Entschieden am 25.12.2026:** HEVC (H.265) und AV1 entschlüsselt zuerst die Grafikkarte. Kann sie es nicht oder gibt es noch keinen Treiber dafür, übernimmt FFmpeg auf der CPU. In der VM ist das immer FFmpeg.
   - Zu klären: ob die anderen Formate denselben Weg gehen, dazu Lizenz und Patente (H.264, H.265, HEIC), bevor NyuOS weitergegeben wird. Alles läuft im Prozess ohne Rechte, denn alte Formate sind ein beliebtes Einfallstor.
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
+- **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
+
+### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+Editor, Rechner, Bildschirmfoto und Malen werden genau wie im Entwurf gebaut: `entwuerfe/2026-12-30/neue-apps-ausprobieren.html` in NyuOS-Design, die Regeln dazu stehen dort in `DESIGN.md`.
+
+Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er öffnet `.txt`, `.log`, `.ini`, `.cfg`, `.md`, `.json`, `.xml`, `.csv`, `.bat` und andere reine Texte, solange niemand ein anderes Programm wählt.
+
+- **Kann:** öffnen, speichern, drucken, rückgängig machen, suchen und ersetzen, Zeilenumbruch, Schrift und Größe, zu einer Zeile springen, Datum einfügen. Mehrere Dateien liegen in Tabs
+- **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
+- **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
+- **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
+- **Kann nicht:** Formatierung, Bilder, Programmieren mit Farben. Dafür gibt es andere Programme
+- **`notepad`** in „Ausführen“, in der Konsole und aus fremden Programmen öffnet ihn
+- Aussehen wie alle eigenen Fenster mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+Ein Taschenrechner, auf jedem NyuOS dabei.
+
+- **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock
+- **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
+- **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
+- **Umrechnen:** Länge, Gewicht, Temperatur, Daten, Zeit. Währungen nur, wenn es dafür eine freie, verlässliche Quelle gibt
+- **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
+- **Genau:** 0,1 + 0,2 ergibt 0,3, gerechnet wird dezimal
+- **In der Suche** rechnet NyuOS schon (`desktop/start/sums.rs`). Beide sollen denselben Rechenkern bekommen
+- **`calc`** öffnet ihn. Aussehen mit Tiefe, hell und dunkel. Auch einzeln für Windows (W1)
+
+### Bildschirmfoto (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
+
+- **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
+- **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
+- **Danach** liegt das Bild in der Zwischenablage und unter „Bilder\Screenshots“. Eine kleine Vorschau unten rechts führt zum Bearbeiten
+- **Bearbeiten:** zuschneiden, Pfeil, Rahmen, Text, Marker, Nummern, Stellen schwärzen. Geschwärztes ist wirklich weg und nicht nur überdeckt
+- **Ton:** Minis Verschluss der FX3, abschaltbar wie alle Klänge
+- **Privat:** Felder für Kennwörter, der Sperrbildschirm und Fenster, die sich schützen (`SetWindowDisplayAffinity`), bleiben leer. Ein Programm, das den Bildschirm von sich aus aufnehmen will, fragt einmal, wie beim Mikrofon
+- **Später:** Text aus dem Bild kopieren (O1), Bildschirm als Video aufnehmen, langes Bild einer ganzen Seite
+
+### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
+
+- **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
+- **Stift und Finger** auf Tablets und Convertibles, mit Druck
+- **Formate:** PNG, JPEG, BMP. Durchsichtiges bleibt durchsichtig
+- **Dieselben Werkzeuge** wie beim Bearbeiten eines Bildschirmfotos, nur einmal gebaut. Fotos verbessern bleibt bei „Fotos“
+- **`mspaint`** öffnet es. Auch einzeln für Windows (W1)
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
 
