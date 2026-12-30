@@ -11,6 +11,10 @@ use nt::{account::*, Status};
 
 const PLACE: &str = r"C:\Windows\Konten.txt";
 const PLACE_NEW: &str = r"C:\Windows\Konten.neu";
+/// Solange darin `SETUP_OPEN` steht, kommt nach dem Hochfahren die Ersteinrichtung. In den Ordner schreiben nur Administratoren.
+const SETUP: &str = r"C:\Windows\Einrichtung.txt";
+const SETUP_NEW: &str = r"C:\Windows\Einrichtung.neu";
+const SETUP_OPEN: &[u8] = b"offen";
 const FACE_NEW: &str = r"C:\Windows\Konten.bild";
 /// So viele Bilder in der Größe, in der sie gezeichnet werden, bleiben liegen.
 const MOST_SMALL: usize = 16;
@@ -140,6 +144,12 @@ pub fn init() {
         Err(Status::OBJECT_NAME_NOT_FOUND | Status::OBJECT_PATH_NOT_FOUND) => {
             // Noch nie benutzt. Das erste Konto ist Administrator und hat kein Kennwort, bis jemand eins setzt.
             let mut accounts = Accounts::default();
+            // Vor den Konten: Geht dazwischen der Strom weg, fehlen beide oder nur die Konten, und die Einrichtung kommt trotzdem.
+            if fat::open(&SETUP.encode_utf16().collect::<Vec<_>>()).is_err() {
+                if let Err(status) = fat::replace(SETUP, SETUP_NEW, SETUP_OPEN) {
+                    println!("Einrichtung nicht vorgemerkt: {}", status.text());
+                }
+            }
             if accounts.add("Nutzer", true, None).is_ok() {
                 if let Err(status) = save(&accounts) {
                     println!("Konten nicht gespeichert: {}", status.text());
@@ -178,6 +188,10 @@ pub fn init() {
     let first = accounts.as_ref().and_then(Accounts::latest).map(|account| Arc::new(User::new(account)));
     *ACCOUNTS.lock() = accounts;
     *SIGNED_IN.lock() = first;
+}
+/// Wurde dieser PC noch nie eingerichtet? Wer von einer älteren Fassung kommt, hat die Datei nicht und wird nicht gefragt.
+pub fn wants_setup() -> bool {
+    fat::open(&SETUP.encode_utf16().collect::<Vec<_>>()).and_then(|file| file.load()).is_ok_and(|text| text == SETUP_OPEN)
 }
 fn face_place(id: u32) -> String {
     format!(r"C:\Windows\Konten.{id}")

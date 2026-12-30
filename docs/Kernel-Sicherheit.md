@@ -117,6 +117,7 @@ Was davon läuft, entscheidet `os/kernel/src/cpu.rs` beim Start. Umgehungen für
 | SSBD, solange ein eingesperrtes Programm läuft | Spectre, Variante 4 |
 | IBPB und gefüllter Rücksprungstapel bei jedem Eintritt | Retbleed und SRSO auf AMD Zen 1 bis 4 |
 | `verw` vor der Rückkehr | Reste in Puffern der CPU (MDS) |
+| Schalter bei AMD Zen 2 | Reste in breiten Registern (Zenbleed). Gegen Downfall bei Intel hilft nur neue Firmware, fehlt sie, steht es im Protokoll |
 
 SMEP, SMAP und UMIP gibt es nur, wenn die CPU sie kann. Der Schutz gegen Retbleed und SRSO ist noch auf keinem echten AMD-Rechner erprobt. Können sich zwei Threads auf demselben Kern gegenseitig belauschen, lässt der Kernel den zweiten ganz aus.
 

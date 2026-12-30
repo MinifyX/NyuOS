@@ -293,7 +293,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | E2 | FIDO2-Schlüssel über USB, danach Passkeys für Browser (`webauthn.dll`) | nutzt die Karte aus E1 und den vorhandenen USB-Treiber, öffnet das Konto auch ohne TPM. Passkeys brauchen die Browser aus 9.2 |
 | A2 | Schlüssel-Vermittler für KI-Agenten (Abschnitt 14) | braucht A1 und TLS aus 6.7. Muss fertig sein, bevor sich der erste Agent mit einem Anbieter verbindet, auch der Assistent Mello |
 | M1 | Mello als Text in der Suche (Abschnitt 14): eigener Server, Anbieter, Home Assistant. Sie sucht, liest, öffnet und erklärt Markiertes, ändert aber noch nichts. Aussehen freigegeben am 26.12.2026. Dazu die Seite „Berechtigungen“, am selben Tag freigegeben | braucht A1 und A2, TLS und Suche sind da |
-| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Beginnt damit, dass der Kernel AVX sichert | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
+| O1 | „Text kopieren“ aus Bildern und Scans (Abschnitt 13, „Text in Bildern und Scans“). Der Kernel sichert AVX seit dem 30.12.2026 | direkt nach M1, damit Mello nicht wartet: „Erklären“ kann den Text unter der Maus danach auch Modellen geben, die keine Bilder verstehen. Rechtlose Prozesse gibt es seit 9.1. AVX nützt auch den Browsern und M4 |
 | R1 | Mitschreiben vollständig: jedes fremde Programm statt nur erkannter Installer, falsch Zugeordnetes verschieben, dazu Dienste und Firewall-Regeln gehören zur Spur des Programms, das sie wollte (Abschnitt 15, „Restlos entfernen und Programmübersicht“) | vor R2, sonst bliebe beim Entfernen etwas liegen. Nachträglich lässt es sich nicht nachholen |
 | R2 | Seite „Programme“ mit `appwiz.cpl`, restloses Entfernen und Reste von früher | gehört zu 6.6 und braucht R1. Vor 6.8, denn die Paketverwaltung entfernt auf demselben Weg |
 | Q1 | Infobereich neben der Uhr (Abschnitt 12): Symbole der Programme in der Leiste und als Kacheln mit Namen, mit Klicks, Menüs und Tastatur | der Anfang in `shell32` ist gebaut. Vor 6.8, denn viele Standardprogramme laufen im Hintergrund weiter und wären sonst nicht mehr erreichbar |
@@ -411,7 +411,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | S2 | Spielmodus: Spiele erkennen, Hintergrund bremsen oder pausieren, Wirkung messen | erst mit echten Spielen aus 10.2 lässt sich zeigen, ob er etwas bringt |
 | 10.3 | GPU-Berechnung: Blender, DaVinci Resolve | braucht 10.1 |
 | H3 | Bildeffekte für jede Kamera: im Bild bleiben, Hintergrund weich oder ersetzt, Gesicht aufhellen, Reaktionen, nur Stimme | rechnet auf der Grafikkarte, deshalb nach 10.3 |
-| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, sobald der Kernel AVX sichert |
+| M4 | Mello mit einem Modell auf diesem PC | größere Modelle brauchen 10.3, ein kleines geht früher, AVX ist da |
 | 10.4 | Microsoft Office mit allen Programmen (siehe „Microsoft Office“ in Abschnitt 15), Photoshop, Premiere Pro | hängen an Installern, Diensten und Lizenzprüfung der Hersteller |
 
 - GIMP, LibreOffice, Thunderbird und FL Studio kommen ab 6.10 an die Reihe, wenn Installer, Ton und Drucken da sind.
@@ -489,6 +489,9 @@ Darauf bauen auf:
 
 - **Verschlüsselter Zeitabgleich (NTS)**, damit niemand die Zeit fälschen kann. **Gebaut am 25.12.2026**, siehe „Zeitabgleich“ weiter unten. Voreingestellt ist „Automatisch“, als empfohlen markiert: der Server aus dem eigenen Netz, wenn es einen gibt, sonst die PTB, dann Cloudflare. PTB und Cloudflare können NTS und prüfen die Zeit gegen. Bei der Ersteinrichtung und in den Einstellungen lassen sich stattdessen Server aus dem eigenen Land, ein eigener oder gar keiner wählen. Die Server von Microsoft stehen nicht zur Auswahl.
 - **Ersteinrichtung:** In jedem Schritt ist schon eine Antwort ausgewählt und als empfohlen markiert. Wer nur auf „Weiter“ klickt, bekommt ein gutes System.
+  - **Gebaut am 30.12.2026** (`windows/einstellungen/src/setup.rs`, Aufruf `Einstellungen.exe /einrichten`): sechs Seiten für Tastatur und Zeitzone, Konto mit Kennwort und PIN, Name des PCs mit fliegenden Vorschlägen, Aussehen, Schutz und Fertig. Aussehen, Tastatur und Zeitzone gelten sofort, der Rest steht bis zum Ende in `Answers`. Darauf bauen Installer und Antwortdatei auf
+  - Beim allerersten Start legt der Kernel `C:\Windows\Einrichtung.txt` mit „offen“ an und startet sie mit Administratorrechten, deshalb fragt keine Karte nach. Am Ende steht darin „fertig“. Wer von einer älteren Fassung kommt, hat die Datei nicht und sieht nichts davon
+  - **Offen:** Sprache und Land wählen (bisher nur Deutsch), „Standard oder erfahren“, Netzwerk und Zeitserver, prüfen, ob der Name im Netz schon vergeben ist. Der Ordner des Kontos heißt nach dem Umbenennen weiter `C:\Benutzer\Nutzer`
 - **Standard oder erfahren:** Die Ersteinrichtung fragt „Wie soll NyuOS eingestellt sein?“. Empfohlen und ausgewählt ist „Standard“. „Für Erfahrene“ stellt ein paar Dinge anders vor ein, zum Beispiel weniger Rückfragen, und zeigt sie dort gleich mit an. Ein Info-Knopf auf beiden Karten öffnet eine Liste mit wirklich allen Unterschieden nebeneinander. Sie entsteht aus denselben Daten wie die Einstellung selbst und kann deshalb nichts vergessen. Alle Funktionen gibt es in beiden Fällen, und das steht dort auch so, damit niemand glaubt, mit „Standard“ etwas zu verpassen. Es ist keine Betriebsart: Jeder Punkt steht einzeln in den Einstellungen und lässt sich immer ändern. Was nur Profis und Systemintegratoren brauchen, steht nur in den Einstellungen und nicht in der Einrichtung.
 - **Rechtsklick (`desktop/popup.rs`):** Auf dem Schreibtisch, der Taskleiste, einem Programm darin und der Uhr öffnet das Loslassen der rechten Taste ein Menü, mit den Maßen der Programm-Menüs. Drin steht nur, was es schon gibt: Hintergrundbild, Darstellung, Konsole, alle Fenster ausblenden (auch mit Windows+D), Fenster nach vorn holen, neues Fenster, schließen, Lage und Anordnung der Taskleiste, Sekunden und Datum der Uhr, Uhrzeit kopieren, Uhr einstellen. Menüs können Untermenüs und Häkchen haben. Ansicht, Sortieren, Neu und Einfügen kommen mit dem Dateimanager (6.3), der Systemmonitor mit 6.2, Anheften später.
 - **Untermenüs folgen der Maus (gebaut am 23.12.2026, `user32/src/menu.rs`):** Linien von der Maus zu allen vier Ecken des offenen Untermenüs spannen eine unsichtbare Fläche auf, bei jeder Bewegung neu. Solange die Maus darin bleibt, bleibt das Untermenü offen, auch über anderen Einträgen. Verlässt sie die Fläche auf einen anderen Eintrag, wechselt es sofort. Neben dem Menü bleibt es offen, und unter 4 Punkten Weg zählt noch keine Richtung. Das gilt für jedes Menü, auch für die geplanten auf Schreibtisch und Leiste.
@@ -1085,7 +1088,7 @@ Die Hilfen sind schon beim Einrichten, beim Anmelden und auf der Karte für Admi
 2. **Die Tastatur sagt es selbst:** USB-Tastaturen haben dafür ein Feld (`bCountryCode`, 9 ist Deutsch). Viele lassen es auf 0, und PS/2-Tastaturen, also auch die meisten in Notebooks, haben es nicht. Ganz von selbst geht es deshalb nur manchmal. Ein Wert zählt als Vorschlag mit „Stimmt nicht“, nicht als Tatsache.
 3. **Tasten drücken:** NyuOS zeigt ein Zeichen, man drückt die Taste, auf der es steht. Die Lage verrät das Layout. Schon „Z“ trennt QWERTZ, QWERTY und AZERTY, danach fragt es nur noch, was die übrigen unterscheidet („ß“, „Å“, „Ñ“, „£“). Dazu gibt es immer „Diese Taste gibt es nicht“ und „Selbst auswählen“. Der Fragebaum entsteht beim Bauen aus den Layouts selbst.
 
-**Gebaut am 27.12.2026:** alle drei Wege, das Fenster (`windows/einstellungen/src/detect.rs`), die Fragen (`guess.rs`) und die Mitteilung. Sie kommt erst mit der ersten Taste, denn viele Mäuse und Funkempfänger geben sich auch als Tastatur aus. Offen ist die Ersteinrichtung, die es noch nicht gibt.
+**Gebaut am 27.12.2026:** alle drei Wege, das Fenster (`windows/einstellungen/src/detect.rs`), die Fragen (`guess.rs`) und die Mitteilung. Sie kommt erst mit der ersten Taste, denn viele Mäuse und Funkempfänger geben sich auch als Tastatur aus. In der Ersteinrichtung öffnet „Erkennen“ dasselbe Fenster.
 
 Das Fenster kommt bei der Ersteinrichtung, noch vor dem ersten Kennwort, und als Mitteilung, wenn eine unbekannte Tastatur angesteckt wird. Dann drängt es sich nicht vor: Bis dahin gilt das bisherige Layout.
 
@@ -3445,7 +3448,7 @@ NyuOS liest gedruckten Text aus Scans, Fotos und Screenshots. Umfang und Aussehe
 Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz, ohne Grafikkarte. Es waren drei künstlich erzeugte deutsche Seiten in einer Schriftart, PP-OCR lief mit ONNX Runtime, Tesseract ohne Vorbehandlung der Bilder. Das zeigt die Größenordnung, die Trefferquote mit echten Scans und Fotos muss O1 erst zeigen.
 
 - **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
-- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). Der Kernel lässt AVX heute bewusst nicht zu, weil es beim Threadwechsel noch nicht gesichert wird. Deshalb ist das der erste Teil von O1.
+- **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). AVX gibt es seit dem 30.12.2026, dieser erste Teil von O1 ist fertig.
 - **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
 - **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
@@ -3566,7 +3569,7 @@ Die Assistentin heißt **Mello** und hört auf „Hey Mello“, wie der Sprachas
 | Netzziel im Heimnetz oder auf diesem PC aus einem Container heraus | eigener Server, lokales Modell | gebaut mit A1 |
 | Ton und Mikrofon | „Hey Mello“, Vorlesen | Ton in 6.9, Aufnahme stand bisher erst in 9.3 und kommt mit M2 |
 | UI Automation mit echten Elementen | Erklären in Browsern und fremden Programmen | Schnittstelle da, findet noch nichts |
-| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | im Kernel bewusst aus, kommt mit O1 |
+| AVX beim Threadwechsel sichern | brauchbares Tempo auf der CPU | gebaut am 30.12.2026, ohne AVX-512 |
 | Berechnung auf der Grafikkarte | größere Modelle auf diesem PC | 10.3 |
 
 TLS und HTTP gibt es schon, damit gehen Textfragen an Server und Anbieter.
@@ -3752,7 +3755,7 @@ Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2
 - **Vom Chromebook:** Dort läuft kein eigenes Programm, darum übernimmt der Browser: Seite im Heimnetz öffnen, Ordner auswählen, hochladen. USB-Stick und Google Drive gehen auch. Die Platte selbst ist fest verschlüsselt und lässt sich nicht auslesen. Lesezeichen und Kennwörter kommen über einen Export aus Chrome.
 - **Von einem anderen NyuOS:** alles, auch Einstellungen, Programme und Kennwörter.
 - **Übersicht vor dem Start:** Eine Tabelle zeigt, was von welchem System von selbst mitkommt, was neu geladen wird und wo es nur Ersatz gibt. Entwurf `umzug.png` in NyuOS-Design.
-- **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so.
+- **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so gebaut am 30.12.2026.
 - **Eigene Adresse je Rechner (Mini, 29.12.2026):** Beim Einrichten und beim Umzug ist ein PC nie einfach `nyuos.local`, sonst stören sich mehrere gleichzeitig. Jeder bekommt von selbst einen zufälligen Namen wie `roter-fuchs.local`, vorher fragt NyuOS im Netz nach, ob ihn schon jemand hat. Darunter steht die IP-Adresse als Ausweg. Sobald der PC einen Namen hat, gilt der, bei doppeltem Namen mit einer Zahl dahinter.
 - **Reihenfolge:** 1) übers Netz von Windows, 2) Windows-Platte lesen (NTFS aus 8.2c, danach BitLocker), 3) übers Netz vom Mac, 4) fliegender Wechsel, 5) Linux und Chromebook, dazu der Umzug zwischen zwei NyuOS, 6) APFS nur, wenn es jemand wirklich braucht. Voraussetzung ist die Einrichtung auf echten PCs. Der Helfer für Windows lässt sich schon früher bauen und testen.
 - **Derselbe Helfer** für Weg 2 und 3: ein Programm, das Daten sammelt, den PC prüft und auf Wunsch gleich installiert.
@@ -3774,7 +3777,7 @@ Die Einrichtung fragt auch, womit man arbeiten möchte: Browser, Datei-Explorer,
 Muss laufen, und zwar alle Programme: Word, Excel, PowerPoint, Outlook, OneNote und Access, dazu Teams und OneDrive. Jeder Schritt wird mit den echten Programmen in der VM geprüft.
 
 1. **Installieren:** Das offizielle Installationsprogramm von Microsoft (Click-to-Run) lädt, entpackt und richtet seinen Dienst ein. Edge kommt über dieselben Server. Was dessen Installer braucht, hilft also auch hier.
-2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. Dafür fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, OLE-Verbunddateien und Zeichnen über Direct2D und DirectWrite.
+2. **Starten:** Word öffnet ein leeres Dokument, danach Excel und PowerPoint. OLE-Verbunddateien und AVX sind gebaut (30.12.2026). Es fehlen vor allem COM über Prozessgrenzen, Typbibliotheken, `msi.dll` mit `msiexec` und Zeichnen über Direct2D und DirectWrite.
 3. **Arbeiten:** Dateien öffnen und speichern, kopieren zwischen den Programmen, eingebettete Objekte, Makros, Rechtschreibung, Drucken.
 4. **Anmelden und aktivieren:** mit dem eigenen Konto und der eigenen Lizenz. Dazu gehören die Anmeldefenster von Microsoft (WebView2). Umgangen wird dabei nichts.
 5. **Rest:** Outlook mit Konten und Suche, OneNote, Access, Teams und OneDrive.
@@ -3937,7 +3940,7 @@ Bewusst noch offen: Vorräte pro CPU-Kern (mit mehreren Kernen), vorab geleerte 
 - **Ungetestet auf echter Hardware:** QEMU bildet Meltdown, Spectre und MDS nicht nach. Die Tests zeigen nur, dass die Umgehungen nichts kaputt machen, nicht dass sie wirken.
 - **Gerechtigkeit:** Ein Programm kann Shell und andere Programme weder mit vielen Threads noch mit Dauerausgaben aussperren. Hunderte rechnende Threads mit hoher Priorität bremsen das System aber noch stark, dafür braucht es später eine Aufteilung der CPU nach Prozessen.
 - **CPUs ohne UMIP** (vor etwa 2017) verraten Programmen die Lage des Kernels im Speicher. Die zufälligen Adressen helfen dort nicht, die übrigen Schutzgrenzen gelten weiter.
-- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
+- Offen: Zugriffslisten (mit dem eigenen Dateisystem) und benannte Objekte, Prozesse aus Programmen heraus starten (mit Etappe 3), mitwachsende Stapel, `PAGE_NOACCESS` und `PAGE_GUARD`, AVX-512, Speicherobergrenze pro Prozess, Speculative Store Bypass auf AMD vor Zen 2, Branch History Injection, Ausnahmebehandlung im Programm.
 
 ### Datenträger und Dateisystem (2.6)
 

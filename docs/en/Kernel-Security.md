@@ -117,6 +117,7 @@ Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A pro
 | SSBD while a confined program is running | Spectre, variant 4 |
 | IBPB and a filled return stack buffer on every entry | Retbleed and SRSO on AMD Zen 1 to 4 |
 | `verw` before returning | Leftovers in CPU buffers (MDS) |
+| A switch on AMD Zen 2 | Leftovers in wide registers (Zenbleed). Downfall on Intel needs new firmware, the log says so if it is missing |
 
 SMEP, SMAP and UMIP are only there if the CPU supports them. The protection against Retbleed and SRSO has not yet been tried on any real AMD machine. If two threads on the same core can spy on each other, the kernel leaves the second one off entirely.
 

@@ -30,7 +30,7 @@ fn keeps_recent() -> bool {
     store::number(FILES, RECENT) != Some(0)
 }
 /// Beim Ausschalten ist auch weg, was schon in der Liste stand.
-fn keep_recent(on: bool) -> bool {
+pub fn keep_recent(on: bool) -> bool {
     if on {
         store::remove(FILES, RECENT);
         return keeps_recent();

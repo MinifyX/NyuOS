@@ -65,7 +65,7 @@ TESTS = {
                   "Test Gerechtigkeit: OK", "Test Fensterangriffe: OK", "Test Adressräume: OK",
                   "Test Aufräumen: OK", "Test Programme: OK"],
     # CPU mit Meltdown-Lücke und ohne SMEP/SMAP, alle Umgehungen eingeschaltet.
-    "altecpu": [OK, "Test Meltdown-Schutz: OK", "Test 32 Bit: OK", "Test Trennung: OK", "Test Programme: OK"],
+    "altecpu": [OK, "Test Meltdown-Schutz: OK", "Test 32 Bit: OK", "Test Trennung: OK", "Test AVX: diese CPU kann es nicht", "Test Programme: OK"],
     # Zufällige Aufrufe auf beiden
     "zufall": [OK, "Test Zufall: OK"],
     "zufall-alt": [OK, "Test Zufall: OK"],

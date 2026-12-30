@@ -50,6 +50,7 @@ mod system;
 mod time;
 mod utf7;
 mod watch;
+mod wide;
 
 use alloc::vec::Vec;
 use base::text;
