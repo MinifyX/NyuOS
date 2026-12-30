@@ -545,10 +545,14 @@ impl Desktop {
 
     /// Bringt die Restzeit in der Leiste auf den Stand von jetzt. Liefert, wann die nächste Sekunde um ist.
     pub fn animate_timer(&mut self) -> Option<u64> {
-        let (text, next) = crate::alarm::look(|clock, now| {
-            let first = clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min().filter(|_| clock.options.in_bar);
-            first.map_or((String::new(), None), |left| (uhrwerk::left_text(left), Some(left % uhrwerk::SECOND + 1)))
+        let (text, next, [quiet, calm]) = crate::alarm::look(|clock, now| {
+            let (first, focus) = (clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min(), &clock.focus);
+            // Ein Timer läuft nebenbei und ist meistens früher um, der Fokus steht da, wenn es sonst keinen gibt.
+            let first = first.or_else(|| focus.is_running().then(|| focus.left(now))).filter(|_| clock.options.in_bar);
+            let (text, next) = first.map_or((String::new(), None), |left| (uhrwerk::left_text(left), Some(left % uhrwerk::SECOND + 1)));
+            (text, next, [focus.quiet, focus.calm].map(|on| on && focus.works()))
         });
+        self.follow_focus(quiet, calm && self.lock.is_none());
         if self.lock.is_none() {
             self.set_timer(text);
         }

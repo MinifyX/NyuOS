@@ -9,6 +9,8 @@ pub enum Cell {
     Number(u64),
     /// In Millisekunden. Excel kann damit weiterrechnen.
     Time(u64),
+    /// In Sekunden, ohne Hundertstel. Auch damit rechnet Excel weiter.
+    Span(u64),
 }
 pub struct Sheet<'a> {
     pub name: &'a str,
@@ -19,6 +21,10 @@ pub struct Sheet<'a> {
 fn time(time: u64) -> String {
     let seconds = time / 1000;
     format!("{}:{:02}:{:02},{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60, time % 1000 / 10)
+}
+/// Excel zählt in Tagen. Zwölf Stellen reichen für Hundertstel über Jahre.
+fn in_days(time: u64) -> String {
+    format!("{}.{:012}", time / 86_400_000, u128::from(time % 86_400_000) * 1_000_000_000_000 / 86_400_000)
 }
 impl Sheet<'_> {
     /// Mit `;` ist es eine CSV-Datei, wie Excel sie hier erwartet, mit Tabulator lässt es sich in jede Tabelle einfügen.
@@ -41,6 +47,7 @@ impl Sheet<'_> {
                     }
                     Cell::Number(number) => all += &format!("{number}"),
                     Cell::Time(value) => all += &time(*value),
+                    Cell::Span(value) => all += &format!("{}:{:02}:{:02}", value / 3600, value / 60 % 60, value % 60),
                 }
             }
             all += "\r\n";
@@ -61,8 +68,8 @@ impl Sheet<'_> {
                 rows += &match cell {
                     Cell::Text(text) => format!("<c t=\"inlineStr\"{}><is><t xml:space=\"preserve\">{}</t></is></c>", if at == 0 { " s=\"2\"" } else { "" }, escaped(text)),
                     Cell::Number(number) => format!("<c><v>{number}</v></c>"),
-                    // Excel zählt in Tagen. Zwölf Stellen reichen für Hundertstel über Jahre.
-                    Cell::Time(time) => format!("<c s=\"1\"><v>{}.{:012}</v></c>", time / 86_400_000, u128::from(time % 86_400_000) * 1_000_000_000_000 / 86_400_000),
+                    Cell::Time(time) => format!("<c s=\"1\"><v>{}</v></c>", in_days(*time)),
+                    Cell::Span(span) => format!("<c s=\"3\"><v>{}</v></c>", in_days(span * 1000)),
                 };
             }
             rows += "</row>";
@@ -78,10 +85,10 @@ impl Sheet<'_> {
                 escaped(&self.name.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect::<String>()))),
             ("xl/_rels/workbook.xml.rels", format!("{TOP}<Relationships xmlns=\"{OPEN}package/2006/relationships\"><Relationship Id=\"r1\" Type=\"{OPEN}officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>\
                 <Relationship Id=\"r2\" Type=\"{OPEN}officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>")),
-            ("xl/styles.xml", format!("{TOP}<styleSheet xmlns=\"{OPEN}spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"[h]:mm:ss.00\"/></numFmts>\
+            ("xl/styles.xml", format!("{TOP}<styleSheet xmlns=\"{OPEN}spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"[h]:mm:ss.00\"/><numFmt numFmtId=\"165\" formatCode=\"[h]:mm:ss\"/></numFmts>\
                 <fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>\
                 <fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders>\
-                <cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"3\"><xf/><xf numFmtId=\"164\" applyNumberFormat=\"1\"/><xf fontId=\"1\" applyFont=\"1\"/></cellXfs></styleSheet>")),
+                <cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"4\"><xf/><xf numFmtId=\"164\" applyNumberFormat=\"1\"/><xf fontId=\"1\" applyFont=\"1\"/><xf numFmtId=\"165\" applyNumberFormat=\"1\"/></cellXfs></styleSheet>")),
             ("xl/worksheets/sheet1.xml", format!("{TOP}<worksheet xmlns=\"{OPEN}spreadsheetml/2006/main\"><cols><col min=\"1\" max=\"{wide}\" width=\"16\" customWidth=\"1\"/></cols><sheetData>{rows}</sheetData></worksheet>")),
         ];
         zip(&files.map(|(name, text)| (name, text.into_bytes())))

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet das ganze Fenster: Grund, Seite, Karteireiter und was sich darüberlegt.
-use crate::{paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
+use crate::{book, paint::{Arc, Palette, Shadow, Ui}, state::{tone_name, tones, Act, Export, Field, Page, State, Typing, DAYS, LAP}, world, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{around, clocks::{self as signs, picture}, mix, sign::{self, Stroke}, theme::{CLOSE_COLOR, MAXIMIZE_COLOR, MINIMIZE_COLOR, RESTING_COLOR}, Canvas, Color, Pixels, Rect, Scale, Surface, TextCache, BOLD, NORMAL, TURN};
 use uhrwerk::{left_text, long_text, watch_text, Alarm, Timer, PRESETS, SECOND};
 
 const ACCENT: Color = 0x4f6bd8;
-const INK: Color = 0x1b1a1f;
+pub(crate) const INK: Color = 0x1b1a1f;
 /// Mitte und Größe des großen Rings
 const RING: ((i32, i32), i32, i32) = ((346, 326), 500, 50);
+pub(crate) const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 /// Unten die drei Knöpfe
 const BUTTONS: i32 = 660;
 /// Dieselben Farben wie im Regenbogen von NyuOS, hier als Kreis
@@ -20,11 +21,12 @@ pub fn fit(size: (i32, i32)) -> (Scale, i32, i32) {
     (scale, (scale.from(size.0) - WIDTH).max(0) / 2, (scale.from(size.1) - HEIGHT).max(0) / 2)
 }
 fn palette(page: Page, dark: bool) -> Palette {
-    let night = dark || matches!(page, Page::Alarm | Page::World);
+    let night = dark || matches!(page, Page::Alarm | Page::World | Page::Focus);
+    let blue = dark || page == Page::Focus;
     let (panel, card, text, soft) = if dark { (0x24232c, 0x302f3a, 0xf2f1f5, 0xb0aebb) } else { (0xf5f5fa, 0xffffff, INK, 0x5f6270) };
     if night {
         return Palette { ink: 0xffffff, muted: 196, glass: (0xffffff, 36), glass_hot: (0xffffff, 66), edge: (0xffffff, 48), track: (0xffffff, 31), line: (0xffffff, 40),
-            accent: if dark { 0x8197ff } else { ACCENT }, on_accent: if dark { 0x14172b } else { 0xffffff }, shadow: 34, panel, card, text, soft };
+            accent: if blue { 0x8197ff } else { ACCENT }, on_accent: if blue { 0x14172b } else { 0xffffff }, shadow: 34, panel, card, text, soft };
     }
     Palette { ink: INK, muted: 176, glass: (0xffffff, 148), glass_hot: (0xffffff, 230), edge: (0xffffff, 90), track: (INK, 20), line: (INK, 23), accent: ACCENT, on_accent: 0xffffff,
         shadow: 30, panel, card, text, soft }
@@ -53,6 +55,10 @@ const WARM: ([Spot; 3], Color) = ([((1091, 0), (900, 620), 0xffd7a6), ((0, 275),
 const FRESH: ([Spot; 3], Color) = ([((372, 0), (900, 700), 0xbdf0dc), ((1215, 731), (900, 800), 0xcfe0ff), ((0, 0), (1, 1), 0)], 0xf5fbf9);
 const WARM_NIGHT: ([Spot; 3], Color) = ([((1091, 0), (900, 620), 0x55382c), ((0, 275), (800, 760), 0x4a2742), ((1190, 791), (900, 800), 0x34306b)], 0x17151f);
 const FRESH_NIGHT: ([Spot; 3], Color) = ([((372, 0), (900, 700), 0x1b4a41), ((1215, 731), (900, 800), 0x25386b), ((0, 0), (1, 1), 0)], 0x12191c);
+const TIMES: ([Spot; 3], Color) = ([((160, 60), (900, 720), 0xcfe0ff), ((1190, 250), (800, 680), 0xe6d2ff), ((800, 900), (900, 520), 0xffdde6)], 0xf8f7fc);
+const TIMES_NIGHT: ([Spot; 3], Color) = ([((160, 60), (900, 720), 0x24386b), ((1190, 250), (800, 680), 0x43306b), ((800, 900), (900, 520), 0x4a2742)], 0x15151f);
+/// Ruhig und dunkel, bei Tag und Nacht
+const FOCUS: ([Spot; 3], Color) = ([((421, 215), (900, 760), 0x43409f), ((0, 860), (900, 760), 0x1f4a86), ((0, 0), (1, 1), 0)], 0x151430);
 
 fn spots(image: &mut Surface, (spots, base): &([Spot; 3], Color)) {
     let bounds = image.bounds();
@@ -105,6 +111,8 @@ fn ground(state: &mut State, image: &mut Surface) {
             Page::Alarm => if !state.land.paint(to, state.hour) {
                 spots(to, &WARM_NIGHT);
             },
+            Page::Focus => spots(to, &FOCUS),
+            Page::Times => spots(to, if state.dark { &TIMES_NIGHT } else { &TIMES }),
             Page::Watch => spots(to, if state.dark { &FRESH_NIGHT } else { &FRESH }),
             _ => spots(to, if state.dark { &WARM_NIGHT } else { &WARM }),
         }
@@ -150,10 +158,13 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
             Page::New => new_timer(state, &mut ui),
             Page::Alarm => alarm(state, &mut ui),
             Page::Watch => watch(state, &mut ui),
+            Page::Focus => focus_page(state, &mut ui),
+            Page::Times => book::draw(state, &mut ui),
             Page::World => world::draw(state, &mut ui, &whole),
         }
         tabs(state, &mut ui);
         title(state, &mut ui, &whole);
+        book::panels(state, &mut ui, &whole);
         settings(state, &mut ui, &whole);
         tone_list(state, &mut ui, &whole);
         if let Some(focus) = state.focus {
@@ -209,20 +220,21 @@ fn title(state: &State, ui: &mut Ui, whole: &Rect) {
     }
 }
 fn tabs(state: &State, ui: &mut Ui) {
-    const TABS: [(&str, &[Stroke]); 4] = [("Timer", signs::COOK), ("Wecker", signs::ALARM), ("Stoppuhr", signs::WATCH), ("Welt", signs::WORLD)];
+    const TABS: [(&str, &[Stroke]); 6] = [("Timer", signs::COOK), ("Wecker", signs::ALARM), ("Stoppuhr", signs::WATCH), ("Welt", signs::WORLD), ("Fokus", sign::MOON), ("Zeiten", sign::PULSE)];
+    let count = state.pages();
     let wide = TABS.map(|tab| BOLD.width(tab.0, 16) + 69);
-    let all = wide.iter().sum::<i32>() + 14 + 2 * 3;
+    let all = wide[..count].iter().map(|wide| wide + 2).sum::<i32>() + 12;
     let area = Rect::sized((WIDTH - all) / 2, HEIGHT - 90, all, 64);
     ui.glass(&area, 32, None);
     let place = |at: usize| (area.left + 7 + wide[..at].iter().map(|wide| wide + 2).sum::<i32>(), wide[at]);
     // Die Fläche gleitet vom alten zum neuen.
-    let now = state.tab.now(state.tick).clamp(0, 3 * 4096);
+    let now = state.tab.now(state.tick).clamp(0, (count as i32 - 1) * 4096);
     let (at, part) = ((now / 4096) as usize, now % 4096);
-    let (from, to) = (place(at), place((at + 1).min(3)));
+    let (from, to) = (place(at), place((at + 1).min(count - 1)));
     let slide = |from: i32, to: i32| from + (to - from) * part / 4096;
     let glass = ui.look.glass_hot;
     ui.plate(&Rect::sized(slide(from.0, to.0), area.top + 7, slide(from.1, to.1), 50), 25, glass, (0, 0), Some(Shadow { color: INK, alpha: 36, blur: 8, down: 2 }));
-    for (at, (word, picture)) in TABS.into_iter().enumerate() {
+    for (at, (word, picture)) in TABS.into_iter().take(count).enumerate() {
         let ((left, wide), act) = (place(at), Act::Tab(Page::TABS[at]));
         let on = at == state.page.tab();
         let (ink, muted) = (ui.look.ink, ui.look.muted);
@@ -372,7 +384,7 @@ fn play(ui: &mut Ui, (x, y): (i32, i32), running: bool, ink: Color) {
 pub(crate) fn field(ui: &mut Ui, state: &State, area: &Rect, field: &Field, which: Typing, (size, color): (i32, Color), hint: &str, center: bool) {
     let typing = state.typing == Some(which);
     let middle = (area.top + area.bottom) / 2;
-    let font = if which == Typing::City { &NORMAL } else { &BOLD };
+    let font = if matches!(which, Typing::City | Typing::Task | Typing::Project) { &NORMAL } else { &BOLD };
     let (wide, before) = (font.width(&field.text, size), font.width(&field.text[..field.at], size));
     // Passt es nicht, bleibt die Marke zu sehen.
     let room = area.width() - 28;
@@ -649,8 +661,171 @@ fn watch(state: &State, ui: &mut Ui) {
     }
 }
 
+/// Hinter der Karte liegt der Grund der Seite, sie ist nur etwas heller.
+fn focus_card(ui: &mut Ui, top: i32, bottom: i32) {
+    ui.glass(&Rect::new(687, top, 1191, bottom), 26, None);
+}
+fn focus_page(state: &State, ui: &mut Ui) {
+    const TITLE: i32 = 709;
+    const RIGHT: i32 = 1169;
+    let (middle, size, thick) = RING;
+    let (look, focus) = (ui.look, &state.clock.focus);
+    ui.ring(middle, size, thick, state.focus_ring);
+    ui.sign(signs::HEADPHONES, (middle.0, middle.1 - 85), 58, look.accent);
+    let text = clock_text(focus.left(state.now).div_ceil(SECOND) * SECOND);
+    let mut size = 118;
+    while Ui::digits_width(&NORMAL, size, &text) > 376 {
+        size -= 2;
+    }
+    ui.digits(&NORMAL, size, (middle.0, middle.1 + 15), 1, &text, look.ink);
+    let word = match focus.task() {
+        _ if focus.pause => "Pause",
+        Some(task) => &task.name,
+        None if focus.tasks.is_empty() => "Fokus",
+        None => "Alles erledigt",
+    };
+    let wide = BOLD.width(word, 21).min(330);
+    ui.within(&BOLD, 21, (middle.0 - wide / 2, middle.1 + 103), 330, word, look.ink);
+    let ink = ui.round((middle.0 - 110, BUTTONS), 72, Act::Restart, false);
+    ui.sign(signs::AGAIN, (middle.0 - 110, BUTTONS), 28, ink);
+    let ink = ui.round((middle.0 + 110, BUTTONS), 72, Act::Skip, false);
+    let (x, y) = (middle.0 + 110, BUTTONS);
+    let mut path = grafik::Path::default();
+    path.polygon([(x - 7, y - 8), (x + 6, y), (x - 7, y + 8)].map(|(x, y)| (x * 256, y * 256)));
+    ui.canvas.path(path, ink);
+    ui.plate(&Rect::sized(x + 6, y - 8, 3, 16), 1, (ink, 255), (0, 0), None);
+    let ink = ui.round((middle.0, BUTTONS), 96, Act::Work, true);
+    play(ui, (middle.0, BUTTONS), focus.is_running(), ink);
+
+    // Runden
+    focus_card(ui, 85, 203);
+    let (title, below) = match (focus.pause, focus.is_last()) {
+        (true, true) => ("Lange Pause".to_string(), "Steh kurz auf und trink was".to_string()),
+        (true, false) => ("Pause".into(), "Steh kurz auf und trink was".into()),
+        (_, last) => (format!("Runde {} von {}", focus.round + 1, focus.rounds), format!("Danach {} Min. {}", focus.breaks[usize::from(last)], if last { "lange Pause" } else { "Pause" })),
+    };
+    ui.text(&BOLD, 22, TITLE, 119, &title, look.ink);
+    ui.soft(15, TITLE, 145, &below);
+    let all = Rect::sized(RIGHT - 251, 113, 251, 42);
+    ui.plate(&all, 21, (0x0b0d2c, 70), (0, 0), None);
+    for (at, length) in uhrwerk::focus::LENGTHS.into_iter().enumerate() {
+        let (cell, act) = (Rect::sized(all.left + 4 + 81 * at as i32, all.top + 4, 81, 34), Act::Length(length));
+        let on = focus.length == length;
+        if on || ui.is_hot(act) {
+            ui.plate(&cell, 17, (0xffffff, if on { 66 } else { 20 }), (0, 0), None);
+        }
+        let color = if on { look.ink } else { ui.faded(cell.left + 6, cell.top + 17, look.ink, look.muted) };
+        ui.center(&BOLD, 15, (cell.left + 40, cell.top + 17), &format!("{length} Min."), color);
+        ui.hit(cell, act);
+    }
+    let count = i32::from(focus.rounds);
+    for at in 0..count {
+        let (from, to) = (TITLE + (RIGHT - TITLE + 10) * at / count, TITLE + (RIGHT - TITLE + 10) * (at + 1) / count - 10);
+        let bar = Rect::new(from, 173, to, 185);
+        ui.plate(&bar, 6, look.track, (0, 0), None);
+        let done = match at.cmp(&focus.round.into()) {
+            core::cmp::Ordering::Less => 1024,
+            core::cmp::Ordering::Equal if focus.pause => 1024,
+            core::cmp::Ordering::Equal => 1024 - (focus.left(state.now) * 1024 / focus.total().max(1)) as i32,
+            _ => 0,
+        };
+        if done > 0 {
+            ui.plate(&Rect { right: from + (bar.width() * done / 1024).max(12).min(bar.width()), ..bar }, 6, (look.accent, 255), (0, 0), None);
+        }
+    }
+
+    // Aufgaben
+    focus_card(ui, 219, 447);
+    ui.text(&BOLD, 15, TITLE, 248, "Aufgaben", look.ink);
+    for (at, task) in focus.tasks.iter().enumerate() {
+        let (y, act, drop) = (284 + 42 * at as i32, Act::Task(at), Act::Drop(at));
+        let row = Rect::new(TITLE - 8, y - 20, RIGHT + 8, y + 20);
+        let hot = ui.is_hot(act) || ui.is_hot(drop);
+        if hot {
+            ui.plate(&row, 14, (0xffffff, 18), (0, 0), None);
+        }
+        ui.hit(row, act);
+        let mark = Rect::sized(TITLE, y - 13, 26, 26);
+        let color = if task.done {
+            ui.plate(&mark, 13, (look.accent, 255), (0, 0), None);
+            ui.sign(sign::CHECK, (mark.left + 13, y), 18, look.on_accent);
+            ui.faded(TITLE + 34, y, look.ink, 110)
+        } else {
+            ui.plate(&mark, 13, (0, 0), (0xffffff, 130), None);
+            ui.plate(&mark.grown(-1), 12, (0, 0), (0xffffff, 130), None);
+            look.ink
+        };
+        let (left, room) = (TITLE + 39, RIGHT - TITLE - 80);
+        ui.within(&NORMAL, 17, (left, y), room, &task.name, color);
+        if task.done {
+            ui.plate(&Rect::sized(left, y, NORMAL.width(&task.name, 17).min(room), 1), 0, (color, 255), (0, 0), None);
+        }
+        let end = Rect::sized(RIGHT - 28, y - 16, 32, 32);
+        if hot {
+            if ui.is_hot(drop) {
+                ui.plate(&end, 16, (0xffffff, 40), (0, 0), None);
+            }
+            ui.sign(signs::CROSS, (end.left + 16, y), 19, look.ink);
+        }
+        ui.hit(end, drop);
+    }
+    if focus.tasks.len() < uhrwerk::focus::MOST_TASKS {
+        let y = 284 + 42 * focus.tasks.len() as i32;
+        let row = Rect::new(TITLE - 8, y - 20, RIGHT + 8, y + 20);
+        let typing = state.typing == Some(Typing::Task);
+        if typing || ui.is_hot(Act::NewTask) {
+            ui.plate(&row, 14, (0xffffff, if typing { 34 } else { 18 }), (0, 0), None);
+        }
+        let color = ui.faded(TITLE + 34, y, look.ink, look.muted);
+        ui.sign(sign::PLUS, (TITLE + 13, y), 26, color);
+        field(ui, state, &Rect { left: TITLE + 25, ..row }, &state.task, Typing::Task, (17, look.ink), "Neue Aufgabe", false);
+        ui.hit(row, Act::NewTask);
+    }
+
+    // Was dabei hilft
+    let mut top = 463;
+    if state.helps {
+        focus_card(ui, top, top + 84);
+        for (at, (picture, word, below, on)) in [(sign::MOON, "Nicht stören", "Solange eine Runde läuft", focus.quiet), (sign::SUN, "Ruhiges Bild", "Alles andere abdunkeln", focus.calm)].into_iter().enumerate() {
+            let (left, y, act) = (TITLE + 245 * at as i32, top + 42, Act::Help(at as u8 + 1));
+            let area = Rect::new(left - 8, top + 10, left + 218, top + 74);
+            if ui.is_hot(act) {
+                ui.plate(&area, 22, (0xffffff, 18), (0, 0), None);
+            }
+            ui.plate(&Rect::sized(left, y - 22, 44, 44), 22, (0xffffff, if on { 255 } else { 36 }), (0, 0), None);
+            ui.sign(picture, (left + 22, y), 23, if on { 0x2a2a66 } else { look.ink });
+            ui.text(&BOLD, 16, left + 57, y - 8, word, look.ink);
+            ui.soft(13, left + 57, y + 12, below);
+            ui.hit(area, act);
+        }
+        top += 100;
+    }
+
+    // Heute und die Tage davor
+    focus_card(ui, top, 735);
+    let week = focus.week(state.now, state.wall);
+    let minutes = week[6] / uhrwerk::MINUTE;
+    ui.text(&BOLD, 15, TITLE, top + 31, "Heute", look.ink);
+    let end = TITLE + Ui::digits_width(&NORMAL, 40, &format!("{}:{:02}", minutes / 60, minutes % 60));
+    ui.digits(&NORMAL, 40, (TITLE, top + 71), 0, &format!("{}:{:02}", minutes / 60, minutes % 60), look.ink);
+    ui.text(&NORMAL, 22, end + 10, top + 76, "Std.", look.ink);
+    let sum = week.iter().sum::<u64>() / uhrwerk::MINUTE;
+    ui.soft(13, TITLE, top + 113, &format!("{}:{:02} Std. in 7 Tagen", sum / 60, sum % 60));
+    let (most, bottom) = (week.iter().copied().max().unwrap_or(0).max(uhrwerk::MINUTE * 30), 735 - 36);
+    let high = bottom - top - 20;
+    for (at, &time) in week.iter().enumerate() {
+        let left = 875 + 43 * at as i32;
+        let tall = ((time * high as u64 / most) as i32).max(5);
+        let bar = Rect::new(left, bottom - tall, left + 34, bottom);
+        ui.plate(&bar, 6, if at == 6 { (look.accent, 255) } else { (0xffffff, 61) }, (0, 0), None);
+        let day = DAYS[((state.wall / 86_400 + 1 + at as u64) % 7) as usize];
+        let color = ui.faded(left + 4, bottom + 16, look.ink, look.muted);
+        ui.center(&NORMAL, 13, (left + 17, bottom + 16), &day[..2], color);
+    }
+}
+
 /// Rundes Kreuz zum Schließen in einer Fläche
-fn shut(ui: &mut Ui, x: i32, y: i32, act: Act) {
+pub(crate) fn shut(ui: &mut Ui, x: i32, y: i32, act: Act) {
     let look = ui.look;
     let area = Rect::sized(x - 18, y - 18, 36, 36);
     ui.plate(&area, 18, (look.text, if ui.is_hot(act) { 34 } else { 15 }), (0, 0), None);
@@ -658,12 +833,12 @@ fn shut(ui: &mut Ui, x: i32, y: i32, act: Act) {
     ui.hit(area, act);
 }
 /// Legt sich dunkel über alles, was darunter nicht mehr zu bedienen ist.
-fn veil(ui: &mut Ui, whole: &Rect, part: i32, act: Act) {
+pub(crate) fn veil(ui: &mut Ui, whole: &Rect, part: i32, act: Act) {
     ui.canvas.blend(whole, 0x0b0d2c, (part * 92 / 4096) as u32);
     ui.hit(*whole, act);
 }
 /// Mehrere Möglichkeiten nebeneinander, eine gilt.
-fn choice(ui: &mut Ui, area: Rect, words: &[(&str, bool, Act)]) {
+pub(crate) fn choice(ui: &mut Ui, area: Rect, words: &[(&str, bool, Act)]) {
     let look = ui.look;
     ui.plate(&area, 21, (look.text, 15), (0, 0), None);
     let wide = (area.width() - 8) / words.len() as i32;
@@ -679,24 +854,47 @@ fn choice(ui: &mut Ui, area: Rect, words: &[(&str, bool, Act)]) {
 fn state_dark(look: &Palette) -> bool {
     look.text != INK
 }
-fn settings(state: &State, ui: &mut Ui, whole: &Rect) {
+/// Höhe der Karten in der Seitenfläche, in ihrer Reihenfolge
+const CARDS: [i32; 4] = [244, 244, 272, 68];
+/// So weit ist die Fläche verschoben, wenn die Karte dieser Seite oben steht.
+pub fn panel_place(page: Page) -> i32 {
+    let before = match page {
+        Page::Timer | Page::New | Page::Watch | Page::Times => 0,
+        Page::Alarm => 1,
+        Page::Focus => 2,
+        Page::World => 3,
+    };
+    CARDS[..before].iter().map(|high| high + 54).sum()
+}
+fn settings(state: &mut State, ui: &mut Ui, whole: &Rect) {
     let open = state.settings.now(state.tick);
     if open == 0 {
         return;
     }
     veil(ui, whole, open, Act::Shut);
-    let (look, options) = (ui.look, state.clock.options);
+    let look = ui.look;
     let left = whole.right - 480 + 510 * (4096 - open) / 4096;
     let area = Rect::new(left, whole.top + 12, left + 468, whole.bottom - 12);
     ui.plate(&area, 24, (look.panel, 255), (0, 0), Some(Shadow { color: 0, alpha: 110, blur: 50, down: 24 }));
     ui.hit(area, Act::Nothing);
     ui.text(&BOLD, 24, left + 28, area.top + 46, "Einstellungen", look.text);
     shut(ui, area.right - 46, area.top + 46, Act::Shut);
-    let (inner, right) = (left + 22, area.right - 22);
-    let row = |ui: &mut Ui, top: i32, title: &str, below: &str, on: bool, at: u8| {
+    // Darunter lässt sich alles schieben, der Kopf bleibt stehen.
+    let shown = Rect { top: area.top + 78, bottom: area.bottom - 1, ..area };
+    state.panel_most = (CARDS.iter().map(|high| high + 54).sum::<i32>() - 10 - shown.height()).max(0);
+    let moved = state.panel.now(state.tick).min(state.panel_most);
+    let mut canvas = ui.canvas.clipped(&shown);
+    let mut part = Ui { canvas: &mut canvas, cache: ui.cache, hits: Vec::new(), hot: ui.hot, down: ui.down, focus: ui.focus, look };
+    settings_cards(state, &mut part, (left + 22, area.right - 22), area.top + 100 - moved);
+    let hits = part.hits;
+    ui.hits.extend(hits.into_iter().map(|hit| crate::paint::Hit { area: hit.area.meet(&shown), ..hit }).filter(|hit| !hit.area.is_empty()));
+}
+fn settings_cards(state: &State, ui: &mut Ui, (inner, right): (i32, i32), first: i32) {
+    let (look, options) = (ui.look, state.clock.options);
+    let row = |ui: &mut Ui, top: i32, title: &str, below: &str, on: bool, act: Act| {
         ui.text(&BOLD, 16, inner + 20, top + if below.is_empty() { 34 } else { 25 }, title, look.text);
         ui.text(&NORMAL, 13, inner + 20, top + 46, below, look.soft);
-        ui.switch(right - 20, top + 34, on, Act::Option(at), (look.text, 38));
+        ui.switch(right - 20, top + 34, on, act, (look.text, 38));
     };
     let line = |ui: &mut Ui, y: i32| ui.plate(&Rect::new(inner + 20, y, right - 20, y + 1), 0, (look.text, 18), (0, 0), None);
     let card = |ui: &mut Ui, top: i32, high: i32, title: &str| {
@@ -704,24 +902,40 @@ fn settings(state: &State, ui: &mut Ui, whole: &Rect) {
         ui.plate(&Rect::new(inner, top + 20, right, top + 20 + high), 22, (look.card, 255), (0, 0), Some(Shadow { color: INK, alpha: 18, blur: 14, down: 5 }));
         top + 20
     };
-    let top = card(ui, area.top + 100, 108 + 68 * 2, "Timer");
+    let top = card(ui, first, CARDS[0], "Timer");
     ui.text(&BOLD, 16, inner + 20, top + 26, "Wenn der Timer fertig ist", look.text);
     choice(ui, Rect::sized(inner + 20, top + 50, right - inner - 40, 42),
         &[("Regenbogen", options.rainbow, Act::Rainbow(true)), ("Akzentfarbe", !options.rainbow, Act::Rainbow(false))]);
     line(ui, top + 107);
-    row(ui, top + 108, "Auf dem Sperrbildschirm zeigen", "Groß im NyuOS-Ring", options.on_lock, 4);
+    row(ui, top + 108, "Auf dem Sperrbildschirm zeigen", "Groß im NyuOS-Ring", options.on_lock, Act::Option(4));
     line(ui, top + 175);
-    row(ui, top + 176, "In der Taskleiste zeigen", "Restzeit neben der Uhr", options.in_bar, 5);
-    let top = card(ui, top + 278, 108 + 68 * 2, "Wecker");
+    row(ui, top + 176, "In der Taskleiste zeigen", "Restzeit neben der Uhr", options.in_bar, Act::Option(5));
+    let top = card(ui, top + CARDS[0] + 34, CARDS[1], "Wecker");
     ui.text(&BOLD, 16, inner + 20, top + 26, "Schlummern", look.text);
     choice(ui, Rect::sized(inner + 20, top + 50, right - inner - 40, 42),
         &[5, 10, 15].map(|minutes| (["5 Min.", "10 Min.", "15 Min."][usize::from(minutes) / 5 - 1], options.snooze == minutes, Act::Snooze(minutes))));
     line(ui, top + 107);
-    row(ui, top + 108, "Langsam lauter werden", "Fängt leise an, eine Minute lang", options.grows, 1);
+    row(ui, top + 108, "Langsam lauter werden", "Fängt leise an, eine Minute lang", options.grows, Act::Option(1));
     line(ui, top + 175);
-    row(ui, top + 176, "Auch bei „Nicht stören“ klingeln", "", options.despite_quiet, 3);
-    let top = card(ui, top + 278, 68, "Welt");
-    row(ui, top, "Unterschied zu hier zeigen", "Zum Beispiel „6 Std. früher“", state.difference, 6);
+    row(ui, top + 176, "Auch bei „Nicht stören“ klingeln", "", options.despite_quiet, Act::Option(3));
+    let focus = &state.clock.focus;
+    let top = card(ui, top + CARDS[1] + 34, CARDS[2], "Fokus");
+    for (at, (word, value)) in [("Runden", focus.rounds.to_string()), ("Kurze Pause", format!("{} Min.", focus.breaks[0])), ("Lange Pause", format!("{} Min.", focus.breaks[1]))].into_iter().enumerate() {
+        let middle = top + 34 + 68 * at as i32;
+        ui.text(&BOLD, 16, inner + 20, middle, word, look.text);
+        ui.center(&BOLD, 16, (right - 97, middle), &value, look.text);
+        for (x, picture, more) in [(right - 156, signs::MINUS, false), (right - 38, sign::PLUS, true)] {
+            let act = Act::Count(at as u8, more);
+            let area = Rect::sized(x - 18, middle - 18, 36, 36);
+            ui.plate(&area, 18, (look.text, if ui.is_hot(act) { 34 } else { 15 }), (0, 0), None);
+            ui.sign(picture, (x, middle), if more { 23 } else { 20 }, look.text);
+            ui.hit(area, act);
+        }
+        line(ui, top + 67 + 68 * at as i32);
+    }
+    row(ui, top + 204, "Von selbst weiter", "Pause und nächste Runde starten allein", focus.goes_on, Act::Help(0));
+    let top = card(ui, top + CARDS[2] + 34, CARDS[3], "Welt");
+    row(ui, top, "Unterschied zu hier zeigen", "Zum Beispiel „6 Std. früher“", state.difference, Act::Option(6));
 }
 fn tone_list(state: &State, ui: &mut Ui, whole: &Rect) {
     let open = state.tones.now(state.tick);

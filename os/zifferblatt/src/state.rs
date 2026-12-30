@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was die Uhr gerade zeigt und was Klicks, Tasten und das Mausrad daran ändern. Alles, was klingeln soll, geht als Auftrag an das Werk.
-use crate::{land::Land, view, world::{self, City}, HEIGHT, WIDTH};
+use crate::{book::{Book, Range}, land::Land, view, world::{self, City}, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{motion::Curve, Rect, Surface};
 use nt::{sounds::FILES, zone::PLACES};
@@ -23,15 +23,19 @@ pub enum Page {
     Alarm,
     Watch,
     World,
+    Focus,
+    Times,
 }
 impl Page {
-    pub const TABS: [Page; 4] = [Page::Timer, Page::Alarm, Page::Watch, Page::World];
+    pub const TABS: [Page; 6] = [Page::Timer, Page::Alarm, Page::Watch, Page::World, Page::Focus, Page::Times];
     pub fn tab(self) -> usize {
         match self {
             Page::Timer | Page::New => 0,
             Page::Alarm => 1,
             Page::Watch => 2,
             Page::World => 3,
+            Page::Focus => 4,
+            Page::Times => 5,
         }
     }
 }
@@ -41,6 +45,8 @@ pub enum Export {
     Excel,
     Csv,
     Copy,
+    Pdf,
+    Json,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Act {
@@ -88,6 +94,41 @@ pub enum Act {
     Search,
     Found(usize),
     Near(usize),
+    // Fokus
+    Work,
+    Restart,
+    Skip,
+    Length(u16),
+    Task(usize),
+    Drop(usize),
+    NewTask,
+    /// Stelle wie in `Focus::bits`
+    Help(u8),
+    /// Runden, kurze oder lange Pause, mehr oder weniger davon
+    Count(u8, bool),
+    // Zeiten
+    Counting(bool),
+    Pauses,
+    Titles,
+    Only(bool),
+    Range(Range),
+    Step(bool),
+    What,
+    Give,
+    GiveAs(Export),
+    /// Nur dieses Projekt, Stelle in `Rules::projects`
+    Filter(Option<u8>),
+    Add,
+    /// Nimmt ein Programm wieder aus der Liste.
+    List(usize),
+    Candidate(usize),
+    OwnProgram,
+    Forget,
+    Row(usize),
+    Project,
+    Assign(Option<u8>),
+    DropProject(u8),
+    NewProject,
     // Seitenfläche und Töne
     Shut,
     Rainbow(bool),
@@ -112,6 +153,13 @@ pub enum Job {
     Play(String),
     OwnTone,
     Export(Export, Vec<u8>, String),
+    /// Die Tage von hier bis da lesen
+    Days(u64, u64),
+    /// Symbole dieser Programme holen
+    Pictures(Vec<String>),
+    OwnProgram,
+    /// Alle gespeicherten Tage löschen
+    Forget,
 }
 
 /// Eine Zahl auf dem Weg zu ihrem Ziel
@@ -154,7 +202,7 @@ pub struct Field {
     pub at: usize,
 }
 impl Field {
-    fn new(text: &str) -> Self {
+    pub fn new(text: &str) -> Self {
         Field { text: text.into(), at: text.len() }
     }
     fn put(&mut self, c: char, most: usize) {
@@ -192,6 +240,8 @@ pub enum Typing {
     Timer,
     Alarm,
     City,
+    Task,
+    Project,
 }
 #[derive(Clone, Copy)]
 enum Drag {
@@ -253,6 +303,15 @@ pub struct State {
     pub towns: String,
     pub notice: Option<(String, u64)>,
     pub settings: Glide,
+    /// Wie weit die Seitenfläche nach unten geschoben ist, und wie weit es geht
+    pub panel: Glide,
+    pub panel_most: i32,
+    /// Kann dieses System stillhalten und abdunkeln? Unter Windows nicht.
+    pub helps: bool,
+    pub task: Field,
+    /// Stand des Rings beim Fokus
+    pub focus_ring: i64,
+    pub book: Book,
     pub tones: Glide,
     pub playing: Option<usize>,
     pub share: Glide,
@@ -285,7 +344,7 @@ impl State {
         let mut state = State { clock: Clock::NEW, now, wall, utc, tick, home, active: true, dark: false, jobs: Vec::new(), page: Page::Timer, tab: Glide::at(0), hot: None, down: None,
             focus: None, hits: Vec::new(), typing: None, typed: 0, front: None, rings: Vec::new(), drawn: tick, over: None, name: Field::default(), wheels: [0, 12 << 8, 0], preset: Some(0),
             alarm: None, alarm_name: Field::default(), hour: 7000, list: 0, digits: None, cities: Vec::new(), difference: true, slide: Glide::at(0), card: Glide::at(0),
-            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), tones: Glide::at(0), playing: None,
+            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), tones: Glide::at(0), playing: None,
             share: Glide::at(0), size: (0, 0), ground: Surface::default(), grounds: None, land: Land::default(), old: Surface::default(), fade: Glide::at(0), shown: false, drag: None };
         state.name = Field::new(PRESETS[0].0);
         state.cities = ["America/Los_Angeles", "America/New_York", "Asia/Tokyo"].iter().filter_map(|key| City::of(key)).collect();
@@ -317,13 +376,16 @@ impl State {
         if self.notice.as_ref().is_some_and(|notice| tick > notice.1 + 2600) {
             self.notice = None;
         }
+        if self.page == Page::Times {
+            self.follow_book();
+        }
     }
     /// Minuten vor UTC an diesem Ort
     pub fn minutes(&self, zone: usize) -> i32 {
         PLACES[zone.min(PLACES.len() - 1)].zone().minutes(self.utc)
     }
     /// Führt es gleich selbst aus und gibt es weiter. So steht das Ergebnis im selben Bild da.
-    fn order(&mut self, order: String) -> Option<u32> {
+    pub(crate) fn order(&mut self, order: String) -> Option<u32> {
         let id = self.clock.obey(&order, self.now, self.wall)?;
         self.jobs.push(Job::Order(order));
         Some(id)
@@ -370,12 +432,15 @@ impl State {
         self.page = page;
         self.tab.go(page.tab() as i32 * 4096, FADE, self.tick);
         (self.typing, self.focus, self.hot, self.list) = (None, None, None, 0);
-        for one in [&mut self.settings, &mut self.tones, &mut self.share, &mut self.search] {
+        for one in [&mut self.settings, &mut self.tones, &mut self.share, &mut self.search, &mut self.book.what, &mut self.book.give] {
             *one = Glide::at(0);
         }
         self.stop_tone();
         if page == Page::Alarm {
             self.hour = self.wanted_hour();
+        }
+        if page == Page::Times {
+            self.open_book();
         }
     }
     fn stop_tone(&mut self) {
@@ -495,12 +560,12 @@ impl State {
         let bytes = match kind {
             Export::Excel => sheet.xlsx(),
             Export::Csv => sheet.csv(),
-            Export::Copy => sheet.text('\t').into_bytes(),
+            _ => sheet.text('\t').into_bytes(),
         };
         self.jobs.push(Job::Export(kind, bytes, name));
     }
     /// Öffnet oder schließt etwas, das sich darüberlegt.
-    fn open(which: &mut Glide, open: bool, tick: u64) {
+    pub(crate) fn open(which: &mut Glide, open: bool, tick: u64) {
         which.go(if open { 4096 } else { 0 }, OPENS, tick);
     }
 
@@ -509,15 +574,24 @@ impl State {
         if !matches!(act, Act::Share | Act::ShareAs(_)) {
             Self::open(&mut self.share, false, tick);
         }
+        if !matches!(act, Act::Row(_) | Act::Project | Act::Assign(_) | Act::DropProject(_) | Act::NewProject | Act::Nothing) {
+            self.book.menu = None;
+        }
         match act {
             Act::Tab(Page::Timer) if self.clock.timers.is_empty() => self.turn(Page::New),
             Act::Tab(page) => self.turn(page),
-            Act::Gear => Self::open(&mut self.settings, true, tick),
+            Act::Gear => {
+                // Gleich dort, worum es auf dieser Seite geht
+                self.panel = Glide::at(view::panel_place(self.page));
+                Self::open(&mut self.settings, true, tick);
+            }
             Act::Shut => {
                 self.stop_tone();
                 Self::open(&mut self.settings, false, tick);
                 Self::open(&mut self.tones, false, tick);
                 Self::open(&mut self.search, false, tick);
+                Self::open(&mut self.book.what, false, tick);
+                Self::open(&mut self.book.give, false, tick);
                 self.typing = None;
             }
             Act::Cancel => {
@@ -641,6 +715,24 @@ impl State {
             Act::Near(at) => if let Some(city) = world::near(self).into_iter().nth(at) {
                 self.flip_city(city);
             },
+            Act::Work => self.focused("weiter"),
+            Act::Restart => self.focused("neu"),
+            Act::Skip => self.focused("nächste"),
+            Act::Length(length) => self.focused(&format!("länge\t{length}")),
+            Act::Task(at) => self.focused(&format!("erledigt\t{at}")),
+            Act::Drop(at) => self.focused(&format!("weg\t{at}")),
+            Act::NewTask => (self.typing, self.typed) = (Some(Typing::Task), tick),
+            Act::Help(at) => {
+                let focus = &self.clock.focus;
+                self.focused(&format!("einstellung\t{}\t{}\t{}\t{}", focus.rounds, focus.breaks[0], focus.breaks[1], focus.bits() ^ 1 << at));
+            }
+            Act::Count(at, more) => {
+                let (focus, at) = (&self.clock.focus, usize::from(at));
+                let mut values = [focus.rounds, focus.breaks[0], focus.breaks[1]];
+                let ((least, most), step) = (uhrwerk::focus::LIMITS[at], if at == 2 { 5 } else { 1 });
+                values[at] = if more { values[at] + step } else { values[at].saturating_sub(step) }.clamp(least, most);
+                self.focused(&format!("einstellung\t{}\t{}\t{}\t{}", values[0], values[1], values[2], focus.bits()));
+            }
             Act::Rainbow(on) => self.set_options(|options| options.rainbow = on),
             Act::Snooze(minutes) => self.set_options(|options| options.snooze = minutes),
             Act::Option(6) => {
@@ -652,7 +744,15 @@ impl State {
                 self.order(format!("einstellung\t{bits}\t{snooze}"));
             }
             Act::Wheel(_) | Act::Slide | Act::Minimize | Act::Maximize | Act::Close | Act::Nothing | Act::Column(_) => {}
+            _ => self.book_act(act),
         }
+    }
+    /// So viele Reiter gibt es. Zeiten zählt nur NyuOS selbst.
+    pub fn pages(&self) -> usize {
+        Page::TABS.len() - usize::from(!self.helps)
+    }
+    fn focused(&mut self, what: &str) {
+        self.order(format!("fokus\t{what}"));
     }
     fn settle_timers(&mut self) {
         if self.clock.timers.is_empty() && self.page == Page::Timer {
@@ -704,7 +804,7 @@ impl State {
         let hit = self.at(x, y);
         let (x, y) = self.place(x, y);
         (self.down, self.focus) = (hit, None);
-        if !matches!(hit, Some(Act::Name | Act::AlarmName | Act::Search | Act::Found(_) | Act::AddCity)) {
+        if !matches!(hit, Some(Act::Name | Act::AlarmName | Act::Search | Act::Found(_) | Act::AddCity | Act::NewTask | Act::NewProject)) {
             self.typing = None;
         }
         match hit {
@@ -722,6 +822,7 @@ impl State {
             }
             None | Some(Act::Column(_)) => {
                 // Daneben: alles zu, was darüberliegt
+                self.book.menu = None;
                 for one in [&mut self.card, &mut self.search, &mut self.share] {
                     Self::open(one, false, self.tick);
                 }
@@ -754,6 +855,9 @@ impl State {
     }
     pub fn wheel(&mut self, by: i32, x: i32, y: i32) {
         let step = -by.signum();
+        if self.has_panel() {
+            return self.slide_panel(step * 90);
+        }
         match self.at(x, y) {
             Some(Act::Wheel(at)) => self.turn_wheel(at, step),
             Some(Act::Hour) => self.set_part(true, self.part(true) - step),
@@ -761,6 +865,13 @@ impl State {
             Some(Act::Slide) => self.next_zone(step),
             _ => self.list = self.list.saturating_add(step * 60).max(0),
         }
+    }
+    /// Liegt rechts eine Fläche, in der man schieben kann?
+    fn has_panel(&self) -> bool {
+        self.settings.goal() + self.book.what.goal() + self.book.give.goal() > 0 && self.tones.goal() == 0
+    }
+    fn slide_panel(&mut self, by: i32) {
+        self.panel.go((self.panel.goal() + by).clamp(0, self.panel_most), 300, self.tick);
     }
     fn turn_wheel(&mut self, at: usize, step: i32) {
         (self.wheels[at], self.preset) = ((((self.wheels[at] + 128) >> 8) + step) << 8, None);
@@ -787,6 +898,8 @@ impl State {
                 self.query.put(c, 40);
                 self.look_up();
             }
+            Some(Typing::Task) => self.task.put(c, 40),
+            Some(Typing::Project) => self.book.project.put(c, 30),
             None if matches!(self.focus.or(self.hot), Some(Act::Wheel(_))) => if let (Some(act @ Act::Wheel(at)), Some(digit)) = (self.focus.or(self.hot), c.to_digit(10)) {
                 let most = if at == 0 { 24 } else { 60 };
                 let value = match self.digits {
@@ -830,6 +943,8 @@ impl State {
                 Typing::Timer => &mut self.name,
                 Typing::Alarm => &mut self.alarm_name,
                 Typing::City => &mut self.query,
+                Typing::Task => &mut self.task,
+                Typing::Project => &mut self.book.project,
             };
             if let Some(changed) = field.key(key) {
                 match typing {
@@ -843,6 +958,12 @@ impl State {
             match key {
                 0xd if typing == Typing::Timer => self.act(Act::Go),
                 0xd if typing == Typing::City => self.act(Act::Found(0)),
+                0xd if typing == Typing::Task && !self.task.text.trim().is_empty() => {
+                    self.focused(&format!("aufgabe\t{}", self.task.text));
+                    self.task = Field::default();
+                    self.typing = (self.clock.focus.tasks.len() < uhrwerk::focus::MOST_TASKS).then_some(typing);
+                }
+                0xd if typing == Typing::Project => self.add_project(),
                 0xd => self.typing = None,
                 0x1b if typing == Typing::City => self.act(Act::Shut),
                 0x1b => self.typing = None,
@@ -857,8 +978,8 @@ impl State {
         match key {
             // Tab, mit Strg von einer Seite zur nächsten
             9 if ctrl => {
-                let at = self.page.tab() + if shift { Page::TABS.len() - 1 } else { 1 };
-                self.act(Act::Tab(Page::TABS[at % Page::TABS.len()]));
+                let at = self.page.tab() + if shift { self.pages() - 1 } else { 1 };
+                self.act(Act::Tab(Page::TABS[at % self.pages()]));
             }
             9 => {
                 let stops = self.stops();
@@ -866,6 +987,12 @@ impl State {
                     return true;
                 }
                 let at = self.focus.and_then(|focus| stops.iter().position(|&act| act == focus));
+                // Die Seitenfläche geht unten oder oben noch weiter.
+                let far = self.panel.goal();
+                if self.has_panel() && at == Some(if shift { 0 } else { stops.len() - 1 }) && far != if shift { 0 } else { self.panel_most } {
+                    self.slide_panel(if shift { -240 } else { 240 });
+                    return true;
+                }
                 let next = match at {
                     Some(at) if shift => (at + stops.len() - 1) % stops.len(),
                     Some(at) => (at + 1) % stops.len(),
@@ -874,9 +1001,10 @@ impl State {
                 };
                 self.focus = Some(stops[next]);
             }
-            0x31..=0x34 if ctrl => self.act(Act::Tab(Page::TABS[key as usize - 0x31])),
+            0x31..=0x36 if ctrl && (key as usize - 0x31) < self.pages() => self.act(Act::Tab(Page::TABS[key as usize - 0x31])),
             0x1b if self.tones.goal() > 0 => self.act(Act::ShutTones),
-            0x1b if self.settings.goal() + self.search.goal() > 0 => self.act(Act::Shut),
+            0x1b if self.book.menu.is_some() => self.book.menu = None,
+            0x1b if self.settings.goal() + self.search.goal() + self.book.what.goal() + self.book.give.goal() > 0 => self.act(Act::Shut),
             0x1b if self.card.goal() > 0 => Self::open(&mut self.card, false, self.tick),
             0x1b if self.page == Page::New && !self.clock.timers.is_empty() => self.act(Act::Back),
             0x26 | 0x28 if matches!(self.focus, Some(Act::Hour | Act::Minute)) => {
@@ -886,11 +1014,15 @@ impl State {
             0x26 | 0x28 if matches!(self.focus, Some(Act::Wheel(_))) => if let Some(Act::Wheel(at)) = self.focus {
                 self.turn_wheel(at, if key == 0x26 { -1 } else { 1 });
             },
+            0x25 | 0x27 if self.page == Page::Times => if key == 0x25 || !self.shows_today() {
+                self.act(Act::Step(key == 0x27));
+            },
             0x25 | 0x27 if self.page == Page::World => self.next_zone(if key == 0x27 { 1 } else { -1 }),
             0xd | 0x20 => match (self.focus, self.page) {
                 (Some(act), _) => self.act(act),
                 (None, Page::Timer) => self.act(Act::Toggle),
                 (None, Page::New) => self.act(Act::Go),
+                (None, Page::Focus) => self.act(Act::Work),
                 (None, Page::Watch) if key == 0x20 => self.act(Act::Run),
                 (None, Page::Watch) => self.act(Act::Lap),
                 _ => return false,
@@ -916,6 +1048,8 @@ impl State {
             rings.push((timer.id, part));
         }
         self.rings = rings;
+        let goal = focus_part(&self.clock, self.now);
+        self.focus_ring = if self.shown { toward(self.focus_ring, goal, gone * 6) } else { goal };
         let running = self.clock.timers.iter().any(|timer| timer.is_over());
         self.over = if running { self.over.or(Some(self.tick)) } else { None };
         let wanted = self.wanted_hour();
@@ -923,11 +1057,12 @@ impl State {
     }
     /// So viele Millisekunden ist das Bild noch richtig.
     pub fn next(&self) -> u32 {
-        let glides = [&self.tab, &self.slide, &self.card, &self.search, &self.settings, &self.tones, &self.share, &self.fade];
+        let glides = [&self.tab, &self.slide, &self.card, &self.search, &self.settings, &self.panel, &self.tones, &self.share, &self.fade, &self.book.what, &self.book.give];
         let rings = self.page == Page::Timer && self.clock.timers.iter().any(|timer| {
             let ring = self.rings.iter().find(|ring| ring.0 == timer.id).map_or(0, |ring| ring.1);
             (ring - ring_part(timer, self.now)).abs() > 40
         });
+        let rings = rings || self.page == Page::Focus && (self.focus_ring - focus_part(&self.clock, self.now)).abs() > 40;
         if glides.iter().any(|glide| glide.moves(self.tick)) || rings || self.page == Page::Timer && self.over.is_some() || self.page == Page::Alarm && self.hour != self.wanted_hour() {
             return 16;
         }
@@ -940,6 +1075,9 @@ impl State {
             for timer in self.clock.timers.iter().filter(|timer| timer.is_running()) {
                 wait = wait.min((timer.left(self.now) % SECOND) as u32 + 1);
             }
+        }
+        if self.page == Page::Focus && self.clock.focus.is_running() {
+            wait = wait.min((self.clock.focus.left(self.now) % SECOND) as u32 + 1);
         }
         wait.max(10)
     }
@@ -965,6 +1103,9 @@ fn ring_part(timer: &Timer, now: u64) -> i64 {
     let (left, total) = (timer.left(now) as i64, timer.total.max(1) as i64);
     let part = (left * grafik::TURN / total).min(grafik::TURN);
     part + (grafik::TURN - part) * 6 / 100 * left.min(2500) / 2500
+}
+fn focus_part(clock: &Clock, now: u64) -> i64 {
+    (clock.focus.left(now) as i64 * grafik::TURN / clock.focus.total().max(1) as i64).min(grafik::TURN)
 }
 fn alarm_order(alarm: &Alarm) -> String {
     format!("wecker\t{}\t{}\t{}\t{}\t{}", alarm.id, alarm.minute, alarm.days, alarm.sound, alarm.name)

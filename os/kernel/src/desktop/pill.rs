@@ -257,6 +257,11 @@ impl Desktop {
             self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
             return self.see_entry(entry);
         }
+        if self.pills.all[at].notice.opens_clock() {
+            self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
+            self.see_entry(entry);
+            return start::choose_path(start::CLOCK.into());
+        }
         // Dass es angeklickt wurde, erfährt das Programm gleich, nicht auch noch, dass es weg ist.
         self.pills.all[at].notice.shown = false;
         self.drop_pills(|notice| notice.entry == entry, Event::Late, true);

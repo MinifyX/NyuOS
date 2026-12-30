@@ -4,7 +4,7 @@
 //!
 //! Es gilt immer, was der Benutzer vor dem Bildschirm gestellt hat. Meldet sich ein anderer an, steht seines in dessen Registry und
 //! läuft dort nach der Uhr weiter, siehe `shell::memory`.
-use crate::{accounts, desktop, scheduler::{self, Event, NORMAL}, sound::events, sync::SpinLock, time::{self, SystemTime, MILLISECOND}};
+use crate::{accounts, desktop, scheduler::{self, Event, NORMAL}, sound::events, sync::SpinLock, time::{self, SystemTime, MILLISECOND}, times};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use nt::{sounds::{FILES, MEDIA}, Status};
@@ -35,8 +35,13 @@ static CHANGED: Event = Event::new(false);
 fn now() -> u64 {
     time::now() / MILLISECOND
 }
+/// Was die Zeiterfassung dieses Benutzers zählen darf
+pub fn rules() -> Option<(u32, uhrwerk::times::Rules)> {
+    let watch = WATCH.lock();
+    watch.owner.map(|owner| (owner, watch.clock.times.clone()))
+}
 /// Sekunden seit 1601, so wie die Uhr an der Wand geht
-fn wall() -> u64 {
+pub fn wall() -> u64 {
     SystemTime::now().local().0 / 10_000_000
 }
 /// So viel weiter ist die Uhr des PCs als die Zeit seit dem Einschalten, in Millisekunden.
@@ -59,22 +64,28 @@ fn run() {
             // Schon wieder weg, dann ist es ohnehin erledigt.
             let _ = owner.map(|owner| obey(owner, &order));
         }
-        let rings = {
+        let (rings, turned) = {
             let mut watch = WATCH.lock();
             let (now, wall) = (now(), wall());
-            let rings = watch.clock.tick(now, wall);
-            if !rings.is_empty() {
+            let (rings, turned) = (watch.clock.tick(now, wall), watch.clock.focus.tick(now, wall));
+            if turned || !rings.is_empty() {
                 (watch.unsaved, watch.round) = (true, watch.round + 1);
             }
-            rings
+            (rings, turned)
         };
         for &ring in &rings {
             show(ring);
         }
-        if !rings.is_empty() {
+        if turned {
+            show_focus();
+            desktop::notice::timers_changed();
+        }
+        if turned || !rings.is_empty() {
             desktop::start::WANTED.signal();
         }
-        let next = sound().unwrap_or_else(until);
+        // Beim Zählen sieht es öfter nach.
+        let looks = times::look().unwrap_or(LOOKS);
+        let next = sound().unwrap_or_else(until).min(looks);
         CHANGED.wait(time::now() + next * MILLISECOND);
     }
 }
@@ -84,8 +95,9 @@ fn until() -> u64 {
     let (now, wall) = (now(), wall());
     let timer = watch.clock.timers.iter().filter(|timer| timer.is_running()).map(|timer| timer.left(now)).min();
     let alarm = watch.clock.next_alarm(wall).map(|(_, at)| at.saturating_sub(wall) * SECOND);
+    let focus = watch.clock.focus.is_running().then(|| watch.clock.focus.left(now));
     // Die Sekunde an der Wand kann noch fast ganz vor uns liegen.
-    [timer, alarm, Some(LOOKS)].into_iter().flatten().min().unwrap_or(LOOKS).max(10)
+    [timer, alarm, focus, Some(LOOKS)].into_iter().flatten().min().unwrap_or(LOOKS).max(10)
 }
 
 /// Sagt oben in der Mitte Bescheid.
@@ -105,6 +117,26 @@ fn show(ring: Ring) {
         }
     };
     desktop::notice::rings(ring, title, text);
+}
+
+/// Eine Runde oder eine Pause ist um. Das ist kurz zu hören und zu sehen, geklingelt wird dafür nicht.
+fn show_focus() {
+    let (title, text, seat) = {
+        let watch = WATCH.lock();
+        let (focus, now) = (&watch.clock.focus, now());
+        let long = uhrwerk::long_text(focus.left(now));
+        let (title, text) = match (focus.pause, focus.is_running()) {
+            (true, true) => (if focus.is_last() { "Lange Pause" } else { "Pause" }.to_string(), format!("{long}. Steh kurz auf und trink was.")),
+            (true, false) => ("Runde geschafft".into(), format!("Jetzt sind {long} Pause dran.")),
+            (false, true) => ("Weiter geht's".into(), focus.task().map_or_else(|| format!("Runde {} von {}", focus.round + 1, focus.rounds), |task| task.name.clone())),
+            (false, false) if focus.round == 0 => ("Alle Runden geschafft".into(), "Starte neu, wenn du weitermachen willst.".into()),
+            (false, false) => ("Die Pause ist um".into(), "Starte die nächste Runde, wenn du so weit bist.".into()),
+        };
+        (title, text, watch.owner)
+    };
+    if let Some(seat) = seat.filter(|_| desktop::notice::turned(title, text)) {
+        events::play(seat, nt::sounds::number("Notification.Reminder"));
+    }
 }
 
 /// Spielt, was gerade klingelt, immer wieder von vorn. Liefert, wann es das nächste Mal nachsehen muss, und nichts, wenn alles still ist.
@@ -167,6 +199,15 @@ fn path(sound: &str, usual: &str) -> String {
 
 /// Führt einen Auftrag aus, siehe `Clock::obey`. Liefert die Kennung, um die es ging.
 pub fn obey(seat: u32, order: &str) -> Result<u32, Status> {
+    if order == "zeiten\tleeren" {
+        times::forget(seat);
+        return Ok(0);
+    }
+    // Die „Uhr“ will den Tag bis eben zeigen, nicht den von vor einer Minute.
+    if order == "zeiten\tjetzt" {
+        crate::shell::memory::save_times(seat, true);
+        return Ok(0);
+    }
     let (id, seen) = {
         let mut watch = WATCH.lock();
         // Vor der Anmeldung und nach einem Wechsel ist noch nichts geladen. Was jetzt käme, ginge gleich wieder verloren.
@@ -260,6 +301,8 @@ pub fn is_loaded(user: u32) -> bool {
 pub fn load(user: u32, lines: &[String]) {
     let mut clock = Clock::read(&lines.join("\n"));
     clock.shift(-ahead());
+    // Beim Fokus hat derweil niemand gearbeitet.
+    clock.focus.wake();
     let mut watch = WATCH.lock();
     *watch = Watch { owner: Some(user), clock, unsaved: false, round: watch.round + 1, heard: None };
     drop(watch);
@@ -307,7 +350,15 @@ pub fn test() {
     obey(USER, &format!("fertig\t{short}")).unwrap();
     obey(USER, &format!("weg\t{long}")).unwrap();
     assert!(look(|clock, _| clock.timers.is_empty()));
+    // Solange beim Fokus gearbeitet wird, stört nichts, und wer es ausschaltet, hat gleich wieder Ruhe davon.
+    let quiet = desktop::news::is_quiet();
+    obey(USER, "fokus\tweiter").unwrap();
+    assert!(desktop::news::is_quiet() && look(|clock, now| clock.focus.left(now)) > 24 * MINUTE);
+    obey(USER, "fokus\tnächste").unwrap();
+    assert!(desktop::news::is_quiet() == quiet && look(|clock, _| clock.focus.pause && clock.focus.is_running()));
+    obey(USER, "fokus\tweiter").unwrap();
     assert!(path(r"C:\a.wav", "Fertig") == r"C:\a.wav" && path("Notification.Looping.Alarm2", "Fertig").ends_with("Tautropfen.wav") && path("nichts", "Fertig").ends_with("Fertig.wav"));
+    times::test(USER);
     *WATCH.lock() = before;
     CHANGED.signal();
     crate::println!("Test Wecker: OK");

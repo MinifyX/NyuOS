@@ -554,6 +554,10 @@ impl Desktop {
     /// Nur die Fenster, ab dem mit dieser Nummer
     pub fn windows_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, first: usize) {
         for window in &self.windows[first..] {
+            if self.day.front == Some(window.id) && Self::solid(window).meet(area) != *area {
+                // Ruhiges Bild: Was hinter dem Fenster liegt, tritt zurück.
+                canvas.rows(area, |_, _, row| grafik::shade::darken(row, [112, 112, 124]));
+            }
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
             }

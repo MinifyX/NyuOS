@@ -7,7 +7,7 @@ use core::ptr::{null, null_mut};
 use grafik::Rect;
 use gui::*;
 use nt::{clock::ClockInfo, sounds, zone::PLACES};
-use uhrwerk::{Clock, Run};
+use uhrwerk::{times::Day, Clock, Run};
 use zifferblatt::state::State;
 
 #[bridge::import]
@@ -35,7 +35,24 @@ extern "system" {
 #[bridge::import]
 #[link(name = "advapi32", kind = "raw-dylib")]
 extern "system" {
+    fn RegOpenKeyExW(parent: u64, name: *const u16, options: u32, access: u32, result: *mut nt::Word) -> u32;
+    fn RegEnumValueW(key: u64, index: u32, name: *mut u16, size: *mut u32, reserved: u64, kind: *mut u32, data: *mut u8, data_size: *mut u32) -> u32;
+    fn RegDeleteValueW(key: u64, name: *const u16) -> u32;
+    fn RegCloseKey(key: u64) -> u32;
     fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut nt::Word, numbers: *mut u32, count: u32, flags: u32) -> u32;
+    fn DrawIconEx(dc: u64, x: i32, y: i32, icon: u64, width: i32, height: i32, step: u32, brush: u64, flags: u32) -> i32;
+    fn DestroyIcon(icon: u64) -> i32;
+}
+#[bridge::import]
+#[link(name = "gdi32", kind = "raw-dylib")]
+extern "system" {
+    fn GdiFlush() -> i32;
+    fn CreateDIBSection(dc: u64, info: *const [u32; 10], usage: u32, bits: *mut nt::Word, section: u64, offset: u32) -> u64;
 }
 /// OPENFILENAMEW
 #[repr(C)]
@@ -152,6 +169,7 @@ impl Host {
             state.read(&String::from_utf8_lossy(&text));
         }
         let mut fresh = Host { rings: false, ..*self };
+        state.helps = fresh.is_nyu();
         if fresh.timers.is_none() {
             state.now = utc / 10_000;
             let clock = read_file(&place(CLOCK)).map_or(Clock::NEW, |text| Clock::read(&String::from_utf8_lossy(&text)));
@@ -207,7 +225,12 @@ impl Host {
             return false;
         }
         let new = state.clock.tick(state.now, state.wall);
-        if !new.is_empty() {
+        // Eine Runde oder eine Pause ist um. Dafür springt nichts nach vorn, es ist nur kurz zu hören.
+        let turned = state.clock.focus.tick(state.now, state.wall);
+        if turned && !self.rings {
+            play("Fertig", false);
+        }
+        if turned || !new.is_empty() {
             write_file(&place(CLOCK), state.clock.write().as_bytes());
         }
         let alarm = state.clock.alarms.iter().find(|alarm| alarm.rings.is_some());
@@ -327,6 +350,88 @@ pub unsafe fn ask_file(window: u64, caption: &str, filter: &str, name: &str, end
         file: file.as_mut_ptr(), file_size: 1024, title: [0; 2], folder: folder.as_ptr(), caption: caption.as_ptr(), flags, offsets: 0, ending: extra.as_ptr(), rest: [0; 5] };
     let good = if ending.is_some() { GetSaveFileNameW(&mut request) } else { GetOpenFileNameW(&mut request) };
     (good != 0).then(|| String::from_utf16_lossy(slice(file.as_ptr())))
+}
+const USER: u64 = 0xffff_ffff_8000_0001;
+/// Hier legt der Kernel jeden Tag der Zeiterfassung ab, dahinter steht sein Datum, siehe `shell::memory`.
+const TIMES: &str = r"Software\NyuOS\Uhr";
+const TIMES_VALUE: &str = "Zeiten ";
+
+unsafe fn read_day(date: u64) -> Option<Day> {
+    let (key, name, mut size) = (wide(TIMES), wide(&format!("{TIMES_VALUE}{date}")), 0);
+    // RRF_RT_REG_MULTI_SZ
+    let get = |data: *mut u8, size: &mut u32| RegGetValueW(USER, key.as_ptr(), name.as_ptr(), 0x20, null_mut(), data, size);
+    if get(null_mut(), &mut size) != 0 {
+        return None;
+    }
+    // Zwischen den beiden Fragen kann etwas dazukommen.
+    let mut text = vec![0u16; size as usize / 2 + 1024];
+    size = 2 * text.len() as u32;
+    if get(text.as_mut_ptr().cast(), &mut size) != 0 {
+        return None;
+    }
+    let lines: Vec<String> = text[..size as usize / 2].split(|&unit| unit == 0).filter(|line| !line.is_empty()).map(String::from_utf16_lossy).collect();
+    Some(Day::read(lines.iter().map(String::as_str)))
+}
+/// Die Tage von hier bis da, an denen etwas gezählt wurde
+pub unsafe fn days(first: u64, last: u64) -> Vec<(u64, Day)> {
+    (first..=last).filter_map(|date| Some((date, read_day(date)?))).collect()
+}
+/// Löscht alle Tage. Den laufenden vergisst der Kernel.
+pub unsafe fn forget_days() -> bool {
+    let mut key = 0;
+    // KEY_QUERY_VALUE, KEY_SET_VALUE
+    if RegOpenKeyExW(USER, wide(TIMES).as_ptr(), 0, 3, &mut key) != 0 {
+        return true;
+    }
+    let key = key as u64;
+    let mut names = Vec::new();
+    for index in 0.. {
+        let (mut name, mut length) = ([0u16; 256], 256);
+        if RegEnumValueW(key, index, name.as_mut_ptr(), &mut length, 0, null_mut(), null_mut(), null_mut()) != 0 {
+            break;
+        }
+        names.push(String::from_utf16_lossy(&name[..(length as usize).min(256)]));
+    }
+    let good = names.iter().filter(|name| name.starts_with(TIMES_VALUE)).all(|name| RegDeleteValueW(key, wide(name).as_ptr()) == 0);
+    RegCloseKey(key);
+    good
+}
+/// Das Symbol eines Programms. Einmal auf Schwarz und einmal auf Weiß gemalt, ergibt der Unterschied, wie stark jeder Punkt deckt.
+/// So ist es gleich, ob das System die Deckkraft selbst mitschreibt.
+pub unsafe fn icon(path: &str) -> Vec<u32> {
+    const SIDE: i32 = zifferblatt::book::PICTURE;
+    let mut icon = 0;
+    if path.is_empty() || PrivateExtractIconsW(wide(path).as_ptr(), 0, SIDE, SIDE, &mut icon, null_mut(), 1, 0) != 1 || icon == 0 {
+        return Vec::new();
+    }
+    let (icon, dc) = (icon as u64, CreateCompatibleDC(0));
+    let info = [40, SIDE as u32, -SIDE as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0];
+    let mut bits = 0;
+    let bitmap = CreateDIBSection(dc, &info, 0, &mut bits, 0, 0);
+    let mut pictures = [0, 0xff_ffff].map(|_| Vec::new());
+    if bitmap != 0 && bits != 0 {
+        let old = SelectObject(dc, bitmap);
+        let pixels = core::slice::from_raw_parts_mut(bits as usize as *mut u32, (SIDE * SIDE) as usize);
+        for (picture, ground) in pictures.iter_mut().zip([0, 0xff_ffff]) {
+            pixels.fill(ground);
+            DrawIconEx(dc, 0, 0, icon, SIDE, SIDE, 0, 0, 3);
+            GdiFlush();
+            *picture = pixels.to_vec();
+        }
+        SelectObject(dc, old);
+    }
+    if bitmap != 0 {
+        DeleteObject(bitmap);
+    }
+    DeleteDC(dc);
+    DestroyIcon(icon);
+    let [black, white] = pictures;
+    black.iter().zip(&white).map(|(black, white)| {
+        let part = |pixel: &u32, shift: u32| pixel >> shift & 255;
+        let gone = (part(white, 8).saturating_sub(part(black, 8))).min(255);
+        let cover = 255 - gone;
+        if cover == 0 { 0 } else { [16, 8, 0].iter().fold(cover, |all, &shift| all << 8 | (part(black, shift) * 255 / cover).min(255)) }
+    }).collect()
 }
 pub unsafe fn copy(window: u64, text: &str) -> bool {
     let text = wide(text);

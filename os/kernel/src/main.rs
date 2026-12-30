@@ -66,6 +66,7 @@ mod sound;
 mod sync;
 mod syscall;
 mod time;
+mod times;
 mod timer;
 mod trace;
 mod usb;

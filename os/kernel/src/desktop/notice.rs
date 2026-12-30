@@ -56,11 +56,15 @@ impl PartialEq for Notice {
 impl Notice {
     /// Steht es in der Liste, und ist es keine Frage?
     pub fn is_noted(&self) -> bool {
-        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_))
+        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus)
     }
     /// Ein Timer oder Wecker. Das bleibt groß da, bis jemand darauf antwortet.
     pub fn rings(&self) -> bool {
         matches!(self.kind, Purpose::Rings(_))
+    }
+    /// Ein Klick darauf öffnet diese Seite der Uhr.
+    pub fn opens_clock(&self) -> bool {
+        self.kind == Purpose::Focus
     }
     pub fn is_keyboard(&self) -> bool {
         matches!(self.kind, Purpose::Keyboard(_))
@@ -142,6 +146,8 @@ enum Purpose {
     Keyboard(u32),
     /// Ein Timer ist um, oder ein Wecker klingelt.
     Rings(Ring),
+    /// Beim Fokus fängt eine Runde oder eine Pause an.
+    Focus,
 }
 /// Stelle einer Meldung
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -224,6 +230,15 @@ pub fn rings(ring: Ring, title: String, text: String) {
         desktop.drop_notice(Purpose::Rings(ring));
         desktop.show_notice(Notice { entry, ..Notice::system(title, text, String::new(), Purpose::Rings(ring)) });
     });
+}
+/// Beim Fokus ist etwas um. Liefert, ob es zu sehen ist: Wer selbst „Nicht stören“ gewählt hat, liest es später.
+pub fn turned(title: String, text: String) -> bool {
+    with(|desktop| {
+        let Some(entry) = desktop.note(services::SEAT, &title, &text, !desktop.keeps_quiet()) else { return false };
+        desktop.drop_notice(Purpose::Focus);
+        desktop.show_notice(Notice { entry, ..Notice::system(title, text, String::new(), Purpose::Focus) });
+        true
+    }).unwrap_or(false)
 }
 /// Die Leiste zeigt gleich etwas anderes.
 pub fn timers_changed() {
@@ -588,6 +603,10 @@ impl Desktop {
             return self.see_entry(entry);
         }
         match (kind, part) {
+            (Purpose::Focus, Part::Body) => {
+                self.see_entry(entry);
+                start::choose_path(start::CLOCK.into());
+            }
             (Purpose::Power, _) => power::answer(part != Part::Close),
             (Purpose::Threat(page), Part::Body | Part::Yes) => {
                 self.see_entry(entry);

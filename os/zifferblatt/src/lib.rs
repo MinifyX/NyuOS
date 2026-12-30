@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), no_std)]
 extern crate alloc;
 
+pub mod book;
 mod land;
 mod paint;
 mod sky;

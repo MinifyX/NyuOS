@@ -7,7 +7,7 @@ use core::sync::atomic::Ordering::Relaxed;
 use nt::Status;
 
 pub mod files;
-mod memory;
+pub mod memory;
 mod run;
 mod search;
 mod sight;
@@ -139,6 +139,7 @@ pub fn forget(id: u32) {
     WELCOMED.lock().retain(|&other| other != id);
     memory::save_sound(id);
     memory::save_clock(id);
+    memory::save_times(id, true);
     memory::keep_news(id);
 }
 
@@ -195,6 +196,7 @@ fn serve() {
         if let Some(kind) = desktop::start::next_wish() {
             memory::save_sound(accounts::current().id);
             memory::save_clock(accounts::current().id);
+            memory::save_times(accounts::current().id, true);
             memory::keep_news(accounts::current().id);
             if let Err(message) = power::start(kind) {
                 if !desktop::lock::tell(message) {
@@ -225,6 +227,7 @@ fn serve() {
             clipboard::expire();
             memory::save_sound(user.id);
             memory::save_clock(user.id);
+            memory::save_times(user.id, false);
             memory::keep_news(user.id);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {

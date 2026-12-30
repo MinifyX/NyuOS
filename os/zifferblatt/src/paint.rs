@@ -108,7 +108,21 @@ impl Ui<'_, '_> {
         let all = if shadow.is_some() { real.join(&real.grown(blur).moved(0, down)) } else { real };
         self.canvas.real().rows(&all, |y, first, row| {
             let at = i64::from(y) * 256 + 128;
+            // Weit genug von Rand und Ecken weg ist alles gleich, dort wird nur gemischt.
+            let rim = (line >> 8) as i32 + 3;
+            let side = if at > fine[1] + radius && at < fine[3] - radius { rim } else { rim.max((radius >> 8) as i32 + 1) };
+            let clear = if at > fine[1] + line + 640 && at < fine[3] - line - 640 { real.left + side..real.right - side } else { 0..0 };
+            if fill.1 > 0 && !clear.is_empty() {
+                let long = row.len() as i32;
+                let (from, to) = ((clear.start - first).clamp(0, long), (clear.end - first).clamp(0, long));
+                if from < to {
+                    row[from as usize..to as usize].iter_mut().for_each(|pixel| *pixel = if fill.1 >= 255 { fill.0 } else { mix(*pixel, fill.0, fill.1) });
+                }
+            }
             for (x, pixel) in (first..).zip(row) {
+                if clear.contains(&x) {
+                    continue;
+                }
                 let x = i64::from(x) * 256 + 128;
                 let gone = away((x, at), &fine, radius, radius - line - 256);
                 let inside = cover(gone);
@@ -147,7 +161,13 @@ impl Ui<'_, '_> {
         let (least, most) = ((radius - half - reach - 256).max(0), radius + half + reach + 256);
         self.canvas.real().rows(&area, |y, first, row| {
             let y = i64::from(y) * 256 + 128 - cy;
+            // Das Loch in der Mitte überspringt es am Stück.
+            let hole = ((root(least * least - y * y) - 256).max(0) / 256) as i32;
+            let hole = (cx >> 8) as i32 - hole + 1..(cx >> 8) as i32 + hole;
             for (x, pixel) in (first..).zip(row) {
+                if hole.contains(&x) {
+                    continue;
+                }
                 let x = i64::from(x) * 256 + 128 - cx;
                 let square = x * x + y * y;
                 if square < least * least || square > most * most {

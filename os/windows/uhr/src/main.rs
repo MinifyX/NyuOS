@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! „Uhr“: Timer, Wecker, Stoppuhr und Weltzeit. Was zu sehen ist und was ein Klick bewirkt, steht in `zifferblatt`. Unter NyuOS zählt der Kernel,
+//! „Uhr“: Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiten. Was zu sehen ist und was ein Klick bewirkt, steht in `zifferblatt`. Unter NyuOS zählt der Kernel,
 //! dort klingelt es auch, wenn dieses Fenster zu ist. Unter Windows gibt es seinen Aufruf nicht, dann zählt das Programm selbst, solange es läuft.
 #![no_std]
 #![no_main]
@@ -14,7 +14,7 @@ use core::ptr::null;
 use grafik::{Point, Rect, Surface, TextCache};
 use gui::{high, low, wide, *};
 use system::*;
-use zifferblatt::{state::{Act, Export, Job, Page, State}, view};
+use zifferblatt::{book::Picture, state::{Act, Export, Job, Page, State}, view};
 
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
@@ -81,13 +81,32 @@ impl App {
                     // Er wird gleich mitgeschickt.
                     self.run(window);
                 },
+                Job::Days(first, last) => {
+                    self.state.give_days(days(first, last));
+                    // Fehlen noch Symbole, holt er sie gleich.
+                    self.run(window);
+                }
+                Job::Pictures(paths) => for path in paths {
+                    let pixels = icon(&path);
+                    self.state.book.pictures.push(Picture::new(path, pixels));
+                },
+                Job::OwnProgram => if let Some(path) = ask_file(window, "Programm auswählen", "Programme (*.exe)\0*.exe\0", "", None) {
+                    self.state.own_program(&path);
+                    self.run(window);
+                },
+                Job::Forget => self.state.exported(if forget_days() { "Alles gelöscht" } else { "Einige Tage ließen sich nicht löschen" }),
                 Job::Export(Export::Copy, bytes, _) => {
                     let good = copy(window, &String::from_utf8_lossy(&bytes));
                     self.state.exported(if good { "Kopiert" } else { "Das ging nicht" });
                 }
                 Job::Export(kind, bytes, name) => {
-                    let (filter, ending) = if kind == Export::Excel { ("Excel-Tabelle (*.xlsx)\0*.xlsx\0", "xlsx") } else { ("CSV (*.csv)\0*.csv\0", "csv") };
-                    if let Some(path) = ask_file(window, "Runden speichern", filter, &format!("{name}.{ending}"), Some(ending)) {
+                    let (filter, ending) = match kind {
+                        Export::Excel => ("Excel-Tabelle (*.xlsx)\0*.xlsx\0", "xlsx"),
+                        Export::Pdf => ("PDF (*.pdf)\0*.pdf\0", "pdf"),
+                        Export::Json => ("JSON (*.json)\0*.json\0", "json"),
+                        _ => ("CSV (*.csv)\0*.csv\0", "csv"),
+                    };
+                    if let Some(path) = ask_file(window, "Speichern unter", filter, &format!("{name}.{ending}"), Some(ending)) {
                         self.state.exported(if write_file(&path, &bytes) { "Gespeichert" } else { "Das ging nicht" });
                     }
                 }
@@ -129,6 +148,8 @@ impl App {
             "wecker" => Page::Alarm,
             "stoppuhr" => Page::Watch,
             "welt" => Page::World,
+            "fokus" => Page::Focus,
+            "zeiten" => Page::Times,
             _ => return,
         };
         self.state.act(if page == Page::New { Act::New } else { Act::Tab(page) });

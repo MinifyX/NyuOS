@@ -181,3 +181,159 @@ fn it_obeys_the_program_and_nothing_else() {
     clock.obey(&format!("fertig\t{pizza}"), 0, 0).unwrap();
     assert!(clock.timers.is_empty() && clock.alarms.is_empty());
 }
+
+#[test]
+fn focus() {
+    let (mut clock, mut now, day) = (Clock::NEW, 1_000_000, 155_590 * 86_400);
+    let obey = |clock: &mut Clock, order: &str, now: u64| clock.obey(order, now, day + now / 1000);
+    assert!(!clock.focus.is_running() && clock.write() == Clock::NEW.write());
+    for order in ["fokus", "fokus\tlänge\t26", "fokus\teinstellung\t1\t5\t15\t3", "fokus\terledigt\t0", "fokus\tweg\t0", "fokus\taufgabe\t  "] {
+        assert!(obey(&mut clock, order, now).is_none(), "{order}");
+    }
+    for name in ["Logo", "Mail", "Rechnung", "Kaffee"] {
+        assert_eq!(obey(&mut clock, &format!("fokus\taufgabe\t{name}"), now), Some(0));
+    }
+    assert!(obey(&mut clock, "fokus\taufgabe\tZu viel", now).is_none());
+    obey(&mut clock, "fokus\terledigt\t0", now).unwrap();
+    obey(&mut clock, "fokus\tweg\t2", now).unwrap();
+    assert!(clock.focus.task().unwrap().name == "Mail" && clock.focus.tasks.len() == 3);
+    // Eine Runde mit einer Unterbrechung
+    obey(&mut clock, "fokus\tweiter", now).unwrap();
+    now += 10 * MINUTE;
+    obey(&mut clock, "fokus\tweiter", now).unwrap();
+    now += 60 * MINUTE;
+    assert!(clock.focus.left(now) == 15 * MINUTE && clock.focus.week(now, day)[6] == 10 * MINUTE);
+    obey(&mut clock, "fokus\tweiter", now).unwrap();
+    now += 15 * MINUTE + 300;
+    assert!(clock.focus.tick(now, day) && clock.focus.pause && clock.focus.left(now) == 5 * MINUTE && clock.focus.week(now, day)[6] == 25 * MINUTE);
+    // Zweite Runde, gleich länger. Was schon gearbeitet war, zählt.
+    now += 5 * MINUTE;
+    assert!(clock.focus.tick(now, day) && clock.focus.works() && clock.focus.round == 1);
+    now += 5 * MINUTE;
+    obey(&mut clock, "fokus\tlänge\t50", now).unwrap();
+    assert!(clock.focus.left(now) == 50 * MINUTE && clock.focus.works() && clock.focus.week(now, day)[6] == 30 * MINUTE);
+    let old = clock.clone();
+    let mut read = Clock::read(&clock.write());
+    assert!(read.focus == old.focus);
+    read.shift(5000);
+    assert!(read.focus.left(now + 5000) == old.focus.left(now));
+    // Der PC war aus: Die Runde beginnt von vorn und zählt nicht.
+    read.focus.wake();
+    assert!(!read.focus.is_running() && read.focus.left(now) == 50 * MINUTE && read.focus.week(now, day)[6] == 30 * MINUTE);
+    let mut late = old.clone();
+    assert!(late.focus.tick(now + 300 * MINUTE, day) && !late.focus.is_running() && late.focus.pause);
+    // Nach der letzten Runde kommt die lange Pause, danach ist Schluss.
+    for _ in 0..5 {
+        obey(&mut clock, "fokus\tnächste", now).unwrap();
+    }
+    assert!(clock.focus.pause && clock.focus.is_last() && clock.focus.left(now) == 15 * MINUTE);
+    now += 15 * MINUTE;
+    assert!(clock.focus.tick(now, day) && !clock.focus.is_running() && !clock.focus.pause && clock.focus.round == 0);
+    obey(&mut clock, "fokus\teinstellung\t2\t1\t60\t4", now).unwrap();
+    assert!(clock.focus.calm && !clock.focus.quiet && !clock.focus.goes_on && clock.focus.rounds == 2);
+    // Morgen ist heute gestern, und nach einer Woche ist es vergessen.
+    assert!(clock.focus.week(now, day + 86_400)[5] == 30 * MINUTE && clock.focus.week(now, day + 7 * 86_400) == [0; 7]);
+    // Kaputte Zeilen schaden nicht.
+    let broken = Clock::read("NyuOS Uhr 1\nF\t7\t99\t0\t0\t3\t99\t1\t99999999999\t5\t4\nF\nA\nA\t1\nD\t1\nD\tx\ty\n");
+    assert!(broken.focus.rounds >= 2 && !broken.focus.is_running());
+}
+
+/// Sieht alle fünf Sekunden hin, so wie der Schreibtisch.
+fn watch(own: &mut times::Tracker, rules: &times::Rules, from: u64, to: u64, touch: bool, front: Option<usize>, title: &str, open: &[times::Program]) -> Option<(u64, times::Day)> {
+    let mut done = None;
+    for wall in (from..=to).step_by(5) {
+        let seen = times::Seen { wall, touched: if touch { wall } else { from }, front, title, open };
+        done = own.see(rules, &seen).or(done);
+    }
+    done
+}
+#[test]
+fn times_count_what_is_in_front() {
+    use times::*;
+    let mut clock = Clock::NEW;
+    let mut obey = |order: &str| clock.obey(order, 0, 0).map(|_| ());
+    for order in ["zeiten", "zeiten\tliste\t\tnichts", "zeiten\tprojekt\t ", "zeiten\tläuft\tfehlt", "zeiten\tzuordnen\tc:\\a.exe\tfehlt", "zeiten\tprojekt-weg\tfehlt"] {
+        assert!(obey(order).is_none(), "{order}");
+    }
+    for order in ["zeiten\tan", "zeiten\ttitel", "zeiten\tprojekt\tNyuOS", "zeiten\tprojekt\tWebseite", "zeiten\tzuordnen\tC:\\Code.exe\tNyuOS", "zeiten\tliste\tC:\\Steam.exe\tSteam"] {
+        assert!(obey(order).is_some(), "{order}");
+    }
+    assert!(obey("zeiten\tprojekt\tNyuOS").is_none());
+    assert_eq!(Clock::read(&clock.write()).times, clock.times);
+    let mut rules = clock.times.clone();
+    assert!(rules.counts(r"c:\code.exe") && !rules.counts(r"C:\STEAM.exe") && rules.tie(r"c:\CODE.exe") == Some("NyuOS"));
+
+    let open = [("Code", r"C:\Code.exe"), ("Firefox", r"C:\Firefox.exe"), ("Steam", r"C:\Steam.exe")].map(|(name, path)| Program::new(path, name));
+    let (day, mut own) = (155_590, Tracker::default());
+    let nine = wall(day, 9, 0);
+    // Eine Stunde Code, zehn Minuten Firefox, zehn Minuten Steam, das nicht zählt.
+    watch(&mut own, &rules, nine, nine + 3600, true, Some(0), "main.rs", &open);
+    watch(&mut own, &rules, nine + 3600, nine + 4200, true, Some(1), "Seite", &open);
+    watch(&mut own, &rules, nine + 4200, nine + 4800, true, Some(2), "Spiel", &open);
+    assert_eq!((own.day.blocks.len(), own.day.total(), own.day.programs.len()), (2, 4200, 2));
+    assert_eq!((own.day.open.clone(), own.day.blocks[0].project.as_str(), own.day.blocks[1].project.as_str()), (vec![4800, 4800], "NyuOS", ""));
+    assert_eq!(own.day.titles, [(0, "main.rs".into(), 3600), (1, "Seite".into(), 600)]);
+    // Ein privates Fenster zählt nicht einmal mit seinem Titel.
+    watch(&mut own, &rules, nine + 4800, nine + 5400, true, Some(1), "Bank – Mozilla Firefox Privater Modus", &open);
+    assert_eq!((own.day.total(), own.day.titles.len()), (4200, 2));
+    // Zwei Minuten nichts getan zählt, zwanzig nicht.
+    watch(&mut own, &rules, nine + 5400, nine + 5520, false, Some(0), "", &open);
+    assert_eq!(own.day.total(), 4320);
+    watch(&mut own, &rules, nine + 5520, nine + 6720, false, Some(0), "", &open);
+    assert_eq!(own.day.total(), 4320);
+    // Von Hand läuft ein anderes Projekt. Danach hat der PC zwei Stunden geschlafen.
+    rules.obey(&["läuft", "Webseite"]).unwrap();
+    watch(&mut own, &rules, nine + 6720, nine + 7320, true, Some(0), "", &open);
+    assert_eq!((own.day.total(), own.day.blocks.last().unwrap().project.as_str()), (4920, "Webseite"));
+    watch(&mut own, &rules, nine + 14400, nine + 14400, true, Some(0), "", &open);
+    assert_eq!((own.day.total(), Day::read(own.day.write().iter().map(String::as_str))), (4920, own.day.clone()));
+
+    // Über Mitternacht teilt sich ein Stück auf beide Tage.
+    let late = wall(day, 23, 50);
+    watch(&mut own, &rules, late, late, true, Some(0), "", &open);
+    let (date, yesterday) = watch(&mut own, &rules, late, late + 1203, true, Some(0), "", &open).unwrap();
+    assert_eq!((date, own.date, yesterday.total(), own.day.total()), (day, day + 1, 4920 + 600, 600));
+    assert_eq!((yesterday.blocks.last().unwrap().to, own.day.blocks[0].from), (86_400, 0));
+
+    let days = [(date, yesterday), (own.date, own.day.clone())];
+    let all = lines(&days);
+    assert_eq!((all.len(), all[0].program.name.as_str(), all[0].front, all[0].project.as_str()), (2, "Code", 3600 + 120 + 600 + 1200, "NyuOS"));
+    assert!(all.iter().all(|line| line.open >= line.front));
+    // Beide Spalten der Tabelle ergeben dieselbe Summe wie die Übersicht.
+    let table = table(&days);
+    let sum = |at: usize| table.rows[1..].iter().map(|row| if let Cell::Span(span) = row[at] { span } else { 0 }).sum::<u64>();
+    assert_eq!((sum(3), sum(4)), (all.iter().map(|line| line.front).sum(), all.iter().map(|line| line.open).sum()));
+    let json = json(&days);
+    assert!(json.contains(r#""path":"C:\\Code.exe""#) && json.matches('{').count() == json.matches('}').count());
+    let pdf = pdf("Zeiten für Dezember", &days);
+    assert!(pdf.starts_with(b"%PDF-1.4") && pdf.is_ascii() && pdf.ends_with(b"%%EOF\n"));
+    if let Ok(folder) = std::env::var("UHRWERK_ZEITEN") {
+        for (name, data) in [("zeiten.pdf", pdf), ("zeiten.json", json.into_bytes()), ("zeiten.xlsx", table.xlsx()), ("zeiten.csv", table.csv())] {
+            std::fs::write(format!("{folder}/{name}"), data).unwrap();
+        }
+    }
+    // Aus heißt aus: Es zählt nichts mehr, und das Projekt läuft nicht weiter.
+    rules.obey(&["aus"]).unwrap();
+    let before = own.day.clone();
+    let start = own.date * DAY + 7200;
+    watch(&mut own, &rules, start, start + 600, true, Some(0), "", &open);
+    assert!(own.day == before && rules.project.is_none());
+}
+#[test]
+fn a_day_of_times_stays_small() {
+    use times::*;
+    let rules = Rules { on: true, ..Rules::NEW };
+    let open = ["a", "b"].map(|name| Program::new(name, name));
+    let mut own = Tracker::default();
+    let start = wall(155_590, 0, 0);
+    for at in 0..20_000 {
+        own.see(&rules, &Seen { wall: start + at * 4, touched: start + at * 4, front: Some(at as usize % 2), title: "", open: &open });
+    }
+    assert_eq!((own.day.blocks.len(), own.day.total()), (600, 19_999 * 4));
+    assert!(own.day.blocks.windows(2).all(|two| two[0].to == two[1].from));
+    // Kaputte Zeilen zählen nicht.
+    let day = Day::read(["P\t5\ta\tA", "B\t7\t0\t9\t", "B\t0\t9\t9\t", "B\t0\t10\t20\tx", "B\t0\t15\t30\t", "B\t0\t30\t99999\t", "T\t0\tx\ty", "", "P"].into_iter());
+    assert_eq!((day.programs.len(), day.total(), day.titles.len()), (1, 10, 0));
+    assert_eq!([0, 59, 365, 155_590].map(date), [(1601, 1, 1), (1601, 3, 1), (1602, 1, 1), (2026, 12, 29)]);
+    assert_eq!((hours(27_000), hours(29), hours(3599)), ("7:30".into(), "0:00".into(), "1:00".into()));
+}

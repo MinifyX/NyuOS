@@ -58,6 +58,7 @@ pub mod timing;
 pub use backdrop::backdrop;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
+pub use day::shown_programs;
 pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
