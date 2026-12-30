@@ -371,6 +371,10 @@ impl Database {
         }
         table
     }
+    /// `_Tables` und die anderen, die es nur zum Ansehen gibt, zählen nicht.
+    pub fn has_table(&self, name: &str) -> bool {
+        self.tables.contains_key(name)
+    }
     pub fn table_names(&self) -> impl Iterator<Item = &str> {
         self.tables.keys().map(String::as_str)
     }
@@ -875,6 +879,42 @@ impl Source for Memory {
     }
     fn resize(&self, _size: u64) -> verbund::Result<()> {
         Err(verbund::Fault::DENIED)
+    }
+    fn flush(&self) -> verbund::Result<()> {
+        Ok(())
+    }
+}
+/// Eine Datei im Speicher, die sich auch schreiben lässt
+#[derive(Default)]
+pub struct Sheet(RefCell<Vec<u8>>);
+impl Sheet {
+    pub fn take(&self) -> Vec<u8> {
+        self.0.take()
+    }
+}
+impl Source for Sheet {
+    fn size(&self) -> verbund::Result<u64> {
+        Ok(self.0.borrow().len() as u64)
+    }
+    fn read(&self, at: u64, target: &mut [u8]) -> verbund::Result<usize> {
+        let data = self.0.borrow();
+        let from = data.len().min(usize::try_from(at).unwrap_or(usize::MAX));
+        let count = target.len().min(data.len() - from);
+        target[..count].copy_from_slice(&data[from..from + count]);
+        Ok(count)
+    }
+    fn write(&self, at: u64, part: &[u8]) -> verbund::Result<()> {
+        let mut data = self.0.borrow_mut();
+        let (from, to) = (at as usize, at as usize + part.len());
+        if data.len() < to {
+            data.resize(to, 0);
+        }
+        data[from..to].copy_from_slice(part);
+        Ok(())
+    }
+    fn resize(&self, size: u64) -> verbund::Result<()> {
+        self.0.borrow_mut().resize(size as usize, 0);
+        Ok(())
     }
     fn flush(&self) -> verbund::Result<()> {
         Ok(())

@@ -3,11 +3,13 @@
 //!
 //! - `names`, `pages`, `pool`: Namen der Ströme, Zeichensätze und der gemeinsame Speicher aller Texte
 //! - `base`: Tabellen und Ströme lesen, ändern und schreiben
+//! - `calls`: Aufrufe von Programmen, auch aus einem anderen Prozess
 //! - `sql`, `view`: das kleine SQL des Installers
 //! - `record`: Datensätze, wie Programme sie bekommen
 //! - `summary`: Titel, Paketnummer, Plattform
 //! - `transform`: Unterschiede zwischen zwei Paketen (`.mst`)
 //! - `exchange`: Tabellen als Text
+//! - `install`: Pakete installieren und entfernen
 //! - `condition`, `format`: Bedingungen und Texte mit `[Eigenschaft]`
 //!
 //! Pakete gelten als bösartig: Jede Angabe wird geprüft, und nichts darf abstürzen oder endlos laufen.
@@ -15,9 +17,11 @@
 extern crate alloc;
 
 pub mod base;
+pub mod calls;
 pub mod condition;
 pub mod exchange;
 pub mod format;
+pub mod install;
 pub mod names;
 mod pages;
 mod pool;
@@ -91,6 +95,8 @@ pub mod code {
     pub const INDEX_ABSENT: u32 = 1611;
     pub const INSTALL_SOURCE_ABSENT: u32 = 1612;
     pub const PRODUCT_UNINSTALLED: u32 = 1614;
+    pub const BAD_PATHNAME: u32 = 161;
+    pub const INVALID_DATA_TYPE: u32 = 1804;
     pub const BAD_QUERY_SYNTAX: u32 = 1615;
     pub const INVALID_FIELD: u32 = 1616;
     pub const INSTALL_ALREADY_RUNNING: u32 = 1618;
@@ -104,6 +110,7 @@ pub mod code {
     pub const CREATE_FAILED: u32 = 1631;
     pub const INSTALL_PLATFORM_UNSUPPORTED: u32 = 1633;
     pub const INSTALL_NOTUSED: u32 = 1634;
+    pub const PATCH_PACKAGE_UNSUPPORTED: u32 = 1637;
     pub const PRODUCT_VERSION: u32 = 1638;
     pub const INVALID_COMMAND_LINE: u32 = 1639;
     pub const SUCCESS_REBOOT_INITIATED: u32 = 1641;

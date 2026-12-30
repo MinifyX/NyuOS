@@ -30,8 +30,8 @@ pub fn export(database: &mut Database, name: &str) -> Result<(Vec<u8>, Vec<(Stri
     let columns: Vec<&Column> = table.columns.iter().filter(|column| !column.temporary).collect();
     line(&mut out, &columns.iter().map(|column| column.name.to_string()).collect::<Vec<_>>());
     line(&mut out, &columns.iter().map(|column| column.about()).collect::<Vec<_>>());
-    let page_cell = (page != 0).then(|| page.to_string());
-    line(&mut out, &page_cell.into_iter().chain([name.to_string()]).chain(columns.iter().filter(|column| column.is_key()).map(|column| column.name.to_string())).collect::<Vec<_>>());
+    let about = out.len();
+    line(&mut out, &(page != 0).then(|| page.to_string()).into_iter().chain([name.to_string()]).chain(columns.iter().filter(|column| column.is_key()).map(|column| column.name.to_string())).collect::<Vec<_>>());
     for row in table.rows.values().filter(|row| !row.temporary) {
         let mut cells = Vec::new();
         let mut key = String::new();
@@ -53,20 +53,26 @@ pub fn export(database: &mut Database, name: &str) -> Result<(Vec<u8>, Vec<(Stri
         }
         line(&mut out, &cells);
     }
+    // Ohne eigenen Zeichensatz nennt Windows seinen, sobald einer nötig ist.
+    let page = if page == 0 && !out.is_ascii() {
+        out.insert_str(about, "1252\t");
+        1252
+    } else {
+        page
+    };
     Ok((pages::write(page, &out), files))
 }
-/// `file` liest einen Strom aus dem Ordner daneben. Eine Tabelle, die es schon gibt, wird ersetzt.
-pub fn import(database: &mut Database, data: &[u8], file: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Result<()> {
+/// `file` liest einen Strom aus dem Ordner daneben. Eine Tabelle, die es schon gibt, wird ersetzt. Der Fehler ist die Zeile, die nicht stimmt.
+pub fn import(database: &mut Database, data: &[u8], file: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> core::result::Result<(), usize> {
     // Die ersten drei Zeilen sagen, in welchem Zeichensatz der Rest steht.
     let head = data.split(|&byte| byte == b'\n').nth(2).unwrap_or_default();
     let first = head.split(|&byte| byte == b'\t' || byte == b'\r').next().unwrap_or_default();
     let page = core::str::from_utf8(first).ok().and_then(|text| text.parse::<u32>().ok());
     let text = pages::read(page.unwrap_or(database.page()), data);
     let mut lines = text.split('\n').map(|line| line.trim_end_matches('\r'));
-    let mut next = || lines.next().ok_or_else(|| bad(2221, ""));
-    let (names, kinds, about) = (next()?, next()?, next()?);
+    let (names, kinds, about) = (lines.next().ok_or(1usize)?, lines.next().ok_or(2usize)?, lines.next().ok_or(3usize)?);
     let mut about = about.split('\t').skip(usize::from(page.is_some()));
-    let name = about.next().filter(|name| !name.is_empty()).ok_or_else(|| bad(2221, ""))?;
+    let name = about.next().filter(|name| !name.is_empty()).ok_or(3usize)?;
     if name == "_ForceCodepage" {
         database.set_page(page.unwrap_or(0));
         return Ok(());
@@ -76,12 +82,12 @@ pub fn import(database: &mut Database, data: &[u8], file: &mut dyn FnMut(&str) -
     }
     // Die Zusammenfassung steht als Tabelle mit zwei Spalten da.
     if name == "_SummaryInformation" {
-        return summary(database, lines);
+        return summary(database, lines).map_err(|_| 4);
     }
     let keys: Vec<&str> = about.collect();
     let mut columns = Vec::new();
     for (column, kind) in names.split('\t').zip(kinds.split('\t')) {
-        let size: u16 = kind.get(1..).and_then(|size| size.parse().ok()).filter(|&size| size < 256).ok_or_else(|| bad(2223, kind))?;
+        let size: u16 = kind.get(1..).and_then(|size| size.parse().ok()).filter(|&size| size < 256).ok_or(2usize)?;
         let letter = kind.chars().next().unwrap_or(' ');
         let bits = match letter.to_ascii_lowercase() {
             's' | 'g' => Column::TEXT | Column::SHORT,
@@ -89,7 +95,7 @@ pub fn import(database: &mut Database, data: &[u8], file: &mut dyn FnMut(&str) -
             'i' | 'j' if size == 4 => 0,
             'i' | 'j' => Column::SHORT,
             'v' | 'o' => Column::TEXT,
-            _ => return Err(bad(2223, kind)),
+            _ => return Err(2),
         };
         let nullable = if letter.is_ascii_uppercase() { Column::NULLABLE } else { 0 };
         let key = if keys.contains(&column) { Column::KEY } else { 0 };
@@ -98,17 +104,18 @@ pub fn import(database: &mut Database, data: &[u8], file: &mut dyn FnMut(&str) -
     // In der Datei stehen Schlüssel immer vorn.
     let count = columns.iter().take_while(|column| column.is_key()).count();
     if count == 0 || columns.iter().filter(|column| column.is_key()).count() != count {
-        return Err(bad(2221, name));
+        return Err(3);
     }
     database.drop_table(name);
-    database.create_table(name, columns.clone(), false)?;
-    for line in lines.filter(|line| !line.is_empty()) {
+    database.create_table(name, columns.clone(), false).map_err(|_| 3usize)?;
+    for (number, line) in lines.enumerate().filter(|(_, line)| !line.is_empty()) {
+        let wrong = number + 4;
         let mut fields = Vec::with_capacity(columns.len());
         for (text, column) in line.split('\t').zip(&columns) {
             let text = turned(text, true);
-            fields.push(if column.is_data() && !text.is_empty() { Field::Data(Rc::new(file(&text).ok_or_else(|| bad(2225, &text))?)) } else { Field::text(&text) });
+            fields.push(if column.is_data() && !text.is_empty() { Field::Data(Rc::new(file(&text).ok_or(wrong)?)) } else { Field::text(&text) });
         }
-        database.insert(name, &fields, false).map_err(|_| bad(2224, name))?;
+        database.insert(name, &fields, false).map_err(|_| wrong)?;
     }
     Ok(())
 }

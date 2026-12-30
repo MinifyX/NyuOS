@@ -550,6 +550,9 @@ impl View {
         let mut view = View::open(database, text)?;
         view.execute(database, Some(&Record::of(asked.to_vec())))?;
         let mut all = Vec::new();
+        if !matches!(view.query, Query::Select { .. }) {
+            return Ok(all);
+        }
         while let Some(record) = view.fetch(database)? {
             all.push(record);
         }

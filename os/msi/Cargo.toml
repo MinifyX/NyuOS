@@ -10,3 +10,5 @@ doctest = false
 [dependencies]
 nt = { path = "../nt" }
 verbund = { path = "../verbund" }
+ordner = { path = "../ordner" }
+krypto = { path = "../krypto" }

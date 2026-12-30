@@ -368,7 +368,7 @@ pub fn describe(new: &mut Database, old: &mut Database, transform: &mut Database
     let mut all = Vec::new();
     for database in [&mut *old, &mut *new] {
         for name in ["ProductCode", "ProductVersion"] {
-            all.push(property(database, name).ok_or_else(wrong)?);
+            all.push(property(database, name).or((checks == 0).then(String::new)).ok_or_else(wrong)?);
         }
     }
     let upgrade = property(new, "UpgradeCode").unwrap_or_default();
