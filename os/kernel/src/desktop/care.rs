@@ -182,7 +182,7 @@ impl Desktop {
         Some((window.id, path.clone(), self.start.name_of(&path)))
     }
     fn open_care(&mut self, ask: Ask, parts: Vec<String>, left: Option<u64>, example: bool) -> bool {
-        let Some(window) = self.front_window().filter(|_| self.lock.is_none() && self.ask.is_none() && self.care.card.is_none()) else { return false };
+        let Some(window) = self.front_window().filter(|_| self.lock.is_none() && self.ask.is_none() && self.care.card.as_ref().is_none_or(|card| example && card.example)) else { return false };
         let path = self.find(window).map(dock::path_of).unwrap_or_default();
         let back = self.way_back(window);
         let name = |most: i32, name: &str| notice::shorten(&notice::plain(name), most, |text| BOLD.width(text, TEXT_SIZE));
@@ -221,6 +221,7 @@ impl Desktop {
         let soft = if strict { self.window_picture(window).and_then(|picture| Soft::new(&picture)) } else { None };
         let left = left.map(|left| format!("{}:{:02} Std.", left / 3600, left / 60 % 60)).filter(|_| strict);
         let (now, calm) = (time::now(), self.is_calm());
+        self.damage_care(); // Ein Beispiel löst das vorige ab, und das war vielleicht größer.
         self.care.card = Some(Card { ask, place, path, window, back, title, lines, about, left, keep, example, since: now, leaves: None, now: if calm { WHOLE } else { 0 }, from: 0,
             until: now + WAITS, rest: WAITS / MILLISECOND, seen: now, heard: false, soft });
         self.sound("SystemNotification");
