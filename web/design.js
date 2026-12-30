@@ -160,17 +160,22 @@ tabs.forEach((tab, i) => {
 for (const slider of all(".regler canvas")) { const draw = regler(slider, quiet, () => shade > 100); redraw.push(draw); }
 
 // Der Stand kommt in Sprüngen, der Balken holt ihn weich ein und zeigt nie mehr.
-const fill = $(".balken i"), percent = $("#prozent");
+const fill = $(".balken i"), percent = $("#prozent"), stage = $("#schritt"), stages = stage.dataset.schritte.split("|");
 let done = 0, shown = 0, before = 0, next = 0, runs = false;
 const load = (time) => {
-  const dt = Math.min(0.05, (time - before) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (time - before) / 1000));
   before = time;
-  if (time > next && done < 100) [done, next] = [Math.min(100, done + 6 + Math.random() * 20), time + 200 + Math.random() * 600];
+  if (time > next && done < 100) {
+    // Wie im System: Laden bis 60, Installieren mit Erwartetem bis 94, fertig erst am Ende
+    const more = done + 6 + Math.random() * 14;
+    [done, next] = [done < 60 ? Math.min(60, more) : done < 94 ? Math.min(94, more) : 100, time + 250 + Math.random() * 600];
+  }
   shown = quiet() ? done : shown + (done - shown) * (1 - Math.exp(-dt * 3.2));
   if (done === 100 && shown > 99.8) shown = 100;
   fill.style.translate = `${shown - 100}%`;
   percent.textContent = `${Math.floor(shown)} %`;
   fill.parentElement.setAttribute("aria-valuenow", Math.floor(shown));
+  stage.textContent = stages[shown === 100 ? 2 : done < 60 || shown < 59 ? 0 : 1];
   runs = shown < 100;
   if (runs) requestAnimationFrame(load);
 };

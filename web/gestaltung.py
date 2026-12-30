@@ -97,6 +97,8 @@ def pages():
     for at, path in enumerate(("design/index.html", "en/design/index.html")):
         values = {"farben": [[css, tone[name], [german, english][at]] for name, css, german, english in SHOWN], "weitere": [[css, tone[name]] for name, css in HIDDEN]}
         text = re.sub(r"\{\{(.*?)\|\|(.*?)\}\}", lambda found: found[at + 1], page, flags=re.S)
+        long = [one for one in re.findall(r'role="radio"[^>]*>([^<]+)<', text) if len(one) > 12]
+        assert not long, f"Höchstens 12 Zeichen je Auswahl: {long}"
         assert "{{" not in text and "||" not in text, "Übersetzung unvollständig"
         out[path] = text.replace("<!-- WERTE -->", json.dumps(values, ensure_ascii=False)).encode()
     return out
