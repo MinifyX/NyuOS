@@ -337,3 +337,115 @@ fn a_day_of_times_stays_small() {
     assert_eq!([0, 59, 365, 155_590].map(date), [(1601, 1, 1), (1601, 3, 1), (1602, 1, 1), (2026, 12, 29)]);
     assert_eq!((hours(27_000), hours(29), hours(3599)), ("7:30".into(), "0:00".into(), "1:00".into()));
 }
+
+const FIREFOX: &str = r"C:\Programme\Firefox\firefox.exe";
+const CHROME: &str = r"C:\Programme\Chrome\chrome.exe";
+
+#[test]
+fn sites_from_titles() {
+    use care::site;
+    for (path, title, wanted) in [(FIREFOX, "Instagram — Mozilla Firefox", Some(("Instagram", ""))), (CHROME, "Wie Licht funktioniert - YouTube - Google Chrome", Some(("YouTube", "Wie Licht funktioniert"))),
+        (CHROME, "(3) Wie Licht funktioniert - YouTube - Google Chrome", Some(("YouTube", "Wie Licht funktioniert"))), (FIREFOX, "(12) YouTube — Mozilla Firefox", Some(("YouTube", ""))),
+        (r"C:\msedge.exe", "Katzen - YouTube und 2 weitere Seiten - Persönlich – Microsoft\u{200b} Edge", None), (r"C:\msedge.exe", "Katzen - YouTube - Persönlich - Microsoft Edge", Some(("YouTube", "Katzen"))),
+        (FIREFOX, "Geschichte von Mac OS X — Mozilla Firefox", None), (FIREFOX, "Start / X — Mozilla Firefox", Some(("X", "Start"))), (FIREFOX, "nyuos.de — Mozilla Firefox", None),
+        (FIREFOX, "", None), (r"C:\editor.exe", "Notizen - YouTube", None)] {
+        assert_eq!(site(path, title), wanted, "{title}");
+    }
+}
+#[test]
+fn care_notices() {
+    use care::{Ask, Hint, Seen, Watcher};
+    use times::Program;
+    let start = 155_590 * DAY + 10 * 3600;
+    let mut clock = Clock::NEW;
+    let order = |clock: &mut Clock, text: &str| clock.obey(text, 0, start).unwrap();
+    let (firefox, chrome) = (Program::new(FIREFOX, "Firefox"), Program::new(CHROME, "Chrome"));
+    let mut watcher = Watcher::new(155_590, care::Day::default());
+    let mut wall = start;
+    // Sieht so lange alle fünf Sekunden hin, bis etwas zu fragen ist.
+    let mut run = |watcher: &mut Watcher, clock: &Clock, program: &Program, title: &str, long: u64, scrolls: bool, types: bool| {
+        for _ in 0..long / 5 {
+            wall += 5;
+            let seen = Seen { wall, touched: wall, typed: if types { wall } else { 0 }, scrolled: if scrolls { wall } else { 0 }, front: Some(program), title, focus: false };
+            if let Some(ask) = watcher.see(&clock.care, &seen).0 {
+                return (wall, Some(ask));
+            }
+        }
+        (wall, None)
+    };
+    // Ab Werk sagt und merkt es nichts.
+    assert_eq!(run(&mut watcher, &clock, &firefox, "Instagram — Mozilla Firefox", 7200, true, false).1, None);
+    assert_eq!(watcher.day, care::Day::default());
+
+    order(&mut clock, "wohl\tstufe\t1");
+    order(&mut clock, "wohl\tgrenze\t\tInstagram\t10");
+    // Zwei Browser zählen zusammen: sechs Minuten hier, vier dort.
+    assert_eq!(run(&mut watcher, &clock, &firefox, "Instagram — Mozilla Firefox", 365, false, false).1, None);
+    let (now, ask) = run(&mut watcher, &clock, &chrome, "Instagram - Google Chrome", 600, false, false);
+    assert_eq!(ask, Some(Ask::Remind { place: "Instagram".into(), minutes: 10, endless: false }));
+    // Solange die Karte steht, kommt keine zweite, und danach sind fünf Minuten Ruhe.
+    assert_eq!(run(&mut watcher, &clock, &chrome, "Instagram - Google Chrome", 60, false, false).1, None);
+    watcher.rest("Instagram", now + 60, care::MORE);
+    let (then, ask) = run(&mut watcher, &clock, &chrome, "Instagram - Google Chrome", 900, false, false);
+    assert!(ask.is_some() && then - now >= 60 + care::MORE && then - now < 70 + care::MORE);
+    watcher.rest("Instagram", then, 0);
+
+    // Private Fenster zählen nie.
+    let before = watcher.day.places.clone();
+    run(&mut watcher, &clock, &chrome, "x", 5, false, false);
+    let day = watcher.day.places.clone();
+    run(&mut watcher, &clock, &firefox, "Instagram — Mozilla Firefox (Privater Modus)", 600, true, false);
+    assert!(before.len() <= day.len() && watcher.day.places.iter().find(|place| place.name == "Instagram").unwrap().total() == day.iter().find(|place| place.name == "Instagram").unwrap().total());
+
+    // Endlos scrollen, auf einer Seite ohne Grenze. Wer tippt, scrollt nicht nur.
+    assert_eq!(run(&mut watcher, &clock, &firefox, "Neues — Mozilla Firefox", 1200, true, true).1, None);
+    assert!(matches!(run(&mut watcher, &clock, &firefox, "Neues — Mozilla Firefox", 1200, true, false).1, Some(Ask::Remind { endless: true, minutes: 10, .. })));
+    watcher.rest("Firefox", 0, 0);
+
+    // Streng, mit Videos: Arbeit läuft weiter, Unklares wird einmal gefragt.
+    order(&mut clock, "wohl\tstufe\t2");
+    order(&mut clock, "wohl\tgrenze\t\tYouTube\t5");
+    assert_eq!(run(&mut watcher, &clock, &chrome, "Rust Tutorial 3 - YouTube - Google Chrome", 900, false, false).1, None);
+    let title = "Wie Licht funktioniert - YouTube - Google Chrome";
+    assert_eq!(run(&mut watcher, &clock, &chrome, title, 30, false, false).1, Some(Ask::Work { title: "Wie Licht funktioniert".into() }));
+    order(&mut clock, "wohl\tvideo\tWie Licht funktioniert\t1");
+    watcher.waits = false;
+    assert_eq!(run(&mut watcher, &clock, &chrome, title, 300, false, false).1, None);
+    order(&mut clock, "wohl\tvideo\tWie Licht funktioniert\t0");
+    assert!(matches!(run(&mut watcher, &clock, &chrome, title, 30, false, false).1, Some(Ask::Aside { video: true, .. })));
+    watcher.rest("YouTube", 0, 0);
+    // Nur in Fokuszeiten: Am 29.12.2026 ist Dienstag.
+    order(&mut clock, "wohl\tnur-fokus");
+    assert_eq!(run(&mut watcher, &clock, &chrome, title, 60, false, false).1, None);
+    order(&mut clock, "wohl\tzeit\t0\tArbeit\t31\t540\t1020");
+    assert!(clock.care.span(start).is_some() && clock.care.span(start + 5 * DAY).is_none() && clock.care.span(start + 8 * 3600).is_none());
+    assert!(run(&mut watcher, &clock, &chrome, title, 60, false, false).1.is_some());
+    watcher.rest("YouTube", 0, 0);
+
+    // Hinweise und Pausen
+    order(&mut clock, "wohl\tstufe\t0");
+    order(&mut clock, "wohl\thinweis\t0");
+    let editor = Program::new(r"C:\editor.exe", "Editor");
+    let mut fresh = Watcher::new(155_590, care::Day::default());
+    assert_eq!(run(&mut fresh, &clock, &editor, "a", 1300, false, true).1, Some(Ask::Hint(Hint::Eyes)));
+    let (now, _) = run(&mut fresh, &clock, &editor, "a", 600, false, true);
+    for at in 1..100 {
+        fresh.see(&clock.care, &Seen { wall: now + at * 5, touched: now, typed: now, scrolled: 0, front: Some(&editor), title: "a", focus: false });
+    }
+    assert_eq!(fresh.day.pauses, 1);
+    // Einstellungen und Tag überstehen das Speichern.
+    order(&mut clock, "wohl\tfeierabend\t1080");
+    order(&mut clock, "wohl\tdarf\tC:\\a.exe\tA");
+    assert_eq!(Clock::read(&clock.write()).care, clock.care);
+    let lines = watcher.day.write();
+    assert_eq!(care::Day::read(lines.iter().map(String::as_str)), watcher.day);
+    // Unsinn ändert nichts.
+    for order in ["wohl", "wohl\tstufe\t3", "wohl\tzeit\t9\tA\t1\t0\t5", "wohl\tzeit\t0\tA\t0\t0\t5", "wohl\thinweis\t3", "wohl\tgrenze\t\t\t5", "wohl\tfeierabend\t1440"] {
+        assert!(clock.obey(order, 0, start).is_none(), "{order}");
+    }
+    // Um Mitternacht beginnt ein neuer Tag.
+    let night = 155_591 * DAY;
+    fresh.see(&clock.care, &Seen { wall: night - 5, touched: night - 5, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false });
+    let done = fresh.see(&clock.care, &Seen { wall: night + 1, touched: night, typed: 0, scrolled: 0, front: Some(&editor), title: "a", focus: false }).1;
+    assert!(done.is_some_and(|done| done.0 == 155_590) && fresh.date == 155_591);
+}
