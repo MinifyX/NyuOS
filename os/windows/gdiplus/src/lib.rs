@@ -21,6 +21,7 @@ mod draw;
 mod figures;
 mod image;
 mod letter;
+mod typeface;
 mod matrix;
 mod meta;
 mod path;

@@ -277,6 +277,18 @@ fn dashed(points: &[Point], closed: bool, width: f64, style: &Style) -> Vec<(Vec
     all
 }
 fn add_line(shape: &mut Outline, points: &[Point], closed: bool, width: f64, style: &Style, ends: [End; 2]) {
+    // Ein Pfeil endet spitz an der Stelle, an der die Linie endet, sie selbst hört also früher auf.
+    let (mut own, mut tips) = (points.to_vec(), [points[0], points[points.len() - 1]]);
+    for (i, _) in ends.iter().enumerate().filter(|(_, end)| !closed && **end == End::Arrow) {
+        if i == 0 {
+            own.reverse();
+        }
+        tips[i] = shorten(&mut own, width.max(2.0));
+        if i == 0 {
+            own.reverse();
+        }
+    }
+    let points = &own[..];
     let (count, half) = (points.len(), width / 2.0);
     let lines = if closed { count } else { count - 1 };
     let side = |i: usize| {
@@ -284,8 +296,8 @@ fn add_line(shape: &mut Outline, points: &[Point], closed: bool, width: f64, sty
         at(-way.y, way.x) * (half / length(way).max(1e-9))
     };
     if !closed {
-        add_end(shape, ends[0], points[0], side(0) * -1.0);
-        add_end(shape, ends[1], points[count - 1], side(lines - 1));
+        add_end(shape, ends[0], tips[0], side(0) * -1.0);
+        add_end(shape, ends[1], tips[1], side(lines - 1));
     }
     for i in 0..lines {
         let (from, to, out) = (points[i], points[(i + 1) % count], side(i));
@@ -364,13 +376,45 @@ impl Outline {
         }
     }
 }
+/// Nimmt am Ende so viel weg und liefert, wo es war. Von einer zu kurzen Linie bleibt nur ein winziges Stück für die Richtung.
+fn shorten(points: &mut Vec<Point>, by: f64) -> Point {
+    let tip = points[points.len() - 1];
+    let mut left = by;
+    while points.len() > 1 {
+        let (from, to) = (points[points.len() - 2], points[points.len() - 1]);
+        let way = length(to - from);
+        if way > left || points.len() == 2 {
+            *points.last_mut().unwrap() = from + (to - from) * (1.0 - left / way.max(1e-9)).max(1e-3);
+            break;
+        }
+        left -= way;
+        points.pop();
+    }
+    tip
+}
 /// Was am Ende einer Linie noch dazukommt. `out` zeigt quer zu ihr und ist halb so lang, wie sie breit ist.
 fn add_end(shape: &mut Outline, end: End, tip: Point, out: Point) {
     let on = at(out.y, -out.x); // weiter in Richtung der Linie
+    // Anker sind doppelt so groß wie die Linie, aber nie kleiner als an einer von zwei Punkten. Gemessen an Windows
+    let wide = 2.0 * (1.0 / length(out).max(1e-9)).max(1.0);
+    let (far, ahead) = (out * wide, on * wide);
     match end {
         End::Flat => {}
         End::Square => add_forward(shape, &[tip + out, tip + out + on, tip - out + on, tip - out]),
         End::Pointed => add_forward(shape, &[tip + out, tip + on, tip - out]),
+        End::SquareAnchor => {
+            let (a, b) = (far * core::f64::consts::FRAC_1_SQRT_2, ahead * core::f64::consts::FRAC_1_SQRT_2);
+            add_forward(shape, &[tip + a - b, tip + a + b, tip - a + b, tip - a - b]);
+        }
+        End::DiamondAnchor => add_forward(shape, &[tip + far, tip + ahead, tip - far, tip - ahead]),
+        End::RoundAnchor => {
+            add_end(shape, End::Round, tip, far);
+            add_end(shape, End::Round, tip, far * -1.0);
+        }
+        End::Arrow => {
+            let back = tip - ahead * 1.732_050_807_568_877_2;
+            add_forward(shape, &[tip, back + far, back - far]);
+        }
         End::Round => {
             const STEPS: usize = 16;
             let points: Vec<Point> = (0..=STEPS).map(|i| {

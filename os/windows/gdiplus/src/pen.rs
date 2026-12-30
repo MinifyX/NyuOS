@@ -12,7 +12,7 @@ pub struct Pen {
     pub inside: bool,
     pub matrix: Matrix,
     pub style: Style,
-    /// Wie die Werte gesetzt wurden, manche davon malen wir noch nicht.
+    /// Wie die Werte gesetzt wurden
     caps: [i32; 3],
     dash: i32,
     parts: Vec<f32>,
@@ -37,15 +37,27 @@ pub enum End {
     Square,
     Round,
     Pointed,
+    SquareAnchor,
+    RoundAnchor,
+    DiamondAnchor,
+    Arrow,
 }
-/// Pfeile und andere Anker gibt es noch nicht, sie bleiben gerade. Ablehnen kann das hier niemand, Windows nimmt jeden Wert.
+/// Windows nimmt jeden Wert und malt unbekannte gerade.
 fn end(value: i32) -> End {
     match value {
         1 => End::Square,
         2 => End::Round,
         3 => End::Pointed,
+        0x11 => End::SquareAnchor,
+        0x12 => End::RoundAnchor,
+        0x13 => End::DiamondAnchor,
+        0x14 => End::Arrow,
         _ => End::Flat,
     }
+}
+/// Anker gibt es nur an den Enden der ganzen Linie, nicht an jedem Strich.
+fn dash_end(value: i32) -> End {
+    if value < 0x10 { end(value) } else { End::Flat }
 }
 impl Pen {
     pub fn new(brush: Brush, width: f32, unit: i32) -> Pen {
@@ -101,7 +113,7 @@ values! {
     GdipSetPenMode GdipGetPenMode i32: |pen, value| true => pen.inside = value == 1, pen.inside.into();
     GdipSetPenStartCap GdipGetPenStartCap i32: |pen, value| true => (pen.caps[0], pen.style.ends[0]) = (value, end(value)), pen.caps[0];
     GdipSetPenEndCap GdipGetPenEndCap i32: |pen, value| true => (pen.caps[1], pen.style.ends[1]) = (value, end(value)), pen.caps[1];
-    GdipSetPenDashCap197819 GdipGetPenDashCap197819 i32: |pen, value| true => (pen.caps[2], pen.style.dash_end) = (value, end(value)), pen.caps[2];
+    GdipSetPenDashCap197819 GdipGetPenDashCap197819 i32: |pen, value| true => (pen.caps[2], pen.style.dash_end) = (value, dash_end(value)), pen.caps[2];
     GdipSetPenLineJoin GdipGetPenLineJoin i32: |pen, value| (0..=3).contains(&value) => pen.style.joint = value, pen.style.joint;
     GdipSetPenMiterLimit GdipGetPenMiterLimit f32: |pen, value| value.is_finite() => pen.style.longest = value.max(1.0).into(), pen.style.longest as f32;
     GdipSetPenDashOffset GdipGetPenDashOffset f32: |pen, value| value.is_finite() => pen.style.offset = value.into(), pen.style.offset as f32;

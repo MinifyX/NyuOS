@@ -325,6 +325,7 @@ dependencies = [
  "com",
  "grafik",
  "nt",
+ "truetype",
 ]
 
 [[package]]

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Schrift. Es gibt nur die des Systems, jeder andere Name bekommt sie auch. Größen wie bei GDI+: die Höhe des Gevierts.
+//! Schrift. Es gibt die des Systems, auch unter den üblichen Namen von Windows, und die aus Dateien des Programms. Größen wie bei GDI+: die Höhe des Gevierts.
 use crate::{brush::Brush, draw::Graphics, path::*, region::Region, *};
 use alloc::{string::{String, ToString}, vec::Vec};
 use base::text::{from_utf16, slice, utf16};
 use nt::Word;
-use grafik::{Font as Face, Path as Shape, Rect, BOLD, CONSOLE, NORMAL};
+use crate::typeface::{Cut, Face};
+use grafik::{Path as Shape, Rect, BOLD, CONSOLE, NORMAL};
 
 #[derive(Clone)]
 pub struct Family {
     name: String,
+    /// Aus Dateien des Programms. Leer: eine des Systems
+    cuts: Vec<Cut>,
 }
 #[derive(Clone)]
 pub struct Font {
@@ -50,25 +53,53 @@ impl Family {
         let name = self.name.to_lowercase();
         ["console", "consolas", "courier", "mono", "terminal", "lucida con"].iter().any(|part| name.contains(part))
     }
-    fn face(&self, style: i32) -> &'static Face {
-        match (self.is_console(), style & 1) {
+    fn own(name: &str) -> Family {
+        Family { name: name.to_string(), cuts: Vec::new() }
+    }
+    /// Was fehlt, lässt sich aus einem einfacheren Schnitt machen: Fettes und Kursives aus Gewöhnlichem, aber nicht umgekehrt.
+    fn cut(&self, style: i32) -> Option<&Cut> {
+        self.cuts.iter().filter(|cut| cut.style & !style == 0).max_by_key(|cut| cut.style)
+    }
+    fn has(&self, style: i32) -> bool {
+        self.cuts.is_empty() || self.cut(style).is_some()
+    }
+    fn face(&self, style: i32) -> Face {
+        if let Some(cut) = self.cut(style).or(self.cuts.first()) {
+            let missing = style & !cut.style;
+            return Face::File { cut: cut.clone(), bold: missing & 1 != 0, slant: missing & 2 != 0 };
+        }
+        Face::Own(match (self.is_console(), style & 1) {
             (true, _) => &CONSOLE,
             (_, 1) => &BOLD,
             _ => &NORMAL,
-        }
+        })
     }
 }
 unsafe fn family(name: &str, place: *mut u64) -> Status {
-    if ready() { give(place, Family { name: name.to_string() }) } else { NOT_STARTED }
+    if ready() { give(place, Family::own(name)) } else { NOT_STARTED }
 }
-/// Unbekannte Namen gibt es für uns nicht: Fehlte die Schrift, stünde gar nichts da.
+/// Unsere Schriften und die Namen von Windows, für die sie einspringen, dieselben wie in `schriftnamen.py`
+const KNOWN: [&str; 32] = ["UwU Sans", "UwU Console", "Arial", "Helvetica", "Segoe UI", "Tahoma", "Verdana", "Calibri", "Microsoft Sans Serif", "MS Sans Serif",
+    "MS Shell Dlg", "MS Shell Dlg 2", "Consolas", "Courier New", "Courier", "Lucida Console", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Yu Gothic UI",
+    "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft YaHei UI", "Microsoft YaHei", "SimSun",
+    "Microsoft JhengHei UI", "Microsoft JhengHei", "Malgun Gothic", "Segoe UI Emoji"];
+/// Ohne Sammlung zählen die Schriften des Systems, sonst nur ihre eigenen. Einen anderen Namen lehnt GDI+ ab, das Programm nimmt dann eine andere.
 #[bridge::export]
-pub unsafe extern "system" fn GdipCreateFontFamilyFromName(name: *const u16, _collection: u64, family: *mut u64) -> Status {
-    match () {
-        _ if !ready() => NOT_STARTED,
-        _ if name.is_null() => INVALID,
-        _ => give(family, Family { name: from_utf16(slice(name)).collect() }),
+pub unsafe extern "system" fn GdipCreateFontFamilyFromName(name: *const u16, collection: u64, family: *mut u64) -> Status {
+    const FAMILY_NOT_FOUND: Status = 14;
+    if !ready() {
+        return NOT_STARTED;
     }
+    if name.is_null() || family.is_null() {
+        return INVALID;
+    }
+    let name: String = from_utf16(slice(name)).collect();
+    let is_same = |known: &str| known.to_lowercase() == name.to_lowercase();
+    let found = match take::<Collection>(collection) {
+        Some(collection) => collection.0.iter().find(|family| is_same(&family.name)).cloned(),
+        None => KNOWN.iter().find(|known| is_same(known)).map(|known| Family::own(known)),
+    };
+    found.map_or(FAMILY_NOT_FOUND, |found| give(family, found))
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipGetGenericFontFamilySansSerif(place: *mut u64) -> Status {
@@ -98,8 +129,8 @@ pub unsafe extern "system" fn GdipGetFamilyName(family: u64, name: *mut u16, _la
     OK
 }
 #[bridge::export]
-pub unsafe extern "system" fn GdipIsStyleAvailable(family: u64, _style: i32, result: *mut i32) -> Status {
-    if family == 0 { INVALID } else { put(result, 1) }
+pub unsafe extern "system" fn GdipIsStyleAvailable(family: u64, style: i32, result: *mut i32) -> Status {
+    take::<Family>(family).map_or(INVALID, |family| put(result, family.has(style & 3).into()))
 }
 const EM: i32 = 2048;
 macro_rules! measures {
@@ -112,17 +143,17 @@ macro_rules! measures {
     )* };
 }
 measures! {
-    GdipGetEmHeight: |_face| EM;
-    GdipGetCellAscent: |face| face.ascent(EM);
-    GdipGetCellDescent: |face| face.descent(EM);
-    GdipGetLineSpacing: |face| face.line(EM);
+    GdipGetEmHeight: |face| face.units();
+    GdipGetCellAscent: |face| face.ascent(face.units());
+    GdipGetCellDescent: |face| face.descent(face.units());
+    GdipGetLineSpacing: |face| face.line(face.units());
 }
 
 // ---- Sammlungen ----
 /// Die des Systems wird nie weggeräumt, jeder bekommt eine eigene.
 #[bridge::export]
 pub unsafe extern "system" fn GdipNewInstalledFontCollection(collection: *mut u64) -> Status {
-    let all = ["UwU Console", "UwU Sans"].map(|name| Family { name: name.to_string() });
+    let all = ["UwU Console", "UwU Sans"].map(Family::own);
     if ready() { give(collection, Collection(Vec::from(all))) } else { NOT_STARTED }
 }
 #[bridge::export]
@@ -147,26 +178,16 @@ pub unsafe extern "system" fn GdipGetFontCollectionFamilyList(collection: u64, r
     let all = collection.0.iter().take(room as usize);
     put(count, all.enumerate().map(|(i, family)| list.add(i).write(family as *const Family as Word)).count() as i32)
 }
-/// Name der Familie aus einer TrueType-Datei
-fn name_in(file: &[u8]) -> Option<String> {
-    let short = |at: usize| Some(u16::from_be_bytes(*file.get(at..)?.first_chunk()?) as usize);
-    let long = |at: usize| Some(u32::from_be_bytes(*file.get(at..)?.first_chunk()?) as usize);
-    let start = if file.starts_with(b"ttcf") { long(12)? } else { 0 };
-    let table = (0..short(start + 4)?).map(|i| start + 12 + 16 * i).find(|&at| file.get(at..at + 4) == Some(b"name"))?;
-    let names = long(table + 8)?;
-    let texts = names + short(names + 4)?;
-    let entries = (0..short(names + 2)?).map(|i| names + 6 + 12 * i);
-    let found = entries.filter(|&at| short(at) == Some(3) && short(at + 6) == Some(1)).min_by_key(|&at| short(at + 4) != Some(0x409))?;
-    let from = texts + short(found + 10)?;
-    let units: Vec<u16> = file.get(from..from + short(found + 8)?)?.chunks_exact(2).map(|two| u16::from_be_bytes([two[0], two[1]])).collect();
-    Some(from_utf16(&units).collect())
-}
-/// Das Programm findet seine Schrift unter ihrem Namen, gezeichnet wird mit unserer.
+/// Gezeichnet wird danach wirklich mit dieser Schrift, siehe `typeface`.
 unsafe fn add(collection: u64, file: &[u8]) -> Status {
     const NOT_TRUE_TYPE: Status = 16;
-    let (Some(collection), Some(name)) = (take::<Collection>(collection), name_in(file)) else { return NOT_TRUE_TYPE };
-    if !collection.0.iter().any(|family| family.name == name) {
-        collection.0.push(Family { name });
+    let cuts = Cut::all(file);
+    let Some(collection) = take::<Collection>(collection).filter(|_| !cuts.is_empty()) else { return NOT_TRUE_TYPE };
+    for (name, cut) in cuts {
+        match collection.0.iter_mut().find(|family| family.name == name) {
+            Some(family) => family.cuts.push(cut),
+            None => collection.0.push(Family { name, cuts: Vec::from([cut]) }),
+        }
     }
     OK
 }
@@ -180,7 +201,12 @@ pub unsafe extern "system" fn GdipPrivateAddFontFile(collection: u64, name: *con
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipPrivateAddMemoryFont(collection: u64, file: *const u8, length: i32) -> Status {
-    if collection == 0 || file.is_null() || length <= 0 { INVALID } else { add(collection, core::slice::from_raw_parts(file, length as usize)) }
+    if collection == 0 || file.is_null() || length <= 0 {
+        return INVALID;
+    }
+    // Ist es keine Schrift, meldet Windows hier trotzdem Erfolg, in der Sammlung steht dann nichts Neues.
+    add(collection, core::slice::from_raw_parts(file, length as usize));
+    OK
 }
 
 // ---- Schriften ----
@@ -190,7 +216,8 @@ pub unsafe extern "system" fn GdipCreateFont(family: u64, size: f32, style: i32,
     if !(size.is_finite() && size > 0.0) || unit == 1 || !(0..=6).contains(&unit) {
         return INVALID;
     }
-    give(font, Font { family: family.clone(), size, unit, style })
+    const STYLE_NOT_FOUND: Status = 15;
+    if family.has(style & 3) { give(font, Font { family: family.clone(), size, unit, style }) } else { STYLE_NOT_FOUND }
 }
 #[bridge::export]
 pub unsafe extern "system" fn GdipCloneFont(font: u64, clone: *mut u64) -> Status {
@@ -221,7 +248,7 @@ impl Font {
     fn pixels(&self, density: f64) -> f64 {
         f64::from(self.size) * if self.unit == 0 { 1.0 } else { draw::unit(self.unit).unwrap_or(1.0) * if self.unit == 2 { 1.0 } else { density / 96.0 } }
     }
-    fn face(&self) -> &'static Face {
+    fn face(&self) -> Face {
         self.family.face(self.style)
     }
     fn height(&self, density: f64) -> f32 {
@@ -259,7 +286,8 @@ unsafe fn from_log<T: Copy>(about: *const LogFont<T>, font: *mut u64, wide: impl
     }
     let Some(about) = about.as_ref() else { return INVALID };
     let units = about.name.map(wide);
-    let family = Family { name: from_utf16(&units[..units.iter().position(|&unit| unit == 0).unwrap_or(32)]).collect() };
+    let name: String = from_utf16(&units[..units.iter().position(|&unit| unit == 0).unwrap_or(32)]).collect();
+    let family = Family::own(&name);
     let style = i32::from(about.weight >= 600) | i32::from(about.looks[0] != 0) << 1 | i32::from(about.looks[1] != 0) << 2 | i32::from(about.looks[2] != 0) << 3;
     let face = family.face(style);
     // Negativ zählt das Geviert, positiv die ganze Zeile, 0 heißt üblich.
@@ -422,7 +450,7 @@ impl Row {
 /// Gesetzter Text. Gerechnet wird in ganzen Punkten ab der Ecke des Kastens, `scale` davon sind eine Einheit des Programms.
 struct Layout {
     rows: Vec<Row>,
-    face: &'static Face,
+    face: Face,
     size: i32,
     scale: f64,
     corner: [f64; 2],

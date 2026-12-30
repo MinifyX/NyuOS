@@ -183,20 +183,58 @@ impl Rings {
                 continue;
             }
             let (s, t) = ((here.x * b.y - here.y * b.x) / size, (a.x * here.y - a.y * here.x) / size);
-            if s < -1e-9 || t < -1e-9 || s + t > 1.0 + 1e-9 {
+            // Ungleiche Fokuswerte verschieben die Grenzen zwischen den Kanten, dann prüft `toward_core` selbst.
+            if self.focus == [0.0; 2] && (s < -1e-9 || t < -1e-9 || s + t > 1.0 + 1e-9) {
                 continue;
             }
-            let outward = (s + t).clamp(0.0, 1.0);
-            let part = 1.0 - outward;
+            let (part, along) = match self.focus {
+                [0.0, 0.0] => (1.0 - (s + t).clamp(0.0, 1.0), if s + t > 0.0 { t / (s + t) } else { 0.0 }),
+                focus => match toward_core(here, a, b, focus) {
+                    Some(place) => place,
+                    None => continue,
+                },
+            };
             if self.steps.len() > 1 {
                 return stepped(&self.steps, part);
             }
             let color = |i: usize| self.around[i.min(self.around.len() - 1)];
-            let rim = mixed([color(i), color(next)], if outward > 0.0 { t / (s + t) } else { 0.0 });
+            let rim = mixed([color(i), color(next)], along);
             return mixed([rim, self.middle], if self.blend.len() > 1 { curve(&self.blend, part) } else { part });
         }
-        0
+        if self.focus != [0.0; 2] && self.is_inside(here) { if self.steps.len() > 1 { stepped(&self.steps, 1.0) } else { self.full() } } else { 0 }
     }
+    /// Die Farbe ganz innen
+    fn full(&self) -> u32 {
+        let rim = self.around[0];
+        mixed([rim, self.middle], if self.blend.len() > 1 { curve(&self.blend, 1.0) } else { 1.0 })
+    }
+    /// Liegt die Stelle, gemessen von der Mitte, in dem Umriss?
+    fn is_inside(&self, here: Point) -> bool {
+        let count = self.points.len();
+        let crossed = (0..count).filter(|&i| {
+            let (a, b) = (self.points[i] - self.center, self.points[(i + 1) % count] - self.center);
+            (a.y > here.y) != (b.y > here.y) && here.x < a.x + (here.y - a.y) / (b.y - a.y) * (b.x - a.x)
+        });
+        crossed.count() % 2 == 1
+    }
+}
+/// Der Kern in der Mitte ist so groß wie der Umriss mal `focus` und hat überall die mittlere Farbe. Zwischen einer Kante `a`–`b` und derselben am Kern
+/// liegt ein Viereck. Wo darin liegt `here`: wie weit nach innen und wie weit entlang der Kante?
+fn toward_core(here: Point, a: Point, b: Point, focus: [f32; 2]) -> Option<(f64, f64)> {
+    let cross = |p: Point, q: Point| p.x * q.y - p.y * q.x;
+    let core = |p: Point| Point { x: p.x * f64::from(focus[0]), y: p.y * f64::from(focus[1]) };
+    let (step, side) = (core(a) - a, b - a);
+    let turn = core(b) - b - step;
+    // here = a + t·step + s·(side + t·turn), s fällt beim Kreuzprodukt weg.
+    let (two, one, none) = (cross(step, turn) * -1.0, cross(here - a, turn) - cross(step, side), cross(here - a, side));
+    let root = crate::path::root((one * one - 4.0 * two * none).max(0.0));
+    let found = if two.abs() < 1e-9 * one.abs().max(1.0) { [-none / one; 2] } else { [(-one - root) / (2.0 * two), (-one + root) / (2.0 * two)] };
+    found.into_iter().filter(|t| (-1e-6..=1.0 + 1e-6).contains(t)).find_map(|t| {
+        let (from, way) = (a + step * t, side + turn * t);
+        let size = way.x * way.x + way.y * way.y;
+        let along = if size < 1e-12 { 0.0 } else { ((here - from).x * way.x + (here - from).y * way.y) / size };
+        (-1e-6..=1.0 + 1e-6).contains(&along).then_some((t.clamp(0.0, 1.0), along.clamp(0.0, 1.0)))
+    })
 }
 impl Brush {
     /// Eingerechnete Farbe an dieser Stelle. `spot` ist der Punkt auf dem Ziel, Muster richten sich danach.
