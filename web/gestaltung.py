@@ -75,6 +75,31 @@ def sign(name, code):
     return f'<svg viewBox="0 0 200 200" aria-hidden="true">{f"""<path d="{line}"/>""" if line else ""}{dots}</svg>'
 
 
+# Was auf der Startseite kein eigenes Bild hat: Zeichen, Farbe, Name und ein kurzer Satz, deutsch und englisch
+PRINTER = '<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M58 78L58 34L142 34L142 78M58 142L34 142L34 78L166 78L166 142L142 142M58 116L142 116L142 168L58 168z"/></svg>'
+REST = [
+    ("SLIDERS", "e8628f", "Einrichtung", "In sechs kurzen Schritten fertig", "Setup", "Done in six short steps"),
+    ("PULSE", "1f9d76", "Systemmonitor", "Zeigt, was deinen PC bremst", "System monitor", "Shows what slows your PC down"),
+    ("CHIP", "4f6bd8", "Admin Center", "Dienste, Geräte und Ereignisse", "Admin Center", "Services, devices and events"),
+    ("PROMPT", "3b3a42", "Eingabezeile", "Mit cmd.exe und SSH", "Terminal", "With cmd.exe and SSH"),
+    ("BELL", "e58a2b", "Kontrollzentrum", "Schalter und Mitteilungen", "Control center", "Switches and notifications"),
+    (None, "2f8fe0", "Drucken", "Sichert Dokumente als PDF", "Printing", "Saves documents as a PDF"),
+    ("CALM", "8a5ce6", "Wohlbefinden", "Hilft gegen endloses Scrollen", "Wellbeing", "Helps against endless scrolling"),
+    ("PLAY", "c2527f", "Hintergründe", "Können sich auch bewegen", "Wallpapers", "They can move, too"),
+    ("PERSON", "4f6bd8", "Mehrere Benutzer", "Jeder mit PIN oder Kennwort", "Several users", "Each with a PIN or password"),
+    ("SCREEN", "1597a5", "Bildschirme", "Auch mehrere nebeneinander", "Displays", "Several side by side, too"),
+    ("DRIVE", "2f8fe0", "Laufwerke", "Zeigen, was noch frei ist", "Drives", "They show what is still free"),
+    ("KEYBOARD", "c2527f", "Tastatur", "Viele Sprachen, eigene Kürzel", "Keyboard", "Many languages, your own shortcuts"),
+]
+
+
+def rest(english):
+    """Die Kärtchen unter den großen Bildern der Startseite"""
+    code = (CODE / "sign.rs").read_text("utf-8")
+    return '<ul class="rest">' + "".join(f'<li style="--f:#{color}"><i>{sign(name, code) if name else PRINTER}</i><div><h3>{words[2 * english]}</h3><p>{words[2 * english + 1]}</p></div></li>'
+        for name, color, *words in REST) + "</ul>"
+
+
 def tones():
     """Hell, gedämpft, dunkel, ganz dunkel je Farbe"""
     first = {name: int(value, 16) for name, value in re.findall(r"pub const (\w+): Color = 0x([0-9a-f]{6});", (CODE / "theme.rs").read_text("utf-8"))}
