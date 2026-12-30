@@ -8,7 +8,7 @@ use alloc::{collections::BTreeSet, format, string::{String, ToString}, vec, vec:
 use netz::{sha256::Sha256, watch::{strange_name, Sign}, wire::Mac};
 use nt::net::*;
 
-const ROOTS: [&str; 2] = [r"C:\Windows\Stammzertifikate.bin", r"C:\Windows\Programmzertifikate.bin"];
+const ROOTS: [&str; 3] = [r"C:\Windows\Stammzertifikate.bin", r"C:\Windows\Programmzertifikate.bin", r"C:\Windows\Zeitstempelzertifikate.bin"];
 /// Prüfsummen der Stammzertifikate, die NyuOS mitbringt, je 32 Bytes. `run.py` hält sie aktuell.
 const SHIPPED: &[u8] = include_bytes!("../../daten/stammzertifikate.sum");
 /// Welche fremden schon gemeldet sind, damit es bei einer Meldung bleibt
@@ -209,11 +209,12 @@ fn check_proxy() {
 
 #[cfg(feature = "selftest")]
 pub fn test() {
-    // Auf dem Datenträger der Prüfungen liegen drei zusätzliche Stammzertifikate, siehe `roots` in run.py.
+    // Auf dem Datenträger der Prüfungen liegen vier zusätzliche Stammzertifikate, siehe `roots` in run.py.
+    assert!(ROOTS.iter().all(|place| firewall::load(place).is_ok_and(|file| !file.is_empty())), "Eine Liste fehlt");
     let found = foreign_roots();
-    assert!(found.len() == 3, "{} fremde Stammzertifikate", found.len());
+    assert!(found.len() == 4, "{} fremde Stammzertifikate", found.len());
     let names: Vec<_> = found.iter().filter_map(|one| zert::Certificate::read(&one.1).ok()?.label()).collect();
-    assert!(names.len() == 3 && names.iter().all(|name| !name.is_empty()), "{names:?}");
+    assert!(names.len() == 4 && names.iter().all(|name| !name.is_empty()), "{names:?}");
     // Noch hat niemand einen Vermittler eingetragen. Einer auf dem PC selbst zählt nicht.
     let key = format!(r"{}\Registry\Software\Microsoft\Windows\CurrentVersion\Internet Settings", &accounts::current().home()[2..]);
     assert!(proxy().is_none());
