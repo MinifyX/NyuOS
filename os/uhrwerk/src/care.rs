@@ -25,7 +25,7 @@ const MOST_SPANS: usize = 20;
 const MOST_PLACES: usize = 100;
 
 /// Seiten, die am Titel des Fensters zu erkennen sind: Name und woran der Titel endet
-const SITES: [(&str, &[&str]); 12] = [("YouTube", &["YouTube"]), ("Instagram", &["Instagram", "Instagram photos and videos", "Instagram-Fotos und -Videos"]), ("TikTok", &["TikTok"]), ("Facebook", &["Facebook"]),
+pub const SITES: [(&str, &[&str]); 12] = [("YouTube", &["YouTube"]), ("Instagram", &["Instagram", "Instagram photos and videos", "Instagram-Fotos und -Videos"]), ("TikTok", &["TikTok"]), ("Facebook", &["Facebook"]),
     ("X", &["X"]), ("Reddit", &["Reddit", "Reddit – Dive into anything", "Reddit - Dive into anything", "Reddit - The heart of the internet"]), ("Twitch", &["Twitch"]), ("Pinterest", &["Pinterest"]), ("Netflix", &["Netflix"]), ("Threads", &["Threads"]), ("Bluesky", &["Bluesky"]), ("9GAG", &["9GAG"])];
 /// Browser an ihrem Programm und wie sie im Titel heißen
 const BROWSERS: [(&str, &str, &[&str]); 8] = [("firefox.exe", "Firefox", &["Mozilla Firefox"]), ("chrome.exe", "Chrome", &["Google Chrome"]), ("msedge.exe", "Edge", &["Microsoft\u{200b} Edge", "Microsoft Edge"]),
@@ -211,7 +211,7 @@ impl Care {
             ["feierabend", ""] => self.evening = None,
             ["feierabend", _] => self.evening = Some(number(1).filter(|&at| at < 1440)? as u16),
             // Speichern und löschen muss, wer die Tage hat.
-            ["jetzt" | "leeren"] => {}
+            ["jetzt" | "leeren" | "zeigen"] => {}
             _ => return None,
         }
         Some(())

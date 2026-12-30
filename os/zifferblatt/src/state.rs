@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was die Uhr gerade zeigt und was Klicks, Tasten und das Mausrad daran ändern. Alles, was klingeln soll, geht als Auftrag an das Werk.
-use crate::{book::{Book, Range}, land::Land, view, world::{self, City}, HEIGHT, WIDTH};
+use crate::{book::{Book, Range}, care::{Care, Do}, land::Land, view, world::{self, City}, HEIGHT, WIDTH};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{motion::Curve, Rect, Surface};
 use nt::{sounds::FILES, zone::PLACES};
@@ -129,6 +129,8 @@ pub enum Act {
     Assign(Option<u8>),
     DropProject(u8),
     NewProject,
+    /// Alles aus „Wohlbefinden“
+    Care(Do),
     // Seitenfläche und Töne
     Shut,
     Rainbow(bool),
@@ -155,6 +157,8 @@ pub enum Job {
     Export(Export, Vec<u8>, String),
     /// Die Tage von hier bis da lesen
     Days(u64, u64),
+    /// Dasselbe für „Wohlbefinden“
+    CareDays(u64, u64),
     /// Symbole dieser Programme holen
     Pictures(Vec<String>),
     OwnProgram,
@@ -242,6 +246,7 @@ pub enum Typing {
     City,
     Task,
     Project,
+    Span,
 }
 #[derive(Clone, Copy)]
 enum Drag {
@@ -312,6 +317,7 @@ pub struct State {
     /// Stand des Rings beim Fokus
     pub focus_ring: i64,
     pub book: Book,
+    pub care: Care,
     pub tones: Glide,
     pub playing: Option<usize>,
     pub share: Glide,
@@ -344,7 +350,7 @@ impl State {
         let mut state = State { clock: Clock::NEW, now, wall, utc, tick, home, active: true, dark: false, jobs: Vec::new(), page: Page::Timer, tab: Glide::at(0), hot: None, down: None,
             focus: None, hits: Vec::new(), typing: None, typed: 0, front: None, rings: Vec::new(), drawn: tick, over: None, name: Field::default(), wheels: [0, 12 << 8, 0], preset: Some(0),
             alarm: None, alarm_name: Field::default(), hour: 7000, list: 0, digits: None, cities: Vec::new(), difference: true, slide: Glide::at(0), card: Glide::at(0),
-            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), tones: Glide::at(0), playing: None,
+            search: Glide::at(0), query: Field::default(), found: Vec::new(), towns: String::new(), notice: None, settings: Glide::at(0), panel: Glide::at(0), panel_most: 0, helps: true, task: Field::default(), focus_ring: 0, book: Book::default(), care: Care::default(), tones: Glide::at(0), playing: None,
             share: Glide::at(0), size: (0, 0), ground: Surface::default(), grounds: None, land: Land::default(), old: Surface::default(), fade: Glide::at(0), shown: false, drag: None };
         state.name = Field::new(PRESETS[0].0);
         state.cities = ["America/Los_Angeles", "America/New_York", "Asia/Tokyo"].iter().filter_map(|key| City::of(key)).collect();
@@ -376,7 +382,9 @@ impl State {
         if self.notice.as_ref().is_some_and(|notice| tick > notice.1 + 2600) {
             self.notice = None;
         }
-        if self.page == Page::Times {
+        if self.care.on {
+            self.follow_care();
+        } else if self.page == Page::Times {
             self.follow_book();
         }
     }
@@ -570,6 +578,9 @@ impl State {
     }
 
     pub fn act(&mut self, act: Act) {
+        if let Act::Care(act) = act {
+            return self.care_act(act);
+        }
         let tick = self.tick;
         if !matches!(act, Act::Share | Act::ShareAs(_)) {
             Self::open(&mut self.share, false, tick);
@@ -804,7 +815,7 @@ impl State {
         let hit = self.at(x, y);
         let (x, y) = self.place(x, y);
         (self.down, self.focus) = (hit, None);
-        if !matches!(hit, Some(Act::Name | Act::AlarmName | Act::Search | Act::Found(_) | Act::AddCity | Act::NewTask | Act::NewProject)) {
+        if !matches!(hit, Some(Act::Name | Act::AlarmName | Act::Search | Act::Found(_) | Act::AddCity | Act::NewTask | Act::NewProject | Act::Care(Do::Name))) {
             self.typing = None;
         }
         match hit {
@@ -855,6 +866,9 @@ impl State {
     }
     pub fn wheel(&mut self, by: i32, x: i32, y: i32) {
         let step = -by.signum();
+        if self.care.on {
+            return self.care_scroll(step * 90);
+        }
         if self.has_panel() {
             return self.slide_panel(step * 90);
         }
@@ -900,6 +914,7 @@ impl State {
             }
             Some(Typing::Task) => self.task.put(c, 40),
             Some(Typing::Project) => self.book.project.put(c, 30),
+            Some(Typing::Span) => self.care.name.put(c, 30),
             None if matches!(self.focus.or(self.hot), Some(Act::Wheel(_))) => if let (Some(act @ Act::Wheel(at)), Some(digit)) = (self.focus.or(self.hot), c.to_digit(10)) {
                 let most = if at == 0 { 24 } else { 60 };
                 let value = match self.digits {
@@ -945,6 +960,7 @@ impl State {
                 Typing::City => &mut self.query,
                 Typing::Task => &mut self.task,
                 Typing::Project => &mut self.book.project,
+                Typing::Span => &mut self.care.name,
             };
             if let Some(changed) = field.key(key) {
                 match typing {
@@ -964,6 +980,7 @@ impl State {
                     self.typing = (self.clock.focus.tasks.len() < uhrwerk::focus::MOST_TASKS).then_some(typing);
                 }
                 0xd if typing == Typing::Project => self.add_project(),
+                0xd if typing == Typing::Span => self.act(Act::Care(Do::Keep)),
                 0xd => self.typing = None,
                 0x1b if typing == Typing::City => self.act(Act::Shut),
                 0x1b => self.typing = None,
@@ -974,6 +991,9 @@ impl State {
                 _ => return false,
             }
             return true;
+        }
+        if let Some(done) = self.care.on.then(|| self.care_key(key, ctrl, shift)).flatten() {
+            return done;
         }
         match key {
             // Tab, mit Strg von einer Seite zur nächsten
@@ -1057,7 +1077,7 @@ impl State {
     }
     /// So viele Millisekunden ist das Bild noch richtig.
     pub fn next(&self) -> u32 {
-        let glides = [&self.tab, &self.slide, &self.card, &self.search, &self.settings, &self.panel, &self.tones, &self.share, &self.fade, &self.book.what, &self.book.give];
+        let glides = [&self.tab, &self.slide, &self.card, &self.search, &self.settings, &self.panel, &self.tones, &self.share, &self.fade, &self.book.what, &self.book.give, &self.care.scroll];
         let rings = self.page == Page::Timer && self.clock.timers.iter().any(|timer| {
             let ring = self.rings.iter().find(|ring| ring.0 == timer.id).map_or(0, |ring| ring.1);
             (ring - ring_part(timer, self.now)).abs() > 40
@@ -1065,6 +1085,10 @@ impl State {
         let rings = rings || self.page == Page::Focus && (self.focus_ring - focus_part(&self.clock, self.now)).abs() > 40;
         if glides.iter().any(|glide| glide.moves(self.tick)) || rings || self.page == Page::Timer && self.over.is_some() || self.page == Page::Alarm && self.hour != self.wanted_hour() {
             return 16;
+        }
+        if self.care.on {
+            let focus = self.care.page == 2 && self.clock.focus.is_running();
+            return if self.care.breath.is_some() { 16 } else if self.typing.is_some() { 265 } else if focus { 250 } else { 1000 };
         }
         if self.page == Page::Watch && self.clock.watch.since.is_some() {
             return 33;

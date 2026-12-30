@@ -371,3 +371,114 @@ fn times() {
     draw_once(&mut state);
     assert!(state.area_of(Act::Tab(Page::Times)).is_none());
 }
+
+#[test]
+fn care() {
+    use crate::{care::Do, state::Typing};
+    use uhrwerk::care::{Day, Level};
+    let mut state = state();
+    state.open_care();
+    let act = |state: &mut State, act: Do| {
+        draw_once(state);
+        // Weiter unten muss man erst hinschieben.
+        for _ in 0..30 {
+            if state.area_of(Act::Care(act)).is_some_and(|area| area.height() > 20) {
+                break;
+            }
+            state.care_scroll(90);
+            state.tick += 400;
+            draw_once(state);
+        }
+        click(state, Act::Care(act));
+    };
+    assert!(state.jobs.iter().any(|job| matches!(job, Job::CareDays(first, last) if last - first == 7)));
+    state.give_care(Vec::new());
+    draw(&mut state, FULL, "wohl-leer");
+    let today = WALL / 86_400;
+    let programs = [("Visual Studio Code", "Code.exe", 0x2489ca, 8640), ("Blender", "blender.exe", 0xea7600, 4080), ("Firefox", "firefox.exe", 0xff7139, 2580), ("Discord", "Discord.exe", 0x5865f2, 1860)];
+    let days = (today - 7..=today).map(|date| {
+        let part = [4, 5, 6, 2, 1, 3, 7, 6][(date + 7 - today) as usize];
+        let hours: Vec<String> = [24, 38, 41, 8, 30, 44, 36, 22, 9].iter().map(|minutes| (minutes * 10 * part).to_string()).collect();
+        let mut lines = vec![format!("H\t{part}\t{}\t{}\t{}", ["0"; 9].join("\t"), hours.join("\t"), ["0"; 6].join("\t"))];
+        lines.extend(programs.iter().map(|program| format!("O\t{}\t\tC:\\{}\t{}", program.3 * part / 6, program.1, program.0)));
+        lines.extend([("YouTube", "Firefox", 240), ("YouTube", "Chrome", 780), ("Instagram", "Firefox", 480), ("Instagram", "Chrome", 240), ("Reddit", "Firefox", 300)].iter().map(|(site, browser, long)| format!("O\t{long}\t{browser}\t\t{site}")));
+        (date, Day::read(lines.iter().map(String::as_str)))
+    }).collect();
+    state.give_care(days);
+    state.book.pictures = programs.iter().map(|program| picture(&format!("C:\\{}", program.1), program.2)).collect();
+    draw(&mut state, FULL, "wohl");
+    act(&mut state, Do::Week(true));
+    draw(&mut state, FULL, "wohl-woche");
+    act(&mut state, Do::Level(1));
+    assert!(state.clock.care.level == Level::Remind && state.jobs.contains(&Job::Order("wohl\tstufe\t1".into())));
+
+    act(&mut state, Do::Page(1));
+    for _ in 0..2 {
+        act(&mut state, Do::Add);
+        act(&mut state, Do::Site(0));
+    }
+    assert_eq!(state.clock.care.limits.iter().map(|limit| limit.what.name.as_str()).collect::<Vec<_>>(), ["YouTube", "Instagram"]);
+    act(&mut state, Do::Limit(1, false));
+    assert_eq!(state.clock.care.limits[1].minutes, 25);
+    state.key(0x21, false, false);
+    state.tick += 400;
+    draw(&mut state, FULL, "wohl-scrollen");
+    act(&mut state, Do::Add);
+    draw(&mut state, FULL, "wohl-dazu");
+    act(&mut state, Do::Program(3));
+    assert!(state.clock.care.limits.len() == 3 && !state.care.adding);
+    act(&mut state, Do::Show);
+
+    act(&mut state, Do::Page(2));
+    act(&mut state, Do::Span(0));
+    assert!(state.typing == Some(Typing::Span));
+    "Arbeit".chars().for_each(|c| state.letter(c));
+    draw(&mut state, FULL, "wohl-neu");
+    state.key(0xd, false, false);
+    act(&mut state, Do::Span(1));
+    "Lernen".chars().for_each(|c| state.letter(c));
+    for day in [0, 2, 4] {
+        act(&mut state, Do::Day(day));
+    }
+    // Rückwärts von neun Uhr bis neunzehn Uhr dauert länger als nötig, es geht aber um jede Grenze.
+    for _ in 0..56 {
+        act(&mut state, Do::From(false));
+    }
+    // Anfang und Ende sind nie gleich, 19:00 überspringt es dabei.
+    for _ in 0..13 {
+        act(&mut state, Do::To(true));
+    }
+    act(&mut state, Do::Keep);
+    let spans = &state.clock.care.spans;
+    assert!(spans.len() == 2 && (spans[0].days, spans[0].from, spans[0].to) == (31, 540, 1020) && (spans[1].days, spans[1].from, spans[1].to) == (10, 1140, 1230), "{spans:?}");
+    act(&mut state, Do::Allow);
+    act(&mut state, Do::AllowProgram(0));
+    draw(&mut state, FULL, "wohl-fokus");
+    act(&mut state, Do::Focus);
+    assert!(state.clock.focus.is_running());
+
+    act(&mut state, Do::Page(3));
+    for hint in 0..2 {
+        act(&mut state, Do::Hint(hint));
+    }
+    act(&mut state, Do::Evening);
+    act(&mut state, Do::EveningAt(false));
+    assert!(state.clock.care.evening == Some(1050) && state.clock.care.hints == [true, true, false]);
+    draw(&mut state, FULL, "wohl-gut");
+    act(&mut state, Do::Breathe);
+    state.tick += 3000;
+    assert_eq!(state.next(), 16);
+    draw(&mut state, FULL, "wohl-atmen");
+    state.set_time(NOW, WALL, state.utc, state.tick + 60_000);
+    assert!(state.care.breath.is_none());
+    state.dark = true;
+    draw(&mut state, FULL, "wohl-dunkel");
+    draw(&mut state, (930, 645), "wohl-klein");
+    act(&mut state, Do::Page(1));
+    act(&mut state, Do::Forget);
+    assert!(!state.jobs.contains(&Job::Forget));
+    act(&mut state, Do::Forget);
+    assert!(state.jobs.contains(&Job::Forget));
+    // Mit den Pfeiltasten und Strg kommt man überallhin.
+    assert!(state.key(9, true, false) && state.care.page == 2 && state.key(0x31, true, false) && state.care.page == 0);
+}
