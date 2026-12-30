@@ -96,7 +96,7 @@ Many names from Windows work here too: `taskmgr` opens the system monitor, `cont
 
 While the field is empty, it shows what you opened last. With Del you remove a line.
 
-If you copied something from the browser, NyuOS warns you first. Real websites never ask you to paste something here. Network folders (`\\server\ordner`) do not work yet.
+If you copied something from the browser, NyuOS warns you first. Real websites never ask you to paste something here. Network folders (`\\server\folder`) open in "Dateien" (Files).
 
 ## Command line
 

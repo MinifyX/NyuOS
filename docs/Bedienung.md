@@ -96,7 +96,7 @@ Viele Namen aus Windows gehen auch hier: `taskmgr` öffnet den Systemmonitor, `c
 
 Solange das Feld leer ist, steht dort, was du zuletzt geöffnet hast. Mit Entf nimmst du eine Zeile heraus.
 
-Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verlangen nie, dass du hier etwas einfügst. Ordner im Netzwerk (`\\server\ordner`) gehen noch nicht.
+Hast du etwas aus dem Browser kopiert, warnt NyuOS vorher. Echte Webseiten verlangen nie, dass du hier etwas einfügst. Ordner im Netzwerk (`\\server\ordner`) öffnet „Dateien“.
 
 ## Eingabezeile
 
