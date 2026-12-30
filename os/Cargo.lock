@@ -529,6 +529,31 @@ name = "ordner"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "paket"
+version = "26.12.0-vorschau"
+dependencies = [
+ "krypto",
+ "ordner",
+ "xml",
+ "zert",
+]
+
+[[package]]
+name = "pakete"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "nt",
+ "ordner",
+ "paket",
+ "secure",
+ "zert",
+]
+
+[[package]]
 name = "papierkorb"
 version = "26.12.0-vorschau"
 dependencies = [

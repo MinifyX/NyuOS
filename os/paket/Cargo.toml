@@ -1,0 +1,14 @@
+[package]
+name = "paket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+krypto = { path = "../krypto" }
+ordner = { path = "../ordner" }
+xml = { path = "../xml" }
+zert = { path = "../zert" }

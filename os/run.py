@@ -77,8 +77,8 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Test Fremde Programme: OK"],
-    "miteinander": [OK, "COM: OK", "Test Konsole: OK", "Test Miteinander: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
@@ -90,6 +90,8 @@ TESTS = {
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
     "schutz-ausfall": [OK, "Test Ausfall des Virenschutzes: OK"],
     "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
+    # MSIX installieren und entfernen, auch mittendrin abgebrochen, und die Karte davor
+    "pakete": [OK, "Pakete: OK"],
     # Räume der KI-Agenten, mit Netzwerkkarte am kleinen Netz aus gegennetz.py
     "agenten": [OK, "Agent, drinnen: OK", "Agent, Netz: OK", "Agent, Entzug: OK", "Test Agenten: OK"],
     # Laufwerke im Netz, gegen den Dateiserver aus gegensmb.py
@@ -148,7 +150,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -169,8 +171,8 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -184,7 +186,7 @@ for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "o
 CORES = 4
 # Beim Ansehen: So bleibt auf diesem PC genug für alles andere.
 VIEW_CORES = max(1, min(8, (os.cpu_count() or 2) // 2))
-for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "fremde", "miteinander", "datentraeger"):
+for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "fremde", "miteinander", "datentraeger"):
     TESTS[f"{name}-kerne"], CPUS[f"{name}-kerne"] = [*TESTS[name], f"CPU-Kerne: {CORES} von {CORES}\n"], CPUS.get(name, "qemu64")
     if name in WITH_DISK:
         WITH_DISK.add(f"{name}-kerne")
@@ -301,6 +303,13 @@ def pe_tables(data):
     return tables
 
 
+def package_endings():
+    """Registry: Pakete installiert der Kernel, nachdem er gefragt hat. Gilt auch in den Tests, `packages::test` öffnet so eins."""
+    classes = "Windows/Registry/Software/Classes"
+    return {f"{classes}/.{ending}/=": struct.pack("<I", 1) + "Nyu.Paket\0".encode("utf-16-le") for ending in ("msix", "appx", "msixbundle", "appxbundle")} | {
+        f"{classes}/Nyu.Paket/shell/open/command/=": struct.pack("<I", 1) + '"C:\\Windows\\System32\\oeffnen.exe" /paket "%1"\0'.encode("utf-16-le")}
+
+
 def associations(files):
     """Registry: welches der mitgelieferten Programme welche Dateien öffnet. Aufbau siehe advapi32/src/registry.rs"""
     classes, found = "Windows/Registry/Software/Classes", {}
@@ -367,7 +376,9 @@ def roots(selftest, file="stammzertifikate.pem"):
     all = [base64.b64decode(one) for one in re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)]
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
-    return b"".join(struct.pack("<I", len(one)) + one for one in all)
+    # Die Wurzel der Pakete liegt schon in dieser Form da.
+    own = (ROOT / "paket/pruef/wurzel.bin").read_bytes() if selftest else b""
+    return b"".join(struct.pack("<I", len(one)) + one for one in all) + own
 
 
 def shipped_roots():
@@ -424,11 +435,15 @@ def build(selftest=False, measure=False):
     files["Windows/System32/curl.exe"] = (cargo("curl", "x86_64-pc-windows-msvc") / "curl.exe").read_bytes()
     files["Windows/System32/widerruf.exe"] = (cargo("widerruf", "x86_64-pc-windows-msvc") / "widerruf.exe").read_bytes()
     files["Windows/System32/zeitabgleich.exe"] = (cargo("zeitabgleich", "x86_64-pc-windows-msvc") / "zeitabgleich.exe").read_bytes()
+    # Anders als die Crate, sonst verdeckt es `pakete` in der Konsole.
+    files["Windows/System32/paketdienst.exe"] = (cargo("pakete", "x86_64-pc-windows-msvc") / "pakete.exe").read_bytes()
     files["Windows/System32/virenschutz.exe"] = (cargo("virenschutz", "x86_64-pc-windows-msvc") / "virenschutz.exe").read_bytes()
     # Bis es eine Quelle für Signaturen gibt, kennt er nur die übliche Prüfdatei, und die nur als Prüfsumme.
     files |= {f"Windows/Virenschutz/Signaturen/{file.name}": file.read_bytes() for file in (ROOT / "daten/signaturen").iterdir()}
     files["Windows/Stammzertifikate.bin"] = roots(selftest)
     files["Windows/Programmzertifikate.bin"] = roots(False, "programmzertifikate.pem")
+    files |= package_endings()
+    files["Windows/Zeitstempelzertifikate.bin"] = roots(False, "zeitstempelzertifikate.pem")
     # Ein Programm unter vielen Namen, siehe windows/werkzeuge
     tools = (cargo("werkzeuge", "x86_64-pc-windows-msvc") / "werkzeuge.exe").read_bytes()
     names = re.findall(r'^    \("(\w+)", \w+::', (ROOT / "windows/werkzeuge/src/tool.rs").read_text(encoding="utf-8"), re.M)
@@ -571,6 +586,7 @@ def make_disk(path, files, selftest=False, room=2):
             "Test/zeilen.txt": b"eins\r\nzw\rei\r\n\r\nletzte\x1aunsichtbar",
             "Test/lang.txt": b"".join(b"x" * (i % 23) + b"\r\n" for i in range(3000)),
             "Test/probe.lz4": (ROOT / "fremd/probe.lz4").read_bytes(),
+            **{f"Test/{file.name}": file.read_bytes() for file in (ROOT / "paket/pruef").glob("*.msix*")},
             "Test/klein.img": small.read_bytes(),
             "Test/frei.img": empty.read_bytes(),
             "Test/tief.img": deep.read_bytes(),

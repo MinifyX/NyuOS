@@ -13,7 +13,9 @@ use grafik::{mix, sign::{self, Stroke}, Canvas, Color, Font, BOLD, CONSOLE, NORM
 use netz::firewall::{DOMAIN, PRIVATE, PUBLIC};
 
 mod draw;
-pub use draw::{glow, shaded};
+mod package;
+pub use draw::{glow, shaded, BLUE, GREEN, HOUSE, INDIGO, ORANGE, PURPLE};
+pub use package::{Package, Right};
 
 /// Wer gerade woandershin klicken oder tippen wollte, soll nicht aus Versehen etwas erlauben, das eben erst erschienen ist.
 /// Zu frühes Klicken und Tippen lässt die Zeit neu beginnen, außer bei `Card::wished`.
@@ -50,6 +52,8 @@ pub struct Card {
     pub halted: Option<Halted>,
     /// Oder eine Frage der Firewall. Auch dann gelten oben nur `rows` und `wished`.
     pub network: Option<Choice>,
+    /// Oder ein Paket zum Installieren. Dann gelten oben nur `name`, `sign`, `rows`, `hint` und `buttons`.
+    pub package: Option<Package>,
     /// Wer Ja sagt, wählt dazu, wie lange es gilt.
     pub lasts: Option<Lasting>,
     /// Die Tabelle zählt auf, was jemand bekommt: je Zeile ein Eintrag, und ist er zu lang, fehlt etwas aus seiner Mitte.
@@ -615,6 +619,18 @@ pub fn tell_shown() {
     }
 }
 /// Drückt eine Taste auf der Karte, sobald sie zählt. `false`, solange es keine gibt.
+/// Zeichnet die Karte und liefert, wie weit unten sie auf einem Bildschirm mit 600 Punkten Höhe endet.
+#[cfg(feature = "selftest")]
+pub fn test_picture() -> i32 {
+    with(|d| {
+        d.paint();
+        let bounds = d.bounds;
+        d.bounds.bottom = d.bounds.top + 600;
+        let end = d.ask_places(d.ask.as_ref().unwrap()).area.bottom;
+        d.bounds = bounds;
+        end
+    }).unwrap()
+}
 #[cfg(feature = "selftest")]
 pub fn test_key(code: u8, c: Option<char>) -> bool {
     with(|d| {

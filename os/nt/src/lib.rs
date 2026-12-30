@@ -24,6 +24,7 @@ pub mod lock;
 pub mod job;
 pub mod clock;
 pub mod net;
+pub mod package;
 pub mod pipe;
 mod calls;
 pub mod window;
@@ -455,6 +456,7 @@ macro_rules! syscalls {
             199 NyuTimers;
             200 NyuChangeShare;
             201 NyuQueryShares;
+            202 NyuChangePackage;
         }
     };
 }

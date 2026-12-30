@@ -81,7 +81,7 @@ pub fn check(caller: Option<&Process>, path: &[&[u8]], patience: u64) -> Vec<Ans
             order.extend((one.len() as u32).to_le_bytes());
             order.extend_from_slice(one);
         }
-        let answers = Token::asking().and_then(|token| helper::run("widerruf", &order, token, left, LONGEST_ORDER as u32 + 4096)).ok().and_then(|bytes| {
+        let answers = Token::asking().and_then(|token| helper::run("widerruf", &order, token, left, LONGEST_ORDER as u32 + 4096, true)).ok().and_then(|bytes| {
             let all = bytes.as_chunks().0.iter().map(Answer::read).collect::<Option<Vec<_>>>()?;
             (all.len() == names.len() && all.len() * Answer::SIZE == bytes.len()).then_some(all)
         });

@@ -259,6 +259,8 @@ macro_rules! calls {
             /// Hat ein Aussteller etwas auf diesem Weg zurückgezogen? `order` und die Antworten stehen in `zert::revoked`, eine für jedes Zertifikat außer
             /// dem letzten. `cached` nicht 0: nur, was schon bekannt ist, sonst dauert es ein paar Sekunden.
             pub fn NyuCheckRevoked(order: *const u8, length: u32, cached: u32, answers: *mut u8, room: u32) -> $crate::Status;
+            /// Installiert oder entfernt ein Paket, siehe `package`. Wie es ausging, meldet der Kernel dem Benutzer selbst. `text` ist UTF-8.
+            pub fn NyuChangePackage(action: u32, text: *const u8, length: u64) -> $crate::Status;
             /// Schaltet ein Gerät ein oder aus, siehe `device`. Das darf nur das Admin Center.
             pub fn NyuChangeDevice(key: u64, action: u32) -> $crate::Status;
             /// Welches Layout eine Tastatur hat, siehe `layout`. Das dürfen nur die Einstellungen.

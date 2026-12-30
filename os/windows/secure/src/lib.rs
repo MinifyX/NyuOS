@@ -43,7 +43,7 @@ pub fn roots() -> Arc<Roots> {
     let mut roots = ROOTS.lock();
     if roots.is_none() {
         // Fehlt sie, gilt kein Zertifikat.
-        let general = Roots::new(read(r"C:\Windows\Stammzertifikate.bin").unwrap_or_default());
+        let general = Roots::new(general_roots());
         *roots = Some(Arc::new(general.with_limited(microsoft(), "microsoft.com")));
     }
     roots.clone().unwrap_or_else(|| Arc::new(Roots::new(Vec::new())))
@@ -77,9 +77,18 @@ fn read(name: &str) -> Option<Vec<u8>> {
     }
 }
 
+/// Die Liste der Aussteller, denen NyuOS überall vertraut
+pub fn general_roots() -> Vec<u8> {
+    read(r"C:\Windows\Stammzertifikate.bin").unwrap_or_default()
+}
 /// Die Liste der Aussteller, denen NyuOS nur bei Programmen vertraut
 pub fn program_roots() -> Vec<u8> {
     read(r"C:\Windows\Programmzertifikate.bin").unwrap_or_default()
+}
+
+/// Die Liste der Aussteller, denen NyuOS nur bei Zeitstempeln vertraut
+pub fn stamp_roots() -> Vec<u8> {
+    read(r"C:\Windows\Zeitstempelzertifikate.bin").unwrap_or_default()
 }
 
 /// Hat jemand auf diesem Weg etwas zurückgezogen? Eine Antwort für jedes Zertifikat außer dem Stammzertifikat am Ende. `cached`: ohne ins Netz zu gehen

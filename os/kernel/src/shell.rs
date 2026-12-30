@@ -263,6 +263,7 @@ pub fn run() -> ! {
     {
         crate::shield::start();
         crate::services::start();
+        scheduler::spawn("Pakete", NORMAL, crate::packages::clean_up);
     }
     if scheduler::spawn("Startmenü", NORMAL, serve).is_none() {
         println!("Zu wenig Speicher für das Startmenü");

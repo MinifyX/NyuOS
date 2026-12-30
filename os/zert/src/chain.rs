@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Der Weg vom Zertifikat eines Servers zu einem Stammzertifikat (RFC 5280, 6.1)
-use crate::{name::{self, Host}, Certificate, Fault, Key, Method, SERVERS};
+use crate::{name::{self, Host}, Certificate, Fault, Key, Method, program::STAMPS, SERVERS};
 use alloc::vec::Vec;
 
 /// Mehr Aussteller hintereinander gibt es nirgends.
@@ -16,14 +16,21 @@ pub struct Roots {
     all: Vec<u8>,
     /// Gelten nur für diesen Namen und alles darunter
     limited: Option<(Vec<u8>, &'static str)>,
+    /// Gelten nur für den, der die Zeit einer Unterschrift bestätigt
+    stamps: Vec<u8>,
 }
 impl Roots {
     pub fn new(bytes: Vec<u8>) -> Self {
-        Roots { all: bytes, limited: None }
+        Roots { all: bytes, limited: None, stamps: Vec::new() }
     }
     /// Für Unterschriften von Programmen gelten noch ein paar mehr. Verbindungen prüft man damit nie.
     pub fn with_programs(mut self, more: &[u8]) -> Self {
         self.all.extend_from_slice(more);
+        self
+    }
+    /// Stammzertifikate, die nur für Zeitstempel gelten. Ein Programm oder eine Verbindung bestätigen sie nie.
+    pub fn with_stamps(mut self, more: Vec<u8>) -> Self {
+        self.stamps = more;
         self
     }
     /// Stammzertifikate, die bei Verbindungen nur für `area` und alles darunter gelten
@@ -156,6 +163,10 @@ pub struct Trace {
 /// Was am Weg von `own` zu einem Stammzertifikat nicht stimmt, und der Weg selbst. Ohne `purpose` ist jeder Zweck recht.
 pub fn trace(own: Certificate, given: &[Vec<u8>], roots: &Roots, purpose: Option<&[u8]>, now: u64) -> Trace {
     trace_to(own, given, roots.iter().collect(), purpose, now)
+}
+/// Der Weg von jemandem, der die Zeit einer Unterschrift bestätigt
+pub(crate) fn trace_stamp(own: Certificate, given: &[Vec<u8>], roots: &Roots, then: u64) -> Trace {
+    trace_to(own, given, roots.iter().chain(read_all(&roots.stamps)).collect(), Some(STAMPS), then)
 }
 fn trace_to(own: Certificate, given: &[Vec<u8>], roots: Vec<Certificate>, purpose: Option<&[u8]>, now: u64) -> Trace {
     let given = given.iter().take(MOST_CERTIFICATES).filter_map(|raw| Certificate::read(raw).ok()).collect();

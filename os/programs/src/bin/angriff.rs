@@ -1270,6 +1270,14 @@ unsafe fn network() {
     for action in [3, RULE_INCOMING | 3, 8, RULE_ALLOW, RULE_ALLOW | RULE_INCOMING, RULE_DENY | RULE_PUBLIC, RULE_FORGET | RULE_PRIVATE, RULE_ALLOW | 0x800, NETWORK_OFF, NETWORK_KIND, HISTORY_ON, HISTORY_CLEAR, HISTORY_YEAR + 1, u32::MAX] {
         expect!(NyuChangeFirewall(path.as_ptr(), length as u64, action), INVALID_PARAMETER);
     }
+    // Ohne ein Paket, das es gibt und das der Aufrufer lesen darf, fragt niemand den Benutzer.
+    for (action, name, wanted) in [(0, "x", Status::INVALID_PARAMETER), (3, "x", Status::INVALID_PARAMETER), (1, "", Status::OBJECT_NAME_INVALID), (1, "C:\\Test\\a\nb", Status::OBJECT_NAME_INVALID), (1, "C:\\Test\\fehlt.msix", Status::OBJECT_NAME_NOT_FOUND),
+        (2, "..\\..\\Windows", Status::OBJECT_NAME_INVALID), (2, "Fremd", Status::OBJECT_NAME_NOT_FOUND)] {
+        assert!(NyuChangePackage(action, name.as_ptr(), name.len() as u64) == wanted, "{action} {name}");
+    }
+    expect!(NyuChangePackage(1, KERNEL as *const u8, 9), ACCESS_VIOLATION);
+    expect!(NyuChangePackage(1, b"a".as_ptr(), 1025), NAME_TOO_LONG);
+    expect!(NyuChangePackage(1, [0xffu8; 2].as_ptr(), 2), OBJECT_NAME_INVALID);
     // Den Netzwerkverlauf lesen, abschalten und löschen auch nur sie, und sagen nicht einmal, wie lang er ist.
     history_closed();
     hot_keys(false);
@@ -3850,6 +3858,9 @@ unsafe fn confined() -> u32 {
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
+    for action in 0..4 {
+        expect!(NyuChangePackage(action, b"x".as_ptr(), 1), ACCESS_DENIED);
+    }
     history_closed();
     hot_keys(true);
     // Der, der es gestartet hat: höchstens ansehen
@@ -3978,6 +3989,9 @@ unsafe fn contained(number: u64) -> u32 {
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
+    for action in 0..4 {
+        expect!(NyuChangePackage(action, b"x".as_ptr(), 1), ACCESS_DENIED);
+    }
     history_closed();
     hot_keys(true);
     assert!(spawn("ausgang 3", &Spawn { kind: PS_ATTRIBUTE_ELEVATED, ..Default::default() }).is_err());

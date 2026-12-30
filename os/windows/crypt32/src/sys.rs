@@ -87,7 +87,8 @@ pub fn roots() -> Arc<Roots> {
 pub fn program_roots() -> Arc<Roots> {
     static ROOTS: Mutex<Option<Arc<Roots>>> = Mutex::new(None);
     ROOTS.lock().get_or_insert_with(|| {
-        Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")).with_programs(&read("C:\\Windows\\Programmzertifikate.bin\0")))
+        Arc::new(Roots::new(read("C:\\Windows\\Stammzertifikate.bin\0")).with_programs(&read("C:\\Windows\\Programmzertifikate.bin\0"))
+            .with_stamps(read("C:\\Windows\\Zeitstempelzertifikate.bin\0")))
     }).clone()
 }
 /// Fehlt die Liste, gilt kein Zertifikat.

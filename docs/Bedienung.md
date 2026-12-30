@@ -96,6 +96,7 @@ Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert e
 | `programme` | Zeigt, was du starten kannst |
 | `NAME` | Startet ein Programm oder öffnet eine Datei |
 | `aufgaben`, `beenden NUMMER` | Laufende Programme zeigen und beenden |
+| `pakete`, `pakete entfernen NAME` | Installierte Pakete (MSIX) zeigen und entfernen |
 | `rechte DATEI` | Zeigt, wer was mit der Datei darf |
 | `admin BEFEHL` | Führt etwas mit Administratorrechten aus, nach Rückfrage |
 | `zeit`, `speicher` | Uhrzeit und freier Speicher |
@@ -118,6 +119,16 @@ Tasten in der Konsole:
 | Strg + Mausrad | Schriftgröße |
 
 Mit der Maus markierst du Text, ein Doppelklick nimmt das ganze Wort. Esc oder ein Klick hebt die Markierung wieder auf. Hast du auf die Vorlage macOS umgestellt, kopiert ⌘C, und Strg + C bricht immer ab.
+
+## Pakete installieren
+
+Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle` oder `.appxbundle`. Ein Doppelklick genügt. NyuOS prüft das Paket und zeigt dir, von wem es ist und was es danach darf. Erst mit „Installieren“ kommt es auf den PC.
+
+- Ohne gültige Unterschrift installiert NyuOS kein Paket.
+- Verschlüsselte Pakete aus dem Microsoft Store gehen nicht.
+- Apps, die nur begrenzte Rechte wollen, kann NyuOS noch nicht starten. Es sagt das und installiert sie nicht.
+- Ein installiertes Programm steht noch nicht im Startmenü. Du findest es in `C:\Programme\WindowsApps`.
+- Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
 
 ## Mitgelieferte Programme
 
