@@ -63,7 +63,7 @@ There are no dates for it.
 - Planned: Switching from Windows and from the Mac. The data comes from the old disk or over your own network, without internet and without an account. More in the [FAQ](FAQ.md).
 - Planned: Several headphones and speakers at once, several microphones at once and a separate mix for the stream.
 - Planned: 3D sound over headphones. Plus an artist mode that changes nothing about the sound.
-- Planned: A built-in soundboard for your own sound files, heard by you, in calls and on stream.
+- Planned: A built-in soundboard for your own sound files, heard by you, in calls and on stream. If you like, its buttons stay visible on top of all windows.
 - Planned: Lighting for keyboard, mouse, fans and RAM with OpenRGB, without the vendor's software.
 - Planned: Mixing consoles like the RØDECaster Pro II, controls over MIDI and Stream Deck, ASIO and Bluetooth headphones.
 - Before a program may use the microphone, NyuOS asks you. While it is listening, there is a sign in the bar.
