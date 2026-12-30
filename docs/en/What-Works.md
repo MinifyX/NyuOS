@@ -44,7 +44,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Missing. |
 | Wi-Fi and Bluetooth | Missing. |
-| 3D and games | Missing. |
+| 3D and games | Still missing for programs. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
 | Real PCs | Hardly tested. Only network cards from Intel work there. |
 | Malware protection | Checks programs and watches their behavior, but has no detection lists for real malware yet. |
 | Signing in | Only with password or PIN. |

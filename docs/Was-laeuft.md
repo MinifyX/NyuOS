@@ -44,7 +44,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 | Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Aufnehmen geht über den Mikrofon-Anschluss des PCs, ein echtes Mikrofon ist noch nicht geprüft. HDMI, USB und Bluetooth fehlen noch. |
 | Drucken und Scannen | Fehlt. |
 | WLAN und Bluetooth | Fehlen. |
-| 3D und Spiele | Fehlen. |
+| 3D und Spiele | Fehlen für Programme noch. In der virtuellen Maschine kann NyuOS selbst schon 3D auf der Grafikkarte nutzen, ab Werk ist das aus. |
 | Echte PCs | Kaum getestet. Netzwerkkarten gehen dort nur von Intel. |
 | Virenschutz | Prüft Programme und beobachtet ihr Verhalten, hat aber noch keine Erkennungslisten für echte Viren. |
 | Anmelden | Nur mit Kennwort oder PIN. |
