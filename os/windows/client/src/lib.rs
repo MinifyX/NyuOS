@@ -44,6 +44,7 @@ pub mod ntdll {
         pub fn RtlWaitOnAddress(address: *const u8, compare: *const u8, size: usize, timeout: *const i64)
             -> Status;
         pub fn RtlWakeAddressAll(address: *const u8);
+        pub fn RtlWakeAddressSingle(address: *const u8);
         pub fn RtlRunOnceExecuteOnce(once: *mut usize, work: usize, parameter: *mut u8, context: *mut *mut u8)
             -> Status;
         pub fn RtlRaiseException(record: *mut nt::Word);

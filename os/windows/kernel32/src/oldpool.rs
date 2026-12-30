@@ -36,7 +36,7 @@ unsafe extern "system" fn ticked(_instance: *mut Instance, old: *const Old, _tim
 unsafe fn create(function: usize, callback: Callback, context: u64, job: (u64, u32, u32), queue: Option<Arc<Queue>>) -> *mut Old {
     let old = Box::into_raw(Box::new(Old { callback, context, later: core::ptr::null(), ended: AtomicBool::new(false), once: AtomicBool::new(job.2 == 0),
         over: AtomicBool::new(false), queue }));
-    (*old).later = create_later(function, old as u64);
+    (*old).later = create_later(function, old as u64, job.0 != 0);
     if let Some(queue) = &(*old).queue {
         queue.0.lock().push(old as usize);
     }
@@ -74,11 +74,10 @@ unsafe fn end(old: *mut Old, event: u64) -> i32 {
         return finish(Box::into_raw(Box::new((old, if event == WAIT_HERE { 0 } else { event })))) as i32 + 1;
     }
     let job = Box::into_raw(Box::new((old, event)));
-    match process::CreateThread(0, 0, finish as *const () as u64, job as u64, 0, core::ptr::null_mut()) {
-        // Lieber bleibt etwas liegen, als dass es unter einem laufenden Aufruf verschwindet.
-        0 => return 0,
-        thread => NtClose(thread),
-    };
+    // Lieber bleibt etwas liegen, als dass es unter einem laufenden Aufruf verschwindet.
+    if !submit_plain(finish as *const () as usize, job as u64) {
+        return 0;
+    }
     if event == 0 { fail(PENDING) } else { 1 }
 }
 
@@ -106,13 +105,7 @@ pub unsafe extern "system" fn QueueUserWorkItem(work: u64, context: u64, _flags:
     if work == 0 {
         return fail(ERROR_INVALID_PARAMETER);
     }
-    match process::CreateThread(0, 0, work, context, 0, core::ptr::null_mut()) {
-        0 => 0,
-        thread => {
-            NtClose(thread);
-            1
-        }
-    }
+    submit_plain(work as usize, context).into()
 }
 
 #[bridge::export]

@@ -110,8 +110,11 @@ mod automation;
 mod basis;
 mod gaps;
 mod honest;
+mod crowd;
 mod linger;
 mod updater;
+/// Nennt die Uhren des Vorrats mit einfachen Zahlen, `crowd` mit ihrer Umgebung.
+#[allow(clashing_extern_declarations)]
 mod music;
 mod setups;
 mod webview;
@@ -460,6 +463,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
             same(&honest::run(), include_str!("honest.txt"));
+            same(&crowd::run(), include_str!("crowd.txt"));
             say!("Kleinigkeiten: OK");
         }
         "drucken" => papers::run(),
