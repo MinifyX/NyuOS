@@ -225,7 +225,7 @@ pub fn random() {
     // für eine Freigabe im Netz braucht es einen Server (siehe `freigaben`), für den Virenschutz arbeitet nur sein Dienst, ein Paket fragt erst den Benutzer, das Ereignisprotokoll leert nur ein Administrator,
     // Fenster und Dateien zieht nur, wer die Maustaste gedrückt hält, wer sich anhält, kommt nicht weiter, abmelden soll hier niemanden etwas,
     // die Konsole liest nur, wer an ihr sitzt (ihre Einstellungen prüft `angriff` gezielt), den Schreibtisch zeichnet nur, wen der Kernel dafür gestartet hat, und aufnehmen darf ihn nur das Bildschirmfoto.
-    let ends = |number| [NtTerminateProcess, NtTerminateThread, NtWriteFile, NtRaiseException, NyuChangeFirewall, NyuChangeClock, NyuChangeDevice, NyuChangeLayout, NyuChangeShortcut, NyuShieldWork, NyuChangeShield,
+    let ends = |number| [NtTerminateProcess, NtTerminateThread, NtWriteFile, NtRaiseException, NyuChangeFirewall, NyuOrderFirewall, NyuChangeClock, NyuChangeDevice, NyuChangeLayout, NyuChangeShortcut, NyuShieldWork, NyuChangeShield,
         NyuChangeAccount, NyuChangePackage, NyuChangeShare, NyuChangeAgent, NyuDragWindow, NyuQueryDrop, NyuDropFiles, NyuEndSession, NyuClearEvents, NtSuspendProcess,
         NyuReadConsole, NyuControlConsole, NyuSetConsoleTitle, NyuOpenConsole, NtSetVolumeInformationFile, NyuBackdrop, NyuSetCarried, NyuSetFace, NyuQueryFace, NyuCapture].contains(&number);
     // Wie oft jeder Aufruf gelang und scheiterte

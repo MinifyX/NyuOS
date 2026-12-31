@@ -3068,7 +3068,10 @@ unsafe fn pauses() {
         expect!(ask(thread, again.as_mut_ptr(), SIZE), SUCCESS);
         assert!(again[context::RIP / 8] == state[context::RIP / 8]);
         expect!(NtResumeThread(thread, null_mut()), SUCCESS);
-        expect!(NtSetEvent(silent, null_mut()), SUCCESS);
+        // Nur der zweite wartet darauf. Beim ersten bliebe es gesetzt, und der zweite wäre fertig, bevor er angehalten ist.
+        if kind == 1 {
+            expect!(NtSetEvent(silent, null_mut()), SUCCESS);
+        }
         join(thread);
         assert!(STRAY.load(SeqCst) == 70 + kind);
     }

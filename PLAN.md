@@ -5467,7 +5467,7 @@ In der VM mit Wine Mono 11.3.0 gesehen (Dezember 2026), mit selbst gebauten Test
 - **shell32 und shlwapi:** `SHCreateShellItem`, `SHILCreateFromPath`, `SHLoadIndirectString`. `ExtractAssociatedIcon` schreibt Pfad und Nummer nicht zurück
 - **ole32 und oleaut32:** `IsAccelerator`, `OleLoadFromStream`, `VarFormat`, `OleCreatePropertyFrameIndirect`
 - **advapi32:** `LsaLookupNames2`, `LsaLookupSids`, `RegConnectRegistryW`, `CreateProcessWithLogonW`
-- **Andere:** Eingabemethoden (`imm32`), Teile der Themen-Funktionen, `CreateThreadpoolIo`, `GetCommProperties`, `InstallHinfSection`, `SetSuspendState`, `UiaRaiseNotificationEvent`, `SspiEncodeStringsAsAuthIdentity`, `HtmlHelp`, `DeviceCapabilities`, `GetFileMUIPath`
+- **Andere:** Eingabemethoden (`imm32`), Teile der Themen-Funktionen, `GetCommProperties`, `InstallHinfSection`, `SetSuspendState`, `UiaRaiseNotificationEvent`, `SspiEncodeStringsAsAuthIdentity`, `HtmlHelp`, `DeviceCapabilities`, `GetFileMUIPath`
 - **`VerLanguageName`** kennt rund 100 Sprachen, seltene heißen noch „Sprachneutral“
 
 ### Claude Setup
