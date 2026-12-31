@@ -3,6 +3,7 @@
 //!
 //! Was gemeint ist, erkennt die Suche am Text, Kürzel davor braucht niemand. Was ausschaltet, fragt in derselben Zeile noch einmal nach.
 use super::*;
+use alloc::vec;
 use krypto::{hash::{Hash, Sha256}, old::{Md5, Sha1}};
 use nt::shortcut::Act;
 
@@ -24,6 +25,8 @@ pub enum Go {
     Wish(usize),
     EmptyBin,
     Front(u32),
+    /// Alle Fenster eines Programms, gefragt wird jedes wie mit dem Kreuz
+    Close(Vec<u32>),
     Copy(String),
     Console(String),
 }
@@ -41,6 +44,7 @@ impl Order {
         match self.go {
             Go::Copy(_) => "Kopieren",
             Go::Front(_) => "Zeigen",
+            Go::Close(_) => "Beenden",
             _ => "Ausführen",
         }
     }
@@ -123,6 +127,12 @@ fn answer(query: &str, now: SystemTime, ip: Option<&str>) -> Option<(String, Str
         _ => return None,
     })
 }
+/// „rechner beenden“ oder „schließe rechner“: welches Programm gemeint ist. Das letzte Wort darf noch halb dastehen. `query` steht in Kleinbuchstaben.
+fn ending(query: &str) -> Option<&str> {
+    let first = query.split_once(' ').filter(|parts| matches!(parts.0, "beende" | "beenden" | "schließe" | "schließen")).map(|parts| parts.1);
+    let last = || query.rsplit_once(' ').filter(|parts| parts.1.chars().count() >= SHORT && ["beenden", "schließen"].iter().any(|word| word.starts_with(parts.1))).map(|parts| parts.0);
+    first.or_else(last).map(str::trim).filter(|name| name.chars().count() >= SHORTEST)
+}
 /// Die passenden Befehle, der beste zuerst
 fn known(query: &str) -> Vec<&'static Line> {
     static LINES: [Line; ALL.len()] = ALL;
@@ -165,6 +175,26 @@ impl Desktop {
                 .filter_map(|window| Some((rank(&window.title, &small).filter(|&rank| rank < 2)?, window))).collect();
             windows.sort_by_key(|found| found.0);
             all.extend(windows.into_iter().take(MOST.1).map(|(_, window)| Order { title: window.title.clone(), about: "Offenes Fenster".into(), strokes: sign::SCREEN, color: BLUE, go: Go::Front(window.id) }));
+        }
+        if let Some(name) = ending(&small) {
+            // Ein Eintrag je Programm, auch wenn es mehrere Fenster hat
+            let mut programs: Vec<(String, Vec<u32>)> = Vec::new();
+            for window in self.windows.iter().rev().filter(|window| window.has(VISIBLE) && window.has(CAPTION) && !window.has(POPUP) && window.parent == 0 && !window.away && !window.is_backdrop()) {
+                let path = dock::path_of(window);
+                match programs.iter_mut().find(|program| program.0 == path) {
+                    Some(program) => program.1.push(window.id),
+                    None => programs.push((path, vec![window.id])),
+                }
+            }
+            all.extend(programs.into_iter().map(|(path, windows)| (self.start.name_of(&path), path, windows)).filter(|found| rank(&found.0, name).is_some_and(|rank| rank < 2)).take(MOST.1).map(|(title, path, windows)| {
+                let about = match windows.len() {
+                    // Die Konsole gehört zum System, dort geht nur das Fenster zu.
+                    _ if path.is_empty() => "Schließt das Fenster, was darin läuft, läuft weiter".into(),
+                    1 => "Wie mit dem Kreuz am Fenster".into(),
+                    count => format!("Alle {count} Fenster, wie mit dem Kreuz"),
+                };
+                Order { title: title + if path.is_empty() { " schließen" } else { " beenden" }, about, strokes: sign::POWER, color: RED, go: Go::Close(windows) }
+            }));
         }
         let near = |order: &Order| rank(&order.title, &small) == Some(0);
         all[first..].sort_by_key(|order| !near(order));
@@ -209,6 +239,7 @@ impl Desktop {
             Go::Wish(wish) => super::wish(wish),
             Go::EmptyBin => run::order(FILES, "/papierkorb /leeren"),
             Go::Front(id) => self.restore(id),
+            Go::Close(windows) => windows.into_iter().for_each(|id| self.close(id)),
             Go::Copy(text) => crate::clipboard::set_text(&text),
             // Was aus einem Browser stammt, zeigt erst „Ausführen“ mit seiner Warnung.
             Go::Console(line) if crate::clipboard::is_from_web() => self.offer_run(&format!("cmd /k {line}")),
@@ -230,6 +261,9 @@ pub fn test() {
     let (one, two) = (guid(), guid());
     assert!(one != two && one.len() == 36 && one.as_bytes()[14] == b'4' && b"89ab".contains(&one.as_bytes()[19]), "{one}");
     assert!(["", "md5", "md5 ", "base64", "wocher", "guid x"].iter().all(|query| found(query).is_none()) && answer("ip", now, None).is_none());
+    for (query, wanted) in [("rechner beenden", Some("rechner")), ("rechner bee", Some("rechner")), ("rechner be", None), ("schließe admin center", Some("admin center")), ("admin center schließen", Some("admin center")), ("beenden", None), ("beende ", None), ("beende x", None), ("rechner", None), ("rechner öffnen", None)] {
+        assert!(ending(query) == wanted, "{query}: {:?}", ending(query));
+    }
     let first = |query: &str| known(query).first().map(|line| line.0);
     for (query, wanted) in [("sperr", "Sperren"), ("aus", "Ausschalten"), ("neustart", "Neu starten"), ("papierkorb l", "Papierkorb leeren"), ("reboot", "Neu starten"), ("stören", "Nicht stören"), ("ton", "Ton stummschalten")] {
         assert!(first(query) == Some(wanted), "{query}: {:?}", first(query));

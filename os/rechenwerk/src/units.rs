@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Einheiten umrechnen, mit den genauen Festlegungen: Ein Zoll ist 2,54 cm, ein Pfund 0,45359237 kg.
-use crate::{Ratio, Trouble};
+use crate::{show::{number, pasted}, Ratio, Trouble};
+use alloc::{string::String, vec::Vec};
 
 pub struct Unit {
     pub name: &'static str,
@@ -42,4 +43,42 @@ fn read(text: &str) -> Result<Ratio, Trouble> {
 }
 pub fn convert(value: &Ratio, from: &Unit, to: &Unit) -> Result<Ratio, Trouble> {
     value.sub(&read(from.zero)?)?.mul(&read(from.size)?)?.div(&read(to.size)?)?.add(&read(to.zero)?)
+}
+
+/// Wie man es sonst noch schreibt, und das Zeichen dazu
+const OTHERS: [(&str, &str); 19] = [("fuss", "ft"), ("feet", "ft"), ("inch", "in"), ("\"", "in"), ("lbs", "lb"), ("kilo", "kg"), ("qm", "m²"), ("m2", "m²"), ("qkm", "km²"), ("km2", "km²"), ("m3", "m³"), ("kmh", "km/h"),
+    ("kt", "kn"), ("c", "°C"), ("f", "°F"), ("std", "h"), ("sek", "s"), ("fl. oz", "fl oz"), ("mbyte", "MB")];
+/// `text` ist klein geschrieben, `typed` so, wie es dasteht: „MB“ und „Mbit“ gehen auch klein, erst zählt aber das genaue Zeichen.
+fn find(kind: &'static Kind, typed: &str) -> Option<&'static Unit> {
+    let lower = typed.to_lowercase();
+    let lower = lower.strip_prefix("grad ").or(lower.strip_prefix('°')).unwrap_or(&lower).trim();
+    let sign = OTHERS.iter().find(|other| other.0 == lower).map_or(typed, |other| other.1);
+    // Mehrzahl und Einzahl: „Meilen“, „Tag“, „Yards“
+    let stem = |name: &str| String::from(name.trim_end_matches(['e', 'n', 's']));
+    let long = lower.chars().count() >= 3;
+    let units = kind.units.iter();
+    units.clone().find(|unit| unit.sign == sign).or_else(|| units.clone().find(|unit| unit.sign.to_lowercase() == lower)).or_else(|| units.clone().find(|unit| {
+        let name = unit.name.to_lowercase();
+        long && stem(name.split(" (").next().unwrap_or("")) == stem(lower)
+    }))
+}
+/// „5 km in Meilen“ oder „20 °C = °F“. `None`: So eine Frage ist es nicht.
+pub fn asked(text: &str) -> Option<String> {
+    let text = text.trim();
+    let end = text.find(|c: char| !c.is_ascii_digit() && !matches!(c, ',' | '.' | '-' | '−' | '–'))?;
+    let (amount, rest) = text.split_at(end);
+    // Mehr Stellen braucht niemand, und die Suche rechnet bei jedem Buchstaben.
+    if !amount.contains(|c: char| c.is_ascii_digit()) || amount.len() > 24 || rest.len() > 60 {
+        return None;
+    }
+    let amount = Ratio::read(&pasted(amount)?.replace(',', "."))?;
+    let words: Vec<&str> = rest.split_whitespace().collect();
+    // „in“ ist auch das Zeichen für Zoll, deshalb zählt jede Stelle, an der es passt.
+    (1..words.len().saturating_sub(1)).filter(|&at| matches!(words[at].to_lowercase().as_str(), "in" | "nach" | "zu" | "=" | "to")).find_map(|at| {
+        let [from, to] = [&words[..at], &words[at + 1..]].map(|words| words.join(" "));
+        KINDS.iter().find_map(|kind| {
+            let (from, to) = (find(kind, &from)?, find(kind, &to)?);
+            Some(number(&convert(&amount, from, to).ok()?, 7) + " " + to.sign)
+        })
+    })
 }

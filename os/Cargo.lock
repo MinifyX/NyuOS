@@ -564,6 +564,7 @@ dependencies = [
  "nt",
  "nts",
  "ordner",
+ "rechenwerk",
  "smb",
  "uhrwerk",
  "zert",

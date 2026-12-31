@@ -127,6 +127,17 @@ fn units() {
     }
 }
 #[test]
+fn asked() {
+    use crate::units::asked;
+    for (text, wanted) in [("5 km in meilen", "3,106856 mi"), ("5km in mi", "3,106856 mi"), ("20 °C in °F", "68 °F"), ("20 grad celsius nach fahrenheit", "68 °F"), ("-40 f in c", "−40 °C"), ("72° f = c", "22,22222 °C"), ("12 in in cm", "30,48 cm"), ("5 zoll in cm", "12,7 cm"), ("5\" in cm", "12,7 cm"),
+        ("2,5 Stunden in Minuten", "150 min"), ("1 tag in std", "24 h"), ("1.000 m in km", "1 km"), ("6 fuß in m", "1,8288 m"), ("10 Mbit in MB", "1,25 MB"), ("10 mb in kb", "10.000 KB"), ("1 tonne in kg", "1.000 kg"), ("80 qm in ft²", "861,1128 ft²"), ("100 kmh in m/s", "27,77778 m/s"), ("3 unzen in gramm", "85,04857 g")] {
+        assert_eq!(asked(text).as_deref(), Some(wanted), "{text}");
+    }
+    for text in ["", "5", "5 km", "km in mi", "5 km in", "5 km in kg", "in in in", "5 in in", "- m in km", "5 äpfel in birnen", "1.2.3 m in", "99999999999999999999999999999 m in km", "7 zip", "12-3-2026", "5 m in m in m in"] {
+        assert_eq!(asked(text), None, "{text}");
+    }
+}
+#[test]
 fn days() {
     use crate::days::{Between, Day, Span};
     let day = |text: &str| Day::read(text).unwrap();

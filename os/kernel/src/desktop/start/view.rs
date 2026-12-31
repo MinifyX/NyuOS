@@ -81,7 +81,7 @@ impl Desktop {
                     }
                 }
             }
-            if start.is_searching() && start.cells.first().is_none_or(|cell| cell.what == What::Web) && !start.busy {
+            if start.is_searching() && start.cells.is_empty() && !start.busy {
                 canvas.text(cache, &NORMAL, TEXT_SIZE, area.left + PAD + 4, content.top + 8 - scrolled, "Nichts gefunden", inks.second);
             }
             for (at, cell) in start.cells.iter().enumerate().filter(|(_, cell)| !matches!(cell.what, What::Back | What::Chip(_))) {
