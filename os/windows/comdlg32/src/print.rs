@@ -310,7 +310,7 @@ unsafe extern "system" fn proc(dialog: u64, message: u32, first: u64, second: i6
         // WM_PAINT, WM_ERASEBKGND
         (0xf, ..) => (*choice).draw(dialog),
         (0x14, ..) => _ = SetWindowLongPtrW(dialog, 0, 1),
-        (0x135 | 0x136 | 0x138, ..) => return view::glass(),
+        (0x135 | 0x136 | 0x138, ..) => return view::glass(first),
         _ => return 0,
     }
     1

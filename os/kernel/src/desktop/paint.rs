@@ -233,7 +233,8 @@ pub fn icon_into(canvas: &mut Canvas, cache: &mut TextCache, icon: &[u32], side:
     };
     canvas.rounded(&area, part(6), back);
     let place = (left + (side - font.width(text, size)) / 2, top + (side - font.line(size)) / 2);
-    canvas.text(cache, font, size, place.0, place.1, text, grafik::on_accent(tint));
+    // Die Konsole bleibt immer dunkel, ihr Zeichen also hell.
+    canvas.text(cache, font, size, place.0, place.1, text, if console { TERMINAL_INK } else { grafik::on_accent(tint) });
 }
 
 /// Kleines Kreuz in der Mitte, `side` breit

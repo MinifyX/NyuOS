@@ -415,7 +415,7 @@ unsafe extern "system" fn proc(dialog: u64, message: u32, first: u64, second: i6
             sizes.add(7).write(440);
         }
         // WM_CTLCOLORDLG, WM_CTLCOLORBTN und WM_CTLCOLORSTATIC
-        (0x135 | 0x136 | 0x138, ..) => return view::glass(),
+        (0x135 | 0x136 | 0x138, ..) => return view::glass(first),
         _ => return 0,
     }
     1
