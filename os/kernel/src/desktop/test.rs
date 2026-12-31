@@ -1603,10 +1603,13 @@ pub fn test_windows(rounds: i32) {
         d.start.set(Vec::new());
         d.recolor(None);
         d.rescale(Scale::ONE).unwrap();
+        d.minimize(1);
         d.maximize(1, false);
         d.restore(1);
         d.set_frame(1, console).unwrap();
         d.activate(1);
+        // Sonst fliegt das Fenster noch herein, und unten ist es nicht zu sehen.
+        d.end_flights();
         d.paint();
         assert!(d.frame(1) == console && d.active == 1);
     });
