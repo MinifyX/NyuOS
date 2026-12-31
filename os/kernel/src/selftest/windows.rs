@@ -149,7 +149,7 @@ pub fn scaled() {
         (125, "steuerung", ""), (125, "leisten", ""), (125, "pruefung", "fenster"), (125, "pruefung", "richedit"),
         (125, "pruefung", "spalten"), (125, "pruefung", "felder"), (125, "pruefung", "ziehen"),
         (125, "pruefung", "bausteine"),
-        (125, "editor", "")] {
+        (125, "editorhilfen", "")] {
         crate::desktop::test_scale(percent);
         run(name, mode, 0);
     }
@@ -277,7 +277,7 @@ pub fn runtimes() {
     run("alltag", "", 0);
     run("manifest", "", 0);
     run("browser", "", 0);
-    run("editor", "", 0);
+    run("editorhilfen", "", 0);
     run("prozesse", "", 0);
     run("crt", "pruefen", 0);
     run("cpp", "pruefen", 0);

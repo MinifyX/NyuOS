@@ -162,7 +162,7 @@ impl Call<'_> {
     fn names_nothing(&self, number: u32) -> bool {
         // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
         if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
-            | NyuSetCarried | NyuSendData | NyuQueryWindowOwner) {
+            | NyuSetCarried | NyuCaret | NyuSendData | NyuQueryWindowOwner) {
             return false;
         }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
@@ -892,7 +892,7 @@ impl Call<'_> {
                 write(self.argument(1)?, desktop::desktop_info(self.process().id)?)?;
                 DONE
             }
-            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried => self.window(number),
+            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried | NyuCaret => self.window(number),
             NyuSetScale => {
                 self.may_change(NO_PARAMETERS)?;
                 desktop::set_scale(self.process().id, self.argument(1)? as u32)?;
@@ -1689,6 +1689,10 @@ impl Call<'_> {
                 check_memory()?;
                 write(result, 0u32)?;
                 write(result, desktop::backdrop(process, window, action, Rect::new(left, top, right, bottom))?)?;
+            }
+            NyuCaret => {
+                let line = self.argument(2)?;
+                desktop::set_caret(process, window, if line == 0 { None } else { Some(read_sides(line)?) })?;
             }
             NyuSetCarried => {
                 let [_, pixels, size] = self.arguments()?;

@@ -13,6 +13,12 @@ pub fn readable(color: Color) -> Color {
 fn light(color: Color) -> u32 {
     ((color >> 16 & 255) * 77 + (color >> 8 & 255) * 151 + (color & 255) * 28) >> 8
 }
+/// Auf dunklem Grund zu lesen, mindestens 4,5 zu 1. Der Farbton bleibt.
+pub fn glowing(color: Color) -> Color {
+    let part = |color: Color, shift: u32| u64::from(color >> shift & 255).pow(2);
+    let bright = |color| (2126 * part(color, 16) + 7152 * part(color, 8) + 722 * part(color, 0)) * 100 / (255 * 255);
+    (0..=64).map(|step| mix(color, 0xff_ffff, step * 4)).find(|&color| bright(color) >= 400_000).unwrap_or(0xff_ffff)
+}
 /// Ein Punkt eines Symbols: Dunkles wird dunkel in dieser Farbe, Helles fast weiß. So bleibt die Form zu erkennen.
 pub fn tinted(pixel: Color, tint: Color) -> Color {
     let light = light(pixel);

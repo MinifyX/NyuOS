@@ -335,13 +335,14 @@ def associations(files):
     for path, name, endings in (
             ("Programme/npp/notepad++.exe", "Text", "txt log ini cfg conf md xml json c h cpp hpp cs rs py js css html htm bat cmd ps1 "
              "sh yml yaml toml csv sql"),
+            ("Programme/Editor.exe", "Notiz", "txt log ini cfg conf md markdown xml json yml yaml toml csv ps1"),
             ("Programme/7zip/7zFM.exe", "Archiv", "7z zip rar gz tgz xz tar bz2 cab iso wim zst"),
             ("Programme/Fotos.exe", "Bild", "jpg jpeg jpe jfif png")):
         if path not in files:
             continue
         def value(key, text):
             found[f"{classes}/{key}/="] = struct.pack("<I", 1) + (text + "\0").encode("utf-16-le")
-        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos"}[name]
+        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor"}[name]
         command = '"C:\\' + path.replace("/", "\\") + '" "%1"'
         value(f"Nyu.{name}/shell/open/command", command)
         # Damit steht es auch unter "Öffnen mit".
@@ -349,7 +350,9 @@ def associations(files):
         value(f"{program}/shell/open/command", command)
         found[f"{classes}/{program}/=FriendlyAppName"] = struct.pack("<I", 1) + (shown + "\0").encode("utf-16-le")
         for ending in endings.split():
-            value(f".{ending}", f"Nyu.{name}")
+            # Steht dort schon ein anderes Programm, bleibt es dabei.
+            if f"{classes}/.{ending}/=" not in found:
+                value(f".{ending}", f"Nyu.{name}")
             # Für alles andere schlagen die Einstellungen es nicht vor.
             found[f"{classes}/{program}/SupportedTypes/=.{ending}"] = struct.pack("<I", 1) + "\0".encode("utf-16-le")
     if "Programme/Dateien.exe" in files:
@@ -501,6 +504,9 @@ def build(selftest=False, measure=False):
     files["Programme/Uhr.exe"] = (folder / "uhr.exe").read_bytes()
     files["Programme/Wohlbefinden.exe"] = (folder / "wohlbefinden.exe").read_bytes()
     files["Programme/Klang bearbeiten.exe"] = (folder / "klangbearbeiten.exe").read_bytes()
+    folder = cargo("editor", "x86_64-pc-windows-msvc")
+    # Viele Programme rufen „notepad“ mit einer Datei auf.
+    files |= {name: (folder / "editor.exe").read_bytes() for name in ("Programme/Editor.exe", "Windows/notepad.exe", "Windows/System32/notepad.exe", "Windows/SysWOW64/notepad.exe")}
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")

@@ -4,7 +4,7 @@ use crate::{DAY, MICROPHONE, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUAR
 use alloc::{format, string::String, vec::Vec};
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 93] = [
+pub const TOPICS: [(&str, &str, usize); 94] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -80,6 +80,7 @@ pub const TOPICS: [(&str, &str, usize); 93] = [
     ("Animation beim Öffnen", "startmenü kalender bewegung aufklappen hochgleiten nacheinander kreis aus effekte", MOTION),
     ("Entsperren und Sperren", "animation übergang sperrbildschirm anmelden ring startknopf überblenden hochgleiten tempo schnell langsam bewegung", MOTION),
     ("Weniger Bewegung", "animation animationen effekte ruhig abschalten barrierefreiheit flackern", MOTION),
+    ("Schreibstelle zeigen", "schreibstrich strich cursor textcursor eingabefeld textfeld tippen tropfen markierung farbe bedienungshilfen", ACCESS),
     ("Sehen, Hören und Bedienen", "bedienungshilfen barrierefreiheit barrierefrei hilfe lupe kontrast vorlesen screenreader zeiger tasten einrasten ziffernblock größer", ACCESS),
     ("Warnung bei wenig Platz", "speicher voll knapp melden mitteilung laufwerk festplatte abschalten", STORAGE),
     ("Automatisch aufräumen", "temporäre dateien papierkorb leeren löschen datenmüll cache zwischenspeicher speicheroptimierung", STORAGE),
