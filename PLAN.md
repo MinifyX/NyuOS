@@ -724,6 +724,18 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
 - **Grenzen:** Ein zweiter PC, der das Bild auswertet und die Maus steuert, fällt so nicht auf. NyuOS verspricht nie „keine Cheater“
 - **Datenschutz:** Auch die Kennung je Hersteller ist ein persönliches Merkmal. Zustimmen und Löschen auf dem PC gehören dazu, und vor SG3 ist zu klären, was beim Verkauf eines PCs mit einer Sperre geschieht
 - **Falsche Sperren:** Alles, was ein Anti-Cheat erfragt und erfährt, steht in einem Protokoll auf dem PC. Damit kann man sich beim Hersteller wehren
+- **Was Riot an Linux stört, und was wir daraus machen (Mini, 31.12.2026):** Riot hat es im April 2024 für League of Legends [selbst erklärt](https://www.leagueoflegends.com/en-us/news/dev/dev-vanguard-x-lol/), was Vanguard heute verlangt, steht auf der [Hilfeseite](https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements) (Mai 2026). Eine neuere Aussage zu Linux war nicht zu finden
+
+  | Riots Punkt | Antwort in NyuOS |
+  |---|---|
+  | Startzustand und Kernelmodule lassen sich nicht nachweisen | SG3: Das TPM bestätigt Startmanager und Kernel. Fremde Kernelmodule gibt es nicht |
+  | Jede Distribution ist anders | wenige offizielle, unterschriebene Fassungen, deren Prüfwerte öffentlich sind. Derselbe Quelltext ergibt nachprüfbar dieselbe Datei. Selbst Gebautes läuft, bekommt aber den Nachweis nicht |
+  | Zwischen Start und Spielbeginn könnte jemand etwas verändern | lückenloses Protokoll seit dem Start, das sich nachträglich nicht ändern lässt. Vanguard muss dafür nicht beim Start laden |
+  | Schummelprogramme außerhalb der VM | der Nachweis sagt ehrlich, ob NyuOS in einer VM läuft |
+  | TPM als kaum austauschbare Kennung für Sperren | die Kennung je Hersteller entsteht im TPM und überlebt eine Neuinstallation, ohne die Seriennummer zu verraten. Ob Riot das reicht, ist offen |
+  | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Zu prüfen ist, was davon schon gilt und ob ein kleiner Hypervisor nötig ist |
+  | Die Erkennung bleibt geheim | der Teil des Herstellers läuft als eigenes, abgeschirmtes Programm ohne Rechte. NyuOS zeigt, was er abfragt, nicht wie er auswertet |
+  | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
 - **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
 
 ## 11. System-Apps
