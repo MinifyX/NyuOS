@@ -49,6 +49,8 @@ pub trait Disk {
     fn throw(&mut self, path: &[u16]) -> Result<Thrown, u32>;
     /// Legt etwas aus dem Papierkorb an diese Stelle zurück und ersetzt dabei nichts.
     fn restore(&mut self, thrown: &Thrown, to: &[u16]) -> Result<(), u32>;
+    /// Diese Datei gilt ab jetzt als neu. Geht es nicht, behält sie ihr altes Datum, das ist kein Fehler.
+    fn renew(&mut self, _path: &[u16]) {}
     /// Schreibt ein neues Archiv. Zurück kommt, was sich nicht lesen ließ und deshalb fehlt.
     fn pack(&mut self, _all: &[Packed], _to: &[u16], _go: Go) -> Result<Vec<(Path, u32)>, u32> {
         Err(NO_BIN)
@@ -265,8 +267,20 @@ impl Job<'_> {
         let to = if self.exists(to) { self.free_name(&folder, name(to), info.folder, false)? } else { to.to_vec() };
         if let Some(made) = self.one(from, to, info, false) {
             self.made(&made);
+            self.renew(&made, info);
         }
         Ok(())
+    }
+    /// Sonst stünde bei etwas Neuem, wann die Vorlage zuletzt geändert wurde.
+    fn renew(&mut self, path: &[u16], info: Info) {
+        let mut open = Vec::from([(path.to_vec(), info)]);
+        while let Some((path, info)) = open.pop() {
+            match (info.link, info.folder) {
+                (true, _) => {}
+                (_, true) => open.extend(self.disk.list(&path).unwrap_or_default().into_iter().map(|(name, info)| (join(&path, &name), info))),
+                _ => self.disk.renew(&path),
+            }
+        }
     }
     fn transfer(&mut self, from: &[Path], to: &[u16], moving: bool) {
         // Auf demselben Datenträger ist Verschieben ein Schritt, dann gibt es nichts zu zählen.

@@ -34,7 +34,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 
 - **Unmodified Windows programs**, 64-bit and 32-bit, among them Notepad++, 7-Zip with its file manager and PuTTY
 - **Browsers start:** Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages from the internet and play videos with sound. They still draw without a graphics card, and extensions are untested
-- **Its own desktop** with windows, taskbar or dock, start menu, search, notifications, control center and settings, sharp on high-resolution screens
+- **Its own desktop** with windows, taskbar or dock, start menu, search, notifications, control center and settings, sharp on high-resolution screens. Searching for "Task Manager" or "Paint" takes you to the matching NyuOS program
 - **Several screens** where windows and text have the same physical size on each of them
 - **Sound** with a mixer that has a slider for every program and groups them into game, chat, music and system
 - **Security:** user accounts, file permissions, a sandbox, a firewall that asks before a program goes online, and malware protection that stops programs that encrypt files in bulk. Signatures for known malware are still missing

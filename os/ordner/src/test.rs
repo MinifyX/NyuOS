@@ -15,6 +15,7 @@ struct Memory {
     /// So viele Bytes passen noch auf D.
     room: Option<usize>,
     no_bin: bool,
+    renewed: Vec<String>,
 }
 impl Memory {
     fn new(all: &[(&str, Option<&str>)]) -> Self {
@@ -55,6 +56,9 @@ impl Memory {
     }
 }
 impl Disk for Memory {
+    fn renew(&mut self, path: &[u16]) {
+        self.renewed.push(text(path));
+    }
     fn info(&mut self, path: &[u16]) -> Result<Info, u32> {
         let path = text(path);
         let data = match self.all.get(&path) {
@@ -782,6 +786,9 @@ fn fresh_from_template() {
     let done = run(&mut disk, &mut Always::new(Choice::Skip), &make(r"C:\a", r"D:\Kunde 2026"));
     assert_eq!((done.failed.len(), done.made), (0, paths(&[r"D:\Kunde 2026"])));
     assert_eq!((get(&disk, r"D:\Kunde 2026\tief\zwei.txt"), get(&disk, r"C:\a\tief\zwei.txt")), (Some("zwei!"), Some("zwei!")));
+    // Alles darin ist ab jetzt neu, die Vorlage behält ihr Datum.
+    let files = disk.all.iter().filter(|(path, data)| path.starts_with(r"D:\Kunde 2026\") && data.is_some()).count();
+    assert!(files > 1 && disk.renewed.len() == files && disk.renewed.iter().all(|path| path.starts_with(r"D:\Kunde 2026\")), "{:?}", disk.renewed);
     // Rückgängig nimmt alles wieder weg.
     run(&mut disk, &mut Always::new(Choice::Skip), &Task::Undo(done.steps));
     assert_eq!(disk.all, start().all);
