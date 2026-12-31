@@ -1410,6 +1410,7 @@ pub fn test_windows(rounds: i32) {
     test_carry();
     caret::test(THREAD, a);
     snap::test(a);
+    plans::test(a);
     let other = open(130, 160, 0, CAPTION | VISIBLE);
     capture::test_front(THREAD, a, other);
     destroy(THREAD, THREAD, other).unwrap();

@@ -86,6 +86,8 @@ pub const CAPTURE_BLACK: u32 = 1;
 pub const CAPTURE_GONE: u32 = 0x11;
 /// `NyuMarkWindow`: 1 = bleibt vor allen anderen
 pub const MARK_FRONT: u32 = 1;
+/// `NyuMarkWindow`: 1 = der Zeiger steht auf dem Knopf für Vergrößern, den das Fenster selbst zeichnet
+pub const MARK_ZOOM: u32 = 2;
 /// Als Wert: nur fragen
 pub const MARK_ASK: u32 = u32::MAX;
 

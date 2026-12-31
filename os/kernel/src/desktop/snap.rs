@@ -25,10 +25,12 @@ pub enum Zone {
     /// Rechts? Unten?
     Quarter(bool, bool),
     Third(u8),
+    /// Zwei Drittel. Rechts?
+    Wide(bool),
 }
 impl Zone {
-    const PARTS: [Self; 9] = [Self::Half(false), Self::Half(true), Self::Quarter(false, false), Self::Quarter(true, false),
-        Self::Quarter(false, true), Self::Quarter(true, true), Self::Third(0), Self::Third(1), Self::Third(2)];
+    const PARTS: [Self; 11] = [Self::Half(false), Self::Half(true), Self::Quarter(false, false), Self::Quarter(true, false),
+        Self::Quarter(false, true), Self::Quarter(true, true), Self::Third(0), Self::Third(1), Self::Third(2), Self::Wide(false), Self::Wide(true)];
     pub fn of(frame: &Rect, work: &Rect) -> Option<Self> {
         Self::PARTS.into_iter().find(|zone| zone.on(work) == *frame)
     }
@@ -40,6 +42,7 @@ impl Zone {
             Self::Whole => *work,
             Self::Half(right) => side(right),
             Self::Quarter(right, low) => if low { Rect { top: down, ..side(right) } } else { Rect { bottom: down, ..side(right) } },
+            Self::Wide(right) => Self::Third(u8::from(right)).on(work).join(&Self::Third(1 + u8::from(right)).on(work)),
             Self::Third(at) => {
                 let part = |low: i32, high: i32, at: i32| low + (high - low) * at / 3;
                 let at = i32::from(at);
@@ -69,6 +72,10 @@ pub struct Snap {
     /// Wo das Ziehen anfing, bis sich der Zeiger weit genug bewegt hat
     from: Option<(i32, i32)>,
     hint: Option<Hint>,
+    /// Fenster lassen sich nicht überall anfassen.
+    pub no_grab: bool,
+    /// Mit dieser Taste der Maus hält der Benutzer gerade eines irgendwo fest.
+    pub grabbed: Option<u8>,
 }
 
 impl Desktop {
@@ -99,6 +106,45 @@ impl Desktop {
         });
     }
 
+    /// Mit gehaltener Starttaste lässt sich ein Fenster überall anfassen: links verschiebt es, rechts zieht es an der nächsten Ecke.
+    /// Was den Bildschirm füllt, bekommt seine Klicks weiter selbst. Mit der Vorlage vom Mac gehört ⌃ dazu, denn ⌘ und Klick brauchen
+    /// dort die Programme.
+    pub fn grab(&mut self, bit: u8) -> bool {
+        let Hit::Window(id, _) = self.under else { return false };
+        if self.snap.no_grab || self.windows_key.is_none() || !matches!(bit, 1 | 2) || self.buttons != bit || self.lock.is_some() || shortcuts::template().is_mac() && self.keys[0] >> 0x11 & 1 == 0 {
+            return false;
+        }
+        let Some(window) = self.find(id).filter(|window| window.is_shown() && !window.has(DISABLED | POPUP) && !window.is_backdrop()) else { return false };
+        let (frame, (x, y)) = (window.frame, self.pointer);
+        let fixed = window.has(MAXIMIZED) || !window.has(RESIZABLE);
+        if !window.has(MAXIMIZED) && frame.meet(&self.area_on(self.screen_of(&frame))) == self.area_on(self.screen_of(&frame)) {
+            return false;
+        }
+        // Das Menü geht nachher nicht auf.
+        self.windows_key = Some(false);
+        self.activate(id);
+        self.end_capture();
+        self.snap.grabbed = Some(bit);
+        self.drag = Some(match bit {
+            1 => {
+                self.begin_snap();
+                Drag::Move(id, x - frame.left, y - frame.top)
+            }
+            _ if fixed => Drag::Ignore,
+            _ => {
+                let across = if x < (frame.left + frame.right) / 2 { 1 } else { 2 };
+                Drag::Resize(id, across | if y < (frame.top + frame.bottom) / 2 { 4 } else { 8 }, self.pointer, frame)
+            }
+        });
+        self.damage(grafik::pointer_area(self.pointer));
+        true
+    }
+    pub fn let_grabbed_go(&mut self) {
+        self.snap.grabbed = None;
+        if let Some(Drag::Move(id, ..)) = self.end_drag() {
+            self.release_snap(id);
+        }
+    }
     pub fn begin_snap(&mut self) {
         self.snap.from = Some(self.pointer);
     }
@@ -117,6 +163,8 @@ impl Desktop {
         }
         self.snap.from = None;
         let dx = (i64::from(dx) * i64::from(normal.width()) / i64::from(frame.width().max(1))) as i32;
+        // Mitten im Fenster angefasst, bleibt der Zeiger auch dort.
+        let dy = if dy < TITLE_BAR { dy } else { (i64::from(dy) * i64::from(normal.height()) / i64::from(frame.height().max(1))) as i32 };
         let dy = dy.min(normal.height() - 1);
         let new = Rect::sized(x - dx, y - dy, normal.width(), normal.height());
         if whole {
@@ -275,6 +323,26 @@ pub fn test(id: u32) {
         d.to(300, 300);
         d.buttons(0);
         assert!(d.snap.hint.is_none() && d.zone_of(&d.frame(id)).is_none());
+        // Mit der Starttaste überall: links verschiebt, rechts zieht an der nächsten Ecke. Das Programm merkt davon nichts.
+        d.set_frame(id, old).unwrap();
+        let (keyboard, hold) = (Keyboard::default(), |down| Key { code: 0x5b, scan: 1, extended: true, down, c: None, dead: None });
+        d.key(hold(true), &keyboard);
+        d.to(300, 250);
+        d.buttons(1);
+        d.to(340, 280);
+        d.buttons(0);
+        assert!(d.frame(id) == old.moved(40, 30), "{:?}", d.frame(id));
+        d.set_frame(id, old).unwrap();
+        for (from, wanted) in [((210, 130), Rect::new(190, 135, 600, 420)), ((590, 130), Rect::new(200, 135, 590, 420)), ((210, 400), Rect::new(190, 120, 600, 435)), ((590, 400), Rect::new(200, 120, 590, 435))] {
+            d.to(from.0, from.1);
+            d.buttons(2);
+            d.to(from.0 - 10, from.1 + 15);
+            d.buttons(0);
+            assert!(d.frame(id) == wanted, "{from:?}: {:?}", d.frame(id));
+            d.set_frame(id, old).unwrap();
+        }
+        d.key(hold(false), &keyboard);
+        assert!(!d.start.open && d.drag.is_none() && d.snap.grabbed.is_none());
         // Ausgeschaltet, und eines mit fester Größe
         for fixed in [false, true] {
             d.snap.off = !fixed;

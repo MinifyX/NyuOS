@@ -617,6 +617,7 @@ impl Desktop {
             part(Stage::Bar, || self.taskbar_into(canvas, cache, at));
         }
         self.launch_hint_into(canvas, cache);
+        self.plans_into(canvas);
         part(Stage::Rest, || {
             if !self.has_glass() {
                 self.notice_into(canvas, cache);

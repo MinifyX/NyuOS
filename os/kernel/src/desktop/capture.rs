@@ -111,8 +111,8 @@ impl Desktop {
         let levels: Vec<u8> = self.windows.iter().map(|w| {
             let own = root(w.id);
             match w.has(POPUP) && own == top {
-                true => 2,
-                false => u8::from(w.is_on_top() && !w.has(POPUP) || self.find(own).is_some_and(|own| own.is_on_top() && !own.is_backdrop())),
+                true => 3,
+                false => (if w.has(POPUP) { 0 } else { w.level() }).max(self.find(own).filter(|own| !own.is_backdrop()).map_or(0, Window::level)),
             }
         }).collect();
         if levels.windows(2).all(|two| two[0] <= two[1]) {
@@ -148,6 +148,17 @@ pub fn mark(process: u32, id: u32, what: u32, value: u32) -> Result<u32, Status>
                     let area = window.area();
                     desktop.damage(area);
                     desktop.settle_front(0);
+                }
+                old.into()
+            }
+            MARK_ZOOM => {
+                if new && value > 1 {
+                    return Err(Status::INVALID_PARAMETER);
+                }
+                let old = desktop.plans.zoom == Some(id);
+                if new && old != (value == 1) {
+                    desktop.plans.zoom = (value == 1).then_some(id);
+                    desktop.plans_touched();
                 }
                 old.into()
             }
@@ -202,6 +213,7 @@ pub fn read(screen: usize, pointer: bool, y: i32, row: Option<&mut Vec<grafik::C
 pub fn test(process: u32, id: u32) {
     assert!(mark(process + 1, id, MARK_CAPTURE, CAPTURE_GONE) == Err(Status::ACCESS_DENIED) && mark(process + 1, id, MARK_CAPTURE, MARK_ASK) == Ok(CAPTURE_SHOWN));
     assert!(mark(process, id, MARK_CAPTURE, 2) == Err(Status::INVALID_PARAMETER) && mark(process, id, 7, 0) == Err(Status::INVALID_PARAMETER));
+    assert!(mark(process + 1, id, MARK_ZOOM, 1) == Err(Status::ACCESS_DENIED) && mark(process, id, MARK_ZOOM, 2) == Err(Status::INVALID_PARAMETER) && mark(process, id, MARK_ZOOM, MARK_ASK) == Ok(0));
     let (kept, at) = with(|d| {
         let kept = (d.pointer, d.day.warm);
         d.activate(id);

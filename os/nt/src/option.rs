@@ -218,6 +218,8 @@ pub const OPTION_CARD: u32 = 13;
 pub const OPTION_CARET: u32 = 14;
 /// Rasten Fenster ein, die der Benutzer an den Rand zieht? 0 nein, 1 ja
 pub const OPTION_SNAP: u32 = 40;
+/// Verschiebt die Starttaste mit der Maus ein Fenster, egal wo es angefasst wird? 0 nein, 1 ja
+pub const OPTION_GRAB: u32 = 41;
 
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {

@@ -72,7 +72,7 @@ pub enum View {
     Timer,
     /// Eine Minute durchatmen
     Breath,
-    /// Wach bleiben
+    /// Wach halten
     Awake,
     /// Kacheln anpassen
     Edit,
@@ -461,7 +461,7 @@ impl Desktop {
             View::Sound => "Ton",
             View::Timer => "Timer",
             View::Breath => "Durchatmen",
-            View::Awake => "Wach bleiben",
+            View::Awake => "Wach halten",
             View::Edit => "Kacheln anpassen",
         }
     }

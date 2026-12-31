@@ -536,6 +536,8 @@ def build(selftest=False, measure=False):
         "# 192.0.2.10    drucker.example.com\r\n" + ("192.0.2.77  hosts.test  Zweiter.hosts.test # geprüft\r\n2001:db8::77 hosts.test\r\n" if selftest else "")).encode()
     # Auch `Run` ist immer da, für den Benutzer legt ihn der Kernel an.
     files["Windows/Registry/Software/Microsoft/Windows/CurrentVersion/Run"] = {}
+    # Installer lesen den Suchpfad von hier und hängen ihren Ordner an.
+    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme\0".encode("utf-16-le")
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")

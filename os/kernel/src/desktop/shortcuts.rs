@@ -365,6 +365,11 @@ impl Desktop {
                     self.turn_pin(self.active);
                 }
             }
+            Act::Plans => {
+                self.close_popup();
+                self.close_start();
+                self.toggle_plans();
+            }
             Act::Manage => self.toggle_manage(),
             Act::Files => self.open_from_keys(start::FILES),
             Act::Settings => self.open_from_keys(start::SETTINGS),

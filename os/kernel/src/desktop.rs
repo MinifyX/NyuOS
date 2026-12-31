@@ -52,6 +52,7 @@ pub mod shortcuts;
 pub mod screens;
 pub mod shows;
 mod snap;
+mod plans;
 pub mod sound;
 pub mod start;
 mod tabs;
@@ -236,7 +237,11 @@ struct Window {
 }
 impl Window {
     fn is_on_top(&self) -> bool {
-        self.front || self.pinned
+        self.level() > 0
+    }
+    /// Kleine Karten der Programme liegen auch vor einem angehefteten Fenster, sonst sähe man sie nicht.
+    fn level(&self) -> u8 {
+        if self.front { 2 } else { u8::from(self.pinned) }
     }
     fn has(&self, flag: u32) -> bool {
         self.style & flag != 0
@@ -360,6 +365,8 @@ enum Hit {
     Pill(u32, notice::Part),
     /// Karte oder kleines Fenster vom Wohlbefinden
     Care(care::Spot),
+    /// Karte mit den Aufteilungen, und welches Feld in welchem Bild
+    Plan(Option<(u8, u8)>),
     Window(u32, Part),
 }
 /// Was die gedrückte linke Taste gerade tut
@@ -432,6 +439,7 @@ struct Desktop {
     /// Zeigt, wo gerade geschrieben wird.
     caret: caret::Caret,
     snap: snap::Snap,
+    plans: plans::Plans,
     keys: [u64; 4],
     /// Die Windows-Taste ist unten, und noch keine andere kam dazu.
     windows_key: Option<bool>,
@@ -660,6 +668,7 @@ fn open(screen: Framebuffer, log: &str) {
         carried: None,
         caret: caret::Caret::default(),
         snap: snap::Snap::default(),
+        plans: plans::Plans::default(),
         hover: 0,
         under: Hit::Nothing,
         pointer: (width / 2, height / 2),
@@ -772,7 +781,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap(), desktop.animate_plans()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1555,6 +1564,9 @@ impl Desktop {
         if let Some(hit) = self.hit_pill(x, y) {
             return hit;
         }
+        if let Some(hit) = self.hit_plans(x, y) {
+            return hit;
+        }
         if let Some(hit) = self.hit_care(x, y) {
             return hit;
         }
@@ -1678,6 +1690,7 @@ impl Desktop {
                 _ => {}
             }
         }
+        self.plans_touched();
         // Der Zeiger sieht über Kanten anders aus.
         self.damage(grafik::pointer_area(self.pointer));
     }
@@ -1705,7 +1718,13 @@ impl Desktop {
     }
 
     fn press(&mut self, bit: u8, message: u32) {
+        if self.snap.grabbed.is_some() {
+            return;
+        }
         self.dropped = None;
+        if !matches!(self.under, Hit::Plan(_)) {
+            self.close_plans();
+        }
         if matches!(self.under, Hit::Popup(_)) {
             if bit == 1 {
                 self.drag = Some(Drag::Ignore);
@@ -1730,6 +1749,9 @@ impl Desktop {
             if !inside {
                 self.end_capture();
             }
+        }
+        if self.grab(bit) {
+            return;
         }
         if bit != 1 || self.capture != 0 {
             self.right = (self.capture == 0).then_some(hit);
@@ -1758,6 +1780,7 @@ impl Desktop {
             Hit::Notice(part) => self.press_notice(part),
             Hit::Pill(entry, part) => self.press_pill(entry, part),
             Hit::Care(spot) => self.press_care(spot),
+            Hit::Plan(field) => self.press_plan(field),
             Hit::Menu(Some(at)) => self.choose(at),
             Hit::Dock(i) => self.press_dock(i),
             Hit::Taskbar(id) => self.press_slot(id),
@@ -1800,6 +1823,12 @@ impl Desktop {
     }
 
     fn release(&mut self, bit: u8, message: u32) {
+        if let Some(grabbed) = self.snap.grabbed {
+            if grabbed == bit {
+                self.let_grabbed_go();
+            }
+            return;
+        }
         if bit == 1 {
             self.drop_carried();
             self.start.ring.release(time::now());
@@ -1935,6 +1964,13 @@ impl Desktop {
         } else {
             self.keys[word] &= !bit;
             self.seen[word] &= !bit;
+        }
+        if key.down && self.has_plans() && !matches!(key.code, 0x10..=0x12 | 0x5b | 0x5c | 0xa0..=0xa5) && self.shortcut_of(&key, keyboard) != Some(Act::Plans) {
+            self.close_plans();
+            if key.code == 0x1b {
+                self.held[word] |= bit;
+                return;
+            }
         }
         if self.shortcut_key(&key, keyboard, repeated) {
             return;
@@ -2449,6 +2485,7 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
         }
         (OPTION_CARET, 0 | 1) => return with(|desktop| desktop.caret.off = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_SNAP, 0 | 1) => return with(|desktop| desktop.snap.off = value == 0).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_GRAB, 0 | 1) => return with(|desktop| desktop.snap.no_grab = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CARD, 0 | 1) => card::WANTED.store(value == 1, Relaxed),
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),

@@ -38,7 +38,7 @@ impl Tile {
             Watch => "Stoppuhr",
             Alarm => "Wecker",
             Breath => "Durchatmen",
-            Awake => "Wach bleiben",
+            Awake => "Wach halten",
         }
     }
     fn color(self) -> grafik::Color {
@@ -669,6 +669,11 @@ impl Desktop {
 #[cfg(feature = "selftest")]
 pub(super) fn test(d: &mut Desktop) {
     use crate::desktop::notice::next_ring;
+    // Kein Name wird abgeschnitten.
+    for tile in ALL {
+        let room = TILE_WIDE - INNER - CIRCLE - 10 - if matches!(tile.part(), Part::Open(_)) { 32 } else { 10 };
+        assert!(BOLD.width(tile.name(), TEXT_SIZE) <= room, "{} braucht {} statt {room}", tile.name(), BOLD.width(tile.name(), TEXT_SIZE));
+    }
     let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
     let click = |d: &mut Desktop, part: Part| {
         let (x, y) = middle(d.control_place(part).unwrap());

@@ -14,7 +14,7 @@ pub const HEART: &[Stroke] = &[Stroke::Curve([(100, 165), (100, 165), (35, 126),
     Stroke::Curve([(165, 82), (165, 126), (100, 165), (100, 165)])];
 /// Durchatmen: Kreise, die größer werden
 pub const BREEZE: &[Stroke] = &[Stroke::Dot((100, 100), 24), Stroke::Arc((100, 100), 48, 0, 360), Stroke::Arc((100, 100), 76, 0, 360)];
-/// Wach bleiben: eine Tasse, die dampft
+/// Wach halten: eine Tasse, die dampft
 pub const CUP: &[Stroke] = &[Stroke::Line(&[(38, 80), (142, 80), (142, 128)]), Stroke::Line(&[(38, 80), (38, 128)]), Stroke::Arc((106, 128), 36, 90, 90), Stroke::Line(&[(106, 164), (74, 164)]),
     Stroke::Arc((74, 128), 36, 180, 90), Stroke::Arc((142, 106), 22, 0, 180), Stroke::Line(&[(72, 34), (72, 56)]), Stroke::Line(&[(108, 34), (108, 56)])];
 const CAMERA: &[Stroke] = &[Stroke::Line(&[(66, 32), (134, 32)]), Stroke::Arc((134, 66), 34, 0, 90), Stroke::Line(&[(168, 66), (168, 134)]), Stroke::Arc((134, 134), 34, 90, 90), Stroke::Line(&[(134, 168), (66, 168)]),

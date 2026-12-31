@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Fenster, die immer vorn bleiben, und solche, die auf Aufnahmen des Bildschirms fehlen
 use crate::*;
-use nt::window::{CAPTURE_BLACK, CAPTURE_GONE, CAPTURE_SHOWN, MARK_ASK, MARK_CAPTURE, MARK_FRONT};
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use nt::window::{CAPTURE_BLACK, CAPTURE_GONE, CAPTURE_SHOWN, MARK_ASK, MARK_CAPTURE, MARK_FRONT, MARK_ZOOM};
 
 pub const WS_EX_TOPMOST: u32 = 8;
 const TOPMOST: u64 = -1i64 as u64;
@@ -19,6 +20,22 @@ pub fn set_front(handle: u64, front: bool) {
     let kernel = window.kernel;
     drop(state);
     unsafe { NyuMarkWindow(kernel, MARK_FRONT, front.into(), &mut 0) };
+}
+/// Auf dem Knopf für Vergrößern klappt der Schreibtisch die Karte mit den Aufteilungen auf. Zeichnet ein Programm ihn selbst, verrät es uns
+/// nur mit HTMAXBUTTON, wo er liegt.
+pub fn over_zoom(handle: u64, over: bool) {
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let new = if over { handle } else { 0 };
+    let old = LAST.swap(new, Relaxed);
+    if old == new {
+        return;
+    }
+    for (handle, on) in [(old, 0), (new, 1)] {
+        let kernel = state().windows.get(&handle).filter(|window| !window.is_child()).map(|window| window.kernel);
+        if let Some(kernel) = kernel {
+            unsafe { NyuMarkWindow(kernel, MARK_ZOOM, on, &mut 0) };
+        }
+    }
 }
 /// Was `SetWindowPos` hinter `after` stellt. Wen das Fenster besitzt, der geht mit.
 pub fn place(handle: u64, after: u64) {

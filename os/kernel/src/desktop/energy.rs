@@ -25,7 +25,7 @@ impl Plan {
     }
 }
 
-/// „Wach bleiben“: Solange es gilt, geht der Bildschirm nicht aus, und gesperrt wird nur von Hand.
+/// „Wach halten“: Solange es gilt, geht der Bildschirm nicht aus, und gesperrt wird nur von Hand.
 #[derive(Clone, PartialEq)]
 pub struct Awake {
     /// So viele Minuten waren gewählt, 0 = bis zum Ausschalten.
@@ -317,7 +317,7 @@ pub fn test() {
         assert!(d.wakes_by_mouse(click(still, 1)).is_some_and(|event| event.buttons == 1));
         d.wakes_by_mouse(click(still, 0));
 
-        // Wach bleiben: Erst danach zählt die Zeit wieder, und die letzte Eingabe bleibt, wann sie war.
+        // Wach halten: Erst danach zählt die Zeit wieder, und die letzte Eingabe bleibt, wann sie war.
         d.set_plan(Plan(1 | 2 * ENERGY_LOCK_ONE));
         let (long, clock) = (d.sound_long(), time::now());
         d.stay_awake(Some(30));
