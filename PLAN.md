@@ -706,6 +706,19 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 - **Unser Beitrag:** Secure Boot, TPM-gestützter Nachweis eines unveränderten Systems (Remote Attestation), signierte Kernel-Images und Speicherschutz per IOMMU früh einplanen. Damit gäbe es eine Grundlage, um Anti-Cheat-Anbieter um offizielle Unterstützung zu bitten.
 - **Bis dahin:** Windows im Dual-Boot für Valorant.
 
+### Spielschutz: ein fester Platz für Anti-Cheat (Mini, 31.12.2026)
+
+Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Fremder Code kommt dafür nicht in den Kernel. Der Kernel bewacht das Spiel selbst und gibt darüber Auskunft.
+
+- **Was ein Spiel verlangen darf:** Kein anderes Programm liest oder ändert seinen Speicher, hängt sich an oder schiebt Code hinein. Auch ein Administrator nicht, solange das Spiel läuft. Bedienungshilfen, Aufnahme und Overlays bekommen dafür eigene, erlaubte Wege
+- **Was das Anti-Cheat erfährt:** welche Bibliotheken im eigenen Spiel stecken, abgewehrte Zugriffe darauf, ob Eingaben von einem Gerät oder einem Programm kommen und ob NyuOS unverändert ist
+- **Was es nie sieht:** andere Programme, Dateien, Fenster, den Bildschirm außerhalb des Spiels und Seriennummern. Statt einer Gerätenummer gibt es eine eigene Kennung je Hersteller, die eine Neuinstallation übersteht, damit Sperren halten, und mit der sich niemand über Spiele hinweg verfolgen lässt
+- **Wann es läuft:** nur mit dem Spiel, nie beim Start des PCs. In der Leiste steht ein Zeichen, und eine Seite zeigt, was abgefragt wurde. Vor dem ersten Mal fragt NyuOS
+- **Der Nachweis:** Das TPM unterschreibt, dass Startmanager und Kernel die signierten von NyuOS sind und welche Treiber seit dem Start liefen. Wer NyuOS selbst baut oder ändert, darf das weiter, bekommt aber diesen Nachweis nicht. Die IOMMU hält Geräte vom Speicher des Spiels fern
+- **Voraussetzungen:** TPM (E4), Secure Boot mit anerkannter Signatur, IOMMU, 3D für Spiele
+- **Grenze:** Vanguard selbst läuft damit nicht, es ist ein Treiber für den Kernel von Windows. Riot müsste diese Schnittstelle unterstützen. Dasselbe gilt für Easy Anti-Cheat und BattlEye, die für Proton schon eine Fassung ohne Kernel-Treiber haben und deshalb zuerst gefragt werden. NyuOS täuscht nie Windows vor
+- **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+
 ## 11. System-Apps
 
 Fest eingeplant: ein Windows-ähnlicher Datei-Explorer und ein Systemmonitor, der die Aufgaben des Task-Managers von Windows übernimmt. Beide laufen als normale Programme über dem Kernel. Deshalb sind dort auch GPLv3 und Apache 2.0 möglich, die im Kernel ausgeschlossen sind.
