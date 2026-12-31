@@ -237,3 +237,13 @@ calm.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
 calm.onchange = () => page.classList.toggle("ruhe", calm.checked);
 calm.onchange();
 paint(false);
+
+// Fertige Aufteilungen: Das Fenster gleitet auf das gewählte Feld.
+const places = all("[data-platz]");
+for (const place of places) {
+  place.onclick = () => {
+    const window = $(".flaeche i").style;
+    [window.left, window.top, window.width, window.height] = place.dataset.platz.split(" ").map((part) => part + "%");
+    for (const other of places) other.setAttribute("aria-pressed", other === place);
+  };
+}

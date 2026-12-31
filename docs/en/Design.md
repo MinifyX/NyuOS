@@ -54,6 +54,7 @@ Motion answers something a person did, or shows that the system is waiting.
 - A check mark is written in 380 ms as if with a pen, first the short stroke, then the long one. It disappears right away.
 - A progress bar shows the share of time, not of bytes, and never goes back while copying. One sentence below says how long it will take, as a range when in doubt.
 - The rainbow runs through the bar once in 1.1 s, at most every 3 s and only when something really got done.
+- A window glides into its place when it snaps. Before that, an area in your own color shows where it will land, and the maximize button offers six ready-made layouts.
 - Motion never holds you up. Typing and clicking work right away, even in the middle of it.
 - With "Weniger Bewegung" (reduce motion) in the settings it goes away.
 
