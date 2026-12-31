@@ -327,6 +327,16 @@ static ORDERS: Mutex<VecDeque<(String, String, bool)>> = Mutex::new(VecDeque::ne
 pub fn next_order() -> Option<(String, String, bool)> {
     ORDERS.lock().pop_front()
 }
+/// Startet ein Programm von NyuOS mit diesen Angaben.
+pub fn order(path: &str, arguments: &str) {
+    let mut orders = ORDERS.lock();
+    if orders.len() < 8 {
+        super::launch::choose(Some(path));
+        orders.push_back((path.into(), arguments.into(), false));
+    }
+    drop(orders);
+    start::WANTED.signal();
+}
 /// Der Benutzer möchte eine Datei auswählen.
 static BROWSE: AtomicBool = AtomicBool::new(false);
 pub fn wants_browse() -> bool {

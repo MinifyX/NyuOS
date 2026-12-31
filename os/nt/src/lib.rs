@@ -461,6 +461,8 @@ macro_rules! syscalls {
             203 NyuReadSound;
             204 NyuMicrophone;
             205 NyuCaret;
+            220 NyuCapture;
+            221 NyuMarkWindow;
         }
     };
 }

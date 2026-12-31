@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Fenster: Verweise im Text (SysLink), Menüs und Dialoge, die sich selbst verschieben
-use crate::api::{GetMessageW, GetTickCount64, PeekMessageW, DispatchMessageW, Sleep, HEAD};
+use crate::api::{GetLastError, GetMessageW, GetTickCount64, PeekMessageW, DispatchMessageW, Sleep, HEAD};
 use crate::{say, wide, LoadLibraryA};
 use alloc::{string::String, vec::Vec};
 use core::sync::atomic::{AtomicI32, Ordering::Relaxed};
@@ -11,6 +11,8 @@ use gui::{template::Template, *};
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
     fn GetMenu(window: u64) -> u64;
+    fn SetWindowDisplayAffinity(window: u64, how: u32) -> i32;
+    fn GetWindowDisplayAffinity(window: u64, how: *mut u32) -> i32;
     fn SetLayeredWindowAttributes(window: u64, key: u32, alpha: u8, flags: u32) -> i32;
     fn GetLayeredWindowAttributes(window: u64, key: *mut u32, alpha: *mut u8, flags: *mut u32) -> i32;
     fn UpdateLayeredWindow(window: u64, screen: u64, place: *const [i32; 2], extent: *const [i32; 2], source: u64,
@@ -346,6 +348,31 @@ unsafe extern "system" fn dialog(handle: u64, message: u32, _first: u64, _second
     EndDialog(handle, i64::from(places == [(0, 50), (60, 5000), (-32000, -32000), (70, 40)]) + 1);
     1
 }
+/// Immer vorn und nicht auf Aufnahmen. Gemessen am selben Ablauf unter Windows.
+unsafe fn marks(window: u64) {
+    let set = |handle, how| (SetWindowDisplayAffinity(handle, how) == 1).then_some(0).unwrap_or_else(|| GetLastError());
+    let get = |handle| {
+        let mut how = 77;
+        if GetWindowDisplayAffinity(handle, &mut how) == 1 { Ok(how) } else { Err(GetLastError()) }
+    };
+    let seen = [0, 1, 0x10, 0x11, 0].map(|how| (set(window, how), get(window)));
+    assert!(seen == [(0, Ok(0)), (0, Ok(1)), (0, Ok(0x10)), (0, Ok(0x11)), (0, Ok(0))], "{seen:?}");
+    let make = |style: u32, parent: u64| CreateWindowExW(0, wide("STATIC").as_ptr(), wide("").as_ptr(), style, 0, 0, 50, 50, parent, 0, 0, 0);
+    let (child, owned) = (make(0x4000_0000, window), make(0x8000_0000, window));
+    let wrong = (set(window, 2), set(child, 1), get(child), set(0, 1), get(0), set(0x1234, 1));
+    assert!(wrong == (87, 87, Err(87), 1400, Err(1400), 1400) && GetWindowDisplayAffinity(window, core::ptr::null_mut()) == 0 && GetLastError() == 998, "{wrong:?}");
+    let front = || [window, owned].map(|handle| GetWindowLongPtrW(handle, -20) & 8 != 0);
+    let put = |handle, after: i64, flags| {
+        SetWindowPos(handle, after as u64, 0, 0, 0, 0, 3 | flags);
+        front()
+    };
+    let seen = [front(), put(window, -1, 0x10), put(window, 0, 0), put(window, -2, 4), put(window, 1, 0x10), put(owned, -1, 0x10), put(window, -1, 0x10), put(window, -2, 0x10)];
+    assert!(seen == [[false; 2], [true; 2], [true; 2], [true; 2], [false; 2], [false, true], [true; 2], [false; 2]], "{seen:?}");
+    SetWindowLongPtrW(window, -20, GetWindowLongPtrW(window, -20) | 8);
+    assert!(front() == [false; 2], "Vorn geht nur mit SetWindowPos");
+    DestroyWindow(child);
+    DestroyWindow(owned);
+}
 unsafe fn layers(window: u64) {
     const LAYERED: i64 = 0x8_0000;
     let get = || {
@@ -540,6 +567,7 @@ pub unsafe fn run() {
     tabs(window);
     looks(window);
     layers(window);
+    marks(window);
     pictures(name.as_ptr());
     shaped(name.as_ptr());
     frames();

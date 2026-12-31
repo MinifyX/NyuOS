@@ -391,6 +391,7 @@ pub unsafe fn create(new: New) -> u64 {
         (handle, class)
     };
     image::show_icon(handle);
+    marks::created(handle);
     if ex_style & 0x10 != 0 {
         files::changed(handle);
     }
@@ -612,6 +613,9 @@ pub unsafe extern "system" fn SetWindowPos(handle: u64, after: u64, x: i32, y: i
     if flags & (SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW) == 0 && after != 1 {
         change |= kernel::SET_ACTIVE;
     }
+    if flags & SWP_NOZORDER == 0 {
+        marks::place(handle, after);
+    }
     let result = done(NtUserSetWindowPos(id, &[x, y, width, height], change));
     if flags & SWP_FRAMECHANGED != 0 {
         frame::ask(handle, false);
@@ -803,7 +807,9 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
             window.style = value as u32 & !WS_VISIBLE | window.style & WS_VISIBLE;
         }
         -20 => {
-            window.ex_style = value as u32;
+            // Ob es vorn bleibt, ändert nur `SetWindowPos`.
+            let kept = if window.is_child() { 0 } else { marks::WS_EX_TOPMOST };
+            window.ex_style = value as u32 & !kept | window.ex_style & kept;
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
                 unsafe { NyuSetWindowOpacity(window.kernel, 255, window.depth()) };
                 redraw = true;

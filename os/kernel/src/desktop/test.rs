@@ -1397,6 +1397,12 @@ pub fn test_windows(rounds: i32) {
     test_start(a, &messages);
     test_carry();
     caret::test(THREAD, a);
+    let other = open(130, 160, 0, CAPTION | VISIBLE);
+    capture::test_front(THREAD, a, other);
+    destroy(THREAD, THREAD, other).unwrap();
+    on(&mut |d| d.activate(a));
+    capture::test(THREAD, a);
+    messages();
     test_spy(a);
     test_many();
     test_opacity();

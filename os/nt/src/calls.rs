@@ -37,6 +37,10 @@ macro_rules! calls {
             pub fn NyuSetCarried(window: u32, pixels: *const u32, size: *const [i32; 4]) -> $crate::Status;
             /// Hier wird in diesem Fenster gerade geschrieben: der Schreibstrich, gezählt ab der Ecke des Inhalts. Ohne `line` nirgends.
             pub fn NyuCaret(window: u32, line: *const [i32; 4]) -> $crate::Status;
+            /// Aufnahmen vom Bildschirm, nur für „Bildschirmfoto“, siehe `CAPTURE_TAKE`. `count` zählt Punkte.
+            pub fn NyuCapture(action: u32, screen: u32, pixels: *mut u32, count: u64, result: *mut [i32; 4]) -> $crate::Status;
+            /// Siehe `MARK_CAPTURE`. Nach `old` kommt, was bisher galt.
+            pub fn NyuMarkWindow(window: u32, what: u32, value: u32, old: *mut u32) -> $crate::Status;
             pub fn NtDuplicateObject(from: u64, handle: u64, to: u64, target: *mut u64, access: u32,
                 attributes: u32, options: u32) -> $crate::Status;
             pub fn NtQuerySystemTime(time: *mut u64) -> $crate::Status;

@@ -131,6 +131,8 @@ pub fn next_chosen() -> Option<String> {
 pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
+/// Mit `/bereich`, `/bildschirm` oder `/fenster` nimmt es gleich auf.
+pub const SHOT: &str = r"C:\Programme\Bildschirmfoto.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
