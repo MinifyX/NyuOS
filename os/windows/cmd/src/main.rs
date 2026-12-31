@@ -7,6 +7,7 @@ use client as _; // Speicher und Panik
 
 mod builtin;
 mod files;
+mod guess;
 mod math;
 mod nyu;
 mod parse;

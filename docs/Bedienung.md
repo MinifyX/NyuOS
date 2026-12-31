@@ -139,6 +139,8 @@ Meldungen von NyuOS selbst stehen nicht darin, sondern im Protokoll. Scheitert e
 
 Mit `|` gibst du die Ausgabe an das nächste Programm weiter, zum Beispiel `dir | find "txt"`. Mit `>` landet sie in einer Datei, mit `>>` an deren Ende. `<` liest aus einer Datei, `2>` nimmt nur die Fehlermeldungen.
 
+Vertippst du dich, fragt die Konsole „Meintest du …?“. Enter auf der leeren Zeile nimmt den Vorschlag, die Tabulatortaste setzt ihn zum Nachbessern ein. Befehle, die etwas löschen, überschreiben oder beenden, nennt sie nur, die tippst du selbst noch einmal.
+
 Tasten in der Konsole:
 
 | Tasten | Was passiert |

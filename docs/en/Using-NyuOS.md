@@ -139,6 +139,8 @@ Messages from NyuOS itself are not shown there, they go to the log. When a progr
 
 With `|` you pass the output to the next program, for example `dir | find "txt"`. With `>` it goes into a file, with `>>` to the end of it. `<` reads from a file, `2>` takes only the error messages.
 
+If you mistype a command, the console asks "Meintest du …?" (Did you mean …?). Enter on the empty line takes the suggestion, the Tab key puts it in the line so you can fix it. Commands that delete, overwrite or stop something are only named, you have to type those again yourself.
+
 Keys in the console:
 
 | Keys | What happens |
