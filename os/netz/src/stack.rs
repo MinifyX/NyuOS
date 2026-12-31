@@ -3,7 +3,7 @@
 //!
 //! Zwei Wege bringen Pakete herein: die Leitung und der Rechner selbst. Welcher es war, steht an jedem Paket dabei, und nur
 //! danach richtet sich die Firewall.
-use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, firewall::{may_enter, may_leave, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
+use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, filter::{Flow, Guard, Verdict, Why}, firewall::{may_enter, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
     wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, watch::{Sign, Watch}, Error};
 use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, string::String, vec::Vec};
 
@@ -194,10 +194,14 @@ pub struct Stack {
     /// Pakete an diesen Rechner selbst
     inner: VecDeque<Vec<u8>>,
     number: u16,
+    /// Wann er zuletzt lief. Genauer braucht es „Zuletzt“ bei einer Regel nicht.
+    now: u64,
     /// Von außen abgewiesene Pakete
     pub refused: u64,
     /// Was jeder Besitzer von Anschlüssen empfangen und gesendet hat, in Bytes
     pub passed: BTreeMap<u32, [u64; 2]>,
+    /// Die eigenen Regeln des Benutzers
+    pub guard: Guard,
     /// Antwortet das Internet?
     pub outside: Outside,
     /// Dasselbe je Gegenstelle, für den Netzwerkverlauf und nur, solange er läuft
@@ -228,7 +232,7 @@ impl Stack {
     pub fn new(mac: Mac, random: fn() -> u32, line: bool) -> Self {
         Stack { mac, random, config: None, line, host: None, called: String::new(), look: None, dhcp: line.then(|| Dhcp::new(random(), None)), manual: None, trial: None, line_since: 0, watch: Watch::default(),
             six: line.then(|| Box::new(Discovery::new(mac, random))), sockets: Vec::new(), neighbours: Vec::new(), router: None,
-            frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, refused: 0, passed: BTreeMap::new(), outside: Outside::default(), meter: Meter::default(), rooms: BTreeMap::new(),
+            frames: VecDeque::new(), inner: VecDeque::new(), number: random() as u16, now: 0, refused: 0, passed: BTreeMap::new(), guard: Guard::default(), outside: Outside::default(), meter: Meter::default(), rooms: BTreeMap::new(),
             plenty: || true }
     }
 
@@ -294,27 +298,64 @@ impl Stack {
     pub fn permit(&mut self, owner: u32, permission: Permission) {
         for socket in self.sockets.iter_mut().flat_map(|(_, socket)| socket).filter(|socket| socket.owner == owner) {
             socket.permission = permission;
-            match &mut socket.role {
-                Role::Connection(connection) if !connection.entered && !may_leave(permission, connection.inside) => connection.abort(Error::Denied, false),
-                Role::Datagrams { contacts, held, .. } if permission != Permission::Allowed => {
-                    contacts.clear();
-                    held.clear();
+            if let (Role::Datagrams { held, .. }, true) = (&mut socket.role, permission != Permission::Allowed) {
+                held.clear();
+            }
+        }
+        self.rejudge(Some(owner), false);
+    }
+    /// Sieht nach neuen Regeln alles durch, was schon läuft. Was nicht mehr darf, endet sofort. `owner`: nur dieser Prozess.
+    /// `asks`: Wer noch auf die Antwort des Benutzers wartet, wartet weiter.
+    pub fn rejudge(&mut self, owner: Option<u32>, asks: bool) {
+        for at in 0..self.sockets.len() {
+            let Some(socket) = self.sockets[at].1.as_ref().filter(|socket| owner.is_none_or(|owner| owner == socket.owner)) else { continue };
+            match &socket.role {
+                Role::Connection(connection) if connection.state != State::Dead => {
+                    let verdict = self.judge(socket, true, connection.entered, connection.local.port, connection.remote, connection.inside);
+                    let waits = asks && verdict == Verdict::Ask && connection.state == State::Connecting;
+                    if let (false, false, Some(Socket { role: Role::Connection(connection), .. })) = (waits, verdict.passes(), &mut self.sockets[at].1) {
+                        connection.abort(Error::Denied, false);
+                    }
+                }
+                Role::Datagrams { contacts, callers, .. } if !contacts.is_empty() || !callers.is_empty() => {
+                    let keep = |all: &[(Address, u64)], incoming: bool| -> Vec<(Address, u64)> {
+                        // Wer von diesem Rechner selbst kam, steht nur im Raum eines Agenten dabei.
+                        all.iter().filter(|(to, _)| self.is_own(to.ip) || self.judge(socket, false, incoming, socket.local.port, *to, false).passes()).copied().collect()
+                    };
+                    let new = (keep(contacts, false), keep(callers, true));
+                    if let Some(Socket { role: Role::Datagrams { contacts, callers, .. }, .. }) = &mut self.sockets[at].1 {
+                        (*contacts, *callers) = new;
+                    }
                 }
                 _ => {}
             }
         }
+    }
+    /// Darf dieser Anschluss mit dieser Gegenseite reden? Was den Rechner nicht verlässt, darf immer.
+    fn judge(&self, socket: &Socket, tcp: bool, incoming: bool, own: u16, peer: Address, inside: bool) -> Verdict {
+        if inside {
+            return Verdict::Pass(Why::Yes);
+        }
+        self.guard.judge(socket.owner, socket.permission, socket.open, &Flow { incoming, tcp, own, peer, near: self.is_near(peer.ip) })
+    }
+    /// Wartet in diesem Prozess noch etwas darauf, dass der Benutzer es hinauslässt? Oft reicht dafür schon eine eigene Regel.
+    pub fn is_asking(&self, owner: u32) -> bool {
+        self.sockets.iter().flat_map(|(_, socket)| socket).filter(|socket| socket.owner == owner).any(|socket| {
+            let asks = |tcp: bool, to: Address, inside: bool| self.judge(socket, tcp, false, socket.local.port, to, inside) == Verdict::Ask;
+            match &socket.role {
+                Role::Connection(connection) => connection.state == State::Connecting && asks(true, connection.remote, connection.inside),
+                Role::Datagrams { held, .. } => held.iter().any(|(to, _)| asks(false, *to, false)),
+                _ => false,
+            }
+        })
     }
     /// Darf dieser Prozess Verbindungen von außen annehmen? Bei einem Nein enden auch die bestehenden sofort.
     pub fn admit(&mut self, owner: u32, open: bool) {
         for socket in self.sockets.iter_mut().flat_map(|(_, socket)| socket).filter(|socket| socket.owner == owner) {
             // In den Raum eines Agenten kommt von außen niemand.
             socket.open = open && socket.room == 0;
-            match &mut socket.role {
-                Role::Connection(connection) if connection.entered && !socket.open => connection.abort(Error::Denied, false),
-                Role::Datagrams { callers, .. } if !socket.open => callers.clear(),
-                _ => {}
-            }
         }
+        self.rejudge(Some(owner), true);
     }
     /// Dieser neue Anschluss gehört in den Raum eines Agenten. Heraus kommt er nicht mehr.
     pub fn confine(&mut self, id: Id, room: u32) -> Result<(), Error> {
@@ -392,6 +433,7 @@ impl Stack {
     /// Der Prozess ist zu Ende. Hat ein anderer noch einen seiner Anschlüsse, kommt der damit nicht mehr nach außen.
     pub fn ended(&mut self, owner: u32) {
         self.passed.remove(&owner);
+        self.guard.forget(owner);
         for socket in self.sockets.iter_mut().flat_map(|(_, socket)| socket).filter(|socket| socket.owner == owner) {
             socket.owner = 0;
             match &mut socket.role {
@@ -455,7 +497,7 @@ impl Stack {
         Ok((v4(config.ip), false))
     }
     /// Gehört diese Adresse zu einem Gerät im eigenen Netz, also ohne Umweg über den Router? Antworten gehen dann auch nur dorthin.
-    fn is_near(&self, ip: u128) -> bool {
+    pub fn is_near(&self, ip: u128) -> bool {
         self.way(ip).is_ok_and(|(_, inside)| !inside) && hop(self.config, &self.six, ip) == Some(ip)
     }
     fn is_stream(&self, socket: &Socket) -> bool {
@@ -513,19 +555,36 @@ impl Stack {
         if !self.socket(id)?.family.covers(own, to.ip) && !fixed || fixed && (!self.is_own(own) || as_v4(own).is_some() != to.is_v4()) {
             return Err(Error::Unreachable);
         }
-        let socket = self.socket(id)?;
         // Wer sich auf eine Adresse festgelegt hat, kommt von ihr nicht auf den anderen Weg.
         if fixed && !inside && is_loopback(own) {
             return Err(Error::Unreachable);
         }
-        if !answers && !may_leave(socket.permission, inside) {
-            return Err(if socket.permission == Permission::Denied { Error::Denied } else { Error::Asking });
+        if !answers {
+            self.may_out(id, to, inside)?;
         }
-        if socket.local.port == 0 {
+        if self.socket(id)?.local.port == 0 {
             self.bind(id, Address::default())?;
         }
         let local = self.socket(id)?.local;
         Ok((Address { ip: if fixed { local.ip } else { ip }, port: local.port }, inside))
+    }
+    /// `Asking`: Erst muss der Benutzer gefragt werden.
+    fn may_out(&mut self, id: Id, to: Address, inside: bool) -> Result<(), Error> {
+        let now = self.now;
+        let near = !inside && self.is_near(to.ip);
+        let socket = self.socket(id)?;
+        if inside {
+            return Ok(());
+        }
+        let flow = Flow { incoming: false, tcp: !matches!(socket.role, Role::Datagrams { .. }), own: socket.local.port, peer: to, near };
+        let (owner, permission) = (socket.owner, socket.permission);
+        let verdict = self.guard.judge(owner, permission, false, &flow);
+        self.guard.note(now, owner, &flow, verdict);
+        match verdict {
+            Verdict::Pass(_) => Ok(()),
+            Verdict::Ask => Err(Error::Asking),
+            Verdict::Block(_) => Err(Error::Denied),
+        }
     }
     /// Beginnt eine Verbindung. Ob sie zustande kommt, zeigt später der Zustand.
     pub fn connect(&mut self, id: Id, to: Address) -> Result<(), Error> {
@@ -555,9 +614,15 @@ impl Stack {
             _ => {}
         }
         let socket = self.socket(id)?;
-        let (stream, unknown) = (!matches!(socket.role, Role::Datagrams { .. }), socket.permission == Permission::Unknown);
-        let room = socket.room;
-        let (local, inside) = self.source(id, to, !stream || soon && unknown)?;
+        let (stream, room) = (!matches!(socket.role, Role::Datagrams { .. }), socket.room);
+        let mut asks = false;
+        let (local, inside) = match self.source(id, to, !stream) {
+            Err(Error::Asking) if soon => {
+                asks = true;
+                self.source(id, to, true)?
+            }
+            result => result?,
+        };
         // Bei UDP geht jetzt noch nichts hinaus, geprüft wird dann jedes Paket.
         if stream && room != 0 {
             self.check_room(room, to, None)?;
@@ -580,7 +645,7 @@ impl Stack {
                 *role = Role::Connection(Box::new(connection));
             }
         }
-        Ok(stream && unknown && !inside)
+        Ok(asks)
     }
     /// Nimmt Verbindungen von Programmen auf diesem Rechner an. Von außen kommen nur welche, wenn der Benutzer es erlaubt hat.
     pub fn listen(&mut self, id: Id, most: usize) -> Result<(), Error> {
@@ -764,7 +829,8 @@ impl Stack {
         if room != 0 && !answers {
             self.check_room(room, to, Some(bytes))?;
         }
-        if !inside && self.socket(id)?.permission == Permission::Allowed {
+        // Die Antwort an jemanden, der von sich aus kam, macht ihn nicht zu einem, den das Programm gefragt hat.
+        if !inside && !answers || !inside && self.may_out(id, to, inside).is_ok() {
             let Role::Datagrams { contacts, .. } = &mut self.socket(id)?.role else { return Err(Error::Invalid) };
             contacts.retain(|&(address, since)| address != to && now < since + ANSWER_TIME);
             if contacts.len() >= MOST_CONTACTS {
@@ -794,9 +860,16 @@ impl Stack {
     /// Der Benutzer hat Ja gesagt: Was liegen blieb, geht hinaus.
     fn release(&mut self, now: u64) {
         for at in 0..self.sockets.len() {
-            let (round, Some(Socket { role: Role::Datagrams { held, .. }, permission: Permission::Allowed, .. })) = &mut self.sockets[at] else { continue };
+            let (round, Some(Socket { role: Role::Datagrams { held, .. }, .. })) = &mut self.sockets[at] else { continue };
             let (id, held) = (id_of(*round, at), core::mem::take(held));
             for (to, bytes) in held {
+                // Noch keine Antwort, und auch keine Regel sagt etwas dazu.
+                if self.way(to.ip).is_ok_and(|(_, inside)| self.may_out(id, to, inside) == Err(Error::Asking)) {
+                    if let Ok(Socket { role: Role::Datagrams { held, .. }, .. }) = self.socket(id) {
+                        held.push((to, bytes));
+                    }
+                    continue;
+                }
                 let _ = self.send_to(id, &bytes, to, now); // Gibt es den Weg nicht mehr, ist das Paket eben verloren.
             }
         }
@@ -1095,8 +1168,14 @@ impl Stack {
                 continue;
             }
             let asked = contacts.iter().any(|&(address, since)| address == from && now < since + ANSWER_TIME);
-            let asked = asked && may_leave(socket.permission, inside);
-            if !may_enter(inside, asked, socket.open, near) || peer.is_some_and(|peer| peer != from) {
+            let flow = Flow { incoming: false, tcp: false, own: to, peer: from, near };
+            let asked = asked && (inside || self.guard.judge(socket.owner, socket.permission, socket.open, &flow).passes());
+            let flow = Flow { incoming: true, ..flow };
+            let verdict = self.guard.judge(socket.owner, socket.permission, socket.open, &flow);
+            if !inside && !asked {
+                self.guard.note(now, socket.owner, &flow, verdict);
+            }
+            if !may_enter(inside, asked, verdict.passes()) || peer.is_some_and(|peer| peer != from) {
                 return false;
             }
             if inside && sender != socket.room && socket.room != 0 && sender != 0 {
@@ -1119,6 +1198,10 @@ impl Stack {
             }
             return true;
         }
+        // An alle gerichtetes Rauschen gehört nicht in die Liste.
+        if !inside && self.is_own(packet.to) {
+            self.guard.note(now, 0, &Flow { incoming: true, tcp: false, own: to, peer: from, near }, Verdict::Block(Why::Nothing));
+        }
         false
     }
     fn segment(&mut self, now: u64, packet: &Ip, segment: &Segment<&[u8]>, inside: bool) -> bool {
@@ -1137,7 +1220,7 @@ impl Stack {
                     if connection.state == State::Dead {
                         continue;
                     }
-                    if connection.inside != inside || !may_enter(inside, true, false, false) {
+                    if connection.inside != inside || !may_enter(inside, true, false) {
                         return false;
                     }
                     let before = connection.state;
@@ -1156,8 +1239,20 @@ impl Stack {
                 _ => {}
             }
         }
-        let open = listener.is_some_and(|(_, _, _, open, ..)| open);
-        if !may_enter(inside, false, open, self.is_near(remote.ip)) || !inside && segment.flags & (SYN | ACK | RST | FIN) != SYN {
+        let starts = segment.flags & (SYN | ACK | RST | FIN) == SYN;
+        let mut open = inside;
+        if !inside && starts && self.is_own(local.ip) {
+            let flow = Flow { incoming: true, tcp: true, own: local.port, peer: remote, near: self.is_near(remote.ip) };
+            // Ein Anschluss im Raum eines Agenten ist von außen nie zu erreichen, auch nicht mit einer Regel.
+            let (owner, verdict) = match listener {
+                Some((_, owner, permission, open, _, _, 0)) => (owner, self.guard.judge(owner, permission, open, &flow)),
+                Some((_, owner, ..)) => (owner, Verdict::Block(Why::No)),
+                None => (0, Verdict::Block(Why::Nothing)),
+            };
+            self.guard.note(now, owner, &flow, verdict);
+            open = verdict.passes();
+        }
+        if !may_enter(inside, false, open) {
             return false;
         }
         // Ab hier nur noch Programme auf demselben Rechner und neue Verbindungen, die der Benutzer erlaubt hat
@@ -1399,6 +1494,7 @@ impl Stack {
 
     /// Erledigt alles Fällige. Danach stehen Rahmen zum Senden bereit, spätestens zur Zeit im Ergebnis soll es weitergehen.
     pub fn run(&mut self, now: u64) -> u64 {
+        self.now = now;
         self.look(now);
         if let Some(dhcp) = &mut self.dhcp {
             let (message, lost) = dhcp.poll(now, self.mac, (self.random)());
@@ -1455,14 +1551,16 @@ impl Stack {
     fn transmit(&mut self, now: u64) {
         let limit = self.limit();
         for at in 0..self.sockets.len() {
-            let Some(Socket { role: Role::Connection(connection), permission, open, .. }) = &mut self.sockets[at].1 else { continue };
-            let (from, to, inside) = (connection.local.ip, connection.remote.ip, connection.inside);
+            let Some(socket @ Socket { role: Role::Connection(connection), .. }) = &self.sockets[at].1 else { continue };
+            // Schon beim Verbinden geprüft, aber kein Paket verlässt sich darauf.
+            let verdict = self.judge(socket, true, connection.entered, connection.local.port, connection.remote, connection.inside);
             // Der Benutzer ist noch gefragt.
-            if *permission == Permission::Unknown && !inside && connection.state == State::Connecting {
+            if verdict == Verdict::Ask && connection.state == State::Connecting {
                 continue;
             }
-            // Schon beim Verbinden geprüft, aber kein Paket verlässt sich darauf.
-            if !if connection.entered { *open } else { may_leave(*permission, inside) } {
+            let Some(Socket { role: Role::Connection(connection), .. }) = &mut self.sockets[at].1 else { continue };
+            let (from, to, inside) = (connection.local.ip, connection.remote.ip, connection.inside);
+            if !verdict.passes() {
                 connection.abort(Error::Denied, false);
                 continue;
             }

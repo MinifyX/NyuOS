@@ -28,6 +28,7 @@ extern "system" {
 pub enum Place {
     Documents = 5,
     Pictures = 0x27,
+    Music = 0xd,
 }
 /// OPENFILENAMEW
 #[repr(C)]
@@ -152,6 +153,12 @@ pub unsafe fn full(path: &str) -> String {
         length = GetFullPathNameW(name.as_ptr(), target.len() as u32, target.as_mut_ptr(), null_mut()) as usize;
     }
     if length == 0 { path.into() } else { String::from_utf16_lossy(&target[..length.min(target.len())]) }
+}
+/// Ein Ordner des Benutzers
+pub unsafe fn folder(place: Place) -> String {
+    let mut folder = [0u16; 260];
+    SHGetFolderPathW(0, place as i32, 0, 0, folder.as_mut_ptr());
+    String::from_utf16_lossy(slice(folder.as_ptr()))
 }
 pub struct Ask<'a> {
     pub caption: &'a str,

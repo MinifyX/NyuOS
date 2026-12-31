@@ -45,6 +45,7 @@ mod kinds;
 mod load;
 mod lock;
 mod look;
+mod models;
 mod names;
 mod naming;
 mod network;
@@ -195,7 +196,7 @@ const SAFETY: usize = 11;
 const ABOUT: usize = 12;
 /// Unterseiten und wozu sie gehören. Ihre Nummern fangen hier an, in der Liste links stehen sie nicht.
 const SUB: usize = 100;
-const SUBS: [(&str, usize); 53] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
+const SUBS: [(&str, usize); 54] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK), ("Taskleiste und Dock", LOOK), ("Startmenü und Bewegung", LOOK), ("Symbole und Farben", LOOK),
     ("Webbrowser", KINDS), ("E-Mail", KINDS), ("Bilder", KINDS), ("Text", KINDS), ("Musik und Video", KINDS), ("Nach Dateiart festlegen", KINDS),
     ("Zeitzone", CLOCK), ("Uhr stellen", CLOCK), ("Darstellung", CLOCK),
     ("Konsole", LOOK), ("Eigene Farben", LOOK), ("Alle Programme", NETWORK), ("Programm", NETWORK),
@@ -204,7 +205,7 @@ const SUBS: [(&str, usize); 53] = [("Hintergrundbild", LOOK), ("Sperrbild", LOOK
     ("Virenschutz", SAFETY), ("Geschützte Ordner", SAFETY), ("Quarantäne", SAFETY), ("Verlauf", SAFETY), ("Ausnahmen", SAFETY), ("Erlaubte Programme", SAFETY), ("Eintrag", SAFETY), ("Fund", SAFETY),
     ("Anmelden", ACCOUNT), ("Bestätigen", SAFETY),
     ("KI-Agenten", SAFETY), ("Agent", SAFETY), (NEW_NAME, SAFETY), ("Bildschirmgröße", SCREEN),
-    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS), ("Klänge", SOUND), ("Klang", SOUND), ("Nach Uhrzeit", LOOK), ("Mikrofon", SOUND)];
+    ("Adapter", NETWORK), ("LAN", NETWORK), ("Layout", KEYS), ("Tastenkürzel", KEYS), ("Vorlage", KEYS), ("Klänge", SOUND), ("Klang", SOUND), ("Nach Uhrzeit", LOOK), ("Mikrofon", SOUND), ("Vorlagen unter „Neu“", STORAGE)];
 const PICTURE: usize = SUB;
 const LOCK: usize = SUB + 1;
 const BAR: usize = SUB + 2;
@@ -272,6 +273,8 @@ const TONE: usize = SUB + 50;
 const DAY: usize = SUB + 51;
 /// Welche Programme zuhören dürfen
 const MICROPHONE: usize = SUB + 52;
+/// Eigene Vorlagen im Rechtsklick von „Dateien“
+const MODELS: usize = SUB + 53;
 /// Platz der Zeilen „Virenschutz“ und „KI-Agenten“ über den Administratorrechten
 const PROTECT: i32 = 2 * look::ROW + look::REST - 6;
 /// Ab dieser Breite des Inhalts steht über einer Unterseite auch, wozu sie gehört.
@@ -302,6 +305,8 @@ enum Action {
     Size(bool),
     /// Tropfen am Schreibstrich an oder aus
     Drops,
+    Snap,
+    Grab,
     /// Einfärben an oder aus, eine der Farben, eine eigene
     Tint(bool),
     Color(usize),
@@ -349,6 +354,7 @@ enum Action {
     Naming(naming::Do),
     Storage(storage::Do),
     Place(places::Do),
+    Model(models::Do),
     Display(display::Do),
     /// Taskleiste und Schreibweise der Uhrzeit
     Bar(taskbar::Do),
@@ -418,6 +424,7 @@ struct App {
     shield: shield::Page,
     agents: agents::Page,
     places: places::Page,
+    models: models::Page,
     display: display::Page,
     /// Die Frage des Systems ist noch offen.
     asking: bool,
@@ -628,6 +635,7 @@ impl App {
             SCREEN | RESOLUTION..=ONE | INCHES => (self.display.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             STORAGE => (self.storage.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             PLACES | PLACE => (self.places.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
+            MODELS => (self.models.bottom(client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             ABOUT => (self.about.bottom(client, self.scroll, &self.naming) + self.scroll + EDGE - client.bottom).max(0),
             KINDS | BROWSER..=MEDIA => (self.defaults.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
             SHIELD..=FIND => (self.shield.bottom(self.page, client, self.scroll) + self.scroll + EDGE - client.bottom).max(0),
@@ -667,6 +675,7 @@ impl App {
         self.display.arrange(self.page, client, self.scroll, shown);
         self.adapter.arrange(self.page, client, self.scroll, shown);
         self.naming.arrange(client, about::below(client, self.scroll), shown && self.page == ABOUT);
+        self.models.arrange(client, self.scroll, shown && self.page == MODELS);
         self.keyboards.arrange(self.page, client, self.scroll, shown);
         self.tones.arrange(self.page, client, self.scroll, shown);
         self.map.arrange(client, self.scroll, shown && self.page == KEYMAP);
@@ -800,6 +809,9 @@ impl App {
         }
         if matches!(self.page, PLACES | PLACE) {
             items.extend(self.places.items(self.page, client, self.scroll));
+        }
+        if self.page == MODELS {
+            items.extend(self.models.items(client, self.scroll));
         }
         if self.page == ACCOUNT {
             items.extend(self.account.items(client, self.scroll));
@@ -1114,6 +1126,10 @@ unsafe fn page(app: &App, dc: u64, client: &Rect) {
         PLACES | PLACE => {
             title(app.scroll);
             app.places.paint(app, dc, client);
+        }
+        MODELS => {
+            title(app.scroll);
+            app.models.paint(app, dc, client, section);
         }
         NETWORK => {
             title(app.scroll);
@@ -1565,6 +1581,9 @@ unsafe fn act(window: u64, action: Action) {
                 if matches!(page, PLACES | PLACE) {
                     app.places.open(window, page);
                 }
+                if page == MODELS {
+                    app.models.open();
+                }
                 if page == PICTURE {
                     app.gallery.enter(app.chosen.clone());
                     reread(window);
@@ -1617,7 +1636,15 @@ unsafe fn act(window: u64, action: Action) {
             repaint(window);
         }
         Action::Drops => {
-            complain(window, access::switch_drops());
+            complain(window, access::switch(access::DROPS));
+            repaint(window);
+        }
+        Action::Snap => {
+            complain(window, access::switch(access::SNAP));
+            repaint(window);
+        }
+        Action::Grab => {
+            complain(window, access::switch(access::GRAB));
             repaint(window);
         }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),
@@ -1683,6 +1710,7 @@ unsafe fn act(window: u64, action: Action) {
             storage::act(window, what);
         }
         Action::Place(what) => places::act(window, what),
+        Action::Model(what) => models::act(window, what),
         Action::Typing => {
             let on = accounts::Accounts::read().typing;
             if let Some(message) = accounts::change(nt::account::ACCOUNT_TYPING, u32::from(!on), "").err().filter(|message| !message.is_empty()) {
@@ -1955,6 +1983,7 @@ unsafe fn field_key(window: u64, field: u64, code: u64) -> bool {
         0x1b if app.agents.is_field(field) => act(window, Action::Agent(agents::Do::Leave)),
         0x0d if app.adapter.is_field(field) => act(window, Action::Adapter(adapter::Do::Take)),
         0x09 if app.adapter.is_field(field) => drop(SetFocus(app.adapter.beside(field, GetKeyState(0x10) < 0).unwrap_or(window))),
+        0x0d if app.models.is_field(field) => act(window, Action::Model(models::Do::Take)),
         0x0d if app.naming.is_field(field) => act(window, Action::Naming(naming::Do::Take)),
         0x0d if app.web.is_field(field) => act(window, Action::Web(web::Do::Take)),
         0x0d if app.clock.is_town(field) => {
@@ -1987,7 +2016,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             SendMessageW(search, 0x30, GetStockObject(17), 0);
             SendMessageW(search, 0xc5, 60, 0);
             SendMessageW(search, 0x1501, 1, wide("Suchen").as_ptr() as i64);
-            let new = App { page: 0, steps: Vec::new(), of_sun: false, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
+            let new = App { page: 0, steps: Vec::new(), of_sun: false, shade: Default::default(), list: true, search, found: None, tiles: Vec::new(), drawing: false, gallery: gallery::Gallery::new(window), chosen: wallpaper::chosen(), network: network::Page::default(), hearing: Default::default(), adapter: adapter::Page::new(window), naming: naming::Page::new(window), keyboards: keys::Page::new(window), map: keymap::Page::new(window), template: template::Page::new(), traffic: traffic::Page::new(window), kinds: Vec::new(), defaults: defaults::Page::default(), web: web::Page::new(window), clock: clock::Page::new(window), bar: taskbar::Page::default(), tones: tones::Page::new(window), lock: lock::Page::new(), account: account::Page::default(), signin: signin::Page::default(), about: about::Page::default(), storage: storage::Page::new(), news: news::Page::default(), shield: shield::Page::default(), agents: agents::Page::new(window), places: places::Page::new(), models: models::Page::new(window), display: display::Page::new(window), asking: false, scroll: 0, hot: None, focus: Action::Page(0), keys: false,
                 fonts: [font(22, 600), font(15, 600)], thin: font(22, 400), small: font(13, 400), letters: [font(12, 600), font(14, 600)], grounds: Default::default(), play: None };
             SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
             reread(window);
@@ -2072,6 +2101,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x111 if first == 0x300 << 16 | gallery::FIND => gallery::found(window),
         // EN_SETFOCUS, EN_KILLFOCUS
         0x111 if matches!(first, FOUND | LEFT) => repaint(window),
+        0x111 if first == 0x300 << 16 | models::FIELD => repaint(window),
         0x111 if first == 0x300 << 16 | naming::FIELD => repaint(window),
         0x111 if first == 0x300 << 16 | gallery::RENAME => gallery::typed(window),
         // EN_KILLFOCUS: Wie im Dateimanager gilt der Name, sobald der Benutzer woanders hinklickt.
@@ -2150,6 +2180,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         network::KNOWN => network::learned(window, *Box::from_raw(second as *mut network::News)),
         agents::CHANGED => agents::changed(window, nt::Status(first as u32), second as u32),
+        models::COPIED => models::copied(window, first as u32),
         naming::RENAMED => naming::answered(window, nt::Status(first as u32)),
         hearing::ANSWERED => hearing::answered(window, nt::Status(first as u32)),
         adapter::ANSWERED => adapter::answered(window, nt::Status(first as u32)),
@@ -2528,6 +2559,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(tab) = rest.strip_prefix("/editor") {
         return editor::run(tab.trim());
+    }
+    if let Some(page) = search::center(rest.trim_matches('"')) {
+        return if disk::open(network::CENTER, page) { 0 } else { 1 };
     }
     let mut page = search::page(rest.trim_matches('"'));
     let path = |start: &str| rest.strip_prefix(start).map(|path| String::from(path.trim().trim_matches('"')));

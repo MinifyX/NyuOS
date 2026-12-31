@@ -100,6 +100,15 @@ pub unsafe extern "system" fn ResumeThread(thread: u64) -> u32 {
     let mut previous = 0;
     if failed(NtResumeThread(thread, &mut previous)) { u32::MAX } else { previous }
 }
+/// Nur für Threads im eigenen Prozess, siehe `registers` in der `ntdll`.
+#[bridge::export]
+pub unsafe extern "system" fn GetThreadContext(thread: u64, context: *mut u8) -> i32 {
+    done(NtGetContextThread(thread, context))
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadContext(thread: u64, context: *const u8) -> i32 {
+    done(NtSetContextThread(thread, context))
+}
 #[bridge::export]
 pub unsafe extern "system" fn SuspendThread(thread: u64) -> u32 {
     let mut previous = 0;
@@ -134,10 +143,6 @@ pub unsafe extern "system" fn GetCurrentThreadStackLimits(low: *mut u64, high: *
     memory::VirtualQuery(&raw const mark as u64, region.as_mut_ptr(), size_of::<memory::Region>() as u64);
     low.write(region.assume_init().whole as u64);
     high.write((*base::thread_field::<nt::Word>(nt::offset::TEB_STACK_BASE)).into());
-}
-#[bridge::export]
-pub extern "system" fn SetThreadDescription(_thread: u64, _name: *const u16) -> i32 {
-    0 // S_OK. Die Namen sind nur für Debugger.
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetThreadStackGuarantee(size: *mut u32) -> i32 {

@@ -124,7 +124,8 @@ pub unsafe extern "system" fn NyuSetGlass(handle: u64, on: i32) -> u32 {
     0
 }
 
-unsafe fn update(handle: u64, new: &Update) -> i32 {
+/// Mit `given` stammen die Punkte daraus, so fein wie der Bildschirm des Fensters, statt aus `source`.
+unsafe fn update(handle: u64, new: &Update, given: Option<*const u32>) -> i32 {
     let (id, frame, client, known, scale) = match state().windows.get(&handle) {
         None => return fail(ERROR_INVALID_WINDOW),
         // Beides zusammen geht auch bei Windows nicht.
@@ -154,8 +155,11 @@ unsafe fn update(handle: u64, new: &Update) -> i32 {
         }
         pixels.resize(count, 0u32);
         let start = new.start.as_ref().map_or((0, 0), |start| (start.x, start.y));
-        if NyuReadPixels(client::sign(new.source), &Rect::sized(start.0, start.1, size.0, size.1), scale.percent(), pixels.as_mut_ptr()) == 0 {
-            return fail(ERROR_INVALID_PARAMETER);
+        match given {
+            Some(given) => pixels.copy_from_slice(core::slice::from_raw_parts(given, count)),
+            None => if NyuReadPixels(client::sign(new.source), &Rect::sized(start.0, start.1, size.0, size.1), scale.percent(), pixels.as_mut_ptr()) == 0 {
+                return fail(ERROR_INVALID_PARAMETER);
+            },
         }
         let own = kind & ALPHA != 0 && blend.is_some_and(|blend| blend[3] == 1);
         let key = (new.key & 0xff_ffff).swap_bytes() >> 8;
@@ -205,12 +209,20 @@ unsafe fn update(handle: u64, new: &Update) -> i32 {
 pub unsafe extern "system" fn UpdateLayeredWindow(window: u64, screen: u64, place: *const Point, extent: *const Point, source: u64,
     start: *const Point, key: u32, blend: *const [u8; 4], flags: u32) -> i32 {
     update(window, &Update { size: size_of::<Update>() as u32, screen: screen as nt::Word, place, extent, source: source as nt::Word, start, key, blend, flags,
-        changed: core::ptr::null() })
+        changed: core::ptr::null() }, None)
 }
 #[bridge::export]
 pub unsafe extern "system" fn UpdateLayeredWindowIndirect(window: u64, new: *const Update) -> i32 {
     match new.as_ref() {
-        Some(new) if new.size == size_of::<Update>() as u32 => update(window, new),
+        Some(new) if new.size == size_of::<Update>() as u32 => update(window, new, None),
         _ => fail(ERROR_INVALID_PARAMETER),
     }
+}
+/// Wie `UpdateLayeredWindow` mit Durchsichtigkeit je Punkt, aber die Punkte sind so fein wie der Bildschirm: `Scale::to` der Breite mal der Höhe.
+#[bridge::export]
+pub unsafe extern "system" fn NyuShowPixels(window: u64, area: *const Rect, pixels: *const u32) -> i32 {
+    let area = area.read();
+    let (place, extent, blend) = (Point { x: area.left, y: area.top }, Point { x: area.width(), y: area.height() }, [0u8, 0, 255, 1]);
+    update(window, &Update { size: size_of::<Update>() as u32, screen: 0, place: &place, extent: &extent, source: 1, start: core::ptr::null(), key: 0, blend: &blend, flags: ALPHA,
+        changed: core::ptr::null() }, Some(pixels))
 }

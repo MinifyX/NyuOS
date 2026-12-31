@@ -25,6 +25,8 @@ Nur Hintergründe, Mauszeiger oder Klänge? Die gibt es fertig unter [Downloads]
 
 Das System ist ruhig und grau, die Programme bringen die Farbe mit. Bunt wird es nur an kleinen Stellen, vor allem am Logo. Die Regenbogenfarben stehen für die Vielfalt der Systeme, die hier zusammenkommen, und für Pride.
 
+Auf Bildern, die wir teilen, liegt nichts hinter Logo, Name oder `nyuos.de`. Zwischen Text, Karten und Fußzeile bleiben mindestens 5 % der Bildbreite frei.
+
 System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen“, „Konsole“.
 
 ## Farben
@@ -43,6 +45,7 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 - **Regenbogen:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` und `#9b5cff`, immer in dieser Reihenfolge. Er trägt nie allein eine Bedeutung.
 - **Eigene Farbe:** In den Einstellungen lässt sich alles auf eine Farbe stimmen. Ab Werk ist das aus.
 - **Schein:** Farbe leuchtet nie einfach irgendwo. In den eigenen Programmen kommt der zarte Schein immer vom Symbol neben dem Titel und hat dessen Farbe. Karten und Listen decken ihn zu und bleiben einfarbig, ohne Symbol gibt es keinen.
+- **Schloss:** Darf man etwas nicht ändern, steht dort ein Schloss statt eines Schalters, daneben ein Satz warum. Nichts sieht bedienbar aus, was es nicht ist.
 - **Gedämpft und Dunkel:** Gedämpft macht aus Weiß ein ruhiges Grau. Dunkel hat dunkle Flächen und helle Schrift, der gefüllte Knopf wird hell. Farbige Symbole behalten ihre Farbe. Dunkle Symbole bekommen in Taskleiste und Startmenü einen feinen hellen Rand. Der Wechsel blendet in 420 ms über. Jede Farbe hat ihren Wert für jede Stufe in `grafik/src/shade.rs`, ein Test prüft den Kontrast in allen.
 
 ## Bewegung
@@ -53,6 +56,7 @@ Eine Bewegung antwortet auf etwas, das jemand getan hat, oder zeigt, dass gewart
 - Ein Haken schreibt sich in 380 ms wie mit einem Stift, erst der kurze Strich, dann der lange. Weg ist er sofort.
 - Ein Fortschrittsbalken zeigt den Anteil der Zeit, nicht der Bytes, und geht beim Kopieren nie zurück. Darunter steht in einem Satz, wie lange es noch dauert, bei Zweifel als Spanne.
 - Der Regenbogen läuft in 1,1 s einmal durch den Balken, höchstens alle 3 s und nur, wenn wirklich etwas fertig wurde.
+- Ein Fenster gleitet beim Einrasten an seinen Platz. Vorher zeigt eine Fläche in der eigenen Farbe, wo es landet, und am Knopf zum Vergrößern liegen sechs fertige Aufteilungen.
 - Eine Bewegung hält nie auf. Tippen und Klicken gehen sofort, auch mittendrin.
 - Mit „Weniger Bewegung“ in den Einstellungen fällt sie weg.
 
@@ -75,7 +79,7 @@ Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 
 ## Was als Nächstes kommt
 
-Rechner, Bildschirmfoto und Malen sind entworfen, aber noch nicht gebaut. Der Editor ist fertig. Du kannst alle vier schon [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
+Editor, Rechner, Bildschirmfoto, Malen, der Player für Musik, die Ideenfläche und die Automationen sind fertig. Du kannst die Entwürfe dazu [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
 
 ## Rechte
 

@@ -592,6 +592,7 @@ impl Desktop {
                 // Ruhiges Bild: Was hinter dem Fenster liegt, tritt zurück.
                 canvas.rows(area, |_, _, row| grafik::shade::darken(row, [112, 112, 124]));
             }
+            self.snap_into(canvas, window.id);
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 if window.is_hosted() {
                     self.layer_into(&mut canvas.clipped(&window.seen()), cache, window);
@@ -599,9 +600,19 @@ impl Desktop {
                     self.layer_into(canvas, cache, window);
                 }
                 self.veil_into(canvas, window);
+                if self.camera.busy && window.capture == nt::window::CAPTURE_BLACK {
+                    canvas.rounded(&window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 0);
+                }
+                // Angeheftet: ein Rand in der eigenen Farbe. Auf Aufnahmen gehört er nicht zum Fenster.
+                if window.pinned && !self.camera.busy {
+                    field(canvas, &window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 2, (grafik::accent(self.tint), 255), (0, 0));
+                }
             }
         }
-        self.flights_into(canvas);
+        // Was gerade fliegt, sieht man auf Aufnahmen nicht, sonst wäre auch ein geschütztes Fenster darauf.
+        if !self.camera.busy {
+            self.flights_into(canvas);
+        }
     }
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
@@ -613,6 +624,7 @@ impl Desktop {
             part(Stage::Bar, || self.taskbar_into(canvas, cache, at));
         }
         self.launch_hint_into(canvas, cache);
+        self.plans_into(canvas);
         part(Stage::Rest, || {
             if !self.has_glass() {
                 self.notice_into(canvas, cache);

@@ -7,7 +7,9 @@
 use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
 use alloc::format;
 use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
-use nt::{option::*, window::ICON_SIDE};
+use nt::{option::*, window::{ICON_SIDE, PLAIN}};
+#[cfg(feature = "selftest")]
+use nt::window::BARE;
 
 /// Platz für Datum und Uhrzeit, wenn sie liegt, bei gewöhnlicher Höhe
 pub const CLOCK: i32 = 100;
@@ -16,6 +18,8 @@ const BETWEEN: i32 = 12;
 /// Von der Uhr zur Zahl der neuen Mitteilungen daneben, und wenn sie darüber steht
 pub const COUNT_AWAY: i32 = 13;
 pub const COUNT_GAP: i32 = 8;
+/// Der Strich unter einem Programm, das gesehen werden möchte. Die Farbe hat auch jede Warnung, die eigene Farbe ändert daran nichts.
+pub const ALERT: Color = 0xe08a2e;
 /// Schild mit dem Namen: Höhe, Abstand und Platz daneben, wenn sie steht
 pub const LABEL: i32 = 30;
 pub const LABEL_GAP: i32 = 8;
@@ -610,7 +614,7 @@ impl Desktop {
         self.close_start();
         self.close_popup();
         self.end_motions();
-        let before: Vec<(Rect, [Rect; 2])> = (0..self.count_screens()).map(|at| (self.work_on(at), [false, true].map(|right| self.half_on(at, right)))).collect();
+        let before: Vec<Rect> = (0..self.count_screens()).map(|at| self.work_on(at)).collect();
         self.damage_taskbar();
         self.damage_notice();
         self.damage_pills();
@@ -621,17 +625,17 @@ impl Desktop {
         self.damage_taskbar();
         self.damage_notice();
         self.damage_pills();
-        let same = self.work_area() == before[0].0;
+        let same = self.work_area() == before[0];
         for id in self.windows.iter().filter(|w| !same && !w.has(POPUP) && !w.is_backdrop()).map(|w| w.id).collect::<Vec<_>>() {
             let Some(window) = self.find(id) else { continue };
             let screen = self.screen_of(&window.frame);
-            let ((work, halves), new) = (before[screen], self.work_on(screen));
+            let (work, new) = (before[screen], self.work_on(screen));
             let (frame, style) = (window.frame, window.style);
             // Reicht für eines der Speicher nicht, bleibt es, wo es ist.
             let _ = if window.has(MAXIMIZED) {
                 self.reshape(id, new, style)
-            } else if let Some(at) = halves.iter().position(|half| *half == frame) {
-                self.set_frame(id, self.half_on(screen, at == 1))
+            } else if let Some(zone) = Zone::of(&frame, &work) {
+                self.set_frame(id, zone.on(&new))
             } else {
                 // Nur was sonst hinter der Leiste läge, rückt weg.
                 let left = frame.left.min((new.right - frame.width()).max(frame.left.min(new.right - 60))).max(if frame.left >= work.left { new.left } else { frame.left });
@@ -694,7 +698,7 @@ impl Desktop {
         let screen = self.area_on(at);
         // Fragt es in einem eigenen Fenster davor etwas, füllt es ihn immer noch.
         core::iter::successors(self.find(self.active), |window| self.find(window.parent)).take(MAX_OWN_WINDOWS)
-            .any(|window| window.is_shown() && !window.has(CAPTION) && !window.is_backdrop() && window.frame.meet(&screen) == screen)
+            .any(|window| window.is_shown() && (!window.has(CAPTION) || window.has(PLAIN)) && !window.is_backdrop() && window.frame.meet(&screen) == screen)
     }
     /// Zeiger auf der Leiste oder ganz am Rand, dort kommt sie wieder hervor. Wer gerade etwas zieht, meint sie nicht.
     fn is_at_bar(&self, at: usize) -> bool {
@@ -741,7 +745,7 @@ impl Desktop {
             }
             // Der Strich steht am Rand des Bildschirms, das Symbol rückt etwas davon weg.
             let (x, y) = ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
-            let long = if active { 18 } else { 6 };
+            let long = if active || window.alert { 18 } else { 6 };
             let side = look.icon();
             let away = (area.height() - side - 5) * 5 / 9;
             let (place, mark) = match look.side() {
@@ -758,7 +762,11 @@ impl Desktop {
             if side == ICON_SIDE || !self.large_icon_into(&mut canvas.clipped(&area), window, Rect::sized(place.0, place.1, side, side)) {
                 icon_into(&mut canvas.clipped(&area), cache, &window.icon, side, &window.title, window.owner.is_none(), self.tint, place);
             }
-            if active { self.mark_into(canvas, self.scale.rect(&mark)) } else { plate(canvas, &mark, 2, inks.dot) }
+            match active {
+                true => self.mark_into(canvas, self.scale.rect(&mark)),
+                false if window.alert => canvas.rounded(&mark, 2, ALERT),
+                false => plate(canvas, &mark, 2, inks.dot),
+            }
         }
         for ((path, wide), area) in self.launching().zip(new) {
             let ([up, aside], line) = self.launch_pose(path);
@@ -929,7 +937,9 @@ fn glides(d: &mut Desktop, id: u32) {
     // Wer es dabei schließt oder schiebt, sieht sofort, was gilt.
     d.maximize(id, true);
     d.maximize(id, false);
-    d.set_frame(id, old).unwrap();
+    // Am Rand lag es nur vorübergehend, zurück geht es an den Platz von davor.
+    assert!(d.find(id).unwrap().frame == old);
+    d.set_frame(id, old.moved(30, 20)).unwrap();
     assert!(!d.find(id).unwrap().flying && d.animate_flights().is_none());
     d.set_frame(id, before).unwrap();
     d.fill(id, filled);
@@ -1042,6 +1052,13 @@ pub fn test() {
         }
         d.remove(ask);
         d.remove(full);
+        // Genauso, wenn es seinen Rahmen erst später ablegt, etwa ein Browser mit einem Video.
+        let late = d.add(None, 0, "Später".into(), screen, VISIBLE | CAPTION | BARE).unwrap();
+        d.activate(late);
+        assert!(!d.is_full(0));
+        d.set_style(late, 0, PLAIN).unwrap();
+        assert!(d.is_full(0) && !d.find(late).unwrap().is_round());
+        d.remove(late);
         d.activate(console);
         // Ein Fenster bleibt erreichbar, wenn die Leiste dorthin zieht.
         d.set_frame(console, Rect::sized(4, 2, old.width(), old.height())).unwrap();

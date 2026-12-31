@@ -156,10 +156,13 @@ pub unsafe extern "system" fn CertCloseStore(store: u64, _flags: u32) -> i32 {
     }
     1
 }
-/// Sagt nur, ob der Speicher etwas verloren hat. Diese hier verlieren nichts.
+/// Abgleichen, sichern und auf Änderungen warten geht nur mit den Speichern des Systems. Dort ändert kein Programm etwas, darum ist nie etwas zu tun,
+/// und ein Ereignis für Änderungen bleibt still.
 #[bridge::export]
-pub unsafe extern "system" fn CertControlStore(_store: u64, _flags: u32, _what: u32, _about: *const u8) -> i32 {
-    1
+pub unsafe extern "system" fn CertControlStore(store: u64, _flags: u32, what: u32, _about: *const u8) -> i32 {
+    const NOT_IMPLEMENTED: u32 = 120;
+    // RESYNC, NOTIFY_CHANGE, COMMIT, AUTO_RESYNC, CANCEL_NOTIFY
+    if (1..=5).contains(&what) && Store::of(store).is_some_and(|store| store.is_system) { 1 } else { fail(NOT_IMPLEMENTED) }
 }
 #[bridge::export]
 pub unsafe extern "system" fn CertAddStoreToCollection(collection: u64, store: u64, _flags: u32, _priority: u32) -> i32 {

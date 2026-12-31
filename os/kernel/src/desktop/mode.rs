@@ -4,7 +4,7 @@
 use super::{screens::Sizes, *};
 use crate::virtio::gpu::MOST_SCREENS;
 use crate::{println, scheduler::NORMAL, virtio::gpu};
-use nt::window::{mode_other, MODE_BRIEF, MODE_FOLLOW, MODE_KEEP, MODE_OUTPUT, MODE_PLACE, MODE_SCALE, MODE_SESSION, MODE_TEST, MODE_WORDS};
+use nt::window::{mode_other, MODE_BRIEF, MODE_FOLLOW, MODE_KEEP, MODE_OUTPUT, MODE_PLACE, MODE_SCALE, MODE_SESSION, MODE_TEST, MODE_TOUCHED, MODE_WORDS};
 
 /// Kleiner wird es nicht, sonst passen Taskleiste und Fenster nicht mehr. Der Bildschirm streckt das Bild dann selbst.
 pub const LEAST: (i32, i32) = (800, 600);
@@ -107,11 +107,12 @@ fn follow() -> Result<(), Status> {
 }
 /// Siehe `NyuQueryMode`.
 pub fn state() -> Result<[u32; MODE_WORDS], Status> {
-    let (now, places) = DESKTOP.lock().as_ref().map(|desktop| (real_size(&desktop.screen), desktop.places)).ok_or(Status::NOT_SUPPORTED)?;
+    let (now, places, touched) = DESKTOP.lock().as_ref().map(|desktop| (real_size(&desktop.screen), desktop.places, desktop.last_touch())).ok_or(Status::NOT_SUPPORTED)?;
     let best = FIRST.lock().or_else(|| BEST.lock().map(|best| best[0])).unwrap_or(now);
     let kept = WISH.lock().kept.map(|kept| kept.unwrap_or((0, 0)));
     let others = BEST.lock().unwrap_or_default();
     let mut state = [0; MODE_WORDS];
+    state[MODE_TOUCHED] = (touched / crate::time::SECOND) as u32;
     state[..7].copy_from_slice(&[now.0 as u32, now.1 as u32, best.0 as u32, best.1 as u32, gpu::active().is_some().into(), kept[0].0 as u32, kept[0].1 as u32]);
     for output in 1..MOST_SCREENS {
         let (best, kept) = (others[output], kept[output]);

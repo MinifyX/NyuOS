@@ -214,8 +214,28 @@ unsafe fn files(out: &mut String) {
         query(out, &path);
         DeleteFileW(path.as_ptr());
     }
+    packages(out);
     let (result, count, who) = trust(&wide(r"C:\gibt\es\nicht.exe"));
     *out += &format!("fehlt: {} {count} von {who}\n", verdict(result));
+}
+/// Mitten in `Logo.png`, das liegt ungepackt im Paket.
+const CONTENT: usize = 1200;
+/// Pakete gelten nur mit ihrer Endung. Jedes Byte vor der Unterschrift zählt.
+unsafe fn packages(out: &mut String) {
+    let good = &include_bytes!("../../../paket/pruef/gut.msix")[..];
+    let mut changed = good.to_vec();
+    changed[CONTENT] ^= 1;
+    let list: [(&str, &[u8]); 7] = [("gut.msix", good), ("GUT.AppX", good), ("gut.zip", good), ("anders.msix", &changed), ("ohne.msix", include_bytes!("../../../paket/pruef/ohne.msix")),
+        ("bund.msixbundle", include_bytes!("../../../paket/pruef/bund.msixbundle")), ("text.msix", b"Hallo, ich bin nur Text.")];
+    for (name, bytes) in list {
+        let path = put(name, bytes);
+        let (result, _, who) = trust(&path);
+        *out += &format!("{name}: {} von {who}\n", verdict(result));
+        if !matches!(name, "GUT.AppX" | "anders.msix" | "bund.msixbundle") {
+            query(out, &path);
+        }
+        DeleteFileW(path.as_ptr());
+    }
 }
 unsafe fn query(out: &mut String, path: &[u16]) {
     let (mut kinds, mut store, mut message, mut context) = ([0; 3], 0, 0, 0);

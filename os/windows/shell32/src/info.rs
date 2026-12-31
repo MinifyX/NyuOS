@@ -18,8 +18,8 @@ extern "system" {
 }
 
 /// Feste Bilder in dieser Reihenfolge, dahinter steht das Laufwerk, danach kommen die Symbole einzelner Programme.
-const KINDS: [Kind; 12] = [Kind::File, Kind::Folder, Kind::Program, Kind::Library, Kind::Archive, Kind::Text, Kind::Picture, Kind::Sound,
-    Kind::Video, Kind::Code, Kind::Print, Kind::Disk];
+const KINDS: [Kind; 15] = [Kind::File, Kind::Folder, Kind::Program, Kind::Library, Kind::Archive, Kind::Text, Kind::Picture, Kind::Sound,
+    Kind::Video, Kind::Code, Kind::Print, Kind::Disk, Kind::Paper, Kind::Sheet, Kind::Slides];
 const DRIVE: i32 = KINDS.len() as i32;
 fn index(kind: Kind) -> i32 {
     KINDS.iter().position(|&one| one == kind).unwrap_or(0) as i32
@@ -238,4 +238,20 @@ pub unsafe extern "system" fn ExtractIconW(_instance: u64, file: *const u16, ind
 pub unsafe extern "system" fn ExtractIconA(instance: u64, file: *const u8, index: i32) -> u64 {
     let name = wide_name(file);
     ExtractIconW(instance, name.as_ptr(), index)
+}
+/// Das Symbol zu einer Datei, notfalls das ihrer Art
+#[bridge::export]
+pub unsafe extern "system" fn ExtractAssociatedIconW(_instance: u64, file: *mut u16, index: *mut u16) -> u64 {
+    if file.is_null() || index.is_null() {
+        return 0;
+    }
+    match ExtractIconW(0, file, i32::from(index.read())) {
+        icon @ 2.. => icon,
+        _ => {
+            const ICON: u32 = 0x100;
+            let mut info: Info = core::mem::zeroed();
+            SHGetFileInfoW(file, 0, &mut info, size_of::<Info>() as u32, ICON);
+            info.icon as u64
+        }
+    }
 }

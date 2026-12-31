@@ -54,7 +54,7 @@ pub struct Window {
     /// Ganz aus Glas (`DwmExtendFrameIntoClientArea`): Was WM_PAINT zeichnet, bringt je Punkt seine Deckkraft mit.
     pub glass: bool,
     /// Zeichnet das Programm Titelleiste und Rand selbst? `None`: Es gibt nie welche.
-    pub bare: Option<bool>,
+    pub bare: Option<u32>,
     /// Selbst gezeichneter Knopf, auf dem die Maustaste gedrückt wurde
     pub pressed: i64,
     /// Bei Kindfenstern im Inhalt des Elternfensters, sonst mit Rahmen auf dem Bildschirm
@@ -403,7 +403,7 @@ pub unsafe fn create(new: New) -> u64 {
             let brief = class.style & CS_SAVEBITS != 0;
             let mut id = 0;
             let kind = frame_style(style, ex_style, brief, above != 0);
-            window.bare = (kind & kernel::CAPTION != 0).then_some(false);
+            window.bare = (kind & kernel::CAPTION != 0).then_some(kernel::SET_FRAMED);
             if done(NtUserCreateWindowEx(&mut id, above, &title, &frame, kind, class.number())) == 0 {
                 return 0;
             }
@@ -429,6 +429,7 @@ pub unsafe fn create(new: New) -> u64 {
         (handle, class)
     };
     image::show_icon(handle);
+    marks::created(handle);
     if ex_style & 0x10 != 0 {
         files::changed(handle);
     }
@@ -656,6 +657,9 @@ pub unsafe extern "system" fn SetWindowPos(handle: u64, after: u64, x: i32, y: i
     if flags & (SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW) == 0 && after != 1 && !hosted {
         change |= kernel::SET_ACTIVE;
     }
+    if flags & SWP_NOZORDER == 0 {
+        marks::place(handle, after);
+    }
     let result = done(NtUserSetWindowPos(id, &[x, y, width, height], change));
     if flags & SWP_FRAMECHANGED != 0 {
         frame::ask(handle, false);
@@ -860,7 +864,9 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
             window.style = value as u32 & !WS_VISIBLE | window.style & WS_VISIBLE;
         }
         -20 => {
-            window.ex_style = value as u32;
+            // Ob es vorn bleibt, ändert nur `SetWindowPos`.
+            let kept = if window.is_child() { 0 } else { marks::WS_EX_TOPMOST };
+            window.ex_style = value as u32 & !kept | window.ex_style & kept;
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
                 unsafe { NyuSetWindowOpacity(window.kernel, 255, window.depth()) };
                 redraw = true;
@@ -1178,6 +1184,18 @@ pub unsafe extern "system" fn AdjustWindowRectEx(rect: *mut Rect, style: u32, me
     top += if menu != 0 { menu::BAR_HEIGHT } else { 0 };
     let r = &mut *rect;
     *r = Rect::new(r.left - left, r.top - top, r.right + right, r.bottom + bottom);
+    1
+}
+/// Der Rahmen für eine andere Dichte als 96. Unsere Fenster haben für Programme immer 96, die feine Größe setzt der Kernel.
+#[bridge::export]
+pub unsafe extern "system" fn AdjustWindowRectExForDpi(rect: *mut Rect, style: u32, menu: i32, ex_style: u32, density: u32) -> i32 {
+    let mut frame = Rect::new(0, 0, 0, 0);
+    if density == 0 || AdjustWindowRectEx(&mut frame, style, menu, ex_style) == 0 {
+        return 0;
+    }
+    let scaled = |value: i32| ((i64::from(value.abs()) * i64::from(density) + 48) / 96) as i32;
+    let r = &mut *rect;
+    *r = Rect::new(r.left - scaled(frame.left), r.top - scaled(frame.top), r.right + scaled(frame.right), r.bottom + scaled(frame.bottom));
     1
 }
 #[bridge::export]

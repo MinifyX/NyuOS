@@ -726,6 +726,27 @@ fn sharing(empty: &[u8]) {
     assert!(found.lost == 0 && volume.tree.lock().nodes_alive() <= 1, "Etwas bleibt zurück");
 }
 
+/// Der Zwischenspeicher wächst bis zu seiner Grenze und liefert dabei immer, was auf dem Datenträger steht.
+fn cached(random: &mut Random) {
+    const MOST: usize = 64;
+    let count = MOST + 40;
+    let source = Source::Memory(Mutex::new((vec![0; count * BLOCK], usize::MAX)));
+    let mut cache = Cache::new(MOST);
+    let mut model = vec![0u8; count];
+    for round in 0..6000 {
+        let number = random.below(count);
+        if round % 3 == 0 {
+            model[number] = round as u8;
+            source.write((number * BLOCK / SECTOR) as u64, BLOCK / SECTOR, |target| (target.fill(round as u8), Ok(())).1).unwrap();
+            if let Some(&index) = cache.places.get(&(number as u64)) {
+                cache.forget(index);
+            }
+        }
+        let index = cache.load(&source, number as u64).unwrap();
+        assert!(cache.data[index].iter().all(|&byte| byte == model[number]), "Block {number} ist veraltet");
+    }
+    assert!(cache.blocks.len() == MOST && cache.places.len() == MOST);
+}
 /// `empty`: kleines Abbild ohne Dateien
 pub fn run(empty: &[u8], seed: u64) {
     crate::security::test();
@@ -735,6 +756,7 @@ pub fn run(empty: &[u8], seed: u64) {
         against_model(empty, &mut random);
     }
     scattered(empty, &mut random);
+    cached(&mut random);
     growing(empty);
     resuming(empty);
     println!("Test Schreiben: OK");

@@ -192,6 +192,29 @@ pub struct Canvas<'a> {
     scale: Scale,
 }
 
+/// Ein Ausschnitt eines Bilds, in dem anders gerechnet wird
+struct Zoomed<'a> {
+    pixels: &'a mut dyn Pixels,
+    area: Rect,
+    corner: (i32, i32),
+    scale: Scale,
+}
+impl Pixels for Zoomed<'_> {
+    fn size(&self) -> (i32, i32) {
+        (self.area.width(), self.area.height())
+    }
+    fn row(&mut self, y: i32) -> &mut [Color] {
+        let first = self.pixels.corner().0;
+        &mut self.pixels.row(y - self.corner.1 + self.area.top)[(self.area.left - first) as usize..(self.area.right - first) as usize]
+    }
+    fn scale(&self) -> Scale {
+        self.scale
+    }
+    fn corner(&self) -> (i32, i32) {
+        self.corner
+    }
+}
+
 impl<'a> Canvas<'a> {
     pub fn new(pixels: &'a mut dyn Pixels) -> Self {
         let ((width, height), (left, top), scale) = (pixels.size(), pixels.corner(), pixels.scale());
@@ -227,6 +250,17 @@ impl<'a> Canvas<'a> {
     /// Was noch sichtbar ist, ab dem Ursprung gerechnet
     pub fn visible(&self) -> Rect {
         self.scale.around(&self.clip).moved(-self.origin.0, -self.origin.1)
+    }
+
+    /// Zeichnet in `area` mit einem eigenen Maßstab. `corner` heißt darin die Ecke von `area`, in echten Punkten. So lässt sich etwas Großes
+    /// stufenlos verschieben und vergrößern, und Schrift bleibt dabei scharf.
+    pub fn zoomed(&mut self, area: &Rect, scale: Scale, corner: (i32, i32), work: impl FnOnce(&mut Canvas)) {
+        let whole = self.scale.rect(&area.moved(self.origin.0, self.origin.1));
+        let area = whole.meet(&self.clip);
+        if !area.is_empty() {
+            let corner = (corner.0 + area.left - whole.left, corner.1 + area.top - whole.top);
+            work(&mut Canvas::new(&mut Zoomed { pixels: self.pixels, area, corner, scale }));
+        }
     }
 
     /// Ruft `work` für jede Zeile von `area` mit ihrer Nummer und den Punkten auf, dazu die

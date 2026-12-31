@@ -187,6 +187,10 @@ fn kind_of(name: &str, folder: bool) -> Kind {
     Kind::of(&name.encode_utf16().collect::<Vec<_>>(), folder)
 }
 
+fn place_is_tag(start: &Start, what: What) -> bool {
+    matches!(what, What::File(at) if start.files[at].tag.is_some())
+}
+
 impl Start {
     fn subject(&self) -> Option<What> {
         self.subject.and_then(|at| self.cells.get(at)).map(|cell| cell.what)
@@ -195,7 +199,7 @@ impl Start {
         match self.subject() {
             // Die Konsole liegt in keinem Ordner.
             Some(What::Program(at)) if !self.entries[at].path.is_empty() => &[Door::Open, Door::Show, Door::Admin],
-            Some(What::File(_)) => &[Door::Open, Door::Show],
+            Some(What::File(at)) if self.files[at].tag.is_none() => &[Door::Open, Door::Show],
             Some(_) => &[Door::Open],
             None => &[],
         }
@@ -205,6 +209,7 @@ impl Start {
             (Door::Open, Some(What::Web), Some(browser)) => format!("In {browser} öffnen"),
             (Door::Open, Some(What::Sum), _) => "Kopieren".into(),
             (Door::Open, Some(What::Clock), _) => if self.clock.as_ref().is_some_and(|clock| clock.wakes) { "Stellen" } else { "Starten" }.into(),
+            (Door::Open, Some(What::Order(at)), _) => self.orders[at].button().into(),
             (Door::Open, ..) => "Öffnen".into(),
             (Door::Show, ..) => "Im Ordner zeigen".into(),
             (Door::Admin, ..) => "Als Administrator öffnen".into(),
@@ -289,6 +294,10 @@ impl Desktop {
             Some(What::File(at)) => {
                 let file = &start.files[at];
                 (sight.title, sight.place) = (file.name.clone(), file.about.clone());
+                if let Some((_, names, count)) = &file.tag {
+                    (sight.place, sight.shown) = ("Tag".into(), Shown::Folder(names.clone(), *count));
+                    return (sight, None);
+                }
                 let kind = kind_of(&file.name, file.folder);
                 let size = names::size(file.size.into());
                 match kind {
@@ -299,6 +308,9 @@ impl Desktop {
                 if file.changed != 0 {
                     let [year, month, day, ..] = SystemTime(file.changed).local().parts();
                     sight.lines.push(format!("Geändert am {day:02}.{month:02}.{year}"));
+                }
+                if !file.tags.is_empty() {
+                    sight.lines.push(format!("Tags: {}", file.tags.iter().map(|tag| &*tag.0).collect::<Vec<_>>().join(", ")));
                 }
                 let kinds = match kind {
                     Kind::Folder => Kinds::Folder,
@@ -324,6 +336,15 @@ impl Desktop {
             }
             Some(What::Sum) => {
                 (sight.title, sight.place) = (start.text_of(What::Sum).into(), "Ergebnis".into());
+                return (sight, None);
+            }
+            Some(What::Order(at)) => {
+                let order = &start.orders[at];
+                sight.title = order.title.clone();
+                sight.lines.push(order.about.clone());
+                if start.sure.is_some() && matches!(order.go, orders::Go::Wish(_)) {
+                    sight.lines.push("Nicht Gespeichertes geht verloren.".into());
+                }
                 return (sight, None);
             }
             Some(What::Clock) => {
@@ -364,7 +385,7 @@ impl Desktop {
             // Die runden Ecken links liegen unter der Liste, der Rand bleibt frei.
             let radius = self.menu_round();
             let round = Rect { left: area.left - radius, top: area.top - radius, ..area }.grown(-1);
-            paint::plate(&mut canvas.clipped(&area), &round, radius - 1, inks.plate);
+            paint::plate(&mut canvas.clipped(&area), &round, radius - 1, if *inks == Inks::glass(false) { (0, 70) } else { inks.plate });
         }
         paint::plate(canvas, &Rect::new(area.left, area.top + 1, area.left + 1, area.bottom - 1), 0, inks.hair);
         let Some(what) = self.start.subject() else { return };
@@ -404,7 +425,7 @@ impl Desktop {
                     canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, tone(INK));
                 }
                 if *count > fits || all.is_empty() {
-                    let text = if all.is_empty() { "Der Ordner ist leer".into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
+                    let text = if all.is_empty() { if place_is_tag(&self.start, what) { "Noch keine Datei damit" } else { "Der Ordner ist leer" }.into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
                     canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, tone(MUTED));
                 }
             }
@@ -416,6 +437,7 @@ impl Desktop {
             }
             (What::Web, _) => globe_into(canvas, place, symbol, mark),
             (What::Sum, _) => sum_into(canvas, place, symbol),
+            (What::Order(at), _) => order_into(canvas, place, symbol, &self.start.orders[at], self.tint),
             (What::Clock, _) => self.start.clock.iter().for_each(|clock| clock_into(canvas, place, symbol, clock.strokes())),
             (What::File(at), Shown::Nothing) => {
                 let file = &self.start.files[at];
@@ -460,7 +482,7 @@ impl Desktop {
     }
     /// Weißes Blatt für Text und Namen, auch auf dunklem Glas
     fn paper_into(&self, canvas: &mut Canvas, frame: &Rect, inks: &Inks) {
-        paint::field(canvas, frame, CORNER, 1, inks.edge, (tone(SURFACE), 255));
+        paint::field(canvas, frame, CORNER, 1, if *inks == Inks::glass(false) { (tone(BORDER), 255) } else { inks.edge }, (tone(SURFACE), 255));
     }
     /// Mitten im Rahmen, mit runden Ecken und etwas Schatten
     fn image_into(&self, canvas: &mut Canvas, image: &Surface, frame: &Rect) {
@@ -489,6 +511,9 @@ impl Desktop {
 /// Steht für eine Rechnung.
 pub fn sum_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32) {
     grafik::badge::plate(canvas, sign::SUM, (left, top), side, 0x4f6bd8, 20);
+}
+pub fn order_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, order: &orders::Order, tint: Option<Color>) {
+    grafik::badge::plate(canvas, order.strokes, (left, top), side, tint.map_or(order.color, grafik::readable), 18);
 }
 /// So blau wie das Programm „Uhr“
 pub fn clock_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, strokes: &[Stroke]) {

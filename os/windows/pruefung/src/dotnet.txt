@@ -1,0 +1,46 @@
+rechnet: 0 1, steht true, Stelle true
+  1 1, Ende 0 mit 77
+wartet: 0 1, steht true, Stelle true
+  1 1, Ende 0 mit 77
+Uhr einmal: true 5
+Uhr oft: true 0, danach still true
+Uhr mit Ereignis: true 0
+Uhr falsch: 0 97
+Einstellung 66: 1 [400, 77]
+Einstellung 62: 1 [4, 77]
+Einstellung 64: 1 [4, 77]
+Einstellung 6a: 1 [400, 77]
+Einstellung 16: 1 [1, 77]
+Einstellung 19: 1 [1, 77]
+Einstellung 44: 1 [0, 77]
+Einstellung 5f: 1 [0, 77]
+Einstellung 70: 1 [10, 77]
+Einstellung 100e: 1 [1, 77]
+Einstellung 1022: 1 [1, 77]
+Einstellung 103e: 1 [1, 77]
+Einstellung 2b: 1 [20, 154, 0, 0, 8]
+Einstellung 2b: 0 [19, 77]
+Einstellung 48: 0 [4, 77]
+Einstellung 2d: 0 [104, 77]
+Bits: [0, 8, 12, 15, 0, 32, -1, 60, 63, 40, 41, 46, 64, 0] [ffffffff, b0007fff, ffffffff]
+  [c0000007, b0007807, ffffffff]
+Liste: true 5 mal 2x2
+  0: 1 aafe4d b21370 00ff00 796a58
+  1: 1 b92893 00ff00 807f7b 87949e
+  2: 1 00ff00 ce67fc 8ea9c1 95bee4
+  3: 1 d57d1f dc9242 9cd407 00ff00
+  4: 1 39ac1d 40c140 010305 00ff00
+geschrieben: 1
+Liste: true 5 mal 2x2
+  0: 1 aafe4d b21370 00ff00 796a58
+  1: 1 b92893 00ff00 807f7b 87949e
+  2: 1 00ff00 ce67fc 8ea9c1 95bee4
+  3: 1 d57d1f dc9242 9cd407 00ff00
+  4: 1 39ac1d 40c140 010305 00ff00
+zu kurz: false
+leer: 1
+RtlMoveMemory: [1, 1, 2, 3, 4]
+CLRCreateInstance: 80004002 80004002 80004003
+ICLRMetaHost: 0, unbekannte Fassung 80131700
+GetFileVersion kernel32.dll: 8007000b
+GetFileVersion gibtesnicht.dll: 80070002

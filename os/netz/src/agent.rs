@@ -36,7 +36,7 @@ fn is_name(name: &str) -> bool {
     // Nur aus Zahlen und Punkten wäre es eine misslungene Adresse.
     name.len() <= 253 && name.split('.').all(fine) && name.bytes().any(|byte| byte.is_ascii_alphabetic())
 }
-fn read_v4(text: &str) -> Option<u128> {
+pub(crate) fn read_v4(text: &str) -> Option<u128> {
     let mut ip = 0;
     let mut parts = text.split('.');
     for _ in 0..4 {

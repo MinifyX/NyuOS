@@ -99,7 +99,7 @@ pub unsafe extern "C" fn _get_fmode(mode: *mut i32) -> i32 {
     mode.write(start::_fmode);
     0
 }
-/// Merkt sich Einstellungen, die bei uns nichts bewirken, und liefert die alte.
+/// Merkt sich eine Einstellung und liefert die alte. `_set_error_mode` bewirkt bei uns nichts, Fehler stehen immer in der Ausgabe.
 macro_rules! settings {
     ($($set:ident $get:ident;)*) => { $(
         #[bridge::export]
@@ -116,11 +116,35 @@ macro_rules! settings {
     )* };
 }
 settings! {
-    _set_new_mode _query_new_mode;
     _set_invalid_parameter_handler _get_invalid_parameter_handler;
-    _set_thread_local_invalid_parameter_handler _get_thread_local_invalid_parameter_handler;
     _set_purecall_handler _get_purecall_handler;
     _set_error_mode _get_error_mode;
+}
+#[bridge::export]
+pub extern "C" fn _set_thread_local_invalid_parameter_handler(handler: usize) -> usize {
+    core::mem::replace(&mut own().wrong, handler)
+}
+#[bridge::export]
+pub extern "C" fn _get_thread_local_invalid_parameter_handler() -> usize {
+    own().wrong
+}
+/// Fragt auch `malloc` den Aufrufer, bevor es aufgibt?
+static NEW_MODE: AtomicUsize = AtomicUsize::new(0);
+#[bridge::export]
+pub extern "C" fn _set_new_mode(mode: i32) -> i32 {
+    if !matches!(mode, 0 | 1) {
+        _invalid_parameter_noinfo();
+        return -1;
+    }
+    NEW_MODE.swap(mode as usize, AcqRel) as i32
+}
+#[bridge::export]
+pub extern "C" fn _query_new_mode() -> i32 {
+    NEW_MODE.load(Acquire) as i32
+}
+/// Lohnt sich ein neuer Versuch, nachdem für `malloc` kein Speicher mehr da war?
+pub unsafe fn finds_memory(size: usize) -> bool {
+    _query_new_mode() != 0 && _callnewh(size) != 0
 }
 /// Wer noch Speicher auftreiben könnte, wenn er ausgeht
 static NEW_HANDLER: AtomicUsize = AtomicUsize::new(0);
@@ -229,7 +253,18 @@ pub unsafe extern "C" fn quick_exit(code: i32) -> ! {
     start::_exit(code)
 }
 #[bridge::export]
-pub extern "C" fn _register_thread_local_exe_atexit_callback(_callback: usize) {}
+pub extern "C" fn _register_thread_local_exe_atexit_callback(callback: usize) {
+    LAST_THREAD.store(callback, Release);
+}
+/// Räumt am Ende die `thread_local` des Threads auf, der das Programm beendet.
+static LAST_THREAD: AtomicUsize = AtomicUsize::new(0);
+pub unsafe fn clean_last_thread() {
+    let callback = LAST_THREAD.swap(0, AcqRel);
+    if callback != 0 {
+        // Wie beim Ende eines Prozesses: kein Modul, DLL_PROCESS_DETACH
+        core::mem::transmute::<usize, unsafe extern "system" fn(usize, u32, usize)>(callback)(0, 0, 0);
+    }
+}
 /// Dasselbe für ältere DLLs. Sie verwalten ihre Tabelle selbst.
 #[bridge::export]
 pub unsafe extern "C" fn __dllonexit(work: Option<Work>, first: *mut *mut Option<Work>, end: *mut *mut Option<Work>)
@@ -246,20 +281,26 @@ pub unsafe extern "C" fn __dllonexit(work: Option<Work>, first: *mut *mut Option
     work
 }
 #[bridge::export]
-pub extern "C" fn _seh_filter_exe(_code: u32, _pointers: u64) -> i32 {
-    0 // unbehandelt bleibt unbehandelt
-}
-#[bridge::export]
-pub extern "C" fn _seh_filter_dll(_code: u32, _pointers: u64) -> i32 {
-    0
-}
-#[bridge::export]
 pub extern "C" fn _invalid_parameter_noinfo() {
     set_errno(code::EINVAL);
+    unsafe { tell_wrong() };
+}
+/// Ruft, wer sich für falsche Angaben gemeldet hat, erst für diesen Thread, dann für alle. Ohne jemanden geht es weiter, Windows beendet das Programm.
+unsafe fn tell_wrong() {
+    let handler = match own().wrong {
+        0 => _get_invalid_parameter_handler(),
+        handler => handler,
+    };
+    if handler != 0 {
+        core::mem::transmute::<usize, unsafe extern "C" fn(usize, usize, usize, u32, usize)>(handler)(0, 0, 0, 0, 0);
+    }
 }
 #[bridge::export]
 pub extern "C" fn _invalid_parameter_noinfo_noreturn() -> ! {
-    unsafe { start::_exit(0xc000_0417_u32 as i32) }
+    unsafe {
+        tell_wrong();
+        start::_exit(0xc000_0417_u32 as i32)
+    }
 }
 #[bridge::export]
 pub extern "C" fn _invoke_watson(_what: u64, _where: u64, _file: u64, _line: u32, _: usize) -> ! {
@@ -287,26 +328,33 @@ pub unsafe extern "C" fn _beginthreadex(security: u64, stack: u32, entry: usize,
 pub unsafe extern "C" fn _endthreadex(code: u32) -> ! {
     ExitThread(code)
 }
-unsafe extern "system" fn run_thread(start: *mut (Entry, usize)) -> u32 {
-    let (entry, argument) = *alloc::boxed::Box::from_raw(start);
+unsafe extern "system" fn run_thread(start: *mut (Entry, usize, u64)) -> u32 {
+    let (entry, argument, handle) = *alloc::boxed::Box::from_raw(start);
+    own().thread = handle;
     entry(argument);
-    0
+    _endthread()
 }
+const SUSPENDED: u32 = 4;
 #[bridge::export]
 pub unsafe extern "C" fn _beginthread(entry: Entry, stack: u32, argument: usize) -> u64 {
-    let start = alloc::boxed::Box::into_raw(alloc::boxed::Box::new((entry, argument)));
-    let handle = CreateThread(0, stack as usize, run_thread as *const () as usize, start as usize, 0, null_mut());
+    let start = alloc::boxed::Box::into_raw(alloc::boxed::Box::new((entry, argument, 0)));
+    // Er wartet, bis er sein Handle kennt. Wie dokumentiert schließt er es am Ende selbst, der Aufrufer darf es nicht.
+    let handle = CreateThread(0, stack as usize, run_thread as *const () as usize, start as usize, SUSPENDED, null_mut());
     if handle == 0 {
         set_system_error();
         drop(alloc::boxed::Box::from_raw(start));
         return u64::MAX;
     }
-    // Wie dokumentiert schließt der Thread sein Handle selbst, der Aufrufer darf es nicht.
-    CloseHandle(handle);
+    (*start).2 = handle;
+    ResumeThread(handle);
     handle
 }
 #[bridge::export]
 pub unsafe extern "C" fn _endthread() -> ! {
+    let handle = core::mem::take(&mut own().thread);
+    if handle != 0 {
+        CloseHandle(handle);
+    }
     ExitThread(0)
 }
 #[bridge::export]

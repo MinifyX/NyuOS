@@ -1,0 +1,366 @@
+JsonObject: 0 {}
+  Fabrik: 0 0 ["00000035", "2289f159"] 8000000e "" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 0, 80004002]
+JsonArray: 0 []
+  Fabrik: 0 0 ["00000035", "db1434a9"] 8000000e "" 0 0
+  kennt: [80004002, 0, 80004002, 80004002, 80004002, 0, 80004002]
+JsonValue: 0 null
+  Fabrik: 0 0 ["00000035", "5f6b544a", "1d9ecbe4"] 8000000e "" 0 0
+  kennt: [80004002, 80004002, 0, 0, 80004002, 0, 80004002]
+JsonError: 80004001 0
+  Fabrik: 0 
+  kennt: [80004002, 80004002, 80004002, 80004002, 0, 0, 80004002]
+  Fehler 0: 0 0
+  Fehler 80004005: 0 0
+  Fehler 80070057: 0 0
+  Fehler 83750001: 0 0
+  Fehler 83750002: 0 0
+  Fehler 83750003: 0 0
+  Fehler 83750004: 0 0
+  Fehler 83750005: 0 0
+  Fehler 83750006: 0 0
+  Fehler 83750007: 0 1
+  Fehler 83750008: 0 2
+  Fehler 83750009: 0 3
+  Fehler 8375000a: 0 0
+  Fehler 8375000b: 0 0
+lesen "": 83750007 nichts, 0 0 null
+lesen " ": 83750007 nichts, 0 0 null
+lesen "null": 0 null, 0 1 null
+lesen "true": 0 true, 0 1 true
+lesen "false": 0 false, 0 1 false
+lesen "True": 83750007 nichts, 0 0 null
+lesen "nul": 83750007 nichts, 0 0 null
+lesen "nullx": 83750007 nichts, 0 0 null
+lesen "null null": 83750007 nichts, 0 0 null
+lesen " \t\r\n true \n": 0 true, 0 1 true
+lesen "\u{feff}1": 83750007 nichts, 0 0 null
+lesen "\u{a0}1": 83750007 nichts, 0 0 null
+lesen "\u{b}1": 83750007 nichts, 0 0 null
+lesen "1\0": 83750007 nichts, 0 0 null
+lesen "//x\n1": 83750007 nichts, 0 0 null
+lesen "0": 0 0, 0 1 0
+lesen "-0": 0 -0, 0 1 -0
+lesen "1": 0 1, 0 1 1
+lesen "-1": 0 -1, 0 1 -1
+lesen "+1": 83750007 nichts, 0 0 null
+lesen "01": 83750007 nichts, 0 0 null
+lesen "-01": 83750007 nichts, 0 0 null
+lesen "1.": 83750007 nichts, 0 0 null
+lesen ".5": 83750007 nichts, 0 0 null
+lesen "-.5": 83750007 nichts, 0 0 null
+lesen "1.0": 0 1, 0 1 1
+lesen "1.50": 0 1.5, 0 1 1.5
+lesen "0.1": 0 0.1, 0 1 0.1
+lesen "1e3": 0 1000, 0 1 1000
+lesen "1E+3": 0 1000, 0 1 1000
+lesen "1e-3": 0 0.001, 0 1 0.001
+lesen "1e": 83750007 nichts, 0 0 null
+lesen "1e+": 83750007 nichts, 0 0 null
+lesen "-": 83750007 nichts, 0 0 null
+lesen "1.e3": 83750007 nichts, 0 0 null
+lesen "0e0": 0 0, 0 1 0
+lesen "0x10": 83750007 nichts, 0 0 null
+lesen "Infinity": 83750007 nichts, 0 0 null
+lesen "NaN": 83750007 nichts, 0 0 null
+lesen "1e20": 0 1E+20, 0 1 1E+20
+lesen "1e21": 0 1E+21, 0 1 1E+21
+lesen "1e22": 0 1E+22, 0 1 1E+22
+lesen "123456789012345678901234567890": 0 1.2345678901234568E+29, 0 1 1.2345678901234568E+29
+lesen "1e308": 0 1E+308, 0 1 1E+308
+lesen "1e309": 83750008 nichts, 83750008 0 unberührt
+lesen "-1e309": 83750008 nichts, 83750008 0 unberührt
+lesen "1e-323": 0 9.88131291682493E-324, 0 1 9.88131291682493E-324
+lesen "1e-400": 83750008 nichts, 83750008 0 unberührt
+lesen "5e-324": 0 4.94065645841247E-324, 0 1 4.94065645841247E-324
+lesen "1.7976931348623157e308": 0 1.7976931348623157E+308, 0 1 1.7976931348623157E+308
+lesen "0.000001": 0 1E-6, 0 1 1E-6
+lesen "0.0000001": 0 1E-7, 0 1 1E-7
+lesen "123456.789": 0 123456.789, 0 1 123456.789
+lesen "3.141592653589793238462643": 0 3.1415926535897931, 0 1 3.1415926535897931
+lesen "9007199254740993": 0 9007199254740992, 0 1 9007199254740992
+lesen "4294967296": 0 4294967296, 0 1 4294967296
+lesen "0.30000000000000004": 0 0.30000000000000004, 0 1 0.30000000000000004
+lesen "100000000000000000000.5": 0 1E+20, 0 1 1E+20
+lesen "1e15": 0 1E+15, 0 1 1E+15
+lesen "1e16": 0 1E+16, 0 1 1E+16
+lesen "1e17": 0 1E+17, 0 1 1E+17
+lesen "123456789012345680": 0 1.2345678901234568E+17, 0 1 1.2345678901234568E+17
+lesen "1.1e-5": 0 1.1E-5, 0 1 1.1E-5
+lesen "0.00012": 0 0.00012, 0 1 0.00012
+lesen "1234567890.123": 0 1234567890.123, 0 1 1234567890.123
+lesen "33.333333333333336": 0 33.333333333333336, 0 1 33.333333333333336
+lesen "2.5e-10": 0 2.5E-10, 0 1 2.5E-10
+lesen "\"\"": 0 "", 0 1 ""
+lesen "\"a\"": 0 "a", 0 1 "a"
+lesen "'a'": 83750007 nichts, 0 0 null
+lesen "\"a": 83750007 nichts, 0 0 null
+lesen "a": 83750007 nichts, 0 0 null
+lesen "\"a\"b": 83750007 nichts, 0 0 null
+lesen "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"": 0 "\"\\/\b\f\n\r\t", 0 1 "\"\\/\b\f\n\r\t"
+lesen "\"/\"": 0 "/", 0 1 "/"
+lesen "\"\\u0041\\u00e4\\u20AC\"": 0 "Aä€", 0 1 "Aä€"
+lesen "\"\\u004\"": 83750007 nichts, 0 0 null
+lesen "\"\\x\"": 83750007 nichts, 0 0 null
+lesen "\"\\U0041\"": 83750007 nichts, 0 0 null
+lesen "\"\\ud83d\\ude00\"": 0 "😀", 0 1 "😀"
+lesen "\"\\ud83d\"": 0 "�", 0 1 "�"
+lesen "\"\\ude00a\"": 0 "�a", 0 1 "�a"
+lesen "\"\\u0000\"": 0 "\u0000", 0 1 "\u0000"
+lesen "\"\t\"": 83750007 nichts, 0 0 null
+lesen "\"\n\"": 83750007 nichts, 0 0 null
+lesen "\"\u{1}\"": 83750007 nichts, 0 0 null
+lesen "\"\u{7f}\"": 0 "", 0 1 ""
+lesen "\"\u{80}\"": 0 "", 0 1 ""
+lesen "\"\u{2028}\u{2029}\"": 0 "  ", 0 1 "  "
+lesen "\"ä€😀\"": 0 "ä€😀", 0 1 "ä€😀"
+lesen "\"<>&'\"": 0 "<>&'", 0 1 "<>&'"
+lesen "\"\\u001f\\u0007\"": 0 "\u001F\u0007", 0 1 "\u001F\u0007"
+lesen "[]": 0 [], 0 1 []
+lesen "[ ]": 0 [], 0 1 []
+lesen "[1]": 0 [1], 0 1 [1]
+lesen "[1,]": 83750007 nichts, 0 0 null
+lesen "[,1]": 83750007 nichts, 0 0 null
+lesen "[,]": 83750007 nichts, 0 0 null
+lesen "[1 2]": 83750007 nichts, 0 0 null
+lesen "[1,2": 83750007 nichts, 0 0 null
+lesen "[1]]": 83750007 nichts, 0 0 null
+lesen "[": 83750007 nichts, 0 0 null
+lesen "]": 83750007 nichts, 0 0 null
+lesen "[ 1 , \"a\" , null , true , [ ] , { } ]": 0 [1,"a",null,true,[],{}], 0 1 [1,"a",null,true,[],{}]
+lesen "[1;2]": 83750007 nichts, 0 0 null
+lesen "{}": 0 {}, 0 1 {}
+lesen "{ }": 0 {}, 0 1 {}
+lesen "{\"a\":1}": 0 {"a":1}, 0 1 {"a":1}
+lesen "{\"a\":1,}": 83750007 nichts, 0 0 null
+lesen "{,}": 83750007 nichts, 0 0 null
+lesen "{\"a\"}": 83750007 nichts, 0 0 null
+lesen "{\"a\":}": 83750007 nichts, 0 0 null
+lesen "{a:1}": 83750007 nichts, 0 0 null
+lesen "{'a':1}": 83750007 nichts, 0 0 null
+lesen "{1:1}": 83750007 nichts, 0 0 null
+lesen "{\"a\" : 1 , \"b\" : 2}": 0 {"a":1,"b":2}, 0 1 {"a":1,"b":2}
+lesen "{\"a\":1 \"b\":2}": 83750007 nichts, 0 0 null
+lesen "{\"a\":1": 83750007 nichts, 0 0 null
+lesen "{": 83750007 nichts, 0 0 null
+lesen "}": 83750007 nichts, 0 0 null
+lesen "{\"a\":1}}": 83750007 nichts, 0 0 null
+lesen "{\"b\":1,\"a\":2,\"C\":3,\"B\":4,\"ä\":5,\"\":6,\"10\":7,\"9\":8}": 0 {"b":1,"a":2,"C":3,"B":4,"ä":5,"":6,"10":7,"9":8}, 0 1 {"b":1,"a":2,"C":3,"B":4,"ä":5,"":6,"10":7,"9":8}
+lesen "{\"a\":1,\"a\":2}": 0 {"a":2}, 0 1 {"a":2}
+lesen "{\"b\":1,\"a\":2,\"b\":3}": 0 {"b":3,"a":2}, 0 1 {"b":3,"a":2}
+lesen "{\"\\u0061\":1}": 0 {"a":1}, 0 1 {"a":1}
+lesen "{\"a\\nb\":\"c\\nd\"}": 0 {"a\nb":"c\nd"}, 0 1 {"a\nb":"c\nd"}
+lesen "{\"a\":{\"b\":[1,{\"c\":null}]}}": 0 {"a":{"b":[1,{"c":null}]}}, 0 1 {"a":{"b":[1,{"c":null}]}}
+lesen "{\"a\":[1,2],\"b\":[}": 83750007 nichts, 0 0 null
+lesen "[true,fals]": 83750007 nichts, 0 0 null
+lesen "[\"a\":1]": 83750007 nichts, 0 0 null
+Objekt "": 83750007 nichts, 0 0 {}
+Liste "": 83750007 nichts, 0 0 []
+Objekt "1": 83750007 nichts, 0 0 {}
+Liste "1": 83750007 nichts, 0 0 []
+Objekt "[1]": 83750007 nichts, 0 0 {}
+Liste "[1]": 0 [1], 0 1 [1]
+Objekt "{\"a\":1}": 0 {"a":1}, 0 1 {"a":1}
+Liste "{\"a\":1}": 83750007 nichts, 0 0 []
+Objekt "null": 83750007 nichts, 0 0 {}
+Liste "null": 83750007 nichts, 0 0 []
+Objekt "[": 83750007 nichts, 0 0 {}
+Liste "[": 83750007 nichts, 0 0 []
+Objekt "{": 83750007 nichts, 0 0 {}
+Liste "{": 83750007 nichts, 0 0 []
+Objekt " [ 1 ] ": 83750007 nichts, 0 0 {}
+Liste " [ 1 ] ": 0 [1], 0 1 [1]
+Objekt " { } ": 0 {}, 0 1 {}
+Liste " { } ": 83750007 nichts, 0 0 []
+tief: [(200, 8007050c), (1ff, 8007050c)]
+  versucht: 8007050c 0 unberührt
+  von Hand: 2002 [[[[[[[[
+Grenze 0e999: 0 0, 0 1 0
+Grenze 0.0e-999: 0 0, 0 1 0
+Grenze [1e999]: 83750008 nichts, 83750008 0 unberührt
+Grenze [1e999,: 83750008 nichts, 83750008 0 unberührt
+Grenze {"a":[1e999]}: 83750008 nichts, 83750008 0 unberührt
+Inhalt null: 0 0, 8000000e "", 8000000e 7.0, 8000000e 7, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "null"
+Inhalt true: 0 1, 8000000e "", 8000000e 7.0, 0 1, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "true"
+Inhalt false: 0 1, 8000000e "", 8000000e 7.0, 0 0, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "false"
+Inhalt -2.5: 0 2, 8000000e "", 0 -2.5, 8000000e 7, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "-2.5"
+Inhalt "zwei": 0 3, 0 "zwei", 8000000e 7.0, 8000000e 7, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "\"zwei\""
+Inhalt "": 0 3, 0 "", 8000000e 7.0, 8000000e 7, 8000000e 7, 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "\"\""
+Inhalt [1]: 0 4, 8000000e "", 8000000e 7.0, 8000000e 7, 0 [1], 8000000e 7
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "[1]"
+Inhalt {"a":1}: 0 5, 8000000e "", 8000000e 7.0, 8000000e 7, 8000000e 7, 0 {"a":1}
+  0 ["a3219ecb", "00000038", "96369f54"] 0 "Windows.Data.Json.JsonValue" 0 0
+  kennt: [0, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 80004002, 0, 0, 0, 0]
+  als Text: 0 "{\"a\":1}"
+leeres Objekt: 0 0 ["064e24dd", "00000038", "d960d2a2", "c9d9a725", "dfabb6e1", "a3219ecb", "96369f54"] 0 "Windows.Data.Json.JsonObject" 0 0 0 5, 8000000e "", 8000000e 7.0, 8000000e 7, 8000000e 7, 0 {}
+  kennt: [0, 0, 0, 80004002, 0, 0, 80004002, 80004002, 0, 0, 0, 0]
+leere Liste: 0 0 ["08c1ddb6", "00000038", "d44662bc", "cb0492b6", "a3219ecb", "96369f54"] 0 "Windows.Data.Json.JsonArray" 0 0 0 4, 8000000e "", 8000000e 7.0, 8000000e 7, 0 [], 8000000e 7
+  kennt: [0, 80004002, 80004002, 0, 80004002, 80004002, 0, 0, 0, 0, 0, 0]
+ohne Platz: 80004003 80004003
+nach falschem Text: 1 false
+nach falscher Zahl: 1 false
+Wahrheit 0: 0 0 1, 8000000e "", 8000000e 7.0, 0 0, 8000000e 7, 8000000e 7
+Wahrheit 1: 0 0 1, 8000000e "", 8000000e 7.0, 0 1, 8000000e 7, 8000000e 7
+Wahrheit 2: 0 0 1, 8000000e "", 8000000e 7.0, 0 2, 8000000e 7, 8000000e 7
+Zahl 0.0: 0 0
+Zahl -0.0: 0 -0
+Zahl 1.0: 0 1
+Zahl 0.1: 0 0.1
+Zahl 1e21: 0 1E+21
+Zahl 1e-7: 0 1E-7
+Zahl 123456789.125: 0 123456789.125
+Zahl 0.3333333333333333: 0 0.33333333333333331
+Zahl 0.6666666666666666: 0 0.66666666666666663
+Zahl 1e100: 0 1E+100
+Zahl 1.7976931348623157e308: 0 1.7976931348623157E+308
+Zahl 2.2250738585072014e-308: 0 2.2250738585072014E-308
+Zahl NaN: 0 1.#QNAN
+Zahl inf: 0 1.#INF
+Zahl -inf: 0 -1.#INF
+Text "": 0 ""
+Text "a\"b\\c/d\n\u{1}\u{1f}\u{7f}\u{85}\u{2028}😀": 0 "a\"b\\c/d\n\u0001\u001F 😀"
+Text "a\0b": 0 "a\u0000b"
+nichts: 0 0 0, 8000000e "", 8000000e 7.0, 8000000e 7, 8000000e 7, 8000000e 7
+Paare: b=true l=[1,2] n=2.5 o={"i":7} t="x" z=null | 8000000b 0 8000000b 0
+Name "n": 0 2.5, 8000000e 7, 8000000e 7, 8000000e "7", 0 2.5, 8000000e 7
+  sonst: 0 2.5, 8000000e 7, 8000000e 7, 0 2.5, 8000000e "7", 0 2.5, 8000000e 7
+  Karte: 0 2.5, 0 1
+Name "t": 0 "x", 8000000e 7, 8000000e 7, 0 "x", 8000000e 7.0, 8000000e 7
+  sonst: 0 "x", 8000000e 7, 8000000e 7, 0 "x", 0 "x", 8000000e 7.0, 8000000e 7
+  Karte: 0 "x", 0 1
+Name "b": 0 true, 8000000e 7, 8000000e 7, 8000000e "7", 8000000e 7.0, 0 1
+  sonst: 0 true, 8000000e 7, 8000000e 7, 0 true, 8000000e "7", 8000000e 7.0, 0 1
+  Karte: 0 true, 0 1
+Name "z": 0 null, 8000000e 7, 8000000e 7, 8000000e "7", 8000000e 7.0, 8000000e 7
+  sonst: 0 null, 8000000e 7, 8000000e 7, 0 null, 8000000e "7", 8000000e 7.0, 8000000e 7
+  Karte: 0 null, 0 1
+Name "l": 0 [1,2], 8000000e 7, 0 [1,2], 8000000e "7", 8000000e 7.0, 8000000e 7
+  sonst: 0 [1,2], 8000000e 7, 8000000e 7, 0 [1,2], 8000000e "7", 8000000e 7.0, 8000000e 7
+  Karte: 0 [1,2], 0 1
+Name "o": 0 {"i":7}, 0 {"i":7}, 8000000e 7, 8000000e "7", 8000000e 7.0, 8000000e 7
+  sonst: 0 {"i":7}, 0 {"i":7}, 0 {"i":7}, 0 {"i":7}, 8000000e "7", 8000000e 7.0, 8000000e 7
+  Karte: 0 {"i":7}, 0 1
+Name "fehlt": 83750009 0, 83750009 7, 83750009 7, 83750009 "7", 83750009 7.0, 83750009 7
+  sonst: 0 1.5, 0 {"sonst":1}, 0 nichts, 0 nichts, 0 "sonst", 0 9.5, 0 1
+  Karte: 8000000b 0, 0 0
+Name "N": 83750009 0, 83750009 7, 83750009 7, 83750009 "7", 83750009 7.0, 83750009 7
+  sonst: 0 1.5, 0 {"sonst":1}, 0 nichts, 0 nichts, 0 "sonst", 0 9.5, 0 1
+  Karte: 8000000b 0, 0 0
+Name "": 83750009 0, 83750009 7, 83750009 7, 83750009 "7", 83750009 7.0, 83750009 7
+  sonst: 0 1.5, 0 {"sonst":1}, 0 nichts, 0 nichts, 0 "sonst", 0 9.5, 0 1
+  Karte: 8000000b 0, 0 0
+Anzahl: 0 
+  6
+setzen "a": 0 0 {"n":2.5,"t":"x","b":true,"z":null,"l":[1,2],"o":{"i":7},"a":1.5}
+  nochmal: 0
+setzen "a": 0 1 {"n":2.5,"t":"x","b":true,"z":null,"l":[1,2],"o":{"i":7},"a":true}
+  nochmal: 0
+setzen "z": 0 1 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"a":true}
+  nochmal: 0
+setzen "neu": 0 0 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"a":true,"neu":null}
+  nochmal: 0
+setzen "": 0 0 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"a":true,"neu":null,"":1.5}
+  nochmal: 0
+setzen "leer": 80070057 7 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"a":true,"neu":null,"":1.5}
+  nochmal: 0
+Paare: =1.5 a=true b=true l=[1,2] n=2.5 neu=null o={"i":7} t="x" z="neu" | 8000000b 0 8000000b 0
+weg "a": 0 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"neu":null,"":1.5}
+weg "a": 0 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"neu":null,"":1.5}
+weg "fehlt": 0 {"n":2.5,"t":"x","b":true,"z":"neu","l":[1,2],"o":{"i":7},"neu":null,"":1.5}
+weg "b": 0 {"n":2.5,"t":"x","z":"neu","l":[1,2],"o":{"i":7},"neu":null,"":1.5}
+gleich: true false
+innen: 0 {"n":2.5,"t":"x","z":"neu","l":[1,2],"o":{"i":true},"neu":null,"":1.5}
+zweimal: 0 {"n":2.5,"t":"x","z":"neu","l":[1,2],"o":{"i":true},"neu":null,"":1.5,"nochmal":{"i":true}}
+  geändert: {"n":2.5,"t":"x","z":"neu","l":[1,2],"o":{"i":"neu"},"neu":null,"":1.5,"nochmal":{"i":"neu"}}
+  Karte: true 0 ["064e24dd", "00000038", "d960d2a2", "c9d9a725", "dfabb6e1", "a3219ecb", "96369f54"] 0 "Windows.Data.Json.JsonObject" 0 0
+  Wert: true 0 ["064e24dd", "00000038", "d960d2a2", "c9d9a725", "dfabb6e1", "a3219ecb", "96369f54"] 0 "Windows.Data.Json.JsonObject" 0 0
+  Objekt: true 0 ["064e24dd", "00000038", "d960d2a2", "c9d9a725", "dfabb6e1", "a3219ecb", "96369f54"] 0 "Windows.Data.Json.JsonObject" 0 0
+in sich: 0
+nichts setzen: 0 {"n":2.5,"z":"neu","l":[1,2],"o":{"i":"neu"},"neu":null,"":1.5,"nochmal":{"i":"neu"}}
+Ansicht: 0 
+  Anzahl: 0 7
+  finden: 0 {"i":"neu"}
+  gibt es: 0 0
+  teilen: 0 false false
+  ersetzt: 8000000c 7
+  nichts entfernt: 0 7
+  0 ["eecd690c", "00000038", "dfabb6e1"] 0 "Windows.Foundation.Collections.IMapView`2<String, Windows.Data.Json.IJsonValue>" 0 0
+  0 ["f948eac5", "00000038"] 0 "Windows.Foundation.Collections.IIterator`1<Windows.Foundation.Collections.IKeyValuePair`2<String, Windows.Data.Json.IJsonValue>>" 0 0
+  0 ["4deecc89", "00000038"] 0 "Windows.Foundation.Collections.IKeyValuePair`2<String, Windows.Data.Json.IJsonValue>" 0 0
+  danach: 8000000c 7
+  finden: 8000000c
+  finden: 8000000c 0
+  teilen: 8000000c 0 0
+  Stelle: 8000000c
+  weiter: 8000000c 0
+leeren: 0 {}
+Paare: | 8000000b 0 8000000b 0
+Stelle 0: 8000000e 7, 8000000e 7, 8000000e "7", 0 2.5, 8000000e 7, 0 2.5
+Stelle 1: 8000000e 7, 8000000e 7, 0 "x", 8000000e 7.0, 8000000e 7, 0 "x"
+Stelle 2: 8000000e 7, 8000000e 7, 8000000e "7", 8000000e 7.0, 0 1, 0 true
+Stelle 3: 8000000e 7, 8000000e 7, 8000000e "7", 8000000e 7.0, 8000000e 7, 0 null
+Stelle 4: 8000000e 7, 0 [1], 8000000e "7", 8000000e 7.0, 8000000e 7, 0 [1]
+Stelle 5: 0 {"i":7}, 8000000e 7, 8000000e "7", 8000000e 7.0, 8000000e 7, 0 {"i":7}
+Stelle 6: 8000000b 7, 8000000b 7, 8000000b "7", 8000000b 7.0, 8000000b 7, 8000000b 0
+Ansicht: 0 0 ["cffabb0f", "cb0492b6", "00000038"] 0 "Windows.Foundation.Collections.IVectorView`1<Windows.Data.Json.IJsonValue>" 0 0
+  0 ["189eb512", "00000038"] 0 "Windows.Foundation.Collections.IIterator`1<Windows.Data.Json.IJsonValue>" 0 0
+  Anzahl: 0 6
+  Stelle: 0 "x"
+  viele: 0 2 ["[1]", "{\"i\":7}"]
+  Reihe: 0 4 ["2.5", "\"x\"", "true", "null"]
+  Reihe: 0 2 ["[1]", "{\"i\":7}"]
+suchen eigenes: 0 
+  2 1
+suchen gleiches: 0 
+  0 0
+suchen keins: 80070057 
+  7 7
+anhängen: 0
+ohne Wert: 80070057
+einfügen: 0
+am Ende einfügen: 0
+dahinter: 8000000b
+setzen: 0
+zu weit setzen: 8000000b
+weg: 0
+zu weit weg: 8000000b
+hinten weg: 0
+jetzt: [true,"neu",true,null,[1],{"i":7},1.5]
+  Ansicht: 8000000c 0
+  Stelle: 8000000c
+  Reihe: 8000000c 0
+  weiter: 8000000c 0
+  Wert: 8000000c
+viele 0 3: 0 3 ["true", "\"neu\"", "true"]
+viele 5 9: 0 2 ["{\"i\":7}", "1.5"]
+viele 7 2: 0 0 []
+viele 8 2: 8000000b 0 []
+viele 0 0: 0 0 []
+alle neu: 0 [1.5,"neu"]
+leer weg: 8000000b []
+in sich: 0
+leeren: 0 []
+leere Reihe: 0
+  0 8000000b
+übrig: 0
+übrig: [0, 0, 0, 0]

@@ -173,6 +173,10 @@ fn week(start: u64) -> u64 {
     let middle = start + 3;
     (middle - day_of(date(middle)[0], 1, 1)) / 7 + 1
 }
+/// Mit Montag vorn, wie in Deutschland üblich
+pub fn week_of(now: SystemTime) -> u64 {
+    week(week_start(now.0 / DAY, 0))
+}
 pub fn long_date(now: SystemTime) -> String {
     let [_, month, day, ..] = now.parts();
     alloc::format!("{}, {day}. {}", DAYS[(now.0 / DAY % 7) as usize], MONTHS[month as usize - 1])

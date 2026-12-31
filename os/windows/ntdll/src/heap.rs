@@ -20,6 +20,7 @@ const USED: u32 = 0x7573_6564;
 const FREED: u32 = 0x6672_6565;
 
 const NO_SERIALIZE: u32 = 1;
+const EXECUTABLE: u32 = 0x4_0000;
 const GENERATE_EXCEPTIONS: u32 = 4;
 const ZERO_MEMORY: u32 = 8;
 const IN_PLACE_ONLY: u32 = 0x10;
@@ -99,16 +100,20 @@ fn class_of(size: usize) -> usize {
     64 + doubling * 4 + (size - 1) / (256 << doubling) - 4
 }
 
-fn allocate_pages(base: u64, size: u64, kind: u32) -> Option<u64> {
+fn allocate_pages(base: u64, size: u64, kind: u32, protection: u32) -> Option<u64> {
     let (mut base, mut size) = (base, size);
     let status = unsafe {
-        NtAllocateVirtualMemory(CURRENT_PROCESS, &mut base, 0, &mut size, kind, PAGE_READWRITE)
+        NtAllocateVirtualMemory(CURRENT_PROCESS, &mut base, 0, &mut size, kind, protection)
     };
     if status != Status::SUCCESS {
         crate::error::remember(status);
         return None;
     }
     Some(base)
+}
+/// Programme, die selbst Code erzeugen, legen ihn oft in einen Heap mit dem Merkmal HEAP_CREATE_ENABLE_EXECUTE.
+const fn protection(flags: u32) -> u32 {
+    if flags & EXECUTABLE != 0 { PAGE_EXECUTE_READWRITE } else { PAGE_READWRITE }
 }
 unsafe fn free_pages(mut base: u64) {
     NtFreeVirtualMemory(CURRENT_PROCESS, &mut base, &mut 0, MEM_RELEASE);
@@ -132,6 +137,9 @@ impl Heap {
     const fn new(flags: u32, limit: usize) -> Self {
         Heap { magic: MAGIC, lock: Lock::new(), owner: AtomicU32::new(0), gate: Lock::new(), depth: 0, flags, limit, front_end: 0, free: [null_mut(); CLASSES],
             current: null_mut(), areas: null_mut(), last: null_mut(), next: null_mut() }
+    }
+    const fn protection(&self) -> u32 {
+        protection(self.flags)
     }
     /// Hat ein anderer Thread den Heap für sich, wartet dieser hier, außer mit `NO_SERIALIZE`.
     unsafe fn enter<'a>(&self, flags: u32) -> LockGuard<'a> {
@@ -160,8 +168,8 @@ impl Heap {
             if self.limit != 0 {
                 return None;
             }
-            let area = allocate_pages(0, CHUNK, MEM_RESERVE)?;
-            if allocate_pages(area, STEP, MEM_COMMIT).is_none() {
+            let area = allocate_pages(0, CHUNK, MEM_RESERVE, self.protection())?;
+            if allocate_pages(area, STEP, MEM_COMMIT, self.protection()).is_none() {
                 free_pages(area);
                 return None;
             }
@@ -173,7 +181,7 @@ impl Heap {
         let end = block + size;
         if end > committed {
             let more = (end - committed).next_multiple_of(STEP).min(u64::from(area.end) - committed);
-            allocate_pages(committed, more, MEM_COMMIT)?;
+            allocate_pages(committed, more, MEM_COMMIT, self.protection())?;
             area.committed += more as Word;
         }
         area.top = end as Word;
@@ -188,7 +196,7 @@ impl Heap {
         }
         let (block, class) = if size > LARGEST && !is_fixed {
             let whole = size.checked_add(size_of::<Area>() + HEADER)?;
-            let area = allocate_pages(0, whole as u64, MEM_RESERVE | MEM_COMMIT)? as *mut Area;
+            let area = allocate_pages(0, whole as u64, MEM_RESERVE | MEM_COMMIT, self.protection())? as *mut Area;
             self.link(area, 0, 0);
             (Area::first(area), LARGE)
         } else {
@@ -391,8 +399,9 @@ pub unsafe extern "system" fn RtlSizeHeap(_handle: *mut Heap, _flags: u32, point
 pub unsafe extern "system" fn RtlCreateHeap(flags: u32, _base: u64, limit: usize, _commit: usize, _lock: u64, _parameters: u64) -> *mut Heap {
     // Stücke einer Klasse sind bis zu einem Viertel größer als verlangt.
     let whole = if limit == 0 { CHUNK } else { (limit as u64 + limit as u64 / 4).next_multiple_of(STEP) + STEP };
-    let Some(place) = allocate_pages(0, whole, MEM_RESERVE) else { return null_mut() };
-    if allocate_pages(place, STEP, MEM_COMMIT).is_none() {
+    let protection = protection(flags);
+    let Some(place) = allocate_pages(0, whole, MEM_RESERVE, protection) else { return null_mut() };
+    if allocate_pages(place, STEP, MEM_COMMIT, protection).is_none() {
         free_pages(place);
         return null_mut();
     }

@@ -22,13 +22,15 @@ refuse! {
     NOT_SUPPORTED => u8 = 0 => HidD_FreePreparsedData(1) HidD_GetPreparsedData(2) HidD_GetAttributes(2) HidD_GetProductString(3) HidD_GetSerialNumberString(3);
     NOT_SUPPORTED => u32 = 0xc011_0001 => HidP_GetCaps(2) HidP_GetButtonCaps(4) HidP_GetLinkCollectionNodes(3) HidP_GetScaledUsageValue(8)
         HidP_GetUsageValue(8) HidP_GetUsagesEx(7) HidP_GetValueCaps(4);
+    // Anweisungen aus einer .inf-Datei. Sie richten fast immer Treiber ein, und einen Rückgabewert gibt es nicht.
+    NOT_SUPPORTED => () = () => InstallHinfSectionW(4) InstallHinfSectionA(4);
     // ktmw32: Änderungen an Dateien, die nur zusammen gelten
     NOT_SUPPORTED => u64 = NO_HANDLE => CreateTransaction(7);
     6 => i32 = 0 => CommitTransaction(1) RollbackTransaction(1);
-    // windowscodecs, propsys, oleacc, uiautomationcore
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WICConvertBitmapSource(3) PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
+    // propsys, oleacc, uiautomationcore
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
         UiaGetReservedMixedAttributeValue(1) UiaGetReservedNotSupportedValue(1) UiaHostProviderFromHwnd(2) UiaRaiseAutomationEvent(2)
-        UiaRaiseAutomationPropertyChangedEvent(10) UiaDisconnectAllProviders(0) UiaDisconnectProvider(1) UiaRaiseStructureChangedEvent(4)
+        UiaRaiseAutomationPropertyChangedEvent(10) UiaDisconnectAllProviders(0) UiaDisconnectProvider(1) UiaRaiseStructureChangedEvent(4) UiaRaiseNotificationEvent(5)
         AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2)
         PSFormatForDisplayAlloc(4) PSGetPropertyDescriptionListFromString(3);
     NOT_SUPPORTED => u64 = 0 => LresultFromObject(3) UiaReturnRawElementProvider(4);

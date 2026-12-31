@@ -1,0 +1,135 @@
+ohne Sicherung: 1 0, alt zwei, neu -, sicherung -
+mit Sicherung: 1 0, alt zwei, neu -, sicherung eins
+Sicherung gibt es schon: 1 0, alt zwei, neu -, sicherung eins
+alt fehlt: 0 2, alt -, neu zwei, sicherung -
+alt fehlt, mit Sicherung: 0 2, alt -, neu zwei, sicherung -
+neu fehlt: 0 2, alt eins, neu -, sicherung -
+neu fehlt, mit Sicherung: 0 2, alt eins, neu -, sicherung -
+Schalter 1: 1 0, alt zwei, neu -, sicherung -
+Schalter 2: 1 0, alt zwei, neu -, sicherung -
+Schalter 4: 1 0, alt zwei, neu -, sicherung -
+Schalter 7: 1 0, alt zwei, neu -, sicherung -
+Schalter 8: 0 87, alt eins, neu zwei, sicherung -
+alt ist schreibgeschützt: 0 5, alt eins, neu zwei, sicherung -
+neu ist schreibgeschützt: 0 5, alt eins, neu zwei, sicherung -
+Sicherung im fehlenden Ordner: 0 1175, alt eins, neu zwei, sicherung -
+versteckt: 1 0, alt zwei, neu -, sicherung eins
+Merkmale: alt 2, Sicherung 2
+Tage: alt (150000, 150003)
+alt offen 0 false: 0 32, alt eins, neu zwei
+alt offen 0 true: 0 32, alt eins, neu zwei
+alt offen 3 false: 0 32, alt eins, neu zwei
+alt offen 3 true: 0 32, alt eins, neu zwei
+neu offen 0 false: 0 32, alt eins, neu zwei
+neu offen 0 true: 0 32, alt eins, neu zwei
+neu offen 3 false: 0 32, alt eins, neu zwei
+neu offen 3 true: 0 32, alt eins, neu zwei
+Angabe 1042: 1 1
+Angabe 1002: 1 1
+Angabe 1004: 1 1
+Angabe 1006: 1 1
+Angabe 1012: 1 1
+Angabe 1014: 1 1
+Angabe 1016: 1 1
+Angabe 1018: 1 1
+Angabe 103e: 1 1
+Angabe 62: 1 4
+Angabe 64: 1 4
+Angabe 66: 1 400
+Verkleinern: 1 [8, 1]
+Maus verfolgen 40000000: 1 0 0 0 0
+Maus verfolgen 2: 0 87 2 0 5
+Maus verfolgen 1: 0 1400 1 0 5
+Maus verfolgen 2: 0 1400 2 0 5
+Maus verfolgen 20: 0 1004 20 0 5
+Behandlung: vorher false, gerufen 1, nur im Thread 1
+Kein Speicher: (0, 0), [0, 1] (0, 1), 1
+Warten, nichts da: 102 102 1 0
+Geschickt: 1 1 102 1 2 102 8 0 8
+Timer: 102 0 102 10
+Ende: 0 102
+Hinterlegt: 102 0 c0 5 102
+Falsch: 102 ffffffff/87 0 1004
+Aufmerksam 3: 0 87
+Aufmerksam 3: 0 87
+Aufmerksam 10: 0 87
+Aufmerksam: 0 87
+Land „“: IVL XDR IV ivl , 0 . / : 0 1 1 AM Monday January Mar 6 0 Invariant Language International Monetary Fund 7f/2 Fehler 1004
+  03/04/2025  Tuesday, 04 March 2025  2025 March  Tue, 4. Mar 25, Tuesday March  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  ¤1,234,567.89  -1,234.50  (¤1,234.50)
+Land „en-US“: ENU USD US eng , 1 . / : 0 0 0 AM Monday January Mar 6 0 English US Dollar 409/2 Fehler 1004
+  3/4/2025  Tuesday, March 4, 2025  March 2025  Tue, 4. Mar 25, Tuesday March  3:06:07 PM  3 PM  3:06 PM  3:06:07  15:06:07 PM
+  1,234,567.89  $1,234,567.89  -1,234.50  ($1,234.50)
+Land „en-GB“: ENG GBP GB eng , 0 . / : 1 1 1 AM Monday January Mar 0 2 English British Pound 809/2 Fehler 1004
+  04/03/2025  04 March 2025  March 2025  Tue, 4. Mar 25, Tuesday March  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  £1,234,567.89  -1,234.50  -£1,234.50
+Land „fr-FR“: FRA EUR FR fra ; 0 , / : 1 1 1  lundi janvier mars 0 2 French Euro 40c/2 Fehler 1004
+  04/03/2025  mardi 4 mars 2025  mars 2025  mar., 4. mars 25, mardi mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 €  -1 234,50  -1 234,50 €
+Land „it-IT“: ITA EUR IT ita ; 0 , / : 1 1 1  lunedì gennaio mar 0 2 Italian Euro 410/2 Fehler 1004
+  04/03/2025  martedì 4 marzo 2025  marzo 2025  mar, 4. mar 25, martedì marzo  15:06:07  15  15:06  15:06:07  15:06:07
+  1.234.567,89  1.234.567,89 €  -1.234,50  -1.234,50 €
+Land „sv-SE“: SVE SEK SE swe ; 0 , - : 2 1 1  måndag januari mar 0 2 Swedish Swedish Krona 41d/2 Fehler 1004
+  2025-03-04  den 4 mars 2025  mars 2025  tis, 4. mar 25, tisdag mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 kr  -1 234,50  -1 234,50 kr
+Land „pl-PL“: PLK PLN PL pol ; 0 , . : 1 1 1 AM poniedziałek styczeń mar 0 2 Polish Polish Zloty 415/2 Fehler 1004
+  4.03.2025  wtorek, 4 marca 2025  marzec 2025  wt., 4. mar 25, wtorek marzec  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 zł  -1 234,50  -1 234,50 zł
+Land „ja-JP“: JPN JPY JP jpn , 0 . / : 2 1 0 午前 月曜日 1月 3 6 0 Japanese Japanese Yen 411/2 Fehler 1004
+  2025/03/04  2025年3月4日  2025年3月  火, 4. 3 25, 火曜日 3月  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  ¥1,234,568  -1,234.50  -¥1,235
+Land „fr“: FRA EUR FR fra ; 0 , / : 1 1 1  lundi janvier mars 0 2 French Euro 40c/2 Fehler 1004
+  04/03/2025  mardi 4 mars 2025  mars 2025  mar., 4. mars 25, mardi mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 €  -1 234,50  -1 234,50 €
+Land „a“: Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87
+  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87
+  Fehler 87  Fehler 87  Fehler 87  Fehler 87
+Muster „d yyyy MMMM“: 4 2025 marzec
+Muster „MMMM dddd d“: marzec wtorek 4
+Muster „MMMM 'x' d“: marca x 4
+Muster „d 'x' MMMM“: 4 x marca
+Muster „d MMMM ddd“: 4 marca wt.
+Muster „d MMM MMMM“: 4 mar marzec
+Muster „MMMM, d“: marca, 4
+Muster „MMMM dd“: marca 04
+Muster „MMMM d yyyy MMMM“: marca 4 2025 marzec
+Muster „MMMM yyyy“: marzec 2025
+Muster „MMMM MMMM d“: marca marca 4
+Muster „d MMMM MMMM“: 4 marca marzec
+Namen „bg-BG“: понеделник четвъртък неделя ср съб февруари май август ноември фев май авг ное
+Namen „da-DK“: mandag torsdag søndag on lø februar maj august november feb maj aug nov
+Namen „el-GR“: Δευτέρα Πέμπτη Κυριακή Τετ Σαβ Φεβρουάριος Μάιος Αύγουστος Νοέμβριος Φεβ Μαϊ Αυγ Νοε
+Namen „es-ES“: lunes jueves domingo mi. sá. febrero mayo agosto noviembre feb. may. ago. nov.
+Namen „ru-RU“: понедельник четверг воскресенье Ср Сб Февраль Май Август Ноябрь фев май авг ноя
+Namen „th-TH“: จันทร์ พฤหัสบดี อาทิตย์ พ. ส. กุมภาพันธ์ พฤษภาคม สิงหาคม พฤศจิกายน ก.พ. พ.ค. ส.ค. พ.ย.
+Namen „uk-UA“: понеділок четвер неділя Ср Сб лютий травень серпень листопад Лют Тра Сер Лис
+Namen „lt-LT“: pirmadienis ketvirtadienis sekmadienis tr št vasaris gegužė rugpjūtis lapkritis vas. geg. rugp. lapkr.
+Namen „vi-VN“: Thứ Hai Thứ Năm Chủ Nhật T4 T7 Tháng Hai Tháng Năm Tháng Tám Tháng Mười Một Thg2 Thg5 Thg8 Thg11
+Namen „hi-IN“: सोमवार गुरुवार रविवार बुध. शनि. फरवरी मई अगस्त नवम्बर फरवरी मई अगस्त नवम्बर
+Namen „zh-TW“: 星期一 星期四 星期日 週三 週六 二月 五月 八月 十一月 二月 五月 八月 十一月
+Namen „ko-KR“: 월요일 목요일 일요일 수 토 2월 5월 8월 11월 2 5 8 11
+Nummer 9: en-US
+Nummer 409: en-US
+Nummer 40c: fr-FR
+Nummer 4ff: Fehler 87
+Nummer 123456: Fehler 87
+Sprache 0: 0 0 0
+Sprache 400: 0 0 0
+Sprache 800: 0 0 0
+Sprache 407: 1 0 0
+Sprache 409: 1 0 0
+Sprache 7: 0 0 0
+Sprache 9: 0 0 0
+Sprache 7f: 1 0 0
+Sprache 40407: 0 0 0
+Sprache ffff: 0 0 0
+Sprache 4ff: 0 0 0
+Sprache 1400: 0 0 0
+Thread benennen: 10000000
+Thread heißt: 10000000 „Prüfer“
+Thread ohne Namen: 10000000
+Thread hieß: 10000000 „“
+Thread falsch: d0000008 d0000008 „nichts“
+Ton: 1 true 1
+Zertifikate eigen: [120, 120, 120, 120, 120]
+Zertifikate System: [120, 0, 0, 0, 120]

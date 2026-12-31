@@ -1,0 +1,31 @@
+0 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+0 10000: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1 10000: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+4096 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+4096 10000: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+65536 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+65536 10000: 64 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+65537 10000: 128 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+100000 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+100000 10000: 128 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+131072 10000: 128 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+262144 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+262144 10000: 256 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+524288 10000: 512 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1048575 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1048576 0: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1048577 0: 2048 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1048576 10000: 1024 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1500000 0: 2048 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+1500000 10000: 1472 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+2097152 10000: 2048 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+3000000 0: 3072 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+8388608 10000: 8192 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+16777216 10000: 16384 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+16777216 0: 16384 KiB, Grenze darin 1, bis unten benutzbar 1, gewachsen 1
+Überlauf bei 64 KiB: c00000fd
+Überlauf bei 1024 KiB: c00000fd
+Überlauf mit Reserve bei 1024 KiB: c00000fd
+Direkt darunter bei 1024 KiB: 0
+Weit darunter bei 1024 KiB: c0000005

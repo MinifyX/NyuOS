@@ -115,7 +115,12 @@ mod messages;
 mod automation;
 mod basis;
 mod gaps;
+mod honest;
+mod crowd;
+mod linger;
 mod updater;
+/// Nennt die Uhren des Vorrats mit einfachen Zahlen, `crowd` mit ihrer Umgebung.
+#[allow(clashing_extern_declarations)]
 mod music;
 mod setups;
 mod webview;
@@ -140,17 +145,25 @@ mod swaps;
 mod bygone;
 mod words;
 mod dom;
+#[allow(clashing_extern_declarations)]
+mod codecs;
+#[allow(clashing_extern_declarations)]
+mod dotnet;
 mod fern;
 mod guise;
 mod hints;
 mod planer;
+mod variables;
 mod facts;
 mod keyrights;
+mod mnemonic;
+mod depth;
 mod modes;
 mod places;
 mod scale;
 mod services;
 mod sound;
+mod spelling;
 mod standing;
 mod slashes;
 mod streams;
@@ -417,6 +430,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Schlüssel: OK");
             kept_keys::run();
         }
+        "codecs-zeigen" => crate::print(codecs::run()),
+        "dotnet-zeigen" => crate::print(dotnet::run()),
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "einbau" => {
             installs::run();
@@ -484,6 +499,12 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&images::run(), include_str!("images.txt"));
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
+            same(&honest::run(), include_str!("honest.txt"));
+            same(&crowd::run(), include_str!("crowd.txt"));
+            same(&codecs::run(), include_str!("codecs.txt"));
+            same(&dotnet::run(), include_str!("dotnet.txt"));
+            #[cfg(target_pointer_width = "64")]
+            dotnet::without_runtime();
             say!("Kleinigkeiten: OK");
         }
         "nachbarn" => {
@@ -594,6 +615,26 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&winrt::run(), include_str!("winrt.txt"));
             say!("WinRT: OK");
         }
+        "json" => {
+            same(&winrt::json(), include_str!("winrt/json.txt"));
+            say!("Json: OK");
+        }
+        "schreibweise" => {
+            same(&spelling::run(), include_str!("spelling.txt"));
+            say!("Schreibweise: OK");
+        }
+        "menuetasten" => {
+            same(&mnemonic::run(), include_str!("mnemonic.txt"));
+            say!("Tasten in Menüs: OK");
+        }
+        "tiefe" => {
+            same(&depth::run(), include_str!("depth.txt"));
+            say!("Stapel: OK");
+        }
+        "gehalten" => {
+            same(&winrt::kept(), include_str!("winrt/kept.txt"));
+            say!("COM ohne Anmeldung: OK");
+        }
         "signaturen" => {
             signaturen::tests::run();
             say!("Signaturen: OK");
@@ -670,6 +711,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "kalender-monate" => fields::show_calendar(0),
         "kalender-jahr" => fields::show_calendar(1),
         "ziehen" => dragging::run(),
+        "verweilen" => linger::run(),
         "ziehen-zeigen" => dragging::show(false),
         "ziehen-halten" => dragging::show(true),
         "spalten" => columns::run(),
@@ -787,6 +829,16 @@ unsafe fn memory() {
     let heap = GetProcessHeap();
     let own = HeapCreate(0, 0, 0);
     assert!(own != 0 && own != heap);
+    // Mono legt seinen Code in einen Heap, der ausführbar sein muss. Ein gewöhnlicher ist es nie.
+    let code = HeapCreate(0x4_0000, 0, 0);
+    for size in [16, 300_000] {
+        let protection = |heap: u64| api::region(0, HeapAlloc(heap, 0, size) as u64)[4] >> 32;
+        assert!(protection(code) == 0x40 && protection(own) == 4);
+    }
+    let run = HeapAlloc(code, 0, 16);
+    run.copy_from_nonoverlapping([0xb8, 7, 0, 0, 0, 0xc3].as_ptr(), 6);
+    assert!(core::mem::transmute::<*mut u8, extern "C" fn() -> i32>(run)() == 7);
+    assert!(HeapDestroy(code) != 0);
     let mut random = Random(0x1234_5678_9abc);
     let mut blocks: Vec<(*mut u8, usize, u8)> = Vec::new();
     let check = |&(block, size, mark): &(*mut u8, usize, u8)| {

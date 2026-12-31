@@ -32,11 +32,19 @@ Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein 
 
 Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellungen unter „Netzwerk“. Den Verlauf kannst du löschen oder abschalten. Dort trennst du auch die Verbindung.
 
+Willst du es genauer, geht es im Admin Center unter „Firewall“ nach Port, Protokoll und Adresse. Wie das geht, steht unter [Bedienung](Bedienung.md).
+
 ## Mikrofon
 
 - Will ein Programm zum ersten Mal zuhören, fragt NyuOS dich. Ohne dein Ja hört es nur Stille.
 - Die Antwort gilt für dein Konto und genau diese Programmdatei. Ändern kannst du sie in den Einstellungen unter „Ton“ und „Mikrofon“.
 - Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Das zeichnet der Kernel, kein Programm kann es verstecken.
+
+## Bildschirmfotos
+
+- Ein Bild vom ganzen Bildschirm bekommt nur das mitgelieferte „Bildschirmfoto“, und nur dein Tastendruck oder ein Klick darin löst es aus.
+- Fenster, die sich schützen, etwa bei Passwortmanagern, sind darauf schwarz oder fehlen. Den Sperrbildschirm und die Frage nach Administratorrechten kann niemand aufnehmen.
+- Geschwärztes ist nach dem Speichern und Kopieren wirklich weg. Verpixelte Schrift lässt sich manchmal zurückrechnen, nimm für Geheimes also „Schwärzen“.
 
 ## Unterwegs im fremden Netz
 
@@ -69,10 +77,13 @@ Der Verlauf mit Start + V steht nur im Arbeitsspeicher und ist nach dem Abmelden
 
 NyuOS beobachtet dich nicht und schickt keine Nutzungsdaten weg. Ein Konto im Internet brauchst du nicht.
 
-Von selbst holt NyuOS nur zwei Dinge aus dem Netz:
+Von selbst holt NyuOS nur drei Dinge aus dem Netz:
 
 - **Die Uhrzeit.** Dabei fragt es zuerst gesichert, damit niemand unterwegs die Antwort ändern kann.
 - **Listen zurückgezogener Zertifikate**, wenn ein Programm oder eine Webseite sich mit einem ausweist. So fällt ein gestohlener Ausweis auf. Nur wenn es keine Liste gibt, fragt NyuOS den Aussteller nach genau diesem Zertifikat.
+- **Die Listen vertrauenswürdiger und gesperrter Aussteller von Microsoft.** Sie sind von Microsoft unterschrieben, und NyuOS prüft das. Über dich verrät die Anfrage nichts.
+
+Der Rechner holt Währungskurse von der Europäischen Zentralbank, höchstens einmal am Tag und nur, wenn du Währungen umrechnest. Dein Betrag bleibt auf dem PC.
 
 Programme, die du startest, sprechen natürlich mit ihren eigenen Servern. Dafür ist die Firewall da.
 

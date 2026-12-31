@@ -235,10 +235,10 @@ impl Desktop {
             Rect::sized(place(frame.left - old.left + self.area_on(to).left, new.left, new.right - width),
                 place(frame.top - old.top + self.area_on(to).top, new.top, new.bottom - height), width, height)
         };
-        let side = [false, true].into_iter().find(|&right| self.half_on(from, right) == frame);
-        let (target, normal) = match side {
+        let zone = self.zone_of(&frame);
+        let (target, normal) = match zone {
             _ if style & MAXIMIZED != 0 => (new, moved(&normal)),
-            Some(right) => (self.half_on(to, right), moved(&normal)),
+            Some(zone) => (zone.on(&new), moved(&normal)),
             None => (moved(&frame), moved(&frame)),
         };
         // Reicht der Speicher nicht, bleibt es, wo es ist.

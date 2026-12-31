@@ -202,6 +202,7 @@ pub unsafe fn run() -> String {
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn Sleep(milliseconds: u32);
+    fn GetTickCount() -> u32;
     fn GetLocalTime(time: *mut [u16; 8]);
     fn GetCurrentProcess() -> u64;
     fn CloseHandle(handle: u64) -> i32;
@@ -214,6 +215,11 @@ extern "system" {
         limit: u32, limits: *const [nt::Word; 2], new: *mut u64) -> i32;
     fn ImpersonateLoggedOnUser(token: u64) -> i32;
     fn RevertToSelf() -> i32;
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLastInputInfo(info: *mut [u32; 2]) -> i32;
 }
 const DENIED: u32 = 0x8007_0005;
 const CREATE: i32 = 2;
@@ -312,8 +318,9 @@ pub unsafe fn own() {
     let timed = made(folder, "Zeit", &sheet(&at, "", "<StartWhenAvailable>true</StartWhenAvailable>", &cmd("exit 9")));
     let direct = made(folder, "Sofort", &sheet("<RegistrationTrigger/>", "", "", &cmd("exit 10")));
     assert!(ended(direct) == 10 && ended(timed) == 9);
-    // Leerlauf bemerkt hier niemand, also lässt sich so etwas auch nicht anlegen.
-    assert!(register(folder, "Leerlauf", &sheet("<IdleTrigger/>", "", "", &cmd("exit 9")), CREATE, 0).0 == 0x8007_0032);
+    // Auf Ereignisse achtet hier niemand, also lässt sich so etwas auch nicht anlegen.
+    let event = "<EventTrigger><Subscription>x</Subscription></EventTrigger>";
+    assert!(register(folder, "Leerlauf", &sheet(event, "", "", &cmd("exit 9")), CREATE, 0).0 == 0x8007_0032);
 
     // Anhalten, die Zeitgrenze und abschalten
     let long = "<Exec><Command>C:\\Programme\\pruefung.exe</Command><Arguments>planer-warten</Arguments></Exec>";
@@ -324,6 +331,39 @@ pub unsafe fn own() {
     assert!(start(task) == 0 && ended(task) == 0x4_1306);
     assert!(read(task, 10) == "0/65535" && set(task, 11, 0) == 0 && read(task, 10) == "0/0" && state(task) == 1 && start(task) == 0x8004_1326);
     assert!(set(task, 11, 0xffff) == 0 && state(task) == 3);
+
+    // Wer auf Ruhe wartet, läuft nicht mittendrin, außer jemand sagt ausdrücklich „jetzt“. TASK_RUN_IGNORE_CONSTRAINTS ist 2.
+    let mut info = [8, 0];
+    assert!(GetLastInputInfo(&mut info) != 0 && GetLastInputInfo(&mut [7, 0]) == 0);
+    let quiet = GetTickCount().wrapping_sub(info[1]);
+    let task = made(folder, "Ruhe", &sheet("<IdleTrigger/>", "", "<RunOnlyIfIdle>true</RunOnlyIfIdle>", &cmd("exit 11")));
+    if quiet < 500_000 {
+        assert!(start(task) == 0 && state(task) == 2 && result(task) == 0x4_1325);
+        assert!(set(task, 23, 0) == 0 && state(task) == 3 && result(task) == 0x4_1303);
+    }
+    let now: unsafe extern "system" fn(usize, Variant, i32, i32, *mut u16, *mut usize) -> u32 = method(task, 13);
+    assert!(now(task, NOTHING, 2, 0, core::ptr::null_mut(), core::ptr::null_mut()) == 0 && ended(task) == 11);
+    assert!(delete(folder, "Ruhe") == 0);
+
+    // Dasselbe über die Befehlszeile
+    let tool = |line: &str, wanted: i32| {
+        let (text, code) = crate::commands::output(&format!("schtasks.exe {line}"), "C:\\", &[]);
+        let text = String::from_utf8_lossy(text.as_ref()).into_owned();
+        assert!(code as i32 == wanted, "{line}: {code} {text}");
+        text
+    };
+    tool("/create /tn Nyu\\Befehl /tr \"C:\\Windows\\System32\\cmd.exe /c exit 12\" /sc weekly /d mon,fri /st 20:00", 0);
+    let task = named(folder, 13, "Befehl").1;
+    let text = if task == 0 { String::new() } else { get(task, 20) };
+    assert!(text.contains("<Monday />") && text.contains("T20:00:00"), "{task:x} {text}");
+    tool("/run /tn \\Nyu\\Befehl", 0);
+    assert!(ended(task) == 12);
+    assert!(tool("/query /tn \\Nyu\\Befehl /fo csv /nh", 0).starts_with("\"\\Nyu\\Befehl\",\""));
+    tool("/change /tn Nyu\\Befehl /disable", 0);
+    assert!(state(task) == 1);
+    tool("/create /tn Nyu\\Befehl /tr cmd.exe /sc onevent", 1);
+    tool("/delete /tn Nyu\\Befehl /f", 0);
+    tool("/query /tn Nyu\\Befehl", 1);
 
     // Zählen, löschen
     let tasks = with(folder, 14, 1).1;

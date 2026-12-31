@@ -13,6 +13,7 @@ use nt::option::{BAR_BOTTOM, BAR_MIDDLE, BAR_MOTION, BAR_MOTION_ONE, BAR_ORDER, 
 
 pub mod groups;
 pub mod memory;
+pub mod orders;
 pub mod sight;
 pub mod sums;
 #[cfg(feature = "selftest")]
@@ -131,6 +132,9 @@ pub fn next_chosen() -> Option<String> {
 pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
+/// Mit `/bereich`, `/bildschirm` oder `/fenster` nimmt es gleich auf.
+pub const SHOT: &str = r"C:\Programme\Bildschirmfoto.exe";
+pub const IDEAS: &str = r"C:\Programme\Ideen.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
@@ -145,7 +149,7 @@ pub fn choose_path(path: String) {
     // Mehr will niemand auf einmal, dann hängt der Datenträger.
     if chosen.len() < 8 {
         // Bei allem anderen weiß erst `oeffnen.exe`, welches Programm es wird.
-        let program = if path == BIN { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
+        let program = if path == BIN || path.starts_with('#') { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
         launch::choose(program);
         chosen.push_back(path);
     }
@@ -202,6 +206,10 @@ pub struct Found {
     pub folder: bool,
     pub size: u32,
     pub changed: u64,
+    /// Seine Tags mit ihrer Farbe
+    pub tags: Vec<(String, u32)>,
+    /// Keine Datei, sondern ein Tag: seine Farbe, die ersten Dateien damit und wie viele es sind. Als Pfad steht da, wonach „Dateien“ sucht.
+    pub tag: Option<(u32, Vec<(String, bool)>, usize)>,
 }
 /// Wonach gerade gesucht wird. Kommt etwas Neues dazu, ist das Alte hinfällig, ob es fertig ist oder nicht.
 static SEARCH_FOR: Mutex<(u32, String)> = Mutex::new((0, String::new()));
@@ -295,6 +303,8 @@ pub enum What {
     Sum,
     /// Der Timer oder Wecker aus dem Feld, „Pizza 12 Minuten“
     Clock,
+    /// Ein Befehl, ein Fenster oder eine Antwort aus `orders`
+    Order(usize),
     /// Einer aus `CHIPS`
     Chip(usize),
     Recent(usize),
@@ -376,6 +386,11 @@ pub struct Start {
     /// Ergebnis, wenn im Feld eine Rechnung steht
     sum: Option<String>,
     clock: Option<Clock>,
+    /// Befehle zum Text im Feld, vorn so viele eindeutige, danach die, die so anfangen, und wann Ausschalten schon einmal gewählt war
+    orders: Vec<orders::Order>,
+    clear: usize,
+    near: usize,
+    sure: Option<u64>,
     /// Name des angemeldeten Benutzers
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
@@ -487,13 +502,20 @@ impl Start {
         let query = self.query.with(|query| query.trim().to_lowercase());
         let mut found: Vec<(u8, usize)> = self.sorted(|_| true).into_iter().filter_map(|at| {
             let entry = &self.entries[at];
-            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min()?, at))
+            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query).map(|_| 3))?, at))
         }).collect();
         if found.iter().any(|&(_, at)| !self.entries[at].helper) {
             found.retain(|&(_, at)| !self.entries[at].helper);
         }
         found.sort_by_key(|found| found.0);
         found.into_iter().map(|found| found.1).collect()
+    }
+    /// Was in der Suche unter einem Programm steht. Passt nur sein Name von anderswo, steht dieser da, sonst wundert man sich über den Treffer.
+    fn hint(&self, at: usize) -> String {
+        let (entry, query) = (&self.entries[at], self.query.with(|query| query.trim().to_lowercase()));
+        let own = [&entry.name, &entry.file].into_iter().any(|name| rank(name, &query).is_some());
+        let other = (!own).then(|| groups::elsewhere(&entry.name, &query)).flatten();
+        other.unwrap_or_else(|| if entry.about.is_empty() { "Programm".into() } else { entry.about.clone() })
     }
     /// Name eines Programms zu seinem Pfad, die Konsole hat keinen
     pub fn name_of(&self, path: &str) -> String {
@@ -509,6 +531,7 @@ impl Start {
             What::Web => sight::WEB,
             What::Sum => self.sum.as_deref().unwrap_or(""),
             What::Clock => self.clock.as_ref().map_or("", |clock| &clock.title),
+            What::Order(at) => &self.orders[at].title,
             What::Chip(at) => CHIPS[at].0,
             What::Recent(at) => &self.shown[at].path,
             What::Group(group) => group.name(),
@@ -554,7 +577,7 @@ impl Start {
         let long = query.chars().count() >= SHORT;
         let mut found: Vec<(u8, usize)> = self.facts.topics.iter().enumerate().filter(|_| !query.is_empty()).filter_map(|(at, topic)| {
             let rank = rank(&topic.title, &query).filter(|&rank| long || rank < 2);
-            Some((rank.or_else(|| (long && topic.words.split(' ').any(|word| word.starts_with(&query))).then_some(3))?, at))
+            Some((rank.or_else(|| (long && query.split_whitespace().all(|part| topic.words.split(' ').any(|word| word.starts_with(part)))).then_some(3))?, at))
         }).collect();
         found.sort_by_key(|found| found.0);
         found.into_iter().take(TOPICS).map(|found| found.1).collect()
@@ -576,7 +599,8 @@ impl Start {
         if self.is_searching() {
             // Was eine Zeile ist, steht unter ihrem Namen, deshalb braucht es keine Überschriften.
             let (found, settings, asks) = (self.matches(), self.settings(), self.query.with(|query| !query.trim().is_empty()));
-            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain(found.into_iter().map(What::Program)).chain(settings.into_iter().map(What::Setting)).chain((0..self.files.len()).map(What::File));
+            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain((0..self.clear).map(What::Order)).chain(found.into_iter().map(What::Program))
+                .chain((self.clear..self.near).map(What::Order)).chain(settings.into_iter().map(What::Setting)).chain((self.near..self.orders.len()).map(What::Order)).chain((0..self.files.len()).map(What::File));
             let web = (asks && self.facts.browser.is_some() && self.facts.engine.is_some()).then_some(What::Web);
             let mut hit = |y: &mut i32, what| {
                 cells.push(Cell { what, look: Look::Row, area: Rect::new(OUT, *y, self.wide - OUT, *y + HIT) });
@@ -1070,6 +1094,8 @@ impl Desktop {
         }
         self.start.sum = self.start.query.with(sums::result);
         self.start.clock = self.start.query.with(Clock::read);
+        let (orders, clear, near) = if self.start.is_searching() { self.start.query.with(|query| self.orders(query)) } else { (Vec::new(), 0, 0) };
+        (self.start.orders, self.start.clear, self.start.near, self.start.sure) = (orders, clear, near, None);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
         start.files.retain(|file| !query.is_empty() && rank(&file.name, &query).is_some());
@@ -1250,6 +1276,7 @@ impl Desktop {
                 crate::clipboard::set_text(self.start.text_of(what));
                 return self.close_start();
             }
+            What::Order(at) => return self.obey_order(at),
             What::Clock => {
                 self.start.clock.iter().for_each(|clock| notice::want_ring(clock.order.clone()));
                 return self.close_start();

@@ -173,6 +173,7 @@ fn device(task: &Task) -> Option<String> {
         Task::Move { from, to } => ("Verschieben", from.first()?, to),
         Task::Delete(all) => ("Löschen", all.first()?, all.first()?),
         Task::Pack { from, to } => ("Packen", from.first()?, to),
+        Task::Fresh { from, to } => ("Kopieren", from, to),
         Task::Unpack(from) => ("Entpacken", from, from),
         _ => return None,
     };

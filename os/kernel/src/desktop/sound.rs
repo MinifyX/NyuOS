@@ -358,9 +358,9 @@ impl Desktop {
             _ => sign::SOUND_LOUD,
         }
     }
-    /// So viel Platz brauchen Lautsprecher und Mikrofon in der Leiste hinter dem Zeichen für das Netz, entlang der Leiste.
+    /// So viel Platz brauchen Lautsprecher, Mikrofon und die Tasse fürs Wachbleiben in der Leiste hinter dem Zeichen für das Netz, entlang der Leiste.
     pub fn sound_long(&self) -> i32 {
-        (i32::from(self.has_sound()) + i32::from(self.shows_microphone())) * self.sign_step()
+        (i32::from(self.has_sound()) + i32::from(self.shows_microphone()) + i32::from(self.energy.awake.is_some())) * self.sign_step()
     }
     fn sign_step(&self) -> i32 {
         self.net_size() + if self.dock.look.is_upright() { 8 } else { 10 }
@@ -373,15 +373,20 @@ impl Desktop {
         if self.has_sound() { self.beside_net(&self.net_on(at)) } else { Rect::default() }
     }
     pub fn sound_into(&self, canvas: &mut Canvas, net: &Rect, ink: Color) {
+        let mut place = *net;
         if self.has_sound() {
-            let place = self.beside_net(net);
+            place = self.beside_net(&place);
             sign(canvas, self.loud_sign(), place.left, place.top, place.width(), ink);
         }
         if self.shows_microphone() {
-            let place = if self.has_sound() { self.beside_net(&self.beside_net(net)) } else { self.beside_net(net) };
+            place = self.beside_net(&place);
             // Orange fällt neben den anderen Zeichen auf, stumm muss es das nicht.
             let (strokes, ink) = if self.sound.ears.1 { (sign::MICROPHONE_OFF, ink) } else { (sign::MICROPHONE, if ink == 0xff_ffff { HEARD_DARK } else { HEARD }) };
             sign(canvas, strokes, place.left, place.top, place.width(), ink);
+        }
+        if self.energy.awake.is_some() {
+            place = self.beside_net(&place);
+            sign(canvas, grafik::care::CUP, place.left, place.top, place.width(), ink);
         }
     }
     /// Ein Regler. `area` ist auch die Fläche, in der er sich anfassen lässt, dahinter steht die Zahl.

@@ -49,6 +49,8 @@ pub trait Disk {
     fn throw(&mut self, path: &[u16]) -> Result<Thrown, u32>;
     /// Legt etwas aus dem Papierkorb an diese Stelle zurück und ersetzt dabei nichts.
     fn restore(&mut self, thrown: &Thrown, to: &[u16]) -> Result<(), u32>;
+    /// Diese Datei gilt ab jetzt als neu. Geht es nicht, behält sie ihr altes Datum, das ist kein Fehler.
+    fn renew(&mut self, _path: &[u16]) {}
     /// Schreibt ein neues Archiv. Zurück kommt, was sich nicht lesen ließ und deshalb fehlt.
     fn pack(&mut self, _all: &[Packed], _to: &[u16], _go: Go) -> Result<Vec<(Path, u32)>, u32> {
         Err(NO_BIN)
@@ -112,6 +114,8 @@ pub enum Task {
     Pack { from: Vec<Path>, to: Path },
     /// Entpackt in einen neuen Ordner neben dem Archiv.
     Unpack(Path),
+    /// Neu nach einer Vorlage: kopiert sie an genau diese Stelle, oder unter einem ähnlichen Namen, wenn es den schon gibt.
+    Fresh { from: Path, to: Path },
     Undo(Vec<Step>),
 }
 /// Was geschehen ist, zum Zurücknehmen in umgekehrter Reihenfolge
@@ -167,6 +171,11 @@ pub fn run(disk: &mut dyn Disk, control: &mut dyn Control, task: &Task) -> Outco
             }
         }
         Task::Restore(all) => job.each(all, |job, thrown| job.restore(thrown), |thrown| &thrown.from),
+        Task::Fresh { from, to } => {
+            if let Err(error) = job.fresh(from, to) {
+                job.fail(from, error);
+            }
+        }
         Task::Pack { from, to } => {
             if let Err(error) = job.pack(from, to) {
                 job.fail(to, error);
@@ -246,6 +255,33 @@ impl Job<'_> {
         found.map(|name| join(folder, &name)).ok_or(EXISTS)
     }
 
+    fn fresh(&mut self, from: &[u16], to: &[u16]) -> Result<(), u32> {
+        self.count(from);
+        if !self.go(from) {
+            return Ok(());
+        }
+        let (info, folder) = (self.disk.info(from)?, parent(to).ok_or(NOT_FOUND)?);
+        if info.folder && inside(from, &folder) {
+            return Err(INTO_ITSELF);
+        }
+        let to = if self.exists(to) { self.free_name(&folder, name(to), info.folder, false)? } else { to.to_vec() };
+        if let Some(made) = self.one(from, to, info, false) {
+            self.made(&made);
+            self.renew(&made, info);
+        }
+        Ok(())
+    }
+    /// Sonst stünde bei etwas Neuem, wann die Vorlage zuletzt geändert wurde.
+    fn renew(&mut self, path: &[u16], info: Info) {
+        let mut open = Vec::from([(path.to_vec(), info)]);
+        while let Some((path, info)) = open.pop() {
+            match (info.link, info.folder) {
+                (true, _) => {}
+                (_, true) => open.extend(self.disk.list(&path).unwrap_or_default().into_iter().map(|(name, info)| (join(&path, &name), info))),
+                _ => self.disk.renew(&path),
+            }
+        }
+    }
     fn transfer(&mut self, from: &[Path], to: &[u16], moving: bool) {
         // Auf demselben Datenträger ist Verschieben ein Schritt, dann gibt es nichts zu zählen.
         let mut counted = false;

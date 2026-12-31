@@ -248,14 +248,70 @@ pub struct Track {
     window: nt::Word,
     time: u32,
 }
-/// Nur das Verlassen, WM_MOUSEHOVER gibt es noch nicht.
+/// Die Maus bleibt in einem Fenster fast stehen. Nach der Zeit bekommt es einmal WM_MOUSEHOVER.
+#[derive(Clone, Copy)]
+pub struct Hover {
+    pub window: u64,
+    place: (i32, i32),
+    period: u64,
+    pub next: u64,
+}
+/// Seite des Quadrats, in dem sie bleiben muss, und Zeit in Millisekunden, wie bei Windows
+pub const HOVER_AREA: i32 = 4;
+pub const HOVER_TIME: u32 = 400;
+impl Hover {
+    /// Die Maus ist jetzt hier. Zu weit weg fängt die Zeit von vorn an.
+    pub fn moved(&mut self, place: (i32, i32)) {
+        if (place.0 - self.place.0).abs() > HOVER_AREA / 2 || (place.1 - self.place.1).abs() > HOVER_AREA / 2 {
+            (self.place, self.next) = (place, now() + self.period);
+        }
+    }
+    /// Gedrückte Tasten und Stelle, wie sie in der Nachricht stehen
+    pub fn message(&self, keys: &[u64; 4], corner: (i32, i32)) -> (u64, i64) {
+        // Links, rechts, Umschalt, Strg, Mitte
+        let held = [(1, 1), (2, 2), (0x10, 4), (0x11, 8), (4, 0x10)].into_iter().filter(|(code, _)| keys[0] & 1 << code != 0);
+        (held.map(|(_, bit)| bit).sum(), pack(self.place.0 - corner.0, self.place.1 - corner.1))
+    }
+}
 #[bridge::export]
-pub unsafe extern "system" fn TrackMouseEvent(track: *const Track) -> i32 {
-    let Track { flags, window, .. } = track.read();
+pub unsafe extern "system" fn TrackMouseEvent(track: *mut Track) -> i32 {
+    const HOVER: u32 = 1;
+    const LEAVE: u32 = 2;
+    const FRAME: u32 = 0x10;
+    const QUERY: u32 = 0x4000_0000;
+    const CANCEL: u32 = 0x8000_0000;
+    let Track { size, flags, window, time } = track.read();
+    if size as usize != size_of::<Track>() {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
     let mut state = state();
-    let Some(window) = state.windows.get_mut(&client::sign(window)) else { return fail(ERROR_INVALID_WINDOW) };
-    if flags & 2 != 0 {
-        window.track = flags & 0x8000_0000 == 0;
+    if flags & QUERY != 0 {
+        let (over, hovers) = (state.queue().hover, state.queue().hovers);
+        let leaves = state.windows.get(&over).is_some_and(|window| window.track);
+        let hovers = hovers.filter(|hovers| hovers.window == over);
+        let flags = if leaves { LEAVE } else { 0 } | if hovers.is_some() { HOVER } else { 0 };
+        track.write(Track { size, flags, window: if flags != 0 { over as nt::Word } else { 0 }, time: hovers.map_or(0, |hovers| hovers.period as u32) });
+        return 1;
+    }
+    if flags & !(HOVER | LEAVE | FRAME | CANCEL) != 0 {
+        return fail(1004); // ERROR_INVALID_FLAGS
+    }
+    let handle = client::sign(window);
+    let Some(window) = state.windows.get_mut(&handle) else { return fail(ERROR_INVALID_WINDOW) };
+    if flags & (HOVER | FRAME) == HOVER | FRAME && flags & CANCEL == 0 {
+        return fail(station::ERROR_NOT_SUPPORTED); // Im Rahmen gibt es das noch nicht.
+    }
+    if flags & LEAVE != 0 {
+        window.track = flags & CANCEL == 0;
+    }
+    if flags & HOVER != 0 {
+        let queue = state.queue();
+        if flags & CANCEL != 0 {
+            queue.hovers = queue.hovers.filter(|hovers| hovers.window != handle);
+        } else if queue.hover == handle {
+            let period = if matches!(time, 0 | u32::MAX) { HOVER_TIME } else { time }.into();
+            queue.hovers = Some(Hover { window: handle, place: (queue.last.place.x, queue.last.place.y), period, next: now() + period });
+        }
     }
     1
 }

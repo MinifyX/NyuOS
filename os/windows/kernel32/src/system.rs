@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Angaben zum System: Speicher, Prozessoren, Laufwerke, Datum und Uhrzeit als Text
-use crate::{file::GetFileSize, process::variable, *};
+use crate::{file::GetFileSize, lands::{without_words, Field::*, Land}, process::variable, *};
 use alloc::{format, string::String};
 use core::ptr::null_mut;
 use nt::{access::*, SYSTEM_MEMORY};
@@ -74,6 +74,11 @@ pub extern "system" fn GetCurrentProcessorNumber() -> u32 {
     unsafe { core::arch::asm!("lsl {0:e}, {0:e}", inout(reg) 0x53 => length, options(nomem, nostack)) };
     length >> 14
 }
+/// Gruppe, Nummer darin und ein Byte frei. Es gibt nur Gruppe 0.
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrentProcessorNumberEx(result: *mut [u8; 4]) {
+    result.write([0, 0, GetCurrentProcessorNumber() as u8, 0]);
+}
 /// Danach sieht jeder Thread, was andere vorher geschrieben haben.
 #[bridge::export]
 pub unsafe extern "system" fn FlushProcessWriteBuffers() {
@@ -142,10 +147,6 @@ pub extern "system" fn SetFileApisToANSI() {}
 pub extern "system" fn AreFileApisANSI() -> i32 {
     1
 }
-#[bridge::export]
-pub extern "system" fn Beep(_frequency: u32, _milliseconds: u32) -> i32 {
-    1 // Ton gibt es noch nicht.
-}
 
 /// `a * b / c`, gerundet und ohne Überlauf dazwischen
 #[bridge::export]
@@ -212,9 +213,6 @@ pub unsafe extern "system" fn ExpandEnvironmentStringsA(text: *const u8, buffer:
 
 // ---- Datum und Uhrzeit als Text ----
 
-const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
-    "November", "Dezember"];
-const DAYS: [&str; 7] = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 fn short(name: &str, letters: usize) -> String {
     name.chars().take(letters).collect()
 }
@@ -229,26 +227,36 @@ pub fn twelve() -> bool {
     bar() & nt::option::BAR_TWELVE != 0
 }
 /// Setzt die Teile in ein Muster wie `dd.MM.yyyy` oder `HH:mm:ss` ein.
-fn fill([year, month, weekday, day, hour, minute, second, _]: [u16; 8], picture: &str) -> String {
+fn fill(land: &Land, [year, month, weekday, day, hour, minute, second, _]: [u16; 8], picture: &str) -> String {
+    let (weekday, at) = ((usize::from(weekday) + 6) % 7, usize::from(month.clamp(1, 12)) - 1);
+    // „4 marca“, aber „marzec 2025“: Gebeugt wird der Monat nur direkt neben dem Tag, Text dazwischen stört nicht.
+    let mut after_day = false;
     let (mut result, mut rest) = (String::new(), picture);
     while let Some(letter) = rest.chars().next() {
         if letter == '\'' {
-            // Wörtlich bis zum nächsten Strich, zwei davon meinen einen echten.
-            let inner = &rest[1..];
-            let end = inner.find('\'').unwrap_or(inner.len());
-            result += if end == 0 { "'" } else { &inner[..end] };
-            rest = &inner[(end + 1).min(inner.len())..];
+            // Wörtlich bis zum nächsten Strich, zwei davon meinen darin einen echten.
+            rest = &rest[1..];
+            loop {
+                let end = rest.find('\'').unwrap_or(rest.len());
+                result += &rest[..end];
+                rest = rest.get(end + 1..).unwrap_or("");
+                if !rest.starts_with('\'') {
+                    break;
+                }
+                result.push('\'');
+                rest = &rest[1..];
+            }
             continue;
         }
         let count = rest.chars().take_while(|&c| c == letter).count();
         let number = |value: u16| if count >= 2 { format!("{value:02}") } else { format!("{value}") };
         let part = match (letter, count) {
             ('d', 1 | 2) => number(day),
-            ('d', 3) => short(DAYS[usize::from(weekday % 7)], 2),
-            ('d', _) => DAYS[usize::from(weekday % 7)].into(),
+            ('d', 3) => land.one(ShortDays, weekday).into(),
+            ('d', _) => land.one(Days, weekday).into(),
             ('M', 1 | 2) => number(month),
-            ('M', 3) => short(MONTHS[usize::from(month.clamp(1, 12)) - 1], 3),
-            ('M', _) => MONTHS[usize::from(month.clamp(1, 12)) - 1].into(),
+            ('M', 3) => land.one(ShortMonths, at).into(),
+            ('M', _) => land.one(if after_day || day_follows(&rest[count..]) { MonthsOfDay } else { Months }, at).into(),
             ('y', 1 | 2) => number(year % 100),
             ('y', _) => format!("{year:04}"),
             ('H', _) => number(hour),
@@ -256,16 +264,37 @@ fn fill([year, month, weekday, day, hour, minute, second, _]: [u16; 8], picture:
             ('m', _) => number(minute),
             ('s', _) => number(second),
             // Bei 24 Stunden schreibt man das hier nicht, das Zeitalter nie.
-            ('t', _) if twelve() => short(if hour < 12 { "AM" } else { "PM" }, count),
+            ('t', _) if !land.is_own || twelve() => {
+                let half = land.get(if hour < 12 { Morning } else { Evening });
+                if count == 1 { short(half, 1) } else { half.into() }
+            }
             ('t' | 'g', _) => String::new(),
             _ => rest[..letter.len_utf8() * count].into(),
         };
+        if matches!(letter, 'd' | 'M' | 'y' | 'g') {
+            after_day = letter == 'd' && count < 3;
+        }
         result += &part;
         rest = &rest[letter.len_utf8() * count..];
     }
     result
 }
-unsafe fn picture(time: *const [u16; 8], given: Option<String>, usual: &str) -> String {
+/// Kommt als Nächstes der Tag des Monats? Ein weiterer ausgeschriebener Monat davor zählt nicht, so hält es Windows.
+fn day_follows(picture: &str) -> bool {
+    let picture = without_words(picture);
+    let mut rest = picture.as_str();
+    while let Some(at) = rest.find(['d', 'M', 'y', 'g']) {
+        rest = &rest[at..];
+        let letter = rest.as_bytes()[0];
+        let count = rest.bytes().take_while(|&c| c == letter).count();
+        if letter != b'M' || count < 4 {
+            return letter == b'd' && count < 3;
+        }
+        rest = &rest[count..];
+    }
+    false
+}
+unsafe fn picture(land: &Land, time: *const [u16; 8], given: Option<String>, usual: &str) -> String {
     let parts = if time.is_null() {
         let mut now = [0; 8];
         time::GetLocalTime(&mut now);
@@ -273,23 +302,39 @@ unsafe fn picture(time: *const [u16; 8], given: Option<String>, usual: &str) -> 
     } else {
         time.read()
     };
-    fill(parts, given.as_deref().unwrap_or(usual))
+    fill(land, parts, given.as_deref().unwrap_or(usual))
 }
-fn date_picture(flags: u32) -> &'static str {
-    if flags & 2 != 0 { "dddd, d. MMMM yyyy" } else { "dd.MM.yyyy" }
+/// LOCALE_NOUSEROVERRIDE
+const PLAIN: u32 = 0x8000_0000;
+fn date_picture(land: &Land, flags: u32) -> String {
+    // DATE_LONGDATE, DATE_YEARMONTH, DATE_MONTHDAY
+    let field = match flags & (2 | 8 | 0x80) {
+        2 => LongDate,
+        8 => Month,
+        0x80 => Day,
+        _ => ShortDate,
+    };
+    land.get(field).into()
 }
-fn time_picture(flags: u32) -> &'static str {
-    // Ohne Sekunden, ohne Minuten, und TIME_FORCE24HOURFORMAT gilt immer.
-    match (flags & 3, flags & 8 == 0 && twelve()) {
-        (0, false) => "HH:mm:ss",
-        (2, false) => "HH:mm",
-        (_, false) => "HH",
-        (0, true) if flags & 4 == 0 => "h:mm:ss tt",
-        (0, true) => "h:mm:ss",
-        (2, true) if flags & 4 == 0 => "h:mm tt",
-        (2, true) => "h:mm",
-        (_, true) => "h tt",
+fn time_picture(land: &Land, flags: u32) -> String {
+    let own = land.is_own && flags & PLAIN == 0;
+    let mut picture = String::from(if own && twelve() { "h:mm:ss tt" } else { land.get(LongTime) });
+    // Ohne Minuten, ohne Sekunden: weg mit dem, was dazwischen steht. TIME_FORCE24HOURFORMAT gilt immer.
+    if flags & 3 != 0 {
+        let from = if flags & 1 != 0 { "mm" } else { "ss" };
+        if let (Some(start), Some(end)) = (picture.find(from), picture.rfind("ss")) {
+            let start = picture[..start].rfind(['h', 'H', 'm']).map_or(start, |at| at + 1);
+            picture.replace_range(start..end + 2, "");
+        }
     }
+    if flags & 8 != 0 {
+        picture = picture.replace('h', "H");
+    }
+    // Die Hälfte des Tages bleibt bei anderen Ländern auch mit 24 Stunden stehen, wie bei Windows.
+    if flags & 4 != 0 || own && flags & 8 != 0 {
+        picture = String::from(picture.replace("tt", "").trim());
+    }
+    picture
 }
 unsafe fn result<T: Copy + Default>(text: &[T], buffer: *mut T, size: i32) -> i32 {
     if size != 0 && size as usize <= text.len() {
@@ -305,28 +350,33 @@ unsafe fn given_a(text: *const u8) -> Option<String> {
     (!text.is_null()).then(|| text::from_utf8(text::slice(text)).collect())
 }
 macro_rules! formats {
-    ($($wide:ident $extended:ident($($more:ident)?) $narrow:ident $usual:ident;)*) => { $(
-        #[bridge::export]
-        pub unsafe extern "system" fn $wide(_locale: u32, flags: u32, time: *const [u16; 8], format: *const u16,
-            buffer: *mut u16, size: i32) -> i32 {
-            let text: Vec<u16> = picture(time, given_w(format), $usual(flags)).encode_utf16().collect();
+    ($($wide:ident $extended:ident($($more:ident)?) $narrow:ident $write:ident $usual:ident;)*) => { $(
+        unsafe fn $write(land: Option<Land>, flags: u32, time: *const [u16; 8], format: *const u16, buffer: *mut u16, size: i32) -> i32 {
+            let Some(land) = land else { return fail(ERROR_INVALID_PARAMETER) };
+            let text: Vec<u16> = picture(&land, time, given_w(format), &$usual(&land, flags)).encode_utf16().collect();
             result(&text, buffer, size)
         }
         #[bridge::export]
-        pub unsafe extern "system" fn $extended(_locale: *const u16, flags: u32, time: *const [u16; 8],
-            format: *const u16, buffer: *mut u16, size: i32 $(, $more: *const u16)?) -> i32 {
-            $wide(0, flags, time, format, buffer, size)
+        pub unsafe extern "system" fn $wide(locale: u32, flags: u32, time: *const [u16; 8], format: *const u16,
+            buffer: *mut u16, size: i32) -> i32 {
+            $write(Land::of(locale), flags, time, format, buffer, size)
         }
         #[bridge::export]
-        pub unsafe extern "system" fn $narrow(_locale: u32, flags: u32, time: *const [u16; 8], format: *const u8,
+        pub unsafe extern "system" fn $extended(locale: *const u16, flags: u32, time: *const [u16; 8],
+            format: *const u16, buffer: *mut u16, size: i32 $(, $more: *const u16)?) -> i32 {
+            $write(Land::with_name(locale), flags, time, format, buffer, size)
+        }
+        #[bridge::export]
+        pub unsafe extern "system" fn $narrow(locale: u32, flags: u32, time: *const [u16; 8], format: *const u8,
             buffer: *mut u8, size: i32) -> i32 {
-            result(picture(time, given_a(format), $usual(flags)).as_bytes(), buffer, size)
+            let Some(land) = Land::of(locale) else { return fail(ERROR_INVALID_PARAMETER) };
+            result(picture(&land, time, given_a(format), &$usual(&land, flags)).as_bytes(), buffer, size)
         }
     )* };
 }
 formats! {
-    GetDateFormatW GetDateFormatEx(_calendar) GetDateFormatA date_picture;
-    GetTimeFormatW GetTimeFormatEx() GetTimeFormatA time_picture;
+    GetDateFormatW GetDateFormatEx(_calendar) GetDateFormatA write_date date_picture;
+    GetTimeFormatW GetTimeFormatEx() GetTimeFormatA write_time time_picture;
 }
 #[bridge::export]
 pub extern "system" fn GetSystemDefaultLangID() -> u16 {
@@ -342,8 +392,12 @@ pub extern "system" fn GetSystemDefaultUILanguage() -> u16 {
 }
 #[bridge::export]
 pub unsafe extern "system" fn EnumSystemLocalesW(work: extern "system" fn(*const u16) -> i32, _flags: u32) -> i32 {
-    let name: Vec<u16> = "00000407\0".encode_utf16().collect();
-    work(name.as_ptr());
+    for (id, _) in language::all() {
+        let name: Vec<u16> = format!("{id:08x}\0").encode_utf16().collect();
+        if work(name.as_ptr()) == 0 {
+            break;
+        }
+    }
     1
 }
 
@@ -401,11 +455,6 @@ pub unsafe extern "system" fn GetConsoleScreenBufferInfo(handle: u64, info: *mut
     let [_, width, height, x, y] = state.map(|value| value as i16);
     info.write([width, height, x, y, console::colors(), 0, 0, width - 1, height - 1, width, height]);
     1
-}
-#[bridge::export]
-pub unsafe extern "system" fn MoveFileWithProgressW(from: *const u16, to: *const u16, _progress: u64, _data: u64,
-    flags: u32) -> i32 {
-    change::MoveFileExW(from, to, flags)
 }
 /// Wie ein Windows Pro. Vor Vista gab es die Frage noch nicht.
 #[bridge::export]
@@ -488,4 +537,17 @@ pub unsafe extern "system" fn GetMaximumProcessorCount(group: u16) -> u32 {
 #[bridge::export]
 pub unsafe extern "system" fn GetPackagePathByFullName(name: *const u16, length: *mut u32, _path: *mut u16) -> u32 {
     if name.is_null() || length.is_null() { ERROR_INVALID_PARAMETER } else { 1168 } // ERROR_NOT_FOUND
+}
+/// Sonst nur Makros, aber viele Programme für .NET rufen sie unter diesem Namen.
+#[bridge::export]
+pub unsafe extern "system" fn RtlMoveMemory(target: *mut u8, source: *const u8, length: usize) {
+    core::ptr::copy(source, target, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlFillMemory(target: *mut u8, length: usize, value: u8) {
+    core::ptr::write_bytes(target, value, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlZeroMemory(target: *mut u8, length: usize) {
+    core::ptr::write_bytes(target, 0, length);
 }

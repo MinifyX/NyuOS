@@ -3,18 +3,45 @@
 version = 4
 
 [[package]]
+name = "ablauf"
+version = "26.12.0-vorschau"
+dependencies = [
+ "aufgaben",
+]
+
+[[package]]
+name = "ablaufblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "aufgaben",
+ "blatt",
+ "grafik",
+]
+
+[[package]]
 name = "admincenter"
 version = "26.12.0-vorschau"
 dependencies = [
+ "ablauf",
+ "ablaufblatt",
+ "aufgaben",
+ "aufgabenblatt",
  "base",
  "bridge",
  "client",
+ "eintragsblatt",
  "ereignisse",
  "grafik",
  "gui",
+ "laufblatt",
  "nt",
  "ordner",
  "papierkorb",
+ "rahmen",
+ "regelblatt",
+ "regwerk",
+ "umgebungsblatt",
 ]
 
 [[package]]
@@ -47,6 +74,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aufgabenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "aufgaben",
+ "blatt",
+ "grafik",
+ "xml",
+]
+
+[[package]]
 name = "aussteller"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -60,6 +97,25 @@ dependencies = [
  "secure",
  "tls",
  "zert",
+]
+
+[[package]]
+name = "automationen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "ablaufblatt",
+ "aufgaben",
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "ideenblatt",
+ "nt",
+ "papierkorb",
+ "rahmen",
 ]
 
 [[package]]
@@ -80,11 +136,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "bildblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "ordner",
+]
+
+[[package]]
 name = "bilder"
 version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
+]
+
+[[package]]
+name = "bildgroesse"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "groesse",
+ "groessenblatt",
+ "gui",
+ "nt",
+ "papierkorb",
+ "rahmen",
+]
+
+[[package]]
+name = "bildschirmfoto"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
+name = "blatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
 ]
 
 [[package]]
@@ -147,6 +251,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "grafik",
  "gui",
  "nt",
@@ -177,6 +282,8 @@ dependencies = [
  "client",
  "krypto",
  "nt",
+ "ordner",
+ "paket",
  "secure",
  "zert",
 ]
@@ -203,6 +310,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "d3dx9_43"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
 name = "dateiart"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -216,15 +334,20 @@ version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
+ "bilder",
+ "blatt",
  "bridge",
  "client",
  "dateiart",
  "grafik",
  "gui",
  "krypto",
+ "leseblatt",
  "nt",
  "ordner",
  "papierkorb",
+ "pdfblatt",
+ "rahmen",
  "restzeit",
 ]
 
@@ -296,6 +419,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "eintragsblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "regwerk",
+ "schreibwerk",
+]
+
+[[package]]
 name = "ereignisse"
 version = "26.12.0-vorschau"
 
@@ -332,11 +465,13 @@ name = "gdiplus"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
+ "bilder",
  "bridge",
  "client",
  "com",
  "grafik",
  "nt",
+ "truetype",
 ]
 
 [[package]]
@@ -344,6 +479,25 @@ name = "grafik"
 version = "26.12.0-vorschau"
 dependencies = [
  "nt",
+]
+
+[[package]]
+name = "groesse"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bildblatt",
+ "bilder",
+ "grafik",
+ "mediathek",
+]
+
+[[package]]
+name = "groessenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "groesse",
 ]
 
 [[package]]
@@ -359,6 +513,30 @@ dependencies = [
 [[package]]
 name = "http"
 version = "26.12.0-vorschau"
+
+[[package]]
+name = "ideen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "ideenblatt",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
+name = "ideenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+]
 
 [[package]]
 name = "imm32"
@@ -406,6 +584,15 @@ name = "klang"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "klangblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "tonleser",
+]
+
+[[package]]
 name = "klangwerk"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -427,6 +614,57 @@ dependencies = [
 ]
 
 [[package]]
+name = "laufblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "ablaufblatt",
+ "aufgaben",
+ "blatt",
+ "grafik",
+]
+
+[[package]]
+name = "leseblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bilder",
+ "grafik",
+ "ordner",
+ "schreibblatt",
+ "xml",
+]
+
+[[package]]
+name = "malblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bildblatt",
+ "bilder",
+ "blatt",
+ "grafik",
+ "mediathek",
+ "ordner",
+ "xml",
+]
+
+[[package]]
+name = "malen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "malblatt",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
 name = "mediathek"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -442,6 +680,17 @@ dependencies = [
  "bridge",
  "client",
  "krypto",
+ "nt",
+]
+
+[[package]]
+name = "mscoree"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
  "nt",
 ]
 
@@ -669,6 +918,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "krypto",
+ "ordner",
+ "truetype",
+]
+
+[[package]]
+name = "player"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "klangblatt",
+ "nt",
+ "rahmen",
+ "tonleser",
+]
+
+[[package]]
 name = "probe"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -716,6 +991,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "rechenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "rechenwerk",
+]
+
+[[package]]
+name = "rechenwerk"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "rechner"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+ "rechenblatt",
+ "rechenwerk",
+]
+
+[[package]]
+name = "regelblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "netz",
+]
+
+[[package]]
 name = "regsvr32"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -724,6 +1037,10 @@ dependencies = [
  "client",
  "nt",
 ]
+
+[[package]]
+name = "regwerk"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "restzeit"
@@ -906,6 +1223,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tonleser"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "truetype"
 version = "26.12.0-vorschau"
 
@@ -932,6 +1253,14 @@ name = "uhrwerk"
 version = "26.12.0-vorschau"
 dependencies = [
  "nt",
+]
+
+[[package]]
+name = "umgebungsblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
 ]
 
 [[package]]
@@ -979,10 +1308,13 @@ dependencies = [
 name = "werkzeuge"
 version = "26.12.0-vorschau"
 dependencies = [
+ "aufgaben",
  "bridge",
  "client",
  "krypto",
  "nt",
+ "regwerk",
+ "xml",
 ]
 
 [[package]]
@@ -997,6 +1329,19 @@ dependencies = [
  "secure",
  "tls",
  "zert",
+]
+
+[[package]]
+name = "windowscodecs"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bilder",
+ "bridge",
+ "client",
+ "com",
+ "grafik",
+ "nt",
 ]
 
 [[package]]

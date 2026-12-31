@@ -195,6 +195,11 @@ pub fn foreign() {
     run("pruefung", "ziehen", 0);
     run("pruefung", "bausteine", 0);
     run("pruefung", "winrt", 0);
+    run("pruefung", "json", 0);
+    run("pruefung", "gehalten", 0);
+    run("pruefung", "schreibweise", 0);
+    run("pruefung", "menuetasten", 0);
+    run("pruefung", "tiefe", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
@@ -252,6 +257,7 @@ pub fn together() {
     run("pruefung", "zuordnung", 0);
     run("pruefung", "com", 0);
     letters();
+    lingering();
     ending();
     quick();
     rights();
@@ -281,6 +287,8 @@ pub fn runtimes() {
     run("cpp2013", "pruefen", 0);
     run("cpp2010", "pruefen", 0);
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("ausnahmen", "", 0);
     run("ausnahmen", "beenden", 3);
@@ -294,6 +302,8 @@ pub fn runtimes() {
 /// Dasselbe für 32 Bit. Ausnahmen, Zahlen und Methoden sind dort anders gebaut.
 pub fn runtimes_32() {
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("sprache", "niemand", 0xc000_0409);
     run("c2013", "pruefen", 0);
@@ -302,6 +312,17 @@ pub fn runtimes_32() {
     run("manifest", "", 0);
     run("browser", "", 0);
     println!("Test Laufzeiten: OK");
+}
+
+/// Bleibt die Maus auf einem Fenster stehen, erfährt es davon.
+fn lingering() {
+    let process = Process::start("pruefung", &open(r"C:\Programme\pruefung.exe").unwrap(), "verweilen", Token::user()).ok().unwrap();
+    let end = soon(10_000);
+    while !crate::desktop::test_point("Verweilen") {
+        assert!(time::now() < end, "Das Fenster zum Verweilen fehlt");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(10_000)) && process.status() == Status::SUCCESS, "Verweilen: 0x{:x}", process.status().0);
 }
 
 /// Fenster desselben Programms finden einander, aber nicht mit verschiedenen Rechten, in keiner Richtung.
@@ -572,6 +593,10 @@ fn interference() {
     [first, second, other, twin, stranger, above].iter().for_each(|process| assert!(process.finished.wait(soon(10_000))));
 
     crate::firewall::test();
+    let waits = super::programs::start("warten");
+    crate::firewall::filters::test(&waits);
+    waits.terminate(Status(1));
+    assert!(waits.finished.wait(soon(10_000)));
     // Der Netzwerkverlauf zweier Benutzer
     let mut second = Token::user();
     second.user = crate::security::Sid::account(1077);
@@ -611,15 +636,8 @@ fn interference() {
 }
 
 /// Unser Prüfprogramm, es braucht nur unsere eigenen Bibliotheken.
-/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
-pub fn services() {
-    use crate::services;
-    let admin = |mode: &str| {
-        let file = open(r"C:\Programme\pruefung.exe").unwrap();
-        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
-        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
-        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
-    };
+/// Was ein Programm darf und was nicht: Jobs, Tokens, fremder Speicher, eigene Desktops, Schutzregeln und Zugriffslisten
+pub fn permits() {
     run("pruefung", "jobs", 0);
     run("pruefung", "tokens", 0);
     run("pruefung", "fremd", 0);
@@ -629,6 +647,18 @@ pub fn services() {
     run("pruefung", "listen", 0);
     run("pruefung", "container", 0);
     interference();
+    println!("Test Rechte: OK");
+}
+
+/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
+pub fn services() {
+    use crate::services;
+    let admin = |mode: &str| {
+        let file = open(r"C:\Programme\pruefung.exe").unwrap();
+        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
+        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
+        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+    };
     services::start();
     admin("dienste-verwalten");
     admin("dienste-werkzeuge");
@@ -786,7 +816,7 @@ fn service_orders() {
 
 /// Skripte und die kleinen Programme, die sie aufrufen, Zeile für Zeile wie beim echten `cmd.exe`
 pub fn scripts() {
-    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "crt"] {
+    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "einlesen", "crt"] {
         run("pruefung", &format!("befehle-{script}"), 0);
     }
     // Gehört zur Verschlüsselung in `foreign`, dort würde die Zeit knapp.
@@ -967,7 +997,7 @@ pub fn files() {
     let photos = open(r"C:\Programme\Fotos.exe").unwrap();
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
-    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "services.msc", "devmgmt.msc"]);
+    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "/aufgaben", "taskschd.msc", "/automationen", "/variablen", "/hosts", "services.msc", "devmgmt.msc"]);
     let viewer = open(r"C:\Windows\System32\eventvwr.exe").unwrap();
     open_and_close("eventvwr", &viewer, &[""]);
     println!("Test Dateien: OK");

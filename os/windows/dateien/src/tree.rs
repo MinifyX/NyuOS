@@ -23,7 +23,11 @@ pub struct Side {
     pub pinned: bool,
     /// Aufgeklappt oder nicht, `None` = darin ist kein Ordner.
     pub open: Option<bool>,
+    /// Ein Tag: seine Farbe und wie viele ihn haben
+    pub mark: Option<(u32, usize)>,
 }
+/// Überschrift über den Tags
+const TAGS: &str = "Tags";
 /// Name, und ob darin noch Ordner sind
 type Inner = Vec<(Path, bool)>;
 pub struct Grown {
@@ -45,8 +49,11 @@ pub struct Tree {
     open: BTreeSet<(bool, Path)>,
     known: BTreeMap<Path, Inner>,
     pub scroll: i32,
+    /// Tags und wie oft es sie gibt, `None` = ausgeblendet
+    pub tags: Option<Vec<(ordner::tags::Tag, usize)>>,
     /// Wofür das offene Menü gilt
     pub picked: Path,
+    pub tag: String,
     /// Worüber Gezogenes gerade steht, und seit wann
     over: Option<(usize, u64)>,
 }
@@ -56,7 +63,7 @@ impl Tree {
         let open = self.open.contains(&key);
         let known = self.known.get(path);
         let has = known.map_or(inner, |known| !known.is_empty());
-        all.push(Side { section, name, place: Place::Folder(path.clone()), depth, pinned, open: has.then_some(open) });
+        all.push(Side { section, name, place: Place::Folder(path.clone()), depth, pinned, open: has.then_some(open), mark: None });
         // So tief geht kein Pfad, den man noch lesen könnte.
         if open && depth < 100 {
             for (name, inner) in known.into_iter().flatten() {
@@ -65,7 +72,7 @@ impl Tree {
         }
     }
     fn rows(&self) -> Vec<Side> {
-        let mut all = vec![Side { section: None, name: Place::Start.title(), place: Place::Start, depth: 0, pinned: false, open: None }];
+        let mut all = vec![Side { section: None, name: Place::Start.title(), place: Place::Start, depth: 0, pinned: false, open: None, mark: None }];
         for (at, path) in self.pins.iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Angeheftet"), Place::Folder(path.clone()).title(), path, 0, true, true);
         }
@@ -73,11 +80,14 @@ impl Tree {
         for (at, (path, title)) in near.into_iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Dieser PC"), title.clone(), path, 0, false, true);
         }
-        all.push(Side { section: Some("Netzwerk"), name: Place::Network.title(), place: Place::Network, depth: 0, pinned: false, open: None });
+        for (at, (tag, count)) in self.tags.iter().flatten().enumerate() {
+            all.push(Side { section: (at == 0).then_some(TAGS), name: tag.name.clone(), place: Place::Tagged(ordner::tags::searched(&tag.name)), depth: 0, pinned: false, open: None, mark: Some((tag.color, *count)) });
+        }
+        all.push(Side { section: Some("Netzwerk"), name: Place::Network.title(), place: Place::Network, depth: 0, pinned: false, open: None, mark: None });
         for (path, title) in far {
             self.grow(&mut all, None, title.clone(), path, 0, false, true);
         }
-        all.push(Side { section: Some("Gelöscht"), name: "Papierkorb".into(), place: Place::Bin, depth: 0, pinned: false, open: None });
+        all.push(Side { section: Some("Gelöscht"), name: "Papierkorb".into(), place: Place::Bin, depth: 0, pinned: false, open: None, mark: None });
         all
     }
     pub fn is_pinned(&self, path: &[u16]) -> bool {
@@ -106,7 +116,7 @@ pub fn top(side: &[Side], at: usize) -> i32 {
     EDGE + side.iter().take(at + 1).filter(|one| one.section.is_some()).count() as i32 * LINE + at as i32 * LINE
 }
 /// Baut die Zeilen neu. Was die Tastatur gewählt hat, bleibt gewählt.
-fn show(app: &mut App) {
+pub fn show(app: &mut App) {
     let key = |side: &[Side], at: usize| side.get(at).map(|one| (one.pinned, one.place.clone()));
     let kept = if let Action::Side(at) = app.focus { key(&app.side, at) } else { None };
     app.side = app.tree.rows();
@@ -250,7 +260,11 @@ pub unsafe fn key(window: u64, at: usize, code: u32) -> bool {
 pub unsafe fn context(window: u64, at: usize) {
     let Some(app) = app(window) else { return };
     let Some(place) = app.side.get(at).map(|one| one.place.clone()).filter(|_| !app.busy) else { return };
+    if app.side[at].mark.is_some() {
+        app.tree.tag = app.side[at].name.clone();
+    }
     let all = match place.folder() {
+        None if matches!(place, Place::Tagged(_)) => labels::context(app),
         None if place == Place::Start => vec![Line::on(Action::Start, "Öffnen", "", false), Line::on(Action::NewTab, "In neuem Tab öffnen", "", false)],
         None if place == Place::Network => vec![Line::on(Action::Network, "Öffnen", "", false), Line::GAP, Line::on(Action::Connect, "Verbinden …", "", false)],
         None => vec![Line::on(Action::Bin, "Öffnen", "", false), Line::GAP, Line::new(app, Action::Empty)],
@@ -317,6 +331,9 @@ impl App {
         for (i, one) in self.side.iter().enumerate() {
             if let Some(section) = one.section {
                 ui.text(Rect::sized(area.left + 14, y, area.width() - 24, LINE), MUTED, section);
+                if section == TAGS {
+                    labels::plus(ui, Rect::sized(area.left, y, area.width() - 9, LINE));
+                }
                 y += LINE;
             }
             let place = Rect::sized(area.left + 8, y, area.width() - 17, LINE);
@@ -347,6 +364,7 @@ impl App {
             let sign = Rect::sized(left + 21, y - LINE + 7, 18, 18);
             let tile = |color, lines| ui.sign_in(&Rect::sized(left + 19, y - LINE + 5, 22, 22), color, lines);
             match one.place.folder() {
+                _ if one.mark.is_some() => ui.picture(Rect::sized(left + 23, y - LINE + 9, 14, 14), back, |canvas| canvas.rounded(&Rect::sized(0, 0, 14, 14), 5, one.mark.map_or(0, |mark| mark.0))),
                 None if one.place == Place::Start => tile(ACCENT, art::HOME),
                 None if one.place == Place::Network => tile(net::COLOR, net::NET),
                 None => tile(CONTROL, art::BIN),
@@ -361,7 +379,10 @@ impl App {
             if full {
                 ui.picture(Rect::sized(place.right - 24, y - LINE + 8, 16, 16), back, |canvas| art::lines(canvas, signs::WARN, 0, 0, 16, ui::washed(DANGER)));
             }
-            ui.text(Rect { left: left + 46, right: place.right - if full { 28 } else { 6 }, ..place }, INK, &one.name);
+            ui.text(Rect { left: left + 46, right: place.right - if full { 28 } else if one.mark.is_some() { 44 } else { 6 }, ..place }, INK, &one.name);
+            if let Some((_, count)) = one.mark.filter(|mark| mark.1 > 0) {
+                ui.write(ui::Font::Normal, Rect { left: place.right - 60, right: place.right - 10, ..place }, MUTED, &ordner::names::number(count as u64), ui::LEFT | 2);
+            }
         }
         ui.clip(None);
     }

@@ -209,6 +209,14 @@ impl Desktop {
         self.launches.all.push(Launch { path: path.into(), since: now, processes: Vec::new(), before, window: None, failed: None, leaves: None, pose: Pose::default() });
         self.damage_taskbar();
     }
+    /// Einmal hüpfen, weil dieses Fenster gesehen werden möchte
+    pub fn hop_window(&mut self, id: u32) {
+        let Some(window) = self.find(id) else { return };
+        let (path, now) = (dock::path_of(window), time::now());
+        if self.launches.all.len() < MOST && !self.launches.all.iter().any(|one| one.window.is_some_and(|window| window.0 == id)) {
+            self.launches.all.push(Launch { path, since: now, processes: Vec::new(), before: Vec::new(), window: Some((id, now)), failed: None, leaves: None, pose: Pose::default() });
+        }
+    }
     pub fn forget_launches(&mut self) {
         self.launches = Launches::default();
         CHOSEN.lock().clear();

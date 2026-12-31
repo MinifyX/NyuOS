@@ -61,3 +61,13 @@ pub unsafe extern "system" fn GetThemeSysFont(_theme: u64, which: i32, font: *mu
     font.write(all.as_ptr().cast::<u8>().add(place).cast::<[u8; 92]>().read_unaligned());
     0
 }
+/// Was ein Programm mit Designs zeichnen will. Voreingestellt sind Rahmen und Bedienelemente, gemessen an Windows.
+static WANTED: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(3);
+#[bridge::export]
+pub unsafe extern "system" fn GetThemeAppProperties() -> u32 {
+    WANTED.load(core::sync::atomic::Ordering::Relaxed)
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetThemeAppProperties(wanted: u32) {
+    WANTED.store(wanted, core::sync::atomic::Ordering::Relaxed);
+}

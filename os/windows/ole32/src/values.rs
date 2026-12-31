@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Werte in Kästchen (`Windows.Foundation.PropertyValue`): So passt eine Zahl, ein Text oder eine ganze Liste dorthin, wo die Windows
 //! Runtime ein Objekt erwartet. Ein Kästchen kennt seinen Wert auf zwei Arten: `IPropertyValue` für alle und `IReference` für seine eigene.
-use crate::{object::{inspectable, keep, owner, Class, Face, Head, FACES, SOURCE_TABLE, WEAK_SOURCE}, runtime::{build, text as read_text, WindowsDeleteString, WindowsDuplicateString}, *};
+use crate::{object::{inspectable, keep, owner, Class, Face, Head, SOURCE_TABLE, WEAK_SOURCE}, runtime::{build, text as read_text, WindowsDeleteString, WindowsDuplicateString}, *};
 use alloc::{boxed::Box, vec, vec::Vec};
 use com::{hold, release, Table, NO_MEMORY, NULL_POINTER, OK};
 use core::ptr::null;
@@ -82,7 +82,7 @@ unsafe fn make(kind: usize, many: bool, from: *const u8, count: usize, result: *
         return answer;
     }
     let (class, table) = if many { (&LISTS[kind - 1], &raw const LIST_TABLES[kind - 1]) } else { (&SINGLES[kind - 1], &raw const SINGLE_TABLES[kind - 1]) };
-    let tables: [*const (); FACES] = [(&raw const VALUE_TABLE).cast(), table.cast(), (&raw const SOURCE_TABLE).cast()];
+    let tables: [*const (); 3] = [(&raw const VALUE_TABLE).cast(), table.cast(), (&raw const SOURCE_TABLE).cast()];
     let boxed = Box::leak(Box::new(Boxed { head: Head::new(class, tables), kind, many, count, data }));
     result.write(boxed.head.face(0) as nt::Word);
     OK

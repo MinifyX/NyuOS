@@ -5,7 +5,7 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{hearing, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
@@ -132,6 +132,10 @@ impl Call<'_> {
     fn get_thread(&self, handle: u64, access: u32) -> Result<Arc<Thread>, Status> {
         self.get(handle, access, |o| if let Object::Thread(t) = o { Some(t) } else { None })
     }
+    /// Register gibt es nur von Threads im selben Prozess. Fremde umzuleiten braucht bei uns niemand.
+    fn get_own_thread(&self, handle: u64, access: u32) -> Result<Arc<Thread>, Status> {
+        self.get_thread(handle, access).and_then(|thread| if Arc::ptr_eq(&thread.process, self.process()) { Ok(thread) } else { Err(Status::ACCESS_DENIED) })
+    }
     fn get_sound(&self, handle: u64, access: u32) -> Result<Arc<sound::Stream>, Status> {
         self.get(handle, access, |o| if let Object::Sound(stream) = o { Some(stream) } else { None })
     }
@@ -162,7 +166,7 @@ impl Call<'_> {
     fn names_nothing(&self, number: u32) -> bool {
         // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
         if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
-            | NyuSetCarried | NyuCaret | NyuSendData | NyuAskWindow | NyuQueryWindowOwner | NyuEmbedWindow | NyuQueryEmbedded | NyuGiveKeys) {
+            | NyuSetCarried | NyuCaret | NyuMarkWindow | NyuSendData | NyuAskWindow | NyuQueryWindowOwner | NyuEmbedWindow | NyuQueryEmbedded | NyuGiveKeys) {
             return false;
         }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
@@ -832,6 +836,12 @@ impl Call<'_> {
             }
             NtQueryInformationThread => {
                 let [handle, class, buffer, length, needed] = self.arguments()?;
+                if class as u32 == THREAD_REGISTERS {
+                    let thread = self.get_own_thread(handle, THREAD_GET_CONTEXT)?;
+                    check_memory()?;
+                    let state = registers::read(&thread, Arc::ptr_eq(&thread, &self.thread).then_some(self.frame))?;
+                    return self.hand_over(&state, buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }
@@ -909,7 +919,8 @@ impl Call<'_> {
                 write(self.argument(1)?, desktop::desktop_info(self.process().id)?)?;
                 DONE
             }
-            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried | NyuCaret => self.window(number),
+            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried | NyuCaret | NyuMarkWindow => self.window(number),
+            NyuCapture => self.capture(),
             NyuSetScale => {
                 self.may_change(NO_PARAMETERS)?;
                 desktop::set_scale(self.process().id, self.argument(1)? as u32)?;
@@ -987,6 +998,25 @@ impl Call<'_> {
                     return Err(Status::BUFFER_TOO_SMALL);
                 }
                 user::write_bytes(buffer, text.as_bytes())?;
+                DONE
+            }
+            NyuOrderFirewall => {
+                self.may_change(NO_PARAMETERS)?;
+                // Wer nicht darf, erfährt auch nicht, was an seinen Werten falsch ist.
+                if !firewall::is_admin_center(self.process()) {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                let [order, units, buffer, length, needed] = self.arguments()?;
+                let mut text = alloc::vec![0; Some(units as u32 as usize).filter(|&units| units <= 1 << 16).ok_or(Status::INVALID_PARAMETER)?];
+                user::read_bytes(order, &mut text)?;
+                // Vorher ansehen, sonst wäre die Änderung gemacht und niemand erführe es.
+                write(needed, 0u32)?;
+                let answer = firewall::order(self.process(), core::str::from_utf8(&text).map_err(|_| Status::INVALID_PARAMETER)?)?;
+                write(needed, answer.len() as u32)?;
+                if answer.len() > length as u32 as usize {
+                    return Err(Status::BUFFER_TOO_SMALL);
+                }
+                user::write_bytes(buffer, answer.as_bytes())?;
                 DONE
             }
             NyuChangeFirewall => {
@@ -1737,6 +1767,11 @@ impl Call<'_> {
                 let line = self.argument(2)?;
                 desktop::set_caret(process, window, if line == 0 { None } else { Some(read_sides(line)?) })?;
             }
+            NyuMarkWindow => {
+                let [_, what, value, old] = self.arguments()?;
+                write(old, 0u32)?;
+                write(old, desktop::capture::mark(process, window, what as u32, value as u32)?)?;
+            }
             NyuSetCarried => {
                 let [_, pixels, size] = self.arguments()?;
                 let (image, corner) = if pixels == 0 { (None, (0, 0)) } else {
@@ -1755,6 +1790,47 @@ impl Call<'_> {
                 desktop::set_carried(process, window, image, corner)?;
             }
             _ => return Err(Status::INVALID_SYSTEM_SERVICE),
+        }
+        DONE
+    }
+
+    /// Siehe `NyuCapture`.
+    fn capture(&self) -> Outcome {
+        let [action, screen, pixels, count, result] = self.arguments()?;
+        // Wer den Bildschirm sieht, sieht auch Nachrichten und Kennwörter. Das darf bisher nur dieses eine Programm.
+        if self.process().token.is_confined() || !firewall::is_shooter(self.process()) {
+            return Err(Status::ACCESS_DENIED);
+        }
+        check_memory()?;
+        let (action, screen) = (action as u32, screen as u32 as usize);
+        match action {
+            window::CAPTURE_TAKE | window::CAPTURE_PRESSED => {
+                write(result, [0i32; 4])?;
+                write(result, [desktop::capture::take(action == window::CAPTURE_PRESSED)? as i32, 0, 0, 0])?;
+            }
+            window::CAPTURE_READ | window::CAPTURE_POINTER => {
+                let pointer = action == window::CAPTURE_POINTER;
+                let area = desktop::capture::read(screen, pointer, 0, None)?;
+                write(result, area)?;
+                let (width, height) = (area[2] as u64, area[3] as u64);
+                if count == 0 {
+                    return DONE;
+                }
+                if count < width * height {
+                    return Err(Status::BUFFER_TOO_SMALL);
+                }
+                let mut row = Vec::new();
+                for y in 0..height {
+                    // Zwischen zwei Zeilen darf der Schreibtisch weiterarbeiten.
+                    if desktop::capture::read(screen, pointer, y as i32, Some(&mut row))? != area {
+                        return Err(Status::NO_MORE_ENTRIES);
+                    }
+                    let bytes = unsafe { core::slice::from_raw_parts(row.as_ptr().cast(), 4 * row.len()) };
+                    user::write_bytes(pixels.wrapping_add(4 * y * width), bytes)?;
+                }
+            }
+            window::CAPTURE_FORGET => desktop::capture::forget(),
+            _ => return Err(Status::INVALID_PARAMETER),
         }
         DONE
     }
@@ -2974,10 +3050,7 @@ impl Call<'_> {
         write(target, 0u64)?;
         check_memory()?;
         let access = Object::Thread(self.thread.clone()).access(access as u32)?;
-        let stack = match commit.max(reserve) {
-            0 => process::DEFAULT_STACK,
-            size => size,
-        };
+        let stack = process::StackSize { reserve, commit };
         // Er läuft erst los, wenn das hier vorbei ist. Sonst könnte er selbst der sein, der diesen Thread beendet hat und nun aufräumt.
         let thread = process.add_thread(entry, argument, stack, flags as u32 != 0)?;
         // Wurde dieser Thread gerade mit allen anderen beendet, gilt das auch für den neuen.
@@ -3308,7 +3381,7 @@ impl Call<'_> {
             jobs.splice(..0, job::for_child(self.process(), process_flags & PROCESS_CREATE_BREAKAWAY != 0)?);
         }
         if apart {
-            environment = accounts::environment(&token).encode_utf16().collect();
+            environment = accounts::environment(&token, true).encode_utf16().collect();
         }
 
         let mut handles = match process_flags & PROCESS_CREATE_INHERIT_HANDLES != 0 {
@@ -3557,13 +3630,19 @@ impl Call<'_> {
             event.reset();
         }
         let offset = self.read_overlapped(request.overlapped)?.0;
-        let count = match request.kind {
-            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset)?,
+        let result = match request.kind {
+            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset),
             _ => return Err(Status::INVALID_DEVICE_REQUEST),
         };
+        // Vom Ende der Datei erfährt man bei Windows wie von einem gelungenen Lesen: erst danach, auch am Port.
+        let (status, count) = match result {
+            Err(Status::END_OF_FILE) if request.kind == REQUEST_RECEIVE => (Status::END_OF_FILE, 0),
+            result => (Status::SUCCESS, result?),
+        };
+        let is_done = status == Status::SUCCESS;
         Delivery { process: self.process().clone(), thread: self.thread.id, overlapped: request.overlapped, context: request.overlapped,
-            event, port, lasting, skip }.finish(Status::SUCCESS, count, true, |_| Ok(()));
-        Ok((Status::SUCCESS, count as u32))
+            event, port, lasting, skip }.finish(status, count, is_done, |_| Ok(()));
+        Ok((if is_done { status } else { Status::PENDING }, count as u32))
     }
 
     /// Wie breit ein Zeiger im OVERLAPPED dieses Prozesses ist
@@ -3839,6 +3918,18 @@ impl Call<'_> {
         if class as u32 == THREAD_IMPERSONATION_TOKEN {
             return if length as u32 == 8 { self.act_as(handle, buffer) } else { Err(Status::INFO_LENGTH_MISMATCH) };
         }
+        if class as u32 == THREAD_REGISTERS {
+            let thread = self.get_own_thread(handle, THREAD_SET_CONTEXT)?;
+            if length as usize != registers::size(&thread) {
+                return Err(Status::INFO_LENGTH_MISMATCH);
+            }
+            if shield::is_halted(thread.process.id) {
+                return Err(Status::ACCESS_DENIED);
+            }
+            check_memory()?;
+            registers::write(&thread, buffer)?;
+            return DONE;
+        }
         if class as u32 == THREAD_AFFINITY_MASK {
             if length as u32 != 8 {
                 return Err(Status::INFO_LENGTH_MISMATCH);
@@ -4068,6 +4159,14 @@ impl Call<'_> {
                 if held == 0 {
                     add(&[0; SMALLEST_PRIVILEGES as usize - 4]);
                 }
+            }
+            TOKEN_ENVIRONMENT | TOKEN_ENVIRONMENT_FOR_ALL => {
+                // Darin stehen vielleicht Zugangsdaten. Die eines anderen sieht nur ein Administrator.
+                let own = &self.process().token;
+                if token.user != own.user && !own.is_admin() || own.is_confined() && !token.is_confined() {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                accounts::environment(&token, class as u32 == TOKEN_ENVIRONMENT).encode_utf16().for_each(|unit| add(&unit.to_le_bytes()));
             }
             _ => return Err(Status::NOT_IMPLEMENTED),
         }

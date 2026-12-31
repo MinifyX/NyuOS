@@ -51,7 +51,7 @@ fn built_in(name: &str) -> Option<u64> {
     match name {
         "Windows.Foundation.PropertyValue" => Some(values::factory()),
         "Windows.System.Threading.ThreadPool" => Some(later::factory()),
-        _ => None,
+        _ => name.strip_prefix("Windows.Data.Json.").and_then(json::factory),
     }
 }
 const MACHINE: u64 = 0x8000_0002;

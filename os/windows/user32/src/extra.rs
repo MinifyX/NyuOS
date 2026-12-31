@@ -97,39 +97,76 @@ pub unsafe extern "system" fn SetWindowPlacement(handle: u64, placement: *const 
 
 // ---- Warten ----
 
-/// Wartet auf Objekte oder darauf, dass eine Nachricht da ist. Dann kommt die Anzahl der Objekte.
+/// Wartet auf Objekte oder darauf, dass eine Nachricht der gewünschten Art da ist. Dann kommt die Anzahl der Objekte.
+///
+/// Windows meldet eine Nachricht, die das Programm schon angesehen und liegen gelassen hat, nur mit MWMO_INPUTAVAILABLE noch einmal. Bei uns
+/// kommt sie immer.
 #[bridge::export]
-pub unsafe extern "system" fn MsgWaitForMultipleObjectsEx(count: u32, handles: *const nt::Word, milliseconds: u32, _wake: u32,
-    _flags: u32) -> u32 {
-    let mut own = [0; 64];
+pub unsafe extern "system" fn MsgWaitForMultipleObjectsEx(count: u32, handles: *const nt::Word, milliseconds: u32, wake: u32,
+    flags: u32) -> u32 {
+    const ALL: u32 = 1;
+    const ALERTABLE: u32 = 2;
+    const AVAILABLE: u32 = 4;
     if count >= 64 {
         return fail(ERROR_INVALID_PARAMETER) as u32 | u32::MAX;
     }
+    if flags & ALL != 0 && count > 0 {
+        fail(50); // Alle Objekte und dazu eine Nachricht, das braucht kaum jemand.
+        return u32::MAX;
+    }
+    let mut own = [0; 64];
     (0..count as usize).for_each(|i| own[i] = client::sign(handles.add(i).read()));
+    // Was andere für diesen Thread hinterlegt haben, meldet ein eigenes Ereignis dahinter.
+    let mut all = count;
+    if flags & ALERTABLE != 0 {
+        if NyuRunAlerts() != 0 {
+            return WAIT_IO_COMPLETION;
+        }
+        let event = NyuAlertEvent();
+        if event != 0 {
+            own[count as usize] = event;
+            all += 1;
+        }
+    }
     let handles = own.as_ptr();
+    // Wer gewartet hat, bekommt sein Objekt. Ab 0x80: ein Mutex, dessen Besitzer beendet ist
+    let met = |status: Status| match status.0 {
+        at if all > count && at == count => {
+            NyuRunAlerts();
+            Some(WAIT_IO_COMPLETION)
+        }
+        at if at < count || (0x80..0x80 + count).contains(&at) => Some(at),
+        _ => None,
+    };
     let end = if milliseconds == u32::MAX { u64::MAX } else { now() + u64::from(milliseconds) };
-    if count > 0 {
+    // Mit MWMO_INPUTAVAILABLE gehen Nachrichten vor. Ohne könnte es eine sein, die schon liegen blieb, und dann käme nie ein Objekt dran.
+    if flags & AVAILABLE != 0 && message::waiting().0 & wake != 0 {
+        return count;
+    }
+    if all > 0 {
         // Was schon bereit ist, geht vor.
-        let status = NtWaitForMultipleObjects(count, handles, 1, 0, &0);
-        if status.0 < count || (0x80..0x80 + count).contains(&status.0) {
-            return status.0;
+        let status = NtWaitForMultipleObjects(all, handles, 1, 0, &0);
+        if let Some(answer) = met(status) {
+            return answer;
         } else if status != Status::TIMEOUT {
             done(status);
             return u32::MAX;
         }
     }
     loop {
-        let Err(timer) = next(&Filter { window: 0, from: 0, to: 0 }, false) else { return count };
+        let (kinds, timer) = message::waiting();
+        if kinds & wake != 0 {
+            return count;
+        }
         let deadline = end.min(timer);
         let left = -(deadline.saturating_sub(now()).min(1 << 40) as i64 * 10_000);
         let timeout = if deadline == u64::MAX { core::ptr::null() } else { &raw const left };
-        let status = NtWaitForMultipleObjects(count, handles, nt::window::WAIT_ANY_OR_MESSAGE, 0, timeout);
-        match status {
-            Status::TIMEOUT if now() >= end => return 258,
-            Status::TIMEOUT => {}
-            // Ab 0x80: ein Mutex, dessen Besitzer beendet ist
-            Status(at) if at < count || (0x80..0x80 + count).contains(&at) => return at,
-            Status(at) if at == count => {}
+        let status = NtWaitForMultipleObjects(all, handles, nt::window::WAIT_ANY_OR_MESSAGE, 0, timeout);
+        match (met(status), status) {
+            (Some(answer), _) => return answer,
+            (_, Status::TIMEOUT) if now() >= end => return 258,
+            (_, Status::TIMEOUT) => {}
+            (_, Status(at)) if at == all => {}
             _ => {
                 done(status);
                 return u32::MAX;
@@ -137,6 +174,7 @@ pub unsafe extern "system" fn MsgWaitForMultipleObjectsEx(count: u32, handles: *
         }
     }
 }
+const WAIT_IO_COMPLETION: u32 = 0xc0;
 #[bridge::export]
 pub unsafe extern "system" fn MsgWaitForMultipleObjects(count: u32, handles: *const nt::Word, all: i32, milliseconds: u32,
     wake: u32) -> u32 {
@@ -146,10 +184,14 @@ pub unsafe extern "system" fn MsgWaitForMultipleObjects(count: u32, handles: *co
     }
     MsgWaitForMultipleObjectsEx(count, handles, milliseconds, wake, 0)
 }
-/// Wartet jemand? Oben steht, was da ist, unten, was neu ist. Mehr als "etwas" sagen wir nicht.
+/// Was wartet? Oben steht, was da ist, unten, was seit dem letzten Mal dazukam. Bei uns steht unten dasselbe.
 #[bridge::export]
 pub unsafe extern "system" fn GetQueueStatus(flags: u32) -> u32 {
-    if next(&Filter { window: 0, from: 0, to: 0 }, false).is_ok() { flags & 0xffff | flags << 16 } else { 0 }
+    if flags & !0x1cff != 0 {
+        return fail(1004) as u32; // ERROR_INVALID_FLAGS
+    }
+    let kinds = message::waiting().0 & flags;
+    kinds | kinds << 16
 }
 #[bridge::export]
 pub unsafe extern "system" fn GetInputState() -> i32 {
@@ -220,14 +262,36 @@ pub unsafe extern "system" fn FindWindowW(class: *const u16, title: *const u16) 
 pub unsafe extern "system" fn FindWindowA(class: *const u8, title: *const u8) -> u64 {
     FindWindowExA(0, 0, class, title)
 }
-/// Auf sich aufmerksam machen kann ein Fenster noch nicht. Zurück kommt, ob es aktiv war.
+/// Macht in der Leiste auf das Fenster aufmerksam. `invert` = 0 hört wieder auf. Zurück kommt, ob es aktiv war.
 #[bridge::export]
-pub extern "system" fn FlashWindow(window: u64, _invert: i32) -> i32 {
-    (window::GetActiveWindow() == window).into()
+pub unsafe extern "system" fn FlashWindow(window: u64, invert: i32) -> i32 {
+    flash(window, invert != 0)
 }
+#[repr(C)]
+pub struct Flash {
+    size: u32,
+    window: nt::Word,
+    flags: u32,
+    count: u32,
+    time: u32,
+}
+/// Wie oft und wie schnell es blinken soll, ist egal: Bei uns hüpft das Symbol einmal und bleibt dann markiert, bis das Fenster nach vorn kommt.
 #[bridge::export]
-pub unsafe extern "system" fn FlashWindowEx(info: *const [nt::Word; 4]) -> i32 {
-    FlashWindow(client::sign((*info)[1]), 0)
+pub unsafe extern "system" fn FlashWindowEx(info: *const Flash) -> i32 {
+    const KNOWN: u32 = 0xf; // Titelleiste, Taskleiste, ohne Ende, bis es vorn ist
+    let info = info.read();
+    if info.size as usize != size_of::<Flash>() || info.flags & !KNOWN != 0 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    flash(client::sign(info.window), info.flags & 3 != 0)
+}
+unsafe fn flash(handle: u64, on: bool) -> i32 {
+    let Some(id) = state().windows.get(&handle).map(|window| window.kernel) else { return fail(ERROR_INVALID_PARAMETER) };
+    let active = window::GetForegroundWindow() == handle;
+    if id != 0 {
+        NtUserSetWindowPos(id, &[0; 4], if on { nt::window::SET_ALERT } else { nt::window::SET_QUIET });
+    }
+    active.into()
 }
 // ---- Zugeschnittene Fenster ----
 

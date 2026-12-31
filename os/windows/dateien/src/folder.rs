@@ -4,7 +4,7 @@
 use crate::{art::Kind, disk, net, start, view};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec::Vec};
 use core::cmp::Ordering;
-use ordner::{exif, group, link::{self, is_link, Link}, names::*, work::{leftovers, Thrown}, Path};
+use ordner::{exif, group, link::{self, is_link, Link}, names::*, tags::{Query, Tag, Tags}, work::{leftovers, Thrown}, Path};
 
 /// Ein Ordner ist gelesen (`Listing`).
 pub const LISTED: u32 = 0x8002;
@@ -19,6 +19,8 @@ pub enum Place {
     Network,
     Folder(Path),
     Bin,
+    /// Alles mit diesen Tags, egal in welchem Ordner: `#rechnung router`
+    Tagged(String),
 }
 impl Place {
     pub fn title(&self) -> String {
@@ -28,12 +30,13 @@ impl Place {
             Place::Network => "Netzwerk".into(),
             Place::Folder(path) if path.len() <= 3 && path.get(1) == Some(&58) => if disk::is_far(path) { disk::title(path) } else { format!("Laufwerk {}", text(&path[..2])) },
             Place::Folder(path) => text(name(path)),
+            Place::Tagged(query) => ordner::tags::title(query),
         }
     }
     pub fn folder(&self) -> Option<&Path> {
         match self {
             Place::Folder(path) => Some(path),
-            Place::Start | Place::Network | Place::Bin => None,
+            Place::Start | Place::Network | Place::Bin | Place::Tagged(_) => None,
         }
     }
     /// Ein Rechner im Netz. Darin liegen nur seine Freigaben.
@@ -81,6 +84,7 @@ pub struct Entry {
     pub selected: bool,
     /// Wohin eine Verknüpfung zeigt
     pub link: Option<Link>,
+    pub labels: Vec<Tag>,
     pub extra: Extra,
 }
 impl Entry {
@@ -114,6 +118,10 @@ impl Entry {
     pub fn marks(&self) -> String {
         [(1, 'R'), (2, 'H'), (4, 'S'), (0x20, 'A'), (0x400, 'L'), (0x800, 'C'), (0x4000, 'E')].iter().filter(|one| self.attributes & one.0 != 0).map(|one| one.1).collect()
     }
+    /// Wo es liegt, zum Lesen
+    pub fn origin(&self) -> &str {
+        if let Extra::Listed(origin) = &self.extra { origin } else { "" }
+    }
     /// Endung ohne Punkt
     pub fn ending(&self) -> &[u16] {
         self.name.get(ending(&self.name, self.folder) + 1..).unwrap_or(&[])
@@ -131,9 +139,12 @@ pub enum Sort {
     Opened,
     Ending,
     Marks,
+    Tags,
+    /// In welchem Ordner es liegt, nur bei Treffern aus allen Ordnern
+    Folder,
 }
-pub const SORTS: [(Sort, &str); 9] = [(Sort::Name, "Name"), (Sort::Time, "Geändert"), (Sort::Kind, "Art"), (Sort::Size, "Größe"), (Sort::Created, "Erstellt"),
-    (Sort::Taken, "Aufnahmedatum"), (Sort::Opened, "Zuletzt geöffnet"), (Sort::Ending, "Endung"), (Sort::Marks, "Merkmale")];
+pub const SORTS: [(Sort, &str); 11] = [(Sort::Name, "Name"), (Sort::Time, "Geändert"), (Sort::Kind, "Art"), (Sort::Size, "Größe"), (Sort::Created, "Erstellt"),
+    (Sort::Taken, "Aufnahmedatum"), (Sort::Opened, "Zuletzt geöffnet"), (Sort::Ending, "Endung"), (Sort::Marks, "Merkmale"), (Sort::Tags, "Tags"), (Sort::Folder, "Ordner")];
 /// So viele davon stehen direkt im Menü, der Rest unter „Weitere Spalten“.
 pub const USUAL: usize = 6;
 impl Sort {
@@ -160,7 +171,7 @@ pub struct View {
     pub sort: Sort,
     pub down: bool,
     pub group: Option<Sort>,
-    /// Ein Bit je Eintrag in `SORTS`
+    /// Ein Bit je Eintrag in `SORTS`. Tags und Ordner stehen von selbst da, wenn es etwas zu zeigen gibt. Dort heißt das Bit „ausgeblendet“.
     pub columns: u32,
 }
 impl View {
@@ -179,7 +190,7 @@ impl View {
             group: (value >> 12 & 0xf).checked_sub(1).and_then(sort), columns }
     }
     pub fn has(&self, sort: Sort) -> bool {
-        self.columns & 1 << sort.number() != 0
+        (self.columns & 1 << sort.number() != 0) != matches!(sort, Sort::Tags | Sort::Folder)
     }
     fn needs(&self, sort: Sort) -> bool {
         self.has(sort) || self.sort == sort || self.group == Some(sort)
@@ -232,6 +243,8 @@ pub struct Pane {
     pub far: bool,
     /// Der Schreibtisch zeigt auch den für alle Benutzer und den Papierkorb, geachtet wird dann auf alle drei.
     pub desk: bool,
+    /// Trägt hier etwas einen Tag? Sonst gibt es keine Spalte dafür.
+    pub labelled: bool,
     more: Vec<u64>,
 }
 impl Pane {
@@ -239,7 +252,7 @@ impl Pane {
         static NEXT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
         Pane { id: NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed), place, generation: 0, loading: false, error: None, entries: Vec::new(), shown: Vec::new(),
             cursor: 0, anchor: 0, scroll: 0, view: View::new(Look::List, Sort::Name, false), groups: Vec::new(), closed: BTreeSet::new(), filter: String::new(), favorites: false, recent: true, read: 0, back: Vec::new(), forward: Vec::new(),
-            want: Vec::new(), show: false, watch: u64::MAX, far: false, desk: false, more: Vec::new() }
+            want: Vec::new(), show: false, watch: u64::MAX, far: false, desk: false, labelled: false, more: Vec::new() }
     }
     pub fn shows_favorites(&self) -> bool {
         self.favorites || !self.recent
@@ -254,7 +267,7 @@ impl Pane {
         }
         let (pane, generation, place, desk, photos, favorites) = (self.id, self.generation, self.place.clone(), self.desk, self.view.needs(Sort::Taken), self.shows_favorites());
         disk::spawn(Box::new(move || {
-            let listing = Box::into_raw(Box::new(Listing { pane, generation, result: if desk { list_desk(&place) } else if place == Place::Start { Ok(start::list(favorites)) } else if place == Place::Network { Ok(net::list(window)) } else { list(&place, photos) } }));
+            let listing = Box::into_raw(Box::new(Listing { pane, generation, result: if desk { list_desk(&place) } else if place == Place::Start { Ok(start::list(favorites)) } else if place == Place::Network { Ok(net::list(window)) } else if let Place::Tagged(query) = &place { start::tagged(query) } else { list(&place, photos) } }));
             unsafe {
                 if gui::PostMessageW(window, LISTED, 0, listing as i64) == 0 {
                     drop(Box::from_raw(listing));
@@ -269,7 +282,7 @@ impl Pane {
             Place::Folder(_) if self.far => None, // Der Kernel erfährt nicht, was dort geschieht.
             Place::Folder(path) => Some(path.clone()),
             Place::Bin => unsafe { papierkorb::folders() }.into_iter().next(),
-            Place::Start | Place::Network => None,
+            Place::Start | Place::Network | Place::Tagged(_) => None,
         };
         if let Some(path) = path {
             // Namen, Ordner, Merkmale, Größe und Änderungszeit
@@ -302,13 +315,13 @@ impl Pane {
         fired.iter().for_each(|&watch| _ = unsafe { disk::FindNextChangeNotification(watch) });
         !fired.is_empty()
     }
-    pub fn take(&mut self, listing: Listing, hidden: bool) {
+    pub fn take(&mut self, listing: Listing, hidden: bool, tags: &Tags) {
         if listing.generation != self.generation {
             return; // Inzwischen ist etwas anderes gefragt.
         }
         self.loading = false;
-        // Auf der Startseite können zwei aus verschiedenen Ordnern gleich heißen.
-        let start = matches!(self.place, Place::Start | Place::Network);
+        // Auf der Startseite können zwei aus verschiedenen Ordnern gleich heißen, bei Tags auch.
+        let start = matches!(self.place, Place::Start | Place::Network | Place::Tagged(_));
         let key = |entry: &Entry| if start { entry.path.clone() } else { entry.name.clone() };
         let chosen: BTreeSet<Path> = if self.want.is_empty() { self.selected().map(key).collect() } else {
             core::mem::take(&mut self.want).iter().map(|path| if start { path.clone() } else { name(path).to_vec() }).collect()
@@ -321,6 +334,7 @@ impl Pane {
         for entry in &mut self.entries {
             entry.selected = chosen.contains(&key(entry));
         }
+        self.label(tags);
         self.arrange(hidden);
         let first = self.shown.iter().position(|&at| self.entries[at as usize].selected);
         let old = cursor.and_then(|name| self.shown.iter().position(|&at| key(&self.entries[at as usize]) == name));
@@ -331,7 +345,14 @@ impl Pane {
     pub fn arrange(&mut self, hidden: bool) {
         let wanted = folded(&units(self.filter.trim()));
         let entries = &self.entries;
-        let fits = |entry: &Entry| (hidden || !entry.hidden) && (wanted.is_empty() || folded(&entry.name).windows(wanted.len()).any(|part| part == wanted));
+        // Mit `#` geht es um Tags, ohne findet es beides.
+        let query = Query::read(&self.filter);
+        let holds = |name: &[u16]| folded(name).windows(wanted.len()).any(|part| part == wanted);
+        let found = |entry: &Entry| match &query {
+            Some(query) => query.passes(&text(&entry.name), entry.labels.iter().map(|tag| tag.name.as_str())),
+            None => wanted.is_empty() || wanted == ['#'] || holds(&entry.name) || entry.labels.iter().any(|tag| holds(&units(&tag.name))),
+        };
+        let fits = |entry: &Entry| (hidden || !entry.hidden) && found(entry);
         let mut shown: Vec<u32> = (0..entries.len() as u32).filter(|&at| fits(&entries[at as usize])).collect();
         let View { sort, down, group, .. } = self.view;
         let now = view::day(disk::now()).unwrap_or_default();
@@ -359,6 +380,12 @@ impl Pane {
                 Sort::Size => a.size.cmp(&b.size),
                 Sort::Created | Sort::Taken | Sort::Opened => a.time_of(sort).cmp(&b.time_of(sort)),
                 Sort::Marks => a.marks().cmp(&b.marks()),
+                // Ohne Tag kommt es zuletzt.
+                Sort::Tags => match (a.labels.first(), b.labels.first()) {
+                    (Some(a), Some(b)) => order(&units(&a.name), &units(&b.name)),
+                    (a, b) => b.is_some().cmp(&a.is_some()),
+                },
+                Sort::Folder => order(&units(a.origin()), &units(b.origin())),
             };
             let by = by.then_with(|| order(&a.name, &b.name));
             group.then(b.is_bin().cmp(&a.is_bin())).then(b.folder.cmp(&a.folder)).then(if down { by.reverse() } else { by })
@@ -438,6 +465,8 @@ fn kin(entry: &Entry, by: Option<Sort>, now: group::Day) -> (usize, String) {
         Some(Sort::Kind) => (1, entry.kind.text(&entry.name)),
         Some(Sort::Ending) => Some(text(entry.ending()).to_lowercase()).filter(|ending| !ending.is_empty()).map_or((1, "Ohne Endung".into()), |ending| (0, ending)),
         Some(Sort::Marks) => Some(entry.marks()).filter(|marks| !marks.is_empty()).map_or((1, "Ohne Merkmale".into()), |marks| (0, marks)),
+        Some(Sort::Tags) => entry.labels.first().map_or((1, "Ohne Tags".into()), |tag| (0, tag.name.clone())),
+        Some(Sort::Folder) => (0, entry.origin().into()),
         Some(time) => named(&group::AGES, group::age(view::day(entry.time_of(time)), now)),
     }
 }
@@ -462,7 +491,7 @@ fn list_desk(place: &Place) -> Result<Vec<Entry>, u32> {
     }
     let kind = if unsafe { papierkorb::is_empty() } { Kind::Bin } else { Kind::FullBin };
     // Einen Pfad mit Doppelpunkt vorn kann keine Datei haben.
-    all.push(Entry { name: units("Papierkorb"), path: units(":Papierkorb"), from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind, selected: false, link: None, extra: Extra::None });
+    all.push(Entry { name: units("Papierkorb"), path: units(":Papierkorb"), from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind, selected: false, labels: Vec::new(), link: None, extra: Extra::None });
     Ok(all)
 }
 /// `photos`: auch nachsehen, wann Fotos aufgenommen wurden. Dafür geht jede Datei einmal auf.
@@ -470,7 +499,7 @@ fn list(place: &Place, photos: bool) -> Result<Vec<Entry>, u32> {
     let Place::Folder(path) = place else {
         return Ok(unsafe { papierkorb::items() }.into_iter().map(|item| {
             let name = name(&item.from).to_vec();
-            Entry { kind: Kind::of(&name, item.folder), name, path: item.now, from: Some(item.from), folder: item.folder, hidden: false, size: item.size, time: item.when, more: [0; 3], attributes: 0, selected: false, link: None, extra: Extra::None }
+            Entry { kind: Kind::of(&name, item.folder), name, path: item.now, from: Some(item.from), folder: item.folder, hidden: false, size: item.size, time: item.when, more: [0; 3], attributes: 0, selected: false, labels: Vec::new(), link: None, extra: Extra::None }
         }).collect());
     };
     if net::is_server(path) {
@@ -482,7 +511,7 @@ fn list(place: &Place, photos: bool) -> Result<Vec<Entry>, u32> {
         let (name, folder) = (one.name().to_vec(), one.is_folder());
         let time = |at: usize| u64::from(one.times[at + 1]) << 32 | u64::from(one.times[at]);
         Entry { kind: Kind::of(&name, folder), path: join(path, &name), from: None, folder, hidden: one.attributes & disk::HIDDEN != 0,
-            size: if folder { 0 } else { papierkorb::size_of(one) }, time: time(4), more: [time(0), 0, time(2)], attributes: one.attributes, selected: false, link: None, extra: Extra::None, name }
+            size: if folder { 0 } else { papierkorb::size_of(one) }, time: time(4), more: [time(0), 0, time(2)], attributes: one.attributes, selected: false, labels: Vec::new(), link: None, extra: Extra::None, name }
     }));
     all.iter_mut().filter(|entry| !entry.folder && is_link(&entry.name)).for_each(resolve);
     if photos {

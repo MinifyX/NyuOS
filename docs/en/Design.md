@@ -25,6 +25,8 @@ Just want wallpapers, mouse pointers or sounds? They are ready to use under [Dow
 
 The system is calm and gray, the programs bring the color. Only small spots are colorful, most of all the logo. The rainbow stands for the variety of systems that come together here, and for Pride.
 
+On images we share, nothing sits behind the logo, the name or `nyuos.de`. Text, cards and footer stay at least 5% of the image width apart.
+
 System programs are named after what they do: "Files", "Settings", "Console".
 
 ## Colors
@@ -43,6 +45,7 @@ System programs are named after what they do: "Files", "Settings", "Console".
 - **Rainbow:** `#ff4d8d`, `#ff9a3c`, `#ffd93b`, `#3ddc84`, `#38b6ff` and `#9b5cff`, always in this order. It never carries a meaning on its own.
 - **Your own color:** In the settings you can tint everything in one color. This is off by default.
 - **Glow:** Color never glows just anywhere. In NyuOS's own programs the soft glow always comes from the icon next to the title and has its color. Cards and lists cover it and stay plain, and without an icon there is no glow.
+- **Lock:** Where you may not change something, there is a lock instead of a switch, with a sentence saying why. Nothing looks usable that isn't.
 - **Dimmed and dark:** Dimmed turns white into a calm gray. Dark has dark surfaces and light text, and the filled button turns light. Colored icons keep their color. Dark icons get a thin light edge in the taskbar and the start menu. The change cross-fades in 420 ms. Every color has its value for each level in `grafik/src/shade.rs`, and a test checks the contrast in all of them.
 
 ## Motion
@@ -53,6 +56,7 @@ Motion answers something a person did, or shows that the system is waiting.
 - A check mark is written in 380 ms as if with a pen, first the short stroke, then the long one. It disappears right away.
 - A progress bar shows the share of time, not of bytes, and never goes back while copying. One sentence below says how long it will take, as a range when in doubt.
 - The rainbow runs through the bar once in 1.1 s, at most every 3 s and only when something really got done.
+- A window glides into its place when it snaps. Before that, an area in your own color shows where it will land, and the maximize button offers six ready-made layouts.
 - Motion never holds you up. Typing and clicking work right away, even in the middle of it.
 - With "Weniger Bewegung" (reduce motion) in the settings it goes away.
 
@@ -75,7 +79,7 @@ Short and direct. Buttons are named after what they do.
 
 ## What comes next
 
-A calculator, a screenshot tool and a paint program are designed but not built yet, the text editor is done. You can already [try all four as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
+The text editor, the calculator, the screenshot tool, the paint program, the music player and the idea board are done. You can [try their designs as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
 
 ## Rights
 

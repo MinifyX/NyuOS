@@ -26,11 +26,13 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 - Dateien mit einer Startseite für Laufwerke, zuletzt Benutztes und Favoriten, dazu Fotos, Systemmonitor und Admin Center mit Geräte-Manager.
 - Speicherplatz, das zeigt, was den Platz belegt, und alte Dateien aufräumt. Wird ein Laufwerk knapp, kommt eine Mitteilung.
 - Eine Eingabezeile mit Tabs, eigener `cmd.exe` und SSH (damit bedienst du andere Rechner aus der Ferne).
+- Automationen: Abläufe aus Bausteinen, die zu einer Uhrzeit, bei neuen Dateien, Datenträgern oder Programmen von selbst laufen.
+- Ein Aufgabenplaner, der Programme zu festen Zeiten, beim Anmelden oder in ruhigen Momenten startet. Er liest auch Aufgaben aus Windows, außer solchen, die auf ein Ereignis warten.
 
 **Netzwerk und Schutz**
 
 - Internet über IPv4 und IPv6.
-- Eine Firewall, die für jedes Programm einzeln fragt.
+- Eine Firewall, die für jedes Programm einzeln fragt. Im Admin Center legst du eigene Regeln nach Port und Adresse an und siehst live, was blockiert wird.
 - Ordner auf einem NAS oder anderen PC als Laufwerk (SMB). Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole, siehe [Bedienung](Bedienung.md).
 - In fremden Netzen eine zufällige Adresse und kein Name, dazu eine Meldung, wenn etwas auf Mithören hindeutet.
 - Getrennte Programme, Rechte für Dateien und ein Schutz vor Programmen, die plötzlich viele Dateien verschlüsseln. Mehr dazu unter [Sicherheit und Datenschutz](Sicherheit-und-Datenschutz.md).
@@ -44,7 +46,8 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 | Bereich | Stand |
 |---|---|
 | Browser | Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft. |
-| Installationsprogramme | Laufen noch nicht zuverlässig. MSI-Pakete (das Paketformat von Windows) installiert, repariert und entfernt NyuOS, geprüft bisher nur mit eigenen Paketen. Auch die Fenster eines Pakets zeigt es. Patches und Aktionen in VBScript oder JScript fehlen noch. Der Installer von Spotify läuft durch, Spotify selbst startet noch nicht. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren und stehen danach im Startmenü. Pakete aus dem Microsoft Store und Programme mit .NET gehen noch nicht, NyuOS sagt dann, woran es liegt. |
+| Installationsprogramme | Laufen noch nicht zuverlässig. MSI-Pakete (das Paketformat von Windows) installiert, repariert und entfernt NyuOS, geprüft bisher nur mit eigenen Paketen. Auch die Fenster eines Pakets zeigt es. Patches und Aktionen in VBScript oder JScript fehlen noch. Der Installer von Spotify läuft durch, danach startet Spotify und zeigt sein Anmeldefenster. Anmelden und Musik hören sind noch nicht geprüft. MSIX-Pakete mit gewöhnlichen Programmen lassen sich installieren und stehen danach im Startmenü. Pakete aus dem Microsoft Store gehen noch nicht, NyuOS sagt dann, woran es liegt. |
+| Programme mit .NET | Die Grundlage steht: Einfache Programme für das .NET Framework, mit und ohne Fenster, liefen im Versuch. Sie brauchen dafür Wine Mono, und das richtet NyuOS noch nicht selbst ein. Ohne sagt NyuOS, dass .NET fehlt. Programme mit WPF gehen noch nicht, .NET 5 und neuer ist nicht ausprobiert. |
 | Ton | Programme und Browser spielen Ton ab, mehrere zugleich. Lautstärke für alles, für jedes Programm und auf Wunsch für vier Kanäle, dazu besser verständliche Gespräche und Spiele. NyuOS hat eigene Klänge, jeder lässt sich tauschen, leiser stellen und ausschalten. Das ist bisher nur in der virtuellen Maschine geprüft. Aufnehmen geht über den Mikrofon-Anschluss des PCs, ein echtes Mikrofon ist noch nicht geprüft. HDMI, USB und Bluetooth fehlen noch. |
 | Drucken und Scannen | Programme können ihre Seiten als PDF sichern, der Text darin lässt sich markieren. Echte Drucker und Scannen fehlen noch. |
 | WLAN und Bluetooth | Fehlen. |

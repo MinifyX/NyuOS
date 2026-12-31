@@ -18,6 +18,9 @@ const AIRY_SEPARATOR: i32 = 11;
 const AIRY_MARK: i32 = 38;
 /// Höhe der Einträge, die oben nebeneinander stehen, und ihr Bild
 const TILE: i32 = 50;
+/// Farbige Felder unten nebeneinander: Platz je Feld, Höhe der Reihe und das Feld selbst
+const SWATCH: (i32, i32) = (30, 36);
+const SWATCH_SIGN: i32 = 24;
 const TILE_SIGN: i32 = 18;
 const TILE_TEXT: i32 = 12;
 
@@ -101,6 +104,8 @@ pub struct Menu {
     background: u64,
     /// Luftiger, und so viele der ersten Einträge stehen nebeneinander.
     tiles: Option<usize>,
+    /// So viele der letzten Einträge stehen als farbige Felder nebeneinander. Wie das unter der Maus heißt, steht in der Zeile darüber.
+    row: usize,
     /// In der Leiste unter der Maus oder geöffnet
     hot: Option<usize>,
 }
@@ -278,12 +283,12 @@ unsafe fn draw_owned(owner: u64, menu: u64, dc: u64, item: &Item, selected: bool
 }
 
 unsafe fn paint_popup(handle: u64) {
-    let (menu, items, tiles, selected, scroll, owner, size) = {
+    let (menu, items, tiles, row, selected, scroll, owner, size) = {
         let state = state();
         let Some(track) = &state.track else { return };
         let Some(level) = track.levels.iter().find(|level| level.window == handle) else { return };
         let (Some(menu), Some(window)) = (state.menus.get(&level.menu), state.windows.get(&handle)) else { return };
-        (level.menu, menu.items.clone(), menu.tiles, level.selected, level.scroll, track.owner, window.size())
+        (level.menu, menu.items.clone(), menu.tiles, menu.items.len() - menu.row.min(menu.items.len()), level.selected, level.scroll, track.owner, window.size())
     };
     let mut paint = paint::Paint::default();
     let dc = paint::BeginPaint(handle, &mut paint);
@@ -293,6 +298,7 @@ unsafe fn paint_popup(handle: u64) {
     SetBkMode(dc, 1);
     SaveDC(dc);
     IntersectClipRect(dc, 1, 1, size.right - 1, size.bottom - 1);
+    let named = selected.filter(|&at| at >= row).and_then(|at| items.get(at)).map(|item| item.parts().0.to_vec());
     for (at, mut item) in items.into_iter().enumerate() {
         item.area = item.area.moved(0, -scroll);
         let area = item.area;
@@ -317,6 +323,10 @@ unsafe fn paint_popup(handle: u64) {
             paint_tile(dc, &item);
             continue;
         }
+        if at >= row {
+            draw_sign(dc, &item, &Rect::sized(area.left + (area.width() - SWATCH_SIGN) / 2, area.top + (area.height() - SWATCH_SIGN) / 2, SWATCH_SIGN, SWATCH_SIGN));
+            continue;
+        }
         let middle = area.top + area.height() / 2;
         if item.state & CHECKED != 0 {
             if item.kind & RADIO != 0 {
@@ -327,7 +337,10 @@ unsafe fn paint_popup(handle: u64) {
         } else if item.bitmap != 0 {
             draw_sign(dc, &item, &Rect::sized(area.left + (mark - 16) / 2 - 1, middle - 8, 16, 16));
         }
-        let (text, keys) = item.parts();
+        let (text, mut keys) = item.parts();
+        if let Some(named) = named.as_ref().filter(|_| at + 1 == row) {
+            keys = named;
+        }
         let inner = Rect { left: area.left + mark, right: area.right - 14, ..area };
         let bold = item.state & DEFAULT != 0;
         let font = if bold { CreateFontW(-TEXT_SIZE, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, core::ptr::null()) } else { 0 };
@@ -412,6 +425,7 @@ unsafe fn arrange(owner: u64, handle: u64) -> (i32, i32) {
     let Some(menu) = state.menus.get_mut(&handle) else { return (0, 0) };
     let (usual, separator, mark) = if menu.tiles.is_some() { (AIRY_ROW, AIRY_SEPARATOR, AIRY_MARK) } else { (ROW, SEPARATOR, MARK) };
     let tiles = menu.tiles.unwrap_or(0).min(menu.items.len());
+    let row_at = menu.items.len() - menu.row.min(menu.items.len() - tiles);
     // Sehr lange Menüs rücken zusammen, damit sie auf den Bildschirm passen.
     let count = menu.items.iter().filter(|item| item.kind & SEPARATES == 0).count() as i32;
     let row = if count * usual > screen - 40 { (screen - 40) / count.max(1) } else { usual }.clamp(22, usual);
@@ -424,7 +438,7 @@ unsafe fn arrange(owner: u64, handle: u64) -> (i32, i32) {
             wide = tiles as i32 * (menu.items[..tiles].iter().map(|item| size(item.parts().0)).max().unwrap_or(0) + 16);
             (y, high, start) = (y + TILE, y + TILE, tiles);
         }
-        for i in tiles..menu.items.len() {
+        for i in tiles..row_at {
             let item = &menu.items[i];
             let (text, keys) = item.parts();
             let own = sizes.get(&i).copied().unwrap_or_else(|| match item.kind & SEPARATES {
@@ -441,7 +455,14 @@ unsafe fn arrange(owner: u64, handle: u64) -> (i32, i32) {
             high = high.max(y);
         }
     });
-    finish(&mut menu.items[start..], x, wide);
+    if row_at < menu.items.len() {
+        wide = wide.max((menu.items.len() - row_at) as i32 * SWATCH.0 + 16);
+        for (i, item) in menu.items[row_at..].iter_mut().enumerate() {
+            item.area = Rect::sized(x + 8 + i as i32 * SWATCH.0, y, SWATCH.0, SWATCH.1);
+        }
+        high = high.max(y + SWATCH.1);
+    }
+    finish(&mut menu.items[start..row_at], x, wide);
     for (i, item) in menu.items[..tiles].iter_mut().enumerate() {
         let at = |i: usize| EDGE + wide * i as i32 / tiles as i32;
         item.area = Rect::new(at(i), EDGE, at(i + 1), EDGE + TILE);
@@ -590,10 +611,12 @@ unsafe fn enter(depth: usize, at: usize, first: bool) {
         step(depth + 1, 1);
     }
 }
-/// Steht der gewählte Eintrag mit anderen nebeneinander?
-fn in_tiles(menu: u64, selected: Option<usize>) -> bool {
-    let tiles = state().menus.get(&menu).and_then(|menu| menu.tiles).unwrap_or(0);
-    selected.is_some_and(|at| at < tiles)
+/// Welche Einträge stehen mit dem gewählten nebeneinander?
+fn beside(menu: u64, selected: Option<usize>) -> Option<core::ops::Range<usize>> {
+    let state = state();
+    let (menu, at) = (state.menus.get(&menu)?, selected?);
+    let (tiles, row) = (menu.tiles.unwrap_or(0), menu.items.len() - menu.row.min(menu.items.len()));
+    if at < tiles { Some(0..tiles) } else { (at >= row).then_some(row..menu.items.len()) }
 }
 /// Wählt den nächsten oder vorigen Eintrag.
 unsafe fn step(depth: usize, by: isize) {
@@ -605,7 +628,10 @@ unsafe fn step(depth: usize, by: isize) {
             let start = level.selected.map_or(if by > 0 { -1 } else { count }, |at| at as isize);
             // Was nebeneinander steht, gilt nach oben und unten als eine Zeile. Darin geht es nach links und rechts.
             let start = if level.selected.is_some() && start < tiles { if by > 0 { tiles - 1 } else { 0 } } else { start };
+            let row = count - menu.row as isize;
+            let start = if level.selected.is_some() && start >= row { if by > 0 { count - 1 } else { row } } else { start };
             (1..=count).map(|i| (start + by * i).rem_euclid(count) as usize).find(|&at| items[at].kind & SEPARATES == 0)
+                .map(|at| if at as isize >= row { row as usize } else { at }) // Die Reihe fängt links an.
         })
     };
     if next.is_some() {
@@ -798,9 +824,9 @@ unsafe fn key(code: u64, typed: char, chosen: &mut Option<(u64, usize, u32)>) ->
         0x1b if bar && depth == 1 => close(1),
         0x1b => close(depth),
         0x12 | 0x79 => return Next::End,
-        0x25 | 0x27 if in_tiles(menu, selected) => {
-            let count = state().menus.get(&menu).and_then(|menu| menu.tiles).unwrap_or(1);
-            select(depth, selected.map(|at| (at + if code == 0x25 { count - 1 } else { 1 }) % count));
+        0x25 | 0x27 if self::beside(menu, selected).is_some() => {
+            let all = self::beside(menu, selected).unwrap_or(0..1);
+            select(depth, selected.map(|at| all.start + (at - all.start + if code == 0x25 { all.len() - 1 } else { 1 }) % all.len()));
         }
         0x26 if !in_bar => step(depth, -1),
         0x28 if !in_bar => step(depth, 1),
@@ -1037,12 +1063,14 @@ pub unsafe extern "system" fn TrackPopupMenuEx(menu: u64, flags: u32, x: i32, y:
     let beside = if parameters.is_null() { Rect::default() } else { (*parameters).1 };
     popup(menu, flags, x, y, owner, if beside.contains(x, y) { Rect::default() } else { Rect { left: x, ..beside } })
 }
-/// Für Menüs unserer Programme: etwas luftiger, die ersten `tiles` Einträge stehen als Zeichen nebeneinander.
+/// Für Menüs unserer Programme: etwas luftiger, die ersten Einträge stehen als Zeichen nebeneinander (untere 16 Bit), die letzten als farbige
+/// Felder (obere 16 Bit).
 #[bridge::export]
 pub extern "system" fn NyuSetMenuLook(menu: u64, tiles: u32) -> i32 {
     let mut state = state();
     let Some(menu) = state.menus.get_mut(&menu) else { return 0 };
-    menu.tiles = Some(tiles as usize);
+    menu.tiles = Some((tiles & 0xffff) as usize);
+    menu.row = (tiles >> 16) as usize;
     1
 }
 #[bridge::export]

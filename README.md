@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="README.en.md">English</a> · <a href="https://nyuos.de/">Webseite</a> · <a href="https://wiki.nyuos.de/">Wiki</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
+  <a href="README.en.md">English</a> · <a href="https://nyuos.de/">Webseite</a> · <a href="https://wiki.nyuos.de/">Wiki</a> · <a href="https://instagram.com/nyuos.de/">Instagram</a> · <a href="PLAN.md">Plan</a> · <a href="#starten">Starten</a> · <a href="#mitmachen">Mitmachen</a>
 </p>
 
 <p align="center">
@@ -29,13 +29,13 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 ## Was läuft
 
 - **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager und PuTTY
-- **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum, eigenen Klängen und Einstellungen, scharf auf hochauflösenden Bildschirmen
+- **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum, eigenen Klängen und Einstellungen, scharf auf hochauflösenden Bildschirmen. Wer „Task-Manager“ oder „Paint“ sucht, landet beim passenden Programm von NyuOS
 - **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit, und der Hintergrund blendet vom Bild für den Tag in das für den Abend
 - **Bilder, die sich bewegen:** Mit Zauberstab, Pinsel und Füller malt man Effekte aufs Hintergrundbild und aufs Sperrbild. Das Wasser wogt, Schnee fällt, eine Linie leuchtet
 - **Mehrere Benutzer** mit Kennwort, eigenen Ordnern und Sperrbild, dazu sechs Übergänge zum Schreibtisch zur Wahl. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN
-- **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten und mit Restzeit beim Kopieren, Fotos, Editor mit Tabs, Suche aus Bausteinen und Vorschau für Markdown, Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung, Wohlbefinden mit Hilfe gegen endloses Scrollen, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager und eine Eingabezeile mit `cmd.exe` und SSH
+- **Eigene Programme:** Dateimanager mit Startseite für Laufwerke, zuletzt Benutztes und Favoriten und mit Restzeit beim Kopieren, Tags, eigenen Vorlagen unter „Neu“ und Vorschau für Bilder, Markdown und Office-Dateien, Fotos, Editor mit Tabs, Suche aus Bausteinen und Vorschau für Markdown, Rechner mit Kurven, Einheiten, Währungen und Brutto-Netto, Bildschirmfoto mit Pfeilen, Nummern, Lineal und Schwärzen, Malen mit Pinseln, Ebenen und Symmetrie, Bildgröße zum Verkleinern und Vergrößern vieler Bilder auf einmal, Player für Musik mit Mediathek und Bildern im Takt, Ideen als freie Fläche für Zettel, Aufgaben und Skizzen, Automationen für Abläufe, die von selbst laufen, Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung, Wohlbefinden mit Hilfe gegen endloses Scrollen, Speicherplatz mit Warnung und Aufräumen, Systemmonitor, Admin Center mit Geräte-Manager, Firewall und Aufgabenplaner sowie eine Eingabezeile mit `cmd.exe` und SSH
 - **Eigene Klänge** für 50 Anlässe, vom Startton bis zum angesteckten USB-Stick. Jeder lässt sich tauschen, leiser stellen und ausschalten, auch gegen eine eigene Aufnahme
-- **Netzwerk** mit IPv4, IPv6 und Firewall. Ein Programm kommt erst raus, wenn man es erlaubt, zu Hause und im Café auf Wunsch getrennt, und ein Verlauf zeigt, wie viel es mit wem überträgt. Die IPv4-Adresse kommt vom Router, oder man trägt sie selbst ein
+- **Netzwerk** mit IPv4, IPv6 und Firewall. Ein Programm kommt erst raus, wenn man es erlaubt, zu Hause und im Café auf Wunsch getrennt, und ein Verlauf zeigt, wie viel es mit wem überträgt. Eigene Regeln nach Port und Adresse gibt es im Admin Center. Die IPv4-Adresse kommt vom Router, oder man trägt sie selbst ein
 - **Ordner auf dem NAS** oder einem anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
 - **MSIX-Pakete:** Ein Doppelklick zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket stehen danach im Startmenü und lassen sich dort mit einem Rechtsklick wieder entfernen
 - **MSI-Pakete** lassen sich installieren, reparieren und wieder entfernen, auch mit den Fenstern aus dem Paket. Geprüft ist das bisher nur mit eigenen Paketen
@@ -70,6 +70,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 - Btrfs als Dateisystem statt FAT32 ist geplant: Dateien brauchen weniger Platz und überstehen einen Stromausfall. Vorhandene NTFS-Laufwerke sollen sich lesen und beschreiben lassen
 - Die Apps Fotos, Musik, Kontakte, Mail und Nachrichten soll es auch einzeln für Windows geben, kostenlos und ohne NyuOS, als NyuPhotos, NyuMusic, NyuContacts, NyuMail und NyuMessages mit je einem eigenen Repo. Der Quelltext von [NyuPhotos](https://github.com/MinifyX/NyuPhotos) und dem gemeinsamen Unterbau [NyuKit](https://github.com/MinifyX/NyuKit) ist öffentlich, ein fertiges Setup zum Herunterladen gibt es noch nicht
 - 3D-Grafik und damit Spiele
+- Ein Platz für Anti-Cheat außerhalb des Kernels: Der Kernel schützt das Spiel und gibt Auskunft, das Anti-Cheat braucht keine Rechte wie ein Rootkit mehr. Hersteller müssen es daran anpassen. Geplant, noch nicht angefangen
 - Die Installation auf echten PCs. Netzwerkkarten gehen dort bisher nur von Intel, Realtek und Broadcom sind geplant, dazu das WLAN von Broadcom, wie es etwa im Mac mini von 2014 steckt
 
 Alle Programme werden nie laufen. Was eigene Treiber mitbringt oder sich auf Fehler in Windows verlässt, wird Probleme machen. Die ganze Liste mit Reihenfolge steht in [PLAN.md](PLAN.md).
@@ -154,6 +155,6 @@ Hält der Schutz etwas an, nimm die Stelle aus dem Commit heraus. War ein Schlü
 
 ## Lizenz
 
-Der Code steht unter [GPL-2.0-or-later](LICENSE). Windows-Programme dürfen durch eine [Ausnahme](LICENSE-AUSNAHME.md) jede Lizenz haben. Was aus NyuOS selbst entsteht und weitergegeben wird, bleibt offen. Schriften, fremde Prüfprogramme und die Tastaturdaten von Unicode behalten ihre eigenen Lizenzen, sie stehen jeweils daneben.
+Der Code steht unter [GPL-2.0-or-later](LICENSE). Windows-Programme dürfen durch eine [Ausnahme](LICENSE-AUSNAHME.md) jede Lizenz haben. Was aus NyuOS selbst entsteht und weitergegeben wird, bleibt offen. Schriften, fremde Prüfprogramme und die Tastaturdaten von Unicode behalten ihre eigenen Lizenzen, sie stehen jeweils daneben. Der Leser für Opus folgt libopus (BSD-3-Clause). Alles zusammen steht unter [Fremde Teile](docs/Fremde-Teile.md).
 
 NyuOS entsteht aus offizieller Dokumentation, eigenen Tests und freiem Code. Geleakter Windows-Quellcode wird weder benutzt noch angesehen, die Regeln dazu stehen in PLAN.md, Abschnitt 7. NyuOS gehört nicht zu Microsoft.

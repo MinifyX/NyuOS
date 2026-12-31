@@ -85,6 +85,11 @@ pub fn moment(text: &str) -> Option<Moment> {
     };
     Some(Moment { seconds: days(year, month, day) * DAY + hour * 3600 + minute * 60 + second, zone })
 }
+/// Zeit an der Wand als Text, ohne Zeitzone
+pub fn write(seconds: i64) -> alloc::string::String {
+    let ((year, month, day), clock) = (date(seconds.div_euclid(DAY)), seconds.rem_euclid(DAY));
+    alloc::format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}", clock / 3600, clock / 60 % 60, clock % 60)
+}
 /// `P1DT2H`, `PT15M` in Sekunden. Ein Monat gilt als 30 Tage, ein Jahr als 365.
 pub fn duration(text: &str) -> Option<i64> {
     let mut rest = text.strip_prefix('P')?;

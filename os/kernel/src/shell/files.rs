@@ -63,7 +63,7 @@ pub fn expand(path: &str, all: &str) -> String {
 type Links = BTreeMap<String, (String, String)>;
 /// Worauf die Verknüpfungen in diesen Startmenüs zeigen, nach dem Ende des Pfads. Was mit dem Anmelden startet, zählt nicht.
 fn links(menus: &[String], who: &Token) -> Links {
-    let all = crate::accounts::environment(who);
+    let all = crate::accounts::environment(who, true);
     let (mut found, mut folders, mut at) = (BTreeMap::new(), menus.to_vec(), 0);
     while let Some(folder) = folders.get(at).filter(|_| at < MOST).cloned() {
         at += 1;

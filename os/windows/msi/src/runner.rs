@@ -259,7 +259,7 @@ fn work(order: &Order) -> u32 {
             return fail(order, LOG_FAILURE);
         }
     }
-    let Some(_turn) = Turn::take() else { return fail(order, code::INSTALL_ALREADY_RUNNING) };
+    let Some(turn) = Turn::take() else { return fail(order, code::INSTALL_ALREADY_RUNNING) };
     use msikern::install::world::World;
     let folder = if order.is_product() { None } else { machine.work_folder() };
     let copy = match &folder {
@@ -269,7 +269,7 @@ fn work(order: &Order) -> u32 {
             Err(code) => return fail(order, code),
         },
     };
-    let code = carry_out(order, machine, &copy);
+    let code = carry_out(order, machine, &copy, turn);
     if folder.is_some() {
         unsafe { client::kernel32::DeleteFileW(wide(&copy).as_ptr()) };
     }
@@ -289,7 +289,7 @@ fn copied(order: &Order, folder: &str) -> Result<String, u32> {
     }
     Ok(copy)
 }
-fn carry_out(order: &Order, mut machine: Machine, copy: &str) -> u32 {
+fn carry_out(order: &Order, mut machine: Machine, copy: &str, turn: Turn) -> u32 {
     const YES_NO: u32 = 0x24;
     const YES: i32 = 6;
     machine.title = order.target.rsplit('\\').next().unwrap_or("").into();
@@ -319,6 +319,8 @@ fn carry_out(order: &Order, mut machine: Machine, copy: &str) -> u32 {
     }
     let code = session.install();
     drop(session);
+    // Die Meldung am Ende hält keine andere Installation mehr auf.
+    drop(turn);
     machine.progress.take();
     let done = matches!(code, code::SUCCESS | code::SUCCESS_REBOOT_REQUIRED);
     if !done && code != code::USER_EXIT && !machine.told.get() {

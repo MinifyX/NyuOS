@@ -319,7 +319,7 @@ impl Terminal {
             '\u{8}' => self.x = self.x.min(last).saturating_sub(1),
             '\u{e}' => guest.letters.1 = 1,
             '\u{f}' => guest.letters.1 = 0,
-            c if c.is_control() => {}
+            c if c.is_control() || c == '\u{feff}' => {}
             c => {
                 let c = if guest.letters.0[guest.letters.1] { drawn(c) } else { c };
                 let wide = width(c);

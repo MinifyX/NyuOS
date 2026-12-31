@@ -77,7 +77,7 @@ TESTS = {
     "anordnung-125": [OK, "Test Anordnung: OK"],
     "anordnung-misch": [OK, "Test Größen je Bildschirm: OK"],
     "groessen": [OK, "Test Darstellungsgrößen: OK"],
-    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Direct2D: OK", "Absätze: OK", "WinRT: OK", "Test Fremde Programme: OK"],
+    "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Direct2D: OK", "Absätze: OK", "WinRT: OK", "Json: OK", "COM ohne Anmeldung: OK", "Schreibweise: OK", "Tasten in Menüs: OK", "Stapel: OK", "Test Fremde Programme: OK"],
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
@@ -89,7 +89,9 @@ TESTS = {
     "schutz": [OK, "Signaturen: OK", "Virenschutz: OK", "Virenschutz, fremd: OK", "Test Virenschutz: OK"],
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
     "schutz-ausfall": [OK, "Test Ausfall des Virenschutzes: OK"],
-    "dienste": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
+    # Eigener Test, denn zusammen mit den Diensten reichte die Zeit auf einem beschäftigten Rechner nicht mehr.
+    "rechte": [OK, "Jobs: OK", "Tokens: OK", "Fremder Speicher: OK", "Eigene Desktops: OK", "Schutzregeln: OK", "Zugriffslisten: OK", "AppContainer: OK", "Test Rechte: OK"],
+    "dienste": [OK, "Dienste verwalten: OK", "Dienste fragen: OK", "Dienste, sc und net: OK", "Dienste, fremd: OK", "Test Dienste: OK"],
     # MSIX installieren und entfernen, auch mittendrin abgebrochen, und die Karte davor
     "pakete": [OK, "Pakete: OK"],
     # Windows Installer: Datenbanken und Pakete
@@ -155,7 +157,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "rechte": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -176,10 +178,10 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
+for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -191,7 +193,7 @@ for name in ("windows", "fremde", "miteinander", "ton", "dienste", "skripte", "o
 CORES = 4
 # Beim Ansehen: So bleibt auf diesem PC genug für alles andere.
 VIEW_CORES = max(1, min(8, (os.cpu_count() or 2) // 2))
-for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "pakete", "fremde", "miteinander", "datentraeger"):
+for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "fremde", "miteinander", "datentraeger"):
     TESTS[f"{name}-kerne"], CPUS[f"{name}-kerne"] = [*TESTS[name], f"CPU-Kerne: {CORES} von {CORES}\n"], CPUS.get(name, "qemu64")
     if name in WITH_DISK:
         WITH_DISK.add(f"{name}-kerne")
@@ -228,7 +230,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32", "msctf",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -337,12 +339,14 @@ def associations(files):
              "sh yml yaml toml csv sql"),
             ("Programme/Editor.exe", "Notiz", "txt log ini cfg conf md markdown xml json yml yaml toml csv ps1"),
             ("Programme/7zip/7zFM.exe", "Archiv", "7z zip rar gz tgz xz tar bz2 cab iso wim zst"),
+            ("Programme/Player.exe", "Musik", "mp3 flac wav ogg oga opus"),
+            ("Programme/Automationen.exe", "Ablauf", "ablauf"),
             ("Programme/Fotos.exe", "Bild", "jpg jpeg jpe jfif png")):
         if path not in files:
             continue
         def value(key, text):
             found[f"{classes}/{key}/="] = struct.pack("<I", 1) + (text + "\0").encode("utf-16-le")
-        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor"}[name]
+        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor", "Musik": "Player", "Ablauf": "Automationen"}[name]
         command = '"C:\\' + path.replace("/", "\\") + '" "%1"'
         value(f"Nyu.{name}/shell/open/command", command)
         # Damit steht es auch unter "Öffnen mit".
@@ -363,7 +367,11 @@ def associations(files):
         found[f"{classes}/.msc/="] = struct.pack("<I", 1) + "Nyu.Konsole\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Konsole/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
-        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt")}
+        # Vor dem Eintragen zeigt es, was die Datei ändert.
+        found[f"{classes}/.reg/="] = struct.pack("<I", 1) + "Nyu.Registrierung\0".encode("utf-16-le")
+        found[f"{classes}/Nyu.Registrierung/shell/open/command/="] = (
+            struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
+        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf", "taskschd")}
     if "Programme/Einstellungen.exe" in files:
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")
@@ -507,8 +515,22 @@ def build(selftest=False, measure=False):
     folder = cargo("editor", "x86_64-pc-windows-msvc")
     # Viele Programme rufen „notepad“ mit einer Datei auf.
     files |= {name: (folder / "editor.exe").read_bytes() for name in ("Programme/Editor.exe", "Windows/notepad.exe", "Windows/System32/notepad.exe", "Windows/SysWOW64/notepad.exe")}
+    folder = cargo("rechner", "x86_64-pc-windows-msvc")
+    files |= {name: (folder / "rechner.exe").read_bytes() for name in ("Programme/Rechner.exe", "Windows/System32/calc.exe", "Windows/SysWOW64/calc.exe")}
+    folder = cargo("bildschirmfoto", "x86_64-pc-windows-msvc")
+    files["Programme/Bildschirmfoto.exe"] = (folder / "bildschirmfoto.exe").read_bytes()
+    folder = cargo("bildgroesse", "x86_64-pc-windows-msvc")
+    files["Programme/Bildgröße.exe"] = (folder / "bildgroesse.exe").read_bytes()
+    folder = cargo("malen", "x86_64-pc-windows-msvc")
+    files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
+    folder = cargo("ideen", "x86_64-pc-windows-msvc")
+    files["Programme/Ideen.exe"] = (folder / "ideen.exe").read_bytes()
+    folder = cargo("automationen", "x86_64-pc-windows-msvc")
+    files["Programme/Automationen.exe"] = (folder / "automationen.exe").read_bytes()
+    folder = cargo("player", "x86_64-pc-windows-msvc")
+    files["Programme/Player.exe"] = (folder / "player.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
-    files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
+    files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = files["Windows/regedit.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")
     files["Programme/Dateien.exe"] = (folder / "dateien.exe").read_bytes()
     # Fremde Programme, unverändert. Herkunft siehe fremd/README.md.
@@ -520,6 +542,8 @@ def build(selftest=False, measure=False):
         "# 192.0.2.10    drucker.example.com\r\n" + ("192.0.2.77  hosts.test  Zweiter.hosts.test # geprüft\r\n2001:db8::77 hosts.test\r\n" if selftest else "")).encode()
     # Auch `Run` ist immer da, für den Benutzer legt ihn der Kernel an.
     files["Windows/Registry/Software/Microsoft/Windows/CurrentVersion/Run"] = {}
+    # Installer lesen den Suchpfad von hier und hängen ihren Ordner an.
+    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme\0".encode("utf-16-le")
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")
@@ -848,15 +872,15 @@ SETTINGS_GUARD = 8
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
 # Auf „Tastenkürzel“ zwei Tasten und die Knöpfe darunter, beim vollen Bildschirm die Auswahl, wo es gilt
-MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (1000, 122), (600, 122), (1001, 87)
-MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (650, 179), (513, 139), (767, 437), (903, 554)
-MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 330), (792, 387), (903, 552), (1010, 552)
+MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (333, 163), (600, 122), (1001, 87)
+MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (925, 179), (513, 139), (767, 437), (903, 554)
+MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 370), (792, 427), (903, 592), (1010, 592)
 # Von dort zur Seite „Vorlage“, darauf macOS und „Umstellen“
-MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (820, 179), (700, 196), (1000, 640)
+MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (515, 219), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
 ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
-ADMIN_DEVICES = (268, 248)
+ADMIN_DEVICES = (268, 332)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.
 DEVICE_MOUSE, DEVICE_MOUSE_OFF = (500, 422), (966, 365)
 DEVICE_CARD, DEVICE_OFF, DEVICE_ON = (500, 422), (966, 430), (966, 390)
@@ -910,12 +934,13 @@ class Mouse:
         self.button(True, "wheel-up")
         self.button(False, "wheel-up")
 
-    def drag(self, *places):
+    def drag(self, *places, hold=False):
         self.move(*places[0])
         self.button(True)
         for place in places[1:]:
             self.move(*place)
-        self.button(False)
+        if not hold:
+            self.button(False)
 
 
 def use_window(port, relative, wait, path):
@@ -1356,7 +1381,7 @@ def change_shortcuts(port, path):
     type_keys(port, "e i n s t e l l u n g e n spc m s slash s e t t i n g s shift+dot k e z b o a r d slash s h o r t c u t s ret")
     time.sleep(1.5)
     shot("seite")
-    mouse.move(616, 330)
+    mouse.move(*MAP_E)
     shot("name")
     type_keys(port, "meta_l+up")
     shot("breit")
@@ -1581,7 +1606,8 @@ def run_test(boot, name, broken_sector):
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
                 *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
-                memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
+                # Vom USB-Stick liegt das ganze Laufwerk C: im Arbeitsspeicher, dort zählt jedes mitgelieferte Programm mit.
+                memory="3G" if name == "3-gb-speicher" else "384M" if name == "usb" else "256M"), cwd=ROOT)
     full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:

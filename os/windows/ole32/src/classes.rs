@@ -58,17 +58,22 @@ struct Process {
     /// So viele Threads sind frei angemeldet und so viele überhaupt.
     free: u32,
     all: u32,
+    /// Gibt es das gemeinsame Zuhause der freien Threads? Dann darf auch ein nicht angemeldeter Thread COM benutzen.
+    lives: bool,
+    /// Wer es mit `CoIncrementMTAUsage` offen hält
+    keepers: Vec<usize>,
+    next_keeper: usize,
 }
-static PROCESS: Mutex<Process> = Mutex::new(Process { main: None, free: 0, all: 0 });
+static PROCESS: Mutex<Process> = Mutex::new(Process { main: None, free: 0, all: 0, lives: false, keepers: Vec::new(), next_keeper: 1 });
 
 unsafe fn own() -> (*mut *mut Joined, Option<&'static mut Joined>) {
     let place = base::thread_field::<*mut Joined>(TEB_OLE);
     (place, place.read().as_mut())
 }
-/// Wo der laufende Thread zu Hause ist. Solange es freie gibt, zählt auch ein nicht angemeldeter als einer.
+/// Wo der laufende Thread zu Hause ist. Ein nicht angemeldeter zählt als freier, solange es deren Zuhause gibt.
 pub unsafe fn home() -> Option<Home> {
     match own().1 {
-        None => (PROCESS.lock().free > 0).then_some(Home::Free),
+        None => PROCESS.lock().lives.then_some(Home::Free),
         Some(joined) if joined.flags == FREE_FLAGS => Some(Home::Free),
         _ => Some(Home::Single(GetCurrentThreadId())),
     }
@@ -98,6 +103,7 @@ pub unsafe extern "system" fn CoInitializeEx(reserved: u64, kind: u32) -> u32 {
     process.all += 1;
     if free {
         process.free += 1;
+        process.lives = true;
     } else if process.main.is_none() {
         process.main = Some(GetCurrentThreadId());
     }
@@ -113,7 +119,10 @@ pub unsafe extern "system" fn CoUninitialize() {
     }
     let free = joined.flags == FREE_FLAGS;
     // Was der Thread noch angemeldet hat, geht mit ihm. Dabei läuft fremder Code, also noch vor dem Abmelden.
-    let last_free = free && PROCESS.lock().free == 1;
+    let last_free = free && {
+        let process = PROCESS.lock();
+        process.free == 1 && process.keepers.is_empty()
+    };
     let gone = match free {
         true => last_free.then_some(Home::Free),
         false => Some(Home::Single(GetCurrentThreadId())),
@@ -130,16 +139,39 @@ pub unsafe extern "system" fn CoUninitialize() {
         process.all -= 1;
         if free {
             process.free -= 1;
+            process.lives = process.free > 0 || !process.keepers.is_empty();
         } else if process.main == Some(GetCurrentThreadId()) {
             process.main = None;
         }
-        process.all == 0
+        process.all == 0 && !process.lives
     };
     if last {
         remote::finish();
         let modules = core::mem::take(&mut *MODULES.lock());
         modules.iter().for_each(|module| { FreeLibrary(module.base); });
     }
+}
+/// Macht COM benutzbar, ohne dass sich ein Thread anmeldet. C++/WinRT ruft es von selbst.
+#[bridge::export]
+pub unsafe extern "system" fn CoIncrementMTAUsage(cookie: *mut usize) -> u32 {
+    if cookie.is_null() {
+        return INVALID_ARGUMENT;
+    }
+    let mut process = PROCESS.lock();
+    let number = process.next_keeper;
+    process.next_keeper += 1;
+    process.keepers.push(number);
+    process.lives = true;
+    cookie.write(number);
+    OK
+}
+/// Wie bei Windows ist danach noch nicht Schluss, sondern erst, wenn sich der letzte freie Thread abmeldet.
+#[bridge::export]
+pub extern "system" fn CoDecrementMTAUsage(cookie: usize) -> u32 {
+    let mut process = PROCESS.lock();
+    let Some(at) = process.keepers.iter().position(|&number| number == cookie) else { return INVALID_ARGUMENT };
+    process.keepers.swap_remove(at);
+    OK
 }
 #[bridge::export]
 pub unsafe extern "system" fn OleInitialize(reserved: u64) -> u32 {
@@ -563,6 +595,8 @@ fn built_in(class: &Guid) -> Option<Make> {
     const TEXT_PROFILES: Guid = guid(0x33c5_3a50, 0xf456, 0x4884, [0xb0, 0x49, 0x85, 0xfd, 0x64, 0x3e, 0xcf, 0xed]);
     const TEXT_CATEGORIES: Guid = guid(0xa4b5_44a1, 0x438d, 0x4b41, [0x93, 0x25, 0x86, 0x95, 0x23, 0xe2, 0xd6, 0xc7]);
     const TEXT_LOOKS: Guid = guid(0x3ce7_4de4, 0x53d3, 0x4d74, [0x8b, 0x83, 0x43, 0x1b, 0x38, 0x28, 0xba, 0x53]);
+    const IMAGING: Guid = guid(0xcaca_f262, 0x9370, 0x4615, [0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a]);
+    const IMAGING_2: Guid = guid(0x317d_06e8, 0x5f24, 0x433d, [0xbd, 0xf7, 0x79, 0xce, 0x68, 0xd8, 0xab, 0xc2]);
     if let Some(new) = xml_version(class) {
         return Some(if new { |interface, result| unsafe { xml(6, interface, result) } } else { |interface, result| unsafe { xml(3, interface, result) } });
     }
@@ -570,6 +604,7 @@ fn built_in(class: &Guid) -> Option<Make> {
         SHELL_LINK => Some(|interface, result| unsafe { shell(c"NyuShellLink", interface, result) }),
         DEFAULTS => Some(|interface, result| unsafe { shell(c"SHCreateAssociationRegistration", interface, result) }),
         SOUND_DEVICES => Some(|interface, result| unsafe { sound(interface, result) }),
+        IMAGING | IMAGING_2 => Some(|interface, result| unsafe { imaging(interface, result) }),
         TASKS => Some(|interface, result| unsafe { task_service(interface, result) }),
         OPEN_DIALOG => Some(|interface, result| unsafe { dialog(0, interface, result) }),
         SAVE_DIALOG => Some(|interface, result| unsafe { dialog(1, interface, result) }),
@@ -618,6 +653,13 @@ unsafe fn xml(version: u32, interface: *const Guid, result: *mut u64) -> u32 {
         return CLASS_NOT_REGISTERED;
     }
     bridge::call!(make; unsafe extern "system" fn(u32, *const Guid, *mut u64) -> u32; version, interface, result)
+}
+unsafe fn imaging(interface: *const Guid, result: *mut u64) -> u32 {
+    let make = GetProcAddress(LoadLibraryW(zero("windowscodecs.dll").as_ptr()), c"NyuImagingFactory".as_ptr().cast());
+    if make == 0 {
+        return CLASS_NOT_REGISTERED;
+    }
+    bridge::call!(make; unsafe extern "system" fn(*const Guid, *mut u64) -> u32; interface, result)
 }
 unsafe fn shell(name: &core::ffi::CStr, interface: *const Guid, result: *mut u64) -> u32 {
     let make = GetProcAddress(LoadLibraryW(zero("shell32.dll").as_ptr()), name.as_ptr().cast());

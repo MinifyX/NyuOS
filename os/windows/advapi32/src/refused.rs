@@ -13,7 +13,7 @@ macro_rules! refused {
 }
 const NOT_SUPPORTED: u32 = 50;
 refused! {
-    i32 = 0 => CredReadA(4) CredReadW(4) CredWriteA(2) CredWriteW(2) CredDeleteA(3) CredDeleteW(3) LogonUserW(6) CreatePrivateObjectSecurityEx(8)
+    i32 = 0 => CredReadA(4) CredReadW(4) CredWriteA(2) CredWriteW(2) CredDeleteA(3) CredDeleteW(3) LogonUserW(6) CreateProcessWithLogonW(11) CreatePrivateObjectSecurityEx(8)
         DestroyPrivateObjectSecurity(1) AddConditionalAce(8);
     u32 = NOT_SUPPORTED => GetEffectiveRightsFromAclW(3) RegCreateKeyTransactedW(11) RegRenameKey(3) InitiateShutdownW(5)
         RegLoadKeyW(3) RegUnLoadKeyW(2);

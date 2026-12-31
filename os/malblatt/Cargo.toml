@@ -1,0 +1,17 @@
+[package]
+name = "malblatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+grafik = { path = "../grafik" }
+blatt = { path = "../blatt" }
+bildblatt = { path = "../bildblatt" }
+bilder = { path = "../bilder" }
+mediathek = { path = "../mediathek" }
+ordner = { path = "../ordner" }
+xml = { path = "../xml" }

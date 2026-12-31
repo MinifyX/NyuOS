@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Zeichnet das Symbol eines Programms und legt es als Ressource bei, damit es im Startmenü und in der Taskleiste steht.
+// Die `build.rs` der Programme binden diese Datei mit `include!` ein.
+use grafik::{mix, sign::{drawn, Stroke}, Canvas, Pixels, Rect, Surface};
+
+const SIDES: [i32; 6] = [16, 20, 24, 32, 48, 128];
+
+/// `shape` = nur die Form, für die Durchsichtigkeit
+fn draw(ground: [u32; 2], sign: &[Stroke], side: i32, shape: bool) -> Surface {
+    let mut image = Surface::new(side, side, 0).unwrap();
+    if shape {
+        Canvas::new(&mut image).rounded(&Rect::new(0, 0, side, side), side * 9 / 40, 0xffffff);
+        return image;
+    }
+    for y in 0..side {
+        image.row(y).fill(mix(ground[0], ground[1], (y * 255 / side) as u32));
+    }
+    // Sehr klein braucht es dickere Striche, sonst werden sie grau.
+    drawn(&mut Canvas::new(&mut image), sign, 0, 0, side, 0xffffff, if side < 32 { 20 } else { 14 });
+    image
+}
+/// BITMAPINFOHEADER, Punkte von unten nach oben, dahinter die leere Maske
+fn bitmap(ground: [u32; 2], sign: &[Stroke], side: i32) -> Vec<u8> {
+    let (colors, shape) = (draw(ground, sign, side, false), draw(ground, sign, side, true));
+    let mut out = Vec::new();
+    for value in [40, side as u32, 2 * side as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] {
+        out.extend(value.to_le_bytes());
+    }
+    for y in (0..side).rev() {
+        for (color, cover) in colors.read(y).iter().zip(shape.read(y)) {
+            out.extend((color & 0xff_ffff | cover << 24).to_le_bytes());
+        }
+    }
+    out.resize(out.len() + ((side + 31) / 32 * 4 * side) as usize, 0);
+    out
+}
+/// Ein Eintrag einer .res-Datei
+fn entry(out: &mut Vec<u8>, kind: u16, number: u16, data: &[u8]) {
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(32u32.to_le_bytes());
+    for word in [0xffff, kind, 0xffff, number, 0, 0, 0x1010, 0x407, 0, 0, 0, 0] {
+        out.extend(word.to_le_bytes());
+    }
+    out.extend(data);
+    out.resize(out.len().next_multiple_of(4), 0);
+}
+/// Farbe oben und unten und das Zeichen darauf
+fn symbol(ground: [u32; 2], sign: &[Stroke]) {
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../symbol.rs");
+    let (mut out, mut group) = (Vec::new(), vec![0u8, 0, 1, 0, SIDES.len() as u8, 0]);
+    entry(&mut out, 0, 0, &[]);
+    for (i, side) in SIDES.into_iter().enumerate() {
+        let (data, number) = (bitmap(ground, sign, side), i as u16 + 1);
+        entry(&mut out, 3, number, &data);
+        group.extend([side as u8, side as u8, 0, 0, 1, 0, 32, 0]);
+        group.extend((data.len() as u32).to_le_bytes());
+        group.extend(number.to_le_bytes());
+    }
+    entry(&mut out, 14, 1, &group);
+    let path = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("symbol.res");
+    std::fs::write(&path, out).unwrap();
+    println!("cargo:rustc-link-arg={}", path.display());
+    println!("cargo:rustc-link-arg=/ENTRY:start");
+    println!("cargo:rustc-link-arg=/SUBSYSTEM:WINDOWS");
+}

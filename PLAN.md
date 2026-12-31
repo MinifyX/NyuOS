@@ -359,7 +359,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | **7.1** | Git, Python und Node.js ausprobieren, Fehlendes ergänzen | prüft Prozesse, Pipes und Netz mit fremden Programmen, die Installer gehen seit 6.6 |
 | A3 | Protokoll mit Zurückrollen und feinere Rückfragen für KI-Agenten (Abschnitt 14) | mit Git und Node.js aus 7.1 haben Agenten wie Claude Code erst das Werkzeug für echte Arbeit. Kommt früher, wenn Mello schon vorher Dateien ändern soll |
 | M3 | Mello ändert Dateien und Einstellungen | erst mit A3 lässt sich alles zurückrollen |
-| **8.1** | Schreibtisch und Fenster aus dem Kernel in ein eigenes Programm | muss vor dem ersten öffentlichen Stand fertig sein, weil danach andere auf der Schnittstelle aufbauen, und vor der 3D-Grafik, die das Zusammensetzen der Fenster umbaut |
+| **8.1** | Schreibtisch und Fenster aus dem Kernel in ein eigenes Programm (SK1 bis SK4 in Abschnitt 10, „Den Schreibtisch aus dem Kernel lösen“) | nach Office und den Programmen auf der Liste. Der Nachweis für Spiele (SG3) braucht es. Es muss vor dem ersten öffentlichen Stand fertig sein, weil danach andere auf der Schnittstelle aufbauen, und vor der 3D-Grafik, die das Zusammensetzen der Fenster umbaut |
 | A4 | Eigener Bildschirm für KI-Agenten (Abschnitt 14) | erst nach 8.1, sonst entsteht er im Kernel und muss mit dem Schreibtisch noch einmal umziehen |
 | 8.2a | SSD (NVMe, AHCI) und USB-Speicher | heute liegt auf echten PCs alles im Arbeitsspeicher |
 | 8.2b | Btrfs mit eigenem Treiber, mit Rechten, Kompression, Änderungsprotokoll und Schutz bei Stromausfall (Abschnitt 16, „Btrfs als Dateisystem“) | Unterbau für Installation, Suche und Fotos. In der VM geht es schon ohne 8.2a, auf echte PCs kommt es erst danach |
@@ -546,6 +546,16 @@ Darauf bauen auf:
 - **WLAN teilen:** In den Einstellungen unter Netzwerk zeigt „Teilen“ das Passwort und einen QR-Code zum Scannen, vorher bestätigt man sich mit PIN oder Kennwort. Das geht bei jedem WLAN mit gemeinsamem Passwort, auch wenn der PC zu einer Domäne gehört. Meldet man sich im WLAN mit eigenem Benutzernamen an (WPA-Enterprise), gibt es kein „Teilen“, denn das sind persönliche Zugangsdaten.
 - **Zeitserver im eigenen Netz:** Nennt der Router einen per DHCP (Option 42, bei IPv6 Option 56), nimmt „Automatisch“ ihn in Domänen- und privaten Netzen von selbst. In öffentlichen Netzen wird er ignoriert, denn dort könnte ihn jeder unterschieben. Seine Zeit wird gegen einen Server mit NTS wie die PTB geprüft, bei großer Abweichung gilt sie nicht.
 - **Fehlerberichte:** Abstürze und Protokoll an uns senden. Nur nach Zustimmung, mit Vorschau, und aus heißt aus.
+- **Bei der Entwicklung helfen (Mini, 31.12.2026):** Wer will, schickt uns ein paar Angaben über sein laufendes System, damit wir Fehler finden und NyuOS besser machen. Freiwillig, ab Werk aus, getrennt von den Fehlerberichten einschaltbar
+  - **Wofür:** nur um Fehler zu finden und zu beheben und um zu entscheiden, woran als Nächstes gearbeitet wird. Keine Profile, keine Werbung, kein Verkauf, keine Weitergabe. Das steht kurz neben dem Schalter und in den Datenschutzhinweisen
+  - **Was:** Fassung von NyuOS, Modell der Hardware und welche Treiber fehlen, Abstürze, Fehlercodes, Dauer von Start und Aufwachen, welche Windows-Funktionen Programmen fehlen, grob gezählt, welche Teile von NyuOS benutzt werden
+  - **Nie:** Dateien und ihre Namen, Texte, Suchen, Webseiten, Tasten, Konten, PC-Name, Netzwerke, Seriennummern und Standort. Namen fremder Programme nur, wenn man das eigens erlaubt
+  - **Kein Wiedererkennen:** keine feste Kennung. Die IP-Adresse wird nicht gespeichert. Selten Vorkommendes wird erst ausgewertet, wenn genug andere PCs dasselbe melden
+  - **Alles sichtbar:** „Was wird geschickt?“ zeigt den genauen Inhalt vor dem Senden, dazu eine Liste von allem, was schon hinausging. Der Code zum Sammeln und der Empfänger sind offen. Zusammengefasste Ergebnisse veröffentlichen wir
+  - **Fragen:** einmal am Ende der Ersteinrichtung mit zwei gleich großen Knöpfen, danach nie wieder von selbst. Ausschalten wirkt sofort und verwirft, was noch wartet. In einem Bereich einer Firma und im Büro wird nichts gesammelt
+  - **Passt zu „Kein Tracking“:** Ohne Zustimmung geht weiter nichts hinaus. Mit dem Einbau werden Webseite, README und „Sicherheit und Datenschutz“ im selben Zug genauer
+  - **Vorher klären:** eigener Server in der EU, wie lange etwas aufgehoben wird, Datenschutzhinweise von jemandem prüfen lassen, der sich damit auskennt
+  - **Schritte:** NU1 klickbarer Entwurf, NU2 Fehlerberichte, NU3 die übrigen Angaben
 
 Bis dahin entwickeln wir in der VM. Der echte PC ist wieder dran, wenn Netzwerk und die wichtigsten Funktionen stehen.
 
@@ -659,7 +669,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
 | 1 | UwUMail | Installiert und startet, das Fenster bleibt leer | WebView2 meldet `0x80070057` |
 | 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
-| 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
+| 1 | .NET | Konsole und Windows Forms laufen mit Wine Mono | WPF, Angebot zum Laden, siehe Abschnitt 21 |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Microsoft Edge | Der Installer macht noch Probleme | Aktualisierung (`0xc06d007f`), danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
@@ -705,6 +715,129 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 - **Regel:** Wir umgehen Vanguard nicht und täuschen ihm kein Windows vor. Das würde Kontosperren riskieren und wäre auch für Cheater nutzbar.
 - **Unser Beitrag:** Secure Boot, TPM-gestützter Nachweis eines unveränderten Systems (Remote Attestation), signierte Kernel-Images und Speicherschutz per IOMMU früh einplanen. Damit gäbe es eine Grundlage, um Anti-Cheat-Anbieter um offizielle Unterstützung zu bitten.
 - **Bis dahin:** Windows im Dual-Boot für Valorant.
+
+### Spielschutz: ein fester Platz für Anti-Cheat (Mini, 31.12.2026)
+
+Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Fremder Code kommt dafür nicht in den Kernel. Der Kernel bewacht das Spiel selbst und gibt darüber Auskunft.
+
+- **Was ein Spiel verlangen darf:** Kein anderes Programm liest oder ändert seinen Speicher, hängt sich an oder schiebt Code hinein. Auch ein Administrator nicht, solange das Spiel läuft. Bedienungshilfen, Aufnahme und Overlays bekommen dafür eigene, erlaubte Wege
+- **Was das Anti-Cheat erfährt:** welche Bibliotheken im eigenen Spiel stecken, abgewehrte Zugriffe darauf, ob Eingaben von einem Gerät oder einem Programm kommen und ob NyuOS unverändert ist
+- **Was es nie sieht:** andere Programme, Dateien, Fenster, den Bildschirm außerhalb des Spiels und Seriennummern. Statt einer Gerätenummer gibt es eine eigene Kennung je Hersteller, die eine Neuinstallation übersteht, damit Sperren halten, und mit der sich niemand über Spiele hinweg verfolgen lässt
+- **Wann es läuft:** nur mit dem Spiel, nie beim Start des PCs. In der Leiste steht ein Zeichen, und eine Seite zeigt, was abgefragt wurde. Vor dem ersten Mal fragt NyuOS
+- **Der Nachweis:** Das TPM unterschreibt, dass Startmanager und Kernel die signierten von NyuOS sind und welche Treiber seit dem Start liefen. Wer NyuOS selbst baut oder ändert, darf das weiter, bekommt aber diesen Nachweis nicht. Die IOMMU hält Geräte vom Speicher des Spiels fern
+- **Voraussetzungen:** TPM (E4), Secure Boot mit anerkannter Signatur, IOMMU, 3D für Spiele
+- **Grenze:** Vanguard selbst läuft damit nicht, es ist ein Treiber für den Kernel von Windows. Riot müsste diese Schnittstelle unterstützen. Dasselbe gilt für Easy Anti-Cheat und BattlEye, die für Proton schon eine Fassung ohne Kernel-Treiber haben und deshalb zuerst gefragt werden. NyuOS täuscht nie Windows vor
+- **Kein Versteck für Schadsoftware:** Den Schutz bekommt nur ein Spiel, das der Benutzer zugelassen hat. Der Virenschutz sieht weiter hinein, der Systemmonitor zeigt es, und beenden lässt es sich immer
+- **Der Signaturschlüssel:** Wer ihn hat, kann jedes NyuOS als echt ausgeben. Er liegt in eigener Hardware, nie auf einem Rechner zum Bauen oder im Repo, und lässt sich zurückziehen. Fassungen mit bekannten Lücken verlieren den Nachweis, bis das Update da ist
+- **Eigene Helfer lösen keine Sperre aus:** Automationen, Stream Deck, Maus-Helfer, Fernzugriff und Overlays können wie Schummeln aussehen. Beim Start eines geschützten Spiels nennt NyuOS, was stören könnte, und pausiert es auf Wunsch. Bedienungshilfen sind als solche erkennbar, ob ein Spiel sie zulässt, entscheidet der Hersteller
+- **Virtuelle Maschinen:** Ein Schummelprogramm kann unter dem System sitzen. Der Nachweis sagt deshalb ehrlich, ob NyuOS in einer VM läuft. Viele Hersteller werden das ablehnen
+- **Grenzen:** Ein zweiter PC, der das Bild auswertet und die Maus steuert, fällt so nicht auf. NyuOS verspricht nie „keine Cheater“
+- **Datenschutz:** Auch die Kennung je Hersteller ist ein persönliches Merkmal. Zustimmen und Löschen auf dem PC gehören dazu, und vor SG3 ist zu klären, was beim Verkauf eines PCs mit einer Sperre geschieht
+- **Falsche Sperren:** Alles, was ein Anti-Cheat erfragt und erfährt, steht in einem Protokoll auf dem PC. Damit kann man sich beim Hersteller wehren
+- **Was Riot an Linux stört, und was wir daraus machen (Mini, 31.12.2026):** Riot hat es im April 2024 für League of Legends [selbst erklärt](https://www.leagueoflegends.com/en-us/news/dev/dev-vanguard-x-lol/), was Vanguard heute verlangt, steht auf der [Hilfeseite](https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements) (Mai 2026). Eine neuere Aussage zu Linux war nicht zu finden
+
+  | Riots Punkt | Antwort in NyuOS |
+  |---|---|
+  | Startzustand und Kernelmodule lassen sich nicht nachweisen | SG3: Das TPM bestätigt Startmanager und Kernel. Fremde Kernelmodule gibt es nicht |
+  | Jede Distribution ist anders | wenige offizielle, unterschriebene Fassungen, deren Prüfwerte öffentlich sind. Derselbe Quelltext ergibt nachprüfbar dieselbe Datei. Selbst Gebautes läuft, bekommt aber den Nachweis nicht |
+  | Zwischen Start und Spielbeginn könnte jemand etwas verändern | lückenloses Protokoll seit dem Start, das sich nachträglich nicht ändern lässt. Vanguard muss dafür nicht beim Start laden |
+  | Schummelprogramme außerhalb der VM | der Nachweis sagt ehrlich, ob NyuOS in einer VM läuft |
+  | TPM als kaum austauschbare Kennung für Sperren | die Kennung je Hersteller entsteht im TPM und überlebt eine Neuinstallation, ohne die Seriennummer zu verraten. Ob Riot das reicht, ist offen |
+  | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Was davon schon gilt, steht unter „Wie Anti-Cheats heute arbeiten“ |
+  | Die Erkennung bleibt geheim | der Teil des Herstellers läuft als eigenes, abgeschirmtes Programm ohne Rechte. NyuOS zeigt, was er abfragt, nicht wie er auswertet |
+  | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
+- **Nicht nur für Spiele (Mini, 31.12.2026):** Banking, Passwortmanager und Browser brauchen denselben Schutz. Es sind zwei getrennte Dinge:
+  - **Speicherschutz (SG1)** kann jedes Programm für sich verlangen, ohne Nachweis und ohne TPM. Kein anderes Programm liest dann Kennwörter oder Sitzungen aus. Der Benutzer sieht, welche Programme ihn haben, und kann ihn wegnehmen, zum Beispiel zum Entwickeln. Der Virenschutz sieht weiter hinein
+  - **Den Nachweis „NyuOS ist unverändert“ (SG3)** darf jedes Programm abfragen, NyuOS fragt dafür nicht nach. Ob eine Bank oder ein Streamingdienst veränderte Systeme ablehnt, entscheidet der Anbieter, nicht NyuOS (Mini, 31.12.2026)
+  - Kein Verfolgen: Die Antwort trägt nur die Kennung des jeweiligen Herstellers. Mehrere können darüber nicht feststellen, dass sie denselben PC sehen
+  - Die Einstellungen zeigen, wer gefragt hat
+- **Eine Schnittstelle für alle:** Jedes Anti-Cheat bekommt dieselben Auskünfte auf demselben Weg, keines greift selbst in den Kernel ein. Jeder Hersteller passt seines einmal daran an
+- **Was der Nachweis umfasst:** nur den Kern, damit jeder seine eigene Oberfläche daraufsetzen kann
+  - Startmanager und Kernel samt Treibern
+  - die Windows-Bibliotheken, die im geschützten Spiel stecken. Für dieses Spiel müssen es die originalen sein
+  - Dienste mit vollen Rechten, oder der Kernel hält auch sie vom Spiel fern
+  - Aussehen, Leiste, Startmenü, „Dateien“ und Apps gehören nicht dazu. Voraussetzung ist SK1 bis SK4, siehe unten
+- **Reihenfolge:**
+  - SG0 die Regeln unter „Das ideale Anti-Cheat“ als Test festhalten: ein Spiel zur Probe und ein Programm, das jeden Angriff daraus versucht
+  - SG1 Schutz des Spiels und Auskunft über das eigene Spiel
+  - SG2 Anzeige, Frage und Protokoll
+  - SG3 Nachweis mit TPM, Secure Boot und IOMMU
+  - SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+
+#### Wie Anti-Cheats heute arbeiten, und was NyuOS stattdessen anbietet (Mini, 31.12.2026)
+
+Quellen: eine [Untersuchung von BattlEye, Easy Anti-Cheat, FACEIT und Vanguard](https://arxiv.org/abs/2408.00500) (ARES 2024), Riots Beiträge zu [League of Legends](https://www.leagueoflegends.com/en-us/news/dev/dev-vanguard-x-lol/), [Vanguard On-Demand](https://www.riotgames.com/en/news/vanguard-on-demand) und zum [Schutz vor dem Start](https://www.riotgames.com/en/news/vanguard-security-update-motherboard). Vieles zu den Innereien ist von außen herausgefunden und kann veraltet sein. Die Untersuchung stuft FACEIT und Vanguard als rootkit-ähnlich ein, BattlEye und Easy Anti-Cheat nicht.
+
+| Heute im Kernel oder mit vollen Rechten | Wogegen | In NyuOS | Stand |
+|---|---|---|---|
+| Handles auf das Spiel suchen und schließen | fremdes Lesen und Schreiben im Spiel | An fremden Speicher kommt nur, wer das Programm gestartet hat, oder dasselbe Programm. Ein geschütztes Spiel sperrt auch diese beiden aus, sonst müsste ein Cheat das Spiel nur selbst starten | der erste Teil gebaut (`kernel/src/inspect.rs`), die Sperre fehlt |
+| Speicher nach Code absuchen, der zu keiner Datei gehört | von Hand hineingeschobener Code | Ein geschütztes Spiel bekommt ausführbaren Speicher nur aus geprüften Dateien. Braucht es selbst erzeugten Code, meldet es das vorher an | offen |
+| Laden von Bibliotheken, Prozessen und Threads mitschneiden | Bibliotheken, die sich einschleichen | Der Kernel nennt jede Bibliothek im eigenen Spiel mit Prüfsumme und Unterschrift, dazu Threads, die nicht aus einer Datei stammen | offen |
+| Treiber auflisten, bekannte schlechte sperren | Cheats im Kernel | Fremde Treiber gibt es nicht. Alles im Kernel gehört zur unterschriebenen Fassung | gebaut, der Nachweis fehlt |
+| Beim Start des PCs laden | Veränderungen vor dem Spiel | Das TPM misst ab dem Einschalten mit, das Anti-Cheat startet erst mit dem Spiel. Vanguard macht das unter Windows 11 seit Juni 2026 auf Wunsch ähnlich | SG3 |
+| Prozesse, Fenster, Verbindungen und Dateien durchsuchen | bekannte Cheat-Programme | Bekommt kein Anti-Cheat. Statt nach Namen zu suchen, wird gesperrt, was ein Cheat tun müsste | gewollt weg |
+| Seriennummern und MAC-Adressen sammeln | neue Konten nach einer Sperre | Kennung je Hersteller aus dem TPM | SG3 |
+| Virtuelle Maschinen über Tricks erkennen | Cheats unter dem System | Der Kernel sagt, was er weiß. Beweisen kann es nur das TPM der echten Hardware | offen |
+| Geschwindigkeit der Uhr prüfen | Beschleunigen des Spiels | Die Uhr des Kernels, die kein anderes Programm für das Spiel verstellen kann | gebaut, die Zusage fehlt |
+| Eingaben prüfen | Zielhilfen und Skripte | Jede Eingabe trägt, ob sie von einem Gerät oder einem Programm kommt. Welches Programm es war, erfährt das Spiel nur, wenn es das eigene ist | offen, `SendInput` lehnt bisher ab |
+| Steckkarten erkennen, die Speicher lesen (DMA) | zweiter PC liest mit | IOMMU ab dem ersten Moment. Riot fand im Dezember 2025 Mainboards, die den Schutz nur behaupteten. NyuOS prüft deshalb selbst nach und meldet nur, was wirklich gilt | SG3 |
+| Kernel-Speicher vor Veränderung schützen | Angriffe auf das Anti-Cheat selbst | Kernel-Code ist nicht beschreibbar, auch nicht über einen zweiten Weg. Gegen einen übernommenen Kernel hilft erst ein kleiner Hypervisor darunter | der erste Teil gebaut (`memory/paging.rs`), der Hypervisor offen |
+| Bilder vom Bildschirm | Overlays, die Gegner zeigen | Bild nur vom eigenen Spiel. Der Kernel sagt dazu, ob gerade etwas darüber liegt, nicht was | offen |
+
+#### Easy Anti-Cheat unter Linux als Vorbild
+
+Seit Dezember 2026 läuft Fortnite als Test unter Linux, mit einer neuen Fassung von Easy Anti-Cheat ohne eigenen Kernel-Treiber. Das ist der Beleg, dass ein großer Hersteller sich auf Auskünfte des Systems einlässt. Epics eigene Seite liegt hinter einer Anmeldung, die Angaben stammen deshalb aus dem [Wiki von CachyOS](https://wiki.cachyos.org/configuration/easy_anti_cheat/) und aus [zweiter Hand](https://theterminal.space/software/fortnite-linux-beta-proton-secure-boot-tpm). Vor SG3 sind sie bei Epic selbst nachzulesen, die Anmeldung macht Mini.
+
+| Verlangt unter Linux | Gegenstück in NyuOS |
+|---|---|
+| Secure Boot, Kernel mit einem Schlüssel unterschrieben, dem Epic vertraut | eigener Schlüssel, den Epic aufnehmen müsste. Wie man sich meldet, war nicht zu finden |
+| TPM 2.0, jeder Startschritt gemessen | SG3 |
+| nur unterschriebene Kernelmodule, Kernel gegen Veränderung gesperrt (Lockdown) | gibt es von Haus aus: keine nachladbaren Module |
+| kein Wechsel des Kernels im laufenden Betrieb (kexec) | gibt es nicht |
+| IOMMU an | SG3 |
+| kleine geprüfte Programme von Epic im Kernel (eBPF) | nicht vorgesehen. Unsere festen Auskünfte müssen das ersetzen. Reichen sie nicht, bauen wir die fehlende Auskunft und lassen keinen fremden Code hinein |
+
+- **Steam Deck:** Es bietet kein Secure Boot in der üblichen Form, deshalb schließt Epic es bisher aus. Ein NyuOS darauf bekäme den Nachweis also auch nicht, solange Valve das nicht ändert
+
+#### Das ideale Anti-Cheat
+
+So müsste es arbeiten, und danach richten sich die Funktionen des Kernels:
+
+1. **Verhindern statt suchen.** Was der Kernel sperrt, muss niemand aufspüren. Das Durchsuchen des PCs fällt damit weg
+2. **Nichts im Kernel.** Es ist ein normales, eingesperrtes Programm. Stürzt es ab, endet höchstens das Spiel
+3. **Nur mit dem Spiel.** Es startet und endet mit ihm. Was vorher war, belegt das TPM
+4. **Nur das eigene Spiel.** Jede Auskunft betrifft dieses eine Spiel oder den Zustand von NyuOS, nie andere Programme, Dateien oder Fenster
+5. **Der Server entscheidet.** Der PC liefert unterschriebene Auskünfte mit einer frischen Zufallszahl vom Server, damit niemand eine alte Antwort wiederholt. Was auf dem PC nur „alles gut“ sagt, ließe sich fälschen
+6. **Das Spiel verrät weniger.** Ein Server, der verdeckte Gegner gar nicht erst schickt, macht Wände-Hacks nutzlos. Das kann kein Betriebssystem ersetzen und gehört in die Beschreibung für Hersteller
+7. **Ehrlich über Grenzen.** Kann der Kernel etwas nicht prüfen, antwortet er „unbekannt“, nie „in Ordnung“
+8. **Für den Spieler sichtbar.** Jede Frage und jede Antwort steht im Protokoll, auch die Kennung lässt sich dort ansehen
+9. **Offen, ohne Geheimnis im Kernel.** Der Schutz hält auch, wenn jeder den Quelltext kennt. Geheim bleiben darf nur, wie der Hersteller auswertet
+10. **Zurückziehbar.** Hat eine Fassung von NyuOS eine Lücke, verliert sie den Nachweis, bis das Update da ist
+
+**Auskünfte, die der Kernel dafür braucht (Entwurf):**
+
+| Auskunft | Inhalt |
+|---|---|
+| Schutz anmelden | gilt vom Start bis zum Ende des Spiels und lässt sich währenddessen nicht lockern |
+| Bibliotheken | Name, Prüfsumme und Unterschrift je Datei im eigenen Spiel |
+| Ereignisse | abgewehrte Zugriffe, neuer ausführbarer Speicher, unbekannte Threads, jeweils ohne Namen fremder Programme |
+| Eingaben | Gerät oder Programm |
+| Zustand | Secure Boot, TPM, IOMMU, VM, Fassung von NyuOS, jeweils ja, nein oder unbekannt |
+| Nachweis | vom TPM unterschrieben, mit der Zufallszahl des Servers und der Kennung des Herstellers |
+
+**Was auch das beste Anti-Cheat nicht sieht:** eine Kamera vor dem Bildschirm mit einem zweiten PC, der eine echte Maus bewegt. Dagegen hilft nur, Spielverhalten auf dem Server auszuwerten.
+
+### Den Schreibtisch aus dem Kernel lösen (Schritt 8.1, Mini, 31.12.2026)
+
+Heute steckt der Schreibtisch samt Leiste, Startmenü und Suche im Kernel (`kernel/src/desktop`). Wer die Oberfläche umbaut, ändert also den Kernel. Er wird ein eigenes Programm.
+
+- **Warum:** Jeder kann eine eigene Oberfläche bauen und behält den Nachweis für Spiele. Stürzt sie ab, startet nur sie neu, Programme und offene Dateien bleiben. Fehler darin treffen nicht mehr den Kernel
+- **Im Kernel bleibt,** was sicher sein muss: Eingaben an das richtige Fenster geben, Fenster zusammensetzen, Anmelden und Sperrbildschirm, Fragen nach Rechten, die Zeichen für Mikrofon, Kamera und Aufnahme
+- **Eine fremde Oberfläche darf nicht alles:** Sie ordnet Fenster und zeichnet Leiste und Menüs. Kennwörter, Inhalte fremder Fenster und Eingaben für andere Programme bekommt sie nicht. Eine Frage nach Rechten kann sie weder verdecken noch beantworten
+- **Rückweg:** Startet eine Oberfläche nicht oder stürzt sie mehrmals ab, kommt die von NyuOS. Eine Tastenfolge holt sie auch von Hand zurück
+- **Nicht langsamer:** Von selbst wird dadurch nichts schneller. Vorher und nachher werden Zeit bis zum Bild, Mauszeiger, Ziehen von Fenstern und Speicher gemessen. Wird etwas spürbar schlechter, geht es so nicht nach `main`
+- **Schritte:** SK1 messen und die Grenze festlegen, was der Kernel behält, SK2 Suche und Startmenü als eigenes Programm, SK3 Leiste, Karten und Schreibtisch, SK4 Schnittstelle für eigene Oberflächen beschreiben. Nach jedem Schritt ein voller Testlauf
+- **Wann:** nach Office und den Programmen auf der Liste, vor der ersten fertigen Ausgabe für andere und vor dem Nachweis für Spiele (SG3)
 
 ## 11. System-Apps
 
@@ -810,9 +943,12 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
   - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
 - **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo, freigegeben am 31.12.2026. Reihenfolge nach dem, was schon da ist
+  - **Stand 31.12.2026:** VD1 und VD2 sind gebaut, samt `.pptx`, `.odt`, `.ods`, `.odp` und `.csv` (Kiste `os/leseblatt`), ebenso das Ansehen von PDF aus VD3 (Kiste `os/pdfblatt`). Es fehlen noch: das Aufwachsen aus dem Symbol, vorbereitete Nachbarn, die Übersicht mehrerer Dateien, die Leertaste auf dem Schreibtisch und in den Fenstern zum Öffnen, Bilder in den Kacheln
   - **VD1: Text und Markdown (`.txt`, `.md`)**, auch `.log`, `.csv`, `.json`, `.ini`. Text zeigt „Dateien“ schon. Neu ist Markdown fertig formatiert, mit Umschalter auf den reinen Text. Abhaken geht in der Vorschau nicht, sie ändert nie etwas
   - **VD2: Excel und Word (`.xlsx`, `.docx`)**, danach `.pptx`, `.odt`, `.ods`. ZIP und XML liest NyuOS schon. Excel zeigt Blätter, Zahlenformate und die gespeicherten Ergebnisse, gerechnet wird nichts. Word zeigt Überschriften, Listen, Tabellen und Bilder in Seiten. Schriften und Umbrüche können vom Original abweichen, das steht klein dabei. Makros laufen nie. Alte `.doc` und `.xls` später
-  - **VD3: PDF** mit PDFium, denselben Baustein brauchen Drucken und Texterkennung. Blättern mit Seitenzahl, Text markieren und kopieren. Bei Dateien mit Kennwort fragt die Vorschau danach
+  - **VD3: PDF** mit einem eigenen Leser (`os/pdfblatt`) statt PDFium: nichts Fremdes im System, läuft überall, wo NyuOS läuft, und ein Fehler darin kann keinen Speicher überschreiben. Denselben Baustein brauchen Drucken und Texterkennung.
+    - **Gebaut:** Seiten mit Seitenzahl, Schriften in TrueType, CFF, Type 1 und Type 3, Bilder samt Faxen, Druckfarben, Durchsichtigkeit, Verläufe, Muster, Notizen und ausgefüllte Formulare. Dateien, die nur das Bearbeiten sperren, gehen auf. Gezeichnet werden so viele Seiten, wie in drei Sekunden passen, darunter steht dann, wo die Vorschau aufhört
+    - **Fehlt:** Text markieren und kopieren, nach dem Kennwort fragen, weitere Seiten beim Rollen nachladen, die Bildformate JBIG2 und JPEG 2000, Verläufe aus Dreiecken, chinesische, japanische und koreanische Schrift, die nicht in der Datei steckt
   - **VD4: Fotos:** Bilder zeigt „Dateien“ schon. Neu sind HEIC, AVIF, WebP und Rohbilder, soweit „Fotos“ sie liest, dazu Aufnahmedaten und Drehen. Gedreht wird nur die Ansicht
   - **VD5: Video und Ton** nach 9.2a: abspielen, spulen, Lautstärke. Es startet nie von selbst. In den Kacheln steht ein Bild aus dem Video mit der Länge. Musik zeigt Hülle und Titel
   - **Schnell:** Rechts steht sofort das Vorschaubild, scharf wird es, sobald gelesen ist. Große Dateien liest NyuOS nur so weit wie nötig. Wer schnell durch die Liste läuft, löst keine Warteschlange aus. Vorschaubilder werden gemerkt und nach einer Änderung neu gemacht
@@ -1090,8 +1226,9 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Texte sortieren wie Windows (`CompareString`):** erst Buchstaben, dann Akzente, dann groß und klein, zuletzt Striche und Apostrophe. Genau gemessen für Deutsch und lateinische Schrift. Offen: Ziffern als Zahlen sortieren.
 - **Tabs in der Titelleiste (Bild freigegeben am 24.12.2026):** In „Dateien“ stehen die Tabs unter einer eigenen Titelzeile. Sie gehören wie im Explorer von Windows 11 ganz nach oben, rechts daneben die Fensterknöpfe. **Gebaut am 25.12.2026:** Beides, auch in der Konsole.
 - **Konsole mit Tabs** wie das Terminal von Windows.
+- **Tabs verschieben (Mini, 31.12.2026):** überall, wo es Tabs gibt, also „Dateien“, Konsole, „Editor“ und alles, was noch kommt. Beim Ziehen rücken die anderen zur Seite. Zieht man einen Tab aus dem Fenster heraus, geht ein neues Fenster mit genau diesem Tab auf, samt allem, was darin offen und noch nicht gespeichert ist
 - **Eine Seite statt drei:** „Darstellung“, „Taskleiste“ und „Sperrbild“ in den Einstellungen zusammenfassen. Damit die Seite nicht überläuft, stehen dort die wichtigsten Dinge, der Rest in Unteransichten.
-- **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`, `GetLastInputInfo`.
+- **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`.
 - **Ruhezustand (Wunsch vom 29.12.2026: so gut wie bei macOS):** Deckel zu, Tasche, Deckel auf, weiterarbeiten. Niemand muss dafür etwas einstellen.
   - **Einschlafen:** beim Zuklappen, über das Startmenü, die Ein/Aus-Taste oder nach der eingestellten Zeit. Mit Netzteil und äußerem Bildschirm bleibt der PC beim Zuklappen an.
   - **Aufwachen:** Ziel ist unter einer Sekunde vom Aufklappen bis zum Bild. Zuerst erscheint die Anmeldung, nie für einen Moment der Inhalt der Fenster. WLAN verbindet sich nebenher, Bluetooth-Geräte kommen von selbst zurück.
@@ -1216,7 +1353,7 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 
 **Fingerabdruckleser:** zuerst Geräte, die selbst vergleichen (Match-on-Chip), nach dem Vorbild von libfprint (LGPL). Windows-Treiber der Hersteller laufen in NyuOS nicht, es braucht je Chipfamilie einen eigenen Treiber. [Forscher haben 2023 drei Laptops überlistet](https://www.malwarebytes.com/blog/news/2023/11/windows-hello-fingerprint-authentication-can-be-bypassed-on-popular-laptops), indem ein USB-Gerät den Leser spielte. Nur Leser mit gesicherter Verbindung (SDCP) gelten daher als stark, die anderen entsperren nur.
 
-**Gesicht:** nur Kameras, die sich für Windows Hello ausweisen (`UVC-CPV2FaceAuth`) und ein Infrarotbild liefern, [mindestens 340 × 340 Punkte bei 15 Bildern je Sekunde](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-camera-implementation-guide#face-auth-profile-via-ms-os-descriptors). Manche weisen sich nur über den Treiber des Herstellers aus, dafür braucht es eine Liste. Eine gewöhnliche Webcam geht nie, auch nicht auf Wunsch. In vielen neuen Laptops hängt die Kamera nicht an USB, die gehen vorerst nicht.
+**Gesicht:** nur Kameras, die sich für Windows Hello ausweisen (`UVC-CPV2FaceAuth`) und ein Infrarotbild liefern, [mindestens 340 × 340 Punkte bei 15 Bildern je Sekunde](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-camera-implementation-guide#face-auth-profile-via-ms-os-descriptors). Manche weisen sich nur über den Treiber des Herstellers aus, dafür braucht es eine Liste. Eine gewöhnliche Webcam geht nie, auch nicht auf Wunsch (Mini, 31.12.2026 bestätigt), denn sie lässt sich zu leicht mit einem Foto oder Video täuschen. Zum Testen da: Logitech Brio (USB `046D:085E`). Vor dem Bau ist zu prüfen, wie sie ihr Infrarotbild meldet. In vielen neuen Laptops hängt die Kamera nicht an USB, die gehen vorerst nicht.
 
 - **Täuschung:** [2021 genügte eine nachgemachte USB-Kamera mit einem einzigen Infrarotbild](https://www.cyberark.com/resources/threat-research-blog/bypassing-windows-hello-without-masks-or-plastic-surgery). Es gilt deshalb nur die Kamera, mit der eingerichtet wurde, und nach dem Umstecken braucht es erst wieder PIN oder Kennwort. NyuOS schaltet die Infrarotlampe in zufälliger Folge und prüft, ob das Bild mitgeht, soweit die Kamera das zulässt
 - **Erkennung:** Kandidat ist [SFace (Apache 2.0)](https://huggingface.co/opencv/face_recognition_sface). Ob es mit Infrarotbildern gut genug ist, ist offen und vor dem Bau zu messen. Ziel sind höchstens 1 von 100.000 falsch Erkannten, wie es [Microsoft verlangt](https://learn.microsoft.com/windows/security/identity-protection/hello-for-business/#hardware-requirements). Wird das nicht erreicht, kommt es nicht
@@ -1301,14 +1438,16 @@ Etwas wie Wallpaper Engine, direkt eingebaut.
 
 Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einfache Ansicht mit Ja und Nein je Programm bleibt in den Einstellungen, hier kommen die eigenen Regeln dazu.
 
-**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Regeln nach Port, Protokoll und Adresse gibt es noch nicht.
+**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Seit dem 31.12.2026 gibt es im Admin Center eigene Regeln nach Programm, Port, Protokoll, Adresse, Netz und Dauer (`netz/src/filter.rs`, `kernel/src/firewall/filters.rs`, `regelblatt`).
 
-- **FW1: Eigene Regeln, eingehend und ausgehend**
+**Noch offen aus FW1 und FW2:** Dienst, Netzwerkkarte und Benutzer in einer Regel, ICMP und Protokolle nach Nummer, eigene und fremde Ports zugleich, Notiz und Gruppe, Hinweis auf widersprüchliche Regeln, Suche in der Liste, Protokoll als Datei, `.wfw` einlesen, echte Programmsymbole, Rückkehr nach 60 Sekunden bei Fernverbindungen.
+
+- **FW1 (Grundlage gebaut): Eigene Regeln, eingehend und ausgehend**
   - Programm oder alle, dazu Dienst, Protokoll (TCP, UDP, ICMP oder Nummer), eigene und fremde Ports als Zahl, Liste oder Bereich, eigene und fremde Adressen als Adresse, Bereich, Subnetz oder „eigenes Netz“, IPv4 und IPv6
   - Dazu Art des Netzes, Netzwerkkarte (LAN, WLAN, VPN) und Benutzer. Erlauben oder blockieren, an und aus, Name, Notiz, Gruppe
   - **Schnell angelegt:** Vorlagen für Programm, Port und bekannte Dienste. Eine Zeile sagt in Worten, was die Regel tut, zum Beispiel „Minecraft darf aus dem eigenen Netz auf Port 25565 angesprochen werden“
   - **Reihenfolge wie bei Windows:** Blockieren geht vor Erlauben, danach gilt die Voreinstellung des Profils. Eine Portregel öffnet nichts für ein Programm, das ein Nein hat. Widersprüche und doppelte Regeln zeigt die Liste an
-- **FW2: Überblick**
+- **FW2 (Grundlage gebaut): Überblick**
   - Voreinstellung je Netzart für beide Richtungen, auch „alles blockieren, was nicht erlaubt ist“ und „alles von außen zu“ mit einem Klick
   - Suche und Filter nach Programm, Port, Gruppe und Richtung. Bei jeder Regel steht, wann sie zuletzt gegriffen hat
   - **Prüfen:** Programm, Adresse und Port eingeben, NyuOS sagt, was passieren würde und welche Regel entscheidet. Es wird nur gerechnet, nichts verschickt
@@ -1374,6 +1513,14 @@ Der Plan dazu:
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
 - **Entwurf freigegeben am 30.12.2026** („die können wir genauso reinmachen“): `entwuerfe/2026-12-30/player*.png` im Repo NyuOS-Design, zum Anklicken in `neue-apps-ausprobieren.html`.
 - **Visualizer für Musik (Mini, 30.12.2026):** eigener Abschnitt weiter unten
+- **Stand 31.12.2026:** Der Player für Musik ist gebaut (`os/windows/player`, Ansicht in `os/klangblatt`, Lesen in `os/tonleser`): MP3, FLAC, WAV, Ogg Vorbis und Opus, Mediathek mit Titeln, Alben, Interpreten, Listen und Zuletzt, Warteschlange ohne Pausen, Wellenform, Klangbilder, gleiche Lautstärke, Tempo, Abschnitt wiederholen, Einschlaf-Timer, Liedtexte, Lesezeichen, Vollbild und alle acht Bilder zur Musik. Was noch nicht geht, steht auch nicht im Programm:
+  - Videos samt Untertiteln, Vorschaubild und Bild drehen. Zuerst VP8, VP9 und AV1 in WebM und MKV
+  - Netzwerk-Streams, Senderlisten und an ein anderes Gerät senden
+  - Ausgabegerät wählen, Ton verschieben, Vorlagen je Serie und Profile
+  - Knöpfe der Leiste selbst zusammenstellen
+  - „Weiter ab 12:30?“, rückwärts abspielen und Dateien aus der Zwischenablage öffnen
+  - Den Visualizer als Widget, mit dem Ton des ganzen PCs, auf der Grafikkarte und als Video speichern
+  - AAC, ALAC, WMA und MIDI
 - **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
 
 ### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
@@ -1411,7 +1558,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 **Beschlossen**
 
 - **Fenster bewegen sich (in Arbeit):** Verkleinern fliegt zum Symbol in der Leiste und zurück, Vergrößern, Zurück und Anordnen wachsen an den neuen Platz. Gilt auch für Programme mit eigener Titelleiste. Bedienen geht sofort, mitten in der Bewegung umkehren auch. Bei „Weniger Bewegung“ ist alles gleich da
-- **Fenster einrasten:** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon
+- **Fenster einrasten (gebaut am 31.12.2026):** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon
 - **Eigene Aufteilungen (Vorbild FancyZones):** Man zeichnet sich die Felder für seinen Bildschirm selbst: teilen, ziehen, zusammenlegen, Abstand wählen, mehrere speichern und je Bildschirm eine benutzen. Beim Ziehen mit gedrückter Umschalttaste leuchten die Felder auf, über zwei Felder gezogen nimmt das Fenster beide. Programme merken sich ihr Feld, wenn man will. Zuerst kommt ein Entwurf als Bild
 - **Maus-Helfer (Mini, 30.12.2026: „standardmäßig aus“):** in den Einstellungen unter „Maus“, jeder mit eigenem Schalter und kleiner Vorschau, die erst unter dem Zeiger läuft. Alle sind ab Werk aus
   - **Größer beim Schütteln** (Wunsch, Vorbild KDE Plasma): Wer die Maus schnell hin und her bewegt, sieht den Zeiger weich größer werden und danach wieder schrumpfen. Der Zeiger wird dafür groß gezeichnet und nicht hochgezogen, damit er scharf bleibt
@@ -1423,6 +1570,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
   - **Mit Windows:** Es soll mit dem echten Mouse Without Borders aus den PowerToys zusammenarbeiten, mit dessen Schlüssel und dem Namen des PCs. Das Protokoll steht offen im [Quelltext](https://github.com/microsoft/PowerToys/tree/main/src/modules/MouseWithoutBorders), Lizenz MIT. Wir schreiben es in Rust selbst. Microsoft kann es ändern, darum steht dabei, mit welcher Fassung es geprüft ist
   - **Sicher:** nur im eigenen Netz, das als „Privat“ gilt, die Firewall öffnet dafür nur, solange es an ist. Man sieht immer, wenn ein anderer PC steuert. Sperrbildschirm, Anmelden und Fragen nach Administratorrechten nimmt NyuOS von dort nicht an
 - **Eigene Vorlagen unter „Neu“ (Vorbild New+, Mini, 30.12.2026):** Rechtsklick, Neu zeigt neben den üblichen Dateiarten die eigenen Vorlagen: Dateien, ganze Ordner und Verknüpfungen. In den Einstellungen stellt man sie ein: hinzufügen, ordnen, umbenennen, eigener Ordner dafür (auch einer, der abgeglichen wird), Dateiendung zeigen oder nicht, übliche Einträge ausblenden. Im Namen gehen Datum, Uhrzeit, Name des Ordners und Umgebungsvariablen als anklickbare Bausteine, dieselben wie beim Umbenennen. Danach steht der Name gleich zum Ändern bereit
+  - **Fertig (31.12.2026):** Untermenü „Neu“ in „Dateien“, Seite „Vorlagen unter „Neu““ in den Einstellungen (`ordner/src/templates.rs`, `einstellungen/src/models.rs`). **Offen:** auf dem Schreibtisch, dessen Menü der Kernel zeigt; dieselben Bausteine beim Umbenennen mehrerer Dateien, das es noch nicht gibt
 - **Bildschirme steuern (Vorbild Power Display, Mini, 30.12.2026):** Helligkeit, Kontrast, Lautstärke und Eingang des Monitors selbst, ohne dessen Knöpfe. Die Regler stehen in Einstellungen, Bildschirm, bei jedem Bildschirm, Helligkeit auch im Kontrollzentrum, wahlweise für alle zusammen. Beim Verknüpfen mehrerer Bildschirme lassen sich einzelne ausnehmen
   - **Profile** wie „Spielen“ oder „Abends“, die auch mit Hell und Dunkel nach Uhrzeit, Nachtlicht und Spielmodus wechseln
   - **Weg:** DDC/CI über das Bildschirmkabel, dafür braucht jeder Grafiktreiber einen Zugang zu dieser Leitung. In einer VM geht das nicht, geprüft wird es an echten Monitoren
@@ -1438,23 +1586,23 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 - **Stream Deck als Zusatz (Mini, 30.12.2026):** nicht ab Werk dabei, sondern zum Nachinstallieren. Grundlage soll ein offenes Projekt sein. Am besten passt [OpenDeck](https://github.com/nekename/OpenDeck) (nachgesehen am 30.12.2026: Rust, GPL-3.0, wird gepflegt, hat eine Fassung für Windows und kann viele der Erweiterungen von Elgato)
   - **Weg 1:** OpenDeck läuft unverändert unter NyuOS. Dafür fehlen noch WebView2 (steckt auch hinter UwUMail) und direkter Zugriff auf USB-HID für Programme. Als eigenes Paket stört die GPL-3.0 nicht
   - **Weg 2, falls das nicht reicht:** eine eigene Seite auf Grundlage der Bibliothek [elgato-streamdeck](https://github.com/OpenActionAPI/rust-elgato-streamdeck) (Rust, MPL-2.0), als Teil außerhalb des Kerns
-  - NyuOS legt eigene Aktionen dazu: Programm oder Arbeitsbereich öffnen, Soundboard, Regler für jedes Programm, Mikrofon stumm, Wach bleiben, Bildschirmprofil
+  - NyuOS legt eigene Aktionen dazu: Programm oder Arbeitsbereich öffnen, Soundboard, Regler für jedes Programm, Mikrofon stumm, Wach halten, Bildschirmprofil
   - Erweiterungen sind fremde Programme und bekommen nur die Rechte, die man ihnen gibt. Testgerät: noch offen
-- **Umgebungsvariablen:** eigene Seite im Admin Center, für das eigene Konto und für den ganzen PC (nur als Administrator). `PATH` steht als Liste, jeder Ordner eine Zeile, mit Verschieben und einem Hinweis, wenn es einen Ordner nicht gibt. Profile fassen mehrere zusammen und lassen sich an- und ausschalten. Jede Änderung lässt sich zurücknehmen. Die Suche findet die Seite unter „Umgebungsvariablen“ und „PATH“
-- **Hosts-Datei:** eigene Seite im Admin Center (Mini, 30.12.2026). Jede Zeile ist ein Eintrag mit Adresse, Namen, Notiz und Schalter, Ausschalten setzt nur ein `#` davor. Falsche Adressen und doppelte Namen fallen beim Tippen auf. Vor dem Speichern wird der alte Stand gesichert, eigene Kommentare und die Reihenfolge bleiben erhalten. Ändern darf nur ein Administrator, gelten soll es sofort und ohne Neustart
-- **Greifen und verschieben:** Starttaste halten und ein Fenster irgendwo anfassen: links ziehen verschiebt, rechts ziehen ändert die Größe an der nächsten Ecke. Beim Loslassen geht das Startmenü nicht auf. Einrasten geht dabei auch. In Spielen und bei allem, was den Bildschirm füllt, wirkt es nicht (Mini, 30.12.2026), weitere Programme lassen sich ausnehmen. Alt statt der Starttaste ist wählbar, aber nicht ab Werk: Alt und Ziehen brauchen Photoshop, Premiere und Blender selbst
+- **Umgebungsvariablen (gebaut am 31.12.2026, samt `setx`, offen: Profile):** eigene Seite im Admin Center, für das eigene Konto und für den ganzen PC (nur als Administrator). `PATH` steht als Liste, jeder Ordner eine Zeile, mit Verschieben und einem Hinweis, wenn es einen Ordner nicht gibt. Profile fassen mehrere zusammen und lassen sich an- und ausschalten. Jede Änderung lässt sich zurücknehmen. Die Suche findet die Seite unter „Umgebungsvariablen“ und „PATH“
+- **Hosts-Datei (gebaut am 31.12.2026):** eigene Seite im Admin Center (Mini, 30.12.2026). Jede Zeile ist ein Eintrag mit Adresse, Namen, Notiz und Schalter, Ausschalten setzt nur ein `#` davor. Falsche Adressen und doppelte Namen fallen beim Tippen auf. Vor dem Speichern wird der alte Stand gesichert, eigene Kommentare und die Reihenfolge bleiben erhalten. Ändern darf nur ein Administrator, gelten soll es sofort und ohne Neustart
+- **Greifen und verschieben (gebaut am 31.12.2026, offen: Alt als Wahl und eine Ausnahmeliste):** Starttaste halten und ein Fenster irgendwo anfassen: links ziehen verschiebt, rechts ziehen ändert die Größe an der nächsten Ecke. Beim Loslassen geht das Startmenü nicht auf. Einrasten geht dabei auch. In Spielen und bei allem, was den Bildschirm füllt, wirkt es nicht (Mini, 30.12.2026), weitere Programme lassen sich ausnehmen. Alt statt der Starttaste ist wählbar, aber nicht ab Werk: Alt und Ziehen brauchen Photoshop, Premiere und Blender selbst
 - **Text vom Bildschirm lesen (Vorbild Text Extractor, Mini, 30.12.2026):** Starttaste+Umschalt+T, Bereich ziehen, der Text liegt in der Zwischenablage. Dieselbe Erkennung wie in „Bildschirmfoto“, alles bleibt auf dem PC. Danach zeigt eine kleine Karte den Text, zum Nachbessern oder Öffnen im Editor. QR-Codes und Tabellen erkennt sie auch, private Fenster bleiben schwarz
-- **Registrierungsvorschau (Mini, 30.12.2026):** im Admin Center. Eine `.reg`-Datei zeigt vor dem Eintragen, was sie ändert: links der Text mit Farben, rechts jeder Schlüssel mit altem und neuem Wert. Löschen ist rot, Heikles wie Autostart, Dienste und Sicherheit steht oben. Einzelne Zeilen lassen sich abwählen, der alte Stand wird vorher gesichert. Ein Doppelklick auf eine `.reg`-Datei öffnet diese Ansicht, statt nur Ja oder Nein zu fragen
-- **Immer vorn:** Starttaste+Strg+T (wie bei den PowerToys, denn Umschalt+T liest Text; Mini hatte zuerst Umschalt+T genannt) heftet das vordere Fenster an, noch einmal löst es wieder. Man sieht am Rand, dass es angeheftet ist
-- **Wach bleiben:** Kachel mit einer Tasse im Kontrollzentrum. Solange sie an ist, geht der Bildschirm nicht aus und der PC nicht in den Ruhezustand. Wahlweise für 30 Minuten, 2 Stunden oder bis man sie ausschaltet. Von Hand sperren geht weiter. Ein Zeichen in der Leiste erinnert daran. Nach einem Neustart ist sie aus
-- **Farbpipette überall:** Starttaste+Umschalt+C, mit Lupe um den Zeiger. Ein Klick kopiert den Farbcode, die letzten Farben bleiben zur Auswahl. Dieselbe Pipette wie in „Bildschirmfoto“ und „Malen“
-- **Befehle in der Suche:** Die Suche mit Starttaste+Leertaste findet auch Befehle, zum Beispiel „Sperren“, „Dunkel“, „WLAN aus“ oder „Papierkorb leeren“. Kein eigenes Fenster dafür. Was löscht oder ausschaltet, fragt vorher Dazu alles aus PowerToys Run und der Befehlspalette (Mini, 30.12.2026): offene Fenster, laufende Programme beenden, Dienste, Einstellungen, Registry, Rechnen und Umrechnen, Datum und Kalenderwoche, Prüfsummen, GUID, Base64, eigene Adresse im Netz und `>` für einen Befehl in der Konsole. Was gemeint ist, erkennt die Suche selbst, Kürzel davor sind möglich und nie nötig. Jede Quelle lässt sich ausschalten. Eine Suche im Internet passiert nur, wenn man sie auswählt
-- **„Meintest du …?“ in der Konsole:** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn. Bei Befehlen, die löschen oder überschreiben, steht er nur zum Nachbessern in der Zeile
+- **Registrierungsvorschau (Mini, 30.12.2026, gebaut am 31.12.2026 samt `reg import`, `reg export` und `regedit /s`, offen: die ganze Registry als Baum durchsehen):** im Admin Center. Eine `.reg`-Datei zeigt vor dem Eintragen, was sie ändert: links der Text mit Farben, rechts jeder Schlüssel mit altem und neuem Wert. Löschen ist rot, Heikles wie Autostart, Dienste und Sicherheit steht oben. Einzelne Zeilen lassen sich abwählen, der alte Stand wird vorher gesichert. Ein Doppelklick auf eine `.reg`-Datei öffnet diese Ansicht, statt nur Ja oder Nein zu fragen
+- **Immer vorn (gebaut am 31.12.2026):** Starttaste+Strg+T (wie bei den PowerToys, denn Umschalt+T liest Text; Mini hatte zuerst Umschalt+T genannt) heftet das vordere Fenster an, noch einmal löst es wieder. Man sieht am Rand, dass es angeheftet ist
+- **Wach halten (gebaut am 31.12.2026):** Kachel mit einer Tasse im Kontrollzentrum. Solange sie an ist, geht der Bildschirm nicht aus und der PC nicht in den Ruhezustand. Wahlweise für 30 Minuten, 2 Stunden oder bis man sie ausschaltet. Von Hand sperren geht weiter. Ein Zeichen in der Leiste erinnert daran. Nach einem Neustart ist sie aus
+- **Farbpipette überall (gebaut am 31.12.2026):** Starttaste+Umschalt+C, mit Lupe um den Zeiger. Ein Klick kopiert den Farbcode, die letzten Farben bleiben zur Auswahl. Dieselbe Pipette wie in „Bildschirmfoto“ und „Malen“
+- **Befehle in der Suche (gebaut am 31.12.2026, offen: laufende Programme beenden, Dienste, Registry, Umrechnen von Einheiten und Währungen, „WLAN aus“, sobald es WLAN gibt, und Quellen einzeln abschalten):** Die Suche mit Starttaste+Leertaste findet auch Befehle, zum Beispiel „Sperren“, „Dunkel“, „WLAN aus“ oder „Papierkorb leeren“. Kein eigenes Fenster dafür. Was löscht oder ausschaltet, fragt vorher Dazu alles aus PowerToys Run und der Befehlspalette (Mini, 30.12.2026): offene Fenster, laufende Programme beenden, Dienste, Einstellungen, Registry, Rechnen und Umrechnen, Datum und Kalenderwoche, Prüfsummen, GUID, Base64, eigene Adresse im Netz und `>` für einen Befehl in der Konsole. Was gemeint ist, erkennt die Suche selbst, Kürzel davor sind möglich und nie nötig. Jede Quelle lässt sich ausschalten. Eine Suche im Internet passiert nur, wenn man sie auswählt
+- **„Meintest du …?“ in der Konsole (gebaut am 31.12.2026):** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn, die Tabulatortaste holt ihn zum Nachbessern in die Zeile. Befehle, die löschen oder überschreiben, nennt sie nur
 - **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
 - **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist
 - **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
-- **Bildgröße ändern (Mini, 30.12.2026: „ganz wichtig“):** Rechtsklick auf ein Bild oder viele in „Dateien“. Feste Größen wie Klein, Mittel und Groß, eigene in Pixeln, Prozent oder Zentimetern, einpassen, füllen oder strecken. Dazu Format und Qualität mit der geschätzten Dateigröße. Ab Werk entsteht eine Kopie, das Original bleibt. Aufnahmedaten bleiben oder kommen auf Wunsch weg. Dieselbe Rechnung nutzen „Malen“ und „Fotos“
-- **Hochskalieren (Mini, 30.12.2026):** im selben Fenster, 2-, 3- oder 4-fach, mit Vorher und Nachher zum Schieben. Drei Wege:
+- **Bildgröße ändern (Mini, 30.12.2026: „ganz wichtig“, gebaut am 31.12.2026):** Rechtsklick auf ein Bild oder viele in „Dateien“. Feste Größen wie Klein, Mittel und Groß, eigene in Pixeln, Prozent oder Zentimetern, einpassen, füllen oder strecken. Dazu Format und Qualität mit der geschätzten Dateigröße. Ab Werk entsteht eine Kopie, das Original bleibt. Aufnahmedaten bleiben oder kommen auf Wunsch weg. Offen: dieselbe Rechnung in „Malen“ und „Fotos“, WebP und TIFF schreiben, bewegte GIFs
+- **Hochskalieren (Mini, 30.12.2026, „Scharf“ und „Pixelbild“ gebaut am 31.12.2026):** im selben Fenster, 2-, 3- oder 4-fach, mit Vorher und Nachher zum Schieben. Offen ist das KI-Modell. Drei Wege:
   - **Scharf** ist ab Werk gewählt und kommt ohne KI aus: ein gutes Rechenverfahren, das Kanten glatt hält. Geht auf jedem PC
   - **Pixelbild** vergrößert ohne Weichzeichnen, für Pixel-Grafik und alte Spiele
   - **KI-Modell:** Wer mag, legt ein eigenes Modell als ONNX-Datei dazu. Es läuft nur auf dem PC, in einem Prozess ohne Rechte und ohne Netz, erst auf dem Prozessor mit ehrlicher Restzeit, auf der Grafikkarte, sobald das für Programme geht. NyuOS bringt keines mit, bis eines mit passender Lizenz ausgesucht ist. Die Laufzeit ist dieselbe wie bei der Texterkennung. Modelle zum Entrauschen und für „Hintergrund entfernen“ kommen später auf demselben Weg dazu
@@ -1469,6 +1617,8 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 **Gibt es schon oder steht woanders im Plan:** Regler für jedes Programm, Spielmodus, Fokus, Suche wie Spotlight, Verlauf der Zwischenablage, Hell und Dunkel nach Uhrzeit, Lineal und Text lesen („Bildschirmfoto“)
 
 ### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
+
+**Der Rechner ist am 31.12.2026 gebaut:** `os/windows/rechner`, Ansicht in `os/rechenblatt`, Rechenkern in `os/rechenwerk`. `os/blatt` hält Knöpfe, Felder und Menüs für alle weiteren Programme bereit. Offen: die Suche auf denselben Rechenkern umstellen, der Zusatzbeitrag der eigenen Krankenkasse, Sachsen, private Krankenversicherung und Minijobs beim Gehalt, und die Lohnsteuer 2027, sobald der amtliche Ablaufplan dafür endgültig ist. Bis dahin steht dabei, dass sie noch nach 2026 rechnet.
 
 Ein Taschenrechner, auf jedem NyuOS dabei.
 
@@ -1490,7 +1640,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 
 ### Bildschirmfoto (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
-NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
+**Gebaut am 31.12.2026:** Aufnehmen, Bearbeiten, Verlauf, Messen, Anheften, Mauszeiger und Verzögerung. Der Kernel macht das Bild (`kernel/src/desktop/capture.rs`), das Programm liegt in `os/windows/bildschirmfoto`, Ansicht und Werkzeuge in `os/bildblatt`. Offen: lange Seite, fester Ordner mit eigenem Kürzel, „Teilen“, Text lesen (O1), Video und GIF (9.2a), Felder für Kennwörter leer lassen und die Frage an andere Programme, die den Bildschirm aufnehmen wollen.
 
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
@@ -1513,6 +1663,8 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 ### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
+
+**Gebaut am 31.12.2026:** `os/windows/malen`, alles Zeichnen und Rechnen in `os/malblatt`. Offen: Druck und Neigung vom Stift (G2), Gesten mit Fingern, einen Bereich auswählen, Farbe auf eine Fläche ziehen, Schärfen, Photoshop-Pinsel (`.abr`), Zeitraffer (9.2a) und Hintergrund entfernen bei Fotos.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
 - **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
@@ -1566,6 +1718,36 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
   - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
 
+### „News“: Feeds lesen (Wunsch vom 31.12.2026)
+
+Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: „Nachrichten“ klänge nach SMS vom Handy. Alles hier hat Mini am 31.12.2026 zugesagt. Zuerst kommt ein klickbarer Entwurf.
+
+- **Beliebige Adresse einfügen:** Die App findet den Feed selbst, auch bei YouTube-Kanälen, Podcasts, Blogs und neuen Versionen auf GitHub. Findet sie keinen, sagt sie das. Kein Konto, keine Sortierung nach Vorlieben, die Reihenfolge ist die Zeit
+- **Mitteilungen** bei neuen Beiträgen, je Quelle an oder aus. Beim ersten Hinzufügen gilt alles Vorhandene als bekannt, sonst kämen hundert auf einmal. „Nicht stören“ und Fokus gelten
+- **Tageszeitung:** zur Wunschzeit eine Zusammenstellung statt vieler einzelner Meldungen. Sie hat ein Ende, dann steht da „Du bist durch“
+- **Wörter:** nur melden, wenn eines vorkommt, oder Beiträge damit ausblenden, zum Beispiel Spoiler. Je Quelle oder für alle, mit derselben Mustersuche wie im Editor
+- **Doppeltes zusammenfassen:** Schreiben mehrere Quellen über dasselbe, steht es auf einer Karte mit allen Quellen. Gerechnet wird auf dem PC. Im Zweifel bleiben zwei Beiträge getrennt
+- **Ruhig lesen:** nur Text und Bilder, auch ohne Internet, vorlesen lassen. Vorlesen braucht eine Stimme auf dem PC. Podcasts laufen im Player und merken sich die Stelle
+- **Automationen:** „Neuer Beitrag“ wird ein Auslöser, mit Quelle, Titel, Adresse und Text als Werten. Damit geht zum Beispiel eine Nachricht nach Discord
+- **Umziehen:** Abos als OPML übernehmen und mitnehmen
+- **Widgets** auf dem Schreibtisch und dem Sperrbildschirm (6.14): neueste Beiträge, eine Quelle oder die Tageszeitung. Auf dem Sperrbildschirm nur, was man dafür freigibt, öffnen erst nach dem Entsperren
+- **Seiten ohne Feed beobachten:** eine Stelle auf einer Webseite markieren, etwa einen Preis, „Ausverkauft“ oder eine Terminliste. Ändert sie sich, kommt eine Meldung mit vorher und nachher. Sperrt eine Seite automatische Abrufe, steht das da, umgangen wird es nicht. Ist die Stelle nach einem Umbau nicht mehr zu finden, sagt die App auch das
+- **Später lesen und behalten:** Gemerktes bleibt samt Bildern auf dem PC, auch wenn die Seite es löscht, und lässt sich in die Ideenfläche legen
+- **In der Suche:** Starttaste+Leertaste findet alles, was im Reader war, nach Titel und Text
+- **Ordner mit eigenen Regeln:** „Technik“ meldet sofort, „Lokales“ kommt nur in die Tageszeitung. Eine Quelle übernimmt die Regeln ihres Ordners, bis man sie selbst ändert
+- **Aufräumen helfen:** zeigt Quellen, die kaputt oder seit Monaten still sind, und solche, die viel schicken und nie gelesen werden. Gerechnet wird nur auf dem PC, abbestellt wird nie von selbst
+- **Newsletter:** Newsletter aus „Mail“ stehen in „News“ und nicht mehr zwischen den Mails. In „Mail“ bleiben sie auffindbar
+- **Abgleich zwischen den eigenen PCs:** Abos, Gelesenes und Gemerktes über das eigene NAS, ohne fremden Dienst
+- **Übersetzen:** Beiträge in fremden Sprachen auf Deutsch lesen, auf dem PC gerechnet. Das Original ist immer einen Klick entfernt
+- **Mello (Mini, 31.12.2026):** ab Werk aus, über dieselbe Verbindung wie überall (M1), auch mit eigenem Server
+  - **Feeds finden:** „Nachrichten zu Technikthemen“ sagen oder tippen, Mello schlägt Quellen vor, man wählt aus. Vor dem Anzeigen ruft die App jeden Vorschlag ab: Nur echte Feeds mit neuen Beiträgen erscheinen, mit Sprache und wie oft etwas kommt. Erfundene Adressen fallen so heraus. Abonniert wird nie von selbst
+  - Dazu lange Beiträge zusammenfassen, Fragen dazu beantworten und die Tageszeitung nach Themen ordnen. Unter jeder Zusammenfassung stehen die Quellen
+  - Beiträge sind fremder Text. Steht darin ein Befehl an eine KI, führt Mello ihn nicht aus. Sie liest hier nur und kann nichts ändern oder verschicken
+  - Bei einer KI im Internet steht vorher da, welche Texte dorthin gehen
+- **Privat und sicher:** Abgerufen wird direkt bei der Quelle, niemand sonst erfährt, was man liest. Feeds sind fremder Inhalt: Skripte, Zählbilder und eingebettete Rahmen fallen weg, Bilder lädt sie erst beim Lesen, Adressen ins eigene Netz nimmt sie nur, wenn man sie selbst eingetippt hat
+- **Sparsam:** fragt nur nach Änderungen (`ETag`, `If-Modified-Since`), hält Wartezeiten der Quellen ein und pausiert bei Akku und getaktetem Netz
+- **Schritte:** NW1 Entwurf (freigegeben am 31.12.2026, genau so bauen; Bilder `news-*.png` im Design-Repo unter `entwuerfe/2026-12-31`), NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
+
 ### Home Assistant und Widgets (Wunsch vom 30.12.2026)
 
 - **Verbinden:** NyuOS findet Home Assistant im eigenen Netz, weil es sich dort selbst ankündigt (mDNS). Die Adresse geht auch von Hand. Anmelden läuft über die Seite von Home Assistant, das Kennwort sieht NyuOS nie. Der Zugang liegt im Speicher aus P2 und lässt sich in Home Assistant jederzeit zurücknehmen
@@ -1575,17 +1757,21 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Größe in Stufen, sie rasten aneinander ein. Fenster liegen immer darüber
   - Auf dem Sperrbildschirm zeigen sie nur, was man dafür erlaubt. Schlösser, Tore und Alarm gehen nie ohne Entsperren
 - **Mehr als Home Assistant:** Dieselben Karten zeigen auch Uhr, Timer, Kalender, Wetter, Akku und Musik. Programme dürfen eigene mitbringen, sie laufen in einem eigenen Prozess ohne Rechte
+- **Aktien (Mini, 31.12.2026):** eine Karte mit eigener Merkliste: Kurs, Änderung am Tag und kleiner Verlauf, dazu Fonds, Indizes, Währungen und Krypto. Auf Wunsch eine Mitteilung ab einem Kurs, passende Meldungen kommen aus „News“
+  - Nur ansehen: kein Handel, kein Depot, keine Empfehlung. Neben jedem Kurs steht, von wann er ist, denn freie Kurse kommen oft verspätet
+  - Gestiegen und gefallen zeigen auch Pfeil und Vorzeichen, nicht nur die Farbe
+  - Währungen kommen von der EZB wie im Rechner. Für Aktien ist die Quelle noch offen: Viele freie Anbieter verlangen einen eigenen Zugangsschlüssel und erlauben die Anzeige nur für einen selbst. Vor dem Bauen die Bedingungen nachlesen
 - **In der Suche:** „Licht Büro aus“ als Vorschlag. Kommt mit der Befehlspalette
 - **Der PC in Home Assistant:** auf Wunsch meldet NyuOS an, aus, gesperrt, Akku und was gerade läuft. Ab Werk aus, jede Angabe einzeln. Sperren oder Herunterfahren von dort ist ein eigener Schalter
 - **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
 - **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
 - **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
-- **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und **wartet auf Freigabe**
+- **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und ist **freigegeben (Mini, 31.12.2026)**. Dabei gilt: Die Diagramme bleiben genau so. Helligkeit, Rollladen und Lautstärke sind breite Balken mit demselben Wasser und derselben Linse wie unsere Regler, in der Farbe des Widgets. Beim Schalten breitet sich die Farbe vom Knopf aus, der Knopf zieht sich und schwingt kurz nach
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
-### Ideenfläche (Wunsch vom 30.12.2026)
+### Spark, die Ideenfläche (Wunsch vom 30.12.2026)
 
-Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
+Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Sie heißt **Spark** (Mini, 31.12.2026), vorher „Ideen“. Die Suche findet sie auch unter Canvas, Ideen, Notizen, Kurznotizen, Whiteboard und Pinnwand. Was schon unter „Dokumente\Ideen“ liegt, bleibt erhalten.
 
 - **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
 - **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
@@ -1604,7 +1790,13 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
   - Nicht im Player und nicht für Streams
   - Entwurf **freigegeben** (Mini, 30.12.2026): `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
-- **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+- **Stand 31.12.2026:** Gebaut als „Ideen“ (`os/windows/ideen`, Ansicht in `os/ideenblatt`): Flächen mit Zetteln, Aufgaben, Bildern, Dateien, Zeichnungen, Bereichen und Linien, Eingang, Festhalten, „Heute“, Glücksrad und Suche über alle Flächen. Gespeichert unter „Dokumente\Ideen“. Was noch nicht geht, steht auch nicht im Programm:
+  - Gesprochene Notizen, Ausschnitt vom Bildschirm direkt aus dem Feld zum Festhalten, Vorschau für Links, Text hineinziehen
+  - Erinnerung zu einer Aufgabe als Mitteilung
+  - „Heute“ und das Glücksrad als Widget, nach den Karten auf dem Schreibtisch (6.14)
+  - Zettel und Aufgaben in der Suche von NyuOS, Abgleich zwischen Geräten, KI nach M1
+  - Druck vom Stift, nach G2
+- **Reihenfolge:** erst die Lücken oben, Sprache nach dem Mikrofon-Rest, dann die KI nach M1
 
 ### Tags für Dateien (Wunsch vom 30.12.2026)
 
@@ -1620,6 +1812,10 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
+
+**Tags links nur noch als ein Eintrag (Mini, 31.12.2026):** Bei vielen Tags wird die Seitenleiste zu lang. Dort steht deshalb nur „Tags“. Ein Klick klappt sie auf, ab Werk sind sie zu.
+
+**Stand 31.12.2026:** Eingebaut sind Vergeben, Farben, Umbenennen, Zusammenlegen, Löschen, die Spalte „Tags“, die Seitenleiste, die Suche mit „mit“ und „ohne“ in „Dateien“ und in der großen Suche. Umbenennen, Verschieben, Kopieren, Papierkorb und Rückgängig in „Dateien“ nehmen die Tags mit. Offen sind Untertags, eigene Symbole, „einer davon“, kluge Ordner, das Öffnen-Fenster fremder Programme, Schilder im Suchfeld und das Wiederfinden über Größe und Prüfsumme
 
 **Wo die Tags liegen**
 
@@ -1645,14 +1841,20 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 
 Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die Automationen sind eine eigene App für alle und bauen darauf auf, so wie Power Automate bei Windows.
 
-**AU1: Aufgabenplaner im Admin Center**
+**AU1: Aufgabenplaner im Admin Center (gebaut am 31.12.2026)**
 
-- **Stand:** Der Dienst und die COM-Schnittstelle von Windows laufen schon (`taskschd`), Programme legen darüber Aufgaben an. Es fehlen die Oberfläche und ein Teil der Auslöser
+- **Stand:** Liste, Anlegen, Ändern, Umbenennen, Verlauf, Sichern und Einlesen sind da, dazu `schtasks` mit /query, /create, /delete, /run, /end und /change. Der Dienst kann Leerlauf, Bedingungen zu Strom, Netz und Leerlauf, neue Versuche nach einem Fehler und zufällige Verzögerung
+- **Fehlt noch:** Auslöser für Ereignisse und Wechsel der Sitzung (der Dienst lehnt sie ab), mehrere Auslöser oder Programme in einer Aufgabe bearbeiten, Verzögerung und Wiederholung einstellen, anhalten bei Akkubetrieb, den PC aufwecken, Priorität, Ausgabe des Programms im Verlauf (heute die letzten zehn Ergebnisse), Suche in der Liste
+- **Noch nicht genau:** Meldet der PC seinen Stromstatus nicht, gilt er als am Strom
 - **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
 - **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
-- **Was der Dienst noch lernen muss:** Auslöser für Leerlauf, Ereignisse und Sitzungen, Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, zufällige Verzögerung, Priorität. Heute lehnt er sie ab oder merkt sie nur. Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie
+- **Regel:** Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie. Kann der Dienst etwas nicht, lehnt er die Aufgabe ab
 
-**AU2: App „Automationen“**
+**AU2: App „Automationen“ (erste Fassung gebaut am 31.12.2026)**
+
+- **Stand:** Fläche mit Bausteinen, drei Vorlagen, Probelauf, Verlauf, Rechtefrage beim Einschalten, Läufer und Aufpasser ohne Fenster. Auslöser: Uhrzeit, Anmelden, Ruhe, neue Datei, Laufwerk, Programm, von Hand. Schritte: Öffnen, Befehl, Verschieben, Kopieren, Umbenennen, Papierkorb, Mitteilung, Webseite, Zettel, dazu Wenn und sonst, Für jede Datei, Warten
+- **Fehlt noch:** Tastenkürzel, Stream Deck, Netzwerkwechsel, Sperren, Akkustand, Mail, Discord, Home Assistant, Webhook, KI und „Beschreiben“, Videos und Bilder umwandeln, packen, Arbeitsbereiche, Lautstärke, PowerShell als eigener Baustein, Werte umformen, Wege zusammenführen, „Tag bekommen“ und „Tag setzen“
+- **Noch nicht genau:** Dateien, die ankommen, während der PC aus ist, werden nicht nachgeholt. Mitteilungen und Einplanen gibt es unter Windows noch nicht, das Programm meldet das
 
 - **Fläche mit Bausteinen,** die man mit Linien verbindet, Vorbild n8n. Links der Auslöser, danach die Schritte. Für Einfaches reicht ein Satz: „Wenn das passiert, dann mach das“
 - **Auslöser:** Uhrzeit, Anmelden, Sperren, Datei neu oder geändert, Laufwerk oder Gerät angesteckt, Netzwerk gewechselt, Programm gestartet oder beendet, Akkustand, Tastenkürzel, Stream Deck, Home Assistant, neue Mail, Aufruf über eine Adresse im eigenen Netz (Webhook)
@@ -1666,17 +1868,19 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 - **Gegen Schleifen:** Eine Automation, die sich selbst auslöst, wird angehalten und gemeldet
 - **Läuft im Hintergrund** über den Aufgabenplaner, auch wenn die App zu ist
 
-**AU3: Automationen im Admin Center:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App.
+**AU3: Automationen im Admin Center, fertig am 31.12.2026:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App. Was eine Automation darf, erlaubt weiter nur, wem sie gehört.
 
+- **Node-RED (Mini, 31.12.2026: „das können wir nehmen“):** steht unter Apache-2.0 und passt gut zu Home Assistant. Es braucht Node.js auf NyuOS und läuft als eigener Prozess. Bis Node.js läuft, bleiben die eigenen Automationen, und der freigegebene Entwurf gilt weiter
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
+- **Einfaches aus n8n soll hier auch gehen (Mini, 31.12.2026):** Wir schauen uns an, was die einfachen Bausteine tun, und bauen sie selbst nach, so wie bei Windows. Zuerst Zeitplan, Webhook, HTTP-Anfrage, Wenn/Sonst, Auswahl, Zusammenführen, Warten, Felder setzen, Filtern, Sortieren, Schleife, Dateien, Mail und Feeds. Dazu kommen die einfachen Ausdrücke in `{{ }}`. Grundlage sind die öffentliche Anleitung, exportierte Abläufe und das Verhalten, nie der Quellcode von n8n. Zugangsdaten stehen in einem Export nicht drin, danach fragt NyuOS beim Einlesen
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
 - **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
-### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
+### Verbindungen: Remotedesktop und SSH in einem Programm (Wunsch vom 25.12.2026, erweitert am 30. und 31.12.2026)
 
-Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem Windows zusammenpassen.
+Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Connections“. Die Suche findet es auch unter Remotedesktop, RDP, SSH und Konsole. Bildschirme laufen über RDP, damit sie mit echtem Windows zusammenpassen, Server über unser eigenes `ssh`.
 
-**Das Programm „Remotedesktop“ (wie `mstsc`):**
+**Bildschirme (wie `mstsc`):**
 
 - **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
 - `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
@@ -1687,15 +1891,37 @@ Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem 
 - Kennwörter liegen im Speicher aus P2, nie in der `.rdp`-Datei
 - **Schutz:** nur mit Anmeldung vor dem Verbindungsaufbau (NLA) und TLS. Ein unbekanntes Zertifikat wird einmal gezeigt und gemerkt, ändert es sich, warnt NyuOS deutlich. Was vom anderen Rechner kommt, wird in einem eigenen Prozess ohne Rechte entpackt
 
+**Server über SSH (Mini, 31.12.2026):**
+
+- **RD3:** SSH-Verbindungen stehen als Karten neben den anderen und gehen als Tab, eigenes Fenster oder im Vollbild auf. Grundlage ist unser `ssh` (`os/ssh`)
+- Daneben auf Wunsch die Dateien des Servers (SFTP, auch hineinziehen, auf Wunsch als Administrator), Tunnel zum Ein- und Ausschalten und gemerkte Befehle. Ein Befehl steht nach dem Klick nur da, los geht er erst mit Enter
+- Schlüssel erstellen, einlesen und je Server wählen. Der geheime Teil liegt im Speicher aus P2
+- Beim ersten Mal zeigt NyuOS den Fingerabdruck. Ändert er sich, wird gewarnt und nichts geschickt
+- Über einen anderen Server hindurch verbinden (ProxyJump)
+- Alte Listen einlesen: `.rdp`, `.rdg`, die `config` von OpenSSH, PuTTY, KiTTY, UwURDP und UwUSSH
+- **Vorbild sind Minis eigene Programme UwURDP und UwUSSH**, die ohnehin zusammen sollen. Ihr Code steht unter GPL-3.0-only. Vor dem Übernehmen klären, ob Mini die Teile auch unter GPL-2.0-or-later freigibt, und fremde Beiträge und Bibliotheken darin einzeln prüfen. UwURDP nutzt IronRDP
+
 **NyuOS fernsteuern lassen:**
 
 - **RD2:** ab Werk aus. Anschalten in den Einstellungen unter System, dann verbindet sich jeder RDP-Client, auch `mstsc` von Windows und die Apps auf Handy und Tablet
-- Man meldet sich mit dem eigenen Benutzer an und findet seine Sitzung, wie man sie verlassen hat. Der Bildschirm am Gerät ist solange gesperrt
+- Ein anderer Benutzer bekommt seine eigene Sitzung. Wer am Gerät sitzt, arbeitet dabei weiter
+- **Ist derselbe Benutzer dort schon angemeldet, wählt man (Mini, 31.12.2026):**
+  - **Übernehmen:** Die Sitzung wandert mit allen offenen Programmen herüber, das Gerät dort ist gesperrt
+  - **Gleichzeitig:** Dort bleibt alles an und zu sehen, beide steuern dieselbe Sitzung
+- **Hat das Gerät mehrere Bildschirme, wählt man dazu:** „Passend“ (ein Bildschirm in der eigenen Größe, alle Fenster rücken darauf), „Einzeln“ (oben umschalten) oder „Alle“ (verkleinert nebeneinander). Beides lässt sich während der Verbindung ändern. Nach dem Trennen stehen die Fenster wieder wie vorher
+- `mstsc` und andere fremde Programme kennen diese Wahl nicht. Für sie fragt NyuOS nach dem Anmelden im übertragenen Bild. In den Einstellungen lässt sich auch eine feste Antwort wählen
 - Nur mit NLA und TLS, nur für ausgewählte Benutzer, ab Werk nur im eigenen Netz. Zu viele falsche Versuche sperren den Absender für eine Weile. Eine Anzeige in der Leiste zeigt, wer verbunden ist, ein Klick trennt
 - Schnell bleibt es durch Übertragen nur der geänderten Teile, bei Video mit H.264 (hängt an 9.2a)
-- **Hilfe geben:** jemanden mit Code einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen. Kommt nach RD2
+- **RD4, Hilfe geben:** jemanden einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen und einer Rückfrage, bevor es losgeht. Kommt nach RD2. **Ohne Server dazwischen (Mini, 31.12.2026):**
+  - **Im selben Netz** reicht ein kurzer Code, die PCs finden sich selbst
+  - **Übers Internet** schickt man eine Einladung und bekommt eine Antwort zurück, über irgendeinen Chat. Darin stehen Adressen, Fingerabdruck und ein Geheimnis für dieses eine Mal. Ein kurzer Code allein reicht nicht, denn ohne Server kann ihn niemand auflösen
+  - Versucht werden IPv6, eine Freigabe im Router (PCP, NAT-PMP, UPnP, nur nach Rückfrage und nur für die Dauer) und das Durchstoßen von beiden Seiten
+  - **Ehrlich:** Das geht nicht an jedem Anschluss, vor allem wenn der Anbieter sich eine IPv4-Adresse unter vielen Kunden teilt und IPv6 fehlt. Dann sagt NyuOS das und schlägt ein VPN vor. Einen eigenen Server betreiben wir dafür nicht
+- **Dieselbe Technik für Cove (Mini, 31.12.2026):** Auch die Bildschirme der VMs laufen darüber, mit einem direkten Kanal zwischen PC und VM statt übers Netz. So gehen dort Zwischenablage, Ton, Dateien und freie Größe auf dieselbe Weise. Vor und während der Installation bleibt das einfache Bild der VM
 
 **Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
+
+**Entwurf:** `entwuerfe/2026-12-31/verbindungen*.png` in NyuOS-Design, dort auch klickbar. Die Bildschirme gefallen Mini (31.12.2026, „das können wir dann so approven“), SSH kam danach dazu und wird noch gezeigt. Darin sind auch: einen schlafenden PC aufwecken, Verbindungen als Tabs, die man als eigenes Fenster herauszieht, „Was mitkommt“ je Verbindung, eine sichtbare Anzeige bei offenem Ordner, Mikrofon oder Kamera, und eine Warnung bei fremden `.rdp`-Dateien
 
 **Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
 
@@ -1711,13 +1937,13 @@ Eine Funktion, die Erfolg meldet und nichts tut, führt Programme in die Irre. S
 
 Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig, rund 1017 sagen ehrlich ab, rund 337 feste Antworten sind harmlos. Der Kernel und Funktionen, die nur einen Teil tun, sind noch nicht durchgesehen. Die Reihenfolge:
 
-1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig), `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `_set_invalid_parameter_handler`, `_set_purecall_handler`, `_register_thread_local_exe_atexit_callback`, `Beep`
-2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten)
-3. **Warten:** `MsgWaitForMultipleObjectsEx`, `CoWaitForMultipleHandles`, Gruppen bei `CreateThreadpoolWork`
-4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetNumberFormat` und Verwandte antworten immer deutsch
-5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`, `CertControlStore`, `SHQueryUserNotificationState`, `FlashWindow`
-6. **Fehler abfangen:** `_set_se_translator`, `signal`
-7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`
+1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig). Fertig am 31.12.2026: `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `Beep`, `_register_thread_local_exe_atexit_callback`, `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `_set_invalid_parameter_handler`, `_set_purecall_handler`
+2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten), fertig am 31.12.2026
+3. **Warten:** `CoWaitForMultipleHandles`. Fertig am 31.12.2026: `MsgWaitForMultipleObjectsEx`, `GetQueueStatus` und der ganze Vorrat an Threads (`CreateThreadpool` mit Gruppen, Vorrang und Dateien)
+4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetTimeFormat`, `GetNumberFormat`, `GetCurrencyFormat` und `GetCalendarInfo` kennen 60 Sprachen mit Land, fertig am 31.12.2026. Andere Kalender als der gregorianische fehlen, und die Oberfläche selbst gibt es nur auf Deutsch
+5. **Meldungen:** `SHChangeNotify`. Fertig am 31.12.2026: Tongeräte, Lautstärke und die eigene Tonsitzung (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`, `IAudioSessionEvents`), `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
+6. **Fehler abfangen:** `_set_se_translator`, `signal`, fertig am 31.12.2026
+7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`, fertig am 31.12.2026
 8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen
 
 Danach die großen ehrlichen Lücken: Direct3D und DXGI, Media Foundation, `SendInput` und Raw Input, `DwmSetWindowAttribute`, WebSockets in WinHTTP, `Cred*`, Eingabemethoden, Typbibliotheken.
@@ -2404,7 +2630,7 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
 - **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
-  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt. Zum Testen da: HERO8 Black, wahrscheinlich auch eine HERO9 (Mini, 31.12.2026)
   - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
   - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
   - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
@@ -3272,7 +3498,7 @@ Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf
 |---|---|---|
 | Dienst „Drucken“ | eigener Prozess mit wenig Rechten | Warteschlange, Aufträge, Zustand. Ein Absturz verliert höchstens den laufenden Auftrag |
 | Suche | gemeinsam mit „Teilen“ (D1) | mDNS: `_ipp._tcp` und `_ipps._tcp` für Drucker, `_uscan._tcp` und `_uscans._tcp` für Scanner |
-| Drucken | IPP | nach [IPP Everywhere](https://pwg.org/ipp/everywhere.html), dazu die Eigenheiten von AirPrint und Mopria. Der Drucker sagt, welche Formate er nimmt: PDF direkt, sonst rechnet PDFium die Seiten in PWG Raster, Apple Raster oder JPEG um |
+| Drucken | IPP | nach [IPP Everywhere](https://pwg.org/ipp/everywhere.html), dazu die Eigenheiten von AirPrint und Mopria. Der Drucker sagt, welche Formate er nimmt: PDF direkt, sonst rechnet `os/pdfblatt` die Seiten in PWG Raster, Apple Raster oder JPEG um |
 | Scannen | eSCL über HTTP | Fähigkeiten lesen, Auftrag anlegen, Seiten abholen. WSD als zweites Verfahren für ältere Geräte |
 | USB-Kabel | IPP über USB | dieselben Verfahren, nur durchs Kabel. Braucht Bulk-Übertragung aus 8.2a oder 6.12a, wer zuerst kommt, baut sie |
 | Antworten der Geräte lesen | Prozess ohne Rechte, wie bei fremden Dateien | IPP, XML und Bilder vom Scanner |
@@ -3288,7 +3514,7 @@ Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf
 | [libcups](https://openprinting.github.io/libcups-3.0.0) und PAPPL | Apache 2.0, mit Ausnahme für GPLv2 | Nachschlagewerk für IPP. PAPPL auch als nachgebauter Drucker für die Tests |
 | [TWAIN DSM](https://github.com/twain/twain-dsm) | LGPL | Vermittler zwischen Programm und Scanner, erst mit TWAIN |
 
-PDFium wird auch für die Anzeige von PDFs gebraucht, also nur einmal bauen.
+PDF-Seiten zeichnet `os/pdfblatt`, derselbe Leser wie in der Vorschau von „Dateien“.
 
 **Sicherheit**
 
@@ -3896,6 +4122,10 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
+**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+
+**Auch finden, was nicht installiert ist (Mini, 31.12.2026):** Zusatzfunktionen und eigene Apps, die gerade fehlen, stehen trotzdem in der Suche, hinter allem Installierten. Ihr Symbol ist grau mit gestricheltem Rand, darunter steht „Nicht installiert“ und die Größe. Enter oder ein Klick installiert sie und öffnet sie danach. Braucht es einen Administrator, fragt NyuOS wie immer. Wer „Hyper-V“ sucht, findet so Cove. Was es noch gar nicht gibt, steht nicht in der Suche. Vorher ein Bild, gebaut wird es mit den Zusatzfunktionen
+
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
 ### Was durchsucht werden darf
@@ -3951,10 +4181,10 @@ Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz,
 - **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
 - **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). AVX gibt es seit dem 30.12.2026, dieser erste Teil von O1 ist fertig.
 - **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
-- **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
+- **PDF** zeichnet `os/pdfblatt`, derselbe Leser wie in der Vorschau von „Dateien“.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
 
-**Fehlt noch:** Bildschirmfotos kann NyuOS noch gar nicht. Bis dahin gibt es keinen Ordner „Screenshots“, und die Zeile dafür steht nicht in den Einstellungen.
+**Seit dem 31.12.2026** gibt es Bildschirmfotos und den Ordner „Screenshots“. Die Zeile dafür kommt mit O2 in die Einstellungen.
 
 **Fertig ist es,** wenn O1 auf 50 echten Vorlagen (Scans, Handyfotos, Screenshots, Deutsch und Englisch) mindestens 95 % der Wörter richtig liest und eine Seite auf einem üblichen PC unter 3 Sekunden braucht. Für O2: Neue Scans sind nach der nächsten ruhigen Minute auffindbar, im Spiel und bei Arbeit am PC ist nichts davon zu merken, und ein Prüffall zeigt, dass ein KI-Agent aus einem nicht freigegebenen Ordner nichts erfährt.
 
@@ -4197,7 +4427,7 @@ Alles Sichtbare kommt vorher als Bild.
 
 ## 15. Installation: Auswahl der Zusatzfunktionen
 
-Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nichts ist vorausgewählt.** Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
+Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zusatzfunktionen sind nie vorausgewählt,** nur ein paar Apps, die fast jeder braucht. Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
 
 | Funktion | Vorauswahl | Wenn nicht gewählt |
 |---|---|---|
@@ -4219,11 +4449,58 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
 | Geräte | Stream Deck, Leuchtgeräte |
 
-- **Immer dabei** ist nur, was zum System gehört und kaum Platz braucht: „Dateien“, Einstellungen, Systemmonitor, Konsole, Editor, Rechner, Bildschirmfoto, Fenster einrasten, Immer vorn, Schnellvorschau
+- **Welche Apps dabei sind (Mini, 31.12.2026):** NyuOS hat inzwischen viele eigene Apps, nicht jeder braucht alle. Deshalb drei Stufen:
+
+  | Stufe | Apps | In der Einrichtung |
+  |---|---|---|
+  | Ab Werk drauf | „Dateien“, Einstellungen, Admin Center, Systemmonitor, Konsole, Editor, Bildschirmfoto, dazu Einrasten, Immer vorn und Schnellvorschau | steht nur da, Entfernen geht später in den Einstellungen |
+  | Vorausgewählt | „Fotos“, Player, „Uhr“, „Mail“, sobald es fertig ist | an, abwählbar |
+  | Abgewählt | „News“, Rechner, „Malen“, „Ideen“, „Automationen“, Bildgröße und alles Weitere, das nicht jeder braucht | aus, ein Klick holt es dazu |
+
+  - **Alles lässt sich deinstallieren (Mini, 31.12.2026):** Jeder soll aus NyuOS genau das System machen können, das er haben will. Deshalb geht jede App weg, auch „Dateien“, der Editor oder die Einstellungen
+    - Vor wichtigen Apps steht klar da, was danach nicht mehr geht und welches Programm übernimmt. Ohne „Dateien“ und ohne Ersatz lassen sich zum Beispiel Ordner nicht mehr öffnen
+    - **Niemand sperrt sich aus:** Ein kleiner Kern bleibt, der keine App ist: Kernel, Anmelden, Schreibtisch, Treiber, die Windows-Bibliotheken und „Zusätze“. Dort holt man jede App zurück, auch ohne Internet aus dem Abbild und beim Start aus dem Rettungsmenü
+    - Eigene Dateien und Einstellungen der App bleiben, bis man sie ausdrücklich mitlöscht
+    - Updates bringen Entferntes nie zurück. Andere Programme können eine entfernte App durch ihre ersetzen, zum Beispiel einen anderen Dateimanager
+    - Auch Teile wie Suche, Virenschutz oder Automationen gehen ganz weg, nicht nur aus. Beim Virenschutz steht vorher, was dann ungeschützt ist
+    - Geht erst mit NyuPack: Heute stecken alle Apps fest im Systemabbild. Bis dahin gibt es keinen Knopf dafür
+  - Der **Rechner** ist abgewählt, weil die Suche schon rechnet. Ohne ihn öffnet die Rechner-Taste der Tastatur die Suche
+  - Eine Kachel aus „Wofür nutzt du deinen PC?“ wählt passende abgewählte Apps mit aus, „Zeichnen“ zum Beispiel „Malen“
+  - Vorausgewählt werden nur Apps, nie Funktionen, die etwas mitlesen, sammeln oder ins Internet schicken. Für die gilt weiter die Tabelle oben
+  - Neue eigene Apps sind ab jetzt zuerst abgewählt, bis entschieden ist, dass jeder sie braucht
+  - Fehlt eine App und öffnet man eine passende Datei, bietet NyuOS sie einmal an
 - **Weglassen heißt nicht installiert,** nicht nur ausgeblendet: Die Teile sind Pakete von NyuPack. Nachholen und Entfernen geht jederzeit in den Einstellungen unter „Zusätze“
 - **Bei Bedarf fragt NyuOS einmal:** Wer ein Stream Deck oder ein Tablett ansteckt oder eine passende Datei öffnet, bekommt den Zusatz mit einem Klick angeboten. „Nein“ gilt dauerhaft für dieses Gerät
 - Ohne Internet installiert NyuOS aus dem Abbild, was darin liegt, und holt den Rest später nach. In der Antwortdatei stehen dieselben Gruppen
 - Welche Zusätze ins Abbild kommen und wie die Gruppen genau heißen, entscheidet der Entwurf der Seite
+
+**Erst fragen, wofür der PC ist (Mini, 31.12.2026):** Vor den einzelnen Zusätzen steht „Wofür nutzt du deinen PC?“. Zuerst „Privat“, „Arbeit“ oder „Beides“, dann große Kacheln, beliebig viele zugleich. Eine Kachel wählt die passenden Zusätze, Programme und Einstellungen aus, und man sieht sofort, welche. Die Gruppen oben bleiben für alle, die einzeln wählen.
+
+| Kachel | Bringt mit |
+|---|---|
+| Alltag | Browser, Mail, Briefe und Tabellen, PDF, Drucker, Passwörter |
+| Filme und Musik | Player, Musikdienste, Netflix und Co. als eigene Fenster, Raumklang |
+| Zocken | Steam, Epic Games, Discord, Spielmodus, Controller |
+| Content Creation | OBS, Videoschnitt, Streamer-Modus, eigene Mischung für den Stream, Kamera, Soundboard, Stream Deck. Danach die Frage, wofür: Twitch, YouTube, Kick, TikTok, Podcast oder anderes |
+| Fotos | „Fotos“, Bearbeiten, Farbprofile, Hochskalieren |
+| Zeichnen | „Malen“, Grafiktabletts, iPad als Tablett |
+| Musik machen | ASIO, MIDI, wenig Verzögerung, Musikprogramme |
+| Schule und Studium | Notizen, Büro, Zeiterfassung, Fokus, Texte aus Bildern |
+| Büro | Microsoft Office oder LibreOffice, Teams, Kalender, Fernzugriff, VPN |
+| Programmieren | Git, VS Code, Konsole, Docker, Umgebungsvariablen |
+| 3D und Drucken | Blender, Bambu Studio |
+| Technik und Server | Admin Center ganz, Hosts-Datei, Registrierung, Remotedesktop |
+
+- **Woher die Auswahl kommt:** In Deutschland machen 71 % ihre privaten Büroarbeiten eher am Laptop oder PC, 53 % Verträge, gut ein Drittel Banking und Streaming (Verivox, Juli 2026). 55 % ab 16 Jahren spielen, davon 69 % auch am Laptop und 50 % am Desktop-PC (Bitkom, 2026). Deshalb stehen Alltag, Filme und Zocken vorn. Für Content Creation, Musik machen, 3D und Technik gibt es keine Zahlen, die sind Minis Wunsch oder unser Vorschlag
+- **Anders als Windows:** Dort gibt es sieben Arten, und laut Microsoft steuern sie Tipps, Vorschläge und Werbung. Hier richten sie den PC wirklich ein. Die Wahl löst nie Werbung oder Erinnerungen aus
+- **Niemand sammelt das (Mini, 31.12.2026, wichtig):** Direkt unter der Frage steht gut sichtbar, dass die Auswahl auf diesem PC bleibt, niemand sie sammelt und sie nur dazu da ist, NyuOS passend einzurichten. Das muss auch stimmen: Die Antwort verlässt den PC nie. Beim Herunterladen eines Programms sieht dessen Anbieter wie immer den Abruf
+- **Keine Kachel ist vorausgewählt,** „Überspringen“ ist gleich groß. Was eine Kachel bringt, lässt sich einzeln abwählen, dazu stehen Größe und Hersteller. Doppeltes wird nur einmal installiert
+- **Nur was läuft:** Ein Programm steht erst in einer Kachel, wenn es unter NyuOS geprüft ist. Eine Kachel ohne Inhalt fehlt
+- **„Arbeit“** schlägt „Büro“ vor und trennt auf Wunsch Privates und Arbeit in zwei Konten. Vorgaben einer Firma kommen über die Antwortdatei, nicht über diese Frage
+- **Familie** ist keine Kachel, sondern eine eigene Frage: ob noch jemand den PC benutzt, auch ein Kind mit eigenem Konto
+- Später änderbar in den Einstellungen unter „Zusätze“. Wer dort eine Kachel abwählt, wird gefragt, was davon weg soll
+- **Entwurf der ganzen Ersteinrichtung:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/einrichten*.png`) und ist **freigegeben**, genau so bauen: Hallo, Internet, Laufwerk, Prüfen, Installieren, Konto, Name, Wofür, Apps, Aussehen, Umzug, Schutz, Fertig. Der Satz, dass niemand die Auswahl sammelt, steht direkt unter der Frage „Wofür nutzt du deinen PC?“
+- **Reihenfolge:** erst die Seite „Wofür“ mit den Apps, die es schon gibt. Das Mitinstallieren braucht NyuPack
 
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
@@ -5025,6 +5302,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 - **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
 - `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
 - Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- **Eigener Ersatz für die RSAT-Werkzeuge (Mini, 31.12.2026):** Benutzer und Computer einer Domäne, Gruppenrichtlinien, DNS, DHCP, Zertifikate, Dateidienste, Failovercluster und Server-Übersicht. Jedes ist ein eigenes Extra, lädt sich mit einem Klick und erscheint als Seite im Admin Center. Die Suche findet sie auch unter ihrem Windows-Namen und als `dsa.msc`, `gpmc.msc` oder `dnsmgmt.msc`. Die Werkzeuge selbst sind von Microsoft und kommen nicht mit
 - Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
 
 | Gruppe | Features in Windows | In NyuOS | Stufe |
@@ -5035,7 +5313,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
 | .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
 | Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
-| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als eigene Werkzeuge im Admin Center, einzeln zum Nachladen (Mini, 31.12.2026) | WF2 |
 | Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
 | Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
 | Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
@@ -5052,7 +5330,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
-- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und wartet auf Minis Okay: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
 - Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
 
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
@@ -5097,6 +5375,40 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Fertig ist HV1, wenn** man auf einem echten Hyper-V-Server eine Test-VM starten, sichern und zurücksetzen kann
 
 **Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
+
+**Cove: VMs und Container in einem (Mini, 31.12.2026):** eine Mischung aus Proxmox, Kata Containers und Firecracker, auf dem eigenen Hypervisor. Kommt mit ihm, also ganz weit hinten.
+
+- **Ein Programm für beides:** VMs und Container in einer Liste, mit denselben Knöpfen für Starten, Anhalten, Prüfpunkte, Netz, Speicher und Konsole. Server mit Hyper-V aus HV1 stehen in derselben Liste
+- **Jeder Container in einer eigenen kleinen VM,** mit eigenem kleinem Kern und nur den nötigsten Geräten. So reißt eine Lücke im Container nicht gleich den PC auf. Wer mehr Tempo braucht, lässt eigene, vertraute Container ohne VM auf der Linux-Schicht laufen
+- **Offene Formate:** Abbilder und Verzeichnisse nach OCI, dazu die Schnittstelle von Docker, damit `docker`, Compose und VS Code damit arbeiten. Docker Desktop wird dann für das meiste nicht mehr gebraucht
+- **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
+- **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
+- **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
+- **Entwurf:** `entwuerfe/2026-12-31/cove*.png` in NyuOS-Design, mit Minis Wünschen vom 31.12.2026. Mini gefällt Cove so (31.12.2026), der letzte Wunsch dazu waren die einzelnen Abbilder, eingezeichnet am selben Tag
+- **Nicht ab Werk dabei (Mini, 31.12.2026):** Cove ist eine Zusatzfunktion. Es kommt erst dazu, wenn man es will oder getrennte Bereiche einrichtet
+- **Abbilder (Mini, 31.12.2026):** Bei jedem steht, ob es läuft, zu einem ausgeschalteten Container oder Stapel gehört oder unbenutzt ist, und von wem es gebraucht wird. Jedes lässt sich einzeln löschen, über den Knopf oder per Rechtsklick. Ist es in Benutzung, sagt Cove das vorher. „Unbenutzte löschen“ lässt Abbilder ausgeschalteter Stapel stehen
+- **Zahlen erklären sich selbst:** Türkis ist gerade benutzt, Grau ist zugeteilt und noch frei. Das steht als Legende dabei. Kerne und Speicher lassen sich ziehen oder eintippen, auch „512 MB“
+- **Bildschirm einer VM:** in Cove, in einem eigenen Fenster oder als Vollbild auf dem ganzen Bildschirm. Im Vollbild zeigt die Maus am oberen Rand eine Leiste. Fenster zu heißt nur Fenster zu, die VM läuft weiter
+- **Ausschalten in zwei Stufen:** „Herunterfahren“ beendet sauber, über den Gastdienst oder sonst über ACPI. „Sofort ausschalten“ ist wie Stecker ziehen und fragt vorher nach
+- **Prüfpunkte** bekommen beim Anlegen einen Namen und lassen sich jederzeit umbenennen
+- **USB:** Jedes Gerät wird einzeln ausgewählt, ab Werk ist keins dabei. Ein durchgereichtes Gerät gehört nur der VM, bis man es zurückholt. Die einzige Tastatur und Maus bleiben am PC
+- **Gastdienste:** Cove spricht mit dem [Gastdienst von QEMU](https://www.qemu.org/docs/master/interop/qemu-ga-ref.html): herunterfahren, Uhr stellen und Laufwerke kurz einfrieren, damit Prüfpunkte sauber sind. Bei Windows kommen die virtio-Treiber dazu. Beim Installieren aus einer Windows-ISO richtet Cove beides von selbst mit ein, abwählbar
+  - **Lizenz:** Die Treiber stehen unter einer [freien Lizenz nach Art von BSD](https://raw.githubusercontent.com/virtio-win/kvm-guest-drivers-windows/master/LICENSE), der Gastdienst wird als eigenes Paket geführt, seine Lizenz vor dem Beilegen am Quelltext prüfen
+  - **Unterschrift:** Die öffentlichen Treiber sind [für Windows 10 und neuer von Microsoft bestätigt, aber nicht WHQL-geprüft](https://github.com/virtio-win/virtio-win-pkg-scripts/blob/master/README.md). Ältere sind nur testsigniert, mit Secure Boot laden sie eventuell nicht. Ausprobieren, bevor wir es versprechen
+- **Neue VM:** ein fertiges Linux laden (Debian, Ubuntu, Fedora, Arch, Alpine), eine Datei auswählen (ISO, VHDX, QCOW2, VMDK) oder aus einer Vorlage. Windows lädt Cove nicht, die ISO und die Lizenz bringt man selbst mit (Mini, 31.12.2026)
+- **Vorlagen (Golden Images):** Aus einer eingerichteten VM wird eine Vorlage, daraus entstehen in Sekunden neue. Jede bekommt eigenen Namen, eigene Kennung und eigene Schlüssel, bei Windows über Sysprep. Gleiche Daten liegen nur einmal auf dem Laufwerk, die Vorlage selbst ändert sich nie. Dateien darin prüft der Mensch, Cove kann Persönliches nicht sicher erkennen
+  - **Später über mehrere Server (Mini, 31.12.2026):** Eine Vorlage liegt auf einem Server und lässt sich auf andere Cove-Server verteilen, einzeln oder auf alle. Übertragen wird nur, was dort noch fehlt, verschlüsselt und mit Prüfsumme. Jede Vorlage hat einen Stand, und man sieht, welcher Server welchen hat. Bestehende VMs ändern sich dadurch nie
+  - **Mit Hyper-V-Servern** geht es als Kopie im Format VHDX, nur zwischen passenden VM-Arten (Generation 1 oder 2). Das setzt HV3 voraus und wird vorher an einem echten Server ausprobiert
+- **LXC:** neben Diensten wie bei Docker auch kleine ganze Linux-Systeme, ab Werk ebenfalls in einer eigenen kleinen VM. [LXC steht größtenteils unter LGPL-2.1 oder neuer](https://linuxcontainers.org/lxc/introduction/). Der [Server mit fertigen Systemen](https://images.linuxcontainers.org/) ist laut Seite für Incus und LXC gedacht, deshalb vorher fragen oder direkt von den Distributionen laden
+- **Stapel aus einer Compose-Datei (Mini, 31.12.2026):** Datei auswählen, ins Fenster ziehen oder den Text einfügen. Cove liest sie und zeigt vor dem Anlegen, welche Dienste, Abbilder und Ports daraus entstehen, welche Werte aus `.env` fehlen und was auffällt, zum Beispiel volle Rechte oder Zugriff auf die Docker-Schnittstelle. Steht etwas darin, das Cove nicht kann, sagt es das und lässt es nicht still weg. Die eigene Datei bleibt unverändert
+- **Quellen für Abbilder:** Suche in Docker Hub und Quay, GHCR nach vollem Namen oder Benutzer (eine Suche über alles bietet GHCR nicht), dazu eigene Registries, je Quelle abschaltbar und mit Anmeldung. Kennwörter liegen im Speicher aus P2
+- **Rezepte aus der Community (Mini, 31.12.2026):** so einfach wie die Community-Skripte für Proxmox, aber ohne Skript. Ab Werk aus und dann auch nicht zu sehen
+  - Ein Rezept ist eine Datei, die nur beschreibt, was Cove anlegt: Abbilder, VMs, Netze, Ports, Ordner und Fragen an den Benutzer. Auf dem PC selbst führt es nie etwas aus, alles läuft in einer eigenen kleinen VM
+  - Vor dem Anlegen steht da, was entsteht und was es zusätzlich darf, zum Beispiel ins Heimnetz. Abbilder sind mit ihrer Prüfsumme festgeschrieben, Rezepte sind unterschrieben und haben einen Verlauf
+  - Cove prüft Herkunft, Adressen, verlangte Rechte, absichtlich unleserlichen Text und bekannte Schadsoftware (Virenschutz). Auffällige legt es nicht an. Gut Verstecktes findet so eine Prüfung nicht, deshalb steht „Nichts Auffälliges gefunden“ und nie „Sicher“
+  - Ein neuer Stand eines Rezepts gilt nie von selbst. Cove zeigt, was sich ändert, und fragt
+- **Doku:** Jeder Schritt gilt erst als fertig, wenn Anleitung und Technik im Wiki stehen, in beiden Sprachen: VM anlegen, Netze, Prüfpunkte, Vorlagen, USB, Gastdienste, Rezepte schreiben
+- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm mit Fenster, Vollbild und Prüfpunkten, VC4 Schnittstelle von Docker und Quellen, VC5 Bereiche in VMs, VC6 Gastdienste, Windows-Gäste, USB und Vorlagen, VC7 LXC, VC8 Rezepte, VC9 Vorlagen über mehrere Server
 
 ### Visualizer im Player (Mini, 30.12.2026)
 
@@ -5216,6 +5528,43 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 2. Mit 8.2 und 8.3: Partition, Rettungsstick, vorige Fassung, Start reparieren, Zurücksetzen, Windows daneben.
 3. Danach Wiederherstellungspunkte, Sicherungen, Virensuche und Hilfe aus dem Netz.
 
+### Getrennte Bereiche: Spielen, Büro und Homeoffice (Mini, 31.12.2026)
+
+Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jeder Mod Zugriff auf alles, was man selbst lesen darf. NyuOS trennt das, mit einem Konto und einem Schreibtisch.
+
+**Entwurf freigegeben (Mini, 31.12.2026), genau so bauen,** samt den farbigen Rahmen um die Fenster: [Bilder im Design-Repo](https://github.com/MinifyX/NyuOS-Design/tree/main/entwuerfe/2026-12-31), `bereiche-*.png`.
+
+- **Bereiche:** Man legt einmal fest, was ins Büro gehört, etwa Buchhaltung, Banking und Mail. Spiele, Mods und Launcher kommen von selbst nach „Spielen“. Fenster eines Bereichs haben einen farbigen Rand, den der Kernel zeichnet und kein Programm nachmachen kann
+- **Der Kernel trennt je Bereich:**
+  - **Dateien:** Was zu einem anderen Bereich gehört, gibt es für ein Programm gar nicht, auch nicht im Dateinamen
+  - **Bildschirm und Tasten:** Andere Bereiche sehen nur eine leere Fläche und lesen keine Eingaben mit
+  - **Zwischenablage und Ziehen:** Kopiertes bleibt im Bereich, bis man es freigibt
+  - **Speicher, Prozesse und Netzwerk:** kein Zugriff auf fremde Prozesse, eigene Regeln der Firewall
+  - **Browser:** eigenes Profil mit eigenen Cookies, ohne die Erweiterungen aus einem anderen Bereich
+- **Für Rechnungen:**
+  - Tauscht ein Programm eine kopierte IBAN aus, warnt NyuOS. Hat ein bekannter Absender plötzlich eine andere Kontonummer, sagt „Mail“ es dazu
+  - Anhänge öffnen sich zuerst abgeschottet, ohne Netzwerk und ohne andere Dateien
+  - Ältere Fassungen werden von selbst gesichert, und kein Programm kann sie löschen
+- **Homeoffice auf dem eigenen PC:** Eine Firma gibt einen fertigen Bereich vor. Man öffnet einen Link oder eine Datei, installiert wird auf dem PC nichts
+  - **Vor dem Start** steht da, von welcher Firma er kommt (signiert), was sie darin bestimmt und was sie sieht
+  - **Nichts Verstecktes (Mini, 31.12.2026):** Die Firma darf niemanden heimlich ausspähen können. Deshalb schreibt NyuOS die Liste selbst, aus den Rechten, die der Kernel durchsetzt, nicht aus einem Text der Firma
+    - Zwei Spalten beim Einrichten und jederzeit danach: „Das kann dieser Bereich“ und „Das kann er nicht“. Was nicht in der Liste steht, blockiert der Kernel
+    - Überwachung im Bereich, etwa Bildschirmfotos oder erfasste Zeiten, steht ganz oben. Solange sie läuft, zeigt die Leiste ein Zeichen, das kein Programm ausblenden kann
+    - Ändert die Firma etwas, stehen alt und neu nebeneinander. Mehr Rechte gelten erst nach einem Ja, weniger sofort
+    - Außerhalb ihres Bereichs kann sie nichts verlangen, auch nicht mit Zustimmung: keine privaten Dateien, Programme, Tasten, Kamera oder Mikrofon
+    - Ein Protokoll sagt, was der Bereich getan und was er an die Firma geschickt hat. Die Firma kann es nicht löschen
+    - Kommt ein Treiber, ein Stammzertifikat oder ein Dienst für den ganzen PC mit, startet der Bereich nicht. Zertifikate der Firma gelten nur darin
+  - **Die Firma bestimmt nur darin:** welche Programme laufen, ob Kopieren nach draußen, Drucken, USB und Bildschirmfotos gehen, wann er sich sperrt und welche Anmeldung er verlangt
+  - **VPN nur für diesen Bereich:** Nur seine Programme gehen durch das Netz der Firma. Fällt das VPN aus, geht aus ihm nichts nach draußen. Privates läuft nie darüber
+  - **Firmen-PC und Server** über den Remotedesktop darin, auch einzelne Programme
+  - **Firmendaten** liegen verschlüsselt für sich. Die Firma kann ihren Bereich sperren und löschen, nie den PC
+  - **Privat bleibt privat:** Die Firma sieht weder Dateien noch Programme, Verlauf oder Netzwerk außerhalb. Ein Klick entfernt den Bereich samt allen Daten
+  - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
+- **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
+- **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
+- **In der Ersteinrichtung (Mini, 31.12.2026):** Eine eigene Seite fragt nach getrennten Bereichen, zum Beispiel für Büro, Spielen und Homeoffice. Ab Werk ist keiner gewählt. Wählt man einen, steht dabei, dass Cove mitkommt: der Hypervisor von NyuOS, der die Bereiche in eigenen virtuellen PCs laufen lässt. Entwurf: `entwuerfe/2026-12-31/einrichten-bereiche*.png`. Die Seite kommt erst mit TB3, vorher gäbe es nichts einzuschalten
+- **Schritte:** TB0 klickbarer Entwurf (fertig, freigegeben), TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
+
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
 
 Später soll es NyuOS in drei Ausgaben geben, dazu den Kernel einzeln (Abschnitt 6). Alle haben denselben Kernel und dieselben Bibliotheken, sie unterscheiden sich nur darin, was dabei ist und was ab Werk läuft.
@@ -5286,7 +5635,22 @@ Reihenfolge: zuerst Rechenlast und Ausbreitung im Netz, dann Browserdaten und Cl
 
 **Grenzen:** Die Cloud von Microsoft hat NyuOS nicht. Ganz neue Schädlinge erkennt es deshalb später oder nur am Verhalten, und ClamAV findet bei Windows-Schädlingen weniger als der Defender. Dateien schickt NyuOS nirgendwohin.
 
-**Offen:** die Bedingungen für die Signaturdatenbank.
+**Woher die Bedrohungsinformationen kommen (Mini, 31.12.2026: ClamAV als Grundlage und weitere offene Quellen).** Die Bedingungen sind am 31.12.2026 auf den Seiten der Anbieter nachgelesen:
+
+| Quelle | Was sie bringt | Bedingungen | Verwendung |
+|---|---|---|---|
+| [ClamAV](https://docs.clamav.net/faq/faq-freshclam.html) | Signaturen, ein- bis zweimal am Tag neu | Laden nur mit `freshclam` oder `cvdupdate`, andere Wege können gesperrt werden. Unter welcher Lizenz die Datenbank selbst steht, sagen die gelesenen Seiten nicht | Grundlage, mit `freshclam` als getrenntem Programm. Vorher beim Projekt nachfragen |
+| [YARA-X](https://github.com/VirusTotal/yara-x) | Prüfkern für YARA-Regeln, in Rust | BSD-3-Clause | zweiter Prüfer im Dienst, nie im Kernel |
+| [ReversingLabs](https://github.com/reversinglabs/reversinglabs-yara-rules) | YARA-Regeln für Schadfamilien | MIT | als erste Regeln ausprobieren |
+| [signature-base](https://github.com/Neo23x0/signature-base) | YARA-Regeln für Angriffswerkzeuge | DRL 1.1: Verfasser bei Weitergabe und bei jedem Treffer nennen, einzelne Regeln haben eigene Lizenzen | danach, der Verfasser steht unter „Mehr anzeigen“ |
+| [LOLDrivers](https://github.com/magicsword-io/LOLDrivers) | rund 700 gefährliche Windows-Treiber | Apache-2.0 | NyuOS lädt ohnehin keine fremden Treiber. Bringt ein Programm so einen mit, ist das ein starkes Warnzeichen |
+| [Quad9](https://quad9.net/service/service-addresses-and-features/) | DNS-Server, der bekannte Schadseiten sperrt | Dienst, keine Liste | als Wahl bei den DNS-Servern, nie von selbst: Der Anbieter sieht dann die Anfragen |
+| [abuse.ch](https://abuse.ch/terms-of-use/) | aktuelle Schadprogramme und Webadressen | Zugangsschlüssel, nicht für viele automatische Abrufe | nur mit Erlaubnis. YARAify ist laut Bedingungen CC0 |
+
+- Nicht geeignet: die Regeln von Elastic (eigene, einschränkende Lizenz) und Sigma (für Protokolle, nicht für Dateien)
+- **Als Vorbild:** [pe-sieve](https://github.com/hasherezade/pe-sieve) (BSD-2-Clause) findet Code, der einem laufenden Programm untergeschoben wurde. Das prüft bei uns der Kernel selbst
+- **Reihenfolge:** VS1 YARA-X mit den Regeln von ReversingLabs, gemessen an Speicher, Tempo und Fehlalarmen mit echten Programmen, VS2 ClamAV nach der Klärung, VS3 „Aktualisieren“ mit Unterschrift und Rückweg auf den letzten guten Stand. Kein Schadprogramm kommt dafür ins Repo oder auf einen eigenen PC, getestet wird mit harmlosen Prüfdateien
+- Ob das vor Office kommt, ist noch offen
 
 ## 20. UWP und WinRT (Wunsch vom 29.12.2026)
 
@@ -5327,6 +5691,10 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 - **Aussehen:** Die Karte hat den Glas-Stil aller Fragen (`rights/draw.rs`), Inhalt und Texte sind die aus dem Entwurf. Von Rechten, die NyuOS nicht kennt, nennt sie zwei und zählt den Rest.
 - **Abweichungen vom Entwurf:** Der Hinweis auf das Entfernen in den Einstellungen fehlt, bis es dort geht. Apps mit begrenzten Rechten lehnt NyuOS vor der Karte ab: Eingesperrt starten kann es sie noch nicht, und ohne das dürften sie mehr, als die Karte verspricht. Ihre Karte ist gebaut und wird mit U5 frei.
 
+- **`Windows.Data.Json` fertig (30.12.2026, aus U7 vorgezogen für Spotify):** Lesen, Schreiben und Ändern stimmen in 366 Zeilen mit Windows überein, mit 64 und 32 Bit. Anders ist nur die Reihenfolge beim Durchzählen: Windows ordnet nach einer eigenen Rechnung, NyuOS so, wie die Einträge dazukamen.
+- **Spotify zeigt sein Anmeldefenster (31.12.2026):** Geprüft in der Test-VM mit Netz, nicht angemeldet und nichts abgespielt. Gefehlt hatten `Windows.Data.Json`, `CoIncrementMTAUsage`, Pfade in der verlangten Schreibweise, `SHStripMneumonicW` und Stapel, die wie bei Windows auf 1 MiB wachsen.
+- **Offen bei Spotify:** Das Fenster geht hinter dem Terminal auf, aus dem es gestartet wurde, und in der Leiste steht ein allgemeines Symbol. Ohne Fehlermeldung vermisst es `ToastNotificationManager`, `SystemMediaTransportControls` (Mediensteuerung), `UISettings`, `HttpClient`, `BluetoothAdapter` und den COM-Dienst für die Leiste (`TaskbarList`). Absturzberichte gehen nicht, weil `GetThreadContext` für fremde Threads noch „nicht unterstützt“ meldet.
+
 ### Reihenfolge
 
 | Schritt | Inhalt | Fertig, wenn |
@@ -5363,3 +5731,82 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 - Erst nach der Unterschrift wird das Manifest überhaupt gelesen. Beim Auspacken prüft NyuOS jede Datei noch einmal in Stücken von 64 KiB.
 - Der Herausgeber im Manifest muss der aus dem Zertifikat sein, sonst könnte sich ein Paket als neue Fassung eines anderen ausgeben. Aus demselben Grund ersetzt nur derselbe Herausgeber ein Paket.
 - UWP-Apps laufen immer im AppContainer, und zwar nur mit den Fähigkeiten aus dem Manifest. Eingeschränkte (`rescap`) außer `runFullTrust` lehnt NyuOS ab, bis es sie einzeln kennt.
+
+## 21. .NET (Wunsch vom 30.12.2026)
+
+Programme für das .NET Framework (bis 4.8) enthalten keinen fertigen Code, sondern Zwischencode. Unter Windows führt ihn eine Laufzeit von Microsoft aus, die NyuOS nicht mitliefern darf. NyuOS nimmt dafür **Mono in der Fassung von Wine** („Wine Mono“). Drei Dinge heißen .NET:
+
+- **.NET Framework 1 bis 4.8:** gehört zu Windows, Programme bringen es nicht mit. Um dieses geht es hier.
+- **.NET 5 und neuer (auch „.NET Core“):** hat mit dem Framework nur den Namen gemeinsam. Viele Programme bringen ihre Laufzeit selbst mit, sie sind für NyuOS gewöhnliche Programme. Andere verlangen, dass sie installiert ist. Die gibt es bei Microsoft als eigenes Installationspaket, der Nutzer lädt es dort selbst. Beides ist noch nicht ausprobiert.
+- **.NET Native:** nur für UWP-Apps, siehe Abschnitt 20.
+
+### Wie es aufgebaut ist
+
+| Teil | Woher | Aufgabe |
+|---|---|---|
+| Lader (`ntdll`, Kernel) | NyuOS | erkennt Zwischencode, startet ihn mit 64 oder 32 Bit und springt zu `_CorExeMain` |
+| `mscoree.dll` (`os/windows/mscoree`) | NyuOS, eigener Code | sucht Mono, startet es und beantwortet, was Programme über installierte Laufzeiten fragen |
+| Mono, Klassenbibliothek, Windows Forms, WPF | Wine Mono, getrennt installiert | führt aus und bringt die Klassen mit, unter `C:\Windows\mono\mono-2.0` |
+
+Von Wine und Mono ist kein Code übernommen. NyuOS ruft Mono nur über dessen öffentliche Schnittstelle auf.
+
+### Stand
+
+In der VM mit Wine Mono 11.3.0 gesehen (Dezember 2026), mit selbst gebauten Testprogrammen:
+
+- **Konsole und Windows Forms**, 64 und 32 Bit: Programme starten, Fenster erscheinen, Knöpfe wirken, der Rückgabewert kommt an
+- **Installieren:** `msiexec` richtet Wine Mono in gut einer Minute ein und trägt .NET 4.8 ein, bisher nur mit zwei Transformationen (siehe unten). Ein Doppelklick auf das unveränderte Paket geht noch nicht
+- **Ohne Mono** sagt das Programm in einem Satz, dass .NET fehlt
+- **Feste Tests** brauchen Wine Mono nicht. Sie prüfen den Lader, `mscoree.dll` ohne Laufzeit und die Teile von GDI+, Heap und Ausnahmen, auf die Mono baut
+- **WPF** hat noch kein Fenster gezeigt. Mit 64 Bit fehlte zuletzt `windowscodecs`, das gibt es jetzt, der nächste Versuch steht aus. Mit 32 Bit stürzt Mono früh ab, der Grund ist offen
+- **.NET 5 und neuer** ist nicht ausprobiert
+
+### So kommt .NET zum Nutzer (Vorschlag, noch nicht gebaut)
+
+1. Ein Programm braucht .NET, und es fehlt. Statt der heutigen Meldung bietet NyuOS an, es zu laden: Name, Größe (rund 83 MB), Herkunft und Lizenz stehen dabei. Ohne Zustimmung lädt NyuOS nichts.
+2. NyuOS lädt genau eine Fassung vom Projekt Wine Mono. Ihre Prüfsumme (SHA-256) steht fest in NyuOS. Stimmt sie nicht, wird die Datei gelöscht und nichts installiert.
+3. `msiexec` installiert das Paket mit Administratorrechten und danach das Zusatzpaket, das in ihm steckt. Es trägt .NET 4.8 in die Registry ein, danach suchen viele Installer.
+4. Danach startet das Programm, das gewartet hat.
+
+- **Aktuell halten:** Eine neue Fassung kommt mit einem Update von NyuOS, zusammen mit ihrer Prüfsumme und erst nach den Tests. NyuOS bietet sie dann an. Von selbst sucht es keine neueren.
+- **Entfernen** geht wie bei jedem Programm. Danach kommt wieder das Angebot.
+- **Ohne Internet:** dieselbe Datei von einem USB-Stick, geprüft mit derselben Prüfsumme.
+- **Vor dem Mitliefern auf dem Installationsmedium** ist die Lizenz jedes Teils zu klären (Mono steht unter MIT, einzelne Teile unter LGPL und anderen).
+
+### Was noch fehlt
+
+**Am Paket von Wine Mono:** Zwei kleine Transformationen (`.mst`) nehmen Schritte heraus, die nur für Wine gedacht sind oder hier nicht gehen. NyuOS muss sie beim Einrichten selbst mitgeben.
+
+- `CREATELINKS`: legt symbolische Verknüpfungen an, die kann das Dateisystem noch nicht
+- `INSTALLSUPPORT`: startet das Zusatzpaket mitten in der eigenen Installation. Dafür ist die Sperre `_MSIExecute` da, NyuOS installiert es danach
+- `REMOVEUSERINSTALLS` steht im Zusatzpaket vor `InstallInitialize`, das ist auch laut Microsoft ein Fehler (2762)
+- `INSTALLFAKEDLLS`: legt leere Platzhalter nach `C:\Windows\Microsoft.NET`. Attrappen legt NyuOS nicht an. Ein Programm, das dort `ngen.exe` oder `regasm.exe` sucht, findet deshalb nichts
+
+**Bei .NET selbst:**
+
+- **Klassen aus .NET über COM** (`DllGetClassObject`, `RegAsm`), **C++/CLI** (gemischte Bibliotheken) und das Hosten mit eigener `IHostControl` melden den passenden Fehler
+- **Starke Namen:** Die Funktionen `StrongName…` fehlen in der `mscoree.dll`
+- **Einstellungsdateien:** Schalter für die Speicherbereinigung (`gcServer`) kennt Mono nicht. Das alte `GetRequestedRuntimeInfo` liest die Datei, Windows meldet dort `0x80131700`
+- **`VirtualQuery`** nennt als anfänglichen Schutz immer „lesen und schreiben“
+
+**Bilder (`windowscodecs`, für WPF):**
+
+- **Farbprofile:** `IWICColorContext` nimmt sie an, gerechnet wird damit nicht. Aus Bildern werden sie nicht gelesen, `WindowsCodecsExt.dll` fehlt. Bilder in CMYK melden, dass das Format nicht geht
+- **Angaben in Bildern** (Metadaten) gibt es nur bei GIF. PNG, JPEG und TIFF melden „nicht unterstützt“, ändern lässt sich nichts
+- **Schreiben** nur als PNG und BMP. PNG mit 16 Bit je Kanal wird mit 8 Bit gelesen, von TIFF und WebP nur das erste Bild
+- **Weniger Farben:** immer die nächste Farbe der Tafel, das Verteilen des Fehlers (Dithering) fehlt. Beim weichen Verkleinern weichen die Punkte leicht von Windows ab
+- **`d3dx9_43`** hat nur die Teile, die WPF benutzt. `D3DXCompileShader` meldet `E_NOTIMPL`, eigene Effekte in HLSL gehen damit nicht
+
+**In den Bibliotheken, die Windows Forms benutzt:** Was hier steht, meldet einen Fehler oder fehlt ganz, vorgetäuscht wird nichts.
+
+- **GDI+:** Metafiles, eigene Linienenden und Streifenlinien, Marken in Pfaden, Farbprofile, `MeasureDriverString`, Regionen als Daten, Speichern als JPEG, GIF und TIFF, bewegte GIFs. `MeasureString` rechnet am Rand etwas anders
+- **user32 und comctl32:** MDI-Fenster, `BlockInput`, `OemKeyScan`, `ImageList_ReadEx`
+- **shell32 und shlwapi:** `SHCreateShellItem`, `SHILCreateFromPath`, `SHLoadIndirectString`. `ExtractAssociatedIcon` schreibt Pfad und Nummer nicht zurück
+- **ole32 und oleaut32:** `IsAccelerator`, `OleLoadFromStream`, `VarFormat`, `OleCreatePropertyFrameIndirect`
+- **advapi32:** `LsaLookupNames2`, `LsaLookupSids`, `RegConnectRegistryW`, `CreateProcessWithLogonW`
+- **Andere:** Eingabemethoden (`imm32`), Teile der Themen-Funktionen, `GetCommProperties`, `InstallHinfSection`, `SetSuspendState`, `UiaRaiseNotificationEvent`, `SspiEncodeStringsAsAuthIdentity`, `HtmlHelp`, `DeviceCapabilities`, `GetFileMUIPath`
+- **`VerLanguageName`** kennt rund 100 Sprachen, seltene heißen noch „Sprachneutral“
+
+### Claude Setup
+
+Mit einem einfachen Konto lädt das Setup Claude herunter, die Unterschrift gilt, und der alte Installer (Squirrel) startet unter Mono. An dessen WPF-Fenster endete der Versuch, Claude ist also noch nicht installiert. Mit Administratorrechten nimmt das Setup den Weg über MSIX, der braucht kein .NET (Abschnitt 20).

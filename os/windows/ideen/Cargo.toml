@@ -1,0 +1,25 @@
+[package]
+name = "ideen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ideen"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+rahmen = { path = "../rahmen" }
+grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+bildblatt = { path = "../../bildblatt" }
+ideenblatt = { path = "../../ideenblatt" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }
+ideenblatt = { path = "../../ideenblatt" }

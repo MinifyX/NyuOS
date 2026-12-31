@@ -12,6 +12,7 @@ pub mod agent;
 pub mod computer;
 mod dhcp;
 pub mod dns;
+pub mod filter;
 pub mod firewall;
 pub mod history;
 pub mod identity;

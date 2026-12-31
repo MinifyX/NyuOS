@@ -1113,6 +1113,11 @@ unsafe fn history_closed() {
         expect!(NyuChangeFirewall(null(), 0, action), ACCESS_DENIED);
         expect!(NyuChangeFirewall(KERNEL as *const u16, 0, action), ACCESS_DENIED);
     }
+    // Die eigenen Regeln der Firewall sieht und ändert nur das Admin Center.
+    for order in ["liste", "blockiert", "vorgabe\t0\t0", "weg\t1", "setze\n", "pruefen\t0\t1\t443\t1.1.1.1\t", "", "\u{0}"] {
+        let (mut out, mut needed) = ([0u8; 64], 0);
+        expect!(NyuOrderFirewall(order.as_ptr(), order.len() as u32, out.as_mut_ptr(), 64, &mut needed), ACCESS_DENIED);
+    }
     // Auch den Namen des PCs und seine Adresse im Netz ändert kein Programm, egal ob der Text gilt.
     for (action, text) in [(NETWORK_NAME, "Fremd"), (NETWORK_NAME, "nyuos"), (NETWORK_NAME, "a b"), (NETWORK_NAME, ""), (NETWORK_MAC, "hier echt"), (NETWORK_MAC, "alle zufaellig"),
         (NETWORK_MAC, "alle"), (NETWORK_MAC, "")] {
@@ -1993,7 +1998,7 @@ unsafe fn clipboard() {
     // Auflösung: Ohne eigenen Treiber geht nur die, die schon gilt.
     let mut mode = [7u32; MODE_WORDS];
     expect!(NyuQueryMode(&mut mode), SUCCESS);
-    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..].iter().all(|&word| word == 0), "{mode:?}");
+    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..MODE_TOUCHED].iter().all(|&word| word == 0), "{mode:?}");
     for (width, height, kind) in [(0, 800, 0), (1280, 0, 0), (799, 800, 0), (800, 599, 0), (8193, 800, 0), (u32::MAX, u32::MAX, 0), (1 << 31, 800, 2), (1280, 800, 4), (0, 0, u32::MAX), (1, 1, 1), (1, 1, 3), (1, 800, 0),
         (0, 0, MODE_PLACE), (0, 4, MODE_PLACE), (4, 1, MODE_PLACE), (0x10, 1, MODE_PLACE), (0x8000, 1, MODE_PLACE), (u32::MAX, 1, MODE_PLACE), (0, 1, MODE_PLACE | 1 << MODE_OUTPUT), (1280, 800, 4 << MODE_OUTPUT), (1280, 800, MODE_SESSION | 1 << MODE_OUTPUT),
         (1, 1, 1 << MODE_OUTPUT), (0, 0, 1 << 16)] {
@@ -2114,10 +2119,10 @@ unsafe fn clipboard() {
     }
     for (option, value) in [(OPTION_HISTORY, 0), (OPTION_HISTORY, 1), (OPTION_HISTORY_LASTS, 0), (OPTION_HISTORY_LASTS, 300), (OPTION_HISTORY_CLEAR, 0),
         (OPTION_BAR, BAR_ALL & !BAR_FIRST & !BAR_SOLID & !BAR_MOTION & !BAR_HEIGHT & !BAR_UNLOCK & !BAR_PACE | BAR_MOTION_NONE | BAR_UNLOCK_NONE | BAR_PACE_FAST), (OPTION_BAR, bar_height_bits(BAR_LOW)), (OPTION_BAR, bar_height_bits(BAR_HIGH) | BAR_LEFT), (OPTION_BAR, BAR_LEFT | BAR_HIDES), (OPTION_BAR, 0), (OPTION_DOCK, 0), (OPTION_DOCK, DOCK_FIRST), (OPTION_CONSOLE, CONSOLE_OWN | CONSOLE_BLOCK | 20 * CONSOLE_SIZE_ONE),
-        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0), (OPTION_CARET, 0), (OPTION_CARET, 1)] {
+        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0), (OPTION_CARET, 0), (OPTION_CARET, 1), (OPTION_SNAP, 0), (OPTION_SNAP, 1), (OPTION_GRAB, 0), (OPTION_GRAB, 1)] {
         expect!(NyuSetOption(option, value), SUCCESS);
     }
-    for (option, value) in [(0, 0), (15, 0), (OPTION_CARET, 2), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
+    for (option, value) in [(0, 0), (15, 0), (OPTION_CARET, 2), (OPTION_SNAP, 2), (OPTION_GRAB, 2), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
         expect!(NyuSetOption(option, value), INVALID_PARAMETER);
     }
     // Mitteilungen: nur für eigene Fenster, nur mit Text, und nichts, was es nicht gibt
@@ -2478,6 +2483,9 @@ unsafe fn windows(foreign: u32) {
     expect!(NyuCaret(1, &[0; 4]), INVALID_HANDLE);
     expect!(NyuCaret(parent, null()), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE | SET_FRAMED), INVALID_PARAMETER);
+    // Ganz ohne Rahmen geht nur, wer den eigenen schon ablegt.
+    expect!(NtUserSetWindowPos(parent, &sizes, SET_PLAIN), INVALID_PARAMETER);
+    expect!(NtUserSetWindowPos(parent, &sizes, SET_FRAMED | SET_PLAIN), INVALID_PARAMETER);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_FRAMED), SUCCESS);
     for (alpha, key, wanted) in [(256, NO_KEY, Status::INVALID_PARAMETER), (u32::MAX, 0, Status::INVALID_PARAMETER),
@@ -2489,7 +2497,7 @@ unsafe fn windows(foreign: u32) {
         for style in [0, ALL_STYLES & !POPUP, CAPTION | VISIBLE, MAXIMIZED, POPUP, ALL_STYLES & !(CAPTION | BARE | VISIBLE)] {
             let mut window = 0;
             expect!(NtUserCreateWindowEx(&mut window, parent, &empty, &frame, style, 0), SUCCESS);
-            for flags in [SET_PLACE | SET_SIZE, SET_MAXIMIZED, SET_MINIMIZED, SET_RESTORED, !(SET_BARE | SET_FRAMED)] {
+            for flags in [SET_PLACE | SET_SIZE, SET_MAXIMIZED, SET_MINIMIZED, SET_RESTORED, !(SET_BARE | SET_FRAMED | SET_PLAIN)] {
                 expect!(NtUserSetWindowPos(window, &frame, flags), SUCCESS);
             }
             expect!(NtUserDestroyWindow(window), SUCCESS);
@@ -2791,7 +2799,7 @@ unsafe fn writing() {
     expect!(NtSetSecurityObject(most, 4, rights_for_all(FILE_ALL).as_ptr().cast()), ACCESS_DENIED);
     expect!(rename(most, r"\??\C:\Benutzer\Nutzer\ntdll.dll", true), ACCESS_DENIED);
     expect!(NtClose(most), SUCCESS);
-    for path in [r"\??\C:\Windows\Konten.txt", r"\??\C:\Windows\KONTEN.neu", r"\??\C:\Windows\Konten.1000", r"\??\C:\Windows\konten.BILD", r"\??\C:\Windows\Uhr.txt", r"\??\C:\Windows\Firewall.txt", r"\??\C:\Windows\firewall.NEU", r"\??\C:\Windows\Netze.txt", r"\??\C:\Windows\NETZE.neu", r"\??\C:\Windows\Netzverlauf.1000", r"\??\C:\Windows\NETZVERLAUF.neu", r"\??\C:\Windows\Rechte.1", r"\??\C:\Windows\Rechte.2", r"\??\C:\WINDOWS\rechte.1"] {
+    for path in [r"\??\C:\Windows\Konten.txt", r"\??\C:\Windows\KONTEN.neu", r"\??\C:\Windows\Konten.1000", r"\??\C:\Windows\konten.BILD", r"\??\C:\Windows\Uhr.txt", r"\??\C:\Windows\Firewall.txt", r"\??\C:\Windows\firewall.NEU", r"\??\C:\Windows\Firewall-Regeln.txt", r"\??\C:\Windows\firewall-regeln.NEU", r"\??\C:\Windows\Netze.txt", r"\??\C:\Windows\NETZE.neu", r"\??\C:\Windows\Netzverlauf.1000", r"\??\C:\Windows\NETZVERLAUF.neu", r"\??\C:\Windows\Rechte.1", r"\??\C:\Windows\Rechte.2", r"\??\C:\WINDOWS\rechte.1"] {
         for access in [FILE_READ_DATA, ALL, FILE_READ_ATTRIBUTES] {
             assert!(error(path, access, FILE_OPEN_IF, 0) == S::ACCESS_DENIED, "{path}");
         }
@@ -3078,6 +3086,56 @@ unsafe fn pauses() {
     while TURNS.load(SeqCst) == seen {
         rest(10_000);
     }
+    // Angehalten zeigt er seine Register, und mit neuen macht er woanders weiter, ob er nun rechnet oder in einem Aufruf wartet.
+    static STRAY: AtomicU64 = AtomicU64::new(0);
+    extern "win64" fn elsewhere(kind: u64) -> ! {
+        unsafe {
+            STRAY.store(kind, SeqCst);
+            NtTerminateThread(CURRENT_THREAD, Status(4));
+        }
+        loop {}
+    }
+    const WORDS: usize = context::SIZE / 8;
+    const SIZE: u32 = context::SIZE as u32;
+    let ask = |thread: u64, state: *mut u64, size: u32| NtQueryInformationThread(thread, THREAD_REGISTERS, state.cast(), size, null_mut());
+    let set = |thread: u64, state: *const u64, size: u32| NtSetInformationThread(thread, THREAD_REGISTERS, state.cast(), size);
+    let mut silent = 0;
+    expect!(NtCreateEvent(&mut silent, EVENT_ALL, 0, 1, 0), SUCCESS);
+    BELL.store(silent, SeqCst);
+    for kind in [0, 1] {
+        let (mut state, mut again) = ([0u64; WORDS], [0u64; WORDS]);
+        let thread = start(kind);
+        rest(300_000);
+        expect!(NtSuspendThread(thread, null_mut()), SUCCESS);
+        expect!(ask(thread, state.as_mut_ptr(), SIZE - 1), INFO_LENGTH_MISMATCH);
+        expect!(ask(thread, KERNEL as *mut u64, SIZE), ACCESS_VIOLATION);
+        expect!(ask(thread, state.as_mut_ptr(), SIZE), SUCCESS);
+        expect!(ask(thread, again.as_mut_ptr(), SIZE), SUCCESS);
+        assert!(state == again && state[context::RIP / 8] < 1 << 47 && state[context::RSP / 8] < 1 << 47 && state[context::RIP / 8] != 0);
+        expect!(set(thread, state.as_ptr(), SIZE - 1), INFO_LENGTH_MISMATCH);
+        expect!(set(thread, KERNEL as *const u64, SIZE), ACCESS_VIOLATION);
+        for at in [context::RIP / 8, context::RSP / 8] {
+            let mut bad = state;
+            bad[at] = KERNEL;
+            expect!(set(thread, bad.as_ptr(), SIZE), INVALID_PARAMETER);
+        }
+        state[context::RIP / 8] = elsewhere as *const () as u64;
+        state[context::RSP / 8] = ((state[context::RSP / 8] - 0x100) & !15) - 8;
+        state[context::REGISTERS / 8 + 1] = 70 + kind;
+        // Interrupts aus und Zugriff auf Geräte: Das nimmt der Kernel nicht an, sonst stünde hier gleich alles.
+        state[context::EFLAGS / 8] = state[context::EFLAGS / 8] & 0xffff_ffff | 0x3000 << 32;
+        expect!(set(thread, state.as_ptr(), SIZE), SUCCESS);
+        expect!(ask(thread, again.as_mut_ptr(), SIZE), SUCCESS);
+        assert!(again[context::RIP / 8] == state[context::RIP / 8]);
+        expect!(NtResumeThread(thread, null_mut()), SUCCESS);
+        // Nur der zweite wartet darauf. Beim ersten bliebe es gesetzt, und der zweite wäre fertig, bevor er angehalten ist.
+        if kind == 1 {
+            expect!(NtSetEvent(silent, null_mut()), SUCCESS);
+        }
+        join(thread);
+        assert!(STRAY.load(SeqCst) == 70 + kind);
+    }
+    expect!(NtClose(silent), SUCCESS);
     // Höchstens 127 Mal, und angehalten lässt er sich beenden.
     for _ in 0..127 {
         expect!(NtSuspendThread(busy, null_mut()), SUCCESS);
@@ -4779,6 +4837,8 @@ unsafe fn random_calls(order: u64) {
                 number::NtSetEvent | number::NtResetEvent => &[good[0], result],
                 number::NtWaitForSingleObject => &[good[0], 0, time],
                 number::NtDelayExecution => &[0, time],
+                // Strg, Alt und F13 bis F24, je Programm eine andere, oder wieder abmelden
+                number::NyuHotKey => &[0, flags % 12, if flags / 12 % 2 == 0 { 0xa7c + flags % 12 } else { shortcut::HOTKEY_GONE.into() }],
                 number::NtSetThreadExecutionState => &[0x8000_0000 | flags % 4, result],
                 number::NtDuplicateObject =>
                     &[CURRENT_PROCESS, good[0], CURRENT_PROCESS, at(0), all, 0, flags % 4],
@@ -4786,7 +4846,7 @@ unsafe fn random_calls(order: u64) {
                 number::NtQueryInformationProcess => &[CURRENT_PROCESS, 0, data, 48, result],
                 number::NtSetInformationThread => &[CURRENT_THREAD, 2, small, 4],
                 number::NtOpenProcessToken => &[CURRENT_PROCESS, TOKEN_ALL.into(), at(2)],
-                number::NtQueryInformationToken => &[good[2], 1 + flags % 2 * 2, data, 64, result],
+                number::NtQueryInformationToken => &[good[2], [1, 3, TOKEN_ENVIRONMENT.into(), TOKEN_ENVIRONMENT_FOR_ALL.into()][flags as usize % 4], data, 64, result],
                 number::NtCreateFile if flags % 2 == 0 => &[at(1), read, name, result, 0, 0, 0, 1, 0x20, 0, 0],
                 number::NtCreateFile => &[at(14), [GENERIC_ALL, MAXIMUM_ALLOWED][flags as usize / 2 % 2].into(), &raw const own_attributes as u64, result, 0, flags % 40,
                     7, flags % 6, 0x20, 0, 0],
@@ -5055,6 +5115,8 @@ unsafe fn random_calls(order: u64) {
                 number::NyuBackdrop => &[good[11], flags % 4, data, result],
                 number::NyuSetCarried => &[good[11], data, data],
                 number::NyuCaret => &[good[11], [0, data][flags as usize % 2]],
+                number::NyuOrderFirewall => &[data, (flags % 64).into(), data, (flags / 64 % 64).into(), result],
+                number::NyuMarkWindow => &[good[11], flags % 3, [nt::window::MARK_ASK, 0, 1][flags as usize / 2 % 3].into(), result],
                 number::NyuSetWallpaper => &[picture, screen[16].into(), screen[17].into()],
                 number::NyuSetScale => &[[0, 100, 125, flags % 400][flags as usize % 4]],
                 number::NyuSetMode => &[[0, 1280, flags % 9000][flags as usize % 3], [0, 800, flags % 5000][flags as usize % 3], flags / 4 % 5],

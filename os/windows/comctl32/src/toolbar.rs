@@ -395,7 +395,7 @@ unsafe fn mouse(handle: u64, message: u32, x: i32, y: i32) {
                 repaint(handle);
             }
             if at.is_some() {
-                TrackMouseEvent(&Track { size: 24, flags: 2, window: handle as nt::Word, time: 0 });
+                TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window: handle as nt::Word, time: 0 });
             }
         }
         0x201 | 0x203 => {

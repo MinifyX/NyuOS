@@ -274,12 +274,13 @@ pub unsafe fn ask(handle: u64, first: bool) -> bool {
     send(handle, WM_NCCALCSIZE, (!first).into(), &raw mut sizes as i64);
     // Vergrößerte Fenster ragen bei Windows ein paar Punkte aus dem Bild, das rechnen Programme heraus.
     let bare = style & WS_CAPTION != WS_CAPTION || sizes.areas[0].top - frame.top < nt::window::TITLE_BAR / 2;
-    let flag = if bare { nt::window::SET_BARE } else { nt::window::SET_FRAMED };
-    if bare == old || NtUserSetWindowPos(id, &[0; 4], flag) != nt::Status::SUCCESS {
+    let none = style & (WS_CAPTION | WS_THICKFRAME) == 0;
+    let flag = if none { nt::window::SET_BARE | nt::window::SET_PLAIN } else if bare { nt::window::SET_BARE } else { nt::window::SET_FRAMED };
+    if flag == old || NtUserSetWindowPos(id, &[0; 4], flag) != nt::Status::SUCCESS {
         return false;
     }
     if let Some(window) = state().windows.get_mut(&handle) {
-        window.bare = Some(bare);
+        window.bare = Some(flag);
     }
     true
 }

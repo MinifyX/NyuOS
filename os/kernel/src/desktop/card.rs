@@ -252,11 +252,12 @@ impl Desktop {
         parts.extend(self.panes.iter().map(|pane| pane.reach(self.scale_on(pane.at()))));
         let [popup, sub, news] = self.areas_at_bar();
         let popups = self.popup.as_ref().map(|popup| [popup.area, popup.sub.map_or(Rect::default(), |sub| sub.1)]).into_iter().flatten();
-        let own = [self.menu_area(), popup, sub, news, self.pill_zone(), self.loud_area(), self.notice_area(), self.launches.hint.as_ref().map_or(Rect::default(), |hint| hint.area)];
+        let own = [self.menu_area(), popup, sub, news, self.pill_zone(), self.plans_area(), self.loud_area(), self.notice_area(), self.launches.hint.as_ref().map_or(Rect::default(), |hint| hint.area)];
         parts.extend(own.into_iter().chain(popups).filter(|area| !area.is_empty()).map(|area| area.grown(SHADOW)));
         parts.extend(self.motions.iter().flatten().map(motion::Motion::reach));
         parts.push(self.start.ring.area(self.ring_middle(self.dock.here)));
         parts.extend(self.caret.drops.map(|drops| drops.area()));
+        parts.extend(self.snap_area());
         parts.extend(self.carried_area().map(|area| self.scale.around(&area)));
         parts
     }

@@ -28,7 +28,7 @@ Nein, und das wird auch nie so sein. Viele kleinere Programme laufen schon, und 
 
 ## Laufen Spiele?
 
-Noch nicht. Es fehlt vor allem 3D-Grafik. Spiele, die ein Anti-Cheat im Kernel verlangen, werden wohl nie laufen. NyuOS umgeht so etwas nicht.
+Noch nicht. Es fehlt vor allem 3D-Grafik. Spiele, die ein Anti-Cheat im Kernel verlangen, laufen nur, wenn der Hersteller mitmacht. NyuOS umgeht so etwas nicht. Geplant ist ein Weg ohne Kernel: NyuOS schützt das Spiel selbst und beantwortet dem Anti-Cheat feste Fragen. Es sitzt dann nicht mehr so tief wie ein Rootkit.
 
 ## Ist das ein Linux?
 

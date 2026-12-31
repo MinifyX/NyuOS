@@ -2,6 +2,7 @@
 //! Symbole und Bilder: aus den Ressourcen laden, umwandeln, zeichnen
 use crate::{class::Name, gdi::*, *};
 use alloc::sync::Arc;
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use grafik::{theme, Scale};
 
 /// Symbol mit 32 Bit je Punkt, oben die Durchsichtigkeit
@@ -350,6 +351,23 @@ pub unsafe extern "system" fn DrawIconEx(dc: u64, x: i32, y: i32, handle: u64, w
 pub unsafe extern "system" fn DrawIcon(dc: u64, x: i32, y: i32, handle: u64) -> i32 {
     DrawIconEx(dc, x, y, handle, 0, 0, 0, 0, 0xb)
 }
+/// Das erste Symbol aus der Datei des laufenden Programms, 0 = es hat keins
+fn own_icon() -> u64 {
+    const UNKNOWN: u64 = u64::MAX;
+    static OWN: AtomicU64 = AtomicU64::new(UNKNOWN);
+    let known = OWN.load(Relaxed);
+    if known != UNKNOWN {
+        return known;
+    }
+    let (mut path, mut icon) = ([0u16; 1024], [0 as nt::Word; 1]);
+    let found = unsafe {
+        client::kernel32::GetModuleFileNameW(0, path.as_mut_ptr(), 1023);
+        crate::extract::PrivateExtractIconsW(path.as_ptr(), 0, 48, 48, icon.as_mut_ptr(), core::ptr::null_mut(), 1, 0)
+    };
+    let own = if matches!(found, 1..=0xffff) { u64::from(icon[0]) } else { 0 };
+    OWN.store(own, Relaxed);
+    own
+}
 /// Zeigt das Symbol des Fensters in der Taskleiste. Das große zählt zuerst, das des Fensters vor dem seiner Klasse.
 pub fn show_icon(window: u64) {
     let (kernel, choices) = match state().windows.get(&window) {
@@ -357,7 +375,8 @@ pub fn show_icon(window: u64) {
         _ => return,
     };
     let side = system::finest().size(nt::window::ICON_SIDE);
-    let pixels = choices.into_iter().find_map(get).map(|icon| {
+    // Ohne eigenes Symbol zählt das des Programms, etwa bei einer einzelnen Frage.
+    let pixels = choices.into_iter().find_map(get).or_else(|| get(own_icon())).map(|icon| {
         let (width, height, pixels) = icon.best();
         grafik::icon::scaled(width, height, pixels, side)
     });

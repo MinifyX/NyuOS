@@ -224,10 +224,10 @@ pub fn random() {
     // Beenden den Aufrufer, oder die Ausgabe ist zu, weil sie das Protokoll füllen würde. Firewall, Uhr, Konten und KI-Agenten ändern nur die Einstellungen (und nur sie sehen die Bilder), Geräte nur das Admin Center,
     // für eine Freigabe im Netz braucht es einen Server (siehe `freigaben`), für den Virenschutz arbeitet nur sein Dienst, ein Paket fragt erst den Benutzer, das Ereignisprotokoll leert nur ein Administrator,
     // Fenster und Dateien zieht nur, wer die Maustaste gedrückt hält, wer sich anhält, kommt nicht weiter, abmelden soll hier niemanden etwas,
-    // die Konsole liest nur, wer an ihr sitzt (ihre Einstellungen prüft `angriff` gezielt), und den Schreibtisch zeichnet nur, wen der Kernel dafür gestartet hat.
-    let ends = |number| [NtTerminateProcess, NtTerminateThread, NtWriteFile, NtRaiseException, NyuChangeFirewall, NyuChangeClock, NyuChangeDevice, NyuChangeLayout, NyuChangeShortcut, NyuShieldWork, NyuChangeShield,
+    // die Konsole liest nur, wer an ihr sitzt (ihre Einstellungen prüft `angriff` gezielt), den Schreibtisch zeichnet nur, wen der Kernel dafür gestartet hat, und aufnehmen darf ihn nur das Bildschirmfoto.
+    let ends = |number| [NtTerminateProcess, NtTerminateThread, NtWriteFile, NtRaiseException, NyuChangeFirewall, NyuOrderFirewall, NyuChangeClock, NyuChangeDevice, NyuChangeLayout, NyuChangeShortcut, NyuShieldWork, NyuChangeShield,
         NyuChangeAccount, NyuChangePackage, NyuChangeShare, NyuChangeAgent, NyuDragWindow, NyuQueryDrop, NyuDropFiles, NyuEndSession, NyuClearEvents, NtSuspendProcess,
-        NyuReadConsole, NyuControlConsole, NyuSetConsoleTitle, NyuOpenConsole, NtSetVolumeInformationFile, NyuBackdrop, NyuSetCarried, NyuSetFace, NyuQueryFace].contains(&number);
+        NyuReadConsole, NyuControlConsole, NyuSetConsoleTitle, NyuOpenConsole, NtSetVolumeInformationFile, NyuBackdrop, NyuSetCarried, NyuSetFace, NyuQueryFace, NyuCapture].contains(&number);
     // Wie oft jeder Aufruf gelang und scheiterte
     let done = || (0..SYSCALLS).map(|number| {
         let ([worked, failed], first) = (count(number), first[number as usize]);
@@ -273,7 +273,7 @@ pub fn random() {
     let wanted = done().find(|&(number, ..)| number == least.1).unwrap();
     assert!(least.0 >= 3, "Zufallstest: Aufruf {} gelang nur {} Mal und scheiterte {} Mal, {rounds} Runden", least.1, least.0, wanted.2);
     assert!(good > 1000 && bad > 1000, "Zufallstest tut zu wenig: {good} und {bad}");
-    println!("Test Zufall: OK ({good} erfolgreiche, {bad} abgelehnte Aufrufe, jeder mindestens {}, {rounds} Runden)", least.0);
+    println!("Test Zufall: OK ({good} erfolgreiche, {bad} abgelehnte Aufrufe, jeder mindestens {}, {rounds} Runden, Seiten frei: {before}, dann {free:?})", least.0);
 }
 
 /// Angriffe über Fenster, während ein anderes Programm eines offen hat.

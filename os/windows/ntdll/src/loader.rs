@@ -13,6 +13,7 @@ const EXPORTS: usize = 0;
 const IMPORTS: usize = 1;
 const FUNCTIONS: usize = 3;
 const THREAD_LOCAL: usize = 9;
+const DOT_NET: usize = 14;
 const PAGE: u64 = 4096;
 const SYSTEM: &str = r"C:\Windows\System32\";
 /// Wo die Bibliotheken für dieses Programm wirklich liegen
@@ -85,6 +86,11 @@ impl Module {
         let entry = (header + DIRECTORIES) as *const [u32; 2];
         let [at, size] = entry.add(index).read();
         if at == 0 || u64::from(at) + u64::from(size) > self.size { (0, 0) } else { (at.into(), size.into()) }
+    }
+    /// Nur Zwischencode von .NET: Darin gibt es nichts zu verbinden und nichts, das der Prozessor ausführt. Das macht alles die Laufzeit.
+    unsafe fn is_dot_net(&self) -> bool {
+        let (at, size) = self.directory(DOT_NET);
+        size >= 20 && self.read::<u32>(at + 16) & 1 != 0
     }
     unsafe fn read<T: Copy>(&self, offset: u64) -> T {
         if offset + size_of::<T>() as u64 > self.size {
@@ -330,27 +336,74 @@ pub fn functions(pc: u64) -> Option<(u64, &'static [Function])> {
                 return Some((module.base, core::slice::from_raw_parts(module.functions.0, module.functions.1)));
             }
         }
-        (*EXTRA.0.get()).iter().flatten().copied().find_map(|(base, table, count)| {
+        extra().filter_map(|place| *place).find_map(|Extra { base, end, table, count }| {
+            if pc < base || pc >= end {
+                return None;
+            }
             let table = core::slice::from_raw_parts(table as *const Function, count);
-            let at = u32::try_from(pc.checked_sub(base)?).ok()?;
+            let at = u32::try_from(pc - base).ok()?;
             table.iter().any(|f| (f.start..f.end).contains(&at)).then_some((base, table))
         })
     }
 }
+/// Eine Tabelle, die das Programm für selbst erzeugten Code anmeldet
 #[cfg(target_arch = "x86_64")]
-struct Extra(UnsafeCell<[Option<(u64, usize, usize)>; 32]>);
+#[derive(Clone, Copy)]
+struct Extra {
+    base: u64,
+    end: u64,
+    table: usize,
+    count: usize,
+}
+/// Mono meldet für jedes Stück Code eine eigene an, es dürfen also beliebig viele sein. Ein voller Block bekommt einen Nachfolger. Freigegeben
+/// wird keiner, denn beim Suchen hält niemand die Sperre.
 #[cfg(target_arch = "x86_64")]
-unsafe impl Sync for Extra {}
+struct Tables {
+    places: UnsafeCell<[Option<Extra>; 64]>,
+    next: core::sync::atomic::AtomicPtr<Tables>,
+}
 #[cfg(target_arch = "x86_64")]
-static EXTRA: Extra = Extra(UnsafeCell::new([None; 32]));
+unsafe impl Sync for Tables {}
+#[cfg(target_arch = "x86_64")]
+impl Tables {
+    const fn new() -> Self {
+        Tables { places: UnsafeCell::new([None; 64]), next: core::sync::atomic::AtomicPtr::new(null_mut()) }
+    }
+}
+#[cfg(target_arch = "x86_64")]
+static EXTRA: Tables = Tables::new();
+/// Alle Plätze, auch die freien
+#[cfg(target_arch = "x86_64")]
+unsafe fn extra() -> impl Iterator<Item = *mut Option<Extra>> {
+    let blocks = core::iter::successors(Some(&raw const EXTRA), |block| {
+        let next = (**block).next.load(core::sync::atomic::Ordering::Acquire);
+        (!next.is_null()).then_some(next.cast_const())
+    });
+    blocks.flat_map(|block| (0..64).map(move |i| (*block).places.get().cast::<Option<Extra>>().add(i)))
+}
+/// Nur mit der Sperre des Laders
+#[cfg(target_arch = "x86_64")]
+unsafe fn announce_table(new: Extra) -> *mut Option<Extra> {
+    let place = extra().find(|place| (**place).is_none()).unwrap_or_else(|| {
+        let mut last = &raw const EXTRA;
+        while !(*last).next.load(core::sync::atomic::Ordering::Acquire).is_null() {
+            last = (*last).next.load(core::sync::atomic::Ordering::Acquire);
+        }
+        let block = Box::into_raw(Box::new(Tables::new()));
+        (*last).next.store(block, core::sync::atomic::Ordering::Release);
+        (*block).places.get().cast()
+    });
+    place.write(Some(new));
+    place
+}
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlAddFunctionTable(table: usize, count: u32, base: u64) -> u8 {
     let _guard = lock();
-    let free = (*EXTRA.0.get()).iter_mut().find(|place| place.is_none());
-    free.map(|place| *place = Some((base, table, count as usize))).is_some().into()
+    announce_table(Extra { base, end: u64::MAX, table, count: count as usize });
+    1
 }
-/// Tabellen, die noch wachsen. Was herauskommt, ist ihr Platz in `EXTRA`, ab 1.
+/// Tabellen, die noch wachsen. Was herauskommt, ist die Adresse ihres Platzes.
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlAddGrowableFunctionTable(number: *mut usize, table: usize, count: u32, most: u32, base: u64, end: u64) -> Status {
@@ -358,24 +411,22 @@ pub unsafe extern "system" fn RtlAddGrowableFunctionTable(number: *mut usize, ta
         return Status::INVALID_PARAMETER;
     }
     let _guard = lock();
-    let Some((at, free)) = (*EXTRA.0.get()).iter_mut().enumerate().find(|(_, place)| place.is_none()) else { return Status::NO_MEMORY };
-    *free = Some((base, table, count as usize));
-    number.write(at + 1);
+    number.write(announce_table(Extra { base, end, table, count: count as usize }) as usize);
     Status::SUCCESS
 }
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlGrowFunctionTable(number: usize, count: u32) {
     let _guard = lock();
-    if let Some(Some(place)) = (*EXTRA.0.get()).get_mut(number.wrapping_sub(1)) {
-        place.2 = place.2.max(count as usize);
+    if let Some(Some(place)) = extra().find(|place| *place as usize == number).map(|place| &mut *place) {
+        place.count = place.count.max(count as usize);
     }
 }
 #[cfg(target_arch = "x86_64")]
 #[bridge::export]
 pub unsafe extern "system" fn RtlDeleteGrowableFunctionTable(number: usize) {
     let _guard = lock();
-    if let Some(place) = (*EXTRA.0.get()).get_mut(number.wrapping_sub(1)) {
+    if let Some(place) = extra().find(|place| *place as usize == number) {
         *place = None;
     }
 }
@@ -383,7 +434,7 @@ pub unsafe extern "system" fn RtlDeleteGrowableFunctionTable(number: usize) {
 #[bridge::export]
 pub unsafe extern "system" fn RtlDeleteFunctionTable(table: usize) -> u8 {
     let _guard = lock();
-    let found = (*EXTRA.0.get()).iter_mut().find(|place| place.is_some_and(|(_, at, _)| at == table));
+    let found = extra().find(|place| (**place).is_some_and(|extra| extra.table == table));
     found.map(|place| *place = None).is_some().into()
 }
 
@@ -404,7 +455,7 @@ unsafe fn describe(base: u64, path: &[u16]) -> Module {
     let optional = u64::from(module.read::<u32>(0x3c)) + 24;
     module.size = module.read::<u32>(optional + 56).into();
     let entry = module.read::<u32>(optional + 16);
-    module.entry = if entry == 0 { 0 } else { base + u64::from(entry) };
+    module.entry = if entry == 0 || module.is_dot_net() { 0 } else { base + u64::from(entry) };
     let (at, length) = module.directory(FUNCTIONS);
     if length > 0 {
         module.functions = ((base + at) as *const Function, length as usize / size_of::<Function>());
@@ -480,7 +531,7 @@ impl Drop for Writer {
 /// bei der ersten aufzuhören.
 unsafe fn connect(module: &Module, search: Search, depth: u32) -> Result<(), Status> {
     let (mut at, length) = module.directory(IMPORTS);
-    if length == 0 {
+    if length == 0 || module.is_dot_net() {
         return Ok(());
     }
     let mut result = Ok(());
@@ -545,7 +596,7 @@ fn real_name(name: &str) -> &str {
         // Viele kleine Bibliotheken, zusammen in einer
         "version.dll" | "uxtheme.dll" | "dwmapi.dll" | "msimg32.dll" | "dbghelp.dll"
             | "sensapi.dll" | "iphlpapi.dll" | "winspool.drv" | "psapi.dll" | "rstrtmgr.dll" | "userenv.dll"
-            | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "windowscodecs.dll" | "propsys.dll" | "oleacc.dll"
+            | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "propsys.dll" | "oleacc.dll"
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
@@ -566,9 +617,9 @@ fn real_name(name: &str) -> &str {
 include!("../../numbers.rs");
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 36] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 38] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
-    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "sysmisc.dll"];
+    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
@@ -581,7 +632,10 @@ struct Search<'a> {
     known: bool,
     /// Ordner mit Strichpunkten dazwischen, statt aller anderen
     list: Option<&'a [u16]>,
+    /// Verlangt mit `\\?\` davor. Das bleibt im Pfad der Bibliothek stehen, aber nicht bei denen, die sie selbst braucht.
+    long: bool,
 }
+const LONG: &str = r"\\?\";
 pub const BESIDE: u32 = 0x100;
 pub const PROGRAM: u32 = 0x200;
 pub const ADDED: u32 = 0x400;
@@ -625,16 +679,21 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
     if depth > 32 {
         return Err(Status::DLL_INIT_FAILED);
     }
-    let mut name = name.to_ascii_lowercase();
+    // Der Pfad bleibt so geschrieben, wie er verlangt ist. Gesucht wird klein.
+    let mut spelled = String::from(name);
     let short = name.rfind('\\').map_or(0, |at| at + 1);
     if !name[short..].contains('.') {
-        name += ".dll";
+        spelled += ".DLL";
     }
+    let name = spelled.to_ascii_lowercase();
     // Mit vollem Pfad ins System gelten dieselben Namen, nur der Ordner des Programms zählt dann nicht.
     let system = [SYSTEM, LIBRARIES].iter().any(|folder| short == folder.len() && name[..short].eq_ignore_ascii_case(folder));
     let whole = if system { LIBRARIES.to_ascii_lowercase() + real_name(&name[short..]) } else { String::new() };
     let real = if system { &whole } else if short == 0 { real_name(&name) } else { &name };
     let is_partial = short > 0 && !real.contains(':');
+    // Heißt eine von uns anders, als das Programm denkt, zählt ihr eigener Name.
+    let renamed = system.then(|| String::from(LIBRARIES) + if real[LIBRARIES.len()..] == name[short..] { &spelled[short..] } else { &real[LIBRARIES.len()..] });
+    let shown = if let Some(path) = &renamed { path } else if *real == name { &spelled } else { real };
     if let Some(module) = find(real).filter(|_| !is_partial) {
         return Ok(module);
     }
@@ -643,11 +702,11 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
     }
     let mut places = Vec::new();
     if real.contains(':') {
-        places.push(real.encode_utf16().collect::<Vec<_>>());
+        places.push(shown.encode_utf16().collect::<Vec<_>>());
     } else {
         if !PROTECTED.contains(&real) {
             let usual = search.places == 0;
-            let short = real.encode_utf16().collect::<Vec<_>>();
+            let short = shown.encode_utf16().collect::<Vec<_>>();
             // Was im Manifest steht, gilt immer. Fehlt die Datei, sucht Windows nicht weiter.
             if let Some((_, path)) = unsafe { &*PACKED.0.get() }.iter().find(|(name, _)| name == real) {
                 return match unsafe { read(path) } {
@@ -675,7 +734,7 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
             }
         }
         if search.places == 0 && search.list.is_none() || search.places & ONLY_SYSTEM != 0 || PROTECTED.contains(&real) {
-            let system = LIBRARIES.encode_utf16().chain(real.encode_utf16()).collect();
+            let system = LIBRARIES.encode_utf16().chain(shown.encode_utf16()).collect();
             places.insert(if system_first() { 0 } else { places.len() }, system);
         }
     }
@@ -717,9 +776,10 @@ unsafe fn manifest(program: &Module) -> Option<&'static [u8]> {
 /// Schon geladen? Mit vollem Pfad zählt der ganze: Zwei Dateien mit gleichem Namen sind zwei Bibliotheken.
 fn find(name: &str) -> Option<&'static Module> {
     let short = &name[name.rfind('\\').map_or(0, |at| at + 1)..];
-    modules().find(|module| module.name() == short && (!name.contains(':') || {
-        let path = module.path[..module.path_length].iter().copied();
-        char::decode_utf16(path).map(|c| c.unwrap_or('?')).flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase))
+    modules().find(|module| module.name().eq_ignore_ascii_case(short) && (!name.contains(':') || {
+        let path = &module.path[..module.path_length];
+        let path = if path.starts_with(&[BACKSLASH, BACKSLASH, b'?'.into(), BACKSLASH]) { &path[LONG.len()..] } else { path };
+        char::decode_utf16(path.iter().copied()).map(|c| c.unwrap_or('?')).flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase))
     }))
 }
 
@@ -760,7 +820,7 @@ unsafe fn read(path: &[u16]) -> Result<u64, Status> {
         if !is_system {
             return Status::ACCESS_DENIED;
         }
-        let full: Vec<u16> = KNOWN_LIBRARIES.encode_utf16().chain(path[LIBRARIES.len()..].iter().copied()).collect();
+        let full: Vec<u16> = KNOWN_LIBRARIES.encode_utf16().chain(path[LIBRARIES.len()..].iter().map(|&c| u8::try_from(c).map_or(c, |c| c.to_ascii_lowercase().into()))).collect();
         let text = Text::new(&full);
         NtOpenSection(section, ACCESS, &Attributes::new(&text))
     };
@@ -787,7 +847,9 @@ fn system_first() -> bool {
 /// Alles nach dem Einlesen: Importe und threadeigener Speicher. Starten muss es danach noch `start`.
 unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<&'static Module, Status> {
     let mut area = Area(base);
-    let mut module = describe(base, path);
+    let long = search.long && depth == 0;
+    let shown: Vec<u16> = LONG.encode_utf16().filter(|_| long).chain(path.iter().copied()).collect();
+    let mut module = describe(base, &shown);
     // Ein Programm liegt wie bei Windows danach nur da: ohne Importe, eigenen Speicher und Start.
     let is_program = module.read::<u16>(u64::from(module.read::<u32>(0x3c)) + 22) & 0x2000 == 0;
     if is_program {
@@ -950,7 +1012,8 @@ extern "C" {
     static __ImageBase: u8;
 }
 
-pub unsafe fn start_process() {
+/// Liefert, wo das Programm anfängt, wenn das nicht in seinem Kopf steht.
+pub unsafe fn start_process() -> Option<u64> {
     RtlInitializeCriticalSection(LOADER.0.get());
     // Chrome sieht dort nach, ob gerade der eigene Thread lädt.
     base::process_field::<*mut CriticalSection>(PEB_LOADER_LOCK).write(LOADER.0.get());
@@ -976,12 +1039,23 @@ pub unsafe fn start_process() {
         Ok(files) => *PACKED.0.get() = files,
         Err(name) => die(Status::SXS_CANT_GEN_ACTCTX, format_args!("{} startet nicht: Das Paket {name} fehlt oder passt nicht", program.name())),
     }
-    if let Err(status) = connect(program, Search::default(), 0).and_then(|()| start(0, Some(program))) {
-        die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
-    }
+    // Bei reinem Zwischencode fängt immer die Laufzeit an. Mit 64 Bit nennt das Programm sie oft nicht einmal.
+    let runtime = if program.is_dot_net() { load("mscoree.dll", Search::default(), 0).map(Some) } else { Ok(None) };
+    let entry = runtime.and_then(|runtime| {
+        connect(program, Search::default(), 0)?;
+        start(0, Some(program))?;
+        let Some(runtime) = runtime else { return Ok(None) };
+        start(0, Some(runtime))?;
+        runtime.export(Wanted::Name("_CorExeMain"), 0).ok_or(Status::ENTRYPOINT_NOT_FOUND).map(Some)
+    });
+    let entry = match entry {
+        Ok(entry) => entry,
+        Err(status) => die(status, format_args!("{} startet nicht: {}", program.name(), status.text())),
+    };
     program.ready();
     RUNNING.store(true, Relaxed);
     call(program, PROCESS_ATTACH, true);
+    entry
 }
 pub unsafe fn start_thread() {
     let _guard = lock();
@@ -1073,7 +1147,7 @@ pub unsafe extern "system" fn LdrLoadDll(path: *const u16, _kind: *const u32, na
     let attempt = |name: &str| {
         let folder: Vec<u16> = name[..name.rfind('\\').map_or(0, |at| at + 1)].encode_utf16().collect();
         let beside = (flags & ALTERED != 0 || places & BESIDE != 0) && name.contains(':');
-        load_and_start(name, Search { beside: beside.then_some(&folder), places, known, list })
+        load_and_start(name, Search { beside: beside.then_some(&folder), places, known, list, long: given.starts_with(LONG) })
     };
     // Liegt dort nichts, sucht der Lader den Pfad auch neben dem Programm.
     let found = match whole.as_deref().map(attempt) {

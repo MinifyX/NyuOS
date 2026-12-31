@@ -77,6 +77,8 @@ pub const BARE: u32 = 0x400;
 pub const ALL_STYLES: u32 = 0x7ff;
 /// Nur im Kernel, für die Konsole: Statt einer Titelleiste hat es Tabs.
 pub const TABS: u32 = 0x800;
+/// Nur im Kernel: Das Programm hat Titelleiste und Rand ganz abgelegt, etwa für das volle Bild. Nur mit `BARE`.
+pub const PLAIN: u32 = 0x1000;
 pub const TAB_BAR: i32 = 42;
 
 /// `NyuSetWindowOpacity`: keine Farbe ist ganz durchsichtig.
@@ -85,6 +87,28 @@ pub const NO_KEY: u32 = u32::MAX;
 pub const PER_PIXEL: u32 = u32::MAX - 1;
 /// Blassere Fenster sieht man kaum. Die Maus geht durch sie hindurch.
 pub const FAINT_ALPHA: u8 = 32;
+
+/// `NyuMarkWindow`: wie das Fenster auf Aufnahmen des Bildschirms erscheint, wie bei `SetWindowDisplayAffinity`
+pub const MARK_CAPTURE: u32 = 0;
+pub const CAPTURE_SHOWN: u32 = 0;
+pub const CAPTURE_BLACK: u32 = 1;
+pub const CAPTURE_GONE: u32 = 0x11;
+/// `NyuMarkWindow`: 1 = bleibt vor allen anderen
+pub const MARK_FRONT: u32 = 1;
+/// `NyuMarkWindow`: 1 = der Zeiger steht auf dem Knopf für Vergrößern, den das Fenster selbst zeichnet
+pub const MARK_ZOOM: u32 = 2;
+/// Als Wert: nur fragen
+pub const MARK_ASK: u32 = u32::MAX;
+
+/// `NyuCapture`: Nimmt alle Bildschirme auf. `result` beginnt mit ihrer Zahl.
+pub const CAPTURE_TAKE: u32 = 0;
+/// Dasselbe, aber gern das Bild von dem Moment, in dem jemand das Kürzel gedrückt hat
+pub const CAPTURE_PRESSED: u32 = 1;
+/// Liest den Bildschirm `screen`, gezählt wie bei `NyuQueryScreens`. `result` wird Ecke und Größe in echten Punkten. Mit `count` 0 nur das.
+pub const CAPTURE_READ: u32 = 2;
+/// Nur das Stück mit dem Zeiger
+pub const CAPTURE_POINTER: u32 = 3;
+pub const CAPTURE_FORGET: u32 = 4;
 
 /// `NyuBackdrop`: Das versteckte Fenster ohne Rahmen liegt ab jetzt hinter allen anderen und reicht über alle Bildschirme. Das darf nur, wen
 /// der Kernel selbst dafür gestartet hat. Sein Inhalt ist wie bei `PER_PIXEL`.
@@ -110,6 +134,11 @@ pub const SET_DISABLED: u32 = 0x200;
 /// Rahmen vom Programm oder wieder von uns
 pub const SET_BARE: u32 = 0x400;
 pub const SET_FRAMED: u32 = 0x800;
+/// Macht in der Leiste auf sich aufmerksam, bis es nach vorn kommt, oder lässt es wieder.
+pub const SET_ALERT: u32 = 0x1000;
+pub const SET_QUIET: u32 = 0x2000;
+/// Mit `SET_BARE`: auch keine runden Ecken und kein Rand zum Ziehen, denn das Fenster hat gerade gar keinen Rahmen.
+pub const SET_PLAIN: u32 = 0x4000;
 
 pub const TITLE_BAR: i32 = 34;
 /// Seite der Symbole in der Taskleiste, in echten Punkten entsprechend mehr
@@ -146,7 +175,10 @@ pub const SIDE_BELOW: u32 = 3;
 /// So weit oben steht in `kind` der Ausgang. Der erste ist der Hauptbildschirm, für die anderen gibt es kein `MODE_SESSION` und `MODE_FOLLOW`.
 pub const MODE_OUTPUT: u32 = 8;
 /// So viele Werte liefert `NyuQueryMode`.
-pub const MODE_WORDS: usize = 7 + 5 * (MOST_SCREENS - 1);
+pub const MODE_WORDS: usize = 8 + 5 * (MOST_SCREENS - 1);
+/// Der letzte Wert: in welcher Sekunde seit dem Start zuletzt jemand Maus oder Tasten benutzt hat. Genauer sagt es der Kernel nicht, sonst ließe sich
+/// am Abstand der Tasten erraten, was jemand tippt.
+pub const MODE_TOUCHED: usize = MODE_WORDS - 1;
 /// Darin beginnt hier ein weiterer Ausgang: was sein Bildschirm am liebsten hat (0 = keiner da), was der Benutzer gewählt hat, und seine Lage wie bei `MODE_PLACE`
 pub const fn mode_other(output: usize) -> usize {
     7 + 5 * (output - 1)

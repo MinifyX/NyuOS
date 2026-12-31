@@ -1,0 +1,55 @@
+wie die Datei: NyuSchreibweise\Probe.Dll (wie verlangt) Probe.Dll
+  danach richtig: true NyuSchreibweise\Probe.Dll (wie verlangt) Probe.Dll
+ true true true true
+  weg: true
+groß: NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+  danach richtig: true NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+ true true true true
+  weg: true
+klein: nyuschreibweise\probe.dll (wie verlangt) probe.dll
+  danach richtig: true nyuschreibweise\probe.dll (wie verlangt) probe.dll
+ true true true true
+  weg: true
+gemischt: nYUsCHREIBWEISE\pRoBe.dLL (wie verlangt) pRoBe.dLL
+  danach richtig: true nYUsCHREIBWEISE\pRoBe.dLL (wie verlangt) pRoBe.dLL
+ true true true true
+  weg: true
+ohne Endung: NyuSchreibweise\pRoBe.DLL (wie verlangt) pRoBe.DLL
+  danach richtig: true NyuSchreibweise\pRoBe.DLL (wie verlangt) pRoBe.DLL
+ true true true true
+  weg: true
+mit 8: NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+  danach richtig: true NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+ true true true true
+  weg: true
+im Ordner der Bibliothek: NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+  danach richtig: true NYUSCHREIBWEISE\PROBE.DLL (wie verlangt) PROBE.DLL
+ true true true true
+  weg: true
+Schrägstriche: NyuSchreibweise\Probe.Dll (wie verlangt) Probe.Dll
+  danach richtig: true NyuSchreibweise\Probe.Dll (wie verlangt) Probe.Dll
+ true true true true
+  weg: true
+Umweg: NYUSchreibweise\Probe.dll (wie verlangt) Probe.dll
+  danach richtig: true NYUSchreibweise\Probe.dll (wie verlangt) Probe.dll
+ true true true true
+  weg: true
+lang: NyuSchreibweise\Probe.Dll (woanders) Probe.Dll
+  danach richtig: true NyuSchreibweise\Probe.Dll (woanders) Probe.Dll
+ true true true true
+  weg: true
+vom Arbeitsordner aus: NyuSCHREIBweise\PrObE.dll (wie verlangt) PrObE.dll
+  danach richtig: true NyuSCHREIBweise\PrObE.dll (wie verlangt) PrObE.dll
+ true true true true
+  weg: true
+nur der Name: nyuSCHREIBWEISE\PRobe.DLL (wie verlangt) PRobe.DLL
+  danach richtig: true nyuSCHREIBWEISE\PRobe.DLL (wie verlangt) PRobe.DLL
+ true true true true
+  weg: true
+nur der Name ohne Endung: nyuSCHREIBWEISE\PRobe.DLL (wie verlangt) PRobe.DLL
+  danach richtig: true nyuSCHREIBWEISE\PRobe.DLL (wie verlangt) PRobe.DLL
+ true true true true
+  weg: true
+ohne Ordner: Fehler 126
+aus dem System: TaSkScHd.DLL
+aufgeräumt: 1

@@ -2,11 +2,14 @@
 //! Was es nur bei NyuOS gibt: eigene Befehle an der Konsole, `admin` und das Ergänzen mit der Tabulatortaste.
 //! Alles davon gilt nur, wenn jemand tippt. In Skripten gilt, was auch Windows kennt.
 use nt::clock::{ClockInfo, SYNC_DONE, SYNC_NEVER, SYNC_NO_NETWORK, SYNC_RUNNING};
-use crate::{shell::{locate, split_name, Shell}, sys::{self, Typed}, text::bare};
+use crate::{guess, shell::{locate, split_name, Shell}, sys::{self, Typed}, text::bare};
 use alloc::{format, string::String, vec::Vec};
 
 const PROGRAMS: &str = "C:\\Programme";
 const PACKAGES: &str = "C:\\Programme\\WindowsApps";
+/// Alle Befehle aus `own_command`
+const OWN: [&str; 24] = ["hilfe", "help", "ls", "dateien", "programme", "pakete", "cat", "cp", "mv", "rm", "clear", "aufgaben", "beenden", "ausschalten", "neustart", "reboot", "abmelden", "logoff",
+    "sperren", "zeit", "speicher", "rechte", "admin", "ver"];
 const HELP: &str = "\
 Ordner      cd ORDNER, dir [ORDNER], mkdir, rmdir\r\n\
 Dateien     type, copy, move, ren, del, echo, rechte\r\n\
@@ -116,6 +119,27 @@ impl Shell {
             _ => return self.opened(line),
         })
     }
+    /// Schlägt nach einem Tippfehler den ähnlichsten Befehl vor.
+    pub fn suggest(&mut self, wrong: &str) {
+        // Mit einem Ordner davor ist es kein Befehl mehr.
+        if wrong.contains(['\\', '/', ':', '"', '.', '*', '?']) {
+            return;
+        }
+        let mut names: Vec<String> = crate::builtin::NAMES.iter().copied().filter(|name| !matches!(*name, "assoc" | "ftype" | "color" | "mklink" | "keys" | "break" | "else" | "in" | "do"))
+            .chain(OWN).map(String::from).collect();
+        for folder in sys::env("Path").unwrap_or_default().split(';').map(bare).filter(|folder| !folder.is_empty()) {
+            for ending in ["exe", "com", "bat", "cmd"] {
+                names.extend(sys::find(&sys::join(folder, &format!("*.{ending}"))).into_iter().filter(|entry| !entry.is_folder())
+                    .map(|entry| entry.name[..entry.name.len() - 4].to_lowercase()).filter(|name| !name.contains(' ')));
+            }
+        }
+        let Some(right) = guess::nearest(wrong, names.iter().map(String::as_str)) else { return };
+        self.meant = guess::repaired(&self.last, wrong, right);
+        match &self.meant {
+            Some(line) => _ = self.complain(&format!("Meintest du \"{line}\"? Enter nimmt es.")),
+            None => _ = self.complain(&format!("Meintest du \"{right}\"?")),
+        }
+    }
     /// Der Kernel fragt nach und zeigt dabei den ganzen Befehl.
     fn admin(&mut self, line: &str) -> i32 {
         const REFUSED: u32 = 995;
@@ -148,8 +172,11 @@ impl Shell {
                 Ok(done) => return done,
                 Err(woken) => woken,
             };
+            // Auf der leeren Zeile setzt die Tabulatortaste erst den Vorschlag ein, zum Nachbessern.
+            if let Some(meant) = self.meant.take().filter(|_| typed.is_empty()) {
+                (found, at) = (alloc::vec![meant], 0);
             // Was wir zuletzt eingesetzt haben, steht noch da: weiterblättern
-            if found.is_empty() || found[at] != typed {
+            } else if found.is_empty() || found[at] != typed {
                 found = self.completions(&typed);
                 at = if back { found.len().saturating_sub(1) } else { 0 };
             } else {

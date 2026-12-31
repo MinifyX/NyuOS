@@ -91,6 +91,18 @@ pub enum Act {
     Run,
     /// Das Menü für die Verwaltung über dem Startknopf
     Manage,
+    /// Bildschirmfoto: Bereich auswählen, gleich den ganzen Bildschirm oder das Fenster vorn
+    Shot,
+    ShotScreen,
+    ShotWindow,
+    /// Das kleine Feld von „Ideen“ zum schnellen Festhalten
+    Note,
+    /// Das Fenster vorn bleibt über allen anderen, noch einmal gedrückt nicht mehr.
+    Pin,
+    /// Farbpipette für den ganzen Bildschirm
+    Dropper,
+    /// Karte mit fertigen Aufteilungen für das Fenster vorn
+    Plans,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -132,7 +144,7 @@ const fn more(act: Act, name: &'static str, group: Group) -> Action {
 }
 use Group::{Console, Explorer, Programs, Setup, System, Watch, Windows};
 /// In Datei und Aufruf heißen die Aktionen nach ihrer Stelle hier. Neue kommen nach hinten, sonst täte ein umgelegtes Kürzel etwas anderes.
-pub static ACTIONS: [Action; 65] = [
+pub static ACTIONS: [Action; 72] = [
     one(Act::Lock, "Sperren", System),
     one(Act::Files, "Dateien", Programs),
     one(Act::Settings, "Einstellungen", Programs),
@@ -198,6 +210,13 @@ pub static ACTIONS: [Action; 65] = [
     one(Act::Hide, "Programm ausblenden", Windows),
     one(Act::Run, "Ausführen", System),
     one(Act::Manage, "Verwaltung", System),
+    one(Act::Shot, "Bildschirmfoto", System),
+    one(Act::ShotScreen, "Bildschirm aufnehmen", System),
+    one(Act::ShotWindow, "Fenster aufnehmen", System),
+    one(Act::Note, "Festhalten", System),
+    one(Act::Pin, "Immer vorn", Windows),
+    one(Act::Dropper, "Farbe aufnehmen", System),
+    one(Act::Plans, "Fenster aufteilen", Windows),
 ];
 
 /// Was ab Werk wo liegt. Hat eine Aktion mehrere, nennen Menüs das erste.
@@ -212,6 +231,14 @@ static WINDOWS: &Table = &[
     (Act::Search, START, b'S'),
     (Act::Run, START, b'R'),
     (Act::Manage, START, b'X'),
+    (Act::Shot, 0, 0x2c),
+    (Act::Shot, START | SHIFT, b'S'),
+    (Act::ShotScreen, START, 0x2c),
+    (Act::ShotWindow, ALT, 0x2c),
+    (Act::Note, START | SHIFT, b'N'),
+    (Act::Pin, START | CONTROL, b'T'),
+    (Act::Dropper, START | SHIFT, b'C'),
+    (Act::Plans, START, b'Z'),
     (Act::Files, START, b'E'),
     (Act::Settings, START, b'I'),
     (Act::Access, START, b'U'),
@@ -252,6 +279,15 @@ static MAC: &Table = &[
     (Act::Search, START, 0x20),
     (Act::Run, CONTROL | START, b'R'),
     (Act::Manage, CONTROL | START, b'X'),
+    (Act::Shot, START | SHIFT, b'4'),
+    (Act::Shot, START | SHIFT, b'5'),
+    (Act::Shot, 0, 0x2c),
+    (Act::ShotScreen, START | SHIFT, b'3'),
+    (Act::ShotWindow, ALT, 0x2c),
+    (Act::Note, ALT | START, b'N'),
+    (Act::Pin, CONTROL | START, b'T'),
+    (Act::Dropper, CONTROL | START, b'C'),
+    (Act::Plans, CONTROL | START, b'Z'),
     (Act::Files, ALT | START, 0x20),
     (Act::Access, ALT | START, 0x74),
     (Act::Monitor, ALT | START, 0x1b),

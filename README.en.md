@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">Deutsch</a> · <a href="https://nyuos.de/en/">Website</a> · <a href="https://wiki.nyuos.de/en/">Wiki</a> · <a href="#try-it">Try it</a> · <a href="#helping-out">Helping out</a>
+  <a href="README.md">Deutsch</a> · <a href="https://nyuos.de/en/">Website</a> · <a href="https://wiki.nyuos.de/en/">Wiki</a> · <a href="https://instagram.com/nyuos.de/">Instagram</a> · <a href="#try-it">Try it</a> · <a href="#helping-out">Helping out</a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 
 - **Unmodified Windows programs**, 64-bit and 32-bit, among them Notepad++, 7-Zip with its file manager and PuTTY
 - **Browsers start:** Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages from the internet and play videos with sound. They still draw without a graphics card, and extensions are untested
-- **Its own desktop** with windows, taskbar or dock, start menu, search, notifications, control center and settings, sharp on high-resolution screens
+- **Its own desktop** with windows, taskbar or dock, start menu, search, notifications, control center and settings, sharp on high-resolution screens. Searching for "Task Manager" or "Paint" takes you to the matching NyuOS program
 - **Several screens** where windows and text have the same physical size on each of them
 - **Sound** with a mixer that has a slider for every program and groups them into game, chat, music and system
 - **Security:** user accounts, file permissions, a sandbox, a firewall that asks before a program goes online, and malware protection that stops programs that encrypt files in bulk. Signatures for known malware are still missing
@@ -43,7 +43,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 
 ## What's missing
 
-3D graphics and therefore games, microphone, printing, Wi-Fi, Bluetooth, reliable installers and installing it on real PCs. Programs that bring their own Windows drivers will not work. The user interface is only available in German so far. The full list and its order are in the [plan](PLAN.md) (German).
+3D graphics and therefore games, microphone, printing, Wi-Fi, Bluetooth, reliable installers and installing it on real PCs. Programs that bring their own Windows drivers will not work. The user interface is only available in German so far. Also planned: a place for anti-cheat outside the kernel: the kernel protects the game and answers questions, so the anti-cheat no longer needs rights like a rootkit. Makers have to adapt to it. The full list and its order are in the [plan](PLAN.md) (German).
 
 ## Try it
 

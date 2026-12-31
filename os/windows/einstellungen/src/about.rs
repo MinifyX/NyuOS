@@ -22,6 +22,9 @@ extern "system" {
 const VERSION: &str = concat!("Version ", env!("FASSUNG"), " vom ", env!("STAND"), ", 64 Bit, UEFI");
 /// Name, Version mit Build und Tag der letzten Änderung
 const PARTS: &[[&str; 3]] = include!(concat!(env!("OUT_DIR"), "/teile.rs"));
+/// Was nicht von hier kommt, ausführlich in `docs/Fremde-Teile.md`
+const OTHERS: &[[&str; 3]] = &[["Vorlage für den Player", "Juxtopposed", "CC BY 4.0"], ["Opus abspielen", "Xiph.Org und andere", "BSD-3-Clause"], ["Tabellen für MP3", "minimp3", "CC0"],
+    ["Schriften und Emojis", "Braille Institute, Google", "OFL 1.1"], ["Tastaturen", "Unicode", "Unicode"]];
 const TOP: i32 = 88;
 /// Zeile, Platz für eine Überschrift und zwischen zwei Abschnitten
 const ROW: i32 = 36;
@@ -76,6 +79,7 @@ unsafe fn read() -> Vec<Section> {
     let parts = Section { title: "Teile von NyuOS".into(), head: vec!["Teil", "Version", "Zuletzt geändert"], rows: PARTS.iter().map(|row| row.map(String::from).to_vec()).collect() };
     let mut sections = report(&Facts { names: &names, smbios: table.get(8..).unwrap_or(&[]), edid: &ask(SYSTEM_SCREEN), shown: (screen[16], screen[17]), cards: &cards, disk: (disk, all), drives: &drives });
     sections.push(parts);
+    sections.push(Section { title: "Von anderen".into(), head: vec!["Was", "Von wem", "Lizenz"], rows: OTHERS.iter().map(|row| row.map(String::from).to_vec()).collect() });
     sections
 }
 /// So hoch wird ein Text, wenn er umbrechen darf.

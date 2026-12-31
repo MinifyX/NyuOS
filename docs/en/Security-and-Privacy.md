@@ -32,11 +32,19 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 
 You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
 
+If you want more detail, the Admin Center has rules by port, protocol and address under "Firewall". See [Using NyuOS](Using-NyuOS.md) for how that works.
+
 ## Microphone
 
 - If a program wants to listen for the first time, NyuOS asks you. Without your yes it only hears silence.
 - Your answer applies to your account and exactly this program file. You can change it in the settings under "Ton" (Sound) and "Mikrofon" (Microphone).
 - While a program is listening, there is a microphone next to the clock. The kernel draws it, so no program can hide it.
+
+## Screenshots
+
+- Only the built-in "Bildschirmfoto" can get a picture of the whole screen, and only when you press a key or click in it.
+- Windows that protect themselves, such as password managers, are black or missing in it. Nobody can capture the lock screen or the question for administrator rights.
+- What you black out is really gone after saving and copying. Pixelated text can sometimes be worked out again, so use "Schwärzen" (Black out) for secrets.
 
 ## On the go in someone else's network
 
@@ -69,10 +77,13 @@ The history with Start + V only lives in memory and is gone after signing out. E
 
 NyuOS does not watch you and does not send any usage data. You do not need an online account.
 
-NyuOS only fetches two things from the network on its own:
+NyuOS only fetches three things from the network on its own:
 
 - **The time.** It asks securely first, so that nobody can change the answer on the way.
 - **Lists of revoked certificates**, when a program or a website identifies itself with one. That way a stolen identity gets noticed. Only if there is no list, NyuOS asks the issuer about exactly this certificate.
+- **Microsoft's lists of trusted and blocked issuers.** They are signed by Microsoft, and NyuOS checks that. The request says nothing about you.
+
+The calculator fetches exchange rates from the European Central Bank, once a day at most and only when you convert currencies. Your amount stays on the PC.
 
 Programs you start of course talk to their own servers. That is what the firewall is for.
 

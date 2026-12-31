@@ -23,6 +23,8 @@ pub struct Offers {
     pub with: Vec<assoc::Application>,
     pub send: Vec<(String, Send)>,
     pub extra: Vec<assoc::Verb>,
+    /// Eigene Vorlagen, voller Pfad und ob es ein Ordner ist
+    pub fresh: Vec<(Path, bool)>,
 }
 /// Höchstens so viele Programme stehen direkt im Menü, der Rest im Fenster dahinter.
 const MOST_PROGRAMS: usize = 12;
@@ -35,11 +37,15 @@ pub struct Line {
     enabled: bool,
     on: bool,
     sign: Option<art::Lines>,
+    /// Farbiges Feld statt eines Zeichens, mit Haken oder ohne
+    swatch: Option<(u32, bool)>,
+    /// Symbol einer Datei
+    kind: Option<art::Kind>,
     /// Klappt daneben auf.
     below: Vec<Line>,
 }
 impl Line {
-    pub const GAP: Self = Line { action: None, text: String::new(), enabled: false, on: false, sign: None, below: Vec::new() };
+    pub const GAP: Self = Line { action: None, text: String::new(), enabled: false, on: false, sign: None, swatch: None, kind: None, below: Vec::new() };
     pub fn new(app: &App, action: Action) -> Self {
         let (name, key) = (COMMANDS.iter().find(|one| one.0 == action).map_or("Wiederherstellen", |one| one.1), key_of(action));
         Line { action: Some(action), text: format!("{name}\t{key}"), enabled: app.can(action), ..Self::default() }
@@ -49,6 +55,14 @@ impl Line {
     }
     pub fn sign(mut self, sign: art::Lines) -> Self {
         self.sign = Some(sign);
+        self
+    }
+    fn kind(mut self, kind: art::Kind) -> Self {
+        self.kind = Some(kind);
+        self
+    }
+    pub fn swatch(mut self, color: u32, on: bool) -> Self {
+        self.swatch = Some((color, on));
         self
     }
     /// Ein Zeichen in der obersten Reihe
@@ -63,17 +77,17 @@ impl Line {
 fn plain(name: &str) -> String {
     name.replace('&', "&&")
 }
-unsafe fn picture(lines: art::Lines, side: i32, color: u32) -> u64 {
-    let image = layer::Layer::draw(side, side, layer::scale(), |canvas| art::lines(canvas, lines, 0, 0, side, color));
+unsafe fn picture(side: i32, work: impl FnMut(&mut grafik::Canvas)) -> u64 {
+    let image = layer::Layer::draw(side, side, layer::scale(), work);
     CreateBitmap(image.width, image.height, 1, 32, image.pixels.as_ptr().cast())
 }
 /// Baut ein Menü. Die Nummer eines Eintrags ist seine Stelle in `actions` plus eins.
-unsafe fn build(all: &[Line], tiles: usize, actions: &mut Vec<Action>, pictures: &mut Vec<u64>) -> u64 {
+unsafe fn build(all: &[Line], tiles: usize, row: usize, actions: &mut Vec<Action>, pictures: &mut Vec<u64>) -> u64 {
     let menu = CreatePopupMenu();
     for (at, line) in all.iter().enumerate() {
         let (mut flags, mut number) = (u32::from(!line.enabled) | if line.on { 8 } else { 0 }, 0);
         if !line.below.is_empty() {
-            (flags, number) = (flags | 0x10, build(&line.below, 0, actions, pictures));
+            (flags, number) = (flags | 0x10, build(&line.below, 0, 0, actions, pictures));
         } else if let Some(action) = line.action {
             actions.push(action);
             number = actions.len() as u64;
@@ -81,18 +95,28 @@ unsafe fn build(all: &[Line], tiles: usize, actions: &mut Vec<Action>, pictures:
             flags = 0x800;
         }
         AppendMenuW(menu, flags, number, wide(&line.text).as_ptr());
-        if let Some(sign) = line.sign {
-            let bitmap = picture(sign, if at < tiles { 18 } else { 16 }, if line.enabled { INK } else { FAINT });
+        let side = if at < tiles { 18 } else if at >= all.len() - row { 24 } else { 16 };
+        let drawn = match (line.sign, line.swatch) {
+            _ if line.kind.is_some() => line.kind.map(|kind| picture(side, |canvas| art::draw(canvas, kind, 0, 0, side, ui::tint()))),
+            (Some(sign), _) => Some(picture(side, |canvas| art::lines(canvas, sign, 0, 0, side, ui::washed(if line.enabled { INK } else { FAINT })))),
+            (_, Some((color, on))) => Some(picture(side, |canvas| labels::swatch(canvas, 0, 0, side, color, on))),
+            _ => None,
+        };
+        if let Some(bitmap) = drawn {
             pictures.push(bitmap);
             // MENUITEMINFOW mit MIIM_BITMAP
             SetMenuItemInfoW(menu, at as u32, 1, &[80 | 0x80 << 32, 0, 0, 0, 0, 0, 0, 0, 0, bitmap]);
         }
     }
-    NyuSetMenuLook(menu, tiles as u32);
+    NyuSetMenuLook(menu, tiles as u32 | (row as u32) << 16);
     menu
 }
 /// Menü unter einem Knopf oder an der Maus. Was gewählt wurde, geschieht gleich.
 pub unsafe fn show(window: u64, below: Option<Action>, tiles: usize, all: &[Line]) {
+    show_with(window, below, tiles, 0, all);
+}
+/// Mit `row` stehen so viele der letzten Einträge als farbige Felder nebeneinander.
+unsafe fn show_with(window: u64, below: Option<Action>, tiles: usize, row: usize, all: &[Line]) {
     let mut point = grafik::Point::default();
     GetCursorPos(&mut point);
     if let Some(action) = below {
@@ -103,7 +127,7 @@ pub unsafe fn show(window: u64, below: Option<Action>, tiles: usize, all: &[Line
         }
     }
     let (mut actions, mut pictures) = (Vec::new(), Vec::new());
-    let menu = build(all, tiles, &mut actions, &mut pictures);
+    let menu = build(all, tiles, row, &mut actions, &mut pictures);
     // TPM_RETURNCMD, TPM_NONOTIFY
     let chosen = TrackPopupMenu(menu, 0x180, point.x, point.y, 0, window, null());
     DestroyMenu(menu);
@@ -135,6 +159,45 @@ impl Offers {
         all.iter().enumerate().map(|(at, one)| Line::on(action(at), &name(one), "", false)).collect()
     }
 }
+/// Alles, was im Ordner der Vorlagen liegt
+fn templates() -> Vec<(Path, bool)> {
+    use ordner::templates::*;
+    let folder = disk::expanded(&units(&store::text(KEY, FOLDER).unwrap_or_else(|| USUAL.into())));
+    // Antwortet ein Server nicht, geht das Menü trotzdem auf.
+    if !disk::answers(&folder) {
+        return Vec::new();
+    }
+    let mut all: Vec<_> = disk::read(&folder).unwrap_or_default().iter().filter(|one| one.attributes & disk::HIDDEN == 0).map(|one| (join(&folder, one.name()), one.is_folder())).collect();
+    sort(&mut all, &store::lines(KEY, ORDER), |one| name(&one.0));
+    all.truncate(MOST);
+    all
+}
+/// „Neu“: Ordner, Textdatei und die eigenen Vorlagen
+pub fn fresh(app: &mut App) -> Line {
+    use ordner::templates::*;
+    if !app.can(Action::NewFile) {
+        return Line::more("Neu", Vec::new());
+    }
+    app.offers.fresh = templates();
+    let shown = |name: &str| store::number(KEY, name) != Some(1);
+    let mut all = Vec::new();
+    if shown(NO_FOLDER) {
+        all.push(Line { text: format!("Ordner\t{}", key_of(Action::NewFolder)), ..Line::new(app, Action::NewFolder) }.kind(art::Kind::Folder));
+    }
+    if shown(NO_TEXT) {
+        all.push(Line { text: "Textdatei".into(), ..Line::new(app, Action::NewFile) }.kind(art::Kind::Text));
+    }
+    if !all.is_empty() && !app.offers.fresh.is_empty() {
+        all.push(Line::GAP);
+    }
+    let endings = store::number(KEY, ENDINGS) == Some(1);
+    all.extend(app.offers.fresh.iter().enumerate().map(|(at, (path, folder))| Line::on(Action::Fresh(at), &plain(&title(name(path), *folder, endings)), "", false).kind(art::Kind::of(name(path), *folder))));
+    if !all.is_empty() {
+        all.push(Line::GAP);
+    }
+    all.push(Line::on(Action::Templates, "Vorlagen verwalten …", "", false));
+    Line::more("Neu", all)
+}
 /// „Gruppieren nach“ mit dem, was gerade gilt
 pub fn groups(pane: &Pane) -> Line {
     let name = |sort: Option<Sort>| match sort {
@@ -156,7 +219,8 @@ pub unsafe fn heads(window: u64) {
 }
 fn columns(pane: &Pane, which: core::ops::Range<usize>) -> Vec<Line> {
     // Ohne Namen wüsste niemand, was da liegt.
-    SORTS[which].iter().map(|one| Line { enabled: one.0 != Sort::Name, ..Line::on(Action::Show(one.0), one.1, "", pane.view.has(one.0)) }).collect()
+    let useful = |sort: Sort| sort != Sort::Folder || matches!(pane.place, Place::Tagged(_));
+    SORTS[which].iter().filter(|one| useful(one.0)).map(|one| Line { enabled: one.0 != Sort::Name, ..Line::on(Action::Show(one.0), one.1, "", pane.view.has(one.0)) }).collect()
 }
 pub unsafe fn more_columns(window: u64) {
     if let Some(app) = app(window) {
@@ -166,6 +230,7 @@ pub unsafe fn more_columns(window: u64) {
 }
 /// Rechtsklick
 pub unsafe fn context(window: u64) {
+    labels::fresh(window);
     let Some(app) = app(window) else { return };
     let (selected, bin) = (app.pane().selected().count(), matches!(app.pane().place, Place::Bin | Place::Network) || app.pane().place.is_server());
     let only = app.pane().only().cloned();
@@ -181,12 +246,13 @@ pub unsafe fn context(window: u64) {
         let fits = only.as_ref().is_some_and(|entry| !entry.folder && entry.link.is_none() && assoc::ending(&entry.name).is_some());
         let mut extra = assoc::verbs(target, rare);
         assoc::handler::ask(&mut extra, &app.pane().meant());
-        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra }
+        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra, fresh: Vec::new() }
     };
     app.offers.with.truncate(MOST_PROGRAMS);
     if let Some(entry) = &only {
         app.tree.picked = entry.path.clone();
     }
+    let new = if selected == 0 && !bin { fresh(app) } else { Line::GAP };
     let app = &*app;
     let line = |action: Action| Line::new(app, action);
     let extra = || {
@@ -194,7 +260,7 @@ pub unsafe fn context(window: u64) {
         all.iter_mut().zip(&app.offers.extra).for_each(|(line, verb)| line.enabled = verb.enabled);
         all
     };
-    let (mut all, mut tiles) = (Vec::new(), 0);
+    let (mut all, mut tiles, mut row) = (Vec::new(), 0, 0);
     let with = || {
         let mut with = Offers::lines(&app.offers.with, Action::With, |one| plain(&String::from_utf16_lossy(&one.name)));
         if with.is_empty() {
@@ -220,10 +286,16 @@ pub unsafe fn context(window: u64) {
         all.extend([Line::tile(app, Action::Rename, "Name", art::PEN), Line::tile(app, Action::Copy, "Kopieren", art::PAGE),
             Line::tile(app, if folder { Action::PasteInto } else { Action::Paste }, "Einfügen", art::LOAD), Line::tile(app, Action::Delete, "Löschen", art::BIN), Line::GAP,
             line(Action::Open).sign(art::PAGE)]);
+        if matches!(app.pane().place, Place::Tagged(_)) {
+            all.push(line(Action::Reveal));
+        }
         if app.can(Action::OpenWith) {
             all.push(with());
         } else if folder && app.desk.is_none() {
             all.push(line(Action::OpenTab));
+        }
+        if app.can(Action::Resize) {
+            all.push(line(Action::Resize));
         }
         all.extend([Line::GAP, line(if app.can(Action::Extract) { Action::Extract } else { Action::Zip }), line(Action::Link),
             send(), line(Action::CopyPath), line(Action::Console), Line::GAP]);
@@ -246,8 +318,17 @@ pub unsafe fn context(window: u64) {
             more.extend(extra);
         }
         all.extend([Line::more("Mehr", more), line(Action::Properties).sign(art::LIST)]);
+        if app.can(Action::AddLabel) {
+            let tags = labels::row(app);
+            row = tags.len();
+            // Auf dem Schreibtisch gibt es kein Feld zum Tippen, die Reihe geht trotzdem.
+            all.extend([Line::GAP, Line { enabled: app.desk.is_none(), ..line(Action::AddLabel).sign(labels::SIGN) }]);
+            all.extend(tags);
+        }
+    } else if matches!(app.pane().place, Place::Tagged(_)) {
+        all.extend([line(Action::SelectAll), line(Action::Refresh), groups(app.pane())]);
     } else {
-        all.extend([line(Action::NewFolder), line(Action::NewFile), Line::GAP, line(Action::Paste), line(Action::Undo), Line::GAP, line(Action::SelectAll), line(Action::Refresh),
+        all.extend([new, Line::GAP, line(Action::Paste), line(Action::Undo), Line::GAP, line(Action::SelectAll), line(Action::Refresh),
             groups(app.pane()), Line::on(Action::Hidden, "Versteckte Dateien zeigen", &key_of(Action::Hidden), app.hidden), Line::GAP, line(Action::Console)]);
         let extra = extra();
         if !extra.is_empty() {
@@ -255,7 +336,7 @@ pub unsafe fn context(window: u64) {
         }
         all.extend([Line::GAP, line(Action::Properties).sign(art::LIST)]);
     }
-    show(window, None, tiles, &all);
+    show_with(window, None, tiles, row, &all);
     if let Some(app) = self::app(window) {
         app.offers = Offers::default();
     }

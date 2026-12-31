@@ -757,7 +757,13 @@ impl Desktop {
             let parent = self.find(self.active).map_or(0, |w| w.parent);
             let active = cell.windows.iter().any(|&id| self.active == id || parent == id) && self.active != 0;
             let mark = |long: i32, thick: i32| self.real_spot(self.spot(at, (middle - long * 128, middle + long * 128), ((11 - thick) * 256, 11 * 256)));
-            if active { self.mark_into(canvas, mark(18, 3)) } else { plate(&mut canvas.real(), &mark(5, 5), self.scale.size(3), inks.dot) }
+            // Eines davon kann vorn sein und ein anderes sich trotzdem melden.
+            let alert = cell.windows.iter().any(|&id| self.find(id).is_some_and(|w| w.alert));
+            match active {
+                _ if alert => canvas.real().rounded(&mark(18, 3), self.scale.size(3) / 2, bar::ALERT),
+                true => self.mark_into(canvas, mark(18, 3)),
+                false => plate(&mut canvas.real(), &mark(5, 5), self.scale.size(3), inks.dot),
+            }
         }
         let (status, inks) = (self.status_on(at), self.inks(at, 1));
         self.bar_face_into(canvas, at, 1, status, 56);

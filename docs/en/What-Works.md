@@ -26,11 +26,13 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - "Dateien" (Files) with a home page for drives, recently used items and favorites, plus photos, system monitor and admin center with device manager.
 - "Speicherplatz" (Disk usage), which shows what takes up space and cleans up old files. If a drive runs low, you get a notification.
 - A command line with tabs, its own `cmd.exe` and SSH (with it you control other computers remotely).
+- "Automationen" (Automations): workflows made of blocks that run on their own at a set time or when a file, drive or program shows up.
+- A task scheduler that starts programs at set times, at sign-in or when nothing is going on. It also reads tasks from Windows, except those that wait for an event.
 
 **Network and protection**
 
 - Internet over IPv4 and IPv6.
-- A firewall that asks for every program separately.
+- A firewall that asks for every program separately. In the admin center you create your own rules by port and address and see live what gets blocked.
 - Folders on a NAS or another PC as a drive (SMB). You connect them in "Dateien" (Files) under "Netzwerk" or in the console, see [Using NyuOS](Using-NyuOS.md).
 - A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).
@@ -44,7 +46,8 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 | Area | Status |
 |---|---|
 | Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound, but not everywhere: Instagram does not work in Firefox yet. All of them still draw without a graphics card, and extensions are untested. |
-| Installers | Do not run reliably yet. NyuOS installs, repairs and removes MSI packages (the package format of Windows), so far only tested with our own packages. It shows a package's own windows too. Patches and actions in VBScript or JScript are still missing. The Spotify installer finishes, Spotify itself does not start yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store and programs using .NET do not work yet, NyuOS then tells you why. |
+| Installers | Do not run reliably yet. NyuOS installs, repairs and removes MSI packages (the package format of Windows), so far only tested with our own packages. It shows a package's own windows too. Patches and actions in VBScript or JScript are still missing. The Spotify installer finishes, then Spotify starts and shows its sign-in window. Signing in and playing music have not been tested yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Packages from the Microsoft Store do not work yet, NyuOS then tells you why. |
+| Programs using .NET | The groundwork is there: simple programs for the .NET Framework, with and without windows, ran in our trials. They need Wine Mono for that, and NyuOS does not set it up by itself yet. Without it, NyuOS tells you that .NET is missing. Programs using WPF do not work yet, .NET 5 and newer is untested. |
 | Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Programs can save their pages as PDF, with text you can select. Real printers and scanning are still missing. |
 | Wi-Fi and Bluetooth | Missing. |

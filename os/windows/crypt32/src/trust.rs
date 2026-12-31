@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `WinVerifyTrust`: Ist diese Datei unverändert, und bürgt jemand dafür, dem NyuOS vertraut?
-use crate::{chain::{errors, revoked, verdict, Chain}, fail, layout::{self, W}, message::{embedded, in_table, open, CryptMsgClose, Message}, sys::{self, File}};
+use crate::{chain::{errors, revoked, verdict, Chain}, fail, layout::{self, W}, message::{self, embedded, in_table, names_package, open, Archive, CryptMsgClose, Message}, sys::{self, File}};
 use alloc::{boxed::Box, vec::Vec};
 use krypto::hash::{Hash, Sha256, Sha384, Sha512};
 use nt::Word;
@@ -178,17 +178,28 @@ impl Revocation {
         (data.flags & NONE == 0 && (all || data.flags & OWN != 0)).then_some(Revocation { all, cached: data.flags & CACHED != 0 })
     }
 }
-/// Das Urteil. Was dabei herauskam, steht danach in `state`.
-fn verify(file: Option<File>, revocation: Option<Revocation>, state: &mut State) -> u32 {
-    let Some(file) = file else { return NO_FILE };
-    // Eine Unterschrift kennen wir nur in Programmen.
-    if !is_program(&file) {
-        return UNKNOWN_FORM;
+/// Ein Programm oder ein Paket, dazu die Nachricht mit der Unterschrift und was sie wert ist
+fn examined(file: &File, is_package: bool, roots: &zert::Roots, now: u64) -> Result<(Message, Result<zert::Examined, ()>), u32> {
+    if is_package {
+        let mut source = Archive(file, file.size().ok_or(NO_FILE)?);
+        let signed = paket::Signed::read(&mut source, roots, now).map_err(|fault| if fault == paket::Fault::Unsigned { NO_SIGNATURE } else { UNKNOWN_FORM })?;
+        return Ok((message::read(&signed.table).ok_or(UNKNOWN_FORM)?, signed.signer.map_err(drop)));
     }
-    let Some((layout, table)) = embedded(&file) else { return NO_SIGNATURE };
-    let Some(message) = in_table(&table) else { return NO_SIGNATURE };
+    if !is_program(file) {
+        return Err(UNKNOWN_FORM);
+    }
+    let (layout, table) = embedded(file).ok_or(NO_SIGNATURE)?;
+    let message = in_table(&table).ok_or(NO_SIGNATURE)?;
+    Ok((message, zert::examine(&table, &mut |kind| digest(file, &layout, kind), roots, now).map_err(drop)))
+}
+/// Das Urteil. Was dabei herauskam, steht danach in `state`.
+fn verify(file: Option<File>, is_package: bool, revocation: Option<Revocation>, state: &mut State) -> u32 {
+    let Some(file) = file else { return NO_FILE };
     let (roots, now) = (sys::program_roots(), sys::now());
-    let found = zert::examine(&table, &mut |kind| digest(&file, &layout, kind), &roots, now);
+    let (message, found) = match examined(&file, is_package, &roots, now) {
+        Ok(found) => found,
+        Err(error) => return error,
+    };
     let mut each = Vec::new();
     let (result, path, error, is_trusted, time) = match &found {
         Ok(found) => {
@@ -206,7 +217,7 @@ fn verify(file: Option<File>, revocation: Option<Revocation>, state: &mut State)
             (result, found.path.clone(), error, found.is_trusted, found.stamp.as_ref().map_or(now, |stamp| stamp.0))
         }
         // Ansehen darf man sich den Unterzeichner trotzdem, nur bürgt er für nichts.
-        Err(_) => {
+        Err(()) => {
             let own = message.signer(0).and_then(|signer| message.own(&signer)).cloned();
             let Some(own) = own else { return CHANGED };
             let path = zert::Certificate::read(&own).map(|own| zert::describe(own, &message.certificates, &roots, Some(zert::PROGRAMS), now));
@@ -279,7 +290,7 @@ pub unsafe extern "system" fn WinVerifyTrust(_window: u64, action: *const [u8; 1
     let (path, handle) = (info.add(1).read() as *const u16, client::sign(info.add(2).read()));
     let file = if handle != 0 && handle != client::NO_HANDLE { File::of(handle) } else { File::open(path) };
     let mut state = Box::new(State::default());
-    let result = verify(file, Revocation::read(data), &mut state);
+    let result = verify(file, !path.is_null() && names_package(path), Revocation::read(data), &mut state);
     if data.action == KEEP {
         let place = core::ptr::from_mut(data) as Word;
         let provider = &mut state.provider;

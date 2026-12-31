@@ -19,6 +19,13 @@ pub fn test_close(title: &str) -> bool {
         id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
     }).unwrap_or(false)
 }
+/// Bewegt die Maus über den Inhalt dieses Fensters. `false`: Es ist noch nicht da.
+pub fn test_point(title: &str) -> bool {
+    with(|d| {
+        let client = d.windows.iter().find(|w| w.is_program() && w.has(VISIBLE) && w.title == title).map(Window::client);
+        client.inspect(|client| d.to(client.left + 40, client.top + 40)).is_some()
+    }).unwrap_or(false)
+}
 pub fn open_windows() -> Vec<u32> {
     let desktop = DESKTOP.lock();
     let mut ids: Vec<_> = desktop.as_ref().map_or(Vec::new(), |d| d.windows.iter().map(|w| w.id).collect());
@@ -600,7 +607,7 @@ impl Desktop {
         self.to(at.0, at.1);
         self.buttons(down.into());
     }
-    fn frame(&self, id: u32) -> Rect {
+    pub fn frame(&self, id: u32) -> Rect {
         self.find(id).unwrap().frame
     }
     fn press_key(&mut self, code: u8, c: Option<char>, keyboard: &Keyboard) {
@@ -1389,11 +1396,13 @@ pub fn test_windows(rounds: i32) {
     assert!(on(&mut |d| {
         d.drag((150, 110), (200, 140));
         assert!(d.frame(a) == Rect::sized(150, 130, 300, 200));
-        // Oben und seitlich bleibt die Titelleiste erreichbar.
+        // Oben und seitlich bleibt die Titelleiste erreichbar. Ob dort etwas einrastet, prüft `snap::test`.
+        d.snap.off = true;
         d.drag((200, 140), (0, 0));
         assert!(d.frame(a).top == 0 && d.frame(a).right >= 60);
         d.drag((20, 10), (d.bounds.right - 1, d.bounds.bottom - 1));
         assert!(d.frame(a).left <= d.bounds.right - 60 && d.frame(a).top <= d.work_area().bottom - TITLE_BAR);
+        d.snap.off = false;
         d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap();
     }).is_empty());
     // An Ecke und Kante vergrößern, nie unter die kleinste Größe.
@@ -1445,8 +1454,11 @@ pub fn test_windows(rounds: i32) {
         let key = |code, down| Key { code, scan: 1, extended: true, down, c: None, dead: None };
         let old = d.frame(a);
         let (left, right) = (d.half(false), d.half(true));
+        let middle = (left.top + left.bottom) / 2;
+        let (low, high) = (|half: Rect| Rect { top: middle, ..half }, |half: Rect| Rect { bottom: middle, ..half });
         d.key(key(0x5b, true), &keyboard);
-        for (code, wanted) in [(0x25, left), (0x27, right), (0x28, old), (0x26, d.work_area()), (0x27, right), (0x28, old)] {
+        for (code, wanted) in [(0x25, left), (0x27, right), (0x28, low(right)), (0x25, low(left)), (0x26, left), (0x28, low(left)), (0x28, old),
+            (0x26, d.work_area()), (0x27, right), (0x26, high(right)), (0x26, d.work_area()), (0x28, old)] {
             d.press_key(code, None, &keyboard);
             assert!(d.frame(a) == wanted, "{code:#x}: {:?}", d.frame(a));
         }
@@ -1519,6 +1531,15 @@ pub fn test_windows(rounds: i32) {
     test_carry();
     test_hosted();
     caret::test(THREAD, a);
+    snap::test(a);
+    plans::test(a);
+    on(&mut |d| d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap());
+    let other = open(130, 160, 0, CAPTION | VISIBLE);
+    capture::test_front(THREAD, a, other);
+    destroy(THREAD, THREAD, other).unwrap();
+    on(&mut |d| d.activate(a));
+    capture::test(THREAD, a);
+    messages();
     test_spy(a);
     test_many();
     test_opacity();
@@ -1535,6 +1556,23 @@ pub fn test_windows(rounds: i32) {
     assert!(on(&mut |d| d.click(close.0, 105)).is_empty(), "Gesperrtes Fenster nimmt Klicks an");
     destroy(THREAD, THREAD, dialog).unwrap();
     set_position(THREAD, a, [0; 4], SET_ENABLED).unwrap();
+    // Ein Fenster hinten macht auf sich aufmerksam, bis es nach vorn kommt oder es lässt. Ein Dialog meldet sich über sein Fenster.
+    on(&mut |d| d.activate(b));
+    let alert = |d: &mut Desktop| d.find(a).unwrap().alert;
+    for (id, flag, wanted) in [(b, SET_ALERT, false), (a, SET_ALERT, true), (a, SET_QUIET, false), (a, SET_ALERT, true)] {
+        set_position(THREAD, id, [0; 4], flag).unwrap();
+        on(&mut |d| {
+            assert!(alert(d) == wanted && !d.find(b).unwrap().alert, "{id} {flag:x}");
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "aufmerksam {flag:x}");
+        });
+    }
+    on(&mut |d| {
+        d.activate(a);
+        assert!(!alert(d));
+        d.forget_launches();
+    });
+    messages();
     // Ein Menü bekommt Klicks, die Tastatur bleibt aber bei seinem Fenster.
     assert!(create(owner.clone(), 0, "".into(), [0, 0, 9, 9], POPUP, 0) == Err(Status::INVALID_PARAMETER));
     let menu = open(150, 200, a, POPUP);
@@ -1698,6 +1736,7 @@ pub fn test_windows(rounds: i32) {
         news::start_over(d);
         d.set_bar(bar::Look::default());
         d.close_start();
+        d.close_plans();
         d.start.set(Vec::new());
         d.recolor(None);
         d.rescale(Scale::ONE).unwrap();

@@ -179,6 +179,9 @@ pub unsafe fn tell() -> u32 {
         let place = if page < SUB || name(page) == title { name(owner(page)).into() } else { format!("{} › {}", name(owner(page)), name(page)) };
         all += &format!("T\t{title}\t{place}\t{}\t{words}\t{page}\t{}\t{:x}\n", AREAS[owner(page)], owner(page), PAGES[owner(page)].1);
     }
+    for (at, (title, words, about, color, _)) in search::CENTER.iter().enumerate() {
+        all += &format!("T\t{title}\tAdmin Center\t{about}\t{words}\t{}\t{}\t{color:x}\n", search::CENTER_PAGES + at, PAGES.len());
+    }
     let (mut rest, mut count) = (all.as_bytes(), 0);
     while !rest.is_empty() {
         if WriteFile(GetStdHandle(-11i32 as u32), rest.as_ptr(), rest.len().min(1 << 14) as u32, &mut count, 0) == 0 || count == 0 {
