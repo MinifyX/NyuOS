@@ -17,8 +17,6 @@ const PULSE_EVENT: u32 = 0x20;
 const KILL_SYNCHRONOUS: u32 = 0x100;
 /// TIMERR_NOCANDO
 const REFUSED: u32 = 97;
-/// MMSYSERR_INVALPARAM
-const NO_SUCH: u32 = 11;
 const LONGEST: u32 = 1_000_000;
 
 struct Tick {
@@ -73,5 +71,5 @@ pub unsafe extern "system" fn timeSetEvent(delay: u32, _resolution: u32, target:
 #[bridge::export]
 pub unsafe extern "system" fn timeKillEvent(id: u32) -> u32 {
     let is_patient = TICKS.lock().iter().any(|tick| tick.id == id && tick.flags & KILL_SYNCHRONOUS != 0);
-    if end(id, if is_patient { u64::MAX } else { 0 }) { 0 } else if id == 0 { REFUSED } else { NO_SUCH }
+    if end(id, if is_patient { u64::MAX } else { 0 }) { 0 } else { REFUSED }
 }
