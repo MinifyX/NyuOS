@@ -72,13 +72,13 @@ pub fn all_programs() -> Vec<String> {
 
 /// Was für den ganzen PC gilt, das ändern nur Administratoren, und was sich jeder für sich einstellt
 const FOR_ALL: &str = r"C:\Windows\Registry\System\CurrentControlSet\Control\Session Manager\Environment";
-/// Umgebung eines Programms, das für den Besitzer dieser Kennung läuft
-pub fn environment(who: &Token) -> String {
+/// Umgebung eines Programms, das für den Besitzer dieser Kennung läuft. Ohne `own` fehlt, was er sich selbst eingestellt hat.
+pub fn environment(who: &Token, own: bool) -> String {
     let base = base_environment(who);
     let all = fat::text_values(FOR_ALL, None);
     // Ein Programm mit Administratorrechten nimmt nichts, was jedes andere Programm dieses Benutzers dorthin schreiben kann. Sonst
     // fände es unter bekanntem Namen etwas Fremdes.
-    let own = if who.is_admin() || who.agent().is_some() { None } else { who.user.account_id().and_then(find) };
+    let own = if !own || who.is_admin() || who.agent().is_some() { None } else { who.user.account_id().and_then(find) };
     let own = own.map(|user| fat::text_values(&format!(r"{}\Registry\Environment", user.home()), Some(who))).unwrap_or_default();
     merged(&base, &[all, own])
 }
@@ -851,7 +851,7 @@ pub fn test() {
     let (mia, home) = (find(id).unwrap().token(), r"C:\Benutzer\Mia\Dokumente");
     assert!(open(home, &mia).is_ok() && open(home, &user.token()) == Err(Status::ACCESS_DENIED) && open(home, &Token::admin()).is_ok());
     assert!(open(r"C:\Benutzer\Nutzer", &mia) == Err(Status::ACCESS_DENIED) && open(PLACE, &Token::system()).is_err(), "Konten sind lesbar");
-    assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
+    assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia, true).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     assert!([&user.token(), &user.token().elevated(), &mia, &Token::system()].map(elevation_type) == [3, 2, 1, 1], "Art der Erhöhung falsch");
     // Eigene Variablen: Der ganze PC zuerst, dann der Benutzer. Mit allen Rechten zählt nur, was ein Administrator bestimmt hat.
     let line = |name: &str, value: &str| (String::from(name), String::from(value));
@@ -861,8 +861,9 @@ pub fn test() {
     assert!(text == "SystemRoot=C:\\Windows\0Path=C:\\Windows\\System32;C:\\Werkzeug;C:\\B\\bin\0TEMP=D:\\Temp\0USERPROFILE=C:\\B\0SPRACHE=en\0Halb=50% von %NICHTS%\0\0", "{text:?}");
     let own = r"\Benutzer\Mia\Registry\Environment";
     fat::set_text_value(own, "NYU_PROBE", r"%APPDATA%\x").unwrap();
-    assert!(environment(&mia).contains("\0NYU_PROBE=C:\\Benutzer\\Mia\\AppData\\Roaming\\x\0"));
-    assert!(![&user.token(), &find(id).unwrap().token().elevated(), &Token::system()].iter().any(|token| environment(token).contains("NYU_PROBE")), "Fremde Variablen");
+    assert!(environment(&mia, true).contains("\0NYU_PROBE=C:\\Benutzer\\Mia\\AppData\\Roaming\\x\0"));
+    assert!(![&user.token(), &find(id).unwrap().token().elevated(), &Token::system()].iter().any(|token| environment(token, true).contains("NYU_PROBE")), "Fremde Variablen");
+    assert!(!environment(&mia, false).contains("NYU_PROBE") && environment(&mia, false).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     // Kennwort, und was nach dem Neustart gilt
     assert!(check(id, Way::Password, "geheim") == Ok(()));
     let text = stored();

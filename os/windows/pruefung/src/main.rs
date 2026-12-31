@@ -144,6 +144,7 @@ mod fern;
 mod guise;
 mod hints;
 mod planer;
+mod variables;
 mod facts;
 mod keyrights;
 mod modes;

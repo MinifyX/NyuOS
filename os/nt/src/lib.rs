@@ -663,6 +663,10 @@ pub const TOKEN_IS_RESTRICTED: u32 = 40;
 /// Lesen lässt es sich wie bei Windows nicht. Setzen macht einen Container streng.
 pub const TOKEN_IS_LESS_PRIVILEGED: u32 = 46;
 pub const TOKEN_IS_SANDBOXED: u32 = 47;
+/// Nur bei NyuOS: die Umgebungsvariablen, mit denen ein neues Programm für diesen Benutzer anfängt, als Text in UTF-16 wie im Prozess
+pub const TOKEN_ENVIRONMENT: u32 = 0x4e01;
+/// Dasselbe ohne das, was sich der Benutzer selbst eingestellt hat
+pub const TOKEN_ENVIRONMENT_FOR_ALL: u32 = 0x4e02;
 pub const TOKEN_INTEGRITY: u32 = 25;
 
 /// Gestartete Programme können dieses Handle übernehmen.

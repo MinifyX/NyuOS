@@ -117,5 +117,6 @@ unsafe fn library() {
     // Ein eigener Befehl. Er holt seine Bibliothek erst beim Benutzen, mit `/n` wie an der Konsole.
     let (text, code) = output("cmd /d /n /c rechte C:\\Windows", "C:\\", b"");
     assert!(code == 0 && text.starts_with(b"Besitzer: "), "{code} {}", String::from_utf8_lossy(&text));
+    crate::variables::run();
     say!("system und _popen: OK");
 }

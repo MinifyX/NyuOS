@@ -173,7 +173,7 @@ fn start(user: &User, order: &Order, kept: &mut Vec<(String, u32, Arc<Vec<Pair>>
     let (who, home) = (user.token(), user.home());
     let text = |key: &str, name: &str| fat::text_value(&format!(r"{home}\Registry\{key}\={name}"), Some(&who));
     let Some((path, percent)) = wanted(&EVENTS[order.event], order.anyway, text) else { return false };
-    let path = if path.contains('%') { files::expand(&path, &accounts::environment(&who)) } else { path };
+    let path = if path.contains('%') { files::expand(&path, &accounts::environment(&who, true)) } else { path };
     let Some(file) = files::open(&path, &who) else { return false };
     let known = kept.iter().position(|one| one.0 == path && one.1 == file.size());
     let sound = match known {

@@ -7,7 +7,7 @@ use base::text::{from_utf16, slice, utf16};
 use client::{kernel32::*, ntdll::*, Found, NO_HANDLE};
 use core::ptr::{copy_nonoverlapping, null_mut};
 use netz::sha256::Sha256;
-use nt::{access::*, Status, CURRENT_PROCESS, TOKEN_IS_APP_CONTAINER, TOKEN_USER};
+use nt::{access::*, Status, CURRENT_PROCESS, TOKEN_ENVIRONMENT, TOKEN_ENVIRONMENT_FOR_ALL, TOKEN_IS_APP_CONTAINER, TOKEN_USER};
 
 const INVALID: u32 = 0x8007_0057;
 const NOT_FOUND: u32 = 0x8007_0002;
@@ -391,19 +391,24 @@ extern "system" {
     fn GetEnvironmentStringsW() -> *mut u16;
     fn FreeEnvironmentStringsW(strings: *mut u16) -> i32;
 }
-/// Kennung des Benutzers in einem Token
-unsafe fn user_of(token: u64) -> Result<Vec<u8>, u32> {
-    let (mut user, mut needed) = ([0u64; 16], 0);
-    let status = NtQueryInformationToken(token, TOKEN_USER, user.as_mut_ptr().cast(), 128, &mut needed);
-    if status != Status::SUCCESS {
-        return Err(RtlNtStatusToDosError(status));
+/// Die Variablen, mit denen ein neues Programm für diesen Benutzer anfängt, je Zeile `NAME=WERT`
+unsafe fn fresh(token: u64, own: bool) -> Result<Vec<Vec<u16>>, u32> {
+    let (class, mut text, mut needed) = (if own { TOKEN_ENVIRONMENT } else { TOKEN_ENVIRONMENT_FOR_ALL }, vec![0u16; 4096], 0);
+    loop {
+        let status = NtQueryInformationToken(token, class, text.as_mut_ptr().cast(), 2 * text.len() as u32, &mut needed);
+        if status == Status::BUFFER_TOO_SMALL && needed as usize > 2 * text.len() {
+            text.resize(needed as usize / 2 + 256, 0);
+            continue;
+        }
+        if status != Status::SUCCESS {
+            return Err(RtlNtStatusToDosError(status));
+        }
+        return Ok(text[..needed as usize / 2].split(|&unit| unit == 0).filter(|line| !line.is_empty()).map(Vec::from).collect());
     }
-    let sid = user.as_ptr().cast::<nt::Word>().read() as u64 as *const u8;
-    Ok(core::slice::from_raw_parts(sid, 8 + 4 * usize::from(sid.add(1).read())).to_vec())
 }
-/// Umgebung für ein neues Programm. Ohne Token kommt nur, was für alle gilt. Die eines anderen Kontos kennt hier niemand.
+/// Umgebung für ein neues Programm. Ohne Token kommt nur, was für alle gilt. Die eines anderen Kontos gibt der Kernel nur Administratoren.
 #[bridge::export]
-pub unsafe extern "system" fn CreateEnvironmentBlock(block: *mut u64, token: u64, _inherit: i32) -> i32 {
+pub unsafe extern "system" fn CreateEnvironmentBlock(block: *mut u64, token: u64, inherit: i32) -> i32 {
     /// Gehört einem Benutzer
     const PERSONAL: [&str; 12] = ["USERNAME", "USERDOMAIN", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "TEMP", "TMP", "LOGONSERVER",
         "SESSIONNAME", "USERDOMAIN_ROAMINGPROFILE"];
@@ -415,36 +420,41 @@ pub unsafe extern "system" fn CreateEnvironmentBlock(block: *mut u64, token: u64
         return failed(87);
     }
     block.write(0);
-    if token != 0 {
+    let name_of = |line: &[u16]| from_utf16(line.split(|&c| c == u16::from(b'=')).next().unwrap_or_default()).collect::<String>();
+    let mut lines = if token != 0 {
+        fresh(token, true)
+    } else {
         let mut own = 0;
         if NtOpenProcessToken(CURRENT_PROCESS, TOKEN_QUERY, &mut own) != Status::SUCCESS {
             return failed(5);
         }
-        let mine = user_of(own);
+        let all = fresh(own, false);
         NtClose(own);
-        match user_of(token) {
-            Err(error) => return failed(error),
-            Ok(user) if mine.as_ref() != Ok(&user) => return failed(50),
-            _ => {}
+        all
+    };
+    let lines = match &mut lines {
+        Ok(lines) => lines,
+        Err(error) => return failed(*error),
+    };
+    if inherit != 0 {
+        // Was nur dieses Programm hier kennt, kommt dazu. Bei gleichem Namen gilt das Gespeicherte.
+        let strings = GetEnvironmentStringsW();
+        let mut at = strings;
+        while *at != 0 {
+            let line = slice(at);
+            at = at.add(line.len() + 1);
+            if !lines.iter().any(|known| name_of(known).eq_ignore_ascii_case(&name_of(line))) {
+                lines.push(line.to_vec());
+            }
         }
+        FreeEnvironmentStringsW(strings);
     }
-    let strings = GetEnvironmentStringsW();
-    let mut all: Vec<u16> = Vec::new();
-    let mut at = strings;
-    while *at != 0 {
-        let line = slice(at);
-        at = at.add(line.len() + 1);
-        let name: String = from_utf16(line.split(|&c| c == u16::from(b'=')).next().unwrap_or_default()).collect();
-        if token != 0 || !PERSONAL.iter().any(|personal| personal.eq_ignore_ascii_case(&name)) {
-            all.extend(line);
-            all.push(0);
-        }
-    }
-    FreeEnvironmentStringsW(strings);
     if token == 0 {
-        all.extend(wide("USERNAME=SYSTEM"));
+        lines.retain(|line| !PERSONAL.iter().any(|personal| personal.eq_ignore_ascii_case(&name_of(line))));
+        lines.push("USERNAME=SYSTEM".encode_utf16().collect());
     }
-    all.extend([0, 0]);
+    let mut all: Vec<u16> = lines.iter().flat_map(|line| line.iter().copied().chain([0])).collect();
+    all.push(0);
     let place = give(core::slice::from_raw_parts(all.as_ptr().cast(), 2 * all.len()));
     block.write(place as u64);
     if place.is_null() { failed(8) } else { 1 }

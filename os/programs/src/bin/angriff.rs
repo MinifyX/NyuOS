@@ -4767,7 +4767,7 @@ unsafe fn random_calls(order: u64) {
                 number::NtQueryInformationProcess => &[CURRENT_PROCESS, 0, data, 48, result],
                 number::NtSetInformationThread => &[CURRENT_THREAD, 2, small, 4],
                 number::NtOpenProcessToken => &[CURRENT_PROCESS, TOKEN_ALL.into(), at(2)],
-                number::NtQueryInformationToken => &[good[2], 1 + flags % 2 * 2, data, 64, result],
+                number::NtQueryInformationToken => &[good[2], [1, 3, TOKEN_ENVIRONMENT.into(), TOKEN_ENVIRONMENT_FOR_ALL.into()][flags as usize % 4], data, 64, result],
                 number::NtCreateFile if flags % 2 == 0 => &[at(1), read, name, result, 0, 0, 0, 1, 0x20, 0, 0],
                 number::NtCreateFile => &[at(14), [GENERIC_ALL, MAXIMUM_ALLOWED][flags as usize / 2 % 2].into(), &raw const own_attributes as u64, result, 0, flags % 40,
                     7, flags % 6, 0x20, 0, 0],

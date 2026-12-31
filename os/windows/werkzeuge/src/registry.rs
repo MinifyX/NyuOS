@@ -202,6 +202,64 @@ pub fn reg(words: &[Word]) -> Work {
         }
     }
 }
+/// Umgebungsvariablen dauerhaft setzen. `set` gilt nur für das eine Fenster.
+pub fn setx(words: &[Word]) -> Work {
+    let (mut plain, mut all, mut from) = (vec![], false, None);
+    let mut rest = words.iter();
+    while let Some(word) = rest.next() {
+        match word.switch().as_deref() {
+            Some("m") => all = true,
+            Some("k") => from = Some(&rest.next()?.text),
+            // Ein Wert wie `/usr/bin` ist kein Schalter.
+            Some(_) if plain.len() == 1 && from.is_none() => plain.push(&word.text),
+            Some(name) => return fail(&format!("setx kennt \"/{name}\" hier nicht."), 1),
+            None => plain.push(&word.text),
+        }
+    }
+    let name = *plain.first()?;
+    if name.is_empty() || name.contains(|c: char| c == '=' || c.is_control()) {
+        return fail("So kann keine Variable heißen.", 1);
+    }
+    let value = match (from, &plain[1..]) {
+        (None, [value]) => (*value).clone(),
+        (Some(path), []) => match unsafe { text_at(path) } {
+            Ok(text) => text,
+            Err(problem) => return fail(problem, 1),
+        },
+        _ => return None,
+    };
+    let (root, path) = if all { (2, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") } else { (1, "Environment") };
+    // Mit `%…%` setzt Windows beim Starten ein, was gerade gilt.
+    let (kind, bytes) = (if value.contains('%') { 2 } else { 1 }, parse(1, &value, "")?);
+    let mut key = 0;
+    unsafe {
+        let mut error = RegCreateKeyExW(0xffff_ffff_8000_0000 | root, sys::wide(path).as_ptr(), 0, 0, 0, WRITE, 0, &mut key, null_mut());
+        if error == 0 {
+            error = RegSetValueExW(key, sys::wide(name).as_ptr(), 0, kind, bytes.as_ptr(), bytes.len() as u32);
+            RegCloseKey(key);
+        }
+        if error != 0 {
+            return fail(&sys::message(error), 1);
+        }
+    }
+    say("Gespeichert. Das gilt für alles, was du ab jetzt öffnest.\r\n");
+    Some(0)
+}
+/// Der Text in `HKLM\Schlüssel\Wert`
+unsafe fn text_at(path: &str) -> Result<String, &'static str> {
+    let ((root, _, path), mut key) = (split(path).ok_or("So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.")?, 0);
+    let (path, name) = path.rsplit_once('\\').unwrap_or(("", path));
+    if RegOpenKeyExW(root, sys::wide(path).as_ptr(), 0, READ, &mut key) != 0 {
+        return Err(MISSING);
+    }
+    let found = value(key, name);
+    RegCloseKey(key);
+    match found.ok_or(MISSING)? {
+        (1 | 2, data) => Ok(text_of(&data).trim_end_matches('\0').into()),
+        (4, data) if data.len() == 4 => Ok(format!("{}", u32::from_le_bytes([data[0], data[1], data[2], data[3]]))),
+        _ => Err("Dieser Wert ist kein Text und keine Zahl."),
+    }
+}
 unsafe fn list(key: u64, path: &str, below: bool) {
     let values = names(key, true);
     if !values.is_empty() || !below {

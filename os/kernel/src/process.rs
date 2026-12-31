@@ -355,7 +355,7 @@ impl Process {
             file,
             command_line: &wide(&format!("{quote}{name}{quote} {arguments}")),
             directory: &wide(directory),
-            environment: &wide(&accounts::environment(&token)),
+            environment: &wide(&accounts::environment(&token, true)),
             window: [0; 9],
             title: &wide(path),
             desktop: &[],

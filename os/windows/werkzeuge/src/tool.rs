@@ -73,7 +73,7 @@ pub fn grouped(number: u64) -> String {
     text
 }
 
-pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 17] = [
+pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 18] = [
     ("attrib", files::attrib, "attrib [+r | -r] [+a | -a] [+s | -s] [+h | -h] [DATEI] [/s] [/d]\r\nZeigt oder ändert Merkmale: r schreibgeschützt, a geändert, s System, h versteckt."),
     ("find", lines::find, "find [/v] [/c] [/n] [/i] \"TEXT\" [DATEI …]\r\nZeigt Zeilen mit diesem Text. /v ohne ihn, /c nur zählen, /n mit Nummer, /i Groß und klein egal."),
     ("findstr", lines::findstr, "findstr [/b] [/e] [/l | /r] [/s] [/i] [/x] [/v] [/n] [/m] [/o] [/c:TEXT] [/g:DATEI] TEXTE [DATEI …]\r\nZeigt Zeilen, die zu einem der Muster passen. Wörter trennt ein Leerzeichen, /c: nimmt alles als ein Muster."),
@@ -94,6 +94,7 @@ pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 17] = [
         \x20   [/mo ANZAHL] [/d TAGE] [/st 20:00] [/sd 31.12.2026] [/ru SYSTEM] [/rl limited | highest] [/f]\r\n\
         schtasks /create /tn NAME /xml DATEI [/f]\r\nschtasks /run /tn NAME [/i]\r\nschtasks /end /tn NAME\r\nschtasks /change /tn NAME [/tr PROGRAMM] [/enable | /disable]\r\n\
         schtasks /delete /tn NAME [/f]\r\nZeigt, plant, startet und löscht Aufgaben. /i startet auch, wenn die Bedingungen gerade nicht passen."),
+    ("setx", registry::setx, "setx NAME WERT [/m]\r\nsetx NAME /k SCHLÜSSEL\\WERT [/m]\r\nSpeichert eine Umgebungsvariable für dein Konto, mit /m für den ganzen PC. Sie gilt für Programme, die du danach öffnest."),
     ("shutdown", system::shutdown, "shutdown /s | /r | /l [/t SEKUNDEN]\r\nshutdown /a bricht ab. /s aus, /r neu starten, /l abmelden."),
     ("sort", lines::sort, "sort [/r] [/+SPALTE] [/unique] [DATEI] [/o DATEI]\r\nSortiert Zeilen."),
     ("taskkill", system::taskkill, "taskkill [/f] [/t] /pid NUMMER | /im NAME\r\nBeendet Programme. /t auch alles, was sie gestartet haben."),
