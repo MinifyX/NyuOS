@@ -69,7 +69,9 @@ fn all() -> Vec<Told> {
     let mut clean = told(r"\Aufräumen", Plan::Idle, "aufraeumen.exe", evening - day, &[(evening - day, 0x4_1306)]);
     clean.text = clean.text.replace("<Settings>", "<Settings><Enabled>false</Enabled>");
     (clean.next, clean.state) = (0, 1);
-    alloc::vec![sort, backup, report, update, clean]
+    let mut flow = told(r"\Automationen\Mini\USB-Stick sichern", Plan::Logon, r"C:\Programme\Automationen.exe", evening - 60, &[(evening - 60, 0)]);
+    flow.text = change(&flow.text, &[Change::Source(aufgaben::edit::AUTOMATIONS)]).unwrap();
+    alloc::vec![sort, backup, report, update, clean, flow]
 }
 fn state() -> State {
     let mut state = State::default();
@@ -78,7 +80,7 @@ fn state() -> State {
     assert!(state.jobs == [Job::Order(Order::List)]);
     state.jobs.clear();
     state.answered(Order::List, Ok(()), Some(all()));
-    assert_eq!(state.lines.len(), 5);
+    assert_eq!(state.lines.len(), 6);
     state
 }
 fn orders(state: &mut State) -> Vec<Order> {
@@ -201,7 +203,7 @@ fn works() {
     assert_eq!(orders(&mut state), [Order::Delete(new.clone())]);
     list.remove(0);
     state.answered(Order::Delete(new.clone()), Ok(()), Some(list));
-    assert!(state.lines.len() == 4 && state.chosen.is_some() && state.chosen.as_ref() != Some(&new));
+    assert!(state.lines.len() == 5 && state.chosen.is_some() && state.chosen.as_ref() != Some(&new));
     click(&mut state, &mut screen, Act::Undo);
     assert!(matches!(&orders(&mut state)[..], [Order::Add(path, _, false)] if *path == new));
 }

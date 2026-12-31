@@ -236,6 +236,10 @@ impl State {
             } else if !managed {
                 y = hint(ui, left, y, wide, "Diese Aufgabe gilt für den ganzen PC oder für jemand anderen. Ändern darf sie nur ein Administrator.", tone(MUTED)) + 8;
             }
+            if line.is_automation() {
+                ui.button(Rect::sized(left, y, wide, 36), "In Automationen öffnen", Act::Automation, false);
+                y = hint(ui, left, y + 44, wide, "Diese Aufgabe gehört zu einer Automation. Ändere sie dort, sonst passt beides nicht mehr zusammen.", tone(MUTED)) + 8;
+            }
             if !task.description.is_empty() {
                 y = hint(ui, left, y, wide, &task.description, tone(MUTED)) + 8;
             }

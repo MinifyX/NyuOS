@@ -7,7 +7,7 @@ use aufgaben::{edit::{change, fresh, Change, Plan}, time::DAY, words::read_clock
 /// Diese hält das Programm am Laufen, das auf neue Dateien, Laufwerke und Programme achtet.
 const WATCHER: &str = "Aufpasser";
 /// Steht als Quelle darin, daran erkennt der Aufgabenplaner sie.
-pub const SOURCE: &str = "NyuOS Automationen";
+pub use aufgaben::edit::AUTOMATIONS as SOURCE;
 
 /// Hier liegen alle Aufgaben der Automationen. Jeder Benutzer hat seine eigenen.
 pub fn folder(user: &str) -> String {

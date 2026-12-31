@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was die Seite weiß und was ein Klick oder eine Taste ändert
 use alloc::{format, string::{String, ToString}, vec, vec::Vec};
-use aufgaben::{edit::{change, fresh, Change, Plan, IDLE, NETWORK, OWN, POWER}, time::{date, DAY}, words::{self, read_clock, read_day}, Task};
+use aufgaben::{edit::{change, fresh, Change, Plan, AUTOMATIONS, IDLE, NETWORK, OWN, POWER}, time::{date, DAY}, words::{self, read_clock, read_day}, Task};
 use blatt::{entry::Style, menu::Pressed, Acts, Base, Entry, Item, Menu};
 use grafik::NORMAL;
 
@@ -63,6 +63,8 @@ pub enum Act {
     Field(Field),
     More,
     Elevate,
+    /// Dort öffnen, wo sie gebaut ist
+    Automation,
 }
 impl Acts for Act {
     const MINIMIZE: Act = Act::Minimize;
@@ -96,6 +98,8 @@ pub enum Job {
     Leave,
     /// Dieselbe Seite noch einmal als Administrator
     Elevate,
+    /// Name der Automation
+    Automation(String),
 }
 /// Was die Dienstverwaltung über eine Aufgabe sagt. Alle Zeiten sind Sekunden seit 1970 an der Wand, 0 heißt nie.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -132,6 +136,10 @@ impl Line {
     }
     pub fn is_own(&self) -> bool {
         self.task.source == OWN
+    }
+    /// Gehört sie zu einer Automation?
+    pub fn is_automation(&self) -> bool {
+        self.task.source == AUTOMATIONS
     }
     pub fn plan(&self, zone: i64) -> Option<Plan> {
         match &self.task.triggers[..] {
@@ -551,6 +559,10 @@ impl State {
             },
             Act::More => self.more = !self.more,
             Act::Elevate => self.jobs.push(Job::Elevate),
+            Act::Automation => if let Some(line) = self.line() {
+                let job = Job::Automation(line.name().into());
+                self.jobs.push(job);
+            },
         }
     }
     /// `false`, wenn die Taste hier nichts bedeutet

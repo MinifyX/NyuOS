@@ -27,6 +27,11 @@ extern "system" {
     fn LookupAccountSidW(system: *const u16, sid: *const u8, name: *mut u16, size: *mut u32, domain: *mut u16, domain_size: *mut u32, kind: *mut u32) -> i32;
     fn ConvertStringSidToSidW(text: *const u16, sid: *mut *mut u8) -> i32;
 }
+#[bridge::import]
+#[link(name = "shell32", kind = "raw-dylib")]
+extern "system" {
+    fn ShellExecuteW(window: u64, verb: *const u16, file: *const u16, arguments: *const u16, folder: *const u16, show: i32) -> nt::SignedWord;
+}
 /// Dieselbe Seite noch einmal als Administrator
 pub const ELEVATE: u32 = 0x8011;
 const PROGRAMS: &str = "Programme\0*.exe;*.cmd;*.bat;*.com\0Alle Dateien\0*.*\0";
@@ -134,6 +139,12 @@ impl Page {
             Job::Copy(text) => _ = clip::copy(window, &text),
             Job::Paste => self.state.insert(&clip::paste(window)),
             Job::Leave => _ = PostMessageW(self.parent, crate::firewall::LEAVE, 0, 0),
+            Job::Automation(name) => {
+                let (program, words) = (gui::wide(&rahmen::beside("Automationen.exe")), gui::wide(&alloc::format!("/zeige \"{name}\"")));
+                if ShellExecuteW(window, core::ptr::null(), program.as_ptr(), words.as_ptr(), core::ptr::null(), 1) <= 32 {
+                    self.state.note = Some(("„Automationen“ ließ sich nicht öffnen.".into(), None));
+                }
+            }
             Job::Elevate => _ = PostMessageW(self.parent, ELEVATE, 0, 0),
         }
     }

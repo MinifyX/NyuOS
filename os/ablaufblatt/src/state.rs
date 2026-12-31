@@ -276,6 +276,12 @@ impl State {
             self.show(page);
         }
     }
+    /// Öffnet die Automation aus dieser Datei, ohne sie bleibt die Übersicht.
+    pub fn show_file(&mut self, file: &str) {
+        if let Some(at) = self.autos.iter().position(|auto| auto.file.to_lowercase() == file.to_lowercase()) {
+            self.go(Page::Flow(at));
+        }
+    }
     fn back(&mut self) {
         let page = self.trail.pop().unwrap_or(Page::List);
         self.show(if matches!(page, Page::Flow(at) if at >= self.autos.len()) { Page::List } else { page });

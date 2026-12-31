@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! „Automationen“: Was zu sehen ist, steht in `ablaufblatt`, wie ein Lauf geht, in `ablauf`. Hier geschieht es wirklich.
-//! Mit `/lauf NAME` läuft eine Automation ohne Fenster, so startet sie die Aufgabenplanung. Mit `/wache` wartet das Programm auf neue Dateien,
+//! Mit `/zeige NAME` öffnet es gleich eine davon. Mit `/lauf NAME` läuft eine Automation ohne Fenster, so startet sie die Aufgabenplanung. Mit `/wache` wartet das Programm auf neue Dateien,
 //! Datenträger und Programme.
 #![no_std]
 #![no_main]
@@ -72,7 +72,7 @@ struct Automations {
     store: Store,
     planner: Planner,
     trial: Option<Arc<Trial>>,
-    /// Diese Datei soll das Fenster beim Öffnen einlesen.
+    /// Eine Datei zum Einlesen oder `/zeige NAME`
     opens: Option<String>,
     looked: u64,
     said: bool,
@@ -218,15 +218,17 @@ impl Program for Automations {
         self.state.next()
     }
     fn start(&mut self, line: &str) {
-        let path = line.trim().trim_matches('"');
-        if !path.is_empty() {
-            self.opens = Some(path.into());
+        if !line.trim().is_empty() {
+            self.opens = Some(line.trim().into());
         }
     }
     fn work(&mut self, window: u64) {
         unsafe {
-            if let Some(path) = self.opens.take() {
-                self.read_in(&path);
+            if let Some(what) = self.opens.take() {
+                match what.strip_prefix("/zeige ") {
+                    Some(file) => self.state.show_file(file.trim().trim_matches('"')),
+                    None => self.read_in(what.trim_matches('"')),
+                }
             }
             self.follow();
             // Erst speichern: Ein Lauf braucht die Datei, und eine neue Automation hat vorher noch keine.

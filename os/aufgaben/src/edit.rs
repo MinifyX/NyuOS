@@ -6,6 +6,8 @@ use xml::{Id, Kind, Tree, DOCUMENT};
 
 /// Steht als Quelle in Aufgaben aus dem Admin Center.
 pub const OWN: &str = "NyuOS Admin Center";
+/// Quelle bei denen aus den Automationen
+pub const AUTOMATIONS: &str = "NyuOS Automationen";
 /// So lautet die Reihenfolge im Schema.
 pub const PARTS: [&str; 6] = ["RegistrationInfo", "Triggers", "Principals", "Settings", "Data", "Actions"];
 pub const INFO: [&str; 8] = ["Date", "Author", "Version", "Description", "URI", "SecurityDescriptor", "Source", "Documentation"];
