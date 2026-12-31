@@ -43,7 +43,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 
 ## What's missing
 
-3D graphics and therefore games, microphone, printing, Wi-Fi, Bluetooth, reliable installers and installing it on real PCs. Programs that bring their own Windows drivers will not work. The user interface is only available in German so far. The full list and its order are in the [plan](PLAN.md) (German).
+3D graphics and therefore games, microphone, printing, Wi-Fi, Bluetooth, reliable installers and installing it on real PCs. Programs that bring their own Windows drivers will not work. The user interface is only available in German so far. Also planned: a place for anti-cheat outside the kernel: the kernel protects the game and answers questions, so the anti-cheat no longer needs rights like a rootkit. Makers have to adapt to it. The full list and its order are in the [plan](PLAN.md) (German).
 
 ## Try it
 
