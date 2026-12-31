@@ -13,6 +13,7 @@ use alloc::{boxed::Box, collections::VecDeque, string::String, sync::Arc, vec::V
 use bootinfo::Framebuffer;
 use grafik::{tabs::{Button, Part as Strip}, theme::*, tone, Rect, Scale, Surface, TextCache};
 use nt::{shortcut::Act, window::*, Status};
+use snap::Zone;
 
 mod backdrop;
 mod bar;
@@ -50,6 +51,7 @@ mod scheme;
 pub mod shortcuts;
 pub mod screens;
 pub mod shows;
+mod snap;
 pub mod sound;
 pub mod start;
 mod tabs;
@@ -429,6 +431,7 @@ struct Desktop {
     carried: Option<carry::Carried>,
     /// Zeigt, wo gerade geschrieben wird.
     caret: caret::Caret,
+    snap: snap::Snap,
     keys: [u64; 4],
     /// Die Windows-Taste ist unten, und noch keine andere kam dazu.
     windows_key: Option<bool>,
@@ -656,6 +659,7 @@ fn open(screen: Framebuffer, log: &str) {
         dropped: None,
         carried: None,
         caret: caret::Caret::default(),
+        snap: snap::Snap::default(),
         hover: 0,
         under: Hit::Nothing,
         pointer: (width / 2, height / 2),
@@ -768,7 +772,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1328,7 +1332,8 @@ impl Desktop {
             return;
         }
         self.sound(if on { "Maximize" } else { "RestoreDown" });
-        if on {
+        // Lag es auf einem Platz am Rand, gilt weiter die Größe von davor.
+        if on && self.zone_of(&old).is_none() {
             if let Some(window) = self.window(id) {
                 window.normal = old;
             }
@@ -1459,10 +1464,9 @@ impl Desktop {
     fn half(&self, right: bool) -> Rect {
         self.half_on(0, right)
     }
+    #[cfg(feature = "selftest")]
     fn half_on(&self, screen: usize, right: bool) -> Rect {
-        let work = self.work_on(screen);
-        let middle = (work.left + work.right) / 2;
-        if right { Rect { left: middle, ..work } } else { Rect { right: middle, ..work } }
+        Zone::Half(right).on(&self.work_on(screen))
     }
     /// Windows-Taste mit einem Pfeil: links, rechts oder ganz groß, nach unten wieder zurück
     fn arrange(&mut self, act: Act) {
@@ -1470,26 +1474,26 @@ impl Desktop {
         let Some(window) = self.find(id).filter(|w| w.is_shown() && !w.has(POPUP | DISABLED) && !w.is_backdrop()) else { return };
         let (frame, normal) = (window.frame, window.normal);
         let screen = self.screen_of(&frame);
-        let (maximized, snapped) = (window.has(MAXIMIZED), [false, true].map(|right| self.half_on(screen, right)).contains(&frame));
+        let (maximized, zone) = (window.has(MAXIMIZED), self.zone_of(&frame));
         let can = |flag| window.has(flag);
+        // Von der Hälfte geht es ins Viertel und zurück.
+        let next = match (act, zone.filter(|_| !maximized)) {
+            (Act::Up, Some(Zone::Half(right))) => Some(Zone::Quarter(right, false)),
+            (Act::Down, Some(Zone::Half(right))) => Some(Zone::Quarter(right, true)),
+            (Act::Up, Some(Zone::Quarter(right, true))) | (Act::Down, Some(Zone::Quarter(right, false))) => Some(Zone::Half(right)),
+            (Act::Left | Act::Right, Some(Zone::Quarter(right, low))) if right != (act == Act::Right) => Some(Zone::Quarter(!right, low)),
+            (Act::Left | Act::Right, _) => Some(Zone::Half(act == Act::Right)),
+            _ => None,
+        };
+        if let Some(next) = next.filter(|_| can(RESIZABLE)) {
+            return self.settle(id, screen, next);
+        }
         match act {
             Act::ScreenLeft | Act::ScreenRight => self.carry_over(id, act == Act::ScreenRight),
             Act::Up if can(MAXIMIZABLE) => self.maximize(id, true),
             Act::Down if maximized => self.maximize(id, false),
-            Act::Down if snapped && normal != frame => drop(self.glide(id, |own| own.set_frame(id, normal))),
+            Act::Down if zone.is_some() && normal != frame => drop(self.glide(id, |own| own.set_frame(id, normal))),
             Act::Down if can(MINIMIZABLE) => self.minimize(id),
-            Act::Left | Act::Right if can(RESIZABLE) => {
-                let before = if maximized || snapped { normal } else { frame };
-                self.glide(id, |own| {
-                    own.fill(id, false);
-                    // Reicht der Speicher nicht, bleibt es, wo es ist.
-                    if own.set_frame(id, own.half_on(screen, act == Act::Right)).is_ok() {
-                        if let Some(window) = own.window(id) {
-                            window.normal = before;
-                        }
-                    }
-                });
-            }
             _ => {}
         }
     }
@@ -1785,7 +1789,8 @@ impl Desktop {
                         self.click = (now, if double { 0 } else { id }, self.pointer);
                         if double && maximizable {
                             self.maximize(id, !maximized);
-                        } else if !maximized {
+                        } else {
+                            self.begin_snap();
                             self.drag = Some(Drag::Move(id, self.pointer.0 - frame.left, self.pointer.1 - frame.top));
                         }
                     }
@@ -1823,6 +1828,9 @@ impl Desktop {
         if let Some(Drag::Strip(strip, ..)) = done {
             return self.release_strip(strip);
         }
+        if let Some(Drag::Move(id, ..)) = done {
+            self.release_snap(id);
+        }
         if let Some(Drag::Press(id, button)) = done {
             self.damage_title(id);
             if self.under == Hit::Window(id, Part::Button(button)) {
@@ -1849,12 +1857,15 @@ impl Desktop {
         }
         match self.drag {
             Some(Drag::Move(id, dx, dy)) => {
+                let Some((dx, dy)) = self.loosen(id, (dx, dy)) else { return };
+                self.drag = Some(Drag::Move(id, dx, dy));
                 // Die Titelleiste bleibt immer erreichbar.
                 let Some(frame) = self.find(id).map(|w| w.frame) else { return };
                 let left = (x - dx).clamp(work.left + 60 - frame.width(), (work.right - 60).max(work.left + 60 - frame.width()));
                 let top = (y - dy).clamp(work.top, (work.bottom - TITLE_BAR).max(work.top));
                 let _ = self.set_frame(id, Rect::sized(left, top, frame.width(), frame.height()));
                 self.click.1 = 0;
+                self.show_snap(id);
             }
             Some(Drag::Resize(id, edges, from, start)) => {
                 let (dx, dy) = (x - from.0, y - from.1);
@@ -2319,12 +2330,13 @@ pub fn drag(process: u32, id: u32, edges: u32) -> Result<(), Status> {
         }
         let over = matches!(desktop.under, Hit::Window(id, _) if desktop.process_of(id) == Some(process));
         let window = desktop.find(id).ok_or(Status::INVALID_HANDLE)?;
-        let ready = window.is_shown() && !window.has(DISABLED | MAXIMIZED | POPUP) && !window.is_backdrop();
+        let ready = window.is_shown() && !window.has(DISABLED | POPUP) && (edges == 0 || !window.has(MAXIMIZED)) && !window.is_backdrop();
         if !ready || !over || desktop.buttons != 1 || desktop.drag.is_some() {
             return Err(Status::ACCESS_DENIED);
         }
         let (frame, pointer) = (window.frame, desktop.pointer);
         desktop.end_capture();
+        desktop.begin_snap();
         desktop.drag = Some(match edges {
             0 => Drag::Move(id, pointer.0 - frame.left, pointer.1 - frame.top),
             _ => Drag::Resize(id, edges as u8, pointer, frame),
@@ -2436,6 +2448,7 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
             return with(|desktop| desktop.set_day(option, value)).ok_or(Status::NOT_SUPPORTED)?.then_some(()).ok_or(Status::INVALID_PARAMETER);
         }
         (OPTION_CARET, 0 | 1) => return with(|desktop| desktop.caret.off = value == 0).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_SNAP, 0 | 1) => return with(|desktop| desktop.snap.off = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CARD, 0 | 1) => card::WANTED.store(value == 1, Relaxed),
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),

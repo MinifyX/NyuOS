@@ -589,6 +589,7 @@ impl Desktop {
                 // Ruhiges Bild: Was hinter dem Fenster liegt, tritt zurück.
                 canvas.rows(area, |_, _, row| grafik::shade::darken(row, [112, 112, 124]));
             }
+            self.snap_into(canvas, window.id);
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
                 self.veil_into(canvas, window);

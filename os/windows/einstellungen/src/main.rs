@@ -302,6 +302,7 @@ enum Action {
     Size(bool),
     /// Tropfen am Schreibstrich an oder aus
     Drops,
+    Snap,
     /// Einfärben an oder aus, eine der Farben, eine eigene
     Tint(bool),
     Color(usize),
@@ -1617,7 +1618,11 @@ unsafe fn act(window: u64, action: Action) {
             repaint(window);
         }
         Action::Drops => {
-            complain(window, access::switch_drops());
+            complain(window, access::switch(access::DROPS));
+            repaint(window);
+        }
+        Action::Snap => {
+            complain(window, access::switch(access::SNAP));
             repaint(window);
         }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),
