@@ -273,7 +273,7 @@ pub fn random() {
     let wanted = done().find(|&(number, ..)| number == least.1).unwrap();
     assert!(least.0 >= 3, "Zufallstest: Aufruf {} gelang nur {} Mal und scheiterte {} Mal, {rounds} Runden", least.1, least.0, wanted.2);
     assert!(good > 1000 && bad > 1000, "Zufallstest tut zu wenig: {good} und {bad}");
-    println!("Test Zufall: OK ({good} erfolgreiche, {bad} abgelehnte Aufrufe, jeder mindestens {}, {rounds} Runden)", least.0);
+    println!("Test Zufall: OK ({good} erfolgreiche, {bad} abgelehnte Aufrufe, jeder mindestens {}, {rounds} Runden, Seiten frei: {before}, dann {free:?})", least.0);
 }
 
 /// Angriffe über Fenster, während ein anderes Programm eines offen hat.
