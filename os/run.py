@@ -111,7 +111,8 @@ TESTS = {
     # genauer Stelle von der VM, einmal wie bei einem gewöhnlichen PC als Bewegung.
     "fenster": [*WINDOW, "Test Fenster: OK", "Test Sperrbild: OK"],
     "fenster-2": [OK, *LATER],
-    "ps2maus": WINDOW,
+    "ps2maus": [*WINDOW, "Test Fenster: OK", "Test Sperrbild: OK"],
+    "ps2maus-2": [OK, *LATER],
     # Dasselbe auf einem feinen Bildschirm mit 150 %. Für Programme bleibt es bei 1280 x 800.
     "fein": ["Bildschirm: 1920 x 1200", *WINDOW, "Test Fenster: OK", "Test Sperrbild: OK", "Fenster geprüft"],
     "fein-2": ["Bildschirm: 1920 x 1200", OK, *LATER],
@@ -179,7 +180,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "layouts", "erkennen", "kuerzel", "vorlage", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -1587,7 +1588,7 @@ def run_test(boot, name, broken_sector):
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
     vm = subprocess.Popen(
         command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
-                "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2') else 'normal'}",
+                "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
                   if name in WITH_DISK else []),
@@ -1595,7 +1596,7 @@ def run_test(boot, name, broken_sector):
                 *(["-cpu", CPUS[name]] if name in CPUS else []),
                 *(["-smp", str(CORES)] if name.endswith("kerne") else []),
                 *(["-icount", "shift=3,sleep=off"] if name.startswith("zeitgenau") else []),
-                *(["-machine", "vmport=off"] if name == "ps2maus" else []),
+                *(["-machine", "vmport=off"] if name.startswith("ps2maus") else []),
                 *(["-action", "reboot=reset"] if name in ("ausschalten", "neustart") else []),
                 *(display(folder, 1920, 1200, 295) if name in ("fein", "fein-2") else []),
                 *(["-vnc", f"127.0.0.1:{viewer - 5900}", *second_screen(viewer2)] if name == "grafikkarte" else []),
