@@ -48,26 +48,28 @@ for (const [hash, below] of [["#ki", "-49%"], ["#wer", "0px"]]) {
   }, { rootMargin: `-50% 0px ${below} 0px` }).observe(part);
 }
 new ResizeObserver(() => move(true)).observe(bar);
-// Programme umschalten, auch mit den Pfeiltasten
-const tabs = [...document.querySelectorAll(".dock button")];
-const show = (tab) => {
-  for (const other of tabs) {
-    other.setAttribute("aria-selected", other === tab);
-    other.tabIndex = other === tab ? 0 : -1;
-    document.getElementById(other.getAttribute("aria-controls")).hidden = other !== tab;
-  }
-  document.querySelector(".say").textContent = tab.dataset.text;
-  document.querySelector("#was").textContent = tab.textContent;
-};
-tabs.forEach((tab, i) => {
-  tab.onclick = () => show(tab);
-  tab.onkeydown = (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    const next = tabs[(i + step + tabs.length) % tabs.length];
-    show(next), next.focus();
+// Bilder umschalten, auch mit den Pfeiltasten
+for (const dock of document.querySelectorAll(".dock")) {
+  const tabs = [...dock.children], part = dock.closest("section"), name = part.querySelector("#was");
+  const show = (tab) => {
+    for (const other of tabs) {
+      other.setAttribute("aria-selected", other === tab);
+      other.tabIndex = other === tab ? 0 : -1;
+      document.getElementById(other.getAttribute("aria-controls")).hidden = other !== tab;
+    }
+    part.querySelector(".say").textContent = tab.dataset.text;
+    if (name) name.textContent = tab.textContent;
   };
-});
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => show(tab);
+    tab.onkeydown = (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      show(next), next.focus();
+    };
+  });
+}
 // Zwölf Etappen als Ring
 const colors = ["#ff4d8d", "#ff9a3c", "#ffd93b", "#3ddc84"], at = (a) => [Math.sin(a) * 84, -Math.cos(a) * 84].map((v) => v.toFixed(2)).join(" ");
 const way = document.querySelector(".way svg");

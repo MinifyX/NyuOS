@@ -1769,9 +1769,9 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
 - **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und ist **freigegeben (Mini, 31.12.2026)**. Dabei gilt: Die Diagramme bleiben genau so. Helligkeit, Rollladen und Lautstärke sind breite Balken mit demselben Wasser und derselben Linse wie unsere Regler, in der Farbe des Widgets. Beim Schalten breitet sich die Farbe vom Knopf aus, der Knopf zieht sich und schwingt kurz nach
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
-### Spark, früher „Ideen“ (Wunsch vom 30.12.2026)
+### Spark, die Ideenfläche (Wunsch vom 30.12.2026)
 
-Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
+Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Sie heißt **Spark** (Mini, 31.12.2026), vorher „Ideen“. Die Suche findet sie auch unter Canvas, Ideen, Notizen, Kurznotizen, Whiteboard und Pinnwand. Was schon unter „Dokumente\Ideen“ liegt, bleibt erhalten.
 
 - **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
 - **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
@@ -1870,16 +1870,17 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 
 **AU3: Automationen im Admin Center, fertig am 31.12.2026:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App. Was eine Automation darf, erlaubt weiter nur, wem sie gehört.
 
+- **Node-RED (Mini, 31.12.2026: „das können wir nehmen“):** steht unter Apache-2.0 und passt gut zu Home Assistant. Es braucht Node.js auf NyuOS und läuft als eigener Prozess. Bis Node.js läuft, bleiben die eigenen Automationen, und der freigegebene Entwurf gilt weiter
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
 - **Einfaches aus n8n soll hier auch gehen (Mini, 31.12.2026):** Wir schauen uns an, was die einfachen Bausteine tun, und bauen sie selbst nach, so wie bei Windows. Zuerst Zeitplan, Webhook, HTTP-Anfrage, Wenn/Sonst, Auswahl, Zusammenführen, Warten, Felder setzen, Filtern, Sortieren, Schleife, Dateien, Mail und Feeds. Dazu kommen die einfachen Ausdrücke in `{{ }}`. Grundlage sind die öffentliche Anleitung, exportierte Abläufe und das Verhalten, nie der Quellcode von n8n. Zugangsdaten stehen in einem Export nicht drin, danach fragt NyuOS beim Einlesen
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
 - **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
-### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
+### Verbindungen: Remotedesktop und SSH in einem Programm (Wunsch vom 25.12.2026, erweitert am 30. und 31.12.2026)
 
-Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem Windows zusammenpassen.
+Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Connections“. Die Suche findet es auch unter Remotedesktop, RDP, SSH und Konsole. Bildschirme laufen über RDP, damit sie mit echtem Windows zusammenpassen, Server über unser eigenes `ssh`.
 
-**Das Programm „Remotedesktop“ (wie `mstsc`):**
+**Bildschirme (wie `mstsc`):**
 
 - **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
 - `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
@@ -1890,15 +1891,37 @@ Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem 
 - Kennwörter liegen im Speicher aus P2, nie in der `.rdp`-Datei
 - **Schutz:** nur mit Anmeldung vor dem Verbindungsaufbau (NLA) und TLS. Ein unbekanntes Zertifikat wird einmal gezeigt und gemerkt, ändert es sich, warnt NyuOS deutlich. Was vom anderen Rechner kommt, wird in einem eigenen Prozess ohne Rechte entpackt
 
+**Server über SSH (Mini, 31.12.2026):**
+
+- **RD3:** SSH-Verbindungen stehen als Karten neben den anderen und gehen als Tab, eigenes Fenster oder im Vollbild auf. Grundlage ist unser `ssh` (`os/ssh`)
+- Daneben auf Wunsch die Dateien des Servers (SFTP, auch hineinziehen, auf Wunsch als Administrator), Tunnel zum Ein- und Ausschalten und gemerkte Befehle. Ein Befehl steht nach dem Klick nur da, los geht er erst mit Enter
+- Schlüssel erstellen, einlesen und je Server wählen. Der geheime Teil liegt im Speicher aus P2
+- Beim ersten Mal zeigt NyuOS den Fingerabdruck. Ändert er sich, wird gewarnt und nichts geschickt
+- Über einen anderen Server hindurch verbinden (ProxyJump)
+- Alte Listen einlesen: `.rdp`, `.rdg`, die `config` von OpenSSH, PuTTY, KiTTY, UwURDP und UwUSSH
+- **Vorbild sind Minis eigene Programme UwURDP und UwUSSH**, die ohnehin zusammen sollen. Ihr Code steht unter GPL-3.0-only. Vor dem Übernehmen klären, ob Mini die Teile auch unter GPL-2.0-or-later freigibt, und fremde Beiträge und Bibliotheken darin einzeln prüfen. UwURDP nutzt IronRDP
+
 **NyuOS fernsteuern lassen:**
 
 - **RD2:** ab Werk aus. Anschalten in den Einstellungen unter System, dann verbindet sich jeder RDP-Client, auch `mstsc` von Windows und die Apps auf Handy und Tablet
-- Man meldet sich mit dem eigenen Benutzer an und findet seine Sitzung, wie man sie verlassen hat. Der Bildschirm am Gerät ist solange gesperrt
+- Ein anderer Benutzer bekommt seine eigene Sitzung. Wer am Gerät sitzt, arbeitet dabei weiter
+- **Ist derselbe Benutzer dort schon angemeldet, wählt man (Mini, 31.12.2026):**
+  - **Übernehmen:** Die Sitzung wandert mit allen offenen Programmen herüber, das Gerät dort ist gesperrt
+  - **Gleichzeitig:** Dort bleibt alles an und zu sehen, beide steuern dieselbe Sitzung
+- **Hat das Gerät mehrere Bildschirme, wählt man dazu:** „Passend“ (ein Bildschirm in der eigenen Größe, alle Fenster rücken darauf), „Einzeln“ (oben umschalten) oder „Alle“ (verkleinert nebeneinander). Beides lässt sich während der Verbindung ändern. Nach dem Trennen stehen die Fenster wieder wie vorher
+- `mstsc` und andere fremde Programme kennen diese Wahl nicht. Für sie fragt NyuOS nach dem Anmelden im übertragenen Bild. In den Einstellungen lässt sich auch eine feste Antwort wählen
 - Nur mit NLA und TLS, nur für ausgewählte Benutzer, ab Werk nur im eigenen Netz. Zu viele falsche Versuche sperren den Absender für eine Weile. Eine Anzeige in der Leiste zeigt, wer verbunden ist, ein Klick trennt
 - Schnell bleibt es durch Übertragen nur der geänderten Teile, bei Video mit H.264 (hängt an 9.2a)
-- **Hilfe geben:** jemanden mit Code einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen. Kommt nach RD2
+- **RD4, Hilfe geben:** jemanden einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen und einer Rückfrage, bevor es losgeht. Kommt nach RD2. **Ohne Server dazwischen (Mini, 31.12.2026):**
+  - **Im selben Netz** reicht ein kurzer Code, die PCs finden sich selbst
+  - **Übers Internet** schickt man eine Einladung und bekommt eine Antwort zurück, über irgendeinen Chat. Darin stehen Adressen, Fingerabdruck und ein Geheimnis für dieses eine Mal. Ein kurzer Code allein reicht nicht, denn ohne Server kann ihn niemand auflösen
+  - Versucht werden IPv6, eine Freigabe im Router (PCP, NAT-PMP, UPnP, nur nach Rückfrage und nur für die Dauer) und das Durchstoßen von beiden Seiten
+  - **Ehrlich:** Das geht nicht an jedem Anschluss, vor allem wenn der Anbieter sich eine IPv4-Adresse unter vielen Kunden teilt und IPv6 fehlt. Dann sagt NyuOS das und schlägt ein VPN vor. Einen eigenen Server betreiben wir dafür nicht
+- **Dieselbe Technik für Cove (Mini, 31.12.2026):** Auch die Bildschirme der VMs laufen darüber, mit einem direkten Kanal zwischen PC und VM statt übers Netz. So gehen dort Zwischenablage, Ton, Dateien und freie Größe auf dieselbe Weise. Vor und während der Installation bleibt das einfache Bild der VM
 
 **Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
+
+**Entwurf:** `entwuerfe/2026-12-31/verbindungen*.png` in NyuOS-Design, dort auch klickbar. Die Bildschirme gefallen Mini (31.12.2026, „das können wir dann so approven“), SSH kam danach dazu und wird noch gezeigt. Darin sind auch: einen schlafenden PC aufwecken, Verbindungen als Tabs, die man als eigenes Fenster herauszieht, „Was mitkommt“ je Verbindung, eine sichtbare Anzeige bei offenem Ordner, Mikrofon oder Kamera, und eine Warnung bei fremden `.rdp`-Dateien
 
 **Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
 
@@ -4099,7 +4122,9 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
-**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht „Heißt unter Windows Task-Manager“. Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+
+**Auch finden, was nicht installiert ist (Mini, 31.12.2026):** Zusatzfunktionen und eigene Apps, die gerade fehlen, stehen trotzdem in der Suche, hinter allem Installierten. Ihr Symbol ist grau mit gestricheltem Rand, darunter steht „Nicht installiert“ und die Größe. Enter oder ein Klick installiert sie und öffnet sie danach. Braucht es einen Administrator, fragt NyuOS wie immer. Wer „Hyper-V“ sucht, findet so Cove. Was es noch gar nicht gibt, steht nicht in der Suche. Vorher ein Bild, gebaut wird es mit den Zusatzfunktionen
 
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
@@ -4171,8 +4196,11 @@ Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz,
 
 ### Technik
 
-- **Namen und Apps:** eigener Index im Arbeitsspeicher, unscharfer Abgleich mit `nucleo` (Rust, MPL-2.0), damit auch ungenaue Eingaben treffen.
-- **Inhalte:** `tantivy` (Rust, MIT) als Volltext-Index.
+- **Namen und Apps:** eigener Index im Arbeitsspeicher. Für die paar hundert Programme und Einstellungen reicht ein eigener kleiner Abgleich, der einen Tippfehler verzeiht. Gebaut am 31.12.2026, er greift nur, wenn sonst nichts passt. Der sitzt heute im Kernel, und dort kommt kein fremder Code hinein.
+- **Dateinamen in großer Zahl:** [`frizbee`](https://github.com/saghen/frizbee) (Rust, MIT) in einem eigenen Suchdienst außerhalb des Kernels. Es verzeiht Tippfehler, und wie viele, lässt sich einstellen. [`nucleo`](https://github.com/helix-editor/nucleo) (MPL-2.0) bleibt die zweite Wahl, es sucht nach Buchstaben in Reihenfolge und verzeiht keine falschen. Schneller sein soll `frizbee` auch, das sind aber Messungen des Autors. Vor dem Einbau messen wir beide mit einer Million echter Dateinamen.
+- **Inhalte:** [`tantivy`](https://github.com/quickwit-oss/tantivy) (Rust, MIT) als Volltext-Index, ebenfalls im Suchdienst. Es kennt deutsche Wortstämme und die Suche mit Tippfehlern. Zusammengesetzte Wörter wie „Garantieschein“ bei der Suche nach „Schein“ prüfen wir eigens.
+- **Angesehen und nicht genommen (Mini, 31.12.2026):** [Meilisearch](https://github.com/meilisearch/meilisearch) (MIT, Teile unter BUSL-1.1) und [Typesense](https://github.com/typesense/typesense) (GPL-3.0) sind eigene Server für Webseiten und Läden, zu groß für einen PC. [Sonic](https://github.com/valeriansaliou/sonic) (MPL-2.0) ist ebenfalls ein Server. [SeekStorm](https://github.com/SeekStorm/SeekStorm) (Apache-2.0) wäre ein Ersatz für `tantivy`. [FSearch](https://github.com/cboxdoerfer/fsearch) (GPL-2.0) ist ein Vorbild dafür, wie schnell eine Namenssuche sein kann.
+- **Websuche:** [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0) fragt mehrere Suchmaschinen, ohne ein Profil anzulegen. Wer eine eigene Instanz hat, kann sie als Suchmaschine eintragen. Mitgeliefert wird es nicht, es braucht einen Server.
 - **Reihenfolge:** Oft und zuletzt Geöffnetes steigt nach oben, gelernt wird nur lokal und abschaltbar.
 - **Aktuell bleiben:** Das Dateisystem führt ein Änderungsprotokoll. Die Suche verarbeitet nur, was sich geändert hat, statt ständig alles zu lesen. **Muss beim Dateisystem in Etappe 2 mitgeplant werden.**
 - **Rücksicht:** Der Index entsteht mit niedriger Priorität und pausiert bei Spielen, hoher Last und im Akkubetrieb.
@@ -5277,6 +5305,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 - **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
 - `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
 - Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- **Eigener Ersatz für die RSAT-Werkzeuge (Mini, 31.12.2026):** Benutzer und Computer einer Domäne, Gruppenrichtlinien, DNS, DHCP, Zertifikate, Dateidienste, Failovercluster und Server-Übersicht. Jedes ist ein eigenes Extra, lädt sich mit einem Klick und erscheint als Seite im Admin Center. Die Suche findet sie auch unter ihrem Windows-Namen und als `dsa.msc`, `gpmc.msc` oder `dnsmgmt.msc`. Die Werkzeuge selbst sind von Microsoft und kommen nicht mit
 - Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
 
 | Gruppe | Features in Windows | In NyuOS | Stufe |
@@ -5287,7 +5316,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
 | .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
 | Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
-| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als eigene Werkzeuge im Admin Center, einzeln zum Nachladen (Mini, 31.12.2026) | WF2 |
 | Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
 | Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
 | Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
@@ -5358,7 +5387,31 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
 - **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
 - **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
-- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm, VC4 Schnittstelle von Docker, VC5 Bereiche in VMs
+- **Entwurf:** `entwuerfe/2026-12-31/cove*.png` in NyuOS-Design, mit Minis Wünschen vom 31.12.2026. Mini gefällt Cove so (31.12.2026), der letzte Wunsch dazu waren die einzelnen Abbilder, eingezeichnet am selben Tag
+- **Nicht ab Werk dabei (Mini, 31.12.2026):** Cove ist eine Zusatzfunktion. Es kommt erst dazu, wenn man es will oder getrennte Bereiche einrichtet
+- **Abbilder (Mini, 31.12.2026):** Bei jedem steht, ob es läuft, zu einem ausgeschalteten Container oder Stapel gehört oder unbenutzt ist, und von wem es gebraucht wird. Jedes lässt sich einzeln löschen, über den Knopf oder per Rechtsklick. Ist es in Benutzung, sagt Cove das vorher. „Unbenutzte löschen“ lässt Abbilder ausgeschalteter Stapel stehen
+- **Zahlen erklären sich selbst:** Türkis ist gerade benutzt, Grau ist zugeteilt und noch frei. Das steht als Legende dabei. Kerne und Speicher lassen sich ziehen oder eintippen, auch „512 MB“
+- **Bildschirm einer VM:** in Cove, in einem eigenen Fenster oder als Vollbild auf dem ganzen Bildschirm. Im Vollbild zeigt die Maus am oberen Rand eine Leiste. Fenster zu heißt nur Fenster zu, die VM läuft weiter
+- **Ausschalten in zwei Stufen:** „Herunterfahren“ beendet sauber, über den Gastdienst oder sonst über ACPI. „Sofort ausschalten“ ist wie Stecker ziehen und fragt vorher nach
+- **Prüfpunkte** bekommen beim Anlegen einen Namen und lassen sich jederzeit umbenennen
+- **USB:** Jedes Gerät wird einzeln ausgewählt, ab Werk ist keins dabei. Ein durchgereichtes Gerät gehört nur der VM, bis man es zurückholt. Die einzige Tastatur und Maus bleiben am PC
+- **Gastdienste:** Cove spricht mit dem [Gastdienst von QEMU](https://www.qemu.org/docs/master/interop/qemu-ga-ref.html): herunterfahren, Uhr stellen und Laufwerke kurz einfrieren, damit Prüfpunkte sauber sind. Bei Windows kommen die virtio-Treiber dazu. Beim Installieren aus einer Windows-ISO richtet Cove beides von selbst mit ein, abwählbar
+  - **Lizenz:** Die Treiber stehen unter einer [freien Lizenz nach Art von BSD](https://raw.githubusercontent.com/virtio-win/kvm-guest-drivers-windows/master/LICENSE), der Gastdienst wird als eigenes Paket geführt, seine Lizenz vor dem Beilegen am Quelltext prüfen
+  - **Unterschrift:** Die öffentlichen Treiber sind [für Windows 10 und neuer von Microsoft bestätigt, aber nicht WHQL-geprüft](https://github.com/virtio-win/virtio-win-pkg-scripts/blob/master/README.md). Ältere sind nur testsigniert, mit Secure Boot laden sie eventuell nicht. Ausprobieren, bevor wir es versprechen
+- **Neue VM:** ein fertiges Linux laden (Debian, Ubuntu, Fedora, Arch, Alpine), eine Datei auswählen (ISO, VHDX, QCOW2, VMDK) oder aus einer Vorlage. Windows lädt Cove nicht, die ISO und die Lizenz bringt man selbst mit (Mini, 31.12.2026)
+- **Vorlagen (Golden Images):** Aus einer eingerichteten VM wird eine Vorlage, daraus entstehen in Sekunden neue. Jede bekommt eigenen Namen, eigene Kennung und eigene Schlüssel, bei Windows über Sysprep. Gleiche Daten liegen nur einmal auf dem Laufwerk, die Vorlage selbst ändert sich nie. Dateien darin prüft der Mensch, Cove kann Persönliches nicht sicher erkennen
+  - **Später über mehrere Server (Mini, 31.12.2026):** Eine Vorlage liegt auf einem Server und lässt sich auf andere Cove-Server verteilen, einzeln oder auf alle. Übertragen wird nur, was dort noch fehlt, verschlüsselt und mit Prüfsumme. Jede Vorlage hat einen Stand, und man sieht, welcher Server welchen hat. Bestehende VMs ändern sich dadurch nie
+  - **Mit Hyper-V-Servern** geht es als Kopie im Format VHDX, nur zwischen passenden VM-Arten (Generation 1 oder 2). Das setzt HV3 voraus und wird vorher an einem echten Server ausprobiert
+- **LXC:** neben Diensten wie bei Docker auch kleine ganze Linux-Systeme, ab Werk ebenfalls in einer eigenen kleinen VM. [LXC steht größtenteils unter LGPL-2.1 oder neuer](https://linuxcontainers.org/lxc/introduction/). Der [Server mit fertigen Systemen](https://images.linuxcontainers.org/) ist laut Seite für Incus und LXC gedacht, deshalb vorher fragen oder direkt von den Distributionen laden
+- **Stapel aus einer Compose-Datei (Mini, 31.12.2026):** Datei auswählen, ins Fenster ziehen oder den Text einfügen. Cove liest sie und zeigt vor dem Anlegen, welche Dienste, Abbilder und Ports daraus entstehen, welche Werte aus `.env` fehlen und was auffällt, zum Beispiel volle Rechte oder Zugriff auf die Docker-Schnittstelle. Steht etwas darin, das Cove nicht kann, sagt es das und lässt es nicht still weg. Die eigene Datei bleibt unverändert
+- **Quellen für Abbilder:** Suche in Docker Hub und Quay, GHCR nach vollem Namen oder Benutzer (eine Suche über alles bietet GHCR nicht), dazu eigene Registries, je Quelle abschaltbar und mit Anmeldung. Kennwörter liegen im Speicher aus P2
+- **Rezepte aus der Community (Mini, 31.12.2026):** so einfach wie die Community-Skripte für Proxmox, aber ohne Skript. Ab Werk aus und dann auch nicht zu sehen
+  - Ein Rezept ist eine Datei, die nur beschreibt, was Cove anlegt: Abbilder, VMs, Netze, Ports, Ordner und Fragen an den Benutzer. Auf dem PC selbst führt es nie etwas aus, alles läuft in einer eigenen kleinen VM
+  - Vor dem Anlegen steht da, was entsteht und was es zusätzlich darf, zum Beispiel ins Heimnetz. Abbilder sind mit ihrer Prüfsumme festgeschrieben, Rezepte sind unterschrieben und haben einen Verlauf
+  - Cove prüft Herkunft, Adressen, verlangte Rechte, absichtlich unleserlichen Text und bekannte Schadsoftware (Virenschutz). Auffällige legt es nicht an. Gut Verstecktes findet so eine Prüfung nicht, deshalb steht „Nichts Auffälliges gefunden“ und nie „Sicher“
+  - Ein neuer Stand eines Rezepts gilt nie von selbst. Cove zeigt, was sich ändert, und fragt
+- **Doku:** Jeder Schritt gilt erst als fertig, wenn Anleitung und Technik im Wiki stehen, in beiden Sprachen: VM anlegen, Netze, Prüfpunkte, Vorlagen, USB, Gastdienste, Rezepte schreiben
+- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm mit Fenster, Vollbild und Prüfpunkten, VC4 Schnittstelle von Docker und Quellen, VC5 Bereiche in VMs, VC6 Gastdienste, Windows-Gäste, USB und Vorlagen, VC7 LXC, VC8 Rezepte, VC9 Vorlagen über mehrere Server
 
 ### Visualizer im Player (Mini, 30.12.2026)
 
@@ -5512,6 +5565,7 @@ Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jed
   - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
 - **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
 - **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
+- **In der Ersteinrichtung (Mini, 31.12.2026):** Eine eigene Seite fragt nach getrennten Bereichen, zum Beispiel für Büro, Spielen und Homeoffice. Ab Werk ist keiner gewählt. Wählt man einen, steht dabei, dass Cove mitkommt: der Hypervisor von NyuOS, der die Bereiche in eigenen virtuellen PCs laufen lässt. Entwurf: `entwuerfe/2026-12-31/einrichten-bereiche*.png`. Die Seite kommt erst mit TB3, vorher gäbe es nichts einzuschalten
 - **Schritte:** TB0 klickbarer Entwurf (fertig, freigegeben), TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
 
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
