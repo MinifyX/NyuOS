@@ -1226,6 +1226,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Texte sortieren wie Windows (`CompareString`):** erst Buchstaben, dann Akzente, dann groß und klein, zuletzt Striche und Apostrophe. Genau gemessen für Deutsch und lateinische Schrift. Offen: Ziffern als Zahlen sortieren.
 - **Tabs in der Titelleiste (Bild freigegeben am 24.12.2026):** In „Dateien“ stehen die Tabs unter einer eigenen Titelzeile. Sie gehören wie im Explorer von Windows 11 ganz nach oben, rechts daneben die Fensterknöpfe. **Gebaut am 25.12.2026:** Beides, auch in der Konsole.
 - **Konsole mit Tabs** wie das Terminal von Windows.
+- **Tabs verschieben (Mini, 31.12.2026):** überall, wo es Tabs gibt, also „Dateien“, Konsole, „Editor“ und alles, was noch kommt. Beim Ziehen rücken die anderen zur Seite. Zieht man einen Tab aus dem Fenster heraus, geht ein neues Fenster mit genau diesem Tab auf, samt allem, was darin offen und noch nicht gespeichert ist
 - **Eine Seite statt drei:** „Darstellung“, „Taskleiste“ und „Sperrbild“ in den Einstellungen zusammenfassen. Damit die Seite nicht überläuft, stehen dort die wichtigsten Dinge, der Rest in Unteransichten.
 - **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`.
 - **Ruhezustand (Wunsch vom 29.12.2026: so gut wie bei macOS):** Deckel zu, Tasche, Deckel auf, weiterarbeiten. Niemand muss dafür etwas einstellen.
@@ -1745,7 +1746,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
   - Bei einer KI im Internet steht vorher da, welche Texte dorthin gehen
 - **Privat und sicher:** Abgerufen wird direkt bei der Quelle, niemand sonst erfährt, was man liest. Feeds sind fremder Inhalt: Skripte, Zählbilder und eingebettete Rahmen fallen weg, Bilder lädt sie erst beim Lesen, Adressen ins eigene Netz nimmt sie nur, wenn man sie selbst eingetippt hat
 - **Sparsam:** fragt nur nach Änderungen (`ETag`, `If-Modified-Since`), hält Wartezeiten der Quellen ein und pausiert bei Akku und getaktetem Netz
-- **Schritte:** NW1 Entwurf (steht, wartet auf Freigabe; Bilder `news-*.png` im Design-Repo unter `entwuerfe/2026-12-31`), NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
+- **Schritte:** NW1 Entwurf (freigegeben am 31.12.2026, genau so bauen; Bilder `news-*.png` im Design-Repo unter `entwuerfe/2026-12-31`), NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
 
 ### Home Assistant und Widgets (Wunsch vom 30.12.2026)
 
@@ -1765,7 +1766,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
 - **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
 - **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
 - **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
-- **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und **wartet auf Freigabe**
+- **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und ist **freigegeben (Mini, 31.12.2026)**. Dabei gilt: Die Diagramme bleiben genau so. Helligkeit, Rollladen und Lautstärke sind breite Balken mit demselben Wasser und derselben Linse wie unsere Regler, in der Farbe des Widgets. Beim Schalten breitet sich die Farbe vom Knopf aus, der Knopf zieht sich und schwingt kurz nach
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
 ### Ideenfläche (Wunsch vom 30.12.2026)
@@ -1811,6 +1812,8 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
+
+**Tags links nur noch als ein Eintrag (Mini, 31.12.2026):** Bei vielen Tags wird die Seitenleiste zu lang. Dort steht deshalb nur „Tags“. Ein Klick klappt sie auf, ab Werk sind sie zu.
 
 **Stand 31.12.2026:** Eingebaut sind Vergeben, Farben, Umbenennen, Zusammenlegen, Löschen, die Spalte „Tags“, die Seitenleiste, die Suche mit „mit“ und „ohne“ in „Dateien“ und in der großen Suche. Umbenennen, Verschieben, Kopieren, Papierkorb und Rückgängig in „Dateien“ nehmen die Tags mit. Offen sind Untertags, eigene Symbole, „einer davon“, kluge Ordner, das Öffnen-Fenster fremder Programme, Schilder im Suchfeld und das Wiederfinden über Größe und Prüfsumme
 
@@ -1868,6 +1871,7 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 **AU3: Automationen im Admin Center, fertig am 31.12.2026:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App. Was eine Automation darf, erlaubt weiter nur, wem sie gehört.
 
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
+- **Einfaches aus n8n soll hier auch gehen (Mini, 31.12.2026):** Wir schauen uns an, was die einfachen Bausteine tun, und bauen sie selbst nach, so wie bei Windows. Zuerst Zeitplan, Webhook, HTTP-Anfrage, Wenn/Sonst, Auswahl, Zusammenführen, Warten, Felder setzen, Filtern, Sortieren, Schleife, Dateien, Mail und Feeds. Dazu kommen die einfachen Ausdrücke in `{{ }}`. Grundlage sind die öffentliche Anleitung, exportierte Abläufe und das Verhalten, nie der Quellcode von n8n. Zugangsdaten stehen in einem Export nicht drin, danach fragt NyuOS beim Einlesen
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
 - **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
@@ -5300,7 +5304,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
-- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und wartet auf Minis Okay: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
 - Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
 
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
