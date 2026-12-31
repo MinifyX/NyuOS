@@ -630,12 +630,12 @@ impl Desktop {
             let Some(window) = self.find(id) else { continue };
             let screen = self.screen_of(&window.frame);
             let (work, new) = (before[screen], self.work_on(screen));
-            let (frame, style) = (window.frame, window.style);
+            let (frame, style, least) = (window.frame, window.style, window.smallest);
             // Reicht für eines der Speicher nicht, bleibt es, wo es ist.
             let _ = if window.has(MAXIMIZED) {
                 self.reshape(id, new, style)
-            } else if let Some(zone) = Zone::of(&frame, &work) {
-                self.set_frame(id, zone.on(&new))
+            } else if let Some(zone) = Zone::of(&frame, &work, least) {
+                self.set_frame(id, zone.fit(&new, least))
             } else {
                 // Nur was sonst hinter der Leiste läge, rückt weg.
                 let left = frame.left.min((new.right - frame.width()).max(frame.left.min(new.right - 60))).max(if frame.left >= work.left { new.left } else { frame.left });

@@ -1428,7 +1428,7 @@ pub fn test_windows(rounds: i32) {
         d.drag((399, 299), (449, 329));
         assert!(d.frame(a) == Rect::sized(100, 100, 350, 230), "{:?}", d.frame(a));
     });
-    assert!(found == [(a, EVENT_SIZE, 348, 195)], "{found:?}");
+    assert!(found == [(a, EVENT_LEAST, 0, 0), (a, EVENT_SIZE, 348, 195)], "{found:?}");
     on(&mut |d| {
         d.drag((100, 200), (900, 200));
         assert!(d.frame(a) == Rect::new(450 - MIN_SIZE.0, 100, 450, 330));
@@ -1484,7 +1484,7 @@ pub fn test_windows(rounds: i32) {
         d.key(key(0x5b, false), &keyboard);
         assert!(!d.start.open && d.windows_key.is_none());
     });
-    assert!(!found.is_empty() && found.iter().all(|m| m.1 == EVENT_SIZE), "{found:x?}");
+    assert!(!found.is_empty() && found.iter().all(|m| matches!(m.1, EVENT_SIZE | EVENT_LEAST)), "{found:x?}");
     // Knöpfe: Schließen fragt nur, wer daneben loslässt, meint es nicht so.
     let (close, smaller) = ((380, 115), (313, 115));
     assert!(on(&mut |d| d.click(close.0, close.1)) == [(a, WM_CLOSE, 0, 0)]);

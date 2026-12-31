@@ -47,6 +47,8 @@ pub const LETTER_ASKS: u64 = 1 << 33;
 pub const EVENT_ORPHAN: u32 = 0x8000_0009;
 /// Die Tasten bekommt jetzt ein anderer Prozess im selben äußeren Fenster.
 pub const EVENT_UNFOCUS: u32 = 0x8000_000a;
+/// Der Benutzer ändert gerade die Größe. Das Programm antwortet mit `MARK_LEAST`.
+pub const EVENT_LEAST: u32 = 0x8000_000b;
 /// Für `NyuEmbedWindow`: Es liegt wieder für sich, oder sein Elternfenster ist verschwunden.
 pub const EMBED_FREE: u64 = 0;
 pub const EMBED_GONE: u64 = 1;
@@ -97,6 +99,8 @@ pub const CAPTURE_GONE: u32 = 0x11;
 pub const MARK_FRONT: u32 = 1;
 /// `NyuMarkWindow`: 1 = der Zeiger steht auf dem Knopf für Vergrößern, den das Fenster selbst zeichnet
 pub const MARK_ZOOM: u32 = 2;
+/// `NyuMarkWindow`: Kleiner darf der Benutzer das Fenster nicht machen. Unten steht die Breite, ab Bit 16 die Höhe.
+pub const MARK_LEAST: u32 = 3;
 /// Als Wert: nur fragen
 pub const MARK_ASK: u32 = u32::MAX;
 

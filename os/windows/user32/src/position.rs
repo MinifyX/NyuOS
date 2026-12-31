@@ -88,23 +88,35 @@ pub unsafe fn after(handle: u64, after: u64, flags: u32) {
     send(handle, WM_WINDOWPOSCHANGED, 0, &raw const place as i64);
 }
 
-/// DefWindowProc zu WM_WINDOWPOSCHANGING: Die Größe bleibt in den Grenzen, die das Programm auf WM_GETMINMAXINFO nennt.
-pub unsafe fn limit(handle: u64, place: *mut Place) {
-    let Some(place) = place.as_mut().filter(|place| place.flags & SWP_NOSIZE == 0) else { return };
-    let Some(style) = state().windows.get(&handle).map(|window| window.style) else { return };
+/// Kleinste und größte Größe, die das Programm auf WM_GETMINMAXINFO nennt. `None`: Die Größe ist fest.
+unsafe fn range(handle: u64, near: &Rect) -> Option<[[i32; 2]; 2]> {
+    let style = state().windows.get(&handle)?.style;
     let caption = style & WS_CAPTION == WS_CAPTION || style & (WS_POPUP | WS_CHILD) == 0;
     if style & WS_THICKFRAME == 0 && style & (WS_POPUP | WS_CHILD) != 0 {
-        return;
+        return None;
     }
-    let work = system::work_near(&Rect::sized(place.area[0], place.area[1], place.area[2], place.area[3]));
+    let work = system::work_near(near);
     let metric = system::GetSystemMetrics;
     let least = if caption { [metric(34), metric(35)] } else { [0; 2] };
     // MINMAXINFO: frei, Größe und Ecke beim Vergrößern, kleinste und größte Größe
     let mut info = [[0; 2], [work.width(), work.height()], [work.left, work.top], least, [metric(59), metric(60)]];
     send(handle, WM_GETMINMAXINFO, 0, info.as_mut_ptr() as i64);
+    Some([info[3], info[4]])
+}
+/// DefWindowProc zu WM_WINDOWPOSCHANGING: Die Größe bleibt in diesen Grenzen.
+pub unsafe fn limit(handle: u64, place: *mut Place) {
+    let Some(place) = place.as_mut().filter(|place| place.flags & SWP_NOSIZE == 0) else { return };
+    let Some([least, most]) = range(handle, &Rect::sized(place.area[0], place.area[1], place.area[2], place.area[3])) else { return };
     for i in 0..2 {
-        place.area[2 + i] = place.area[2 + i].min(info[4][i]).max(info[3][i]);
+        place.area[2 + i] = place.area[2 + i].min(most[i]).max(least[i]);
     }
+}
+/// Der Benutzer zieht am Rand oder hat es eingerastet: Auch dabei gilt die kleinste Größe.
+pub unsafe fn tell_least(handle: u64) {
+    let Some((kernel, frame)) = state().windows.get(&handle).filter(|window| !window.is_child()).map(|window| (window.kernel, window.frame)) else { return };
+    let Some([least, _]) = range(handle, &frame) else { return };
+    let [width, height] = least.map(|side| side.clamp(0, 0x7fff) as u32);
+    NyuMarkWindow(kernel, nt::window::MARK_LEAST, width | height << 16, &mut 0);
 }
 /// DefWindowProc zu WM_WINDOWPOSCHANGED
 pub unsafe fn spread(handle: u64, place: *const Place) {

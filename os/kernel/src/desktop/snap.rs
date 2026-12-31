@@ -31,8 +31,14 @@ pub enum Zone {
 impl Zone {
     const PARTS: [Self; 11] = [Self::Half(false), Self::Half(true), Self::Quarter(false, false), Self::Quarter(true, false),
         Self::Quarter(false, true), Self::Quarter(true, true), Self::Third(0), Self::Third(1), Self::Third(2), Self::Wide(false), Self::Wide(true)];
-    pub fn of(frame: &Rect, work: &Rect) -> Option<Self> {
-        Self::PARTS.into_iter().find(|zone| zone.on(work) == *frame)
+    pub fn of(frame: &Rect, work: &Rect, least: (i32, i32)) -> Option<Self> {
+        Self::PARTS.into_iter().find(|zone| zone.fit(work, least) == *frame)
+    }
+    /// Was der Platz nicht hergibt, ragt nach innen, damit das ganze Fenster zu sehen bleibt.
+    pub fn fit(self, work: &Rect, least: (i32, i32)) -> Rect {
+        let place = self.on(work);
+        let (width, height) = (place.width().max(least.0.min(work.width())), place.height().max(least.1.min(work.height())));
+        Rect::sized(place.left.min(work.right - width), place.top.min(work.bottom - height), width, height)
     }
     /// Wo er liegt. Hochkant liegen die Drittel übereinander.
     pub fn on(self, work: &Rect) -> Rect {
@@ -80,13 +86,27 @@ pub struct Snap {
 
 impl Desktop {
     /// Auf welchem Platz seines Bildschirms dieses Fenster liegt
-    pub fn zone_of(&self, frame: &Rect) -> Option<Zone> {
-        Zone::of(frame, &self.work_on(self.screen_of(frame)))
+    pub fn zone_of(&self, frame: &Rect, least: (i32, i32)) -> Option<Zone> {
+        Zone::of(frame, &self.work_on(self.screen_of(frame)), least)
+    }
+    /// Das Programm nennt seine kleinste Größe. Liegt das Fenster schon auf einem zu kleinen Platz, wächst es.
+    pub fn set_smallest(&mut self, id: u32, new: (i32, i32)) {
+        let Some(window) = self.window(id) else { return };
+        let old = core::mem::replace(&mut window.smallest, new);
+        let (frame, free) = (window.frame, window.has(RESIZABLE) && !window.has(MAXIMIZED));
+        if old == new || !free || self.drag.is_some() {
+            return;
+        }
+        if let Some(zone) = self.zone_of(&frame, old) {
+            let work = self.work_on(self.screen_of(&frame));
+            let _ = self.set_frame(id, zone.fit(&work, new));
+        }
     }
     /// Legt es auf einen Platz. Reicht der Speicher nicht, bleibt es, wo es ist.
     pub fn settle(&mut self, id: u32, screen: usize, zone: Zone) {
         let Some(window) = self.find(id) else { return };
-        let before = if window.has(MAXIMIZED) || self.zone_of(&window.frame).is_some() { window.normal } else { window.frame };
+        let least = window.smallest;
+        let before = if window.has(MAXIMIZED) || self.zone_of(&window.frame, least).is_some() { window.normal } else { window.frame };
         self.glide(id, |own| {
             if zone == Zone::Whole {
                 // Es wird auf dem Bildschirm groß, auf dem es liegt.
@@ -96,7 +116,7 @@ impl Desktop {
                 own.fill(id, true);
             } else {
                 own.fill(id, false);
-                if own.set_frame(id, zone.on(&own.work_on(screen))).is_err() {
+                if own.set_frame(id, zone.fit(&own.work_on(screen), least)).is_err() {
                     return;
                 }
             }
@@ -104,6 +124,7 @@ impl Desktop {
                 window.normal = before;
             }
         });
+        self.send(id, EVENT_LEAST, 0, 0);
     }
 
     /// Mit gehaltener Starttaste lässt sich ein Fenster überall anfassen: links verschiebt es, rechts zieht es an der nächsten Ecke.
@@ -136,6 +157,9 @@ impl Desktop {
                 Drag::Resize(id, across | if y < (frame.top + frame.bottom) / 2 { 4 } else { 8 }, self.pointer, frame)
             }
         });
+        if matches!(self.drag, Some(Drag::Resize(..))) {
+            self.send(id, EVENT_LEAST, 0, 0);
+        }
         self.damage(grafik::pointer_area(self.pointer));
         true
     }
@@ -154,7 +178,7 @@ impl Desktop {
         let (window, (x, y)) = (self.find(id)?, self.pointer);
         let Some(from) = self.snap.from else { return Some((dx, dy)) };
         let (frame, normal, whole) = (window.frame, window.normal, window.has(MAXIMIZED));
-        if !whole && self.zone_of(&frame).is_none() {
+        if !whole && self.zone_of(&frame, window.smallest).is_none() {
             self.snap.from = None;
             return Some((dx, dy));
         }
@@ -208,7 +232,8 @@ impl Desktop {
     /// Nach jeder Bewegung beim Ziehen
     pub fn show_snap(&mut self, id: u32) {
         let Some((screen, zone)) = self.zone_at(id) else { return self.hide_snap() };
-        let goal = zone.on(&self.work_on(screen)).grown(-INSET);
+        let least = self.find(id).map_or((0, 0), |window| window.smallest);
+        let goal = zone.fit(&self.work_on(screen), least).grown(-INSET);
         if self.snap.hint.as_ref().is_some_and(|hint| hint.goal == goal && hint.window == id) {
             return;
         }
@@ -322,7 +347,7 @@ pub fn test(id: u32) {
         d.to(0, 300);
         d.to(300, 300);
         d.buttons(0);
-        assert!(d.snap.hint.is_none() && d.zone_of(&d.frame(id)).is_none());
+        assert!(d.snap.hint.is_none() && d.zone_of(&d.frame(id), (0, 0)).is_none());
         // Mit der Starttaste überall: links verschiebt, rechts zieht an der nächsten Ecke. Das Programm merkt davon nichts.
         d.set_frame(id, old).unwrap();
         let (keyboard, hold) = (Keyboard::default(), |down| Key { code: 0x5b, scan: 1, extended: true, down, c: None, dead: None });
@@ -343,6 +368,28 @@ pub fn test(id: u32) {
         }
         d.key(hold(false), &keyboard);
         assert!(!d.start.open && d.drag.is_none() && d.snap.grabbed.is_none());
+        // Mindestgröße des Programms: Die Maus zieht nicht darunter, auf einem zu kleinen Platz ragt es nach innen.
+        d.set_smallest(id, (380, 290));
+        assert!(d.frame(id) == old);
+        d.to(old.right - 1, old.bottom - 1);
+        d.buttons(1);
+        d.to(old.left + 200, old.top + 200);
+        d.buttons(0);
+        assert!(d.frame(id) == Rect::sized(old.left, old.top, 380, 290), "{:?}", d.frame(id));
+        d.set_frame(id, old).unwrap();
+        d.settle(id, 0, Zone::Quarter(true, true));
+        d.end_flights();
+        let corner = Zone::Quarter(true, true).on(&work);
+        assert!(d.frame(id) == corner);
+        // Die Antwort kommt erst nach dem Einrasten.
+        let large = (corner.width() + 50, corner.height() + 30);
+        d.set_smallest(id, large);
+        assert!(d.frame(id) == Rect::new(corner.left - 50, corner.top - 30, corner.right, corner.bottom), "{:?}", d.frame(id));
+        assert!(d.zone_of(&d.frame(id), large) == Some(Zone::Quarter(true, true)) && d.find(id).unwrap().normal == old);
+        d.set_smallest(id, (0, 0));
+        assert!(d.frame(id) == corner);
+        d.set_frame(id, old).unwrap();
+        assert!(Zone::Half(false).fit(&work, (9999, 9999)) == work);
         // Ausgeschaltet, und eines mit fester Größe
         for fixed in [false, true] {
             d.snap.off = !fixed;
