@@ -42,8 +42,8 @@ impl Desktop {
     /// Alle Bildschirme, wie sie gerade aussehen
     fn shoot(&mut self) -> Option<Vec<Shot>> {
         let gone: Vec<(u32, u32)> = self.windows.iter().filter(|w| w.is_shown() && w.capture & 0x10 != 0).map(|w| (w.id, w.style)).collect();
-        // Was noch neu zu zeichnen ist, steht falsch auf dem Bild, zum Beispiel die Suche, aus der das Programm gerade gestartet ist.
-        let special = !self.dirty.is_empty() || !gone.is_empty() || self.day.warm || self.day.fade.is_some() || self.windows.iter().any(|w| w.is_shown() && w.capture != CAPTURE_SHOWN);
+        // Was noch neu zu zeichnen ist oder gerade verschwindet, steht falsch auf dem Bild.
+        let special = !self.dirty.is_empty() || self.motions.iter().any(Option::is_some) || !gone.is_empty() || self.day.warm || self.day.fade.is_some() || self.windows.iter().any(|w| w.is_shown() && w.capture != CAPTURE_SHOWN);
         let spot = pointer_area(self.pointer);
         for (id, style) in &gone {
             if let Some(window) = self.window(*id) {

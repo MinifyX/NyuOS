@@ -329,7 +329,8 @@ impl Desktop {
     }
     /// Kommt vor den Leisten an die Reihe: Was hochgleitet, kommt hinter ihnen hervor.
     pub fn motions_into(&self, canvas: &mut Canvas) {
-        for motion in self.motions.iter().flatten() {
+        // Was gerade verschwindet, gehört auf keine Aufnahme, etwa die Suche, aus der das Bildschirmfoto gestartet ist.
+        for motion in self.motions.iter().flatten().filter(|motion| motion.opens || !self.camera.busy) {
             let area = motion.reach().meet(&canvas.visible());
             if area.is_empty() {
                 continue;
