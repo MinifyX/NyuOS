@@ -567,7 +567,7 @@ impl App {
         ui.item(area, action);
         let drop = self.drops(action);
         let back = match (entry.selected || drop, active) {
-            (true, true) => 0xe3e3e9,
+            (true, true) => SELECTED,
             (true, false) => ELEVATED,
             _ if ui.hot(action) => CANVAS,
             _ => SURFACE,
@@ -775,9 +775,7 @@ impl App {
         let width = width.min(client.right - 24);
         let area = Rect::sized((client.right - width) / 2, ((client.bottom - height) / 2).max(8), width, height);
         ui.item(client, Action::Nothing);
-        for (grow, shade) in [(5, 0xececf0), (3, 0xe0e0e6), (1, 0xd0d0d8)] {
-            ui.round(&area.grown(grow), WINDOW_RADIUS + grow, shade, shade);
-        }
+        Self::shadow(ui, &area);
         ui.card(&area);
         (ui.left, ui.right, ui.y) = (area.left + 24, area.right - 24, area.top + 20);
         area
@@ -846,6 +844,13 @@ impl App {
         ui.buttons(area.right - 24, area.bottom - 52, &buttons);
         Self::on_top(ui);
     }
+    /// Hebt eine Karte ab, im Dunkeln mit Schwarz.
+    fn shadow(ui: &mut Ui, area: &Rect) {
+        for (grow, light, dark) in [(5, 0xececf0, 30), (3, 0xe0e0e6, 60), (1, 0xd0d0d8, 100)] {
+            let shade = if grafik::shade::is_dark() { grafik::mix(ui::washed(SURFACE), 0, dark) } else { light };
+            ui.round(&area.grown(grow), WINDOW_RADIUS + grow, shade, shade);
+        }
+    }
     pub fn commands_area(client: Rect) -> Rect {
         let width = 520.min(client.right - 24);
         Rect::sized((client.right - width) / 2, 60, width, 76)
@@ -855,9 +860,7 @@ impl App {
         let area = Self::commands_area(ui.client);
         let area = Rect { bottom: area.bottom + 36 * choices.as_ref().map_or(found.len(), Vec::len).max(1) as i32, ..area };
         ui.item(ui.client, Action::Close);
-        for (grow, shade) in [(5, 0xececf0), (3, 0xe0e0e6), (1, 0xd0d0d8)] {
-            ui.round(&area.grown(grow), WINDOW_RADIUS + grow, shade, shade);
-        }
+        Self::shadow(ui, &area);
         ui.card(&area);
         ui.item(area, Action::Nothing);
         if let Some(choices) = choices {

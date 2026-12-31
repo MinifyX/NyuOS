@@ -194,7 +194,7 @@ impl App {
         ui.item(area, action);
         let drop = self.drops(action);
         let back = match (entry.selected || drop, active) {
-            (true, true) => 0xe3e3e9,
+            (true, true) => SELECTED,
             (true, false) => ELEVATED,
             _ if ui.hot(action) => CANVAS,
             _ => SURFACE,
