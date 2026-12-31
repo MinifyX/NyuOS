@@ -736,6 +736,10 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Zu prüfen ist, was davon schon gilt und ob ein kleiner Hypervisor nötig ist |
   | Die Erkennung bleibt geheim | der Teil des Herstellers läuft als eigenes, abgeschirmtes Programm ohne Rechte. NyuOS zeigt, was er abfragt, nicht wie er auswertet |
   | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
+- **Nicht nur für Spiele (Mini, 31.12.2026):** Banking, Passwortmanager und Browser brauchen denselben Schutz. Es sind zwei getrennte Dinge:
+  - **Speicherschutz (SG1)** kann jedes Programm für sich verlangen, ohne Nachweis und ohne TPM. Kein anderes Programm liest dann Kennwörter oder Sitzungen aus. Der Benutzer sieht, welche Programme ihn haben, und kann ihn wegnehmen, zum Beispiel zum Entwickeln. Der Virenschutz sieht weiter hinein
+  - **Der Nachweis „NyuOS ist unverändert“ (SG3)** geht nur mit Zustimmung des Benutzers, je Programm und widerrufbar. Eine Webseite kann ihn nie abfragen. So können Banken oder Streamingdienste nicht nebenbei jeden aussperren, der sein NyuOS selbst baut
+  - Lehnt man ab, erfährt das Programm nur „keine Auskunft“, nicht den Grund
 - **Eine Schnittstelle für alle:** Jedes Anti-Cheat bekommt dieselben Auskünfte auf demselben Weg, keines greift selbst in den Kernel ein. Jeder Hersteller passt seines einmal daran an
 - **Was der Nachweis umfasst:** nur den Kern, damit jeder seine eigene Oberfläche daraufsetzen kann
   - Startmanager und Kernel samt Treibern
