@@ -706,6 +706,26 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 - **Unser Beitrag:** Secure Boot, TPM-gestützter Nachweis eines unveränderten Systems (Remote Attestation), signierte Kernel-Images und Speicherschutz per IOMMU früh einplanen. Damit gäbe es eine Grundlage, um Anti-Cheat-Anbieter um offizielle Unterstützung zu bitten.
 - **Bis dahin:** Windows im Dual-Boot für Valorant.
 
+### Spielschutz: ein fester Platz für Anti-Cheat (Mini, 31.12.2026)
+
+Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Fremder Code kommt dafür nicht in den Kernel. Der Kernel bewacht das Spiel selbst und gibt darüber Auskunft.
+
+- **Was ein Spiel verlangen darf:** Kein anderes Programm liest oder ändert seinen Speicher, hängt sich an oder schiebt Code hinein. Auch ein Administrator nicht, solange das Spiel läuft. Bedienungshilfen, Aufnahme und Overlays bekommen dafür eigene, erlaubte Wege
+- **Was das Anti-Cheat erfährt:** welche Bibliotheken im eigenen Spiel stecken, abgewehrte Zugriffe darauf, ob Eingaben von einem Gerät oder einem Programm kommen und ob NyuOS unverändert ist
+- **Was es nie sieht:** andere Programme, Dateien, Fenster, den Bildschirm außerhalb des Spiels und Seriennummern. Statt einer Gerätenummer gibt es eine eigene Kennung je Hersteller, die eine Neuinstallation übersteht, damit Sperren halten, und mit der sich niemand über Spiele hinweg verfolgen lässt
+- **Wann es läuft:** nur mit dem Spiel, nie beim Start des PCs. In der Leiste steht ein Zeichen, und eine Seite zeigt, was abgefragt wurde. Vor dem ersten Mal fragt NyuOS
+- **Der Nachweis:** Das TPM unterschreibt, dass Startmanager und Kernel die signierten von NyuOS sind und welche Treiber seit dem Start liefen. Wer NyuOS selbst baut oder ändert, darf das weiter, bekommt aber diesen Nachweis nicht. Die IOMMU hält Geräte vom Speicher des Spiels fern
+- **Voraussetzungen:** TPM (E4), Secure Boot mit anerkannter Signatur, IOMMU, 3D für Spiele
+- **Grenze:** Vanguard selbst läuft damit nicht, es ist ein Treiber für den Kernel von Windows. Riot müsste diese Schnittstelle unterstützen. Dasselbe gilt für Easy Anti-Cheat und BattlEye, die für Proton schon eine Fassung ohne Kernel-Treiber haben und deshalb zuerst gefragt werden. NyuOS täuscht nie Windows vor
+- **Kein Versteck für Schadsoftware:** Den Schutz bekommt nur ein Spiel, das der Benutzer zugelassen hat. Der Virenschutz sieht weiter hinein, der Systemmonitor zeigt es, und beenden lässt es sich immer
+- **Der Signaturschlüssel:** Wer ihn hat, kann jedes NyuOS als echt ausgeben. Er liegt in eigener Hardware, nie auf einem Rechner zum Bauen oder im Repo, und lässt sich zurückziehen. Fassungen mit bekannten Lücken verlieren den Nachweis, bis das Update da ist
+- **Eigene Helfer lösen keine Sperre aus:** Automationen, Stream Deck, Maus-Helfer, Fernzugriff und Overlays können wie Schummeln aussehen. Beim Start eines geschützten Spiels nennt NyuOS, was stören könnte, und pausiert es auf Wunsch. Bedienungshilfen sind als solche erkennbar, ob ein Spiel sie zulässt, entscheidet der Hersteller
+- **Virtuelle Maschinen:** Ein Schummelprogramm kann unter dem System sitzen. Der Nachweis sagt deshalb ehrlich, ob NyuOS in einer VM läuft. Viele Hersteller werden das ablehnen
+- **Grenzen:** Ein zweiter PC, der das Bild auswertet und die Maus steuert, fällt so nicht auf. NyuOS verspricht nie „keine Cheater“
+- **Datenschutz:** Auch die Kennung je Hersteller ist ein persönliches Merkmal. Zustimmen und Löschen auf dem PC gehören dazu, und vor SG3 ist zu klären, was beim Verkauf eines PCs mit einer Sperre geschieht
+- **Falsche Sperren:** Alles, was ein Anti-Cheat erfragt und erfährt, steht in einem Protokoll auf dem PC. Damit kann man sich beim Hersteller wehren
+- **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+
 ## 11. System-Apps
 
 Fest eingeplant: ein Windows-ähnlicher Datei-Explorer und ein Systemmonitor, der die Aufgaben des Task-Managers von Windows übernimmt. Beide laufen als normale Programme über dem Kernel. Deshalb sind dort auch GPLv3 und Apache 2.0 möglich, die im Kernel ausgeschlossen sind.
@@ -1583,6 +1603,36 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
   - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
 
+### „News“: Feeds lesen (Wunsch vom 31.12.2026)
+
+Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: „Nachrichten“ klänge nach SMS vom Handy. Alles hier hat Mini am 31.12.2026 zugesagt. Zuerst kommt ein klickbarer Entwurf.
+
+- **Beliebige Adresse einfügen:** Die App findet den Feed selbst, auch bei YouTube-Kanälen, Podcasts, Blogs und neuen Versionen auf GitHub. Findet sie keinen, sagt sie das. Kein Konto, keine Sortierung nach Vorlieben, die Reihenfolge ist die Zeit
+- **Mitteilungen** bei neuen Beiträgen, je Quelle an oder aus. Beim ersten Hinzufügen gilt alles Vorhandene als bekannt, sonst kämen hundert auf einmal. „Nicht stören“ und Fokus gelten
+- **Tageszeitung:** zur Wunschzeit eine Zusammenstellung statt vieler einzelner Meldungen. Sie hat ein Ende, dann steht da „Du bist durch“
+- **Wörter:** nur melden, wenn eines vorkommt, oder Beiträge damit ausblenden, zum Beispiel Spoiler. Je Quelle oder für alle, mit derselben Mustersuche wie im Editor
+- **Doppeltes zusammenfassen:** Schreiben mehrere Quellen über dasselbe, steht es auf einer Karte mit allen Quellen. Gerechnet wird auf dem PC. Im Zweifel bleiben zwei Beiträge getrennt
+- **Ruhig lesen:** nur Text und Bilder, auch ohne Internet, vorlesen lassen. Vorlesen braucht eine Stimme auf dem PC. Podcasts laufen im Player und merken sich die Stelle
+- **Automationen:** „Neuer Beitrag“ wird ein Auslöser, mit Quelle, Titel, Adresse und Text als Werten. Damit geht zum Beispiel eine Nachricht nach Discord
+- **Umziehen:** Abos als OPML übernehmen und mitnehmen
+- **Widgets** auf dem Schreibtisch und dem Sperrbildschirm (6.14): neueste Beiträge, eine Quelle oder die Tageszeitung. Auf dem Sperrbildschirm nur, was man dafür freigibt, öffnen erst nach dem Entsperren
+- **Seiten ohne Feed beobachten:** eine Stelle auf einer Webseite markieren, etwa einen Preis, „Ausverkauft“ oder eine Terminliste. Ändert sie sich, kommt eine Meldung mit vorher und nachher. Sperrt eine Seite automatische Abrufe, steht das da, umgangen wird es nicht. Ist die Stelle nach einem Umbau nicht mehr zu finden, sagt die App auch das
+- **Später lesen und behalten:** Gemerktes bleibt samt Bildern auf dem PC, auch wenn die Seite es löscht, und lässt sich in die Ideenfläche legen
+- **In der Suche:** Starttaste+Leertaste findet alles, was im Reader war, nach Titel und Text
+- **Ordner mit eigenen Regeln:** „Technik“ meldet sofort, „Lokales“ kommt nur in die Tageszeitung. Eine Quelle übernimmt die Regeln ihres Ordners, bis man sie selbst ändert
+- **Aufräumen helfen:** zeigt Quellen, die kaputt oder seit Monaten still sind, und solche, die viel schicken und nie gelesen werden. Gerechnet wird nur auf dem PC, abbestellt wird nie von selbst
+- **Newsletter:** Newsletter aus „Mail“ stehen in „News“ und nicht mehr zwischen den Mails. In „Mail“ bleiben sie auffindbar
+- **Abgleich zwischen den eigenen PCs:** Abos, Gelesenes und Gemerktes über das eigene NAS, ohne fremden Dienst
+- **Übersetzen:** Beiträge in fremden Sprachen auf Deutsch lesen, auf dem PC gerechnet. Das Original ist immer einen Klick entfernt
+- **Mello (Mini, 31.12.2026):** ab Werk aus, über dieselbe Verbindung wie überall (M1), auch mit eigenem Server
+  - **Feeds finden:** „Nachrichten zu Technikthemen“ sagen oder tippen, Mello schlägt Quellen vor, man wählt aus. Vor dem Anzeigen ruft die App jeden Vorschlag ab: Nur echte Feeds mit neuen Beiträgen erscheinen, mit Sprache und wie oft etwas kommt. Erfundene Adressen fallen so heraus. Abonniert wird nie von selbst
+  - Dazu lange Beiträge zusammenfassen, Fragen dazu beantworten und die Tageszeitung nach Themen ordnen. Unter jeder Zusammenfassung stehen die Quellen
+  - Beiträge sind fremder Text. Steht darin ein Befehl an eine KI, führt Mello ihn nicht aus. Sie liest hier nur und kann nichts ändern oder verschicken
+  - Bei einer KI im Internet steht vorher da, welche Texte dorthin gehen
+- **Privat und sicher:** Abgerufen wird direkt bei der Quelle, niemand sonst erfährt, was man liest. Feeds sind fremder Inhalt: Skripte, Zählbilder und eingebettete Rahmen fallen weg, Bilder lädt sie erst beim Lesen, Adressen ins eigene Netz nimmt sie nur, wenn man sie selbst eingetippt hat
+- **Sparsam:** fragt nur nach Änderungen (`ETag`, `If-Modified-Since`), hält Wartezeiten der Quellen ein und pausiert bei Akku und getaktetem Netz
+- **Schritte:** NW1 Entwurf, NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
+
 ### Home Assistant und Widgets (Wunsch vom 30.12.2026)
 
 - **Verbinden:** NyuOS findet Home Assistant im eigenen Netz, weil es sich dort selbst ankündigt (mDNS). Die Adresse geht auch von Hand. Anmelden läuft über die Seite von Home Assistant, das Kennwort sieht NyuOS nie. Der Zugang liegt im Speicher aus P2 und lässt sich in Home Assistant jederzeit zurücknehmen
@@ -1592,6 +1642,10 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Größe in Stufen, sie rasten aneinander ein. Fenster liegen immer darüber
   - Auf dem Sperrbildschirm zeigen sie nur, was man dafür erlaubt. Schlösser, Tore und Alarm gehen nie ohne Entsperren
 - **Mehr als Home Assistant:** Dieselben Karten zeigen auch Uhr, Timer, Kalender, Wetter, Akku und Musik. Programme dürfen eigene mitbringen, sie laufen in einem eigenen Prozess ohne Rechte
+- **Aktien (Mini, 31.12.2026):** eine Karte mit eigener Merkliste: Kurs, Änderung am Tag und kleiner Verlauf, dazu Fonds, Indizes, Währungen und Krypto. Auf Wunsch eine Mitteilung ab einem Kurs, passende Meldungen kommen aus „News“
+  - Nur ansehen: kein Handel, kein Depot, keine Empfehlung. Neben jedem Kurs steht, von wann er ist, denn freie Kurse kommen oft verspätet
+  - Gestiegen und gefallen zeigen auch Pfeil und Vorzeichen, nicht nur die Farbe
+  - Währungen kommen von der EZB wie im Rechner. Für Aktien ist die Quelle noch offen: Viele freie Anbieter verlangen einen eigenen Zugangsschlüssel und erlauben die Anzeige nur für einen selbst. Vor dem Bauen die Bedingungen nachlesen
 - **In der Suche:** „Licht Büro aus“ als Vorschlag. Kommt mit der Befehlspalette
 - **Der PC in Home Assistant:** auf Wunsch meldet NyuOS an, aus, gesperrt, Akku und was gerade läuft. Ab Werk aus, jede Angabe einzeln. Sperren oder Herunterfahren von dort ist ein eigener Schalter
 - **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
@@ -4228,7 +4282,7 @@ Alles Sichtbare kommt vorher als Bild.
 
 ## 15. Installation: Auswahl der Zusatzfunktionen
 
-Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nichts ist vorausgewählt.** Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
+Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zusatzfunktionen sind nie vorausgewählt,** nur ein paar Apps, die fast jeder braucht. Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
 
 | Funktion | Vorauswahl | Wenn nicht gewählt |
 |---|---|---|
@@ -4250,11 +4304,50 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
 | Geräte | Stream Deck, Leuchtgeräte |
 
-- **Immer dabei** ist nur, was zum System gehört und kaum Platz braucht: „Dateien“, Einstellungen, Systemmonitor, Konsole, Editor, Rechner, Bildschirmfoto, Fenster einrasten, Immer vorn, Schnellvorschau
+- **Welche Apps dabei sind (Mini, 31.12.2026):** NyuOS hat inzwischen viele eigene Apps, nicht jeder braucht alle. Deshalb drei Stufen:
+
+  | Stufe | Apps | In der Einrichtung |
+  |---|---|---|
+  | Immer dabei | „Dateien“, Einstellungen, Admin Center, Systemmonitor, Konsole, Editor, Bildschirmfoto, dazu Einrasten, Immer vorn und Schnellvorschau | steht nur da, lässt sich nicht abwählen |
+  | Vorausgewählt | „Fotos“, Player, „Uhr“, „Mail“, sobald es fertig ist | an, abwählbar |
+  | Abgewählt | „News“, Rechner, „Malen“, „Ideen“, „Automationen“, Bildgröße und alles Weitere, das nicht jeder braucht | aus, ein Klick holt es dazu |
+
+  - Der **Rechner** ist abgewählt, weil die Suche schon rechnet. Ohne ihn öffnet die Rechner-Taste der Tastatur die Suche
+  - Eine Kachel aus „Wofür nutzt du deinen PC?“ wählt passende abgewählte Apps mit aus, „Zeichnen“ zum Beispiel „Malen“
+  - Vorausgewählt werden nur Apps, nie Funktionen, die etwas mitlesen, sammeln oder ins Internet schicken. Für die gilt weiter die Tabelle oben
+  - Neue eigene Apps sind ab jetzt zuerst abgewählt, bis entschieden ist, dass jeder sie braucht
+  - Fehlt eine App und öffnet man eine passende Datei, bietet NyuOS sie einmal an
 - **Weglassen heißt nicht installiert,** nicht nur ausgeblendet: Die Teile sind Pakete von NyuPack. Nachholen und Entfernen geht jederzeit in den Einstellungen unter „Zusätze“
 - **Bei Bedarf fragt NyuOS einmal:** Wer ein Stream Deck oder ein Tablett ansteckt oder eine passende Datei öffnet, bekommt den Zusatz mit einem Klick angeboten. „Nein“ gilt dauerhaft für dieses Gerät
 - Ohne Internet installiert NyuOS aus dem Abbild, was darin liegt, und holt den Rest später nach. In der Antwortdatei stehen dieselben Gruppen
 - Welche Zusätze ins Abbild kommen und wie die Gruppen genau heißen, entscheidet der Entwurf der Seite
+
+**Erst fragen, wofür der PC ist (Mini, 31.12.2026):** Vor den einzelnen Zusätzen steht „Wofür nutzt du deinen PC?“. Zuerst „Privat“, „Arbeit“ oder „Beides“, dann große Kacheln, beliebig viele zugleich. Eine Kachel wählt die passenden Zusätze, Programme und Einstellungen aus, und man sieht sofort, welche. Die Gruppen oben bleiben für alle, die einzeln wählen.
+
+| Kachel | Bringt mit |
+|---|---|
+| Alltag | Browser, Mail, Briefe und Tabellen, PDF, Drucker, Passwörter |
+| Filme und Musik | Player, Musikdienste, Netflix und Co. als eigene Fenster, Raumklang |
+| Zocken | Steam, Epic Games, Discord, Spielmodus, Controller |
+| Content Creation | OBS, Videoschnitt, Streamer-Modus, eigene Mischung für den Stream, Kamera, Soundboard, Stream Deck. Danach die Frage, wofür: Twitch, YouTube, Kick, TikTok, Podcast oder anderes |
+| Fotos | „Fotos“, Bearbeiten, Farbprofile, Hochskalieren |
+| Zeichnen | „Malen“, Grafiktabletts, iPad als Tablett |
+| Musik machen | ASIO, MIDI, wenig Verzögerung, Musikprogramme |
+| Schule und Studium | Notizen, Büro, Zeiterfassung, Fokus, Texte aus Bildern |
+| Büro | Microsoft Office oder LibreOffice, Teams, Kalender, Fernzugriff, VPN |
+| Programmieren | Git, VS Code, Konsole, Docker, Umgebungsvariablen |
+| 3D und Drucken | Blender, Bambu Studio |
+| Technik und Server | Admin Center ganz, Hosts-Datei, Registrierung, Remotedesktop |
+
+- **Woher die Auswahl kommt:** In Deutschland machen 71 % ihre privaten Büroarbeiten eher am Laptop oder PC, 53 % Verträge, gut ein Drittel Banking und Streaming (Verivox, Juli 2026). 55 % ab 16 Jahren spielen, davon 69 % auch am Laptop und 50 % am Desktop-PC (Bitkom, 2026). Deshalb stehen Alltag, Filme und Zocken vorn. Für Content Creation, Musik machen, 3D und Technik gibt es keine Zahlen, die sind Minis Wunsch oder unser Vorschlag
+- **Anders als Windows:** Dort gibt es sieben Arten, und laut Microsoft steuern sie Tipps, Vorschläge und Werbung. Hier richten sie den PC wirklich ein. Die Wahl löst nie Werbung oder Erinnerungen aus
+- **Niemand sammelt das (Mini, 31.12.2026, wichtig):** Direkt unter der Frage steht gut sichtbar, dass die Auswahl auf diesem PC bleibt, niemand sie sammelt und sie nur dazu da ist, NyuOS passend einzurichten. Das muss auch stimmen: Die Antwort verlässt den PC nie. Beim Herunterladen eines Programms sieht dessen Anbieter wie immer den Abruf
+- **Keine Kachel ist vorausgewählt,** „Überspringen“ ist gleich groß. Was eine Kachel bringt, lässt sich einzeln abwählen, dazu stehen Größe und Hersteller. Doppeltes wird nur einmal installiert
+- **Nur was läuft:** Ein Programm steht erst in einer Kachel, wenn es unter NyuOS geprüft ist. Eine Kachel ohne Inhalt fehlt
+- **„Arbeit“** schlägt „Büro“ vor und trennt auf Wunsch Privates und Arbeit in zwei Konten. Vorgaben einer Firma kommen über die Antwortdatei, nicht über diese Frage
+- **Familie** ist keine Kachel, sondern eine eigene Frage: ob noch jemand den PC benutzt, auch ein Kind mit eigenem Konto
+- Später änderbar in den Einstellungen unter „Zusätze“. Wer dort eine Kachel abwählt, wird gefragt, was davon weg soll
+- **Reihenfolge:** erst ein klickbarer Entwurf der ganzen Ersteinrichtung am Stück (Mini, 31.12.2026), vom Installieren bis zum Schreibtisch, dann die Seite. Das Mitinstallieren braucht NyuPack
 
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
@@ -5317,7 +5410,22 @@ Reihenfolge: zuerst Rechenlast und Ausbreitung im Netz, dann Browserdaten und Cl
 
 **Grenzen:** Die Cloud von Microsoft hat NyuOS nicht. Ganz neue Schädlinge erkennt es deshalb später oder nur am Verhalten, und ClamAV findet bei Windows-Schädlingen weniger als der Defender. Dateien schickt NyuOS nirgendwohin.
 
-**Offen:** die Bedingungen für die Signaturdatenbank.
+**Woher die Bedrohungsinformationen kommen (Mini, 31.12.2026: ClamAV als Grundlage und weitere offene Quellen).** Die Bedingungen sind am 31.12.2026 auf den Seiten der Anbieter nachgelesen:
+
+| Quelle | Was sie bringt | Bedingungen | Verwendung |
+|---|---|---|---|
+| [ClamAV](https://docs.clamav.net/faq/faq-freshclam.html) | Signaturen, ein- bis zweimal am Tag neu | Laden nur mit `freshclam` oder `cvdupdate`, andere Wege können gesperrt werden. Unter welcher Lizenz die Datenbank selbst steht, sagen die gelesenen Seiten nicht | Grundlage, mit `freshclam` als getrenntem Programm. Vorher beim Projekt nachfragen |
+| [YARA-X](https://github.com/VirusTotal/yara-x) | Prüfkern für YARA-Regeln, in Rust | BSD-3-Clause | zweiter Prüfer im Dienst, nie im Kernel |
+| [ReversingLabs](https://github.com/reversinglabs/reversinglabs-yara-rules) | YARA-Regeln für Schadfamilien | MIT | als erste Regeln ausprobieren |
+| [signature-base](https://github.com/Neo23x0/signature-base) | YARA-Regeln für Angriffswerkzeuge | DRL 1.1: Verfasser bei Weitergabe und bei jedem Treffer nennen, einzelne Regeln haben eigene Lizenzen | danach, der Verfasser steht unter „Mehr anzeigen“ |
+| [LOLDrivers](https://github.com/magicsword-io/LOLDrivers) | rund 700 gefährliche Windows-Treiber | Apache-2.0 | NyuOS lädt ohnehin keine fremden Treiber. Bringt ein Programm so einen mit, ist das ein starkes Warnzeichen |
+| [Quad9](https://quad9.net/service/service-addresses-and-features/) | DNS-Server, der bekannte Schadseiten sperrt | Dienst, keine Liste | als Wahl bei den DNS-Servern, nie von selbst: Der Anbieter sieht dann die Anfragen |
+| [abuse.ch](https://abuse.ch/terms-of-use/) | aktuelle Schadprogramme und Webadressen | Zugangsschlüssel, nicht für viele automatische Abrufe | nur mit Erlaubnis. YARAify ist laut Bedingungen CC0 |
+
+- Nicht geeignet: die Regeln von Elastic (eigene, einschränkende Lizenz) und Sigma (für Protokolle, nicht für Dateien)
+- **Als Vorbild:** [pe-sieve](https://github.com/hasherezade/pe-sieve) (BSD-2-Clause) findet Code, der einem laufenden Programm untergeschoben wurde. Das prüft bei uns der Kernel selbst
+- **Reihenfolge:** VS1 YARA-X mit den Regeln von ReversingLabs, gemessen an Speicher, Tempo und Fehlalarmen mit echten Programmen, VS2 ClamAV nach der Klärung, VS3 „Aktualisieren“ mit Unterschrift und Rückweg auf den letzten guten Stand. Kein Schadprogramm kommt dafür ins Repo oder auf einen eigenen PC, getestet wird mit harmlosen Prüfdateien
+- Ob das vor Office kommt, ist noch offen
 
 ## 20. UWP und WinRT (Wunsch vom 29.12.2026)
 

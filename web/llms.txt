@@ -136,6 +136,7 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [What works](https://nyuos.de/en/what-works/), [Downloads](https://nyuos.de/en/downloads/) and [FAQ](https://nyuos.de/en/faq/) in English
 - [Code von NyuOS](https://github.com/MinifyX/NyuOS): Kernel, Programme, Tests und diese Webseite
 - [NyuOS-Design](https://github.com/MinifyX/NyuOS-Design): Logo, Farben, Schriften, Zeiger und Hintergründe
+- [Instagram](https://instagram.com/nyuos.de/): Bilder und Neues von NyuOS
 - [Doku zu NyuPhotos](https://github.com/MinifyX/NyuPhotos/wiki): die Foto-App installieren, benutzen und bauen
 - [Doku zu NyuKit](https://github.com/MinifyX/NyuKit/wiki): eigene Programme mit dem gemeinsamen Unterbau schreiben
 - [MinifyX](https://minifyx.de/): Wer NyuOS baut
