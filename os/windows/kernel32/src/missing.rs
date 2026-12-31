@@ -25,8 +25,6 @@ missing! {
     // Schattenstapel nutzen wir nicht. Daten ausführen darf ohnehin kein Programm, das lässt sich nicht ändern.
     i32 = 0, 0 => IsUserCetAvailableInEnvironment(1);
     i32 = 0, ERROR_NOT_SUPPORTED => SetProcessDEPPolicy(1);
-    // Namen von Threads merkt sich niemand.
-    u32 = 0x8000_4001, ERROR_NOT_SUPPORTED => GetThreadDescription(2);
     u64 = 0, ERROR_NOT_SUPPORTED => HeapCompact(2);
     // Es gibt nur eine Konsole, und an die ist jeder angeschlossen, der sie haben darf.
     i32 = 0, 6 => AttachConsole(1);

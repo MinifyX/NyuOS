@@ -54,3 +54,23 @@ Aufmerksam 3: 0 87
 Aufmerksam 3: 0 87
 Aufmerksam 10: 0 87
 Aufmerksam: 0 87
+Sprache 0: 0 0 0
+Sprache 400: 0 0 0
+Sprache 800: 0 0 0
+Sprache 407: 1 0 0
+Sprache 409: 1 0 0
+Sprache 7: 0 0 0
+Sprache 9: 0 0 0
+Sprache 7f: 1 0 0
+Sprache 40407: 0 0 0
+Sprache ffff: 0 0 0
+Sprache 4ff: 0 0 0
+Sprache 1400: 0 0 0
+Thread benennen: 10000000
+Thread heißt: 10000000 „Prüfer“
+Thread ohne Namen: 10000000
+Thread hieß: 10000000 „“
+Thread falsch: d0000008 d0000008 „nichts“
+Ton: 1 true 1
+Zertifikate eigen: [120, 120, 120, 120, 120]
+Zertifikate System: [120, 0, 0, 0, 120]

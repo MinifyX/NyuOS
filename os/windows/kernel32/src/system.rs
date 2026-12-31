@@ -147,10 +147,6 @@ pub extern "system" fn SetFileApisToANSI() {}
 pub extern "system" fn AreFileApisANSI() -> i32 {
     1
 }
-#[bridge::export]
-pub extern "system" fn Beep(_frequency: u32, _milliseconds: u32) -> i32 {
-    1 // Ton gibt es noch nicht.
-}
 
 /// `a * b / c`, gerundet und ohne Überlauf dazwischen
 #[bridge::export]
@@ -406,11 +402,6 @@ pub unsafe extern "system" fn GetConsoleScreenBufferInfo(handle: u64, info: *mut
     let [_, width, height, x, y] = state.map(|value| value as i16);
     info.write([width, height, x, y, console::colors(), 0, 0, width - 1, height - 1, width, height]);
     1
-}
-#[bridge::export]
-pub unsafe extern "system" fn MoveFileWithProgressW(from: *const u16, to: *const u16, _progress: u64, _data: u64,
-    flags: u32) -> i32 {
-    change::MoveFileExW(from, to, flags)
 }
 /// Wie ein Windows Pro. Vor Vista gab es die Frage noch nicht.
 #[bridge::export]

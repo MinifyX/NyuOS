@@ -1742,11 +1742,11 @@ Eine Funktion, die Erfolg meldet und nichts tut, führt Programme in die Irre. S
 
 Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig, rund 1017 sagen ehrlich ab, rund 337 feste Antworten sind harmlos. Der Kernel und Funktionen, die nur einen Teil tun, sind noch nicht durchgesehen. Die Reihenfolge:
 
-1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig), `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `_register_thread_local_exe_atexit_callback`, `Beep`. Fertig am 31.12.2026: `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `_set_invalid_parameter_handler`, `_set_purecall_handler`
+1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig). Fertig am 31.12.2026: `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `Beep`, `_register_thread_local_exe_atexit_callback`, `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `_set_invalid_parameter_handler`, `_set_purecall_handler`
 2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten), fertig am 31.12.2026
 3. **Warten:** `CoWaitForMultipleHandles`. Fertig am 31.12.2026: `MsgWaitForMultipleObjectsEx`, `GetQueueStatus` und der ganze Vorrat an Threads (`CreateThreadpool` mit Gruppen, Vorrang und Dateien)
 4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetNumberFormat` und Verwandte antworten immer deutsch
-5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`, `CertControlStore`, `SHQueryUserNotificationState`. Fertig am 31.12.2026: `FlashWindow`
+5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`. Fertig am 31.12.2026: `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
 6. **Fehler abfangen:** `_set_se_translator`, `signal`, fertig am 31.12.2026
 7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`
 8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen

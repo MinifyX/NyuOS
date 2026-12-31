@@ -330,8 +330,10 @@ pub unsafe extern "system" fn SetThreadLocale(locale: u32) -> i32 {
     1
 }
 #[bridge::export]
-pub extern "system" fn IsValidLocale(_locale: u32, _flags: u32) -> i32 {
-    1
+pub unsafe extern "system" fn IsValidLocale(locale: u32, flags: u32) -> i32 {
+    // Die Platzhalter für „meine Sprache“ gelten nicht, eine Sprache ohne Land nur, wenn sie zu keiner gehört. Einen Fehler setzt Windows nie.
+    let has_land = locale & 0xfc00 != 0 || locale == 0x7f;
+    (flags <= 2 && has_land && !matches!(locale, 0x400 | 0x800) && language::is_known(locale)).into()
 }
 pub unsafe fn write_names(buffer: *mut u16, size: i32, name: &str) -> i32 {
     let Some(to) = output(buffer, size) else { return fail(ERROR_INVALID_PARAMETER) };

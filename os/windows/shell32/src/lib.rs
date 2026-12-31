@@ -532,13 +532,30 @@ pub unsafe extern "system" fn GetCurrentProcessExplicitAppUserModelID(name: *mut
     let own = OWN_NAME.lock().clone();
     if own.is_empty() { 0x8000_4005 } else { com::give(&own, name) }
 }
-/// QUNS_ACCEPTS_NOTIFICATIONS: Meldungen stören gerade nicht.
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetForegroundWindow() -> u64;
+    fn GetWindowRect(window: u64, area: *mut [i32; 4]) -> i32;
+    fn GetWindowLongW(window: u64, at: i32) -> u32;
+    fn MonitorFromWindow(window: u64, flags: u32) -> u64;
+    fn GetMonitorInfoW(monitor: u64, info: *mut [i32; 10]) -> i32;
+}
+/// Füllt das vorderste Fenster einen ganzen Bildschirm, etwa bei einem Film oder Spiel?
+unsafe fn is_whole() -> bool {
+    const CAPTION: u32 = 0xc0_0000;
+    let window = GetForegroundWindow();
+    let (mut area, mut info) = ([0; 4], [40, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    window != 0 && GetWindowLongW(window, -16) & CAPTION != CAPTION && GetWindowRect(window, &mut area) != 0
+        && GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info) != 0 && area[..] == info[1..5]
+}
+/// QUNS_BUSY, solange etwas den ganzen Bildschirm füllt, sonst QUNS_ACCEPTS_NOTIFICATIONS
 #[bridge::export]
 pub unsafe extern "system" fn SHQueryUserNotificationState(state: *mut u32) -> u32 {
     if state.is_null() {
         return INVALID as u32;
     }
-    state.write(5);
+    state.write(if is_whole() { 2 } else { 5 });
     0
 }
 /// Nur Dateien mit Pfad (2 = ANSI, 3 = UTF-16). Leeren lässt sich die Liste nur in den Einstellungen.

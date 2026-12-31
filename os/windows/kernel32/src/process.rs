@@ -145,10 +145,6 @@ pub unsafe extern "system" fn GetCurrentThreadStackLimits(low: *mut u64, high: *
     high.write((*base::thread_field::<nt::Word>(nt::offset::TEB_STACK_BASE)).into());
 }
 #[bridge::export]
-pub extern "system" fn SetThreadDescription(_thread: u64, _name: *const u16) -> i32 {
-    0 // S_OK. Die Namen sind nur für Debugger.
-}
-#[bridge::export]
 pub unsafe extern "system" fn SetThreadStackGuarantee(size: *mut u32) -> i32 {
     /// So viel ist nach einem Überlauf in jedem Fall noch frei.
     const MOST: u32 = 32 * 1024;

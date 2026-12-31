@@ -64,6 +64,9 @@ pub unsafe extern "system" fn LCIDToLocaleName(id: u32, buffer: *mut u16, size: 
     };
     name.map_or_else(|| fail(ERROR_INVALID_PARAMETER), |name| write_names(buffer, size, name))
 }
+pub fn is_known(id: u32) -> bool {
+    matches!(id, 0xc00 | UNNAMED | INVARIANT) || KNOWN.iter().any(|known| known.0 == id)
+}
 /// Was von einem Namen wirklich benutzt wird
 #[bridge::export]
 pub unsafe extern "system" fn ResolveLocaleName(name: *const u16, buffer: *mut u16, size: i32) -> i32 {

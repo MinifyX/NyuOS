@@ -54,6 +54,60 @@ extern "system" {
     fn QueueUserAPC(work: unsafe extern "system" fn(nt::Word), thread: nt::Word, value: nt::Word) -> u32;
     fn Sleep(time: u32);
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn IsValidLocale(locale: u32, flags: u32) -> i32;
+    fn SetThreadDescription(thread: nt::Word, name: *const u16) -> u32;
+    fn GetThreadDescription(thread: nt::Word, name: *mut *mut u16) -> u32;
+    fn LocalFree(memory: *mut u16) -> nt::Word;
+    fn Beep(frequency: u32, time: u32) -> i32;
+    fn GetTickCount64() -> nt::Full;
+}
+#[bridge::import]
+#[link(name = "crypt32", kind = "raw-dylib")]
+extern "system" {
+    fn CertOpenStore(provider: nt::Word, encoding: u32, crypt: nt::Word, flags: u32, about: *const u16) -> nt::Word;
+    fn CertControlStore(store: nt::Word, flags: u32, what: u32, about: *const nt::Word) -> i32;
+    fn CertCloseStore(store: nt::Word, flags: u32) -> i32;
+}
+/// Sprachen, Namen von Threads, ein Ton und Speicher für Zertifikate
+unsafe fn trifles(out: &mut String) {
+    for locale in [0, 0x400, 0x800, 0x407, 0x409, 7, 9, 0x7f, 0x4_0407, 0xffff, 0x4ff, 0x1400] {
+        SetLastError(0);
+        *out += &format!("Sprache {locale:x}: {} {} {}\n", IsValidLocale(locale, 1), IsValidLocale(locale, 3), GetLastError());
+    }
+    let own = GetCurrentThread();
+    let name = |thread: nt::Word| {
+        let mut name = core::ptr::null_mut();
+        let answer = GetThreadDescription(thread, &mut name);
+        let text = if name.is_null() { String::from("nichts") } else { String::from_utf16_lossy(core::slice::from_raw_parts(name, (0..).take_while(|&at| *name.add(at) != 0).count())) };
+        LocalFree(name);
+        format!("{answer:x} „{text}“")
+    };
+    let mut line = |what: &str, text: String| *out += &format!("Thread {what}: {text}\n");
+    line("benennen", format!("{:x}", SetThreadDescription(own, crate::wide("Prüfer").as_ptr())));
+    line("heißt", name(own));
+    line("ohne Namen", format!("{:x}", SetThreadDescription(own, core::ptr::null())));
+    line("hieß", name(own));
+    line("falsch", format!("{:x} {}", SetThreadDescription(0x1_2344, crate::wide("x").as_ptr()), name(0x1_2344)));
+    let start = GetTickCount64();
+    let done = Beep(440, 60);
+    let time = GetTickCount64() - start;
+    *out += &format!("Ton: {done} {} {}\n", time >= 40, Beep(440, 0));
+    let my = crate::wide("MY");
+    // CERT_SYSTEM_STORE_CURRENT_USER und nur lesen
+    for (what, store) in [("eigen", CertOpenStore(2, 0, 0, 0, core::ptr::null())), ("System", CertOpenStore(10, 0, 0, 0x1_8000, my.as_ptr()))] {
+        let mut answers = Vec::new();
+        for control in [0, 1, 3, 4, 6] {
+            SetLastError(0);
+            let done = CertControlStore(store, 0, control, core::ptr::null());
+            answers.push(if done == 0 { GetLastError() } else { 0 });
+        }
+        *out += &format!("Zertifikate {what}: {answers:?}\n");
+        CertCloseStore(store, 0);
+    }
+}
 #[repr(C)]
 struct Flash {
     size: u32,
@@ -298,5 +352,6 @@ pub unsafe fn run() -> String {
     SetLastError(0);
     let done = FlashWindow(1, 1);
     out += &format!("Aufmerksam: {done} {}\n", GetLastError());
+    trifles(&mut out);
     out
 }
