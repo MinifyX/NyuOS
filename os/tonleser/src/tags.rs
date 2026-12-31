@@ -31,12 +31,16 @@ fn seven(data: &[u8], at: usize) -> Option<usize> {
 }
 /// So lang ist ein ID3-Kopf ganz vorn, samt allen, die direkt dahinter kommen.
 pub(crate) fn front(data: &[u8]) -> usize {
+    ahead(data).min(data.len())
+}
+/// Dasselbe, auch wenn von `data` hinten etwas fehlt
+pub(crate) fn ahead(data: &[u8]) -> usize {
     let mut at = 0;
     while data.get(at..at + 3) == Some(b"ID3") {
         let Some(long) = seven(data, at + 6) else { break };
         at += 10 + long + if data[at + 5] & 0x10 != 0 { 10 } else { 0 };
     }
-    at.min(data.len())
+    at
 }
 pub(crate) fn read(data: &[u8]) -> Tags {
     let mut tags = Tags::default();

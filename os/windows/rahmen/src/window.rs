@@ -116,6 +116,10 @@ pub trait Program {
     fn shape(&self) -> Option<Shape> {
         None
     }
+    /// Soll es den ganzen Bildschirm füllen, auch über der Leiste? Nach jedem Ereignis gefragt
+    fn whole(&self) -> bool {
+        false
+    }
     /// Das Fenster kommt nach vorn.
     fn front(&mut self) {}
     /// Darf das Fenster zugehen? Sonst fragt das Programm erst.
@@ -150,6 +154,8 @@ struct Frame {
     half: Option<u16>,
     /// Mit diesem Fenster endet das Programm.
     last: bool,
+    /// Füllt den ganzen Bildschirm. Wo es vorher stand, sein Stil und ob es groß war
+    before: Option<(Rect, i64, bool)>,
     /// Es arbeitet schon, etwa in einem Fenster zum Öffnen. Dann fängt es nicht noch einmal an.
     busy: bool,
 }
@@ -166,6 +172,7 @@ unsafe fn work(window: u64) {
         frame.program.work(window);
         frame.busy = false;
         frame.fit(window);
+        frame.cover(window);
     }
 }
 impl Frame {
@@ -190,6 +197,35 @@ impl Frame {
             place = Rect::sized(x, y, width, height);
         }
         SetWindowPos(window, order, place.left, place.top, place.width(), place.height(), flags);
+    }
+    unsafe fn cover(&mut self, window: u64) {
+        let wanted = self.program.whole();
+        if wanted == self.before.is_some() || IsIconic(window) != 0 {
+            return;
+        }
+        // GWL_STYLE
+        if wanted {
+            let (mut place, zoomed) = (Rect::default(), IsZoomed(window) != 0);
+            if zoomed {
+                // SW_RESTORE, sonst rückt das System die Fläche zurecht.
+                ShowWindow(window, 9);
+            }
+            GetWindowRect(window, &mut place);
+            let style = GetWindowLongPtrW(window, -16);
+            self.before = Some((place, style, zoomed));
+            let mut info = [40u32, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            GetMonitorInfoW(MonitorFromWindow(window, 2), info.as_mut_ptr());
+            let all = Rect::new(info[1] as i32, info[2] as i32, info[3] as i32, info[4] as i32);
+            // WS_OVERLAPPEDWINDOW gegen WS_POPUP, dann HWND_TOP und SWP_FRAMECHANGED
+            SetWindowLongPtrW(window, -16, style & !0xcf_0000 | 0x8000_0000);
+            SetWindowPos(window, 0, all.left, all.top, all.width(), all.height(), 0x20);
+        } else if let Some((place, style, zoomed)) = self.before.take() {
+            SetWindowLongPtrW(window, -16, style);
+            SetWindowPos(window, 0, place.left, place.top, place.width(), place.height(), 0x20);
+            if zoomed {
+                ShowWindow(window, 3);
+            }
+        }
     }
     /// Stelle im Fenster in echte Punkte
     unsafe fn point(&self, window: u64, x: i32, y: i32) -> (i32, i32) {
@@ -230,6 +266,9 @@ unsafe fn border(window: u64, x: i32, y: i32) -> i64 {
     let mut point = Point { x, y };
     ScreenToClient(window, &mut point);
     let (client, Some(frame)) = (size(window), frame(window)) else { return 1 };
+    if frame.before.is_some() {
+        return 1;
+    }
     if !frame.host.is_nyu() && IsZoomed(window) == 0 {
         let across = if point.x < EDGE { 1 } else if point.x >= client.right - EDGE { 2 } else { 0 };
         let code = match (point.y < EDGE, point.y >= client.bottom - EDGE, across) {
@@ -517,7 +556,7 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     }
     program.set_time(GetTickCount64() as u64);
     program.start(line);
-    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, busy: false };
+    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, before: None, busy: false };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
     if setup.drops {
         DragAcceptFiles(window, 1);

@@ -130,3 +130,19 @@ fn many_channels() {
     let middle = all(&file(2)).unwrap().1[50];
     assert!(middle[0] > 0.1 && middle[0] == middle[1]);
 }
+/// Aus Anfang und Ende kommt fast dieselbe Länge heraus wie aus der ganzen Datei.
+#[test]
+fn glances() {
+    let Ok(folder) = std::env::var("TON_EIN") else { return };
+    for file in std::fs::read_dir(folder).unwrap().flatten() {
+        let data = std::fs::read(file.path()).unwrap();
+        let Some((about, _)) = all(&data) else { continue };
+        let (front, back) = (&data[..data.len().min(64 << 10)], &data[data.len().saturating_sub(16 << 10)..]);
+        let (tags, seconds) = crate::glance(front, back, data.len() as u64).unwrap_or_else(|| panic!("{:?}", file.path()));
+        let whole = about.length as f64 / f64::from(about.rate);
+        let wrong = (seconds - whole).abs() / whole.max(0.1);
+        std::println!("{:?} {seconds:.2} {whole:.2}", file.file_name());
+        assert!(wrong < 0.12, "{:?}: {seconds} statt {whole}", file.path());
+        assert!(tags.title == crate::tags(&data).title);
+    }
+}

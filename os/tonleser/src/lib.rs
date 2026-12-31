@@ -7,7 +7,7 @@
 extern crate alloc;
 
 mod flac;
-mod math;
+pub mod math;
 mod mp3;
 mod ogg;
 mod opus;
@@ -52,6 +52,19 @@ pub fn open(data: &[u8]) -> Option<Box<dyn Source + '_>> {
 }
 pub fn tags(data: &[u8]) -> Tags {
     tags::read(data)
+}
+/// Titel und Länge, ohne die ganze Datei zu lesen: `front` ist ihr Anfang, `back` ihr Ende und `size` ihre Größe. Die Länge in Sekunden ist
+/// bei MP3 mit wechselnder Bitrate nur ungefähr. `None`: keine Musik
+pub fn glance(front: &[u8], back: &[u8], size: u64) -> Option<(Tags, f64)> {
+    let whole = [front, back].concat();
+    let start = tags::ahead(front);
+    let paged = front.get(start..start + 4).is_some_and(|name| name == b"OggS");
+    // Vom Bild am Anfang kann ein Stück fehlen, dahinter fängt die Musik dann erst an.
+    let about = if start >= front.len() { open(back)? } else if paged { open(&whole)? } else { open(front)? }.about();
+    let (part, music) = if start >= front.len() { (back.len() as f64, size.saturating_sub(start as u64)) } else { ((front.len() - start) as f64, size.saturating_sub(start as u64)) };
+    let seconds = about.length as f64 / f64::from(about.rate.max(1));
+    let exact = paged || front.get(start..start + 4).is_some_and(|name| name == b"fLaC") || size <= front.len() as u64;
+    Some((tags::read(&whole), if exact { seconds } else { seconds * music as f64 / part.max(1.0) }))
 }
 /// Mehr als zwei Kanäle werden zwei: Mitte und hinten kommen leiser auf beide Seiten, der tiefe Bass bleibt weg. Reihenfolge wie bei WAV
 /// und FLAC: links, rechts, Mitte, Bass, dann hinten und an den Seiten.

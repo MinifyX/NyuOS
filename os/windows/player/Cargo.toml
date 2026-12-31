@@ -1,0 +1,24 @@
+[package]
+name = "player"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "player"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+rahmen = { path = "../rahmen" }
+grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+tonleser = { path = "../../tonleser" }
+klangblatt = { path = "../../klangblatt" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }
