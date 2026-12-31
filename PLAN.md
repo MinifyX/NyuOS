@@ -717,6 +717,13 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
 - **Der Nachweis:** Das TPM unterschreibt, dass Startmanager und Kernel die signierten von NyuOS sind und welche Treiber seit dem Start liefen. Wer NyuOS selbst baut oder ändert, darf das weiter, bekommt aber diesen Nachweis nicht. Die IOMMU hält Geräte vom Speicher des Spiels fern
 - **Voraussetzungen:** TPM (E4), Secure Boot mit anerkannter Signatur, IOMMU, 3D für Spiele
 - **Grenze:** Vanguard selbst läuft damit nicht, es ist ein Treiber für den Kernel von Windows. Riot müsste diese Schnittstelle unterstützen. Dasselbe gilt für Easy Anti-Cheat und BattlEye, die für Proton schon eine Fassung ohne Kernel-Treiber haben und deshalb zuerst gefragt werden. NyuOS täuscht nie Windows vor
+- **Kein Versteck für Schadsoftware:** Den Schutz bekommt nur ein Spiel, das der Benutzer zugelassen hat. Der Virenschutz sieht weiter hinein, der Systemmonitor zeigt es, und beenden lässt es sich immer
+- **Der Signaturschlüssel:** Wer ihn hat, kann jedes NyuOS als echt ausgeben. Er liegt in eigener Hardware, nie auf einem Rechner zum Bauen oder im Repo, und lässt sich zurückziehen. Fassungen mit bekannten Lücken verlieren den Nachweis, bis das Update da ist
+- **Eigene Helfer lösen keine Sperre aus:** Automationen, Stream Deck, Maus-Helfer, Fernzugriff und Overlays können wie Schummeln aussehen. Beim Start eines geschützten Spiels nennt NyuOS, was stören könnte, und pausiert es auf Wunsch. Bedienungshilfen sind als solche erkennbar, ob ein Spiel sie zulässt, entscheidet der Hersteller
+- **Virtuelle Maschinen:** Ein Schummelprogramm kann unter dem System sitzen. Der Nachweis sagt deshalb ehrlich, ob NyuOS in einer VM läuft. Viele Hersteller werden das ablehnen
+- **Grenzen:** Ein zweiter PC, der das Bild auswertet und die Maus steuert, fällt so nicht auf. NyuOS verspricht nie „keine Cheater“
+- **Datenschutz:** Auch die Kennung je Hersteller ist ein persönliches Merkmal. Zustimmen und Löschen auf dem PC gehören dazu, und vor SG3 ist zu klären, was beim Verkauf eines PCs mit einer Sperre geschieht
+- **Falsche Sperren:** Alles, was ein Anti-Cheat erfragt und erfährt, steht in einem Protokoll auf dem PC. Damit kann man sich beim Hersteller wehren
 - **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
 
 ## 11. System-Apps
