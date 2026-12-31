@@ -2426,6 +2426,9 @@ unsafe fn windows(foreign: u32) {
     expect!(NyuCaret(1, &[0; 4]), INVALID_HANDLE);
     expect!(NyuCaret(parent, null()), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE | SET_FRAMED), INVALID_PARAMETER);
+    // Ganz ohne Rahmen geht nur, wer den eigenen schon ablegt.
+    expect!(NtUserSetWindowPos(parent, &sizes, SET_PLAIN), INVALID_PARAMETER);
+    expect!(NtUserSetWindowPos(parent, &sizes, SET_FRAMED | SET_PLAIN), INVALID_PARAMETER);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_FRAMED), SUCCESS);
     for (alpha, key, wanted) in [(256, NO_KEY, Status::INVALID_PARAMETER), (u32::MAX, 0, Status::INVALID_PARAMETER),
@@ -2437,7 +2440,7 @@ unsafe fn windows(foreign: u32) {
         for style in [0, ALL_STYLES & !POPUP, CAPTION | VISIBLE, MAXIMIZED, POPUP, ALL_STYLES & !(CAPTION | BARE | VISIBLE)] {
             let mut window = 0;
             expect!(NtUserCreateWindowEx(&mut window, parent, &empty, &frame, style, 0), SUCCESS);
-            for flags in [SET_PLACE | SET_SIZE, SET_MAXIMIZED, SET_MINIMIZED, SET_RESTORED, !(SET_BARE | SET_FRAMED)] {
+            for flags in [SET_PLACE | SET_SIZE, SET_MAXIMIZED, SET_MINIMIZED, SET_RESTORED, !(SET_BARE | SET_FRAMED | SET_PLAIN)] {
                 expect!(NtUserSetWindowPos(window, &frame, flags), SUCCESS);
             }
             expect!(NtUserDestroyWindow(window), SUCCESS);
