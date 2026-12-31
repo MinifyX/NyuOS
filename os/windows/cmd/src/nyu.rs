@@ -23,7 +23,7 @@ Skripte     .bat und .cmd laufen wie bei Windows, mit if, for, call, set und got
 Mit den Rechten eines Administrators: admin BEFEHL\r\n";
 
 /// `ms-settings:about` und Ähnliches. Vor dem Doppelpunkt steht mehr als ein Buchstabe, sonst wäre es ein Laufwerk.
-fn is_address(text: &str) -> bool {
+pub fn is_address(text: &str) -> bool {
     text.split_once(':').is_some_and(|(kind, _)| kind.len() > 1 && kind.starts_with(|c: char| c.is_ascii_alphabetic())
         && kind.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)))
 }

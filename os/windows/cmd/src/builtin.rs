@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Eingebaute Befehle, außer denen für Dateien
-use crate::{math::{Math, Problem}, parse::is_gap, shell::{locate, split_name, words, Batch, Scope, Shell}, sys::{self, Typed}, text::{self, bare}};
+use crate::{math::{Math, Problem}, parse::is_gap, nyu::is_address, shell::{locate, split_name, words, Batch, Scope, Shell}, sys::{self, Typed}, text::{self, bare}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 
 pub const VERSION: &str = "NyuOS [Version 10.0.19045]";
@@ -426,7 +426,7 @@ impl Shell {
         let own = sys::own_path();
         // In einer Adresse trennt nur ein Leerzeichen etwas ab.
         let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        let (name, after) = if !rest.starts_with('"') && rest[..end].contains("://") { rest.split_at(end) } else { split_name(rest) };
+        let (name, after) = if !rest.starts_with('"') && is_address(&rest[..end]) { rest.split_at(end) } else { split_name(rest) };
         let started = if rest.is_empty() || is_builtin(rest) {
             sys::start_on(Some(&own), &format!("\"{own}\" {}", if rest.is_empty() { String::new() } else { format!("/k \"{rest}\"") }), folder.as_deref(), flags, show, cores)
         } else {
@@ -437,7 +437,7 @@ impl Shell {
                 Some(path) => open_with(&path, after),
                 // Ordner und Adressen
                 None if sys::is_folder(bare(name)) => open_with(&sys::full(bare(name)), after),
-                None if name.contains("://") => open_with(bare(name), after),
+                None if is_address(bare(name)) => open_with(bare(name), after),
                 None => Err(sys::FILE_NOT_FOUND),
             }
         };
