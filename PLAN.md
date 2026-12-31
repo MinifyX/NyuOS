@@ -1901,6 +1901,8 @@ Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem 
 
 **Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
 
+**Entwurf (Mini, 31.12.2026 gewünscht):** `entwuerfe/2026-12-31/remotedesktop*.png` in NyuOS-Design, dort auch klickbar. Wartet auf Freigabe. Darin sind auch: einen schlafenden PC aufwecken, Verbindungen als Tabs, die man als eigenes Fenster herauszieht, „Was mitkommt“ je Verbindung, eine sichtbare Anzeige bei offenem Ordner, Mikrofon oder Kamera, und eine Warnung bei fremden `.rdp`-Dateien
+
 **Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
 
 ### Keine Attrappen bei Windows-Funktionen (Mini, 30.12.2026)
@@ -4102,6 +4104,8 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 
 **Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
 
+**Auch finden, was nicht installiert ist (Mini, 31.12.2026):** Zusatzfunktionen und eigene Apps, die gerade fehlen, stehen trotzdem in der Suche, hinter allem Installierten. Ihr Symbol ist grau mit gestricheltem Rand, darunter steht „Nicht installiert“ und die Größe. Enter oder ein Klick installiert sie und öffnet sie danach. Braucht es einen Administrator, fragt NyuOS wie immer. Wer „Hyper-V“ sucht, findet so Cove. Was es noch gar nicht gibt, steht nicht in der Suche. Vorher ein Bild, gebaut wird es mit den Zusatzfunktionen
+
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
 ### Was durchsucht werden darf
@@ -5278,6 +5282,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 - **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
 - `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
 - Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- **Eigener Ersatz für die RSAT-Werkzeuge (Mini, 31.12.2026):** Benutzer und Computer einer Domäne, Gruppenrichtlinien, DNS, DHCP, Zertifikate, Dateidienste, Failovercluster und Server-Übersicht. Jedes ist ein eigenes Extra, lädt sich mit einem Klick und erscheint als Seite im Admin Center. Die Suche findet sie auch unter ihrem Windows-Namen und als `dsa.msc`, `gpmc.msc` oder `dnsmgmt.msc`. Die Werkzeuge selbst sind von Microsoft und kommen nicht mit
 - Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
 
 | Gruppe | Features in Windows | In NyuOS | Stufe |
@@ -5288,7 +5293,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
 | .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
 | Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
-| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als eigene Werkzeuge im Admin Center, einzeln zum Nachladen (Mini, 31.12.2026) | WF2 |
 | Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
 | Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
 | Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
@@ -5359,7 +5364,9 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
 - **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
 - **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
-- **Entwurf:** `entwuerfe/2026-12-31/cove*.png` in NyuOS-Design, mit Minis Wünschen vom 31.12.2026. Prüfpunkte, Netze-Bild, gemeinsamer Ordner und Übersicht gefallen, die Freigabe des Ganzen steht noch aus
+- **Entwurf:** `entwuerfe/2026-12-31/cove*.png` in NyuOS-Design, mit Minis Wünschen vom 31.12.2026. Mini gefällt Cove so (31.12.2026), der letzte Wunsch dazu waren die einzelnen Abbilder, eingezeichnet am selben Tag
+- **Nicht ab Werk dabei (Mini, 31.12.2026):** Cove ist eine Zusatzfunktion. Es kommt erst dazu, wenn man es will oder getrennte Bereiche einrichtet
+- **Abbilder (Mini, 31.12.2026):** Bei jedem steht, ob es läuft, zu einem ausgeschalteten Container oder Stapel gehört oder unbenutzt ist, und von wem es gebraucht wird. Jedes lässt sich einzeln löschen, über den Knopf oder per Rechtsklick. Ist es in Benutzung, sagt Cove das vorher. „Unbenutzte löschen“ lässt Abbilder ausgeschalteter Stapel stehen
 - **Zahlen erklären sich selbst:** Türkis ist gerade benutzt, Grau ist zugeteilt und noch frei. Das steht als Legende dabei. Kerne und Speicher lassen sich ziehen oder eintippen, auch „512 MB“
 - **Bildschirm einer VM:** in Cove, in einem eigenen Fenster oder als Vollbild auf dem ganzen Bildschirm. Im Vollbild zeigt die Maus am oberen Rand eine Leiste. Fenster zu heißt nur Fenster zu, die VM läuft weiter
 - **Ausschalten in zwei Stufen:** „Herunterfahren“ beendet sauber, über den Gastdienst oder sonst über ACPI. „Sofort ausschalten“ ist wie Stecker ziehen und fragt vorher nach
@@ -5535,6 +5542,7 @@ Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jed
   - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
 - **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
 - **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
+- **In der Ersteinrichtung (Mini, 31.12.2026):** Eine eigene Seite fragt nach getrennten Bereichen, zum Beispiel für Büro, Spielen und Homeoffice. Ab Werk ist keiner gewählt. Wählt man einen, steht dabei, dass Cove mitkommt: der Hypervisor von NyuOS, der die Bereiche in eigenen virtuellen PCs laufen lässt. Entwurf: `entwuerfe/2026-12-31/einrichten-bereiche*.png`. Die Seite kommt erst mit TB3, vorher gäbe es nichts einzuschalten
 - **Schritte:** TB0 klickbarer Entwurf (fertig, freigegeben), TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
 
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
