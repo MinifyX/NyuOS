@@ -499,14 +499,6 @@ pub fn start(name: Option<&str>, line: &str, folder: Option<&str>, flags: u32, s
     }
     Ok(client::sign(started.process))
 }
-/// Wo ein Programm laut Registry liegt, zum Beispiel `msedge`
-pub fn app_path(name: &str) -> Option<String> {
-    if name.contains(['\\', '/', ':']) {
-        return None;
-    }
-    let file = if name.contains('.') { name.into() } else { format!("{name}.exe") };
-    unsafe { assoc::app_path(&file) }.map(|path| String::from_utf16_lossy(&path))
-}
 /// Wie `start`, aber es darf nur auf diesen Kernen laufen, ein Bit je Kern.
 pub fn start_on(name: Option<&str>, line: &str, folder: Option<&str>, flags: u32, show: Option<u16>, cores: Option<u64>) -> Result<u64, u32> {
     const SUSPENDED: u32 = 4;

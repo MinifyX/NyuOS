@@ -39,6 +39,15 @@ pub fn open_with(path: &str, rest: &str) -> Result<u64, u32> {
     sys::start(None, &format!("\"C:\\Windows\\System32\\oeffnen.exe\" \"{path}\"{rest}"), None, 0, None)
 }
 
+/// Wo ein Programm laut Registry liegt, zum Beispiel `msedge`
+fn app_path(name: &str) -> Option<String> {
+    if name.contains(['\\', '/', ':']) {
+        return None;
+    }
+    let file = if name.contains('.') { name.into() } else { format!("{name}.exe") };
+    unsafe { assoc::app_path(&file) }.map(|path| String::from_utf16_lossy(&path))
+}
+
 /// Schalter (klein, mit `/`) und alles andere
 pub fn arguments(rest: &str) -> (Vec<String>, Vec<String>) {
     let (mut switches, mut names) = (Vec::new(), Vec::new());
@@ -431,7 +440,7 @@ impl Shell {
             sys::start_on(Some(&own), &format!("\"{own}\" {}", if rest.is_empty() { String::new() } else { format!("/k \"{rest}\"") }), folder.as_deref(), flags, show, cores)
         } else {
             // Browser und andere stehen oft nicht im Suchpfad, sondern nur unter `App Paths`.
-            match locate(bare(name)).or_else(|| sys::app_path(bare(name))) {
+            match locate(bare(name)).or_else(|| app_path(bare(name))) {
                 Some(path) if crate::shell::is_script(&path) => sys::start_on(Some(&own), &format!("\"{own}\" /k \"\"{path}\"{after}\""), folder.as_deref(), flags, show, cores),
                 Some(path) if path.get(path.len() - 4..).is_some_and(|end| end.eq_ignore_ascii_case(".exe")) =>
                     sys::start_on(Some(&path), &format!("{name}{after}"), folder.as_deref(), flags, show, cores),
