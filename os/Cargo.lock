@@ -3,6 +3,23 @@
 version = 4
 
 [[package]]
+name = "ablauf"
+version = "26.12.0-vorschau"
+dependencies = [
+ "aufgaben",
+]
+
+[[package]]
+name = "ablaufblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "aufgaben",
+ "blatt",
+ "grafik",
+]
+
+[[package]]
 name = "admincenter"
 version = "26.12.0-vorschau"
 dependencies = [

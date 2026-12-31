@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was ein Klick und eine Taste bewirken. Was nur das System kann, steht danach in `jobs`.
-use crate::{board::{file_name, Board, Item, Kind, Place, Task}, date::{self, Day}, item::{Paper, Pictures}, picture::Picture, signs, surface::{fit, Sight, LEAST, MOST, TOOLS}, text::{Pen, TASK}, wheel::{Field, Wheel}, ICON, PAINTS};
+use crate::{board::{file_name, Board, Item, Kind, Place, Task}, date::{self, Day}, item::{Paper, Pictures}, picture::Picture, signs, surface::{fit, TOOLS}, text::{Pen, TASK}, wheel::{Field, Wheel}, ICON, PAINTS};
 use alloc::{format, string::String, vec, vec::Vec};
-use blatt::{menu::Pressed, Acts, Base, Entry, Item as Line, Menu};
+use blatt::{menu::Pressed, Sight, Acts, Base, Entry, Item as Line, Menu};
 use grafik::{Rect, Surface, TextCache};
 
 /// Eine Aufgabe in einer Liste auf einer Fläche
@@ -1026,15 +1026,8 @@ impl State {
     /// Vergrößert um `by` durch `of`. Die Stelle unter der Maus bleibt, wo sie ist, sonst die Mitte.
     fn zoom(&mut self, by: i32, of: i32, at: Option<(i32, i32)>) {
         let (old, scale) = (self.glide.take().map_or(self.sight(), |glide| glide.1), self.base.scale);
-        // Feiner als 300 % kann auf einem feinen Bildschirm nichts gezeichnet werden.
-        let most = (300 * 100 / scale.percent()).min(MOST);
-        let zoom = (old.zoom * by / of).clamp(LEAST, most);
-        let zoom = if zoom == old.zoom && by != of { (zoom + if by > of { 1 } else { -1 }).clamp(LEAST, most) } else { zoom };
-        let (x, y) = at.map_or((scale.to(self.pane.width() / 2), scale.to(self.pane.height() / 2)), |(x, y)| (x - scale.to(self.pane.left), y - scale.to(self.pane.top)));
-        let new = Sight { zoom, ..old };
-        let (before, after) = (i64::from(old.scale(scale).percent()), i64::from(new.scale(scale).percent()));
-        let to = |start: i64, at: i32| start + i64::from(at) * 25_600 / before - i64::from(at) * 25_600 / after;
-        let new = Sight { x: to(old.x, x), y: to(old.y, y), zoom };
+        let at_pane = at.map_or((scale.to(self.pane.width() / 2), scale.to(self.pane.height() / 2)), |(x, y)| (x - scale.to(self.pane.left), y - scale.to(self.pane.top)));
+        let new = old.zoomed(scale, by, of, at_pane);
         if at.is_some() { self.look(new) } else { self.glide_to(new) }
     }
     pub fn wheel(&mut self, delta: i32, x: i32, y: i32, shift: bool) {

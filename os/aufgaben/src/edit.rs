@@ -84,6 +84,8 @@ pub enum Change<'a> {
     Repeat(i64),
     /// Nur jeden so vielten Tag oder jede so vielte Woche
     Every(u32),
+    /// Eine andere Einstellung in `Settings`, etwa wie lange sie höchstens läuft
+    Setting(&'static str, &'a str),
     /// Quelle, siehe `OWN`
     Source(&'a str),
 }
@@ -122,6 +124,10 @@ fn apply(tree: &mut Tree, root: Id, change: &Change) {
         Change::Switch(name, on) => {
             let settings = put(tree, root, "Settings", &PARTS);
             set(tree, settings, name, if *on { "true" } else { "false" }, &[]);
+        }
+        Change::Setting(name, value) => {
+            let settings = put(tree, root, "Settings", &PARTS);
+            set(tree, settings, name, value, &[]);
         }
         Change::Source(source) => {
             let info = put(tree, root, "RegistrationInfo", &PARTS);
