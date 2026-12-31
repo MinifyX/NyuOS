@@ -457,6 +457,8 @@ struct Desktop {
     seen: [u64; 4],
     /// Prozesse, die sich schon einmal selbst nach vorn geholt haben, neueste zuletzt
     known: VecDeque<u32>,
+    /// Kind und das Programm, mit dem es sich das eine Mal teilt, neueste zuletzt
+    kin: VecDeque<(u32, u32)>,
     /// War vorn, bis es sein Fenster selbst weggenommen hat. Gilt bis zur nächsten Eingabe.
     left: Option<u32>,
     drag: Option<Drag>,
@@ -683,7 +685,7 @@ fn open(screen: Framebuffer, log: &str) {
         passing: false,
         held_since: 0,
         seen: [0; 4],
-        known: VecDeque::new(), left: None,
+        known: VecDeque::new(), kin: VecDeque::new(), left: None,
         drag: None,
         click: (0, 0, (0, 0)),
         dirty: Vec::new(),
@@ -1210,7 +1212,8 @@ impl Desktop {
     }
     /// Nutzt das eine Mal, falls es noch da ist.
     fn may_come_forward(&mut self, process: u32) -> bool {
-        let known = self.known.contains(&process);
+        let head = self.head_of(process);
+        let known = self.known.contains(&head);
         if known && self.is_foreign(process) {
             return false;
         }
@@ -1218,19 +1221,23 @@ impl Desktop {
             if self.known.len() >= 1024 {
                 self.known.pop_front();
             }
-            self.known.push_back(process);
+            self.known.push_back(head);
         }
         true
     }
-    /// Ein Programm startet ein anderes. Wer selbst nicht nach vorn dürfte, kann es auch keinem
-    /// anderen erlauben. Wer sein eines Mal noch hat, gibt es damit weiter.
+    /// Unter diesem Programm zählt das eine Mal.
+    fn head_of(&self, process: u32) -> u32 {
+        self.kin.iter().rev().find(|kin| kin.0 == process).map_or(process, |kin| kin.1)
+    }
+    /// Ein Programm startet ein anderes. Wer selbst nicht nach vorn dürfte, kann es auch keinem anderen erlauben.
+    /// Wer sein eines Mal noch hat, teilt es sich mit allem, was es startet: Viele starten erst einen Helfer und zeigen dann ihr Fenster.
     fn child(&mut self, parent: u32, child: u32) {
         if self.is_foreign(parent) {
-            let new = if self.known.contains(&parent) { child } else { parent };
-            if self.known.len() >= 1024 {
-                self.known.pop_front();
+            let head = self.head_of(parent);
+            if self.kin.len() >= 1024 {
+                self.kin.pop_front();
             }
-            self.known.push_back(new);
+            self.kin.push_back((child, head));
         }
     }
     /// Ist ein anderes Programm vorn? Wer gerade erst sein Fenster gegen ein neues tauscht und

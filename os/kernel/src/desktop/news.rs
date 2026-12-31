@@ -606,6 +606,7 @@ impl Desktop {
         match entry.answer {
             Some(answer) if self.tell_program(&answer, Event::Clicked) => {
                 // Es darf darauf einmal nach vorn kommen, wie nach einem Start.
+                self.kin.retain(|kin| kin.0 != answer.process);
                 self.known.retain(|&process| process != answer.process);
             }
             _ if same(&entry.path, start::MONITOR) => self.show_log(),
