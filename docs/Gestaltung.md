@@ -79,7 +79,7 @@ Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 
 ## Was als Nächstes kommt
 
-Editor, Rechner, Bildschirmfoto, Malen, der Player für Musik, die Ideenfläche und die Automationen sind fertig. Du kannst die Entwürfe dazu [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
+Editor, Rechner, Bildschirmfoto, Malen, der Player für Musik, Spark und die Automationen sind fertig. Du kannst die Entwürfe dazu [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
 
 ## Rechte
 

@@ -134,7 +134,7 @@ pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
 /// Mit `/bereich`, `/bildschirm` oder `/fenster` nimmt es gleich auf.
 pub const SHOT: &str = r"C:\Programme\Bildschirmfoto.exe";
-pub const IDEAS: &str = r"C:\Programme\Ideen.exe";
+pub const IDEAS: &str = r"C:\Programme\Spark.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
@@ -498,11 +498,18 @@ impl Start {
         found
     }
     /// Erst alles, was so anfängt, dann alles, wo ein Wort so anfängt, dann alles, wo es irgendwo vorkommt.
-    fn matches(&self) -> Vec<usize> {
+    /// `loose`: nur Namen, die mit einem Tippfehler passen.
+    fn matches(&self, loose: bool) -> Vec<usize> {
         let query = self.query.with(|query| query.trim().to_lowercase());
         let mut found: Vec<(u8, usize)> = self.sorted(|_| true).into_iter().filter_map(|at| {
             let entry = &self.entries[at];
-            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query).map(|_| 3))?, at))
+            let rank = if loose {
+                near(&entry.name, &query).then_some(4).or_else(|| groups::elsewhere(&entry.name, &query, near).then_some(5))
+            } else {
+                let known = |one: &str, query: &str| rank(one, query).is_some_and(|rank| rank < 2);
+                [&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query, known).then_some(3))
+            };
+            Some((rank?, at))
         }).collect();
         if found.iter().any(|&(_, at)| !self.entries[at].helper) {
             found.retain(|&(_, at)| !self.entries[at].helper);
@@ -510,12 +517,9 @@ impl Start {
         found.sort_by_key(|found| found.0);
         found.into_iter().map(|found| found.1).collect()
     }
-    /// Was in der Suche unter einem Programm steht. Passt nur sein Name von anderswo, steht dieser da, sonst wundert man sich über den Treffer.
-    fn hint(&self, at: usize) -> String {
-        let (entry, query) = (&self.entries[at], self.query.with(|query| query.trim().to_lowercase()));
-        let own = [&entry.name, &entry.file].into_iter().any(|name| rank(name, &query).is_some());
-        let other = (!own).then(|| groups::elsewhere(&entry.name, &query)).flatten();
-        other.unwrap_or_else(|| if entry.about.is_empty() { "Programm".into() } else { entry.about.clone() })
+    /// Was in der Suche unter einem Programm steht: was es macht
+    fn hint(&self, at: usize) -> &str {
+        Some(self.entries[at].about.as_str()).filter(|about| !about.is_empty()).unwrap_or("Programm")
     }
     /// Name eines Programms zu seinem Pfad, die Konsole hat keinen
     pub fn name_of(&self, path: &str) -> String {
@@ -572,10 +576,13 @@ impl Start {
         (found && self.query.get().iter().any(|c| !c.is_whitespace())).then_some(0)
     }
     /// Einstellungen, deren Name passt, danach die mit einem passenden anderen Wort
-    fn settings(&self) -> Vec<usize> {
+    fn settings(&self, loose: bool) -> Vec<usize> {
         let query = self.query.with(|query| query.trim().to_lowercase());
         let long = query.chars().count() >= SHORT;
         let mut found: Vec<(u8, usize)> = self.facts.topics.iter().enumerate().filter(|_| !query.is_empty()).filter_map(|(at, topic)| {
+            if loose {
+                return near(&topic.title, &query).then_some((4, at));
+            }
             let rank = rank(&topic.title, &query).filter(|&rank| long || rank < 2);
             Some((rank.or_else(|| (long && query.split_whitespace().all(|part| topic.words.split(' ').any(|word| word.starts_with(part)))).then_some(3))?, at))
         }).collect();
@@ -598,7 +605,11 @@ impl Start {
         self.shown = self.recents();
         if self.is_searching() {
             // Was eine Zeile ist, steht unter ihrem Namen, deshalb braucht es keine Überschriften.
-            let (found, settings, asks) = (self.matches(), self.settings(), self.query.with(|query| !query.trim().is_empty()));
+            let (mut found, mut settings, asks) = (self.matches(false), self.settings(false), self.query.with(|query| !query.trim().is_empty()));
+            // Erst wenn sonst gar nichts passt, zählt auch, was mit einem Tippfehler passt.
+            if found.is_empty() && settings.is_empty() && self.orders.is_empty() && self.files.is_empty() && self.sum.is_none() && self.clock.is_none() {
+                (found, settings) = (self.matches(true), self.settings(true));
+            }
             let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain((0..self.clear).map(What::Order)).chain(found.into_iter().map(What::Program))
                 .chain((self.clear..self.near).map(What::Order)).chain(settings.into_iter().map(What::Setting)).chain((self.near..self.orders.len()).map(What::Order)).chain((0..self.files.len()).map(What::File));
             let web = (asks && self.facts.browser.is_some() && self.facts.engine.is_some()).then_some(What::Web);
@@ -678,6 +689,24 @@ pub fn rank(name: &str, query: &str) -> Option<u8> {
         _ if name.match_indices(query).any(|(at, _)| word(at)) => Some(1),
         _ => Some(2),
     }
+}
+/// Passt der Name, wenn man einen Buchstaben ändert, einfügt, weglässt oder mit dem nächsten tauscht? Gesucht wird ab dem Anfang eines Worts.
+/// Am ersten Buchstaben vertippt man sich selten, und bei drei Zeichen passt fast alles. `query` steht in Kleinbuchstaben.
+fn near(name: &str, query: &str) -> bool {
+    let (name, query): (Vec<char>, Vec<char>) = (name.to_lowercase().chars().collect(), query.chars().collect());
+    let one_off = |part: &[char]| {
+        let same = part.iter().zip(&query).take_while(|(a, b)| a == b).count();
+        match (&part[same..], &query[same..]) {
+            ([a, b, one @ ..], [c, d, two @ ..]) if a == d && b == c && one == two => true,
+            ([_, one @ ..], [_, two @ ..]) if one == two => true,
+            ([_, one @ ..], two) if one == two => true,
+            (one, [_, two @ ..]) if one == two => true,
+            _ => false,
+        }
+    };
+    let long = query.len();
+    long > SHORT && (0..name.len()).filter(|&at| name[at] == query[0] && !at.checked_sub(1).is_some_and(|before| name[before].is_alphanumeric()))
+        .any(|at| (long - 1..=long + 1).any(|count| name.get(at..at + count).is_some_and(one_off)))
 }
 /// „Heute, 11:20“, „Gestern, 09:05“ oder „3. Dezember“
 fn when(time: SystemTime, now: SystemTime, twelve: bool) -> String {

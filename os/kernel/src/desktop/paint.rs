@@ -311,14 +311,17 @@ impl Desktop {
     }
 
     pub fn render_terminal(&mut self) {
-        let id = self.console.window;
-        let Some(terminal) = self.console.front() else { return };
-        let Some(window) = self.windows.iter_mut().find(|w| w.id == id) else { return };
-        let changed = terminal.render(&mut window.image, &mut self.cache);
-        if window.is_shown() && !changed.is_empty() {
-            // Das Bild rundet auf feinen Bildschirmen für sich, die Stelle des Fensters auch. Zusammen kann das einen echten Punkt mehr sein.
-            let (client, scale) = (window.client(), window.scale);
-            self.damage_part(scale, (client.left, client.top), &scale.rect(&changed), &client);
+        for at in 0..=self.consoles.len() {
+            let console = if at == 0 { &mut self.console } else { &mut self.consoles[at - 1] };
+            let id = console.window;
+            let Some(terminal) = console.front() else { continue };
+            let Some(window) = self.windows.iter_mut().find(|w| w.id == id) else { continue };
+            let changed = terminal.render(&mut window.image, &mut self.cache);
+            if window.is_shown() && !changed.is_empty() {
+                // Das Bild rundet auf feinen Bildschirmen für sich, die Stelle des Fensters auch. Zusammen kann das einen echten Punkt mehr sein.
+                let (client, scale) = (window.client(), window.scale);
+                self.damage_part(scale, (client.left, client.top), &scale.rect(&changed), &client);
+            }
         }
     }
 

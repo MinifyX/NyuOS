@@ -31,6 +31,7 @@ pub mod jpeg;
 pub mod plate;
 pub mod png;
 mod shape;
+pub mod shift;
 pub mod show;
 pub mod sign;
 pub mod slide;

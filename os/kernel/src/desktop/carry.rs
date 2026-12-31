@@ -41,6 +41,12 @@ impl Desktop {
             self.damage_part(scale, self.pointer, &area, &self.all());
         }
     }
+    /// Hängt dem Zeiger etwas an, das der Schreibtisch selbst gezeichnet hat.
+    pub(super) fn hang(&mut self, image: Option<Surface>, scale: Scale, corner: (i32, i32)) {
+        self.drop_carried();
+        self.carried = image.map(|image| Carried { image, scale, corner });
+        self.damage_carried();
+    }
     pub(super) fn drop_carried(&mut self) {
         self.damage_carried();
         self.carried = None;

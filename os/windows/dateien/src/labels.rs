@@ -7,6 +7,10 @@ use ordner::{tags::{searched, Query, Tag, Tags}, work::{Disk, Outcome, Thrown}};
 
 /// Steht hier eine 0, fehlen die Tags in der Seitenleiste.
 const SHOWN: &str = "Tags";
+/// Und hier eine 1, wenn sie dort aufgeklappt sind
+const OPEN: &str = "TagsOffen";
+/// Farbe des Eintrags „Tags“ in der Seitenleiste
+pub const COLOR: u32 = 0xc9682b;
 /// Mehr stehen nicht in der Reihe unten im Rechtsklick.
 pub const ROW: usize = 9;
 /// Mehr liest es nie, das wären weit über hunderttausend Dateien.
@@ -87,6 +91,7 @@ pub unsafe fn fresh(window: u64) {
 unsafe fn spread(window: u64) {
     let Some(app) = app(window) else { return };
     app.tree.tags = if store::number(KEY, SHOWN) == Some(0) { None } else { Some(app.tags.all.iter().map(|tag| (tag.clone(), app.tags.count(&tag.name))).collect()) };
+    app.tree.tags_open = store::number(KEY, OPEN) == Some(1);
     let (tags, hidden) = (&app.tags, app.hidden);
     for pane in app.tabs.iter_mut().flat_map(|tab| &mut tab.panes) {
         pane.label(tags);
@@ -281,6 +286,17 @@ pub unsafe fn show(window: u64) {
 pub fn shown() -> bool {
     store::number(KEY, SHOWN) != Some(0)
 }
+/// Klappt die Tags in der Seitenleiste auf oder zu und merkt sich das.
+pub fn fold(app: &mut App) {
+    app.tree.tags_open = !app.tree.tags_open;
+    store::set_number(KEY, OPEN, u32::from(app.tree.tags_open));
+    tree::show(app);
+}
+/// Rechtsklick auf den Eintrag „Tags“
+pub fn heading(app: &App) -> Vec<Line> {
+    let tags = app.side.iter().position(tree::Side::is_tags).unwrap_or(0);
+    vec![Line::on(Action::Twist(tags), if app.tree.tags_open { "Zuklappen" } else { "Aufklappen" }, "", false), Line::on(Action::NewLabel, "Neuer Tag …", "", false), Line::GAP, Line::on(Action::LabelSide, "Tags ausblenden", "", false)]
+}
 /// Rechtsklick auf einen Tag in der Seitenleiste
 pub fn context(app: &App) -> Vec<Line> {
     let on = |mark: Mark, name: &str| Line::on(Action::Mark(mark), name, "", false);
@@ -386,17 +402,6 @@ pub fn card(app: &App, ui: &mut Ui, left: i32, mut y: i32, wide: i32) {
     ui.item(area, action);
     ui.round(&area, CONTROL_RADIUS, SURFACE, if ui.hot(action) || ui.focused(action) { CONTROL } else { BORDER });
     ui.text(Rect { left: left + 11, right: area.right - 8, ..area }, MUTED, "Tag hinzufügen");
-}
-/// Knopf neben der Überschrift in der Seitenleiste
-pub fn plus(ui: &mut Ui, area: Rect) {
-    let action = Action::NewLabel;
-    let place = Rect::sized(area.right - 32, area.top + 4, 24, 24);
-    ui.item(place, action);
-    let back = if ui.hot(action) { CANVAS } else { FRAME };
-    if back != FRAME || ui.focused(action) {
-        ui.round(&place, 7, back, if ui.focused(action) { CONTROL } else { back });
-    }
-    ui.picture(Rect::sized(place.left + 4, place.top + 4, 16, 16), back, |canvas| art::lines(canvas, PLUS, 0, 0, 16, ui::washed(INK)));
 }
 /// Zeilen unter dem Feld
 pub fn draw_choices(app: &App, ui: &mut Ui, area: Rect, all: &[Choice]) {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was gerade offen ist und was ein Klick oder eine Taste bewirkt. Dateien, Zwischenablage und Drucker holt sich das Programm über `jobs`.
-use crate::{field::{Field, Look}, page::Page, rows::{Line, Lines}, search::Find, sheet};
+use crate::{view, field::{Field, Look}, page::Page, rows::{Line, Lines}, search::Find, sheet};
 use alloc::{format, rc::Rc, string::{String, ToString}, vec, vec::Vec};
 use core::ops::Range;
-use grafik::{Color, Rect, Scale, CONSOLE};
+use grafik::{shift::{Shift, SURE}, Color, Rect, Scale, CONSOLE};
 use muster::{BLOCKS, TEMPLATES};
 use schreibwerk::{colors::{self, Language}, encode::{Ending, ENCODINGS}, moves, Document, Selection};
 
@@ -299,10 +299,16 @@ enum Drag {
     /// Wie weit über dem Griff man ihn hält
     Bar(i32),
     Field(Focus),
-    Tab(u32),
+    /// Wo er angefasst wurde, und ob er sich schon bewegt
+    Tab(u32, (i32, i32), bool),
 }
 
 pub struct State {
+    pub shift: Shift,
+    /// Ohne Bewegungen
+    pub calm: bool,
+    /// Aus dem Fenster gezogen: Das Programm macht daraus ein eigenes.
+    pub pulled: Option<Tab>,
     pub tabs: Vec<Tab>,
     pub active: usize,
     /// Größe in echten Punkten
@@ -354,7 +360,7 @@ impl Default for State {
 }
 impl State {
     pub fn new() -> State {
-        let mut state = State { tabs: Vec::new(), active: 0, size: (0, 0), scale: Scale::ONE, dark: false, tint: None, front: true, maximized: false, tick: 0, jobs: Vec::new(), hits: Vec::new(), hot: None, down: None,
+        let mut state = State { shift: Shift::default(), calm: false, pulled: None, tabs: Vec::new(), active: 0, size: (0, 0), scale: Scale::ONE, dark: false, tint: None, front: true, maximized: false, tick: 0, jobs: Vec::new(), hits: Vec::new(), hot: None, down: None,
             focus: Focus::Text, menu: None, question: None, find: Find::default(), page: Page::default(), wrap: true, colors: true, preview: true, zoom: 100, recent: Vec::new(), notice: None, blink: 0,
             drag: None, mouse: (0, 0), clicks: (0, (0, 0), 0), versions: 0, ids: 0, touched: None, closing: None, chip: (Focus::Find, 0..0) };
         state.add(None, Document::default());
@@ -1412,7 +1418,7 @@ impl State {
             }
             Some(Act::Tab(at)) => {
                 self.turn(at);
-                self.drag = Some(Drag::Tab(self.tab().id));
+                self.drag = Some(Drag::Tab(self.tab().id, (self.scale.from(x), self.scale.from(y)), false));
             }
             _ => {}
         }
@@ -1432,7 +1438,7 @@ impl State {
     /// `true`, wenn neu gezeichnet werden muss
     pub fn hover(&mut self, x: i32, y: i32) -> bool {
         self.mouse = (x, y);
-        match &self.drag {
+        match &mut self.drag {
             Some(Drag::Text(first, kind)) => {
                 let (first, kind) = (first.clone(), *kind);
                 let places = sheet::places(self);
@@ -1448,7 +1454,7 @@ impl State {
                 return true;
             }
             Some(Drag::Bar(hold)) => {
-                let top = self.scale.from(y) - hold;
+                let top = self.scale.from(y) - *hold;
                 let to = sheet::bar_top(self, top);
                 self.tab_mut().top = to;
                 return true;
@@ -1460,22 +1466,22 @@ impl State {
                 }
                 return true;
             }
-            Some(Drag::Tab(id)) => {
-                let x = self.scale.from(x);
-                let from = self.find_tab(*id);
-                let to = self.hits.iter().find_map(|hit| if let Act::Tab(at) = hit.1 { (hit.0.left <= x && x < hit.0.right).then_some((at, hit.0)) } else { None });
-                if let (Some(from), Some((to, place))) = (from, to) {
-                    // Erst über der Mitte tauschen, sonst springen verschieden breite Tabs hin und her.
-                    let over = if to > from { x > place.left + place.width() / 2 } else { x < place.left + place.width() / 2 };
-                    if from != to && over {
-                        let tab = self.tabs.remove(from);
-                        self.tabs.insert(to, tab);
-                        self.active = to;
-                        self.touch();
-                        return true;
-                    }
+            Some(Drag::Tab(id, start, moves)) => {
+                let (id, start, to) = (*id, *start, (self.scale.from(x), self.scale.from(y)));
+                if !*moves && (to.0 - start.0).abs().max((to.1 - start.1).abs()) < SURE {
+                    return false;
                 }
-                return false;
+                *moves = true;
+                let Some(from) = self.find_tab(id) else { return false };
+                let (places, view) = view::strip(self);
+                let to = self.shift.drag(&places, view::GAP, from, start.0, to, (view.left + 4, view.right), sheet::BAR, self.tick);
+                if from != to {
+                    let tab = self.tabs.remove(from);
+                    self.tabs.insert(to, tab);
+                    self.active = to;
+                    self.touch();
+                }
+                return true;
             }
             None => {}
         }
@@ -1495,8 +1501,57 @@ impl State {
             self.hot = None;
         }
     }
+    /// Der gezogene Tab ist losgelassen: Er gleitet auf seinen Platz oder bekommt sein eigenes Fenster.
+    fn settle(&mut self, id: u32) {
+        let Some(at) = self.find_tab(id) else { return self.shift.stop() };
+        if self.shift.is_out(at) {
+            self.shift.taken();
+            let tab = self.tabs.remove(at);
+            self.active = at.min(self.tabs.len() - 1);
+            self.pulled = Some(tab);
+            self.focus = Focus::Text;
+            self.touch();
+        } else if self.shift.held().is_some() {
+            let usual = view::strip(self).0[at].0;
+            self.shift.release(usual, self.tick);
+        }
+    }
+    /// Der Name des Tabs, der gerade außerhalb der Leiste am Zeiger hängt
+    pub fn loose(&self) -> Option<&str> {
+        self.shift.held().filter(|_| self.shift.pulled()).and_then(|at| self.tabs.get(at)).map(|tab| tab.name.as_str())
+    }
+    /// Ein neues Fenster mit nur diesem Tab, sonst eingestellt wie dieses
+    pub fn beside(&self, mut tab: Tab) -> State {
+        let mut new = State::new();
+        tab.kept = 0;
+        (new.versions, new.ids) = (self.versions, tab.id);
+        (new.wrap, new.colors, new.preview, new.zoom) = (self.wrap, self.colors, self.preview, self.zoom);
+        (new.recent, new.find.own, new.find.past) = (self.recent.clone(), self.find.own.clone(), self.find.past.clone());
+        new.tabs = vec![tab];
+        new.touch();
+        new
+    }
+    /// Nimmt die Tabs eines anderen Fensters dazu, das gerade zugeht.
+    pub fn adopt(&mut self, tabs: Vec<Tab>) {
+        for mut tab in tabs {
+            self.ids += 1;
+            (tab.id, tab.version, tab.kept, tab.lines, tab.opens, tab.words) = (self.ids, self.version(), 0, Lines::default(), vec![colors::START], (0, 0));
+            self.tabs.push(tab);
+        }
+        self.touch();
+    }
+    /// Gibt die Tabs heraus, die noch nirgends gespeichert sind.
+    pub fn unsaved_tabs(&mut self) -> Vec<Tab> {
+        core::mem::take(&mut self.tabs).into_iter().filter(|tab| tab.doc.is_changed() && !(tab.path.is_none() && tab.doc.rope().is_empty())).collect()
+    }
     pub fn release(&mut self, x: i32, y: i32) {
-        let dragged = self.drag.take().is_some();
+        let dragged = match self.drag.take() {
+            Some(Drag::Tab(id, ..)) => {
+                self.settle(id);
+                true
+            }
+            other => other.is_some(),
+        };
         let down = self.down.take();
         if !dragged && down.is_some() && self.at(x, y) == down {
             if let Some(act) = down {
@@ -1557,6 +1612,7 @@ impl State {
 
     pub fn set_time(&mut self, tick: u64) {
         self.tick = tick;
+        self.shift.step(tick, self.calm);
         if self.notice.as_ref().is_some_and(|notice| tick > notice.1 + 2600) {
             self.notice = None;
         }
@@ -1571,7 +1627,7 @@ impl State {
     }
     /// In so vielen Millisekunden gibt es wieder etwas zu tun.
     pub fn next_tick(&self) -> u32 {
-        if matches!(self.drag, Some(Drag::Text(..))) { 40 } else { 530 - (self.tick.saturating_sub(self.blink) % 530) as u32 }
+        if self.shift.runs() { 16 } else if matches!(self.drag, Some(Drag::Text(..))) { 40 } else { 530 - (self.tick.saturating_sub(self.blink) % 530) as u32 }
     }
     pub fn is_lit(&self) -> bool {
         self.front && self.tick.saturating_sub(self.blink) / 530 % 2 == 0

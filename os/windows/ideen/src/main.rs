@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! „Ideen“: Was zu sehen ist und was ein Klick bewirkt, steht in `ideenblatt`. Hier sind Dateien, Zwischenablage und das kleine Feld zum
+//! „Spark“: Was zu sehen ist und was ein Klick bewirkt, steht in `ideenblatt`. Hier sind Dateien, Zwischenablage und das kleine Feld zum
 //! Festhalten, das mit `/festhalten` aufgeht.
 #![no_std]
 #![no_main]
@@ -36,7 +36,7 @@ extern "system" {
     /// `RtlGenRandom`
     fn SystemFunction036(target: *mut u32, size: u32) -> u8;
 }
-const NAME: &str = "Ideen";
+const NAME: &str = "Spark";
 /// Etwas Größeres gehört nicht auf eine Fläche.
 const MOST: u64 = 256 << 20;
 /// Mit diesem Wort geht nur das kleine Feld auf.
@@ -81,7 +81,7 @@ impl Ideas {
             Ok(()) => (self.state.changed, self.said) = (false, false),
             Err(code) if !self.said => {
                 self.said = true;
-                say(window, &format!("Deine Änderungen ließen sich nicht speichern. „Ideen“ versucht es weiter.\n\nFehler {code}"));
+                say(window, &format!("Deine Änderungen ließen sich nicht speichern. „Spark“ versucht es weiter.\n\nFehler {code}"));
             }
             Err(_) => {}
         }

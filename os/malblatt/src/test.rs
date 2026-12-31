@@ -69,6 +69,41 @@ fn strokes_and_back() {
     painting.cancel();
     assert!(painting.flat() == &before[..]);
 }
+/// Eine schnelle Maus meldet nur alle paar Zentimeter, wo sie ist. Der Strich darf trotzdem keine Ecken haben.
+#[test]
+fn fast_strokes_are_round() {
+    const INK: usize = 1;
+    for smooth in [0, 45] {
+        let mut painting = file::blank((400, 400));
+        let place = |turn: i64| {
+            let (x, y) = grafik::around(turn * grafik::TURN / 12, 150 * 256);
+            (200 * 256 + x as i32, 200 * 256 + y as i32)
+        };
+        painting.stroke(&brush::kinds()[INK], 0, 6 << 8, smooth, false, place(0), 1000, 5);
+        (1..=36).for_each(|turn| painting.drag(place(turn), Some(1000)));
+        painting.finish();
+        // Mittlerer Abstand von der Mitte in jeder Richtung, eine Ecke stünde weiter außen als die Seite daneben.
+        let mut rays = Vec::new();
+        for turn in 0..240i64 {
+            // Die erste Runde zieht sich noch von außen hinein, gemessen wird innen.
+            let dark = (60..200i64).find(|&far| {
+                let (x, y) = grafik::around(turn * grafik::TURN / 240, far * 256);
+                color(&painting, 200 + (x >> 8) as i32, 200 + (y >> 8) as i32) & 255 < 128
+            });
+            rays.push(dark.unwrap());
+        }
+        // Am Ende läuft er zur Maus hin aus, dort ist er mit Absicht nicht rund.
+        let middle = &rays[20..220];
+        let (least, most) = (middle.iter().min().unwrap(), middle.iter().max().unwrap());
+        // Zwölf gerade Stücke ergäben 5 Punkte Unterschied.
+        assert!(most - least <= 2, "{smooth}: {least} bis {most}");
+        if let Ok(folder) = std::env::var("EDITOR_BILDER") {
+            let mut out = b"P6\n400 400\n255\n".to_vec();
+            painting.flat().iter().for_each(|&ink| { let c = plain(ink); out.extend([(c >> 16) as u8, (c >> 8) as u8, c as u8]) });
+            std::fs::write(format!("{folder}/rund{smooth}.ppm"), out).unwrap();
+        }
+    }
+}
 #[test]
 fn layers_mix() {
     let mut painting = file::blank((40, 40));

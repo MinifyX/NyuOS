@@ -18,7 +18,7 @@ Es macht der Reihe nach das hier:
 
 Passt etwas nicht, erscheint „Startfehler:“ mit dem Grund und der PC bleibt stehen. Das passiert zum Beispiel, wenn die CPU Daten nicht vor dem Ausführen schützen kann.
 
-Hältst du beim Start die Taste T gedrückt, siehst du statt des Startbilds die Meldungen des Kernels.
+Drückst du ein paarmal T, sobald „NyuOS wird geladen“ dasteht, siehst du statt des Startbilds die Meldungen des Kernels.
 
 ## Was übergeben wird
 

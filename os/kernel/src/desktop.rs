@@ -393,7 +393,7 @@ enum Drag {
     /// Knopf der Titelleiste
     Press(u32, Button),
     /// Tab oder Zeichen daneben, wo es anfing, und ob sich der Zeiger schon bewegt hat
-    Strip(Strip, i32, bool),
+    Strip(Strip, (i32, i32), bool),
     /// Abstand vom Zeiger zur Ecke des Fensters
     Move(u32, i32, i32),
     /// Kanten, Anfang des Zeigers, Anfang des Fensters
@@ -482,6 +482,8 @@ struct Desktop {
     click: (u64, u32, (i32, i32)),
     dirty: Vec<Rect>,
     console: tabs::Console,
+    /// Weitere Fenster der Konsole, aus herausgezogenen Tabs
+    consoles: Vec<tabs::Console>,
     start: start::Start,
     popup: Option<popup::Popup>,
     /// Startmenü, Kalender, Mitteilungen und Kontrollzentrum auf dem Weg hinein oder hinaus
@@ -704,6 +706,7 @@ fn open(screen: Framebuffer, log: &str) {
         click: (0, 0, (0, 0)),
         dirty: Vec::new(),
         console: tabs::Console::default(),
+        consoles: Vec::new(),
         start: start::Start::default(),
         popup: None,
         motions: Default::default(),
@@ -799,7 +802,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap(), desktop.animate_plans()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap(), desktop.animate_plans(), desktop.animate_tabs()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -881,13 +884,13 @@ pub fn show_time() {
 
 /// Schreibt in einen Tab der Konsole. Ohne Tab kommt es ins Protokoll, siehe `Desktop::show_log`.
 pub fn print(tab: Option<u32>, text: &str) {
-    with(|desktop| if tab.is_none() { desktop.console.note(text) } else if let Some(terminal) = desktop.console.of(tab) {
+    with(|desktop| if tab.is_none() { desktop.console.note(text) } else if let Some(terminal) = desktop.terminal(tab) {
         terminal.write(text);
     });
 }
 /// Rückt die Schreibstelle um so viele Stellen weiter, ohne etwas zu löschen.
 pub fn step(tab: Option<u32>, by: isize) {
-    with(|desktop| if let Some(terminal) = desktop.console.of(tab) {
+    with(|desktop| if let Some(terminal) = desktop.terminal(tab) {
         terminal.step(by);
     });
 }
@@ -911,7 +914,7 @@ pub fn front() -> Option<u32> {
 
 /// Leert einen Tab der Konsole.
 pub fn clear(tab: u32) {
-    with(|desktop| if let Some(terminal) = desktop.console.of(Some(tab)) {
+    with(|desktop| if let Some(terminal) = desktop.terminal(Some(tab)) {
         terminal.clear();
     });
 }
@@ -1078,9 +1081,11 @@ impl Desktop {
             }
         }
         if scale != before {
-            if id == self.console.window {
-                self.fit_console();
-                self.console.terminals.iter_mut().for_each(terminal::Terminal::redraw);
+            if self.is_console(id) {
+                self.with_console(id, |own| {
+                    own.fit_console();
+                    own.console.terminals.iter_mut().for_each(terminal::Terminal::redraw);
+                });
             }
             self.send(id, EVENT_SCALE, scale.percent() as u64, 0);
         }
@@ -1088,8 +1093,8 @@ impl Desktop {
             self.send(id, EVENT_MOVE, client.left as u32 as u64, client.top as u32 as u64);
         }
         if resized {
-            if id == self.console.window {
-                self.fit_console();
+            if self.is_console(id) {
+                self.with_console(id, Self::fit_console);
             }
             self.send(id, EVENT_SIZE, client.width() as u32 as u64, client.height() as u32 as u64);
         }
@@ -1150,6 +1155,7 @@ impl Desktop {
             Some(_) => id,
             None => return,
         };
+        self.turn_console(id);
         let root = self.find(id).map_or(0, |w| w.parent);
         for next in [root, id] {
             self.raise(next);
@@ -1181,7 +1187,7 @@ impl Desktop {
                 _ => break,
             }
         }
-        let asks = part == Part::Client && root != self.active && id != self.console.window && self.find(root).is_some_and(|w| !w.has(DISABLED))
+        let asks = part == Part::Client && root != self.active && !self.is_console(id) && self.find(root).is_some_and(|w| !w.has(DISABLED))
             && self.process_of(root).is_some() && self.process_of(root) == self.process_of(self.active);
         if !asks {
             self.activate(id);
@@ -1341,7 +1347,7 @@ impl Desktop {
     /// Programme entscheiden selbst, ob ihr Fenster zugeht. Die Konsole verschwindet, was darin läuft, läuft weiter.
     fn close(&mut self, id: u32) {
         match self.find(id) {
-            Some(window) if window.owner.is_none() => self.hide(id, VISIBLE | MINIMIZED, 0),
+            Some(window) if window.owner.is_none() => self.close_console(id),
             _ => self.ask_to_close(id),
         }
     }
@@ -1567,6 +1573,7 @@ impl Desktop {
         if let Hit::Window(id, _) = self.under {
             self.damage_title(id);
         }
+        self.settle_tab();
         self.drag.take()
     }
     fn damage_title(&mut self, id: u32) {
@@ -1702,9 +1709,9 @@ impl Desktop {
             match self.under {
                 Hit::Menu(_) => self.scroll_start(-event.wheel),
                 Hit::Popup(_) => self.scroll_popup(-event.wheel),
-                Hit::Window(_, Part::Strip(_)) => self.scroll_tabs(-event.wheel),
+                Hit::Window(id, Part::Strip(_)) => self.with_console(id, |own| own.scroll_tabs(-event.wheel)),
                 // Strg
-                Hit::Window(id, Part::Client) if id == self.console.window && self.keys[0] >> 0x11 & 1 != 0 => self.zoom_console(event.wheel),
+                Hit::Window(id, Part::Client) if self.is_console(id) && self.keys[0] >> 0x11 & 1 != 0 => self.zoom_console(event.wheel),
                 _ => {
                     self.scroll_caret();
                     self.deliver(WM_MOUSEWHEEL, event.wheel * 120);
@@ -1881,8 +1888,8 @@ impl Desktop {
             return;
         }
         // Mittelklick schließt einen Tab.
-        if let (4, Some(Hit::Window(_, Part::Strip(Strip::Tab(at) | Strip::Close(at))))) = (bit, self.right.take_if(|hit| bit == 4 && *hit == self.under)) {
-            return self.close_tab(at);
+        if let (4, Some(Hit::Window(id, Part::Strip(Strip::Tab(at) | Strip::Close(at))))) = (bit, self.right.take_if(|hit| bit == 4 && *hit == self.under)) {
+            return self.with_console(id, |own| own.close_tab(at));
         }
         // Wie bei Windows öffnet erst das Loslassen das Menü.
         if bit == 2 && self.right.take().is_some_and(|hit| hit == self.under) && matches!(self.under, Hit::Nothing | Hit::Bar | Hit::Start | Hit::Clock | Hit::Taskbar(_) | Hit::Dock(_) | Hit::Menu(Some(_))) {
@@ -1893,6 +1900,10 @@ impl Desktop {
                 self.note_drop();
             }
             return self.deliver(message, 0);
+        }
+        if matches!(self.drag, Some(Drag::Strip(..))) && self.drop_tab() {
+            self.end_drag();
+            return;
         }
         let done = self.end_drag();
         if let Some(Drag::Strip(strip, ..)) = done {

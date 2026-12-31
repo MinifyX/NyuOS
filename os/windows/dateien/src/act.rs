@@ -244,6 +244,83 @@ pub unsafe fn close_tab(window: u64, at: usize) {
         sync(window);
     }
 }
+/// Eine Seite eines herausgezogenen Tabs: der Ort, wie weit er gerollt ist, und wohin „Zurück“ führt
+pub struct Pulled {
+    place: Place,
+    scroll: i32,
+    back: Vec<(Place, i32)>,
+}
+/// So viele Schritte zurück kommen mit.
+const MOST_BACK: usize = 20;
+impl Pulled {
+    fn word(place: &Place) -> String {
+        match place {
+            Place::Start => "/start".into(),
+            Place::Network => "/netzwerk".into(),
+            Place::Bin => "/papierkorb".into(),
+            Place::Folder(path) => format!("\"{}\"", text(path)),
+            Place::Tagged(query) if query.is_empty() => "/tags".into(),
+            Place::Tagged(query) => format!("\"{query}\""),
+        }
+    }
+    fn line(&self) -> String {
+        let back = &self.back[self.back.len().saturating_sub(MOST_BACK)..];
+        let steps: Vec<String> = back.iter().map(|(place, scroll)| format!(" /davor:{scroll} {}", Self::word(place))).collect();
+        format!(" /seite:{} {}{}", self.scroll, Self::word(&self.place), steps.concat())
+    }
+    /// Liest, was `line` geschrieben hat. Ohne herausgezogenen Tab ist es leer.
+    pub fn read(parts: &[String]) -> Vec<Pulled> {
+        let mut all: Vec<Pulled> = Vec::new();
+        for pair in parts.windows(2) {
+            let place = || match pair[1].as_str() {
+                "/start" => Place::Start,
+                "/netzwerk" => Place::Network,
+                "/papierkorb" => Place::Bin,
+                "/tags" => Place::Tagged(String::new()),
+                query if query.starts_with('#') => Place::Tagged(query.into()),
+                path => Place::Folder(shell::full(path)),
+            };
+            if let Some(scroll) = pair[0].strip_prefix("/seite:").filter(|_| all.len() < 2) {
+                all.push(Pulled { place: place(), scroll: scroll.parse().unwrap_or(0), back: Vec::new() });
+            } else if let (Some(scroll), Some(last)) = (pair[0].strip_prefix("/davor:"), all.last_mut()) {
+                last.back.push((place(), scroll.parse().unwrap_or(0)));
+            }
+        }
+        all
+    }
+}
+/// Der herausgezogene Tab geht als eigenes Fenster auf, hier ist er dann weg.
+pub unsafe fn pull_out(window: u64) {
+    let mut at = grafik::Point::default();
+    GetCursorPos(&mut at);
+    let Some(app) = app(window) else { return };
+    let tab = app.tab();
+    let pane = |pane: &Pane| Pulled { place: pane.place.clone(), scroll: pane.scroll, back: pane.back.clone() }.line();
+    let sides: Vec<String> = tab.panes.iter().map(pane).collect();
+    shell::window(&format!("/bei:{}:{}{}{}", at.x, at.y, sides.concat(), if tab.active == 0 { " /links" } else { "" }));
+    app.shift.taken();
+    let (at, last) = (app.tab, app.tabs.len() == 1);
+    if !last {
+        close_tab(window, at);
+    }
+}
+/// Zeigt in diesem neuen Fenster, was in einem anderen herausgezogen wurde.
+pub unsafe fn take_in(window: u64, sides: Vec<Pulled>, left: bool) {
+    let count = sides.len();
+    for (at, side) in sides.into_iter().enumerate() {
+        let Some(app) = app(window) else { return };
+        let mut pane = new_pane(side.place.clone());
+        pane.back = side.back;
+        let tab = app.tab_mut();
+        if at == 0 { tab.panes = vec![pane] } else { tab.panes.push(pane) }
+        tab.active = at;
+        enter(window, side.place, side.scroll);
+    }
+    if let Some(app) = app(window).filter(|_| left && count > 1) {
+        app.tab_mut().active = 0;
+        sync(window);
+    }
+}
 pub unsafe fn order(window: u64, title: String, task: Task) {
     let Some(app) = app(window) else { return };
     jobs::add(Order { title, task, window, pane: app.pane().id });
@@ -704,7 +781,9 @@ pub unsafe fn perform(window: u64, action: Action) {
             }
         }
         Action::Side(at) => {
-            if let Some(place) = app.side.get(at).map(|one| one.place.clone()) {
+            if app.side.get(at).is_some_and(tree::Side::is_tags) {
+                tree::toggle(window, at);
+            } else if let Some(place) = app.side.get(at).map(|one| one.place.clone()) {
                 go(window, place);
             }
         }

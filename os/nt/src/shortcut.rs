@@ -95,7 +95,7 @@ pub enum Act {
     Shot,
     ShotScreen,
     ShotWindow,
-    /// Das kleine Feld von „Ideen“ zum schnellen Festhalten
+    /// Das kleine Feld von „Spark“ zum schnellen Festhalten
     Note,
     /// Das Fenster vorn bleibt über allen anderen, noch einmal gedrückt nicht mehr.
     Pin,

@@ -69,6 +69,8 @@ struct Stroke {
     /// Der Strich allein, noch ohne Körnung und Deckkraft
     ink: Vec<Ink>,
     last: (Place, i32),
+    /// Bis hierher geht der Zug schon, gemalt ist er erst bis kurz davor. Was dazwischen liegt, wird eine Kurve, siehe `bend`.
+    knee: Place,
     /// Wo der geglättete Zug gerade ist und wo die Maus zuletzt war
     soft: (i64, i64),
     mouse: Place,
@@ -284,7 +286,7 @@ impl Painting {
     pub fn stroke(&mut self, kind: &Kind, color: Color, wide: i32, smooth: i32, erase: bool, at: Place, press: i32, seed: u64) {
         let ink = vec![0; self.flat.len()];
         let smooth = if kind.form == crate::brush::Form::Blocks { 0 } else { smooth };
-        self.start(Work::Stroke(Stroke { tip: Tip::new(kind, color, wide, seed), erase, ink, last: (at, press), soft: (i64::from(at.0) * 256, i64::from(at.1) * 256), mouse: at, smooth, points: vec![at], fixed: false }));
+        self.start(Work::Stroke(Stroke { tip: Tip::new(kind, color, wide, seed), erase, ink, last: (at, press), knee: at, soft: (i64::from(at.0) * 256, i64::from(at.1) * 256), mouse: at, smooth, points: vec![at], fixed: false }));
         self.reach(at, press);
     }
     /// Verwischen, oder mit `liquid` verflüssigen
@@ -300,7 +302,20 @@ impl Painting {
     pub fn shape(&mut self, shape: Shape, color: Color, wide: i32, at: Place) {
         self.start(Work::Shape { shape, from: at, to: at, color, wide });
     }
-    /// Zieht den Strich bis hierhin, ohne ihn zu glätten.
+    /// Zieht den Strich in einem Bogen bis hierhin: Er verlässt die letzte Stelle in Richtung `by` und kommt von dort an. Endet jeder Bogen
+    /// in der Mitte zwischen zwei Stellen der Maus, geht einer ohne Knick in den nächsten über.
+    fn bend(&mut self, by: Place, to: Place, press: i32) {
+        let Some(Live { work: Work::Stroke(stroke), .. }) = &self.live else { return };
+        let (from, before) = stroke.last;
+        // Ein Stück ist nie kürzer als der Abstand der Tupfer, sonst lägen sie im Bogen dichter als sonst.
+        let count = ((far(from, by) + far(by, to)) / stroke.tip.step().max(768)).clamp(1, 64);
+        for at in 1..=count {
+            let rest = count - at;
+            let side = |from: i32, by: i32, to: i32| ((i64::from(from) * rest * rest + 2 * i64::from(by) * rest * at + i64::from(to) * at * at) / (count * count)) as i32;
+            self.reach((side(from.0, by.0, to.0), side(from.1, by.1, to.1)), before + (i64::from(press - before) * at / count) as i32);
+        }
+    }
+    /// Zieht den Strich gerade bis hierhin.
     fn reach(&mut self, to: Place, press: i32) {
         let turns = self.turns();
         let size = self.stack.size;
@@ -347,7 +362,11 @@ impl Painting {
                 (stroke.mouse, live.touched) = (to, live.touched);
                 stroke.points.push(to);
                 let at = ((stroke.soft.0 >> 8) as i32, (stroke.soft.1 >> 8) as i32);
-                self.reach(at, press);
+                let knee = core::mem::replace(&mut stroke.knee, at);
+                if stroke.tip.kind.form == crate::brush::Form::Blocks {
+                    return self.reach(at, press);
+                }
+                self.bend(knee, ((knee.0 + at.0) / 2, (knee.1 + at.1) / 2), press);
             }
             Work::Smear { .. } => self.pull(to),
             Work::Move { from } => {
@@ -513,8 +532,8 @@ impl Painting {
     pub fn finish(&mut self) {
         if let Some(Live { work: Work::Stroke(stroke), .. }) = &self.live {
             if !stroke.fixed && stroke.points.len() > 1 {
-                let to = (stroke.mouse, 250.min(stroke.last.1));
-                self.reach(to.0, to.1);
+                let (knee, to, press) = (stroke.knee, stroke.mouse, 250.min(stroke.last.1));
+                self.bend(knee, to, press);
             }
         }
         let Some(live) = self.live.take() else { return };

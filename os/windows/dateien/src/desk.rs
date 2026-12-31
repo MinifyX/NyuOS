@@ -658,6 +658,13 @@ pub fn note(app: &App) -> String {
     }
 }
 /// Hängt die gezogenen Dateien an den Zeiger. `tilt` in Zehntelgrad
+/// Am Zeiger hängt nichts mehr.
+pub unsafe fn carry_nothing(window: u64) {
+    if let Some(app) = app(window) {
+        app.carried = None;
+    }
+    NyuSetCarried(number(window), null(), &[0; 4]);
+}
 pub unsafe fn carry(window: u64, note: String, tilt: i32) {
     let Some(app) = app(window) else { return };
     if app.carried.as_ref().is_some_and(|old| old.0 == note && old.1 == tilt) {

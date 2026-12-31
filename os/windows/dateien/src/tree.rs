@@ -26,7 +26,7 @@ pub struct Side {
     /// Ein Tag: seine Farbe und wie viele ihn haben
     pub mark: Option<(u32, usize)>,
 }
-/// Überschrift über den Tags
+/// Der eine Eintrag, unter dem alle Tags stehen. Ab Werk ist er zu, sonst wird die Leiste mit vielen Tags unübersichtlich.
 const TAGS: &str = "Tags";
 /// Name, und ob darin noch Ordner sind
 type Inner = Vec<(Path, bool)>;
@@ -51,11 +51,19 @@ pub struct Tree {
     pub scroll: i32,
     /// Tags und wie oft es sie gibt, `None` = ausgeblendet
     pub tags: Option<Vec<(ordner::tags::Tag, usize)>>,
+    /// Sind sie aufgeklappt?
+    pub tags_open: bool,
     /// Wofür das offene Menü gilt
     pub picked: Path,
     pub tag: String,
     /// Worüber Gezogenes gerade steht, und seit wann
     over: Option<(usize, u64)>,
+}
+impl Side {
+    /// Der Eintrag „Tags“ selbst
+    pub fn is_tags(&self) -> bool {
+        matches!(&self.place, Place::Tagged(query) if query.is_empty())
+    }
 }
 impl Tree {
     fn grow(&self, all: &mut Vec<Side>, section: Option<&'static str>, name: String, path: &Path, depth: i32, pinned: bool, inner: bool) {
@@ -73,15 +81,18 @@ impl Tree {
     }
     fn rows(&self) -> Vec<Side> {
         let mut all = vec![Side { section: None, name: Place::Start.title(), place: Place::Start, depth: 0, pinned: false, open: None, mark: None }];
+        if let Some(tags) = self.tags.as_ref().filter(|tags| !tags.is_empty()) {
+            all.push(Side { section: None, name: TAGS.into(), place: Place::Tagged(String::new()), depth: 0, pinned: false, open: Some(self.tags_open), mark: None });
+            for (tag, count) in tags.iter().filter(|_| self.tags_open) {
+                all.push(Side { section: None, name: tag.name.clone(), place: Place::Tagged(ordner::tags::searched(&tag.name)), depth: 1, pinned: false, open: None, mark: Some((tag.color, *count)) });
+            }
+        }
         for (at, path) in self.pins.iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Angeheftet"), Place::Folder(path.clone()).title(), path, 0, true, true);
         }
         let (far, near): (Vec<_>, Vec<_>) = self.drives.iter().partition(|drive| self.far.contains(&drive.0));
         for (at, (path, title)) in near.into_iter().enumerate() {
             self.grow(&mut all, (at == 0).then_some("Dieser PC"), title.clone(), path, 0, false, true);
-        }
-        for (at, (tag, count)) in self.tags.iter().flatten().enumerate() {
-            all.push(Side { section: (at == 0).then_some(TAGS), name: tag.name.clone(), place: Place::Tagged(ordner::tags::searched(&tag.name)), depth: 0, pinned: false, open: None, mark: Some((tag.color, *count)) });
         }
         all.push(Side { section: Some("Netzwerk"), name: Place::Network.title(), place: Place::Network, depth: 0, pinned: false, open: None, mark: None });
         for (path, title) in far {
@@ -190,6 +201,9 @@ pub unsafe fn changed(window: u64, path: &Path) {
 }
 pub unsafe fn toggle(window: u64, at: usize) {
     let Some(app) = app(window) else { return };
+    if app.side.get(at).is_some_and(Side::is_tags) {
+        return labels::fold(app);
+    }
     let Some((path, pinned, Some(open))) = app.side.get(at).and_then(|one| Some((one.place.folder()?.clone(), one.pinned, one.open))) else { return };
     if open {
         app.tree.open.remove(&(pinned, path));
@@ -264,6 +278,7 @@ pub unsafe fn context(window: u64, at: usize) {
         app.tree.tag = app.side[at].name.clone();
     }
     let all = match place.folder() {
+        None if app.side[at].is_tags() => labels::heading(app),
         None if matches!(place, Place::Tagged(_)) => labels::context(app),
         None if place == Place::Start => vec![Line::on(Action::Start, "Öffnen", "", false), Line::on(Action::NewTab, "In neuem Tab öffnen", "", false)],
         None if place == Place::Network => vec![Line::on(Action::Network, "Öffnen", "", false), Line::GAP, Line::on(Action::Connect, "Verbinden …", "", false)],
@@ -326,14 +341,12 @@ impl App {
         ui.clip(Some(area));
         ui.fill(area, FRAME);
         // Steht ein Ordner zweimal da, gilt die Stelle beim Laufwerk.
-        let here = self.side.iter().rposition(|one| one.place.same(&self.pane().place));
+        let here = self.side.iter().rposition(|one| one.place.same(&self.pane().place))
+            .or_else(|| self.side.iter().position(|one| one.is_tags() && matches!(self.pane().place, Place::Tagged(_))));
         let mut y = area.top + EDGE - self.tree.scroll;
         for (i, one) in self.side.iter().enumerate() {
             if let Some(section) = one.section {
                 ui.text(Rect::sized(area.left + 14, y, area.width() - 24, LINE), MUTED, section);
-                if section == TAGS {
-                    labels::plus(ui, Rect::sized(area.left, y, area.width() - 9, LINE));
-                }
                 y += LINE;
             }
             let place = Rect::sized(area.left + 8, y, area.width() - 17, LINE);
@@ -365,6 +378,7 @@ impl App {
             let tile = |color, lines| ui.sign_in(&Rect::sized(left + 19, y - LINE + 5, 22, 22), color, lines);
             match one.place.folder() {
                 _ if one.mark.is_some() => ui.picture(Rect::sized(left + 23, y - LINE + 9, 14, 14), back, |canvas| canvas.rounded(&Rect::sized(0, 0, 14, 14), 5, one.mark.map_or(0, |mark| mark.0))),
+                None if one.is_tags() => tile(labels::COLOR, labels::SIGN),
                 None if one.place == Place::Start => tile(ACCENT, art::HOME),
                 None if one.place == Place::Network => tile(net::COLOR, net::NET),
                 None => tile(CONTROL, art::BIN),
