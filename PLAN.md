@@ -1203,6 +1203,11 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Balken überall gleich rund:** Beim Speicher ist der gefüllte Teil abgerundet, das Ende des Rests nicht. Alle Balken im System durchsehen.
 - **Datum und Uhrzeit (gebaut am 25.12.2026):** Zeitzone, Uhr und Darstellung haben eigene Seiten, der Kalender steht vorn. Offen: Feiertage, Termine unter der Uhr, Kalender aus Konten.
 - **Standardprogramme (gebaut am 25.12.2026):** eine Zeile je Aufgabe, dahinter die Wahl. Ein anderes Programm wählt man seit dem 30.12.2026 aus einer Liste mit Symbolen und Suche (`einstellungen/src/pick.rs`), genauso einen Agenten und ein erlaubtes Programm. Beim Laden und Installieren läuft ein Balken durch, das Installieren schätzt er nach dem, was auf der Platte dazukommt. Installierte Browser werden erkannt und lassen sich als Standard setzen. Ein fehlender soll beim Wählen von der offiziellen Seite des Herstellers geladen und installiert werden, geprüft über TLS und die Unterschrift. **Gebaut:** Firefox, Chrome, Brave, Opera und Vivaldi. Firefox ist in der VM vom Klick bis „Installiert“ geprüft, die anderen noch nicht. Edge geht nicht, sein Installationsprogramm bestätigt nur Microsoft selbst.
+- **Deine Wahl gilt überall (Mini, 31.12.2026):** NyuOS drängt niemanden zu einem Browser, einer Suchmaschine, einem Cloud-Dienst oder einem Konto, auch nicht zu den eigenen Programmen. Ist ein Browser gewählt, geht jeder Link darin auf.
+  - **Geht schon:** Die Wahl steht in den Einstellungen, und das Startmenü öffnet das Web im gewählten Browser. Über die Schnittstelle von Windows kann sich kein Programm selbst zum Standard machen (`shell32/src/defaults.rs`). Die Suchmaschine lässt sich wählen, die Websuche abschalten. Ein Online-Konto braucht NyuOS nicht.
+  - **Offen, `microsoft-edge:`:** Manche Programme öffnen Links mit dieser Adresse, damit immer Edge aufgeht. NyuOS nimmt die echte Adresse heraus und öffnet sie im gewählten Browser, auch wenn Edge installiert ist. Nur `http` und `https` gehen so weiter, alles andere nicht.
+  - **Offen, Wahl schützen:** Der Eintrag `UserChoice` liegt in der Registry des Benutzers, dort könnte ihn ein Programm noch direkt ändern. Künftig ändern ihn nur die Einstellungen und „Öffnen mit“, und immer nach einem Klick.
+  - **Offen, prüfen:** Widgets, News, Mail, Mitteilungen und die Hilfe öffnen Links nur über den gewählten Browser. Ein Test wählt einen Browser und klickt sich durch alle Wege.
 - **Bedienungshilfen (Seite gebaut am 25.12.2026):** Größe und weniger Bewegung gehen. Seit dem 30.12.2026 zeigen zwei Tropfen in der eigenen Farbe oder in Rosa und Blau, wo gerade geschrieben wird (`desktop/caret.rs`, `NyuCaret`), ab Werk an. Browser mit Chromium melden die Stelle noch nicht, dafür fehlt `LresultFromObject`. Offen: mehr Kontrast, Lupe, größerer Zeiger, Tasten nacheinander, versehentliches Tippen, Zeiger per Ziffernblock, Vorlesen, Aufblinken bei Tönen, Zugang auf dem Anmeldebild.
 - **Konsole, Schrift und Farben (gebaut am 25.12.2026):** vier Farbschemata, eigene Farben, Größe (auch mit Strg und Mausrad) und Eingabemarke, sofort wirksam. Offen: weitere Schriften mit gleich breiten Zeichen.
 - **Verlauf im Systemmonitor für alles (Bild freigegeben am 24.12.2026):** Bisher zeigt er nur die CPU insgesamt. Dazu kommen jeder Kern einzeln, Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk. **Gebaut am 25.12.2026:** CPU (auch je Kern), Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk der letzten 15 Minuten auf einer Zeitachse. Die Grafikkarte erscheint nur mit eigenem Treiber.
@@ -4659,6 +4664,21 @@ Eine gespeicherte Einstellungsdatei (Abschnitt 1) kann bei der Installation gela
 - Messpunkte im Kernel. Optimiert wird nur, was gemessen wurde.
 
 Vergleich mit Windows immer in gleicher VM mit gleichen Tests: 10.000 kleine Dateien öffnen, 1.000 Prozesse starten, Audio-Verzögerung.
+
+### Schnell auch auf älteren Laptops (Mini, 31.12.2026)
+
+Viele ärgert, dass ihr PC mit 4 bis 8 GB Arbeitsspeicher träge ist und schon das Öffnen eines Ordners dauert. NyuOS soll darauf flüssig bleiben.
+
+- **Weniger drauf:** Jeder entfernt, was er nicht will (drei Stufen in Abschnitt 15). Das geht erst mit NyuPack. Weggelassenes läuft auch nicht im Hintergrund und lädt sich nicht von selbst nach.
+- **Das reicht allein nicht:** Auch was bleibt, muss sparsam sein. Gemessen werden in der VM mit 4 und 8 GB: belegter Arbeitsspeicher nach dem Anmelden, Zeit bis zum Schreibtisch, Zeit bis „Dateien“ offen ist und einen Ordner mit 10.000 Dateien zeigt.
+- Dieselben Messungen laufen mit Windows 11 in gleicher VM. Erst mit diesen Zahlen sagen wir nach außen, dass NyuOS schneller ist. Danach auf einem echten älteren Laptop.
+
+### KI nur, wo sie wirklich hilft (Mini, 31.12.2026)
+
+- Eine Funktion bekommt nur dann KI, wenn sie damit spürbar besser wird. Geht es mit einer einfachen Regel genauso gut, bleibt es bei der Regel.
+- KI drängt sich nicht auf: keine eigene Taste, kein Knopf in jedem Programm, keine Aufforderung. NyuOS geht auch ganz ohne.
+- Sie rechnet möglichst auf dem eigenen PC. Geht etwas ins Internet, fragt NyuOS vorher und sagt, was wohin geht.
+- Jede KI-Funktion lässt sich einzeln abschalten. Modelle werden nur geladen, wenn jemand die Funktion benutzen will.
 
 ### Sicherheit geht vor Tempo
 
