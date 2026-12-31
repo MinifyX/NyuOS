@@ -130,13 +130,15 @@ fn tasks() {
     let mut flow = sample(0, &FOLDERS);
     let mut when = |values: &[(&str, &str)]| {
         values.iter().for_each(|(name, value)| flow.node_mut(1).unwrap().set(name, value));
-        let task = Task::read(&plan::task(&flow, "Downloads", r"C:\Programme\Automationen.exe", 1_798_675_200).unwrap()).unwrap();
+        let task = Task::read(&plan::task(&flow, "Downloads", r"C:\Programme\Automationen.exe", None, 1_798_675_200).unwrap()).unwrap();
         assert!(task.commands[0].arguments == "/lauf \"Downloads\"" && task.source == plan::SOURCE);
         words::when(&task, 0)
     };
     assert!(when(&[]) == "Täglich um 20:00" && when(&[("Wann", "An Wochentagen"), ("Tage", "0"), ("Um", "7:05")]) == "Sonntags um 07:05");
     assert!(when(&[("Wann", "Alle 15 Minuten")]) == "Alle 15 Minuten", "{}", when(&[]));
-    assert!(plan::task(&sample(1, &FOLDERS), "USB", "x", 0).is_none() && Task::read(&plan::watcher("x").unwrap()).is_ok());
+    assert!(plan::task(&sample(1, &FOLDERS), "USB", "x", None, 0).is_none() && Task::read(&plan::watcher("x", None).unwrap()).is_ok());
+    // Sonst lehnt die Aufgabenplanung sie ab.
+    assert!(plan::watcher("x", Some("S-1-5-21-7")).unwrap().contains("<LogonTrigger>") && matches!(&Task::read(&plan::watcher("x", Some("S-1-5-21-7")).unwrap()).unwrap().triggers[0].when, aufgaben::When::Logon(Some(user)) if user == "S-1-5-21-7"));
 }
 #[test]
 fn lost_values() {

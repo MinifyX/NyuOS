@@ -21,7 +21,8 @@ pub fn watcher_path(user: &str) -> String {
     format!("{}\\{WATCHER}", folder(user))
 }
 /// Beschreibung für die Aufgabenplanung. `None`, wenn nicht sie, sondern der Aufpasser startet. `now` gilt an der Wand.
-pub fn task(flow: &Flow, file: &str, program: &str, now: i64) -> Option<String> {
+/// `owner`: Kennung des Kontos. Ohne Administratorrechte darf eine Aufgabe nur bei der eigenen Anmeldung starten.
+pub fn task(flow: &Flow, file: &str, program: &str, owner: Option<&str>, now: i64) -> Option<String> {
     let start = flow.start()?;
     let clock = read_clock(start.get("Um")).unwrap_or(0);
     let today = now.div_euclid(DAY) * DAY;
@@ -38,9 +39,9 @@ pub fn task(flow: &Flow, file: &str, program: &str, now: i64) -> Option<String> 
     };
     let repeats = (repeat > 0).then_some(Change::Repeat(repeat));
     let words = format!("/lauf \"{file}\"");
-    let all: alloc::vec::Vec<Change> = [Change::Start(plan, None), Change::Command(program, &words, ""), Change::Source(SOURCE)].into_iter().chain(repeats).collect();
+    let all: alloc::vec::Vec<Change> = [Change::Start(plan, owner), Change::Command(program, &words, ""), Change::Source(SOURCE)].into_iter().chain(repeats).collect();
     change(&fresh(), &all).ok()
 }
-pub fn watcher(program: &str) -> Option<String> {
-    change(&fresh(), &[Change::Start(Plan::Logon, None), Change::Command(program, "/wache", ""), Change::Source(SOURCE), Change::Setting("ExecutionTimeLimit", "PT0S")]).ok()
+pub fn watcher(program: &str, owner: Option<&str>) -> Option<String> {
+    change(&fresh(), &[Change::Start(Plan::Logon, owner), Change::Command(program, "/wache", ""), Change::Source(SOURCE), Change::Setting("ExecutionTimeLimit", "PT0S")]).ok()
 }

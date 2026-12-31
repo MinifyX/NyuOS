@@ -21,6 +21,8 @@ struct Inner {
     /// Gesetzt, wenn nichts mehr zu tun ist
     idle: u64,
     user: String,
+    /// Kennung des Kontos, `S-1-5-…`
+    owner: Option<String>,
 }
 pub struct Planner {
     inner: Arc<Inner>,
@@ -33,7 +35,7 @@ fn set(path: &str, text: &str) -> Result<(), u32> {
     plan::ask(plan::to(plan::SET, path).text(&text.encode_utf16().collect::<Vec<u16>>()).number(6)).map(drop)
 }
 /// `known`: was dieses Fenster schon eingetragen hat
-unsafe fn carry_out(user: &str, wanted: &Wanted, known: &mut BTreeMap<String, String>) -> Result<(), u32> {
+unsafe fn carry_out(Inner { user, owner, .. }: &Inner, wanted: &Wanted, known: &mut BTreeMap<String, String>) -> Result<(), u32> {
     let there = match plan::list(&folder(user), true) {
         Ok([_, tasks]) => tasks,
         Err(UNREACHABLE) => return Err(UNREACHABLE),
@@ -56,7 +58,7 @@ unsafe fn carry_out(user: &str, wanted: &Wanted, known: &mut BTreeMap<String, St
     }
     if wanted.watches {
         if !is_there(&guard) {
-            result = result.and(watcher(&sys::own_path()).map_or(Err(1), |text| set(&guard, &text)));
+            result = result.and(watcher(&sys::own_path(), owner.as_deref()).map_or(Err(1), |text| set(&guard, &text)));
         }
         if !Turn::is_taken(guard::NAME) {
             result = result.and(plan::ask(plan::to(plan::RUN, &guard).text(&[]).number(1)).map(drop));
@@ -80,14 +82,14 @@ unsafe extern "system" fn run(own: u64) -> u32 {
             sys::WaitForSingleObject(inner.wake, u32::MAX);
             continue;
         };
-        if let Err(code) = carry_out(&inner.user, &wanted, &mut known) {
+        if let Err(code) = carry_out(&inner, &wanted, &mut known) {
             *inner.said.lock() = Some(if code == UNREACHABLE { "Die Aufgabenplanung antwortet nicht. Von selbst läuft gerade nichts.".into() } else { format!("Das ließ sich nicht einplanen. Fehler 0x{code:08x}") });
         }
     }
 }
 impl Planner {
     pub unsafe fn start() -> Self {
-        let inner = Arc::new(Inner { wanted: Mutex::new(None), said: Mutex::new(None), wake: sys::CreateEventW(0, 0, 0, null()), idle: sys::CreateEventW(0, 1, 0, null()), user: rahmen::variable("USERNAME") });
+        let inner = Arc::new(Inner { wanted: Mutex::new(None), said: Mutex::new(None), wake: sys::CreateEventW(0, 0, 0, null()), idle: sys::CreateEventW(0, 1, 0, null()), user: rahmen::variable("USERNAME"), owner: sys::own_sid() });
         let own = Box::into_raw(Box::new(inner.clone()));
         let thread = sys::CreateThread(0, 0, run, own as u64, 0, 0);
         if thread == 0 { drop(Box::from_raw(own)) } else { CloseHandle(thread); }
@@ -101,7 +103,7 @@ impl Planner {
         let program = sys::own_path();
         let tasks: Vec<(String, String, String)> = ready().filter_map(|auto| {
             let start = auto.flow.start()?;
-            Some((path(user, &auto.file), format!("{:?} {:?}", start.kind, start.values), task(&auto.flow, &auto.file, &program, now)?))
+            Some((path(user, &auto.file), format!("{:?} {:?}", start.kind, start.values), task(&auto.flow, &auto.file, &program, self.inner.owner.as_deref(), now)?))
         }).collect();
         let mut brief: Vec<(String, String)> = tasks.iter().map(|one| (one.0.clone(), one.1.clone())).collect();
         if watches {

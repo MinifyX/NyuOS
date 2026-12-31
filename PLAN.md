@@ -1748,7 +1748,7 @@ Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig
 4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetTimeFormat`, `GetNumberFormat`, `GetCurrencyFormat` und `GetCalendarInfo` kennen 60 Sprachen mit Land, fertig am 31.12.2026. Andere Kalender als der gregorianische fehlen, und die Oberfläche selbst gibt es nur auf Deutsch
 5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`. Fertig am 31.12.2026: `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
 6. **Fehler abfangen:** `_set_se_translator`, `signal`, fertig am 31.12.2026
-7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`
+7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`, fertig am 31.12.2026
 8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen
 
 Danach die großen ehrlichen Lücken: Direct3D und DXGI, Media Foundation, `SendInput` und Raw Input, `DwmSetWindowAttribute`, WebSockets in WinHTTP, `Cred*`, Eingabemethoden, Typbibliotheken.
