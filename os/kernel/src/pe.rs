@@ -33,6 +33,7 @@ const DOT_NET: usize = 14;
 
 pub struct Image {
     pub base: u64,
+    pub size: u64,
     pub entry: u64,
     pub stack: u64,
     /// Normales Windows-Programm. Um Importe und alles Weitere kümmert sich `ntdll`.
@@ -162,7 +163,8 @@ pub fn is_console(file: &dyn Source) -> Result<bool, Status> {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     /// `fixed`: auch eines, das nur an seiner Wunschadresse läuft. `base`: Ist dort Platz, soll es dort liegen.
-    Program { fixed: bool, base: Option<u64> },
+    /// `clear`: Anfang und Größe eines Platzes, der frei bleiben soll.
+    Program { fixed: bool, base: Option<u64>, clear: Option<(u64, u64)> },
     /// Die `ntdll`, die selbst keine andere Bibliothek braucht. `entry`: Ist dort Platz, soll ihr Einstieg dort liegen.
     First { entry: Option<u64> },
     /// Jede andere. Um Importe und Speicher je Thread kümmert sich dann die `ntdll`.
@@ -268,7 +270,15 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let base = if let Some(base) = wanted {
         base
     } else if length != 0 {
-        space.reserve_random(size)?
+        let clear = match kind {
+            Kind::Program { clear, .. } => clear.filter(|&(at, size)| space.reserve_at(at, size).is_ok()),
+            _ => None,
+        };
+        let base = space.reserve_random(size);
+        if let Some((at, _)) = clear {
+            space.release(at)?;
+        }
+        base?
     } else if matches!(kind, Kind::Program { fixed: false, .. }) {
         return Err(Status::CONFLICTING_ADDRESSES);
     } else {
@@ -337,7 +347,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     // Damit das Programm seine tatsächliche Adresse auch im Kopf findet.
     space.write(base + place as u64, &base.to_le_bytes()[..if is_32 { 4 } else { 8 }])?;
     let stack = wide(file, optional + 72)?;
-    Ok(Image { base, entry: base + entry, stack, needs_library, is_32 })
+    Ok(Image { base, size, entry: base + entry, stack, needs_library, is_32 })
 }
 
 /// Eintrag einer Liste fester Adressen: Stelle in der Seite und wie breit sie ist, 0 bei Füllwerten

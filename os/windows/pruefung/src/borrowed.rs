@@ -64,7 +64,9 @@ pub unsafe fn child(rest: &str) -> u32 {
 }
 /// Ein anderes Programm aus demselben Ordner findet die `ntdll` dort, wo sie auch beim Starter liegt. Die Sandbox der Browser rechnet
 /// damit. Unter Windows liegt sie überall gleich, bei uns nicht: Aus einem fremden Ordner weiß niemand, wo sie beim Starter ist.
-pub unsafe fn near() {
+/// Liefert, wie viele Millisekunden es gedauert hat.
+pub unsafe fn near() -> u64 {
+    let since = crate::api::GetTickCount64();
     let (mut own, mut folder) = ([0u16; 300], [0u16; 300]);
     let length = GetModuleFileNameW(0, own.as_mut_ptr(), 300) as usize;
     let end = GetTempPathW(300, folder.as_mut_ptr()) as usize;
@@ -75,12 +77,16 @@ pub unsafe fn near() {
     for path in [&one, &other] {
         assert!(CopyFileW(own[..=length].as_ptr(), wide(path).as_ptr(), 0) != 0, "{path}: {}", GetLastError());
     }
-    assert!(ask(&one, &format!("nachbar frage {other}")) == 1, "die ntdll liegt beim Nachbarn woanders");
+    // Oft genug, denn mit 32 Bit war der Platz nur manchmal schon vergeben.
+    for round in 0..20 {
+        assert!(ask(&one, &format!("nachbar frage {other}")) == 1, "die ntdll liegt beim Nachbarn woanders, Runde {round}");
+    }
     assert!(ask(&one, &format!("nachbar {:x}", library())) == 0, "die ntdll liegt auch bei Fremden gleich");
     for path in [&one, &other] {
         DeleteFileW(wide(path).as_ptr());
     }
     RemoveDirectoryW(wide(&folder).as_ptr());
+    (crate::api::GetTickCount64() - since) as u64
 }
 
 pub unsafe fn run() -> String {

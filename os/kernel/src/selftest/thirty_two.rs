@@ -480,7 +480,7 @@ pub fn run() {
 fn files() {
     use Status as S;
     let good = image(&raw const p32_rechnen, Look::default());
-    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None }).map(|image| image.base);
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None, clear: None }).map(|image| image.base);
     let bases: Vec<_> = (0..8).map(|_| load(&good).ok().unwrap()).collect();
     assert!(bases.iter().all(|&base| base < 0x7ffe_0000) && bases.iter().any(|&base| base != bases[0]), "{bases:x?}");
     for (what, at, value, wanted) in [

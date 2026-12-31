@@ -455,7 +455,6 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
-            borrowed::near();
             same(&embedded::run(), include_str!("embedded.txt"));
             same(&panes::run(), include_str!("panes.txt"));
             same(&music::run(), include_str!("music.txt"));
@@ -474,6 +473,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
             say!("Kleinigkeiten: OK");
+        }
+        "nachbarn" => {
+            let took = borrowed::near();
+            say!("Nachbarn: OK ({took} ms)");
         }
         "drucken" => papers::run(),
         "zeichnen" => {

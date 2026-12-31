@@ -497,7 +497,7 @@ fn address_space() -> Result<(), alloc::string::String> {
 
 /// Beschädigte Programmdateien werden mit dem richtigen Grund abgelehnt.
 fn broken_files() {
-    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None });
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None, clear: None });
     let get = |at: usize| u32::from_le_bytes(ATTACK[at..at + 4].try_into().unwrap()) as usize;
     let header = get(0x3c);
     let (optional, directories) = (header + 24, header + 24 + 112);
@@ -545,9 +545,9 @@ fn broken_files() {
     assert!(load(&fixed).ok().unwrap().base == preferred);
     let mut space = Space::new().unwrap();
     space.reserve_at(preferred, PAGE).unwrap();
-    assert!(pe::load(&&fixed[..], &mut space, pe::Kind::Program { fixed: true, base: None }).err() == Some(S::CONFLICTING_ADDRESSES));
+    assert!(pe::load(&&fixed[..], &mut space, pe::Kind::Program { fixed: true, base: None, clear: None }).err() == Some(S::CONFLICTING_ADDRESSES));
     // Und wer zufällige Adressen verlangt, bekommt so eines gar nicht erst.
-    assert!(pe::load(&&fixed[..], &mut Space::new().unwrap(), pe::Kind::Program { fixed: false, base: None }).err() == Some(S::CONFLICTING_ADDRESSES));
+    assert!(pe::load(&&fixed[..], &mut Space::new().unwrap(), pe::Kind::Program { fixed: false, base: None, clear: None }).err() == Some(S::CONFLICTING_ADDRESSES));
     drop(space);
     assert!(load(ATTACK).ok().unwrap().base != load(ATTACK).ok().unwrap().base);
 

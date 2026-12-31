@@ -115,6 +115,8 @@ pub struct Process {
     /// Einstieg der `ntdll`. Dort beginnen alle Threads von Windows-Programmen, und dort
     /// kommen ihre Ausnahmen an. `None` bei Programmen, die direkt den Kernel benutzen.
     library: Option<u64>,
+    /// Ihr Anfang und ihre Größe
+    library_place: Option<(u64, u64)>,
     /// Hier liegt das Programm selbst.
     base: u64,
     pub started: SystemTime,
@@ -399,13 +401,14 @@ impl Process {
         // Nicht im Ordner des Systems, sonst wüsste jedes Programm von dort, wo sie bei dem Dienst liegt, der es gestartet hat.
         let near = scheduler::program().map(|thread| thread.process.clone()).filter(|maker| token.level() <= maker.token.level());
         let same = near.clone().filter(|maker| maker.program.is_same_file(&program));
-        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base) };
+        let is_apart = plan.file.file().is_none_or(|file| [false, true].iter().any(|&is_32| pe::is_from_system(file, is_32)));
+        let near = near.filter(|maker| same.is_some() || !is_apart && maker.program.is_beside(&program));
+        // Mit 32 Bit liegt alles dicht beieinander, da könnte das Programm sonst gerade dort landen, wo die `ntdll` hinsoll.
+        let clear = near.as_ref().and_then(|maker| maker.library_place);
+        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
         let image = pe::load(plan.file, &mut space, kind)?;
         checked.holds(plan.file)?;
-        let is_apart = plan.file.file().is_none_or(|file| [false, true].iter().any(|&is_32| pe::is_from_system(file, is_32)));
-        let near = near.filter(|maker| {
-            same.is_some() || !is_apart && maker.block_32.is_some() == image.is_32 && maker.program.is_beside(&program)
-        });
+        let near = near.filter(|maker| maker.block_32.is_some() == image.is_32);
         let library = match image.needs_library {
             true => {
                 let path: Vec<u16> = if image.is_32 { LIBRARY_32 } else { LIBRARY }.encode_utf16().collect();
@@ -413,9 +416,9 @@ impl Process {
                 let missing = if image.is_32 { Status::INVALID_IMAGE_FORMAT } else { Status::DLL_NOT_FOUND };
                 let file = fat::open(&path).map_err(|_| missing)?;
                 let checked = shield::check(&file, Some(&plan.token))?;
-                let entry = pe::load(&file, &mut space, pe::Kind::First { entry: near.and_then(|maker| maker.library) })?.entry;
+                let library = pe::load(&file, &mut space, pe::Kind::First { entry: near.and_then(|maker| maker.library) })?;
                 checked.holds(&file)?;
-                Some(entry)
+                Some(library)
             }
             false => None,
         };
@@ -511,7 +514,8 @@ impl Process {
             space: Mutex::new(Some(space)),
             block,
             block_32,
-            library,
+            library: library.as_ref().map(|image| image.entry),
+            library_place: library.as_ref().map(|image| (image.base, image.size)),
             base: image.base,
             started: SystemTime::now(),
             ended: AtomicU64::new(0),
