@@ -46,6 +46,27 @@ def sounds():
     return "".join(f'<h4>{{{{{german}||{english}}}}}</h4><div>{"".join(row(*one) for one in group.items())}</div>' for german, english, group in SOUNDS), len(names)
 
 
+ARROW = '<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M100 34L100 128M62 92L100 130L138 92M42 166L158 166"/></svg>'
+
+
+def singles(english):
+    """Jeder Klang einzeln zum Anhören und Laden. Was lange läuft, steht vorn, das nimmt man am ehesten als Wecker oder Klingelton."""
+    names = dict(re.findall(r'\n    \("([^"]+)", "([^"]+)"\)', (CODE.parent.parent / "nt/src/sounds.rs").read_text("utf-8").split("pub const FILES")[1].split("];")[0]))
+    code = (CODE / "sign.rs").read_text("utf-8")
+    play, kinds = sign("PLAY", code), {6: ("Wecker", "Alarm"), 7: ("Klingelton", "Ringtone")}
+    out = []
+    for at in (6, 7, *range(6)):
+        *title, group = SOUNDS[at]
+        rows = ""
+        for key, foreign in group.items():
+            name = foreign if english else re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])
+            file = " ".join(("NyuOS", *([kinds[at][english]] if at in kinds else []), name.replace(",", "")))
+            rows += (f'<div><button type="button" data-ton="/laden/klang/{key}.mp3">{play}<span>{name}</span></button>'
+                     f'<a href="/laden/klang/{key}.m4a" download="{file}.m4a" aria-label="{name}{" download" if english else " herunterladen"}">{ARROW}</a></div>')
+        out.append(f'<details{" open" if at == 6 else ""}><summary>{title[english]}</summary><div class="einzeln">{rows}</div></details>')
+    return "".join(out)
+
+
 def number(value):
     return f"{value:.1f}".rstrip("0").rstrip(".")
 
