@@ -546,6 +546,16 @@ Darauf bauen auf:
 - **WLAN teilen:** In den Einstellungen unter Netzwerk zeigt „Teilen“ das Passwort und einen QR-Code zum Scannen, vorher bestätigt man sich mit PIN oder Kennwort. Das geht bei jedem WLAN mit gemeinsamem Passwort, auch wenn der PC zu einer Domäne gehört. Meldet man sich im WLAN mit eigenem Benutzernamen an (WPA-Enterprise), gibt es kein „Teilen“, denn das sind persönliche Zugangsdaten.
 - **Zeitserver im eigenen Netz:** Nennt der Router einen per DHCP (Option 42, bei IPv6 Option 56), nimmt „Automatisch“ ihn in Domänen- und privaten Netzen von selbst. In öffentlichen Netzen wird er ignoriert, denn dort könnte ihn jeder unterschieben. Seine Zeit wird gegen einen Server mit NTS wie die PTB geprüft, bei großer Abweichung gilt sie nicht.
 - **Fehlerberichte:** Abstürze und Protokoll an uns senden. Nur nach Zustimmung, mit Vorschau, und aus heißt aus.
+- **Bei der Entwicklung helfen (Mini, 31.12.2026):** Wer will, schickt uns ein paar Angaben über sein laufendes System, damit wir Fehler finden und NyuOS besser machen. Freiwillig, ab Werk aus, getrennt von den Fehlerberichten einschaltbar
+  - **Wofür:** nur um Fehler zu finden und zu beheben und um zu entscheiden, woran als Nächstes gearbeitet wird. Keine Profile, keine Werbung, kein Verkauf, keine Weitergabe. Das steht kurz neben dem Schalter und in den Datenschutzhinweisen
+  - **Was:** Fassung von NyuOS, Modell der Hardware und welche Treiber fehlen, Abstürze, Fehlercodes, Dauer von Start und Aufwachen, welche Windows-Funktionen Programmen fehlen, grob gezählt, welche Teile von NyuOS benutzt werden
+  - **Nie:** Dateien und ihre Namen, Texte, Suchen, Webseiten, Tasten, Konten, PC-Name, Netzwerke, Seriennummern und Standort. Namen fremder Programme nur, wenn man das eigens erlaubt
+  - **Kein Wiedererkennen:** keine feste Kennung. Die IP-Adresse wird nicht gespeichert. Selten Vorkommendes wird erst ausgewertet, wenn genug andere PCs dasselbe melden
+  - **Alles sichtbar:** „Was wird geschickt?“ zeigt den genauen Inhalt vor dem Senden, dazu eine Liste von allem, was schon hinausging. Der Code zum Sammeln und der Empfänger sind offen. Zusammengefasste Ergebnisse veröffentlichen wir
+  - **Fragen:** einmal am Ende der Ersteinrichtung mit zwei gleich großen Knöpfen, danach nie wieder von selbst. Ausschalten wirkt sofort und verwirft, was noch wartet. In einem Bereich einer Firma und im Büro wird nichts gesammelt
+  - **Passt zu „Kein Tracking“:** Ohne Zustimmung geht weiter nichts hinaus. Mit dem Einbau werden Webseite, README und „Sicherheit und Datenschutz“ im selben Zug genauer
+  - **Vorher klären:** eigener Server in der EU, wie lange etwas aufgehoben wird, Datenschutzhinweise von jemandem prüfen lassen, der sich damit auskennt
+  - **Schritte:** NU1 klickbarer Entwurf, NU2 Fehlerberichte, NU3 die übrigen Angaben
 
 Bis dahin entwickeln wir in der VM. Der echte PC ist wieder dran, wenn Netzwerk und die wichtigsten Funktionen stehen.
 
@@ -1342,7 +1352,7 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 
 **Fingerabdruckleser:** zuerst Geräte, die selbst vergleichen (Match-on-Chip), nach dem Vorbild von libfprint (LGPL). Windows-Treiber der Hersteller laufen in NyuOS nicht, es braucht je Chipfamilie einen eigenen Treiber. [Forscher haben 2023 drei Laptops überlistet](https://www.malwarebytes.com/blog/news/2023/11/windows-hello-fingerprint-authentication-can-be-bypassed-on-popular-laptops), indem ein USB-Gerät den Leser spielte. Nur Leser mit gesicherter Verbindung (SDCP) gelten daher als stark, die anderen entsperren nur.
 
-**Gesicht:** nur Kameras, die sich für Windows Hello ausweisen (`UVC-CPV2FaceAuth`) und ein Infrarotbild liefern, [mindestens 340 × 340 Punkte bei 15 Bildern je Sekunde](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-camera-implementation-guide#face-auth-profile-via-ms-os-descriptors). Manche weisen sich nur über den Treiber des Herstellers aus, dafür braucht es eine Liste. Eine gewöhnliche Webcam geht nie, auch nicht auf Wunsch. In vielen neuen Laptops hängt die Kamera nicht an USB, die gehen vorerst nicht.
+**Gesicht:** nur Kameras, die sich für Windows Hello ausweisen (`UVC-CPV2FaceAuth`) und ein Infrarotbild liefern, [mindestens 340 × 340 Punkte bei 15 Bildern je Sekunde](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-camera-implementation-guide#face-auth-profile-via-ms-os-descriptors). Manche weisen sich nur über den Treiber des Herstellers aus, dafür braucht es eine Liste. Eine gewöhnliche Webcam geht nie, auch nicht auf Wunsch (Mini, 31.12.2026 bestätigt), denn sie lässt sich zu leicht mit einem Foto oder Video täuschen. Zum Testen da: Logitech Brio (USB `046D:085E`). Vor dem Bau ist zu prüfen, wie sie ihr Infrarotbild meldet. In vielen neuen Laptops hängt die Kamera nicht an USB, die gehen vorerst nicht.
 
 - **Täuschung:** [2021 genügte eine nachgemachte USB-Kamera mit einem einzigen Infrarotbild](https://www.cyberark.com/resources/threat-research-blog/bypassing-windows-hello-without-masks-or-plastic-surgery). Es gilt deshalb nur die Kamera, mit der eingerichtet wurde, und nach dem Umstecken braucht es erst wieder PIN oder Kennwort. NyuOS schaltet die Infrarotlampe in zufälliger Folge und prüft, ob das Bild mitgeht, soweit die Kamera das zulässt
 - **Erkennung:** Kandidat ist [SFace (Apache 2.0)](https://huggingface.co/opencv/face_recognition_sface). Ob es mit Infrarotbildern gut genug ist, ist offen und vor dem Bau zu messen. Ziel sind höchstens 1 von 100.000 falsch Erkannten, wie es [Microsoft verlangt](https://learn.microsoft.com/windows/security/identity-protection/hello-for-business/#hardware-requirements). Wird das nicht erreicht, kommt es nicht
@@ -2593,7 +2603,7 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
 - **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
-  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt. Zum Testen da: HERO8 Black, wahrscheinlich auch eine HERO9 (Mini, 31.12.2026)
   - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
   - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
   - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
@@ -4085,6 +4095,8 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
+**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht „Heißt unter Windows Task-Manager“. Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
 ### Was durchsucht werden darf
@@ -5334,6 +5346,16 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 
 **Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
 
+**Cove: VMs und Container in einem (Mini, 31.12.2026):** eine Mischung aus Proxmox, Kata Containers und Firecracker, auf dem eigenen Hypervisor. Kommt mit ihm, also ganz weit hinten.
+
+- **Ein Programm für beides:** VMs und Container in einer Liste, mit denselben Knöpfen für Starten, Anhalten, Prüfpunkte, Netz, Speicher und Konsole. Server mit Hyper-V aus HV1 stehen in derselben Liste
+- **Jeder Container in einer eigenen kleinen VM,** mit eigenem kleinem Kern und nur den nötigsten Geräten. So reißt eine Lücke im Container nicht gleich den PC auf. Wer mehr Tempo braucht, lässt eigene, vertraute Container ohne VM auf der Linux-Schicht laufen
+- **Offene Formate:** Abbilder und Verzeichnisse nach OCI, dazu die Schnittstelle von Docker, damit `docker`, Compose und VS Code damit arbeiten. Docker Desktop wird dann für das meiste nicht mehr gebraucht
+- **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
+- **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
+- **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
+- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm, VC4 Schnittstelle von Docker, VC5 Bereiche in VMs
+
 ### Visualizer im Player (Mini, 30.12.2026)
 
 Wie früher im Windows Media Player, aber modern, so wie bei NCS.
@@ -5451,6 +5473,40 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 1. Startmenü, Zählen der Fehlstarts und abgesicherter Start. Das geht schon in der VM.
 2. Mit 8.2 und 8.3: Partition, Rettungsstick, vorige Fassung, Start reparieren, Zurücksetzen, Windows daneben.
 3. Danach Wiederherstellungspunkte, Sicherungen, Virensuche und Hilfe aus dem Netz.
+
+### Getrennte Bereiche: Spielen, Büro und Homeoffice (Mini, 31.12.2026)
+
+Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jeder Mod Zugriff auf alles, was man selbst lesen darf. NyuOS trennt das, mit einem Konto und einem Schreibtisch.
+
+- **Bereiche:** Man legt einmal fest, was ins Büro gehört, etwa Buchhaltung, Banking und Mail. Spiele, Mods und Launcher kommen von selbst nach „Spielen“. Fenster eines Bereichs haben einen farbigen Rand, den der Kernel zeichnet und kein Programm nachmachen kann
+- **Der Kernel trennt je Bereich:**
+  - **Dateien:** Was zu einem anderen Bereich gehört, gibt es für ein Programm gar nicht, auch nicht im Dateinamen
+  - **Bildschirm und Tasten:** Andere Bereiche sehen nur eine leere Fläche und lesen keine Eingaben mit
+  - **Zwischenablage und Ziehen:** Kopiertes bleibt im Bereich, bis man es freigibt
+  - **Speicher, Prozesse und Netzwerk:** kein Zugriff auf fremde Prozesse, eigene Regeln der Firewall
+  - **Browser:** eigenes Profil mit eigenen Cookies, ohne die Erweiterungen aus einem anderen Bereich
+- **Für Rechnungen:**
+  - Tauscht ein Programm eine kopierte IBAN aus, warnt NyuOS. Hat ein bekannter Absender plötzlich eine andere Kontonummer, sagt „Mail“ es dazu
+  - Anhänge öffnen sich zuerst abgeschottet, ohne Netzwerk und ohne andere Dateien
+  - Ältere Fassungen werden von selbst gesichert, und kein Programm kann sie löschen
+- **Homeoffice auf dem eigenen PC:** Eine Firma gibt einen fertigen Bereich vor. Man öffnet einen Link oder eine Datei, installiert wird auf dem PC nichts
+  - **Vor dem Start** steht da, von welcher Firma er kommt (signiert), was sie darin bestimmt und was sie sieht
+  - **Nichts Verstecktes (Mini, 31.12.2026):** Die Firma darf niemanden heimlich ausspähen können. Deshalb schreibt NyuOS die Liste selbst, aus den Rechten, die der Kernel durchsetzt, nicht aus einem Text der Firma
+    - Zwei Spalten beim Einrichten und jederzeit danach: „Das kann dieser Bereich“ und „Das kann er nicht“. Was nicht in der Liste steht, blockiert der Kernel
+    - Überwachung im Bereich, etwa Bildschirmfotos oder erfasste Zeiten, steht ganz oben. Solange sie läuft, zeigt die Leiste ein Zeichen, das kein Programm ausblenden kann
+    - Ändert die Firma etwas, stehen alt und neu nebeneinander. Mehr Rechte gelten erst nach einem Ja, weniger sofort
+    - Außerhalb ihres Bereichs kann sie nichts verlangen, auch nicht mit Zustimmung: keine privaten Dateien, Programme, Tasten, Kamera oder Mikrofon
+    - Ein Protokoll sagt, was der Bereich getan und was er an die Firma geschickt hat. Die Firma kann es nicht löschen
+    - Kommt ein Treiber, ein Stammzertifikat oder ein Dienst für den ganzen PC mit, startet der Bereich nicht. Zertifikate der Firma gelten nur darin
+  - **Die Firma bestimmt nur darin:** welche Programme laufen, ob Kopieren nach draußen, Drucken, USB und Bildschirmfotos gehen, wann er sich sperrt und welche Anmeldung er verlangt
+  - **VPN nur für diesen Bereich:** Nur seine Programme gehen durch das Netz der Firma. Fällt das VPN aus, geht aus ihm nichts nach draußen. Privates läuft nie darüber
+  - **Firmen-PC und Server** über den Remotedesktop darin, auch einzelne Programme
+  - **Firmendaten** liegen verschlüsselt für sich. Die Firma kann ihren Bereich sperren und löschen, nie den PC
+  - **Privat bleibt privat:** Die Firma sieht weder Dateien noch Programme, Verlauf oder Netzwerk außerhalb. Ein Klick entfernt den Bereich samt allen Daten
+  - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
+- **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
+- **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
+- **Schritte:** TB0 klickbarer Entwurf, TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
 
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
 
