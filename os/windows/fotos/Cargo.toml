@@ -12,7 +12,7 @@ test = false
 bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
 base = { path = "../base" }
-client = { path = "../client" }
+client = { path = "../client", features = ["auch-windows"] }
 gui = { path = "../gui" }
 grafik = { path = "../../grafik" }
 ordner = { path = "../../ordner" }

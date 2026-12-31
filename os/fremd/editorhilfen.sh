@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Übersetzt editor.c mit Visual Studio 2022. Aufruf aus fremd/: sh editor.sh
+# Übersetzt editorhilfen.c mit Visual Studio 2022. Aufruf aus fremd/: sh editorhilfen.sh
 set -e
 VS=$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/"*/VC/Tools/MSVC/* | tail -1)
 KIT="/c/Program Files (x86)/Windows Kits/10"
@@ -11,8 +11,8 @@ export PATH="$VS/bin/Hostx64/x64:$PATH" MSYS2_ARG_CONV_EXCL='*'
 SOURCE=$(pwd -W)
 WORK=$(mktemp -d)
 cd "$WORK"
-cl /nologo /O1 /MD /utf-8 /w "$SOURCE/editor.c" /link /Brepro /subsystem:console \
+cl /nologo /O1 /MD /utf-8 /w "$SOURCE/editorhilfen.c" /link /Brepro /subsystem:console \
     comctl32.lib comdlg32.lib shell32.lib gdi32.lib user32.lib advapi32.lib ole32.lib uuid.lib shlwapi.lib version.lib
-cp editor.exe "$SOURCE/"
+cp editorhilfen.exe "$SOURCE/"
 cd "$SOURCE"
 rm -r "$WORK"
