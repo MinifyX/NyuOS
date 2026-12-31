@@ -775,11 +775,12 @@ impl Call<'_> {
             }
             NtQuerySecurityObject => {
                 let [handle, parts, buffer, length, needed] = self.arguments()?;
-                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_)).then_some(object))? {
+                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_)).then_some(object))? {
                     Object::Pipe(end) => end.rights()?,
                     Object::File(file) => file.rights()?,
                     Object::Station(station) => station.rights(),
                     Object::Desk(desk) => desk.rights(),
+                    Object::Token(token) => security::Descriptor::clone(&token.guard()),
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }.bytes(parts as u32);
                 write(needed, rights.len() as u32)?;
@@ -816,8 +817,16 @@ impl Call<'_> {
                 if parts & DACL_SECURITY_INFORMATION != 0 {
                     access |= WRITE_DAC;
                 }
-                let file = self.get_file(handle, access)?;
+                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_)).then_some(object))?;
                 check_memory()?;
+                let file = match object {
+                    Object::File(file) => file,
+                    // Den Besitzer zu wechseln ginge noch nicht ehrlich, die Zugriffsliste schon.
+                    Object::Token(token) if parts == DACL_SECURITY_INFORMATION => {
+                        return token.set_guard(descriptor).and(DONE);
+                    }
+                    _ => return Err(Status::NOT_SUPPORTED),
+                };
                 file.set_rights(parts, security::read_descriptor(descriptor)?, &*self.who()?)?;
                 DONE
             }
@@ -4275,12 +4284,21 @@ impl Call<'_> {
         let access = if wanted as u32 == 0 { granted } else { object.access(wanted as u32)? };
         self.give_as(self.process(), target, object, access, flags as u32 & OBJ_INHERIT != 0)
     }
+    /// Hat jemand die Zugriffsliste des Tokens geändert, gilt auch sie.
+    fn guarded(token: &Token, who: &Token, object: &Object, wanted: u32) -> Result<u32, Status> {
+        let (open, granted) = (token.openable(who), object.access(wanted)?);
+        // Was einzeln verlangt ist, muss ganz da sein. Bei „alles, was geht“ zählt der Rest.
+        if object.access(wanted & !MAXIMUM_ALLOWED)? & !open != 0 || granted != 0 && granted & open == 0 {
+            return Err(Status::ACCESS_DENIED);
+        }
+        Ok(granted & open)
+    }
     /// `attributes`: nur `OBJ_INHERIT` zählt.
     fn open_process_token(&self, handle: u64, wanted: u64, attributes: u64, target: u64) -> Outcome {
         let process = self.get_process(handle, PROCESS_QUERY_LIMITED)?;
         check_memory()?;
         let object = Object::Token(process.token.clone());
-        let mut access = object.access(wanted as u32)?;
+        let mut access = Self::guarded(&process.token, &*self.who()?, &object, wanted as u32)?;
         // An fremden gibt es nur etwas anzusehen, außer man darf auch sonst alles mit dem Prozess.
         if !inspect::may_control(self.process(), &process) || process.token.level() > self.process().token.level() {
             if access & !(TOKEN_QUERY | READ_CONTROL) != 0 && wanted as u32 != MAXIMUM_ALLOWED {
@@ -4301,8 +4319,9 @@ impl Call<'_> {
             return Err(Status::ACCESS_DENIED);
         }
         check_memory()?;
-        let object = Object::Token(token);
-        let access = object.access(access as u32)?;
+        let who = if as_self as u8 == 0 { self.who()? } else { self.process().token.clone() };
+        let object = Object::Token(token.clone());
+        let access = Self::guarded(&token, &who, &object, access as u32)?;
         self.give_as(self.process(), target, object, access, attributes as u32 & OBJ_INHERIT != 0)
     }
     /// Ab jetzt handelt der Thread im Namen eines anderen, bei 0 wieder im eigenen.

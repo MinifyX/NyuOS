@@ -272,6 +272,8 @@ pub struct Token {
     /// Zugriffsliste für neue Objekte, so wie das Programm sie gab. `None`: noch nie geändert, darin `None`: ausdrücklich keine.
     /// Sie wird nur gemerkt und weitergegeben. Was neue Objekte schützt, bestimmt hier [`Maker`], und der ist strenger.
     usual: SpinLock<Option<Option<Arc<[u8]>>>>,
+    /// Wer dieses Token öffnen darf, wenn es jemand geändert hat. Das kommt zu dem dazu, was sonst gilt, und gibt nie mehr frei.
+    guard: SpinLock<Option<Arc<Descriptor>>>,
     number: AtomicU64,
     /// Nummer der letzten Änderung
     changed: AtomicU64,
@@ -285,7 +287,7 @@ impl Clone for Token {
         Token { user: self.user.clone(), groups: self.groups.clone(), denied: self.denied.clone(), limits: self.limits.clone(),
             level: AtomicU32::new(self.level()), container: self.container.clone(), strict: AtomicBool::new(self.is_strict()),
             privileges: SpinLock::new(self.privileges()),
-            usual: SpinLock::new(self.usual.lock().clone()), number: AtomicU64::new(next_number()), changed: AtomicU64::new(self.changed.load(Relaxed)), ..*self }
+            usual: SpinLock::new(self.usual.lock().clone()), guard: SpinLock::new(None), number: AtomicU64::new(next_number()), changed: AtomicU64::new(self.changed.load(Relaxed)), ..*self }
     }
 }
 impl PartialEq for Token {
@@ -311,7 +313,7 @@ impl Token {
             container: None,
             strict: AtomicBool::new(false),
             acting: None,
-            usual: SpinLock::new(None),
+            usual: SpinLock::new(None), guard: SpinLock::new(None),
             number: AtomicU64::new(next_number()),
             changed: AtomicU64::new(next_number()),
         }
@@ -350,6 +352,29 @@ impl Token {
         // Das alte wird erst nach der Sperre frei.
         let _old = core::mem::replace(&mut *self.usual.lock(), new);
         Ok(())
+    }
+    /// Wer es öffnen darf, ab Werk der Benutzer, seine Administratoren, das System und der Container darin
+    pub fn guard(&self) -> Arc<Descriptor> {
+        let own = self.guard.lock().clone();
+        own.unwrap_or_else(|| {
+            let who = [Some(self.user.clone()), self.is_admin().then(Sid::admins), Some(Sid::system()), self.container.as_ref().map(|container| container.sid.clone())];
+            Arc::new(Descriptor::mixed(self.user.clone(), who.into_iter().flatten().map(|sid| (0, TOKEN_ALL, sid))))
+        })
+    }
+    /// Übernimmt die Zugriffsliste aus dem SECURITY_DESCRIPTOR eines Programms.
+    pub fn set_guard(&self, descriptor: u64) -> Result<(), Status> {
+        let new = read_descriptor_for(descriptor, map_token_rights)?;
+        let mut rights = Descriptor::clone(&self.guard());
+        rights.replace(nt::DACL_SECURITY_INFORMATION, &new)?;
+        rights.check()?;
+        let _old = self.guard.lock().replace(Arc::new(rights));
+        Ok(())
+    }
+    /// Was `who` nach einer geänderten Liste darf. Ohne eine spricht nichts dagegen.
+    pub fn openable(&self, who: &Token) -> u32 {
+        const LOOK: u32 = 0x2_0008;
+        let own = self.guard.lock().clone();
+        own.map_or(u32::MAX, |rights| rights.allowed_of(who, self.level(), LOOK, LOOK, TOKEN_ALL))
     }
     /// Derselbe Benutzer mit den Rechten eines Administrators.
     pub fn elevated(mut self) -> Self {
@@ -500,12 +525,18 @@ impl Token {
         self.container.as_ref().is_some_and(|own| own.sid == outer.sid && own.agent == outer.agent && own.abilities.iter().all(|one| outer.abilities.contains(one)))
             && (self.is_strict() || !other.is_strict())
     }
+    /// Steckt er wenigstens im selben Container, falls `other` in einem steckt? Zum Vertreten reicht das wie bei Windows, auch mit
+    /// anderen Fähigkeiten: An so ein Token kommt von innen nur, wem es jemand von außen gibt.
+    fn is_beside(&self, other: &Token) -> bool {
+        let Some(outer) = &other.container else { return true };
+        self.container.as_ref().is_some_and(|own| own.sid == outer.sid && own.agent == outer.agent)
+    }
     /// Mit welcher Stufe ein Thread dieses Prozesses `other` vertreten darf. Die Regeln sind die von Windows:
     /// Mehr, als der Prozess darf, weist es nur aus.
     pub fn acting_as(&self, other: &Token) -> u32 {
         let wanted = other.acting.unwrap_or(IMPERSONATE);
         let fine = self.has(nt::SE_IMPERSONATE)
-            || self.user == other.user && other.level() <= self.level() && (self.limits.is_empty() || !other.limits.is_empty()) && other.is_inside(self);
+            || self.user == other.user && other.level() <= self.level() && (self.limits.is_empty() || !other.limits.is_empty()) && other.is_beside(self);
         if fine { wanted } else { wanted.min(IDENTIFY) }
     }
     /// Eine Kopie mit weniger Rechten: Gruppen, die nur noch verbieten, Privilegien, die wegfallen, und Einschränkungen.
@@ -568,6 +599,11 @@ impl Maker {
     }
 }
 
+/// Dasselbe für Tokens
+fn map_token_rights(mask: u32) -> u32 {
+    [(GENERIC_ALL, TOKEN_ALL), (GENERIC_READ, 0x2_001a), (GENERIC_WRITE, 0x2_01e0), (GENERIC_EXECUTE, 0x2_0000)].into_iter()
+        .filter(|&(general, _)| mask & general != 0).fold(mask & TOKEN_ALL, |mapped, (_, own)| mapped | own)
+}
 /// Übersetzt allgemeine Rechte in die für Dateien.
 pub fn map_file_rights(mask: u32) -> u32 {
     let mut mapped = mask & FILE_ALL;
@@ -815,6 +851,10 @@ fn put_place(bytes: &mut [u8], at: usize) {
 }
 
 fn parse_list(bytes: &[u8]) -> Result<Vec<Ace>, Status> {
+    parse_list_for(bytes, map_file_rights)
+}
+/// `map` macht aus den allgemeinen Rechten die der Objektart.
+fn parse_list_for(bytes: &[u8], map: fn(u32) -> u32) -> Result<Vec<Ace>, Status> {
     let short = |bytes: &[u8], at: usize| usize::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
     let head = bytes.get(..8).ok_or(Status::INVALID_ACL)?;
     let (size, count) = (short(head, 2), short(head, 4));
@@ -834,7 +874,7 @@ fn parse_list(bytes: &[u8]) -> Result<Vec<Ace>, Status> {
         list.push(Ace {
             kind: head[0],
             flags: head[1] & if head[1] & (TO_FILES | ONLY_INHERIT) == TO_FILES | ONLY_INHERIT { 0x1f | LATER } else { 0x1f },
-            mask: map_file_rights(mask),
+            mask: map(mask),
             sid: Sid::parse(&rest[8..size])?,
         });
         rest = &rest[size..];
@@ -924,13 +964,16 @@ fn read_places(address: u64) -> Result<(u16, [u64; 4]), Status> {
 }
 /// Liest beide Formen, mit Zeigern (absolute) und zusammenhängend (self-relative).
 pub fn read_descriptor(address: u64) -> Result<Partial, Status> {
+    read_descriptor_for(address, map_file_rights)
+}
+fn read_descriptor_for(address: u64, map: fn(u32) -> u32) -> Result<Partial, Status> {
     let (control, places) = read_places(address)?;
     let sid = |address: u64| if address == 0 { Ok(None) } else { read_sid(address).map(Some) };
     let has_list = control & HAS_LIST != 0;
     let list = match places[3] {
         // Zwischen den beiden Zugriffen kann das Programm die Größe geändert haben, sie
         // wird deshalb noch einmal aus der Kopie geprüft.
-        address if has_list && address != 0 => Some(parse_list(&read_list(address)?)?),
+        address if has_list && address != 0 => Some(parse_list_for(&read_list(address)?, map)?),
         _ => None,
     };
     let label = match places[2] {

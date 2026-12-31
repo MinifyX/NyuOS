@@ -1,0 +1,26 @@
+gewöhnlich, ohne Container: 1 0, vertritt 2
+gewöhnlich, ohne Container, niedrig: 1 0, vertritt 2
+gewöhnlich, derselbe: 1 0, vertritt 2
+gewöhnlich, derselbe mit Netz: 1 0, vertritt 2
+gewöhnlich, ein anderer: 1 0, vertritt 2
+im Container, ohne Container: 1 0, vertritt 1
+im Container, ohne Container, niedrig: 1 0, vertritt 1
+im Container, derselbe: 1 0, vertritt 2
+im Container, derselbe mit Netz: 1 0, vertritt 2
+im Container, ein anderer: 1 0, vertritt 1
+mit Netz, ohne Container: 1 0, vertritt 1
+mit Netz, ohne Container, niedrig: 1 0, vertritt 1
+mit Netz, derselbe: 1 0, vertritt 2
+mit Netz, derselbe mit Netz: 1 0, vertritt 2
+mit Netz, ein anderer: 1 0, vertritt 1
+streng, ohne Container: 1 0, vertritt 1
+streng, ohne Container, niedrig: 1 0, vertritt 1
+streng, derselbe: 1 0, vertritt 2
+streng, derselbe mit Netz: 1 0, vertritt 2
+streng, ein anderer: 1 0, vertritt 1
+streng mit Netz, ohne Container: 1 0, vertritt 1
+streng mit Netz, ohne Container, niedrig: 1 0, vertritt 1
+streng mit Netz, derselbe: 1 0, vertritt 2
+streng mit Netz, derselbe mit Netz: 1 0, vertritt 2
+streng mit Netz, ein anderer: 1 0, vertritt 1
+weg 0

@@ -1,22 +1,29 @@
-1 0: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000
+1 0: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000 [(0 f01ff Benutzer)(0 f01ff System)(0 f01ff Container)]
   noch einmal 1 nichts
   mit mehr 0 87
   ein anderer 0 87
   vertreten 0 1349
-1 2: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000
+1 2: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000 [(0 f01ff Benutzer)(0 f01ff System)(0 f01ff Container)]
   noch einmal 1 nichts
   mit mehr 0 87
   ein anderer 0 87
   vertreten 0 1349
 2 0: 1 Fehler 1346
 2 1: 1 Fehler 1346
-2 2: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000
+2 2: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000 [(0 f01ff Benutzer)(0 f01ff System)(0 f01ff Container)]
   noch einmal 1 nichts
   mit mehr 0 87
   ein anderer 0 87
   vertreten 0 1349
-2 3: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000
+2 3: 1 Art 1, vertritt [87], Container 1, streng [87], Stufe 1000 [(0 f01ff Benutzer)(0 f01ff System)(0 f01ff Container)]
   noch einmal 1 nichts
   mit mehr 0 87
   ein anderer 0 87
   vertreten 0 1349
+Liste [(0 f01ff Benutzer)(0 f01ff System)] [(0 f01ff Benutzer)(0 f01ff System)]
+ansehen 0 [(0 8 1-0)] 8:0 2:5 80:5 20000:0 60000:0 80000:5 f01ff:5 80000000:5 2000000:0
+lesen 0 [(0 2001a 1-0)] 8:0 2:0 80:5 20000:0 60000:0 80000:5 f01ff:5 80000000:0 2000000:0
+schreiben 0 [(0 201e0 1-0)] 8:5 2:5 80:0 20000:0 60000:0 80000:5 f01ff:5 80000000:5 2000000:0
+niemand 0 [] 8:5 2:5 80:5 20000:0 60000:0 80000:5 f01ff:5 80000000:5 2000000:0
+ohne 0 [1 keine] 8:0 2:0 80:0 20000:0 60000:0 80000:0 f01ff:0 80000000:0 2000000:0
+nur ansehen: [5] 5, danach neu [(0 f01ff Benutzer)(0 f01ff System)]

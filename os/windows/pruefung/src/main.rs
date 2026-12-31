@@ -99,6 +99,7 @@ mod rights;
 mod roaming;
 mod disguise;
 mod emblem;
+mod lent;
 mod level;
 mod typing;
 mod arrays;
@@ -463,6 +464,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&level::run(), include_str!("level.txt"));
             same(&disguise::run(), include_str!("disguise.txt"));
             same(&emblem::run(), include_str!("emblem.txt"));
+            same(&lent::run(), include_str!("lent.txt"));
             same(&typing::run(), include_str!("typing.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
             same(&embedded::run(), include_str!("embedded.txt"));

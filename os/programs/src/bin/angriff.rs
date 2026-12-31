@@ -4091,7 +4091,13 @@ unsafe fn contained(number: u64) -> u32 {
     let mut sibling = CONTAINER;
     sibling[9] += 1;
     for (container, count) in [(&sibling, 0), (&CONTAINER, 0), (&CONTAINER, 1)] {
-        assert!(low_box(own, container.as_ptr() as u64, count, [ABILITY.as_ptr() as u64, 4].as_ptr() as u64).is_err());
+        let found = low_box(own, container.as_ptr() as u64, count, [ABILITY.as_ptr() as u64, 4].as_ptr() as u64);
+        // Genau der, in dem es schon steckt: Wie bei Windows geht das gut, aber heraus kommt nichts.
+        if container == &CONTAINER && u64::from(count) == number {
+            assert!(found == Ok(0), "{number}: {found:?}");
+        } else {
+            assert!(found.is_err(), "{number} {count}: {found:?}");
+        }
     }
     let medium = [0x101u32, 0x1000_0000, 0x2000];
     expect!(NtSetInformationToken(own, TOKEN_INTEGRITY, [medium.as_ptr() as u64, 0x20].as_ptr().cast(), 16), PRIVILEGE_NOT_HELD);
