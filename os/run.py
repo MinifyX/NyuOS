@@ -55,7 +55,7 @@ TESTS = {
     "layouts": [OK, "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo zyß\nzyß\n", "echo zy\nzy\n"],
     # Lässt die Tastatur erkennen. Auf Probe gilt es nur, bis das Fenster zugeht, erst übernommen bleibt es.
     "erkennen": [OK, "echo zyß\nzyß\n", "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo 1yz\n1yz\n", "Tastatur 0627:0001: 407", "echo 2zy\n2zy\n", "echo 3yz\n3yz\n", *LATER],
-    # Die Hälfte der Prüfungen vor dem Tippen, sonst reicht auf einem ausgelasteten PC die Zeit nicht. Die andere läuft in „erkennen“ und „vorlage“.
+    # Die Hälfte der Prüfungen vor dem Tippen, sonst reicht auf einem ausgelasteten PC die Zeit nicht. Die andere läuft unter dem Namen ohne „-1“, ebenso bei „fruehtippen“.
     "erkennen-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     "vorlage-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     # Tauscht zwei Tastenkürzel, belegt eine freie Taste mit einem Programm und probiert beides aus.
@@ -63,7 +63,8 @@ TESTS = {
     # Stellt auf die Vorlage „macOS“ um. Danach kopiert ⌘C in „Dateien“, und in der Konsole bricht es nichts ab.
     "vorlage": [OK, "echo mac\nmac\n", "echo NyuOS\nNyuOS\n", *LATER],
     # Wer schon während des Starts tippt, darf Tastatur und Maus nicht lahmlegen.
-    "fruehtippen": [OK, "Hallo aus einem eigenen Prozess!"],
+    "fruehtippen": [OK, "Hallo aus einem eigenen Prozess!", *LATER],
+    "fruehtippen-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     "programme": [OK, "Test Grenzen: OK", "Test 32 Bit: OK", "Test Trennung: OK", "Test Programmdateien: OK",
                   "Test Gerechtigkeit: OK", "Test Fensterangriffe: OK", "Test Adressräume: OK",
                   "Test Aufräumen: OK", "Test Programme: OK"],
@@ -183,7 +184,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -1591,7 +1592,7 @@ def run_test(boot, name, broken_sector):
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
     vm = subprocess.Popen(
         command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
-                "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1') else 'normal'}",
+                "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1', 'fruehtippen', 'fruehtippen-1') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
                   if name in WITH_DISK else []),
@@ -1619,7 +1620,7 @@ def run_test(boot, name, broken_sector):
             text = log.read_text("utf-8", "replace") if log.exists() else ""
             if any(end in text for end in (OK, END, "Startfehler")):
                 break
-            if name == "fruehtippen" and text and "Maus:" not in text:
+            if name.startswith("fruehtippen") and text and "Maus:" not in text:
                 burst(port)
             else:
                 time.sleep(0.2)
