@@ -116,6 +116,10 @@ unsafe fn look(file: u64, (across, down): (u32, u32), rich: bool) -> Result<([u3
     }
     let more = rich && (bilder::webp::is_webp(&data) || bilder::tiff::is_tiff(&data));
     let (picture, paper, printed) = (jpeg::is_jpeg(&data) || png::is_png(&data) || more, rich && data.starts_with(b"PK\x03\x04"), rich && pdfblatt::is_pdf(&data));
+    // Wer nur kleine Bilder und Text kennt, bekommt keinen Quelltext einer PDF-Datei zu sehen.
+    if !rich && pdfblatt::is_pdf(&data) {
+        return Err(0);
+    }
     // So beginnen die alten Formate von Office und alles, was mit einem Kennwort geschützt ist.
     if rich && data.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]) {
         return Err(LOCKED);
