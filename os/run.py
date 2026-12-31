@@ -924,12 +924,13 @@ class Mouse:
         self.button(True, "wheel-up")
         self.button(False, "wheel-up")
 
-    def drag(self, *places):
+    def drag(self, *places, hold=False):
         self.move(*places[0])
         self.button(True)
         for place in places[1:]:
             self.move(*place)
-        self.button(False)
+        if not hold:
+            self.button(False)
 
 
 def use_window(port, relative, wait, path):

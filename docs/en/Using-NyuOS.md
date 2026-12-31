@@ -56,6 +56,8 @@ The ring around your picture fills with every digit, and the last one unlocks by
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
 
+Drag a window to the left or right edge and it takes half of the screen. In the corners it takes a quarter, at the top everything and at the bottom a third, depending on whether you let go on the left, in the middle or on the right. An area shows beforehand where it will land. Drag it away again and it has its old size. You can turn this off under "Bedienungshilfen" (Accessibility).
+
 A window you minimize flies into its icon in the bar and comes back from there. When you maximize it or snap it to an edge, it glides to its new place. If you prefer it calmer, turn on less motion under "Bedienungshilfen" (accessibility).
 
 ## Keyboard shortcuts
@@ -85,8 +87,8 @@ A window you minimize flies into its icon in the bar and comes back from there. 
 | Start + M | Minimize all windows to the bar |
 | Start + 1 to 9 | Program at that position in the bar |
 | Start + Left or Right | Window to half of the screen |
-| Start + Up | Maximize window |
-| Start + Down | Maximized window back to normal, normal window into the bar |
+| Start + Up | Maximize window, a half becomes the top quarter |
+| Start + Down | Maximized window back to normal, a half becomes the bottom quarter, normal window into the bar |
 | Start + Ctrl + T | Window stays in front of all others, again releases it |
 | Start + Shift + Left or Right | Window to the next screen |
 | Alt + Tab | To the previous window |

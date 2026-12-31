@@ -26,6 +26,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - „Klang bearbeiten“: macht aus einer Aufnahme (WAV oder FLAC) einen Klang fürs System. Es findet den Klang selbst, schneidet ihn zu, nimmt das Rauschen weg und gleicht die Lautstärke an
 - Effekte auf Hintergrundbild und Sperrbild malen: mit Zauberstab (nimmt ähnliche Farben), Pinsel oder Füller. Es gibt unter anderem Prisma, Wind, Wellen, Sterne, Schnee und Schein
 - Kontrollzentrum, dessen Kacheln man verschieben, herausnehmen und dazuholen kann
+- Fenster rasten beim Ziehen am Rand ein, mit Vorschau: Hälften, Viertel in den Ecken, oben ganz groß, unten Drittel
 - „Wach bleiben“ im Kontrollzentrum hält den Bildschirm für eine gewählte Zeit an, und Start+Strg+T lässt ein Fenster immer vorn
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten. Beim Kopieren, Verschieben und Löschen steht dort die Restzeit, auf Wunsch mit Verlauf
 - Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`

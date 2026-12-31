@@ -56,6 +56,8 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 
+Zieh ein Fenster an den linken oder rechten Rand, und es nimmt die Hälfte ein. In den Ecken ist es ein Viertel, oben die ganze Fläche und unten ein Drittel, je nachdem, ob du links, in der Mitte oder rechts loslässt. Vorher zeigt eine Fläche, wo es landet. Ziehst du es wieder weg, hat es seine alte Größe. Ausschalten kannst du das unter „Bedienungshilfen“.
+
 Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt beim Öffnen von dort zurück. Beim Vergrößern und beim Anordnen am Rand gleitet es an seinen neuen Platz. Wer es ruhiger mag, stellt unter „Bedienungshilfen“ weniger Bewegung ein.
 
 ## Tastenkürzel
@@ -85,8 +87,8 @@ Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt
 | Start + M | Alle Fenster in die Leiste |
 | Start + 1 bis 9 | Programm an dieser Stelle der Leiste |
 | Start + Links oder Rechts | Fenster auf die halbe Fläche |
-| Start + Hoch | Fenster groß |
-| Start + Runter | Großes Fenster wieder normal, normales Fenster in die Leiste |
+| Start + Hoch | Fenster groß, aus einer Hälfte wird das obere Viertel |
+| Start + Runter | Großes Fenster wieder normal, aus einer Hälfte wird das untere Viertel, normales Fenster in die Leiste |
 | Start + Strg + T | Fenster bleibt vor allen anderen, noch einmal löst es |
 | Start + Umschalt + Links oder Rechts | Fenster auf den nächsten Bildschirm |
 | Alt + Tab | Zum vorigen Fenster |
