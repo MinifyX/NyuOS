@@ -37,11 +37,34 @@ impl News {
         }
     }
 }
-/// Wie viel ein Installer geschafft hat, geschätzt daran, was er auf die Platte geschrieben hat. `expected` kommt aus der Größe des Pakets.
-/// Schreibt er mehr als gedacht, geht es immer langsamer weiter, ganz voll wird es erst am Ende.
-pub fn installed(written: u64, expected: u64) -> u32 {
+/// So viel liest und schreibt ein Installer insgesamt: Kopien seines Pakets, Prüfungen, das Ausgepackte und das fertige Programm. Gemessen.
+#[derive(Clone, Copy)]
+pub enum Needs {
+    /// Alles steckt im Paket. So viel Prozent seiner Größe werden es, auch bei späteren Fassungen.
+    OfPackage(u64),
+    /// Das Paket ist klein und lädt das Programm selbst nach. So viele MiB werden es.
+    Loads(u64),
+}
+impl Needs {
+    pub fn bytes(self, package: u64) -> u64 {
+        match self {
+            Needs::OfPackage(percent) => package * percent / 100,
+            Needs::Loads(size) => size << 20,
+        }
+    }
+    /// So viel Prozent des Ganzen macht das Laden aus. Der Rest ist das Installieren.
+    pub fn loading(self) -> u32 {
+        match self {
+            Needs::OfPackage(_) => 40,
+            Needs::Loads(_) => 5,
+        }
+    }
+}
+/// Wie viel ein Installer geschafft hat, geschätzt daran, was er auf dem Datenträger bewegt hat. Danach räumt er nur noch auf.
+/// Ist es mehr als gedacht, geht es immer langsamer weiter, ganz voll wird es erst am Ende.
+pub fn installed(moved: u64, expected: u64) -> u32 {
     let expected = expected.max(1);
-    (if written <= expected { written * 85 / expected } else { 97 - 12 * expected / written }) as u32
+    (if moved <= expected { moved * 95 / expected } else { 99 - 4 * expected / moved }) as u32
 }
 #[derive(Default)]
 pub struct Getting {
@@ -72,11 +95,11 @@ impl Getting {
     pub fn running(&self) -> Option<(usize, News)> {
         self.now.filter(|now| !matches!(now.1, News::Failed(_)))
     }
-    /// Laden und Installieren zusammen, von 0 bis 100. Laden dauert meistens länger.
-    pub fn whole(&self) -> u32 {
+    /// Laden und Installieren zusammen, von 0 bis 100. `loading` siehe `Needs`
+    pub fn whole(&self, loading: u32) -> u32 {
         match self.now {
-            Some((_, News::Percent(percent))) => percent * 6 / 10,
-            Some((_, News::Installing(percent))) => 60 + percent * 4 / 10,
+            Some((_, News::Percent(percent))) => percent * loading / 100,
+            Some((_, News::Installing(percent))) => loading + percent * (100 - loading) / 100,
             _ => 0,
         }
     }
@@ -97,7 +120,9 @@ mod tests {
         assert_eq!(getting.hear(round, News::Percent(43)), None);
         assert_eq!(getting.running(), Some((3, News::Percent(43))));
         assert_eq!(getting.hear(round, News::Installing(0)), None);
-        assert_eq!(getting.whole(), 60);
+        assert_eq!((getting.whole(60), getting.whole(5)), (60, 5));
+        assert_eq!(getting.hear(round, News::Installing(50)), None);
+        assert_eq!((getting.whole(60), getting.whole(5)), (80, 52));
         assert_eq!(getting.hear(round, News::Done), Some(3));
         assert_eq!((getting.running(), getting.failed()), (None, None));
         assert_eq!(getting.hear(round, News::Done), None);
@@ -123,8 +148,15 @@ mod tests {
     #[test]
     fn installing_only_grows() {
         let steps: Vec<u32> = (0..400).map(|step| installed(step << 20, 100 << 20)).collect();
-        assert!(steps.windows(2).all(|pair| pair[0] <= pair[1]) && steps[0] == 0 && steps[100] == 85 && steps[399] < 97);
-        assert_eq!(installed(5, 0), 95);
+        assert!(steps.windows(2).all(|pair| pair[0] <= pair[1]) && steps[0] == 0 && steps[100] == 95 && steps[399] < 99);
+        assert_eq!(installed(5, 0), 99);
+    }
+    #[test]
+    fn needs() {
+        assert_eq!((Needs::OfPackage(350).bytes(100 << 20), Needs::Loads(2000).bytes(2 << 20)), (350 << 20, 2000 << 20));
+        // Bis zum Ende geht es gleichmäßig: Bei halb so viel ist auch der Balken halb voll.
+        let expected = Needs::Loads(2000).bytes(1);
+        assert!((0..=20).all(|step| installed(expected / 20 * step, expected).abs_diff((step * 95 / 20) as u32) <= 1));
     }
     #[test]
     fn codes() {
