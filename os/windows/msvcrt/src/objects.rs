@@ -237,6 +237,10 @@ pub extern "C" fn set_terminate_plain(handler: usize) -> usize {
 pub extern "C" fn set_translator(translator: usize) -> usize {
     core::mem::replace(&mut own().translator, translator)
 }
+#[export_name = "_set_se_translator"]
+pub extern "C" fn set_translator_plain(translator: usize) -> usize {
+    set_translator(translator)
+}
 /// Lässt das Programm aus einem Fehler im Code eine C++-Ausnahme machen, meist wirft es sie gleich. Kehrt es zurück, ist diese Funktion
 /// für den Fehler nicht mehr zuständig. Das gilt nur für Funktionen mit `try`, die mit /EHa übersetzt sind.
 pub unsafe fn translated(record: &Record, context: u64) -> bool {
