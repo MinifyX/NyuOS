@@ -2019,7 +2019,9 @@ pub fn create(owner: Owner, parent: u32, title: String, frame: [i32; 4], style: 
         let automatic = |value: i32, normal: i32| if value == AUTOMATIC { normal } else { value };
         let width = automatic(width, work.width() * 5 / 8);
         let height = automatic(height, work.height() * 5 / 8);
-        let frame = place(automatic(x, work.left + 60 + step), automatic(y, work.top + 40 + step), width, height);
+        // Ein großes Fenster rückt dabei so weit zurück, dass seine Knöpfe erreichbar bleiben.
+        let start = |from: i32, end: i32, size: i32, offset: i32| (from + offset + step).min(end - size).max(from);
+        let frame = place(automatic(x, start(work.left, work.right, width.clamp(0, MAX_SIZE), 60)), automatic(y, start(work.top, work.bottom, height.clamp(0, MAX_SIZE), 40)), width, height);
         if parent != 0 && desktop.find(parent).and_then(|w| w.owner.as_ref()).map(|o| o.process) != Some(owner.process) {
             return Err(Status::INVALID_HANDLE);
         }
