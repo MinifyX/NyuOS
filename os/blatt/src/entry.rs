@@ -22,6 +22,8 @@ pub struct Style {
 }
 const SIZE: i32 = 14;
 const SIDE: i32 = 11;
+/// So viele Zeichen kommen beim Einfügen höchstens dazu. Ein Suchpfad wird leicht ein paar tausend lang.
+const MOST: usize = 8192;
 
 impl Entry {
     pub fn new(text: &str) -> Self {
@@ -35,7 +37,7 @@ impl Entry {
     }
     pub fn insert(&mut self, text: &str) {
         let range = self.selected();
-        let clean: String = text.chars().filter(|c| !c.is_control()).take(400).collect();
+        let clean: String = text.chars().filter(|c| !c.is_control()).take(MOST).collect();
         self.text.replace_range(range.clone(), &clean);
         self.go(range.start + clean.len(), false);
     }

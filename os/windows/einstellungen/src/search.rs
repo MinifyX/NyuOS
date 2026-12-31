@@ -3,8 +3,28 @@
 use crate::{DAY, MICROPHONE, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
 use alloc::{format, string::String, vec::Vec};
 
+/// So öffnet das Startmenü die Bereiche im Admin Center: `ms-settings:nyu-1000` ist der erste in `CENTER`.
+pub const CENTER_PAGES: usize = 1000;
+/// Die Bereiche dort: Name, andere Wörter dafür, was es dort gibt, Farbe und Befehlszeile
+pub const CENTER: [(&str, &str, &str, u32, &str); 9] = [
+    ("Dienste", "services hintergrund starten beenden services.msc", "Was im Hintergrund läuft und wie es startet", 0x1597a5, "/dienste"),
+    ("Aufgabenplaner", "aufgabenplanung task scheduler zeitplan aufgaben automatisch starten taskschd.msc", "Programme, die von selbst starten", 0xe5722b, "/aufgaben"),
+    ("Automationen auf diesem PC", "automationen workflows verwalten", "Alle Automationen mit letztem Lauf und Rechten", 0xe0604a, "/automationen"),
+    ("Ereignisse", "ereignisanzeige log protokoll fehler absturz eventvwr", "Was auf dem PC passiert ist", 0xe58a2b, "/ereignisse"),
+    ("Geräte-Manager", "gerätemanager treiber hardware usb pci devmgmt.msc", "Alles, was im PC steckt oder daran hängt", 0xe8628f, "/geräte"),
+    ("Benutzer auf diesem PC", "konten lokale benutzer gruppen anmelden lusrmgr.msc", "Alle Konten und wer angemeldet ist", 0x4f6bd8, "/benutzer"),
+    ("Firewall-Regeln", "firewall port adresse regel blockieren erlauben erweitert wf.msc", "Eigene Regeln für Programme, Ports und Adressen", 0x1f9d76, "/firewall"),
+    ("Umgebungsvariablen", "path pfad variablen environment umgebung java_home sysdm.cpl", "Eigene Variablen und der Suchpfad für Programme", 0x5aa86a, "/variablen"),
+    ("Hosts-Datei", "hosts namen adresse dns umleiten sperren etc", "Welcher Name zu welcher Adresse führt", 0x8a5ce6, "/hosts"),
+];
+/// Meint die Adresse einen Bereich im Admin Center? Das steht dann auf seiner Befehlszeile.
+pub fn center(address: &str) -> Option<&'static str> {
+    let page = address.strip_prefix("ms-settings:nyu-")?.parse::<usize>().ok()?;
+    CENTER.get(page.checked_sub(CENTER_PAGES)?).map(|one| one.4)
+}
+
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 95] = [
+pub const TOPICS: [(&str, &str, usize); 96] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -80,6 +100,7 @@ pub const TOPICS: [(&str, &str, usize); 95] = [
     ("Animation beim Öffnen", "startmenü kalender bewegung aufklappen hochgleiten nacheinander kreis aus effekte", MOTION),
     ("Entsperren und Sperren", "animation übergang sperrbildschirm anmelden ring startknopf überblenden hochgleiten tempo schnell langsam bewegung", MOTION),
     ("Weniger Bewegung", "animation animationen effekte ruhig abschalten barrierefreiheit flackern", MOTION),
+    ("Fenster überall anfassen", "verschieben greifen starttaste maus ziehen größe ändern alt bedienungshilfen", ACCESS),
     ("Fenster am Rand einrasten", "anordnen snap aero hälfte viertel drittel ecke andocken ziehen nebeneinander teilen bedienungshilfen", ACCESS),
     ("Schreibstelle zeigen", "schreibstrich strich cursor textcursor eingabefeld textfeld tippen tropfen markierung farbe bedienungshilfen", ACCESS),
     ("Sehen, Hören und Bedienen", "bedienungshilfen barrierefreiheit barrierefrei hilfe lupe kontrast vorlesen screenreader zeiger tasten einrasten ziffernblock größer", ACCESS),

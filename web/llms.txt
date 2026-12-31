@@ -26,8 +26,8 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - „Klang bearbeiten“: macht aus einer Aufnahme (WAV oder FLAC) einen Klang fürs System. Es findet den Klang selbst, schneidet ihn zu, nimmt das Rauschen weg und gleicht die Lautstärke an
 - Effekte auf Hintergrundbild und Sperrbild malen: mit Zauberstab (nimmt ähnliche Farben), Pinsel oder Füller. Es gibt unter anderem Prisma, Wind, Wellen, Sterne, Schnee und Schein
 - Kontrollzentrum, dessen Kacheln man verschieben, herausnehmen und dazuholen kann
-- Fenster rasten beim Ziehen am Rand ein, mit Vorschau: Hälften, Viertel in den Ecken, oben ganz groß, unten Drittel
-- „Wach bleiben“ im Kontrollzentrum hält den Bildschirm für eine gewählte Zeit an, und Start+Strg+T lässt ein Fenster immer vorn
+- Fenster rasten beim Ziehen am Rand ein, mit Vorschau: Hälften, Viertel in den Ecken, oben ganz groß, unten Drittel. Fertige Aufteilungen stehen am Knopf zum Vergrößern und unter Start+Z, und mit gehaltener Starttaste lässt sich ein Fenster überall anfassen
+- „Wach halten“ im Kontrollzentrum hält den Bildschirm für eine gewählte Zeit an, und Start+Strg+T lässt ein Fenster immer vorn
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten. Beim Kopieren, Verschieben und Löschen steht dort die Restzeit, auf Wunsch mit Verlauf
 - Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
 - MSI-Pakete: installieren, reparieren und entfernen, auch mit den Fenstern aus dem Paket. Geprüft bisher nur mit eigenen Paketen, Patches und Aktionen in VBScript oder JScript fehlen noch
@@ -40,6 +40,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
 - Netzwerk mit Firewall, die vor dem ersten Zugriff eines Programms fragt, getrennt für private Netzwerke, Domänen und öffentliche Netzwerke. Dazu eigene Regeln nach Programm, Port, Protokoll und Adresse im Admin Center, mit Liste der blockierten Verbindungen und einer Prüfung, welche Regel entscheidet, und ein abschaltbarer Verlauf je Programm, der nur auf dem Rechner bleibt. Die IPv4-Adresse kommt vom Router oder lässt sich selbst eintragen
 - Aufgabenplaner im Admin Center: startet Programme täglich, an Wochentagen, monatlich, einmal, beim Anmelden oder wenn gerade nichts los ist, auf Wunsch nur am Strom, mit Netzwerk oder in Ruhe. Mit Verlauf, Einlesen und Sichern von Windows-Aufgaben (XML) und dem Befehl `schtasks`. Aufgaben, die auf ein Ereignis warten, gehen noch nicht
+- Umgebungsvariablen und Hosts-Datei im Admin Center: eigene Variablen und die für den ganzen PC, der Suchpfad als Liste mit Hinweis auf fehlende Ordner, Rückgängig. Die Hosts-Datei als Liste mit Notiz und Schalter, Prüfung beim Tippen und gesichertem alten Stand. Profile für Variablen fehlen noch
 - Automationen im Admin Center: alle auf dem PC mit Konto, letztem Lauf, Fehlern und Rechten, ein- und ausschalten. Andere Konten sieht nur ein Administrator, und erlauben, was eine Automation darf, kann nur ihr Besitzer.
 - In fremden Netzen eine zufällige MAC-Adresse und kein PC-Name, je Netz einstellbar. Dazu Meldungen bei Anzeichen fürs Mithören, etwa wenn zwei Geräte für den Router antworten
 - Der Name des PCs lässt sich ohne Neustart ändern

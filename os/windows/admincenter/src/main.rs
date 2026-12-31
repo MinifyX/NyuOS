@@ -18,6 +18,7 @@ mod devices;
 mod events;
 mod firewall;
 mod flows;
+mod names;
 #[path = "../../einstellungen/src/hardware.rs"]
 #[allow(dead_code)] // Den ganzen Bericht zeigt „Über dieses System“.
 mod hardware;
@@ -78,9 +79,9 @@ extern "system" {
 const CLASS: &str = "NyuAdminCenter";
 const NAME: &str = "Admin Center";
 /// Name und Farbe der Bereiche
-pub const PAGES: [(&str, u32); 8] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Aufgabenplaner", aufgabenblatt::COLOR), ("Automationen", laufblatt::COLOR), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8), ("Firewall", regelblatt::COLOR)];
+pub const PAGES: [(&str, u32); 10] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Aufgabenplaner", aufgabenblatt::COLOR), ("Automationen", laufblatt::COLOR), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8), ("Firewall", regelblatt::COLOR), ("Variablen", umgebungsblatt::VARS), ("Hosts-Datei", umgebungsblatt::HOSTS)];
 /// So heißen sie auf der Befehlszeile.
-const WORDS: [&str; 8] = ["übersicht", "dienste", "aufgaben", "automationen", "ereignisse", "geräte", "benutzer", "firewall"];
+const WORDS: [&str; 10] = ["übersicht", "dienste", "aufgaben", "automationen", "ereignisse", "geräte", "benutzer", "firewall", "variablen", "hosts"];
 pub const OVERVIEW: usize = 0;
 pub const SERVICES: usize = 1;
 pub const TASKS: usize = 2;
@@ -89,6 +90,8 @@ pub const EVENTS: usize = 4;
 pub const DEVICES: usize = 5;
 pub const USERS: usize = 6;
 pub const FIREWALL: usize = 7;
+pub const VARIABLES: usize = 8;
+pub const HOSTS: usize = 9;
 const TICK: u64 = 1;
 const FIND: u64 = 2;
 /// Dieselbe Datei noch einmal als Administrator: Sie erledigt nur etwas, oder sie zeigt ein eigenes Fenster.
@@ -174,6 +177,8 @@ pub struct App {
     /// Ebenso der Aufgabenplaner und die Automationen
     tasks: u64,
     flows: u64,
+    variables: u64,
+    hosts: u64,
     pub fonts: [u64; 6],
     pub hot: Option<Action>,
     pub focus: Action,
@@ -215,6 +220,8 @@ fn lines(page: usize) -> &'static [&'static [(i32, i32)]] {
         DEVICES => &[&[(50, 50), (120, 50), (120, 120), (50, 120), (50, 50)], &[(70, 28), (70, 50)], &[(100, 28), (100, 50)], &[(70, 120), (70, 142)], &[(100, 120), (100, 142)],
             &[(28, 70), (50, 70)], &[(28, 100), (50, 100)], &[(120, 70), (142, 70)], &[(120, 100), (142, 100)]],
         TASKS => &[&[(85, 36), (119, 50), (134, 85), (119, 120), (85, 134), (51, 120), (36, 85), (51, 50), (85, 36)], &[(85, 60), (85, 88), (104, 98)]],
+        VARIABLES => &[&[(124, 41), (46, 129)], &[(53, 38), (68, 53), (53, 68), (38, 53), (53, 38)], &[(117, 102), (132, 117), (117, 132), (102, 117), (117, 102)]],
+        HOSTS => &[&[(32, 48), (138, 48)], &[(32, 85), (70, 85)], &[(88, 72), (101, 85), (88, 98)], &[(112, 85), (138, 85)], &[(32, 122), (138, 122)]],
         FLOWS => &[&[(30, 122), (67, 85), (94, 112), (142, 58)]],
         FIREWALL => &[&[(63, 28), (107, 28), (107, 62), (63, 62), (63, 28)], &[(85, 62), (85, 106)], &[(45, 106), (45, 84), (125, 84), (125, 106)], &[(24, 106), (66, 106), (66, 140), (24, 140), (24, 106)],
             &[(104, 106), (146, 106), (146, 140), (104, 140), (104, 106)]],
@@ -244,7 +251,7 @@ impl App {
             EVENTS => events::page(&mut ui, self, &mut parts),
             DEVICES => devices::page(&mut ui, self, &mut parts),
             // Die malen ihr eigenes Fenster darüber.
-            FIREWALL | TASKS | FLOWS => {}
+            FIREWALL | TASKS | FLOWS | VARIABLES | HOSTS => {}
             _ => pages::users(&mut ui, self, &mut parts),
         }
         // Listen enden etwas tiefer als eine Seite zum Schieben.
@@ -400,7 +407,8 @@ unsafe fn update(window: u64) {
     let is_seen = !(app.narrow && app.sidebar);
     let place = Rect { left: if app.narrow { 0 } else { SIDE }, ..client };
     let page = app.page;
-    for (guest, own, open) in [(&mut app.firewall, FIREWALL, firewall::open as unsafe fn(u64, Rect) -> u64), (&mut app.tasks, TASKS, tasks::open), (&mut app.flows, FLOWS, flows::open)] {
+    for (guest, own, open) in [(&mut app.firewall, FIREWALL, firewall::open as unsafe fn(u64, Rect) -> u64), (&mut app.tasks, TASKS, tasks::open), (&mut app.flows, FLOWS, flows::open),
+        (&mut app.variables, VARIABLES, names::open_variables), (&mut app.hosts, HOSTS, names::open_hosts)] {
         let shows = page == own && is_seen;
         if shows && *guest == 0 {
             *guest = open(window, place);
@@ -693,7 +701,7 @@ unsafe fn create(window: u64) {
     SendMessageW(field, 0x1501, 1, wide("Suchen").as_ptr() as i64);
     let new = App { page: OVERVIEW, admin: user::is_admin(), events: Vec::new(), rows: Vec::new(), last: [0; 4], view: events::IMPORTANT, span: 1, source: String::new(), filter: String::new(),
         event: None, raw: false, day: 0, services: None, service: 0, asked: 0, accounts: Vec::new(), account: 0, drives: Vec::new(), gear: Vec::new(), device: 0, by_port: false, names: String::new(), narrow: false, sidebar: false, detail: false, scroll: 0,
-        list_scroll: 0, side_scroll: 0, field, firewall: 0, tasks: 0, flows: 0, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
+        list_scroll: 0, side_scroll: 0, field, firewall: 0, tasks: 0, flows: 0, variables: 0, hosts: 0, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
         fonts: [font(15, 600, ""), font(20, 600, ""), font(22, 600, ""), font(13, 600, ""), font(12, 400, ""), font(13, 400, "Consolas")] };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
     if let Some(app) = app(window) {

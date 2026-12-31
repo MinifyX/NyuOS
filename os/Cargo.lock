@@ -39,6 +39,7 @@ dependencies = [
  "papierkorb",
  "rahmen",
  "regelblatt",
+ "umgebungsblatt",
 ]
 
 [[package]]
@@ -1189,6 +1190,14 @@ name = "uhrwerk"
 version = "26.12.0-vorschau"
 dependencies = [
  "nt",
+]
+
+[[package]]
+name = "umgebungsblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
 ]
 
 [[package]]

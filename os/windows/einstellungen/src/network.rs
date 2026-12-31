@@ -129,7 +129,7 @@ pub const TILE: i32 = 34;
 /// Zeile ganz oben auf der Seite
 const STATE_ROW: i32 = 60;
 /// Hier steht das Ereignisprotokoll.
-const CENTER: &str = r"C:\Programme\Admin Center.exe";
+pub const CENTER: &str = r"C:\Programme\Admin Center.exe";
 /// Tabelle mit den Netzen: Platz für ihre Überschrift, Kopfzeile, Zeile, Spalte und Kästchen
 const CAPTION: i32 = 44;
 const TABLE_HEAD: i32 = 40;
