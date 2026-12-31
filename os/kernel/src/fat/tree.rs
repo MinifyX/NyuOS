@@ -703,7 +703,7 @@ impl Volume {
         data.extend([0; 8]); // Prüfsumme
         data.extend(generation.to_le_bytes());
         for (path, rights) in &tree.rights {
-            let rights = rights.bytes(7);
+            let rights = rights.bytes(Descriptor::PARTS);
             data.extend((path.len() as u16).to_le_bytes());
             data.extend((rights.len() as u16).to_le_bytes());
             data.extend(path.iter().flat_map(|c| c.to_le_bytes()));
@@ -805,6 +805,11 @@ impl Volume {
                 } else {
                     rights = parent.rights().and_then(|above| above.heir(&who.user, must_be_folder));
                 }
+                let sunk = match &rights {
+                    Some(rights) => rights.sunk(who),
+                    None => parent.rights().and_then(|above| above.inherited(1, must_be_folder).sunk(who)),
+                };
+                rights = sunk.or(rights);
                 let path = [&parent.path()[..], &[SEPARATOR], last.unwrap_or(&[])].concat();
                 if is_store(self.letter, &path.iter().map(|&c| upper(c)).collect::<Vec<_>>()) {
                     return Err(Status::ACCESS_DENIED);
@@ -901,6 +906,7 @@ fn change_rights(mut base: Descriptor, new: &Partial, who: &Token) -> Result<Des
         parts |= DACL_SECURITY_INFORMATION;
     }
     base.replace(parts, new)?;
+    base.replace_label(new, who)?;
     Ok(base)
 }
 
@@ -1181,6 +1187,7 @@ impl File {
             new.group = None;
         }
         new.has_list = parts & DACL_SECURITY_INFORMATION != 0;
+        new.has_label = parts & LABEL_SECURITY_INFORMATION != 0;
         let base = self.node.rights().ok_or(Status::ACCESS_DENIED)?;
         let rights = change_rights(base, &new, who)?;
         self.volume.set_node_rights(&mut tree, &self.node, rights)?;
@@ -1263,8 +1270,16 @@ impl File {
         let mut moved: Vec<_> = tree.rights.iter().filter(|(path, _)| is_below(path, &old_path))
             .map(|(path, rights)| ([&new_path[..], &path[old_path.len()..]].concat(), rights.clone())).collect();
         // Was bisher nur geerbt hat, gehört in einem Ordner wie `ProgramData` ab jetzt dem, der es dorthin legt.
-        let heir = who.filter(|_| !Arc::ptr_eq(&old_parent, &parent) && node.rights.lock().is_none())
-            .and_then(|who| parent.rights()?.heir(&who.user, node.directory)).map(Arc::new);
+        // Eine geerbte Schutzstufe geht mit, sonst gälte Heruntergeladenes nach dem Verschieben als gewöhnlich.
+        let mut heir = None;
+        if !Arc::ptr_eq(&old_parent, &parent) && node.rights.lock().is_none() {
+            if let (Some(old), Some(above)) = (node.rights(), parent.rights()) {
+                heir = who.and_then(|who| above.heir(&who.user, node.directory));
+                let kept = heir.as_ref().unwrap_or(&above.inherited(1, node.directory)).keeping_label(&old);
+                heir = kept.or(heir);
+            }
+        }
+        let heir = heir.map(Arc::new);
         if let Some(heir) = &heir {
             if tree.rights.len() >= MAX_RIGHTS {
                 return Err(Status::INSUFFICIENT_RESOURCES);

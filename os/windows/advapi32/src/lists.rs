@@ -1008,7 +1008,7 @@ pub unsafe extern "system" fn GetSecurityInfo(handle: u64, kind: u32, parts: u32
         return 87;
     }
     let mut needed = 0;
-    let status = NtQuerySecurityObject(handle, parts & !LABELS, null_mut(), 0, &mut needed);
+    let status = NtQuerySecurityObject(handle, parts, null_mut(), 0, &mut needed);
     if needed == 0 {
         return RtlNtStatusToDosError(status);
     }
@@ -1016,7 +1016,7 @@ pub unsafe extern "system" fn GetSecurityInfo(handle: u64, kind: u32, parts: u32
     if place.is_null() {
         return 8;
     }
-    let status = NtQuerySecurityObject(handle, parts & !LABELS, place, needed, &mut needed);
+    let status = NtQuerySecurityObject(handle, parts, place, needed, &mut needed);
     if status != Status::SUCCESS {
         RtlFreeHeap(client::heap(), 0, place);
         return RtlNtStatusToDosError(status);
@@ -1037,18 +1037,18 @@ pub unsafe extern "system" fn SetSecurityInfo(handle: u64, kind: u32, parts: u32
         return guard::write(&Target::Handle(handle), parts, owner, group, access).err().unwrap_or(0);
     }
     // An Stationen und Desktops lässt sich nur die Schutzstufe ändern.
-    if kind == WINDOW_OBJECT && parts == LABELS {
-        let mut head = [0u64; 5];
-        let descriptor = head.as_mut_ptr().cast::<Descriptor>();
-        InitializeSecurityDescriptor(descriptor, 1);
-        SetSecurityDescriptorSacl(descriptor, 1, system, 0);
-        return RtlNtStatusToDosError(NtSetSecurityObject(handle, parts, client::for_kernel(descriptor as u64, &mut [0; 5]) as *const u8));
-    }
-    if !matches!(kind, FILE_OBJECT | KERNEL_OBJECT) {
+    if !matches!(kind, FILE_OBJECT | KERNEL_OBJECT) && !(kind == WINDOW_OBJECT && parts == LABELS) {
         return 50;
     }
-    if parts & !INHERITANCE & !(OWNER | GROUP | ACCESS) != 0 {
+    if parts & !INHERITANCE & !(OWNER | GROUP | ACCESS | LABELS) != 0 {
         return if parts & AUDITS != 0 { 1314 } else { 50 };
+    }
+    // Bei der Schutzstufe sieht Windows erst nach, was da ist, und scheitert, wenn das Handle das nicht erlaubt.
+    if kind == FILE_OBJECT && parts & LABELS != 0 {
+        let status = NtQuerySecurityObject(handle, parts & !INHERITANCE, null_mut(), 0, &mut 0);
+        if status == Status::ACCESS_DENIED {
+            return RtlNtStatusToDosError(status);
+        }
     }
     let mut head = [0u64; 5];
     let descriptor = head.as_mut_ptr().cast::<Descriptor>();
@@ -1056,6 +1056,7 @@ pub unsafe extern "system" fn SetSecurityInfo(handle: u64, kind: u32, parts: u32
     security::SetSecurityDescriptorOwner(descriptor, owner, 0);
     security::SetSecurityDescriptorGroup(descriptor, group, 0);
     SetSecurityDescriptorDacl(descriptor, i32::from(parts & ACCESS != 0), access, 0);
+    SetSecurityDescriptorSacl(descriptor, i32::from(parts & LABELS != 0), system, 0);
     RtlNtStatusToDosError(NtSetSecurityObject(handle, parts & !INHERITANCE, client::for_kernel(descriptor as u64, &mut [0; 5]) as *const u8))
 }
 const REGISTRY_KEY: u32 = 4;
@@ -1109,7 +1110,7 @@ pub unsafe extern "system" fn SetNamedSecurityInfoW(name: *const u16, kind: u32,
     if let Some(key) = key_name(name, kind) {
         return guard::write(&key, parts, owner, group, access).err().unwrap_or(0);
     }
-    let rights = if parts & (OWNER | GROUP) != 0 { 0x8_0000 } else { 0 } | if parts & ACCESS != 0 { 0x4_0000 } else { 0 };
+    let rights = if parts & LABELS != 0 { 0xa_0000 } else if parts & (OWNER | GROUP) != 0 { 0x8_0000 } else { 0 } | if parts & ACCESS != 0 { 0x4_0000 } else { 0 };
     with_file(name, kind, rights, |file| SetSecurityInfo(file, kind, parts, owner, group, access, system))
 }
 #[bridge::export]
@@ -1117,7 +1118,7 @@ pub unsafe extern "system" fn GetKernelObjectSecurity(handle: u64, parts: u32, d
     if parts & AUDITS != 0 {
         return fail(1314);
     }
-    done(NtQuerySecurityObject(handle, parts & !LABELS, descriptor, length, needed))
+    done(NtQuerySecurityObject(handle, parts, descriptor, length, needed))
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetKernelObjectSecurity(handle: u64, parts: u32, descriptor: *const u8) -> i32 {

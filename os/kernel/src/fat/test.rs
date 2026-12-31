@@ -2,7 +2,7 @@
 //! Prüft das Schreiben an kleinen Abbildern im Speicher: gegen ein einfaches Modell, mit
 //! Stromausfall nach jedem einzelnen Sektor und mit allen Rechten.
 use super::*;
-use crate::{println, security::{Descriptor, Sid, Token}, selftest::Random};
+use crate::{println, security::{Descriptor, Sid, Token, LOW, MEDIUM}, selftest::Random};
 use alloc::{collections::BTreeMap, format, string::{String, ToString}, sync::Arc};
 use nt::{access::*, *};
 
@@ -517,6 +517,28 @@ fn rights(empty: &[u8]) {
     assert!(make(&file("Ordner"), user, FILE_DIRECTORY_FILE).is_none() && make(&file(r"Ordner\b"), user, 0).is_none());
     assert!(try_open(&file(r"Ordner\b"), other, FILE_READ_DATA) == denied);
 
+    // Schutzstufe: Wer tiefer steht, schreibt nur dort, wo es auch so ist. Was er anlegt, bleibt unten, auch nach dem Verschieben.
+    let low = &Token::user();
+    low.lower(LOW).unwrap();
+    let level = |path: &str| open_rights(path, admin, READ_CONTROL).unwrap().rights().unwrap().level();
+    let sink = |path: &str, flags| {
+        let label = Descriptor::folder(Sid::first_user(), &[]).labelled(LOW, flags);
+        open_rights(path, user, WRITE_OWNER)?.set_rights(LABEL_SECURITY_INFORMATION, security_bytes(&label), user)
+    };
+    assert!(make(&file("tief"), user, FILE_DIRECTORY_FILE).is_none() && make(&file("flach"), user, FILE_DIRECTORY_FILE).is_none());
+    assert!(make(&file(r"tief\a"), low, 0) == denied && sink(&file("tief"), 3) == Ok(()) && sink(&file("flach"), 0) == Ok(()));
+    for name in [r"tief\a", r"tief\b", r"flach\a", r"flach\b"] {
+        assert!(make(&file(name), low, 0).is_none() && level(&file(name)) == LOW, "{name}");
+    }
+    assert!(make(&file(r"flach\mein"), user, 0).is_none() && level(&file(r"flach\mein")) == MEDIUM && try_open(&file(r"flach\mein"), low, FILE_WRITE_DATA) == denied);
+    assert!(try_open(&file("geheim"), low, FILE_READ_DATA).is_none() && try_open(&file("geheim"), low, FILE_WRITE_DATA) == denied);
+    assert!(make(&file(r"tief\Ordner"), low, FILE_DIRECTORY_FILE).is_none() && make(&file(r"tief\Ordner\a"), low, 0).is_none());
+    for (old, new, wanted) in [(r"tief\a", "oben1", LOW), (r"flach\a", "oben2", LOW), (r"tief\Ordner", "oben3", LOW), (r"flach\mein", r"tief\mein", MEDIUM)] {
+        open_rights(&file(old), user, DELETE).unwrap().rename(&wide(&file(new)), false, Some(user)).unwrap();
+        assert!(level(&file(new)) == wanted, "{new}");
+    }
+    assert!(level(&file(r"oben3\a")) == LOW && try_open(&file(r"tief\mein"), low, FILE_WRITE_DATA) == denied);
+
     // An die Datei mit den Rechten kommt niemand heran.
     for name in [r"\Windows\Rechte.1", r"\Windows\RECHTE.2", r"\Windows\RECHTE~1.1"] {
         for access in [FILE_READ_DATA, FILE_WRITE_DATA, DELETE, FILE_READ_ATTRIBUTES] {
@@ -532,6 +554,7 @@ fn rights(empty: &[u8]) {
     let again = mount(&image(&volume));
     again.set_up();
     let locked = file(r"Neuer Name\a");
+    assert!(open(&again, &file("oben1"), Some(low), FILE_WRITE_DATA, FILE_OPEN, 0).is_ok() && open(&again, &file("geheim"), Some(low), FILE_WRITE_DATA, FILE_OPEN, 0).err() == denied);
     assert!(open(&again, &locked, Some(user), FILE_WRITE_DATA, FILE_OPEN, 0).err() == denied);
     let generation = again.tree.lock().generation;
     set(&file("geheim"), user, &[]).unwrap();

@@ -793,14 +793,21 @@ impl Call<'_> {
             NtSetSecurityObject => {
                 let [handle, parts, descriptor] = self.arguments()?;
                 let parts = parts as u32;
-                if parts == LABEL_SECURITY_INFORMATION {
-                    let (level, token) = (security::read_label(descriptor)?, self.who()?);
-                    match self.get(handle, WRITE_OWNER, Some)? {
-                        Object::Station(station) => station.set_level(level, &token)?,
-                        Object::Desk(desk) => desk.set_level(level, &token)?,
+                if parts & LABEL_SECURITY_INFORMATION != 0 {
+                    let object = self.get(handle, WRITE_OWNER, Some)?;
+                    let level = || Ok::<_, Status>((security::read_descriptor(descriptor)?.level(), self.who()?));
+                    match object {
+                        Object::File(_) => {}
+                        Object::Station(station) if parts == LABEL_SECURITY_INFORMATION => {
+                            let (level, token) = level()?;
+                            return station.set_level(level, &token).and(DONE);
+                        }
+                        Object::Desk(desk) if parts == LABEL_SECURITY_INFORMATION => {
+                            let (level, token) = level()?;
+                            return desk.set_level(level, &token).and(DONE);
+                        }
                         _ => return Err(Status::NOT_SUPPORTED),
                     }
-                    return DONE;
                 }
                 let mut access = 0;
                 if parts & (OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION) != 0 {
@@ -3923,13 +3930,14 @@ impl Call<'_> {
             write(length, SMALLEST)?;
             return Err(Status::BUFFER_TOO_SMALL);
         }
-        let [look, _, run, all]: [u32; 4] = read(mapping)?;
+        let [look, change, run, all]: [u32; 4] = read(mapping)?;
         check_memory()?;
         let rights = security::read_descriptor(descriptor)?.whole()?;
         user::write_bytes(privileges, &[0; SMALLEST as usize])?;
         let asked = wanted & !MAXIMUM_ALLOWED;
         // Ohne Liste darf man alles, auch was es bei dieser Art gar nicht gibt.
-        let allowed = rights.allowed_of(&token, security::MEDIUM, look | run, all | asked);
+        let (level, below) = rights.floor([look, change, run]);
+        let allowed = rights.allowed_of(&token, level, below, look | run, all | asked);
         let (found, status) = if wanted & ACCESS_SYSTEM_SECURITY != 0 {
             (0, Status::PRIVILEGE_NOT_HELD)
         } else if asked & !allowed != 0 || wanted == 0 || allowed == 0 {
@@ -4216,8 +4224,9 @@ impl Call<'_> {
         const ENABLED: u32 = 4;
         let [target, handle, access, attributes, container, count, list, handle_count, _handles] = self.arguments()?;
         let token = self.get_token(handle, TOKEN_DUPLICATE)?;
-        if token.acting.is_some() {
-            return Err(Status::BAD_TOKEN_TYPE);
+        // Wer nur ausweist, wird auch im Container nicht zu jemandem, der handelt.
+        if token.acting.is_some_and(|level| level < security::IMPERSONATE) {
+            return Err(Status::BAD_IMPERSONATION_LEVEL);
         }
         let flags = check_unnamed(attributes)?;
         if handle_count as u32 != 0 || count as u32 > MOST {
@@ -4229,7 +4238,13 @@ impl Call<'_> {
             let [sid, flags]: [u64; 2] = read(list.wrapping_add(16 * i))?;
             if flags as u32 & ENABLED == 0 { Err(Status::INVALID_PARAMETER) } else { aligned(sid) }
         }).collect::<Result<Vec<Sid>, Status>>()?;
-        let new = token.contained(security::Container::new(aligned(container)?, abilities)?)?;
+        let container = security::Container::new(aligned(container)?, abilities)?;
+        // Genau darin ist es schon. Dann gibt es wie bei Windows nichts Neues.
+        if token.container.as_deref() == Some(&container) {
+            write(target, 0u64)?;
+            return DONE;
+        }
+        let new = token.contained(container)?;
         self.create(target, access, Object::Token(Arc::new(new)), flags)
     }
     fn duplicate_token(&self) -> Outcome {

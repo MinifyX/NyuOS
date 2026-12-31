@@ -32,7 +32,7 @@ impl Guard {
     fn rights(&self, seat: u32, all: u32) -> Descriptor {
         match &self.0 {
             None => Descriptor::mixed(Sid::account(seat), [(0, all, Sid::account(seat)), (0, all, Sid::system())]),
-            Some((maker, _)) => maker.rights_to(all),
+            Some((maker, level)) => maker.rights_to(all).at_level(level.load(Relaxed)),
         }
     }
     /// Browser senken die Stufe, damit ihre eingesperrten Hilfsprozesse auf dem eigenen Desktop Fenster öffnen dürfen.

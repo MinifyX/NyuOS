@@ -97,6 +97,8 @@ mod richdata;
 mod richtext;
 mod rights;
 mod roaming;
+mod disguise;
+mod level;
 mod typing;
 mod arrays;
 mod shapes;
@@ -457,6 +459,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
             same(&roaming::run(), include_str!("roaming.txt"));
+            same(&level::run(), include_str!("level.txt"));
+            same(&disguise::run(), include_str!("disguise.txt"));
             same(&typing::run(), include_str!("typing.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
             same(&embedded::run(), include_str!("embedded.txt"));

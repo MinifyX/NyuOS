@@ -332,7 +332,7 @@ impl Name {
     /// Reichen die Rechte? Diese beiden bekommt jeder dazu, `CreateFile` verlangt sie immer.
     fn check(&self, token: &Token, access: u32) -> Result<(), Status> {
         let fine = match &self.rights {
-            Some(rights) => access & !(rights.allowed_at(token, self.maker.level()) | SYNCHRONIZE | FILE_READ_ATTRIBUTES) == 0,
+            Some(rights) => access & !(rights.allowed(token) | SYNCHRONIZE | FILE_READ_ATTRIBUTES) == 0,
             None => self.maker.admits(token) && (self.maker.lets_change(token) || access & !0x12_00a9 == 0),
         };
         if fine { Ok(()) } else { Err(Status::ACCESS_DENIED) }
@@ -465,8 +465,9 @@ pub fn offer(name: &[u16], how: How, first: bool, rights: Option<Partial>, token
     }
     let rights = match rights.filter(|rights| rights.has_list) {
         Some(partial) => {
-            let mut rights = Descriptor::folder(token.user.clone(), &[]);
+            let mut rights = Descriptor::folder(token.user.clone(), &[]).at_level(Maker::of(token).level());
             rights.replace(nt::DACL_SECURITY_INFORMATION, &partial)?;
+            rights.replace_label(&partial, token)?;
             Some(rights)
         }
         None => None,
