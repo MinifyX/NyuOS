@@ -67,6 +67,8 @@ Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt
 | Lauter, leiser, stumm | Lautstärke für alles, auch auf dem Sperrbild |
 | Start + N | Mitteilungen und Kalender |
 | Start + V | Verlauf der Zwischenablage |
+| Druck, Start + Umschalt + S | Bildschirmfoto von einem Bereich |
+| Start + Druck, Alt + Druck | Den ganzen Bildschirm oder das Fenster vorn aufnehmen |
 | Start + E | Dateien |
 | Start + Leertaste oder Start + S | Suchen |
 | Start + R | Ausführen |

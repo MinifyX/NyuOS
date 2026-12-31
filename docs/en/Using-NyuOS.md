@@ -67,6 +67,8 @@ A window you minimize flies into its icon in the bar and comes back from there. 
 | Volume up, down, mute | Volume for everything, also on the lock screen |
 | Start + N | Notifications and calendar |
 | Start + V | Clipboard history |
+| Print, Start + Shift + S | Screenshot of an area |
+| Start + Print, Alt + Print | Capture the whole screen or the window in front |
 | Start + E | "Dateien" (Files) |
 | Start + Space or Start + S | Search |
 | Start + R | "Ausführen" (Run) |
