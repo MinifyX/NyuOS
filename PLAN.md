@@ -733,7 +733,7 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   | Zwischen Start und Spielbeginn könnte jemand etwas verändern | lückenloses Protokoll seit dem Start, das sich nachträglich nicht ändern lässt. Vanguard muss dafür nicht beim Start laden |
   | Schummelprogramme außerhalb der VM | der Nachweis sagt ehrlich, ob NyuOS in einer VM läuft |
   | TPM als kaum austauschbare Kennung für Sperren | die Kennung je Hersteller entsteht im TPM und überlebt eine Neuinstallation, ohne die Seriennummer zu verraten. Ob Riot das reicht, ist offen |
-  | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Zu prüfen ist, was davon schon gilt und ob ein kleiner Hypervisor nötig ist |
+  | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Was davon schon gilt, steht unter „Wie Anti-Cheats heute arbeiten“ |
   | Die Erkennung bleibt geheim | der Teil des Herstellers läuft als eigenes, abgeschirmtes Programm ohne Rechte. NyuOS zeigt, was er abfragt, nicht wie er auswertet |
   | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
 - **Nicht nur für Spiele (Mini, 31.12.2026):** Banking, Passwortmanager und Browser brauchen denselben Schutz. Es sind zwei getrennte Dinge:
@@ -747,7 +747,75 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   - die Windows-Bibliotheken, die im geschützten Spiel stecken. Für dieses Spiel müssen es die originalen sein
   - Dienste mit vollen Rechten, oder der Kernel hält auch sie vom Spiel fern
   - Aussehen, Leiste, Startmenü, „Dateien“ und Apps gehören nicht dazu. Voraussetzung ist SK1 bis SK4, siehe unten
-- **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+- **Reihenfolge:**
+  - SG0 die Regeln unter „Das ideale Anti-Cheat“ als Test festhalten: ein Spiel zur Probe und ein Programm, das jeden Angriff daraus versucht
+  - SG1 Schutz des Spiels und Auskunft über das eigene Spiel
+  - SG2 Anzeige, Frage und Protokoll
+  - SG3 Nachweis mit TPM, Secure Boot und IOMMU
+  - SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+
+#### Wie Anti-Cheats heute arbeiten, und was NyuOS stattdessen anbietet (Mini, 31.12.2026)
+
+Quellen: eine [Untersuchung von BattlEye, Easy Anti-Cheat, FACEIT und Vanguard](https://arxiv.org/abs/2408.00500) (ARES 2024), Riots Beiträge zu [League of Legends](https://www.leagueoflegends.com/en-us/news/dev/dev-vanguard-x-lol/), [Vanguard On-Demand](https://www.riotgames.com/en/news/vanguard-on-demand) und zum [Schutz vor dem Start](https://www.riotgames.com/en/news/vanguard-security-update-motherboard). Vieles zu den Innereien ist von außen herausgefunden und kann veraltet sein. Die Untersuchung stuft FACEIT und Vanguard als rootkit-ähnlich ein, BattlEye und Easy Anti-Cheat nicht.
+
+| Heute im Kernel oder mit vollen Rechten | Wogegen | In NyuOS | Stand |
+|---|---|---|---|
+| Handles auf das Spiel suchen und schließen | fremdes Lesen und Schreiben im Spiel | An fremden Speicher kommt nur, wer das Programm gestartet hat, oder dasselbe Programm. Ein geschütztes Spiel sperrt auch diese beiden aus, sonst müsste ein Cheat das Spiel nur selbst starten | der erste Teil gebaut (`kernel/src/inspect.rs`), die Sperre fehlt |
+| Speicher nach Code absuchen, der zu keiner Datei gehört | von Hand hineingeschobener Code | Ein geschütztes Spiel bekommt ausführbaren Speicher nur aus geprüften Dateien. Braucht es selbst erzeugten Code, meldet es das vorher an | offen |
+| Laden von Bibliotheken, Prozessen und Threads mitschneiden | Bibliotheken, die sich einschleichen | Der Kernel nennt jede Bibliothek im eigenen Spiel mit Prüfsumme und Unterschrift, dazu Threads, die nicht aus einer Datei stammen | offen |
+| Treiber auflisten, bekannte schlechte sperren | Cheats im Kernel | Fremde Treiber gibt es nicht. Alles im Kernel gehört zur unterschriebenen Fassung | gebaut, der Nachweis fehlt |
+| Beim Start des PCs laden | Veränderungen vor dem Spiel | Das TPM misst ab dem Einschalten mit, das Anti-Cheat startet erst mit dem Spiel. Vanguard macht das unter Windows 11 seit Juni 2026 auf Wunsch ähnlich | SG3 |
+| Prozesse, Fenster, Verbindungen und Dateien durchsuchen | bekannte Cheat-Programme | Bekommt kein Anti-Cheat. Statt nach Namen zu suchen, wird gesperrt, was ein Cheat tun müsste | gewollt weg |
+| Seriennummern und MAC-Adressen sammeln | neue Konten nach einer Sperre | Kennung je Hersteller aus dem TPM | SG3 |
+| Virtuelle Maschinen über Tricks erkennen | Cheats unter dem System | Der Kernel sagt, was er weiß. Beweisen kann es nur das TPM der echten Hardware | offen |
+| Geschwindigkeit der Uhr prüfen | Beschleunigen des Spiels | Die Uhr des Kernels, die kein anderes Programm für das Spiel verstellen kann | gebaut, die Zusage fehlt |
+| Eingaben prüfen | Zielhilfen und Skripte | Jede Eingabe trägt, ob sie von einem Gerät oder einem Programm kommt. Welches Programm es war, erfährt das Spiel nur, wenn es das eigene ist | offen, `SendInput` lehnt bisher ab |
+| Steckkarten erkennen, die Speicher lesen (DMA) | zweiter PC liest mit | IOMMU ab dem ersten Moment. Riot fand im Dezember 2025 Mainboards, die den Schutz nur behaupteten. NyuOS prüft deshalb selbst nach und meldet nur, was wirklich gilt | SG3 |
+| Kernel-Speicher vor Veränderung schützen | Angriffe auf das Anti-Cheat selbst | Kernel-Code ist nicht beschreibbar, auch nicht über einen zweiten Weg. Gegen einen übernommenen Kernel hilft erst ein kleiner Hypervisor darunter | der erste Teil gebaut (`memory/paging.rs`), der Hypervisor offen |
+| Bilder vom Bildschirm | Overlays, die Gegner zeigen | Bild nur vom eigenen Spiel. Der Kernel sagt dazu, ob gerade etwas darüber liegt, nicht was | offen |
+
+#### Easy Anti-Cheat unter Linux als Vorbild
+
+Seit Dezember 2026 läuft Fortnite als Test unter Linux, mit einer neuen Fassung von Easy Anti-Cheat ohne eigenen Kernel-Treiber. Das ist der Beleg, dass ein großer Hersteller sich auf Auskünfte des Systems einlässt. Epics eigene Seite liegt hinter einer Anmeldung, die Angaben stammen deshalb aus dem [Wiki von CachyOS](https://wiki.cachyos.org/configuration/easy_anti_cheat/) und aus [zweiter Hand](https://theterminal.space/software/fortnite-linux-beta-proton-secure-boot-tpm). Vor SG3 sind sie bei Epic selbst nachzulesen, die Anmeldung macht Mini.
+
+| Verlangt unter Linux | Gegenstück in NyuOS |
+|---|---|
+| Secure Boot, Kernel mit einem Schlüssel unterschrieben, dem Epic vertraut | eigener Schlüssel, den Epic aufnehmen müsste. Wie man sich meldet, war nicht zu finden |
+| TPM 2.0, jeder Startschritt gemessen | SG3 |
+| nur unterschriebene Kernelmodule, Kernel gegen Veränderung gesperrt (Lockdown) | gibt es von Haus aus: keine nachladbaren Module |
+| kein Wechsel des Kernels im laufenden Betrieb (kexec) | gibt es nicht |
+| IOMMU an | SG3 |
+| kleine geprüfte Programme von Epic im Kernel (eBPF) | nicht vorgesehen. Unsere festen Auskünfte müssen das ersetzen. Reichen sie nicht, bauen wir die fehlende Auskunft und lassen keinen fremden Code hinein |
+
+- **Steam Deck:** Es bietet kein Secure Boot in der üblichen Form, deshalb schließt Epic es bisher aus. Ein NyuOS darauf bekäme den Nachweis also auch nicht, solange Valve das nicht ändert
+
+#### Das ideale Anti-Cheat
+
+So müsste es arbeiten, und danach richten sich die Funktionen des Kernels:
+
+1. **Verhindern statt suchen.** Was der Kernel sperrt, muss niemand aufspüren. Das Durchsuchen des PCs fällt damit weg
+2. **Nichts im Kernel.** Es ist ein normales, eingesperrtes Programm. Stürzt es ab, endet höchstens das Spiel
+3. **Nur mit dem Spiel.** Es startet und endet mit ihm. Was vorher war, belegt das TPM
+4. **Nur das eigene Spiel.** Jede Auskunft betrifft dieses eine Spiel oder den Zustand von NyuOS, nie andere Programme, Dateien oder Fenster
+5. **Der Server entscheidet.** Der PC liefert unterschriebene Auskünfte mit einer frischen Zufallszahl vom Server, damit niemand eine alte Antwort wiederholt. Was auf dem PC nur „alles gut“ sagt, ließe sich fälschen
+6. **Das Spiel verrät weniger.** Ein Server, der verdeckte Gegner gar nicht erst schickt, macht Wände-Hacks nutzlos. Das kann kein Betriebssystem ersetzen und gehört in die Beschreibung für Hersteller
+7. **Ehrlich über Grenzen.** Kann der Kernel etwas nicht prüfen, antwortet er „unbekannt“, nie „in Ordnung“
+8. **Für den Spieler sichtbar.** Jede Frage und jede Antwort steht im Protokoll, auch die Kennung lässt sich dort ansehen
+9. **Offen, ohne Geheimnis im Kernel.** Der Schutz hält auch, wenn jeder den Quelltext kennt. Geheim bleiben darf nur, wie der Hersteller auswertet
+10. **Zurückziehbar.** Hat eine Fassung von NyuOS eine Lücke, verliert sie den Nachweis, bis das Update da ist
+
+**Auskünfte, die der Kernel dafür braucht (Entwurf):**
+
+| Auskunft | Inhalt |
+|---|---|
+| Schutz anmelden | gilt vom Start bis zum Ende des Spiels und lässt sich währenddessen nicht lockern |
+| Bibliotheken | Name, Prüfsumme und Unterschrift je Datei im eigenen Spiel |
+| Ereignisse | abgewehrte Zugriffe, neuer ausführbarer Speicher, unbekannte Threads, jeweils ohne Namen fremder Programme |
+| Eingaben | Gerät oder Programm |
+| Zustand | Secure Boot, TPM, IOMMU, VM, Fassung von NyuOS, jeweils ja, nein oder unbekannt |
+| Nachweis | vom TPM unterschrieben, mit der Zufallszahl des Servers und der Kennung des Herstellers |
+
+**Was auch das beste Anti-Cheat nicht sieht:** eine Kamera vor dem Bildschirm mit einem zweiten PC, der eine echte Maus bewegt. Dagegen hilft nur, Spielverhalten auf dem Server auszuwerten.
 
 ### Den Schreibtisch aus dem Kernel lösen (Schritt 8.1, Mini, 31.12.2026)
 
