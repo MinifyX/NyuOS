@@ -4196,8 +4196,11 @@ Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz,
 
 ### Technik
 
-- **Namen und Apps:** eigener Index im Arbeitsspeicher, unscharfer Abgleich mit `nucleo` (Rust, MPL-2.0), damit auch ungenaue Eingaben treffen.
-- **Inhalte:** `tantivy` (Rust, MIT) als Volltext-Index.
+- **Namen und Apps:** eigener Index im Arbeitsspeicher. Für die paar hundert Programme und Einstellungen reicht ein eigener kleiner Abgleich, der einen Tippfehler verzeiht. Der sitzt heute im Kernel, und dort kommt kein fremder Code hinein.
+- **Dateinamen in großer Zahl:** [`frizbee`](https://github.com/saghen/frizbee) (Rust, MIT) in einem eigenen Suchdienst außerhalb des Kernels. Es verzeiht Tippfehler, und wie viele, lässt sich einstellen. [`nucleo`](https://github.com/helix-editor/nucleo) (MPL-2.0) bleibt die zweite Wahl, es sucht nach Buchstaben in Reihenfolge und verzeiht keine falschen. Schneller sein soll `frizbee` auch, das sind aber Messungen des Autors. Vor dem Einbau messen wir beide mit einer Million echter Dateinamen.
+- **Inhalte:** [`tantivy`](https://github.com/quickwit-oss/tantivy) (Rust, MIT) als Volltext-Index, ebenfalls im Suchdienst. Es kennt deutsche Wortstämme und die Suche mit Tippfehlern. Zusammengesetzte Wörter wie „Garantieschein“ bei der Suche nach „Schein“ prüfen wir eigens.
+- **Angesehen und nicht genommen (Mini, 31.12.2026):** [Meilisearch](https://github.com/meilisearch/meilisearch) (MIT, Teile unter BUSL-1.1) und [Typesense](https://github.com/typesense/typesense) (GPL-3.0) sind eigene Server für Webseiten und Läden, zu groß für einen PC. [Sonic](https://github.com/valeriansaliou/sonic) (MPL-2.0) ist ebenfalls ein Server. [SeekStorm](https://github.com/SeekStorm/SeekStorm) (Apache-2.0) wäre ein Ersatz für `tantivy`. [FSearch](https://github.com/cboxdoerfer/fsearch) (GPL-2.0) ist ein Vorbild dafür, wie schnell eine Namenssuche sein kann.
+- **Websuche:** [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0) fragt mehrere Suchmaschinen, ohne ein Profil anzulegen. Wer eine eigene Instanz hat, kann sie als Suchmaschine eintragen. Mitgeliefert wird es nicht, es braucht einen Server.
 - **Reihenfolge:** Oft und zuletzt Geöffnetes steigt nach oben, gelernt wird nur lokal und abschaltbar.
 - **Aktuell bleiben:** Das Dateisystem führt ein Änderungsprotokoll. Die Suche verarbeitet nur, was sich geändert hat, statt ständig alles zu lesen. **Muss beim Dateisystem in Etappe 2 mitgeplant werden.**
 - **Rücksicht:** Der Index entsteht mit niedriger Priorität und pausiert bei Spielen, hoher Last und im Akkubetrieb.
