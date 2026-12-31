@@ -10,6 +10,7 @@ pub const NONE: Color = u32::MAX;
 pub enum Doc {
     Pages(Pages),
     Sheets(Vec<Sheet>),
+    Drawn(Drawn),
 }
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Align {
@@ -119,6 +120,14 @@ impl Default for Pages {
         // A4 mit den Rändern von Word
         Pages { size: (11906, 16838), edges: (1417, 1417, 1417, 1134), blocks: Vec::new(), pictures: Vec::new(), slides: false }
     }
+}
+/// Seiten, die schon fertig gezeichnet sind, etwa aus einer PDF-Datei
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Drawn {
+    /// So viele hat das Dokument. Gezeichnet sind vielleicht nur die ersten.
+    pub count: u32,
+    /// Alle im selben Maßstab, ohne Durchsichtigkeit
+    pub pages: Vec<Picture>,
 }
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Sheet {

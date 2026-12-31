@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet, was es zu sehen gibt: neben der Liste klein, nach der Leertaste groß. Beide zeigen dasselbe.
-use crate::{doc::{Align, Doc, Picture, Sheet, NONE}, page::{self, Op, Set}};
+use crate::{doc::{Align, Doc, Drawn, Picture, Sheet, NONE}, page::{self, Op, Set}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use grafik::{glowing, is_dark, mix, plate::{plate, Shadow}, readable, theme::*, tone, Canvas, Color, Font, Rect, Scale, Surface, TextCache, BOLD, CONSOLE, NORMAL};
 use schreibblatt::page::{Op as Mark, Page as Marks, LINK};
@@ -33,6 +33,7 @@ enum Kind {
     Marks(String, Marks),
     Pages(Pages),
     Sheets(Vec<Sheet>),
+    Drawn(Ready),
     Picture(Picture),
 }
 struct Pages {
@@ -41,6 +42,11 @@ struct Pages {
     slides: bool,
     /// Seite, Größe in Prozent und das fertige Bild, das älteste vorn
     ready: Vec<(usize, i32, Surface)>,
+}
+/// Fertige Seiten, dazu die zuletzt gezeigten in der gezeigten Größe: Seite, Breite, Höhe und Punkte, die älteste vorn
+struct Ready {
+    drawn: Drawn,
+    kept: Vec<(usize, i32, i32, Vec<Color>)>,
 }
 pub struct View {
     kind: Kind,
@@ -74,12 +80,14 @@ impl View {
                 Kind::Pages(Pages { set, slides: doc.slides, pictures: core::mem::take(&mut doc.pictures), ready: Vec::new() })
             }
             Doc::Sheets(sheets) => Kind::Sheets(sheets),
+            Doc::Drawn(drawn) => Kind::Drawn(Ready { drawn, kept: Vec::new() }),
         })
     }
     /// `2 Seiten`, `3 Blätter`, wenn es mehr als eins gibt
     pub fn count(&self) -> Option<String> {
         match &self.kind {
             Kind::Pages(pages) if pages.set.pages.len() > 1 => Some(format!("{}{} {}", if pages.set.cut { "Mehr als " } else { "" }, pages.set.pages.len(), if pages.slides { "Folien" } else { "Seiten" })),
+            Kind::Drawn(ready) if ready.drawn.count > 1 => Some(format!("{} Seiten", ready.drawn.count)),
             Kind::Sheets(sheets) if sheets.len() > 1 => Some(format!("{} Blätter", sheets.len())),
             _ => None,
         }
@@ -87,7 +95,8 @@ impl View {
     pub fn shape(&self) -> Shape {
         match &self.kind {
             Kind::Pages(pages) if pages.set.size.0 < pages.set.size.1 => Shape::Tall,
-            Kind::Pages(_) | Kind::Sheets(_) => Shape::Wide,
+            Kind::Drawn(ready) if ready.drawn.pages[0].width < ready.drawn.pages[0].height => Shape::Tall,
+            Kind::Pages(_) | Kind::Sheets(_) | Kind::Drawn(_) => Shape::Wide,
             Kind::Picture(picture) => Shape::Exact(picture.width, picture.height),
             _ => Shape::Usual,
         }
@@ -154,14 +163,12 @@ impl View {
             Kind::Pages(pages) => {
                 canvas.fill(area, mix(tone(FRAME), if is_dark() { 0 } else { 0x8a8a94 }, 40));
                 let at = pages.draw(canvas, cache, area, &mut self.scroll, &mut self.limit, big);
-                let count = pages.set.pages.len();
-                if count > 1 {
-                    let text = format!("{} von {count}", at + 1);
-                    let wide = NORMAL.width(&text, 12) + 20;
-                    let chip = Rect::sized(area.right - wide - 8, area.bottom - 32, wide, 24);
-                    plate(canvas, &chip, 12, (0x1b1a1f, 170), (0, 0), None);
-                    canvas.text(cache, &NORMAL, 12, chip.left + 10, chip.top + (24 - NORMAL.line(12)) / 2, &text, WHITE);
-                }
+                draw_count(canvas, area, cache, at, pages.set.pages.len());
+            }
+            Kind::Drawn(ready) => {
+                canvas.fill(area, mix(tone(FRAME), if is_dark() { 0 } else { 0x8a8a94 }, 40));
+                let at = ready.draw(canvas, cache, area, &mut self.scroll, &mut self.limit, big);
+                draw_count(canvas, area, cache, at, ready.drawn.count as usize);
             }
             Kind::Sheets(sheets) => {
                 self.sheet = self.sheet.min(sheets.len() - 1);
@@ -185,6 +192,76 @@ impl View {
         }
         self.hits = draw_chips(canvas, cache, area, &chips, left, color);
         self.hits.clone()
+    }
+}
+/// `2 von 5` unten rechts
+fn draw_count(canvas: &mut Canvas, area: &Rect, cache: &mut TextCache, at: usize, count: usize) {
+    if count > 1 {
+        let text = format!("{} von {count}", at + 1);
+        let wide = NORMAL.width(&text, 12) + 20;
+        let chip = Rect::sized(area.right - wide - 8, area.bottom - 32, wide, 24);
+        plate(canvas, &chip, 12, (0x1b1a1f, 170), (0, 0), None);
+        canvas.text(cache, &NORMAL, 12, chip.left + 10, chip.top + (24 - NORMAL.line(12)) / 2, &text, WHITE);
+    }
+}
+/// Das Blatt unter einer Seite
+fn sheet_of_paper(canvas: &mut Canvas, place: &Rect) {
+    plate(canvas, place, 2, (0xffffff, 255), (0, 0), Some(Shadow { color: 0x1b1a1f, alpha: if is_dark() { 110 } else { 50 }, blur: 7, down: 2 }));
+}
+impl Ready {
+    /// Liefert, welche Seite gerade die Mitte füllt.
+    fn draw(&mut self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, scroll: &mut (i32, i32), limit: &mut (i32, i32), big: bool) -> usize {
+        const NOTE: i32 = 44;
+        let edge = if big { 24 } else { 12 };
+        let (pages, count) = (&self.drawn.pages, self.drawn.count as usize);
+        let widest = i64::from(pages.iter().map(|page| page.width).max().unwrap_or(1).max(1));
+        let room = i64::from((area.width() - 2 * edge).max(20));
+        let size = |own: i32| (i64::from(own) * room / widest).max(1) as i32;
+        let rest = if pages.len() < count { NOTE } else { 0 };
+        let all: i32 = pages.iter().map(|page| size(page.height) + GAP).sum();
+        *limit = (0, (all - GAP + rest + 2 * edge - area.height()).max(0));
+        *scroll = (0, scroll.1.min(limit.1));
+        let scale = canvas.scale();
+        let (mut top, mut middle) = (area.top + edge - scroll.1, 0);
+        for (at, page) in pages.iter().enumerate() {
+            let (width, height) = (size(page.width), size(page.height));
+            let place = Rect::sized(area.left + (area.width() - width) / 2, top, width, height);
+            if place.top <= (area.top + area.bottom) / 2 {
+                middle = at;
+            }
+            top = place.bottom + GAP;
+            if place.bottom + 10 < area.top || place.top - 10 > area.bottom {
+                continue;
+            }
+            sheet_of_paper(canvas, &place);
+            let real = scale.rect(&place);
+            let (wide, high) = (real.width().max(1), scale.to(height).max(1));
+            let pixels = match self.kept.iter().position(|one| (one.0, one.1, one.2) == (at, wide, high)) {
+                Some(found) => self.kept.remove(found).3,
+                None => {
+                    // Dieselbe Seite in anderer Größe braucht niemand mehr.
+                    self.kept.retain(|one| one.0 != at);
+                    grafik::cover(&grafik::png::Picture { width: page.width, height: page.height, pixels: page.pixels.clone() }, wide, high)
+                }
+            };
+            canvas.rows(&place, |y, first, row| {
+                let from = ((y - real.top).clamp(0, high - 1) * wide + (first - real.left).max(0)) as usize;
+                if let Some(line) = pixels.get(from..from + row.len()) {
+                    row.copy_from_slice(line);
+                }
+            });
+            self.kept.push((at, wide, high, pixels));
+            if self.kept.len() > KEPT {
+                self.kept.remove(0);
+            }
+        }
+        if rest > 0 && top < area.bottom {
+            let text = if big { format!("Die Vorschau zeigt die ersten {} Seiten.", pages.len()) } else { format!("Ab Seite {} bitte öffnen", pages.len() + 1) };
+            let text = if pages.len() == 1 { "Die Vorschau zeigt nur die erste Seite.".to_string() } else { text };
+            let size = if big { 13 } else { 11 };
+            canvas.text(cache, &NORMAL, size, area.left + (area.width() - NORMAL.width(&text, size)) / 2, top + 6, &text, tone(MUTED));
+        }
+        middle
     }
 }
 /// Rundet die Ecken einer Fläche ab. `back` ist die Farbe dahinter in dieser Höhe, in echten Punkten.
@@ -372,7 +449,7 @@ impl Pages {
             if place.bottom + 10 < area.top || place.top - 10 > area.bottom {
                 continue;
             }
-            plate(canvas, &place, 2, (0xffffff, 255), (0, 0), Some(Shadow { color: 0x1b1a1f, alpha: if is_dark() { 110 } else { 50 }, blur: 7, down: 2 }));
+            sheet_of_paper(canvas, &place);
             let found = self.ready.iter().position(|one| one.0 == at as usize && one.1 == percent);
             let image = match found {
                 Some(found) => self.ready.remove(found).2,

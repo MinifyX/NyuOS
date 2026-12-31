@@ -7,7 +7,7 @@ use alloc::{boxed::Box, string::String, vec, vec::Vec};
 use client::kernel32::*;
 use core::cell::RefCell;
 use grafik::{jpeg, png};
-use leseblatt::{doc::Picture, view::View};
+use leseblatt::{doc::{Doc, Drawn, Picture}, view::View};
 use ordner::{names, Path};
 
 /// Eine Vorschau ist da (`Finished`).
@@ -37,8 +37,8 @@ const BROKEN: u32 = 3;
 pub const NONE: &str = "Dafür gibt es noch keine Vorschau.";
 
 /// Wofür es eine Vorschau gibt
-pub fn possible(kind: Kind) -> bool {
-    matches!(kind, Kind::Picture | Kind::Text | Kind::Code | Kind::Paper | Kind::Sheet | Kind::Slides)
+pub fn possible(kind: Kind, path: &[u16]) -> bool {
+    kind == Kind::Print && ending(path) == "pdf" || matches!(kind, Kind::Picture | Kind::Text | Kind::Code | Kind::Paper | Kind::Sheet | Kind::Slides)
 }
 /// Holt eine Vorschau, die in dieses Rechteck aus echten Punkten passt. Das Ergebnis kommt als `READY`, `first` sagt, für wen es ist.
 pub fn ask(window: u64, first: u64, path: Path, time: u64, room: (i32, i32)) {
@@ -115,12 +115,12 @@ unsafe fn look(file: u64, (across, down): (u32, u32), rich: bool) -> Result<([u3
         return Err(BROKEN);
     }
     let more = rich && (bilder::webp::is_webp(&data) || bilder::tiff::is_tiff(&data));
-    let (picture, paper) = (jpeg::is_jpeg(&data) || png::is_png(&data) || more, rich && data.starts_with(b"PK\x03\x04"));
+    let (picture, paper, printed) = (jpeg::is_jpeg(&data) || png::is_png(&data) || more, rich && data.starts_with(b"PK\x03\x04"), rich && pdfblatt::is_pdf(&data));
     // So beginnen die alten Formate von Office und alles, was mit einem Kennwort geschützt ist.
     if rich && data.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]) {
         return Err(LOCKED);
     }
-    if picture || paper {
+    if picture || paper || printed {
         if size > MOST_BYTES {
             return Err(TOO_BIG);
         }
@@ -130,6 +130,10 @@ unsafe fn look(file: u64, (across, down): (u32, u32), rich: bool) -> Result<([u3
         if !read_all(file, &mut data[start..]) {
             return Err(BROKEN);
         }
+    }
+    if printed {
+        let body = leseblatt::pack(&Doc::Drawn(pages(&data, (across, down))?));
+        return Ok(([PAPER, body.len() as u32, 0, 0, 0], body));
     }
     if paper {
         let body = leseblatt::pack(&leseblatt::read(&data).ok_or(BROKEN)?);
@@ -158,6 +162,40 @@ unsafe fn look(file: u64, (across, down): (u32, u32), rich: bool) -> Result<([u3
         text += "\n\n… Hier endet die Vorschau, die Datei geht weiter.";
     }
     Ok(([LETTERS, text.len() as u32, 0, 0, 0], text.into_bytes()))
+}
+/// So lange zeichnet es Seiten, die erste darf länger brauchen, beides in Millisekunden.
+const DRAWS: u64 = 3000;
+const FIRST: u64 = 9000;
+/// So viele Punkte dürfen alle Seiten zusammen haben.
+const DOTS: i64 = 24 << 20;
+
+/// Zeichnet die ersten Seiten einer PDF-Datei, so viele in die Zeit passen.
+fn pages(data: &[u8], (across, down): (u32, u32)) -> Result<Drawn, u32> {
+    let start = unsafe { GetTickCount64() } as u64;
+    let since = || unsafe { GetTickCount64() } as u64 - start;
+    let paper = pdfblatt::Paper::open(data).map_err(|fault| if fault == pdfblatt::Fault::Locked { LOCKED } else { BROKEN })?;
+    // Hohe Seiten bekommen ein schmales Fenster. Alle Seiten haben denselben Maßstab, die breiteste der ersten füllt es aus.
+    let first = paper.size(0);
+    let room = if first.1 > first.0 { across.min(down * 9 / 10) } else { across }.min(1600) as f32;
+    let widest = (0..paper.count().min(50)).map(|at| paper.size(at).0).fold(1.0, f32::max);
+    let (mut drawn, mut dots) = (Drawn { count: paper.count() as u32, pages: Vec::new() }, 0);
+    for at in 0..paper.count() {
+        let (wide, high) = paper.size(at);
+        let side = |own: f32| (own * room / widest) as i32;
+        let (width, height) = (side(wide).clamp(1, 4096), side(high).clamp(1, 8192));
+        dots += i64::from(width) * i64::from(height);
+        if at > 0 && (dots > DOTS || since() > DRAWS) {
+            break;
+        }
+        let limit = if at == 0 { FIRST } else { DRAWS };
+        let page = paper.draw(at, width, height, &mut || since() < limit).ok_or(BROKEN)?;
+        // Eine halbe Seite hilft nur, wenn es sonst gar keine gäbe.
+        if at > 0 && page.cut {
+            break;
+        }
+        drawn.pages.push(Picture { width: page.width, height: page.height, pixels: page.pixels });
+    }
+    Ok(drawn)
 }
 /// Text aus dem Anfang einer Datei: UTF-8, UTF-16 mit Kennung, sonst Windows-1252. Mit einer 0 darin ist es keiner.
 fn decode(data: &[u8]) -> Option<String> {

@@ -1079,7 +1079,7 @@ unsafe fn destroy(window: u64, paths: &[Path]) {
 /// Holt die Vorschau für das, was gerade ausgewählt ist.
 pub unsafe fn ask_preview(window: u64) {
     let Some(app) = app(window) else { return };
-    let wanted = app.pane().only().filter(|entry| app.preview_on && !entry.folder && preview::possible(entry.kind)).map(|entry| (entry.path.clone(), entry.time));
+    let wanted = app.pane().only().filter(|entry| app.preview_on && !entry.folder && preview::possible(entry.kind, &entry.path)).map(|entry| (entry.path.clone(), entry.time));
     if app.asked != wanted {
         app.asked = wanted.clone();
         match wanted {

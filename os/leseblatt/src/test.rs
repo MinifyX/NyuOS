@@ -157,6 +157,32 @@ fn marks_and_text() {
     assert_eq!(view.shape(), Shape::Exact(120, 80));
     draw(&mut view, (100, 100), false, "bild");
 }
+/// Fertige Seiten kommen heil durch die Leitung, und unter der letzten steht, wenn es mehr gibt.
+#[test]
+fn drawn_pages() {
+    let page = |width: i32, height: i32, seed: u32| {
+        let pixels = (0..(width * height) as u32).map(|at| 0xff00_0000 | if at / 37 % 3 == 0 { at.wrapping_mul(seed) & 0xff_ffff } else { 0xff_ffff }).collect();
+        Picture { width, height, pixels }
+    };
+    let drawn = Drawn { count: 9, pages: std::vec![page(200, 280, 7919), page(280, 200, 104729), page(1, 1, 3), page(129, 1, 0), page(130, 2, 0)] };
+    let doc = Doc::Drawn(drawn);
+    let sent = pack(&doc);
+    assert_eq!(unpack(&sent), Some(doc.clone()));
+    for at in (0..sent.len()).step_by(11) {
+        assert!(unpack(&sent[..at]).is_none());
+        let mut bad = sent.clone();
+        bad[at] ^= 0xff;
+        unpack(&bad);
+    }
+    let mut view = View::doc(doc);
+    assert_eq!((view.count().as_deref(), view.shape()), (Some("9 Seiten"), Shape::Tall));
+    draw(&mut view, (308, 372), false, "fertig-klein");
+    draw(&mut view, (740, 900), true, "fertig-gross");
+    assert!(view.end(true));
+    draw(&mut view, (740, 900), true, "fertig-ende");
+    // Zu groß für das, was wirklich kam
+    assert!(unpack(&[2, 1, 0, 0, 0, 1, 0, 0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 255, 1, 2, 3]).is_none());
+}
 /// Kaputtes und Böses endet mit nichts, nie mit einem Absturz.
 #[test]
 fn broken_files() {

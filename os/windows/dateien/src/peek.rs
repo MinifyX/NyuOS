@@ -325,7 +325,7 @@ pub unsafe fn follow(window: u64) {
     }
     (state.path, state.time, state.kind) = (entry.path.clone(), entry.time, entry.kind);
     (state.name, state.about) = (names::text(&entry.name), describe(entry));
-    if entry.folder || !preview::possible(entry.kind) {
+    if entry.folder || !preview::possible(entry.kind, &entry.path) {
         (state.shown, state.waits, state.fits) = (Some(Err(if entry.folder { "" } else { preview::NONE })), None, true);
         drop(state);
         return show(window);
