@@ -399,6 +399,52 @@ fn scattered(empty: &[u8], random: &mut Random) {
     assert!(found.lost == 0 && found.doubled.is_empty());
 }
 
+/// Stück für Stück kopieren: Die Dateitabelle wird nicht für jedes Stück beschrieben, der Vorrat ist am Ende wieder frei, und wer
+/// vorausliest, sieht trotzdem sofort, was ein anderer ändert.
+fn in_pieces(empty: &[u8]) {
+    const PIECE: usize = 512;
+    let volume = mount(empty);
+    let (_, free, cluster) = volume.space().unwrap();
+    let access = FILE_READ_DATA | FILE_WRITE_DATA;
+    let written = |volume: &Volume| {
+        let Source::Memory(memory) = &volume.source else { panic!() };
+        usize::MAX - memory.lock().1
+    };
+    let file = open(&volume, r"\stücke", None, access, FILE_CREATE, 0).unwrap();
+    let (before, count) = (written(&volume), (free / 2 * cluster) as usize);
+    for piece in 0..count {
+        file.write(Start::End, PIECE as u64, |bytes| {
+            bytes.fill(piece as u8);
+            Ok(())
+        }).unwrap();
+    }
+    // Ohne Vorrat wären es vier Sektoren mehr für jeden Cluster.
+    let tables = written(&volume) - before - count;
+    assert!(tables < free as usize / 2 * 3, "{tables} Sektoren für die Dateitabelle bei {} Clustern", free / 2);
+    let other = open(&volume, r"\stücke", None, access, FILE_OPEN, 0).unwrap();
+    let mut at = 0;
+    for piece in 0..count {
+        // Der Nächste steht schon im Vorrat, wenn ihn jemand anders überschreibt.
+        let changed = piece % 7 == 3;
+        if changed {
+            other.write(Start::At(at), PIECE as u64, |bytes| {
+                bytes.fill(!piece as u8);
+                Ok(())
+            }).unwrap();
+        }
+        let wanted = if changed { !piece as u8 } else { piece as u8 };
+        at += file.read(at, PIECE as u64, |bytes| {
+            assert!(bytes.iter().all(|&byte| byte == wanted), "Stück {piece} ist veraltet");
+            Ok(())
+        }).unwrap();
+    }
+    assert!(at == (count * PIECE) as u64 && file.read(at, 1, |_| panic!()).unwrap() == 0);
+    drop((file, other));
+    assert!(volume.space().unwrap().1 == free - (count as u32).div_ceil(cluster), "Der Vorrat ist nicht wieder frei");
+    let found = check(&volume);
+    assert!(found.lost == 0 && found.doubled.is_empty());
+}
+
 const HOME: &str = r"\Benutzer\Nutzer";
 fn set_up(volume: &Arc<Volume>) {
     // Dort liegen die Rechte.
@@ -756,6 +802,7 @@ pub fn run(empty: &[u8], seed: u64) {
         against_model(empty, &mut random);
     }
     scattered(empty, &mut random);
+    in_pieces(empty);
     cached(&mut random);
     growing(empty);
     resuming(empty);

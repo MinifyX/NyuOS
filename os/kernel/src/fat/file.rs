@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Inhalt geöffneter Dateien lesen und schreiben.
-use super::{tree::{Node, Opening, Version}, Entry, Name, Volume, LAST, MAX_SEARCH};
+use super::{tree::{Node, Opening, Tree, Version}, Entry, Name, Volume, LAST, MAX_SEARCH};
 use crate::{delivery::Binding, memory::frames, scheduler::{self, Event, Mutex, MutexGuard, FOREVER}, sync::SpinLock,
     shield, trace::Link, virtio::{MAX_READ, SECTOR}};
 use alloc::{sync::Arc, vec::Vec};
@@ -12,6 +12,23 @@ const MAX_LOAD: usize = 2 * 1024 * 1024;
 
 /// So viele Stücke einer Datei merkt sich der Kernel höchstens. Die Liste bleibt damit unter 1 MiB.
 const MAX_RUNS: usize = 1 << 16;
+
+/// Wer Stück für Stück anhängt, bekommt höchstens so viel Platz auf Vorrat. Sonst kostet jedes kleine Stück vier Schreibzugriffe auf die
+/// Dateitabelle, und davon lebt kein Kopieren in Schritten von 4 KiB.
+const SPARE: u64 = 1 << 20;
+
+/// Wer der Reihe nach kleine Stücke liest, bekommt sie aus einem Vorrat dieser Größe.
+const AHEAD: usize = 32 * 1024;
+/// Vorausgelesenes
+#[derive(Default)]
+struct Ahead {
+    /// Hier hörte das letzte Lesen auf.
+    end: u64,
+    /// Stelle, an der der Vorrat anfängt, und bei welchem Stand der Datei er gelesen wurde
+    start: u64,
+    changes: u64,
+    data: Vec<u8>,
+}
 
 /// Wo die Cluster einer Datei liegen, soweit schon jemand dort war: Stelle in der Kette und Cluster, bei dem ein Stück anfängt. Alle, die
 /// sie offen haben, teilen sich das. Sonst liefe bei großen Dateien jeder für sich Zehntausende Cluster ab.
@@ -35,6 +52,16 @@ impl Chain {
             self.runs.push((self.known, cluster));
         }
         self.known += 1;
+    }
+    /// Neue Cluster, die hinter dem letzten hängen. Fehlt der Platz dafür, liest sie später jemand nach.
+    fn append(&mut self, epoch: u32, at: u32, first: u32, count: u32) {
+        if at == 0 {
+            *self = Chain { epoch, runs: Vec::new(), known: 0 };
+        }
+        if self.epoch == epoch && self.known == at && self.runs.len() < MAX_RUNS && self.runs.try_reserve(1).is_ok() {
+            self.add(first);
+            self.known += count - 1;
+        }
     }
     fn find(&self, index: u32) -> Option<(u32, u32)> {
         if index >= self.known {
@@ -128,6 +155,9 @@ pub struct File {
     pub binding: Mutex<Binding>,
     /// Gehört der, der sie geöffnet hat, zu einer Installation? Siehe `trace`
     pub(super) trace: Option<Link>,
+    /// So viele Cluster hat er schon angehängt. Daran bemisst sich der Vorrat.
+    grown: AtomicU32,
+    ahead: Mutex<Ahead>,
     /// Der Stand vor der ersten Änderung ist schon festgehalten.
     kept: AtomicBool,
     /// Wird auch dann zu Ende geschrieben, wenn das Programm gerade beendet wird. Nur für kurze Texte des Kernels
@@ -145,7 +175,7 @@ impl File {
         let hint = SpinLock::new((node.epoch.load(Relaxed), 0, node.first.load(Relaxed)));
         let background = !positioned && !node.directory;
         let binding = Mutex::new(Binding::default());
-        File { volume, node, opening, hint, position: Mutex::new(0), background, overlapped: !positioned, binding, trace: None, kept: AtomicBool::new(false), steady: false, quiet: false, written: AtomicBool::new(false), before: Mutex::new(None) }
+        File { volume, node, opening, hint, position: Mutex::new(0), background, overlapped: !positioned, binding, trace: None, grown: AtomicU32::new(0), ahead: Mutex::new(Ahead::default()), kept: AtomicBool::new(false), steady: false, quiet: false, written: AtomicBool::new(false), before: Mutex::new(None) }
     }
 
     pub fn steady(mut self) -> Self {
@@ -297,6 +327,9 @@ impl File {
         }
         let end = start.saturating_add(length).min(self.size().into());
         let mut at = start;
+        if start < end && end - start < AHEAD as u64 && self.from_ahead(start, end, &mut sink)? {
+            return Ok(end - start);
+        }
         while at < end {
             if scheduler::program_is_ending() {
                 return Err(Status::PROCESS_IS_TERMINATING);
@@ -317,6 +350,38 @@ impl File {
             at += count;
         }
         Ok(at.saturating_sub(start))
+    }
+
+    /// Bedient ein kleines Stück aus dem Vorrat und füllt ihn, wenn es dort weitergeht, wo das letzte aufhörte. `false`: Der Vorrat hilft
+    /// hier nicht. Nur mit gesperrtem Inhalt, dann ändert sich so lange nichts.
+    fn from_ahead(&self, start: u64, end: u64, sink: &mut impl FnMut(&[u8]) -> Result<(), Status>) -> Result<bool, Status> {
+        let mut ahead = self.ahead.lock();
+        let follows = core::mem::replace(&mut ahead.end, end) == start && start != 0;
+        let changes = self.node.changes();
+        let has = |ahead: &Ahead| ahead.changes == changes && ahead.start <= start && end <= ahead.start + ahead.data.len() as u64;
+        if !has(&ahead) {
+            let size = u64::from(self.size());
+            // Ganz am Ende lohnt es nicht mehr, dann wird der Speicher auch wieder frei.
+            if !follows || end == size {
+                ahead.data = Vec::new();
+                return Ok(false);
+            }
+            let from = start - start % SECTOR as u64;
+            let (sector, count) = self.run(from, (size - from).min(AHEAD as u64))?;
+            ahead.data.clear();
+            if from + count < end || ahead.data.try_reserve_exact(AHEAD).is_err() {
+                return Ok(false);
+            }
+            let data = &mut ahead.data;
+            self.volume.source.read(sector, count.div_ceil(SECTOR as u64) as usize, |bytes| {
+                data.extend_from_slice(&bytes[..count as usize]);
+                Ok(())
+            })?;
+            (ahead.start, ahead.changes) = (from, changes);
+        }
+        let inside = (start - ahead.start) as usize;
+        sink(&ahead.data[inside..][..(end - start) as usize])?;
+        Ok(true)
     }
 
     /// Ganzer Inhalt am Stück
@@ -360,7 +425,7 @@ impl File {
             return Ok((start, 0));
         }
         let end = start.checked_add(length).ok_or(Status::INVALID_PARAMETER)?;
-        self.grow(end)?;
+        self.grow(end, true)?;
         self.fill_gap(start)?;
         self.node.touch();
         let mut at = start;
@@ -412,7 +477,7 @@ impl File {
     }
 
     fn lengthen(&self, new: u64) -> Result<(), Status> {
-        self.grow(new)?;
+        self.grow(new, false)?;
         self.fill_gap(new)?;
         self.node.touch();
         Ok(())
@@ -431,8 +496,9 @@ impl File {
         Ok(())
     }
 
-    /// Sorgt dafür, dass bis `end` Platz belegt ist. Reicht er nicht, ändert sich nichts.
-    fn grow(&self, end: u64) -> Result<(), Status> {
+    /// Sorgt dafür, dass bis `end` Platz belegt ist. Reicht er nicht, ändert sich nichts. Mit `spare` kommt etwas Vorrat dazu, wenn es
+    /// nach Anhängen in kleinen Stücken aussieht. Was davon übrig bleibt, gibt der Letzte beim Schließen zurück.
+    fn grow(&self, end: u64, spare: bool) -> Result<(), Status> {
         let volume = &*self.volume;
         if volume.source.read_only() {
             return Err(Status::MEDIA_WRITE_PROTECTED);
@@ -446,6 +512,14 @@ impl File {
         // Innerhalb der alten Größe ist der Platz schon da.
         if end <= size.next_multiple_of(bytes) {
             return Ok(());
+        }
+        let epoch = self.node.epoch.load(Relaxed);
+        {
+            // Der Vorrat vom letzten Mal reicht noch.
+            let chain = self.node.chain.lock();
+            if chain.epoch == epoch && chain.known >= wanted && chain.runs.first().is_some_and(|run| run.1 == self.node.first.load(Relaxed)) {
+                return Ok(());
+            }
         }
         let mut tail = None;
         if self.node.first.load(Relaxed) != 0 {
@@ -467,7 +541,12 @@ impl File {
             }
             let result = match scheduler::program_is_ending() {
                 true => Err(Status::PROCESS_IS_TERMINATING),
-                false => volume.allocate(&mut volume.tree.lock(), wanted - have, tail.map(|(_, cluster)| cluster)),
+                false => {
+                    let mut tree = volume.tree.lock();
+                    let more = if spare { u64::from(self.grown.load(Relaxed)).min(SPARE / bytes) as u32 } else { 0 };
+                    let more = more.min(tree.most_spare());
+                    volume.allocate(&mut tree, wanted - have + more, tail.map(|(_, cluster)| cluster))
+                }
             };
             match result {
                 Ok((first, count)) => {
@@ -476,6 +555,11 @@ impl File {
                         // Sofort vormerken: Bricht es danach ab, muss der Anfang trotzdem in den
                         // Eintrag, sonst gehört der Platz niemandem.
                         self.node.touch();
+                    }
+                    self.node.chain.lock().append(epoch, have, first, count);
+                    self.grown.fetch_add(count, Relaxed);
+                    if have + count > wanted {
+                        self.node.spare.store(true, Relaxed);
                     }
                     tail = Some((have + count - 1, first + count - 1));
                 }
@@ -505,14 +589,17 @@ impl File {
 
     /// Gibt alles hinter der Größe frei.
     fn trim(&self) -> Result<(), Status> {
+        self.trim_in(&mut self.volume.tree.lock())
+    }
+    pub(super) fn trim_in(&self, tree: &mut Tree) -> Result<(), Status> {
         let (volume, node) = (&*self.volume, &*self.node);
+        node.spare.store(false, Relaxed);
         let first = node.first.load(Relaxed);
         if first == 0 {
             return node.save(volume);
         }
         let keep = u64::from(self.size()).div_ceil(volume.cluster_bytes()) as u32;
         let last = if keep == 0 { None } else { Some(self.cluster(keep - 1)?.0) };
-        let mut tree = volume.tree.lock();
         if last.is_none() {
             node.first.store(0, Relaxed);
         }
@@ -530,7 +617,7 @@ impl File {
             }
         };
         match rest {
-            Some(rest) => volume.release(&mut tree, rest),
+            Some(rest) => volume.release(tree, rest),
             None => Ok(()),
         }
     }

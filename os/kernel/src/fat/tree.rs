@@ -112,6 +112,8 @@ pub(super) struct Node {
     /// Ändert sich, wenn Cluster aus der Kette wegfallen oder sie eine andere wird.
     pub epoch: AtomicU32,
     pub chain: Mutex<Chain>,
+    /// Hinter dem Ende hängt noch Platz auf Vorrat.
+    pub spare: AtomicBool,
     /// Zählt mit jeder Änderung des Inhalts.
     changes: AtomicU64,
     /// Was der Virenschutz dazu sagte und bei welchem Stand von `changes`. Siehe `shield`, 0 heißt nichts.
@@ -244,6 +246,7 @@ impl Node {
             size: AtomicU32::new(entry.size()),
             epoch: AtomicU32::new(0),
             chain: Mutex::new(Chain::new()),
+            spare: AtomicBool::new(false),
             changes: AtomicU64::new(0),
             mark: Mutex::new((0, 0)),
             gone: AtomicBool::new(false),
@@ -278,6 +281,9 @@ impl Node {
         entry.0.set_times(&[None, None, Some(SystemTime::now().0)]);
         entry.0.raw[11] |= FILE_ATTRIBUTE_ARCHIVE as u8;
         entry.1 = true;
+    }
+    pub fn changes(&self) -> u64 {
+        self.changes.load(Relaxed)
     }
     pub fn is_changed(&self) -> bool {
         self.entry.lock().1
@@ -403,6 +409,10 @@ impl Drop for Node {
 }
 
 impl Tree {
+    /// So viele Cluster darf eine Datei höchstens auf Vorrat haben. Wird es eng, bekommt niemand mehr, als er braucht.
+    pub fn most_spare(&self) -> u32 {
+        self.free.map_or(0, |free| free / 64)
+    }
     pub fn new(root: u32, letter: u8) -> Self {
         let mut entry = Entry { raw: [0; ENTRY] };
         entry.raw[11] = DIRECTORY;
@@ -1036,6 +1046,9 @@ impl Drop for File {
                 tree.notify_removed(&self.node);
             }
         } else {
+            if last && self.node.spare.load(Relaxed) {
+                let _ = self.trim_in(&mut tree);
+            }
             if last && self.node.is_changed() {
                 let _ = self.node.save(&self.volume);
             }
