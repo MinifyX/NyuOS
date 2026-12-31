@@ -89,7 +89,7 @@ unsafe fn build(all: &[Line], tiles: usize, row: usize, actions: &mut Vec<Action
         AppendMenuW(menu, flags, number, wide(&line.text).as_ptr());
         let side = if at < tiles { 18 } else if at >= all.len() - row { 24 } else { 16 };
         let drawn = match (line.sign, line.swatch) {
-            (Some(sign), _) => Some(picture(side, |canvas| art::lines(canvas, sign, 0, 0, side, if line.enabled { INK } else { FAINT }))),
+            (Some(sign), _) => Some(picture(side, |canvas| art::lines(canvas, sign, 0, 0, side, ui::washed(if line.enabled { INK } else { FAINT })))),
             (_, Some((color, on))) => Some(picture(side, |canvas| labels::swatch(canvas, 0, 0, side, color, on))),
             _ => None,
         };

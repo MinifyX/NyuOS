@@ -501,7 +501,7 @@ impl App {
     /// Farbe eines Eintrags, je nachdem, was mit ihm los ist
     fn shade_of(&self, ui: &Ui, action: Action, entry: &Entry, active: bool) -> u32 {
         match (entry.selected, active) {
-            (true, true) => 0xe3e3e9,
+            (true, true) => SELECTED,
             (true, false) => ELEVATED,
             _ if ui.hot(action) => CANVAS,
             _ => SURFACE,
