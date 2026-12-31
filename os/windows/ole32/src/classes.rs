@@ -360,7 +360,7 @@ pub unsafe extern "system" fn CoFreeUnusedLibrariesEx(_delay: u32, _reserved: u3
 }
 
 /// Hat das Programm Administratorrechte? Im Zweifel ja.
-unsafe fn elevated() -> bool {
+pub unsafe fn elevated() -> bool {
     let (mut token, mut answer, mut size) = (0, 1u32, 0);
     if NtOpenProcessToken(nt::CURRENT_PROCESS, 8, &mut token) == nt::Status::SUCCESS {
         NtQueryInformationToken(token, nt::TOKEN_ELEVATION, (&raw mut answer).cast(), 4, &mut size);

@@ -197,6 +197,7 @@ pub fn foreign() {
     run("pruefung", "winrt", 0);
     run("pruefung", "json", 0);
     run("pruefung", "gehalten", 0);
+    run("pruefung", "paketliste", 0);
     run("pruefung", "schreibweise", 0);
     run("pruefung", "menuetasten", 0);
     run("pruefung", "tiefe", 0);

@@ -50,6 +50,7 @@ pub unsafe extern "system" fn RoRevokeActivationFactories(cookie: u64) {
 fn built_in(name: &str) -> Option<u64> {
     match name {
         "Windows.Foundation.PropertyValue" => Some(values::factory()),
+        "Windows.Management.Deployment.PackageManager" => Some(parcels::factory()),
         "Windows.System.Threading.ThreadPool" => Some(later::factory()),
         _ => name.strip_prefix("Windows.Data.Json.").and_then(json::factory),
     }

@@ -22,7 +22,7 @@ pub struct Face {
     /// Die wievielte sie ist, damit man von ihr zum Objekt zurückfindet
     at: usize,
 }
-pub const FACES: usize = 7;
+pub const FACES: usize = 8;
 /// Beschreibung einer Art von Objekten
 pub struct Class {
     /// Leer, wenn es keinen verrät
