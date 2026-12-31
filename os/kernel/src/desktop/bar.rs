@@ -937,7 +937,9 @@ fn glides(d: &mut Desktop, id: u32) {
     // Wer es dabei schließt oder schiebt, sieht sofort, was gilt.
     d.maximize(id, true);
     d.maximize(id, false);
-    d.set_frame(id, old).unwrap();
+    // Am Rand lag es nur vorübergehend, zurück geht es an den Platz von davor.
+    assert!(d.find(id).unwrap().frame == old);
+    d.set_frame(id, old.moved(30, 20)).unwrap();
     assert!(!d.find(id).unwrap().flying && d.animate_flights().is_none());
     d.set_frame(id, before).unwrap();
     d.fill(id, filled);

@@ -179,6 +179,8 @@ pub enum Action {
     Zip,
     Extract,
     Link,
+    /// Bilder kleiner oder größer machen, mit dem Programm „Bildgröße“
+    Resize,
     Console,
     RunAsAdmin,
     /// Abgeschottet, siehe „KI-Agenten“ in den Einstellungen

@@ -191,14 +191,14 @@ const KNOWN: [Known; 17] = {
         page(&["desk.cpl"], "ms-settings:display", SETTINGS, "Einstellungen › Bildschirm", "Anzeige", "die Bildschirmeinstellungen"),
         page(&["timedate.cpl"], "ms-settings:dateandtime", SETTINGS, "Einstellungen › Datum und Uhrzeit", "Datum und Uhrzeit", "Datum und Uhrzeit"),
         page(&["powercfg.cpl"], "ms-settings:powersleep", SETTINGS, "Einstellungen › Energie", "Energieoptionen", "die Energieeinstellungen"),
-        page(&["devmgmt.msc"], r"C:\Windows\System32\devmgmt.msc", CENTER, "Admincenter › Geräte", "Geräte-Manager", "die Geräte"),
-        page(&["services.msc"], r"C:\Windows\System32\services.msc", CENTER, "Admincenter › Dienste", "Dienste", "die Dienste"),
-        page(&["eventvwr.msc", "eventvwr"], r"C:\Windows\System32\eventvwr.msc", CENTER, "Admincenter › Ereignisse", "Ereignisanzeige", "die Ereignisse"),
-        page(&["lusrmgr.msc"], r"C:\Windows\System32\lusrmgr.msc", CENTER, "Admincenter › Benutzer", "Lokale Benutzer und Gruppen", "die Benutzer"),
-        page(&["taskschd.msc"], r"C:\Windows\System32\taskschd.msc", CENTER, "Admincenter › Aufgabenplaner", "Aufgabenplanung", "den Aufgabenplaner"),
-        page(&["systempropertiesadvanced", "sysdm.cpl"], "ms-settings:nyu-1007", CENTER, "Admincenter › Umgebungsvariablen", "Erweiterte Systemeigenschaften", "die Umgebungsvariablen"),
-        page(&["hosts"], "ms-settings:nyu-1008", CENTER, "Admincenter › Hosts-Datei", "Hosts-Datei", "die Hosts-Datei"),
-        page(&["wf.msc", "firewall.cpl"], r"C:\Windows\System32\wf.msc", CENTER, "Admincenter › Firewall", "Windows Defender Firewall", "die Firewall"),
+        page(&["devmgmt.msc"], r"C:\Windows\System32\devmgmt.msc", CENTER, "Admin Center › Geräte", "Geräte-Manager", "die Geräte"),
+        page(&["services.msc"], r"C:\Windows\System32\services.msc", CENTER, "Admin Center › Dienste", "Dienste", "die Dienste"),
+        page(&["eventvwr.msc", "eventvwr"], r"C:\Windows\System32\eventvwr.msc", CENTER, "Admin Center › Ereignisse", "Ereignisanzeige", "die Ereignisse"),
+        page(&["lusrmgr.msc"], r"C:\Windows\System32\lusrmgr.msc", CENTER, "Admin Center › Benutzer", "Lokale Benutzer und Gruppen", "die Benutzer"),
+        page(&["taskschd.msc"], r"C:\Windows\System32\taskschd.msc", CENTER, "Admin Center › Aufgabenplaner", "Aufgabenplanung", "den Aufgabenplaner"),
+        page(&["systempropertiesadvanced", "sysdm.cpl"], "ms-settings:nyu-1007", CENTER, "Admin Center › Umgebungsvariablen", "Erweiterte Systemeigenschaften", "die Umgebungsvariablen"),
+        page(&["hosts"], "ms-settings:nyu-1008", CENTER, "Admin Center › Hosts-Datei", "Hosts-Datei", "die Hosts-Datei"),
+        page(&["wf.msc", "firewall.cpl"], r"C:\Windows\System32\wf.msc", CENTER, "Admin Center › Firewall", "Windows Defender Firewall", "die Firewall"),
     ]
 };
 impl Known {

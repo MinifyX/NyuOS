@@ -1,0 +1,26 @@
+[package]
+name = "bildgroesse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "bildgroesse"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+rahmen = { path = "../rahmen" }
+papierkorb = { path = "../papierkorb" }
+grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+groesse = { path = "../../groesse" }
+groessenblatt = { path = "../../groessenblatt" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }
+groessenblatt = { path = "../../groessenblatt" }

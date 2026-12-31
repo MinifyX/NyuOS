@@ -7,12 +7,14 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 pub mod file;
+pub mod job;
 pub mod plan;
 pub mod scale;
 #[cfg(test)]
 mod test;
 
 pub use file::{Format, Source};
+pub use job::{Fault, Made, Settings};
 pub use plan::{Fit, Plan, Side, Unit, Wish};
 pub use scale::{Method, Work};
 /// Breiter oder höher wird kein Bild, und mehr Punkte hat keines.

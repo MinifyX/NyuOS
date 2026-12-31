@@ -248,6 +248,7 @@ pub fn test(id: u32) {
             }
         }
         // Zeichnet das Fenster seinen Knopf selbst, sagt es dem Schreibtisch, wann der Zeiger darauf steht.
+        d.set_frame(id, old).unwrap();
         d.window(id).unwrap().style |= BARE;
         d.to(300, 130);
         d.plans.zoom = Some(id);

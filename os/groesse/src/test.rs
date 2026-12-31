@@ -197,3 +197,26 @@ fn real_picture() {
         std::fs::write(format!("{}/{name}.jpg", std::env::var("GROESSE_BILDER").unwrap()), out).unwrap();
     }
 }
+#[test]
+fn jobs() {
+    use crate::job::{copy_name, make, sample, Settings};
+    let pixels: Vec<u32> = drawn(96).iter().map(|one| one | 0xff00_0000).collect();
+    let data = file::write(&pixels, (96, 96), Format::Png, 0, Extras { exif: Some(&exif(false)), ..Extras::default() }).unwrap();
+    let source = file::read(&data).unwrap();
+    let settings = Settings { wish: Wish::Longest(48), method: Method::Sharp, format: None, quality: 85, exif: false };
+    let made = make(&source, &settings, &|work| work.all()).unwrap();
+    assert!(made.size == (48, 48) && made.format == Format::Png && file::read(&made.data).unwrap().exif.is_none());
+    let kept = make(&source, &Settings { exif: true, format: Some(Format::Jpeg), ..settings }, &|work| work.all()).unwrap();
+    assert!(file::read(&kept.data).unwrap().exif.is_some());
+    // Abgebrochen
+    assert!(make(&source, &settings, &|_| vec![]).is_err());
+    // Ein Ausschnitt sieht aus wie dieselbe Stelle im ganzen Bild.
+    let whole = Work::new(&source.pixels, source.size, plan((96, 96), 72, Wish::Times(3)).unwrap(), Method::Sharp).unwrap().all();
+    let part = sample(&source, &grafik::Rect::sized(40, 0, 30, 20), 3, Method::Sharp).unwrap();
+    for y in 0..60 {
+        assert!(part[y * 90..][..90] == whole[y * 288 + 120..][..90], "Zeile {y}");
+    }
+    let taken = |name: &str| name == "Foto 10x20.JPG" || name == "Foto 10x20 (2).JPG";
+    assert_eq!(copy_name("Foto.JPG", (10, 20), Format::Jpeg, &taken), "Foto 10x20 (3).JPG");
+    assert_eq!(copy_name("Foto.a.webp", (10, 20), Format::Png, &taken), "Foto.a 10x20.png");
+}

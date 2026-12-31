@@ -151,6 +151,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "bildgroesse"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "groesse",
+ "groessenblatt",
+ "gui",
+ "nt",
+ "papierkorb",
+ "rahmen",
+]
+
+[[package]]
 name = "bildschirmfoto"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -460,6 +477,15 @@ dependencies = [
  "bilder",
  "grafik",
  "mediathek",
+]
+
+[[package]]
+name = "groessenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "groesse",
 ]
 
 [[package]]

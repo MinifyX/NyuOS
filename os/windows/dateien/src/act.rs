@@ -9,9 +9,9 @@ const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 46] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 47] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
-    (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""),
+    (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""), (Action::Resize, "Größe ändern …", ""),
     (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::AddLabel, "Tags …", "Strg+G"), (Action::NewLabel, "Neuer Tag …", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
     (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
     (Action::Split, "Zwei Ordner nebeneinander", ""), (Action::Across(false), "Zur anderen Seite kopieren", ""), (Action::Across(true), "Zur anderen Seite verschieben", ""),
@@ -70,6 +70,7 @@ impl App {
             Action::Rename => pane.only().is_some() && !bin,
             Action::PasteInto => pane.only().is_some_and(|entry| entry.folder) && !bin && shell::can_paste(),
             Action::Zip | Action::Link => selected && !bin,
+            Action::Resize => !bin && pane.selected().next().is_some() && pane.selected().all(is_picture),
             Action::Extract => pane.only().is_some_and(is_archive) && !bin,
             // Von mehreren gemeint wäre keiner.
             Action::Peek => pane.selected().next().is_some(),
@@ -96,6 +97,25 @@ impl App {
         found.truncate(8);
         found
     }
+}
+/// Damit kann „Bildgröße“ umgehen.
+fn is_picture(entry: &Entry) -> bool {
+    const KNOWN: [&str; 10] = [".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif"];
+    let own = &entry.name[ending(&entry.name, false)..];
+    !entry.folder && entry.link.is_none() && KNOWN.iter().any(|one| same(own, &units(one)))
+}
+/// Öffnet diese Bilder in „Bildgröße“. Passen nicht alle in eine Befehlszeile, stehen sie in einer Datei.
+unsafe fn resize(window: u64, paths: &[Path]) {
+    let program = units(r"C:\Programme\Bildgröße.exe");
+    let mut line = paths.iter().map(|path| format!("\"{}\"", text(path))).collect::<Vec<_>>().join(" ");
+    if line.len() > 8000 {
+        let (list, all) = (format!(r"{}\nyu-bilder-{}.txt", text(&disk::expanded(&units("%TEMP%"))), disk::now()), paths.iter().map(|path| text(path)).collect::<Vec<_>>().join("\n"));
+        if archive::save(&units(&list), all.as_bytes()).is_err() {
+            return tell(window, "So viele Bilder auf einmal gehen gerade nicht.");
+        }
+        line = format!("/liste {list}");
+    }
+    failed_open(window, &program, shell::run(window, "open", &program, &line, &[]));
 }
 fn is_archive(entry: &Entry) -> bool {
     !entry.folder && entry.link.is_none() && is_zip(&entry.name)
@@ -872,6 +892,10 @@ pub unsafe fn perform(window: u64, action: Action) {
         Action::PasteInto => {
             let Some(path) = app.pane().only().filter(|_| app.can(action)).map(|entry| entry.path.clone()) else { return };
             paste_into(window, Place::Folder(path));
+        }
+        Action::Resize => {
+            let paths: Vec<Path> = app.pane().selected().map(|entry| entry.path.clone()).collect();
+            resize(window, &paths);
         }
         Action::Zip => {
             let from = app.pane().paths();

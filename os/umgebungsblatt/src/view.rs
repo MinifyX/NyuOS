@@ -13,9 +13,11 @@ const ROW: i32 = 56;
 const ONLY: &str = "Programme mit Administratorrechten nehmen nur, was unter „Ganzer PC“ steht.";
 /// Ein Prozentzeichen, so ruft man eine Variable.
 const PERCENT: &[Stroke] = &[Stroke::Line(&[(146, 48), (54, 152)]), Stroke::Arc((62, 64), 20, 0, 360), Stroke::Arc((138, 136), 20, 0, 360)];
+/// Ein Name führt zu einer Adresse, wie links in der Leiste des Admin Centers.
+const NAMES: &[Stroke] = &[Stroke::Line(&[(38, 56), (162, 56)]), Stroke::Line(&[(38, 100), (82, 100)]), Stroke::Line(&[(103, 84), (119, 100), (103, 116)]), Stroke::Line(&[(132, 100), (162, 100)]), Stroke::Line(&[(38, 144), (162, 144)])];
 
 fn sort(kind: Kind) -> (&'static [Stroke], grafik::Color) {
-    if kind == Kind::Vars { (PERCENT, crate::VARS) } else { (sign::NET, crate::HOSTS) }
+    if kind == Kind::Vars { (PERCENT, crate::VARS) } else { (NAMES, crate::HOSTS) }
 }
 impl State {
     fn icon(&self, ui: &mut View, area: &Rect, row: &Row) {

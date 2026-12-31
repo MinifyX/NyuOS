@@ -999,7 +999,7 @@ pub fn test(only: Option<usize>) {
                 for (i, (part, place)) in parts.iter().enumerate() {
                     // Der Kreis des Netzes und die Knöpfe eines Timers liegen ganz auf ihrer Kachel, das Minus auf einer Ecke.
                     let apart = |other: &(Part, Rect)| match (other.0, *part) {
-                        (Part::Net, Part::Open(View::Network)) | (Part::Longer(_) | Part::End(_) | Part::Hold(_), Part::Open(View::Timer)) => other.1.meet(place) == other.1,
+                        (Part::Net, Part::Open(View::Network)) | (Part::Cup, Part::Open(View::Awake)) | (Part::Longer(_) | Part::End(_) | Part::Hold(_), Part::Open(View::Timer)) => other.1.meet(place) == other.1,
                         (Part::Out(own), Part::Held(tile)) if own == tile => true,
                         _ => other.1.meet(place).is_empty(),
                     };

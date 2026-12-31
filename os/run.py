@@ -515,6 +515,8 @@ def build(selftest=False, measure=False):
     files |= {name: (folder / "rechner.exe").read_bytes() for name in ("Programme/Rechner.exe", "Windows/System32/calc.exe", "Windows/SysWOW64/calc.exe")}
     folder = cargo("bildschirmfoto", "x86_64-pc-windows-msvc")
     files["Programme/Bildschirmfoto.exe"] = (folder / "bildschirmfoto.exe").read_bytes()
+    folder = cargo("bildgroesse", "x86_64-pc-windows-msvc")
+    files["Programme/Bildgröße.exe"] = (folder / "bildgroesse.exe").read_bytes()
     folder = cargo("malen", "x86_64-pc-windows-msvc")
     files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
     folder = cargo("ideen", "x86_64-pc-windows-msvc")

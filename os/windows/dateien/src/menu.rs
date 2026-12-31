@@ -245,6 +245,9 @@ pub unsafe fn context(window: u64) {
         } else if folder && app.desk.is_none() {
             all.push(line(Action::OpenTab));
         }
+        if app.can(Action::Resize) {
+            all.push(line(Action::Resize));
+        }
         all.extend([Line::GAP, line(if app.can(Action::Extract) { Action::Extract } else { Action::Zip }), line(Action::Link),
             send(), line(Action::CopyPath), line(Action::Console), Line::GAP]);
         let mut more = vec![line(Action::Cut)];
