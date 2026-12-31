@@ -705,7 +705,10 @@ pub(super) fn test(d: &mut Desktop) {
     click(d, Part::Back);
     d.pretend_counts(0);
     click(d, Part::Open(View::Edit));
-    assert!(d.tiles() == FIRST && d.spare_tiles() == [Watch, Alarm, Breath]);
+    assert!(d.tiles() == FIRST && d.spare_tiles() == [Watch, Alarm]);
+    d.change_tiles(|tiles| tiles.truncate(6));
+    settle(d, "nur sechs");
+    assert!(d.tiles() == FEW && d.spare_tiles() == [Awake, Breath, Watch, Alarm]);
     // Ziehen: „Hilfen“ kommt auf den Platz vom Netzwerk, und die anderen rücken nach.
     let (from, to) = (middle(d.control_place(Part::Held(Help)).unwrap()), middle(d.control_place(Part::Held(Network)).unwrap()));
     d.to(from.0, from.1);
@@ -722,7 +725,7 @@ pub(super) fn test(d: &mut Desktop) {
     click(d, Part::In(Watch));
     settle(d, "getauscht");
     let wanted = [Help, Network, Timer, Quiet, Dark, Watch];
-    assert!(d.tiles() == wanted && d.spare_tiles() == [Energy, Alarm, Breath]);
+    assert!(d.tiles() == wanted && d.spare_tiles() == [Energy, Awake, Breath, Alarm]);
     // Nur mit Tasten: anheben, schieben, ablegen, herausnehmen
     d.keep_keys();
     d.point(Some(Spot::Control(Part::Held(Watch))));

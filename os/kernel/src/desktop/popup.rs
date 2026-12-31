@@ -1365,7 +1365,7 @@ pub fn test() {
         // Leiste, Uhr und Programm
         let bar = d.bar();
         let y = bar.top + 20;
-        for (at, count) in [((bar.right - 20, y), 4), ((bar.right - bar::CLOCK - 90, y), 5), (middle(d.slots().1[0].1), 2)] {
+        for (at, count) in [((bar.right - 20, y), 4), ((bar.right - bar::CLOCK - 90, y), 5), (middle(d.slots().1[0].1), 3)] {
             click(d, at, 2);
             assert!(is_menu(d) && d.popup.as_ref().unwrap().count() == count && d.popup.as_ref().unwrap().area.bottom <= bar.top, "{at:?}");
             d.paint();

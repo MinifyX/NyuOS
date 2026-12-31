@@ -1411,6 +1411,7 @@ pub fn test_windows(rounds: i32) {
     caret::test(THREAD, a);
     snap::test(a);
     plans::test(a);
+    on(&mut |d| d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap());
     let other = open(130, 160, 0, CAPTION | VISIBLE);
     capture::test_front(THREAD, a, other);
     destroy(THREAD, THREAD, other).unwrap();
