@@ -110,3 +110,65 @@ fn anything() {
     }
     std::println!("Kurve: {} ms", start.elapsed().as_millis());
 }
+#[test]
+fn units() {
+    use crate::units::{convert, KINDS};
+    let find = |sign: &str| KINDS.iter().flat_map(|kind| kind.units).find(|unit| unit.sign == sign).unwrap();
+    for (value, from, to, result) in [("5", "km", "mi", "3,10685596"), ("1", "in", "cm", "2,54"), ("100", "°C", "°F", "212"), ("-40", "°F", "°C", "−40"), ("0", "K", "°C", "−273,15"), ("1", "GiB", "MB", "1.073,74182"), ("100", "km/h", "m/s", "27,7777778"),
+        ("1", "h", "min", "60"), ("1", "ha", "m²", "10.000"), ("1", "kWh", "kJ", "3.600"), ("100", "Mbit", "MB", "12,5")] {
+        assert_eq!(number(&convert(&Ratio::read(value).unwrap(), find(from), find(to)).unwrap(), 9), result, "{value} {from}");
+    }
+    // Hin und zurück kommt genau dasselbe heraus.
+    let any = Ratio::read("12.345").unwrap();
+    for kind in &KINDS {
+        for (a, b) in kind.units.iter().flat_map(|a| kind.units.iter().map(move |b| (a, b))) {
+            assert_eq!(convert(&convert(&any, a, b).unwrap(), b, a).unwrap(), any, "{} {}", a.name, b.name);
+        }
+    }
+}
+#[test]
+fn days() {
+    use crate::days::{Between, Day, Span};
+    let day = |text: &str| Day::read(text).unwrap();
+    assert_eq!((day("1.1.1970").number(), day("29.2.2000").number(), day("31.12.26").text().as_str()), (0, 11016, "31.12.2026"));
+    assert!(["29.2.2027", "31.4.2026", "0.1.2026", "1.13.2026", "1.1", "1.1.2026.1", "a.b.c"].iter().all(|text| Day::read(text).is_none()));
+    let mut before = day("1.1.1583");
+    for number in before.number() + 1..day("31.12.2600").number() {
+        let next = Day::of(number);
+        assert!(next.number() == number && next > before && next.of_week() == (before.of_week() + 1) % 7);
+        before = next;
+    }
+    assert_eq!(day("30.12.2026").long(), "Mittwoch, 30. Dezember 2026");
+    assert_eq!(day("30.12.2026").until(day("17.7.2027")), Between { days: 199, months: 6, rest: 17, working: 143 });
+    assert_eq!(day("28.2.2027").until(day("31.1.2027")), Between { days: 28, months: 1, rest: 0, working: 20 });
+    assert_eq!(day("31.1.2028").plus(1, Span::Months).unwrap().text(), "29.02.2028");
+    assert_eq!(day("29.2.2028").plus(-1, Span::Years).unwrap().text(), "28.02.2027");
+    assert_eq!((day("30.12.2026").plus(100, Span::Days).unwrap().text().as_str(), day("1.1.9999").plus(60, Span::Weeks)), ("09.04.2027", None));
+}
+/// Jede Zeile hat der amtliche Ablaufplan 2026 selbst ausgerechnet: Brutto, Steuerklasse, Kinder, Zusatzbeitrag, dann Lohnsteuer,
+/// Solidaritätszuschlag und Grundlage der Kirchensteuer, alles in Cent.
+#[test]
+fn wage() {
+    use crate::wage::{pay, Person, YEARS};
+    let mut wrong = 0;
+    for line in include_str!("lohn-2026.txt").lines() {
+        let all: std::vec::Vec<i64> = line.split(' ').map(|part| part.parse().unwrap()).collect();
+        let person = Person { gross: all[0], class: all[1] as u8, children: all[2] as u8, church: 100, extra: all[3] };
+        let pay = pay(&YEARS[0], &person);
+        if [pay.tax, pay.solidarity, pay.church] != all[4..] {
+            wrong += 1;
+            if wrong < 12 {
+                std::println!("{line}: {pay:?}");
+            }
+        }
+    }
+    assert_eq!(wrong, 0);
+    // Beiträge: 5000 Euro liegen unter allen Grenzen, 10000 Euro über allen.
+    let dues = |number, gross| {
+        let pay = pay(crate::wage::year(number), &Person { gross, class: 1, children: 0, church: 9, extra: 2_900 });
+        assert_eq!(pay.net, gross - pay.tax - pay.solidarity - pay.church - pay.pension - pay.jobless - pay.health - pay.care);
+        [pay.pension, pay.jobless, pay.health, pay.care]
+    };
+    assert_eq!((dues(2026, 500_000), dues(2026, 1_000_000)), ([46_500, 6_500, 43_750, 12_000], [78_585, 10_985, 50_859, 13_950]));
+    assert_eq!((dues(2027, 500_000), dues(2031, 1_000_000)), ([46_500, 6_500, 43_750, 13_500], [82_305, 11_505, 55_781, 17_213]));
+}

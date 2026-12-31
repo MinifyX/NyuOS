@@ -6,10 +6,13 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 pub mod big;
+pub mod days;
 pub mod ratio;
 pub mod roots;
 pub mod show;
 pub mod sums;
+pub mod units;
+pub mod wage;
 #[cfg(test)]
 mod test;
 
