@@ -705,6 +705,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rechenwerk"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "regsvr32"
 version = "26.12.0-vorschau"
 dependencies = [
