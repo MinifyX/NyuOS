@@ -214,6 +214,8 @@ pub const WALLPAPER_EVENING: u32 = 1 << 31;
 pub const WALLPAPER_PAIR: u32 = 1 << 30;
 /// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
 pub const OPTION_CARD: u32 = 13;
+/// Zeigen zwei Tropfen, wo gerade geschrieben wird? 0 nein, 1 ja
+pub const OPTION_CARET: u32 = 14;
 
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {

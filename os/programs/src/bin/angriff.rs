@@ -2114,10 +2114,10 @@ unsafe fn clipboard() {
     }
     for (option, value) in [(OPTION_HISTORY, 0), (OPTION_HISTORY, 1), (OPTION_HISTORY_LASTS, 0), (OPTION_HISTORY_LASTS, 300), (OPTION_HISTORY_CLEAR, 0),
         (OPTION_BAR, BAR_ALL & !BAR_FIRST & !BAR_SOLID & !BAR_MOTION & !BAR_HEIGHT & !BAR_UNLOCK & !BAR_PACE | BAR_MOTION_NONE | BAR_UNLOCK_NONE | BAR_PACE_FAST), (OPTION_BAR, bar_height_bits(BAR_LOW)), (OPTION_BAR, bar_height_bits(BAR_HIGH) | BAR_LEFT), (OPTION_BAR, BAR_LEFT | BAR_HIDES), (OPTION_BAR, 0), (OPTION_DOCK, 0), (OPTION_DOCK, DOCK_FIRST), (OPTION_CONSOLE, CONSOLE_OWN | CONSOLE_BLOCK | 20 * CONSOLE_SIZE_ONE),
-        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0)] {
+        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0), (OPTION_CARET, 0), (OPTION_CARET, 1)] {
         expect!(NyuSetOption(option, value), SUCCESS);
     }
-    for (option, value) in [(0, 0), (14, 0), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
+    for (option, value) in [(0, 0), (15, 0), (OPTION_CARET, 2), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
         expect!(NyuSetOption(option, value), INVALID_PARAMETER);
     }
     // Mitteilungen: nur für eigene Fenster, nur mit Text, und nichts, was es nicht gibt
@@ -2410,6 +2410,16 @@ unsafe fn windows(foreign: u32) {
         expect!(NyuSetCarried(parent, PIXELS.as_ptr(), &size), INVALID_PARAMETER);
     }
     expect!(NyuSetCarried(parent, null(), null()), ACCESS_DENIED);
+    // Der Schreibstrich
+    for line in [[0; 4], [5, 5, 7, 25], [-0x4000, -0x4000, 0x4000, 0x4000]] {
+        expect!(NyuCaret(parent, &line), SUCCESS);
+    }
+    for line in [[7, 5, 5, 25], [5, 25, 7, 5], [i32::MIN, 0, i32::MAX, 0], [0, 0, 0, 0x4001]] {
+        expect!(NyuCaret(parent, &line), INVALID_PARAMETER);
+    }
+    expect!(NyuCaret(parent, KERNEL as *const [i32; 4]), ACCESS_VIOLATION);
+    expect!(NyuCaret(1, &[0; 4]), INVALID_HANDLE);
+    expect!(NyuCaret(parent, null()), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE | SET_FRAMED), INVALID_PARAMETER);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_BARE), SUCCESS);
     expect!(NtUserSetWindowPos(parent, &sizes, SET_FRAMED), SUCCESS);
@@ -4954,6 +4964,7 @@ unsafe fn random_calls(order: u64) {
                 number::NyuDragWindow => &[good[11], flags % 16],
                 number::NyuBackdrop => &[good[11], flags % 4, data, result],
                 number::NyuSetCarried => &[good[11], data, data],
+                number::NyuCaret => &[good[11], [0, data][flags as usize % 2]],
                 number::NyuSetWallpaper => &[picture, screen[16].into(), screen[17].into()],
                 number::NyuSetScale => &[[0, 100, 125, flags % 400][flags as usize % 4]],
                 number::NyuSetMode => &[[0, 1280, flags % 9000][flags as usize % 3], [0, 800, flags % 5000][flags as usize % 3], flags / 4 % 5],
