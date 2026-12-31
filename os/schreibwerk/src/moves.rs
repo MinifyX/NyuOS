@@ -4,7 +4,7 @@ use crate::rope::Rope;
 use core::ops::Range;
 
 /// Gehört das zum Zeichen davor, wie ein Akzent oder die Hautfarbe eines Emojis?
-fn joins(c: char) -> bool {
+pub fn joins(c: char) -> bool {
     matches!(u32::from(c), 0x300..=0x36f | 0x1ab0..=0x1aff | 0x1dc0..=0x1dff | 0x200d | 0x20d0..=0x20ff | 0xfe00..=0xfe0f | 0xfe20..=0xfe2f | 0x1f3fb..=0x1f3ff | 0xe0020..=0xe007f)
 }
 fn flag(c: char) -> bool {

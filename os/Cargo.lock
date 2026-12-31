@@ -706,6 +706,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "schreibblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "muster",
+ "schreibwerk",
+]
+
+[[package]]
 name = "schreibwerk"
 version = "26.12.0-vorschau"
 
