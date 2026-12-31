@@ -264,16 +264,3 @@ pub unsafe extern "system" fn RoInitialize(kind: u32) -> u32 {
 pub unsafe extern "system" fn RoUninitialize() {
     crate::classes::CoUninitialize();
 }
-/// Hält das gemeinsame Apartment am Leben. Bei uns bleibt es ohnehin, bis das Programm endet, das Merkzeichen ist nur nicht leer.
-#[bridge::export]
-pub unsafe extern "system" fn CoIncrementMTAUsage(cookie: *mut usize) -> u32 {
-    if cookie.is_null() {
-        return INVALID_ARGUMENT;
-    }
-    cookie.write(1);
-    0
-}
-#[bridge::export]
-pub extern "system" fn CoDecrementMTAUsage(cookie: usize) -> u32 {
-    if cookie == 1 { 0 } else { INVALID_ARGUMENT }
-}

@@ -844,6 +844,10 @@ pub mod offset_64 {
     pub const PARAMETERS_SIZE: u64 = 0x480;
     pub const TEB_STACK_BASE: u64 = 0x08;
     pub const TEB_STACK_LIMIT: u64 = 0x10;
+    /// Anfang des ganzen Bereichs, belegt oder nicht (`DeallocationStack`)
+    pub const TEB_STACK_WHOLE: u64 = 0x1478;
+    /// Was `SetThreadStackGuarantee` verlangt hat
+    pub const TEB_STACK_GUARANTEE: u64 = 0x1748;
     pub const TEB_SELF: u64 = 0x30;
     pub const TEB_PROCESS_ID: u64 = 0x40;
     pub const TEB_THREAD_ID: u64 = 0x48;
@@ -870,6 +874,10 @@ pub mod offset_32 {
     pub const TEB_EXCEPTIONS: u64 = 0x00;
     pub const TEB_STACK_BASE: u64 = 0x04;
     pub const TEB_STACK_LIMIT: u64 = 0x08;
+    /// Anfang des ganzen Bereichs, belegt oder nicht (`DeallocationStack`)
+    pub const TEB_STACK_WHOLE: u64 = 0xe0c;
+    /// Was `SetThreadStackGuarantee` verlangt hat
+    pub const TEB_STACK_GUARANTEE: u64 = 0xf78;
     pub const TEB_SELF: u64 = 0x18;
     pub const TEB_PROCESS_ID: u64 = 0x20;
     pub const TEB_THREAD_ID: u64 = 0x24;

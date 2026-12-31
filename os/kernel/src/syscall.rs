@@ -3007,10 +3007,7 @@ impl Call<'_> {
         write(target, 0u64)?;
         check_memory()?;
         let access = Object::Thread(self.thread.clone()).access(access as u32)?;
-        let stack = match commit.max(reserve) {
-            0 => process::DEFAULT_STACK,
-            size => size,
-        };
+        let stack = process::StackSize { reserve, commit };
         // Er läuft erst los, wenn das hier vorbei ist. Sonst könnte er selbst der sein, der diesen Thread beendet hat und nun aufräumt.
         let thread = process.add_thread(entry, argument, stack, flags as u32 != 0)?;
         // Wurde dieser Thread gerade mit allen anderen beendet, gilt das auch für den neuen.

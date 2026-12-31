@@ -632,7 +632,10 @@ struct Search<'a> {
     known: bool,
     /// Ordner mit Strichpunkten dazwischen, statt aller anderen
     list: Option<&'a [u16]>,
+    /// Verlangt mit `\\?\` davor. Das bleibt im Pfad der Bibliothek stehen, aber nicht bei denen, die sie selbst braucht.
+    long: bool,
 }
+const LONG: &str = r"\\?\";
 pub const BESIDE: u32 = 0x100;
 pub const PROGRAM: u32 = 0x200;
 pub const ADDED: u32 = 0x400;
@@ -676,16 +679,21 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
     if depth > 32 {
         return Err(Status::DLL_INIT_FAILED);
     }
-    let mut name = name.to_ascii_lowercase();
+    // Der Pfad bleibt so geschrieben, wie er verlangt ist. Gesucht wird klein.
+    let mut spelled = String::from(name);
     let short = name.rfind('\\').map_or(0, |at| at + 1);
     if !name[short..].contains('.') {
-        name += ".dll";
+        spelled += ".DLL";
     }
+    let name = spelled.to_ascii_lowercase();
     // Mit vollem Pfad ins System gelten dieselben Namen, nur der Ordner des Programms zählt dann nicht.
     let system = [SYSTEM, LIBRARIES].iter().any(|folder| short == folder.len() && name[..short].eq_ignore_ascii_case(folder));
     let whole = if system { LIBRARIES.to_ascii_lowercase() + real_name(&name[short..]) } else { String::new() };
     let real = if system { &whole } else if short == 0 { real_name(&name) } else { &name };
     let is_partial = short > 0 && !real.contains(':');
+    // Heißt eine von uns anders, als das Programm denkt, zählt ihr eigener Name.
+    let renamed = system.then(|| String::from(LIBRARIES) + if real[LIBRARIES.len()..] == name[short..] { &spelled[short..] } else { &real[LIBRARIES.len()..] });
+    let shown = if let Some(path) = &renamed { path } else if *real == name { &spelled } else { real };
     if let Some(module) = find(real).filter(|_| !is_partial) {
         return Ok(module);
     }
@@ -694,11 +702,11 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
     }
     let mut places = Vec::new();
     if real.contains(':') {
-        places.push(real.encode_utf16().collect::<Vec<_>>());
+        places.push(shown.encode_utf16().collect::<Vec<_>>());
     } else {
         if !PROTECTED.contains(&real) {
             let usual = search.places == 0;
-            let short = real.encode_utf16().collect::<Vec<_>>();
+            let short = shown.encode_utf16().collect::<Vec<_>>();
             // Was im Manifest steht, gilt immer. Fehlt die Datei, sucht Windows nicht weiter.
             if let Some((_, path)) = unsafe { &*PACKED.0.get() }.iter().find(|(name, _)| name == real) {
                 return match unsafe { read(path) } {
@@ -726,7 +734,7 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
             }
         }
         if search.places == 0 && search.list.is_none() || search.places & ONLY_SYSTEM != 0 || PROTECTED.contains(&real) {
-            let system = LIBRARIES.encode_utf16().chain(real.encode_utf16()).collect();
+            let system = LIBRARIES.encode_utf16().chain(shown.encode_utf16()).collect();
             places.insert(if system_first() { 0 } else { places.len() }, system);
         }
     }
@@ -768,9 +776,10 @@ unsafe fn manifest(program: &Module) -> Option<&'static [u8]> {
 /// Schon geladen? Mit vollem Pfad zählt der ganze: Zwei Dateien mit gleichem Namen sind zwei Bibliotheken.
 fn find(name: &str) -> Option<&'static Module> {
     let short = &name[name.rfind('\\').map_or(0, |at| at + 1)..];
-    modules().find(|module| module.name() == short && (!name.contains(':') || {
-        let path = module.path[..module.path_length].iter().copied();
-        char::decode_utf16(path).map(|c| c.unwrap_or('?')).flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase))
+    modules().find(|module| module.name().eq_ignore_ascii_case(short) && (!name.contains(':') || {
+        let path = &module.path[..module.path_length];
+        let path = if path.starts_with(&[BACKSLASH, BACKSLASH, b'?'.into(), BACKSLASH]) { &path[LONG.len()..] } else { path };
+        char::decode_utf16(path.iter().copied()).map(|c| c.unwrap_or('?')).flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase))
     }))
 }
 
@@ -811,7 +820,7 @@ unsafe fn read(path: &[u16]) -> Result<u64, Status> {
         if !is_system {
             return Status::ACCESS_DENIED;
         }
-        let full: Vec<u16> = KNOWN_LIBRARIES.encode_utf16().chain(path[LIBRARIES.len()..].iter().copied()).collect();
+        let full: Vec<u16> = KNOWN_LIBRARIES.encode_utf16().chain(path[LIBRARIES.len()..].iter().map(|&c| u8::try_from(c).map_or(c, |c| c.to_ascii_lowercase().into()))).collect();
         let text = Text::new(&full);
         NtOpenSection(section, ACCESS, &Attributes::new(&text))
     };
@@ -838,7 +847,9 @@ fn system_first() -> bool {
 /// Alles nach dem Einlesen: Importe und threadeigener Speicher. Starten muss es danach noch `start`.
 unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<&'static Module, Status> {
     let mut area = Area(base);
-    let mut module = describe(base, path);
+    let long = search.long && depth == 0;
+    let shown: Vec<u16> = LONG.encode_utf16().filter(|_| long).chain(path.iter().copied()).collect();
+    let mut module = describe(base, &shown);
     prepare_tls(&mut module);
     let module = add(module)?;
     area.0 = 0;
@@ -1127,7 +1138,7 @@ pub unsafe extern "system" fn LdrLoadDll(path: *const u16, _kind: *const u32, na
     let attempt = |name: &str| {
         let folder: Vec<u16> = name[..name.rfind('\\').map_or(0, |at| at + 1)].encode_utf16().collect();
         let beside = (flags & ALTERED != 0 || places & BESIDE != 0) && name.contains(':');
-        load_and_start(name, Search { beside: beside.then_some(&folder), places, known, list })
+        load_and_start(name, Search { beside: beside.then_some(&folder), places, known, list, long: given.starts_with(LONG) })
     };
     // Liegt dort nichts, sucht der Lader den Pfad auch neben dem Programm.
     let found = match whole.as_deref().map(attempt) {

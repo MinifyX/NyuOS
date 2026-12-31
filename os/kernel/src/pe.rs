@@ -34,7 +34,9 @@ const DOT_NET: usize = 14;
 pub struct Image {
     pub base: u64,
     pub entry: u64,
+    /// Größe des Stapels, und was davon gleich belegt ist
     pub stack: u64,
+    pub stack_commit: u64,
     /// Normales Windows-Programm. Um Importe und alles Weitere kümmert sich `ntdll`.
     pub needs_library: bool,
     pub is_32: bool,
@@ -417,8 +419,8 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     // Damit das Programm seine tatsächliche Adresse auch im Kopf findet.
     let place = if is_widened { optional + 24 } else { place };
     space.write(base + place as u64, &base.to_le_bytes()[..if is_32 { 4 } else { 8 }])?;
-    let stack = wide(file, optional + 72)?;
-    Ok(Image { base, entry: base + entry, stack, needs_library, is_32 })
+    let (stack, stack_commit) = (wide(file, optional + 72)?, wide(file, optional + if is_32 { 76 } else { 80 })?);
+    Ok(Image { base, entry: base + entry, stack, stack_commit, needs_library, is_32 })
 }
 
 /// Eintrag einer Liste fester Adressen: Stelle in der Seite und wie breit sie ist, 0 bei Füllwerten
