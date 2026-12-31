@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! „Öffnen mit“: Der Benutzer sucht ein Programm für eine Datei aus, einmal oder für immer.
+//!
+//! Merken dürfen sich das nur die Einstellungen, sonst wählte ein Programm sich selbst. Lässt sich im Dialog etwas merken, zeigen
+//! deshalb sie ihn (`/oeffnenmit`), und hierher kommt nur zurück, was gewählt wurde.
 use crate::{info, start};
 use alloc::{string::String, vec::Vec};
 use assoc::Application;
@@ -46,6 +49,8 @@ const EXECUTE: u32 = 4;
 const FORCE: u32 = 8;
 const HIDE: u32 = 0x20;
 const ADDRESS: u32 = 0x40 | 0x80;
+/// Von NyuOS: Die Einstellungen fragen für ein anderes Programm. Öffnet nichts und liefert die Stelle in `assoc::applications` ab 1.
+const HERE: u32 = 0x4000_0000;
 pub const CANCELLED: u32 = 1223;
 
 const PROGRAMS: i32 = 100;
@@ -124,6 +129,57 @@ unsafe extern "system" fn proc(dialog: u64, message: u32, first: u64, second: i6
     }
     1
 }
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn MsgWaitForMultipleObjects(count: u32, handles: *const nt::Word, all: i32, time: u32, wake: u32) -> u32;
+    fn PeekMessageW(message: *mut [nt::Word; 7], window: u64, first: u32, last: u32, remove: u32) -> i32;
+    fn TranslateMessage(message: *const [nt::Word; 7]) -> i32;
+    fn DispatchMessageW(message: *const [nt::Word; 7]) -> i64;
+    fn PostQuitMessage(code: i32);
+    fn SetForegroundWindow(window: u64) -> i32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn WaitForSingleObject(handle: u64, time: u32) -> u32;
+    fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
+}
+/// Lässt die Einstellungen fragen und wartet. Das Fenster darüber zeichnet weiter, nimmt aber nichts an.
+unsafe fn ask_settings(owner: u64, file: &[u16], flags: u32) -> Result<Application, u32> {
+    let line = alloc::format!(r#""C:\Programme\Einstellungen.exe" /oeffnenmit {flags} "#);
+    let process = start(line.encode_utf16().chain(file.iter().copied()).collect(), core::ptr::null(), 1)?;
+    // Wer schon gesperrt war, bleibt es danach.
+    let free = owner != 0 && EnableWindow(owner, 0) == 0;
+    const INPUT: u32 = 0x4ff; // QS_ALLINPUT
+    let mut quit = None;
+    while quit.is_none() && MsgWaitForMultipleObjects(1, &(process as nt::Word), 0, u32::MAX, INPUT) == 1 {
+        let mut message = [0; 7];
+        while quit.is_none() && PeekMessageW(&mut message, 0, 0, 0, 1) != 0 {
+            if message[1] as u32 == 0x12 {
+                quit = Some(message[2] as i32);
+            } else {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
+    WaitForSingleObject(process, u32::MAX);
+    if free {
+        EnableWindow(owner, 1);
+        SetForegroundWindow(owner);
+    }
+    if let Some(code) = quit {
+        PostQuitMessage(code);
+    }
+    let mut code = 0;
+    GetExitCodeProcess(process, &mut code);
+    client::kernel32::CloseHandle(process);
+    match code {
+        0 => Err(CANCELLED),
+        _ => assoc::applications().into_iter().nth(code as usize - 1).ok_or(5),
+    }
+}
 /// Fragt und öffnet dann. Liefert den Prozess, 0 = nur gemerkt.
 unsafe fn ask(owner: u64, file: &[u16], mut flags: u32) -> Result<u64, u32> {
     if flags & ADDRESS != 0 {
@@ -133,6 +189,11 @@ unsafe fn ask(owner: u64, file: &[u16], mut flags: u32) -> Result<u64, u32> {
     // Ohne Endung gibt es nichts zu merken.
     if ending.is_none() {
         flags = flags & !(ALLOW | FORCE) | HIDE;
+    }
+    let command = |class: &[u16]| assoc::command(assoc::Target::Class(class), &[]).ok_or(crate::NO_PROGRAM);
+    if flags & (REGISTER | HERE) == REGISTER && flags & (ALLOW | FORCE) != 0 {
+        let chosen = ask_settings(owner, file, flags)?;
+        return if flags & EXECUTE == 0 { Ok(0) } else { start(assoc::fill(&command(&chosen.class)?, file, &[]), core::ptr::null(), 1) };
     }
     let name = info::name(file);
     let text = String::from_utf16_lossy(if flags & EXECUTE == 0 { ending.unwrap_or(name) } else { name });
@@ -157,11 +218,14 @@ unsafe fn ask(owner: u64, file: &[u16], mut flags: u32) -> Result<u64, u32> {
             return Err(5);
         }
     }
+    if flags & HERE != 0 {
+        // Ein eben hinzugefügtes Programm steht hier am Ende, in der Liste des Aufrufers aber einsortiert.
+        return assoc::applications().iter().position(|one| assoc::same(&one.class, &chosen.class)).map(|at| at as u64 + 1).ok_or(5);
+    }
     if flags & EXECUTE == 0 {
         return Ok(0);
     }
-    let command = assoc::command(assoc::Target::Class(&chosen.class), &[]).ok_or(crate::NO_PROGRAM)?;
-    start(assoc::fill(&command, file, &[]), core::ptr::null(), 1)
+    start(assoc::fill(&command(&chosen.class)?, file, &[]), core::ptr::null(), 1)
 }
 /// Für `ShellExecute`: Die Datei gibt es, aber kein Programm dafür, oder der Benutzer will wählen.
 pub unsafe fn open_with(owner: u64, path: &[u16]) -> Result<u64, u32> {
@@ -177,6 +241,7 @@ pub unsafe extern "system" fn SHOpenWithDialog(owner: u64, given: *const OpenAs)
         return crate::INVALID;
     }
     match ask(owner, slice((*given).file), (*given).flags) {
+        Ok(at) if (*given).flags & HERE != 0 => at as i32,
         Ok(process) => {
             if process != 0 {
                 client::kernel32::CloseHandle(process);

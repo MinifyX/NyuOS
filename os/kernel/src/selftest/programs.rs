@@ -218,7 +218,10 @@ pub fn random() {
     let modern = test_name(&mut [0; 16]) == b"zufall";
     assert!(cpu::isolate_kernel() != modern, "Meltdown-Schutz falsch gewählt");
     every_state(); // füllt die Vorräte, sonst sähe es nach verlorenem Speicher aus
-    let before = settled();
+    // Was vom Datenträger gemerkt ist, wächst mit jeder Runde bis zu seiner Grenze und ist nicht verloren.
+    let unused = || frames::free_pages() + crate::fat::remembered_pages();
+    settled();
+    let before = unused();
     let count = |number: u32| [0, 1].map(|i| syscall::COUNT[number as usize][i].load(Relaxed));
     let first: Vec<_> = (0..=SYSCALLS).map(count).collect();
     // Beenden den Aufrufer, oder die Ausgabe ist zu, weil sie das Protokoll füllen würde. Firewall, Uhr, Konten und KI-Agenten ändern nur die Einstellungen (und nur sie sehen die Bilder), Geräte nur das Admin Center,
@@ -253,8 +256,10 @@ pub fn random() {
             assert!(process.finished.wait(soon(5000)), "Zufallstest lässt sich nicht beenden");
         }
         desktop::test_scale(100); // Andere Größen brauchen andere Bilder.
+        desktop::test_forget_images(); // Die Leiste kann verstellt sein.
         sleep_until(soon(150)); // Bis alles aufgeräumt ist, dauert es etwas.
-        free.push(frames::free_pages());
+        desktop::test_forget_images(); // Inzwischen kann ein Symbol gekommen sein, 16 Seiten für jedes.
+        free.push(unused());
     }
     // Die erste Runde füllt Vorräte wie den für Schriftzeichen, danach darf es nicht weiter weniger werden. Einzelne
     // Runden schwanken, deshalb zählt die beste der zweiten Hälfte.

@@ -60,9 +60,9 @@ fn may_pass(process: &Process) -> bool {
     !listed.is_empty() && sum(&file).is_ok_and(|sum| listed.contains(&sum))
 }
 /// In der Registry eines Benutzers: Womit öffnen sich Links? Das ändert nur er selbst, in den Einstellungen.
-const CHOICES: &str = r"registry\software\microsoft\windows\shell\associations\urlassociations";
-/// So heißt der Ordner. `fat::tree` fragt nur, wenn er so einen über sich hat, denn das kommt bei jedem Öffnen vor.
-pub const CHOICES_NAME: &str = "UrlAssociations";
+const CHOICES: [&str; 2] = [r"registry\software\microsoft\windows\shell\associations\urlassociations", r"registry\software\microsoft\windows\currentversion\explorer\fileexts"];
+/// So heißen die Ordner. `fat::tree` fragt nur, wenn er so einen über sich hat, denn das kommt bei jedem Öffnen vor.
+pub const CHOICES_NAMES: [&str; 2] = ["UrlAssociations", "FileExts"];
 const NOT_ALLOWED: u32 = 1;
 const ALLOWED: u32 = 2;
 /// Merkt sich je Prozess, ob es die Einstellungen sind und niemand in sie eingegriffen hat. Braucht einen Blick in den Verzeichnisbaum.
@@ -85,13 +85,13 @@ pub fn chooses(process: &Process) -> bool {
 fn may_choose() -> bool {
     scheduler::program().is_none_or(|thread| thread.process.chooses.load(Relaxed) == ALLOWED)
 }
-/// Welche Rechte dem laufenden Programm an der Wahl des Browsers fehlen
+/// Welche Rechte dem laufenden Programm an der Wahl fehlen, womit Links und Dateien aufgehen
 pub fn withheld_choice(path: &str) -> u32 {
-    if in_home(path).is_some_and(|path| is_inside(&path, CHOICES)) && !may_choose() { CHANGES } else { 0 }
+    if in_home(path).is_some_and(|path| CHOICES.iter().any(|choices| is_inside(&path, choices))) && !may_choose() { CHANGES } else { 0 }
 }
 /// Verschieben ließe sich auch ein Ordner darüber, und ein selbst gebauter an seine Stelle.
 pub fn holds_choice(path: &str) -> bool {
-    in_home(path).is_some_and(|path| path.is_empty() || is_inside(CHOICES, &path)) && !may_choose()
+    in_home(path).is_some_and(|path| path.is_empty() || CHOICES.iter().any(|choices| is_inside(choices, &path))) && !may_choose()
 }
 /// Welche Rechte dem laufenden Programm hier fehlen. Läuft mit dem gesperrten Verzeichnisbaum, also nur das Nötigste.
 pub fn withheld(path: impl FnOnce() -> String) -> u32 {

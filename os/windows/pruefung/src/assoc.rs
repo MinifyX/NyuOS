@@ -38,11 +38,11 @@ extern "system" {
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
-    fn FindWindowW(class: *const u16, title: *const u16) -> u64;
-    fn SetTimer(window: u64, number: u64, period: u32, work: unsafe extern "system" fn(nt::Word, u32, nt::Word, u32)) -> u64;
-    fn KillTimer(window: u64, number: u64) -> i32;
-    fn SendDlgItemMessageW(dialog: u64, number: i32, message: u32, first: u64, second: i64) -> i64;
-    fn PostMessageW(window: u64, message: u32, first: u64, second: i64) -> i32;
+    fn CreateWindowExW(more: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, width: i32, height: i32,
+        parent: u64, menu: u64, module: u64, value: u64) -> u64;
+    fn DestroyWindow(window: u64) -> i32;
+    fn IsWindowEnabled(window: u64) -> i32;
+    fn EnableWindow(window: u64, on: i32) -> i32;
 }
 /// OPENASINFO
 #[repr(C)]
@@ -114,9 +114,12 @@ pub unsafe fn open(verb: &str, file: &str, parameters: &str, folder: &str) -> Re
     open_how(0x440, verb, file, parameters, folder)
 }
 unsafe fn open_how(mask: u32, verb: &str, file: &str, parameters: &str, folder: &str) -> Result<u32, u32> {
+    open_over(0, mask, verb, file, parameters, folder)
+}
+unsafe fn open_over(owner: u64, mask: u32, verb: &str, file: &str, parameters: &str, folder: &str) -> Result<u32, u32> {
     let elevated = verb == "runas";
     let [verb, file, parameters, folder] = [verb, file, parameters, folder].map(wide);
-    let mut order = Order { size: 112, mask, owner: 0, verb: verb.as_ptr(), file: file.as_ptr(), parameters: parameters.as_ptr(),
+    let mut order = Order { size: 112, mask, owner: owner as nt::Word, verb: verb.as_ptr(), file: file.as_ptr(), parameters: parameters.as_ptr(),
         folder: folder.as_ptr(), show: 1, result: 0, more: [0; 5], process: 0 };
     if ShellExecuteExW(&mut order) == 0 {
         return Err(GetLastError());
@@ -223,31 +226,38 @@ unsafe fn choice() {
     set(r"Nyu.Wahl\SupportedTypes", ".txt", "");
     assert!(assoc::fits(&class, &units(".TXT")) && !assoc::fits(&class, &units(".png")));
 }
-/// Was für Links gewählt ist, ändert kein Programm: nicht über die Registry, nicht an der Datei und nicht über die Ordner darüber.
+/// Was für Links und Dateien gewählt ist, ändert kein Programm: nicht über die Registry, nicht an der Datei und nicht über die Ordner darüber.
 unsafe fn kept() {
     let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    const ABOVE: &str = r"Software\Microsoft\Windows\Shell";
     const DISK: &str = r"C:\Benutzer\Nutzer\Registry";
-    let choices = alloc::format!(r"{ABOVE}\Associations\UrlAssociations");
     for scheme in ["nyuwahl", "nyutest"] {
         assert!(!assoc::choose_scheme(&units(scheme), &units("Nyu.Test")), "{scheme} gewählt");
     }
-    let mut key = 0;
-    assert!(RegCreateKeyW(USER, wide(&alloc::format!(r"{choices}\nyuneu")).as_ptr(), &mut key) == 5);
-    assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{choices}\nyuwahl")).as_ptr()) != 0);
-    assert!(RegDeleteKeyValueW(USER, wide(&alloc::format!(r"{choices}\nyuwahl\UserChoice")).as_ptr(), wide("ProgId").as_ptr()) == 5);
-    let value = wide(&alloc::format!(r"{DISK}\{choices}\nyuwahl\UserChoice\=ProgId"));
-    assert!(CreateFileW(value.as_ptr(), 0x4000_0000, 7, 0, 3, 0, 0) == u64::MAX && GetLastError() == 5);
-    assert!(DeleteFileW(value.as_ptr()) == 0 && MoveFileW(value.as_ptr(), wide(&alloc::format!(r"{FOLDER}\weg")).as_ptr()) == 0);
-    // Wegschieben und einen eigenen an die Stelle setzen
-    for part in [choices.as_str(), ABOVE, "Software"] {
-        let [from, to] = [alloc::format!(r"{DISK}\{part}"), alloc::format!(r"{DISK}\Weg")].map(|path| wide(&path));
-        assert!(MoveFileW(from.as_ptr(), to.as_ptr()) == 0 && GetLastError() == 5, "{part} verschoben");
+    set(".nyufest", "", "Nyu.Test");
+    for class in [Some(units("Nyu.Test")), None] {
+        assert!(!assoc::choose(&units(".nyufest"), class.as_deref()) && (class.is_none() || !assoc::choose(&units(".nyuneu"), class.as_deref())));
     }
-    // Andere Schlüssel daneben und darüber gehen wie immer, auch mit allen Rechten.
-    set_at(&alloc::format!(r"{ABOVE}\NyuProbe"), "", "a");
-    assert!(RegOpenKeyExW(USER, wide(ABOVE).as_ptr(), 0, 0xf_003f, &mut key) == 0 && RegCloseKey(key) == 0);
-    assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{ABOVE}\NyuProbe")).as_ptr()) == 0);
+    let [chosen, wanted] = [::assoc::Target::File(&units(".nyufest")), ::assoc::Target::Class(&units("Nyu.Wahl"))].map(|target| assoc::command(target, &[]));
+    assert!(chosen.is_some() && chosen == wanted);
+    for (above, below, one) in [(r"Software\Microsoft\Windows\Shell", r"Associations\UrlAssociations", "nyuwahl"), (r"Software\Microsoft\Windows\CurrentVersion\Explorer", "FileExts", ".nyufest")] {
+        let choices = alloc::format!(r"{above}\{below}");
+        let mut key = 0;
+        assert!(RegCreateKeyW(USER, wide(&alloc::format!(r"{choices}\nyuneu")).as_ptr(), &mut key) == 5);
+        assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{choices}\{one}")).as_ptr()) != 0);
+        assert!(RegDeleteKeyValueW(USER, wide(&alloc::format!(r"{choices}\{one}\UserChoice")).as_ptr(), wide("ProgId").as_ptr()) == 5);
+        let value = wide(&alloc::format!(r"{DISK}\{choices}\{one}\UserChoice\=ProgId"));
+        assert!(CreateFileW(value.as_ptr(), 0x4000_0000, 7, 0, 3, 0, 0) == u64::MAX && GetLastError() == 5);
+        assert!(DeleteFileW(value.as_ptr()) == 0 && MoveFileW(value.as_ptr(), wide(&alloc::format!(r"{FOLDER}\weg")).as_ptr()) == 0);
+        // Wegschieben und einen eigenen an die Stelle setzen
+        for part in [choices.as_str(), above, "Software"] {
+            let [from, to] = [alloc::format!(r"{DISK}\{part}"), alloc::format!(r"{DISK}\Weg")].map(|path| wide(&path));
+            assert!(MoveFileW(from.as_ptr(), to.as_ptr()) == 0 && GetLastError() == 5, "{part} verschoben");
+        }
+        // Andere Schlüssel daneben und darüber gehen wie immer, auch mit allen Rechten.
+        set_at(&alloc::format!(r"{above}\NyuProbe"), "", "a");
+        assert!(RegOpenKeyExW(USER, wide(above).as_ptr(), 0, 0xf_003f, &mut key) == 0 && RegCloseKey(key) == 0);
+        assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{above}\NyuProbe")).as_ptr()) == 0);
+    }
 }
 /// Mit `microsoft-edge:` soll immer Edge aufgehen. Hier geht die Seite im gewählten Browser auf, alles andere bleibt bei Edge.
 unsafe fn forced() {
@@ -305,53 +315,35 @@ unsafe fn handlers() {
     assert!(parts.len() > 1 && parts.iter().all(|line| line.len() < 32_500));
     assert!(parts.iter().map(|line| line.iter().filter(|&&c| c == 34).count() / 2 - 1).sum::<usize>() == 900);
 }
-/// Drückt im Dialog: 0 = Abbrechen, 1 = OK, 2 = OK mit Häkchen
-static PRESS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-#[bridge::callback]
-unsafe extern "system" fn press(_window: u64, _message: u32, number: u64, _time: u32) {
-    let dialog = FindWindowW(null(), wide("Öffnen mit").as_ptr());
-    if dialog == 0 {
-        return;
-    }
-    KillTimer(0, number);
-    // LB_FINDSTRINGEXACT, LB_SETCURSEL, BM_SETCHECK
-    let at = SendDlgItemMessageW(dialog, 100, 0x1a2, u64::MAX, wide("Prüfling").as_ptr() as i64);
-    assert!(at >= 0, "Das Programm steht nicht zur Wahl");
-    SendDlgItemMessageW(dialog, 100, 0x186, at as u64, 0);
-    let how = PRESS.load(core::sync::atomic::Ordering::Relaxed);
-    if how == 2 {
-        SendDlgItemMessageW(dialog, 102, 0xf1, 1, 0);
-    }
-    PostMessageW(dialog, 0x111, if how == 0 { 2 } else { 1 }, 0);
-}
-/// „Öffnen mit“, einmal und für immer
+/// „Öffnen mit“, einmal und für immer. Der Dialog gehört den Einstellungen, und dort drückt der Kernel der Reihe nach: Abbrechen, OK,
+/// OK mit Häkchen, OK, Abbrechen.
 unsafe fn with() {
     let path = alloc::format!(r"{FOLDER}\Ein Name.nyumit");
     create(&path);
     set(r"Applications\pruefung.exe\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen mit \"%1\""));
-    set(r"Applications\pruefung.exe", "FriendlyAppName", "Prüfling");
+    set(r"Applications\pruefung.exe", "FriendlyAppName", "0 Prüfling"); // steht oben, also vorgewählt
     // Ein gelöschtes Programm steht nicht zur Wahl.
     set(r"Applications\weg.exe\shell\open\command", "", "\"C:\\weg.exe\" \"%1\"");
-    let ask = |how: u32| {
-        PRESS.store(how, core::sync::atomic::Ordering::Relaxed);
-        SetTimer(0, 0, 20, press);
-    };
-    ask(0);
-    assert!(open_how(0x40, "", &path, "", "") == Err(1223));
-    ask(1);
-    assert!(open_how(0x40, "", &path, "", "") == Ok(45));
+    // Wer fragt, hat das Fenster vorn. Danach nimmt es wieder etwas an.
+    let window = CreateWindowExW(0, wide("STATIC").as_ptr(), wide("Fragt").as_ptr(), 0x10cf_0000, 50, 50, 300, 200, 0, 0, 0, 0);
+    assert!(open_over(window, 0x40, "", &path, "", "") == Err(1223) && IsWindowEnabled(window) == 1);
+    assert!(open_over(window, 0x40, "", &path, "", "") == Ok(45) && IsWindowEnabled(window) == 1);
     assert!(open("", &path, "", "") == Err(1155), "Ohne Häkchen gemerkt");
-    ask(2);
-    assert!(open_how(0x40, "openas", &path, "", "") == Ok(45));
+    EnableWindow(window, 0);
+    assert!(open_over(window, 0x40, "openas", &path, "", "") == Ok(45) && IsWindowEnabled(window) == 0, "War schon gesperrt");
+    EnableWindow(window, 1);
     assert!(open("", &path, "", "") == Ok(45), "Mit Häkchen nicht gemerkt");
-    // Nur wählen, wie in den Einstellungen
-    set(".nyumit", "", "");
-    let ending = wide(".nyumit");
-    ask(1);
-    assert!(SHOpenWithDialog(0, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) == 0);
-    assert!(open("", &path, "", "") == Ok(45));
-    ask(0);
-    assert!(SHOpenWithDialog(0, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) as u32 == 0x8007_04c7);
+    // Was ein Programm für sich einträgt, ändert daran nichts mehr.
+    set(".nyumit", "", "Nyu.Test");
+    assert!(open("", &path, "", "") == Ok(45), "Übergangen");
+    // Nur wählen, wie in den Eigenschaften einer Datei
+    let ending = wide(".nyunur");
+    assert!(SHOpenWithDialog(window, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) == 0);
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let [nur, own] = [::assoc::Target::File(&units(".nyunur")), ::assoc::Target::Class(&units(r"Applications\pruefung.exe"))].map(|target| assoc::command(target, &[]));
+    assert!(nur.is_some() && nur == own);
+    assert!(SHOpenWithDialog(window, &OpenAs { file: ending.as_ptr(), class: null(), flags: 2 | 8 }) as u32 == 0x8007_04c7);
+    assert!(DestroyWindow(window) != 0);
 }
 pub unsafe fn admin() {
     assert!(open("", &alloc::format!(r"{FOLDER}\Ein Name.nyumit"), "", "") == Err(1155), "Gilt auch für Administratoren");
@@ -369,7 +361,7 @@ pub unsafe fn remove() {
     for ending in ["nyutest", "nyuauf", "nyumit"] {
         assert!(DeleteFileW(wide(&alloc::format!(r"{FOLDER}\Ein Name.{ending}")).as_ptr()) != 0);
     }
-    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "nyuweg", "microsoft-edge", "http", "https", "Folder", r"CLSID\{6E79756F-7343-5002-9F4D-546573744E79}"] {
+    for class in ["Applications", ".nyumit", ".nyufest", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "nyuweg", "microsoft-edge", "http", "https", "Folder", r"CLSID\{6E79756F-7343-5002-9F4D-546573744E79}"] {
         assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"Software\Classes\{class}")).as_ptr()) == 0);
     }
     for path in [r"Software\NyuPruefung", r"Software\Microsoft\Windows\CurrentVersion\App Paths\nyupfad.exe"] {

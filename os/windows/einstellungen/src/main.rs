@@ -2551,6 +2551,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if let Some(order) = rest.strip_prefix("/kuerzel ") {
         return rebind::run(order.trim());
     }
+    if let Some(order) = rest.strip_prefix("/oeffnenmit ") {
+        return kinds::ask(order);
+    }
     if rest == "/erkennen" {
         return detect::run();
     }

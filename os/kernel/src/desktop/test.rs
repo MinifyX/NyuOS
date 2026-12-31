@@ -19,6 +19,11 @@ pub fn test_close(title: &str) -> bool {
         id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
     }).unwrap_or(false)
 }
+/// Was ganz vorn steht und die Tasten bekommt
+pub fn front_title() -> Option<String> {
+    let front = super::front()?;
+    with(|d| d.windows.iter().rfind(|w| w.is_program() && w.has(VISIBLE)).filter(|w| w.owner.as_ref().is_some_and(|owner| owner.process == front)).map(|w| w.title.clone())).flatten()
+}
 /// Bewegt die Maus über den Inhalt dieses Fensters. `false`: Es ist noch nicht da.
 pub fn test_point(title: &str) -> bool {
     with(|d| {
@@ -139,6 +144,15 @@ pub fn test_scale(percent: i32) {
         (d.look_of_lock, d.lock_picture) = (nt::lock::LockLook::FIRST, None);
         d.rescale(Scale::new(percent))
     }).unwrap().unwrap();
+}
+
+/// Stellt die Leiste, wie sie ab Werk ist, und wirft Bilder weg, die bei Bedarf neu entstehen: ihre Symbole und die Zeiger.
+pub fn test_forget_images() {
+    with(|d| {
+        d.set_bar(bar::Look(nt::option::BAR_FIRST));
+        d.row.forget_signs();
+        d.pointers = grafik::Pointers::default();
+    }).unwrap();
 }
 
 pub fn tint() -> Option<u32> {

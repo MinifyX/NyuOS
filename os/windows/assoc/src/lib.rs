@@ -32,6 +32,8 @@ const MACHINE: u64 = 0x8000_0002;
 /// Dahinter stehen die Art der Adresse und `\UserChoice`, genau wie bei Windows.
 const CHOICES: &str = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\";
 const CHOICE: &str = r"\UserChoice";
+/// Dasselbe für Dateien, dahinter steht die Endung mit dem Punkt.
+const FILES: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\";
 /// Hier melden sich Programme an, die sich als Standard wählen lassen.
 const REGISTERED: &str = r"Software\RegisteredApplications";
 const APP_PATHS: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths\";
@@ -97,28 +99,28 @@ unsafe fn keys(below: &str) -> Vec<Vec<u16>> {
     let mut all: Vec<Vec<u16>> = Vec::new();
     let roots = [(USER, wide(r"Software\Classes\")), (CLASSES, Vec::new())];
     for (root, start) in roots.into_iter().skip(is_admin().into()) {
-        let mut path: Vec<u16> = start.into_iter().chain(wide(below)).collect();
-        while path.last() == Some(&SLASH) {
-            path.pop();
-        }
-        path.push(0);
-        let mut key = 0;
-        const READ: u32 = 0x2_0019;
-        if RegOpenKeyExW(root, path.as_ptr(), 0, READ, &mut key) != 0 {
-            continue;
-        }
-        let mut name = [0u16; 256];
-        for index in 0.. {
-            if RegEnumKeyW(key, index, name.as_mut_ptr(), 256) != 0 {
-                break;
-            }
-            let name = slice(name.as_ptr());
-            if !all.iter().any(|other| same(other, name)) {
-                all.push(name.to_vec());
+        for name in keys_in(root, &[start, wide(below)].concat()) {
+            if !all.iter().any(|other| same(other, &name)) {
+                all.push(name);
             }
         }
-        RegCloseKey(key);
     }
+    all
+}
+unsafe fn keys_in(root: u64, path: &[u16]) -> Vec<Vec<u16>> {
+    let mut path = path.to_vec();
+    while path.last() == Some(&SLASH) {
+        path.pop();
+    }
+    path.push(0);
+    let mut key = 0;
+    const READ: u32 = 0x2_0019;
+    if RegOpenKeyExW(root, path.as_ptr(), 0, READ, &mut key) != 0 {
+        return Vec::new();
+    }
+    let mut name = [0u16; 256];
+    let all = (0..).map_while(|index| (RegEnumKeyW(key, index, name.as_mut_ptr(), 256) == 0).then(|| slice(name.as_ptr()).to_vec())).collect();
+    RegCloseKey(key);
     all
 }
 /// Vergleicht ohne Groß- und Kleinschreibung.
@@ -193,8 +195,8 @@ fn part_of<'a>(target: Target<'a>) -> Option<(&'static str, &'a [u16])> {
 /// Siehe `applications`.
 pub unsafe fn current_class(target: Target) -> Option<Vec<u16>> {
     match target {
-        Target::File(ending) => read(ending, "", "").filter(|class| !class.is_empty()),
-        Target::Scheme(scheme) => match chosen(scheme) {
+        Target::File(ending) => chosen(FILES, ending).or_else(|| read(ending, "", "")).filter(|class| !class.is_empty()),
+        Target::Scheme(scheme) => match chosen(CHOICES, scheme) {
             Some(class) => Some(class),
             None => read(scheme, "", "URL Protocol").map(|_| scheme.to_vec()),
         },
@@ -261,12 +263,12 @@ pub unsafe fn choose_scheme(scheme: &[u16], class: &[u16]) -> bool {
     let whole = [scheme, &[b':'.into()]].concat();
     self::scheme(&whole) == Some(scheme) && set(&[&wide(CHOICES), scheme, &wide(CHOICE)].concat(), "ProgId", class)
 }
-/// Was der Benutzer für solche Adressen gewählt hat, solange es das Programm noch gibt
-unsafe fn chosen(scheme: &[u16]) -> Option<Vec<u16>> {
+/// Was der Benutzer für solche Adressen (`CHOICES`) oder Dateien (`FILES`) gewählt hat, solange es das Programm noch gibt
+unsafe fn chosen(place: &str, name: &[u16]) -> Option<Vec<u16>> {
     if is_admin() {
         return None;
     }
-    let class = text(USER, &[&wide(CHOICES), scheme, &wide(CHOICE)].concat(), &wide("ProgId"))?;
+    let class = text(USER, &[&wide(place), name, &wide(CHOICE)].concat(), &wide("ProgId"))?;
     let command = command(Target::Class(&class), &[])?;
     is_there(program(&command)).then_some(class)
 }
@@ -298,7 +300,7 @@ pub fn ending(name: &[u16]) -> Option<&[u16]> {
     // Programme starten immer selbst.
     (ending.len() > 1 && !same(ending, &wide(".exe"))).then_some(ending)
 }
-/// Diese Dateien öffnet ab jetzt dieses Programm, `None` = wieder das übliche.
+/// Diese Dateien öffnet ab jetzt dieses Programm, `None` = wieder das übliche. Auch das lässt der Kernel nur die Einstellungen ändern.
 ///
 /// # Safety
 /// Siehe `applications`.
@@ -307,15 +309,16 @@ pub unsafe fn choose(ending: &[u16], class: Option<&[u16]>) -> bool {
         return false;
     }
     if let Some(class) = class {
-        return write(ending, "", class);
+        return set(&[&wide(FILES), ending, &wide(CHOICE)].concat(), "ProgId", class);
     }
-    let path: Vec<u16> = wide(r"Software\Classes\").into_iter().chain(ending.iter().copied()).chain([0]).collect();
+    let path = [&wide(FILES), ending, &wide(CHOICE), &[0]].concat();
     let mut key = 0;
     const SET: u32 = 2;
-    if RegOpenKeyExW(USER, path.as_ptr(), 0, SET, &mut key) != 0 {
-        return true;
+    match RegOpenKeyExW(USER, path.as_ptr(), 0, SET, &mut key) {
+        0 => {}
+        error => return matches!(error, 2 | 3), // Es war nichts gewählt.
     }
-    let done = RegDeleteValueW(key, core::ptr::null()) == 0;
+    let done = matches!(RegDeleteValueW(key, wide("ProgId\0").as_ptr()), 0 | 2);
     RegCloseKey(key);
     done
 }
@@ -333,13 +336,18 @@ pub struct Kind {
 /// Siehe `applications`.
 pub unsafe fn kinds() -> Vec<Kind> {
     let applications = applications();
-    let mut all: Vec<_> = keys("").into_iter().filter(|key| key.first() == Some(&b'.'.into())).filter_map(|ending| {
+    let mut endings = keys("");
+    for ending in keys_in(USER, &wide(FILES)) {
+        if !is_admin() && !endings.iter().any(|one| same(one, &ending)) {
+            endings.push(ending);
+        }
+    }
+    let mut all: Vec<_> = endings.into_iter().filter(|key| key.first() == Some(&b'.'.into())).filter_map(|ending| {
         let command = command(Target::File(&ending), &[])?;
         let program = program(&command);
         let known = applications.iter().find(|one| same(&one.program, program));
         let name = known.map_or_else(|| stem(program).to_vec(), |one| one.name.clone());
-        let path: Vec<u16> = wide(r"Software\Classes\").into_iter().chain(ending.iter().copied()).chain([0]).collect();
-        let own = RegGetValueW(USER, path.as_ptr(), core::ptr::null(), 2, null_mut(), null_mut(), null_mut()) == 0;
+        let own = chosen(FILES, &ending).is_some();
         Some(Kind { ending, program: name, own })
     }).collect();
     all.sort_by(|a, b| a.ending.cmp(&b.ending));
@@ -369,15 +377,15 @@ pub unsafe fn command(target: Target, verb: &[u16]) -> Option<Vec<u16>> {
             if ending.len() < 2 {
                 return None;
             }
-            [read(ending, "", "").filter(|class| !class.is_empty()), Some(ending.to_vec())]
+            [chosen(FILES, ending), read(ending, "", "").filter(|class| !class.is_empty()), Some(ending.to_vec())]
         }
-        Target::Folder => [Some(wide("Directory")), Some(wide("Folder"))],
-        Target::Class(name) => [Some(name.to_vec()), None],
-        Target::Scheme(name) => match chosen(name) {
-            Some(class) => [Some(class), None],
+        Target::Folder => [Some(wide("Directory")), Some(wide("Folder")), None],
+        Target::Class(name) => [Some(name.to_vec()), None, None],
+        Target::Scheme(name) => match chosen(CHOICES, name) {
+            Some(class) => [Some(class), None, None],
             None => {
                 read(name, "", "URL Protocol")?;
-                [Some(name.to_vec()), None]
+                [Some(name.to_vec()), None, None]
             }
         },
     };
@@ -405,7 +413,7 @@ pub unsafe fn verbs(target: Target, all: bool) -> Vec<Verb> {
     let classes = match target {
         Target::File(name) => {
             let ending = ending(name).unwrap_or(&[]);
-            let class = if ending.is_empty() { None } else { read(ending, "", "").filter(|class| !class.is_empty()) };
+            let class = if ending.is_empty() { None } else { current_class(Target::File(ending)) };
             let shared: Vec<u16> = wide(r"SystemFileAssociations\").into_iter().chain(ending.iter().copied()).collect();
             [class, Some(ending.to_vec()), Some(shared).filter(|_| !ending.is_empty()), Some(wide("*")), Some(wide("AllFilesystemObjects"))]
         }
