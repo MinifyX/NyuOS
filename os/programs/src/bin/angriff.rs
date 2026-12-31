@@ -1998,7 +1998,7 @@ unsafe fn clipboard() {
     // Auflösung: Ohne eigenen Treiber geht nur die, die schon gilt.
     let mut mode = [7u32; MODE_WORDS];
     expect!(NyuQueryMode(&mut mode), SUCCESS);
-    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..].iter().all(|&word| word == 0), "{mode:?}");
+    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..MODE_TOUCHED].iter().all(|&word| word == 0), "{mode:?}");
     for (width, height, kind) in [(0, 800, 0), (1280, 0, 0), (799, 800, 0), (800, 599, 0), (8193, 800, 0), (u32::MAX, u32::MAX, 0), (1 << 31, 800, 2), (1280, 800, 4), (0, 0, u32::MAX), (1, 1, 1), (1, 1, 3), (1, 800, 0),
         (0, 0, MODE_PLACE), (0, 4, MODE_PLACE), (4, 1, MODE_PLACE), (0x10, 1, MODE_PLACE), (0x8000, 1, MODE_PLACE), (u32::MAX, 1, MODE_PLACE), (0, 1, MODE_PLACE | 1 << MODE_OUTPUT), (1280, 800, 4 << MODE_OUTPUT), (1280, 800, MODE_SESSION | 1 << MODE_OUTPUT),
         (1, 1, 1 << MODE_OUTPUT), (0, 0, 1 << 16)] {

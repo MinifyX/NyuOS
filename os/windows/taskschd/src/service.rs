@@ -447,16 +447,23 @@ unsafe extern "system" fn task_run(this: *const Object, words: Variant, result: 
     if !result.is_null() {
         result.write(0);
     }
+    task_start(this, words, 0, result)
+}
+/// `force` 1: auch wenn Strom, Netz oder Leerlauf gerade nicht passen
+unsafe fn task_start(this: *const Object, words: Variant, force: u32, result: *mut usize) -> u32 {
     let Some(words) = words.text() else { return NOT_SUPPORTED };
-    match ask(to(RUN, task(this)).text(&words.encode_utf16().collect::<Vec<u16>>())) {
+    match ask(to(RUN, task(this)).text(&words.encode_utf16().collect::<Vec<u16>>()).number(force)) {
         Ok(_) if result.is_null() => OK,
         Ok(_) => hand_out((&raw const RUN_TABLE).cast(), &RUN_KIND, Thing::Run(task(this).clone()), result),
         Err(error) => error,
     }
 }
 unsafe extern "system" fn task_run_more(this: *const Object, words: Variant, flags: i32, _session: i32, user: *const u16, result: *mut usize) -> u32 {
-    // Es läuft immer für das Konto, das in der Aufgabe steht.
-    if flags & !2 != 0 || !text(user).is_empty() { NOT_SUPPORTED } else { task_run(this, words, result) }
+    if !result.is_null() {
+        result.write(0);
+    }
+    // Es läuft immer für das Konto, das in der Aufgabe steht. 2 ist TASK_RUN_IGNORE_CONSTRAINTS.
+    if flags & !2 != 0 || !text(user).is_empty() { NOT_SUPPORTED } else { task_start(this, words, u32::from(flags & 2 != 0), result) }
 }
 unsafe extern "system" fn task_runs(this: *const Object, _flags: i32, result: *mut usize) -> u32 {
     match state(task(this)) {

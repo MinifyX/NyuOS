@@ -4,11 +4,10 @@
 //! Für wen eine Aufgabe läuft, steht in ihr. Beim Anlegen wird geprüft, ob der Aufrufer das bestimmen darf: Ohne Administratorrechte geht nur
 //! das eigene Konto ohne besondere Rechte. Wer eingesperrt ist, etwa ein Hilfsprozess eines Browsers, darf gar nichts planen.
 use crate::{spawn, wide, wire::{Reader, Writer}, world::ENDING};
-use alloc::{format, string::{String, ToString}, vec, vec::Vec};
-use aufgaben::{Problem, Several, Task, When};
+use alloc::{format, string::String, vec, vec::Vec};
+use aufgaben::{edit::{put, write, INFO, PARTS}, Problem, Several, Task, When};
 use client::{kernel32::*, last_error, ntdll::{RtlWaitOnAddress, RtlWakeAddressAll}, Mutex};
 use core::{ptr::null, sync::atomic::{AtomicU32, Ordering::*}};
-use xml::{Kind, Tree, DOCUMENT};
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -26,11 +25,19 @@ extern "system" {
     fn WaitForSingleObject(handle: u64, milliseconds: u32) -> u32;
     fn TerminateProcess(process: u64, code: u32) -> i32;
     fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
+    fn GetSystemPowerStatus(status: *mut u8) -> i32;
+}
+#[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn NyuQueryMode(state: *mut [u32; nt::window::MODE_WORDS]) -> nt::Status;
+    fn NyuQueryNetwork(info: *mut nt::net::NetworkInfo) -> nt::Status;
 }
 #[bridge::import]
 #[link(name = "advapi32", kind = "raw-dylib")]
 extern "system" {
     fn ConvertStringSecurityDescriptorToSecurityDescriptorW(text: *const u16, revision: u32, result: *mut u64, size: *mut u32) -> i32;
+    fn SystemFunction036(buffer: *mut u8, length: u32) -> u8;
 }
 /// WIN32_FIND_DATAW
 #[repr(C)]
@@ -52,6 +59,10 @@ const MOST: usize = 4096;
 const MOST_RUNNING: usize = 128;
 /// So lange nach der Zeit startet eine Aufgabe noch, die Verpasstes nicht nachholen will.
 const LATE: i64 = 60;
+/// So viele Sekunden muss niemand etwas getan haben, damit „gerade nichts los ist“.
+const IDLE_AFTER: i64 = 600;
+/// So viele Läufe bleiben je Aufgabe im Verlauf.
+const MOST_HISTORY: usize = 10;
 
 const FILE_NOT_FOUND: u32 = 0x8007_0002;
 const PATH_NOT_FOUND: u32 = 0x8007_0003;
@@ -64,6 +75,9 @@ const EXISTS: u32 = 0x8007_00b7;
 const NO_ACCOUNT: u32 = 0x8007_0534;
 const DISABLED: u32 = 0x8004_1326; // SCHED_E_TASK_DISABLED
 const ALREADY_RUNNING: u32 = 0x8004_131f;
+/// SCHED_S_TASK_QUEUED und der Grund, warum etwas nicht anlief
+const QUEUED: u32 = 0x4_1325;
+const NOT_NOW: u32 = 0x8007_10e0; // ERROR_REQUEST_REFUSED
 const NOT_RUNNING: u32 = 0x8004_130b;
 /// Kein Fehler: lief noch nie, läuft gerade, vom Benutzer beendet
 const NEVER_RAN: u32 = 0x4_1303;
@@ -121,19 +135,56 @@ struct Entry {
     next: Option<i64>,
     running: Vec<u32>,
     queued: bool,
+    /// Fällig, aber die Bedingungen passen gerade nicht: bis wann sie wartet (Weltzeit) und was ihr mitgegeben wurde
+    waiting: Option<(i64, Option<String>)>,
+    /// Zeit und Ergebnis, das neueste zuletzt
+    history: Vec<(i64, u32)>,
 }
 impl Entry {
     fn plan(&mut self, after: i64, here: i64) {
-        self.next = self.task.next(after, here).filter(|_| self.task.enabled);
+        let most = self.task.triggers.iter().map(|trigger| trigger.random).max().unwrap_or(0);
+        self.next = self.task.next(after, here).filter(|_| self.task.enabled).map(|next| if next > after { next + random(most) } else { next });
     }
     fn state(&self) -> u32 {
-        if !self.running.is_empty() { 4 } else if self.queued { 2 } else if self.task.enabled { 3 } else { 1 }
+        if !self.running.is_empty() { 4 } else if self.queued || self.waiting.is_some() { 2 } else if self.task.enabled { 3 } else { 1 }
     }
     fn is_managed_by(&self, caller: Caller) -> bool {
         caller.rank > 0 || self.who == Who::User(caller.account) && !self.task.highest
     }
     fn is_seen_by(&self, caller: Caller) -> bool {
         caller.rank > 0 || matches!(self.who, Who::User(id) if id == caller.account)
+    }
+}
+/// Eine Zahl von 0 bis `most`
+fn random(most: i64) -> i64 {
+    let mut bytes = [0; 8];
+    if most <= 0 || unsafe { SystemFunction036(bytes.as_mut_ptr(), 8) } == 0 {
+        return 0;
+    }
+    (u64::from_le_bytes(bytes) % (most as u64 + 1)) as i64
+}
+/// Wie es am PC gerade aussieht
+#[derive(Clone, Copy)]
+struct Now {
+    /// Sekunden, seit jemand etwas getan hat
+    idle: i64,
+    online: bool,
+    battery: bool,
+}
+impl Now {
+    fn look() -> Self {
+        unsafe {
+            let mut mode = [0; nt::window::MODE_WORDS];
+            // Ohne Schreibtisch sitzt auch niemand davor.
+            let touched = if NyuQueryMode(&mut mode) == nt::Status::SUCCESS { i64::from(mode[nt::window::MODE_TOUCHED]) } else { 0 };
+            let mut net: nt::net::NetworkInfo = core::mem::zeroed();
+            let online = NyuQueryNetwork(&mut net) == nt::Status::SUCCESS && net.card != 0 && net.line != 0 && (net.ip != 0 && net.gateway != 0 || net.gateway6 != [0; 16]);
+            let mut power = [255; 12];
+            Now { idle: (GetTickCount64() / 1000) as i64 - touched, online, battery: GetSystemPowerStatus(power.as_mut_ptr()) != 0 && power[0] == 0 }
+        }
+    }
+    fn fits(self, task: &Task) -> bool {
+        !(task.power && self.battery || task.network && !self.online || task.idle && self.idle < IDLE_AFTER)
     }
 }
 /// Ein laufendes Programm und ob es jemand beendet haben will
@@ -301,10 +352,14 @@ fn names(path: &str) -> Vec<(String, bool)> {
 /// Liest alles ein. Was kaputt ist, bleibt liegen und läuft nicht.
 fn load() {
     let _ = make_folder(PLACE);
-    let runs = read_file(RUNS).and_then(|data| String::from_utf8(data).ok()).unwrap_or_default();
-    let runs: Vec<(i64, i64, u32, &str)> = runs.lines().filter_map(|line| {
+    let text = read_file(RUNS).and_then(|data| String::from_utf8(data).ok()).unwrap_or_default();
+    let runs: Vec<(i64, i64, u32, &str)> = text.lines().filter_map(|line| {
         let mut parts = line.splitn(4, ' ');
         Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?))
+    }).collect();
+    let past: Vec<(i64, u32, &str)> = text.lines().filter_map(|line| {
+        let mut parts = line.strip_prefix("+ ")?.splitn(3, ' ');
+        Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?))
     }).collect();
     let (time, here) = now();
     let mut open = vec![String::new()];
@@ -323,10 +378,11 @@ fn load() {
                 continue;
             }
             let Ok(who) = Who::read(&task, Caller { rank: 2, account: 0 }) else { continue };
+            let history: Vec<(i64, u32)> = past.iter().filter(|one| same(one.2, &path)).map(|one| (one.0, one.1)).collect();
             let (since, last, result) = runs.iter().find(|run| same(run.3, &path)).map_or((time, 0, NEVER_RAN), |run| (run.0, run.1, run.2));
             let mut plan = PLAN.lock();
             let id = plan.number();
-            let mut entry = Entry { id, path, text, task, who, since, last, result, next: None, running: Vec::new(), queued: false };
+            let mut entry = Entry { id, path, text, task, who, since, last, result, next: None, running: Vec::new(), queued: false, waiting: None, history };
             // Nachgeholt wird einmal, auch wenn mehrere Male ausfielen.
             entry.plan(if entry.task.catch_up { since.min(time) + here } else { time + here }, here);
             plan.entries.push(entry);
@@ -335,7 +391,10 @@ fn load() {
 }
 fn save_runs() {
     let _turn = WRITING.lock();
-    let text = PLAN.lock().entries.iter().fold(String::new(), |all, entry| all + &format!("{} {} {} {}\n", entry.since, entry.last, entry.result, entry.path));
+    let text = PLAN.lock().entries.iter().fold(String::new(), |all, entry| {
+        let all = all + &format!("{} {} {} {}\n", entry.since, entry.last, entry.result, entry.path);
+        entry.history.iter().fold(all, |all, (time, result)| all + &format!("+ {time} {result} {}\n", entry.path))
+    });
     // Von einem schreibgeschützten Datenträger läuft alles, nur merken lässt sich nichts.
     let _ = write_file(RUNS, RUNS_NEW, text.as_bytes());
 }
@@ -347,6 +406,7 @@ pub fn serve(fresh: bool) {
         happen(|when| *when == When::Boot, None);
     }
     let mut before = 0;
+    let mut was_idle = true;
     while !ENDING.load(Relaxed) {
         let turn = TURN.load(Acquire);
         let (time, here) = now();
@@ -372,7 +432,23 @@ pub fn serve(fresh: bool) {
         }
         before = local;
         for id in due {
-            let _ = begin(id, None);
+            let _ = begin(id, None, false);
+        }
+        let state = Now::look();
+        if !core::mem::replace(&mut was_idle, state.idle >= IDLE_AFTER) && was_idle {
+            happen(|when| *when == When::Idle, None);
+        }
+        // Was auf bessere Bedingungen wartet
+        let mut ready = Vec::new();
+        for entry in &mut PLAN.lock().entries {
+            if entry.waiting.is_some() && (!entry.task.enabled || entry.waiting.as_ref().is_some_and(|waiting| waiting.0 < time)) {
+                entry.waiting = None;
+            } else if entry.waiting.is_some() && state.fits(&entry.task) {
+                ready.extend(entry.waiting.take().map(|waiting| (entry.id, waiting.1)));
+            }
+        }
+        for (id, words) in ready {
+            let _ = begin(id, words, false);
         }
         // Öfter nachsehen als nötig: Die Uhr kann jemand stellen, und davon erfährt hier niemand.
         let time = -10_000_000 * wait.clamp(1, 20);
@@ -401,7 +477,7 @@ fn happen(fits: impl Fn(&When) -> bool, only: Option<u32>) {
                     unsafe { Sleep(step as u32 * 1000) };
                     slept += step;
                 }
-                if ENDING.load(Relaxed) || begin(id, None) == Err(FILE_NOT_FOUND) {
+                if ENDING.load(Relaxed) || begin(id, None, false) == Err(FILE_NOT_FOUND) {
                     return;
                 }
                 let Some((interval, length)) = repeat else { return };
@@ -426,8 +502,9 @@ fn arrive(account: u32) {
     happen(|when| matches!(when, When::Logon(user) if user.is_none() || *user == sid), None);
 }
 
-/// Startet eine Aufgabe, wenn ihre Regeln es erlauben.
-fn begin(id: u32, words: Option<String>) -> Result<(), u32> {
+/// Startet eine Aufgabe, wenn ihre Regeln es erlauben. `now`: auch wenn die Bedingungen gerade nicht passen
+fn begin(id: u32, words: Option<String>, now: bool) -> Result<(), u32> {
+    let state = Now::look();
     let mut plan = PLAN.lock();
     if plan.runs.len() >= MOST_RUNNING {
         return Err(windows(1450));
@@ -437,6 +514,14 @@ fn begin(id: u32, words: Option<String>) -> Result<(), u32> {
     if !entry.task.enabled {
         return Err(DISABLED);
     }
+    if !now && !state.fits(&entry.task) {
+        let time = self::now().0;
+        // Auf Ruhe wartet sie so lange, wie in ihr steht. Auf Strom und Netz nur, wenn sie Verpasstes nachholt.
+        let until = if (Now { idle: i64::MAX, ..state }).fits(&entry.task) { time + entry.task.patience } else if entry.task.catch_up { i64::MAX } else { return Err(NOT_NOW) };
+        entry.waiting.get_or_insert((until, words));
+        return Ok(());
+    }
+    entry.waiting = None;
     let mut stop = Vec::new();
     if !entry.running.is_empty() {
         match entry.task.several {
@@ -478,12 +563,15 @@ fn finish(id: u32, run: u32, result: u32) {
             entry.running.retain(|&other| other != run);
             entry.last = now().0;
             entry.result = result;
+            entry.history.push((entry.last, result));
+            let more = entry.history.len().saturating_sub(MOST_HISTORY);
+            entry.history.drain(..more);
             entry.running.is_empty() && core::mem::take(&mut entry.queued)
         })
     };
     save_runs();
     if again {
-        let _ = begin(id, None);
+        let _ = begin(id, None, false);
     }
 }
 fn work(id: u32, run: u32, task: &Task, who: Who, users: &[u32], words: Option<&str>) {
@@ -500,7 +588,14 @@ fn work(id: u32, run: u32, task: &Task, who: Who, users: &[u32], words: Option<&
     'all: for account in accounts {
         for command in &task.commands {
             let fill = |text: &str| text.replace("$(Arg0)", words.unwrap_or(""));
-            match launch(&fill(&command.path), &fill(&command.arguments), &command.folder, account) {
+            let start = || launch(&fill(&command.path), &fill(&command.arguments), &command.folder, account);
+            let mut started = start();
+            let (mut left, interval) = task.retry.unwrap_or((0, 0));
+            while started.is_err() && left > 0 && pause(run, interval) {
+                started = start();
+                left -= 1;
+            }
+            match started {
                 Ok(process) => {
                     let stopped = {
                         let mut plan = PLAN.lock();
@@ -533,6 +628,16 @@ fn work(id: u32, run: u32, task: &Task, who: Who, users: &[u32], words: Option<&
         }
     }
     finish(id, run, result);
+}
+/// Wartet bis zum nächsten Versuch. `false`: Jemand hat den Lauf beendet.
+fn pause(run: u32, seconds: i64) -> bool {
+    for _ in 0..seconds {
+        unsafe { Sleep(1000) };
+        if ENDING.load(Relaxed) || PLAN.lock().runs.iter().find(|other| other.id == run).is_none_or(|run| run.stop) {
+            return false;
+        }
+    }
+    true
 }
 fn wait(process: u64, limit: u64) -> u32 {
     let mut code = 0;
@@ -586,14 +691,15 @@ fn launch(path: &str, arguments: &str, folder: &str, account: u64) -> Result<u64
 pub const FIRST: u32 = 100;
 /// Pfad: Namen der Ordner darin, dann Pfade der Aufgaben, auch versteckter, wenn die Zahl dahinter 1 ist
 pub const LIST: u32 = 100;
-/// Pfad: Text, Zustand, letztes Ergebnis, dann je zwei Zahlen für das letzte und das nächste Mal (Sekunden seit 1970, Zeit an der Wand)
+/// Pfad: Pfad, Text, Zustand, letztes Ergebnis, dann je zwei Zahlen für das letzte und das nächste Mal (Sekunden seit 1970, Zeit an der Wand).
+/// Danach, ob der Fragende sie ändern darf, und der Verlauf: Anzahl, dann je Lauf zwei Zahlen für die Zeit und das Ergebnis
 pub const GET: u32 = 101;
 /// Pfad, Text, Art (Bits wie bei `RegisterTask`)
 pub const SET: u32 = 102;
 pub const DELETE: u32 = 103;
 pub const NEW_FOLDER: u32 = 104;
 pub const DELETE_FOLDER: u32 = 105;
-/// Pfad, Wörter
+/// Pfad, Wörter, auf Wunsch eine 1: auch wenn die Bedingungen gerade nicht passen
 pub const RUN: u32 = 106;
 pub const STOP: u32 = 107;
 /// Pfad, 0 oder 1
@@ -632,20 +738,21 @@ pub fn answer(kind: u32, from: &mut Reader, caller: Caller) -> Option<Answer> {
         DELETE_FOLDER => delete_folder(&path, caller),
         RUN => {
             let words = from.text()?;
+            let force = from.number() == Some(1);
             manage(&path, caller).and_then(|(id, on_demand)| {
                 if !on_demand {
                     return Err(0x8004_1328); // SCHED_E_START_ON_DEMAND
                 }
-                begin(id, Some(String::from_utf16_lossy(&words))).map(|()| Writer::new(0))
+                begin(id, Some(String::from_utf16_lossy(&words)), force).map(|()| Writer::new(0))
             })
         }
         STOP => manage(&path, caller).and_then(|(id, _)| {
             let mut plan = PLAN.lock();
             let entry = plan.by_id(id).ok_or(FILE_NOT_FOUND)?;
-            entry.queued = false;
+            let waited = core::mem::take(&mut entry.queued) | entry.waiting.take().is_some();
             let runs = entry.running.clone();
             end(&mut plan, &runs);
-            if runs.is_empty() { Err(NOT_RUNNING) } else { Ok(Writer::new(0)) }
+            if runs.is_empty() && !waited { Err(NOT_RUNNING) } else { Ok(Writer::new(0)) }
         }),
         ENABLE => {
             let on = from.number()? != 0;
@@ -681,33 +788,18 @@ fn get(path: &str, caller: Caller) -> Answer {
     let times = [last, entry.next.unwrap_or(0)].map(|time| time as u64);
     let text: Vec<u16> = entry.text.encode_utf16().collect();
     let path: Vec<u16> = entry.path.encode_utf16().collect();
-    Ok(times.iter().fold(Writer::new(0).text(&path).text(&text).number(entry.state()).number(result), |to, &time| to.number(time as u32).number((time >> 32) as u32)))
-}
-/// Setzt das Element an seinen Platz im Schema.
-fn put(tree: &mut Tree, of: xml::Id, name: &str, order: &[&str]) -> xml::Id {
-    if let Some(id) = tree.child(of, name) {
-        return id;
-    }
-    let prefix = xml::split(tree.name(of)).0;
-    let full = if prefix.is_empty() { name.to_string() } else { format!("{prefix}:{name}") };
-    let new = tree.element(&full);
-    let rank = |name: &str| order.iter().position(|other| *other == name).unwrap_or(order.len());
-    let before = tree.elements(of).find(|&id| rank(tree.local(id)) > rank(name));
-    tree.insert(of, new, before);
-    new
-}
-fn write(tree: &Tree) -> String {
-    let mut text = String::from("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n");
-    for &id in tree.children(DOCUMENT).iter().filter(|&&id| !matches!(tree.kind(id), Kind::Instruction { target, .. } if target == "xml")) {
-        text += &tree.write(id, Some(("\r\n", "  ")));
-    }
-    text
+    let result = if entry.running.is_empty() && entry.waiting.is_some() { QUEUED } else { result };
+    let (managed, history) = (entry.is_managed_by(caller), entry.history.clone());
+    let to = times.iter().fold(Writer::new(0).text(&path).text(&text).number(entry.state()).number(result), |to, &time| to.number(time as u32).number((time >> 32) as u32));
+    Ok(history.iter().fold(to.number(managed.into()).number(history.len() as u32), |to, &(time, result)| {
+        let time = (time + here) as u64;
+        to.number(time as u32).number((time >> 32) as u32).number(result)
+    }))
 }
 fn store(path: &str, text: &str) -> Result<(), u32> {
     let data: Vec<u8> = [0xfeff].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect();
     write_file(&format!("{PLACE}{path}"), &format!("{RUNS_NEW}.xml"), &data)
 }
-const PARTS: [&str; 6] = ["RegistrationInfo", "Triggers", "Principals", "Settings", "Data", "Actions"];
 fn set(path: &str, text: &[u16], how: u32, caller: Caller) -> Answer {
     const ONLY_CHECK: u32 = 1;
     const CREATE: u32 = 2;
@@ -720,7 +812,7 @@ fn set(path: &str, text: &[u16], how: u32, caller: Caller) -> Answer {
     if path.is_empty() {
         return Err(BAD_NAME);
     }
-    // Leerlauf und Ereignisse löst hier nichts aus. Angenommen und nie gestartet wäre schlimmer als abgelehnt.
+    // Ereignisse und Sitzungswechsel löst hier nichts aus. Angenommen und nie gestartet wäre schlimmer als abgelehnt.
     if task.triggers.iter().any(|trigger| trigger.when == When::Never) {
         return Err(NOT_SUPPORTED);
     }
@@ -758,7 +850,7 @@ fn set(path: &str, text: &[u16], how: u32, caller: Caller) -> Answer {
         task.user = Some(sid);
     }
     let info = put(&mut tree, root, "RegistrationInfo", &PARTS);
-    let address = put(&mut tree, info, "URI", &["Date", "Author", "Version", "Description", "URI"]);
+    let address = put(&mut tree, info, "URI", &INFO);
     tree.set_text(address, path);
     let text = write(&tree);
     // Nach dem nächsten Start zählt nur noch dieser Text. Er muss dasselbe bedeuten wie das, was eben geprüft wurde.
@@ -776,7 +868,7 @@ fn set(path: &str, text: &[u16], how: u32, caller: Caller) -> Answer {
         let old = match plan.find(path) {
             Some(old) if !old.is_managed_by(caller) => return Err(ACCESS_DENIED),
             Some(_) if how & UPDATE == 0 => return Err(EXISTS),
-            Some(old) => Some((old.path.clone(), old.last, old.result)),
+            Some(old) => Some((old.path.clone(), old.last, old.result, core::mem::take(&mut old.history))),
             None if how & CREATE == 0 => return Err(FILE_NOT_FOUND),
             None => None,
         };
@@ -799,10 +891,16 @@ fn set(path: &str, text: &[u16], how: u32, caller: Caller) -> Answer {
             }
         }
         let path = old.as_ref().map_or(path, |old| &old.0);
-        store(path, &text)?;
+        if let Err(error) = store(path, &text) {
+            if let (Some(entry), Some(old)) = (plan.find(path), &old) {
+                entry.history = old.3.clone();
+            }
+            return Err(error);
+        }
         let id = plan.number();
         let (last, result) = old.as_ref().map_or((0, NEVER_RAN), |old| (old.1, old.2));
-        let mut entry = Entry { id, path: path.into(), text, task, who, since: time, last, result, next: None, running: Vec::new(), queued: false };
+        let history = old.as_ref().map(|old| old.3.clone()).unwrap_or_default();
+        let mut entry = Entry { id, path: path.into(), text, task, who, since: time, last, result, next: None, running: Vec::new(), queued: false, waiting: None, history };
         entry.plan(time + here, here);
         // Was von der alten Fassung noch läuft, läuft zu Ende.
         plan.entries.retain(|entry| !same(&entry.path, path));

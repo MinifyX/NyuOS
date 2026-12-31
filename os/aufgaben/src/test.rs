@@ -100,7 +100,7 @@ fn compare() {
             _ => When::Weekdays { weeks: below(31) as u8 + 1, days: below(127) as u8 + 1, months: 0x1ffe },
         };
         let repeat = (below(2) == 0).then(|| (3600 * (below(5) + 1), (below(2) == 0).then(|| 3600 * (below(60) + 5))));
-        let trigger = Trigger { when, enabled: true, start: Some(Moment { seconds: start, zone: None }), end: None, delay: 0, repeat };
+        let trigger = Trigger { when, enabled: true, start: Some(Moment { seconds: start, zone: None }), end: None, delay: 0, random: 0, repeat };
         let after = start + (below(200) - 20) * 3600;
         let Some(found) = trigger.next(after, 0) else { continue };
         let first = start / DAY;
@@ -114,4 +114,24 @@ fn compare() {
         let slow = (1..24 * 400).map(|hours| after + hours * 3600).find(|&time| hit(time));
         assert_eq!(slow, Some(found), "{trigger:?} nach {}", show(after));
     }
+}
+/// Was das Admin Center schreibt, liest sich genauso wieder ein, und Unbekanntes bleibt stehen.
+#[test]
+fn edits() {
+    use edit::{change, fresh, Change::*, Plan, IDLE, NETWORK, OWN, POWER};
+    let start = at("2026-12-31T20:00:00");
+    let me = Some("S-1-5-21-0-0-0-1000");
+    for (plan, when) in [(Plan::Once(start), When::Once), (Plan::Daily(start), When::Daily { every: 1 }), (Plan::Weekly(start, 0b100_0010), When::Weekly { every: 1, days: 0b100_0010 }),
+        (Plan::Monthly(start, 15), When::Monthly { days: 1 << 15, months: 0x1ffe }), (Plan::Logon, When::Logon(me.map(String::from))), (Plan::Boot, When::Boot), (Plan::Idle, When::Idle)] {
+        let text = change(&fresh(), &[Start(plan, me), Command(r"C:\a & b.exe", "/x <y>", ""), Switch(NETWORK, true), Highest(true)]).unwrap();
+        let task = Task::read(&text).unwrap_or_else(|problem| panic!("{problem:?} {text}"));
+        assert_eq!(task.triggers.len(), 1);
+        assert_eq!(task.triggers[0].when, when, "{text}");
+        assert!(task.commands == [super::Command { path: r"C:\a & b.exe".into(), arguments: "/x <y>".into(), folder: "".into() }] && task.network && task.highest && !task.idle && !task.power && task.catch_up && task.source == OWN);
+        let again = Task::read(&change(&text, &[Switch(IDLE, true), Switch(POWER, true), Start(Plan::Boot, None)]).unwrap()).unwrap();
+        assert!(again.idle && again.power && again.triggers[0].when == When::Boot && again.triggers.len() == 1 && again.commands == task.commands);
+    }
+    let text = task("<IdleTrigger/>").replace("<Actions>", "<Settings><Priority>4</Priority><RestartOnFailure><Interval>PT5M</Interval><Count>3</Count></RestartOnFailure><IdleSettings><WaitTimeout>PT2H</WaitTimeout></IdleSettings></Settings><Actions>");
+    let read = Task::read(&change(&text, &[Switch(NETWORK, true)]).unwrap()).unwrap();
+    assert!(read.retry == Some((3, 300)) && read.patience == 7200 && read.network && change(&text, &[]).unwrap().contains("<Priority>4</Priority>"));
 }

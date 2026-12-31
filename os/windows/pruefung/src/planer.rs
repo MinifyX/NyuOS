@@ -312,8 +312,9 @@ pub unsafe fn own() {
     let timed = made(folder, "Zeit", &sheet(&at, "", "<StartWhenAvailable>true</StartWhenAvailable>", &cmd("exit 9")));
     let direct = made(folder, "Sofort", &sheet("<RegistrationTrigger/>", "", "", &cmd("exit 10")));
     assert!(ended(direct) == 10 && ended(timed) == 9);
-    // Leerlauf bemerkt hier niemand, also lässt sich so etwas auch nicht anlegen.
-    assert!(register(folder, "Leerlauf", &sheet("<IdleTrigger/>", "", "", &cmd("exit 9")), CREATE, 0).0 == 0x8007_0032);
+    // Auf Ereignisse achtet hier niemand, also lässt sich so etwas auch nicht anlegen.
+    let event = "<EventTrigger><Subscription>x</Subscription></EventTrigger>";
+    assert!(register(folder, "Leerlauf", &sheet(event, "", "", &cmd("exit 9")), CREATE, 0).0 == 0x8007_0032);
 
     // Anhalten, die Zeitgrenze und abschalten
     let long = "<Exec><Command>C:\\Programme\\pruefung.exe</Command><Arguments>planer-warten</Arguments></Exec>";

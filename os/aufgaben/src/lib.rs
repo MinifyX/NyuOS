@@ -6,6 +6,7 @@ extern crate alloc;
 use alloc::{string::String, vec::Vec};
 use xml::{Id, Kind, Tree};
 
+pub mod edit;
 pub mod time;
 use time::{date, duration, moment, month_length, weekday, Moment, DAY};
 
@@ -41,7 +42,9 @@ pub enum When {
     Logon(Option<String>),
     Boot,
     Registration,
-    /// Leerlauf, Ereignisse und Sitzungswechsel löst NyuOS noch nicht aus.
+    /// Wenn eine Weile niemand etwas getan hat
+    Idle,
+    /// Ereignisse und Sitzungswechsel löst NyuOS noch nicht aus.
     Never,
 }
 #[derive(Clone, PartialEq, Debug)]
@@ -51,6 +54,8 @@ pub struct Trigger {
     pub start: Option<Moment>,
     pub end: Option<Moment>,
     pub delay: i64,
+    /// Bis zu so viele Sekunden später, jedes Mal anders
+    pub random: i64,
     /// Abstand und wie lange, ohne Dauer für immer
     pub repeat: Option<(i64, Option<i64>)>,
 }
@@ -82,8 +87,21 @@ pub struct Task {
     pub several: Several,
     /// Nach so vielen Sekunden wird abgebrochen, 0 heißt nie.
     pub limit: i64,
+    /// Nicht im Akkubetrieb
+    pub power: bool,
+    pub network: bool,
+    /// Nur wenn gerade niemand etwas tut, und wie viele Sekunden sie höchstens darauf wartet
+    pub idle: bool,
+    pub patience: i64,
+    /// Ließ sie sich nicht starten: so oft noch einmal, in diesem Abstand
+    pub retry: Option<(i64, i64)>,
+    pub description: String,
+    /// Woher sie kommt, `OWN` bei denen aus dem Admin Center
+    pub source: String,
 }
 
+pub(crate) const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+pub(crate) const MONTHS: [&str; 13] = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 fn all(count: u32) -> u32 {
     (1 << count) - 1
 }
@@ -135,8 +153,6 @@ impl Reader<'_> {
         if self.0.elements(of).all(|id| names.contains(&self.0.local(id))) { Ok(()) } else { Err(Problem::UnexpectedNode) }
     }
     fn calendar(&self, id: Id) -> Found<When> {
-        const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-        const MONTHS: [&str; 13] = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
         let months = |id| Ok(self.marks(id, "Months", &MONTHS)?.unwrap_or(all(12) << 1) as u16);
         let days = |id| Ok(self.marks(id, "DaysOfWeek", &DAYS)?.unwrap_or(all(7)) as u8);
         let tree = self.0;
@@ -159,7 +175,8 @@ impl Reader<'_> {
             "LogonTrigger" => When::Logon(self.text(id, "UserId").filter(|user| !user.is_empty())),
             "BootTrigger" => When::Boot,
             "RegistrationTrigger" => When::Registration,
-            "IdleTrigger" | "EventTrigger" | "SessionStateChangeTrigger" | "WnfStateChangeTrigger" => When::Never,
+            "IdleTrigger" => When::Idle,
+            "EventTrigger" | "SessionStateChangeTrigger" | "WnfStateChangeTrigger" => When::Never,
             _ => return Err(Problem::UnexpectedNode),
         };
         let start = self.moment(id, "StartBoundary")?;
@@ -180,7 +197,8 @@ impl Reader<'_> {
             None => None,
         };
         let delay = self.duration(id, "Delay")?.unwrap_or(0);
-        Ok(Trigger { when, enabled: self.truth(id, "Enabled", true)?, start, end: self.moment(id, "EndBoundary")?, delay, repeat })
+        let random = self.duration(id, "RandomDelay")?.unwrap_or(0);
+        Ok(Trigger { when, enabled: self.truth(id, "Enabled", true)?, start, end: self.moment(id, "EndBoundary")?, delay, random, repeat })
     }
 }
 
@@ -233,7 +251,10 @@ impl Task {
             _ => return Err(Problem::InvalidValue),
         };
         let mut task = Task { triggers, commands, user: who("UserId"), group: who("GroupId"), highest, enabled: true, hidden: false, on_demand: true, catch_up: false,
-            several: Several::IgnoreNew, limit: 3 * DAY };
+            several: Several::IgnoreNew, limit: 3 * DAY, power: true, network: false, idle: false, patience: 3600, retry: None, description: String::new(), source: String::new() };
+        if let Some(id) = tree.child(root, "RegistrationInfo") {
+            (task.description, task.source) = (reader.text(id, "Description").unwrap_or_default(), reader.text(id, "Source").unwrap_or_default());
+        }
         if let Some(id) = tree.child(root, "Settings") {
             reader.only(id, &["MultipleInstancesPolicy", "DisallowStartIfOnBatteries", "StopIfGoingOnBatteries", "AllowHardTerminate", "StartWhenAvailable",
                 "RunOnlyIfNetworkAvailable", "NetworkSettings", "IdleSettings", "AllowStartOnDemand", "Enabled", "Hidden", "RunOnlyIfIdle", "WakeToRun", "Volatile",
@@ -243,6 +264,16 @@ impl Task {
             task.hidden = reader.truth(id, "Hidden", false)?;
             task.on_demand = reader.truth(id, "AllowStartOnDemand", true)?;
             task.catch_up = reader.truth(id, "StartWhenAvailable", false)?;
+            task.power = reader.truth(id, "DisallowStartIfOnBatteries", true)?;
+            task.network = reader.truth(id, "RunOnlyIfNetworkAvailable", false)?;
+            task.idle = reader.truth(id, "RunOnlyIfIdle", false)?;
+            if let Some(id) = tree.child(id, "IdleSettings") {
+                task.patience = reader.duration(id, "WaitTimeout")?.unwrap_or(task.patience);
+            }
+            if let Some(id) = tree.child(id, "RestartOnFailure") {
+                let interval = reader.duration(id, "Interval")?.filter(|interval| (60..=31 * DAY).contains(interval)).ok_or(Problem::InvalidValue)?;
+                task.retry = Some((reader.number(id, "Count", 255)?, interval));
+            }
             task.limit = reader.duration(id, "ExecutionTimeLimit")?.unwrap_or(task.limit);
             task.several = match reader.text(id, "MultipleInstancesPolicy").as_deref() {
                 None | Some("IgnoreNew") => Several::IgnoreNew,
