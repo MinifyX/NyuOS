@@ -69,6 +69,8 @@ pub struct Later {
     pub open: AtomicU32,
     /// Das Programm hat es geschlossen.
     closed: AtomicBool,
+    /// Siehe `end`
+    ended: AtomicBool,
     /// Nur bei Dateien, siehe `FILES`
     number: u64,
 }
@@ -109,7 +111,7 @@ impl Later {
             *last
         } else { 0 };
         let item = Arc::new(Later { kind, callback, context, settings: Settings::read(environment), plan: Mutex::new(None), open: AtomicU32::new(0),
-            closed: AtomicBool::new(matches!(kind, Kind::Simple | Kind::Plain)), number });
+            closed: AtomicBool::new(matches!(kind, Kind::Simple | Kind::Plain)), ended: AtomicBool::new(false), number });
         if let Some(group) = &item.settings.group {
             group.0.lock().push(item.clone());
         }
@@ -127,7 +129,7 @@ impl Later {
         }
     }
     /// Ist es geschlossen und steht nichts mehr an, kennt es auch sonst niemand mehr.
-    fn tidy(&self) {
+    unsafe fn tidy(&self) {
         if self.closed.load(Acquire) && self.open.load(Acquire) == 0 {
             if let Some(group) = &self.settings.group {
                 group.remove(self);
@@ -136,6 +138,13 @@ impl Later {
                 let gone = FILES.lock().remove(&self.number);
                 drop(gone);
             }
+            self.end(&mut Instance::default());
+        }
+    }
+    /// Sagt dem Programm, dass es das Objekt nicht mehr gibt: einmal und nicht nach jedem Aufruf. Auch, wenn es nie lief.
+    unsafe fn end(&self, instance: *mut Instance) {
+        if self.settings.finished != 0 && !self.ended.swap(true, AcqRel) {
+            core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word)>(self.settings.finished)(instance, self.context as Word);
         }
     }
     /// `cancel` streicht, was noch nicht begonnen hat.
@@ -181,8 +190,9 @@ pub unsafe fn run(job: Job) {
         }
         _ => core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, *const Later)>(item.callback)(to, context, own),
     }
-    if item.settings.finished != 0 {
-        core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word)>(item.settings.finished)(to, context);
+    // Wer nur einmal läuft, ist damit weg. Darauf wartet auch, wer seine Gruppe schließt.
+    if item.kind == Kind::Simple {
+        item.end(to);
     }
     // In dieser Reihenfolge räumt auch Windows auf.
     if instance.section != 0 {
@@ -491,8 +501,13 @@ pub unsafe extern "system" fn CreateThreadpoolIo(file: u64, callback: usize, con
     let Some(item) = (if port == 0 { None } else { Later::new(Kind::File, callback, context, environment) }) else { return core::ptr::null() };
     FILES.lock().insert(item.number, item.clone());
     if sync::CreateIoCompletionPort(file, port, item.number, 0) == 0 {
-        item.closed.store(true, Release);
-        item.tidy();
+        FILES.lock().remove(&item.number);
+        if let Some(group) = &item.settings.group {
+            group.remove(&item);
+        }
+        if file == INVALID_HANDLE {
+            set_last_error(6); // ERROR_INVALID_HANDLE
+        }
         return core::ptr::null();
     }
     Arc::into_raw(item)

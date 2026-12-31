@@ -3514,13 +3514,19 @@ impl Call<'_> {
             event.reset();
         }
         let offset = self.read_overlapped(request.overlapped)?.0;
-        let count = match request.kind {
-            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset)?,
+        let result = match request.kind {
+            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset),
             _ => return Err(Status::INVALID_DEVICE_REQUEST),
         };
+        // Vom Ende der Datei erfährt man bei Windows wie von einem gelungenen Lesen: erst danach, auch am Port.
+        let (status, count) = match result {
+            Err(Status::END_OF_FILE) if request.kind == REQUEST_RECEIVE => (Status::END_OF_FILE, 0),
+            result => (Status::SUCCESS, result?),
+        };
+        let is_done = status == Status::SUCCESS;
         Delivery { process: self.process().clone(), thread: self.thread.id, overlapped: request.overlapped, context: request.overlapped,
-            event, port, lasting, skip }.finish(Status::SUCCESS, count, true, |_| Ok(()));
-        Ok((Status::SUCCESS, count as u32))
+            event, port, lasting, skip }.finish(status, count, is_done, |_| Ok(()));
+        Ok((if is_done { status } else { Status::PENDING }, count as u32))
     }
 
     /// Wie breit ein Zeiger im OVERLAPPED dieses Prozesses ist
