@@ -55,6 +55,7 @@ extern "system" {
     fn Sleep(time: u32);
 }
 #[bridge::import]
+#[allow(clashing_extern_declarations)]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn IsValidLocale(locale: u32, flags: u32) -> i32;
@@ -65,6 +66,7 @@ extern "system" {
     fn GetTickCount64() -> nt::Full;
 }
 #[bridge::import]
+#[allow(clashing_extern_declarations)]
 #[link(name = "crypt32", kind = "raw-dylib")]
 extern "system" {
     fn CertOpenStore(provider: nt::Word, encoding: u32, crypt: nt::Word, flags: u32, about: *const u16) -> nt::Word;
