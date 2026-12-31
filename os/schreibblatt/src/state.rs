@@ -383,6 +383,10 @@ impl State {
     pub fn say(&mut self, text: &str) {
         self.notice = Some((text.into(), self.tick));
     }
+    /// Etwas ging schief. Die Nummer steht unter „Mehr anzeigen“.
+    pub fn fail(&mut self, title: &str, text: &str, code: u32) {
+        self.tell(title, text, Some(format!("Fehler {code}")));
+    }
     fn tell(&mut self, title: &str, text: &str, more: Option<String>) {
         self.ask(Ask::Tell, title, text, None, &["OK"]);
         if let Some(question) = &mut self.question {
@@ -1255,7 +1259,8 @@ impl State {
             (0x5a, true, false, false) if self.focus == Focus::Text => Act::Undo,
             (0x59, true, false, false) | (0x5a, true, true, false) if self.focus == Focus::Text => Act::Redo,
             (27, false, false, false) if self.find.open => Act::Hide,
-            _ if self.focus != Focus::Text => return self.field_key(code, ctrl, shift),
+            // Mit AltGr sind es Zeichen wie { und @.
+            _ if self.focus != Focus::Text => return !alt && self.field_key(code, ctrl, shift),
             _ => return !alt && self.text_key(code, ctrl, shift),
         };
         self.act(act);

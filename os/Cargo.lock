@@ -262,6 +262,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "editor"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+ "schreibblatt",
+]
+
+[[package]]
 name = "einstellungen"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -676,6 +690,18 @@ dependencies = [
  "papierkorb",
  "signaturen",
  "uhrwerk",
+]
+
+[[package]]
+name = "rahmen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
 ]
 
 [[package]]
