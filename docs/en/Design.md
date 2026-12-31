@@ -75,7 +75,7 @@ Short and direct. Buttons are named after what they do.
 
 ## What comes next
 
-The text editor, the calculator, the screenshot tool and the paint program are done. You can [try their designs as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
+The text editor, the calculator, the screenshot tool, the paint program, the music player and the idea board are done. You can [try their designs as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
 
 ## Rights
 

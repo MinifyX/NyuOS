@@ -1619,7 +1619,13 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
   - Nicht im Player und nicht für Streams
   - Entwurf **freigegeben** (Mini, 30.12.2026): `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
-- **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+- **Stand 31.12.2026:** Gebaut als „Ideen“ (`os/windows/ideen`, Ansicht in `os/ideenblatt`): Flächen mit Zetteln, Aufgaben, Bildern, Dateien, Zeichnungen, Bereichen und Linien, Eingang, Festhalten, „Heute“, Glücksrad und Suche über alle Flächen. Gespeichert unter „Dokumente\Ideen“. Was noch nicht geht, steht auch nicht im Programm:
+  - Gesprochene Notizen, Ausschnitt vom Bildschirm direkt aus dem Feld zum Festhalten, Vorschau für Links, Text hineinziehen
+  - Erinnerung zu einer Aufgabe als Mitteilung
+  - „Heute“ und das Glücksrad als Widget, nach den Karten auf dem Schreibtisch (6.14)
+  - Zettel und Aufgaben in der Suche von NyuOS, Abgleich zwischen Geräten, KI nach M1
+  - Druck vom Stift, nach G2
+- **Reihenfolge:** erst die Lücken oben, Sprache nach dem Mikrofon-Rest, dann die KI nach M1
 
 ### Tags für Dateien (Wunsch vom 30.12.2026)
 

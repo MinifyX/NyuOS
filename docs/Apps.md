@@ -19,6 +19,7 @@ Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Sof
 | Bildschirmfoto | `os/windows/bildschirmfoto`, Ansicht, Werkzeuge und PNG in `os/bildblatt`. Das Bild vom Bildschirm macht der Kernel (`os/kernel/src/desktop/capture.rs`) schon beim Druck auf die Taste, darum sind offene Menüs mit drauf. Bekommen darf es nur dieses eine Programm. Fenster, die sich schützen, sind auf der Aufnahme schwarz oder fehlen |
 | Malen | `os/windows/malen`, auch als `mspaint`. Pinsel, Ebenen, Dateien und Ansicht in `os/malblatt`. Bilder mit Ebenen liegen in OpenRaster (`.ora`), das lesen auch Krita und GIMP. Alle Pinsel sind selbst gemacht |
 | Player | `os/windows/player`, Ansicht, Mediathek und die Bilder zur Musik in `os/klangblatt`. MP3, FLAC, WAV, Ogg Vorbis und Opus liest `os/tonleser`, alles selbst geschrieben. Der Ton läuft in einem eigenen Thread, Lieder gehen ohne Pause ineinander über. Mediathek und Warteschlange liegen in `%LOCALAPPDATA%\NyuOS\Player` |
+| Ideen | `os/windows/ideen`, Flächen, „Heute“, Eingang, Glücksrad und das Feld zum Festhalten in `os/ideenblatt`. Jede Fläche ist eine Markdown-Datei unter „Dokumente\Ideen“, Bilder und Dateien liegen in Ordnern daneben. Wer sie in einem anderen Programm ändert, sieht das nach einer Sekunde auch hier. Gelöschte Flächen gehen in den Papierkorb |
 | Systemmonitor | `os/windows/monitor` |
 | Admin Center | `os/windows/admincenter` |
 | Speicherplatz | `os/windows/speicherplatz` |

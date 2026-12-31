@@ -19,6 +19,7 @@ All apps are `.exe` files and use the same libraries as third-party software. So
 | "Bildschirmfoto" (Screenshot) | `os/windows/bildschirmfoto`, view, tools and PNG in `os/bildblatt`. The kernel takes the picture (`os/kernel/src/desktop/capture.rs`) the moment you press the key, so open menus are in it. Only this one program may have it. Windows that protect themselves are black or missing in the picture |
 | "Malen" (Paint) | `os/windows/malen`, also as `mspaint`. Brushes, layers, files and view in `os/malblatt`. Pictures with layers are stored as OpenRaster (`.ora`), which Krita and GIMP can read too. All brushes are our own |
 | "Player" | `os/windows/player`, view, library and the pictures for the music in `os/klangblatt`. `os/tonleser` reads MP3, FLAC, WAV, Ogg Vorbis and Opus, all written from scratch. Sound runs in its own thread, songs follow each other without a gap. Library and queue are in `%LOCALAPPDATA%\NyuOS\Player` |
+| "Ideen" (Ideas) | `os/windows/ideen`, boards, "Heute" (Today), inbox, wheel of fortune and the quick note field in `os/ideenblatt`. Every board is a Markdown file under "Dokumente\Ideen" (Documents), pictures and files are in folders next to it. If another program changes them, you see it here a second later. Deleted boards go to the recycle bin |
 | System monitor | `os/windows/monitor` |
 | Admin center | `os/windows/admincenter` |
 | "Speicherplatz" (Disk usage) | `os/windows/speicherplatz` |
