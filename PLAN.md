@@ -5468,6 +5468,13 @@ Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jed
   - Ältere Fassungen werden von selbst gesichert, und kein Programm kann sie löschen
 - **Homeoffice auf dem eigenen PC:** Eine Firma gibt einen fertigen Bereich vor. Man öffnet einen Link oder eine Datei, installiert wird auf dem PC nichts
   - **Vor dem Start** steht da, von welcher Firma er kommt (signiert), was sie darin bestimmt und was sie sieht
+  - **Nichts Verstecktes (Mini, 31.12.2026):** Die Firma darf niemanden heimlich ausspähen können. Deshalb schreibt NyuOS die Liste selbst, aus den Rechten, die der Kernel durchsetzt, nicht aus einem Text der Firma
+    - Zwei Spalten beim Einrichten und jederzeit danach: „Das kann dieser Bereich“ und „Das kann er nicht“. Was nicht in der Liste steht, blockiert der Kernel
+    - Überwachung im Bereich, etwa Bildschirmfotos oder erfasste Zeiten, steht ganz oben. Solange sie läuft, zeigt die Leiste ein Zeichen, das kein Programm ausblenden kann
+    - Ändert die Firma etwas, stehen alt und neu nebeneinander. Mehr Rechte gelten erst nach einem Ja, weniger sofort
+    - Außerhalb ihres Bereichs kann sie nichts verlangen, auch nicht mit Zustimmung: keine privaten Dateien, Programme, Tasten, Kamera oder Mikrofon
+    - Ein Protokoll sagt, was der Bereich getan und was er an die Firma geschickt hat. Die Firma kann es nicht löschen
+    - Kommt ein Treiber, ein Stammzertifikat oder ein Dienst für den ganzen PC mit, startet der Bereich nicht. Zertifikate der Firma gelten nur darin
   - **Die Firma bestimmt nur darin:** welche Programme laufen, ob Kopieren nach draußen, Drucken, USB und Bildschirmfotos gehen, wann er sich sperrt und welche Anmeldung er verlangt
   - **VPN nur für diesen Bereich:** Nur seine Programme gehen durch das Netz der Firma. Fällt das VPN aus, geht aus ihm nichts nach draußen. Privates läuft nie darüber
   - **Firmen-PC und Server** über den Remotedesktop darin, auch einzelne Programme
