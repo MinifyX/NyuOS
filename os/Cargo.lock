@@ -733,6 +733,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "krypto",
+ "ordner",
+ "truetype",
+]
+
+[[package]]
 name = "probe"
 version = "26.12.0-vorschau"
 dependencies = [
