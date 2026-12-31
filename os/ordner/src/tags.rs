@@ -41,6 +41,10 @@ fn folded(text: &str) -> String {
 fn key(path: &str) -> String {
     folded(path.strip_suffix('\\').filter(|short| short.len() > 2).unwrap_or(path))
 }
+/// Im Papierkorb behält eine Datei ihre Tags, finden soll man sie darüber nicht mehr.
+fn thrown(key: &str) -> bool {
+    key.get(1..).is_some_and(|rest| rest.starts_with(":\\$recycle.bin\\"))
+}
 /// So, wie ein Name in der Liste stehen darf. Leerzeichen gehen, in der Suche schreibt man dafür einen Unterstrich.
 pub fn cleaned(name: &str) -> Option<String> {
     let name: String = name.trim().trim_start_matches('#').chars().filter(|c| !c.is_control()).take(LONGEST).collect();
@@ -168,7 +172,7 @@ impl Tags {
     }
     pub fn count(&self, name: &str) -> usize {
         let name = folded(name);
-        self.items.values().filter(|item| item.tags.iter().any(|tag| folded(tag) == name)).count()
+        self.items.iter().filter(|(path, item)| !thrown(path) && item.tags.iter().any(|tag| folded(tag) == name)).count()
     }
     /// Alles in diesem Ordner und er selbst
     fn below(&self, folder: &str) -> Vec<String> {
@@ -203,11 +207,10 @@ impl Tags {
     }
     /// Pfade, für die diese Suche passt
     pub fn matching(&self, query: &Query) -> Vec<Path> {
-        self.items.values().filter(|item| {
-            let has = |name: &String| item.tags.iter().any(|tag| folded(tag) == *name);
+        self.items.iter().filter(|(path, item)| {
             let name = item.path.rsplit('\\').next().unwrap_or("");
-            query.with.iter().all(has) && !query.without.iter().any(has) && query.fits(name)
-        }).map(|item| names::units(&item.path)).collect()
+            !thrown(path) && query.passes(name, item.tags.iter().map(String::as_str))
+        }).map(|one| names::units(&one.1.path)).collect()
     }
     /// Tags, die zu einem angefangenen Namen passen: erst die, die so anfangen, dann die mit ihm darin
     pub fn suggested(&self, start: &str) -> Vec<&Tag> {
@@ -243,10 +246,24 @@ impl Query {
         }
         (!query.with.is_empty() || !query.without.is_empty()).then_some(query)
     }
+    /// Passt eine Datei mit diesem Namen und diesen Tags?
+    pub fn passes<'a>(&self, name: &str, tags: impl Iterator<Item = &'a str>) -> bool {
+        let tags: Vec<String> = tags.map(folded).collect();
+        self.with.iter().all(|tag| tags.contains(tag)) && !self.without.iter().any(|tag| tags.contains(tag)) && self.fits(name)
+    }
     pub fn fits(&self, name: &str) -> bool {
         let name = folded(name);
         self.words.iter().all(|word| name.contains(word.as_str()))
     }
+}
+/// Eine Suche zum Lesen: `Rechnung ohne Archiv router`
+pub fn title(query: &str) -> String {
+    let words = query.split_whitespace().map(|word| match (word.strip_prefix('#'), word.strip_prefix("-#")) {
+        (Some(tag), _) => tag.replace('_', " "),
+        (_, Some(tag)) => format!("ohne {}", tag.replace('_', " ")),
+        _ => word.into(),
+    });
+    words.collect::<Vec<_>>().join(" ")
 }
 /// So schreibt man diesen Tag in die Suche.
 pub fn searched(name: &str) -> String {

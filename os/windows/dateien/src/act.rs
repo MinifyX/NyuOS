@@ -9,10 +9,10 @@ const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 44] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 46] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
     (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""),
-    (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
+    (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::AddLabel, "Tags …", "Strg+G"), (Action::NewLabel, "Neuer Tag …", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
     (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
     (Action::Split, "Zwei Ordner nebeneinander", ""), (Action::Across(false), "Zur anderen Seite kopieren", ""), (Action::Across(true), "Zur anderen Seite verschieben", ""),
     (Action::Peek, "Schnell ansehen", "Leertaste"), (Action::Preview, "Vorschau rechts", "Alt+P"), (Action::Hidden, "Versteckte Dateien zeigen", ""), (Action::SelectAll, "Alles auswählen", "Strg+A"), (Action::Invert, "Auswahl umkehren", ""),
@@ -42,6 +42,9 @@ impl App {
     /// Passt dieser Befehl gerade?
     pub fn can(&self, action: Action) -> bool {
         let pane = self.pane();
+        if matches!(action, Action::AddLabel | Action::Label(_)) {
+            return self.can_label();
+        }
         if pane.place == Place::Start {
             return self.can_here(action);
         }
@@ -58,7 +61,10 @@ impl App {
             // Leer ist der Papierkorb auf dem Schreibtisch auch von außen zu erkennen.
             Action::Empty if self.desk.is_some() => pane.entries.iter().any(|entry| entry.kind == art::Kind::FullBin),
             Action::Copy | Action::Cut | Action::CopyPath | Action::Favor => selected && !bin,
-            Action::Reveal | Action::Forget | Action::Clean(_) => false,
+            Action::Reveal => matches!(pane.place, Place::Tagged(_)) && pane.only().is_some(),
+            Action::Forget | Action::Clean(_) => false,
+            Action::NewFolder | Action::NewFile | Action::Link | Action::Paste if matches!(pane.place, Place::Tagged(_)) => false,
+            Action::Console if matches!(pane.place, Place::Tagged(_)) => pane.only().is_some_and(|entry| entry.folder),
             Action::OpenWith => pane.only().is_some_and(|entry| !entry.folder && entry.link.is_none()) && !bin,
             Action::OpenTab => pane.only().is_some_and(|entry| entry.folder) && !bin,
             Action::Rename => pane.only().is_some() && !bin,
@@ -166,7 +172,8 @@ pub unsafe fn sync(window: u64) {
 }
 /// Jeder Ordner merkt sich, wie er aussieht. Ein Pfad geht nicht als Name in die Registry, deshalb seine Prüfsumme (FNV-1a).
 fn memory(place: &Place) -> String {
-    let path = place.folder().map(|path| folded(path)).unwrap_or_default();
+    // Alle Seiten mit Tags sehen gleich aus.
+    let path = if let Place::Tagged(_) = place { vec!['#'] } else { place.folder().map(|path| folded(path)).unwrap_or_default() };
     let sum = path.into_iter().fold(0xcbf2_9ce4_8422_2325u64, |sum, c| (sum ^ u64::from(u32::from(c))).wrapping_mul(0x100_0000_01b3));
     format!("{sum:016x}")
 }
@@ -229,22 +236,25 @@ pub unsafe fn transfer(window: u64, from: Vec<Path>, to: &Place, moving: bool) {
     match to {
         Place::Folder(to) => order(window, title, if moving { Task::Move { from, to: to.clone() } } else { Task::Copy { from, to: to.clone() } }),
         Place::Bin => order(window, format!("{} löschen", named(&from)), Task::Throw(from)),
+        Place::Tagged(query) => labels::give(window, &from, query),
         Place::Start | Place::Network => {}
     }
 }
-fn keep_favorites(steps: &[Step]) {
-    for step in steps {
+/// Favoriten und Tags gehen mit, wenn etwas woanders hinkommt.
+unsafe fn keep(window: u64, task: &Task, outcome: &Outcome) {
+    for step in &outcome.steps {
         if let Step::Moved { from, to } = step {
             start::moved(from, to);
         }
     }
+    labels::keep(window, task, outcome);
 }
 /// Ein Auftrag ist fertig.
 pub unsafe fn finished(window: u64, done: Done) {
     let Done { order, outcome } = done;
+    keep(window, &order.task, &outcome);
     let Outcome { steps, failed, made, stopped } = outcome;
     let Some(app) = app(window) else { return };
-    keep_favorites(&steps);
     if !steps.is_empty() {
         app.undo.push(steps);
         if app.undo.len() > 50 {
@@ -346,7 +356,7 @@ pub fn serve(parts: &[String]) -> Option<u32> {
 /// Erledigt etwas Kleines sofort und merkt es sich für Rückgängig.
 unsafe fn quick(window: u64, task: Task) -> Result<(), u32> {
     let outcome = run(&mut disk::Real, &mut Quiet, &task);
-    keep_favorites(&outcome.steps);
+    keep(window, &task, &outcome);
     let Some(app) = app(window) else { return Ok(()) };
     if !outcome.steps.is_empty() {
         app.undo.push(outcome.steps);
@@ -490,6 +500,9 @@ pub unsafe fn go_to(window: u64, line: &str) {
     if line.eq_ignore_ascii_case("papierkorb") {
         return go(window, Place::Bin);
     }
+    if line.starts_with('#') && ordner::tags::Query::read(line).is_some() {
+        return go(window, Place::Tagged(line.into()));
+    }
     if line.eq_ignore_ascii_case("start") {
         return go(window, Place::Start);
     }
@@ -624,6 +637,7 @@ pub unsafe fn perform(window: u64, action: Action) {
                 Place::Network => "/netzwerk".into(),
                 Place::Bin => "/papierkorb".into(),
                 Place::Folder(path) => format!("\"{}\"", text(path)),
+                Place::Tagged(query) => format!("\"{query}\""),
             };
             shell::window(&line);
         }
@@ -653,6 +667,11 @@ pub unsafe fn perform(window: u64, action: Action) {
         }
         Action::Twist(at) => tree::toggle(window, at),
         Action::Branch(what) => tree::run(window, what),
+        Action::Label(at) => labels::toggle(window, at),
+        Action::AddLabel => labels::ask(window, labels::Ask::Give),
+        Action::NewLabel => labels::ask(window, labels::Ask::New),
+        Action::LabelSide => labels::show(window),
+        Action::Mark(mark) => labels::run(window, mark),
         Action::Bin => go(window, Place::Bin),
         Action::Start => go(window, Place::Start),
         Action::Network => go(window, Place::Network),
@@ -711,7 +730,8 @@ pub unsafe fn perform(window: u64, action: Action) {
         }
         Action::More => {
             let all = [Line::new(app, Action::NewFolder), Line::new(app, Action::NewFile), Line::GAP, Line::new(app, Action::Paste), Line::new(app, Action::Undo), Line::GAP,
-                Line::new(app, Action::SelectAll), Line::on(Action::Hidden, "Versteckte Dateien zeigen", &key_of(Action::Hidden), app.hidden), Line::GAP, Line::new(app, Action::NewWindow),
+                Line::new(app, Action::SelectAll), Line::on(Action::Hidden, "Versteckte Dateien zeigen", &key_of(Action::Hidden), app.hidden),
+                Line::on(Action::LabelSide, "Tags links zeigen", "", labels::shown()), Line::GAP, Line::new(app, Action::NewWindow),
                 Line::on(Action::Commands, "Befehl suchen", &key_of(Action::Commands), false)];
             menu::show(window, Some(action), 0, &all);
         }
@@ -954,7 +974,9 @@ pub unsafe fn perform(window: u64, action: Action) {
         }
         Action::Empty => {
             if sure(window, "Den Papierkorb leeren? Was darin liegt, ist danach für immer weg.") {
+                let paths: Vec<Path> = papierkorb::items().into_iter().map(|item| item.now).collect();
                 let left = papierkorb::empty();
+                labels::emptied(window, &paths);
                 if let Some(app) = self::app(window) {
                     app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).filter(|pane| pane.place == Place::Bin).for_each(|pane| pane.load(window));
                 }
@@ -1016,12 +1038,13 @@ pub unsafe fn perform(window: u64, action: Action) {
                 app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).for_each(|pane| pane.load(window));
             }
         }
-        Action::Commands => {
-            (app.commands, app.chosen, app.query) = (true, 0, String::new());
-            let field = app.fields[COMMAND];
-            SetWindowTextW(field, wide("").as_ptr());
-            update(window);
-            SetFocus(field);
+        Action::Commands => labels::ask(window, labels::Ask::Command),
+        Action::Command(at) if app.asks != labels::Ask::Command => {
+            SetFocus(window);
+            labels::chosen(window, at);
+            if let Some(app) = self::app(window) {
+                app.commands = false;
+            }
         }
         Action::Command(at) => {
             let found = app.found().get(at).map(|one| one.0);
@@ -1043,6 +1066,7 @@ pub unsafe fn properties(window: u64, paths: &[Path]) {
 /// Löscht Einträge aus dem Papierkorb, samt dem Zettel mit ihrer Herkunft.
 unsafe fn destroy(window: u64, paths: &[Path]) {
     let failed = paths.iter().filter(|path| papierkorb::find(path).is_none_or(|item| item.destroy().is_err())).count();
+    labels::emptied(window, paths);
     if let Some(app) = app(window) {
         app.pane_mut().load(window);
     }

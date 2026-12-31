@@ -18,6 +18,7 @@ mod fetch;
 mod folder;
 mod job;
 mod jobs;
+mod labels;
 mod layer;
 mod menu;
 mod net;
@@ -99,6 +100,16 @@ pub enum Action {
     /// Der Pfeil davor
     Twist(usize),
     Branch(tree::Branch),
+    /// Tag an dieser Stelle der Liste: Die Auswahl bekommt oder verliert ihn.
+    Label(usize),
+    /// Feld zum Tippen eines Tags für die Auswahl
+    AddLabel,
+    /// Einen Tag nur anlegen
+    NewLabel,
+    /// Tags in der Seitenleiste zeigen oder nicht
+    LabelSide,
+    /// Befehl für den Tag, auf den rechts geklickt wurde
+    Mark(labels::Mark),
     /// Überschrift einer Gruppe
     Group(usize, usize),
     /// Leere Stelle neben den Spaltenköpfen
@@ -252,6 +263,10 @@ pub struct App {
     rename_next: bool,
     commands: bool,
     query: String,
+    asks: labels::Ask,
+    tags: ordner::tags::Tags,
+    /// Größe und Zeit der Liste, als sie zuletzt gelesen wurde
+    tags_state: Option<(u64, u64)>,
     chosen: usize,
     hidden: bool,
     preview_on: bool,
@@ -334,7 +349,7 @@ impl App {
     /// Freier Platz dort, wo man gerade ist
     fn measure(&mut self, window: u64) {
         self.free = match &self.pane().place {
-            Place::Start | Place::Network => None, // Dort steht es auf jeder Karte.
+            Place::Start | Place::Network | Place::Tagged(_) => None, // Dort steht es auf jeder Karte.
             // Einen anderen Rechner fragt das Fenster nie selbst.
             Place::Folder(path) if disk::is_far(path) => net::space(window, path),
             place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).and_then(|path| disk::space(&path)),
@@ -469,6 +484,7 @@ unsafe fn ticked(window: u64) {
         let every = match &pane.place {
             Place::Start => start::EVERY,
             Place::Network => net::EVERY,
+            Place::Tagged(_) => folder::FAR_EVERY,
             _ if pane.far => folder::FAR_EVERY,
             _ => u64::MAX,
         };
@@ -478,6 +494,8 @@ unsafe fn ticked(window: u64) {
         }
     }
     if app.desk.is_none() {
+        labels::fresh(window);
+        let Some(app) = self::app(window) else { return };
         let state = net::state();
         if app.net != state {
             app.net = state;
@@ -578,12 +596,17 @@ unsafe extern "system" fn arrived(window: u64, list: u64, mut place: grafik::Poi
     let (Some(first), Some((to, _))) = (files.first(), place_at(app, size(window), place.x, place.y)) else { return 0 };
     let moving = match &to {
         Place::Bin => true,
+        Place::Tagged(_) => false,
         Place::Start | Place::Network => return 0,
         to if to.is_server() => return 0,
         // Wie beim Ziehen im selben Fenster
         Place::Folder(to) => allowed == 2 || allowed == 3 && folded(&to[..1]) == folded(&first[..first.len().min(1)]),
     };
     let inside = |file: &Path| to.folder().is_some_and(|to| self::inside(file, to));
+    if let Place::Tagged(query) = &to {
+        labels::give(window, &files, query);
+        return 1;
+    }
     if moving && allowed & 2 == 0 || files.iter().any(inside) || moving && files.iter().any(|file| parent(file).is_some_and(|from| Place::Folder(from).same(&to))) {
         return 0;
     }
@@ -612,7 +635,7 @@ unsafe fn moved(window: u64, x: i32, y: i32) {
             let other = match (&found, app.pane().place.folder()) {
                 (Some((Place::Folder(to), _)), Some(from)) => folded(&to[..1]) != folded(&from[..1]),
                 // Von der Startseite aus soll nichts aus Versehen seinen Platz verlieren.
-                _ => app.pane().place == Place::Start,
+                _ => matches!(app.pane().place, Place::Start | Place::Tagged(_)),
             };
             let copies = GetKeyState(0x11) < 0 || other && GetKeyState(0x10) >= 0;
             let (to, over) = found.map_or((None, None), |(place, action)| (Some(place), Some(action)));
@@ -620,6 +643,7 @@ unsafe fn moved(window: u64, x: i32, y: i32) {
             let note = match &to {
                 None => desk::note(app),
                 Some(Place::Bin) => "In den Papierkorb".into(),
+                Some(place @ Place::Tagged(_)) => format!("Tag „{}“ geben", place.title()),
                 Some(place) => format!("Nach „{}“{}", place.title(), if copies { " kopieren" } else { "" }),
             };
             app.drag = Drag::Files { from, at: (x, y), to, copies, over, away };
@@ -768,7 +792,7 @@ unsafe fn released(window: u64, x: i32, y: i32) {
         Drag::Files { from, away: false, .. } if app.desk.is_some() => desk::move_by(app, (x - from.0, y - from.1)),
         Drag::Files { away: true, .. } if app.pane().place != Place::Bin => {
             let paths = app.pane().paths();
-            let _ = paths.is_empty() || shell::give(&paths, if GetKeyState(0x11) < 0 || app.pane().place == Place::Start { 1 } else if GetKeyState(0x10) < 0 { 2 } else { 3 });
+            let _ = paths.is_empty() || shell::give(&paths, if GetKeyState(0x11) < 0 || matches!(app.pane().place, Place::Start | Place::Tagged(_)) { 1 } else if GetKeyState(0x10) < 0 { 2 } else { 3 });
         }
         _ => {}
     }
@@ -858,6 +882,7 @@ unsafe fn key(window: u64, code: u32) {
             0x56 => Action::Paste,
             0x58 => Action::Cut,
             0x5a => Action::Undo,
+            0x47 => Action::AddLabel,
             0x0d => Action::OpenTab,
             // Nur die Stelle bewegen oder dort umschalten
             0x20 => {
@@ -872,6 +897,9 @@ unsafe fn key(window: u64, code: u32) {
             0x25..=0x28 | 0x21..=0x24 => return walk(window, code, true, shift),
             _ => return,
         };
+        if action == Action::AddLabel && !app.can(action) {
+            return;
+        }
         return act(window, action);
     }
     let inside = matches!(app.focus, Action::Space(_));
@@ -1066,7 +1094,7 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
             update(window);
         }
         (COMMAND, 0x26 | 0x28) => {
-            let count = app.found().len().max(1);
+            let count = app.offered().max(1);
             app.chosen = (app.chosen + if code == 0x26 { count - 1 } else { 1 }) % count;
             update(window);
         }
@@ -1075,6 +1103,13 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
             act(window, Action::Command(at));
         }
         (COMMAND, 0x1b) => act(window, Action::Close),
+        // Im Ordner filtert `#rechnung` schon beim Tippen, Enter sucht überall.
+        (FIND, 0x0d) if ordner::tags::Query::read(&app.pane().filter).is_some() => {
+            let query = app.pane().filter.trim().into();
+            SetFocus(window);
+            act::go(window, Place::Tagged(query));
+            update(window);
+        }
         (FIND, 0x0d | 0x09 | 0x28 | 0x1b) => {
             if code == 0x1b {
                 SetWindowTextW(field, wide("").as_ptr());
@@ -1102,7 +1137,7 @@ unsafe fn create(window: u64) {
         field
     };
     let fields = if desk { [0; 4] } else { [field(FIND), field(ADDRESS), field(RENAME), field(COMMAND)] };
-    SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen").as_ptr() as i64);
+    SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen, auch #Tag").as_ptr() as i64);
     SendMessageW(fields[COMMAND], 0x1501, 1, wide("Befehl suchen").as_ptr() as i64);
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(App::new(fields))) as i64);
     shell::NyuTakeFiles(window, arrived);
@@ -1113,7 +1148,7 @@ impl App {
         let on = |name: &str| store::number(KEY, name) == Some(1);
         App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
-        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
+        rename_next: false, commands: false, query: String::new(), asks: Default::default(), tags: Default::default(), tags_state: None, chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
         icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
@@ -1123,8 +1158,12 @@ impl App {
 unsafe fn first(window: u64, parts: &[String]) {
     let select = parts.iter().position(|part| part == "/zeigen").and_then(|at| parts.get(at + 1)).map(|path| shell::full(path));
     let place = if parts.iter().any(|part| part == "/papierkorb") { Place::Bin } else if parts.iter().any(|part| part == "/netzwerk") { Place::Network } else if let Some(folder) = select.as_ref().and_then(|path| parent(path)) { Place::Folder(folder) } else {
-        parts.iter().find(|part| !part.starts_with('/')).map_or(Place::Start, |path| Place::Folder(shell::full(path)))
+        match parts.iter().find(|part| !part.starts_with('/')) {
+            Some(query) if query.starts_with('#') => Place::Tagged(query.clone()),
+            path => path.map_or(Place::Start, |path| Place::Folder(shell::full(path))),
+        }
     };
+    labels::fresh(window);
     tree::refresh(window);
     enter(window, place, 0);
     if let (Some(path), Some(app)) = (select, self::app(window)) {
@@ -1137,7 +1176,7 @@ unsafe fn listed(window: u64, listing: Listing) {
     let (id, hidden) = (listing.pane, app.hidden);
     let front = app.pane().id == id;
     let Some(pane) = app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).find(|pane| pane.id == id) else { return };
-    pane.take(listing, hidden);
+    pane.take(listing, hidden, &app.tags);
     if pane.loading {
         return;
     }

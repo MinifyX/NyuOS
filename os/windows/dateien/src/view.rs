@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, connect, disk, folder::*, layer, net, signs, start, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::key_of, art, connect, disk, folder::*, labels, layer, net, signs, start, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
@@ -333,6 +333,7 @@ impl App {
                     Place::Start => art::lines(canvas, art::HOME, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Bin => art::lines(canvas, art::BIN, x, y, 18, ui::washed(ACCENT)),
                     Place::Network => art::lines(canvas, net::NET, x, y, 18, ui::washed(net::COLOR)),
+                    Place::Tagged(_) => art::lines(canvas, labels::SIGN, x, y, 18, ui::washed(INK)),
                     Place::Folder(path) if parent(path).is_none() && disk::is_far(path) => art::lines(canvas, net::NAS, x, y, 18, ui::washed(net::COLOR)),
                     Place::Folder(path) if parent(path).is_none() => art::lines(canvas, art::DRIVE, x, y, 18, ui::washed(0x2f8fe0)),
                     Place::Folder(_) => art::draw(canvas, art::Kind::Folder, x, y, 18, ui::tint()),
@@ -365,7 +366,7 @@ impl App {
         // Das Feld selbst liegt darüber, hier steht sein Rahmen und der Text, solange es verdeckt ist.
         ui.lift(&find, BUTTON_RADIUS, SURFACE, Height::Button);
         if self.overlay().is_some() {
-            ui.text(Rect { left: find.left + 8, ..find }, MUTED, if pane.filter.is_empty() { "Suchen" } else { &pane.filter });
+            ui.text(Rect { left: find.left + 8, ..find }, MUTED, if pane.filter.is_empty() { "Suchen, auch #Tag" } else { &pane.filter });
         }
         // Pfadleiste: leer anklicken öffnet das Feld zum Tippen
         ui.item(path, Action::Address);
@@ -471,6 +472,7 @@ impl App {
                 Some(error) => format!("Dieser Ordner {}.", disk::reason(error)),
                 None if !pane.filter.is_empty() => format!("Nichts gefunden zu „{}“.", pane.filter),
                 None if pane.place == Place::Bin => "Der Papierkorb ist leer.".into(),
+                None if matches!(pane.place, Place::Tagged(_)) => "Damit gibt es noch keine Datei.".into(),
                 None if pane.place.is_server() => "Dieses Gerät gibt keine Ordner frei.".into(),
                 None => "Dieser Ordner ist leer.".into(),
             };
@@ -519,12 +521,16 @@ impl App {
         ui.text(Rect { left: area.left + width + 8, ..area }, MUTED, &ordner::names::number(group.count as u64));
     }
     /// Spalten mit linkem und rechtem Rand. Was nicht mehr hinpasst, fällt weg, das Seltenste zuerst.
-    fn columns(view: &View, area: &Rect) -> Vec<(Sort, i32, i32)> {
+    fn columns(pane: &Pane, area: &Rect) -> Vec<(Sort, i32, i32)> {
         // Von links nach rechts, die Größe steht immer am Rand.
-        const ORDER: [(Sort, i32); 8] = [(Sort::Time, 130), (Sort::Created, 130), (Sort::Taken, 130), (Sort::Opened, 140), (Sort::Kind, 120), (Sort::Ending, 80), (Sort::Marks, 90), (Sort::Size, 86)];
-        let mut all: Vec<_> = ORDER.into_iter().filter(|one| view.has(one.0)).collect();
+        const ORDER: [(Sort, i32); 10] = [(Sort::Tags, 190), (Sort::Folder, 130), (Sort::Time, 130), (Sort::Created, 130), (Sort::Taken, 130), (Sort::Opened, 140), (Sort::Kind, 120), (Sort::Ending, 80), (Sort::Marks, 90), (Sort::Size, 86)];
+        let mut all: Vec<_> = ORDER.into_iter().filter(|one| pane.view.has(one.0) && match one.0 {
+            Sort::Tags => pane.labelled,
+            Sort::Folder => matches!(pane.place, Place::Tagged(_)),
+            _ => true,
+        }).collect();
         while all.iter().map(|one| one.1).sum::<i32>() + 230 > area.width() {
-            let Some(at) = (0..all.len()).max_by_key(|&at| match all[at].0 { Sort::Size => 0, sort => sort.number() }) else { break };
+            let Some(at) = (0..all.len()).max_by_key(|&at| match all[at].0 { Sort::Size => 0, Sort::Tags => 1, Sort::Folder => 2, sort => sort.number() + 2 }) else { break };
             all.remove(at);
         }
         let mut right = area.right - 18;
@@ -538,7 +544,7 @@ impl App {
     fn draw_head(&self, ui: &mut Ui, index: usize, grid: &Grid) {
         let pane = &self.tab().panes[index];
         ui.item(Rect { left: grid.head.right - 18, ..grid.head }, Action::Heads(index));
-        for (sort, left, right) in Self::columns(&pane.view, &grid.head) {
+        for (sort, left, right) in Self::columns(pane, &grid.head) {
             let action = Action::Column(index, sort);
             let area = Rect { left: if sort == Sort::Name { grid.head.left + 14 } else { left }, right, ..grid.head };
             ui.item(area, action);
@@ -590,7 +596,7 @@ impl App {
         self.draw_icon(ui, entry, back, area.left + 16, area.top + 7, 20);
         let faint = entry.hidden || self.is_cut(entry);
         let today = day(disk::now()).map_or(0, |day| day.0);
-        for (sort, left, right) in Self::columns(&self.tab().panes[index].view, &area) {
+        for (sort, left, right) in Self::columns(&self.tab().panes[index], &area) {
             if sort == Sort::Name && self.renames(index, at) {
                 continue;
             }
@@ -599,6 +605,8 @@ impl App {
                 Sort::Name => ui.text(place, if faint { MUTED } else { INK }, &entry.title()),
                 Sort::Ending => ui.text(place, MUTED, &text(entry.ending())),
                 Sort::Marks => ui.text(place, MUTED, &entry.marks()),
+                Sort::Tags => labels::line(ui, &entry.labels, place, back),
+                Sort::Folder => ui.text(place, MUTED, entry.origin()),
                 Sort::Kind if is_link(&entry.name) && !entry.folder => ui.text(place, MUTED, "Verknüpfung"),
                 Sort::Kind => ui.text(place, MUTED, &entry.kind.text(&entry.name)),
                 Sort::Size if !entry.folder || entry.from.is_some() => ui.write(Font::Normal, place, MUTED, &size(entry.size), RIGHT),
@@ -622,6 +630,7 @@ impl App {
             // Bis zu zwei Zeilen, auch mitten im Wort umbrochen: DT_CENTER, DT_WORDBREAK, DT_EDITCONTROL
             ui.write(Font::Normal, area, if faint { MUTED } else { INK }, &entry.title(), 0x2011);
         }
+        labels::dots(ui, entry, Rect { top: place.top + 4, ..place }, back);
     }
     fn renames(&self, index: usize, at: usize) -> bool {
         self.renaming.is_some() && index == self.tab().active && at == self.pane().cursor
@@ -634,7 +643,7 @@ impl App {
         let grid = self.grid(index, self.layout(client).panes[index]);
         let cell = grid.cell(pane.cursor).moved(0, -pane.scroll);
         let place = if grid.list {
-            Rect { left: cell.left + 40, right: Self::columns(&pane.view, &cell).last().map_or(0, |name| name.2), top: cell.top + 3, bottom: cell.bottom - 3 }
+            Rect { left: cell.left + 40, right: Self::columns(pane, &cell).last().map_or(0, |name| name.2), top: cell.top + 3, bottom: cell.bottom - 3 }
         } else {
             Rect { left: cell.left + 6, right: cell.right - 6, top: cell.bottom - if pane.view.look == Look::Small { 42 } else { 46 }, bottom: cell.bottom - if pane.view.look == Look::Small { 14 } else { 18 } }
         };
@@ -655,6 +664,9 @@ impl App {
                 ui.write(Font::Section, Rect::sized(left, y, width, 24), INK, &count_text(selected), LEFT);
                 let bytes: u64 = pane.selected().map(|entry| entry.size).sum();
                 ui.text(Rect::sized(left, y + 26, width, 22), MUTED, &size(bytes));
+                if self.can_label() {
+                    labels::card(self, ui, left, y + 62, width);
+                }
             }
             ui.clip(None);
             return;
@@ -725,6 +737,9 @@ impl App {
             ui.text(Rect::sized(left, y, 76, 24), MUTED, name);
             ui.text(Rect::sized(left + 78, y, width - 78, 24), INK, &value);
             y += 25;
+        }
+        if self.can_label() {
+            labels::card(self, ui, left, y + 12, width);
         }
         ui.clip(None);
     }
@@ -836,15 +851,19 @@ impl App {
         Rect::sized((client.right - width) / 2, 60, width, 76)
     }
     fn draw_commands(&self, ui: &mut Ui) {
-        let found = self.found();
+        let (found, choices) = if self.asks == labels::Ask::Command { (self.found(), None) } else { (Vec::new(), Some(self.choices())) };
         let area = Self::commands_area(ui.client);
-        let area = Rect { bottom: area.bottom + 36 * found.len().max(1) as i32, ..area };
+        let area = Rect { bottom: area.bottom + 36 * choices.as_ref().map_or(found.len(), Vec::len).max(1) as i32, ..area };
         ui.item(ui.client, Action::Close);
         for (grow, shade) in [(5, 0xececf0), (3, 0xe0e0e6), (1, 0xd0d0d8)] {
             ui.round(&area.grown(grow), WINDOW_RADIUS + grow, shade, shade);
         }
         ui.card(&area);
         ui.item(area, Action::Nothing);
+        if let Some(choices) = choices {
+            labels::draw_choices(self, ui, area, &choices);
+            return Self::on_top(ui);
+        }
         let mut y = area.top + 62;
         if found.is_empty() {
             ui.text(Rect::sized(area.left + 22, y, area.width() - 40, 34), MUTED, "Dazu gibt es keinen Befehl.");
@@ -869,6 +888,9 @@ fn count_text(number: usize) -> String {
 }
 /// Teile der Pfadleiste und wohin sie führen
 pub fn crumbs(place: &Place) -> Vec<(String, Place)> {
+    if let Place::Tagged(_) = place {
+        return alloc::vec![("Tags".into(), place.clone()), (place.title(), place.clone())];
+    }
     let Place::Folder(path) = place else { return alloc::vec![(place.title(), place.clone())] };
     let mut all: Vec<(String, Place)> = Vec::new();
     let mut at = Some(Place::Folder(path.clone()));

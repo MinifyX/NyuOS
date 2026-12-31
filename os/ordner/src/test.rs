@@ -719,7 +719,7 @@ fn follows_when_moved() {
 
 #[test]
 fn tags() {
-    use crate::tags::{cleaned, searched, Query, Tags};
+    use crate::tags::{cleaned, searched, title, Query, Tags};
     let mut tags = Tags::default();
     let first = tags.all.len();
     let found = |tags: &Tags, query: &str| -> Vec<String> { tags.matching(&Query::read(query).unwrap()).iter().map(|path| text(path)).collect() };
@@ -747,6 +747,14 @@ fn tags() {
     assert_eq!(found(&tags, "#sehr_wichtig"), [r"C:\kopie", r"D:\Älter\Arbeit"]);
     tags.gone(r"C:\Kopie");
     assert_eq!(tags.count("Rechnung"), 2);
+    // Im Papierkorb bleibt der Tag dran, zählt und findet aber nicht mehr.
+    tags.give(r"C:\Nutzer\weg.txt", "Rechnung");
+    tags.moved(r"C:\Nutzer\weg.txt", r"C:\$Recycle.Bin\S-1\$R1.txt");
+    assert_eq!((tags.count("Rechnung"), found(&tags, "#rechnung weg").len(), found(&tags, "#rechnung").len()), (2, 0, 2));
+    tags.moved(r"C:\$Recycle.Bin\S-1\$R1.txt", r"C:\Nutzer\weg.txt");
+    assert_eq!(found(&tags, "#rechnung weg").len(), 1);
+    tags.gone(r"C:\Nutzer\weg.txt");
+    assert_eq!(title("#Sehr_wichtig -#Archiv router"), "Sehr wichtig ohne Archiv router");
     // Umbenennen auf einen vorhandenen Namen legt beide zusammen.
     tags.give(r"C:\Nutzer\Rechnung Router.pdf", "Rechnungen");
     tags.rename("Rechnungen", "Rechnung");

@@ -139,7 +139,7 @@ pub fn folders(path: &[u16]) -> Result<Vec<Entry>, u32> {
     }).collect())
 }
 fn entry(name: Path, path: Path, extra: Extra) -> Entry {
-    Entry { name, path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, link: None, extra }
+    Entry { name, path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, labels: Vec::new(), link: None, extra }
 }
 
 /// Gemessener Platz einer Freigabe
