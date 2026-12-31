@@ -507,6 +507,8 @@ def build(selftest=False, measure=False):
     folder = cargo("editor", "x86_64-pc-windows-msvc")
     # Viele Programme rufen „notepad“ mit einer Datei auf.
     files |= {name: (folder / "editor.exe").read_bytes() for name in ("Programme/Editor.exe", "Windows/notepad.exe", "Windows/System32/notepad.exe", "Windows/SysWOW64/notepad.exe")}
+    folder = cargo("rechner", "x86_64-pc-windows-msvc")
+    files |= {name: (folder / "rechner.exe").read_bytes() for name in ("Programme/Rechner.exe", "Windows/System32/calc.exe", "Windows/SysWOW64/calc.exe")}
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")

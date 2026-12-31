@@ -15,6 +15,7 @@ All apps are `.exe` files and use the same libraries as third-party software. So
 | "Wohlbefinden" (Wellbeing) | A second program in `os/windows/uhr`, view in `os/zifferblatt/src/care.rs`, the rules are in `os/uhrwerk/src/care.rs`. The kernel does the watching (`kernel/src/care.rs`), the desktop draws the cards (`kernel/src/desktop/care.rs`) |
 | "Klang bearbeiten" (Edit sound) | A third program in `os/windows/uhr`, view in `os/zifferblatt/src/sound.rs`. `os/klangwerk` finds, trims and cleans the sound. The settings enter it into the schemes (`/klang`) |
 | "Editor" | `os/windows/editor`, view and behavior in `os/schreibblatt`. `os/schreibwerk` holds the text and the undo steps, `os/muster` searches with blocks, always in linear time. Window, files, clipboard and printing come from `os/windows/rahmen`, which the next programs build on too. Unsaved text is kept in `%LOCALAPPDATA%\NyuOS\Editor` |
+| "Rechner" (Calculator) | `os/windows/rechner`, view and behavior in `os/rechenblatt`. `os/rechenwerk` calculates with fractions of any length, so 0.1 + 0.2 is exactly 0.3. German wage tax follows the official flow chart. Buttons, fields and menus for all our own programs are in `os/blatt`. Saved values, history and the last exchange rates are in `%LOCALAPPDATA%\NyuOS\Rechner` |
 | System monitor | `os/windows/monitor` |
 | Admin center | `os/windows/admincenter` |
 | "Speicherplatz" (Disk usage) | `os/windows/speicherplatz` |

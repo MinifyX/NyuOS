@@ -88,6 +88,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "blatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+]
+
+[[package]]
 name = "boot"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -702,6 +709,35 @@ dependencies = [
  "grafik",
  "gui",
  "nt",
+]
+
+[[package]]
+name = "rechenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "rechenwerk",
+]
+
+[[package]]
+name = "rechenwerk"
+version = "26.12.0-vorschau"
+
+[[package]]
+name = "rechner"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+ "rechenblatt",
+ "rechenwerk",
 ]
 
 [[package]]
