@@ -1,0 +1,38 @@
+name: CodeQL
+# Sucht im Quelltext nach bekannten Fehlermustern. Es baut und startet NyuOS nicht, die Tests laufen weiter auf eigenen Rechnern.
+# Funde sieht nur, wer ins Repo schreiben darf: Security, Code scanning.
+on:
+  push:
+    branches: [main]
+    paths: ['**.rs', '**.py', '**.js', '**.mjs', '.github/workflows/**']
+  pull_request:
+    paths: ['.github/workflows/codeql.yml']
+  schedule:
+    - cron: '23 3 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        sprache: [rust, python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.sprache }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.sprache }}
