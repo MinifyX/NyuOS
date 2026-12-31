@@ -404,7 +404,7 @@ unsafe fn small_things() {
     assert!(text[..used].eq_ignore_ascii_case(b"%x%% C:\\Windows%\0"), "{}", String::from_utf8_lossy(&text));
     let time = [2026, 3, 0, 1, 9, 5, 7, 0]; // ein Sonntag
     for (is_time, flags, format, wanted) in [(false, 0, None, "01.03.2026"), (false, 2, None, "Sonntag, 1. März 2026"),
-        (false, 0, Some("ddd, d'. Tag im' MMM ''yy"), "So, 1. Tag im Mär '26"), (true, 0, None, "09:05:07"),
+        (false, 0, Some("ddd, d'. Tag im' MMM ''yy"), "So, 1. Tag im Mrz 26"), (false, 0, Some("'a''b' d '''yy' ''''"), "a'b 1 'yy '"), (true, 0, None, "09:05:07"),
         (true, 2, None, "09:05"), (true, 0, Some("H.mm"), "9.05")] {
         let (mut text, format) = ([0u16; 64], format.map(wide));
         let format = format.as_ref().map_or(null(), |format| format.as_ptr());

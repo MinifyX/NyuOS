@@ -86,6 +86,8 @@ pub const CAPTURE_BLACK: u32 = 1;
 pub const CAPTURE_GONE: u32 = 0x11;
 /// `NyuMarkWindow`: 1 = bleibt vor allen anderen
 pub const MARK_FRONT: u32 = 1;
+/// `NyuMarkWindow`: 1 = der Zeiger steht auf dem Knopf für Vergrößern, den das Fenster selbst zeichnet
+pub const MARK_ZOOM: u32 = 2;
 /// Als Wert: nur fragen
 pub const MARK_ASK: u32 = u32::MAX;
 
@@ -164,7 +166,10 @@ pub const SIDE_BELOW: u32 = 3;
 /// So weit oben steht in `kind` der Ausgang. Der erste ist der Hauptbildschirm, für die anderen gibt es kein `MODE_SESSION` und `MODE_FOLLOW`.
 pub const MODE_OUTPUT: u32 = 8;
 /// So viele Werte liefert `NyuQueryMode`.
-pub const MODE_WORDS: usize = 7 + 5 * (MOST_SCREENS - 1);
+pub const MODE_WORDS: usize = 8 + 5 * (MOST_SCREENS - 1);
+/// Der letzte Wert: in welcher Sekunde seit dem Start zuletzt jemand Maus oder Tasten benutzt hat. Genauer sagt es der Kernel nicht, sonst ließe sich
+/// am Abstand der Tasten erraten, was jemand tippt.
+pub const MODE_TOUCHED: usize = MODE_WORDS - 1;
 /// Darin beginnt hier ein weiterer Ausgang: was sein Bildschirm am liebsten hat (0 = keiner da), was der Benutzer gewählt hat, und seine Lage wie bei `MODE_PLACE`
 pub const fn mode_other(output: usize) -> usize {
     7 + 5 * (output - 1)

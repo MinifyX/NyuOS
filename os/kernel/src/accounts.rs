@@ -70,8 +70,70 @@ pub fn all_programs() -> Vec<String> {
     core::iter::once(PROGRAMS.into()).chain(others.filter(ours)).collect()
 }
 
-/// Umgebung eines Programms, das für den Besitzer dieser Kennung läuft
-pub fn environment(who: &Token) -> String {
+/// Was für den ganzen PC gilt, das ändern nur Administratoren, und was sich jeder für sich einstellt
+const FOR_ALL: &str = r"C:\Windows\Registry\System\CurrentControlSet\Control\Session Manager\Environment";
+/// Umgebung eines Programms, das für den Besitzer dieser Kennung läuft. Ohne `own` fehlt, was er sich selbst eingestellt hat.
+pub fn environment(who: &Token, own: bool) -> String {
+    let base = base_environment(who);
+    let all = fat::text_values(FOR_ALL, None);
+    // Ein Programm mit Administratorrechten nimmt nichts, was jedes andere Programm dieses Benutzers dorthin schreiben kann. Sonst
+    // fände es unter bekanntem Namen etwas Fremdes.
+    let own = if !own || who.is_admin() || who.agent().is_some() { None } else { who.user.account_id().and_then(find) };
+    let own = own.map(|user| fat::text_values(&format!(r"{}\Registry\Environment", user.home()), Some(who))).unwrap_or_default();
+    merged(&base, &[all, own])
+}
+/// Setzt eigene Variablen dazu. Was NyuOS selbst festlegt, bleibt, nur die Suchpfade wachsen und `TEMP` darf woanders liegen.
+fn merged(base: &str, more: &[Vec<(String, String)>]) -> String {
+    const CHANGES: [&str; 3] = ["PATHEXT", "TEMP", "TMP"];
+    /// So viele Zeichen sind es höchstens, der Kernel nimmt nicht mehr als 512 KiB.
+    const MOST: usize = 128 * 1024;
+    let mut lines: Vec<(String, String)> = base.split('\0').filter_map(|line| line.split_once('=')).map(|(name, value)| (name.into(), value.into())).collect();
+    let fixed: Vec<String> = lines.iter().map(|line| line.0.clone()).filter(|name| !CHANGES.iter().any(|one| one.eq_ignore_ascii_case(name))).collect();
+    let is = |one: &str, other: &str| one.eq_ignore_ascii_case(other);
+    let mut size = base.len();
+    for (name, value) in more.iter().flatten() {
+        size += name.len() + value.len() + 2;
+        if size > MOST || name.is_empty() || name.contains(|c: char| c == '=' || c.is_control()) || value.contains('\0') {
+            continue;
+        }
+        let value = filled(value, &lines);
+        if is(name, "Path") {
+            let Some(path) = lines.iter_mut().find(|line| is(&line.0, "Path")) else { continue };
+            for folder in value.split(';').map(str::trim).filter(|folder| !folder.is_empty()) {
+                let bare = |folder: &str| String::from(folder.trim_end_matches('\\'));
+                if !path.1.split(';').any(|old| is(&bare(old), &bare(folder))) {
+                    path.1 = format!("{};{folder}", path.1);
+                }
+            }
+        } else if !fixed.iter().any(|one| is(one, name)) {
+            match lines.iter_mut().find(|line| is(&line.0, name)) {
+                Some(line) => line.1 = value,
+                None => lines.push((name.clone(), value)),
+            }
+        }
+    }
+    lines.iter().map(|(name, value)| format!("{name}={value}\0")).chain([String::from("\0")]).collect()
+}
+/// Setzt `%NAME%` ein, soweit es ihn schon gibt.
+fn filled(text: &str, lines: &[(String, String)]) -> String {
+    let (mut done, mut rest) = (String::new(), text);
+    while let Some((before, after)) = rest.split_once('%') {
+        done += before;
+        let known = after.split_once('%').and_then(|(name, more)| Some((&lines.iter().find(|line| !name.is_empty() && line.0.eq_ignore_ascii_case(name))?.1, more)));
+        match known {
+            Some((value, more)) => {
+                done += value;
+                rest = more;
+            }
+            None => {
+                done.push('%');
+                rest = after;
+            }
+        }
+    }
+    done + rest
+}
+fn base_environment(who: &Token) -> String {
     let mut text = String::from("ComSpec=C:\\Windows\\System32\\cmd.exe\0OS=Windows_NT\0Path=C:\\Windows\\System32;C:\\Programme\0PATHEXT=.COM;.EXE;.BAT;.CMD\0\
         PROCESSOR_ARCHITECTURE=AMD64\0SystemDrive=C:\0SystemRoot=C:\\Windows\0HOMEDRIVE=C:\0windir=C:\\Windows\0\
         ProgramData=C:\\ProgramData\0ALLUSERSPROFILE=C:\\ProgramData\0");
@@ -789,8 +851,19 @@ pub fn test() {
     let (mia, home) = (find(id).unwrap().token(), r"C:\Benutzer\Mia\Dokumente");
     assert!(open(home, &mia).is_ok() && open(home, &user.token()) == Err(Status::ACCESS_DENIED) && open(home, &Token::admin()).is_ok());
     assert!(open(r"C:\Benutzer\Nutzer", &mia) == Err(Status::ACCESS_DENIED) && open(PLACE, &Token::system()).is_err(), "Konten sind lesbar");
-    assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
+    assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia, true).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     assert!([&user.token(), &user.token().elevated(), &mia, &Token::system()].map(elevation_type) == [3, 2, 1, 1], "Art der Erhöhung falsch");
+    // Eigene Variablen: Der ganze PC zuerst, dann der Benutzer. Mit allen Rechten zählt nur, was ein Administrator bestimmt hat.
+    let line = |name: &str, value: &str| (String::from(name), String::from(value));
+    let more = [Vec::from([line("Path", r"%SystemRoot%\System32\;C:\Werkzeug"), line("SPRACHE", "de")]), Vec::from([line("path", r"%USERPROFILE%\bin;c:\werkzeug\"), line("sprache", "en"),
+        line("SystemRoot", r"D:\Falle"), line("TEMP", r"D:\Temp"), line("Halb", "50% von %NICHTS%"), line("a=b", "x"), line("", "x")])];
+    let text = merged("SystemRoot=C:\\Windows\0Path=C:\\Windows\\System32\0TEMP=C:\\T\0USERPROFILE=C:\\B\0\0", &more);
+    assert!(text == "SystemRoot=C:\\Windows\0Path=C:\\Windows\\System32;C:\\Werkzeug;C:\\B\\bin\0TEMP=D:\\Temp\0USERPROFILE=C:\\B\0SPRACHE=en\0Halb=50% von %NICHTS%\0\0", "{text:?}");
+    let own = r"\Benutzer\Mia\Registry\Environment";
+    fat::set_text_value(own, "NYU_PROBE", r"%APPDATA%\x").unwrap();
+    assert!(environment(&mia, true).contains("\0NYU_PROBE=C:\\Benutzer\\Mia\\AppData\\Roaming\\x\0"));
+    assert!(![&user.token(), &find(id).unwrap().token().elevated(), &Token::system()].iter().any(|token| environment(token, true).contains("NYU_PROBE")), "Fremde Variablen");
+    assert!(!environment(&mia, false).contains("NYU_PROBE") && environment(&mia, false).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     // Kennwort, und was nach dem Neustart gilt
     assert!(check(id, Way::Password, "geheim") == Ok(()));
     let text = stored();

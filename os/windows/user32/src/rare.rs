@@ -24,6 +24,22 @@ pub unsafe extern "system" fn GetCursorInfo(info: *mut CursorInfo) -> i32 {
     1
 }
 
+/// Wann zuletzt jemand Maus oder Tasten benutzt hat, auf die Sekunde genau, siehe `MODE_TOUCHED`
+#[bridge::export]
+pub unsafe extern "system" fn GetLastInputInfo(info: *mut [u32; 2]) -> i32 {
+    if info.is_null() || (*info)[0] != 8 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    let mut state = [0; nt::window::MODE_WORDS];
+    let status = NyuQueryMode(&mut state);
+    if status != nt::Status::SUCCESS {
+        done(status);
+        return 0;
+    }
+    (*info)[1] = state[nt::window::MODE_TOUCHED].wrapping_mul(1000);
+    1
+}
+
 /// GUITHREADINFO
 #[repr(C)]
 pub struct ThreadInfo {
@@ -172,8 +188,8 @@ refuse! {
     NOT_SUPPORTED => u64 = 0 => RegisterDeviceNotificationW(3) RegisterPowerSettingNotification(3) RegisterSuspendResumeNotification(2) SetWinEventHook(7);
     0 => u64 = 0 => DefRawInputProc(3);
     INVALID_HANDLE => i32 = 0 => UnregisterDeviceNotification(1) UnregisterPowerSettingNotification(1) UnregisterSuspendResumeNotification(1) UnhookWinEvent(1) UnloadKeyboardLayout(1);
-    // Wann zuletzt jemand etwas getan hat, verrät der Kernel nicht. Andere Programme erreicht hier niemand.
-    NOT_SUPPORTED => i32 = 0 => GetLastInputInfo(1) PrintWindow(3) BroadcastSystemMessageW(5) BroadcastSystemMessageA(5) BroadcastSystemMessageExW(6) BroadcastSystemMessageExA(6);
+    // Andere Programme erreicht hier niemand.
+    NOT_SUPPORTED => i32 = 0 => PrintWindow(3) BroadcastSystemMessageW(5) BroadcastSystemMessageA(5) BroadcastSystemMessageExW(6) BroadcastSystemMessageExA(6);
     // Doppelklick und Tasten der Maus gelten für alle Programme, einzeln stellt sie keines um.
     ERROR_ACCESS_DENIED => i32 = 0 => SetDoubleClickTime(1) SwapMouseButton(1);
     // Der Austausch über DDE läuft über Nachrichten zwischen Programmen, die gibt es hier nicht. DMLERR_SYS_ERROR

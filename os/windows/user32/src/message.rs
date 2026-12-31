@@ -456,6 +456,7 @@ unsafe fn convert(entry: [u64; 6]) {
             if !captured {
                 let screen = pack(place.0, place.1);
                 let hit = send(target, WM_NCHITTEST, 0, screen);
+                marks::over_zoom(target, hit == 9 && message == WM_MOUSEMOVE);
                 // Links, rechts, Mitte und die an der Seite
                 if [0x201, 0x204, 0x207, 0x20b].contains(&message) && (!window::click_activates(window, target, hit, message) || !state().windows.contains_key(&target)) {
                     return;

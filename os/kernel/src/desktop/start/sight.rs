@@ -209,6 +209,7 @@ impl Start {
             (Door::Open, Some(What::Web), Some(browser)) => format!("In {browser} öffnen"),
             (Door::Open, Some(What::Sum), _) => "Kopieren".into(),
             (Door::Open, Some(What::Clock), _) => if self.clock.as_ref().is_some_and(|clock| clock.wakes) { "Stellen" } else { "Starten" }.into(),
+            (Door::Open, Some(What::Order(at)), _) => self.orders[at].button().into(),
             (Door::Open, ..) => "Öffnen".into(),
             (Door::Show, ..) => "Im Ordner zeigen".into(),
             (Door::Admin, ..) => "Als Administrator öffnen".into(),
@@ -337,6 +338,15 @@ impl Desktop {
                 (sight.title, sight.place) = (start.text_of(What::Sum).into(), "Ergebnis".into());
                 return (sight, None);
             }
+            Some(What::Order(at)) => {
+                let order = &start.orders[at];
+                sight.title = order.title.clone();
+                sight.lines.push(order.about.clone());
+                if start.sure.is_some() && matches!(order.go, orders::Go::Wish(_)) {
+                    sight.lines.push("Nicht Gespeichertes geht verloren.".into());
+                }
+                return (sight, None);
+            }
             Some(What::Clock) => {
                 (sight.title, sight.place) = (start.text_of(What::Clock).into(), start.clock.as_ref().map_or(String::new(), Clock::about));
                 return (sight, None);
@@ -427,6 +437,7 @@ impl Desktop {
             }
             (What::Web, _) => globe_into(canvas, place, symbol, mark),
             (What::Sum, _) => sum_into(canvas, place, symbol),
+            (What::Order(at), _) => order_into(canvas, place, symbol, &self.start.orders[at], self.tint),
             (What::Clock, _) => self.start.clock.iter().for_each(|clock| clock_into(canvas, place, symbol, clock.strokes())),
             (What::File(at), Shown::Nothing) => {
                 let file = &self.start.files[at];
@@ -500,6 +511,9 @@ impl Desktop {
 /// Steht für eine Rechnung.
 pub fn sum_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32) {
     grafik::badge::plate(canvas, sign::SUM, (left, top), side, 0x4f6bd8, 20);
+}
+pub fn order_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, order: &orders::Order, tint: Option<Color>) {
+    grafik::badge::plate(canvas, order.strokes, (left, top), side, tint.map_or(order.color, grafik::readable), 18);
 }
 /// So blau wie das Programm „Uhr“
 pub fn clock_into(canvas: &mut Canvas, (left, top): (i32, i32), side: i32, strokes: &[Stroke]) {

@@ -37,6 +37,10 @@ pub struct Shell {
     pub typed: bool,
     /// An der Konsole von NyuOS, mit deren eigenen Befehlen
     pub nyu: bool,
+    /// Die zuletzt getippte Zeile
+    pub last: String,
+    /// Was nach einem Tippfehler gemeint sein könnte. Gilt nur für die nächste Zeile.
+    pub meant: Option<String>,
     /// Mit `title` gewählt
     pub title: Option<String>,
     /// Alles bis zurück zur Eingabe abbrechen
@@ -97,13 +101,26 @@ impl Lines for Feed<'_> {
         if !self.shell.typed {
             return None;
         }
-        if core::mem::replace(&mut self.more, true) {
+        let first = !core::mem::replace(&mut self.more, true);
+        if !first {
             self.shell.say("Mehr? ");
         }
         let line = match if self.shell.nyu { self.shell.typed_line() } else { sys::read_line() } {
             Typed::Line(line) => line,
-            Typed::End | Typed::Broken => return None,
+            Typed::End | Typed::Broken => {
+                self.shell.meant = None;
+                return None;
+            }
         };
+        // Enter auf der leeren Zeile nimmt den Vorschlag.
+        let line = match self.shell.meant.take() {
+            Some(meant) if first && line.trim().is_empty() => {
+                self.shell.say(&format!("{meant}\r\n"));
+                meant
+            }
+            _ => line,
+        };
+        self.shell.last = line.clone();
         Some(text::percent(&line, self.shell))
     }
 }
@@ -485,6 +502,9 @@ impl Shell {
                 }
             }
             self.complain(&format!("\"{}\" gibt es nicht als Befehl und nicht als Programm.", bare(name)));
+            if self.nyu && self.typed && !self.in_script() {
+                self.suggest(name);
+            }
             // Fehlt schon der Ordner, ist es ein anderer Fehler.
             let name = bare(name);
             let folder = name.rfind('\\').map_or(true, |at| sys::is_folder(&name[..=at]));
@@ -594,7 +614,7 @@ pub fn split_name(line: &str) -> (&str, &str) {
 pub fn main() -> i32 {
     let line = sys::command_line();
     let mut shell = Box::new(Shell { echo: true, wide: false, delayed: false, level: 0, result: 0, batches: Vec::new(), loops: Vec::new(),
-        pushed: Vec::new(), stop: false, leave: None, typed: false, nyu: false, title: None, cancel: false, chance: sys::ticks() });
+        pushed: Vec::new(), stop: false, leave: None, typed: false, nyu: false, last: String::new(), meant: None, title: None, cancel: false, chance: sys::ticks() });
     // Der eigene Name, dann Schalter bis `/c` oder `/k`
     let mut rest = match line.strip_prefix('"') {
         Some(rest) => rest.split_once('"').map_or("", |(_, rest)| rest),

@@ -11,7 +11,7 @@ mod edit;
 mod shoot;
 
 use alloc::{boxed::Box, format, rc::Rc, string::String, sync::Arc, vec::Vec};
-use bildblatt::{card, ease, pick::{self, Choice, Kind, Pick, Taken}, png};
+use bildblatt::{card, color::{self, Format}, ease, pick::{self, Choice, Kind, Pick, Taken}, png};
 use client::kernel32::{CloseHandle, GetModuleHandleW, GetTickCount64};
 use core::{cell::{RefCell, UnsafeCell}, ptr::null, sync::atomic::{AtomicBool, Ordering}};
 use edit::{Desk, Editor, Wish};
@@ -32,6 +32,7 @@ extern "system" {
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
     fn PostQuitMessage(code: i32);
+    fn SetCursorPos(x: i32, y: i32) -> i32;
 }
 #[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
@@ -43,6 +44,8 @@ const CLASS: &str = "NyuBildschirmfoto";
 const STAYS: u64 = 9000;
 const FLASH: u64 = 420;
 const COMES: u64 = 380;
+/// Und so lange die Karte mit der kopierten Farbe
+const TELLS: u64 = 2600;
 /// Unter Windows ist das eigene Fenster erst nach einem Augenblick weg.
 const HIDES: u64 = 160;
 
@@ -97,6 +100,17 @@ impl Program for Field {
     }
     fn wheel(&mut self, _delta: i32, _x: i32, _y: i32, _held: Held) {}
     fn key(&mut self, code: u32, held: Held) -> bool {
+        // Bei der Pipette geht es mit den Pfeilen Punkt für Punkt weiter.
+        let by = if held.shift { 10 } else { 1 };
+        let step = match code { 0x25 => (-by, 0), 0x26 => (0, -by), 0x27 => (by, 0), 0x28 => (0, by), _ => (0, 0) };
+        if step != (0, 0) && self.0.base.menu.is_none() && self.0.choice.borrow().kind == Kind::Color {
+            let mut mouse = Point { x: 0, y: 0 };
+            unsafe {
+                GetCursorPos(&mut mouse);
+                SetCursorPos(mouse.x + step.0, mouse.y + step.1);
+            }
+            return true;
+        }
         !held.alt && self.0.pressed(code)
     }
     fn letter(&mut self, _c: char) {}
@@ -164,6 +178,11 @@ struct Card {
     shown: Option<(&'static str, u8)>,
     size: (i32, i32),
 }
+/// Sagt, welche Farbe kopiert ist.
+struct Tells {
+    float: Float,
+    ends: u64,
+}
 /// Wartet noch, bevor aufgenommen wird.
 struct Wait {
     float: Float,
@@ -188,10 +207,14 @@ struct App {
     wait: Option<Wait>,
     packing: Option<Arc<Packing>>,
     card: Option<Card>,
+    tells: Option<Tells>,
     flash: Option<(Float, u64, Rect)>,
     pins: Pins,
     editor: u64,
     desk: Rc<RefCell<Desk>>,
+}
+unsafe fn colors() -> String {
+    format!(r"{}\NyuOS\Farben.txt", rahmen::variable("LOCALAPPDATA"))
 }
 unsafe fn folder() -> String {
     format!(r"{}\Screenshots", files::folder(Place::Pictures))
@@ -207,6 +230,7 @@ impl App {
         let line = line.trim().trim_matches('"');
         match line {
             "" | "/bereich" => self.begin(!line.is_empty(), Kind::Area, false),
+            "/farbe" => self.begin(true, Kind::Color, false),
             "/fenster" => self.begin(true, Kind::Window, true),
             "/bildschirm" => self.begin(true, Kind::Screen, true),
             path => {
@@ -253,6 +277,11 @@ impl App {
         }
         let choice = Choice::new(shots.len());
         choice.borrow_mut().kind = soon.kind;
+        if soon.kind == Kind::Color {
+            let (format, recent) = color::read(&files::read(&colors(), 4096).map_or(String::new(), |data| String::from_utf8_lossy(&data).into_owned()));
+            let mut choice = choice.borrow_mut();
+            (choice.format, choice.recent) = (format, recent);
+        }
         let setup = Setup { class: "NyuBildschirmfotoAuswahl", name: "Bildschirmfoto", size: (0, 0), least: (0, 0), drops: false, prepare: |_| String::new() };
         let mut opened = Vec::new();
         for (at, shot) in shots.iter().enumerate() {
@@ -280,13 +309,32 @@ impl App {
         let Some(picking) = self.picking.take() else { return };
         picking.windows.iter().for_each(|&window| _ = DestroyWindow(window));
         let (wait, pointer) = { let choice = picking.choice.borrow(); (choice.wait, choice.pointer) };
-        if taken == Taken::Cancel {
+        if let Taken::Color(color) = taken {
+            let choice = picking.choice.borrow();
+            self.copy_color(color, choice.format, choice.recent.clone());
+        } else if taken == Taken::Cancel {
             self.back();
         } else if wait == 0 {
             self.taken(&picking.shots, taken, pointer);
         } else if let Some(float) = Float::new(self.host, 0, false) {
             float.hide_from_shots();
             self.wait = Some(Wait { float, until: GetTickCount64() as u64 + 1000 * u64::from(wait), shown: 0, what: taken, pointer });
+        }
+    }
+    unsafe fn copy_color(&mut self, color: u32, format: Format, mut recent: Vec<u32>) {
+        let text = format.text(color);
+        let good = clip::copy(self.control, &text);
+        color::keep(&mut recent, color);
+        // Gemerkt wird sie nur zum Wiederholen. Geht das nicht, ist sie trotzdem kopiert.
+        _ = files::write(&colors(), color::write(format, &recent).as_bytes());
+        self.back();
+        let Some(mut float) = Float::new(self.host, 0, false) else { return };
+        float.hide_from_shots();
+        is_dark();
+        if let Some(new) = color::copied(&mut self.cache, float.scale(), color, &text, good) {
+            let now = GetTickCount64() as u64;
+            float.show(corner(&float, new.size, self.host, 0, now), new.size, &new.pixels);
+            self.tells = Some(Tells { float, ends: now + TELLS });
         }
     }
     unsafe fn taken(&mut self, shots: &[Shot], taken: Taken, pointer: bool) {
@@ -424,6 +472,7 @@ impl App {
         self.packed();
         self.tend_card(now);
         self.tend_wait(now);
+        self.tells.take_if(|tells| tells.ends <= now || tells.float.events().iter().any(|event| matches!(event, Event::Released(..))));
         let wishes = core::mem::take(&mut self.desk.borrow_mut().wishes);
         for wish in wishes {
             match wish {
@@ -441,7 +490,7 @@ impl App {
         let open = self.editor != 0 && IsWindow(self.editor) != 0;
         if moving || self.soon.is_some() || packing {
             SetTimer(self.control, 1, 10, 0);
-        } else if self.card.is_some() || self.wait.is_some() {
+        } else if self.card.is_some() || self.wait.is_some() || self.tells.is_some() {
             SetTimer(self.control, 1, 80, 0);
         } else {
             KillTimer(self.control, 1);
@@ -479,7 +528,7 @@ pub unsafe extern "system" fn start(_peb: u64) -> u32 {
     if window == 0 {
         ExitProcess(1);
     }
-    let mut app = App { host, control: window, cache: TextCache::new(), soon: None, picking: None, wait: None, packing: None, card: None, flash: None, pins: Pins::default(), editor: 0, desk: Rc::default() };
+    let mut app = App { host, control: window, cache: TextCache::new(), soon: None, picking: None, wait: None, packing: None, card: None, tells: None, flash: None, pins: Pins::default(), editor: 0, desk: Rc::default() };
     app.order(&line);
     app.step();
     window::pump(|| app.step());

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet Knöpfe und Schrift und merkt sich dabei, wo man klicken kann.
-use alloc::{string::String, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 use grafik::{is_dark, mix, plate::{plate, Shadow, Tint}, sign::{self, drawn, Stroke}, theme::*, tone, Canvas, Color, Font, Rect, TextCache, BOLD, NORMAL};
 
 /// Dicke der Striche in den Zeichen
@@ -120,12 +120,14 @@ impl<A: Copy + PartialEq> Ui<'_, '_, A> {
         }
     }
 }
-/// Bricht Text zwischen Wörtern um.
+/// Bricht Text zwischen Wörtern um. Was allein schon zu breit ist, etwa ein Pfad, trennt es nach einem Strich oder zur Not mittendrin.
 pub fn wrap(font: &Font, size: i32, width: i32, text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
         let mut now = String::new();
-        for word in line.split_inclusive(' ') {
+        let fits = |part: &str| font.width(part.trim_end(), size) <= width;
+        let parts = line.split_inclusive(' ').flat_map(|word| if fits(word) { vec![word] } else { word.split_inclusive(['\\', '/']).collect() });
+        for word in parts.flat_map(|part| if fits(part) { vec![part] } else { part.split_inclusive(|_| true).collect() }) {
             if !now.is_empty() && font.width(&now, size) + font.width(word.trim_end(), size) > width {
                 out.push(core::mem::take(&mut now));
             }

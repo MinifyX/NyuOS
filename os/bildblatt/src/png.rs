@@ -46,20 +46,47 @@ fn guess(left: u8, up: u8, corner: u8) -> u8 {
 /// `percent` sagt, wie fein der Bildschirm war, damit das Bild gedruckt und in Texten die richtige Größe hat.
 pub fn write(image: &Surface, percent: i32) -> Vec<u8> {
     let size = image.bounds();
-    lines::<3>((size.width(), size.height()), percent, |y, now| now.extend(image.read(y).iter().flat_map(|&pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8])))
+    lines::<3>((size.width(), size.height()), fine(percent), &[], |y, now| now.extend(image.read(y).iter().flat_map(|&pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8])))
 }
 /// Dasselbe mit Durchsicht. `pixels` sind 0xAARRGGBB, Zeile für Zeile.
 pub fn write_clear(pixels: &[u32], size: (i32, i32), percent: i32) -> Vec<u8> {
     let wide = size.0 as usize;
-    lines::<4>(size, percent, |y, now| now.extend(pixels[y as usize * wide..][..wide].iter().flat_map(|&pixel| (pixel << 8 | pixel >> 24).to_be_bytes())))
+    lines::<4>(size, fine(percent), &[], |y, now| now.extend(pixels[y as usize * wide..][..wide].iter().flat_map(|&pixel| (pixel << 8 | pixel >> 24).to_be_bytes())))
+}
+/// Dasselbe mit Punkten je Meter und weiteren Teilen wie dem Farbprofil. Ist nichts durchsichtig, steht auch keine Durchsicht darin.
+pub fn write_with(pixels: &[u32], size: (i32, i32), meter: u32, parts: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let wide = size.0 as usize;
+    let line = |y: i32| pixels[y as usize * wide..][..wide].iter();
+    if pixels.iter().all(|pixel| pixel >> 24 == 255) {
+        lines::<3>(size, meter, parts, |y, now| now.extend(line(y).flat_map(|&pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8])))
+    } else {
+        lines::<4>(size, meter, parts, |y, now| now.extend(line(y).flat_map(|&pixel| (pixel << 8 | pixel >> 24).to_be_bytes())))
+    }
+}
+/// zlib, wie es in `iCCP` steht
+pub fn packed(data: &[u8]) -> Vec<u8> {
+    let (mut packer, mut sum) = (Deflate::default(), (1, 0));
+    packer.out.extend([0x78, 0x9c]);
+    adler(&mut sum, data);
+    let count = data.chunks(BLOCK).count();
+    if count == 0 {
+        packer.add(&[], true);
+    }
+    data.chunks(BLOCK).enumerate().for_each(|(at, piece)| packer.add(piece, at + 1 == count));
+    packer.out.extend((sum.1 << 16 | sum.0).to_be_bytes());
+    packer.out
+}
+/// Punkte je Meter, 96 je Zoll bei 100 %
+fn fine(percent: i32) -> u32 {
+    percent as u32 * 3780 / 100
 }
 /// `COUNT` Bytes je Punkt, `line` legt eine Zeile ab.
-fn lines<const COUNT: usize>(size: (i32, i32), percent: i32, line: impl Fn(i32, &mut Vec<u8>)) -> Vec<u8> {
+fn lines<const COUNT: usize>(size: (i32, i32), meter: u32, parts: &[([u8; 4], Vec<u8>)], line: impl Fn(i32, &mut Vec<u8>)) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let [width, height] = [size.0, size.1].map(|side| (side as u32).to_be_bytes());
     part(&mut out, b"IHDR", &[&width[..], &height[..], &[8, if COUNT == 4 { 6 } else { 2 }, 0, 0, 0]].concat());
-    // Punkte je Meter, 96 je Zoll bei 100 %
-    let fine = (percent as u32 * 3780 / 100).to_be_bytes();
+    parts.iter().for_each(|(kind, content)| part(&mut out, kind, content));
+    let fine = meter.to_be_bytes();
     part(&mut out, b"pHYs", &[&fine[..], &fine[..], &[1]].concat());
     let wide = size.0 as usize * COUNT;
     let (mut before, mut now) = (vec![0u8; wide], vec![0u8; wide]);

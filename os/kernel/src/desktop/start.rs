@@ -13,6 +13,7 @@ use nt::option::{BAR_BOTTOM, BAR_MIDDLE, BAR_MOTION, BAR_MOTION_ONE, BAR_ORDER, 
 
 pub mod groups;
 pub mod memory;
+pub mod orders;
 pub mod sight;
 pub mod sums;
 #[cfg(feature = "selftest")]
@@ -302,6 +303,8 @@ pub enum What {
     Sum,
     /// Der Timer oder Wecker aus dem Feld, „Pizza 12 Minuten“
     Clock,
+    /// Ein Befehl, ein Fenster oder eine Antwort aus `orders`
+    Order(usize),
     /// Einer aus `CHIPS`
     Chip(usize),
     Recent(usize),
@@ -383,6 +386,11 @@ pub struct Start {
     /// Ergebnis, wenn im Feld eine Rechnung steht
     sum: Option<String>,
     clock: Option<Clock>,
+    /// Befehle zum Text im Feld, vorn so viele eindeutige, danach die, die so anfangen, und wann Ausschalten schon einmal gewählt war
+    orders: Vec<orders::Order>,
+    clear: usize,
+    near: usize,
+    sure: Option<u64>,
     /// Name des angemeldeten Benutzers
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
@@ -516,6 +524,7 @@ impl Start {
             What::Web => sight::WEB,
             What::Sum => self.sum.as_deref().unwrap_or(""),
             What::Clock => self.clock.as_ref().map_or("", |clock| &clock.title),
+            What::Order(at) => &self.orders[at].title,
             What::Chip(at) => CHIPS[at].0,
             What::Recent(at) => &self.shown[at].path,
             What::Group(group) => group.name(),
@@ -583,7 +592,8 @@ impl Start {
         if self.is_searching() {
             // Was eine Zeile ist, steht unter ihrem Namen, deshalb braucht es keine Überschriften.
             let (found, settings, asks) = (self.matches(), self.settings(), self.query.with(|query| !query.trim().is_empty()));
-            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain(found.into_iter().map(What::Program)).chain(settings.into_iter().map(What::Setting)).chain((0..self.files.len()).map(What::File));
+            let all = self.sum.iter().map(|_| What::Sum).chain(self.clock.iter().map(|_| What::Clock)).chain((0..self.clear).map(What::Order)).chain(found.into_iter().map(What::Program))
+                .chain((self.clear..self.near).map(What::Order)).chain(settings.into_iter().map(What::Setting)).chain((self.near..self.orders.len()).map(What::Order)).chain((0..self.files.len()).map(What::File));
             let web = (asks && self.facts.browser.is_some() && self.facts.engine.is_some()).then_some(What::Web);
             let mut hit = |y: &mut i32, what| {
                 cells.push(Cell { what, look: Look::Row, area: Rect::new(OUT, *y, self.wide - OUT, *y + HIT) });
@@ -1077,6 +1087,8 @@ impl Desktop {
         }
         self.start.sum = self.start.query.with(sums::result);
         self.start.clock = self.start.query.with(Clock::read);
+        let (orders, clear, near) = if self.start.is_searching() { self.start.query.with(|query| self.orders(query)) } else { (Vec::new(), 0, 0) };
+        (self.start.orders, self.start.clear, self.start.near, self.start.sure) = (orders, clear, near, None);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
         start.files.retain(|file| !query.is_empty() && rank(&file.name, &query).is_some());
@@ -1257,6 +1269,7 @@ impl Desktop {
                 crate::clipboard::set_text(self.start.text_of(what));
                 return self.close_start();
             }
+            What::Order(at) => return self.obey_order(at),
             What::Clock => {
                 self.start.clock.iter().for_each(|clock| notice::want_ring(clock.order.clone()));
                 return self.close_start();

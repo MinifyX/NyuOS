@@ -144,13 +144,17 @@ mod fern;
 mod guise;
 mod hints;
 mod planer;
+mod variables;
 mod facts;
 mod keyrights;
+mod mnemonic;
+mod depth;
 mod modes;
 mod places;
 mod scale;
 mod services;
 mod sound;
+mod spelling;
 mod standing;
 mod slashes;
 mod streams;
@@ -579,6 +583,26 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "winrt" => {
             same(&winrt::run(), include_str!("winrt.txt"));
             say!("WinRT: OK");
+        }
+        "json" => {
+            same(&winrt::json(), include_str!("winrt/json.txt"));
+            say!("Json: OK");
+        }
+        "schreibweise" => {
+            same(&spelling::run(), include_str!("spelling.txt"));
+            say!("Schreibweise: OK");
+        }
+        "menuetasten" => {
+            same(&mnemonic::run(), include_str!("mnemonic.txt"));
+            say!("Tasten in Menüs: OK");
+        }
+        "tiefe" => {
+            same(&depth::run(), include_str!("depth.txt"));
+            say!("Stapel: OK");
+        }
+        "gehalten" => {
+            same(&winrt::kept(), include_str!("winrt/kept.txt"));
+            say!("COM ohne Anmeldung: OK");
         }
         "signaturen" => {
             signaturen::tests::run();

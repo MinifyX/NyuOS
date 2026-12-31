@@ -1,0 +1,28 @@
+[package]
+name = "automationen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "automationen"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+rahmen = { path = "../rahmen" }
+papierkorb = { path = "../papierkorb" }
+grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+aufgaben = { path = "../../aufgaben" }
+ablauf = { path = "../../ablauf" }
+ablaufblatt = { path = "../../ablaufblatt" }
+ideenblatt = { path = "../../ideenblatt" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }
+ablaufblatt = { path = "../../ablaufblatt" }

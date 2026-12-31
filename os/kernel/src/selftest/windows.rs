@@ -194,6 +194,11 @@ pub fn foreign() {
     run("pruefung", "ziehen", 0);
     run("pruefung", "bausteine", 0);
     run("pruefung", "winrt", 0);
+    run("pruefung", "json", 0);
+    run("pruefung", "gehalten", 0);
+    run("pruefung", "schreibweise", 0);
+    run("pruefung", "menuetasten", 0);
+    run("pruefung", "tiefe", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
@@ -630,15 +635,8 @@ fn interference() {
 }
 
 /// Unser Prüfprogramm, es braucht nur unsere eigenen Bibliotheken.
-/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
-pub fn services() {
-    use crate::services;
-    let admin = |mode: &str| {
-        let file = open(r"C:\Programme\pruefung.exe").unwrap();
-        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
-        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
-        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
-    };
+/// Was ein Programm darf und was nicht: Jobs, Tokens, fremder Speicher, eigene Desktops, Schutzregeln und Zugriffslisten
+pub fn permits() {
     run("pruefung", "jobs", 0);
     run("pruefung", "tokens", 0);
     run("pruefung", "fremd", 0);
@@ -648,6 +646,18 @@ pub fn services() {
     run("pruefung", "listen", 0);
     run("pruefung", "container", 0);
     interference();
+    println!("Test Rechte: OK");
+}
+
+/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
+pub fn services() {
+    use crate::services;
+    let admin = |mode: &str| {
+        let file = open(r"C:\Programme\pruefung.exe").unwrap();
+        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
+        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
+        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+    };
     services::start();
     admin("dienste-verwalten");
     admin("dienste-werkzeuge");
@@ -805,7 +815,7 @@ fn service_orders() {
 
 /// Skripte und die kleinen Programme, die sie aufrufen, Zeile für Zeile wie beim echten `cmd.exe`
 pub fn scripts() {
-    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "crt"] {
+    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "einlesen", "crt"] {
         run("pruefung", &format!("befehle-{script}"), 0);
     }
     // Gehört zur Verschlüsselung in `foreign`, dort würde die Zeit knapp.
@@ -986,7 +996,7 @@ pub fn files() {
     let photos = open(r"C:\Programme\Fotos.exe").unwrap();
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
-    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "services.msc", "devmgmt.msc"]);
+    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "/aufgaben", "taskschd.msc", "/automationen", "/variablen", "/hosts", "services.msc", "devmgmt.msc"]);
     let viewer = open(r"C:\Windows\System32\eventvwr.exe").unwrap();
     open_and_close("eventvwr", &viewer, &[""]);
     println!("Test Dateien: OK");

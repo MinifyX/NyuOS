@@ -7,7 +7,9 @@
 use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
 use alloc::format;
 use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
-use nt::{option::*, window::{BARE, ICON_SIDE, PLAIN}};
+use nt::{option::*, window::{ICON_SIDE, PLAIN}};
+#[cfg(feature = "selftest")]
+use nt::window::BARE;
 
 /// Platz für Datum und Uhrzeit, wenn sie liegt, bei gewöhnlicher Höhe
 pub const CLOCK: i32 = 100;
@@ -612,7 +614,7 @@ impl Desktop {
         self.close_start();
         self.close_popup();
         self.end_motions();
-        let before: Vec<(Rect, [Rect; 2])> = (0..self.count_screens()).map(|at| (self.work_on(at), [false, true].map(|right| self.half_on(at, right)))).collect();
+        let before: Vec<Rect> = (0..self.count_screens()).map(|at| self.work_on(at)).collect();
         self.damage_taskbar();
         self.damage_notice();
         self.damage_pills();
@@ -623,17 +625,17 @@ impl Desktop {
         self.damage_taskbar();
         self.damage_notice();
         self.damage_pills();
-        let same = self.work_area() == before[0].0;
+        let same = self.work_area() == before[0];
         for id in self.windows.iter().filter(|w| !same && !w.has(POPUP) && !w.is_backdrop()).map(|w| w.id).collect::<Vec<_>>() {
             let Some(window) = self.find(id) else { continue };
             let screen = self.screen_of(&window.frame);
-            let ((work, halves), new) = (before[screen], self.work_on(screen));
+            let (work, new) = (before[screen], self.work_on(screen));
             let (frame, style) = (window.frame, window.style);
             // Reicht für eines der Speicher nicht, bleibt es, wo es ist.
             let _ = if window.has(MAXIMIZED) {
                 self.reshape(id, new, style)
-            } else if let Some(at) = halves.iter().position(|half| *half == frame) {
-                self.set_frame(id, self.half_on(screen, at == 1))
+            } else if let Some(zone) = Zone::of(&frame, &work) {
+                self.set_frame(id, zone.on(&new))
             } else {
                 // Nur was sonst hinter der Leiste läge, rückt weg.
                 let left = frame.left.min((new.right - frame.width()).max(frame.left.min(new.right - 60))).max(if frame.left >= work.left { new.left } else { frame.left });
@@ -935,7 +937,9 @@ fn glides(d: &mut Desktop, id: u32) {
     // Wer es dabei schließt oder schiebt, sieht sofort, was gilt.
     d.maximize(id, true);
     d.maximize(id, false);
-    d.set_frame(id, old).unwrap();
+    // Am Rand lag es nur vorübergehend, zurück geht es an den Platz von davor.
+    assert!(d.find(id).unwrap().frame == old);
+    d.set_frame(id, old.moved(30, 20)).unwrap();
     assert!(!d.find(id).unwrap().flying && d.animate_flights().is_none());
     d.set_frame(id, before).unwrap();
     d.fill(id, filled);

@@ -21,8 +21,8 @@ const fn turn(x: i32, y: i32, radius: i32, from: i32) -> Stroke {
     Stroke::Arc(at(x, y), on(radius), from, 90)
 }
 
-/// In der Reihenfolge, in der die Bereiche links stehen
-const SIGNS: [&[Stroke]; 13] = [
+/// In der Reihenfolge, in der die Bereiche links stehen. Danach das für alle im Admin Center.
+const SIGNS: [&[Stroke]; 14] = [
     // Aussehen: ein Bild mit Sonne und Berg
     &[Stroke::Line(&[at(70, 60), at(170, 60)]), turn(170, 80, 20, 0), Stroke::Line(&[at(190, 80), at(190, 160)]), turn(170, 160, 20, 90), Stroke::Line(&[at(170, 180), at(70, 180)]), turn(70, 160, 20, 180),
         Stroke::Line(&[at(50, 160), at(50, 80)]), turn(70, 80, 20, 270), Stroke::Dot(at(150, 100), on(14)), Stroke::Line(&[at(50, 160), at(95, 115), at(155, 175)])],
@@ -54,6 +54,9 @@ const SIGNS: [&[Stroke]; 13] = [
     &[Stroke::Line(&[at(120, 45), at(180, 65), at(180, 115)]), Stroke::Curve([at(180, 115), at(180, 155), at(155, 180), at(120, 195)]), Stroke::Curve([at(120, 195), at(85, 180), at(60, 155), at(60, 115)]), Stroke::Line(&[at(60, 115), at(60, 65), at(120, 45)])],
     // Über dieses System
     &[Stroke::Dot(at(120, 70), on(15)), Stroke::Line(&[at(100, 110), at(120, 110), at(120, 180)]), Stroke::Line(&[at(95, 180), at(145, 180)])],
+    // Admin Center: zwei Regler
+    &[Stroke::Line(&[at(45, 85), at(115, 85)]), Stroke::Arc(at(140, 85), on(25), 0, 360), Stroke::Line(&[at(165, 85), at(195, 85)]),
+        Stroke::Line(&[at(45, 155), at(75, 155)]), Stroke::Arc(at(100, 155), on(25), 0, 360), Stroke::Line(&[at(125, 155), at(195, 155)])],
 ];
 
 /// `page` zählt die Bereiche wie in den Einstellungen links. Entworfen sind die Felder 24 mal 24 groß.

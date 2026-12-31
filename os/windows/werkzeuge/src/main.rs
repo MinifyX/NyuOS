@@ -9,7 +9,11 @@ use client as _; // Speicher und Panik
 #[path = "../../ssh/src/ask.rs"]
 mod ask;
 mod files;
+mod hive;
 mod lines;
+#[allow(dead_code)]
+#[path = "../../dienste/src/plan.rs"]
+mod plan;
 mod registry;
 mod services;
 mod shares;
@@ -17,7 +21,11 @@ mod shares;
 #[path = "../../cmd/src/sys.rs"]
 mod sys;
 mod system;
+mod tasks;
 mod tool;
+#[allow(dead_code)]
+#[path = "../../dienste/src/wire.rs"]
+mod wire;
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]

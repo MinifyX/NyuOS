@@ -342,13 +342,14 @@ impl Desktop {
             }
             Act::Search => self.toggle_spot(),
             Act::Run => self.toggle_run(),
-            Act::Shot | Act::ShotScreen | Act::ShotWindow => {
+            Act::Shot | Act::ShotScreen | Act::ShotWindow | Act::Dropper => {
                 self.shoot_for_later();
                 self.close_popup();
                 self.close_start();
                 run::order(start::SHOT, match act {
                     Act::Shot => "/bereich",
                     Act::ShotScreen => "/bildschirm",
+                    Act::Dropper => "/farbe",
                     _ => "/fenster",
                 });
             }
@@ -356,6 +357,18 @@ impl Desktop {
                 self.close_popup();
                 self.close_start();
                 run::order(start::IDEAS, "/festhalten");
+            }
+            Act::Pin => {
+                self.close_popup();
+                self.close_start();
+                if self.find(self.active).is_some_and(Window::is_shown) {
+                    self.turn_pin(self.active);
+                }
+            }
+            Act::Plans => {
+                self.close_popup();
+                self.close_start();
+                self.toggle_plans();
             }
             Act::Manage => self.toggle_manage(),
             Act::Files => self.open_from_keys(start::FILES),

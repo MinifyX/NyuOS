@@ -607,7 +607,7 @@ impl Desktop {
         self.to(at.0, at.1);
         self.buttons(down.into());
     }
-    fn frame(&self, id: u32) -> Rect {
+    pub fn frame(&self, id: u32) -> Rect {
         self.find(id).unwrap().frame
     }
     fn press_key(&mut self, code: u8, c: Option<char>, keyboard: &Keyboard) {
@@ -1275,11 +1275,13 @@ pub fn test_windows(rounds: i32) {
     assert!(on(&mut |d| {
         d.drag((150, 110), (200, 140));
         assert!(d.frame(a) == Rect::sized(150, 130, 300, 200));
-        // Oben und seitlich bleibt die Titelleiste erreichbar.
+        // Oben und seitlich bleibt die Titelleiste erreichbar. Ob dort etwas einrastet, prüft `snap::test`.
+        d.snap.off = true;
         d.drag((200, 140), (0, 0));
         assert!(d.frame(a).top == 0 && d.frame(a).right >= 60);
         d.drag((20, 10), (d.bounds.right - 1, d.bounds.bottom - 1));
         assert!(d.frame(a).left <= d.bounds.right - 60 && d.frame(a).top <= d.work_area().bottom - TITLE_BAR);
+        d.snap.off = false;
         d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap();
     }).is_empty());
     // An Ecke und Kante vergrößern, nie unter die kleinste Größe.
@@ -1331,8 +1333,11 @@ pub fn test_windows(rounds: i32) {
         let key = |code, down| Key { code, scan: 1, extended: true, down, c: None, dead: None };
         let old = d.frame(a);
         let (left, right) = (d.half(false), d.half(true));
+        let middle = (left.top + left.bottom) / 2;
+        let (low, high) = (|half: Rect| Rect { top: middle, ..half }, |half: Rect| Rect { bottom: middle, ..half });
         d.key(key(0x5b, true), &keyboard);
-        for (code, wanted) in [(0x25, left), (0x27, right), (0x28, old), (0x26, d.work_area()), (0x27, right), (0x28, old)] {
+        for (code, wanted) in [(0x25, left), (0x27, right), (0x28, low(right)), (0x25, low(left)), (0x26, left), (0x28, low(left)), (0x28, old),
+            (0x26, d.work_area()), (0x27, right), (0x26, high(right)), (0x26, d.work_area()), (0x28, old)] {
             d.press_key(code, None, &keyboard);
             assert!(d.frame(a) == wanted, "{code:#x}: {:?}", d.frame(a));
         }
@@ -1404,6 +1409,9 @@ pub fn test_windows(rounds: i32) {
     test_start(a, &messages);
     test_carry();
     caret::test(THREAD, a);
+    snap::test(a);
+    plans::test(a);
+    on(&mut |d| d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap());
     let other = open(130, 160, 0, CAPTION | VISIBLE);
     capture::test_front(THREAD, a, other);
     destroy(THREAD, THREAD, other).unwrap();
@@ -1606,6 +1614,7 @@ pub fn test_windows(rounds: i32) {
         news::start_over(d);
         d.set_bar(bar::Look::default());
         d.close_start();
+        d.close_plans();
         d.start.set(Vec::new());
         d.recolor(None);
         d.rescale(Scale::ONE).unwrap();

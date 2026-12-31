@@ -302,6 +302,8 @@ enum Action {
     Size(bool),
     /// Tropfen am Schreibstrich an oder aus
     Drops,
+    Snap,
+    Grab,
     /// Einfärben an oder aus, eine der Farben, eine eigene
     Tint(bool),
     Color(usize),
@@ -1617,7 +1619,15 @@ unsafe fn act(window: u64, action: Action) {
             repaint(window);
         }
         Action::Drops => {
-            complain(window, access::switch_drops());
+            complain(window, access::switch(access::DROPS));
+            repaint(window);
+        }
+        Action::Snap => {
+            complain(window, access::switch(access::SNAP));
+            repaint(window);
+        }
+        Action::Grab => {
+            complain(window, access::switch(access::GRAB));
             repaint(window);
         }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),
@@ -2528,6 +2538,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(tab) = rest.strip_prefix("/editor") {
         return editor::run(tab.trim());
+    }
+    if let Some(page) = search::center(rest.trim_matches('"')) {
+        return if disk::open(network::CENTER, page) { 0 } else { 1 };
     }
     let mut page = search::page(rest.trim_matches('"'));
     let path = |start: &str| rest.strip_prefix(start).map(|path| String::from(path.trim().trim_matches('"')));

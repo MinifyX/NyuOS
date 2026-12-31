@@ -1,46 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Die Fläche selbst: verschieben und vergrößern, Linien zwischen Elementen, Werkzeuge und Übersicht
-use crate::{board::{Board, Item, Kind, Place}, item::{self, soft, Paper, View}, signs, state::{Act, Drag, State, Tool}, ICON, PAINTS};
+use crate::{board::{Board, Item, Kind}, item::{self, soft, Paper, View}, signs, state::{Act, Drag, State, Tool}, ICON, PAINTS};
 use alloc::{format, vec, vec::Vec};
-use blatt::Ui;
+use blatt::{sight::{self, Sight}, Ui};
 use grafik::{is_dark, mix, plate::Shadow, sign, theme::*, tone, Canvas, Rect, Scale, Surface, TextCache, NORMAL};
 
-/// Welche Stelle links oben liegt, in 1/256 Punkten der Fläche, und wie groß alles ist, in Prozent
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sight {
-    pub x: i64,
-    pub y: i64,
-    pub zoom: i32,
-}
-pub const LEAST: i32 = 20;
-pub const MOST: i32 = 300;
-/// Abstand der Punkte im Hintergrund
-const DOTS: i32 = 28;
 pub const TOOLS: [(Tool, &[sign::Stroke], &str, u32); 6] = [(Tool::Pick, signs::ARROW, "Auswählen", 0x56), (Tool::Note, signs::PAPER, "Zettel", 0x4e), (Tool::List, signs::TASKS, "Aufgaben", 0x54),
     (Tool::Pen, signs::PENCIL, "Zeichnen", 0x50), (Tool::Picture, signs::PICTURE, "Bild oder Datei", 0x42), (Tool::Area, signs::AREA, "Bereich", 0x52)];
 
-impl Sight {
-    /// So viele echte Punkte hat ein Punkt der Fläche, in Prozent.
-    pub fn scale(&self, screen: Scale) -> Scale {
-        Scale::small(screen.percent() * self.zoom / 100)
-    }
-    /// Echte Punkte ab der Ecke der Fläche in Punkte der Fläche
-    pub fn world(&self, screen: Scale, x: i32, y: i32) -> Place {
-        let percent = i64::from(self.scale(screen).percent());
-        let to = |from: i64, at: i32| (from + i64::from(at) * 25_600 / percent).div_euclid(256) as i32;
-        (to(self.x, x), to(self.y, y))
-    }
-    fn corner(&self, scale: Scale) -> (i32, i32) {
-        let to = |value: i64| (value * i64::from(scale.percent())).div_euclid(25_600) as i32;
-        (to(self.x), to(self.y))
-    }
-    /// Zwischen zwei Lagen, `part` bis 256
-    pub fn between(self, to: Sight, part: i64) -> Sight {
-        // Vergrößern wirkt gleichmäßig, wenn die Mitte mitläuft.
-        let mix = |a: i64, b: i64| a + (b - a) * part / 256;
-        Sight { x: mix(self.x, to.x), y: mix(self.y, to.y), zoom: mix(self.zoom.into(), to.zoom.into()) as i32 }
-    }
-}
 /// Was alle Elemente zusammen einnehmen
 pub fn bounds(board: &Board, today: i32) -> Option<Rect> {
     board.items.iter().map(|item| item.area(today, None)).reduce(|a, b| a.join(&b))
@@ -48,10 +15,7 @@ pub fn bounds(board: &Board, today: i32) -> Option<Rect> {
 /// Zeigt alles in einem Feld dieser Größe, mit Platz für die Werkzeuge.
 pub fn fit(board: &Board, today: i32, (wide, high): (i32, i32)) -> Sight {
     let Some(all) = bounds(board, today) else { return Sight { x: 0, y: 0, zoom: 100 } };
-    let (room_x, room_y) = ((wide - 60).max(50), (high - 130).max(50));
-    let zoom = (room_x * 100 / all.width().max(1)).min(room_y * 100 / all.height().max(1)).clamp(LEAST, 120);
-    let start = |from: i32, length: i32, room: i32| i64::from(from) * 256 - (i64::from(30 + room / 2) * 25_600 / i64::from(zoom) - i64::from(length) * 128);
-    Sight { x: start(all.left, all.width(), room_x), y: start(all.top, all.height(), room_y), zoom }
+    Sight::fit(&all, (wide, high))
 }
 /// Wo eine Linie den Rand eines Elements trifft, auf dem Weg zu `to`. Beides in halben Punkten
 fn edge(area: &Rect, to: (i64, i64)) -> (i64, i64) {
@@ -66,15 +30,9 @@ fn middle(area: &Rect) -> (i64, i64) {
     (i64::from(area.left + area.right), i64::from(area.top + area.bottom))
 }
 fn curve(ui: &mut View, a: (i64, i64), b: (i64, i64), color: u32) {
-    let scale = i64::from(ui.canvas.scale().percent());
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let (one, two) = if dx.abs() > dy.abs() { ((a.0 + dx / 2, a.1), (b.0 - dx / 2, b.1)) } else { ((a.0, a.1 + dy / 2), (b.0, b.1 - dy / 2)) };
-    let points: Vec<_> = (0..=24i64).map(|t| {
-        let u = 24 - t;
-        let part = |a: i64, one: i64, two: i64, b: i64| (u * u * u * a + 3 * u * u * t * one + 3 * u * t * t * two + t * t * t * b) * 128 / 13_824 * scale / 100;
-        (part(a.0, one.0, two.0, b.0), part(a.1, one.1, two.1, b.1))
-    }).collect();
-    item::stroke(ui, &points, 563 * scale / 100, color);
+    sight::curve(ui, [a, one, two, b], 563, color);
     ui.canvas.dot((b.0 as i32 * 128, b.1 as i32 * 128), 4 * 256, color, 255);
 }
 /// Zeichnet alles auf einer Fläche. `faded` sagt, was gerade nicht gemeint ist.
@@ -135,27 +93,11 @@ impl State {
             self.sights[at] = Some(fit(&self.boards[at], self.today, (pane.width(), pane.height())));
         }
         let sight = self.sight();
-        let screen = ui.canvas.scale();
-        let scale = sight.scale(screen);
-        let corner = sight.corner(scale);
         ui.hit(*pane, Act::Pane);
-        self.dots(ui, pane, scale, corner);
-        let (hot, down, fill, link, sheet, lit) = (ui.hot, ui.down, ui.fill, ui.link, ui.sheet, ui.lit);
-        let depths = core::mem::take(&mut ui.depths);
-        let mut hits = vec![];
         let wanted = self.wanted();
-        let cache = &mut *ui.cache;
-        ui.canvas.zoomed(pane, scale, corner, |canvas| {
-            let mut part = Ui { canvas, cache, hits: vec![], hot, down, depths: vec![], lit, fill, link, sheet };
-            contents(&mut part, &self.boards[at], &self.paper(at), |item| wanted.as_ref().is_some_and(|wanted| !matches!(item.kind, Kind::Area(_)) && !item.has(wanted)), &self.drag);
-            hits = part.hits;
-        });
-        ui.depths = depths;
-        // Klickstellen gelten für das Fenster.
-        let to = |value: i32, corner: i32, from: i32| screen.from(scale.to(value) - corner) + from;
-        let place = |area: &Rect| Rect::new(to(area.left, corner.0, pane.left), to(area.top, corner.1, pane.top), to(area.right, corner.0, pane.left), to(area.bottom, corner.1, pane.top));
+        let hits = sight::stage(ui, pane, sight, |part| contents(part, &self.boards[at], &self.paper(at), |item| wanted.as_ref().is_some_and(|wanted| !matches!(item.kind, Kind::Area(_)) && !item.has(wanted)), &self.drag));
         if self.tool == Tool::Pick && matches!(self.drag, Drag::None) {
-            ui.hits.extend(hits.iter().map(|(area, act)| (place(area).meet(pane), *act)).filter(|hit| hit.0.width() > 0 && hit.0.height() > 0));
+            ui.hits.extend(hits);
         }
         if self.boards[at].items.is_empty() && matches!(self.drag, Drag::None) {
             let line = Rect::sized(pane.left, pane.top + pane.height() / 2 - 40, pane.width(), 30);
@@ -163,36 +105,13 @@ impl State {
             ui.middle(&NORMAL, 15, &line.moved(0, 32), "Ein Doppelklick legt einen Zettel hin.", tone(MUTED));
         }
         if let Some(item) = self.picked.and_then(|id| self.boards[at].find(id)).filter(|_| self.tool == Tool::Pick && matches!(self.drag, Drag::None) && self.writing.is_none()) {
-            let area = place(&item.area(self.today, None));
+            let area = sight.place(ui.canvas.scale(), pane, &item.area(self.today, None));
             if !area.meet(pane).is_empty() {
                 actions(ui, item, &area, pane);
             }
         }
         self.tools(ui, pane);
         self.overview(ui, at, pane, sight);
-    }
-    fn dots(&self, ui: &mut View, pane: &Rect, scale: Scale, corner: (i32, i32)) {
-        let step = i64::from(DOTS * if scale.percent() * 100 / ui.canvas.scale().percent() < 50 { 3 } else { 1 }) * i64::from(scale.percent());
-        let (color, area) = (mix(ui.sheet, tone(CONTROL), if is_dark() { 90 } else { 84 }), ui.canvas.scale().rect(pane));
-        let wide = ui.canvas.scale().line(1).max(1) as i64 + i64::from(scale.percent() > 90);
-        ui.canvas.real().rows(&area, |y, first, row| {
-            let y = i64::from(y - area.top + corner.1) * 100;
-            if y.rem_euclid(step) >= wide * 100 {
-                return;
-            }
-            // Zum ersten Punkt in der Zeile und dann in ganzen Schritten
-            let start = i64::from(first - area.left + corner.0) * 100;
-            let mut next = start.div_euclid(step) * step;
-            while next < start + row.len() as i64 * 100 {
-                for x in 0..wide {
-                    let at = (next - start).div_euclid(100) + x + i64::from((next - start).rem_euclid(100) > 0);
-                    if let Some(pixel) = usize::try_from(at).ok().and_then(|at| row.get_mut(at)) {
-                        *pixel = color;
-                    }
-                }
-                next += step;
-            }
-        });
     }
     fn tools(&self, ui: &mut View, pane: &Rect) {
         let wide = TOOLS.len() as i32 * 47 + 9;

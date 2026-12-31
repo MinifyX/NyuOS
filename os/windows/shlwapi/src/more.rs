@@ -232,3 +232,40 @@ pub unsafe extern "system" fn ConnectToConnectionPoint(target: u64, events: *con
 pub extern "system" fn AssocCreate(_: nt::Values<{ if size_of::<usize>() == 4 { 6 } else { 3 } }>) -> u32 {
     com::NOT_IMPLEMENTED
 }
+/// Nimmt die `&` heraus, die eine Taste nennen, und liefert die Taste, sonst das erste Zeichen. `&&` steht für ein echtes `&`.
+/// Mit `brackets` verschwindet auch eine Taste in Klammern, wie sie japanische Menüs hinter den Text schreiben.
+unsafe fn strip<T: Copy + PartialEq + From<u8>>(text: *mut T, brackets: bool) -> T {
+    let end = T::from(0);
+    let is = |at: *mut T, sign: u8| at.read() == T::from(sign);
+    let mut key = text.read();
+    let (mut from, mut to) = (text, text);
+    while from.read() != end {
+        // Ein `&` ganz am Ende bleibt stehen.
+        if is(from, b'&') && from.add(1).read() != end {
+            from = from.add(1);
+            if !is(from, b'&') {
+                key = from.read();
+                if brackets && to > text && is(to.sub(1), b'(') && is(from.add(1), b')') {
+                    to = to.sub(1);
+                    if to > text && is(to.sub(1), b' ') {
+                        to = to.sub(1);
+                    }
+                    from = from.add(2);
+                    continue;
+                }
+            }
+        }
+        to.write(from.read());
+        (from, to) = (from.add(1), to.add(1));
+    }
+    to.write(end);
+    key
+}
+#[bridge::export]
+pub unsafe extern "system" fn SHStripMneumonicW(text: *mut u16) -> u32 {
+    strip(text, true).into()
+}
+#[bridge::export]
+pub unsafe extern "system" fn SHStripMneumonicA(text: *mut u8) -> u32 {
+    strip(text, false).into()
+}

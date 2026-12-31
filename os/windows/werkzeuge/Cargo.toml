@@ -12,4 +12,7 @@ test = false
 nt = { path = "../../nt" }
 bridge = { path = "../bridge" }
 client = { path = "../client" }
+aufgaben = { path = "../../aufgaben" }
+xml = { path = "../../xml" }
 krypto = { path = "../../krypto" }
+regwerk = { path = "../../regwerk" }

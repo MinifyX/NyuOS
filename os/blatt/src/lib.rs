@@ -6,10 +6,13 @@ extern crate alloc;
 pub mod base;
 pub mod entry;
 pub mod menu;
+pub mod parts;
+pub mod sight;
 pub mod trace;
 pub mod ui;
 
 pub use base::{Acts, Base};
 pub use entry::Entry;
 pub use menu::{Item, Menu};
+pub use sight::Sight;
 pub use ui::Ui;

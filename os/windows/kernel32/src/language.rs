@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Namen und Nummern von Sprachen, Länder, und Zahlen so geschrieben, wie es hier üblich ist. Die Antworten sind an Windows abgelesen.
-use crate::{locale::write_names, *};
+use crate::{lands::{Field::*, Land}, locale::write_names, *};
 use alloc::{format, string::String, vec};
-use core::ptr::null;
 
 /// Bei mehreren Ländern steht vorn, was gilt, wenn nur die Sprache genannt ist.
 const KNOWN: [(u32, &str); 60] = [(0x401, "ar-SA"), (0x402, "bg-BG"), (0x403, "ca-ES"), (0x804, "zh-CN"), (0x405, "cs-CZ"), (0x406, "da-DK"),
@@ -63,6 +62,33 @@ pub unsafe extern "system" fn LCIDToLocaleName(id: u32, buffer: *mut u16, size: 
         _ => KNOWN.iter().find(|known| known.0 == id).map(|known| known.1),
     };
     name.map_or_else(|| fail(ERROR_INVALID_PARAMETER), |name| write_names(buffer, size, name))
+}
+pub fn is_known(id: u32) -> bool {
+    matches!(id, 0xc00 | UNNAMED | INVARIANT) || KNOWN.iter().any(|known| known.0 == id)
+}
+/// Zu einer Nummer die mit Land, `9` meint Englisch in den Vereinigten Staaten
+pub fn known(id: u32) -> Option<(u32, &'static str)> {
+    match id {
+        INVARIANT => Some((INVARIANT, "")),
+        1..0x400 => KNOWN.iter().copied().find(|known| known.0 & 0x3ff == id),
+        // Darüber steht nur, wie sortiert wird.
+        _ => KNOWN.iter().copied().find(|known| known.0 == id & 0xffff).or_else(|| find(ALONE.iter().find(|alone| alone.0 == id)?.1, false)),
+    }
+}
+/// Zu einem Namen. Fehlt das Land hier, gilt dieselbe Sprache in einem anderen.
+pub unsafe fn named(name: *const u16) -> Option<(u32, &'static str)> {
+    let name = read(name);
+    match find(&name, false)? {
+        (UNNAMED, _) => Some(find(name.split('-').next()?, false).filter(|found| found.0 != UNNAMED).unwrap_or((INVARIANT, ""))),
+        found => Some(found),
+    }
+}
+/// Alle mit Namen
+pub fn all() -> impl Iterator<Item = (u32, &'static str)> {
+    KNOWN.iter().copied()
+}
+pub fn german_name(id: u32) -> &'static str {
+    locale::LANGUAGE_NAMES.iter().find(|known| u32::from(known.0) == id).map_or("", |known| known.1)
 }
 /// Was von einem Namen wirklich benutzt wird
 #[bridge::export]
@@ -187,9 +213,13 @@ struct Look {
 }
 impl Look {
     const NEGATIVE: u32 = 1;
-    unsafe fn of(digits: *const Digits) -> Self {
+    /// Ohne eigene Form gilt die des Landes, bei Geld (`cash`) mit dessen Zeichen.
+    unsafe fn of(digits: *const Digits, land: &Land, cash: bool) -> Self {
         if digits.is_null() {
-            return Look { after: 2, zero: true, groups: 3, point: ",".into(), between: ".".into() };
+            let [point, between] = if cash { [MoneyPoint, MoneyBetween] } else { [Point, Between] };
+            // „3;0“ wird 3, „3;2;0“ wird 32.
+            let groups = land.get(Groups).trim_end_matches(";0").replace(';', "").parse().unwrap_or(3);
+            return Look { after: if cash { land.number(Cents) as usize } else { 2 }, zero: true, groups, point: land.get(point).into(), between: land.get(between).into() };
         }
         let digits = &*digits;
         Look { after: digits.after.min(9) as usize, zero: digits.zero != 0, groups: digits.groups, point: read(digits.point), between: read(digits.between) }
@@ -243,11 +273,11 @@ impl Look {
     }
 }
 /// Eine eigene Form und `flags` zugleich gehen nicht.
-unsafe fn number(look: *const Digits, flags: u32, value: *const u16) -> Option<(String, bool)> {
+unsafe fn number(look: *const Digits, land: &Land, cash: bool, flags: u32, value: *const u16) -> Option<(String, bool)> {
     if value.is_null() || !look.is_null() && flags != 0 {
         return None;
     }
-    Look::of(look).write(&read(value))
+    Look::of(look, land, cash).write(&read(value))
 }
 /// In den Mustern steht `1` für die Zahl und `$` für das Zeichen der Währung.
 fn fill(pattern: &str, number: &str, sign: &str) -> String {
@@ -261,29 +291,39 @@ fn fill(pattern: &str, number: &str, sign: &str) -> String {
     }
     result
 }
-#[bridge::export]
-pub unsafe extern "system" fn GetNumberFormatEx(_locale: *const u16, flags: u32, value: *const u16, look: *const Digits, buffer: *mut u16, size: i32) -> i32 {
+unsafe fn write_number(land: Option<Land>, flags: u32, value: *const u16, look: *const Digits, buffer: *mut u16, size: i32) -> i32 {
     let order = if look.is_null() { Look::NEGATIVE } else { (*look).negative };
-    let (Some((number, negative)), Some(pattern)) = (number(look, flags, value), ["(1)", "-1", "- 1", "1-", "1 -"].get(order as usize)) else {
+    let written = land.and_then(|land| number(look, &land, false, flags, value));
+    let (Some((number, negative)), Some(pattern)) = (written, ["(1)", "-1", "- 1", "1-", "1 -"].get(order as usize)) else {
         return fail(ERROR_INVALID_PARAMETER);
     };
     write_names(buffer, size, &if negative { fill(pattern, &number, "") } else { number })
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetNumberFormatW(_locale: u32, flags: u32, value: *const u16, look: *const Digits, buffer: *mut u16, size: i32) -> i32 {
-    GetNumberFormatEx(null(), flags, value, look, buffer, size)
+pub unsafe extern "system" fn GetNumberFormatEx(locale: *const u16, flags: u32, value: *const u16, look: *const Digits, buffer: *mut u16, size: i32) -> i32 {
+    write_number(Land::with_name(locale), flags, value, look, buffer, size)
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetCurrencyFormatEx(_locale: *const u16, flags: u32, value: *const u16, look: *const Money, buffer: *mut u16, size: i32) -> i32 {
+pub unsafe extern "system" fn GetNumberFormatW(locale: u32, flags: u32, value: *const u16, look: *const Digits, buffer: *mut u16, size: i32) -> i32 {
+    write_number(Land::of(locale), flags, value, look, buffer, size)
+}
+unsafe fn write_money(land: Option<Land>, flags: u32, value: *const u16, look: *const Money, buffer: *mut u16, size: i32) -> i32 {
     const POSITIVE: [&str; 4] = ["$1", "1$", "$ 1", "1 $"];
     const NEGATIVE: [&str; 16] = ["($1)", "-$1", "$-1", "$1-", "(1$)", "-1$", "1-$", "1$-", "-1 $", "-$ 1", "1 $-", "$ 1-", "$ -1", "1- $", "($ 1)", "(1 $)"];
-    let (positive, negative, sign) = if look.is_null() { (3, 8, "€".into()) } else { ((*look).positive, (*look).digits.negative, read((*look).sign)) };
-    let Some((number, below)) = number(look.cast(), flags, value) else { return fail(ERROR_INVALID_PARAMETER) };
+    let Some(land) = land else { return fail(ERROR_INVALID_PARAMETER) };
+    let (positive, negative, sign) = if look.is_null() { (land.number(Positive), land.number(Negative), land.get(Sign).into()) } else {
+        ((*look).positive, (*look).digits.negative, read((*look).sign))
+    };
+    let Some((number, below)) = number(look.cast(), &land, true, flags, value) else { return fail(ERROR_INVALID_PARAMETER) };
     let pattern = if below { NEGATIVE.get(negative as usize) } else { POSITIVE.get(positive as usize) };
     let Some(pattern) = pattern else { return fail(ERROR_INVALID_PARAMETER) };
     write_names(buffer, size, &fill(pattern, &number, &sign))
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetCurrencyFormatW(_locale: u32, flags: u32, value: *const u16, look: *const Money, buffer: *mut u16, size: i32) -> i32 {
-    GetCurrencyFormatEx(null(), flags, value, look, buffer, size)
+pub unsafe extern "system" fn GetCurrencyFormatEx(locale: *const u16, flags: u32, value: *const u16, look: *const Money, buffer: *mut u16, size: i32) -> i32 {
+    write_money(Land::with_name(locale), flags, value, look, buffer, size)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrencyFormatW(locale: u32, flags: u32, value: *const u16, look: *const Money, buffer: *mut u16, size: i32) -> i32 {
+    write_money(Land::of(locale), flags, value, look, buffer, size)
 }

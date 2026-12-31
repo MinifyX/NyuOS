@@ -12,6 +12,7 @@ Jede Angabe ist ein Schritt:
   !X,Y*N     N schnelle Klicks, danach geht es sofort weiter
   ?X,Y       Rechtsklick
   >X,Y>X,Y   mit gedrückter Maustaste ziehen, auch über mehrere Stellen
+  >X,Y>X,Y!  dasselbe, aber die Taste bleibt unten, und . lässt sie los
   <X,Y<X,Y   Maus ohne Taste bewegen, auch über mehrere Stellen
   &DX,DY     Maus um so viele Punkte weiter, auch auf den zweiten Bildschirm. Mit ! dahinter klickt sie dort.
   @DATEI     Bildschirmfoto als PNG
@@ -86,7 +87,7 @@ def main(steps):
         begin = len(text())
         console = False
         for step in steps:
-            if not console and step != "offen" and step[0] not in "@!%?<>=~+^&":
+            if not console and step != "offen" and step[0] not in "@!%?<>=~+^&.":
                 # Der erste Befehl öffnet die Konsole über das Startmenü.
                 run.type_keys(PORT, "meta_l down ret")
                 time.sleep(0.5)
@@ -121,15 +122,18 @@ def main(steps):
                     mouse.button(True)
                     mouse.button(False)
                 time.sleep(0.8)
+            elif step == ".":
+                run.Mouse(PORT, False, (0, 0), screen).button(False)
+                time.sleep(0.8)
             elif step[0] in "<>":
                 mouse = run.Mouse(PORT, False, (0, 0), screen)
-                places = [tuple(map(int, place.split(","))) for place in step[1:].split(step[0])]
+                places = [tuple(map(int, place.split(","))) for place in step[1:].rstrip("!").split(step[0])]
                 # Kleine Schritte wie bei einer echten Maus
                 way = [places[0]]
                 for (ax, ay), (bx, by) in zip(places, places[1:]):
                     way += [(ax + (bx - ax) * i // 20, ay + (by - ay) * i // 20) for i in range(1, 21)]
                 if step[0] == ">":
-                    mouse.drag(*way)
+                    mouse.drag(*way, hold=step.endswith("!"))
                 else:
                     for place in way:
                         mouse.move(*place)

@@ -54,6 +54,131 @@ extern "system" {
     fn QueueUserAPC(work: unsafe extern "system" fn(nt::Word), thread: nt::Word, value: nt::Word) -> u32;
     fn Sleep(time: u32);
 }
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn IsValidLocale(locale: u32, flags: u32) -> i32;
+    fn SetThreadDescription(thread: nt::Word, name: *const u16) -> u32;
+    fn GetThreadDescription(thread: nt::Word, name: *mut *mut u16) -> u32;
+    fn LocalFree(memory: *mut u16) -> nt::Word;
+    fn Beep(frequency: u32, time: u32) -> i32;
+    fn GetTickCount64() -> nt::Full;
+}
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "crypt32", kind = "raw-dylib")]
+extern "system" {
+    fn CertOpenStore(provider: nt::Word, encoding: u32, crypt: nt::Word, flags: u32, about: *const u16) -> nt::Word;
+    fn CertControlStore(store: nt::Word, flags: u32, what: u32, about: *const nt::Word) -> i32;
+    fn CertCloseStore(store: nt::Word, flags: u32) -> i32;
+}
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLocaleInfoEx(name: *const u16, kind: u32, buffer: *mut u16, size: i32) -> i32;
+    fn GetLocaleInfoW(locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32;
+    fn GetDateFormatEx(name: *const u16, flags: u32, time: *const [u16; 8], format: *const u16, buffer: *mut u16, size: i32, calendar: *const u16) -> i32;
+    fn GetTimeFormatEx(name: *const u16, flags: u32, time: *const [u16; 8], format: *const u16, buffer: *mut u16, size: i32) -> i32;
+    fn GetNumberFormatEx(name: *const u16, flags: u32, value: *const u16, look: nt::Word, buffer: *mut u16, size: i32) -> i32;
+    fn GetCurrencyFormatEx(name: *const u16, flags: u32, value: *const u16, look: nt::Word, buffer: *mut u16, size: i32) -> i32;
+}
+/// Datum, Uhrzeit, Zahlen und Geld, wie man sie anderswo schreibt
+unsafe fn lands(out: &mut String) {
+    let mut buffer = [0u16; 128];
+    let to = buffer.as_mut_ptr();
+    let text = |count: i32| if count == 0 { format!("Fehler {}", GetLastError()) } else {
+        // Manche schreiben das Leerzeichen so, dass dort keine Zeile umbricht.
+        String::from_utf16_lossy(core::slice::from_raw_parts(to, count as usize - 1)).replace(['\u{a0}', '\u{202f}'], " ")
+    };
+    // Dienstag, 4. März 2025, 15:06:07
+    let time = [2025, 3, 2, 4, 15, 6, 7, 0];
+    let (number, below) = (crate::wide("1234567.891"), crate::wide("-1234.5"));
+    for name in ["", "en-US", "en-GB", "fr-FR", "it-IT", "sv-SE", "pl-PL", "ja-JP", "fr", "a"] {
+        let place = crate::wide(name);
+        let place = place.as_ptr();
+        *out += &format!("Land „{name}“:");
+        for kind in [3, 0x15, 0x5a, 0x67, 0xc, 0xd, 0xe, 0x1d, 0x1e, 0x21, 0x23, 0x25, 0x28, 0x2a, 0x38, 0x46, 0x100c, 0x100d, 0x1001, 0x1007, 0x2000_0001, 0x9999] {
+            SetLastError(0);
+            let count = GetLocaleInfoEx(place, kind | 0x8000_0000, to, 128);
+            *out += &if kind == 0x2000_0001 && count != 0 { format!(" {:x}/{count}", to.cast::<u32>().read_unaligned()) } else { format!(" {}", text(count)) };
+        }
+        *out += "\n";
+        let null = core::ptr::null();
+        let own = crate::wide("ddd, d. MMM yy, dddd MMMM");
+        for flags in [1, 2, 8] {
+            *out += &format!("  {}", text(GetDateFormatEx(place, flags, &time, null, to, 128, null)));
+        }
+        *out += &format!("  {}", text(GetDateFormatEx(place, 0, &time, own.as_ptr(), to, 128, null)));
+        for flags in [0, 1, 2, 4, 8] {
+            *out += &format!("  {}", text(GetTimeFormatEx(place, flags, &time, null, to, 128)));
+        }
+        *out += "\n";
+        for value in [&number, &below] {
+            *out += &format!("  {}", text(GetNumberFormatEx(place, 0, value.as_ptr(), 0, to, 128)));
+            *out += &format!("  {}", text(GetCurrencyFormatEx(place, 0, value.as_ptr(), 0, to, 128)));
+        }
+        *out += "\n";
+    }
+    // Gebeugt wird der Monat nur direkt neben dem Tag.
+    let place = crate::wide("pl-PL");
+    for picture in ["d yyyy MMMM", "MMMM dddd d", "MMMM 'x' d", "d 'x' MMMM", "d MMMM ddd", "d MMM MMMM", "MMMM, d", "MMMM dd", "MMMM d yyyy MMMM", "MMMM yyyy", "MMMM MMMM d", "d MMMM MMMM"] {
+        let own = crate::wide(picture);
+        *out += &format!("Muster „{picture}“: {}\n", text(GetDateFormatEx(place.as_ptr(), 0, &time, own.as_ptr(), to, 128, core::ptr::null())));
+    }
+    for name in ["bg-BG", "da-DK", "el-GR", "es-ES", "ru-RU", "th-TH", "uk-UA", "lt-LT", "vi-VN", "hi-IN", "zh-TW", "ko-KR"] {
+        let place = crate::wide(name);
+        *out += &format!("Namen „{name}“:");
+        for kind in (0x2a..0x50).filter(|kind| kind % 3 == 0) {
+            let count = GetLocaleInfoEx(place.as_ptr(), kind | 0x8000_0000, to, 128);
+            *out += &format!(" {}", text(count));
+        }
+        *out += "\n";
+    }
+    for locale in [9, 0x409, 0x40c, 0x4ff, 0x12_3456] {
+        SetLastError(0);
+        *out += &format!("Nummer {locale:x}: {}\n", text(GetLocaleInfoW(locale, 0x5c, to, 128)));
+    }
+}
+/// Sprachen, Namen von Threads, ein Ton und Speicher für Zertifikate
+unsafe fn trifles(out: &mut String) {
+    lands(out);
+    for locale in [0, 0x400, 0x800, 0x407, 0x409, 7, 9, 0x7f, 0x4_0407, 0xffff, 0x4ff, 0x1400] {
+        SetLastError(0);
+        *out += &format!("Sprache {locale:x}: {} {} {}\n", IsValidLocale(locale, 1), IsValidLocale(locale, 3), GetLastError());
+    }
+    let own = GetCurrentThread();
+    let name = |thread: nt::Word| {
+        let mut name = core::ptr::null_mut();
+        let answer = GetThreadDescription(thread, &mut name);
+        let text = if name.is_null() { String::from("nichts") } else { String::from_utf16_lossy(core::slice::from_raw_parts(name, (0..).take_while(|&at| *name.add(at) != 0).count())) };
+        LocalFree(name);
+        format!("{answer:x} „{text}“")
+    };
+    let mut line = |what: &str, text: String| *out += &format!("Thread {what}: {text}\n");
+    line("benennen", format!("{:x}", SetThreadDescription(own, crate::wide("Prüfer").as_ptr())));
+    line("heißt", name(own));
+    line("ohne Namen", format!("{:x}", SetThreadDescription(own, core::ptr::null())));
+    line("hieß", name(own));
+    line("falsch", format!("{:x} {}", SetThreadDescription(0x1_2344, crate::wide("x").as_ptr()), name(0x1_2344)));
+    let start = GetTickCount64();
+    let done = Beep(440, 60);
+    let time = GetTickCount64() - start;
+    *out += &format!("Ton: {done} {} {}\n", time >= 40, Beep(440, 0));
+    let my = crate::wide("MY");
+    // CERT_SYSTEM_STORE_CURRENT_USER und nur lesen
+    for (what, store) in [("eigen", CertOpenStore(2, 0, 0, 0, core::ptr::null())), ("System", CertOpenStore(10, 0, 0, 0x1_8000, my.as_ptr()))] {
+        let mut answers = Vec::new();
+        for control in [0, 1, 3, 4, 6] {
+            SetLastError(0);
+            let done = CertControlStore(store, 0, control, core::ptr::null());
+            answers.push(if done == 0 { GetLastError() } else { 0 });
+        }
+        *out += &format!("Zertifikate {what}: {answers:?}\n");
+        CertCloseStore(store, 0);
+    }
+}
 #[repr(C)]
 struct Flash {
     size: u32,
@@ -298,5 +423,6 @@ pub unsafe fn run() -> String {
     SetLastError(0);
     let done = FlashWindow(1, 1);
     out += &format!("Aufmerksam: {done} {}\n", GetLastError());
+    trifles(&mut out);
     out
 }

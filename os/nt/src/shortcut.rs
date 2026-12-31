@@ -97,6 +97,12 @@ pub enum Act {
     ShotWindow,
     /// Das kleine Feld von „Ideen“ zum schnellen Festhalten
     Note,
+    /// Das Fenster vorn bleibt über allen anderen, noch einmal gedrückt nicht mehr.
+    Pin,
+    /// Farbpipette für den ganzen Bildschirm
+    Dropper,
+    /// Karte mit fertigen Aufteilungen für das Fenster vorn
+    Plans,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -138,7 +144,7 @@ const fn more(act: Act, name: &'static str, group: Group) -> Action {
 }
 use Group::{Console, Explorer, Programs, Setup, System, Watch, Windows};
 /// In Datei und Aufruf heißen die Aktionen nach ihrer Stelle hier. Neue kommen nach hinten, sonst täte ein umgelegtes Kürzel etwas anderes.
-pub static ACTIONS: [Action; 69] = [
+pub static ACTIONS: [Action; 72] = [
     one(Act::Lock, "Sperren", System),
     one(Act::Files, "Dateien", Programs),
     one(Act::Settings, "Einstellungen", Programs),
@@ -208,6 +214,9 @@ pub static ACTIONS: [Action; 69] = [
     one(Act::ShotScreen, "Bildschirm aufnehmen", System),
     one(Act::ShotWindow, "Fenster aufnehmen", System),
     one(Act::Note, "Festhalten", System),
+    one(Act::Pin, "Immer vorn", Windows),
+    one(Act::Dropper, "Farbe aufnehmen", System),
+    one(Act::Plans, "Fenster aufteilen", Windows),
 ];
 
 /// Was ab Werk wo liegt. Hat eine Aktion mehrere, nennen Menüs das erste.
@@ -227,6 +236,9 @@ static WINDOWS: &Table = &[
     (Act::ShotScreen, START, 0x2c),
     (Act::ShotWindow, ALT, 0x2c),
     (Act::Note, START | SHIFT, b'N'),
+    (Act::Pin, START | CONTROL, b'T'),
+    (Act::Dropper, START | SHIFT, b'C'),
+    (Act::Plans, START, b'Z'),
     (Act::Files, START, b'E'),
     (Act::Settings, START, b'I'),
     (Act::Access, START, b'U'),
@@ -273,6 +285,9 @@ static MAC: &Table = &[
     (Act::ShotScreen, START | SHIFT, b'3'),
     (Act::ShotWindow, ALT, 0x2c),
     (Act::Note, ALT | START, b'N'),
+    (Act::Pin, CONTROL | START, b'T'),
+    (Act::Dropper, CONTROL | START, b'C'),
+    (Act::Plans, CONTROL | START, b'Z'),
     (Act::Files, ALT | START, 0x20),
     (Act::Access, ALT | START, 0x74),
     (Act::Monitor, ALT | START, 0x1b),

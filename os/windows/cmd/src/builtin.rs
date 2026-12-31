@@ -8,7 +8,7 @@ pub const ABOUT: &str = "Führt Befehle und Skripte aus.\r\n\r\ncmd [/c | /k] [/
     /c  führt den Befehl aus und endet\r\n/k  führt den Befehl aus und wartet auf weitere\r\n\
     /s  entfernt immer das erste und das letzte Anführungszeichen\r\n/q  zeigt Befehle aus Skripten nicht an\r\n\
     /u  schreibt in Dateien und Leitungen UTF-16\r\n/v  setzt ein, was zwischen Ausrufezeichen steht\r\n";
-const NAMES: [&str; 47] = ["assoc", "break", "call", "cd", "chdir", "cls", "color", "copy", "date", "del", "dir", "echo", "endlocal", "erase", "exit",
+pub const NAMES: [&str; 47] = ["assoc", "break", "call", "cd", "chdir", "cls", "color", "copy", "date", "del", "dir", "echo", "endlocal", "erase", "exit",
     "ftype", "goto", "keys", "md", "mkdir", "mklink", "move", "path", "pause", "popd", "prompt", "pushd", "rd", "rem", "ren", "rename", "rmdir", "set",
     "setlocal", "shift", "start", "time", "title", "type", "ver", "verify", "vol", "else", "in", "do", "if", "for"];
 /// Setzen `errorlevel` auf 0, wenn sie gelingen

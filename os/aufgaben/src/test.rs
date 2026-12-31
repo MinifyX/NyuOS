@@ -100,7 +100,7 @@ fn compare() {
             _ => When::Weekdays { weeks: below(31) as u8 + 1, days: below(127) as u8 + 1, months: 0x1ffe },
         };
         let repeat = (below(2) == 0).then(|| (3600 * (below(5) + 1), (below(2) == 0).then(|| 3600 * (below(60) + 5))));
-        let trigger = Trigger { when, enabled: true, start: Some(Moment { seconds: start, zone: None }), end: None, delay: 0, repeat };
+        let trigger = Trigger { when, enabled: true, start: Some(Moment { seconds: start, zone: None }), end: None, delay: 0, random: 0, repeat };
         let after = start + (below(200) - 20) * 3600;
         let Some(found) = trigger.next(after, 0) else { continue };
         let first = start / DAY;
@@ -114,4 +114,45 @@ fn compare() {
         let slow = (1..24 * 400).map(|hours| after + hours * 3600).find(|&time| hit(time));
         assert_eq!(slow, Some(found), "{trigger:?} nach {}", show(after));
     }
+}
+/// Was das Admin Center schreibt, liest sich genauso wieder ein, und Unbekanntes bleibt stehen.
+#[test]
+fn edits() {
+    let every = |plan, change_: edit::Change| words::when(&Task::read(&edit::change(&edit::fresh(), &[edit::Change::Start(plan, None), change_, edit::Change::User("S-1-5-18"), edit::Change::Command("a", "", "")]).unwrap()).unwrap(), 0);
+    assert_eq!(every(Plan::Once(at("2026-12-31T20:00:00")), edit::Change::Repeat(900)), "Alle 15 Minuten");
+    assert_eq!(every(Plan::Daily(at("2026-12-31T20:00:00")), edit::Change::Every(3)), "Alle 3 Tage um 20:00");
+    use edit::{change, fresh, Change::*, Plan, IDLE, NETWORK, OWN, POWER};
+    let start = at("2026-12-31T20:00:00");
+    let me = Some("S-1-5-21-0-0-0-1000");
+    for (plan, when) in [(Plan::Once(start), When::Once), (Plan::Daily(start), When::Daily { every: 1 }), (Plan::Weekly(start, 0b100_0010), When::Weekly { every: 1, days: 0b100_0010 }),
+        (Plan::Monthly(start, 15), When::Monthly { days: 1 << 15, months: 0x1ffe }), (Plan::Logon, When::Logon(me.map(String::from))), (Plan::Boot, When::Boot), (Plan::Idle, When::Idle)] {
+        let text = change(&fresh(), &[Start(plan, me), Command(r"C:\a & b.exe", "/x <y>", ""), Switch(NETWORK, true), Highest(true)]).unwrap();
+        let task = Task::read(&text).unwrap_or_else(|problem| panic!("{problem:?} {text}"));
+        assert_eq!(task.triggers.len(), 1);
+        assert_eq!(task.triggers[0].when, when, "{text}");
+        assert!(task.commands == [super::Command { path: r"C:\a & b.exe".into(), arguments: "/x <y>".into(), folder: "".into() }] && task.network && task.highest && !task.idle && !task.power && task.catch_up && task.source == OWN);
+        let again = Task::read(&change(&text, &[Switch(IDLE, true), Switch(POWER, true), Start(Plan::Boot, None)]).unwrap()).unwrap();
+        assert!(again.idle && again.power && again.triggers[0].when == When::Boot && again.triggers.len() == 1 && again.commands == task.commands);
+    }
+    let text = task("<IdleTrigger/>").replace("<Actions>", "<Settings><Priority>4</Priority><RestartOnFailure><Interval>PT5M</Interval><Count>3</Count></RestartOnFailure><IdleSettings><WaitTimeout>PT2H</WaitTimeout></IdleSettings></Settings><Actions>");
+    let read = Task::read(&change(&text, &[Switch(NETWORK, true)]).unwrap()).unwrap();
+    assert!(read.retry == Some((3, 300)) && read.patience == 7200 && read.network && change(&text, &[]).unwrap().contains("<Priority>4</Priority>"));
+}
+#[test]
+fn said() {
+    let when = |triggers: &str| words::when(&Task::read(&task(triggers)).unwrap(), 3600);
+    let by = |inner: &str| when(&alloc::format!("<CalendarTrigger><StartBoundary>2026-01-05T08:05:00</StartBoundary>{inner}</CalendarTrigger>"));
+    let week = |days: &str| by(&alloc::format!("<ScheduleByWeek><WeeksInterval>1</WeeksInterval><DaysOfWeek>{days}</DaysOfWeek></ScheduleByWeek>"));
+    assert_eq!(by("<ScheduleByDay/>"), "Täglich um 08:05");
+    assert_eq!(by("<RandomDelay>PT2H</RandomDelay><ScheduleByDay/>"), "Täglich um 08:05, bis 2 Std. später");
+    assert_eq!(by("<Repetition><Interval>PT1H</Interval><Duration>P1D</Duration></Repetition><ScheduleByDay/>"), "Jede Stunde");
+    assert_eq!(week("<Sunday/>"), "Sonntags um 08:05");
+    assert_eq!(week("<Sunday/><Monday/>"), "Mo, So um 08:05");
+    assert_eq!(when("<LogonTrigger/><IdleTrigger/>"), "Beim Anmelden und 1 weitere");
+    assert_eq!(when(""), "Nur von Hand");
+    let now = at("2026-12-31T12:00:00");
+    for (time, text) in [("2026-12-31T11:59:30", "Gerade eben"), ("2026-12-30T23:10:00", "Gestern, 23:10"), ("2027-01-01T03:00:00", "Morgen, 03:00"), ("2026-12-27T03:00:00", "27.12., 03:00"), ("2025-12-27T03:00:00", "27.12.2025")] {
+        assert_eq!(words::moment(at(time), now), text);
+    }
+    assert_eq!((words::moment(0, now), words::code(2), words::code(0x8007_0002)), ("Noch nie".into(), "2".into(), "0x80070002".into()));
 }

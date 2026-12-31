@@ -10,6 +10,7 @@ NyuOS ist selbst geschrieben und benutzt keine fremden Bausteine im Kernel. Ein 
 | `os/grafik/schrift` | Schriften und Emojis | UwU Sans und UwU Console nach Atkinson Hyperlegible, Noto Sans, Noto Sans CJK, Noto Emoji | SIL Open Font License 1.1, Texte liegen daneben |
 | `os/daten` | Gerätenamen und Zertifikate | siehe [Liste](https://github.com/MinifyX/NyuOS/blob/main/os/daten/README.md) | steht dort je Datei |
 | `os/nt` | Tastaturen | Unicode | Unicode-Lizenz, `os/nt/LICENSE-Unicode.txt` |
+| `os/windows/kernel32/laender` | Wie andere Länder Datum, Uhrzeit, Zahlen und Geld schreiben | Unicode CLDR 48 | Unicode-3.0, `LICENSE-Unicode.txt` liegt daneben |
 | `os/fremd` | Prüfprogramme für die Tests, nicht Teil von NyuOS | siehe [Liste](https://github.com/MinifyX/NyuOS/blob/main/os/fremd/README.md) | steht dort je Programm |
 
 Alles andere steht unter [GPL-2.0-or-later](https://github.com/MinifyX/NyuOS/blob/main/LICENSE).

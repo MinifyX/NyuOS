@@ -22,7 +22,7 @@ pub struct Face {
     /// Die wievielte sie ist, damit man von ihr zum Objekt zurückfindet
     at: usize,
 }
-pub const FACES: usize = 3;
+pub const FACES: usize = 7;
 /// Beschreibung einer Art von Objekten
 pub struct Class {
     /// Leer, wenn es keinen verrät
@@ -47,10 +47,18 @@ pub struct Head {
 }
 unsafe impl Sync for Head {}
 impl Head {
-    /// `tables`: je Schnittstelle ihre Tabelle, 0 für keine
-    pub const fn new(class: &'static Class, tables: [*const (); FACES]) -> Self {
-        let [a, b, c] = tables;
-        Head { faces: [Face { table: a, at: 0 }, Face { table: b, at: 1 }, Face { table: c, at: 2 }], count: AtomicU32::new(1), class, helper: AtomicU64::new(0), weak: AtomicU64::new(0) }
+    /// `tables`: je Schnittstelle ihre Tabelle, 0 für keine. Es dürfen auch weniger als `FACES` sein.
+    pub const fn new<const N: usize>(class: &'static Class, tables: [*const (); N]) -> Self {
+        let mut faces = [const { Face { table: null(), at: 0 } }; FACES];
+        let mut at = 0;
+        while at < N {
+            faces[at] = Face { table: tables[at], at };
+            at += 1;
+        }
+        Head { faces, count: AtomicU32::new(1), class, helper: AtomicU64::new(0), weak: AtomicU64::new(0) }
+    }
+    pub fn is(&self, class: &'static Class) -> bool {
+        core::ptr::eq(self.class, class)
     }
     pub fn face(&self, at: usize) -> u64 {
         &raw const self.faces[at] as u64

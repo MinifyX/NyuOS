@@ -2,7 +2,7 @@
 //! Wie die Elemente auf einer Fläche aussehen, gerechnet in den Punkten der Fläche
 use crate::{board::{Item, Kind, Place, Task}, date::{self, Day}, picture::Picture, signs, state::{Act, Spot, Target}, text::{self, Look, Pen, HEAD, NOTE, SMALL, TASK, TITLE}, COLOR};
 use alloc::{collections::BTreeMap, format, string::String, vec::Vec};
-use blatt::{trace::trace, Ui};
+use blatt::{sight::stroke, Ui};
 use grafik::{is_dark, mix, plate::Shadow, sign, theme::*, tone, Color, Rect, BOLD, NORMAL};
 
 pub type View<'a, 'b> = Ui<'a, 'b, Act>;
@@ -300,14 +300,4 @@ pub fn drawing(ui: &mut View, points: &[Place], (x, y): Place, color: Color) {
 /// Schwarz gezeichnetes wäre im Dunkeln nicht zu sehen.
 fn tone_of(color: Color) -> Color {
     if color == INK { tone(INK) } else { color }
-}
-/// `points` und `wide` in 1/256 echten Punkten. Belegt nur so viel Speicher, wie die Linie Platz braucht.
-pub fn stroke(ui: &mut View, points: &[(i64, i64)], wide: i64, color: Color) {
-    let around = |value: fn(&(i64, i64)) -> i64| (points.iter().map(value).min().unwrap_or(0) - wide, points.iter().map(value).max().unwrap_or(0) + wide);
-    let ((left, right), (top, bottom)) = (around(|point| point.0), around(|point| point.1));
-    let area = Rect::new((left >> 8) as i32 - 1, (top >> 8) as i32 - 1, (right >> 8) as i32 + 2, (bottom >> 8) as i32 + 2).meet(&ui.canvas.real().visible());
-    if !area.is_empty() {
-        let points: Vec<_> = points.iter().map(|&point| Some(point)).collect();
-        trace(ui.canvas, &area, &points, wide.max(200), color);
-    }
 }

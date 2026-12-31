@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was alle brauchen: Angaben zerlegen, schreiben, Muster vergleichen
-use crate::{files, lines, registry, services, sys, system};
+use crate::{files, lines, registry, services, sys, system, tasks};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 
 /// Eine Angabe. Stand sie in Anführungszeichen, ist sie nie ein Schalter.
@@ -73,7 +73,7 @@ pub fn grouped(number: u64) -> String {
     text
 }
 
-pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 16] = [
+pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 18] = [
     ("attrib", files::attrib, "attrib [+r | -r] [+a | -a] [+s | -s] [+h | -h] [DATEI] [/s] [/d]\r\nZeigt oder ändert Merkmale: r schreibgeschützt, a geändert, s System, h versteckt."),
     ("find", lines::find, "find [/v] [/c] [/n] [/i] \"TEXT\" [DATEI …]\r\nZeigt Zeilen mit diesem Text. /v ohne ihn, /c nur zählen, /n mit Nummer, /i Groß und klein egal."),
     ("findstr", lines::findstr, "findstr [/b] [/e] [/l | /r] [/s] [/i] [/x] [/v] [/n] [/m] [/o] [/c:TEXT] [/g:DATEI] TEXTE [DATEI …]\r\nZeigt Zeilen, die zu einem der Muster passen. Wörter trennt ein Leerzeichen, /c: nimmt alles als ein Muster."),
@@ -82,13 +82,19 @@ pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 16] = [
     ("net", services::net, "net start [DIENST]\r\nnet stop DIENST\r\nZeigt, startet oder beendet Dienste.\r\n\r\n\
         net use\r\nnet use [X: | *] \\\\RECHNER\\FREIGABE [KENNWORT | *] [/user:NAME] [/persistent:yes | no]\r\nnet use X: | \\\\RECHNER\\FREIGABE | * /delete [/y]\r\nnet view \\\\RECHNER\r\n\
         Verbindet Ordner auf anderen Rechnern, trennt sie oder zeigt, was es dort gibt. Ein Laufwerk ist nach dem Anmelden wieder da, außer mit /persistent:no."),
-    ("reg", registry::reg, "reg query SCHLÜSSEL [/v NAME | /ve] [/s]\r\nreg add SCHLÜSSEL [/v NAME | /ve] [/t ART] [/d INHALT] [/f]\r\nreg delete SCHLÜSSEL [/v NAME | /ve | /va] [/f]"),
+    ("reg", registry::reg, "reg query SCHLÜSSEL [/v NAME | /ve] [/s]\r\nreg add SCHLÜSSEL [/v NAME | /ve] [/t ART] [/d INHALT] [/f]\r\nreg delete SCHLÜSSEL [/v NAME | /ve | /va] [/f]\r\nreg import DATEI\r\nreg export SCHLÜSSEL DATEI [/y]"),
     ("sc", services::sc, "sc query | queryex [DIENST] [type= service | driver | all | own | share] [state= active | inactive | all] [group= GRUPPE]\r\n\
         sc create | config DIENST [binPath= PROGRAMM] [type= own | share] [start= auto | delayed-auto | demand | disabled] [error= normal | ignore | severe | critical]\r\n\
         \x20   [depend= DIENST/DIENST] [obj= KONTO] [DisplayName= NAME] [group= GRUPPE]\r\n\
         sc start DIENST [ANGABEN …]\r\nsc stop | pause | continue | interrogate | delete DIENST\r\nsc control DIENST NUMMER\r\n\
         sc description DIENST TEXT\r\nsc failure DIENST reset= SEKUNDEN actions= restart/60000/run/1000 [command= BEFEHL]\r\nsc failureflag DIENST 0 | 1\r\n\
         sc qc | qdescription | qfailure | enumdepend | getdisplayname | getkeyname DIENST"),
+    ("schtasks", tasks::schtasks, "schtasks /query [/tn NAME] [/fo table | list | csv] [/nh] [/v] [/xml]\r\n\
+        schtasks /create /tn NAME /tr PROGRAMM /sc minute | hourly | daily | weekly | monthly | once | onlogon | onstart | onidle\r\n\
+        \x20   [/mo ANZAHL] [/d TAGE] [/st 20:00] [/sd 31.12.2026] [/ru SYSTEM] [/rl limited | highest] [/f]\r\n\
+        schtasks /create /tn NAME /xml DATEI [/f]\r\nschtasks /run /tn NAME [/i]\r\nschtasks /end /tn NAME\r\nschtasks /change /tn NAME [/tr PROGRAMM] [/enable | /disable]\r\n\
+        schtasks /delete /tn NAME [/f]\r\nZeigt, plant, startet und löscht Aufgaben. /i startet auch, wenn die Bedingungen gerade nicht passen."),
+    ("setx", registry::setx, "setx NAME WERT [/m]\r\nsetx NAME /k SCHLÜSSEL\\WERT [/m]\r\nSpeichert eine Umgebungsvariable für dein Konto, mit /m für den ganzen PC. Sie gilt für Programme, die du danach öffnest."),
     ("shutdown", system::shutdown, "shutdown /s | /r | /l [/t SEKUNDEN]\r\nshutdown /a bricht ab. /s aus, /r neu starten, /l abmelden."),
     ("sort", lines::sort, "sort [/r] [/+SPALTE] [/unique] [DATEI] [/o DATEI]\r\nSortiert Zeilen."),
     ("taskkill", system::taskkill, "taskkill [/f] [/t] /pid NUMMER | /im NAME\r\nBeendet Programme. /t auch alles, was sie gestartet haben."),

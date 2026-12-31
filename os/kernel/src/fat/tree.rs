@@ -1481,13 +1481,7 @@ impl Volume {
     fn text_value(self: &Arc<Self>, path: &str, who: Option<&Token>) -> Option<String> {
         const LONGEST: u32 = 4 + 2 * 1024;
         let (file, ..) = self.open(&wide(path), who, &Request { access: FILE_READ_DATA, ..Request::reading() }).ok()?;
-        let data = if file.size() <= LONGEST { file.load().ok()? } else { return None };
-        let (kind, text) = data.split_at_checked(4)?;
-        if kind != TEXT.to_le_bytes() && kind != EXPAND.to_le_bytes() {
-            return None;
-        }
-        let units: Vec<u16> = text.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).take_while(|&unit| unit != 0).collect();
-        Some(String::from_utf16_lossy(&units))
+        text_of(&if file.size() <= LONGEST { file.load().ok()? } else { return None })
     }
     /// Legt so einen Wert an, den Schlüssel gibt es schon.
     fn set_text_value(self: &Arc<Self>, path: &str, kind: u32, text: &str) -> Result<(), Status> {
@@ -1593,6 +1587,38 @@ pub fn make_home(name: &str, owner: &Sid) -> Result<(), Status> {
 /// Ein Text aus der Registry auf C:, `path` mit Laufwerk
 pub fn text_value(path: &str, who: Option<&Token>) -> Option<String> {
     system().ok()?.text_value(path.get(2..)?, who)
+}
+/// Alle Texte in einem Schlüssel, nach Namen geordnet. Zu viele oder zu lange zählen nicht.
+pub fn text_values(key: &str, who: Option<&Token>) -> Vec<(String, String)> {
+    const MOST: usize = 256;
+    const LONGEST: u32 = 4 + 2 * 32768;
+    let mut names = Vec::new();
+    let Ok((folder, ..)) = open_as(&wide(key), who, &Request::reading()) else { return Vec::new() };
+    let _ = folder.list(|name, entry| {
+        if let ([61, rest @ ..], false) = (name.text(), entry.directory()) {
+            names.push(rest.to_vec());
+        }
+        names.len() == MOST
+    });
+    let mut all: Vec<(String, String)> = names.into_iter().filter_map(|name| {
+        let path = format!(r"{key}\={}", String::from_utf16_lossy(&name));
+        let (file, ..) = open_as(&wide(&path), who, &Request { access: FILE_READ_DATA, ..Request::reading() }).ok()?;
+        let text = text_of(&(file.size() <= LONGEST).then(|| file.load().ok()).flatten()?)?;
+        let mut clear = Vec::new();
+        nt::registry::unescape(&name, |c| clear.push(c));
+        Some((String::from_utf16_lossy(&clear), text))
+    }).collect();
+    all.sort();
+    all
+}
+/// Vorn die Art, dahinter der Text mit einer 0
+fn text_of(data: &[u8]) -> Option<String> {
+    let (kind, text) = data.split_at_checked(4)?;
+    if kind != TEXT.to_le_bytes() && kind != EXPAND.to_le_bytes() {
+        return None;
+    }
+    let units: Vec<u16> = text.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).take_while(|&unit| unit != 0).collect();
+    Some(String::from_utf16_lossy(&units))
 }
 /// Schreibt so einen Text, `key` ohne Laufwerk, und legt den Schlüssel dafür an.
 pub fn set_text_value(key: &str, name: &str, text: &str) -> Result<(), Status> {

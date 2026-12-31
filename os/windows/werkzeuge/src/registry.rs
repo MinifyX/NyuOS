@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `reg`: Registry ansehen und ändern. Was erlaubt ist, entscheidet der Kernel.
-use crate::{sys, tool::{fail, say, Word, Work}};
+use crate::{hive::Hive, sys, tool::{fail, say, Word, Work}};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ptr::null_mut;
+use regwerk::Store;
 
 #[bridge::import]
 #[link(name = "advapi32", kind = "raw-dylib")]
@@ -89,10 +90,69 @@ fn agrees(question: &str) -> bool {
     sys::read_line().line().is_some_and(|line| matches!(line.trim().chars().next(), Some('j' | 'J' | 'y' | 'Y')))
 }
 
+/// `reg import DATEI`: Ist etwas falsch geschrieben, bleibt alles, wie es ist.
+fn import(rest: &[Word]) -> Work {
+    let [file] = rest else { return None };
+    let sheet = match sys::read_file(&file.text) {
+        Ok(data) => regwerk::read(&data),
+        Err(error) => return fail(&sys::message(error), 1),
+    };
+    let Some(sheet) = sheet else { return fail("Das ist keine Registrierungsdatei.", 1) };
+    if let Some((line, text)) = sheet.troubles.first() {
+        return fail(&format!("Zeile {}: {text} Nichts eingetragen.", line + 1), 1);
+    }
+    let errors: Vec<u32> = sheet.changes.iter().filter_map(|change| Hive.change(change).err()).collect();
+    match errors.first() {
+        Some(&error) => fail(&format!("{} von {} Änderungen gingen nicht. {}", errors.len(), sheet.changes.len(), sys::message(error)), 1),
+        None => {
+            say("Fertig.\r\n");
+            Some(0)
+        }
+    }
+}
+/// `reg export SCHLÜSSEL DATEI [/y]`
+fn export(rest: &[Word]) -> Work {
+    let (path, rest) = rest.split_first()?;
+    let (file, rest) = rest.split_first()?;
+    let force = rest.iter().any(|word| word.switch().as_deref() == Some("y"));
+    let Some((_, key, _)) = split(&path.text) else { return fail(ROOT, 1) };
+    match Hive.has(&key) {
+        Ok(true) => {}
+        Ok(false) => return fail(MISSING, 1),
+        Err(error) => return wrong(error),
+    }
+    if !force && sys::attributes(&file.text).is_some() && !agrees(&format!("{} überschreiben?", file.text)) {
+        // Ein Nein ist auch bei Windows kein Fehler.
+        return fail("Nichts geschrieben.", 0);
+    }
+    let mut all = Vec::new();
+    if let Err(error) = regwerk::dump(&Hive, &key, &mut all, usize::MAX) {
+        return wrong(error);
+    }
+    let bytes: Vec<u8> = [0xfeff].into_iter().chain(regwerk::write(all.iter()).encode_utf16()).flat_map(u16::to_le_bytes).collect();
+    let file = match sys::open(&file.text, sys::Open::Write) {
+        Ok(file) => file,
+        Err(error) => return fail(&sys::message(error), 1),
+    };
+    let done = sys::write_all(file, &bytes);
+    let error = sys::last_error();
+    sys::close(file);
+    if !done {
+        return fail(&sys::message(error), 1);
+    }
+    say("Fertig.\r\n");
+    Some(0)
+}
+const ROOT: &str = "So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.";
 pub fn reg(words: &[Word]) -> Work {
     let (action, rest) = words.split_first()?;
+    match &action.text.to_lowercase()[..] {
+        "import" => return import(rest),
+        "export" => return export(rest),
+        _ => {}
+    }
     let (path, rest) = rest.split_first()?;
-    let Some((root, shown, path)) = split(&path.text) else { return fail("So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.", 1) };
+    let Some((root, shown, path)) = split(&path.text) else { return fail(ROOT, 1) };
     let (mut name, mut kind, mut data, mut force, mut below, mut all, mut view) = (None, None, None, false, false, false, 0);
     let mut separator = String::from("\\0");
     let mut rest = rest.iter();
@@ -198,8 +258,66 @@ pub fn reg(words: &[Word]) -> Work {
                 say("Fertig.\r\n");
                 Some(0)
             }
-            _ => fail("Von reg gehen query, add und delete.", 1),
+            _ => fail("Von reg gehen query, add, delete, import und export.", 1),
         }
+    }
+}
+/// Umgebungsvariablen dauerhaft setzen. `set` gilt nur für das eine Fenster.
+pub fn setx(words: &[Word]) -> Work {
+    let (mut plain, mut all, mut from) = (vec![], false, None);
+    let mut rest = words.iter();
+    while let Some(word) = rest.next() {
+        match word.switch().as_deref() {
+            Some("m") => all = true,
+            Some("k") => from = Some(&rest.next()?.text),
+            // Ein Wert wie `/usr/bin` ist kein Schalter.
+            Some(_) if plain.len() == 1 && from.is_none() => plain.push(&word.text),
+            Some(name) => return fail(&format!("setx kennt \"/{name}\" hier nicht."), 1),
+            None => plain.push(&word.text),
+        }
+    }
+    let name = *plain.first()?;
+    if name.is_empty() || name.contains(|c: char| c == '=' || c.is_control()) {
+        return fail("So kann keine Variable heißen.", 1);
+    }
+    let value = match (from, &plain[1..]) {
+        (None, [value]) => (*value).clone(),
+        (Some(path), []) => match unsafe { text_at(path) } {
+            Ok(text) => text,
+            Err(problem) => return fail(problem, 1),
+        },
+        _ => return None,
+    };
+    let (root, path) = if all { (2, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") } else { (1, "Environment") };
+    // Mit `%…%` setzt Windows beim Starten ein, was gerade gilt.
+    let (kind, bytes) = (if value.contains('%') { 2 } else { 1 }, parse(1, &value, "")?);
+    let mut key = 0;
+    unsafe {
+        let mut error = RegCreateKeyExW(0xffff_ffff_8000_0000 | root, sys::wide(path).as_ptr(), 0, 0, 0, WRITE, 0, &mut key, null_mut());
+        if error == 0 {
+            error = RegSetValueExW(key, sys::wide(name).as_ptr(), 0, kind, bytes.as_ptr(), bytes.len() as u32);
+            RegCloseKey(key);
+        }
+        if error != 0 {
+            return fail(&sys::message(error), 1);
+        }
+    }
+    say("Gespeichert. Das gilt für alles, was du ab jetzt öffnest.\r\n");
+    Some(0)
+}
+/// Der Text in `HKLM\Schlüssel\Wert`
+unsafe fn text_at(path: &str) -> Result<String, &'static str> {
+    let ((root, _, path), mut key) = (split(path).ok_or("So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.")?, 0);
+    let (path, name) = path.rsplit_once('\\').unwrap_or(("", path));
+    if RegOpenKeyExW(root, sys::wide(path).as_ptr(), 0, READ, &mut key) != 0 {
+        return Err(MISSING);
+    }
+    let found = value(key, name);
+    RegCloseKey(key);
+    match found.ok_or(MISSING)? {
+        (1 | 2, data) => Ok(text_of(&data).trim_end_matches('\0').into()),
+        (4, data) if data.len() == 4 => Ok(format!("{}", u32::from_le_bytes([data[0], data[1], data[2], data[3]]))),
+        _ => Err("Dieser Wert ist kein Text und keine Zahl."),
     }
 }
 unsafe fn list(key: u64, path: &str, below: bool) {

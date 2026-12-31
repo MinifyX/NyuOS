@@ -98,7 +98,7 @@ fn describe(path: &str, folder: bool, shown: &str, rest: &str, who: &Token) -> O
 }
 fn find(text: &str, user: &User) -> Answer {
     let (who, home) = (user.token(), user.home());
-    let environment = accounts::environment(&who);
+    let environment = accounts::environment(&who, true);
     let full = expand(text, &environment);
     if full != text {
         if let Some(answer) = run::known(&full) {

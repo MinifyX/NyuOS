@@ -10,6 +10,7 @@ NyuOS is written from scratch and uses no third-party components in the kernel. 
 | `os/grafik/schrift` | Fonts and emoji | UwU Sans and UwU Console based on Atkinson Hyperlegible, Noto Sans, Noto Sans CJK, Noto Emoji | SIL Open Font License 1.1, texts are next to the files |
 | `os/daten` | Device names and certificates | see the [list](https://github.com/MinifyX/NyuOS/blob/main/os/daten/README.md) | listed there per file |
 | `os/nt` | Keyboard layouts | Unicode | Unicode license, `os/nt/LICENSE-Unicode.txt` |
+| `os/windows/kernel32/laender` | How other countries write dates, times, numbers and money | Unicode CLDR 48 | Unicode-3.0, `LICENSE-Unicode.txt` next to it |
 | `os/fremd` | Test programs, not part of NyuOS | see the [list](https://github.com/MinifyX/NyuOS/blob/main/os/fremd/README.md) | listed there per program |
 
 Everything else is licensed under [GPL-2.0-or-later](https://github.com/MinifyX/NyuOS/blob/main/LICENSE).

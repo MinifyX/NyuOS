@@ -1998,7 +1998,7 @@ unsafe fn clipboard() {
     // Auflösung: Ohne eigenen Treiber geht nur die, die schon gilt.
     let mut mode = [7u32; MODE_WORDS];
     expect!(NyuQueryMode(&mut mode), SUCCESS);
-    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..].iter().all(|&word| word == 0), "{mode:?}");
+    assert!(mode[..4] == [1280, 800, 1280, 800] && mode[4..MODE_TOUCHED].iter().all(|&word| word == 0), "{mode:?}");
     for (width, height, kind) in [(0, 800, 0), (1280, 0, 0), (799, 800, 0), (800, 599, 0), (8193, 800, 0), (u32::MAX, u32::MAX, 0), (1 << 31, 800, 2), (1280, 800, 4), (0, 0, u32::MAX), (1, 1, 1), (1, 1, 3), (1, 800, 0),
         (0, 0, MODE_PLACE), (0, 4, MODE_PLACE), (4, 1, MODE_PLACE), (0x10, 1, MODE_PLACE), (0x8000, 1, MODE_PLACE), (u32::MAX, 1, MODE_PLACE), (0, 1, MODE_PLACE | 1 << MODE_OUTPUT), (1280, 800, 4 << MODE_OUTPUT), (1280, 800, MODE_SESSION | 1 << MODE_OUTPUT),
         (1, 1, 1 << MODE_OUTPUT), (0, 0, 1 << 16)] {
@@ -2119,10 +2119,10 @@ unsafe fn clipboard() {
     }
     for (option, value) in [(OPTION_HISTORY, 0), (OPTION_HISTORY, 1), (OPTION_HISTORY_LASTS, 0), (OPTION_HISTORY_LASTS, 300), (OPTION_HISTORY_CLEAR, 0),
         (OPTION_BAR, BAR_ALL & !BAR_FIRST & !BAR_SOLID & !BAR_MOTION & !BAR_HEIGHT & !BAR_UNLOCK & !BAR_PACE | BAR_MOTION_NONE | BAR_UNLOCK_NONE | BAR_PACE_FAST), (OPTION_BAR, bar_height_bits(BAR_LOW)), (OPTION_BAR, bar_height_bits(BAR_HIGH) | BAR_LEFT), (OPTION_BAR, BAR_LEFT | BAR_HIDES), (OPTION_BAR, 0), (OPTION_DOCK, 0), (OPTION_DOCK, DOCK_FIRST), (OPTION_CONSOLE, CONSOLE_OWN | CONSOLE_BLOCK | 20 * CONSOLE_SIZE_ONE),
-        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0), (OPTION_CARET, 0), (OPTION_CARET, 1)] {
+        (OPTION_SHADE, SHADE_DARK | SHADE_KEEPS_PICTURE), (OPTION_SHADE_TIMES, SHADE_TIMES_FIRST), (OPTION_SHADE_TELL, 0), (OPTION_SHADE_TELL, 1), (OPTION_SHADE, SHADE_DAY | SHADE_AT_ONCE), (OPTION_SHADE, 0), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xffffff), (OPTION_CONSOLE_COLOR, 17 << 24 | 0xececf0), (OPTION_CONSOLE, CONSOLE_FIRST), (OPTION_CARD, 1), (OPTION_CARD, 0), (OPTION_CARET, 0), (OPTION_CARET, 1), (OPTION_SNAP, 0), (OPTION_SNAP, 1), (OPTION_GRAB, 0), (OPTION_GRAB, 1)] {
         expect!(NyuSetOption(option, value), SUCCESS);
     }
-    for (option, value) in [(0, 0), (15, 0), (OPTION_CARET, 2), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
+    for (option, value) in [(0, 0), (15, 0), (OPTION_CARET, 2), (OPTION_SNAP, 2), (OPTION_GRAB, 2), (OPTION_CARD, 2), (OPTION_SHADE_TELL, 2), (OPTION_SHADE, SHADE_ALL + 1), (OPTION_SHADE_TIMES, 0), (OPTION_SHADE_TIMES, u32::MAX), (OPTION_CONSOLE, 0), (OPTION_CONSOLE, CONSOLE_FIRST | CONSOLE_CURSOR), (OPTION_CONSOLE, CONSOLE_FIRST | 1 << 31), (OPTION_CONSOLE_COLOR, 18 << 24), (OPTION_ENERGY, nt::energy::ENERGY_ALL + 1), (OPTION_BUTTON, 5), (u32::MAX, 1), (OPTION_BAR, 0xc), (OPTION_BAR, BAR_ALL + 1), (OPTION_BAR, BAR_HEIGHT), (OPTION_BAR, 11 << 20), (OPTION_BAR, 30 << 20), (OPTION_BAR, BAR_MOTION), (OPTION_BAR, BAR_PANE), (OPTION_BAR, BAR_UNLOCK_NONE + BAR_UNLOCK_ONE), (OPTION_BAR, BAR_UNLOCK), (OPTION_BAR, BAR_PACE), (OPTION_DOCK, DOCK_SIZE), (OPTION_DOCK, DOCK_ZOOM), (OPTION_DOCK, DOCK_ALL + 1), (OPTION_BAR, u32::MAX), (OPTION_HISTORY, 2), (OPTION_HISTORY_LASTS, 86401), (OPTION_HISTORY_CLEAR, 1)] {
         expect!(NyuSetOption(option, value), INVALID_PARAMETER);
     }
     // Mitteilungen: nur für eigene Fenster, nur mit Text, und nichts, was es nicht gibt
@@ -4767,7 +4767,7 @@ unsafe fn random_calls(order: u64) {
                 number::NtQueryInformationProcess => &[CURRENT_PROCESS, 0, data, 48, result],
                 number::NtSetInformationThread => &[CURRENT_THREAD, 2, small, 4],
                 number::NtOpenProcessToken => &[CURRENT_PROCESS, TOKEN_ALL.into(), at(2)],
-                number::NtQueryInformationToken => &[good[2], 1 + flags % 2 * 2, data, 64, result],
+                number::NtQueryInformationToken => &[good[2], [1, 3, TOKEN_ENVIRONMENT.into(), TOKEN_ENVIRONMENT_FOR_ALL.into()][flags as usize % 4], data, 64, result],
                 number::NtCreateFile if flags % 2 == 0 => &[at(1), read, name, result, 0, 0, 0, 1, 0x20, 0, 0],
                 number::NtCreateFile => &[at(14), [GENERIC_ALL, MAXIMUM_ALLOWED][flags as usize / 2 % 2].into(), &raw const own_attributes as u64, result, 0, flags % 40,
                     7, flags % 6, 0x20, 0, 0],
@@ -5026,7 +5026,7 @@ unsafe fn random_calls(order: u64) {
                 number::NyuSetCarried => &[good[11], data, data],
                 number::NyuCaret => &[good[11], [0, data][flags as usize % 2]],
                 number::NyuOrderFirewall => &[data, (flags % 64).into(), data, (flags / 64 % 64).into(), result],
-                number::NyuMarkWindow => &[good[11], flags % 2, [nt::window::MARK_ASK, 0, 1][flags as usize / 2 % 3].into(), result],
+                number::NyuMarkWindow => &[good[11], flags % 3, [nt::window::MARK_ASK, 0, 1][flags as usize / 2 % 3].into(), result],
                 number::NyuSetWallpaper => &[picture, screen[16].into(), screen[17].into()],
                 number::NyuSetScale => &[[0, 100, 125, flags % 400][flags as usize % 4]],
                 number::NyuSetMode => &[[0, 1280, flags % 9000][flags as usize % 3], [0, 800, flags % 5000][flags as usize % 3], flags / 4 % 5],

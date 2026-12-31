@@ -74,7 +74,7 @@ pub unsafe extern "system" fn CreateDirectoryA(name: *const u8, security: u64) -
 const REPLACE_EXISTING: u32 = 1;
 const COPY_ALLOWED: u32 = 2;
 const WRITE_THROUGH: u32 = 8;
-unsafe fn move_file(from: &[u16], to: &[u16], flags: u32) -> i32 {
+unsafe fn move_file(from: &[u16], to: &[u16], flags: u32, watcher: &mut Watcher) -> i32 {
     if flags & !(REPLACE_EXISTING | COPY_ALLOWED | WRITE_THROUGH) != 0 {
         return fail(ERROR_NOT_SUPPORTED); // etwa erst beim nächsten Start
     }
@@ -85,7 +85,7 @@ unsafe fn move_file(from: &[u16], to: &[u16], flags: u32) -> i32 {
     let replace = flags & REPLACE_EXISTING != 0;
     match with(from, DELETE, ANY, |file| rename(file, &target, replace)) {
         // Auf ein anderes Laufwerk geht es nur als Kopie. Ganze Ordner kopiert Windows dabei nicht mit.
-        Status::NOT_SAME_DEVICE if flags & COPY_ALLOWED != 0 => match copy(from, to, !replace, &mut Watcher::none()) {
+        Status::NOT_SAME_DEVICE if flags & COPY_ALLOWED != 0 => match copy(from, to, !replace, watcher) {
             Ok(()) => {
                 // Lässt sich das Original nicht löschen, gilt es bei Windows trotzdem als gelungen.
                 with(from, DELETE, FILE_NON_DIRECTORY_FILE, |file| set(file, FILE_DISPOSITION_INFORMATION, &[1], 1));
@@ -108,11 +108,20 @@ unsafe fn rename(file: u64, target: &[u16], replace: bool) -> Status {
 }
 #[bridge::export]
 pub unsafe extern "system" fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32 {
-    move_file(text::slice(from), text::slice(to), flags)
+    move_file(text::slice(from), text::slice(to), flags, &mut Watcher::none())
+}
+/// Zuzusehen gibt es nur etwas, wenn die Datei auf ein anderes Laufwerk kopiert wird.
+#[bridge::export]
+pub unsafe extern "system" fn MoveFileWithProgressW(from: *const u16, to: *const u16, routine: Option<Routine>, data: u64, flags: u32) -> i32 {
+    move_file(text::slice(from), text::slice(to), flags, &mut Watcher { routine, data, cancel: null() })
+}
+#[bridge::export]
+pub unsafe extern "system" fn MoveFileWithProgressA(from: *const u8, to: *const u8, routine: Option<Routine>, data: u64, flags: u32) -> i32 {
+    move_file(&wide(from), &wide(to), flags, &mut Watcher { routine, data, cancel: null() })
 }
 #[bridge::export]
 pub unsafe extern "system" fn MoveFileExA(from: *const u8, to: *const u8, flags: u32) -> i32 {
-    move_file(&wide(from), &wide(to), flags)
+    move_file(&wide(from), &wide(to), flags, &mut Watcher::none())
 }
 #[bridge::export]
 pub unsafe extern "system" fn MoveFileW(from: *const u16, to: *const u16) -> i32 {

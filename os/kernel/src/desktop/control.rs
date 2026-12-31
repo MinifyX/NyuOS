@@ -72,6 +72,8 @@ pub enum View {
     Timer,
     /// Eine Minute durchatmen
     Breath,
+    /// Wach halten
+    Awake,
     /// Kacheln anpassen
     Edit,
 }
@@ -81,6 +83,8 @@ pub enum Part {
     Open(View),
     /// Der Kreis mit dem Netz darin: trennt und verbindet
     Net,
+    /// Dasselbe bei der Tasse: bleibt wach, bis man es ausschaltet
+    Cup,
     Quiet,
     /// Hell oder dunkel
     Dark,
@@ -258,6 +262,8 @@ pub fn renew() {
         desktop.fit_control();
     });
 }
+/// Wie lange wach bleiben, in Minuten: 0 = bis zum Ausschalten, `None` = gar nicht
+const WAKES: [(Option<u32>, &str); 5] = [(None, "Aus"), (Some(30), "30 Minuten"), (Some(120), "2 Stunden"), (Some(480), "8 Stunden"), (Some(0), "Bis ich es ausschalte")];
 /// Minuten, nach denen der Bildschirm ausgeht, 0 = nie
 const TIMES: [u32; 5] = [5, 10, 30, 60, 0];
 fn long(minutes: u32) -> String {
@@ -285,6 +291,10 @@ fn switch(tile: &Rect) -> Rect {
 const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), ("Neustart", sign::RESTART, 0), ("Abmelden", sign::SIGN_OUT, 2)];
 
 impl Desktop {
+    /// Die eigene Adresse im Netz, wenn es eine gibt
+    pub fn own_address(&self) -> Option<&str> {
+        self.net.lines.iter().find(|line| line.0 == "Adresse").map(|line| &*line.1)
+    }
     /// Das Zeichen für das Netz in der Leiste dieses Bildschirms
     pub fn net_on(&self, at: usize) -> Rect {
         if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) }
@@ -330,6 +340,7 @@ impl Desktop {
     fn control_rows(&self, view: View) -> usize {
         match view {
             View::Energy => self.times().len(),
+            View::Awake => WAKES.len(),
             View::Power => WISHES.len(),
             View::Agents => {
                 let (count, room) = (self.agents.len(), self.agents_room());
@@ -363,7 +374,7 @@ impl Desktop {
                 return (HEAD + DEVICE + GAP + 2 * VOICES_PAD + more + PAD, VOICE, 1);
             }
             View::Network => HEAD + BIG + SMALL_GAP + LINE * self.net.lines.len() as i32 + LAST.0 + LAST.1 + GAP,
-            View::Energy => HEAD + LINE + LAST.0 + LAST.1 + GAP,
+            View::Energy | View::Awake => HEAD + LINE + LAST.0 + LAST.1 + GAP,
             View::Power => HEAD + PAD,
             View::Agents => {
                 let count = self.control_rows(view);
@@ -434,7 +445,7 @@ impl Desktop {
             return parts;
         }
         let ((_, row, across), more) = (self.control_heights(view), Rect::sized(left, area.bottom - GAP - LAST.1, wide, LAST.1));
-        let from = area.top + HEAD + if view == View::Energy { LINE } else { 0 };
+        let from = area.top + HEAD + if matches!(view, View::Energy | View::Awake) { LINE } else { 0 };
         let mut parts = vec![(Part::Back, Rect::sized(left - 4, top, 46 + BOLD.width(self.control_title(view), 15), BUTTON))];
         parts.extend((view == View::Network && self.net.has_switch()).then(|| (Part::Net, switch(&Rect::sized(left, area.top + HEAD, wide, BIG)))));
         parts.extend((0..self.control_rows(view)).map(|at| {
@@ -454,6 +465,7 @@ impl Desktop {
             View::Sound => "Ton",
             View::Timer => "Timer",
             View::Breath => "Durchatmen",
+            View::Awake => "Wach halten",
             View::Edit => "Kacheln anpassen",
         }
     }
@@ -545,6 +557,7 @@ impl Desktop {
                 LINE_WISH.store(if self.net.health == Health::LineOff { 2 } else { 1 }, Relaxed);
                 want();
             }
+            (Part::Cup, _) => self.stay_awake(if self.energy.awake.is_some() { None } else { Some(0) }),
             (Part::Quiet, _) => self.keep_quiet(!self.has_quiet()),
             (Part::Dark, _) => {
                 self.turn_dark();
@@ -569,6 +582,11 @@ impl Desktop {
                 energy::remember(self.energy.plan);
                 self.fit_control();
             }
+            (Part::Row(at), View::Awake) => {
+                if let Some(&(minutes, _)) = WAKES.get(at) {
+                    self.stay_awake(minutes);
+                }
+            }
             (Part::Row(at), _) => {
                 self.close_popup();
                 WISHES.get(at).into_iter().for_each(|wish| start::wish(wish.2));
@@ -590,7 +608,7 @@ impl Desktop {
             (Part::Watch | Part::Alarm | Part::Open(View::Timer) | Part::Longer(_) | Part::Hold(_) | Part::End(_), _) | (_, View::Timer) => ("„Uhr“ öffnen", start::CLOCK),
             (Part::Open(View::Breath), _) | (_, View::Breath) => ("„Wohlbefinden“ öffnen", start::CARE),
             (_, View::Agents) => ("KI-Agenten einstellen", "ms-settings:agents"),
-            (Part::Open(View::Energy | View::Power), _) | (_, View::Energy | View::Power) => ("Energie einstellen", "ms-settings:powersleep"),
+            (Part::Cup | Part::Open(View::Energy | View::Power | View::Awake), _) | (_, View::Energy | View::Power | View::Awake) => ("Energie einstellen", "ms-settings:powersleep"),
             _ => return None,
         })
     }
@@ -767,7 +785,7 @@ impl Desktop {
                     sign(canvas, sign::FORWARD, place.left + 5, place.top + 5, 18, inks.ink);
                 }
                 // Gezeichnet wird er mit seiner Kachel.
-                Part::Net => round = place.width() / 2,
+                Part::Net | Part::Cup => round = place.width() / 2,
                 Part::Lock | Part::Settings | Part::Open(_) => {
                     round = BUTTON / 2;
                     plate(canvas, &place, round, look);
@@ -788,13 +806,21 @@ impl Desktop {
                 }
                 Part::Row(at) => {
                     round = 10;
-                    let on = control.view == View::Energy && self.times().get(at) == Some(&self.dark());
+                    let on = match control.view {
+                        View::Energy => self.times().get(at) == Some(&self.dark()),
+                        View::Awake => WAKES.get(at).is_some_and(|wake| wake.0 == self.energy.awake.as_ref().map(|awake| awake.minutes)),
+                        _ => false,
+                    };
                     if on || hot {
                         plate(canvas, &place, round, look);
                     }
-                    let (left, text) = if control.view == View::Energy { (12, long(self.times().get(at).copied().unwrap_or(0))) } else {
-                        sign(canvas, WISHES[at].1, place.left + 12, middle(&place, 20), 20, inks.ink);
-                        (44, WISHES[at].0.into())
+                    let (left, text) = match control.view {
+                        View::Energy => (12, long(self.times().get(at).copied().unwrap_or(0))),
+                        View::Awake => (12, WAKES[at].1.into()),
+                        _ => {
+                            sign(canvas, WISHES[at].1, place.left + 12, middle(&place, 20), 20, inks.ink);
+                            (44, WISHES[at].0.into())
+                        }
                     };
                     canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + left, middle(&place, NORMAL.line(TEXT_SIZE)), &text, inks.ink);
                     if on {
@@ -873,8 +899,9 @@ impl Desktop {
                     canvas.text_within(cache, &NORMAL, TITLE_SIZE, line.right - own, top, own, value, inks.ink);
                 }
             }
-            View::Energy => {
-                canvas.text(cache, &NORMAL, TITLE_SIZE, left + 12, area.top + HEAD + (LINE - NORMAL.line(TITLE_SIZE)) / 2 - 2, "Bildschirm ausschalten", inks.second);
+            View::Energy | View::Awake => {
+                let text = if control.view == View::Energy { "Bildschirm ausschalten" } else { "Bildschirm bleibt an, sperren geht von Hand" };
+                canvas.text_within(cache, &NORMAL, TITLE_SIZE, left + 12, area.top + HEAD + (LINE - NORMAL.line(TITLE_SIZE)) / 2 - 2, wide - 24, text, inks.second);
             }
             _ => {}
         }
@@ -963,7 +990,7 @@ pub fn test(only: Option<usize>) {
             let sign = middle(d.signs_on(0));
             assert!(d.hit(sign.0, sign.1) == Hit::Status, "{percent} {set:#x}: Zeichen nicht zu treffen");
             d.click(sign.0, sign.1);
-            for (at, view) in [View::Main, View::Network, View::Energy, View::Power, View::Timer, View::Breath, View::Edit].into_iter().enumerate() {
+            for (at, view) in [View::Main, View::Network, View::Energy, View::Power, View::Timer, View::Breath, View::Awake, View::Edit].into_iter().enumerate() {
                 let name = format!("Kontrollzentrum {percent} {set:#x} {view:?}");
                 if view != View::Main {
                     d.use_control(Part::Open(view));
@@ -976,7 +1003,7 @@ pub fn test(only: Option<usize>) {
                 for (i, (part, place)) in parts.iter().enumerate() {
                     // Der Kreis des Netzes und die Knöpfe eines Timers liegen ganz auf ihrer Kachel, das Minus auf einer Ecke.
                     let apart = |other: &(Part, Rect)| match (other.0, *part) {
-                        (Part::Net, Part::Open(View::Network)) | (Part::Longer(_) | Part::End(_) | Part::Hold(_), Part::Open(View::Timer)) => other.1.meet(place) == other.1,
+                        (Part::Net, Part::Open(View::Network)) | (Part::Cup, Part::Open(View::Awake)) | (Part::Longer(_) | Part::End(_) | Part::Hold(_), Part::Open(View::Timer)) => other.1.meet(place) == other.1,
                         (Part::Out(own), Part::Held(tile)) if own == tile => true,
                         _ => other.1.meet(place).is_empty(),
                     };

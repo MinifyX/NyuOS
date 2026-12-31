@@ -3007,10 +3007,7 @@ impl Call<'_> {
         write(target, 0u64)?;
         check_memory()?;
         let access = Object::Thread(self.thread.clone()).access(access as u32)?;
-        let stack = match commit.max(reserve) {
-            0 => process::DEFAULT_STACK,
-            size => size,
-        };
+        let stack = process::StackSize { reserve, commit };
         // Er läuft erst los, wenn das hier vorbei ist. Sonst könnte er selbst der sein, der diesen Thread beendet hat und nun aufräumt.
         let thread = process.add_thread(entry, argument, stack, flags as u32 != 0)?;
         // Wurde dieser Thread gerade mit allen anderen beendet, gilt das auch für den neuen.
@@ -3341,7 +3338,7 @@ impl Call<'_> {
             jobs.splice(..0, job::for_child(self.process(), process_flags & PROCESS_CREATE_BREAKAWAY != 0)?);
         }
         if apart {
-            environment = accounts::environment(&token).encode_utf16().collect();
+            environment = accounts::environment(&token, true).encode_utf16().collect();
         }
 
         let mut handles = match process_flags & PROCESS_CREATE_INHERIT_HANDLES != 0 {
@@ -4118,6 +4115,14 @@ impl Call<'_> {
                 if held == 0 {
                     add(&[0; SMALLEST_PRIVILEGES as usize - 4]);
                 }
+            }
+            TOKEN_ENVIRONMENT | TOKEN_ENVIRONMENT_FOR_ALL => {
+                // Darin stehen vielleicht Zugangsdaten. Die eines anderen sieht nur ein Administrator.
+                let own = &self.process().token;
+                if token.user != own.user && !own.is_admin() || own.is_confined() && !token.is_confined() {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                accounts::environment(&token, class as u32 == TOKEN_ENVIRONMENT).encode_utf16().for_each(|unit| add(&unit.to_le_bytes()));
             }
             _ => return Err(Status::NOT_IMPLEMENTED),
         }

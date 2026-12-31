@@ -86,11 +86,11 @@ fn sights(d: &mut Desktop) {
     // Eine Datei: Erst ist ihr Platz da, dann das Bild. Eine alte Antwort zählt nicht mehr.
     d.toggle_start();
     type_in(d, "bild");
-    assert!(d.start.selected == Some(0) && matches!(d.start.cells[0].what, What::Setting(0)) && d.start.cells.len() == 3, "Auch Wörter zählen: {:?}", d.start.cells);
+    assert!(d.start.selected == Some(0) && matches!(d.start.cells[0].what, What::Setting(0)) && d.start.cells.len() == 4, "Auch Wörter zählen: {:?}", d.start.cells);
     paint(d, "Einstellung");
     let files = ["Bild.png", "Bilder", "Bildliste.txt", "Bildung.bin"].map(|name| Found { name: name.into(), path: format!(r"C:\{name}"), about: "Dokumente".into(), folder: name == "Bilder", size: 5000, changed: SystemTime::now().0, tags: vec![("Schule".into(), 0xe0922f), ("Wichtig".into(), 0xd94c55)], tag: None });
     d.change_start(|start| (start.files, start.busy) = (files.into(), false));
-    assert!(d.start.selected == Some(0) && d.row_count() == 7);
+    assert!(d.start.selected == Some(0) && d.row_count() == 8);
     let image = Surface::new(40, 30, 0x3366cc).unwrap();
     let mut answers = [Shown::Picture(image, (4000, 3000)), Shown::Folder((0..20).map(|i| (format!("Name {i}"), i < 3)).collect(), 25),
         Shown::Text((0..20).map(|i| format!("Zeile {i} ").repeat(12)).collect()), Shown::Nothing].into_iter();
@@ -203,6 +203,47 @@ fn spot(d: &mut Desktop) {
     assert!(!d.start.open && crate::clipboard::first_line(9) == "42");
     crate::clipboard::clear();
     paint(d, "zu");
+    // Befehle: Ausschalten fragt in derselben Zeile nach, und wer weitertippt, fängt von vorn an.
+    let order = |d: &Desktop| matches!(d.start.cells[0].what, What::Order(0));
+    for again in [false, true] {
+        d.toggle_spot();
+        type_in(d, "ausschalten");
+        assert!(order(d) && d.start.selected == Some(0), "{:?}", d.start.cells);
+        press(d, 0x0d, None);
+        assert!(d.start.open && d.start.selected == Some(0) && d.start.orders[0].title == "Ausschalten?" && next_wish().is_none());
+        paint(d, "Nachfrage");
+        if again {
+            // Gleich danach zählt es nicht, das könnte ein Doppelklick sein.
+            d.start.sure = Some(u64::MAX / 2);
+            press(d, 0x0d, None);
+            assert!(d.start.open && next_wish().is_none());
+            d.start.sure = Some(0);
+            press(d, 0x0d, None);
+            assert!(!d.start.open && next_wish() == Some(Kind::Off));
+        } else {
+            press(d, 8, Some('\u{8}'));
+            assert!(d.start.orders[0].title == "Ausschalten" && d.start.sure.is_none());
+            d.close_start();
+        }
+    }
+    let dark = grafik::is_dark();
+    for name in ["dunkel", "hell"] {
+        d.toggle_spot();
+        type_in(d, name);
+        assert!(order(d), "{:?}", d.start.cells);
+        press(d, 0x0d, None);
+        assert!(!d.start.open && grafik::is_dark() == (name == "dunkel"));
+    }
+    if dark {
+        d.turn_dark();
+    }
+    d.toggle_spot();
+    type_in(d, "base64 Man");
+    assert!(order(d) && d.start.doors() == [Door::Open]);
+    paint(d, "Antwort");
+    press(d, 0x0d, None);
+    assert!(!d.start.open && crate::clipboard::first_line(9) == "TWFu");
+    crate::clipboard::clear();
     // „Programme“ führt ins Menü, dort führt dasselbe Kürzel in die Suche und noch einmal hinaus.
     d.toggle_spot();
     on(d, What::Chip(0), 1);
@@ -226,6 +267,7 @@ pub fn run(only: Option<usize>) {
     let begin = time::now();
     groups::test();
     sums::test();
+    orders::test();
     memory::test();
     assert!([("Notepad++", "not", Some(0)), ("Meine Notiz", "not", Some(1)), ("Knoten", "not", Some(2)), ("Text", "not", None), ("Üben", "üb", Some(0))].iter().all(|(name, query, wanted)| rank(name, query) == *wanted));
     let time = |day, hour| SystemTime::from_parts([2026, 12, day, hour, 5, 0]);

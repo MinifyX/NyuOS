@@ -663,6 +663,10 @@ pub const TOKEN_IS_RESTRICTED: u32 = 40;
 /// Lesen lässt es sich wie bei Windows nicht. Setzen macht einen Container streng.
 pub const TOKEN_IS_LESS_PRIVILEGED: u32 = 46;
 pub const TOKEN_IS_SANDBOXED: u32 = 47;
+/// Nur bei NyuOS: die Umgebungsvariablen, mit denen ein neues Programm für diesen Benutzer anfängt, als Text in UTF-16 wie im Prozess
+pub const TOKEN_ENVIRONMENT: u32 = 0x4e01;
+/// Dasselbe ohne das, was sich der Benutzer selbst eingestellt hat
+pub const TOKEN_ENVIRONMENT_FOR_ALL: u32 = 0x4e02;
 pub const TOKEN_INTEGRITY: u32 = 25;
 
 /// Gestartete Programme können dieses Handle übernehmen.
@@ -840,6 +844,10 @@ pub mod offset_64 {
     pub const PARAMETERS_SIZE: u64 = 0x480;
     pub const TEB_STACK_BASE: u64 = 0x08;
     pub const TEB_STACK_LIMIT: u64 = 0x10;
+    /// Anfang des ganzen Bereichs, belegt oder nicht (`DeallocationStack`)
+    pub const TEB_STACK_WHOLE: u64 = 0x1478;
+    /// Was `SetThreadStackGuarantee` verlangt hat
+    pub const TEB_STACK_GUARANTEE: u64 = 0x1748;
     pub const TEB_SELF: u64 = 0x30;
     pub const TEB_PROCESS_ID: u64 = 0x40;
     pub const TEB_THREAD_ID: u64 = 0x48;
@@ -866,6 +874,10 @@ pub mod offset_32 {
     pub const TEB_EXCEPTIONS: u64 = 0x00;
     pub const TEB_STACK_BASE: u64 = 0x04;
     pub const TEB_STACK_LIMIT: u64 = 0x08;
+    /// Anfang des ganzen Bereichs, belegt oder nicht (`DeallocationStack`)
+    pub const TEB_STACK_WHOLE: u64 = 0xe0c;
+    /// Was `SetThreadStackGuarantee` verlangt hat
+    pub const TEB_STACK_GUARANTEE: u64 = 0xf78;
     pub const TEB_SELF: u64 = 0x18;
     pub const TEB_PROCESS_ID: u64 = 0x20;
     pub const TEB_THREAD_ID: u64 = 0x24;

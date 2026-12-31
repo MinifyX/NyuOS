@@ -24,7 +24,7 @@ const MARKER: &[Stroke] = &[Stroke::Line(&[(61, 117), (128, 39), (167, 72), (100
 const TEXT: &[Stroke] = &[Stroke::Line(&[(44, 56), (44, 40), (156, 40), (156, 56)]), Stroke::Line(&[(100, 40), (100, 160)]), Stroke::Line(&[(78, 160), (122, 160)])];
 const NUMBER: &[Stroke] = &[Stroke::Arc((100, 100), 67, 0, 360), Stroke::Line(&[(87, 80), (103, 69), (103, 131)])];
 const RULER: &[Stroke] = &[Stroke::Line(&[(31, 131), (131, 31), (169, 69), (69, 169), (31, 131)]), Stroke::Line(&[(61, 102), (76, 117)]), Stroke::Line(&[(86, 78), (107, 99)]), Stroke::Line(&[(110, 53), (124, 68)])];
-const DROPPER: &[Stroke] = &[Stroke::Line(&[(117, 50), (150, 83)]), Stroke::Line(&[(128, 61), (148, 41)]), Stroke::Curve([(148, 41), (162, 28), (182, 48), (169, 62)]), Stroke::Line(&[(169, 62), (149, 82)]),
+pub const DROPPER: &[Stroke] = &[Stroke::Line(&[(117, 50), (150, 83)]), Stroke::Line(&[(128, 61), (148, 41)]), Stroke::Curve([(148, 41), (162, 28), (182, 48), (169, 62)]), Stroke::Line(&[(169, 62), (149, 82)]),
     Stroke::Line(&[(120, 69), (42, 147), (36, 169), (58, 162), (136, 84)])];
 const BLACK: &[Stroke] = &[Stroke::Line(&[(33, 56), (167, 56), (167, 144), (33, 144), (33, 56)]), Stroke::Line(&[(33, 106), (83, 56)]), Stroke::Line(&[(50, 144), (139, 56)]), Stroke::Line(&[(100, 144), (167, 78)])];
 const PIXELS: &[Stroke] = &[Stroke::Line(&[(40, 40), (100, 40), (100, 100), (40, 100), (40, 40)]), Stroke::Line(&[(100, 100), (160, 100), (160, 160), (100, 160), (100, 100)]), Stroke::Dot((130, 70), 11), Stroke::Dot((70, 130), 11)];

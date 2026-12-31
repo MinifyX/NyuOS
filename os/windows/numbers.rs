@@ -79,7 +79,7 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SHCreateDirectory", 165, 8), ("SHChangeNotifyRegister", 2, 24), ("SHChangeNotifyDeregister", 4, 4), ("SHChangeNotification_Lock", 644, 16), ("SHChangeNotification_Unlock", 645, 4), ("IsUserAnAdmin", 680, 0), ("SHCloneSpecialIDList", 89, 12), ("ILFree", 155, 4), ("ILCreateFromPathW", 190, 4),
     ]),
     ("shlwapi", &[
-        ("SHCreateMemStream", 12, 8), ("GetAcceptLanguagesA", 14, 8), ("GetAcceptLanguagesW", 15, 8), ("ConnectToConnectionPoint", 168, 24), ("IUnknown_GetWindow", 172, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4),
+        ("SHCreateMemStream", 12, 8), ("GetAcceptLanguagesA", 14, 8), ("GetAcceptLanguagesW", 15, 8), ("ConnectToConnectionPoint", 168, 24), ("IUnknown_GetWindow", 172, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4), ("SHStripMneumonicA", 203, 4), ("SHStripMneumonicW", 225, 4),
     ]),
     ("sysmisc", &[
         ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
