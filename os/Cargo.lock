@@ -80,6 +80,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bildblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "ordner",
+]
+
+[[package]]
 name = "bilder"
 version = "26.12.0-vorschau"
 dependencies = [

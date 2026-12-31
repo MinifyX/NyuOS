@@ -99,24 +99,30 @@ impl<A: Acts> Base<A> {
     }
     /// Zeichnet den Rahmen, darin mit `inside` den Inhalt und zuletzt das Menü. `color` gehört dem Programm, bis der Benutzer selbst eine wählt.
     pub fn draw(&mut self, image: &mut Surface, cache: &mut TextCache, color: Color, inside: impl FnOnce(&mut Ui<A>, (i32, i32))) {
+        let (front, maximized) = (self.front, self.maximized);
+        self.draw_bare(image, cache, color, |ui, size| {
+            let (light, frame) = (mix(tone(FRAME), tone(SURFACE), if is_dark() { 0 } else { 170 }), tone(FRAME));
+            let high = size.1.max(1);
+            ui.canvas.rows(&Rect::sized(0, 0, size.0 + 1, size.1 + 1), |y, _, row| row.fill(mix(light, frame, (y * 255 / high).clamp(0, 255) as u32)));
+            for (at, (button, act)) in [(Button::Close, A::CLOSE), (Button::Maximize, A::MAXIMIZE), (Button::Minimize, A::MINIMIZE)].into_iter().enumerate() {
+                let area = Rect::sized(size.0 - 47 - 31 * at as i32, 8, 30, 30);
+                ui.hover(&area, 8, act);
+                button.draw(ui.canvas, maximized, &area, button.color(front || ui.hot == Some(act)));
+                ui.hit(area, act);
+            }
+            inside(ui, size);
+        });
+    }
+    /// Dasselbe ohne Rahmen und Knöpfe, für Fenster, die nur aus ihrem Inhalt bestehen
+    pub fn draw_bare(&mut self, image: &mut Surface, cache: &mut TextCache, color: Color, inside: impl FnOnce(&mut Ui<A>, (i32, i32))) {
         image.set_scale(self.scale);
         let bounds = image.bounds();
-        let size = (bounds.width(), bounds.height());
+        let size = (self.scale.from(bounds.width()), self.scale.from(bounds.height()));
         let fill = readable(self.tint.unwrap_or(color));
-        let dark = is_dark();
         let mut canvas = Canvas::new(image);
         let depths = [self.down, self.spring.map(|spring| spring.0)].into_iter().flatten().map(|act| (act, self.depth(act))).collect();
-        let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: self.hot, down: self.down, depths, lit: self.is_lit(), fill, link: if dark { glowing(fill) } else { fill },
+        let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: self.hot, down: self.down, depths, lit: self.is_lit(), fill, link: if is_dark() { glowing(fill) } else { fill },
             sheet: mix(tone(CANVAS), tone(SURFACE), 150) };
-        let (light, frame) = (mix(tone(FRAME), tone(SURFACE), if dark { 0 } else { 170 }), tone(FRAME));
-        let high = size.1.max(1);
-        ui.canvas.rows(&Rect::sized(0, 0, size.0 + 1, size.1 + 1), |y, _, row| row.fill(mix(light, frame, (y * 255 / high).clamp(0, 255) as u32)));
-        for (at, (button, act)) in [(Button::Close, A::CLOSE), (Button::Maximize, A::MAXIMIZE), (Button::Minimize, A::MINIMIZE)].into_iter().enumerate() {
-            let area = Rect::sized(size.0 - 47 - 31 * at as i32, 8, 30, 30);
-            ui.hover(&area, 8, act);
-            button.draw(ui.canvas, self.maximized, &area, button.color(self.front || ui.hot == Some(act)));
-            ui.hit(area, act);
-        }
         inside(&mut ui, size);
         if let Some(menu) = &self.menu {
             menu.draw(&mut ui, size);
