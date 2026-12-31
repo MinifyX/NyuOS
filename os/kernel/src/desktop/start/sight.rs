@@ -342,6 +342,9 @@ impl Desktop {
                 let order = &start.orders[at];
                 sight.title = order.title.clone();
                 sight.lines.push(order.about.clone());
+                if start.sure.is_some() && matches!(order.go, orders::Go::Wish(_)) {
+                    sight.lines.push("Nicht Gespeichertes geht verloren.".into());
+                }
                 return (sight, None);
             }
             Some(What::Clock) => {

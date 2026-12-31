@@ -10,6 +10,8 @@ use nt::shortcut::Act;
 const MOST: (usize, usize) = (3, 3);
 /// Kürzer steht ein Text in fast jedem Fenstertitel.
 const SHORTEST: usize = 2;
+/// So schnell hintereinander ist es ein Doppelklick.
+const DOUBLE: u64 = 600 * time::MILLISECOND;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Go {
@@ -172,11 +174,20 @@ impl Desktop {
     /// Führt ihn aus. Ausschalten und Ähnliches fragt beim ersten Mal nur nach.
     pub fn obey_order(&mut self, at: usize) {
         let Some(order) = self.start.orders.get(at).cloned() else { return };
-        if matches!(order.go, Go::Wish(_)) && !self.start.sure {
+        if matches!(order.go, Go::Wish(_)) {
+            match self.start.sure {
+                // Ein Doppelklick ist noch keine Antwort.
+                Some(asked) if time::now() < asked + DOUBLE => return,
+                Some(_) => {
+                    self.close_start();
+                    return self.go_order(order.go);
+                }
+                None => {}
+            }
             self.change_start(|start| {
-                start.sure = true;
+                start.sure = Some(time::now());
                 let order = &mut start.orders[at];
-                order.about = "Nicht Gespeichertes geht verloren. Noch einmal Enter oder Klick".into();
+                order.about = "Noch einmal Enter zum Bestätigen".into();
                 order.title += "?";
             });
             // Der Titel ist jetzt ein anderer, gewählt bleibt trotzdem diese Zeile.
@@ -186,7 +197,10 @@ impl Desktop {
             return self.turn_sight();
         }
         self.close_start();
-        match order.go {
+        self.go_order(order.go);
+    }
+    fn go_order(&mut self, go: Go) {
+        match go {
             Go::Act(act) => self.run_shortcut(act),
             Go::Dark => self.turn_dark(),
             Go::Quiet => self.keep_quiet(!self.has_quiet()),

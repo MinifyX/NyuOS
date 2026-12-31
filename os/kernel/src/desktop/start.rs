@@ -386,11 +386,11 @@ pub struct Start {
     /// Ergebnis, wenn im Feld eine Rechnung steht
     sum: Option<String>,
     clock: Option<Clock>,
-    /// Befehle zum Text im Feld, vorn so viele eindeutige, danach die, die so anfangen, und ob Ausschalten schon einmal gewählt war
+    /// Befehle zum Text im Feld, vorn so viele eindeutige, danach die, die so anfangen, und wann Ausschalten schon einmal gewählt war
     orders: Vec<orders::Order>,
     clear: usize,
     near: usize,
-    sure: bool,
+    sure: Option<u64>,
     /// Name des angemeldeten Benutzers
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
@@ -1088,7 +1088,7 @@ impl Desktop {
         self.start.sum = self.start.query.with(sums::result);
         self.start.clock = self.start.query.with(Clock::read);
         let (orders, clear, near) = if self.start.is_searching() { self.start.query.with(|query| self.orders(query)) } else { (Vec::new(), 0, 0) };
-        (self.start.orders, self.start.clear, self.start.near, self.start.sure) = (orders, clear, near, false);
+        (self.start.orders, self.start.clear, self.start.near, self.start.sure) = (orders, clear, near, None);
         let start = &mut self.start;
         // Was nicht mehr passt, soll nicht stehen bleiben, bis die neue Suche fertig ist.
         start.files.retain(|file| !query.is_empty() && rank(&file.name, &query).is_some());

@@ -213,11 +213,16 @@ fn spot(d: &mut Desktop) {
         assert!(d.start.open && d.start.selected == Some(0) && d.start.orders[0].title == "Ausschalten?" && next_wish().is_none());
         paint(d, "Nachfrage");
         if again {
+            // Gleich danach zählt es nicht, das könnte ein Doppelklick sein.
+            d.start.sure = Some(u64::MAX / 2);
+            press(d, 0x0d, None);
+            assert!(d.start.open && next_wish().is_none());
+            d.start.sure = Some(0);
             press(d, 0x0d, None);
             assert!(!d.start.open && next_wish() == Some(Kind::Off));
         } else {
             press(d, 8, Some('\u{8}'));
-            assert!(d.start.orders[0].title == "Ausschalten" && !d.start.sure);
+            assert!(d.start.orders[0].title == "Ausschalten" && d.start.sure.is_none());
             d.close_start();
         }
     }
