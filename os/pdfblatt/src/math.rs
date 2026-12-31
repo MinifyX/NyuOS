@@ -15,15 +15,21 @@ pub fn sqrt(x: f32) -> f32 {
     }
     y
 }
+/// Was nach dem Teilen übrig bleibt, mit dem Vorzeichen von `x`. `%` ruft bei Kommazahlen `fmodf`, und das gibt es hier nicht.
+pub fn rest(x: f32, of: f32) -> f32 {
+    let (x, of) = (f64::from(x), f64::from(of));
+    let left = x - (x / of) as i64 as f64 * of;
+    if left.abs() < of.abs() { left as f32 } else { 0.0 }
+}
 pub fn sin(x: f32) -> f32 {
-    let x = x % (2.0 * PI);
+    let x = rest(x, 2.0 * PI);
     let x = if x > PI { x - 2.0 * PI } else if x < -PI { x + 2.0 * PI } else { x };
     let x = if x > PI / 2.0 { PI - x } else if x < -PI / 2.0 { -PI - x } else { x };
     let q = x * x;
     x * (1.0 - q / 6.0 * (1.0 - q / 20.0 * (1.0 - q / 42.0 * (1.0 - q / 72.0))))
 }
 pub fn cos(x: f32) -> f32 {
-    sin(x % (2.0 * PI) + PI / 2.0)
+    sin(rest(x, 2.0 * PI) + PI / 2.0)
 }
 pub fn atan(x: f32) -> f32 {
     if x.abs() > 1.0 {

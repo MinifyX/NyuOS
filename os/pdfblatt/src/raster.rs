@@ -301,7 +301,7 @@ pub fn dashed(path: &Path, parts: &[f32], start: f32) -> Path {
         if *closed {
             points.extend(points.first().copied());
         }
-        let (mut at, mut rest) = (0, start.max(0.0) % (whole * if parts.len() % 2 == 1 { 2.0 } else { 1.0 }));
+        let (mut at, mut rest) = (0, crate::math::rest(start.max(0.0), whole * if parts.len() % 2 == 1 { 2.0 } else { 1.0 }));
         while rest >= parts[at % parts.len()] {
             rest -= parts[at % parts.len()];
             at += 1;

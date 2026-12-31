@@ -215,7 +215,7 @@ impl<'a> Lexer<'a> {
     }
     fn number(&mut self, refs: bool) -> Object {
         let value = self.plain_number();
-        if !refs || value < 0.0 || value % 1.0 != 0.0 || !self.peek().is_some_and(is_space) {
+        if !refs || value < 0.0 || value as i64 as f64 != value || !self.peek().is_some_and(is_space) {
             return Object::Number(value);
         }
         // `12 0 R`
