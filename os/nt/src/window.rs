@@ -68,6 +68,8 @@ pub const BARE: u32 = 0x400;
 pub const ALL_STYLES: u32 = 0x7ff;
 /// Nur im Kernel, für die Konsole: Statt einer Titelleiste hat es Tabs.
 pub const TABS: u32 = 0x800;
+/// Nur im Kernel: Das Programm hat Titelleiste und Rand ganz abgelegt, etwa für das volle Bild. Nur mit `BARE`.
+pub const PLAIN: u32 = 0x1000;
 pub const TAB_BAR: i32 = 42;
 
 /// `NyuSetWindowOpacity`: keine Farbe ist ganz durchsichtig.
@@ -124,6 +126,8 @@ pub const SET_FRAMED: u32 = 0x800;
 /// Macht in der Leiste auf sich aufmerksam, bis es nach vorn kommt, oder lässt es wieder.
 pub const SET_ALERT: u32 = 0x1000;
 pub const SET_QUIET: u32 = 0x2000;
+/// Mit `SET_BARE`: auch keine runden Ecken und kein Rand zum Ziehen, denn das Fenster hat gerade gar keinen Rahmen.
+pub const SET_PLAIN: u32 = 0x4000;
 
 pub const TITLE_BAR: i32 = 34;
 /// Seite der Symbole in der Taskleiste, in echten Punkten entsprechend mehr

@@ -52,7 +52,7 @@ pub struct Window {
     /// Ganz aus Glas (`DwmExtendFrameIntoClientArea`): Was WM_PAINT zeichnet, bringt je Punkt seine Deckkraft mit.
     pub glass: bool,
     /// Zeichnet das Programm Titelleiste und Rand selbst? `None`: Es gibt nie welche.
-    pub bare: Option<bool>,
+    pub bare: Option<u32>,
     /// Selbst gezeichneter Knopf, auf dem die Maustaste gedrückt wurde
     pub pressed: i64,
     /// Bei Kindfenstern im Inhalt des Elternfensters, sonst mit Rahmen auf dem Bildschirm
@@ -375,7 +375,7 @@ pub unsafe fn create(new: New) -> u64 {
             let brief = class.style & CS_SAVEBITS != 0;
             let mut id = 0;
             let kind = frame_style(style, ex_style, brief, owner != 0);
-            window.bare = (kind & kernel::CAPTION != 0).then_some(false);
+            window.bare = (kind & kernel::CAPTION != 0).then_some(kernel::SET_FRAMED);
             if done(NtUserCreateWindowEx(&mut id, owner, &title, &frame, kind, class.number())) == 0 {
                 return 0;
             }
