@@ -759,12 +759,16 @@ fn test_spy(victim: u32) {
     set_position(SPY, spy, [0; 4], SET_SHOWN).unwrap();
     assert!(!covers(), "Fenster verdeckt das aktive ohne zu fragen");
     // Wer nicht nach vorn darf, kommt auch nicht über ein gestartetes Programm dorthin. Wer es noch darf,
-    // gibt sein einziges Mal weiter, und nur an das erste.
-    let [fresh, first, second, helper] = [2, 3, 4, 5].map(|n| THREAD - n);
+    // teilt sich sein einziges Mal mit allen, die es startet, auch über mehrere Stufen.
+    let [fresh, first, second, helper, deep] = [2, 3, 4, 5, 6].map(|n| THREAD - n);
     for (parent, child) in [(SPY, helper), (fresh, first), (fresh, second)] {
         child_started(parent, child, None);
     }
-    with(|d| assert!([SPY, helper, fresh, first, second].map(|p| d.known.contains(&p)) == [true, true, true, false, true]));
+    child_started(first, deep, None);
+    let may = |process: u32| with(|d| !d.known.contains(&d.head_of(process))).unwrap();
+    assert!([SPY, helper, fresh, first, second, deep].map(may) == [false, false, true, true, true, true]);
+    assert!(with(|d| d.may_come_forward(deep)).unwrap());
+    assert!([fresh, first, second, deep].iter().all(|&p| !may(p) && !with(|d| d.may_come_forward(p)).unwrap()), "Das eine Mal gab es öfter");
     with(|d| {
         d.buttons(0);
         d.key(key(false), &keyboard);
