@@ -32,6 +32,8 @@ Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein 
 
 Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellungen unter „Netzwerk“. Den Verlauf kannst du löschen oder abschalten. Dort trennst du auch die Verbindung.
 
+Willst du es genauer, geht es im Admin Center unter „Firewall“ nach Port, Protokoll und Adresse. Wie das geht, steht unter [Bedienung](Bedienung.md).
+
 ## Mikrofon
 
 - Will ein Programm zum ersten Mal zuhören, fragt NyuOS dich. Ohne dein Ja hört es nur Stille.

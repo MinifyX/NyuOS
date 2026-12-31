@@ -286,3 +286,28 @@ fn try_out(incoming: bool, tcp: bool, port: u16, ip: u128, path: &str) -> Result
         Verdict::Ask => "fragt\t".into(),
     })
 }
+
+/// Strenges gilt sofort und ohne Karte, liest sich so wieder ein, und was abläuft, verschwindet.
+#[cfg(feature = "selftest")]
+pub fn test(stranger: &Process) {
+    assert!(order(stranger, "liste") == Err(Status::ACCESS_DENIED) && order(stranger, "weg\t1") == Err(Status::ACCESS_DENIED));
+    let ip = read_peers("203.0.113.9").unwrap().ranges[0].0;
+    let ask = |port| try_out(true, true, port, ip, "").unwrap();
+    let rule = |port: u16, until| Filter { name: format!("Test {port}"), on: true, incoming: true, blocks: true, protocol: netz::filter::Protocol::Tcp, ports: alloc::vec![(port, port)],
+        nets: netz::firewall::PRIVATE | netz::firewall::DOMAIN | netz::firewall::PUBLIC, until, ..Filter::default() };
+    let id = set(rule(4711, Until::Always)).unwrap();
+    assert!(ask(4711) == format!("nein\t{id}") && !ask(4712).ends_with(&format!("\t{id}")), "{} {}", ask(4711), ask(4712));
+    // Eine erlaubende Regel, die aus ist, braucht noch kein Ja und bewirkt auch nichts.
+    let off = set(Filter { on: false, blocks: false, ..rule(4713, Until::Always) }).unwrap();
+    assert!(off != id && ask(4713).starts_with("nein") && !ask(4713).ends_with(&format!("\t{off}")));
+    assert!(set(rule(4714, Until::Time(now() - 1))) == Err(Status::INVALID_PARAMETER) && set(Filter { id: 60_000, ..rule(4714, Until::Always) }) == Err(Status::OBJECT_NAME_NOT_FOUND));
+    let short = set(rule(4715, Until::Time(now() + 3600))).unwrap();
+    *STORE.lock() = Store { filters: None, defaults: Defaults::default(), stale: Vec::new(), dirty: None };
+    init();
+    assert!([id, off, short].iter().all(|&id| find(id).is_ok()) && find(id).unwrap().ports == [(4711, 4711)] && !find(off).unwrap().on);
+    STORE.lock().filters.iter_mut().flatten().filter(|filter| filter.id == short).for_each(|filter| filter.until = Until::Time(now()));
+    look();
+    assert!(find(short).is_err() && find(id).is_ok());
+    change(|store| store.filters.iter_mut().for_each(|filters| filters.retain(|filter| filter.id != id && filter.id != off))).unwrap();
+    assert!(!ask(4711).ends_with(&format!("\t{id}")));
+}

@@ -139,7 +139,7 @@ impl State {
                 match self.tab {
                     Tab::In | Tab::Out => self.rule(ui, &area),
                     Tab::Blocked => self.about(ui, &area, "Gerade blockiert", "Das Plus legt eine passende Regel an. Sie ist erst aktiv, wenn du sie einschaltest."),
-                    Tab::Test => self.about(ui, &area, "So wird entschieden", "Blockieren geht immer vor Erlauben. Passt keine Regel, gilt, was du dem Programm erlaubt hast, und sonst die Voreinstellung des Netzes."),
+                    Tab::Test => self.about(ui, &area, "So wird entschieden", "Blockieren geht immer vor Erlauben, und ein Nein zu einem Programm hebt keine Regel auf. Passt keine Regel, gilt, was du dem Programm erlaubt hast, und sonst die Voreinstellung des Netzes."),
                 }
             }
         }

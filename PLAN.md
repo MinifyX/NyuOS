@@ -1304,14 +1304,16 @@ Etwas wie Wallpaper Engine, direkt eingebaut.
 
 Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einfache Ansicht mit Ja und Nein je Programm bleibt in den Einstellungen, hier kommen die eigenen Regeln dazu.
 
-**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Regeln nach Port, Protokoll und Adresse gibt es noch nicht.
+**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Seit dem 31.12.2026 gibt es im Admin Center eigene Regeln nach Programm, Port, Protokoll, Adresse, Netz und Dauer (`netz/src/filter.rs`, `kernel/src/firewall/filters.rs`, `regelblatt`).
 
-- **FW1: Eigene Regeln, eingehend und ausgehend**
+**Noch offen aus FW1 und FW2:** Dienst, Netzwerkkarte und Benutzer in einer Regel, ICMP und Protokolle nach Nummer, eigene und fremde Ports zugleich, Notiz und Gruppe, Hinweis auf widersprüchliche Regeln, Suche in der Liste, Protokoll als Datei, `.wfw` einlesen, echte Programmsymbole, Rückkehr nach 60 Sekunden bei Fernverbindungen.
+
+- **FW1 (Grundlage gebaut): Eigene Regeln, eingehend und ausgehend**
   - Programm oder alle, dazu Dienst, Protokoll (TCP, UDP, ICMP oder Nummer), eigene und fremde Ports als Zahl, Liste oder Bereich, eigene und fremde Adressen als Adresse, Bereich, Subnetz oder „eigenes Netz“, IPv4 und IPv6
   - Dazu Art des Netzes, Netzwerkkarte (LAN, WLAN, VPN) und Benutzer. Erlauben oder blockieren, an und aus, Name, Notiz, Gruppe
   - **Schnell angelegt:** Vorlagen für Programm, Port und bekannte Dienste. Eine Zeile sagt in Worten, was die Regel tut, zum Beispiel „Minecraft darf aus dem eigenen Netz auf Port 25565 angesprochen werden“
   - **Reihenfolge wie bei Windows:** Blockieren geht vor Erlauben, danach gilt die Voreinstellung des Profils. Eine Portregel öffnet nichts für ein Programm, das ein Nein hat. Widersprüche und doppelte Regeln zeigt die Liste an
-- **FW2: Überblick**
+- **FW2 (Grundlage gebaut): Überblick**
   - Voreinstellung je Netzart für beide Richtungen, auch „alles blockieren, was nicht erlaubt ist“ und „alles von außen zu“ mit einem Klick
   - Suche und Filter nach Programm, Port, Gruppe und Richtung. Bei jeder Regel steht, wann sie zuletzt gegriffen hat
   - **Prüfen:** Programm, Adresse und Port eingeben, NyuOS sagt, was passieren würde und welche Regel entscheidet. Es wird nur gerechnet, nichts verschickt

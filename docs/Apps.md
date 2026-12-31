@@ -21,7 +21,7 @@ Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Sof
 | Player | `os/windows/player`, Ansicht, Mediathek und die Bilder zur Musik in `os/klangblatt`. MP3, FLAC, WAV, Ogg Vorbis und Opus liest `os/tonleser`, alles selbst geschrieben. Der Ton läuft in einem eigenen Thread, Lieder gehen ohne Pause ineinander über. Mediathek und Warteschlange liegen in `%LOCALAPPDATA%\NyuOS\Player` |
 | Ideen | `os/windows/ideen`, Flächen, „Heute“, Eingang, Glücksrad und das Feld zum Festhalten in `os/ideenblatt`. Jede Fläche ist eine Markdown-Datei unter „Dokumente\Ideen“, Bilder und Dateien liegen in Ordnern daneben. Wer sie in einem anderen Programm ändert, sieht das nach einer Sekunde auch hier. Gelöschte Flächen gehen in den Papierkorb |
 | Systemmonitor | `os/windows/monitor` |
-| Admin Center | `os/windows/admincenter` |
+| Admin Center | `os/windows/admincenter`. Die Seite „Firewall“ liegt in `os/regelblatt` und hat darin ein eigenes Fenster, die Regeln selbst stehen in `os/netz/src/filter.rs` |
 | Speicherplatz | `os/windows/speicherplatz` |
 | Eingabezeile | `os/windows/cmd`, das Fenster mit den Tabs zeichnet der Kernel |
 | `ssh` und `scp` | `os/windows/ssh`, Protokoll in `os/ssh` |

@@ -587,6 +587,10 @@ fn interference() {
     [first, second, other, twin, stranger, above].iter().for_each(|process| assert!(process.finished.wait(soon(10_000))));
 
     crate::firewall::test();
+    let waits = super::programs::start("warten");
+    crate::firewall::filters::test(&waits);
+    waits.terminate(Status(1));
+    assert!(waits.finished.wait(soon(10_000)));
     // Der Netzwerkverlauf zweier Benutzer
     let mut second = Token::user();
     second.user = crate::security::Sid::account(1077);

@@ -96,7 +96,7 @@ Senden und Empfangen im Hintergrund erledigt `os/kernel/src/network/requests.rs`
 
 ## Firewall
 
-Alle Pakete kommen an der Firewall vorbei, in beide Richtungen. Sie sitzt an zwei Stellen: `os/netz/src/firewall.rs` entscheidet über Pakete, `os/kernel/src/firewall.rs` kennt die Regeln und fragt dich.
+Alle Pakete kommen an der Firewall vorbei, in beide Richtungen. Sie sitzt an zwei Stellen: `os/netz/src/firewall.rs` entscheidet über Pakete, `os/kernel/src/firewall.rs` kennt die Regeln und fragt dich. Eigene Regeln nach Port und Adresse stehen in `filter.rs` und `firewall/filters.rs` daneben.
 
 | Richtung | Regel |
 |---|---|
@@ -117,6 +117,21 @@ Alle Pakete kommen an der Firewall vorbei, in beide Richtungen. Sie sitzt an zwe
 Die Frage zeichnet der Kernel. Kein Programm kann sie selbst beantworten. Solange du nicht geantwortet hast, hängt die Verbindung. Die Einstellungen dürfen Erlaubnisse wegnehmen. Eine neue gibt es immer nur über so eine Karte. Nur Teile des Systems, die der Kernel selbst startet, dürfen ohne Frage nach draußen, zum Beispiel der Abgleich der Uhr.
 
 Kann der Kernel die Regeln nicht lesen, darf niemand nach draußen. Im Zweifel ist also zu und nicht offen.
+
+### Eigene Regeln
+
+Im Admin Center legst du Regeln nach Programm, Port, Protokoll, Adresse und Netz an. Entschieden wird in dieser Reihenfolge:
+
+1. Passt eine Regel, die blockiert, ist Schluss.
+2. Steht das Netz auf „alles von außen zu“, kommt von außen nichts herein, auch nicht mit einer Regel.
+3. Hat das Programm von dir ein Nein, bleibt es dabei. Keine Regel hebt das auf.
+4. Passt eine Regel, die erlaubt, geht es durch.
+5. Sonst gilt, was du dem Programm erlaubt hast. Zu neuen Programmen fragt NyuOS dich, oder es blockiert sie, wenn du das für dieses Netz so eingestellt hast.
+
+- Strenger wird es sofort. Alles, was mehr durchlässt als vorher, gilt erst nach einem Ja auf der Karte vom Kernel.
+- Ändern kann die Regeln nur das Admin Center (`NyuOrderFirewall`). Sie liegen in `C:\Windows\Firewall-Regeln.txt`, da kommt kein Programm heran.
+- Eine Regel, die ein Programm erlaubt, gilt für genau diese Datei. Nach einem Update musst du sie einmal bestätigen.
+- Lassen sich die Regeln nicht lesen, bleibt von außen alles zu.
 
 ## Verlauf
 

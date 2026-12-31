@@ -6,7 +6,7 @@
 //!
 //! Welche Art das Netz hat, fragt er beim ersten Verbinden. Bis zur Antwort gilt es als öffentlich. Wechselt es, gelten für alle
 //! laufenden Programme sofort die Regeln des neuen.
-mod filters;
+pub mod filters;
 pub use filters::{apply, order};
 use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self, File}, history, identity, network, println, process::{Process, Program}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
     signature, time::{self, SECOND}, watch};

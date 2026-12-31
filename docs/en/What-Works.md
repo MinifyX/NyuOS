@@ -30,7 +30,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 **Network and protection**
 
 - Internet over IPv4 and IPv6.
-- A firewall that asks for every program separately.
+- A firewall that asks for every program separately. In the admin center you create your own rules by port and address and see live what gets blocked.
 - Folders on a NAS or another PC as a drive (SMB). You connect them in "Dateien" (Files) under "Netzwerk" or in the console, see [Using NyuOS](Using-NyuOS.md).
 - A random address and no name in networks you don't know, plus a warning when something points to someone listening in.
 - Separated programs, file permissions and protection against programs that suddenly encrypt many files. More in [Security and privacy](Security-and-Privacy.md).

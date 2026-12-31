@@ -32,6 +32,8 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 
 You find allowed programs and the connection history in the settings under "Netzwerk" (Network). You can delete or turn off the history. You can also disconnect there.
 
+If you want more detail, the Admin Center has rules by port, protocol and address under "Firewall". See [Using NyuOS](Using-NyuOS.md) for how that works.
+
 ## Microphone
 
 - If a program wants to listen for the first time, NyuOS asks you. Without your yes it only hears silence.
