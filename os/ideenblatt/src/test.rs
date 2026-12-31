@@ -199,6 +199,17 @@ fn works() {
     let area = state.base.area_of(Act::Item(1)).unwrap();
     let (x, y) = (state.base.scale.to(area.left + 20), state.base.scale.to(area.bottom - 14));
     assert!(state.base.at(x, y) == Some(Act::Item(1)));
+    // Zwei Klicks darin legen einen Zettel hin, statt den Namen zu ändern.
+    later(&mut state, 2000);
+    for _ in 0..2 {
+        state.press(x, y, false);
+        state.release(x, y);
+    }
+    assert!(state.boards[0].items.len() == count + 1);
+    state.pressed(0x1b, false, false, false);
+    assert!(state.boards == past);
+    later(&mut state, 2000);
+    screen.draw(&mut state);
     let before = |state: &State, id: u32| state.boards[0].find(id).map(|item| (item.x, item.y)).unwrap();
     let (old, other) = (before(&state, 3), before(&state, 8));
     state.press(x, y, false);
