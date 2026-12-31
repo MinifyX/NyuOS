@@ -6,6 +6,7 @@ NyuOS is written from scratch and uses no third-party components in the kernel. 
 | --- | --- | --- | --- |
 | `os/tonleser/src/opus` | Playing Opus | Xiph.Org and others (libopus), Stephen Berry and restsend.com (opus-pure) | BSD-3-Clause, text below |
 | `os/tonleser/src/tables.rs` | Playing MP3 | Tables in the form used by minimp3 | CC0, public domain |
+| `os/klangblatt` | Model for the layout and controls of the player, changed and in our own look | [VLC redesign by Juxtopposed](https://www.figma.com/community/file/1691465999134370980) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `os/grafik/schrift` | Fonts and emoji | UwU Sans and UwU Console based on Atkinson Hyperlegible, Noto Sans, Noto Sans CJK, Noto Emoji | SIL Open Font License 1.1, texts are next to the files |
 | `os/daten` | Device names and certificates | see the [list](https://github.com/MinifyX/NyuOS/blob/main/os/daten/README.md) | listed there per file |
 | `os/nt` | Keyboard layouts | Unicode | Unicode license, `os/nt/LICENSE-Unicode.txt` |

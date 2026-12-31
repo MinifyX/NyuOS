@@ -6,6 +6,7 @@ NyuOS ist selbst geschrieben und benutzt keine fremden Bausteine im Kernel. Ein 
 | --- | --- | --- | --- |
 | `os/tonleser/src/opus` | Opus abspielen | Xiph.Org und andere (libopus), Stephen Berry und restsend.com (opus-pure) | BSD-3-Clause, Text unten |
 | `os/tonleser/src/tables.rs` | MP3 abspielen | Tabellen in der Form von minimp3 | CC0, also gemeinfrei |
+| `os/klangblatt` | Vorlage für Aufbau und Bedienung des Players, umgebaut und in unserem Aussehen | [VLC-Entwurf von Juxtopposed](https://www.figma.com/community/file/1691465999134370980) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `os/grafik/schrift` | Schriften und Emojis | UwU Sans und UwU Console nach Atkinson Hyperlegible, Noto Sans, Noto Sans CJK, Noto Emoji | SIL Open Font License 1.1, Texte liegen daneben |
 | `os/daten` | Gerätenamen und Zertifikate | siehe [Liste](https://github.com/MinifyX/NyuOS/blob/main/os/daten/README.md) | steht dort je Datei |
 | `os/nt` | Tastaturen | Unicode | Unicode-Lizenz, `os/nt/LICENSE-Unicode.txt` |

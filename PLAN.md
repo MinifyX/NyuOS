@@ -1377,6 +1377,14 @@ Der Plan dazu:
 - **VLC** soll daneben weiter als normales Windows-Programm laufen.
 - **Entwurf freigegeben am 30.12.2026** („die können wir genauso reinmachen“): `entwuerfe/2026-12-30/player*.png` im Repo NyuOS-Design, zum Anklicken in `neue-apps-ausprobieren.html`.
 - **Visualizer für Musik (Mini, 30.12.2026):** eigener Abschnitt weiter unten
+- **Stand 31.12.2026:** Der Player für Musik ist gebaut (`os/windows/player`, Ansicht in `os/klangblatt`, Lesen in `os/tonleser`): MP3, FLAC, WAV, Ogg Vorbis und Opus, Mediathek mit Titeln, Alben, Interpreten, Listen und Zuletzt, Warteschlange ohne Pausen, Wellenform, Klangbilder, gleiche Lautstärke, Tempo, Abschnitt wiederholen, Einschlaf-Timer, Liedtexte, Lesezeichen, Vollbild und alle acht Bilder zur Musik. Was noch nicht geht, steht auch nicht im Programm:
+  - Videos samt Untertiteln, Vorschaubild und Bild drehen. Zuerst VP8, VP9 und AV1 in WebM und MKV
+  - Netzwerk-Streams, Senderlisten und an ein anderes Gerät senden
+  - Ausgabegerät wählen, Ton verschieben, Vorlagen je Serie und Profile
+  - Knöpfe der Leiste selbst zusammenstellen
+  - „Weiter ab 12:30?“, rückwärts abspielen und Dateien aus der Zwischenablage öffnen
+  - Den Visualizer als Widget, mit dem Ton des ganzen PCs, auf der Grafikkarte und als Video speichern
+  - AAC, ALAC, WMA und MIDI
 - **Wird mitgeliefert (Mini, 30.12.2026):** Der Player ist auf jedem NyuOS dabei und öffnet Videos und Musik, solange niemand ein anderes Programm wählt. Zuerst kommen Formate ohne Lizenzfragen (WAV, FLAC, MP3, Ogg, Opus, dazu VP8, VP9 und AV1 in WebM und MKV), danach H.264, H.265 und AAC, sobald der Weg aus 9.2a geklärt ist.
 
 ### Editor (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)

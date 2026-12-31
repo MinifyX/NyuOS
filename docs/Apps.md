@@ -18,6 +18,7 @@ Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Sof
 | Rechner | `os/windows/rechner`, Ansicht und Bedienung in `os/rechenblatt`. Gerechnet wird in `os/rechenwerk` mit Brüchen beliebiger Länge, darum ist 0,1 + 0,2 genau 0,3. Die Lohnsteuer folgt dem amtlichen Ablaufplan. Knöpfe, Felder und Menüs für alle eigenen Programme liegen in `os/blatt`. Merkzettel, Verlauf und die letzten Kurse stehen in `%LOCALAPPDATA%\NyuOS\Rechner` |
 | Bildschirmfoto | `os/windows/bildschirmfoto`, Ansicht, Werkzeuge und PNG in `os/bildblatt`. Das Bild vom Bildschirm macht der Kernel (`os/kernel/src/desktop/capture.rs`) schon beim Druck auf die Taste, darum sind offene Menüs mit drauf. Bekommen darf es nur dieses eine Programm. Fenster, die sich schützen, sind auf der Aufnahme schwarz oder fehlen |
 | Malen | `os/windows/malen`, auch als `mspaint`. Pinsel, Ebenen, Dateien und Ansicht in `os/malblatt`. Bilder mit Ebenen liegen in OpenRaster (`.ora`), das lesen auch Krita und GIMP. Alle Pinsel sind selbst gemacht |
+| Player | `os/windows/player`, Ansicht, Mediathek und die Bilder zur Musik in `os/klangblatt`. MP3, FLAC, WAV, Ogg Vorbis und Opus liest `os/tonleser`, alles selbst geschrieben. Der Ton läuft in einem eigenen Thread, Lieder gehen ohne Pause ineinander über. Mediathek und Warteschlange liegen in `%LOCALAPPDATA%\NyuOS\Player` |
 | Systemmonitor | `os/windows/monitor` |
 | Admin Center | `os/windows/admincenter` |
 | Speicherplatz | `os/windows/speicherplatz` |
