@@ -659,7 +659,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
 | 1 | UwUMail | Installiert und startet, das Fenster bleibt leer | WebView2 meldet `0x80070057` |
 | 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
-| 1 | .NET | fehlt | Wine Mono (offen, kommt als MSI) und dazu eine eigene `mscoree.dll` |
+| 1 | .NET | Konsole und Windows Forms laufen mit Wine Mono | WPF, Angebot zum Laden, siehe Abschnitt 21 |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Microsoft Edge | Der Installer macht noch Probleme | Aktualisierung (`0xc06d007f`), danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
@@ -5372,3 +5372,82 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 - Erst nach der Unterschrift wird das Manifest überhaupt gelesen. Beim Auspacken prüft NyuOS jede Datei noch einmal in Stücken von 64 KiB.
 - Der Herausgeber im Manifest muss der aus dem Zertifikat sein, sonst könnte sich ein Paket als neue Fassung eines anderen ausgeben. Aus demselben Grund ersetzt nur derselbe Herausgeber ein Paket.
 - UWP-Apps laufen immer im AppContainer, und zwar nur mit den Fähigkeiten aus dem Manifest. Eingeschränkte (`rescap`) außer `runFullTrust` lehnt NyuOS ab, bis es sie einzeln kennt.
+
+## 21. .NET (Wunsch vom 30.12.2026)
+
+Programme für das .NET Framework (bis 4.8) enthalten keinen fertigen Code, sondern Zwischencode. Unter Windows führt ihn eine Laufzeit von Microsoft aus, die NyuOS nicht mitliefern darf. NyuOS nimmt dafür **Mono in der Fassung von Wine** („Wine Mono“). Drei Dinge heißen .NET:
+
+- **.NET Framework 1 bis 4.8:** gehört zu Windows, Programme bringen es nicht mit. Um dieses geht es hier.
+- **.NET 5 und neuer (auch „.NET Core“):** hat mit dem Framework nur den Namen gemeinsam. Viele Programme bringen ihre Laufzeit selbst mit, sie sind für NyuOS gewöhnliche Programme. Andere verlangen, dass sie installiert ist. Die gibt es bei Microsoft als eigenes Installationspaket, der Nutzer lädt es dort selbst. Beides ist noch nicht ausprobiert.
+- **.NET Native:** nur für UWP-Apps, siehe Abschnitt 20.
+
+### Wie es aufgebaut ist
+
+| Teil | Woher | Aufgabe |
+|---|---|---|
+| Lader (`ntdll`, Kernel) | NyuOS | erkennt Zwischencode, startet ihn mit 64 oder 32 Bit und springt zu `_CorExeMain` |
+| `mscoree.dll` (`os/windows/mscoree`) | NyuOS, eigener Code | sucht Mono, startet es und beantwortet, was Programme über installierte Laufzeiten fragen |
+| Mono, Klassenbibliothek, Windows Forms, WPF | Wine Mono, getrennt installiert | führt aus und bringt die Klassen mit, unter `C:\Windows\mono\mono-2.0` |
+
+Von Wine und Mono ist kein Code übernommen. NyuOS ruft Mono nur über dessen öffentliche Schnittstelle auf.
+
+### Stand
+
+In der VM mit Wine Mono 11.3.0 gesehen (Dezember 2026), mit selbst gebauten Testprogrammen:
+
+- **Konsole und Windows Forms**, 64 und 32 Bit: Programme starten, Fenster erscheinen, Knöpfe wirken, der Rückgabewert kommt an
+- **Installieren:** `msiexec` richtet Wine Mono in gut einer Minute ein und trägt .NET 4.8 ein, bisher nur mit zwei Transformationen (siehe unten). Ein Doppelklick auf das unveränderte Paket geht noch nicht
+- **Ohne Mono** sagt das Programm in einem Satz, dass .NET fehlt
+- **Feste Tests** brauchen Wine Mono nicht. Sie prüfen den Lader, `mscoree.dll` ohne Laufzeit und die Teile von GDI+, Heap und Ausnahmen, auf die Mono baut
+- **WPF** hat noch kein Fenster gezeigt. Mit 64 Bit fehlte zuletzt `windowscodecs`, das gibt es jetzt, der nächste Versuch steht aus. Mit 32 Bit stürzt Mono früh ab, der Grund ist offen
+- **.NET 5 und neuer** ist nicht ausprobiert
+
+### So kommt .NET zum Nutzer (Vorschlag, noch nicht gebaut)
+
+1. Ein Programm braucht .NET, und es fehlt. Statt der heutigen Meldung bietet NyuOS an, es zu laden: Name, Größe (rund 83 MB), Herkunft und Lizenz stehen dabei. Ohne Zustimmung lädt NyuOS nichts.
+2. NyuOS lädt genau eine Fassung vom Projekt Wine Mono. Ihre Prüfsumme (SHA-256) steht fest in NyuOS. Stimmt sie nicht, wird die Datei gelöscht und nichts installiert.
+3. `msiexec` installiert das Paket mit Administratorrechten und danach das Zusatzpaket, das in ihm steckt. Es trägt .NET 4.8 in die Registry ein, danach suchen viele Installer.
+4. Danach startet das Programm, das gewartet hat.
+
+- **Aktuell halten:** Eine neue Fassung kommt mit einem Update von NyuOS, zusammen mit ihrer Prüfsumme und erst nach den Tests. NyuOS bietet sie dann an. Von selbst sucht es keine neueren.
+- **Entfernen** geht wie bei jedem Programm. Danach kommt wieder das Angebot.
+- **Ohne Internet:** dieselbe Datei von einem USB-Stick, geprüft mit derselben Prüfsumme.
+- **Vor dem Mitliefern auf dem Installationsmedium** ist die Lizenz jedes Teils zu klären (Mono steht unter MIT, einzelne Teile unter LGPL und anderen).
+
+### Was noch fehlt
+
+**Am Paket von Wine Mono:** Zwei kleine Transformationen (`.mst`) nehmen Schritte heraus, die nur für Wine gedacht sind oder hier nicht gehen. NyuOS muss sie beim Einrichten selbst mitgeben.
+
+- `CREATELINKS`: legt symbolische Verknüpfungen an, die kann das Dateisystem noch nicht
+- `INSTALLSUPPORT`: startet das Zusatzpaket mitten in der eigenen Installation. Dafür ist die Sperre `_MSIExecute` da, NyuOS installiert es danach
+- `REMOVEUSERINSTALLS` steht im Zusatzpaket vor `InstallInitialize`, das ist auch laut Microsoft ein Fehler (2762)
+- `INSTALLFAKEDLLS`: legt leere Platzhalter nach `C:\Windows\Microsoft.NET`. Attrappen legt NyuOS nicht an. Ein Programm, das dort `ngen.exe` oder `regasm.exe` sucht, findet deshalb nichts
+
+**Bei .NET selbst:**
+
+- **Klassen aus .NET über COM** (`DllGetClassObject`, `RegAsm`), **C++/CLI** (gemischte Bibliotheken) und das Hosten mit eigener `IHostControl` melden den passenden Fehler
+- **Starke Namen:** Die Funktionen `StrongName…` fehlen in der `mscoree.dll`
+- **Einstellungsdateien:** Schalter für die Speicherbereinigung (`gcServer`) kennt Mono nicht. Das alte `GetRequestedRuntimeInfo` liest die Datei, Windows meldet dort `0x80131700`
+- **`VirtualQuery`** nennt als anfänglichen Schutz immer „lesen und schreiben“
+
+**Bilder (`windowscodecs`, für WPF):**
+
+- **Farbprofile:** `IWICColorContext` nimmt sie an, gerechnet wird damit nicht. Aus Bildern werden sie nicht gelesen, `WindowsCodecsExt.dll` fehlt. Bilder in CMYK melden, dass das Format nicht geht
+- **Angaben in Bildern** (Metadaten) gibt es nur bei GIF. PNG, JPEG und TIFF melden „nicht unterstützt“, ändern lässt sich nichts
+- **Schreiben** nur als PNG und BMP. PNG mit 16 Bit je Kanal wird mit 8 Bit gelesen, von TIFF und WebP nur das erste Bild
+- **Weniger Farben:** immer die nächste Farbe der Tafel, das Verteilen des Fehlers (Dithering) fehlt. Beim weichen Verkleinern weichen die Punkte leicht von Windows ab
+- **`d3dx9_43`** hat nur die Teile, die WPF benutzt. `D3DXCompileShader` meldet `E_NOTIMPL`, eigene Effekte in HLSL gehen damit nicht
+
+**In den Bibliotheken, die Windows Forms benutzt:** Was hier steht, meldet einen Fehler oder fehlt ganz, vorgetäuscht wird nichts.
+
+- **GDI+:** Metafiles, eigene Linienenden und Streifenlinien, Marken in Pfaden, Farbprofile, `MeasureDriverString`, Regionen als Daten, Speichern als JPEG, GIF und TIFF, bewegte GIFs. `MeasureString` rechnet am Rand etwas anders
+- **user32 und comctl32:** MDI-Fenster, `BlockInput`, `OemKeyScan`, `ImageList_ReadEx`
+- **shell32 und shlwapi:** `SHCreateShellItem`, `SHILCreateFromPath`, `SHLoadIndirectString`. `ExtractAssociatedIcon` schreibt Pfad und Nummer nicht zurück
+- **ole32 und oleaut32:** `IsAccelerator`, `OleLoadFromStream`, `VarFormat`, `OleCreatePropertyFrameIndirect`
+- **advapi32:** `LsaLookupNames2`, `LsaLookupSids`, `RegConnectRegistryW`, `CreateProcessWithLogonW`
+- **Andere:** Eingabemethoden (`imm32`), Teile der Themen-Funktionen, `CreateThreadpoolIo`, `GetCommProperties`, `InstallHinfSection`, `SetSuspendState`, `UiaRaiseNotificationEvent`, `SspiEncodeStringsAsAuthIdentity`, `HtmlHelp`, `DeviceCapabilities`, `GetFileMUIPath`
+- **`VerLanguageName`** kennt rund 100 Sprachen, seltene heißen noch „Sprachneutral“
+
+### Claude Setup
+
+Mit einem einfachen Konto lädt das Setup Claude herunter, die Unterschrift gilt, und der alte Installer (Squirrel) startet unter Mono. An dessen WPF-Fenster endete der Versuch, Claude ist also noch nicht installiert. Mit Administratorrechten nimmt das Setup den Weg über MSIX, der braucht kein .NET (Abschnitt 20).
