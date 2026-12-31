@@ -104,8 +104,8 @@ fn tagged(path: &str, home: &str, tags: &Tags, who: &Token) -> Option<Found> {
     };
     Some(Found { name: name.into(), path: path.into(), about, folder: entry.directory(), size: entry.size(), changed: entry.times()[2], tags: named(tags, path), tag: None })
 }
-fn named(tags: &Tags, path: &str) -> String {
-    tags.of(path).iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>().join(", ")
+fn named(tags: &Tags, path: &str) -> Vec<(String, u32)> {
+    tags.of(path).into_iter().map(|tag| (tag.name.clone(), tag.color)).collect()
 }
 /// Ein Treffer für diese Suche nach Tags, er führt zu „Dateien“.
 fn offer(tags: &Tags, query: &str) -> Option<Found> {
@@ -196,7 +196,7 @@ pub fn test_disk() {
     let texts = |query: &str| look(&home, &who, query, || true).unwrap().into_iter().map(|file| (file.name, file.path, file.tags)).collect::<Vec<_>>();
     assert_eq!(texts("#pro").iter().map(|one| &*one.1).collect::<Vec<_>>(), ["#Probe", "#Prost"]);
     let found_by = texts("#probe such");
-    assert!(found_by.len() == 2 && found_by[0].0 == "Probe such" && found_by[1].0 == "Meine suchprobe.txt" && found_by[1].2 == "Probe", "{found_by:?}");
+    assert!(found_by.len() == 2 && found_by[0].0 == "Probe such" && found_by[1].0 == "Meine suchprobe.txt" && found_by[1].2 == [("Probe".into(), 0x3f86dc)], "{found_by:?}");
     assert!(texts("probe").first().is_some_and(|one| one.1 == "#Probe") && texts("#nichts").is_empty());
     match before {
         Some(before) => write(&before),

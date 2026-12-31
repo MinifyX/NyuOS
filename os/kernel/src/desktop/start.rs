@@ -204,8 +204,8 @@ pub struct Found {
     pub folder: bool,
     pub size: u32,
     pub changed: u64,
-    /// Wie seine Tags heißen
-    pub tags: String,
+    /// Seine Tags mit ihrer Farbe
+    pub tags: Vec<(String, u32)>,
     /// Keine Datei, sondern ein Tag: seine Farbe, die ersten Dateien damit und wie viele es sind. Als Pfad steht da, wonach „Dateien“ sucht.
     pub tag: Option<(u32, Vec<(String, bool)>, usize)>,
 }

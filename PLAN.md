@@ -1626,6 +1626,8 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
 
+**Stand 31.12.2026:** Eingebaut sind Vergeben, Farben, Umbenennen, Zusammenlegen, Löschen, die Spalte „Tags“, die Seitenleiste, die Suche mit „mit“ und „ohne“ in „Dateien“ und in der großen Suche. Umbenennen, Verschieben, Kopieren, Papierkorb und Rückgängig in „Dateien“ nehmen die Tags mit. Offen sind Untertags, eigene Symbole, „einer davon“, kluge Ordner, das Öffnen-Fenster fremder Programme, Schilder im Suchfeld und das Wiederfinden über Größe und Prüfsumme
+
 **Wo die Tags liegen**
 
 - **Btrfs:** als erweitertes Attribut direkt an der Datei, unter dem Namen `user.xdg.tags`. Den benutzen auch Dateimanager unter Linux. So bleiben Tags beim Umbenennen, Verschieben und Kopieren dran und gehen mit Schnappschüssen mit

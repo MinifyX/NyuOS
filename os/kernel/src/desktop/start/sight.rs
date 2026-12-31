@@ -309,7 +309,7 @@ impl Desktop {
                     sight.lines.push(format!("Geändert am {day:02}.{month:02}.{year}"));
                 }
                 if !file.tags.is_empty() {
-                    sight.lines.push(format!("Tags: {}", file.tags));
+                    sight.lines.push(format!("Tags: {}", file.tags.iter().map(|tag| &*tag.0).collect::<Vec<_>>().join(", ")));
                 }
                 let kinds = match kind {
                     Kind::Folder => Kinds::Folder,

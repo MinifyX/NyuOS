@@ -88,7 +88,7 @@ fn sights(d: &mut Desktop) {
     type_in(d, "bild");
     assert!(d.start.selected == Some(0) && matches!(d.start.cells[0].what, What::Setting(0)) && d.start.cells.len() == 3, "Auch Wörter zählen: {:?}", d.start.cells);
     paint(d, "Einstellung");
-    let files = ["Bild.png", "Bilder", "Bildliste.txt", "Bildung.bin"].map(|name| Found { name: name.into(), path: format!(r"C:\{name}"), about: "Dokumente".into(), folder: name == "Bilder", size: 5000, changed: SystemTime::now().0, tags: "Schule".into(), tag: None });
+    let files = ["Bild.png", "Bilder", "Bildliste.txt", "Bildung.bin"].map(|name| Found { name: name.into(), path: format!(r"C:\{name}"), about: "Dokumente".into(), folder: name == "Bilder", size: 5000, changed: SystemTime::now().0, tags: vec![("Schule".into(), 0xe0922f), ("Wichtig".into(), 0xd94c55)], tag: None });
     d.change_start(|start| (start.files, start.busy) = (files.into(), false));
     assert!(d.start.selected == Some(0) && d.row_count() == 7);
     let image = Surface::new(40, 30, 0x3366cc).unwrap();
