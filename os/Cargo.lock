@@ -458,6 +458,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "malblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bildblatt",
+ "bilder",
+ "blatt",
+ "grafik",
+ "mediathek",
+ "ordner",
+ "xml",
+]
+
+[[package]]
+name = "malen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "malblatt",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
 name = "mediathek"
 version = "26.12.0-vorschau"
 dependencies = [

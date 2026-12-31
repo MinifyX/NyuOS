@@ -17,7 +17,7 @@ use core::{cell::{RefCell, UnsafeCell}, ptr::null, sync::atomic::{AtomicBool, Or
 use edit::{Desk, Editor, Wish};
 use grafik::{Point, Rect, Surface, TextCache};
 use gui::{wide, *};
-use rahmen::{clip, files::{self, Place}, float::{Event, Float}, is_dark, window::{self, Held, Look, Part, Program, Setup, Style}, Host};
+use rahmen::{clip, files::{self, Place}, float::{Event, Float}, is_dark, pin::Pins, window::{self, Held, Look, Part, Program, Setup, Style}, Host};
 use shoot::Shot;
 
 #[bridge::import]
@@ -164,15 +164,6 @@ struct Card {
     shown: Option<(&'static str, u8)>,
     size: (i32, i32),
 }
-struct Pin {
-    float: Float,
-    image: Surface,
-    hot: u8,
-    shown: Option<u8>,
-    close: Rect,
-    /// Wo die Maus beim Drücken war und wo das Bild
-    grip: Option<(Point, (i32, i32))>,
-}
 /// Wartet noch, bevor aufgenommen wird.
 struct Wait {
     float: Float,
@@ -198,7 +189,7 @@ struct App {
     packing: Option<Arc<Packing>>,
     card: Option<Card>,
     flash: Option<(Float, u64, Rect)>,
-    pins: Vec<Pin>,
+    pins: Pins,
     editor: u64,
     desk: Rc<RefCell<Desk>>,
 }
@@ -420,53 +411,6 @@ impl App {
             }
         }
     }
-    unsafe fn tend_pins(&mut self) {
-        self.pins.retain_mut(|pin| {
-            for event in pin.float.events() {
-                match event {
-                    Event::Moved(x, y) => {
-                        pin.hot = 1 + u8::from(pin.close.contains(x, y));
-                        if let Some((from, corner)) = pin.grip {
-                            let mut mouse = Point { x: 0, y: 0 };
-                            GetCursorPos(&mut mouse);
-                            pin.float.move_to((corner.0 + mouse.x - from.x, corner.1 + mouse.y - from.y));
-                        }
-                    }
-                    Event::Left => pin.hot = 0,
-                    Event::Pressed(x, y) if !pin.close.contains(x, y) => {
-                        let mut mouse = Point { x: 0, y: 0 };
-                        GetCursorPos(&mut mouse);
-                        pin.grip = Some((mouse, (pin.float.place.left, pin.float.place.top)));
-                    }
-                    Event::Pressed(..) => {}
-                    Event::Released(x, y) => if pin.grip.take().is_none() && pin.close.contains(x, y) {
-                        return false;
-                    },
-                }
-            }
-            if pin.shown != Some(pin.hot) {
-                pin.shown = Some(pin.hot);
-                is_dark();
-                if let Some(new) = card::pinned(pin.float.scale(), &pin.image, pin.hot) {
-                    pin.close = new.close;
-                    pin.float.show((pin.float.place.left, pin.float.place.top), new.size, &new.pixels);
-                }
-            }
-            true
-        });
-    }
-    unsafe fn pin(&mut self, image: &Surface) {
-        let Some(mut float) = Float::new(self.host, 0, false) else { return };
-        let scale = float.scale();
-        let Some(image) = card::fitted(image, (scale.size(card::PINNED.0), scale.size(card::PINNED.1))) else { return };
-        let mut area = Rect::default();
-        SystemParametersInfoW(0x30, 0, &mut area, 0);
-        // Jedes weitere liegt etwas versetzt, sonst sähe man nur das letzte.
-        let by = 36 * (self.pins.len() as i32 % 8);
-        let extent = float.extent((image.bounds().width() + 2 * scale.size(card::ROOM), image.bounds().height()));
-        float.place = Rect::sized(area.right - extent.0 - 20 - by, area.top + 20 + by, 0, 0);
-        self.pins.push(Pin { float, image, hot: 0, shown: None, close: Rect::default(), grip: None });
-    }
     /// Läuft nach jeder Nachricht und tut, was gerade ansteht.
     unsafe fn step(&mut self) {
         let now = GetTickCount64() as u64;
@@ -484,10 +428,10 @@ impl App {
         for wish in wishes {
             match wish {
                 Wish::New => self.begin(false, Kind::Area, false),
-                Wish::Pin(image) => self.pin(&image),
+                Wish::Pin(image) => self.pins.add(self.host, card::ROOM, |scale| card::fitted(&image, (scale.size(card::PINNED.0), scale.size(card::PINNED.1)))),
             }
         }
-        self.tend_pins();
+        self.pins.tend(|scale, image, hot| card::pinned(scale, image, hot).map(|new| (new.size, new.pixels, new.close)));
         if let Some((float, since, area)) = &mut self.flash {
             let left = 1024 - ease(now.saturating_sub(*since), FLASH);
             if left <= 8 { self.flash = None } else { float.cover(area, (left * 170 >> 10) as u8) }
@@ -535,7 +479,7 @@ pub unsafe extern "system" fn start(_peb: u64) -> u32 {
     if window == 0 {
         ExitProcess(1);
     }
-    let mut app = App { host, control: window, cache: TextCache::new(), soon: None, picking: None, wait: None, packing: None, card: None, flash: None, pins: Vec::new(), editor: 0, desk: Rc::default() };
+    let mut app = App { host, control: window, cache: TextCache::new(), soon: None, picking: None, wait: None, packing: None, card: None, flash: None, pins: Pins::default(), editor: 0, desk: Rc::default() };
     app.order(&line);
     app.step();
     window::pump(|| app.step());

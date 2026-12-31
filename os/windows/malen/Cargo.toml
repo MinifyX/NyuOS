@@ -1,0 +1,25 @@
+[package]
+name = "malen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "malen"
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+gui = { path = "../gui" }
+rahmen = { path = "../rahmen" }
+grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+bildblatt = { path = "../../bildblatt" }
+malblatt = { path = "../../malblatt" }
+
+[build-dependencies]
+grafik = { path = "../../grafik" }
+malblatt = { path = "../../malblatt" }

@@ -1516,6 +1516,8 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
 
+**Gebaut am 31.12.2026:** `os/windows/malen`, alles Zeichnen und Rechnen in `os/malblatt`. Offen: Druck und Neigung vom Stift (G2), Gesten mit Fingern, einen Bereich auswählen, Farbe auf eine Fläche ziehen, Schärfen, Photoshop-Pinsel (`.abr`), Zeitraffer (9.2a) und Hintergrund entfernen bei Fotos.
+
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
 - **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
 - **Pinsel (Mini, 30.12.2026, „wie bei Procreate“):** Bleistift, Tusche, Marker, Kreide, Aquarell, Öl, Sprühdose, Kalligrafie, Pixel. Jeder mit Vorschau, eigener Größe, Deckkraft und Körnung. In der Pinselwerkstatt baut man eigene. Photoshop-Pinsel (`.abr`) lassen sich laden, zuerst nur die Pinselspitze: Das Format ist nicht offen beschrieben, Vorlage zum Nachlesen sind Krita und GIMP. Alle Pinsel und Vorlagen sind selbst gemacht, nichts wird aus Procreate kopiert

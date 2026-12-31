@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Schreibt PNG-Bilder ohne Verlust, acht Bit je Farbe und ohne Durchsicht. Aufbau nach RFC 2083.
+//! Schreibt PNG-Bilder ohne Verlust, acht Bit je Farbe, mit und ohne Durchsicht. Aufbau nach RFC 2083.
 use alloc::{vec, vec::Vec};
 use grafik::Surface;
 use ordner::deflate::{Deflate, BLOCK};
@@ -46,25 +46,34 @@ fn guess(left: u8, up: u8, corner: u8) -> u8 {
 /// `percent` sagt, wie fein der Bildschirm war, damit das Bild gedruckt und in Texten die richtige Größe hat.
 pub fn write(image: &Surface, percent: i32) -> Vec<u8> {
     let size = image.bounds();
+    lines::<3>((size.width(), size.height()), percent, |y, now| now.extend(image.read(y).iter().flat_map(|&pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8])))
+}
+/// Dasselbe mit Durchsicht. `pixels` sind 0xAARRGGBB, Zeile für Zeile.
+pub fn write_clear(pixels: &[u32], size: (i32, i32), percent: i32) -> Vec<u8> {
+    let wide = size.0 as usize;
+    lines::<4>(size, percent, |y, now| now.extend(pixels[y as usize * wide..][..wide].iter().flat_map(|&pixel| (pixel << 8 | pixel >> 24).to_be_bytes())))
+}
+/// `COUNT` Bytes je Punkt, `line` legt eine Zeile ab.
+fn lines<const COUNT: usize>(size: (i32, i32), percent: i32, line: impl Fn(i32, &mut Vec<u8>)) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    let [width, height] = [size.width(), size.height()].map(|side| (side as u32).to_be_bytes());
-    part(&mut out, b"IHDR", &[&width[..], &height[..], &[8, 2, 0, 0, 0]].concat());
+    let [width, height] = [size.0, size.1].map(|side| (side as u32).to_be_bytes());
+    part(&mut out, b"IHDR", &[&width[..], &height[..], &[8, if COUNT == 4 { 6 } else { 2 }, 0, 0, 0]].concat());
     // Punkte je Meter, 96 je Zoll bei 100 %
     let fine = (percent as u32 * 3780 / 100).to_be_bytes();
     part(&mut out, b"pHYs", &[&fine[..], &fine[..], &[1]].concat());
-    let wide = size.width() as usize * 3;
+    let wide = size.0 as usize * COUNT;
     let (mut before, mut now) = (vec![0u8; wide], vec![0u8; wide]);
     let mut tries: [Vec<u8>; 4] = [(); 4].map(|_| Vec::with_capacity(wide + 1));
     let (mut packer, mut waiting, mut sum) = (Deflate::default(), Vec::with_capacity(BLOCK + wide), (1, 0));
     packer.out.extend([0x78, 0x9c]);
-    for y in size.top..size.bottom {
+    for y in 0..size.1 {
         now.clear();
-        now.extend(image.read(y).iter().flat_map(|&pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8]));
+        line(y, &mut now);
         // Nichts, links, oben oder Paeth: Genommen wird, was am wenigsten von null abweicht.
         for (kind, line) in [0u8, 1, 2, 4].into_iter().zip(&mut tries) {
             line.clear();
             line.push(kind);
-            let near = |at: usize| (if at < 3 { 0 } else { now[at - 3] }, before[at], if at < 3 { 0 } else { before[at - 3] });
+            let near = |at: usize| (if at < COUNT { 0 } else { now[at - COUNT] }, before[at], if at < COUNT { 0 } else { before[at - COUNT] });
             match kind {
                 0 => line.extend(&now),
                 1 => line.extend((0..wide).map(|at| now[at].wrapping_sub(near(at).0))),

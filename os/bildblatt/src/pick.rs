@@ -318,7 +318,7 @@ fn away(x: i32, y: i32, area: &Rect, radius: i32) -> i64 {
     if dx <= 0 || dy <= 0 { dx.max(dy) - radius } else { root(dx * dx + dy * dy) - radius }
 }
 /// Dunkelt `area` ab, nur `kept` bleibt hell und bekommt einen weißen Rand. Alles in echten Punkten.
-pub(crate) fn veil(canvas: &mut Canvas, area: &Rect, kept: &Rect, radius: i32, amount: u32, line: i32) {
+pub fn veil(canvas: &mut Canvas, area: &Rect, kept: &Rect, radius: i32, amount: u32, line: i32) {
     const NIGHT: u32 = 0x0c0c1a;
     let outer = kept.grown(line + 1);
     let radius = radius.min(kept.width() / 2).min(kept.height() / 2).max(0);

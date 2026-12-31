@@ -16,6 +16,7 @@ Fotos | 0.2 | windows/fotos mediathek bilder
 Editor | 0.1 | windows/editor schreibblatt schreibwerk muster
 Rechner | 0.1 | windows/rechner rechenblatt rechenwerk blatt
 Bildschirmfoto | 0.1 | windows/bildschirmfoto bildblatt kernel/src/desktop/capture.rs
+Malen | 0.1 | windows/malen malblatt
 Uhr | 0.1 | windows/uhr uhrwerk zifferblatt
 Wohlbefinden | 0.1 | uhrwerk/src/care.rs zifferblatt/src/care.rs kernel/src/care.rs kernel/src/desktop/care.rs
 Einstellungen | 0.4 | windows/einstellungen

@@ -6,7 +6,7 @@ use grafik::{mix, plate::root, Color, Path, Pixels, Rect, Surface};
 pub type Place = (i32, i32);
 pub struct Cover {
     pub area: Rect,
-    values: Vec<u8>,
+    pub values: Vec<u8>,
 }
 /// Was diese Stellen mit `wide` Dicke ringsum höchstens berühren
 pub fn around(points: &[Place], wide: i32) -> Rect {

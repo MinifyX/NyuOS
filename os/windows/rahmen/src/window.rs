@@ -535,6 +535,10 @@ pub unsafe fn pump(mut each: impl FnMut()) {
 }
 /// Öffnet das Fenster und läuft, bis es zugeht. Ist schon eines offen, bekommt das den Auftrag.
 pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 {
+    run_with(setup, |_| make(), || {})
+}
+/// Dasselbe mit `after` hinter jeder Nachricht, für alles neben dem Fenster
+pub unsafe fn run_with(setup: Setup, make: impl FnOnce(Host) -> Box<dyn Program>, after: impl FnMut()) -> u32 {
     let line = (setup.prepare)(rest_of_line());
     let other = FindWindowW(wide(setup.class).as_ptr(), null());
     if other != 0 {
@@ -543,10 +547,10 @@ pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 
         return 0;
     }
     let host = Host::new();
-    if open(&setup, host, Style::Usual(true), make(), &line) == 0 {
+    if open(&setup, host, Style::Usual(true), make(host), &line) == 0 {
         MessageBoxW(0, wide("Das Fenster ließ sich nicht öffnen.").as_ptr(), wide(setup.name).as_ptr(), 0x30);
         return 1;
     }
-    pump(|| {});
+    pump(after);
     0
 }

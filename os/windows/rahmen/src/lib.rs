@@ -8,6 +8,7 @@ pub mod clip;
 pub mod files;
 pub mod float;
 pub mod paper;
+pub mod pin;
 pub mod web;
 pub mod window;
 
