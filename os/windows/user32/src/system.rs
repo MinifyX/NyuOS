@@ -139,6 +139,10 @@ pub extern "system" fn GetSystemMetrics(index: i32) -> i32 {
         30 => grafik::theme::TITLE_BUTTON,
         32 | 33 => 1,
         36 | 37 => 4,           // Doppelklick, Ziehen
+        38 | 39 => 75,          // Abstand der Symbole
+        47 | 57 => 160,         // Verkleinerte Fenster, sie liegen links oben
+        48 | 58 => 28,
+        56 => 8,
         43 => 3,                // Maustasten
         45 | 46 => frame::ROUND_BORDER,
         49 | 50 => 16,
@@ -218,6 +222,14 @@ fn is_change(action: u32) -> bool {
         | 0x2a | 0x2c | 0x2e | 0x2f | 0x31 | 0x33 | 0x35 | 0x37 | 0x39 | 0x3b | 0x3d | 0x3f | 0x41 | 0x43 | 0x45 | 0x47 | 0x49 | 0x4b | 0x4c | 0x4d | 0x4e
         | 0x51 | 0x55 | 0x57 | 0x58 | 0x5a | 0x5b | 0x5d | 0x61 | 0x63 | 0x65 | 0x67 | 0x69 | 0x6b | 0x6d | 0x6f | 0x71 | 0x75 | 0x77) || action >= 0x1000 && action % 2 == 1
 }
+/// Für Angaben, die mit ihrer eigenen Länge beginnen: Stimmt sie, kommt der Rest dahinter.
+unsafe fn sized(target: *mut u8, rest: &[u8]) -> i32 {
+    if target.cast::<u32>().read_unaligned() as usize != rest.len() + 4 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    core::ptr::copy_nonoverlapping(rest.as_ptr(), target.add(4), rest.len());
+    1
+}
 unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i32 {
     if is_change(action) && is_forbidden(nt::job::NO_PARAMETERS) {
         return fail(ERROR_ACCESS_DENIED);
@@ -258,6 +270,28 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         // Rand um das Feld, das die Tastatur hat, und nach so vielen Millisekunden hört der Strich auf zu blinken
         0x200e | 0x2010 => target.cast::<u32>().write(1),
         0x2022 => target.cast::<u32>().write(5000),
+        // ICONMETRICS: Abstände der Symbole, langer Text bricht um, Schrift
+        0x2d => {
+            let mut all = [GetSystemMetrics(38), GetSystemMetrics(39), 1].map(i32::to_le_bytes).concat();
+            all.extend(system_font(false, wide));
+            return sized(target, &all);
+        }
+        // MINIMIZEDMETRICS und ANIMATIONINFO: Verkleinerte Fenster liegen in der Leiste. Wie sie dorthin fliegen, stellt nur NyuOS ein.
+        0x2b => return sized(target, &[154, 0, 0, 8].map(u32::to_le_bytes).concat()),
+        0x48 => return sized(target, &[0; 4]),
+        // Maus: keine Beschleunigung, mittleres Tempo. So weit und so lange muss sie stillstehen, damit sie „schwebt“.
+        0x3 => target.cast::<[u32; 3]>().write_unaligned([0; 3]),
+        0x70 => target.cast::<u32>().write(10),
+        0x62 | 0x64 => target.cast::<u32>().write(4),
+        0x66 | 0x6a => target.cast::<u32>().write(400),
+        // Tastatur: Das Wiederholen übernimmt sie selbst, nach einer halben Sekunde etwa elfmal in der Sekunde.
+        0x16 => target.cast::<u32>().write(1),
+        0xa => target.cast::<u32>().write(9),
+        // Ton bei Fehlern, Rahmen, Umbruch unter Symbolen, Hervorheben unter der Maus, flache Menüs, Schatten, Effekte überhaupt
+        0x1 | 0x5 | 0x19 | 0x100e | 0x1022 | 0x1024 | 0x103e => target.cast::<u32>().write(1),
+        // Lieber Tastatur, Zeiger springt zum Knopf, Verlauf in der Titelleiste, Schatten am Zeiger. Dazu Bewegungen in Listen, Menüs und
+        // Hinweisen, die es in NyuOS nicht gibt.
+        0x44 | 0x5f | 0x1004 | 0x1006 | 0x1008 | 0x1010 | 0x1012 | 0x1014 | 0x1016 | 0x1018 | 0x101a => target.cast::<u32>().write(0),
         // Zeilen je Raste am Mausrad
         0x68 => target.cast::<u32>().write(3),
         _ => return fail(ERROR_INVALID_PARAMETER),

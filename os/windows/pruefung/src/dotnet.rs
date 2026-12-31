@@ -29,6 +29,12 @@ extern "system" {
     fn RtlMoveMemory(target: *mut u8, source: *const u8, length: usize);
 }
 #[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+#[allow(clashing_extern_declarations)]
+extern "system" {
+    fn SystemParametersInfoW(action: u32, number: u32, target: *mut u32, change: u32) -> i32;
+}
+#[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
 extern "system" {
     fn timeSetEvent(delay: u32, resolution: u32, target: Word, user: Word, flags: u32) -> u32;
@@ -159,6 +165,16 @@ pub unsafe fn run() -> String {
     say!("Uhr mit Ereignis: {} {}", rings != 0, WaitForSingleObject(bell, 5000));
     say!("Uhr falsch: {} {}", timeSetEvent(0, 0, ticked as *const () as Word, 0, 0), timeKillEvent(0xffff_0000));
     CloseHandle(bell);
+
+    // WPF fragt beim Start nach allem, was der Benutzer unter Windows einstellen kann. Fehlt eine Antwort, bricht es ab.
+    for (action, size) in [(0x66, 0), (0x62, 0), (0x64, 0), (0x6a, 0), (0x16, 0), (0x19, 0), (0x44, 0), (0x5f, 0), (0x70, 0), (0x100e, 0), (0x1022, 0), (0x103e, 0), (0x2b, 20), (0x2b, 19), (0x48, 4), (0x2d, 104)] {
+        let mut values = [77u32; 27];
+        if size != 0 {
+            values[0] = size;
+        }
+        let result = SystemParametersInfoW(action, size, values.as_mut_ptr(), 0);
+        say!("Einstellung {action:x}: {result} {:?}", &values[..if size == 20 { 5 } else { 2 }]);
+    }
 
     // Eine Bilderliste, wie sie in den Ressourcen von Windows Forms steckt: Fassung 0x101, vier Bilder je Zeile, 8 Bit mit Farbtafel und Maske
     let stream = || {
