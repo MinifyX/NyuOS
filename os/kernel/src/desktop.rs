@@ -266,7 +266,7 @@ impl Window {
     }
     /// Mit runden Ecken?
     fn is_round(&self) -> bool {
-        self.has(CAPTION | POPUP) && !self.has(MAXIMIZED)
+        self.has(CAPTION | POPUP) && !self.has(MAXIMIZED | PLAIN)
             && self.frame.width() >= 2 * WINDOW_RADIUS && self.frame.height() >= 2 * WINDOW_RADIUS
     }
     /// Lässt nichts durchscheinen.
@@ -1551,7 +1551,7 @@ impl Desktop {
             return hit;
         }
         for window in self.windows.iter().rev().filter(|w| w.is_shown()) {
-            let edges = window.has(RESIZABLE) && window.has(CAPTION) && !window.has(MAXIMIZED);
+            let edges = window.has(RESIZABLE) && window.has(CAPTION) && !window.has(MAXIMIZED | PLAIN);
             let frame = window.frame;
             if !frame.grown(if edges { EDGE } else { 0 }).contains(x, y) || window.is_open_at(x, y) {
                 continue;
@@ -2115,13 +2115,18 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
         if flags & (SET_PLACE | SET_SIZE) != 0 {
             desktop.set_frame(id, place(x, y, width, height))?;
         }
-        let bare = flags & (SET_BARE | SET_FRAMED);
+        let bare = flags & (SET_BARE | SET_FRAMED | SET_PLAIN);
         if bare != 0 {
             let window = desktop.find(id).ok_or(Status::INVALID_HANDLE)?;
-            if bare == SET_BARE | SET_FRAMED || !window.has(CAPTION) {
+            let kept = match bare {
+                SET_FRAMED => 0,
+                SET_BARE => BARE,
+                _ => BARE | PLAIN,
+            };
+            if !matches!(bare, SET_BARE | SET_FRAMED) && bare != SET_BARE | SET_PLAIN || !window.has(CAPTION) {
                 return Err(Status::INVALID_PARAMETER);
             }
-            let style = window.style & !BARE | if bare == SET_BARE { BARE } else { 0 };
+            let style = window.style & !(BARE | PLAIN) | kept;
             desktop.reshape(id, window.frame, style)?;
         }
         for (_, on) in [(SET_RESTORED, false), (SET_MAXIMIZED, true)].into_iter().filter(|one| flags & one.0 != 0) {

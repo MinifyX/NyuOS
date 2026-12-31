@@ -177,6 +177,16 @@ Wert 19: Enden 0 0, Stift 0, Mischen 0, Güte 0, Vergrößern 2
 Wert 20: Enden 0 0, Stift 0, Mischen 0, Güte 0, Vergrößern 2
 Wert 21: Enden 0 0, Stift 0, Mischen 0, Güte 0, Vergrößern 2
 Wert 255: Enden 0 0, Stift 0, Mischen 0, Güte 0, Vergrößern 2
+Ende 10 0: passt
+Ende 11 0: passt
+Ende 12 0: passt
+Ende 13 0: passt
+Ende 14 0: passt
+Kern 0 0 0: 6 5 2 6 5 2 6 5
+Kern 0.5 0.5 0: 5 1 0 5 1 0 3 1
+Kern 0.5 0.25 0: 5 1 0 6 3 0 5 1
+Kern 0.5 0 0: 5 1 1 6 5 2 6 2
+Kern 1 1 0: 0 0 0 0 0 0 0 0
 durchsichtig einmal: true
 durchsichtig zweimal: true
 Verlauf 0: 0 ####....####....
@@ -185,6 +195,17 @@ Verlauf 2: 0 ####....####....
 Verlauf 3: 0 ........########
 Verlauf 4: 2
 leerer Verlauf: 3
+keine Schrift: 0
+Schrift: 0
+andere darin: 14
+unbekannt: 14
+eigene: 0
+Name 0: UwU Sans
+Schnitt 0: 1 0 1000 984 316 1300
+Schnitt 1: 1 0 1000 984 316 1300
+Schnitt 2: 1 0 1000 984 316 1300
+Schnitt 3: 1 0 1000 984 316 1300
+H 0: passt passt
 gedreht 0: 0 0 0 ff000001 80000002 00000003 ff102030 ff405060 fffffefd
 gedreht 1: 0 0 0 ff102030 ff000001 ff405060 80000002 fffffefd 00000003
 gedreht 2: 0 0 0 fffffefd ff405060 ff102030 00000003 80000002 ff000001

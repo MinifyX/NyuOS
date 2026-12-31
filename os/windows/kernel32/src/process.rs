@@ -100,6 +100,15 @@ pub unsafe extern "system" fn ResumeThread(thread: u64) -> u32 {
     let mut previous = 0;
     if failed(NtResumeThread(thread, &mut previous)) { u32::MAX } else { previous }
 }
+/// Nur für Threads im eigenen Prozess, siehe `registers` in der `ntdll`.
+#[bridge::export]
+pub unsafe extern "system" fn GetThreadContext(thread: u64, context: *mut u8) -> i32 {
+    done(NtGetContextThread(thread, context))
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadContext(thread: u64, context: *const u8) -> i32 {
+    done(NtSetContextThread(thread, context))
+}
 #[bridge::export]
 pub unsafe extern "system" fn SuspendThread(thread: u64) -> u32 {
     let mut previous = 0;

@@ -587,6 +587,10 @@ fn interference() {
     [first, second, other, twin, stranger, above].iter().for_each(|process| assert!(process.finished.wait(soon(10_000))));
 
     crate::firewall::test();
+    let waits = super::programs::start("warten");
+    crate::firewall::filters::test(&waits);
+    waits.terminate(Status(1));
+    assert!(waits.finished.wait(soon(10_000)));
     // Der Netzwerkverlauf zweier Benutzer
     let mut second = Token::user();
     second.user = crate::security::Sid::account(1077);
@@ -982,7 +986,7 @@ pub fn files() {
     let photos = open(r"C:\Programme\Fotos.exe").unwrap();
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
-    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "services.msc", "devmgmt.msc"]);
+    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "services.msc", "devmgmt.msc"]);
     let viewer = open(r"C:\Windows\System32\eventvwr.exe").unwrap();
     open_and_close("eventvwr", &viewer, &[""]);
     println!("Test Dateien: OK");

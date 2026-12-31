@@ -52,7 +52,7 @@ pub struct Window {
     /// Ganz aus Glas (`DwmExtendFrameIntoClientArea`): Was WM_PAINT zeichnet, bringt je Punkt seine Deckkraft mit.
     pub glass: bool,
     /// Zeichnet das Programm Titelleiste und Rand selbst? `None`: Es gibt nie welche.
-    pub bare: Option<bool>,
+    pub bare: Option<u32>,
     /// Selbst gezeichneter Knopf, auf dem die Maustaste gedrückt wurde
     pub pressed: i64,
     /// Bei Kindfenstern im Inhalt des Elternfensters, sonst mit Rahmen auf dem Bildschirm
@@ -375,7 +375,7 @@ pub unsafe fn create(new: New) -> u64 {
             let brief = class.style & CS_SAVEBITS != 0;
             let mut id = 0;
             let kind = frame_style(style, ex_style, brief, owner != 0);
-            window.bare = (kind & kernel::CAPTION != 0).then_some(false);
+            window.bare = (kind & kernel::CAPTION != 0).then_some(kernel::SET_FRAMED);
             if done(NtUserCreateWindowEx(&mut id, owner, &title, &frame, kind, class.number())) == 0 {
                 return 0;
             }
@@ -1084,6 +1084,18 @@ pub unsafe extern "system" fn AdjustWindowRectEx(rect: *mut Rect, style: u32, me
     top += if menu != 0 { menu::BAR_HEIGHT } else { 0 };
     let r = &mut *rect;
     *r = Rect::new(r.left - left, r.top - top, r.right + right, r.bottom + bottom);
+    1
+}
+/// Der Rahmen für eine andere Dichte als 96. Unsere Fenster haben für Programme immer 96, die feine Größe setzt der Kernel.
+#[bridge::export]
+pub unsafe extern "system" fn AdjustWindowRectExForDpi(rect: *mut Rect, style: u32, menu: i32, ex_style: u32, density: u32) -> i32 {
+    let mut frame = Rect::new(0, 0, 0, 0);
+    if density == 0 || AdjustWindowRectEx(&mut frame, style, menu, ex_style) == 0 {
+        return 0;
+    }
+    let scaled = |value: i32| ((i64::from(value.abs()) * i64::from(density) + 48) / 96) as i32;
+    let r = &mut *rect;
+    *r = Rect::new(r.left - scaled(frame.left), r.top - scaled(frame.top), r.right + scaled(frame.right), r.bottom + scaled(frame.bottom));
     1
 }
 #[bridge::export]

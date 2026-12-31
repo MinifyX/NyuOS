@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Ausnahmen: fangen, aufräumen, fortsetzen, Stapel zurückverfolgen.
 use crate::{api::*, say};
+use alloc::{vec, vec::Vec};
 use core::{arch::{asm, global_asm}, sync::atomic::{AtomicU32, AtomicU64, Ordering::*}};
 use nt::context;
 
@@ -234,6 +235,7 @@ pub unsafe fn run() {
     asm!("int3");
     assert!(BREAKPOINTS.load(Relaxed) == 2);
     walk_every_instruction();
+    many_tables();
     assert!(RemoveVectoredExceptionHandler(handle) != 0 && RemoveVectoredExceptionHandler(handle) == 0);
     assert!(try_call(breakpoint, 0, 1) == 0x8000_0003 && BREAKPOINTS.load(Relaxed) == 2);
     say!("Einzelschritt: OK");
@@ -295,6 +297,40 @@ unsafe fn check_walk(state: *const u8, expected: [u64; 6]) {
         }
     }
     panic!("Aufrufer von {begin:x} nicht gefunden");
+}
+/// Mono meldet für jedes Stück Code eine eigene Tabelle an, es dürfen also viele sein. Jede wird gefunden, bis sie wieder weg ist.
+unsafe fn many_tables() {
+    #[bridge::import]
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    extern "system" {
+        fn RtlAddGrowableFunctionTable(number: *mut u64, table: *const [u32; 3], count: u32, most: u32, base: u64, end: u64) -> i32;
+        fn RtlGrowFunctionTable(number: u64, count: u32);
+        fn RtlDeleteGrowableFunctionTable(number: u64);
+    }
+    const COUNT: usize = 300;
+    let code = HeapCreate(0x4_0000, 0, 0);
+    let base = HeapAlloc(code, 0, 0x100 * COUNT) as u64;
+    let tables: Vec<[[u32; 3]; 2]> = vec![[[0, 0x40, 0x80], [0x40, 0x80, 0x80]]; COUNT];
+    let mut numbers = [0; COUNT];
+    let start = |i: usize| base + 0x100 * i as u64;
+    let find = |pc: u64| {
+        let mut base = 0;
+        (RtlLookupFunctionEntry(pc, &mut base, 0), base)
+    };
+    for (i, number) in numbers.iter_mut().enumerate() {
+        assert!(RtlAddGrowableFunctionTable(number, tables[i].as_ptr(), 1, 2, start(i), start(i) + 0x100) == 0);
+    }
+    for i in 0..COUNT {
+        let entry = |at: usize| (&raw const tables[i][at] as u64, start(i));
+        assert!(find(start(i) + 0x20) == entry(0) && find(start(i) + 0x50).0 == 0, "Tabelle {i}");
+        RtlGrowFunctionTable(numbers[i], 2);
+        assert!(find(start(i) + 0x50) == entry(1), "gewachsene Tabelle {i}");
+    }
+    for (i, &number) in numbers.iter().enumerate() {
+        RtlDeleteGrowableFunctionTable(number);
+        assert!(find(start(i) + 0x20).0 == 0 && (i + 1 == COUNT || find(start(i + 1) + 0x20).0 != 0), "Tabelle {i} ist noch da");
+    }
+    HeapDestroy(code);
 }
 unsafe fn walk_every_instruction() {
     STEPS.store(0, Relaxed);

@@ -139,6 +139,10 @@ pub extern "system" fn GetSystemMetrics(index: i32) -> i32 {
         30 => grafik::theme::TITLE_BUTTON,
         32 | 33 => 1,
         36 | 37 => 4,           // Doppelklick, Ziehen
+        38 | 39 => 75,          // Abstand der Symbole
+        47 | 57 => 160,         // Verkleinerte Fenster, sie liegen links oben
+        48 | 58 => 28,
+        56 => 8,
         43 => 3,                // Maustasten
         45 | 46 => frame::ROUND_BORDER,
         49 | 50 => 16,
@@ -221,6 +225,14 @@ fn is_change(action: u32) -> bool {
 fn moves() -> u32 {
     u32::from(desktop()[23] & nt::option::BAR_CALM == 0)
 }
+/// Für Angaben, die mit ihrer eigenen Länge beginnen: Stimmt sie, kommt der Rest dahinter.
+unsafe fn sized(target: *mut u8, rest: &[u8]) -> i32 {
+    if target.cast::<u32>().read_unaligned() as usize != rest.len() + 4 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    core::ptr::copy_nonoverlapping(rest.as_ptr(), target.add(4), rest.len());
+    1
+}
 unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i32 {
     if is_change(action) && is_forbidden(nt::job::NO_PARAMETERS) {
         return fail(ERROR_ACCESS_DENIED);
@@ -254,8 +266,8 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         0x200c => target.cast::<u32>().write(1400),
         // Menüs, Listen, Hinweise und Inhalt von Fenstern bewegen sich, außer der Benutzer will weniger davon. Browser lassen danach auch Seiten ruhen.
         0x1002 | 0x1004 | 0x1006 | 0x1012 | 0x1014 | 0x1016 | 0x1018 | 0x1042 => target.cast::<u32>().write(moves()),
-        // Dasselbe beim Verkleinern, mit der Größe davor
-        0x48 => target.add(4).cast::<u32>().write(moves()),
+        // ANIMATIONINFO: dasselbe beim Verkleinern, mit der Größe davor
+        0x48 => return sized(target, &moves().to_le_bytes()),
         // Flache Menüs
         0x103e => target.cast::<u32>().write(1),
         // So weit darf die Maus wandern und so lange muss sie bleiben, damit sie verweilt
@@ -270,6 +282,25 @@ unsafe fn parameters(action: u32, number: u32, target: *mut u8, wide: bool) -> i
         // Rand um das Feld, das die Tastatur hat, und nach so vielen Millisekunden hört der Strich auf zu blinken
         0x200e | 0x2010 => target.cast::<u32>().write(1),
         0x2022 => target.cast::<u32>().write(5000),
+        // ICONMETRICS: Abstände der Symbole, langer Text bricht um, Schrift
+        0x2d => {
+            let mut all = [GetSystemMetrics(38), GetSystemMetrics(39), 1].map(i32::to_le_bytes).concat();
+            all.extend(system_font(false, wide));
+            return sized(target, &all);
+        }
+        // MINIMIZEDMETRICS: Verkleinerte Fenster liegen in der Leiste.
+        0x2b => return sized(target, &[154, 0, 0, 8].map(u32::to_le_bytes).concat()),
+        // Maus: keine Beschleunigung, mittleres Tempo. So lange warten Untermenüs.
+        0x3 => target.cast::<[u32; 3]>().write_unaligned([0; 3]),
+        0x70 => target.cast::<u32>().write(10),
+        0x6a => target.cast::<u32>().write(400),
+        // Tastatur: Das Wiederholen übernimmt sie selbst, nach einer halben Sekunde etwa elfmal in der Sekunde.
+        0x16 => target.cast::<u32>().write(1),
+        0xa => target.cast::<u32>().write(9),
+        // Ton bei Fehlern, Rahmen, Umbruch unter Symbolen, Hervorheben unter der Maus, Schatten, Effekte überhaupt
+        0x1 | 0x5 | 0x19 | 0x100e | 0x1022 | 0x1024 => target.cast::<u32>().write(1),
+        // Lieber Tastatur, Zeiger springt zum Knopf, Verlauf in der Titelleiste, Schatten am Zeiger
+        0x44 | 0x5f | 0x1008 | 0x1010 | 0x101a => target.cast::<u32>().write(0),
         // Zeilen je Raste am Mausrad
         0x68 => target.cast::<u32>().write(3),
         _ => return fail(ERROR_INVALID_PARAMETER),

@@ -4,6 +4,7 @@ use crate::{dns, firewall::*, manual::{self, Manual}, sha256::Sha256, tcp::{Conn
 use std::{cell::Cell, vec::Vec};
 
 mod agent;
+mod filter;
 mod history;
 mod identity;
 mod six;

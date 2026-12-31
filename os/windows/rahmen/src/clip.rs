@@ -12,6 +12,7 @@ extern "system" {
     fn GlobalFree(block: u64) -> u64;
     fn GlobalLock(block: u64) -> *mut u16;
     fn GlobalUnlock(block: u64) -> i32;
+    fn GlobalSize(block: u64) -> usize;
 }
 pub unsafe fn copy(window: u64, text: &str) -> bool {
     let text = wide(text);
@@ -43,6 +44,20 @@ pub unsafe fn paste(window: u64) -> String {
     let text = if block != 0 { GlobalLock(block) } else { null_mut() };
     if !text.is_null() {
         found = String::from_utf16_lossy(slice(text));
+        GlobalUnlock(block);
+    }
+    CloseClipboard();
+    found
+}
+/// Ein Bild als PNG, wenn eines in der Zwischenablage liegt
+pub unsafe fn paste_png(window: u64) -> Option<Vec<u8>> {
+    if OpenClipboard(window) == 0 {
+        return None;
+    }
+    let block = GetClipboardData(RegisterClipboardFormatW(wide("PNG").as_ptr()));
+    let from = if block != 0 { GlobalLock(block).cast::<u8>() } else { null_mut() };
+    let found = (!from.is_null()).then(|| core::slice::from_raw_parts(from, GlobalSize(block)).to_vec());
+    if found.is_some() {
         GlobalUnlock(block);
     }
     CloseClipboard();

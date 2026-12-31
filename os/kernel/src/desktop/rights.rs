@@ -80,13 +80,15 @@ pub struct Choice {
     pub here: u8,
     /// Es geht nicht ums Netz, sondern ums Mikrofon (`crate::hearing`). Dort gibt es nur Ja und Nein.
     pub microphone: bool,
+    /// Auch hier gibt es nur Ja und Nein, etwa bei einer eigenen Regel der Firewall.
+    pub plain: bool,
 }
 impl Choice {
     fn is_place(&self) -> bool {
         self.number == 0
     }
     fn nets_shown(&self) -> &'static [u8] {
-        if self.microphone { &[] } else if self.is_place() { &[PRIVATE, PUBLIC] } else { &[PRIVATE, DOMAIN, PUBLIC] }
+        if self.microphone || self.plain { &[] } else if self.is_place() { &[PRIVATE, PUBLIC] } else { &[PRIVATE, DOMAIN, PUBLIC] }
     }
     /// Erst Nein, dann Ja
     fn buttons(&self) -> [&'static str; 2] {
@@ -871,7 +873,7 @@ pub fn test() {
     // Die Firewall fragt nach einem Programm: Kein Klick zählt sofort, vorausgewählt ist das Nein, und ohne Haken geht es nicht weiter.
     let network = |number: u32, nets: u8| Card::of_network(if number == 0 { Vec::new() } else { alloc::vec![("Hersteller", "Unbekannt".into()), ("Datei", format!("C:\\{}", "lang".repeat(100)))] }, false,
         Choice { number, title: ("Dürfen andere Geräte ", format!("{}\u{202e}.exe", "lang".repeat(20)), " erreichen?"), text: format!("Es greift in {0} ein. Ohne dein Ja ist auch {0} nicht erreichbar.", "W".repeat(32)),
-            hint: "Eine Domäne erkennt NyuOS selbst. In den Einstellungen kannst du die Art jederzeit ändern.", nets, here: PRIVATE, microphone: false });
+            hint: "Eine Domäne erkennt NyuOS selbst. In den Einstellungen kannst du die Art jederzeit ändern.", nets, here: PRIVATE, microphone: false, plain: false });
     let ask_about = |number, nets| {
         open(None, network(number, nets), Vec::new(), true).unwrap();
     };

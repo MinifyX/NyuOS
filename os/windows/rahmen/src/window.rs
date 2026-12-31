@@ -116,6 +116,10 @@ pub trait Program {
     fn shape(&self) -> Option<Shape> {
         None
     }
+    /// Soll es den ganzen Bildschirm füllen, auch über der Leiste? Nach jedem Ereignis gefragt
+    fn whole(&self) -> bool {
+        false
+    }
     /// Das Fenster kommt nach vorn.
     fn front(&mut self) {}
     /// Darf das Fenster zugehen? Sonst fragt das Programm erst.
@@ -150,6 +154,8 @@ struct Frame {
     half: Option<u16>,
     /// Mit diesem Fenster endet das Programm.
     last: bool,
+    /// Füllt den ganzen Bildschirm. Wo es vorher stand, sein Stil und ob es groß war
+    before: Option<(Rect, i64, bool)>,
     /// Es arbeitet schon, etwa in einem Fenster zum Öffnen. Dann fängt es nicht noch einmal an.
     busy: bool,
 }
@@ -166,6 +172,7 @@ unsafe fn work(window: u64) {
         frame.program.work(window);
         frame.busy = false;
         frame.fit(window);
+        frame.cover(window);
     }
 }
 impl Frame {
@@ -190,6 +197,35 @@ impl Frame {
             place = Rect::sized(x, y, width, height);
         }
         SetWindowPos(window, order, place.left, place.top, place.width(), place.height(), flags);
+    }
+    unsafe fn cover(&mut self, window: u64) {
+        let wanted = self.program.whole();
+        if wanted == self.before.is_some() || IsIconic(window) != 0 {
+            return;
+        }
+        // GWL_STYLE
+        if wanted {
+            let (mut place, zoomed) = (Rect::default(), IsZoomed(window) != 0);
+            if zoomed {
+                // SW_RESTORE, sonst rückt das System die Fläche zurecht.
+                ShowWindow(window, 9);
+            }
+            GetWindowRect(window, &mut place);
+            let style = GetWindowLongPtrW(window, -16);
+            self.before = Some((place, style, zoomed));
+            let mut info = [40u32, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            GetMonitorInfoW(MonitorFromWindow(window, 2), info.as_mut_ptr());
+            let all = Rect::new(info[1] as i32, info[2] as i32, info[3] as i32, info[4] as i32);
+            // WS_OVERLAPPEDWINDOW gegen WS_POPUP, dann HWND_TOP und SWP_FRAMECHANGED
+            SetWindowLongPtrW(window, -16, style & !0xcf_0000 | 0x8000_0000);
+            SetWindowPos(window, 0, all.left, all.top, all.width(), all.height(), 0x20);
+        } else if let Some((place, style, zoomed)) = self.before.take() {
+            SetWindowLongPtrW(window, -16, style);
+            SetWindowPos(window, 0, place.left, place.top, place.width(), place.height(), 0x20);
+            if zoomed {
+                ShowWindow(window, 3);
+            }
+        }
     }
     /// Stelle im Fenster in echte Punkte
     unsafe fn point(&self, window: u64, x: i32, y: i32) -> (i32, i32) {
@@ -230,6 +266,9 @@ unsafe fn border(window: u64, x: i32, y: i32) -> i64 {
     let mut point = Point { x, y };
     ScreenToClient(window, &mut point);
     let (client, Some(frame)) = (size(window), frame(window)) else { return 1 };
+    if frame.before.is_some() {
+        return 1;
+    }
     if !frame.host.is_nyu() && IsZoomed(window) == 0 {
         let across = if point.x < EDGE { 1 } else if point.x >= client.right - EDGE { 2 } else { 0 };
         let code = match (point.y < EDGE, point.y >= client.bottom - EDGE, across) {
@@ -428,6 +467,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         // WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
         0x201 | 0x203 => {
+            if GetWindowLongPtrW(window, -16) & 0x4000_0000 != 0 {
+                // Ein Teil eines Fensters bekommt die Tasten nicht von selbst.
+                SetFocus(window);
+            }
             SetCapture(window);
             let (x, y) = frame.point(window, low(second), high(second));
             frame.program.press(x, y, held());
@@ -484,8 +527,12 @@ pub enum Style {
     Usual(bool),
     /// Ohne alles, vor allen anderen und genau hier
     Bare(Rect),
+    /// Ein kleines Feld mit runden Ecken vor allen anderen, genau hier. Mit ihm endet das Programm.
+    Card(Rect),
     /// Mit Rand, aber ohne eigenen Platz in der Leiste, über diesem Fenster und genau hier
     Over(u64, Rect),
+    /// Ein Teil dieses Fensters, noch nicht zu sehen
+    Inside(u64, Rect),
 }
 /// Öffnet ein Fenster, 0 = es ging nicht.
 pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn Program>, line: &str) -> u64 {
@@ -496,7 +543,8 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),
         cursor: LoadCursorW(0, 32512 as *const u16), background: 0, menu: null(), name: class.as_ptr(), small_icon: icon(16) };
     RegisterClassExW(&new);
-    let owner = if let Style::Over(owner, _) = style { owner } else { 0 };
+    let owner = if let Style::Over(owner, _) | Style::Inside(owner, _) = style { owner } else { 0 };
+    let is_part = matches!(style, Style::Inside(..));
     let (place, kind, last) = match style {
         Style::Usual(last) => {
             let mut area = Rect::default();
@@ -508,8 +556,12 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
         }
         // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP
         Style::Bare(place) => (place, (0x88, 0x8000_0000), false),
+        // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_CAPTION: Damit hat es Ecken und Schatten wie jedes Fenster.
+        Style::Card(place) => (place, (0x88, 0xc0_0000), true),
         // WS_EX_TOOLWINDOW, WS_CAPTION mit WS_SYSMENU und WS_THICKFRAME
         Style::Over(_, place) => (place, (0x80, 0xcc_0000), false),
+        // WS_CHILD, WS_CLIPSIBLINGS
+        Style::Inside(_, place) => (place, (0, 0x4400_0000), false),
     };
     let window = CreateWindowExW(kind.0, class.as_ptr(), name.as_ptr(), kind.1, place.left, place.top, place.width(), place.height(), owner, 0, module, 0);
     if window == 0 {
@@ -517,12 +569,15 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     }
     program.set_time(GetTickCount64() as u64);
     program.start(line);
-    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, busy: false };
+    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: matches!(style, Style::Card(_)) }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, before: None, busy: false };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
     if setup.drops {
         DragAcceptFiles(window, 1);
     }
     work(window);
+    if is_part {
+        return window;
+    }
     // SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_FRAMECHANGED: Erst jetzt gilt der eigene Rand.
     SetWindowPos(window, 0, 0, 0, 0, 0, 0x27);
     ShowWindow(window, 5);

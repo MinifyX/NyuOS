@@ -476,6 +476,60 @@ pub fn run() {
     println!("Test 32 Bit: OK");
 }
 
+/// Programme für .NET: Wer für jeden Prozessor gebaut ist, läuft mit 64 Bit und findet dann auch so einen Kopf vor.
+fn dot_net() {
+    use Status as S;
+    const HEADER: u32 = 0x2100;
+    const NEW_SECTIONS: usize = SECTIONS + 16;
+    let built = |version: u32, flags: u32, fixed: bool| {
+        let mut file = image(&raw const p32_rechnen, Look { fixed, normal: true, ..Look::default() });
+        let mut put = |at: usize, value: u32| file[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        put(DIRECTORIES + 14 * 8, HEADER);
+        put(DIRECTORIES + 14 * 8 + 4, 72);
+        let at = (HEADER - 0x2000) as usize + 0x1400;
+        put(at, 72);
+        put(at + 4, version);
+        put(at + 16, flags);
+        file
+    };
+    const NOW: u32 = 5 << 16 | 2;
+    // Fassung, Merkmale, dann ob es mit 32 Bit läuft
+    for (what, version, flags, fixed, is_32) in [("AnyCPU", NOW, 1, false, false), ("AnyCPU ohne Relokationen", NOW, 1, true, false), ("lieber 32 Bit", NOW, 0x2_0003, false, true),
+        ("nur 32 Bit", NOW, 3, false, true), ("mit echtem Code", NOW, 0, false, true), ("alt", 2, 1, false, true)] {
+        let mut space = Space::new().unwrap();
+        let file = built(version, flags, fixed);
+        let Ok(loaded) = pe::load(&&file[..], &mut space, pe::Kind::Program { fixed: true, base: None }) else { panic!(".NET, {what}: lädt nicht") };
+        assert!(loaded.is_32 == is_32, ".NET, {what}: 32 Bit {}", loaded.is_32);
+        let mut head = [0u8; 0x400];
+        space.read(loaded.base, &mut head).unwrap();
+        let word = |at: usize| u16::from_le_bytes([head[at], head[at + 1]]);
+        let (magic, size) = if is_32 { (0x10b, 224) } else { (0x20b, 240) };
+        // Der Prozessor bleibt stehen, die Abschnitte rücken nach.
+        assert!((word(OPTIONAL), word(0x40 + 20), word(0x44)) == (magic, size, 0x14c), ".NET, {what}: Kopf");
+        if !is_32 {
+            let at = |at: usize| u64::from_le_bytes(head[at..at + 8].try_into().unwrap());
+            assert!(at(OPTIONAL + 24) == loaded.base && at(OPTIONAL + 72) == 0x2_0000, ".NET, {what}: Adressen");
+            assert!(at(OPTIONAL + 112 + 14 * 8) == u64::from(HEADER) | 72 << 32, ".NET, {what}: Verzeichnis");
+            assert!(head[NEW_SECTIONS..NEW_SECTIONS + 120] == file[SECTIONS..SECTIONS + 120], ".NET, {what}: Abschnitte");
+        }
+    }
+    // Ein Kopf am Rand der Datei zählt nicht.
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None }).map_or_else(|status| status, |_| S::SUCCESS);
+    let good = built(NOW, 1, false);
+    for place in [0, 0xfff, 0x21c0, 0x2ff0, 0x3fff, 0x7fff_fff0, 0xffff_fff0u32] {
+        let mut file = good.clone();
+        file[DIRECTORIES + 14 * 8..][..4].copy_from_slice(&place.to_le_bytes());
+        assert!(load(&file) == S::INVALID_IMAGE_FORMAT, ".NET bei 0x{place:x}");
+    }
+    let mut file = good.clone();
+    for i in (0..SECTIONS + 120).chain(0x1500..0x1548) {
+        for value in [0, 0x7f, 0xff, good[i] ^ 0x80] {
+            file[i] = value;
+            let _ = load(&file);
+        }
+        file[i] = good[i];
+    }
+}
 /// Kaputte Dateien und solche, die nicht zusammenpassen
 fn files() {
     use Status as S;
@@ -500,6 +554,7 @@ fn files() {
         let status = load(&file).map_or_else(|status| status, |_| S::SUCCESS);
         assert!(status == wanted, "32 Bit, {what}: 0x{:x} statt 0x{:x}", status.0, wanted.0);
     }
+    dot_net();
     // Eine 32-Bit-Bibliothek kommt nie in ein 64-Bit-Programm.
     let library = image(&raw const p32_bibliothek, Look { library: true, ..Look::default() });
     assert!(pe::load(&&library[..], &mut Space::new().unwrap(), pe::Kind::First { entry: None }).err() == Some(S::INVALID_IMAGE_FORMAT));

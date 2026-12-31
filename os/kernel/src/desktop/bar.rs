@@ -7,7 +7,7 @@
 use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
 use alloc::format;
 use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
-use nt::{option::*, window::ICON_SIDE};
+use nt::{option::*, window::{BARE, ICON_SIDE, PLAIN}};
 
 /// Platz für Datum und Uhrzeit, wenn sie liegt, bei gewöhnlicher Höhe
 pub const CLOCK: i32 = 100;
@@ -696,7 +696,7 @@ impl Desktop {
         let screen = self.area_on(at);
         // Fragt es in einem eigenen Fenster davor etwas, füllt es ihn immer noch.
         core::iter::successors(self.find(self.active), |window| self.find(window.parent)).take(MAX_OWN_WINDOWS)
-            .any(|window| window.is_shown() && !window.has(CAPTION) && !window.is_backdrop() && window.frame.meet(&screen) == screen)
+            .any(|window| window.is_shown() && (!window.has(CAPTION) || window.has(PLAIN)) && !window.is_backdrop() && window.frame.meet(&screen) == screen)
     }
     /// Zeiger auf der Leiste oder ganz am Rand, dort kommt sie wieder hervor. Wer gerade etwas zieht, meint sie nicht.
     fn is_at_bar(&self, at: usize) -> bool {
@@ -1048,6 +1048,13 @@ pub fn test() {
         }
         d.remove(ask);
         d.remove(full);
+        // Genauso, wenn es seinen Rahmen erst später ablegt, etwa ein Browser mit einem Video.
+        let late = d.add(None, 0, "Später".into(), screen, VISIBLE | CAPTION | BARE).unwrap();
+        d.activate(late);
+        assert!(!d.is_full(0));
+        d.set_style(late, 0, PLAIN).unwrap();
+        assert!(d.is_full(0) && !d.find(late).unwrap().is_round());
+        d.remove(late);
         d.activate(console);
         // Ein Fenster bleibt erreichbar, wenn die Leiste dorthin zieht.
         d.set_frame(console, Rect::sized(4, 2, old.width(), old.height())).unwrap();

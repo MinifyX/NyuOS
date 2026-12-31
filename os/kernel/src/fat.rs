@@ -34,7 +34,7 @@ pub use watch::Watch;
 pub use tree::{label, rooms, make_agent_home, make_home, owner, set_text_value, text_value, PLACES, PLACE_KEYS, make_locked, make_service_home, make_shown, SYSTEM_TEMP, drives, places, shut_down, mount_data, mount_system, open, open_as, open_traced, rename, Change, Folder, Request, Version};
 
 use crate::{scheduler::{self, Mutex}, virtio::{Disk, SECTOR}};
-use alloc::{vec, vec::Vec};
+use alloc::{collections::BTreeMap, vec, vec::Vec};
 use nt::{access::{DELETE, FILE_ALL}, Status, FILE_DELETE_ON_CLOSE, FILE_OVERWRITE_IF};
 use tree::Tree;
 
@@ -170,43 +170,71 @@ impl Source {
 const BLOCK: usize = 4096;
 /// Einträge eines Verzeichnisses je Sektor
 const PER_ENTRY_SECTOR: u32 = (SECTOR / ENTRY) as u32;
-/// Zusammen 1 MiB. Auch ein Ordner mit ein paar Tausend Dateien soll hineinpassen, sonst liest jede Suche darin alles neu.
-const BLOCKS: usize = 256;
+/// Zusammen 4 MiB, sie entstehen erst bei Bedarf. Auch ein Ordner mit ein paar Tausend langen Namen soll hineinpassen, sonst liest jede Suche darin
+/// alles neu. So einer ist `SharedDLLs` in der Registry, sobald ein großes Paket installiert ist.
+const BLOCKS: usize = 1024;
 
 /// Zwischenspeicher für kleine Zugriffe: Dateitabelle, Verzeichnisse, kurze Stücke. Was
 /// geschrieben wird, geht immer sofort auch auf den Datenträger.
 struct Cache {
     /// Nummer des Blocks und wann er zuletzt gebraucht wurde
     blocks: Vec<(u64, u64)>,
+    /// Welcher Block wo liegt
+    places: BTreeMap<u64, usize>,
     clock: u64,
-    data: Vec<u8>,
+    /// Jeder für sich, so große Stücke am Stück hat der Kernel nicht.
+    data: Vec<Vec<u8>>,
+    most: usize,
 }
 
 impl Cache {
+    fn new(most: usize) -> Cache {
+        Cache { blocks: vec![(u64::MAX, 0)], places: BTreeMap::new(), clock: 0, data: vec![vec![0; BLOCK]], most }
+    }
+    /// Ein Block mehr, solange Speicher da ist
+    fn grow(&mut self) -> Option<usize> {
+        let mut block = Vec::new();
+        if self.data.len() >= self.most || block.try_reserve_exact(BLOCK).is_err() {
+            return None;
+        }
+        block.resize(BLOCK, 0);
+        self.data.push(block);
+        self.blocks.push((u64::MAX, 0));
+        Some(self.data.len() - 1)
+    }
     /// Platz des Blocks, falls nötig wird er gelesen.
     fn load(&mut self, source: &Source, number: u64) -> Result<usize, Status> {
-        let index = match self.blocks.iter().position(|b| b.0 == number) {
-            Some(index) => index,
+        let index = match self.places.get(&number) {
+            Some(&index) => index,
             None => {
-                let oldest = (0..BLOCKS).min_by_key(|&i| self.blocks[i].1).unwrap_or(0);
+                let mut oldest = (0..self.blocks.len()).min_by_key(|&i| self.blocks[i].1).unwrap_or(0);
+                if self.blocks[oldest].0 != u64::MAX {
+                    oldest = self.grow().unwrap_or(oldest);
+                }
                 // Bleibt ungültig, falls das Lesen scheitert.
-                self.blocks[oldest].0 = u64::MAX;
+                self.forget(oldest);
                 let first = number * (BLOCK / SECTOR) as u64;
                 let left = source.sectors().saturating_sub(first);
                 let sectors = left.min((BLOCK / SECTOR) as u64) as usize;
-                let data = &mut self.data[oldest * BLOCK..][..BLOCK];
+                let data = &mut self.data[oldest];
                 data[sectors * SECTOR..].fill(0);
                 source.read(first, sectors, |bytes| {
                     data[..bytes.len()].copy_from_slice(bytes);
                     Ok(())
                 })?;
                 self.blocks[oldest].0 = number;
+                self.places.insert(number, oldest);
                 oldest
             }
         };
         self.clock += 1;
         self.blocks[index].1 = self.clock;
         Ok(index)
+    }
+    /// Was dort liegt, gilt nicht mehr.
+    fn forget(&mut self, index: usize) {
+        let (number, _) = core::mem::replace(&mut self.blocks[index], (u64::MAX, 0));
+        self.places.remove(&number);
     }
 }
 
@@ -307,11 +335,7 @@ impl Volume {
             source,
             letter,
             serial: u32_at(&boot, 67),
-            cache: Mutex::new(Cache {
-                blocks: vec![(u64::MAX, 0); BLOCKS],
-                clock: 0,
-                data: vec![0; BLOCK * BLOCKS],
-            }),
+            cache: Mutex::new(Cache::new(BLOCKS)),
             table: reserved + active * table_size,
             mirror: (mirrored && tables == 2).then_some(table_size),
             data,
@@ -448,7 +472,7 @@ impl Volume {
             let start = offset as usize % BLOCK;
             let count = target.len().min(BLOCK - start);
             let index = cache.load(&self.source, offset / BLOCK as u64)?;
-            target[..count].copy_from_slice(&cache.data[index * BLOCK + start..][..count]);
+            target[..count].copy_from_slice(&cache.data[index][start..][..count]);
             target = &mut target[count..];
             offset += count as u64;
         }
@@ -462,7 +486,7 @@ impl Volume {
             let (number, start) = (offset / BLOCK as u64, offset as usize % BLOCK);
             let count = bytes.len().min(BLOCK - start);
             let index = cache.load(&self.source, number)?;
-            let block = &mut cache.data[index * BLOCK..][..BLOCK];
+            let block = &mut cache.data[index];
             block[start..start + count].copy_from_slice(&bytes[..count]);
             let (first, end) = (start / SECTOR, (start + count).div_ceil(SECTOR));
             let result = self.source.write(number * (BLOCK / SECTOR) as u64 + first as u64, end - first, |target| {
@@ -470,7 +494,7 @@ impl Volume {
                 Ok(())
             });
             if result.is_err() {
-                cache.blocks[index].0 = u64::MAX; // Was wirklich dort steht, ist unklar.
+                cache.forget(index); // Was wirklich dort steht, ist unklar.
                 return result;
             }
             bytes = &bytes[count..];
@@ -489,11 +513,10 @@ impl Volume {
         // Erst danach: Wer den Block inzwischen gelesen hat, könnte noch das Alte haben.
         let per_block = (BLOCK / SECTOR) as u64;
         let changed = sector / per_block..(sector + count as u64).div_ceil(per_block);
-        for block in &mut self.cache.lock().blocks {
-            if changed.contains(&block.0) {
-                block.0 = u64::MAX;
-            }
-        }
+        let mut cache = self.cache.lock();
+        let old: Vec<usize> = cache.places.range(changed).map(|place| *place.1).collect();
+        old.into_iter().for_each(|index| cache.forget(index));
+        drop(cache);
         result
     }
 

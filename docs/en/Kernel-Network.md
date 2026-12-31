@@ -96,7 +96,7 @@ Servers and browsers wait for many connections at once. On Windows this goes thr
 
 ## Firewall
 
-All packets pass through the firewall, in both directions. It sits in two places: `os/netz/src/firewall.rs` decides about packets, `os/kernel/src/firewall.rs` knows the rules and asks you.
+All packets pass through the firewall, in both directions. It sits in two places: `os/netz/src/firewall.rs` decides about packets, `os/kernel/src/firewall.rs` knows the rules and asks you. Your own rules by port and address are in `filter.rs` and `firewall/filters.rs` next to them.
 
 | Direction | Rule |
 |---|---|
@@ -117,6 +117,21 @@ All packets pass through the firewall, in both directions. It sits in two places
 The kernel draws the prompt. No program can answer it itself. As long as you have not answered, the connection hangs. The settings may remove permissions. A new one is only ever granted through such a prompt card. Only parts of the system that the kernel itself starts may go out without asking, for example the clock synchronization.
 
 If the kernel cannot read the rules, nobody may go out. So in case of doubt it is closed, not open.
+
+### Your own rules
+
+In the Admin Center you create rules by program, port, protocol, address and network. The decision is made in this order:
+
+1. If a blocking rule matches, that is final.
+2. If the network is set to "everything closed from outside", nothing gets in from outside, not even with a rule.
+3. If you said no to the program, that stands. No rule overrides it.
+4. If an allowing rule matches, it gets through.
+5. Otherwise what you allowed the program applies. NyuOS asks you about new programs, or blocks them if you set that for this network.
+
+- Stricter applies immediately. Anything that lets more through than before only applies after a yes on the kernel's prompt card.
+- Only the Admin Center can change the rules (`NyuOrderFirewall`). They are in `C:\Windows\Firewall-Regeln.txt`, which no program can reach.
+- A rule that allows a program applies to exactly this file. After an update you have to confirm it once.
+- If the rules cannot be read, everything stays closed from outside.
 
 ## History
 

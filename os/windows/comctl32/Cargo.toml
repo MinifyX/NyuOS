@@ -14,4 +14,5 @@ nt = { path = "../../nt" }
 base = { path = "../base" }
 gui = { path = "../gui" }
 client = { path = "../client" }
+com = { path = "../com" }
 grafik = { path = "../../grafik" }

@@ -28,14 +28,10 @@ pub enum Permission {
 /// Wie lange nach dem letzten eigenen Paket eine UDP-Antwort noch als solche gilt, in Millisekunden
 pub const ANSWER_TIME: u64 = 120_000;
 
-/// Darf ein Paket dieses Programms hinaus? `inside` = es verlässt den Rechner gar nicht.
-pub fn may_leave(permission: Permission, inside: bool) -> bool {
-    inside || permission == Permission::Allowed
-}
-/// Darf ein Paket zu diesem Programm? `asked` = es gehört zu einer eigenen Verbindung oder antwortet auf ein eigenes Paket.
-/// `open` = der Benutzer lässt dieses Programm Verbindungen annehmen, `near` = es kommt aus dem eigenen Netz.
-pub fn may_enter(inside: bool, asked: bool, open: bool, near: bool) -> bool {
-    inside || asked || open && near
+/// Darf ein Paket zu diesem Programm? `inside` = es verlässt den Rechner gar nicht, `asked` = es gehört zu einer eigenen Verbindung oder antwortet auf
+/// ein eigenes Paket, `open` = der Benutzer lässt es von dort herein, siehe `filter`.
+pub fn may_enter(inside: bool, asked: bool, open: bool) -> bool {
+    inside || asked || open
 }
 
 /// Was der Benutzer zu einem Programm gesagt hat

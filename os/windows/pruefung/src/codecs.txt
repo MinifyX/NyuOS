@@ -1,0 +1,157 @@
+über COM: 0
+falsche Fassung: 88982f0b
+aus BGRA: 0 05 8x1 5a
+aus BGRA: 0 06 8x1 7798
+aus BGRA: 0 07 8x1 7d4fa381
+aus BGRA: 0 08 8x1 7fdc4cffa433801f
+aus BGRA: 0 09 8x1 007ce0031f00ff7f087eca0810428608
+aus BGRA: 0 0a 8x1 00f8e0071f00ffff08fcaa1110840611
+aus BGRA: 0 0c 8x1 0000ff00ff00ff0000ffffff4080ff563412808080302010
+aus BGRA: 0 0d 8x1 ff000000ff000000ffffffffff8040123456808080102030
+aus BGRA: 0 0e 8x1 0000ffff00ff00ffff0000ffffffffff4080ff8056341200808080ff30201040
+aus BGRA: 0 10 8x1 0000ffff00ff00ffff0000ffffffffff2040808000000000808080ff0c080440
+aus BGRA: 0 14 8x1 0000f0ff00fc0fc0ff0300c0ffffffff0109f8ff594183c4020a28e0c00002c4
+aus BGRA: 0 15 8x1 ffff000000000000ffff000000000000ffffffffffffffffffff80804040121234345656808080808080101020203030
+aus BGRA: 0 16 8x1 ffff00000000ffff0000ffff0000ffff00000000ffffffffffffffffffffffffffff8080404080801212343456560000808080808080ffff1010202030304040
+aus BGRA: 0 17 8x1 ffff00000000ffff0000ffff0000ffff00000000ffffffffffffffffffffffff7f808040402080800000000000000000808080808080ffff08041008180c4040
+aus 10: 0 0f 8x1 0000ffff00ff00ffff0000ffffffffff7fffff8000000000808080ffbf7f3f40
+aus 0e: 0 0f 8x1 0000ffff00ff00ffff0000ffffffffff4080ffff563412ff808080ff302010ff
+aus 0a: 0 0f 8x1 000000ffffffffff00e3ffff00e3ffffff1c00ff00e3ffffffffffffffffffff
+aus 09: 0 0f 8x1 000000ffffffffff00c6ffff00c6ffffff3900ff00c6ffffffffffffffffffff
+aus 08: 0 0f 8x1 ffffffff000000ff000000ffffffffffffffffffffffffffffffffffffffffff
+aus 05: 0 0f 8x1 ffffffff000000ffffffffff000000ff000000ffffffffff000000ffffffffff
+aus 16: 0 0f 8x1 ffff00ffffff00ff3480800020ff8040ffff00ffffff00ff3480800020ff8040
+mit Farbtafel 0: 0 04 8x1 04020107060c0900
+mit Farbtafel 0: 0 04 8x1 0402010706100910
+mit Farbtafel 0: 0 04 8x1 0402010710100910
+unbekanntes Format: 88982f50
+noch leer: 88982f04
+Farbtafel 2 0: 0 2 e0ffffff [ff000000, ffffffff] 1 1 0
+Farbtafel 2 1: 0 2 e0ffffff [ff000000, ffffffff] 1 1 0
+Farbtafel 3 0: 0 16 cfbd78bc [ff800080, ff008080] 0 0 0
+Farbtafel 3 1: 0 17 27f19ec4 [ff008080, 00000000] 0 0 1
+Farbtafel 4 0: 0 28 53063fa1 [ffffffff, ffc0c0c0] 0 0 0
+Farbtafel 4 1: 0 29 0dc1b47f [ffc0c0c0, 00000000] 0 0 1
+Farbtafel 5 0: 0 72 b2a219e0 [ff800080, ff008080] 0 0 0
+Farbtafel 5 1: 0 73 a1a12220 [ff008080, 00000000] 0 0 1
+Farbtafel 6 0: 0 126 2a4cac60 [ffffffff, ffc0c0c0] 0 0 0
+Farbtafel 6 1: 0 127 1f48dfa0 [ffc0c0c0, 00000000] 0 0 1
+Farbtafel 7 0: 0 224 ab582c44 [ff800080, ff008080] 0 0 0
+Farbtafel 7 1: 0 225 bfad5c3c [ff008080, 00000000] 0 0 1
+Farbtafel 8 0: 0 252 08af7d5a [ffffffcc, ffffffff] 0 0 0
+Farbtafel 8 1: 0 253 0d402de6 [ffffffff, 00000000] 0 0 1
+Farbtafel 9 0: 0 256 2ad1ca80 [ffffffaa, ffffffff] 0 0 0
+Farbtafel 9 1: 0 256 2ad1ca81 [ffffffaa, 00000000] 0 0 1
+Farbtafel 10 0: 0 4 15fffeaa [ffaaaaaa, ffffffff] 0 1 0
+Farbtafel 10 1: 0 4 15fffeaa [ffaaaaaa, ffffffff] 0 1 0
+Farbtafel 11 0: 0 16 f147f888 [ffeeeeee, ffffffff] 0 1 0
+Farbtafel 11 1: 0 16 f147f888 [ffeeeeee, ffffffff] 0 1 0
+Farbtafel 12 0: 0 256 1a7f8080 [fffefefe, ffffffff] 0 1 0
+Farbtafel 12 1: 0 256 1a7f8080 [fffefefe, ffffffff] 0 1 0
+leere Farbtafel: 0
+gedreht 0 0: 0 08 3x2 010203040506
+gedreht 1 0: 0 08 2x3 040105020603
+gedreht 2 0: 0 08 3x2 060504030201
+gedreht 3 0: 0 08 2x3 030602050104
+gedreht 8 0: 0 08 3x2 030201060504
+gedreht 16 0: 0 08 3x2 040506010203
+gedreht 9 0: 0 08 2x3 060305020401
+gedreht 17 0: 0 08 2x3 010402050306
+gedreht 11 0: 0 08 2x3 010402050306
+Ausschnitt: 0 08 2x2 02030506
+Ausschnitt: 0 08 3x1 040506
+Ausschnitt: 80070057
+doppelt 0: 0 08 6x4 010102020303010102020303040405050606040405050606
+zu wenig Platz: 88982f8c 80070057
+gesperrt: 2 4 5 zweimal 88982f0d
+geändert: 0 08 3x2 010203046306
+numeriert 0/1: 0 04 3x1 000102 96.000 96.000
+  Farben 0 [ff010203, 80040506, ff070809]
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+durchsichtig 0/1: 0 0f 2x1 0302010407060508 96.000 96.000
+  Farben 88982f45 []
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+farbig 0/1: 0 0c 2x1 030201060504 143.993 72.009
+  Farben 88982f45 []
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+grau 0/1: 0 08 2x1 01c8 96.000 96.000
+  Farben 88982f45 []
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+BMP 24 0/1: 0 0c 3x1 000102030405060708 96.012 192.024
+  Farben 88982f45 []
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+BMP 32 0/1: 0 0e 2x1 0001020304050607 96.000 96.000
+  Farben 88982f45 []
+  zu viel 88982f62, Vorschau 88982f81, Farben 88982f45 []
+GIF 0/2: 0 04 4x3 000102030302010000000101 96.000 96.000
+  Farben 0 [ffff0000, ff00ff00, ff0000ff, ff090807]
+GIF 1/2: 0 04 2x2 00030201 96.000 96.000
+  Farben 0 [ff010203, ff040506, ff070809, a0b0c]
+  zu viel 88982f62, Vorschau 88982f81, Farben 0 [ffff0000, ff00ff00, ff0000ff, 90807]
+kein Bild: 88982f50
+Ort 0 / 2 01568a1f
+/logscrdesc 0 d 
+  Ort 0 /logscrdesc 12 1e0356e2
+  /Signature 0 1011 474946383961
+  /Width 0 12 4
+  /Height 0 12 3
+  /GlobalColorTableFlag 0 b 1
+  /ColorResolution 0 11 7
+  /SortFlag 0 b 0
+  /GlobalColorTableSize 0 11 1
+  /BackgroundColorIndex 0 11 2
+  /PixelAspectRatio 0 11 0
+/appext 0 d 
+  Ort 0 /appext 8 c23d042e
+  /Application 0 1011 4e45545343415045322e30
+  /Data 0 1011 03010500
+/commentext 0 d 
+  Ort 0 /commentext 12 e0e0b6c4
+  /TextEntry 0 1e Hallo
+Ort 0 / 2 01568a1f
+/imgdesc 0 d 
+  Ort 0 /imgdesc 9 86b02bbd
+  /Left 0 12 0
+  /Top 0 12 0
+  /Width 0 12 4
+  /Height 0 12 3
+  /LocalColorTableFlag 0 b 0
+  /InterlaceFlag 0 b 0
+  /SortFlag 0 b 0
+  /LocalColorTableSize 0 11 0
+/grctlext 0 d 
+  Ort 0 /grctlext 10 d8ca252a
+  /Disposal 0 11 1
+  /UserInputFlag 0 b 0
+  /TransparencyFlag 0 b 0
+  /Delay 0 12 7
+  /TransparentColorIndex 0 11 0
+Ort 0 / 2 01568a1f
+/imgdesc 0 d 
+  Ort 0 /imgdesc 9 86b02bbd
+  /Left 0 12 1
+  /Top 0 12 1
+  /Width 0 12 2
+  /Height 0 12 2
+  /LocalColorTableFlag 0 b 1
+  /InterlaceFlag 0 b 0
+  /SortFlag 0 b 0
+  /LocalColorTableSize 0 11 1
+/grctlext 0 d 
+  Ort 0 /grctlext 10 d8ca252a
+  /Disposal 0 11 2
+  /UserInputFlag 0 b 0
+  /TransparencyFlag 0 b 1
+  /Delay 0 12 20
+  /TransparentColorIndex 0 11 3
+gefragt /grctlext/Delay: 0 12 20
+gefragt /GRCTLEXT/delay: 0 12 20
+gefragt /grctlext/Nichts: 80070057 0 0
+gefragt /nichts: 88982f90 0 0
+gefragt grctlext: 88982f41 0 0
+gefragt /[0]imgdesc/Left: 0 12 1
+gefragt /[1]imgdesc/Left: 88982f40 0 0
+Leser: ["GIF Decoder 12", "image/gif 10", ".gif 5"]
+geschrieben [0, 0, 0, 0, 0, 0, 0, 0, 0] 0f: 0 0f 2x3 030d17212b353f49535d67717b858f99a3adb7c1cbd5dfe9 143.99 71.98
+geschrieben [0, 0, 0, 0, 0, 0, 0, 0, 0] 0c: 0 0c 2x3 030d17212b353f49535d67717b858f99a3ad 143.99 72.01
+kurzer Name: 0 png 4, zurück 0 true, unbekannt 88982f40

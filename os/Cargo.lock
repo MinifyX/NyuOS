@@ -15,6 +15,8 @@ dependencies = [
  "nt",
  "ordner",
  "papierkorb",
+ "rahmen",
+ "regelblatt",
 ]
 
 [[package]]
@@ -178,6 +180,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "grafik",
  "gui",
  "nt",
@@ -208,6 +211,8 @@ dependencies = [
  "client",
  "krypto",
  "nt",
+ "ordner",
+ "paket",
  "secure",
  "zert",
 ]
@@ -224,6 +229,17 @@ dependencies = [
 
 [[package]]
 name = "d2d1"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
+name = "d3dx9_43"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
@@ -368,11 +384,13 @@ name = "gdiplus"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
+ "bilder",
  "bridge",
  "client",
  "com",
  "grafik",
  "nt",
+ "truetype",
 ]
 
 [[package]]
@@ -395,6 +413,30 @@ dependencies = [
 [[package]]
 name = "http"
 version = "26.12.0-vorschau"
+
+[[package]]
+name = "ideen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "ideenblatt",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
+name = "ideenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+]
 
 [[package]]
 name = "imm32"
@@ -440,6 +482,15 @@ dependencies = [
 [[package]]
 name = "klang"
 version = "26.12.0-vorschau"
+
+[[package]]
+name = "klangblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "tonleser",
+]
 
 [[package]]
 name = "klangwerk"
@@ -518,6 +569,17 @@ dependencies = [
  "bridge",
  "client",
  "krypto",
+ "nt",
+]
+
+[[package]]
+name = "mscoree"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
  "nt",
 ]
 
@@ -744,6 +806,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "player"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "klangblatt",
+ "nt",
+ "rahmen",
+ "tonleser",
+]
+
+[[package]]
 name = "probe"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -817,6 +895,15 @@ dependencies = [
  "rahmen",
  "rechenblatt",
  "rechenwerk",
+]
+
+[[package]]
+name = "regelblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "netz",
 ]
 
 [[package]]
@@ -1010,6 +1097,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tonleser"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "truetype"
 version = "26.12.0-vorschau"
 
@@ -1101,6 +1192,19 @@ dependencies = [
  "secure",
  "tls",
  "zert",
+]
+
+[[package]]
+name = "windowscodecs"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bilder",
+ "bridge",
+ "client",
+ "com",
+ "grafik",
+ "nt",
 ]
 
 [[package]]

@@ -228,7 +228,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -337,12 +337,13 @@ def associations(files):
              "sh yml yaml toml csv sql"),
             ("Programme/Editor.exe", "Notiz", "txt log ini cfg conf md markdown xml json yml yaml toml csv ps1"),
             ("Programme/7zip/7zFM.exe", "Archiv", "7z zip rar gz tgz xz tar bz2 cab iso wim zst"),
+            ("Programme/Player.exe", "Musik", "mp3 flac wav ogg oga opus"),
             ("Programme/Fotos.exe", "Bild", "jpg jpeg jpe jfif png")):
         if path not in files:
             continue
         def value(key, text):
             found[f"{classes}/{key}/="] = struct.pack("<I", 1) + (text + "\0").encode("utf-16-le")
-        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor"}[name]
+        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor", "Musik": "Player"}[name]
         command = '"C:\\' + path.replace("/", "\\") + '" "%1"'
         value(f"Nyu.{name}/shell/open/command", command)
         # Damit steht es auch unter "Öffnen mit".
@@ -363,7 +364,7 @@ def associations(files):
         found[f"{classes}/.msc/="] = struct.pack("<I", 1) + "Nyu.Konsole\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Konsole/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
-        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt")}
+        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf")}
     if "Programme/Einstellungen.exe" in files:
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")
@@ -513,6 +514,10 @@ def build(selftest=False, measure=False):
     files["Programme/Bildschirmfoto.exe"] = (folder / "bildschirmfoto.exe").read_bytes()
     folder = cargo("malen", "x86_64-pc-windows-msvc")
     files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
+    folder = cargo("ideen", "x86_64-pc-windows-msvc")
+    files["Programme/Ideen.exe"] = (folder / "ideen.exe").read_bytes()
+    folder = cargo("player", "x86_64-pc-windows-msvc")
+    files["Programme/Player.exe"] = (folder / "player.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")

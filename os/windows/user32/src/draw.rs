@@ -95,6 +95,8 @@ pub unsafe fn control_colors(parent: u64, message: u32, dc: u64, control: u64) -
     SetTextColor(dc, color(theme::INK));
     // Ein Dialog hat immer die Farbe der Dialoge, egal was in seiner Klasse steht.
     let own = state().windows.get(&parent).map_or(0, |window| if window.dialog.is_some() { 16 } else { window.class.background });
+    // Ein hohler Pinsel, wie ihn Windows Forms angibt, malt nichts. Neben runden Ecken bliebe dann Schwarz.
+    let own = if own == GetStockObject(5) { 16 } else { own };
     // Unter einem Knopf, den das Programm selbst zeichnet, liegt immer die Farbe der Knöpfe, sonst wäre dort etwa Schwarz aus der Klasse.
     let own = if message == WM_CTLCOLORBTN && state().windows.get(&control).is_some_and(|control| control.style & 15 == 0xb) { 16 } else { own };
     // Ohne eigene Farbe liegen Beschriftungen auf Grau, auch wenn die Klasse Weiß angibt. So macht es Windows.

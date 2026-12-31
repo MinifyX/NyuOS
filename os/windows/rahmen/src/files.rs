@@ -28,6 +28,7 @@ extern "system" {
 pub enum Place {
     Documents = 5,
     Pictures = 0x27,
+    Music = 0xd,
 }
 /// OPENFILENAMEW
 #[repr(C)]

@@ -151,6 +151,68 @@ Text: 800b0003 von niemand
   Datei 80092009 [0, 0, 0] false false false
 leer: 800b0003 von niemand
   Datei 80092009 [0, 0, 0] false false false
+gut.msix: passt von NyuOS Paketpruefung
+  Datei 0 [10001, a, 1] true true false
+  Nachricht 1:02000000 2:227 4:312e332e362e312e342e312e3331312e322e312e3400 5:01000000 8:da 11:01000000 12:847 13:00000000 22:9cf011f18a99092f453f03bddb74ccdbf7e457138e243ec7e1cda5b2285e3e3e 28:516 29:1659 30:01000000 99:80091004
+  zu klein ea 4, der zweite 80091008
+  Unterzeichner 1 Nummer 4ea08df401b1f7d3c995ee33c5b66d1d7e1b8457 2.16.840.1.101.3.4.2.1 1.2.840.113549.1.1.1 256
+    1.3.6.1.4.1.311.2.1.12 1 3000
+    1.2.840.113549.1.9.3 1 060a2b060104018237020104
+    1.3.6.1.4.1.311.2.1.11 1 300c060a2b060104018237020115
+    1.2.840.113549.1.9.4 1 0420ea43308c777baf3c89bc3a7f23a484754b3458996ea3c4f1d87b598f2227f163
+  Unterschrift 0
+  Zertifikat 1 847 Fassung 2 Nummer 4ea08df401b1f7d3c995ee33c5b66d1d7e1b8457 1.2.840.113549.1.1.11 [1f48c180, 1dd97cb, 8ecfc180, 1f40028] 71 1.2.840.113549.1.1.1 0500 270
+    2.5.29.19 1 3000
+    2.5.29.15 1 03020780
+    2.5.29.37 0 300a06082b06010505070303
+    3: 0 457501a53cb85468168febb0b6525fe286153254
+    4: 0 63886cb5fa742f932b784eca63a161c0
+    5: 80092004 
+    107: 0 27d062e36fca856f03f96b7e841a63484edec8516dc6e89c6a5416bf2db1e9cd
+    15: 0 e28ec107359fd7e27ed3f6ee0f6999db599bd29acddbc72d28e02893bd112db3
+    24: 80092004 
+    25: 0 0f0ccc9334e803445802be77d7a846ea
+    20: 0 68743857ae0f00abac6ee5459a7439642a80b9bd
+    28: 0 6a3d750bdf08eb55dbb604ef3d048e31
+    29: 0 e8a0dd6399c1623c6038c7277a925adb
+    2: 80092004 
+    11: 80092004 
+    Zwecke 1 1 1.3.6.1.5.5.7.3.3
+    Name 1/0: 1 
+    Name 1/1: 1 
+    Name 2/0: 50 C=DE, O="NyuOS, Pruefung", CN=NyuOS Paketpruefung
+    Name 2/1: 48 C=DE, O="NyuOS, Pruefung", CN=NyuOS Pruefwurzel
+    Name 3/0: 16 NyuOS, Pruefung
+    Name 3/1: 16 NyuOS, Pruefung
+    Name 4/0: 20 NyuOS Paketpruefung
+    Name 4/1: 18 NyuOS Pruefwurzel
+    Name 5/0: 20 NyuOS Paketpruefung
+    Name 5/1: 18 NyuOS Pruefwurzel
+    Name 6/0: 20 NyuOS Paketpruefung
+    Name 6/1: 18 NyuOS Pruefwurzel
+    Name 7/0: 1 
+    Name 7/1: 1 
+    Name 8/0: 1 
+    Name 8/1: 1 
+    gekürzt 4 Nyu, 1 0
+    Text 1: 43 DE, "NyuOS, Pruefung", NyuOS Paketpruefung
+    Text 2: 68 2.5.4.6=DE, 2.5.4.10="NyuOS, Pruefung", 2.5.4.3=NyuOS Paketpruefung
+    Text 3: 50 C=DE, O="NyuOS, Pruefung", CN=NyuOS Paketpruefung
+    Text 2000001: 43 NyuOS Paketpruefung, "NyuOS, Pruefung", DE
+    Text 8000003: 50 C=DE|O="NyuOS, Pruefung"|CN=NyuOS Paketpruefung
+    Text 40000003: 50 C=DE; O="NyuOS, Pruefung"; CN=NyuOS Paketpruefung
+    Text 10000003: 48 C=DE, O=NyuOS, Pruefung, CN=NyuOS Paketpruefung
+  weiter false 80092004
+  Suche 1 0 0 0 0 1
+GUT.AppX: passt von NyuOS Paketpruefung
+gut.zip: 800b0003 von niemand
+  Datei 80092009 [0, 0, 0] false false false
+anders.msix: 80096010 von NyuOS Paketpruefung
+ohne.msix: 800b0100 von niemand
+  Datei 80092009 [0, 0, 0] false false false
+bund.msixbundle: passt von NyuOS Paketpruefung
+text.msix: 800b0003 von niemand
+  Datei 80092009 [0, 0, 0] false false false
 fehlt: 80092003 0 von niemand
 gut: 20 3 Glieder 800b0109 0 0 0 0 800b010f 0 0
 fremder: 20 2 Glieder 800b0109 0 0 0 0 800b010f 0 0

@@ -128,6 +128,66 @@ fn u64_at(file: &[u8], offset: usize) -> Result<u64, Status> {
     bytes(file, offset).map(u64::from_le_bytes)
 }
 
+/// Der Kopf von .NET (`IMAGE_COR20_HEADER`), so weit es auf ihn ankommt
+struct DotNet {
+    /// Nur Zwischencode. Übersetzt wird er erst beim Laufen, die Datei passt damit zu jedem Prozessor.
+    is_pure: bool,
+    /// Läuft in einem 64-Bit-Prozess, auch wenn der Kopf der Datei einer mit 32 Bit ist („AnyCPU“).
+    fits_64: bool,
+}
+impl DotNet {
+    const SIZE: u32 = 72;
+    /// Liest ihn aus der Datei. `sections`: Stelle der Abschnitte in `head`, `at`: wo er im Speicher liegen soll
+    fn read(source: &dyn Source, head: &[u8], sections: usize, count: usize, at: u32, library: bool) -> Result<Self, Status> {
+        const PURE: u32 = 1;
+        const ONLY_32: u32 = 2;
+        for section in (0..count.min(MAX_SECTIONS)).map(|i| sections + 40 * i) {
+            let [start, stored, raw] = [12, 16, 20].map(|offset| u32_at(head, section + offset));
+            let Some(inside) = at.checked_sub(start?).filter(|_| stored.is_ok()) else { continue };
+            if inside.checked_add(Self::SIZE).is_none_or(|end| stored.is_ok_and(|stored| end > stored)) {
+                continue;
+            }
+            let (from, mut bytes) = (u64::from(raw?) + u64::from(inside), Vec::with_capacity(Self::SIZE as usize));
+            if from + u64::from(Self::SIZE) > source.size() {
+                return Err(BAD);
+            }
+            source.read(from, Self::SIZE.into(), &mut |part| {
+                bytes.extend_from_slice(part);
+                Ok(())
+            })?;
+            let (version, flags) = ((u16_at(&bytes, 4)?, u16_at(&bytes, 6)?), u32_at(&bytes, 16)?);
+            let is_pure = flags & PURE != 0;
+            // Aus der Zeit vor .NET 2.0 stammt, wer eine kleinere Fassung nennt. So ein Programm startet Windows nur mit 32 Bit, eine
+            // Bibliothek lädt es trotzdem überall. Wine Mono hat noch solche.
+            return Ok(Self { is_pure, fits_64: is_pure && flags & ONLY_32 == 0 && (library || version >= (2, 5)) });
+        }
+        Err(BAD)
+    }
+}
+/// Schreibt einen Kopf mit 32 Bit in einen mit 64 um. So findet das Programm ihn auch unter Windows vor, nur der Prozessor bleibt stehen.
+fn widened(head: &[u8], optional: usize, optional_size: usize, count: usize) -> Result<Vec<u8>, Status> {
+    const NARROW: usize = 96;
+    // Vier Werte von 4 auf 8 Bytes, die Wunschadresse nimmt den Platz von `BaseOfData` dazu.
+    const MORE: usize = 16;
+    let end = optional + optional_size + 40 * count;
+    if optional_size < NARROW || end + MORE > head.len() {
+        return Err(BAD);
+    }
+    let mut new = Vec::with_capacity(head.len());
+    new.extend_from_slice(&head[..optional + 24]);
+    new.extend(u64::from(u32_at(head, optional + 28)?).to_le_bytes());
+    new.extend_from_slice(&head[optional + 32..optional + 72]);
+    for at in (72..88).step_by(4) {
+        new.extend(u64::from(u32_at(head, optional + at)?).to_le_bytes());
+    }
+    new.extend_from_slice(&head[optional + 88..end]);
+    // Dahinter gehört dem Kopf nichts mehr.
+    new.resize(head.len(), 0);
+    new[optional..optional + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+    new[optional - 4..optional - 2].copy_from_slice(&((optional_size + MORE) as u16).to_le_bytes());
+    Ok(new)
+}
+
 /// Wie viel Platz eine Programmdatei im Speicher braucht und welches Stück wohin gehört, zum Ansehen
 pub fn pieces(source: &dyn Source) -> Result<(u64, Vec<Piece>), Status> {
     let file = &head(source)?;
@@ -210,23 +270,13 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let optional = header + 24;
     let optional_size = usize::from(u16_at(file, header + 20)?);
     let traits = u16_at(file, header + 22)?;
-    let is_32 = match (u16_at(file, header + 4)?, u16_at(file, optional)?) {
+    // So steht es in der Datei. Was nur Zwischencode ist, kann trotzdem als Programm mit 64 Bit laufen.
+    let narrow = match (u16_at(file, header + 4)?, u16_at(file, optional)?) {
         (0x8664, 0x20b) => false,
         (0x014c, 0x10b) => true,
         _ => return Err(BAD),
     };
-    // Beide Arten in einem Prozess gibt es nicht.
-    if library && is_32 != space.is_32() || traits & 0x2 == 0 || (traits & 0x2000 != 0) != library || count > MAX_SECTIONS {
-        return Err(BAD);
-    }
-    let entry = u64::from(u32_at(file, optional + 16)?);
-    // Die Köpfe unterscheiden sich nur darin, wie breit und damit wo diese Werte stehen.
-    let wide = |file: &[u8], at| if is_32 { u32_at(file, at).map(u64::from) } else { u64_at(file, at) };
-    let place = optional + if is_32 { 28 } else { 24 };
-    let preferred = wide(file, place)?;
-    let table = if is_32 { 96 } else { 112 };
-    let size = u64::from(u32_at(file, optional + 56)?).next_multiple_of(PAGE);
-    let headers = u32_at(file, optional + 60)? as usize;
+    let table = if narrow { 96 } else { 112 };
     let directories = u32_at(file, optional + table - 4)? as usize;
     let directory = |index: usize| {
         if index >= directories || table + 8 * index + 8 > optional_size {
@@ -235,11 +285,29 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         let at = optional + table + 8 * index;
         Ok((u32_at(file, at)?, u32_at(file, at + 4)?))
     };
-    // Zuerst, denn .NET ordnet seine Dateien anders an, und das Startfenster soll den wahren Grund nennen.
-    if kind != Kind::Library && directory(DOT_NET)?.1 != 0 {
-        return Err(Status::NOT_SUPPORTED);
+    let dot_net = match directory(DOT_NET)? {
+        (_, 0) => None,
+        // Dafür braucht es die `ntdll`, und die ist selbst keines.
+        _ if matches!(kind, Kind::First { .. }) || !library && u16_at(file, optional + 68)? == NATIVE => return Err(Status::NOT_SUPPORTED),
+        (at, _) => Some(DotNet::read(source, file, optional + optional_size, count, at, library)?),
+    };
+    let is_pure = dot_net.as_ref().is_some_and(|it| it.is_pure);
+    let is_widened = narrow && dot_net.is_some_and(|it| it.fits_64) && !(library && space.is_32());
+    let is_32 = narrow && !is_widened;
+    // Beide Arten in einem Prozess gibt es nicht.
+    if library && is_32 != space.is_32() || traits & 0x2 == 0 || (traits & 0x2000 != 0) != library || count > MAX_SECTIONS {
+        return Err(BAD);
     }
-    if u32_at(file, optional + 32)? != PAGE as u32 || size == 0 || size > MAX_SIZE
+    let entry = u64::from(u32_at(file, optional + 16)?);
+    // Die Köpfe unterscheiden sich nur darin, wie breit und damit wo diese Werte stehen.
+    let wide = |file: &[u8], at| if narrow { u32_at(file, at).map(u64::from) } else { u64_at(file, at) };
+    let place = optional + if narrow { 28 } else { 24 };
+    let preferred = wide(file, place)?;
+    let size = u64::from(u32_at(file, optional + 56)?).next_multiple_of(PAGE);
+    let headers = u32_at(file, optional + 60)? as usize;
+    // Zwischen den Abschnitten darf Platz bleiben, bei .NET ist es meist eine ganze Seite.
+    let step = u32_at(file, optional + 32)?;
+    if !step.is_power_of_two() || u64::from(step) < PAGE || size == 0 || size > MAX_SIZE
         || headers as u64 > size || headers > file.len() {
         return Err(BAD);
     }
@@ -255,17 +323,26 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         space.restrict(traits & 0x20 != 0);
     }
 
+    if is_pure && lazy.is_some() {
+        return Err(BAD); // Diese paar kommen immer ganz.
+    }
+
     // Kopf nur lesbar, dann die Abschnitte lückenlos aufsteigend und ohne Überschneidung.
-    let (table, length) = directory(RELOCATIONS)?;
+    let (table, mut length) = directory(RELOCATIONS)?;
+    if is_widened {
+        length = 0; // Darin steht nur der Sprung, mit dem 32-Bit-Programme anfangen.
+    }
+    // Zwischencode nennt keine Adressen und läuft deshalb überall.
+    let moves = length != 0 || is_pure;
     let wanted = match kind {
         Kind::First { entry: Some(at) } => at.checked_sub(entry),
         Kind::Program { base, .. } => base,
         _ => None,
     };
-    let wanted = wanted.filter(|&at| length != 0 && space.reserve_at(at, size).is_ok());
+    let wanted = wanted.filter(|&at| moves && space.reserve_at(at, size).is_ok());
     let base = if let Some(base) = wanted {
         base
-    } else if length != 0 {
+    } else if moves {
         space.reserve_random(size)?
     } else if matches!(kind, Kind::Program { fixed: false, .. }) {
         return Err(Status::CONFLICTING_ADDRESSES);
@@ -281,9 +358,13 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         return Err(BAD);
     }
     space.commit(base, base + end, Rights::Read)?;
-    space.write(base, &file[..headers])?;
-    // Eine Bibliothek kann auch nur Bilder und Texte enthalten.
-    let mut entry_is_code = kind == Kind::Library && entry == 0;
+    if is_widened {
+        space.write(base, &widened(&file[..headers], optional, optional_size, count)?)?;
+    } else {
+        space.write(base, &file[..headers])?;
+    }
+    // Eine Bibliothek kann auch nur Bilder und Texte enthalten, und reiner Zwischencode fängt in der Laufzeit an, nicht in der Datei.
+    let mut entry_is_code = kind == Kind::Library && entry == 0 || is_pure;
     for i in 0..count {
         let section = optional + optional_size + 40 * i;
         let virtual_size = u64::from(u32_at(file, section + 8)?);
@@ -300,6 +381,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
             return Err(BAD);
         }
         let rights = match (flags & 0x2000_0000 != 0, flags & 0x8000_0000 != 0) {
+            (true, _) if is_pure => Rights::Read, // wie bei Windows, ausgeführt wird daraus nichts
             (true, true) => Rights::Both, // gepackte Programme
             (true, false) => Rights::Execute,
             (false, true) => Rights::Write,
@@ -333,6 +415,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
             source.size(), is_32, lazy)?;
     }
     // Damit das Programm seine tatsächliche Adresse auch im Kopf findet.
+    let place = if is_widened { optional + 24 } else { place };
     space.write(base + place as u64, &base.to_le_bytes()[..if is_32 { 4 } else { 8 }])?;
     let stack = wide(file, optional + 72)?;
     Ok(Image { base, entry: base + entry, stack, needs_library, is_32 })

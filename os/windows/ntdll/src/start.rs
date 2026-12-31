@@ -77,7 +77,7 @@ static READY: AtomicU32 = AtomicU32::new(0);
 static NOT_YET: u32 = 0;
 static ENDING: AtomicBool = AtomicBool::new(false);
 
-unsafe extern "C" fn start_thread(entry: Word, argument: Word) -> ! {
+unsafe extern "C" fn start_thread(mut entry: Word, argument: Word) -> ! {
     // Wer zuerst da ist, bereitet das Programm vor. Das ist meist, aber nicht immer der Hauptthread: Hat ein anderer Prozess
     // hier einen gestartet, bevor der Hauptthread lief, macht es der. Den Hauptthread erkennt man an der Adresse des PEB.
     let is_main = argument == base::process_field::<u8>(0) as Word;
@@ -91,7 +91,10 @@ unsafe extern "C" fn start_thread(entry: Word, argument: Word) -> ! {
         crate::NtQuerySystemInformation(nt::system::SYSTEM_BASIC, basic.as_mut_ptr().cast(), 64, core::ptr::null_mut());
         base::process_field::<u32>(PEB_PROCESSORS).write(basic[7] as u32 & 0xff);
         base::process_field::<*mut heap::Heap>(PEB_HEAP).write(&raw mut heap::MAIN);
-        loader::start_process();
+        let start = loader::start_process();
+        if let (true, Some(start)) = (is_main, start) {
+            entry = start as Word;
+        }
         READY.store(1, Release);
         sync::RtlWakeAddressAll(READY.as_ptr().cast());
     } else {
