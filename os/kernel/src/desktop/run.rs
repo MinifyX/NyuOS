@@ -369,6 +369,14 @@ impl Desktop {
     pub fn toggle_run(&mut self) {
         if self.has_run() { self.close_popup() } else { self.show_run() }
     }
+    /// Öffnet es mit diesem Text aus einem Browser. Gestartet wird er erst hier, nach der Warnung.
+    pub fn offer_run(&mut self, text: &str) {
+        self.show_run();
+        if let Some(run) = self.run_mut() {
+            run.web = true;
+        }
+        self.fill_run(text);
+    }
     fn show_run(&mut self) {
         self.close_start();
         self.come_here();

@@ -140,6 +140,9 @@ impl Desktop {
         self.energy.plan = plan;
         self.energy.touched = time::now();
     }
+    pub fn is_kept_awake(&self) -> bool {
+        self.energy.awake.is_some()
+    }
     /// Bleibt so viele Minuten wach, mit 0 bis zum Ausschalten. `None` = nicht mehr
     pub fn stay_awake(&mut self, minutes: Option<u32>) {
         let now = time::now();

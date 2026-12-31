@@ -1504,6 +1504,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     first(window, &parts);
     ShowWindow(window, 5);
+    // „Papierkorb leeren“ in der Suche. Gefragt wird hier, denn hier sieht man, was darin liegt.
+    if parts.iter().any(|part| part == "/leeren") {
+        act(window, Action::Empty);
+    }
     let mut message = [0; 6];
     while GetMessageW(&mut message, 0, 0, 0) > 0 {
         if message[1] as u32 == 0x100 && message[0] != window && field_key(window, message[0], message[2] as u32) {

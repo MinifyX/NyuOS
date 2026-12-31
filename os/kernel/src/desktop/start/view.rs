@@ -188,6 +188,11 @@ impl Desktop {
                 let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &clock.title, about: &clock.about(), right: "" });
                 sight::clock_into(canvas, icon, LARGE, clock.strokes());
             }
+            (_, What::Order(at)) => {
+                let order = &start.orders[at];
+                let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &order.title, about: &order.about, right: "" });
+                sight::order_into(canvas, icon, LARGE, order, self.tint);
+            }
             (_, What::Chip(_)) => {}
             (_, What::Recent(at)) => {
                 let recent = &start.shown[at];

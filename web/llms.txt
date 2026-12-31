@@ -37,6 +37,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren und stehen danach im Startmenü. Apps mit begrenzten Rechten und Pakete aus dem Microsoft Store gehen noch nicht
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
+- Befehle in der Suche: sperren, neu starten, dunkel, wach halten, Papierkorb leeren, offene Fenster nach vorn holen, Befehle für die Konsole mit >, Kalenderwoche, eigene Adresse, GUID, Prüfsummen und Base64. Was ausschaltet, fragt vorher nach
 - Symbole, Einstellungen und die eigenen Programme lassen sich in einer Farbe einfärben, selbst gewählt oder aus dem Hintergrundbild, ab Werk aus
 - Helles, gedämpftes und dunkles Aussehen, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Der Hintergrund blendet dabei vom Bild für den Tag in das für den Abend. Browser und Webseiten machen mit, andere fremde Programme bleiben hell
 - Eingabezeile mit Pipes und Umleiten von Ein- und Ausgabe
