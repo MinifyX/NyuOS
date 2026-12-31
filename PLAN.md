@@ -1734,7 +1734,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
   - Bei einer KI im Internet steht vorher da, welche Texte dorthin gehen
 - **Privat und sicher:** Abgerufen wird direkt bei der Quelle, niemand sonst erfährt, was man liest. Feeds sind fremder Inhalt: Skripte, Zählbilder und eingebettete Rahmen fallen weg, Bilder lädt sie erst beim Lesen, Adressen ins eigene Netz nimmt sie nur, wenn man sie selbst eingetippt hat
 - **Sparsam:** fragt nur nach Änderungen (`ETag`, `If-Modified-Since`), hält Wartezeiten der Quellen ein und pausiert bei Akku und getaktetem Netz
-- **Schritte:** NW1 Entwurf, NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
+- **Schritte:** NW1 Entwurf (steht, wartet auf Freigabe; Bilder `news-*.png` im Design-Repo unter `entwuerfe/2026-12-31`), NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Ordner mit Regeln, Doppeltes, Lesen ohne Netz, „Später lesen“, Suche und Aufräumen, NW4 Seiten beobachten und Automationen, NW5 was auf anderes wartet: Widgets (6.14), Mello (M1), Podcasts (Player), Vorlesen (Stimme), Newsletter („Mail“), Abgleich (nach K1), Übersetzen (Sprachmodell)
 
 ### Home Assistant und Widgets (Wunsch vom 30.12.2026)
 
