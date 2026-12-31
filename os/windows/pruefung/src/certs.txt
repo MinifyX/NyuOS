@@ -151,6 +151,13 @@ Text: 800b0003 von niemand
   Datei 80092009 [0, 0, 0] false false false
 leer: 800b0003 von niemand
   Datei 80092009 [0, 0, 0] false false false
+gut.msix: passt von NyuOS Paketpruefung
+GUT.AppX: passt von NyuOS Paketpruefung
+gut.zip: 800b0003 von niemand
+anders.msix: 80096010 von NyuOS Paketpruefung
+ohne.msix: 800b0100 von niemand
+bund.msixbundle: passt von NyuOS Paketpruefung
+text.msix: 800b0003 von niemand
 fehlt: 80092003 0 von niemand
 gut: 20 3 Glieder 800b0109 0 0 0 0 800b010f 0 0
 fremder: 20 2 Glieder 800b0109 0 0 0 0 800b010f 0 0

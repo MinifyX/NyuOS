@@ -185,8 +185,20 @@ fn whole(source: &mut dyn Source, item: &Item, most: u64) -> Result<Vec<u8>, Fau
     Ok(data)
 }
 
-impl Archive {
-    fn open(source: &mut dyn Source, roots: &Roots, now: u64) -> Result<Self, Fault> {
+/// Eine Unterschrift samt dem, was sie über das Archiv sagt
+pub struct Signed {
+    items: Vec<Item>,
+    blocks: Vec<u8>,
+    /// Die Unterschrift selbst, eine Nachricht nach PKCS 7
+    pub table: Vec<u8>,
+    /// Das Urteil, oder `Fault::Changed`, wenn sie nicht zum Inhalt gehört
+    pub signer: Result<Examined, Fault>,
+    /// Damit sind die Prüfsummen gerechnet.
+    kind: Option<Kind>,
+}
+impl Signed {
+    /// Prüft nur die Unterschrift. Ob Manifest und Prüfsummen dazu passen, sagen erst `Package::open` und `Bundle::open`.
+    pub fn read(source: &mut dyn Source, roots: &Roots, now: u64) -> Result<Self, Fault> {
         let mut start = [0; 4];
         if source.size() >= 4 {
             source.read(0, &mut start).map_err(zip::Fault::Disk)?;
@@ -217,14 +229,14 @@ impl Archive {
             return Err(Fault::Changed);
         }
         let table = whole(source, signature, zert::LONGEST as u64)?;
-        let table = table.strip_prefix(b"PKCX").ok_or(Fault::Changed)?;
+        let table = table.strip_prefix(b"PKCX").ok_or(Fault::Changed)?.to_vec();
         let blocks = whole(source, blocks, MOST_BLOCKS)?;
         let types = whole(source, types, MOST_TEXT)?;
         let catalog = find(CATALOG).map(|item| whole(source, item, MOST_BLOCKS)).transpose()?;
         let list = list_before(source, &directory, signature.at)?;
 
         let (mut trouble, mut used) = (None, None);
-        let signer = zert::examine_package(table, &mut |kind, found| {
+        let signer = zert::examine_package(&table, &mut |kind, found| {
             let files = match sum_of_start(source, signature.at, kind) {
                 Ok(sum) => sum,
                 Err(fault) => {
@@ -245,9 +257,15 @@ impl Archive {
         }, roots, now);
         let signer = match (signer, trouble) {
             (_, Some(fault)) => return Err(fault),
-            (Err(_), _) => return Err(Fault::Changed),
-            (Ok(signer), _) => signer,
+            (signer, _) => signer.map_err(|_| Fault::Changed),
         };
+        Ok(Signed { items, blocks, table, signer, kind: used })
+    }
+}
+impl Archive {
+    fn open(source: &mut dyn Source, roots: &Roots, now: u64) -> Result<Self, Fault> {
+        let Signed { items, blocks, table, signer, kind: used } = Signed::read(source, roots, now)?;
+        let signer = signer?;
         if let Some(fault) = signer.fault {
             return Err(Fault::Signer(fault));
         }
@@ -282,7 +300,7 @@ impl Archive {
         if left != 0 {
             return Err(Fault::Blocks);
         }
-        Ok(Archive { files, signer, seal: Sha256::of(&[table]), kind: blocks.kind })
+        Ok(Archive { files, signer, seal: Sha256::of(&[&table]), kind: blocks.kind })
     }
     fn text(&self, source: &mut dyn Source, name: &str) -> Result<Vec<u8>, Fault> {
         let file = self.files.iter().find(|file| is(&file.name, name)).filter(|file| file.size <= MOST_TEXT && !file.sums.is_empty()).ok_or(Fault::Manifest)?;
