@@ -25,6 +25,8 @@ Nur Hintergründe, Mauszeiger oder Klänge? Die gibt es fertig unter [Downloads]
 
 Das System ist ruhig und grau, die Programme bringen die Farbe mit. Bunt wird es nur an kleinen Stellen, vor allem am Logo. Die Regenbogenfarben stehen für die Vielfalt der Systeme, die hier zusammenkommen, und für Pride.
 
+Auf Bildern, die wir teilen, liegt nichts hinter Logo, Name oder `nyuos.de`. Zwischen Text, Karten und Fußzeile bleiben mindestens 5 % der Bildbreite frei.
+
 System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen“, „Konsole“.
 
 ## Farben

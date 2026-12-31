@@ -25,6 +25,8 @@ Just want wallpapers, mouse pointers or sounds? They are ready to use under [Dow
 
 The system is calm and gray, the programs bring the color. Only small spots are colorful, most of all the logo. The rainbow stands for the variety of systems that come together here, and for Pride.
 
+On images we share, nothing sits behind the logo, the name or `nyuos.de`. Text, cards and footer stay at least 5% of the image width apart.
+
 System programs are named after what they do: "Files", "Settings", "Console".
 
 ## Colors
