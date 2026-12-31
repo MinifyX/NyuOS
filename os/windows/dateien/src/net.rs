@@ -139,7 +139,7 @@ pub fn folders(path: &[u16]) -> Result<Vec<Entry>, u32> {
     }).collect())
 }
 fn entry(name: Path, path: Path, extra: Extra) -> Entry {
-    Entry { name, path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, link: None, extra }
+    Entry { name, path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, labels: Vec::new(), link: None, extra }
 }
 
 /// Gemessener Platz einer Freigabe
@@ -501,7 +501,7 @@ impl App {
     /// Farbe eines Eintrags, je nachdem, was mit ihm los ist
     fn shade_of(&self, ui: &Ui, action: Action, entry: &Entry, active: bool) -> u32 {
         match (entry.selected, active) {
-            (true, true) => 0xe3e3e9,
+            (true, true) => SELECTED,
             (true, false) => ELEVATED,
             _ if ui.hot(action) => CANVAS,
             _ => SURFACE,

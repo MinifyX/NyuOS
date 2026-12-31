@@ -810,9 +810,12 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
   - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
 - **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo, freigegeben am 31.12.2026. Reihenfolge nach dem, was schon da ist
+  - **Stand 31.12.2026:** VD1 und VD2 sind gebaut, samt `.pptx`, `.odt`, `.ods`, `.odp` und `.csv` (Kiste `os/leseblatt`), ebenso das Ansehen von PDF aus VD3 (Kiste `os/pdfblatt`). Es fehlen noch: das Aufwachsen aus dem Symbol, vorbereitete Nachbarn, die Übersicht mehrerer Dateien, die Leertaste auf dem Schreibtisch und in den Fenstern zum Öffnen, Bilder in den Kacheln
   - **VD1: Text und Markdown (`.txt`, `.md`)**, auch `.log`, `.csv`, `.json`, `.ini`. Text zeigt „Dateien“ schon. Neu ist Markdown fertig formatiert, mit Umschalter auf den reinen Text. Abhaken geht in der Vorschau nicht, sie ändert nie etwas
   - **VD2: Excel und Word (`.xlsx`, `.docx`)**, danach `.pptx`, `.odt`, `.ods`. ZIP und XML liest NyuOS schon. Excel zeigt Blätter, Zahlenformate und die gespeicherten Ergebnisse, gerechnet wird nichts. Word zeigt Überschriften, Listen, Tabellen und Bilder in Seiten. Schriften und Umbrüche können vom Original abweichen, das steht klein dabei. Makros laufen nie. Alte `.doc` und `.xls` später
-  - **VD3: PDF** mit PDFium, denselben Baustein brauchen Drucken und Texterkennung. Blättern mit Seitenzahl, Text markieren und kopieren. Bei Dateien mit Kennwort fragt die Vorschau danach
+  - **VD3: PDF** mit einem eigenen Leser (`os/pdfblatt`) statt PDFium: nichts Fremdes im System, läuft überall, wo NyuOS läuft, und ein Fehler darin kann keinen Speicher überschreiben. Denselben Baustein brauchen Drucken und Texterkennung.
+    - **Gebaut:** Seiten mit Seitenzahl, Schriften in TrueType, CFF, Type 1 und Type 3, Bilder samt Faxen, Druckfarben, Durchsichtigkeit, Verläufe, Muster, Notizen und ausgefüllte Formulare. Dateien, die nur das Bearbeiten sperren, gehen auf. Gezeichnet werden so viele Seiten, wie in drei Sekunden passen, darunter steht dann, wo die Vorschau aufhört
+    - **Fehlt:** Text markieren und kopieren, nach dem Kennwort fragen, weitere Seiten beim Rollen nachladen, die Bildformate JBIG2 und JPEG 2000, Verläufe aus Dreiecken, chinesische, japanische und koreanische Schrift, die nicht in der Datei steckt
   - **VD4: Fotos:** Bilder zeigt „Dateien“ schon. Neu sind HEIC, AVIF, WebP und Rohbilder, soweit „Fotos“ sie liest, dazu Aufnahmedaten und Drehen. Gedreht wird nur die Ansicht
   - **VD5: Video und Ton** nach 9.2a: abspielen, spulen, Lautstärke. Es startet nie von selbst. In den Kacheln steht ein Bild aus dem Video mit der Länge. Musik zeigt Hülle und Titel
   - **Schnell:** Rechts steht sofort das Vorschaubild, scharf wird es, sobald gelesen ist. Große Dateien liest NyuOS nur so weit wie nötig. Wer schnell durch die Liste läuft, löst keine Warteschlange aus. Vorschaubilder werden gemerkt und nach einer Änderung neu gemacht
@@ -1492,7 +1495,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 
 ### Bildschirmfoto (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
-NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
+**Gebaut am 31.12.2026:** Aufnehmen, Bearbeiten, Verlauf, Messen, Anheften, Mauszeiger und Verzögerung. Der Kernel macht das Bild (`kernel/src/desktop/capture.rs`), das Programm liegt in `os/windows/bildschirmfoto`, Ansicht und Werkzeuge in `os/bildblatt`. Offen: lange Seite, fester Ordner mit eigenem Kürzel, „Teilen“, Text lesen (O1), Video und GIF (9.2a), Felder für Kennwörter leer lassen und die Frage an andere Programme, die den Bildschirm aufnehmen wollen.
 
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
@@ -1515,6 +1518,8 @@ NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App ent
 ### Malen (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
 Ein kleines Malprogramm wie Paint, auf jedem NyuOS dabei.
+
+**Gebaut am 31.12.2026:** `os/windows/malen`, alles Zeichnen und Rechnen in `os/malblatt`. Offen: Druck und Neigung vom Stift (G2), Gesten mit Fingern, einen Bereich auswählen, Farbe auf eine Fläche ziehen, Schärfen, Photoshop-Pinsel (`.abr`), Zeitraffer (9.2a) und Hintergrund entfernen bei Fotos.
 
 - **Kann:** Stift, Pinsel, Radierer, Füllen, Formen, Text, Farbe aufnehmen, auswählen und verschieben, zuschneiden, Größe ändern, drehen, viele Schritte rückgängig
 - **Einfach zuerst:** Es öffnet sich so schlicht wie Paint. Ebenen, Pinselsammlung und Filter klappen erst auf, wenn man sie will
@@ -1622,6 +1627,8 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 - **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
 - **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
 - **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
+
+**Stand 31.12.2026:** Eingebaut sind Vergeben, Farben, Umbenennen, Zusammenlegen, Löschen, die Spalte „Tags“, die Seitenleiste, die Suche mit „mit“ und „ohne“ in „Dateien“ und in der großen Suche. Umbenennen, Verschieben, Kopieren, Papierkorb und Rückgängig in „Dateien“ nehmen die Tags mit. Offen sind Untertags, eigene Symbole, „einer davon“, kluge Ordner, das Öffnen-Fenster fremder Programme, Schilder im Suchfeld und das Wiederfinden über Größe und Prüfsumme
 
 **Wo die Tags liegen**
 
@@ -3274,7 +3281,7 @@ Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf
 |---|---|---|
 | Dienst „Drucken“ | eigener Prozess mit wenig Rechten | Warteschlange, Aufträge, Zustand. Ein Absturz verliert höchstens den laufenden Auftrag |
 | Suche | gemeinsam mit „Teilen“ (D1) | mDNS: `_ipp._tcp` und `_ipps._tcp` für Drucker, `_uscan._tcp` und `_uscans._tcp` für Scanner |
-| Drucken | IPP | nach [IPP Everywhere](https://pwg.org/ipp/everywhere.html), dazu die Eigenheiten von AirPrint und Mopria. Der Drucker sagt, welche Formate er nimmt: PDF direkt, sonst rechnet PDFium die Seiten in PWG Raster, Apple Raster oder JPEG um |
+| Drucken | IPP | nach [IPP Everywhere](https://pwg.org/ipp/everywhere.html), dazu die Eigenheiten von AirPrint und Mopria. Der Drucker sagt, welche Formate er nimmt: PDF direkt, sonst rechnet `os/pdfblatt` die Seiten in PWG Raster, Apple Raster oder JPEG um |
 | Scannen | eSCL über HTTP | Fähigkeiten lesen, Auftrag anlegen, Seiten abholen. WSD als zweites Verfahren für ältere Geräte |
 | USB-Kabel | IPP über USB | dieselben Verfahren, nur durchs Kabel. Braucht Bulk-Übertragung aus 8.2a oder 6.12a, wer zuerst kommt, baut sie |
 | Antworten der Geräte lesen | Prozess ohne Rechte, wie bei fremden Dateien | IPP, XML und Bilder vom Scanner |
@@ -3290,7 +3297,7 @@ Drucker und Scanner finden, hinzufügen, verwalten, drucken und scannen. Entwurf
 | [libcups](https://openprinting.github.io/libcups-3.0.0) und PAPPL | Apache 2.0, mit Ausnahme für GPLv2 | Nachschlagewerk für IPP. PAPPL auch als nachgebauter Drucker für die Tests |
 | [TWAIN DSM](https://github.com/twain/twain-dsm) | LGPL | Vermittler zwischen Programm und Scanner, erst mit TWAIN |
 
-PDFium wird auch für die Anzeige von PDFs gebraucht, also nur einmal bauen.
+PDF-Seiten zeichnet `os/pdfblatt`, derselbe Leser wie in der Vorschau von „Dateien“.
 
 **Sicherheit**
 
@@ -3953,10 +3960,10 @@ Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz,
 - **Tempo reicht:** 1.000 gescannte Seiten sind rund zwei Stunden auf einem Kern, im Leerlauf also kein Problem. Beim Kopieren per Klick helfen mehrere Kerne, und die Pille zeigt den Fortschritt.
 - **Ohne AVX dauert es zwei- bis dreimal so lange** (Scan 15 s, Screenshot 26 s, mit abgeschaltetem AVX gemessen). AVX gibt es seit dem 30.12.2026, dieser erste Teil von O1 ist fertig.
 - **Laufzeit:** ONNX Runtime (MIT) als eigener, fremder Baustein im rechtlosen Prozess, nie im Kernel. Vor dem Bau prüfen, ob eine kleinere Laufzeit in Rust genauso gut ist.
-- **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
+- **PDF** zeichnet `os/pdfblatt`, derselbe Leser wie in der Vorschau von „Dateien“.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
 
-**Fehlt noch:** Bildschirmfotos kann NyuOS noch gar nicht. Bis dahin gibt es keinen Ordner „Screenshots“, und die Zeile dafür steht nicht in den Einstellungen.
+**Seit dem 31.12.2026** gibt es Bildschirmfotos und den Ordner „Screenshots“. Die Zeile dafür kommt mit O2 in die Einstellungen.
 
 **Fertig ist es,** wenn O1 auf 50 echten Vorlagen (Scans, Handyfotos, Screenshots, Deutsch und Englisch) mindestens 95 % der Wörter richtig liest und eine Seite auf einem üblichen PC unter 3 Sekunden braucht. Für O2: Neue Scans sind nach der nächsten ruhigen Minute auffindbar, im Spiel und bei Arbeit am PC ist nichts davon zu merken, und ein Prüffall zeigt, dass ein KI-Agent aus einem nicht freigegebenen Ordner nichts erfährt.
 

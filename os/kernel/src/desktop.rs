@@ -20,6 +20,7 @@ mod calendar;
 pub mod card;
 pub mod care;
 mod caret;
+pub mod capture;
 mod carry;
 mod channels;
 pub mod control;
@@ -223,6 +224,10 @@ struct Window {
     alert: bool,
     /// Nur beim Schreibtisch, siehe `backdrop`. `image` bleibt dann leer.
     sheet: Option<backdrop::Sheet>,
+    /// Wie es auf Aufnahmen erscheint, siehe `CAPTURE_SHOWN`
+    capture: u32,
+    /// Bleibt vor allen anderen.
+    front: bool,
     /// Leer, solange ein verstecktes Fenster keines braucht. Viele Programme halten Dialoge bereit, die keiner öffnet.
     image: Surface,
 }
@@ -389,6 +394,7 @@ struct Desktop {
     day: day::Day,
     /// Der Zeiger fehlt im Bild, nur solange `copies_plain` eines macht.
     no_pointer: bool,
+    camera: capture::Capture,
     /// Hintergrundbild, fertig gerechnet. Ohne Speicher dafür gibt es nur einen Verlauf.
     wallpaper: Option<Surface>,
     /// Dahin geht es über, wenn es dunkel wird. Fehlt es, wird der Hintergrund nur dunkler.
@@ -631,6 +637,7 @@ fn open(screen: Framebuffer, log: &str) {
         tint: None,
         day: Default::default(),
         no_pointer: false,
+        camera: Default::default(),
         wallpaper: None,
         evening: None,
         own_wallpaper: false,
@@ -953,7 +960,8 @@ impl Desktop {
         }
         let id = self.next;
         self.next = self.next.wrapping_add(1);
-        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, image });
+        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, capture: nt::window::CAPTURE_SHOWN, front: false, image });
+        self.settle_front(id);
         Ok(id)
     }
     /// Bild für den Inhalt eines Fensters, leer für versteckte. `old` ist das Fenster, dessen Bild es ersetzt.
@@ -1246,6 +1254,7 @@ impl Desktop {
                 at += 1;
             }
         }
+        self.settle_front(id);
     }
     /// Das aktive Fenster ist weg oder versteckt.
     fn activate_next(&mut self, parent: u32) {

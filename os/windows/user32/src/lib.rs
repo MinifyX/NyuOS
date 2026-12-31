@@ -31,6 +31,7 @@ mod input;
 mod keys;
 mod layered;
 mod list;
+mod marks;
 mod menu;
 mod message;
 mod paint;

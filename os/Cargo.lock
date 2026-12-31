@@ -80,11 +80,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "bildblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "ordner",
+]
+
+[[package]]
 name = "bilder"
 version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
+]
+
+[[package]]
+name = "bildschirmfoto"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
 ]
 
 [[package]]
@@ -223,15 +247,20 @@ version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
+ "bilder",
+ "blatt",
  "bridge",
  "client",
  "dateiart",
  "grafik",
  "gui",
  "krypto",
+ "leseblatt",
  "nt",
  "ordner",
  "papierkorb",
+ "pdfblatt",
+ "rahmen",
  "restzeit",
 ]
 
@@ -431,6 +460,46 @@ name = "krypto"
 version = "26.12.0-vorschau"
 dependencies = [
  "netz",
+]
+
+[[package]]
+name = "leseblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bilder",
+ "grafik",
+ "ordner",
+ "schreibblatt",
+ "xml",
+]
+
+[[package]]
+name = "malblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "bildblatt",
+ "bilder",
+ "blatt",
+ "grafik",
+ "mediathek",
+ "ordner",
+ "xml",
+]
+
+[[package]]
+name = "malen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "malblatt",
+ "nt",
+ "rahmen",
 ]
 
 [[package]]
@@ -660,6 +729,16 @@ dependencies = [
 name = "pdf"
 version = "26.12.0-vorschau"
 dependencies = [
+ "ordner",
+ "truetype",
+]
+
+[[package]]
+name = "pdfblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "krypto",
  "ordner",
  "truetype",
 ]

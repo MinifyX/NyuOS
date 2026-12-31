@@ -74,6 +74,9 @@ pub fn number(layout: &Layout, scan: u8, extended: bool) -> Option<u8> {
         0x20 if extended => 0xad,
         0x2e if extended => 0xae,
         0x30 if extended => 0xaf,
+        // Druck, mit gehaltenem Alt schickt eine alte Tastatur 0x54.
+        0x37 if extended => 0x2c,
+        0x54 if !extended => 0x2c,
         _ if extended => 0,
         0x01 => 0x1b,
         0x0e => 0x08,

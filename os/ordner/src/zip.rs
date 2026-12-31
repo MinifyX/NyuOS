@@ -292,8 +292,16 @@ impl<'a> Writer<'a> {
                 core::mem::swap(&mut part, &mut next);
             }
         }
-        let packed = at - start - 30 - u64::from(name_size);
-        let method: u16 = if folder { 0 } else { 8 };
+        self.end(&path, if folder { 0 } else { 8 }, time, (size, at - start - 30 - u64::from(name_size)), check)
+    }
+    /// Legt etwas Kleines ungepackt hinein. Manche Formate wollen so einen Eintrag ganz am Anfang, damit man sie daran erkennt.
+    pub fn add_plain(&mut self, name: &str, time: u32, data: &[u8]) -> Result<(), Fault> {
+        self.target.write(self.at + 30 + name.len() as u64, data).map_err(Fault::Disk)?;
+        self.end(name, 0, time, (data.len() as u64, data.len() as u64), sum(0, data))
+    }
+    /// Der Kopf vor den Daten, die schon geschrieben sind, und die Zeile im Verzeichnis
+    fn end(&mut self, path: &str, method: u16, time: u32, (size, packed): (u64, u64), check: u32) -> Result<(), Fault> {
+        let (name_size, start, folder) = (u16::try_from(path.len()).map_err(|_| Fault::Name)?, self.at, path.ends_with('/'));
         let mut shared = Vec::new();
         shared.extend([20u16, UTF_8, method, time as u16, (time >> 16) as u16].iter().flat_map(|value| value.to_le_bytes()));
         shared.extend([check, packed as u32, size as u32].iter().flat_map(|value| value.to_le_bytes()));
@@ -306,7 +314,7 @@ impl<'a> Writer<'a> {
         self.central.extend([0; 6]);
         self.central.extend([if folder { 0x10 } else { 0x20u32 }, start as u32].iter().flat_map(|value| value.to_le_bytes()));
         self.central.extend(path.as_bytes());
-        (self.at, self.count) = (at, self.count + 1);
+        (self.at, self.count) = (start + 30 + u64::from(name_size) + packed, self.count + 1);
         Ok(())
     }
     /// Schreibt das Verzeichnis. Liefert die ganze Größe.

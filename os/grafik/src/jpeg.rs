@@ -3,7 +3,7 @@
 //!
 //! Der Inhalt gilt als feindlich: Größe, Zahl der Durchgänge und jeder Zugriff sind begrenzt. Es rechnet ohne Gleitkomma.
 //! Für Vorschaubilder geht es auch gleich verkleinert, siehe `read_at_least`.
-//! Arithmetische Kodierung, 12 Bits je Farbe und CMYK gibt es nicht.
+//! Arithmetische Kodierung und 12 Bits je Farbe gibt es nicht. Vier Druckfarben liefert nur [`read_plain`].
 use crate::png::Picture;
 use alloc::{vec, vec::Vec};
 
@@ -415,8 +415,18 @@ pub fn read_up_to(data: &[u8], most: u32) -> Option<Picture> {
 pub fn read_at_least(data: &[u8], most: u32, least: u32) -> Option<(Picture, (u32, u32))> {
     read(data, most, Some(least))
 }
+/// Für Bilder in Dokumenten: liegt so, wie es gespeichert ist. Mit vier Farben (`true`) steht in jedem Punkt 0xCCMMYYKK, so wie die Datei
+/// sie nennt. Oft ist dort 0 die volle Farbe.
+pub fn read_plain(data: &[u8], most: u32) -> Option<(Picture, bool)> {
+    let mut four = false;
+    let picture = read_as(data, most, None, Some(&mut four))?.0;
+    Some((picture, four))
+}
 /// `least`: Es darf kleiner werden, aber nicht kleiner als das.
 fn read(data: &[u8], most: u32, least: Option<u32>) -> Option<(Picture, (u32, u32))> {
+    read_as(data, most, least, None)
+}
+fn read_as(data: &[u8], most: u32, least: Option<u32>, mut four: Option<&mut bool>) -> Option<(Picture, (u32, u32))> {
     if !is_jpeg(data) {
         return None;
     }
@@ -424,7 +434,7 @@ fn read(data: &[u8], most: u32, least: Option<u32>) -> Option<(Picture, (u32, u3
     let mut codes: [[Option<Code>; 4]; 2] = Default::default();
     let (mut parts, mut size, mut progressive): (Vec<Part>, _, _) = (Vec::new(), (0u32, 0u32), false);
     let mut side = 8;
-    let (mut every, mut turn, mut plain_colors, mut scans, mut at) = (0u32, 1, false, 0, 2);
+    let (mut every, mut turn, mut plain_colors, mut mixed, mut scans, mut at) = (0u32, 1, false, false, 0, 2);
     loop {
         // Vor einer Marke darf Füllung stehen.
         while data.get(at)? != &0xff || matches!(data.get(at + 1)?, 0 | 0xff) {
@@ -459,11 +469,11 @@ fn read(data: &[u8], most: u32, least: Option<u32>) -> Option<(Picture, (u32, u3
             0xdd => every = u16::from_be_bytes(body.get(..2)?.try_into().ok()?).into(),
             0xe1 => turn = orientation(body).unwrap_or(turn),
             // Adobe: Die Farben sind schon rot, grün und blau.
-            0xee if body.starts_with(b"Adobe") => plain_colors = body.get(11) == Some(&0),
+            0xee if body.starts_with(b"Adobe") => (plain_colors, mixed) = (body.get(11) == Some(&0), body.get(11) == Some(&2)),
             0xc0..=0xc2 => {
                 let &[8, h1, h2, w1, w2, count] = body.get(..6)? else { return None };
                 size = (u16::from_be_bytes([w1, w2]).into(), u16::from_be_bytes([h1, h2]).into());
-                if !parts.is_empty() || size.0 == 0 || size.1 == 0 || size.0.max(size.1) > most || !matches!(count, 1 | 3) {
+                if !parts.is_empty() || size.0 == 0 || size.1 == 0 || size.0.max(size.1) > most || !(matches!(count, 1 | 3) || count == 4 && four.is_some()) {
                     return None;
                 }
                 progressive = kind == 0xc2;
@@ -534,6 +544,10 @@ fn read(data: &[u8], most: u32, least: Option<u32>) -> Option<(Picture, (u32, u3
     }
     if scans == 0 {
         return None;
+    }
+    if let Some(four) = &mut four {
+        (**four, turn) = (parts.len() == 4, 1);
+        plain_colors |= parts.len() == 4 && !mixed;
     }
     let picture = turned(colors(&mut parts, &tables, size, side, plain_colors)?, turn)?;
     Some((picture, if turn >= 5 { (size.1, size.0) } else { size }))
@@ -656,6 +670,14 @@ fn colors(parts: &mut [Part], tables: &[[u16; 64]; 4], size: (u32, u32), side: u
                 }
                 let (blue, red, half) = (second - 128, third - 128, 1 << 15);
                 color([first + (red * 91881 + half >> 16), first - (blue * 22554 + red * 46802 + half >> 16), first + (blue * 116130 + half >> 16)])
+            })),
+            [first, second, third, fourth] => result.extend((0..first.len()).map(|x| {
+                let [a, b, c] = [first[x], second[x], third[x]].map(i32::from);
+                let mixed = if plain { color([a, b, c]) } else {
+                    let (blue, red) = (b - 128, c - 128);
+                    !color([a + (red * 91881 + (1 << 15) >> 16), a - (blue * 22554 + red * 46802 + (1 << 15) >> 16), a + (blue * 116130 + (1 << 15) >> 16)])
+                };
+                mixed << 8 | u32::from(fourth[x])
             })),
             _ => result.extend(lines[0].iter().map(|&grey| color([grey.into(); 3]))),
         }

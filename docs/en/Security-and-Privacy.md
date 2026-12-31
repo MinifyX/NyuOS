@@ -38,6 +38,12 @@ You find allowed programs and the connection history in the settings under "Netz
 - Your answer applies to your account and exactly this program file. You can change it in the settings under "Ton" (Sound) and "Mikrofon" (Microphone).
 - While a program is listening, there is a microphone next to the clock. The kernel draws it, so no program can hide it.
 
+## Screenshots
+
+- Only the built-in "Bildschirmfoto" can get a picture of the whole screen, and only when you press a key or click in it.
+- Windows that protect themselves, such as password managers, are black or missing in it. Nobody can capture the lock screen or the question for administrator rights.
+- What you black out is really gone after saving and copying. Pixelated text can sometimes be worked out again, so use "Schwärzen" (Black out) for secrets.
+
 ## On the go in someone else's network
 
 - **Unrecognized:** In networks you don't know, your PC uses a random address and doesn't tell its name. That way nobody there recognizes it tomorrow. In private networks the real address always applies, so shares and fixed addresses keep working.

@@ -148,6 +148,8 @@ struct Frame {
     tracking: bool,
     /// Erste Hälfte eines Zeichens, das zwei Nachrichten braucht
     half: Option<u16>,
+    /// Mit diesem Fenster endet das Programm.
+    last: bool,
     /// Es arbeitet schon, etwa in einem Fenster zum Öffnen. Dann fängt es nicht noch einmal an.
     busy: bool,
 }
@@ -263,8 +265,15 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
     match message {
         // WM_DESTROY
         2 => {
-            PostQuitMessage(0);
+            if frame.last {
+                PostQuitMessage(0);
+            }
             return 0;
+        }
+        // WM_NCDESTROY: Danach kommt für dieses Fenster nichts mehr.
+        0x82 => {
+            drop(Box::from_raw(SetWindowLongPtrW(window, -21, 0) as *mut Frame));
+            return DefWindowProcW(window, message, first, second);
         }
         // WM_SIZE, 1 = verkleinert
         5 => {
@@ -448,47 +457,67 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
     0
 }
 /// Was hinter dem Namen des Programms steht
-unsafe fn rest_of_line() -> String {
+pub unsafe fn rest_of_line() -> String {
     let line = String::from_utf16_lossy(slice(GetCommandLineW()));
     match line.strip_prefix('"') {
         Some(rest) => rest.split_once('"').map_or("", |parts| parts.1).trim().into(),
         None => line.split_once(' ').map_or("", |parts| parts.1).trim().into(),
     }
 }
-/// Öffnet das Fenster und läuft, bis es zugeht. Ist schon eines offen, bekommt das den Auftrag.
-pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 {
-    let (class, name) = (wide(setup.class), wide(setup.name));
-    let line = (setup.prepare)(rest_of_line());
-    let other = FindWindowW(class.as_ptr(), null());
+/// Gibt den Auftrag an ein Fenster weiter, das schon offen ist. `false`: Es gibt keines.
+pub unsafe fn pass_on(class: &str, line: &str) -> bool {
+    let other = FindWindowW(wide(class).as_ptr(), null());
     if other != 0 {
-        ShowWindow(other, if IsIconic(other) != 0 { 9 } else { 5 });
-        SetForegroundWindow(other);
         let data = [0u64, line.len() as u64, line.as_ptr() as u64];
         SendMessageW(other, 0x4a, 0, &raw const data as i64);
-        return 0;
     }
-    let host = Host::new();
+    other != 0
+}
+/// Holt ein Fenster nach vorn, auch aus der Leiste.
+pub unsafe fn raise(window: u64) {
+    ShowWindow(window, if IsIconic(window) != 0 { 9 } else { 5 });
+    SetForegroundWindow(window);
+}
+/// Wie ein Fenster aufgeht
+pub enum Style {
+    /// Mit Rand und Knöpfen, in der Mitte. Mit `true` endet mit ihm das Programm.
+    Usual(bool),
+    /// Ohne alles, vor allen anderen und genau hier
+    Bare(Rect),
+    /// Mit Rand, aber ohne eigenen Platz in der Leiste, über diesem Fenster und genau hier
+    Over(u64, Rect),
+}
+/// Öffnet ein Fenster, 0 = es ging nicht.
+pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn Program>, line: &str) -> u64 {
+    let (class, name) = (wide(setup.class), wide(setup.name));
     let module = GetModuleHandleW(null());
     let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
-    // CS_DBLCLKS fehlt mit Absicht: Doppelte Klicks zählt das Programm selbst.
+    // CS_DBLCLKS fehlt mit Absicht: Doppelte Klicks zählt das Programm selbst. Die Klasse darf es schon geben.
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),
         cursor: LoadCursorW(0, 32512 as *const u16), background: 0, menu: null(), name: class.as_ptr(), small_icon: icon(16) };
     RegisterClassExW(&new);
-    let mut area = Rect::default();
-    SystemParametersInfoW(0x30, 0, &mut area, 0);
-    let percent = host.window_percent();
-    let (width, height) = ((setup.size.0 * percent / 100).min(area.width() - 24), (setup.size.1 * percent / 100).min(area.height() - 24));
-    let (x, y) = (area.left + (area.width() - width) / 2, area.top + (area.height() - height) / 2);
-    // WS_OVERLAPPEDWINDOW
-    let window = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), 0xcf_0000, x, y, width, height, 0, 0, module, 0);
+    let owner = if let Style::Over(owner, _) = style { owner } else { 0 };
+    let (place, kind, last) = match style {
+        Style::Usual(last) => {
+            let mut area = Rect::default();
+            SystemParametersInfoW(0x30, 0, &mut area, 0);
+            let percent = host.window_percent();
+            let (width, height) = ((setup.size.0 * percent / 100).min(area.width() - 24), (setup.size.1 * percent / 100).min(area.height() - 24));
+            // WS_OVERLAPPEDWINDOW
+            (Rect::sized(area.left + (area.width() - width) / 2, area.top + (area.height() - height) / 2, width, height), (0, 0xcf_0000), last)
+        }
+        // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP
+        Style::Bare(place) => (place, (0x88, 0x8000_0000), false),
+        // WS_EX_TOOLWINDOW, WS_CAPTION mit WS_SYSMENU und WS_THICKFRAME
+        Style::Over(_, place) => (place, (0x80, 0xcc_0000), false),
+    };
+    let window = CreateWindowExW(kind.0, class.as_ptr(), name.as_ptr(), kind.1, place.left, place.top, place.width(), place.height(), owner, 0, module, 0);
     if window == 0 {
-        MessageBoxW(0, wide("Das Fenster ließ sich nicht öffnen.").as_ptr(), name.as_ptr(), 0x30);
-        return 1;
+        return 0;
     }
-    let mut program = make();
     program.set_time(GetTickCount64() as u64);
-    program.start(&line);
-    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, busy: false };
+    program.start(line);
+    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, busy: false };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
     if setup.drops {
         DragAcceptFiles(window, 1);
@@ -497,10 +526,36 @@ pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 
     // SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_FRAMECHANGED: Erst jetzt gilt der eigene Rand.
     SetWindowPos(window, 0, 0, 0, 0, 0, 0x27);
     ShowWindow(window, 5);
+    SetForegroundWindow(window);
+    window
+}
+/// Verteilt Nachrichten, bis das Programm endet. Nach jeder kommt `each` dran.
+pub unsafe fn pump(mut each: impl FnMut()) {
     let mut message = [0; 6];
     while GetMessageW(&mut message, 0, 0, 0) > 0 {
         TranslateMessage(&message);
         DispatchMessageW(&message);
+        each();
     }
+}
+/// Öffnet das Fenster und läuft, bis es zugeht. Ist schon eines offen, bekommt das den Auftrag.
+pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 {
+    run_with(setup, |_| make(), || {})
+}
+/// Dasselbe mit `after` hinter jeder Nachricht, für alles neben dem Fenster
+pub unsafe fn run_with(setup: Setup, make: impl FnOnce(Host) -> Box<dyn Program>, after: impl FnMut()) -> u32 {
+    let line = (setup.prepare)(rest_of_line());
+    let other = FindWindowW(wide(setup.class).as_ptr(), null());
+    if other != 0 {
+        raise(other);
+        pass_on(setup.class, &line);
+        return 0;
+    }
+    let host = Host::new();
+    if open(&setup, host, Style::Usual(true), make(host), &line) == 0 {
+        MessageBoxW(0, wide("Das Fenster ließ sich nicht öffnen.").as_ptr(), wide(setup.name).as_ptr(), 0x30);
+        return 1;
+    }
+    pump(after);
     0
 }

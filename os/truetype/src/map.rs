@@ -26,6 +26,10 @@ impl<'a> Map<'a> {
         let best = from(table, 4).chunks_exact(8).take(u16_at(table, 2)).filter(usable).max_by_key(|entry| rank(entry));
         best.map_or(Map::default(), |entry| Map { data: from(table, u32_at(entry, 4)), symbol: rank(entry) == 2 })
     }
+    pub fn of(table: &'a [u8], wanted: (usize, usize)) -> Option<Map<'a>> {
+        let entry = from(table, 4).chunks_exact(8).take(u16_at(table, 2)).find(|entry| (u16_at(entry, 0), u16_at(entry, 2)) == wanted)?;
+        Some(Map { data: from(table, u32_at(entry, 4)), symbol: wanted == (3, 0) })
+    }
     pub fn is_symbol(&self) -> bool {
         self.symbol
     }

@@ -38,6 +38,12 @@ Erlaubte Programme und den Verlauf der Verbindungen findest du in den Einstellun
 - Die Antwort gilt für dein Konto und genau diese Programmdatei. Ändern kannst du sie in den Einstellungen unter „Ton“ und „Mikrofon“.
 - Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Das zeichnet der Kernel, kein Programm kann es verstecken.
 
+## Bildschirmfotos
+
+- Ein Bild vom ganzen Bildschirm bekommt nur das mitgelieferte „Bildschirmfoto“, und nur dein Tastendruck oder ein Klick darin löst es aus.
+- Fenster, die sich schützen, etwa bei Passwortmanagern, sind darauf schwarz oder fehlen. Den Sperrbildschirm und die Frage nach Administratorrechten kann niemand aufnehmen.
+- Geschwärztes ist nach dem Speichern und Kopieren wirklich weg. Verpixelte Schrift lässt sich manchmal zurückrechnen, nimm für Geheimes also „Schwärzen“.
+
 ## Unterwegs im fremden Netz
 
 - **Unerkannt:** In fremden Netzen meldet sich dein PC mit einer zufälligen Adresse und nennt seinen Namen nicht. So erkennt ihn dort morgen niemand wieder. In privaten Netzen gilt immer die echte Adresse, damit Freigaben und feste Adressen weiter gehen.

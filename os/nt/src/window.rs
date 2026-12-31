@@ -77,6 +77,26 @@ pub const PER_PIXEL: u32 = u32::MAX - 1;
 /// Blassere Fenster sieht man kaum. Die Maus geht durch sie hindurch.
 pub const FAINT_ALPHA: u8 = 32;
 
+/// `NyuMarkWindow`: wie das Fenster auf Aufnahmen des Bildschirms erscheint, wie bei `SetWindowDisplayAffinity`
+pub const MARK_CAPTURE: u32 = 0;
+pub const CAPTURE_SHOWN: u32 = 0;
+pub const CAPTURE_BLACK: u32 = 1;
+pub const CAPTURE_GONE: u32 = 0x11;
+/// `NyuMarkWindow`: 1 = bleibt vor allen anderen
+pub const MARK_FRONT: u32 = 1;
+/// Als Wert: nur fragen
+pub const MARK_ASK: u32 = u32::MAX;
+
+/// `NyuCapture`: Nimmt alle Bildschirme auf. `result` beginnt mit ihrer Zahl.
+pub const CAPTURE_TAKE: u32 = 0;
+/// Dasselbe, aber gern das Bild von dem Moment, in dem jemand das Kürzel gedrückt hat
+pub const CAPTURE_PRESSED: u32 = 1;
+/// Liest den Bildschirm `screen`, gezählt wie bei `NyuQueryScreens`. `result` wird Ecke und Größe in echten Punkten. Mit `count` 0 nur das.
+pub const CAPTURE_READ: u32 = 2;
+/// Nur das Stück mit dem Zeiger
+pub const CAPTURE_POINTER: u32 = 3;
+pub const CAPTURE_FORGET: u32 = 4;
+
 /// `NyuBackdrop`: Das versteckte Fenster ohne Rahmen liegt ab jetzt hinter allen anderen und reicht über alle Bildschirme. Das darf nur, wen
 /// der Kernel selbst dafür gestartet hat. Sein Inhalt ist wie bei `PER_PIXEL`.
 pub const BACKDROP_BE: u32 = 0;
