@@ -375,6 +375,7 @@ pub unsafe fn bitmap_size(bitmap: u64) -> Option<(i32, i32)> {
     (GetObjectW(bitmap, SIZE, about.as_mut_ptr().cast()) == SIZE).then_some((about[1], about[2]))
 }
 /// Aus zwei Bildern: Wo die Maske 1 ist, scheint der Hintergrund durch. Zeilen sind auf 16 Bit gerundet.
+/// Bringen die Farben selbst eine Durchsichtigkeit mit, zählt wie bei Windows nur sie.
 unsafe fn from_bits(size: (i32, i32), bits: u32, mask: *const u8, color: *const u8, hot: Option<(u32, u32)>) -> u64 {
     let (width, height) = size;
     let fits = (1..=1024).contains(&width) && (1..=1024).contains(&height) && matches!(bits, 1 | 24 | 32);
@@ -383,6 +384,12 @@ unsafe fn from_bits(size: (i32, i32), bits: u32, mask: *const u8, color: *const 
     }
     let row = |bits: u32| (width as usize * bits as usize).div_ceil(16) * 2;
     let bit = |bytes: *const u8, x: usize, y: usize| bytes.add(y * row(1) + x / 8).read() >> (7 - x % 8) & 1 != 0;
+    if bits == 32 {
+        let own: Vec<u32> = (0..(width * height) as usize).map(|at| color.cast::<u32>().add(at).read_unaligned()).collect();
+        if own.iter().any(|pixel| pixel >> 24 != 0) {
+            return add(Icon { width, height, pixels: own, hot, source: None, fine: None });
+        }
+    }
     let mut pixels = Vec::with_capacity((width * height) as usize);
     for y in 0..height as usize {
         for x in 0..width as usize {

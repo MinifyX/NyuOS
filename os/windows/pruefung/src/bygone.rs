@@ -25,6 +25,7 @@ extern "system" {
     fn CreateCursor(module: u64, x: i32, y: i32, width: i32, height: i32, mask: *const u8, color: *const u8) -> u64;
     fn GetIconInfo(icon: u64, info: *mut IconInfo) -> i32;
     fn DestroyIcon(icon: u64) -> i32;
+    fn DrawIconEx(dc: u64, x: i32, y: i32, icon: u64, width: i32, height: i32, step: u32, brush: u64, flags: u32) -> i32;
     fn LookupIconIdFromDirectory(bytes: *const u8, icon: i32) -> i32;
     fn LookupIconIdFromDirectoryEx(bytes: *const u8, icon: i32, width: i32, height: i32, flags: u32) -> i32;
     fn CharToOemW(from: *const u16, to: *mut u8) -> i32;
@@ -78,6 +79,39 @@ unsafe fn word(value: u16) -> String {
     format!("{value:x}/{error}")
 }
 
+#[bridge::import]
+#[link(name = "gdi32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateCompatibleDC(dc: u64) -> u64;
+    fn DeleteDC(dc: u64) -> i32;
+    fn CreateDIBSection(dc: u64, info: *const u8, usage: u32, bits: *mut *mut u32, section: u64, offset: u32) -> u64;
+    fn SelectObject(dc: u64, object: u64) -> u64;
+    fn DeleteObject(object: u64) -> i32;
+}
+/// Ein Symbol aus 32 Bit je Punkt auf Weiß: rot, halb rot und gar nicht. `tauri` und `winit` reichen dazu eine Maske, die keine ist.
+unsafe fn colored() -> String {
+    let (dc, mut place) = (CreateCompatibleDC(0), core::ptr::null_mut());
+    let bitmap = CreateDIBSection(dc, [40, 16, -16i32 as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0, 0].as_ptr().cast(), 0, &mut place, 0, 0);
+    let old = SelectObject(dc, bitmap);
+    let mut out = String::new();
+    for (name, alphas, mask) in [("mit eigener", [0xffu32, 0x80, 0], 0x5au8), ("ohne eigene", [0; 3], 0), ("ganz durchsichtig", [0; 3], 0xff)] {
+        let color = if mask == 0xff { 0 } else { 0xff_0000 };
+        let pixels: Vec<u32> = (0..256).map(|at| match at % 16 { 0..=4 => alphas[0] << 24 | color, 5..=9 => alphas[1] << 24 | color, _ => alphas[2] << 24 | color }).collect();
+        let icon = CreateIcon(0, 16, 16, 1, 32, [mask; 256].as_ptr(), pixels.as_ptr().cast());
+        place.cast::<[u32; 256]>().write([0xff_ffff; 256]);
+        out += &format!("Durchsichtigkeit {name}: {}", DrawIconEx(dc, 0, 0, icon, 16, 16, 0, 0, 3));
+        // Beim Mischen darf sich die letzte Stelle unterscheiden.
+        for at in [2, 7, 12, 242, 247, 252] {
+            out += &format!(" {:06x}", place.add(at).read() & 0xf0_f0f0);
+        }
+        out += "\n";
+        DestroyIcon(icon);
+    }
+    SelectObject(dc, old);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+    out
+}
 pub unsafe fn run() -> String {
     let (mut out, name) = (String::new(), wide("nyu_wort"));
     let class = Class { size: size_of::<Class>() as u32, style: 0, proc, extra: 6, own: 10, instance: 0, icon: 0, cursor: 0, background: 0,
@@ -162,5 +196,5 @@ pub unsafe fn run() -> String {
     out += &format!("Tasten {}", CopyAcceleratorTableA(table, core::ptr::null_mut(), 0));
     out += &format!(" {} {keys:?}\n", CopyAcceleratorTableA(table, keys.as_mut_ptr(), 3));
     DestroyAcceleratorTable(table);
-    out
+    out + &colored()
 }
