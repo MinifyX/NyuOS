@@ -461,8 +461,8 @@ macro_rules! syscalls {
             203 NyuReadSound;
             204 NyuMicrophone;
             205 NyuCaret;
-            220 NyuCapture;
-            221 NyuMarkWindow;
+            206 NyuCapture;
+            207 NyuMarkWindow;
         }
     };
 }
@@ -491,9 +491,20 @@ pub mod number {
 macro_rules! names {
     ($($number:literal $name:ident;)*) => { &[$(stringify!($name)),*] };
 }
+macro_rules! numbers {
+    ($($number:literal $name:ident;)*) => { [$($number as u32),*] };
+}
 /// Namen in der Reihenfolge ihrer Nummern
 pub const CALL_NAMES: &[&str] = syscalls!(names);
 pub const SYSCALLS: u32 = CALL_NAMES.len() as u32;
+/// Hinter einer Lücke hielte der Kernel die Nummern für ungültig.
+const _: () = {
+    let (numbers, mut at) = (syscalls!(numbers), 0);
+    while at < numbers.len() {
+        assert!(numbers[at] == at as u32, "Die Nummern der Aufrufe haben eine Lücke");
+        at += 1;
+    }
+};
 
 /// Handles, die immer den eigenen Prozess und den eigenen Thread meinen.
 pub const CURRENT_PROCESS: u64 = -1i64 as u64;
