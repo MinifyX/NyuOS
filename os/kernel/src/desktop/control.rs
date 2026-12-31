@@ -291,6 +291,10 @@ fn switch(tile: &Rect) -> Rect {
 const WISHES: [(&str, &[Stroke], usize); 3] = [("Ausschalten", sign::POWER, 1), ("Neustart", sign::RESTART, 0), ("Abmelden", sign::SIGN_OUT, 2)];
 
 impl Desktop {
+    /// Die eigene Adresse im Netz, wenn es eine gibt
+    pub fn own_address(&self) -> Option<&str> {
+        self.net.lines.iter().find(|line| line.0 == "Adresse").map(|line| &*line.1)
+    }
     /// Das Zeichen für das Netz in der Leiste dieses Bildschirms
     pub fn net_on(&self, at: usize) -> Rect {
         if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) }
