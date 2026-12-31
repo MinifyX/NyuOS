@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Bildformate, die nur Programme brauchen: WebP, TIFF und GIF, dazu das Schreiben von PNG. PNG und JPEG liegen in `grafik`, die liest auch der Kernel.
+//! Bildformate, die nur Programme brauchen: WebP, TIFF, GIF und BMP, dazu das Schreiben von PNG. PNG und JPEG liegen in `grafik`, die liest auch der Kernel.
 //! Die Dateien können von überall her kommen: Keine Länge und keine Stelle darin gilt ungeprüft, und was nicht passt, ergibt kein Bild.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+pub mod bmp;
 pub mod gif;
 mod lossless;
 mod tafeln;

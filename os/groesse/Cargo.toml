@@ -1,0 +1,14 @@
+[package]
+name = "groesse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+grafik = { path = "../grafik" }
+bilder = { path = "../bilder" }
+mediathek = { path = "../mediathek" }
+bildblatt = { path = "../bildblatt" }

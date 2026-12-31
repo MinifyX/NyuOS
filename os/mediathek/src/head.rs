@@ -115,10 +115,10 @@ pub fn profile(data: &[u8]) -> Option<Vec<u8>> {
 fn unpack(packed: &[u8]) -> Option<Vec<u8>> {
     let (mut given, mut out) = (false, vec![]);
     let mut more = |target: &mut Vec<u8>| -> Result<(), ()> {
-        if core::mem::replace(&mut given, true) {
-            return Err(());
+        // Beim zweiten Mal kommt nichts mehr, das heißt: zu Ende.
+        if !core::mem::replace(&mut given, true) {
+            target.extend_from_slice(packed);
         }
-        target.extend_from_slice(packed);
         Ok(())
     };
     let mut put = |part: &[u8]| if out.len() + part.len() > 4 << 20 { Err(()) } else { out.extend_from_slice(part); Ok(()) };
