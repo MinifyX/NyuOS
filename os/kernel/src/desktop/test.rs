@@ -1687,12 +1687,14 @@ pub fn test_windows(rounds: i32) {
         click(d, Strip::Close(2));
         assert!(numbers(d) == [b, a] && input::front().number == b);
         // Unter dem Zeiger klebt der gezogene, der andere gleitet, und nach dem Loslassen steht wieder alles still.
+        // Erst das Gleiten vom Umordnen eben zu Ende bringen. Sonst steht der andere noch auf seinem alten Platz und muss gar nicht zurück.
+        while d.animate_tabs().is_some() {}
         let (from, to) = (place(d, Strip::Tab(0)), place(d, Strip::Tab(1)));
         d.hold(from, true);
         d.to(to.0, to.1);
         d.paint();
         // Ob er gleitet, sagt der Zustand. Die Uhr täte es nicht: Auf einem langsamen Rechner wäre er beim Nachsehen schon da.
-        assert!(numbers(d) == [a, b] && d.console.shift.runs());
+        assert!(numbers(d) == [a, b] && d.console.shift.runs(), "{:?} {:?}", numbers(d), d.console.shift);
         d.hold(from, false);
         assert!(numbers(d) == [b, a] && d.consoles.is_empty() && d.carried.is_none());
         while d.animate_tabs().is_some() {}
