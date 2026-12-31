@@ -196,25 +196,41 @@ pub struct Signed {
     /// Damit sind die Prüfsummen gerechnet.
     kind: Option<Kind>,
 }
+/// Was im Archiv steht. Geprüft ist damit noch nichts.
+fn listed(source: &mut dyn Source) -> Result<(zip::Directory, Vec<Item>), Fault> {
+    let mut start = [0; 4];
+    if source.size() >= 4 {
+        source.read(0, &mut start).map_err(zip::Fault::Disk)?;
+    }
+    if matches!(&start, b"EXPH" | b"EXBH") {
+        return Err(Fault::Encrypted);
+    }
+    let directory = zip::directory(source)?;
+    let mut items = Vec::new();
+    for mut item in zip::items(&directory)? {
+        if let Some(fault) = item.fault {
+            return Err(fault.into());
+        }
+        item.name = decoded(&item.name).ok_or(zip::Fault::Name)?;
+        items.push(item);
+    }
+    Ok((directory, items))
+}
+/// Die Nachricht nach PKCS 7 und wo sie im Archiv beginnt
+fn table(source: &mut dyn Source, items: &[Item]) -> Result<(Vec<u8>, u64), Fault> {
+    let signature = items.iter().find(|item| is(&item.name, SIGNATURE)).ok_or(Fault::Unsigned)?;
+    let table = whole(source, signature, zert::LONGEST as u64)?;
+    Ok((table.strip_prefix(b"PKCX").ok_or(Fault::Changed)?.to_vec(), signature.at))
+}
+/// Nur die Unterschrift zum Ansehen. Ob sie gilt, sagt erst `Signed::read`.
+pub fn signature(source: &mut dyn Source) -> Result<Vec<u8>, Fault> {
+    let (_, items) = listed(source)?;
+    Ok(table(source, &items)?.0)
+}
 impl Signed {
     /// Prüft nur die Unterschrift. Ob Manifest und Prüfsummen dazu passen, sagen erst `Package::open` und `Bundle::open`.
     pub fn read(source: &mut dyn Source, roots: &Roots, now: u64) -> Result<Self, Fault> {
-        let mut start = [0; 4];
-        if source.size() >= 4 {
-            source.read(0, &mut start).map_err(zip::Fault::Disk)?;
-        }
-        if matches!(&start, b"EXPH" | b"EXBH") {
-            return Err(Fault::Encrypted);
-        }
-        let directory = zip::directory(source)?;
-        let mut items = Vec::new();
-        for mut item in zip::items(&directory)? {
-            if let Some(fault) = item.fault {
-                return Err(fault.into());
-            }
-            item.name = decoded(&item.name).ok_or(zip::Fault::Name)?;
-            items.push(item);
-        }
+        let (directory, items) = listed(source)?;
         // Zwei Dateien, die auf der Platte dieselbe wären, machten aus der geprüften eine andere.
         let mut seen: Vec<Vec<char>> = items.iter().map(|item| names::folded(&item.name)).collect();
         seen.sort_unstable();
@@ -222,22 +238,20 @@ impl Signed {
             return Err(zip::Fault::Broken.into());
         }
         let find = |name: &str| items.iter().find(|item| is(&item.name, name));
-        let signature = find(SIGNATURE).ok_or(Fault::Unsigned)?;
+        let (table, end) = table(source, &items)?;
         let (blocks, types) = (find(BLOCKS).ok_or(Fault::Blocks)?, find(TYPES).ok_or(zip::Fault::Broken)?);
         // Davor ist alles unterschrieben, dahinter darf deshalb nichts mehr kommen.
-        if items.iter().any(|item| item.at > signature.at) {
+        if items.iter().any(|item| item.at > end) {
             return Err(Fault::Changed);
         }
-        let table = whole(source, signature, zert::LONGEST as u64)?;
-        let table = table.strip_prefix(b"PKCX").ok_or(Fault::Changed)?.to_vec();
         let blocks = whole(source, blocks, MOST_BLOCKS)?;
         let types = whole(source, types, MOST_TEXT)?;
         let catalog = find(CATALOG).map(|item| whole(source, item, MOST_BLOCKS)).transpose()?;
-        let list = list_before(source, &directory, signature.at)?;
+        let list = list_before(source, &directory, end)?;
 
         let (mut trouble, mut used) = (None, None);
         let signer = zert::examine_package(&table, &mut |kind, found| {
-            let files = match sum_of_start(source, signature.at, kind) {
+            let files = match sum_of_start(source, end, kind) {
                 Ok(sum) => sum,
                 Err(fault) => {
                     trouble = Some(fault);

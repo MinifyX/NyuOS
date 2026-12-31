@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `WinVerifyTrust`: Ist diese Datei unverändert, und bürgt jemand dafür, dem NyuOS vertraut?
-use crate::{chain::{errors, revoked, verdict, Chain}, fail, layout::{self, W}, message::{self, embedded, in_table, open, CryptMsgClose, Message}, sys::{self, File}};
+use crate::{chain::{errors, revoked, verdict, Chain}, fail, layout::{self, W}, message::{self, embedded, in_table, names_package, open, Archive, CryptMsgClose, Message}, sys::{self, File}};
 use alloc::{boxed::Box, vec::Vec};
 use krypto::hash::{Hash, Sha256, Sha384, Sha512};
 use nt::Word;
-use ordner::zip::Source;
 use zert::{Fault, Kind, Layout};
 
 const NO_SIGNATURE: u32 = 0x800b_0100;
@@ -179,20 +178,6 @@ impl Revocation {
         (data.flags & NONE == 0 && (all || data.flags & OWN != 0)).then_some(Revocation { all, cached: data.flags & CACHED != 0 })
     }
 }
-/// Eine Datei als Quelle für ein Archiv
-struct Archive<'a>(&'a File, u64);
-impl Source for Archive<'_> {
-    fn size(&self) -> u64 {
-        self.1
-    }
-    fn read(&mut self, at: u64, target: &mut [u8]) -> Result<(), u32> {
-        let mut done = 0;
-        self.0.read(at, target.len() as u64, &mut |bytes| {
-            target[done..done + bytes.len()].copy_from_slice(bytes);
-            done += bytes.len();
-        }).ok_or_else(client::last_error)
-    }
-}
 /// Ein Programm oder ein Paket, dazu die Nachricht mit der Unterschrift und was sie wert ist
 fn examined(file: &File, is_package: bool, roots: &zert::Roots, now: u64) -> Result<(Message, Result<zert::Examined, ()>), u32> {
     if is_package {
@@ -206,12 +191,6 @@ fn examined(file: &File, is_package: bool, roots: &zert::Roots, now: u64) -> Res
     let (layout, table) = embedded(file).ok_or(NO_SIGNATURE)?;
     let message = in_table(&table).ok_or(NO_SIGNATURE)?;
     Ok((message, zert::examine(&table, &mut |kind| digest(file, &layout, kind), roots, now).map_err(drop)))
-}
-/// Pakete erkennt Windows nur an der Endung, am Inhalt nicht.
-unsafe fn names_package(path: *const u16) -> bool {
-    let name = base::text::slice(path);
-    let end = name.iter().rposition(|&unit| unit == u16::from(b'.')).map_or(&[][..], |at| &name[at + 1..]);
-    ["msix", "appx", "msixbundle", "appxbundle"].iter().any(|known| end.len() == known.len() && end.iter().zip(known.bytes()).all(|(&unit, known)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&known))))
 }
 /// Das Urteil. Was dabei herauskam, steht danach in `state`.
 fn verify(file: Option<File>, is_package: bool, revocation: Option<Revocation>, state: &mut State) -> u32 {

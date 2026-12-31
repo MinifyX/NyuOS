@@ -231,6 +231,9 @@ unsafe fn packages(out: &mut String) {
         let path = put(name, bytes);
         let (result, _, who) = trust(&path);
         *out += &format!("{name}: {} von {who}\n", verdict(result));
+        if !matches!(name, "GUT.AppX" | "anders.msix" | "bund.msixbundle") {
+            query(out, &path);
+        }
         DeleteFileW(path.as_ptr());
     }
 }
