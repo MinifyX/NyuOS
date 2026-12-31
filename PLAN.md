@@ -4308,10 +4308,17 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zus
 
   | Stufe | Apps | In der Einrichtung |
   |---|---|---|
-  | Immer dabei | „Dateien“, Einstellungen, Admin Center, Systemmonitor, Konsole, Editor, Bildschirmfoto, dazu Einrasten, Immer vorn und Schnellvorschau | steht nur da, lässt sich nicht abwählen |
+  | Ab Werk drauf | „Dateien“, Einstellungen, Admin Center, Systemmonitor, Konsole, Editor, Bildschirmfoto, dazu Einrasten, Immer vorn und Schnellvorschau | steht nur da, Entfernen geht später in den Einstellungen |
   | Vorausgewählt | „Fotos“, Player, „Uhr“, „Mail“, sobald es fertig ist | an, abwählbar |
   | Abgewählt | „News“, Rechner, „Malen“, „Ideen“, „Automationen“, Bildgröße und alles Weitere, das nicht jeder braucht | aus, ein Klick holt es dazu |
 
+  - **Alles lässt sich deinstallieren (Mini, 31.12.2026):** Jeder soll aus NyuOS genau das System machen können, das er haben will. Deshalb geht jede App weg, auch „Dateien“, der Editor oder die Einstellungen
+    - Vor wichtigen Apps steht klar da, was danach nicht mehr geht und welches Programm übernimmt. Ohne „Dateien“ und ohne Ersatz lassen sich zum Beispiel Ordner nicht mehr öffnen
+    - **Niemand sperrt sich aus:** Ein kleiner Kern bleibt, der keine App ist: Kernel, Anmelden, Schreibtisch, Treiber, die Windows-Bibliotheken und „Zusätze“. Dort holt man jede App zurück, auch ohne Internet aus dem Abbild und beim Start aus dem Rettungsmenü
+    - Eigene Dateien und Einstellungen der App bleiben, bis man sie ausdrücklich mitlöscht
+    - Updates bringen Entferntes nie zurück. Andere Programme können eine entfernte App durch ihre ersetzen, zum Beispiel einen anderen Dateimanager
+    - Auch Teile wie Suche, Virenschutz oder Automationen gehen ganz weg, nicht nur aus. Beim Virenschutz steht vorher, was dann ungeschützt ist
+    - Geht erst mit NyuPack: Heute stecken alle Apps fest im Systemabbild. Bis dahin gibt es keinen Knopf dafür
   - Der **Rechner** ist abgewählt, weil die Suche schon rechnet. Ohne ihn öffnet die Rechner-Taste der Tastatur die Suche
   - Eine Kachel aus „Wofür nutzt du deinen PC?“ wählt passende abgewählte Apps mit aus, „Zeichnen“ zum Beispiel „Malen“
   - Vorausgewählt werden nur Apps, nie Funktionen, die etwas mitlesen, sammeln oder ins Internet schicken. Für die gilt weiter die Tabelle oben
