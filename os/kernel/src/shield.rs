@@ -14,7 +14,7 @@ mod vault;
 pub use behavior::{after, before, deleting, is_halted, reaching, renaming, Before};
 #[cfg(feature = "selftest")]
 pub use guard::chooses;
-pub use guard::{holds_choice, prepare, refused, withheld, withheld_choice, CHOICES_NAME};
+pub use guard::{holds_choice, prepare, refused, withheld, withheld_choice, CHOICES_NAMES};
 
 use crate::{accounts, desktop::notice, events, fat::{self, File, Version}, firewall, inspect, pe, println, process::{self, Launch, Process, Thread}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
     security::Token, time::{self, SystemTime, MILLISECOND, SECOND}};

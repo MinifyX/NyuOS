@@ -27,7 +27,9 @@ Antwortest du zwei Minuten lang nicht, gilt das als Nein. Nach dem dritten Nein 
 
 Womit sich Links öffnen, wählst du in den Einstellungen unter „Standardprogramme“. Nur dort lässt es sich ändern. Ein anderes Programm kann sich nicht selbst eintragen, auch nicht mit Administratorrechten.
 
-Manche Programme öffnen Links so, dass immer Edge aufgehen soll. NyuOS öffnet sie trotzdem in dem Browser, den du gewählt hast. Startet ein Programm Edge direkt, geht Edge auf. Für Dateien wie `.html` und `.pdf` gilt der Schutz noch nicht.
+Manche Programme öffnen Links so, dass immer Edge aufgehen soll. NyuOS öffnet sie trotzdem in dem Browser, den du gewählt hast. Startet ein Programm Edge direkt, geht Edge auf.
+
+Für Dateien gilt dasselbe: Hast du für `.pdf` oder `.html` ein Programm gewählt, bleibt es dabei, auch wenn sich ein neu installiertes dafür einträgt. Ändern kannst du es in den Einstellungen, in den Eigenschaften einer Datei oder mit „Öffnen mit“ und dem Häkchen „Immer“. Hast du noch nichts gewählt, darf sich ein Programm als Vorschlag eintragen.
 
 ## Firewall
 

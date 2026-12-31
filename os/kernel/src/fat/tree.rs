@@ -365,18 +365,18 @@ impl Node {
         if self.is_system_folder() {
             allowed &= !DELETE; // darin stehen die Rechte
         }
-        if self.is_under(shield::CHOICES_NAME) {
+        if self.is_under(&shield::CHOICES_NAMES) {
             allowed &= !shield::withheld_choice(&String::from_utf16_lossy(&self.path()));
         }
         allowed & !shield::withheld(|| format!("{}:{}", char::from(self.letter), String::from_utf16_lossy(&self.path())))
     }
 
-    /// Heißt das so oder ein Ordner darüber? Baut keinen Pfad.
-    fn is_under(self: &Arc<Self>, name: &str) -> bool {
+    /// Heißt das wie eins davon oder ein Ordner darüber? Baut keinen Pfad.
+    fn is_under(self: &Arc<Self>, names: &[&str]) -> bool {
         let mut at = Some(self.clone());
         while let Some(node) = at {
             let place = node.place.lock();
-            if place.name.len() == name.len() && place.name.iter().zip(name.encode_utf16()).all(|(&a, b)| upper(a) == upper(b)) {
+            if names.iter().any(|name| place.name.len() == name.len() && place.name.iter().zip(name.encode_utf16()).all(|(&a, b)| upper(a) == upper(b))) {
                 return true;
             }
             let next = place.parent.clone();

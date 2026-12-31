@@ -255,12 +255,14 @@ pub fn installer() {
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();
-    // Was für Links gewählt ist, können Programme nicht ändern. Hier wählt der Kernel.
+    // Was für Links und Dateien gewählt ist, können Programme nicht ändern. Hier wählt der Kernel.
     for (scheme, class) in [("nyuwahl", "Nyu.Wahl"), ("nyuweg", "Nyu.Weg")] {
         let key = format!(r"\Benutzer\Nutzer\Registry\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}\UserChoice");
         crate::fat::set_text_value(&key, "ProgId", class).unwrap();
     }
-    run("pruefung", "zuordnung", 0);
+    let key = r"\Benutzer\Nutzer\Registry\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.nyufest\UserChoice";
+    crate::fat::set_text_value(key, "ProgId", "Nyu.Wahl").unwrap();
+    choosing();
     run("pruefung", "com", 0);
     letters();
     lingering();
@@ -278,6 +280,29 @@ pub fn together() {
     crate::input::test_console();
     run("pruefung", "zuordnung-weg", 0);
     println!("Test Miteinander: OK");
+}
+
+/// „Öffnen mit“ zeigen die Einstellungen, darum drückt hier der Kernel und nicht das Programm, das gefragt hat.
+fn choosing() {
+    const CANCEL: &[(u8, char)] = &[(0x1b, '\u{1b}')];
+    const OK: &[(u8, char)] = &[(0x0d, '\n')];
+    const ALWAYS: &[(u8, char)] = &[(9, '\t'), (9, '\t'), (0x20, ' '), (0x0d, '\n')];
+    let process = Process::start("pruefung", &open(r"C:\Programme\pruefung.exe").unwrap(), "zuordnung", Token::user()).ok().unwrap();
+    let shown = || crate::desktop::front_title().as_deref() == Some("Öffnen mit");
+    for (step, keys) in [CANCEL, OK, ALWAYS, OK, CANCEL].into_iter().enumerate() {
+        for wanted in [true, false] {
+            let end = soon(20_000);
+            while shown() != wanted {
+                assert!(process.status() == Status::PENDING && time::now() < end, "Öffnen mit, Frage {step}: {wanted} blieb aus, {:x}", process.status().0);
+                scheduler::sleep_until(soon(2));
+            }
+            if wanted {
+                scheduler::sleep_until(soon(50));
+                crate::desktop::rights::test_keys(keys);
+            }
+        }
+    }
+    assert!(process.finished.wait(soon(20_000)) && process.status() == Status::SUCCESS, "zuordnung: {:x}", process.status().0);
 }
 
 /// Der zweite Teil davon: größere Programme und die Laufzeiten von Visual C++. Ein eigener Lauf, damit beide Luft zur Zeitgrenze haben.

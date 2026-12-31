@@ -27,7 +27,9 @@ If you don't answer for two minutes, that counts as no. After the third no, the 
 
 You choose what opens links in the settings under "Standardprogramme" (Default programs). It can only be changed there. No other program can enter itself, not even with administrator rights.
 
-Some programs open links in a way that is meant to always bring up Edge. NyuOS still opens them in the browser you chose. If a program starts Edge directly, Edge opens. Files such as `.html` and `.pdf` are not protected yet.
+Some programs open links in a way that is meant to always bring up Edge. NyuOS still opens them in the browser you chose. If a program starts Edge directly, Edge opens.
+
+The same goes for files: once you have chosen a program for `.pdf` or `.html`, it stays that way, even if a newly installed one enters itself for them. You can change it in the settings, in the properties of a file, or with "Öffnen mit" (Open with) and the "Immer" (Always) box ticked. As long as you have not chosen anything, a program may enter itself as a suggestion.
 
 ## Firewall
 
