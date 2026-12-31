@@ -253,7 +253,7 @@ unsafe fn set(path: &[u16], name: &str, text: &[u16]) -> bool {
     let [path, name, text] = [path, &wide(name), text].map(|text| text.iter().copied().chain([0]).collect::<Vec<u16>>());
     RegSetKeyValueW(USER, path.as_ptr(), name.as_ptr(), 1, text.as_ptr().cast(), 2 * text.len() as u32) == 0
 }
-/// Solche Adressen öffnet ab jetzt diese Klasse.
+/// Solche Adressen öffnet ab jetzt diese Klasse. Der Kernel lässt das nur die Einstellungen ändern, siehe `shield::guard` dort.
 ///
 /// # Safety
 /// Siehe `applications`.
@@ -481,6 +481,42 @@ pub fn scheme(name: &[u16]) -> Option<&[u16]> {
     let start = &name[..name.iter().position(|&c| c == b':'.into())?];
     let fits = |&c: &u16| u8::try_from(c).is_ok_and(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c));
     (start.len() > 1 && start.iter().all(fits)).then_some(start)
+}
+/// Die Seite hinter einer Adresse mit `microsoft-edge:`. Programme öffnen Links so, damit immer Edge aufgeht, egal was gewählt ist.
+/// Sie steht gleich dahinter oder verschlüsselt in `url=`. Nur `http` und `https` zählen, alles andere bleibt, wie es ist.
+pub fn page(address: &[u16]) -> Option<Vec<u16>> {
+    const FORCED: &str = "microsoft-edge";
+    if !same(scheme(address)?, &wide(FORCED)) {
+        return None;
+    }
+    let is_page = |text: &[u16]| scheme(text).is_some_and(|kind| same(kind, &wide("http")) || same(kind, &wide("https")))
+        && text.split(|&c| c == b':'.into()).nth(1).is_some_and(|rest| rest.len() > 2 && rest.starts_with(&[b'/'.into(); 2]));
+    let rest = &address[FORCED.len() + 1..];
+    if is_page(rest) {
+        return Some(rest.to_vec());
+    }
+    let asked = &rest[rest.iter().position(|&c| c == b'?'.into())? + 1..];
+    let value = asked.split(|&c| c == b'&'.into()).find_map(|part| {
+        let at = part.iter().position(|&c| c == b'='.into())?;
+        same(&part[..at], &wide("url")).then(|| &part[at + 1..])
+    })?;
+    let page: Vec<u16> = base::text::utf16(base::text::from_utf8(&decoded(value))).collect();
+    is_page(&page).then_some(page)
+}
+/// Macht aus `%3A` wieder `:`.
+fn decoded(text: &[u16]) -> Vec<u8> {
+    let digit = |at: usize| text.get(at).and_then(|&c| char::from_u32(c.into())).and_then(|c| c.to_digit(16));
+    let (mut all, mut at) = (Vec::new(), 0);
+    while let Some(&c) = text.get(at) {
+        if let (true, Some(high), Some(low)) = (c == b'%'.into(), digit(at + 1), digit(at + 2)) {
+            all.push((high << 4 | low) as u8);
+            at += 3;
+        } else {
+            all.extend(base::text::utf8(base::text::from_utf16(&[c])));
+            at += 1;
+        }
+    }
+    all
 }
 /// Vollständiger Pfad. Was nicht mit einem Laufwerk oder `\` beginnt, liegt in `folder`.
 ///

@@ -19,6 +19,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. The wallpaper fades from the picture for the day to the one for the evening. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
 - Greek, Cyrillic, Vietnamese and Japanese kana. Programs that draw text on their own, such as browsers, also show Chinese and Korean, NyuOS itself still shows boxes for those.
+- Links open in the browser you chose, even if a program wants to force Edge.
 - Several users with password or PIN, their own folders and a lock screen.
 
 **Own programs**

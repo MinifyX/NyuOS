@@ -229,6 +229,7 @@ dependencies = [
 name = "cmd"
 version = "26.12.0-vorschau"
 dependencies = [
+ "assoc",
  "bridge",
  "client",
  "nt",

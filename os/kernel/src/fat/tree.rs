@@ -365,9 +365,26 @@ impl Node {
         if self.is_system_folder() {
             allowed &= !DELETE; // darin stehen die Rechte
         }
+        if self.is_under(shield::CHOICES_NAME) {
+            allowed &= !shield::withheld_choice(&String::from_utf16_lossy(&self.path()));
+        }
         allowed & !shield::withheld(|| format!("{}:{}", char::from(self.letter), String::from_utf16_lossy(&self.path())))
     }
 
+    /// Heißt das so oder ein Ordner darüber? Baut keinen Pfad.
+    fn is_under(self: &Arc<Self>, name: &str) -> bool {
+        let mut at = Some(self.clone());
+        while let Some(node) = at {
+            let place = node.place.lock();
+            if place.name.len() == name.len() && place.name.iter().zip(name.encode_utf16()).all(|(&a, b)| upper(a) == upper(b)) {
+                return true;
+            }
+            let next = place.parent.clone();
+            drop(place);
+            at = next;
+        }
+        false
+    }
     /// Ist das `folder` oder etwas darunter?
     fn is_in(self: &Arc<Self>, folder: &Arc<Node>) -> bool {
         let mut at = Some(self.clone());
@@ -1239,6 +1256,10 @@ impl File {
         if let Some(who) = who {
             let needed = if node.directory { FILE_APPEND_DATA } else { FILE_ADD_FILE };
             if parent.allowed(who) & needed == 0 || is_store(volume.letter, &canonical(name)) {
+                return Err(Status::ACCESS_DENIED);
+            }
+            let held = |path: &[u16]| shield::holds_choice(&String::from_utf16_lossy(path));
+            if node.directory && (held(&node.path()) || held(&canonical(name))) {
                 return Err(Status::ACCESS_DENIED);
             }
         }

@@ -47,6 +47,9 @@ unsafe fn open(asking: Option<u64>, verb: *const u16, file: *const u16, paramete
     if name.is_empty() {
         return Err(NO_FILE);
     }
+    // Auch ein Link, der Edge erzwingen will, geht im gewählten Browser auf. Gibt es gar keinen, bleibt er, wie er ist.
+    let page = assoc::page(name).filter(|page| assoc::scheme(page).is_some_and(|kind| assoc::command(assoc::Target::Scheme(kind), &[]).is_some()));
+    let name = page.as_deref().unwrap_or(name);
     if let Some(scheme) = assoc::scheme(name) {
         let command = assoc::command(assoc::Target::Scheme(scheme), verb).ok_or(NO_PROGRAM)?;
         // Eine Adresse kommt oft von außen. Mit einem Anführungszeichen könnte sie dem Programm eigene Schalter geben.
@@ -99,7 +102,16 @@ unsafe fn open(asking: Option<u64>, verb: *const u16, file: *const u16, paramete
     if !(verb.is_empty() || same(verb, "open") || elevated) {
         return Err(NO_PROGRAM);
     }
-    launch([34].iter().chain(name).chain(&[34, 32]).chain(text(parameters)).copied().collect(), folder, show, elevated)
+    let run = |name: &[u16]| launch([34].iter().chain(name).chain(&[34, 32]).chain(text(parameters)).copied().collect(), folder, show, elevated);
+    match run(name) {
+        // `msedge` und Ähnliches liegt nicht im Suchpfad, sagt aber unter `App Paths`, wo es ist.
+        Err(NO_FILE) if !name.iter().any(|c| [92, 47, 58].contains(c)) => {
+            let name = alloc::string::String::from_utf16_lossy(name);
+            let file = if name.contains('.') { name } else { name + ".exe" };
+            assoc::app_path(&file).map_or(Err(NO_FILE), |path| run(&path))
+        }
+        started => started,
+    }
 }
 /// Liest eine Verknüpfung, alle Pfade darin sind danach vollständig.
 unsafe fn read_link(path: &[u16]) -> Option<ordner::link::Link> {

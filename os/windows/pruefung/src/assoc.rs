@@ -10,6 +10,7 @@ extern "system" {
     fn RegCreateKeyW(parent: u64, name: *const u16, result: *mut u64) -> u32;
     fn RegSetValueExW(key: u64, name: *const u16, reserved: u32, kind: u32, data: *const u8, size: u32) -> u32;
     fn RegCloseKey(key: u64) -> u32;
+    fn RegOpenKeyExW(parent: u64, name: *const u16, options: u32, access: u32, result: *mut u64) -> u32;
     fn RegDeleteKeyValueW(key: u64, below: *const u16, name: *const u16) -> u32;
     fn RegDeleteTreeW(parent: u64, name: *const u16) -> u32;
 }
@@ -18,6 +19,7 @@ extern "system" {
 extern "system" {
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, disposition: u32, flags: u32, template: u64) -> u64;
     fn DeleteFileW(name: *const u16) -> i32;
+    fn MoveFileW(from: *const u16, to: *const u16) -> i32;
     fn TerminateProcess(process: u64, code: u32) -> i32;
     fn GetExitCodeProcess(process: u64, code: *mut u32) -> i32;
 }
@@ -81,7 +83,11 @@ pub fn opened(rest: &str) -> u32 {
         r#""nyutest:a%22%20-b""# => 43,
         r#"ordner "C:\Benutzer\Nutzer""# => 44,
         r#"mit "C:\Benutzer\Nutzer\Ein Name.nyumit""# => 45,
-        r#"wahl "nyutest:a""# => 46,
+        r#"wahl "nyuwahl:a""# => 46,
+        r#""nyuweg:a""# => 47,
+        r#"seite "https://nyuos.test/a?b=1%22&c=%C3%A4""# => 48,
+        r#"seite "http://nyuos.test/ä%20b%22?x=1&y=2""# => 49,
+        r#"edge "microsoft-edge:""# | r#"edge "microsoft-edge:file:///C:/a""# | r#"edge "microsoft-edge:?url=file%3A%2F%2F%2FC%3A%2Fa""# => 50,
         _ => {
             crate::say!("Unerwartet: {rest}");
             1
@@ -177,7 +183,7 @@ pub unsafe fn run() {
 unsafe fn choice() {
     use assoc::Target;
     let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    let [scheme, class, gone] = ["nyutest", "Nyu.Wahl", "Nyu.Weg"].map(units);
+    let [scheme, class] = ["nyutest", "Nyu.Wahl"].map(units);
     let place = r"Software\NyuPruefung\Capabilities";
     set(r"Nyu.Wahl\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen wahl \"%1\""));
     set(r"Nyu.Weg\shell\open\command", "", "\"C:\\weg.exe\" \"%1\"");
@@ -190,19 +196,73 @@ unsafe fn choice() {
     assert!(all.len() == 1 && all[0].class == class && all[0].name == units("Wahlprüfling") && all[0].program == units(PROGRAM));
     assert!(assoc::registered(Target::File(&units(".nyuwahl"))).is_empty(), "Ein gelöschtes Programm steht nicht zur Wahl");
     // Angemeldet heißt noch nicht gewählt. Browser fragen so, ob sie der Standard sind.
-    asked("nyutest", 0);
+    asked("nyutest", "nyutest", 0);
     assert!(open("", "nyutest:a\" -b", "", "") == Ok(43));
-    assert!(assoc::choose_scheme(&scheme, &class) && open("", "nyutest:a", "", "") == Ok(46));
-    assert!(assoc::current(Target::Scheme(&scheme)).is_some_and(|one| one.class == class));
-    asked("Nyu.Wahl", 1);
-    // Ist das gewählte weg, gilt wieder das übliche.
-    assert!(assoc::choose_scheme(&scheme, &gone) && open("", "nyutest:a\" -b", "", "") == Ok(43));
-    assert!(!assoc::choose_scheme(&units(r"nyu\test"), &class) && !assoc::choose_scheme(&[], &class));
-    assert!(assoc::choose_scheme(&scheme, &class));
+    // Diese beiden hat der Test vorher gewählt. Ist das Programm weg, gilt wieder das übliche.
+    set_at(&alloc::format!(r"{place}\URLAssociations"), "nyuwahl", "Nyu.Wahl");
+    assert!(open("", "nyuwahl:a", "", "") == Ok(46));
+    assert!(assoc::current(Target::Scheme(&units("nyuwahl"))).is_some_and(|one| one.class == class));
+    asked("nyuwahl", "Nyu.Wahl", 1);
+    assert!(open("", "nyuweg:a", "", "") == Err(1155));
+    set("nyuweg", "URL Protocol", "");
+    set(r"nyuweg\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen \"%1\""));
+    assert!(open("", "nyuweg:a", "", "") == Ok(47));
+    // Ein Programm, das nur unter `App Paths` steht
+    set_at(r"Software\Microsoft\Windows\CurrentVersion\App Paths\nyupfad.exe", "", PROGRAM);
+    for name in ["nyupfad", "nyupfad.exe", "NyuPfad"] {
+        assert!(open("", name, "oeffnen \"nyuweg:a\"", "") == Ok(47), "{name}");
+    }
+    let console = |line: &str| open("", r"C:\Windows\System32\cmd.exe", line, "");
+    assert!(console("/c start \"\" /wait nyupfad oeffnen \"nyuweg:a\"") == Ok(47) && console("/c start gibtesnicht") != Ok(0), "start in der Konsole");
+    assert!(open("", "gibtesnicht", "", "") == Err(2) && open("", r"C:\nyupfad", "", "") == Err(2));
+    kept();
+    assert!(open("", "nyuwahl:a", "", "") == Ok(46) && open("", "nyutest:a\" -b", "", "") == Ok(43));
+    forced();
     // Nennt ein Programm seine Dateien, gelten nur die.
     assert!(assoc::fits(&class, &units(".png")));
     set(r"Nyu.Wahl\SupportedTypes", ".txt", "");
     assert!(assoc::fits(&class, &units(".TXT")) && !assoc::fits(&class, &units(".png")));
+}
+/// Was für Links gewählt ist, ändert kein Programm: nicht über die Registry, nicht an der Datei und nicht über die Ordner darüber.
+unsafe fn kept() {
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    const ABOVE: &str = r"Software\Microsoft\Windows\Shell";
+    const DISK: &str = r"C:\Benutzer\Nutzer\Registry";
+    let choices = alloc::format!(r"{ABOVE}\Associations\UrlAssociations");
+    for scheme in ["nyuwahl", "nyutest"] {
+        assert!(!assoc::choose_scheme(&units(scheme), &units("Nyu.Test")), "{scheme} gewählt");
+    }
+    let mut key = 0;
+    assert!(RegCreateKeyW(USER, wide(&alloc::format!(r"{choices}\nyuneu")).as_ptr(), &mut key) == 5);
+    assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{choices}\nyuwahl")).as_ptr()) != 0);
+    assert!(RegDeleteKeyValueW(USER, wide(&alloc::format!(r"{choices}\nyuwahl\UserChoice")).as_ptr(), wide("ProgId").as_ptr()) == 5);
+    let value = wide(&alloc::format!(r"{DISK}\{choices}\nyuwahl\UserChoice\=ProgId"));
+    assert!(CreateFileW(value.as_ptr(), 0x4000_0000, 7, 0, 3, 0, 0) == u64::MAX && GetLastError() == 5);
+    assert!(DeleteFileW(value.as_ptr()) == 0 && MoveFileW(value.as_ptr(), wide(&alloc::format!(r"{FOLDER}\weg")).as_ptr()) == 0);
+    // Wegschieben und einen eigenen an die Stelle setzen
+    for part in [choices.as_str(), ABOVE, "Software"] {
+        let [from, to] = [alloc::format!(r"{DISK}\{part}"), alloc::format!(r"{DISK}\Weg")].map(|path| wide(&path));
+        assert!(MoveFileW(from.as_ptr(), to.as_ptr()) == 0 && GetLastError() == 5, "{part} verschoben");
+    }
+    // Andere Schlüssel daneben und darüber gehen wie immer, auch mit allen Rechten.
+    set_at(&alloc::format!(r"{ABOVE}\NyuProbe"), "", "a");
+    assert!(RegOpenKeyExW(USER, wide(ABOVE).as_ptr(), 0, 0xf_003f, &mut key) == 0 && RegCloseKey(key) == 0);
+    assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"{ABOVE}\NyuProbe")).as_ptr()) == 0);
+}
+/// Mit `microsoft-edge:` soll immer Edge aufgehen. Hier geht die Seite im gewählten Browser auf, alles andere bleibt bei Edge.
+unsafe fn forced() {
+    set("microsoft-edge", "URL Protocol", "");
+    set(r"microsoft-edge\shell\open\command", "", &alloc::format!("\"{PROGRAM}\" oeffnen edge \"%1\""));
+    for kind in ["http", "https"] {
+        set(kind, "URL Protocol", "");
+        set(&alloc::format!(r"{kind}\shell\open\command"), "", &alloc::format!("\"{PROGRAM}\" oeffnen seite \"%1\""));
+    }
+    assert!(open("", "microsoft-edge:https://nyuos.test/a?b=1\"&c=%C3%A4", "", "") == Ok(48));
+    assert!(open("open", "Microsoft-Edge:?launch=1&url=http%3A%2F%2Fnyuos.test%2F%C3%A4%20b%22%3Fx%3D1%26y%3D2&time=3", "", "") == Ok(49));
+    assert!(open("", "microsoft-edge://?URL=http%3a%2f%2fnyuos.test%2f%c3%a4%20b%22%3fx%3d1%26y%3d2", "", "") == Ok(49));
+    for other in ["", "file:///C:/a", "?url=file%3A%2F%2F%2FC%3A%2Fa"] {
+        assert!(open("", &alloc::format!("microsoft-edge:{other}"), "", "") == Ok(50), "{other}");
+    }
 }
 /// Einträge, die eine Bibliothek ausrechnet. `probe.dll` nennt die Zahl der Dateien und legt beim Ausführen eine Spur an.
 unsafe fn handlers() {
@@ -296,22 +356,29 @@ unsafe fn with() {
 pub unsafe fn admin() {
     assert!(open("", &alloc::format!(r"{FOLDER}\Ein Name.nyumit"), "", "") == Err(1155), "Gilt auch für Administratoren");
     let path = alloc::format!(r"{FOLDER}\Ein Name.nyutest");
+    // Auch mit Administratorrechten lässt sich nicht ändern, womit sich beim Benutzer Links öffnen.
+    let choice = r"C:\Benutzer\Nutzer\Registry\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\nyuwahl\UserChoice\=ProgId";
+    assert!(CreateFileW(wide(choice).as_ptr(), 0x4000_0000, 7, 0, 3, 0, 0) == u64::MAX && GetLastError() == 5);
+    assert!(DeleteFileW(wide(choice).as_ptr()) == 0 && GetLastError() == 5);
+    let registry = wide(r"C:\Benutzer\Nutzer\Registry");
+    assert!(MoveFileW(registry.as_ptr(), wide(r"C:\Benutzer\Nutzer\Weg").as_ptr()) == 0 && GetLastError() == 5, "Registry verschoben");
+    assert!(MoveFileW(wide(FOLDER).as_ptr(), wide(r"C:\Benutzer\Weg").as_ptr()) == 0 && GetLastError() == 5, "Benutzerordner verschoben");
     assert!(open("", &path, "", "") == Err(1155) && open("", "nyutest:a", "", "") == Err(1155) && open("", FOLDER, "", "") == Err(1155));
 }
 pub unsafe fn remove() {
     for ending in ["nyutest", "nyuauf", "nyumit"] {
         assert!(DeleteFileW(wide(&alloc::format!(r"{FOLDER}\Ein Name.{ending}")).as_ptr()) != 0);
     }
-    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "Folder", r"CLSID\{6E79756F-7343-5002-9F4D-546573744E79}"] {
+    for class in ["Applications", ".nyumit", ".nyuauf", ".nyutest", "Nyu.Test", "Nyu.Wahl", "Nyu.Weg", "nyutest", "nyuweg", "microsoft-edge", "http", "https", "Folder", r"CLSID\{6E79756F-7343-5002-9F4D-546573744E79}"] {
         assert!(RegDeleteTreeW(USER, wide(&alloc::format!(r"Software\Classes\{class}")).as_ptr()) == 0);
     }
-    for path in [r"Software\NyuPruefung", r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\nyutest"] {
+    for path in [r"Software\NyuPruefung", r"Software\Microsoft\Windows\CurrentVersion\App Paths\nyupfad.exe"] {
         assert!(RegDeleteTreeW(USER, wide(path).as_ptr()) == 0);
     }
     assert!(RegDeleteKeyValueW(USER, wide(r"Software\RegisteredApplications").as_ptr(), wide("NyuPruefung").as_ptr()) == 0);
 }
 /// `IApplicationAssociationRegistration`: die gewählte Klasse, und ob es die des Programms ist
-unsafe fn asked(class: &str, is_own: i32) {
+unsafe fn asked(scheme: &str, class: &str, is_own: i32) {
     #[bridge::import]
     #[link(name = "ole32", kind = "raw-dylib")]
     extern "system" {
@@ -325,7 +392,7 @@ unsafe fn asked(class: &str, is_own: i32) {
     CoInitialize(0);
     let mut object = 0u64;
     assert!(CoCreateInstance(of.as_ptr(), 0, 1, kind.as_ptr(), &mut object) == 0, "Standardprogramme abfragen");
-    let (scheme, own) = (wide("nyutest"), wide("NyuPruefung"));
+    let (scheme, own) = (wide(scheme), wide("NyuPruefung"));
     let mut text: *mut u16 = core::ptr::null_mut();
     let current = ::com::address(object, 3);
     assert!(bridge::call!(current; unsafe extern "system" fn(u64, *const u16, u32, u32, *mut *mut u16) -> u32; object, scheme.as_ptr(), 1, 1, &mut text) == 0);

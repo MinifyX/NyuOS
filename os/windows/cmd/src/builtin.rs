@@ -430,7 +430,8 @@ impl Shell {
         let started = if rest.is_empty() || is_builtin(rest) {
             sys::start_on(Some(&own), &format!("\"{own}\" {}", if rest.is_empty() { String::new() } else { format!("/k \"{rest}\"") }), folder.as_deref(), flags, show, cores)
         } else {
-            match locate(bare(name)) {
+            // Browser und andere stehen oft nicht im Suchpfad, sondern nur unter `App Paths`.
+            match locate(bare(name)).or_else(|| sys::app_path(bare(name))) {
                 Some(path) if crate::shell::is_script(&path) => sys::start_on(Some(&own), &format!("\"{own}\" /k \"\"{path}\"{after}\""), folder.as_deref(), flags, show, cores),
                 Some(path) if path.get(path.len() - 4..).is_some_and(|end| end.eq_ignore_ascii_case(".exe")) =>
                     sys::start_on(Some(&path), &format!("{name}{after}"), folder.as_deref(), flags, show, cores),

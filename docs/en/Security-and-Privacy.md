@@ -23,6 +23,12 @@ The card says which program is asking, what it intends to do and who signed it. 
 
 If you don't answer for two minutes, that counts as no. After the third no, the program may not ask again for ten minutes.
 
+## Your browser stays your browser
+
+You choose what opens links in the settings under "Standardprogramme" (Default programs). It can only be changed there. No other program can enter itself, not even with administrator rights.
+
+Some programs open links in a way that is meant to always bring up Edge. NyuOS still opens them in the browser you chose. If a program starts Edge directly, Edge opens. Files such as `.html` and `.pdf` are not protected yet.
+
 ## Firewall
 
 - If a program wants to access the internet for the first time, NyuOS asks you. Only NyuOS's own programs such as `curl` and `ssh` may go out without asking.
