@@ -1691,7 +1691,8 @@ pub fn test_windows(rounds: i32) {
         d.hold(from, true);
         d.to(to.0, to.1);
         d.paint();
-        assert!(numbers(d) == [a, b] && d.animate_tabs().is_some());
+        // Ob er gleitet, sagt der Zustand. Die Uhr täte es nicht: Auf einem langsamen Rechner wäre er beim Nachsehen schon da.
+        assert!(numbers(d) == [a, b] && d.console.shift.runs());
         d.hold(from, false);
         assert!(numbers(d) == [b, a] && d.consoles.is_empty() && d.carried.is_none());
         while d.animate_tabs().is_some() {}
