@@ -60,6 +60,12 @@ WebView2 zeigt die Seite eines Browsers mitten in einem Programm. Der Browser l�
 
 Ohne Grafikkarte zeichnen Browser ihre Seite mit dem Prozessor und geben das fertige Bild an DXGI, Direct3D 11 und DirectComposition. `sysmisc/src/surfaces.rs` kann genau das: Bilder anlegen, kopieren und im Fenster austauschen. Das Gerät bekommt nur, wer ausdrücklich ohne Grafikkarte auskommt (WARP) und keine Stufe verlangt. Alle anderen hören weiter, dass es keine Grafikkarte gibt.
 
+## Textdienste
+
+Browser binden die Tastatur über die Textdienste von Windows an (`msctf.dll`, Text Services Framework). Für jede Art von Eingabefeld legen sie dort ein Dokument an und sagen, welches den Fokus hat. NyuOS bildet die Seite nach, die Programme benutzen: Verwalter, Dokumente, Texte, Fächer und Zuhörer. Es verhält sich wie Windows ohne eingerichtete Eingabehilfe.
+
+Eingabehilfen selbst, etwa für Japanisch, gibt es noch nicht. Was nur sie brauchen, meldet ehrlich „nicht umgesetzt“.
+
 ## Eine fehlende Funktion finden
 
 Leg das Programm nach `os/eigene`, starte `python run.py` und ruf es in der Konsole auf. Die `ntdll` schreibt, was fehlt:

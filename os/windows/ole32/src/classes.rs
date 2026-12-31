@@ -558,6 +558,11 @@ fn built_in(class: &Guid) -> Option<Make> {
     const SHELL_LINK: Guid = guid(0x2_1401, 0, 0, SYSTEM);
     const DEFAULTS: Guid = guid(0x5912_09c7, 0x767b, 0x42b2, [0x9f, 0xba, 0x44, 0xee, 0x46, 0x15, 0xf2, 0xc7]);
     const SOUND_DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e]);
+    // Textdienste: Verwalter, Sprachen, Gruppen und Aussehen
+    const TEXT_THREADS: Guid = guid(0x529a_9e6b, 0x6587, 0x4f23, [0xab, 0x9e, 0x9c, 0x7d, 0x68, 0x3e, 0x3c, 0x50]);
+    const TEXT_PROFILES: Guid = guid(0x33c5_3a50, 0xf456, 0x4884, [0xb0, 0x49, 0x85, 0xfd, 0x64, 0x3e, 0xcf, 0xed]);
+    const TEXT_CATEGORIES: Guid = guid(0xa4b5_44a1, 0x438d, 0x4b41, [0x93, 0x25, 0x86, 0x95, 0x23, 0xe2, 0xd6, 0xc7]);
+    const TEXT_LOOKS: Guid = guid(0x3ce7_4de4, 0x53d3, 0x4d74, [0x8b, 0x83, 0x43, 0x1b, 0x38, 0x28, 0xba, 0x53]);
     if let Some(new) = xml_version(class) {
         return Some(if new { |interface, result| unsafe { xml(6, interface, result) } } else { |interface, result| unsafe { xml(3, interface, result) } });
     }
@@ -570,6 +575,10 @@ fn built_in(class: &Guid) -> Option<Make> {
         SAVE_DIALOG => Some(|interface, result| unsafe { dialog(1, interface, result) }),
         GLOBAL_OPTIONS => Some(|interface, result| unsafe { options::object(interface, result) }),
         AUTOMATION => Some(|interface, result| unsafe { automation::object(interface, result) }),
+        TEXT_THREADS => Some(|interface, result| unsafe { typing(&TEXT_THREADS, interface, result) }),
+        TEXT_PROFILES => Some(|interface, result| unsafe { typing(&TEXT_PROFILES, interface, result) }),
+        TEXT_CATEGORIES => Some(|interface, result| unsafe { typing(&TEXT_CATEGORIES, interface, result) }),
+        TEXT_LOOKS => Some(|interface, result| unsafe { typing(&TEXT_LOOKS, interface, result) }),
         TABLE_FOR_ALL => Some(|interface, result| unsafe { passing::shared_table(interface, result) }),
         _ => None,
     }
@@ -623,6 +632,13 @@ unsafe fn task_service(interface: *const Guid, result: *mut u64) -> u32 {
         return CLASS_NOT_REGISTERED;
     }
     bridge::call!(make; unsafe extern "system" fn(*const Guid, *mut u64) -> u32; interface, result)
+}
+unsafe fn typing(class: &Guid, interface: *const Guid, result: *mut u64) -> u32 {
+    let make = GetProcAddress(LoadLibraryW(zero("msctf.dll").as_ptr()), c"NyuTextServices".as_ptr().cast());
+    if make == 0 {
+        return CLASS_NOT_REGISTERED;
+    }
+    bridge::call!(make; unsafe extern "system" fn(*const Guid, *const Guid, *mut u64) -> u32; class, interface, result)
 }
 unsafe fn sound(interface: *const Guid, result: *mut u64) -> u32 {
     let make = GetProcAddress(LoadLibraryW(zero("mmdevapi.dll").as_ptr()), c"NyuSoundDevices".as_ptr().cast());

@@ -60,6 +60,12 @@ WebView2 shows a browser page in the middle of a program. The browser runs in pr
 
 Without a graphics card, browsers draw their page on the processor and hand the finished picture to DXGI, Direct3D 11 and DirectComposition. `sysmisc/src/surfaces.rs` does exactly that: create pictures, copy them and swap them in a window. Only callers that explicitly do without a graphics card (WARP) and ask for no feature level get this device. Everyone else still hears that there is no graphics card.
 
+## Text services
+
+Browsers connect the keyboard through the text services of Windows (`msctf.dll`, Text Services Framework). They create a document there for each kind of input field and say which one has the focus. NyuOS implements the side that programs use: manager, documents, contexts, compartments and sinks. It behaves like Windows without an input method installed.
+
+Input methods themselves, for example for Japanese, do not exist yet. Anything only they need honestly reports "not implemented".
+
 ## Finding a missing function
 
 Put the program into `os/eigene`, start `python run.py` and run it in the console. `ntdll` writes what is missing:

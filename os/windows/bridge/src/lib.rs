@@ -183,7 +183,7 @@ pub fn import(_: TokenStream, item: TokenStream) -> TokenStream {
         };
         function.abi = abi.clone();
         let real = Ident::new(&format!("narrow_{}", function.name), Span::call_site());
-        inside.extend(link_name(&function.name.to_string()));
+        inside.extend(named(declaration).unwrap_or_else(|| link_name(&function.name.to_string())));
         inside.extend(function.outside(&real));
         shells.extend(code("#[cfg(target_arch = \"x86\")] #[allow(non_snake_case, clippy::too_many_arguments)] #[inline]"));
         shells.extend(function.shell(function.name.clone(), TokenStream::from(TokenTree::Ident(real)), false));
@@ -205,6 +205,11 @@ fn declared(tokens: &[TokenTree]) -> Option<String> {
     let at = tokens.iter().position(|token| token.to_string() == "fn")?;
     let named = tokens[..at].iter().any(|token| token.to_string().contains("link_name"));
     tokens.get(at + 1).filter(|_| !named).map(|name| name.to_string())
+}
+/// Der Name, den die Erklärung selbst nennt. Ohne ihn suchte 32 Bit die Funktion unter ihrem Namen im Code.
+fn named(tokens: &[TokenTree]) -> Option<TokenStream> {
+    let at = tokens.iter().position(|token| matches!(token, TokenTree::Group(group) if group.to_string().contains("link_name")))?;
+    Some(tokens[at.checked_sub(1)?..=at].iter().cloned().collect())
 }
 /// `undecorated` nimmt auch einen Unterstrich weg, der zum Namen gehört, darum steht dort einer mehr.
 fn link_name(name: &str) -> TokenStream {
