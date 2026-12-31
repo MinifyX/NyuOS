@@ -247,15 +247,19 @@ version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
+ "bilder",
+ "blatt",
  "bridge",
  "client",
  "dateiart",
  "grafik",
  "gui",
  "krypto",
+ "leseblatt",
  "nt",
  "ordner",
  "papierkorb",
+ "rahmen",
  "restzeit",
 ]
 

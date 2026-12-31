@@ -68,12 +68,15 @@ unsafe fn order(line: &str) -> u32 {
 }
 /// Was der Prozess für die Vorschau zu diesem Inhalt sagt
 unsafe fn preview(file: &str, data: &[u8]) -> (u32, Vec<u8>) {
+    preview_in("64", file, data)
+}
+unsafe fn preview_in(room: &str, file: &str, data: &[u8]) -> (u32, Vec<u8>) {
     let answer = format!("{file}.antwort");
     store(file, data);
     let inherit = [3 * size_of::<nt::Word>() as nt::Word, 0, 1];
     let input = CreateFileW(wide(file).as_ptr(), 0x8000_0000, 7, inherit.as_ptr() as u64, 3, 0, 0);
     let output = CreateFileW(wide(&answer).as_ptr(), 0x4000_0000, 7, inherit.as_ptr() as u64, 2, 0, 0);
-    let code = ended(launch("/vorschau 64", input, output), "/vorschau");
+    let code = ended(launch(&format!("/vorschau {room}"), input, output), "/vorschau");
     CloseHandle(input);
     CloseHandle(output);
     (code, load(&answer).unwrap())
@@ -288,6 +291,28 @@ pub unsafe fn run() {
         }
         broken.truncate(1 + chance.below(photo.len() as u64) as usize);
         let (code, answer) = preview(&file, &broken);
+        assert!(code != 0 || answer.len() >= 20);
+    }
+    // „Dateien“ selbst fragt mit einem `+` und bekommt auch Dokumente, viel Text und Gründe.
+    let rich = |data: &[u8]| preview_in("300x200+", &file, data);
+    assert!(CreateDirectoryW(wide(&path("word")).as_ptr(), 0) != 0);
+    store(&path(r"word\document.xml"), br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hallo Vorschau</w:t></w:r></w:p></w:body></w:document>"#);
+    assert_eq!(order(&format!("packen \"{}\" \"{}\"", path("brief.docx"), path("word"))), 0);
+    let paper = load(&path("brief.docx")).unwrap();
+    let (code, answer) = rich(&paper);
+    assert!(code == 0 && number(&answer, 0) == 3 && number(&answer, 1) as usize == answer.len() - 20, "Dokument: {code}");
+    assert!(answer.windows(5).any(|part| part == b"Hallo"), "Dokument ohne Text");
+    assert!(preview(&file, &paper).0 == 1);
+    for (data, why) in [(&b"PK\x03\x04kaputt"[..], 3), (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 2), (b"a\0b", 0)] {
+        let (code, answer) = rich(data);
+        assert!(code == 0 && number(&answer, 0) == 4 && number(&answer, 1) == why, "Grund {why}: {code}");
+    }
+    let (_, answer) = rich(&b"Zeile\n".repeat(20_000));
+    assert!(number(&answer, 0) == 2 && number(&answer, 1) == 120_000);
+    let (_, answer) = rich(&photo);
+    assert!(number(&answer, 0) == 1 && number(&answer, 1) <= 300 && number(&answer, 2) <= 200);
+    for cut in (4..paper.len()).step_by((paper.len() / 6).max(1)) {
+        let (code, answer) = rich(&paper[..cut]);
         assert!(code != 0 || answer.len() >= 20);
     }
     say!("Vorschau: OK nach {} ms", GetTickCount64() - begun);

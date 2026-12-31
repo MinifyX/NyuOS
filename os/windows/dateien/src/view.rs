@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, connect, disk, folder::*, layer, net, signs, start, fetch::Preview, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::key_of, art, connect, disk, folder::*, layer, net, signs, start, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
@@ -10,7 +10,9 @@ pub const TABS: i32 = tabs::HEIGHT;
 const BAR: i32 = 50;
 const STATUS: i32 = 32;
 const SIDE: i32 = 230;
-const PREVIEW: i32 = 272;
+const PREVIEW: i32 = 328;
+/// Die Karte darin mit dem Inhalt
+pub const CARD: (i32, i32) = (300, 372);
 const HEAD: i32 = 32;
 const LINE: i32 = 34;
 /// Überschrift einer Gruppe
@@ -642,8 +644,8 @@ impl App {
         ui.clip(Some(area));
         ui.fill(area, CANVAS);
         ui.fill(Rect { right: area.left + 1, ..area }, HAIRLINE);
-        let (left, width) = (area.left + 18, area.width() - 36);
-        let mut y = area.top + 18;
+        let (left, width) = (area.left + 14, area.width() - 28);
+        let mut y = area.top + 14;
         let pane = self.pane();
         let selected = pane.selected().count();
         let Some(entry) = pane.only() else {
@@ -658,29 +660,19 @@ impl App {
             return;
         };
         let ready = self.preview.as_ref().filter(|ready| ready.path == entry.path && ready.time == entry.time);
-        let mut real = None;
-        match ready.map(|ready| &ready.preview) {
-            Some(Preview::Picture { pixels, width: w, height: h, real: size }) => {
-                real = Some(*size);
-                // Kleine Bilder bleiben so groß, wie sie sind.
-                let scale = |length: i32| (i64::from(length) * i64::from(width.min((*w).max(*h))) / i64::from((*w).max(*h))) as i32;
-                let place = Rect::sized(left + (width - scale(*w)) / 2, y, scale(*w).max(1), scale(*h).max(1));
-                ui.pixels(place, pixels, *w, *h);
-                y = place.bottom + 16;
-            }
-            Some(Preview::Text(text)) => {
-                let place = Rect::sized(left, y, width, (area.height() - 230).max(80));
-                ui.round(&place, CONTROL_RADIUS, SURFACE, BORDER);
-                let inner = Rect { left: place.left + 10, right: place.right - 8, top: place.top + 8, bottom: place.bottom - 6 };
-                ui.clip(None);
-                ui.clip(Some(inner));
-                for (i, line) in text.split('\n').take(inner.height() as usize / 19 + 1).enumerate() {
-                    let line: String = line.replace('\t', "    ").chars().take(120).collect();
-                    ui.text(Rect::sized(inner.left, inner.top + 19 * i as i32, 2000, 19), MUTED, &line);
-                }
-                ui.clip(None);
-                ui.clip(Some(area));
-                y = place.bottom + 16;
+        let (mut real, mut count) = (None, None);
+        match ready.map(|ready| &ready.shown) {
+            Some(Ok(view)) => {
+                real = ready.and_then(|ready| ready.real);
+                count = view.borrow().count();
+                let place = Rect::sized(left, y, width, CARD.1.min(area.height() - 170).max(80));
+                ui.picture(place, SURFACE, |canvas| {
+                    view.borrow_mut().draw(canvas, &mut self.letters.borrow_mut(), &Rect::sized(0, 0, place.width(), place.height()), false);
+                });
+                // Sie merkt sich, wo beim letzten Zeichnen etwas lag.
+                view.borrow().hits.iter().for_each(|(area, act)| ui.item(area.moved(place.left, place.top), Action::Inside(*act)));
+                ui.corners(&place, 12, CANVAS, BORDER);
+                y = place.bottom + 14;
             }
             _ if entry.is_drive() => {
                 signs::card(ui, entry.path.first() == Some(&67), left, y, CANVAS);
@@ -718,6 +710,7 @@ impl App {
         } else if !entry.folder || entry.from.is_some() {
             facts.push(("Größe", size(entry.size)));
         }
+        facts.extend(count.map(|count| ("Umfang", count)));
         if let Some((width, height)) = real {
             facts.push(("Bild", format!("{width} × {height}")));
         }

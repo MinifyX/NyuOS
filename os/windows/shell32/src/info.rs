@@ -18,8 +18,8 @@ extern "system" {
 }
 
 /// Feste Bilder in dieser Reihenfolge, dahinter steht das Laufwerk, danach kommen die Symbole einzelner Programme.
-const KINDS: [Kind; 12] = [Kind::File, Kind::Folder, Kind::Program, Kind::Library, Kind::Archive, Kind::Text, Kind::Picture, Kind::Sound,
-    Kind::Video, Kind::Code, Kind::Print, Kind::Disk];
+const KINDS: [Kind; 15] = [Kind::File, Kind::Folder, Kind::Program, Kind::Library, Kind::Archive, Kind::Text, Kind::Picture, Kind::Sound,
+    Kind::Video, Kind::Code, Kind::Print, Kind::Disk, Kind::Paper, Kind::Sheet, Kind::Slides];
 const DRIVE: i32 = KINDS.len() as i32;
 fn index(kind: Kind) -> i32 {
     KINDS.iter().position(|&one| one == kind).unwrap_or(0) as i32

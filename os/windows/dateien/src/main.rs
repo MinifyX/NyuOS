@@ -21,6 +21,7 @@ mod jobs;
 mod layer;
 mod menu;
 mod net;
+mod peek;
 mod preview;
 mod real;
 mod shell;
@@ -123,6 +124,8 @@ pub enum Action {
     ForgetDevice,
     /// Im Fenster „Verbinden“
     Dialog(connect::Press),
+    /// Auswahl in der Vorschau rechts
+    Inside(leseblatt::view::Act),
     /// Startseite in diesem der beiden Ordner: zuletzt Benutztes oder Favoriten
     List(usize, bool),
     /// Zu den Favoriten oder wieder heraus
@@ -147,6 +150,8 @@ pub enum Action {
     More,
     Split,
     Preview,
+    /// Die große Vorschau nach der Leertaste
+    Peek,
     Hidden,
     Refresh,
     SelectAll,
@@ -251,6 +256,7 @@ pub struct App {
     hidden: bool,
     preview_on: bool,
     preview: Option<preview::Finished>,
+    peek: Option<peek::Peek>,
     /// Wofür zuletzt eine Vorschau gefragt wurde
     asked: Option<(Path, u64)>,
     icons: BTreeMap<Path, u64>,
@@ -792,6 +798,8 @@ unsafe fn wheel(window: u64, by: i32) {
         app.tree.scroll += by;
     } else if let Some(index) = layout.panes.iter().position(|pane| pane.contains(point.x, point.y)) {
         app.tab_mut().panes[index].scroll += by;
+    } else if let Some(Ok(view)) = app.preview.as_ref().map(|ready| &ready.shown) {
+        view.borrow_mut().roll(if GetKeyState(0x10) < 0 { by } else { 0 }, if GetKeyState(0x10) < 0 { 0 } else { by });
     }
     update(window);
 }
@@ -855,6 +863,9 @@ unsafe fn key(window: u64, code: u32) {
             0x20 => {
                 let pane = app.pane_mut();
                 let at = pane.cursor;
+                if pane.at(at).is_some_and(|entry| entry.selected) {
+                    return act(window, Action::Peek);
+                }
                 pane.choose(at, true, false);
                 return update(window);
             }
@@ -890,7 +901,7 @@ unsafe fn key(window: u64, code: u32) {
         0x0d => act(window, Action::Open),
         // Während man einen Namen tippt, gehört das Leerzeichen dazu.
         0x20 if GetTickCount64() - app.typed.1 < 1000 => {}
-        0x20 => act(window, Action::Preview),
+        0x20 => act(window, Action::Peek),
         0x5d => context_key(window),
         0x25..=0x28 | 0x21..=0x24 if inside => walk(window, code, false, shift),
         0x09 => {
@@ -1102,7 +1113,7 @@ impl App {
         let on = |name: &str| store::number(KEY, name) == Some(1);
         App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
-        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, asked: None,
+        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
         icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
@@ -1278,6 +1289,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x102 => typed(window, first as u32),
         // WM_SYSKEYDOWN: Alt mit Enter, sonst was dort liegt
         0x104 if first == 0xd => act(window, Action::Properties),
+        0x104 if first == 0x50 && app(window).is_some_and(|app| app.desk.is_none() && app.overlay().is_none()) => act(window, Action::Preview),
         0x104 if app(window).is_some_and(|app| app.overlay().is_none() || app.desk.is_some()) && shortcut(window, first as u32, false) => {}
         0x200 => {
             let (x, y) = (low(second), high(second));
@@ -1377,12 +1389,17 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         folder::LISTED => listed(window, *Box::from_raw(second as *mut Listing)),
         preview::READY => {
             let ready = Box::from_raw(second as *mut preview::Finished);
+            if first == 1 {
+                peek::ready(window, *ready);
+                return 0;
+            }
             let Some(app) = app(window) else { return 0 };
             if app.asked.as_ref().is_some_and(|asked| asked.0 == ready.path && asked.1 == ready.time) {
                 app.preview = Some(*ready);
                 repaint(window);
             }
         }
+        peek::PRESSED => peek::pressed(window, first),
         net::MEASURED => net::changed(window),
         net::LEFT_DEVICE => net::left(window, *Box::from_raw(second as *mut net::Left)),
         shell::REFUSED => act::refused(window, *Box::from_raw(second as *mut shell::Refused)),

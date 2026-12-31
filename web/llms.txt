@@ -9,6 +9,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Notepad++ und 7-Zip mit seinem Dateimanager, unverändert
 - PuTTY, auch mit SSH-Verbindungen
 - „Fotos“ mit Zeitleiste, Alben, Favoriten, Import und Bearbeiten, ohne das Original anzufassen. Bisher für JPEG und PNG auf dem PC
+- „Dateien“ mit Vorschau rechts oder groß mit der Leertaste: Bilder, Text, Markdown, Word, Excel, PowerPoint, OpenDocument und CSV, ohne ein Programm zu öffnen. PDF und Videos fehlen noch
 - „Editor“ für Texte und Markdown: Tabs, nichts geht beim Schließen verloren, Suchen und Ersetzen mit Bausteinen statt Regex und mit Vorschau jeder Stelle, Vorschau für Markdown. Zeichensatz und Zeilenenden bleiben, wie sie waren
 - „Rechner“: Standard, Wissenschaft, Programmierer, Kurven zeichnen, Einheiten und Währungen umrechnen, Tage zählen und Brutto-Netto für Deutschland. Rechnet mit Brüchen statt gerundeten Zahlen. Währungskurse kommen einmal am Tag von der EZB, und nur, wenn man Währungen öffnet
 - „Bildschirmfoto“: Bereich, Fenster, Bildschirm oder alles aufnehmen, auf Wunsch mit Verzögerung und Mauszeiger. Danach bearbeiten mit Pfeil, Rahmen, Marker, Stift, Text, Nummern, Lineal, Pipette, Schwärzen, Verpixeln, Weichzeichnen und Zuschneiden, anheften oder in den letzten Aufnahmen blättern. Fenster mit Schutz bleiben leer. Video, lange Seiten und Texterkennung fehlen noch

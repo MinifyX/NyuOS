@@ -716,3 +716,52 @@ fn follows_when_moved() {
     assert_eq!(moved(r"C:\A\b\c.txt", r"C:\a", r"C:\d\a"), r"C:\d\a\b\c.txt");
     assert_eq!(moved(r"C:\ab\c.txt", r"C:\a", r"C:\d"), r"C:\ab\c.txt");
 }
+
+#[test]
+fn tags() {
+    use crate::tags::{cleaned, searched, Query, Tags};
+    let mut tags = Tags::default();
+    let first = tags.all.len();
+    let found = |tags: &Tags, query: &str| -> Vec<String> { tags.matching(&Query::read(query).unwrap()).iter().map(|path| text(path)).collect() };
+    tags.give(r"C:\Nutzer\Rechnung Router.pdf", "rechnung");
+    tags.give(r"C:\Nutzer\Rechnung Router.pdf", "Zuhause");
+    tags.give(r"c:\nutzer\RECHNUNG router.pdf", "Rechnung"); // dieselbe Datei
+    tags.give(r"C:\Nutzer\Arbeit\Monitor.pdf", "Rechnung");
+    tags.give(r"C:\Nutzer\Arbeit", "Sehr wichtig");
+    tags.give(r"C:\Nutzer\Arbeitszimmer.png", "Zuhause");
+    assert_eq!((tags.all.len(), tags.count("RECHNUNG")), (first + 1, 2));
+    assert_eq!(tags.of(r"C:\Nutzer\rechnung router.pdf").iter().map(|tag| &*tag.name).collect::<Vec<_>>(), ["Rechnung", "Zuhause"]);
+    assert_eq!(Tags::read(&tags.write()), Some(tags.clone()));
+    assert_eq!(found(&tags, "#rechnung").len(), 2);
+    assert_eq!(found(&tags, "#rechnung router"), [r"C:\Nutzer\Rechnung Router.pdf"]);
+    assert_eq!(found(&tags, "#rechnung -#zuhause"), [r"C:\Nutzer\Arbeit\Monitor.pdf"]);
+    assert_eq!(found(&tags, &searched("Sehr wichtig")), [r"C:\Nutzer\Arbeit"]);
+    assert!(Query::read("router # -").is_none() && found(&tags, "#gibtesnicht").is_empty());
+    // Der Ordner zieht um, sein Nachbar mit ähnlichem Namen bleibt.
+    tags.moved(r"C:\Nutzer\Arbeit", r"D:\Älter\Arbeit");
+    assert_eq!(found(&tags, "#rechnung monitor"), [r"D:\Älter\Arbeit\Monitor.pdf"]);
+    assert!(tags.has(r"D:\Älter\Arbeit\", "sehr wichtig") && tags.has(r"C:\Nutzer\Arbeitszimmer.png", "Zuhause"));
+    tags.copied(r"D:\Älter\Arbeit", r"C:\Kopie");
+    assert_eq!(found(&tags, "#rechnung monitor"), [r"C:\Kopie\Monitor.pdf", r"D:\Älter\Arbeit\Monitor.pdf"]);
+    tags.moved(r"C:\Kopie", r"C:\kopie");
+    assert_eq!(found(&tags, "#sehr_wichtig"), [r"C:\kopie", r"D:\Älter\Arbeit"]);
+    tags.gone(r"C:\Kopie");
+    assert_eq!(tags.count("Rechnung"), 2);
+    // Umbenennen auf einen vorhandenen Namen legt beide zusammen.
+    tags.give(r"C:\Nutzer\Rechnung Router.pdf", "Rechnungen");
+    tags.rename("Rechnungen", "Rechnung");
+    assert_eq!(tags.of(r"C:\Nutzer\Rechnung Router.pdf").len(), 2);
+    tags.rename("Rechnung", "Beleg");
+    assert!(tags.count("Beleg") == 2 && tags.position("Rechnung").is_none());
+    let both = [r"C:\Nutzer\Arbeitszimmer.png".to_string(), r"C:\Nutzer\Rechnung Router.pdf".to_string()];
+    tags.switch(&both, "Beleg");
+    assert!(both.iter().all(|path| tags.has(path, "Beleg")));
+    tags.switch(&both, "Beleg");
+    assert!(!both.iter().any(|path| tags.has(path, "Beleg")));
+    tags.delete("Zuhause");
+    assert!(tags.of(&both[0]).is_empty() && tags.position("Zuhause").is_none());
+    assert_eq!(tags.suggested("wich").iter().map(|tag| &*tag.name).collect::<Vec<_>>(), ["Wichtig", "Sehr wichtig"]);
+    assert_eq!((cleaned(" #\tNeu\n "), cleaned(" # ")), (Some("Neu".into()), None));
+    assert!(Tags::read("irgendwas\nt\tA").is_none() && Tags::read("").is_none());
+    assert!(Tags::read("NyuOS-Tags 1\nt\nf\t\nx\ty\nf\tC:\\a\tNeu").unwrap().has(r"C:\a", "neu"));
+}

@@ -50,10 +50,12 @@ pub struct View {
     /// Wie weit man rollen kann und wie viel zu sehen ist, vom letzten Zeichnen
     limit: (i32, i32),
     room: i32,
+    /// Wo man zuletzt klicken konnte
+    pub hits: Vec<(Rect, Act)>,
 }
 impl View {
     fn new(kind: Kind) -> Self {
-        View { kind, plain: false, sheet: 0, scroll: (0, 0), limit: (0, 0), room: 0 }
+        View { kind, plain: false, sheet: 0, scroll: (0, 0), limit: (0, 0), room: 0, hits: Vec::new() }
     }
     pub fn text(text: &str) -> Self {
         Self::new(Kind::Text(text.lines().map(|line| line.replace('\t', "    ")).collect()))
@@ -89,6 +91,19 @@ impl View {
             Kind::Picture(picture) => Shape::Exact(picture.width, picture.height),
             _ => Shape::Usual,
         }
+    }
+    /// Dreht ein Bild um ein Viertel nach rechts, nur für die Ansicht.
+    pub fn turn_picture(&mut self) {
+        if let Kind::Picture(Picture { width, height, pixels }) = &mut self.kind {
+            let (wide, high) = (*width as usize, *height as usize);
+            if pixels.len() == wide * high {
+                *pixels = (0..wide).flat_map(|x| (0..high).rev().map(move |y| y * wide + x)).map(|at| pixels[at]).collect();
+                (*width, *height) = (*height, *width);
+            }
+        }
+    }
+    pub fn is_picture(&self) -> bool {
+        matches!(self.kind, Kind::Picture(_))
     }
     pub fn act(&mut self, act: Act) {
         match act {
@@ -168,7 +183,26 @@ impl View {
                 blend(canvas, picture, &Rect::sized(area.left + (area.width() - width) / 2, area.top + (area.height() - height) / 2, width, height));
             }
         }
-        draw_chips(canvas, cache, area, &chips, left, color)
+        self.hits = draw_chips(canvas, cache, area, &chips, left, color);
+        self.hits.clone()
+    }
+}
+/// Rundet die Ecken einer Fläche ab. `back` ist die Farbe dahinter in dieser Höhe, in echten Punkten.
+pub fn round_corners(canvas: &mut Canvas, area: &Rect, radius: i32, back: impl Fn(i32) -> Color) {
+    let real = canvas.scale().rect(area);
+    let side = canvas.scale().size(radius).max(1);
+    for (top, down) in [(area.top, false), (area.bottom - radius, true)] {
+        for (left, across) in [(area.left, false), (area.right - radius, true)] {
+            canvas.rows(&Rect::sized(left, top, radius, radius), |y, first, row| {
+                let far = |at: i32, start: i32, end: i32, last: bool| i64::from(side * 256 - (if last { end - 1 - at } else { at - start }) * 256 - 128).max(0);
+                let v = far(y, real.top, real.bottom, down);
+                for (x, pixel) in (first..).zip(row.iter_mut()) {
+                    let h = far(x, real.left, real.right, across);
+                    let over = ((h * h + v * v).isqrt() as i32 - side * 256 + 128).clamp(0, 255) as u32;
+                    *pixel = mix(*pixel, back(y), over);
+                }
+            });
+        }
     }
 }
 /// Weißer, runder Streifen mit einer Auswahl darin

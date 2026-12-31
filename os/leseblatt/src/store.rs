@@ -67,11 +67,16 @@ impl<'a> Store<'a> {
         }).collect()
     }
     /// Nimmt ein Bild in die Liste auf und liefert seine Stelle darin.
+    /// Je mehr Bilder schon da sind, desto kleiner bleibt das nächste.
+    fn side(&self) -> i32 {
+        let all: usize = self.pictures.iter().map(|one| one.pixels.len()).sum();
+        if all < 12 << 20 { SIDE } else { SIDE / 3 }
+    }
     pub fn picture(&mut self, name: &str) -> Option<u32> {
         if let Some(old) = self.taken.iter().find(|one| one.0 == name) {
             return old.1;
         }
-        let at = (self.pictures.len() < PICTURES).then(|| self.load(name)).flatten().and_then(|data| picture(&data)).map(|new| {
+        let at = (self.pictures.len() < PICTURES).then(|| self.load(name)).flatten().and_then(|data| image(&data, self.side())).map(|new| {
             self.pictures.push(new);
             self.pictures.len() as u32 - 1
         });
@@ -79,7 +84,8 @@ impl<'a> Store<'a> {
         at
     }
 }
-fn picture(data: &[u8]) -> Option<Picture> {
+/// Liest ein Bild und verkleinert es, bis keine Seite länger als `side` ist.
+fn image(data: &[u8], side: i32) -> Option<Picture> {
     let found = if grafik::png::is_png(data) {
         grafik::png::read_up_to(data, 16_384)
     } else if grafik::jpeg::is_jpeg(data) {
@@ -92,11 +98,11 @@ fn picture(data: &[u8]) -> Option<Picture> {
         None
     }?;
     let most = found.width.max(found.height);
-    if most <= SIDE {
+    if most <= side {
         return Some(Picture { width: found.width, height: found.height, pixels: found.pixels });
     }
     // Jeder Punkt wird das Mittel der Punkte, die unter ihm liegen.
-    let to = |side: i32| (i64::from(side) * i64::from(SIDE) / i64::from(most)).max(1) as i32;
+    let to = |length: i32| (i64::from(length) * i64::from(side) / i64::from(most)).max(1) as i32;
     let (width, height) = (to(found.width), to(found.height));
     let mut pixels = Vec::with_capacity((width * height) as usize);
     for y in 0..height {

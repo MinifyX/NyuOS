@@ -15,6 +15,7 @@ pub mod lzx;
 pub mod names;
 pub mod relocate;
 pub mod spots;
+pub mod tags;
 pub mod tiles;
 pub mod usage;
 #[cfg(test)]

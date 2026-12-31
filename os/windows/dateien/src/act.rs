@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Was Knöpfe, Tasten und Menüs auslösen
-use crate::{archive, disk, folder::*, net, menu::{self, Line}, jobs::{self, Done, Order}, preview, shell, store, *};
+use crate::{archive, disk, folder::*, net, menu::{self, Line}, peek, jobs::{self, Done, Order}, preview, shell, store, *};
 use alloc::{format, vec, vec::Vec};
 use nt::shortcut::Act;
 use ordner::{link::{self, Link}, work::{run, Choice, Clash, Control, Info, Outcome, Progress, Step, EXISTS, NO_BIN}};
@@ -9,13 +9,13 @@ const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 43] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 44] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
     (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""),
     (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
     (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
     (Action::Split, "Zwei Ordner nebeneinander", ""), (Action::Across(false), "Zur anderen Seite kopieren", ""), (Action::Across(true), "Zur anderen Seite verschieben", ""),
-    (Action::Preview, "Vorschau", "Leertaste"), (Action::Hidden, "Versteckte Dateien zeigen", ""), (Action::SelectAll, "Alles auswählen", "Strg+A"), (Action::Invert, "Auswahl umkehren", ""),
+    (Action::Peek, "Schnell ansehen", "Leertaste"), (Action::Preview, "Vorschau rechts", "Alt+P"), (Action::Hidden, "Versteckte Dateien zeigen", ""), (Action::SelectAll, "Alles auswählen", "Strg+A"), (Action::Invert, "Auswahl umkehren", ""),
     (Action::Refresh, "Neu laden", ""), (Action::Address, "Pfad eingeben", ""), (Action::As(Look::List), "Liste", ""), (Action::As(Look::Small), "Kleine Kacheln", ""),
     (Action::As(Look::Medium), "Mittlere Kacheln", ""), (Action::As(Look::Large), "Große Kacheln", ""), (Action::Start, "Startseite öffnen", ""), (Action::Favor, "Zu Favoriten", ""), (Action::Reveal, "Speicherort öffnen", ""),
     (Action::Forget, "Aus der Liste entfernen", ""), (Action::Network, "Netzwerk öffnen", ""), (Action::Connect, "Mit Netzlaufwerk verbinden …", ""), (Action::Bin, "Papierkorb öffnen", ""), (Action::Empty, "Papierkorb leeren", "")];
@@ -66,6 +66,7 @@ impl App {
             Action::Zip | Action::Link => selected && !bin,
             Action::Extract => pane.only().is_some_and(is_archive) && !bin,
             // Von mehreren gemeint wäre keiner.
+            Action::Peek => pane.selected().next().is_some(),
             Action::Properties => !bin && !pane.selected().any(Entry::is_bin),
             Action::Console => !bin && (pane.only().is_some_and(|entry| entry.folder) || !pane.selected().any(|entry| entry.folder)),
             Action::RunAsAdmin | Action::RunAsAgent => pane.only().is_some_and(|entry| entry.kind == art::Kind::Program) && !bin,
@@ -791,6 +792,10 @@ pub unsafe fn perform(window: u64, action: Action) {
             app.preview_on = !app.preview_on;
             store::set_number(KEY, "Vorschau", app.preview_on.into());
         }
+        Action::Peek => return peek::toggle(window),
+        Action::Inside(act) => if let Some(Ok(view)) = app.preview.as_ref().map(|ready| &ready.shown) {
+            view.borrow_mut().act(act);
+        },
         Action::Hidden => {
             app.hidden = !app.hidden;
             store::set_number(KEY, "Versteckte", app.hidden.into());
@@ -1053,8 +1058,9 @@ pub unsafe fn ask_preview(window: u64) {
     if app.asked != wanted {
         app.asked = wanted.clone();
         match wanted {
-            Some((path, time)) => preview::ask(window, path, time, (layer::scale().to(236) as u32).min(1024)),
+            Some((path, time)) => preview::ask(window, 0, path, time, (layer::scale().to(view::CARD.0), layer::scale().to(view::CARD.1))),
             None => app.preview = None,
         }
     }
+    peek::follow(window);
 }
