@@ -2,9 +2,9 @@
 //! Ton auf drei Wegen: WASAPI, `waveOut` und `PlaySound`. `run.py` nimmt auf, was die Karte bekommt, und misst Höhe und Lautstärke nach.
 //! Vom Mikrofon kommt auf zwei Wegen Stille, denn erlaubt hat es hier niemand. Geprüft wird dabei der Takt.
 use crate::wide;
-use alloc::{vec, vec::Vec};
+use alloc::{boxed::Box, vec, vec::Vec};
 use ::com::{guid, Guid};
-use core::ptr::{null, null_mut};
+use core::{ptr::{null, null_mut}, sync::atomic::{AtomicU32, Ordering::SeqCst}};
 use nt::Word;
 
 #[bridge::import]
@@ -22,6 +22,7 @@ extern "system" {
     fn CloseHandle(handle: u64) -> i32;
     fn WaitForSingleObject(handle: u64, milliseconds: u32) -> u32;
     fn Sleep(milliseconds: u32);
+    fn GetCurrentThreadId() -> u32;
 }
 #[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
@@ -172,6 +173,136 @@ unsafe fn modern() {
         ::com::release(object.into());
     }
     CloseHandle(event);
+}
+/// Ein Zuhörer, der mitschreibt. Alle Schnittstellen dafür beginnen gleich, die Nummer der Methode sagt, was kam.
+#[repr(C)]
+struct Hearer {
+    table: *const [*const (); 10],
+    count: AtomicU32,
+    heard: [AtomicU32; 10],
+    thread: AtomicU32,
+}
+impl Hearer {
+    fn note(&self, at: usize, value: u32) {
+        self.thread.store(unsafe { GetCurrentThreadId() }, SeqCst);
+        self.heard[at].store(value, SeqCst);
+    }
+    /// Wartet auf eine Meldung und vergisst sie.
+    unsafe fn wait(&self, at: usize) -> u32 {
+        for _ in 0..500 {
+            let value = self.heard[at].swap(0, SeqCst);
+            if value != 0 {
+                return value;
+            }
+            Sleep(10);
+        }
+        panic!("Meldung {at} blieb aus");
+    }
+}
+unsafe extern "system" fn hearer_query(this: *const Hearer, _kind: *const Guid, result: *mut Word) -> u32 {
+    (*this).count.fetch_add(1, SeqCst);
+    result.write(this as Word);
+    0
+}
+unsafe extern "system" fn hearer_hold(this: *const Hearer) -> u32 {
+    (*this).count.fetch_add(1, SeqCst) + 1
+}
+unsafe extern "system" fn hearer_release(this: *const Hearer) -> u32 {
+    (*this).count.fetch_sub(1, SeqCst) - 1
+}
+/// OnNotify mit AUDIO_VOLUME_NOTIFICATION_DATA
+unsafe extern "system" fn hearer_whole(this: *const Hearer, data: *const u32) -> u32 {
+    assert!((0.0..=1.0).contains(&data.add(5).cast::<f32>().read()) && data.add(6).read() == 2);
+    (*this).note(3, data.read_unaligned());
+    0
+}
+unsafe extern "system" fn hearer_name(this: *const Hearer, name: *const u16, _reason: *const Guid) -> u32 {
+    (*this).note(3, name.read().into());
+    0
+}
+unsafe extern "system" fn hearer_simple(this: *const Hearer, level: f32, mute: i32, reason: *const u32) -> u32 {
+    (*this).note(5, (level * 100.0) as u32 + 1000 * mute as u32 + 10_000 * reason.read_unaligned());
+    0
+}
+unsafe extern "system" fn hearer_state(this: *const Hearer, state: u32) -> u32 {
+    (*this).note(8, state + 1);
+    0
+}
+unsafe extern "system" fn hearer_two(_: *const Hearer, _: Word, _: Word) -> u32 {
+    0
+}
+unsafe extern "system" fn hearer_four(_: *const Hearer, _: u32, _: Word, _: u32, _: Word) -> u32 {
+    0
+}
+fn hearer(third: *const (), sixth: *const ()) -> &'static Hearer {
+    let table = [hearer_query as *const (), hearer_hold as *const (), hearer_release as *const (), third, hearer_two as *const (),
+        hearer_simple as *const (), sixth, hearer_two as *const (), hearer_state as *const (), hearer_two as *const ()];
+    Box::leak(Box::new(Hearer { table: Box::leak(Box::new(table)), count: AtomicU32::new(1), heard: Default::default(), thread: AtomicU32::new(0) }))
+}
+/// Was sich am Ton ändert, erfährt, wer sich dafür anmeldet. Alle Antworten sind an Windows gemessen.
+unsafe fn news() {
+    const SESSIONS: Guid = guid(0x77aa_99a0, 0x1bd6, 0x484f, [0x8b, 0xc7, 0x2c, 0x65, 0x4c, 0x9a, 0x9b, 0x6f]);
+    const WHOLE: Guid = guid(0x5cdf_2c82, 0x841e, 0x4546, [0x97, 0x22, 0x0c, 0xf7, 0x40, 0x78, 0x22, 0x9a]);
+    let mut devices = 0u64;
+    assert_eq!(CoCreateInstance((&DEVICES as *const Guid).cast(), 0, 1, (&ENUMERATOR as *const Guid).cast(), &mut devices), 0);
+    let devices = devices as Word;
+    let (mut device, mut sessions, mut session, mut volume, mut whole) = (0, 0, 0, 0, 0);
+    assert_eq!(call!(devices, 4, 0 => u32, 0 => u32, &mut device => *mut Word), 0);
+    assert_eq!(call!(device, 3, &SESSIONS => *const Guid, 1 => u32, 0 => Word, &mut sessions => *mut Word), 0);
+    assert_eq!(call!(device, 3, &WHOLE => *const Guid, 1 => u32, 0 => Word, &mut whole => *mut Word), 0);
+    assert_eq!(call!(sessions, 3, null() => *const Guid, 0 => u32, &mut session => *mut Word), 0);
+    assert_eq!(call!(sessions, 4, null() => *const Guid, 0 => u32, &mut volume => *mut Word), 0);
+
+    // Geräte: Das Objekt wird nicht gezählt.
+    let one = hearer(hearer_two as *const (), hearer_two as *const ());
+    let (own, other) = (one as *const Hearer as Word, hearer(hearer_two as *const (), hearer_two as *const ()) as *const Hearer as Word);
+    assert_eq!((call!(devices, 6, 0 => Word), call!(devices, 7, 0 => Word), call!(devices, 7, other => Word)), (0x8000_4003, 0x8000_4003, 0x8007_0490));
+    assert_eq!((call!(devices, 6, own => Word), one.count.load(SeqCst), call!(devices, 7, own => Word)), (0, 1, 0));
+
+    // Die eigene Sitzung. Der Grund kommt mit, und zwar aus einem anderen Thread.
+    let one = hearer(hearer_name as *const (), hearer_four as *const ());
+    let own = one as *const Hearer as Word;
+    assert_eq!((call!(session, 10, 0 => Word), call!(session, 11, other => Word)), (0x8000_4003, 0x8007_0490));
+    assert_eq!((call!(session, 10, own => Word), one.count.load(SeqCst)), (0, 2));
+    let reason = [7u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert_eq!((call!(volume, 3, 0.5 => f32, reason.as_ptr() => *const u8), one.wait(5)), (0, 70_050));
+    assert_ne!(one.thread.load(SeqCst), GetCurrentThreadId());
+    // Auch wenn es dabei bleibt, wie es war
+    assert_eq!((call!(volume, 3, 0.5 => f32, reason.as_ptr() => *const u8), one.wait(5)), (0, 70_050));
+    assert_eq!((call!(volume, 5, 1 => i32, null() => *const u8), one.wait(5)), (0, 1050));
+    assert_eq!((call!(volume, 5, 0 => i32, null() => *const u8), one.wait(5)), (0, 50));
+    assert_eq!((call!(volume, 3, 1.0 => f32, null() => *const u8), one.wait(5)), (0, 100));
+    assert_eq!((call!(session, 5, wide("Test").as_ptr() => *const u16, null() => *const u8), one.wait(3)), (0, u32::from(b'T')));
+    assert_eq!(call!(session, 5, wide("").as_ptr() => *const u16, null() => *const u8), 0);
+    // Ein Strom läuft an und hält wieder.
+    let (mut client, mut format) = (0, null_mut::<u8>());
+    assert_eq!(call!(device, 3, &CLIENT => *const Guid, 1 => u32, 0 => Word, &mut client => *mut Word), 0);
+    assert_eq!(call!(client, 8, &mut format => *mut *mut u8), 0);
+    assert_eq!(call!(client, 3, 0 => u32, 0 => u32, 1_000_000 => i64, 0 => i64, format => *const u8, null() => *const Guid), 0);
+    CoTaskMemFree(format.cast());
+    assert_eq!((call!(client, 10), one.wait(8), call!(client, 11), one.wait(8)), (0, 2, 0, 1));
+    assert_eq!(call!(session, 11, own => Word), 0);
+    Sleep(50);
+    assert_eq!(one.count.load(SeqCst), 1);
+    one.heard[5].store(0, SeqCst);
+    assert_eq!(call!(volume, 3, 1.0 => f32, null() => *const u8), 0);
+    Sleep(300);
+    assert_eq!(one.heard[5].load(SeqCst), 0, "Nach dem Abmelden kommt nichts mehr");
+
+    // Die Lautstärke des ganzen Rechners
+    let one = hearer(hearer_whole as *const (), hearer_two as *const ());
+    let own = one as *const Hearer as Word;
+    assert_eq!((call!(whole, 3, 0 => Word), call!(whole, 4, 0 => Word), call!(whole, 4, other => Word)), (0x8007_0057, 0x8007_0057, 0));
+    assert_eq!((call!(whole, 3, own => Word), one.count.load(SeqCst)), (0, 2));
+    let mut level = 0f32;
+    assert_eq!(call!(whole, 9, &mut level => *mut f32), 0);
+    assert_eq!((call!(whole, 7, level => f32, reason.as_ptr() => *const u8), one.wait(3)), (0, 7));
+    assert_eq!(call!(whole, 4, own => Word), 0);
+    Sleep(50);
+    assert_eq!(one.count.load(SeqCst), 1);
+    for object in [client, volume, session, sessions, whole, device, devices] {
+        ::com::release(object.into());
+    }
 }
 /// Aufnehmen: Der Takt stimmt, und ohne Ja kommt nur Stille.
 unsafe fn listen() {
@@ -349,6 +480,7 @@ pub fn run() {
         assert_eq!(CoInitializeEx(0, 0), 0);
         modern();
         listen();
+        news();
         CoUninitialize();
         Sleep(100);
         older();

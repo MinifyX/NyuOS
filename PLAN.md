@@ -1746,7 +1746,7 @@ Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig
 2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten), fertig am 31.12.2026
 3. **Warten:** `CoWaitForMultipleHandles`. Fertig am 31.12.2026: `MsgWaitForMultipleObjectsEx`, `GetQueueStatus` und der ganze Vorrat an Threads (`CreateThreadpool` mit Gruppen, Vorrang und Dateien)
 4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetTimeFormat`, `GetNumberFormat`, `GetCurrencyFormat` und `GetCalendarInfo` kennen 60 Sprachen mit Land, fertig am 31.12.2026. Andere Kalender als der gregorianische fehlen, und die Oberfläche selbst gibt es nur auf Deutsch
-5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`. Fertig am 31.12.2026: `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
+5. **Meldungen:** `SHChangeNotify`. Fertig am 31.12.2026: Tongeräte, Lautstärke und die eigene Tonsitzung (`IMMNotificationClient`, `IAudioEndpointVolumeCallback`, `IAudioSessionEvents`), `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
 6. **Fehler abfangen:** `_set_se_translator`, `signal`, fertig am 31.12.2026
 7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`, fertig am 31.12.2026
 8. `mouse_event` und `keybd_event` brauchen erst eine Entscheidung, welche Programme Eingaben nachahmen dürfen

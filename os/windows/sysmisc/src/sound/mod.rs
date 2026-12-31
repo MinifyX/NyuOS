@@ -17,6 +17,7 @@ extern "system" {
     fn CreateThread(security: u64, stack: u64, entry: u64, argument: u64, flags: u32, id: *mut u32) -> u64;
     fn CreateEventW(security: u64, manual: i32, set: i32, name: *const u16) -> u64;
     fn SetEvent(event: u64) -> i32;
+    fn GetCurrentThreadId() -> u32;
     fn WaitForSingleObject(handle: u64, milliseconds: u32) -> u32;
     fn QueryPerformanceCounter(value: *mut nt::Full) -> i32;
     fn QueryPerformanceFrequency(value: *mut nt::Full) -> i32;

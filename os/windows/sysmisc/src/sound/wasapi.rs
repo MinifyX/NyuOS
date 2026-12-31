@@ -3,11 +3,14 @@
 //!
 //! Es gibt je Richtung ein Gerät, das Standardgerät: Lautsprecher und Mikrofon. Allein darf sie kein Programm benutzen.
 //! Alle Methoden stehen hier in der Breite des Programms, der Übersetzer für 32 Bit ist deshalb nirgends nötig.
+mod news;
+
 use super::{math::{exp, ln, sqrt}, *};
 use alloc::{boxed::Box, sync::{Arc, Weak}, vec, vec::Vec};
 use core::{ptr::null_mut, sync::atomic::{AtomicU32, Ordering::SeqCst}};
 use client::Mutex;
 use com::{guid, give, Guid, Table, INVALID, NOT_IMPLEMENTED, NO, NO_INTERFACE, NO_MEMORY, NULL_POINTER, OK, UNKNOWN};
+use news::{reason, say, Kind, News};
 use nt::Word;
 
 const NOT_READY: u32 = 0x8889_0001;
@@ -124,8 +127,14 @@ pub unsafe extern "system" fn NyuSoundDevices(kind: *const Guid, result: *mut u6
 type Plain = Object<()>;
 type Device = Object<u32>;
 static DEVICES_TABLE: Table<8> = Table([query::<()> as *const (), hold::<()> as *const (), release::<()> as *const (), devices_list as *const (),
-    devices_usual as *const (), devices_find as *const (), accept as *const (), accept as *const ()]);
-/// Meldungen: Es ändert sich nichts, wovon zu melden wäre.
+    devices_usual as *const (), devices_find as *const (), devices_listen as *const (), devices_leave as *const ()]);
+unsafe extern "system" fn devices_listen(_: *mut Plain, listener: Word) -> u32 {
+    news::listen(Kind::Device, listener)
+}
+unsafe extern "system" fn devices_leave(_: *mut Plain, listener: Word) -> u32 {
+    news::leave(Kind::Device, listener)
+}
+/// Leiser macht hier niemand etwas von selbst, davon gibt es nichts zu melden.
 unsafe extern "system" fn accept(_: *mut Plain, listener: Word) -> u32 {
     if listener == 0 { NULL_POINTER } else { OK }
 }
@@ -808,17 +817,28 @@ static TOGETHER_SIDES_TABLE: Table<8> = Table([query::<()> as *const (), hold::<
 unsafe extern "system" fn two(_: *mut Plain, count: *mut u32) -> u32 {
     put(count, 2)
 }
-unsafe extern "system" fn all_sides_set(_: *mut Plain, at: u32, level: f32, _reason: *const Guid) -> u32 {
-    if at > 1 || !is_level(level) { INVALID } else { change_together(|all| all.sides[at as usize] = level) }
+unsafe extern "system" fn all_sides_set(_: *mut Plain, at: u32, level: f32, why: *const Guid) -> u32 {
+    if at > 1 || !is_level(level) {
+        return INVALID;
+    }
+    change_together(|all| all.sides[at as usize] = level);
+    let sides = TOGETHER.lock().sides;
+    say(News::Sides(sides, at, reason(why)));
+    OK
 }
 unsafe extern "system" fn all_sides_get(_: *mut Plain, at: u32, level: *mut f32) -> u32 {
     if at > 1 { INVALID } else { put(level, TOGETHER.lock().sides[at as usize]) }
 }
-unsafe extern "system" fn all_sides_set_all(_: *mut Plain, count: u32, levels: *const [f32; 2], _reason: *const Guid) -> u32 {
+unsafe extern "system" fn all_sides_set_all(_: *mut Plain, count: u32, levels: *const [f32; 2], why: *const Guid) -> u32 {
     if levels.is_null() {
         return NULL_POINTER;
     }
-    if count != 2 || !(*levels).iter().copied().all(is_level) { INVALID } else { change_together(|all| all.sides = *levels) }
+    if count != 2 || !(*levels).iter().copied().all(is_level) {
+        return INVALID;
+    }
+    change_together(|all| all.sides = *levels);
+    say(News::Sides(*levels, u32::MAX, reason(why)));
+    OK
 }
 unsafe extern "system" fn all_sides_get_all(_: *mut Plain, count: u32, levels: *mut [f32; 2]) -> u32 {
     if count != 2 { INVALID } else { put(levels, TOGETHER.lock().sides) }
@@ -828,14 +848,27 @@ fn simple_volume() -> Word {
 }
 static SIMPLE_TABLE: Table<7> = Table([query::<()> as *const (), hold::<()> as *const (), release::<()> as *const (), simple_set as *const (), simple_get as *const (),
     simple_mute as *const (), simple_is_mute as *const ()]);
-unsafe extern "system" fn simple_set(_: *mut Plain, level: f32, _reason: *const Guid) -> u32 {
-    if is_level(level) { change_together(|all| all.loud = level) } else { INVALID }
+unsafe fn tell_simple(why: *const Guid) -> u32 {
+    let (loud, mute) = {
+        let all = TOGETHER.lock();
+        (all.loud, all.mute)
+    };
+    say(News::Simple(loud, mute, reason(why)));
+    OK
+}
+unsafe extern "system" fn simple_set(_: *mut Plain, level: f32, why: *const Guid) -> u32 {
+    if !is_level(level) {
+        return INVALID;
+    }
+    change_together(|all| all.loud = level);
+    tell_simple(why)
 }
 unsafe extern "system" fn simple_get(_: *mut Plain, level: *mut f32) -> u32 {
     put(level, TOGETHER.lock().loud)
 }
-unsafe extern "system" fn simple_mute(_: *mut Plain, mute: i32, _reason: *const Guid) -> u32 {
-    change_together(|all| all.mute = mute != 0)
+unsafe extern "system" fn simple_mute(_: *mut Plain, mute: i32, why: *const Guid) -> u32 {
+    change_together(|all| all.mute = mute != 0);
+    tell_simple(why)
 }
 unsafe extern "system" fn simple_is_mute(_: *mut Plain, mute: *mut i32) -> u32 {
     put(mute, TOGETHER.lock().mute.into())
@@ -846,13 +879,19 @@ fn session() -> Word {
     object(&SESSION_TABLE, &[SESSION, SESSION_2], ())
 }
 static SESSION_TABLE: Table<17> = Table([session_query as *const (), hold::<()> as *const (), release::<()> as *const (), session_state as *const (), session_name as *const (),
-    session_set_name as *const (), session_icon as *const (), session_set_icon as *const (), session_group as *const (), session_set_group as *const (), accept as *const (),
-    accept as *const (), session_id as *const (), session_id as *const (), session_process as *const (), session_is_system as *const (), session_ducking as *const ()]);
+    session_set_name as *const (), session_icon as *const (), session_set_icon as *const (), session_group as *const (), session_set_group as *const (), session_listen as *const (),
+    session_leave as *const (), session_id as *const (), session_id as *const (), session_process as *const (), session_is_system as *const (), session_ducking as *const ()]);
 unsafe extern "system" fn session_query(this: *mut Plain, kind: *const Guid, result: *mut Word) -> u32 {
     if !kind.is_null() && !result.is_null() && *kind == SIMPLE_VOLUME {
         return put(result, simple_volume());
     }
     query(this, kind, result)
+}
+unsafe extern "system" fn session_listen(_: *mut Plain, listener: Word) -> u32 {
+    news::listen(Kind::Session, listener)
+}
+unsafe extern "system" fn session_leave(_: *mut Plain, listener: Word) -> u32 {
+    news::leave(Kind::Session, listener)
 }
 unsafe extern "system" fn session_state(_: *mut Plain, state: *mut u32) -> u32 {
     let running = TOGETHER.lock().all.iter().filter_map(Weak::upgrade).any(|open| open.running.load(SeqCst) != 0);
@@ -862,32 +901,35 @@ unsafe extern "system" fn session_name(_: *mut Plain, result: *mut *mut u16) -> 
     let name = TOGETHER.lock().name.clone();
     give(&name, result)
 }
-unsafe extern "system" fn session_set_name(_: *mut Plain, name: *const u16, _reason: *const Guid) -> u32 {
+unsafe extern "system" fn session_set_name(_: *mut Plain, name: *const u16, why: *const Guid) -> u32 {
     if name.is_null() {
         return NULL_POINTER;
     }
     TOGETHER.lock().name = base::text::slice(name).to_vec();
+    say(News::Name(base::text::slice(name).iter().copied().chain([0]).collect(), reason(why)));
     OK
 }
 unsafe extern "system" fn session_icon(_: *mut Plain, result: *mut *mut u16) -> u32 {
     let icon = TOGETHER.lock().icon.clone();
     give(&icon, result)
 }
-unsafe extern "system" fn session_set_icon(_: *mut Plain, icon: *const u16, _reason: *const Guid) -> u32 {
+unsafe extern "system" fn session_set_icon(_: *mut Plain, icon: *const u16, why: *const Guid) -> u32 {
     if icon.is_null() {
         return NULL_POINTER;
     }
     TOGETHER.lock().icon = base::text::slice(icon).to_vec();
+    say(News::Icon(base::text::slice(icon).iter().copied().chain([0]).collect(), reason(why)));
     OK
 }
 unsafe extern "system" fn session_group(_: *mut Plain, group: *mut Guid) -> u32 {
     put(group, TOGETHER.lock().group)
 }
-unsafe extern "system" fn session_set_group(_: *mut Plain, group: *const Guid, _reason: *const Guid) -> u32 {
+unsafe extern "system" fn session_set_group(_: *mut Plain, group: *const Guid, why: *const Guid) -> u32 {
     if group.is_null() {
         return NULL_POINTER;
     }
     TOGETHER.lock().group = *group;
+    say(News::Group(*group, reason(why)));
     OK
 }
 unsafe extern "system" fn session_id(_: *mut Plain, result: *mut *mut u16) -> u32 {
@@ -904,12 +946,18 @@ unsafe extern "system" fn session_ducking(_: *mut Plain, _off: i32) -> u32 {
     OK
 }
 static MANAGER_TABLE: Table<10> = Table([query::<()> as *const (), hold::<()> as *const (), release::<()> as *const (), manager_session as *const (), manager_volume as *const (),
-    manager_list as *const (), accept as *const (), accept as *const (), manager_ducking as *const (), accept as *const ()]);
+    manager_list as *const (), manager_listen as *const (), manager_leave as *const (), manager_ducking as *const (), accept as *const ()]);
 unsafe extern "system" fn manager_session(_: *mut Plain, _id: *const Guid, _flags: u32, result: *mut Word) -> u32 {
     if result.is_null() { NULL_POINTER } else { put(result, session()) }
 }
 unsafe extern "system" fn manager_volume(_: *mut Plain, _id: *const Guid, _flags: u32, result: *mut Word) -> u32 {
     if result.is_null() { NULL_POINTER } else { put(result, simple_volume()) }
+}
+unsafe extern "system" fn manager_listen(_: *mut Plain, listener: Word) -> u32 {
+    news::listen(Kind::Made, listener)
+}
+unsafe extern "system" fn manager_leave(_: *mut Plain, listener: Word) -> u32 {
+    news::leave(Kind::Made, listener)
 }
 /// Nur die eigene: Was andere Programme spielen, geht dieses hier nichts an.
 unsafe extern "system" fn manager_list(_: *mut Plain, result: *mut Word) -> u32 {
@@ -940,12 +988,16 @@ unsafe fn level(flow: u32) -> f64 {
     }
     sqrt(f64::from(whole().loud) / f64::from(SOUND_FULL))
 }
-unsafe fn set_level(flow: u32, level: f64) -> u32 {
+unsafe fn set_level(flow: u32, level: f64, why: *const Guid) -> u32 {
     if flow == CAPTURES {
         return OK;
     }
     let status = NyuControlSound(0, SOUND_LOUD, (level * level * f64::from(SOUND_FULL) + 0.5) as u64);
-    if status == Status::SUCCESS { OK } else { 0x8007_0005 }
+    if status != Status::SUCCESS {
+        return 0x8007_0005;
+    }
+    say(News::Loud(reason(why)));
+    OK
 }
 /// Leiseste und lauteste Stufe in Dezibel
 const RANGE: (f32, f32) = (-65.25, 0.0);
@@ -956,21 +1008,27 @@ fn decibels(level: f64) -> f32 {
 fn from_decibels(value: f32) -> f64 {
     if value <= RANGE.0 { 0.0 } else { exp(f64::from(value) * core::f64::consts::LN_10 / 40.0) }
 }
-static WHOLE_TABLE: Table<22> = Table([query::<u32> as *const (), hold::<u32> as *const (), release::<u32> as *const (), listen as *const (), listen as *const (), two_sides as *const (),
+static WHOLE_TABLE: Table<22> = Table([query::<u32> as *const (), hold::<u32> as *const (), release::<u32> as *const (), whole_listen as *const (), whole_leave as *const (), two_sides as *const (),
     whole_set_decibels as *const (), whole_set as *const (), whole_decibels as *const (), whole_get as *const (), whole_set_side_decibels as *const (), whole_set_side as *const (),
     whole_side_decibels as *const (), whole_side as *const (), whole_mute as *const (), whole_is_mute as *const (), whole_step as *const (), whole_up as *const (),
     whole_down as *const (), whole_hardware as *const (), whole_range as *const (), whole_side_range as *const ()]);
 unsafe extern "system" fn two_sides(_: *mut Device, count: *mut u32) -> u32 {
     put(count, 2)
 }
-unsafe extern "system" fn listen(_: *mut Device, listener: Word) -> u32 {
-    if listener == 0 { NULL_POINTER } else { OK }
+fn whole_kind(flow: u32) -> Kind {
+    if flow == CAPTURES { Kind::Hush } else { Kind::Loud }
 }
-unsafe extern "system" fn whole_set_decibels(this: *mut Device, value: f32, _reason: *const Guid) -> u32 {
-    if (RANGE.0..=RANGE.1).contains(&value) { set_level((*this).inner, from_decibels(value)) } else { INVALID }
+unsafe extern "system" fn whole_listen(this: *mut Device, listener: Word) -> u32 {
+    news::listen(whole_kind((*this).inner), listener)
 }
-unsafe extern "system" fn whole_set(this: *mut Device, value: f32, _reason: *const Guid) -> u32 {
-    if is_level(value) { set_level((*this).inner, value.into()) } else { INVALID }
+unsafe extern "system" fn whole_leave(this: *mut Device, listener: Word) -> u32 {
+    news::leave(whole_kind((*this).inner), listener)
+}
+unsafe extern "system" fn whole_set_decibels(this: *mut Device, value: f32, why: *const Guid) -> u32 {
+    if (RANGE.0..=RANGE.1).contains(&value) { set_level((*this).inner, from_decibels(value), why) } else { INVALID }
+}
+unsafe extern "system" fn whole_set(this: *mut Device, value: f32, why: *const Guid) -> u32 {
+    if is_level(value) { set_level((*this).inner, value.into(), why) } else { INVALID }
 }
 unsafe extern "system" fn whole_decibels(this: *mut Device, value: *mut f32) -> u32 {
     put(value, decibels(level((*this).inner)))
@@ -991,12 +1049,16 @@ unsafe extern "system" fn whole_side_decibels(this: *mut Device, side: u32, valu
 unsafe extern "system" fn whole_side(this: *mut Device, side: u32, value: *mut f32) -> u32 {
     if side > 1 { INVALID } else { whole_get(this, value) }
 }
-unsafe extern "system" fn whole_mute(this: *mut Device, mute: i32, _reason: *const Guid) -> u32 {
+unsafe extern "system" fn whole_mute(this: *mut Device, mute: i32, why: *const Guid) -> u32 {
     // Stumm macht das Mikrofon nur, wer davor sitzt.
     if (*this).inner == CAPTURES || (whole().mute != 0) == (mute != 0) {
         return NO;
     }
-    if NyuControlSound(0, SOUND_MUTE, (mute != 0).into()) == Status::SUCCESS { OK } else { 0x8007_0005 }
+    if NyuControlSound(0, SOUND_MUTE, (mute != 0).into()) != Status::SUCCESS {
+        return 0x8007_0005;
+    }
+    say(News::Loud(reason(why)));
+    OK
 }
 unsafe extern "system" fn whole_is_mute(this: *mut Device, mute: *mut i32) -> u32 {
     put(mute, if (*this).inner == CAPTURES { 0 } else { whole().mute as i32 })
@@ -1009,11 +1071,11 @@ unsafe extern "system" fn whole_step(this: *mut Device, step: *mut u32, count: *
     }
     OK
 }
-unsafe extern "system" fn whole_up(this: *mut Device, _reason: *const Guid) -> u32 {
-    set_level((*this).inner, (level((*this).inner) + STEP).min(1.0))
+unsafe extern "system" fn whole_up(this: *mut Device, why: *const Guid) -> u32 {
+    set_level((*this).inner, (level((*this).inner) + STEP).min(1.0), why)
 }
-unsafe extern "system" fn whole_down(this: *mut Device, _reason: *const Guid) -> u32 {
-    set_level((*this).inner, (level((*this).inner) - STEP).max(0.0))
+unsafe extern "system" fn whole_down(this: *mut Device, why: *const Guid) -> u32 {
+    set_level((*this).inner, (level((*this).inner) - STEP).max(0.0), why)
 }
 unsafe extern "system" fn whole_hardware(_: *mut Device, support: *mut u32) -> u32 {
     put(support, 0)
