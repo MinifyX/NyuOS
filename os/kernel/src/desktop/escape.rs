@@ -481,28 +481,28 @@ impl Terminal {
 
 /// Spalten, Zeilen und Schreibstelle
 pub fn size(tab: Option<u32>) -> (u32, u32, u32, u32) {
-    DESKTOP.lock().as_mut().and_then(|desktop| desktop.console.of(tab)).map_or((80, 25, 0, 0), |terminal|
+    DESKTOP.lock().as_mut().and_then(|desktop| desktop.terminal(tab)).map_or((80, 25, 0, 0), |terminal|
         (terminal.columns as u32, terminal.rows as u32, terminal.x.min(terminal.columns - 1) as u32, terminal.y as u32))
 }
 /// Ausgabe eines Programms mit Steuerfolgen. Ein Zeichen darf nicht auf zwei Aufrufe verteilt sein, eine Folge schon.
 pub fn control(process: &Process, bytes: &[u8], only_down: bool) {
-    with(|desktop| if let Some(terminal) = desktop.console.of(process.tab()) {
+    with(|desktop| if let Some(terminal) = desktop.terminal(process.tab()) {
         if let Some(name) = terminal.control(process.id, bytes, only_down) {
             terminal.name = name;
-            desktop.name_console();
+            desktop.each_console(super::Desktop::name_console);
         }
     });
 }
 /// Dieses Programm schreibt keine Steuerfolgen mehr. Was es eingestellt hat, gilt nicht mehr.
 pub fn ended(process: &Process) {
     let is_guest = |terminal: &Terminal| terminal.guest.as_ref().is_some_and(|guest| guest.process == process.id);
-    if !DESKTOP.lock().as_mut().and_then(|desktop| desktop.console.of(process.tab())).is_some_and(|terminal| is_guest(terminal)) {
+    if !DESKTOP.lock().as_mut().and_then(|desktop| desktop.terminal(process.tab())).is_some_and(|terminal| is_guest(terminal)) {
         return;
     }
-    with(|desktop| if let Some(terminal) = desktop.console.of(process.tab()).filter(|terminal| is_guest(terminal)) {
+    with(|desktop| if let Some(terminal) = desktop.terminal(process.tab()).filter(|terminal| is_guest(terminal)) {
         terminal.leave();
         terminal.name.clear();
-        desktop.name_console();
+        desktop.each_console(super::Desktop::name_console);
     });
 }
 

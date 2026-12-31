@@ -170,42 +170,41 @@ struct Known {
     page: Option<&'static str>,
     program: &'static str,
     title: &'static str,
-    windows: &'static str,
     ask: &'static str,
 }
 const CENTER: &str = r"C:\Programme\Admin Center.exe";
 const KNOWN: [Known; 18] = {
-    const fn program(names: &'static [&'static str], program: &'static str, title: &'static str, windows: &'static str, ask: &'static str) -> Known {
-        Known { names, page: None, program, title, windows, ask }
+    const fn program(names: &'static [&'static str], program: &'static str, title: &'static str, ask: &'static str) -> Known {
+        Known { names, page: None, program, title, ask }
     }
-    const fn page(names: &'static [&'static str], page: &'static str, program: &'static str, title: &'static str, windows: &'static str, ask: &'static str) -> Known {
-        Known { names, page: Some(page), program, title, windows, ask }
+    const fn page(names: &'static [&'static str], page: &'static str, program: &'static str, title: &'static str, ask: &'static str) -> Known {
+        Known { names, page: Some(page), program, title, ask }
     }
     [
-        program(&["taskmgr"], MONITOR, "Systemmonitor", "Task-Manager", "den Systemmonitor"),
-        program(&["resmon", "perfmon"], MONITOR, "Systemmonitor", "Ressourcenmonitor", "den Systemmonitor"),
-        program(&["control"], SETTINGS, "Einstellungen", "Systemsteuerung", "die Einstellungen"),
-        program(&["explorer"], FILES, "Dateien", "Explorer", "„Dateien“"),
-        program(&["cleanmgr"], r"C:\Programme\Speicherplatz.exe", "Speicherplatz", "Datenträgerbereinigung", "„Speicherplatz“"),
-        page(&["ncpa.cpl"], "ms-settings:network-ethernet", SETTINGS, "Einstellungen › Netzwerk", "Netzwerkverbindungen", "die Netzwerkadapter"),
-        page(&["desk.cpl"], "ms-settings:display", SETTINGS, "Einstellungen › Bildschirm", "Anzeige", "die Bildschirmeinstellungen"),
-        page(&["timedate.cpl"], "ms-settings:dateandtime", SETTINGS, "Einstellungen › Datum und Uhrzeit", "Datum und Uhrzeit", "Datum und Uhrzeit"),
-        page(&["powercfg.cpl"], "ms-settings:powersleep", SETTINGS, "Einstellungen › Energie", "Energieoptionen", "die Energieeinstellungen"),
-        page(&["devmgmt.msc"], r"C:\Windows\System32\devmgmt.msc", CENTER, "Admin Center › Geräte", "Geräte-Manager", "die Geräte"),
-        page(&["services.msc"], r"C:\Windows\System32\services.msc", CENTER, "Admin Center › Dienste", "Dienste", "die Dienste"),
-        page(&["eventvwr.msc", "eventvwr"], r"C:\Windows\System32\eventvwr.msc", CENTER, "Admin Center › Ereignisse", "Ereignisanzeige", "die Ereignisse"),
-        page(&["lusrmgr.msc"], r"C:\Windows\System32\lusrmgr.msc", CENTER, "Admin Center › Benutzer", "Lokale Benutzer und Gruppen", "die Benutzer"),
-        page(&["taskschd.msc"], r"C:\Windows\System32\taskschd.msc", CENTER, "Admin Center › Aufgabenplaner", "Aufgabenplanung", "den Aufgabenplaner"),
-        page(&["systempropertiesadvanced", "sysdm.cpl"], "ms-settings:nyu-1007", CENTER, "Admin Center › Umgebungsvariablen", "Erweiterte Systemeigenschaften", "die Umgebungsvariablen"),
-        page(&["hosts"], "ms-settings:nyu-1008", CENTER, "Admin Center › Hosts-Datei", "Hosts-Datei", "die Hosts-Datei"),
-        page(&["regedit", "regedt32"], "ms-settings:nyu-1009", CENTER, "Admin Center › Registrierung", "Registrierungs-Editor", "die Registrierung"),
-        page(&["wf.msc", "firewall.cpl"], r"C:\Windows\System32\wf.msc", CENTER, "Admin Center › Firewall", "Windows Defender Firewall", "die Firewall"),
+        program(&["taskmgr"], MONITOR, "Systemmonitor", "den Systemmonitor"),
+        program(&["resmon", "perfmon"], MONITOR, "Systemmonitor", "den Systemmonitor"),
+        program(&["control"], SETTINGS, "Einstellungen", "die Einstellungen"),
+        program(&["explorer"], FILES, "Dateien", "„Dateien“"),
+        program(&["cleanmgr"], r"C:\Programme\Speicherplatz.exe", "Speicherplatz", "„Speicherplatz“"),
+        page(&["ncpa.cpl"], "ms-settings:network-ethernet", SETTINGS, "Einstellungen › Netzwerk", "die Netzwerkadapter"),
+        page(&["desk.cpl"], "ms-settings:display", SETTINGS, "Einstellungen › Bildschirm", "die Bildschirmeinstellungen"),
+        page(&["timedate.cpl"], "ms-settings:dateandtime", SETTINGS, "Einstellungen › Datum und Uhrzeit", "Datum und Uhrzeit"),
+        page(&["powercfg.cpl"], "ms-settings:powersleep", SETTINGS, "Einstellungen › Energie", "die Energieeinstellungen"),
+        page(&["devmgmt.msc"], r"C:\Windows\System32\devmgmt.msc", CENTER, "Admin Center › Geräte", "die Geräte"),
+        page(&["services.msc"], r"C:\Windows\System32\services.msc", CENTER, "Admin Center › Dienste", "die Dienste"),
+        page(&["eventvwr.msc", "eventvwr"], r"C:\Windows\System32\eventvwr.msc", CENTER, "Admin Center › Ereignisse", "die Ereignisse"),
+        page(&["lusrmgr.msc"], r"C:\Windows\System32\lusrmgr.msc", CENTER, "Admin Center › Benutzer", "die Benutzer"),
+        page(&["taskschd.msc"], r"C:\Windows\System32\taskschd.msc", CENTER, "Admin Center › Aufgabenplaner", "den Aufgabenplaner"),
+        page(&["systempropertiesadvanced", "sysdm.cpl"], "ms-settings:nyu-1007", CENTER, "Admin Center › Umgebungsvariablen", "die Umgebungsvariablen"),
+        page(&["hosts"], "ms-settings:nyu-1008", CENTER, "Admin Center › Hosts-Datei", "die Hosts-Datei"),
+        page(&["regedit", "regedt32"], "ms-settings:nyu-1009", CENTER, "Admin Center › Registrierung", "die Registrierung"),
+        page(&["wf.msc", "firewall.cpl"], r"C:\Windows\System32\wf.msc", CENTER, "Admin Center › Firewall", "die Firewall"),
     ]
 };
 impl Known {
     fn found(&self) -> Found {
-        let last = self.title.rsplit(" › ").next().unwrap_or(self.title);
-        let about = if last == self.windows { "Öffnet diesen Bereich".into() } else { format!("Heißt unter Windows {}", self.windows) };
+        let file = self.program.rsplit('\\').next().and_then(|file| file.strip_suffix(".exe")).unwrap_or(self.program);
+        let about = if self.page.is_some() { "Öffnet diesen Bereich" } else { super::start::groups::guess(file, "").1 }.into();
         let go = self.page.map_or_else(|| Go::Program(self.program.into(), String::new()), |page| Go::Open(page.into()));
         Found { icon: Icon::Program(self.program.into()), title: self.title.into(), about, go, harmless: false }
     }

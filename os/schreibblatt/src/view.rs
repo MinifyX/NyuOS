@@ -2,7 +2,7 @@
 //! Zeichnet das ganze Fenster und merkt sich dabei, wo man klicken kann.
 use crate::{card, field::Field, page::{Op, LINK}, sheet::{self, chip_width, flow, Places, BAR, FIELD, FIELD_ROW, STATUS, TOOLS}, state::{Act, Focus, Menu, Question, State, Which}};
 use alloc::{format, string::String, vec::Vec};
-use grafik::{is_dark, mix, plate::{plate, Shadow, Tint}, readable, glowing, sign::{self, drawn, Stroke}, tabs::Button, theme::*, tone, Canvas, Color, Font, Rect, Surface, TextCache, BOLD, CONSOLE, NORMAL};
+use grafik::{is_dark, mix, plate::{plate, Shadow, Tint}, readable, glowing, sign::{self, drawn, Stroke}, tabs::Button, theme::*, tone, Canvas, Color, Font, Rect, Scale, Surface, TextCache, BOLD, CONSOLE, NORMAL};
 use schreibwerk::colors::{self, Ink, Language};
 
 const UNDO: &[Stroke] = &[Stroke::Line(&[(72, 42), (40, 74), (72, 106)]), Stroke::Line(&[(40, 74), (122, 74)]), Stroke::Arc((122, 109), 35, 0, 180), Stroke::Line(&[(122, 144), (84, 144)])];
@@ -193,6 +193,52 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
     state.hits = ui.hits;
 }
 
+/// Abstand zwischen zwei Tabs
+pub const GAP: i32 = 3;
+/// Anfang und Breite jedes Tabs, und wo Platz für sie ist
+pub fn strip(state: &State) -> (Vec<(i32, i32)>, Rect) {
+    let natural: Vec<i32> = state.tabs.iter().map(|tab| BOLD.width(&tab.name, 13) + 50).collect();
+    let (left, room) = (49, sheet::places(state).width - 114 - 40 - 49);
+    let sum = |most: i32| natural.iter().map(|wide| wide.clamp(&64, &most) + GAP).sum::<i32>();
+    // Wird es eng, geben zuerst die breitesten Tabs Platz ab.
+    let most = (64..=320).rev().find(|most| sum(*most) <= room).unwrap_or(64);
+    let widths: Vec<i32> = natural.iter().map(|wide| *wide.clamp(&64, &most)).collect();
+    let start: i32 = widths[..state.active].iter().map(|wide| wide + GAP).sum();
+    let mut x = left - (start + widths[state.active] - room).max(0);
+    let places = widths.into_iter().map(|wide| {
+        x += wide + GAP;
+        (x - wide - GAP, wide)
+    }).collect();
+    (places, Rect::new(left - 4, 0, left + room.max(0), BAR))
+}
+/// So hängt ein herausgezogener Tab am Zeiger. Jeder Punkt ist mit seiner Deckkraft malgenommen, dazu Breite, Höhe und die Ecke ab dem Zeiger.
+pub fn loose(state: &State, title: &str, scale: Scale, cache: &mut TextCache) -> Option<(Vec<u32>, (i32, i32), (i32, i32))> {
+    const ROOM: i32 = 20;
+    let place = Rect::sized(ROOM, ROOM, 236, 52);
+    let mut draw = |back: u32| {
+        let mut image = Surface::scaled(place.right + ROOM, place.bottom + ROOM, scale, back)?;
+        let mut canvas = Canvas::new(&mut image);
+        let fill = readable(state.tint.unwrap_or(0x2373bd));
+        let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: None, down: None, fill, link: fill, sheet: tone(SURFACE) };
+        ui.plate(&place, 12, (tone(SURFACE), 255), (tone(BORDER), 255), Some(Shadow { color: 0x1b1a1f, alpha: 90, blur: 14, down: 5 }));
+        let icon = Rect::sized(place.left + 12, place.top + 11, 30, 30);
+        ui.plate(&icon, 8, (0x2f8fe0, 255), (0x1f78c4, 255), None);
+        ui.sign(SHEET, &icon, 22, WHITE);
+        for (font, text, top, color) in [(&BOLD, title, 9, INK), (&NORMAL, "Neues Fenster", 27, MUTED)] {
+            ui.within(font, 13, place.left + 53, &Rect::sized(place.left + 53, place.top + top, place.width() - 66, 17), place.width() - 66, text, tone(color));
+        }
+        Some(image)
+    };
+    // Vor Schwarz steht jede Farbe schon mit ihrer Deckkraft malgenommen da, und wie viel vor Weiß heller ist, scheint durch.
+    let (dark, light) = (draw(0)?, draw(0xff_ffff)?);
+    let size = (dark.bounds().right, dark.bounds().bottom);
+    let mut all = Vec::with_capacity(size.0 as usize * size.1 as usize);
+    for y in 0..size.1 {
+        all.extend(dark.read(y).iter().zip(light.read(y)).map(|(dark, light)| dark & 0xff_ffff | (255 - (light & 255).saturating_sub(dark & 255)) << 24));
+    }
+    Some((all, size, (-ROOM - 24, -ROOM - 18)))
+}
+
 fn title(ui: &mut Ui, state: &State, places: &Places) {
     let icon = Rect::sized(15, 11, 24, 24);
     ui.plate(&icon, 7, (0x2f8fe0, 255), (0x1f78c4, 255), Some(Shadow { color: 0x2f8fe0, alpha: 80, blur: 6, down: 2 }));
@@ -203,22 +249,15 @@ fn title(ui: &mut Ui, state: &State, places: &Places) {
         button.draw(ui.canvas, state.maximized, &area, button.color(state.front || ui.hot == Some(act)));
         ui.hit(area, act);
     }
-    let natural: Vec<i32> = state.tabs.iter().map(|tab| BOLD.width(&tab.name, 13) + 50).collect();
-    let (left, room) = (49, places.width - 114 - 40 - 49);
-    let sum = |most: i32| natural.iter().map(|wide| wide.clamp(&64, &most) + 3).sum::<i32>();
-    // Wird es eng, geben zuerst die breitesten Tabs Platz ab.
-    let most = (64..=320).rev().find(|most| sum(*most) <= room).unwrap_or(64);
-    let widths: Vec<i32> = natural.iter().map(|wide| *wide.clamp(&64, &most)).collect();
-    let start: i32 = widths[..state.active].iter().map(|wide| wide + 3).sum();
-    let shift = (start + widths[state.active] - room).max(0);
-    let view = Rect::new(left - 4, 0, left + room.max(0), BAR);
-    let mut x = left - shift;
-    for (at, tab) in state.tabs.iter().enumerate() {
-        let area = Rect::sized(x, 7, widths[at], 32);
-        x = area.right + 3;
-        if area.left < view.left || area.right > view.right + 2 {
+    let (tabs, view) = strip(state);
+    // Der vordere kommt zuletzt, beim Ziehen liegt er über den anderen.
+    let order = (0..tabs.len()).filter(|&at| at != state.active).chain([state.active]);
+    for at in order.filter(|&at| !state.shift.is_out(at)) {
+        let (tab, (left, width)) = (&state.tabs[at], tabs[at]);
+        if left < view.left || left + width > view.right + 2 {
             continue;
         }
+        let area = Rect::sized(state.shift.left(at, left), 7, width, 32);
         let (active, act, close) = (at == state.active, Act::Tab(at), Act::CloseTab(at));
         if active {
             let back = if state.dark { tone(ELEVATED) } else { tone(SURFACE) };
@@ -239,6 +278,10 @@ fn title(ui: &mut Ui, state: &State, places: &Places) {
         }
         ui.hit(cross, close);
     }
+    // Das Plus steht hinter dem letzten Tab und geht mit ihm mit, nur nicht mit einem gezogenen.
+    let (last, held) = (tabs.len() - 1, state.shift.held());
+    let at = if held == Some(last) && state.shift.pulled() && last > 0 { last - 1 } else { last };
+    let x = if held == Some(at) { tabs[at].0 } else { state.shift.left(at, tabs[at].0) } + tabs[at].1 + GAP;
     ui.tool(sign::PLUS, Rect::sized((x + 2).min(view.right + 4), 8, 30, 30), Act::New, true);
 }
 

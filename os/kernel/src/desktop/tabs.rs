@@ -2,20 +2,22 @@
 //! Tabs der Konsole in ihrer Titelleiste, wie beim Windows Terminal. Die Leiste zeichnet `grafik::tabs`, die Eingabe steht in `input`.
 use super::{terminal::Terminal, *};
 use crate::input::Tab;
-use grafik::{sign::{sign, Stroke}, tabs, Canvas, Color};
+use grafik::{shift::{Shift, SURE}, sign::{sign, Stroke}, tabs, Canvas, Color, Scale, Surface};
 
 /// Farbe des Rands um das dunkle Fenster
 pub const EDGE: Color = 0x3a3842;
+/// So viele Tabs gibt es höchstens, alle Fenster zusammen.
 const MOST: usize = 16;
 const BUTTONS: &[Button] = &[Button::Close, Button::Maximize, Button::Minimize];
-/// Erst ab hier zieht die Maus einen Tab.
-const SURE: i32 = 5;
+/// Der herausgezogene Tab am Zeiger
+const CARD: (i32, i32) = (236, 52);
 const ICON: &[Stroke] = &[Stroke::Line(&[(50, 75), (79, 100), (50, 125)]), Stroke::Line(&[(100, 133), (146, 133)])];
 const _: () = assert!(TAB_BAR == tabs::HEIGHT);
 
 /// Neue Tabs, die noch niemand bedient. Einen Thread starten geht nicht, solange der Schreibtisch gesperrt ist.
 static NEW: Mutex<Vec<Arc<Tab>>> = Mutex::new(Vec::new());
 
+/// Ein Fenster der Konsole. Das zuletzt benutzte steht in `Desktop::console`, die übrigen in `Desktop::consoles`.
 #[derive(Default)]
 pub struct Console {
     pub window: u32,
@@ -23,6 +25,7 @@ pub struct Console {
     pub terminals: Vec<Terminal>,
     pub at: usize,
     pub scroll: i32,
+    pub shift: Shift,
     /// Meldungen des Systems und von Programmen ohne Tab. Zu sehen sind sie erst, wenn jemand danach fragt.
     pub log: String,
 }
@@ -32,9 +35,8 @@ impl Console {
     pub fn front(&mut self) -> Option<&mut Terminal> {
         self.terminals.get_mut(self.at)
     }
-    /// Dieser Tab. Ist er schon zu, gibt es ihn nicht mehr, und wer in keinem läuft, hat auch keinen.
-    pub fn of(&mut self, tab: Option<u32>) -> Option<&mut Terminal> {
-        self.terminals.iter_mut().find(|terminal| Some(terminal.tab.number) == tab)
+    fn strip(&self, width: i32) -> tabs::Strip {
+        tabs::Strip::new(width, self.terminals.len(), self.at, self.scroll, true, BUTTONS)
     }
     /// Merkt sich, was das System meldet. Vom Ältesten fällt weg, was nicht mehr hineinpasst.
     pub fn note(&mut self, text: &str) {
@@ -55,13 +57,76 @@ fn label(terminal: &Terminal) -> String {
 
 impl Desktop {
     pub fn strip(&self, width: i32) -> tabs::Strip {
-        tabs::Strip::new(width, self.console.terminals.len(), self.console.at, self.console.scroll, true, BUTTONS)
+        self.console.strip(width)
+    }
+    /// Das Fenster der Konsole mit dieser Nummer
+    fn console_of(&self, id: u32) -> Option<&Console> {
+        core::iter::once(&self.console).chain(&self.consoles).find(|console| console.window == id)
+    }
+    pub fn is_console(&self, id: u32) -> bool {
+        self.console_of(id).is_some()
+    }
+    fn console_count(&self) -> usize {
+        self.console.terminals.len() + self.consoles.iter().map(|console| console.terminals.len()).sum::<usize>()
+    }
+    /// Dieser Tab, egal in welchem Fenster. Ist er schon zu, gibt es ihn nicht mehr, und wer in keinem läuft, hat auch keinen.
+    pub fn terminal(&mut self, tab: Option<u32>) -> Option<&mut Terminal> {
+        core::iter::once(&mut self.console).chain(&mut self.consoles).flat_map(|console| &mut console.terminals).find(|terminal| Some(terminal.tab.number) == tab)
+    }
+    fn swap_console(&mut self, id: u32) {
+        if let Some(other) = self.consoles.iter_mut().find(|console| console.window == id) {
+            core::mem::swap(&mut self.console, other);
+            // Die Meldungen gehören zu keinem Fenster.
+            core::mem::swap(&mut self.console.log, &mut other.log);
+        }
+    }
+    /// Was man tippt, geht ab jetzt an dieses Fenster der Konsole.
+    pub fn turn_console(&mut self, id: u32) {
+        if self.console.window != id && self.is_console(id) {
+            self.swap_console(id);
+            if let Some(terminal) = self.console.front() {
+                input::set_front(&terminal.tab);
+            }
+        }
+    }
+    /// Führt es für dieses Fenster aus, vorn bleibt, was vorn war.
+    pub fn with_console(&mut self, id: u32, work: impl FnOnce(&mut Self)) {
+        let before = self.console.window;
+        self.turn_console(id);
+        work(self);
+        self.turn_console(before);
+    }
+    /// Dasselbe für das Fenster mit diesem Tab, dazu seine Stelle darin
+    pub fn with_tab(&mut self, tab: u32, work: impl FnOnce(&mut Self, usize)) {
+        let place = |console: &Console| console.terminals.iter().position(|terminal| terminal.tab.number == tab).map(|at| (console.window, at));
+        if let Some((id, at)) = core::iter::once(&self.console).chain(&self.consoles).find_map(place) {
+            self.with_console(id, |own| work(own, at));
+        }
+    }
+    /// Alle Fenster der Konsole nacheinander
+    pub fn each_console(&mut self, mut work: impl FnMut(&mut Self)) {
+        let all: Vec<u32> = self.consoles.iter().map(|console| console.window).chain([self.console.window]).collect();
+        all.into_iter().for_each(|id| self.with_console(id, &mut work));
+    }
+    /// Gibt es noch ein anderes, ist dieses samt seinen Tabs weg. Das letzte verschwindet nur, was darin läuft, läuft weiter.
+    pub fn close_console(&mut self, id: u32) {
+        if self.consoles.is_empty() {
+            return self.hide(id, VISIBLE | MINIMIZED, 0);
+        }
+        if id == self.console.window {
+            let next = self.windows.iter().rev().map(|window| window.id).find(|&other| other != id && self.is_console(other));
+            self.turn_console(next.unwrap_or(self.consoles[0].window));
+        }
+        if let Some(at) = self.consoles.iter().position(|console| console.window == id) {
+            self.consoles.remove(at).terminals.iter().for_each(|terminal| terminal.tab.close());
+            self.remove(id);
+        }
     }
     pub fn hit_strip(&self, window: &Window, x: i32, y: i32) -> Option<Strip> {
         if !window.has(TABS) {
             return None;
         }
-        self.strip(window.frame.width()).hit(x - window.frame.left, y - window.frame.top)
+        self.console_of(window.id)?.strip(window.frame.width()).hit(x - window.frame.left, y - window.frame.top)
     }
     pub fn console_frame(&self) -> Rect {
         self.find(self.console.window).map_or(Rect::default(), |window| window.frame)
@@ -97,7 +162,7 @@ impl Desktop {
     }
     /// `typed` steht schon in der Zeile.
     pub fn new_tab(&mut self, admin: bool, typed: &str) {
-        let Some(window) = self.find(self.console.window).filter(|_| self.console.terminals.len() < MOST) else { return };
+        let Some(window) = self.find(self.console.window).filter(|_| self.console_count() < MOST) else { return };
         let (client, tab) = (window.client(), Tab::new(admin));
         tab.type_text(typed);
         tab.open();
@@ -164,6 +229,9 @@ impl Desktop {
         if self.console.terminals.len() == 1 {
             return self.close(self.console.window);
         }
+        if matches!(self.drag, Some(Drag::Strip(..))) {
+            self.end_drag();
+        }
         self.console.terminals.remove(at).tab.close();
         let front = self.console.at;
         self.show_tab(if front > at { front - 1 } else { front.min(self.console.terminals.len() - 1) });
@@ -182,23 +250,110 @@ impl Desktop {
         if let Strip::Tab(at) = strip {
             self.show_tab(at);
         }
-        self.drag = Some(Drag::Strip(strip, self.pointer.0, false));
+        self.drag = Some(Drag::Strip(strip, self.pointer, false));
         self.damage_title(self.console.window);
     }
-    pub fn drag_strip(&mut self, strip: Strip, from: i32, moves: bool) {
-        let x = self.pointer.0;
-        if !matches!(strip, Strip::Tab(_)) || !moves && (x - from).abs() < SURE {
+    pub fn drag_strip(&mut self, strip: Strip, from: (i32, i32), moves: bool) {
+        let (x, y) = self.pointer;
+        if !matches!(strip, Strip::Tab(_)) || !moves && (x - from.0).abs().max((y - from.1).abs()) < SURE {
             return;
         }
         self.drag = Some(Drag::Strip(strip, from, true));
         let frame = self.console_frame();
-        let to = self.strip(frame.width()).slot(x - frame.left);
-        if to != self.console.at && to < self.console.terminals.len() {
-            let terminal = self.console.terminals.remove(self.console.at);
+        let (at, was_out) = (self.console.at, self.console.shift.pulled());
+        let to = self.strip(frame.width()).drag(&mut self.console.shift, at, from.0 - frame.left, (x - frame.left, y - frame.top), time::now() / MILLISECOND);
+        if to != at && to < self.console.terminals.len() {
+            let terminal = self.console.terminals.remove(at);
             self.console.terminals.insert(to, terminal);
             self.console.at = to;
+        }
+        self.damage_title(self.console.window);
+        match self.console.shift.pulled() {
+            true if !was_out => {
+                let scale = self.find(self.console.window).map_or(Scale::ONE, |window| window.scale);
+                let image = self.console.front().map(|terminal| notice::plain(&label(terminal))).and_then(|title| self.tab_card(&title, scale));
+                self.hang(image, scale, (scale.to(-SHADOW - 24), scale.to(-SHADOW - 18)));
+            }
+            false if was_out => self.drop_carried(),
+            _ => {}
+        }
+    }
+    /// So hängt ein herausgezogener Tab am Zeiger, jeder Punkt mit eigener Deckkraft.
+    fn tab_card(&mut self, title: &str, scale: Scale) -> Option<Surface> {
+        let frame = Rect::sized(SHADOW, SHADOW, CARD.0, CARD.1);
+        let mut draw = |back: Color| {
+            let mut image = Surface::scaled(CARD.0 + 2 * SHADOW, CARD.1 + 2 * SHADOW, scale, back)?;
+            let mut canvas = Canvas::new(&mut image);
+            paint::shadow(&mut canvas, frame, 12, 255);
+            canvas.field(&frame, 12, tone(BORDER), tone(SURFACE));
+            canvas.rounded(&Rect::sized(frame.left + 12, frame.top + 11, 30, 30), 7, TERMINAL);
+            sign(&mut canvas, ICON, frame.left + 12, frame.top + 11, 30, TERMINAL_INK);
+            for (font, text, top, color) in [(&grafik::BOLD, title, 9, INK), (&grafik::NORMAL, "Neues Fenster", 27, MUTED)] {
+                canvas.text_within(&mut self.cache, font, 13, frame.left + 53, frame.top + top + (17 - font.line(13)) / 2, CARD.0 - 66, text, tone(color));
+            }
+            Some(image)
+        };
+        // Vor Schwarz steht jede Farbe schon mit ihrer Deckkraft malgenommen da, und wie viel vor Weiß heller ist, scheint durch.
+        let (mut image, light) = (draw(0)?, draw(0xff_ffff)?);
+        for y in 0..image.bounds().bottom {
+            let light = light.read(y);
+            for (pixel, &light) in grafik::Pixels::row(&mut image, y).iter_mut().zip(light) {
+                *pixel = *pixel & 0xff_ffff | (255 - (light & 255).saturating_sub(*pixel & 255)) << 24;
+            }
+        }
+        Some(image)
+    }
+    /// Losgelassen neben der Leiste: Der Tab bekommt sein eigenes Fenster. `true`, wenn es einer war.
+    pub fn drop_tab(&mut self) -> bool {
+        if !self.console.shift.pulled() {
+            return false;
+        }
+        self.drop_carried();
+        let Some(old) = self.find(self.console.window) else { return false };
+        let (style, normal, (x, y)) = (old.style & !(MAXIMIZED | MINIMIZED), old.normal, self.pointer);
+        let work = self.work_on(self.screen_at(self.pointer).unwrap_or(0));
+        let (width, height) = (normal.width().min(work.width()), normal.height().min(work.height()));
+        let frame = Rect::sized((x - 80).min(work.right - width).max(work.left), (y - TAB_BAR / 2).min(work.bottom - height).max(work.top), width, height);
+        // Reicht der Speicher nicht, gleitet der Tab zurück.
+        let Ok(window) = self.add(None, 0, "Konsole".into(), frame, style) else { return false };
+        self.console.shift.taken();
+        let at = self.console.at;
+        let terminal = self.console.terminals.remove(at);
+        self.show_tab(at.min(self.console.terminals.len() - 1));
+        self.consoles.push(Console { window, terminals: alloc::vec![terminal], ..Default::default() });
+        self.with_console(window, |own| {
+            own.fit_console();
+            own.show_tab(0);
+        });
+        self.damage(frame.grown(SHADOW));
+        self.damage_taskbar();
+        self.activate(window);
+        true
+    }
+    /// Wird nicht mehr gezogen, gleitet der Tab auf seinen Platz.
+    pub fn settle_tab(&mut self) {
+        if self.console.shift.held().is_some() {
+            self.drop_carried();
+            let usual = self.strip(self.console_frame().width()).place(self.console.at).left;
+            self.console.shift.release(usual, time::now() / MILLISECOND);
             self.damage_title(self.console.window);
         }
+    }
+    /// Lässt Tabs auf ihren Platz gleiten.
+    pub fn animate_tabs(&mut self) -> Option<u64> {
+        let (now, calm) = (time::now(), self.dock.look.has(nt::option::BAR_CALM));
+        let mut next = None;
+        for at in 0..=self.consoles.len() {
+            let console = if at == 0 { &mut self.console } else { &mut self.consoles[at - 1] };
+            if console.shift.runs() {
+                if console.shift.step(now / MILLISECOND, calm) {
+                    next = Some(now + SECOND / 60);
+                }
+                let id = console.window;
+                self.damage_title(id);
+            }
+        }
+        next
     }
     pub fn release_strip(&mut self, strip: Strip) {
         if self.under != Hit::Window(self.console.window, Part::Strip(strip)) {
@@ -235,6 +390,7 @@ impl Desktop {
     }
 
     pub fn tabs_into(&self, canvas: &mut Canvas, cache: &mut TextCache, window: &Window, active: bool) {
+        let Some(console) = self.console_of(window.id) else { return };
         let frame = window.frame;
         let hot = match self.under {
             Hit::Window(id, Part::Button(button)) if id == window.id => Some(Strip::Button(button)),
@@ -243,18 +399,18 @@ impl Desktop {
         };
         let pressed = match self.drag {
             Some(Drag::Press(id, button)) if id == window.id => Some(Strip::Button(button)),
-            Some(Drag::Strip(strip, ..)) => Some(strip),
+            Some(Drag::Strip(strip, ..)) if window.id == self.console.window => Some(strip),
             _ => None,
         };
         // Solange etwas anderes gedrückt ist, leuchtet nichts auf.
         let hot = hot.filter(|_| self.drag.is_none() || pressed == hot);
         let (front, ink) = (scheme::color(scheme::BACK), scheme::color(scheme::INK));
         let colors = tabs::Colors { front, text: [ink, grafik::mix(front, ink, 175)], ..tabs::DARK };
-        let state = tabs::State { colors, active, maximized: window.has(MAXIMIZED), hot, pressed: pressed.is_some() };
-        let titles: Vec<String> = self.console.terminals.iter().map(|terminal| notice::plain(&label(terminal))).collect();
+        let state = tabs::State { colors, active, maximized: window.has(MAXIMIZED), hot, pressed: pressed.is_some(), shift: &console.shift };
+        let titles: Vec<String> = console.terminals.iter().map(|terminal| notice::plain(&label(terminal))).collect();
         let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
         let bar = Rect { bottom: frame.top + TAB_BAR, ..frame };
-        tabs::draw(&mut canvas.part(&bar), cache, &self.strip(frame.width()), &state, &titles, &mut |canvas, _, x, y| {
+        tabs::draw(&mut canvas.part(&bar), cache, &console.strip(frame.width()), &state, &titles, &mut |canvas, _, x, y| {
             canvas.rounded(&Rect::sized(x, y, 18, 18), 4, TERMINAL);
             sign(canvas, ICON, x, y, 18, TERMINAL_INK);
         });
@@ -310,19 +466,20 @@ pub fn serve_new() {
 }
 /// Schließt ihn wie ein Klick auf sein Kreuz.
 pub fn close_tab(tab: u32) {
-    with(|desktop| if let Some(at) = desktop.console.terminals.iter().position(|terminal| terminal.tab.number == tab) {
-        desktop.close_tab(at);
-    });
+    with(|desktop| desktop.with_tab(tab, |desktop, at| desktop.close_tab(at)));
 }
 pub fn name_tab(tab: u32, title: String) {
-    with(|desktop| if let Some(terminal) = desktop.console.of(Some(tab)) {
-        terminal.title = title;
+    with(|desktop| desktop.with_tab(tab, |desktop, at| {
+        desktop.console.terminals[at].title = title;
         desktop.name_console();
-    });
+    }));
 }
 /// Jemand anderes sitzt jetzt hier. Alles in der Konsole endet, und der Nächste bekommt einen leeren Tab.
 pub fn empty_console() {
     with(|desktop| {
+        while let Some(id) = desktop.consoles.last().map(|console| console.window) {
+            desktop.close_console(id);
+        }
         while desktop.console.terminals.len() > 1 {
             desktop.close_tab(usize::from(desktop.console.at == 0));
         }

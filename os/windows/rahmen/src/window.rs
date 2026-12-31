@@ -4,7 +4,7 @@ use crate::{is_dark, tint, Host};
 use alloc::{boxed::Box, string::String, vec::Vec};
 use base::text::slice;
 use client::kernel32::*;
-use core::ptr::{null, null_mut};
+use core::{ptr::{null, null_mut}, sync::atomic::{AtomicU32, Ordering::Relaxed}};
 use grafik::{Point, Rect, Scale, Surface, TextCache};
 use gui::{high, low, wide, *};
 
@@ -19,6 +19,7 @@ extern "system" {
     fn SetForegroundWindow(window: u64) -> i32;
     fn IsZoomed(window: u64) -> i32;
     fn IsIconic(window: u64) -> i32;
+    fn MonitorFromPoint(point: Point, otherwise: u32) -> u64;
     fn MonitorFromWindow(window: u64, otherwise: u32) -> u64;
     fn GetMonitorInfoW(monitor: u64, info: *mut u32) -> i32;
 }
@@ -41,6 +42,8 @@ extern "system" {
     fn DragFinish(drop: u64);
 }
 const TICK: u64 = 1;
+/// So viele Fenster sind offen, von denen jedes das Programm am Laufen hält.
+static MAIN: AtomicU32 = AtomicU32::new(0);
 /// Breite des Rands zum Ziehen unter Windows. Unter NyuOS macht das der Schreibtisch.
 const EDGE: i32 = 7;
 
@@ -152,7 +155,7 @@ struct Frame {
     tracking: bool,
     /// Erste Hälfte eines Zeichens, das zwei Nachrichten braucht
     half: Option<u16>,
-    /// Mit diesem Fenster endet das Programm.
+    /// Mit dem letzten dieser Fenster endet das Programm.
     last: bool,
     /// Füllt den ganzen Bildschirm. Wo es vorher stand, sein Stil und ob es groß war
     before: Option<(Rect, i64, bool)>,
@@ -304,7 +307,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
     match message {
         // WM_DESTROY
         2 => {
-            if frame.last {
+            if frame.last && MAIN.fetch_sub(1, Relaxed) == 1 {
                 PostQuitMessage(0);
             }
             return 0;
@@ -521,10 +524,26 @@ pub unsafe fn raise(window: u64) {
     ShowWindow(window, if IsIconic(window) != 0 { 9 } else { 5 });
     SetForegroundWindow(window);
 }
+/// Wo ein weiteres Fenster aufgeht, das man aus diesem herausgezogen hat: so groß wie dieses und mit der Titelleiste am Zeiger
+pub unsafe fn at_pointer(window: u64, setup: &Setup, host: Host) -> Rect {
+    let (mut at, mut old) = (Point { x: 0, y: 0 }, Rect::default());
+    GetCursorPos(&mut at);
+    GetWindowRect(window, &mut old);
+    let percent = host.window_percent();
+    let size = if IsZoomed(window) != 0 || IsIconic(window) != 0 { (setup.size.0 * percent / 100, setup.size.1 * percent / 100) } else { (old.width(), old.height()) };
+    let mut info = [40u32, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    GetMonitorInfoW(MonitorFromPoint(at, 2), info.as_mut_ptr());
+    let area = Rect::new(info[5] as i32, info[6] as i32, info[7] as i32, info[8] as i32);
+    let (width, height) = (size.0.min(area.width()), size.1.min(area.height()));
+    let (x, y) = (at.x - 110 * percent / 100, at.y - 22 * percent / 100);
+    Rect::sized(x.min(area.right - width).max(area.left), y.min(area.bottom - height).max(area.top), width, height)
+}
 /// Wie ein Fenster aufgeht
 pub enum Style {
     /// Mit Rand und Knöpfen, in der Mitte. Mit `true` endet mit ihm das Programm.
     Usual(bool),
+    /// Ein weiteres Fenster wie `Usual(true)`, genau hier
+    Next(Rect),
     /// Ohne alles, vor allen anderen und genau hier
     Bare(Rect),
     /// Ein kleines Feld mit runden Ecken vor allen anderen, genau hier. Mit ihm endet das Programm.
@@ -554,6 +573,7 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
             // WS_OVERLAPPEDWINDOW
             (Rect::sized(area.left + (area.width() - width) / 2, area.top + (area.height() - height) / 2, width, height), (0, 0xcf_0000), last)
         }
+        Style::Next(place) => (place, (0, 0xcf_0000), true),
         // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP
         Style::Bare(place) => (place, (0x88, 0x8000_0000), false),
         // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_CAPTION: Damit hat es Ecken und Schatten wie jedes Fenster.
@@ -566,6 +586,9 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     let window = CreateWindowExW(kind.0, class.as_ptr(), name.as_ptr(), kind.1, place.left, place.top, place.width(), place.height(), owner, 0, module, 0);
     if window == 0 {
         return 0;
+    }
+    if last {
+        MAIN.fetch_add(1, Relaxed);
     }
     program.set_time(GetTickCount64() as u64);
     program.start(line);

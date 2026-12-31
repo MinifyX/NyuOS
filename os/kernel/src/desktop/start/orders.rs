@@ -66,7 +66,7 @@ const ALL: [Line; 20] = [
     ("Bereich aufnehmen", "screenshot ausschneiden", "Bildschirmfoto von einem Teil", sign::SCREEN, 0x2f8fe0, Go::Act(Act::Shot)),
     ("Ganzen Bildschirm aufnehmen", "screenshot", "Bildschirmfoto von allem", sign::SCREEN, 0x2f8fe0, Go::Act(Act::ShotScreen)),
     ("Farbe aufnehmen", "pipette farbcode hex", "Kopiert die Farbe unter dem Zeiger", sign::PEN, 0xc2487e, Go::Act(Act::Dropper)),
-    ("Idee festhalten", "notiz zettel merken", "Öffnet das kleine Feld von „Ideen“", sign::PEN, 0xe0922f, Go::Act(Act::Note)),
+    ("Idee festhalten", "notiz zettel merken", "Öffnet das kleine Feld von „Spark“", sign::PEN, 0xe0922f, Go::Act(Act::Note)),
     ("Fenster anheften", "immer vorn lösen", "Bleibt vor allen anderen, noch einmal löst es", sign::PIN, BLUE, Go::Act(Act::Pin)),
     ("Fenster aufteilen", "zonen layout hälfte", "Zeigt die Karte mit Aufteilungen", sign::SCREEN, BLUE, Go::Act(Act::Plans)),
     ("Desktop zeigen", "schreibtisch alle fenster verkleinern", "Alle Fenster weg, noch einmal holt sie zurück", sign::SCREEN, GRAY, Go::Act(Act::HideAll)),

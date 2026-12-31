@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Tabs in der Titelleiste, daneben die Knöpfe des Fensters. „Dateien“ und die Konsole benutzen dasselbe.
-use crate::{mix, sign::{sign, Stroke}, theme::*, Canvas, Color, Path, Rect, TextCache, BOLD, NORMAL};
+use crate::{mix, shift::Shift, sign::{sign, Stroke}, theme::*, Canvas, Color, Path, Rect, TextCache, BOLD, NORMAL};
+use alloc::vec::Vec;
 
 /// Höhe der ganzen Leiste
 pub const HEIGHT: i32 = 42;
@@ -130,9 +131,10 @@ impl Strip {
     pub fn place(&self, at: usize) -> Rect {
         Rect::sized(self.view.left - self.scroll + at as i32 * self.tab, TOP, self.tab, HEIGHT - TOP)
     }
-    /// Der Tab, der an dieser Stelle liegt oder ihr am nächsten ist
-    pub fn slot(&self, x: i32) -> usize {
-        ((x - self.view.left + self.scroll).div_euclid(self.tab).max(0) as usize).min(self.count.saturating_sub(1))
+    /// Zieht den Tab `at`, siehe `Shift::drag`. Zurück kommt seine neue Stelle.
+    pub fn drag(&self, shift: &mut Shift, at: usize, from: i32, to: (i32, i32), now: u64) -> usize {
+        let places: Vec<(i32, i32)> = (0..self.count).map(|at| (self.place(at).left, self.tab)).collect();
+        shift.drag(&places, 0, at, from, to, (self.view.left, self.view.right), HEIGHT, now)
     }
     fn close(&self, at: usize) -> Option<Rect> {
         let wide = self.tab >= CROSSES;
@@ -185,21 +187,27 @@ pub struct Colors {
 pub const LIGHT: Colors = Colors { back: ELEVATED, front: SURFACE, ink: INK, text: [INK, MUTED], muted: MUTED, line: TAB_LINE, hover: TAB_HOVER };
 pub const DARK: Colors = Colors { back: 0x26252c, front: TERMINAL, ink: TERMINAL_INK, text: [TERMINAL_INK, 0xa9a8b2], muted: 0xa9a8b2, line: 0x45434e, hover: 0x34333c };
 
-pub struct State {
+pub struct State<'a> {
     pub colors: Colors,
     /// Ist es das vordere Fenster?
     pub active: bool,
     pub maximized: bool,
     pub hot: Option<Part>,
     pub pressed: bool,
+    /// Was gerade gezogen wird oder noch auf seinen Platz gleitet
+    pub shift: &'a Shift,
 }
 /// Zeichnet die ganze Leiste. `icon` malt das Symbol eines Tabs, 18 mal 18 Punkte.
 pub fn draw(canvas: &mut Canvas, cache: &mut TextCache, strip: &Strip, state: &State, titles: &[&str], icon: &mut dyn FnMut(&mut Canvas, usize, i32, i32)) {
     let Colors { back, front, ink, text, muted, line, hover } = state.colors;
     let hot = |part: Part| state.hot == Some(part);
     canvas.fill(&Rect::sized(0, 0, strip.width, HEIGHT), back);
-    for (i, title) in titles.iter().enumerate() {
-        let (place, here) = (strip.place(i), i == strip.active);
+    // Der vordere kommt zuletzt, beim Ziehen liegt er über den anderen.
+    let front_last = (0..titles.len()).filter(|&i| i != strip.active).chain(Some(strip.active).filter(|&i| i < titles.len()));
+    for i in front_last.filter(|&i| !state.shift.is_out(i)) {
+        let (usual, title, here) = (strip.place(i), titles[i], i == strip.active);
+        let by = state.shift.left(i, usual.left) - usual.left;
+        let place = usual.moved(by, 0);
         // Die Füße des vorderen Tabs ragen über seinen Platz hinaus.
         let seen = if here { Rect { left: strip.view.left - RADIUS, right: strip.view.right + RADIUS, ..strip.view } } else { strip.view };
         if (Rect { left: place.left - RADIUS, right: place.right + RADIUS, ..place }).meet(&seen).is_empty() {
@@ -216,7 +224,7 @@ pub fn draw(canvas: &mut Canvas, cache: &mut TextCache, strip: &Strip, state: &S
         let wide = strip.tab >= CROSSES;
         let (left, gap) = if wide { (12, 8) } else { (9, 6) };
         icon(canvas, i, place.left + left, place.top + 8);
-        let (x, close) = (place.left + left + ICON + gap, strip.close(i));
+        let (x, close) = (place.left + left + ICON + gap, strip.close(i).map(|close| close.moved(by, 0)));
         let end = close.map_or(place.right - 6, |close| close.left - 2);
         let font = if here { &BOLD } else { &NORMAL };
         let color = if here { text[usize::from(!state.active)] } else { muted };
@@ -313,7 +321,6 @@ mod tests {
                 let strip = Strip::new(800, 20, active, strip.revealed(), false, Strip::ALL);
                 let place = strip.place(active);
                 assert_eq!(place.meet(&strip.view), place);
-                assert_eq!(strip.slot(place.left), active);
                 assert_eq!(strip.hit(place.left + 20, 20), Some(Part::Tab(active)));
                 // Nur der vordere hat hier ein Kreuz.
                 assert_eq!(strip.parts().filter(|one| matches!(one.1, Part::Close(_))).count(), 1);
@@ -321,7 +328,6 @@ mod tests {
         }
         let strip = Strip::new(822, 3, 0, 0, false, Strip::ALL);
         assert_eq!((strip.tab, strip.arrows, strip.place(1).left), (WIDEST, false, LEFT + WIDEST));
-        assert_eq!((strip.slot(-50), strip.slot(5000)), (0, 2));
         assert_eq!(strip.hit(821, 0), Some(Part::Button(Button::Close)));
     }
     #[test]
@@ -329,7 +335,7 @@ mod tests {
         for scale in Scale::STEPS.map(Scale::new) {
             let mut image = Surface::scaled(800, HEIGHT, scale, 0).unwrap();
             let strip = Strip::new(800, 3, 1, 0, true, Strip::ALL);
-            let state = State { colors: LIGHT, active: true, maximized: false, hot: Some(Part::Tab(2)), pressed: false };
+            let state = State { colors: LIGHT, active: true, maximized: false, hot: Some(Part::Tab(2)), pressed: false, shift: &Shift::default() };
             draw(&mut Canvas::new(&mut image), &mut TextCache::new(), &strip, &state, &["Eins", "Zwei", "Drei"], &mut |_, _, _, _| {});
             let at = |x: i32, y: i32| image.read(scale.to(y))[scale.to(x) as usize];
             let (tab, hot) = (strip.place(1), strip.place(2));
@@ -339,5 +345,21 @@ mod tests {
             assert_eq!(at(hot.left + 100, hot.top + 2), LIGHT.hover);
             assert_eq!(at(700, 3), LIGHT.back);
         }
+    }
+    #[test]
+    fn a_dragged_tab_lies_above_the_others() {
+        let mut image = Surface::new(800, HEIGHT, 0).unwrap();
+        let (strip, mut shift) = (Strip::new(800, 3, 0, 0, false, Strip::ALL), Shift::default());
+        let (first, second) = (strip.place(0), strip.place(1));
+        assert_eq!(strip.drag(&mut shift, 0, first.left + 30, (first.left + 110, 20), 0), 0);
+        let mut paint = |shift: &Shift| {
+            let state = State { colors: LIGHT, active: true, maximized: false, hot: None, pressed: false, shift };
+            draw(&mut Canvas::new(&mut image), &mut TextCache::new(), &strip, &state, &["", "", ""], &mut |_, _, _, _| {});
+            [first.left + 40, second.left + 60].map(|x| image.read(TOP + 3)[x as usize])
+        };
+        assert_eq!(paint(&shift), [LIGHT.back, LIGHT.front]);
+        strip.drag(&mut shift, 0, first.left + 30, (first.left + 110, 300), 0);
+        shift.step(9999, true);
+        assert_eq!(paint(&shift), [LIGHT.back; 2]);
     }
 }

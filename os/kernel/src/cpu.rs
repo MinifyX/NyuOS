@@ -151,6 +151,13 @@ pub unsafe fn init(force: bool) {
     if PREDICTOR_BARRIER.load(Relaxed) && (returns || force) {
         FORGET_ON_ENTRY.store(if RETURNS_STAY.load(Relaxed) { 2 } else { 1 }, Relaxed);
     }
+    if amd {
+        println!("AMD, Familie {family:X}h. Schutz gegen Retbleed und SRSO: {}", match FORGET_ON_ENTRY.load(Relaxed) {
+            0 if returns => "fehlt",
+            0 => "nicht nötig",
+            _ => "an",
+        });
+    }
     // Ab Zen 3 leert IBPB dafür erst mit neuem Microcode genug. In einer VM ist das Sache des Wirts.
     if returns && !in_vm && (!PREDICTOR_BARRIER.load(Relaxed) || family == 0x19 && more & 1 << 28 == 0) {
         println!("Hinweis: CPU meldet keinen vollen Schutz gegen SRSO, Firmware aktualisieren");

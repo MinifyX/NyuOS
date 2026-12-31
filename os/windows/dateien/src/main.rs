@@ -60,6 +60,8 @@ extern "system" {
     fn DestroyMenu(menu: u64) -> i32;
     fn NyuSetMenuLook(menu: u64, tiles: u32) -> i32;
     fn ClientToScreen(window: u64, point: *mut grafik::Point) -> i32;
+    fn MonitorFromPoint(point: grafik::Point, otherwise: u32) -> u64;
+    fn GetMonitorInfoW(monitor: u64, info: *mut u32) -> i32;
 }
 #[bridge::import]
 #[link(name = "gdi32", kind = "raw-dylib")]
@@ -74,6 +76,8 @@ const LOOKS_KEY: &str = r"Software\NyuOS\Dateien\Ansichten";
 const TICK: u64 = 1;
 /// Solange der Regenbogen über den Balken läuft
 const SHINE: u64 = 0x4e79_7533;
+/// Solange Tabs auf ihren Platz gleiten
+const GLIDE: u64 = 0x4e79_7534;
 /// Felder zum Tippen
 const FIND: usize = 0;
 const ADDRESS: usize = 1;
@@ -229,8 +233,8 @@ pub enum Drag {
     Files { from: (i32, i32), at: (i32, i32), to: Option<Place>, copies: bool, over: Option<Action>, away: bool },
     /// Rahmen zum Auswählen, senkrecht ab dem Anfang des Inhalts.
     Band { pane: usize, from: (i32, i32), to: (i32, i32) },
-    /// Der vordere Tab, umgeordnet wird erst nach ein paar Punkten Weg.
-    Tab { from: i32, moves: bool },
+    /// Der vordere Tab, bewegt wird er erst nach ein paar Punkten Weg, siehe `App::shift`.
+    Tab { from: (i32, i32), moves: bool },
     /// `grab` ist der Abstand der Maus zum oberen Ende des Griffs.
     Thumb { pane: usize, grab: i32 },
 }
@@ -251,6 +255,7 @@ pub struct App {
     tabs: Vec<Tab>,
     tab: usize,
     tab_scroll: i32,
+    shift: grafik::shift::Shift,
     /// Vorderer Tab, Anzahl und Breite: Ändert sich davon etwas, kommt der vordere wieder ins Bild.
     tabs_seen: (usize, usize, i32),
     /// Ist es das vordere Fenster?
@@ -533,13 +538,26 @@ unsafe fn ticked(window: u64) {
         shine(window);
     }
 }
+/// Hat jemand Bewegungen ausgeschaltet?
+unsafe fn calm() -> bool {
+    let mut info = [0; nt::window::INFO_WORDS];
+    let _ = client::ntdll::NtUserGetDesktopInfo(&mut info);
+    info[23] & nt::option::BAR_CALM != 0
+}
+/// Lässt Tabs auf ihren Platz gleiten. Dabei ändert sich nur ihre Leiste.
+unsafe fn glide(window: u64) {
+    let Some(app) = app(window) else { return };
+    if app.shift.step(GetTickCount64(), calm()) {
+        SetTimer(window, GLIDE, 16, 0);
+    } else {
+        KillTimer(window, GLIDE);
+    }
+    InvalidateRect(window, &Rect { bottom: view::TABS, ..size(window) }, 0);
+}
 /// Lässt den Regenbogen über den Balken laufen. Dabei ändert sich nur der Balken.
 unsafe fn shine(window: u64) {
     let Some(app) = app(window) else { return };
-    let mut info = [0; nt::window::INFO_WORDS];
-    let _ = client::ntdll::NtUserGetDesktopInfo(&mut info);
-    let calm = info[23] & nt::option::BAR_CALM != 0;
-    let runs = !calm && app.job.as_ref().is_some_and(|job| app.pass.runs(job));
+    let runs = !calm() && app.job.as_ref().is_some_and(|job| app.pass.runs(job));
     if !runs {
         KillTimer(window, SHINE);
         return;
@@ -554,7 +572,7 @@ unsafe fn shine(window: u64) {
 }
 /// Der Stapel am Zeiger pendelt aus, wenn die Maus steht.
 unsafe fn settle(window: u64) {
-    if let Some((note, tilt)) = app(window).filter(|app| matches!(app.drag, Drag::Files { .. })).and_then(|app| app.carried.clone()) {
+    if let Some((note, tilt)) = app(window).filter(|app| matches!(app.drag, Drag::Files { .. }) || app.shift.pulled()).and_then(|app| app.carried.clone()) {
         desk::carry(window, note, tilt / 2 / 5 * 5);
     }
 }
@@ -588,7 +606,8 @@ fn place_at(app: &App, client: Rect, x: i32, y: i32) -> Option<(Place, Action)> 
             _ => (tab.panes[index].place.clone(), Action::Space(index)),
         },
         Action::Space(index) => (tab.panes[index].place.clone(), action),
-        Action::Side(at) | Action::Twist(at) => (app.side.get(at)?.place.clone(), Action::Side(at)),
+        // „Tags“ selbst nimmt nichts, er klappt nur auf, siehe `tree::hover`.
+        Action::Side(at) | Action::Twist(at) => (app.side.get(at).filter(|one| !one.is_tags())?.place.clone(), Action::Side(at)),
         Action::Crumb(at) => (view::crumbs(&app.pane().place).into_iter().nth(at)?.1, action),
         Action::Tab(at) => (app.tabs.get(at).map(|tab| tab.panes[tab.active].place.clone())?, action),
         _ => return None,
@@ -678,17 +697,26 @@ unsafe fn moved(window: u64, x: i32, y: i32) {
             app.pane_mut().select(|at, _| !grid.cell(at).meet(&area).is_empty());
         }
         Drag::Tab { from, moves } => {
-            if !moves && (x - from).abs() < 5 {
+            if !moves && (x - from.0).abs().max((y - from.1).abs()) < grafik::shift::SURE {
                 return;
             }
             app.drag = Drag::Tab { from, moves: true };
-            let to = app.strip(client).slot(x);
-            if to == app.tab {
-                return;
+            let strip = app.strip(client);
+            let to = strip.drag(&mut app.shift, app.tab, from.0, (x, y), GetTickCount64());
+            if to != app.tab {
+                let tab = app.tabs.remove(app.tab);
+                app.tabs.insert(to, tab);
+                app.tab = to;
             }
-            let tab = app.tabs.remove(app.tab);
-            app.tabs.insert(to, tab);
-            app.tab = to;
+            if app.shift.pulled() {
+                let old = app.carried.as_ref().map_or(0, |old| old.1);
+                desk::carry(window, "Neues Fenster".into(), old / 2 / 5 * 5);
+                tick(window);
+            } else if app.carried.take().is_some() {
+                desk::carry_nothing(window);
+            }
+            update(window);
+            return glide(window);
         }
         Drag::Thumb { pane, grab } => {
             let grid = app.grid(pane, app.layout(client).panes[pane]);
@@ -753,12 +781,13 @@ unsafe fn pressed(window: u64, x: i32, y: i32, double: bool) {
             app.drag = Drag::Thumb { pane: index, grab };
             SetCapture(window);
         }
-        Some(Action::Side(at)) if double => tree::toggle(window, at),
+        // „Tags“ hat schon der erste Klick aufgeklappt.
+        Some(Action::Side(at)) if double => if !app.side.get(at).is_some_and(tree::Side::is_tags) { tree::toggle(window, at) },
         // Tabs wechseln sofort, ein Knopf gilt wie überall erst beim Loslassen.
         Some(Action::Tab(at)) => {
             act(window, Action::Tab(at));
             if let Some(app) = self::app(window).filter(|app| app.tab == at && !app.busy) {
-                app.drag = Drag::Tab { from: x, moves: false };
+                app.drag = Drag::Tab { from: (x, y), moves: false };
                 SetCapture(window);
             }
             return;
@@ -779,13 +808,30 @@ unsafe fn activate(window: u64, index: usize) {
         sync(window);
     }
 }
+/// Der gezogene Tab gleitet auf seinen Platz.
+unsafe fn settle_tab(window: u64) {
+    let Some(app) = app(window) else { return };
+    if app.shift.held().is_some() {
+        let usual = app.strip(size(window)).place(app.tab).left;
+        app.shift.release(usual, GetTickCount64());
+        desk::carry_nothing(window);
+        glide(window);
+    }
+}
 unsafe fn released(window: u64, x: i32, y: i32) {
     let client = size(window);
     let Some(app) = app(window) else { return };
     let drag = core::mem::replace(&mut app.drag, Drag::None);
     app.carried = None;
     let action = app.pressed.take().filter(|&pressed| hit(app, client, x, y) == Some(pressed));
+    if app.shift.pulled() {
+        act::pull_out(window);
+        ReleaseCapture();
+        return update(window);
+    }
+    settle_tab(window);
     ReleaseCapture();
+    let Some(app) = self::app(window) else { return };
     match drag {
         Drag::Ready { at, solo: true, .. } => app.pane_mut().choose(at, false, false),
         Drag::Files { to: Some(to), copies, .. } => {
@@ -915,6 +961,7 @@ unsafe fn key(window: u64, code: u32) {
         0x1b => {
             if !matches!(app.drag, Drag::None) {
                 (app.drag, app.carried) = (Drag::None, None);
+                settle_tab(window);
                 ReleaseCapture();
             } else if !app.pane().filter.is_empty() {
                 SetWindowTextW(app.fields[FIND], wide("").as_ptr());
@@ -1152,7 +1199,7 @@ unsafe fn create(window: u64) {
 impl App {
     unsafe fn new(fields: [u64; 4]) -> App {
         let on = |name: &str| store::number(KEY, name) == Some(1);
-        App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
+        App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, shift: Default::default(), tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
         rename_next: false, commands: false, query: String::new(), asks: Default::default(), tags: Default::default(), tags_state: None, chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
         icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
@@ -1161,7 +1208,18 @@ impl App {
     }
 }
 /// Was die Befehlszeile verlangt: ein Ordner, eine Datei zum Zeigen oder der Papierkorb
+fn point(text: &str) -> Option<grafik::Point> {
+    let (x, y) = text.split_once(':')?;
+    Some(grafik::Point { x: x.parse().ok()?, y: y.parse().ok()? })
+}
 unsafe fn first(window: u64, parts: &[String]) {
+    let pulled = act::Pulled::read(parts);
+    if !pulled.is_empty() {
+        labels::fresh(window);
+        tree::refresh(window);
+        act::take_in(window, pulled, parts.iter().any(|part| part == "/links"));
+        return update(window);
+    }
     let select = parts.iter().position(|part| part == "/zeigen").and_then(|at| parts.get(at + 1)).map(|path| shell::full(path));
     let place = if parts.iter().any(|part| part == "/papierkorb") { Place::Bin } else if parts.iter().any(|part| part == "/netzwerk") { Place::Network } else if let Some(folder) = select.as_ref().and_then(|path| parent(path)) { Place::Folder(folder) } else {
         match parts.iter().find(|part| !part.starts_with('/')) {
@@ -1328,6 +1386,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         0x113 if first == TICK => ticked(window),
         0x113 if first == SHINE => shine(window),
+        0x113 if first == GLIDE => glide(window),
         // Umschalt+F10 ist dasselbe wie die Menütaste.
         0x100 | 0x104 if first == 0x79 && GetKeyState(0x10) < 0 => key(window, 0x5d),
         0x100 => key(window, first as u32),
@@ -1409,7 +1468,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                     }
                 }
                 Some(Action::Side(at) | Action::Twist(at)) => {
-                    if let Some(place) = app.side.get(at).map(|one| one.place.clone()) {
+                    if let Some(place) = app.side.get(at).filter(|one| !one.is_tags()).map(|one| one.place.clone()) {
                         new_tab(window, place);
                         update(window);
                     }
@@ -1427,6 +1486,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                     repaint(window);
                 }
             }
+            settle_tab(window);
         }
         0x20a => wheel(window, -high(first as i64) / 2),
         jobs::FINISHED => finished(window, *Box::from_raw(second as *mut jobs::Done)),
@@ -1500,7 +1560,14 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     let mut work = Rect::default();
     SystemParametersInfoW(0x30, 0, &mut work, 0);
     let (width, height) = (1060.min(work.width() - 24), 700.min(work.height() - 16));
-    let (x, y) = (work.left + (work.width() - width) / 2, work.top + (work.height() - height) / 2);
+    let (mut x, mut y) = (work.left + (work.width() - width) / 2, work.top + (work.height() - height) / 2);
+    if let Some(at) = parts.iter().find_map(|part| point(part.strip_prefix("/bei:")?)) {
+        // Ein herausgezogener Tab: Das Fenster geht dort auf, wo er losgelassen wurde, aber nie halb neben dem Bild.
+        let mut info = [40u32, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        GetMonitorInfoW(MonitorFromPoint(at, 2), info.as_mut_ptr());
+        let area = Rect::new(info[5] as i32, info[6] as i32, info[7] as i32, info[8] as i32);
+        (x, y) = ((at.x - 80).min(area.right - width).max(area.left), (at.y - view::TABS / 2).min(area.bottom - height).max(area.top));
+    }
     // WS_OVERLAPPEDWINDOW, WS_CLIPCHILDREN
     let window = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), 0x02cf_0000, x, y, width, height, 0, 0, module, 0);
     if window == 0 {

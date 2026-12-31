@@ -199,12 +199,61 @@ fn mouse() {
     draw(&mut state, "maus");
     let (first, last) = (state.area_of(Act::Tab(0)).unwrap(), state.area_of(Act::Tab(3)).unwrap());
     state.press(first.left + 20, 20, false);
-    for x in (first.left + 20..last.right).step_by(10) {
+    for x in (first.left + 20..last.left + 20).step_by(10).chain([last.left + 20]) {
         state.hover(x, 20);
         draw(&mut state, "maus");
     }
-    state.release(last.right, 20);
+    state.release(last.left + 20, 20);
     assert_eq!(state.tabs[3].name, "Notizen.txt");
+    assert!(state.shift.held().is_none() && state.pulled.is_none());
+    // Aus dem Fenster gezogen, geht genau dieser Tab mit seinem Text und seiner Schreibstelle in ein neues.
+    let later = state.tick + 3000;
+    state.set_time(later);
+    state.turn(1);
+    draw(&mut state, "maus");
+    let from = state.area_of(Act::Tab(1)).unwrap();
+    let (name, text, count) = (state.tab().name.clone(), whole(&state), state.tabs.len());
+    state.press(from.left + 20, 20, false);
+    state.hover(from.left + 60, 200);
+    assert_eq!(state.loose(), Some(name.as_str()));
+    draw(&mut state, "maus-draussen");
+    assert!(state.area_of(Act::Tab(1)).is_none());
+    let mut cache = TextCache::new();
+    let (pixels, size, _) = crate::view::loose(&state, &name, Scale::ONE, &mut cache).unwrap();
+    // Am Rand ist nichts, in der Mitte deckt die Karte, und kein Punkt ist heller als seine Deckkraft.
+    assert!(pixels[0] == 0 && pixels[(size.0 * size.1 / 2 + size.0 / 2) as usize] >> 24 == 255);
+    assert!(pixels.iter().all(|pixel| [0, 8, 16].iter().all(|shift| pixel >> shift & 255 <= (pixel >> 24) + 1)));
+    // Zurück in der Leiste bleibt er hier.
+    state.hover(from.left + 20, 20);
+    assert!(state.loose().is_none());
+    state.release(from.left + 20, 20);
+    assert!(state.pulled.is_none() && state.tabs.len() == count);
+    state.set_time(later);
+    let later = state.tick + 3000;
+    state.set_time(later);
+    assert!(!state.shift.runs());
+    draw(&mut state, "maus");
+    state.press(from.left + 20, 20, false);
+    state.hover(from.left + 60, 200);
+    state.release(from.left + 60, 200);
+    let tab = state.pulled.take().unwrap();
+    assert!(state.tabs.len() == count - 1 && state.tabs.iter().all(|other| other.id != tab.id));
+    let mut other = state.beside(tab);
+    assert_eq!((other.tabs.len(), &other.tab().name, whole(&other), other.zoom), (1, &name, text, state.zoom));
+    draw(&mut other, "maus-neu");
+    // Geht es zu, kommt nur zurück, was noch nirgends gespeichert ist.
+    other.key(0x4e, true, false, false);
+    other.letter('x');
+    let unsaved = other.unsaved_tabs();
+    assert!(unsaved.iter().any(|tab| tab.path.is_none()));
+    let many = unsaved.len();
+    state.adopt(unsaved);
+    assert!(state.tabs.len() == count - 1 + many);
+    let mut ids: Vec<u32> = state.tabs.iter().map(|tab| tab.id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), state.tabs.len());
+    draw(&mut state, "maus-zurueck");
 }
 
 #[test]

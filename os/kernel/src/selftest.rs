@@ -26,7 +26,7 @@ static mut WRITABLE_CODE: [u8; 1] = [0xc3]; // ret
 pub fn run() {
     let mut buffer = [0; 16];
     match test_name(&mut buffer) {
-        b"" | b"normal" | b"fein" | b"fenster" => {
+        b"" | b"normal" | b"fein" | b"fenster" | b"ps2maus" => {
             frames_stress();
             heap_stress();
             assert!(random::known_answer(), "Zufallszahlen falsch berechnet");
@@ -85,7 +85,7 @@ pub fn run() {
         b"stapel" => {
             black_box(recurse(0));
         }
-        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"leiste-2" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"rechte" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
+        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"ps2maus-2" | b"leiste-2" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"rechte" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
         _ => panic!("unbekannter Test"),
     }
 }
@@ -370,7 +370,7 @@ pub fn with_threads(timer_port: u16) {
     let mut buffer = [0; 16];
     let name = test_name(&mut buffer);
     let slow = name.starts_with(b"fein") || name.starts_with(b"zeitgenau");
-    let split = slow || name.starts_with(b"fenster");
+    let split = slow || name.starts_with(b"fenster") || name.starts_with(b"ps2maus");
     if !name.ends_with(b"-2") {
         first_part(timer_port, name, slow);
     }

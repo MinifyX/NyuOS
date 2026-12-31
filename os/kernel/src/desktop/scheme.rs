@@ -39,16 +39,20 @@ pub fn is_fine(look: u32) -> bool {
 impl Desktop {
     pub fn set_console(&mut self, look: u32) {
         if LOOK.swap(look, Relaxed) != look {
-            self.fit_console();
-            self.damage_title(self.console.window);
+            self.each_console(|own| {
+                own.fit_console();
+                own.damage_title(own.console.window);
+            });
         }
     }
     /// Farbe wie bei `OPTION_CONSOLE_COLOR`
     pub fn set_console_color(&mut self, value: u32) {
         OWN[(value >> 24).min(INK) as usize].store(value & 0xff_ffff, Relaxed);
         if look() & CONSOLE_COLORS == CONSOLE_OWN {
-            self.fit_console();
-            self.damage_title(self.console.window);
+            self.each_console(|own| {
+                own.fit_console();
+                own.damage_title(own.console.window);
+            });
         }
     }
     /// Beim Benutzerwechsel ist alles wieder wie am Anfang.
