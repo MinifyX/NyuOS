@@ -736,7 +736,25 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   | Schutz des Kernels vor eingeschleustem Code (HVCI), IOMMU, Secure Boot | IOMMU und Secure Boot stehen unter „Voraussetzungen“. Neu: Kernel-Code lässt sich nach dem Start nicht mehr ändern, und nichts Beschreibbares wird im Kernel ausgeführt. Zu prüfen ist, was davon schon gilt und ob ein kleiner Hypervisor nötig ist |
   | Die Erkennung bleibt geheim | der Teil des Herstellers läuft als eigenes, abgeschirmtes Programm ohne Rechte. NyuOS zeigt, was er abfragt, nicht wie er auswertet |
   | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
+- **Eine Schnittstelle für alle:** Jedes Anti-Cheat bekommt dieselben Auskünfte auf demselben Weg, keines greift selbst in den Kernel ein. Jeder Hersteller passt seines einmal daran an
+- **Was der Nachweis umfasst:** nur den Kern, damit jeder seine eigene Oberfläche daraufsetzen kann
+  - Startmanager und Kernel samt Treibern
+  - die Windows-Bibliotheken, die im geschützten Spiel stecken. Für dieses Spiel müssen es die originalen sein
+  - Dienste mit vollen Rechten, oder der Kernel hält auch sie vom Spiel fern
+  - Aussehen, Leiste, Startmenü, „Dateien“ und Apps gehören nicht dazu. Voraussetzung ist SK1 bis SK4, siehe unten
 - **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
+
+### Den Schreibtisch aus dem Kernel lösen (Mini, 31.12.2026)
+
+Heute steckt der Schreibtisch samt Leiste, Startmenü und Suche im Kernel (`kernel/src/desktop`). Wer die Oberfläche umbaut, ändert also den Kernel. Er wird ein eigenes Programm.
+
+- **Warum:** Jeder kann eine eigene Oberfläche bauen und behält den Nachweis für Spiele. Stürzt sie ab, startet nur sie neu, Programme und offene Dateien bleiben. Fehler darin treffen nicht mehr den Kernel
+- **Im Kernel bleibt,** was sicher sein muss: Eingaben an das richtige Fenster geben, Fenster zusammensetzen, Anmelden und Sperrbildschirm, Fragen nach Rechten, die Zeichen für Mikrofon, Kamera und Aufnahme
+- **Eine fremde Oberfläche darf nicht alles:** Sie ordnet Fenster und zeichnet Leiste und Menüs. Kennwörter, Inhalte fremder Fenster und Eingaben für andere Programme bekommt sie nicht. Eine Frage nach Rechten kann sie weder verdecken noch beantworten
+- **Rückweg:** Startet eine Oberfläche nicht oder stürzt sie mehrmals ab, kommt die von NyuOS. Eine Tastenfolge holt sie auch von Hand zurück
+- **Nicht langsamer:** Von selbst wird dadurch nichts schneller. Vorher und nachher werden Zeit bis zum Bild, Mauszeiger, Ziehen von Fenstern und Speicher gemessen. Wird etwas spürbar schlechter, geht es so nicht nach `main`
+- **Schritte:** SK1 messen und die Grenze festlegen, was der Kernel behält, SK2 Suche und Startmenü als eigenes Programm, SK3 Leiste, Karten und Schreibtisch, SK4 Schnittstelle für eigene Oberflächen beschreiben. Nach jedem Schritt ein voller Testlauf
+- **Wann:** nach Office und den Programmen auf der Liste, vor dem Nachweis für Spiele (SG3)
 
 ## 11. System-Apps
 
