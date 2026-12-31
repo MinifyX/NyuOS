@@ -2602,7 +2602,7 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
 - **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
-  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt. Zum Testen da: HERO8 Black, wahrscheinlich auch eine HERO9 (Mini, 31.12.2026)
   - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
   - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
   - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
@@ -4094,6 +4094,8 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
+**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht „Heißt unter Windows Task-Manager“. Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
 ### Was durchsucht werden darf
@@ -5343,14 +5345,14 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 
 **Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
 
-**VMs und Container in einem (Mini, 31.12.2026):** eine Mischung aus Proxmox, Kata Containers und Firecracker, auf dem eigenen Hypervisor. Kommt mit ihm, also ganz weit hinten.
+**Cove: VMs und Container in einem (Mini, 31.12.2026):** eine Mischung aus Proxmox, Kata Containers und Firecracker, auf dem eigenen Hypervisor. Kommt mit ihm, also ganz weit hinten.
 
 - **Ein Programm für beides:** VMs und Container in einer Liste, mit denselben Knöpfen für Starten, Anhalten, Prüfpunkte, Netz, Speicher und Konsole. Server mit Hyper-V aus HV1 stehen in derselben Liste
 - **Jeder Container in einer eigenen kleinen VM,** mit eigenem kleinem Kern und nur den nötigsten Geräten. So reißt eine Lücke im Container nicht gleich den PC auf. Wer mehr Tempo braucht, lässt eigene, vertraute Container ohne VM auf der Linux-Schicht laufen
 - **Offene Formate:** Abbilder und Verzeichnisse nach OCI, dazu die Schnittstelle von Docker, damit `docker`, Compose und VS Code damit arbeiten. Docker Desktop wird dann für das meiste nicht mehr gebraucht
 - **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
 - **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
-- **Name offen.** „Harbor“ geht nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Vorschlag: „Cove“, noch nicht geprüft
+- **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
 - **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm, VC4 Schnittstelle von Docker, VC5 Bereiche in VMs
 
 ### Visualizer im Player (Mini, 30.12.2026)
