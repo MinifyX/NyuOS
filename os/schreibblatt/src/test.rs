@@ -199,11 +199,11 @@ fn mouse() {
     draw(&mut state, "maus");
     let (first, last) = (state.area_of(Act::Tab(0)).unwrap(), state.area_of(Act::Tab(3)).unwrap());
     state.press(first.left + 20, 20, false);
-    for x in (first.left + 20..last.right).step_by(10) {
+    for x in (first.left + 20..last.left + 20).step_by(10).chain([last.left + 20]) {
         state.hover(x, 20);
         draw(&mut state, "maus");
     }
-    state.release(last.right, 20);
+    state.release(last.left + 20, 20);
     assert_eq!(state.tabs[3].name, "Notizen.txt");
     assert!(state.shift.held().is_none() && state.pulled.is_none());
     // Aus dem Fenster gezogen, geht genau dieser Tab mit seinem Text und seiner Schreibstelle in ein neues.
