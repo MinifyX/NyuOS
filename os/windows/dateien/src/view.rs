@@ -683,7 +683,7 @@ impl App {
                 });
                 // Sie merkt sich, wo beim letzten Zeichnen etwas lag.
                 view.borrow().hits.iter().for_each(|(area, act)| ui.item(area.moved(place.left, place.top), Action::Inside(*act)));
-                ui.corners(&place, 12, CANVAS, BORDER);
+                ui.corners(&place, 12, CANVAS, CANVAS);
                 y = place.bottom + 14;
             }
             _ if entry.is_drive() => {

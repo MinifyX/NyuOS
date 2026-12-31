@@ -303,6 +303,14 @@ pub unsafe fn run() {
     assert!(code == 0 && number(&answer, 0) == 3 && number(&answer, 1) as usize == answer.len() - 20, "Dokument: {code}");
     assert!(answer.windows(5).any(|part| part == b"Hallo"), "Dokument ohne Text");
     assert!(preview(&file, &paper).0 == 1);
+    // Eine PDF-Datei ohne Verzeichnis: zwei Seiten, 100 mal 150 Punkte, auf der ersten ein rotes Feld
+    let print = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]/MediaBox[0 0 100 150]>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/Contents 5 0 R>>endobj 4 0 obj<</Type/Page/Parent 2 0 R>>endobj 5 0 obj<</Length 24>>stream\n1 0 0 rg 0 0 100 75 re f \nendstream endobj trailer<</Root 1 0 R>>";
+    let (code, answer) = rich(print);
+    assert!(code == 0 && number(&answer, 0) == 3 && number(&answer, 1) as usize == answer.len() - 20 && answer[20..29] == [2, 2, 0, 0, 0, 2, 0, 0, 0], "PDF: {code}");
+    assert!(answer.windows(4).any(|part| part == [255, 0, 0, 255]), "PDF ohne Rot");
+    assert!(preview(&file, print).0 == 1);
+    let (code, answer) = rich(b"%PDF-1.4 kaputt");
+    assert!(code == 0 && number(&answer, 0) == 4 && number(&answer, 1) == 3, "PDF kaputt: {code}");
     for (data, why) in [(&b"PK\x03\x04kaputt"[..], 3), (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 2), (b"a\0b", 0)] {
         let (code, answer) = rich(data);
         assert!(code == 0 && number(&answer, 0) == 4 && number(&answer, 1) == why, "Grund {why}: {code}");
