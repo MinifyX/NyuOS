@@ -359,7 +359,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | **7.1** | Git, Python und Node.js ausprobieren, Fehlendes ergänzen | prüft Prozesse, Pipes und Netz mit fremden Programmen, die Installer gehen seit 6.6 |
 | A3 | Protokoll mit Zurückrollen und feinere Rückfragen für KI-Agenten (Abschnitt 14) | mit Git und Node.js aus 7.1 haben Agenten wie Claude Code erst das Werkzeug für echte Arbeit. Kommt früher, wenn Mello schon vorher Dateien ändern soll |
 | M3 | Mello ändert Dateien und Einstellungen | erst mit A3 lässt sich alles zurückrollen |
-| **8.1** | Schreibtisch und Fenster aus dem Kernel in ein eigenes Programm | muss vor dem ersten öffentlichen Stand fertig sein, weil danach andere auf der Schnittstelle aufbauen, und vor der 3D-Grafik, die das Zusammensetzen der Fenster umbaut |
+| **8.1** | Schreibtisch und Fenster aus dem Kernel in ein eigenes Programm (SK1 bis SK4 in Abschnitt 10, „Den Schreibtisch aus dem Kernel lösen“) | nach Office und den Programmen auf der Liste. Der Nachweis für Spiele (SG3) braucht es. Es muss vor dem ersten öffentlichen Stand fertig sein, weil danach andere auf der Schnittstelle aufbauen, und vor der 3D-Grafik, die das Zusammensetzen der Fenster umbaut |
 | A4 | Eigener Bildschirm für KI-Agenten (Abschnitt 14) | erst nach 8.1, sonst entsteht er im Kernel und muss mit dem Schreibtisch noch einmal umziehen |
 | 8.2a | SSD (NVMe, AHCI) und USB-Speicher | heute liegt auf echten PCs alles im Arbeitsspeicher |
 | 8.2b | Btrfs mit eigenem Treiber, mit Rechten, Kompression, Änderungsprotokoll und Schutz bei Stromausfall (Abschnitt 16, „Btrfs als Dateisystem“) | Unterbau für Installation, Suche und Fotos. In der VM geht es schon ohne 8.2a, auf echte PCs kommt es erst danach |
@@ -744,7 +744,7 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   - Aussehen, Leiste, Startmenü, „Dateien“ und Apps gehören nicht dazu. Voraussetzung ist SK1 bis SK4, siehe unten
 - **Reihenfolge:** SG1 Schutz des Spielspeichers und Auskunft über das eigene Spiel, SG2 Anzeige und Frage, SG3 Nachweis mit TPM, SG4 Beschreibung der Schnittstelle veröffentlichen und Hersteller fragen (das macht Mini)
 
-### Den Schreibtisch aus dem Kernel lösen (Mini, 31.12.2026)
+### Den Schreibtisch aus dem Kernel lösen (Schritt 8.1, Mini, 31.12.2026)
 
 Heute steckt der Schreibtisch samt Leiste, Startmenü und Suche im Kernel (`kernel/src/desktop`). Wer die Oberfläche umbaut, ändert also den Kernel. Er wird ein eigenes Programm.
 
@@ -754,7 +754,7 @@ Heute steckt der Schreibtisch samt Leiste, Startmenü und Suche im Kernel (`kern
 - **Rückweg:** Startet eine Oberfläche nicht oder stürzt sie mehrmals ab, kommt die von NyuOS. Eine Tastenfolge holt sie auch von Hand zurück
 - **Nicht langsamer:** Von selbst wird dadurch nichts schneller. Vorher und nachher werden Zeit bis zum Bild, Mauszeiger, Ziehen von Fenstern und Speicher gemessen. Wird etwas spürbar schlechter, geht es so nicht nach `main`
 - **Schritte:** SK1 messen und die Grenze festlegen, was der Kernel behält, SK2 Suche und Startmenü als eigenes Programm, SK3 Leiste, Karten und Schreibtisch, SK4 Schnittstelle für eigene Oberflächen beschreiben. Nach jedem Schritt ein voller Testlauf
-- **Wann:** nach Office und den Programmen auf der Liste, vor dem Nachweis für Spiele (SG3)
+- **Wann:** nach Office und den Programmen auf der Liste, vor der ersten fertigen Ausgabe für andere und vor dem Nachweis für Spiele (SG3)
 
 ## 11. System-Apps
 
