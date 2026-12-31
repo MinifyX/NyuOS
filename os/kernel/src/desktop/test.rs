@@ -1686,6 +1686,49 @@ pub fn test_windows(rounds: i32) {
         assert!(numbers(d) == [b, a, c] && d.console.at == 0 && d.frame(1) == console, "{:?}", numbers(d));
         click(d, Strip::Close(2));
         assert!(numbers(d) == [b, a] && input::front().number == b);
+        // Unter dem Zeiger klebt der gezogene, der andere gleitet, und nach dem Loslassen steht wieder alles still.
+        let (from, to) = (place(d, Strip::Tab(0)), place(d, Strip::Tab(1)));
+        d.hold(from, true);
+        d.to(to.0, to.1);
+        d.paint();
+        assert!(numbers(d) == [a, b] && d.animate_tabs().is_some());
+        d.hold(from, false);
+        assert!(numbers(d) == [b, a] && d.consoles.is_empty() && d.carried.is_none());
+        while d.animate_tabs().is_some() {}
+        // Aus der Leiste gezogen und wieder zurück: Es bleibt ein Fenster.
+        let away = (from.0 + 60, from.1 + 220);
+        d.hold(from, true);
+        d.to(away.0, away.1);
+        d.paint();
+        assert!(d.carried.is_some());
+        d.to(from.0, from.1);
+        assert!(d.carried.is_none());
+        d.hold(from, false);
+        assert!(numbers(d) == [b, a] && d.consoles.is_empty());
+        // Draußen losgelassen, bekommt er sein eigenes. Was darin steht, kommt mit.
+        d.console.front().unwrap().write("mitgenommen");
+        d.drag(from, away);
+        let second = d.console.window;
+        assert!(second != 1 && d.active == second && numbers(d) == [b] && input::front().number == b && d.consoles.len() == 1 && d.carried.is_none());
+        assert!(d.console.front().unwrap().read().0.contains("mitgenommen") && d.frame(second).contains(away.0, away.1) && d.frame(1) == console);
+        d.paint();
+        // Der einzige Tab bleibt, wo er ist.
+        let from = place(d, Strip::Tab(0));
+        d.drag(from, (from.0, from.1 + 200));
+        assert!(d.console.window == second && d.consoles.len() == 1);
+        // Tasten gehen an das Fenster, das vorn ist. Das andere bekommt trotzdem, was in ihm geschrieben wird.
+        d.activate(1);
+        assert!(numbers(d) == [a] && input::front().number == a);
+        d.terminal(Some(b)).unwrap().write(" weiter");
+        assert!(d.terminal(Some(b)).unwrap().read().0.contains("mitgenommen weiter"));
+        // Endet das Programm darin, geht das hintere zu, und vorn ändert sich nichts.
+        d.with_tab(b, |d, at| d.close_tab(at));
+        assert!(d.consoles.is_empty() && d.find(second).is_none() && d.console.window == 1 && input::front().number == a);
+        d.new_tab(false, "");
+        let [_, b] = numbers(d)[..] else { panic!("{:?}", numbers(d)) };
+        let (from, to) = (place(d, Strip::Tab(1)), place(d, Strip::Tab(0)));
+        d.drag(from, to);
+        assert!(numbers(d) == [b, a] && d.console.at == 0);
         click(d, Strip::Close(0));
         assert!(numbers(d) == [a] && input::front().number == a);
         // Viele passen nur noch mit Pfeilen, und irgendwann ist Schluss.

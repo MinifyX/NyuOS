@@ -72,6 +72,8 @@ pub const LAST_PLACE: i32 = 59;
 pub const TYPE_LABEL: i32 = 33;
 
 const HOME: art::Lines = &[&[(25, 75), (80, 28), (135, 75)], &[(40, 64), (40, 130), (120, 130), (120, 64)]];
+const MUSIC: art::Lines = &[&[(62, 116), (62, 42), (128, 30), (128, 104)], &[(62, 66), (128, 54)], &[(62, 116), (44, 104), (28, 118), (44, 132), (62, 116)], &[(128, 104), (110, 92), (94, 106), (110, 120), (128, 104)]];
+const VIDEO: art::Lines = &[&[(25, 35), (135, 35), (135, 125), (25, 125), (25, 35)], &[(68, 58), (68, 102), (104, 80), (68, 58)]];
 const IMAGE: art::Lines = &[&[(25, 35), (135, 35), (135, 125), (25, 125), (25, 35)], &[(28, 118), (62, 78), (90, 106), (106, 90), (132, 114)], &[(104, 62), (106, 62)]];
 const GRID: art::Lines = &[&[(30, 30), (68, 30), (68, 68), (30, 68), (30, 30)], &[(92, 30), (130, 30), (130, 68), (92, 68), (92, 30)],
     &[(30, 92), (68, 92), (68, 130), (30, 130), (30, 92)], &[(92, 92), (130, 92), (130, 130), (92, 130), (92, 92)]];
@@ -564,11 +566,13 @@ pub unsafe fn arrange(dialog: u64) {
     put(FOLDER, Rect::new(EDGE + 80, 13, client.right - EDGE - 86, 13 + FIELD));
     let end = client.right - SHEET - if view.preview { PREVIEW } else { 0 };
     put(LIST_BOX, Rect::new(SIDE, BAR, end, foot));
+    // Wird es eng, rücken die Orte zusammen, bevor welche wegfallen.
+    let step = ((foot - BAR - 10) / (view.spots.len() as i32).max(1)).clamp(29, 36);
     for at in 0..view.spots.len() as i32 {
-        let top = BAR + 10 + 36 * at;
+        let top = BAR + 10 + step * at;
         let window = GetDlgItem(dialog, PLACE + at);
-        put(PLACE + at, Rect::sized(8, top, SIDE - 16, 34));
-        ShowWindow(window, if top + 34 <= foot { 5 } else { 0 });
+        put(PLACE + at, Rect::sized(8, top, SIDE - 16, step - 2));
+        ShowWindow(window, if top + step - 2 <= foot { 5 } else { 0 });
     }
     let (ok, cancel) = (wide(1), wide(2));
     let (left, right) = (EDGE + view.label + 8, client.right - EDGE - cancel - 8 - ok - 8);
@@ -747,7 +751,7 @@ pub unsafe fn place(dialog: u64, number: i32) -> Option<Vec<u16>> {
 pub unsafe fn find_places(view: &mut View) -> Vec<String> {
     view.home = special(0x28).unwrap_or_default();
     let own = [("Eigener Ordner", HOME, 0x4f6bd8, Some(view.home.clone())), ("Dokumente", art::PAGE, 0x2f8fe0, special(5)), ("Bilder", IMAGE, 0xe8628f, special(0x27)),
-        ("Downloads", art::LOAD, 0x1f9d76, downloads())];
+        ("Musik", MUSIC, 0xe58a2b, special(0xd)), ("Videos", VIDEO, 0x8a5ce6, special(0xe)), ("Downloads", art::LOAD, 0x1f9d76, downloads())];
     view.spots = own.into_iter().filter_map(|(name, lines, color, path)| Some(Spot { name: name.into(), lines, color, path: path.filter(|path| !path.is_empty() && is_folder(path))? })).collect();
     let drives = GetLogicalDrives();
     let room = (LAST_PLACE - PLACE) as usize + 1 - view.spots.len();

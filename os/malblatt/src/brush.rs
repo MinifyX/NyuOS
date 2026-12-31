@@ -123,10 +123,14 @@ impl Tip {
         let (wide, kind) = (i64::from(self.wide), &self.kind);
         (wide * i64::from(kind.size) * i64::from(1_000_000 - kind.press * 1000 + kind.press * press) / 2_000_000_000).max(154)
     }
+    /// Abstand zwischen zwei Tupfern
+    pub fn step(&self) -> i64 {
+        (i64::from(self.wide) * i64::from(self.kind.size) * i64::from(self.kind.gap) / 1_000_000).max(180)
+    }
     /// Zieht von einer Stelle zur nächsten und liefert, was sich dabei geändert hat. Der Druck geht bis 1000.
     pub fn line(&mut self, pool: &mut Pool, turn: &Turn, from: (Place, i32), to: (Place, i32)) -> Rect {
         let (dx, dy) = (i64::from(to.0.0 - from.0.0), i64::from(to.0.1 - from.0.1));
-        let step = (i64::from(self.wide) * i64::from(self.kind.size) * i64::from(self.kind.gap) / 1_000_000).max(180);
+        let step = self.step();
         let count = ((root(dx * dx + dy * dy) + step - 1) / step).clamp(1, 20_000);
         let mut area = Rect::default();
         for at in 1..=count {

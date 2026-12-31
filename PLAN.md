@@ -1226,7 +1226,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Texte sortieren wie Windows (`CompareString`):** erst Buchstaben, dann Akzente, dann groß und klein, zuletzt Striche und Apostrophe. Genau gemessen für Deutsch und lateinische Schrift. Offen: Ziffern als Zahlen sortieren.
 - **Tabs in der Titelleiste (Bild freigegeben am 24.12.2026):** In „Dateien“ stehen die Tabs unter einer eigenen Titelzeile. Sie gehören wie im Explorer von Windows 11 ganz nach oben, rechts daneben die Fensterknöpfe. **Gebaut am 25.12.2026:** Beides, auch in der Konsole.
 - **Konsole mit Tabs** wie das Terminal von Windows.
-- **Tabs verschieben (Mini, 31.12.2026):** überall, wo es Tabs gibt, also „Dateien“, Konsole, „Editor“ und alles, was noch kommt. Beim Ziehen rücken die anderen zur Seite. Zieht man einen Tab aus dem Fenster heraus, geht ein neues Fenster mit genau diesem Tab auf, samt allem, was darin offen und noch nicht gespeichert ist
+- **Tabs verschieben (Mini, 31.12.2026):** überall, wo es Tabs gibt, also „Dateien“, Konsole, „Editor“ und alles, was noch kommt. Beim Ziehen rücken die anderen zur Seite. Zieht man einen Tab aus dem Fenster heraus, geht ein neues Fenster mit genau diesem Tab auf, samt allem, was darin offen und noch nicht gespeichert ist. **Gebaut am 31.12.2026** in „Dateien“, Konsole und Editor (`grafik/src/shift.rs`). Offen: einen Tab in ein anderes Fenster ziehen
 - **Eine Seite statt drei:** „Darstellung“, „Taskleiste“ und „Sperrbild“ in den Einstellungen zusammenfassen. Damit die Seite nicht überläuft, stehen dort die wichtigsten Dinge, der Rest in Unteransichten.
 - **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`.
 - **Ruhezustand (Wunsch vom 29.12.2026: so gut wie bei macOS):** Deckel zu, Tasche, Deckel auf, weiterarbeiten. Niemand muss dafür etwas einstellen.
@@ -1732,7 +1732,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
 - **Umziehen:** Abos als OPML übernehmen und mitnehmen
 - **Widgets** auf dem Schreibtisch und dem Sperrbildschirm (6.14): neueste Beiträge, eine Quelle oder die Tageszeitung. Auf dem Sperrbildschirm nur, was man dafür freigibt, öffnen erst nach dem Entsperren
 - **Seiten ohne Feed beobachten:** eine Stelle auf einer Webseite markieren, etwa einen Preis, „Ausverkauft“ oder eine Terminliste. Ändert sie sich, kommt eine Meldung mit vorher und nachher. Sperrt eine Seite automatische Abrufe, steht das da, umgangen wird es nicht. Ist die Stelle nach einem Umbau nicht mehr zu finden, sagt die App auch das
-- **Später lesen und behalten:** Gemerktes bleibt samt Bildern auf dem PC, auch wenn die Seite es löscht, und lässt sich in die Ideenfläche legen
+- **Später lesen und behalten:** Gemerktes bleibt samt Bildern auf dem PC, auch wenn die Seite es löscht, und lässt sich in Spark legen
 - **In der Suche:** Starttaste+Leertaste findet alles, was im Reader war, nach Titel und Text
 - **Ordner mit eigenen Regeln:** „Technik“ meldet sofort, „Lokales“ kommt nur in die Tageszeitung. Eine Quelle übernimmt die Regeln ihres Ordners, bis man sie selbst ändert
 - **Aufräumen helfen:** zeigt Quellen, die kaputt oder seit Monaten still sind, und solche, die viel schicken und nie gelesen werden. Gerechnet wird nur auf dem PC, abbestellt wird nie von selbst
@@ -1769,7 +1769,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
 - **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und ist **freigegeben (Mini, 31.12.2026)**. Dabei gilt: Die Diagramme bleiben genau so. Helligkeit, Rollladen und Lautstärke sind breite Balken mit demselben Wasser und derselben Linse wie unsere Regler, in der Farbe des Widgets. Beim Schalten breitet sich die Farbe vom Knopf aus, der Knopf zieht sich und schwingt kurz nach
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
-### Ideenfläche (Wunsch vom 30.12.2026)
+### Spark, früher „Ideen“ (Wunsch vom 30.12.2026)
 
 Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
 
@@ -4430,7 +4430,7 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zus
   |---|---|---|
   | Ab Werk drauf | „Dateien“, Einstellungen, Admin Center, Systemmonitor, Konsole, Editor, Bildschirmfoto, dazu Einrasten, Immer vorn und Schnellvorschau | steht nur da, Entfernen geht später in den Einstellungen |
   | Vorausgewählt | „Fotos“, Player, „Uhr“, „Mail“, sobald es fertig ist | an, abwählbar |
-  | Abgewählt | „News“, Rechner, „Malen“, „Ideen“, „Automationen“, Bildgröße und alles Weitere, das nicht jeder braucht | aus, ein Klick holt es dazu |
+  | Abgewählt | „News“, Rechner, „Malen“, „Spark“, „Automationen“, Bildgröße und alles Weitere, das nicht jeder braucht | aus, ein Klick holt es dazu |
 
   - **Alles lässt sich deinstallieren (Mini, 31.12.2026):** Jeder soll aus NyuOS genau das System machen können, das er haben will. Deshalb geht jede App weg, auch „Dateien“, der Editor oder die Einstellungen
     - Vor wichtigen Apps steht klar da, was danach nicht mehr geht und welches Programm übernimmt. Ohne „Dateien“ und ohne Ersatz lassen sich zum Beispiel Ordner nicht mehr öffnen

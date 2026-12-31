@@ -60,7 +60,10 @@ impl Shift {
         if !self.runs() {
             self.last = now;
         }
-        let mut held = self.held.filter(|held| held.at == at).unwrap_or(Held { at, grab: from - usual, left: usual, room: width + gap, out: false });
+        // Auch mitten im Gleiten bleibt er dort unter dem Zeiger, wo man ihn angefasst hat.
+        let shown = self.left(at, usual);
+        let mut held = self.held.filter(|held| held.at == at).unwrap_or(Held { at, grab: from - shown, left: shown, room: width + gap, out: false });
+        self.away[at] = 0;
         held.left = (x - held.grab).clamp(room.0, (room.1 - width).max(room.0));
         // Den einzigen Tab herauszuziehen ergäbe dasselbe Fenster noch einmal.
         let out = places.len() > 1 && (y < -OUT || y >= bottom + OUT);
@@ -195,6 +198,13 @@ mod tests {
         assert!(!shift.pulled() && shift.left(2, 210) == 110);
         shift.step(4000, true);
         assert_eq!(shift.left(2, 210), 210);
+        // Angefasst, während er noch gleitet
+        let mut shift = Shift::default();
+        shift.drag(&all, 0, 1, 120, (150, 20), (10, 310), 42, 0);
+        shift.release(110, 0);
+        assert!(shift.left(1, 110) == 140);
+        shift.drag(&all, 0, 1, 150, (150, 20), (10, 310), 42, 0);
+        assert!(shift.left(1, 110) == 140);
         // Der letzte Tab bleibt immer drin.
         assert_eq!(Shift::default().drag(&all[..1], 0, 0, 20, (25, 300), (10, 310), 42, 0), 0);
     }
