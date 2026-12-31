@@ -50,6 +50,16 @@ Old programs compute with 32 bits. For them all libraries exist a second time, f
 
 `user32` takes care of buttons and text fields itself. The kernel only knows whole windows.
 
+## Windows inside other programs' windows
+
+WebView2 shows a browser page in the middle of a program. The browser runs in processes of its own, only its window hangs in the program (`SetParent`).
+
+- For its owner it stays an outer window with a picture of its own. The kernel places it above the host, keeps it in position and clips it there (`desktop/embed.rs`). `user32/src/embedded.rs` tells the kernel where the room is.
+- Only the owner of the host window may do this, and only with windows from a process it started itself or from the same program. That process must not have more rights than the host.
+- A hosted window may contain others, up to eight levels deep. Browsers need this for the window of their drawing process.
+
+Without a graphics card, browsers draw their page on the processor and hand the finished picture to DXGI, Direct3D 11 and DirectComposition. `sysmisc/src/surfaces.rs` does exactly that: create pictures, copy them and swap them in a window. Only callers that explicitly do without a graphics card (WARP) and ask for no feature level get this device. Everyone else still hears that there is no graphics card.
+
 ## Finding a missing function
 
 Put the program into `os/eigene`, start `python run.py` and run it in the console. `ntdll` writes what is missing:

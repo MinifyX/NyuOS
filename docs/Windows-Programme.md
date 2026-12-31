@@ -50,6 +50,16 @@ Alte Programme rechnen mit 32 Bit. Für sie gibt es alle Bibliotheken ein zweite
 
 Die `user32` kümmert sich selbst um Knöpfe und Textfelder. Der Kernel kennt nur ganze Fenster.
 
+## Fenster in fremden Fenstern
+
+WebView2 zeigt die Seite eines Browsers mitten in einem Programm. Der Browser läuft dabei in eigenen Prozessen, sein Fenster hängt nur im Programm (`SetParent`).
+
+- Bei seinem Besitzer bleibt es ein äußeres Fenster mit eigenem Bild. Der Kernel legt es über den Gastgeber, hält es an seinem Platz und schneidet es dort ab (`desktop/embed.rs`). `user32/src/embedded.rs` sagt ihm, wo der Platz ist.
+- Einhängen darf nur, wem der Gastgeber gehört, und nur Fenster aus einem Prozess, den er selbst gestartet hat, oder aus demselben Programm. Mehr Rechte als er darf der Prozess nicht haben.
+- Ein eingehängtes Fenster darf selbst welche enthalten, bis zu acht Ebenen tief. Browser brauchen das für das Fenster ihres Zeichenprozesses.
+
+Ohne Grafikkarte zeichnen Browser ihre Seite mit dem Prozessor und geben das fertige Bild an DXGI, Direct3D 11 und DirectComposition. `sysmisc/src/surfaces.rs` kann genau das: Bilder anlegen, kopieren und im Fenster austauschen. Das Gerät bekommt nur, wer ausdrücklich ohne Grafikkarte auskommt (WARP) und keine Stufe verlangt. Alle anderen hören weiter, dass es keine Grafikkarte gibt.
+
 ## Eine fehlende Funktion finden
 
 Leg das Programm nach `os/eigene`, starte `python run.py` und ruf es in der Konsole auf. Die `ntdll` schreibt, was fehlt:

@@ -33,11 +33,10 @@ refuse! {
         PSFormatForDisplayAlloc(4) PSGetPropertyDescriptionListFromString(3);
     NOT_SUPPORTED => u64 = 0 => LresultFromObject(3) UiaReturnRawElementProvider(4);
     0 => i32 = 0 => UiaClientsAreListening(0);
-    // d3d11, d3dcompiler, dxgi: Fremde Programme kommen noch nicht an die Grafikkarte.
-    NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDevice(10) D3D11CreateDeviceAndSwapChain(12) CreateDXGIFactory(2) CreateDXGIFactory1(2) CreateDXGIFactory2(3)
-        D3D12CreateDevice(4);
-    // dcomp: Flächen, die die Grafikkarte zusammensetzt
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice(3) DCompositionCreateDevice2(3) DCompositionCreateDevice3(3) DCompositionCreateSurfaceHandle(3);
+    // d3d11, d3dcompiler, d3d12: Fremde Programme kommen noch nicht an die Grafikkarte. Was ohne sie geht, steht in `surfaces.rs`.
+    NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDeviceAndSwapChain(12) D3D12CreateDevice(4);
+    // dcomp: die neueren Fassungen
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice2(3) DCompositionCreateDevice3(3) DCompositionCreateSurfaceHandle(3);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
     // tbs: kein Sicherheitschip
     NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsi_Get_TCG_Log_Ex(3) Tbsip_Submit_Command(7);

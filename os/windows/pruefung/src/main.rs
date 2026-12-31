@@ -115,6 +115,7 @@ mod setups;
 mod webview;
 mod borrowed;
 mod embedded;
+mod panes;
 mod pakete;
 mod named;
 mod ground;
@@ -307,6 +308,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if let Some(rest) = mode.strip_prefix("gast ") {
         return embedded::child(rest);
     }
+    if let Some(rest) = mode.strip_prefix("flaeche ") {
+        return panes::child(rest);
+    }
     if let Some(rest) = mode.strip_prefix("nachbar ") {
         return borrowed::child(rest);
     }
@@ -453,6 +457,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&borrowed::run(), include_str!("borrowed.txt"));
             borrowed::near();
             same(&embedded::run(), include_str!("embedded.txt"));
+            same(&panes::run(), include_str!("panes.txt"));
             same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&named::run(), include_str!("named.txt"));

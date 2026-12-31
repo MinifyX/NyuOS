@@ -49,6 +49,6 @@ Direct2D 1.1 draws to a DXGI surface. That needs these steps, in this order:
 2. a Direct3D 11 device that can create these surfaces
 3. `ID2D1Factory1`, `ID2D1Device` and `ID2D1DeviceContext` with effects, command lists and bitmaps as targets
 
-Browsers look for the same libraries. They must not find half a Direct3D 11, or they take a path that ends midway. It will therefore only arrive once it holds up.
+Browsers look for the same libraries. They must not find half a Direct3D 11, or they take a path that ends midway. It will therefore only arrive once it holds up. Until then there is only the small device without a graphics card that shows finished pictures, see [Windows programs](Windows-Programs.md).
 
 Later, Direct2D reaches the graphics card through Direct3D 11, DXVK and Vulkan, see [Graphics card](Kernel-Graphics-Card.md). Outlines and paragraphs stay as they are. Only the filling moves to the card.
