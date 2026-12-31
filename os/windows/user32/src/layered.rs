@@ -53,6 +53,50 @@ pub unsafe fn shown(handle: u64) {
     present(window.kernel, &Rect::new(0, 0, size.0, size.1), size, new, &pixels);
 }
 
+/// Für `dcomp` und `dxgi`: legt einen Teil eines fertigen Bildes in ein Fenster, das kein eigenes hat (`WS_EX_NOREDIRECTIONBITMAP`). `size` ist das
+/// ganze Bild, leer nimmt es wieder weg. Ohne `pixels` ist es nur die Frage, ob das ginge. Liefert 0 oder einen Fehler.
+#[bridge::export]
+pub unsafe extern "system" fn NyuShowSurface(handle: u64, pixels: *const u32, size: *const [i32; 2], area: *const Rect, opaque: i32) -> u32 {
+    {
+        let mut state = state();
+        let Some(window) = state.windows.get_mut(&handle) else {
+            drop(state);
+            return if IsWindow(handle) != 0 { ERROR_ACCESS_DENIED } else { ERROR_INVALID_WINDOW };
+        };
+        // Bei allen anderen läge das Bild über dem, was sie selbst zeichnen. Das kann der Kernel nicht mischen.
+        if window.kernel == 0 || window.ex_style & WS_EX_NOREDIRECTIONBITMAP == 0 || window.layer.is_some() || window.shape.is_some() {
+            return NOT_SUPPORTED;
+        }
+        if pixels.is_null() {
+            return 0;
+        }
+        if window.picture.is_none() {
+            if NyuSetWindowOpacity(window.kernel, 255, PER_PIXEL) != Status::SUCCESS {
+                return NOT_SUPPORTED;
+            }
+            window.picture = Some(Picture { alpha: 255, ..Picture::default() });
+        }
+        let ([width, height], scale) = (*size, Scale::new(window.percent));
+        let gone = width <= 0 || height <= 0;
+        let (width, height) = if gone { (window.surface.width(), window.surface.height()) } else { (width, height) };
+        let count = width as usize * height as usize;
+        if !gone && opaque == 0 && scale.percent() == 100 && window.has(WS_VISIBLE) {
+            present(window.kernel, &(*area).meet(&Rect::new(0, 0, width, height)), (width, height), scale, core::slice::from_raw_parts(pixels, count));
+            return 0;
+        }
+        let whole = if gone { alloc::vec![0; count] } else {
+            core::slice::from_raw_parts(pixels, count).iter().map(|&pixel| if opaque != 0 { pixel | 0xff00_0000 } else { pixel }).collect()
+        };
+        let picture = window.picture.get_or_insert_default();
+        (picture.size, picture.scale, picture.pixels) = ((width, height), Scale::new(100), whole);
+        if !window.has(WS_VISIBLE) {
+            return 0;
+        }
+    }
+    shown(handle);
+    0
+}
+
 /// Macht ein Fenster zu Glas oder wieder zu einem gewöhnlichen. Das geht nur ohne Titelleiste, den Rahmen zeichnet der Kernel deckend.
 /// Für `dwmapi`, liefert 0 oder einen Fehler.
 #[bridge::export]

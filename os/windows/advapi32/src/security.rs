@@ -217,7 +217,7 @@ pub unsafe extern "system" fn SetFileSecurityW(name: *const u16, parts: u32, des
     if parts & SACL != 0 {
         return fail(1314);
     }
-    let access = if parts & 3 != 0 { 0x8_0000 } else { 0 } | if parts & 4 != 0 { 0x4_0000 } else { 0 };
+    let access = if parts & 0x13 != 0 { 0x8_0000 } else { 0 } | if parts & 4 != 0 { 0x4_0000 } else { 0 };
     let Some(file) = open(name, access) else { return 0 };
     let status = NtSetSecurityObject(file, parts, client::for_kernel(descriptor as u64, &mut [0; 5]) as *const u8);
     CloseHandle(file);

@@ -8,7 +8,8 @@ extern "system" {
     fn GetModuleHandleW(name: *const u16) -> u64;
     fn GetProcAddress(module: u64, name: *const u8) -> *const u8;
 }
-unsafe fn find(name: &core::ffi::CStr) -> *const u8 {
+/// Funktion aus `user32`, wenn der Prozess es geladen hat
+pub unsafe fn find(name: &core::ffi::CStr) -> *const u8 {
     let library = "user32.dll\0".encode_utf16().collect::<alloc::vec::Vec<_>>();
     match GetModuleHandleW(library.as_ptr()) {
         0 => null(),

@@ -1,0 +1,52 @@
+Fabrik: 0 8000000e "" 0
+neu: 0
+Seiten: [0, 0, 0, 0, 0, 0, 0], 0 80004002
+vorinstalliert: true
+Familie: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  als Liste: 0
+  erstes: 8000000b
+  0, Anzahl: 0
+  0, mehrere: 0
+  0, ab 1: 8000000b
+  weg: 8000000b 8000000b 0
+  Ansicht: 0 0 "Windows.Foundation.Collections.IVectorView`1<Windows.ApplicationModel.Package>" 0
+  erstes: 8000000b
+  0, Anzahl: 0
+  0, mehrere: 0
+  0, frei 0 true
+  durchzählen: 0 0 "Windows.Foundation.Collections.IIterator`1<Windows.ApplicationModel.Package>" 0
+  da: 0 0
+  da: 0, weiter: 8000000b
+  da: 0, dieses: 8000000b 0
+  0, mehrere: 0
+  0, frei 0
+  frei 0
+  mit Art: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  frei 0
+  voller Name: 0 0
+Unsinn: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  frei 0
+  mit Art: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  frei 0
+  voller Name: 0 0
+leer: 80070057 true
+  mit Art: 80070057 true
+  voller Name: 80070057 7
+voller Name: 0 0
+Name: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  frei 0
+ohne Herausgeber: 80070057 true
+ohne beides: 80070057 true
+falscher Herausgeber: 0 true
+  0 "Windows.Foundation.Collections.IVector`1<Windows.ApplicationModel.Package>" 0
+  frei 0
+falscher Benutzer: 80070539 7
+alle Familie: true
+alle voller Name: true
+ohne Platz: 80004003
+frei: 0

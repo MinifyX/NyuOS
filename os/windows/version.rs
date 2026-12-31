@@ -2,9 +2,9 @@
 // Eingebunden in `build.rs`, der Name des Pakets ist auch der der Datei.
 
 /// Name, Beschreibung und, wo Programme darauf achten, die Fassung des Vorbilds. Sonst gilt die des Systems (`ntdll/src/version.rs`).
-const FILES: [(&str, &str, [u16; 4]); 38] = [
+const FILES: [(&str, &str, [u16; 4]); 39] = [
     ("advapi32", "Rechte, Dienste und Registry", SYSTEM), ("comctl32", "Bedienelemente", [6, 10, 19045, 1]), ("comdlg32", "Dialoge", SYSTEM),
-    ("gdi32", "Zeichnen", SYSTEM), ("imm32", "Eingabemethoden", SYSTEM), ("kernel32", "Grundfunktionen für Programme", SYSTEM),
+    ("gdi32", "Zeichnen", SYSTEM), ("imm32", "Eingabemethoden", SYSTEM), ("msctf", "Textdienste", SYSTEM), ("kernel32", "Grundfunktionen für Programme", SYSTEM),
     ("msvcp100", "Laufzeit für C++", [10, 0, 40219, 325]), ("msvcp120", "Laufzeit für C++", [12, 0, 40664, 0]), ("msvcp140", "Laufzeit für C++", [14, 44, 35211, 0]),
     ("msvcrt", "Laufzeit für C", [14, 44, 35211, 0]), ("ntdll", "Systemaufrufe und Lader", SYSTEM), ("ole32", "COM", SYSTEM), ("oleaut32", "COM für Skripte", SYSTEM),
     ("riched20", "Textfelder", [5, 31, 23, 1231]), ("shell32", "Dateien und Ordner", SYSTEM), ("shlwapi", "Pfade und Texte", SYSTEM), ("sysmisc", "Kleinere Bibliotheken", SYSTEM),

@@ -132,7 +132,7 @@ pub fn give_files(process: u32, admin: bool, allowed: u32, data: Data) -> Result
         let reply = Arc::new(Reply::new());
         let values = [u64::from(place.0 as u32) | u64::from(place.1 as u32) << 32, allowed.into()];
         let owner = desktop.find(window).and_then(|w| w.owner.as_ref()).ok_or(Status::ACCESS_DENIED)?;
-        owner.queue.deliver(Letter { window, values, data, files: true, answer: Arc::new(Answer::new(&reply)) })?;
+        owner.queue.deliver(Letter { window, values, data, kind: nt::window::LETTER_FILES, answer: Arc::new(Answer::new(&reply)) })?;
         desktop.activate(window);
         Ok(reply)
     }).unwrap_or(Err(Status::ACCESS_DENIED))

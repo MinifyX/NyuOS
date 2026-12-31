@@ -3,7 +3,7 @@
 use crate::{input::{Caret, Timer}, window::{Create, WS_VISIBLE}, *};
 use alloc::{boxed::Box, collections::VecDeque};
 use core::{ptr::null, sync::atomic::{AtomicBool, Ordering::{Acquire, Release}}};
-use nt::window::{EVENT_ACTIVE, EVENT_LEAVE, EVENT_LETTER, EVENT_MOVE, EVENT_RELEASE, EVENT_SCALE, EVENT_SIZE, EVENT_TINT, LETTER_FILES, WM_TIMECHANGE};
+use nt::window::{EVENT_ACTIVE, EVENT_LEAVE, EVENT_LETTER, EVENT_MOVE, EVENT_ORPHAN, EVENT_RELEASE, EVENT_SCALE, EVENT_SIZE, EVENT_TINT, EVENT_UNFOCUS, LETTER_ASKS, LETTER_FILES, WM_TIMECHANGE};
 
 pub const WM_CREATE: u32 = 1;
 pub const WM_DESTROY: u32 = 2;
@@ -263,6 +263,14 @@ unsafe fn receive_data() {
         NtClose(answer);
         return;
     }
+    if window & LETTER_ASKS != 0 {
+        let handle = (window ^ LETTER_ASKS) << 4;
+        state().refresh(handle);
+        let values = core::slice::from_raw_parts(buffer.as_ptr().cast(), length as usize / 8);
+        NyuAnswerData(answer, embedded::obey(handle, first, values) as u64);
+        NtClose(answer);
+        return;
+    }
     let data: CopyData = [value as nt::Word, length as nt::Word, if length == 0 { 0 } else { buffer.as_ptr() as nt::Word }];
     // Vielleicht hat es der Absender gerade nach vorn geholt.
     state().refresh(window << 4);
@@ -398,6 +406,8 @@ unsafe fn convert(entry: [u64; 6]) {
                 input::SetFocus(0);
             }
         }
+        EVENT_ORPHAN => window::destroy(window),
+        EVENT_UNFOCUS => input::lose_focus(),
         EVENT_LEAVE => hover(0),
         EVENT_RELEASE => {
             let old = {

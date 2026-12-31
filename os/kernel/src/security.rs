@@ -136,6 +136,12 @@ impl fmt::Display for Sid {
 
 const ALLOW: u8 = 0;
 const DENY: u8 = 1;
+/// SYSTEM_MANDATORY_LABEL_ACE, steht nur in der Systemliste
+const LABEL: u8 = 0x11;
+/// Das darf niemand, der tiefer steht: schreiben, lesen, ausführen
+const NO_WRITE_UP: u32 = 1;
+const NO_READ_UP: u32 = 2;
+const NO_EXECUTE_UP: u32 = 4;
 /// Vererbung: an Dateien, an Ordner, nur eine Ebene, nicht für das Objekt selbst
 pub const TO_FILES: u8 = 1;
 pub const TO_FOLDERS: u8 = 2;
@@ -154,17 +160,30 @@ struct Ace {
     sid: Sid,
 }
 
-/// Besitzer und Zugriffsliste eines Objekts.
+impl Ace {
+    /// S-1-16-Stufe
+    fn level(&self) -> Option<u32> {
+        match *self.sid.bytes() {
+            [1, 1, 0, 0, 0, 0, 0, 16, a, b, c, d] => Some(u32::from_le_bytes([a, b, c, d])),
+            _ => None,
+        }
+    }
+}
+
+/// Besitzer, Zugriffsliste und Schutzstufe eines Objekts.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Descriptor {
     pub owner: Sid,
     pub group: Sid,
     /// `None` heißt wie bei NT: jeder darf alles. Eine leere Liste heißt: niemand darf etwas.
     list: Option<Vec<Ace>>,
+    /// Eintrag mit der Schutzstufe, erbt wie die anderen. `None` heißt: die gewöhnliche.
+    label: Option<Ace>,
 }
 
 const SELF_RELATIVE: u16 = 0x8000;
 const HAS_LIST: u16 = 0x4;
+const HAS_SYSTEM_LIST: u16 = 0x10;
 /// Größer darf eine Zugriffsliste nicht sein.
 const MAX_LIST: usize = 4096;
 
@@ -253,6 +272,8 @@ pub struct Token {
     /// Zugriffsliste für neue Objekte, so wie das Programm sie gab. `None`: noch nie geändert, darin `None`: ausdrücklich keine.
     /// Sie wird nur gemerkt und weitergegeben. Was neue Objekte schützt, bestimmt hier [`Maker`], und der ist strenger.
     usual: SpinLock<Option<Option<Arc<[u8]>>>>,
+    /// Wer dieses Token öffnen darf, wenn es jemand geändert hat. Das kommt zu dem dazu, was sonst gilt, und gibt nie mehr frei.
+    guard: SpinLock<Option<Arc<Descriptor>>>,
     number: AtomicU64,
     /// Nummer der letzten Änderung
     changed: AtomicU64,
@@ -266,7 +287,7 @@ impl Clone for Token {
         Token { user: self.user.clone(), groups: self.groups.clone(), denied: self.denied.clone(), limits: self.limits.clone(),
             level: AtomicU32::new(self.level()), container: self.container.clone(), strict: AtomicBool::new(self.is_strict()),
             privileges: SpinLock::new(self.privileges()),
-            usual: SpinLock::new(self.usual.lock().clone()), number: AtomicU64::new(next_number()), changed: AtomicU64::new(self.changed.load(Relaxed)), ..*self }
+            usual: SpinLock::new(self.usual.lock().clone()), guard: SpinLock::new(None), number: AtomicU64::new(next_number()), changed: AtomicU64::new(self.changed.load(Relaxed)), ..*self }
     }
 }
 impl PartialEq for Token {
@@ -292,7 +313,7 @@ impl Token {
             container: None,
             strict: AtomicBool::new(false),
             acting: None,
-            usual: SpinLock::new(None),
+            usual: SpinLock::new(None), guard: SpinLock::new(None),
             number: AtomicU64::new(next_number()),
             changed: AtomicU64::new(next_number()),
         }
@@ -331,6 +352,29 @@ impl Token {
         // Das alte wird erst nach der Sperre frei.
         let _old = core::mem::replace(&mut *self.usual.lock(), new);
         Ok(())
+    }
+    /// Wer es öffnen darf, ab Werk der Benutzer, seine Administratoren, das System und der Container darin
+    pub fn guard(&self) -> Arc<Descriptor> {
+        let own = self.guard.lock().clone();
+        own.unwrap_or_else(|| {
+            let who = [Some(self.user.clone()), self.is_admin().then(Sid::admins), Some(Sid::system()), self.container.as_ref().map(|container| container.sid.clone())];
+            Arc::new(Descriptor::mixed(self.user.clone(), who.into_iter().flatten().map(|sid| (0, TOKEN_ALL, sid))))
+        })
+    }
+    /// Übernimmt die Zugriffsliste aus dem SECURITY_DESCRIPTOR eines Programms.
+    pub fn set_guard(&self, descriptor: u64) -> Result<(), Status> {
+        let new = read_descriptor_for(descriptor, map_token_rights)?;
+        let mut rights = Descriptor::clone(&self.guard());
+        rights.replace(nt::DACL_SECURITY_INFORMATION, &new)?;
+        rights.check()?;
+        let _old = self.guard.lock().replace(Arc::new(rights));
+        Ok(())
+    }
+    /// Was `who` nach einer geänderten Liste darf. Ohne eine spricht nichts dagegen.
+    pub fn openable(&self, who: &Token) -> u32 {
+        const LOOK: u32 = 0x2_0008;
+        let own = self.guard.lock().clone();
+        own.map_or(u32::MAX, |rights| rights.allowed_of(who, self.level(), LOOK, LOOK, TOKEN_ALL))
     }
     /// Derselbe Benutzer mit den Rechten eines Administrators.
     pub fn elevated(mut self) -> Self {
@@ -433,12 +477,13 @@ impl Token {
         Ok(())
     }
     /// Dasselbe in einem Container. Heraus oder in einen anderen führt kein Weg.
+    /// Daraus wird immer eines für einen Prozess, auch wenn es bisher jemanden vertritt.
     pub fn contained(&self, container: Container) -> Result<Self, Status> {
         if self.container.is_some() {
-            return Err(Status::ACCESS_DENIED);
+            return Err(Status::INVALID_PARAMETER);
         }
         let level = self.level().min(LOW);
-        Ok(Token { container: Some(Arc::new(container)), ..self.clone() }.at(level))
+        Ok(Token { container: Some(Arc::new(container)), acting: None, ..self.clone() }.at(level))
     }
     pub fn is_admin(&self) -> bool {
         let admins = Sid::admins();
@@ -480,12 +525,18 @@ impl Token {
         self.container.as_ref().is_some_and(|own| own.sid == outer.sid && own.agent == outer.agent && own.abilities.iter().all(|one| outer.abilities.contains(one)))
             && (self.is_strict() || !other.is_strict())
     }
+    /// Steckt er wenigstens im selben Container, falls `other` in einem steckt? Zum Vertreten reicht das wie bei Windows, auch mit
+    /// anderen Fähigkeiten: An so ein Token kommt von innen nur, wem es jemand von außen gibt.
+    fn is_beside(&self, other: &Token) -> bool {
+        let Some(outer) = &other.container else { return true };
+        self.container.as_ref().is_some_and(|own| own.sid == outer.sid && own.agent == outer.agent)
+    }
     /// Mit welcher Stufe ein Thread dieses Prozesses `other` vertreten darf. Die Regeln sind die von Windows:
     /// Mehr, als der Prozess darf, weist es nur aus.
     pub fn acting_as(&self, other: &Token) -> u32 {
         let wanted = other.acting.unwrap_or(IMPERSONATE);
         let fine = self.has(nt::SE_IMPERSONATE)
-            || self.user == other.user && other.level() <= self.level() && (self.limits.is_empty() || !other.limits.is_empty()) && other.is_inside(self);
+            || self.user == other.user && other.level() <= self.level() && (self.limits.is_empty() || !other.limits.is_empty()) && other.is_beside(self);
         if fine { wanted } else { wanted.min(IDENTIFY) }
     }
     /// Eine Kopie mit weniger Rechten: Gruppen, die nur noch verbieten, Privilegien, die wegfallen, und Einschränkungen.
@@ -540,7 +591,7 @@ impl Maker {
     /// `all`: alle Rechte, die es bei dieser Art von Objekt gibt
     pub fn rights_to(&self, all: u32) -> Descriptor {
         let who = if self.admin { Sid::admins() } else { Sid::everyone() };
-        Descriptor::mixed(self.user.clone(), [(0, all, who)])
+        Descriptor::mixed(self.user.clone(), [(0, all, who)]).at_level(self.level)
     }
     /// Steht er hoch genug, um etwas zu ändern?
     pub fn lets_change(&self, token: &Token) -> bool {
@@ -548,6 +599,11 @@ impl Maker {
     }
 }
 
+/// Dasselbe für Tokens
+fn map_token_rights(mask: u32) -> u32 {
+    [(GENERIC_ALL, TOKEN_ALL), (GENERIC_READ, 0x2_001a), (GENERIC_WRITE, 0x2_01e0), (GENERIC_EXECUTE, 0x2_0000)].into_iter()
+        .filter(|&(general, _)| mask & general != 0).fold(mask & TOKEN_ALL, |mapped, (_, own)| mapped | own)
+}
 /// Übersetzt allgemeine Rechte in die für Dateien.
 pub fn map_file_rights(mask: u32) -> u32 {
     let mut mapped = mask & FILE_ALL;
@@ -560,6 +616,9 @@ pub fn map_file_rights(mask: u32) -> u32 {
     mapped
 }
 
+/// An Dateien: lesen und ausführen
+const LOOK: u32 = 0x12_00a9;
+
 impl Descriptor {
     /// Vererbt an alles darunter: `(wer, was)`.
     pub fn folder(owner: Sid, entries: &[(Sid, u32)]) -> Self {
@@ -568,7 +627,12 @@ impl Descriptor {
     /// Jeder Eintrag vererbt sich so, wie es dabeisteht: `(wohin, was, wer)`.
     pub fn mixed(owner: Sid, entries: impl IntoIterator<Item = (u8, u32, Sid)>) -> Self {
         let list = entries.into_iter().map(|(flags, mask, sid)| Ace { kind: ALLOW, flags, mask, sid }).collect();
-        Descriptor { group: owner.clone(), owner, list: Some(list) }
+        Descriptor { group: owner.clone(), owner, list: Some(list), label: None }
+    }
+    /// Auf dieser Stufe. Die gewöhnliche steht wie bei Windows nirgends.
+    pub fn at_level(self, level: u32) -> Self {
+        let label = (level != MEDIUM).then(|| Ace { kind: LABEL, flags: 0, mask: NO_WRITE_UP, sid: Sid::new(16, &[level]) });
+        Descriptor { label, ..self }
     }
 
     /// Was von den Rechten eines Ordners `depth` Ebenen tiefer ankommt.
@@ -576,7 +640,7 @@ impl Descriptor {
         if depth == 0 {
             return self.clone();
         }
-        let list = self.list.as_ref().map(|list| list.iter().flat_map(|ace| {
+        let pass = |ace: &Ace| {
             let wanted = if directory { TO_FOLDERS } else { TO_FILES };
             // An Ordner gehen auch Einträge nur für Dateien weiter, sie gelten dort aber nicht.
             let passes_through = directory && ace.flags & TO_FILES != 0;
@@ -597,8 +661,10 @@ impl Descriptor {
             // Hier gilt er für den Besitzer. Weiter unten zählt wieder, wer dort etwas anlegt.
             let further = flags & (TO_FILES | TO_FOLDERS) != 0;
             [applies.then(|| Ace { flags: INHERITED, sid: self.owner.clone(), ..ace.clone() }), further.then(|| Ace { flags: flags | ONLY_INHERIT, ..ace.clone() })]
-        }).flatten().collect());
-        Descriptor { owner: self.owner.clone(), group: self.group.clone(), list }
+        };
+        let list = self.list.as_ref().map(|list| list.iter().flat_map(pass).flatten().collect());
+        let label = self.label.as_ref().and_then(|label| pass(label).into_iter().flatten().next());
+        Descriptor { owner: self.owner.clone(), group: self.group.clone(), list, label }
     }
 
     /// Eigene Rechte für etwas, das `who` hier anlegt. Nur nötig, wenn der Ersteller hier etwas gilt und der Ordner jemand anderem gehört.
@@ -610,20 +676,44 @@ impl Descriptor {
 
     /// Alles, was dieser Token mit einer Datei darf.
     pub fn allowed(&self, token: &Token) -> u32 {
-        self.allowed_at(token, MEDIUM)
+        let (level, below) = self.floor([0x12_0089, 0x12_0116, 0x12_00a0]);
+        self.allowed_of(token, level, below, LOOK, FILE_ALL)
     }
-    /// Darf hier irgendein Container schreiben? Verbote zählen nicht, denn vielleicht gelten sie nur für einen anderen.
+    /// Die Schutzstufe, und was jemand von weiter unten höchstens darf. `general`: Rechte zum Lesen, Schreiben und Ausführen
+    pub fn floor(&self, general: [u32; 3]) -> (u32, u32) {
+        let label = self.label.as_ref().filter(|label| label.flags & ONLY_INHERIT == 0);
+        let (level, policy) = label.and_then(|label| Some((label.level()?, label.mask))).unwrap_or((MEDIUM, NO_WRITE_UP));
+        let open = [NO_READ_UP, NO_WRITE_UP, NO_EXECUTE_UP].into_iter().zip(general).filter(|(bit, _)| policy & bit == 0);
+        (level, open.fold(0, |all, (_, rights)| all | rights))
+    }
+    pub fn level(&self) -> u32 {
+        self.floor([0; 3]).0
+    }
+    /// Setzt oder entfernt die Schutzstufe. Über die eigene hinaus geht es nicht, auch nicht dadurch, dass keine mehr dasteht.
+    fn set_label(&mut self, label: Option<Ace>, who: &Token) -> Result<(), Status> {
+        if self.label == label {
+            return Ok(());
+        }
+        let wanted = label.as_ref().and_then(Ace::level).unwrap_or(MEDIUM);
+        self.label = label;
+        if wanted.max(self.level()) > who.level() { Err(Status::INVALID_LABEL) } else { Ok(()) }
+    }
+    /// Was jemand von weiter unten anlegt, bleibt auch dort. Sonst hielte man es später für gewöhnlich. `None`: ist schon so.
+    /// Was ein Container anlegt, erkennt man an den Rechten und am Ort.
+    pub fn sunk(&self, who: &Token) -> Option<Self> {
+        (who.container.is_none() && self.level() > who.level()).then(|| self.clone().at_level(who.level()))
+    }
+    /// Zieht etwas um, behält es seine Stufe. `None`: Am neuen Ort gilt von selbst dieselbe.
+    pub fn keeping_label(&self, old: &Self) -> Option<Self> {
+        (self.label != old.label).then(|| Descriptor { label: old.label.clone(), ..self.clone() })
+    }
+    /// Darf hier irgendein Container oder jemand von weiter unten schreiben? Verbote zählen nicht, denn vielleicht gelten sie nur für einen anderen.
     pub fn is_low(&self) -> bool {
         const CHANGE: u32 = 0x2 | 0x4 | 0x1_0000 | 0x4_0000 | 0x8_0000; // schreiben, anhängen, löschen, Rechte und Besitzer
-        self.list.iter().flatten().any(|ace| ace.kind == ALLOW && ace.flags & ONLY_INHERIT == 0 && ace.mask & CHANGE != 0 && ace.sid.is_container())
+        self.level() < MEDIUM || self.list.iter().flatten().any(|ace| ace.kind == ALLOW && ace.flags & ONLY_INHERIT == 0 && ace.mask & CHANGE != 0 && ace.sid.is_container())
     }
-    /// Dasselbe bei einem Objekt auf dieser Stufe
-    pub fn allowed_at(&self, token: &Token, level: u32) -> u32 {
-        const LOOK: u32 = 0x12_00a9; // lesen und ausführen
-        self.allowed_of(token, level, LOOK, FILE_ALL)
-    }
-    /// Bei irgendeiner Art von Objekten: `look` sind ihre Rechte zum Ansehen, `all` alle.
-    pub fn allowed_of(&self, token: &Token, level: u32, look: u32, all: u32) -> u32 {
+    /// Bei irgendeiner Art von Objekten: `below` darf höchstens, wer unter `level` steht, `look` sind ihre Rechte zum Ansehen, `all` alle.
+    pub fn allowed_of(&self, token: &Token, level: u32, below: u32, look: u32, all: u32) -> u32 {
         let mut granted = self.granted(all, |sid| token.contains(sid), |sid| *sid == token.user || token.contains(sid) || token.denied.contains(sid));
         if !token.limits.is_empty() {
             let limited = |sid: &Sid| token.limits.contains(sid);
@@ -637,7 +727,7 @@ impl Descriptor {
         }
         // Was einen Container ausdrücklich nennt, darf er auch ändern, solange es nicht über einem gewöhnlichen Programm steht.
         if token.level() < level && (token.container.is_none() || level > MEDIUM) {
-            granted &= look;
+            granted &= below;
         }
         granted
     }
@@ -662,6 +752,10 @@ impl Descriptor {
         granted
     }
 
+    /// Übernimmt die Schutzstufe aus `new`, wenn dort eine angegeben ist und `who` das darf.
+    pub fn replace_label(&mut self, new: &Partial, who: &Token) -> Result<(), Status> {
+        if new.has_label { self.set_label(new.label.clone(), who) } else { Ok(()) }
+    }
     /// Übernimmt nur die genannten Teile aus `new`.
     pub fn replace(&mut self, parts: u32, new: &Partial) -> Result<(), Status> {
         if parts & nt::OWNER_SECURITY_INFORMATION != 0 {
@@ -678,23 +772,26 @@ impl Descriptor {
 
     /// Niemand darf etwas, Administratoren dürfen das aber ändern.
     pub fn locked() -> Self {
-        Descriptor { owner: Sid::admins(), group: Sid::admins(), list: Some(Vec::new()) }
+        Descriptor { owner: Sid::admins(), group: Sid::admins(), list: Some(Vec::new()), label: None }
     }
+    /// Alle Teile für `bytes`
+    pub const PARTS: u32 = 7 | nt::LABEL_SECURITY_INFORMATION;
     /// Größe von `bytes` mit allen Teilen
     pub fn size(&self) -> usize {
         let list = self.list.as_ref().map_or(0, |list| 8 + list.iter().map(|ace| 8 + ace.sid.0.len()).sum::<usize>());
-        20 + self.owner.0.len() + self.group.0.len() + list
+        20 + self.owner.0.len() + self.group.0.len() + list + self.label.as_ref().map_or(0, |ace| 16 + ace.sid.0.len())
     }
     /// Lässt sich das später wieder lesen? Beim Erben kann eine Liste über die Grenze wachsen.
     pub fn check(&self) -> Result<(), Status> {
-        Descriptor::parse(&self.bytes(7)).map(drop)
+        Descriptor::parse(&self.bytes(Self::PARTS)).map(drop)
     }
 
     /// Zusammenhängende Form (self-relative) mit den gewünschten Teilen.
     pub fn bytes(&self, parts: u32) -> Vec<u8> {
         let mut bytes = vec![1u8, 0];
         let has_list = parts & nt::DACL_SECURITY_INFORMATION != 0;
-        bytes.extend((SELF_RELATIVE | if has_list { HAS_LIST } else { 0 }).to_le_bytes());
+        let label = self.label.as_ref().filter(|_| parts & nt::LABEL_SECURITY_INFORMATION != 0);
+        bytes.extend((SELF_RELATIVE | if has_list { HAS_LIST } else { 0 } | if label.is_some() { HAS_SYSTEM_LIST } else { 0 }).to_le_bytes());
         bytes.resize(20, 0);
         for (part, sid, at) in [(nt::OWNER_SECURITY_INFORMATION, &self.owner, 4),
             (nt::GROUP_SECURITY_INFORMATION, &self.group, 8)] {
@@ -703,8 +800,9 @@ impl Descriptor {
                 bytes.extend(sid.bytes());
             }
         }
-        if let (true, Some(list)) = (has_list, &self.list) {
-            put_place(&mut bytes, 16);
+        let lists = [(12, label.map(core::slice::from_ref)), (16, self.list.as_deref().filter(|_| has_list))];
+        for (at, list) in lists.into_iter().filter_map(|(at, list)| Some((at, list?))) {
+            put_place(&mut bytes, at);
             let start = bytes.len();
             let size: usize = 8 + list.iter().map(|ace| 8 + ace.sid.0.len()).sum::<usize>();
             bytes.extend([2, 0]);
@@ -738,6 +836,10 @@ impl Descriptor {
                 true => Some(parse_list(part(16)?)?),
                 false => None,
             },
+            label: match control & HAS_SYSTEM_LIST != 0 && place(12) != 0 {
+                true => parse_label(part(12)?)?,
+                false => None,
+            },
         })
     }
 }
@@ -749,6 +851,10 @@ fn put_place(bytes: &mut [u8], at: usize) {
 }
 
 fn parse_list(bytes: &[u8]) -> Result<Vec<Ace>, Status> {
+    parse_list_for(bytes, map_file_rights)
+}
+/// `map` macht aus den allgemeinen Rechten die der Objektart.
+fn parse_list_for(bytes: &[u8], map: fn(u32) -> u32) -> Result<Vec<Ace>, Status> {
     let short = |bytes: &[u8], at: usize| usize::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
     let head = bytes.get(..8).ok_or(Status::INVALID_ACL)?;
     let (size, count) = (short(head, 2), short(head, 4));
@@ -768,12 +874,32 @@ fn parse_list(bytes: &[u8]) -> Result<Vec<Ace>, Status> {
         list.push(Ace {
             kind: head[0],
             flags: head[1] & if head[1] & (TO_FILES | ONLY_INHERIT) == TO_FILES | ONLY_INHERIT { 0x1f | LATER } else { 0x1f },
-            mask: map_file_rights(mask),
+            mask: map(mask),
             sid: Sid::parse(&rest[8..size])?,
         });
         rest = &rest[size..];
     }
     Ok(list)
+}
+
+/// Der Eintrag mit der Schutzstufe aus einer Systemliste. Einträge zum Mitschreiben stehen auch dort, die zählen hier nicht.
+fn parse_label(list: &[u8]) -> Result<Option<Ace>, Status> {
+    let &[_, _, low, high, count, more, _, _] = list.first_chunk().ok_or(Status::INVALID_ACL)?;
+    let mut rest = list.get(8..u16::from_le_bytes([low, high]).into()).ok_or(Status::INVALID_ACL)?;
+    for _ in 0..u16::from_le_bytes([count, more]) {
+        let &[kind, flags, low, high, a, b, c, d] = rest.first_chunk().ok_or(Status::INVALID_ACL)?;
+        let size = usize::from(u16::from_le_bytes([low, high]));
+        let entry = rest.get(..size).filter(|entry| entry.len() >= 8).ok_or(Status::INVALID_ACL)?;
+        if kind == LABEL {
+            let ace = Ace { kind, flags: flags & 0x1f, mask: u32::from_le_bytes([a, b, c, d]), sid: Sid::parse(&entry[8..])? };
+            if ace.mask & !(NO_WRITE_UP | NO_READ_UP | NO_EXECUTE_UP) != 0 {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            return if ace.level().is_some() { Ok(Some(ace)) } else { Err(Status::INVALID_SID) };
+        }
+        rest = &rest[size..];
+    }
+    Ok(None)
 }
 
 /// SECURITY_DESCRIPTOR aus einem Programm. Dort darf jeder Teil fehlen.
@@ -783,6 +909,9 @@ pub struct Partial {
     list: Option<Vec<Ace>>,
     /// Ist überhaupt eine Liste angegeben? Dann bedeutet `None`: jeder darf alles.
     pub has_list: bool,
+    label: Option<Ace>,
+    /// Gilt `label` auch dann, wenn keine darin steht?
+    pub has_label: bool,
 }
 
 pub fn read_sid(address: u64) -> Result<Sid, Status> {
@@ -800,7 +929,11 @@ impl Partial {
     /// Mit Besitzer und Gruppe ist sie vollständig.
     pub fn whole(self) -> Result<Descriptor, Status> {
         let (Some(owner), Some(group)) = (self.owner, self.group) else { return Err(Status::INVALID_SECURITY_DESCR) };
-        Ok(Descriptor { owner, group, list: self.list })
+        Ok(Descriptor { owner, group, list: self.list, label: self.label })
+    }
+    /// Die Schutzstufe. Steht keine darin, ist es die gewöhnliche.
+    pub fn level(&self) -> u32 {
+        self.label.as_ref().and_then(Ace::level).unwrap_or(MEDIUM)
     }
 }
 
@@ -829,53 +962,40 @@ fn read_places(address: u64) -> Result<(u16, [u64; 4]), Status> {
     };
     Ok((control, places))
 }
-/// Die Schutzstufe aus der Systemliste (SYSTEM_MANDATORY_LABEL_ACE). Steht keine darin, gilt die gewöhnliche.
-pub fn read_label(address: u64) -> Result<u32, Status> {
-    const HAS_SYSTEM_LIST: u16 = 0x10;
-    const LABEL: u8 = 0x11;
-    let (control, places) = read_places(address)?;
-    if control & HAS_SYSTEM_LIST == 0 {
-        return Err(Status::INVALID_SECURITY_DESCR);
-    }
-    if places[2] == 0 {
-        return Ok(MEDIUM);
-    }
-    let list = read_list(places[2])?;
-    let mut rest = list.get(8..).ok_or(Status::INVALID_ACL)?;
-    while let Some(&[kind, _, low, high]) = rest.first_chunk() {
-        let entry = rest.get(..usize::from(u16::from_le_bytes([low, high])).max(8)).ok_or(Status::INVALID_ACL)?;
-        if kind == LABEL {
-            let sid = Sid::parse(&entry[8..])?;
-            // S-1-16-Stufe
-            return match sid.bytes() {
-                &[1, 1, 0, 0, 0, 0, 0, 16, a, b, c, d] => Ok(u32::from_le_bytes([a, b, c, d])),
-                _ => Err(Status::INVALID_SID),
-            };
-        }
-        rest = &rest[entry.len()..];
-    }
-    Ok(MEDIUM)
-}
 /// Liest beide Formen, mit Zeigern (absolute) und zusammenhängend (self-relative).
 pub fn read_descriptor(address: u64) -> Result<Partial, Status> {
+    read_descriptor_for(address, map_file_rights)
+}
+fn read_descriptor_for(address: u64, map: fn(u32) -> u32) -> Result<Partial, Status> {
     let (control, places) = read_places(address)?;
     let sid = |address: u64| if address == 0 { Ok(None) } else { read_sid(address).map(Some) };
     let has_list = control & HAS_LIST != 0;
     let list = match places[3] {
         // Zwischen den beiden Zugriffen kann das Programm die Größe geändert haben, sie
         // wird deshalb noch einmal aus der Kopie geprüft.
-        address if has_list && address != 0 => Some(parse_list(&read_list(address)?)?),
+        address if has_list && address != 0 => Some(parse_list_for(&read_list(address)?, map)?),
         _ => None,
     };
-    Ok(Partial { owner: sid(places[0])?, group: sid(places[1])?, list, has_list })
+    let label = match places[2] {
+        address if control & HAS_SYSTEM_LIST != 0 && address != 0 => parse_label(&read_list(address)?)?,
+        _ => None,
+    };
+    Ok(Partial { owner: sid(places[0])?, group: sid(places[1])?, list, has_list, has_label: label.is_some(), label })
 }
 
+#[cfg(feature = "selftest")]
+impl Descriptor {
+    /// Mit einer Schutzstufe, die sich nach `flags` vererbt
+    pub fn labelled(self, level: u32, flags: u8) -> Self {
+        Descriptor { label: Some(Ace { kind: LABEL, flags, mask: NO_WRITE_UP, sid: Sid::new(16, &[level]) }), ..self }
+    }
+}
 #[cfg(feature = "selftest")]
 impl From<&Descriptor> for Partial {
     fn from(rights: &Descriptor) -> Self {
         // Über beide Richtungen der Bytes, dann ist auch das geprüft.
-        let rights = Descriptor::parse(&rights.bytes(7)).expect("Rechte nicht lesbar");
-        Partial { owner: Some(rights.owner), group: Some(rights.group), list: rights.list, has_list: true }
+        let rights = Descriptor::parse(&rights.bytes(Descriptor::PARTS)).expect("Rechte nicht lesbar");
+        Partial { owner: Some(rights.owner), group: Some(rights.group), list: rights.list, has_list: true, has_label: rights.label.is_some(), label: rights.label }
     }
 }
 
@@ -883,7 +1003,7 @@ impl From<&Descriptor> for Partial {
 #[cfg(feature = "selftest")]
 pub fn test() {
     let ace = |kind, flags, mask, sid| Ace { kind, flags, mask, sid };
-    let rights = |list| Descriptor { owner: Sid::system(), group: Sid::system(), list: Some(list) };
+    let rights = |list| Descriptor { owner: Sid::system(), group: Sid::system(), list: Some(list), label: None };
     let (user, admin) = (Token::user(), Token::admin());
     let both = TO_FILES | TO_FOLDERS;
     // Was zuerst steht, zählt.
@@ -936,6 +1056,20 @@ pub fn test() {
     assert!(low.lower(HIGH).is_err() && low.lower(0x1000).is_ok() && low.lower(MEDIUM).is_err() && only(Sid::users()).allowed(&low) == 1);
     let fallen = admin.clone();
     assert!(admin.is_admin() && fallen.lower(MEDIUM).is_ok() && !fallen.is_admin() && !admin.restricted(&[], 0, vec![Sid::users()], false).is_admin());
+    // Wer tiefer steht, ändert nichts, außer das Objekt steht auch dort. Die Regel kann auch das Lesen verbieten oder alles offen lassen.
+    let at = |level, policy| Descriptor { label: Some(Ace { kind: LABEL, flags: both, mask: policy, sid: Sid::new(16, &[level]) }), ..rights(vec![ace(ALLOW, both, FILE_ALL, Sid::everyone())]) };
+    for (level, policy, wanted) in [(MEDIUM, 1, LOOK), (LOW, 1, FILE_ALL), (0, 7, FILE_ALL), (MEDIUM, 7, 0), (MEDIUM, 3, 0x12_00a0), (MEDIUM, 0, 0x12_01bf)] {
+        let found = at(level, policy).allowed(&low);
+        assert!(found == wanted && at(level, policy).allowed(&user) == FILE_ALL, "Stufe {level:x} {policy}: {found:x} statt {wanted:x}");
+    }
+    let deep = at(LOW, 1);
+    assert!(deep.is_low() && deep.inherited(2, false).is_low() && Descriptor::parse(&deep.bytes(Descriptor::PARTS)).is_ok_and(|again| again == deep));
+    assert!(deep.bytes(Descriptor::PARTS).len() == deep.size() && deep.bytes(7).len() < deep.size());
+    let mut change = deep.clone();
+    assert!(change.set_label(None, &low) == Err(Status::INVALID_LABEL) && deep.clone().set_label(at(HIGH, 1).label, &user) == Err(Status::INVALID_LABEL));
+    let hidden = Ace { flags: both | ONLY_INHERIT, ..deep.label.clone().unwrap() };
+    assert!(deep.clone().set_label(Some(hidden), &low) == Err(Status::INVALID_LABEL) && deep.clone().set_label(None, &user).is_ok());
+    assert!(deep.sunk(&low).is_none() && at(MEDIUM, 1).sunk(&low).is_some_and(|sunk| sunk.level() == LOW) && at(MEDIUM, 1).sunk(&user).is_none());
     // Im Container zählt nur, was ihn nennt, und nie mehr, als der Benutzer darf.
     let name = |last| Sid::new(15, &[2, 1, 2, 3, 4, 5, 6, last]);
     let inside = user.contained(Container::new(name(7), vec![Sid::ability(1)]).unwrap()).unwrap();
@@ -949,7 +1083,7 @@ pub fn test() {
     assert!(Descriptor { list: None, ..rights(vec![]) }.allowed(&inside) == 0);
     assert!(Descriptor { owner: Sid::first_user(), ..rights(vec![]) }.allowed(&inside) == 0);
     let barred = rights(vec![ace(DENY, 0, 2, name(7)), ace(ALLOW, 0, 3, Sid::users()), ace(ALLOW, 0, 3, Sid::containers())]);
-    assert!(barred.allowed(&inside) == 1 && barred.allowed(&user) == 3 && two(name(7)).allowed_at(&inside, HIGH) == 0);
+    assert!(barred.allowed(&inside) == 1 && barred.allowed(&user) == 3 && two(name(7)).at_level(HIGH).allowed(&inside) == 0);
     assert!(inside.is_within(&user) && !user.is_within(&inside) && strict.is_within(&inside) && !inside.is_within(&strict));
     let other = user.contained(Container::new(name(8), vec![]).unwrap()).unwrap();
     assert!(!other.is_within(&inside) && inside.contained(Container::new(name(8), vec![]).unwrap()).is_err());

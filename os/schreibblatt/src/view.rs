@@ -308,7 +308,9 @@ fn tools(ui: &mut Ui, state: &State, places: &Places) {
     };
     tool(ui, sign::LENS, Act::Find, true, 0);
     if state.tab().language() == Some(Language::Markdown) {
-        let place = Rect::sized(right - 104, area.top, 100, 34);
+        // Wird es eng, reicht das Zeichen.
+        let wide = if right - 104 - 90 < x { 36 } else { 100 };
+        let place = Rect::sized(right - wide - 4, area.top, wide, 34);
         if state.preview {
             let back = tone(if state.dark { ELEVATED } else { SURFACE });
             ui.plate(&place, 9, (back, 255), (tone(HAIRLINE), 255), Some(Shadow { color: 0x1b1a1f, alpha: 38, blur: 8, down: 2 }));
@@ -317,9 +319,15 @@ fn tools(ui: &mut Ui, state: &State, places: &Places) {
         }
         let color = if state.preview { ui.link } else { tone(INK) };
         ui.sign(BOOK, &Rect::sized(place.left + 9, place.top, 18, 34), 17, color);
-        ui.line(&NORMAL, 14, place.left + 35, &place, "Vorschau", color);
+        if wide == 100 {
+            ui.line(&NORMAL, 14, place.left + 35, &place, "Vorschau", color);
+        }
         ui.hit(place, Act::Preview);
         right = place.left;
+    }
+    // Beides steht auch unter „Bearbeiten“, auf ganz schmalen Fenstern nur dort.
+    if right - 14 - 70 < x {
+        return;
     }
     ui.canvas.fill(&Rect::sized(right - 9, area.top + 8, 1, 18), tone(BORDER));
     right -= 14;

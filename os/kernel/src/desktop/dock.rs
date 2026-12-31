@@ -622,6 +622,7 @@ impl Desktop {
         let Some(window) = self.window(id).filter(|w| w.is_shown() != into) else { return };
         window.flying = !into;
         let frame = window.frame;
+        self.take_guests_along(id);
         let flight = Flight { id, into, since: time::now(), from: now, now, picture, frame, goal, place: None, left: 255 };
         self.damage(Self::flight_area(&flight));
         self.row.flights.push(flight);
@@ -632,6 +633,7 @@ impl Desktop {
             let area = window.area();
             self.damage(area);
         }
+        self.take_guests_along(id);
     }
     pub fn end_flight(&mut self, id: u32) {
         if let Some(at) = self.row.flights.iter().position(|flight| flight.id == id) {

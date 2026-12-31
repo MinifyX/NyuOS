@@ -23,3 +23,12 @@ leerer Hinweis: 1 0
 löschen: 1 0
 noch einmal löschen: 0 80004005
 alt [0, 1, 0, 1, 1, 0]
+Platz mein: 1 leer
+Platz fremde Nummer: 80004005 leer
+Platz ohne Fenster: 80004005 leer
+Platz falsches Fenster: 80004005 leer
+Platz unbekannte Kennung: 80004005 leer
+Platz Größe 0: 80070057 leer
+Platz Größe 7: 80070057 leer
+Platz zu groß: 80070057 leer
+Platz gelöscht: 80004005 leer

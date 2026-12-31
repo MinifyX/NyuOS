@@ -176,6 +176,16 @@ macro_rules! calls {
             /// Schickt einem solchen Fenster eine Kopie der Daten. Das neue Handle ist gesetzt, sobald es geantwortet hat.
             pub fn NyuSendData(reply: *mut u64, window: u32, first: u64, second: u64, data: *const u8, length: u32)
                 -> $crate::Status;
+            /// Hängt ein Fenster in das eigene `host` ein, oder sagt ihm danach, wo jetzt Platz ist. `parent` ist das Elternfenster, wie es auch die andere
+            /// Seite sehen soll. `area`: dessen Ecke und der Platz, beides im Inhalt von `host`. `open`: Es ist samt allem um es herum zu sehen.
+            /// `host` 0 löst es wieder, `parent` ist dann `EMBED_FREE` oder `EMBED_GONE`.
+            pub fn NyuEmbedWindow(window: u32, host: u32, parent: u64, area: *const [i32; 6], open: u32) -> $crate::Status;
+            /// Worin ein Fenster eingehängt ist: `host`, `parent`, dessen Ecke auf dem Bildschirm und ob dort alles offen ist. Sonst lauter Nullen
+            pub fn NyuQueryEmbedded(window: u32, info: *mut [u64; 5]) -> $crate::Status;
+            /// Das eigene Fenster bekommt ab jetzt die Tasten. Ein eingehängtes nimmt sie seinem Gastgeber, der holt sie sich genauso zurück.
+            pub fn NyuGiveKeys(window: u32) -> $crate::Status;
+            /// Bittet ein fremdes Fenster um etwas, `what` und die Daten vereinbart `user32` mit sich selbst. Die Antwort kommt wie bei `NyuSendData`.
+            pub fn NyuAskWindow(reply: *mut u64, window: u32, what: u64, data: *const u8, length: u32) -> $crate::Status;
             /// Holt ab, was dieser Thread bekommen hat. `info` ist Fenster, `first`, `second` und Länge.
             pub fn NyuTakeData(answer: *mut u64, info: *mut [u64; 4], buffer: *mut u8, length: u32) -> $crate::Status;
             /// Es zählt nur die erste Antwort. Schließen ohne Antwort heißt 0.

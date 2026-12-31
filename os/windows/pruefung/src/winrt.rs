@@ -125,6 +125,7 @@ macro_rules! call {
 }
 mod json;
 mod kept;
+mod parcels;
 
 unsafe fn string(text: &str) -> u64 {
     let units: Vec<u16> = text.encode_utf16().collect();
@@ -838,6 +839,13 @@ pub unsafe fn kept() -> String {
 pub unsafe fn json() -> String {
     assert!(RoInitialize(1) == 0);
     json::run();
+    RoUninitialize();
+    core::mem::take(&mut *&raw mut SEEN)
+}
+/// `PackageManager`, was Windows sagt, steht in `parcels.txt`.
+pub unsafe fn parcels() -> String {
+    assert!(RoInitialize(1) == 0);
+    parcels::run();
     RoUninitialize();
     core::mem::take(&mut *&raw mut SEEN)
 }

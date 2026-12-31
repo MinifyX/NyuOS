@@ -123,3 +123,28 @@ pub unsafe extern "system" fn Shell_NotifyIconW(action: u32, data: *const Data<u
 pub unsafe extern "system" fn Shell_NotifyIconA(action: u32, data: *const Data<u8>) -> i32 {
     answer(!data.is_null() && work(action, &read(data), |text| utf16(from_ansi(text.split(|&byte| byte == 0).next().unwrap_or(&[]))).collect()))
 }
+/// NOTIFYICONIDENTIFIER
+#[repr(C)]
+pub struct Which {
+    size: u32,
+    window: Word,
+    id: u32,
+    guid: [u32; 4],
+}
+/// Wo das Symbol in der Leiste liegt. Sichtbar ist hier keines, und ein verborgenes hat auch unter Windows keinen Platz.
+#[bridge::export]
+pub unsafe extern "system" fn Shell_NotifyIconGetRect(which: *const Which, place: *mut [i32; 4]) -> u32 {
+    const NO_PLACE: u32 = 1; // S_FALSE
+    const INVALID: u32 = 0x8007_0057;
+    if place.is_null() {
+        return INVALID;
+    }
+    place.write([0; 4]);
+    if which.is_null() || (*which).size as usize != size_of::<Which>() {
+        return INVALID;
+    }
+    let (which, mut icons) = (&*which, ICONS.lock());
+    icons.retain(|icon| gui::IsWindow(icon.window) != 0);
+    let found = icons.iter().find(|icon| if which.guid != [0; 4] { icon.guid == Some(which.guid) } else { icon.window as Word == which.window && icon.id == which.id });
+    if found.is_some_and(|icon| icon.hidden) { NO_PLACE } else { FAILED }
+}

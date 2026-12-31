@@ -112,6 +112,8 @@ pub(super) struct Node {
     /// Ändert sich, wenn Cluster aus der Kette wegfallen oder sie eine andere wird.
     pub epoch: AtomicU32,
     pub chain: Mutex<Chain>,
+    /// Hinter dem Ende hängt noch Platz auf Vorrat.
+    pub spare: AtomicBool,
     /// Zählt mit jeder Änderung des Inhalts.
     changes: AtomicU64,
     /// Was der Virenschutz dazu sagte und bei welchem Stand von `changes`. Siehe `shield`, 0 heißt nichts.
@@ -244,6 +246,7 @@ impl Node {
             size: AtomicU32::new(entry.size()),
             epoch: AtomicU32::new(0),
             chain: Mutex::new(Chain::new()),
+            spare: AtomicBool::new(false),
             changes: AtomicU64::new(0),
             mark: Mutex::new((0, 0)),
             gone: AtomicBool::new(false),
@@ -278,6 +281,9 @@ impl Node {
         entry.0.set_times(&[None, None, Some(SystemTime::now().0)]);
         entry.0.raw[11] |= FILE_ATTRIBUTE_ARCHIVE as u8;
         entry.1 = true;
+    }
+    pub fn changes(&self) -> u64 {
+        self.changes.load(Relaxed)
     }
     pub fn is_changed(&self) -> bool {
         self.entry.lock().1
@@ -403,6 +409,10 @@ impl Drop for Node {
 }
 
 impl Tree {
+    /// So viele Cluster darf eine Datei höchstens auf Vorrat haben. Wird es eng, bekommt niemand mehr, als er braucht.
+    pub fn most_spare(&self) -> u32 {
+        self.free.map_or(0, |free| free / 64)
+    }
     pub fn new(root: u32, letter: u8) -> Self {
         let mut entry = Entry { raw: [0; ENTRY] };
         entry.raw[11] = DIRECTORY;
@@ -703,7 +713,7 @@ impl Volume {
         data.extend([0; 8]); // Prüfsumme
         data.extend(generation.to_le_bytes());
         for (path, rights) in &tree.rights {
-            let rights = rights.bytes(7);
+            let rights = rights.bytes(Descriptor::PARTS);
             data.extend((path.len() as u16).to_le_bytes());
             data.extend((rights.len() as u16).to_le_bytes());
             data.extend(path.iter().flat_map(|c| c.to_le_bytes()));
@@ -805,6 +815,11 @@ impl Volume {
                 } else {
                     rights = parent.rights().and_then(|above| above.heir(&who.user, must_be_folder));
                 }
+                let sunk = match &rights {
+                    Some(rights) => rights.sunk(who),
+                    None => parent.rights().and_then(|above| above.inherited(1, must_be_folder).sunk(who)),
+                };
+                rights = sunk.or(rights);
                 let path = [&parent.path()[..], &[SEPARATOR], last.unwrap_or(&[])].concat();
                 if is_store(self.letter, &path.iter().map(|&c| upper(c)).collect::<Vec<_>>()) {
                     return Err(Status::ACCESS_DENIED);
@@ -901,6 +916,7 @@ fn change_rights(mut base: Descriptor, new: &Partial, who: &Token) -> Result<Des
         parts |= DACL_SECURITY_INFORMATION;
     }
     base.replace(parts, new)?;
+    base.replace_label(new, who)?;
     Ok(base)
 }
 
@@ -1030,6 +1046,9 @@ impl Drop for File {
                 tree.notify_removed(&self.node);
             }
         } else {
+            if last && self.node.spare.load(Relaxed) {
+                let _ = self.trim_in(&mut tree);
+            }
             if last && self.node.is_changed() {
                 let _ = self.node.save(&self.volume);
             }
@@ -1181,6 +1200,7 @@ impl File {
             new.group = None;
         }
         new.has_list = parts & DACL_SECURITY_INFORMATION != 0;
+        new.has_label = parts & LABEL_SECURITY_INFORMATION != 0;
         let base = self.node.rights().ok_or(Status::ACCESS_DENIED)?;
         let rights = change_rights(base, &new, who)?;
         self.volume.set_node_rights(&mut tree, &self.node, rights)?;
@@ -1263,8 +1283,16 @@ impl File {
         let mut moved: Vec<_> = tree.rights.iter().filter(|(path, _)| is_below(path, &old_path))
             .map(|(path, rights)| ([&new_path[..], &path[old_path.len()..]].concat(), rights.clone())).collect();
         // Was bisher nur geerbt hat, gehört in einem Ordner wie `ProgramData` ab jetzt dem, der es dorthin legt.
-        let heir = who.filter(|_| !Arc::ptr_eq(&old_parent, &parent) && node.rights.lock().is_none())
-            .and_then(|who| parent.rights()?.heir(&who.user, node.directory)).map(Arc::new);
+        // Eine geerbte Schutzstufe geht mit, sonst gälte Heruntergeladenes nach dem Verschieben als gewöhnlich.
+        let mut heir = None;
+        if !Arc::ptr_eq(&old_parent, &parent) && node.rights.lock().is_none() {
+            if let (Some(old), Some(above)) = (node.rights(), parent.rights()) {
+                heir = who.and_then(|who| above.heir(&who.user, node.directory));
+                let kept = heir.as_ref().unwrap_or(&above.inherited(1, node.directory)).keeping_label(&old);
+                heir = kept.or(heir);
+            }
+        }
+        let heir = heir.map(Arc::new);
         if let Some(heir) = &heir {
             if tree.rights.len() >= MAX_RIGHTS {
                 return Err(Status::INSUFFICIENT_RESOURCES);

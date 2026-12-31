@@ -1,0 +1,18 @@
+Kopie 1
+0: geladen true true true
+  gefunden true true
+  verbunden false true
+  gleicher Einstieg true
+  Funktion 0 127
+  Thread 0
+  noch einmal true
+  los 1 true 1 0
+1: geladen true true true
+  gefunden true true
+  verbunden false true
+  gleicher Einstieg true
+  Funktion 0 127
+  Thread 0
+  noch einmal true
+  los 1 true 1 0
+gelöscht 1

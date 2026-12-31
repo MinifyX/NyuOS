@@ -14,6 +14,7 @@ mod json;
 mod later;
 mod object;
 mod options;
+mod parcels;
 mod passing;
 mod remote;
 mod runtime;

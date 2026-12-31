@@ -93,6 +93,14 @@ impl Program {
     pub fn is_same_file(&self, other: &Program) -> bool {
         self.file.as_ref().zip(other.file.as_ref()).is_some_and(|(own, other)| own == other)
     }
+    /// Aus demselben Ordner, also Teile eines Programms
+    fn is_beside(&self, other: &Program) -> bool {
+        let folder = |path: &[u16]| {
+            let end = path.iter().rposition(|&c| c == u16::from(b'\\'))?;
+            Some(String::from_utf16_lossy(&path[..end]).to_lowercase())
+        };
+        folder(&self.path).is_some_and(|own| folder(&other.path) == Some(own))
+    }
     /// Ist das genau die Datei, aus der es läuft, und seitdem unverändert?
     pub fn is_from(&self, file: &fat::File) -> bool {
         self.file.as_ref().is_some_and(|own| *own == file.version())
@@ -129,6 +137,8 @@ pub struct Process {
     /// Einstieg der `ntdll`. Dort beginnen alle Threads von Windows-Programmen, und dort
     /// kommen ihre Ausnahmen an. `None` bei Programmen, die direkt den Kernel benutzen.
     library: Option<u64>,
+    /// Ihr Anfang und ihre Größe
+    library_place: Option<(u64, u64)>,
     /// Hier liegt das Programm selbst.
     base: u64,
     /// Stapel seiner Threads, wenn niemand etwas anderes verlangt
@@ -418,11 +428,18 @@ impl Process {
         // Startet ein Programm sich selbst noch einmal, liegen es und die `ntdll` dort wie beim ersten. Darauf bauen Chrome und
         // Firefox, wenn sie ihre eigenen Hilfsprozesse einsperren. Unter Windows liegt beides bis zum Neustart überall gleich,
         // hier hat sonst jeder seine eigene Stelle, und wer mehr darf als sein Starter, bekommt immer eine neue.
-        let same = scheduler::program().map(|thread| thread.process.clone())
-            .filter(|maker| maker.program.is_same_file(&program) && token.level() <= maker.token.level());
-        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base) };
+        // Bei einem anderen Programm aus demselben Ordner gilt das nur für die `ntdll`: So startet Firefox `plugin-container.exe`.
+        // Nicht im Ordner des Systems, sonst wüsste jedes Programm von dort, wo sie bei dem Dienst liegt, der es gestartet hat.
+        let near = scheduler::program().map(|thread| thread.process.clone()).filter(|maker| token.level() <= maker.token.level());
+        let same = near.clone().filter(|maker| maker.program.is_same_file(&program));
+        let is_apart = plan.file.file().is_none_or(|file| [false, true].iter().any(|&is_32| pe::is_from_system(file, is_32)));
+        let near = near.filter(|maker| same.is_some() || !is_apart && maker.program.is_beside(&program));
+        // Mit 32 Bit liegt alles dicht beieinander, da könnte das Programm sonst gerade dort landen, wo die `ntdll` hinsoll.
+        let clear = near.as_ref().and_then(|maker| maker.library_place);
+        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
         let image = pe::load(plan.file, &mut space, kind)?;
         checked.holds(plan.file)?;
+        let near = near.filter(|maker| maker.block_32.is_some() == image.is_32);
         let library = match image.needs_library {
             true => {
                 let path: Vec<u16> = if image.is_32 { LIBRARY_32 } else { LIBRARY }.encode_utf16().collect();
@@ -430,9 +447,9 @@ impl Process {
                 let missing = if image.is_32 { Status::INVALID_IMAGE_FORMAT } else { Status::DLL_NOT_FOUND };
                 let file = fat::open(&path).map_err(|_| missing)?;
                 let checked = shield::check(&file, Some(&plan.token))?;
-                let entry = pe::load(&file, &mut space, pe::Kind::First { entry: same.and_then(|maker| maker.library) })?.entry;
+                let library = pe::load(&file, &mut space, pe::Kind::First { entry: near.and_then(|maker| maker.library) })?;
                 checked.holds(&file)?;
-                Some(entry)
+                Some(library)
             }
             false => None,
         };
@@ -528,7 +545,8 @@ impl Process {
             space: Mutex::new(Some(space)),
             block,
             block_32,
-            library,
+            library: library.as_ref().map(|image| image.entry),
+            library_place: library.as_ref().map(|image| (image.base, image.size)),
             base: image.base,
             started: SystemTime::now(),
             ended: AtomicU64::new(0),

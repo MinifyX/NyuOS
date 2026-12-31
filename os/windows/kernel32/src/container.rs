@@ -152,7 +152,7 @@ pub unsafe fn contain(token: u64, wanted: &Capabilities, strict: bool) -> Result
         Status::SUCCESS => {}
         status => return Err(RtlNtStatusToDosError(status)),
     }
-    if strict {
+    if strict && new != 0 {
         let status = NtSetInformationToken(new, TOKEN_IS_LESS_PRIVILEGED, (&raw const YES).cast(), 4);
         if status != Status::SUCCESS {
             NtClose(new);

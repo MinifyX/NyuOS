@@ -7,8 +7,8 @@ use client::Mutex;
 use com::{drop_count, hold, method, query, release, Table, NO_INTERFACE, NULL_POINTER, OK, UNKNOWN};
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
-const MARSHAL: Guid = guid(3, 0, 0, SYSTEM);
-const AGILE: Guid = guid(0x94ea_2b94, 0xe9cc, 0x49e0, [0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90]);
+pub const MARSHAL: Guid = guid(3, 0, 0, SYSTEM);
+pub const AGILE: Guid = guid(0x94ea_2b94, 0xe9cc, 0x49e0, [0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90]);
 /// Klasse, an der man den Helfer für frei bewegliche Objekte erkennt
 const FREE_CLASS: Guid = guid(0x33a, 0, 0, SYSTEM);
 const NOT_INITIALIZED: u32 = 0x8004_01f0;

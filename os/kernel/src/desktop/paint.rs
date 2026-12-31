@@ -404,6 +404,9 @@ impl Desktop {
             let mut image = Surface::scaled(frame.width(), frame.height(), self.scale, tone(BORDER))?;
             let mut whole = Canvas::new(&mut image);
             self.window_into(&mut whole.from(-frame.left, -frame.top), &mut cache, window);
+            for guest in self.windows.iter().filter(|w| w.is_hosted() && w.outermost() == id && w.has(VISIBLE)) {
+                self.layer_into(&mut whole.from(-frame.left, -frame.top).clipped(&guest.seen()), &mut cache, guest);
+            }
             let all = image.bounds();
             cut(&mut image, all, if window.is_round() { self.scale.size(WINDOW_RADIUS) } else { 0 });
             Some(image)
@@ -417,7 +420,7 @@ impl Desktop {
         match window.is_shown() && window.is_opaque() {
             true if window.flying => Rect::default(),
             true if window.is_round() => window.frame.grown(-WINDOW_RADIUS),
-            true => window.frame,
+            true => window.seen(),
             false => Rect::default(),
         }
     }
@@ -594,7 +597,11 @@ impl Desktop {
             }
             self.snap_into(canvas, window.id);
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
-                self.layer_into(canvas, cache, window);
+                if window.is_hosted() {
+                    self.layer_into(&mut canvas.clipped(&window.seen()), cache, window);
+                } else {
+                    self.layer_into(canvas, cache, window);
+                }
                 self.veil_into(canvas, window);
                 if self.camera.busy && window.capture == nt::window::CAPTURE_BLACK {
                     canvas.rounded(&window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 0);
@@ -735,7 +742,7 @@ impl Desktop {
         let frame = window.frame;
         let active = window.id == self.active;
         let round = window.is_round();
-        if !window.has(MAXIMIZED) {
+        if !window.has(MAXIMIZED) && !window.is_hosted() {
             let (inset, strength) = (if round { WINDOW_RADIUS } else { 0 }, if active { 72 } else { 36 });
             part(Stage::Shadow, || shadow(canvas, frame, inset, strength));
         }

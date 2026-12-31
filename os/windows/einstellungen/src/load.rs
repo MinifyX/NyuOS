@@ -3,13 +3,14 @@
 //!
 //! Ohne Ausnahme: nur die Adressen aus `defaults.rs`, nur HTTPS, Umleitungen nur zu Rechnern, die dort stehen. Gestartet wird nur, was
 //! die genannte Firma unterschrieben hat, und ab der Prüfung kann niemand mehr in die Datei schreiben.
-use crate::{getting::{installed, News}, GetDiskFreeSpaceExW};
+use crate::getting::{installed, Needs, News};
 use alloc::{format, string::String, vec, vec::Vec};
 use base::text::slice;
 use ordner::names::units;
-use client::{kernel32::*, NO_HANDLE};
+use client::{kernel32::*, ntdll::NtQuerySystemInformation, NO_HANDLE};
 use core::ptr::{null, null_mut};
 use gui::wide;
+use nt::system::{DeviceUsage, SYSTEM_DEVICES};
 
 #[bridge::import]
 #[link(name = "winhttp", kind = "raw-dylib")]
@@ -55,6 +56,8 @@ pub struct Source {
     pub maker: &'static str,
     /// Damit installiert es sich ohne Fragen.
     pub arguments: &'static str,
+    /// So viel Platz braucht es beim Installieren, daran bemisst sich der Balken.
+    pub needs: Needs,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Trouble {
@@ -229,11 +232,12 @@ pub unsafe fn examine(path: &str) -> Option<([u8; 32], Option<String>)> {
         (hash.finish(), signer(bytes))
     })
 }
-/// So viel ist auf `C:` noch frei.
-unsafe fn room() -> u64 {
-    let (mut usable, mut all, mut free) = Default::default();
-    GetDiskFreeSpaceExW(wide("C:\\").as_ptr(), &mut usable, &mut all, &mut free);
-    free as u64
+/// So viele Bytes las und schrieb der Datenträger seit dem Start. Der freie Platz taugt nicht als Maß: Installer löschen zwischendurch und
+/// schreiben dann neu, da stünde der Balken still.
+unsafe fn moved() -> u64 {
+    let (mut usage, mut needed) = (DeviceUsage::default(), 0);
+    NtQuerySystemInformation(SYSTEM_DEVICES, (&raw mut usage).cast(), size_of::<DeviceUsage>() as u32, &mut needed);
+    usage.disk_read + usage.disk_written
 }
 /// Startet das Programm, wartet, bis es fertig ist, und liefert, was es am Ende meldet. Will der Benutzer nicht mehr, installiert es sich trotzdem zu Ende.
 unsafe fn install(place: &Place, source: &Source, size: u64, tell: &dyn Fn(News) -> bool) -> Result<u32, Trouble> {
@@ -242,8 +246,7 @@ unsafe fn install(place: &Place, source: &Source, size: u64, tell: &dyn Fn(News)
     const CANCELLED: u32 = 1223;
     // Sie installieren sich für alle, das braucht Administratorrechte. Ohne Fragen holen sie sich die nicht selbst.
     let (verb, arguments) = (wide("runas"), wide(source.arguments));
-    // Ausgepackt ist es etwa viermal so groß. Kleine laden den Rest selbst nach.
-    let (before, expected, mut most) = (room(), (size * 4).max(400 << 20), 0);
+    let (before, expected) = (moved(), source.needs.bytes(size));
     let mut order = [0u64; 14];
     (order[0], order[2], order[3], order[4], order[6]) = (112 | (KEEP_PROCESS | NO_MESSAGES) << 32, verb.as_ptr() as u64, place.file.as_ptr() as u64, arguments.as_ptr() as u64, 1);
     if ShellExecuteExW(&mut order) == 0 {
@@ -251,9 +254,7 @@ unsafe fn install(place: &Place, source: &Source, size: u64, tell: &dyn Fn(News)
     }
     let process = Handle(order[13]);
     while process.0 != 0 && WaitForSingleObject(process.0, 500) != 0 {
-        // Räumt er zwischendurch auf, geht der Balken nicht zurück.
-        most = most.max(before.saturating_sub(room()));
-        tell(News::Installing(installed(most, expected)));
+        tell(News::Installing(installed(moved().saturating_sub(before), expected)));
     }
     let mut code = 0;
     if process.0 != 0 {

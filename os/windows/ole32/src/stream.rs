@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Datenstrom im Arbeitsspeicher (`CreateStreamOnHGlobal`). Kopien teilen sich den Inhalt, jede hat ihre eigene Stelle.
-use crate::*;
+use crate::{passing::{CoCreateFreeThreadedMarshaler, AGILE, MARSHAL}, *};
 use alloc::{boxed::Box, sync::Arc};
 use client::Mutex;
 use com::{drop_count, Table, NO_INTERFACE, OK, SEQUENTIAL, STREAM, UNKNOWN};
@@ -54,13 +54,19 @@ struct Stream {
     count: AtomicU32,
     place: Mutex<u64>,
     content: Arc<Mutex<Content>>,
+    /// Damit darf ihn jeder Thread benutzen. 0 bei einem, der zu seinem Apartment gehört
+    helper: u64,
 }
 static TABLE: Table<14> = Table([stream_query as *const (), stream_hold as *const (), stream_release as *const (), stream_read as *const (),
     stream_write as *const (), stream_seek as *const (), stream_resize as *const (), stream_copy as *const (), stream_done as *const (),
     stream_undo as *const (), stream_lock as *const (), stream_lock as *const (), stream_state as *const (), stream_clone as *const ()]);
 
-fn new(content: Arc<Mutex<Content>>, place: u64) -> u64 {
-    Box::into_raw(Box::new(Stream { table: &TABLE, count: AtomicU32::new(1), place: Mutex::new(place), content })) as u64
+fn new(content: Arc<Mutex<Content>>, place: u64, roams: bool) -> u64 {
+    let stream = Box::into_raw(Box::new(Stream { table: &TABLE, count: AtomicU32::new(1), place: Mutex::new(place), content, helper: 0 }));
+    if roams {
+        unsafe { CoCreateFreeThreadedMarshaler(stream as u64, &mut (*stream).helper) };
+    }
+    stream as u64
 }
 /// Zurück an den Anfang. Nur für Ströme von hier.
 pub unsafe fn rewind(stream: u64) {
@@ -68,12 +74,20 @@ pub unsafe fn rewind(stream: u64) {
 }
 #[bridge::export]
 pub unsafe extern "system" fn CreateStreamOnHGlobal(memory: u64, delete: i32, result: *mut u64) -> u32 {
+    create(memory, delete, result, false)
+}
+/// Für `SHCreateMemStream`: Diesen darf jeder Thread benutzen. Unter Windows unterscheiden sich die beiden genau darin.
+#[bridge::export]
+pub unsafe extern "system" fn NyuCreateRoamingStream(memory: u64, delete: i32, result: *mut u64) -> u32 {
+    create(memory, delete, result, true)
+}
+unsafe fn create(memory: u64, delete: i32, result: *mut u64, roams: bool) -> u32 {
     if result.is_null() {
         return INVALID_ARGUMENT;
     }
     result.write(0);
     let Some(content) = Content::new(memory, delete != 0) else { return com::NO_MEMORY };
-    result.write(new(Arc::new(Mutex::new(content)), 0));
+    result.write(new(Arc::new(Mutex::new(content)), 0, roams));
     OK
 }
 #[bridge::export]
@@ -90,7 +104,11 @@ unsafe extern "system" fn stream_query(this: *mut Stream, kind: *const Guid, res
     if result.is_null() {
         return com::NULL_POINTER;
     }
-    let known = [UNKNOWN, SEQUENTIAL, STREAM].contains(&*kind);
+    let helper = (*this).helper;
+    if helper != 0 && *kind == MARSHAL {
+        return com::query(helper, kind, result);
+    }
+    let known = [UNKNOWN, SEQUENTIAL, STREAM].contains(&*kind) || helper != 0 && *kind == AGILE;
     result.write(if known { this as u64 } else { 0 });
     if !known {
         return NO_INTERFACE;
@@ -104,7 +122,10 @@ unsafe extern "system" fn stream_hold(this: *mut Stream) -> u32 {
 unsafe extern "system" fn stream_release(this: *mut Stream) -> u32 {
     let left = drop_count(&(*this).count);
     if left == 0 {
-        drop(Box::from_raw(this));
+        let stream = Box::from_raw(this);
+        if stream.helper != 0 {
+            com::release(stream.helper);
+        }
     }
     left
 }
@@ -195,6 +216,6 @@ unsafe extern "system" fn stream_clone(this: *mut Stream, result: *mut u64) -> u
         return BAD_POINTER;
     }
     let place = *(*this).place.lock();
-    result.write(new((*this).content.clone(), place));
+    result.write(new((*this).content.clone(), place, (*this).helper != 0));
     OK
 }

@@ -33,6 +33,7 @@ const DOT_NET: usize = 14;
 
 pub struct Image {
     pub base: u64,
+    pub size: u64,
     pub entry: u64,
     /// Größe des Stapels, und was davon gleich belegt ist
     pub stack: u64,
@@ -224,7 +225,8 @@ pub fn is_console(file: &dyn Source) -> Result<bool, Status> {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     /// `fixed`: auch eines, das nur an seiner Wunschadresse läuft. `base`: Ist dort Platz, soll es dort liegen.
-    Program { fixed: bool, base: Option<u64> },
+    /// `clear`: Anfang und Größe eines Platzes, der frei bleiben soll.
+    Program { fixed: bool, base: Option<u64>, clear: Option<(u64, u64)> },
     /// Die `ntdll`, die selbst keine andere Bibliothek braucht. `entry`: Ist dort Platz, soll ihr Einstieg dort liegen.
     First { entry: Option<u64> },
     /// Jede andere. Um Importe und Speicher je Thread kümmert sich dann die `ntdll`.
@@ -296,8 +298,10 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let is_pure = dot_net.as_ref().is_some_and(|it| it.is_pure);
     let is_widened = narrow && dot_net.is_some_and(|it| it.fits_64) && !(library && space.is_32());
     let is_32 = narrow && !is_widened;
+    // Auch ein Programm lässt sich wie eine Bibliothek laden, etwa um nachzusehen, wo darin etwas liegt. Verbunden und gestartet wird es dann nicht.
+    let is_wrong = kind != Kind::Library && (traits & 0x2000 != 0) != library;
     // Beide Arten in einem Prozess gibt es nicht.
-    if library && is_32 != space.is_32() || traits & 0x2 == 0 || (traits & 0x2000 != 0) != library || count > MAX_SECTIONS {
+    if library && is_32 != space.is_32() || traits & 0x2 == 0 || is_wrong || count > MAX_SECTIONS {
         return Err(BAD);
     }
     let entry = u64::from(u32_at(file, optional + 16)?);
@@ -345,7 +349,15 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let base = if let Some(base) = wanted {
         base
     } else if moves {
-        space.reserve_random(size)?
+        let clear = match kind {
+            Kind::Program { clear, .. } => clear.filter(|&(at, size)| space.reserve_at(at, size).is_ok()),
+            _ => None,
+        };
+        let base = space.reserve_random(size);
+        if let Some((at, _)) = clear {
+            space.release(at)?;
+        }
+        base?
     } else if matches!(kind, Kind::Program { fixed: false, .. }) {
         return Err(Status::CONFLICTING_ADDRESSES);
     } else {
@@ -420,7 +432,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let place = if is_widened { optional + 24 } else { place };
     space.write(base + place as u64, &base.to_le_bytes()[..if is_32 { 4 } else { 8 }])?;
     let (stack, stack_commit) = (wide(file, optional + 72)?, wide(file, optional + if is_32 { 76 } else { 80 })?);
-    Ok(Image { base, entry: base + entry, stack, stack_commit, needs_library, is_32 })
+    Ok(Image { base, size, entry: base + entry, stack, stack_commit, needs_library, is_32 })
 }
 
 /// Eintrag einer Liste fester Adressen: Stelle in der Seite und wie breit sie ist, 0 bei Füllwerten

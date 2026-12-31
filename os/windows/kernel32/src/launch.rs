@@ -231,6 +231,9 @@ unsafe fn contain(order: &mut Order, extra: &[[u64; 3]]) -> Result<Option<u64>, 
     let wanted = (wanted as *const Capabilities).read();
     // Wie bei Windows macht jeder Wert dort streng.
     let token = container::contain(order.token, &wanted, find(ALL_PACKAGES).is_some())?;
+    if token == 0 {
+        return Err(5); // In diesem Container läuft es schon.
+    }
     let folder = match container::folder(wanted.container) {
         Ok(folder) => folder,
         Err(error) => {

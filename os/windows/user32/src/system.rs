@@ -380,8 +380,8 @@ pub unsafe extern "system" fn EnumDisplayMonitors(dc: u64, clip: *const Rect,
     1
 }
 #[bridge::export]
-pub extern "system" fn GetDpiForWindow(_window: u64) -> u32 {
-    96
+pub unsafe extern "system" fn GetDpiForWindow(window: u64) -> u32 {
+    if crate::window::IsWindow(window) != 0 { 96 } else { fail(ERROR_INVALID_WINDOW) as u32 }
 }
 #[bridge::export]
 pub extern "system" fn GetDpiForSystem() -> u32 {
@@ -479,10 +479,11 @@ pub extern "system" fn GetAwarenessFromDpiAwarenessContext(context: i64) -> i32 
 pub extern "system" fn GetDpiFromDpiAwarenessContext(context: i64) -> u32 {
     if matches!(context, -1 | -2 | -5) { 96 } else { 0 }
 }
-/// Unter welcher Wahl ein Fenster entstand, merken wir uns nicht. Es ist fast immer die des Threads.
+/// Die Wahl, unter der das Fenster entstand
 #[bridge::export]
 pub extern "system" fn GetWindowDpiAwarenessContext(window: u64) -> i64 {
-    if crate::state().windows.contains_key(&window) { GetThreadDpiAwarenessContext() } else { 0 }
+    let own = crate::state().windows.get(&window).map(|window| window.aware);
+    own.unwrap_or_else(|| crate::embedded::awareness(window))
 }
 #[bridge::export]
 pub extern "system" fn EnableNonClientDpiScaling(window: u64) -> i32 {
@@ -490,8 +491,8 @@ pub extern "system" fn EnableNonClientDpiScaling(window: u64) -> i32 {
 }
 /// Programme sehen immer dieselben Punkte wie der Bildschirm, umzurechnen gibt es nichts.
 #[bridge::export]
-pub extern "system" fn PhysicalToLogicalPointForPerMonitorDPI(_window: u64, _point: *mut [i32; 2]) -> i32 {
-    1
+pub unsafe extern "system" fn PhysicalToLogicalPointForPerMonitorDPI(window: u64, _point: *mut [i32; 2]) -> i32 {
+    if crate::window::IsWindow(window) != 0 { 1 } else { fail(ERROR_INVALID_WINDOW) }
 }
 // `shcore`: dasselbe je Bildschirm. Die Vergrößerung macht das System, für Programme sind es immer 96 Punkte je Zoll.
 #[bridge::export]

@@ -2,7 +2,7 @@
 //! Prüft das Schreiben an kleinen Abbildern im Speicher: gegen ein einfaches Modell, mit
 //! Stromausfall nach jedem einzelnen Sektor und mit allen Rechten.
 use super::*;
-use crate::{println, security::{Descriptor, Sid, Token}, selftest::Random};
+use crate::{println, security::{Descriptor, Sid, Token, LOW, MEDIUM}, selftest::Random};
 use alloc::{collections::BTreeMap, format, string::{String, ToString}, sync::Arc};
 use nt::{access::*, *};
 
@@ -399,6 +399,52 @@ fn scattered(empty: &[u8], random: &mut Random) {
     assert!(found.lost == 0 && found.doubled.is_empty());
 }
 
+/// Stück für Stück kopieren: Die Dateitabelle wird nicht für jedes Stück beschrieben, der Vorrat ist am Ende wieder frei, und wer
+/// vorausliest, sieht trotzdem sofort, was ein anderer ändert.
+fn in_pieces(empty: &[u8]) {
+    const PIECE: usize = 512;
+    let volume = mount(empty);
+    let (_, free, cluster) = volume.space().unwrap();
+    let access = FILE_READ_DATA | FILE_WRITE_DATA;
+    let written = |volume: &Volume| {
+        let Source::Memory(memory) = &volume.source else { panic!() };
+        usize::MAX - memory.lock().1
+    };
+    let file = open(&volume, r"\stücke", None, access, FILE_CREATE, 0).unwrap();
+    let (before, count) = (written(&volume), (free / 2 * cluster) as usize);
+    for piece in 0..count {
+        file.write(Start::End, PIECE as u64, |bytes| {
+            bytes.fill(piece as u8);
+            Ok(())
+        }).unwrap();
+    }
+    // Ohne Vorrat wären es vier Sektoren mehr für jeden Cluster.
+    let tables = written(&volume) - before - count;
+    assert!(tables < free as usize / 2 * 3, "{tables} Sektoren für die Dateitabelle bei {} Clustern", free / 2);
+    let other = open(&volume, r"\stücke", None, access, FILE_OPEN, 0).unwrap();
+    let mut at = 0;
+    for piece in 0..count {
+        // Der Nächste steht schon im Vorrat, wenn ihn jemand anders überschreibt.
+        let changed = piece % 7 == 3;
+        if changed {
+            other.write(Start::At(at), PIECE as u64, |bytes| {
+                bytes.fill(!piece as u8);
+                Ok(())
+            }).unwrap();
+        }
+        let wanted = if changed { !piece as u8 } else { piece as u8 };
+        at += file.read(at, PIECE as u64, |bytes| {
+            assert!(bytes.iter().all(|&byte| byte == wanted), "Stück {piece} ist veraltet");
+            Ok(())
+        }).unwrap();
+    }
+    assert!(at == (count * PIECE) as u64 && file.read(at, 1, |_| panic!()).unwrap() == 0);
+    drop((file, other));
+    assert!(volume.space().unwrap().1 == free - (count as u32).div_ceil(cluster), "Der Vorrat ist nicht wieder frei");
+    let found = check(&volume);
+    assert!(found.lost == 0 && found.doubled.is_empty());
+}
+
 const HOME: &str = r"\Benutzer\Nutzer";
 fn set_up(volume: &Arc<Volume>) {
     // Dort liegen die Rechte.
@@ -517,6 +563,28 @@ fn rights(empty: &[u8]) {
     assert!(make(&file("Ordner"), user, FILE_DIRECTORY_FILE).is_none() && make(&file(r"Ordner\b"), user, 0).is_none());
     assert!(try_open(&file(r"Ordner\b"), other, FILE_READ_DATA) == denied);
 
+    // Schutzstufe: Wer tiefer steht, schreibt nur dort, wo es auch so ist. Was er anlegt, bleibt unten, auch nach dem Verschieben.
+    let low = &Token::user();
+    low.lower(LOW).unwrap();
+    let level = |path: &str| open_rights(path, admin, READ_CONTROL).unwrap().rights().unwrap().level();
+    let sink = |path: &str, flags| {
+        let label = Descriptor::folder(Sid::first_user(), &[]).labelled(LOW, flags);
+        open_rights(path, user, WRITE_OWNER)?.set_rights(LABEL_SECURITY_INFORMATION, security_bytes(&label), user)
+    };
+    assert!(make(&file("tief"), user, FILE_DIRECTORY_FILE).is_none() && make(&file("flach"), user, FILE_DIRECTORY_FILE).is_none());
+    assert!(make(&file(r"tief\a"), low, 0) == denied && sink(&file("tief"), 3) == Ok(()) && sink(&file("flach"), 0) == Ok(()));
+    for name in [r"tief\a", r"tief\b", r"flach\a", r"flach\b"] {
+        assert!(make(&file(name), low, 0).is_none() && level(&file(name)) == LOW, "{name}");
+    }
+    assert!(make(&file(r"flach\mein"), user, 0).is_none() && level(&file(r"flach\mein")) == MEDIUM && try_open(&file(r"flach\mein"), low, FILE_WRITE_DATA) == denied);
+    assert!(try_open(&file("geheim"), low, FILE_READ_DATA).is_none() && try_open(&file("geheim"), low, FILE_WRITE_DATA) == denied);
+    assert!(make(&file(r"tief\Ordner"), low, FILE_DIRECTORY_FILE).is_none() && make(&file(r"tief\Ordner\a"), low, 0).is_none());
+    for (old, new, wanted) in [(r"tief\a", "oben1", LOW), (r"flach\a", "oben2", LOW), (r"tief\Ordner", "oben3", LOW), (r"flach\mein", r"tief\mein", MEDIUM)] {
+        open_rights(&file(old), user, DELETE).unwrap().rename(&wide(&file(new)), false, Some(user)).unwrap();
+        assert!(level(&file(new)) == wanted, "{new}");
+    }
+    assert!(level(&file(r"oben3\a")) == LOW && try_open(&file(r"tief\mein"), low, FILE_WRITE_DATA) == denied);
+
     // An die Datei mit den Rechten kommt niemand heran.
     for name in [r"\Windows\Rechte.1", r"\Windows\RECHTE.2", r"\Windows\RECHTE~1.1"] {
         for access in [FILE_READ_DATA, FILE_WRITE_DATA, DELETE, FILE_READ_ATTRIBUTES] {
@@ -532,6 +600,7 @@ fn rights(empty: &[u8]) {
     let again = mount(&image(&volume));
     again.set_up();
     let locked = file(r"Neuer Name\a");
+    assert!(open(&again, &file("oben1"), Some(low), FILE_WRITE_DATA, FILE_OPEN, 0).is_ok() && open(&again, &file("geheim"), Some(low), FILE_WRITE_DATA, FILE_OPEN, 0).err() == denied);
     assert!(open(&again, &locked, Some(user), FILE_WRITE_DATA, FILE_OPEN, 0).err() == denied);
     let generation = again.tree.lock().generation;
     set(&file("geheim"), user, &[]).unwrap();
@@ -733,6 +802,7 @@ pub fn run(empty: &[u8], seed: u64) {
         against_model(empty, &mut random);
     }
     scattered(empty, &mut random);
+    in_pieces(empty);
     cached(&mut random);
     growing(empty);
     resuming(empty);

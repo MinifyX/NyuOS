@@ -464,6 +464,10 @@ macro_rules! syscalls {
             206 NyuCapture;
             207 NyuMarkWindow;
             208 NyuOrderFirewall;
+            209 NyuEmbedWindow;
+            210 NyuQueryEmbedded;
+            211 NyuGiveKeys;
+            212 NyuAskWindow;
         }
     };
 }

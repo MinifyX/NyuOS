@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Seite „Standardprogramme“: eine Zeile je Aufgabe mit dem Programm, das gerade gilt, dahinter die Auswahl. Was ein Programm kann,
 //! steht wie bei Windows in der Registry, gemerkt wird die Wahl in `assoc`.
-use crate::{network::{DrawIconEx, PrivateExtractIconsW}, face, getting::{Getting, News}, load::{self, Source, Trouble}, look::{way, ROW}, taskbar::line, web, *};
+use crate::{network::{DrawIconEx, PrivateExtractIconsW}, face, getting::{Getting, Needs, News}, load::{self, Source, Trouble}, look::{way, ROW}, taskbar::line, web, *};
 use assoc::{Application, Target};
 use grafik::{sign, NORMAL};
 
@@ -33,21 +33,21 @@ struct Browser {
 const BROWSERS: [Browser; 6] = [
     Browser { name: "Firefox", site: "mozilla.org", program: "firefox.exe", part: r"\", folder: "Mozilla Firefox",
         source: Some(Source { hosts: &["download.mozilla.org", "download-installer.cdn.mozilla.net"], path: "/?product=firefox-latest-ssl&os=win64&lang=de",
-        maker: "Mozilla Corporation", arguments: "/S" }) },
+        maker: "Mozilla Corporation", arguments: "/S", needs: Needs::OfPackage(1450) }) },
     Browser { name: "Chrome", site: "google.com", program: "chrome.exe", part: r"\google\chrome\", folder: r"Google\Chrome\Application",
         source: Some(Source { hosts: &["dl.google.com"], path: "/chrome/install/ChromeStandaloneSetup64.exe", maker: "Google LLC",
         // Ohne Kennung richtet das Setup nur den Updater ein.
-        arguments: "/silent /install \"appguid={8A69D345-D564-463C-AFF1-A69D9E530F96}&usagestats=0&appname=Chrome&needsadmin=true\"" }) },
+        arguments: "/silent /install \"appguid={8A69D345-D564-463C-AFF1-A69D9E530F96}&usagestats=0&appname=Chrome&needsadmin=true\"", needs: Needs::OfPackage(2380) }) },
     Browser { name: "Edge", site: "microsoft.com", program: "msedge.exe", part: r"\edge\", folder: r"Microsoft\Edge\Application",
         source: Some(Source { hosts: &["go.microsoft.com", "c2rsetup.officeapps.live.com"], path: "/fwlink/?linkid=2108834&Channel=Stable&language=de",
-        maker: "Microsoft Corporation", arguments: "/silent /install" }) },
+        maker: "Microsoft Corporation", arguments: "/silent /install", needs: Needs::Loads(10600) }) },
     Browser { name: "Brave", site: "brave.com", program: "brave.exe", part: r"\brave-browser\", folder: r"BraveSoftware\Brave-Browser\Application",
         source: Some(Source { hosts: &["github.com", "release-assets.githubusercontent.com"],
-        path: "/brave/brave-browser/releases/latest/download/BraveBrowserStandaloneSetup.exe", maker: "Brave Software, Inc.", arguments: "/silent /install" }) },
+        path: "/brave/brave-browser/releases/latest/download/BraveBrowserStandaloneSetup.exe", maker: "Brave Software, Inc.", arguments: "/silent /install", needs: Needs::OfPackage(3150) }) },
     Browser { name: "Opera", site: "opera.com", program: "opera.exe", part: r"\opera\", folder: "Opera",
-        source: Some(Source { hosts: &["net.geo.opera.com"], path: "/opera/stable/windows", maker: "Opera Norway AS", arguments: "--silent" }) },
+        source: Some(Source { hosts: &["net.geo.opera.com"], path: "/opera/stable/windows", maker: "Opera Norway AS", arguments: "--silent", needs: Needs::Loads(3400) }) },
     Browser { name: "Vivaldi", site: "vivaldi.com", program: "vivaldi.exe", part: r"\", folder: r"Vivaldi\Application",
-        source: Some(Source { hosts: &["downloads.vivaldi.com"], path: "/stable/Vivaldi.x64.exe", maker: "Vivaldi Technologies AS", arguments: "--vivaldi-silent --system-level --do-not-launch-chrome" }) },
+        source: Some(Source { hosts: &["downloads.vivaldi.com"], path: "/stable/Vivaldi.x64.exe", maker: "Vivaldi Technologies AS", arguments: "--vivaldi-silent --system-level --do-not-launch-chrome", needs: Needs::OfPackage(1920) }) },
 ];
 /// Ordner, in die sich Browser installieren, für alle oder nur für einen Benutzer
 const HOMES: [(&str, &str); 5] = [("ProgramFiles", ""), ("SystemDrive", r"\Programme"), ("ProgramFiles(x86)", ""), ("LOCALAPPDATA", ""), ("LOCALAPPDATA", r"\Programs")];
@@ -239,7 +239,7 @@ impl Page {
             self.shown = 0;
             return (false, None);
         };
-        let (old, goal) = (self.shown, self.getting.whole() as i32 * FINE);
+        let (old, goal) = (self.shown, self.getting.whole(BROWSERS[which].source.as_ref().map_or(0, |source| source.needs.loading())) as i32 * FINE);
         // Erst schnell, dann sanft
         let new = if goal > old { old + ((goal - old) / 16).max(1) } else { goal };
         self.shown = new;

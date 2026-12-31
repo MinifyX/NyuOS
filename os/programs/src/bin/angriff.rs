@@ -2183,6 +2183,62 @@ unsafe fn clipboard() {
     }
 }
 
+/// Fremde Fenster lassen sich weder einhängen noch lösen, umgestalten oder ausfragen, und keines nimmt eines von uns auf.
+unsafe fn embeds(own: u32, foreign: u32) {
+    let (room, mut info, mut reply) = ([0, 0, 0, 0, 100, 100], [7; 5], 9);
+    let host = window([0, 0, 200, 150], 0).unwrap();
+    for bad in [foreign, 1, 0, u32::MAX] {
+        expect!(NyuEmbedWindow(bad, host, 5, &room, 1), INVALID_HANDLE);
+        expect!(NyuEmbedWindow(bad, 0, nt::window::EMBED_GONE, null(), 0), INVALID_HANDLE);
+        assert!(bad == 0 || NyuEmbedWindow(own, bad, 5, &room, 1) == Status::INVALID_HANDLE, "{bad}");
+        assert!(NyuQueryEmbedded(bad, &mut info) == Status::INVALID_HANDLE && info == [0; 5], "{bad}");
+        assert!(NyuGiveKeys(bad) != Status::SUCCESS, "{bad}");
+        let status = NyuAskWindow(&mut reply, bad, 1, null(), 0);
+        assert!(status == Status::INVALID_HANDLE && reply == 0, "{bad}: {status:?} {reply}");
+    }
+    expect!(NyuEmbedWindow(own, own, 5, &room, 1), INVALID_PARAMETER);
+    expect!(NyuEmbedWindow(own, 0, 0, null(), 0), INVALID_HANDLE);
+    for bad in [0, KERNEL, DIRECT, USER_END - 8, 1 << 47] {
+        expect!(NyuEmbedWindow(own, host, 5, bad as *const [i32; 6], 1), ACCESS_VIOLATION);
+        expect!(NyuQueryEmbedded(own, bad as *mut [u64; 5]), ACCESS_VIOLATION);
+        expect!(NyuAskWindow(bad as *mut u64, own, 1, room.as_ptr().cast(), 8), ACCESS_VIOLATION);
+        expect!(NyuAskWindow(&mut reply, own, 1, bad as *const u8, 8), ACCESS_VIOLATION);
+    }
+    // Unsinnige Flächen schneidet der Kernel zurecht.
+    for room in [[i32::MIN; 6], [i32::MAX; 6], [i32::MAX, i32::MIN, i32::MAX, i32::MAX, i32::MIN, i32::MIN], room] {
+        expect!(NyuEmbedWindow(own, host, u64::MAX, &room, 1), SUCCESS);
+        for place in [[i32::MIN; 4], [i32::MAX; 4], [0, 0, 100, 100]] {
+            let status = NtUserSetWindowPos(own, &place, SET_PLACE | SET_SIZE);
+            assert!(matches!(status, Status::SUCCESS | Status::INVALID_PARAMETER | Status::INSUFFICIENT_RESOURCES), "{status:?}");
+        }
+    }
+    expect!(NyuQueryEmbedded(own, &mut info), SUCCESS);
+    assert!(info[0] == host.into() && info[1] == u64::MAX, "{info:?}");
+    // Ein Gast darf Gäste haben, aber nicht im Kreis.
+    expect!(NyuEmbedWindow(host, own, 5, &room, 1), INVALID_PARAMETER);
+    let third = window([0, 0, 90, 90], 0).unwrap();
+    expect!(NyuEmbedWindow(third, own, 5, &room, 1), SUCCESS);
+    expect!(NyuEmbedWindow(host, third, 5, &room, 1), INVALID_PARAMETER);
+    expect!(NyuEmbedWindow(own, third, 5, &room, 1), INVALID_PARAMETER);
+    // Irgendwann ist es zu tief, auch wenn man von innen her baut.
+    let row: [u32; 9] = core::array::from_fn(|_| window([0, 0, 90, 90], 0).unwrap());
+    let deep = row.windows(2).rev().filter(|pair| NyuEmbedWindow(pair[1], pair[0], 5, &room, 1) == Status::SUCCESS).count();
+    assert!(deep == 7, "{deep}");
+    expect!(NyuEmbedWindow(row[1], third, 5, &room, 1), NOT_SUPPORTED);
+    for window in row {
+        expect!(NtUserDestroyWindow(window), SUCCESS);
+    }
+    expect!(NyuEmbedWindow(own, 0, nt::window::EMBED_FREE, null(), 0), SUCCESS);
+    expect!(NyuQueryEmbedded(own, &mut info), SUCCESS);
+    assert!(info == [0; 5]);
+    // Der Gastgeber geht, ohne vorher zu lösen.
+    expect!(NyuEmbedWindow(third, host, 5, &room, 1), SUCCESS);
+    expect!(NtUserDestroyWindow(host), SUCCESS);
+    expect!(NyuQueryEmbedded(third, &mut info), SUCCESS);
+    assert!(info == [0; 5]);
+    expect!(NtUserDestroyWindow(third), SUCCESS);
+}
+
 /// Daten von Fenster zu Fenster. Ein anderes Programm erreicht keines davon.
 unsafe fn letters(foreign: u32) {
     static DATA: [u8; (256 << 10) + 1] = [7; (256 << 10) + 1];
@@ -2275,6 +2331,7 @@ unsafe fn letters(foreign: u32) {
     }
     expect!(NyuQueryWindowOwner(own, &mut owner), SUCCESS);
     assert!(owner[0] != 0 && owner[1] == mine);
+    embeds(own, foreign);
     for (name, title, after, found) in [(0, null(), 0, own), (6, null(), 0, 0), (0, &raw const *&Text::new(&[]), 0, 0), (0, null(), own, 0),
         (0, null(), foreign, 0), (0, null(), 77_777, 0)] {
         expect!(NyuFindWindow(&mut id, name, title, after, 0), SUCCESS);
@@ -4092,7 +4149,13 @@ unsafe fn contained(number: u64) -> u32 {
     let mut sibling = CONTAINER;
     sibling[9] += 1;
     for (container, count) in [(&sibling, 0), (&CONTAINER, 0), (&CONTAINER, 1)] {
-        assert!(low_box(own, container.as_ptr() as u64, count, [ABILITY.as_ptr() as u64, 4].as_ptr() as u64).is_err());
+        let found = low_box(own, container.as_ptr() as u64, count, [ABILITY.as_ptr() as u64, 4].as_ptr() as u64);
+        // Genau der, in dem es schon steckt: Wie bei Windows geht das gut, aber heraus kommt nichts.
+        if container == &CONTAINER && u64::from(count) == number {
+            assert!(found == Ok(0), "{number}: {found:?}");
+        } else {
+            assert!(found.is_err(), "{number} {count}: {found:?}");
+        }
     }
     let medium = [0x101u32, 0x1000_0000, 0x2000];
     expect!(NtSetInformationToken(own, TOKEN_INTEGRITY, [medium.as_ptr() as u64, 0x20].as_ptr().cast(), 16), PRIVILEGE_NOT_HELD);
@@ -4281,10 +4344,25 @@ unsafe fn policies(end: impl Fn([u64; 2]) -> u64) {
     assert!(end(other) == 3);
 
     // Bibliotheken laden: Es muss eine sein, ganz und an einem freien Platz.
-    for (path, wanted) in [(r"\??\C:\Test\zeilen.txt", Status::INVALID_IMAGE_FORMAT), (r"\??\C:\Test\leer.bin", Status::INVALID_IMAGE_FORMAT),
-        (r"\??\C:\Test\angriff.exe", Status::INVALID_IMAGE_FORMAT)] {
+    for (path, wanted) in [(r"\??\C:\Test\zeilen.txt", Status::INVALID_IMAGE_FORMAT), (r"\??\C:\Test\leer.bin", Status::INVALID_IMAGE_FORMAT)] {
         assert!(load(path) == Err(wanted), "{path}");
     }
+    // Ein Programm lässt sich wie unter Windows zum Nachsehen laden, und danach ist der Platz wieder frei.
+    let base = load(r"\??\C:\Test\angriff.exe").unwrap();
+    assert!((base as *const u16).read() == 0x5a4d);
+    // Wie bei jeder Bibliothek ist nichts darin zugleich zu beschreiben und auszuführen.
+    let (mut at, mut about) = (base, [0u64; 6]);
+    loop {
+        expect!(NtQueryVirtualMemory(CURRENT_PROCESS, at, 0, &mut about, 48, null_mut()), SUCCESS);
+        if about[1] != base {
+            break;
+        }
+        assert!(about[5] as u32 == MEM_IMAGE && (about[4] >> 32) as u32 & 0xc0 == 0, "{about:x?}");
+        at += about[3];
+    }
+    assert!(at > base);
+    expect!(NtUnmapViewOfSection(CURRENT_PROCESS, base), SUCCESS);
+    expect!(NtUnmapViewOfSection(CURRENT_PROCESS, base), NOT_MAPPED_VIEW);
     // Bibliotheken, die ein Programm im Container dort abgelegt haben könnte
     let low = [0u64, 1 << 6 * 4];
     if let Ok(new) = spawn("ausgang 3", &with(PS_ATTRIBUTE_MITIGATION, 16, low.as_ptr() as u64)) {
@@ -4587,6 +4665,7 @@ unsafe fn random_calls(order: u64) {
     let mut good = [0u64; 32];
     // Abschnitt, Ansicht, Stelle, Größe, neuer Prozess, neuer Thread, Beobachter, Antwort, eigene Antwort, eigener Prozess
     let mut more = [0u64; 12];
+    let mut guest = 0;
     // Wartender Anschluss, verbundener, angenommener, einer für einzelne Pakete, Eintrag zum Warten, Adressen, Datei im Hintergrund
     let mut nets = [0u64; 19];
     let (mut order, mut arrived) = ([0u64; 4], [0u64; 32]);
@@ -5019,6 +5098,17 @@ unsafe fn random_calls(order: u64) {
                 number::NyuAnswerData => &[more[8], flags],
                 number::NyuReadAnswer => &[more[7], result],
                 number::NyuQueryWindowOwner => &[good[11], result],
+                number::NyuEmbedWindow => {
+                    // In sich selbst geht es nie, dafür braucht es ein zweites.
+                    if flags % 8 == 0 {
+                        NtUserDestroyWindow(guest as u32);
+                        guest = window([0, 0, 50, 40], 0).map_or(0, u64::from);
+                    }
+                    &[[guest, good[11]][flags as usize / 8 % 2], good[11] * (flags % 2), flags / 2 % 2, own, flags / 4 % 2]
+                }
+                number::NyuQueryEmbedded => &[good[11], result],
+                number::NyuGiveKeys => &[good[11]],
+                number::NyuAskWindow => &[new(7), good[11], flags, own, flags % 64],
                 number::NyuOpenProgram => &[new(9), PROCESS_QUERY_LIMITED.into(), own_id],
                 number::NyuSetWindowOpacity => &[good[11], flags % 256, [NO_KEY.into(), PER_PIXEL.into(), flags & 0xff_ffff][flags as usize % 3]],
                 number::NyuDragWindow => &[good[11], flags % 16],

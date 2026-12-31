@@ -180,6 +180,7 @@ pub fn foreign() {
     run("pruefung", "altes", 0);
     run("pruefung", "zertifikate", 0);
     run("pruefung", "kleinigkeiten", 0);
+    run("pruefung", "nachbarn", 0);
     run("pruefung", "zeichnen", 0);
     run("pruefung", "direct2d", 0);
     run("pruefung", "absatz", 0);
@@ -196,6 +197,7 @@ pub fn foreign() {
     run("pruefung", "winrt", 0);
     run("pruefung", "json", 0);
     run("pruefung", "gehalten", 0);
+    run("pruefung", "paketliste", 0);
     run("pruefung", "schreibweise", 0);
     run("pruefung", "menuetasten", 0);
     run("pruefung", "tiefe", 0);

@@ -96,6 +96,12 @@ mod vault;
 mod richdata;
 mod richtext;
 mod rights;
+mod roaming;
+mod disguise;
+mod emblem;
+mod lent;
+mod level;
+mod typing;
 mod arrays;
 mod shapes;
 mod convert;
@@ -118,6 +124,9 @@ mod updater;
 mod music;
 mod setups;
 mod webview;
+mod borrowed;
+mod embedded;
+mod panes;
 mod pakete;
 mod named;
 mod ground;
@@ -315,6 +324,15 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if mode.starts_with("desk-kind") {
         return desktops::child(mode);
     }
+    if let Some(rest) = mode.strip_prefix("gast ") {
+        return embedded::child(rest);
+    }
+    if let Some(rest) = mode.strip_prefix("flaeche ") {
+        return panes::child(rest);
+    }
+    if let Some(rest) = mode.strip_prefix("nachbar ") {
+        return borrowed::child(rest);
+    }
     if mode.starts_with("regel ") {
         return policies::child(mode);
     }
@@ -457,6 +475,15 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
+            same(&roaming::run(), include_str!("roaming.txt"));
+            same(&level::run(), include_str!("level.txt"));
+            same(&disguise::run(), include_str!("disguise.txt"));
+            same(&emblem::run(), include_str!("emblem.txt"));
+            same(&lent::run(), include_str!("lent.txt"));
+            same(&typing::run(), include_str!("typing.txt"));
+            same(&borrowed::run(), include_str!("borrowed.txt"));
+            same(&embedded::run(), include_str!("embedded.txt"));
+            same(&panes::run(), include_str!("panes.txt"));
             same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&named::run(), include_str!("named.txt"));
@@ -479,6 +506,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             #[cfg(target_pointer_width = "64")]
             dotnet::without_runtime();
             say!("Kleinigkeiten: OK");
+        }
+        "nachbarn" => {
+            let took = borrowed::near();
+            say!("Nachbarn: OK ({took} ms)");
         }
         "drucken" => papers::run(),
         "zeichnen" => {
@@ -603,6 +634,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));
             say!("COM ohne Anmeldung: OK");
+        }
+        "paketliste" => {
+            same(&winrt::parcels(), include_str!("winrt/parcels.txt"));
+            say!("Pakete suchen: OK");
         }
         "signaturen" => {
             signaturen::tests::run();

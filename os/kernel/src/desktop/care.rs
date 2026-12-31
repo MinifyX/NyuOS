@@ -448,6 +448,7 @@ impl Desktop {
         if let Some(window) = self.window(id) {
             window.flying = true;
         }
+        self.take_guests_along(id);
         self.damage(frame.grown(SHADOW));
     }
     /// Vom Rand weg. Das Fenster selbst bleibt, wo es ist.
@@ -619,7 +620,11 @@ impl Desktop {
     }
     /// Liegt über dem Fenster, das gleich zur Seite rückt. Gehört zum Bild unter allem Glas.
     pub fn veil_into(&self, canvas: &mut Canvas, window: &Window) {
-        let Some(card) = self.care.card.as_ref().filter(|card| card.window == window.id && card.is_strict()) else { return };
+        // Über einem Gast liegt der Schleier seines Gastgebers.
+        let Some((card, outer)) = self.care.card.as_ref().filter(|card| card.window == window.outermost() && card.is_strict()).and_then(|card| Some((card, self.find(card.window)?))) else { return };
+        if window.is_hosted() {
+            return self.veil_into(&mut canvas.clipped(&window.seen()), outer);
+        }
         let (frame, radius) = (window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 });
         faded(canvas, &frame, card.now, |canvas| {
             let canvas = &mut canvas.clipped(&frame);

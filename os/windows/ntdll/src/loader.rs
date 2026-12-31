@@ -617,8 +617,8 @@ fn real_name(name: &str) -> &str {
 include!("../../numbers.rs");
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 37] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
-    "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
+const PROTECTED: [&str; 38] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+    "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
     "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
@@ -850,11 +850,20 @@ unsafe fn finish(base: u64, path: &[u16], search: Search, depth: u32) -> Result<
     let long = search.long && depth == 0;
     let shown: Vec<u16> = LONG.encode_utf16().filter(|_| long).chain(path.iter().copied()).collect();
     let mut module = describe(base, &shown);
-    prepare_tls(&mut module);
+    // Ein Programm liegt wie bei Windows danach nur da: ohne Importe, eigenen Speicher und Start.
+    let is_program = module.read::<u16>(u64::from(module.read::<u32>(0x3c)) + 22) & 0x2000 == 0;
+    if is_program {
+        module.entry = 0;
+    } else {
+        prepare_tls(&mut module);
+    }
     let module = add(module)?;
     area.0 = 0;
     // Die eigenen Bibliotheken bleiben: Fenster, Threads und angemeldete Aufrufe hängen an ihnen.
     module.life().pinned = !RUNNING.load(Relaxed) || PROTECTED.contains(&module.name()) && in_system(path);
+    if is_program {
+        return Ok(module);
+    }
     if let Err(status) = connect(module, search, depth) {
         give_up(module);
         return Err(status);

@@ -195,6 +195,7 @@ pub unsafe fn stranger(window: &str) -> u32 {
     assert!(give(window, 0, 1, &pattern(5)) == 0 && GetLastError() == 1400);
     assert!(IsWindow(window) == 0 && GetWindowThreadProcessId(window, core::ptr::null_mut()) == 0);
     assert!(SetForegroundWindow(window) == 0 && PostMessageW(window, 0x400, 0, 0) == 0 && GetDC(window) == 0);
+    assert!(ShowWindow(window, 0) == 0 && SetWindowTextW(window, wide("Anders").as_ptr()) == 0 && DestroyWindow(window) == 0);
     10
 }
 
@@ -276,7 +277,9 @@ pub unsafe fn run() {
     let mut text = [0; 20];
     assert!(SendMessageW(other, 0x400, 1, 2) == 0 && GetLastError() == 1400 && PostMessageW(other, 0x400, 0, 0) == 0);
     assert!(PostMessageW(other, COPYDATA, 0, 0) == 0 && GetWindowTextW(other, text.as_mut_ptr(), 20) == 0);
-    assert!(SetWindowTextW(other, wide("Anders").as_ptr()) == 0 && ShowWindow(other, 0) == 0 && DestroyWindow(other) == 0);
+    assert!(SetWindowTextW(other, wide("Anders").as_ptr()) == 0 && DestroyWindow(other) == 0);
+    // Verstecken und wieder zeigen darf es, wer das andere Programm selbst gestartet hat, wie bei Windows. Es sagt, ob es vorher zu sehen war.
+    assert!(ShowWindow(other, 0) == 1 && IsWindowVisible(other) == 0 && ShowWindow(other, 4) == 0 && IsWindowVisible(other) == 1);
     assert!(give(other, own, 6, &[]) == 0);
 
     let mut answer = 7;

@@ -1,0 +1,55 @@
+angefangen true
+Verwalter 0
+  Ex true  Tasten true  Nachrichten true  Quelle true  einzelne true  Oberfläche true  Teilnehmer true  Fächer true
+  je Thread nur einer true
+Dokument vor dem Anmelden 0 true
+Abmelden davor 8000ffff
+Anmelden 0 true noch einmal 0 true
+wieder ab 0
+Fokus 0 true 1 nichts
+Dokument 0 erstes 0 etwas letztes 0 etwas
+Text 0 true 
+  Quelle true  Fächer true  Zusammensetzen true  Besitzer true
+auflegen 0 AdviseSink(true 1f)
+oben 0 true unten 0 true
+gehört zu 0 true
+gesperrt: 0 leer 1 0 gesetzt [0, 8000ffff] gelesen 0 3 1 falsche Art 80070057 noch einmal 0 3 1 geleert 0 8000ffff 3
+leer: 0 leer 1 0 gesetzt [0, 0] gelesen 0 3 1 falsche Art 80070057 noch einmal 0 3 1 geleert 0 8000ffff 3
+beim Thread: 0 leer 1 0 gesetzt [0, 8000ffff] gelesen 0 3 1 falsche Art 80070057 noch einmal 0 3 1 geleert 0 8000ffff 3
+zuhören 0 true bei etwas Fremdem 80040202 falsche Nummer 80040200
+Fokus setzen 0 true
+Text geändert 0 RequestLock(2) OnEndEdit
+Auswahl geändert 0 RequestLock(2) OnEndEdit
+Lage geändert 0
+Sperre ungefragt 0
+Sitzung 3 0 1 RequestLock(3) DoEditSession(true schreiben 0 0)
+Sitzung 7 0 1 GetStatus RequestLock(7) DoEditSession(true schreiben 0 1)
+Sitzung 2 0 0 RequestLock(2) DoEditSession(true schreiben 0 0)
+Sitzung 6 0 0 GetStatus RequestLock(6) DoEditSession(true schreiben 0 1)
+Sitzung 1 80070057 80004005
+Sitzung 3 0 1 RequestLock(3) DoEditSession(true schreiben 0 0)
+Zustand 0 [0, 8] GetStatus
+beenden 0
+Fokus weg 0 0 dasselbe
+zuordnen 0 vorher 0 lösen 0 vorher true
+falsches Fenster 80070057
+Tasten verfolgen 0 und nicht mehr 0
+Taste 0 0
+Taste 0 0
+Element 80070057 9
+nicht mehr zuhören 0 noch einmal 80040200
+abräumen 0 UnadviseSink
+  danach oben 0 etwas mit dem alten Text 0 etwas
+Abmelden 0
+Sprachen 0
+  jetzt 0 true
+  Quelle true Verwalter true
+  Tastatur 0 Art 2 dieselbe Sprache true Klasse [0, 0, 0, 0] Profil [0, 0, 0, 0]
+  Gruppe true dieselbe Tastatur true Flags 3
+  andere Gruppe 80070057 Art 0
+Kategorien 0
+  Nummern Some(0) true true
+  zurück 0 true unbekannt 80004005 true
+  gleich [0, 0] [1, 0]
+Aussehen 0
+  unbekannt 80004005 0 true

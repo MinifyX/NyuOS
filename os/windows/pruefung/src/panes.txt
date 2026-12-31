@@ -1,0 +1,37 @@
+Unterfenster true Eltern true außen true zu sehen 0 Stil 58000000 200024
+einhängen true
+Eltern true außen true Kind 1 1 0
+[15, 26, 35, 56] zu sehen 1 Stil 58000000
+größer 1
+[15, 26, 115, 106] zu sehen 1 Stil 58000000
+[25, 36, 125, 116] zu sehen 1 Stil 58000000
+[25, 36, 125, 116] zu sehen 0 Stil 58000000
+[25, 36, 125, 116] zu sehen 1 Stil 58000000
+bleibt 1
+Fabrik 0 80004002 0
+Gerät 0 1
+falsche Fassung 80070057
+Zusammensetzen 0
+Zustand 0 Art 0
+Ziel 0 noch eins 88980800 keins 80070057 fremdes 80070005
+Ebene 0 0
+Kette, falsch 887a0001 887a0001 887a0001 887a0001 887a0001 0 887a0001 887a0001
+Kette 0
+sagt 0 [100, 80, 87, 0, 1, 0, 0, 2, 0, 3, 1, 0]
+sagt danach [100, 80, 87, 0, 1, 0, 0, 2, 0, 3, 1, 0]
+Inhalt 0 falsch 80070057 0
+Textur 0 80070057 0 80070057 80070057 80070057 80070057
+[120, 90, 1, 1, 87, 1, 0, 3, 0, 196608, 0] Art 3
+Bilder 0 887a0001 80004002
+malen 0 true 0 zeigen 0 danach 0 0 00000000 00000000 00000000 00000000 00000000
+malen 0 true 0 zeigen 0 danach 0 0 ff112233 ff112233 ff112233 ff112233 ff112233
+malen 0 true 0 zeigen 0 danach 0 0 ff445566 ff112233 ff445566 ff112233 ff112233
+malen 0 true 0 zeigen 0 danach 0 0 ff445566 ff112233 ff445566 ff112233 80201030
+gezeigt 0 4 4
+neue Größe 887a0001 0 0
+[50, 40, 87, 0, 1, 0, 0, 2, 0, 3, 1, 0]
+ohne Wurzel 0 0 neues 0
+geht mit true
+Unterfenster geht
+Hilfsprozess zu Ende true
+Schreibtisch true

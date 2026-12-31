@@ -498,7 +498,7 @@ fn dot_net() {
         ("nur 32 Bit", NOW, 3, false, true), ("mit echtem Code", NOW, 0, false, true), ("alt", 2, 1, false, true)] {
         let mut space = Space::new().unwrap();
         let file = built(version, flags, fixed);
-        let Ok(loaded) = pe::load(&&file[..], &mut space, pe::Kind::Program { fixed: true, base: None }) else { panic!(".NET, {what}: lädt nicht") };
+        let Ok(loaded) = pe::load(&&file[..], &mut space, pe::Kind::Program { fixed: true, base: None, clear: None }) else { panic!(".NET, {what}: lädt nicht") };
         assert!(loaded.is_32 == is_32, ".NET, {what}: 32 Bit {}", loaded.is_32);
         let mut head = [0u8; 0x400];
         space.read(loaded.base, &mut head).unwrap();
@@ -514,7 +514,7 @@ fn dot_net() {
         }
     }
     // Ein Kopf am Rand der Datei zählt nicht.
-    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None }).map_or_else(|status| status, |_| S::SUCCESS);
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None, clear: None }).map_or_else(|status| status, |_| S::SUCCESS);
     let good = built(NOW, 1, false);
     for place in [0, 0xfff, 0x21c0, 0x2ff0, 0x3fff, 0x7fff_fff0, 0xffff_fff0u32] {
         let mut file = good.clone();
@@ -534,7 +534,7 @@ fn dot_net() {
 fn files() {
     use Status as S;
     let good = image(&raw const p32_rechnen, Look::default());
-    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None }).map(|image| image.base);
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None, clear: None }).map(|image| image.base);
     let bases: Vec<_> = (0..8).map(|_| load(&good).ok().unwrap()).collect();
     assert!(bases.iter().all(|&base| base < 0x7ffe_0000) && bases.iter().any(|&base| base != bases[0]), "{bases:x?}");
     for (what, at, value, wanted) in [

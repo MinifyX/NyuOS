@@ -49,6 +49,6 @@ Direct2D 1.1 zeichnet auf eine Fläche von DXGI. Dafür braucht es diese Schritt
 2. ein Gerät von Direct3D 11, das diese Flächen anlegen kann
 3. `ID2D1Factory1`, `ID2D1Device` und `ID2D1DeviceContext` mit Effekten, Befehlslisten und Bildern als Ziel
 
-Browser suchen nach denselben Bibliotheken. Ein halbes Direct3D 11 dürfen sie nicht finden, sonst nehmen sie einen Weg, der mittendrin endet. Es kommt deshalb erst, wenn es trägt.
+Browser suchen nach denselben Bibliotheken. Ein halbes Direct3D 11 dürfen sie nicht finden, sonst nehmen sie einen Weg, der mittendrin endet. Es kommt deshalb erst, wenn es trägt. Bis dahin gibt es nur das kleine Gerät ohne Grafikkarte, das fertige Bilder zeigt, siehe [Windows-Programme](Windows-Programme.md).
 
 Auf die Grafikkarte kommt Direct2D später über Direct3D 11, DXVK und Vulkan, siehe [Grafikkarte](Kernel-Grafikkarte.md). Umrisse und Absätze bleiben dabei, wie sie sind. Nur das Füllen wandert auf die Karte.

@@ -166,7 +166,7 @@ impl Call<'_> {
     fn names_nothing(&self, number: u32) -> bool {
         // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
         if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
-            | NyuSetCarried | NyuCaret | NyuMarkWindow | NyuSendData | NyuQueryWindowOwner) {
+            | NyuSetCarried | NyuCaret | NyuMarkWindow | NyuSendData | NyuAskWindow | NyuQueryWindowOwner | NyuEmbedWindow | NyuQueryEmbedded | NyuGiveKeys) {
             return false;
         }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
@@ -779,11 +779,12 @@ impl Call<'_> {
             }
             NtQuerySecurityObject => {
                 let [handle, parts, buffer, length, needed] = self.arguments()?;
-                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_)).then_some(object))? {
+                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_)).then_some(object))? {
                     Object::Pipe(end) => end.rights()?,
                     Object::File(file) => file.rights()?,
                     Object::Station(station) => station.rights(),
                     Object::Desk(desk) => desk.rights(),
+                    Object::Token(token) => security::Descriptor::clone(&token.guard()),
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }.bytes(parts as u32);
                 write(needed, rights.len() as u32)?;
@@ -797,14 +798,21 @@ impl Call<'_> {
             NtSetSecurityObject => {
                 let [handle, parts, descriptor] = self.arguments()?;
                 let parts = parts as u32;
-                if parts == LABEL_SECURITY_INFORMATION {
-                    let (level, token) = (security::read_label(descriptor)?, self.who()?);
-                    match self.get(handle, WRITE_OWNER, Some)? {
-                        Object::Station(station) => station.set_level(level, &token)?,
-                        Object::Desk(desk) => desk.set_level(level, &token)?,
+                if parts & LABEL_SECURITY_INFORMATION != 0 {
+                    let object = self.get(handle, WRITE_OWNER, Some)?;
+                    let level = || Ok::<_, Status>((security::read_descriptor(descriptor)?.level(), self.who()?));
+                    match object {
+                        Object::File(_) => {}
+                        Object::Station(station) if parts == LABEL_SECURITY_INFORMATION => {
+                            let (level, token) = level()?;
+                            return station.set_level(level, &token).and(DONE);
+                        }
+                        Object::Desk(desk) if parts == LABEL_SECURITY_INFORMATION => {
+                            let (level, token) = level()?;
+                            return desk.set_level(level, &token).and(DONE);
+                        }
                         _ => return Err(Status::NOT_SUPPORTED),
                     }
-                    return DONE;
                 }
                 let mut access = 0;
                 if parts & (OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION) != 0 {
@@ -813,8 +821,16 @@ impl Call<'_> {
                 if parts & DACL_SECURITY_INFORMATION != 0 {
                     access |= WRITE_DAC;
                 }
-                let file = self.get_file(handle, access)?;
+                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_)).then_some(object))?;
                 check_memory()?;
+                let file = match object {
+                    Object::File(file) => file,
+                    // Den Besitzer zu wechseln ginge noch nicht ehrlich, die Zugriffsliste schon.
+                    Object::Token(token) if parts == DACL_SECURITY_INFORMATION => {
+                        return token.set_guard(descriptor).and(DONE);
+                    }
+                    _ => return Err(Status::NOT_SUPPORTED),
+                };
                 file.set_rights(parts, security::read_descriptor(descriptor)?, &*self.who()?)?;
                 DONE
             }
@@ -867,7 +883,8 @@ impl Call<'_> {
                     return Err(Status::ACCESS_DENIED);
                 }
                 let owner = desktop::Owner { thread: self.thread.id, process: self.process().id,
-                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk };
+                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
+                    starter: self.process().parent, level: self.process().token.level() };
                 let window = desktop::create(owner, parent as u32, title, frame, style as u32, name)?;
                 self.process().unseen.store(false, Relaxed);
                 if let Err(status) = write(target, window) {
@@ -1182,7 +1199,8 @@ impl Call<'_> {
                 check_memory()?;
                 let (desk, _) = self.thread.desk().ok_or(Status::OBJECT_NAME_NOT_FOUND)?;
                 let owner = desktop::Owner { thread: self.thread.id, process: self.process().id,
-                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk };
+                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
+                    starter: self.process().parent, level: self.process().token.level() };
                 desktop::hotkeys::change(owner, window as u32, number as u32, keys as u32)?;
                 DONE
             }
@@ -1500,8 +1518,33 @@ impl Call<'_> {
                 check_memory()?;
                 write(target, 0u64)?;
                 let data = desktop::Data::new(length as u32 as usize, |bytes| user::read_bytes(buffer, bytes))?;
-                let reply = desktop::send_letter(&self.caller()?, window as u32, [first, second], data)?;
+                let reply = desktop::send_letter(&self.caller()?, window as u32, 0, [first, second], data)?;
                 self.create(target, (SYNCHRONIZE | FILE_READ_DATA).into(), Object::Reply(reply), 0)
+            }
+            NyuAskWindow => {
+                let [target, window, what, buffer, length] = self.arguments()?;
+                check_memory()?;
+                write(target, 0u64)?;
+                let data = desktop::Data::new(length as u32 as usize, |bytes| user::read_bytes(buffer, bytes))?;
+                let reply = desktop::send_letter(&self.caller()?, window as u32, window::LETTER_ASKS, [what, 0], data)?;
+                self.create(target, (SYNCHRONIZE | FILE_READ_DATA).into(), Object::Reply(reply), 0)
+            }
+            NyuEmbedWindow => {
+                let [window, host, parent, area, open] = self.arguments()?;
+                let area = if host as u32 == 0 { [0; 6] } else { read(area)? };
+                check_memory()?;
+                desktop::embed(&self.caller()?, window as u32, host as u32, parent, area, open as u32 != 0)?;
+                DONE
+            }
+            NyuQueryEmbedded => {
+                let [window, target] = self.arguments()?;
+                write(target, [0u64; 5])?;
+                write(target, desktop::embedded(&self.caller()?, window as u32)?)?;
+                DONE
+            }
+            NyuGiveKeys => {
+                desktop::give_keys(self.process().id, self.argument(1)? as u32)?;
+                DONE
             }
             NyuTakeData => {
                 let [target, info, buffer, length] = self.arguments()?;
@@ -1985,7 +2028,7 @@ impl Call<'_> {
     fn caller(&self) -> Result<desktop::Caller<'_>, Status> {
         let program = job::forbids(self.process(), NO_HANDLES).is_ok().then(|| &*self.process().program);
         let desk = self.thread.desk().ok_or(Status::OBJECT_NAME_NOT_FOUND)?.0;
-        Ok(desktop::Caller { process: self.process().id, parent: self.process().parent, program, desk })
+        Ok(desktop::Caller { process: self.process().id, parent: self.process().parent, program, desk, level: self.process().token.level() })
     }
     fn get_job(&self, handle: u64, access: u32) -> Result<Arc<Job>, Status> {
         self.get(handle, access, |o| if let Object::Job(job) = o { Some(job.0.clone()) } else { None })
@@ -3987,13 +4030,14 @@ impl Call<'_> {
             write(length, SMALLEST)?;
             return Err(Status::BUFFER_TOO_SMALL);
         }
-        let [look, _, run, all]: [u32; 4] = read(mapping)?;
+        let [look, change, run, all]: [u32; 4] = read(mapping)?;
         check_memory()?;
         let rights = security::read_descriptor(descriptor)?.whole()?;
         user::write_bytes(privileges, &[0; SMALLEST as usize])?;
         let asked = wanted & !MAXIMUM_ALLOWED;
         // Ohne Liste darf man alles, auch was es bei dieser Art gar nicht gibt.
-        let allowed = rights.allowed_of(&token, security::MEDIUM, look | run, all | asked);
+        let (level, below) = rights.floor([look, change, run]);
+        let allowed = rights.allowed_of(&token, level, below, look | run, all | asked);
         let (found, status) = if wanted & ACCESS_SYSTEM_SECURITY != 0 {
             (0, Status::PRIVILEGE_NOT_HELD)
         } else if asked & !allowed != 0 || wanted == 0 || allowed == 0 {
@@ -4288,8 +4332,9 @@ impl Call<'_> {
         const ENABLED: u32 = 4;
         let [target, handle, access, attributes, container, count, list, handle_count, _handles] = self.arguments()?;
         let token = self.get_token(handle, TOKEN_DUPLICATE)?;
-        if token.acting.is_some() {
-            return Err(Status::BAD_TOKEN_TYPE);
+        // Wer nur ausweist, wird auch im Container nicht zu jemandem, der handelt.
+        if token.acting.is_some_and(|level| level < security::IMPERSONATE) {
+            return Err(Status::BAD_IMPERSONATION_LEVEL);
         }
         let flags = check_unnamed(attributes)?;
         if handle_count as u32 != 0 || count as u32 > MOST {
@@ -4301,7 +4346,13 @@ impl Call<'_> {
             let [sid, flags]: [u64; 2] = read(list.wrapping_add(16 * i))?;
             if flags as u32 & ENABLED == 0 { Err(Status::INVALID_PARAMETER) } else { aligned(sid) }
         }).collect::<Result<Vec<Sid>, Status>>()?;
-        let new = token.contained(security::Container::new(aligned(container)?, abilities)?)?;
+        let container = security::Container::new(aligned(container)?, abilities)?;
+        // Genau darin ist es schon. Dann gibt es wie bei Windows nichts Neues.
+        if token.container.as_deref() == Some(&container) {
+            write(target, 0u64)?;
+            return DONE;
+        }
+        let new = token.contained(container)?;
         self.create(target, access, Object::Token(Arc::new(new)), flags)
     }
     fn duplicate_token(&self) -> Outcome {
@@ -4332,12 +4383,21 @@ impl Call<'_> {
         let access = if wanted as u32 == 0 { granted } else { object.access(wanted as u32)? };
         self.give_as(self.process(), target, object, access, flags as u32 & OBJ_INHERIT != 0)
     }
+    /// Hat jemand die Zugriffsliste des Tokens geändert, gilt auch sie.
+    fn guarded(token: &Token, who: &Token, object: &Object, wanted: u32) -> Result<u32, Status> {
+        let (open, granted) = (token.openable(who), object.access(wanted)?);
+        // Was einzeln verlangt ist, muss ganz da sein. Bei „alles, was geht“ zählt der Rest.
+        if object.access(wanted & !MAXIMUM_ALLOWED)? & !open != 0 || granted != 0 && granted & open == 0 {
+            return Err(Status::ACCESS_DENIED);
+        }
+        Ok(granted & open)
+    }
     /// `attributes`: nur `OBJ_INHERIT` zählt.
     fn open_process_token(&self, handle: u64, wanted: u64, attributes: u64, target: u64) -> Outcome {
         let process = self.get_process(handle, PROCESS_QUERY_LIMITED)?;
         check_memory()?;
         let object = Object::Token(process.token.clone());
-        let mut access = object.access(wanted as u32)?;
+        let mut access = Self::guarded(&process.token, &*self.who()?, &object, wanted as u32)?;
         // An fremden gibt es nur etwas anzusehen, außer man darf auch sonst alles mit dem Prozess.
         if !inspect::may_control(self.process(), &process) || process.token.level() > self.process().token.level() {
             if access & !(TOKEN_QUERY | READ_CONTROL) != 0 && wanted as u32 != MAXIMUM_ALLOWED {
@@ -4358,8 +4418,9 @@ impl Call<'_> {
             return Err(Status::ACCESS_DENIED);
         }
         check_memory()?;
-        let object = Object::Token(token);
-        let access = object.access(access as u32)?;
+        let who = if as_self as u8 == 0 { self.who()? } else { self.process().token.clone() };
+        let object = Object::Token(token.clone());
+        let access = Self::guarded(&token, &who, &object, access as u32)?;
         self.give_as(self.process(), target, object, access, attributes as u32 & OBJ_INHERIT != 0)
     }
     /// Ab jetzt handelt der Thread im Namen eines anderen, bei 0 wieder im eigenen.

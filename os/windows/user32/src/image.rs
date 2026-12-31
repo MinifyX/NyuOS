@@ -48,7 +48,10 @@ fn decode(bytes: &[u8], masked: bool) -> Option<Icon> {
 }
 
 unsafe fn load(module: u64, name: &Name, size: i32, cursor: bool) -> Option<u64> {
-    let group = resource::find(module, if cursor { resource::GROUP_CURSOR } else { resource::GROUP_ICON }, name)?;
+    let Some(group) = resource::find(module, if cursor { resource::GROUP_CURSOR } else { resource::GROUP_ICON }, name) else {
+        fail(1813);
+        return None;
+    };
     let kind = if cursor { resource::CURSOR } else { resource::ICON };
     let find = |number: u16| resource::find(module, kind, &Name::Atom(number));
     let (mut icon, number) = choose(&find, group, size, cursor)?;
@@ -170,7 +173,8 @@ fn shade(mask: &grafik::Mask, side: i32, name: u16, color: u32) -> Vec<u32> {
 }
 unsafe fn load_icon(module: u64, name: Name, size: i32) -> u64 {
     match name {
-        Name::Atom(number @ 32512..=32518) => system_icon(number),
+        // Unter diesen Nummern haben auch Programme ihr eigenes, zum Beispiel UwUMail.
+        Name::Atom(number @ 32512..=32518) if module == 0 => system_icon(number),
         name => load(module, &name, size, false).unwrap_or(0),
     }
 }
@@ -209,7 +213,7 @@ unsafe fn load_image(module: u64, name: Name, kind: u32, width: i32, height: i32
         0 => load_bitmap(module, &name),
         1 => load_icon(module, name, if width == 0 { 32 } else { width }),
         2 => match name {
-            Name::Atom(number @ 32512..=32650) => input::LoadCursorW(module, number.into()),
+            Name::Atom(number @ 32512..=32650) if module == 0 => input::LoadCursorW(module, number.into()),
             name => load(module, &name, 32, true).unwrap_or(0),
         },
         _ => fail(ERROR_INVALID_PARAMETER) as u64,
@@ -394,6 +398,7 @@ pub unsafe fn bitmap_size(bitmap: u64) -> Option<(i32, i32)> {
     (GetObjectW(bitmap, SIZE, about.as_mut_ptr().cast()) == SIZE).then_some((about[1], about[2]))
 }
 /// Aus zwei Bildern: Wo die Maske 1 ist, scheint der Hintergrund durch. Zeilen sind auf 16 Bit gerundet.
+/// Bringen die Farben selbst eine Durchsichtigkeit mit, zählt wie bei Windows nur sie.
 unsafe fn from_bits(size: (i32, i32), bits: u32, mask: *const u8, color: *const u8, hot: Option<(u32, u32)>) -> u64 {
     let (width, height) = size;
     let fits = (1..=1024).contains(&width) && (1..=1024).contains(&height) && matches!(bits, 1 | 24 | 32);
@@ -402,6 +407,12 @@ unsafe fn from_bits(size: (i32, i32), bits: u32, mask: *const u8, color: *const 
     }
     let row = |bits: u32| (width as usize * bits as usize).div_ceil(16) * 2;
     let bit = |bytes: *const u8, x: usize, y: usize| bytes.add(y * row(1) + x / 8).read() >> (7 - x % 8) & 1 != 0;
+    if bits == 32 {
+        let own: Vec<u32> = (0..(width * height) as usize).map(|at| color.cast::<u32>().add(at).read_unaligned()).collect();
+        if own.iter().any(|pixel| pixel >> 24 != 0) {
+            return add(Icon { width, height, pixels: own, hot, source: None, fine: None });
+        }
+    }
     let mut pixels = Vec::with_capacity((width * height) as usize);
     for y in 0..height as usize {
         for x in 0..width as usize {

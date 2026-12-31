@@ -306,7 +306,7 @@ impl Object {
             Object::Mutant(_) => (MUTANT_ALL, 0x2_0001, 0x2_0000, 0x12_0000),
             Object::Timer(_) => (TIMER_ALL, 0x2_0001, 0x2_0002, 0x12_0000),
             Object::Completion(_) => (IO_COMPLETION_ALL, 0x2_0001, 0x2_0002, 0x12_0000),
-            Object::Token(_) => (TOKEN_ALL, 0x2_0008, 0x2_00e0, 0x2_0000),
+            Object::Token(_) => (TOKEN_ALL, 0x2_001a, 0x2_01e0, 0x2_0000),
             Object::Key(_) => (nt::registry::ALL, 0x2_0019, 0x2_0006, 0x2_0019),
             Object::Section(_) => (SECTION_ALL, 0x2_0005, 0x2_0002, 0x2_0008),
             Object::Socket(_) | Object::Sound(_) | Object::Ear(_) => (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA, FILE_READ_DATA, FILE_WRITE_DATA, SYNCHRONIZE),
