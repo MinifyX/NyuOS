@@ -57,7 +57,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 
-Zieh ein Fenster an den linken oder rechten Rand, und es nimmt die Hälfte ein. In den Ecken ist es ein Viertel, oben die ganze Fläche und unten ein Drittel, je nachdem, ob du links, in der Mitte oder rechts loslässt. Vorher zeigt eine Fläche, wo es landet. Ziehst du es wieder weg, hat es seine alte Größe. Ausschalten kannst du das unter „Bedienungshilfen“.
+Zieh ein Fenster an den linken oder rechten Rand, und es nimmt die Hälfte ein. In den Ecken ist es ein Viertel, oben die ganze Fläche und unten ein Drittel, je nachdem, ob du links, in der Mitte oder rechts loslässt. Vorher zeigt eine Fläche, wo es landet. Ziehst du es wieder weg, hat es seine alte Größe. Esc beim Ziehen bricht ab, dann liegt es wieder wie vorher. Ausschalten kannst du das unter „Bedienungshilfen“.
 
 Bleibst du mit der Maus kurz auf dem Knopf zum Vergrößern, klappt eine Karte mit fertigen Aufteilungen auf. Ein Klick auf ein Feld legt das Fenster dorthin. Mit Start + Z öffnest du sie für das Fenster vorn.
 
