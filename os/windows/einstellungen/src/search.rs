@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Suche in den Einstellungen und Adressen wie `ms-settings:dateandtime`, mit denen Programme einen Bereich öffnen
-use crate::{DAY, MICROPHONE, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
+use crate::{DAY, MICROPHONE, MODELS, name, owner, ADAPTER, ADAPTERS, AGENTS, FINDS, GUARDED, KEPT, SHIELD, SOUND, SPARED, ABOUT, ACCESS, ACCOUNT, BAR, BROWSER, CLOCK, COLORS, CONSOLE, DISPLAY, ENDINGS, ENERGY, KEYMAP, KEYS, KINDS, LOCK, LOOK, MAIL, MEDIA, MOTION, NETWORK, NEWS, PICTURE, PICTURES, PLACES, FRESH, PROGRAMS, PROVE, SAFETY, SCALE, SCREEN, SET, SIGNIN, STORAGE, TEMPLATE, TONES, TEXTS, TINTS, TRAFFIC, WEB, ZONES};
 use alloc::{format, string::String, vec::Vec};
 
 /// So öffnet das Startmenü die Bereiche im Admin Center: `ms-settings:nyu-1000` ist der erste in `CENTER`.
@@ -10,13 +10,13 @@ pub const CENTER: [(&str, &str, &str, u32, &str); 10] = [
     ("Dienste", "services hintergrund starten beenden services.msc", "Was im Hintergrund läuft und wie es startet", 0x1597a5, "/dienste"),
     ("Aufgabenplaner", "aufgabenplanung task scheduler zeitplan aufgaben automatisch starten taskschd.msc", "Programme, die von selbst starten", 0xe5722b, "/aufgaben"),
     ("Automationen auf diesem PC", "automationen workflows verwalten", "Alle Automationen mit letztem Lauf und Rechten", 0xe0604a, "/automationen"),
-    ("Ereignisse", "ereignisanzeige log protokoll fehler absturz eventvwr", "Was auf dem PC passiert ist", 0xe58a2b, "/ereignisse"),
-    ("Geräte-Manager", "gerätemanager treiber hardware usb pci devmgmt.msc", "Alles, was im PC steckt oder daran hängt", 0xe8628f, "/geräte"),
-    ("Benutzer auf diesem PC", "konten lokale benutzer gruppen anmelden lusrmgr.msc", "Alle Konten und wer angemeldet ist", 0x4f6bd8, "/benutzer"),
-    ("Firewall-Regeln", "firewall port adresse regel blockieren erlauben erweitert wf.msc", "Eigene Regeln für Programme, Ports und Adressen", 0x1f9d76, "/firewall"),
+    ("Ereignisse", "ereignisanzeige event viewer log protokoll fehler absturz eventvwr", "Was auf dem PC passiert ist", 0xe58a2b, "/ereignisse"),
+    ("Geräte-Manager", "gerätemanager geräte-manager device manager treiber hardware usb pci devmgmt.msc", "Alles, was im PC steckt oder daran hängt", 0xe8628f, "/geräte"),
+    ("Benutzer auf diesem PC", "konten lokale benutzer und gruppen local users anmelden lusrmgr.msc", "Alle Konten und wer angemeldet ist", 0x4f6bd8, "/benutzer"),
+    ("Firewall-Regeln", "firewall windows defender advanced security port adresse regel blockieren erlauben erweitert wf.msc", "Eigene Regeln für Programme, Ports und Adressen", 0x1f9d76, "/firewall"),
     ("Umgebungsvariablen", "path pfad variablen environment umgebung java_home sysdm.cpl", "Eigene Variablen und der Suchpfad für Programme", 0x5aa86a, "/variablen"),
     ("Hosts-Datei", "hosts namen adresse dns umleiten sperren etc", "Welcher Name zu welcher Adresse führt", 0x8a5ce6, "/hosts"),
-    ("Registrierung", "registry regedit reg eintragen schlüssel werte", "Was eine .reg-Datei ändert, bevor sie es tut", 0x3f8f9f, "/registrierung"),
+    ("Registrierung", "registry registrierungs-editor editor regedit reg eintragen schlüssel werte", "Was eine .reg-Datei ändert, bevor sie es tut", 0x3f8f9f, "/registrierung"),
 ];
 /// Meint die Adresse einen Bereich im Admin Center? Das steht dann auf seiner Befehlszeile.
 pub fn center(address: &str) -> Option<&'static str> {
@@ -25,7 +25,7 @@ pub fn center(address: &str) -> Option<&'static str> {
 }
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 96] = [
+pub const TOPICS: [(&str, &str, usize); 97] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -33,6 +33,7 @@ pub const TOPICS: [(&str, &str, usize); 96] = [
     ("Hintergrundbild", "wallpaper desktop schreibtisch design darstellung", PICTURE),
     ("Eigenes Bild", "hintergrund png jpg jpeg foto datei auswählen", PICTURE),
     ("Freier Platz", "laufwerk festplatte ssd datenträger belegt", STORAGE),
+    ("Vorlagen unter „Neu“", "rechtsklick kontextmenü neue datei neuer ordner vorlage template textdatei anlegen datum name bausteine", MODELS),
     ("Standardorte", "dokumente bilder musik videos downloads neue programme laufwerk ordner verschieben umziehen speicherort festplatte", PLACES),
     ("Verbindung", "internet lan ip adresse router trennen verbinden", NETWORK),
     ("Netzwerkadapter", "netzwerkkarte lan ethernet karte mac adresse ncpa", ADAPTERS),
@@ -154,7 +155,7 @@ pub fn page(address: &str) -> Option<usize> {
         return number.parse().ok().filter(|page| (0..crate::PAGES.len()).contains(page) || (crate::SUB..crate::SUB + crate::SUBS.len()).contains(page));
     }
     // Das erste, das passt, gilt.
-    const NAMES: [(&str, usize); 45] = [("privacy-microphone", MICROPHONE), ("sounds", TONES), ("sound", SOUND), ("keyboard-shortcuts", KEYMAP), ("keyboard", KEYS), ("typing", KEYS), ("regionlanguage", KEYS), ("agents", AGENTS), ("virenschutz-ordner", GUARDED), ("virenschutz-quarantaene", KEPT), ("virenschutz-verlauf", FINDS), ("personalization-background", PICTURE), ("personalization-colors", TINTS), ("personalization-start", MOTION),
+    const NAMES: [(&str, usize); 46] = [("vorlagen", MODELS), ("privacy-microphone", MICROPHONE), ("sounds", TONES), ("sound", SOUND), ("keyboard-shortcuts", KEYMAP), ("keyboard", KEYS), ("typing", KEYS), ("regionlanguage", KEYS), ("agents", AGENTS), ("virenschutz-ordner", GUARDED), ("virenschutz-quarantaene", KEPT), ("virenschutz-verlauf", FINDS), ("personalization-background", PICTURE), ("personalization-colors", TINTS), ("personalization-start", MOTION),
         ("easeofaccess-visualeffects", MOTION), ("easeofaccess", ACCESS), ("console", CONSOLE), ("personalization", LOOK), ("colors", TINTS), ("themes", LOOK), ("storage", STORAGE), ("savelocations", PLACES), ("disksandvolumes", STORAGE),
         ("datausage", TRAFFIC), ("network-ethernet", ADAPTERS), ("network", NETWORK), ("windowsdefender", SHIELD), ("dateandtime", CLOCK), ("about", ABOUT), ("deviceinfo", ABOUT), ("display", SCREEN),
         ("screenrotation", SCREEN), ("system", ABOUT), ("defaultbrowser", BROWSER), ("defaultapps", KINDS),

@@ -11,6 +11,7 @@ use papierkorb::ended;
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetSystemTimeAsFileTime(now: *mut nt::Full);
+    fn SetFileTime(file: u64, made: *const nt::Full, read: *const nt::Full, written: *const nt::Full) -> i32;
     fn GetDiskFreeSpaceExW(folder: *const u16, usable: *mut nt::Full, all: *mut nt::Full, free: *mut nt::Full) -> i32;
     fn GetLogicalDrives() -> u32;
     fn GetDriveTypeW(root: *const u16) -> u32;
@@ -44,6 +45,18 @@ impl Disk for Real {
     }
     fn copy(&mut self, from: &[u16], to: &[u16], go: &mut dyn FnMut(u64) -> bool) -> Result<(), u32> {
         real::copy(from, to, go)
+    }
+    fn renew(&mut self, path: &[u16]) {
+        let mut now = nt::Full::default();
+        unsafe {
+            GetSystemTimeAsFileTime(&mut now);
+            // FILE_WRITE_ATTRIBUTES geht auch bei schreibgeschützten Dateien.
+            let file = CreateFileW(ended(path).as_ptr(), 0x100, 7, 0, 3, 0, 0);
+            if file != NO_HANDLE {
+                SetFileTime(file, core::ptr::null(), core::ptr::null(), &now);
+                CloseHandle(file);
+            }
+        }
     }
     fn rename(&mut self, from: &[u16], to: &[u16]) -> Result<(), u32> {
         real::rename(from, to)
