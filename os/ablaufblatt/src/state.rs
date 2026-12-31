@@ -84,6 +84,17 @@ pub enum Job {
     Copy(String),
     Paste,
 }
+/// Eine Zeile bleibt eine Zeile.
+fn flat(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "")
+}
+fn unflat(text: &str) -> String {
+    let (mut out, mut parts) = (String::new(), text.chars());
+    while let Some(c) = parts.next() {
+        out.push(if c != '\\' { c } else if parts.next() == Some('n') { '\n' } else { '\\' });
+    }
+    out
+}
 /// Eine Automation und was über sie bekannt ist
 #[derive(Clone, Debug, PartialEq)]
 pub struct Auto {
@@ -99,6 +110,25 @@ pub struct Auto {
 impl Auto {
     pub fn new(flow: Flow) -> Self {
         Auto { file: String::new(), flow, on: false, granted: vec![], runs: 0, report: None }
+    }
+    /// An oder aus und was sie darf, so wie es neben den Schritten auf dem Datenträger steht
+    pub fn standing(&self) -> String {
+        self.granted.iter().fold(String::from(if self.on { "An\n" } else { "Aus\n" }), |all, right| all + "Darf: " + &flat(right) + "\n")
+    }
+    /// Setzt eine Automation aus ihren drei Dateien zusammen: Schritte, Stand und letzter Lauf.
+    pub fn read(file: &str, steps: &str, standing: &str, last: &str) -> Option<Self> {
+        let mut auto = Auto::new(Flow::read(steps)?);
+        auto.file = file.into();
+        for line in standing.lines() {
+            match line.strip_prefix("Darf: ") {
+                Some(right) => auto.granted.push(unflat(right)),
+                None => auto.on = line == "An",
+            }
+        }
+        if let Some((count, report)) = last.split_once('\n') {
+            (auto.runs, auto.report) = (count.strip_prefix("Läufe ").and_then(|count| count.trim().parse().ok()).unwrap_or(0), Some(Report::read(report)));
+        }
+        Some(auto)
     }
     /// Was sie braucht, aber noch nicht darf
     pub fn missing(&self) -> Vec<String> {

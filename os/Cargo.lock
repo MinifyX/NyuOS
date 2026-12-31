@@ -23,6 +23,8 @@ dependencies = [
 name = "admincenter"
 version = "26.12.0-vorschau"
 dependencies = [
+ "ablauf",
+ "ablaufblatt",
  "aufgaben",
  "aufgabenblatt",
  "base",
@@ -31,6 +33,7 @@ dependencies = [
  "ereignisse",
  "grafik",
  "gui",
+ "laufblatt",
  "nt",
  "ordner",
  "papierkorb",
@@ -559,6 +562,17 @@ name = "krypto"
 version = "26.12.0-vorschau"
 dependencies = [
  "netz",
+]
+
+[[package]]
+name = "laufblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "ablaufblatt",
+ "aufgaben",
+ "blatt",
+ "grafik",
 ]
 
 [[package]]

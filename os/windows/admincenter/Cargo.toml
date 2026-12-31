@@ -22,6 +22,9 @@ rahmen = { path = "../rahmen" }
 regelblatt = { path = "../../regelblatt" }
 aufgaben = { path = "../../aufgaben" }
 aufgabenblatt = { path = "../../aufgabenblatt" }
+ablauf = { path = "../../ablauf" }
+ablaufblatt = { path = "../../ablaufblatt" }
+laufblatt = { path = "../../laufblatt" }
 
 [build-dependencies]
 grafik = { path = "../../grafik" }

@@ -1,0 +1,15 @@
+[package]
+name = "laufblatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+grafik = { path = "../grafik" }
+blatt = { path = "../blatt" }
+ablauf = { path = "../ablauf" }
+aufgaben = { path = "../aufgaben" }
+ablaufblatt = { path = "../ablaufblatt" }

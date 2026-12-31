@@ -2,7 +2,7 @@
 //! Wo die Automationen liegen: je eine `.ablauf` mit den Schritten, eine `.stand` mit an oder aus und dem, was sie darf, eine `.lauf` mit dem
 //! letzten Lauf und eine `.merk` mit dem, was sie sich gemerkt hat. Schritte und Stand schreibt nur das Fenster, den Rest nur, wer sie ausführt.
 use crate::sys::Turn;
-use ablauf::{place::{clean, is_same}, run::{Line, Report}, Flow};
+use ablauf::{place::{clean, is_same}, run::{Line, Report}};
 use ablaufblatt::Auto;
 use alloc::{collections::BTreeMap, format, string::{String, ToString}, vec::Vec};
 use client::kernel32::MoveFileExW;
@@ -23,26 +23,16 @@ pub struct Store {
     /// Wann sich etwas geändert hat, je Datei
     stamps: Vec<(String, Option<u64>)>,
 }
-/// Eine Zeile bleibt eine Zeile.
-fn flat(text: &str) -> String {
-    text.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "")
-}
-fn unflat(text: &str) -> String {
-    let (mut out, mut parts) = (String::new(), text.chars());
-    while let Some(c) = parts.next() {
-        out.push(if c != '\\' { c } else if parts.next() == Some('n') { '\n' } else { '\\' });
-    }
-    out
-}
-fn state(auto: &Auto) -> String {
-    auto.granted.iter().fold(String::from(if auto.on { "An\n" } else { "Aus\n" }), |all, right| all + "Darf: " + &flat(right) + "\n")
-}
 unsafe fn text(path: &str) -> String {
     files::read(path, MOST).map_or(String::new(), |data| String::from_utf8_lossy(&data).into_owned())
 }
 impl Store {
     pub unsafe fn new() -> Self {
-        Store { folder: format!(r"{}\NyuOS\Automationen", rahmen::variable("LOCALAPPDATA")), kept: BTreeMap::new(), stamps: Vec::new() }
+        Store::at(&rahmen::variable("LOCALAPPDATA"))
+    }
+    /// `local`: der Ordner `AppData\Local` eines Kontos
+    pub fn at(local: &str) -> Self {
+        Store { folder: format!(r"{local}\NyuOS\Automationen"), kept: BTreeMap::new(), stamps: Vec::new() }
     }
     pub fn path(&self, file: &str, part: &str) -> String {
         format!(r"{}\{file}.{part}", self.folder)
@@ -62,25 +52,17 @@ impl Store {
         self.stamps != self.look()
     }
     pub unsafe fn one(&self, file: &str) -> Option<Auto> {
-        let mut auto = Auto::new(Flow::read(&text(&self.path(file, "ablauf")))?);
-        auto.file = file.into();
-        for line in text(&self.path(file, "stand")).lines() {
-            match line.strip_prefix("Darf: ") {
-                Some(right) => auto.granted.push(unflat(right)),
-                None => auto.on = line == "An",
-            }
-        }
-        let last = text(&self.path(file, "lauf"));
-        if let Some((count, report)) = last.split_once('\n') {
-            (auto.runs, auto.report) = (count.strip_prefix("Läufe ").and_then(|count| count.trim().parse().ok()).unwrap_or(0), Some(Report::read(report)));
-        }
-        Some(auto)
+        Auto::read(file, &text(&self.path(file, "ablauf")), &text(&self.path(file, "stand")), &text(&self.path(file, "lauf")))
+    }
+    /// Schreibt nur an oder aus und was sie darf.
+    pub unsafe fn stand(&self, auto: &Auto) -> Result<(), u32> {
+        files::write(&self.path(&auto.file, PARTS[1]), auto.standing().as_bytes())
     }
     pub unsafe fn read(&mut self) -> (Vec<Auto>, Vec<Line>) {
         // Zuerst nachsehen: Was sich danach ändert, fällt beim nächsten Mal auf.
         self.stamps = self.look();
         let autos: Vec<Auto> = self.all().iter().filter_map(|file| self.one(file)).collect();
-        self.kept = autos.iter().map(|auto| (auto.file.clone(), [auto.flow.write(), state(auto)])).collect();
+        self.kept = autos.iter().map(|auto| (auto.file.clone(), [auto.flow.write(), auto.standing()])).collect();
         (autos, text(&self.history_path()).lines().filter_map(Line::read).collect())
     }
     /// Ein freier Dateiname für diesen Namen
@@ -115,7 +97,7 @@ impl Store {
                 autos[at].file = wanted;
             }
             let auto = &autos[at];
-            let new = [auto.flow.write(), state(auto)];
+            let new = [auto.flow.write(), auto.standing()];
             let known = self.kept.get(&auto.file);
             // Den Stand zuletzt: Eine Automation, die anders ist als erlaubt, wartet nur, bis er stimmt.
             for (part, text) in new.iter().enumerate().filter(|(part, text)| known.is_none_or(|known| known[*part] != **text)) {

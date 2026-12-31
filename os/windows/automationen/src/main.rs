@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! „Automationen“: Was zu sehen ist, steht in `ablaufblatt`, wie ein Lauf geht, in `ablauf`. Hier geschieht es wirklich.
+//! Mit `/schalte an KONTO NAME` schaltet das Admin Center eine ein oder aus.
 //! Mit `/zeige NAME` öffnet es gleich eine davon. Mit `/lauf NAME` läuft eine Automation ohne Fenster, so startet sie die Aufgabenplanung. Mit `/wache` wartet das Programm auf neue Dateien,
 //! Datenträger und Programme.
 #![no_std]
@@ -8,6 +9,7 @@
 extern crate alloc;
 
 mod guard;
+mod owner;
 #[path = "../../dienste/src/plan.rs"]
 #[allow(dead_code)]
 mod plan;
@@ -279,12 +281,40 @@ unsafe fn run_alone(file: &str) -> u32 {
     let done = real::carry_out(&store, Order { file, flow: &auto.flow, begin: Some(Begin::Start(ablauf::Bag::default())), dry: false, window: 0 }, &NEVER, &|_| {});
     u32::from(done.report.failed > 0)
 }
+/// `an 1000 Name`: schaltet die Automation dieses Kontos ein und plant sie. So macht es das Admin Center. Zurück kommt 0 oder die Fehlernummer.
+unsafe fn switch(rest: &str) -> Option<u32> {
+    let (word, rest) = rest.trim().split_once(' ')?;
+    let (id, file) = rest.trim().split_once(' ')?;
+    let (id, on) = (id.parse::<u32>().ok()?, match word { "an" => true, "aus" => false, _ => return None });
+    let file = file.trim().trim_matches('"');
+    // Der Name führt sonst aus dem Ordner heraus.
+    if file.is_empty() || file.contains(['\\', '/', ':']) {
+        return None;
+    }
+    let owner = owner::owners().into_iter().find(|owner| owner.id == id)?;
+    let mut store = Store::at(&owner.local);
+    const NOT_THERE: u32 = 2;
+    let Some(mut auto) = store.one(file) else { return Some(NOT_THERE) };
+    // Erlauben muss es der, dem sie gehört, und zwar im Fenster.
+    if on && (!auto.missing().is_empty() || auto.flow.problem().is_some()) {
+        return None;
+    }
+    auto.on = on;
+    if let Err(code) = store.stand(&auto) {
+        return Some(code);
+    }
+    let autos = store.read().0;
+    Some(planner::plan_for(&owner, &autos, sys::now()).err().unwrap_or(0))
+}
 #[bridge::export]
 pub unsafe extern "system" fn start(_peb: u64) -> u32 {
     let line = rest_of_line();
     let line = line.trim();
     if line.eq_ignore_ascii_case("/wache") {
         ExitProcess(guard::run());
+    }
+    if let Some(rest) = line.strip_prefix("/schalte ") {
+        ExitProcess(switch(rest).unwrap_or(87));
     }
     if let Some(file) = line.strip_prefix("/lauf ") {
         ExitProcess(run_alone(file.trim().trim_matches('"')));

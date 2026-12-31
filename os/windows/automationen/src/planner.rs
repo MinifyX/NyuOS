@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Trägt die Automationen in die Aufgabenplanung ein. Sie antwortet manchmal erst nach einer Weile, darum geschieht das nebenher.
-use crate::{guard, plan, sys::{self, Turn}};
+use crate::{guard, owner::{own_sid, Owner}, plan, sys::{self, Turn}};
 use ablauf::plan::{folder, path, task, watcher, watcher_path};
 use ablaufblatt::Auto;
 use alloc::{boxed::Box, collections::BTreeMap, format, string::{String, ToString}, sync::Arc, vec::Vec};
@@ -34,8 +34,8 @@ fn set(path: &str, text: &str) -> Result<(), u32> {
     // TASK_CREATE_OR_UPDATE
     plan::ask(plan::to(plan::SET, path).text(&text.encode_utf16().collect::<Vec<u16>>()).number(6)).map(drop)
 }
-/// `known`: was dieses Fenster schon eingetragen hat
-unsafe fn carry_out(Inner { user, owner, .. }: &Inner, wanted: &Wanted, known: &mut BTreeMap<String, String>) -> Result<(), u32> {
+/// `known`: was dieses Fenster schon eingetragen hat. `own`: für den, der hier davor sitzt
+unsafe fn carry_out(user: &str, owner: Option<&str>, own: bool, wanted: &Wanted, known: &mut BTreeMap<String, String>) -> Result<(), u32> {
     let there = match plan::list(&folder(user), true) {
         Ok([_, tasks]) => tasks,
         Err(UNREACHABLE) => return Err(UNREACHABLE),
@@ -58,13 +58,32 @@ unsafe fn carry_out(Inner { user, owner, .. }: &Inner, wanted: &Wanted, known: &
     }
     if wanted.watches {
         if !is_there(&guard) {
-            result = result.and(watcher(&sys::own_path(), owner.as_deref()).map_or(Err(1), |text| set(&guard, &text)));
+            result = result.and(watcher(&sys::own_path(), owner).map_or(Err(1), |text| set(&guard, &text)));
         }
-        if !Turn::is_taken(guard::NAME) {
+        if !own {
+            // Ist er gerade nicht angemeldet, startet der Aufpasser bei der nächsten Anmeldung. Läuft er schon, bemerkt er die Änderung selbst.
+            _ = plan::ask(plan::to(plan::RUN, &guard).text(&[]).number(1));
+        } else if !Turn::is_taken(guard::NAME) {
             result = result.and(plan::ask(plan::to(plan::RUN, &guard).text(&[]).number(1)).map(drop));
         }
     }
     result
+}
+fn wanted(autos: &[Auto], user: &str, owner: Option<&str>, now: i64) -> Wanted {
+    let ready = || autos.iter().filter(|auto| auto.is_ready());
+    let program = unsafe { sys::own_path() };
+    Wanted {
+        tasks: ready().filter_map(|auto| {
+            let start = auto.flow.start()?;
+            Some((path(user, &auto.file), format!("{:?} {:?}", start.kind, start.values), task(&auto.flow, &auto.file, &program, owner, now)?))
+        }).collect(),
+        watches: ready().any(|auto| auto.flow.start().is_some_and(|start| start.kind.is_watched())),
+    }
+}
+/// Trägt gleich alles ein, was für diesen Benutzer gelten soll.
+pub unsafe fn plan_for(owner: &Owner, autos: &[Auto], now: i64) -> Result<(), u32> {
+    let sid = owner.sid();
+    carry_out(&owner.name, Some(&sid), owner.own, &wanted(autos, &owner.name, Some(&sid), now), &mut BTreeMap::new())
 }
 #[bridge::callback]
 unsafe extern "system" fn run(own: u64) -> u32 {
@@ -82,14 +101,14 @@ unsafe extern "system" fn run(own: u64) -> u32 {
             sys::WaitForSingleObject(inner.wake, u32::MAX);
             continue;
         };
-        if let Err(code) = carry_out(&inner, &wanted, &mut known) {
+        if let Err(code) = carry_out(&inner.user, inner.owner.as_deref(), true, &wanted, &mut known) {
             *inner.said.lock() = Some(if code == UNREACHABLE { "Die Aufgabenplanung antwortet nicht. Von selbst läuft gerade nichts.".into() } else { format!("Das ließ sich nicht einplanen. Fehler 0x{code:08x}") });
         }
     }
 }
 impl Planner {
     pub unsafe fn start() -> Self {
-        let inner = Arc::new(Inner { wanted: Mutex::new(None), said: Mutex::new(None), wake: sys::CreateEventW(0, 0, 0, null()), idle: sys::CreateEventW(0, 1, 0, null()), user: rahmen::variable("USERNAME"), owner: sys::own_sid() });
+        let inner = Arc::new(Inner { wanted: Mutex::new(None), said: Mutex::new(None), wake: sys::CreateEventW(0, 0, 0, null()), idle: sys::CreateEventW(0, 1, 0, null()), user: rahmen::variable("USERNAME"), owner: own_sid() });
         let own = Box::into_raw(Box::new(inner.clone()));
         let thread = sys::CreateThread(0, 0, run, own as u64, 0, 0);
         if thread == 0 { drop(Box::from_raw(own)) } else { CloseHandle(thread); }
@@ -97,15 +116,10 @@ impl Planner {
     }
     /// Trägt ein, was sich seit dem letzten Mal geändert hat.
     pub unsafe fn tell(&mut self, autos: &[Auto], now: i64) {
-        let ready = || autos.iter().filter(|auto| auto.is_ready());
         let user = &self.inner.user;
-        let watches = ready().any(|auto| auto.flow.start().is_some_and(|start| start.kind.is_watched()));
-        let program = sys::own_path();
-        let tasks: Vec<(String, String, String)> = ready().filter_map(|auto| {
-            let start = auto.flow.start()?;
-            Some((path(user, &auto.file), format!("{:?} {:?}", start.kind, start.values), task(&auto.flow, &auto.file, &program, self.inner.owner.as_deref(), now)?))
-        }).collect();
-        let mut brief: Vec<(String, String)> = tasks.iter().map(|one| (one.0.clone(), one.1.clone())).collect();
+        let wanted = wanted(autos, user, self.inner.owner.as_deref(), now);
+        let watches = wanted.watches;
+        let mut brief: Vec<(String, String)> = wanted.tasks.iter().map(|one| (one.0.clone(), one.1.clone())).collect();
         if watches {
             brief.push((watcher_path(user), String::new()));
         }
@@ -121,7 +135,7 @@ impl Planner {
         self.last = Some(brief);
         let mut open = self.inner.wanted.lock();
         sys::ResetEvent(self.inner.idle);
-        *open = Some(Wanted { tasks, watches });
+        *open = Some(wanted);
         drop(open);
         sys::SetEvent(self.inner.wake);
     }

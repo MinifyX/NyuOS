@@ -17,10 +17,14 @@ mod disk;
 mod devices;
 mod events;
 mod firewall;
+mod flows;
 #[path = "../../einstellungen/src/hardware.rs"]
 #[allow(dead_code)] // Den ganzen Bericht zeigt „Über dieses System“.
 mod hardware;
 mod pages;
+#[path = "../../automationen/src/owner.rs"]
+#[allow(dead_code)] // Eingeplant wird nur in „Automationen“.
+mod owner;
 #[path = "../../dienste/src/plan.rs"]
 #[allow(dead_code)] // Ordner legt hier niemand an.
 mod plan;
@@ -74,16 +78,17 @@ extern "system" {
 const CLASS: &str = "NyuAdminCenter";
 const NAME: &str = "Admin Center";
 /// Name und Farbe der Bereiche
-pub const PAGES: [(&str, u32); 7] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Aufgabenplaner", aufgabenblatt::COLOR), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8), ("Firewall", regelblatt::COLOR)];
+pub const PAGES: [(&str, u32); 8] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Aufgabenplaner", aufgabenblatt::COLOR), ("Automationen", laufblatt::COLOR), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8), ("Firewall", regelblatt::COLOR)];
 /// So heißen sie auf der Befehlszeile.
-const WORDS: [&str; 7] = ["übersicht", "dienste", "aufgaben", "ereignisse", "geräte", "benutzer", "firewall"];
+const WORDS: [&str; 8] = ["übersicht", "dienste", "aufgaben", "automationen", "ereignisse", "geräte", "benutzer", "firewall"];
 pub const OVERVIEW: usize = 0;
 pub const SERVICES: usize = 1;
 pub const TASKS: usize = 2;
-pub const EVENTS: usize = 3;
-pub const DEVICES: usize = 4;
-pub const USERS: usize = 5;
-pub const FIREWALL: usize = 6;
+pub const FLOWS: usize = 3;
+pub const EVENTS: usize = 4;
+pub const DEVICES: usize = 5;
+pub const USERS: usize = 6;
+pub const FIREWALL: usize = 7;
 const TICK: u64 = 1;
 const FIND: u64 = 2;
 /// Dieselbe Datei noch einmal als Administrator: Sie erledigt nur etwas, oder sie zeigt ein eigenes Fenster.
@@ -166,8 +171,9 @@ pub struct App {
     field: u64,
     /// Fenster mit der Seite „Firewall“, 0 = noch nie gebraucht
     firewall: u64,
-    /// Ebenso der Aufgabenplaner
+    /// Ebenso der Aufgabenplaner und die Automationen
     tasks: u64,
+    flows: u64,
     pub fonts: [u64; 6],
     pub hot: Option<Action>,
     pub focus: Action,
@@ -209,6 +215,7 @@ fn lines(page: usize) -> &'static [&'static [(i32, i32)]] {
         DEVICES => &[&[(50, 50), (120, 50), (120, 120), (50, 120), (50, 50)], &[(70, 28), (70, 50)], &[(100, 28), (100, 50)], &[(70, 120), (70, 142)], &[(100, 120), (100, 142)],
             &[(28, 70), (50, 70)], &[(28, 100), (50, 100)], &[(120, 70), (142, 70)], &[(120, 100), (142, 100)]],
         TASKS => &[&[(85, 36), (119, 50), (134, 85), (119, 120), (85, 134), (51, 120), (36, 85), (51, 50), (85, 36)], &[(85, 60), (85, 88), (104, 98)]],
+        FLOWS => &[&[(30, 122), (67, 85), (94, 112), (142, 58)]],
         FIREWALL => &[&[(63, 28), (107, 28), (107, 62), (63, 62), (63, 28)], &[(85, 62), (85, 106)], &[(45, 106), (45, 84), (125, 84), (125, 106)], &[(24, 106), (66, 106), (66, 140), (24, 140), (24, 106)],
             &[(104, 106), (146, 106), (146, 140), (104, 140), (104, 106)]],
         _ => &[&[(85, 45), (68, 52), (61, 68), (68, 84), (85, 91), (102, 84), (109, 68), (102, 52), (85, 45)],
@@ -237,7 +244,7 @@ impl App {
             EVENTS => events::page(&mut ui, self, &mut parts),
             DEVICES => devices::page(&mut ui, self, &mut parts),
             // Die malen ihr eigenes Fenster darüber.
-            FIREWALL | TASKS => {}
+            FIREWALL | TASKS | FLOWS => {}
             _ => pages::users(&mut ui, self, &mut parts),
         }
         // Listen enden etwas tiefer als eine Seite zum Schieben.
@@ -389,11 +396,11 @@ unsafe fn update(window: u64) {
     let area = field.unwrap_or_default();
     // SWP_NOZORDER, SWP_NOACTIVATE, dazu zeigen oder verstecken
     SetWindowPos(app.field, 0, area.left, area.top + moved, area.width(), area.height(), if field.is_some() { 0x54 } else { 0x97 });
-    // Firewall und Aufgabenplaner malen auch den Rand rechts und unten, damit das Gewählte neben der Fläche stehen kann.
+    // Firewall, Aufgabenplaner und Automationen malen auch den Rand rechts und unten, damit das Gewählte neben der Fläche stehen kann.
     let is_seen = !(app.narrow && app.sidebar);
     let place = Rect { left: if app.narrow { 0 } else { SIDE }, ..client };
     let page = app.page;
-    for (guest, own, open) in [(&mut app.firewall, FIREWALL, firewall::open as unsafe fn(u64, Rect) -> u64), (&mut app.tasks, TASKS, tasks::open)] {
+    for (guest, own, open) in [(&mut app.firewall, FIREWALL, firewall::open as unsafe fn(u64, Rect) -> u64), (&mut app.tasks, TASKS, tasks::open), (&mut app.flows, FLOWS, flows::open)] {
         let shows = page == own && is_seen;
         if shows && *guest == 0 {
             *guest = open(window, place);
@@ -686,7 +693,7 @@ unsafe fn create(window: u64) {
     SendMessageW(field, 0x1501, 1, wide("Suchen").as_ptr() as i64);
     let new = App { page: OVERVIEW, admin: user::is_admin(), events: Vec::new(), rows: Vec::new(), last: [0; 4], view: events::IMPORTANT, span: 1, source: String::new(), filter: String::new(),
         event: None, raw: false, day: 0, services: None, service: 0, asked: 0, accounts: Vec::new(), account: 0, drives: Vec::new(), gear: Vec::new(), device: 0, by_port: false, names: String::new(), narrow: false, sidebar: false, detail: false, scroll: 0,
-        list_scroll: 0, side_scroll: 0, field, firewall: 0, tasks: 0, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
+        list_scroll: 0, side_scroll: 0, field, firewall: 0, tasks: 0, flows: 0, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
         fonts: [font(15, 600, ""), font(20, 600, ""), font(22, 600, ""), font(13, 600, ""), font(12, 400, ""), font(13, 400, "Consolas")] };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
     if let Some(app) = app(window) {
@@ -917,7 +924,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     RegisterClassExW(&new);
     let mut work = Rect::default();
     SystemParametersInfoW(0x30, 0, &mut work, 0);
-    // Auf einem großen Bildschirm passt bei Firewall und Aufgabenplaner das Gewählte neben die Liste.
+    // Auf einem großen Bildschirm passt bei Firewall, Aufgabenplaner und Automationen das Gewählte neben die Liste.
     let size = if work.width() >= 1500 { (1240, 780) } else { (960, 680) };
     let (width, height) = (size.0.min(work.width() - 24), size.1.min(work.height() - 16));
     let (x, y) = (work.left + (work.width() - width) / 2, work.top + (work.height() - height) / 2);

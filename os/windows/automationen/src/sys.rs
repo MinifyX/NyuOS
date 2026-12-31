@@ -9,7 +9,6 @@ use gui::wide;
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
-    fn LocalFree(memory: u64) -> u64;
     pub fn CreateThread(security: u64, stack: u64, entry: unsafe extern "system" fn(u64) -> u32, argument: u64, flags: u32, id: u64) -> u64;
     pub fn CreateEventW(security: u64, manual: i32, set: i32, name: *const u16) -> u64;
     pub fn SetEvent(event: u64) -> i32;
@@ -49,29 +48,6 @@ extern "system" {
 #[link(name = "ole32", kind = "raw-dylib")]
 extern "system" {
     fn CoTaskMemFree(place: *mut u8);
-}
-#[bridge::import]
-#[link(name = "advapi32", kind = "raw-dylib")]
-extern "system" {
-    fn OpenProcessToken(process: u64, access: u32, token: *mut u64) -> i32;
-    fn GetTokenInformation(token: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> i32;
-    fn ConvertSidToStringSidW(sid: *const u8, text: *mut *mut u16) -> i32;
-}
-/// Kennung des eigenen Kontos, `S-1-5-…`
-pub unsafe fn own_sid() -> Option<String> {
-    let (mut token, mut data, mut needed, mut text) = (0, [0u64; 16], 0, core::ptr::null_mut());
-    // TOKEN_QUERY, TokenUser
-    if OpenProcessToken(u64::MAX, 8, &mut token) == 0 {
-        return None;
-    }
-    let good = GetTokenInformation(token, 1, data.as_mut_ptr().cast(), 128, &mut needed) != 0 && ConvertSidToStringSidW(data[0] as *const u8, &mut text) != 0;
-    CloseHandle(token);
-    if !good {
-        return None;
-    }
-    let sid = String::from_utf16(slice(text)).ok();
-    LocalFree(text as u64);
-    sid
 }
 /// PROCESSENTRY32W
 #[repr(C)]
