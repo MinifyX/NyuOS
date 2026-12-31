@@ -243,7 +243,7 @@ pub unsafe extern "system" fn proc(handle: u64, message: u32, first: u64, second
             if with(handle, |tabs| core::mem::replace(&mut tabs.hover, at) != at) == Some(true) {
                 repaint(handle);
             }
-            TrackMouseEvent(&Track { size: 24, flags: 2, window: handle as nt::Word, time: 0 });
+            TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window: handle as nt::Word, time: 0 });
         }
         0x2a3 => {
             with(handle, |tabs| tabs.hover = -1);

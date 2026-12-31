@@ -18,7 +18,7 @@ Menüs, Dialog, Texte und Symbol stehen in `fenster.rc`, `fenster.ico` ist selbs
 
 ## Eigene Prüfprogramme mit fremdem Compiler
 
-Bis auf `alltag.exe`, `editorhilfen.exe`, `cpp.exe`, `steuerung.exe`, `c2013.exe`, `cpp2013.exe` und `sprache.exe` alle mit llvm-mingw (Clang 23) übersetzt, `B` ist dessen Ordner `bin`.
+Bis auf `alltag.exe`, `editorhilfen.exe`, `cpp.exe`, `steuerung.exe`, `c2013.exe`, `cpp2013.exe`, `sprache.exe` und `abfangen.exe` alle mit llvm-mingw (Clang 23) übersetzt, `B` ist dessen Ordner `bin`.
 
 **`crt.exe`** (`crt pruefen`) vergleicht unsere C-Bibliothek mit der von Apple. Dasselbe Programm schreibt auf dem Mac
 seine Ergebnisse nach `crt.txt`, die Windows-Fassung enthält sie und muss auf dieselben kommen. Es startet über die
@@ -61,7 +61,10 @@ mit `lib /def` aus den Namen der jeweiligen DLL.
 C++-Ausnahmen, Typabfragen, Rechnen mit 64 Bit und Gleitkomma. `rechnen.c` steckt zweimal darin, einmal für das alte
 Rechenwerk und einmal für SSE. `sprache beenden` und `sprache niemand` enden absichtlich mit einem Absturz.
 
-**32 Bit:** In `32/` liegen `sprache`, `c2013`, `cpp` und `cpp2013` als 32-Bit-Programme mit eigenem Soll. Alle vier
+**`abfangen.exe`** (`abfangen pruefen`) prüft, ob Fehler im Code zu C++-Ausnahmen (`_set_se_translator`) und zu Signalen (`signal`, `raise`)
+werden. Übersetzt mit `/EHa`. `abfangen niemand` endet absichtlich mit einem Absturz.
+
+**32 Bit:** In `32/` liegen `sprache`, `c2013`, `cpp`, `cpp2013` und `abfangen` als 32-Bit-Programme mit eigenem Soll. Alle fünf
 übersetzt `sh uebersetzen.sh`, mit `BITS=64` die für 64 Bit. Das Soll schreibt jeweils ein Lauf auf dem echten Windows.
 `cpp2013_32.h` nennt zu jedem Namen aus `cpp2013.cpp` den der 32-Bit-Bibliothek.
 

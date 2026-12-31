@@ -8,7 +8,7 @@ extern crate alloc;
 mod color;
 mod glyf;
 pub mod layout;
-mod map;
+pub mod map;
 pub mod paint;
 
 use alloc::vec::Vec;
@@ -131,6 +131,10 @@ impl<'a> Font<'a> {
     /// Nummer des Umrisses, 0 = keiner
     pub fn glyph(&self, code: u32) -> u16 {
         self.map.get(code)
+    }
+    /// Eine bestimmte Zuordnung, zum Beispiel (1, 0) für die alte vom Mac. `None`: Die gibt es nicht.
+    pub fn map(&self, platform: u16, encoding: u16) -> Option<map::Map<'a>> {
+        map::Map::of(self.table(b"cmap")?, (platform.into(), encoding.into()))
     }
     /// Alle Zeichen, die es gibt, als erstes und letztes
     pub fn ranges(&self) -> Vec<(u32, u32)> {

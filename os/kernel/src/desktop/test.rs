@@ -19,6 +19,13 @@ pub fn test_close(title: &str) -> bool {
         id.inspect(|&id| d.send(id, WM_CLOSE, 0, 0)).is_some()
     }).unwrap_or(false)
 }
+/// Bewegt die Maus über den Inhalt dieses Fensters. `false`: Es ist noch nicht da.
+pub fn test_point(title: &str) -> bool {
+    with(|d| {
+        let client = d.windows.iter().find(|w| w.is_program() && w.has(VISIBLE) && w.title == title).map(Window::client);
+        client.inspect(|client| d.to(client.left + 40, client.top + 40)).is_some()
+    }).unwrap_or(false)
+}
 pub fn open_windows() -> Vec<u32> {
     let desktop = DESKTOP.lock();
     let mut ids: Vec<_> = desktop.as_ref().map_or(Vec::new(), |d| d.windows.iter().map(|w| w.id).collect());
@@ -1397,6 +1404,12 @@ pub fn test_windows(rounds: i32) {
     test_start(a, &messages);
     test_carry();
     caret::test(THREAD, a);
+    let other = open(130, 160, 0, CAPTION | VISIBLE);
+    capture::test_front(THREAD, a, other);
+    destroy(THREAD, THREAD, other).unwrap();
+    on(&mut |d| d.activate(a));
+    capture::test(THREAD, a);
+    messages();
     test_spy(a);
     test_many();
     test_opacity();
@@ -1413,6 +1426,23 @@ pub fn test_windows(rounds: i32) {
     assert!(on(&mut |d| d.click(close.0, 105)).is_empty(), "Gesperrtes Fenster nimmt Klicks an");
     destroy(THREAD, THREAD, dialog).unwrap();
     set_position(THREAD, a, [0; 4], SET_ENABLED).unwrap();
+    // Ein Fenster hinten macht auf sich aufmerksam, bis es nach vorn kommt oder es lässt. Ein Dialog meldet sich über sein Fenster.
+    on(&mut |d| d.activate(b));
+    let alert = |d: &mut Desktop| d.find(a).unwrap().alert;
+    for (id, flag, wanted) in [(b, SET_ALERT, false), (a, SET_ALERT, true), (a, SET_QUIET, false), (a, SET_ALERT, true)] {
+        set_position(THREAD, id, [0; 4], flag).unwrap();
+        on(&mut |d| {
+            assert!(alert(d) == wanted && !d.find(b).unwrap().alert, "{id} {flag:x}");
+            d.paint();
+            assert_eq!(d.stale(&d.all()), None, "aufmerksam {flag:x}");
+        });
+    }
+    on(&mut |d| {
+        d.activate(a);
+        assert!(!alert(d));
+        d.forget_launches();
+    });
+    messages();
     // Ein Menü bekommt Klicks, die Tastatur bleibt aber bei seinem Fenster.
     assert!(create(owner.clone(), 0, "".into(), [0, 0, 9, 9], POPUP, 0) == Err(Status::INVALID_PARAMETER));
     let menu = open(150, 200, a, POPUP);

@@ -187,6 +187,10 @@ fn kind_of(name: &str, folder: bool) -> Kind {
     Kind::of(&name.encode_utf16().collect::<Vec<_>>(), folder)
 }
 
+fn place_is_tag(start: &Start, what: What) -> bool {
+    matches!(what, What::File(at) if start.files[at].tag.is_some())
+}
+
 impl Start {
     fn subject(&self) -> Option<What> {
         self.subject.and_then(|at| self.cells.get(at)).map(|cell| cell.what)
@@ -195,7 +199,7 @@ impl Start {
         match self.subject() {
             // Die Konsole liegt in keinem Ordner.
             Some(What::Program(at)) if !self.entries[at].path.is_empty() => &[Door::Open, Door::Show, Door::Admin],
-            Some(What::File(_)) => &[Door::Open, Door::Show],
+            Some(What::File(at)) if self.files[at].tag.is_none() => &[Door::Open, Door::Show],
             Some(_) => &[Door::Open],
             None => &[],
         }
@@ -289,6 +293,10 @@ impl Desktop {
             Some(What::File(at)) => {
                 let file = &start.files[at];
                 (sight.title, sight.place) = (file.name.clone(), file.about.clone());
+                if let Some((_, names, count)) = &file.tag {
+                    (sight.place, sight.shown) = ("Tag".into(), Shown::Folder(names.clone(), *count));
+                    return (sight, None);
+                }
                 let kind = kind_of(&file.name, file.folder);
                 let size = names::size(file.size.into());
                 match kind {
@@ -299,6 +307,9 @@ impl Desktop {
                 if file.changed != 0 {
                     let [year, month, day, ..] = SystemTime(file.changed).local().parts();
                     sight.lines.push(format!("Geändert am {day:02}.{month:02}.{year}"));
+                }
+                if !file.tags.is_empty() {
+                    sight.lines.push(format!("Tags: {}", file.tags.iter().map(|tag| &*tag.0).collect::<Vec<_>>().join(", ")));
                 }
                 let kinds = match kind {
                     Kind::Folder => Kinds::Folder,
@@ -404,7 +415,7 @@ impl Desktop {
                     canvas.text_within(cache, &NORMAL, SMALL_SIZE, frame.left + 36, line(at), frame.width() - 48, name, tone(INK));
                 }
                 if *count > fits || all.is_empty() {
-                    let text = if all.is_empty() { "Der Ordner ist leer".into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
+                    let text = if all.is_empty() { if place_is_tag(&self.start, what) { "Noch keine Datei damit" } else { "Der Ordner ist leer" }.into() } else { format!("und {} weitere", names::number((count - fits) as u64)) };
                     canvas.text(cache, &NORMAL, SMALL_SIZE, frame.left + if all.is_empty() { 14 } else { 36 }, line(fits), &text, tone(MUTED));
                 }
             }

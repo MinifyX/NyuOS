@@ -507,6 +507,12 @@ def build(selftest=False, measure=False):
     folder = cargo("editor", "x86_64-pc-windows-msvc")
     # Viele Programme rufen „notepad“ mit einer Datei auf.
     files |= {name: (folder / "editor.exe").read_bytes() for name in ("Programme/Editor.exe", "Windows/notepad.exe", "Windows/System32/notepad.exe", "Windows/SysWOW64/notepad.exe")}
+    folder = cargo("rechner", "x86_64-pc-windows-msvc")
+    files |= {name: (folder / "rechner.exe").read_bytes() for name in ("Programme/Rechner.exe", "Windows/System32/calc.exe", "Windows/SysWOW64/calc.exe")}
+    folder = cargo("bildschirmfoto", "x86_64-pc-windows-msvc")
+    files["Programme/Bildschirmfoto.exe"] = (folder / "bildschirmfoto.exe").read_bytes()
+    folder = cargo("malen", "x86_64-pc-windows-msvc")
+    files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")
@@ -848,11 +854,11 @@ SETTINGS_GUARD = 8
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
 # Auf „Tastenkürzel“ zwei Tasten und die Knöpfe darunter, beim vollen Bildschirm die Auswahl, wo es gilt
-MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (1000, 122), (600, 122), (1001, 87)
-MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (650, 179), (513, 139), (767, 437), (903, 554)
+MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (1150, 122), (600, 122), (1001, 87)
+MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (788, 179), (513, 139), (767, 437), (903, 554)
 MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 330), (792, 387), (903, 552), (1010, 552)
 # Von dort zur Seite „Vorlage“, darauf macOS und „Umstellen“
-MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (820, 179), (700, 196), (1000, 640)
+MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (944, 179), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
 ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
@@ -1581,7 +1587,8 @@ def run_test(boot, name, broken_sector):
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
                 *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
-                memory="3G" if name == "3-gb-speicher" else "256M"), cwd=ROOT)
+                # Vom USB-Stick liegt das ganze Laufwerk C: im Arbeitsspeicher, dort zählt jedes mitgelieferte Programm mit.
+                memory="3G" if name == "3-gb-speicher" else "384M" if name == "usb" else "256M"), cwd=ROOT)
     full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:

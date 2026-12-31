@@ -1,0 +1,20 @@
+Mindestens: 1
+Der Reihe nach: abcdefghijklmnop 1
+Vorrang: *hinolm
+Gestrichen: *
+Geschlossen: *xy
+Gruppe 1 true: aA1B1C1T1 dD3
+Gruppe 0 true: 1111ABCTabcs dD3
+Gruppe 1 false: aA1B1C1T1 dD3
+Danach: ff.g.
+Zurückgegeben: w 0 [0, 0, 258] 0 1
+Losgelöst: a z
+Darf lange dauern: nj
+Mehrere zugleich: true 0
+Objekt: [0, 1, 0] 0 ["w0", "wt"] 0
+Viele Objekte: 300
+Datei 0: i 6 true
+Datei 2: i 4 true
+Datei 100: i 260000 true
+Gelesen: rrat
+Keine Datei: 0 6

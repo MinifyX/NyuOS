@@ -199,7 +199,7 @@ pub fn only_cpp(limited: bool, record: &Record) -> bool {
 }
 /// Behandler aller Funktionen mit `try` oder mit Objekten, die aufzuräumen sind.
 #[bridge::export]
-pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64, _context: u64,
+pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64, context: u64,
     found: *mut Dispatcher) -> i32 {
     let (record, found) = (&mut *record, &*found);
     let Some(place) = Place::new(frame, found) else { return 1 };
@@ -215,6 +215,9 @@ pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64,
         });
         return 1;
     }
+    if !table.tries.is_empty() {
+        translate(record, context, &Ask { handler: __CxxFrameHandler, frame, found });
+    }
     // Der innerste passende Bereich steht in der Tabelle zuerst. Ein `catch` sieht nur, was in
     // ihm liegt, um den Rest kümmert sich danach der Rahmen der Funktion.
     let floor = place.block.map_or(-1, |block| block[1]);
@@ -228,6 +231,51 @@ pub unsafe extern "system" fn __CxxFrameHandler(record: *mut Record, frame: u64,
     }
     if table.flags & NOTHING_ESCAPES != 0 && place.block.is_none() && record.code == THROWN {
         terminate();
+    }
+    1
+}
+
+type Handler = unsafe extern "system" fn(*mut Record, u64, u64, *mut Dispatcher) -> i32;
+/// Wen `translate` fragt, was mit der Ausnahme des Programms geschieht
+#[repr(C)]
+pub struct Ask {
+    pub handler: Handler,
+    pub frame: u64,
+    pub found: *const Dispatcher,
+}
+global_asm!(
+    // rcx = Funktion des Programms, edx = Fehler, r8 = Zeiger auf Ausnahme und Register, r9 = `Ask`
+    ".globl call_translator, translator_done",
+    ".seh_proc call_translator",
+    "call_translator:",
+    "sub rsp, 0x38",
+    ".seh_stackalloc 0x38",
+    ".seh_endprologue",
+    "mov [rsp + 0x20], r9",
+    "mov rax, rcx",
+    "mov ecx, edx",
+    "mov rdx, r8",
+    "call rax",
+    "translator_done:",
+    "nop",
+    "add rsp, 0x38",
+    "ret",
+    ".seh_handler {asked}, @except",
+    ".seh_endproc",
+    asked = sym translator_threw,
+);
+extern "system" {
+    pub fn call_translator(translator: usize, code: u32, pointers: *const nt::Word, ask: *const Ask);
+    fn translator_done();
+}
+/// Das Programm hat eine Ausnahme geworfen. Passt sie zu einem `catch` der gefragten Funktion, geht es dort weiter, sonst hinter dem Aufruf.
+#[bridge::callback]
+unsafe extern "system" fn translator_threw(record: *mut Record, frame: u64, context: u64, _found: u64) -> i32 {
+    if (*record).flags & ANY_UNWIND == 0 && (*record).code == THROWN {
+        let ask = &*load::<*const Ask>(frame + 0x20);
+        (ask.handler)(record, ask.frame, context, ask.found.cast_mut());
+        let mut context = [0u128; nt::context::SIZE.div_ceil(16)];
+        RtlUnwindEx(frame, translator_done as *const () as u64, record, 0, context.as_mut_ptr(), 0);
     }
     1
 }

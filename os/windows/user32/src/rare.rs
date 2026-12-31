@@ -158,7 +158,7 @@ refuse! {
     NOT_SUPPORTED => u64 = 0 => CreateSyntheticPointerDevice(3);
     // Finger, Stifte und Gesten
     NOT_SUPPORTED => i32 = 0 => RegisterTouchWindow(2) GetPointerType(2) GetPointerInfo(2) GetPointerPenInfo(2) GetPointerTouchInfo(2) InitializeTouchInjection(2) InjectTouchInput(2) GetPointerFrameTouchInfo(3) SetGestureConfig(5)
-        GetPointerDevice(2) GetPointerDevices(2) RegisterPointerDeviceNotifications(2) GetWindowDisplayAffinity(2) SetWindowDisplayAffinity(2);
+        GetPointerDevice(2) GetPointerDevices(2) RegisterPointerDeviceNotifications(2);
     INVALID_HANDLE => i32 = 0 => GetTouchInputInfo(4) CloseTouchInputHandle(1) GetGestureInfo(2) CloseGestureInfoHandle(1);
     NOT_SUPPORTED => i32 = 0 => SetDisplayAutoRotationPreferences(1) GetDisplayAutoRotationPreferences(1);
     // Erfahren, wann Fenster anderer Programme auf- und zugehen: Das geht niemanden etwas an.

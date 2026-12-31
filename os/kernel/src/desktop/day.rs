@@ -35,7 +35,7 @@ pub struct Day {
     own: Vec<u32>,
     /// Seit dann wartet der Wechsel zwischen hell und dunkel.
     waits: Option<u64>,
-    fade: Option<Fade>,
+    pub fade: Option<Fade>,
     /// Beim Fokus läuft eine Runde mit „Nicht stören“, oder es ist Fokuszeit oder Feierabend.
     quiet: bool,
     /// Bei welchem davon, so steht es bei den Mitteilungen
@@ -217,7 +217,7 @@ impl Desktop {
     /// Macht diese Teile des fertigen Bilds wärmer. Jeder wurde gerade frisch gezeichnet, also trifft es keinen zweimal.
     pub fn warm_into(&mut self, areas: &[Rect]) {
         const WARM: [u32; 3] = [256, 236, 205];
-        if !self.day.warm {
+        if !self.day.warm || self.camera.busy {
             return;
         }
         for at in 0..self.count_screens() {
@@ -254,6 +254,9 @@ impl Desktop {
     }
     /// Legt über das fertige Bild, was vom alten noch da ist.
     pub fn fade_into(&mut self) {
+        if self.camera.busy {
+            return;
+        }
         let Some(mut fade) = self.day.fade.take() else { return };
         // Alles neu zu zeichnen dauert. Die Zeit läuft erst, wenn das erste Bild fertig ist, sonst finge der Wechsel mittendrin an.
         let now = time::now();

@@ -4965,6 +4965,7 @@ unsafe fn random_calls(order: u64) {
                 number::NyuBackdrop => &[good[11], flags % 4, data, result],
                 number::NyuSetCarried => &[good[11], data, data],
                 number::NyuCaret => &[good[11], [0, data][flags as usize % 2]],
+                number::NyuMarkWindow => &[good[11], flags % 2, [nt::window::MARK_ASK, 0, 1][flags as usize / 2 % 3].into(), result],
                 number::NyuSetWallpaper => &[picture, screen[16].into(), screen[17].into()],
                 number::NyuSetScale => &[[0, 100, 125, flags % 400][flags as usize % 4]],
                 number::NyuSetMode => &[[0, 1280, flags % 9000][flags as usize % 3], [0, 800, flags % 5000][flags as usize % 3], flags / 4 % 5],

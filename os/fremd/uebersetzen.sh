@@ -14,7 +14,7 @@ SOURCE=$(pwd -W)
 WORK=${WORK:-$(mktemp -d)}
 cd "$WORK"
 CL="cl /nologo /O1 /MD /EHsc /utf-8 /w /c"
-for name in ${@:-sprache c2013 cpp cpp2013}; do
+for name in ${@:-sprache c2013 cpp cpp2013 abfangen}; do
     objects=$name.obj
     case $name in
         sprache)
@@ -22,6 +22,7 @@ for name in ${@:-sprache c2013 cpp cpp2013}; do
             $CL /DUNIT=x87 $([ $CPU = x86 ] && echo /arch:IA32) /Fox87.obj "$SOURCE/rechnen.c"
             $CL /DUNIT=sse /Fosse.obj "$SOURCE/rechnen.c"
             objects="$name.obj x87.obj sse.obj" ;;
+        abfangen) ${CL%/EHsc*}/EHa /Od /utf-8 /w /c /std:c++17 "$SOURCE/$name.cpp" ;;
         *) $CL /std:c++20 "$SOURCE/$name.cpp" ;;
     esac
     rm -f $name.txt

@@ -484,7 +484,7 @@ pub unsafe fn menu(window: u64) {
 }
 /// Was auf dem Schreibtisch geht. Tabs, Ansichten und Vorschau gibt es dort nicht.
 pub fn allows(action: Action) -> bool {
-    matches!(action, Action::Row(..) | Action::Space(_) | Action::Open | Action::OpenWith | Action::Copy | Action::Cut | Action::Paste | Action::CopyPath | Action::Rename
+    matches!(action, Action::Label(_) | Action::Row(..) | Action::Space(_) | Action::Open | Action::OpenWith | Action::Copy | Action::Cut | Action::Paste | Action::CopyPath | Action::Rename
         | Action::Delete | Action::Destroy | Action::Undo | Action::NewFolder | Action::NewFile | Action::Refresh | Action::SelectAll | Action::Invert | Action::Empty
         | Action::PasteInto | Action::Zip | Action::Extract | Action::Link | Action::Console | Action::RunAsAdmin | Action::RunAsAgent | Action::Properties | Action::With(_) | Action::Send(_) | Action::Extra(_)
         | Action::NewWindow | Action::Pause | Action::Stop | Action::Unfold | Action::Answer(_) | Action::All | Action::Close | Action::Again | Action::Admin)

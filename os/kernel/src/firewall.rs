@@ -19,6 +19,7 @@ const MONITOR: &str = r"\programme\systemmonitor.exe";
 /// Auch das Admin Center, unter dem Namen, den Programme von Windows kennen
 const VIEWER: &str = r"\windows\system32\eventvwr.exe";
 const FILES: &str = r"\programme\dateien.exe";
+const SHOOTER: &str = r"\programme\bildschirmfoto.exe";
 const ADMIN: &str = r"\programme\admin center.exe";
 const PLACE_NEW: &str = r"C:\Windows\Firewall.neu";
 /// Welche Art die Netze haben, die der Benutzer schon kennt
@@ -763,6 +764,10 @@ fn on_system(path: &str) -> Option<&str> {
 }
 pub fn is_files(process: &Process) -> bool {
     is_system_app(process, FILES)
+}
+/// „Bildschirmfoto“
+pub fn is_shooter(process: &Process) -> bool {
+    is_system_app(process, SHOOTER)
 }
 /// Es heißt auch `eventvwr.exe`.
 pub fn is_admin_center(process: &Process) -> bool {

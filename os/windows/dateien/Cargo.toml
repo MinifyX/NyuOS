@@ -11,6 +11,11 @@ test = false
 [dependencies]
 bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
+bilder = { path = "../../bilder" }
+blatt = { path = "../../blatt" }
+leseblatt = { path = "../../leseblatt" }
+pdfblatt = { path = "../../pdfblatt" }
+rahmen = { path = "../rahmen" }
 base = { path = "../base" }
 assoc = { path = "../assoc" }
 client = { path = "../client" }

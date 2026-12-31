@@ -162,7 +162,7 @@ impl Call<'_> {
     fn names_nothing(&self, number: u32) -> bool {
         // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
         if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
-            | NyuSetCarried | NyuCaret | NyuSendData | NyuQueryWindowOwner) {
+            | NyuSetCarried | NyuCaret | NyuMarkWindow | NyuSendData | NyuQueryWindowOwner) {
             return false;
         }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
@@ -892,7 +892,8 @@ impl Call<'_> {
                 write(self.argument(1)?, desktop::desktop_info(self.process().id)?)?;
                 DONE
             }
-            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried | NyuCaret => self.window(number),
+            NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop | NyuSetCarried | NyuCaret | NyuMarkWindow => self.window(number),
+            NyuCapture => self.capture(),
             NyuSetScale => {
                 self.may_change(NO_PARAMETERS)?;
                 desktop::set_scale(self.process().id, self.argument(1)? as u32)?;
@@ -1694,6 +1695,11 @@ impl Call<'_> {
                 let line = self.argument(2)?;
                 desktop::set_caret(process, window, if line == 0 { None } else { Some(read_sides(line)?) })?;
             }
+            NyuMarkWindow => {
+                let [_, what, value, old] = self.arguments()?;
+                write(old, 0u32)?;
+                write(old, desktop::capture::mark(process, window, what as u32, value as u32)?)?;
+            }
             NyuSetCarried => {
                 let [_, pixels, size] = self.arguments()?;
                 let (image, corner) = if pixels == 0 { (None, (0, 0)) } else {
@@ -1712,6 +1718,47 @@ impl Call<'_> {
                 desktop::set_carried(process, window, image, corner)?;
             }
             _ => return Err(Status::INVALID_SYSTEM_SERVICE),
+        }
+        DONE
+    }
+
+    /// Siehe `NyuCapture`.
+    fn capture(&self) -> Outcome {
+        let [action, screen, pixels, count, result] = self.arguments()?;
+        // Wer den Bildschirm sieht, sieht auch Nachrichten und Kennwörter. Das darf bisher nur dieses eine Programm.
+        if self.process().token.is_confined() || !firewall::is_shooter(self.process()) {
+            return Err(Status::ACCESS_DENIED);
+        }
+        check_memory()?;
+        let (action, screen) = (action as u32, screen as u32 as usize);
+        match action {
+            window::CAPTURE_TAKE | window::CAPTURE_PRESSED => {
+                write(result, [0i32; 4])?;
+                write(result, [desktop::capture::take(action == window::CAPTURE_PRESSED)? as i32, 0, 0, 0])?;
+            }
+            window::CAPTURE_READ | window::CAPTURE_POINTER => {
+                let pointer = action == window::CAPTURE_POINTER;
+                let area = desktop::capture::read(screen, pointer, 0, None)?;
+                write(result, area)?;
+                let (width, height) = (area[2] as u64, area[3] as u64);
+                if count == 0 {
+                    return DONE;
+                }
+                if count < width * height {
+                    return Err(Status::BUFFER_TOO_SMALL);
+                }
+                let mut row = Vec::new();
+                for y in 0..height {
+                    // Zwischen zwei Zeilen darf der Schreibtisch weiterarbeiten.
+                    if desktop::capture::read(screen, pointer, y as i32, Some(&mut row))? != area {
+                        return Err(Status::NO_MORE_ENTRIES);
+                    }
+                    let bytes = unsafe { core::slice::from_raw_parts(row.as_ptr().cast(), 4 * row.len()) };
+                    user::write_bytes(pixels.wrapping_add(4 * y * width), bytes)?;
+                }
+            }
+            window::CAPTURE_FORGET => desktop::capture::forget(),
+            _ => return Err(Status::INVALID_PARAMETER),
         }
         DONE
     }
@@ -3514,13 +3561,19 @@ impl Call<'_> {
             event.reset();
         }
         let offset = self.read_overlapped(request.overlapped)?.0;
-        let count = match request.kind {
-            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset)?,
+        let result = match request.kind {
+            REQUEST_RECEIVE | REQUEST_SEND => run(request.kind, data, length, offset),
             _ => return Err(Status::INVALID_DEVICE_REQUEST),
         };
+        // Vom Ende der Datei erfährt man bei Windows wie von einem gelungenen Lesen: erst danach, auch am Port.
+        let (status, count) = match result {
+            Err(Status::END_OF_FILE) if request.kind == REQUEST_RECEIVE => (Status::END_OF_FILE, 0),
+            result => (Status::SUCCESS, result?),
+        };
+        let is_done = status == Status::SUCCESS;
         Delivery { process: self.process().clone(), thread: self.thread.id, overlapped: request.overlapped, context: request.overlapped,
-            event, port, lasting, skip }.finish(Status::SUCCESS, count, true, |_| Ok(()));
-        Ok((Status::SUCCESS, count as u32))
+            event, port, lasting, skip }.finish(status, count, is_done, |_| Ok(()));
+        Ok((if is_done { status } else { Status::PENDING }, count as u32))
     }
 
     /// Wie breit ein Zeiger im OVERLAPPED dieses Prozesses ist

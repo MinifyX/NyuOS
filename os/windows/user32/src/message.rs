@@ -65,6 +65,7 @@ pub const WM_LBUTTONDBLCLK: u32 = 0x203;
 pub const WM_RBUTTONDOWN: u32 = 0x204;
 pub const WM_RBUTTONUP: u32 = 0x205;
 pub const WM_MOUSEWHEEL: u32 = 0x20a;
+pub const WM_MOUSEHOVER: u32 = 0x2a1;
 pub const WM_MOUSELEAVE: u32 = 0x2a3;
 pub const EM_REPLACESEL: u32 = 0xc2;
 const SC_CLOSE: u64 = 0xf060;
@@ -100,6 +101,7 @@ pub struct Queue {
     pub active: u64,
     /// Fenster unter der Maus
     pub hover: u64,
+    pub hovers: Option<input::Hover>,
     pub caret: Caret,
     /// Letzte Taste und was sie schreibt, für `TranslateMessage`
     pub typed: (Message, char),
@@ -119,6 +121,7 @@ impl Queue {
     pub fn forget(&mut self, window: u64) {
         self.posted.retain(|entry| entry.0.window != window as nt::Word);
         self.timers.retain(|timer| timer.window != window);
+        self.hovers = self.hovers.filter(|hovers| hovers.window != window);
         for place in [&mut self.focus, &mut self.active, &mut self.hover] {
             if *place == window {
                 *place = 0;
@@ -447,6 +450,9 @@ unsafe fn convert(entry: [u64; 6]) {
                 (target, (place.0 - corner.0, place.1 - corner.1), captured)
             };
             hover(target);
+            if let Some(hovers) = &mut state().queue().hovers {
+                hovers.moved(place);
+            }
             if !captured {
                 let screen = pack(place.0, place.1);
                 let hit = send(target, WM_NCHITTEST, 0, screen);
@@ -517,7 +523,9 @@ unsafe fn hover(window: u64) {
     }
     let left = {
         let mut state = state();
-        state.queue().hover = window;
+        let queue = state.queue();
+        queue.hover = window;
+        queue.hovers = queue.hovers.filter(|hovers| hovers.window == window);
         let tracked = state.windows.get_mut(&old).filter(|_| old != window)
             .is_some_and(|window| core::mem::take(&mut window.track));
         tracked.then_some(old)
@@ -625,11 +633,67 @@ pub unsafe fn next(filter: &Filter, remove: bool) -> Result<Message, u64> {
             }
             deadline = deadline.min(timer.next);
         }
+        if let Some(hovers) = state.queue().hovers {
+            let (keys, corner) = (state.queue().keys, state.on_screen(hovers.window).unwrap_or((0, 0)));
+            let (first, second) = hovers.message(&keys, corner);
+            let message = make(hovers.window as nt::Word, WM_MOUSEHOVER, first as nt::Word, second as nt::SignedWord);
+            if filter.takes(state, &message) {
+                if hovers.next <= time {
+                    if remove {
+                        state.queue().hovers = None;
+                    }
+                    return Ok(message);
+                }
+                deadline = deadline.min(hovers.next);
+            }
+        }
         if !blink {
             return Err(deadline);
         }
         input::blink(state);
     }
+}
+
+/// Was gerade wartet, in den Bits von `GetQueueStatus`, und wann der nächste Timer abläuft.
+pub unsafe fn waiting() -> (u32, u64) {
+    const KEY: u32 = 1;
+    const MOVE: u32 = 2;
+    const BUTTON: u32 = 4;
+    const POSTED: u32 = 0x108; // QS_POSTMESSAGE und QS_ALLPOSTMESSAGE
+    const TIMER: u32 = 0x10;
+    const PAINT: u32 = 0x20;
+    const HOTKEY: u32 = 0x80;
+    // Holt ab, was der Kernel hat, und zeichnet, was dabei fällig ist.
+    let mut deadline = match next(&Filter { window: 0, from: 0, to: 0 }, false) {
+        Ok(_) => u64::MAX,
+        Err(deadline) => return (0, deadline),
+    };
+    let kind = |message: u32| match message {
+        WM_KEYDOWN..=WM_SYSKEYUP => KEY,
+        WM_MOUSEMOVE => MOVE,
+        WM_LBUTTONDOWN..=0x20e => BUTTON,
+        0x312 => HOTKEY,
+        _ => POSTED,
+    };
+    let mut state = state();
+    let mut bits = if state.to_paint().is_some() { PAINT } else { 0 };
+    let queue = state.queue();
+    bits |= queue.raw.iter().map(|entry| kind(entry[1] as u32)).chain(queue.posted.iter().map(|entry| kind(entry.0.message))).fold(0, |all, bit| all | bit);
+    if queue.quit.is_some() {
+        bits |= POSTED;
+    }
+    let time = now();
+    for timer in &queue.timers {
+        match timer.next <= time {
+            true if timer.number == input::BLINK => {}
+            true => bits |= TIMER,
+            false => deadline = deadline.min(timer.next),
+        }
+    }
+    if let Some(hovers) = queue.hovers {
+        if hovers.next <= time { bits |= POSTED } else { deadline = deadline.min(hovers.next) }
+    }
+    (bits, deadline)
 }
 
 /// Wie `next`, aber Hooks dürfen mitreden.

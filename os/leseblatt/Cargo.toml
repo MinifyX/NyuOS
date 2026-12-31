@@ -1,0 +1,15 @@
+[package]
+name = "leseblatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+bilder = { path = "../bilder" }
+grafik = { path = "../grafik" }
+ordner = { path = "../ordner" }
+schreibblatt = { path = "../schreibblatt" }
+xml = { path = "../xml" }

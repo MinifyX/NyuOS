@@ -122,17 +122,78 @@ pub unsafe extern "system" fn MoveFileW(from: *const u16, to: *const u16) -> i32
 pub unsafe extern "system" fn MoveFileA(from: *const u8, to: *const u8) -> i32 {
     MoveFileExA(from, to, COPY_ALLOWED)
 }
-/// Ersetzt eine Datei durch eine andere und hebt die alte auf Wunsch auf.
+/// Ersetzt eine Datei durch eine andere und hebt die alte auf Wunsch auf. Alter, Merkmale und Rechte der alten gehen auf die neue über.
+/// Klappt etwas nicht, liegen beide wieder dort, wo sie waren.
 #[bridge::export]
-pub unsafe extern "system" fn ReplaceFileW(replaced: *const u16, new: *const u16, backup: *const u16, _flags: u32,
+pub unsafe extern "system" fn ReplaceFileW(replaced: *const u16, new: *const u16, backup: *const u16, flags: u32,
     _exclude: u64, _reserved: u64) -> i32 {
-    if !backup.is_null() && MoveFileExW(replaced, backup, REPLACE_EXISTING) == 0 {
-        return 0;
+    const FORGIVING: u32 = 2 | 4; // ohne Merkmale oder Rechte weitermachen
+    const NOT_REMOVED: u32 = 1175;
+    const NOT_MOVED: u32 = 1176;
+    const ONLY_BACKUP: u32 = 1177;
+    if flags & !(WRITE_THROUGH_REPLACE | FORGIVING) != 0 {
+        return fail(ERROR_INVALID_PARAMETER);
     }
-    if backup.is_null() && file::GetFileAttributesW(replaced) == u32::MAX {
-        return 0;
+    let (replaced, new) = (text::slice(replaced), text::slice(new));
+    let backup = if backup.is_null() { None } else { Some(text::slice(backup)) };
+    let target = match kernel_path(replaced) {
+        Ok(target) => target,
+        Err(status) => return done(status),
+    };
+    // Wer eine von beiden offen hält und das nicht erlaubt, verhindert es, bevor sich etwas ändert.
+    let mut kept = None;
+    let status = with(replaced, GENERIC_READ | DELETE, FILE_NON_DIRECTORY_FILE, |file| match query::<5>(file, FILE_BASIC_INFORMATION) {
+        Ok(facts) => {
+            kept = Some((facts, rights(file)));
+            Status::SUCCESS
+        }
+        Err(status) => status,
+    });
+    let Some((facts, old_rights)) = kept else { return done(status) };
+    if facts[4] as u32 & FILE_ATTRIBUTE_READONLY != 0 {
+        return fail(5);
     }
-    MoveFileExW(new, replaced, REPLACE_EXISTING)
+    let mut new_rights = None;
+    let status = with(new, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_NON_DIRECTORY_FILE, |file| {
+        new_rights = rights(file);
+        // Das Alter kommt von der alten, die letzte Änderung bleibt die der neuen.
+        let status = set(file, FILE_BASIC_INFORMATION, &[facts[0], 0, 0, 0, facts[4]], 40);
+        if flags & FORGIVING != 0 { Status::SUCCESS } else { status }
+    });
+    if status != Status::SUCCESS {
+        return done(status);
+    }
+    // In demselben Ordner erben beide meistens dasselbe, dann gibt es nichts zu tun.
+    let status = match &old_rights {
+        Some(old) if new_rights != old_rights => with(new, WRITE_DAC, FILE_NON_DIRECTORY_FILE,
+            |file| NtSetSecurityObject(file, DACL_SECURITY_INFORMATION, old.as_ptr().cast())),
+        _ => Status::SUCCESS,
+    };
+    if status != Status::SUCCESS && flags & FORGIVING == 0 {
+        return done(status);
+    }
+    let move_to = |from: &[u16], target: &[u16]| with(from, DELETE, FILE_NON_DIRECTORY_FILE, |file| rename(file, target, true));
+    let Some(backup) = backup else {
+        return if move_to(new, &target) == Status::SUCCESS { 1 } else { fail(NOT_REMOVED) };
+    };
+    match kernel_path(backup) {
+        Ok(backup) if move_to(replaced, &backup) == Status::SUCCESS => {}
+        _ => return fail(NOT_REMOVED),
+    }
+    if move_to(new, &target) == Status::SUCCESS {
+        return 1;
+    }
+    fail(if move_to(backup, &target) == Status::SUCCESS { NOT_MOVED } else { ONLY_BACKUP })
+}
+/// REPLACEFILE_WRITE_THROUGH, laut Microsoft auch unter Windows ohne Wirkung
+const WRITE_THROUGH_REPLACE: u32 = 1;
+/// Wer was mit der Datei darf, als Beschreibung am Stück. Nicht jeder Datenträger kennt Rechte.
+unsafe fn rights(file: u64) -> Option<Vec<u64>> {
+    let mut needed = 0;
+    NtQuerySecurityObject(file, DACL_SECURITY_INFORMATION, core::ptr::null_mut(), 0, &mut needed);
+    let mut data = vec![0u64; (needed as usize).div_ceil(8)];
+    let status = NtQuerySecurityObject(file, DACL_SECURITY_INFORMATION, data.as_mut_ptr().cast(), needed, &mut needed);
+    (needed > 0 && status == Status::SUCCESS).then_some(data)
 }
 
 /// LPPROGRESS_ROUTINE: ganze Größe, davon kopiert, dasselbe für den Datenstrom, seine Nummer, Anlass, beide Dateien, eigener Wert

@@ -10,6 +10,14 @@ const PATIENCE: u32 = 15_000;
 pub const TEXT: usize = 32 << 10;
 pub const PICTURE: u32 = 1;
 pub const LETTERS: u32 = 2;
+/// Seiten oder Blätter, gepackt von `leseblatt`
+pub const PAPER: u32 = 3;
+/// Warum es nichts zu sehen gibt: eines aus `Reason`
+pub const REASON: u32 = 4;
+/// So viel Text zeigt die große Vorschau.
+pub const LONG: usize = 1 << 20;
+/// Mehr nimmt niemand vom anderen Prozess an.
+const MOST: usize = 256 << 20;
 
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -26,6 +34,8 @@ pub enum Preview {
     /// Punkte in 0xRRGGBB, dazu Breite und Höhe, und wie groß das Bild wirklich ist
     Picture { pixels: Vec<u32>, width: i32, height: i32, real: (u32, u32) },
     Text(String),
+    Paper(Vec<u8>),
+    Reason(u32),
     Nothing,
 }
 /// Beendet den Prozess, wenn er zu lange braucht.
@@ -41,7 +51,13 @@ unsafe extern "system" fn limit(process: u64) -> u32 {
 const WORDS: usize = 4 + 32 / size_of::<nt::Word>() + 5;
 /// Holt eine Vorschau, die in dieses Quadrat passt. `program` ist „Dateien“, sein Pfad endet mit einer 0. Lief der andere Prozess, fand
 /// aber nichts zum Zeigen, ist es `Nothing`. `None` heißt, dass er gar nicht erst dazu kam.
+#[allow(dead_code)]
 pub unsafe fn fetch(program: &[u16], path: &[u16], side: u32) -> Option<Preview> {
+    fetch_in(program, path, (side, side), false)
+}
+/// Dasselbe für ein Rechteck. Mit `rich` kommen auch Dokumente, mehr Text und der Grund, wenn etwas nicht geht.
+#[allow(dead_code)]
+pub unsafe fn fetch_in(program: &[u16], path: &[u16], room: (u32, u32), rich: bool) -> Option<Preview> {
     // SECURITY_ATTRIBUTES, vererbbar
     let inherit = [3 * size_of::<nt::Word>() as nt::Word, 0, 1];
     // GENERIC_READ, alles teilen, OPEN_EXISTING
@@ -55,7 +71,7 @@ pub unsafe fn fetch(program: &[u16], path: &[u16], side: u32) -> Option<Preview>
         return None;
     }
     SetHandleInformation(read, 1, 0);
-    let mut line = gui::wide(&alloc::format!("Dateien /vorschau {side}"));
+    let mut line = gui::wide(&alloc::format!("Dateien /vorschau {}x{}{}", room.0, room.1, if rich { "+" } else { "" }));
     // STARTUPINFOW mit STARTF_USESTDHANDLES
     let (mut info, mut result) = ([0 as nt::Word; WORDS], [0 as nt::Word; 4]);
     (info[0], info[WORDS - 3], info[WORDS - 2]) = (size_of_val(&info) as nt::Word, file as nt::Word, write as nt::Word);
@@ -73,7 +89,7 @@ pub unsafe fn fetch(program: &[u16], path: &[u16], side: u32) -> Option<Preview>
         if DuplicateHandle(u64::MAX, process, u64::MAX, &mut same, 0, 0, 2) != 0 {
             CloseHandle(CreateThread(0, 0, limit as *const () as usize, same, 0, 0));
         }
-        answer = receive(read, side);
+        answer = receive(read, room, rich);
         if answer.is_none() {
             TerminateProcess(process, 1);
         }
@@ -95,22 +111,29 @@ pub unsafe fn read_all(file: u64, target: &mut [u8]) -> bool {
     true
 }
 /// Der andere Prozess hat fremde Daten gelesen, also gilt seine Antwort auch nur, wenn sie passt.
-unsafe fn receive(read: u64, side: u32) -> Option<Preview> {
+unsafe fn receive(read: u64, room: (u32, u32), rich: bool) -> Option<Preview> {
     let mut head = [0u8; 20];
     if !read_all(read, &mut head) {
         return None;
     }
     let [kind, width, height, real_width, real_height] = core::array::from_fn(|i| u32::from_le_bytes([head[4 * i], head[4 * i + 1], head[4 * i + 2], head[4 * i + 3]]));
     match kind {
-        PICTURE if (1..=side).contains(&width) && (1..=side).contains(&height) => {
+        PICTURE if (1..=room.0).contains(&width) && (1..=room.1).contains(&height) => {
             let mut data = vec![0u8; 4 * (width * height) as usize];
             let pixels = read_all(read, &mut data).then(|| data.chunks_exact(4).map(|four| u32::from_le_bytes([four[0], four[1], four[2], 0])).collect())?;
             Some(Preview::Picture { pixels, width: width as i32, height: height as i32, real: (real_width, real_height) })
         }
-        LETTERS if width as usize <= 4 * TEXT => {
+        LETTERS if width as usize <= 4 * if rich { LONG } else { TEXT } => {
             let mut data = vec![0u8; width as usize];
             read_all(read, &mut data).then(|| Preview::Text(String::from_utf8_lossy(&data).into_owned()))
         }
+        PAPER if rich && width as usize <= MOST => {
+            let mut data = Vec::new();
+            data.try_reserve_exact(width as usize).ok()?;
+            data.resize(width as usize, 0);
+            read_all(read, &mut data).then_some(Preview::Paper(data))
+        }
+        REASON if rich => Some(Preview::Reason(width)),
         _ => None,
     }
 }

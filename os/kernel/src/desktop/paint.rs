@@ -592,9 +592,15 @@ impl Desktop {
             if window.is_shown() && !window.flying && !window.area().meet(area).is_empty() {
                 self.layer_into(canvas, cache, window);
                 self.veil_into(canvas, window);
+                if self.camera.busy && window.capture == nt::window::CAPTURE_BLACK {
+                    canvas.rounded(&window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 0);
+                }
             }
         }
-        self.flights_into(canvas);
+        // Was gerade fliegt, sieht man auf Aufnahmen nicht, sonst wäre auch ein geschütztes Fenster darauf.
+        if !self.camera.busy {
+            self.flights_into(canvas);
+        }
     }
     /// Leiste und alles darüber
     pub fn cover_into(&self, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect) {
