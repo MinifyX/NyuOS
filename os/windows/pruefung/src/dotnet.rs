@@ -35,6 +35,21 @@ extern "system" {
     fn SystemParametersInfoW(action: u32, number: u32, target: *mut u32, change: u32) -> i32;
 }
 #[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn RtlInitializeBitMap(bits: *mut [Word; 2], words: *mut u32, count: u32);
+    fn RtlSetBits(bits: *const [Word; 2], start: u32, count: u32);
+    fn RtlClearBits(bits: *const [Word; 2], start: u32, count: u32);
+    fn RtlFindClearBitsAndSet(bits: *const [Word; 2], count: u32, hint: u32) -> u32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+#[allow(clashing_extern_declarations)]
+extern "system" {
+    fn LoadLibraryA(name: *const u8) -> u64;
+    fn GetProcAddress(module: u64, name: *const u8) -> u64;
+}
+#[bridge::import]
 #[link(name = "winmm", kind = "raw-dylib")]
 extern "system" {
     fn timeSetEvent(delay: u32, resolution: u32, target: Word, user: Word, flags: u32) -> u32;
@@ -176,6 +191,17 @@ pub unsafe fn run() -> String {
         say!("Einstellung {action:x}: {result} {:?}", &values[..if size == 20 { 5 } else { 2 }]);
     }
 
+    // Listen aus Bits: gesucht wird ab dem Hinweis, dann von vorn.
+    let (mut words, mut bits) = ([0xffff_00f0u32, 0, u32::MAX], [0; 2]);
+    RtlInitializeBitMap(&mut bits, words.as_mut_ptr(), 70);
+    let found = [(4, 0), (4, 0), (3, 10), (1, 0), (0, 5), (8, 20), (100, 0), (2, 60), (1, 63), (1, 64), (5, 69), (1, 200), (0, 64), (0, 70)]
+        .map(|(count, hint)| RtlFindClearBitsAndSet(&bits, count, hint) as i32);
+    say!("Bits: {found:?} {words:x?}");
+    RtlClearBits(&bits, 3, 40);
+    RtlSetBits(&bits, 30, 5);
+    say!("  {words:x?}");
+    turning();
+
     // Eine Bilderliste, wie sie in den Ressourcen von Windows Forms steckt: Fassung 0x101, vier Bilder je Zeile, 8 Bit mit Farbtafel und Maske
     let stream = || {
         let mut stream = 0;
@@ -255,6 +281,69 @@ pub unsafe fn run() -> String {
         say!("GetFileVersion {name}: {:x}", GetFileVersion(path.as_ptr(), buffer.as_mut_ptr(), 50, &mut needed));
     }
     out
+}
+/// Windows bringt diese Bibliothek nicht mit. Wo sie fehlt, wird nichts geprüft, und deshalb steht hier nichts in der Liste.
+unsafe fn turning() {
+    type Matrix = [[f32; 4]; 4];
+    let library = LoadLibraryA(c"d3dx9_43.dll".as_ptr().cast());
+    if library == 0 {
+        return;
+    }
+    macro_rules! get {
+        ($name:literal, ($($type:ty),*) -> $result:ty) => {
+            core::mem::transmute::<usize, unsafe extern "system" fn($($type),*) -> $result>(GetProcAddress(library, $name.as_ptr().cast()) as usize)
+        };
+    }
+    let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-4);
+    let same = |a: &Matrix, b: &Matrix| near(a.as_flattened(), b.as_flattened());
+    let multiply = get!(c"D3DXMatrixMultiply", (*mut Matrix, *const Matrix, *const Matrix) -> *mut Matrix);
+    let scale = get!(c"D3DXMatrixScaling", (*mut Matrix, f32, f32, f32) -> *mut Matrix);
+    let about = get!(c"D3DXMatrixRotationAxis", (*mut Matrix, *const [f32; 3], f32) -> *mut Matrix);
+    let flat = get!(c"D3DXMatrixRotationZ", (*mut Matrix, f32) -> *mut Matrix);
+    let shift = get!(c"D3DXMatrixTranslation", (*mut Matrix, f32, f32, f32) -> *mut Matrix);
+    let around = get!(c"D3DXMatrixRotationQuaternion", (*mut Matrix, *const [f32; 4]) -> *mut Matrix);
+    let split = get!(c"D3DXMatrixDecompose", (*mut [f32; 3], *mut [f32; 4], *mut [f32; 3], *const Matrix) -> u32);
+    let invert = get!(c"D3DXMatrixInverse", (*mut Matrix, *mut f32, *const Matrix) -> *mut Matrix);
+    let size = get!(c"D3DXMatrixDeterminant", (*const Matrix) -> f32);
+    let look = get!(c"D3DXMatrixLookAtRH", (*mut Matrix, *const [f32; 3], *const [f32; 3], *const [f32; 3]) -> *mut Matrix);
+    let point = get!(c"D3DXVec3TransformCoord", (*mut [f32; 3], *const [f32; 3], *const Matrix) -> *mut [f32; 3]);
+
+    let mut one = [[0.0; 4]; 4];
+    assert_eq!(scale(&mut one, 1.0, 1.0, 1.0), &raw mut one);
+    let (mut a, mut b, mut out, mut spot) = (one, one, one, [1.0f32, 0.0, 0.0]);
+    // Eine Vierteldrehung um z, einmal so und einmal über die Achse
+    flat(&mut a, core::f32::consts::FRAC_PI_2);
+    about(&mut b, &[0.0, 0.0, 7.0], core::f32::consts::FRAC_PI_2);
+    assert!(same(&a, &b));
+    point(&mut spot, &spot.clone(), &a);
+    assert!(near(&spot, &[0.0, 1.0, 0.0]));
+    // Zusammengesetzt, zerlegt und wieder zusammengesetzt, auch gespiegelt und bei fast einer halben Drehung
+    for (sizes, angle) in [([2.0, 3.0, 0.5], 0.7), ([1.0, -4.0, 2.0], 3.1), ([1.0, 1.0, 1.0], 0.0)] {
+        let whole = |out: &mut Matrix, turn: &Matrix, sizes: [f32; 3], place: [f32; 3]| {
+            let (mut large, mut moved) = (one, one);
+            scale(&mut large, sizes[0], sizes[1], sizes[2]);
+            shift(&mut moved, place[0], place[1], place[2]);
+            multiply(out, &large, turn);
+            multiply(out, out, &moved);
+        };
+        about(&mut b, &[1.0, -2.0, 0.5], angle);
+        whole(&mut a, &b, sizes, [5.0, 6.0, -7.0]);
+        let (mut found, mut turn, mut place, mut volume) = ([0.0; 3], [0.0; 4], [0.0; 3], 0.0);
+        assert_eq!(split(&mut found, &mut turn, &mut place, &a), 0);
+        around(&mut b, &turn);
+        whole(&mut out, &b, found, place);
+        assert!(same(&a, &out), "{sizes:?}: {found:?} {turn:?} {place:?}");
+        invert(&mut b, &mut volume, &a);
+        assert!((volume - sizes[0] * sizes[1] * sizes[2]).abs() < 1e-3 && size(&a) == volume);
+        multiply(&mut out, &a, &b);
+        assert!(same(&out, &one));
+    }
+    scale(&mut a, 1.0, 0.0, 1.0);
+    assert!(invert(&mut b, core::ptr::null_mut(), &a).is_null());
+    // Von z = 5 zum Ursprung: Was dort liegt, ist fünf entfernt.
+    look(&mut a, &[0.0, 0.0, 5.0], &[0.0; 3], &[0.0, 1.0, 0.0]);
+    point(&mut spot, &[1.0, 2.0, 0.0], &a);
+    assert!(near(&spot, &[1.0, 2.0, -5.0]));
 }
 unsafe fn rewind(stream: u64) {
     #[cfg(target_pointer_width = "64")]

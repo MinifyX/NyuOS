@@ -132,6 +132,8 @@ mod bygone;
 mod words;
 mod dom;
 #[allow(clashing_extern_declarations)]
+mod codecs;
+#[allow(clashing_extern_declarations)]
 mod dotnet;
 mod fern;
 mod guise;
@@ -401,6 +403,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Schlüssel: OK");
             kept_keys::run();
         }
+        "codecs-zeigen" => crate::print(codecs::run()),
         "dotnet-zeigen" => crate::print(dotnet::run()),
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "einbau" => {
@@ -460,6 +463,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&images::run(), include_str!("images.txt"));
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
+            same(&codecs::run(), include_str!("codecs.txt"));
             same(&dotnet::run(), include_str!("dotnet.txt"));
             #[cfg(target_pointer_width = "64")]
             dotnet::without_runtime();

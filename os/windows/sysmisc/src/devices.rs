@@ -27,8 +27,8 @@ refuse! {
     // ktmw32: Änderungen an Dateien, die nur zusammen gelten
     NOT_SUPPORTED => u64 = NO_HANDLE => CreateTransaction(7);
     6 => i32 = 0 => CommitTransaction(1) RollbackTransaction(1);
-    // windowscodecs, propsys, oleacc, uiautomationcore
-    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => WICConvertBitmapSource(3) PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
+    // propsys, oleacc, uiautomationcore
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => PSCreateMemoryPropertyStore(2) CreateStdAccessibleObject(4)
         UiaGetReservedMixedAttributeValue(1) UiaGetReservedNotSupportedValue(1) UiaHostProviderFromHwnd(2) UiaRaiseAutomationEvent(2)
         UiaRaiseAutomationPropertyChangedEvent(10) UiaDisconnectAllProviders(0) UiaDisconnectProvider(1) UiaRaiseStructureChangedEvent(4) UiaRaiseNotificationEvent(5)
         AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2)

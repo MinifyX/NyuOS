@@ -206,6 +206,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "d3dx9_43"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
 name = "dateiart"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -1002,6 +1013,19 @@ dependencies = [
  "secure",
  "tls",
  "zert",
+]
+
+[[package]]
+name = "windowscodecs"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bilder",
+ "bridge",
+ "client",
+ "com",
+ "grafik",
+ "nt",
 ]
 
 [[package]]

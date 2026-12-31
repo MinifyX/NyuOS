@@ -228,7 +228,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
 
 
 # Dieselben mit 32 Bit

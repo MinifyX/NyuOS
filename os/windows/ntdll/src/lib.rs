@@ -10,6 +10,7 @@ mod addresses;
 mod alert;
 mod assembly;
 mod basics;
+mod bits;
 mod debug;
 mod error;
 mod error_ranges;

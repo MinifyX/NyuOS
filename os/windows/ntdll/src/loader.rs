@@ -596,7 +596,7 @@ fn real_name(name: &str) -> &str {
         // Viele kleine Bibliotheken, zusammen in einer
         "version.dll" | "uxtheme.dll" | "dwmapi.dll" | "msimg32.dll" | "dbghelp.dll"
             | "sensapi.dll" | "iphlpapi.dll" | "winspool.drv" | "psapi.dll" | "rstrtmgr.dll" | "userenv.dll"
-            | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "windowscodecs.dll" | "propsys.dll" | "oleacc.dll"
+            | "bcryptprimitives.dll" | "cfgmgr32.dll" | "setupapi.dll" | "hid.dll" | "ktmw32.dll" | "propsys.dll" | "oleacc.dll"
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
@@ -617,9 +617,9 @@ fn real_name(name: &str) -> &str {
 include!("../../numbers.rs");
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 36] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 37] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
-    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "sysmisc.dll"];
+    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
