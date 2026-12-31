@@ -5477,6 +5477,8 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 
 Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jeder Mod Zugriff auf alles, was man selbst lesen darf. NyuOS trennt das, mit einem Konto und einem Schreibtisch.
 
+**Entwurf freigegeben (Mini, 31.12.2026), genau so bauen,** samt den farbigen Rahmen um die Fenster: [Bilder im Design-Repo](https://github.com/MinifyX/NyuOS-Design/tree/main/entwuerfe/2026-12-31), `bereiche-*.png`.
+
 - **Bereiche:** Man legt einmal fest, was ins Büro gehört, etwa Buchhaltung, Banking und Mail. Spiele, Mods und Launcher kommen von selbst nach „Spielen“. Fenster eines Bereichs haben einen farbigen Rand, den der Kernel zeichnet und kein Programm nachmachen kann
 - **Der Kernel trennt je Bereich:**
   - **Dateien:** Was zu einem anderen Bereich gehört, gibt es für ein Programm gar nicht, auch nicht im Dateinamen
@@ -5505,7 +5507,7 @@ Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jed
   - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
 - **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
 - **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
-- **Schritte:** TB0 klickbarer Entwurf, TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
+- **Schritte:** TB0 klickbarer Entwurf (fertig, freigegeben), TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
 
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
 
