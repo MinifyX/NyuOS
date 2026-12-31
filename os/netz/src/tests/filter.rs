@@ -55,7 +55,9 @@ fn said_in_words() {
     assert_eq!(said(&java), "java.exe darf aus dem eigenen Netz angesprochen werden, TCP-Port 25565, im Netz „Privat“ und „Domäne“.");
     let far = Filter { protocol: Protocol::Tcp, ports: vec![(443, 443)], peers: read_peers("203.0.113.0/24").unwrap(), ..rule(1, false, true) };
     assert_eq!(said(&far), "Kein Programm darf zu 203.0.113.0/24 verbinden, TCP-Port 443, in jedem Netz.");
-    assert_eq!(said(&Filter { path: r"C:\spiel.exe".into(), nets: PUBLIC, ..rule(1, false, true) }), "spiel.exe darf überallhin nicht verbinden, im Netz „Öffentlich“.");
+    assert_eq!(said(&Filter { path: r"C:\spiel.exe".into(), nets: PUBLIC, ..rule(1, false, true) }), "spiel.exe darf nirgendwohin verbinden, im Netz „Öffentlich“.");
+    assert_eq!(said(&Filter { path: r"C:\spiel.exe".into(), ..far.clone() }), "spiel.exe darf nicht zu 203.0.113.0/24 verbinden, TCP-Port 443, in jedem Netz.");
+    assert_eq!(said(&Filter { peers: Peers::default(), ports: vec![], ..far.clone() }), "Kein Programm darf irgendwohin verbinden, nur TCP, in jedem Netz.");
 }
 
 /// Blockieren geht vor Erlauben, ein Nein zum Programm vor einer erlaubenden Regel, und ohne Regel gilt die Voreinstellung.

@@ -15,6 +15,8 @@ dependencies = [
  "nt",
  "ordner",
  "papierkorb",
+ "rahmen",
+ "regelblatt",
 ]
 
 [[package]]
@@ -866,6 +868,15 @@ dependencies = [
  "rahmen",
  "rechenblatt",
  "rechenwerk",
+]
+
+[[package]]
+name = "regelblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "netz",
 ]
 
 [[package]]

@@ -364,7 +364,7 @@ def associations(files):
         found[f"{classes}/.msc/="] = struct.pack("<I", 1) + "Nyu.Konsole\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Konsole/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
-        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt")}
+        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf")}
     if "Programme/Einstellungen.exe" in files:
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")

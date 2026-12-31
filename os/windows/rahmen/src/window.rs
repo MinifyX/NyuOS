@@ -467,6 +467,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         }
         // WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
         0x201 | 0x203 => {
+            if GetWindowLongPtrW(window, -16) & 0x4000_0000 != 0 {
+                // Ein Teil eines Fensters bekommt die Tasten nicht von selbst.
+                SetFocus(window);
+            }
             SetCapture(window);
             let (x, y) = frame.point(window, low(second), high(second));
             frame.program.press(x, y, held());
@@ -527,6 +531,8 @@ pub enum Style {
     Card(Rect),
     /// Mit Rand, aber ohne eigenen Platz in der Leiste, über diesem Fenster und genau hier
     Over(u64, Rect),
+    /// Ein Teil dieses Fensters, noch nicht zu sehen
+    Inside(u64, Rect),
 }
 /// Öffnet ein Fenster, 0 = es ging nicht.
 pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn Program>, line: &str) -> u64 {
@@ -537,7 +543,8 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),
         cursor: LoadCursorW(0, 32512 as *const u16), background: 0, menu: null(), name: class.as_ptr(), small_icon: icon(16) };
     RegisterClassExW(&new);
-    let owner = if let Style::Over(owner, _) = style { owner } else { 0 };
+    let owner = if let Style::Over(owner, _) | Style::Inside(owner, _) = style { owner } else { 0 };
+    let is_part = matches!(style, Style::Inside(..));
     let (place, kind, last) = match style {
         Style::Usual(last) => {
             let mut area = Rect::default();
@@ -553,6 +560,8 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
         Style::Card(place) => (place, (0x88, 0xc0_0000), true),
         // WS_EX_TOOLWINDOW, WS_CAPTION mit WS_SYSMENU und WS_THICKFRAME
         Style::Over(_, place) => (place, (0x80, 0xcc_0000), false),
+        // WS_CHILD, WS_CLIPSIBLINGS
+        Style::Inside(_, place) => (place, (0, 0x4400_0000), false),
     };
     let window = CreateWindowExW(kind.0, class.as_ptr(), name.as_ptr(), kind.1, place.left, place.top, place.width(), place.height(), owner, 0, module, 0);
     if window == 0 {
@@ -566,6 +575,9 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
         DragAcceptFiles(window, 1);
     }
     work(window);
+    if is_part {
+        return window;
+    }
     // SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_FRAMECHANGED: Erst jetzt gilt der eigene Rand.
     SetWindowPos(window, 0, 0, 0, 0, 0, 0x27);
     ShowWindow(window, 5);

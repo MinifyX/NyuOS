@@ -375,7 +375,7 @@ impl Desktop {
             // Die runden Ecken links liegen unter der Liste, der Rand bleibt frei.
             let radius = self.menu_round();
             let round = Rect { left: area.left - radius, top: area.top - radius, ..area }.grown(-1);
-            paint::plate(&mut canvas.clipped(&area), &round, radius - 1, inks.plate);
+            paint::plate(&mut canvas.clipped(&area), &round, radius - 1, if *inks == Inks::glass(false) { (0, 70) } else { inks.plate });
         }
         paint::plate(canvas, &Rect::new(area.left, area.top + 1, area.left + 1, area.bottom - 1), 0, inks.hair);
         let Some(what) = self.start.subject() else { return };
@@ -471,7 +471,7 @@ impl Desktop {
     }
     /// Weißes Blatt für Text und Namen, auch auf dunklem Glas
     fn paper_into(&self, canvas: &mut Canvas, frame: &Rect, inks: &Inks) {
-        paint::field(canvas, frame, CORNER, 1, inks.edge, (tone(SURFACE), 255));
+        paint::field(canvas, frame, CORNER, 1, if *inks == Inks::glass(false) { (tone(BORDER), 255) } else { inks.edge }, (tone(SURFACE), 255));
     }
     /// Mitten im Rahmen, mit runden Ecken und etwas Schatten
     fn image_into(&self, canvas: &mut Canvas, image: &Surface, frame: &Rect) {

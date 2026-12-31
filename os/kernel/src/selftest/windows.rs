@@ -982,7 +982,7 @@ pub fn files() {
     let photos = open(r"C:\Programme\Fotos.exe").unwrap();
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
-    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "services.msc", "devmgmt.msc"]);
+    open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "services.msc", "devmgmt.msc"]);
     let viewer = open(r"C:\Windows\System32\eventvwr.exe").unwrap();
     open_and_close("eventvwr", &viewer, &[""]);
     println!("Test Dateien: OK");

@@ -16,6 +16,7 @@ mod common;
 mod disk;
 mod devices;
 mod events;
+mod firewall;
 #[path = "../../einstellungen/src/hardware.rs"]
 #[allow(dead_code)] // Den ganzen Bericht zeigt „Über dieses System“.
 mod hardware;
@@ -66,14 +67,15 @@ extern "system" {
 const CLASS: &str = "NyuAdminCenter";
 const NAME: &str = "Admin Center";
 /// Name und Farbe der Bereiche
-pub const PAGES: [(&str, u32); 5] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8)];
+pub const PAGES: [(&str, u32); 6] = [("Übersicht", 0x2f8fe0), ("Dienste", 0x1597a5), ("Ereignisse", 0xe58a2b), ("Geräte-Manager", 0xe8628f), ("Benutzer", 0x4f6bd8), ("Firewall", regelblatt::COLOR)];
 /// So heißen sie auf der Befehlszeile.
-const WORDS: [&str; 5] = ["übersicht", "dienste", "ereignisse", "geräte", "benutzer"];
+const WORDS: [&str; 6] = ["übersicht", "dienste", "ereignisse", "geräte", "benutzer", "firewall"];
 pub const OVERVIEW: usize = 0;
 pub const SERVICES: usize = 1;
 pub const EVENTS: usize = 2;
 pub const DEVICES: usize = 3;
 pub const USERS: usize = 4;
+pub const FIREWALL: usize = 5;
 const TICK: u64 = 1;
 const FIND: u64 = 2;
 /// Dieselbe Datei noch einmal als Administrator: Sie erledigt nur etwas, oder sie zeigt ein eigenes Fenster.
@@ -154,6 +156,8 @@ pub struct App {
     pub list_scroll: i32,
     pub side_scroll: i32,
     field: u64,
+    /// Fenster mit der Seite „Firewall“, 0 = noch nie gebraucht
+    firewall: u64,
     pub fonts: [u64; 6],
     pub hot: Option<Action>,
     pub focus: Action,
@@ -194,6 +198,8 @@ fn lines(page: usize) -> &'static [&'static [(i32, i32)]] {
         EVENTS => &[&[(35, 45), (135, 45)], &[(35, 85), (135, 85)], &[(35, 125), (95, 125)]],
         DEVICES => &[&[(50, 50), (120, 50), (120, 120), (50, 120), (50, 50)], &[(70, 28), (70, 50)], &[(100, 28), (100, 50)], &[(70, 120), (70, 142)], &[(100, 120), (100, 142)],
             &[(28, 70), (50, 70)], &[(28, 100), (50, 100)], &[(120, 70), (142, 70)], &[(120, 100), (142, 100)]],
+        FIREWALL => &[&[(63, 28), (107, 28), (107, 62), (63, 62), (63, 28)], &[(85, 62), (85, 106)], &[(45, 106), (45, 84), (125, 84), (125, 106)], &[(24, 106), (66, 106), (66, 140), (24, 140), (24, 106)],
+            &[(104, 106), (146, 106), (146, 140), (104, 140), (104, 106)]],
         _ => &[&[(85, 45), (68, 52), (61, 68), (68, 84), (85, 91), (102, 84), (109, 68), (102, 52), (85, 45)],
             &[(46, 134), (52, 116), (66, 104), (85, 100), (104, 104), (118, 116), (124, 134)]],
     }
@@ -219,6 +225,8 @@ impl App {
             SERVICES => pages::services(&mut ui, self, &mut parts),
             EVENTS => events::page(&mut ui, self, &mut parts),
             DEVICES => devices::page(&mut ui, self, &mut parts),
+            // Die malt ihr eigenes Fenster darüber.
+            FIREWALL => {}
             _ => pages::users(&mut ui, self, &mut parts),
         }
         // Listen enden etwas tiefer als eine Seite zum Schieben.
@@ -370,6 +378,16 @@ unsafe fn update(window: u64) {
     let area = field.unwrap_or_default();
     // SWP_NOZORDER, SWP_NOACTIVATE, dazu zeigen oder verstecken
     SetWindowPos(app.field, 0, area.left, area.top + moved, area.width(), area.height(), if field.is_some() { 0x54 } else { 0x97 });
+    // Die Firewall malt auch den Rand rechts und unten, damit ihre Regel neben der Fläche stehen kann.
+    let shows = app.page == FIREWALL && !(app.narrow && app.sidebar);
+    let place = Rect { left: if app.narrow { 0 } else { SIDE }, ..client };
+    if shows && app.firewall == 0 {
+        app.firewall = firewall::open(window, place);
+        SetFocus(app.firewall);
+    }
+    if app.firewall != 0 {
+        SetWindowPos(app.firewall, 0, place.left, place.top, place.width(), place.height(), if shows { 0x54 } else { 0x97 });
+    }
     repaint(window);
 }
 /// Menü an dieser Stelle. Zurück kommt die gewählte Zeile, ein leerer Name ist ein Strich.
@@ -652,7 +670,7 @@ unsafe fn create(window: u64) {
     SendMessageW(field, 0x1501, 1, wide("Suchen").as_ptr() as i64);
     let new = App { page: OVERVIEW, admin: user::is_admin(), events: Vec::new(), rows: Vec::new(), last: [0; 4], view: events::IMPORTANT, span: 1, source: String::new(), filter: String::new(),
         event: None, raw: false, day: 0, services: None, service: 0, asked: 0, accounts: Vec::new(), account: 0, drives: Vec::new(), gear: Vec::new(), device: 0, by_port: false, names: String::new(), narrow: false, sidebar: false, detail: false, scroll: 0,
-        list_scroll: 0, side_scroll: 0, field, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
+        list_scroll: 0, side_scroll: 0, field, firewall: 0, hot: None, focus: Action::Page(OVERVIEW), keys: false, pressed: None, busy: false,
         fonts: [font(15, 600, ""), font(20, 600, ""), font(22, 600, ""), font(13, 600, ""), font(12, 400, ""), font(13, 400, "Consolas")] };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
     if let Some(app) = app(window) {
@@ -737,6 +755,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 update(window);
             }
         }
+        firewall::LEAVE => act(window, Action::Back),
         devices::ANSWERED => {
             let Some(app) = app(window) else { return 0 };
             app.busy = false;
@@ -856,6 +875,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "services" => WORDS[SERVICES],
         "lusrmgr" => WORDS[USERS],
         "devmgmt" => WORDS[DEVICES],
+        "wf" | "firewall.cpl" => WORDS[FIREWALL],
         _ if rest.ends_with(".msc") => {
             tell(0, "Diese Konsole gibt es unter NyuOS nicht.");
             return 1;
@@ -879,7 +899,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     RegisterClassExW(&new);
     let mut work = Rect::default();
     SystemParametersInfoW(0x30, 0, &mut work, 0);
-    let (width, height) = (960.min(work.width() - 24), 680.min(work.height() - 16));
+    // Auf einem großen Bildschirm passt bei der Firewall die Regel neben die Liste.
+    let size = if work.width() >= 1500 { (1240, 780) } else { (960, 680) };
+    let (width, height) = (size.0.min(work.width() - 24), size.1.min(work.height() - 16));
     let (x, y) = (work.left + (work.width() - width) / 2, work.top + (work.height() - height) / 2);
     // WS_OVERLAPPEDWINDOW, WS_VISIBLE, WS_CLIPCHILDREN
     let window = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), 0x12cf_0000, x, y, width, height, 0, 0, module, 0);
@@ -889,7 +911,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     self::open(window, wanted);
     let mut message = [0; 6];
     while GetMessageW(&mut message, 0, 0, 0) > 0 {
-        if message[1] as u32 == 0x100 && message[0] != window && field_key(window, message[2]) {
+        if message[1] as u32 == 0x100 && app(window).is_some_and(|app| app.field == message[0]) && field_key(window, message[2]) {
             continue;
         }
         TranslateMessage(&message);

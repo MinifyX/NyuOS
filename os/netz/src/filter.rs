@@ -14,7 +14,7 @@ use alloc::{collections::{BTreeMap, VecDeque}, format, string::{String, ToString
 pub const MOST_FILTERS: usize = 500;
 /// So viele Adressen und Ports passen in eine Regel.
 const MOST_PARTS: usize = 64;
-const MOST_NAME: usize = 80;
+pub const MOST_NAME: usize = 80;
 /// So viel Blockiertes zeigt die Liste.
 const MOST_BLOCKED: usize = 100;
 /// Sieht so lange niemand hin, hält auch niemand etwas fest.
@@ -273,8 +273,12 @@ pub fn said(filter: &Filter) -> String {
         (true, false) => "Jedes Programm",
         _ => filter.program(),
     };
+    // „Kein Programm darf irgendwohin“, aber „spiel.exe darf nirgendwohin“
+    let (none, not) = if filter.path.is_empty() { (["von irgendwem", "irgendwohin"], "") } else { (["von niemandem", "nirgendwohin"], "nicht ") };
+    let everywhere = filter.peers == Peers::default();
     let place = write_peers(&Peers { near: false, ..filter.peers.clone() });
     let place = match (filter.peers.near, place.is_empty()) {
+        _ if everywhere && filter.blocks => none[usize::from(!filter.incoming)].into(),
         (true, true) if filter.incoming => "aus dem eigenen Netz".into(),
         (true, true) => "ins eigene Netz".into(),
         (true, false) if filter.incoming => format!("aus dem eigenen Netz und von {place}"),
@@ -284,7 +288,7 @@ pub fn said(filter: &Filter) -> String {
         (false, false) if filter.incoming => format!("von {place}"),
         (false, false) => format!("zu {place}"),
     };
-    let not = if filter.blocks && !filter.path.is_empty() { " nicht" } else { "" };
+    let not = if filter.blocks && !everywhere { not } else { "" };
     let what = if filter.incoming { "angesprochen werden" } else { "verbinden" };
     let ports = write_ports(&filter.ports);
     let ports = match (filter.protocol, ports.is_empty()) {
@@ -295,7 +299,7 @@ pub fn said(filter: &Filter) -> String {
         (Protocol::Tcp, false) => format!(", TCP-Port {ports}"),
         (Protocol::Udp, false) => format!(", UDP-Port {ports}"),
     };
-    format!("{who} darf {place}{not} {what}{ports}, {}.", said_nets(filter.nets))
+    format!("{who} darf {not}{place} {what}{ports}, {}.", said_nets(filter.nets))
 }
 fn said_nets(nets: u8) -> String {
     if nets & EVERYWHERE == EVERYWHERE {
