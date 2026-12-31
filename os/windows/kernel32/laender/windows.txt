@@ -1,0 +1,50 @@
+ar-SA	4=⃁	11=2	12=12	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	20=hh:mm tt	21=hh:mm:ss tt
+bg-BG	16=d.M.yyyy 'г.'	17=dd MMMM yyyy 'г.'	22=	23=
+ca-ES	17=dddd, d MMMM 'de' yyyy	18=MMMM 'de' yyyy	22=a. m.	23=p. m.
+zh-CN	12=2	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Simplified)
+da-DK	14=-	15=:	16=dd-MM-yyyy	17=d. MMMM yyyy	20=HH:mm	21=HH:mm:ss	22=	23=
+el-GR	17=dddd, d MMMM yyyy	22=πμ	23=μμ
+en-US	12=0
+es-ES	16=dd/MM/yyyy	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
+fr-FR	22=	23=
+he-IL	11=2	12=2	14=/	16=dd/MM/yyyy	17=dddd dd MMMM yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss
+hu-HU	10=2	14=. 
+is-IS	25=0
+it-IT	22=	23=
+ja-JP	4=¥	17=yyyy'年'M'月'd'日'	19=M月d日
+ko-KR	14=-	16=yyyy-MM-dd	17=yyyy'년' M'월' d'일' dddd	18=yyyy'년' M'월'	19=M월 d일	33=Korea
+nl-NL	16=d-M-yyyy	22=	23=
+nb-NO	11=2	12=12
+pt-BR	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
+ro-RO	4=lei
+ru-RU	17=d MMMM yyyy 'г.'	18=MMMM yyyy	20=H:mm	21=H:mm:ss	22=	23=
+hr-HR	16=d.M.yyyy.	17=d. MMMM yyyy.	18=MMMM, yyyy	20=H:mm	21=H:mm:ss	22=	23=
+sk-SK	14=. 
+sq-AL	20=h:mm tt	21=h:mm:ss tt
+sv-SE	17='den 'd MMMM yyyy	19='den 'd MMMM	22=	23=
+th-TH	17='วัน'dddd'ที่' d MMMM yyyy	20=H:mm	21=H:mm:ss	25=0
+ur-PK	10=2	11=0	12=1	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	25=0
+id-ID	10=2	11=0	12=1
+uk-UA	17=d MMMM yyyy' р.'	18=MMMM yyyy' р.'	20=H:mm	21=H:mm:ss	22=	23=
+be-BY	16=dd.MM.yy	17=d MMMM yyyy	18=MMMM yyyy г.	22=	23=
+sl-SI	14=. 	16=d. MM. yyyy
+lv-LV	17=dddd, yyyy. 'gada' d. MMMM	18=yyyy. 'g'. MMMM
+lt-LT	17=yyyy 'm'. MMMM d 'd'., dddd	18=yyyy 'm'. MMMM	19=MMMM d 'd'.
+fa-IR	4=ريال	5=/	8=/	10=2	11=1	12=6	13=؛	16=dd/MM/yyyy	17=dddd, dd MMMM yyyy	18=MMMM, yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=ق.ظ	23=ب.ظ
+vi-VN	13=,	16=dd/MM/yyyy	17=dd MMMM yyyy	18=MMMM yyyy	19=dd MMMM	20=h:mm tt	21=h:mm:ss tt
+hi-IN	12=12	14=-	16=dd-MM-yyyy	17=dd MMMM yyyy	18=MMMM, yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss	22=पूर्वाह्न	23=अपराह्न
+zh-TW	4=NT$	17=yyyy'年'M'月'd'日'	19=M月d日	20=tt hh:mm	21=tt hh:mm:ss	32=Chinese (Traditional)
+de-CH	6=’	9=’	13=;
+en-GB	17=dd MMMM yyyy	22=AM	23=PM
+es-MX	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=a. m.	23=p. m.
+fr-BE	6=.	9=.	14=-	16=dd-MM-yy	22=	23=
+it-CH	6=’	9=’	13=;
+nl-BE	20=H:mm	21=H:mm:ss	22=	23=
+pt-PT	17=d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
+zh-HK	12=0	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Traditional)	33=Hong Kong SAR
+en-AU	16=d/MM/yyyy	22=AM	23=PM
+fr-CA	12=15	17=d MMMM yyyy	18=MMMM, yyyy	20=HH:mm	21=HH:mm:ss	22=	23=
+en-CA	17=MMMM d, yyyy	18=MMMM, yyyy	19=d MMMM	22=AM	23=PM
+fr-CH	6= 	9= 
+de-LI	6=’	9=’	13=;
+en-NZ	16=d/MM/yyyy

@@ -73,8 +73,62 @@ extern "system" {
     fn CertControlStore(store: nt::Word, flags: u32, what: u32, about: *const nt::Word) -> i32;
     fn CertCloseStore(store: nt::Word, flags: u32) -> i32;
 }
+#[bridge::import]
+#[allow(clashing_extern_declarations)]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLocaleInfoEx(name: *const u16, kind: u32, buffer: *mut u16, size: i32) -> i32;
+    fn GetLocaleInfoW(locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32;
+    fn GetDateFormatEx(name: *const u16, flags: u32, time: *const [u16; 8], format: *const u16, buffer: *mut u16, size: i32, calendar: *const u16) -> i32;
+    fn GetTimeFormatEx(name: *const u16, flags: u32, time: *const [u16; 8], format: *const u16, buffer: *mut u16, size: i32) -> i32;
+    fn GetNumberFormatEx(name: *const u16, flags: u32, value: *const u16, look: nt::Word, buffer: *mut u16, size: i32) -> i32;
+    fn GetCurrencyFormatEx(name: *const u16, flags: u32, value: *const u16, look: nt::Word, buffer: *mut u16, size: i32) -> i32;
+}
+/// Datum, Uhrzeit, Zahlen und Geld, wie man sie anderswo schreibt
+unsafe fn lands(out: &mut String) {
+    let mut buffer = [0u16; 128];
+    let to = buffer.as_mut_ptr();
+    let text = |count: i32| if count == 0 { format!("Fehler {}", GetLastError()) } else {
+        // Manche schreiben das Leerzeichen so, dass dort keine Zeile umbricht.
+        String::from_utf16_lossy(core::slice::from_raw_parts(to, count as usize - 1)).replace(['\u{a0}', '\u{202f}'], " ")
+    };
+    // Dienstag, 4. März 2025, 15:06:07
+    let time = [2025, 3, 2, 4, 15, 6, 7, 0];
+    let (number, below) = (crate::wide("1234567.891"), crate::wide("-1234.5"));
+    for name in ["", "en-US", "en-GB", "fr-FR", "it-IT", "sv-SE", "pl-PL", "ja-JP", "fr", "a"] {
+        let place = crate::wide(name);
+        let place = place.as_ptr();
+        *out += &format!("Land „{name}“:");
+        for kind in [3, 0x15, 0x5a, 0x67, 0xc, 0xd, 0xe, 0x1d, 0x1e, 0x21, 0x23, 0x25, 0x28, 0x2a, 0x38, 0x46, 0x100c, 0x100d, 0x1001, 0x1007, 0x2000_0001, 0x9999] {
+            SetLastError(0);
+            let count = GetLocaleInfoEx(place, kind | 0x8000_0000, to, 128);
+            *out += &if kind == 0x2000_0001 && count != 0 { format!(" {:x}/{count}", to.cast::<u32>().read_unaligned()) } else { format!(" {}", text(count)) };
+        }
+        *out += "\n";
+        let null = core::ptr::null();
+        let own = crate::wide("ddd, d. MMM yy, dddd MMMM");
+        for flags in [1, 2, 8] {
+            *out += &format!("  {}", text(GetDateFormatEx(place, flags, &time, null, to, 128, null)));
+        }
+        *out += &format!("  {}", text(GetDateFormatEx(place, 0, &time, own.as_ptr(), to, 128, null)));
+        for flags in [0, 1, 2, 4, 8] {
+            *out += &format!("  {}", text(GetTimeFormatEx(place, flags, &time, null, to, 128)));
+        }
+        *out += "\n";
+        for value in [&number, &below] {
+            *out += &format!("  {}", text(GetNumberFormatEx(place, 0, value.as_ptr(), 0, to, 128)));
+            *out += &format!("  {}", text(GetCurrencyFormatEx(place, 0, value.as_ptr(), 0, to, 128)));
+        }
+        *out += "\n";
+    }
+    for locale in [9, 0x409, 0x40c, 0x4ff, 0x12_3456] {
+        SetLastError(0);
+        *out += &format!("Nummer {locale:x}: {}\n", text(GetLocaleInfoW(locale, 0x5c, to, 128)));
+    }
+}
 /// Sprachen, Namen von Threads, ein Ton und Speicher für Zertifikate
 unsafe fn trifles(out: &mut String) {
+    lands(out);
     for locale in [0, 0x400, 0x800, 0x407, 0x409, 7, 9, 0x7f, 0x4_0407, 0xffff, 0x4ff, 0x1400] {
         SetLastError(0);
         *out += &format!("Sprache {locale:x}: {} {} {}\n", IsValidLocale(locale, 1), IsValidLocale(locale, 3), GetLastError());

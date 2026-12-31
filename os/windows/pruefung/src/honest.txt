@@ -54,6 +54,41 @@ Aufmerksam 3: 0 87
 Aufmerksam 3: 0 87
 Aufmerksam 10: 0 87
 Aufmerksam: 0 87
+Land „“: IVL XDR IV ivl , 0 . / : 0 1 1 AM Monday January Mar 6 0 Invariant Language International Monetary Fund 7f/2 Fehler 1004
+  03/04/2025  Tuesday, 04 March 2025  2025 March  Tue, 4. Mar 25, Tuesday March  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  ¤1,234,567.89  -1,234.50  (¤1,234.50)
+Land „en-US“: ENU USD US eng , 1 . / : 0 0 0 AM Monday January Mar 6 0 English US Dollar 409/2 Fehler 1004
+  3/4/2025  Tuesday, March 4, 2025  March 2025  Tue, 4. Mar 25, Tuesday March  3:06:07 PM  3 PM  3:06 PM  3:06:07  15:06:07 PM
+  1,234,567.89  $1,234,567.89  -1,234.50  ($1,234.50)
+Land „en-GB“: ENG GBP GB eng , 0 . / : 1 1 1 AM Monday January Mar 0 2 English British Pound 809/2 Fehler 1004
+  04/03/2025  04 March 2025  March 2025  Tue, 4. Mar 25, Tuesday March  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  £1,234,567.89  -1,234.50  -£1,234.50
+Land „fr-FR“: FRA EUR FR fra ; 0 , / : 1 1 1  lundi janvier mars 0 2 French Euro 40c/2 Fehler 1004
+  04/03/2025  mardi 4 mars 2025  mars 2025  mar., 4. mars 25, mardi mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 €  -1 234,50  -1 234,50 €
+Land „it-IT“: ITA EUR IT ita ; 0 , / : 1 1 1  lunedì gennaio mar 0 2 Italian Euro 410/2 Fehler 1004
+  04/03/2025  martedì 4 marzo 2025  marzo 2025  mar, 4. mar 25, martedì marzo  15:06:07  15  15:06  15:06:07  15:06:07
+  1.234.567,89  1.234.567,89 €  -1.234,50  -1.234,50 €
+Land „sv-SE“: SVE SEK SE swe ; 0 , - : 2 1 1  måndag januari mar 0 2 Swedish Swedish Krona 41d/2 Fehler 1004
+  2025-03-04  den 4 mars 2025  mars 2025  tis, 4. mar 25, tisdag mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 kr  -1 234,50  -1 234,50 kr
+Land „pl-PL“: PLK PLN PL pol ; 0 , . : 1 1 1 AM poniedziałek styczeń mar 0 2 Polish Polish Zloty 415/2 Fehler 1004
+  4.03.2025  wtorek, 4 marca 2025  marzec 2025  wt., 4. mar 25, wtorek marzec  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 zł  -1 234,50  -1 234,50 zł
+Land „ja-JP“: JPN JPY JP jpn , 0 . / : 2 1 0 午前 月曜日 1月 3 6 0 Japanese Japanese Yen 411/2 Fehler 1004
+  2025/03/04  2025年3月4日  2025年3月  火, 4. 3 25, 火曜日 3月  15:06:07  15  15:06  15:06:07  15:06:07
+  1,234,567.89  ¥1,234,568  -1,234.50  -¥1,235
+Land „fr“: FRA EUR FR fra ; 0 , / : 1 1 1  lundi janvier mars 0 2 French Euro 40c/2 Fehler 1004
+  04/03/2025  mardi 4 mars 2025  mars 2025  mar., 4. mars 25, mardi mars  15:06:07  15  15:06  15:06:07  15:06:07
+  1 234 567,89  1 234 567,89 €  -1 234,50  -1 234,50 €
+Land „a“: Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87
+  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87
+  Fehler 87  Fehler 87  Fehler 87  Fehler 87
+Nummer 9: en-US
+Nummer 409: en-US
+Nummer 40c: fr-FR
+Nummer 4ff: Fehler 87
+Nummer 123456: Fehler 87
 Sprache 0: 0 0 0
 Sprache 400: 0 0 0
 Sprache 800: 0 0 0

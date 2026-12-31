@@ -1745,7 +1745,7 @@ Alle Bibliotheken einmal durchgesehen: 98 Stellen melden Erfolg und tun zu wenig
 1. **Schnell:** `CoIncrementMTAUsage` (fertig auf einem Zweig). Fertig am 31.12.2026: `IsValidLocale`, `SetThreadDescription`, `MoveFileWithProgressW`, `Beep`, `_register_thread_local_exe_atexit_callback`, `SystemParametersInfo` für Animationen, `TrackMouseEvent` mit `TME_HOVER`, `_set_invalid_parameter_handler`, `_set_purecall_handler`
 2. **Daten in Gefahr:** `ReplaceFileW` (in einem Schritt, mit Sicherung und Rechten), fertig am 31.12.2026
 3. **Warten:** `CoWaitForMultipleHandles`. Fertig am 31.12.2026: `MsgWaitForMultipleObjectsEx`, `GetQueueStatus` und der ganze Vorrat an Threads (`CreateThreadpool` mit Gruppen, Vorrang und Dateien)
-4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetNumberFormat` und Verwandte antworten immer deutsch
+4. **Sprachen:** `GetLocaleInfo`, `GetDateFormat`, `GetTimeFormat`, `GetNumberFormat`, `GetCurrencyFormat` und `GetCalendarInfo` kennen 60 Sprachen mit Land, fertig am 31.12.2026. Andere Kalender als der gregorianische fehlen, und die Oberfläche selbst gibt es nur auf Deutsch
 5. **Meldungen:** Tongeräte und Lautstärke, `SHChangeNotify`. Fertig am 31.12.2026: `FlashWindow`, `CertControlStore`, `SHQueryUserNotificationState` (kennt Vollbild, noch nicht „gesperrt“ und „Nicht stören“)
 6. **Fehler abfangen:** `_set_se_translator`, `signal`, fertig am 31.12.2026
 7. **Zeichnen:** `GdipDrawImageRectRectI` mit Farbmatrix, `GdipCreateFontFamilyFromName`

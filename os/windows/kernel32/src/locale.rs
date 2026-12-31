@@ -4,7 +4,8 @@
 //! Unsere Zeichentabelle ist UTF-8. Die alten westeuropäischen Tabellen verstehen wir
 //! beim Umwandeln trotzdem, denn Programme verlangen sie oft ausdrücklich.
 use crate::{console::UTF8, system::{bar, twelve}, *};
-use alloc::string::String;
+use crate::lands::{Field, Land};
+use alloc::{borrow::Cow, string::String};
 
 const UTF7: u32 = 65000;
 const ERROR_INVALID_FLAGS: u32 = 1004;
@@ -343,32 +344,29 @@ pub unsafe fn write_names(buffer: *mut u16, size: i32, name: &str) -> i32 {
 pub unsafe extern "system" fn GetUserDefaultLocaleName(buffer: *mut u16, size: i32) -> i32 {
     write_names(buffer, size, "de-DE")
 }
-const DAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const SHORT_DAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const SHORT_MONTHS: [&str; 12] = ["Jan", "Feb", "Mrz", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 /// Wer nach dem Kalender fragt, bekommt dieselben Namen und Muster wie bei `GetLocaleInfo`. Es gilt nur der gregorianische.
-fn calendar(kind: u32) -> Option<&'static str> {
+fn calendar(land: &Land, kind: u32) -> Option<Cow<'static, str>> {
+    let german = land.get(Field::Name).starts_with("de");
     Some(match kind {
         1 => "1",
-        2 => "Gregorianischer Kalender",
+        2 => if german { "Gregorianischer Kalender" } else { "Gregorian Calendar" },
         3 => "0",
-        4 | 0x39 => "n. Chr.",
-        5 => information(0x1f)?,
-        6 => information(0x20)?,
-        7..=0xd => DAYS[kind as usize - 7],
-        0xe..=0x14 => SHORT_DAYS[kind as usize - 0xe],
-        0x15..=0x20 => MONTHS[kind as usize - 0x15],
-        0x22..=0x2d => SHORT_MONTHS[kind as usize - 0x22],
+        4 | 0x39 => if german { "n. Chr." } else { "A.D." },
+        5 => land.get(Field::ShortDate),
+        6 => land.get(Field::LongDate),
+        7..=0xd => land.one(Field::Days, kind as usize - 7),
+        0xe..=0x14 => land.one(Field::ShortDays, kind as usize - 0xe),
+        0x15..=0x20 => land.one(Field::Months, kind as usize - 0x15),
+        0x22..=0x2d => land.one(Field::ShortMonths, kind as usize - 0x22),
         0x21 | 0x2e => "",
-        0x2f => information(0x1006)?,
+        0x2f => land.get(Field::Month),
         0x30 => "2049",
-        0x31..=0x37 => SHORT_DAYS[kind as usize - 0x31],
-        0x38 | 0x3a => information(0x78)?,
+        0x31..=0x37 => return information(land, kind - 0x31 + 0x60, true),
+        0x38 | 0x3a => land.get(Field::Day),
         _ => return None,
-    })
+    }.into())
 }
-unsafe fn calendar_info(calendar_id: u32, kind: u32, has_buffer: bool, size: i32, number: *mut u32) -> Result<Option<&'static str>, u32> {
+unsafe fn calendar_info(land: Option<Land>, calendar_id: u32, kind: u32, has_buffer: bool, size: i32, number: *mut u32) -> Result<Option<Cow<'static, str>>, u32> {
     const AS_NUMBER: u32 = 0x2000_0000;
     let as_number = kind & AS_NUMBER != 0;
     // Von den übrigen Kalendern ist nur bekannt, bis wohin zwei Stellen für ein Jahr reichen.
@@ -383,27 +381,31 @@ unsafe fn calendar_info(calendar_id: u32, kind: u32, has_buffer: bool, size: i32
         _ => "",
     };
     let is_other = kind & 0xffff == 0x30 && !most.is_empty();
+    let Some(land) = land else { return Err(ERROR_INVALID_PARAMETER) };
     if calendar_id != 1 && !is_other || size < 0 || as_number != !number.is_null() || as_number && (has_buffer || size != 0) || size > 0 && !has_buffer {
         return Err(ERROR_INVALID_PARAMETER);
     }
-    let text = if is_other { most } else { calendar(kind & 0xffff).ok_or(ERROR_INVALID_FLAGS)? };
+    let text = if is_other { most.into() } else { calendar(&land, kind & 0xffff).ok_or(ERROR_INVALID_FLAGS)? };
     if !as_number {
         return Ok(Some(text));
     }
     number.write(text.parse().map_err(|_| ERROR_INVALID_FLAGS)?);
     Ok(None)
 }
-#[bridge::export]
-pub unsafe extern "system" fn GetCalendarInfoW(_locale: u32, calendar: u32, kind: u32, buffer: *mut u16, size: i32, number: *mut u32) -> i32 {
-    match calendar_info(calendar, kind, !buffer.is_null(), size, number) {
-        Ok(Some(text)) => write_names(buffer, size, text),
+unsafe fn write_calendar(land: Option<Land>, calendar: u32, kind: u32, buffer: *mut u16, size: i32, number: *mut u32) -> i32 {
+    match calendar_info(land, calendar, kind, !buffer.is_null(), size, number) {
+        Ok(Some(text)) => write_names(buffer, size, &text),
         Ok(None) => 2,
         Err(error) => fail(error),
     }
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetCalendarInfoA(_locale: u32, calendar: u32, kind: u32, buffer: *mut u8, size: i32, number: *mut u32) -> i32 {
-    match (calendar_info(calendar, kind, !buffer.is_null(), size, number), output(buffer, size)) {
+pub unsafe extern "system" fn GetCalendarInfoW(locale: u32, calendar: u32, kind: u32, buffer: *mut u16, size: i32, number: *mut u32) -> i32 {
+    write_calendar(Land::of(locale), calendar, kind, buffer, size, number)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetCalendarInfoA(locale: u32, calendar: u32, kind: u32, buffer: *mut u8, size: i32, number: *mut u32) -> i32 {
+    match (calendar_info(Land::of(locale), calendar, kind, !buffer.is_null(), size, number), output(buffer, size)) {
         (Ok(Some(text)), Some(to)) => count(text::put(String::from(text).bytes().chain([0]), to)),
         (Ok(None), _) => 4,
         (Err(error), _) => fail(error),
@@ -411,51 +413,29 @@ pub unsafe extern "system" fn GetCalendarInfoA(_locale: u32, calendar: u32, kind
     }
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetCalendarInfoEx(_locale: *const u16, calendar: u32, _reserved: *const u16, kind: u32, buffer: *mut u16, size: i32,
+pub unsafe extern "system" fn GetCalendarInfoEx(locale: *const u16, calendar: u32, _reserved: *const u16, kind: u32, buffer: *mut u16, size: i32,
     number: *mut u32) -> i32 {
-    GetCalendarInfoW(0, calendar, kind, buffer, size, number)
+    write_calendar(Land::with_name(locale), calendar, kind, buffer, size, number)
 }
-fn information(kind: u32) -> Option<&'static str> {
-    Some(match kind & 0xffff {
-        0x3 => "DEU",
-        0xb => "65001",
-        0xe => ",",
-        0xf => ".",
-        0x1d => ".",
-        0x1e => ":",
-        0x1f => "dd.MM.yyyy",
-        0x20 => "dddd, d. MMMM yyyy",
-        // 24 Stunden, Jahr mit vier Stellen, führende Null, dann die Hälften des Tages
-        0x23 => if twelve() { "0" } else { "1" },
-        0x24 => "1",
-        0x25 => if twelve() { "0" } else { "1" },
-        0x28 => if twelve() { "AM" } else { "" },
-        0x29 => if twelve() { "PM" } else { "" },
-        0x79 => if twelve() { "h:mm tt" } else { "HH:mm" },
-        0x1003 => if twelve() { "h:mm:ss tt" } else { "HH:mm:ss" },
-        0x2a..=0x30 => DAYS[(kind & 0xffff) as usize - 0x2a],
-        0x31..=0x37 => SHORT_DAYS[(kind & 0xffff) as usize - 0x31],
-        0x60..=0x66 => SHORT_DAYS[(kind & 0xffff) as usize - 0x60],
-        0x38..=0x43 => MONTHS[(kind & 0xffff) as usize - 0x38],
-        0x44..=0x4f => SHORT_MONTHS[(kind & 0xffff) as usize - 0x44],
-        // Einen dreizehnten Monat gibt es nur in anderen Kalendern.
-        0x100e | 0x100f => "",
-        0x1006 => "MMMM yyyy",
-        0x78 => "d. MMMM",
-        0x59 => "de",
-        0x5a => "DE",
-        0x5c => "de-DE",
-        0x1001 => "Deutsch",
-        0x1002 => "Deutschland",
-        0x1004 => "65001",
-        // Erster Tag der Woche, Montag ist 0. Die erste Woche im Jahr hat mindestens vier Tage davon.
-        0x100c => ["0", "1", "2", "3", "4", "5", "6"][nt::option::first_day(bar()) as usize % 7],
-        0x100d => "2",
-        _ => return None,
-    })
+/// `plain`: so, wie es im Land üblich ist, ohne die Einstellungen des Benutzers
+fn information(land: &Land, kind: u32, plain: bool) -> Option<Cow<'static, str>> {
+    if land.is_own && !plain {
+        let twelve = twelve();
+        match kind {
+            0x23 | 0x25 if twelve => return Some("0".into()),
+            0x79 if twelve => return Some("h:mm tt".into()),
+            0x1003 if twelve => return Some("h:mm:ss tt".into()),
+            // Die Hälften des Tages, bei 24 Stunden gibt es sie nicht.
+            0x28 | 0x29 if !twelve => return Some("".into()),
+            // Erster Tag der Woche, Montag ist 0
+            0x100c => return Some(["0", "1", "2", "3", "4", "5", "6"][nt::option::first_day(bar()) as usize % 7].into()),
+            _ => {}
+        }
+    }
+    land.information(kind)
 }
 /// Die verbreiteten Sprachen, ihre Namen sind an Windows gemessen. 0x800 und 0x1000 meinen die Sprache des Nutzers.
-static LANGUAGE_NAMES: [(u16, &str); 98] = [
+pub static LANGUAGE_NAMES: [(u16, &str); 98] = [
     (0x1, "Arabisch"), (0x2, "Bulgarisch"), (0x3, "Katalanisch"), (0x4, "Chinesisch (vereinfacht)"), (0x5, "Tschechisch"), (0x6, "Dänisch"),
     (0x7, "Deutsch"), (0x8, "Griechisch"), (0x9, "Englisch"), (0xa, "Spanisch"), (0xb, "Finnisch"), (0xc, "Französisch"), (0xd, "Hebräisch"),
     (0xe, "Ungarisch"), (0x10, "Italienisch"), (0x11, "Japanisch"), (0x12, "Koreanisch"), (0x13, "Niederländisch"), (0x14, "Norwegisch"),
@@ -492,28 +472,57 @@ pub unsafe extern "system" fn VerLanguageNameW(language: u32, buffer: *mut u16, 
     buffer.add(count).write(0);
     count as u32
 }
-#[bridge::export]
-pub unsafe extern "system" fn GetLocaleInfoW(_locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32 {
-    const AS_NUMBER: u32 = 0x2000_0000;
-    let Some(value) = information(kind) else { return fail(1004) };
+/// Was `GetLocaleInfo` in `kind` außer der Frage mitbekommt
+const PLAIN: u32 = 0x8000_0000;
+const AS_NUMBER: u32 = 0x2000_0000;
+/// Monate so, wie sie hinter einem Tag heißen
+const OF_DAY: u32 = 0x1000_0000;
+fn asked(land: Option<Land>, kind: u32) -> Result<Cow<'static, str>, u32> {
+    let land = land.ok_or(ERROR_INVALID_PARAMETER)?;
+    let what = kind & 0xffff;
+    if kind & OF_DAY != 0 && (0x38..=0x43).contains(&what) {
+        return Ok(land.one(Field::MonthsOfDay, what as usize - 0x38).into());
+    }
+    information(&land, what, kind & PLAIN != 0).ok_or(ERROR_INVALID_FLAGS)
+}
+fn as_number(kind: u32, value: &str) -> Option<u32> {
+    // Die Nummer der Sprache steht dort in Hexadezimal.
+    u32::from_str_radix(value, if matches!(kind & 0xffff, 1 | 9) { 16 } else { 10 }).ok()
+}
+unsafe fn write_information(land: Option<Land>, kind: u32, buffer: *mut u16, size: i32) -> i32 {
+    let value = match asked(land, kind) {
+        Ok(value) => value,
+        Err(error) => return fail(error),
+    };
     if kind & AS_NUMBER != 0 {
-        let Ok(number) = value.parse::<u32>() else { return fail(1004) };
+        let Some(number) = as_number(kind, &value) else { return fail(ERROR_INVALID_FLAGS) };
         if size >= 2 {
             buffer.cast::<u32>().write_unaligned(number);
         }
         return 2;
     }
-    write_names(buffer, size, value)
+    write_names(buffer, size, &value)
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetLocaleInfoEx(_locale: *const u16, kind: u32, buffer: *mut u16, size: i32) -> i32 {
-    GetLocaleInfoW(0, kind, buffer, size)
+pub unsafe extern "system" fn GetLocaleInfoW(locale: u32, kind: u32, buffer: *mut u16, size: i32) -> i32 {
+    write_information(Land::of(locale), kind, buffer, size)
 }
 #[bridge::export]
-pub unsafe extern "system" fn GetLocaleInfoA(_locale: u32, kind: u32, buffer: *mut u8, size: i32) -> i32 {
-    let Some(value) = information(kind) else { return fail(1004) };
+pub unsafe extern "system" fn GetLocaleInfoEx(locale: *const u16, kind: u32, buffer: *mut u16, size: i32) -> i32 {
+    write_information(Land::with_name(locale), kind, buffer, size)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetLocaleInfoA(locale: u32, kind: u32, buffer: *mut u8, size: i32) -> i32 {
+    let value = match asked(Land::of(locale), kind) {
+        Ok(value) => value,
+        Err(error) => return fail(error),
+    };
     let Some(to) = output(buffer, size) else { return fail(ERROR_INVALID_PARAMETER) };
-    count(text::put(String::from(value).bytes().chain([0]), to))
+    if kind & AS_NUMBER != 0 {
+        let Some(number) = as_number(kind, &value) else { return fail(ERROR_INVALID_FLAGS) };
+        return count(text::put(number.to_le_bytes().into_iter(), to));
+    }
+    count(text::put(value.bytes().chain([0]), to))
 }
 
 #[bridge::export]
