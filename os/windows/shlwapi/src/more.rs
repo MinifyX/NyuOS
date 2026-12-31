@@ -92,11 +92,11 @@ pub unsafe extern "system" fn PathIsDirectoryEmptyW(path: *const u16) -> i32 {
     FindClose(search);
     empty.into()
 }
-/// Datenstrom im Arbeitsspeicher mit einer Kopie dieser Bytes. Den Strom selbst hat ole32, das laden die wenigsten sonst.
+/// Datenstrom im Arbeitsspeicher mit einer Kopie dieser Bytes, den jeder Thread benutzen darf. Den Strom selbst hat ole32, das laden die wenigsten sonst.
 #[bridge::export]
 pub unsafe extern "system" fn SHCreateMemStream(data: *const u8, length: u32) -> u64 {
     let name: Vec<u16> = "ole32.dll\0".encode_utf16().collect();
-    let create = GetProcAddress(LoadLibraryW(name.as_ptr()), c"CreateStreamOnHGlobal".as_ptr().cast());
+    let create = GetProcAddress(LoadLibraryW(name.as_ptr()), c"NyuCreateRoamingStream".as_ptr().cast());
     if create == 0 {
         return 0;
     }

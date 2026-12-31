@@ -1,0 +1,15 @@
+angefangen true
+SHCreateMemStream
+  überall benutzbar: 0
+    dasselbe Objekt true
+  eigenes Verpacken: 0
+    für 3: 0 33a
+    für 4: 0 33a
+    dasselbe Objekt true
+  Verweis 0: 0
+  woanders: 0 derselbe true gelesen 0 8 [83, 101, 105, 116, 101, 32, 97, 117]
+  Verweis 1: 0
+  woanders: 0 derselbe true gelesen 0 8 [115, 32, 100, 101, 109, 32, 80, 114]
+CreateStreamOnHGlobal
+  überall benutzbar: 80004002
+  eigenes Verpacken: 80004002

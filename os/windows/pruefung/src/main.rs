@@ -96,6 +96,7 @@ mod vault;
 mod richdata;
 mod richtext;
 mod rights;
+mod roaming;
 mod arrays;
 mod shapes;
 mod convert;
@@ -454,6 +455,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&updater::run(), include_str!("updater.txt"));
             same(&setups::run(), include_str!("setups.txt"));
             same(&webview::run(), include_str!("webview.txt"));
+            same(&roaming::run(), include_str!("roaming.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
             same(&embedded::run(), include_str!("embedded.txt"));
             same(&panes::run(), include_str!("panes.txt"));
