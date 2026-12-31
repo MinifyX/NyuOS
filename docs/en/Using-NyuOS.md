@@ -54,6 +54,8 @@ The ring around your picture fills with every digit, and the last one unlocks by
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
 
+A window you minimize flies into its icon in the bar and comes back from there. When you maximize it or snap it to an edge, it glides to its new place. If you prefer it calmer, turn on less motion under "Bedienungshilfen" (accessibility).
+
 ## Keyboard shortcuts
 
 "Start" is the Start key. On most keyboards it is the key with the Windows logo, on Apple keyboards it is ⌘.
@@ -194,10 +196,13 @@ NyuOS remembers how fast each drive was. That stays on your PC, and file names a
 
 - **"Dateien" (Files):** The home page shows drives with free space, recently used items and your favorites. Alt + Home takes you back there. On the left are pinned folders and the recycle bin. It packs and unpacks ZIP archives and undoes the last step. If NyuOS should not remember any files, turn off "Zuletzt benutzt" (recently used) with a right-click on the home page, or in the settings under "Datenschutz & Sicherheit". It shows images and text in a preview.
 - **"Fotos" (Photos):** Shows your pictures by time and in albums. When you edit, the original stays as it is. Buttons and selections use your accent color, just like in "Uhr", "Wohlbefinden" and "Klang bearbeiten".
+- **"Editor":** Opens text and Markdown, each file in its own tab. What you have not saved is back after closing. When searching, you build patterns from blocks such as "Zahl" (number) or "Datum" (date), and before replacing you see every place before and after. For Markdown there is a preview next to the text. "notepad" opens it too.
 - **System monitor:** Running apps, processes, services, network, autostart and a history. Here you end programs or pause them.
 - **"Speicherplatz" (Disk usage):** Shows what takes up space on the drive, by folder, by type and by size. "Aufräumen" (Clean up) deletes old temporary files and the old recycle bin, and if you want also the browser caches and old setups. **This deletes permanently**, so check the selection first.
 - **Admin center:** Overview, services, events, device manager and users. You may look at everything, changes ask first.
 - **Settings:** Appearance, display, sound, keyboard, account, storage, network, date and time, power, accessibility, default programs, privacy and security.
+
+**Where am I typing?** Two small drops in your accent color, or in pink and blue if you haven't picked one, point at the text cursor from above and below, in the apps that come with NyuOS and in Firefox. If they bother you, turn them off under "Bedienungshilfen" (accessibility), "Schreibstelle zeigen" (show where you type).
 - **Choosing a program:** For a default program, an AI agent or an allowed program you pick from a list with names and icons. If it is missing there, use "Datei auswählen …" (Choose file) at the bottom.
 
 Under "Netzwerk" (Network), "Adapter" (Adapters) you can enter your own IPv4 address if needed. If the gateway does not answer, the old values apply again after 15 seconds.

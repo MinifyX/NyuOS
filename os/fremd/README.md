@@ -18,7 +18,7 @@ Menüs, Dialog, Texte und Symbol stehen in `fenster.rc`, `fenster.ico` ist selbs
 
 ## Eigene Prüfprogramme mit fremdem Compiler
 
-Bis auf `alltag.exe`, `editor.exe`, `cpp.exe`, `steuerung.exe`, `c2013.exe`, `cpp2013.exe` und `sprache.exe` alle mit llvm-mingw (Clang 23) übersetzt, `B` ist dessen Ordner `bin`.
+Bis auf `alltag.exe`, `editorhilfen.exe`, `cpp.exe`, `steuerung.exe`, `c2013.exe`, `cpp2013.exe` und `sprache.exe` alle mit llvm-mingw (Clang 23) übersetzt, `B` ist dessen Ordner `bin`.
 
 **`crt.exe`** (`crt pruefen`) vergleicht unsere C-Bibliothek mit der von Apple. Dasselbe Programm schreibt auf dem Mac
 seine Ergebnisse nach `crt.txt`, die Windows-Fassung enthält sie und muss auf dieselben kommen. Es startet über die
@@ -78,8 +78,8 @@ Dateien (`prozesse.c`, GPL-2.0-or-later). Es startet dafür sich selbst. Überse
 Seit es die Abfrage für Administratorrechte gibt, scheitert „runas“ bei einem fehlenden Programm mit Fehler 2 statt 5. Auch
 diese Zahl ist im fertigen Programm von Hand getauscht.
 
-**`editor.exe`** prüft, was Notepad++ zusätzlich braucht: Dateidialog als COM-Objekt, Hooks, `WM_PRINT`, Hinweise,
-Schieberegler, INI-Dateien, Threadpool und `shlwapi` (`editor.c`, übersetzt mit `sh editor.sh`).
+**`editorhilfen.exe`** prüft, was Notepad++ zusätzlich braucht: Dateidialog als COM-Objekt, Hooks, `WM_PRINT`, Hinweise,
+Schieberegler, INI-Dateien, Threadpool und `shlwapi` (`editorhilfen.c`, übersetzt mit `sh editorhilfen.sh`).
 
 **`alltag.exe`** prüft, was beim Durchspielen echter Programme gefehlt hat: Zwischenablage zwischen zwei Programmen und
 das Kontextmenü über die Tastatur (`alltag.c`, dort steht der Befehl).

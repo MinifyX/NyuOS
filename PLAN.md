@@ -809,13 +809,23 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Blättern:** Pfeiltasten zeigen die nächste Datei, die Auswahl im Ordner geht mit. Die Nachbarn sind schon vorbereitet. Mehrere gewählte Dateien gibt es auch als Übersicht
   - **Inhalt:** Bilder, Text, Quelltext, Markdown, PDF, Ton, Video, Office-Dateien, Archive, 3D-Modelle und Ordner mit Größe und Anzahl. Dazu „Öffnen“, „Drehen“ und „Teilen“, Enter öffnet das Programm
   - Leertaste, Esc oder ein Klick daneben schließt. Ist beim Laufen mit Strg eine Datei nur angepeilt und nicht gewählt, wählt Strg+Leertaste sie weiterhin aus, wie unter Windows
+- **Vorschau für gängige Dateien (Mini, 31.12.2026):** dieselbe Anzeige rechts neben der Liste, groß mit der Leertaste und als Bild in den Kacheln. Entwurf: `entwuerfe/2026-12-30/dateien-vorschau*.png` im Design-Repo, freigegeben am 31.12.2026. Reihenfolge nach dem, was schon da ist
+  - **VD1: Text und Markdown (`.txt`, `.md`)**, auch `.log`, `.csv`, `.json`, `.ini`. Text zeigt „Dateien“ schon. Neu ist Markdown fertig formatiert, mit Umschalter auf den reinen Text. Abhaken geht in der Vorschau nicht, sie ändert nie etwas
+  - **VD2: Excel und Word (`.xlsx`, `.docx`)**, danach `.pptx`, `.odt`, `.ods`. ZIP und XML liest NyuOS schon. Excel zeigt Blätter, Zahlenformate und die gespeicherten Ergebnisse, gerechnet wird nichts. Word zeigt Überschriften, Listen, Tabellen und Bilder in Seiten. Schriften und Umbrüche können vom Original abweichen, das steht klein dabei. Makros laufen nie. Alte `.doc` und `.xls` später
+  - **VD3: PDF** mit PDFium, denselben Baustein brauchen Drucken und Texterkennung. Blättern mit Seitenzahl, Text markieren und kopieren. Bei Dateien mit Kennwort fragt die Vorschau danach
+  - **VD4: Fotos:** Bilder zeigt „Dateien“ schon. Neu sind HEIC, AVIF, WebP und Rohbilder, soweit „Fotos“ sie liest, dazu Aufnahmedaten und Drehen. Gedreht wird nur die Ansicht
+  - **VD5: Video und Ton** nach 9.2a: abspielen, spulen, Lautstärke. Es startet nie von selbst. In den Kacheln steht ein Bild aus dem Video mit der Länge. Musik zeigt Hülle und Titel
+  - **Schnell:** Rechts steht sofort das Vorschaubild, scharf wird es, sobald gelesen ist. Große Dateien liest NyuOS nur so weit wie nötig. Wer schnell durch die Liste läuft, löst keine Warteschlange aus. Vorschaubilder werden gemerkt und nach einer Änderung neu gemacht
+  - **Aus der Cloud** lädt die Vorschau nichts herunter, ohne zu fragen
+  - **Geht etwas nicht,** steht der Grund da, zum Beispiel „Die Datei ist beschädigt“, und nie eine leere Fläche
+  - **Für Windows-Programme:** eingebaute Vorschauen fremder Programme (`IPreviewHandler`, `IThumbnailProvider`) laufen in einem eigenen Prozess und kommen nur zum Zug, wenn NyuOS das Format nicht selbst kann
 - **Mehr Formate, fest eingebaut (Wunsch vom 30.12.2026, Umfang wie bei den PowerToys):** In Vorschau und Detailbereich auch SVG, Markdown, Quelltext mit Farben, PDF, Druckdateien für 3D-Drucker (`.gcode`, `.bgcode`) und QOI. Vorschaubilder in den Kacheln für SVG, PDF, G-Code, QOI und 3D-Modelle (`.stl`, dazu `.3mf` für Bambu Studio). Nichts davon muss man einschalten. Fremde Dateien liest ein eigener Prozess ohne Rechte, Skripte darin laufen nie, und Bilder aus dem Netz lädt die Vorschau nicht. Markdown und Farben teilt sie sich mit dem Editor
 - **Suche im Ordner:** filtert beim Tippen. Sie geht auch ohne die Systemsuche (Abschnitt 15). Ist diese eingeschaltet, nutzt „Dateien“ ihren Index und findet überall sofort.
 - **Kopieren:** alle Aufträge in einer Warteschlange, mit Anhalten, Fortsetzen und Restzeit. Ein Fehler hält nur die eine Datei auf, am Ende steht, was nicht ging.
   Wie die Restzeit gerechnet wird, steht in „Ladeanzeigen und Restzeit“ (Z1).
 - **Rückgängig** für Verschieben, Umbenennen und Löschen.
 - **Archive** öffnen sich wie Ordner.
-- **Favoriten und farbige Markierungen,** um Dateien zu ordnen, ohne sie zu verschieben.
+- **Favoriten und farbige Markierungen,** um Dateien zu ordnen, ohne sie zu verschieben. Aus den Markierungen werden Tags, siehe „Tags für Dateien“.
 
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
@@ -831,7 +841,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 | Bereich | Inhalt |
 |---|---|
-| Umbenennen | auch ohne Pro-Modus per Rechtsklick (Vorbild PowerRename, Mini, 30.12.2026). Viele Dateien auf einmal, mit Nummern, Datum und Aufnahmedaten. Suchen und Ersetzen geht mit der einfachen Mustersuche aus UwUNotes, denselben anklickbaren Bausteinen wie im Editor, echte reguläre Ausdrücke bleiben umschaltbar. Unterordner, nur Name oder nur Endung, Groß und Klein, alles rückgängig. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
+| Umbenennen | auch ohne Pro-Modus per Rechtsklick (Vorbild PowerRename, Mini, 30.12.2026). Viele Dateien auf einmal, mit Nummern, Datum und Aufnahmedaten. Suchen und Ersetzen geht mit der einfachen Mustersuche und denselben anklickbaren Bausteinen wie im Editor, echte reguläre Ausdrücke bleiben umschaltbar. Unterordner, nur Name oder nur Endung, Groß und Klein, alles rückgängig. Die Vorschau zeigt jeden neuen Namen, bevor etwas passiert |
 | Vergleichen | zwei Ordner gegenüberstellen und abgleichen. Vorher ist zu sehen, was kopiert, ersetzt und gelöscht wird |
 | Rechte | Besitzer und Zugriffsliste ansehen und ändern, dazu die wirksamen Rechte eines Benutzers |
 | Prüfen | Prüfsummen (SHA-256 und andere) berechnen und vergleichen, Signaturen anzeigen, nach dem Kopieren gegenlesen |
@@ -1057,7 +1067,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Balken überall gleich rund:** Beim Speicher ist der gefüllte Teil abgerundet, das Ende des Rests nicht. Alle Balken im System durchsehen.
 - **Datum und Uhrzeit (gebaut am 25.12.2026):** Zeitzone, Uhr und Darstellung haben eigene Seiten, der Kalender steht vorn. Offen: Feiertage, Termine unter der Uhr, Kalender aus Konten.
 - **Standardprogramme (gebaut am 25.12.2026):** eine Zeile je Aufgabe, dahinter die Wahl. Ein anderes Programm wählt man seit dem 30.12.2026 aus einer Liste mit Symbolen und Suche (`einstellungen/src/pick.rs`), genauso einen Agenten und ein erlaubtes Programm. Beim Laden und Installieren läuft ein Balken durch, das Installieren schätzt er nach dem, was auf der Platte dazukommt. Installierte Browser werden erkannt und lassen sich als Standard setzen. Ein fehlender soll beim Wählen von der offiziellen Seite des Herstellers geladen und installiert werden, geprüft über TLS und die Unterschrift. **Gebaut:** Firefox, Chrome, Brave, Opera und Vivaldi. Firefox ist in der VM vom Klick bis „Installiert“ geprüft, die anderen noch nicht. Edge geht nicht, sein Installationsprogramm bestätigt nur Microsoft selbst.
-- **Bedienungshilfen (Seite gebaut am 25.12.2026):** Größe und weniger Bewegung gehen. Offen: mehr Kontrast, Lupe, größerer Zeiger, Tasten nacheinander, versehentliches Tippen, Zeiger per Ziffernblock, Vorlesen, Aufblinken bei Tönen, Zugang auf dem Anmeldebild.
+- **Bedienungshilfen (Seite gebaut am 25.12.2026):** Größe und weniger Bewegung gehen. Seit dem 30.12.2026 zeigen zwei Tropfen in der eigenen Farbe oder in Rosa und Blau, wo gerade geschrieben wird (`desktop/caret.rs`, `NyuCaret`), ab Werk an. Browser mit Chromium melden die Stelle noch nicht, dafür fehlt `LresultFromObject`. Offen: mehr Kontrast, Lupe, größerer Zeiger, Tasten nacheinander, versehentliches Tippen, Zeiger per Ziffernblock, Vorlesen, Aufblinken bei Tönen, Zugang auf dem Anmeldebild.
 - **Konsole, Schrift und Farben (gebaut am 25.12.2026):** vier Farbschemata, eigene Farben, Größe (auch mit Strg und Mausrad) und Eingabemarke, sofort wirksam. Offen: weitere Schriften mit gleich breiten Zeichen.
 - **Verlauf im Systemmonitor für alles (Bild freigegeben am 24.12.2026):** Bisher zeigt er nur die CPU insgesamt. Dazu kommen jeder Kern einzeln, Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk. **Gebaut am 25.12.2026:** CPU (auch je Kern), Arbeitsspeicher, Grafikkarte, Datenträger und Netzwerk der letzten 15 Minuten auf einer Zeitachse. Die Grafikkarte erscheint nur mit eigenem Treiber.
 - **Benutzer und Dienste im Systemmonitor (Bild freigegeben am 24.12.2026):** Welcher Benutzer braucht gerade wie viel CPU, Arbeitsspeicher, Datenträger und Netzwerk? Aufgeklappt stehen darunter seine Programme.
@@ -1287,6 +1297,32 @@ Etwas wie Wallpaper Engine, direkt eingebaut.
 - **Sicher:** Animationen sind Daten und keine Programme. Fremdes läuft ohne Rechte, ohne Netz und mit einer Grenze für Rechenzeit.
 - **Vor dem Start zu klären:** Server und Kosten, Prüfung vor der Freigabe, Melden und Entfernen, Urheberrecht und Impressumspflichten, Kennzeichnung von KI-Bildern.
 
+### Erweiterte Firewall im Admin Center (Wunsch vom 30.12.2026)
+
+Vorbild ist „Windows Defender Firewall mit erweiterter Sicherheit“. Die einfache Ansicht mit Ja und Nein je Programm bleibt in den Einstellungen, hier kommen die eigenen Regeln dazu.
+
+**Stand:** Regeln gibt es je Programm, je Richtung und je Art des Netzes (privat, Domäne, öffentlich), durchgesetzt im Kernel. Regeln nach Port, Protokoll und Adresse gibt es noch nicht.
+
+- **FW1: Eigene Regeln, eingehend und ausgehend**
+  - Programm oder alle, dazu Dienst, Protokoll (TCP, UDP, ICMP oder Nummer), eigene und fremde Ports als Zahl, Liste oder Bereich, eigene und fremde Adressen als Adresse, Bereich, Subnetz oder „eigenes Netz“, IPv4 und IPv6
+  - Dazu Art des Netzes, Netzwerkkarte (LAN, WLAN, VPN) und Benutzer. Erlauben oder blockieren, an und aus, Name, Notiz, Gruppe
+  - **Schnell angelegt:** Vorlagen für Programm, Port und bekannte Dienste. Eine Zeile sagt in Worten, was die Regel tut, zum Beispiel „Minecraft darf aus dem eigenen Netz auf Port 25565 angesprochen werden“
+  - **Reihenfolge wie bei Windows:** Blockieren geht vor Erlauben, danach gilt die Voreinstellung des Profils. Eine Portregel öffnet nichts für ein Programm, das ein Nein hat. Widersprüche und doppelte Regeln zeigt die Liste an
+- **FW2: Überblick**
+  - Voreinstellung je Netzart für beide Richtungen, auch „alles blockieren, was nicht erlaubt ist“ und „alles von außen zu“ mit einem Klick
+  - Suche und Filter nach Programm, Port, Gruppe und Richtung. Bei jeder Regel steht, wann sie zuletzt gegriffen hat
+  - **Prüfen:** Programm, Adresse und Port eingeben, NyuOS sagt, was passieren würde und welche Regel entscheidet. Es wird nur gerechnet, nichts verschickt
+  - **Was gerade blockiert wird** läuft live mit, mit „Dafür eine Regel anlegen“. Protokoll auch als Datei, ab Werk aus
+- **FW3: Verträglich mit Windows**
+  - `netsh advfirewall`, die PowerShell-Befehle (`New-NetFirewallRule` und die anderen) und die COM-Schnittstelle `INetFwPolicy2`, die Installationsprogramme benutzen. Regeln einlesen und sichern, `.wfw` soweit lesbar
+  - Öffnet ein Programm darüber einen Port, fragt NyuOS so wie sonst auch. Ein Programm darf sich seine Regeln nie allein erlauben, auch nicht mit Administratorrechten
+  - Regeln tragen, wer sie angelegt hat, und gehen beim Entfernen des Programms mit weg (R1)
+- **Zeitlich begrenzt:** Eine Regel darf für eine Stunde oder bis zum Neustart gelten. „Automationen“ können Regeln ein- und ausschalten, die man dafür freigibt
+- **Sicher:** Ändern nur als Administrator und mit Bestätigung auf der Karte, die der Kernel zeichnet. Eine Änderung, die eine laufende Fernverbindung zu diesem PC trennen würde, sagt das vorher und geht nach 60 Sekunden ohne Antwort zurück
+- **Später:** verschlüsselte Verbindungen zwischen PCs (IPsec, bei Windows „Verbindungssicherheitsregeln“) und Vorgaben aus der Domäne
+- **Tests:** Regeln gegen ein Modell mit zufälligen Paketen, das Verhalten im Vergleich mit echtem Windows, dazu Zeitmessung mit 1000 Regeln. Eine lange Liste darf das Netz nicht bremsen
+- **Reihenfolge:** FW1, FW2, dann FW3. Der Entwurf ist freigegeben (Mini, 31.12.2026)
+
 ### Netzwerkverlauf in der Firewall (Wunsch vom 25.12.2026)
 
 Vorbild ist GlassWire, nachgebaut werden nur die Ideen. Entwurf `netzverlauf.png` vom 26.12.2026 freigegeben am 26.12.2026.
@@ -1344,20 +1380,22 @@ Der Plan dazu:
 
 Editor, Rechner, Bildschirmfoto und Malen werden genau wie im Entwurf gebaut: `entwuerfe/2026-12-30/neue-apps-ausprobieren.html` in NyuOS-Design, die Regeln dazu stehen dort in `DESIGN.md`.
 
+**Der Editor ist am 31.12.2026 gebaut:** `os/windows/editor`, Ansicht in `os/schreibblatt`, Text in `os/schreibwerk`, Suche in `os/muster`. Der Rahmen darum, `os/windows/rahmen`, ist für alle weiteren eigenen Programme da. Offen: Bilder in der Markdown-Vorschau, bisher öffnet ein Klick sie.
+
 Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er öffnet `.txt`, `.log`, `.ini`, `.cfg`, `.md`, `.json`, `.xml`, `.csv`, `.bat` und andere reine Texte, solange niemand ein anderes Programm wählt.
 
 - **Kann:** öffnen, speichern, drucken, rückgängig machen, suchen und ersetzen, Zeilenumbruch, Schrift und Größe, zu einer Zeile springen, Datum einfügen. Mehrere Dateien liegen in Tabs
 - **Nichts geht verloren:** Nicht gespeicherter Text ist nach dem Schließen und nach einem Absturz wieder da
 - **Fasst Dateien nicht unnötig an:** Zeichensatz (UTF-8, UTF-16, Windows-1252) und Zeilenenden bleiben, wie sie waren. Beides steht unten in der Leiste und lässt sich dort ändern
 - **Große Dateien** öffnen sofort, auch Protokolle mit mehreren hundert Megabyte
-- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** wie in [UwUNotes](https://github.com/MinifyX/UwUNotes-Client), Schreibweise `Einfach`:
+- **Suchen und Ersetzen ohne Regex (Mini, 30.12.2026):** Schreibweise `Einfach`:
   - **Bausteine** statt Regex: Zahl, Wort, Irgendwas, Leerzeichen, IP-Adresse, MAC-Adresse, Datum, E-Mail, Eins von, Zeilenanfang, Zeilenende, Neue Zeile, Leere Zeile. Sie stehen als kleine Marken im Suchfeld und sind nummeriert
   - **Ersetzen** nutzt sie wieder: `{1}`, `{2}`, `{1+10}` rechnet, `{Nr}` zählt durch
   - Darunter steht in einem Satz, was gesucht wird. Eine **Vorschau** zeigt jeden Treffer vorher und nachher, mit Haken zum Auslassen
   - **Aus Markierung:** Ein markiertes Beispiel wird zum Muster. Dazu Vorlagen, eigene Muster und zuletzt benutzte
   - Nichts gefunden: Er zeigt Zeilen, die fast passen, und warum
   - **Regex** bleibt als zweite Schreibweise, Umschalten übersetzt in beide Richtungen. Ein Muster darf den Editor nie einfrieren
-  - Dieselbe Schreibweise und dieselben Tests wie `simple_pattern` in UwUNotes. Das dortige Paket `regex` kommt nicht mit, die Suche rechnet selbst und immer in linearer Zeit. UwUNotes steht unter GPL-3, NyuOS unter GPL-2 oder neuer: Übernommener Code braucht Minis Freigabe unter unserer Lizenz
+  - Die Suche rechnet selbst, ohne fremdes Paket und immer in linearer Zeit
 - **Markdown-Vorschau** neben dem Text, rollt mit. Bilder aus dem Netz lädt sie erst auf Klick, Skripte nie
 - **Zeilennummern** und einfache **Farben** für JSON, XML, INI, Batch und Markdown, von selbst passend zur Datei, abschaltbar
 - **Wörter zählen** unten in der Leiste, bei einer Markierung nur diese
@@ -1542,13 +1580,15 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
 - **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
 - **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
 - **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
-- **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf. Vorher ein Entwurf
+- **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und **wartet auf Freigabe**
+- **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
 ### Ideenfläche (Wunsch vom 30.12.2026)
 
 Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
 
-- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche. Das Kürzel darf keins doppelt belegen
+- **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
+- **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
 - **Was darauf liegt:** Zettel, Aufgabenlisten zum Abhaken, Bilder, Links mit Vorschau, Dateien, Zeichnungen mit Stift oder Grafiktablett, gesprochene Notizen, Ausschnitte vom Bildschirm
 - **Ordnen, wie man will:** verschieben, gruppieren, mit Linien verbinden, Farben, zoomen vom Überblick bis zum einzelnen Zettel. Mehrere Flächen, zum Beispiel „Stream“ und „Wohnung“. Die Suche von NyuOS findet alles darauf
 - **Aufgaben:** mit Datum und Erinnerung. „Heute“ sammelt sie aus allen Flächen, auf Wunsch als Widget auf dem Schreibtisch
@@ -1558,7 +1598,79 @@ Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seite
   - Sie sieht nur die Flächen, für die man es erlaubt. Wohin etwas geschickt wird, steht sichtbar oben
 - **Gespeichert** auf dem PC in offenem Format (Markdown und Bilder in einem Ordner), Abgleich zwischen Geräten wie bei den anderen eigenen Apps. Zu mehreren an einer Fläche arbeiten kommt später
 - **Auch für Windows,** wie die anderen Apps
-- **Reihenfolge:** Entwurf zeigen, dann Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+- **Glücksrad (Mini, 30.12.2026):** in „Heute“ und in jeder Aufgabenliste, wenn man nicht weiß, womit man anfangen soll. Es zieht aus den offenen Aufgaben, „Damit anfangen“ springt hin und setzt sie auf heute
+  - Felder lassen sich ändern, ein gezogenes Feld lässt sich für die nächste Runde herausnehmen
+  - Auch als Widget auf dem Schreibtisch mit eigenen Feldern, zum Beispiel „Was gibt es zu essen?“
+  - Das Ergebnis kommt aus dem Zufallsgenerator von NyuOS und steht vor dem Drehen fest, alle Felder sind gleich wahrscheinlich
+  - Nicht im Player und nicht für Streams
+  - Entwurf **freigegeben** (Mini, 30.12.2026): `entwuerfe/2026-12-30/gluecksrad*.png` im Design-Repo
+- **Reihenfolge:** Fläche mit Zetteln, Aufgaben und schnellem Festhalten, dann Stift und Sprache, dann die KI nach M1
+
+### Tags für Dateien (Wunsch vom 30.12.2026)
+
+Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bleiben, denn Windows-Programme brauchen feste Pfade. Tags kommen obendrauf.
+
+**„Dateien“ bleibt der klassische Explorer (Mini, 30.12.2026):** Tabs, Pfad, Ordner, Laufwerke, Spalten und Statuszeile bleiben, wie sie sind. Tags sind nur eine Hilfe zum schnelleren Finden, in „Dateien“ und in der Suche. Wer keine benutzt, merkt nichts davon. Entwurf: `entwuerfe/2026-12-30/tags*.png` im Design-Repo, freigegeben am 31.12.2026
+
+**TG1: Tags von Hand**
+
+- **Vergeben** in „Dateien“: Rechtsklick, Detailbereich, Tastenkürzel oder auf einen Tag in der Seitenleiste ziehen. Geht für viele Dateien und ganze Ordner auf einmal. Beim Tippen kommen vorhandene Tags als Vorschlag, damit „Rechnung“ und „Rechnungen“ nicht doppelt entstehen
+- **Aussehen:** Name und Farbe, dazu auf Wunsch ein Symbol. Umbenennen, zusammenlegen und löschen an einer Stelle. Tags dürfen Untertags haben, zum Beispiel „Arbeit“ mit „Rechnung“
+- **Finden:** Ein Klick auf einen Tag zeigt alles damit, egal in welchem Ordner. Mehrere lassen sich verbinden: beide, einer davon, ohne. In der Suche von „Dateien“ geht `#rechnung 2026`, ohne `#` finden Tags auch, nur weiter unten. „Zurück“ führt in den Ordner davor
+- **In der Suche über den ganzen Bildschirm** (Starttaste+Leertaste) genauso: `#rechnung` zeigt den Tag als eigenen Treffer und darunter die Dateien, `#rechnung router` grenzt ein. Enter auf dem Tag öffnet ihn in „Dateien“, Enter auf einer Datei öffnet sie. Es ist dieselbe Liste „Tag zu Dateien“, deshalb antwortet die Suche sofort
+- **Kluge Ordner:** Eine Suche lässt sich als Ordner speichern, zum Beispiel „Rechnung, dieses Jahr“. Er füllt sich selbst. Dateien darin zu löschen löscht die echte Datei, das sagt NyuOS dazu
+- **Auch in fremden Programmen:** Die klugen Ordner erscheinen im Öffnen-Fenster von Windows-Programmen, geöffnet wird immer der echte Pfad
+
+**Wo die Tags liegen**
+
+- **Btrfs:** als erweitertes Attribut direkt an der Datei, unter dem Namen `user.xdg.tags`. Den benutzen auch Dateimanager unter Linux. So bleiben Tags beim Umbenennen, Verschieben und Kopieren dran und gehen mit Schnappschüssen mit
+- **FAT32, exFAT, Netzlaufwerke ohne Attribute:** in einer eigenen Liste von NyuOS. Umbenennen in „Dateien“ nimmt sie mit. Ändert ein anderer PC etwas, sucht NyuOS die Datei an Größe und Prüfsumme wieder. Vor dem Kopieren dorthin steht, dass die Tags nur auf diesem PC bleiben
+- **In die Datei selbst** schreibt NyuOS Tags nur auf Wunsch, bei Formaten mit Platz dafür: Fotos, Office, PDF, Musik. Vorhandene Schlagwörter darin werden gelesen und angezeigt
+- **Schnell** wird es über eine Liste „Tag zu Dateien“, die aus den Attributen neu aufgebaut werden kann. Sie braucht die Systemsuche nicht
+- **Privat:** Beim Verschicken, Teilen und Packen bleiben Tags weg, außer man nimmt sie mit
+
+**TG2: Tags von selbst (Mini, 30.12.2026)**
+
+- **Mit Regeln, ohne KI:** Herkunft (Bildschirmfoto, Download von welcher Seite, Kamera), Art, Projektordner, Name, Absender einer Rechnung. Eigene Regeln lassen sich anlegen, sie sind derselbe Baustein wie in „Automationen“
+- **Mit Erkennung auf dem PC:** Text aus Bildern und Scans (O2) erkennt Rechnung, Vertrag oder Zeugnis. Bei Fotos sieht ein kleines Modell, was darauf ist, zum Beispiel Hund, Strand, Essen. Personen nur über „Fotos“ und nur, wenn man es dort einschaltet
+- **Mit einer verbundenen KI** über Mello (M1): Sie liest den Inhalt und wählt aus den vorhandenen Tags. Neue Tags schlägt sie nur vor. Bei einer KI in der Cloud steht vorher da, welche Ordner sie sehen darf
+- **Unterscheidbar:** Tags von selbst sehen blasser aus und zeigen, woher sie kommen. Ein Klick bestätigt oder entfernt sie. Entfernte kommen bei dieser Datei nicht wieder, und die Regel lernt daraus. Bei Unsicherheit gibt es nur einen Vorschlag
+- **Alles zurück:** Jeder Durchgang lässt sich als Ganzes zurücknehmen
+- **Ab Werk aus,** eingeschaltet je Ordner. Läuft im Leerlauf und am Netzteil wie O2, in einem Prozess ohne Rechte und ohne Netz
+
+- **In Automationen:** „Tag bekommen“ ist ein Auslöser, „Tag setzen“ ein Schritt. Beispiel: Alles mit „Archiv“ geht aufs NAS
+- **Reihenfolge:** TG1 mit der eigenen Liste geht schon auf FAT32. Die Attribute kommen mit Btrfs (8.2c), Regeln mit den Automationen, Erkennung mit O2, KI nach M1. Der Entwurf ist freigegeben
+
+### Aufgabenplaner und Automationen (Wunsch vom 30.12.2026)
+
+Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die Automationen sind eine eigene App für alle und bauen darauf auf, so wie Power Automate bei Windows.
+
+**AU1: Aufgabenplaner im Admin Center**
+
+- **Stand:** Der Dienst und die COM-Schnittstelle von Windows laufen schon (`taskschd`), Programme legen darüber Aufgaben an. Es fehlen die Oberfläche und ein Teil der Auslöser
+- **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
+- **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
+- **Was der Dienst noch lernen muss:** Auslöser für Leerlauf, Ereignisse und Sitzungen, Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, zufällige Verzögerung, Priorität. Heute lehnt er sie ab oder merkt sie nur. Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie
+
+**AU2: App „Automationen“**
+
+- **Fläche mit Bausteinen,** die man mit Linien verbindet, Vorbild n8n. Links der Auslöser, danach die Schritte. Für Einfaches reicht ein Satz: „Wenn das passiert, dann mach das“
+- **Auslöser:** Uhrzeit, Anmelden, Sperren, Datei neu oder geändert, Laufwerk oder Gerät angesteckt, Netzwerk gewechselt, Programm gestartet oder beendet, Akkustand, Tastenkürzel, Stream Deck, Home Assistant, neue Mail, Aufruf über eine Adresse im eigenen Netz (Webhook)
+- **Schritte:** Programme und Arbeitsbereiche öffnen, Dateien verschieben, umbenennen, umwandeln und packen, Mitteilung, Ton und Lautstärke, Einstellungen wie Dunkel oder Nachtlicht, PowerShell und Python, Anfrage an eine Webseite (HTTP), Mail, Discord, Home Assistant, Zettel in die Ideenfläche, KI über Mello (M1)
+- **Dazwischen:** wenn und sonst, für jedes Element, warten, zusammenführen, Text und Werte umformen, bei Fehlern nochmal oder anderer Weg
+- **Ausprobieren:** einzelne Schritte laufen lassen und an jeder Linie sehen, welche Daten durchgehen. Bei Schritten, die löschen, senden oder etwas nach außen ändern, gibt es einen Probelauf ohne Wirkung
+- **Verlauf:** jeder Lauf mit Zeit, Ergebnis und Fehler. Ab dem fehlgeschlagenen Schritt noch einmal starten
+- **Vorlagen** zum Anpassen, zum Beispiel „Downloads sortieren“, „Aufnahmen aufs NAS“, „Stream vorbereiten“
+- **Mit KI bauen:** beschreiben, was passieren soll. Der Vorschlag liegt blass auf der Fläche und läuft erst, wenn man ihn übernimmt. Ab Werk aus
+- **Sicherheit:** Jede Automation bekommt nur die Rechte, die ihre Schritte brauchen, und fragt beim Einschalten danach. Zugänge und Schlüssel liegen im Speicher aus P2, nie in der Automation. Geteilte Automationen von anderen starten ausgeschaltet und zeigen vorher, was sie tun. Webhooks sind ab Werk aus und nur mit eigenem Schlüssel erreichbar
+- **Gegen Schleifen:** Eine Automation, die sich selbst auslöst, wird angehalten und gemeldet
+- **Läuft im Hintergrund** über den Aufgabenplaner, auch wenn die App zu ist
+
+**AU3: Automationen im Admin Center:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App.
+
+- **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
+- **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
+- **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
 ### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
 
@@ -1626,7 +1738,7 @@ Anstecken oder koppeln, dann geht es, ohne Programm vom Hersteller. Fehlte bishe
 - **SP2 Für Programme:** XInput (`xinput1_4`, `1_3`, `9_1_0`), DirectInput (`dinput8`), Raw Input und `Windows.Gaming.Input`. Viele Spiele kennen nur Xbox, darum meldet NyuOS andere dort auf Wunsch als Xbox-Controller. Spiele, die PlayStation-Tasten selbst können, sehen den echten. Nie beides zugleich, sonst zählt jeder Druck doppelt
 - **SP3 Einstellungen, Spiele, Controller:** Bild des Geräts, das jeden Druck zeigt, dazu Akku, Vibration testen, tote Zone, Tasten umlegen, je Spiel ein Profil, Reihenfolge der Spieler
 - **SP4 NyuOS mit dem Controller bedienen:** Startmenü, Bildschirmtastatur und Kontrollzentrum, abschaltbar. In Spielen gehört der Controller allein dem Spiel
-- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Lizenz vor dem Mitliefern prüfen
+- **Zuordnungen:** Die Liste [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) kennt sehr viele Geräte. Sie steht unter der Zlib-Lizenz und darf mitgeliefert werden
 - Geräte zum Testen: noch offen
 
 ### Fotos: Mediathek und Abgleich (Wunsch vom 26.12.2026)
@@ -2291,13 +2403,20 @@ Alle Kameras landen in derselben Liste (9.3), jedes Programm sieht sie gleich: O
   - Fertig ist es, wenn eine Stunde in OBS ohne verlorene Bilder läuft
 - **Sony FX3:** über HDMI an der Cam Link oder direkt per USB. Die Kamera kann sich selbst als USB-Webcam melden, dann gilt derselbe UVC-Treiber. Welche Auflösung sie so liefert, am Gerät prüfen
 - **Rode Wireless GO:** der Empfänger meldet sich als USB-Mikrofon und kommt mit USB-Audio, sonst geht der Klinkeneingang. Am Gerät prüfen
+- **GoPro direkt am Kabel, ohne Zusatz-App (Mini, 30.12.2026):** anstecken, dann steht sie als Kamera in jedem Programm
+  - **Modelle:** HERO 8 bis 13 Black, [laut GoPro](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US) die einzigen. Bei 8 und 9 muss an der Kamera „GoPro Connect“ statt „MTP“ eingestellt sein, das sagt NyuOS, wenn es fehlt
+  - **Technik:** Sie meldet sich nicht als Webcam, sondern als kleines Netzwerk am USB-Kabel (NCM). Ihre Adresse ergibt sich aus den letzten drei Ziffern der Seriennummer. Über HTTP wird sie gestartet und eingestellt, das Bild kommt als MPEG-TS über UDP oder bei neueren per RTSP, siehe [GoPros Beispielcode](https://github.com/gopro/OpenGoPro). Übernommen wird davon nur, wie die Schnittstelle arbeitet, kein Code, denn das Repo nennt keine klare Lizenz
+  - **In NyuOS:** ein USB-Treiber für NCM, danach derselbe Weg wie bei den Netzwerkkameras. Das kleine Netz ist nur für den Kameradienst da: Es gilt nie als Internetverbindung, und andere Programme erreichen es nicht. Die Firewall fragt dafür nicht
+  - **Einstellen:** 1080p oder 720p und die Linse (Weit, Linear, Schmal, SuperView) dort, wo NyuOS alle Kameras einstellt. Hochkant und kopfüber dreht NyuOS das Bild. Sie läuft nur, solange ein Programm sie benutzt
+  - **Grenzen der Kamera:** nur mit Kabel, kein Ton über den Webcam-Modus und keine Aufnahme nebenher. Als Mikrofon bleibt das gewählte Standardmikrofon. Mehrere GoPros gehen, jede bekommt einen eigenen Port
+  - **Vorher am Gerät prüfen:** Verzögerung, Format, HERO 8 (die offene Schnittstelle nennt sie nicht ausdrücklich) und ob sie am Kabel genug Strom bekommt
 - **Netzwerkkameras (wie unter Windows 11):** Einstellungen, Geräte, Kameras, „Kamera im Netz hinzufügen“
   - **Finden:** Kameras mit ONVIF antworten auf eine Anfrage ins eigene Netz (WS-Discovery). NyuOS probiert keine Ports durch. Kameras ohne ONVIF trägt man mit ihrer Adresse ein (`rtsp://…`)
   - **Bild:** RTSP mit H.264, H.265 oder MJPEG, das Lesen kommt mit 9.2a. Verschlüsselt, wenn die Kamera es kann, sonst steht es dabei
   - Danach ist sie eine normale Webcam für alle Programme. Name und Kennwort liegen im Speicher aus P2. Schwenken und Zoomen, wo die Kamera es anbietet
   - Bricht die Verbindung ab, verbindet NyuOS von selbst neu, das Programm behält seine Kamera
   - Erlaubnis je Programm und das Zeichen in der Leiste gelten hier genauso
-- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras nach 9.2a
+- **Reihenfolge:** nach 9.3, erst UVC mit der Cam Link, dann Netzwerkkameras und GoPro nach 9.2a
 
 ### Handy als Kamera (Wunsch vom 26.12.2026)
 
@@ -4897,6 +5016,45 @@ Umsteigen geht schrittweise, PC für PC. Niemand muss alles auf einmal wechseln.
 
 **Testen:** in VMs gegen Samba AD, FreeIPA und die Testversion eines echten Windows Server, auch gemischt mit einem Windows-PC: Beitritt, Anmelden ohne Server, dieselbe Richtlinie auf beiden Systemen, Ergebnisberichte vergleichen.
 
+### Alle optionalen Windows-Features (Mini, 30.12.2026)
+
+Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktivieren“ und „Optionale Features“ dazuschalten kann, soll es auch in NyuOS geben. Die Liste stammt von einem echten Windows 11 Pro vom 30.12.2026, dazu die nachladbaren Features von Microsoft.
+
+**Regeln**
+- Ab Werk aus wie jede Zusatzfunktion. Einschalten geht in den Einstellungen unter „Apps › Zusatzfunktionen“, die Suche findet jede auch unter ihrem Windows-Namen. Was die Installation anbietet, steht in Abschnitt 15
+- **Nichts wird vorgetäuscht:** Was noch nicht gebaut ist, steht als „noch nicht da“ und lässt sich nicht einschalten. `dism`, `Get-WindowsOptionalFeature` und WMI (`Win32_OptionalFeature`) melden denselben Stand
+- `optionalfeatures.exe`, `dism /online /enable-feature`, `/add-capability` und `Enable-WindowsOptionalFeature` arbeiten mit den Namen von Windows, damit Installationsprogramme und Anleitungen gehen
+- Einschalten zeigt Größe, was dafür mitkommt und ob ein Neustart nötig ist. Ausschalten räumt Dienst und Firewall-Regeln wieder weg
+- Kein Code und keine Dateien von Microsoft. Wo es gute freie Programme gibt, wird deren Lizenz geprüft und das Programm eingebaut statt neu geschrieben
+
+| Gruppe | Features in Windows | In NyuOS | Stufe |
+|---|---|---|---|
+| Netzwerkwerkzeuge | Telnet-Client, TFTP-Client, einfache TCP/IP-Dienste | kleine eigene Programme. Hinweis: Telnet und TFTP verschlüsseln nicht | WF1 |
+| Drucken | Print to PDF, Internetdruck, LPR-Anschluss, LPD-Dienst, XPS Document Writer, XPS-Anzeige | PDF und Internetdruck gehören zum Drucken, der Rest kommt dazu | WF1 |
+| Alte Spiele | DirectPlay | eigene Bibliothek mit derselben Schnittstelle | WF1 |
+| Medien | Medienfeatures, Windows Media Player Legacy | eigener Player, dazu die Schnittstellen, die alte Programme erwarten | WF1 |
+| .NET | .NET Framework 3.5 und 4.8, WCF-Dienste und Aktivierung, Windows Identity Foundation | über Wine Mono, was dort fehlt, wird einzeln geprüft | WF1 |
+| Suche | Windows Search, TIFF-IFilter | eigene Suche mit Texterkennung, dazu die Schnittstelle für fremde Filter | WF1 |
+| SSH und Verwaltung | OpenSSH-Client (da), OpenSSH-Server, WMIC, RSAT | Server mit Schlüssel statt Kennwort, RSAT als Seiten im Admin Center | WF2 |
+| Dateifreigabe | SMB 1.0, Client für NFS, Arbeitsordner, Remotedifferenzialkomprimierung | NFS und Arbeitsordner ja. SMB 1.0 nur für einzelne alte Geräte im eigenen Netz und mit klarer Warnung, weil es unsicher ist | WF2 |
+| Dateien nach Bedarf | Windows Projected File System | braucht auch Git für sehr große Repos, passt zur Cloud-Ansicht in „Dateien“ | WF2 |
+| Webserver | IIS mit allen Teilen: HTTP, ASP, ASP.NET, CGI, ISAPI, WebDAV, WebSockets, Protokolle, FTP-Server, Verwaltung, WAS | Webserver mit Seite im Admin Center. `web.config` und `applicationHost.config` werden gelesen, nur aus dem eigenen Netz erreichbar, bis man es öffnet | WF3 |
+| Nachrichten | Message Queuing (MSMQ) mit allen Teilen | eigener Dienst mit derselben Schnittstelle | WF3 |
+| Verzeichnis | AD Lightweight Directory Services | LDAP-Dienst, zusammen mit den Domänen (D1) | WF3 |
+| Überwachung | Sysmon | schreibt ins Ereignisprotokoll, liest dieselben Regeldateien | WF3 |
+| Fester Einsatz | Sperrmodus für Geräte, Shell-Startprogramm, Tastaturfilter, einheitlicher Schreibfilter, eigene Anmeldung, Start ohne Logo | Kioskmodus: ein Programm im Vollbild, gesperrte Tasten, nach dem Neustart ist alles wie vorher | WF3 |
+| Schule | MultiPoint-Connector und -Manager | mehrere Arbeitsplätze ansehen und steuern, nur mit sichtbarem Hinweis dort | WF4 |
+| Netzwerk im Rechenzentrum | Data Center Bridging, SMB Direct | braucht passende Netzwerkkarten | WF4 |
+| Abgeschottet | Windows-Sandbox, Container, Application Guard | Wegwerf-Desktop. Bis zum eigenen Hypervisor vielleicht schon ein Bereich auf Grundlage der AppContainer, dann auch so benannt | mit HV3 |
+| Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
+| Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
+| Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
+
+- **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
+- Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und wartet auf Minis Okay: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
+- Im Test: Jeder Name aus Windows ist bekannt und meldet entweder „da“, „aus“ oder „noch nicht da“. Kommt mit einem neuen Windows etwas dazu, fällt es beim Vergleich auf
+
 ### Alle Snap-ins von Windows im Admin Center (Mini, 30.12.2026)
 
 Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Seite im Admin Center. Der gewohnte Name (`devmgmt.msc` und so weiter) öffnet gleich die richtige Seite, auch aus der Suche und mit `mmc.exe` davor. Die Namen sind am 30.12.2026 auf Windows 11 Pro nachgesehen.
@@ -4908,9 +5066,9 @@ Eine eigene MMC gibt es nicht. Was Windows dort ab Werk mitbringt, wird eine Sei
 | `lusrmgr.msc` | Benutzer und Gruppen | gebaut, Aufruf mit diesem Namen prüfen |
 | `devmgmt.msc` | Geräte-Manager | Stand im Abschnitt „Admin Center“ |
 | `diskmgmt.msc` | Datenträger | geplant, eigener Abschnitt |
-| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd` |
+| `taskschd.msc` | Geplante Aufgaben | offen, die Aufgaben selbst laufen schon über `taskschd`. Einzelheiten unter „Aufgabenplaner und Automationen“ |
 | `certmgr.msc`, `certlm.msc` | Zertifikate, eigene und die vom PC | offen |
-| `WF.msc` | Firewall mit Regeln | offen |
+| `WF.msc` | Firewall mit Regeln | offen, siehe „Erweiterte Firewall“ |
 | `fsmgmt.msc` | Freigaben, Sitzungen, offene Dateien | offen |
 | `perfmon.msc` | Leistung, mit Aufzeichnung über Zeit | offen, der Systemmonitor zeigt schon das Aktuelle |
 | `gpedit.msc`, `secpol.msc`, `rsop.msc` | Richtlinien, samt „was gilt hier und woher kommt es“ | offen, nur Richtlinien, die in NyuOS etwas tun |
@@ -4952,7 +5110,7 @@ Wie früher im Windows Media Player, aber modern, so wie bei NCS.
 - Echte Werte aus dem Ton: Frequenzen in Bändern nach Gehör, Schlag aus dem Bass. Es wird nach der Ausgabeverzögerung verschoben, auch bei Bluetooth, damit Bild und Ton zusammenpassen
 - Gezeichnet auf der Grafikkarte, mit so vielen Bildern, wie der Bildschirm schafft. Ist das Fenster verdeckt oder klein, ruht er
 - **Entwurf freigegeben am 30.12.2026,** alle acht Stile: `entwuerfe/2026-12-30/player-visualizer-*.png` in NyuOS-Design
-- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
+- **Als Widget auf dem Schreibtisch (Mini, 30.12.2026, Entwurf freigegeben):** jeder Stil auch ohne Player, frei in Größe und Lage, mit durchsichtigem Hintergrund, auf Wunsch über den ganzen Schreibtisch hinter den Symbolen
   - Es zeigt den Musik-Kanal vom Mixer. Sind keine Kanäle an, zeigt es allen Ton zusammen. Ein anderer Kanal oder ein einzelnes Programm lässt sich wählen
   - Das Mikrofon kommt nie hinein, außer man wählt es
   - Der Ton verlässt den Mixer dafür nicht: das Widget bekommt nur die Stärke der Frequenzen, keine Aufnahme

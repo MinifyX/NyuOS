@@ -265,6 +265,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "editor"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+ "schreibblatt",
+]
+
+[[package]]
 name = "einstellungen"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -536,6 +550,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "muster"
+version = "26.12.0-vorschau"
+
+[[package]]
 name = "ncrypt"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -691,6 +709,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rahmen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+]
+
+[[package]]
 name = "regsvr32"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -716,6 +746,19 @@ dependencies = [
  "gui",
  "nt",
 ]
+
+[[package]]
+name = "schreibblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "grafik",
+ "muster",
+ "schreibwerk",
+]
+
+[[package]]
+name = "schreibwerk"
+version = "26.12.0-vorschau"
 
 [[package]]
 name = "schriftsatz"

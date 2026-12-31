@@ -636,6 +636,7 @@ impl Desktop {
         (self.energy.plan, self.energy.button) = (super::energy::Plan::FIRST, nt::energy::BUTTON_ASK);
         self.set_bar(super::bar::Look::default());
         self.set_dock(super::dock::Set::default());
+        self.caret = Default::default();
         self.reset_console();
         self.reset_dock();
         self.forget_start();

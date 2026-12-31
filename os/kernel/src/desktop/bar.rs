@@ -651,10 +651,11 @@ impl Desktop {
     pub fn animate_bar(&mut self) -> Option<u64> {
         if self.lock.is_some() || self.ask.is_some() {
             self.settle_launches();
+            self.end_flights();
             return None;
         }
         let launches = self.animate_launches();
-        let dock = self.animate_dock();
+        let dock = if self.has_dock() { self.animate_dock() } else { self.animate_flights() };
         if !self.has_dock() && self.dock.look.icon() != ICON_SIDE {
             self.fetch_icons();
         }
@@ -879,6 +880,62 @@ fn bar_hop(up: i32) -> i32 {
     up * 14 / grafik::motion::HOP
 }
 
+/// Auch ohne Dock bewegen sich Fenster beim Verkleinern, Vergrößern und Anordnen, und danach ist nichts davon übrig.
+#[cfg(feature = "selftest")]
+fn glides(d: &mut Desktop, id: u32) {
+    d.set_bar(Look::default());
+    // Die Prüfung davor lässt es vergrößert zurück, dann gäbe es nichts zu bewegen.
+    let filled = d.find(id).unwrap().has(MAXIMIZED);
+    d.fill(id, false);
+    let (screen, before) = (d.bounds(), d.find(id).unwrap().frame);
+    let old = Rect { right: before.right - 200, bottom: before.bottom - 150, ..before };
+    d.set_frame(id, old).unwrap();
+    let settle = |d: &mut Desktop, what: &str| {
+        let w = d.find(id).unwrap();
+        assert!(w.flying || !w.is_shown(), "{what}: keine Bewegung");
+        for step in 0..40 {
+            d.age_flights();
+            let next = d.animate_flights();
+            if step == 2 || step == 9 || next.is_none() {
+                d.paint();
+                assert_eq!(d.stale(&screen), None, "{what}: etwas bleibt stehen");
+            }
+            if next.is_none() {
+                return assert!(!d.find(id).unwrap().flying, "{what}: das Fenster fehlt");
+            }
+        }
+        panic!("{what}: kommt nicht zur Ruhe");
+    };
+    d.end_flights();
+    d.activate(id);
+    d.maximize(id, true);
+    // Für Klicks ist es sofort da.
+    assert!(d.find(id).unwrap().frame == d.work_area());
+    settle(d, "Vergrößern");
+    d.maximize(id, false);
+    d.age_flights();
+    d.animate_flights();
+    d.maximize(id, true);
+    settle(d, "Umkehren");
+    d.maximize(id, false);
+    settle(d, "Zurück");
+    assert!(d.find(id).unwrap().frame == old);
+    d.minimize(id);
+    settle(d, "Verkleinern");
+    d.restore(id);
+    settle(d, "Zeigen");
+    d.arrange(Act::Left);
+    settle(d, "Links");
+    // Wer es dabei schließt oder schiebt, sieht sofort, was gilt.
+    d.maximize(id, true);
+    d.maximize(id, false);
+    d.set_frame(id, old).unwrap();
+    assert!(!d.find(id).unwrap().flying && d.animate_flights().is_none());
+    d.set_frame(id, before).unwrap();
+    d.fill(id, filled);
+    d.damage(screen);
+    d.paint();
+}
 /// Bei gewöhnlicher Höhe stimmt alles auf den Punkt mit früher überein, bei jeder anderen passt es zusammen.
 #[cfg(feature = "selftest")]
 fn test_heights() {
@@ -952,6 +1009,7 @@ pub fn test() {
                 d.paint();
             }
         }
+        glides(d, console);
         // Von selbst weg und am Rand wieder da
         d.set_bar(Look(BAR_LEFT | BAR_HIDES));
         d.pointer = (screen.right / 2, screen.bottom / 2);

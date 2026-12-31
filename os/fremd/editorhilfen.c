@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Prüft, was Texteditoren wie Notepad++ zusätzlich brauchen: Dateidialog als COM-Objekt, Hooks, WM_PRINT,
 // viele überlappende Steuerelemente, Tooltips, Schieberegler, INI-Dateien, Threadpool und mehr.
-// Übersetzt mit `sh editor.sh`.
+// Übersetzt mit `sh editorhilfen.sh`.
 #define UNICODE
 #define COBJMACROS
 #define CINTERFACE

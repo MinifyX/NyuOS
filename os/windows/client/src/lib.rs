@@ -295,6 +295,17 @@ impl Write for Words {
         Ok(())
     }
 }
+#[cfg(not(feature = "auch-windows"))]
+use ntdll::NyuLastWords as last_words;
+/// Unter Windows gibt es das nicht, und mit einer festen Bindung startete das Programm dort gar nicht erst.
+#[cfg(feature = "auch-windows")]
+unsafe fn last_words(text: *const u8, length: u64, place: u64) {
+    let module: [u16; 10] = core::array::from_fn(|at| b"ntdll.dll\0"[at].into());
+    let found = kernel32::GetProcAddress(kernel32::GetModuleHandleW(module.as_ptr()), c"NyuLastWords".as_ptr().cast()) as usize;
+    if found != 0 {
+        core::mem::transmute::<usize, unsafe extern "system" fn(*const u8, u64, u64)>(found)(text, length, place);
+    }
+}
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
     let _ = writeln!(Errors, "Fehler in einer Systembibliothek: {info}");
@@ -303,7 +314,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     // Fehlt Speicher, steht hier der Grund.
     let status = unsafe { base::thread_field::<Status>(LAST_STATUS).read() };
     let _ = write!(words, "0x{:08x}, {info}", status.0);
-    unsafe { ntdll::NyuLastWords(words.0.as_ptr(), words.1 as u64, panic as *const () as u64) };
+    unsafe { last_words(words.0.as_ptr(), words.1 as u64, panic as *const () as u64) };
     unsafe { ntdll::NtTerminateProcess(CURRENT_PROCESS, Status(0xe000_0001)) };
     loop {}
 }

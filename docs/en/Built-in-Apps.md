@@ -14,6 +14,7 @@ All apps are `.exe` files and use the same libraries as third-party software. So
 | "Uhr" (Clock) | `os/windows/uhr`, view in `os/zifferblatt`, the logic is in `os/uhrwerk`. Timers and alarms run in the kernel (`kernel/src/alarm.rs`), and so does time tracking (`kernel/src/times.rs`) |
 | "Wohlbefinden" (Wellbeing) | A second program in `os/windows/uhr`, view in `os/zifferblatt/src/care.rs`, the rules are in `os/uhrwerk/src/care.rs`. The kernel does the watching (`kernel/src/care.rs`), the desktop draws the cards (`kernel/src/desktop/care.rs`) |
 | "Klang bearbeiten" (Edit sound) | A third program in `os/windows/uhr`, view in `os/zifferblatt/src/sound.rs`. `os/klangwerk` finds, trims and cleans the sound. The settings enter it into the schemes (`/klang`) |
+| "Editor" | `os/windows/editor`, view and behavior in `os/schreibblatt`. `os/schreibwerk` holds the text and the undo steps, `os/muster` searches with blocks, always in linear time. Window, files, clipboard and printing come from `os/windows/rahmen`, which the next programs build on too. Unsaved text is kept in `%LOCALAPPDATA%\NyuOS\Editor` |
 | System monitor | `os/windows/monitor` |
 | Admin center | `os/windows/admincenter` |
 | "Speicherplatz" (Disk usage) | `os/windows/speicherplatz` |
@@ -41,6 +42,8 @@ If you build something that reads third-party formats, do it the same way.
 | `bilder` | Reading WebP and TIFF |
 | `ordner` | Paths, folders, archives |
 | `restzeit` | How long something still takes |
+| `muster` | Find and replace with blocks like `{Zahl}`, plus regular expressions that never hang |
+| `schreibwerk` | Editing text: undo, selection, encodings, line endings, very large files too |
 | `windows/base`, `windows/client` | Foundation for programs without a standard library |
 | `windows/bridge` | Calls for 64 and 32 bit |
 | `windows/gui` | Windows |
