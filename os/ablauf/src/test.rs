@@ -138,3 +138,49 @@ fn tasks() {
     assert!(when(&[("Wann", "Alle 15 Minuten")]) == "Alle 15 Minuten", "{}", when(&[]));
     assert!(plan::task(&sample(1, &FOLDERS), "USB", "x", 0).is_none() && Task::read(&plan::watcher("x").unwrap()).is_ok());
 }
+#[test]
+fn lost_values() {
+    let mut flow = sample(1, &FOLDERS);
+    assert!(flow.problem().is_none());
+    let last = flow.nodes.iter_mut().find(|node| node.kind == Kind::Notify).unwrap();
+    last.set("Text", "{Tag} {} {a b} {Ausgabe}");
+    assert!(flow.problem().unwrap().1.ends_with("„Ausgabe“ gibt es davor nicht"));
+}
+#[test]
+fn places() {
+    use crate::place::*;
+    assert!(split(r"C:\a\b.txt") == (r"C:\a", "b.txt") && split(r"C:\b.txt") == ("C:\\", "b.txt") && split("b") == ("", "b"));
+    assert!(join("E:\\", "x") == "E:\\x" && join(r"C:\a", "") == r"C:\a" && join("E:", "") == "E:\\");
+    assert!(ending("a.tar.gz") == "gz" && ending(".git").is_empty() && ending("a").is_empty());
+    assert!(clean("a/b:c?. ") == "a_b_c_" && clean("NUL.txt") == "_NUL.txt" && clean("com1") == "_com1" && clean("  ") == "_" && clean("comic") == "comic");
+    assert!(numbered("a.b.txt", 2) == "a.b (2).txt" && numbered("a", 3) == "a (3)");
+    assert!(renamed("Urlaub", "x.JPG") == "Urlaub.JPG" && renamed("2026 x.jpg", "x.JPG") == "2026 x.jpg" && renamed("a.b", "x") == "a.b");
+    assert!(below("E:\\", r"E:\Fotos\2024") == Some(r"Fotos\2024") && below(r"C:\ab", r"C:\abc").is_none() && below(r"c:\AB", r"C:\ab") == Some("") && below("C:\\ä", "C:\\x").is_none());
+    let bag = describe(r"C:\x\foto.JPG", 5, 0, 3 * 86_400 + 5);
+    assert!(bag.get("Alter") == Some("3") && bag.get("Art") == Some("Bilder") && bag.get("Ordner") == Some(r"C:\x"), "{bag:?}");
+    let bag = moment(1_798_675_200 + 3661);
+    assert!(bag.get("Tag") == Some("2026-12-31") && bag.get("Zeit") == Some("01:01") && month(1_798_675_200) == "2026-12", "{bag:?}");
+}
+#[test]
+fn watches() {
+    use crate::watch::*;
+    let mut seen = Seen::default();
+    let all = |names: &[(&str, u64)]| names.iter().map(|one| (String::from(one.0), one.1, 1)).collect::<Vec<_>>();
+    let free = |_: &str| true;
+    assert!(seen.look(&all(&[("alt.txt", 5)]), free).is_empty());
+    // Wächst noch, ist noch offen, dann fertig. Halb Geladenes zählt nie.
+    assert!(seen.look(&all(&[("alt.txt", 5), ("Neu.zip", 1), ("x.crdownload", 1)]), free).is_empty() && seen.is_waiting());
+    assert!(seen.look(&all(&[("alt.txt", 5), ("Neu.zip", 2), ("x.crdownload", 1)]), free).is_empty());
+    assert!(seen.look(&all(&[("alt.txt", 5), ("Neu.zip", 2)]), |_| false).is_empty());
+    assert!(seen.look(&all(&[("alt.txt", 5), ("Neu.zip", 2)]), free) == ["Neu.zip"] && !seen.is_waiting());
+    assert!(seen.look(&all(&[("alt.txt", 9), ("Neu.zip", 2)]), free).is_empty());
+    // Weg und wieder da ist wieder neu, außer sie hat es selbst hingelegt.
+    assert!(seen.look(&all(&[("Neu.zip", 2)]), free).is_empty());
+    seen.skip("Selbst.txt");
+    let now = all(&[("alt.txt", 5), ("Neu.zip", 2), ("selbst.txt", 1)]);
+    assert!(seen.look(&now, free).is_empty() && seen.look(&now, free) == ["alt.txt"]);
+    let mut pace = Pace::default();
+    assert!((0..200).all(|at| !pace.starts(at * 10)));
+    let mut pace = Pace::default();
+    assert!((0..60).all(|at| !pace.starts(at * 2)) && pace.starts(120) && !pace.starts(1000));
+}

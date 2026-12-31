@@ -9,9 +9,11 @@ extern crate std;
 pub mod bag;
 pub mod flow;
 pub mod kind;
+pub mod place;
 pub mod plan;
 pub mod run;
 pub mod samples;
+pub mod watch;
 #[cfg(test)]
 mod test;
 

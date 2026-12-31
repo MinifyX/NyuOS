@@ -18,6 +18,7 @@ Rechner | 0.1 | windows/rechner rechenblatt rechenwerk blatt
 Bildschirmfoto | 0.1 | windows/bildschirmfoto bildblatt kernel/src/desktop/capture.rs
 Malen | 0.1 | windows/malen malblatt
 Ideen | 0.1 | windows/ideen ideenblatt
+Automationen | 0.1 | windows/automationen ablaufblatt ablauf
 Player | 0.1 | windows/player klangblatt tonleser
 Uhr | 0.1 | windows/uhr uhrwerk zifferblatt
 Wohlbefinden | 0.1 | uhrwerk/src/care.rs zifferblatt/src/care.rs kernel/src/care.rs kernel/src/desktop/care.rs
@@ -25,6 +26,6 @@ Einstellungen | 0.4 | windows/einstellungen
 Eingabezeile | 0.1 | windows/cmd
 Systemmonitor | 0.1 | windows/monitor
 Speicherplatz | 0.1 | windows/speicherplatz
-Admin Center | 0.2 | windows/admincenter regelblatt
+Admin Center | 0.2 | windows/admincenter regelblatt aufgabenblatt aufgaben
 Pakete | 0.2 | paket msi windows/msi windows/msiexec windows/pakete kernel/src/packages.rs
 Virenschutz | 0.1 | windows/virenschutz signaturen kernel/src/shield

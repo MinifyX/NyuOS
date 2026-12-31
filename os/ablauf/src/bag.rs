@@ -68,6 +68,10 @@ impl Bag {
         Ok(out + rest)
     }
 }
+/// Die Werte, die in einem Text vorkommen
+pub fn names(text: &str) -> impl Iterator<Item = &str> {
+    text.split('{').skip(1).filter_map(|part| part.split_once('}').map(|parts| parts.0)).filter(|name| !name.is_empty() && name.chars().all(char::is_alphanumeric))
+}
 /// Größe und Alter stehen in Bytes und Tagen darin, lesen will man sie anders.
 pub fn shown(name: &str, value: &str) -> String {
     let Ok(number) = value.parse::<i64>() else { return value.into() };

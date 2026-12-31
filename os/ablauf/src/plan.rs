@@ -4,16 +4,21 @@ use crate::{flow::{days, Flow}, kind::{Kind, HOURLY, MONTHLY, QUARTER, WEEKLY}};
 use alloc::{format, string::String};
 use aufgaben::{edit::{change, fresh, Change, Plan}, time::DAY, words::read_clock};
 
-/// Hier liegen alle Aufgaben der Automationen.
-pub const FOLDER: &str = "\\Automationen";
 /// Diese hält das Programm am Laufen, das auf neue Dateien, Laufwerke und Programme achtet.
-pub const WATCHER: &str = "\\Automationen\\Aufpasser";
+const WATCHER: &str = "Aufpasser";
 /// Steht als Quelle darin, daran erkennt der Aufgabenplaner sie.
 pub const SOURCE: &str = "NyuOS Automationen";
 
-pub fn path(file: &str) -> String {
+/// Hier liegen alle Aufgaben der Automationen. Jeder Benutzer hat seine eigenen.
+pub fn folder(user: &str) -> String {
+    format!("\\Automationen\\{}", crate::place::clean(user))
+}
+pub fn path(user: &str, file: &str) -> String {
     // So hieße sie wie der Aufpasser.
-    format!("{FOLDER}\\{file}{}", if file.eq_ignore_ascii_case("aufpasser") { " (Automation)" } else { "" })
+    format!("{}\\{file}{}", folder(user), if file.eq_ignore_ascii_case(WATCHER) { " (Automation)" } else { "" })
+}
+pub fn watcher_path(user: &str) -> String {
+    format!("{}\\{WATCHER}", folder(user))
 }
 /// Beschreibung für die Aufgabenplanung. `None`, wenn nicht sie, sondern der Aufpasser startet. `now` gilt an der Wand.
 pub fn task(flow: &Flow, file: &str, program: &str, now: i64) -> Option<String> {

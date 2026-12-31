@@ -338,12 +338,13 @@ def associations(files):
             ("Programme/Editor.exe", "Notiz", "txt log ini cfg conf md markdown xml json yml yaml toml csv ps1"),
             ("Programme/7zip/7zFM.exe", "Archiv", "7z zip rar gz tgz xz tar bz2 cab iso wim zst"),
             ("Programme/Player.exe", "Musik", "mp3 flac wav ogg oga opus"),
+            ("Programme/Automationen.exe", "Ablauf", "ablauf"),
             ("Programme/Fotos.exe", "Bild", "jpg jpeg jpe jfif png")):
         if path not in files:
             continue
         def value(key, text):
             found[f"{classes}/{key}/="] = struct.pack("<I", 1) + (text + "\0").encode("utf-16-le")
-        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor", "Musik": "Player"}[name]
+        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor", "Musik": "Player", "Ablauf": "Automationen"}[name]
         command = '"C:\\' + path.replace("/", "\\") + '" "%1"'
         value(f"Nyu.{name}/shell/open/command", command)
         # Damit steht es auch unter "Öffnen mit".
@@ -516,6 +517,8 @@ def build(selftest=False, measure=False):
     files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
     folder = cargo("ideen", "x86_64-pc-windows-msvc")
     files["Programme/Ideen.exe"] = (folder / "ideen.exe").read_bytes()
+    folder = cargo("automationen", "x86_64-pc-windows-msvc")
+    files["Programme/Automationen.exe"] = (folder / "automationen.exe").read_bytes()
     folder = cargo("player", "x86_64-pc-windows-msvc")
     files["Programme/Player.exe"] = (folder / "player.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")

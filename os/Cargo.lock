@@ -94,6 +94,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "automationen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "ablauf",
+ "ablaufblatt",
+ "aufgaben",
+ "base",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "ideenblatt",
+ "nt",
+ "papierkorb",
+ "rahmen",
+]
+
+[[package]]
 name = "base"
 version = "26.12.0-vorschau"
 dependencies = [

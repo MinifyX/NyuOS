@@ -236,6 +236,11 @@ impl Flow {
             if node.kind == Kind::If && !offers.contains(&node.get("Prüfen")) {
                 return Some((Some(node.id), format!("„{}“: „{}“ gibt es davor nicht", node.name, node.get("Prüfen"))));
             }
+            // Ein Wert, den es an dieser Stelle nicht gibt
+            let lost = node.params().filter(|param| matches!(param.sort, Sort::Filled | Sort::Folder)).find_map(|param| crate::bag::names(node.get(param.name)).find(|name| !offers.contains(name)));
+            if let Some(name) = lost {
+                return Some((Some(node.id), format!("„{}“: „{name}“ gibt es davor nicht", node.name)));
+            }
             node.problem().map(|text| (Some(node.id), format!("„{}“: {text}", node.name)))
         })
     }

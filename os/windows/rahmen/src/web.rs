@@ -67,11 +67,16 @@ unsafe extern "system" fn run(own: u64) -> u32 {
     shared.done.store(true, Ordering::Release);
     0
 }
-unsafe fn get(host: &str, path: &str, most: usize) -> Option<Vec<u8>> {
+/// Wartet auf die Antwort. `None`: Es kam keine gute, oder sie ist zu groß. Hinter dem Rechner darf ein Anschluss stehen.
+pub unsafe fn get(host: &str, path: &str, most: usize) -> Option<Vec<u8>> {
+    let (host, port) = match host.split_once(':') {
+        Some((host, port)) => (host, port.parse().ok()?),
+        None => (host, 443),
+    };
     // WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
     let session = Web(WinHttpOpen(wide("NyuOS").as_ptr(), 4, null(), null(), 0));
     WinHttpSetTimeouts(session.0, 8000, 8000, 8000, 8000);
-    let connect = Web(WinHttpConnect(session.0, wide(host).as_ptr(), 443, 0));
+    let connect = Web(WinHttpConnect(session.0, wide(host).as_ptr(), port, 0));
     // WINHTTP_FLAG_SECURE
     let request = Web(WinHttpOpenRequest(connect.0, null(), wide(path).as_ptr(), null(), null(), null(), 0x80_0000));
     if request.0 == 0 || WinHttpSendRequest(request.0, null(), 0, null(), 0, 0, 0) == 0 || WinHttpReceiveResponse(request.0, 0) == 0 {
