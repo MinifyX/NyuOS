@@ -4803,6 +4803,8 @@ Apps aus MSIX-Paketen sollen sich installieren lassen und laufen, zuerst gewöhn
 - **Abweichungen vom Entwurf:** Der Hinweis auf das Entfernen in den Einstellungen fehlt, bis es dort geht. Apps mit begrenzten Rechten lehnt NyuOS vor der Karte ab: Eingesperrt starten kann es sie noch nicht, und ohne das dürften sie mehr, als die Karte verspricht. Ihre Karte ist gebaut und wird mit U5 frei.
 
 - **`Windows.Data.Json` fertig (30.12.2026, aus U7 vorgezogen für Spotify):** Lesen, Schreiben und Ändern stimmen in 366 Zeilen mit Windows überein, mit 64 und 32 Bit. Anders ist nur die Reihenfolge beim Durchzählen: Windows ordnet nach einer eigenen Rechnung, NyuOS so, wie die Einträge dazukamen.
+- **Spotify zeigt sein Anmeldefenster (31.12.2026):** Geprüft in der Test-VM mit Netz, nicht angemeldet und nichts abgespielt. Gefehlt hatten `Windows.Data.Json`, `CoIncrementMTAUsage`, Pfade in der verlangten Schreibweise, `SHStripMneumonicW` und Stapel, die wie bei Windows auf 1 MiB wachsen.
+- **Offen bei Spotify:** Das Fenster geht hinter dem Terminal auf, aus dem es gestartet wurde, und in der Leiste steht ein allgemeines Symbol. Ohne Fehlermeldung vermisst es `ToastNotificationManager`, `SystemMediaTransportControls` (Mediensteuerung), `UISettings`, `HttpClient`, `BluetoothAdapter` und den COM-Dienst für die Leiste (`TaskbarList`). Absturzberichte gehen nicht, weil `GetThreadContext` für fremde Threads noch „nicht unterstützt“ meldet.
 
 ### Reihenfolge
 
