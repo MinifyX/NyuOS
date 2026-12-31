@@ -267,7 +267,7 @@ pub fn embedded(caller: &Caller, id: u32) -> Result<[u64; 5], Status> {
     let Some((hosted, host)) = window.hosted.as_ref().and_then(|hosted| Some((hosted, desktop.find(hosted.host)?))) else { return Ok([0; 5]) };
     let inner = host.client();
     let open = desktop.above(id).all(|w| (w.id == id || w.has(VISIBLE)) && w.hosted.as_ref().is_none_or(|hosted| hosted.open));
-    Ok([host.id.into(), hosted.parent, (inner.left + hosted.corner.0) as u32 as u64, (inner.top + hosted.corner.1) as u32 as u64, open.into()])
+    Ok([window.outermost().into(), hosted.parent, (inner.left + hosted.corner.0) as u32 as u64, (inner.top + hosted.corner.1) as u32 as u64, open.into()])
 }
 /// Der Prozess gibt diesem Fenster die Tastatur.
 pub fn give_keys(process: u32, id: u32) -> Result<(), Status> {

@@ -4601,6 +4601,7 @@ unsafe fn random_calls(order: u64) {
     let mut good = [0u64; 32];
     // Abschnitt, Ansicht, Stelle, Größe, neuer Prozess, neuer Thread, Beobachter, Antwort, eigene Antwort, eigener Prozess
     let mut more = [0u64; 12];
+    let mut guest = 0;
     // Wartender Anschluss, verbundener, angenommener, einer für einzelne Pakete, Eintrag zum Warten, Adressen, Datei im Hintergrund
     let mut nets = [0u64; 19];
     let (mut order, mut arrived) = ([0u64; 4], [0u64; 32]);
@@ -5031,7 +5032,14 @@ unsafe fn random_calls(order: u64) {
                 number::NyuAnswerData => &[more[8], flags],
                 number::NyuReadAnswer => &[more[7], result],
                 number::NyuQueryWindowOwner => &[good[11], result],
-                number::NyuEmbedWindow => &[good[11], good[11] * (flags % 2), flags / 2 % 2, own, flags / 4 % 2],
+                number::NyuEmbedWindow => {
+                    // In sich selbst geht es nie, dafür braucht es ein zweites.
+                    if flags % 8 == 0 {
+                        NtUserDestroyWindow(guest as u32);
+                        guest = window([0, 0, 50, 40], 0).map_or(0, u64::from);
+                    }
+                    &[[guest, good[11]][flags as usize / 8 % 2], good[11] * (flags % 2), flags / 2 % 2, own, flags / 4 % 2]
+                }
                 number::NyuQueryEmbedded => &[good[11], result],
                 number::NyuGiveKeys => &[good[11]],
                 number::NyuAskWindow => &[new(7), good[11], flags, own, flags % 64],

@@ -396,7 +396,9 @@ pub unsafe fn create(new: New) -> u64 {
             if style & WS_POPUP == 0 && !apart {
                 window.style |= WS_CAPTION;
             }
-            window.style |= WS_CLIPSIBLINGS;
+            if !apart {
+                window.style |= WS_CLIPSIBLINGS;
+            }
             // Für kurze Zeit gedachte Fenster wie Hinweise bekommen nie die Tastatur.
             let brief = class.style & CS_SAVEBITS != 0;
             let mut id = 0;
