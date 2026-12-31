@@ -1470,6 +1470,8 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 
 ### Rechner (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
+**Der Rechner ist am 31.12.2026 gebaut:** `os/windows/rechner`, Ansicht in `os/rechenblatt`, Rechenkern in `os/rechenwerk`. `os/blatt` hält Knöpfe, Felder und Menüs für alle weiteren Programme bereit. Offen: die Suche auf denselben Rechenkern umstellen, der Zusatzbeitrag der eigenen Krankenkasse, Sachsen, private Krankenversicherung und Minijobs beim Gehalt, und die Lohnsteuer 2027, sobald der amtliche Ablaufplan dafür endgültig ist. Bis dahin steht dabei, dass sie noch nach 2026 rechnet.
+
 Ein Taschenrechner, auf jedem NyuOS dabei.
 
 - **Standard:** Grundrechenarten, Prozent, Klammern und Speicher. Bedienbar mit Maus, Finger und Zahlenblock

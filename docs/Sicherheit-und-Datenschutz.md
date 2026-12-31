@@ -74,6 +74,8 @@ Von selbst holt NyuOS nur zwei Dinge aus dem Netz:
 - **Die Uhrzeit.** Dabei fragt es zuerst gesichert, damit niemand unterwegs die Antwort ändern kann.
 - **Listen zurückgezogener Zertifikate**, wenn ein Programm oder eine Webseite sich mit einem ausweist. So fällt ein gestohlener Ausweis auf. Nur wenn es keine Liste gibt, fragt NyuOS den Aussteller nach genau diesem Zertifikat.
 
+Der Rechner holt Währungskurse von der Europäischen Zentralbank, höchstens einmal am Tag und nur, wenn du Währungen umrechnest. Dein Betrag bleibt auf dem PC.
+
 Programme, die du startest, sprechen natürlich mit ihren eigenen Servern. Dafür ist die Firewall da.
 
 Geplant: Berichte über Abstürze. Sie bleiben aus, bis du sie einschaltest.

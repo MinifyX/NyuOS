@@ -74,6 +74,8 @@ NyuOS only fetches two things from the network on its own:
 - **The time.** It asks securely first, so that nobody can change the answer on the way.
 - **Lists of revoked certificates**, when a program or a website identifies itself with one. That way a stolen identity gets noticed. Only if there is no list, NyuOS asks the issuer about exactly this certificate.
 
+The calculator fetches exchange rates from the European Central Bank, once a day at most and only when you convert currencies. Your amount stays on the PC.
+
 Programs you start of course talk to their own servers. That is what the firewall is for.
 
 Planned: Crash reports. They stay off until you turn them on.

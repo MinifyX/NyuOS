@@ -75,7 +75,7 @@ Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 
 ## Was als Nächstes kommt
 
-Rechner, Bildschirmfoto und Malen sind entworfen, aber noch nicht gebaut. Der Editor ist fertig. Du kannst alle vier schon [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
+Editor und Rechner sind fertig. Bildschirmfoto und Malen sind entworfen, aber noch nicht gebaut. Du kannst alle vier schon [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
 
 ## Rechte
 
