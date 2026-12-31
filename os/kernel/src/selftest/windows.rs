@@ -810,7 +810,7 @@ fn service_orders() {
 
 /// Skripte und die kleinen Programme, die sie aufrufen, Zeile für Zeile wie beim echten `cmd.exe`
 pub fn scripts() {
-    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "crt"] {
+    for script in ["args", "echo1", "ende", "exit", "falsch2", "for", "gross", "lokal", "pfeife", "rechnen", "sprung", "struktur", "variablen", "verbinden", "wenn", "zusatz", "werkzeuge", "umfehler", "luecken", "register", "einlesen", "crt"] {
         run("pruefung", &format!("befehle-{script}"), 0);
     }
     // Gehört zur Verschlüsselung in `foreign`, dort würde die Zeit knapp.

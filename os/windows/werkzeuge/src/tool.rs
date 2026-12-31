@@ -82,7 +82,7 @@ pub const TOOLS: [(&str, fn(&[Word]) -> Work, &str); 18] = [
     ("net", services::net, "net start [DIENST]\r\nnet stop DIENST\r\nZeigt, startet oder beendet Dienste.\r\n\r\n\
         net use\r\nnet use [X: | *] \\\\RECHNER\\FREIGABE [KENNWORT | *] [/user:NAME] [/persistent:yes | no]\r\nnet use X: | \\\\RECHNER\\FREIGABE | * /delete [/y]\r\nnet view \\\\RECHNER\r\n\
         Verbindet Ordner auf anderen Rechnern, trennt sie oder zeigt, was es dort gibt. Ein Laufwerk ist nach dem Anmelden wieder da, außer mit /persistent:no."),
-    ("reg", registry::reg, "reg query SCHLÜSSEL [/v NAME | /ve] [/s]\r\nreg add SCHLÜSSEL [/v NAME | /ve] [/t ART] [/d INHALT] [/f]\r\nreg delete SCHLÜSSEL [/v NAME | /ve | /va] [/f]"),
+    ("reg", registry::reg, "reg query SCHLÜSSEL [/v NAME | /ve] [/s]\r\nreg add SCHLÜSSEL [/v NAME | /ve] [/t ART] [/d INHALT] [/f]\r\nreg delete SCHLÜSSEL [/v NAME | /ve | /va] [/f]\r\nreg import DATEI\r\nreg export SCHLÜSSEL DATEI [/y]"),
     ("sc", services::sc, "sc query | queryex [DIENST] [type= service | driver | all | own | share] [state= active | inactive | all] [group= GRUPPE]\r\n\
         sc create | config DIENST [binPath= PROGRAMM] [type= own | share] [start= auto | delayed-auto | demand | disabled] [error= normal | ignore | severe | critical]\r\n\
         \x20   [depend= DIENST/DIENST] [obj= KONTO] [DisplayName= NAME] [group= GRUPPE]\r\n\

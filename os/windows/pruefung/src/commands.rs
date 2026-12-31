@@ -35,7 +35,7 @@ macro_rules! scripts {
     };
 }
 const SCRIPTS: &[(&str, &[u8], &[u8], i32)] = scripts! {
-    "args" 3 "echo1" 0 "ende" 0 "exit" 4 "falsch2" 255 "for" 0 "gross" 0 "lokal" 0 "pfeife" 0 "rechnen" 0 "sprung" 7 "struktur" 0 "variablen" 0 "verbinden" 0 "wenn" 0 "zusatz" 0 "werkzeuge" 3 "umfehler" 0 "luecken" 0 "register" 5
+    "args" 3 "echo1" 0 "ende" 0 "exit" 4 "falsch2" 255 "for" 0 "gross" 0 "lokal" 0 "pfeife" 0 "rechnen" 0 "sprung" 7 "struktur" 0 "variablen" 0 "verbinden" 0 "wenn" 0 "zusatz" 0 "werkzeuge" 3 "umfehler" 0 "luecken" 0 "register" 5 "einlesen" 0
 };
 
 /// Startet eine Befehlszeile in diesem Ordner und liefert, was sie schreibt, und ihre Endzahl.
@@ -118,5 +118,17 @@ unsafe fn library() {
     let (text, code) = output("cmd /d /n /c rechte C:\\Windows", "C:\\", b"");
     assert!(code == 0 && text.starts_with(b"Besitzer: "), "{code} {}", String::from_utf8_lossy(&text));
     crate::variables::run();
+    // Installationen tragen so ohne Fenster ein. Ist etwas falsch, sagt das nur die Endzahl.
+    let mut buffer = [0u16; 300];
+    let used = GetTempPathW(300, buffer.as_mut_ptr()) as usize;
+    let file = format!("{}nyu eintrag.reg", String::from_utf16_lossy(&buffer[..used]));
+    for (value, wanted) in [("dword:5", 0), ("dword:zz", 1)] {
+        store(&file, format!("REGEDIT4\r\n[HKEY_CURRENT_USER\\Software\\NyuStill]\r\n\"a\"={value}\r\n").as_bytes());
+        let (_, code) = output(&format!("regedit /s \"{file}\""), "C:\\", b"");
+        assert!(code == wanted, "{value}: {code}");
+    }
+    let (text, code) = output(r"reg query HKCU\Software\NyuStill /v a", "C:\\", b"");
+    assert!(code == 0 && String::from_utf8_lossy(&text).contains("0x5"));
+    assert!(output(r"reg delete HKCU\Software\NyuStill /f", "C:\\", b"").1 == 0);
     say!("system und _popen: OK");
 }

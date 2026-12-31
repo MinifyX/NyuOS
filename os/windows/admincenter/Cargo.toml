@@ -26,6 +26,8 @@ ablauf = { path = "../../ablauf" }
 ablaufblatt = { path = "../../ablaufblatt" }
 laufblatt = { path = "../../laufblatt" }
 umgebungsblatt = { path = "../../umgebungsblatt" }
+eintragsblatt = { path = "../../eintragsblatt" }
+regwerk = { path = "../../regwerk" }
 
 [build-dependencies]
 grafik = { path = "../../grafik" }

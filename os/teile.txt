@@ -27,6 +27,6 @@ Einstellungen | 0.4 | windows/einstellungen
 Eingabezeile | 0.2 | windows/cmd
 Systemmonitor | 0.1 | windows/monitor
 Speicherplatz | 0.1 | windows/speicherplatz
-Admin Center | 0.3 | windows/admincenter regelblatt aufgabenblatt aufgaben laufblatt umgebungsblatt
+Admin Center | 0.3 | windows/admincenter regelblatt aufgabenblatt aufgaben laufblatt umgebungsblatt regwerk eintragsblatt
 Pakete | 0.2 | paket msi windows/msi windows/msiexec windows/pakete kernel/src/packages.rs
 Virenschutz | 0.1 | windows/virenschutz signaturen kernel/src/shield

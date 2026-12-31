@@ -9,6 +9,7 @@ use client as _; // Speicher und Panik
 #[path = "../../ssh/src/ask.rs"]
 mod ask;
 mod files;
+mod hive;
 mod lines;
 #[allow(dead_code)]
 #[path = "../../dienste/src/plan.rs"]

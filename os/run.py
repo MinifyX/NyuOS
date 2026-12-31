@@ -367,6 +367,10 @@ def associations(files):
         found[f"{classes}/.msc/="] = struct.pack("<I", 1) + "Nyu.Konsole\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Konsole/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
+        # Vor dem Eintragen zeigt es, was die Datei ändert.
+        found[f"{classes}/.reg/="] = struct.pack("<I", 1) + "Nyu.Registrierung\0".encode("utf-16-le")
+        found[f"{classes}/Nyu.Registrierung/shell/open/command/="] = (
+            struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
         found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf", "taskschd")}
     if "Programme/Einstellungen.exe" in files:
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
@@ -526,7 +530,7 @@ def build(selftest=False, measure=False):
     folder = cargo("player", "x86_64-pc-windows-msvc")
     files["Programme/Player.exe"] = (folder / "player.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
-    files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
+    files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = files["Windows/regedit.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")
     files["Programme/Dateien.exe"] = (folder / "dateien.exe").read_bytes()
     # Fremde Programme, unverändert. Herkunft siehe fremd/README.md.
@@ -868,11 +872,11 @@ SETTINGS_GUARD = 8
 PILL_DETECT = 640, 40
 SETTINGS_KEYS, KEYS_BOARD, KEYS_ADD, KEYS_DETECT, LAYOUT_FIND = (281, 256), (700, 154), (999, 552), (1008, 445), (700, 141)
 # Auf „Tastenkürzel“ zwei Tasten und die Knöpfe darunter, beim vollen Bildschirm die Auswahl, wo es gilt
-MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (1150, 122), (600, 122), (1001, 87)
-MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (788, 179), (513, 139), (767, 437), (903, 554)
-MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 330), (792, 387), (903, 552), (1010, 552)
+MAP_SCOPE, MAP_SCOPE_CONSOLE, MAP_RESET = (333, 163), (600, 122), (1001, 87)
+MAP_SCOPE_BELOW, MAP_BOTH, MAP_N, MAP_CHANGE_ABOVE = (925, 179), (513, 139), (767, 437), (903, 554)
+MAP_E, MAP_J, MAP_CHANGE, MAP_ASSIGN = (616, 370), (792, 427), (903, 592), (1010, 592)
 # Von dort zur Seite „Vorlage“, darauf macOS und „Umstellen“
-MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (944, 179), (700, 196), (1000, 640)
+MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (515, 219), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
 ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
@@ -1377,7 +1381,7 @@ def change_shortcuts(port, path):
     type_keys(port, "e i n s t e l l u n g e n spc m s slash s e t t i n g s shift+dot k e z b o a r d slash s h o r t c u t s ret")
     time.sleep(1.5)
     shot("seite")
-    mouse.move(616, 330)
+    mouse.move(*MAP_E)
     shot("name")
     type_keys(port, "meta_l+up")
     shot("breit")

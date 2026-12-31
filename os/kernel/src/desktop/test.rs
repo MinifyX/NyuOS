@@ -1614,6 +1614,7 @@ pub fn test_windows(rounds: i32) {
         news::start_over(d);
         d.set_bar(bar::Look::default());
         d.close_start();
+        d.close_plans();
         d.start.set(Vec::new());
         d.recolor(None);
         d.rescale(Scale::ONE).unwrap();

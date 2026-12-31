@@ -6,7 +6,7 @@ use alloc::{format, string::String, vec::Vec};
 /// So öffnet das Startmenü die Bereiche im Admin Center: `ms-settings:nyu-1000` ist der erste in `CENTER`.
 pub const CENTER_PAGES: usize = 1000;
 /// Die Bereiche dort: Name, andere Wörter dafür, was es dort gibt, Farbe und Befehlszeile
-pub const CENTER: [(&str, &str, &str, u32, &str); 9] = [
+pub const CENTER: [(&str, &str, &str, u32, &str); 10] = [
     ("Dienste", "services hintergrund starten beenden services.msc", "Was im Hintergrund läuft und wie es startet", 0x1597a5, "/dienste"),
     ("Aufgabenplaner", "aufgabenplanung task scheduler zeitplan aufgaben automatisch starten taskschd.msc", "Programme, die von selbst starten", 0xe5722b, "/aufgaben"),
     ("Automationen auf diesem PC", "automationen workflows verwalten", "Alle Automationen mit letztem Lauf und Rechten", 0xe0604a, "/automationen"),
@@ -16,6 +16,7 @@ pub const CENTER: [(&str, &str, &str, u32, &str); 9] = [
     ("Firewall-Regeln", "firewall port adresse regel blockieren erlauben erweitert wf.msc", "Eigene Regeln für Programme, Ports und Adressen", 0x1f9d76, "/firewall"),
     ("Umgebungsvariablen", "path pfad variablen environment umgebung java_home sysdm.cpl", "Eigene Variablen und der Suchpfad für Programme", 0x5aa86a, "/variablen"),
     ("Hosts-Datei", "hosts namen adresse dns umleiten sperren etc", "Welcher Name zu welcher Adresse führt", 0x8a5ce6, "/hosts"),
+    ("Registrierung", "registry regedit reg eintragen schlüssel werte", "Was eine .reg-Datei ändert, bevor sie es tut", 0x3f8f9f, "/registrierung"),
 ];
 /// Meint die Adresse einen Bereich im Admin Center? Das steht dann auf seiner Befehlszeile.
 pub fn center(address: &str) -> Option<&'static str> {

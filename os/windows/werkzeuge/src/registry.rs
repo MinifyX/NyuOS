@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `reg`: Registry ansehen und ändern. Was erlaubt ist, entscheidet der Kernel.
-use crate::{sys, tool::{fail, say, Word, Work}};
+use crate::{hive::Hive, sys, tool::{fail, say, Word, Work}};
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ptr::null_mut;
+use regwerk::Store;
 
 #[bridge::import]
 #[link(name = "advapi32", kind = "raw-dylib")]
@@ -89,10 +90,69 @@ fn agrees(question: &str) -> bool {
     sys::read_line().line().is_some_and(|line| matches!(line.trim().chars().next(), Some('j' | 'J' | 'y' | 'Y')))
 }
 
+/// `reg import DATEI`: Ist etwas falsch geschrieben, bleibt alles, wie es ist.
+fn import(rest: &[Word]) -> Work {
+    let [file] = rest else { return None };
+    let sheet = match sys::read_file(&file.text) {
+        Ok(data) => regwerk::read(&data),
+        Err(error) => return fail(&sys::message(error), 1),
+    };
+    let Some(sheet) = sheet else { return fail("Das ist keine Registrierungsdatei.", 1) };
+    if let Some((line, text)) = sheet.troubles.first() {
+        return fail(&format!("Zeile {}: {text} Nichts eingetragen.", line + 1), 1);
+    }
+    let errors: Vec<u32> = sheet.changes.iter().filter_map(|change| Hive.change(change).err()).collect();
+    match errors.first() {
+        Some(&error) => fail(&format!("{} von {} Änderungen gingen nicht. {}", errors.len(), sheet.changes.len(), sys::message(error)), 1),
+        None => {
+            say("Fertig.\r\n");
+            Some(0)
+        }
+    }
+}
+/// `reg export SCHLÜSSEL DATEI [/y]`
+fn export(rest: &[Word]) -> Work {
+    let (path, rest) = rest.split_first()?;
+    let (file, rest) = rest.split_first()?;
+    let force = rest.iter().any(|word| word.switch().as_deref() == Some("y"));
+    let Some((_, key, _)) = split(&path.text) else { return fail(ROOT, 1) };
+    match Hive.has(&key) {
+        Ok(true) => {}
+        Ok(false) => return fail(MISSING, 1),
+        Err(error) => return wrong(error),
+    }
+    if !force && sys::attributes(&file.text).is_some() && !agrees(&format!("{} überschreiben?", file.text)) {
+        // Ein Nein ist auch bei Windows kein Fehler.
+        return fail("Nichts geschrieben.", 0);
+    }
+    let mut all = Vec::new();
+    if let Err(error) = regwerk::dump(&Hive, &key, &mut all, usize::MAX) {
+        return wrong(error);
+    }
+    let bytes: Vec<u8> = [0xfeff].into_iter().chain(regwerk::write(all.iter()).encode_utf16()).flat_map(u16::to_le_bytes).collect();
+    let file = match sys::open(&file.text, sys::Open::Write) {
+        Ok(file) => file,
+        Err(error) => return fail(&sys::message(error), 1),
+    };
+    let done = sys::write_all(file, &bytes);
+    let error = sys::last_error();
+    sys::close(file);
+    if !done {
+        return fail(&sys::message(error), 1);
+    }
+    say("Fertig.\r\n");
+    Some(0)
+}
+const ROOT: &str = "So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.";
 pub fn reg(words: &[Word]) -> Work {
     let (action, rest) = words.split_first()?;
+    match &action.text.to_lowercase()[..] {
+        "import" => return import(rest),
+        "export" => return export(rest),
+        _ => {}
+    }
     let (path, rest) = rest.split_first()?;
-    let Some((root, shown, path)) = split(&path.text) else { return fail("So einen Schlüssel gibt es nicht. Vorn steht HKLM, HKCU, HKCR, HKU oder HKCC.", 1) };
+    let Some((root, shown, path)) = split(&path.text) else { return fail(ROOT, 1) };
     let (mut name, mut kind, mut data, mut force, mut below, mut all, mut view) = (None, None, None, false, false, false, 0);
     let mut separator = String::from("\\0");
     let mut rest = rest.iter();
@@ -198,7 +258,7 @@ pub fn reg(words: &[Word]) -> Work {
                 say("Fertig.\r\n");
                 Some(0)
             }
-            _ => fail("Von reg gehen query, add und delete.", 1),
+            _ => fail("Von reg gehen query, add, delete, import und export.", 1),
         }
     }
 }
