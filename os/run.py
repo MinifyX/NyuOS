@@ -335,13 +335,14 @@ def associations(files):
     for path, name, endings in (
             ("Programme/npp/notepad++.exe", "Text", "txt log ini cfg conf md xml json c h cpp hpp cs rs py js css html htm bat cmd ps1 "
              "sh yml yaml toml csv sql"),
+            ("Programme/Editor.exe", "Notiz", "txt log ini cfg conf md markdown xml json yml yaml toml csv ps1"),
             ("Programme/7zip/7zFM.exe", "Archiv", "7z zip rar gz tgz xz tar bz2 cab iso wim zst"),
             ("Programme/Fotos.exe", "Bild", "jpg jpeg jpe jfif png")):
         if path not in files:
             continue
         def value(key, text):
             found[f"{classes}/{key}/="] = struct.pack("<I", 1) + (text + "\0").encode("utf-16-le")
-        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos"}[name]
+        shown = {"Text": "Notepad++", "Archiv": "7-Zip", "Bild": "Fotos", "Notiz": "Editor"}[name]
         command = '"C:\\' + path.replace("/", "\\") + '" "%1"'
         value(f"Nyu.{name}/shell/open/command", command)
         # Damit steht es auch unter "Öffnen mit".
@@ -349,7 +350,9 @@ def associations(files):
         value(f"{program}/shell/open/command", command)
         found[f"{classes}/{program}/=FriendlyAppName"] = struct.pack("<I", 1) + (shown + "\0").encode("utf-16-le")
         for ending in endings.split():
-            value(f".{ending}", f"Nyu.{name}")
+            # Steht dort schon ein anderes Programm, bleibt es dabei.
+            if f"{classes}/.{ending}/=" not in found:
+                value(f".{ending}", f"Nyu.{name}")
             # Für alles andere schlagen die Einstellungen es nicht vor.
             found[f"{classes}/{program}/SupportedTypes/=.{ending}"] = struct.pack("<I", 1) + "\0".encode("utf-16-le")
     if "Programme/Dateien.exe" in files:
@@ -501,6 +504,9 @@ def build(selftest=False, measure=False):
     files["Programme/Uhr.exe"] = (folder / "uhr.exe").read_bytes()
     files["Programme/Wohlbefinden.exe"] = (folder / "wohlbefinden.exe").read_bytes()
     files["Programme/Klang bearbeiten.exe"] = (folder / "klangbearbeiten.exe").read_bytes()
+    folder = cargo("editor", "x86_64-pc-windows-msvc")
+    # Viele Programme rufen „notepad“ mit einer Datei auf.
+    files |= {name: (folder / "editor.exe").read_bytes() for name in ("Programme/Editor.exe", "Windows/notepad.exe", "Windows/System32/notepad.exe", "Windows/SysWOW64/notepad.exe")}
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
     files["Programme/Admin Center.exe"] = files["Windows/System32/eventvwr.exe"] = (folder / "admincenter.exe").read_bytes()
     folder = cargo("dateien", "x86_64-pc-windows-msvc")
@@ -606,12 +612,13 @@ def keep(old, files, shipped):
     return {name: content for name, content in old.items() if name.startswith(own) or name.lower() not in ours}
 
 
-def make_disk(path, files, selftest=False, room=2):
-    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien."""
+def make_disk(path, files, selftest=False, room=2, samples=True):
+    """Laufwerk C: alles aus dem Ordner disk, dazu Programme und beim Testen Testdateien. Ohne `samples` fehlen die, dann passt es
+    auch in wenig Arbeitsspeicher."""
     files = files | {file.relative_to(ROOT / "disk").as_posix(): file.read_bytes()
                      for file in sorted((ROOT / "disk").rglob("*"))
                      if file.is_file() and file.name != ".DS_Store" and not file.name.startswith("._")}
-    if selftest:
+    if selftest and samples:
         def pattern(size):
             words = (i * 0x9E3779B1 & 0xFFFFFFFF for i in range(size // 4 + 1))
             return b"".join(word.to_bytes(4, "little") for word in words)[:size]
@@ -1820,7 +1827,7 @@ def test(names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
     if "usb" in names:
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
-        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True)
+        make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True, samples=False)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
     broken_sector = places["Test/defekt.bin"] + 9
     # Deutlich unter der halben Zahl der Threads: Zwei davon teilen sich einen echten Kern, und auf dem Rechner läuft noch anderes.

@@ -2,7 +2,7 @@
 //! Die Leiste als Dock: in der Mitte Start, Programme und Papierkorb, die Uhr auf einer eigenen Fläche in der Ecke. Unter der Maus wachsen die Symbole.
 //!
 //! Gerechnet wird entlang der Leiste und in der Tiefe, von ihrem äußeren Rand nach innen. So gilt für alle vier Kanten dasselbe.
-use super::{bar::{COUNT_AWAY, COUNT_GAP}, news::COUNT, paint::{cut, plate, TITLE_SIZE}, *};
+use super::{bar::{COUNT_AWAY, COUNT_GAP}, news::COUNT, paint::{cut, plate, shadow, TITLE_SIZE}, *};
 use alloc::{boxed::Box, collections::BTreeMap, vec};
 use grafik::{around, motion::{placed, Curve, HOP, WHOLE}, pane::Inks, sign::{self, drawn, sign, LENS}, Canvas, Color, BOLD, NORMAL, TURN};
 use nt::option::*;
@@ -26,6 +26,9 @@ const PICTURE: i32 = 128;
 const RECENT: usize = 3;
 /// Ein Fenster auf dem Weg in sein Symbol: Dauer, Größe und Deckkraft am Ende
 const FLIGHT: u64 = 230 * MILLISECOND;
+/// So lange wächst oder schrumpft ein Fenster an seinen neuen Platz, und so lange geht danach das alte Bild in das neue über.
+const GLIDE: u64 = 240 * MILLISECOND;
+const BLEND: u64 = 110 * MILLISECOND;
 const SMALL: i32 = WHOLE * 8 / 100;
 const PALE: i32 = 64;
 
@@ -105,6 +108,10 @@ pub struct Flight {
     frame: Rect,
     /// Mitte des Symbols
     goal: (i32, i32),
+    /// Bleibt es offen und wird nur größer oder kleiner, liegt hier sein neuer Platz, siehe `glide`.
+    place: Option<Rect>,
+    /// Deckkraft beim Übergang in das neue Bild
+    left: i32,
 }
 #[derive(Default)]
 pub struct Row {
@@ -543,12 +550,55 @@ impl Desktop {
         MISSING.lock().clear();
     }
 
-    /// Ein Fenster fliegt ins Dock oder kommt von dort. `into` ruft es, solange es noch zu sehen ist.
+    fn may_fly(&self, window: &Window) -> bool {
+        !self.is_calm() && window.has(CAPTION) && window.parent == 0 && !window.away && self.lock.is_none()
+    }
+    /// Ein offenes Fenster bekommt in `work` einen anderen Platz und wächst oder schrumpft dorthin. Für Klicks und Tasten ist es sofort da.
+    pub fn glide<T>(&mut self, id: u32, work: impl FnOnce(&mut Self) -> T) -> T {
+        let Some(window) = self.find(id).filter(|w| w.is_shown() && self.may_fly(w)) else { return work(self) };
+        let before = window.frame;
+        // Kehrt es um, geht es dort weiter, wo es gerade ist.
+        let old = self.row.flights.iter().position(|flight| flight.id == id && flight.place.is_some() && flight.now < WHOLE);
+        let old = old.map(|at| self.row.flights.remove(at));
+        self.end_flight(id);
+        let (start, picture) = match old {
+            Some(flight) => {
+                self.damage(Self::flight_area(&flight));
+                (near(Self::flight_spot(&flight).0), Some(flight.picture))
+            }
+            None => (before, self.window_picture(id)),
+        };
+        let done = work(self);
+        let place = self.find(id).filter(|w| w.is_shown()).map(|w| w.frame);
+        let (Some(place), Some(picture)) = (place.filter(|place| *place != start), picture) else {
+            self.land(id);
+            return done;
+        };
+        if let Some(window) = self.window(id) {
+            window.flying = true;
+        }
+        let flight = Flight { id, into: false, since: time::now(), from: 0, now: 0, picture, frame: start, goal: (0, 0), place: Some(place), left: 255 };
+        self.damage(Self::flight_area(&flight));
+        self.row.flights.push(flight);
+        done
+    }
+    /// Sein Platz hat sich noch einmal geändert, dahin zeigt das Bild nicht mehr.
+    pub fn drop_glide(&mut self, id: u32) {
+        if self.row.flights.iter().any(|flight| flight.id == id && flight.place.is_some()) {
+            self.end_flight(id);
+        }
+    }
+    /// Ein Fenster fliegt zu seinem Symbol in Leiste oder Dock oder kommt von dort. `into` ruft es, solange es noch zu sehen ist.
     pub fn begin_flight(&mut self, id: u32, work: impl FnOnce(&mut Self)) {
         let into = self.find(id).is_some_and(Window::is_shown);
-        let Some(window) = self.find(id).filter(|w| self.has_dock() && !self.is_calm() && w.has(CAPTION) && w.parent == 0 && !w.away && self.lock.is_none()) else { return work(self) };
+        let Some(window) = self.find(id).filter(|w| self.may_fly(w)) else { return work(self) };
         let at = self.screen_of(&window.frame);
+        self.drop_glide(id);
         let goal = |own: &Self| {
+            if !own.has_dock() {
+                let slot = own.slots_on(at).1.into_iter().find(|slot| slot.0 == id)?.1;
+                return Some(((slot.left + slot.right) / 2, (slot.top + slot.bottom) / 2));
+            }
             let cells = own.plan_with(at, Zoom::default()).cells;
             let cell = cells.iter().rfind(|cell| cell.windows.contains(&id))?;
             let area = near(own.icon_spot(at, cell, 0));
@@ -573,7 +623,7 @@ impl Desktop {
         window.flying = !into;
         let frame = window.frame;
         self.take_guests_along(id);
-        let flight = Flight { id, into, since: time::now(), from: now, now, picture, frame, goal };
+        let flight = Flight { id, into, since: time::now(), from: now, now, picture, frame, goal, place: None, left: 255 };
         self.damage(Self::flight_area(&flight));
         self.row.flights.push(flight);
     }
@@ -600,6 +650,11 @@ impl Desktop {
     }
     fn flight_spot(flight: &Flight) -> ([i32; 4], i32) {
         let part = |from: i32, to: i32| from + (i64::from(to - from) * i64::from(flight.now) / i64::from(WHOLE)) as i32;
+        if let Some(place) = flight.place {
+            let edge = |from: i32, to: i32| part(from * 256, to * 256);
+            let frame = flight.frame;
+            return ([edge(frame.left, place.left), edge(frame.top, place.top), edge(frame.right, place.right), edge(frame.bottom, place.bottom)], flight.left);
+        }
         let (frame, scale) = (flight.frame, part(WHOLE, SMALL));
         let (x, y) = (part((frame.left + frame.right) * 128, flight.goal.0 * 256), part((frame.top + frame.bottom) * 128, flight.goal.1 * 256));
         let half = |length: i32| (i64::from(length) * 128 * i64::from(scale) / i64::from(WHOLE)) as i32;
@@ -607,13 +662,31 @@ impl Desktop {
         ([x - width, y - height, x + width, y + height], part(255, PALE))
     }
     fn flight_area(flight: &Flight) -> Rect {
-        near(Self::flight_spot(flight).0).grown(2)
+        near(Self::flight_spot(flight).0).grown(if flight.place.is_some() { SHADOW + 2 } else { 2 })
     }
-    fn animate_flights(&mut self) -> Option<u64> {
+    pub fn animate_flights(&mut self) -> Option<u64> {
         let now = time::now();
         for i in (0..self.row.flights.len()).rev() {
             let flight = &mut self.row.flights[i];
             let before = Self::flight_area(flight);
+            if flight.place.is_some() {
+                let (gone, landed) = (now.saturating_sub(flight.since), flight.now == WHOLE);
+                flight.now = Curve([160, 1000, 300, 1000]).at((gone.min(GLIDE) * WHOLE as u64 / GLIDE) as i32);
+                if gone >= GLIDE {
+                    // Jetzt steht das echte Fenster da, das alte Bild verblasst darüber.
+                    flight.now = WHOLE;
+                    flight.left = 255 - ((gone - GLIDE).min(BLEND) * 255 / BLEND) as i32;
+                }
+                let (id, area, done) = (flight.id, before.join(&Self::flight_area(flight)), flight.left == 0);
+                if flight.now == WHOLE && !landed {
+                    self.land(id);
+                }
+                self.damage(area);
+                if done {
+                    self.row.flights.remove(i);
+                }
+                continue;
+            }
             let (curve, to) = if flight.into { (Curve([500, 0, 800, 400]), WHOLE) } else { (Curve([200, 900, 300, 1000]), 0) };
             let gone = (now - flight.since).min(FLIGHT);
             flight.now = flight.from + (to - flight.from) * curve.at((gone * WHOLE as u64 / FLIGHT) as i32) / WHOLE;
@@ -626,9 +699,16 @@ impl Desktop {
         }
         (!self.row.flights.is_empty()).then_some(now + SECOND / 120)
     }
+    #[cfg(feature = "selftest")]
+    pub fn age_flights(&mut self) {
+        self.row.flights.iter_mut().for_each(|flight| flight.since -= GLIDE / 12);
+    }
     pub fn flights_into(&self, canvas: &mut Canvas) {
         for flight in &self.row.flights {
             let ([left, top, right, bottom], alpha) = Self::flight_spot(flight);
+            if flight.place.is_some() && flight.now < WHOLE {
+                shadow(canvas, near([left, top, right, bottom]), WINDOW_RADIUS, 72);
+            }
             let real = |place: i32| self.fine(place);
             placed(canvas, &flight.picture, [real(left), real(top), real(right) - real(left), real(bottom) - real(top)], alpha as u32, |color| color);
         }

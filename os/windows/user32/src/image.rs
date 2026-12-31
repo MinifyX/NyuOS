@@ -232,6 +232,11 @@ pub unsafe fn load_cursor(module: u64, name: u64) -> u64 {
 pub fn is_cursor(handle: u64) -> bool {
     ICONS.lock().contains_key(&handle)
 }
+/// Ganz leer: So blenden Programme den Zeiger aus, Firefox zum Beispiel beim Tippen.
+/// Zeiger, die nur Farben umkehren, sind auch durchsichtig, haben aber Farbwerte und bleiben zu sehen.
+pub fn is_blank(handle: u64) -> bool {
+    ICONS.lock().get(&handle).is_some_and(|icon| icon.pixels.iter().all(|&pixel| pixel == 0))
+}
 
 #[bridge::export]
 pub extern "system" fn DestroyIcon(handle: u64) -> i32 {
@@ -388,7 +393,7 @@ unsafe fn from_bits(size: (i32, i32), bits: u32, mask: *const u8, color: *const 
                     u32::from_le_bytes([at.read(), at.add(1).read(), at.add(2).read(), 0])
                 }
             };
-            pixels.push(if bit(mask, x, y) { 0 } else { 0xff00_0000 | shown });
+            pixels.push(if bit(mask, x, y) { shown } else { 0xff00_0000 | shown });
         }
     }
     add(Icon { width, height, pixels, hot, source: None, fine: None })

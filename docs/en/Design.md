@@ -59,7 +59,7 @@ Motion answers something a person did, or shows that the system is waiting.
 ## Usable for everyone
 
 - Text has a contrast of at least 4.5:1, borders of inputs at least 3:1.
-- Everything also works with the keyboard, and the focus is always visible.
+- Everything also works with the keyboard, and the focus is always visible. Two drops in the user's color or in pink and blue, one above and one below the text cursor, show where you are typing.
 - Color never says anything on its own.
 
 The benchmark is WCAG 2.2 AA. NyuOS doesn't meet all of it yet, for example there is no screen reader.
@@ -72,6 +72,10 @@ Short and direct. Buttons are named after what they do.
 - A choice tells what it does without an explanation: "Erkennbar" (recognizable) and "Unerkannt" (unrecognized), not "real" and "random".
 - Choices next to each other have at most 12 characters each. So they never wrap and always keep their size.
 - An error says what is wrong and what you can do about it. The error code is under "Mehr anzeigen" (show more) and can be copied.
+
+## What comes next
+
+A calculator, a screenshot tool and a paint program are designed but not built yet, the text editor is done. You can already [try all four as a page](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html) (in German): download it and open it in your browser.
 
 ## Rights
 

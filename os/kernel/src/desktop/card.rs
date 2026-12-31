@@ -256,6 +256,7 @@ impl Desktop {
         parts.extend(own.into_iter().chain(popups).filter(|area| !area.is_empty()).map(|area| area.grown(SHADOW)));
         parts.extend(self.motions.iter().flatten().map(motion::Motion::reach));
         parts.push(self.start.ring.area(self.ring_middle(self.dock.here)));
+        parts.extend(self.caret.drops.map(|drops| drops.area()));
         parts.extend(self.carried_area().map(|area| self.scale.around(&area)));
         parts
     }

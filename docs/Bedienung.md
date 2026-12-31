@@ -54,6 +54,8 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 
 Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Programme offen, fragt NyuOS nach.
 
+Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt beim Öffnen von dort zurück. Beim Vergrößern und beim Anordnen am Rand gleitet es an seinen neuen Platz. Wer es ruhiger mag, stellt unter „Bedienungshilfen“ weniger Bewegung ein.
+
 ## Tastenkürzel
 
 „Start“ ist die Starttaste. Auf den meisten Tastaturen ist das die Taste mit dem Windows-Logo, bei Apple ist es ⌘.
@@ -194,11 +196,14 @@ NyuOS merkt sich je Laufwerk, wie schnell es war. Das bleibt auf deinem PC, Date
 
 - **Dateien:** Die Startseite zeigt Laufwerke mit freiem Platz, zuletzt Benutztes und deine Favoriten, Alt + Pos1 bringt dich dorthin zurück. Links stehen angeheftete Ordner und der Papierkorb. Packt ZIP-Archive ein und aus und macht den letzten Schritt rückgängig. Soll sich NyuOS keine Dateien merken, schaltest du „Zuletzt benutzt“ mit einem Rechtsklick auf der Startseite aus, oder in den Einstellungen unter „Datenschutz & Sicherheit“. Bilder und Texte zeigt es in einer Vorschau.
 - **Fotos:** Zeigt deine Bilder nach Zeit und in Alben. Beim Bearbeiten bleibt das Original, wie es ist. Knöpfe und Auswahl nehmen deine Akzentfarbe an, ebenso in „Uhr“, „Wohlbefinden“ und „Klang bearbeiten“.
+- **Editor:** Öffnet Texte und Markdown, jede Datei in einem eigenen Tab. Was du noch nicht gespeichert hast, ist nach dem Schließen wieder da. Beim Suchen setzt du Muster aus Bausteinen zusammen, etwa „Zahl“ oder „Datum“, und siehst vor dem Ersetzen jede Stelle vorher und nachher. Bei Markdown gibt es daneben eine Vorschau. „notepad“ öffnet ihn auch.
 - **Systemmonitor:** Laufende Apps, Prozesse, Dienste, Netzwerk, Autostart und ein Verlauf. Hier beendest du Programme oder hältst sie an.
 - **Programm auswählen:** Ob Standardprogramm, KI-Agent oder erlaubtes Programm, du suchst es aus einer Liste mit Namen und Symbol. Fehlt es dort, nimmst du unten „Datei auswählen …“.
 - **Speicherplatz:** Zeigt, was den Platz auf dem Laufwerk belegt, nach Ordnern, nach Art und nach Größe. „Aufräumen“ löscht alte temporäre Dateien und den alten Papierkorb, auf Wunsch auch den Zwischenspeicher der Browser und alte Setups. **Das löscht endgültig**, schau die Auswahl also vorher durch.
 - **Admin Center:** Übersicht, Dienste, Ereignisse, Geräte-Manager und Benutzer. Anschauen darfst du alles, Änderungen fragen nach.
 - **Einstellungen:** Aussehen, Bildschirm, Ton, Tastatur, Konto, Speicher, Netzwerk, Datum und Uhrzeit, Energie, Bedienungshilfen, Standardprogramme, Datenschutz und Sicherheit.
+
+**Wo schreibe ich gerade?** Zwei kleine Tropfen in deiner Akzentfarbe, ohne eigene Farbe in Rosa und Blau, zeigen von oben und unten auf den Schreibstrich, in den Programmen von NyuOS und in Firefox. Stören sie dich, schaltest du sie unter „Bedienungshilfen“, „Schreibstelle zeigen“ aus.
 
 Unter „Netzwerk“, „Adapter“ trägst du bei Bedarf eine eigene IPv4-Adresse ein. Antwortet das Gateway nicht, gelten nach 15 Sekunden wieder die alten Werte.
 

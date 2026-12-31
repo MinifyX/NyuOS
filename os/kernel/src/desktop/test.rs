@@ -321,6 +321,7 @@ fn arranged(id: u32, sides: [u32; 2]) {
         assert_eq!(d.stale(&all), None, "{sides:?}");
         // Jeder zeigt seinen eigenen Hintergrund, von der ersten Zeile an.
         d.minimize(id);
+        d.end_flights();
         d.to(5, 5);
         d.compose(&all);
         for at in 1..3 {
@@ -524,6 +525,7 @@ pub fn test_screens() {
             d.set_bar(bar::Look::default());
             // Gezeichnet kommt überall genau der Hintergrund dieses Bildschirms heraus.
             d.minimize(id);
+            d.end_flights();
             d.to(5, 5);
             d.dirty.clear();
             d.compose(&d.all());
@@ -1516,6 +1518,7 @@ pub fn test_windows(rounds: i32) {
     test_start(a, &messages);
     test_carry();
     test_hosted();
+    caret::test(THREAD, a);
     test_spy(a);
     test_many();
     test_opacity();
@@ -1698,10 +1701,13 @@ pub fn test_windows(rounds: i32) {
         d.start.set(Vec::new());
         d.recolor(None);
         d.rescale(Scale::ONE).unwrap();
+        d.minimize(1);
         d.maximize(1, false);
         d.restore(1);
         d.set_frame(1, console).unwrap();
         d.activate(1);
+        // Sonst fliegt das Fenster noch herein, und unten ist es nicht zu sehen.
+        d.end_flights();
         d.paint();
         assert!(d.frame(1) == console && d.active == 1);
     });

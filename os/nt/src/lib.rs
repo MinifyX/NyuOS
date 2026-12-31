@@ -460,6 +460,7 @@ macro_rules! syscalls {
             202 NyuChangePackage;
             203 NyuReadSound;
             204 NyuMicrophone;
+            205 NyuCaret;
             206 NyuEmbedWindow;
             207 NyuQueryEmbedded;
             208 NyuGiveKeys;
@@ -495,6 +496,18 @@ macro_rules! names {
 /// Namen in der Reihenfolge ihrer Nummern
 pub const CALL_NAMES: &[&str] = syscalls!(names);
 pub const SYSCALLS: u32 = CALL_NAMES.len() as u32;
+/// Ohne Lücke, sonst zählt `SYSCALLS` zu wenig, und die letzten Aufrufe gibt es nicht.
+const _: () = {
+    macro_rules! in_order {
+        ($($number:literal $name:ident;)*) => { &[$($number),*] };
+    }
+    let numbers: &[u32] = syscalls!(in_order);
+    let mut at = 0;
+    while at < numbers.len() {
+        assert!(numbers[at] == at as u32, "Die Nummern der Systemaufrufe haben eine Lücke");
+        at += 1;
+    }
+};
 
 /// Handles, die immer den eigenen Prozess und den eigenen Thread meinen.
 pub const CURRENT_PROCESS: u64 = -1i64 as u64;

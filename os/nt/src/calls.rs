@@ -35,6 +35,8 @@ macro_rules! calls {
             /// Hängt ein Bild an den Zeiger, solange dieses Fenster die Maus mit gedrückter linker Taste festhält. `size`: Breite, Höhe und
             /// die Ecke ab dem Zeiger, alles in echten Punkten. Jeder Punkt wie bei `PER_PIXEL`. Ohne `pixels` ist es wieder weg.
             pub fn NyuSetCarried(window: u32, pixels: *const u32, size: *const [i32; 4]) -> $crate::Status;
+            /// Hier wird in diesem Fenster gerade geschrieben: der Schreibstrich, gezählt ab der Ecke des Inhalts. Ohne `line` nirgends.
+            pub fn NyuCaret(window: u32, line: *const [i32; 4]) -> $crate::Status;
             pub fn NtDuplicateObject(from: u64, handle: u64, to: u64, target: *mut u64, access: u32,
                 attributes: u32, options: u32) -> $crate::Status;
             pub fn NtQuerySystemTime(time: *mut u64) -> $crate::Status;

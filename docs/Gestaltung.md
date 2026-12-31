@@ -59,7 +59,7 @@ Eine Bewegung antwortet auf etwas, das jemand getan hat, oder zeigt, dass gewart
 ## Für alle bedienbar
 
 - Text hat mindestens einen Kontrast von 4,5:1, Ränder von Eingaben mindestens 3:1.
-- Alles geht auch mit der Tastatur, und der Fokus ist immer zu sehen.
+- Alles geht auch mit der Tastatur, und der Fokus ist immer zu sehen. Wo geschrieben wird, zeigen zwei Tropfen in der eigenen Farbe oder in Rosa und Blau, einer über und einer unter dem Strich.
 - Farbe sagt nie allein etwas aus.
 
 Der Maßstab ist WCAG 2.2 AA. Noch hält NyuOS nicht alles davon ein, zum Beispiel fehlt das Vorlesen.
@@ -72,6 +72,10 @@ Kurz und direkt, mit Du. Knöpfe heißen nach dem, was sie tun.
 - Eine Auswahl sagt ohne Erklärung, was sie bewirkt: „Erkennbar“ und „Unerkannt“, nicht „Echt“ und „Zufällig“.
 - Eine Auswahl nebeneinander hat höchstens 12 Zeichen je Wahl. So bricht sie nie um und bleibt immer gleich groß.
 - Ein Fehler sagt, was los ist und was man tun kann. Der Fehlercode steht unter „Mehr anzeigen“ und lässt sich kopieren.
+
+## Was als Nächstes kommt
+
+Rechner, Bildschirmfoto und Malen sind entworfen, aber noch nicht gebaut. Der Editor ist fertig. Du kannst alle vier schon [als Seite ausprobieren](https://github.com/MinifyX/NyuOS-Design/blob/main/entwuerfe/2026-12-30/neue-apps-ausprobieren.html): herunterladen und im Browser öffnen.
 
 ## Rechte
 
