@@ -628,6 +628,10 @@ impl State {
                         return match self.boards[at].find(id).map(|item| &item.kind) {
                             // Ein Bild oder eine Datei geht auf, die Unterschrift ändert ein Klick darauf.
                             Some(Kind::Picture(_, file) | Kind::File(_, file, _)) if !self.on_text(id, world) => self.jobs.push(Job::Open(file.clone())),
+                            // Auch in einem Bereich legt er einen Zettel hin. Den Namen ändert er nur auf dem Namen.
+                            Some(Kind::Area(_)) if !self.on_text(id, world) => {
+                                self.fresh = self.note(world.0 - 20, world.1 - 20, 220, "").inspect(|&id| self.write(Target::Item(id), "", false)).is_some();
+                            }
                             _ => self.edit(id),
                         };
                     }
