@@ -18,7 +18,7 @@ It does the following, in order:
 
 If something is wrong, "Startfehler:" (boot error:) appears with the reason and the PC halts. This happens, for example, if the CPU cannot protect data from being executed.
 
-If you hold the T key during boot, you see the kernel messages instead of the splash screen.
+Press T a few times once "NyuOS wird geladen" appears and you see the kernel messages instead of the splash screen.
 
 ## What is handed over
 
