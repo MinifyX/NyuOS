@@ -1769,9 +1769,9 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
 - **Entwurf:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/widgets*.png`, zum Ausprobieren `neue-apps-ausprobieren.html#zuhause`) und ist **freigegeben (Mini, 31.12.2026)**. Dabei gilt: Die Diagramme bleiben genau so. Helligkeit, Rollladen und Lautstärke sind breite Balken mit demselben Wasser und derselben Linse wie unsere Regler, in der Farbe des Widgets. Beim Schalten breitet sich die Farbe vom Knopf aus, der Knopf zieht sich und schwingt kurz nach
 - **Reihenfolge:** erst die Karten selbst mit Uhr, Wetter und Musik (6.14), dann Home Assistant darauf
 
-### Ideenfläche (Wunsch vom 30.12.2026)
+### Spark, die Ideenfläche (Wunsch vom 30.12.2026)
 
-Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Der Name ist noch offen, Arbeitsname „Space“.
+Eine eigene App für alles, was einem gerade einfällt. Kein Notizbuch mit Seiten, sondern eine freie Fläche, auf der man Dinge ablegt, verschiebt und verbindet. Sie heißt **Spark** (Mini, 31.12.2026), vorher „Ideen“. Die Suche findet sie auch unter Canvas, Ideen, Notizen, Kurznotizen, Whiteboard und Pinnwand. Was schon unter „Dokumente\Ideen“ liegt, bleibt erhalten.
 
 - **Entwurf:** liegt seit dem 30.12.2026 im Design-Repo (`entwuerfe/2026-12-30/ideenflaeche*.png`) und ist **freigegeben**, genau so bauen. Schnelles Festhalten: **Starttaste+Umschalt+N** (Mini, 30.12.2026)
 - **Kurz festhalten:** ein Tastenkürzel öffnet von überall ein kleines Feld. Tippen, einfügen oder hineinziehen, Eingabetaste, weg. Es landet im Eingang der Fläche.
@@ -1870,6 +1870,7 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 
 **AU3: Automationen im Admin Center, fertig am 31.12.2026:** alle auf einem Blick mit letztem Lauf, Fehlern und Rechten, für alle Konten auf dem PC. Ein- und ausschalten geht dort, gebaut wird in der App. Was eine Automation darf, erlaubt weiter nur, wem sie gehört.
 
+- **Node-RED (Mini, 31.12.2026: „das können wir nehmen“):** steht unter Apache-2.0 und passt gut zu Home Assistant. Es braucht Node.js auf NyuOS und läuft als eigener Prozess. Bis Node.js läuft, bleiben die eigenen Automationen, und der freigegebene Entwurf gilt weiter
 - **Lizenz:** n8n steht unter der „Sustainable Use License“ und ist damit nicht frei. Wir übernehmen nur die Idee, keinen Code. Abläufe aus n8n einlesen (JSON) wäre schön, soweit es den Baustein hier gibt. Was fehlt, wird beim Einlesen gezeigt
 - **Einfaches aus n8n soll hier auch gehen (Mini, 31.12.2026):** Wir schauen uns an, was die einfachen Bausteine tun, und bauen sie selbst nach, so wie bei Windows. Zuerst Zeitplan, Webhook, HTTP-Anfrage, Wenn/Sonst, Auswahl, Zusammenführen, Warten, Felder setzen, Filtern, Sortieren, Schleife, Dateien, Mail und Feeds. Dazu kommen die einfachen Ausdrücke in `{{ }}`. Grundlage sind die öffentliche Anleitung, exportierte Abläufe und das Verhalten, nie der Quellcode von n8n. Zugangsdaten stehen in einem Export nicht drin, danach fragt NyuOS beim Einlesen
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
@@ -4099,7 +4100,7 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
-**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht „Heißt unter Windows Task-Manager“. Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
+**Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
 
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
@@ -5358,7 +5359,26 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
 - **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
 - **Name: Cove** (Mini, 31.12.2026), also eine kleine geschützte Bucht. Vor der Veröffentlichung noch prüfen, ob er frei ist. „Harbor“ ging nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Wer „Hyper-V“ sucht, findet Cove
-- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm, VC4 Schnittstelle von Docker, VC5 Bereiche in VMs
+- **Entwurf:** `entwuerfe/2026-12-31/cove*.png` in NyuOS-Design, mit Minis Wünschen vom 31.12.2026. Prüfpunkte, Netze-Bild, gemeinsamer Ordner und Übersicht gefallen, die Freigabe des Ganzen steht noch aus
+- **Zahlen erklären sich selbst:** Türkis ist gerade benutzt, Grau ist zugeteilt und noch frei. Das steht als Legende dabei. Kerne und Speicher lassen sich ziehen oder eintippen, auch „512 MB“
+- **Bildschirm einer VM:** in Cove, in einem eigenen Fenster oder als Vollbild auf dem ganzen Bildschirm. Im Vollbild zeigt die Maus am oberen Rand eine Leiste. Fenster zu heißt nur Fenster zu, die VM läuft weiter
+- **Ausschalten in zwei Stufen:** „Herunterfahren“ beendet sauber, über den Gastdienst oder sonst über ACPI. „Sofort ausschalten“ ist wie Stecker ziehen und fragt vorher nach
+- **Prüfpunkte** bekommen beim Anlegen einen Namen und lassen sich jederzeit umbenennen
+- **USB:** Jedes Gerät wird einzeln ausgewählt, ab Werk ist keins dabei. Ein durchgereichtes Gerät gehört nur der VM, bis man es zurückholt. Die einzige Tastatur und Maus bleiben am PC
+- **Gastdienste:** Cove spricht mit dem [Gastdienst von QEMU](https://www.qemu.org/docs/master/interop/qemu-ga-ref.html): herunterfahren, Uhr stellen und Laufwerke kurz einfrieren, damit Prüfpunkte sauber sind. Bei Windows kommen die virtio-Treiber dazu. Beim Installieren aus einer Windows-ISO richtet Cove beides von selbst mit ein, abwählbar
+  - **Lizenz:** Die Treiber stehen unter einer [freien Lizenz nach Art von BSD](https://raw.githubusercontent.com/virtio-win/kvm-guest-drivers-windows/master/LICENSE), der Gastdienst wird als eigenes Paket geführt, seine Lizenz vor dem Beilegen am Quelltext prüfen
+  - **Unterschrift:** Die öffentlichen Treiber sind [für Windows 10 und neuer von Microsoft bestätigt, aber nicht WHQL-geprüft](https://github.com/virtio-win/virtio-win-pkg-scripts/blob/master/README.md). Ältere sind nur testsigniert, mit Secure Boot laden sie eventuell nicht. Ausprobieren, bevor wir es versprechen
+- **Neue VM:** ein fertiges Linux laden (Debian, Ubuntu, Fedora, Arch, Alpine), eine Datei auswählen (ISO, VHDX, QCOW2, VMDK) oder aus einer Vorlage. Windows lädt Cove nicht, die ISO und die Lizenz bringt man selbst mit (Mini, 31.12.2026)
+- **Vorlagen (Golden Images):** Aus einer eingerichteten VM wird eine Vorlage, daraus entstehen in Sekunden neue. Jede bekommt eigenen Namen, eigene Kennung und eigene Schlüssel, bei Windows über Sysprep. Gleiche Daten liegen nur einmal auf dem Laufwerk, die Vorlage selbst ändert sich nie. Dateien darin prüft der Mensch, Cove kann Persönliches nicht sicher erkennen
+- **LXC:** neben Diensten wie bei Docker auch kleine ganze Linux-Systeme, ab Werk ebenfalls in einer eigenen kleinen VM. [LXC steht größtenteils unter LGPL-2.1 oder neuer](https://linuxcontainers.org/lxc/introduction/). Der [Server mit fertigen Systemen](https://images.linuxcontainers.org/) ist laut Seite für Incus und LXC gedacht, deshalb vorher fragen oder direkt von den Distributionen laden
+- **Quellen für Abbilder:** Suche in Docker Hub und Quay, GHCR nach vollem Namen oder Benutzer (eine Suche über alles bietet GHCR nicht), dazu eigene Registries, je Quelle abschaltbar und mit Anmeldung. Kennwörter liegen im Speicher aus P2
+- **Rezepte aus der Community (Mini, 31.12.2026):** so einfach wie die Community-Skripte für Proxmox, aber ohne Skript. Ab Werk aus und dann auch nicht zu sehen
+  - Ein Rezept ist eine Datei, die nur beschreibt, was Cove anlegt: Abbilder, VMs, Netze, Ports, Ordner und Fragen an den Benutzer. Auf dem PC selbst führt es nie etwas aus, alles läuft in einer eigenen kleinen VM
+  - Vor dem Anlegen steht da, was entsteht und was es zusätzlich darf, zum Beispiel ins Heimnetz. Abbilder sind mit ihrer Prüfsumme festgeschrieben, Rezepte sind unterschrieben und haben einen Verlauf
+  - Cove prüft Herkunft, Adressen, verlangte Rechte, absichtlich unleserlichen Text und bekannte Schadsoftware (Virenschutz). Auffällige legt es nicht an. Gut Verstecktes findet so eine Prüfung nicht, deshalb steht „Nichts Auffälliges gefunden“ und nie „Sicher“
+  - Ein neuer Stand eines Rezepts gilt nie von selbst. Cove zeigt, was sich ändert, und fragt
+- **Doku:** Jeder Schritt gilt erst als fertig, wenn Anleitung und Technik im Wiki stehen, in beiden Sprachen: VM anlegen, Netze, Prüfpunkte, Vorlagen, USB, Gastdienste, Rezepte schreiben
+- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm mit Fenster, Vollbild und Prüfpunkten, VC4 Schnittstelle von Docker und Quellen, VC5 Bereiche in VMs, VC6 Gastdienste, Windows-Gäste, USB und Vorlagen, VC7 LXC, VC8 Rezepte
 
 ### Visualizer im Player (Mini, 30.12.2026)
 
