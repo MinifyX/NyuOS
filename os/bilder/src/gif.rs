@@ -100,73 +100,132 @@ fn unpack(data: &[u8], start: u8, most: usize) -> Option<Vec<u8>> {
     }
     Some(all)
 }
-pub fn read_up_to(data: &[u8], side: u32) -> Option<Gif> {
+/// Ein Bild, wie es in der Datei steht
+pub struct Part {
+    pub left: usize,
+    pub top: usize,
+    pub width: usize,
+    pub height: usize,
+    /// Eigene Farben 0x80, verschränkt 0x40, sortiert 0x20 und wie viele Farben
+    pub flags: u8,
+    /// Leer, wenn die gemeinsamen gelten
+    pub colors: Vec<u32>,
+    /// Zeile für Zeile von oben. Bricht die Datei ab, ist der Rest durchsichtig, wenn es das hier gibt.
+    pub values: Vec<u8>,
+    /// Die Angaben davor: Merkmale, Dauer und durchsichtige Farbe. Auch ohne das Merkmal 1 steht dort eine Nummer.
+    pub control: Option<(u8, u16, u8)>,
+}
+impl Part {
+    pub fn clear(&self) -> Option<u8> {
+        self.control.filter(|control| control.0 & 1 != 0).map(|control| control.2)
+    }
+}
+pub struct File {
+    pub width: usize,
+    pub height: usize,
+    pub flags: u8,
+    pub background: u8,
+    pub aspect: u8,
+    pub colors: Vec<u32>,
+    pub parts: Vec<Part>,
+    /// Zusätze von Programmen: Name und Inhalt, jedes Stück darin mit seiner Länge davor
+    pub extras: Vec<(Vec<u8>, Vec<u8>)>,
+    pub comments: Vec<Vec<u8>>,
+}
+/// Bricht die Datei ab, zählt, was da ist.
+pub fn open(data: &[u8], side: u32) -> Option<File> {
     if !is_gif(data) {
         return None;
     }
     let mut reader = Reader(&data[6..]);
-    let (width, height, flags) = (reader.short()?, reader.short()?, reader.byte()?);
-    reader.take(2)?;
+    let (width, height, flags, background, aspect) = (reader.short()?, reader.short()?, reader.byte()?, reader.byte()?, reader.byte()?);
     if width == 0 || height == 0 || width.max(height) > side as usize {
         return None;
     }
-    let common = reader.colors(flags)?;
-    let mut gif = Gif { width: width as i32, height: height as i32, frames: Vec::new(), delays: Vec::new(), rounds: None };
-    let mut canvas = vec![0u32; width * height];
-    // Angaben zum nächsten Bild: Dauer, durchsichtige Farbe, was danach mit ihm geschieht
-    let (mut delay, mut clear, mut after) = (0, None, 0);
+    let colors = reader.colors(flags)?;
+    let mut file = File { width, height, flags, background, aspect, colors, parts: Vec::new(), extras: Vec::new(), comments: Vec::new() };
+    let (mut control, mut points) = (None, 0usize);
     while let Some(kind) = reader.byte() {
         match kind {
-            0x21 => {
-                let label = reader.byte();
-                let block = reader.blocks();
-                match (label, &block[..]) {
-                    (Some(0xf9), [flags, low, high, index, ..]) => {
-                        (delay, after) = (u16::from_le_bytes([*low, *high]), flags >> 2 & 7);
-                        clear = (flags & 1 != 0).then_some(*index);
+            0x21 => match reader.byte() {
+                Some(0xf9) => {
+                    if let [flags, low, high, index, ..] = reader.blocks()[..] {
+                        control = Some((flags, u16::from_le_bytes([low, high]), index));
                     }
-                    (Some(0xff), [name @ .., 1, low, high]) if name == b"NETSCAPE2.0" => gif.rounds = Some(u16::from_le_bytes([*low, *high])),
-                    _ => {}
                 }
-            }
+                Some(0xfe) => file.comments.push(reader.blocks()),
+                Some(0xff) => {
+                    let Some(name) = reader.byte().and_then(|length| reader.take(length.into())) else { break };
+                    let start = reader.0;
+                    reader.blocks();
+                    file.extras.push((name.to_vec(), start[..start.len() - reader.0.len()].to_vec()));
+                }
+                _ => {
+                    reader.blocks();
+                }
+            },
             0x2c => {
-                let mut frame = || {
-                    let (left, top, wide, high) = (reader.short()?, reader.short()?, reader.short()?, reader.short()?);
+                let mut part = || {
+                    let (left, top, width, height) = (reader.short()?, reader.short()?, reader.short()?, reader.short()?);
                     let flags = reader.byte()?;
-                    let own = reader.colors(flags)?;
+                    let colors = reader.colors(flags)?;
                     let start = reader.byte()?;
-                    (wide.checked_mul(high)? <= MOST_PIXELS).then_some(())?;
-                    Some((left, top, wide, high, flags, own, unpack(&reader.blocks(), start, wide * high)?))
-                };
-                let Some((left, top, wide, high, flags, own, values)) = frame() else { break };
-                if (gif.frames.len() + 1).saturating_mul(width * height) > MOST_PIXELS {
-                    break;
-                }
-                let colors = if own.is_empty() { &common } else { &own };
-                let before = (after == 3).then(|| canvas.clone());
-                // Verschränkt kommen erst jede achte Zeile, dann die dazwischen.
-                let order: Vec<usize> = if flags & 0x40 != 0 {
-                    [(0, 8), (4, 8), (2, 4), (1, 2)].iter().flat_map(|&(from, step)| (from..high).step_by(step)).collect()
-                } else {
-                    (0..high).collect()
-                };
-                for (row, &y) in values.chunks(wide.max(1)).zip(&order) {
-                    for (x, &value) in row.iter().enumerate() {
-                        if Some(value) != clear && left + x < width && top + y < height {
-                            canvas[(top + y) * width + left + x] = colors.get(usize::from(value)).copied().unwrap_or(255 << 24);
-                        }
+                    points = points.saturating_add(width.checked_mul(height)?);
+                    (points <= MOST_PIXELS).then_some(())?;
+                    let read = unpack(&reader.blocks(), start, width * height)?;
+                    let control = control.take();
+                    let clear = control.filter(|control| control.0 & 1 != 0).map_or(0, |control| control.2);
+                    let mut values = vec![clear; width * height];
+                    // Verschränkt kommen erst jede achte Zeile, dann die dazwischen.
+                    let order: Vec<usize> = if flags & 0x40 != 0 {
+                        [(0, 8), (4, 8), (2, 4), (1, 2)].iter().flat_map(|&(from, step)| (from..height).step_by(step)).collect()
+                    } else {
+                        (0..height).collect()
+                    };
+                    for (row, &y) in read.chunks(width.max(1)).zip(&order) {
+                        values[y * width..][..row.len()].copy_from_slice(row);
                     }
-                }
-                gif.frames.push(canvas.clone());
-                gif.delays.push(delay);
-                match (after, before) {
-                    (3, Some(before)) => canvas = before,
-                    (2, _) => (top.min(height)..(top + high).min(height)).for_each(|y| canvas[y * width + left.min(width)..y * width + (left + wide).min(width)].fill(0)),
-                    _ => {}
-                }
-                (delay, clear, after) = (0, None, 0);
+                    Some(Part { left, top, width, height, flags, colors, values, control })
+                };
+                let Some(part) = part() else { break };
+                file.parts.push(part);
             }
             _ => break,
+        }
+    }
+    (!file.parts.is_empty()).then_some(file)
+}
+/// Alle Bilder zusammengesetzt, so wie man sie sieht
+pub fn read_up_to(data: &[u8], side: u32) -> Option<Gif> {
+    let file = open(data, side)?;
+    let (width, height) = (file.width, file.height);
+    let rounds = file.extras.iter().find_map(|(name, content)| match content[..] {
+        [_, 1, low, high, ..] if name == b"NETSCAPE2.0" => Some(u16::from_le_bytes([low, high])),
+        _ => None,
+    });
+    let mut gif = Gif { width: width as i32, height: height as i32, frames: Vec::new(), delays: Vec::new(), rounds };
+    let mut canvas = vec![0u32; width * height];
+    for part in &file.parts {
+        if (gif.frames.len() + 1).saturating_mul(width * height) > MOST_PIXELS {
+            break;
+        }
+        let after = part.control.map_or(0, |control| control.0 >> 2 & 7);
+        let colors = if part.colors.is_empty() { &file.colors } else { &part.colors };
+        let before = (after == 3).then(|| canvas.clone());
+        for (y, row) in part.values.chunks(part.width.max(1)).enumerate() {
+            for (x, &value) in row.iter().enumerate() {
+                if Some(value) != part.clear() && part.left + x < width && part.top + y < height {
+                    canvas[(part.top + y) * width + part.left + x] = colors.get(usize::from(value)).copied().unwrap_or(255 << 24);
+                }
+            }
+        }
+        gif.frames.push(canvas.clone());
+        gif.delays.push(part.control.map_or(0, |control| control.1));
+        let (left, right) = (part.left.min(width), (part.left + part.width).min(width));
+        match (after, before) {
+            (3, Some(before)) => canvas = before,
+            (2, _) => (part.top.min(height)..(part.top + part.height).min(height)).for_each(|y| canvas[y * width + left..y * width + right].fill(0)),
+            _ => {}
         }
     }
     (!gif.frames.is_empty()).then_some(gif)

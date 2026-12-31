@@ -100,32 +100,8 @@ fn read(file: &[u8]) -> Option<Image> {
         _ => icon(file),
     }?;
     image.raw = codec.format;
-    image.density = density(file, codec.format).filter(|both| both.iter().all(|value| (1.0..=10000.0).contains(value))).unwrap_or([96.0; 2]);
+    image.density = bilder::density(file).map_or([96.0; 2], |both| both.map(|value| value as f32));
     Some(image)
-}
-/// Punkte je Zoll, wenn die Datei sie nennt
-fn density(file: &[u8], format: u8) -> Option<[f32; 2]> {
-    let metric = |value: u32| (f64::from(value) * 0.0254) as f32;
-    match format {
-        PNG => {
-            let long = |at: usize| Some(u32::from_be_bytes(*file.get(at..)?.first_chunk()?));
-            let mut at = 8;
-            while file.get(at + 4..at + 8)? != b"pHYs" {
-                at = at.checked_add(long(at)? as usize)?.checked_add(12)?;
-            }
-            (*file.get(at + 16)? == 1).then_some([metric(long(at + 8)?), metric(long(at + 12)?)])
-        }
-        BMP => {
-            let long = |at: usize| Some(u32::from_le_bytes(*file.get(at..)?.first_chunk()?));
-            Some([metric(long(38)?), metric(long(42)?)])
-        }
-        JPEG if file.get(6..11)? == b"JFIF\0" => {
-            let short = |at: usize| Some(f32::from(u16::from_be_bytes(*file.get(at..)?.first_chunk()?)));
-            let per = match file.get(13)? { 1 => 1.0, 2 => 2.54, _ => return None };
-            Some([short(14)? * per, short(16)? * per])
-        }
-        _ => None,
-    }
 }
 unsafe fn give_read(file: &[u8], place: *mut u64) -> Status {
     read(file).map_or(UNKNOWN_FORMAT, |image| give(place, image))
