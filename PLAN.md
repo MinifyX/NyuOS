@@ -1876,11 +1876,11 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 - **Reihenfolge:** AU1 mit den Snap-ins, dann AU2 mit Zeit, Dateien, Programmen, PowerShell und HTTP, dann die Dienste, dann KI nach M1
 - **Entwürfe:** Die Automationen sind **freigegeben** (Mini, 30.12.2026), genau so bauen: `entwuerfe/2026-12-30/automationen*.png` im Design-Repo. Der Aufgabenplaner liegt daneben (`aufgabenplaner*.png`), freigegeben am 31.12.2026
 
-### Remotedesktop: verbinden und verbinden lassen (Wunsch vom 25.12.2026, erweitert am 30.12.2026)
+### Verbindungen: Remotedesktop und SSH in einem Programm (Wunsch vom 25.12.2026, erweitert am 30. und 31.12.2026)
 
-Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem Windows zusammenpassen.
+Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Connections“. Die Suche findet es auch unter Remotedesktop, RDP, SSH und Konsole. Bildschirme laufen über RDP, damit sie mit echtem Windows zusammenpassen, Server über unser eigenes `ssh`.
 
-**Das Programm „Remotedesktop“ (wie `mstsc`):**
+**Bildschirme (wie `mstsc`):**
 
 - **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
 - `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
@@ -1891,17 +1891,37 @@ Zwei Teile, die einzeln fertig werden. Beide sprechen RDP, damit sie mit echtem 
 - Kennwörter liegen im Speicher aus P2, nie in der `.rdp`-Datei
 - **Schutz:** nur mit Anmeldung vor dem Verbindungsaufbau (NLA) und TLS. Ein unbekanntes Zertifikat wird einmal gezeigt und gemerkt, ändert es sich, warnt NyuOS deutlich. Was vom anderen Rechner kommt, wird in einem eigenen Prozess ohne Rechte entpackt
 
+**Server über SSH (Mini, 31.12.2026):**
+
+- **RD3:** SSH-Verbindungen stehen als Karten neben den anderen und gehen als Tab, eigenes Fenster oder im Vollbild auf. Grundlage ist unser `ssh` (`os/ssh`)
+- Daneben auf Wunsch die Dateien des Servers (SFTP, auch hineinziehen, auf Wunsch als Administrator), Tunnel zum Ein- und Ausschalten und gemerkte Befehle. Ein Befehl steht nach dem Klick nur da, los geht er erst mit Enter
+- Schlüssel erstellen, einlesen und je Server wählen. Der geheime Teil liegt im Speicher aus P2
+- Beim ersten Mal zeigt NyuOS den Fingerabdruck. Ändert er sich, wird gewarnt und nichts geschickt
+- Über einen anderen Server hindurch verbinden (ProxyJump)
+- Alte Listen einlesen: `.rdp`, `.rdg`, die `config` von OpenSSH, PuTTY, KiTTY, UwURDP und UwUSSH
+- **Vorbild sind Minis eigene Programme UwURDP und UwUSSH**, die ohnehin zusammen sollen. Ihr Code steht unter GPL-3.0-only. Vor dem Übernehmen klären, ob Mini die Teile auch unter GPL-2.0-or-later freigibt, und fremde Beiträge und Bibliotheken darin einzeln prüfen. UwURDP nutzt IronRDP
+
 **NyuOS fernsteuern lassen:**
 
 - **RD2:** ab Werk aus. Anschalten in den Einstellungen unter System, dann verbindet sich jeder RDP-Client, auch `mstsc` von Windows und die Apps auf Handy und Tablet
-- Man meldet sich mit dem eigenen Benutzer an und findet seine Sitzung, wie man sie verlassen hat. Der Bildschirm am Gerät ist solange gesperrt
+- Ein anderer Benutzer bekommt seine eigene Sitzung. Wer am Gerät sitzt, arbeitet dabei weiter
+- **Ist derselbe Benutzer dort schon angemeldet, wählt man (Mini, 31.12.2026):**
+  - **Übernehmen:** Die Sitzung wandert mit allen offenen Programmen herüber, das Gerät dort ist gesperrt
+  - **Gleichzeitig:** Dort bleibt alles an und zu sehen, beide steuern dieselbe Sitzung
+- **Hat das Gerät mehrere Bildschirme, wählt man dazu:** „Passend“ (ein Bildschirm in der eigenen Größe, alle Fenster rücken darauf), „Einzeln“ (oben umschalten) oder „Alle“ (verkleinert nebeneinander). Beides lässt sich während der Verbindung ändern. Nach dem Trennen stehen die Fenster wieder wie vorher
+- `mstsc` und andere fremde Programme kennen diese Wahl nicht. Für sie fragt NyuOS nach dem Anmelden im übertragenen Bild. In den Einstellungen lässt sich auch eine feste Antwort wählen
 - Nur mit NLA und TLS, nur für ausgewählte Benutzer, ab Werk nur im eigenen Netz. Zu viele falsche Versuche sperren den Absender für eine Weile. Eine Anzeige in der Leiste zeigt, wer verbunden ist, ein Klick trennt
 - Schnell bleibt es durch Übertragen nur der geänderten Teile, bei Video mit H.264 (hängt an 9.2a)
-- **Hilfe geben:** jemanden mit Code einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen. Kommt nach RD2
+- **RD4, Hilfe geben:** jemanden einmalig zusehen oder steuern lassen, mit sichtbarem Rahmen und einer Rückfrage, bevor es losgeht. Kommt nach RD2. **Ohne Server dazwischen (Mini, 31.12.2026):**
+  - **Im selben Netz** reicht ein kurzer Code, die PCs finden sich selbst
+  - **Übers Internet** schickt man eine Einladung und bekommt eine Antwort zurück, über irgendeinen Chat. Darin stehen Adressen, Fingerabdruck und ein Geheimnis für dieses eine Mal. Ein kurzer Code allein reicht nicht, denn ohne Server kann ihn niemand auflösen
+  - Versucht werden IPv6, eine Freigabe im Router (PCP, NAT-PMP, UPnP, nur nach Rückfrage und nur für die Dauer) und das Durchstoßen von beiden Seiten
+  - **Ehrlich:** Das geht nicht an jedem Anschluss, vor allem wenn der Anbieter sich eine IPv4-Adresse unter vielen Kunden teilt und IPv6 fehlt. Dann sagt NyuOS das und schlägt ein VPN vor. Einen eigenen Server betreiben wir dafür nicht
+- **Dieselbe Technik für Cove (Mini, 31.12.2026):** Auch die Bildschirme der VMs laufen darüber, mit einem direkten Kanal zwischen PC und VM statt übers Netz. So gehen dort Zwischenablage, Ton, Dateien und freie Größe auf dieselbe Weise. Vor und während der Installation bleibt das einfache Bild der VM
 
 **Technik:** Microsoft beschreibt RDP offen ([MS-RDPBCGR] und die Erweiterungen). Vor dem Bauen prüfen, ob IronRDP (Rust) oder FreeRDP als Grundlage taugt, samt Lizenz und Sicherheitsverlauf. Der Kernel bleibt ohne fremden Code.
 
-**Entwurf (Mini, 31.12.2026 gewünscht):** `entwuerfe/2026-12-31/remotedesktop*.png` in NyuOS-Design, dort auch klickbar. Wartet auf Freigabe. Darin sind auch: einen schlafenden PC aufwecken, Verbindungen als Tabs, die man als eigenes Fenster herauszieht, „Was mitkommt“ je Verbindung, eine sichtbare Anzeige bei offenem Ordner, Mikrofon oder Kamera, und eine Warnung bei fremden `.rdp`-Dateien
+**Entwurf:** `entwuerfe/2026-12-31/verbindungen*.png` in NyuOS-Design, dort auch klickbar. Die Bildschirme gefallen Mini (31.12.2026, „das können wir dann so approven“), SSH kam danach dazu und wird noch gezeigt. Darin sind auch: einen schlafenden PC aufwecken, Verbindungen als Tabs, die man als eigenes Fenster herauszieht, „Was mitkommt“ je Verbindung, eine sichtbare Anzeige bei offenem Ordner, Mikrofon oder Kamera, und eine Warnung bei fremden `.rdp`-Dateien
 
 **Reihenfolge:** RD1 zuerst, denn damit erreicht man vom NyuOS-Rechner aus alle anderen. Vorher ein Entwurf. **RD1 ist fertig, wenn** eine Stunde Arbeit auf einem echten Windows 11 läuft, mit Ton und Zwischenablage in beide Richtungen und zwei Bildschirmen. **RD2, wenn** sich `mstsc` von Windows 11 anmeldet und nach einem Abbruch dieselbe Sitzung wiederfindet.
 
