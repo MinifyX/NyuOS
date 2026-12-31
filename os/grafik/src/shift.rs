@@ -72,11 +72,12 @@ impl Shift {
             let by = if out { held.room } else { -held.room } * 256;
             self.away.iter_mut().skip(at + 1).for_each(|away| *away += by);
         }
-        let middle = held.left + width / 2;
+        // Die vordere Kante zählt, nicht die Mitte: Mit der käme er bei voller Leiste nie bis ganz außen.
+        let right = held.left + width;
         let half = |&(left, width): &(i32, i32)| left + width / 2;
         let mut to = at;
         if !out {
-            to = places.iter().enumerate().filter(|(other, place)| *other != at && half(place) < middle).count();
+            to = places.iter().enumerate().filter(|&(other, place)| other < at && half(place) <= held.left || other > at && half(place) < right).count();
             for other in at.min(to)..=at.max(to) {
                 if other != at {
                     self.away[other] += if to > at { held.room } else { -held.room } * 256;
@@ -169,6 +170,9 @@ mod tests {
                     for i in (0..4).filter(|&i| i != at) {
                         assert_eq!(shift.left(i, now[i].0), before[order[i]], "{start} {x}");
                     }
+                    // Ganz außen ist er auch wirklich der äußerste, egal wie breit er und seine Nachbarn sind.
+                    assert!(x < end || at == 3, "{start} {x}: {at}");
+                    assert!(x >= 30 || time < 600 * 8 || at == 0, "{start} {x}: {at}");
                     time += 8;
                     shift.step(time, false);
                 }
