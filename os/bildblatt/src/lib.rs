@@ -6,6 +6,7 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 pub mod card;
+pub mod color;
 pub mod cover;
 pub mod pick;
 pub mod png;

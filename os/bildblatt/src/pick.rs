@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Das eingefrorene Bild, auf dem man auswählt, was aufgenommen wird: ein Bereich, ein Fenster, ein Bildschirm oder alles
-use crate::{ease, signs, COLOR, ICON};
+use crate::{color::{self, Format, FORMATS}, ease, signs, COLOR, ICON};
 use alloc::{format, rc::Rc, string::String, vec::Vec};
 use blatt::{base::Acts, menu::Pressed, ui::CROSS, Base, Item, Menu, Ui};
 use core::cell::RefCell;
@@ -20,6 +20,8 @@ pub enum Kind {
     Window,
     Screen,
     All,
+    /// Kein Bild, sondern eine Farbe
+    Color,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Act {
@@ -27,6 +29,10 @@ pub enum Act {
     Waits,
     Wait(u32),
     Pointer,
+    /// Bei der Farbpipette: die Schreibweise und eine der letzten Farben
+    Formats,
+    Format(Format),
+    Recent(usize),
     Cancel,
     /// Die Leiste selbst
     Bar,
@@ -44,6 +50,7 @@ pub enum Taken {
     /// Ein Stück des Bildschirms `screen` in dessen echten Punkten
     Part(usize, Rect),
     All,
+    Color(u32),
 }
 /// Gilt für alle Bildschirme zusammen.
 pub struct Choice {
@@ -52,11 +59,13 @@ pub struct Choice {
     pub wait: u32,
     pub pointer: bool,
     pub screens: usize,
+    pub format: Format,
+    pub recent: Vec<u32>,
     pub taken: Option<Taken>,
 }
 impl Choice {
     pub fn new(screens: usize) -> Rc<RefCell<Self>> {
-        Rc::new(RefCell::new(Choice { kind: Kind::Area, wait: 0, pointer: false, screens, taken: None }))
+        Rc::new(RefCell::new(Choice { kind: Kind::Area, wait: 0, pointer: false, screens, format: Format::Hex, recent: Vec::new(), taken: None }))
     }
 }
 /// Ein Bildschirm davon
@@ -129,6 +138,15 @@ impl Pick {
                 let mut choice = self.choice.borrow_mut();
                 choice.pointer = !choice.pointer;
             }
+            Act::Formats => if let Some(area) = self.base.area_of(act) {
+                let format = self.choice.borrow().format;
+                self.base.menu = Some(Menu::new(area, FORMATS.iter().map(|&(one, name)| Item::new(name, "", Act::Format(one)).checked(one == format)).collect()));
+            },
+            Act::Format(format) => self.choice.borrow_mut().format = format,
+            Act::Recent(at) => {
+                let color = self.choice.borrow().recent.get(at).copied();
+                color.into_iter().for_each(|color| self.take(Taken::Color(color)));
+            }
             Act::Cancel => self.take(Taken::Cancel),
             Act::Bar => {}
         }
@@ -147,6 +165,12 @@ impl Pick {
         if self.base.down.is_some() {
             if let Some(act) = self.base.release(x, y) {
                 self.act(act);
+            }
+            return;
+        }
+        if self.choice.borrow().kind == Kind::Color {
+            if self.mouse.is_some() {
+                self.take(Taken::Color(color::line_color(&self.image, (x, y))));
             }
             return;
         }
@@ -199,6 +223,11 @@ impl Pick {
         }
         match code {
             0x1b => self.context(),
+            0xd | 0x20 if self.choice.borrow().kind == Kind::Color => {
+                if let Some(at) = self.mouse {
+                    self.take(Taken::Color(color::line_color(&self.image, at)));
+                }
+            }
             0xd | 0x20 => self.take(Taken::Part(self.screen, self.chosen.unwrap_or(self.image.bounds()))),
             _ => return false,
         }
@@ -213,8 +242,9 @@ impl Pick {
         self.point();
         let since = *self.since.get_or_insert(self.base.tick);
         let (kind, wait, pointer) = { let choice = self.choice.borrow(); (choice.kind, choice.wait, choice.pointer) };
-        let dim = (107 * ease(self.base.tick - since, FADE) >> 10) as u32;
+        let dim = if kind == Kind::Color { 0 } else { (107 * ease(self.base.tick - since, FADE) >> 10) as u32 };
         let (frame, size, main) = (self.frame(), self.chosen, self.main);
+        let (format, recent) = { let choice = self.choice.borrow(); (choice.format, choice.recent.clone()) };
         let mut base = core::mem::take(&mut self.base);
         base.draw_bare(image, cache, COLOR, |ui, (width, height)| {
             let bounds = self.image.bounds();
@@ -226,6 +256,15 @@ impl Pick {
                     let from = (first - corner.0) as usize;
                     row.copy_from_slice(&over.read(y - corner.1)[from..from + row.len()]);
                 });
+            }
+            if kind == Kind::Color {
+                if main {
+                    color::bar(ui, width, format, &recent);
+                }
+                if let Some(at) = self.mouse {
+                    color::lens(ui, &self.image, at, format, (width, height));
+                }
+                return;
             }
             let radius = if kind == Kind::Window { scale.size(21) } else { 0 };
             veil(&mut canvas, &bounds, &frame.unwrap_or_default(), radius, dim, scale.line(2));
@@ -262,7 +301,7 @@ fn bar(ui: &mut Ui<Act>, width: i32, kind: Kind, wait: u32, pointer: Option<bool
         let on = one == kind;
         if on { ui.card(&place, 10) } else { ui.hover(&place, 10, Act::Kind(one)) }
         let color = if on { ui.link } else { tone(INK) };
-        let strokes = match one { Kind::Area => signs::AREA, Kind::Window => signs::WINDOW, Kind::Screen => sign::SCREEN, Kind::All => signs::ALL };
+        let strokes = match one { Kind::Area => signs::AREA, Kind::Window => signs::WINDOW, Kind::Screen => sign::SCREEN, Kind::All => signs::ALL, Kind::Color => signs::DROPPER };
         ui.sign(strokes, &Rect { left: place.left + 11, right: place.left + 31, ..place }, 18, color);
         ui.line(if on { &BOLD } else { &NORMAL }, 14, place.left + 38, &place, text, color);
         ui.hit(place, Act::Kind(one));

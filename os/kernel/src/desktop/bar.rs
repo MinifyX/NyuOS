@@ -7,7 +7,9 @@
 use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
 use alloc::format;
 use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
-use nt::{option::*, window::{BARE, ICON_SIDE, PLAIN}};
+use nt::{option::*, window::{ICON_SIDE, PLAIN}};
+#[cfg(feature = "selftest")]
+use nt::window::BARE;
 
 /// Platz für Datum und Uhrzeit, wenn sie liegt, bei gewöhnlicher Höhe
 pub const CLOCK: i32 = 100;

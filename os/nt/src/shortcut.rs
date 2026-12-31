@@ -99,6 +99,8 @@ pub enum Act {
     Note,
     /// Das Fenster vorn bleibt über allen anderen, noch einmal gedrückt nicht mehr.
     Pin,
+    /// Farbpipette für den ganzen Bildschirm
+    Dropper,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -140,7 +142,7 @@ const fn more(act: Act, name: &'static str, group: Group) -> Action {
 }
 use Group::{Console, Explorer, Programs, Setup, System, Watch, Windows};
 /// In Datei und Aufruf heißen die Aktionen nach ihrer Stelle hier. Neue kommen nach hinten, sonst täte ein umgelegtes Kürzel etwas anderes.
-pub static ACTIONS: [Action; 70] = [
+pub static ACTIONS: [Action; 71] = [
     one(Act::Lock, "Sperren", System),
     one(Act::Files, "Dateien", Programs),
     one(Act::Settings, "Einstellungen", Programs),
@@ -211,6 +213,7 @@ pub static ACTIONS: [Action; 70] = [
     one(Act::ShotWindow, "Fenster aufnehmen", System),
     one(Act::Note, "Festhalten", System),
     one(Act::Pin, "Immer vorn", Windows),
+    one(Act::Dropper, "Farbe aufnehmen", System),
 ];
 
 /// Was ab Werk wo liegt. Hat eine Aktion mehrere, nennen Menüs das erste.
@@ -231,6 +234,7 @@ static WINDOWS: &Table = &[
     (Act::ShotWindow, ALT, 0x2c),
     (Act::Note, START | SHIFT, b'N'),
     (Act::Pin, START | CONTROL, b'T'),
+    (Act::Dropper, START | SHIFT, b'C'),
     (Act::Files, START, b'E'),
     (Act::Settings, START, b'I'),
     (Act::Access, START, b'U'),
@@ -278,6 +282,7 @@ static MAC: &Table = &[
     (Act::ShotWindow, ALT, 0x2c),
     (Act::Note, ALT | START, b'N'),
     (Act::Pin, CONTROL | START, b'T'),
+    (Act::Dropper, CONTROL | START, b'C'),
     (Act::Files, ALT | START, 0x20),
     (Act::Access, ALT | START, 0x74),
     (Act::Monitor, ALT | START, 0x1b),

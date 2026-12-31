@@ -243,3 +243,43 @@ fn cards() {
         }
     }
 }
+#[test]
+fn dropper() {
+    use crate::color::{self, Format};
+    for (value, hex, rgb, hsl) in [(0xff_ffff, "#FFFFFF", "rgb(255, 255, 255)", "hsl(0, 0%, 100%)"), (0, "#000000", "rgb(0, 0, 0)", "hsl(0, 0%, 0%)"), (0x1f9d76, "#1F9D76", "rgb(31, 157, 118)", "hsl(161, 67%, 37%)"),
+        (0xff_0000, "#FF0000", "rgb(255, 0, 0)", "hsl(0, 100%, 50%)"), (0xd9_2d44, "#D92D44", "rgb(217, 45, 68)", "hsl(352, 69%, 51%)"), (0x8457de, "#8457DE", "rgb(132, 87, 222)", "hsl(260, 67%, 61%)")] {
+        assert_eq!([Format::Hex, Format::Rgb, Format::Hsl].map(|format| format.text(value)), [hex, rgb, hsl]);
+    }
+    let mut recent = Vec::new();
+    [1, 2, 3, 2, 4, 5, 6, 7, 8, 9].into_iter().for_each(|one| color::keep(&mut recent, one));
+    assert_eq!(recent, [9, 8, 7, 6, 5, 4, 2, 3]);
+    assert_eq!(color::read(&color::write(Format::Hsl, &recent)), (Format::Hsl, recent));
+    assert_eq!(color::read("Quatsch\n#12\n#00zz00\n#ABCDEF"), (Format::Hex, std::vec![0xabcdef]));
+
+    shade();
+    let mut cache = TextCache::new();
+    let choice = Choice::new(1);
+    choice.borrow_mut().kind = Kind::Color;
+    choice.borrow_mut().recent = std::vec![0x1f9d76, 0xd92d44, 0xffffff, 0x2b3a8c, 0xf4b400];
+    let mut pick = Pick::new(&choice, 0, screen(1280, 720));
+    let mut image = Surface::new(1280, 720, 0).unwrap();
+    // In jeder Ecke bleibt die Lupe im Bild, und ein Klick nimmt genau diesen Punkt.
+    for (name, x, y) in [("farbe", 96, 104), ("farbe-ecke", 1279, 719), ("farbe-rand", 0, 0), ("farbe-unten", 700, 700)] {
+        pick.hover(x, y);
+        pick.draw(&mut image, &mut cache);
+        show(&image, name);
+        pick.press(x, y);
+        pick.release(x, y);
+        assert_eq!(choice.borrow_mut().taken.take(), Some(Taken::Color(pick.image.read(y)[x as usize])));
+    }
+    // Eine der letzten, oben in der Leiste
+    let area = pick.base.area_of(pick::Act::Recent(1)).unwrap();
+    let middle = ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+    pick.hover(middle.0, middle.1);
+    pick.press(middle.0, middle.1);
+    pick.release(middle.0, middle.1);
+    assert_eq!(choice.borrow_mut().taken.take(), Some(Taken::Color(0xd92d44)));
+    pick.pressed(0x1b);
+    assert_eq!(choice.borrow().taken, Some(Taken::Cancel));
+    assert!(color::copied(&mut cache, Scale::ONE, 0x1f9d76, "#1F9D76", true).is_some());
+}

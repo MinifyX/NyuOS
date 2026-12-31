@@ -342,13 +342,14 @@ impl Desktop {
             }
             Act::Search => self.toggle_spot(),
             Act::Run => self.toggle_run(),
-            Act::Shot | Act::ShotScreen | Act::ShotWindow => {
+            Act::Shot | Act::ShotScreen | Act::ShotWindow | Act::Dropper => {
                 self.shoot_for_later();
                 self.close_popup();
                 self.close_start();
                 run::order(start::SHOT, match act {
                     Act::Shot => "/bereich",
                     Act::ShotScreen => "/bildschirm",
+                    Act::Dropper => "/farbe",
                     _ => "/fenster",
                 });
             }
