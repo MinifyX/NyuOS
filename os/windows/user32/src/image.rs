@@ -47,7 +47,10 @@ fn decode(bytes: &[u8], masked: bool) -> Option<Icon> {
 }
 
 unsafe fn load(module: u64, name: &Name, size: i32, cursor: bool) -> Option<u64> {
-    let group = resource::find(module, if cursor { resource::GROUP_CURSOR } else { resource::GROUP_ICON }, name)?;
+    let Some(group) = resource::find(module, if cursor { resource::GROUP_CURSOR } else { resource::GROUP_ICON }, name) else {
+        fail(1813);
+        return None;
+    };
     let kind = if cursor { resource::CURSOR } else { resource::ICON };
     let find = |number: u16| resource::find(module, kind, &Name::Atom(number));
     let (mut icon, number) = choose(&find, group, size, cursor)?;
@@ -169,7 +172,8 @@ fn shade(mask: &grafik::Mask, side: i32, name: u16, color: u32) -> Vec<u32> {
 }
 unsafe fn load_icon(module: u64, name: Name, size: i32) -> u64 {
     match name {
-        Name::Atom(number @ 32512..=32518) => system_icon(number),
+        // Unter diesen Nummern haben auch Programme ihr eigenes, zum Beispiel UwUMail.
+        Name::Atom(number @ 32512..=32518) if module == 0 => system_icon(number),
         name => load(module, &name, size, false).unwrap_or(0),
     }
 }
@@ -208,7 +212,7 @@ unsafe fn load_image(module: u64, name: Name, kind: u32, width: i32, height: i32
         0 => load_bitmap(module, &name),
         1 => load_icon(module, name, if width == 0 { 32 } else { width }),
         2 => match name {
-            Name::Atom(number @ 32512..=32650) => input::LoadCursorW(module, number.into()),
+            Name::Atom(number @ 32512..=32650) if module == 0 => input::LoadCursorW(module, number.into()),
             name => load(module, &name, 32, true).unwrap_or(0),
         },
         _ => fail(ERROR_INVALID_PARAMETER) as u64,

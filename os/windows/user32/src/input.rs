@@ -61,6 +61,8 @@ pub const fn cursor(kind: u32) -> u64 {
 #[bridge::export]
 pub unsafe extern "system" fn LoadCursorW(instance: u64, name: u64) -> u64 {
     match name {
+        // Mit Datei ist immer das gemeint, was darin steht, auch unter den Nummern von Windows.
+        _ if instance != 0 => image::load_cursor(instance, name),
         32512 => cursor(0),
         32513 => cursor(CURSOR_TEXT),
         32514 => cursor(CURSOR_WAIT),
@@ -75,7 +77,6 @@ pub unsafe extern "system" fn LoadCursorW(instance: u64, name: u64) -> u64 {
         32642 => cursor(nt::window::CURSOR_DIAGONAL),
         32643 => cursor(nt::window::CURSOR_OTHER_DIAGONAL),
         32646 => cursor(nt::window::CURSOR_MOVE),
-        _ if instance != 0 => image::load_cursor(instance, name),
         _ => cursor(0),
     }
 }

@@ -1,0 +1,19 @@
+kopiert 1 1 1 1 1 1 1 1
+Symbol 32512: das eigene
+Symbol als Bild 32512: das eigene
+Zeiger 32512: das eigene
+Zeiger als Bild 32512: das eigene
+Symbol 32513: nichts 1813
+Symbol als Bild 32513: nichts 1813
+Zeiger 32513: nichts 1813
+Zeiger als Bild 32513: nichts 1813
+Symbol 5: das eigene
+Symbol als Bild 5: das eigene
+Zeiger 5: das eigene
+Zeiger als Bild 5: das eigene
+Symbol 6: nichts 1813
+Symbol als Bild 6: nichts 1813
+Zeiger 6: nichts 1813
+Zeiger als Bild 6: nichts 1813
+Symbol ohne Datei: nichts 1813
+weg 1
