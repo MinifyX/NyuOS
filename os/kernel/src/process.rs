@@ -4,7 +4,7 @@
 //! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
 //! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
-use crate::{accounts, agents, cpu, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
+use crate::{accounts, agents, cpu, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space, GRANULARITY},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
     scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
@@ -12,13 +12,35 @@ use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering:
 use nt::{access::*, context, context_32, offset::*, offset_32, Status, EXCEPTION_RECORD_SIZE, EXCEPTION_RECORD_SIZE_32};
 
 
-/// Unbenutzter Bereich unter jedem Stapel. Ein Zugriff dort heißt: übergelaufen.
-const STACK_GUARD: u64 = 64 * 1024;
-const STACK_SIZE: core::ops::RangeInclusive<u64> = 64 * 1024..=8 * 1024 * 1024;
-/// Beim ersten Überlauf wird davon so viel frei, damit das Programm die Ausnahme behandeln kann. Der zweite ist endgültig.
-const STACK_SPARE: u64 = 48 * 1024;
-/// Der Stapel wird sofort ganz belegt, deshalb gilt der Wunsch des Programms nur bis hier.
-pub const DEFAULT_STACK: u64 = 256 * 1024;
+/// Wie groß der Stapel eines Threads werden darf und wie viel davon gleich belegt ist. 0 = wie es das Programm vorsieht
+#[derive(Clone, Copy)]
+pub struct StackSize {
+    pub reserve: u64,
+    pub commit: u64,
+}
+impl StackSize {
+    /// Passt nicht alles hinein, was gleich belegt sein soll, wird der Stapel größer, und zwar in ganzen MiB. So macht es Windows.
+    fn or(self, usual: StackSize) -> Option<(u64, u64)> {
+        let pick = |wanted, usual| if wanted == 0 { usual } else { wanted };
+        let (mut reserve, commit) = (pick(self.reserve, usual.reserve), pick(self.commit, usual.commit));
+        if commit >= reserve {
+            reserve = commit.checked_next_multiple_of(1 << 20)?;
+        }
+        Some((reserve.max(1).checked_next_multiple_of(GRANULARITY)?, commit))
+    }
+}
+/// Die unterste Seite bleibt immer frei. Ein Zugriff dort heißt: endgültig übergelaufen.
+const STACK_GUARD: u64 = PAGE;
+/// Darüber hält jeder Stapel so viel zurück, damit das Programm einen Überlauf behandeln kann. Dazu kommt, was es selbst mit
+/// `SetThreadStackGuarantee` verlangt.
+const STACK_SPARE: u64 = 5 * PAGE;
+const MOST_GUARANTEED: u64 = 32 * 1024;
+/// So viel kommt beim Wachsen auf einmal dazu.
+const STACK_STEP: u64 = 4 * PAGE;
+/// Stapel von Programmen, die direkt den Kernel benutzen. Der ist sofort ganz belegt.
+const DIRECT_STACK: core::ops::RangeInclusive<u64> = 64 * 1024..=8 * 1024 * 1024;
+/// Und so groß wird er höchstens, wenn niemand eine Größe verlangt.
+const DIRECT_USUAL: u64 = 256 * 1024;
 const MAX_THREADS: u32 = 1024;
 const NORMAL_CLASS: (u8, u8) = nt::system::CLASSES[2];
 const THREAD_BLOCK: u64 = 2 * PAGE;
@@ -109,6 +131,8 @@ pub struct Process {
     library: Option<u64>,
     /// Hier liegt das Programm selbst.
     base: u64,
+    /// Stapel seiner Threads, wenn niemand etwas anderes verlangt
+    stack: StackSize,
     pub started: SystemTime,
     /// Ende, 0 solange er läuft
     pub ended: AtomicU64,
@@ -163,10 +187,12 @@ pub struct Thread {
     pub process: Arc<Process>,
     entry: u64,
     argument: u64,
-    /// Belegter Teil des Stapels
+    /// Der ganze Bereich des Stapels. Belegt ist davon nur der obere Teil, er wächst nach unten.
     stack: (u64, u64),
     /// Der Stapel ist übergelaufen, die Reserve gehört jetzt dazu.
     overflowed: AtomicBool,
+    /// Unterste belegte Stelle des Stapels
+    lowest: AtomicU64,
     /// Adresse des TEB
     pub block: u64,
     /// So oft ist er angehalten. `released` ist genau dann gesetzt, wenn hier 0 steht und `starting` nicht mehr gilt.
@@ -506,6 +532,7 @@ impl Process {
             traffic: Traffic::default(),
             priority: Mutex::new(plan.priority),
             affinity: AtomicU64::new(scheduler::program().map_or(u64::MAX, |thread| thread.process.affinity.load(Relaxed))),
+            stack: StackSize { reserve: image.stack, commit: image.stack_commit },
             runtime: AtomicU64::new(0),
             minds_break: AtomicBool::new(false),
             unseen: AtomicBool::new(plan.chosen && !pe::is_console(plan.file)?),
@@ -524,8 +551,7 @@ impl Process {
             finished: Event::new(true),
         });
         // Wie bei Windows bekommt der erste Thread die Adresse des PEB.
-        let stack = if library.is_some() { image.stack } else { image.stack.min(DEFAULT_STACK) };
-        let thread = process.new_thread(image.entry, block_32.map_or(block, u64::from), stack, true)?;
+        let thread = process.new_thread(image.entry, block_32.map_or(block, u64::from), StackSize { reserve: 0, commit: 0 }, true)?;
         if process.chosen {
             events::run(&process);
         }
@@ -541,7 +567,7 @@ impl Process {
     }
 
     /// Weiterer Thread in einem laufenden Prozess. Ist er nicht angehalten, läuft er nach `Thread::start` los.
-    pub fn add_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: u64, suspended: bool)
+    pub fn add_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: StackSize, suspended: bool)
         -> Result<Arc<Thread>, Status> {
         // Mit 32 Bit muss auch der Einstieg dort liegen. Sonst scheitert erst die Rückkehr ins Programm, und zwar im Kernel.
         let end = if self.block_32.is_some() { 1 << 32 } else { user::END };
@@ -559,24 +585,37 @@ impl Process {
         self.new_thread(entry, argument, stack, suspended).inspect_err(|&status| self.thread_gone(status))
     }
 
-    fn new_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: u64, suspended: bool)
+    fn new_thread(self: &Arc<Self>, entry: u64, argument: u64, stack: StackSize, suspended: bool)
         -> Result<Arc<Thread>, Status> {
-        let size = stack.clamp(*STACK_SIZE.start(), *STACK_SIZE.end()).next_multiple_of(PAGE);
+        let (size, commit) = match self.library {
+            Some(_) => stack.or(self.stack).ok_or(Status::NO_MEMORY)?,
+            None => {
+                let wanted = match stack.reserve.max(stack.commit) {
+                    0 => self.stack.reserve.min(DIRECT_USUAL),
+                    wanted => wanted,
+                };
+                let size = wanted.clamp(*DIRECT_STACK.start(), *DIRECT_STACK.end()).next_multiple_of(PAGE);
+                (size + STACK_GUARD + STACK_SPARE, size)
+            }
+        };
         let id = Id::new();
-        let (stack, block) = {
+        let (stack, lowest, block) = {
             let mut space = self.space.lock();
             let space = space.as_mut().ok_or(Status::PROCESS_IS_TERMINATING)?;
-            let start = space.reserve_random(STACK_GUARD + size)?;
+            let start = space.reserve_random(size)?;
             let mut build = || {
-                let stack = (start + STACK_GUARD, start + STACK_GUARD + size);
-                space.commit(stack.0, stack.1, Rights::Write)?;
+                let stack = (start, start + size);
+                let most = size - STACK_GUARD - STACK_SPARE;
+                let lowest = stack.1 - commit.clamp(STACK_STEP, most).next_multiple_of(PAGE).min(most);
+                space.commit(lowest, stack.1, Rights::Write)?;
                 let size = if self.block_32.is_some() { THREAD_BLOCK + BLOCK_32 } else { THREAD_BLOCK };
                 let block = space.reserve_random(size)?;
                 let fill = |space: &mut Space| {
                     space.commit(block, block + size, Rights::Write)?;
                     for (offset, value) in [
                         (TEB_STACK_BASE, stack.1),
-                        (TEB_STACK_LIMIT, stack.0),
+                        (TEB_STACK_LIMIT, lowest),
+                        (TEB_STACK_WHOLE, stack.0),
                         (TEB_SELF, block),
                         (TEB_PROCESS_ID, self.id.into()),
                         (TEB_THREAD_ID, id.0.into()),
@@ -590,7 +629,8 @@ impl Process {
                         for (offset, value) in [
                             (TEB_EXCEPTIONS, u64::MAX),
                             (TEB_STACK_BASE, stack.1),
-                            (TEB_STACK_LIMIT, stack.0),
+                            (TEB_STACK_LIMIT, lowest),
+                            (TEB_STACK_WHOLE, stack.0),
                             (TEB_SELF, block),
                             (TEB_PROCESS_ID, self.id.into()),
                             (TEB_THREAD_ID, id.0.into()),
@@ -602,7 +642,7 @@ impl Process {
                     Ok(())
                 };
                 fill(space).inspect_err(|_| { let _ = space.release(block); })?;
-                Ok((stack, block))
+                Ok((stack, lowest, block))
             };
             let built = build();
             built.inspect_err(|_| { let _ = space.release(start); })?
@@ -617,6 +657,7 @@ impl Process {
             argument,
             stack,
             overflowed: AtomicBool::new(false),
+            lowest: AtomicU64::new(lowest),
             block,
             pauses: Mutex::new(suspended.into()),
             starting: AtomicBool::new(!suspended),
@@ -855,48 +896,83 @@ impl Thread {
         scheduler::interrupt(other);
     }
 
-    /// Bereich direkt unter dem Stapel. Ein Zugriff dort heißt: übergelaufen.
-    fn in_guard(&self, address: u64) -> bool {
-        (self.stack.0 - STACK_GUARD..self.lowest()).contains(&address)
+    /// Bis hier darf der Stapel wachsen, darunter liegt die Reserve für einen Überlauf.
+    fn floor(&self, space: &Space) -> u64 {
+        let mut wanted = [0; 4];
+        let place = self.block + if self.process.block_32.is_some() { BLOCK_32 + offset_32::TEB_STACK_GUARANTEE } else { TEB_STACK_GUARANTEE };
+        let _ = space.read(place, &mut wanted);
+        let wanted = u64::from(u32::from_le_bytes(wanted)).min(MOST_GUARANTEED).next_multiple_of(PAGE);
+        (self.stack.0 + STACK_GUARD + STACK_SPARE + wanted).min(self.stack.1 - STACK_STEP)
     }
-    /// Unterste Stelle, die gerade zum Stapel gehört
-    fn lowest(&self) -> u64 {
-        self.stack.0 - if self.overflowed.load(Relaxed) { STACK_SPARE } else { 0 }
+    /// Ein Zugriff direkt unter dem belegten Teil des Stapels macht ihn größer. Weiter unten geht das wie bei Windows nur, wenn der
+    /// Kernel selbst dorthin schreibt (`far`). `false`, wenn es nicht am Stapel liegt oder er schon so groß ist wie erlaubt.
+    fn grow(&self, space: &mut Space, address: u64, far: bool) -> bool {
+        let (page, lowest) = (address & !(PAGE - 1), self.lowest.load(Relaxed));
+        if !(self.stack.0..self.stack.1).contains(&page) || self.overflowed.load(Relaxed) {
+            return false;
+        }
+        if page >= lowest {
+            // Hat das Programm hier selbst etwas freigegeben, bleibt es dabei.
+            return false;
+        }
+        let floor = self.floor(space);
+        if page < floor || !far && page + PAGE < lowest {
+            return false;
+        }
+        let start = page.min(lowest.saturating_sub(STACK_STEP)).max(floor);
+        if space.commit(start, lowest, Rights::Write).is_err() {
+            return false;
+        }
+        self.lowest.store(start, Relaxed);
+        self.note_lowest(space).is_ok()
+    }
+    /// Heißt ein Zugriff hier, dass der Stapel nicht mehr reicht?
+    fn in_guard(&self, address: u64) -> bool {
+        let lowest = self.lowest.load(Relaxed);
+        if !(self.stack.0..lowest).contains(&address) {
+            return false;
+        }
+        // Direkt darunter hätte er wachsen können, wenn noch Speicher da gewesen wäre.
+        address + PAGE >= lowest || self.process.space.lock().as_ref().is_some_and(|space| address < self.floor(space))
     }
     /// Der Stapel ist gerade zum ersten Mal übergelaufen: Gibt die Reserve frei.
-    fn overflow(&self, address: u64) -> Result<(), Status> {
-        if self.overflowed.load(Relaxed) || address < self.stack.0 - STACK_SPARE {
+    fn overflow(&self) -> Result<(), Status> {
+        if self.overflowed.load(Relaxed) {
             return Err(Status::STACK_OVERFLOW);
         }
         let mut space = self.process.space.lock();
         let space = space.as_mut().ok_or(Status::PROCESS_IS_TERMINATING)?;
-        space.commit(self.stack.0 - STACK_SPARE, self.stack.0, Rights::Write)?;
+        let start = self.stack.0 + STACK_GUARD;
+        space.commit(start, self.lowest.load(Relaxed), Rights::Write)?;
+        self.lowest.store(start, Relaxed);
         self.overflowed.store(true, Relaxed);
         self.note_lowest(space)
     }
     /// Das Programm hat sich erholt und möchte beim nächsten Überlauf wieder gewarnt werden. `start` ist die Seite, die es dafür
     /// sperren will. Liefert `false`, wenn die nichts damit zu tun hat.
     pub fn recover(&self, space: &mut Space, start: u64) -> Result<bool, Status> {
-        if !(self.stack.0 - STACK_GUARD..=self.stack.0).contains(&start) {
+        if !(self.stack.0..=self.lowest.load(Relaxed)).contains(&start) {
             return Ok(false);
         }
         if self.overflowed.swap(false, Relaxed) {
-            space.decommit(self.stack.0 - STACK_SPARE, self.stack.0);
+            let floor = self.floor(space);
+            space.decommit(self.stack.0 + STACK_GUARD, floor);
+            self.lowest.store(floor, Relaxed);
             self.note_lowest(space)?;
         }
         Ok(true)
     }
     fn note_lowest(&self, space: &mut Space) -> Result<(), Status> {
-        space.write(self.block + TEB_STACK_LIMIT, &self.lowest().to_le_bytes())?;
+        space.write(self.block + TEB_STACK_LIMIT, &self.lowest.load(Relaxed).to_le_bytes())?;
         match self.process.block_32 {
-            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(self.lowest() as u32).to_le_bytes()),
+            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(self.lowest.load(Relaxed) as u32).to_le_bytes()),
             None => Ok(()),
         }
     }
 
     fn free_memory(&self) {
         if let Some(space) = self.process.space.lock().as_mut() {
-            let _ = space.release(self.stack.0 - STACK_GUARD);
+            let _ = space.release(self.stack.0);
             let _ = space.release(self.block);
         }
     }
@@ -976,7 +1052,17 @@ fn exit() -> ! {
 
 /// Holt die fehlende Seite einer eingeblendeten Datei, siehe `Space::load`.
 pub fn load(address: u64, write: bool) -> Result<bool, Status> {
-    let result = current().process.space.lock().as_mut().map_or(Ok(false), |space| space.load(address, write));
+    load_with(address, write, false)
+}
+/// `far`: Der Kernel selbst greift zu, dann darf der Stapel auch um mehr als eine Seite wachsen.
+fn load_with(address: u64, write: bool, far: bool) -> Result<bool, Status> {
+    let thread = current();
+    let result = thread.process.space.lock().as_mut().map_or(Ok(false), |space| {
+        if thread.grow(space, address, far) {
+            return Ok(true);
+        }
+        space.load(address, write)
+    });
     if shared::meets(address, address + 1) && result == Ok(true) {
         scheduler::look_again(); // Ab jetzt muss die Uhr darin gehen.
     }
@@ -1001,7 +1087,7 @@ pub fn fetch(address: u64, write: bool, always: bool) -> Result<bool, Status> {
     if flags & 0x200 == 0 || sync::held() != 0 || !always && !scheduler::holds_nothing() {
         return Ok(false);
     }
-    match load(address, write) {
+    match load_with(address, write, true) {
         Err(status) if status != Status::PROCESS_IS_TERMINATING => Err(Status::IN_PAGE_ERROR),
         result => result,
     }
@@ -1022,7 +1108,7 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
         return false; // auch unter Windows endgültig
     }
     if is_page_fault && thread.in_guard(address) {
-        if thread.overflow(address).is_err() {
+        if thread.overflow().is_err() {
             return false;
         }
         status = Status::STACK_OVERFLOW;

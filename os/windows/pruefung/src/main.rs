@@ -138,6 +138,7 @@ mod planer;
 mod facts;
 mod keyrights;
 mod mnemonic;
+mod depth;
 mod modes;
 mod places;
 mod scale;
@@ -576,6 +577,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "menuetasten" => {
             same(&mnemonic::run(), include_str!("mnemonic.txt"));
             say!("Tasten in Menüs: OK");
+        }
+        "tiefe" => {
+            same(&depth::run(), include_str!("depth.txt"));
+            say!("Stapel: OK");
         }
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));
