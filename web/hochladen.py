@@ -40,7 +40,7 @@ def data(part, page):
     if not part:
         things = [site | {"description": about},
                   {"@type": "SoftwareSourceCode", "@id": SITE + "#nyuos", "name": "NyuOS", "url": SITE, "description": about, "image": SITE + "vorschau.png",
-                   "programmingLanguage": "Rust", "creativeWorkStatus": "In Entwicklung", "codeRepository": "https://github.com/MinifyX/NyuOS",
+                   "programmingLanguage": "Rust", "creativeWorkStatus": "In Entwicklung", "codeRepository": "https://github.com/MinifyX/NyuOS", "sameAs": ["https://instagram.com/nyuos.de/"],
                    "license": "https://spdx.org/licenses/GPL-2.0-or-later.html", "author": {"@id": maker["@id"]},
                    "keywords": "Betriebssystem, Rust, Kernel, Windows-Programme, KI-Agenten, Sandbox"}]
     else:
@@ -111,12 +111,12 @@ def frame(part, page):
     choice = "" if part else '<button class="wahl" type="button">Speicher-Einstellung</button>'
     foot = f"""<footer class="wide">
     <span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a> und gehört nicht zu Microsoft, Apple oder der Linux Foundation. Notepad++, 7-Zip, PuTTY, Claude Code und Codex sind Programme anderer Entwickler, die mit uns nichts zu tun haben.</span>
-    <a href="https://github.com/MinifyX/NyuOS">Quellcode</a><a href="https://wiki.nyuos.de/">Wiki</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
+    <a href="https://github.com/MinifyX/NyuOS">Quellcode</a><a href="https://wiki.nyuos.de/">Wiki</a><a href="https://instagram.com/nyuos.de/">Instagram</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
   </footer>"""
     if english:
         foot = """<footer class="wide">
     <span>NyuOS is a project by <a href="https://minifyx.de/">MinifyX</a> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.</span>
-    <a href="https://github.com/MinifyX/NyuOS">Source code</a><a href="https://wiki.nyuos.de/en/">Wiki</a><a href="/impressum/">Legal notice (German)</a><a href="/datenschutz/">Privacy (German)</a>
+    <a href="https://github.com/MinifyX/NyuOS">Source code</a><a href="https://wiki.nyuos.de/en/">Wiki</a><a href="https://instagram.com/nyuos.de/">Instagram</a><a href="/impressum/">Legal notice (German)</a><a href="/datenschutz/">Privacy (German)</a>
   </footer>"""
         bar = bar.replace('aria-label="Seite"', 'aria-label="Page"').replace("NyuOS, zur Startseite", "NyuOS, home page").replace("NyuOS, nach oben", "NyuOS, back to top").replace('class="home" href="/"', 'class="home" href="/en/"').replace("Menü", "Menu")
     for mark, filled in (("KOPF", head), ("LEISTE", bar), ("FUSS", foot)):

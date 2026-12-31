@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">Deutsch</a> · <a href="https://nyuos.de/en/">Website</a> · <a href="https://wiki.nyuos.de/en/">Wiki</a> · <a href="#try-it">Try it</a> · <a href="#helping-out">Helping out</a>
+  <a href="README.md">Deutsch</a> · <a href="https://nyuos.de/en/">Website</a> · <a href="https://wiki.nyuos.de/en/">Wiki</a> · <a href="https://instagram.com/nyuos.de/">Instagram</a> · <a href="#try-it">Try it</a> · <a href="#helping-out">Helping out</a>
 </p>
 
 <p align="center">
