@@ -31,7 +31,7 @@ pub fn kind_of(name: &[u16]) -> usize {
     let kind = match Kind::of(name, false) {
         Kind::Library => Kind::Program,
         Kind::Disk => Kind::Archive,
-        Kind::Print => Kind::Text,
+        Kind::Print | Kind::Paper | Kind::Sheet | Kind::Slides => Kind::Text,
         kind => kind,
     };
     TYPES.iter().position(|one| one.1 == kind).unwrap_or(TYPES.len() - 1)

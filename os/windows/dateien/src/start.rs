@@ -32,25 +32,47 @@ pub fn list(favorites: bool) -> Vec<Entry> {
     let drives = disk::drives().into_iter().filter_map(|path| {
         // Schweigt ein Server, steht sein Laufwerk trotzdem da, nur ohne Zahlen.
         let (all, free) = if disk::is_near(&path) { disk::space(&path) } else { None }.or_else(|| disk::is_far(&path).then_some((0, 0)))?; // `None`: etwa ein leeres CD-Laufwerk
-        Some(Entry { name: units(&disk::title(&path)), path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, link: None,
+        Some(Entry { name: units(&disk::title(&path)), path, from: None, folder: true, hidden: false, size: 0, time: 0, more: [0; 3], attributes: 0, kind: Kind::Folder, selected: false, labels: Vec::new(), link: None,
             extra: Extra::Drive { all, free } })
     });
     let mut all: Vec<Entry> = drives.collect();
     let homes = homes();
     let files = if favorites { tree::saved(FAVORITES).unwrap_or_default().into_iter().map(|path| (None, path)).collect() } else { recent() };
     for (used, path) in files {
-        // Nur ansehen darf kein anderer Rechner auslösen. Was es nicht gibt, steht nicht da.
-        let Some(found) = Some(&path).filter(|path| disk::is_near(path)).and_then(|path| ordner::work::Disk::info(&mut disk::Real, path).ok()) else { continue };
-        let name = name(&path).to_vec();
-        let origin = origin(&parent(&path).unwrap_or_default(), &homes);
-        let mut entry = Entry { kind: Kind::of(&name, found.folder), name, path, from: None, folder: found.folder, hidden: false, size: found.size, time: used.unwrap_or(found.written), more: [0; 3],
-            attributes: 0, selected: false, link: None, extra: Extra::Listed(origin) };
-        if !entry.folder && ordner::link::is_link(&entry.name) {
-            resolve(&mut entry);
+        // Nur ansehen darf kein anderer Rechner auslösen.
+        if disk::is_near(&path) {
+            all.extend(entry(path, used, &homes));
         }
-        all.push(entry);
     }
     all
+}
+/// Ein Eintrag für eine Datei, egal wo sie liegt. `None`: Es gibt sie nicht.
+fn entry(path: Path, used: Option<u64>, homes: &[(Path, String)]) -> Option<Entry> {
+    let found = ordner::work::Disk::info(&mut disk::Real, &path).ok()?;
+    let name = name(&path).to_vec();
+    let origin = origin(&parent(&path).unwrap_or_default(), homes);
+    let mut entry = Entry { kind: Kind::of(&name, found.folder), name, path, from: None, folder: found.folder, hidden: false, size: found.size, time: used.unwrap_or(found.written), more: [0; 3],
+        attributes: 0, selected: false, labels: Vec::new(), link: None, extra: Extra::Listed(origin) };
+    if !entry.folder && ordner::link::is_link(&entry.name) {
+        resolve(&mut entry);
+    }
+    Some(entry)
+}
+/// Alles, was zu dieser Suche nach Tags passt. Läuft in einem eigenen Thread.
+pub fn tagged(query: &str) -> Result<Vec<Entry>, u32> {
+    let (Some(query), Some(tags)) = (ordner::tags::Query::read(query), labels::read()) else { return Ok(Vec::new()) };
+    let homes = homes();
+    let mut all: Vec<Entry> = Vec::new();
+    // Schweigt ein Server einmal, wird er für den Rest nicht noch einmal gefragt.
+    let mut silent: Vec<Path> = Vec::new();
+    for path in tags.matching(&query) {
+        let root = path[..path.len().min(3)].to_vec();
+        if silent.contains(&root) {
+            continue;
+        }
+        if disk::answers(&path) { all.extend(entry(path, None, &homes)) } else { silent.push(root) }
+    }
+    Ok(all)
 }
 /// Wann was zuletzt geöffnet wurde, das Neueste zuerst. `shell32` schreibt es auf, je Zeile Zeit und Pfad.
 fn recent() -> Vec<(Option<u64>, Path)> {
@@ -172,7 +194,7 @@ impl App {
         ui.item(area, action);
         let drop = self.drops(action);
         let back = match (entry.selected || drop, active) {
-            (true, true) => 0xe3e3e9,
+            (true, true) => SELECTED,
             (true, false) => ELEVATED,
             _ if ui.hot(action) => CANVAS,
             _ => SURFACE,
@@ -265,6 +287,9 @@ pub fn context(app: &App, with: Option<Line>, send: Line, extra: Vec<Line>) -> V
     all.extend([line(Action::Reveal), Line::GAP, line(Action::Copy), line(Action::CopyPath), send, Line::GAP, favorite(app)]);
     if app.can(Action::Forget) {
         all.push(line(Action::Forget));
+    }
+    if app.can(Action::AddLabel) {
+        all.push(line(Action::AddLabel).sign(labels::SIGN));
     }
     all.push(Line::GAP);
     if !extra.is_empty() {

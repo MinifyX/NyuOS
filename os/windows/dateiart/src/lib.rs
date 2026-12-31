@@ -21,6 +21,10 @@ pub enum Kind {
     Code,
     Print,
     Disk,
+    /// Word und Ähnliches, Tabellen und Folien
+    Paper,
+    Sheet,
+    Slides,
     /// Der Papierkorb, leer und voll. Den gibt es nur auf dem Schreibtisch.
     Bin,
     FullBin,
@@ -39,7 +43,10 @@ impl Kind {
             "mp4" | "mkv" | "avi" | "mov" | "webm" | "wmv" | "m4v" | "mpg" | "mpeg" => Kind::Video,
             "7z" | "zip" | "rar" | "gz" | "xz" | "tar" | "bz2" | "cab" | "zst" => Kind::Archive,
             "iso" | "wim" | "img" | "vhd" | "vhdx" | "qcow2" => Kind::Disk,
-            "txt" | "log" | "md" | "rtf" | "doc" | "docx" | "odt" | "nfo" => Kind::Text,
+            "txt" | "log" | "md" | "nfo" => Kind::Text,
+            "doc" | "docx" | "docm" | "dotx" | "odt" | "rtf" => Kind::Paper,
+            "xls" | "xlsx" | "xlsm" | "xltx" | "ods" | "csv" => Kind::Sheet,
+            "ppt" | "pptx" | "pptm" | "ppsx" | "potx" | "odp" => Kind::Slides,
             "pdf" | "epub" | "xps" => Kind::Print,
             "ini" | "cfg" | "conf" | "xml" | "json" | "toml" | "yaml" | "yml" | "c" | "h" | "cpp" | "hpp" | "cs" | "rs" | "py" | "html" | "htm" | "css" | "js" | "ts" | "sh" | "ps1"
                 | "java" | "go" | "lua" | "php" | "sql" | "reg" => Kind::Code,
@@ -49,7 +56,15 @@ impl Kind {
     /// Was in der Spalte „Art“ steht
     pub fn text(self, name: &[u16]) -> String {
         let ending = names::text(name.get(names::ending(name, self == Kind::Folder) + 1..).unwrap_or(&[])).to_uppercase();
-        let known = match self {
+        let known = match ending.as_str() {
+            "DOC" | "DOCX" | "DOCM" => return "Word".into(),
+            "XLS" | "XLSX" | "XLSM" => return "Excel".into(),
+            "PPT" | "PPTX" | "PPTM" => return "PowerPoint".into(),
+            "PDF" if self == Kind::Print => return "PDF".into(),
+            "MD" if self == Kind::Text => return "Markdown".into(),
+            _ => self,
+        };
+        let known = match known {
             Kind::Folder => "Ordner",
             Kind::File if ending.is_empty() => "Datei",
             Kind::File => return alloc::format!("{ending}-Datei"),
@@ -61,7 +76,9 @@ impl Kind {
             Kind::Program => "Programm",
             Kind::Library => "Bibliothek",
             Kind::Code => "Code",
-            Kind::Print => "Dokument",
+            Kind::Print | Kind::Paper => "Dokument",
+            Kind::Sheet => "Tabelle",
+            Kind::Slides => "Folien",
             Kind::Disk => "Abbild",
             Kind::Bin | Kind::FullBin => return "Papierkorb".into(),
         };
@@ -76,7 +93,10 @@ impl Kind {
             Kind::Archive => 0xb07a2a,
             Kind::Code => 0x1597a5,
             Kind::Print => 0xd9534f,
-            Kind::Text => 0x1f9d76,
+            Kind::Text => 0x86858e,
+            Kind::Paper => 0x2f6fd0,
+            Kind::Sheet => 0x1c8150,
+            Kind::Slides => 0xd2603a,
             _ => 0x86858e,
         }
     }
@@ -151,12 +171,23 @@ pub fn draw(canvas: &mut Canvas, kind: Kind, x: i32, y: i32, side: i32, tint: Op
                     canvas.dot(place((51, 60)), at(20), color, 255);
                     canvas.dot(place((51, 60)), at(6), 0xffffff, 255);
                 }
-                Kind::Text | Kind::Print | Kind::File => {
+                Kind::Sheet => {
+                    round(canvas, [30, 46, 72, 80], 4, color);
+                    for [left, top, right, bottom] in [[35, 51, 49, 60], [53, 51, 67, 60], [35, 65, 49, 75], [53, 65, 67, 75]] {
+                        round(canvas, [left, top, right, bottom], 1, 0xffffff);
+                    }
+                }
+                Kind::Slides => {
+                    round(canvas, [30, 46, 72, 76], 4, color);
+                    round(canvas, [36, 53, 58, 58], 1, 0xffffff);
+                    round(canvas, [36, 63, 66, 67], 1, 0xffffff);
+                }
+                Kind::Text | Kind::Paper | Kind::Print | Kind::File => {
                     if kind == Kind::Print {
                         round(canvas, [21, 38, 81, 54], 0, color);
                     }
                     let lines: &[(i32, i32)] = match kind {
-                        Kind::Text => &[(42, 70), (54, 70), (66, 70), (78, 54)],
+                        Kind::Text | Kind::Paper => &[(42, 70), (54, 70), (66, 70), (78, 54)],
                         Kind::Print => &[(64, 70), (76, 58)],
                         _ => &[],
                     };

@@ -9,7 +9,12 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Notepad++ und 7-Zip mit seinem Dateimanager, unverändert
 - PuTTY, auch mit SSH-Verbindungen
 - „Fotos“ mit Zeitleiste, Alben, Favoriten, Import und Bearbeiten, ohne das Original anzufassen. Bisher für JPEG und PNG auf dem PC
+- „Dateien“ mit Vorschau rechts oder groß mit der Leertaste: Bilder, PDF, Text, Markdown, Word, Excel, PowerPoint, OpenDocument und CSV, ohne ein Programm zu öffnen. Videos fehlen noch
+- Tags für Dateien und Ordner, in „Dateien“ und in der Suche über den ganzen Bildschirm (`#rechnung router`). Ordner bleiben, wie sie sind
 - „Editor“ für Texte und Markdown: Tabs, nichts geht beim Schließen verloren, Suchen und Ersetzen mit Bausteinen statt Regex und mit Vorschau jeder Stelle, Vorschau für Markdown. Zeichensatz und Zeilenenden bleiben, wie sie waren
+- „Rechner“: Standard, Wissenschaft, Programmierer, Kurven zeichnen, Einheiten und Währungen umrechnen, Tage zählen und Brutto-Netto für Deutschland. Rechnet mit Brüchen statt gerundeten Zahlen. Währungskurse kommen einmal am Tag von der EZB, und nur, wenn man Währungen öffnet
+- „Bildschirmfoto“: Bereich, Fenster, Bildschirm oder alles aufnehmen, auf Wunsch mit Verzögerung und Mauszeiger. Danach bearbeiten mit Pfeil, Rahmen, Marker, Stift, Text, Nummern, Lineal, Pipette, Schwärzen, Verpixeln, Weichzeichnen und Zuschneiden, anheften oder in den letzten Aufnahmen blättern. Fenster mit Schutz bleiben leer. Video, lange Seiten und Texterkennung fehlen noch
+- „Malen“: neun Pinsel und eigene, Ebenen mit Mischarten, Symmetrie, Verwischen und Verflüssigen, Farbkreis mit passenden Farben, Filter, Hintergrund entfernen und Raster für Pixelbilder. Liest und schreibt PNG, JPEG, BMP und OpenRaster (`.ora`), liest auch WebP und TIFF. Druck vom Stift, Photoshop-Pinsel und Zeitraffer fehlen noch
 - Mehrere Benutzer mit Kennwort. Entsperren und Administratorrechte bestätigen geht auch mit einer PIN, nach dem Einschalten braucht es einmal das Kennwort
 - Uhr mit Timer, Wecker, Stoppuhr, Weltzeit, Fokus und Zeiterfassung. Timer laufen ohne offenes Fenster weiter, stehen in der Leiste und groß auf dem Sperrbildschirm und lassen sich in der Suche starten („Pizza 12 Minuten“)
 - Zeiterfassung, ab Werk aus: zählt je Programm, wie lange es vorn und wie lange nur offen war, mit Projekten und Ausgabe als Excel, CSV, PDF und JSON. Die Daten bleiben auf dem PC

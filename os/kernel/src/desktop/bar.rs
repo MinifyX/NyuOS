@@ -16,6 +16,8 @@ const BETWEEN: i32 = 12;
 /// Von der Uhr zur Zahl der neuen Mitteilungen daneben, und wenn sie darüber steht
 pub const COUNT_AWAY: i32 = 13;
 pub const COUNT_GAP: i32 = 8;
+/// Der Strich unter einem Programm, das gesehen werden möchte. Die Farbe hat auch jede Warnung, die eigene Farbe ändert daran nichts.
+pub const ALERT: Color = 0xe08a2e;
 /// Schild mit dem Namen: Höhe, Abstand und Platz daneben, wenn sie steht
 pub const LABEL: i32 = 30;
 pub const LABEL_GAP: i32 = 8;
@@ -741,7 +743,7 @@ impl Desktop {
             }
             // Der Strich steht am Rand des Bildschirms, das Symbol rückt etwas davon weg.
             let (x, y) = ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
-            let long = if active { 18 } else { 6 };
+            let long = if active || window.alert { 18 } else { 6 };
             let side = look.icon();
             let away = (area.height() - side - 5) * 5 / 9;
             let (place, mark) = match look.side() {
@@ -758,7 +760,11 @@ impl Desktop {
             if side == ICON_SIDE || !self.large_icon_into(&mut canvas.clipped(&area), window, Rect::sized(place.0, place.1, side, side)) {
                 icon_into(&mut canvas.clipped(&area), cache, &window.icon, side, &window.title, window.owner.is_none(), self.tint, place);
             }
-            if active { self.mark_into(canvas, self.scale.rect(&mark)) } else { plate(canvas, &mark, 2, inks.dot) }
+            match active {
+                true => self.mark_into(canvas, self.scale.rect(&mark)),
+                false if window.alert => canvas.rounded(&mark, 2, ALERT),
+                false => plate(canvas, &mark, 2, inks.dot),
+            }
         }
         for ((path, wide), area) in self.launching().zip(new) {
             let ([up, aside], line) = self.launch_pose(path);

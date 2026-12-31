@@ -131,6 +131,8 @@ pub fn next_chosen() -> Option<String> {
 pub const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
+/// Mit `/bereich`, `/bildschirm` oder `/fenster` nimmt es gleich auf.
+pub const SHOT: &str = r"C:\Programme\Bildschirmfoto.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
@@ -145,7 +147,7 @@ pub fn choose_path(path: String) {
     // Mehr will niemand auf einmal, dann hängt der Datenträger.
     if chosen.len() < 8 {
         // Bei allem anderen weiß erst `oeffnen.exe`, welches Programm es wird.
-        let program = if path == BIN { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
+        let program = if path == BIN || path.starts_with('#') { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
         launch::choose(program);
         chosen.push_back(path);
     }
@@ -202,6 +204,10 @@ pub struct Found {
     pub folder: bool,
     pub size: u32,
     pub changed: u64,
+    /// Seine Tags mit ihrer Farbe
+    pub tags: Vec<(String, u32)>,
+    /// Keine Datei, sondern ein Tag: seine Farbe, die ersten Dateien damit und wie viele es sind. Als Pfad steht da, wonach „Dateien“ sucht.
+    pub tag: Option<(u32, Vec<(String, bool)>, usize)>,
 }
 /// Wonach gerade gesucht wird. Kommt etwas Neues dazu, ist das Alte hinfällig, ob es fertig ist oder nicht.
 static SEARCH_FOR: Mutex<(u32, String)> = Mutex::new((0, String::new()));

@@ -44,6 +44,10 @@ fn open_chosen(path: &str, admin: bool) -> Result<(), String> {
     if path == desktop::start::BIN {
         return launch(desktop::start::FILES, "/papierkorb").map(|process| desktop::launch::started(desktop::start::FILES, process.id));
     }
+    // Eine Suche nach Tags
+    if path.starts_with('#') && !path.contains('"') {
+        return launch(desktop::start::FILES, &format!("\"{path}\"")).map(|process| desktop::launch::started(desktop::start::FILES, process.id));
+    }
     // Welches Programm zu einer Datei gehört, steht in der Registry, und die kennt der Kernel nicht.
     if is_address(path) || !path.to_ascii_lowercase().ends_with(".exe") {
         return launch(OPENER, &format!("\"{path}\"")).map(|process| desktop::launch::opens(process.id));

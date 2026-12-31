@@ -256,6 +256,7 @@ pub fn together() {
     run("pruefung", "zuordnung", 0);
     run("pruefung", "com", 0);
     letters();
+    lingering();
     ending();
     quick();
     rights();
@@ -285,6 +286,8 @@ pub fn runtimes() {
     run("cpp2013", "pruefen", 0);
     run("cpp2010", "pruefen", 0);
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("ausnahmen", "", 0);
     run("ausnahmen", "beenden", 3);
@@ -298,6 +301,8 @@ pub fn runtimes() {
 /// Dasselbe für 32 Bit. Ausnahmen, Zahlen und Methoden sind dort anders gebaut.
 pub fn runtimes_32() {
     run("sprache", "pruefen", 0);
+    run("abfangen", "pruefen", 0);
+    run("abfangen", "niemand", 0xc000_0005);
     run("sprache", "beenden", 0xc000_0409);
     run("sprache", "niemand", 0xc000_0409);
     run("c2013", "pruefen", 0);
@@ -306,6 +311,17 @@ pub fn runtimes_32() {
     run("manifest", "", 0);
     run("browser", "", 0);
     println!("Test Laufzeiten: OK");
+}
+
+/// Bleibt die Maus auf einem Fenster stehen, erfährt es davon.
+fn lingering() {
+    let process = Process::start("pruefung", &open(r"C:\Programme\pruefung.exe").unwrap(), "verweilen", Token::user()).ok().unwrap();
+    let end = soon(10_000);
+    while !crate::desktop::test_point("Verweilen") {
+        assert!(time::now() < end, "Das Fenster zum Verweilen fehlt");
+        scheduler::sleep_until(soon(20));
+    }
+    assert!(process.finished.wait(soon(10_000)) && process.status() == Status::SUCCESS, "Verweilen: 0x{:x}", process.status().0);
 }
 
 /// Fenster desselben Programms finden einander, aber nicht mit verschiedenen Rechten, in keiner Richtung.

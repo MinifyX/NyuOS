@@ -155,7 +155,17 @@ impl Desktop {
             (_, What::File(at)) => {
                 let file = &start.files[at];
                 let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &file.name, about: &file.about, right: "" });
-                self.file_into(canvas, &file.name, file.folder, icon, LARGE);
+                match &file.tag {
+                    Some(tag) => grafik::badge::plate(canvas, sign::TAG, icon, LARGE, self.tint.map_or(tag.0, grafik::readable), 18),
+                    None => self.file_into(canvas, &file.name, file.folder, icon, LARGE),
+                }
+                // Hinter dem Ort steht ein Punkt je Tag, wenn dort noch Platz ist.
+                let (from, end) = (icon.0 + LARGE + 12 + NORMAL.width(&file.about, 12) + 10, place.right - OUT - 60);
+                for (i, tag) in (0..5).zip(&file.tags) {
+                    if from + i * 11 + 7 < end {
+                        paint::plate(canvas, &Rect::sized(from + i * 11, icon.1 + LARGE / 2 + 6, 7, 7), 3, (self.tint.map_or(tag.1, grafik::readable), 255));
+                    }
+                }
             }
             (_, What::Setting(at)) => {
                 let topic = &start.facts.topics[at];

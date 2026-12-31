@@ -1,0 +1,13 @@
+[package]
+name = "rechenblatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+grafik = { path = "../grafik" }
+blatt = { path = "../blatt" }
+rechenwerk = { path = "../rechenwerk" }

@@ -1,94 +1,239 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Arbeit, die nebenher laufen soll. Jeder Auftrag bekommt einen eigenen Thread, einen Vorrat gibt es noch nicht.
-use crate::*;
-use alloc::{boxed::Box, sync::Arc};
+//! Arbeit, die nebenher laufen soll: gleich, nach einer Zeit, sobald ein Objekt meldet oder eine Datei fertig ist. Die Threads dafür hat `crew`.
+use crate::{crew::*, *};
+use alloc::{collections::BTreeMap, sync::Arc, vec::Vec};
 use client::Mutex;
-use core::sync::atomic::{AtomicU32, Ordering::*};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
 
-type Callback = unsafe extern "system" fn(instance: *mut Instance, context: nt::Word, work: *mut Work);
-pub struct Work {
-    callback: Callback,
-    context: u64,
-    /// Laufende Aufträge
-    open: AtomicU32,
-    /// Dazu eins, solange das Programm ihn nicht geschlossen hat
-    owners: AtomicU32,
+/// Was das Programm mit TP_CALLBACK_ENVIRON verlangt. Die Funktionen dafür stehen nur in den Kopfdateien von Windows.
+#[repr(C)]
+pub struct Environment {
+    version: u32,
+    pool: *const Owned,
+    group: *const Group,
+    cancelled: usize,
+    library: usize,
+    activation: usize,
+    finished: usize,
+    flags: u32,
+    /// Ab hier erst mit Fassung 3
+    priority: u32,
 }
-/// Gehört zu einem laufenden Auftrag.
+pub struct Settings {
+    pub crew: Arc<Owned>,
+    group: Option<Arc<Group>>,
+    cancelled: usize,
+    finished: usize,
+    pub library: u64,
+    /// 0 geht vor, 1 ist gewöhnlich.
+    pub priority: usize,
+}
+unsafe fn shared<T>(raw: *const T) -> Option<Arc<T>> {
+    (!raw.is_null()).then(|| {
+        Arc::increment_strong_count(raw);
+        Arc::from_raw(raw)
+    })
+}
+impl Settings {
+    unsafe fn read(environment: *const Environment) -> Settings {
+        let Some(own) = environment.as_ref() else {
+            return Settings { crew: common(), group: None, cancelled: 0, finished: 0, library: 0, priority: 1 };
+        };
+        let priority = if own.version >= 3 { own.priority.min(2) as usize } else { 1 };
+        Settings { crew: shared(own.pool).unwrap_or_else(common), group: shared(own.group), cancelled: own.cancelled, finished: own.finished,
+            library: own.library as u64, priority }
+    }
+}
+
+/// Wie das Programm aufgerufen werden will
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Work,
+    /// Nur einmal, ohne dass das Programm ein Objekt dafür hat
+    Simple,
+    /// Wie ein Thread, siehe `QueueUserWorkItem`
+    Plain,
+    Timer,
+    Wait,
+    File,
+}
+/// Hinter `PTP_WORK`, `PTP_TIMER`, `PTP_WAIT` und `PTP_IO`
+pub struct Later {
+    kind: Kind,
+    callback: usize,
+    context: u64,
+    pub settings: Settings,
+    /// Der aktuelle Auftrag, wer wartet, vergleicht ihn mit seinem
+    pub plan: Mutex<Option<Arc<Plan>>>,
+    /// Laufende Aufrufe und solche, die noch anstehen
+    pub open: AtomicU32,
+    /// Das Programm hat es geschlossen.
+    closed: AtomicBool,
+    /// Siehe `end`
+    ended: AtomicBool,
+    /// Nur bei Dateien, siehe `FILES`
+    number: u64,
+}
+/// Gehört zu einem laufenden Aufruf.
+#[derive(Default)]
 pub struct Instance {
+    item: Option<Arc<Later>>,
+    /// Niemand wartet mehr auf ihn.
+    apart: bool,
     library: u64,
+    event: u64,
+    mutex: u64,
+    semaphore: (u64, u32),
+    section: usize,
+}
+/// Wird zusammen aufgeräumt.
+pub struct Group(Mutex<Vec<Arc<Later>>>);
+impl Group {
+    fn remove(&self, item: &Later) {
+        let gone = {
+            let mut members = self.0.lock();
+            members.iter().position(|member| core::ptr::eq(&**member, item)).map(|at| members.swap_remove(at))
+        };
+        drop(gone);
+    }
 }
 
-#[bridge::export]
-pub extern "system" fn CreateThreadpoolWork(callback: Option<Callback>, context: u64, _environment: u64) -> *mut Work {
-    let Some(callback) = callback else { return fail(ERROR_INVALID_PARAMETER) as usize as *mut Work };
-    Box::into_raw(Box::new(Work { callback, context, open: AtomicU32::new(0), owners: AtomicU32::new(1) }))
-}
-unsafe fn leave(work: *mut Work) {
-    if (*work).owners.fetch_sub(1, AcqRel) == 1 {
-        drop(Box::from_raw(work));
+impl Later {
+    unsafe fn new(kind: Kind, callback: usize, context: u64, environment: *const Environment) -> Option<Arc<Later>> {
+        static LAST: Mutex<u64> = Mutex::new(0);
+        if callback == 0 {
+            fail(ERROR_INVALID_PARAMETER);
+            return None;
+        }
+        let number = if kind == Kind::File {
+            let mut last = LAST.lock();
+            *last += 1;
+            *last
+        } else { 0 };
+        let item = Arc::new(Later { kind, callback, context, settings: Settings::read(environment), plan: Mutex::new(None), open: AtomicU32::new(0),
+            closed: AtomicBool::new(matches!(kind, Kind::Simple | Kind::Plain)), ended: AtomicBool::new(false), number });
+        if let Some(group) = &item.settings.group {
+            group.0.lock().push(item.clone());
+        }
+        Some(item)
+    }
+    unsafe fn submit(self: &Arc<Self>) {
+        self.open.fetch_add(1, AcqRel);
+        self.settings.crew.0.push(self.clone(), Extra::None);
+    }
+    /// So viele Aufrufe sind vorbei oder kommen nicht mehr.
+    unsafe fn finish(&self, count: u32) {
+        if count != 0 && self.open.fetch_sub(count, AcqRel) == count {
+            RtlWakeAddressAll(self.open.as_ptr().cast());
+            self.tidy();
+        }
+    }
+    /// Ist es geschlossen und steht nichts mehr an, kennt es auch sonst niemand mehr.
+    unsafe fn tidy(&self) {
+        if self.closed.load(Acquire) && self.open.load(Acquire) == 0 {
+            if let Some(group) = &self.settings.group {
+                group.remove(self);
+            }
+            if self.kind == Kind::File {
+                let gone = FILES.lock().remove(&self.number);
+                drop(gone);
+            }
+            self.end(&mut Instance::default());
+        }
+    }
+    /// Sagt dem Programm, dass es das Objekt nicht mehr gibt: einmal und nicht nach jedem Aufruf. Auch, wenn es nie lief.
+    unsafe fn end(&self, instance: *mut Instance) {
+        if self.settings.finished != 0 && !self.ended.swap(true, AcqRel) {
+            core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word)>(self.settings.finished)(instance, self.context as Word);
+        }
+    }
+    /// `cancel` streicht, was noch nicht begonnen hat.
+    unsafe fn wait(self: &Arc<Self>, cancel: bool) {
+        if cancel {
+            plan(Arc::as_ptr(self), None);
+            self.finish(self.settings.crew.0.remove(self));
+        }
+        loop {
+            let open = self.open.load(Acquire);
+            if open == 0 {
+                return;
+            }
+            RtlWaitOnAddress(self.open.as_ptr().cast(), (&raw const open).cast(), 4, core::ptr::null());
+        }
+    }
+    /// Gibt zurück, was `CreateThreadpool…` dem Programm gab. Was schon ansteht, kommt noch.
+    unsafe fn close(this: *const Later) {
+        plan(this, None);
+        if !(*this).closed.swap(true, AcqRel) {
+            (*this).tidy();
+            drop(Arc::from_raw(this));
+        }
     }
 }
-unsafe extern "system" fn run(work: *mut Work) -> u32 {
-    let mut instance = Instance { library: 0 };
-    ((*work).callback)(&mut instance, ((*work).context) as nt::Word, work);
-    if (*work).open.fetch_sub(1, AcqRel) == 1 {
-        RtlWakeAddressAll((*work).open.as_ptr().cast());
+/// Führt einen Auftrag aus, in einem Thread aus dem Vorrat.
+pub unsafe fn run(job: Job) {
+    let item = job.item.clone();
+    let (context, own) = (item.context as Word, Arc::as_ptr(&item));
+    let mut instance = Instance { item: Some(item.clone()), ..Instance::default() };
+    let to = &raw mut instance;
+    match (item.kind, &job.extra) {
+        (Kind::Plain, _) => {
+            core::mem::transmute::<usize, unsafe extern "system" fn(Word) -> u32>(item.callback)(context);
+        }
+        (Kind::Simple, _) => core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word)>(item.callback)(to, context),
+        (Kind::Wait, Extra::Waited(_, result)) => {
+            core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, *const Later, u32)>(item.callback)(to, context, own, *result)
+        }
+        (Kind::File, &Extra::Done(overlapped, error, bytes)) => {
+            core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, Word, u32, Word, *const Later)>(item.callback)(
+                to, context, overlapped as Word, error, bytes as Word, own)
+        }
+        _ => core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, *const Later)>(item.callback)(to, context, own),
     }
-    leave(work);
+    // Wer nur einmal läuft, ist damit weg. Darauf wartet auch, wer seine Gruppe schließt.
+    if item.kind == Kind::Simple {
+        item.end(to);
+    }
+    // In dieser Reihenfolge räumt auch Windows auf.
+    if instance.section != 0 {
+        RtlLeaveCriticalSection(instance.section as *mut _);
+    }
+    if instance.mutex != 0 {
+        sync::ReleaseMutex(instance.mutex);
+    }
+    if instance.semaphore.0 != 0 {
+        sync::ReleaseSemaphore(instance.semaphore.0, instance.semaphore.1 as i32, core::ptr::null_mut());
+    }
+    if instance.event != 0 {
+        sync::SetEvent(instance.event);
+    }
+    // Wer wiederholt auf ein Objekt wartet, fängt nach jedem Aufruf von vorn an.
+    if let Extra::Waited(plan, _) = &job.extra {
+        let current = item.plan.lock();
+        if plan.handle != 0 && plan.period != 0 && current.as_ref().is_some_and(|current| Arc::ptr_eq(current, plan)) {
+            watch(&item, plan, plan.period);
+        }
+    }
+    drop(job);
+    if !instance.apart {
+        item.finish(1);
+    }
     if instance.library != 0 {
-        FreeLibraryAndExitThread(instance.library, 0);
-    }
-    0
-}
-#[bridge::export]
-pub unsafe extern "system" fn SubmitThreadpoolWork(work: *mut Work) {
-    (*work).open.fetch_add(1, AcqRel);
-    (*work).owners.fetch_add(1, AcqRel);
-    match process::CreateThread(0, 0, run as *const () as u64, work as u64, 0, core::ptr::null_mut()) {
-        // Kein Platz für noch einen Thread. Dann erledigen wir es gleich hier, statt es zu vergessen.
-        0 => {
-            run(work);
-        }
-        thread => {
-            NtClose(thread);
-        }
+        LdrUnloadDll(instance.library);
     }
 }
-/// Ruft einmal auf, ohne dass es ein Objekt dafür gibt.
+/// Bis dahin gilt es als laufend, danach wartet niemand mehr darauf.
 #[bridge::export]
-pub unsafe extern "system" fn TrySubmitThreadpoolCallback(callback: Option<Callback>, context: u64, environment: u64) -> i32 {
-    // `run` gibt noch einen dritten Wert mit. Das stört bei 64 Bit nicht, bei 32 Bit räumt aber die Funktion selbst auf.
-    let Some(callback) = callback else { return fail(ERROR_INVALID_PARAMETER) };
-    let simple = Box::into_raw(Box::new(Simple { callback: core::mem::transmute::<Callback, SimpleCallback>(callback), context }));
-    let work = CreateThreadpoolWork(Some(once), simple as u64, environment);
-    SubmitThreadpoolWork(work);
-    CloseThreadpoolWork(work);
-    1
-}
-type SimpleCallback = unsafe extern "system" fn(instance: *mut Instance, context: nt::Word);
-struct Simple {
-    callback: SimpleCallback,
-    context: u64,
-}
-unsafe extern "system" fn once(instance: *mut Instance, context: nt::Word, _work: *mut Work) {
-    let simple = Box::from_raw(context as usize as *mut Simple);
-    (simple.callback)(instance, simple.context as nt::Word);
-}
-/// Wartet auf alle Aufträge. Begonnen sind sie immer schon, zu streichen gibt es nichts.
-#[bridge::export]
-pub unsafe extern "system" fn WaitForThreadpoolWorkCallbacks(work: *mut Work, _cancel: i32) {
-    loop {
-        let open = (*work).open.load(Acquire);
-        if open == 0 {
-            return;
-        }
-        RtlWaitOnAddress((*work).open.as_ptr().cast(), (&raw const open).cast(), 4, core::ptr::null());
+pub unsafe extern "system" fn DisassociateCurrentThreadFromCallback(instance: *mut Instance) {
+    if let Some(item) = (*instance).item.clone().filter(|_| !(*instance).apart) {
+        (*instance).apart = true;
+        item.finish(1);
     }
 }
+/// Bleibt daneben noch ein Thread für andere?
 #[bridge::export]
-pub unsafe extern "system" fn CloseThreadpoolWork(work: *mut Work) {
-    leave(work);
+pub unsafe extern "system" fn CallbackMayRunLong(instance: *mut Instance) -> i32 {
+    (*instance).item.as_ref().is_some_and(|item| item.settings.crew.0.has_room()).into()
 }
 /// Die Bibliothek mit dem laufenden Auftrag soll erst danach gehen.
 #[bridge::export]
@@ -96,36 +241,133 @@ pub unsafe extern "system" fn FreeLibraryWhenCallbackReturns(instance: *mut Inst
     (*instance).library = module;
 }
 #[bridge::export]
+pub unsafe extern "system" fn SetEventWhenCallbackReturns(instance: *mut Instance, event: u64) {
+    (*instance).event = event;
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReleaseMutexWhenCallbackReturns(instance: *mut Instance, mutex: u64) {
+    (*instance).mutex = mutex;
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReleaseSemaphoreWhenCallbackReturns(instance: *mut Instance, semaphore: u64, count: u32) {
+    (*instance).semaphore = (semaphore, count);
+}
+#[bridge::export]
+pub unsafe extern "system" fn LeaveCriticalSectionWhenCallbackReturns(instance: *mut Instance, section: usize) {
+    (*instance).section = section;
+}
+#[bridge::export]
 pub unsafe extern "system" fn FreeLibraryAndExitThread(module: u64, code: u32) {
     LdrUnloadDll(module);
     RtlExitUserThread(Status(code));
 }
 
-// ---- Etwas tun, sobald eine Zeit um ist oder ein Objekt meldet. Gewartet wird in einem eigenen Thread. ----
+// ---- Eigener Vorrat ----
 
-/// Hinter `PTP_TIMER` und `PTP_WAIT`
-pub struct Later {
-    callback: usize,
-    context: u64,
-    /// Der aktuelle Auftrag, wer wartet, vergleicht ihn mit seinem
-    plan: Mutex<Option<Arc<Plan>>>,
-    /// Laufende Aufrufe
-    open: AtomicU32,
+#[bridge::export]
+pub extern "system" fn CreateThreadpool(_reserved: u64) -> *const Owned {
+    Arc::into_raw(Arc::new(Crew::new()))
 }
-struct Plan {
-    /// Meldet, wenn der Auftrag nicht mehr gilt
-    stop: u64,
-    /// Worauf gewartet wird, bei einer Uhr 0
-    handle: u64,
-    /// Millisekunden bis zum ersten und zwischen allen weiteren Malen
-    first: u32,
-    period: u32,
+/// Arbeitet noch etwas darin, endet er danach.
+#[bridge::export]
+pub unsafe extern "system" fn CloseThreadpool(pool: *const Owned) {
+    drop(Arc::from_raw(pool));
 }
-impl Drop for Plan {
-    fn drop(&mut self) {
-        unsafe { sync::CloseHandle(self.stop) };
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadpoolThreadMaximum(pool: *const Owned, most: u32) {
+    (*pool).0.set_most(most);
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadpoolThreadMinimum(pool: *const Owned, least: u32) -> i32 {
+    (*pool).0.set_least(least).into()
+}
+/// Vorgemerkt und belegt, gilt für neue Threads.
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadpoolStackInformation(pool: *const Owned, stack: *const [Word; 2]) -> i32 {
+    (*pool).0.set_stack((*stack).map(|size| size as u64));
+    1
+}
+#[bridge::export]
+pub unsafe extern "system" fn QueryThreadpoolStackInformation(pool: *const Owned, stack: *mut [Word; 2]) -> i32 {
+    stack.write((*pool).0.stack().map(|size| size as Word));
+    1
+}
+
+// ---- Aufräumgruppen ----
+
+#[bridge::export]
+pub extern "system" fn CreateThreadpoolCleanupGroup() -> *const Group {
+    Arc::into_raw(Arc::new(Group(Mutex::new(Vec::new()))))
+}
+#[bridge::export]
+pub unsafe extern "system" fn CloseThreadpoolCleanupGroup(group: *const Group) {
+    drop(Arc::from_raw(group));
+}
+/// Wartet auf alle Aufrufe und schließt dann, was in der Gruppe ist. `cancel` streicht, was noch nicht begonnen hat.
+/// Für jedes, das das Programm nicht selbst geschlossen hat, ruft es danach zurück, egal ob etwas zu streichen war.
+#[bridge::export]
+pub unsafe extern "system" fn CloseThreadpoolCleanupGroupMembers(group: *const Group, cancel: i32, context: u64) {
+    let members = core::mem::take(&mut *(*group).0.lock());
+    for member in &members {
+        plan(Arc::as_ptr(member), None);
+        if cancel != 0 {
+            member.finish(member.settings.crew.0.remove(member));
+        }
+    }
+    for member in members {
+        member.wait(false);
+        if member.closed.load(Acquire) {
+            continue;
+        }
+        if member.settings.cancelled != 0 {
+            core::mem::transmute::<usize, unsafe extern "system" fn(Word, Word)>(member.settings.cancelled)(member.context as Word, context as Word);
+        }
+        Later::close(Arc::as_ptr(&member));
     }
 }
+
+// ---- Gleich ----
+
+unsafe fn give(item: Option<Arc<Later>>) -> *const Later {
+    item.map_or(core::ptr::null(), Arc::into_raw)
+}
+/// Leiht sich, was dem Programm gehört.
+unsafe fn borrowed(this: *const Later) -> core::mem::ManuallyDrop<Arc<Later>> {
+    core::mem::ManuallyDrop::new(Arc::from_raw(this))
+}
+#[bridge::export]
+pub unsafe extern "system" fn CreateThreadpoolWork(callback: usize, context: u64, environment: *const Environment) -> *const Later {
+    give(Later::new(Kind::Work, callback, context, environment))
+}
+#[bridge::export]
+pub unsafe extern "system" fn SubmitThreadpoolWork(work: *const Later) {
+    borrowed(work).submit();
+}
+/// Ruft einmal auf, ohne dass es ein Objekt dafür gibt.
+#[bridge::export]
+pub unsafe extern "system" fn TrySubmitThreadpoolCallback(callback: usize, context: u64, environment: *const Environment) -> i32 {
+    let Some(item) = Later::new(Kind::Simple, callback, context, environment) else { return 0 };
+    item.submit();
+    1
+}
+pub unsafe fn submit_plain(entry: usize, context: u64) -> bool {
+    let item = Later::new(Kind::Plain, entry, context, core::ptr::null());
+    item.is_some_and(|item| {
+        item.submit();
+        true
+    })
+}
+#[bridge::export]
+pub unsafe extern "system" fn WaitForThreadpoolWorkCallbacks(work: *const Later, cancel: i32) {
+    wait_later(work, cancel);
+}
+#[bridge::export]
+pub unsafe extern "system" fn CloseThreadpoolWork(work: *const Later) {
+    close_later(work);
+}
+
+// ---- Etwas tun, sobald eine Zeit um ist oder ein Objekt meldet ----
+
 /// Negativ: ab jetzt, sonst ein Zeitpunkt, immer in Schritten von 100 ns
 unsafe fn until(time: *const i64) -> u32 {
     let left = match *time {
@@ -138,12 +380,9 @@ unsafe fn until(time: *const i64) -> u32 {
     };
     left.div_ceil(10_000).min(u64::from(u32::MAX - 1)) as u32
 }
-pub unsafe fn create_later(callback: usize, context: u64) -> *const Later {
-    if callback == 0 {
-        fail(ERROR_INVALID_PARAMETER);
-        return core::ptr::null();
-    }
-    Arc::into_raw(Arc::new(Later { callback, context, plan: Mutex::new(None), open: AtomicU32::new(0) }))
+/// Für die älteren Aufrufe in `oldpool`. `waits`: auf ein Objekt, sonst eine Uhr
+pub unsafe fn create_later(callback: usize, context: u64, waits: bool) -> *const Later {
+    give(Later::new(if waits { Kind::Wait } else { Kind::Timer }, callback, context, core::ptr::null()))
 }
 pub unsafe fn is_running(this: *const Later) -> bool {
     (*this).open.load(Acquire) != 0
@@ -151,93 +390,23 @@ pub unsafe fn is_running(this: *const Later) -> bool {
 /// Der alte Auftrag endet, der neue beginnt: Objekt oder 0, Millisekunden bis zum ersten und zwischen allen weiteren Malen.
 /// Ein Aufruf, der schon läuft, darf fertig werden. `false`: Für den neuen reicht der Platz nicht.
 pub unsafe fn plan(this: *const Later, new: Option<(u64, u32, u32)>) -> bool {
-    let wanted = new.is_some();
-    let new = new.and_then(|(handle, first, period)| {
-        let stop = sync::CreateEventW(0, 1, 0, core::ptr::null());
-        (stop != 0).then(|| Arc::new(Plan { stop, handle, first, period }))
-    });
-    let old = core::mem::replace(&mut *(*this).plan.lock(), new.clone());
-    if let Some(old) = old {
-        sync::SetEvent(old.stop);
+    let new = new.map(|(handle, first, period)| Arc::new(Plan { handle, first, period }));
+    // Bis der Wächter Bescheid weiß, darf niemand umplanen. Sonst wartete er weiter auf etwas, das nicht mehr gilt.
+    let mut current = (*this).plan.lock();
+    if let Some(old) = core::mem::replace(&mut *current, new.clone()) {
+        unwatch(&old);
     }
-    let Some(plan) = new else { return !wanted };
-    Arc::increment_strong_count(this);
-    let both = Box::into_raw(Box::new((Arc::from_raw(this), plan)));
-    match process::CreateThread(0, 0, wait_and_call as *const () as u64, both as u64, 0, core::ptr::null_mut()) {
-        0 => {
-            drop(Box::from_raw(both));
-            false
-        }
-        thread => {
-            NtClose(thread);
-            true
-        }
-    }
+    new.is_none_or(|new| watch(&borrowed(this), &new, new.first))
 }
-unsafe extern "system" fn wait_and_call(both: *mut (Arc<Later>, Arc<Plan>)) -> u32 {
-    const STOPPED: u32 = 0;
-    const TIMED_OUT: u32 = 0x102;
-    let mut instance = Instance { library: 0 };
-    {
-        let (this, plan) = *Box::from_raw(both);
-        let mut time = plan.first;
-        loop {
-            let handles = [plan.stop, plan.handle];
-            let result = sync::wait_for(&handles[..if plan.handle == 0 { 1 } else { 2 }], false, time);
-            if result == STOPPED || result == u32::MAX {
-                break;
-            }
-            {
-                let mut current = this.plan.lock();
-                if !current.as_ref().is_some_and(|current| Arc::ptr_eq(current, &plan)) {
-                    break;
-                }
-                this.open.fetch_add(1, AcqRel);
-                if plan.period == 0 {
-                    *current = None;
-                }
-            }
-            let own = Arc::as_ptr(&this);
-            match plan.handle {
-                0 => core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, *const Later)>(this.callback)(
-                    &mut instance, this.context as Word, own),
-                _ => core::mem::transmute::<usize, unsafe extern "system" fn(*mut Instance, Word, *const Later, u32)>(this.callback)(
-                    &mut instance, this.context as Word, own, if result == TIMED_OUT { TIMED_OUT } else { 0 }),
-            }
-            if this.open.fetch_sub(1, AcqRel) == 1 {
-                RtlWakeAddressAll(this.open.as_ptr().cast());
-            }
-            if plan.period == 0 {
-                break;
-            }
-            time = plan.period;
-        }
-    }
-    if instance.library != 0 {
-        FreeLibraryAndExitThread(instance.library, 0);
-    }
-    0
-}
-/// `cancel` streicht, was noch nicht begonnen hat. Ohne das warten wir nur auf laufende Aufrufe.
 pub unsafe fn wait_later(this: *const Later, cancel: i32) {
-    if cancel != 0 {
-        plan(this, None);
-    }
-    loop {
-        let open = (*this).open.load(Acquire);
-        if open == 0 {
-            return;
-        }
-        RtlWaitOnAddress((*this).open.as_ptr().cast(), (&raw const open).cast(), 4, core::ptr::null());
-    }
+    borrowed(this).wait(cancel != 0);
 }
 pub unsafe fn close_later(this: *const Later) {
-    plan(this, None);
-    drop(Arc::from_raw(this));
+    Later::close(this);
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateThreadpoolTimer(callback: usize, context: u64, _environment: u64) -> *const Later {
-    create_later(callback, context)
+pub unsafe extern "system" fn CreateThreadpoolTimer(callback: usize, context: u64, environment: *const Environment) -> *const Later {
+    give(Later::new(Kind::Timer, callback, context, environment))
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetThreadpoolTimer(timer: *const Later, due: *const i64, period: u32, _window: u32) {
@@ -263,12 +432,19 @@ pub unsafe extern "system" fn CloseThreadpoolTimer(timer: *const Later) {
     close_later(timer);
 }
 #[bridge::export]
-pub unsafe extern "system" fn CreateThreadpoolWait(callback: usize, context: u64, _environment: u64) -> *const Later {
-    create_later(callback, context)
+pub unsafe extern "system" fn CreateThreadpoolWait(callback: usize, context: u64, environment: *const Environment) -> *const Later {
+    give(Later::new(Kind::Wait, callback, context, environment))
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetThreadpoolWait(wait: *const Later, handle: u64, timeout: *const i64) {
     plan(wait, if handle == 0 { None } else { Some((handle, if timeout.is_null() { u32::MAX } else { until(timeout) }, 0)) });
+}
+/// Sagt auch, ob bis eben noch auf etwas gewartet wurde.
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadpoolWaitEx(wait: *const Later, handle: u64, timeout: *const i64, _reserved: u64) -> i32 {
+    let before = IsThreadpoolTimerSet(wait);
+    SetThreadpoolWait(wait, handle, timeout);
+    before
 }
 #[bridge::export]
 pub unsafe extern "system" fn WaitForThreadpoolWaitCallbacks(wait: *const Later, cancel: i32) {
@@ -277,6 +453,82 @@ pub unsafe extern "system" fn WaitForThreadpoolWaitCallbacks(wait: *const Later,
 #[bridge::export]
 pub unsafe extern "system" fn CloseThreadpoolWait(wait: *const Later) {
     close_later(wait);
+}
+
+// ---- Etwas tun, sobald Lesen oder Schreiben fertig ist ----
+
+/// Wer an welcher Datei wartet. Ihre Nummer ist der Schlüssel am gemeinsamen Port, deshalb kann ein spätes Ergebnis nichts Falsches treffen.
+static FILES: Mutex<BTreeMap<u64, Arc<Later>>> = Mutex::new(BTreeMap::new());
+static PORT: Mutex<u64> = Mutex::new(0);
+
+unsafe fn port() -> u64 {
+    let mut port = PORT.lock();
+    if *port == 0 {
+        let new = sync::CreateIoCompletionPort(INVALID_HANDLE, 0, 0, 0);
+        if new == 0 {
+            return 0;
+        }
+        match process::CreateThread(0, 0, deliver as *const () as u64, new, 0, core::ptr::null_mut()) {
+            0 => {
+                NtClose(new);
+                return 0;
+            }
+            thread => NtClose(thread),
+        };
+        *port = new;
+    }
+    *port
+}
+/// Holt fertige Ergebnisse ab und gibt sie an den Vorrat des Programms.
+unsafe extern "system" fn deliver(port: Word) -> u32 {
+    let port = client::sign(port);
+    loop {
+        let (mut number, mut overlapped, mut result) = (0, 0, [0; 2]);
+        if NtRemoveIoCompletion(port, &mut number, &mut overlapped, &mut result, core::ptr::null()) != Status::SUCCESS {
+            continue;
+        }
+        let item = FILES.lock().get(&number).cloned();
+        if let Some(item) = item {
+            let status = Status(result[0] as u32);
+            let error = if status == Status::SUCCESS { 0 } else { RtlNtStatusToDosError(status) };
+            item.settings.crew.0.push(item.clone(), Extra::Done(overlapped, error, result[1]));
+        }
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn CreateThreadpoolIo(file: u64, callback: usize, context: u64, environment: *const Environment) -> *const Later {
+    let port = port();
+    let Some(item) = (if port == 0 { None } else { Later::new(Kind::File, callback, context, environment) }) else { return core::ptr::null() };
+    FILES.lock().insert(item.number, item.clone());
+    if sync::CreateIoCompletionPort(file, port, item.number, 0) == 0 {
+        FILES.lock().remove(&item.number);
+        if let Some(group) = &item.settings.group {
+            group.remove(&item);
+        }
+        if file == INVALID_HANDLE {
+            set_last_error(6); // ERROR_INVALID_HANDLE
+        }
+        return core::ptr::null();
+    }
+    Arc::into_raw(item)
+}
+/// Das Programm beginnt gleich etwas, und danach kommt genau ein Aufruf.
+#[bridge::export]
+pub unsafe extern "system" fn StartThreadpoolIo(io: *const Later) {
+    (*io).open.fetch_add(1, AcqRel);
+}
+/// Es hat doch nicht begonnen.
+#[bridge::export]
+pub unsafe extern "system" fn CancelThreadpoolIo(io: *const Later) {
+    borrowed(io).finish(1);
+}
+#[bridge::export]
+pub unsafe extern "system" fn WaitForThreadpoolIoCallbacks(io: *const Later, cancel: i32) {
+    wait_later(io, cancel);
+}
+#[bridge::export]
+pub unsafe extern "system" fn CloseThreadpoolIo(io: *const Later) {
+    close_later(io);
 }
 
 // ---- Einmalige Arbeit in zwei Schritten. Zustand wie in der `ntdll`: 0 = offen, 1 = läuft, 3 = bei mehreren, sonst Wert | 2

@@ -18,9 +18,11 @@ mod fetch;
 mod folder;
 mod job;
 mod jobs;
+mod labels;
 mod layer;
 mod menu;
 mod net;
+mod peek;
 mod preview;
 mod real;
 mod shell;
@@ -98,6 +100,16 @@ pub enum Action {
     /// Der Pfeil davor
     Twist(usize),
     Branch(tree::Branch),
+    /// Tag an dieser Stelle der Liste: Die Auswahl bekommt oder verliert ihn.
+    Label(usize),
+    /// Feld zum Tippen eines Tags für die Auswahl
+    AddLabel,
+    /// Einen Tag nur anlegen
+    NewLabel,
+    /// Tags in der Seitenleiste zeigen oder nicht
+    LabelSide,
+    /// Befehl für den Tag, auf den rechts geklickt wurde
+    Mark(labels::Mark),
     /// Überschrift einer Gruppe
     Group(usize, usize),
     /// Leere Stelle neben den Spaltenköpfen
@@ -123,6 +135,8 @@ pub enum Action {
     ForgetDevice,
     /// Im Fenster „Verbinden“
     Dialog(connect::Press),
+    /// Auswahl in der Vorschau rechts
+    Inside(leseblatt::view::Act),
     /// Startseite in diesem der beiden Ordner: zuletzt Benutztes oder Favoriten
     List(usize, bool),
     /// Zu den Favoriten oder wieder heraus
@@ -147,6 +161,8 @@ pub enum Action {
     More,
     Split,
     Preview,
+    /// Die große Vorschau nach der Leertaste
+    Peek,
     Hidden,
     Refresh,
     SelectAll,
@@ -247,10 +263,15 @@ pub struct App {
     rename_next: bool,
     commands: bool,
     query: String,
+    asks: labels::Ask,
+    tags: ordner::tags::Tags,
+    /// Größe und Zeit der Liste, als sie zuletzt gelesen wurde
+    tags_state: Option<(u64, u64)>,
     chosen: usize,
     hidden: bool,
     preview_on: bool,
     preview: Option<preview::Finished>,
+    peek: Option<peek::Peek>,
     /// Wofür zuletzt eine Vorschau gefragt wurde
     asked: Option<(Path, u64)>,
     icons: BTreeMap<Path, u64>,
@@ -328,7 +349,7 @@ impl App {
     /// Freier Platz dort, wo man gerade ist
     fn measure(&mut self, window: u64) {
         self.free = match &self.pane().place {
-            Place::Start | Place::Network => None, // Dort steht es auf jeder Karte.
+            Place::Start | Place::Network | Place::Tagged(_) => None, // Dort steht es auf jeder Karte.
             // Einen anderen Rechner fragt das Fenster nie selbst.
             Place::Folder(path) if disk::is_far(path) => net::space(window, path),
             place => Some(place.folder().cloned().unwrap_or_else(|| units("C:\\"))).and_then(|path| disk::space(&path)),
@@ -463,6 +484,7 @@ unsafe fn ticked(window: u64) {
         let every = match &pane.place {
             Place::Start => start::EVERY,
             Place::Network => net::EVERY,
+            Place::Tagged(_) => folder::FAR_EVERY,
             _ if pane.far => folder::FAR_EVERY,
             _ => u64::MAX,
         };
@@ -472,6 +494,8 @@ unsafe fn ticked(window: u64) {
         }
     }
     if app.desk.is_none() {
+        labels::fresh(window);
+        let Some(app) = self::app(window) else { return };
         let state = net::state();
         if app.net != state {
             app.net = state;
@@ -572,12 +596,17 @@ unsafe extern "system" fn arrived(window: u64, list: u64, mut place: grafik::Poi
     let (Some(first), Some((to, _))) = (files.first(), place_at(app, size(window), place.x, place.y)) else { return 0 };
     let moving = match &to {
         Place::Bin => true,
+        Place::Tagged(_) => false,
         Place::Start | Place::Network => return 0,
         to if to.is_server() => return 0,
         // Wie beim Ziehen im selben Fenster
         Place::Folder(to) => allowed == 2 || allowed == 3 && folded(&to[..1]) == folded(&first[..first.len().min(1)]),
     };
     let inside = |file: &Path| to.folder().is_some_and(|to| self::inside(file, to));
+    if let Place::Tagged(query) = &to {
+        labels::give(window, &files, query);
+        return 1;
+    }
     if moving && allowed & 2 == 0 || files.iter().any(inside) || moving && files.iter().any(|file| parent(file).is_some_and(|from| Place::Folder(from).same(&to))) {
         return 0;
     }
@@ -606,7 +635,7 @@ unsafe fn moved(window: u64, x: i32, y: i32) {
             let other = match (&found, app.pane().place.folder()) {
                 (Some((Place::Folder(to), _)), Some(from)) => folded(&to[..1]) != folded(&from[..1]),
                 // Von der Startseite aus soll nichts aus Versehen seinen Platz verlieren.
-                _ => app.pane().place == Place::Start,
+                _ => matches!(app.pane().place, Place::Start | Place::Tagged(_)),
             };
             let copies = GetKeyState(0x11) < 0 || other && GetKeyState(0x10) >= 0;
             let (to, over) = found.map_or((None, None), |(place, action)| (Some(place), Some(action)));
@@ -614,6 +643,7 @@ unsafe fn moved(window: u64, x: i32, y: i32) {
             let note = match &to {
                 None => desk::note(app),
                 Some(Place::Bin) => "In den Papierkorb".into(),
+                Some(place @ Place::Tagged(_)) => format!("Tag „{}“ geben", place.title()),
                 Some(place) => format!("Nach „{}“{}", place.title(), if copies { " kopieren" } else { "" }),
             };
             app.drag = Drag::Files { from, at: (x, y), to, copies, over, away };
@@ -762,7 +792,7 @@ unsafe fn released(window: u64, x: i32, y: i32) {
         Drag::Files { from, away: false, .. } if app.desk.is_some() => desk::move_by(app, (x - from.0, y - from.1)),
         Drag::Files { away: true, .. } if app.pane().place != Place::Bin => {
             let paths = app.pane().paths();
-            let _ = paths.is_empty() || shell::give(&paths, if GetKeyState(0x11) < 0 || app.pane().place == Place::Start { 1 } else if GetKeyState(0x10) < 0 { 2 } else { 3 });
+            let _ = paths.is_empty() || shell::give(&paths, if GetKeyState(0x11) < 0 || matches!(app.pane().place, Place::Start | Place::Tagged(_)) { 1 } else if GetKeyState(0x10) < 0 { 2 } else { 3 });
         }
         _ => {}
     }
@@ -792,6 +822,8 @@ unsafe fn wheel(window: u64, by: i32) {
         app.tree.scroll += by;
     } else if let Some(index) = layout.panes.iter().position(|pane| pane.contains(point.x, point.y)) {
         app.tab_mut().panes[index].scroll += by;
+    } else if let Some(Ok(view)) = app.preview.as_ref().map(|ready| &ready.shown) {
+        view.borrow_mut().roll(if GetKeyState(0x10) < 0 { by } else { 0 }, if GetKeyState(0x10) < 0 { 0 } else { by });
     }
     update(window);
 }
@@ -850,17 +882,24 @@ unsafe fn key(window: u64, code: u32) {
             0x56 => Action::Paste,
             0x58 => Action::Cut,
             0x5a => Action::Undo,
+            0x47 => Action::AddLabel,
             0x0d => Action::OpenTab,
             // Nur die Stelle bewegen oder dort umschalten
             0x20 => {
                 let pane = app.pane_mut();
                 let at = pane.cursor;
+                if pane.at(at).is_some_and(|entry| entry.selected) {
+                    return act(window, Action::Peek);
+                }
                 pane.choose(at, true, false);
                 return update(window);
             }
             0x25..=0x28 | 0x21..=0x24 => return walk(window, code, true, shift),
             _ => return,
         };
+        if action == Action::AddLabel && !app.can(action) {
+            return;
+        }
         return act(window, action);
     }
     let inside = matches!(app.focus, Action::Space(_));
@@ -890,7 +929,7 @@ unsafe fn key(window: u64, code: u32) {
         0x0d => act(window, Action::Open),
         // Während man einen Namen tippt, gehört das Leerzeichen dazu.
         0x20 if GetTickCount64() - app.typed.1 < 1000 => {}
-        0x20 => act(window, Action::Preview),
+        0x20 => act(window, Action::Peek),
         0x5d => context_key(window),
         0x25..=0x28 | 0x21..=0x24 if inside => walk(window, code, false, shift),
         0x09 => {
@@ -1055,7 +1094,7 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
             update(window);
         }
         (COMMAND, 0x26 | 0x28) => {
-            let count = app.found().len().max(1);
+            let count = app.offered().max(1);
             app.chosen = (app.chosen + if code == 0x26 { count - 1 } else { 1 }) % count;
             update(window);
         }
@@ -1064,6 +1103,13 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
             act(window, Action::Command(at));
         }
         (COMMAND, 0x1b) => act(window, Action::Close),
+        // Im Ordner filtert `#rechnung` schon beim Tippen, Enter sucht überall.
+        (FIND, 0x0d) if ordner::tags::Query::read(&app.pane().filter).is_some() => {
+            let query = app.tags.spelled(&app.pane().filter);
+            SetFocus(window);
+            act::go(window, Place::Tagged(query));
+            update(window);
+        }
         (FIND, 0x0d | 0x09 | 0x28 | 0x1b) => {
             if code == 0x1b {
                 SetWindowTextW(field, wide("").as_ptr());
@@ -1091,7 +1137,7 @@ unsafe fn create(window: u64) {
         field
     };
     let fields = if desk { [0; 4] } else { [field(FIND), field(ADDRESS), field(RENAME), field(COMMAND)] };
-    SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen").as_ptr() as i64);
+    SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen, auch #Tag").as_ptr() as i64);
     SendMessageW(fields[COMMAND], 0x1501, 1, wide("Befehl suchen").as_ptr() as i64);
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(App::new(fields))) as i64);
     shell::NyuTakeFiles(window, arrived);
@@ -1102,7 +1148,7 @@ impl App {
         let on = |name: &str| store::number(KEY, name) == Some(1);
         App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
-        rename_next: false, commands: false, query: String::new(), chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, asked: None,
+        rename_next: false, commands: false, query: String::new(), asks: Default::default(), tags: Default::default(), tags_state: None, chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
         icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
@@ -1112,8 +1158,12 @@ impl App {
 unsafe fn first(window: u64, parts: &[String]) {
     let select = parts.iter().position(|part| part == "/zeigen").and_then(|at| parts.get(at + 1)).map(|path| shell::full(path));
     let place = if parts.iter().any(|part| part == "/papierkorb") { Place::Bin } else if parts.iter().any(|part| part == "/netzwerk") { Place::Network } else if let Some(folder) = select.as_ref().and_then(|path| parent(path)) { Place::Folder(folder) } else {
-        parts.iter().find(|part| !part.starts_with('/')).map_or(Place::Start, |path| Place::Folder(shell::full(path)))
+        match parts.iter().find(|part| !part.starts_with('/')) {
+            Some(query) if query.starts_with('#') => Place::Tagged(query.clone()),
+            path => path.map_or(Place::Start, |path| Place::Folder(shell::full(path))),
+        }
     };
+    labels::fresh(window);
     tree::refresh(window);
     enter(window, place, 0);
     if let (Some(path), Some(app)) = (select, self::app(window)) {
@@ -1126,7 +1176,7 @@ unsafe fn listed(window: u64, listing: Listing) {
     let (id, hidden) = (listing.pane, app.hidden);
     let front = app.pane().id == id;
     let Some(pane) = app.tabs.iter_mut().flat_map(|tab| &mut tab.panes).find(|pane| pane.id == id) else { return };
-    pane.take(listing, hidden);
+    pane.take(listing, hidden, &app.tags);
     if pane.loading {
         return;
     }
@@ -1278,6 +1328,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x102 => typed(window, first as u32),
         // WM_SYSKEYDOWN: Alt mit Enter, sonst was dort liegt
         0x104 if first == 0xd => act(window, Action::Properties),
+        0x104 if first == 0x50 && app(window).is_some_and(|app| app.desk.is_none() && app.overlay().is_none()) => act(window, Action::Preview),
         0x104 if app(window).is_some_and(|app| app.overlay().is_none() || app.desk.is_some()) && shortcut(window, first as u32, false) => {}
         0x200 => {
             let (x, y) = (low(second), high(second));
@@ -1377,12 +1428,17 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         folder::LISTED => listed(window, *Box::from_raw(second as *mut Listing)),
         preview::READY => {
             let ready = Box::from_raw(second as *mut preview::Finished);
+            if first == 1 {
+                peek::ready(window, *ready);
+                return 0;
+            }
             let Some(app) = app(window) else { return 0 };
             if app.asked.as_ref().is_some_and(|asked| asked.0 == ready.path && asked.1 == ready.time) {
                 app.preview = Some(*ready);
                 repaint(window);
             }
         }
+        peek::PRESSED => peek::pressed(window, first),
         net::MEASURED => net::changed(window),
         net::LEFT_DEVICE => net::left(window, *Box::from_raw(second as *mut net::Left)),
         shell::REFUSED => act::refused(window, *Box::from_raw(second as *mut shell::Refused)),

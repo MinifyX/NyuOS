@@ -20,6 +20,7 @@ mod volume;
 mod console;
 mod container;
 mod context;
+mod crew;
 mod details;
 mod fiber;
 mod file;
