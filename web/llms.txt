@@ -27,6 +27,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Systemmonitor, Admin Center mit Geräte-Manager und eigener Dateimanager mit Startseite: Laufwerke mit freiem Platz, zuletzt benutzte Dateien und Favoriten. Beim Kopieren, Verschieben und Löschen steht dort die Restzeit, auf Wunsch mit Verlauf
 - Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
 - MSI-Pakete: installieren, reparieren und entfernen, auch mit den Fenstern aus dem Paket. Geprüft bisher nur mit eigenen Paketen, Patches und Aktionen in VBScript oder JScript fehlen noch
+- .NET Framework: Einfache Programme mit und ohne Fenster liefen im Versuch, wenn Wine Mono eingerichtet ist. Von selbst richtet NyuOS es noch nicht ein, WPF geht noch nicht, .NET 5 und neuer ist nicht ausprobiert
 - MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren und stehen danach im Startmenü. Apps mit begrenzten Rechten und Pakete aus dem Microsoft Store gehen noch nicht
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
