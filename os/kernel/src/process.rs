@@ -171,6 +171,8 @@ pub struct Process {
     pub touched: Mutex<Vec<Arc<Program>>>,
     /// Darf er in geschützten Ordnern etwas ändern? Siehe `shield::guard`
     pub pass: AtomicU32,
+    /// Darf er ändern, womit sich Links öffnen? 0 = noch nicht nachgesehen, siehe `shield::guard`
+    pub chooses: AtomicU32,
     /// Station und Desktop. `None`, wenn es den gewünschten nicht gibt, dann startet nur, was keine Fenster braucht.
     pub place: Mutex<Option<Place>>,
     /// Laufende Threads. Bei 0 ist der Prozess endgültig beendet.
@@ -566,7 +568,7 @@ impl Process {
             member: Mutex::new(job::Member::default()),
             rules: Rules::new(plan.rules),
             breaks: (AtomicU32::new(0), Event::new(true)),
-            touched: Mutex::new(Vec::new()), pass: AtomicU32::new(0),
+            touched: Mutex::new(Vec::new()), pass: AtomicU32::new(0), chooses: AtomicU32::new(0),
             place: Mutex::new(desk),
             threads: AtomicU32::new(1),
             ending: AtomicBool::new(false),

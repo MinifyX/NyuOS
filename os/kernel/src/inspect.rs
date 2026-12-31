@@ -116,6 +116,7 @@ pub fn touch(own: &Process, other: &Process) -> Result<(), Status> {
     };
     if new {
         other.pass.store(0, Relaxed);
+        other.chooses.store(0, Relaxed);
         // Für einen KI-Agenten gelten keine Regeln einzelner Programme.
         if other.token.agent().is_none() {
             firewall::touched(other.id);

@@ -255,6 +255,11 @@ pub fn installer() {
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();
+    // Was für Links gewählt ist, können Programme nicht ändern. Hier wählt der Kernel.
+    for (scheme, class) in [("nyuwahl", "Nyu.Wahl"), ("nyuweg", "Nyu.Weg")] {
+        let key = format!(r"\Benutzer\Nutzer\Registry\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}\UserChoice");
+        crate::fat::set_text_value(&key, "ProgId", class).unwrap();
+    }
     run("pruefung", "zuordnung", 0);
     run("pruefung", "com", 0);
     letters();
@@ -573,10 +578,14 @@ fn interference() {
     let start = |name: &str, file: &File, line: &str| Process::start(name, file, line, Token::user()).ok().unwrap();
     let [first, second] = [(); 2].map(|()| start("Einstellungen", &settings, "/farbe kaputt"));
     assert!(crate::firewall::is_settings(&first) && inspect::touch(&first, &second).is_ok() && crate::firewall::is_settings(&second));
+    // Womit sich Links öffnen, ändern nur sie.
+    let chooses = crate::shield::chooses;
+    assert!(chooses(&first) && chooses(&second));
     let other = start("angriff", &attack, "warten");
+    assert!(!chooses(&other));
     for _ in 0..2 {
         inspect::touch(&other, &first).unwrap();
-        assert!(!crate::firewall::is_settings(&first) && first.touched.lock().len() == 1);
+        assert!(!chooses(&first) && !crate::firewall::is_settings(&first) && first.touched.lock().len() == 1);
     }
     // Wer betroffen ist, reicht es weiter, auch an sein eigenes Programm.
     inspect::touch(&first, &second).unwrap();

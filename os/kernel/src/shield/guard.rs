@@ -31,10 +31,11 @@ pub fn update() {
 /// Vor jedem Öffnen und Umbenennen für ein Programm, solange nichts gesperrt ist: Darf es in geschützten Ordnern etwas ändern?
 pub fn prepare() {
     super::behavior::hold();
+    let Some(thread) = scheduler::program() else { return };
+    learn(&thread.process);
     if !ON.load(Relaxed) {
         return;
     }
-    let Some(thread) = scheduler::program() else { return };
     let (process, round) = (&thread.process, ROUND.load(Relaxed));
     if process.pass.load(Relaxed) >> 1 != round {
         let pass = u32::from(may_pass(process));
@@ -57,6 +58,40 @@ fn may_pass(process: &Process) -> bool {
     }
     let listed: Vec<[u8; 32]> = SETTINGS.lock().programs.iter().filter(|one| one.0.to_lowercase() == path).map(|one| one.1).collect();
     !listed.is_empty() && sum(&file).is_ok_and(|sum| listed.contains(&sum))
+}
+/// In der Registry eines Benutzers: Womit öffnen sich Links? Das ändert nur er selbst, in den Einstellungen.
+const CHOICES: &str = r"registry\software\microsoft\windows\shell\associations\urlassociations";
+/// So heißt der Ordner. `fat::tree` fragt nur, wenn er so einen über sich hat, denn das kommt bei jedem Öffnen vor.
+pub const CHOICES_NAME: &str = "UrlAssociations";
+const NOT_ALLOWED: u32 = 1;
+const ALLOWED: u32 = 2;
+/// Merkt sich je Prozess, ob es die Einstellungen sind und niemand in sie eingegriffen hat. Braucht einen Blick in den Verzeichnisbaum.
+fn learn(process: &Process) {
+    if process.chooses.load(Relaxed) == 0 {
+        let may = String::from_utf16_lossy(&process.program.path).to_lowercase().ends_with(r"\einstellungen.exe") && firewall::is_settings(process);
+        process.chooses.store(if may { ALLOWED } else { NOT_ALLOWED }, Relaxed);
+    }
+}
+/// Das hinter dem Ordner eines Benutzers, `path` ohne Laufwerk. Leer für den Ordner selbst
+fn in_home(path: &str) -> Option<String> {
+    path.to_lowercase().strip_prefix(r"\benutzer\").map(|rest| rest.split_once('\\').map_or("", |(_, rest)| rest).into())
+}
+/// Sind es die Einstellungen, in die niemand eingegriffen hat?
+#[cfg(feature = "selftest")]
+pub fn chooses(process: &Process) -> bool {
+    learn(process);
+    process.chooses.load(Relaxed) == ALLOWED
+}
+fn may_choose() -> bool {
+    scheduler::program().is_none_or(|thread| thread.process.chooses.load(Relaxed) == ALLOWED)
+}
+/// Welche Rechte dem laufenden Programm an der Wahl des Browsers fehlen
+pub fn withheld_choice(path: &str) -> u32 {
+    if in_home(path).is_some_and(|path| is_inside(&path, CHOICES)) && !may_choose() { CHANGES } else { 0 }
+}
+/// Verschieben ließe sich auch ein Ordner darüber, und ein selbst gebauter an seine Stelle.
+pub fn holds_choice(path: &str) -> bool {
+    in_home(path).is_some_and(|path| path.is_empty() || is_inside(CHOICES, &path)) && !may_choose()
 }
 /// Welche Rechte dem laufenden Programm hier fehlen. Läuft mit dem gesperrten Verzeichnisbaum, also nur das Nötigste.
 pub fn withheld(path: impl FnOnce() -> String) -> u32 {

@@ -12,4 +12,5 @@ test = false
 [dependencies]
 bridge = { path = "../bridge" }
 client = { path = "../client" }
+assoc = { path = "../assoc" }
 nt = { path = "../../nt" }
