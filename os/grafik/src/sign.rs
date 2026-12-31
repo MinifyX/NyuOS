@@ -48,6 +48,8 @@ pub const BELL: &[Stroke] = &[Stroke::Line(&[(50, 135), (50, 90)]), Stroke::Arc(
 /// Weltkugel: das Netz oder ein Browser ohne eigenes Zeichen
 pub const GLOBE: &[Stroke] = &[Stroke::Arc((100, 100), 72, 0, 360), Stroke::Line(&[(28, 100), (172, 100)]), Stroke::Curve([(100, 28), (150, 70), (150, 130), (100, 172)]),
     Stroke::Curve([(100, 28), (50, 70), (50, 130), (100, 172)])];
+/// Anhänger mit Loch: ein Tag
+pub const TAG: &[Stroke] = &[Stroke::Line(&[(38, 44), (96, 38), (166, 108), (108, 166), (38, 96), (38, 44)]), Stroke::Arc((72, 72), 5, 0, 360)];
 /// Drei verbundene Kästchen: ein Netzwerkadapter
 pub const NET: &[Stroke] = &[Stroke::Line(&[(74, 30), (126, 30), (126, 72), (74, 72), (74, 30)]), Stroke::Line(&[(28, 128), (80, 128), (80, 170), (28, 170), (28, 128)]),
     Stroke::Line(&[(120, 128), (172, 128), (172, 170), (120, 170), (120, 128)]), Stroke::Line(&[(100, 72), (100, 100)]), Stroke::Line(&[(54, 128), (54, 100), (146, 100), (146, 128)])];

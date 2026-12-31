@@ -147,7 +147,7 @@ pub fn choose_path(path: String) {
     // Mehr will niemand auf einmal, dann hängt der Datenträger.
     if chosen.len() < 8 {
         // Bei allem anderen weiß erst `oeffnen.exe`, welches Programm es wird.
-        let program = if path == BIN { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
+        let program = if path == BIN || path.starts_with('#') { Some(FILES) } else { Some(path.as_str()).filter(|path| path.to_ascii_lowercase().ends_with(".exe")) };
         launch::choose(program);
         chosen.push_back(path);
     }
@@ -204,6 +204,10 @@ pub struct Found {
     pub folder: bool,
     pub size: u32,
     pub changed: u64,
+    /// Wie seine Tags heißen
+    pub tags: String,
+    /// Keine Datei, sondern ein Tag: seine Farbe, die ersten Dateien damit und wie viele es sind. Als Pfad steht da, wonach „Dateien“ sucht.
+    pub tag: Option<(u32, Vec<(String, bool)>, usize)>,
 }
 /// Wonach gerade gesucht wird. Kommt etwas Neues dazu, ist das Alte hinfällig, ob es fertig ist oder nicht.
 static SEARCH_FOR: Mutex<(u32, String)> = Mutex::new((0, String::new()));

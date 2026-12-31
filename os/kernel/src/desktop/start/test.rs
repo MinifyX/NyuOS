@@ -88,7 +88,7 @@ fn sights(d: &mut Desktop) {
     type_in(d, "bild");
     assert!(d.start.selected == Some(0) && matches!(d.start.cells[0].what, What::Setting(0)) && d.start.cells.len() == 3, "Auch Wörter zählen: {:?}", d.start.cells);
     paint(d, "Einstellung");
-    let files = ["Bild.png", "Bilder", "Bildliste.txt", "Bildung.bin"].map(|name| Found { name: name.into(), path: format!(r"C:\{name}"), about: "Dokumente".into(), folder: name == "Bilder", size: 5000, changed: SystemTime::now().0 });
+    let files = ["Bild.png", "Bilder", "Bildliste.txt", "Bildung.bin"].map(|name| Found { name: name.into(), path: format!(r"C:\{name}"), about: "Dokumente".into(), folder: name == "Bilder", size: 5000, changed: SystemTime::now().0, tags: "Schule".into(), tag: None });
     d.change_start(|start| (start.files, start.busy) = (files.into(), false));
     assert!(d.start.selected == Some(0) && d.row_count() == 7);
     let image = Surface::new(40, 30, 0x3366cc).unwrap();
@@ -109,6 +109,17 @@ fn sights(d: &mut Desktop) {
             assert!(d.image.read(y)[x as usize] & 0xff_ffff == 0x3366cc, "Das Bild fehlt: {:#x}", d.image.read(y)[x as usize]);
         }
     }
+    // Ein Tag steht dazwischen wie eine Datei, hat aber keinen Ordner.
+    let kept = d.start.files.clone();
+    let tag = Found { name: "Bildung".into(), path: "#Bildung".into(), about: "Tag, 2 Dateien".into(), tag: Some((0x3f86dc, vec![("Bild.png".into(), false), ("Bildliste.txt".into(), false)], 2)), ..Found::default() };
+    d.change_start(|start| start.files.insert(0, tag));
+    let cell = d.cell_of(What::File(0));
+    d.reach(cell);
+    assert!(d.start.doors().len() == 1 && matches!(d.start.sight.shown, Shown::Folder(_, 2)) && sight::look_for().1.is_none());
+    paint(d, "Tag");
+    d.change_start(|start| start.files = kept);
+    let cell = d.cell_of(What::File(3));
+    d.reach(cell);
     // Wer schräg zu den Knöpfen fährt, streift andere Zeilen und meint sie nicht. Gerade nach unten schon.
     let to = |d: &mut Desktop, (x, y): (i32, i32)| d.mouse(mouse::Event { motion: Motion::By(x - d.pointer.0, y - d.pointer.1), buttons: 0, wheel: 0 });
     let row = d.row(d.cell_of(What::File(0)));

@@ -89,6 +89,15 @@ impl Tags {
         }
         out
     }
+    /// Dieselbe Suche, jeder Tag darin so geschrieben, wie er heißt
+    pub fn spelled(&self, query: &str) -> String {
+        let words = query.split_whitespace().map(|word| {
+            let (sign, name) = word.split_at(word.find('#').filter(|&at| at < 2).map_or(0, |at| at + 1));
+            let known = if matches!(sign, "#" | "-#") { self.position(&name.replace('_', " ")) } else { None };
+            known.map_or(word.into(), |at| format!("{}{}", sign.trim_end_matches('#'), searched(&self.all[at].name)))
+        });
+        words.collect::<Vec<_>>().join(" ")
+    }
     pub fn position(&self, name: &str) -> Option<usize> {
         let name = folded(name);
         self.all.iter().position(|tag| folded(&tag.name) == name)

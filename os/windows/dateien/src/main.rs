@@ -1105,7 +1105,7 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
         (COMMAND, 0x1b) => act(window, Action::Close),
         // Im Ordner filtert `#rechnung` schon beim Tippen, Enter sucht überall.
         (FIND, 0x0d) if ordner::tags::Query::read(&app.pane().filter).is_some() => {
-            let query = app.pane().filter.trim().into();
+            let query = app.tags.spelled(&app.pane().filter);
             SetFocus(window);
             act::go(window, Place::Tagged(query));
             update(window);

@@ -155,7 +155,10 @@ impl Desktop {
             (_, What::File(at)) => {
                 let file = &start.files[at];
                 let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &file.name, about: &file.about, right: "" });
-                self.file_into(canvas, &file.name, file.folder, icon, LARGE);
+                match &file.tag {
+                    Some(tag) => grafik::badge::plate(canvas, sign::TAG, icon, LARGE, self.tint.map_or(tag.0, grafik::readable), 18),
+                    None => self.file_into(canvas, &file.name, file.folder, icon, LARGE),
+                }
             }
             (_, What::Setting(at)) => {
                 let topic = &start.facts.topics[at];

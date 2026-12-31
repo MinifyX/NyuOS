@@ -754,6 +754,7 @@ fn tags() {
     tags.moved(r"C:\$Recycle.Bin\S-1\$R1.txt", r"C:\Nutzer\weg.txt");
     assert_eq!(found(&tags, "#rechnung weg").len(), 1);
     tags.gone(r"C:\Nutzer\weg.txt");
+    assert_eq!(tags.spelled("#rechnung -#ARCHIV router c#x"), "#Rechnung -#Archiv router c#x");
     assert_eq!(title("#Sehr_wichtig -#Archiv router"), "Sehr wichtig ohne Archiv router");
     // Umbenennen auf einen vorhandenen Namen legt beide zusammen.
     tags.give(r"C:\Nutzer\Rechnung Router.pdf", "Rechnungen");

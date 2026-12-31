@@ -501,7 +501,8 @@ pub unsafe fn go_to(window: u64, line: &str) {
         return go(window, Place::Bin);
     }
     if line.starts_with('#') && ordner::tags::Query::read(line).is_some() {
-        return go(window, Place::Tagged(line.into()));
+        let query = app(window).map_or(line.into(), |app| app.tags.spelled(line));
+        return go(window, Place::Tagged(query));
     }
     if line.eq_ignore_ascii_case("start") {
         return go(window, Place::Start);
