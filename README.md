@@ -154,6 +154,6 @@ Hält der Schutz etwas an, nimm die Stelle aus dem Commit heraus. War ein Schlü
 
 ## Lizenz
 
-Der Code steht unter [GPL-2.0-or-later](LICENSE). Windows-Programme dürfen durch eine [Ausnahme](LICENSE-AUSNAHME.md) jede Lizenz haben. Was aus NyuOS selbst entsteht und weitergegeben wird, bleibt offen. Schriften, fremde Prüfprogramme und die Tastaturdaten von Unicode behalten ihre eigenen Lizenzen, sie stehen jeweils daneben.
+Der Code steht unter [GPL-2.0-or-later](LICENSE). Windows-Programme dürfen durch eine [Ausnahme](LICENSE-AUSNAHME.md) jede Lizenz haben. Was aus NyuOS selbst entsteht und weitergegeben wird, bleibt offen. Schriften, fremde Prüfprogramme und die Tastaturdaten von Unicode behalten ihre eigenen Lizenzen, sie stehen jeweils daneben. Der Leser für Opus folgt libopus (BSD-3-Clause). Alles zusammen steht unter [Fremde Teile](docs/Fremde-Teile.md).
 
 NyuOS entsteht aus offizieller Dokumentation, eigenen Tests und freiem Code. Geleakter Windows-Quellcode wird weder benutzt noch angesehen, die Regeln dazu stehen in PLAN.md, Abschnitt 7. NyuOS gehört nicht zu Microsoft.

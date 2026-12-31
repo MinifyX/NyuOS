@@ -19,6 +19,7 @@
 - [Design](Design.md)
 - [Build and test](Build-and-Test.md)
 - [Contributing](Contributing.md)
+- [Third-party parts](Third-Party-Parts.md)
 
 **Kernel**
 

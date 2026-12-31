@@ -19,6 +19,7 @@
 - [Gestaltung](Gestaltung.md)
 - [Bauen und Testen](Bauen-und-Testen.md)
 - [Mitmachen](Mitmachen.md)
+- [Fremde Teile](Fremde-Teile.md)
 
 **Kernel**
 

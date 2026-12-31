@@ -46,7 +46,12 @@ pub fn ln(x: f64) -> f64 {
 pub fn power(base: f64, by: f64) -> f64 {
     if base <= 0.0 { 0.0 } else { exp(ln(base) * by) }
 }
-/// Ab SSE2 gibt es die Wurzel als Befehl, `core` reicht ihn nur nicht weiter.
+/// Wurzel nach Heron, der Anfang kommt aus dem halbierten Exponenten.
 pub fn root(x: f32) -> f32 {
-    if x <= 0.0 { 0.0 } else { power(f64::from(x), 0.5) as f32 }
+    if x <= 0.0 {
+        return 0.0;
+    }
+    let x = f64::from(x);
+    let guess = f64::from_bits((x.to_bits() >> 1) + (1023 << 51));
+    (0..4).fold(guess, |guess, _| 0.5 * (guess + x / guess)) as f32
 }

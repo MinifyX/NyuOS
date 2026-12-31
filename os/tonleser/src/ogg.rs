@@ -151,8 +151,8 @@ impl<C: Codec> Source for Ogg<'_, C> {
         self.codec.forget();
         self.packets.open.clear();
         (self.packets.at, self.packets.torn, self.now) = (self.first, false, Some(self.begin));
-        // Ein Stück früher anfangen: Bis der Ton stimmt, braucht es ein paar Pakete.
-        let goal = self.skip.saturating_sub(8192);
+        // Eine halbe Sekunde früher anfangen: Bis der Ton stimmt, braucht es ein paar Pakete, bei Sprache am längsten.
+        let goal = self.skip.saturating_sub(24000);
         let (mut low, mut high) = (self.first, self.packets.data.len());
         let mut found = None;
         while high.saturating_sub(low) > 8192 {
