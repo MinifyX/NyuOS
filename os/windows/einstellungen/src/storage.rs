@@ -46,6 +46,8 @@ pub enum Do {
     Open,
     /// Standardorte
     Places,
+    /// Vorlagen unter „Neu“
+    Models,
     /// Vor wenig Platz warnen, überhaupt und auf diesem Laufwerk
     Warn,
     WarnOn(usize),
@@ -78,6 +80,7 @@ struct Places {
     title: Rect,
     list: Rect,
     ways: Rect,
+    models: Rect,
     open: Rect,
     foot: Rect,
     /// Überschrift der Warnung, der Schalter für alle und darunter die Laufwerke
@@ -166,7 +169,8 @@ impl Page {
         let top = HEAD - scroll;
         let drives: Vec<Rect> = (0..self.drives.len() as i32).map(|at| Rect::sized(left + at % columns * (one + GAP), top + at / columns * (DRIVE + GAP), one, DRIVE)).collect();
         let ways = Rect::sized(left, drives.last().map_or(top, |last| last.bottom) + GAP, width, look::ROW);
-        let below = ways.bottom + 22;
+        let models = Rect { top: ways.bottom, bottom: ways.bottom + look::ROW, ..ways };
+        let below = models.bottom + 22;
         let list = Rect::sized(left, below + 34, width, self.above() + ROW * if self.parts.is_empty() { 1 } else { self.parts.len() as i32 + 1 });
         let open = Rect::sized(left, list.bottom + GAP, width, MORE);
         // Solange gezählt wird, steht dazwischen, wie weit es ist. Danach soll nichts springen.
@@ -178,7 +182,7 @@ impl Page {
         // Wird es eng, steht die Auswahl unter ihrem Namen.
         let first = if width < 480 { MORE + 36 } else { MORE };
         let cleans = (0..count).map(|at| if at == 0 { Rect::sized(left, clean.bottom + 10, width, first) } else { Rect::sized(left, clean.bottom + 10 + first + MORE * (at - 1), width, MORE) }).collect();
-        Places { drives, ways, warn, warns, clean, cleans, title: Rect::sized(left, below, width, 24), list, open, foot: Rect::sized(left, open.bottom + 10, width, 40) }
+        Places { drives, ways, models, warn, warns, clean, cleans, title: Rect::sized(left, below, width, 24), list, open, foot: Rect::sized(left, open.bottom + 10, width, 40) }
     }
     pub fn bottom(&self, client: &Rect, scroll: i32) -> i32 {
         let places = self.places(client, scroll);
@@ -191,7 +195,7 @@ impl Page {
         let open = (!self.drives.is_empty()).then_some((places.open, Do::Open));
         let knob = |row: &Rect| Rect::sized(row.right - TILE_GAP - 44, row.top + (MORE - 24) / 2, 44, 24);
         let warns = places.warns.iter().enumerate().map(|(at, row)| (knob(row), at.checked_sub(1).map_or(Do::Warn, Do::WarnOn)));
-        drives.chain([(places.ways, Do::Places)]).chain(open).chain(warns).chain(self.cleans(&places)).map(|(area, what)| (area, Action::Storage(what))).collect()
+        drives.chain([(places.ways, Do::Places), (places.models, Do::Models)]).chain(open).chain(warns).chain(self.cleans(&places)).map(|(area, what)| (area, Action::Storage(what))).collect()
     }
     /// Liegt hier die Zeile des Papierkorbs?
     fn is_bin(&self, client: &Rect, scroll: i32, place: Point) -> bool {
@@ -267,9 +271,11 @@ impl Page {
             write(dc, normal, line(80), INK, &free, LINE);
             write(dc, normal, Rect { left: area.left + TILE_GAP + measure(normal, &units(&free))[0] + 4, ..line(80) }, MUTED, &format!("von {}", amount(drive.all)), LINE);
         }
-        card(dc, &places.ways);
+        card(dc, &places.ways.join(&places.models));
         look::way(app, dc, &places.ways, Action::Storage(Do::Places), true);
         label(dc, &places.ways, "Standardorte", "Wo Dokumente, Bilder und neue Programme liegen", 40);
+        look::way(app, dc, &places.models, Action::Storage(Do::Models), false);
+        label(dc, &places.models, "Vorlagen unter „Neu“", "Eigene Dateien und Ordner für den Rechtsklick in „Dateien“", 40);
         self.warning(app, dc, client, section);
         self.cleaning(app, dc, client, section);
         let Some(drive) = self.drive() else { return };
@@ -405,6 +411,7 @@ pub unsafe fn act(window: u64, what: Do) {
         }
         Do::Drive(_) => {}
         Do::Places => return crate::act(window, Action::Page(PLACES)),
+        Do::Models => return crate::act(window, Action::Page(MODELS)),
         Do::When(_) | Do::Temp | Do::Bin | Do::Days | Do::Browsers => {
             let days = if what == Do::Days {
                 let client = size(window);

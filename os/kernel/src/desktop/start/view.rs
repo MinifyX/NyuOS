@@ -149,7 +149,8 @@ impl Desktop {
                     _ if start.memory.is_pinned(&entry.path) => "Angeheftet",
                     _ => "",
                 };
-                let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &entry.name, about: if start.is_searching() && entry.about.is_empty() { "Programm" } else { &entry.about }, right });
+                let hint = start.is_searching().then(|| start.hint(at));
+                let icon = self.row_into(canvas, cache, inks, place, chosen, Line { name: &entry.name, about: hint.as_ref().unwrap_or(&entry.about), right });
                 self.program_into(canvas, entry, if start.is_searching() { 0 } else { 1 }, icon);
             }
             (_, What::File(at)) => {

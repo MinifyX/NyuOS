@@ -5,15 +5,20 @@ use alloc::{format, vec, vec::Vec};
 use nt::shortcut::Act;
 use ordner::{link::{self, Link}, work::{run, Choice, Clash, Control, Info, Outcome, Progress, Step, EXISTS, NO_BIN}};
 
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetLocalTime(parts: *mut [u16; 8]);
+}
 const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 47] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 48] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
     (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""), (Action::Resize, "Größe ändern …", ""),
     (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::AddLabel, "Tags …", "Strg+G"), (Action::NewLabel, "Neuer Tag …", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
-    (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
+    (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::Templates, "Vorlagen verwalten …", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
     (Action::Split, "Zwei Ordner nebeneinander", ""), (Action::Across(false), "Zur anderen Seite kopieren", ""), (Action::Across(true), "Zur anderen Seite verschieben", ""),
     (Action::Peek, "Schnell ansehen", "Leertaste"), (Action::Preview, "Vorschau rechts", "Alt+P"), (Action::Hidden, "Versteckte Dateien zeigen", ""), (Action::SelectAll, "Alles auswählen", "Strg+A"), (Action::Invert, "Auswahl umkehren", ""),
     (Action::Refresh, "Neu laden", ""), (Action::Address, "Pfad eingeben", ""), (Action::As(Look::List), "Liste", ""), (Action::As(Look::Small), "Kleine Kacheln", ""),
@@ -63,7 +68,7 @@ impl App {
             Action::Copy | Action::Cut | Action::CopyPath | Action::Favor => selected && !bin,
             Action::Reveal => matches!(pane.place, Place::Tagged(_)) && pane.only().is_some(),
             Action::Forget | Action::Clean(_) => false,
-            Action::NewFolder | Action::NewFile | Action::Link | Action::Paste if matches!(pane.place, Place::Tagged(_)) => false,
+            Action::NewFolder | Action::NewFile | Action::Fresh(_) | Action::Link | Action::Paste if matches!(pane.place, Place::Tagged(_)) => false,
             Action::Console if matches!(pane.place, Place::Tagged(_)) => pane.only().is_some_and(|entry| entry.folder),
             Action::OpenWith => pane.only().is_some_and(|entry| !entry.folder && entry.link.is_none()) && !bin,
             Action::OpenTab => pane.only().is_some_and(|entry| entry.folder) && !bin,
@@ -82,7 +87,7 @@ impl App {
             Action::Restore => selected && bin,
             Action::Paste => !bin && shell::can_paste(),
             Action::Undo => !self.undo.is_empty(),
-            Action::NewFolder | Action::NewFile => !bin,
+            Action::NewFolder | Action::NewFile | Action::Fresh(_) => !bin,
             Action::Across(_) => selected && !bin && self.tab().panes.len() > 1 && self.tab().panes[1 - self.tab().active].place.folder().is_some(),
             Action::Empty => !bin || !pane.entries.is_empty(),
             _ => true,
@@ -289,7 +294,7 @@ pub unsafe fn finished(window: u64, done: Done) {
         pane.load(window);
     }
     // Ein neues Archiv bekommt wie bei Windows gleich das Feld für seinen Namen.
-    app.rename_next |= matches!(order.task, Task::Pack { .. }) && app.renaming.is_none() && folder.is_some_and(|folder| folder.same(&app.pane().place));
+    app.rename_next |= matches!(order.task, Task::Pack { .. } | Task::Fresh { .. }) && app.renaming.is_none() && folder.is_some_and(|folder| folder.same(&app.pane().place));
     app.measure(window);
     app.job = jobs::state();
     if let (true, None) = (app.desk.is_some(), &app.job) {
@@ -330,7 +335,7 @@ fn again(task: &Task, failed: &[(Path, u32)]) -> Option<Task> {
         Task::Copy { from, to } => place(from, to).map(|to| Task::Copy { from: paths, to }),
         Task::Move { from, to } => place(from, to).map(|to| Task::Move { from: paths, to }),
         // Nur wenn dort niemand etwas anlegen darf, nicht für einzelne Einträge
-        Task::Pack { to: own, .. } | Task::Unpack(own) if paths == [own.clone()] => Some(task.clone()),
+        Task::Fresh { from: own, .. } | Task::Pack { to: own, .. } | Task::Unpack(own) if paths == [own.clone()] => Some(task.clone()),
         _ => None,
     }
 }
@@ -344,6 +349,7 @@ fn line(task: &Task) -> Option<String> {
         Task::Delete(all) => ("loeschen", None, all),
         Task::Pack { from, to } => ("packen", Some(to), from),
         Task::Unpack(from) => ("entpacken", Some(from), &Vec::new()),
+        Task::Fresh { from, to } => ("vorlage", Some(to), &vec![from.clone()]),
         _ => return None,
     };
     let mut line = format!("{ORDER} {what}");
@@ -361,10 +367,11 @@ pub fn serve(parts: &[String]) -> Option<u32> {
         Some("papierkorb") => Task::Throw(paths),
         Some("loeschen") => Task::Delete(paths),
         Some("entpacken") if paths.len() == 1 => Task::Unpack(paths.remove(0)),
-        Some(what @ ("kopieren" | "verschieben" | "packen")) if paths.len() > 1 => {
+        Some(what @ ("kopieren" | "verschieben" | "packen" | "vorlage")) if paths.len() > 1 => {
             let to = paths.remove(0);
             match what {
                 "kopieren" => Task::Copy { from: paths, to },
+                "vorlage" => Task::Fresh { from: paths.remove(0), to },
                 "packen" => Task::Pack { from: paths, to },
                 _ => Task::Move { from: paths, to },
             }
@@ -404,6 +411,21 @@ unsafe fn create_new(window: u64, folder: bool) {
     let pane = app.pane_mut();
     (pane.want, pane.show) = (vec![path], true);
     pane.load(window);
+}
+/// Dasselbe nach einer eigenen Vorlage. Sie kann groß sein, deshalb kopiert es nebenher.
+unsafe fn create_from(window: u64, from: Path) {
+    use ordner::templates::{made, Now};
+    let Some(place) = app(window).and_then(|app| app.pane().place.folder().cloned()) else { return };
+    let mut time = [0; 8];
+    GetLocalTime(&mut time);
+    let variable = |name: &str| {
+        let whole = units(&format!("%{name}%"));
+        Some(disk::expanded(&whole)).filter(|value| *value != whole).map(|value| text(&value))
+    };
+    match made(name(&from), &Now { time, folder: &text(name(&place)), variable: &variable }) {
+        Ok(new) => order(window, format!("{} anlegen", text(&new)), Task::Fresh { from, to: join(&place, &new) }),
+        Err(why) => tell(window, &format!("Aus dieser Vorlage wird kein gültiger Name. {why}")),
+    }
 }
 pub unsafe fn start_rename(window: u64) {
     let Some(app) = app(window) else { return };
@@ -750,7 +772,9 @@ pub unsafe fn perform(window: u64, action: Action) {
             menu::show(window, Some(action), 0, &all);
         }
         Action::More => {
-            let all = [Line::new(app, Action::NewFolder), Line::new(app, Action::NewFile), Line::GAP, Line::new(app, Action::Paste), Line::new(app, Action::Undo), Line::GAP,
+            let new = menu::fresh(app);
+            let app = &*app;
+            let all = [new, Line::GAP, Line::new(app, Action::Paste), Line::new(app, Action::Undo), Line::GAP,
                 Line::new(app, Action::SelectAll), Line::on(Action::Hidden, "Versteckte Dateien zeigen", &key_of(Action::Hidden), app.hidden),
                 Line::on(Action::LabelSide, "Tags links zeigen", "", labels::shown()), Line::GAP, Line::new(app, Action::NewWindow),
                 Line::on(Action::Commands, "Befehl suchen", &key_of(Action::Commands), false)];
@@ -1032,6 +1056,15 @@ pub unsafe fn perform(window: u64, action: Action) {
             if app.can(action) {
                 properties(window, &paths);
             }
+        }
+        Action::Fresh(at) => {
+            if let Some((path, _)) = app.offers.fresh.get(at).cloned() {
+                create_from(window, path);
+            }
+        }
+        Action::Templates => {
+            let program = units(SETTINGS);
+            failed_open(window, &program, shell::run(window, "open", &program, "ms-settings:vorlagen", &[]));
         }
         Action::NewFolder | Action::NewFile => create_new(window, action == Action::NewFolder),
         Action::Pause => jobs::pause(!jobs::paused()),

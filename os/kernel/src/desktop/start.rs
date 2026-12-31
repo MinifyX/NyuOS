@@ -502,13 +502,20 @@ impl Start {
         let query = self.query.with(|query| query.trim().to_lowercase());
         let mut found: Vec<(u8, usize)> = self.sorted(|_| true).into_iter().filter_map(|at| {
             let entry = &self.entries[at];
-            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min()?, at))
+            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query).map(|_| 3))?, at))
         }).collect();
         if found.iter().any(|&(_, at)| !self.entries[at].helper) {
             found.retain(|&(_, at)| !self.entries[at].helper);
         }
         found.sort_by_key(|found| found.0);
         found.into_iter().map(|found| found.1).collect()
+    }
+    /// Was in der Suche unter einem Programm steht. Passt nur sein Name von anderswo, steht dieser da, sonst wundert man sich über den Treffer.
+    fn hint(&self, at: usize) -> String {
+        let (entry, query) = (&self.entries[at], self.query.with(|query| query.trim().to_lowercase()));
+        let own = [&entry.name, &entry.file].into_iter().any(|name| rank(name, &query).is_some());
+        let other = (!own).then(|| groups::elsewhere(&entry.name, &query)).flatten();
+        other.unwrap_or_else(|| if entry.about.is_empty() { "Programm".into() } else { entry.about.clone() })
     }
     /// Name eines Programms zu seinem Pfad, die Konsole hat keinen
     pub fn name_of(&self, path: &str) -> String {
@@ -570,7 +577,7 @@ impl Start {
         let long = query.chars().count() >= SHORT;
         let mut found: Vec<(u8, usize)> = self.facts.topics.iter().enumerate().filter(|_| !query.is_empty()).filter_map(|(at, topic)| {
             let rank = rank(&topic.title, &query).filter(|&rank| long || rank < 2);
-            Some((rank.or_else(|| (long && topic.words.split(' ').any(|word| word.starts_with(&query))).then_some(3))?, at))
+            Some((rank.or_else(|| (long && query.split_whitespace().all(|part| topic.words.split(' ').any(|word| word.starts_with(part)))).then_some(3))?, at))
         }).collect();
         found.sort_by_key(|found| found.0);
         found.into_iter().take(TOPICS).map(|found| found.1).collect()

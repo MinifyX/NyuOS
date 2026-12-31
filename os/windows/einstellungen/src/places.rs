@@ -9,7 +9,7 @@ use grafik::sign::Stroke;
 use ordner::{names::{inside, number, rounded, same, text, units}, relocate, work::{self, Control, Disk, Info, Progress, Thrown}, Path};
 
 #[path = "../../dateien/src/real.rs"]
-mod real;
+pub mod real;
 
 #[bridge::import]
 #[link(name = "shell32", kind = "raw-dylib")]
@@ -44,7 +44,7 @@ extern "system" {
 }
 
 /// Der echte Datenträger. In den Papierkorb kommt hier nichts.
-struct Real;
+pub struct Real;
 impl Disk for Real {
     fn info(&mut self, path: &[u16]) -> Result<Info, u32> {
         real::info(path)

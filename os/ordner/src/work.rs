@@ -112,6 +112,8 @@ pub enum Task {
     Pack { from: Vec<Path>, to: Path },
     /// Entpackt in einen neuen Ordner neben dem Archiv.
     Unpack(Path),
+    /// Neu nach einer Vorlage: kopiert sie an genau diese Stelle, oder unter einem ähnlichen Namen, wenn es den schon gibt.
+    Fresh { from: Path, to: Path },
     Undo(Vec<Step>),
 }
 /// Was geschehen ist, zum Zurücknehmen in umgekehrter Reihenfolge
@@ -167,6 +169,11 @@ pub fn run(disk: &mut dyn Disk, control: &mut dyn Control, task: &Task) -> Outco
             }
         }
         Task::Restore(all) => job.each(all, |job, thrown| job.restore(thrown), |thrown| &thrown.from),
+        Task::Fresh { from, to } => {
+            if let Err(error) = job.fresh(from, to) {
+                job.fail(from, error);
+            }
+        }
         Task::Pack { from, to } => {
             if let Err(error) = job.pack(from, to) {
                 job.fail(to, error);
@@ -246,6 +253,21 @@ impl Job<'_> {
         found.map(|name| join(folder, &name)).ok_or(EXISTS)
     }
 
+    fn fresh(&mut self, from: &[u16], to: &[u16]) -> Result<(), u32> {
+        self.count(from);
+        if !self.go(from) {
+            return Ok(());
+        }
+        let (info, folder) = (self.disk.info(from)?, parent(to).ok_or(NOT_FOUND)?);
+        if info.folder && inside(from, &folder) {
+            return Err(INTO_ITSELF);
+        }
+        let to = if self.exists(to) { self.free_name(&folder, name(to), info.folder, false)? } else { to.to_vec() };
+        if let Some(made) = self.one(from, to, info, false) {
+            self.made(&made);
+        }
+        Ok(())
+    }
     fn transfer(&mut self, from: &[Path], to: &[u16], moving: bool) {
         // Auf demselben Datenträger ist Verschieben ein Schritt, dann gibt es nichts zu zählen.
         let mut counted = false;

@@ -23,6 +23,8 @@ pub struct Offers {
     pub with: Vec<assoc::Application>,
     pub send: Vec<(String, Send)>,
     pub extra: Vec<assoc::Verb>,
+    /// Eigene Vorlagen, voller Pfad und ob es ein Ordner ist
+    pub fresh: Vec<(Path, bool)>,
 }
 /// Höchstens so viele Programme stehen direkt im Menü, der Rest im Fenster dahinter.
 const MOST_PROGRAMS: usize = 12;
@@ -37,11 +39,13 @@ pub struct Line {
     sign: Option<art::Lines>,
     /// Farbiges Feld statt eines Zeichens, mit Haken oder ohne
     swatch: Option<(u32, bool)>,
+    /// Symbol einer Datei
+    kind: Option<art::Kind>,
     /// Klappt daneben auf.
     below: Vec<Line>,
 }
 impl Line {
-    pub const GAP: Self = Line { action: None, text: String::new(), enabled: false, on: false, sign: None, swatch: None, below: Vec::new() };
+    pub const GAP: Self = Line { action: None, text: String::new(), enabled: false, on: false, sign: None, swatch: None, kind: None, below: Vec::new() };
     pub fn new(app: &App, action: Action) -> Self {
         let (name, key) = (COMMANDS.iter().find(|one| one.0 == action).map_or("Wiederherstellen", |one| one.1), key_of(action));
         Line { action: Some(action), text: format!("{name}\t{key}"), enabled: app.can(action), ..Self::default() }
@@ -51,6 +55,10 @@ impl Line {
     }
     pub fn sign(mut self, sign: art::Lines) -> Self {
         self.sign = Some(sign);
+        self
+    }
+    fn kind(mut self, kind: art::Kind) -> Self {
+        self.kind = Some(kind);
         self
     }
     pub fn swatch(mut self, color: u32, on: bool) -> Self {
@@ -89,6 +97,7 @@ unsafe fn build(all: &[Line], tiles: usize, row: usize, actions: &mut Vec<Action
         AppendMenuW(menu, flags, number, wide(&line.text).as_ptr());
         let side = if at < tiles { 18 } else if at >= all.len() - row { 24 } else { 16 };
         let drawn = match (line.sign, line.swatch) {
+            _ if line.kind.is_some() => line.kind.map(|kind| picture(side, |canvas| art::draw(canvas, kind, 0, 0, side, ui::tint()))),
             (Some(sign), _) => Some(picture(side, |canvas| art::lines(canvas, sign, 0, 0, side, ui::washed(if line.enabled { INK } else { FAINT })))),
             (_, Some((color, on))) => Some(picture(side, |canvas| labels::swatch(canvas, 0, 0, side, color, on))),
             _ => None,
@@ -150,6 +159,45 @@ impl Offers {
         all.iter().enumerate().map(|(at, one)| Line::on(action(at), &name(one), "", false)).collect()
     }
 }
+/// Alles, was im Ordner der Vorlagen liegt
+fn templates() -> Vec<(Path, bool)> {
+    use ordner::templates::*;
+    let folder = disk::expanded(&units(&store::text(KEY, FOLDER).unwrap_or_else(|| USUAL.into())));
+    // Antwortet ein Server nicht, geht das Menü trotzdem auf.
+    if !disk::answers(&folder) {
+        return Vec::new();
+    }
+    let mut all: Vec<_> = disk::read(&folder).unwrap_or_default().iter().filter(|one| one.attributes & disk::HIDDEN == 0).map(|one| (join(&folder, one.name()), one.is_folder())).collect();
+    sort(&mut all, &store::lines(KEY, ORDER), |one| name(&one.0));
+    all.truncate(MOST);
+    all
+}
+/// „Neu“: Ordner, Textdatei und die eigenen Vorlagen
+pub fn fresh(app: &mut App) -> Line {
+    use ordner::templates::*;
+    if !app.can(Action::NewFile) {
+        return Line::more("Neu", Vec::new());
+    }
+    app.offers.fresh = templates();
+    let shown = |name: &str| store::number(KEY, name) != Some(1);
+    let mut all = Vec::new();
+    if shown(NO_FOLDER) {
+        all.push(Line { text: format!("Ordner\t{}", key_of(Action::NewFolder)), ..Line::new(app, Action::NewFolder) }.kind(art::Kind::Folder));
+    }
+    if shown(NO_TEXT) {
+        all.push(Line { text: "Textdatei".into(), ..Line::new(app, Action::NewFile) }.kind(art::Kind::Text));
+    }
+    if !all.is_empty() && !app.offers.fresh.is_empty() {
+        all.push(Line::GAP);
+    }
+    let endings = store::number(KEY, ENDINGS) == Some(1);
+    all.extend(app.offers.fresh.iter().enumerate().map(|(at, (path, folder))| Line::on(Action::Fresh(at), &plain(&title(name(path), *folder, endings)), "", false).kind(art::Kind::of(name(path), *folder))));
+    if !all.is_empty() {
+        all.push(Line::GAP);
+    }
+    all.push(Line::on(Action::Templates, "Vorlagen verwalten …", "", false));
+    Line::more("Neu", all)
+}
 /// „Gruppieren nach“ mit dem, was gerade gilt
 pub fn groups(pane: &Pane) -> Line {
     let name = |sort: Option<Sort>| match sort {
@@ -198,12 +246,13 @@ pub unsafe fn context(window: u64) {
         let fits = only.as_ref().is_some_and(|entry| !entry.folder && entry.link.is_none() && assoc::ending(&entry.name).is_some());
         let mut extra = assoc::verbs(target, rare);
         assoc::handler::ask(&mut extra, &app.pane().meant());
-        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra }
+        Offers { with: if fits { assoc::applications() } else { Vec::new() }, send: if selected > 0 { targets() } else { Vec::new() }, extra, fresh: Vec::new() }
     };
     app.offers.with.truncate(MOST_PROGRAMS);
     if let Some(entry) = &only {
         app.tree.picked = entry.path.clone();
     }
+    let new = if selected == 0 && !bin { fresh(app) } else { Line::GAP };
     let app = &*app;
     let line = |action: Action| Line::new(app, action);
     let extra = || {
@@ -279,7 +328,7 @@ pub unsafe fn context(window: u64) {
     } else if matches!(app.pane().place, Place::Tagged(_)) {
         all.extend([line(Action::SelectAll), line(Action::Refresh), groups(app.pane())]);
     } else {
-        all.extend([line(Action::NewFolder), line(Action::NewFile), Line::GAP, line(Action::Paste), line(Action::Undo), Line::GAP, line(Action::SelectAll), line(Action::Refresh),
+        all.extend([new, Line::GAP, line(Action::Paste), line(Action::Undo), Line::GAP, line(Action::SelectAll), line(Action::Refresh),
             groups(app.pane()), Line::on(Action::Hidden, "Versteckte Dateien zeigen", &key_of(Action::Hidden), app.hidden), Line::GAP, line(Action::Console)]);
         let extra = extra();
         if !extra.is_empty() {

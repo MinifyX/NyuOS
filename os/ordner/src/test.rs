@@ -774,3 +774,25 @@ fn tags() {
     assert!(Tags::read("irgendwas\nt\tA").is_none() && Tags::read("").is_none());
     assert!(Tags::read("NyuOS-Tags 1\nt\nf\t\nx\ty\nf\tC:\\a\tNeu").unwrap().has(r"C:\a", "neu"));
 }
+#[test]
+fn fresh_from_template() {
+    let make = |from: &str, to: &str| Task::Fresh { from: units(from), to: units(to) };
+    // Ein ganzer Ordner unter neuem Namen, die Vorlage bleibt.
+    let mut disk = start();
+    let done = run(&mut disk, &mut Always::new(Choice::Skip), &make(r"C:\a", r"D:\Kunde 2026"));
+    assert_eq!((done.failed.len(), done.made), (0, paths(&[r"D:\Kunde 2026"])));
+    assert_eq!((get(&disk, r"D:\Kunde 2026\tief\zwei.txt"), get(&disk, r"C:\a\tief\zwei.txt")), (Some("zwei!"), Some("zwei!")));
+    // Rückgängig nimmt alles wieder weg.
+    run(&mut disk, &mut Always::new(Choice::Skip), &Task::Undo(done.steps));
+    assert_eq!(disk.all, start().all);
+    // Den Namen gibt es schon: Es fragt nicht und ersetzt nichts.
+    let done = run(&mut disk, &mut Always::new(Choice::Replace), &make(r"C:\drei.txt", r"C:\ziel\drei.txt"));
+    assert_eq!(done.made, paths(&[r"C:\ziel\drei (2).txt"]));
+    assert_eq!((get(&disk, r"C:\ziel\drei.txt"), get(&disk, r"C:\ziel\drei (2).txt")), (Some("alt"), Some("drei!!")));
+    // Nicht in sich selbst, und nicht, was es nicht gibt
+    for (from, to) in [(r"C:\a", r"C:\a\neu"), (r"C:\a", r"C:\a\tief\neu"), (r"C:\fehlt", r"C:\neu")] {
+        let before = disk.all.clone();
+        assert_eq!(run(&mut disk, &mut Always::new(Choice::Skip), &make(from, to)).failed.len(), 1);
+        assert_eq!(disk.all, before);
+    }
+}

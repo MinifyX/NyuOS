@@ -256,7 +256,7 @@ impl App {
             Action::Across(false) => any && !drives && self.tab().panes.len() > 1 && self.tab().panes[1 - self.tab().active].place.folder().is_some(),
             Action::Undo => !self.undo.is_empty(),
             Action::Across(true) | Action::Cut | Action::Paste | Action::Zip | Action::Extract | Action::Link | Action::Resize | Action::Delete | Action::Destroy | Action::Restore | Action::NewFolder
-                | Action::NewFile | Action::Look | Action::As(_) | Action::Sort(_) | Action::GroupBy(_) | Action::Show(_) | Action::MoreColumns | Action::Everywhere => false,
+                | Action::NewFile | Action::Fresh(_) | Action::Look | Action::As(_) | Action::Sort(_) | Action::GroupBy(_) | Action::Show(_) | Action::MoreColumns | Action::Everywhere => false,
             _ => true,
         }
     }

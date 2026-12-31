@@ -365,7 +365,7 @@ pub fn summary(pane: &Pane) -> String {
 /// Was in der Liste der Freigaben eines Rechners geht. Anlegen und löschen lassen sie sich von hier aus nicht.
 pub fn can_server(action: Action) -> bool {
     !matches!(action, Action::Cut | Action::Paste | Action::PasteInto | Action::OpenWith | Action::RunAsAdmin | Action::RunAsAgent | Action::Rename | Action::Across(_) | Action::Zip | Action::Extract | Action::Link | Action::Resize
-        | Action::Delete | Action::Destroy | Action::Restore | Action::NewFolder | Action::NewFile | Action::Console | Action::Properties)
+        | Action::Delete | Action::Destroy | Action::Restore | Action::NewFolder | Action::NewFile | Action::Fresh(_) | Action::Console | Action::Properties)
 }
 /// Trennt ein Netzlaufwerk, auch für das nächste Anmelden.
 pub unsafe fn unplug(window: u64, path: &[u16]) {
@@ -581,7 +581,7 @@ impl App {
             Action::ForgetDevice => device == Some(false),
             Action::Undo => !self.undo.is_empty(),
             Action::Copy | Action::Cut | Action::Paste | Action::PasteInto | Action::Favor | Action::Forget | Action::Reveal | Action::Clean(_) | Action::OpenWith | Action::RunAsAdmin | Action::RunAsAgent
-                | Action::Rename | Action::Across(_) | Action::Zip | Action::Extract | Action::Link | Action::Resize | Action::Delete | Action::Destroy | Action::Restore | Action::NewFolder | Action::NewFile
+                | Action::Rename | Action::Across(_) | Action::Zip | Action::Extract | Action::Link | Action::Resize | Action::Delete | Action::Destroy | Action::Restore | Action::NewFolder | Action::NewFile | Action::Fresh(_)
                 | Action::Look | Action::As(_) | Action::Sort(_) | Action::GroupBy(_) | Action::Show(_) | Action::MoreColumns | Action::Everywhere => false,
             _ => true,
         }

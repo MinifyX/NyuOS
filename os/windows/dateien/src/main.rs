@@ -200,6 +200,10 @@ pub enum Action {
     Undo,
     NewFolder,
     NewFile,
+    /// Neu nach einer eigenen Vorlage
+    Fresh(usize),
+    /// Die Vorlagen in den Einstellungen
+    Templates,
     Restore,
     Empty,
     Pause,
