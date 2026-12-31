@@ -26,6 +26,7 @@ As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
 - "Dateien" (Files) with a home page for drives, recently used items and favorites, plus photos, system monitor and admin center with device manager.
 - "Speicherplatz" (Disk usage), which shows what takes up space and cleans up old files. If a drive runs low, you get a notification.
 - A command line with tabs, its own `cmd.exe` and SSH (with it you control other computers remotely).
+- "Automationen" (Automations): workflows made of blocks that run on their own at a set time or when a file, drive or program shows up.
 - A task scheduler that starts programs at set times, at sign-in or when nothing is going on. It also reads tasks from Windows, except those that wait for an event.
 
 **Network and protection**

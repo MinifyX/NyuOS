@@ -26,6 +26,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 - Dateien mit einer Startseite für Laufwerke, zuletzt Benutztes und Favoriten, dazu Fotos, Systemmonitor und Admin Center mit Geräte-Manager.
 - Speicherplatz, das zeigt, was den Platz belegt, und alte Dateien aufräumt. Wird ein Laufwerk knapp, kommt eine Mitteilung.
 - Eine Eingabezeile mit Tabs, eigener `cmd.exe` und SSH (damit bedienst du andere Rechner aus der Ferne).
+- Automationen: Abläufe aus Bausteinen, die zu einer Uhrzeit, bei neuen Dateien, Datenträgern oder Programmen von selbst laufen.
 - Ein Aufgabenplaner, der Programme zu festen Zeiten, beim Anmelden oder in ruhigen Momenten startet. Er liest auch Aufgaben aus Windows, außer solchen, die auf ein Ereignis warten.
 
 **Netzwerk und Schutz**

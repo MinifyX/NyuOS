@@ -1673,13 +1673,17 @@ Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die 
 **AU1: Aufgabenplaner im Admin Center (gebaut am 31.12.2026)**
 
 - **Stand:** Liste, Anlegen, Ändern, Umbenennen, Verlauf, Sichern und Einlesen sind da, dazu `schtasks` mit /query, /create, /delete, /run, /end und /change. Der Dienst kann Leerlauf, Bedingungen zu Strom, Netz und Leerlauf, neue Versuche nach einem Fehler und zufällige Verzögerung
-- **Fehlt noch:** Auslöser für Ereignisse und Wechsel der Sitzung (der Dienst lehnt sie ab), mehrere Auslöser oder Programme in einer Aufgabe bearbeiten, Verzögerung und Wiederholung einstellen, anhalten bei Akkubetrieb, den PC aufwecken, Priorität, Ausgabe des Programms im Verlauf (heute die letzten zehn Ergebnisse), Suche in der Liste, „In Automationen öffnen“ (kommt mit AU2)
+- **Fehlt noch:** Auslöser für Ereignisse und Wechsel der Sitzung (der Dienst lehnt sie ab), mehrere Auslöser oder Programme in einer Aufgabe bearbeiten, Verzögerung und Wiederholung einstellen, anhalten bei Akkubetrieb, den PC aufwecken, Priorität, Ausgabe des Programms im Verlauf (heute die letzten zehn Ergebnisse), Suche in der Liste
 - **Noch nicht genau:** Meldet der PC seinen Stromstatus nicht, gilt er als am Strom
 - **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
 - **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
 - **Regel:** Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie. Kann der Dienst etwas nicht, lehnt er die Aufgabe ab
 
-**AU2: App „Automationen“**
+**AU2: App „Automationen“ (erste Fassung gebaut am 31.12.2026)**
+
+- **Stand:** Fläche mit Bausteinen, drei Vorlagen, Probelauf, Verlauf, Rechtefrage beim Einschalten, Läufer und Aufpasser ohne Fenster. Auslöser: Uhrzeit, Anmelden, Ruhe, neue Datei, Laufwerk, Programm, von Hand. Schritte: Öffnen, Befehl, Verschieben, Kopieren, Umbenennen, Papierkorb, Mitteilung, Webseite, Zettel, dazu Wenn und sonst, Für jede Datei, Warten
+- **Fehlt noch:** Tastenkürzel, Stream Deck, Netzwerkwechsel, Sperren, Akkustand, Mail, Discord, Home Assistant, Webhook, KI und „Beschreiben“, Videos und Bilder umwandeln, packen, Arbeitsbereiche, Lautstärke, PowerShell als eigener Baustein, Werte umformen, Wege zusammenführen, „Tag bekommen“ und „Tag setzen“
+- **Noch nicht genau:** Dateien, die ankommen, während der PC aus ist, werden nicht nachgeholt. Mitteilungen und Einplanen gibt es unter Windows noch nicht, das Programm meldet das
 
 - **Fläche mit Bausteinen,** die man mit Linien verbindet, Vorbild n8n. Links der Auslöser, danach die Schritte. Für Einfaches reicht ein Satz: „Wenn das passiert, dann mach das“
 - **Auslöser:** Uhrzeit, Anmelden, Sperren, Datei neu oder geändert, Laufwerk oder Gerät angesteckt, Netzwerk gewechselt, Programm gestartet oder beendet, Akkustand, Tastenkürzel, Stream Deck, Home Assistant, neue Mail, Aufruf über eine Adresse im eigenen Netz (Webhook)
