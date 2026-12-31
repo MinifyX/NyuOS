@@ -4270,6 +4270,32 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 - Ohne Internet installiert NyuOS aus dem Abbild, was darin liegt, und holt den Rest später nach. In der Antwortdatei stehen dieselben Gruppen
 - Welche Zusätze ins Abbild kommen und wie die Gruppen genau heißen, entscheidet der Entwurf der Seite
 
+**Erst fragen, wofür der PC ist (Mini, 31.12.2026):** Vor den einzelnen Zusätzen steht „Wofür nutzt du deinen PC?“. Zuerst „Privat“, „Arbeit“ oder „Beides“, dann große Kacheln, beliebig viele zugleich. Eine Kachel wählt die passenden Zusätze, Programme und Einstellungen aus, und man sieht sofort, welche. Die Gruppen oben bleiben für alle, die einzeln wählen.
+
+| Kachel | Bringt mit |
+|---|---|
+| Alltag | Browser, Mail, Briefe und Tabellen, PDF, Drucker, Passwörter |
+| Filme und Musik | Player, Musikdienste, Netflix und Co. als eigene Fenster, Raumklang |
+| Zocken | Steam, Epic Games, Discord, Spielmodus, Controller |
+| Streamen | OBS, Streamer-Modus, eigene Mischung für den Stream, Kamera, Soundboard, Stream Deck. Danach die Frage, wohin: Twitch, YouTube, Kick, TikTok oder anderes |
+| Fotos und Videos | „Fotos“, Videoschnitt, Farbprofile, Hochskalieren |
+| Zeichnen | „Malen“, Grafiktabletts, iPad als Tablett |
+| Musik machen | ASIO, MIDI, wenig Verzögerung, Musikprogramme |
+| Schule und Studium | Notizen, Büro, Zeiterfassung, Fokus, Texte aus Bildern |
+| Büro | Microsoft Office oder LibreOffice, Teams, Kalender, Fernzugriff, VPN |
+| Programmieren | Git, VS Code, Konsole, Docker, Umgebungsvariablen |
+| 3D und Drucken | Blender, Bambu Studio |
+| Technik und Server | Admin Center ganz, Hosts-Datei, Registrierung, Remotedesktop |
+
+- **Woher die Auswahl kommt:** In Deutschland machen 71 % ihre privaten Büroarbeiten eher am Laptop oder PC, 53 % Verträge, gut ein Drittel Banking und Streaming (Verivox, Juli 2026). 55 % ab 16 Jahren spielen, davon 69 % auch am Laptop und 50 % am Desktop-PC (Bitkom, 2026). Deshalb stehen Alltag, Filme und Zocken vorn. Für Streamen auf Twitch, Musik machen, 3D und Technik gibt es keine Zahlen, die sind Minis Wunsch oder unser Vorschlag
+- **Anders als Windows:** Dort gibt es sieben Arten, und laut Microsoft steuern sie Tipps, Vorschläge und Werbung. Hier richten sie den PC wirklich ein. Die Wahl bleibt auf dem PC, geht an niemanden und löst nie Werbung oder Erinnerungen aus
+- **Nichts ist vorausgewählt,** „Überspringen“ ist gleich groß. Was eine Kachel bringt, lässt sich einzeln abwählen, dazu stehen Größe und Hersteller. Doppeltes wird nur einmal installiert
+- **Nur was läuft:** Ein Programm steht erst in einer Kachel, wenn es unter NyuOS geprüft ist. Eine Kachel ohne Inhalt fehlt
+- **„Arbeit“** schlägt „Büro“ vor und trennt auf Wunsch Privates und Arbeit in zwei Konten. Vorgaben einer Firma kommen über die Antwortdatei, nicht über diese Frage
+- **Familie** ist keine Kachel, sondern eine eigene Frage: ob noch jemand den PC benutzt, auch ein Kind mit eigenem Konto
+- Später änderbar in den Einstellungen unter „Zusätze“. Wer dort eine Kachel abwählt, wird gefragt, was davon weg soll
+- **Reihenfolge:** erst der Entwurf als Bild, dann die Seite. Das Mitinstallieren braucht NyuPack
+
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
 - **Aus heißt wirklich aus:** kein Dienst, kein Hintergrundprozess, keine Netzwerkverbindung. Der AI-Agent wird gar nicht erst installiert.
