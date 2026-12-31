@@ -3,7 +3,7 @@
 
 Wohin, steht in der Umgebungsvariable NYUOS_WEB_ZIEL (ein Name aus der SSH-Konfiguration). Zum Bauen allein braucht es sie nicht.
 Fragen und Antworten für Suchmaschinen kommen aus der Seite selbst, so passen beide immer zusammen."""
-import hashlib, html, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile
+import hashlib, html, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -136,8 +136,21 @@ def sounds():
     # Ein Wecker läuft im Kreis, für die Probe reicht eine Runde.
     everything = SOUNDS | {f"laden/klang/{name}.mp3": name for *_, group in gestaltung.SOUNDS for name in group}
     short = lambda name: subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), "-t", "6", "-map_metadata", "-1", "-fflags", "+bitexact", "-b:a", "160k", "-f", "mp3", "pipe:1"], check=True, capture_output=True).stdout
+    singles = [name for *_, group in gestaltung.SOUNDS for name in group]
     with ThreadPoolExecutor() as pool:
-        return {PACK: target.read_bytes()} | dict(zip(everything, pool.map(short, everything.values())))
+        return {PACK: target.read_bytes()} | dict(zip(everything, pool.map(short, everything.values()))) | dict(zip((f"laden/klang/{name}.m4a" for name in singles), pool.map(single, singles)))
+
+
+def single(name):
+    """Ein Klang als M4A, das nehmen iPhone, Android, Mac und Windows. Wecker und Klingeltöne laufen mehrere Runden, aber unter 30 Sekunden, mehr nimmt das iPhone nicht."""
+    rate = 48000 * 2 * 2
+    sound = subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), "-f", "s16le", "-ac", "2", "-ar", "48000", "pipe:1"], check=True, capture_output=True).stdout
+    if ".Looping." in name:
+        sound *= max(1, 29 * rate // len(sound))
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "klang.m4a"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "s16le", "-ac", "2", "-ar", "48000", "-i", "pipe:0", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(file)], input=sound, check=True)
+        return file.read_bytes()
 
 
 def build():
@@ -148,6 +161,10 @@ def build():
         page = content[name].decode()
         assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
         content[name] = page.replace("<!-- REST -->", gestaltung.rest(english)).encode()
+    for english, name in enumerate(("downloads/index.html", "en/downloads/index.html")):
+        page = content[name].decode()
+        assert page.count("<!-- EINZELN -->") == 1, f"Platz für die Klänge fehlt in {name}"
+        content[name] = page.replace("<!-- EINZELN -->", gestaltung.singles(english)).encode()
     mark = lambda name: name + "?v=" + hashlib.sha256(content[name]).hexdigest()[:10]
     # Erst was andere einbinden, sonst passt die Prüfsumme nicht mehr.
     def link(name, *parts):
