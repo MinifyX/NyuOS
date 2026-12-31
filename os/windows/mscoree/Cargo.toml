@@ -1,0 +1,16 @@
+[package]
+name = "mscoree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+bridge = { path = "../bridge" }
+nt = { path = "../../nt" }
+base = { path = "../base" }
+client = { path = "../client" }
+com = { path = "../com" }

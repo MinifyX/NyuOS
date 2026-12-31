@@ -17,6 +17,9 @@ macro_rules! nothing {
 }
 nothing! {
     ImmGetContext(window) -> u64;
+    ImmCreateContext() -> u64;
+    ImmDestroyContext(context) -> i32;
+    ImmSetConversionStatus(context, conversion, sentence) -> i32;
     ImmReleaseContext(window, context) -> i32;
     ImmAssociateContext(window, context) -> u64;
     ImmAssociateContextEx(window, context, flags) -> i32;

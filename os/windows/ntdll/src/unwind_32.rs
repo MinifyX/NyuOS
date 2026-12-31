@@ -339,6 +339,9 @@ unsafe fn is_handler(handler: u32) -> bool {
         && loader::modules().find(|module| module.contains(handler.into())).is_none_or(|module| module.allows_handler(handler))
 }
 
+pub unsafe fn restore(context: *const Context) -> ! {
+    nyu_restore(context)
+}
 /// Sucht jemanden, der die Ausnahme behandelt. Kehrt nie zurück. Hier kommt auch der Kernel an.
 pub unsafe extern "C" fn dispatch(record: *mut Record, context: *mut Context) -> ! {
     let pointers = Pointers { record, context };

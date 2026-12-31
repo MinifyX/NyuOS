@@ -180,6 +180,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "com",
  "grafik",
  "gui",
  "nt",
@@ -210,6 +211,8 @@ dependencies = [
  "client",
  "krypto",
  "nt",
+ "ordner",
+ "paket",
  "secure",
  "zert",
 ]
@@ -226,6 +229,17 @@ dependencies = [
 
 [[package]]
 name = "d2d1"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
+ "nt",
+]
+
+[[package]]
+name = "d3dx9_43"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
@@ -370,11 +384,13 @@ name = "gdiplus"
 version = "26.12.0-vorschau"
 dependencies = [
  "base",
+ "bilder",
  "bridge",
  "client",
  "com",
  "grafik",
  "nt",
+ "truetype",
 ]
 
 [[package]]
@@ -553,6 +569,17 @@ dependencies = [
  "bridge",
  "client",
  "krypto",
+ "nt",
+]
+
+[[package]]
+name = "mscoree"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "com",
  "nt",
 ]
 
@@ -1165,6 +1192,19 @@ dependencies = [
  "secure",
  "tls",
  "zert",
+]
+
+[[package]]
+name = "windowscodecs"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bilder",
+ "bridge",
+ "client",
+ "com",
+ "grafik",
+ "nt",
 ]
 
 [[package]]

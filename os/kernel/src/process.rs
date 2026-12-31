@@ -4,11 +4,11 @@
 //! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
 //! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
-use crate::{accounts, agents, cpu, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
+use crate::{accounts, agents, cpu, registers, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
     scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
-use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed}};
+use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Relaxed, Release}}};
 use nt::{access::*, context, context_32, offset::*, offset_32, Status, EXCEPTION_RECORD_SIZE, EXCEPTION_RECORD_SIZE_32};
 
 
@@ -175,6 +175,11 @@ pub struct Thread {
     /// Ändert sich nur mit gesperrtem `pauses`.
     starting: AtomicBool,
     pub released: Event,
+    /// Er war schon im Programm, seine Register liegen also oben auf seinem Stapel im Kernel.
+    pub entered: AtomicBool,
+    /// Register, mit denen er im Programm weitermachen soll, siehe `registers`. `wanted_waits` spart auf jedem Rückweg die Sperre.
+    pub wanted: Mutex<Option<Vec<u8>>>,
+    pub wanted_waits: AtomicBool,
     /// Eigener Desktop, sonst gilt der des Prozesses
     pub desk: Mutex<Option<Chosen>>,
     pub started: SystemTime,
@@ -621,6 +626,9 @@ impl Process {
             pauses: Mutex::new(suspended.into()),
             starting: AtomicBool::new(!suspended),
             released: Event::new(true),
+            entered: AtomicBool::new(false),
+            wanted: Mutex::new(None),
+            wanted_waits: AtomicBool::new(false),
             desk: Mutex::new(None),
             started: SystemTime::now(),
             ended: AtomicU64::new(0),
@@ -907,15 +915,23 @@ pub fn current() -> Arc<Thread> {
     scheduler::program().expect("Kernel-Thread hat kein Programm")
 }
 
-/// Letzter Halt vor jeder Rückkehr ins Programm. Danach bleiben Interrupts aus.
-pub fn before_return() {
+/// Letzter Halt vor jeder Rückkehr ins Programm. Danach bleiben Interrupts aus. `frame` fehlt, wenn er zum ersten Mal hineingeht.
+pub fn before_return(mut frame: Option<&mut Frame>) {
     loop {
         unsafe { asm!("cli", options(nostack)) };
         match scheduler::program_way() {
-            scheduler::Way::Back => return,
+            scheduler::Way::Back => {
+                let Some(frame) = &mut frame else { return };
+                let thread = current();
+                if !thread.wanted_waits.load(Relaxed) {
+                    return;
+                }
+                unsafe { asm!("sti", options(nostack)) };
+                registers::apply(&thread, frame);
+            }
             scheduler::Way::End => exit(),
             // Endet auch, wenn er währenddessen beendet wird.
-            scheduler::Way::Wait => current().released.wait_program(scheduler::FOREVER),
+            scheduler::Way::Wait => { current().released.wait_program(scheduler::FOREVER); }
         };
     }
 }
@@ -934,9 +950,10 @@ pub fn enter() -> ! {
             thread.terminate(status);
         }
     }
-    before_return();
+    before_return(None);
     let (entry, stack, arguments) = {
         let thread = current();
+        thread.entered.store(true, Release);
         let (entry, arguments) = match thread.process.library {
             // Die `ntdll` bekommt beides und ruft den Einsprung selbst auf.
             Some(library) => (library, [thread.entry, thread.argument, 0]),
@@ -1034,22 +1051,11 @@ pub fn report(mut status: Status, frame: &mut Frame, address: u64, cause: Status
         return frame.is_32() && report_32(status, frame, address, cause, &float, rip as u32, library);
     }
 
-    let mut state = [0u8; context::SIZE];
-    let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
     let extra = if cpu::has_wide() { nt::WIDE_ROOM as u64 } else { 0 };
-    put(context::FLAGS, &(context::FULL | if extra != 0 { nt::CONTEXT_WIDE } else { 0 }).to_le_bytes());
-    put(context::MXCSR, &float.0[24..28]);
-    for (i, segment) in [frame.cs, 0x2b, 0x2b, 0x53, 0x2b, frame.ss].into_iter().enumerate() {
-        put(context::SEGMENTS + 2 * i, &(segment as u16).to_le_bytes());
+    let mut state = registers::describe(frame, &float, rip);
+    if extra != 0 {
+        state[context::FLAGS..context::FLAGS + 4].copy_from_slice(&(context::FULL | nt::CONTEXT_WIDE).to_le_bytes());
     }
-    put(context::EFLAGS, &(frame.flags as u32).to_le_bytes());
-    let registers = [frame.rax, frame.rcx, frame.rdx, frame.rbx, frame.rsp, frame.rbp, frame.rsi,
-        frame.rdi, frame.r8, frame.r9, frame.r10, frame.r11, frame.r12, frame.r13, frame.r14,
-        frame.r15, rip];
-    for (i, register) in registers.iter().enumerate() {
-        put(context::REGISTERS + 8 * i, &register.to_le_bytes());
-    }
-    put(context::FLOAT, &float.0[..cpu::WIDE_AT]);
 
     let mut record = [0u64; EXCEPTION_RECORD_SIZE / 8];
     record[0] = status.0.into();
@@ -1098,17 +1104,10 @@ fn write_wide(state: u64, size: usize, float: &cpu::FloatState) -> Result<(), St
 /// Dasselbe für ein 32-Bit-Programm. Alle Angaben kommen auf den Stapel.
 fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, float: &cpu::FloatState, eip: u32, library: u64) -> bool {
     const HEAD: u64 = 0x20;
-    let mut state = [0u8; context_32::SIZE];
-    let mut put = |at: usize, bytes: &[u8]| state[at..at + bytes.len()].copy_from_slice(bytes);
     let extra = if cpu::has_wide() { nt::WIDE_ROOM as u64 } else { 0 };
-    put(0, &(context_32::FULL | if extra != 0 { nt::CONTEXT_WIDE } else { 0 }).to_le_bytes());
-    let old: &[u8; cpu::WIDE_AT] = float.0.first_chunk().unwrap();
-    put(context_32::FLOAT, &old_float(old));
-    put(context_32::EXTENDED, old);
-    let registers = [0x2b, 0x53, 0x2b, 0x2b, frame.rdi, frame.rsi, frame.rbx, frame.rdx, frame.rcx, frame.rax, frame.rbp,
-        eip.into(), frame.cs, frame.flags, frame.rsp, frame.ss];
-    for (i, &register) in registers.iter().enumerate() {
-        put(context_32::REGISTERS + 4 * i, &(register as u32).to_le_bytes());
+    let mut state = registers::describe_32(frame, float, eip);
+    if extra != 0 {
+        state[..4].copy_from_slice(&(context_32::FULL | nt::CONTEXT_WIDE).to_le_bytes());
     }
 
     let mut record = [0u32; EXCEPTION_RECORD_SIZE_32 / 4];
@@ -1137,37 +1136,6 @@ fn report_32(status: Status, frame: &mut Frame, address: u64, cause: Status, flo
     (frame.rip, frame.rsp) = (library, base);
     frame.flags &= !0x4_0500;
     true
-}
-
-/// Rechnet den Zustand der alten Gleitkommaeinheit von `fxsave` in das Format von `fnsave` um.
-fn old_float(new: &[u8; 512]) -> [u8; 112] {
-    let mut old = [0u8; 112];
-    let word = |at: usize| u16::from_le_bytes([new[at], new[at + 1]]);
-    let (control, status) = (word(0), word(2));
-    let top = usize::from(status >> 11 & 7);
-    // Statt eines Bits je Register gab es zwei: gültig, null, besonders, leer.
-    let mut tags = 0;
-    for place in 0..8 {
-        let at = 32 + 16 * ((place + 8 - top) % 8);
-        let (value, exponent) = (u64::from_le_bytes(new[at..at + 8].try_into().unwrap()), word(at + 8) & 0x7fff);
-        let tag = match exponent {
-            _ if new[4] >> place & 1 == 0 => 3,
-            0 if value == 0 => 1,
-            1..=0x7ffe if value >> 63 == 1 => 0,
-            _ => 2,
-        };
-        tags |= tag << (2 * place);
-    }
-    for (i, value) in [control, status, tags].into_iter().enumerate() {
-        old[4 * i..4 * i + 4].copy_from_slice(&(0xffff_0000 | u32::from(value)).to_le_bytes());
-    }
-    // Letzter Befehl und letzte Adresse
-    old[12..16].copy_from_slice(&new[8..12]);
-    old[20..24].copy_from_slice(&new[16..20]);
-    for i in 0..8 {
-        old[28 + 10 * i..38 + 10 * i].copy_from_slice(&new[32 + 16 * i..42 + 16 * i]);
-    }
-    old
 }
 
 /// Das Programm hat etwas Verbotenes getan. Nur dieser Prozess endet, das System läuft

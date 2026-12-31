@@ -74,6 +74,11 @@ pub extern "system" fn GetCurrentProcessorNumber() -> u32 {
     unsafe { core::arch::asm!("lsl {0:e}, {0:e}", inout(reg) 0x53 => length, options(nomem, nostack)) };
     length >> 14
 }
+/// Gruppe, Nummer darin und ein Byte frei. Es gibt nur Gruppe 0.
+#[bridge::export]
+pub unsafe extern "system" fn GetCurrentProcessorNumberEx(result: *mut [u8; 4]) {
+    result.write([0, 0, GetCurrentProcessorNumber() as u8, 0]);
+}
 /// Danach sieht jeder Thread, was andere vorher geschrieben haben.
 #[bridge::export]
 pub unsafe extern "system" fn FlushProcessWriteBuffers() {
@@ -488,4 +493,17 @@ pub unsafe extern "system" fn GetMaximumProcessorCount(group: u16) -> u32 {
 #[bridge::export]
 pub unsafe extern "system" fn GetPackagePathByFullName(name: *const u16, length: *mut u32, _path: *mut u16) -> u32 {
     if name.is_null() || length.is_null() { ERROR_INVALID_PARAMETER } else { 1168 } // ERROR_NOT_FOUND
+}
+/// Sonst nur Makros, aber viele Programme für .NET rufen sie unter diesem Namen.
+#[bridge::export]
+pub unsafe extern "system" fn RtlMoveMemory(target: *mut u8, source: *const u8, length: usize) {
+    core::ptr::copy(source, target, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlFillMemory(target: *mut u8, length: usize, value: u8) {
+    core::ptr::write_bytes(target, value, length);
+}
+#[bridge::export]
+pub unsafe extern "system" fn RtlZeroMemory(target: *mut u8, length: usize) {
+    core::ptr::write_bytes(target, 0, length);
 }

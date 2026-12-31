@@ -58,6 +58,25 @@ extern "system" {
     fn GdipCreateRegionPath(path: u64, region: *mut u64) -> i32;
     fn GdipDeleteRegion(region: u64) -> i32;
     fn GdipGetRegionHRgn(region: u64, graphics: u64, handle: *mut u64) -> i32;
+    fn GdipCreatePathGradientFromPath(path: u64, brush: *mut u64) -> i32;
+    fn GdipSetPathGradientCenterColor(brush: u64, color: u32) -> i32;
+    fn GdipSetPathGradientSurroundColorsWithCount(brush: u64, colors: *const u32, count: *mut i32) -> i32;
+    fn GdipSetPathGradientFocusScales(brush: u64, x: f32, y: f32) -> i32;
+    fn GdipNewPrivateFontCollection(collection: *mut u64) -> i32;
+    fn GdipDeletePrivateFontCollection(collection: *mut u64) -> i32;
+    fn GdipPrivateAddMemoryFont(collection: u64, file: *const u8, length: i32) -> i32;
+    fn GdipCreateFontFamilyFromName(name: *const u16, collection: u64, family: *mut u64) -> i32;
+    fn GdipDeleteFontFamily(family: u64) -> i32;
+    fn GdipGetFamilyName(family: u64, name: *mut u16, language: u16) -> i32;
+    fn GdipIsStyleAvailable(family: u64, style: i32, result: *mut i32) -> i32;
+    fn GdipGetEmHeight(family: u64, style: i32, result: *mut u16) -> i32;
+    fn GdipGetCellAscent(family: u64, style: i32, result: *mut u16) -> i32;
+    fn GdipGetCellDescent(family: u64, style: i32, result: *mut u16) -> i32;
+    fn GdipGetLineSpacing(family: u64, style: i32, result: *mut u16) -> i32;
+    fn GdipCreateFont(family: u64, size: f32, style: i32, unit: i32, font: *mut u64) -> i32;
+    fn GdipDeleteFont(font: u64) -> i32;
+    fn GdipAddPathString(path: u64, text: *const u16, length: i32, family: u64, style: i32, size: f32, area: *const [f32; 4], format: u64) -> i32;
+    fn GdipGetPathWorldBounds(path: u64, bounds: *mut [f32; 4], matrix: u64, pen: u64) -> i32;
     fn GdipCreateHBITMAPFromBitmap(bitmap: u64, handle: *mut u64, background: u32) -> i32;
 }
 #[bridge::import]
@@ -153,7 +172,10 @@ pub unsafe fn run() -> String {
     out += &format!("Fassung 1: {}\n", GdiplusStartup(&mut token, &start, core::ptr::null_mut()));
     shapes(&mut out);
     strokes(&mut out);
+    ends(&mut out);
+    focus(&mut out);
     colors(&mut out);
+    fonts(&mut out);
     images(&mut out);
     refusals(&mut out);
     GdiplusShutdown(token);
@@ -387,6 +409,78 @@ unsafe fn paint_over(image: u64) -> i32 {
     GdipDeleteGraphics(graphics);
     status
 }
+/// Anker an den Enden: Quadrat, Kreis, Raute und Pfeil. Die Linie ist 6 lang und 3 breit.
+unsafe fn ends(out: &mut String) {
+    for (cap, wanted) in [(0x10, 1800), (0x11, 2960), (0x12, 3740), (0x13, 2925), (0x14, 1810)] {
+        let (sheet, mut pen) = (Sheet::new(true, true), 0);
+        GdipCreatePen1(0xffff_ffff, 3.0, 2, &mut pen);
+        let status = GdipSetPenEndCap(pen, cap);
+        GdipDrawLine(sheet.graphics, pen, 3.0, 8.0, 9.0, 8.0);
+        *out += &format!("Ende {cap:x} {status}: {}\n", near(sheet.covered(), wanted, 60));
+        GdipDeletePen(pen);
+    }
+}
+/// In der Mitte liegt ein Kern ohne Verlauf.
+unsafe fn focus(out: &mut String) {
+    for (x, y) in [(0.0, 0.0), (0.5, 0.5), (0.5, 0.25), (0.5, 0.0), (1.0, 1.0)] {
+        let (sheet, mut path, mut brush, mut count) = (Sheet::new(false, true), 0, 0, 1);
+        GdipCreatePath(0, &mut path);
+        for [x1, y1, x2, y2] in [[0, 0, 16, 0], [16, 0, 16, 16], [16, 16, 0, 16]] {
+            GdipAddPathLineI(path, x1, y1, x2, y2);
+        }
+        GdipClosePathFigure(path);
+        GdipCreatePathGradientFromPath(path, &mut brush);
+        GdipSetPathGradientCenterColor(brush, 0xff00_0000);
+        GdipSetPathGradientSurroundColorsWithCount(brush, &0xffff_ffff, &mut count);
+        let status = GdipSetPathGradientFocusScales(brush, x, y);
+        GdipFillRectangle(sheet.graphics, brush, 0.0, 0.0, 16.0, 16.0);
+        let all = sheet.pixels();
+        *out += &format!("Kern {x} {y} {status}:");
+        for (column, row) in [(1, 8), (3, 8), (6, 8), (8, 1), (8, 3), (8, 6), (2, 2), (12, 5)] {
+            // Auf Achtel genau, Windows rundet anders.
+            *out += &format!(" {}", ((all[row * 16 + column] & 255) + 16) / 32);
+        }
+        *out += "\n";
+        GdipDeleteBrush(brush);
+        GdipDeletePath(path);
+    }
+}
+/// Eine Schrift aus dem Speicher: Ihre Maße und Umrisse zählen, nicht die einer anderen.
+unsafe fn fonts(out: &mut String) {
+    let file = include_bytes!("../../../grafik/schrift/UwUSans-Regular.ttf");
+    let (mut all, mut family, mut other) = (0, 0, 0);
+    GdipNewPrivateFontCollection(&mut all);
+    *out += &format!("keine Schrift: {}\n", GdipPrivateAddMemoryFont(all, [0u8; 64].as_ptr(), 64));
+    *out += &format!("Schrift: {}\n", GdipPrivateAddMemoryFont(all, file.as_ptr(), file.len() as i32));
+    *out += &format!("andere darin: {}\n", GdipCreateFontFamilyFromName(crate::wide("Arial").as_ptr(), all, &mut other));
+    *out += &format!("unbekannt: {}\n", GdipCreateFontFamilyFromName(crate::wide("Gibt es nicht").as_ptr(), 0, &mut other));
+    *out += &format!("eigene: {}\n", GdipCreateFontFamilyFromName(crate::wide("uwu sans").as_ptr(), all, &mut family));
+    let mut name = [0u16; 32];
+    *out += &format!("Name {}: {}\n", GdipGetFamilyName(family, name.as_mut_ptr(), 0), String::from_utf16_lossy(&name[..name.iter().position(|&unit| unit == 0).unwrap_or(32)]));
+    for style in 0..4 {
+        let (mut is_there, mut font) = (0, 0);
+        GdipIsStyleAvailable(family, style, &mut is_there);
+        *out += &format!("Schnitt {style}: {is_there} {}", GdipCreateFont(family, 12.0, style, 2, &mut font));
+        GdipDeleteFont(font);
+        for read in [GdipGetEmHeight, GdipGetCellAscent, GdipGetCellDescent, GdipGetLineSpacing] {
+            let mut value = 0;
+            read(family, style, &mut value);
+            *out += &format!(" {value}");
+        }
+        *out += "\n";
+    }
+    let mut path = 0;
+    GdipCreatePath(0, &mut path);
+    let mut bounds = [0f32; 4];
+    let status = GdipAddPathString(path, crate::wide("H").as_ptr(), 1, family, 0, 100.0, &[0.0; 4], 0);
+    GdipGetPathWorldBounds(path, &mut bounds, 0, 0);
+    *out += &format!("H {status}: {} {}\n", near(bounds[2] as u32, WIDE_H.0, 2), near(bounds[3] as u32, WIDE_H.1, 2));
+    GdipDeletePath(path);
+    GdipDeleteFontFamily(family);
+    GdipDeletePrivateFontCollection(&mut all);
+}
+/// So breit und hoch ist ein H dieser Schrift bei Größe 100.
+const WIDE_H: (u32, u32) = (54, 67);
 unsafe fn refusals(out: &mut String) {
     let (sheet, mut new, mut path) = (Sheet::new(false, false), 0, 0);
     GdipCreatePath(0, &mut path);

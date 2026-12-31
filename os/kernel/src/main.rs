@@ -49,6 +49,7 @@ mod port;
 mod power;
 mod process;
 mod random;
+mod registers;
 mod registry;
 mod resource;
 mod revocation;

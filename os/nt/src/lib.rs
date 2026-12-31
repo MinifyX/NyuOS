@@ -535,6 +535,8 @@ pub mod access {
     pub const PROCESS_ALL: u32 = 0x1f_ffff;
     pub const THREAD_TERMINATE: u32 = 0x1;
     pub const THREAD_SUSPEND_RESUME: u32 = 0x2;
+    pub const THREAD_GET_CONTEXT: u32 = 0x8;
+    pub const THREAD_SET_CONTEXT: u32 = 0x10;
     pub const THREAD_SET_INFORMATION: u32 = 0x20;
     pub const MUTANT_ALL: u32 = 0x1f_0001;
     pub const THREAD_ALL: u32 = 0x1f_ffff;
@@ -629,6 +631,8 @@ pub const THREAD_BACKGROUND_BEGIN: u32 = 0x1_0000;
 pub const THREAD_BACKGROUND_END: u32 = 0x2_0000;
 /// Auf welchen Kernen er laufen darf, ein Bit je Kern
 pub const THREAD_AFFINITY_MASK: u32 = 4;
+/// Eigene Klasse, lesen und setzen: alle Register im Format der Art des Prozesses. Windows hat dafür zwei eigene Aufrufe.
+pub const THREAD_REGISTERS: u32 = 0x4e01;
 pub const PROCESS_BASIC_INFORMATION: u32 = 0;
 /// Zwei Zahlen: welche Schutzregel, und ihre Bits
 pub const PROCESS_MITIGATION_POLICY: u32 = 52;

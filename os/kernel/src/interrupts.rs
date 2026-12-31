@@ -205,6 +205,7 @@ struct TablePointer {
 
 /// Zustand der CPU beim Eintritt in den Kernel, Reihenfolge wie im Assembler unten.
 #[repr(C)]
+#[derive(Clone)]
 pub struct Frame {
     pub r15: u64, pub r14: u64, pub r13: u64, pub r12: u64, pub r11: u64, pub r10: u64,
     pub r9: u64, pub r8: u64, pub rdi: u64, pub rsi: u64, pub rbp: u64, pub rbx: u64,
@@ -218,6 +219,10 @@ pub struct Frame {
     pub ss: u64,
 }
 impl Frame {
+    pub const EMPTY: Self = Frame {
+        r15: 0, r14: 0, r13: 0, r12: 0, r11: 0, r10: 0, r9: 0, r8: 0, rdi: 0, rsi: 0, rbp: 0, rbx: 0, rdx: 0, rcx: 0, rax: 0,
+        vector: 0, error: 0, rip: 0, cs: 0, flags: 0, rsp: 0, ss: 0,
+    };
     /// Lief gerade 32-Bit-Code?
     pub fn is_32(&self) -> bool {
         self.cs == USER_CODE_32.into()
@@ -225,6 +230,9 @@ impl Frame {
     /// Lässt es im 64-Bit-Modus weitergehen, was auch immer das Programm eingestellt hatte.
     pub fn leave_32(&mut self) {
         (self.cs, self.ss) = (USER_CODE.into(), USER_DATA.into());
+    }
+    pub fn enter_32(&mut self) {
+        (self.cs, self.ss) = (USER_CODE_32.into(), USER_DATA.into());
     }
 }
 
@@ -841,7 +849,7 @@ extern "sysv64" fn handle(frame: &mut Frame) {
         _ => exception(frame, from_user),
     }
     if from_user {
-        process::before_return();
+        process::before_return(Some(frame));
     }
 }
 

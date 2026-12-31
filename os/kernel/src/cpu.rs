@@ -79,6 +79,14 @@ impl FloatState {
             }
         }
     }
+    /// Setzt Gleitkomma- und SSE-Register aus fremder Hand ein. Unbekannte Bits in MXCSR lösten beim Laden eine Ausnahme aus.
+    pub fn replace(&mut self, new: &[u8]) {
+        self.0[..new.len()].copy_from_slice(new);
+        let control = u32::from_le_bytes(new[24..28].try_into().unwrap()) & 0xffbf;
+        self.0[24..28].copy_from_slice(&control.to_le_bytes());
+        self.0[28..32].fill(0);
+        self.0[WIDE_AT] |= 3;
+    }
     pub fn load(&self) {
         // `fninit` löscht auch die Fehleradressen, die manche AMD-CPUs sonst stehen
         // lassen. Ein Programm könnte daran ein anderes ausspähen.

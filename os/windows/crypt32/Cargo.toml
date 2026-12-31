@@ -14,5 +14,7 @@ nt = { path = "../../nt" }
 base = { path = "../base" }
 client = { path = "../client" }
 krypto = { path = "../../krypto" }
+ordner = { path = "../../ordner" }
+paket = { path = "../../paket" }
 secure = { path = "../secure" }
 zert = { path = "../../zert" }

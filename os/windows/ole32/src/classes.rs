@@ -558,6 +558,8 @@ fn built_in(class: &Guid) -> Option<Make> {
     const SHELL_LINK: Guid = guid(0x2_1401, 0, 0, SYSTEM);
     const DEFAULTS: Guid = guid(0x5912_09c7, 0x767b, 0x42b2, [0x9f, 0xba, 0x44, 0xee, 0x46, 0x15, 0xf2, 0xc7]);
     const SOUND_DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e]);
+    const IMAGING: Guid = guid(0xcaca_f262, 0x9370, 0x4615, [0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a]);
+    const IMAGING_2: Guid = guid(0x317d_06e8, 0x5f24, 0x433d, [0xbd, 0xf7, 0x79, 0xce, 0x68, 0xd8, 0xab, 0xc2]);
     if let Some(new) = xml_version(class) {
         return Some(if new { |interface, result| unsafe { xml(6, interface, result) } } else { |interface, result| unsafe { xml(3, interface, result) } });
     }
@@ -565,6 +567,7 @@ fn built_in(class: &Guid) -> Option<Make> {
         SHELL_LINK => Some(|interface, result| unsafe { shell(c"NyuShellLink", interface, result) }),
         DEFAULTS => Some(|interface, result| unsafe { shell(c"SHCreateAssociationRegistration", interface, result) }),
         SOUND_DEVICES => Some(|interface, result| unsafe { sound(interface, result) }),
+        IMAGING | IMAGING_2 => Some(|interface, result| unsafe { imaging(interface, result) }),
         TASKS => Some(|interface, result| unsafe { task_service(interface, result) }),
         OPEN_DIALOG => Some(|interface, result| unsafe { dialog(0, interface, result) }),
         SAVE_DIALOG => Some(|interface, result| unsafe { dialog(1, interface, result) }),
@@ -609,6 +612,13 @@ unsafe fn xml(version: u32, interface: *const Guid, result: *mut u64) -> u32 {
         return CLASS_NOT_REGISTERED;
     }
     bridge::call!(make; unsafe extern "system" fn(u32, *const Guid, *mut u64) -> u32; version, interface, result)
+}
+unsafe fn imaging(interface: *const Guid, result: *mut u64) -> u32 {
+    let make = GetProcAddress(LoadLibraryW(zero("windowscodecs.dll").as_ptr()), c"NyuImagingFactory".as_ptr().cast());
+    if make == 0 {
+        return CLASS_NOT_REGISTERED;
+    }
+    bridge::call!(make; unsafe extern "system" fn(*const Guid, *mut u64) -> u32; interface, result)
 }
 unsafe fn shell(name: &core::ffi::CStr, interface: *const Guid, result: *mut u64) -> u32 {
     let make = GetProcAddress(LoadLibraryW(zero("shell32.dll").as_ptr()), name.as_ptr().cast());

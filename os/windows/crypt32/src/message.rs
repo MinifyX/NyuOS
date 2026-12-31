@@ -8,6 +8,7 @@ use client::Mutex;
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 use krypto::{hash::{Hash, Sha256, Sha384, Sha512}, old::Sha1};
 use nt::Word;
+use ordner::zip::Source;
 use zert::{der::*, Kind, Layout};
 
 const SET: u8 = 0x31;
@@ -166,6 +167,26 @@ pub unsafe fn load(path: *const u16) -> Option<Content> {
     let file = File::open(path)?;
     let size = file.size().filter(|&size| size <= LARGEST)?;
     understand(&file.load(0, size)?)
+}
+/// Eine Datei als Quelle für ein Archiv
+pub struct Archive<'a>(pub &'a File, pub u64);
+impl Source for Archive<'_> {
+    fn size(&self) -> u64 {
+        self.1
+    }
+    fn read(&mut self, at: u64, target: &mut [u8]) -> Result<(), u32> {
+        let mut done = 0;
+        self.0.read(at, target.len() as u64, &mut |bytes| {
+            target[done..done + bytes.len()].copy_from_slice(bytes);
+            done += bytes.len();
+        }).ok_or_else(client::last_error)
+    }
+}
+/// Pakete erkennt Windows nur an der Endung, am Inhalt nicht.
+pub unsafe fn names_package(path: *const u16) -> bool {
+    let name = base::text::slice(path);
+    let end = name.iter().rposition(|&unit| unit == u16::from(b'.')).map_or(&[][..], |at| &name[at + 1..]);
+    ["msix", "appx", "msixbundle", "appxbundle"].iter().any(|known| end.len() == known.len() && end.iter().zip(known.bytes()).all(|(&unit, known)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&known))))
 }
 /// Die Unterschrift am Ende einer Programmdatei
 pub fn embedded(file: &File) -> Option<(Layout, Vec<u8>)> {
@@ -336,7 +357,12 @@ pub unsafe extern "system" fn CryptQueryObject(kind: u32, about: *const u8, cont
     let file = if kind == 1 { File::open(about.cast()) } else { None };
     let mut found = None;
     if let Some(file) = file.as_ref().filter(|_| wants(EMBEDDED)) {
-        found = embedded(file).and_then(|(_, table)| in_table(&table)).map(|message| (EMBEDDED, 1, Content::Signed(message)));
+        let message = if names_package(about.cast()) {
+            file.size().and_then(|size| paket::signature(&mut Archive(file, size)).ok()).and_then(|table| read(&table))
+        } else {
+            embedded(file).and_then(|(_, table)| in_table(&table))
+        };
+        found = message.map(|message| (EMBEDDED, 1, Content::Signed(message)));
     }
     if found.is_none() && (wants(CERTIFICATE) || wants(PLAIN)) {
         let bytes = match &file {
