@@ -84,6 +84,30 @@ Land „fr“: FRA EUR FR fra ; 0 , / : 1 1 1  lundi janvier mars 0 2 French Eur
 Land „a“: Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87 Fehler 87
   Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87  Fehler 87
   Fehler 87  Fehler 87  Fehler 87  Fehler 87
+Muster „d yyyy MMMM“: 4 2025 marzec
+Muster „MMMM dddd d“: marzec wtorek 4
+Muster „MMMM 'x' d“: marca x 4
+Muster „d 'x' MMMM“: 4 x marca
+Muster „d MMMM ddd“: 4 marca wt.
+Muster „d MMM MMMM“: 4 mar marzec
+Muster „MMMM, d“: marca, 4
+Muster „MMMM dd“: marca 04
+Muster „MMMM d yyyy MMMM“: marca 4 2025 marzec
+Muster „MMMM yyyy“: marzec 2025
+Muster „MMMM MMMM d“: marca marca 4
+Muster „d MMMM MMMM“: 4 marca marzec
+Namen „bg-BG“: понеделник четвъртък неделя ср съб февруари май август ноември фев май авг ное
+Namen „da-DK“: mandag torsdag søndag on lø februar maj august november feb maj aug nov
+Namen „el-GR“: Δευτέρα Πέμπτη Κυριακή Τετ Σαβ Φεβρουάριος Μάιος Αύγουστος Νοέμβριος Φεβ Μαϊ Αυγ Νοε
+Namen „es-ES“: lunes jueves domingo mi. sá. febrero mayo agosto noviembre feb. may. ago. nov.
+Namen „ru-RU“: понедельник четверг воскресенье Ср Сб Февраль Май Август Ноябрь фев май авг ноя
+Namen „th-TH“: จันทร์ พฤหัสบดี อาทิตย์ พ. ส. กุมภาพันธ์ พฤษภาคม สิงหาคม พฤศจิกายน ก.พ. พ.ค. ส.ค. พ.ย.
+Namen „uk-UA“: понеділок четвер неділя Ср Сб лютий травень серпень листопад Лют Тра Сер Лис
+Namen „lt-LT“: pirmadienis ketvirtadienis sekmadienis tr št vasaris gegužė rugpjūtis lapkritis vas. geg. rugp. lapkr.
+Namen „vi-VN“: Thứ Hai Thứ Năm Chủ Nhật T4 T7 Tháng Hai Tháng Năm Tháng Tám Tháng Mười Một Thg2 Thg5 Thg8 Thg11
+Namen „hi-IN“: सोमवार गुरुवार रविवार बुध. शनि. फरवरी मई अगस्त नवम्बर फरवरी मई अगस्त नवम्बर
+Namen „zh-TW“: 星期一 星期四 星期日 週三 週六 二月 五月 八月 十一月 二月 五月 八月 十一月
+Namen „ko-KR“: 월요일 목요일 일요일 수 토 2월 5월 8월 11월 2 5 8 11
 Nummer 9: en-US
 Nummer 409: en-US
 Nummer 40c: fr-FR

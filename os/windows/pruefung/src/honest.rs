@@ -121,6 +121,21 @@ unsafe fn lands(out: &mut String) {
         }
         *out += "\n";
     }
+    // Gebeugt wird der Monat nur direkt neben dem Tag.
+    let place = crate::wide("pl-PL");
+    for picture in ["d yyyy MMMM", "MMMM dddd d", "MMMM 'x' d", "d 'x' MMMM", "d MMMM ddd", "d MMM MMMM", "MMMM, d", "MMMM dd", "MMMM d yyyy MMMM", "MMMM yyyy", "MMMM MMMM d", "d MMMM MMMM"] {
+        let own = crate::wide(picture);
+        *out += &format!("Muster „{picture}“: {}\n", text(GetDateFormatEx(place.as_ptr(), 0, &time, own.as_ptr(), to, 128, core::ptr::null())));
+    }
+    for name in ["bg-BG", "da-DK", "el-GR", "es-ES", "ru-RU", "th-TH", "uk-UA", "lt-LT", "vi-VN", "hi-IN", "zh-TW", "ko-KR"] {
+        let place = crate::wide(name);
+        *out += &format!("Namen „{name}“:");
+        for kind in (0x2a..0x50).filter(|kind| kind % 3 == 0) {
+            let count = GetLocaleInfoEx(place.as_ptr(), kind | 0x8000_0000, to, 128);
+            *out += &format!(" {}", text(count));
+        }
+        *out += "\n";
+    }
     for locale in [9, 0x409, 0x40c, 0x4ff, 0x12_3456] {
         SetLastError(0);
         *out += &format!("Nummer {locale:x}: {}\n", text(GetLocaleInfoW(locale, 0x5c, to, 128)));

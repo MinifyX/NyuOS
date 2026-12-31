@@ -229,7 +229,8 @@ pub fn twelve() -> bool {
 /// Setzt die Teile in ein Muster wie `dd.MM.yyyy` oder `HH:mm:ss` ein.
 fn fill(land: &Land, [year, month, weekday, day, hour, minute, second, _]: [u16; 8], picture: &str) -> String {
     let (weekday, at) = ((usize::from(weekday) + 6) % 7, usize::from(month.clamp(1, 12)) - 1);
-    let months = if has_day(picture) { MonthsOfDay } else { Months };
+    // „4 marca“, aber „marzec 2025“: Gebeugt wird der Monat nur direkt neben dem Tag, Text dazwischen stört nicht.
+    let mut after_day = false;
     let (mut result, mut rest) = (String::new(), picture);
     while let Some(letter) = rest.chars().next() {
         if letter == '\'' {
@@ -255,7 +256,7 @@ fn fill(land: &Land, [year, month, weekday, day, hour, minute, second, _]: [u16;
             ('d', _) => land.one(Days, weekday).into(),
             ('M', 1 | 2) => number(month),
             ('M', 3) => land.one(ShortMonths, at).into(),
-            ('M', _) => land.one(months, at).into(),
+            ('M', _) => land.one(if after_day || day_follows(&rest[count..]) { MonthsOfDay } else { Months }, at).into(),
             ('y', 1 | 2) => number(year % 100),
             ('y', _) => format!("{year:04}"),
             ('H', _) => number(hour),
@@ -270,21 +271,26 @@ fn fill(land: &Land, [year, month, weekday, day, hour, minute, second, _]: [u16;
             ('t' | 'g', _) => String::new(),
             _ => rest[..letter.len_utf8() * count].into(),
         };
+        if matches!(letter, 'd' | 'M' | 'y' | 'g') {
+            after_day = letter == 'd' && count < 3;
+        }
         result += &part;
         rest = &rest[letter.len_utf8() * count..];
     }
     result
 }
-/// Steht der Tag des Monats mit darin?
-fn has_day(picture: &str) -> bool {
+/// Kommt als Nächstes der Tag des Monats? Ein weiterer ausgeschriebener Monat davor zählt nicht, so hält es Windows.
+fn day_follows(picture: &str) -> bool {
     let picture = without_words(picture);
     let mut rest = picture.as_str();
-    while let Some(at) = rest.find('d') {
-        let count = rest[at..].bytes().take_while(|&c| c == b'd').count();
-        if count < 3 {
-            return true;
+    while let Some(at) = rest.find(['d', 'M', 'y', 'g']) {
+        rest = &rest[at..];
+        let letter = rest.as_bytes()[0];
+        let count = rest.bytes().take_while(|&c| c == letter).count();
+        if letter != b'M' || count < 4 {
+            return letter == b'd' && count < 3;
         }
-        rest = &rest[at + count..];
+        rest = &rest[count..];
     }
     false
 }

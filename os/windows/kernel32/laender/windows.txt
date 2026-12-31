@@ -1,50 +1,51 @@
-ar-SA	4=⃁	11=2	12=12	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	20=hh:mm tt	21=hh:mm:ss tt
-bg-BG	16=d.M.yyyy 'г.'	17=dd MMMM yyyy 'г.'	22=	23=
+ar-SA	4=⃁	11=2	12=12	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	20=hh:mm tt	21=hh:mm:ss tt	27=الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد	28=الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد
+bg-BG	16=d.M.yyyy 'г.'	17=dd MMMM yyyy 'г.'	22=	23=	28=пон|вт|ср|четв|пет|съб|нед	30=яну|фев|мар|апр|май|юни|юли|авг|сеп|окт|ное|дек
 ca-ES	17=dddd, d MMMM 'de' yyyy	18=MMMM 'de' yyyy	22=a. m.	23=p. m.
-zh-CN	12=2	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Simplified)
-da-DK	14=-	15=:	16=dd-MM-yyyy	17=d. MMMM yyyy	20=HH:mm	21=HH:mm:ss	22=	23=
-el-GR	17=dddd, d MMMM yyyy	22=πμ	23=μμ
+zh-CN	12=2	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Simplified)	31=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月
+da-DK	14=-	15=:	16=dd-MM-yyyy	17=d. MMMM yyyy	20=HH:mm	21=HH:mm:ss	22=	23=	28=ma|ti|on|to|fr|lø|sø	30=jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec
+el-GR	17=dddd, d MMMM yyyy	22=πμ	23=μμ	28=Δευ|Τρι|Τετ|Πεμ|Παρ|Σαβ|Κυρ	29=Ιανουάριος|Φεβρουάριος|Μάρτιος|Απρίλιος|Μάιος|Ιούνιος|Ιούλιος|Αύγουστος|Σεπτέμβριος|Οκτώβριος|Νοέμβριος|Δεκέμβριος	30=Ιαν|Φεβ|Μαρ|Απρ|Μαϊ|Ιουν|Ιουλ|Αυγ|Σεπ|Οκτ|Νοε|Δεκ
 en-US	12=0
-es-ES	16=dd/MM/yyyy	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
+es-ES	16=dd/MM/yyyy	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=	28=lu.|ma.|mi.|ju.|vi.|sá.|do.	30=ene.|feb.|mar.|abr.|may.|jun.|jul.|ago.|sep.|oct.|nov.|dic.
 fr-FR	22=	23=
-he-IL	11=2	12=2	14=/	16=dd/MM/yyyy	17=dddd dd MMMM yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss
+he-IL	11=2	12=2	14=/	16=dd/MM/yyyy	17=dddd dd MMMM yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss	27=יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת|יום ראשון	28=יום ב|יום ג|יום ד|יום ה|יום ו|שבת|יום א	30=ינו|פבר|מרץ|אפר|מאי|יונ|יול|אוג|ספט|אוק|נוב|דצמ
 hu-HU	10=2	14=. 
 is-IS	25=0
 it-IT	22=	23=
-ja-JP	4=¥	17=yyyy'年'M'月'd'日'	19=M月d日
-ko-KR	14=-	16=yyyy-MM-dd	17=yyyy'년' M'월' d'일' dddd	18=yyyy'년' M'월'	19=M월 d일	33=Korea
+ja-JP	4=¥	17=yyyy'年'M'月'd'日'	19=M月d日	30=1|2|3|4|5|6|7|8|9|10|11|12	31=1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月
+ko-KR	14=-	16=yyyy-MM-dd	17=yyyy'년' M'월' d'일' dddd	18=yyyy'년' M'월'	19=M월 d일	33=Korea	30=1|2|3|4|5|6|7|8|9|10|11|12
 nl-NL	16=d-M-yyyy	22=	23=
 nb-NO	11=2	12=12
-pt-BR	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
+pt-BR	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=	28=seg|ter|qua|qui|sex|sáb|dom	30=jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez
 ro-RO	4=lei
-ru-RU	17=d MMMM yyyy 'г.'	18=MMMM yyyy	20=H:mm	21=H:mm:ss	22=	23=
-hr-HR	16=d.M.yyyy.	17=d. MMMM yyyy.	18=MMMM, yyyy	20=H:mm	21=H:mm:ss	22=	23=
+ru-RU	17=d MMMM yyyy 'г.'	18=MMMM yyyy	20=H:mm	21=H:mm:ss	22=	23=	28=Пн|Вт|Ср|Чт|Пт|Сб|Вс	29=Январь|Февраль|Март|Апрель|Май|Июнь|Июль|Август|Сентябрь|Октябрь|Ноябрь|Декабрь	30=янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек
+hr-HR	16=d.M.yyyy.	17=d. MMMM yyyy.	18=MMMM, yyyy	20=H:mm	21=H:mm:ss	22=	23=	30=sij|vlj|ožu|tra|svi|lip|srp|kol|ruj|lis|stu|pro	31=siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenog|prosinca
 sk-SK	14=. 
 sq-AL	20=h:mm tt	21=h:mm:ss tt
-sv-SE	17='den 'd MMMM yyyy	19='den 'd MMMM	22=	23=
-th-TH	17='วัน'dddd'ที่' d MMMM yyyy	20=H:mm	21=H:mm:ss	25=0
-ur-PK	10=2	11=0	12=1	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	25=0
+sv-SE	17='den 'd MMMM yyyy	19='den 'd MMMM	22=	23=	28=mån|tis|ons|tor|fre|lör|sön	30=jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec
+th-TH	17='วัน'dddd'ที่' d MMMM yyyy	20=H:mm	21=H:mm:ss	25=0	27=จันทร์|อังคาร|พุธ|พฤหัสบดี|ศุกร์|เสาร์|อาทิตย์	28=จ.|อ.|พ.|พฤ.|ศ.|ส.|อา.
+ur-PK	10=2	11=0	12=1	13=;	16=dd/MM/yyyy	17=dd MMMM, yyyy	18=MMMM, yyyy	19=dd MMMM	25=0	27=پير|منگل|بدھ|جمعرات|جمعه|هفته|اتوار	28=پير|منگل|بدھ|جمعرات|جمعه|هفته|اتوار
 id-ID	10=2	11=0	12=1
-uk-UA	17=d MMMM yyyy' р.'	18=MMMM yyyy' р.'	20=H:mm	21=H:mm:ss	22=	23=
-be-BY	16=dd.MM.yy	17=d MMMM yyyy	18=MMMM yyyy г.	22=	23=
+uk-UA	17=d MMMM yyyy' р.'	18=MMMM yyyy' р.'	20=H:mm	21=H:mm:ss	22=	23=	27=понеділок|вівторок|середа|четвер|п'ятниця|субота|неділя	28=Пн|Вт|Ср|Чт|Пт|Сб|Нд	30=Січ|Лют|Бер|Кві|Тра|Чер|Лип|Сер|Вер|Жов|Лис|Гру
+be-BY	16=dd.MM.yy	17=d MMMM yyyy	18=MMMM yyyy г.	22=	23=	28=пн|аўт|ср|чц|пт|сб|нд	30=студз|лют|сак|крас|май|чэрв|ліп|жн|вер|кастр|ліст|снеж
 sl-SI	14=. 	16=d. MM. yyyy
-lv-LV	17=dddd, yyyy. 'gada' d. MMMM	18=yyyy. 'g'. MMMM
-lt-LT	17=yyyy 'm'. MMMM d 'd'., dddd	18=yyyy 'm'. MMMM	19=MMMM d 'd'.
-fa-IR	4=ريال	5=/	8=/	10=2	11=1	12=6	13=؛	16=dd/MM/yyyy	17=dddd, dd MMMM yyyy	18=MMMM, yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=ق.ظ	23=ب.ظ
-vi-VN	13=,	16=dd/MM/yyyy	17=dd MMMM yyyy	18=MMMM yyyy	19=dd MMMM	20=h:mm tt	21=h:mm:ss tt
-hi-IN	12=12	14=-	16=dd-MM-yyyy	17=dd MMMM yyyy	18=MMMM, yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss	22=पूर्वाह्न	23=अपराह्न
-zh-TW	4=NT$	17=yyyy'年'M'月'd'日'	19=M月d日	20=tt hh:mm	21=tt hh:mm:ss	32=Chinese (Traditional)
+lv-LV	17=dddd, yyyy. 'gada' d. MMMM	18=yyyy. 'g'. MMMM	27=pirmdiena|otrdiena|trešdiena|ceturtdiena|piektdiena|sestdiena|svētdiena
+lt-LT	17=yyyy 'm'. MMMM d 'd'., dddd	18=yyyy 'm'. MMMM	19=MMMM d 'd'.	30=saus.|vas.|kov.|bal.|geg.|birž.|liep.|rugp.|rugs.|spal.|lapkr.|gruod.
+fa-IR	4=ريال	5=/	8=/	10=2	11=1	12=6	13=؛	16=dd/MM/yyyy	17=dddd, dd MMMM yyyy	18=MMMM, yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=ق.ظ	23=ب.ظ	27=دوشنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|شنبه|يكشنبه	28=دوشنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|شنبه|يكشنبه	29=ژانويه|فوريه|مارس|آوريل|مه|ژوئن|ژوئيه|اوت|سپتامبر|اُكتبر|نوامبر|دسامبر	30=ژانويه|فوريه|مارس|آوريل|مه|ژوئن|ژوئيه|اوت|سپتامبر|اُكتبر|نوامبر|دسامبر	31=ژانويه|فوريه|مارس|آوريل|مه|ژوئن|ژوئيه|اوت|سپتامبر|اُكتبر|نوامبر|دسامبر
+vi-VN	13=,	16=dd/MM/yyyy	17=dd MMMM yyyy	18=MMMM yyyy	19=dd MMMM	20=h:mm tt	21=h:mm:ss tt	27=Thứ Hai|Thứ Ba|Thứ Tư|Thứ Năm|Thứ Sáu|Thứ Bảy|Chủ Nhật	28=T2|T3|T4|T5|T6|T7|CN	29=Tháng Giêng|Tháng Hai|Tháng Ba|Tháng Tư|Tháng Năm|Tháng Sáu|Tháng Bảy|Tháng Tám|Tháng Chín|Tháng Mười|Tháng Mười Một|Tháng Mười Hai	30=Thg1|Thg2|Thg3|Thg4|Thg5|Thg6|Thg7|Thg8|Thg9|Thg10|Thg11|Thg12	31=Tháng Giêng|Tháng Hai|Tháng Ba|Tháng Tư|Tháng Năm|Tháng Sáu|Tháng Bảy|Tháng Tám|Tháng Chín|Tháng Mười|Tháng Mười Một|Tháng Mười Hai
+hi-IN	12=12	14=-	16=dd-MM-yyyy	17=dd MMMM yyyy	18=MMMM, yyyy	19=dd MMMM	20=HH:mm	21=HH:mm:ss	22=पूर्वाह्न	23=अपराह्न	28=सोम.|मंगल.|बुध.|गुरु.|शुक्र.|शनि.|रवि.	29=जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितम्बर|अक्तूबर|नवम्बर|दिसम्बर	30=जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितम्बर|अक्तूबर|नवम्बर|दिसम्बर	31=जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितम्बर|अक्तूबर|नवम्बर|दिसम्बर
+zh-TW	4=NT$	17=yyyy'年'M'月'd'日'	19=M月d日	20=tt hh:mm	21=tt hh:mm:ss	32=Chinese (Traditional)	29=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	30=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	31=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月
 de-CH	6=’	9=’	13=;
-en-GB	17=dd MMMM yyyy	22=AM	23=PM
-es-MX	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=a. m.	23=p. m.
+en-GB	17=dd MMMM yyyy	22=AM	23=PM	30=Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
+es-MX	17=dddd, d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	20=hh:mm tt	21=hh:mm:ss tt	22=a. m.	23=p. m.	28=lun.|mar.|mié.|jue.|vie.|sáb.|dom.	30=ene.|feb.|mar.|abr.|may.|jun.|jul.|ago.|sep.|oct.|nov.|dic.
 fr-BE	6=.	9=.	14=-	16=dd-MM-yy	22=	23=
 it-CH	6=’	9=’	13=;
 nl-BE	20=H:mm	21=H:mm:ss	22=	23=
-pt-PT	17=d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=
-zh-HK	12=0	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Traditional)	33=Hong Kong SAR
-en-AU	16=d/MM/yyyy	22=AM	23=PM
-fr-CA	12=15	17=d MMMM yyyy	18=MMMM, yyyy	20=HH:mm	21=HH:mm:ss	22=	23=
+pt-PT	17=d' de 'MMMM' de 'yyyy	18=MMMM' de 'yyyy	22=	23=	28=seg|ter|qua|qui|sex|sáb|dom	30=jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez
+zh-HK	12=0	17=yyyy'年'M'月'd'日'	19=M月d日	20=H:mm	21=H:mm:ss	32=Chinese (Traditional)	33=Hong Kong SAR	29=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	30=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	31=一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月
+en-AU	16=d/MM/yyyy	22=AM	23=PM	30=Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
+fr-CA	12=15	17=d MMMM yyyy	18=MMMM, yyyy	20=HH:mm	21=HH:mm:ss	22=	23=	30=janv.|févr.|mars|avr.|mai|juin|juil.|août|sept.|oct.|nov.|déc.
 en-CA	17=MMMM d, yyyy	18=MMMM, yyyy	19=d MMMM	22=AM	23=PM
 fr-CH	6= 	9= 
 de-LI	6=’	9=’	13=;
 en-NZ	16=d/MM/yyyy
+nn-NO	30=jan.|feb.|mars|apr.|mai|juni|juli|aug.|sep.|okt.|nov.|des.
