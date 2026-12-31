@@ -546,6 +546,16 @@ Darauf bauen auf:
 - **WLAN teilen:** In den Einstellungen unter Netzwerk zeigt „Teilen“ das Passwort und einen QR-Code zum Scannen, vorher bestätigt man sich mit PIN oder Kennwort. Das geht bei jedem WLAN mit gemeinsamem Passwort, auch wenn der PC zu einer Domäne gehört. Meldet man sich im WLAN mit eigenem Benutzernamen an (WPA-Enterprise), gibt es kein „Teilen“, denn das sind persönliche Zugangsdaten.
 - **Zeitserver im eigenen Netz:** Nennt der Router einen per DHCP (Option 42, bei IPv6 Option 56), nimmt „Automatisch“ ihn in Domänen- und privaten Netzen von selbst. In öffentlichen Netzen wird er ignoriert, denn dort könnte ihn jeder unterschieben. Seine Zeit wird gegen einen Server mit NTS wie die PTB geprüft, bei großer Abweichung gilt sie nicht.
 - **Fehlerberichte:** Abstürze und Protokoll an uns senden. Nur nach Zustimmung, mit Vorschau, und aus heißt aus.
+- **Bei der Entwicklung helfen (Mini, 31.12.2026):** Wer will, schickt uns ein paar Angaben über sein laufendes System, damit wir Fehler finden und NyuOS besser machen. Freiwillig, ab Werk aus, getrennt von den Fehlerberichten einschaltbar
+  - **Wofür:** nur um Fehler zu finden und zu beheben und um zu entscheiden, woran als Nächstes gearbeitet wird. Keine Profile, keine Werbung, kein Verkauf, keine Weitergabe. Das steht kurz neben dem Schalter und in den Datenschutzhinweisen
+  - **Was:** Fassung von NyuOS, Modell der Hardware und welche Treiber fehlen, Abstürze, Fehlercodes, Dauer von Start und Aufwachen, welche Windows-Funktionen Programmen fehlen, grob gezählt, welche Teile von NyuOS benutzt werden
+  - **Nie:** Dateien und ihre Namen, Texte, Suchen, Webseiten, Tasten, Konten, PC-Name, Netzwerke, Seriennummern und Standort. Namen fremder Programme nur, wenn man das eigens erlaubt
+  - **Kein Wiedererkennen:** keine feste Kennung. Die IP-Adresse wird nicht gespeichert. Selten Vorkommendes wird erst ausgewertet, wenn genug andere PCs dasselbe melden
+  - **Alles sichtbar:** „Was wird geschickt?“ zeigt den genauen Inhalt vor dem Senden, dazu eine Liste von allem, was schon hinausging. Der Code zum Sammeln und der Empfänger sind offen. Zusammengefasste Ergebnisse veröffentlichen wir
+  - **Fragen:** einmal am Ende der Ersteinrichtung mit zwei gleich großen Knöpfen, danach nie wieder von selbst. Ausschalten wirkt sofort und verwirft, was noch wartet. In einem Bereich einer Firma und im Büro wird nichts gesammelt
+  - **Passt zu „Kein Tracking“:** Ohne Zustimmung geht weiter nichts hinaus. Mit dem Einbau werden Webseite, README und „Sicherheit und Datenschutz“ im selben Zug genauer
+  - **Vorher klären:** eigener Server in der EU, wie lange etwas aufgehoben wird, Datenschutzhinweise von jemandem prüfen lassen, der sich damit auskennt
+  - **Schritte:** NU1 klickbarer Entwurf, NU2 Fehlerberichte, NU3 die übrigen Angaben
 
 Bis dahin entwickeln wir in der VM. Der echte PC ist wieder dran, wenn Netzwerk und die wichtigsten Funktionen stehen.
 
@@ -5332,6 +5342,16 @@ NyuOS verbindet sich mit Servern und PCs, auf denen Hyper-V läuft. Einen eigene
 - **Fertig ist HV1, wenn** man auf einem echten Hyper-V-Server eine Test-VM starten, sichern und zurücksetzen kann
 
 **Eigene VMs auf NyuOS** kommen erst ganz weit hinten (Mini: „ganz, ganz später“), denn das brauchen vor allem Fachleute. Dazu gehören dann ein eigener Hypervisor mit VT-x und AMD-V, die Windows Hypervisor Platform für andere Programme, WSL 2 und Docker Desktop. Docker Desktop wartet also darauf oder läuft über die Linux-Schicht aus Etappe 11.
+
+**VMs und Container in einem (Mini, 31.12.2026):** eine Mischung aus Proxmox, Kata Containers und Firecracker, auf dem eigenen Hypervisor. Kommt mit ihm, also ganz weit hinten.
+
+- **Ein Programm für beides:** VMs und Container in einer Liste, mit denselben Knöpfen für Starten, Anhalten, Prüfpunkte, Netz, Speicher und Konsole. Server mit Hyper-V aus HV1 stehen in derselben Liste
+- **Jeder Container in einer eigenen kleinen VM,** mit eigenem kleinem Kern und nur den nötigsten Geräten. So reißt eine Lücke im Container nicht gleich den PC auf. Wer mehr Tempo braucht, lässt eigene, vertraute Container ohne VM auf der Linux-Schicht laufen
+- **Offene Formate:** Abbilder und Verzeichnisse nach OCI, dazu die Schnittstelle von Docker, damit `docker`, Compose und VS Code damit arbeiten. Docker Desktop wird dann für das meiste nicht mehr gebraucht
+- **Für getrennte Bereiche (Abschnitt 17):** Büro oder Firma laufen auf Wunsch in so einer kleinen VM
+- **Hyper-V zum Vergleich:** Container mit eigener VM kann es unter Windows auch, verwaltet werden sie aber getrennt von den VMs
+- **Name offen.** „Harbor“ geht nicht, so heißt schon ein bekanntes [Verzeichnis für Container](https://goharbor.io/). Vorschlag: „Cove“, noch nicht geprüft
+- **Schritte:** VC1 kleinste VM mit einem Linux-Kern, VC2 Container darin aus einem OCI-Abbild, VC3 gemeinsames Programm, VC4 Schnittstelle von Docker, VC5 Bereiche in VMs
 
 ### Visualizer im Player (Mini, 30.12.2026)
 
