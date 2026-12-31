@@ -85,7 +85,7 @@ pub fn run() {
         b"stapel" => {
             black_box(recurse(0));
         }
-        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"leiste-2" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
+        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"leiste-2" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"rechte" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
         _ => panic!("unbekannter Test"),
     }
 }
@@ -338,6 +338,7 @@ pub fn with_threads(timer_port: u16) {
         b"dateien" => return windows::files(),
         b"skripte" => return windows::scripts(),
         b"dienste" => return windows::services(),
+        b"rechte" => return windows::permits(),
         b"pakete" => return crate::packages::test(),
         b"msi" => return windows::installer(),
         b"agenten" => return windows::agents(),

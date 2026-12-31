@@ -630,15 +630,8 @@ fn interference() {
 }
 
 /// Unser Prüfprogramm, es braucht nur unsere eigenen Bibliotheken.
-/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
-pub fn services() {
-    use crate::services;
-    let admin = |mode: &str| {
-        let file = open(r"C:\Programme\pruefung.exe").unwrap();
-        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
-        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
-        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
-    };
+/// Was ein Programm darf und was nicht: Jobs, Tokens, fremder Speicher, eigene Desktops, Schutzregeln und Zugriffslisten
+pub fn permits() {
     run("pruefung", "jobs", 0);
     run("pruefung", "tokens", 0);
     run("pruefung", "fremd", 0);
@@ -648,6 +641,18 @@ pub fn services() {
     run("pruefung", "listen", 0);
     run("pruefung", "container", 0);
     interference();
+    println!("Test Rechte: OK");
+}
+
+/// Die Dienstverwaltung läuft wie nach dem Start des PCs, Dienste sind Teile von `pruefung.exe`.
+pub fn services() {
+    use crate::services;
+    let admin = |mode: &str| {
+        let file = open(r"C:\Programme\pruefung.exe").unwrap();
+        let process = Process::start("pruefung", &file, mode, Token::admin()).ok().unwrap();
+        assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
+        assert!(process.status() == Status::SUCCESS, "{mode}: 0x{:x}", process.status().0);
+    };
     services::start();
     admin("dienste-verwalten");
     admin("dienste-werkzeuge");
