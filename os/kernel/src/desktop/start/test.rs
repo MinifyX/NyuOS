@@ -270,6 +270,11 @@ pub fn run(only: Option<usize>) {
     orders::test();
     memory::test();
     assert!([("Notepad++", "not", Some(0)), ("Meine Notiz", "not", Some(1)), ("Knoten", "not", Some(2)), ("Text", "not", None), ("Üben", "üb", Some(0))].iter().all(|(name, query, wanted)| rank(name, query) == *wanted));
+    for (name, query, wanted) in [("Systemmonitor", "sytemmonitor", true), ("Systemmonitor", "sysstem", true), ("Systemmonitor", "sysetm", true), ("Systemmonitor", "sistem", true), ("Rechner", "rehcner", true),
+        ("Admin Center", "centre", true), ("Admin Center", "dmin", false), ("Rechner", "sechner", false), ("Rechner", "rehcnre", false), ("Uhr", "ihr", false), ("Uhr", "uhrr", true), ("", "text", false), ("Töne", "töhne", true)] {
+        assert!(near(name, query) == wanted, "{name}, {query}");
+    }
+    assert!(groups::elsewhere("Systemmonitor", "tsak-manager", near) && !groups::elsewhere("Malen", "taskmanager", near));
     let time = |day, hour| SystemTime::from_parts([2026, 12, day, hour, 5, 0]);
     for (then, twelve, wanted) in [(time(24, 9), false, "Heute, 09:05"), (time(23, 23), false, "Gestern, 23:05"), (time(24, 15), true, "Heute, 3:05 PM"), (time(3, 9), false, "3. Dezember"),
         (SystemTime::from_parts([2025, 1, 2, 3, 4, 5]), false, "2. Januar 2025"), (time(25, 1), false, "25. Dezember")] {
@@ -299,6 +304,13 @@ pub fn run(only: Option<usize>) {
         type_in(d, "alpha");
         assert!(names(d) == ["Alpha"], "{:?}", names(d));
         type_in(d, "h");
+        assert!(names(d) == ["Alphahelfer"], "{:?}", names(d));
+        // Vertippt: Gefunden wird es trotzdem, aber nur, wenn sonst nichts passt.
+        press(d, 0x1b, None);
+        type_in(d, "alhpa");
+        assert!(names(d).first() == Some(&"Alpha"), "{:?}", names(d));
+        press(d, 0x1b, None);
+        type_in(d, "alphah");
         assert!(names(d) == ["Alphahelfer"], "{:?}", names(d));
         press(d, 0x1b, None);
         d.change_start(|start| start.entries.truncate(6));

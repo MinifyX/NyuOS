@@ -146,10 +146,11 @@ fn loose(text: &str) -> String {
     text.to_lowercase().replace('-', " ")
 }
 /// Meint die Suche dieses Programm unter einem anderen Namen? Gesucht wird nur ab dem Anfang eines Worts. Angezeigt wird der andere Name nie.
-pub fn elsewhere(name: &str, query: &str) -> bool {
+/// `fits` sagt, ob ein Name zur Suche passt.
+pub fn elsewhere(name: &str, query: &str, fits: impl Fn(&str, &str) -> bool) -> bool {
     let query = loose(query);
     query.chars().count() >= super::SHORT
-        && ELSEWHERE.iter().find(|known| known.0 == name.to_lowercase()).is_some_and(|known| known.1.iter().any(|one| super::rank(&loose(one), &query).is_some_and(|rank| rank < 2)))
+        && ELSEWHERE.iter().find(|known| known.0 == name.to_lowercase()).is_some_and(|known| known.1.iter().any(|one| fits(&loose(one), &query)))
 }
 /// Ganze Wörter aus der Beschreibung eines Programms
 const HINTS: [(Group, &[&str]); 5] = [
@@ -180,7 +181,7 @@ pub fn guess(file: &str, about: &str) -> (Group, &'static str) {
 pub fn test() {
     for (name, query, wanted) in [("Systemmonitor", "task-manager", true), ("Systemmonitor", "task man", true), ("Systemmonitor", "taskmanager", true), ("Dateien", "finder", true), ("Malen", "paint", true),
         ("Player", "media", true), ("Spark", "ideen", true), ("Spark", "canvas", true), ("Spark", "notiz", true), ("Malen", "pa", false), ("Malen", "aint", false), ("Fremdes", "paint", false), ("Dateien", "", false)] {
-        assert_eq!(elsewhere(name, query), wanted, "{name}, {query}");
+        assert_eq!(elsewhere(name, query, |one, query| super::rank(one, query).is_some_and(|rank| rank < 2)), wanted, "{name}, {query}");
     }
     assert!(ALL.into_iter().all(|group| Group::of(group.name()) == Some(group)) && Group::of("Spiele").is_none());
     for (file, about, wanted) in [("Notepad++", "", (Group::Office, "Text und Code")), ("SumatraPDF-3.5", "", (Group::Office, "Dokumente ansehen")), ("fenster", "", (Group::Other, "")),
