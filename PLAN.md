@@ -1380,6 +1380,8 @@ Der Plan dazu:
 
 Editor, Rechner, Bildschirmfoto und Malen werden genau wie im Entwurf gebaut: `entwuerfe/2026-12-30/neue-apps-ausprobieren.html` in NyuOS-Design, die Regeln dazu stehen dort in `DESIGN.md`.
 
+**Der Editor ist am 31.12.2026 gebaut:** `os/windows/editor`, Ansicht in `os/schreibblatt`, Text in `os/schreibwerk`, Suche in `os/muster`. Der Rahmen darum, `os/windows/rahmen`, ist für alle weiteren eigenen Programme da. Offen: Bilder in der Markdown-Vorschau, bisher öffnet ein Klick sie.
+
 Ein einfacher Texteditor, auf jedem NyuOS dabei, wie der Editor von Windows. Er öffnet `.txt`, `.log`, `.ini`, `.cfg`, `.md`, `.json`, `.xml`, `.csv`, `.bat` und andere reine Texte, solange niemand ein anderes Programm wählt.
 
 - **Kann:** öffnen, speichern, drucken, rückgängig machen, suchen und ersetzen, Zeilenumbruch, Schrift und Größe, zu einer Zeile springen, Datum einfügen. Mehrere Dateien liegen in Tabs

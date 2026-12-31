@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Dateien lesen, sicher schreiben und nach ihnen fragen. Geht etwas nicht, kommt die Nummer des Fehlers.
-use crate::variable;
 use alloc::{format, string::String, vec, vec::Vec};
 use base::text::slice;
 use client::{kernel32::*, Found};
@@ -18,6 +17,17 @@ extern "system" {
 extern "system" {
     fn GetOpenFileNameW(request: *mut Request) -> i32;
     fn GetSaveFileNameW(request: *mut Request) -> i32;
+}
+#[bridge::import]
+#[link(name = "shell32", kind = "raw-dylib")]
+extern "system" {
+    fn SHGetFolderPathW(window: u64, number: i32, token: u64, flags: u32, path: *mut u16) -> i32;
+}
+/// Ordner des Benutzers, in denen eine Frage anfangen kann. Unter NyuOS heißen sie deutsch.
+#[derive(Clone, Copy)]
+pub enum Place {
+    Documents = 5,
+    Pictures = 0x27,
 }
 /// OPENFILENAMEW
 #[repr(C)]
@@ -152,13 +162,13 @@ pub struct Ask<'a> {
     pub name: &'a str,
     /// Endung für eine neue Datei. Ohne sie wird nach einer vorhandenen gefragt.
     pub ending: Option<&'a str>,
-    /// Ordner des Benutzers, in dem es anfängt
-    pub folder: &'a str,
+    pub folder: Place,
 }
 pub unsafe fn ask(window: u64, ask: &Ask) -> Option<String> {
     let mut file = vec![0u16; 4096];
     file[..4095].iter_mut().zip(ask.name.encode_utf16()).for_each(|(to, from)| *to = from);
-    let folder = wide(&format!(r"{}\{}", variable("USERPROFILE"), ask.folder));
+    let mut folder = [0u16; 260];
+    SHGetFolderPathW(window, ask.folder as i32, 0, 0, folder.as_mut_ptr());
     let (filter, caption, extra) = (wide(ask.filter), wide(ask.caption), wide(ask.ending.unwrap_or("")));
     // OFN_PATHMUSTEXIST, OFN_HIDEREADONLY, dazu OFN_OVERWRITEPROMPT oder OFN_FILEMUSTEXIST
     let flags = 0x804 | if ask.ending.is_some() { 2 } else { 0x1000 };

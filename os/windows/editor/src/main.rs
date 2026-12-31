@@ -10,7 +10,7 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::ptr::null;
 use grafik::{Surface, TextCache};
 use gui::wide;
-use rahmen::{clip, files::{self, Ask}, paper, variable, window::{run, Held, Look, Part, Pointer, Program, Setup}};
+use rahmen::{clip, files::{self, Ask, Place}, paper, variable, window::{run, Held, Look, Part, Pointer, Program, Setup}};
 use schreibblatt::{sheet::BAR, state::{Act, Job, State}, view, HEIGHT, WIDTH};
 
 #[bridge::import]
@@ -102,7 +102,7 @@ impl Editor {
     }
     unsafe fn job(&mut self, window: u64, job: Job) {
         match job {
-            Job::Open => if let Some(path) = files::ask(window, &Ask { caption: "Öffnen", filter: KINDS, index: 3, name: "", ending: None, folder: "Documents" }) {
+            Job::Open => if let Some(path) = files::ask(window, &Ask { caption: "Öffnen", filter: KINDS, index: 3, name: "", ending: None, folder: Place::Documents }) {
                 self.open(&path);
             },
             Job::OpenPath(path) => self.open(&path),
@@ -113,7 +113,7 @@ impl Editor {
             Job::Save { id, path, name, bytes } => {
                 let asked = || {
                     let index = if name.ends_with(".txt") { 1 } else if name.ends_with(".md") { 2 } else { 3 };
-                    files::ask(window, &Ask { caption: "Speichern unter", filter: KINDS, index, name: &name, ending: Some("txt"), folder: "Documents" })
+                    files::ask(window, &Ask { caption: "Speichern unter", filter: KINDS, index, name: &name, ending: Some("txt"), folder: Place::Documents })
                 };
                 let Some(path) = path.or_else(asked) else { return self.0.not_saved() };
                 match files::write(&path, &bytes) {
