@@ -47,7 +47,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 ## Was fehlt
 
-- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
+- Browser. Chrome, Brave, Firefox, Zen, Vivaldi und Opera lassen sich schon installieren. Firefox, Zen, Chrome, Brave, Opera und Vivaldi starten und zeigen Seiten aus dem Internet, auch Emojis. Videos laufen auch mit Ton, nur nicht überall: Instagram geht im Firefox noch nicht. Auch Edge lässt sich installieren und zeigt seine Startseite, mehr ist dort noch nicht geprüft. Alle zeichnen noch ohne Grafikkarte, und Erweiterungen sind nicht geprüft
 - Symbole der Programme neben der Uhr. Geplant ist eine Übersicht mit allem, was im Hintergrund läuft, mit Namen, Zustand und Verbrauch
 - Verlässliche Installer, echte Drucker (als PDF sichern geht), WLAN und Bluetooth
 - Für KI-Agenten: Fenster und ein eigener Bildschirm, ein Protokoll mit Zurückrollen und Schlüssel, die der Agent benutzt, ohne sie zu sehen. Ein Agent wie Claude Code selbst läuft noch nicht, dafür fehlt Node.js
