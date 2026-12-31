@@ -1603,6 +1603,23 @@ Zeichentabletts gehen ohne Treiber vom Hersteller. Testgerät ist Minis **Gaomon
   - Kachel im Kontrollzentrum, „bis morgen aus“ und Ausnahmen je Programm, zum Beispiel Malen und Fotos. Bildschirmfotos und Aufnahmen behalten die echten Farben
   - Gerechnet wird am Ende der Ausgabe, auf der Grafikkarte oder über deren Farbtabelle, damit der Mauszeiger mitgeht. Die Farbeinstellung je Bildschirm bleibt darunter erhalten
 
+### „News“: Feeds lesen (Wunsch vom 31.12.2026)
+
+Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: „Nachrichten“ klänge nach SMS vom Handy. Alles hier hat Mini am 31.12.2026 zugesagt. Zuerst kommt ein klickbarer Entwurf.
+
+- **Beliebige Adresse einfügen:** Die App findet den Feed selbst, auch bei YouTube-Kanälen, Podcasts, Blogs und neuen Versionen auf GitHub. Findet sie keinen, sagt sie das. Kein Konto, keine Sortierung nach Vorlieben, die Reihenfolge ist die Zeit
+- **Mitteilungen** bei neuen Beiträgen, je Quelle an oder aus. Beim ersten Hinzufügen gilt alles Vorhandene als bekannt, sonst kämen hundert auf einmal. „Nicht stören“ und Fokus gelten
+- **Tageszeitung:** zur Wunschzeit eine Zusammenstellung statt vieler einzelner Meldungen. Sie hat ein Ende, dann steht da „Du bist durch“
+- **Wörter:** nur melden, wenn eines vorkommt, oder Beiträge damit ausblenden, zum Beispiel Spoiler. Je Quelle oder für alle, mit derselben Mustersuche wie im Editor
+- **Doppeltes zusammenfassen:** Schreiben mehrere Quellen über dasselbe, steht es auf einer Karte mit allen Quellen. Gerechnet wird auf dem PC. Im Zweifel bleiben zwei Beiträge getrennt
+- **Ruhig lesen:** nur Text und Bilder, auch ohne Internet, vorlesen lassen. Vorlesen braucht eine Stimme auf dem PC. Podcasts laufen im Player und merken sich die Stelle
+- **Automationen:** „Neuer Beitrag“ wird ein Auslöser, mit Quelle, Titel, Adresse und Text als Werten. Damit geht zum Beispiel eine Nachricht nach Discord
+- **Umziehen:** Abos als OPML übernehmen und mitnehmen
+- **Widgets** auf dem Schreibtisch und dem Sperrbildschirm (6.14): neueste Beiträge, eine Quelle oder die Tageszeitung. Auf dem Sperrbildschirm nur, was man dafür freigibt, öffnen erst nach dem Entsperren
+- **Privat und sicher:** Abgerufen wird direkt bei der Quelle, niemand sonst erfährt, was man liest. Feeds sind fremder Inhalt: Skripte, Zählbilder und eingebettete Rahmen fallen weg, Bilder lädt sie erst beim Lesen, Adressen ins eigene Netz nimmt sie nur, wenn man sie selbst eingetippt hat
+- **Sparsam:** fragt nur nach Änderungen (`ETag`, `If-Modified-Since`), hält Wartezeiten der Quellen ein und pausiert bei Akku und getaktetem Netz
+- **Schritte:** NW1 Entwurf, NW2 Feeds lesen, finden, Mitteilungen, OPML, NW3 Tageszeitung, Wörter, Doppeltes, Lesen ohne Netz, NW4 Widgets, Podcasts, Vorlesen, Automationen. NW2 lässt sich gleich bauen, der Rest von NW4 hängt an 6.14, dem Player und einer Stimme
+
 ### Home Assistant und Widgets (Wunsch vom 30.12.2026)
 
 - **Verbinden:** NyuOS findet Home Assistant im eigenen Netz, weil es sich dort selbst ankündigt (mDNS). Die Adresse geht auch von Hand. Anmelden läuft über die Seite von Home Assistant, das Kennwort sieht NyuOS nie. Der Zugang liegt im Speicher aus P2 und lässt sich in Home Assistant jederzeit zurücknehmen
@@ -4277,8 +4294,8 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | Alltag | Browser, Mail, Briefe und Tabellen, PDF, Drucker, Passwörter |
 | Filme und Musik | Player, Musikdienste, Netflix und Co. als eigene Fenster, Raumklang |
 | Zocken | Steam, Epic Games, Discord, Spielmodus, Controller |
-| Streamen | OBS, Streamer-Modus, eigene Mischung für den Stream, Kamera, Soundboard, Stream Deck. Danach die Frage, wohin: Twitch, YouTube, Kick, TikTok oder anderes |
-| Fotos und Videos | „Fotos“, Videoschnitt, Farbprofile, Hochskalieren |
+| Content Creation | OBS, Videoschnitt, Streamer-Modus, eigene Mischung für den Stream, Kamera, Soundboard, Stream Deck. Danach die Frage, wofür: Twitch, YouTube, Kick, TikTok, Podcast oder anderes |
+| Fotos | „Fotos“, Bearbeiten, Farbprofile, Hochskalieren |
 | Zeichnen | „Malen“, Grafiktabletts, iPad als Tablett |
 | Musik machen | ASIO, MIDI, wenig Verzögerung, Musikprogramme |
 | Schule und Studium | Notizen, Büro, Zeiterfassung, Fokus, Texte aus Bildern |
@@ -4287,14 +4304,15 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Nic
 | 3D und Drucken | Blender, Bambu Studio |
 | Technik und Server | Admin Center ganz, Hosts-Datei, Registrierung, Remotedesktop |
 
-- **Woher die Auswahl kommt:** In Deutschland machen 71 % ihre privaten Büroarbeiten eher am Laptop oder PC, 53 % Verträge, gut ein Drittel Banking und Streaming (Verivox, Juli 2026). 55 % ab 16 Jahren spielen, davon 69 % auch am Laptop und 50 % am Desktop-PC (Bitkom, 2026). Deshalb stehen Alltag, Filme und Zocken vorn. Für Streamen auf Twitch, Musik machen, 3D und Technik gibt es keine Zahlen, die sind Minis Wunsch oder unser Vorschlag
-- **Anders als Windows:** Dort gibt es sieben Arten, und laut Microsoft steuern sie Tipps, Vorschläge und Werbung. Hier richten sie den PC wirklich ein. Die Wahl bleibt auf dem PC, geht an niemanden und löst nie Werbung oder Erinnerungen aus
+- **Woher die Auswahl kommt:** In Deutschland machen 71 % ihre privaten Büroarbeiten eher am Laptop oder PC, 53 % Verträge, gut ein Drittel Banking und Streaming (Verivox, Juli 2026). 55 % ab 16 Jahren spielen, davon 69 % auch am Laptop und 50 % am Desktop-PC (Bitkom, 2026). Deshalb stehen Alltag, Filme und Zocken vorn. Für Content Creation, Musik machen, 3D und Technik gibt es keine Zahlen, die sind Minis Wunsch oder unser Vorschlag
+- **Anders als Windows:** Dort gibt es sieben Arten, und laut Microsoft steuern sie Tipps, Vorschläge und Werbung. Hier richten sie den PC wirklich ein. Die Wahl löst nie Werbung oder Erinnerungen aus
+- **Niemand sammelt das (Mini, 31.12.2026, wichtig):** Direkt unter der Frage steht gut sichtbar, dass die Auswahl auf diesem PC bleibt, niemand sie sammelt und sie nur dazu da ist, NyuOS passend einzurichten. Das muss auch stimmen: Die Antwort verlässt den PC nie. Beim Herunterladen eines Programms sieht dessen Anbieter wie immer den Abruf
 - **Nichts ist vorausgewählt,** „Überspringen“ ist gleich groß. Was eine Kachel bringt, lässt sich einzeln abwählen, dazu stehen Größe und Hersteller. Doppeltes wird nur einmal installiert
 - **Nur was läuft:** Ein Programm steht erst in einer Kachel, wenn es unter NyuOS geprüft ist. Eine Kachel ohne Inhalt fehlt
 - **„Arbeit“** schlägt „Büro“ vor und trennt auf Wunsch Privates und Arbeit in zwei Konten. Vorgaben einer Firma kommen über die Antwortdatei, nicht über diese Frage
 - **Familie** ist keine Kachel, sondern eine eigene Frage: ob noch jemand den PC benutzt, auch ein Kind mit eigenem Konto
 - Später änderbar in den Einstellungen unter „Zusätze“. Wer dort eine Kachel abwählt, wird gefragt, was davon weg soll
-- **Reihenfolge:** erst der Entwurf als Bild, dann die Seite. Das Mitinstallieren braucht NyuPack
+- **Reihenfolge:** erst ein klickbarer Entwurf der ganzen Ersteinrichtung am Stück (Mini, 31.12.2026), vom Installieren bis zum Schreibtisch, dann die Seite. Das Mitinstallieren braucht NyuPack
 
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
