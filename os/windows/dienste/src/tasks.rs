@@ -707,6 +707,9 @@ pub const ENABLE: u32 = 108;
 /// Der Benutzer dieses Programms hat sich angemeldet.
 pub const ARRIVED: u32 = 109;
 
+/// Pfad, neuer Pfad
+pub const RENAME: u32 = 110;
+
 type Answer = Result<Writer, u32>;
 /// `None`: Der Auftrag ist verstümmelt.
 pub fn answer(kind: u32, from: &mut Reader, caller: Caller) -> Option<Answer> {
@@ -758,6 +761,10 @@ pub fn answer(kind: u32, from: &mut Reader, caller: Caller) -> Option<Answer> {
             let on = from.number()? != 0;
             enable(&path, on, caller)
         }
+        RENAME => match clean(&from.text()?) {
+            Ok(new) => rename(&path, &new, caller),
+            Err(error) => Err(error),
+        },
         _ => return None,
     })
 }
@@ -930,6 +937,37 @@ fn enable(path: &str, on: bool, caller: Caller) -> Answer {
         entry.plan(time + here, here);
     }
     changed();
+    Ok(Writer::new(0))
+}
+/// Nur im selben Ordner. Was sie schon hinter sich hat, bleibt dabei.
+fn rename(path: &str, new: &str, caller: Caller) -> Answer {
+    manage(path, caller)?;
+    if new.is_empty() || !same(parent(path), parent(new)) {
+        return Err(BAD_NAME);
+    }
+    {
+        let _turn = WRITING.lock();
+        let mut plan = PLAN.lock();
+        if !same(path, new) && (plan.has_folder(new) || plan.find(new).is_some()) {
+            return Err(EXISTS);
+        }
+        let entry = plan.find(path).filter(|entry| entry.is_managed_by(caller)).ok_or(FILE_NOT_FOUND)?;
+        let mut tree = xml::parse(&entry.text, false).map_err(|_| Problem::Malformed as u32)?;
+        let root = tree.root().ok_or(Problem::Malformed as u32)?;
+        let info = put(&mut tree, root, "RegistrationInfo", &PARTS);
+        let address = put(&mut tree, info, "URI", &INFO);
+        tree.set_text(address, new);
+        let text = write(&tree);
+        // Erst die Datei umbenennen: So gibt es sie nie doppelt, auch wenn dabei der Strom ausfällt.
+        let [from, to] = [&entry.path[..], new].map(|path| wide(&format!("{PLACE}{path}")));
+        if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) } == 0 {
+            return Err(windows(last_error()));
+        }
+        entry.path = new.into();
+        store(new, &text)?;
+        entry.text = text;
+    }
+    save_runs();
     Ok(Writer::new(0))
 }
 fn delete(path: &str, caller: Caller) -> Answer {

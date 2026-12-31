@@ -20,6 +20,8 @@ papierkorb = { path = "../papierkorb" }
 ereignisse = { path = "../../ereignisse" }
 rahmen = { path = "../rahmen" }
 regelblatt = { path = "../../regelblatt" }
+aufgaben = { path = "../../aufgaben" }
+aufgabenblatt = { path = "../../aufgabenblatt" }
 
 [build-dependencies]
 grafik = { path = "../../grafik" }

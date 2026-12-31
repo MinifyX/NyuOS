@@ -11,6 +11,9 @@ use client as _;
 #[path = "../../dienste/src/wire.rs"]
 #[allow(dead_code)] // Von den Diensten braucht hier niemand etwas.
 mod wire;
+#[path = "../../dienste/src/plan.rs"]
+#[allow(dead_code)] // Den Verlauf zeigt nur das Admin Center.
+mod plan;
 mod parts;
 mod service;
 

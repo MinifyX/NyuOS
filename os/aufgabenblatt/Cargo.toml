@@ -1,0 +1,14 @@
+[package]
+name = "aufgabenblatt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+grafik = { path = "../grafik" }
+blatt = { path = "../blatt" }
+aufgaben = { path = "../aufgaben" }
+xml = { path = "../xml" }

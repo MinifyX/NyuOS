@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Beschreibungen anlegen und einzelne Stellen darin ändern. Was hier niemand kennt, bleibt stehen.
-use crate::{Problem, SPACE};
+use crate::{Problem, Trigger, When, SPACE};
 use alloc::{format, string::{String, ToString}};
 use xml::{Id, Kind, Tree, DOCUMENT};
 
@@ -43,6 +43,31 @@ pub enum Plan {
     Boot,
     Idle,
 }
+impl Plan {
+    /// `None`, wenn der Auslöser mehr kann, als sich so sagen lässt
+    pub fn of(trigger: &Trigger, here: i64) -> Option<Plan> {
+        if !trigger.enabled || trigger.end.is_some() || trigger.delay != 0 || trigger.random != 0 || trigger.repeat.is_some() {
+            return None;
+        }
+        let start = trigger.start.map(|start| start.local(here));
+        Some(match trigger.when {
+            When::Once => Plan::Once(start?),
+            When::Daily { every: 1 } => Plan::Daily(start?),
+            When::Weekly { every: 1, days } => Plan::Weekly(start?, days),
+            When::Monthly { days, months: 0x1ffe } if days.count_ones() == 1 && days != 1 => Plan::Monthly(start?, days.trailing_zeros() as u8),
+            When::Logon(_) => Plan::Logon,
+            When::Boot => Plan::Boot,
+            When::Idle => Plan::Idle,
+            _ => return None,
+        })
+    }
+    pub fn start(self) -> Option<i64> {
+        match self {
+            Plan::Once(start) | Plan::Daily(start) | Plan::Weekly(start, _) | Plan::Monthly(start, _) => Some(start),
+            _ => None,
+        }
+    }
+}
 /// Eine Stelle, die sich ändert
 #[derive(Clone, PartialEq, Debug)]
 pub enum Change<'a> {
@@ -53,6 +78,12 @@ pub enum Change<'a> {
     /// Programm, was dahinter steht, Ordner
     Command(&'a str, &'a str, &'a str),
     Highest(bool),
+    /// Kennung des Kontos, für das sie läuft
+    User(&'a str),
+    /// Der erste Auslöser wiederholt sich in diesem Abstand, für immer.
+    Repeat(i64),
+    /// Nur jeden so vielten Tag oder jede so vielte Woche
+    Every(u32),
     /// Quelle, siehe `OWN`
     Source(&'a str),
 }
@@ -83,6 +114,9 @@ fn set(tree: &mut Tree, of: Id, name: &str, text: &str, order: &[&str]) {
     let id = put(tree, of, name, order);
     tree.set_text(id, text);
 }
+fn first(tree: &Tree, root: Id) -> Option<Id> {
+    tree.child(root, "Triggers").and_then(|triggers| tree.elements(triggers).next())
+}
 fn apply(tree: &mut Tree, root: Id, change: &Change) {
     match change {
         Change::Switch(name, on) => {
@@ -98,6 +132,22 @@ fn apply(tree: &mut Tree, root: Id, change: &Change) {
             let principal = put(tree, principals, "Principal", &[]);
             set(tree, principal, "RunLevel", if *on { "HighestAvailable" } else { "LeastPrivilege" }, &["UserId", "LogonType", "GroupId", "DisplayName", "RunLevel"]);
         }
+        Change::User(sid) => {
+            let principals = put(tree, root, "Principals", &PARTS);
+            let principal = put(tree, principals, "Principal", &[]);
+            set(tree, principal, "UserId", sid, &["UserId", "LogonType", "GroupId", "DisplayName", "RunLevel"]);
+        }
+        Change::Repeat(seconds) => if let Some(trigger) = first(tree, root) {
+            let repeat = put(tree, trigger, "Repetition", &["Repetition", "StartBoundary", "Enabled"]);
+            set(tree, repeat, "Interval", &format!("PT{}M", seconds / 60), &[]);
+        },
+        Change::Every(count) => if let Some(trigger) = first(tree, root) {
+            for (by, name) in [("ScheduleByDay", "DaysInterval"), ("ScheduleByWeek", "WeeksInterval")] {
+                if let Some(by) = tree.child(trigger, by) {
+                    set(tree, by, name, &count.to_string(), &[]);
+                }
+            }
+        },
         Change::Command(path, arguments, folder) => {
             let actions = put(tree, root, "Actions", &PARTS);
             clear(tree, actions);

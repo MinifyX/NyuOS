@@ -174,7 +174,7 @@ struct Known {
     ask: &'static str,
 }
 const CENTER: &str = r"C:\Programme\Admin Center.exe";
-const KNOWN: [Known; 13] = {
+const KNOWN: [Known; 15] = {
     const fn program(names: &'static [&'static str], program: &'static str, title: &'static str, windows: &'static str, ask: &'static str) -> Known {
         Known { names, page: None, program, title, windows, ask }
     }
@@ -195,6 +195,8 @@ const KNOWN: [Known; 13] = {
         page(&["services.msc"], r"C:\Windows\System32\services.msc", CENTER, "Admincenter › Dienste", "Dienste", "die Dienste"),
         page(&["eventvwr.msc", "eventvwr"], r"C:\Windows\System32\eventvwr.msc", CENTER, "Admincenter › Ereignisse", "Ereignisanzeige", "die Ereignisse"),
         page(&["lusrmgr.msc"], r"C:\Windows\System32\lusrmgr.msc", CENTER, "Admincenter › Benutzer", "Lokale Benutzer und Gruppen", "die Benutzer"),
+        page(&["taskschd.msc"], r"C:\Windows\System32\taskschd.msc", CENTER, "Admincenter › Aufgabenplaner", "Aufgabenplanung", "den Aufgabenplaner"),
+        page(&["wf.msc", "firewall.cpl"], r"C:\Windows\System32\wf.msc", CENTER, "Admincenter › Firewall", "Windows Defender Firewall", "die Firewall"),
     ]
 };
 impl Known {

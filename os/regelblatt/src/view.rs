@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Zeichnet die Seite: links Netze und Liste, rechts die gewählte Regel. Im schmalen Fenster ist nur eins davon zu sehen.
 use crate::state::{file, Act, Field, State, Tab, NETS};
-use alloc::{format, string::{String, ToString}, vec, vec::Vec};
-use blatt::{ui::wrap, Ui};
+use alloc::{format, string::{String, ToString}, vec::Vec};
+use blatt::{parts::{hint, inside, pick, switch}, ui::wrap, Ui};
 use grafik::{is_dark, mix, plate::Shadow, readable, sign::{self, Stroke}, theme::*, tone, Color, Rect, Surface, TextCache, BOLD, NORMAL};
 use netz::filter::{said, write_peers, write_ports, Filter, Protocol, Until};
 
@@ -15,35 +15,10 @@ const PAD: i32 = 24;
 const PAINTS: [Color; 6] = [0x2f8fe0, 0x5aa86a, 0x8a5ce6, 0xe58a2b, 0x1597a5, 0xe8628f];
 const GREY: Color = 0x7c7a88;
 
-/// Zeichnet einen Teil, der nicht über `area` hinausragt. Auch klicken lässt sich nur, was darin liegt.
-fn inside(ui: &mut View, area: &Rect, work: impl FnOnce(&mut View)) {
-    let (hot, down, depths) = (ui.hot, ui.down, core::mem::take(&mut ui.depths));
-    let (fill, link, sheet, lit) = (ui.fill, ui.link, ui.sheet, ui.lit);
-    let mut canvas = ui.canvas.clipped(area);
-    let mut part = Ui { canvas: &mut canvas, cache: ui.cache, hits: vec![], hot, down, depths, lit, fill, link, sheet };
-    work(&mut part);
-    let (hits, depths) = (part.hits, part.depths);
-    ui.depths = depths;
-    ui.hits.extend(hits.into_iter().map(|(place, act)| (place.meet(area), act)).filter(|hit| hit.0.width() > 0 && hit.0.height() > 0));
-}
 fn icon(ui: &mut View, area: &Rect, path: &str) {
     let color = if path.is_empty() { GREY } else { PAINTS[file(path).bytes().fold(0usize, |sum, byte| sum.wrapping_mul(31).wrapping_add(byte.to_ascii_lowercase().into())) % PAINTS.len()] };
     ui.plate(area, area.width() / 4, (color, 255), (mix(color, 0, 40), 255), Some(Shadow { color, alpha: 70, blur: 5, down: 2 }));
     ui.sign(if path.is_empty() { sign::GLOBE } else { WINDOW }, area, area.width() * 5 / 8, WHITE);
-}
-fn switch(ui: &mut View, x: i32, middle: i32, on: bool, act: Act) {
-    let area = Rect::sized(x, middle - 12, 44, 25);
-    let back = if on { ui.fill } else { mix(tone(CONTROL), tone(SURFACE), 90) };
-    ui.canvas.rounded(&area, 12, if ui.hot == Some(act) { mix(back, tone(INK), 16) } else { back });
-    let knob = Rect::sized(if on { area.right - 22 } else { area.left + 3 }, area.top + 3, 19, 19);
-    ui.plate(&knob, 9, (WHITE, 255), (0, 0), Some(Shadow { color: 0, alpha: 50, blur: 3, down: 1 }));
-    ui.hit(area.grown(4), act);
-}
-/// Ein Feld, das ein Menü öffnet
-fn pick(ui: &mut View, area: Rect, text: &str, act: Act) {
-    let place = ui.key(area, 9, act, tone(if is_dark() { ELEVATED } else { SURFACE }));
-    ui.within(&NORMAL, 14, place.left + 12, &place, place.width() - 44, text, tone(INK));
-    ui.sign(sign::DOWN, &Rect::new(place.right - 32, place.top, place.right - 6, place.bottom), 15, tone(MUTED));
 }
 /// Farbige Karte mit einem Satz darin. Zurück kommt ihr unterer Rand.
 fn said_card(ui: &mut View, left: i32, top: i32, wide: i32, title: &str, text: &str, color: Color) -> i32 {
@@ -59,13 +34,6 @@ fn said_card(ui: &mut View, left: i32, top: i32, wide: i32, title: &str, text: &
         ui.line(&NORMAL, 14, left + 14, &Rect::sized(left, top + 12 + head + 21 * at as i32, wide, 21), line, ink);
     }
     area.bottom
-}
-fn hint(ui: &mut View, left: i32, top: i32, wide: i32, text: &str, color: Color) -> i32 {
-    let lines = wrap(&NORMAL, 13, wide, text);
-    for (at, line) in lines.iter().enumerate() {
-        ui.line(&NORMAL, 13, left, &Rect::sized(left, top + 19 * at as i32, wide, 19), line, color);
-    }
-    top + 19 * lines.len() as i32
 }
 /// Tag im Jahr 1970 und die Minute darin, zur Ortszeit
 fn local(time: u64, zone: i64) -> (i64, i64) {

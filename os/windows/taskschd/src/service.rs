@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `ITaskService`, Ordner, angelegte und laufende Aufgaben. Gemerkt wird hier nichts, jede Frage geht an die Dienstverwaltung.
 //! Was der Aufrufer darf, entscheidet allein sie.
-use crate::{parts::*, wire::{receive, send, Reader, Writer, LONGEST, PIPE}, *};
-use alloc::{format, vec};
-use client::{kernel32::{CloseHandle, CreateFileW, GetTickCount64, Sleep}, last_error};
+use crate::{parts::*, plan::*, *};
+use alloc::vec;
 use com::{refuse, Table};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
@@ -23,20 +22,8 @@ extern "system" {
     fn LocalFree(memory: *mut u8) -> *mut u8;
 }
 
-// Aufträge, siehe `dienste/src/tasks.rs`
-const LIST: u32 = 100;
-const GET: u32 = 101;
-const SET: u32 = 102;
-const DELETE: u32 = 103;
-const NEW_FOLDER: u32 = 104;
-const DELETE_FOLDER: u32 = 105;
-const RUN: u32 = 106;
-const STOP: u32 = 107;
-const ENABLE: u32 = 108;
-
 /// So antwortet Windows vor `Connect`.
 const NOT_CONNECTED: u32 = 0x8007_04e3;
-const UNREACHABLE: u32 = 0x8007_06ba;
 const NO_ACCOUNT: u32 = 0x8007_0534;
 const NOT_FOUND: u32 = 0x8007_0002;
 const BAD_NAME: u32 = 0x8007_007b;
@@ -51,77 +38,9 @@ const EMPTY: &str = r#"<Task version="1.2" xmlns="http://schemas.microsoft.com/w
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
-fn ask(message: Writer) -> Result<Vec<u8>, u32> {
-    const READ_WRITE: u32 = 0xc000_0000;
-    const EXISTING: u32 = 3;
-    const BUSY: u32 = 231;
-    if message.0.len() > LONGEST {
-        return Err(INVALID);
-    }
-    let begin = unsafe { GetTickCount64() };
-    let pipe = loop {
-        let pipe = unsafe { CreateFileW(wide(PIPE).as_ptr(), READ_WRITE, 0, 0, EXISTING, 0, 0) };
-        if pipe != u64::MAX {
-            break pipe;
-        }
-        // Wie bei den Diensten: kurz nach dem Start warten, zwischen zwei Anfragen anderer länger.
-        if unsafe { GetTickCount64() } - begin > if last_error() == BUSY { 30_000 } else { 2000 } {
-            return Err(UNREACHABLE);
-        }
-        unsafe { Sleep(5) };
-    };
-    let answer = send(pipe, &message.0).then(|| receive(pipe)).flatten();
-    unsafe { CloseHandle(pipe) };
-    let answer = answer.ok_or(UNREACHABLE)?;
-    let mut answer = Reader(&answer);
-    match answer.number().ok_or(UNREACHABLE)? {
-        0 => Ok(answer.0.to_vec()),
-        error => Err(error),
-    }
-}
-fn to(kind: u32, path: &str) -> Writer {
-    Writer::new(kind).text(&path.encode_utf16().collect::<Vec<u16>>())
-}
 fn code<T>(result: Result<T, u32>) -> u32 {
     result.map_or_else(|error| error, |_| OK)
 }
-/// Pfade stehen immer von ganz oben. Der oberste Ordner ist leer.
-fn join(folder: &str, path: &str) -> String {
-    let path = path.trim_matches('\\');
-    if path.is_empty() { folder.into() } else { format!("{folder}\\{path}") }
-}
-fn last(path: &str) -> &str {
-    path.rsplit_once('\\').map_or(path, |(_, name)| name)
-}
-/// Ordner und Aufgaben darin
-fn list(folder: &str, hidden: bool) -> Result<[Vec<String>; 2], u32> {
-    let answer = ask(to(LIST, folder).number(hidden.into()))?;
-    let mut answer = Reader(&answer);
-    let mut texts = || answer.texts().map(|all| all.iter().map(|text| String::from_utf16_lossy(text)).collect()).ok_or(UNREACHABLE);
-    Ok([texts()?, texts()?])
-}
-struct State {
-    path: String,
-    text: String,
-    state: u32,
-    result: u32,
-    /// Sekunden seit 1970 an der Wand, 0 heißt nie
-    last: i64,
-    next: i64,
-}
-fn state(path: &str) -> Result<State, u32> {
-    let answer = ask(to(GET, path))?;
-    let mut answer = Reader(&answer);
-    let mut read = || {
-        let mut text = || Some(String::from_utf16_lossy(&answer.text()?));
-        let (path, text) = (text()?, text()?);
-        let (state, result) = (answer.number()?, answer.number()?);
-        let mut time = || Some(i64::from(answer.number()?) | i64::from(answer.number()?) << 32);
-        Some(State { path, text, state, result, last: time()?, next: time()? })
-    };
-    read().ok_or(UNREACHABLE)
-}
-
 /// Kennung eines Kontos. Eine Kennung selbst bleibt, wie sie ist.
 unsafe fn sid(name: &str) -> Option<String> {
     let name = wide(name);

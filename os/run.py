@@ -364,7 +364,7 @@ def associations(files):
         found[f"{classes}/.msc/="] = struct.pack("<I", 1) + "Nyu.Konsole\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Konsole/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Admin Center.exe" "%1"\0'.encode("utf-16-le"))
-        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf")}
+        found |= {f"Windows/System32/{name}.msc": "Öffnet das Admin Center.\r\n".encode() for name in ("eventvwr", "services", "lusrmgr", "devmgmt", "wf", "taskschd")}
     if "Programme/Einstellungen.exe" in files:
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")
@@ -867,7 +867,7 @@ MAP_TEMPLATE, TEMPLATE_MAC, TEMPLATE_TAKE = (944, 179), (700, 196), (1000, 640)
 # Die Seiten „Adapter“ und „LAN“
 ADAPTER_LAN, ADAPTER_AUTO, ADAPTER_OWN, ADAPTER_GATEWAY, ADAPTER_TAKE = (700, 154), (926, 218), (1023, 218), (940, 369), (1012, 554)
 # Im Admin Center der Bereich „Geräte-Manager“
-ADMIN_DEVICES = (268, 248)
+ADMIN_DEVICES = (268, 290)
 # Dort die Netzwerkkarte und ihre Knöpfe. „Ausschalten“ steht unter „Adapter einstellen“, „Einschalten“ ganz oben.
 DEVICE_MOUSE, DEVICE_MOUSE_OFF = (500, 422), (966, 365)
 DEVICE_CARD, DEVICE_OFF, DEVICE_ON = (500, 422), (966, 430), (966, 390)

@@ -6,6 +6,8 @@ version = 4
 name = "admincenter"
 version = "26.12.0-vorschau"
 dependencies = [
+ "aufgaben",
+ "aufgabenblatt",
  "base",
  "bridge",
  "client",
@@ -45,6 +47,16 @@ dependencies = [
 name = "aufgaben"
 version = "26.12.0-vorschau"
 dependencies = [
+ "xml",
+]
+
+[[package]]
+name = "aufgabenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "aufgaben",
+ "blatt",
+ "grafik",
  "xml",
 ]
 
@@ -1174,10 +1186,12 @@ dependencies = [
 name = "werkzeuge"
 version = "26.12.0-vorschau"
 dependencies = [
+ "aufgaben",
  "bridge",
  "client",
  "krypto",
  "nt",
+ "xml",
 ]
 
 [[package]]

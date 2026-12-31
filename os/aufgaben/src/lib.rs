@@ -8,6 +8,7 @@ use xml::{Id, Kind, Tree};
 
 pub mod edit;
 pub mod time;
+pub mod words;
 use time::{date, duration, moment, month_length, weekday, Moment, DAY};
 
 pub const SPACE: &str = "http://schemas.microsoft.com/windows/2004/02/mit/task";

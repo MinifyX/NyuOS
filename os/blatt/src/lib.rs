@@ -6,6 +6,7 @@ extern crate alloc;
 pub mod base;
 pub mod entry;
 pub mod menu;
+pub mod parts;
 pub mod trace;
 pub mod ui;
 
