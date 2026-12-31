@@ -1492,7 +1492,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 
 ### Bildschirmfoto (Wunsch vom 30.12.2026, Entwurf freigegeben am selben Tag)
 
-NyuOS kann noch keine Bildschirmfotos machen. Der Teil im Kernel und die App entstehen zusammen.
+**Gebaut am 31.12.2026:** Aufnehmen, Bearbeiten, Verlauf, Messen, Anheften, Mauszeiger und Verzögerung. Der Kernel macht das Bild (`kernel/src/desktop/capture.rs`), das Programm liegt in `os/windows/bildschirmfoto`, Ansicht und Werkzeuge in `os/bildblatt`. Offen: lange Seite, fester Ordner mit eigenem Kürzel, „Teilen“, Text lesen (O1), Video und GIF (9.2a), Felder für Kennwörter leer lassen und die Frage an andere Programme, die den Bildschirm aufnehmen wollen.
 
 - **Aufnehmen:** Bereich, Fenster, ein Bildschirm oder alles. Dazu mit Verzögerung, damit offene Menüs mit aufs Bild kommen
 - **Tasten:** Druck, Starttaste+Umschalt+S und Alt+Druck wie bei Windows, ⇧⌘3 bis 5 in der Vorlage für Mac
@@ -3956,7 +3956,7 @@ Selbst gemessen am 26.12.2026 unter Linux auf einem Kern eines Xeon mit 2,1 GHz,
 - **PDF** zeichnet zum Beispiel PDFium (BSD und Apache 2.0). Dieselbe Stelle braucht „Dateien“ für die Vorschau, also nur einmal bauen.
 - **Texterkennung von Windows** kommt nicht infrage, DLLs von Windows übernehmen wir nicht (Abschnitt 7).
 
-**Fehlt noch:** Bildschirmfotos kann NyuOS noch gar nicht. Bis dahin gibt es keinen Ordner „Screenshots“, und die Zeile dafür steht nicht in den Einstellungen.
+**Seit dem 31.12.2026** gibt es Bildschirmfotos und den Ordner „Screenshots“. Die Zeile dafür kommt mit O2 in die Einstellungen.
 
 **Fertig ist es,** wenn O1 auf 50 echten Vorlagen (Scans, Handyfotos, Screenshots, Deutsch und Englisch) mindestens 95 % der Wörter richtig liest und eine Seite auf einem üblichen PC unter 3 Sekunden braucht. Für O2: Neue Scans sind nach der nächsten ruhigen Minute auffindbar, im Spiel und bei Arbeit am PC ist nichts davon zu merken, und ein Prüffall zeigt, dass ein KI-Agent aus einem nicht freigegebenen Ordner nichts erfährt.
 
