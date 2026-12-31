@@ -514,6 +514,8 @@ def build(selftest=False, measure=False):
     files["Programme/Bildschirmfoto.exe"] = (folder / "bildschirmfoto.exe").read_bytes()
     folder = cargo("malen", "x86_64-pc-windows-msvc")
     files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
+    folder = cargo("ideen", "x86_64-pc-windows-msvc")
+    files["Programme/Ideen.exe"] = (folder / "ideen.exe").read_bytes()
     folder = cargo("player", "x86_64-pc-windows-msvc")
     files["Programme/Player.exe"] = (folder / "player.exe").read_bytes()
     folder = cargo("admincenter", "x86_64-pc-windows-msvc")
