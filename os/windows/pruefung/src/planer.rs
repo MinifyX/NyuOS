@@ -355,7 +355,7 @@ pub unsafe fn own() {
     tool("/create /tn Nyu\\Befehl /tr \"C:\\Windows\\System32\\cmd.exe /c exit 12\" /sc weekly /d mon,fri /st 20:00", 0);
     let task = named(folder, 13, "Befehl").1;
     let text = if task == 0 { String::new() } else { get(task, 20) };
-    assert!(text.contains("<Monday/>") && text.contains("T20:00:00"), "{task:x} {text}");
+    assert!(text.contains("<Monday />") && text.contains("T20:00:00"), "{task:x} {text}");
     tool("/run /tn \\Nyu\\Befehl", 0);
     assert!(ended(task) == 12);
     assert!(tool("/query /tn \\Nyu\\Befehl /fo csv /nh", 0).starts_with("\"\\Nyu\\Befehl\",\""));
