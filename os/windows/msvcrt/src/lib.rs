@@ -83,6 +83,7 @@ extern "system" {
     fn SetEnvironmentVariableW(name: *const u16, value: *const u16) -> i32;
     fn GetTempPathW(size: u32, target: *mut u16) -> u32;
     fn CreateThread(security: u64, stack: usize, entry: usize, argument: usize, flags: u32, id: *mut u32) -> u64;
+    fn ResumeThread(thread: u64) -> u32;
     fn ExitThread(code: u32) -> !;
     fn GetCurrentProcessId() -> u32;
     fn GetModuleFileNameW(module: u64, target: *mut u16, size: u32) -> u32;
@@ -114,6 +115,8 @@ struct Own {
     translator: usize,
     /// Den hat er gerade vor sich.
     foreign: cpp::Record,
+    /// Sein Handle, wenn er es am Ende selbst schließt, siehe `_beginthread`
+    thread: u64,
     /// Wen dieser Thread bei falschen Angaben ruft
     wrong: usize,
     /// Texte, die bis zum nächsten Aufruf gelten

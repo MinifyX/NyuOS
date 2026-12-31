@@ -86,7 +86,7 @@ struct Catching {
 }
 
 global_asm!(
-    ".globl ___CxxFrameHandler, _nyu_with_frame, _nyu_catch, _nyu_continue",
+    ".globl ___CxxFrameHandler, _nyu_translate, _nyu_translated, _nyu_with_frame, _nyu_catch, _nyu_continue",
     // Behandler aller Funktionen mit `try` oder mit Objekten, die aufzuräumen sind. Die Tabelle steht in eax.
     "___CxxFrameHandler:",
     "push ebp",
@@ -143,6 +143,40 @@ global_asm!(
     "mov esp, [ecx - 4]",
     "lea ebp, [ecx + 12]",
     "jmp eax",
+    // nyu_translate(Funktion des Programms, Fehler, Zeiger, `Ask`): Solange sie läuft, steht ein eigener Eintrag in der Liste.
+    "_nyu_translate:",
+    "push ebp",
+    "push ebx",
+    "push esi",
+    "push edi",
+    "mov eax, [esp + 20]",
+    "mov ecx, [esp + 24]",
+    "mov edx, [esp + 28]",
+    "push dword ptr [esp + 32]",
+    "mov ebx, offset _nyu_threw",
+    "push ebx",
+    "push dword ptr fs:[0]",
+    "mov fs:[0], esp",
+    "push edx",
+    "push ecx",
+    "call eax",
+    "add esp, 8",
+    "2:",
+    "pop dword ptr fs:[0]",
+    "add esp, 8",
+    "pop edi",
+    "pop esi",
+    "pop ebx",
+    "pop ebp",
+    "ret",
+    // nyu_translated(Eintrag): Weiter hinter dem Aufruf, was geworfen wurde, ist verfallen.
+    "_nyu_translated:",
+    "mov esp, [esp + 4]",
+    "jmp 2b",
+    "_nyu_threw:",
+    "jmp {threw}",
+    ".def _nyu_threw; .scl 3; .type 32; .endef",
+    ".safeseh _nyu_threw",
     // Die Adresse des Wächters darf in der Liste stehen.
     "_nyu_guard:",
     "jmp {guard}",
@@ -166,6 +200,7 @@ global_asm!(
     "ret 4",
     handle = sym handle,
     guard = sym guard,
+    threw = sym threw,
     jumped = sym jumped,
 );
 // EXPORT: __CxxFrameHandler __CxxFrameHandler2=__CxxFrameHandler __CxxFrameHandler3=__CxxFrameHandler __CxxLongjmpUnwind
@@ -174,6 +209,9 @@ extern "C" {
     fn nyu_catch(code: u32, frame: u32, catching: *mut Catching) -> u32;
     fn nyu_continue(code: u32, node: *mut Node) -> !;
     fn nyu_guard();
+    #[link_name = "nyu_translate"]
+    pub fn call_translator(translator: usize, code: u32, pointers: *const nt::Word, ask: *const Ask);
+    fn nyu_translated(entry: *mut [u32; 3]) -> !;
 }
 
 /// So räumt `longjmp` auf.
@@ -191,8 +229,8 @@ unsafe extern "C" fn handle(record: *mut Record, node: *mut Node, table: *const 
         table.clean(node, -1);
         return 1;
     }
-    if !table.tries().is_empty() && translated(record, context.into()) {
-        return 1;
+    if !table.tries().is_empty() {
+        translate(record, context.into(), &Ask { entry: node as u32, node, table, floor: -1 });
     }
     search(record, node as u32, node, table, -1);
     if table.flags() & NOTHING_ESCAPES != 0 && record.code == THROWN {
@@ -205,12 +243,31 @@ unsafe extern "C" fn guard(record: *mut Record, catching: *mut Catching, context
     if record.flags & ANY_UNWIND != 0 {
         (now.node as *mut u32).sub(1).write(now.stack);
         now.running.leave(Some(record));
-    } else if !translated(record, context.into()) {
+    } else {
+        translate(record, context.into(), &Ask { entry: catching as u32, node: now.node, table: now.table, floor: now.floor });
         search(record, catching as u32, now.node, &*now.table, now.floor);
     }
     1
 }
 
+/// Wo `translate` sucht, wenn das Programm eine Ausnahme wirft, wie bei `search`
+#[repr(C)]
+pub struct Ask {
+    entry: u32,
+    node: *mut Node,
+    table: *const Table,
+    floor: i32,
+}
+/// Passt sie zu einem `catch` der gefragten Funktion, geht es dort weiter, sonst hinter dem Aufruf.
+unsafe extern "C" fn threw(record: *mut Record, entry: *mut [u32; 3]) -> i32 {
+    if (*record).flags & ANY_UNWIND == 0 && (*record).code == THROWN {
+        let ask = &*((*entry)[2] as *const Ask);
+        search(&*record, ask.entry, ask.node, &*ask.table, ask.floor);
+        old::RtlUnwind(entry as u64, 0, record as u64, 0);
+        nyu_translated(entry);
+    }
+    1
+}
 /// Sucht einen passenden `catch`-Block in den `try`-Blöcken, deren Zustände hinter `floor` anfangen. Findet sich einer, kehrt das hier
 /// nicht zurück. `entry` ist der Eintrag, bis zu dem dann alle anderen aufräumen.
 unsafe fn search(record: &Record, entry: u32, node: *mut Node, table: &Table, floor: i32) {

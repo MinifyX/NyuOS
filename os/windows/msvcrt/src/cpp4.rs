@@ -222,8 +222,8 @@ pub unsafe extern "system" fn __CxxFrameHandler4(record: *mut Record, frame: u64
         table.unwind(state, end, Some(root));
         return 1;
     }
-    if table.tries != 0 && translated(record, context) {
-        return 1;
+    if table.tries != 0 {
+        translate(record, context, &Ask { handler: __CxxFrameHandler4, frame, found });
     }
     // Kommt die Ausnahme aus einem `catch` zu diesem Rahmen, zählt der Zustand außerhalb davon.
     let state = running_in(frame).unwrap_or_else(|| table.state_at(found.pc));

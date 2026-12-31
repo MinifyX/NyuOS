@@ -328,26 +328,33 @@ pub unsafe extern "C" fn _beginthreadex(security: u64, stack: u32, entry: usize,
 pub unsafe extern "C" fn _endthreadex(code: u32) -> ! {
     ExitThread(code)
 }
-unsafe extern "system" fn run_thread(start: *mut (Entry, usize)) -> u32 {
-    let (entry, argument) = *alloc::boxed::Box::from_raw(start);
+unsafe extern "system" fn run_thread(start: *mut (Entry, usize, u64)) -> u32 {
+    let (entry, argument, handle) = *alloc::boxed::Box::from_raw(start);
+    own().thread = handle;
     entry(argument);
-    0
+    _endthread()
 }
+const SUSPENDED: u32 = 4;
 #[bridge::export]
 pub unsafe extern "C" fn _beginthread(entry: Entry, stack: u32, argument: usize) -> u64 {
-    let start = alloc::boxed::Box::into_raw(alloc::boxed::Box::new((entry, argument)));
-    let handle = CreateThread(0, stack as usize, run_thread as *const () as usize, start as usize, 0, null_mut());
+    let start = alloc::boxed::Box::into_raw(alloc::boxed::Box::new((entry, argument, 0)));
+    // Er wartet, bis er sein Handle kennt. Wie dokumentiert schließt er es am Ende selbst, der Aufrufer darf es nicht.
+    let handle = CreateThread(0, stack as usize, run_thread as *const () as usize, start as usize, SUSPENDED, null_mut());
     if handle == 0 {
         set_system_error();
         drop(alloc::boxed::Box::from_raw(start));
         return u64::MAX;
     }
-    // Wie dokumentiert schließt der Thread sein Handle selbst, der Aufrufer darf es nicht.
-    CloseHandle(handle);
+    (*start).2 = handle;
+    ResumeThread(handle);
     handle
 }
 #[bridge::export]
 pub unsafe extern "C" fn _endthread() -> ! {
+    let handle = core::mem::take(&mut own().thread);
+    if handle != 0 {
+        CloseHandle(handle);
+    }
     ExitThread(0)
 }
 #[bridge::export]

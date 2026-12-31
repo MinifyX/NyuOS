@@ -241,22 +241,22 @@ pub extern "C" fn set_translator(translator: usize) -> usize {
 pub extern "C" fn set_translator_plain(translator: usize) -> usize {
     set_translator(translator)
 }
-/// Lässt das Programm aus einem Fehler im Code eine C++-Ausnahme machen, meist wirft es sie gleich. Kehrt es zurück, ist diese Funktion
-/// für den Fehler nicht mehr zuständig. Das gilt nur für Funktionen mit `try`, die mit /EHa übersetzt sind.
-pub unsafe fn translated(record: &Record, context: u64) -> bool {
+/// Lässt das Programm aus einem Fehler im Code eine C++-Ausnahme machen. Sie gilt nur für die Funktion, die `ask` nennt: Passt dort kein
+/// `catch`, verfällt sie, und die nächste Funktion wird mit dem Fehler selbst gefragt. Dann kehrt das hier zurück, ebenso, wenn das
+/// Programm nichts wirft. Es gilt nur für Funktionen mit `try`, die mit /EHa übersetzt sind.
+pub unsafe fn translate(record: &Record, context: u64, ask: &cpp::Ask) {
     const BREAKPOINT: u32 = 0x8000_0003;
     let translator = own().translator;
     if translator == 0 || matches!(record.code, THROWN | BREAKPOINT) {
-        return false;
+        return;
     }
     let pointers = [record as *const Record as nt::Word, context as nt::Word];
     // Mit 32 Bit wirft `throw;` die Ausnahme des Programms noch einmal, nicht den Fehler.
     if cfg!(target_pointer_width = "64") {
         own().foreign = *record;
     }
-    core::mem::transmute::<usize, extern "C" fn(u32, *const nt::Word)>(translator)(record.code, pointers.as_ptr());
+    cpp::call_translator(translator, record.code, pointers.as_ptr(), ask);
     own().foreign = Record::NONE;
-    true
 }
 //= ?uncaught_exception@@YA_NXZ
 pub extern "C" fn uncaught_exception() -> bool {
