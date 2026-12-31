@@ -14,6 +14,7 @@ Alle Apps sind `.exe`-Dateien und benutzen dieselben Bibliotheken wie fremde Sof
 | „Uhr“ | `os/windows/uhr`, Ansicht in `os/zifferblatt`, gerechnet wird in `os/uhrwerk`. Timer und Wecker laufen im Kernel (`kernel/src/alarm.rs`), die Zeiterfassung auch (`kernel/src/times.rs`) |
 | Wohlbefinden | Zweites Programm in `os/windows/uhr`, Ansicht in `os/zifferblatt/src/care.rs`, die Regeln in `os/uhrwerk/src/care.rs`. Hingesehen wird im Kernel (`kernel/src/care.rs`), die Karten zeichnet der Schreibtisch (`kernel/src/desktop/care.rs`) |
 | „Klang bearbeiten“ | Drittes Programm in `os/windows/uhr`, Ansicht in `os/zifferblatt/src/sound.rs`. Suchen, zuschneiden und säubern macht `os/klangwerk`. In die Schemas trägt es „Einstellungen“ ein (`/klang`) |
+| Editor | `os/windows/editor`, Ansicht und Bedienung in `os/schreibblatt`. Den Text und das Rückgängigmachen hält `os/schreibwerk`, die Suche mit Bausteinen macht `os/muster`, immer in linearer Zeit. Fenster, Dateien, Zwischenablage und Drucken kommen aus `os/windows/rahmen`, darauf bauen auch die nächsten Programme auf. Ungespeichertes liegt in `%LOCALAPPDATA%\NyuOS\Editor` |
 | Systemmonitor | `os/windows/monitor` |
 | Admin Center | `os/windows/admincenter` |
 | Speicherplatz | `os/windows/speicherplatz` |
