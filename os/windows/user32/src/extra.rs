@@ -106,6 +106,7 @@ pub unsafe extern "system" fn MsgWaitForMultipleObjectsEx(count: u32, handles: *
     flags: u32) -> u32 {
     const ALL: u32 = 1;
     const ALERTABLE: u32 = 2;
+    const AVAILABLE: u32 = 4;
     if count >= 64 {
         return fail(ERROR_INVALID_PARAMETER) as u32 | u32::MAX;
     }
@@ -138,6 +139,10 @@ pub unsafe extern "system" fn MsgWaitForMultipleObjectsEx(count: u32, handles: *
         _ => None,
     };
     let end = if milliseconds == u32::MAX { u64::MAX } else { now() + u64::from(milliseconds) };
+    // Mit MWMO_INPUTAVAILABLE gehen Nachrichten vor. Ohne könnte es eine sein, die schon liegen blieb, und dann käme nie ein Objekt dran.
+    if flags & AVAILABLE != 0 && message::waiting().0 & wake != 0 {
+        return count;
+    }
     if all > 0 {
         // Was schon bereit ist, geht vor.
         let status = NtWaitForMultipleObjects(all, handles, 1, 0, &0);
