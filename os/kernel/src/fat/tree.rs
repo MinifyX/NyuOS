@@ -1407,6 +1407,12 @@ impl Request {
 
 /// Alle Laufwerke von A bis Z
 static DRIVES: Mutex<[Option<Arc<Volume>>; 26]> = Mutex::new([const { None }; 26]);
+/// So viele Seiten belegt, was von den Laufwerken gemerkt ist. Mehr als `BLOCKS` je Laufwerk werden es nie.
+#[cfg(feature = "selftest")]
+pub fn remembered_pages() -> usize {
+    let drives: Vec<_> = DRIVES.lock().iter().flatten().cloned().collect();
+    drives.iter().map(|volume| volume.cache.lock().data.len()).sum()
+}
 fn drive(letter: u8) -> Result<Arc<Volume>, Status> {
     let index = letter.to_ascii_uppercase().wrapping_sub(b'A');
     DRIVES.lock().get(usize::from(index)).cloned().flatten().ok_or(Status::OBJECT_PATH_NOT_FOUND)

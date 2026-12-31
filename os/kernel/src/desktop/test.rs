@@ -146,6 +146,15 @@ pub fn test_scale(percent: i32) {
     }).unwrap().unwrap();
 }
 
+/// Stellt die Leiste, wie sie ab Werk ist, und wirft Bilder weg, die bei Bedarf neu entstehen: ihre Symbole und die Zeiger.
+pub fn test_forget_images() {
+    with(|d| {
+        d.set_bar(bar::Look(nt::option::BAR_FIRST));
+        d.row.forget_signs();
+        d.pointers = grafik::Pointers::default();
+    }).unwrap();
+}
+
 pub fn tint() -> Option<u32> {
     with(|d| d.tint).unwrap()
 }
