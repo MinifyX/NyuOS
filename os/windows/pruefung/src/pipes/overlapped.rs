@@ -242,7 +242,8 @@ unsafe fn files() {
     assert!(matches!(receive(file, &mut data, &mut order), 0 | RUNNING) && next(port, 5000) == (0, 8, 3, place(&order)));
     assert!(&data == b"\0\0hundert"[..8].as_ref() && result(file, &order, 1) == Ok(8));
     order[2] = 107;
-    assert!(receive(file, &mut data, &mut order) == 38);
+    // Vom Ende der Datei erfährt man bei Windows immer erst danach, auch am Port.
+    assert!(receive(file, &mut data, &mut order) == RUNNING && next(port, 5000) == (38, 0, 3, place(&order)) && result(file, &order, 1) == Err(38));
     // Ohne OVERLAPPED fehlt die Stelle.
     fails!(ReadFile(file, data.as_mut_ptr(), 8, &mut 0, 0), 87);
     fails!(WriteFile(file, data.as_ptr(), 8, &mut 0, 0), 87);
