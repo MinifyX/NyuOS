@@ -74,6 +74,12 @@ section { padding-top: clamp(96px, 11vw, 160px); }
 .cards { position: relative; padding-bottom: 150px; } .cards img { border-radius: 13px; box-shadow: 0 30px 80px rgb(3 5 25 / .6); }
 .cards img:first-child { width: 498px; } .cards img:last-child { position: absolute; width: 398px; right: -30px; bottom: 60px; }
 
+.tief { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 48px; margin-top: 56px; } .tief figure { margin: 0; } .tief figcaption { margin-top: 24px; } .tief p { margin-top: 8px; color: var(--soft); max-width: 34em; }
+.turm { display: grid; grid-template-rows: 76px 64px 1fr; height: 330px; padding: 28px; border-radius: 28px; background: linear-gradient(180deg, #fff, #e4e8f2); box-shadow: 0 1px 2px rgb(27 26 60 / .08), 0 18px 44px rgb(27 26 60 / .12); }
+.turm b { display: grid; place-items: center; min-height: 64px; padding: 0 14px; border-radius: 18px; background: #fff; box-shadow: 0 2px 4px rgb(27 26 60 / .08), 0 8px 20px rgb(27 26 60 / .1); font-weight: 680; text-align: center; line-height: 1.2; } .turm .oben { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.turm .kern { grid-row: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 26px; border-radius: 22px; color: #fff; background: radial-gradient(circle at 80% 20%, #3d4788, var(--night) 75%); font-weight: 680; font-size: 1.15rem; } .turm b.ac { color: #fff; background: linear-gradient(180deg, #e0566a, #c22f47); font-size: 1rem; }
+.turm.frei b.ac { background: linear-gradient(180deg, #23906e, #17775a); } .turm .weg { position: relative; margin-left: calc(50% + 8px); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 48' fill='none' stroke='%2317775a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v42M5 10l7-7 7 7M5 38l7 7 7-7'/%3E%3C/svg%3E") 14px center / 24px 48px no-repeat; }
+.turm .weg i { position: absolute; left: 48px; top: 50%; translate: 0 -50%; font-style: normal; font-size: .98rem; color: var(--soft); } .alle { margin-top: 48px; } .lang, .noch { margin-top: 8px; max-width: 46em; } .noch { margin-top: 24px; color: var(--soft); }
 .way { display: grid; grid-template-columns: 380px 1fr; gap: 90px; align-items: center; } .way p { margin-top: 20px; }
 .way .go { margin-top: 20px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 72px; margin-top: 72px; } .two ul { margin: 12px 0 0; padding: 0; list-style: none; } .two li { padding: 13px 0; border-top: 1px solid var(--line); } .two li span { color: var(--soft); display: block; }
@@ -116,7 +122,7 @@ details:last-child { border-bottom: 1px solid var(--line); }
   .bar div a { height: 54px; justify-content: start; font-size: 1.25rem; font-weight: 640; }
   .own { grid-template-columns: 1fr; gap: 44px; } .own > * { grid-column: 1 !important; } .own .s img { aspect-ratio: 1.6; } .rest { grid-template-columns: 1fr; gap: 10px; margin-top: 52px; } .rest li { padding: 13px 15px; }
   .dock button { padding: 0 16px; }
-  .night .wide, .way, .two, .who, .name, .table > div { grid-template-columns: 1fr; gap: 36px; } .table > div { gap: 14px; }
+  .night .wide, .way, .two, .tief, .who, .name, .table > div { grid-template-columns: 1fr; gap: 36px; } .table > div { gap: 14px; }
   .night { padding: 84px 0; } .cards { padding-bottom: 90px; } .cards img:first-child { width: 100%; } .cards img:last-child { width: 82%; right: -8px; bottom: 30px; }
   .get-walls { grid-template-columns: 1fr 1fr; } .hands, .nacht { grid-template-columns: 1fr; }
   .way svg { max-width: 260px; } .name img { width: 130px; } .steps { columns: 1; }

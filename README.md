@@ -70,6 +70,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 - Btrfs als Dateisystem statt FAT32 ist geplant: Dateien brauchen weniger Platz und überstehen einen Stromausfall. Vorhandene NTFS-Laufwerke sollen sich lesen und beschreiben lassen
 - Die Apps Fotos, Musik, Kontakte, Mail und Nachrichten soll es auch einzeln für Windows geben, kostenlos und ohne NyuOS, als NyuPhotos, NyuMusic, NyuContacts, NyuMail und NyuMessages mit je einem eigenen Repo. Der Quelltext von [NyuPhotos](https://github.com/MinifyX/NyuPhotos) und dem gemeinsamen Unterbau [NyuKit](https://github.com/MinifyX/NyuKit) ist öffentlich, ein fertiges Setup zum Herunterladen gibt es noch nicht
 - 3D-Grafik und damit Spiele
+- Ein Platz für Anti-Cheat außerhalb des Kernels: Der Kernel schützt das Spiel und gibt Auskunft, das Anti-Cheat braucht keine Rechte wie ein Rootkit mehr. Hersteller müssen es daran anpassen. Geplant, noch nicht angefangen
 - Die Installation auf echten PCs. Netzwerkkarten gehen dort bisher nur von Intel, Realtek und Broadcom sind geplant, dazu das WLAN von Broadcom, wie es etwa im Mac mini von 2014 steckt
 
 Alle Programme werden nie laufen. Was eigene Treiber mitbringt oder sich auf Fehler in Windows verlässt, wird Probleme machen. Die ganze Liste mit Reihenfolge steht in [PLAN.md](PLAN.md).

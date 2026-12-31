@@ -28,7 +28,7 @@ No, and it will never be that way. Many smaller programs already run, and six br
 
 ## Do games run?
 
-Not yet. Above all, 3D graphics are missing. Games that require an anti-cheat in the kernel will probably never run. NyuOS does not get around such things.
+Not yet. Above all, 3D graphics are missing. Games that require an anti-cheat in the kernel will only run if the maker joins in. NyuOS does not get around such things. A way without the kernel is planned: NyuOS protects the game itself and answers fixed questions from the anti-cheat. It then no longer sits as deep as a rootkit.
 
 ## Is this a Linux?
 
