@@ -362,7 +362,7 @@ unsafe fn marks(window: u64) {
     let wrong = (set(window, 2), set(child, 1), get(child), set(0, 1), get(0), set(0x1234, 1));
     assert!(wrong == (87, 87, Err(87), 1400, Err(1400), 1400) && GetWindowDisplayAffinity(window, core::ptr::null_mut()) == 0 && GetLastError() == 998, "{wrong:?}");
     let front = || [window, owned].map(|handle| GetWindowLongPtrW(handle, -20) & 8 != 0);
-    let put = |handle, after: i64, flags| {
+    let put = |handle, after: i64, flags: u32| {
         SetWindowPos(handle, after as u64, 0, 0, 0, 0, 3 | flags);
         front()
     };
