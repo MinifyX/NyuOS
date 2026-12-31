@@ -72,6 +72,9 @@ impl Ratio {
     pub fn is_zero(&self) -> bool {
         self.over.is_zero()
     }
+    pub fn is_minus(&self) -> bool {
+        self.minus
+    }
     pub fn is_whole(&self) -> bool {
         self.under.is_one()
     }

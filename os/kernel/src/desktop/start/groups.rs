@@ -22,12 +22,13 @@ impl Group {
 }
 
 /// Dateien ohne Endung, was sie sind und was unter dem Namen steht. Ein `*` am Ende steht für alles Weitere.
-const KNOWN: [(&str, Group, &str); 90] = [
+const KNOWN: [(&str, Group, &str); 91] = [
     ("dateien", Group::System, "Dateien und Ordner"),
     ("einstellungen", Group::System, "NyuOS einrichten"),
     ("systemmonitor", Group::System, "Programme und Auslastung"),
     ("speicherplatz", Group::System, "Was wie viel Platz belegt"),
     ("editor", Group::Office, "Texte und Markdown"),
+    ("rechner", Group::Office, "Rechnen, Umrechnen und Gehalt"),
     ("fotos", Group::Media, "Bilder, Alben und Bearbeiten"),
     ("admin center", Group::System, "Dienste, Ereignisse und Benutzer"),
     ("7zfm", Group::System, "Archive"),

@@ -19,6 +19,8 @@ extern "system" {
     fn SetForegroundWindow(window: u64) -> i32;
     fn IsZoomed(window: u64) -> i32;
     fn IsIconic(window: u64) -> i32;
+    fn MonitorFromWindow(window: u64, otherwise: u32) -> u64;
+    fn GetMonitorInfoW(monitor: u64, info: *mut u32) -> i32;
 }
 #[bridge::import]
 #[link(name = "gdi32", kind = "raw-dylib")]
@@ -61,6 +63,14 @@ pub struct Look {
     pub front: bool,
     pub maximized: bool,
 }
+/// Größe, die sich mit dem Inhalt ändert
+#[derive(Clone, Copy, PartialEq)]
+pub struct Shape {
+    pub size: (i32, i32),
+    pub least: (i32, i32),
+    /// Bleibt vor allen anderen Fenstern.
+    pub above: bool,
+}
 #[derive(Clone, Copy, PartialEq)]
 pub enum Pointer {
     Arrow,
@@ -102,6 +112,10 @@ pub trait Program {
     fn next(&self) -> u32 {
         1000
     }
+    /// Nach jedem Ereignis gefragt. Ändert sich die Größe, wächst das Fenster um den Unterschied.
+    fn shape(&self) -> Option<Shape> {
+        None
+    }
     /// Das Fenster kommt nach vorn.
     fn front(&mut self) {}
     /// Darf das Fenster zugehen? Sonst fragt das Programm erst.
@@ -125,7 +139,7 @@ pub struct Setup {
 struct Frame {
     program: Box<dyn Program>,
     host: Host,
-    least: (i32, i32),
+    shape: Shape,
     cache: TextCache,
     surface: Surface,
     pixels: Vec<u32>,
@@ -149,9 +163,32 @@ unsafe fn work(window: u64) {
         frame.busy = true;
         frame.program.work(window);
         frame.busy = false;
+        frame.fit(window);
     }
 }
 impl Frame {
+    unsafe fn fit(&mut self, window: u64) {
+        let Some(new) = self.program.shape().filter(|new| *new != self.shape) else { return };
+        let old = core::mem::replace(&mut self.shape, new);
+        // HWND_TOPMOST oder HWND_NOTOPMOST, SWP_NOACTIVATE
+        let (order, mut flags) = (if new.above { -1i64 } else { -2 } as u64, 0x10);
+        let mut place = Rect::default();
+        GetWindowRect(window, &mut place);
+        if new.size == old.size || IsZoomed(window) != 0 || IsIconic(window) != 0 {
+            flags |= 3;
+        } else {
+            let percent = self.host.window_percent();
+            let mut info = [40u32, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            GetMonitorInfoW(MonitorFromWindow(window, 2), info.as_mut_ptr());
+            let area = Rect::new(info[5] as i32, info[6] as i32, info[7] as i32, info[8] as i32);
+            let side = |now: i32, new: i32, old: i32, least: i32, most: i32| (now + (new - old) * percent / 100).max(least * percent / 100).min(most);
+            let (width, height) = (side(place.width(), new.size.0, old.size.0, new.least.0, area.width()), side(place.height(), new.size.1, old.size.1, new.least.1, area.height()));
+            // Es bleibt oben links stehen, außer es ragte dann aus dem Bild.
+            let (x, y) = (place.left.min(area.right - width).max(area.left), place.top.min(area.bottom - height).max(area.top));
+            place = Rect::sized(x, y, width, height);
+        }
+        SetWindowPos(window, order, place.left, place.top, place.width(), place.height(), flags);
+    }
     /// Stelle im Fenster in echte Punkte
     unsafe fn point(&self, window: u64, x: i32, y: i32) -> (i32, i32) {
         let (client, real) = (size(window), self.surface.bounds());
@@ -278,8 +315,8 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x24 => {
             let smallest = (second as *mut i32).add(6);
             let percent = frame.host.window_percent();
-            smallest.write(frame.least.0 * percent / 100);
-            smallest.add(1).write(frame.least.1 * percent / 100);
+            smallest.write(frame.shape.least.0 * percent / 100);
+            smallest.add(1).write(frame.shape.least.1 * percent / 100);
             return 0;
         }
         // WM_COPYDATA: Noch einmal gestartet
@@ -451,7 +488,7 @@ pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 
     let mut program = make();
     program.set_time(GetTickCount64() as u64);
     program.start(&line);
-    let frame = Frame { program, host, least: setup.least, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, busy: false };
+    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, busy: false };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
     if setup.drops {
         DragAcceptFiles(window, 1);

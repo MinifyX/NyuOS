@@ -11,6 +11,7 @@ pub mod ratio;
 pub mod roots;
 pub mod show;
 pub mod sums;
+pub mod rates;
 pub mod units;
 pub mod wage;
 #[cfg(test)]

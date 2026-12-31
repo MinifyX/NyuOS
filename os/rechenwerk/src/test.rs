@@ -172,3 +172,10 @@ fn wage() {
     assert_eq!((dues(2026, 500_000), dues(2026, 1_000_000)), ([46_500, 6_500, 43_750, 12_000], [78_585, 10_985, 50_859, 13_950]));
     assert_eq!((dues(2027, 500_000), dues(2031, 1_000_000)), ([46_500, 6_500, 43_750, 13_500], [82_305, 11_505, 55_781, 17_213]));
 }
+#[test]
+fn rates() {
+    let text = "<gesmes:Envelope><Cube><Cube time='2026-12-30'><Cube currency='USD' rate='1.0432'/><Cube currency=\"JPY\" rate=\"163.06\"/><Cube currency='XXX' rate='5'/><Cube currency='GBP' rate='0'/><Cube currency='CHF' rate='x'/></Cube></Cube>";
+    let rates = crate::rates::read(text).unwrap();
+    assert_eq!((rates.day.as_str(), rates.list.iter().map(|one| (one.sign, number(&one.rate, 9))).collect::<std::vec::Vec<_>>()), ("2026-12-30", std::vec![("€", "1".into()), ("$", "1,0432".into()), ("¥", "163,06".into())]));
+    assert!(["", "<Cube time='2026-12-30'>", "<Cube", "<Cube currency='USD' rate='1'/>", "<html><Cube time='heute'><Cube currency='USD' rate='1'/>"].iter().all(|text| crate::rates::read(text).is_none()));
+}

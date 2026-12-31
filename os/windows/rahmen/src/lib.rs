@@ -7,6 +7,7 @@ extern crate alloc;
 pub mod clip;
 pub mod files;
 pub mod paper;
+pub mod web;
 pub mod window;
 
 use base::text::slice;
