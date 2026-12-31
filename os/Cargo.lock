@@ -97,6 +97,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bildschirmfoto"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
 name = "blatt"
 version = "26.12.0-vorschau"
 dependencies = [

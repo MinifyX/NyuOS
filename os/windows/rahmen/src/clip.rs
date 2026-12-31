@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Text in der Zwischenablage
-use alloc::string::String;
+//! Text und Bilder in der Zwischenablage
+use alloc::{string::String, vec::Vec};
 use base::text::slice;
 use core::ptr::null_mut;
 use gui::{wide, *};
@@ -47,4 +47,52 @@ pub unsafe fn paste(window: u64) -> String {
     }
     CloseClipboard();
     found
+}
+unsafe fn put(format: u32, data: &[u8]) -> bool {
+    // GMEM_MOVEABLE
+    let block = GlobalAlloc(2, data.len());
+    let to = GlobalLock(block).cast::<u8>();
+    if to.is_null() {
+        return false;
+    }
+    to.copy_from_nonoverlapping(data.as_ptr(), data.len());
+    GlobalUnlock(block);
+    if SetClipboardData(format, block) == 0 {
+        GlobalFree(block);
+        return false;
+    }
+    true
+}
+/// Ein Bild, das jedes Programm versteht. Die Zeilen kommen von oben nach unten.
+pub unsafe fn copy_image(window: u64, image: &grafik::Surface) -> bool {
+    let (width, height) = (image.bounds().width(), image.bounds().height());
+    let long = (width * 3 + 3) as usize / 4 * 4;
+    let mut data = Vec::new();
+    if data.try_reserve_exact(40 + long * height as usize).is_err() || OpenClipboard(window) == 0 {
+        return false;
+    }
+    // BITMAPINFOHEADER mit 24 Bit, die unterste Zeile zuerst
+    [40u32, width as u32, height as u32, 1 | 24 << 16, 0, (long * height as usize) as u32, 0, 0, 0, 0].iter().for_each(|part| data.extend(part.to_le_bytes()));
+    for y in (0..height).rev() {
+        let start = data.len();
+        image.read(y).iter().for_each(|&pixel| data.extend([pixel as u8, (pixel >> 8) as u8, (pixel >> 16) as u8]));
+        data.resize(start + long, 0);
+    }
+    EmptyClipboard();
+    // CF_DIB
+    let good = put(8, &data);
+    CloseClipboard();
+    good
+}
+/// Legt dasselbe Bild als PNG dazu, wenn seitdem niemand anderes etwas kopiert hat.
+pub unsafe fn add_png(window: u64, file: &[u8]) {
+    if GetClipboardOwner() == window && OpenClipboard(window) != 0 {
+        put(RegisterClipboardFormatW(wide("PNG").as_ptr()), file);
+        CloseClipboard();
+    }
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetClipboardOwner() -> u64;
 }

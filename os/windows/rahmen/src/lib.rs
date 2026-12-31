@@ -6,6 +6,7 @@
 extern crate alloc;
 pub mod clip;
 pub mod files;
+pub mod float;
 pub mod paper;
 pub mod web;
 pub mod window;
@@ -22,6 +23,11 @@ use gui::wide;
 extern "system" {
     fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn LoadLibraryExW(name: *const u16, reserved: u64, flags: u32) -> u64;
+}
 type Draw = unsafe extern "system" fn(u64, *const Rect, *const u32, i32, i32);
 
 unsafe fn find(module: &str, name: &core::ffi::CStr) -> u64 {
@@ -32,6 +38,12 @@ unsafe fn find(module: &str, name: &core::ffi::CStr) -> u64 {
 pub unsafe fn optional<T: Copy>(module: &str, name: &core::ffi::CStr) -> Option<T> {
     let place = find(module, name) as usize;
     (place != 0).then(|| core::mem::transmute_copy::<usize, T>(&place))
+}
+/// Dasselbe aus einer Bibliothek, die vielleicht noch nicht geladen ist
+pub unsafe fn library<T: Copy>(module: &str, name: &core::ffi::CStr) -> Option<T> {
+    // LOAD_LIBRARY_SEARCH_SYSTEM32
+    LoadLibraryExW(wide(module).as_ptr(), 0, 0x800);
+    optional(module, name)
 }
 /// Wer zeichnet: NyuOS in jeder Feinheit des Bildschirms oder Windows Punkt für Punkt
 #[derive(Clone, Copy)]
