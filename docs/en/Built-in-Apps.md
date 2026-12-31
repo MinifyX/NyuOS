@@ -21,7 +21,7 @@ All apps are `.exe` files and use the same libraries as third-party software. So
 | "Player" | `os/windows/player`, view, library and the pictures for the music in `os/klangblatt`. `os/tonleser` reads MP3, FLAC, WAV, Ogg Vorbis and Opus, all written from scratch. Sound runs in its own thread, songs follow each other without a gap. Library and queue are in `%LOCALAPPDATA%\NyuOS\Player` |
 | "Ideen" (Ideas) | `os/windows/ideen`, boards, "Heute" (Today), inbox, wheel of fortune and the quick note field in `os/ideenblatt`. Every board is a Markdown file under "Dokumente\Ideen" (Documents), pictures and files are in folders next to it. If another program changes them, you see it here a second later. Deleted boards go to the recycle bin |
 | System monitor | `os/windows/monitor` |
-| Admin center | `os/windows/admincenter`. The "Firewall" page is in `os/regelblatt` and has its own window in it, the rules themselves are in `os/netz/src/filter.rs` |
+| Admin center | `os/windows/admincenter`. The "Firewall" page is in `os/regelblatt` and has its own window in it, the rules themselves are in `os/netz/src/filter.rs`. "Aufgabenplaner" (Task scheduler) is in `os/aufgabenblatt` in the same way, and `os/windows/dienste` starts the tasks |
 | "Speicherplatz" (Disk usage) | `os/windows/speicherplatz` |
 | Command line | `os/windows/cmd`, the window with the tabs is drawn by the kernel |
 | `ssh` and `scp` | `os/windows/ssh`, protocol in `os/ssh` |

@@ -1094,7 +1094,7 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **Tabs in der Titelleiste (Bild freigegeben am 24.12.2026):** In „Dateien“ stehen die Tabs unter einer eigenen Titelzeile. Sie gehören wie im Explorer von Windows 11 ganz nach oben, rechts daneben die Fensterknöpfe. **Gebaut am 25.12.2026:** Beides, auch in der Konsole.
 - **Konsole mit Tabs** wie das Terminal von Windows.
 - **Eine Seite statt drei:** „Darstellung“, „Taskleiste“ und „Sperrbild“ in den Einstellungen zusammenfassen. Damit die Seite nicht überläuft, stehen dort die wichtigsten Dinge, der Rest in Unteransichten.
-- **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`, `GetLastInputInfo`.
+- **Energie sparen (Bild freigegeben am 24.12.2026):** Nach einstellbarer Zeit ohne Eingabe geht der Bildschirm aus, sperrt sich das System oder wechselt es in den Ruhezustand, jedes für sich einstellbar und abschaltbar. Ein laufendes Video soll den Bildschirm anlassen (`SetThreadExecutionState`). Bildschirm aus und Sperren gehen zuerst, der Ruhezustand braucht mehr Kernel-Arbeit (ACPI S3 und S0ix, bei Ruhezustand auf dem Datenträger S4). **Gebaut am 25.12.2026:** Bildschirm aus und Sperren nach Zeit, Ausnahme für Videos, Verhalten der Ein/Aus-Taste. Offen: Ruhezustand (ACPI S3), Ein/Aus-Taste über Firmware-Code, `PowerCreateRequest`.
 - **Ruhezustand (Wunsch vom 29.12.2026: so gut wie bei macOS):** Deckel zu, Tasche, Deckel auf, weiterarbeiten. Niemand muss dafür etwas einstellen.
   - **Einschlafen:** beim Zuklappen, über das Startmenü, die Ein/Aus-Taste oder nach der eingestellten Zeit. Mit Netzteil und äußerem Bildschirm bleibt der PC beim Zuklappen an.
   - **Aufwachen:** Ziel ist unter einer Sekunde vom Aufklappen bis zum Bild. Zuerst erscheint die Anmeldung, nie für einen Moment der Inhalt der Fenster. WLAN verbindet sich nebenher, Bluetooth-Geräte kommen von selbst zurück.
@@ -1670,12 +1670,14 @@ Eine Datei liegt in einem Ordner, kann aber beliebig viele Tags haben. Ordner bl
 
 Zwei Teile. Der Aufgabenplaner ist die Grundlage und sitzt im Admin Center. Die Automationen sind eine eigene App für alle und bauen darauf auf, so wie Power Automate bei Windows.
 
-**AU1: Aufgabenplaner im Admin Center**
+**AU1: Aufgabenplaner im Admin Center (gebaut am 31.12.2026)**
 
-- **Stand:** Der Dienst und die COM-Schnittstelle von Windows laufen schon (`taskschd`), Programme legen darüber Aufgaben an. Es fehlen die Oberfläche und ein Teil der Auslöser
+- **Stand:** Liste, Anlegen, Ändern, Umbenennen, Verlauf, Sichern und Einlesen sind da, dazu `schtasks` mit /query, /create, /delete, /run, /end und /change. Der Dienst kann Leerlauf, Bedingungen zu Strom, Netz und Leerlauf, neue Versuche nach einem Fehler und zufällige Verzögerung
+- **Fehlt noch:** Auslöser für Ereignisse und Wechsel der Sitzung (der Dienst lehnt sie ab), mehrere Auslöser oder Programme in einer Aufgabe bearbeiten, Verzögerung und Wiederholung einstellen, anhalten bei Akkubetrieb, den PC aufwecken, Priorität, Ausgabe des Programms im Verlauf (heute die letzten zehn Ergebnisse), Suche in der Liste, „In Automationen öffnen“ (kommt mit AU2)
+- **Noch nicht genau:** Meldet der PC seinen Stromstatus nicht, gilt er als am Strom
 - **Liste:** Name, wann zuletzt, wann das nächste Mal, Ergebnis. Aufgaben von Programmen und eigene getrennt, mit Suche. Jetzt starten, anhalten, ausschalten, Verlauf mit Ausgabe
 - **Anlegen in einem Fenster:** wann, was, unter welchen Bedingungen. Windows-Aufgaben (XML) hinein und heraus, dazu der Befehl `schtasks`
-- **Was der Dienst noch lernen muss:** Auslöser für Leerlauf, Ereignisse und Sitzungen, Bedingungen zu Akku, Netz und Leerlauf, Wiederholung nach Fehlern, zufällige Verzögerung, Priorität. Heute lehnt er sie ab oder merkt sie nur. Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie
+- **Regel:** Eine Bedingung, die nicht wirkt, darf nicht aussehen, als wirke sie. Kann der Dienst etwas nicht, lehnt er die Aufgabe ab
 
 **AU2: App „Automationen“**
 
