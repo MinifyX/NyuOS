@@ -53,6 +53,8 @@ unsafe fn paint_progress(handle: u64) {
     // Neben den runden Enden liegt das Fenster darunter.
     match bar(handle, |bar| bar.ground).flatten().unwrap_or_else(|| GetClassLongPtrW(GetParent(handle), -10)) {
         0 => fill(dc, &all, color(theme::CANVAS)),
+        // Ein hohler Pinsel malt nichts.
+        brush if brush == GetStockObject(5) => fill(dc, &all, color(theme::CANVAS)),
         brush => drop(FillRect(dc, &all, brush)),
     }
     pill(dc, &all, color(theme::HAIRLINE));

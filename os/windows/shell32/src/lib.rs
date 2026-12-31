@@ -253,7 +253,6 @@ pub unsafe extern "system" fn ShellExecuteExW(order: *mut Execute) -> i32 {
             NO_PROGRAM => "Dafür ist kein Programm eingerichtet.",
             NO_FILE | 3 => "Die Datei oder das Programm wurde nicht gefunden.",
             5 => "Dafür fehlen die Rechte.",
-            50 => "Dieses Programm braucht .NET von Windows. Das kann NyuOS noch nicht.",
             193 => "Das ist kein Programm, das hier läuft.",
             225 => "Der Virenschutz hat eine Bedrohung blockiert.",
             1260 => "Der Virenschutz konnte das Programm nicht prüfen, deshalb startet es nicht.",

@@ -15,3 +15,5 @@ nt = { path = "../../nt" }
 client = { path = "../client" }
 com = { path = "../com" }
 grafik = { path = "../../grafik" }
+bilder = { path = "../../bilder" }
+truetype = { path = "../../truetype" }

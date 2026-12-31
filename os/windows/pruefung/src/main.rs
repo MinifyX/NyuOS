@@ -136,6 +136,10 @@ mod swaps;
 mod bygone;
 mod words;
 mod dom;
+#[allow(clashing_extern_declarations)]
+mod codecs;
+#[allow(clashing_extern_declarations)]
+mod dotnet;
 mod fern;
 mod guise;
 mod hints;
@@ -404,6 +408,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             say!("Schlüssel: OK");
             kept_keys::run();
         }
+        "codecs-zeigen" => crate::print(codecs::run()),
+        "dotnet-zeigen" => crate::print(dotnet::run()),
         "dom" => same(&dom::run(), include_str!("dom.txt")),
         "einbau" => {
             installs::run();
@@ -464,6 +470,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&ground::run(), include_str!("ground.txt"));
             same(&honest::run(), include_str!("honest.txt"));
             same(&crowd::run(), include_str!("crowd.txt"));
+            same(&codecs::run(), include_str!("codecs.txt"));
+            same(&dotnet::run(), include_str!("dotnet.txt"));
+            #[cfg(target_pointer_width = "64")]
+            dotnet::without_runtime();
             say!("Kleinigkeiten: OK");
         }
         "drucken" => papers::run(),
@@ -764,6 +774,16 @@ unsafe fn memory() {
     let heap = GetProcessHeap();
     let own = HeapCreate(0, 0, 0);
     assert!(own != 0 && own != heap);
+    // Mono legt seinen Code in einen Heap, der ausführbar sein muss. Ein gewöhnlicher ist es nie.
+    let code = HeapCreate(0x4_0000, 0, 0);
+    for size in [16, 300_000] {
+        let protection = |heap: u64| api::region(0, HeapAlloc(heap, 0, size) as u64)[4] >> 32;
+        assert!(protection(code) == 0x40 && protection(own) == 4);
+    }
+    let run = HeapAlloc(code, 0, 16);
+    run.copy_from_nonoverlapping([0xb8, 7, 0, 0, 0, 0xc3].as_ptr(), 6);
+    assert!(core::mem::transmute::<*mut u8, extern "C" fn() -> i32>(run)() == 7);
+    assert!(HeapDestroy(code) != 0);
     let mut random = Random(0x1234_5678_9abc);
     let mut blocks: Vec<(*mut u8, usize, u8)> = Vec::new();
     let check = |&(block, size, mark): &(*mut u8, usize, u8)| {

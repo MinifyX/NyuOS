@@ -3021,6 +3021,53 @@ unsafe fn pauses() {
     while TURNS.load(SeqCst) == seen {
         rest(10_000);
     }
+    // Angehalten zeigt er seine Register, und mit neuen macht er woanders weiter, ob er nun rechnet oder in einem Aufruf wartet.
+    static STRAY: AtomicU64 = AtomicU64::new(0);
+    extern "win64" fn elsewhere(kind: u64) -> ! {
+        unsafe {
+            STRAY.store(kind, SeqCst);
+            NtTerminateThread(CURRENT_THREAD, Status(4));
+        }
+        loop {}
+    }
+    const WORDS: usize = context::SIZE / 8;
+    const SIZE: u32 = context::SIZE as u32;
+    let ask = |thread: u64, state: *mut u64, size: u32| NtQueryInformationThread(thread, THREAD_REGISTERS, state.cast(), size, null_mut());
+    let set = |thread: u64, state: *const u64, size: u32| NtSetInformationThread(thread, THREAD_REGISTERS, state.cast(), size);
+    let mut silent = 0;
+    expect!(NtCreateEvent(&mut silent, EVENT_ALL, 0, 1, 0), SUCCESS);
+    BELL.store(silent, SeqCst);
+    for kind in [0, 1] {
+        let (mut state, mut again) = ([0u64; WORDS], [0u64; WORDS]);
+        let thread = start(kind);
+        rest(300_000);
+        expect!(NtSuspendThread(thread, null_mut()), SUCCESS);
+        expect!(ask(thread, state.as_mut_ptr(), SIZE - 1), INFO_LENGTH_MISMATCH);
+        expect!(ask(thread, KERNEL as *mut u64, SIZE), ACCESS_VIOLATION);
+        expect!(ask(thread, state.as_mut_ptr(), SIZE), SUCCESS);
+        expect!(ask(thread, again.as_mut_ptr(), SIZE), SUCCESS);
+        assert!(state == again && state[context::RIP / 8] < 1 << 47 && state[context::RSP / 8] < 1 << 47 && state[context::RIP / 8] != 0);
+        expect!(set(thread, state.as_ptr(), SIZE - 1), INFO_LENGTH_MISMATCH);
+        expect!(set(thread, KERNEL as *const u64, SIZE), ACCESS_VIOLATION);
+        for at in [context::RIP / 8, context::RSP / 8] {
+            let mut bad = state;
+            bad[at] = KERNEL;
+            expect!(set(thread, bad.as_ptr(), SIZE), INVALID_PARAMETER);
+        }
+        state[context::RIP / 8] = elsewhere as *const () as u64;
+        state[context::RSP / 8] = ((state[context::RSP / 8] - 0x100) & !15) - 8;
+        state[context::REGISTERS / 8 + 1] = 70 + kind;
+        // Interrupts aus und Zugriff auf Geräte: Das nimmt der Kernel nicht an, sonst stünde hier gleich alles.
+        state[context::EFLAGS / 8] = state[context::EFLAGS / 8] & 0xffff_ffff | 0x3000 << 32;
+        expect!(set(thread, state.as_ptr(), SIZE), SUCCESS);
+        expect!(ask(thread, again.as_mut_ptr(), SIZE), SUCCESS);
+        assert!(again[context::RIP / 8] == state[context::RIP / 8]);
+        expect!(NtResumeThread(thread, null_mut()), SUCCESS);
+        expect!(NtSetEvent(silent, null_mut()), SUCCESS);
+        join(thread);
+        assert!(STRAY.load(SeqCst) == 70 + kind);
+    }
+    expect!(NtClose(silent), SUCCESS);
     // Höchstens 127 Mal, und angehalten lässt er sich beenden.
     for _ in 0..127 {
         expect!(NtSuspendThread(busy, null_mut()), SUCCESS);

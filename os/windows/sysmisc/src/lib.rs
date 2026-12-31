@@ -16,6 +16,7 @@ mod printer;
 mod restart;
 mod sessions;
 mod sound;
+mod ticks;
 mod userenv;
 mod version;
 
@@ -44,7 +45,13 @@ refuse! {
     NOT_SUPPORTED => u32 = NOT_IMPLEMENTED => BufferedPaintInit(0) BufferedPaintUnInit(0) BufferedPaintStopAllAnimations(1)
         EndBufferedAnimation(2) EndBufferedPaint(2) CloseThemeData(1) DrawThemeBackground(6) DrawThemeParentBackground(3)
         DrawThemeText(9) DrawThemeTextEx(9) EnableThemeDialogTexture(2) GetThemeBackgroundContentRect(6) GetThemeColor(5) GetThemeFont(6)
-        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) SetWindowThemeAttribute(4) GetThemeMargins(7);
+        GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) SetWindowThemeAttribute(4) GetThemeMargins(7) DrawThemeEdge(8)
+        GetCurrentThemeName(6) GetThemeBackgroundExtent(6) GetThemeBackgroundRegion(6) GetThemeBool(5) GetThemeDocumentationProperty(4) GetThemeEnumValue(5)
+        GetThemeFilename(6) GetThemeInt(5) GetThemePosition(5) GetThemeString(6) GetThemeSysInt(3) GetThemeTextExtent(9) GetThemeTextMetrics(5)
+        HitTestThemeBackground(10);
+    0 => u32 = 0 => GetThemeSysBool(2);
+    // powrprof: Schlafen kann NyuOS nur über das Startmenü.
+    NOT_SUPPORTED => u8 = 0 => SetSuspendState(3);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmEnableBlurBehindWindow(2) DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);

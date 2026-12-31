@@ -14,6 +14,21 @@ pub unsafe extern "system" fn DbgBreakPoint() {
 pub unsafe extern "system" fn DbgUserBreakPoint() {
     core::arch::asm!("int3");
 }
+/// Meldungen für einen Debugger. Ohne ihn liest sie auch bei Windows niemand, und der Aufruf gelingt. Den Rest der Werte räumt der Aufrufer weg.
+#[bridge::export]
+pub extern "C" fn DbgPrint(_format: *const u8) -> Status {
+    Status::SUCCESS
+}
+#[bridge::export]
+pub extern "C" fn DbgPrintEx(_component: u32, _level: u32, _format: *const u8) -> Status {
+    Status::SUCCESS
+}
+/// Fragt im Debugger nach. Ohne ihn hält das Programm an wie bei Windows. Fängt es das ab, gibt es keine Antwort.
+#[bridge::export]
+pub unsafe extern "system" fn DbgPrompt(_question: *const u8, _answer: *mut u8, _room: u32) -> u32 {
+    core::arch::asm!("int3");
+    0
+}
 #[bridge::export]
 pub extern "system" fn NtCreateDebugObject(_: nt::Values<4>) -> Status {
     Status::NOT_SUPPORTED
