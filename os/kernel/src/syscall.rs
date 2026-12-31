@@ -985,6 +985,10 @@ impl Call<'_> {
             }
             NyuOrderFirewall => {
                 self.may_change(NO_PARAMETERS)?;
+                // Wer nicht darf, erfährt auch nicht, was an seinen Werten falsch ist.
+                if !firewall::is_admin_center(self.process()) {
+                    return Err(Status::ACCESS_DENIED);
+                }
                 let [order, units, buffer, length, needed] = self.arguments()?;
                 let mut text = alloc::vec![0; Some(units as u32 as usize).filter(|&units| units <= 1 << 16).ok_or(Status::INVALID_PARAMETER)?];
                 user::read_bytes(order, &mut text)?;

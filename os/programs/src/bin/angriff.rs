@@ -4755,6 +4755,8 @@ unsafe fn random_calls(order: u64) {
                 number::NtSetEvent | number::NtResetEvent => &[good[0], result],
                 number::NtWaitForSingleObject => &[good[0], 0, time],
                 number::NtDelayExecution => &[0, time],
+                // Strg, Alt und F13 bis F24, je Programm eine andere, oder wieder abmelden
+                number::NyuHotKey => &[0, flags % 12, if flags / 12 % 2 == 0 { 0xa7c + flags % 12 } else { shortcut::HOTKEY_GONE.into() }],
                 number::NtSetThreadExecutionState => &[0x8000_0000 | flags % 4, result],
                 number::NtDuplicateObject =>
                     &[CURRENT_PROCESS, good[0], CURRENT_PROCESS, at(0), all, 0, flags % 4],
