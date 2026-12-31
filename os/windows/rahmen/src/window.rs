@@ -1,0 +1,469 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Das Fenster selbst. Das Programm zeichnet alles, auch Titelleiste und Knöpfe, und bekommt Maus und Tasten in echten Punkten.
+use crate::{is_dark, tint, Host};
+use alloc::{boxed::Box, string::String, vec::Vec};
+use base::text::slice;
+use client::kernel32::*;
+use core::ptr::{null, null_mut};
+use grafik::{Point, Rect, Scale, Surface, TextCache};
+use gui::{high, low, wide, *};
+
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetMessageW(message: *mut [u64; 6], window: u64, from: u32, to: u32) -> i32;
+    fn TranslateMessage(message: *const [u64; 6]) -> i32;
+    fn DispatchMessageW(message: *const [u64; 6]) -> i64;
+    fn PostQuitMessage(code: i32);
+    fn FindWindowW(class: *const u16, title: *const u16) -> u64;
+    fn SetForegroundWindow(window: u64) -> i32;
+    fn IsZoomed(window: u64) -> i32;
+    fn IsIconic(window: u64) -> i32;
+}
+#[bridge::import]
+#[link(name = "gdi32", kind = "raw-dylib")]
+extern "system" {
+    fn SetDIBitsToDevice(dc: u64, x: i32, y: i32, width: u32, height: u32, from_x: i32, from_y: i32, start: u32, lines: u32, bits: *const u32,
+        info: *const [u32; 10], usage: u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetCommandLineW() -> *const u16;
+}
+#[bridge::import]
+#[link(name = "shell32", kind = "raw-dylib")]
+extern "system" {
+    fn DragAcceptFiles(window: u64, accept: i32);
+    fn DragQueryFileW(drop: u64, index: u32, target: *mut u16, size: u32) -> u32;
+    fn DragFinish(drop: u64);
+}
+const TICK: u64 = 1;
+/// Breite des Rands zum Ziehen unter Windows. Unter NyuOS macht das der Schreibtisch.
+const EDGE: i32 = 7;
+
+/// Was an einer Stelle liegt
+#[derive(Clone, Copy, PartialEq)]
+pub enum Part {
+    Inside,
+    /// Zum Verschieben
+    Title,
+    Minimize,
+    Maximize,
+    Close,
+}
+/// Wie das Fenster gerade aussehen soll
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub scale: Scale,
+    pub dark: bool,
+    pub tint: Option<u32>,
+    pub front: bool,
+    pub maximized: bool,
+}
+#[derive(Clone, Copy, PartialEq)]
+pub enum Pointer {
+    Arrow,
+    Text,
+    Hand,
+}
+/// Tasten, die gerade mit gedrückt sind
+#[derive(Clone, Copy, Default)]
+pub struct Held {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+/// Ein Programm in diesem Rahmen. Stellen sind echte Punkte ab der linken oberen Ecke, nach jedem Ereignis wird neu gezeichnet.
+pub trait Program {
+    fn draw(&mut self, look: &Look, image: &mut Surface, cache: &mut TextCache);
+    fn part(&self, x: i32, y: i32) -> Part;
+    /// Auf welchen Knopf des Rahmens gezeigt wird
+    fn point_at(&mut self, part: Option<Part>);
+    fn press(&mut self, x: i32, y: i32, held: Held);
+    fn release(&mut self, x: i32, y: i32);
+    /// `false`, wenn sich dadurch nichts ändert
+    fn hover(&mut self, x: i32, y: i32) -> bool;
+    fn leave(&mut self);
+    fn wheel(&mut self, delta: i32, x: i32, y: i32, held: Held);
+    /// `false`, wenn die Taste hier nichts bedeutet
+    fn key(&mut self, code: u32, held: Held) -> bool;
+    fn letter(&mut self, c: char);
+    /// Erledigt, was sich angesammelt hat. Läuft nach jedem Ereignis und darf eigene Fenster zeigen.
+    fn work(&mut self, window: u64);
+    fn context(&mut self, _x: i32, _y: i32) {}
+    fn middle(&mut self, _x: i32, _y: i32) {}
+    fn pointer(&self, _x: i32, _y: i32) -> Pointer {
+        Pointer::Arrow
+    }
+    /// Zeit in Millisekunden, vor jedem Ereignis
+    fn set_time(&mut self, _now: u64) {}
+    /// In so vielen Millisekunden gibt es wieder etwas zu tun.
+    fn next(&self) -> u32 {
+        1000
+    }
+    /// Das Fenster kommt nach vorn.
+    fn front(&mut self) {}
+    /// Darf das Fenster zugehen? Sonst fragt das Programm erst.
+    fn close(&mut self, _window: u64) -> bool {
+        true
+    }
+    /// Was hinter dem Namen des Programms steht, auch wenn es noch einmal gestartet wird
+    fn start(&mut self, _line: &str) {}
+    fn dropped(&mut self, _paths: Vec<String>) {}
+}
+pub struct Setup {
+    pub class: &'static str,
+    pub name: &'static str,
+    pub size: (i32, i32),
+    pub least: (i32, i32),
+    /// Nimmt Dateien an, die man hineinzieht.
+    pub drops: bool,
+    /// Rückt vor dem Verschicken an ein schon offenes Fenster zurecht, was hinter dem Namen steht.
+    pub prepare: fn(String) -> String,
+}
+struct Frame {
+    program: Box<dyn Program>,
+    host: Host,
+    least: (i32, i32),
+    cache: TextCache,
+    surface: Surface,
+    pixels: Vec<u32>,
+    front: bool,
+    /// Meldet Windows, wenn die Maus das Fenster verlässt.
+    tracking: bool,
+    /// Erste Hälfte eines Zeichens, das zwei Nachrichten braucht
+    half: Option<u16>,
+    /// Es arbeitet schon, etwa in einem Fenster zum Öffnen. Dann fängt es nicht noch einmal an.
+    busy: bool,
+}
+unsafe fn frame<'a>(window: u64) -> Option<&'a mut Frame> {
+    (GetWindowLongPtrW(window, -21) as *mut Frame).as_mut()
+}
+unsafe fn held() -> Held {
+    let [shift, ctrl, alt] = [0x10, 0x11, 0x12].map(|key| GetKeyState(key) < 0);
+    Held { ctrl, shift, alt }
+}
+unsafe fn work(window: u64) {
+    if let Some(frame) = frame(window).filter(|frame| !frame.busy) {
+        frame.busy = true;
+        frame.program.work(window);
+        frame.busy = false;
+    }
+}
+impl Frame {
+    /// Stelle im Fenster in echte Punkte
+    unsafe fn point(&self, window: u64, x: i32, y: i32) -> (i32, i32) {
+        let (client, real) = (size(window), self.surface.bounds());
+        (x * real.right.max(1) / client.right.max(1), y * real.bottom.max(1) / client.bottom.max(1))
+    }
+    unsafe fn paint(&mut self, window: u64) {
+        let mut paint = Paint::default();
+        let dc = BeginPaint(window, &mut paint);
+        let client = size(window);
+        let percent = self.host.percent(dc);
+        let look = Look { scale: Scale::small(percent * self.host.window_percent() / 100), dark: is_dark(), tint: tint(), front: self.front, maximized: IsZoomed(window) != 0 };
+        let (width, height) = (client.right * percent / 100, client.bottom * percent / 100);
+        if self.surface.bounds() != Rect::new(0, 0, width, height) {
+            self.surface = Surface::new(width, height, 0xffffff).unwrap_or_default();
+        }
+        if width > 0 && height > 0 && !self.surface.bounds().is_empty() {
+            self.surface.set_scale(look.scale);
+            self.program.draw(&look, &mut self.surface, &mut self.cache);
+            self.pixels.clear();
+            (0..height).for_each(|y| self.pixels.extend(self.surface.read(y).iter().map(|pixel| pixel | 0xff00_0000)));
+            if !self.host.draw(dc, &client, &self.pixels, width, height) {
+                // BITMAPINFOHEADER, die Höhe negativ: von oben nach unten
+                let info = [40, width as u32, -height as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0];
+                SetDIBitsToDevice(dc, 0, 0, width as u32, height as u32, 0, 0, 0, height as u32, self.pixels.as_ptr(), &info, 0);
+            }
+        }
+        EndPaint(window, &paint);
+        self.wait(window);
+    }
+    unsafe fn wait(&self, window: u64) {
+        // Klein in der Taskleiste gibt es nichts zu zeichnen.
+        SetTimer(window, TICK, if IsIconic(window) != 0 { 500 } else { self.program.next().max(10) }, 0);
+    }
+}
+/// Was von der Fläche Titelleiste ist und was ein Knopf. Den Rest macht das System wie bei jedem Fenster.
+unsafe fn border(window: u64, x: i32, y: i32) -> i64 {
+    let mut point = Point { x, y };
+    ScreenToClient(window, &mut point);
+    let (client, Some(frame)) = (size(window), frame(window)) else { return 1 };
+    if !frame.host.is_nyu() && IsZoomed(window) == 0 {
+        let across = if point.x < EDGE { 1 } else if point.x >= client.right - EDGE { 2 } else { 0 };
+        let code = match (point.y < EDGE, point.y >= client.bottom - EDGE, across) {
+            (true, _, across) => 12 + across,
+            (_, true, across) => 15 + across,
+            (_, _, 0) => 0,
+            (_, _, across) => 9 + across,
+        };
+        if code != 0 {
+            return code;
+        }
+    }
+    let (x, y) = frame.point(window, point.x, point.y);
+    match frame.program.part(x, y) {
+        Part::Inside => 1,
+        Part::Title => 2,
+        Part::Minimize => 8,
+        Part::Maximize => 9,
+        Part::Close => 20,
+    }
+}
+
+#[bridge::callback]
+unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i64) -> i64 {
+    let Some(frame) = frame(window) else {
+        return match message {
+            0x83 if first != 0 => 0,
+            _ => DefWindowProcW(window, message, first, second),
+        };
+    };
+    let program = &mut frame.program;
+    program.set_time(GetTickCount64() as u64);
+    match message {
+        // WM_DESTROY
+        2 => {
+            PostQuitMessage(0);
+            return 0;
+        }
+        // WM_SIZE, 1 = verkleinert
+        5 => {
+            frame.wait(window);
+            if first == 1 {
+                return 0;
+            }
+        }
+        // WM_ACTIVATE
+        6 => {
+            frame.front = first & 0xffff != 0;
+            if frame.front {
+                program.front();
+                work(window);
+            }
+            InvalidateRect(window, null(), 0);
+            return DefWindowProcW(window, message, first, second);
+        }
+        // WM_PAINT und WM_ERASEBKGND
+        0xf => {
+            frame.paint(window);
+            return 0;
+        }
+        0x14 => return 1,
+        // WM_CLOSE
+        0x10 => if program.close(window) {
+            DestroyWindow(window);
+            return 0;
+        },
+        // WM_QUERYENDSESSION: Aufgehalten wird niemand, aber gesichert wird noch.
+        0x11 => {
+            program.close(window);
+            return 1;
+        }
+        // WM_SETTINGCHANGE und WM_TIMECHANGE: gezeichnet wird unten.
+        0x1a | 0x1e => {}
+        // WM_SETCURSOR, 1 = im Inhalt
+        0x20 if low(second) == 1 => {
+            let mut at = Point { x: 0, y: 0 };
+            GetCursorPos(&mut at);
+            ScreenToClient(window, &mut at);
+            let (x, y) = frame.point(window, at.x, at.y);
+            let shape = match frame.program.pointer(x, y) { Pointer::Arrow => 32512, Pointer::Text => 32513, Pointer::Hand => 32649 };
+            SetCursor(LoadCursorW(0, shape as *const u16));
+            return 1;
+        }
+        // WM_GETMINMAXINFO
+        0x24 => {
+            let smallest = (second as *mut i32).add(6);
+            let percent = frame.host.window_percent();
+            smallest.write(frame.least.0 * percent / 100);
+            smallest.add(1).write(frame.least.1 * percent / 100);
+            return 0;
+        }
+        // WM_COPYDATA: Noch einmal gestartet
+        0x4a => {
+            let data = second as *const u64;
+            let (length, from) = ((data.add(1).read() as u32) as usize, data.add(2).read() as *const u8);
+            if length > 1 << 16 || from.is_null() {
+                return 0;
+            }
+            program.start(&String::from_utf8_lossy(core::slice::from_raw_parts(from, length)));
+            // Der andere wartet so lange, darum arbeitet es erst danach weiter.
+            SetTimer(window, TICK, 10, 0);
+            return 1;
+        }
+        // WM_DROPFILES
+        0x233 => {
+            let count = DragQueryFileW(first, u32::MAX, null_mut(), 0);
+            let paths = (0..count).map(|at| {
+                let mut name = alloc::vec![0u16; DragQueryFileW(first, at, null_mut(), 0) as usize + 1];
+                let length = DragQueryFileW(first, at, name.as_mut_ptr(), name.len() as u32) as usize;
+                String::from_utf16_lossy(&name[..length.min(name.len())])
+            }).collect();
+            DragFinish(first);
+            program.dropped(paths);
+            SetForegroundWindow(window);
+        }
+        // WM_NCCALCSIZE: Der Inhalt reicht über die Titelleiste.
+        0x83 => {
+            if first != 0 && !frame.host.is_nyu() && IsZoomed(window) != 0 {
+                // Windows schiebt den Rand großer Fenster aus dem Bild.
+                let (area, rim) = (&mut *(second as *mut Rect), GetSystemMetrics(32) + GetSystemMetrics(92));
+                *area = area.grown(-rim);
+            }
+            return 0;
+        }
+        0x84 => return border(window, low(second), high(second)),
+        // WM_NCMOUSEMOVE, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCLBUTTONDBLCLK
+        0xa0..=0xa3 => {
+            program.point_at([(8, Part::Minimize), (9, Part::Maximize), (20, Part::Close)].into_iter().find(|one| one.0 == first).map(|one| one.1));
+            TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 0x12, window, time: 0 });
+            InvalidateRect(window, null(), 0);
+            if !frame.host.is_nyu() && matches!(first, 8 | 9 | 20) && message != 0xa0 {
+                // Windows malte sonst seine eigenen Knöpfe darüber. SC_MINIMIZE, SC_MAXIMIZE oder SC_RESTORE, SC_CLOSE
+                if message == 0xa2 {
+                    let what = match first {
+                        8 => 0xf020,
+                        9 if IsZoomed(window) != 0 => 0xf120,
+                        9 => 0xf030,
+                        _ => 0xf060,
+                    };
+                    PostMessageW(window, 0x112, what, 0);
+                }
+                return 0;
+            }
+            return DefWindowProcW(window, message, first, second);
+        }
+        // WM_NCMOUSELEAVE und WM_MOUSELEAVE
+        0x2a2 | 0x2a3 => {
+            if message == 0x2a3 {
+                frame.tracking = false;
+            }
+            frame.program.leave();
+        }
+        // WM_KEYDOWN und WM_SYSKEYDOWN
+        0x100 | 0x104 => if !program.key(first as u32, held()) {
+            return DefWindowProcW(window, message, first, second);
+        },
+        // WM_CHAR. Mit Strg kommen nur Steuerzeichen, mit AltGr richtige.
+        0x102 => {
+            let unit = first as u16;
+            let letter = match (frame.half.take(), unit) {
+                (_, 0xd800..=0xdbff) => {
+                    frame.half = Some(unit);
+                    None
+                }
+                (Some(front), 0xdc00..=0xdfff) => char::decode_utf16([front, unit]).next().and_then(Result::ok),
+                _ => char::from_u32(unit.into()),
+            };
+            match letter.filter(|c| !c.is_control()) {
+                Some(c) => program.letter(c),
+                None => return 0,
+            }
+        }
+        // WM_SYSCHAR: Sonst piept es bei jeder Taste mit Alt. Alt+Leertaste öffnet das Menü des Fensters.
+        0x106 if first != 0x20 => return 0,
+        // WM_TIMER
+        0x113 => if IsIconic(window) != 0 {
+            work(window);
+            return 0;
+        },
+        // WM_MOUSEMOVE
+        0x200 => {
+            if !core::mem::replace(&mut frame.tracking, true) {
+                TrackMouseEvent(&Track { size: size_of::<Track>() as u32, flags: 2, window, time: 0 });
+            }
+            let (x, y) = frame.point(window, low(second), high(second));
+            if !frame.program.hover(x, y) {
+                return 0;
+            }
+        }
+        // WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
+        0x201 | 0x203 => {
+            SetCapture(window);
+            let (x, y) = frame.point(window, low(second), high(second));
+            frame.program.press(x, y, held());
+        }
+        0x202 => {
+            ReleaseCapture();
+            let (x, y) = frame.point(window, low(second), high(second));
+            frame.program.release(x, y);
+            frame.program.hover(x, y);
+        }
+        // WM_RBUTTONUP und WM_MBUTTONUP
+        0x205 | 0x208 => {
+            let (x, y) = frame.point(window, low(second), high(second));
+            if message == 0x205 { frame.program.context(x, y) } else { frame.program.middle(x, y) }
+        }
+        // WM_MOUSEWHEEL, die Stelle gilt für den Bildschirm
+        0x20a => {
+            let mut at = Point { x: low(second), y: high(second) };
+            ScreenToClient(window, &mut at);
+            let (x, y) = frame.point(window, at.x, at.y);
+            frame.program.wheel(high(first as i64), x, y, held());
+        }
+        _ => return DefWindowProcW(window, message, first, second),
+    }
+    work(window);
+    InvalidateRect(window, null(), 0);
+    0
+}
+/// Was hinter dem Namen des Programms steht
+unsafe fn rest_of_line() -> String {
+    let line = String::from_utf16_lossy(slice(GetCommandLineW()));
+    match line.strip_prefix('"') {
+        Some(rest) => rest.split_once('"').map_or("", |parts| parts.1).trim().into(),
+        None => line.split_once(' ').map_or("", |parts| parts.1).trim().into(),
+    }
+}
+/// Öffnet das Fenster und läuft, bis es zugeht. Ist schon eines offen, bekommt das den Auftrag.
+pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 {
+    let (class, name) = (wide(setup.class), wide(setup.name));
+    let line = (setup.prepare)(rest_of_line());
+    let other = FindWindowW(class.as_ptr(), null());
+    if other != 0 {
+        ShowWindow(other, if IsIconic(other) != 0 { 9 } else { 5 });
+        SetForegroundWindow(other);
+        let data = [0u64, line.len() as u64, line.as_ptr() as u64];
+        SendMessageW(other, 0x4a, 0, &raw const data as i64);
+        return 0;
+    }
+    let host = Host::new();
+    let module = GetModuleHandleW(null());
+    let icon = |side: i32| LoadImageW(module, 1 as *const u16, 1, side, side, 0);
+    // CS_DBLCLKS fehlt mit Absicht: Doppelte Klicks zählt das Programm selbst.
+    let new = Class { size: size_of::<Class>() as u32, style: 0, proc, class_extra: 0, window_extra: 0, instance: module, icon: icon(32),
+        cursor: LoadCursorW(0, 32512 as *const u16), background: 0, menu: null(), name: class.as_ptr(), small_icon: icon(16) };
+    RegisterClassExW(&new);
+    let mut area = Rect::default();
+    SystemParametersInfoW(0x30, 0, &mut area, 0);
+    let percent = host.window_percent();
+    let (width, height) = ((setup.size.0 * percent / 100).min(area.width() - 24), (setup.size.1 * percent / 100).min(area.height() - 24));
+    let (x, y) = (area.left + (area.width() - width) / 2, area.top + (area.height() - height) / 2);
+    // WS_OVERLAPPEDWINDOW
+    let window = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), 0xcf_0000, x, y, width, height, 0, 0, module, 0);
+    if window == 0 {
+        MessageBoxW(0, wide("Das Fenster ließ sich nicht öffnen.").as_ptr(), name.as_ptr(), 0x30);
+        return 1;
+    }
+    let mut program = make();
+    program.set_time(GetTickCount64() as u64);
+    program.start(&line);
+    let frame = Frame { program, host, least: setup.least, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, busy: false };
+    SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
+    if setup.drops {
+        DragAcceptFiles(window, 1);
+    }
+    work(window);
+    // SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_FRAMECHANGED: Erst jetzt gilt der eigene Rand.
+    SetWindowPos(window, 0, 0, 0, 0, 0, 0x27);
+    ShowWindow(window, 5);
+    let mut message = [0; 6];
+    while GetMessageW(&mut message, 0, 0, 0) > 0 {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    0
+}
