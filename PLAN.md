@@ -5451,6 +5451,33 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 2. Mit 8.2 und 8.3: Partition, Rettungsstick, vorige Fassung, Start reparieren, Zurücksetzen, Windows daneben.
 3. Danach Wiederherstellungspunkte, Sicherungen, Virensuche und Hilfe aus dem Netz.
 
+### Getrennte Bereiche: Spielen, Büro und Homeoffice (Mini, 31.12.2026)
+
+Wer auf demselben PC spielt und Rechnungen macht, gibt heute jedem Spiel und jeder Mod Zugriff auf alles, was man selbst lesen darf. NyuOS trennt das, mit einem Konto und einem Schreibtisch.
+
+- **Bereiche:** Man legt einmal fest, was ins Büro gehört, etwa Buchhaltung, Banking und Mail. Spiele, Mods und Launcher kommen von selbst nach „Spielen“. Fenster eines Bereichs haben einen farbigen Rand, den der Kernel zeichnet und kein Programm nachmachen kann
+- **Der Kernel trennt je Bereich:**
+  - **Dateien:** Was zu einem anderen Bereich gehört, gibt es für ein Programm gar nicht, auch nicht im Dateinamen
+  - **Bildschirm und Tasten:** Andere Bereiche sehen nur eine leere Fläche und lesen keine Eingaben mit
+  - **Zwischenablage und Ziehen:** Kopiertes bleibt im Bereich, bis man es freigibt
+  - **Speicher, Prozesse und Netzwerk:** kein Zugriff auf fremde Prozesse, eigene Regeln der Firewall
+  - **Browser:** eigenes Profil mit eigenen Cookies, ohne die Erweiterungen aus einem anderen Bereich
+- **Für Rechnungen:**
+  - Tauscht ein Programm eine kopierte IBAN aus, warnt NyuOS. Hat ein bekannter Absender plötzlich eine andere Kontonummer, sagt „Mail“ es dazu
+  - Anhänge öffnen sich zuerst abgeschottet, ohne Netzwerk und ohne andere Dateien
+  - Ältere Fassungen werden von selbst gesichert, und kein Programm kann sie löschen
+- **Homeoffice auf dem eigenen PC:** Eine Firma gibt einen fertigen Bereich vor. Man öffnet einen Link oder eine Datei, installiert wird auf dem PC nichts
+  - **Vor dem Start** steht da, von welcher Firma er kommt (signiert), was sie darin bestimmt und was sie sieht
+  - **Die Firma bestimmt nur darin:** welche Programme laufen, ob Kopieren nach draußen, Drucken, USB und Bildschirmfotos gehen, wann er sich sperrt und welche Anmeldung er verlangt
+  - **VPN nur für diesen Bereich:** Nur seine Programme gehen durch das Netz der Firma. Fällt das VPN aus, geht aus ihm nichts nach draußen. Privates läuft nie darüber
+  - **Firmen-PC und Server** über den Remotedesktop darin, auch einzelne Programme
+  - **Firmendaten** liegen verschlüsselt für sich. Die Firma kann ihren Bereich sperren und löschen, nie den PC
+  - **Privat bleibt privat:** Die Firma sieht weder Dateien noch Programme, Verlauf oder Netzwerk außerhalb. Ein Klick entfernt den Bereich samt allen Daten
+  - **Verwalten:** dieselben Vorgaben wie bei der Geräteverwaltung in diesem Abschnitt, nur für einen Bereich statt für den ganzen PC
+- **Grenzen:** Das hält, solange der Kernel sauber ist. Dass die Regeln wirklich gelten, kann eine Firma erst mit dem Nachweis über ein unverändertes System prüfen, dem gleichen wie für Spiele (SG3). Einen abfotografierten Bildschirm verhindert nichts. Gegen Überweisungen, zu denen man überredet wurde, hilft es nur zum Teil. Stärker trennt eine eigene kleine VM je Bereich, die kommt frühestens mit dem Hypervisor
+- **Baut auf:** Sandbox für Programme, geschützte Ordner, Firewall je Programm und Abschottung für KI-Agenten
+- **Schritte:** TB0 klickbarer Entwurf, TB1 Dateien und Prozesse je Bereich trennen, mit einem Prüfprogramm, das jeden Weg hinüber versucht, TB2 Bildschirm, Tasten, Zwischenablage und Rand, TB3 Zuordnung in den Einstellungen und bei der Ersteinrichtung, TB4 Schutz für Rechnungen, TB5 Bereich einer Firma mit VPN und Remotedesktop. TB5 braucht VPN und RD1
+
 ## 18. Server und Home Server (Wunsch vom 23.12.2026)
 
 Später soll es NyuOS in drei Ausgaben geben, dazu den Kernel einzeln (Abschnitt 6). Alle haben denselben Kernel und dieselben Bibliotheken, sie unterscheiden sich nur darin, was dabei ist und was ab Werk läuft.
