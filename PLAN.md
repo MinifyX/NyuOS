@@ -738,8 +738,9 @@ Anti-Cheat soll in NyuOS arbeiten können, ohne im Kernel alles zu dürfen. Frem
   | Zu wenige Spieler, damals gut 800 | lässt sich nicht programmieren. Deshalb zuerst Hersteller fragen, die Linux über Proton schon erlauben |
 - **Nicht nur für Spiele (Mini, 31.12.2026):** Banking, Passwortmanager und Browser brauchen denselben Schutz. Es sind zwei getrennte Dinge:
   - **Speicherschutz (SG1)** kann jedes Programm für sich verlangen, ohne Nachweis und ohne TPM. Kein anderes Programm liest dann Kennwörter oder Sitzungen aus. Der Benutzer sieht, welche Programme ihn haben, und kann ihn wegnehmen, zum Beispiel zum Entwickeln. Der Virenschutz sieht weiter hinein
-  - **Der Nachweis „NyuOS ist unverändert“ (SG3)** geht nur mit Zustimmung des Benutzers, je Programm und widerrufbar. Eine Webseite kann ihn nie abfragen. So können Banken oder Streamingdienste nicht nebenbei jeden aussperren, der sein NyuOS selbst baut
-  - Lehnt man ab, erfährt das Programm nur „keine Auskunft“, nicht den Grund
+  - **Den Nachweis „NyuOS ist unverändert“ (SG3)** darf jedes Programm abfragen, NyuOS fragt dafür nicht nach. Ob eine Bank oder ein Streamingdienst veränderte Systeme ablehnt, entscheidet der Anbieter, nicht NyuOS (Mini, 31.12.2026)
+  - Kein Verfolgen: Die Antwort trägt nur die Kennung des jeweiligen Herstellers. Mehrere können darüber nicht feststellen, dass sie denselben PC sehen
+  - Die Einstellungen zeigen, wer gefragt hat
 - **Eine Schnittstelle für alle:** Jedes Anti-Cheat bekommt dieselben Auskünfte auf demselben Weg, keines greift selbst in den Kernel ein. Jeder Hersteller passt seines einmal daran an
 - **Was der Nachweis umfasst:** nur den Kern, damit jeder seine eigene Oberfläche daraufsetzen kann
   - Startmanager und Kernel samt Treibern
