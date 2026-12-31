@@ -618,8 +618,8 @@ impl Start {
                 *y += HIT;
             };
             all.for_each(|what| hit(&mut y, what));
-            // Ohne Treffer steht darüber, dass es keine gibt.
-            y += if y == 0 && asks { NONE } else { 0 };
+            // Ohne Treffer steht dort, dass es keine gibt. Geht es im Internet weiter, reicht dessen Zeile, sonst spränge sie beim Tippen.
+            y += if y == 0 && asks && web.is_none() { NONE } else { 0 };
             web.into_iter().for_each(|what| hit(&mut y, what));
         } else if self.is_spot() {
             let long = |chip: &(&str, &[Stroke], u32)| BOLD.width(chip.0, TEXT_SIZE) + 62;
@@ -1121,7 +1121,7 @@ impl Desktop {
             // Die Lupe in der Leiste leuchtet mit.
             self.damage_taskbar();
         }
-        self.start.sum = self.start.query.with(sums::result);
+        self.start.sum = self.start.query.with(|query| sums::result(query).or_else(|| rechenwerk::units::asked(query)));
         self.start.clock = self.start.query.with(Clock::read);
         let (orders, clear, near) = if self.start.is_searching() { self.start.query.with(|query| self.orders(query)) } else { (Vec::new(), 0, 0) };
         (self.start.orders, self.start.clear, self.start.near, self.start.sure) = (orders, clear, near, None);

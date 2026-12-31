@@ -18,6 +18,7 @@ zert = { path = "../zert" }
 smb = { path = "../smb" }
 nts = { path = "../nts" }
 ordner = { path = "../ordner" }
+rechenwerk = { path = "../rechenwerk" }
 dateiart = { path = "../windows/dateiart" }
 
 [features]

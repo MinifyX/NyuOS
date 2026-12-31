@@ -60,6 +60,16 @@ fn sights(d: &mut Desktop) {
     d.toggle_start();
     d.start.facts = Facts::read(FACTS);
     assert!(d.start.facts.topics.len() == 2 && Facts::read("E\tBöse\thttps://a/?q=%s\"\n").engine.is_none() && Facts::read("E\tBöse\tfile:%s\n").engine.is_none());
+    // Passt sonst nichts, steht das Web ganz oben und ist trotzdem nicht gewählt.
+    let empty = |d: &mut Desktop| while d.start.is_searching() {
+        press(d, 8, None);
+    };
+    type_in(d, "xqxq");
+    assert!(d.cell_of(What::Web) == 0 && d.row_count() == 1 && d.start.cells[0].area.top == 0 && d.start.selected.is_none());
+    empty(d);
+    type_in(d, "5 km in meilen");
+    assert!(d.start.cells[0].what == What::Sum && d.start.text_of(What::Sum) == "3,106856 mi");
+    empty(d);
     let narrow = d.menu_area();
     type_in(d, "delta");
     assert!(narrow.width() == small && d.menu_area().width() > small && d.sight_area().width() >= LEAST.1 && d.list_area().right == d.sight_area().left);
