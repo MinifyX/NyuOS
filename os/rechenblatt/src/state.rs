@@ -177,7 +177,8 @@ impl State {
         let (width, height) = self.size();
         match self.mode {
             _ if self.mini => (220, 300),
-            Mode::Days | Mode::Wage | Mode::Units => (width, height),
+            Mode::Days | Mode::Wage => (width, height),
+            Mode::Units => (width, 600), // Auf kleinen Bildschirmen werden nur die Tasten flacher.
             Mode::Graph => (420, 360),
             _ => (width - 40, height * 4 / 5),
         }
