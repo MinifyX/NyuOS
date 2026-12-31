@@ -5,7 +5,7 @@
 //! offene Menüs darauf.
 use super::*;
 use grafik::pointer_area;
-use nt::window::{CAPTURE_BLACK, CAPTURE_GONE, CAPTURE_SHOWN, MARK_ASK, MARK_CAPTURE, MARK_FRONT};
+use nt::window::{CAPTURE_BLACK, CAPTURE_GONE, CAPTURE_SHOWN, MARK_ASK, MARK_CAPTURE, MARK_FRONT, MARK_LEAST};
 
 /// So lange wartet das Bild vom Kürzel auf das Programm.
 const WAITS: u64 = 20 * SECOND;
@@ -161,6 +161,13 @@ pub fn mark(process: u32, id: u32, what: u32, value: u32) -> Result<u32, Status>
                     desktop.plans_touched();
                 }
                 old.into()
+            }
+            MARK_LEAST => {
+                let old = window.smallest;
+                if new {
+                    desktop.set_smallest(id, ((value & 0xffff) as i32, (value >> 16) as i32));
+                }
+                old.0 as u32 | (old.1 as u32) << 16
             }
             _ => return Err(Status::INVALID_PARAMETER),
         };

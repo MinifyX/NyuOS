@@ -222,7 +222,7 @@ impl Desktop {
     pub fn carry_over(&mut self, id: u32, right: bool) {
         let count = self.others.len() + 1;
         let Some(window) = self.find(id).filter(|_| count > 1) else { return };
-        let (frame, normal, style) = (window.frame, window.normal, window.style);
+        let (frame, normal, style, least) = (window.frame, window.normal, window.style, window.smallest);
         let from = self.screen_of(&frame);
         let to = (from + if right { 1 } else { count - 1 }) % count;
         let (old, new) = (self.area_on(from), self.work_on(to));
@@ -235,10 +235,10 @@ impl Desktop {
             Rect::sized(place(frame.left - old.left + self.area_on(to).left, new.left, new.right - width),
                 place(frame.top - old.top + self.area_on(to).top, new.top, new.bottom - height), width, height)
         };
-        let zone = self.zone_of(&frame);
+        let zone = self.zone_of(&frame, least);
         let (target, normal) = match zone {
             _ if style & MAXIMIZED != 0 => (new, moved(&normal)),
-            Some(zone) => (zone.on(&new), moved(&normal)),
+            Some(zone) => (zone.fit(&new, least), moved(&normal)),
             None => (moved(&frame), moved(&frame)),
         };
         // Reicht der Speicher nicht, bleibt es, wo es ist.

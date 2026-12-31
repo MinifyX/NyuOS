@@ -9,8 +9,11 @@ fn new() -> State {
 }
 /// Zeichnet und legt das Bild ab, wenn `EDITOR_BILDER` ein Ordner ist.
 fn draw_at(state: &mut State, name: &str, scale: Scale) {
+    let size = state.size();
+    draw_sized(state, name, scale, size);
+}
+fn draw_sized(state: &mut State, name: &str, scale: Scale, (width, height): (i32, i32)) {
     state.base.scale = scale;
-    let (width, height) = state.size();
     let mut image = Surface::scaled(width, height, scale, 0).unwrap();
     let mut cache = TextCache::new();
     state.draw(&mut image, &mut cache);
@@ -146,6 +149,8 @@ fn units() {
     let shown = |state: &State| rechenwerk::show::number(&state.converted().unwrap(), 6);
     assert_eq!((state.amount.as_str(), shown(&state).as_str()), ("5,5", "0,00341754"));
     draw(&mut state, "umrechnen");
+    let least = state.least();
+    draw_sized(&mut state, "umrechnen-klein", Scale::small(100), least);
     click(&mut state, Act::Side(1));
     assert_eq!(shown(&state), "5,5");
     click(&mut state, Act::Kind(0));

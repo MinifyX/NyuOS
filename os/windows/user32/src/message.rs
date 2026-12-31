@@ -3,7 +3,7 @@
 use crate::{input::{Caret, Timer}, window::{Create, WS_VISIBLE}, *};
 use alloc::{boxed::Box, collections::VecDeque};
 use core::{ptr::null, sync::atomic::{AtomicBool, Ordering::{Acquire, Release}}};
-use nt::window::{EVENT_ACTIVE, EVENT_LEAVE, EVENT_LETTER, EVENT_MOVE, EVENT_ORPHAN, EVENT_RELEASE, EVENT_SCALE, EVENT_SIZE, EVENT_TINT, EVENT_UNFOCUS, LETTER_ASKS, LETTER_FILES, WM_TIMECHANGE};
+use nt::window::{EVENT_ACTIVE, EVENT_LEAST, EVENT_LEAVE, EVENT_LETTER, EVENT_MOVE, EVENT_ORPHAN, EVENT_RELEASE, EVENT_SCALE, EVENT_SIZE, EVENT_TINT, EVENT_UNFOCUS, LETTER_ASKS, LETTER_FILES, WM_TIMECHANGE};
 
 pub const WM_CREATE: u32 = 1;
 pub const WM_DESTROY: u32 = 2;
@@ -406,6 +406,7 @@ unsafe fn convert(entry: [u64; 6]) {
                 input::SetFocus(0);
             }
         }
+        EVENT_LEAST => position::tell_least(window),
         EVENT_ORPHAN => window::destroy(window),
         EVENT_UNFOCUS => input::lose_focus(),
         EVENT_LEAVE => hover(0),

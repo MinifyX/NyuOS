@@ -815,7 +815,7 @@ impl State {
         around.retain(|seen| head::kind(&seen.path) == Some(head::Kind::Shown));
         around.sort_by(|a, b| ordner::names::order(&a.path, &b.path));
         let Some(at) = around.iter().position(|seen| ordner::names::same(&seen.path, path)) else {
-            self.notice = format!("„{}“ kann Fotos nicht öffnen", ordner::names::text(ordner::names::name(path)));
+            self.notice = format!("Fotos kann „{}“ nicht öffnen", ordner::names::text(ordner::names::name(path)));
             return;
         };
         self.loose = (LOOSE..).zip(around).map(|(id, seen)| Photo { id, path: seen.path, size: seen.size, changed: seen.changed, taken: seen.local, ..Photo::default() }).collect();

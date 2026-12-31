@@ -216,6 +216,8 @@ struct Window {
     frame: Rect,
     /// Vor dem Vergrößern
     normal: Rect,
+    /// Kleiner will es das Programm nicht, siehe `MARK_LEAST`.
+    smallest: (i32, i32),
     style: u32,
     cursor: u32,
     /// Symbol für die Taskleiste, leer = keines
@@ -320,7 +322,8 @@ impl Window {
     }
     /// Kleiner zieht es die Maus nicht.
     fn least(&self) -> (i32, i32) {
-        if self.has(TABS) { MIN_CONSOLE } else { MIN_SIZE }
+        let least = if self.has(TABS) { MIN_CONSOLE } else { MIN_SIZE };
+        (least.0.max(self.smallest.0), least.1.max(self.smallest.1))
     }
     /// Knöpfe der Titelleiste von rechts nach links, soweit sie hineinpassen
     fn buttons(&self) -> impl Iterator<Item = (Button, Rect)> + '_ {
@@ -1000,7 +1003,7 @@ impl Desktop {
         }
         let id = self.next;
         self.next = self.next.wrapping_add(1);
-        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, capture: nt::window::CAPTURE_SHOWN, front: false, pinned: false, hosted: None, inner: 0, image });
+        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, smallest: (0, 0), style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, capture: nt::window::CAPTURE_SHOWN, front: false, pinned: false, hosted: None, inner: 0, image });
         self.settle_front(id);
         Ok(id)
     }
@@ -1383,7 +1386,7 @@ impl Desktop {
         if window.has(MAXIMIZED) == on {
             return;
         }
-        let (old, style) = (window.frame, window.style);
+        let (old, style, least) = (window.frame, window.style, window.smallest);
         let (frame, style) = if on { (work, style | MAXIMIZED) } else { (window.normal, style & !MAXIMIZED) };
         // Reicht der Speicher nicht, bleibt alles, wie es ist.
         if self.reshape(id, frame, style).is_err() {
@@ -1391,7 +1394,7 @@ impl Desktop {
         }
         self.sound(if on { "Maximize" } else { "RestoreDown" });
         // Lag es auf einem Platz am Rand, gilt weiter die Größe von davor.
-        if on && self.zone_of(&old).is_none() {
+        if on && self.zone_of(&old, least).is_none() {
             if let Some(window) = self.window(id) {
                 window.normal = old;
             }
@@ -1535,7 +1538,7 @@ impl Desktop {
         let Some(window) = self.find(id).filter(|w| w.is_shown() && !w.has(POPUP | DISABLED) && !w.is_backdrop()) else { return };
         let (frame, normal) = (window.frame, window.normal);
         let screen = self.screen_of(&frame);
-        let (maximized, zone) = (window.has(MAXIMIZED), self.zone_of(&frame));
+        let (maximized, zone) = (window.has(MAXIMIZED), self.zone_of(&frame, window.smallest));
         let can = |flag| window.has(flag);
         // Von der Hälfte geht es ins Viertel und zurück.
         let next = match (act, zone.filter(|_| !maximized)) {
@@ -1857,7 +1860,10 @@ impl Desktop {
                         self.damage_title(id);
                     }
                     Part::Strip(strip) => self.press_strip(strip),
-                    Part::Edge(edges) => self.drag = Some(Drag::Resize(id, edges, self.pointer, frame)),
+                    Part::Edge(edges) => {
+                        self.drag = Some(Drag::Resize(id, edges, self.pointer, frame));
+                        self.send(id, EVENT_LEAST, 0, 0);
+                    }
                     Part::Title => {
                         let now = time::now();
                         // Wie bei Windows zählt nur ein zweiter Klick an fast derselben Stelle.
@@ -2444,6 +2450,9 @@ pub fn drag(process: u32, id: u32, edges: u32) -> Result<(), Status> {
             0 => Drag::Move(id, pointer.0 - frame.left, pointer.1 - frame.top),
             _ => Drag::Resize(id, edges as u8, pointer, frame),
         });
+        if edges != 0 {
+            desktop.send(id, EVENT_LEAST, 0, 0);
+        }
         desktop.damage(grafik::pointer_area(pointer));
         Ok(())
     })
