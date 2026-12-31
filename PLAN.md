@@ -4457,7 +4457,8 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zus
 - **„Arbeit“** schlägt „Büro“ vor und trennt auf Wunsch Privates und Arbeit in zwei Konten. Vorgaben einer Firma kommen über die Antwortdatei, nicht über diese Frage
 - **Familie** ist keine Kachel, sondern eine eigene Frage: ob noch jemand den PC benutzt, auch ein Kind mit eigenem Konto
 - Später änderbar in den Einstellungen unter „Zusätze“. Wer dort eine Kachel abwählt, wird gefragt, was davon weg soll
-- **Reihenfolge:** erst ein klickbarer Entwurf der ganzen Ersteinrichtung am Stück (Mini, 31.12.2026), vom Installieren bis zum Schreibtisch, dann die Seite. Das Mitinstallieren braucht NyuPack
+- **Entwurf der ganzen Ersteinrichtung:** liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/einrichten*.png`) und ist **freigegeben**, genau so bauen: Hallo, Internet, Laufwerk, Prüfen, Installieren, Konto, Name, Wofür, Apps, Aussehen, Umzug, Schutz, Fertig. Der Satz, dass niemand die Auswahl sammelt, steht direkt unter der Frage „Wofür nutzt du deinen PC?“
+- **Reihenfolge:** erst die Seite „Wofür“ mit den Apps, die es schon gibt. Das Mitinstallieren braucht NyuPack
 
 - Websuche und Inhaltssuche setzen die Systemsuche voraus, Text in Bildern und Scans die Inhaltssuche. Der AI-Agent braucht nur das Suchfeld, nicht den Index.
 - Jede Funktion hat einen Satz Erklärung: was sie tut, was sie speichert, ob sie das Internet braucht.
