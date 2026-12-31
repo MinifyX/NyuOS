@@ -258,6 +258,9 @@ macro_rules! calls {
             pub fn NyuQueryFirewall(buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
             /// Ändert die Regel für ein Programm oder den Netzwerkverlauf, siehe `net`. Das dürfen nur die Einstellungen.
             pub fn NyuChangeFirewall(path: *const u16, units: u64, action: u32) -> $crate::Status;
+            /// Die eigenen Regeln nach Port und Adresse. Auftrag und Antwort sind UTF-8-Text, siehe `kernel/src/firewall/filters.rs`. Das darf nur das Admin Center. Passt die
+            /// Antwort nicht in den Puffer, steht in `needed`, wie lang sie ist.
+            pub fn NyuOrderFirewall(order: *const u8, units: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
             /// Zeitzone und Zeitabgleich
             pub fn NyuQueryClock(info: *mut $crate::clock::ClockInfo) -> $crate::Status;
             /// Siehe `clock`. Das dürfen nur die Einstellungen. `text` ist UTF-8.

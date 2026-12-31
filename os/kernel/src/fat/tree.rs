@@ -29,7 +29,7 @@ fn store_folder(letter: u8) -> &'static str {
 const SYSTEM_DRIVE: u8 = b'C';
 const STORES: [&str; 2] = ["Rechte.1", "Rechte.2"];
 /// Auch die Regeln der Firewall, die bekannten Netze, eigene Adressen, die Einstellungen der Uhr, die des Virenschutzes und noch nicht verteilte Vertrauenslisten gehören allein dem Kernel. Schon wer sie nur offen hielte, könnte das Speichern verhindern.
-const OTHERS: [&str; 20] = ["Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu",
+const OTHERS: [&str; 22] = ["Firewall-Regeln.txt", "Firewall-Regeln.neu", "Tastaturen.txt", "Tastaturen.neu", "Ausgeschaltet.txt", "Ausgeschaltet.neu", "Firewall.txt", "Firewall.neu", "Netze.txt", "Netze.neu", "Adressen.txt", "Adressen.neu", "Uhr.txt", "Uhr.neu", "Virenschutz.txt", "Virenschutz.neu",
     "Aussteller.neu", "Aussteller.tmp", "Aussteller.sum", "Aussteller.stm", "Gesperrt.neu", "Gesperrt.tmp"];
 /// Ebenso alles, was so anfängt: die Konten mit ihren Bildern, die KI-Agenten, das Ereignisprotokoll und mit wem ein Benutzer im Netz gesprochen hat
 const STARTS: [&str; 4] = ["Konten.", "Agenten.", "Ereignisse.", "Netzverlauf."];

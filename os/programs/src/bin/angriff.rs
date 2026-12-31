@@ -1113,6 +1113,11 @@ unsafe fn history_closed() {
         expect!(NyuChangeFirewall(null(), 0, action), ACCESS_DENIED);
         expect!(NyuChangeFirewall(KERNEL as *const u16, 0, action), ACCESS_DENIED);
     }
+    // Die eigenen Regeln der Firewall sieht und ändert nur das Admin Center.
+    for order in ["liste", "blockiert", "vorgabe\t0\t0", "weg\t1", "setze\n", "pruefen\t0\t1\t443\t1.1.1.1\t", "", "\u{0}"] {
+        let (mut out, mut needed) = ([0u8; 64], 0);
+        expect!(NyuOrderFirewall(order.as_ptr(), order.len() as u32, out.as_mut_ptr(), 64, &mut needed), ACCESS_DENIED);
+    }
     // Auch den Namen des PCs und seine Adresse im Netz ändert kein Programm, egal ob der Text gilt.
     for (action, text) in [(NETWORK_NAME, "Fremd"), (NETWORK_NAME, "nyuos"), (NETWORK_NAME, "a b"), (NETWORK_NAME, ""), (NETWORK_MAC, "hier echt"), (NETWORK_MAC, "alle zufaellig"),
         (NETWORK_MAC, "alle"), (NETWORK_MAC, "")] {
@@ -2734,7 +2739,7 @@ unsafe fn writing() {
     expect!(NtSetSecurityObject(most, 4, rights_for_all(FILE_ALL).as_ptr().cast()), ACCESS_DENIED);
     expect!(rename(most, r"\??\C:\Benutzer\Nutzer\ntdll.dll", true), ACCESS_DENIED);
     expect!(NtClose(most), SUCCESS);
-    for path in [r"\??\C:\Windows\Konten.txt", r"\??\C:\Windows\KONTEN.neu", r"\??\C:\Windows\Konten.1000", r"\??\C:\Windows\konten.BILD", r"\??\C:\Windows\Uhr.txt", r"\??\C:\Windows\Firewall.txt", r"\??\C:\Windows\firewall.NEU", r"\??\C:\Windows\Netze.txt", r"\??\C:\Windows\NETZE.neu", r"\??\C:\Windows\Netzverlauf.1000", r"\??\C:\Windows\NETZVERLAUF.neu", r"\??\C:\Windows\Rechte.1", r"\??\C:\Windows\Rechte.2", r"\??\C:\WINDOWS\rechte.1"] {
+    for path in [r"\??\C:\Windows\Konten.txt", r"\??\C:\Windows\KONTEN.neu", r"\??\C:\Windows\Konten.1000", r"\??\C:\Windows\konten.BILD", r"\??\C:\Windows\Uhr.txt", r"\??\C:\Windows\Firewall.txt", r"\??\C:\Windows\firewall.NEU", r"\??\C:\Windows\Firewall-Regeln.txt", r"\??\C:\Windows\firewall-regeln.NEU", r"\??\C:\Windows\Netze.txt", r"\??\C:\Windows\NETZE.neu", r"\??\C:\Windows\Netzverlauf.1000", r"\??\C:\Windows\NETZVERLAUF.neu", r"\??\C:\Windows\Rechte.1", r"\??\C:\Windows\Rechte.2", r"\??\C:\WINDOWS\rechte.1"] {
         for access in [FILE_READ_DATA, ALL, FILE_READ_ATTRIBUTES] {
             assert!(error(path, access, FILE_OPEN_IF, 0) == S::ACCESS_DENIED, "{path}");
         }
@@ -4965,6 +4970,7 @@ unsafe fn random_calls(order: u64) {
                 number::NyuBackdrop => &[good[11], flags % 4, data, result],
                 number::NyuSetCarried => &[good[11], data, data],
                 number::NyuCaret => &[good[11], [0, data][flags as usize % 2]],
+                number::NyuOrderFirewall => &[data, (flags % 64).into(), data, (flags / 64 % 64).into(), result],
                 number::NyuMarkWindow => &[good[11], flags % 2, [nt::window::MARK_ASK, 0, 1][flags as usize / 2 % 3].into(), result],
                 number::NyuSetWallpaper => &[picture, screen[16].into(), screen[17].into()],
                 number::NyuSetScale => &[[0, 100, 125, flags % 400][flags as usize % 4]],

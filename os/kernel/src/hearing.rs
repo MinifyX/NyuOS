@@ -221,6 +221,7 @@ fn question(path: &str, hash: &[u8; 32], user: u32, wished: bool, into: Option<&
         nets: 1,
         here: 0,
         microphone: true,
+        plain: false,
     }))?;
     let yes = match answer {
         card::Answer::Nets(_) => true,

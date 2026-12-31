@@ -7,7 +7,7 @@ use crate::{adapter, clock, desktop, devices, firewall, identity, intel::Intel, 
 use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use crate::security::Reach;
-use netz::{agent::Target, identity::Choice, manual::Manual, v4, firewall::Permission, wire::{is_private, Mac, FRAME}, Address, Error, Family, Id, Kind, Stack, CONNECTED, DATA, FAILED, FINISHED, INCOMING, READABLE, UNOPENED, WRITABLE};
+use netz::{agent::Target, filter::{Blocked, Defaults, Filter}, identity::Choice, manual::Manual, v4, firewall::Permission, wire::{is_private, Mac, FRAME}, Address, Error, Family, Id, Kind, Stack, CONNECTED, DATA, FAILED, FINISHED, INCOMING, READABLE, UNOPENED, WRITABLE};
 use nt::{net::*, Status};
 
 pub mod afd;
@@ -125,6 +125,7 @@ pub fn init() {
     stack.plenty = || frames::user_pages() > SPARE_PAGES;
     *NET.lock() = Some(Net { stack, card, buffer: Box::new([0; FRAME]), sockets: BTreeMap::new(), next: 0, connected: false, place: None, tries: false, since: None, power, wanted, cable, doubt: false, line_since: now(), told_names: [0; 2], heard: None, lines: 0,
         requests: requests::Requests::default() });
+    firewall::apply();
     let _ = with(Net::settle);
     let started = scheduler::spawn("Netzwerk", INTERACTIVE, || {
         let mut rounds = 0;
@@ -484,7 +485,8 @@ impl Socket {
     }
     /// Führt einen Auftrag aus und fragt den Benutzer, falls das Programm dafür ins Netz muss.
     fn asking<T>(&self, caller: &Arc<Process>, mut work: impl FnMut(&mut Net) -> Result<T, Error>) -> Result<T, Status> {
-        for _ in 0..2 {
+        // Beim ersten Mal kommen nur die eigenen Regeln für dieses Programm dazu, gefragt wird danach.
+        for _ in 0..3 {
             let result = with(|net| {
                 let result = work(net);
                 net.push();
@@ -492,7 +494,7 @@ impl Socket {
             })?;
             match result {
                 // Für einen fremden Anschluss kann niemand sonst antworten.
-                Err(Error::Asking) if caller.id == self.owner => firewall::ask(caller)?,
+                Err(Error::Asking) if caller.id == self.owner => firewall::ask_or_look(caller)?,
                 Err(Error::Denied) if caller.token.agent().is_some_and(|agent| agent.ask(caller, !self.hurried.load(Relaxed))) => {}
                 result => return result.map_err(status),
             }
@@ -711,9 +713,44 @@ pub fn missed(agent: u32) -> Vec<Target> {
 }
 
 /// Darf dieser Prozess ab jetzt Verbindungen von anderen Geräten annehmen?
-pub fn admit(process: u32, open: bool) {
+/// Die eigenen Regeln des Benutzers und die Art des Netzes, an dem der Rechner hängt
+pub fn set_filters(filters: Vec<Filter>, defaults: Defaults, kind: u8) {
     let _ = with(|net| {
-        net.stack.admit(process, open);
+        net.stack.guard.set(filters, defaults, kind);
+        net.stack.rejudge(None, true);
+        net.push();
+    });
+}
+/// Diese Regeln gelten für diesen Prozess.
+pub fn enroll(process: u32, path: &str, filters: Vec<u32>) {
+    let _ = with(|net| {
+        net.stack.guard.enroll(process, path, filters);
+        net.push();
+    });
+}
+/// Welche Regeln seit dem letzten Mal gegriffen haben und wann, in Millisekunden seit dem Start
+pub fn filter_hits() -> BTreeMap<u32, u64> {
+    with(|net| net.stack.guard.hits()).unwrap_or_default()
+}
+/// Was nicht durchkam, das Neueste zuerst, und wie viele Millisekunden das her ist
+pub fn blocked() -> Vec<(u64, Blocked)> {
+    with(|net| net.stack.guard.blocked(now()).into_iter().map(|one| (now().saturating_sub(one.at), one)).collect()).unwrap_or_default()
+}
+/// Wartet in diesem Prozess noch etwas auf die Antwort des Benutzers, das keine eigene Regel entscheidet?
+pub fn is_asking(process: u32) -> bool {
+    with(|net| net.stack.is_asking(process)).unwrap_or(true)
+}
+/// Entscheidet eine eigene Regel schon, wer diesen Port erreicht?
+pub fn is_ruled(process: u32, port: u16) -> bool {
+    with(|net| net.stack.guard.is_settled(process, port)).unwrap_or(false)
+}
+pub fn is_near(ip: u128) -> bool {
+    with(|net| net.stack.is_near(ip)).unwrap_or(false)
+}
+pub fn admit(process: u32, permission: Permission) {
+    let _ = with(|net| {
+        net.stack.guard.bar(process, permission == Permission::Denied);
+        net.stack.admit(process, permission == Permission::Allowed);
         net.push();
     });
 }

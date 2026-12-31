@@ -463,6 +463,7 @@ macro_rules! syscalls {
             205 NyuCaret;
             206 NyuCapture;
             207 NyuMarkWindow;
+            208 NyuOrderFirewall;
         }
     };
 }

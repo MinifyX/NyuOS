@@ -973,6 +973,21 @@ impl Call<'_> {
                 user::write_bytes(buffer, text.as_bytes())?;
                 DONE
             }
+            NyuOrderFirewall => {
+                self.may_change(NO_PARAMETERS)?;
+                let [order, units, buffer, length, needed] = self.arguments()?;
+                let mut text = alloc::vec![0; Some(units as u32 as usize).filter(|&units| units <= 1 << 16).ok_or(Status::INVALID_PARAMETER)?];
+                user::read_bytes(order, &mut text)?;
+                // Vorher ansehen, sonst wäre die Änderung gemacht und niemand erführe es.
+                write(needed, 0u32)?;
+                let answer = firewall::order(self.process(), core::str::from_utf8(&text).map_err(|_| Status::INVALID_PARAMETER)?)?;
+                write(needed, answer.len() as u32)?;
+                if answer.len() > length as u32 as usize {
+                    return Err(Status::BUFFER_TOO_SMALL);
+                }
+                user::write_bytes(buffer, answer.as_bytes())?;
+                DONE
+            }
             NyuChangeFirewall => {
                 self.may_change(NO_PARAMETERS)?;
                 let [path, units, action] = self.arguments()?;

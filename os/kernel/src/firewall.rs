@@ -6,6 +6,8 @@
 //!
 //! Welche Art das Netz hat, fragt er beim ersten Verbinden. Bis zur Antwort gilt es als öffentlich. Wechselt es, gelten für alle
 //! laufenden Programme sofort die Regeln des neuen.
+mod filters;
+pub use filters::{apply, order};
 use crate::{desktop::{notice, rights::{self as card, Card, Choice}}, fat::{self, File}, history, identity, network, println, process::{Process, Program}, rights, scheduler::{self, Event, Mutex, FOREVER, NORMAL},
     signature, time::{self, SECOND}, watch};
 use alloc::{string::String, sync::{Arc, Weak}, vec::Vec};
@@ -154,13 +156,16 @@ pub fn init() {
         Err(status) => return println!("Firewall-Regeln nicht lesbar: {}", status.text()),
         Ok(text) => text,
     };
+    filters::init();
     match load(NETS) {
         Err(status) => println!("Bekannte Netze nicht lesbar: {}", status.text()),
         Ok(text) => HERE.lock().known = Some(core::str::from_utf8(&text).map(read_places).unwrap_or_default()),
     }
     // Ohne diesen Thread bliebe jede Antwort auf eine Frage nach Verbindungen von außen liegen, also bleibt dann alles zu.
     let settles = scheduler::spawn("Firewall", NORMAL, || loop {
-        ANSWERED.wait(FOREVER);
+        // Zwischendurch nur nachsehen, welche eigenen Regeln gegriffen haben und welche abgelaufen sind.
+        while !ANSWERED.wait(filters::look()) {}
+        filters::apply();
         arrive();
         identity::settle();
         watch::look();
@@ -219,11 +224,11 @@ fn arrive() {
 }
 /// Ab jetzt gelten die Regeln für diese Art von Netz, auch für Programme, die schon laufen. Was dort nicht erlaubt ist, endet sofort.
 fn set_kind(kind: u8) {
-    let rules = RULES.lock();
+    let rules_kept = RULES.lock();
     if KIND.swap(kind, Relaxed) == kind {
         return;
     }
-    let Some(rules) = &*rules else { return };
+    let Some(rules) = &*rules_kept else { return };
     let mut changed = Vec::new();
     for running in RUNNING.lock().iter_mut().filter(|running| !running.trusted) {
         for incoming in [false, true] {
@@ -236,8 +241,10 @@ fn set_kind(kind: u8) {
         }
     }
     for (process, incoming, permission) in changed {
-        if incoming { network::admit(process, permission == Permission::Allowed) } else { network::permit(process, permission) }
+        if incoming { network::admit(process, permission) } else { network::permit(process, permission) }
     }
+    drop(rules_kept);
+    filters::apply();
 }
 /// Die Art des Netzes, 0 = der Rechner hängt gerade an keinem, das sich erkennen lässt. Und sein Name
 pub fn here() -> (u8, String) {
@@ -316,12 +323,22 @@ fn is_new(path: &str) -> bool {
 /// Ändert den Eintrag eines Prozesses, notfalls einen neuen.
 fn with_running<T>(process: &Process, all: &[(String, [u8; 32])], work: impl FnOnce(&mut Running) -> T) -> T {
     let mut running = RUNNING.lock();
-    let at = running.iter().position(|running| running.process == process.id).unwrap_or_else(|| {
+    let old = running.iter().position(|running| running.process == process.id);
+    let at = old.unwrap_or_else(|| {
         running.push(Running { process: process.id, user: process.token.user.account_id(), path: all[0].0.clone(), hash: all[0].1, others: all[1..].to_vec(), leave: Permission::Unknown, enter: Permission::Unknown, trusted: false,
             asks: [None, None], asker: Weak::new(), first: None });
         running.len() - 1
     });
-    work(&mut running[at])
+    let result = work(&mut running[at]);
+    drop(running);
+    if old.is_none() {
+        filters::enroll(process.id, all);
+    }
+    result
+}
+/// Sein Programm und alle, die in ihn eingegriffen haben
+fn everyone_of(running: &Running) -> Vec<(String, [u8; 32])> {
+    [(running.path.clone(), running.hash)].into_iter().chain(running.others.iter().cloned()).collect()
 }
 
 /// Ein anderes Programm greift zum ersten Mal in diesen Prozess ein. Bisherige Entscheidungen gelten nicht mehr, seine
@@ -334,7 +351,8 @@ pub fn touched(process: u32) {
         running.iter().position(|running| running.process == process).map(|at| running.swap_remove(at))
     };
     network::permit(process, Permission::Unknown);
-    network::admit(process, false);
+    network::admit(process, Permission::Unknown);
+    network::enroll(process, "", Vec::new());
     drop(rules);
     old.into_iter().flat_map(|old| old.asks).flatten().for_each(|question| leave(&question, false));
 }
@@ -402,6 +420,29 @@ fn hash(file: &File) -> Result<[u8; 32], Status> {
     Ok(hash.finish())
 }
 
+/// Prüfsumme der Datei, die unter diesem Pfad liegt, und wie der Pfad richtig heißt
+fn identify_path(path: &str) -> Result<(String, [u8; 32]), Status> {
+    let file = fat::open(&wide(path))?;
+    let hash = hash(&file)?;
+    let path = String::from_utf16(&file.path()).map_err(|_| Status::OBJECT_NAME_INVALID)?;
+    Ok((fat::with_drive(&path), hash))
+}
+/// Was der Benutzer in diesem Netz zu diesen Dateien gesagt hat
+fn judge_in(rules: &[Rule], files: &[(String, [u8; 32])], incoming: bool) -> Permission {
+    judge(rules, files.iter(), incoming)
+}
+
+/// Wie `ask`. Hat der Benutzer dem Programm aber eigene Regeln gegeben, sieht der Netzstapel erst nach, ob eine davon passt.
+pub fn ask_or_look(process: &Arc<Process>) -> Result<(), Status> {
+    if !knows(process.id) {
+        let (all, _) = everyone(process)?;
+        with_running(process, &all, |_| {});
+        if filters::enroll(process.id, &all) {
+            return Ok(());
+        }
+    }
+    ask(process)
+}
 /// Entscheidet für einen Prozess, der nach außen will, und wartet dafür notfalls auf den Benutzer.
 pub fn ask(process: &Arc<Process>) -> Result<(), Status> {
     let (all, seen) = everyone(process)?;
@@ -466,7 +507,7 @@ fn begin(process: &Arc<Process>, port: Option<u16>) -> Option<()> {
             }
         });
         if incoming {
-            network::admit(process.id, permission == Permission::Allowed);
+            network::admit(process.id, permission);
         } else if permission != Permission::Unknown {
             network::permit(process.id, permission);
         }
@@ -479,6 +520,10 @@ fn begin(process: &Arc<Process>, port: Option<u16>) -> Option<()> {
         history::asked(process, &all[0].0, first, permission == Permission::Allowed);
     }
     let Some((path, hash)) = unknown else { return Some(()) };
+    // Eine eigene Regel sagt schon alles, dann braucht es keine Frage.
+    if port.map_or_else(|| !network::is_asking(process.id), |port| network::is_ruled(process.id, port)) {
+        return Some(());
+    }
     let question = raise(path, hash, incoming, Wish::of_program(port), &all[0].0, &origin(process)).ok()?;
     // Ein anderer Thread desselben Programms kann schneller gewesen sein, und ein anderes Programm kann eingegriffen haben.
     let first = with_running(process, &all, |running| {
@@ -527,7 +572,7 @@ fn settle() {
                 }).collect();
             for &(process, permission) in &waiting {
                 match permission {
-                    _ if incoming => network::admit(process, permission == Permission::Allowed),
+                    _ if incoming => network::admit(process, permission),
                     Permission::Unknown => {}
                     _ => network::permit(process, permission),
                 }
@@ -585,6 +630,10 @@ fn leave(question: &Arc<Question>, answered: bool) {
 }
 /// Zeigt die nächste Karte und wartet auf die Antwort. `false`, wenn es nichts mehr zu fragen gibt.
 fn ask_next() -> bool {
+    // Wer gerade im Admin Center geklickt hat, wartet davor.
+    if filters::ask_next() {
+        return true;
+    }
     // Erst das Netz, davon hängt ab, was die Haken auf den anderen Karten bewirken.
     let place = {
         let here = HERE.lock();
@@ -611,6 +660,7 @@ fn ask_next() -> bool {
             nets: question.wish.nets,
             here: here().0,
             microphone: false,
+            plain: false,
         })
     });
     if let Some(answer) = answer {
@@ -651,6 +701,7 @@ fn ask_place(router: Mac, name: String, wished: bool) {
         nets: if KIND.load(Relaxed) == PRIVATE { PRIVATE } else { PUBLIC },
         here: 0,
         microphone: false,
+        plain: false,
     }));
     let Some(answer) = answer else { return };
     let mut here = HERE.lock();
@@ -816,19 +867,18 @@ pub fn change(caller: &Process, path: &str, incoming: bool, nets: Option<u8>) ->
         },
         None => Permission::Unknown,
     };
-    let running: Vec<u32> = {
+    let running: Vec<(u32, Permission)> = {
         let mut running = RUNNING.lock();
         let concerns = |running: &Running| [&running.path].into_iter().chain(running.others.iter().map(|(path, _)| path))
             .any(|path| path.to_lowercase() == old.path.to_lowercase());
         running.iter_mut().filter(|running| concerns(running)).map(|running| {
             *running.permission(incoming) = permission(running);
             running.trusted = false;
-            running.process
+            (running.process, *running.permission(incoming))
         }).collect()
     };
-    for process in running {
-        let (leave, enter) = known(process);
-        if incoming { network::admit(process, enter) } else { network::permit(process, leave) }
+    for (process, permission) in running {
+        if incoming { network::admit(process, permission) } else { network::permit(process, permission) }
     }
     saved
 }

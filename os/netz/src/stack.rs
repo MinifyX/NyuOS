@@ -497,7 +497,7 @@ impl Stack {
         Ok((v4(config.ip), false))
     }
     /// Gehört diese Adresse zu einem Gerät im eigenen Netz, also ohne Umweg über den Router? Antworten gehen dann auch nur dorthin.
-    fn is_near(&self, ip: u128) -> bool {
+    pub fn is_near(&self, ip: u128) -> bool {
         self.way(ip).is_ok_and(|(_, inside)| !inside) && hop(self.config, &self.six, ip) == Some(ip)
     }
     fn is_stream(&self, socket: &Socket) -> bool {
