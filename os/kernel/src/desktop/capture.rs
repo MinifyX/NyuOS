@@ -81,9 +81,21 @@ impl Desktop {
             self.camera.fresh = Some(time::now());
         }
     }
+    /// Heftet das Fenster an oder löst es. Ein Dialog gehört zu seinem Fenster, angeheftet wird dann das.
+    pub fn turn_pin(&mut self, mut id: u32) {
+        while let Some(parent) = self.find(id).map(|w| w.parent).filter(|&parent| parent != 0 && self.find(parent).is_some_and(|w| !w.is_backdrop())) {
+            id = parent;
+        }
+        let Some(window) = self.window(id).filter(|w| !w.is_backdrop() && !w.has(POPUP)) else { return };
+        window.pinned = !window.pinned;
+        let area = window.area();
+        self.damage(area);
+        self.settle_front(0);
+        self.look();
+    }
     /// Wer immer vorn bleibt, liegt nach dem Fenster `raised` wieder darüber. Dessen Menüs bleiben ganz oben.
     pub fn settle_front(&mut self, raised: u32) {
-        if !self.windows.iter().any(|w| w.front && !w.has(POPUP)) {
+        if !self.windows.iter().any(|w| w.is_on_top() && !w.has(POPUP)) {
             return;
         }
         let root = |mut id: u32| {
@@ -100,7 +112,7 @@ impl Desktop {
             let own = root(w.id);
             match w.has(POPUP) && own == top {
                 true => 2,
-                false => u8::from(w.front && !w.has(POPUP) || self.find(own).is_some_and(|own| own.front && !own.is_backdrop())),
+                false => u8::from(w.is_on_top() && !w.has(POPUP) || self.find(own).is_some_and(|own| own.is_on_top() && !own.is_backdrop())),
             }
         }).collect();
         if levels.windows(2).all(|two| two[0] <= two[1]) {
@@ -109,7 +121,7 @@ impl Desktop {
         let mut all: Vec<(u8, Window)> = levels.into_iter().zip(core::mem::take(&mut self.windows)).collect();
         all.sort_by_key(|one| one.0);
         self.windows = all.into_iter().map(|one| one.1).collect();
-        let areas: Vec<Rect> = self.windows.iter().filter(|w| w.front && w.is_shown()).map(Window::area).collect();
+        let areas: Vec<Rect> = self.windows.iter().filter(|w| w.is_on_top() && w.is_shown()).map(Window::area).collect();
         areas.into_iter().for_each(|area| self.damage(area));
     }
 }
@@ -250,6 +262,20 @@ pub fn test_front(process: u32, a: u32, b: u32) {
     assert!(above(a, b) && with(|d| d.active) == Some(b), "Nicht mehr vorn");
     assert!(mark(process, a, MARK_FRONT, 0) == Ok(1));
     with(|d| d.activate(b));
+    assert!(above(b, a));
+    // Vom Benutzer angeheftet bleibt es vorn, auch wenn das Programm es anders will. Davon erfährt es nichts.
+    with(|d| d.turn_pin(a));
+    assert!(above(a, b) && mark(process, a, MARK_FRONT, MARK_ASK) == Ok(0) && mark(process, a, MARK_FRONT, 0) == Ok(0) && above(a, b));
+    with(|d| {
+        d.paint();
+        assert_eq!(d.stale(&d.all()), None, "Angeheftet");
+        d.raise(b);
+    });
+    assert!(above(a, b));
+    with(|d| {
+        d.turn_pin(a);
+        d.raise(b);
+    });
     assert!(above(b, a));
     with(|d| { d.activate(active); d.paint(); });
 }

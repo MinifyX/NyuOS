@@ -17,11 +17,14 @@ pub enum Tile {
     Watch,
     Alarm,
     Breath,
+    Awake,
 }
 use Tile::*;
-const ALL: [Tile; 9] = [Network, Energy, Timer, Quiet, Dark, Help, Watch, Alarm, Breath];
-/// Ab Werk
-const FIRST: &[Tile] = &[Network, Energy, Timer, Quiet, Dark, Help];
+const ALL: [Tile; 10] = [Network, Energy, Timer, Quiet, Dark, Help, Awake, Breath, Watch, Alarm];
+/// Ab Werk, und auf einem Bildschirm, der dafür zu niedrig ist
+const FIRST: &[Tile] = &[Network, Energy, Timer, Quiet, Dark, Help, Awake, Breath];
+const FEW: &[Tile] = &[Network, Energy, Timer, Quiet, Dark, Help];
+const LOW: i32 = 480;
 impl Tile {
     /// So heißt sie, auch in der Registry
     fn name(self) -> &'static str {
@@ -35,6 +38,7 @@ impl Tile {
             Watch => "Stoppuhr",
             Alarm => "Wecker",
             Breath => "Durchatmen",
+            Awake => "Wach bleiben",
         }
     }
     fn color(self) -> grafik::Color {
@@ -48,6 +52,7 @@ impl Tile {
             Watch => 0xc2487e,
             Alarm => 0x4f6bd8,
             Breath => 0x3f8fb8,
+            Awake => 0x9a6240,
         }
     }
     pub fn part(self) -> Part {
@@ -61,6 +66,7 @@ impl Tile {
             Watch => Part::Watch,
             Alarm => Part::Alarm,
             Breath => Part::Open(View::Breath),
+            Awake => Part::Open(View::Awake),
         }
     }
     pub fn of(part: Part) -> Option<Self> {
@@ -77,6 +83,7 @@ impl Tile {
             Watch => clocks::WATCH,
             Alarm => clocks::ALARM,
             Breath => grafik::care::BREEZE,
+            Awake => grafik::care::CUP,
         };
         sign(canvas, strokes, x, y, size, ink);
     }
@@ -159,8 +166,11 @@ pub struct Tiles {
 }
 
 impl Desktop {
+    fn first_tiles(&self) -> &'static [Tile] {
+        if self.work_on(self.dock.here).height() < LOW { FEW } else { FIRST }
+    }
     fn tiles(&self) -> Vec<Tile> {
-        let Some(names) = &self.start.memory.tiles else { return FIRST.to_vec() };
+        let Some(names) = &self.start.memory.tiles else { return self.first_tiles().to_vec() };
         let mut tiles: Vec<Tile> = Vec::new();
         for tile in names.iter().filter_map(|name| ALL.into_iter().find(|tile| tile.name() == name)) {
             if !tiles.contains(&tile) {
@@ -176,7 +186,7 @@ impl Desktop {
     fn change_tiles(&mut self, work: impl FnOnce(&mut Vec<Tile>)) {
         let (from, mut tiles) = (self.shown_tiles(), self.tiles());
         work(&mut tiles);
-        let names = (tiles != FIRST).then(|| tiles.iter().map(|tile| tile.name().into()).collect());
+        let names = (tiles != self.first_tiles()).then(|| tiles.iter().map(|tile| tile.name().into()).collect());
         self.change_memory(|memory| memory.tiles = names);
         if !self.is_calm() {
             self.tiles.glide = Some(Glide { from, since: time::now(), part: 0 });
@@ -259,6 +269,9 @@ impl Desktop {
             // Was auf einer Kachel liegt, kommt vor ihr.
             if tile == Network && self.net.has_switch() {
                 parts.push((Part::Net, switch(&place)));
+            }
+            if tile == Awake {
+                parts.push((Part::Cup, switch(&place)));
             }
             if let Some(count) = self.tiles.counts.timers.first().filter(|_| tile == Timer) {
                 parts.extend(count_parts(count, &place));
@@ -479,6 +492,7 @@ impl Desktop {
             Help => (true, "Einstellen".into()),
             Watch => (counts.watches, counts.watch.clone()),
             Breath => (true, "Eine Minute".into()),
+            Awake => self.energy.awake.as_ref().map_or((false, "Aus".into()), |awake| (true, awake.text.clone())),
             Alarm => (counts.alarm != "Aus", counts.alarm.clone()),
         }
     }
@@ -496,7 +510,7 @@ impl Desktop {
         }
         let (on, text) = self.tile_text(tile);
         let circle = Rect::sized(place.left + INNER, place.top + (place.height() - CIRCLE) / 2, CIRCLE, CIRCLE);
-        if tile == Network && chosen == Some(Part::Net) {
+        if matches!((tile, chosen), (Network, Some(Part::Net)) | (Awake, Some(Part::Cup))) {
             let place = switch(place);
             plate(canvas, &place, place.width() / 2, inks.hair);
         }

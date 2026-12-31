@@ -48,6 +48,8 @@ enum Do {
     CopyTime,
     Front(u32),
     CloseAll(Vec<u32>),
+    /// Dieses Fenster anheften oder lösen
+    Stay(u32),
     /// Stellt die Taskleiste um.
     Bar(u32),
     /// Drückt auf ein Symbol im Dock.
@@ -602,6 +604,8 @@ impl Desktop {
                     .filter(|w| w.process() == window.process() && w.has(VISIBLE) && w.has(CAPTION) && w.parent == 0 && !w.away).map(|w| w.id).collect() };
                 let text = if all.len() > 1 { "Alle Fenster schließen" } else { "Fenster schließen" };
                 items.push(Item { line: items.len() == count, ..item(text, Do::CloseAll(all)) });
+                items.insert(items.len() - 1, Item { line: items.len() - 1 == count, key: shortcuts::text(Act::Pin), mark: Some(window.pinned), ..item("Immer vorn", Do::Stay(id)) });
+                items.last_mut().into_iter().for_each(|item| item.line = false);
                 let place = self.slots().1.into_iter().find(|found| found.0 == id).map(|found| self.along(((found.1.left + found.1.right) / 2, (found.1.top + found.1.bottom) / 2)));
                 (items, place.or(Some(here)))
             }
@@ -901,6 +905,7 @@ impl Desktop {
                     Do::HideAll => self.toggle_windows(),
                     Do::CopyTime => clipboard::set_text(&bar::time_text(SystemTime::now().local(), false, self.dock.look.has(BAR_TWELVE))),
                     Do::Front(id) => self.restore(id),
+                    Do::Stay(id) => self.turn_pin(id),
                     Do::CloseAll(all) => all.into_iter().for_each(|id| self.close(id)),
                     Do::Bar(look) => {
                         self.set_bar(Look(look));

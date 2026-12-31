@@ -357,6 +357,13 @@ impl Desktop {
                 self.close_start();
                 run::order(start::IDEAS, "/festhalten");
             }
+            Act::Pin => {
+                self.close_popup();
+                self.close_start();
+                if self.find(self.active).is_some_and(Window::is_shown) {
+                    self.turn_pin(self.active);
+                }
+            }
             Act::Manage => self.toggle_manage(),
             Act::Files => self.open_from_keys(start::FILES),
             Act::Settings => self.open_from_keys(start::SETTINGS),

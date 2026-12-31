@@ -595,6 +595,10 @@ impl Desktop {
                 if self.camera.busy && window.capture == nt::window::CAPTURE_BLACK {
                     canvas.rounded(&window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 0);
                 }
+                // Angeheftet: ein Rand in der eigenen Farbe. Auf Aufnahmen gehört er nicht zum Fenster.
+                if window.pinned && !self.camera.busy {
+                    field(canvas, &window.frame, if window.is_round() { WINDOW_RADIUS } else { 0 }, 2, (grafik::accent(self.tint), 255), (0, 0));
+                }
             }
         }
         // Was gerade fliegt, sieht man auf Aufnahmen nicht, sonst wäre auch ein geschütztes Fenster darauf.

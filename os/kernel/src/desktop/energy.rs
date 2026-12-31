@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Bildschirm ausschalten und sperren, wenn lange niemand etwas tut, und die Ein/Aus-Taste.
+//! Bildschirm ausschalten und sperren, wenn lange niemand etwas tut, auf Wunsch wach bleiben, und die Ein/Aus-Taste.
 //!
 //! Entschieden wird nur in `rest`, vor und nach den Eingaben, nie beim Zeichnen. Solange der Bildschirm aus ist, zeichnet niemand:
 //! Im Speicher steht dann nur Schwarz, und nach dem Wecken entsteht das ganze Bild neu, bevor die Grafikkarte es zeigt.
@@ -25,8 +25,20 @@ impl Plan {
     }
 }
 
+/// „Wach bleiben“: Solange es gilt, geht der Bildschirm nicht aus, und gesperrt wird nur von Hand.
+#[derive(Clone, PartialEq)]
+pub struct Awake {
+    /// So viele Minuten waren gewählt, 0 = bis zum Ausschalten.
+    pub minutes: u32,
+    until: Option<u64>,
+    /// „Bis 14:30“ oder „An“
+    pub text: String,
+}
 pub struct Energy {
     pub plan: Plan,
+    pub awake: Option<Awake>,
+    /// Bis dahin blieb er zuletzt wach. Erst ab dann zählt die Zeit ohne Eingabe.
+    kept: u64,
     pub button: u32,
     /// Letzte Eingabe
     touched: u64,
@@ -42,7 +54,7 @@ pub struct Energy {
 }
 impl Energy {
     pub fn new() -> Self {
-        Energy { plan: Plan::FIRST, button: BUTTON_ASK, touched: time::now(), typed: 0, scrolled: 0, dark: false, keys: [0; 4], buttons: 0, before: 0 }
+        Energy { plan: Plan::FIRST, awake: None, kept: 0, button: BUTTON_ASK, touched: time::now(), typed: 0, scrolled: 0, dark: false, keys: [0; 4], buttons: 0, before: 0 }
     }
 }
 
@@ -128,6 +140,21 @@ impl Desktop {
         self.energy.plan = plan;
         self.energy.touched = time::now();
     }
+    /// Bleibt so viele Minuten wach, mit 0 bis zum Ausschalten. `None` = nicht mehr
+    pub fn stay_awake(&mut self, minutes: Option<u32>) {
+        let now = time::now();
+        // Das Zeichen in der Leiste kommt oder geht, die anderen rücken.
+        self.damage_taskbar();
+        self.energy.kept = now;
+        self.energy.awake = minutes.map(|minutes| {
+            let until = SystemTime((self.second + u64::from(minutes) * 60) * 10_000_000).local();
+            let text = if minutes == 0 { "An".into() } else { alloc::format!("Bis {}", bar::time_text(until, false, self.dock.look.has(nt::option::BAR_TWELVE))) };
+            Awake { minutes, until: (minutes > 0).then(|| now + u64::from(minutes) * MINUTE), text }
+        });
+        self.damage_taskbar();
+        self.fit_control();
+        self.look();
+    }
     /// Dieses Programm zeigt etwas oder hat es bis eben getan. Nur was hier auch zu sehen ist, zählt.
     fn watched(&mut self, desk: Option<&Desk>, program: &Program) {
         if !self.energy.dark && self.energy.plan.0 & ENERGY_VIDEOS != 0 && desk.is_some_and(|desk| self.is_shown(desk, program)) {
@@ -140,14 +167,27 @@ impl Desktop {
             && WISHES.lock().iter().any(|wish| wish.flags & ES_DISPLAY_REQUIRED != 0 && wish.desk.as_ref().is_some_and(|desk| self.is_shown(desk, &wish.program))) {
             self.energy.touched = now;
         }
-        let [dark, lock] = self.energy.plan.waits().map(|wait| wait.map(|wait| self.energy.touched + wait));
+        let until = match self.energy.awake.as_ref().map(|awake| awake.until) {
+            Some(Some(until)) if until <= now => {
+                self.stay_awake(None);
+                self.energy.kept = until;
+                None
+            }
+            Some(until) => {
+                self.energy.kept = now;
+                until
+            }
+            None => None,
+        };
+        let from = self.energy.touched.max(self.energy.kept);
+        let [dark, lock] = self.energy.plan.waits().map(|wait| wait.map(|wait| from + wait));
         if self.lock.is_none() && lock.is_some_and(|at| at <= now) {
             self.lock(true);
         }
         if !self.energy.dark && dark.is_some_and(|at| at <= now) {
             self.darken();
         }
-        [dark.filter(|_| !self.energy.dark), lock.filter(|_| self.lock.is_none())].into_iter().flatten().filter(|&at| at > now).min()
+        [dark.filter(|_| !self.energy.dark), lock.filter(|_| self.lock.is_none()), until].into_iter().flatten().filter(|&at| at > now).min()
     }
     fn darken(&mut self) {
         self.energy.dark = true;
@@ -246,6 +286,8 @@ pub fn test() {
     let black = |d: &Desktop| (0..d.image.bounds().bottom).all(|y| d.image.read(y).iter().all(|&pixel| pixel & 0xff_ffff == 0));
     with(|d| {
         let (plan, button, now) = (d.energy.plan, d.energy.button, time::now());
+        d.stay_awake(None);
+        d.energy.kept = 0;
         assert!(d.lock.is_none() && d.ask.is_none() && !d.is_dark());
         assert!(d.rest(now + 1000 * MINUTE).is_none() && !d.is_dark(), "Ohne Frist geschieht nichts");
         // Nur der Bildschirm. Danach sieht niemand mehr nach.
@@ -274,6 +316,24 @@ pub fn test() {
         assert!(d.wakes_by_mouse(click(still, 0)).is_some_and(|event| event.buttons == 0));
         assert!(d.wakes_by_mouse(click(still, 1)).is_some_and(|event| event.buttons == 1));
         d.wakes_by_mouse(click(still, 0));
+
+        // Wach bleiben: Erst danach zählt die Zeit wieder, und die letzte Eingabe bleibt, wann sie war.
+        d.set_plan(Plan(1 | 2 * ENERGY_LOCK_ONE));
+        let (long, clock) = (d.sound_long(), time::now());
+        d.stay_awake(Some(30));
+        assert!(d.sound_long() > long && d.energy.awake.as_ref().is_some_and(|awake| awake.text.starts_with("Bis ")));
+        let (touched, until) = (d.energy.touched, d.energy.awake.as_ref().unwrap().until.unwrap());
+        assert!(until >= clock + 30 * MINUTE && d.rest(until - 1).is_some() && !d.is_dark() && d.lock.is_none() && d.energy.touched == touched);
+        assert!(d.rest(until) == Some(until + MINUTE) && !d.is_dark() && d.energy.awake.is_none() && d.sound_long() == long);
+        d.stay_awake(Some(0));
+        d.rest(until + 900 * MINUTE);
+        assert!(!d.is_dark() && d.lock.is_none() && d.energy.awake.as_ref().is_some_and(|awake| awake.text == "An"));
+        // Von Hand ausschalten geht trotzdem, und die nächste Taste weckt.
+        d.darken();
+        assert!(d.is_dark());
+        d.wake();
+        d.stay_awake(None);
+        d.energy.kept = 0;
 
         // Erst dunkel, dann gesperrt. Beim Wecken steht nichts vom Schreibtisch im Bild, bevor das Sperrbild da ist.
         d.set_plan(Plan(1 | 2 * ENERGY_LOCK_ONE));

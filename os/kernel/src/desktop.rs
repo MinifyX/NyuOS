@@ -226,12 +226,16 @@ struct Window {
     sheet: Option<backdrop::Sheet>,
     /// Wie es auf Aufnahmen erscheint, siehe `CAPTURE_SHOWN`
     capture: u32,
-    /// Bleibt vor allen anderen.
+    /// Bleibt vor allen anderen, weil das Programm es will oder der Benutzer es angeheftet hat.
     front: bool,
+    pinned: bool,
     /// Leer, solange ein verstecktes Fenster keines braucht. Viele Programme halten Dialoge bereit, die keiner öffnet.
     image: Surface,
 }
 impl Window {
+    fn is_on_top(&self) -> bool {
+        self.front || self.pinned
+    }
     fn has(&self, flag: u32) -> bool {
         self.style & flag != 0
     }
@@ -960,7 +964,7 @@ impl Desktop {
         }
         let id = self.next;
         self.next = self.next.wrapping_add(1);
-        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, capture: nt::window::CAPTURE_SHOWN, front: false, image });
+        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, alert: false, sheet: None, capture: nt::window::CAPTURE_SHOWN, front: false, pinned: false, image });
         self.settle_front(id);
         Ok(id)
     }
