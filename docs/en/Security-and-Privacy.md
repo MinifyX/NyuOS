@@ -69,10 +69,11 @@ The history with Start + V only lives in memory and is gone after signing out. E
 
 NyuOS does not watch you and does not send any usage data. You do not need an online account.
 
-NyuOS only fetches two things from the network on its own:
+NyuOS only fetches three things from the network on its own:
 
 - **The time.** It asks securely first, so that nobody can change the answer on the way.
 - **Lists of revoked certificates**, when a program or a website identifies itself with one. That way a stolen identity gets noticed. Only if there is no list, NyuOS asks the issuer about exactly this certificate.
+- **Microsoft's lists of trusted and blocked issuers.** They are signed by Microsoft, and NyuOS checks that. The request says nothing about you.
 
 The calculator fetches exchange rates from the European Central Bank, once a day at most and only when you convert currencies. Your amount stays on the PC.
 

@@ -69,10 +69,11 @@ Der Verlauf mit Start + V steht nur im Arbeitsspeicher und ist nach dem Abmelden
 
 NyuOS beobachtet dich nicht und schickt keine Nutzungsdaten weg. Ein Konto im Internet brauchst du nicht.
 
-Von selbst holt NyuOS nur zwei Dinge aus dem Netz:
+Von selbst holt NyuOS nur drei Dinge aus dem Netz:
 
 - **Die Uhrzeit.** Dabei fragt es zuerst gesichert, damit niemand unterwegs die Antwort ändern kann.
 - **Listen zurückgezogener Zertifikate**, wenn ein Programm oder eine Webseite sich mit einem ausweist. So fällt ein gestohlener Ausweis auf. Nur wenn es keine Liste gibt, fragt NyuOS den Aussteller nach genau diesem Zertifikat.
+- **Die Listen vertrauenswürdiger und gesperrter Aussteller von Microsoft.** Sie sind von Microsoft unterschrieben, und NyuOS prüft das. Über dich verrät die Anfrage nichts.
 
 Der Rechner holt Währungskurse von der Europäischen Zentralbank, höchstens einmal am Tag und nur, wenn du Währungen umrechnest. Dein Betrag bleibt auf dem PC.
 
