@@ -523,6 +523,8 @@ pub enum Style {
     Usual(bool),
     /// Ohne alles, vor allen anderen und genau hier
     Bare(Rect),
+    /// Ein kleines Feld mit runden Ecken vor allen anderen, genau hier. Mit ihm endet das Programm.
+    Card(Rect),
     /// Mit Rand, aber ohne eigenen Platz in der Leiste, über diesem Fenster und genau hier
     Over(u64, Rect),
 }
@@ -547,6 +549,8 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
         }
         // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP
         Style::Bare(place) => (place, (0x88, 0x8000_0000), false),
+        // WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_CAPTION: Damit hat es Ecken und Schatten wie jedes Fenster.
+        Style::Card(place) => (place, (0x88, 0xc0_0000), true),
         // WS_EX_TOOLWINDOW, WS_CAPTION mit WS_SYSMENU und WS_THICKFRAME
         Style::Over(_, place) => (place, (0x80, 0xcc_0000), false),
     };
@@ -556,7 +560,7 @@ pub unsafe fn open(setup: &Setup, host: Host, style: Style, mut program: Box<dyn
     }
     program.set_time(GetTickCount64() as u64);
     program.start(line);
-    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: false }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, before: None, busy: false };
+    let frame = Frame { program, host, shape: Shape { size: setup.size, least: setup.least, above: matches!(style, Style::Card(_)) }, cache: TextCache::new(), surface: Surface::default(), pixels: Vec::new(), front: true, tracking: false, half: None, last, before: None, busy: false };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(frame)) as i64);
     if setup.drops {
         DragAcceptFiles(window, 1);

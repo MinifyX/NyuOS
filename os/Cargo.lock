@@ -397,6 +397,30 @@ name = "http"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "ideen"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bildblatt",
+ "blatt",
+ "bridge",
+ "client",
+ "grafik",
+ "gui",
+ "ideenblatt",
+ "nt",
+ "rahmen",
+]
+
+[[package]]
+name = "ideenblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+]
+
+[[package]]
 name = "imm32"
 version = "26.12.0-vorschau"
 dependencies = [
