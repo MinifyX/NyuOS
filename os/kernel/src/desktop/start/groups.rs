@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Kategorien im Startmenü. Was der Benutzer wählt, gilt immer, siehe `memory`. Sonst zählt eine kleine Liste bekannter Programme,
 //! danach, was das Programm über sich sagt, und was dann noch übrig ist, steht unter „Weitere“.
-use super::{format, String};
+use super::String;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Group {
@@ -32,7 +32,7 @@ const KNOWN: [(&str, Group, &str); 97] = [
     ("rechner", Group::Office, "Rechnen, Umrechnen und Gehalt"),
     ("bildschirmfoto", Group::Office, "Aufnehmen, zeichnen und messen"),
     ("malen", Group::Office, "Malen mit Pinseln und Ebenen"),
-    ("ideen", Group::Office, "Zettel, Aufgaben und Skizzen"),
+    ("spark", Group::Office, "Zettel, Aufgaben und Skizzen"),
     ("automationen", Group::System, "Abläufe bauen, die von selbst laufen"),
     ("fotos", Group::Media, "Bilder, Alben und Bearbeiten"),
     ("bildgröße", Group::Media, "Bilder kleiner oder größer machen"),
@@ -122,38 +122,34 @@ const KNOWN: [(&str, Group, &str); 97] = [
     ("x64dbg", Group::Coding, "Fehler suchen"),
     ("windbg*", Group::Coding, "Fehler suchen"),
 ];
-/// So heißen unsere Programme anderswo: Name hier, Namen unter Windows, Namen auf dem Mac. Der erste, der zur Suche passt, steht dann darunter.
+/// Unter welchen Namen man unsere Programme sucht, weil sie anderswo so heißen. Sie sind nur Suchbegriffe, zu sehen sind sie nirgends.
 /// Jedes neue eigene Programm mit einem Gegenstück gehört hier hinein.
-const ELSEWHERE: [(&str, &[&str], &[&str]); 15] = [
-    ("systemmonitor", &["Task-Manager", "Taskmanager", "Ressourcenmonitor", "Leistungsüberwachung"], &["Aktivitätsanzeige", "Activity Monitor"]),
-    ("dateien", &["Explorer", "Datei-Explorer", "File Explorer"], &["Finder"]),
-    ("einstellungen", &["Systemsteuerung", "Control Panel", "Settings"], &["Systemeinstellungen", "System Settings"]),
-    ("speicherplatz", &["Datenträgerbereinigung", "Disk Cleanup"], &[]),
-    ("editor", &["Notepad"], &["TextEdit"]),
-    ("rechner", &["Taschenrechner", "Calculator"], &[]),
-    ("bildschirmfoto", &["Snipping Tool", "Ausschneiden und skizzieren"], &["Screenshot"]),
-    ("malen", &["Paint", "MS Paint"], &[]),
-    ("ideen", &["Kurznotizen", "Sticky Notes", "Whiteboard"], &["Freeform", "Notizen"]),
-    ("automationen", &["Power Automate"], &["Kurzbefehle", "Automator"]),
-    ("player", &["Medienwiedergabe", "Windows Media Player", "Media Player"], &["QuickTime"]),
-    ("admin center", &["Computerverwaltung", "Computer Management", "Verwaltungskonsole", "MMC"], &[]),
-    ("uhr", &["Alarm und Uhr"], &[]),
-    ("wohlbefinden", &[], &["Bildschirmzeit", "Screen Time"]),
-    ("konsole", &["Eingabeaufforderung", "Command Prompt", "Windows Terminal", "cmd"], &["Terminal"]),
+const ELSEWHERE: [(&str, &[&str]); 15] = [
+    ("systemmonitor", &["Task-Manager", "Taskmanager", "Ressourcenmonitor", "Leistungsüberwachung", "Aktivitätsanzeige", "Activity Monitor"]),
+    ("dateien", &["Explorer", "Datei-Explorer", "File Explorer", "Finder"]),
+    ("einstellungen", &["Systemsteuerung", "Control Panel", "Settings", "Systemeinstellungen", "System Settings"]),
+    ("speicherplatz", &["Datenträgerbereinigung", "Disk Cleanup"]),
+    ("editor", &["Notepad", "TextEdit"]),
+    ("rechner", &["Taschenrechner", "Calculator"]),
+    ("bildschirmfoto", &["Snipping Tool", "Ausschneiden und skizzieren", "Screenshot"]),
+    ("malen", &["Paint", "MS Paint"]),
+    ("spark", &["Ideen", "Canvas", "Notizen", "Kurznotizen", "Sticky Notes", "Whiteboard", "Pinnwand", "Ideenfläche", "Freeform"]),
+    ("automationen", &["Power Automate", "Kurzbefehle", "Automator"]),
+    ("player", &["Medienwiedergabe", "Windows Media Player", "Media Player", "QuickTime"]),
+    ("admin center", &["Computerverwaltung", "Computer Management", "Verwaltungskonsole", "MMC"]),
+    ("uhr", &["Alarm und Uhr"]),
+    ("wohlbefinden", &["Bildschirmzeit", "Screen Time"]),
+    ("konsole", &["Eingabeaufforderung", "Command Prompt", "Windows Terminal", "cmd", "Terminal"]),
 ];
 /// Ohne Bindestriche, damit auch „Task Manager“ passt
 fn loose(text: &str) -> String {
     text.to_lowercase().replace('-', " ")
 }
-/// Wie das Programm anderswo heißt, wenn die Suche einen dieser Namen meint. Gesucht wird nur ab dem Anfang eines Worts.
-pub fn elsewhere(name: &str, query: &str) -> Option<String> {
+/// Meint die Suche dieses Programm unter einem anderen Namen? Gesucht wird nur ab dem Anfang eines Worts. Angezeigt wird der andere Name nie.
+pub fn elsewhere(name: &str, query: &str) -> bool {
     let query = loose(query);
-    if query.chars().count() < super::SHORT {
-        return None;
-    }
-    let (_, windows, mac) = ELSEWHERE.iter().find(|known| known.0 == name.to_lowercase())?;
-    let find = |all: &'static [&'static str]| all.iter().find(|one| super::rank(&loose(one), &query).is_some_and(|rank| rank < 2));
-    find(windows).map(|one| format!("Heißt unter Windows {}", one.strip_prefix("Windows ").unwrap_or(one))).or_else(|| find(mac).map(|one| format!("Heißt auf dem Mac {one}")))
+    query.chars().count() >= super::SHORT
+        && ELSEWHERE.iter().find(|known| known.0 == name.to_lowercase()).is_some_and(|known| known.1.iter().any(|one| super::rank(&loose(one), &query).is_some_and(|rank| rank < 2)))
 }
 /// Ganze Wörter aus der Beschreibung eines Programms
 const HINTS: [(Group, &[&str]); 5] = [
@@ -182,10 +178,9 @@ pub fn guess(file: &str, about: &str) -> (Group, &'static str) {
 
 #[cfg(feature = "selftest")]
 pub fn test() {
-    for (name, query, wanted) in [("Systemmonitor", "task-manager", Some("Heißt unter Windows Task-Manager")), ("Systemmonitor", "task man", Some("Heißt unter Windows Task-Manager")),
-        ("Systemmonitor", "taskmanager", Some("Heißt unter Windows Taskmanager")), ("Dateien", "finder", Some("Heißt auf dem Mac Finder")), ("Malen", "paint", Some("Heißt unter Windows Paint")),
-        ("Player", "media", Some("Heißt unter Windows Media Player")), ("Malen", "pa", None), ("Malen", "aint", None), ("Fremdes", "paint", None), ("Dateien", "", None)] {
-        assert_eq!(elsewhere(name, query).as_deref(), wanted, "{name}, {query}");
+    for (name, query, wanted) in [("Systemmonitor", "task-manager", true), ("Systemmonitor", "task man", true), ("Systemmonitor", "taskmanager", true), ("Dateien", "finder", true), ("Malen", "paint", true),
+        ("Player", "media", true), ("Spark", "ideen", true), ("Spark", "canvas", true), ("Spark", "notiz", true), ("Malen", "pa", false), ("Malen", "aint", false), ("Fremdes", "paint", false), ("Dateien", "", false)] {
+        assert_eq!(elsewhere(name, query), wanted, "{name}, {query}");
     }
     assert!(ALL.into_iter().all(|group| Group::of(group.name()) == Some(group)) && Group::of("Spiele").is_none());
     for (file, about, wanted) in [("Notepad++", "", (Group::Office, "Text und Code")), ("SumatraPDF-3.5", "", (Group::Office, "Dokumente ansehen")), ("fenster", "", (Group::Other, "")),

@@ -134,7 +134,7 @@ pub const MONITOR: &str = r"C:\Programme\Systemmonitor.exe";
 pub const FILES: &str = r"C:\Programme\Dateien.exe";
 /// Mit `/bereich`, `/bildschirm` oder `/fenster` nimmt es gleich auf.
 pub const SHOT: &str = r"C:\Programme\Bildschirmfoto.exe";
-pub const IDEAS: &str = r"C:\Programme\Ideen.exe";
+pub const IDEAS: &str = r"C:\Programme\Spark.exe";
 pub const CLOCK: &str = r"C:\Programme\Uhr.exe";
 pub const CARE: &str = r"C:\Programme\Wohlbefinden.exe";
 /// Öffnet dieses Programm, was der Benutzer anklickt? `oeffnen.exe` nicht, es startet auch, was beim Anmelden mitstartet.
@@ -502,7 +502,7 @@ impl Start {
         let query = self.query.with(|query| query.trim().to_lowercase());
         let mut found: Vec<(u8, usize)> = self.sorted(|_| true).into_iter().filter_map(|at| {
             let entry = &self.entries[at];
-            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query).map(|_| 3))?, at))
+            Some(([&entry.name, &entry.file].into_iter().filter_map(|name| rank(name, &query)).min().or_else(|| groups::elsewhere(&entry.name, &query).then_some(3))?, at))
         }).collect();
         if found.iter().any(|&(_, at)| !self.entries[at].helper) {
             found.retain(|&(_, at)| !self.entries[at].helper);
@@ -510,12 +510,9 @@ impl Start {
         found.sort_by_key(|found| found.0);
         found.into_iter().map(|found| found.1).collect()
     }
-    /// Was in der Suche unter einem Programm steht. Passt nur sein Name von anderswo, steht dieser da, sonst wundert man sich über den Treffer.
-    fn hint(&self, at: usize) -> String {
-        let (entry, query) = (&self.entries[at], self.query.with(|query| query.trim().to_lowercase()));
-        let own = [&entry.name, &entry.file].into_iter().any(|name| rank(name, &query).is_some());
-        let other = (!own).then(|| groups::elsewhere(&entry.name, &query)).flatten();
-        other.unwrap_or_else(|| if entry.about.is_empty() { "Programm".into() } else { entry.about.clone() })
+    /// Was in der Suche unter einem Programm steht: was es macht
+    fn hint(&self, at: usize) -> &str {
+        Some(self.entries[at].about.as_str()).filter(|about| !about.is_empty()).unwrap_or("Programm")
     }
     /// Name eines Programms zu seinem Pfad, die Konsole hat keinen
     pub fn name_of(&self, path: &str) -> String {

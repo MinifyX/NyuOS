@@ -228,7 +228,7 @@ fn turn(angle: i64) -> (i64, i64) {
     let x = angle * 205_887 / 1800;
     (x - ((x * x >> 16) * x >> 16) / 6, 65536 - (x * x >> 16) / 2)
 }
-/// Was beim Ziehen am Zeiger hängt: vorn die angefasste Datei, dahinter bis zu zwei weitere, dazu die Anzahl. Liefert auch die Ecke ab dem
+/// Was beim Ziehen am Zeiger hängt: ein herausgezogener Tab oder vorn die angefasste Datei, dahinter bis zu zwei weitere, dazu die Anzahl. Liefert auch die Ecke ab dem
 /// Zeiger in echten Punkten. `tilt` in Zehntelgrad kommt von der Bewegung.
 pub fn stack(app: &mut App, note: &str, tilt: i64) -> (Layer, (i32, i32)) {
     let scale = scale();
@@ -236,9 +236,14 @@ pub fn stack(app: &mut App, note: &str, tilt: i64) -> (Layer, (i32, i32)) {
     let fine = Scale::new(2 * scale.percent());
     let mut cache = core::mem::take(&mut app.cache);
     let pane = app.pane();
+    let tab = app.shift.pulled().then_some(&pane.place);
     let front = pane.at(pane.cursor).filter(|entry| entry.selected).or(pane.selected().next());
-    let count = pane.selected().count();
-    let behind: Vec<&Entry> = pane.selected().filter(|entry| front.is_none_or(|front| front.path != entry.path)).take(2).collect();
+    let count = if tab.is_some() { 1 } else { pane.selected().count() };
+    let face = match (tab, front) {
+        (Some(place), _) => Some((place.title(), Layer::draw(32, 32, fine, |canvas| crate::view::sign_of(canvas, place, 1, 1, 30)))),
+        (_, front) => front.map(|entry| (entry.title(), icon(app, entry, 30, fine))),
+    };
+    let behind: Vec<&Entry> = pane.selected().filter(|entry| front.is_none_or(|front| front.path != entry.path)).take(if tab.is_some() { 0 } else { 2 }).collect();
     let mut all = Layer::new(scale.to(STACK.0), scale.to(STACK.1));
     let mut lay = |card: Layer, (x, y): (i64, i64), angle: i64| {
         let ((sin, cos), (own_sin, own_cos)) = (turn(tilt - 20), turn(angle));
@@ -269,14 +274,14 @@ pub fn stack(app: &mut App, note: &str, tilt: i64) -> (Layer, (i32, i32)) {
         card.over(&icon(app, entry, 20, fine), fine.to(PAD + 12), fine.to(PAD + 4));
         lay(card, place, angle);
     }
-    if let Some(entry) = front {
+    if let Some((title, sign)) = face {
         let mut card = Layer::draw(width, height, fine, |canvas| {
             blank(canvas, SURFACE);
             let top = PAD + if note.is_empty() { 17 } else { 9 };
-            canvas.text_within(&mut cache, &BOLD, SMALL_SIZE, PAD + 53, top + (17 - BOLD.line(SMALL_SIZE)) / 2, CARD.0 - 66, &entry.title(), ui::washed(INK));
+            canvas.text_within(&mut cache, &BOLD, SMALL_SIZE, PAD + 53, top + (17 - BOLD.line(SMALL_SIZE)) / 2, CARD.0 - 66, &title, ui::washed(INK));
             canvas.text_within(&mut cache, &NORMAL, 12, PAD + 53, PAD + 26 + (17 - NORMAL.line(12)) / 2, CARD.0 - 66, note, ui::washed(MUTED));
         });
-        card.over(&icon(app, entry, 30, fine), fine.to(PAD + 11), fine.to(PAD + 10));
+        card.over(&sign, fine.to(PAD + 11), fine.to(PAD + 10));
         if count > 1 {
             let text = format!("{count}");
             let wide = (BOLD.width(&text, SMALL_SIZE) + 14).max(24);

@@ -524,7 +524,7 @@ def build(selftest=False, measure=False):
     folder = cargo("malen", "x86_64-pc-windows-msvc")
     files |= {name: (folder / "malen.exe").read_bytes() for name in ("Programme/Malen.exe", "Windows/System32/mspaint.exe", "Windows/SysWOW64/mspaint.exe")}
     folder = cargo("ideen", "x86_64-pc-windows-msvc")
-    files["Programme/Ideen.exe"] = (folder / "ideen.exe").read_bytes()
+    files["Programme/Spark.exe"] = (folder / "ideen.exe").read_bytes()
     folder = cargo("automationen", "x86_64-pc-windows-msvc")
     files["Programme/Automationen.exe"] = (folder / "automationen.exe").read_bytes()
     folder = cargo("player", "x86_64-pc-windows-msvc")

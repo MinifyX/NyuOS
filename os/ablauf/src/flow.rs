@@ -262,7 +262,7 @@ impl Flow {
                 Kind::Command => format!("Diesen Befehl ausführen: {}", node.get("Befehl")),
                 Kind::Web => format!("„{}“ abfragen", host(node.get("Adresse")).unwrap_or("")),
                 Kind::Notify => "Mitteilungen zeigen".into(),
-                Kind::Note => "Zettel in „Ideen“ ablegen".into(),
+                Kind::Note => "Zettel in „Spark“ ablegen".into(),
                 _ => continue,
             };
             if !all.contains(&text) {

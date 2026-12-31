@@ -18,7 +18,7 @@ Rechner | 0.1 | windows/rechner rechenblatt rechenwerk blatt
 Bildgröße | 0.1 | windows/bildgroesse groessenblatt groesse
 Bildschirmfoto | 0.2 | windows/bildschirmfoto bildblatt kernel/src/desktop/capture.rs
 Malen | 0.1 | windows/malen malblatt
-Ideen | 0.1 | windows/ideen ideenblatt
+Spark | 0.1 | windows/ideen ideenblatt
 Automationen | 0.1 | windows/automationen ablaufblatt ablauf
 Player | 0.1 | windows/player klangblatt tonleser
 Uhr | 0.1 | windows/uhr uhrwerk zifferblatt

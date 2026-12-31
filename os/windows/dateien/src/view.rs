@@ -143,6 +143,18 @@ pub struct Layout {
     pub job: Option<Rect>,
 }
 
+/// Das Zeichen eines Orts, so steht es auf dem Tab.
+pub fn sign_of(canvas: &mut grafik::Canvas, place: &Place, x: i32, y: i32, side: i32) {
+    match place {
+        Place::Start => art::lines(canvas, art::HOME, x, y, side, ui::washed(0x2f8fe0)),
+        Place::Bin => art::lines(canvas, art::BIN, x, y, side, ui::washed(ACCENT)),
+        Place::Network => art::lines(canvas, net::NET, x, y, side, ui::washed(net::COLOR)),
+        Place::Tagged(_) => art::lines(canvas, labels::SIGN, x, y, side, ui::washed(INK)),
+        Place::Folder(path) if parent(path).is_none() && disk::is_far(path) => art::lines(canvas, net::NAS, x, y, side, ui::washed(net::COLOR)),
+        Place::Folder(path) if parent(path).is_none() => art::lines(canvas, art::DRIVE, x, y, side, ui::washed(0x2f8fe0)),
+        Place::Folder(_) => art::draw(canvas, art::Kind::Folder, x, y, side, ui::tint()),
+    }
+}
 impl App {
     pub fn layout(&self, client: Rect) -> Layout {
         let mut bottom = client.bottom - STATUS;
@@ -319,7 +331,7 @@ impl App {
         };
         let washed = |colors: Colors| Colors { back: ui::washed(colors.back), front: ui::washed(colors.front), ink: ui::washed(colors.ink), text: colors.text.map(ui::washed),
             muted: ui::washed(colors.muted), line: ui::washed(colors.line), hover: ui::washed(colors.hover) };
-        let state = tabs::State { colors: washed(Colors { back: TAB_BACK, front: FRAME, ..tabs::LIGHT }), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(),
+        let state = tabs::State { colors: washed(Colors { back: TAB_BACK, front: FRAME, ..tabs::LIGHT }), active: self.front, maximized: self.maximized, pressed: self.pressed.is_some(), shift: &self.shift,
             hot: strip.parts().map(|one| one.1).find(|&part| over == Some(action(part))) };
         // Wo ein Auftrag läuft, steht er statt des Ordners im Tab.
         let job = |tab: &Tab| self.job.as_ref().filter(|job| tab.panes.iter().any(|pane| pane.id == job.pane));
@@ -330,13 +342,7 @@ impl App {
                 let tab = &self.tabs[at];
                 match &tab.panes[tab.active].place {
                     _ if job(tab).is_some() => grafik::loading(canvas, x, y, 18, ui::washed(INK), unsafe { client::kernel32::GetTickCount64() }),
-                    Place::Start => art::lines(canvas, art::HOME, x, y, 18, ui::washed(0x2f8fe0)),
-                    Place::Bin => art::lines(canvas, art::BIN, x, y, 18, ui::washed(ACCENT)),
-                    Place::Network => art::lines(canvas, net::NET, x, y, 18, ui::washed(net::COLOR)),
-                    Place::Tagged(_) => art::lines(canvas, labels::SIGN, x, y, 18, ui::washed(INK)),
-                    Place::Folder(path) if parent(path).is_none() && disk::is_far(path) => art::lines(canvas, net::NAS, x, y, 18, ui::washed(net::COLOR)),
-                    Place::Folder(path) if parent(path).is_none() => art::lines(canvas, art::DRIVE, x, y, 18, ui::washed(0x2f8fe0)),
-                    Place::Folder(_) => art::draw(canvas, art::Kind::Folder, x, y, 18, ui::tint()),
+                    place => sign_of(canvas, place, x, y, 18),
                 }
             });
         });
