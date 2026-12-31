@@ -114,6 +114,7 @@ mod music;
 mod setups;
 mod webview;
 mod borrowed;
+mod embedded;
 mod pakete;
 mod named;
 mod ground;
@@ -303,6 +304,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if mode.starts_with("desk-kind") {
         return desktops::child(mode);
     }
+    if let Some(rest) = mode.strip_prefix("gast ") {
+        return embedded::child(rest);
+    }
     if let Some(rest) = mode.strip_prefix("nachbar ") {
         return borrowed::child(rest);
     }
@@ -448,6 +452,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&webview::run(), include_str!("webview.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
             borrowed::near();
+            same(&embedded::run(), include_str!("embedded.txt"));
             same(&music::run(), include_str!("music.txt"));
             setups::dropped();
             same(&named::run(), include_str!("named.txt"));

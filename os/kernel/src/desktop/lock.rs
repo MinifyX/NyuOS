@@ -621,6 +621,9 @@ impl Desktop {
         for at in 0..self.windows.len() {
             self.windows[at].away = self.windows[at].owner.as_ref().is_some_and(|owner| self.hides(owner));
         }
+        for at in 0..self.windows.len() {
+            self.take_guests_along(self.windows[at].id);
+        }
         // Die Konsole bleibt zu, bis er sie öffnet.
         self.windows.iter_mut().filter(|w| w.owner.is_none()).for_each(|w| w.style &= !(VISIBLE | MINIMIZED));
         self.drop_messages();
@@ -2037,7 +2040,7 @@ pub fn test(half: Option<u32>) {
     };
     // Zwei Fenster von Programmen dieses Benutzers
     let queue = Arc::new(Queue::new());
-    let owner = Owner { thread: 0xffff_fff1, process: 0xffff_fff1, queue, program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: 0xffff_fff1, process: 0xffff_fff1, queue, program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let style = CAPTION | CLOSABLE | VISIBLE;
     let made = [100, 200].map(|x| create(owner.clone(), 0, "Test".into(), [x, 100, 300, 200], style, 0).unwrap());
     // Was der Wechsel des Benutzers ändert, gilt nach dem Test wieder wie vorher.

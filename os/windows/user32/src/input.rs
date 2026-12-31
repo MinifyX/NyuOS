@@ -181,6 +181,11 @@ pub unsafe extern "system" fn SetFocus(window: u64) -> u64 {
         if let Some((root, _)) = state.root(window) {
             state.windows.get_mut(&root).unwrap().focus = window;
         }
+        // Mit einem Gast im selben äußeren Fenster geht die Tastatur zwischen zwei Prozessen hin und her.
+        let outer = state.root(window).map(|(root, _)| &state.windows[&root]);
+        if let Some(outer) = outer.filter(|outer| outer.home != 0 || !state.guests.is_empty()) {
+            NyuGiveKeys(outer.kernel);
+        }
         core::mem::replace(&mut state.queue().focus, window)
     };
     if old != window {
@@ -193,6 +198,20 @@ pub unsafe extern "system" fn SetFocus(window: u64) -> u64 {
         }
     }
     old
+}
+/// Ein anderer Prozess im selben äußeren Fenster hat jetzt die Tastatur.
+pub unsafe fn lose_focus() {
+    let old = {
+        let mut state = state();
+        let old = core::mem::take(&mut state.queue().focus);
+        if let Some((root, _)) = state.root(old) {
+            state.windows.get_mut(&root).unwrap().focus = 0;
+        }
+        old
+    };
+    if old != 0 {
+        send(old, WM_KILLFOCUS, 0, 0);
+    }
 }
 #[bridge::export]
 pub extern "system" fn GetCapture() -> u64 {
@@ -241,7 +260,12 @@ pub unsafe extern "system" fn TrackMouseEvent(track: *const Track) -> i32 {
 }
 
 unsafe fn shift(window: u64, points: *mut Point, count: usize, sign: i32) -> Option<(i32, i32)> {
-    let corner = if window == 0 || window == window::GetDesktopWindow() { (0, 0) } else { state().on_screen(window)? };
+    let own = state().on_screen(window);
+    let corner = match own {
+        _ if window == 0 || window == window::GetDesktopWindow() => (0, 0),
+        Some(corner) => corner,
+        None => window::elsewhere(window).map(|(_, inner, ..)| (inner.left, inner.top))?,
+    };
     for i in 0..count {
         let point = points.add(i);
         point.write(Point { x: (*point).x + sign * corner.0, y: (*point).y + sign * corner.1 });

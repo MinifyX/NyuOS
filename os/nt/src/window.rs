@@ -41,6 +41,15 @@ pub const EVENT_LETTER: u32 = 0x8000_0006;
 /// Steht in `info` von `NyuTakeData` beim Fenster dabei, wenn es Dateien sind. Dann ist `first` die Stelle auf dem
 /// Bildschirm und `second` das Erlaubte.
 pub const LETTER_FILES: u64 = 1 << 32;
+/// Ebenso, wenn es von `NyuAskWindow` kommt. Dann ist `first` das `what`.
+pub const LETTER_ASKS: u64 = 1 << 33;
+/// Das Elternfenster dieses eingehängten Fensters gibt es nicht mehr, also geht auch es.
+pub const EVENT_ORPHAN: u32 = 0x8000_0009;
+/// Die Tasten bekommt jetzt ein anderer Prozess im selben äußeren Fenster.
+pub const EVENT_UNFOCUS: u32 = 0x8000_000a;
+/// Für `NyuEmbedWindow`: Es liegt wieder für sich, oder sein Elternfenster ist verschwunden.
+pub const EMBED_FREE: u64 = 0;
+pub const EMBED_GONE: u64 = 1;
 /// Ergebnis von `NyuQueryDrop`: über einem eigenen Fenster, über einem, das Dateien nimmt, sonst irgendwo
 pub const DROP_OWN: u32 = 0;
 pub const DROP_TAKES: u32 = 1;

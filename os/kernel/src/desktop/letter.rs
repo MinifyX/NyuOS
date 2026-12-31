@@ -80,14 +80,14 @@ pub struct Letter {
     /// Zwei Werte, die der Absender frei wählt
     pub values: [u64; 2],
     pub data: Data,
-    /// Dateien, siehe `carry`. Sonst WM_COPYDATA
-    pub files: bool,
+    /// `LETTER_FILES` sind Dateien, siehe `carry`, `LETTER_ASKS` ist eine Bitte an das Fenster selbst. 0 = WM_COPYDATA
+    pub kind: u64,
     pub answer: Arc<Answer>,
 }
 impl Letter {
     /// Fenster, zwei Werte, Länge
     pub fn info(&self) -> [u64; 4] {
-        [u64::from(self.window) | if self.files { nt::window::LETTER_FILES } else { 0 }, self.values[0], self.values[1], self.data.bytes.len() as u64]
+        [u64::from(self.window) | self.kind, self.values[0], self.values[1], self.data.bytes.len() as u64]
     }
     /// Der Absender wartet nicht mehr.
     fn is_abandoned(&self) -> bool {
@@ -130,23 +130,25 @@ pub fn find_window(caller: &Caller, desk: &Arc<Desk>, name: u64, title: Option<&
         windows.find(|window| window.id == after)?;
     }
     windows.find(|window| {
-        window.owner.as_ref().is_some_and(|owner| Arc::ptr_eq(&owner.desk, desk) && owner.allows(caller))
+        window.owner.as_ref().is_some_and(|owner| Arc::ptr_eq(&owner.desk, desk) && owner.allows(caller)) && !window.is_hosted()
             && (window.name == name && name != 0 || name == 0 && window.name & 1 != 0) && title.is_none_or(|title| window.title == title)
     }).map(|window| window.id)
 }
 /// Thread und Prozess eines Fensters, siehe `Owner::shows`
 pub fn owner_of(caller: &Caller, window: u32) -> Option<[u32; 2]> {
     let desktop = DESKTOP.lock();
-    let owner = desktop.as_ref()?.find(window)?.owner.as_ref().filter(|owner| owner.shows(caller))?;
+    let desktop = desktop.as_ref()?;
+    let owner = desktop.find(window).filter(|window| desktop.may_see(caller, window))?.owner.as_ref()?;
     Some([owner.thread, owner.process])
 }
-pub fn send_letter(caller: &Caller, window: u32, values: [u64; 2], data: Data) -> Result<Arc<Reply>, Status> {
+/// `kind` wie in `Letter`. Um etwas bitten darf nur, auf wen das Fenster hört.
+pub fn send_letter(caller: &Caller, window: u32, kind: u64, values: [u64; 2], data: Data) -> Result<Arc<Reply>, Status> {
     let reply = Arc::new(Reply::new());
     let answer = Arc::new(Answer::new(&reply));
     let desktop = DESKTOP.lock();
-    let owner = desktop.as_ref().and_then(|d| d.find(window)?.owner.as_ref()).filter(|owner| owner.allows(caller));
+    let owner = desktop.as_ref().and_then(|d| d.find(window)?.owner.as_ref()).filter(|owner| if kind == nt::window::LETTER_ASKS { owner.obeys(caller) } else { owner.allows(caller) });
     // Ob es ein fremdes ist oder keines, geht niemanden etwas an.
-    owner.ok_or(Status::INVALID_HANDLE)?.queue.deliver(Letter { window, values, data, files: false, answer })?;
+    owner.ok_or(Status::INVALID_HANDLE)?.queue.deliver(Letter { window, values, data, kind, answer })?;
     Ok(reply)
 }
 /// Ein Programm überlässt es einem Fenster seines schon laufenden, nach vorn zu kommen. Das kostet es sein eigenes

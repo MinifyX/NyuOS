@@ -614,7 +614,7 @@ impl Desktop {
 fn test_backdrop() {
     const DESK: u32 = THREAD - 20;
     let queue = Arc::new(Queue::new());
-    let owner = Owner { thread: DESK, process: DESK, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: DESK, process: DESK, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let new = |style| create(owner.clone(), 0, "Tisch".into(), [0, 0, 1, 1], style, 0).unwrap();
     let be = |id| backdrop(DESK, id, nt::window::BACKDROP_BE, Rect::default());
     let window = new(CAPTION | MINIMIZABLE | MAXIMIZABLE | VISIBLE);
@@ -712,7 +712,7 @@ fn test_backdrop() {
 fn test_spy(victim: u32) {
     const SPY: u32 = THREAD - 1;
     let queue = Arc::new(Queue::new());
-    let owner = Owner { thread: SPY, process: SPY, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: SPY, process: SPY, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let keyboard = Keyboard::default();
     let key = |down| Key { code: b'X', scan: 1, extended: false, down, c: None, dead: None };
     let active = || with(|d| d.active).unwrap();
@@ -782,13 +782,134 @@ fn test_spy(victim: u32) {
     assert!(active() == victim);
 }
 
+/// Ein Fenster aus einem anderen Prozess, eingehängt in dieses: Bild, Maus, Tasten und wer das überhaupt darf
+fn test_hosted() {
+    const HOST: u32 = THREAD - 20;
+    const GUEST: u32 = THREAD - 21;
+    const DEEP: u32 = THREAD - 22;
+    let desk = crate::station::first(0).unwrap();
+    let unknown = Program::unknown();
+    let queues = [(); 3].map(|()| Arc::new(Queue::new()));
+    let new = |process, queue: &Arc<Queue>, starter, area| {
+        let owner = Owner { thread: process, process, queue: queue.clone(), program: Program::unknown(), desk: desk.clone(), starter, level: 5 };
+        create(owner, 0, "Gast".into(), area, CAPTION | VISIBLE, 0).unwrap()
+    };
+    let (guest, host) = (new(GUEST, &queues[1], HOST, [600, 60, 120, 100]), new(HOST, &queues[0], 0, [100, 100, 300, 200]));
+    let caller = |process, level| Caller { process, parent: 0, program: Some(&unknown), desk: desk.clone(), level };
+    let room = [20, 30, 20, 30, 120, 110];
+    let hang = |who: &Caller, open| embed(who, guest, host, 5, room, open);
+    // Nur wer ihn gestartet hat und nicht weniger darf, und nur in ein eigenes Fenster
+    let refused = Err(Status::INVALID_HANDLE);
+    for (process, level) in [(HOST, 4), (HOST + 5, 9), (GUEST, 9)] {
+        assert!(hang(&caller(process, level), true) == refused, "{process} {level}");
+    }
+    assert!(hang(&Caller { program: None, ..caller(HOST, 9) }, true) == refused, "Trotz Einschränkung im Job");
+    let owner = caller(HOST, 5);
+    hang(&owner, true).unwrap();
+    assert!(send_letter(&caller(HOST, 4), guest, LETTER_ASKS, [1, 0], Data::new(0, |_| Ok(())).unwrap()).is_err());
+    let heard = |queue: &Queue| queue.entries.lock().drain(..).map(|m| (m[0] as u32, m[1] as u32, m[2], m[3])).collect::<Vec<_>>();
+    set_position(GUEST, guest, [10, 5, 200, 40], SET_PLACE | SET_SIZE).unwrap();
+    let client = with(|d| d.find(host).unwrap().client()).unwrap();
+    let (left, top) = (client.left + 30, client.top + 35);
+    const BLUE: u32 = 0x10_20f0;
+    present(GUEST, None, guest, Rect::new(0, 0, 200, 40), |_, _, row| {
+        row.fill(BLUE);
+        Ok(())
+    }).unwrap();
+    with(|d| {
+        let window = d.find(guest).unwrap();
+        assert!(window.frame == Rect::sized(left, top, 200, 40) && window.client() == window.frame, "{:?}", window.frame);
+        // Rechts ist im Elternfenster kein Platz mehr.
+        assert!(window.seen() == Rect::sized(left, top, 90, 40), "{:?}", window.seen());
+        assert!(d.at(guest) > d.at(host) && d.active == host);
+        // Er zeigt sein Bild nur dort.
+        // Das Startmenü aus dem Test davor geht noch zu und läge sonst darüber.
+        d.end_motions();
+        d.damage(d.find(guest).unwrap().area());
+        d.to(0, 0);
+        d.paint();
+        let row = d.image.read(top + 20);
+        assert!(row[left as usize + 50] == BLUE && row[left as usize + 100] != BLUE, "{:x} {:x}", row[left as usize + 50], row[left as usize + 100]);
+    });
+    queues.iter().for_each(|queue| drop(heard(queue)));
+    // Ein Klick trifft ihn, daneben den Gastgeber. Vorn bleibt immer der.
+    with(|d| {
+        d.click(left + 50, top + 20);
+        d.click(left + 100, top + 20);
+        assert!(d.active == host);
+    });
+    let clicks = |queue| heard(queue).into_iter().filter(|m| m.1 == WM_LBUTTONDOWN).map(|m| m.0).collect::<Vec<_>>();
+    assert!(clicks(&queues[1]) == [guest] && clicks(&queues[0]) == [host]);
+    // Die Tasten bekommt immer nur einer.
+    let keyboard = Keyboard::default();
+    let typed = || {
+        with(|d| [true, false].map(|down| d.key(Key { code: b'X', scan: 1, extended: false, down, c: None, dead: None }, &keyboard)));
+        [0, 1].map(|at: usize| heard(&queues[at]).iter().any(|m| m.1 == WM_KEYDOWN))
+    };
+    assert!(typed() == [true, false]);
+    assert!(give_keys(HOST, guest).is_err());
+    give_keys(GUEST, guest).unwrap();
+    assert!(heard(&queues[0]).iter().any(|m| (m.0, m.1) == (host, EVENT_UNFOCUS)) && typed() == [false, true]);
+    give_keys(HOST, host).unwrap();
+    assert!(heard(&queues[1]).iter().any(|m| (m.0, m.1) == (guest, EVENT_UNFOCUS)) && typed() == [true, false]);
+    // Er geht mit und verschwindet mit.
+    let shown = || with(|d| (d.find(guest).unwrap().frame.left, d.find(guest).unwrap().is_shown())).unwrap();
+    set_position(HOST, host, [150, 100, 300, 200], SET_PLACE).unwrap();
+    assert!(shown() == (left + 50, true));
+    hang(&owner, false).unwrap();
+    assert!(!shown().1, "Elternfenster versteckt");
+    hang(&owner, true).unwrap();
+    set_position(HOST, host, [0; 4], SET_HIDDEN).unwrap();
+    assert!(!shown().1, "Gastgeber versteckt");
+    set_position(HOST, host, [0; 4], SET_SHOWN).unwrap();
+    assert!(shown().1);
+    // Auskunft bekommt der Gast auch über seinen Gastgeber, sonst keiner.
+    let info = embedded(&caller(GUEST, 1), guest).unwrap();
+    assert!(info[..2] == [host.into(), 5] && info[4] == 1);
+    assert!(window_info(GUEST, Some(&caller(GUEST, 1)), host).is_ok() && window_info(GUEST, Some(&caller(HOST + 5, 9)), host).is_err());
+    assert!(embedded(&caller(HOST + 5, 9), guest) == Err(Status::INVALID_HANDLE));
+    assert!(embed(&caller(HOST + 5, 9), guest, 0, 0, [0; 6], false) == refused);
+    // In ihm liegt noch einer aus einem dritten Prozess. Der ist nur zu sehen, wo auch der erste zu sehen ist.
+    let inner = new(DEEP, &queues[2], GUEST, [0, 0, 300, 300]);
+    embed(&caller(GUEST, 5), inner, guest, 6, [10, 5, 0, 0, 200, 30], true).unwrap();
+    let nested = || with(|d| (d.find(inner).unwrap().seen(), d.find(inner).unwrap().is_shown(), d.find(inner).unwrap().outermost())).unwrap();
+    let left = left + 50;
+    assert!(nested() == (Rect::new(left + 10, top + 5, left + 90, top + 30), true, host), "{:?}", nested());
+    set_position(HOST, host, [100, 100, 300, 200], SET_PLACE).unwrap();
+    let left = left - 50;
+    assert!(nested().0 == Rect::new(left + 10, top + 5, left + 90, top + 30), "{:?}", nested());
+    // Gesperrt lässt er die Maus durch.
+    let hit = || with(|d| match d.hit(left + 50, top + 20) {
+        Hit::Window(id, _) => id,
+        _ => 0,
+    });
+    assert!(hit() == Some(inner));
+    set_position(DEEP, inner, [0; 4], SET_DISABLED).unwrap();
+    assert!(hit() == Some(guest));
+    hang(&owner, false).unwrap();
+    assert!(!nested().1);
+    hang(&owner, true).unwrap();
+    assert!(nested().1);
+    // Den Kreis und fremde Hände lehnt er ab.
+    assert!(embed(&owner, inner, host, 5, room, true) == refused);
+    thread_gone(DEEP);
+    // Gelöst sieht er wieder aus wie vorher.
+    embed(&owner, guest, 0, EMBED_FREE, [0; 6], false).unwrap();
+    with(|d| assert!(!d.find(guest).unwrap().is_hosted() && d.find(guest).unwrap().has(CAPTION) && d.frame(guest) == Rect::sized(10, 5, 200, 40), "{:?}", d.frame(guest)));
+    hang(&owner, true).unwrap();
+    heard(&queues[1]);
+    thread_gone(HOST);
+    assert!(heard(&queues[1]).iter().any(|m| (m.0, m.1) == (guest, EVENT_ORPHAN)) && !shown().1);
+    thread_gone(GUEST);
+}
+
 /// Dateien gehen nur dorthin, wo der Benutzer sie aus dem Absender heraus losgelassen hat, und nur einmal.
 fn test_carry() {
     const FROM: u32 = THREAD - 10;
     const TO: u32 = THREAD - 11;
     let queues = [Arc::new(Queue::new()), Arc::new(Queue::new())];
     let new = |process: u32, queue: &Arc<Queue>, left| {
-        let owner = Owner { thread: process, process, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+        let owner = Owner { thread: process, process, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
         create(owner, 0, "Ziehen".into(), [left, 100, 200, 200], CAPTION | VISIBLE, 0).unwrap()
     };
     let (from, to) = (new(FROM, &queues[0], 100), new(TO, &queues[1], 400));
@@ -885,7 +1006,7 @@ fn test_shadow() {
 /// Durch blasse Fenster und durchsichtige Stellen sieht und klickt man auf das, was dahinter liegt.
 fn test_opacity() {
     const FRONT: u32 = THREAD - 7;
-    let owner = Owner { thread: FRONT, process: FRONT, queue: Arc::new(Queue::new()), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: FRONT, process: FRONT, queue: Arc::new(Queue::new()), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let frame = [300, 200, 200, 160];
     let [back, front] = [0, 0].map(|_| create(owner.clone(), 0, "Glas".into(), frame, VISIBLE, 0).unwrap());
     let fill = |id, left, color| present(FRONT, None, id, Rect::new(left, 0, 200, 160), |_, _, row| {
@@ -964,7 +1085,7 @@ fn test_opacity() {
 /// Versteckte Fenster kosten kein Bild, gezeigte bleiben begrenzt, und beides hat ein Ende.
 fn test_many() {
     const MANY: u32 = THREAD - 6;
-    let owner = Owner { thread: MANY, process: MANY, queue: Arc::new(Queue::new()), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: MANY, process: MANY, queue: Arc::new(Queue::new()), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let work = with(|d| d.work_area()).unwrap();
     let hidden = |style| create(owner.clone(), 0, "Viele".into(), [0, 0, work.width(), work.height()], CAPTION | style, 0);
     let all: Vec<u32> = (0..MAX_OWN_WINDOWS).map(|_| hidden(0).unwrap()).collect();
@@ -1233,7 +1354,7 @@ pub fn test_windows(rounds: i32) {
     let (scale, place) = with(|d| (d.scale, d.frame(1))).unwrap();
     test_scale(100);
     let queue = Arc::new(Queue::new());
-    let owner = Owner { thread: THREAD, process: THREAD, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap() };
+    let owner = Owner { thread: THREAD, process: THREAD, queue: queue.clone(), program: Program::unknown(), desk: crate::station::first(0).unwrap(), starter: 0, level: 0 };
     let style = CAPTION | CLOSABLE | MINIMIZABLE | MAXIMIZABLE | RESIZABLE | VISIBLE;
     let open = |x, y, parent, style| create(owner.clone(), parent, "Test".into(), [x, y, 300, 200], style, 0).unwrap();
     let messages = || {
@@ -1394,6 +1515,7 @@ pub fn test_windows(rounds: i32) {
     news::test_program(a, &messages);
     test_start(a, &messages);
     test_carry();
+    test_hosted();
     test_spy(a);
     test_many();
     test_opacity();

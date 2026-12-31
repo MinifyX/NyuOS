@@ -460,6 +460,10 @@ macro_rules! syscalls {
             202 NyuChangePackage;
             203 NyuReadSound;
             204 NyuMicrophone;
+            206 NyuEmbedWindow;
+            207 NyuQueryEmbedded;
+            208 NyuGiveKeys;
+            209 NyuAskWindow;
         }
     };
 }

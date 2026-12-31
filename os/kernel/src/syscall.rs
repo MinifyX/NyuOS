@@ -162,7 +162,7 @@ impl Call<'_> {
     fn names_nothing(&self, number: u32) -> bool {
         // Hier steht vorn die Nummer eines Fensters. Nach einem fremden, das es nicht mehr gibt, darf jeder fragen.
         if matches!(number, NtUserDestroyWindow..=NtUserSetCapture | NyuSetWindowIcon | NyuSetWindowOpacity | NyuDragWindow | NyuBackdrop
-            | NyuSetCarried | NyuSendData | NyuQueryWindowOwner) {
+            | NyuSetCarried | NyuSendData | NyuAskWindow | NyuQueryWindowOwner | NyuEmbedWindow | NyuQueryEmbedded | NyuGiveKeys) {
             return false;
         }
         let Ok([first, second]) = self.arguments::<2>() else { return false };
@@ -857,7 +857,8 @@ impl Call<'_> {
                     return Err(Status::ACCESS_DENIED);
                 }
                 let owner = desktop::Owner { thread: self.thread.id, process: self.process().id,
-                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk };
+                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
+                    starter: self.process().parent, level: self.process().token.level() };
                 let window = desktop::create(owner, parent as u32, title, frame, style as u32, name)?;
                 self.process().unseen.store(false, Relaxed);
                 if let Err(status) = write(target, window) {
@@ -1152,7 +1153,8 @@ impl Call<'_> {
                 check_memory()?;
                 let (desk, _) = self.thread.desk().ok_or(Status::OBJECT_NAME_NOT_FOUND)?;
                 let owner = desktop::Owner { thread: self.thread.id, process: self.process().id,
-                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk };
+                    queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
+                    starter: self.process().parent, level: self.process().token.level() };
                 desktop::hotkeys::change(owner, window as u32, number as u32, keys as u32)?;
                 DONE
             }
@@ -1470,8 +1472,33 @@ impl Call<'_> {
                 check_memory()?;
                 write(target, 0u64)?;
                 let data = desktop::Data::new(length as u32 as usize, |bytes| user::read_bytes(buffer, bytes))?;
-                let reply = desktop::send_letter(&self.caller()?, window as u32, [first, second], data)?;
+                let reply = desktop::send_letter(&self.caller()?, window as u32, 0, [first, second], data)?;
                 self.create(target, (SYNCHRONIZE | FILE_READ_DATA).into(), Object::Reply(reply), 0)
+            }
+            NyuAskWindow => {
+                let [target, window, what, buffer, length] = self.arguments()?;
+                check_memory()?;
+                write(target, 0u64)?;
+                let data = desktop::Data::new(length as u32 as usize, |bytes| user::read_bytes(buffer, bytes))?;
+                let reply = desktop::send_letter(&self.caller()?, window as u32, window::LETTER_ASKS, [what, 0], data)?;
+                self.create(target, (SYNCHRONIZE | FILE_READ_DATA).into(), Object::Reply(reply), 0)
+            }
+            NyuEmbedWindow => {
+                let [window, host, parent, area, open] = self.arguments()?;
+                let area = if host as u32 == 0 { [0; 6] } else { read(area)? };
+                check_memory()?;
+                desktop::embed(&self.caller()?, window as u32, host as u32, parent, area, open as u32 != 0)?;
+                DONE
+            }
+            NyuQueryEmbedded => {
+                let [window, target] = self.arguments()?;
+                write(target, [0u64; 5])?;
+                write(target, desktop::embedded(&self.caller()?, window as u32)?)?;
+                DONE
+            }
+            NyuGiveKeys => {
+                desktop::give_keys(self.process().id, self.argument(1)? as u32)?;
+                DONE
             }
             NyuTakeData => {
                 let [target, info, buffer, length] = self.arguments()?;
@@ -1905,7 +1932,7 @@ impl Call<'_> {
     fn caller(&self) -> Result<desktop::Caller<'_>, Status> {
         let program = job::forbids(self.process(), NO_HANDLES).is_ok().then(|| &*self.process().program);
         let desk = self.thread.desk().ok_or(Status::OBJECT_NAME_NOT_FOUND)?.0;
-        Ok(desktop::Caller { process: self.process().id, parent: self.process().parent, program, desk })
+        Ok(desktop::Caller { process: self.process().id, parent: self.process().parent, program, desk, level: self.process().token.level() })
     }
     fn get_job(&self, handle: u64, access: u32) -> Result<Arc<Job>, Status> {
         self.get(handle, access, |o| if let Object::Job(job) = o { Some(job.0.clone()) } else { None })

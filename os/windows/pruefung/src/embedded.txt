@@ -1,0 +1,69 @@
+fremd true 1
+vorher: Stil 4cf0000 Eltern 0 true
+Stil 4cf0000 0
+Lage 1
+eingehängt true
+Eltern true true außen true true Kind 1 1 0
+aufgezählt (2, true) erstes true
+danach
+    beim Gastgeber: [1, 1] [60, 80, 280, 260] [0, 0, 220, 180] zu sehen 0 Stil 44000000 0
+    Stil gleich -16 4cf0000 40000000
+    Stil jetzt -16 4cf0000 44000000
+    Stil gleich -20 0 0
+    Stil jetzt -20 0 0
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [60, 80, 280, 260] [0, 0, 220, 180] zu sehen 0 Stil 44000000 0
+legen 1
+gelegt
+    beim Gastgeber: [1, 1] [10, 20, 210, 170] [0, 0, 200, 150] zu sehen 0 Stil 44000000 0
+    Lage gleich 14 [Some([0, 0]), Some([200, 150])]
+    Lage jetzt 14 [Some([0, 0]), Some([200, 150])]
+    WM_MOVE 0 0
+    WM_SIZE 0 200 150
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [10, 20, 210, 170] [0, 0, 200, 150] zu sehen 0 Stil 44000000 0
+zeigen 0
+gezeigt
+    beim Gastgeber: [1, 1] [10, 20, 210, 170] [0, 0, 200, 150] zu sehen 1 Stil 54000000 0
+    WM_SHOWWINDOW 1 0
+    Lage gleich 57 [None, None]
+    Lage jetzt 1857 [None, None]
+    WM_SIZE 0 200 150
+    WM_MOVE 0 0
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [10, 20, 210, 170] [0, 0, 200, 150] zu sehen 1 Stil 54000000 0
+vom Gast gelegt
+    beim Gastgeber: [1, 1] [17, 29, 137, 109] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+    Lage gleich 14 [Some([7, 9]), Some([120, 80])]
+    Lage jetzt 14 [Some([7, 9]), Some([120, 80])]
+    WM_MOVE 7 9
+    WM_SIZE 0 120 80
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [17, 29, 137, 109] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+Gastgeber bewegt
+    beim Gastgeber: [1, 1] [17, 29, 137, 109] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [17, 29, 137, 109] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+Platz bewegt
+    beim Gastgeber: [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+Platz versteckt
+    beim Gastgeber: [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 0 Stil 54000000 0
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 0 Stil 54000000 0
+Gast versteckt sich
+    beim Gastgeber: [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 0 Stil 44000000 0
+    WM_SHOWWINDOW 0 0
+    Lage gleich 97 [None, None]
+    Lage jetzt 1897 [None, None]
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 0 Stil 44000000 0
+Gast zeigt sich
+    beim Gastgeber: [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+    WM_SHOWWINDOW 1 0
+    Lage gleich 57 [None, None]
+    Lage jetzt 1857 [None, None]
+    beim Gast: Eltern true true außen true Kind 1 [1, 1] [37, 49, 157, 129] [0, 0, 120, 80] zu sehen 1 Stil 54000000 0
+im Kreis 0 87
+fremdes zerstören 0 5
+los true
+Eltern true true außen true
+wieder true
+Platz weg: 0 true
+    der Gast geht
+eigenes true true true
+    [1, 1] [40, 60, 130, 130] [0, 0, 90, 70] zu sehen 1 Stil 54000000 0
+mit weg 0 true

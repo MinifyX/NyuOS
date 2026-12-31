@@ -26,6 +26,7 @@ mod day;
 pub mod dock;
 pub mod escape;
 pub mod energy;
+mod embed;
 mod field;
 mod glass;
 mod hung;
@@ -65,6 +66,7 @@ pub use day::{shown_programs, Shown};
 pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
+pub use embed::{embed, embedded, give_keys};
 pub use letter::{find_window, hand_over, owner_of, send_letter, Answer, Data, Reply};
 
 /// So weit reicht der Schatten über das Fenster hinaus.
@@ -161,6 +163,9 @@ pub struct Owner {
     pub queue: Arc<Queue>,
     pub program: Arc<Program>,
     pub desk: Arc<Desk>,
+    /// Wer den Prozess gestartet hat, und seine Stufe, als das Fenster entstand. Höher steigt sie nie.
+    pub starter: u32,
+    pub level: u32,
 }
 /// Wer nach den Fenstern anderer fragt. Ohne `program` gibt es für ihn nur die eigenen, so schränkt es ein Job ein.
 pub struct Caller<'a> {
@@ -169,6 +174,7 @@ pub struct Caller<'a> {
     pub parent: u32,
     pub program: Option<&'a Program>,
     pub desk: Arc<Desk>,
+    pub level: u32,
 }
 impl Owner {
     /// Darf dieser Prozess ihm Daten schicken? Zwischen zwei Prozessen geht das nur auf demselben Desktop.
@@ -181,6 +187,11 @@ impl Owner {
     fn shows(&self, caller: &Caller) -> bool {
         self.allows(caller) || self.process == caller.parent && Arc::ptr_eq(&self.desk, &caller.desk)
             && caller.program.is_some_and(|program| self.program.is_same_file(program))
+    }
+    /// Hört das Fenster auf ihn? Dann darf er es einhängen, bewegen und umgestalten. Das gilt für den, der den Prozess gestartet hat, und für dasselbe
+    /// Programm, nie aber für jemanden mit weniger Rechten.
+    fn obeys(&self, caller: &Caller) -> bool {
+        self.level <= caller.level && (self.allows(caller) || self.starter == caller.process && Arc::ptr_eq(&self.desk, &caller.desk) && caller.program.is_some())
     }
 }
 
@@ -219,6 +230,10 @@ struct Window {
     flying: bool,
     /// Nur beim Schreibtisch, siehe `backdrop`. `image` bleibt dann leer.
     sheet: Option<backdrop::Sheet>,
+    /// In ein anderes Fenster eingehängt
+    hosted: Option<embed::Hosted>,
+    /// Sein Gast, der gerade die Tasten bekommt
+    inner: u32,
     /// Leer, solange ein verstecktes Fenster keines braucht. Viele Programme halten Dialoge bereit, die keiner öffnet.
     image: Surface,
 }
@@ -241,7 +256,7 @@ impl Window {
         self.is_shown() && !self.has(POPUP) && !self.is_backdrop()
     }
     fn is_shown(&self) -> bool {
-        self.style & (VISIBLE | MINIMIZED) == VISIBLE && !self.away
+        self.style & (VISIBLE | MINIMIZED) == VISIBLE && !self.away && !self.is_put_away()
     }
     /// Teil des Rahmens, der dem Programm gehört
     fn client(&self) -> Rect {
@@ -257,7 +272,7 @@ impl Window {
     }
     /// Mit runden Ecken?
     fn is_round(&self) -> bool {
-        self.has(CAPTION | POPUP) && !self.has(MAXIMIZED)
+        self.has(CAPTION | POPUP) && !self.has(MAXIMIZED) && !self.is_hosted()
             && self.frame.width() >= 2 * WINDOW_RADIUS && self.frame.height() >= 2 * WINDOW_RADIUS
     }
     /// Lässt nichts durchscheinen.
@@ -269,6 +284,9 @@ impl Window {
         if self.is_backdrop() {
             return false;
         }
+        if self.is_hosted() && !self.seen().contains(x, y) {
+            return true;
+        }
         let client = self.client();
         let (x, y) = (x - client.left, y - client.top);
         let (x, y) = (self.scale.to(x), self.scale.to(y));
@@ -278,7 +296,7 @@ impl Window {
     }
     /// Alles, was sich beim Bewegen ändert
     fn area(&self) -> Rect {
-        if self.has(MAXIMIZED) || self.is_backdrop() { self.frame } else { self.frame.grown(SHADOW) }
+        if self.is_hosted() { self.seen() } else if self.has(MAXIMIZED) || self.is_backdrop() { self.frame } else { self.frame.grown(SHADOW) }
     }
     /// Kleiner zieht es die Maus nicht.
     fn least(&self) -> (i32, i32) {
@@ -946,7 +964,7 @@ impl Desktop {
         }
         let id = self.next;
         self.next = self.next.wrapping_add(1);
-        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, sheet: None, image });
+        self.windows.push(Window { id, layout: layouts::current().id, owner, parent, title, name: 0, frame, normal: frame, style, cursor: 0, icon: Vec::new(), alpha: 255, key: None, deep: false, scale, away, takes: None, flying: false, sheet: None, hosted: None, inner: 0, image });
         Ok(id)
     }
     /// Bild für den Inhalt eines Fensters, leer für versteckte. `old` ist das Fenster, dessen Bild es ersetzt.
@@ -991,7 +1009,12 @@ impl Desktop {
         let size = |client: &Rect| (client.width().max(0), client.height().max(0));
         let resized = size(&old_client) != size(&client);
         // Liegt es jetzt zum größten Teil auf einem Bildschirm mit anderer Größe, zeichnet das Programm dafür neu.
-        let (before, mut scale) = (window.scale, if window.is_backdrop() { window.scale } else { self.scale_for(&frame) });
+        let (before, mut scale) = (window.scale, match self.find(window.outermost()) {
+            _ if window.is_backdrop() => window.scale,
+            // Ein Gast wird so groß gezeichnet wie das Fenster um ihn herum.
+            Some(host) if window.is_hosted() => host.scale,
+            _ => self.scale_for(&frame),
+        });
         let new = |scale: Scale| self.new_image(window.owner.as_ref(), id, &frame, style, scale);
         let mut image = if scale == before { None } else { new(scale).ok() };
         if image.is_none() {
@@ -1034,6 +1057,10 @@ impl Desktop {
             }
             self.send(id, EVENT_SIZE, client.width() as u32 as u64, client.height() as u32 as u64);
         }
+        // Bei einem Gast macht das `put_guest`, sobald auch sein Ausschnitt stimmt.
+        if !self.find(id).is_some_and(Window::is_hosted) {
+            self.take_guests_along(id);
+        }
         Ok(())
     }
     /// Reicht der Speicher nicht, um es zu zeigen, bleibt es versteckt.
@@ -1064,6 +1091,7 @@ impl Desktop {
         self.damage(before);
         self.damage(after);
         self.damage_taskbar();
+        self.take_guests_along(id);
         Ok(())
     }
 
@@ -1096,6 +1124,7 @@ impl Desktop {
                 self.seen = [0; 4];
                 self.end_capture();
             }
+            self.take_keys_back(old);
             self.send(old, EVENT_ACTIVE, 0, 0);
             self.send(id, EVENT_ACTIVE, 1, 0);
             // War es schon vorn, sieht es danach genauso aus und muss nicht neu gezeichnet werden.
@@ -1162,7 +1191,8 @@ impl Desktop {
     /// dazwischen keine Eingabe verpasst hat, darf noch einmal. Vor der Konsole sitzt die Eingabezeile.
     fn is_foreign(&self, process: u32) -> bool {
         // Liegt nur der Schreibtisch vorn, tippt niemand in einem Programm.
-        self.active != 0 && !self.is_backdrop(self.active) && self.process_of(self.active).unwrap_or_else(|| input::front().shell()) != process && self.left != Some(process)
+        self.active != 0 && !self.is_backdrop(self.active) && !self.is_in_front(process) && (self.process_of(self.active).is_some() || input::front().shell() != process)
+            && self.left != Some(process)
     }
     /// Es erscheint hinter dem aktiven Fenster, in der Taskleiste ist es zu sehen.
     fn put_behind(&mut self, id: u32) {
@@ -1184,8 +1214,12 @@ impl Desktop {
         self.send(old, EVENT_RELEASE, 0, 0);
     }
     fn raise(&mut self, id: u32) {
+        // Ein Gast kommt nie ohne seinen Gastgeber nach vorn.
+        let id = self.find(id).map_or(id, Window::outermost);
         let Some(at) = self.at(id) else { return };
-        if self.windows[at].is_backdrop() || self.windows[at + 1..].iter().all(|w| w.parent == id) {
+        // Seine Dialoge und Gäste und was denen gehört
+        let above: Vec<u32> = self.windows.iter().filter(|w| w.parent == id || self.find(w.parent).is_some_and(|p| p.is_hosted() && p.outermost() == id)).map(|w| w.id).collect();
+        if self.windows[at].is_backdrop() || self.windows[at + 1..].iter().all(|w| above.contains(&w.id)) {
             return; // Davor liegen höchstens die eigenen Dialoge, also bleibt alles, wie es ist.
         }
         let window = self.windows.remove(at);
@@ -1194,7 +1228,7 @@ impl Desktop {
         // Dialoge bleiben vor ihrem Fenster.
         let mut at = 0;
         for _ in 0..self.windows.len() {
-            if self.windows[at].parent == id {
+            if above.contains(&self.windows[at].id) {
                 let child = self.windows.remove(at);
                 self.damage(child.area());
                 self.windows.push(child);
@@ -1223,6 +1257,8 @@ impl Desktop {
         self.damage(area);
         self.damage_taskbar();
         self.let_go(id);
+        self.take_guests_along(id);
+        self.take_keys_back(id);
         if self.active == id {
             self.send(id, EVENT_ACTIVE, 0, 0);
             self.active = 0;
@@ -1365,6 +1401,9 @@ impl Desktop {
             }
         }
         self.others = others;
+        for at in 0..self.windows.len() {
+            self.take_guests_along(self.windows[at].id);
+        }
         self.dock.here = 0;
         self.end_flights();
         self.panes.clear();
@@ -1462,6 +1501,8 @@ impl Desktop {
         self.hide(id, VISIBLE, 0);
         self.end_flight(id);
         self.hotkeys.retain(|one| !one.is_for(id));
+        self.free_guests(id);
+        self.windows.iter_mut().filter(|w| w.inner == id).for_each(|w| w.inner = 0);
         let window = self.windows.remove(self.at(id)?);
         self.windows.iter_mut().filter(|w| w.parent == id).for_each(|w| w.parent = 0);
         if let Some(owner) = &window.owner {
@@ -1490,13 +1531,13 @@ impl Desktop {
         if let Some(hit) = self.hit_care(x, y) {
             return hit;
         }
-        for window in self.windows.iter().rev().filter(|w| w.is_shown()) {
+        for window in self.windows.iter().rev().filter(|w| w.is_shown() && !w.lets_through()) {
             let edges = window.has(RESIZABLE) && window.has(CAPTION) && !window.has(MAXIMIZED);
             let frame = window.frame;
             if !frame.grown(if edges { EDGE } else { 0 }).contains(x, y) || window.is_open_at(x, y) {
                 continue;
             }
-            if self.is_veiled(window.id) {
+            if self.is_veiled(window.outermost()) {
                 return Hit::Care(care::Spot::Body);
             }
             if edges {
@@ -1621,7 +1662,7 @@ impl Desktop {
             let old = core::mem::replace(&mut self.hover, target);
             self.send(old, EVENT_LEAVE, 0, 0);
         }
-        let Some(window) = self.find(target).filter(|w| !w.has(DISABLED)) else { return };
+        let Some(window) = self.find(target).filter(|w| !w.has(DISABLED) && !self.find(w.outermost()).is_some_and(|host| host.has(DISABLED))) else { return };
         let pressed = |key: u8| self.keys[usize::from(key) / 64] >> (key % 64) & 1 != 0;
         let mut state = u32::from(self.buttons & 3) | u32::from(self.buttons & 4) << 2;
         state |= u32::from(pressed(0x10)) << 2 | u32::from(pressed(0x11)) << 3;
@@ -1912,7 +1953,7 @@ impl Desktop {
         if (key.down || !begun) && self.care_key(&key, repeated) {
             return;
         }
-        let Some(window) = self.find(self.active) else { return };
+        let Some(window) = self.listener_of_keys() else { return };
         if window.owner.is_none() {
             if self.tab_key(&key, keyboard, repeated) {
                 return;
@@ -2049,7 +2090,13 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
             0 => (old.width(), old.height()),
             _ => (frame[2], frame[3]),
         };
-        if flags & (SET_PLACE | SET_SIZE) != 0 {
+        if flags & (SET_PLACE | SET_SIZE) != 0 && window.is_hosted() {
+            // Hier zählt die Ecke des Elternfensters.
+            if let Some(hosted) = desktop.window(id).and_then(|w| w.hosted.as_mut()).filter(|_| flags & SET_PLACE != 0) {
+                hosted.place = (x.clamp(-32000, 32000), y.clamp(-32000, 32000));
+            }
+            desktop.put_guest(id, (width, height))?;
+        } else if flags & (SET_PLACE | SET_SIZE) != 0 {
             desktop.set_frame(id, place(x, y, width, height))?;
         }
         let bare = flags & (SET_BARE | SET_FRAMED);
@@ -2083,11 +2130,11 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
         }
         if flags & SET_SHOWN != 0 {
             let foreign = desktop.is_foreign(process);
-            if foreign && !desktop.find(id).is_some_and(|w| w.is_shown() || w.is_backdrop()) {
+            if foreign && !desktop.find(id).is_some_and(|w| w.is_shown() || w.is_backdrop() || w.is_hosted()) {
                 desktop.put_behind(id); // Nur wer vorn ist, legt etwas über alles andere.
             }
             desktop.set_style(id, 0, VISIBLE)?;
-            if !foreign && desktop.find(id).is_some_and(|w| w.has(POPUP)) {
+            if !foreign && desktop.find(id).is_some_and(|w| w.has(POPUP) && !w.is_hosted()) {
                 desktop.raise(id);
             }
             if desktop.active == 0 && desktop.is_backdrop(id) {
@@ -2262,7 +2309,7 @@ pub fn set_cursor(process: u32, id: u32, kind: u32) -> Result<(), Status> {
 pub fn set_capture(process: u32, id: u32) -> Result<(), Status> {
     if id != 0 {
         return with_own(process, id, |desktop| {
-            if desktop.process_of(desktop.active) != Some(process) || !desktop.find(id).is_some_and(Window::is_shown) {
+            if !desktop.is_in_front(process) || !desktop.find(id).is_some_and(Window::is_shown) {
                 return Err(Status::ACCESS_DENIED);
             }
             if desktop.capture != id {
@@ -2291,7 +2338,7 @@ pub fn window_info(process: u32, caller: Option<&Caller>, id: u32) -> Result<[u3
     let window = desktop.as_ref().and_then(|d| d.find(id)).ok_or(Status::INVALID_HANDLE)?;
     let (frame, client) = (window.frame, window.client());
     let owner = window.owner.as_ref().ok_or(Status::INVALID_HANDLE)?;
-    if owner.process != process && !caller.is_some_and(|caller| owner.shows(caller)) {
+    if owner.process != process && !caller.is_some_and(|caller| desktop.as_ref().is_some_and(|d| d.may_see(caller, window))) {
         return Err(Status::ACCESS_DENIED);
     }
     let sides = |r: Rect| [r.left as u32, r.top as u32, r.right as u32, r.bottom as u32];
@@ -2306,7 +2353,7 @@ pub fn window_owners() -> Vec<(u32, bool)> {
     windows.filter_map(|window| window.owner.as_ref()).map(|owner| (owner.process, owner.queue.is_stuck())).collect()
 }
 pub fn is_active(process: u32) -> bool {
-    DESKTOP.lock().as_ref().is_some_and(|desktop| desktop.is_open() && desktop.process_of(desktop.active) == Some(process))
+    DESKTOP.lock().as_ref().is_some_and(|desktop| desktop.is_open() && desktop.is_in_front(process))
 }
 /// Solange beim Start das gewählte Hintergrundbild kommt, hat noch niemand ein Fenster vorn.
 pub static STARTING: AtomicBool = AtomicBool::new(false);
@@ -2431,7 +2478,7 @@ pub fn set_tint(process: u32, tint: u32) -> Result<(), Status> {
 pub fn desktop_info(process: u32) -> Result<[u32; INFO_WORDS], Status> {
     let desktop = DESKTOP.lock();
     let desktop = desktop.as_ref().ok_or(Status::NOT_SUPPORTED)?;
-    let own = desktop.is_open() && desktop.process_of(desktop.active) == Some(process);
+    let own = desktop.is_open() && desktop.is_in_front(process);
     let mut info = [0; INFO_WORDS];
     let screen = desktop.bounds();
     info[..8].copy_from_slice(&[screen.right as u32, screen.bottom as u32, desktop.work_area().bottom as u32,

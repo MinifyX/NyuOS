@@ -19,6 +19,7 @@ mod extract;
 mod about;
 mod draw;
 mod edit;
+mod embedded;
 mod end;
 mod clipboard;
 mod extra;
@@ -65,6 +66,8 @@ struct State {
     contexts: Vec<paint::Context>,
     /// Bilder für Fenster anderer Prozesse, in die dieser zeichnet: Fenster, Größe, Bild
     lent: Vec<(u64, (i32, i32, i32), u64)>,
+    /// Fenster anderer Prozesse, die in eigenen eingehängt sind
+    guests: Vec<embedded::Guest>,
     clipboard: Vec<u16>,
     menus: BTreeMap<u64, menu::Menu>,
     next_menu: u64,
@@ -72,7 +75,7 @@ struct State {
     track: Option<menu::Track>,
 }
 static STATE: Mutex<State> = Mutex::new(State { windows: BTreeMap::new(), classes: Vec::new(),
-    threads: BTreeMap::new(), next_child: 0, capture: 0, contexts: Vec::new(), lent: Vec::new(), clipboard: Vec::new(),
+    threads: BTreeMap::new(), next_child: 0, capture: 0, contexts: Vec::new(), lent: Vec::new(), guests: Vec::new(), clipboard: Vec::new(),
     menus: BTreeMap::new(), next_menu: 0, track: None });
 
 fn state() -> Guard<'static, State> {

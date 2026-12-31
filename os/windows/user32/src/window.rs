@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Fenster anlegen, verschieben, zeigen und zerstören
-use crate::{class::Name, message::*, position::*, *};
+use crate::{class::Name, embedded::{self, home}, message::*, position::*, *};
 use nt::{window as kernel, Text};
 
 pub const MAX_EXTRA: usize = 4096;
@@ -22,6 +22,8 @@ const CS_SAVEBITS: u32 = 0x800;
 /// Das Fenster hat kein eigenes Bild, bei Windows zeichnet dann DirectComposition.
 pub const WS_EX_NOREDIRECTIONBITMAP: u32 = 0x20_0000;
 const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+/// Äußere Fenster haben es bei Windows immer.
+const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 pub const WS_THICKFRAME: u32 = 0x0004_0000;
 const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 pub const WS_TABSTOP: u32 = 0x0001_0000;
@@ -95,6 +97,11 @@ pub struct Window {
     /// Von vorn nach hinten, in dieser Reihenfolge wandert auch der Fokus.
     pub children: Vec<u64>,
     pub told: position::Told,
+    /// Bei einem äußeren Fenster, das in ein anderes eingehängt ist: das Elternfenster, sonst 0, und dessen Ecke auf dem Bildschirm
+    pub home: u64,
+    pub corner: (i32, i32),
+    /// Welche Darstellungsgröße der Thread kannte, als es entstand
+    pub aware: i64,
     /// So fein zeichnet der Bildschirm, auf dem es liegt, in Prozent.
     pub percent: i32,
     /// Größe des Bilds und seine Prozent
@@ -194,17 +201,23 @@ fn is_popup(window: &Window) -> bool {
 /// Fenster unter der Maus. Das Programm darf beides ablehnen, damit etwa ein Aufklappfenster dem Fenster darunter nicht die Tastatur nimmt.
 pub unsafe fn click_activates(root: u64, target: u64, hit: i64, message: u32) -> bool {
     let front = GetForegroundWindow();
-    let owner = match state().windows.get(&root) {
-        Some(window) if is_popup(window) => window.parent,
-        _ => root,
+    let (owner, hosted) = match state().windows.get(&root) {
+        Some(window) if is_popup(window) => (window.parent, 0),
+        Some(window) if window.home != 0 => (root, window.kernel),
+        _ => (root, 0),
     };
-    if root == front {
+    if root == front || hosted != 0 && home(root).is_some_and(|home| home.root == front) {
         return true;
     }
     let answer = message::send(target, WM_MOUSEACTIVATE, root, hit & 0xffff | i64::from(message) << 16);
     let wanted = !matches!(answer, 3 | 4); // MA_NOACTIVATE, auch mit AndEat
     if wanted && owner != front && state().windows.contains_key(&root) {
-        SetForegroundWindow(root);
+        if hosted != 0 {
+            // Nach vorn kommt sein Gastgeber.
+            NtUserSetWindowPos(hosted, &[0; 4], kernel::SET_ACTIVE);
+        } else {
+            SetForegroundWindow(root);
+        }
         message::activations();
     }
     !matches!(answer, 2 | 4)
@@ -242,6 +255,10 @@ impl State {
         }
         false
     }
+    /// Alle eigenen Fenster gleich darunter
+    fn below(&self, handle: u64) -> Vec<u64> {
+        self.windows.get(&handle).into_iter().flat_map(|window| window.children.iter().copied()).chain(self.lodgers(handle)).collect()
+    }
     /// Ist `inner` dasselbe Fenster oder liegt es darin?
     pub fn contains(&self, outer: u64, mut inner: u64) -> bool {
         while inner != outer {
@@ -261,6 +278,7 @@ impl State {
         }
         let side = |i: usize| info[i] as i32;
         window.percent = side(11);
+        (window.home, window.corner) = home(handle).map_or((0, (0, 0)), |home| (home.parent, home.corner));
         window.frame = Rect::new(side(0), side(1), side(2), side(3));
         let client = Rect::new(side(4), side(5), side(6), side(7));
         let surface = Rect { right: client.right.max(client.left), bottom: client.bottom.max(client.top), ..client };
@@ -332,17 +350,20 @@ pub unsafe fn create(new: New) -> u64 {
         if owner != 0 && !child {
             owner = state.root(owner).map_or(0, |(root, _)| root);
         }
+        // Ohne gemeinsames Bild mit dem Elternfenster führt der Kernel es als eigenes. Browser geben so eines an einen anderen Prozess weiter.
+        let apart = child && ex_style & WS_EX_NOREDIRECTIONBITMAP != 0;
+        let place = if apart { place.map(|value| if value == DEFAULT { 0 } else { value }) } else { place };
         let [x, y, width, height] = place;
-        let mut window = Window { needs_size: style & (WS_CHILD | WS_POPUP) == 0, kernel: 0, parent: owner, thread: thread(), proc: class.proc, ansi: class.ansi,
+        let mut window = Window { needs_size: style & (WS_CHILD | WS_POPUP) == 0, kernel: 0, parent: if apart { 0 } else { owner }, thread: thread(), proc: class.proc, ansi: class.ansi,
             class: class.clone(), style: style & !(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE), ex_style, takes_files: false, layer: None, picture: None, glass: false, bare: None, pressed: 0,
             frame: Rect::default(), normal: Rect::default(), client: Rect::default(), text, number: menu, user: 0,
-            extra: alloc::vec![0; class.extra], instance, children: Vec::new(), told: Told::default(), percent: 100, painted: (Rect::default(), 0), bitmap: 0,
+            extra: alloc::vec![0; class.extra], instance, children: Vec::new(), told: Told::default(), home: 0, corner: (0, 0), aware: system::GetThreadDpiAwarenessContext(), percent: 100, painted: (Rect::default(), 0), bitmap: 0,
             surface: Rect::default(), framed: false, frame_dirty: false, bars: [frame::Bar::NEW; 2],
             bars_wanted: [false; 2], undo: None, cue: (Vec::new(), false), shape: None, dialog: None, hot: 0, menu: 0,
             system_menu: 0, icons: [0; 2], properties: Vec::new(), list: None, combo: None, update: Rect::default(),
             erase: false, printing: 0, dirty: Rect::default(), track: false, focus: 0, data: Data { limit: 30_000, ..Data::default() } };
         let handle;
-        if child || message_only {
+        if child && !apart || message_only {
             let or_zero = |value: i32| if value == DEFAULT { 0 } else { value.clamp(-32000, 32000) };
             window.frame = Rect::sized(or_zero(x), or_zero(y), or_zero(width).max(0), or_zero(height).max(0));
             if message_only {
@@ -354,6 +375,10 @@ pub unsafe fn create(new: New) -> u64 {
                 }
                 handle = u64::from(id) << 4;
             } else {
+                if state.next_child == 0 {
+                    // Jeder Prozess zählt woanders los. So verwechselt niemand das Elternfenster eines eingehängten mit einem eigenen.
+                    state.next_child = (base::thread_block(nt::offset::TEB_PROCESS_ID) as u32 & 0xfff) << 15;
+                }
                 state.next_child += 1;
                 handle = u64::from(state.next_child) << 4 | 8;
             }
@@ -361,31 +386,42 @@ pub unsafe fn create(new: New) -> u64 {
                 parent.children.push(handle);
             }
         } else {
-            let owner = state.windows.get(&owner).map_or(0, |window| window.kernel);
+            let above = if apart { 0 } else { state.windows.get(&owner).map_or(0, |window| window.kernel) };
             let title = Text::new(&window.text[..window.text.len().min(250)]);
             let mut frame = [x, y, width, height].map(|v| if v == DEFAULT { kernel::AUTOMATIC } else { v.max(-32000) });
             if x == DEFAULT {
                 frame[1] = kernel::AUTOMATIC; // steht in der Doku: Dann zählt y nicht.
             }
             // Ohne WS_POPUP gehört immer eine Titelleiste dazu, auch wenn das Programm keine nennt.
-            if style & WS_POPUP == 0 {
+            if style & WS_POPUP == 0 && !apart {
                 window.style |= WS_CAPTION;
             }
+            window.style |= WS_CLIPSIBLINGS;
             // Für kurze Zeit gedachte Fenster wie Hinweise bekommen nie die Tastatur.
             let brief = class.style & CS_SAVEBITS != 0;
             let mut id = 0;
-            let kind = frame_style(style, ex_style, brief, owner != 0);
+            let kind = frame_style(style, ex_style, brief, above != 0);
             window.bare = (kind & kernel::CAPTION != 0).then_some(false);
-            if done(NtUserCreateWindowEx(&mut id, owner, &title, &frame, kind, class.number())) == 0 {
+            if done(NtUserCreateWindowEx(&mut id, above, &title, &frame, kind, class.number())) == 0 {
                 return 0;
             }
             handle = u64::from(id) << 4;
             window.kernel = id;
             // Bei äußeren Fenstern ist es ein Menü, sonst eine Nummer.
-            window.menu = if menu != 0 { menu } else { class_menu };
-            window.number = 0;
+            window.menu = if apart { 0 } else if menu != 0 { menu } else { class_menu };
+            if !apart {
+                window.number = 0;
+            }
         }
         state.windows.insert(handle, window);
+        if apart {
+            let status = state.lodge(handle, owner);
+            if status != Status::SUCCESS {
+                state.windows.remove(&handle);
+                NtUserDestroyWindow((handle >> 4) as u32);
+                return done(status) as u64;
+            }
+        }
         state.arrange(handle);
         state.refresh_and_resize(handle);
         (handle, class)
@@ -463,7 +499,7 @@ pub unsafe extern "system" fn CreateWindowExA(ex_style: u32, class: *const u8, t
         parameter })
 }
 
-unsafe fn destroy(handle: u64) {
+pub unsafe fn destroy(handle: u64) {
     // Fenster, die diesem gehören, gehen mit.
     let owned: Vec<u64> = state().windows.iter().filter(|(_, window)| !window.is_child() && window.parent == handle)
         .map(|(&handle, _)| handle).collect();
@@ -473,14 +509,15 @@ unsafe fn destroy(handle: u64) {
 }
 unsafe fn announce(handle: u64) {
     send(handle, WM_DESTROY, 0, 0);
-    let children = state().windows.get(&handle).map_or(Vec::new(), |window| window.children.clone());
+    let children = state().below(handle);
     children.into_iter().for_each(|child| announce(child));
 }
 unsafe fn remove(handle: u64) {
-    let children = state().windows.get(&handle).map_or(Vec::new(), |window| window.children.clone());
+    let children = state().below(handle);
     children.into_iter().for_each(|child| remove(child));
     send(handle, WM_NCDESTROY, 0, 0);
     let mut state = state();
+    state.dismiss(handle);
     let Some(window) = state.windows.remove(&handle) else { return };
     if let Some(parent) = state.windows.get_mut(&window.parent) {
         parent.children.retain(|&child| child != handle);
@@ -510,8 +547,9 @@ unsafe fn remove(handle: u64) {
 }
 #[bridge::export]
 pub unsafe extern "system" fn DestroyWindow(handle: u64) -> i32 {
-    match state().windows.get(&handle).map(|window| window.thread) {
-        None => return fail(ERROR_INVALID_WINDOW),
+    let owner = state().windows.get(&handle).map(|window| window.thread);
+    match owner {
+        None => return embedded::refuse(handle),
         Some(owner) if owner != thread() => return fail(ERROR_ACCESS_DENIED),
         _ => {}
     }
@@ -542,19 +580,23 @@ fn show_child(handle: u64, show: bool) {
     } else {
         state.invalidate(parent, &frame, true);
     }
+    state.guide();
 }
 
 #[bridge::export]
 pub unsafe extern "system" fn SetWindowPos(handle: u64, after: u64, x: i32, y: i32, width: i32, height: i32,
     flags: u32) -> i32 {
+    if outside(handle).is_some() {
+        return embedded::set_position(handle, after, [x, y, width, height], flags);
+    }
     if !state().windows.contains_key(&handle) {
         return fail(ERROR_INVALID_WINDOW);
     }
     // Das Programm darf alles noch ändern.
     let Some(Place { after, area: [x, y, width, height], flags, .. }) = before(handle, after, [x, y, width, height], flags) else { return 1 };
     let after = client::sign(after);
-    let (child, id, old, style, dialog) = match state().windows.get(&handle) {
-        Some(window) => (window.is_child(), window.kernel, window.frame, window.style, window.dialog.is_some() && window.parent != 0),
+    let (child, id, old, style, dialog, hosted) = match state().windows.get(&handle) {
+        Some(window) => (window.is_child(), window.kernel, window.frame, window.style, window.dialog.is_some() && window.parent != 0, window.home != 0),
         None => return 1,
     };
     let shown = style & WS_VISIBLE != 0;
@@ -609,7 +651,7 @@ pub unsafe extern "system" fn SetWindowPos(handle: u64, after: u64, x: i32, y: i
         change |= if style & WS_DISABLED != 0 { kernel::SET_DISABLED } else { kernel::SET_ENABLED };
     }
     // Nach vorn holen, außer jemand will es ausdrücklich nicht oder dahinter
-    if flags & (SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW) == 0 && after != 1 {
+    if flags & (SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW) == 0 && after != 1 && !hosted {
         change |= kernel::SET_ACTIVE;
     }
     let result = done(NtUserSetWindowPos(id, &[x, y, width, height], change));
@@ -632,8 +674,11 @@ pub unsafe extern "system" fn MoveWindow(handle: u64, x: i32, y: i32, width: i32
 }
 #[bridge::export]
 pub unsafe extern "system" fn ShowWindow(handle: u64, command: i32) -> i32 {
-    let (style, id) = match state().windows.get(&handle) {
-        Some(window) => (window.style, window.kernel),
+    if outside(handle).is_some() {
+        return embedded::show(handle, command);
+    }
+    let (style, id, hosted) = match state().windows.get(&handle) {
+        Some(window) => (window.style, window.kernel, window.home != 0),
         None => return fail(ERROR_INVALID_WINDOW),
     };
     let (shown, show) = (style & WS_VISIBLE != 0, command != 0);
@@ -658,8 +703,9 @@ pub unsafe extern "system" fn ShowWindow(handle: u64, command: i32) -> i32 {
         2 | 6 | 7 | 11 => kernel::SET_MINIMIZED,
         4 | 8 => kernel::SET_SHOWN,
         _ => kernel::SET_SHOWN | kernel::SET_ACTIVE,
-    };
+    } & if hosted { !kernel::SET_ACTIVE } else { u32::MAX };
     let flags = if shown != show { turn } else { 0 } | match command {
+        _ if hosted => BY_ITSELF,
         0 | 4 => BY_ITSELF,
         8 | 7 => SWP_NOACTIVATE,
         _ => 0,
@@ -696,7 +742,7 @@ pub unsafe extern "system" fn ShowWindow(handle: u64, command: i32) -> i32 {
     }
     let first = state().windows.get_mut(&handle).filter(|window| window.needs_size).map(|window| {
         window.needs_size = false;
-        (window.client, if window.has(WS_MINIMIZE) { 1 } else if window.has(WS_MAXIMIZE) { 2 } else { 0 })
+        (window.client.moved(-window.corner.0, -window.corner.1), if window.has(WS_MINIMIZE) { 1 } else if window.has(WS_MAXIMIZE) { 2 } else { 0 })
     });
     if let Some((client, kind)) = first {
         send(handle, WM_SIZE, kind, pack(client.width(), client.height()));
@@ -754,6 +800,9 @@ pub unsafe extern "system" fn EnableWindow(handle: u64, on: i32) -> i32 {
 }
 
 fn long(handle: u64, index: i32) -> i64 {
+    if outside(handle).is_some() {
+        return embedded::long(handle, index);
+    }
     let state = state();
     let Some(window) = state.windows.get(&handle) else { return fail(ERROR_INVALID_WINDOW).into() };
     match index {
@@ -773,12 +822,18 @@ fn long(handle: u64, index: i32) -> i64 {
 }
 /// `size` ist 4 oder 8 Bytes.
 fn set_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i64 {
+    if outside(handle).is_some() {
+        return embedded::set_long(handle, index, value);
+    }
     if !matches!(index, -16 | -20) || !state().windows.contains_key(&handle) {
         return store_long(handle, index, value, size, ansi);
     }
     // Bei Stilen hört das Fenster vorher und nachher davon (STYLESTRUCT: alt und neu) und darf den neuen ändern.
     let mut styles = [long(handle, index) as u32, value as u32];
     unsafe { send_from(handle, WM_STYLECHANGING, index as u64, styles.as_mut_ptr() as i64, false) };
+    if index == -16 && state().windows.get(&handle).is_some_and(|window| window.kernel != 0 && window.home == 0) {
+        styles[1] |= WS_CLIPSIBLINGS;
+    }
     let old = store_long(handle, index, styles[1].into(), size, ansi);
     unsafe { send_from(handle, WM_STYLECHANGED, index as u64, styles.as_mut_ptr() as i64, false) };
     if index == -20 && (old as u32 ^ styles[1]) & 0x10 != 0 {
@@ -910,12 +965,16 @@ pub fn elsewhere(handle: u64) -> Option<(Rect, Rect, u32, i32)> {
     let side = |i: usize| Rect::new(info[i] as i32, info[i + 1] as i32, info[i + 2] as i32, info[i + 3] as i32);
     Some((side(0), side(4), info[8], info[11] as i32))
 }
+/// Ist um ein eingehängtes Fenster herum alles zu sehen?
+fn is_open(handle: u64) -> bool {
+    home(handle).is_none_or(|home| home.open)
+}
 macro_rules! state_of {
     ($($name:ident: $flag:expr, |$state:ident, $handle:ident, $window:ident| $work:expr;)*) => { $(
         #[bridge::export]
         pub extern "system" fn $name($handle: u64) -> i32 {
             if let Some((_, _, style, _)) = elsewhere($handle) {
-                return (style & $flag != 0).into();
+                return (style & $flag != 0 && ($flag != kernel::VISIBLE || is_open($handle))).into();
             }
             let $state = state();
             let Some($window) = $state.windows.get(&$handle) else { return fail(ERROR_INVALID_WINDOW) };
@@ -924,16 +983,27 @@ macro_rules! state_of {
     )* };
 }
 state_of! {
-    IsWindowVisible: kernel::VISIBLE, |state, handle, _window| state.is_visible(handle);
+    IsWindowVisible: kernel::VISIBLE, |state, handle, _window| state.is_visible(handle) && state.root(handle).is_some_and(|(root, _)| state.windows[&root].home == 0 || is_open(root));
     IsIconic: kernel::MINIMIZED, |state, handle, window| window.has(WS_MINIMIZE);
     IsZoomed: kernel::MAXIMIZED, |state, handle, window| window.has(WS_MAXIMIZE);
 }
 ask! {
     IsWindowEnabled -> i32, |_state, handle, window| i32::from(!window.has(WS_DISABLED));
     IsWindowUnicode -> i32, |_state, handle, window| i32::from(!window.ansi);
-    GetParent -> u64, |_state, handle, window| if window.has(WS_CHILD) || window.has(WS_POPUP) { window.parent } else { 0 };
     GetDlgCtrlID -> i32, |_state, handle, window| window.number as i32;
     GetWindowThreadProcessIdOnly -> u32, |_state, handle, window| window.thread;
+}
+#[bridge::export]
+pub extern "system" fn GetParent(handle: u64) -> u64 {
+    let own = state().windows.get(&handle).map(|window| (window.style, window.parent, window.kernel != 0));
+    match own {
+        Some((style, parent, false)) => return if style & (WS_CHILD | WS_POPUP) != 0 { parent } else { 0 },
+        Some((style, parent, true)) if style & WS_CHILD == 0 => return if style & WS_POPUP != 0 { parent } else { 0 },
+        _ => {}
+    }
+    // Ein äußeres als Kind liegt in einem anderen Fenster oder, noch nicht eingehängt, auf dem Schreibtisch.
+    let style = own.map_or_else(|| long(handle, -16) as u32, |own| own.0);
+    home(handle).map_or(if style & WS_CHILD != 0 { DESKTOP } else { 0 }, |home| home.parent)
 }
 #[bridge::export]
 pub unsafe extern "system" fn IsWindow(window: u64) -> i32 {
@@ -959,24 +1029,49 @@ pub unsafe extern "system" fn GetWindowThreadProcessId(window: u64, process: *mu
 }
 #[bridge::export]
 pub extern "system" fn IsChild(parent: u64, window: u64) -> i32 {
-    (parent != window && state().contains(parent, window)).into()
+    let mut next = window;
+    while next != parent && next != 0 {
+        if home(next).is_some_and(|home| home.root == parent) {
+            return 1;
+        }
+        next = embedded::above(next);
+    }
+    (parent != window && next == parent && parent != 0).into()
 }
 #[bridge::export]
 pub extern "system" fn GetAncestor(window: u64, kind: u32) -> u64 {
-    let state = state();
+    if outside(window).is_some() {
+        return match home(window) {
+            Some(home) => if kind == 1 { home.parent } else { home.root },
+            None if unsafe { IsWindow(window) } == 0 => 0,
+            None => if kind == 1 { DESKTOP } else { window },
+        };
+    }
+    // Ist sein äußeres selbst eingehängt, geht es beim Gastgeber weiter.
+    let outermost = |window: u64| {
+        let (root, hosted) = {
+            let state = state();
+            let (root, _) = state.root(window)?;
+            (root, state.windows[&root].home != 0 || state.windows[&root].has(WS_CHILD))
+        };
+        Some(if hosted { home(root).map_or(root, |home| home.root) } else { root })
+    };
     match kind {
-        1 => state.windows.get(&window).map_or(0, |window| if window.is_child() { window.parent } else { DESKTOP }),
+        1 => match state().windows.get(&window).map(|window| (window.is_child(), window.parent)) {
+            Some((true, parent)) => parent,
+            Some(_) => home(window).map_or(DESKTOP, |home| home.parent),
+            None => 0,
+        },
         3 => {
-            let mut last = 0;
-            let mut next = window;
+            let (mut last, mut next) = (0, window);
             // Besitzer sind immer älter als ihre Fenster, im Kreis geht es hier also nicht.
-            while let Some((root, _)) = state.root(next) {
+            while let Some(root) = outermost(next) {
                 last = root;
-                next = state.windows[&root].parent;
+                next = state().windows.get(&root).map_or(0, |window| window.parent);
             }
             last
         }
-        _ => state.root(window).map_or(0, |(root, _)| root),
+        _ => outermost(window).unwrap_or(0),
     }
 }
 /// 0 erstes, 1 letztes, 2 nächstes, 3 voriges Geschwister, 4 Besitzer, 5 erstes Kind
@@ -994,7 +1089,7 @@ pub extern "system" fn GetWindow(handle: u64, kind: u32) -> u64 {
         2 => siblings.get(at + 1),
         3 => at.checked_sub(1).and_then(|at| siblings.get(at)),
         4 => return if window.is_child() { 0 } else { window.parent },
-        5 => window.children.first(),
+        5 => return state.inside(handle).first().copied().unwrap_or(0),
         _ => None,
     };
     found.copied().unwrap_or(0)
@@ -1005,6 +1100,10 @@ pub extern "system" fn GetTopWindow(window: u64) -> u64 {
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetParent(handle: u64, parent: u64) -> u64 {
+    let own = state().windows.get(&handle).map(|window| window.kernel != 0);
+    if own.unwrap_or_else(|| outside(handle).is_some()) {
+        return embedded::attach(handle, parent);
+    }
     let mut state = state();
     let valid = state.windows.get(&handle).is_some_and(Window::is_child) && state.windows.contains_key(&parent)
         && !state.contains(handle, parent);
@@ -1019,20 +1118,19 @@ pub unsafe extern "system" fn SetParent(handle: u64, parent: u64) -> u64 {
     state.windows.get_mut(&parent).unwrap().children.insert(0, handle);
     state.windows.get_mut(&handle).unwrap().parent = parent;
     state.invalidate_tree(handle);
+    state.guide();
     old
 }
 #[bridge::export]
 pub unsafe extern "system" fn EnumChildWindows(parent: u64, work: unsafe extern "system" fn(nt::Word, nt::SignedWord) -> i32,
     parameter: i64) -> i32 {
-    let mut all = state().windows.get(&parent).map_or(Vec::new(), |window| window.children.clone());
+    let mut all = state().inside(parent);
     all.reverse();
     while let Some(window) = all.pop() {
         if work(window as nt::Word, parameter as nt::SignedWord) == 0 {
             return 0;
         }
-        if let Some(window) = state().windows.get(&window) {
-            all.extend(window.children.iter().rev());
-        }
+        all.extend(state().inside(window).into_iter().rev());
     }
     1
 }

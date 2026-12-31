@@ -117,6 +117,7 @@ impl State {
         window.client = client;
         window.framed = client != outer;
         window.frame_dirty |= window.framed;
+        self.guide();
         (client.width(), client.height()) != (old.width(), old.height())
     }
     /// Fläche einer Bildlaufleiste, ab der Ecke des ganzen Fensters

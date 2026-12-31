@@ -236,7 +236,7 @@ impl Desktop {
 
     /// Kann die Karte gerade alles hinter Leiste und Zeiger zeichnen? Was sie nicht kennt, macht weiter der Prozessor, dann das ganze Bild.
     fn fits_card(&self) -> bool {
-        let plain = |window: &&Window| window.is_opaque() && !window.flying && window.scale == self.scale;
+        let plain = |window: &&Window| window.is_opaque() && !window.flying && window.scale == self.scale && window.seen() == window.frame;
         // Die Flächen hinter allen Fenstern gehören zum Hintergrund.
         let windows = &self.windows[self.backdrops()..];
         self.on_card && self.lock.is_none() && self.passage.is_none() && self.ask.is_none() && self.scale.percent() % 100 == 0 && !self.is_mixed()
@@ -320,7 +320,7 @@ impl Desktop {
                     let window = &self.windows[at];
                     let frame = scale.rect(&window.frame).moved(-corner.0, -corner.1);
                     let (drop, blur) = (scale.size(DROP), scale.size(BLUR));
-                    let strength = if window.has(MAXIMIZED) { 0 } else if window.id == self.active { 72 } else { 36 };
+                    let strength = if window.has(MAXIMIZED) || window.is_hosted() { 0 } else if window.id == self.active { 72 } else { 36 };
                     let wide = 2 * blur;
                     let all = [frame.left, frame.top, frame.right, frame.bottom,
                         blur - frame.left, frame.right - 1 + blur, blur - frame.top - drop, frame.bottom + drop - 1 + blur,

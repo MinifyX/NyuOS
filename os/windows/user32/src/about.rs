@@ -83,7 +83,7 @@ pub unsafe extern "system" fn DrawFrameControl(dc: u64, rect: *mut Rect, kind: u
 /// Äußere Fenster dieses Threads. Andere Programme sieht man bei uns nicht.
 #[bridge::export]
 pub unsafe extern "system" fn EnumThreadWindows(thread: u32, work: unsafe extern "system" fn(nt::Word, nt::SignedWord) -> i32, parameter: i64) -> i32 {
-    let all: Vec<u64> = state().windows.iter().filter(|(_, window)| !window.is_child() && window.thread == thread)
+    let all: Vec<u64> = state().windows.iter().filter(|(_, window)| !window.is_child() && window.home == 0 && window.thread == thread)
         .map(|(&handle, _)| handle).collect();
     for window in all {
         if work(window as nt::Word, parameter as nt::SignedWord) == 0 {

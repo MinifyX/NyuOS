@@ -40,7 +40,9 @@ impl Window {
         let (frame, client) = if state & WS_MINIMIZE != 0 {
             (Rect::sized(-32000, -32000, 160, 28), Rect::sized(-32000, -32000, 0, 0))
         } else {
-            (self.frame, self.client)
+            // Ist es eingehängt, zählt seine Lage wie bei jedem Kindfenster im Elternfenster.
+            let inside = |rect: &Rect| rect.moved(-self.corner.0, -self.corner.1);
+            (inside(&self.frame), inside(&self.client))
         };
         Told { frame, client, state }
     }
