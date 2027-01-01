@@ -147,4 +147,4 @@ A 3D driver for a real card is by far the largest part. The smallest useful step
 | AMD | Open Linux driver | Very large, needs firmware from the vendor |
 | NVIDIA | Open kernel modules and Nouveau, from the RTX 20 series on | Needs large firmware from the vendor (GSP) |
 
-My suggestion is to start with the integrated graphics from Intel, because they are documented best. Vendor firmware does not belong in the repo before its license has been checked.
+The first cards are the RTX 2060 and the RTX 2070 (decided by Mini on 1 January 2027). Both are there for testing and have the same chip. Steps NV1 to NV7 are in `PLAN.md`. Vendor firmware does not belong in the repo before its license has been checked.
