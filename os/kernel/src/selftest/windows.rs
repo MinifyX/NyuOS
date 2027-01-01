@@ -263,6 +263,43 @@ pub fn installer() {
     crate::rights::forget_refusals();
     println!("Test Windows Installer: OK");
 }
+/// Kein Programm verschwindet still. Gemeldet wird nur, was der Benutzer nicht selbst beendet hat.
+fn telling() {
+    use crate::desktop::notice::TOLD;
+    let path = r"C:\Programme\Einstellungen.exe";
+    let file = open(path).unwrap();
+    let begin = |arguments, chosen| Process::prepare(process::Launch { name: "Einstellungen", path, file: &file, arguments, directory: r"C:\Benutzer\Nutzer",
+        token: alloc::sync::Arc::new(Token::user()), tab: None, session: process::new_session(), ends: [None, None, None], chosen }).ok().unwrap();
+    // Damit endet es gleich selbst, und zwar mit einem Fehler.
+    let wrong = "/setze unsinn";
+    for (arguments, chosen, shown, touched, stopped, wanted) in [
+        (wrong, true, false, false, false, Some("ist nicht gestartet")),
+        (wrong, true, true, false, false, Some("wurde unerwartet beendet")),
+        (wrong, false, true, false, false, Some("wurde unerwartet beendet")),
+        (wrong, true, true, true, false, None),
+        (wrong, true, false, false, true, None),
+        (wrong, false, false, false, false, None),
+    ] {
+        TOLD.lock().clear();
+        let thread = begin(arguments, chosen);
+        let process = &thread.process;
+        if shown {
+            process.program.sight.show();
+        }
+        if touched {
+            process.program.sight.touch();
+        }
+        if stopped {
+            process.terminate(Status(1));
+        }
+        thread.resume();
+        assert!(process.finished.wait(soon(20_000)) && process.status() == Status(1), "{arguments}");
+        let told = core::mem::take(&mut *TOLD.lock());
+        let case = format!("angeklickt {chosen}, zu sehen {shown}, bedient {touched}, beendet {stopped}");
+        assert!(told == Vec::from_iter(wanted.map(|what| format!("Einstellungen {what}"))), "{case}: {told:?}");
+    }
+    println!("Nichts verschwindet still: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();
@@ -278,6 +315,7 @@ pub fn together() {
     letters();
     lingering();
     ending();
+    telling();
     quick();
     rights();
     // Mit Administratorrechten gilt nicht, was der Benutzer eingestellt hat.

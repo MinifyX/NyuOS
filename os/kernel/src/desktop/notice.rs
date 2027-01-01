@@ -448,6 +448,8 @@ pub fn unseen(name: &str, status: Status, seat: u32, shown: bool, seen: bool) {
         _ => ("ist nicht gestartet", "Es hat sich beendet, bevor ein Fenster kam."),
     };
     let name = name.rsplit(['\\', '/']).next().unwrap_or(name);
+    #[cfg(feature = "selftest")]
+    TOLD.lock().push(format!("{name} {title}"));
     let reason = match status {
         Status::SUCCESS => "Einen Grund hat es nicht genannt.".into(),
         Status(result) if result < 0x1_0000 => format!("Fehler {result}. Klicken zeigt das Protokoll."),
@@ -455,6 +457,9 @@ pub fn unseen(name: &str, status: Status, seat: u32, shown: bool, seen: bool) {
     };
     show_about(number("SystemNotification"), seat, format!("{name} {title}"), text.into(), reason, true, seen);
 }
+/// Was `unseen` gemeldet hat
+#[cfg(feature = "selftest")]
+pub static TOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 #[cfg(feature = "selftest")]
 pub fn clear() {
     with(|desktop| {
