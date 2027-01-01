@@ -21,6 +21,9 @@ TWINS = dict(zip(PAGES, ENGLISH)) | dict(zip(ENGLISH, PAGES))
 # Das entsteht beim Bauen aus klaenge/: das Soundpaket und ein paar Töne zum Anhören.
 SOUNDS = {"laden/ton-start.mp3": "SystemStart", "laden/ton-nachricht.mp3": "Notification.Default", "laden/ton-geraet.mp3": "DeviceConnect", "laden/ton-fertig.mp3": "Fertig", "laden/ton-wecker.mp3": "Notification.Looping.Alarm3"}
 PACK = "laden/nyuos-klaenge-windows.zip"
+# Diese Bilder bringt das System selbst mit, sie liegen nur dort.
+SCENES = {f"laden/nyuos-{key}-{time}.jpg": WEB.parent / f"os/disk/Windows/Bilder/{folder}/{time}.jpg"
+          for key, folder in (("brouwersdam", "Brouwersdam, Zeeland"), ("lescala", "L'Escala, Costa Brava")) for time in ("morgen", "tag", "abend", "daemmerung", "nacht")}
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
          "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "notepad.webp", "player.webp", "spark.webp", "automationen.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
          "design.css", "design.js", "regler.js", "uwu-console.woff2", "design-firefox.webp",
@@ -159,7 +162,7 @@ def single(name):
 def build():
     shutil.rmtree(OUT, ignore_errors=True)
     made = gestaltung.pages()
-    content = {name: made.get(name) or (WEB / name).read_bytes() for name in FILES} | sounds()
+    content = {name: made.get(name) or SCENES.get(name, WEB / name).read_bytes() for name in FILES} | sounds()
     for english, name in enumerate(("index.html", "en/index.html")):
         page = content[name].decode()
         assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
