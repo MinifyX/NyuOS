@@ -2929,6 +2929,23 @@ A recorder for system calls as a real tool in the Admin Center. It shows live wh
 | SR3 | Window in the Admin Center, filter, sentences for the most common cases | SR2 |
 | SR4 | Report without private data, entry in the message about a closed program | SR3 |
 
+### A sandbox for every program, as a choice (Mini, 2 January 2027)
+
+Mini wants it optional: „Ich glaube, wenn wir die Sandbox optional machen würden, dann würde es besser“. Many older Windows programs do not expect to be locked in and break. Nothing of it is built. The basis is there: AppContainer with its own identity, folders and network rules (9.1).
+
+- **Off at first, one switch per program.** On the page of a program in the settings, by right-click, and as a choice when installing. Apps that always run locked in on Windows too (UWP) and browsers with a sandbox of their own keep theirs
+- **Overview for all programs, with or without the sandbox:** which files, camera, microphone and network each one is using now, and what it used lately. This stays on the PC
+- **Locked in means:** own folder for its data, other folders only after asking, camera, microphone and network one by one
+- **When a program breaks because of it,** the message says so and offers to allow just what was missing, or to switch the sandbox off
+- **Speed:** rights are already checked whenever a file is opened, so calculating and graphics should hardly change. Programs that open very many small files could get slower. Not measured yet, measure before promising anything
+
+| No. | Step | Depends on |
+|---|---|---|
+| SB1 | Clickable mockup: switch, questions, overview | nothing |
+| SB2 | Overview of who uses what | the question for the microphone exists, files and camera have to be recorded |
+| SB3 | Switch for programs, own folder, questions for folders | AppContainer (9.1) |
+| SB4 | Hint when something fails because of it, choice when installing | SB3 |
+
 ### Clips: keep the last minutes (Mini, 2 January 2027)
 
 Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
