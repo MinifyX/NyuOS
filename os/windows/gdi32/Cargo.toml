@@ -12,6 +12,7 @@ test = false
 bridge = { path = "../bridge" }
 base = { path = "../base" }
 client = { path = "../client" }
+fernschrift = { path = "../fernschrift" }
 grafik = { path = "../../grafik" }
 pdf = { path = "../../pdf" }
 truetype = { path = "../../truetype" }

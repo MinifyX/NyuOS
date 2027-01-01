@@ -203,7 +203,7 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Entwürfe** zeigen immer die echten Symbole der Programme
 - **Kontrollzentrum:** Ein Rechtsklick auf eine Kachel schaltet nichts, sondern öffnet ein Menü mit dem Weg in die passenden Einstellungen. Der Knopf für die Einstellungen bekommt ein Zahnrad und tauscht den Platz mit „Sperren“. „Weniger Bewegung“ und „Pille“ kommen dort weg, beide bleiben in den Einstellungen
 - **Hängt ein Programm,** hilft das X trotzdem: NyuOS fragt, ob es beendet werden soll
-- **Fehlende Schriftzeichen (gebaut am 30.12.2026, Rest offen):** Noto Sans und Noto Sans CJK liegen in `C:\Windows\Fonts`, DirectWrite nimmt sie für alles, was die gewünschte Schrift nicht hat. Oberfläche, Konsole und `gdi32` haben Griechisch, Kyrillisch, Vietnamesisch, Kana und einfache Zeichen eingebaut (`grafik/schrift/mehr.py`). Offen: Chinesisch und Koreanisch dort, dafür müssten sie die große Datei von der Platte lesen
+- **Fehlende Schriftzeichen (gebaut am 30.12.2026 und 1.1.2027, Rest offen):** Noto Sans und Noto Sans CJK liegen in `C:\Windows\Fonts`, DirectWrite nimmt sie für alles, was die gewünschte Schrift nicht hat. Oberfläche, Konsole und `gdi32` haben Griechisch, Kyrillisch, Vietnamesisch, Kana und einfache Zeichen eingebaut (`grafik/schrift/mehr.py`). Chinesisch, Koreanisch und bunte Emojis lesen sie seit dem 1.1.2027 einzeln von der Platte (`grafik/src/far.rs`): der Kernel in einem eigenen Thread, Programme beim ersten Vorkommen. Die Breiten stehen fest, also rückt nichts nach. Offen: Arabisch, Hebräisch, Thai und Hindi (Schriften und Formen), Emojis aus mehreren Zeichen (Familien, Flaggen, Hautfarben) als ein Bild, Koreanisch aus einzelnen Teilen (Dateinamen vom Mac), bunt auch im Druck
 - **PIN ohne Enter (gebaut, `kernel/src/desktop/lock.rs`):** Ein Schalter bei der PIN. Ist er an, legt sich ein bunter Ring um das Profilbild, auch schon bei vier Ziffern. Darunter bleibt ein Eingabefeld mit blinkendem Strich und einem Punkt je Ziffer, damit jeder sofort sieht, wo getippt wird. Ein Knopf darin öffnet Ziffern zum Anklicken (Mini, 29.12.2026). Der Ring füllt sich mit jedem Zeichen, das letzte macht ihn voll, und es geht von selbst weiter. Er springt nie, sondern gleitet mit Schwung weiter, auch wenn schnell getippt wird. Ein kleiner Kreis vorn am Ring kann die Zahl der Zeichen zeigen, der Schalter dafür ist ab Werk aus. Dafür merkt sich das Konto die Länge. Das Kennwort bleibt über „Stattdessen Kennwort“ erreichbar
 - **Entwurf fürs Entsperren:** `entsperren-ausprobieren.html` in NyuOS-Design, samt richtigem und falschem Finger von Mini freigegeben am 29.12.2026
 - **Convertibles und Tablets (Mini, 29.12.2026):** NyuOS soll auch auf Laptops gut gehen, die man umklappt oder von der Tastatur nimmt. Das stellt sich selbst um, abschalten geht:
@@ -274,7 +274,7 @@ Mini: „wir sollten die großen lücken für Windows Programme vorziehen und da
 | Nr. | Lücke | Was heute fehlt | Wem es hilft |
 |---|---|---|---|
 | L1 | Infobereich neben der Uhr (Q1) | **gebaut am 1.1.2027** (Abschnitt 12). Offen ist Q2 | Discord, Steam, Teams, Spotify, UwUMail |
-| L2 | Schriftzeichen | Chinesisch, Koreanisch und manche Sonderzeichen sind Kästchen | alle, besonders Browser und Chats |
+| L2 | Schriftzeichen | **gebaut am 1.1.2027:** Chinesisch, Koreanisch und bunte Emojis überall. Offen: Arabisch, Hebräisch, Thai und Hindi | alle, besonders Browser und Chats |
 | L3 | Programmliste durchprobieren, erste Runde | Spotify und Firefox richtig bedienen, dann Discord, VLC, Zen, Git, VS Code, PowerShell, WhatsApp Web. Was dabei auffällt, wird gleich behoben | zeigt, welche Lücken wirklich stören |
 | L4 | Video und Ton mit H.264 und AAC (9.2a) | Media Foundation sagt „gibt es nicht“ | Firefox, Teams, Discord, unser Player |
 | L5 | Grafik ohne Grafikkarte: Direct3D 9 und 11, Direct2D ab 1.1 | Direct3D 11 kann nur kopieren und zeigen, Direct3D 9 fehlt | .NET mit WPF, OBS, viele neuere Programme |
@@ -686,7 +686,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | Platz | Programm | Stand | Was noch fehlt |
 |---|---|---|---|
 | 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
-| 1 | UwUMail | Installiert, startet und zeigt sein Fenster (31.12.2026) | Sonderzeichen erscheinen als Kästchen, das Symbol neben der Uhr fehlt |
+| 1 | UwUMail | Installiert, startet und zeigt sein Fenster (31.12.2026) | Sonderzeichen und das Symbol neben der Uhr gibt es seit dem 1.1.2027, hier noch nicht nachgesehen |
 | 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
 | 1 | .NET | Konsole und Windows Forms laufen mit Wine Mono | WPF, Angebot zum Laden, siehe Abschnitt 21 |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |

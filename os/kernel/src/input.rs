@@ -386,7 +386,7 @@ struct Line {
 }
 /// So viele Stellen belegt das im Fenster. Strg+Z steht als `^Z` da.
 fn cells(text: &[char]) -> usize {
-    text.iter().map(|&c| if c == END { 2 } else { 1 }).sum()
+    text.iter().map(|&c| if c == END { 2 } else { desktop::escape::width(c) }).sum()
 }
 /// Anfang des nächsten oder vorigen Worts
 pub fn word(text: &[char], mut at: usize, forward: bool) -> usize {

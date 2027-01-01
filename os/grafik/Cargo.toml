@@ -9,3 +9,4 @@ doctest = false
 
 [dependencies]
 nt = { path = "../nt" }
+truetype = { path = "../truetype" }

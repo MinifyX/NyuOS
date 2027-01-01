@@ -14,3 +14,5 @@ type b.txt
 echo [a 2> e.txt 
 echo [a 2> e.txt   
 echo [a 2> e.txt   & echo x
+chcp 65001 >nul
+echo Codepage %errorlevel%

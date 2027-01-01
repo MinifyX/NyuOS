@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Markieren und Kopieren in der Konsole. Die Markierung gilt für genau das, was beim Markieren dastand: Rollt es nach oben, geht sie mit,
 //! steht dort etwas anderes, ist sie weg. So kopiert niemand etwas, das er nicht gesehen hat.
-use super::{escape, terminal::{cell, letter, Terminal, PADDING, WRAPS}, *};
+use super::{terminal::{cell, letter, Terminal, PADDING, WRAPS}, *};
 use crate::clipboard;
 use core::ops::Range;
 
@@ -58,7 +58,7 @@ impl Terminal {
             return true;
         }
         let columns = self.columns;
-        let is_word = |i: usize| letter(self.cells[i]).is_some_and(|c| c != ' ');
+        let is_word = |i: usize| letter(self.cells[i]).is_some_and(|c| c != ' ') || self.half(i).is_some();
         let goes_on = |i: usize| i % columns != 0 || self.cells[i - 1] & WRAPS != 0;
         if is_word(under) {
             let (mut start, mut end) = (under, under + 1);
@@ -88,7 +88,7 @@ impl Terminal {
             match letter(self.cells[i]) {
                 Some(c) => line.push(c),
                 // Die zweite Hälfte eines breiten Zeichens
-                None if self.guest.is_some() && i % self.columns != 0 && letter(self.cells[i - 1]).is_some_and(|c| escape::width(c) == 2) => {}
+                None if self.half(i).is_some() => {}
                 None => line.push(' '),
             }
             if (i + 1) % self.columns == 0 && self.cells[i] & WRAPS == 0 {

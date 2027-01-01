@@ -33,6 +33,15 @@ pub fn draw(font: &Font, glyph: u16, pen: &mut dyn Pen) -> bool {
     }
     !dots.is_empty()
 }
+/// Ein Umriss allein aus seinen Daten, ohne die Schrift. Zusammengesetzte gehen so nicht.
+pub fn plain(data: &[u8], pen: &mut dyn Pen) -> bool {
+    let mut dots = Vec::new();
+    if let contours @ 1.. = i16_at(data, 0) {
+        simple(from(data, 10), contours as usize, &mut dots);
+    }
+    dots.split_inclusive(|dot| dot.last).for_each(|contour| trace(contour, pen));
+    !dots.is_empty()
+}
 fn trace(dots: &[Dot], pen: &mut dyn Pen) {
     let middle = |a: Dot, b: Dot| ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
     let (Some(&first), Some(&last)) = (dots.first(), dots.last()) else { return };

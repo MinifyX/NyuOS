@@ -423,6 +423,18 @@ pub unsafe fn run() -> String {
     for signature in [[0u32, 0, 0, 0, 2, 0], [0, 0, 0, 0, 3, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0x8000_0000, 0]] {
         put!("Zeichensatz nach Schrift" TranslateCharsetInfo(signature[4..].as_ptr() as usize as nt::Word, &mut about, 3), about);
     }
+    // Zeichen, die in der gewählten Schrift fehlen, kommen aus anderen. Ein Kasten sähe für jedes gleich aus.
+    canvas.found();
+    let picture = |text: &str| {
+        let text = crate::wide(text);
+        TextOutW(dc, 10, 10, text.as_ptr(), text.len() as i32 - 1);
+        GdiFlush();
+        let seen = core::slice::from_raw_parts(canvas.bits, WIDTH * HEIGHT).to_vec();
+        canvas.found();
+        seen
+    };
+    let pictures = ["", "\u{4e2d}", "\u{9f8d}", "\u{d55c}", "\u{af43}", "\u{1f600}", "\u{1f98a}"].map(picture);
+    put!("Aus anderen Schriften" pictures.iter().enumerate().all(|(at, one)| pictures[..at].iter().all(|other| other != one)));
     SelectObject(dc, first);
     DeleteObject(font);
     DeleteDC(dc);

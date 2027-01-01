@@ -622,6 +622,7 @@ pub unsafe fn run(setup: Setup, make: impl FnOnce() -> Box<dyn Program>) -> u32 
 }
 /// Dasselbe mit `after` hinter jeder Nachricht, für alles neben dem Fenster
 pub unsafe fn run_with(setup: Setup, make: impl FnOnce(Host) -> Box<dyn Program>, after: impl FnMut()) -> u32 {
+    fernschrift::start();
     let line = (setup.prepare)(rest_of_line());
     let other = FindWindowW(wide(setup.class).as_ptr(), null());
     if other != 0 {

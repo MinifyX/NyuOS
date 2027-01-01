@@ -66,16 +66,20 @@ pub fn read(bytes: &[u8], masked: bool) -> Option<Picture> {
 
 /// In dieser Größe, jeder Punkt gemittelt aus allem, was unter ihm liegt
 pub fn scaled(width: i32, height: i32, pixels: &[u32], side: i32) -> Vec<u32> {
+    fitted((width, height), pixels, (side, side))
+}
+/// Dasselbe für ein Ziel, das nicht quadratisch ist
+pub fn fitted((width, height): (i32, i32), pixels: &[u32], (wide, high): (i32, i32)) -> Vec<u32> {
     // Anteile, mit denen ein Punkt des Ziels die des Bilds bedeckt
-    let parts = |at: i32, whole: i32| {
+    let parts = |at: i32, whole: i32, side: i32| {
         let (from, to) = (at * whole, (at + 1) * whole);
         (from / side..(to + side - 1) / side).map(move |i| (i, (to.min((i + 1) * side) - from.max(i * side)) as u64))
     };
-    let mut result = Vec::with_capacity((side * side) as usize);
-    for (y, x) in (0..side).flat_map(|y| (0..side).map(move |x| (y, x))) {
+    let mut result = Vec::with_capacity((wide * high) as usize);
+    for (y, x) in (0..high).flat_map(|y| (0..wide).map(move |x| (y, x))) {
         // Farben zählen so viel, wie sie decken, sonst bekämen Kanten dunkle Ränder.
         let (mut sums, mut all) = ([0u64; 4], 0);
-        for ((row, high), (column, wide)) in parts(y, height).flat_map(|v| parts(x, width).map(move |h| (v, h))) {
+        for ((row, high), (column, wide)) in parts(y, height, high).flat_map(|v| parts(x, width, wide).map(move |h| (v, h))) {
             let pixel = pixels[(row * width + column) as usize];
             let share = high * wide * u64::from(pixel >> 24);
             all += high * wide;

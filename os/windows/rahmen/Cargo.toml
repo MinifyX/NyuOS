@@ -13,5 +13,6 @@ bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
 base = { path = "../base" }
 client = { path = "../client", features = ["auch-windows"] }
+fernschrift = { path = "../fernschrift" }
 gui = { path = "../gui" }
 grafik = { path = "../../grafik" }

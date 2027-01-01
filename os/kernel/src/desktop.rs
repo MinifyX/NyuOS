@@ -31,6 +31,9 @@ pub mod dock;
 pub mod escape;
 pub mod energy;
 mod embed;
+mod far;
+#[cfg(feature = "selftest")]
+pub use far::test as test_far;
 mod field;
 mod glass;
 mod hung;
@@ -651,6 +654,7 @@ pub fn start(screen: Option<Framebuffer>, log: &str) {
     }
     scheduler::spawn("Fenster", INTERACTIVE, run).expect("Speicher voll");
     hung::start();
+    far::start();
 }
 pub fn real_size(screen: &Framebuffer) -> (i32, i32) {
     (screen.width.min(16384) as i32, screen.height.min(16384) as i32)

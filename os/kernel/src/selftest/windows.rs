@@ -19,7 +19,7 @@ fn start(path: &str, arguments: &str) -> Status {
 }
 
 /// Der Benutzer wählt ein Hintergrundbild, nach dem nächsten Start ist es wieder da.
-fn wallpaper() {
+pub fn wallpaper() {
     use crate::desktop::{wallpaper, STARTING};
     use core::sync::atomic::Ordering::Relaxed;
     let first = wallpaper(false);
@@ -83,6 +83,7 @@ fn wallpaper() {
     run("Einstellungen", "/setze ring-hell", 0);
     STARTING.store(false, Relaxed);
     assert!(wallpaper(false) == first);
+    println!("Test Hintergrund: OK");
 }
 
 /// Auflösungen wechseln, mit der Grafikkarte der VM
@@ -279,7 +280,6 @@ pub fn together() {
     ending();
     quick();
     rights();
-    wallpaper();
     // Mit Administratorrechten gilt nicht, was der Benutzer eingestellt hat.
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
     let steps = [("zuordnung-admin", true), ("com-admin", true), ("com-probe-an", true), ("com-probe-alle", false), ("com-probe-ab", true)];

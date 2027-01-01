@@ -85,7 +85,7 @@ pub fn run() {
         b"stapel" => {
             black_box(recurse(0));
         }
-        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"ps2maus-2" | b"leiste-2" | b"erkennen" | b"erkennen-1" | b"vorlage" | b"vorlage-1" | b"fruehtippen" | b"fruehtippen-1" | b"normal-2" | b"tastatur" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"rechte" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
+        b"panikthread" | b"bildkaputt" | b"zeitsteht" | b"zeitgenau" | b"zeitgenau-2" | b"fein-2" | b"fenster-2" | b"ps2maus-2" | b"leiste-2" | b"erkennen" | b"erkennen-1" | b"vorlage" | b"vorlage-1" | b"fruehtippen" | b"fruehtippen-1" | b"normal-2" | b"tastatur" | b"threadstapel" | b"schlafsperre" | b"programme" | b"datentraeger" | b"windows" | b"oberflaeche" | b"dateien" | b"skripte" | b"dienste" | b"rechte" | b"pakete" | b"msi" | b"agenten" | b"freigaben" | b"freigaben-still" | b"verbinden" | b"schutz" | b"schutz-ausfall" | b"fremde" | b"miteinander" | b"hintergrund" | b"ton" | b"laufzeiten" | b"laufzeiten-32" | b"groessen" | b"grafikkarte" | b"karte-3d" | b"anordnung" | b"anordnung-125" | b"anordnung-misch" | b"entsperren" | b"altecpu" | b"zufall" | b"zufall-alt" | b"smap" | b"smep" | b"kerne" | b"leiste" => {} // siehe with_threads
         _ => panic!("unbekannter Test"),
     }
 }
@@ -349,6 +349,7 @@ pub fn with_threads(timer_port: u16) {
         b"schutz-ausfall" => return crate::shield::test::run_trouble(),
         b"fremde" => return windows::foreign(),
         b"miteinander" => return windows::together(),
+        b"hintergrund" => return windows::wallpaper(),
         b"ton" => return windows::sound(),
         b"laufzeiten" => return windows::runtimes(),
         b"laufzeiten-32" => return windows::runtimes_32(),
@@ -391,6 +392,7 @@ fn first_part(timer_port: u16, name: &[u8], slow: bool) {
         _ => 42,
     });
     desktop::test_fields();
+    desktop::test_far();
     desktop::test_pause();
     // Aus denselben Gründen zeichnen diese beiden jedes Mal nur eine zufällige Hälfte der Ansichten, alle anderen Läufe zeichnen alle.
     // Startmenü, Pille und Kontrollzentrum prüfen alle Lagen und Größen in „leiste“ und „leiste-2“, die anderen jedes Mal eine zufällige.

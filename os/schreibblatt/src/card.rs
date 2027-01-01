@@ -142,19 +142,19 @@ pub fn draw(ui: &mut Ui, state: &mut State, most: Rect) {
         let mut rest = letters.saturating_sub(before.chars().count());
         if find.replace && on {
             let old = short(&old, rest / 2);
-            let long = old.chars().count() as i32 * cell;
+            let long = CONSOLE.width(&old, SIZE);
             ui.canvas.rounded(&band(x, long), 4, back(red));
             ui.line(&CONSOLE, SIZE, x, &row, &old, red);
             ui.canvas.fill(&Rect::sized(x, row.top + ROW / 2, long, 1), red);
             x += long + 3;
             let new = short(&find.expanded(at), rest.saturating_sub(old.chars().count() + 1));
-            ui.canvas.rounded(&band(x, new.chars().count() as i32 * cell), 4, back(green));
+            ui.canvas.rounded(&band(x, CONSOLE.width(&new, SIZE)), 4, back(green));
             ui.line(&CONSOLE, SIZE, x, &row, &new, green);
         } else {
             let old = short(&old, rest);
             let long = old.chars().count();
             if on {
-                ui.canvas.rounded(&band(x - 1, long as i32 * cell + 2), 4, if is_dark() { 0x5c4a1c } else { 0xfbe5a4 });
+                ui.canvas.rounded(&band(x - 1, CONSOLE.width(&old, SIZE) + 2), 4, if is_dark() { 0x5c4a1c } else { 0xfbe5a4 });
             }
             x = ui.line(&CONSOLE, SIZE, x, &row, &old, ink);
             rest = rest.saturating_sub(long);

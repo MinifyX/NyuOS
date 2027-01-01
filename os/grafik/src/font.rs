@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Schriften im Format von `schrift/umrisse.swift`. Sie sind fest eingebaut, deshalb wird
 //! ihr Inhalt nicht misstrauisch geprüft.
-use crate::{Mask, Path, Rect, Scale};
-use alloc::collections::BTreeMap;
+use crate::{far::{self, Far}, Mask, Path, Rect, Scale};
+use alloc::{collections::BTreeMap, vec::Vec};
 
 /// UwU Sans aus dem Design der UwUSuite
 pub static NORMAL: Font = Font(include_bytes!("../schrift/UwUSans-normal.schrift"));
@@ -18,6 +18,18 @@ pub struct Font(&'static [u8]);
 pub struct Glyph {
     /// Lage zum Anfang der Zeile, y = 0 ist die Grundlinie
     pub mask: Mask,
+    /// Ein buntes Zeichen, dann ist die Maske leer.
+    pub image: Option<Image>,
+}
+/// Ein Zeichen als Bild, gemalt für eine Schriftgröße. Lage wie bei `mask`.
+pub struct Image {
+    pub size: i32,
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+    /// 0xAARRGGBB
+    pub pixels: Vec<u32>,
 }
 
 const HEAD: usize = 12;
@@ -63,9 +75,18 @@ fn drawn(c: char) -> &'static [&'static [(i32, i32)]] {
     }
 }
 
-/// Breite eines Zeichens, das jeder Schrift fehlt. Die für ⌘, ⌥ und ⇧ sind so groß wie Großbuchstaben.
+/// Verbindet Zeichen oder wählt ihre Form oder Hautfarbe, zu sehen ist es nie.
+fn is_unseen(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0020}'..='\u{e01ef}')
+}
+/// Breite eines Zeichens, das jeder Schrift fehlt, in Tausendsteln. Die für ⌘, ⌥ und ⇧ sind so groß wie Großbuchstaben.
 fn missing(c: char) -> i32 {
-    if matches!(c, '⌘' | '⌥' | '⇧') { 780 } else { 600 }
+    match c {
+        '⌘' | '⌥' | '⇧' => 780,
+        _ if is_unseen(c) => 0,
+        _ if drawn(c).is_empty() => far::width(c).unwrap_or(600),
+        _ => 600,
+    }
 }
 
 impl Font {
@@ -115,13 +136,17 @@ impl Font {
     fn elsewhere(&self, c: char) -> Option<usize> {
         if drawn(c).is_empty() { MORE.entry(c) } else { None }
     }
-    /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld.
+    /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld oder in zwei.
     fn units(&self, c: char) -> i32 {
-        match (self.find(c), self.elsewhere(c)) {
-            (Some(at), _) => self.u16(at + 4),
-            (None, Some(_)) if core::ptr::eq(self, &CONSOLE) => self.units('x'),
-            (None, Some(at)) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
-            _ => missing(c),
+        if let Some(at) = self.find(c) {
+            return self.u16(at + 4);
+        }
+        let cells = if far::is_wide(c) { 2 } else { 1 };
+        match self.elsewhere(c) {
+            Some(_) if core::ptr::eq(self, &CONSOLE) => cells * self.units('x'),
+            Some(at) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
+            _ if core::ptr::eq(self, &CONSOLE) && missing(c) > 600 => cells * self.units('x'),
+            _ => missing(c) * self.u16(4) / 1000,
         }
     }
     /// Breite eines Zeichens in ganzen Punkten. Fehlt es, zählt der Platzhalter.
@@ -182,26 +207,55 @@ impl Font {
         }
     }
 
+    /// Ein Umriss aus einer anderen Schrift, dort `own` Tausendstel breit: in die Mitte seines Felds
+    fn fitted(&self, path: Path, c: char, own: i32, size: i32) -> Path {
+        let cell = self.units(c) * 1000 / self.u16(4);
+        if own <= cell || own == 0 {
+            let shift = if own == 0 { 0 } else { (cell - own) * size * 128 / 1000 };
+            return path.mapped(|(x, y)| (x + shift, y));
+        }
+        // Zu breit für sein Feld: kleiner, aber mit der Mitte auf derselben Höhe
+        let by = |value: i32| (i64::from(value) * i64::from(cell) / i64::from(own)) as i32;
+        let middle = -size * 256 * 38 / 100;
+        path.mapped(|(x, y)| (by(x), middle + by(y - middle)))
+    }
+    fn image(&self, c: char, size: i32) -> Option<Image> {
+        if self.find(c).is_some() || self.elsewhere(c).is_some() || !drawn(c).is_empty() || is_unseen(c) {
+            return None;
+        }
+        let Far::Image(image) = far::get(c) else { return None };
+        let (own, cell) = (far::width(c)?, self.units(c) * 1000 / self.u16(4));
+        if own <= cell {
+            return Some(image.at(size));
+        }
+        let small = image.at((size * cell / own).max(1));
+        // Wie bei Umrissen bleibt die Mitte auf ihrer Höhe.
+        Some(Image { top: small.top - size * 38 * (own - cell) / (100 * own), ..small })
+    }
+
     /// Umriss eines Zeichens. `slant` neigt es, für Kursives.
     pub fn outline(&self, c: char, size: i32, slant: bool) -> Path {
         let mut path = Path::default();
         let units = i64::from(self.u16(4));
         let Some(entry) = self.find(c) else {
             if let Some(at) = self.elsewhere(c) {
-                let path = MORE.outline(c, size, slant);
-                let (own, cell) = (MORE.u16(at + 4), self.units(c) * MORE.u16(4) / self.u16(4));
-                if own <= cell || own == 0 {
-                    let shift = if own == 0 { 0 } else { (cell - own) * size * 128 / MORE.u16(4) };
-                    return path.mapped(|(x, y)| (x + shift, y));
+                return self.fitted(MORE.outline(c, size, slant), c, MORE.u16(at + 4) * 1000 / MORE.u16(4), size);
+            }
+            if is_unseen(c) {
+                return path;
+            }
+            let shapes = drawn(c);
+            match if shapes.is_empty() { far::get(c) } else { Far::Missing } {
+                Far::Outline(shape) => {
+                    let to = |value: i32| (i64::from(value) * i64::from(size) / 1000) as i32;
+                    let path = (*shape).clone().mapped(|(x, y)| (to(x) - if slant { to(y) / 5 } else { 0 }, to(y)));
+                    return self.fitted(path, c, far::width(c).unwrap_or(1000), size);
                 }
-                // Zu breit für sein Feld: kleiner, aber mit der Mitte auf derselben Höhe
-                let by = |value: i32| (i64::from(value) * i64::from(cell) / i64::from(own)) as i32;
-                let middle = -size * 256 * 38 / 100;
-                return path.mapped(|(x, y)| (by(x), middle + by(y - middle)));
+                Far::Image(_) | Far::Later => return path,
+                Far::Missing => {}
             }
             // Leerer Kasten für fehlende Zeichen, Steuerzeichen bleiben unsichtbar
             let to = |value: i32| value * size * 256 / 1000;
-            let shapes = drawn(c);
             for points in shapes {
                 path.polygon(points.iter().map(|&(x, y)| (to(x), to(y))));
             }
@@ -256,21 +310,23 @@ impl Font {
 
 /// Schon gezeichnete Zeichen. Wird er zu voll, fängt er neu an.
 #[derive(Default)]
-pub struct TextCache(BTreeMap<(usize, i32, bool, char), Glyph>);
+pub struct TextCache(BTreeMap<(usize, i32, bool, char), Glyph>, u32);
 impl TextCache {
     const LIMIT: usize = 1024;
 
     pub const fn new() -> Self {
-        TextCache(BTreeMap::new())
+        TextCache(BTreeMap::new(), 0)
     }
     pub fn glyph(&mut self, font: &'static Font, size: i32, slant: bool, c: char) -> &Glyph {
-        if self.0.len() >= Self::LIMIT {
+        let turn = far::turn();
+        if self.0.len() >= Self::LIMIT || self.1 != turn {
             self.0.clear();
+            self.1 = turn;
         }
         self.0.entry((font.0.as_ptr() as usize, size, slant, c)).or_insert_with(|| {
             // Mehr als doppelt so groß wie die Schrift ist kein Zeichen.
             let limit = Rect::new(-2 * size, -2 * size, 4 * size, 2 * size);
-            Glyph { mask: font.outline(c, size, slant).fill(&limit) }
+            Glyph { mask: font.outline(c, size, slant).fill(&limit), image: font.image(c, size) }
         })
     }
 }

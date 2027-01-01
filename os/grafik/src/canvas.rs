@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-use crate::{mix, Color, Font, Mask, Path, Rect, Scale, TextCache};
+use crate::{mix, Color, Font, Glyph, Mask, Path, Rect, Scale, TextCache};
 use alloc::vec::Vec;
 
 /// Etwas, in das man zeilenweise zeichnen kann.
@@ -292,6 +292,17 @@ impl<'a> Canvas<'a> {
             }
         });
     }
+    /// Ein Schriftzeichen. Bunte behalten ihre Farben.
+    pub fn glyph(&mut self, glyph: &Glyph, x: i32, y: i32, color: Color) {
+        let Some(image) = &glyph.image else { return self.mask(&glyph.mask, x, y, color) };
+        let area = Rect::sized(x.saturating_add(image.left), y.saturating_add(image.top), image.width, image.height);
+        self.real().rows(&area, |row_y, first, row| {
+            let start = ((row_y - area.top) * image.width + first - area.left) as usize;
+            for (pixel, &own) in row.iter_mut().zip(&image.pixels[start..]) {
+                *pixel = mix(*pixel, own & 0xff_ffff, own >> 24);
+            }
+        });
+    }
     pub fn path(&mut self, mut path: Path, color: Color) {
         path.stretch(self.scale);
         let mask = path.fill(&self.real().visible());
@@ -359,7 +370,7 @@ impl<'a> Canvas<'a> {
         let end = font.spread(scale, x, text.chars().map(|c| (c, font.advance(c, size))), |c, x| {
             // Manche Zeichen ragen links über ihre Stelle hinaus, der Rand eines Teilbilds darf das nicht abschneiden.
             if x - 2 * big < right {
-                real.mask(&cache.glyph(font, big, false, c).mask, x, base, color);
+                real.glyph(cache.glyph(font, big, false, c), x, base, color);
             }
         });
         end
@@ -372,7 +383,7 @@ impl<'a> Canvas<'a> {
         let big = scale.size(size);
         let mut real = self.real();
         for c in text.chars() {
-            real.mask(&cache.glyph(font, big, false, c).mask, scale.to(x) + font.steady(c, big).0, base, color);
+            real.glyph(cache.glyph(font, big, false, c), scale.to(x) + font.steady(c, big).0, base, color);
             x += font.steady(c, size).1;
         }
     }
