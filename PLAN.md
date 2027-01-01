@@ -325,12 +325,13 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 | NV5 | Vulkan with NVK from Mesa, as a user-mode library | Blender, Vulkan games |
 | NV6 | DXVK on top of it, later vkd3d-proton, OpenGL through Zink | Direct3D 9 to 11, then 12 |
 | NV7 | Newer cards: RTX 30, 40 and 50, GTX 16 | needs someone with such a card to test |
+| NV8 | Find out whether Nvidia's own user-mode part for Linux runs unmodified on top of our kernel part | would bring CUDA, NVENC and perhaps DLSS. Needs Linux programs on NyuOS first, and its license has to be checked |
 
 - **What to build on:** [Nvidia's open kernel modules](https://github.com/NVIDIA/open-gpu-kernel-modules) (MIT) cover every card from Turing on and list both of ours. [NVK](https://docs.mesa3d.org/drivers/nvk.html) (MIT) is a conformant Vulkan 1.4 driver for them
 - **[Nova](https://docs.kernel.org/gpu/nova/index.html)** in Linux is written in Rust for the same cards, but it is unfinished and GPL 2 only. We read how it works and take no code, NyuOS stays "GPL 2 or later"
 - **The firmware comes from Nvidia,** is not open and stays out of the repo. [Its license](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/LICENSES/LICENCE.nvidia) allows passing it on unchanged, with the license text, for operating systems under an open-source license, and NyuOS is one. So it can come with NyuOS or be fetched when such a card is found. Its interface changes from version to version, so NyuOS sticks to one version
 - **Nothing may break the card.** NV1 only reads. No changes to clock, voltage, fan or the card's own BIOS. If the driver fails, the picture from the PC's firmware stays
-- **Not part of it:** Nvidia's own Windows driver. It needs the kernel of Windows. CUDA, DLSS and NVENC come from that driver, so they are not there at first
+- **Nvidia's own Windows driver, unmodified (asked by Mini, 1 January 2027):** not planned. A large part of it runs inside the Windows kernel and expects its driver interface and its graphics core (WDDM). We would have to rebuild both, and then closed code would run in our kernel with full access, which is what we want to spare anti-cheats too. CUDA, DLSS and NVENC are in Nvidia's closed part, so they are not there at first. NV8 is the way that keeps the closed part out of the kernel
 - **Testing:** on Mini's two cards in a real PC, because QEMU on Windows cannot pass a card through
 
 **Wallpapers you can take with you (Mini, 1 January 2027).** Mini: „wär es eigentlich möglich seine wallpaper engine sachen direkt auf NyuOS als wallpaper zu importieren?“ and „Außerdem kann man seine wallpaper creations aktuell noch nicht exportieren und wieder importieren“.
