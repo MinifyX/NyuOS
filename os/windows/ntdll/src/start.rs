@@ -77,7 +77,11 @@ static READY: AtomicU32 = AtomicU32::new(0);
 static NOT_YET: u32 = 0;
 static ENDING: AtomicBool = AtomicBool::new(false);
 
-unsafe extern "C" fn start_thread(mut entry: Word, argument: Word) -> ! {
+unsafe extern "C" fn start_thread(entry: Word, argument: Word) -> ! {
+    // On Windows the place where the thread begins waits on its stack while the libraries hear of it. The one of Git Bash looks for
+    // it there and puts its own start in, so it is read again at the end.
+    let mut begin = entry;
+    let begin = core::hint::black_box(&raw mut begin);
     // Wer zuerst da ist, bereitet das Programm vor. Das ist meist, aber nicht immer der Hauptthread: Hat ein anderer Prozess
     // hier einen gestartet, bevor der Hauptthread lief, macht es der. Den Hauptthread erkennt man an der Adresse des PEB.
     let is_main = argument == base::process_field::<u8>(0) as Word;
@@ -93,7 +97,7 @@ unsafe extern "C" fn start_thread(mut entry: Word, argument: Word) -> ! {
         base::process_field::<*mut heap::Heap>(PEB_HEAP).write(&raw mut heap::MAIN);
         let start = loader::start_process();
         if let (true, Some(start)) = (is_main, start) {
-            entry = start as Word;
+            begin.write_volatile(start as Word);
         }
         READY.store(1, Release);
         sync::RtlWakeAddressAll(READY.as_ptr().cast());
@@ -105,7 +109,7 @@ unsafe extern "C" fn start_thread(mut entry: Word, argument: Word) -> ! {
     }
     // As on Windows, calls queued so far come before the program itself. Git Bash starts its thread for signals that way.
     crate::alert::NtTestAlert();
-    let result = Status(nyu_call(entry, argument));
+    let result = Status(nyu_call(begin.read_volatile(), argument));
     // Kehrt der Hauptthread zurück, endet unter Windows das ganze Programm.
     if is_main { RtlExitUserProcess(result) } else { RtlExitUserThread(result) }
 }

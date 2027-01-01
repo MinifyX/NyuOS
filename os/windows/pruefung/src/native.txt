@@ -33,3 +33,4 @@ Registry: 0 c0000034 0, Transaktion 0
 Mit Ereignis lesen: 103, gesetzt 0, schreiben 0 3, warten 0, 0 3 [97, 98, 99]
 Schreiben: true, warten 0, 0 4, gegenüber 0 4 [100, 101, 102, 103], gesetzt 1
 Ohne Warten: 1, leer c00000d9, falsches Ereignis c0000024, schreiben 0 2, gesetzt 1
+Nichts: 0, schreiben 0 3, lesen c0000011

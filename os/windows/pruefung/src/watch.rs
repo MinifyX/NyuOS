@@ -205,6 +205,27 @@ unsafe extern "system" fn note(value: u64) {
 unsafe extern "system" fn hurries(_: u64) -> u32 {
     CALLS.swap(0, SeqCst) as u32
 }
+/// Begins somewhere else than it was told, see `swap`.
+#[bridge::callback]
+unsafe extern "system" fn instead(value: u64) -> u32 {
+    value as u32 + 100
+}
+/// As long as the thread has not begun, its start lies on its stack. Whoever changes it there decides where it begins. Git Bash does.
+#[bridge::callback]
+unsafe extern "system" fn swap(old: u64) {
+    let end: usize;
+    #[cfg(target_arch = "x86_64")]
+    core::arch::asm!("mov {}, gs:[8]", out(reg) end);
+    #[cfg(target_arch = "x86")]
+    core::arch::asm!("mov {}, fs:[4]", out(reg) end);
+    let mut place = (&raw const end).cast_mut();
+    while (place as usize) < end {
+        if place.read_volatile() == old as usize {
+            place.write_volatile(instead as *const () as usize);
+        }
+        place = place.add(1);
+    }
+}
 #[bridge::callback]
 unsafe extern "system" fn waits(event: u64) -> u32 {
     assert!(WaitForSingleObjectEx(event, 5000, 1) == CALLED);
@@ -222,6 +243,9 @@ unsafe fn calls() {
     assert!(QueueUserAPC(note, early, 6) == 1 && QueueUserAPC(note, early, 2) == 1 && CALLS.load(SeqCst) == 0);
     assert!(ResumeThread(early) == 1 && WaitForSingleObject(early, 5000) == 0);
     assert!(GetExitCodeThread(early, &mut code) == 1 && code == 62 && CloseHandle(early) == 1);
+    let early = CreateThread(0, 0, hurries, 5, SUSPENDED, &mut id);
+    assert!(QueueUserAPC(swap, early, hurries as *const () as u64) == 1 && ResumeThread(early) == 1 && WaitForSingleObject(early, 5000) == 0);
+    assert!(GetExitCodeThread(early, &mut code) == 1 && code == 105 && CloseHandle(early) == 1);
     let event = CreateEventA(0, 0, 0, core::ptr::null());
     let thread = CreateThread(0, 0, waits, event, 0, &mut id);
     Sleep(20);

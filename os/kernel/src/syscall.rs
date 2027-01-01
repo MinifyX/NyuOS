@@ -2947,7 +2947,8 @@ impl Call<'_> {
         }
         let possible = match output {
             // Zeilen gibt es nur mit Strg+C, die Anzeige und das Bearbeiten nur mit Zeilen.
-            0 => mode & !0x3ff == 0 && matches!((mode & USUAL_INPUT, mode & KEYS_AS_TEXT), (0 | PROCESSED, _) | (3 | USUAL_INPUT, 0)),
+            // `KEYS_AS_TEXT` may be set with lines as well, Git Bash does so. It counts once there are none: a line is edited here.
+            0 => mode & !0x3ff == 0 && matches!(mode & USUAL_INPUT, 0 | PROCESSED | 3 | USUAL_INPUT),
             _ => mode & !(USUAL_OUTPUT | SEQUENCES | ONLY_DOWN) == 0 && (mode & SEQUENCES == 0 || mode & USUAL_OUTPUT == USUAL_OUTPUT),
         };
         if !possible {
@@ -5783,6 +5784,12 @@ const VOLUME: &str = r"\Device\HarddiskVolume";
 fn on_drive(path: &mut [u16]) -> Option<&[u16]> {
     if path.starts_with(&[b'\\', b'?', b'?', b'\\'].map(u16::from)) {
         return Some(&path[4..]);
+    }
+    // The device that swallows everything, for `/dev/null` in Git Bash
+    const NULL: &str = r"\Device\Null";
+    if path.len() == NULL.len() && path.iter().zip(NULL.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c))) {
+        path[..3].copy_from_slice(&b"NUL".map(u16::from));
+        return Some(&path[..3]);
     }
     // Der Ort aller Pipes als Gerät: `\Device\NamedPipe\name` ist `PIPE\name`.
     const PIPES: &str = r"\Device\NamedPipe\";

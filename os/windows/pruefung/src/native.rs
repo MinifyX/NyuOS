@@ -62,6 +62,7 @@ extern "system" {
     fn NtQueryMutant(mutant: nt::Word, class: u32, buffer: *mut u32, length: u32, needed: *mut u32) -> u32;
     fn NtQueryTimer(timer: nt::Word, class: u32, buffer: *mut u32, length: u32, needed: *mut u32) -> u32;
     fn NtSetEvent(event: nt::Word, previous: *mut i32) -> u32;
+    fn NtOpenFile(file: *mut nt::Word, access: u32, attributes: *const Attributes, result: *mut [nt::Word; 2], share: u32, options: u32) -> u32;
     fn NtReadFile(file: nt::Word, event: nt::Word, routine: nt::Word, context: nt::Word, result: *mut [nt::Word; 2], buffer: *mut u8, length: u32, offset: *const i64, key: *const u32) -> u32;
     fn NtWriteFile(file: nt::Word, event: nt::Word, routine: nt::Word, context: nt::Word, result: *mut [nt::Word; 2], buffer: *const u8, length: u32, offset: *const i64, key: *const u32) -> u32;
     fn NtLockVirtualMemory(process: nt::SignedWord, start: *mut nt::Word, size: *mut nt::Word, kind: u32) -> u32;
@@ -150,6 +151,13 @@ unsafe fn events() -> String {
     NtClose(client);
     NtClose(server);
     NtClose(event);
+    // The device itself, as `/dev/null` in Git Bash opens it
+    let (mut units, mut null, none) = (Vec::new(), 0, core::ptr::null());
+    let name = Text::of(&mut units, "\\Device\\Null", 0);
+    let status = NtOpenFile(&mut null, 0xc010_0000, &at(0, &name, 0x40), &mut other, 7, 0x20);
+    out += &format!("Nichts: {status:x}, schreiben {:x} {}", NtWriteFile(null, 0, 0, 0, &mut other, b"weg".as_ptr(), 3, none, core::ptr::null()), other[1]);
+    out += &format!(", lesen {:x}\n", NtReadFile(null, 0, 0, 0, &mut other, buffer.as_mut_ptr(), 16, none, core::ptr::null()));
+    NtClose(null);
     out
 }
 /// Wo etwas im Speicher liegt, vom Anfang aus

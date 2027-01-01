@@ -285,6 +285,8 @@ pub unsafe fn run() {
 pub unsafe fn keys() {
     let input = GetStdHandle(-10i32 as u32);
     let (mut units, mut used, mut mode) = ([0u16; 200], 0, 0);
+    // Keys as sequences may be wished for with lines too.
+    assert!(SetConsoleMode(input, 0x207) == 1 && GetConsoleMode(input, &mut mode) == 1 && mode == 0x207);
     assert!(SetConsoleMode(input, 4) == 0 && SetConsoleMode(input, 3) == 1 && GetConsoleMode(input, &mut mode) == 1 && mode == 3);
     assert!(ReadConsoleW(input, units.as_mut_ptr(), 200, &mut used, 0) == 1);
     printf(c"Verdeckt: %ls".as_ptr(), units.as_ptr());
