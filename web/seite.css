@@ -96,6 +96,8 @@ footer { margin-top: 120px; padding-bottom: 40px; color: var(--soft); font-size:
 .get-walls h2, .nacht h2, .hands h2, .table h2 { font-size: 1.4rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 10px; } .get-walls h2 { font-size: 1.15rem; margin: 16px 0 6px; }
 .get-walls a, .nacht a { display: inline-block; padding: 4px 0; margin-right: 12px; }
 .hands, .nacht { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px 64px; align-items: center; margin-top: 64px; }
+.tages-kopf { margin-top: 72px; max-width: 68ch; } .tages { margin-top: 44px; } .tages-kopf h2 { font-size: 1.4rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 10px; } .tages h2 { font-size: 1.15rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 4px; }
+.zeiten { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin: 18px 0 20px; } .zeiten a { color: inherit; text-decoration: none; } .zeiten img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 12px 30px rgb(35 40 60 / .18); transition: transform .35s cubic-bezier(.16, 1, .3, 1); } .zeiten a:hover img { transform: translateY(-3px); } .zeiten b, .zeiten small { display: block; } .zeiten b { margin-top: 12px; font-weight: 640; } .zeiten small { color: var(--soft); }
 .klang { margin-top: 64px; max-width: 68ch; } .klang h2 { font-size: 1.4rem; font-weight: 720; letter-spacing: 0; line-height: 1.25; margin-bottom: 10px; }
 .proben { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; } .proben button { font: inherit; font-weight: 640; border: 1px solid var(--line, rgb(35 40 60 / .16)); background: none; color: inherit; min-height: 44px; padding: 0 18px; border-radius: 14px; cursor: pointer; } .proben button:hover, .proben .an { background: var(--high); }
 .stueck { max-width: none; } .stueck > p { max-width: 68ch; } .stueck h3 { font-size: 1.12rem; margin-top: 22px; } .stueck details { margin-top: 0; } .stueck details:first-of-type { margin-top: 26px; }
@@ -128,7 +130,7 @@ details:last-child { border-bottom: 1px solid var(--line); }
   .dock button { padding: 0 16px; }
   .night .wide, .way, .two, .tief, .who, .name, .table > div { grid-template-columns: 1fr; gap: 36px; } .table > div { gap: 14px; }
   .night { padding: 84px 0; } .cards { padding-bottom: 90px; } .cards img:first-child { width: 100%; } .cards img:last-child { width: 82%; right: -8px; bottom: 30px; }
-  .get-walls { grid-template-columns: 1fr 1fr; } .hands, .nacht { grid-template-columns: 1fr; }
+  .get-walls, .zeiten { grid-template-columns: 1fr 1fr; } .zeiten a:nth-child(2) { order: -1; grid-column: 1 / -1; } .hands, .nacht { grid-template-columns: 1fr; }
   .way svg { max-width: 260px; } .name img { width: 130px; } .steps { columns: 1; }
   .walls { grid-template-columns: 1fr 1fr; } .walls img:first-child { grid-column: 1 / -1; grid-row: auto; }
 }
