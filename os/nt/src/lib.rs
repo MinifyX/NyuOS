@@ -127,6 +127,7 @@ statuses! {
     CANCELLED = 0xc000_0120, "abgebrochen";
     HEAP_CORRUPTION = 0xc000_0374, "eigener Speicher beschädigt";
     NOT_FOUND = 0xc000_0225, "nicht gefunden";
+    GUARD_PAGE_VIOLATION = 0x8000_0001, "Warnseite berührt";
     DATATYPE_MISALIGNMENT = 0x8000_0002, "Falsche Ausrichtung";
     BUFFER_OVERFLOW = 0x8000_0005, "es ist noch mehr da";
     NO_MORE_ENTRIES = 0x8000_001a, "keine weiteren Einträge";

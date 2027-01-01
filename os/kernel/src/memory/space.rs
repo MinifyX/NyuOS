@@ -500,7 +500,7 @@ impl Space {
         if let Some(rights) = paging::rights_at(self.roots.kernel, page) {
             // Schon da: Ein anderer Thread war schneller, oder es ist wirklich verboten.
             return Ok(match rights {
-                Rights::Nothing => false,
+                Rights::Nothing | Rights::Guard => false,
                 Rights::Both if write => self.turn(address, true),
                 Rights::Write => true,
                 _ => !write,
@@ -688,7 +688,7 @@ impl Space {
         }
         let base = self.view(start);
         if let Some((base, view)) = base.and_then(|base| Some((base, self.views.get_mut(&base)?))) {
-            if matches!(rights, Rights::Execute | Rights::Both | Rights::Nothing) || rights == Rights::Write && view.limit != Rights::Write {
+            if matches!(rights, Rights::Execute | Rights::Both | Rights::Nothing | Rights::Guard) || rights == Rights::Write && view.limit != Rights::Write {
                 return Err(Status::SECTION_PROTECTION);
             }
             if let Some(old) = view.rights_at(start - base) {
@@ -703,6 +703,9 @@ impl Space {
             .ok_or(Status::NOT_COMMITTED)
     }
 
+    pub fn is_guard(&self, page: u64) -> bool {
+        paging::rights_at(self.roots.kernel, page) == Some(Rights::Guard)
+    }
     /// Liegt diese Seite gerade im Speicher? Mit welchen Rechten, und gehört sie einem Abschnitt?
     pub fn resident(&self, address: u64) -> Option<(Rights, bool)> {
         if address >= user::END {

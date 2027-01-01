@@ -395,6 +395,15 @@ unsafe fn memory() {
     assert!(base == area + 0x5000 && size == 4096);
     expect!(NtQuerySystemTime(base as *mut u64), SUCCESS);
     expect!(NtQuerySystemTime((base + 4096) as *mut u64), ACCESS_VIOLATION);
+    // A guard page reports the first access of the kernel as well, and only then it is open.
+    for wrong in [0x101, 0x102, 0x110, 0x120, 0x140, 0x180, 0x204, 0x304] {
+        assert!(allocate(4096, MEM_COMMIT, wrong) == Err(Status::INVALID_PAGE_PROTECTION), "{wrong:x}");
+    }
+    let guard = allocate(3 * 4096, MEM_COMMIT, PAGE_READWRITE | 0x100).unwrap();
+    for page in 0..3 {
+        expect!(NtQuerySystemTime((guard + page * 4096) as *mut u64), GUARD_PAGE_VIOLATION);
+        expect!(NtQuerySystemTime((guard + page * 4096) as *mut u64), SUCCESS);
+    }
     let (mut at, mut size) = (area, 8192);
     expect!(NtProtectVirtualMemory(me, &mut at, &mut size, PAGE_READONLY, &mut old),
         NOT_COMMITTED);
@@ -1860,6 +1869,19 @@ unsafe fn background_pipes() {
     assert!(order[..2] == [0, 0]);
     expect!(start(server, listen), PIPE_CONNECTED);
     expect!(start(client, listen), INVALID_DEVICE_REQUEST);
+    // The same with `NtReadFile` and an event. The result comes later, so a wrong address has to fail right away.
+    for handle in [server, client] {
+        for bad in [KERNEL, DIRECT, USER_END - 8, 1 << 47, u64::MAX - 23] {
+            expect!(NtReadFile(handle, event, 0, 0, bad as *mut [u64; 2], own as *mut u8, 64, null(), 0), ACCESS_VIOLATION);
+            expect!(NtWriteFile(handle, event, 0, 0, bad as *mut [u64; 2], own as *const u8, 64, 0, 0), ACCESS_VIOLATION);
+            expect!(NtReadFile(handle, event, 0, 0, &mut [0; 2], bad as *mut u8, 64, null(), 0), ACCESS_VIOLATION);
+            expect!(NtWriteFile(handle, event, 0, 0, &mut [0; 2], bad as *const u8, 64, 0, 0), ACCESS_VIOLATION);
+        }
+        expect!(NtReadFile(handle, event, 0, 0, (place + 4) as *mut [u64; 2], own as *mut u8, 64, null(), 0), DATATYPE_MISALIGNMENT);
+        expect!(NtReadFile(handle, server, 0, 0, place as *mut [u64; 2], own as *mut u8, 64, null(), 0), OBJECT_TYPE_MISMATCH);
+        expect!(NtReadFile(handle, 0x7ff0, 0, 0, place as *mut [u64; 2], own as *mut u8, 64, null(), 0), INVALID_HANDLE);
+        expect!(NtReadFile(handle, event, 1, 0, place as *mut [u64; 2], own as *mut u8, 64, null(), 0), NOT_SUPPORTED);
+    }
 
     let file = create(r"\??\C:\Benutzer\Nutzer\hintergrund.bin", GENERIC_READ | GENERIC_WRITE | DELETE, FILE_OVERWRITE_IF, FILE_DELETE_ON_CLOSE);
     let file = file.unwrap_or_else(|status| panic!("Datei: {:x}", status.0));

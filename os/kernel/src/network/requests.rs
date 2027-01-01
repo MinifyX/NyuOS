@@ -591,6 +591,8 @@ pub struct Order {
     /// Aus dem OVERLAPPED. `quiet`: nichts an den Port des Anschlusses
     pub event: Option<Arc<Event>>,
     pub quiet: bool,
+    /// What the port is told, mostly the address of the OVERLAPPED
+    pub context: u64,
     /// Eigener Port nur für diesen Auftrag
     pub port: Option<Arc<Completion>>,
     pub target: Option<Arc<Socket>>,
@@ -600,7 +602,7 @@ pub struct Order {
 impl Socket {
     /// `PENDING` oder gleich das Ergebnis und wie viele Bytes
     pub fn start(&self, caller: &Arc<Process>, thread: u32, order: Order) -> Result<(Status, u32), Status> {
-        let Order { request, buffers, event, quiet, port, target, part } = order;
+        let Order { request, buffers, event, quiet, port, target, part, .. } = order;
         let (kind, flags) = (request.kind, request.flags);
         let six = with(|net| net.stack.family(self.id).map_err(status))?? != netz::Family::Four;
         let total: u64 = buffers.iter().map(|buffer| u64::from(buffer.length)).sum::<u64>().saturating_add(part.as_ref().map_or(0, |part| part.length));

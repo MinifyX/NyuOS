@@ -514,7 +514,8 @@ impl Process {
         let clear = near.as_ref().and_then(|maker| maker.library_place);
         let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
         // All other libraries too: `fork` in Git Bash copies the memory of the starter and only works if everything lies in the same place.
-        if let Some(maker) = &same {
+        // Its other programs, such as `ls`, get addresses inside `msys-2.0.dll` from it.
+        if let Some(maker) = &near {
             maker.space.lock().iter().for_each(|other| space.place_like(other));
         }
         let image = pe::load(plan.file, &mut space, kind)?;
@@ -1079,11 +1080,14 @@ impl Thread {
 
     /// Bis hier darf der Stapel wachsen, darunter liegt die Reserve für einen Überlauf.
     fn floor(&self, space: &Space) -> u64 {
+        (self.stack.0 + STACK_GUARD + STACK_SPARE + self.guaranteed(space)).min(self.stack.1 - STACK_STEP)
+    }
+    /// What `SetThreadStackGuarantee` asked for, in whole pages
+    fn guaranteed(&self, space: &Space) -> u64 {
         let mut wanted = [0; 4];
         let place = self.block + if self.process.block_32.is_some() { BLOCK_32 + offset_32::TEB_STACK_GUARANTEE } else { TEB_STACK_GUARANTEE };
         let _ = space.read(place, &mut wanted);
-        let wanted = u64::from(u32::from_le_bytes(wanted)).min(MOST_GUARANTEED).next_multiple_of(PAGE);
-        (self.stack.0 + STACK_GUARD + STACK_SPARE + wanted).min(self.stack.1 - STACK_STEP)
+        u64::from(u32::from_le_bytes(wanted)).min(MOST_GUARANTEED).next_multiple_of(PAGE)
     }
     /// Ein Zugriff direkt unter dem belegten Teil des Stapels macht ihn größer. Weiter unten geht das wie bei Windows nur, wenn der
     /// Kernel selbst dorthin schreibt (`far`). `false`, wenn es nicht am Stapel liegt oder er schon so groß ist wie erlaubt.
@@ -1144,11 +1148,52 @@ impl Thread {
         Ok(true)
     }
     fn note_lowest(&self, space: &mut Space) -> Result<(), Status> {
-        space.write(self.block + TEB_STACK_LIMIT, &self.lowest.load(Relaxed).to_le_bytes())?;
+        self.note_limit(space, self.lowest.load(Relaxed))
+    }
+    fn note_limit(&self, space: &mut Space, lowest: u64) -> Result<(), Status> {
+        space.write(self.block + TEB_STACK_LIMIT, &lowest.to_le_bytes())?;
         match self.process.block_32 {
-            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(self.lowest.load(Relaxed) as u32).to_le_bytes()),
+            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(lowest as u32).to_le_bytes()),
             None => Ok(()),
         }
+    }
+    /// Where the program says its stack is: the lowest address it may ever reach, and the end
+    fn told_stack(&self, space: &Space) -> Result<(u64, u64), Status> {
+        let read = |place: u64, length: usize| {
+            let mut value = [0; 8];
+            space.read(self.block + place, &mut value[..length]).map(|()| u64::from_le_bytes(value))
+        };
+        Ok(match self.process.block_32 {
+            Some(_) => (read(BLOCK_32 + offset_32::TEB_STACK_WHOLE, 4)?, read(BLOCK_32 + offset_32::TEB_STACK_BASE, 4)?),
+            None => (read(TEB_STACK_WHOLE, 8)?, read(TEB_STACK_BASE, 8)?),
+        })
+    }
+    /// The first access to a page with `PAGE_GUARD` opens it. Usually the program hears of it. But if it has moved to a stack of its
+    /// own, as Git Bash does, that stack grows: the next pages below become guards, one and
+    /// what `SetThreadStackGuarantee` wants. Measured on real Windows, see `depth.rs`. `false` if this is no such page.
+    fn warn(&self, space: &mut Space, address: u64) -> Result<bool, Status> {
+        let page = address & !(PAGE - 1);
+        if !space.is_guard(page) {
+            return Ok(false);
+        }
+        space.protect(page, page + PAGE, Rights::Write)?;
+        let (whole, end) = self.told_stack(space)?;
+        // Our own stack grows without such pages, see `grow`.
+        if !(whole..end).contains(&page) || (self.stack.0..self.stack.1).contains(&page) {
+            return Err(Status::GUARD_PAGE_VIOLATION);
+        }
+        // The lowest page is never used.
+        let last = whole.next_multiple_of(PAGE) + PAGE;
+        let least = if self.process.block_32.is_some() { PAGE } else { 2 * PAGE };
+        let next = page.saturating_sub(PAGE + self.guaranteed(space).max(least));
+        if next >= last && space.commit(next, page, Rights::Guard).is_ok() {
+            self.note_limit(space, page)?;
+            return Ok(true);
+        }
+        // Full. What is left is for whoever handles that.
+        let lowest = if last < page && space.commit(last, page, Rights::Write).is_ok() { last } else { page };
+        self.note_limit(space, lowest)?;
+        Err(Status::STACK_OVERFLOW)
     }
 
     fn free_memory(&self) {
@@ -1248,7 +1293,7 @@ pub fn load(address: u64, write: bool) -> Result<bool, Status> {
 fn load_with(address: u64, write: bool, far: bool) -> Result<bool, Status> {
     let thread = current();
     let result = thread.process.space.lock().as_mut().map_or(Ok(false), |space| {
-        if thread.grow(space, address, far) {
+        if thread.grow(space, address, far) || thread.warn(space, address)? {
             return Ok(true);
         }
         space.load(address, write)
@@ -1278,7 +1323,7 @@ pub fn fetch(address: u64, write: bool, always: bool) -> Result<bool, Status> {
         return Ok(false);
     }
     match load_with(address, write, true) {
-        Err(status) if status != Status::PROCESS_IS_TERMINATING => Err(Status::IN_PAGE_ERROR),
+        Err(status) if !matches!(status, Status::PROCESS_IS_TERMINATING | Status::GUARD_PAGE_VIOLATION | Status::STACK_OVERFLOW) => Err(Status::IN_PAGE_ERROR),
         result => result,
     }
 }
