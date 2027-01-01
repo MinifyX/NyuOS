@@ -23,7 +23,7 @@ extern "system" {
 #[bridge::import]
 #[link(name = "ntdll", kind = "raw-dylib")]
 extern "system" {
-    fn NtQueryVirtualMemory(process: nt::Word, start: nt::Word, class: u32, region: *mut Region, size: nt::Word, used: *mut nt::Word) -> u32;
+    fn NtQueryPerformanceCounter(counter: *mut i64, frequency: *mut i64) -> u32;
 }
 /// MEMORY_BASIC_INFORMATION
 #[repr(C)]
@@ -135,7 +135,7 @@ unsafe fn guards() -> String {
     out += &format!("Berührt: {} Meldungen, danach {:x}\n", WARNED.swap(0, SeqCst), protection(start + PAGE));
     // The kernel stumbles over it as well, then it is open.
     VirtualProtect(start + PAGE, PAGE as nt::Word, GUARD, &mut old);
-    let ask = || NtQueryVirtualMemory(nt::Word::MAX, start as nt::Word, 0, (start + PAGE) as usize as *mut Region, size_of::<Region>() as nt::Word, core::ptr::null_mut());
+    let ask = || NtQueryPerformanceCounter((start + PAGE) as usize as *mut i64, core::ptr::null_mut());
     out += &format!("Vom Kernel: {:x} {:x}, {} Meldungen\n", ask(), ask(), WARNED.swap(0, SeqCst));
     VirtualFree(start, 0, 0x8000);
     for (pages, used, guarantee) in [(16, 4, 0x5000), (9, 3, 0x2000), (12, 4, 0)] {
