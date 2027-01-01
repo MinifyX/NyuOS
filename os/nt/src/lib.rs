@@ -71,6 +71,10 @@ pub unsafe fn wishing(list: *const Wish, count: u32, work: impl FnOnce(*const Wi
                 return Status::ACCESS_VIOLATION;
             }
             reach = given.read_unaligned().map(u64::from);
+            // No 32-bit program reaches the last 64 KiB. The kernel could not tell, it sees only long addresses.
+            if reach[0].max(reach[1]) >= 0xffff_0000 {
+                return Status::INVALID_PARAMETER;
+            }
             own[i][1] = reach.as_ptr() as usize as u64;
         }
     }
