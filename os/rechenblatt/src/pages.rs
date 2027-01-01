@@ -4,15 +4,15 @@ use crate::{state::{Act, Slot, State, SPANS}, view::{unit_keys, View}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use blatt::{entry::Style, trace::trace, ui::wrap};
 use grafik::{is_dark, mix, sign, theme::*, tone, Color, Rect, BOLD, CONSOLE, NORMAL};
-use rechenwerk::{days::Day, show::{fixed, number, pasted}, units::KINDS, wage::{pay, year, Person}, Ratio};
+use rechenwerk::{days::{Moment, Span, Wrong, DAY}, show::{fixed, number, pasted}, units::KINDS, wage::{pay, year, Person}, Ratio};
 
 const CURVES: [Color; 3] = [0xc9731a, 0x2f8fe0, 0x1f9d76];
 
 pub fn style(state: &State, slot: Slot) -> Style {
     let wrong = match slot {
         Slot::Curve(at) => state.graph.is_wrong(at),
-        Slot::From => Day::read(&state.from.text).is_none(),
-        Slot::To => Day::read(&state.to.text).is_none(),
+        Slot::From => Moment::read(&state.from.text).is_err(),
+        Slot::To => Moment::read(&state.to.text).is_err(),
         Slot::Count => count(state).is_none(),
         Slot::Gross => gross(state).is_none(),
     };
@@ -20,7 +20,7 @@ pub fn style(state: &State, slot: Slot) -> Style {
     Style { font: if curve { &CONSOLE } else { &NORMAL }, right: !curve, focused: state.slot == Some(slot), wrong }
 }
 fn count(state: &State) -> Option<i64> {
-    state.count.text.trim().replace('.', "").parse().ok().filter(|count| (0..=9_999_999).contains(count))
+    state.count.text.trim().replace('.', "").parse().ok().filter(|count| (0..=999_999_999_999).contains(count))
 }
 /// In Cent
 fn gross(state: &State) -> Option<i64> {
@@ -164,44 +164,112 @@ pub fn graph(ui: &mut View, state: &mut State, sheet: &Rect) {
 fn counted(count: i64, one: &str, many: &str) -> String {
     format!("{} {}", number(&Ratio::from(count), 12), if count == 1 { one } else { many })
 }
+/// Button that opens the list of units
+fn spans(ui: &mut View, area: Rect, span: Span) {
+    let place = ui.key(area, 9, Act::Spans, tone(ELEVATED));
+    ui.line(&BOLD, 13, place.left + 12, &place, SPANS.iter().find(|one| one.0 == span).map_or("", |one| one.1), tone(INK));
+    ui.sign(sign::DOWN, &Rect::sized(place.right - 26, place.top, 16, place.height()), 14, tone(INK));
+}
+/// Date with a switch for the years BC
+fn date(ui: &mut View, state: &State, row: &Rect, slot: Slot, entry: &blatt::Entry) -> Result<Moment, Wrong> {
+    let moment = Moment::read(&entry.text);
+    let area = beside(row, 270);
+    entry.draw(ui, Rect { right: area.right - 76, ..area }, Act::Field(slot), &style(state, slot), "TT.MM.JJJJ");
+    let before = moment.is_ok_and(|moment| moment.day.year < 1);
+    let place = ui.key(Rect { left: area.right - 70, ..area }, 9, Act::Era(slot), if before { ui.fill } else { tone(ELEVATED) });
+    ui.middle(if before { &BOLD } else { &NORMAL }, 13, &place, "v. Chr.", if before { WHITE } else { tone(INK) });
+    moment
+}
+fn help(wrong: Wrong) -> &'static str {
+    match wrong {
+        Wrong::Unclear => "Schreib das Datum wie 31.12.2026 oder 15.3.44 v. Chr., gern mit Uhrzeit wie 14:30",
+        Wrong::NoYear => "Ein Jahr 0 gibt es nicht. Auf 1 v. Chr. folgt 1 n. Chr.",
+        Wrong::Skipped => "Den Tag gab es nie. Nach dem 4. Oktober 1582 kam gleich der 15. Oktober.",
+    }
+}
+/// "1 Monat, 3 Tage und 2 Stunden"
+fn parts(months: i64, rest: i64) -> String {
+    let all = [(months / 12, Span::Years), (months % 12, Span::Months), (rest / DAY, Span::Days), (rest / 3600 % 24, Span::Hours), (rest / 60 % 60, Span::Minutes), (rest % 60, Span::Seconds)];
+    let mut parts: Vec<String> = all.into_iter().filter(|part| part.0 > 0).map(|(count, span)| SPANS.iter().find(|one| one.0 == span).map_or(String::new(), |one| counted(count, one.2, one.1))).collect();
+    match parts.pop() {
+        Some(last) if parts.is_empty() => last,
+        Some(last) => format!("{} und {last}", parts.join(", ")),
+        None => "Derselbe Zeitpunkt".into(),
+    }
+}
 pub fn days(ui: &mut View, state: &State, sheet: &Rect) {
     ui.choice(Rect::sized(sheet.left + 12, sheet.top + 12, sheet.width() - 24, 34), &[("Dazwischen", Act::Way(0)), ("Dazu", Act::Way(1)), ("Davor", Act::Way(2))], state.way);
-    let labels: [&str; 2] = match state.way { 0 => ["Von", "Bis"], 1 => ["Datum", "Dazu"], _ => ["Datum", "Weniger"] };
-    let places = rows(ui, sheet, sheet.top + 58, 46, &labels);
-    let field = |ui: &mut View, slot, entry: &blatt::Entry, area| entry.draw(ui, area, Act::Field(slot), &style(state, slot), "TT.MM.JJJJ");
-    field(ui, Slot::From, &state.from, beside(&places[0], 138));
-    let from = Day::read(&state.from.text);
-    let (large, small, more) = if state.way == 0 {
-        field(ui, Slot::To, &state.to, beside(&places[1], 138));
-        match from.zip(Day::read(&state.to.text)) {
-            Some((from, to)) => {
+    let labels: &[&str] = match state.way { 0 => &["Von", "Bis", "Anzeigen in"], 1 => &["Datum", "Dazu"], _ => &["Datum", "Weniger"] };
+    let places = rows(ui, sheet, sheet.top + 58, 46, labels);
+    let from = date(ui, state, &places[0], Slot::From, &state.from);
+    let mut more = Vec::new();
+    // The other calendar and the hour that comes and goes in spring and autumn
+    let (mut old, mut hours) = (from.is_ok_and(|from| from.day.is_julian()), false);
+    let (large, small) = if state.way == 0 {
+        let to = date(ui, state, &places[1], Slot::To, &state.to);
+        spans(ui, beside(&places[2], 120), state.unit);
+        match from.and_then(|from| Ok((from, to?))) {
+            Ok((from, to)) => {
                 let between = from.until(to);
-                let parts: Vec<String> = [(between.months, "Monat", "Monate"), (between.rest, "Tag", "Tage")].into_iter().filter(|part| part.0 > 0).map(|(count, one, many)| counted(count, one, many)).collect();
-                let weeks = Ratio::of(between.days, 7).map_or(String::new(), |weeks| number(&weeks.rounded(1), 9));
-                (counted(between.days, "Tag", "Tage"), if parts.is_empty() { "Derselbe Tag".into() } else { parts.join(" und ") }, alloc::vec![("Wochen", weeks), ("Montag bis Freitag", counted(between.working, "Tag", "Tage"))])
+                let shown = |span: Span| {
+                    let count = from.tenths(to, span);
+                    let (_, many, one) = SPANS.iter().find(|one| one.0 == span).unwrap_or(&SPANS[0]);
+                    format!("{} {}", Ratio::of(count, 10).map_or(String::new(), |count| number(&count, 15)), if count == 10 { one } else { many })
+                };
+                old |= to.day.is_julian();
+                hours = state.unit.seconds().is_some_and(|seconds| seconds < DAY) && from.max(to).day.year > 1900;
+                more.push(if state.unit == Span::Days { ("Wochen", shown(Span::Weeks)) } else { ("Tage", shown(Span::Days)) });
+                more.push(("Montag bis Freitag", counted(between.working, "Tag", "Tage")));
+                // "1 Tag" once is enough.
+                let (large, small) = (shown(state.unit), parts(between.months, between.rest));
+                let small = if small == large { String::new() } else { small };
+                (large, small)
             }
-            None => ("…".into(), "Schreib das Datum wie 31.12.2026".into(), Vec::new()),
+            Err(wrong) => ("…".into(), help(wrong).into()),
         }
     } else {
-        let area = beside(&places[1], 186);
-        field(ui, Slot::Count, &state.count, Rect { right: area.left + 80, ..area });
-        let button = Rect { left: area.left + 86, ..area };
-        let place = ui.key(button, 9, Act::Spans, tone(ELEVATED));
-        ui.line(&BOLD, 13, place.left + 12, &place, SPANS.iter().find(|one| one.0 == state.span).map_or("", |one| one.1), tone(INK));
-        ui.sign(sign::DOWN, &Rect::sized(place.right - 26, place.top, 16, place.height()), 14, tone(INK));
-        match from.zip(count(state)).and_then(|(from, count)| from.plus(if state.way == 1 { count } else { -count }, state.span)) {
-            Some(day) => (day.text(), day.long(), Vec::new()),
-            None => ("…".into(), "Diesen Tag gibt es hier nicht".into(), Vec::new()),
+        let area = beside(&places[1], 270);
+        state.count.draw(ui, Rect { right: area.right - 126, ..area }, Act::Field(Slot::Count), &style(state, Slot::Count), "0");
+        spans(ui, Rect { left: area.right - 120, ..area }, state.span);
+        match from.map(|from| count(state).and_then(|count| from.plus(if state.way == 1 { count } else { -count }, state.span))) {
+            Ok(Some(to)) => {
+                old |= to.day.is_julian();
+                hours = state.span.seconds().is_some_and(|seconds| seconds < DAY) && to.day.year > 1900;
+                let time = to.time();
+                (to.day.text(), if time.is_empty() { to.day.long() } else { format!("{}, {time} Uhr", to.day.long()) })
+            }
+            Ok(None) => ("…".into(), "So weit reicht der Kalender hier nicht. Er geht von 9999 v. Chr. bis 9999 n. Chr.".into()),
+            Err(wrong) => ("…".into(), help(wrong).into()),
         }
     };
-    let y = sheet.top + 58 + 100 + 20;
-    ui.text(&BOLD, 38, sheet.left + 28, y, &large, tone(INK));
-    ui.text(&NORMAL, 14, sheet.left + 29, y + 50, &small, tone(MUTED));
+    let mut y = places.last().map_or(sheet.top, |row| row.bottom) + 24;
+    let wide = sheet.width() - 56;
+    let size = [38, 32, 27, 22].into_iter().find(|size| BOLD.width(&large, *size) <= wide).unwrap_or(18);
+    ui.text(&BOLD, size, sheet.left + 28, y + (38 - size) / 2, &large, tone(INK));
+    y += 50;
+    for line in wrap(&NORMAL, 14, wide, &small) {
+        ui.text(&NORMAL, 14, sheet.left + 29, y, &line, tone(MUTED));
+        y += 20;
+    }
+    y += 12;
     if !more.is_empty() {
         let labels: Vec<&str> = more.iter().map(|one| one.0).collect();
-        for (row, (_, value)) in rows(ui, sheet, y + 82, 44, &labels).iter().zip(&more) {
+        let places = rows(ui, sheet, y, 44, &labels);
+        for (row, (_, value)) in places.iter().zip(&more) {
             ui.right(&BOLD, 14, row, value, tone(INK));
         }
+        y = places.last().map_or(y, |row| row.bottom) + 14;
+    }
+    let mut note = String::new();
+    if old && !large.starts_with('…') {
+        note += "Bis zum 4. Oktober 1582 gilt der julianische Kalender, danach der heutige. ";
+    }
+    if hours {
+        note += "Die Zeitumstellung zählt nicht mit.";
+    }
+    for line in wrap(&NORMAL, 13, wide, note.trim_end()) {
+        ui.text(&NORMAL, 13, sheet.left + 28, y, &line, tone(MUTED));
+        y += 18;
     }
 }
 

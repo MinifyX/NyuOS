@@ -4,7 +4,7 @@ use crate::{graph::Graph, signs, view::{PLAIN, SCIENCE}};
 use alloc::{format, string::{String, ToString}, vec::Vec};
 use blatt::{base::Acts, menu::Pressed, Base, Entry, Item, Menu};
 use grafik::{sign::{self, Stroke}, Color, Rect, Surface, TextCache};
-use rechenwerk::{days::{Day, Span}, rates::Rates, show::{based, number, pasted, tidy, typed}, sums::{bits, solve}, units::{convert, KINDS}, Ratio, Trouble, World};
+use rechenwerk::{days::{Day, Moment, Span}, rates::Rates, show::{based, number, pasted, tidy, typed}, sums::{bits, solve}, units::{convert, KINDS}, Ratio, Trouble, World};
 
 /// Das Orange des Rechners
 pub const COLOR: Color = 0xc9731a;
@@ -73,6 +73,8 @@ pub enum Act {
     Way(usize),
     Spans,
     Span(Span),
+    /// BC or AD
+    Era(Slot),
     Class(u8),
     Children(u8),
     Church(i64),
@@ -132,6 +134,8 @@ pub struct State {
     /// Dazwischen, dazu oder davor
     pub way: usize,
     pub span: Span,
+    /// What the time in between is shown in
+    pub unit: Span,
     pub from: Entry,
     pub to: Entry,
     pub count: Entry,
@@ -151,7 +155,7 @@ impl State {
         let mut picks = [[0, 1]; KINDS.len() + 1];
         (picks[1], picks[5]) = ([0, 4], [0, 1]);
         State { base: Base::default(), mode: Mode::Standard, mini: false, text: String::new(), answer: None, trouble: None, start: None, radix: 10, radians: false, names: Vec::new(), past: Vec::new(), history: false, scroll: 0, kind: 1,
-            picks, side: 0, amount: "1".into(), rates: None, fetched: None, offline: false, graph: Graph::default(), drag: None, mouse: (0, 0), plot: Rect::default(), today, way: 0, span: Span::Days, from: Entry::new(&today.text()), to: Entry::new(&next.text()),
+            picks, side: 0, amount: "1".into(), rates: None, fetched: None, offline: false, graph: Graph::default(), drag: None, mouse: (0, 0), plot: Rect::default(), today, way: 0, span: Span::Days, unit: Span::Days, from: Entry::new(&today.text()), to: Entry::new(&next.text()),
             count: Entry::new("100"), gross: Entry::new("3.800"), class: 1, children: 0, church: 0, slot: None, jobs: Vec::new() }
     }
     pub fn has_keys(&self) -> bool {
@@ -168,7 +172,7 @@ impl State {
             Mode::Coder => (470, 700),
             Mode::Graph => (780, 600),
             Mode::Units => (372, 720),
-            Mode::Days => (400, 450),
+            Mode::Days => (430, 540),
             Mode::Wage => (440, 630),
         };
         (width + if self.history && self.has_keys() { 280 } else { 0 }, height)
@@ -458,10 +462,16 @@ impl State {
                 self.slot = None;
             }
             Act::Spans => {
-                let items = SPANS.iter().map(|&(span, name)| Item::new(name, "", Act::Span(span)).checked(span == self.span)).collect();
+                let now = if self.way == 0 { self.unit } else { self.span };
+                let items = SPANS.iter().map(|&(span, name, _)| Item::new(name, "", Act::Span(span)).checked(span == now)).collect();
                 self.open(act, items);
             }
-            Act::Span(span) => self.span = span,
+            Act::Span(span) => if self.way == 0 { self.unit = span } else { self.span = span },
+            Act::Era(slot) => if let Some(text) = Moment::other_era(&self.entry(slot).text) {
+                *self.entry(slot) = Entry::new(&text);
+                self.slot = Some(slot);
+                self.edited();
+            },
             Act::Class(class) => self.class = class,
             Act::Children(count) => self.children = count,
             Act::Church(rate) => self.church = rate,
@@ -688,7 +698,7 @@ impl State {
     /// Was beim nächsten Mal wieder da sein soll
     pub fn keep(&self) -> String {
         let mode = MODES.iter().position(|one| one.0 == self.mode).unwrap_or(0);
-        let mut out = format!("art {mode}\nbogen {}\ngehalt {} {} {} {}\neinheit {}\n", i32::from(self.radians), self.class, self.children, self.church, self.gross.text.replace(' ', ""), self.kind);
+        let mut out = format!("art {mode}\nbogen {}\ngehalt {} {} {} {}\neinheit {}\nzeit {}\n", i32::from(self.radians), self.class, self.children, self.church, self.gross.text.replace(' ', ""), self.kind, SPANS.iter().position(|one| one.0 == self.unit).unwrap_or(0));
         self.names.iter().for_each(|(name, value)| out += &format!("merk {name} {}\n", typed(value, 40)));
         self.past.iter().for_each(|(sum, result)| out += &format!("alt {sum}\t{result}\n"));
         out
@@ -701,6 +711,7 @@ impl State {
                 "art" => self.mode = rest.parse().ok().and_then(|at: usize| MODES.get(at)).map_or(self.mode, |one| one.0),
                 "bogen" => self.radians = rest == "1",
                 "einheit" => self.kind = rest.parse().ok().filter(|kind| *kind <= KINDS.len()).unwrap_or(self.kind),
+                "zeit" => self.unit = rest.parse().ok().and_then(|at: usize| SPANS.get(at)).map_or(self.unit, |one| one.0),
                 "gehalt" => {
                     let mut number = || words.next().and_then(|word| word.parse::<u8>().ok());
                     if let (Some(class @ 1..=6), Some(children @ 0..=5), Some(church @ (0 | 8 | 9))) = (number(), number(), number()) {
@@ -719,4 +730,6 @@ impl State {
         self.want_rates();
     }
 }
-pub const SPANS: [(Span, &str); 4] = [(Span::Days, "Tage"), (Span::Weeks, "Wochen"), (Span::Months, "Monate"), (Span::Years, "Jahre")];
+/// Many and one
+pub const SPANS: [(Span, &str, &str); 7] = [(Span::Years, "Jahre", "Jahr"), (Span::Months, "Monate", "Monat"), (Span::Weeks, "Wochen", "Woche"), (Span::Days, "Tage", "Tag"),
+    (Span::Hours, "Stunden", "Stunde"), (Span::Minutes, "Minuten", "Minute"), (Span::Seconds, "Sekunden", "Sekunde")];
