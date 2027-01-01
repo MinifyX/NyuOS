@@ -138,11 +138,13 @@ impl Font {
     }
     /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld oder in zwei.
     fn units(&self, c: char) -> i32 {
+        if let Some(at) = self.find(c) {
+            return self.u16(at + 4);
+        }
         let cells = if far::is_wide(c) { 2 } else { 1 };
-        match (self.find(c), self.elsewhere(c)) {
-            (Some(at), _) => self.u16(at + 4),
-            (None, Some(_)) if core::ptr::eq(self, &CONSOLE) => cells * self.units('x'),
-            (None, Some(at)) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
+        match self.elsewhere(c) {
+            Some(_) if core::ptr::eq(self, &CONSOLE) => cells * self.units('x'),
+            Some(at) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
             _ if core::ptr::eq(self, &CONSOLE) && missing(c) > 600 => cells * self.units('x'),
             _ => missing(c) * self.u16(4) / 1000,
         }
