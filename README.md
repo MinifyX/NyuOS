@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="web/notepad.webp" width="860" alt="Notepad++ in a window on NyuOS">
+  <img src="web/firefox.webp" width="860" alt="Firefox in a window on NyuOS, showing nyuos.de">
 </p>
 
 > **NyuOS is a work in progress.** It runs in a virtual machine. It has hardly been tested on real PCs and is not ready for everyday use.

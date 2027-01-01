@@ -1,6 +1,6 @@
 # What works
 
-As of December 26, 2026. Everything here applies to NyuOS in a virtual machine.
+As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
 
 ## This works
 

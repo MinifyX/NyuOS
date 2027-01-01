@@ -132,7 +132,7 @@ details:last-child { border-bottom: 1px solid var(--line); }
   .bar.open div { display: grid; flex: 1 0 100%; padding: 6px 0 4px; }
   .bar div a { height: 54px; justify-content: start; font-size: 1.25rem; font-weight: 640; }
   .own { grid-template-columns: 1fr; gap: 44px; } .own > * { grid-column: 1 !important; } .own .s img { aspect-ratio: 1.6; } .rest { grid-template-columns: 1fr; gap: 10px; margin-top: 52px; } .rest li { padding: 13px 15px; }
-  .dock button { padding: 0 16px; }
+  .dock { gap: 0; } .dock button { padding: 0 clamp(6px, 2.3vw, 16px); font-size: clamp(14px, 4vw, 17px); white-space: nowrap; }
   .night .wide, .two, .tief, .who, .name, .table > div { grid-template-columns: 1fr; gap: 36px; } .table > div { gap: 14px; }
   .night { padding: 84px 0; } .cards { padding-bottom: 90px; } .cards img:first-child { width: 100%; } .cards img:last-child { width: 82%; right: -8px; bottom: 30px; }
   .get-walls, .zeiten { grid-template-columns: 1fr 1fr; } .zeiten a:nth-child(2) { order: -1; grid-column: 1 / -1; } .hands, .nacht { grid-template-columns: 1fr; }
