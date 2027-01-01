@@ -2,7 +2,7 @@
 
 Wo die Arbeit gerade steht, sagt [UEBERGABE.md](UEBERGABE.md).
 
-Stand: 23.12.2026 · Phase: Etappe 5 (Netzwerk und erste Programme), Etappe 4 ist fertig (Code in `os/`)
+Status: 1 January 2027 · Stages 1 to 5 are done, 6 to 9 are under way at the same time (code in `os/`)
 
 ## 1. Ziel
 
@@ -148,7 +148,7 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | 2 ✓ | Grundsystem | Speicher, Prozesse, Threads und Dateisystem laufen |
 | 3 ✓ | Erste `.exe` | Eine einfache, unveränderte 64-Bit-Konsolen-`.exe` läuft |
 | 4 ✓ | Fenster | Ein Windows-Fenster reagiert auf Maus und Tastatur |
-| 5 | Netzwerk und erste Programme | Netzwerk arbeitet vollständig im Hintergrund, Notepad++, 7-Zip und PuTTY sind benutzbar |
+| 5 ✓ | Netzwerk und erste Programme | Netzwerk arbeitet vollständig im Hintergrund, Notepad++, 7-Zip und PuTTY sind benutzbar |
 | 6 | Alltag | Mehrere Benutzer können sich anmelden, Systemmonitor und Dateimanager sind da, Installer und 32-Bit-Programme laufen, VLC spielt einen Film mit Ton, Drucken, WLAN und Bluetooth gehen |
 | 7 | Werkzeuge für Entwickler | Git, Python und Node.js laufen in der Eingabezeile |
 | 8 | Echte Hardware | NyuOS ist auf dem Referenz-PC installiert, behält alles nach dem Neustart und aktualisiert sich. Der Kernel ist einzeln erhältlich |
@@ -156,6 +156,15 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | 10 | 3D-Grafik | Ein DirectX-11-Programm läuft über DXVK auf echter GPU |
 | 11 | Linux-Schicht | Einfache Linux-Programme laufen |
 | 12 | Ausbau | Mehr Hardware, eigenes DirectX, macOS-Experimente |
+
+**Status on 1 January 2027.** The stages no longer run one after the other. What is next is decided by the list of big gaps and the order of steps, not by these numbers. nyuos.de no longer shows them (Mini: „vielleicht gar nicht "weg in 12 etappen" sondern anders anzeigen? Einfach was jetzt schon geht und was noch kommt aber übersichtlich dargestellt?“). It shows topics instead, from `STATE` in `web/gestaltung.py`, which changes with every merge that moves something from "still to come" to "works now".
+
+- **5 is done.** Small leftovers of RichEdit and `comctl32` stay open as step 5.3
+- **6 is under way:** accounts, file manager, system monitor, 32-bit programs, sound and printing to PDF are there. Missing: reliable installers, a film in VLC, real printers, Wi-Fi and Bluetooth
+- **7 is under way:** Git and Node.js start on a branch. Python is untested
+- **8 is under way:** the kernel is available on its own. Installing on a real PC and updating are missing
+- **9 is under way:** six browsers show pages and videos. Missing: smooth everyday use, VS Code and Discord
+- **10 to 12** have not begun
 
 - **Android-Apps (Frage vom 28.12.2026):** machbar, aber erst nach der Linux-Schicht. Apps brauchen Linux-Aufrufe, Binder und die ganze Android-Laufzeit darüber. Die Schicht selbst läuft bei uns im Kernel, wie die für Windows.
 
@@ -283,6 +292,59 @@ Mini: „wir sollten die großen lücken für Windows Programme vorziehen und da
 | L8 | Grafikkarte: Vulkan, darauf DXVK (10.1, 10.2) | der größte Brocken | Steam, Epic Games, Minecraft, osu!, Blender |
 
 Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Eingabemethoden, `SendInput`, WebSockets in WinHTTP, `Cred*`, Typbibliotheken.
+
+**Sprachen laufen daneben mit (Mini, 1.1.2027).** Mini: „wir brauchen mehr sprachen in dem system. Am besten als erstes die meist gesprochenen sprachen wie Englisch, Französisch, Deutsch, Japanisch, Chinesisch usw.“ und „am besten die neuen sprachen auch für die website“. Heute spricht NyuOS nur Deutsch. Rund 5.400 Textstellen mit etwa 68.000 Wörtern stehen fest im Code (grob gezählt). nyuos.de gibt es auf Deutsch und Englisch.
+
+| Nr. | Schritt | Was dazugehört |
+|---|---|---|
+| SP1 | Webseite in der ersten Gruppe | Französisch, Spanisch, Portugiesisch (Brasilien), Japanisch und vereinfachtes Chinesisch. Startseite, „Was läuft“, Downloads und Fragen zuerst. Umschalten über ein Menü, die Wahl bleibt gemerkt, wenn man das erlaubt hat |
+| SP2 | Grundlage im System | Jeder Text bekommt seine Übersetzung aus einer Datei je Sprache. Fehlt eine, steht dort Englisch, sonst Deutsch. Mehrzahl, Datum, Zahlen und Satzbau richten sich nach der Sprache, nie werden Satzteile aneinandergehängt. Kernel, Bibliotheken und Programme benutzen dasselbe |
+| SP3 | Englisch im ganzen System | zuerst Ersteinrichtung, Anmelden, Abfragen, Leiste und Einstellungen, dann die übrigen Programme. Erst wenn alles übersetzt ist, steht Englisch zur Wahl |
+| SP4 | Übrige Sprachen der ersten Gruppe | Französisch, Spanisch, Portugiesisch, Japanisch, vereinfachtes Chinesisch. Japanisch und Chinesisch brauchen dazu Eingabemethoden zum Tippen |
+| SP5 | Zweite Gruppe | Russisch, Indonesisch, Koreanisch, Italienisch, Türkisch, Polnisch, traditionelles Chinesisch |
+| SP6 | Dritte Gruppe | Hindi, Arabisch, Bengalisch und Urdu. Vorher müssen ihre Schriften richtig gezeichnet werden (Rest von L2). Arabisch und Urdu laufen von rechts nach links, dafür spiegelt sich die Oberfläche |
+
+- **Reihenfolge:** SP1 kann sofort beginnen, es hängt an nichts. SP2 kommt nach L3, danach geht es neben L4 bis L8 weiter.
+- **Wählen:** als Erstes in der Ersteinrichtung und später in den Einstellungen, für jedes Konto einzeln. Jede Sprache steht in ihrer eigenen Schreibweise da. Auch die Suche findet Einstellungen in der gewählten Sprache und weiter unter ihren deutschen und englischen Namen.
+- **Windows-Programme erfahren die Sprache auch** (`GetUserDefaultUILanguage`, `GetUserPreferredUILanguages`, `GetLocaleInfo`). Dann starten viele gleich in der richtigen. Bisher melden wir immer Deutsch.
+- **Ordner** heißen auf dem Laufwerk weiter gleich, nur ihr angezeigter Name wechselt. So geht beim Umschalten nichts kaputt.
+- **Platz:** Texte werden in anderen Sprachen oft länger. Knöpfe und Auswahlfelder wachsen nicht und brechen nicht um, also braucht jede Sprache ihre eigene kurze Fassung. Ein Test misst jeden Text in jeder Sprache nach.
+- **Ein zweiter Test** findet Texte ohne Übersetzung und solche, bei denen ein Platzhalter fehlt. Neue Texte kommen danach nur noch mit Übersetzung nach `main`.
+- **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
+
+
+**Wallpapers you can take with you (Mini, 1 January 2027).** Mini: „wär es eigentlich möglich seine wallpaper engine sachen direkt auf NyuOS als wallpaper zu importieren?“ and „Außerdem kann man seine wallpaper creations aktuell noch nicht exportieren und wieder importieren“.
+
+| No. | Step | What it needs |
+|---|---|---|
+| WP1 | Export your own wallpaper with its painted effects as one file and import it again, for desktop and lock screen | comes first, it depends on nothing |
+| WP2 | Import videos from Wallpaper Engine | H.264 (L4) for most of them. The video pauses while a window covers it, in games and on battery |
+| WP3 | Import scenes: unpack `scene.pkg`, convert `.tex`, then layers, movement, particles and effects | the format is not documented. [RePKG](https://github.com/notscuffed/repkg) (MIT) shows how to unpack it. Scenes need a graphics card (L8) to run smoothly |
+| WP4 | Import web wallpapers | a browser engine in the background, in a sandbox and without network access unless you allow it |
+
+- **Wallpapers that are programs are left out.** They would run foreign code all the time just to show a picture. Mini agrees
+- **You need your own copy of Wallpaper Engine.** Many wallpapers use files that only come with it. NyuOS reads them from your installation and never ships them
+- **No code from [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine):** it is GPL 3, NyuOS stays "GPL 2 or later"
+- **An imported file is foreign data.** Sizes and counts are checked before anything is used, and a broken file changes nothing
+- **Importing is for yourself.** Publishing someone else's wallpaper again may need their permission, and the export says so
+
+**Learning from similar projects (Mini, 1 January 2027: „gibts eigentlich auch aktuell ähnliche projekte wie nyuos? Können wir von denen etwas lernen?“).** So far this is based on reports, nothing was tried.
+
+- **Lavapipe** (part of Mesa) is Vulkan without a graphics card, and [Redox OS already runs it](https://phoronix.com/news/redox-os-february). Together with DXVK it could bring Direct3D 9 and 11 to PCs and virtual machines without a usable card. To be tried before L5 is built by hand: does it run here, how fast is it, how large is it, and what do the licenses ask for
+- **[LiberNT](https://phoronix.com/news/LiberNT)**, a fork of ReactOS, aims at Windows 11 programs like we do. Looked at on 1 January 2027: it has no list of working programs. According to press tests Chrome, Firefox, Steam and Prism Launcher start there, very slowly, and Minecraft manages about one picture per minute without a graphics card. It gets Direct3D 10 to 12, OpenGL and Vulkan from Mesa in software (llvmpipe, Lavapipe), which speaks for trying the same. Its code is GPL 3, so we take none of it. Steam and Prism Launcher are good test programs for us too
+- **[nanokrnl](https://msuiche.com/posts/nanokrnl-windows-console-tools/index.md)** boots in a browser tab. **A NyuOS to try out on nyuos.de** (Mini: „ja das finde ich super geil“). The whole PC is emulated in the browser for that, which costs a lot of speed. First measure how long starting and one click take, and how much has to be downloaded. It starts only on a click, never on its own
+- **ReactOS and Wine** stay our yardstick through their tests. **[Asterinas](https://phoronix.com/news/Asterinas-0.19-Released)** keeps the unsafe part of its kernel small. So do we: count the lines in `unsafe` of the kernel, write the number down with every release, and it should only go down
+
+**Das Repo wird englisch (Mini, 1.1.2027: „Das repo sollte am besten auf englisch sein“).** So finden sich mehr Leute zurecht, die mithelfen wollen.
+
+| No. | Step | Status |
+|---|---|---|
+| RE1 | English README as the front page, the German one next to it as `README.de.md` | done |
+| RE2 | Commits, pull requests, new comments and new entries in this plan are written in English | from 1 January 2027 on |
+| RE3 | The wiki on GitHub opens in English, German stays as the translation | open |
+| RE4 | Translate this plan (about 120,000 words), section by section. Quotes from Mini stay in German | open |
+| RE5 | Translate about 37,500 lines of comments in the code, folder by folder, each with no change to the code itself | open |
+| RE6 | Names of folders, tests and switches (`os/grafik`, `programme`, `--zeigen`) last, because everything refers to them | open |
 
 **Danach** kommen die Extras: eigene Fensteraufteilungen, Text lesen, die neue Ersteinrichtung, News, Widgets, getrennte Bereiche, Cove und die übrigen Helfer. Fehler, Sicherheitslücken und schon Angefangenes gehen weiter vor.
 
@@ -636,6 +698,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | Stufe | Programm | Was es prüft |
 |---|---|---|
 | A: Einstieg | 7-Zip | Konsole (`7z.exe`), später Fenster und Dateien |
+| B: Alltag | NanaZip | Abkömmling von 7-Zip mit neuer Oberfläche: MSIX-Paket, XAML Islands, Einträge im Kontextmenü |
 | A | Git, Python, Node.js | Prozesse, Pipes, Dateisystem, Netzwerk |
 | A | Notepad++ | klassische Windows-Oberfläche, Installer |
 | B: Alltag | VLC | Video, Audio |
@@ -679,7 +742,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | Spiele | Steam, Epic Games Launcher, Minecraft | 32-Bit-Programme, 3D-Grafik, Ton |
 | Bilder und Aufnahme | GIMP, Paint.NET, OBS Studio, Audacity | .NET, Ton, Bildschirmaufnahme |
 | 3D und Videoschnitt | Blender, DaVinci Resolve, danach Photoshop und Premiere Pro | GPU-Berechnung, bei Adobe dazu Installer und Lizenzdienste der Creative Cloud |
-| Werkzeuge | 7-Zip, Notepad++, PuTTY, WinRAR, WinSCP, FileZilla, KeePass, Everything | die ersten drei starten schon |
+| Werkzeuge | 7-Zip, NanaZip, Notepad++, PuTTY, WinRAR, WinSCP, FileZilla, KeePass, Everything | 7-Zip, Notepad++ und PuTTY laufen schon |
 | Entwicklung | VS Code, Git, Python, Node.js | Dateien und Pipes am Port, `AFD`, Electron |
 
 - Die Reihenfolge richtet sich danach, was viele andere freischaltet: 32-Bit und Installer, Ton, dann Chromium. Wann was gebaut wird, steht in Abschnitt 6.
@@ -696,6 +759,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | Microsoft Edge | Lässt sich installieren und zeigt seine Startseite (31.12.2026) | Aktualisierung (`0xc06d007f`), Seiten aus dem Netz prüfen, danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
 | 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
+| 2 | NanaZip (Mini, 1.1.2027) | noch nicht ausprobiert | Alternative zu 7-Zip, die Mini selbst benutzt. Offen (MIT, Teile von 7-Zip unter LGPL). Kommt als MSIX-Paket, verlangt Windows 10 Version 2004 und zeichnet seine Oberfläche mit XAML Islands, die fehlen noch. Zuerst die ZIP-Fassung ohne Installation und `NanaZipC.exe` in der Konsole, dann das Paket samt Kontextmenü |
 | 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |

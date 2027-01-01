@@ -139,9 +139,9 @@ def sounds():
     target = WEB.parent / "os/build/klaenge.zip"
     target.parent.mkdir(parents=True, exist_ok=True)
     pack.build(target)
-    # Ein Wecker läuft im Kreis, für die Probe reicht eine Runde.
+    # An alarm or ring tone is stored twice. The page plays the second round in a circle, so the silence an MP3 adds at its ends is never heard.
     everything = SOUNDS | {f"laden/klang/{name}.mp3": name for *_, group in gestaltung.SOUNDS for name in group}
-    short = lambda name: subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), "-t", "6", "-map_metadata", "-1", "-fflags", "+bitexact", "-b:a", "160k", "-f", "mp3", "pipe:1"], check=True, capture_output=True).stdout
+    short = lambda name: subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEB.parent / f"klaenge/{name}.flac"), *(["-af", f"aloop=1:{2 ** 31 - 1}"] if ".Looping." in name else ["-t", "6"]), "-map_metadata", "-1", "-fflags", "+bitexact", "-b:a", "160k", "-f", "mp3", "pipe:1"], check=True, capture_output=True).stdout
     singles = [name for *_, group in gestaltung.SOUNDS for name in group]
     with ThreadPoolExecutor() as pool:
         return {PACK: target.read_bytes()} | dict(zip(everything, pool.map(short, everything.values()))) | dict(zip((f"laden/klang/{name}.m4a" for name in singles), pool.map(single, singles)))
@@ -167,6 +167,10 @@ def build():
         page = content[name].decode()
         assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
         content[name] = page.replace("<!-- REST -->", gestaltung.rest(english)).encode()
+    for at, name in enumerate(("index.html", "en/index.html", "was-laeuft/index.html", "en/what-works/index.html")):
+        page = content[name].decode()
+        assert page.count("<!-- STAND -->") == 1, f"Platz für die Übersicht fehlt in {name}"
+        content[name] = page.replace("<!-- STAND -->", gestaltung.state(at % 2)).encode()
     for english, name in enumerate(("downloads/index.html", "en/downloads/index.html")):
         page = content[name].decode()
         assert page.count("<!-- EINZELN -->") == 1, f"Platz für die Klänge fehlt in {name}"

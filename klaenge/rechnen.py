@@ -74,6 +74,12 @@ def lied(schlag,text,bass='',stark=.8,rt=1.2,anteil=.3,hell=2200,oben=5000,**all
             for eine in s.split('+'): ton(y,i*lang/len(b)+.002,eine,.5,rein=.08,aus=.5,steigt=.01,weit=9)
     return halle(y,rt,anteil,hell,oben,kreis=lang)
 
+# Ring tones had one to two seconds of silence at the end and did not feel like a loop. So many seconds are left, always whole beats.
+ROUND={'':20*.19,'2':20*.17,'3':32*.22,'4':20*.14,'6':24*.15,'7':20*.13,'8':20*.26,'9':24*.15}
+def around(y,seconds):
+    """Cuts a round short. What still rings after that goes to the start, so there is no seam."""
+    k=round(seconds*SR); z=y[:,:k].copy(); rest=y[:,k:2*k]; z[:,:rest.shape[1]]+=rest; return z
+
 S={}   # Name: (Klang, Ziel in dB). -30 ist so laut wie die gewöhnlichen Hinweise von Windows.
 def neu(name,ziel,y): S[name]=(y,ziel)
 schnell=dict(rein=.022,aus=.085); tief=dict(rein=.06,aus=.16)
@@ -367,6 +373,8 @@ if __name__=='__main__':
     alle={START.get(k,k):v for k,v in S.items() if ':' not in k and k not in gleich['gleich'] and k not in gleich['stumm']}
     alle.update({k[:-2]:S[k] for k in R2+R3})
     for name in sys.argv[1:] or sys.exit('Welche? '+' '.join(sorted(alle))):
-        y,ziel=alle[name]; y=y*10**((ziel-laut(y))/20); y=y*min(1,.85/abs(y).max())
+        y,ziel=alle[name]; call=name.removeprefix('Notification.Looping.Call')
+        if call!=name and call in ROUND: y=around(y,ROUND[call])
+        y=y*10**((ziel-laut(y))/20); y=y*min(1,.85/abs(y).max())
         s=np.round(y.T*32767).clip(-32768,32767).astype('<i2'); b=io.BytesIO(); w=wave.open(b,'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes(s.tobytes()); w.close()
         subprocess.run(['ffmpeg','-v','error','-y','-i','pipe:0',HIER+'/'+name+'.flac'],input=b.getvalue(),check=True); print(name)

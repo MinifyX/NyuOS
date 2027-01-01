@@ -19,19 +19,26 @@ pub struct Clip {
     loud: u32,
     /// Derselbe fängt gerade von vorn an. Im nächsten Stück klingt dieser aus, sonst würde es knacken.
     ending: bool,
+    /// Starts over on the very next sample, until someone hushes it
+    round: bool,
 }
 impl Clip {
     pub fn is_on(&self) -> bool {
         self.at < self.sound.len()
     }
     pub fn mix(&mut self, sum: &mut [[i32; 2]; FRAMES]) {
-        for (i, (pair, own)) in sum.iter_mut().zip(self.sound.get(self.at..).unwrap_or_default()).enumerate() {
+        let (first, again) = (self.sound.get(self.at..).unwrap_or_default(), if self.round { &self.sound[..] } else { &[] });
+        for (i, (pair, own)) in sum.iter_mut().zip(first.iter().chain(again.iter().cycle())).enumerate() {
             for side in 0..2 {
                 let value = quieter(own[side].into(), self.loud);
                 pair[side] += if self.ending { value * (FRAMES - i) as i32 / FRAMES as i32 } else { value };
             }
         }
-        self.at = if self.ending { self.sound.len() } else { self.at + FRAMES };
+        self.at = match self.at + FRAMES {
+            _ if self.ending => self.sound.len(),
+            at if self.round && at >= self.sound.len() => at % self.sound.len(),
+            at => at,
+        };
     }
 }
 
@@ -99,7 +106,7 @@ pub fn play_out(user: &User, event: usize) {
 
 /// Unter dieser Nummer klingelt ein Wecker. Einen Anlass gibt es dazu nicht.
 const RINGS: usize = EVENTS.len();
-/// Lässt es klingeln, zu `percent` von dem, was „System“ laut ist. Spielt es schon, wird es nur so laut gestellt, ist es zu Ende, fängt es von vorn an.
+/// Lässt es klingeln, zu `percent` von dem, was „System“ laut ist. Spielt es schon, wird es nur so laut gestellt. Es läuft ohne Lücke im Kreis, bis `hush` kommt.
 /// Gelesen wird mit den Rechten des Benutzers, deshalb ruft das nur der Thread der Wecker auf. Wer alle Klänge ausgeschaltet hat, wird trotzdem wach.
 pub fn ring(user: &User, path: &str, percent: u32) {
     /// Was zuletzt klingelte, damit nicht jede Runde von der Platte kommt
@@ -123,7 +130,7 @@ pub fn ring(user: &User, path: &str, percent: u32) {
         clip.loud = loud;
         return;
     }
-    mixer.play(Clip { event: RINGS, sound: sound.clone(), at: 0, loud, ending: false });
+    mixer.play(Clip { event: RINGS, sound: sound.clone(), at: 0, loud, ending: false, round: true });
     drop(mixer);
     WAKE.signal();
 }
@@ -193,7 +200,7 @@ fn start(user: &User, order: &Order, kept: &mut Vec<(String, u32, Arc<Vec<Pair>>
     if loud == 0 || sound.is_empty() {
         return false;
     }
-    mixer.play(Clip { event: order.event, sound, at: 0, loud, ending: false });
+    mixer.play(Clip { event: order.event, sound, at: 0, loud, ending: false, round: false });
     drop(mixer);
     WAKE.signal();
     true
@@ -217,7 +224,7 @@ impl Mixer {
 #[cfg(feature = "selftest")]
 pub fn test() {
     let tone: Vec<Pair> = (0..FRAMES as i16 * 2 + 100).map(|at| [at, -at]).collect();
-    let new = |event| Clip { event, sound: Arc::new(tone.clone()), at: 0, loud: SOUND_FULL / 2, ending: false };
+    let new = |event| Clip { event, sound: Arc::new(tone.clone()), at: 0, loud: SOUND_FULL / 2, ending: false, round: false };
     let mut clip = new(0);
     let mut heard = Vec::new();
     while clip.is_on() {
@@ -231,6 +238,18 @@ pub fn test() {
     let mut sum = [[0; 2]; FRAMES];
     last.mix(&mut sum);
     assert!(!last.is_on() && sum[0][0] == FRAMES as i32 / 2 && sum[FRAMES - 1][0].abs() <= 2, "{:?} {:?}", sum[0], sum[FRAMES - 1]);
+    // An alarm goes round without a gap, also when it is shorter than one piece.
+    for length in [FRAMES * 2 + 100, 100] {
+        let mut clip = Clip { round: true, sound: Arc::new(tone[..length].to_vec()), loud: SOUND_FULL, ..new(0) };
+        for piece in 0..7 {
+            let mut sum = [[0; 2]; FRAMES];
+            clip.mix(&mut sum);
+            assert!(clip.is_on() && sum.iter().enumerate().all(|(at, pair)| pair[0] == ((piece * FRAMES + at) % length) as i32), "{length} {piece}");
+        }
+        clip.ending = true;
+        clip.mix(&mut [[0; 2]; FRAMES]);
+        assert!(!clip.is_on());
+    }
     // Eigenes, Ausgeschaltetes und was ab Werk gilt
     let [hand, open, ask] = [number("SystemHand"), number("Open"), number("SystemQuestion")];
     let none = |_: &str, _: &str| None;

@@ -36,13 +36,23 @@ SOUNDS = [
 ]
 
 
+def around(key):
+    """How long one round of an alarm or ring tone takes, for the page. Everything else plays once."""
+    if ".Looping." not in key:
+        return ""
+    head = (CODE.parents[2] / f"klaenge/{key}.flac").read_bytes()[18:26]
+    value = int.from_bytes(head, "big")
+    assert value & (1 << 36) - 1, f"{key}.flac does not say how long it is"
+    return f' data-runde="{(value & (1 << 36) - 1) / (value >> 44):.6f}"'
+
+
 def sounds():
     """Die Liste aller Klänge, noch mit beiden Sprachen"""
     names = dict(re.findall(r'\n    \("([^"]+)", "([^"]+)"\)', (CODE.parent.parent / "nt/src/sounds.rs").read_text("utf-8").split("pub const FILES")[1].split("];")[0]))
     listed = [key for *_, group in SOUNDS for key in group]
     assert sorted(listed) == sorted(names), f"Klänge passen nicht: {set(listed) ^ set(names)}"
     # Wecker und Klingeltöne heißen als Datei mit Nummer.
-    row = lambda key, english: f'<button type="button" data-klang="/laden/klang/{key}.mp3">%PLAY%<span>{{{{{re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])}||{english}}}}}</span></button>'
+    row = lambda key, english: f'<button type="button" data-klang="/laden/klang/{key}.mp3"{around(key)}>%PLAY%<span>{{{{{re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])}||{english}}}}}</span></button>'
     return "".join(f'<h4>{{{{{german}||{english}}}}}</h4><div>{"".join(row(*one) for one in group.items())}</div>' for german, english, group in SOUNDS), len(names)
 
 
@@ -61,7 +71,7 @@ def singles(english):
         for key, foreign in group.items():
             name = foreign if english else re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])
             file = " ".join(("NyuOS", *([kinds[at][english]] if at in kinds else []), name.replace(",", "")))
-            rows += (f'<div><button type="button" data-ton="/laden/klang/{key}.mp3">{play}<span>{name}</span></button>'
+            rows += (f'<div><button type="button" data-ton="/laden/klang/{key}.mp3"{around(key)}>{play}<span>{name}</span></button>'
                      f'<a href="/laden/klang/{key}.m4a" download="{file}.m4a" aria-label="{name}{" download" if english else " herunterladen"}">{ARROW}</a></div>')
         out.append(f'<details{" open" if at == 6 else ""}><summary>{title[english]}</summary><div class="einzeln">{rows}</div></details>')
     return "".join(out)
@@ -119,6 +129,34 @@ def rest(english):
     code = (CODE / "sign.rs").read_text("utf-8")
     return '<ul class="rest">' + "".join(f'<li style="--f:#{color}"><i>{sign(name, code) if name else PRINTER}</i><div><h3>{words[2 * english]}</h3><p>{words[2 * english + 1]}</p></div></li>'
         for name, color, *words in REST) + "</ul>"
+
+
+# What works and what comes, by topic. A "!" in front: nothing works there yet. The home page and "What works" both show it, in German and English.
+STATE = [
+    ("PROMPT", "4f6bd8", "Programme", "Notepad++, 7-Zip und PuTTY, unverändert, mit 64 und 32 Bit", "Git, VS Code und VLC, danach Office. Später auch Linux-Programme",
+     "Programs", "Notepad++, 7-Zip and PuTTY, unmodified, 64-bit and 32-bit", "Git, VS Code and VLC, then Office. Linux programs later"),
+    ("GLOBE", "2f8fe0", "Internet", "Firefox, Chrome und vier weitere Browser zeigen Seiten und spielen Videos mit Ton", "Browser, die im Alltag nie hängen bleiben, und mehr Videoformate",
+     "Internet", "Firefox, Chrome and four more browsers show pages and play videos with sound", "Browsers that never get stuck, and more video formats"),
+    ("SCREEN", "8a5ce6", "Oberfläche", "Fenster, Startmenü, Suche, Mitteilungen, hell und dunkel, mehrere Bildschirme", "Mehr Sprachen, zuerst Englisch, Französisch, Spanisch, Portugiesisch, Japanisch und Chinesisch",
+     "Interface", "Windows, start menu, search, notifications, light and dark, several screens", "More languages, starting with English, French, Spanish, Portuguese, Japanese and Chinese"),
+    ("DIRECTORY", "e58a2b", "Eigene Apps", "Dateien, Editor, Rechner, Fotos, Musik, Malen, Uhr und einige mehr", "Mail, Kontakte, Nachrichten und eine App fürs Handy",
+     "Our own apps", "Files, editor, calculator, photos, music, painting, clock and a few more", "Mail, contacts, messages and an app for your phone"),
+    ("SHIELD", "1f9d76", "Schutz", "Eine Firewall, die erst fragt, eine Sandbox, und ein Schutz vor Programmen, die Dateien verschlüsseln", "Erkennen bekannter Schädlinge und Anmelden mit Finger oder Gesicht",
+     "Protection", "A firewall that asks first, a sandbox, and protection against programs that encrypt files", "Recognizing known malware, and signing in with finger or face"),
+    ("DRIVE", "1597a5", "Dein PC", "Läuft in einer virtuellen Maschine, mit Ton, Netzwerk, USB und Ordnern auf dem NAS", "Installieren auf echten PCs, WLAN, Bluetooth und echte Drucker",
+     "Your PC", "Runs in a virtual machine, with sound, network, USB and folders on a NAS", "Installing it on real PCs, Wi-Fi, Bluetooth and real printers"),
+    ("GAMEPAD", "e8628f", "Spiele", "!Dafür fehlt die 3D-Grafik", "3D-Grafik, Controller, und Anti-Cheat ohne Rootkit",
+     "Games", "!3D graphics are missing for that", "3D graphics, controllers, and anti-cheat without a rootkit"),
+]
+
+
+def state(english):
+    """The overview of what works and what comes"""
+    code = (CODE / "sign.rs").read_text("utf-8")
+    now, none, later = ("Works now", "Not yet", "Still to come") if english else ("Geht schon", "Noch nichts", "Kommt noch")
+    row = lambda name, color, *words: (f'<li style="--f:#{color}"><h3><i>{sign(name, code)}</i>{words[3 * english]}</h3>'
+        f'<div class="{"nichts" if words[3 * english + 1][0] == "!" else "geht"}"><b>{none if words[3 * english + 1][0] == "!" else now}</b><p>{words[3 * english + 1].lstrip("!")}</p></div><div class="kommt"><b>{later}</b><p>{words[3 * english + 2]}</p></div></li>')
+    return '<ul class="stand">' + "".join(row(*one) for one in STATE) + "</ul>"
 
 
 def tones():
