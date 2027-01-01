@@ -20,6 +20,7 @@ extern "system" {
     fn WaitForSingleObjectEx(handle: u64, milliseconds: u32, alertable: i32) -> u32;
     fn WaitForMultipleObjectsEx(count: u32, handles: *const nt::Word, all: i32, milliseconds: u32, alertable: i32) -> u32;
     fn GetCurrentThread() -> u64;
+    fn ResumeThread(thread: u64) -> u32;
 }
 const NONE: u64 = u64::MAX;
 const NAMES: u32 = 3;
@@ -199,6 +200,11 @@ unsafe extern "system" fn note(value: u64) {
         assert!(QueueUserAPC(note, GetCurrentThread(), 3) == 1); // kommt auch noch dran
     }
 }
+/// What was queued before the thread ran is done by now, although this one never waits.
+#[bridge::callback]
+unsafe extern "system" fn hurries(_: u64) -> u32 {
+    CALLS.swap(0, SeqCst) as u32
+}
 #[bridge::callback]
 unsafe extern "system" fn waits(event: u64) -> u32 {
     assert!(WaitForSingleObjectEx(event, 5000, 1) == CALLED);
@@ -210,8 +216,13 @@ unsafe fn calls() {
     assert!(QueueUserAPC(note, own, 1) == 1 && QueueUserAPC(note, own, 2) == 1 && CALLS.load(SeqCst) == 0);
     assert!(SleepEx(0, 0) == 0 && CALLS.load(SeqCst) == 0);
     assert!(SleepEx(u32::MAX, 1) == CALLED && CALLS.swap(0, SeqCst) == 123 && SleepEx(0, 1) == 0);
+    const SUSPENDED: u32 = 4;
+    let (mut id, mut code) = (0, 9);
+    let early = CreateThread(0, 0, hurries, 0, SUSPENDED, &mut id);
+    assert!(QueueUserAPC(note, early, 6) == 1 && QueueUserAPC(note, early, 2) == 1 && CALLS.load(SeqCst) == 0);
+    assert!(ResumeThread(early) == 1 && WaitForSingleObject(early, 5000) == 0);
+    assert!(GetExitCodeThread(early, &mut code) == 1 && code == 62 && CloseHandle(early) == 1);
     let event = CreateEventA(0, 0, 0, core::ptr::null());
-    let mut id = 0;
     let thread = CreateThread(0, 0, waits, event, 0, &mut id);
     Sleep(20);
     assert!(QueueUserAPC(note, thread, 7) == 1);
@@ -219,7 +230,6 @@ unsafe fn calls() {
         Sleep(1);
     }
     assert!(SetEvent(event) == 1 && WaitForSingleObject(thread, 5000) == 0);
-    let mut code = 9;
     assert!(GetExitCodeThread(thread, &mut code) == 1 && code == 0);
     assert!(QueueUserAPC(note, thread, 8) == 0 && GetLastError() == 31); // schon zu Ende
     // Der Aufruf geht vor, auch wenn das Objekt schon bereit ist. Es bleibt dann bereit. Am echten Windows gemessen.

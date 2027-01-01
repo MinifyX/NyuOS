@@ -103,6 +103,8 @@ unsafe extern "C" fn start_thread(mut entry: Word, argument: Word) -> ! {
         }
         loader::start_thread();
     }
+    // As on Windows, calls queued so far come before the program itself. Git Bash starts its thread for signals that way.
+    crate::alert::NtTestAlert();
     let result = Status(nyu_call(entry, argument));
     // Kehrt der Hauptthread zurück, endet unter Windows das ganze Programm.
     if is_main { RtlExitUserProcess(result) } else { RtlExitUserThread(result) }
