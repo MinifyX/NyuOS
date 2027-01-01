@@ -20,6 +20,7 @@ mod bar;
 mod calendar;
 pub mod card;
 pub mod care;
+mod aid;
 mod caret;
 pub mod capture;
 mod carry;
@@ -460,6 +461,8 @@ struct Desktop {
     /// Zeigt, wo gerade geschrieben wird.
     caret: caret::Caret,
     snap: snap::Snap,
+    /// Helfer für die Maus
+    aid: aid::Aid,
     plans: plans::Plans,
     keys: [u64; 4],
     /// Die Windows-Taste ist unten, und noch keine andere kam dazu.
@@ -692,6 +695,7 @@ fn open(screen: Framebuffer, log: &str) {
         dropped: None,
         carried: None,
         caret: caret::Caret::default(),
+        aid: aid::Aid::default(),
         snap: snap::Snap::default(),
         plans: plans::Plans::default(),
         hover: 0,
@@ -807,7 +811,7 @@ fn run() {
             let rest = desktop.rest(time::now());
             // Im Dunkeln bewegt sich nichts.
             animation = if desktop.is_dark() { rest } else { [rest, desktop.animate(), desktop.animate_start(), desktop.animate_lock(), desktop.animate_passage(), desktop.animate_fade(), desktop.animate_hung(), desktop.animate_ask(), desktop.animate_bar(),
-                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_snap(), desktop.animate_plans(), desktop.animate_tabs()].into_iter().flatten().min() };
+                desktop.animate_clock(), desktop.animate_timer(), desktop.animate_tiles(), desktop.animate_motions(), desktop.animate_notice(), desktop.animate_pills(), desktop.animate_care(), desktop.animate_breath(), desktop.animate_loud(), desktop.animate_shows(), desktop.animate_caret(), desktop.animate_aid(), desktop.animate_snap(), desktop.animate_plans(), desktop.animate_tabs()].into_iter().flatten().min() };
             #[cfg(feature = "measure")]
             {
                 if desktop.buttons & !buttons != 0 {
@@ -1681,6 +1685,7 @@ impl Desktop {
             self.pointer = new;
             self.damage_place(grafik::pointer_area(new));
             self.damage_carried();
+            self.aid_moved();
         }
         if self.lock.is_some() {
             return self.lock_mouse(event.buttons);
@@ -1713,6 +1718,9 @@ impl Desktop {
                 continue;
             }
             self.buttons ^= bit;
+            if self.buttons & bit != 0 {
+                self.aid_pressed(bit);
+            }
             if self.buttons & bit != 0 { self.press(bit, down) } else { self.release(bit, up) }
         }
         if event.wheel != 0 {
@@ -2028,6 +2036,7 @@ impl Desktop {
         }
         let repeated = self.keys[word] & bit != 0;
         let begun = self.seen[word] & bit != 0;
+        self.aid_key(&key, repeated);
         if key.down {
             self.left = None;
             self.keys[word] |= bit;
@@ -2571,6 +2580,7 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
         (OPTION_CARET, 0 | 1) => return with(|desktop| desktop.caret.off = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_SNAP, 0 | 1) => return with(|desktop| desktop.snap.off = value == 0).ok_or(Status::NOT_SUPPORTED),
         (OPTION_GRAB, 0 | 1) => return with(|desktop| desktop.snap.no_grab = value == 0).ok_or(Status::NOT_SUPPORTED),
+        (OPTION_MOUSE, 0..=MOUSE_ALL) => return with(|desktop| desktop.set_aid(value)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CARD, 0 | 1) => card::WANTED.store(value == 1, Relaxed),
         (OPTION_CONSOLE, look) if scheme::is_fine(look) => return with(|desktop| desktop.set_console(look)).ok_or(Status::NOT_SUPPORTED),
         (OPTION_CONSOLE_COLOR, color) if color >> 24 <= scheme::INK => return with(|desktop| desktop.set_console_color(color)).ok_or(Status::NOT_SUPPORTED),

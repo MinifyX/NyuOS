@@ -220,6 +220,17 @@ pub const OPTION_CARET: u32 = 14;
 pub const OPTION_SNAP: u32 = 40;
 /// Verschiebt die Starttaste mit der Maus ein Fenster, egal wo es angefasst wird? 0 nein, 1 ja
 pub const OPTION_GRAB: u32 = 41;
+/// Helfer für die Maus, `MOUSE_…` zusammengezählt. Ab Werk ist keiner an.
+pub const OPTION_MOUSE: u32 = 42;
+/// Zweimal Strg zeigt, wo der Zeiger ist.
+pub const MOUSE_FIND: u32 = 1;
+/// Ein Ring bei jedem Klick
+pub const MOUSE_CLICKS: u32 = 2;
+/// Schnell hin und her bewegt, wird der Zeiger groß.
+pub const MOUSE_SHAKE: u32 = 4;
+/// Beim Tippen ist der Zeiger weg, bis sich die Maus bewegt.
+pub const MOUSE_TYPING: u32 = 8;
+pub const MOUSE_ALL: u32 = 15;
 
 /// Erster Tag der Woche, Montag ist 0. Region ist Deutschland, dort beginnt sie am Montag.
 pub const fn first_day(bar: u32) -> u32 {

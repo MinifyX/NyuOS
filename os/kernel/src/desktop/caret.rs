@@ -103,7 +103,7 @@ impl Desktop {
         goes.into_iter().chain(grows).min()
     }
     /// Oben und unten. Die Farbe ab Werk ist fast schwarz und ginge neben Text unter.
-    fn drop_colors(&self) -> [Color; 2] {
+    pub fn drop_colors(&self) -> [Color; 2] {
         // Auf dunklen Flächen leuchten sie ungedämpft.
         let clear = |color| if grafik::is_dark() { color } else { grafik::readable(color) };
         self.tint.map_or_else(|| [0, 4 * 256].map(|place| clear(grafik::rainbow(place))), |tint| [clear(tint); 2])

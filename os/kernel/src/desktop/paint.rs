@@ -287,6 +287,7 @@ impl Desktop {
         self.fit_panes();
         self.follow_fade();
         self.fit_caret();
+        self.fit_aid();
         let areas = core::mem::take(&mut self.dirty);
         if self.on_3d.is_some() {
             part(Stage::Show, || self.paint_on_card(areas));
@@ -540,14 +541,16 @@ impl Desktop {
         if self.no_pointer {
             return;
         }
-        let (kind, whole) = (self.pointer_kind(), pointer_area(self.pointer));
+        self.aid_into(areas);
+        let (kind, size) = (self.pointer_kind(), self.aid.size());
+        let whole = grafik::pointer_area_sized(self.pointer, size);
         for at in 0..self.count_screens() {
             if whole.meet(&self.area_on(at)).is_empty() {
                 continue;
             }
             self.turn_to(at);
             for area in areas.iter().filter(|area| !whole.meet(area).is_empty()) {
-                self.pointers.draw(&mut Canvas::new(&mut self.image).clipped(area), self.pointer, kind, self.step);
+                self.pointers.draw_sized(&mut Canvas::new(&mut self.image).clipped(area), self.pointer, kind, self.step, size);
             }
         }
         self.turn_to(0);
@@ -658,6 +661,9 @@ impl Desktop {
         if !self.is_open() {
             let text = self.lock.as_ref().is_some_and(|lock| lock.has_text_pointer()) || self.ask.as_ref().is_some_and(|ask| ask.has_text_pointer());
             return if text { CURSOR_TEXT } else { CURSOR_ARROW };
+        }
+        if self.aid.hides() {
+            return CURSOR_NONE;
         }
         let edges = match (self.drag, self.under) {
             (Some(Drag::Resize(_, edges, ..)), _) => edges,

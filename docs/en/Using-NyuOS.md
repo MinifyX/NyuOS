@@ -59,6 +59,12 @@ Shut down, restart, lock and sign out are in the start menu. If programs are sti
 
 Drag a window to the left or right edge and it takes half of the screen. In the corners it takes a quarter, at the top everything and at the bottom a third, depending on whether you let go on the left, in the middle or on the right. An area shows beforehand where it will land. Drag it away again and it has its old size. Esc while dragging cancels, and the window goes back to where it was. You can turn this off under "Bedienungshilfen" (Accessibility).
 
+You also find four mouse helpers there. All of them are off at first, and they do nothing in games or in full screen:
+- **Find the pointer ("Zeiger finden"):** Press Ctrl twice and everything except a circle around the pointer goes dark. A click or a key ends it.
+- **Bigger when shaken ("Größer beim Schütteln"):** Move the mouse quickly back and forth and the pointer gets big for a moment.
+- **Show clicks ("Klicks zeigen"):** Every click sends out a ring, good for presentations.
+- **Hide while typing ("Beim Tippen ausblenden"):** The pointer is gone until you move the mouse.
+
 Rest the mouse on the maximize button for a moment and a card with ready-made layouts opens. A click on a field puts the window there. Start + Z opens it for the window in front.
 
 While you hold the Start key, you can grab a window anywhere: dragging with the left button moves it, dragging with the right button resizes it at the nearest corner. Anything that fills the whole screen, such as a game, stays as it is.

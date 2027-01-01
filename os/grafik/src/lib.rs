@@ -52,7 +52,7 @@ pub use font::{Font, Glyph, TextCache, BOLD, CONSOLE, NORMAL};
 pub use glass::{is_light, GlassRing, Soft, Veil};
 pub use line::stroke;
 pub use logo::{around, loading, logo, moving_logo, LogoPose, LOGO_TIME, TURN};
-pub use pointer::{pointer_area, rainbow, Pointers};
+pub use pointer::{halo, pointer_area, pointer_area_sized, rainbow, spot, Pointers, SPOT_EDGE};
 pub use progress::{progress, PASS};
 pub use scale::Scale;
 pub use shade::{is_dark, set_shade, tone};

@@ -267,6 +267,25 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Grafikkarten bald (Mini, 29.12.2026):** 10.1 rückt nach vorn, zuerst das Zusammensetzen der Fenster auf der GPU in der VM **Schritt 1 gebaut am 30.12.2026** (`virtio/gpu/three.rs`, `desktop/card.rs`, `docs/Kernel-Grafikkarte.md`): 3D über virgl, die Karte setzt Hintergrund, Fenster und Schatten zusammen. In der VM ist das nicht schneller, darum ist es ab Werk aus. Offen: Glas auf der Karte, weniger Warten auf einzelne Aufträge, ein Schalter in den Einstellungen, Vulkan, echte Karten.
 - **Entwürfe vom 29.12.2026** liegen in NyuOS-Design unter `entwuerfe/2026-12-29`. Neues Aussehen wird seitdem gebaut, ohne vorher zu warten, und danach geändert, wenn etwas nicht gefällt. „Fenster mit Tiefe“ gilt für alle eigenen Programme
 
+### Zuerst die großen Lücken für Windows-Programme (Mini, 1.1.2027)
+
+Mini: „wir sollten die großen lücken für Windows Programme vorziehen und danach die anderen nice to have dinge machen“. Diese Liste geht vor, bis sie fertig ist. Oben steht, was mit wenig Arbeit viele Programme weiterbringt.
+
+| Nr. | Lücke | Was heute fehlt | Wem es hilft |
+|---|---|---|---|
+| L1 | Infobereich neben der Uhr (Q1) | Programme bekommen dort noch kein sichtbares Symbol | Discord, Steam, Teams, Spotify, UwUMail |
+| L2 | Schriftzeichen | Chinesisch, Koreanisch und manche Sonderzeichen sind Kästchen | alle, besonders Browser und Chats |
+| L3 | Programmliste durchprobieren, erste Runde | Spotify und Firefox richtig bedienen, dann Discord, VLC, Zen, Git, VS Code, PowerShell, WhatsApp Web. Was dabei auffällt, wird gleich behoben | zeigt, welche Lücken wirklich stören |
+| L4 | Video und Ton mit H.264 und AAC (9.2a) | Media Foundation sagt „gibt es nicht“ | Firefox, Teams, Discord, unser Player |
+| L5 | Grafik ohne Grafikkarte: Direct3D 9 und 11, Direct2D ab 1.1 | Direct3D 11 kann nur kopieren und zeigen, Direct3D 9 fehlt | .NET mit WPF, OBS, viele neuere Programme |
+| L6 | .NET fertig: WPF, das Setup von Claude, .NET ab 5 | WPF zeigt kein Fenster | Claude, Visual Studio, viele kleine Werkzeuge |
+| L7 | Microsoft Office: installieren, Word, dann der Rest | das Installationsprogramm lief noch nie | Anmelden macht Mini |
+| L8 | Grafikkarte: Vulkan, darauf DXVK (10.1, 10.2) | der größte Brocken | Steam, Epic Games, Minecraft, osu!, Blender |
+
+Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Eingabemethoden, `SendInput`, WebSockets in WinHTTP, `Cred*`, Typbibliotheken.
+
+**Danach** kommen die Extras: eigene Fensteraufteilungen, Text lesen, die neue Ersteinrichtung, News, Widgets, getrennte Bereiche, Cove und die übrigen Helfer. Fehler, Sicherheitslücken und schon Angefangenes gehen weiter vor.
+
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
 
 Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schritt baut nur auf Schritten auf, die vor ihm stehen. Vorgezogen wird nichts, außer ein Fehler auf einem echten PC oder eine Sicherheitslücke. Welche Programme womit gehen, steht in Abschnitt 10.
@@ -1566,7 +1585,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 - **Fenster bewegen sich (in Arbeit):** Verkleinern fliegt zum Symbol in der Leiste und zurück, Vergrößern, Zurück und Anordnen wachsen an den neuen Platz. Gilt auch für Programme mit eigener Titelleiste. Bedienen geht sofort, mitten in der Bewegung umkehren auch. Bei „Weniger Bewegung“ ist alles gleich da
 - **Fenster einrasten (gebaut am 31.12.2026):** Beim Ziehen an den Rand oder in eine Ecke zeigt eine Vorschau, wo das Fenster landet: Hälfte, Viertel, Drittel oder ganz groß. Dazu feste Aufteilungen zum Auswählen am Knopf für Vergrößern und mit Starttaste und Pfeilen. Hälften mit Tasten gibt es schon. Nennt ein Programm eine kleinste Größe, gilt sie auch hier und beim Ziehen am Rand: Ist ein Platz zu klein, ragt das Fenster nach innen und bleibt ganz zu sehen. Esc bricht das Ziehen ab.
 - **Eigene Aufteilungen (Vorbild FancyZones):** Man zeichnet sich die Felder für seinen Bildschirm selbst: teilen, ziehen, zusammenlegen, Abstand wählen, mehrere speichern und je Bildschirm eine benutzen. Beim Ziehen mit gedrückter Umschalttaste leuchten die Felder auf, über zwei Felder gezogen nimmt das Fenster beide. Ohne Taste geht es auch: Schiebt man das Fenster an die obere Bildschirmkante, klappt dort eine Leiste mit allen Aufteilungen auf, und über einem Feld losgelassen landet es dort, daneben wird es ganz groß (Mini, 31.12.2026). Programme merken sich ihr Feld, wenn man will. Entwurf liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/aufteilungen.png`, klickbar daneben), noch nicht freigegeben
-- **Maus-Helfer (Mini, 30.12.2026: „standardmäßig aus“):** in den Einstellungen unter „Maus“, jeder mit eigenem Schalter und kleiner Vorschau, die erst unter dem Zeiger läuft. Alle sind ab Werk aus
+- **Maus-Helfer (Mini, 30.12.2026: „standardmäßig aus“; Schütteln, Zeiger finden, Klicks zeigen und Ausblenden beim Tippen gebaut am 1.1.2027, sie stehen unter „Bedienungshilfen“, offen: der Rest und die kleinen Vorschauen):** in den Einstellungen unter „Maus“, jeder mit eigenem Schalter und kleiner Vorschau, die erst unter dem Zeiger läuft. Alle sind ab Werk aus
   - **Größer beim Schütteln** (Wunsch, Vorbild KDE Plasma): Wer die Maus schnell hin und her bewegt, sieht den Zeiger weich größer werden und danach wieder schrumpfen. Der Zeiger wird dafür groß gezeichnet und nicht hochgezogen, damit er scharf bleibt
   - **Zeiger finden:** zweimal Strg dunkelt alles bis auf einen Kreis um den Zeiger ab
   - **Klicks zeigen:** ein Kreis oder eine Welle bei jedem Klick, für Aufnahmen und Vorträge
