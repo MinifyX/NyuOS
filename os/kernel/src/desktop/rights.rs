@@ -308,6 +308,7 @@ pub fn open(asker: Option<&Program>, card: Card, people: Vec<Person>, typing: bo
         ask.choose(0);
         ask.focus = ask.first();
         desktop.ask = Some(ask);
+        desktop.want_ask_icon();
         desktop.under = Hit::Nothing;
         desktop.damage(desktop.all());
         Ok(&ANSWERED)
@@ -323,6 +324,7 @@ pub fn go_on(card: Card) -> Result<(), Status> {
         ask.people.clear();
         ask.password.clear();
         ask.focus = ask.first();
+        desktop.want_ask_icon();
         desktop.damage(desktop.bounds);
         Ok(())
     }).unwrap_or(Err(Status::NOT_SUPPORTED))
@@ -374,7 +376,12 @@ pub fn withdraw_target(number: u32) {
 }
 
 impl Desktop {
-    fn damage_ask(&mut self) {
+    fn want_ask_icon(&mut self) {
+        if let Some(path) = self.ask.as_ref().and_then(|ask| ask.card.row("Datei")).map(String::from) {
+            self.want_icon(&path);
+        }
+    }
+    pub(super) fn damage_ask(&mut self) {
         let Some(ask) = &self.ask else { return };
         let area = self.ask_places(ask).area;
         self.damage(area.grown(SHADOW));
@@ -725,6 +732,19 @@ pub fn test() {
         let before = time::now();
         d.paint();
         assert!(d.ask.as_ref().unwrap().since.is_some_and(|since| since > before), "Zählt nicht ab dem Bild");
+    }).unwrap();
+    close();
+
+    // Das Symbol eines Programms, das nicht im Menü steht, kommt nach.
+    show(false, 0);
+    with(|d| {
+        let path = String::from(d.ask.as_ref().unwrap().card.row("Datei").unwrap());
+        assert!(d.start.icon_of(&path).is_none());
+        d.paint();
+        d.set_news_icon(&path, None, &[0xff12_3456; 16 * 16]);
+        assert!(d.start.icon_of(&path).is_some_and(|icon| icon.len() == 256) && !d.dirty.is_empty(), "Symbol fehlt");
+        d.forget_icons();
+        assert!(d.start.icon_of(&path).is_none());
     }).unwrap();
     close();
 

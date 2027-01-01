@@ -395,6 +395,8 @@ pub struct Start {
     user: String,
     /// Vorn steht immer die Konsole, danach kommen die Programme nach Namen.
     entries: Vec<Entry>,
+    /// Symbole von Programmen, die nicht im Menü stehen, nach Pfad, siehe `Desktop::want_icon`
+    others: Vec<(String, Vec<u32>)>,
     files: Vec<Found>,
     recent: Vec<(u64, String)>,
     shown: Vec<Recent>,
@@ -489,7 +491,17 @@ impl Start {
     }
     /// Das größte Symbol dieses Programms, das schon da ist
     pub fn icon_of(&self, path: &str) -> Option<&[u32]> {
-        self.program(path).and_then(|at| self.entries[at].icons.iter().max_by_key(|icon| icon.len())).map(|icon| &**icon)
+        let own = self.program(path).and_then(|at| self.entries[at].icons.iter().max_by_key(|icon| icon.len())).map(|icon| &**icon);
+        own.filter(|icon| !icon.is_empty()).or_else(|| self.others.iter().find(|other| other.0.eq_ignore_ascii_case(path)).map(|other| &*other.1))
+    }
+    pub fn keep_icon(&mut self, path: &str, icon: &[u32]) {
+        self.others.retain(|other| !other.0.eq_ignore_ascii_case(path));
+        if !icon.is_empty() && self.icon_of(path).is_none() {
+            self.others.push((path.into(), icon.into()));
+        }
+    }
+    pub fn forget_others(&mut self) {
+        self.others.clear();
     }
     /// Alle, für die das gilt, nach Namen
     fn sorted(&self, fits: impl Fn(usize) -> bool) -> Vec<usize> {
