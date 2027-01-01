@@ -129,7 +129,7 @@ There is no service for `.msi`. `msiexec.exe` installs by itself (`os/windows/ms
 | `verw` before returning | Leftovers in CPU buffers (MDS) |
 | A switch on AMD Zen 2 | Leftovers in wide registers (Zenbleed). Downfall on Intel needs new firmware, the log says so if it is missing |
 
-SMEP, SMAP and UMIP are only there if the CPU supports them. The protection against Retbleed and SRSO has not yet been tried on any real AMD machine. The kernel messages at startup say there whether it is on. If two threads on the same core can spy on each other, the kernel leaves the second one off entirely.
+SMEP, SMAP and UMIP are only there if the CPU supports them. The protection against Retbleed and SRSO ran on a real AMD machine (family 19h) for the first time on 1 January 2027: NyuOS starts with it and reaches the desktop. How well it stops attacks there and how much speed it costs has not been measured yet. The kernel messages at startup say whether it is on. If the CPU lacks newer microcode for it, they say so too, and a BIOS update helps. If two threads on the same core can spy on each other, the kernel leaves the second one off entirely.
 
 ## Randomness
 
