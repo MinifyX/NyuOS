@@ -198,6 +198,17 @@ impl Desktop {
             Some(pair) => if pair[1] == from { 255 } else { 0 },
         }
     }
+    /// Tut so, als wäre noch ein altes Paar geladen, und fragt nach dem richtigen.
+    #[cfg(feature = "selftest")]
+    pub fn lose_scene(&mut self) {
+        (self.scene, self.day.asked) = (Some([u32::MAX; 2]), None);
+        self.follow_scene();
+    }
+    /// Ist das Paar da, das gerade dran ist?
+    #[cfg(feature = "selftest")]
+    pub fn has_scene(&self) -> bool {
+        self.scene == Some([self.day.scene.0, self.day.scene.1])
+    }
     /// Sieht nach der Sonne. Ist jetzt etwas anderes zu sehen?
     pub fn see_scene(&mut self) -> bool {
         let still = self.day.option & SHADE_KEEPS_PICTURE != 0;
