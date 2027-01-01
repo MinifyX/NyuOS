@@ -452,7 +452,7 @@ pub extern "system" fn DebugBreak() {
 #[bridge::export]
 pub unsafe extern "system" fn GetConsoleScreenBufferInfo(handle: u64, info: *mut [i16; 11]) -> i32 {
     let Some(state) = console::control(handle, nt::console::KEEP) else { return 0 };
-    let [_, width, height, x, y] = state.map(|value| value as i16);
+    let [_, width, height, x, y, _] = state.map(|value| value as i16);
     info.write([width, height, x, y, console::colors(), 0, 0, width - 1, height - 1, width, height]);
     1
 }

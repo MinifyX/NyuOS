@@ -668,6 +668,7 @@ impl Desktop {
     /// Beim Benutzerwechsel sind auch die Symbole andere.
     pub fn forget_icons(&mut self) {
         self.center.icons.clear();
+        self.start.forget_others();
     }
 
     pub fn has_entry(&self, id: u32) -> bool {
@@ -677,18 +678,27 @@ impl Desktop {
     pub fn see_entry(&mut self, id: u32) {
         self.change_own(|news| news.entries.iter_mut().filter(|entry| entry.id == id).for_each(|entry| entry.new = false));
     }
-    pub fn set_news_icon(&mut self, path: &str, icon: Option<Surface>) {
+    pub fn set_news_icon(&mut self, path: &str, icon: Option<Surface>, raw: &[u32]) {
         if let Some(place) = self.center.icons.get_mut(path) {
             *place = icon;
+            self.start.keep_icon(path, raw);
+            self.damage_ask();
+            self.show_sound();
             self.damage_popup();
             self.damage_notice();
             self.damage_pills();
         }
     }
+    /// Für alles, was `Start::icon_of` zeichnet: Steht das Programm nicht im Menü, kommt sein Symbol gleich nach.
+    pub fn want_icon(&mut self, path: &str) {
+        if !path.is_empty() && self.start.icon_of(path).is_none() {
+            self.fetch_icon(path);
+        }
+    }
     pub fn fetch_icon(&mut self, path: &str) {
         if !self.center.icons.contains_key(path) {
             if self.center.icons.len() >= 64 {
-                self.center.icons.clear();
+                self.forget_icons();
             }
             self.center.icons.insert(path.into(), None);
             MISSING.lock().push(path.into());

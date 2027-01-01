@@ -22,6 +22,7 @@ mod line;
 mod logo;
 pub mod motion;
 pub mod pane;
+pub mod parcel;
 pub mod passage;
 mod pointer;
 mod progress;

@@ -37,7 +37,7 @@ fn launch_with(path: &str, arguments: &str, chosen: bool, admin: bool, ends: [Op
         })?);
     }
     Process::launch(Launch { name, path, file: &file, arguments, directory: &user.home(), token, tab: None,
-        session: process::new_session(), ends, chosen }).map_err(|status| format!("{name} startet nicht: {}", status.text()))
+        session: process::new_session(), ends, chosen, starter: None }).map_err(|status| format!("{name} startet nicht: {}", status.text()))
 }
 /// Öffnet, was im Startmenü oder in der Leiste gewählt wurde: Programm, Datei, Adresse oder den Papierkorb.
 fn open_chosen(path: &str, admin: bool) -> Result<(), String> {
@@ -129,7 +129,7 @@ fn set_up(user: &accounts::User) -> Result<(), String> {
     let path = desktop::start::SETTINGS;
     let file = fat::open(&path.encode_utf16().collect::<Vec<_>>()).map_err(|status| format!("{path}: {}", status.text()))?;
     let token = Arc::new(accounts::admin_token(user.id).map_err(|status| String::from(status.text()))?);
-    Process::launch(Launch { name: "Einstellungen", path, file: &file, arguments: "/einrichten", directory: &user.home(), token, tab: None, session: process::new_session(), ends: [None, None, None], chosen: true })
+    Process::launch(Launch { name: "Einstellungen", path, file: &file, arguments: "/einrichten", directory: &user.home(), token, tab: None, session: process::new_session(), ends: [None, None, None], chosen: true, starter: None })
         .map(drop).map_err(|status| String::from(status.text()))
 }
 /// Ist dieser Benutzer angemeldet? Vor dem ersten Anmelden ist es niemand.

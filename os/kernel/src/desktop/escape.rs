@@ -477,10 +477,11 @@ impl Terminal {
     }
 }
 
-/// Spalten, Zeilen und Schreibstelle
-pub fn size(tab: Option<u32>) -> (u32, u32, u32, u32) {
-    DESKTOP.lock().as_mut().and_then(|desktop| desktop.terminal(tab)).map_or((80, 25, 0, 0), |terminal|
-        (terminal.columns as u32, terminal.rows as u32, terminal.x.min(terminal.columns - 1) as u32, terminal.y as u32))
+/// Spalten, Zeilen, Schreibstelle und ob sie zu sehen ist
+pub fn size(tab: Option<u32>) -> (u32, u32, u32, u32, bool) {
+    DESKTOP.lock().as_mut().and_then(|desktop| desktop.terminal(tab)).map_or((80, 25, 0, 0, true), |terminal|
+        (terminal.columns as u32, terminal.rows as u32, terminal.x.min(terminal.columns - 1) as u32, terminal.y as u32,
+            terminal.guest.as_ref().is_none_or(|guest| !guest.hides_cursor)))
 }
 /// Ausgabe eines Programms mit Steuerfolgen. Ein Zeichen darf nicht auf zwei Aufrufe verteilt sein, eine Folge schon.
 pub fn control(process: &Process, bytes: &[u8], only_down: bool) {

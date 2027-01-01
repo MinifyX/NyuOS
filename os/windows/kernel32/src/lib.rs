@@ -47,6 +47,7 @@ mod path;
 mod pool;
 mod process;
 mod profile;
+mod rarer;
 mod resource;
 mod sync;
 mod system;

@@ -43,7 +43,7 @@ pub unsafe extern "system" fn RtlFreeUnicodeString(text: *mut Counted<u16>) {
     }
     text.write(Counted { length: 0, most: 0, text: null_mut() });
 }
-fn own_heap() -> *mut heap::Heap {
+pub fn own_heap() -> *mut heap::Heap {
     &raw mut heap::MAIN
 }
 use nt::upper;
@@ -168,15 +168,6 @@ pub unsafe extern "system" fn RtlDosPathNameToNtPathName_U_WithStatus(name: *con
 #[bridge::export]
 pub unsafe extern "system" fn RtlDosPathNameToNtPathName_U(name: *const u16, to: *mut Counted<u16>, part: *mut *mut u16, relative: *mut [usize; 4]) -> u8 {
     u8::from(RtlDosPathNameToNtPathName_U_WithStatus(name, to, part, relative).0 >> 31 == 0)
-}
-/// Ordner für Namen wie `\BaseNamedObjects` kann noch niemand öffnen oder auflisten.
-#[bridge::export]
-pub extern "system" fn NtOpenDirectoryObject(_handle: *mut Word, _access: u32, _attributes: usize) -> Status {
-    Status::NOT_SUPPORTED
-}
-#[bridge::export]
-pub extern "system" fn NtQueryDirectoryObject(_handle: u64, _buffer: usize, _length: u32, _single: u8, _restart: u8, _context: usize, _used: usize) -> Status {
-    Status::NOT_SUPPORTED
 }
 
 impl Counted<u8> {

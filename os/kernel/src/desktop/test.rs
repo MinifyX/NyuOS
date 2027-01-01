@@ -1952,9 +1952,9 @@ pub fn test_windows(rounds: i32) {
     }
     assert!(with(|d| d.notices.is_empty()).unwrap());
     // Was angeklickt wurde und nie zu sehen war, meldet sich auch ohne Absturz.
-    notice::unseen("abgestürzt", Status::ACCESS_VIOLATION, 0, false);
+    notice::unseen("abgestürzt", Status::ACCESS_VIOLATION, 0, false, false);
     assert!(with(|d| d.notices.is_empty()).unwrap());
-    [Status::SUCCESS, Status(5)].into_iter().for_each(|status| notice::unseen("still", status, 0, false));
+    [Status::SUCCESS, Status(5)].into_iter().for_each(|status| notice::unseen("still", status, 0, false, false));
     assert!(with(|d| d.notices.len() == 2).unwrap());
     notice::clear();
     (0..30).for_each(|i| notice::ended(&format!(r"C:\Programme\laut{}.exe", i / 2), Status::ACCESS_VIOLATION, 0, false));

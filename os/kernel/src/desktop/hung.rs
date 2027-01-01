@@ -78,6 +78,7 @@ impl Desktop {
     /// Der Benutzer will dieses Fenster zu haben. Wer nicht reagiert, bekommt das nur einmal gesagt, sonst fragte er danach mehrmals.
     pub fn ask_to_close(&mut self, window: u32) {
         let Some(owner) = self.find(window).and_then(|one| one.owner.as_ref()) else { return };
+        owner.program.sight.touch();
         if !owner.queue.holds(window, WM_CLOSE) {
             self.send(window, WM_CLOSE, 0, 0);
         }

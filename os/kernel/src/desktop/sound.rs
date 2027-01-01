@@ -93,6 +93,7 @@ impl Desktop {
         if self.sound.board == board {
             return;
         }
+        board.iter().flat_map(|board| &board.voices).for_each(|voice| self.want_icon(&voice.path));
         if self.has_sound() != board.is_some() {
             // Die anderen Zeichen und Programme rücken beiseite.
             self.damage_taskbar();

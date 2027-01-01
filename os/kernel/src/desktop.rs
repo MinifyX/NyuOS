@@ -631,7 +631,10 @@ pub fn close_all(all: bool) {
     let round = u64::from(ROUND.fetch_add(1, Relaxed).max(1));
     with(|desktop| {
         let open: Vec<u32> = desktop.windows.iter().filter(|w| w.is_program() && !w.has(DISABLED) && (all || !w.away)).map(|w| w.id).collect();
-        open.into_iter().for_each(|id| desktop.send(id, WM_CLOSE, round, 0));
+        open.into_iter().for_each(|id| {
+            desktop.touch(id);
+            desktop.send(id, WM_CLOSE, round, 0);
+        });
     });
 }
 /// Titel des vordersten Fensters, das ein Programm noch offen hat
@@ -1139,6 +1142,10 @@ impl Desktop {
         let (before, old) = (window.area(), window.style);
         window.style = window.style & !clear | set;
         let (after, new) = (window.area(), window.style);
+        // Wer nur ein unsichtbares Fenster für Nachrichten hat, hat noch nichts gezeigt.
+        if let Some(owner) = window.owner.as_ref().filter(|_| shown && !window.away && window.frame.width() >= launch::LINE && window.frame.height() >= launch::LINE) {
+            owner.program.sight.show();
+        }
         // Nur Fenster, die auch in der Leiste stehen
         if new & CAPTION != 0 && window.parent == 0 && !window.away {
             let event = match (old & VISIBLE != 0, new & VISIBLE != 0) {
@@ -1799,11 +1806,20 @@ impl Desktop {
         }
     }
 
+    /// Der Benutzer hat gerade etwas mit diesem Fenster gemacht.
+    fn touch(&self, id: u32) {
+        if let Some(owner) = self.find(id).and_then(|window| window.owner.as_ref()) {
+            owner.program.sight.touch();
+        }
+    }
     fn press(&mut self, bit: u8, message: u32) {
         if self.snap.grabbed.is_some() {
             return;
         }
         self.dropped = None;
+        if let Hit::Window(id, _) = self.under {
+            self.touch(id);
+        }
         if !matches!(self.under, Hit::Plan(_)) {
             self.close_plans();
         }
@@ -2147,6 +2163,7 @@ impl Desktop {
         let details = 1 | u32::from(key.scan) << 16 | u32::from(key.extended) << 24 | u32::from(alt) << 29
             | u32::from(repeated) << 30 | u32::from(!key.down) << 31;
         if let Some((owner, mut entry)) = window.event(message, key.code.into(), details.into()) {
+            owner.program.sight.touch();
             // Eine Tottaste steht als verbindendes Zeichen darin, `user32` macht daraus `WM_DEADCHAR`.
             let c = match key.c.or(key.dead) {
                 Some('\n') => 13,

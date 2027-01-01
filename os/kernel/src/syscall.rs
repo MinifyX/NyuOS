@@ -5,7 +5,7 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Reach, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
@@ -195,6 +195,11 @@ impl Call<'_> {
             NtCreateThreadEx => self.create_thread(),
             NtWriteFile => self.write_file(),
             NtAllocateVirtualMemory => self.allocate(),
+            NtAllocateVirtualMemoryEx => {
+                let [handle, base, size, kind, protection, wishes, count] = self.arguments()?;
+                let reach = read_reach(wishes, count as u32, true)?;
+                self.allocate_in(handle, base, size, kind as u32, protection as u32, reach)
+            }
             NtFreeVirtualMemory => self.free(),
             NtProtectVirtualMemory => self.protect(),
             NtCreateEvent => self.create_event(),
@@ -544,23 +549,49 @@ impl Call<'_> {
                 }
                 DONE
             }
-            NtOpenEvent | NtOpenSemaphore | NtOpenMutant | NtOpenTimer | NtOpenSection | NtOpenJobObject => {
+            NtCreateDirectoryObject | NtCreateSymbolicLinkObject => self.create_name(number),
+            NtQueryDirectoryObject => self.list_names(),
+            NtQuerySymbolicLinkObject => self.read_link(),
+            NtQueryEvent | NtQuerySemaphore | NtQueryMutant | NtQueryTimer => self.query_state(number),
+            NtOpenEvent | NtOpenSemaphore | NtOpenMutant | NtOpenTimer | NtOpenSection | NtOpenJobObject | NtOpenDirectoryObject | NtOpenSymbolicLinkObject => {
                 let [target, access, attributes] = self.arguments()?;
                 let mut name = [0; MAX_PATH];
                 if let Some(library) = if number == NtOpenSection { known_library(attributes, &mut name)? } else { None } {
                     return self.open_known(target, access, library);
                 }
-                let (name, flags) = object_name(attributes, &mut name)?;
-                let found = object::find_named(name.ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?, &*self.who()?)?;
+                let (name, flags) = self.object_name(attributes, &mut name)?;
+                let name = name.ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+                let found = match name {
+                    // Der gemeinsame Ordner selbst. Darin anlegen darf jeder, es läuft nur nie über ihn.
+                    [] if number == NtOpenDirectoryObject => (Object::Folder(Arc::new(object::Folder { path: Vec::new() })), true),
+                    [] => return Err(Status::OBJECT_PATH_SYNTAX_BAD),
+                    _ => {
+                        object::check_folder(name, false, &*self.who()?)?;
+                        object::find_named(name, &*self.who()?)?
+                    }
+                };
                 let object = &found.0;
                 if !matches!((number, object), (NtOpenEvent, Object::Event(_)) | (NtOpenSemaphore, Object::Semaphore(_))
-                    | (NtOpenMutant, Object::Mutant(_)) | (NtOpenTimer, Object::Timer(_)) | (NtOpenSection, Object::Section(_)) | (NtOpenJobObject, Object::Job(_))) {
+                    | (NtOpenMutant, Object::Mutant(_)) | (NtOpenTimer, Object::Timer(_)) | (NtOpenSection, Object::Section(_)) | (NtOpenJobObject, Object::Job(_))
+                    | (NtOpenDirectoryObject, Object::Folder(_)) | (NtOpenSymbolicLinkObject, Object::Link(_))) {
                     return Err(Status::OBJECT_TYPE_MISMATCH);
                 }
                 self.create_found(target, access, found, flags)
             }
             NtCreateSection => self.create_section(),
-            NtMapViewOfSection => self.map_section(),
+            NtMapViewOfSection => {
+                let [section, process, base, zero_bits, _commit, offset, size, inherit, kind, protection] = self.arguments()?;
+                // 1 = an Kindprozesse weitergeben, 2 = nicht. Beides heißt hier nicht.
+                if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) {
+                    return Err(Status::INVALID_PARAMETER);
+                }
+                self.map_section([section, process, base, offset, size], kind as u32, protection as u32, None)
+            }
+            NtMapViewOfSectionEx => {
+                let [section, process, base, offset, size, kind, protection, wishes, count] = self.arguments()?;
+                let reach = read_reach(wishes, count as u32, false)?;
+                self.map_section([section, process, base, offset, size], kind as u32, protection as u32, reach)
+            }
             NtQuerySection => {
                 let [handle, class, target, length, needed] = self.arguments()?;
                 const SIZE: u64 = 24;
@@ -771,7 +802,7 @@ impl Call<'_> {
                     Object::File(file) => file.flush()?,
                     Object::Share(file) => file.flush()?,
                     Object::Pipe(end) => end.flush()?,
-                    Object::Console | Object::Null => {}
+                    Object::Console(_) | Object::Null => {}
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }
                 write(result, [0u64; 2])?;
@@ -779,12 +810,13 @@ impl Call<'_> {
             }
             NtQuerySecurityObject => {
                 let [handle, parts, buffer, length, needed] = self.arguments()?;
-                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_)).then_some(object))? {
+                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_) | Object::Process(_)).then_some(object))? {
                     Object::Pipe(end) => end.rights()?,
                     Object::File(file) => file.rights()?,
                     Object::Station(station) => station.rights(),
                     Object::Desk(desk) => desk.rights(),
                     Object::Token(token) => security::Descriptor::clone(&token.guard()),
+                    Object::Process(process) => security::Descriptor::clone(&process.guard()),
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }.bytes(parts as u32);
                 write(needed, rights.len() as u32)?;
@@ -821,13 +853,16 @@ impl Call<'_> {
                 if parts & DACL_SECURITY_INFORMATION != 0 {
                     access |= WRITE_DAC;
                 }
-                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_)).then_some(object))?;
+                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_) | Object::Process(_)).then_some(object))?;
                 check_memory()?;
                 let file = match object {
                     Object::File(file) => file,
                     // Den Besitzer zu wechseln ginge noch nicht ehrlich, die Zugriffsliste schon.
                     Object::Token(token) if parts == DACL_SECURITY_INFORMATION => {
                         return token.set_guard(descriptor).and(DONE);
+                    }
+                    Object::Process(process) if parts == DACL_SECURITY_INFORMATION => {
+                        return process.set_guard(descriptor).and(DONE);
                     }
                     _ => return Err(Status::NOT_SUPPORTED),
                 };
@@ -886,7 +921,6 @@ impl Call<'_> {
                     queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
                     starter: self.process().parent, level: self.process().token.level() };
                 let window = desktop::create(owner, parent as u32, title, frame, style as u32, name)?;
-                self.process().unseen.store(false, Relaxed);
                 if let Err(status) = write(target, window) {
                     desktop::destroy(self.thread.id, self.process().id, window)?;
                     return Err(status);
@@ -938,6 +972,7 @@ impl Call<'_> {
             }
             NyuReadConsole => self.read_console(),
             NyuControlConsole => self.control_console(),
+            NyuConsoleKeys => self.console_keys(),
             NyuSetConsoleTitle => {
                 let title = read_title(self.argument(1)?)?;
                 let tab = self.process().tab().filter(|_| input::is_reading(self.process())).ok_or(Status::ACCESS_DENIED)?;
@@ -1347,6 +1382,7 @@ impl Call<'_> {
                 let only = |known: u32| if action & !0xff & !known == 0 { Ok(()) } else { Err(Status::INVALID_PARAMETER) };
                 match action & 0xff {
                     NOTIFY_SHOW => {
+                        self.process().program.sight.show();
                         only(NOTIFY_MODERN | NOTIFY_NOW | NOTIFY_SILENT)?;
                         if self.process().token.is_confined() {
                             return Err(Status::ACCESS_DENIED);
@@ -1385,6 +1421,7 @@ impl Call<'_> {
                 let own = self.process().id;
                 match action {
                     TRAY_SET => {
+                        self.process().program.sight.show();
                         if flags & !TRAY_KNOWN != 0 || !matches!(flags >> TRAY_VERSION & 7, 0 | 3 | 4) {
                             return Err(Status::INVALID_PARAMETER);
                         }
@@ -1885,11 +1922,18 @@ impl Call<'_> {
     /// Wie `create`, das Objekt darf aber einen Namen haben und dann schon da sein.
     fn create_shared(&self, target: u64, access: u64, attributes: u64, object: Object) -> Outcome {
         let mut name = [0; MAX_PATH];
-        let (name, flags) = object_name(attributes, &mut name)?;
+        let (name, flags) = self.object_name(attributes, &mut name)?;
+        self.create_named(target, access, name, flags, object)
+    }
+    fn create_named(&self, target: u64, access: u64, name: Option<&[u16]>, flags: u32, object: Object) -> Outcome {
         let Some(name) = name else {
             return self.create(target, access, object, flags);
         };
+        if name.is_empty() {
+            return Err(Status::OBJECT_PATH_SYNTAX_BAD);
+        }
         check_memory()?;
+        object::check_folder(name, true, &*self.who()?)?;
         let Some(found) = object::add_named(name, &object, &*self.who()?)? else {
             return self.create(target, access, object, flags);
         };
@@ -1900,6 +1944,130 @@ impl Call<'_> {
             return Err(Status::OBJECT_TYPE_MISMATCH);
         }
         self.create_found(target, access, found, flags).map(|_| Status::OBJECT_NAME_EXISTS)
+    }
+    /// Ordner oder Verweis unter einem Namen
+    fn create_name(&self, number: u32) -> Outcome {
+        let [target, access, attributes] = self.arguments()?;
+        let mut name = [0; MAX_PATH];
+        let (name, flags) = self.object_name(attributes, &mut name)?;
+        check_memory()?;
+        let object = if number == NtCreateDirectoryObject {
+            let path = name.map_or(Vec::new(), |name| name.iter().copied().chain([u16::from(b'\\')]).collect());
+            // Ohne Namen käme man darin nirgends hin, und leer stünde es für den gemeinsamen.
+            if path.is_empty() {
+                return Err(Status::NOT_SUPPORTED);
+            }
+            Object::Folder(Arc::new(object::Folder { path }))
+        } else {
+            let mut text = [0; MAX_PATH];
+            let text = read_text(self.argument(4)?, &mut text)?;
+            if text.is_empty() {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            Object::Link(Arc::new(object::Link { target: text.to_vec() }))
+        };
+        self.create_named(target, access, name, flags, object)
+    }
+    fn read_link(&self) -> Outcome {
+        let [handle, target, needed] = self.arguments()?;
+        let link = self.get(handle, SYMBOLIC_LINK_QUERY, |o| if let Object::Link(link) = o { Some(link) } else { None })?;
+        let [lengths, place]: [u64; 2] = read(target)?;
+        let length = 2 * link.target.len();
+        if needed != 0 {
+            write(needed, length as u32)?;
+        }
+        let room = usize::from((lengths >> 16) as u16);
+        if room < length {
+            return Err(Status::BUFFER_TOO_SMALL);
+        }
+        for (at, unit) in link.target.iter().chain([&0]).enumerate().take(room / 2) {
+            write(place.wrapping_add(2 * at as u64), *unit)?;
+        }
+        write(target, length as u16)?;
+        DONE
+    }
+    /// Erst die Paare aus Name und Art, ein leeres dahinter, dann die Texte
+    fn list_names(&self) -> Outcome {
+        const PAIR: usize = 32;
+        /// Mehr kommt auf einmal nie, den Rest holt der nächste Aufruf.
+        const MOST: usize = 64 * 1024;
+        let [handle, buffer, length, single, restart, context, needed] = self.arguments()?;
+        let folder = self.get(handle, DIRECTORY_QUERY, |o| if let Object::Folder(folder) = o { Some(folder) } else { None })?;
+        let (room, first) = ((length as u32 as usize).min(MOST), if restart as u8 != 0 { 0 } else { read::<u32>(context)? });
+        let who = self.who()?;
+        let single = single as u8 != 0;
+        let (mut found, mut used, mut at, mut more) = (Vec::new(), PAIR, first, 0);
+        check_memory()?;
+        object::list(&folder, at, &who, |name, kind| {
+            let kind: Vec<u16> = kind.encode_utf16().collect();
+            let size = PAIR + 2 * (name.len() + kind.len() + 2);
+            if used + size > room {
+                more = used + size;
+                return false;
+            }
+            (used, at) = (used + size, at + 1);
+            found.push([name.to_vec(), kind]);
+            !single
+        });
+        // Wer nur einen Eintrag will, erfährt, wie viel Platz er braucht.
+        if single && more > 0 {
+            if needed != 0 {
+                write(needed, more as u32)?;
+            }
+            return Err(Status::BUFFER_TOO_SMALL);
+        }
+        if found.is_empty() && more == 0 {
+            return Err(Status::NO_MORE_ENTRIES);
+        }
+        if room < PAIR {
+            return Ok(Status::MORE_ENTRIES);
+        }
+        let mut text = buffer.wrapping_add((PAIR * (found.len() + 1)) as u64);
+        for (index, pair) in found.iter().enumerate() {
+            for (half, units) in pair.iter().enumerate() {
+                let (size, place) = (2 * units.len() as u64, buffer.wrapping_add((PAIR * index + 16 * half) as u64));
+                write(place, [size | (size + 2) << 16, text])?;
+                let bytes: Vec<u8> = units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect();
+                user::write_bytes(text, &bytes)?;
+                text = text.wrapping_add(size + 2);
+            }
+        }
+        write(buffer.wrapping_add((PAIR * found.len()) as u64), [0u64; 4])?;
+        write(context, at)?;
+        if needed != 0 {
+            write(needed, used as u32)?;
+        }
+        if more > 0 { Ok(Status::MORE_ENTRIES) } else { DONE }
+    }
+    fn query_state(&self, number: u32) -> Outcome {
+        let [handle, class, buffer, length, needed] = self.arguments()?;
+        if class as u32 != 0 {
+            return Err(Status::INVALID_INFO_CLASS);
+        }
+        let size = if number == NtQueryTimer { 16 } else { 8 };
+        if length as u32 != size {
+            return Err(Status::INFO_LENGTH_MISMATCH);
+        }
+        const LOOK: u32 = 1; // EVENT_QUERY_STATE und so weiter, überall dasselbe
+        let values = self.get(handle, LOOK, |object| Some(match (number, object) {
+            (NtQueryEvent, Object::Event(event)) => [(!event.is_manual()).into(), event.count().min(1), 0, 0],
+            (NtQuerySemaphore, Object::Semaphore(event)) => [event.count(), event.limit(), 0, 0],
+            (NtQueryMutant, Object::Mutant(mutant)) => {
+                let (count, abandoned) = mutant.state();
+                [count as u32, u32::from(mutant.is_held_by(&self.thread)) | u32::from(abandoned) << 8, 0, 0]
+            }
+            (NtQueryTimer, Object::Timer(timer)) => {
+                let left = timer.left() as u64;
+                [left as u32, (left >> 32) as u32, timer.over.count().min(1), 0]
+            }
+            _ => return None,
+        }))?;
+        let bytes = values.map(u32::to_le_bytes);
+        user::write_bytes(buffer, &bytes.as_flattened()[..size as usize])?;
+        if needed != 0 {
+            write(needed, size)?;
+        }
+        DONE
     }
     /// Der Mutex dahinter, wenn er diesem Thread gehört
     fn held<'a>(&self, object: &'a Object) -> Option<&'a Arc<Mutant>> {
@@ -2328,14 +2496,13 @@ impl Call<'_> {
         if event != 0 || routine != 0 || pattern != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
-        if class as u32 != FILE_DIRECTORY_INFORMATION {
-            return Err(Status::INVALID_INFO_CLASS);
-        }
+        let class = class as u32;
+        let start = name_start(class)?;
         if let Some((file, granted)) = self.get_share(handle)? {
             if granted & FILE_READ_DATA == 0 {
                 return Err(Status::ACCESS_DENIED);
             }
-            return self.list_share(&file, [result, buffer, length, single], restart as u8 != 0);
+            return self.list_share(&file, class, [result, buffer, length, single], restart as u8 != 0);
         }
         let file = self.get_file(handle, FILE_READ_DATA)?;
         if !file.is_directory() {
@@ -2352,13 +2519,13 @@ impl Call<'_> {
         file.list_from(*position as u32, |name, entry, index| {
             let name = name.text();
             let at = used.next_multiple_of(8);
-            let end = at + 64 + 2 * name.len() as u64;
+            let end = at + (start + 2 * name.len()) as u64;
             if end > length {
                 too_long = true;
                 return true;
             }
             outcome = (|| {
-                let mut head = [0u8; 64];
+                let mut head = [0u8; 104];
                 let [created, accessed, written] = entry.times();
                 for (i, time) in [created, accessed, written, written].into_iter().enumerate() {
                     head[8 + 8 * i..][..8].copy_from_slice(&time.to_le_bytes());
@@ -2368,9 +2535,9 @@ impl Call<'_> {
                 head[56..60].copy_from_slice(&entry.attributes().to_le_bytes());
                 head[60..64].copy_from_slice(&(2 * name.len() as u32).to_le_bytes());
                 let at = buffer.checked_add(at).ok_or(Status::ACCESS_VIOLATION)?;
-                user::write_bytes(at, &head)?;
+                user::write_bytes(at, list_head(class, &mut head, file.number_of(index)))?;
                 for (i, &unit) in name.iter().enumerate() {
-                    write(at + 64 + 2 * i as u64, unit)?;
+                    write(at + (start + 2 * i) as u64, unit)?;
                 }
                 if let Some(last) = last {
                     write(last, (at - last) as u32)?;
@@ -2467,7 +2634,14 @@ impl Call<'_> {
     fn below<'a>(&self, root: u64, name: u64, buffer: &'a mut [u16; MAX_PATH]) -> Result<&'a mut [u16], Status> {
         const SEPARATOR: u16 = b'\\' as u16;
         check_memory()?;
-        let file = self.get(root, 0, |object| if let Object::File(file) = object { Some(file) } else { None })?;
+        let root = self.get(root, 0, |object| matches!(object, Object::File(_) | Object::Pipes).then_some(object))?;
+        let Object::File(file) = root else {
+            let start: Vec<u16> = r"\??\PIPE\".encode_utf16().collect();
+            let (front, back) = buffer.split_at_mut(start.len());
+            front.copy_from_slice(&start);
+            let length = read_text(name, back)?.len();
+            return Ok(&mut buffer[..start.len() + length]);
+        };
         // An der Stelle eines gelöschten Ordners kann längst ein anderer liegen.
         if file.is_gone() || file.is_deleted() {
             return Err(Status::DELETE_PENDING);
@@ -2544,6 +2718,19 @@ impl Call<'_> {
             let access = Object::Null.access(request.access)?;
             write(result, [0u64, FILE_OPENED])?;
             return self.give_as(self.process(), target, Object::Null, access, inherit);
+        }
+        // Die eigene Konsole, auch wenn Eingabe und Ausgabe umgeleitet sind. Nur für die Programme, denen sie gerade gehört.
+        let is = |name: &str| path.len() == name.len() && path.iter().zip(name.bytes()).all(|(&c, name)| u8::try_from(c).is_ok_and(|c| c.eq_ignore_ascii_case(&name)));
+        if is("CONIN$") || is("CONOUT$") {
+            if !input::is_reading(self.process()) || options & FILE_DIRECTORY_FILE != 0 {
+                return Err(Status::OBJECT_NAME_NOT_FOUND);
+            }
+            let (object, access) = match is("CONIN$") {
+                true => (Object::Console(self.process().tab.clone()), FILE_READ_DATA),
+                false => (Object::Console(None), FILE_WRITE_DATA),
+            };
+            write(result, [0u64, FILE_OPENED])?;
+            return self.give_as(self.process(), target, object, access | SYNCHRONIZE, inherit);
         }
         if let Some(name) = pipe_name(path) {
             return self.open_pipe(name, target, result, &request, quality, inherit);
@@ -2671,7 +2858,7 @@ impl Call<'_> {
                 write(result, [0u64, self.read_share(&file, buffer, length as u32, at()?)?])?;
                 return DONE;
             }
-            Object::Console => {
+            Object::Console(_) => {
                 let (mut line, _) = input::read(self.process(), length as u32 as usize, "", None)?;
                 let copied = user::write_bytes(buffer, &line);
                 clipboard::wipe(&mut line); // vielleicht ein Kennwort
@@ -2690,7 +2877,7 @@ impl Call<'_> {
     fn read_console(&self) -> Outcome {
         const MOST: u32 = 8192;
         let [handle, order, buffer, length, result] = self.arguments()?;
-        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console).then_some(()))?;
+        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console(_)).then_some(()))?;
         let ([given, wake], length): ([u32; 2], u32) = (read(order)?, length as u32);
         write(result, [0u32; 2])?;
         if given > length.min(MOST) {
@@ -2706,17 +2893,43 @@ impl Call<'_> {
         write(result, [line.len() as u32, state])?;
         DONE
     }
+    /// Siehe `NyuConsoleKeys`.
+    fn console_keys(&self) -> Outcome {
+        use nt::console::*;
+        /// So viele auf einmal
+        const MOST: usize = 256;
+        let [handle, action, buffer, count, result] = self.arguments()?;
+        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console(_)).then_some(()))?;
+        let (action, count) = (action as u32, (count as u32 as usize).min(MOST));
+        write(result, [0u32; 2])?;
+        match action {
+            KEYS_PEEK | KEYS_TAKE | KEYS_FLUSH => {
+                let (found, left) = input::keys(self.process(), action, count)?;
+                for (i, record) in found.iter().enumerate() {
+                    write(buffer.wrapping_add((i * size_of::<KeyRecord>()) as u64), *record)?;
+                }
+                write(result, [found.len() as u32, left])?;
+            }
+            KEYS_PUT => {
+                let records = (0..count).map(|i| read::<KeyRecord>(buffer.wrapping_add((i * size_of::<KeyRecord>()) as u64))).collect::<Result<Vec<_>, _>>()?;
+                input::put_keys(self.process(), &records)?;
+                write(result, [count as u32, 0])?;
+            }
+            _ => return Err(Status::INVALID_PARAMETER),
+        }
+        DONE
+    }
     /// Siehe `NyuControlConsole`.
     fn control_console(&self) -> Outcome {
         use nt::console::*;
         let [handle, output, mode, state] = self.arguments()?;
         let (output, mode) = (output as u32, mode as u32);
         let access = *[FILE_READ_DATA, FILE_WRITE_DATA].get(output as usize).ok_or(Status::INVALID_PARAMETER)?;
-        self.get(handle, access, |object| matches!(object, Object::Console).then_some(()))?;
+        self.get(handle, access, |object| matches!(object, Object::Console(_)).then_some(()))?;
         let process = self.process();
         let place = &process.console[output as usize];
-        let (columns, rows, x, y) = desktop::escape::size(process.tab());
-        write(state, [place.load(Relaxed), columns, rows, x, y])?;
+        let (columns, rows, x, y, visible) = desktop::escape::size(process.tab());
+        write(state, [place.load(Relaxed), columns, rows, x, y, visible.into()])?;
         if mode == KEEP {
             return DONE;
         }
@@ -3015,7 +3228,7 @@ impl Call<'_> {
             (FILE_FS_DEVICE_INFORMATION, _) => {
                 let kind = match object {
                     Object::File(_) => FILE_DEVICE_DISK,
-                    Object::Console => FILE_DEVICE_CONSOLE,
+                    Object::Console(_) => FILE_DEVICE_CONSOLE,
                     Object::Null => FILE_DEVICE_NULL,
                     Object::Pipe(_) | Object::Pipes => FILE_DEVICE_NAMED_PIPE,
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
@@ -3207,14 +3420,12 @@ impl Call<'_> {
         self.give(self.process(), target, object, access)
     }
 
-    fn map_section(&self) -> Outcome {
-        let [handle, process, base_pointer, zero_bits, _commit, offset_pointer, size_pointer, inherit, kind,
-            protection] = self.arguments()?;
+    fn map_section(&self, [handle, process, base_pointer, offset_pointer, size_pointer]: [u64; 5], kind: u32, protection: u32, reach: Option<Reach>) -> Outcome {
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
         let offset: u64 = if offset_pointer == 0 { 0 } else { read(offset_pointer)? };
         let any = self.get(handle, SECTION_MAP_READ, |o| if let Object::Section(s) = o { Some(s) } else { None });
         if let Some((section, file)) = any.as_ref().ok().and_then(|section| Some((section, section.image()?))) {
-            if base != 0 || offset != 0 || size != 0 || zero_bits != 0 || kind as u32 & !MEM_TOP_DOWN != 0 {
+            if base != 0 || offset != 0 || size != 0 || kind & !MEM_TOP_DOWN != 0 || reach.is_some() {
                 return Err(Status::INVALID_PARAMETER);
             }
             check_memory()?;
@@ -3233,15 +3444,14 @@ impl Call<'_> {
             write(size_pointer, size)?;
             return DONE;
         }
-        let (rights, access, copy) = match protection as u32 {
+        let (rights, access, copy) = match protection {
             PAGE_READONLY => (Rights::Read, SECTION_MAP_READ, false),
             PAGE_WRITECOPY => (Rights::Write, SECTION_MAP_READ, true),
             PAGE_READWRITE => (Rights::Write, SECTION_MAP_WRITE, false),
             PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE => return Err(Status::DYNAMIC_CODE_BLOCKED),
             _ => return Err(Status::INVALID_PAGE_PROTECTION),
         };
-        // 1 = an Kindprozesse weitergeben, 2 = nicht. Beides heißt hier nicht.
-        if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) || kind as u32 & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 {
+        if kind & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 || reach.is_some() && base != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         let section = self.get(handle, access, |o| if let Object::Section(s) = o { Some(s) } else { None })?;
@@ -3261,8 +3471,10 @@ impl Call<'_> {
         // Vorab prüfen, dann muss danach nichts zurückgenommen werden.
         write(base_pointer, base)?;
         write(size_pointer, size)?;
-        let look = Look { base, offset, size, rights, copy };
-        let start = self.with_space(process, |space| space.map(section.clone(), look))?;
+        let start = self.with_space(process, |space| {
+            let base = reach.map_or(Some(base), |reach| space.find(size, reach)).ok_or(Status::NO_MEMORY)?;
+            space.map(section.clone(), Look { base, offset, size, rights, copy })
+        })?;
         write(base_pointer, start)?;
         DONE
     }
@@ -3426,8 +3638,8 @@ impl Call<'_> {
         if apart {
             standard = [0; 3];
             if is_console && elevated {
-                let output = handles.insert(Object::Console, FILE_WRITE_DATA | SYNCHRONIZE, true)?;
-                standard = [handles.insert(Object::Console, FILE_READ_DATA | SYNCHRONIZE, true)?, output, output];
+                let output = handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?;
+                standard = [handles.insert(Object::Console(self.process().tab.clone()), FILE_READ_DATA | SYNCHRONIZE, true)?, output, output];
             }
         } else if console & 3 == 1 {
             for handle in &mut standard {
@@ -3470,11 +3682,11 @@ impl Call<'_> {
             session: if is_console && !apart { self.process().session } else { process::new_session() },
             tab: if service.is_some() { None } else { self.process().tab.clone() },
             chosen: !apart && desktop::start::is_opener(&self.process().program.path),
+            starter: (!apart).then(|| self.process().program.clone()),
         }).inspect_err(|status| {
             // Das Programm, das es starten wollte, zeigt oft nur, dass es nicht ging.
             crate::println!("{} startet nicht: {} (0x{:08x})", String::from_utf16_lossy(image), status.text(), status.0);
         })?;
-        self.process().unseen.store(false, Relaxed);
         let process = &thread.process;
         let give = || {
             jobs.iter().try_for_each(|job| job.enter(process))?;
@@ -3535,8 +3747,8 @@ impl Call<'_> {
                 write(result, [0u64, self.write_share(&file, buffer, length as u64, offset, granted & FILE_WRITE_DATA == 0)?])?;
                 return DONE;
             }
-            Object::Console if offset == 0 => {}
-            Object::Console => return Err(Status::NOT_SUPPORTED),
+            Object::Console(_) if offset == 0 => {}
+            Object::Console(_) => return Err(Status::NOT_SUPPORTED),
             Object::Null => {
                 write(result, [0u64, length as u64])?;
                 return DONE;
@@ -3704,10 +3916,19 @@ impl Call<'_> {
     }
 
     fn allocate(&self) -> Outcome {
-        let [handle, base_pointer, zero_bits, size_pointer, kind, protection] =
-            self.arguments()?;
+        let [handle, base, zero_bits, size, kind, protection] = self.arguments()?;
+        if zero_bits != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        self.allocate_in(handle, base, size, kind as u32, protection as u32, None)
+    }
+    fn allocate_in(&self, handle: u64, base_pointer: u64, size_pointer: u64, kind: u32, protection: u32, reach: Option<Reach>) -> Outcome {
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
-        let (kind, rights) = (kind as u32 & !MEM_TOP_DOWN, rights(protection as u32)?);
+        let (kind, rights) = (kind & !MEM_TOP_DOWN, rights(protection)?);
+        // Wer schon weiß, wohin, hat keine Grenzen mehr zu nennen.
+        if reach.is_some() && base != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
         if kind == MEM_RESET {
             let start = base & !(PAGE - 1);
             let size = pages(start, base, size)?;
@@ -3719,7 +3940,7 @@ impl Call<'_> {
         if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
-        if zero_bits != 0 || size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
+        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         check_memory()?;
@@ -3728,7 +3949,13 @@ impl Call<'_> {
         let (start, end) = self.with_space(handle, |space| {
             let size = pages(start, base, size)?;
             let start = match (reserve, base) {
-                (true, 0) => space.reserve(size)?,
+                (true, 0) => match reach {
+                    Some(reach) => {
+                        let start = space.find(size, reach).ok_or(Status::NO_MEMORY)?;
+                        space.reserve_at(start, size).map(|_| start)?
+                    }
+                    None => space.reserve(size)?,
+                },
                 (true, _) => space.reserve_at(start, size).map(|_| start)?,
                 _ => start,
             };
@@ -4745,7 +4972,7 @@ impl Call<'_> {
         }
         // Ohne einen der beiden Wünsche nach sofortigem Ergebnis sind es Aufträge im Hintergrund.
         let background = options as u32 & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) == 0;
-        if root != 0 || flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0 {
+        if flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
         let direction = match share as u32 {
@@ -4768,8 +4995,8 @@ impl Call<'_> {
             return Err(Status::INVALID_PARAMETER); // nur eine Dauer, kein Zeitpunkt
         }
         let mut path = [0u16; MAX_PATH];
-        let path = read_text(name, &mut path)?.strip_prefix(&[b'\\', b'?', b'?', b'\\'].map(u16::from));
-        let name = path.and_then(pipe_name).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+        let path = if root == 0 { read_text(name, &mut path)? } else { self.below(root, name, &mut path)? };
+        let name = on_drive(path).and_then(pipe_name).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
         let rights = if descriptor == 0 { None } else { Some(security::read_descriptor(descriptor)?) };
         let access = Object::Pipes.access(access as u32)?;
         write(result, [0u64, FILE_CREATED])?;
@@ -4998,7 +5225,7 @@ impl Call<'_> {
             }
             _ => {
                 // Erst zählt, ob dort überhaupt eine Datei ist, dann der Auftrag.
-                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Console | Object::Null
+                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Console(_) | Object::Null
                     | Object::Afd(_) | Object::Socket(_)).then_some(()))?;
                 return Err(Status::INVALID_DEVICE_REQUEST);
             }
@@ -5272,35 +5499,54 @@ fn known_library(attributes: u64, buffer: &mut [u16; MAX_PATH]) -> Result<Option
     Ok(Some(name))
 }
 
-/// Name eines Objekts hinter dem gemeinsamen Ordner, falls es einen hat, und die Merkmale
-fn object_name(attributes: u64, buffer: &mut [u16; MAX_PATH]) -> Result<(Option<&[u16]>, u32), Status> {
-    if attributes == 0 {
-        return Ok((None, 0));
+impl Call<'_> {
+    /// Name eines Objekts hinter dem gemeinsamen Ordner, falls es einen hat, und die Merkmale. Leer: der Ordner selbst
+    fn object_name<'a>(&self, attributes: u64, buffer: &'a mut [u16; MAX_PATH]) -> Result<(Option<&'a [u16]>, u32), Status> {
+        const SEPARATOR: u16 = b'\\' as u16;
+        if attributes == 0 {
+            return Ok((None, 0));
+        }
+        let [length, root, name, flags, _security, _quality]: [u64; 6] = read(attributes)?;
+        let flags = flags as u32;
+        if length as u32 != 48 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        if flags & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT | OBJ_OPENIF) != 0 {
+            return Err(Status::NOT_SUPPORTED);
+        }
+        if name == 0 {
+            return if root == 0 { Ok((None, flags)) } else { Err(Status::OBJECT_NAME_INVALID) };
+        }
+        let name = if root != 0 {
+            // Ein Handle auf einen Ordner sagt nur, wo es losgeht. Was man dort darf, entscheidet `check_folder` wie sonst auch.
+            let folder = self.get(root, 0, |o| if let Object::Folder(folder) = o { Some(folder) } else { None })?;
+            let start = folder.path.len();
+            let (front, back) = buffer.split_at_mut_checked(start).ok_or(Status::NAME_TOO_LONG)?;
+            front.copy_from_slice(&folder.path);
+            let length = read_text(name, back)?.len();
+            if length == 0 {
+                // Ohne Namen heißt auch hier ohne Namen.
+                return Ok((None, flags));
+            }
+            if back[0] == SEPARATOR {
+                return Err(Status::OBJECT_PATH_SYNTAX_BAD);
+            }
+            &buffer[..start + length]
+        } else {
+            let text = read_text(name, buffer)?;
+            // Die eigene Sitzung trägt die Nummer des Kontos am Schreibtisch, als die erste zählt sie auch.
+            let session = |number: u32| SESSION_NAMES.map(|[front, back]| alloc::format!("{front}{number}{back}"));
+            let starts = [String::from(SHARED_NAMES)].into_iter().chain(session(1)).chain(session(self.process().program.seat));
+            let begins = |start: &str| text.iter().map(|&c| u32::from(c)).chain([u32::from(SEPARATOR)]).zip(start.bytes()).filter(|&(c, wanted)| c == wanted.into()).count() == start.len();
+            let start = { starts }.find(|start| begins(start)).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+            // `\BaseNamedObjects` geht auch ohne Strich am Ende.
+            &text[start.len().min(text.len())..]
+        };
+        if name.last() == Some(&SEPARATOR) {
+            return Err(Status::OBJECT_NAME_INVALID);
+        }
+        Ok((Some(name), flags))
     }
-    let [length, root, name, flags, _security, _quality]: [u64; 6] = read(attributes)?;
-    let flags = flags as u32;
-    if length as u32 != 48 {
-        return Err(Status::INVALID_PARAMETER);
-    }
-    if root != 0 || flags & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT | OBJ_OPENIF) != 0 {
-        return Err(Status::NOT_SUPPORTED);
-    }
-    if name == 0 {
-        return Ok((None, flags));
-    }
-    let text = read_text(name, buffer)?;
-    let folder = SHARED_NAMES.len();
-    if text.len() <= folder || !text.iter().zip(SHARED_NAMES.bytes()).all(|(&c, wanted)| c == wanted.into()) {
-        return Err(Status::OBJECT_PATH_SYNTAX_BAD);
-    }
-    let name = &text[folder..];
-    // Nur die Namen der Container stecken in einem Ordner, einen je Container.
-    let folder: Vec<u16> = security::CONTAINER_NAMES.encode_utf16().collect();
-    let inner = name.strip_prefix(&folder[..]).and_then(|rest| rest.splitn(2, |&c| c == u16::from(b'\\')).nth(1));
-    if inner.unwrap_or(name).contains(&u16::from(b'\\')) {
-        return Err(Status::OBJECT_PATH_NOT_FOUND);
-    }
-    Ok((Some(name), flags))
 }
 
 /// Merkmale beim Öffnen einer Datei
@@ -5338,7 +5584,34 @@ fn protection_of(rights: Rights) -> u32 {
     }
 }
 
+/// Wo der Name steht, wenn ein Ordner so aufgelistet wird
+fn name_start(class: u32) -> Result<usize, Status> {
+    Ok(match class {
+        FILE_NAMES_INFORMATION => 12,
+        FILE_DIRECTORY_INFORMATION => 64,
+        FILE_FULL_DIRECTORY_INFORMATION => 68,
+        FILE_ID_FULL_DIRECTORY_INFORMATION => 80,
+        FILE_BOTH_DIRECTORY_INFORMATION => 94,
+        FILE_ID_BOTH_DIRECTORY_INFORMATION => 104,
+        _ => return Err(Status::INVALID_INFO_CLASS),
+    })
+}
+/// Was vor dem Namen steht. Die ersten 64 Bytes sind überall gleich und schon da. Erweiterte Merkmale und kurze Namen gibt es hier nicht.
+fn list_head(class: u32, head: &mut [u8; 104], number: u64) -> &[u8] {
+    match class {
+        FILE_NAMES_INFORMATION => head.copy_within(60..64, 8),
+        FILE_ID_FULL_DIRECTORY_INFORMATION => head[72..80].copy_from_slice(&number.to_le_bytes()),
+        FILE_ID_BOTH_DIRECTORY_INFORMATION => head[96..104].copy_from_slice(&number.to_le_bytes()),
+        _ => {}
+    }
+    &head[..name_start(class).unwrap_or(64)]
+}
+
 fn rights(protection: u32) -> Result<Rights, Status> {
+    let protection = match protection & !PAGE_TARGETS_INVALID {
+        runs @ (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE) => runs,
+        _ => protection,
+    };
     match protection {
         PAGE_NOACCESS => Ok(Rights::Nothing),
         PAGE_READONLY => Ok(Rights::Read),
@@ -5402,12 +5675,48 @@ fn read_text(address: u64, buffer: &mut [u16]) -> Result<&mut [u16], Status> {
     }
     Ok(units)
 }
+/// Liest eine Liste von MEM_EXTENDED_PARAMETER. Daraus zählen nur die Grenzen für die Adresse, und wer keine nennt, bekommt `None`.
+/// Speicherknoten gibt es nur einen. `stepped`: Darf auch die Ausrichtung dabeistehen?
+fn read_reach(list: u64, count: u32, stepped: bool) -> Result<Option<Reach>, Status> {
+    const REACH: u64 = 1;
+    const NODE: u64 = 2;
+    if (list == 0) != (count == 0) || count > 2 {
+        return Err(Status::INVALID_PARAMETER);
+    }
+    let (mut reach, mut seen) = (None, 0u64);
+    for i in 0..u64::from(count) {
+        let [kind, value]: [u64; 2] = read(list.checked_add(16 * i).ok_or(Status::ACCESS_VIOLATION)?)?;
+        if !matches!(kind, REACH | NODE) || seen & 1 << kind != 0 || kind == NODE && value as u32 != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        seen |= 1 << kind;
+        if kind == NODE {
+            continue;
+        }
+        let [low, last, step]: [u64; 3] = read(value)?;
+        let high = if last == 0 { user::END } else { last.checked_add(1).ok_or(Status::INVALID_PARAMETER)? };
+        let fine = low % GRANULARITY == 0 && high % PAGE == 0 && low < high && high <= user::END
+            && (step == 0 || stepped && step.is_power_of_two() && step >= GRANULARITY);
+        if !fine {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        reach = Some(Reach { low, high, step: step.max(GRANULARITY) }).filter(|_| [low, last, step] != [0; 3]);
+    }
+    Ok(reach)
+}
 /// So heißt ein Laufwerk als Gerät. Bei Windows zählt die Nummer die Datenträger, hier den Buchstaben: C ist 3.
 const VOLUME: &str = r"\Device\HarddiskVolume";
 /// Macht aus `\??\C:\Datei` und `\Device\HarddiskVolume3\Datei` dasselbe: `C:\Datei`.
 fn on_drive(path: &mut [u16]) -> Option<&[u16]> {
     if path.starts_with(&[b'\\', b'?', b'?', b'\\'].map(u16::from)) {
         return Some(&path[4..]);
+    }
+    // Der Ort aller Pipes als Gerät: `\Device\NamedPipe\name` ist `PIPE\name`.
+    const PIPES: &str = r"\Device\NamedPipe\";
+    let end = PIPES.len().min(path.len());
+    if end + 1 >= PIPES.len() && path.iter().zip(PIPES.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c))) {
+        path[end - 5..end].copy_from_slice(&b"PIPE\\".map(u16::from));
+        return Some(&path[end - 5..]);
     }
     let same = path.len() > VOLUME.len() && path.iter().zip(VOLUME.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c)));
     if !same {

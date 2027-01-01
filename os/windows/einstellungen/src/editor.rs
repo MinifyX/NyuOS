@@ -4,7 +4,7 @@
 //!
 //! Alles ist ein einziges Bild. `Page` zeichnet den Rand und merkt sich dabei, was wo anzuklicken ist, `Editor::show` das Abbild darüber.
 //! Bewegt sich nur etwas im Abbild, wird auch nur das neu gezeichnet.
-use crate::{lock::{self, Choice}, slider::{self, Moving}, stage::{self, Back, People}, taskbar, thumbs::{self, Thumb}, tint, wallpaper};
+use crate::{lock::{self, Choice}, parcel::{self, Made}, slider::{self, Moving}, stage::{self, Back, People}, taskbar, thumbs::{self, Thumb}, tint, wallpaper};
 use alloc::{boxed::Box, format, rc::Rc, string::String, vec, vec::Vec};
 use client::kernel32::{GetModuleHandleW, GetTickCount64};
 use core::{mem, ptr::null};
@@ -25,6 +25,10 @@ const ADDRESSES: [&str; 3] = ["schreibtisch", "sperrbild", "anmelden"];
 const SIDES: [&str; 3] = ["Bausteine", "Effekte", "Pinsel"];
 /// „Zeig diesen Teil“ von einem zweiten Start
 const SHOW_TAB: u64 = 0x4e79_4544;
+/// The same with a wallpaper file, its path follows
+const TAKE_FILE: u64 = SHOW_TAB + 1;
+/// The editor is there, now `Editor::waiting` can be imported.
+const WAITING: u32 = 0x8020;
 /// Zeitgeber für Effekte und für die Uhr
 const MOVE: u64 = 1;
 const CLOCK: u64 = 2;
@@ -139,6 +143,8 @@ enum Act {
     SameAsDesk,
     OwnPicture,
     AllPictures,
+    Export,
+    Import,
     Size(u32),
     Bold,
     Motif,
@@ -200,6 +206,8 @@ struct Draft {
     lock: Choice,
     /// Bild auf dem Schreibtisch
     desk: String,
+    /// The own picture for the evening. Only an import changes it here.
+    evening: Option<String>,
 }
 struct Tile {
     choice: wallpaper::Choice,
@@ -395,6 +403,9 @@ struct Editor {
     back: Option<(LockLook, Back)>,
     tiles: Vec<Tile>,
     asking: bool,
+    /// What imports have written so far
+    made: Vec<Made>,
+    waiting: Option<String>,
     /// Alle Bilder stehen statt dem Abbild da, so weit gescrollt.
     all: Option<i32>,
     slid: i32,
@@ -416,7 +427,7 @@ pub unsafe fn open(tab: usize) {
 unsafe fn editor<'a>(window: u64) -> Option<&'a mut Editor> {
     (GetWindowLongPtrW(window, -21) as *mut Editor).as_mut()
 }
-pub unsafe fn run(address: &str) -> u32 {
+pub unsafe fn run(address: &str, file: Option<&str>) -> u32 {
     if address == "pruefen" {
         check().unwrap_or_else(|message| panic!("{message}"));
         return 0;
@@ -426,6 +437,11 @@ pub unsafe fn run(address: &str) -> u32 {
     let old = crate::FindWindowW(class.as_ptr(), null());
     if old != 0 {
         crate::SetForegroundWindow(old);
+        if let Some(file) = file {
+            let path: Vec<u16> = file.encode_utf16().collect();
+            SendMessageW(old, 0x4a, 0, &[TAKE_FILE, 2 * path.len() as u64, path.as_ptr() as u64] as *const _ as i64);
+            return 0;
+        }
         let number = tab as u32;
         SendMessageW(old, 0x4a, 0, &[SHOW_TAB, 4, &raw const number as u64] as *const _ as i64);
         return 0;
@@ -446,12 +462,14 @@ pub unsafe fn run(address: &str) -> u32 {
     };
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(new)) as i64);
     if let Some(editor) = editor(window) {
+        editor.waiting = file.map(String::from);
         editor.redraw();
     }
     ShowWindow(window, 5);
     crate::SetForegroundWindow(window);
     SetTimer(window, CLOCK, 1000, 0);
     PostMessageW(window, crate::NEXT, 0, 0);
+    PostMessageW(window, WAITING, 0, 0);
     let mut message = [0; 6];
     while crate::GetMessageW(&mut message, 0, 0, 0) > 0 {
         crate::TranslateMessage(&message);
@@ -462,12 +480,12 @@ pub unsafe fn run(address: &str) -> u32 {
 
 impl Editor {
     fn new(window: u64, tab: usize) -> Option<Self> {
-        let draft = Draft { lock: Choice::load(), desk: wallpaper::chosen() };
+        let draft = Draft { lock: Choice::load(), desk: wallpaper::chosen(), evening: wallpaper::evening() };
         let mut new = Editor { window, size: (0, 0), scale: Scale::ONE, small: Scale::ONE, place: Rect::default(), first: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), tab, side: 0,
             pick: Pick::Nothing, grid: 0, snap: true, brush: BRUSH_FOG, set: [34, 50, 60], with: true, tool: BRUSH,
             tune: Trail { on: 0, kind: trail::PRISM, mirrored: false, strength: 50, bend: 100, width: 100, number: 0, shape: Shape::Path { anchors: Vec::new(), closed: false } },
             cells: true, trail: None, anchor: None, open: false, track: Vec::new(), scenes: Vec::new(), regions: None, under: None, people: People::read(), time: Default::default(), cache: TextCache::default(), page: Surface::new(1, 1, 0)?,
-            frame: Surface::new(1, 1, 0)?, stale: true, due: false, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
+            frame: Surface::new(1, 1, 0)?, stale: true, due: false, hits: Vec::new(), hot: None, focus: None, ground: None, back: None, tiles: Vec::new(), asking: false, made: Vec::new(), waiting: None, all: None, slid: 0, hold: Hold::Nothing, moving: Moving::default(), first_of_drag: None,
             mouse: (-1, -1), clock: 60_000, last: 0, period: 0 };
         new.measure()?;
         new.look_around();
@@ -1248,6 +1266,8 @@ impl Editor {
         self.change(|editor| {
             if editor.tab == ON_DESKTOP {
                 editor.draft.desk = key.unwrap_or(mem::take(&mut editor.draft.desk));
+                // The evening of an imported wallpaper belongs to that one.
+                editor.draft.evening = editor.first.evening.clone();
             } else {
                 editor.draft.lock.picture = key;
             }
@@ -1255,6 +1275,48 @@ impl Editor {
             editor.draft.lock.dodge(&desk);
         });
         self.all = None;
+    }
+    /// Puts an imported wallpaper on the screen that is shown. Takes effect with „Fertig“, like everything else.
+    fn import(&mut self, path: &str) -> Result<(), &'static str> {
+        let others = self.draft.lock.trails.iter().filter(|one| usize::from(one.on) != self.tab).count();
+        let new = parcel::load(path)?;
+        self.made.push(new.made);
+        let all = new.all;
+        if others + all.trails.len() > trail::MOST {
+            return Err("Mit den gezogenen Effekten der anderen Bildschirme wären es mehr als 24. Lösch dort erst welche.");
+        }
+        let tab = self.tab;
+        self.change(|editor| {
+            if tab == ON_DESKTOP {
+                (editor.draft.desk, editor.draft.evening) = (new.key, new.evening);
+            } else {
+                editor.draft.lock.picture = Some(new.key);
+            }
+            editor.painted_here().fill(0);
+            editor.painted_here().iter_mut().zip(&all.cells).for_each(|(cell, &new)| *cell = new);
+            let lock = &mut editor.draft.lock;
+            (lock.look.shows[tab], lock.look.pace[tab], lock.hidden[tab]) = (all.shows, all.pace, all.hidden);
+            lock.trails.retain(|one| usize::from(one.on) != tab);
+            lock.trails.extend(all.trails.into_iter().map(|one| Trail { on: tab as u8, ..one }));
+            if let Some(clock) = all.clock.filter(|_| tab == ON_LOCK) {
+                let look = &mut lock.look;
+                look.flags = look.flags & !grafik::parcel::CLOCK_FLAGS | clock.flags;
+                (look.size, look.bold, look.place) = (clock.size, clock.bold, clock.place);
+                look.spots[SPOT_DATE..=SPOT_RING].copy_from_slice(&clock.spots);
+            } else {
+                let desk = editor.draft.desk.clone();
+                editor.draft.lock.dodge(&desk);
+            }
+        });
+        (self.trail, self.anchor, self.all) = (None, None, None);
+        self.settle_pick();
+        self.tick();
+        Ok(())
+    }
+    /// Throws away what imports have written, unless the wallpaper uses it.
+    fn tidy(&mut self, used: &Draft) {
+        let keys = [Some(&used.desk), used.evening.as_ref(), used.lock.picture.as_ref()];
+        mem::take(&mut self.made).iter().filter(|made| !keys.iter().flatten().any(|key| made.is_used(key))).for_each(Made::remove);
     }
     /// Alles auf diesem Bildschirm wie am ersten Tag. Das Bild bleibt.
     fn reset(&mut self) {
@@ -1633,6 +1695,11 @@ impl Editor {
         let more = Rect { left: title.right - 96, ..title };
         page.hit(more, Act::AllPictures);
         page.text(&NORMAL, 13, &more, 2, "Alle Bilder ›", if page.hot == Some(Act::AllPictures) { INK } else { MUTED });
+        for (act, name, left) in [(Act::Export, "Exportieren …", 196), (Act::Import, "Importieren …", 296)] {
+            let area = Rect { left: title.right - left, right: title.right - left + 96, ..title };
+            page.hit(area, act);
+            page.text(&NORMAL, 13, &area, 2, name, if page.hot == Some(act) { INK } else { MUTED });
+        }
         let lock = self.tab != ON_DESKTOP;
         let count = (screen.width() / 112).clamp(4, 7);
         let words: &[(&str, Act)] = if lock { &[("Wie Schreibtisch", Act::SameAsDesk), ("Eigenes Bild …", Act::OwnPicture)] } else { &[("Eigenes Bild …", Act::OwnPicture)] };
@@ -1944,8 +2011,11 @@ unsafe fn finish(window: u64) {
     if editor.open {
         editor.change(Editor::end_path);
     }
-    let (draft, desk) = (editor.draft.clone(), editor.draft.desk != editor.first.desk);
+    let (draft, desk, evening) = (editor.draft.clone(), editor.draft.desk != editor.first.desk, editor.draft.evening != editor.first.evening);
     let done = (|| {
+        if evening {
+            wallpaper::choose_evening(draft.evening.as_deref())?;
+        }
         if desk {
             wallpaper::choose(&draft.desk)?;
         }
@@ -1954,6 +2024,7 @@ unsafe fn finish(window: u64) {
     })();
     match done {
         Ok(()) => {
+            editor.first = draft;
             DestroyWindow(window);
         }
         Err(message) => tell(window, message),
@@ -1965,6 +2036,48 @@ unsafe fn cancel(window: u64) {
     if !changed || MessageBoxW(window, wide("Sollen deine Änderungen verworfen werden?").as_ptr(), wide(NAME).as_ptr(), 0x124) == 6 {
         DestroyWindow(window);
     }
+}
+unsafe fn import(window: u64, path: &str) {
+    let Some(editor) = editor(window) else { return };
+    if editor.open {
+        editor.change(Editor::end_path);
+    }
+    let done = editor.import(path);
+    editor.look_around();
+    editor.stale = true;
+    editor.redraw();
+    PostMessageW(window, crate::NEXT, 0, 0);
+    if let Err(message) = done {
+        tell(window, message);
+    }
+}
+unsafe fn export(window: u64) {
+    let Some(editor) = editor(window) else { return };
+    if editor.open {
+        editor.change(Editor::end_path);
+        editor.redraw();
+    }
+    let (key, draft, tab) = (editor.key(), editor.draft.clone(), editor.tab);
+    let Some(path) = save_as(window, &wallpaper::name(&key)) else { return };
+    let own = parcel::pack(&draft.lock, tab, &key, draft.evening.as_deref()).and_then(|all| parcel::save(&path, &all).map(|()| parcel::has_own(&all)));
+    match own {
+        Ok(true) => {
+            let text = "Gespeichert. Dein Bild steckt mit in der Datei, aber ohne Ort und Kamera.\n\nIst es nicht von dir? Dann frag, bevor du die Datei weitergibst.";
+            MessageBoxW(window, wide(text).as_ptr(), wide(NAME).as_ptr(), 0x40);
+        }
+        Ok(false) => {}
+        Err(message) => tell(window, message),
+    }
+}
+unsafe fn save_as(window: u64, name: &str) -> Option<String> {
+    let mut file = [0u16; 1024];
+    let name = wide(&format!("{}{}", name.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).take(60).collect::<String>(), parcel::ENDING));
+    file[..name.len()].copy_from_slice(&name);
+    let (folder, filter, caption, ending) = (wide(&crate::places::pictures()), wide(parcel::FILTER), wide("Hintergrund exportieren"), wide(&parcel::ENDING[1..]));
+    // OFN_OVERWRITEPROMPT, OFN_HIDEREADONLY, OFN_PATHMUSTEXIST
+    let mut request = crate::Request::new(window, &filter, &mut file, &folder, &caption, 0x806);
+    request.rest[0] = ending.as_ptr() as u64;
+    (crate::about::GetSaveFileNameW(&mut request) != 0).then(|| String::from_utf16_lossy(crate::slice(file.as_ptr())))
 }
 unsafe fn act(window: u64, what: Act) {
     let Some(editor) = editor(window) else { return };
@@ -2045,6 +2158,13 @@ unsafe fn act(window: u64, what: Act) {
                 PostMessageW(window, crate::NEXT, 0, 0);
             }
         }
+        Act::Import => {
+            let folder = wide(&crate::places::pictures());
+            if let Some(path) = crate::open_file(window, "Hintergrund importieren", parcel::FILTER, &folder) {
+                return import(window, &path);
+            }
+        }
+        Act::Export => return export(window),
         Act::AllPictures => {
             editor.all = if editor.all.is_some() { None } else { Some(0) };
             PostMessageW(window, crate::NEXT, 0, 0);
@@ -2391,7 +2511,10 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             KillTimer(window, SLIDE);
             let old = SetWindowLongPtrW(window, -21, 0) as *mut Editor;
             if !old.is_null() {
-                drop(Box::from_raw(old));
+                let mut old = Box::from_raw(old);
+                // „Fertig“ has made the draft the first one, otherwise all stays as it was.
+                let used = old.first.clone();
+                old.tidy(&used);
             }
             crate::PostQuitMessage(0);
         }
@@ -2435,7 +2558,19 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
                 }
                 return 1;
             }
+            // The other side waits until this returns, so the work comes later.
+            if data[0] == TAKE_FILE && data[1] as u32 % 2 == 0 && data[1] as u32 <= 2048 {
+                if let Some(editor) = editor(window) {
+                    let path = core::slice::from_raw_parts(data[2] as *const u16, data[1] as u32 as usize / 2);
+                    editor.waiting = Some(String::from_utf16_lossy(path));
+                    PostMessageW(window, WAITING, 0, 0);
+                }
+                return 1;
+            }
         }
+        WAITING => if let Some(path) = editor(window).filter(|editor| editor.hold == Hold::Nothing).and_then(|editor| editor.waiting.take()) {
+            import(window, &path);
+        },
         crate::NEXT => next_tile(window),
         wallpaper::READY => {
             let mut small = *Box::from_raw(second as *mut wallpaper::Small);
@@ -2529,6 +2664,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
             let Some(editor) = editor(window).filter(|editor| editor.hold != Hold::Nothing) else { return 0 };
             let click = editor.release(at);
             ReleaseCapture();
+            PostMessageW(window, WAITING, 0, 0);
             match click {
                 Some(what) => act(window, what),
                 None => editor.redraw(),
@@ -2643,6 +2779,7 @@ fn check() -> Result<(), String> {
     if editor.open {
         editor.change(Editor::end_path);
     }
+    check_parcel(&mut editor)?;
     // Die Taskleiste und das Bild gehören nicht zum Sperrbild, alles andere kommt wieder.
     editor.draft.lock.look.spots[SPOT_POWER] = [60, 60];
     let choice = &editor.draft.lock;
@@ -2653,5 +2790,83 @@ fn check() -> Result<(), String> {
     if before.apply().is_err() || !before.save() {
         return Err("Das alte kommt nicht wieder".into());
     }
+    Ok(())
+}
+/// Out and in again on every screen: everything has to look as before, also with an own picture and with five that follow the sun, and
+/// nothing may stay behind when it is thrown away.
+fn check_parcel(editor: &mut Editor) -> Result<(), String> {
+    /// 32 x 18, all blue. A photo would only take longer.
+    const SMALL: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x20\x00\x00\x00\x12\x08\x02\x00\x00\x00\xb5\xaa\x4b\
+        \x05\x00\x00\x00\x1f\x49\x44\x41\x54\x78\xda\x63\xd0\x88\x5a\x40\x53\xc4\x30\x6a\xc1\xa8\x05\xa3\x16\x8c\x5a\x30\x6a\xc1\xa8\x05\
+        \xf4\xb0\x00\x00\x9b\xa2\x8c\x9f\xd9\xa4\x52\x07\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    let path = format!(r"{}\pruefung{}", unsafe { crate::places::pictures() }, parcel::ENDING);
+    let photo = r"C:\Windows\Bilder\Brouwersdam, Zeeland\tag.jpg";
+    let home = wallpaper::make_own_folder().ok_or("Ordner „Wallpaper“ fehlt")?;
+    let own = format!(r"{home}\pruefung.png");
+    if !parcel::write(&own, SMALL, true) {
+        return Err("Eigenes Bild".into());
+    }
+    let there = |path: &str| unsafe { client::kernel32::GetFileAttributesW(wide(path).as_ptr()) } != u32::MAX;
+    let start = editor.draft.clone();
+    for (tab, key, evening) in [(ON_DESKTOP, photo, None), (ON_DESKTOP, own.as_str(), Some("ring-nacht")), (ON_LOCK, RINGS[1].key, None), (ON_LOGIN, own.as_str(), None)] {
+        editor.go(tab, 0, BRUSH);
+        editor.set_picture(Some(key.into()));
+        editor.draft.evening = evening.map(String::from);
+        let before = editor.draft.clone();
+        let all = parcel::pack(&before.lock, tab, key, evening)?;
+        if parcel::has_own(&all) != (key == own) {
+            return Err(format!("{tab}: Steckt das Bild darin?"));
+        }
+        parcel::save(&path, &all)?;
+        // Without what was there, as on another PC
+        if key == own {
+            unsafe { client::kernel32::DeleteFileW(wide(&own).as_ptr()) };
+        }
+        editor.reset();
+        editor.set_picture(Some(RINGS[0].key.into()));
+        editor.import(&path)?;
+        let now = &editor.draft;
+        // Trails of this screen may come back in another place of the list.
+        let trails = |draft: &Draft| draft.lock.trails.iter().filter(|one| usize::from(one.on) == tab).cloned().collect::<Vec<_>>();
+        if (now.desk != before.desk || now.evening != before.evening) && tab == ON_DESKTOP || now.lock.picture != before.lock.picture && tab != ON_DESKTOP
+            || now.lock.look.shows != before.lock.look.shows || now.lock.look.pace != before.lock.look.pace || now.lock.cells != before.lock.cells
+            || now.lock.hidden != before.lock.hidden || trails(now) != trails(&before) || now.lock.trails.len() != before.lock.trails.len() {
+            return Err(format!("{tab}: Nach dem Importieren ist etwas anders"));
+        }
+        if tab == ON_LOCK && (now.lock.look.place, now.lock.look.size, now.lock.look.flags) != (before.lock.look.place, before.lock.look.size, before.lock.look.flags) {
+            return Err("Die Uhr steht anders".into());
+        }
+        if key == own && !there(&own) {
+            return Err(format!("{tab}: Das eigene Bild fehlt"));
+        }
+    }
+    // Not taken: the picture goes again.
+    editor.tidy(&start);
+    if there(&own) {
+        return Err("Das importierte Bild bleibt liegen".into());
+    }
+    // Five of a kind, in a folder with a name nobody should be able to choose
+    let mut five = parcel::pack(&start.lock, ON_LOGIN, RINGS[0].key, None)?;
+    five.pictures = Default::default();
+    five.pictures[grafik::parcel::SERIES..].fill(Some(grafik::parcel::Picture { name: r"..\..\Ort:1".into(), source: grafik::parcel::Source::File(SMALL.to_vec()) }));
+    parcel::save(&path, &five)?;
+    editor.import(&path)?;
+    let key = editor.key();
+    if key != format!(r"{home}\Ort1\tag.png") || wallpaper::Series::of(&key).is_none() {
+        return Err(format!("Fünf Bilder liegen falsch: {key}"));
+    }
+    editor.tidy(&start);
+    if there(&format!(r"{home}\Ort1")) {
+        return Err("Der Ordner bleibt liegen".into());
+    }
+    // A picture that would lie outside, and no such file at all
+    five.pictures = Default::default();
+    five.pictures[0] = Some(grafik::parcel::Picture { name: "x".into(), source: grafik::parcel::Source::Shipped(r"..\Logo.png".into()) });
+    parcel::save(&path, &five)?;
+    if editor.import(&path).is_ok() || editor.import(photo).is_ok() {
+        return Err("Das hätte es ablehnen müssen".into());
+    }
+    unsafe { client::kernel32::DeleteFileW(wide(&path).as_ptr()) };
+    editor.draft = start;
     Ok(())
 }

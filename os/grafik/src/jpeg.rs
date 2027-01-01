@@ -364,7 +364,7 @@ fn small_pixels(values: &[i16; 64], table: &[u16; 64], target: &mut [u8], stride
 }
 
 /// Lage des Bilds aus den Angaben der Kamera (Exif), 1 bis 8
-fn orientation(data: &[u8]) -> Option<u16> {
+pub fn orientation(data: &[u8]) -> Option<u16> {
     let data = data.strip_prefix(b"Exif\0\0")?;
     let little = data.starts_with(b"II");
     let short = |at: usize| data.get(at..at + 2).map(|b| if little { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) });

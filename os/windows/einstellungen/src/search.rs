@@ -25,7 +25,7 @@ pub fn center(address: &str) -> Option<&'static str> {
 }
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 101] = [
+pub const TOPICS: [(&str, &str, usize); 102] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -74,6 +74,7 @@ pub const TOPICS: [(&str, &str, usize); 101] = [
     ("Benutzer beim Anmelden", "namen verstecken anmeldebild login", LOCK),
     ("Sperren und Anmelden gestalten", "editor bausteine raster verschieben anordnen effekte pinsel schnee regen nebel sterne", LOCK),
     ("Effekte und Pinsel", "editor gestalten schreibtisch schnee regen nebel staub glitzern funken blätter glühwürmchen feuer malen animation", PICTURE),
+    ("Hintergrund exportieren und importieren", "wallpaper nyuwall teilen weitergeben sichern speichern laden datei eigene", PICTURE),
     ("Kennwort", "passwort ändern setzen anmelden sicherheit", SIGNIN),
     ("PIN", "anmelden einrichten ändern entfernen hello ziffern code entsperren kurz statt kennwort eingabetaste enter sofort ring zahl mitzählen ziffernblock", SIGNIN),
     ("Fingerabdruck, Gesicht und Sicherheitsschlüssel", "anmelden hello finger kamera fido2 fido passkey yubikey biometrie", SIGNIN),

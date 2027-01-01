@@ -168,6 +168,10 @@ impl Module {
     }
     /// Adresse einer Funktion, die dieses Modul anbietet.
     unsafe fn export(&self, wanted: Wanted, depth: u32) -> Option<u64> {
+        // Die eigene `kernelbase` ist leer, alles darin steht in der `kernel32`.
+        if self.name() == "kernelbase.dll" && in_system(&self.path[..self.path_length]) {
+            return find("kernel32.dll")?.export(wanted, depth);
+        }
         let (table, length) = self.directory(EXPORTS);
         if table == 0 {
             return None;
@@ -610,14 +614,21 @@ fn real_name(name: &str) -> &str {
         _ if name.starts_with("api-ms-win-core-version-") || name.starts_with("api-ms-win-power-") => "sysmisc.dll",
         "combase.dll" => "ole32.dll",
         _ if name.starts_with("api-ms-win-core-winrt-") || name.starts_with("api-ms-win-core-com-") => "ole32.dll",
-        _ if name.starts_with("api-ms-win-core-") || name.starts_with("api-ms-win-appmodel-") || name == "kernelbase.dll" => "kernel32.dll",
+        _ if name.starts_with("api-ms-win-core-") || name.starts_with("api-ms-win-appmodel-") => "kernelbase.dll",
         _ => name,
     }
 }
 include!("../../numbers.rs");
 
+/// Das steht bei uns in der `kernel32`, unter Windows aber nur in der `kernelbase`. Wer in der `kernel32` danach fragt, darf es nicht finden:
+/// Programme erkennen daran, was für ein Windows sie vor sich haben.
+const ONLY_IN_BASE: [&str; 22] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
+    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
+    "PathCchRemoveFileSpec", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "UnmapViewOfFile2", "VirtualAlloc2",
+    "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
+
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 38] = ["ntdll.dll", "kernel32.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 39] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
     "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
@@ -960,7 +971,7 @@ unsafe impl Sync for Threads {}
 static THREADS: Threads = Threads(UnsafeCell::new(Vec::new()));
 const TEB_TLS: u64 = if WORD == 8 { 0x58 } else { 0x2c };
 /// So viele Bibliotheken können threadeigenen Speicher haben.
-const TLS_PLACES: usize = 256;
+const TLS_PLACES: usize = PLACES;
 
 unsafe fn fill_tls(thread: u64, (index, tls): &(usize, Tls)) {
     let blocks = ((thread + TEB_TLS) as *const *mut *mut u8).read();
@@ -1032,8 +1043,10 @@ pub unsafe fn start_process() -> Option<u64> {
     add_thread();
     // Wie bei Windows vor allem anderen, auch wenn das Programm sie nicht nennt. Die Sandbox der Browser hängt sich in unsere
     // Einblendungen und rechnet bis dahin nur mit Programmabbildern, nicht mit den Dateien, in denen wir nach Paketen sehen.
-    if let Err(status) = load_and_start("kernel32.dll", Search::default()) {
-        die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
+    for library in ["kernel32.dll", "kernelbase.dll"] {
+        if let Err(status) = load_and_start(library, Search::default()) {
+            die(status, format_args!("{} startet nicht: {}", program.name(), status.text()));
+        }
     }
     match crate::assembly::files(path, manifest(program)) {
         Ok(files) => *PACKED.0.get() = files,
@@ -1312,7 +1325,8 @@ pub unsafe extern "system" fn LdrGetProcedureAddress(base: u64, name: *const Nat
         module.export(Wanted::Number(number as u16), 0)
     } else {
         let bytes = core::slice::from_raw_parts((*name).start.cast::<u8>(), (*name).length.into());
-        core::str::from_utf8(bytes).ok().and_then(|name| module.export(Wanted::Name(name), 0))
+        core::str::from_utf8(bytes).ok().filter(|name| module.name() != "kernel32.dll" || !ONLY_IN_BASE.contains(name))
+            .and_then(|name| module.export(Wanted::Name(name), 0))
     };
     // Steht die Funktion in einer anderen Bibliothek, kann die gerade erst dazugekommen sein.
     let _ = start(mark, None);

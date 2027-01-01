@@ -42,6 +42,8 @@ pub enum Do {
     Evening,
     /// Ohne eigenes Bild für den Abend
     NoEvening,
+    /// Die Webseite dessen, der die Bilder aufgenommen hat
+    Author,
 }
 pub struct Gallery {
     /// Die Unteransicht ist offen.
@@ -76,6 +78,12 @@ struct Layout {
 /// Der Knopf rechts in einer Zeile unter den Bildern
 fn on_right(row: &Rect) -> Rect {
     Rect::new(row.right - TILE_GAP - 112, row.top + 15, row.right - TILE_GAP, row.top + 47)
+}
+/// Der Name hinter „Bilder von“, rechts in derselben Zeile
+fn author(row: &Rect) -> Rect {
+    let width = unsafe { measure(GetStockObject(17), &units(wallpaper::AUTHOR[0])) }[0];
+    let middle = (row.top + row.bottom) / 2;
+    Rect::new(row.right - TILE_GAP - width, middle - 11, row.right - TILE_GAP, middle + 11)
 }
 /// Bild und Name darunter
 fn grid(inner: i32) -> (i32, i32, i32) {
@@ -226,6 +234,9 @@ impl App {
                 items.push((on_right(&evening).moved(-120, 0), Action::Gallery(Do::NoEvening)));
             }
         }
+        if let Some(row) = layout.evening.filter(|_| wallpaper::has_author(&self.chosen)) {
+            items.push((author(&row), Action::Gallery(Do::Author)));
+        }
         if let Some(edit) = layout.edit {
             items.push((on_right(&edit), Action::Gallery(Do::Edit)));
         }
@@ -309,7 +320,15 @@ impl App {
             look::framed(dc, &thumb, 7, SURFACE, look::day_and_night(self, (62, 39)));
             if wallpaper::Series::of(&self.chosen).is_some() {
                 let still = wallpaper::screen()[27] & nt::option::SHADE_KEEPS_PICTURE != 0;
-                label(dc, &Rect { left: thumb.right - TILE_GAP + 12, ..evening }, "Mit der Sonne", if still { "Aus, es bleibt immer Tag" } else { "Morgen, Tag, Abend und Nacht wie draußen" }, 20);
+                let (from, font) = (wallpaper::has_author(&self.chosen), GetStockObject(17));
+                label(dc, &Rect { left: thumb.right - TILE_GAP + 12, ..evening }, "Mit der Sonne", if still { "Immer Tag" } else { "Wandert durch den Tag" }, if from { 190 } else { 20 });
+                if from {
+                    let (name, action) = (author(&evening), Action::Gallery(Do::Author));
+                    write(dc, font, Rect { left: name.left - 110, right: name.left - 5, ..name }, MUTED, "Bilder von", LINE | 2);
+                    write(dc, font, name, INK, wallpaper::AUTHOR[0], LINE);
+                    let strong = self.hot == Some(action) || self.keys && self.focus == action;
+                    fill(dc, &Rect::new(name.left, name.bottom - 3, name.right, name.bottom - if strong { 1 } else { 2 }), color(INK));
+                }
             } else {
             let about = if self.gallery.evening {
                 "Klick oben das Bild dafür an".into()
@@ -475,6 +494,7 @@ pub unsafe fn act(window: u64, what: Do) {
             crate::reread(window);
         }
         Do::Edit => crate::editor::open(nt::lock::ON_DESKTOP),
+        Do::Author => _ = crate::editor::ShellExecuteW(window, wide("open").as_ptr(), wide(wallpaper::AUTHOR[1]).as_ptr(), null(), null(), 1),
         Do::Folder => {
             let folder = wallpaper::make_own_folder();
             if folder.is_none_or(|folder| !storage::show(&folder)) {

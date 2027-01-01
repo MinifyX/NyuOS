@@ -1173,6 +1173,28 @@ pub unsafe extern "system" fn GetWindowRect(handle: u64, rect: *mut Rect) -> i32
     });
     1
 }
+/// WINDOWINFO: Größe, Rahmen, Inhalt (beides auf dem Bildschirm), Stile, vorn, Breite der Ränder, Klasse
+#[bridge::export]
+pub unsafe extern "system" fn GetWindowInfo(handle: u64, info: *mut u32) -> i32 {
+    let (mut frame, mut client, mut corner) = (Rect::default(), Rect::default(), [0i32; 2]);
+    if GetWindowRect(handle, &mut frame) == 0 || GetClientRect(handle, &mut client) == 0 {
+        return 0;
+    }
+    crate::input::ClientToScreen(handle, corner.as_mut_ptr().cast());
+    let inside = Rect::sized(corner[0], corner[1], client.width(), client.height());
+    let style = GetWindowLongW(handle, -16) as u32;
+    // Ein dünner Rand um den Inhalt, oder links und oben der ganze Rahmen
+    let side = (inside.left - frame.left).max(0) as u32;
+    info.add(1).cast::<[Rect; 2]>().write_unaligned([frame, inside]);
+    info.add(9).cast::<[u32; 5]>().write_unaligned([style, GetWindowLongW(handle, -20) as u32, (GetForegroundWindow() == handle).into(), side, side]);
+    info.add(14).cast::<[u16; 2]>().write_unaligned([crate::class::GetClassLongW(handle, -32) as u16, 0x500]);
+    1
+}
+/// Der Titel, ohne das Programm zu fragen, dem das Fenster gehört
+#[bridge::export]
+pub unsafe extern "system" fn InternalGetWindowText(window: u64, buffer: *mut u16, size: i32) -> i32 {
+    DefWindowProcW(window, WM_GETTEXT, size.max(0) as u64, buffer as i64) as i32
+}
 /// Gibt es bei uns nicht als Fenster.
 #[bridge::export]
 pub extern "system" fn GetDesktopWindow() -> u64 {

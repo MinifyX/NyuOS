@@ -40,4 +40,15 @@ nothing! {
     ImmGetDescriptionW(layout, text, length) -> u32;
     ImmGetIMEFileNameW(layout, text, length) -> u32;
     ImmGetProperty(layout, index) -> u32;
+    ImmIsIME(layout) -> i32;
+}
+/// Ohne Eingabemethode hat auch keine eine Taste abgefangen: VK_PROCESSKEY.
+#[bridge::export]
+pub extern "system" fn ImmGetVirtualKey(_window: u64) -> u32 {
+    0xe5
+}
+/// Aus ist sie schon.
+#[bridge::export]
+pub extern "system" fn ImmDisableIME(_thread: u32) -> i32 {
+    1
 }

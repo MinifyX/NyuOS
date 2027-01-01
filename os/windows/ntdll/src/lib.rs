@@ -25,6 +25,7 @@ mod local;
 mod native_32;
 mod records;
 mod registers;
+mod rights;
 mod search;
 #[path = "../../../netz/src/sha256.rs"]
 #[allow(dead_code)]
@@ -89,6 +90,20 @@ pub unsafe extern "C" fn _strnicmp(a: *const u8, b: *const u8, count: usize) -> 
         }
     }
     0
+}
+/// Erweiterte Merkmale einer Datei, unter Windows etwa von WSL benutzt. Unser Dateisystem merkt sich keine.
+#[bridge::export]
+pub unsafe extern "system" fn NtSetEaFile(_file: u64, result: *mut [Word; 2], _list: *const u8, _length: u32) -> Status {
+    no_attributes(result)
+}
+#[bridge::export]
+pub unsafe extern "system" fn NtQueryEaFile(_file: u64, result: *mut [Word; 2], _target: *mut u8, _length: u32, _single: u8, _names: *const u8, _names_length: u32,
+    _index: *const u32, _restart: u8) -> Status {
+    no_attributes(result)
+}
+unsafe fn no_attributes(result: *mut [Word; 2]) -> Status {
+    result.write([Status::EAS_NOT_SUPPORTED.0 as Word, 0]);
+    Status::EAS_NOT_SUPPORTED
 }
 /// Bricht einen Auftrag ab, `result` ist die Adresse seines IO_STATUS_BLOCK, 0 = alle. Überwachte Ordner kennt nur `kernel32`.
 #[bridge::export]

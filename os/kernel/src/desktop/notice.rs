@@ -436,20 +436,30 @@ pub fn ended(name: &str, status: Status, seat: u32, seen: bool) {
     };
     show_about(number("AppGPFault"), seat, format!("{name} wurde beendet"), format!("Grund: {reason}"), format!("Fehler 0x{:08x}. Klicken zeigt das Protokoll.", status.0), false, seen);
 }
-/// Ein angeklicktes Programm ist gleich wieder zu Ende, ohne dass etwas zu sehen war. Abstürze meldet schon `ended`.
-pub fn unseen(name: &str, status: Status, seat: u32, seen: bool) {
+/// Ein Programm ist zu Ende, ohne dass der Benutzer es wollte: Entweder war nie etwas zu sehen, oder seine Fenster (`shown`) sind
+/// plötzlich weg. Abstürze meldet schon `ended`.
+pub fn unseen(name: &str, status: Status, seat: u32, shown: bool, seen: bool) {
     if is_crash(status) {
         return;
     }
+    let (title, text) = match (shown, status) {
+        (true, _) => ("wurde unerwartet beendet", "Das Programm hat sich selbst geschlossen."),
+        (_, Status::SUCCESS) => ("hat sich sofort beendet", "Es hat kein Fenster geöffnet."),
+        _ => ("ist nicht gestartet", "Es hat sich beendet, bevor ein Fenster kam."),
+    };
     let name = name.rsplit(['\\', '/']).next().unwrap_or(name);
+    #[cfg(feature = "selftest")]
+    TOLD.lock().push(format!("{name} {title}"));
     let reason = match status {
         Status::SUCCESS => "Einen Grund hat es nicht genannt.".into(),
-        Status(result) if result < 0x1_0000 => format!("Es meldet Ergebnis {result}. Klicken zeigt das Protokoll."),
-        Status(result) => format!("Es meldet Ergebnis 0x{result:08x}. Klicken zeigt das Protokoll."),
+        Status(result) if result < 0x1_0000 => format!("Fehler {result}. Klicken zeigt das Protokoll."),
+        Status(result) => format!("Fehler 0x{result:08x}. Klicken zeigt das Protokoll."),
     };
-    // Der Benutzer hat es gerade angeklickt und wartet darauf.
-    show_about(number("SystemNotification"), seat, format!("{name} hat sich sofort beendet"), "Es hat kein Fenster geöffnet.".into(), reason, true, seen);
+    show_about(number("SystemNotification"), seat, format!("{name} {title}"), text.into(), reason, true, seen);
 }
+/// Was `unseen` gemeldet hat
+#[cfg(feature = "selftest")]
+pub static TOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 #[cfg(feature = "selftest")]
 pub fn clear() {
     with(|desktop| {

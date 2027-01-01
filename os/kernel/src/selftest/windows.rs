@@ -263,6 +263,52 @@ pub fn installer() {
     crate::rights::forget_refusals();
     println!("Test Windows Installer: OK");
 }
+/// Kein Programm verschwindet still. Gemeldet wird nur, was der Benutzer nicht selbst beendet hat.
+fn telling() {
+    use crate::desktop::notice::TOLD;
+    let path = r"C:\Programme\Einstellungen.exe";
+    let file = open(path).unwrap();
+    let begin = |arguments, chosen, starter| Process::prepare(process::Launch { name: "Einstellungen", path, file: &file, arguments, directory: r"C:\Benutzer\Nutzer",
+        token: alloc::sync::Arc::new(Token::user()), tab: None, session: process::new_session(), ends: [None, None, None], chosen, starter }).ok().unwrap();
+    // Aus einem Programm heraus, das schon zu sehen ist: einmal von einem anderen Hersteller, einmal vom selben
+    let [other, same] = [r"C:\Programme\Fremd\fremd.exe", r"C:\Programme\Dateien.exe"].map(|path| {
+        let program = process::Program::at(path);
+        program.sight.show();
+        Some(program)
+    });
+    // Damit endet es gleich selbst, und zwar mit einem Fehler.
+    let wrong = "/setze unsinn";
+    for (arguments, chosen, starter, shown, touched, stopped, wanted) in [
+        (wrong, true, None, false, false, false, Some("ist nicht gestartet")),
+        (wrong, true, None, true, false, false, Some("wurde unerwartet beendet")),
+        (wrong, false, None, true, false, false, Some("wurde unerwartet beendet")),
+        (wrong, true, None, true, true, false, None),
+        (wrong, true, None, false, false, true, None),
+        (wrong, false, None, false, false, false, None),
+        (wrong, false, other, false, false, false, Some("ist nicht gestartet")),
+        (wrong, false, same, false, false, false, None),
+    ] {
+        TOLD.lock().clear();
+        let from = starter.is_some();
+        let thread = begin(arguments, chosen, starter);
+        let process = &thread.process;
+        if shown {
+            process.program.sight.show();
+        }
+        if touched {
+            process.program.sight.touch();
+        }
+        if stopped {
+            process.terminate(Status(1));
+        }
+        thread.resume();
+        assert!(process.finished.wait(soon(20_000)) && process.status() == Status(1), "{arguments}");
+        let told = core::mem::take(&mut *TOLD.lock());
+        let case = format!("angeklickt {chosen}, zu sehen {shown}, bedient {touched}, beendet {stopped}, aus einem Programm {from}");
+        assert!(told == Vec::from_iter(wanted.map(|what| format!("Einstellungen {what}"))), "{case}: {told:?}");
+    }
+    println!("Nichts verschwindet still: OK");
+}
 pub fn together() {
     // Klassen für andere Programme vermittelt COM über die Dienstverwaltung.
     crate::services::start();
@@ -278,6 +324,7 @@ pub fn together() {
     letters();
     lingering();
     ending();
+    telling();
     quick();
     rights();
     // Mit Administratorrechten gilt nicht, was der Benutzer eingestellt hat.

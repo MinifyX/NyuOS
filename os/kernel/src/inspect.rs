@@ -2,7 +2,7 @@
 //! Auskunft darüber, was läuft: Prozesse, Threads, CPU-Zeit, Speicher und Anschlüsse, soweit es geht in den Formaten von NT.
 //!
 //! Jeder sieht die Programme an seinem Schreibtisch, Administratoren sehen alle. Eingreifen darf nur derselbe Benutzer, und nie
-//! bei einem Programm mit mehr Rechten. An Speicher und Handles eines fremden Programms führt hierüber kein Weg, auch nicht für
+//! bei einem Programm mit mehr Rechten, und nicht gegen die Zugriffsliste, die es sich selbst gegeben hat. An Speicher und Handles eines fremden Programms führt hierüber kein Weg, auch nicht für
 //! Administratoren: Sonst könnte eines im Namen des anderen ins Netz.
 use crate::{desktop, fat::File, firewall, interrupts::core_count, memory::{frames, paging, user, PAGE}, network, object, pci, process::{Process, Thread}, scheduler::{self, Mutex, Seen}, shield, time::{self, SystemTime}, virtio};
 use alloc::{sync::Arc, vec, vec::Vec};
@@ -150,7 +150,7 @@ pub fn find(own: &Arc<Process>, id: u64) -> Result<(Arc<Process>, u32), Status> 
         true => CONTROL,
         false => LOOK,
     };
-    let most = shield::limit(&found, most);
+    let most = shield::limit(&found, most) & found.openable(&own.token);
     Ok((found, most))
 }
 
