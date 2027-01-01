@@ -335,6 +335,7 @@ impl Desktop {
             Act::Lock => self.lock(true),
             Act::News => self.toggle_news(),
             Act::Control => self.toggle_control(true),
+            Act::Tray => self.toggle_tray(true),
             Act::Clips => self.toggle_clips(),
             Act::Layout => {
                 layouts::next();

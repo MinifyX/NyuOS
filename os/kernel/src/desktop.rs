@@ -58,6 +58,7 @@ mod plans;
 pub mod sound;
 pub mod start;
 mod tabs;
+pub mod tray;
 pub mod news;
 pub mod notice;
 pub mod rights;
@@ -372,6 +373,8 @@ enum Hit {
     Clock,
     /// Zeichen für laufende KI-Agenten, neben dem für das Netz
     Agents,
+    /// Symbol im Infobereich, 0 = der Pfeil
+    Tray(u32),
     /// Zeichen neben der Uhr
     Status,
     /// Offene Programmliste, vielleicht eine Zeile davon
@@ -484,6 +487,7 @@ struct Desktop {
     /// Davon gedrückt, seit das jetzige Programm vorn ist
     seen: [u64; 4],
     /// Prozesse, die sich schon einmal selbst nach vorn geholt haben, neueste zuletzt
+    tray: tray::Tray,
     known: VecDeque<u32>,
     /// Kind und das Programm, mit dem es sich das eine Mal teilt, neueste zuletzt
     kin: VecDeque<(u32, u32)>,
@@ -716,7 +720,7 @@ fn open(screen: Framebuffer, log: &str) {
         passing: false,
         held_since: 0,
         seen: [0; 4],
-        known: VecDeque::new(), kin: VecDeque::new(), left: None,
+        known: VecDeque::new(), tray: tray::Tray::default(), kin: VecDeque::new(), left: None,
         drag: None,
         click: (0, 0, (0, 0)),
         dirty: Vec::new(),
@@ -1605,6 +1609,7 @@ impl Desktop {
         self.hide(id, VISIBLE, 0);
         self.end_flight(id);
         self.hotkeys.retain(|one| !one.is_for(id));
+        self.forget_tray(id);
         self.free_guests(id);
         self.windows.iter_mut().filter(|w| w.inner == id).for_each(|w| w.inner = 0);
         let window = self.windows.remove(self.at(id)?);
@@ -1747,14 +1752,14 @@ impl Desktop {
     fn set_under(&mut self, hit: Hit) {
         // Dieselbe Stelle gibt es in der Leiste jedes Bildschirms.
         let screen = self.screen_at(self.pointer).unwrap_or(0);
-        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_));
+        let moved = core::mem::replace(&mut self.dock.over, screen) != screen && matches!(hit, Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Tray(_) | Hit::Dock(_));
         if hit == self.under && !moved {
             return;
         }
         let old = core::mem::replace(&mut self.under, hit);
         for hit in [old, hit] {
             match hit {
-                Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Dock(_) => self.damage_taskbar(),
+                Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Tray(_) | Hit::Dock(_) => self.damage_taskbar(),
                 Hit::Window(id, Part::Button(_) | Part::Strip(_)) => self.damage_title(id),
                 Hit::Notice(_) => self.damage_notice(),
                 Hit::Pill(..) => self.damage_pills(),
@@ -1840,10 +1845,11 @@ impl Desktop {
             Hit::Menu(None) => self.press_search(),
             // Ein zweiter Klick schließt ihn, das ist oben schon passiert.
             Hit::Clock if calendar => {}
-            Hit::Status | Hit::Agents if control => {}
+            Hit::Status | Hit::Agents | Hit::Tray(0) if control => {}
             Hit::Clock => self.toggle_calendar(),
             Hit::Status => self.toggle_control(false),
             Hit::Agents => self.show_agents(),
+            Hit::Tray(key) => self.press_tray(key, false),
             Hit::Search => self.toggle_spot(),
             Hit::Start => {
                 self.press_start();
@@ -1920,7 +1926,7 @@ impl Desktop {
             return self.with_console(id, |own| own.close_tab(at));
         }
         // Wie bei Windows öffnet erst das Loslassen das Menü.
-        if bit == 2 && self.right.take().is_some_and(|hit| hit == self.under) && matches!(self.under, Hit::Nothing | Hit::Bar | Hit::Start | Hit::Clock | Hit::Taskbar(_) | Hit::Dock(_) | Hit::Menu(Some(_))) {
+        if bit == 2 && self.right.take().is_some_and(|hit| hit == self.under) && matches!(self.under, Hit::Nothing | Hit::Bar | Hit::Start | Hit::Clock | Hit::Taskbar(_) | Hit::Tray(_) | Hit::Dock(_) | Hit::Menu(Some(_))) {
             return self.context_menu(self.under);
         }
         if bit != 1 || self.drag.is_none() {

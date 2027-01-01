@@ -58,6 +58,8 @@ enum Do {
     More,
     /// Im Startmenü: ein Programm anheften oder lösen, einsortieren und mit allen Rechten öffnen
     Pin(String, bool),
+    /// Steht ein Programm aus dem Hintergrund in der Leiste?
+    Tray(String, bool),
     Sort(String, Group),
     Admin(String),
     /// Fragt, ob ein Paket weg soll.
@@ -408,6 +410,9 @@ impl Desktop {
         }))
     }
     pub fn point(&mut self, spot: Option<Spot>) {
+        if let Some(Spot::Control(part)) = spot {
+            self.see_tray(Some(part));
+        }
         if let Some(popup) = self.popup.as_mut().filter(|popup| popup.chosen != spot) {
             popup.chosen = spot;
             self.damage_popup();
@@ -546,7 +551,20 @@ impl Desktop {
         true
     }
 
+    /// Was sich mit einem Programm im Hintergrund machen lässt, hinter den drei Punkten auf der Karte
+    pub fn tray_choices(&mut self) {
+        let (Some((path, on)), Some(place)) = (self.tray_choice(), self.control_place(control::Part::TrayMore)) else { return };
+        let mut items = vec![Item { mark: Some(on), ..Item::new("In der Leiste zeigen", Do::Tray(path.clone(), !on)) }];
+        if path.to_ascii_lowercase().ends_with(".exe") {
+            items.push(Item::new(format!("„{}“ öffnen", self.start.name_of(&path)), Do::Open(path)));
+        }
+        items.push(Item { line: true, ..Item::new("Im Systemmonitor zeigen", Do::Open(start::MONITOR.into())) });
+        self.open_menu(items, (place.right, place.top), None, false);
+    }
     fn control_menu(&mut self, part: control::Part) {
+        if let control::Part::Tray(key) = part {
+            return self.tray_menu(key);
+        }
         if let Some((text, address)) = self.control_help(part) {
             self.open_menu(vec![Item::new(text, Do::Open(address.into()))], self.pointer, None, false);
         }
@@ -569,6 +587,9 @@ impl Desktop {
     pub fn context_menu(&mut self, under: Hit) {
         if let Hit::Menu(at) = under {
             return at.into_iter().for_each(|at| self.program_menu(at, self.pointer, false));
+        }
+        if let Hit::Tray(key @ 1..) = under {
+            return self.tray_menu(key);
         }
         if under == Hit::Start {
             return self.show_manage(false);
@@ -913,6 +934,7 @@ impl Desktop {
                     }
                     Do::Dock(i) => self.press_dock(i),
                     Do::More | Do::Mute(..) => {}
+                    Do::Tray(path, on) => self.pin_tray(&path, on),
                     Do::Pin(path, on) => self.change_memory(|memory| memory.pin(&path, on)),
                     Do::Sort(path, group) => self.change_memory(|memory| memory.sort(&path, group)),
                     Do::Admin(path) => {

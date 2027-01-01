@@ -310,7 +310,7 @@ impl Desktop {
     pub fn status_on(&self, at: usize) -> Rect {
         let (_, end) = self.ends(&self.area_on(at));
         let (look, thick, net, count) = (self.dock.look, self.status_thick(), self.net_size(), self.count_wide());
-        let agents = self.agents_long() + self.layout_long() + self.sound_long();
+        let agents = self.tray_long() + self.agents_long() + self.layout_long() + self.sound_long();
         let beside = if count > 0 { COUNT_AWAY + count } else { 0 };
         let long = if look.is_upright() {
             self.clock_size(&self.clock_lines(&Inks::MILK)).0 + net + 8 + 20 + if count > 0 { COUNT + COUNT_GAP } else { 0 } + agents
@@ -322,7 +322,7 @@ impl Desktop {
     /// Das Zeichen für das Netz
     pub fn dock_net(&self, at: usize) -> Rect {
         let (status, side, count) = (self.status_on(at), self.net_size(), self.count_wide());
-        let (left, top) = if self.dock.look.is_upright() { ((status.left + status.right - side) / 2, status.top + 10 + self.agents_long() + self.layout_long()) } else {
+        let (left, top) = if self.dock.look.is_upright() { ((status.left + status.right - side) / 2, status.top + 10 + self.tray_long() + self.agents_long() + self.layout_long()) } else {
             let beside = if count > 0 { COUNT_AWAY + count } else { 0 };
             (status.right - 15 - self.clock_wide() - beside - 12 - self.sound_long() - side, (status.top + status.bottom - side) / 2)
         };
@@ -331,13 +331,13 @@ impl Desktop {
     /// Der Teil der Fläche, der zu ihm gehört. Der Rest ist die Uhr.
     pub fn dock_signs(&self, at: usize) -> Rect {
         let (status, net) = (self.status_on(at), self.dock_net(at));
-        let agents = self.agents_long();
+        let agents = self.tray_long() + self.agents_long();
         if self.dock.look.is_upright() { Rect { top: status.top + agents, bottom: net.bottom + 2 + self.sound_long(), ..status } } else { Rect { left: status.left + agents, right: net.right + 6 + self.sound_long(), ..status } }
     }
     /// Davor steht, wie viele KI-Agenten laufen.
     pub fn dock_agents(&self, at: usize) -> Rect {
-        let (status, long) = (self.status_on(at), self.agents_long());
-        if self.dock.look.is_upright() { Rect { bottom: status.top + long, ..status } } else { Rect { right: status.left + long, ..status } }
+        let (status, before, long) = (self.status_on(at), self.tray_long(), self.agents_long());
+        if self.dock.look.is_upright() { Rect { top: status.top + before, bottom: status.top + before + long, ..status } } else { Rect { left: status.left + before, right: status.left + before + long, ..status } }
     }
     /// Startknopf und je Programm sein vorderstes Fenster
     pub fn dock_slots(&self, at: usize) -> (Rect, Vec<(u32, Rect)>) {
@@ -388,7 +388,7 @@ impl Desktop {
             return None;
         }
         if along >= self.ends(&status).0 && self.depth(at, place) < thick {
-            return Some(if along < self.ends(&self.dock_agents(at)).1 { Hit::Agents } else if along < self.ends(&self.dock_signs(at)).1 { Hit::Status } else { Hit::Clock });
+            return Some(if along < self.ends(&self.tray_on(at)).1 { self.hit_tray(at, along).unwrap_or(Hit::Bar) } else if along < self.ends(&self.dock_agents(at)).1 { Hit::Agents } else if along < self.ends(&self.dock_signs(at)).1 { Hit::Status } else { Hit::Clock });
         }
         let plan = self.plan(at);
         if !self.is_on_dock(at, &plan, place) {
@@ -770,14 +770,14 @@ impl Desktop {
         let (signs, inner) = (self.dock_signs(at), status.grown(-5));
         let (first, last) = if look.is_upright() { (Rect { top: inner.top.max(signs.top), bottom: signs.bottom - 1, ..inner }, Rect { top: signs.bottom + 1, ..inner }) }
             else { (Rect { left: inner.left.max(signs.left), right: signs.right - 1, ..inner }, Rect { left: signs.right + 1, ..inner }) };
-        for (hit, open, area) in [(Hit::Status, self.control().is_some() && !self.shows_agents(), first), (Hit::Clock, self.has_calendar(), last)] {
+        for (hit, open, area) in [(Hit::Status, self.control().is_some() && !self.shows_agents() && !self.shows_tray(), first), (Hit::Clock, self.has_calendar(), last)] {
             if self.is_over(hit, at) || open && self.dock.here == at {
                 plate(canvas, &area, look.grown(15).min(area.width().min(area.height()) / 2), inks.hover);
             }
         }
         let (lines, upright) = (self.clock_lines(&inks), look.is_upright());
         let ((high, wide), side, count) = (self.clock_size(&lines), self.net_size(), self.count_wide());
-        let mut top = if upright { status.top + self.agents_long() + self.layout_long() + self.sound_long() + 10 + side + 8 } else { (status.top + status.bottom - high) / 2 };
+        let mut top = if upright { status.top + self.tray_long() + self.agents_long() + self.layout_long() + self.sound_long() + 10 + side + 8 } else { (status.top + status.bottom - high) / 2 };
         if count > 0 {
             let place = if upright { ((status.left + status.right) / 2, top + COUNT / 2) } else { (status.right - 15 - wide - COUNT_AWAY - count / 2, (status.top + status.bottom) / 2) };
             if upright { top += COUNT + COUNT_GAP }
@@ -788,6 +788,7 @@ impl Desktop {
         self.sound_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
+        self.tray_into(canvas, cache, at, &inks);
         self.clock_into(canvas, cache, &status, (status.right - 15, top), lines);
     }
     /// Das große Symbol des Programms zu diesem Fenster. `false`, solange keines da ist

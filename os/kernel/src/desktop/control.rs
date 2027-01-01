@@ -76,6 +76,8 @@ pub enum View {
     Awake,
     /// Kacheln anpassen
     Edit,
+    /// Programme im Hintergrund, siehe `tray`
+    Tray,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Part {
@@ -123,6 +125,10 @@ pub enum Part {
     Out(Tile),
     In(Tile),
     Plain,
+    /// Programm im Hintergrund, was sich damit machen lässt, und ob sie als Kacheln oder Zeilen dastehen
+    Tray(u32),
+    TrayMore,
+    TrayTurn,
 }
 #[derive(Clone, Copy)]
 pub struct Control {
@@ -347,6 +353,7 @@ impl Desktop {
                 if count as i32 * AGENT <= room { count } else { ((room - LINE) / AGENT).max(1) as usize }
             }
             View::Timer => self.timer_rows(),
+            View::Tray => self.tray_rows(),
             View::Sound => self.voices().len().min((self.voices_room() / VOICE).max(1) as usize),
             _ => 0,
         }
@@ -367,6 +374,7 @@ impl Desktop {
             View::Main | View::Edit => return (self.tiles_size(view).1, 0, 1),
             View::Timer => return (self.timer_height(), 0, 1),
             View::Breath => return (self.breath_height(), 0, 1),
+            View::Tray => return self.tray_heights(),
             View::Sound if self.has_channels() => return (self.channels_height(), 0, 1),
             View::Sound => {
                 let count = self.control_rows(view);
@@ -390,7 +398,7 @@ impl Desktop {
     }
     fn control_area(&self, view: View) -> Rect {
         let (fixed, row, across) = self.control_heights(view);
-        self.beside_bar(i32::MAX / 2, (match view { View::Agents => AGENTS_WIDTH, View::Sound => SOUND_WIDTH, View::Main | View::Edit => self.tiles_size(view).0, _ => WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
+        self.beside_bar(i32::MAX / 2, (match view { View::Agents => AGENTS_WIDTH, View::Tray => super::tray::WIDTH, View::Sound => SOUND_WIDTH, View::Main | View::Edit => self.tiles_size(view).0, _ => WIDTH }, fixed + row * ((self.control_rows(view) as i32 + across - 1) / across)), calendar::AWAY)
     }
     /// Alles, was sich darin wählen lässt, in der Reihenfolge der Tabulatortaste
     pub fn control_parts(&self, area: &Rect, view: View) -> Vec<(Part, Rect)> {
@@ -409,6 +417,9 @@ impl Desktop {
             }
             parts.extend((0..).zip([Part::Open(View::Edit), Part::Settings, Part::Lock, Part::Open(View::Power)]).map(|(at, part)| (part, foot(at))));
             return parts;
+        }
+        if view == View::Tray {
+            return self.tray_parts(area);
         }
         if view == View::Edit {
             return self.edit_parts(area);
@@ -467,6 +478,7 @@ impl Desktop {
             View::Breath => "Durchatmen",
             View::Awake => "Wach halten",
             View::Edit => "Kacheln anpassen",
+            View::Tray => "Im Hintergrund",
         }
     }
     /// Wo dieser Teil gerade liegt, `None`, wenn er nicht zu sehen ist
@@ -496,6 +508,12 @@ impl Desktop {
         self.come_here();
         want();
         self.show_control(self.control_area(View::Agents), Control { view: View::Agents, keys: false }, None);
+    }
+    /// Öffnet gleich diese Ansicht, `first` ist mit den Tasten gewählt.
+    pub fn open_view(&mut self, view: View, keys: bool, first: Option<Part>) {
+        self.close_start();
+        self.come_here();
+        self.show_control(self.control_area(view), Control { view, keys }, first.map(Spot::Control));
     }
     pub fn shows_agents(&self) -> bool {
         self.control().is_some_and(|control| control.view == View::Agents)
@@ -541,6 +559,9 @@ impl Desktop {
                 }
             }
             (Part::Breathe, _) => self.turn_breath(),
+            (Part::Tray(key), _) => self.press_tray(key, control.keys),
+            (Part::TrayMore, _) => self.tray_choices(),
+            (Part::TrayTurn, _) => self.turn_tray(),
             (Part::Back, view) => self.turn_control(View::Main, Some(Part::Open(view))),
             // Den Regler bewegt schon das Drücken und Ziehen.
             (Part::Loud(_), _) => {}
@@ -625,10 +646,14 @@ impl Desktop {
         if control.view == View::Edit && self.edit_key(code) {
             return true;
         }
+        if let (0x5d, Some(Part::Tray(key))) = (code, chosen) {
+            self.tray_menu(key);
+            return true;
+        }
         let next = match (code, at) {
-            (0x1b, _) if matches!(control.view, View::Main | View::Agents) => return false,
+            (0x1b, _) if matches!(control.view, View::Main | View::Agents | View::Tray) => return false,
             (0x1b | 0x08, _) => {
-                if !matches!(control.view, View::Main | View::Agents) {
+                if !matches!(control.view, View::Main | View::Agents | View::Tray) {
                     self.keep_keys();
                     self.use_control(Part::Back);
                 }
@@ -729,6 +754,9 @@ impl Desktop {
             } else if count < all.len() {
                 canvas.text(cache, &NORMAL, TITLE_SIZE, card.left + 14, card.top + VOICES_PAD + VOICE * count as i32 + 4, &format!("und {} weitere", all.len() - count), inks.second);
             }
+        }
+        if control.view == View::Tray {
+            self.tray_around(canvas, cache, &area, &inks);
         }
         let mut parts = self.control_parts(&area, control.view);
         // Gefunden werden die Knöpfe eines Timers vor seiner Kachel, gezeichnet danach.
@@ -848,6 +876,7 @@ impl Desktop {
                     let text = match control.view { View::Network => "Netzwerk-Einstellungen", View::Timer => "„Uhr“ öffnen", _ => "Energie-Einstellungen" };
                     canvas.text(cache, &NORMAL, TEXT_SIZE, place.left + 12, middle(&place, NORMAL.line(TEXT_SIZE)), text, inks.ink);
                 }
+                Part::Tray(_) | Part::TrayMore | Part::TrayTurn => round = self.tray_part_into(canvas, cache, (part, &place), &inks, hot),
                 _ => round = self.tile_part_into(canvas, cache, (part, &place), &inks, hot).unwrap_or(round),
             }
             if control.keys && hot {

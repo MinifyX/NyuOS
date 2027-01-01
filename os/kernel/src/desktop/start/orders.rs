@@ -56,7 +56,7 @@ const RED: u32 = 0xd9534f;
 const TEAL: u32 = 0x1d8794;
 /// Name, andere Wörter dafür, was es tut, Zeichen, Farbe
 type Line = (&'static str, &'static str, &'static str, &'static [Stroke], u32, Go);
-const ALL: [Line; 20] = [
+const ALL: [Line; 21] = [
     ("Sperren", "abschließen lock", "Sperrt den PC, Programme laufen weiter", sign::LOCK, GRAY, Go::Act(Act::Lock)),
     ("Ausschalten", "herunterfahren shutdown", "Beendet alles und schaltet den PC aus", sign::POWER, RED, Go::Wish(1)),
     ("Neu starten", "neustart restart reboot", "Beendet alles und startet den PC neu", sign::RESTART, RED, Go::Wish(0)),
@@ -76,6 +76,7 @@ const ALL: [Line; 20] = [
     ("Desktop zeigen", "schreibtisch alle fenster verkleinern", "Alle Fenster weg, noch einmal holt sie zurück", sign::SCREEN, GRAY, Go::Act(Act::HideAll)),
     ("Mitteilungen zeigen", "benachrichtigungen", "Öffnet die Liste mit dem Kalender", sign::BELL, 0x5a5bd4, Go::Act(Act::News)),
     ("Kontrollzentrum öffnen", "schnelleinstellungen lautstärke", "Ton, Netz, Energie und mehr", sign::SLIDERS, GRAY, Go::Act(Act::Control)),
+    ("Programme im Hintergrund", "infobereich tray systray symbole taskleiste läuft hintergrund", "Was ohne Fenster weiterläuft", sign::SLIDERS, GRAY, Go::Act(Act::Tray)),
     ("Tastatur wechseln", "layout sprache", "Das nächste Layout", sign::KEYBOARD, GRAY, Go::Act(Act::Layout)),
 ];
 

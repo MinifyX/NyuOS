@@ -34,6 +34,7 @@ pub enum Act {
     Search,
     News,
     Control,
+    Tray,
     Clips,
     Layout,
     Monitor,
@@ -144,7 +145,7 @@ const fn more(act: Act, name: &'static str, group: Group) -> Action {
 }
 use Group::{Console, Explorer, Programs, Setup, System, Watch, Windows};
 /// In Datei und Aufruf heißen die Aktionen nach ihrer Stelle hier. Neue kommen nach hinten, sonst täte ein umgelegtes Kürzel etwas anderes.
-pub static ACTIONS: [Action; 72] = [
+pub static ACTIONS: [Action; 73] = [
     one(Act::Lock, "Sperren", System),
     one(Act::Files, "Dateien", Programs),
     one(Act::Settings, "Einstellungen", Programs),
@@ -217,6 +218,7 @@ pub static ACTIONS: [Action; 72] = [
     one(Act::Pin, "Immer vorn", Windows),
     one(Act::Dropper, "Farbe aufnehmen", System),
     one(Act::Plans, "Fenster aufteilen", Windows),
+    one(Act::Tray, "Im Hintergrund", System),
 ];
 
 /// Was ab Werk wo liegt. Hat eine Aktion mehrere, nennen Menüs das erste.
@@ -225,6 +227,7 @@ static WINDOWS: &Table = &[
     (Act::Lock, START, b'L'),
     (Act::News, START, b'N'),
     (Act::Control, START, b'A'),
+    (Act::Tray, START, b'B'),
     (Act::Clips, START, b'V'),
     (Act::Layout, START | SHIFT, 0x20),
     (Act::Search, START, 0x20),
@@ -274,6 +277,7 @@ static MAC: &Table = &[
     (Act::Lock, CONTROL | START, b'Q'),
     (Act::News, CONTROL | START, b'N'),
     (Act::Control, CONTROL | START, b'A'),
+    (Act::Tray, CONTROL | START, b'B'),
     (Act::Clips, CONTROL | START, b'V'),
     (Act::Layout, CONTROL, 0x20),
     (Act::Search, START, 0x20),

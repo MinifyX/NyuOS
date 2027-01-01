@@ -307,7 +307,7 @@ impl Desktop {
         let (bar, look, listed) = (self.bar_on(at), self.dock.look, self.listed());
         let (begin, end) = self.ends(&bar);
         // Hinter dem Startknopf steht die Lupe.
-        let (first, last) = (begin + look.first() + look.cell() + 6, self.ends(&self.agents_on(at)).0);
+        let (first, last) = (begin + look.first() + look.cell() + 6, self.ends(&self.tray_on(at)).0);
         // In 1/256 Symbolen, denn neue schieben sich erst hinein.
         let count = listed.len() as i32 * 256 + self.launching().map(|one| one.1).sum::<i32>();
         let (own, inset) = (look.cell(), look.inset());
@@ -362,7 +362,7 @@ impl Desktop {
             None if at >= self.ends(&self.clock_on(screen)).0 => Hit::Clock,
             None if at >= self.ends(&self.signs_on(screen)).0 => Hit::Status,
             None if at >= self.ends(&self.agents_on(screen)).0 => Hit::Agents,
-            None => Hit::Bar,
+            None => self.hit_tray(screen, at).unwrap_or(Hit::Bar),
         })
     }
 
@@ -520,7 +520,7 @@ impl Desktop {
         self.clock_size(&self.clock_lines(&Inks::MILK)).1
     }
     pub fn damage_clocks(&mut self) {
-        (0..self.count_screens()).for_each(|at| self.damage(self.clock_on(at).join(&self.signs_on(at)).join(&self.agents_on(at))));
+        (0..self.count_screens()).for_each(|at| self.damage(self.clock_on(at).join(&self.signs_on(at)).join(&self.agents_on(at)).join(&self.tray_on(at))));
     }
     /// Die Sekunde ist um. Neu gezeichnet wird nur, was sie zeigt.
     pub fn show_second(&mut self) {
@@ -799,7 +799,7 @@ impl Desktop {
             plate(canvas, &shown, 10, inks.hover);
         }
         let (signs, side, long) = (self.signs_on(at), self.net_size(), self.layout_long() + self.sound_long());
-        if self.is_over(Hit::Status, at) || self.control().is_some() && !self.shows_agents() && self.dock.here == at {
+        if self.is_over(Hit::Status, at) || self.control().is_some() && !self.shows_agents() && !self.shows_tray() && self.dock.here == at {
             let (x, y) = ((signs.left + signs.right) / 2, (signs.top + signs.bottom) / 2);
             // Ungefähr quadratisch, in einer hohen Leiste würde daraus sonst ein Turm.
             let half = (side / 2 + 8).min(signs.height().min(signs.width()) / 2 - 1);
@@ -811,6 +811,7 @@ impl Desktop {
         self.sound_into(canvas, &net, inks.ink);
         self.layout_into(canvas, cache, &net, inks.ink);
         self.agents_into(canvas, cache, at, &inks);
+        self.tray_into(canvas, cache, at, &inks);
         let (high, wide) = self.clock_size(&lines);
         let mut top = (clock.top + clock.bottom - high) / 2;
         let count = self.count_wide();
@@ -856,6 +857,12 @@ impl Desktop {
             let width = BOLD.width(&title, TITLE_SIZE).max(NORMAL.width(&text, TITLE_SIZE)).min(LABEL_MOST - 24) + 24;
             let sign = if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) };
             return Some((self.beside_on(at, self.along(((sign.left + sign.right) / 2, (sign.top + sign.bottom) / 2)), (width, LABEL + NORMAL.line(TITLE_SIZE)), LABEL_GAP), format!("{title}\n{text}")));
+        }
+        if let (Hit::Tray(key), true, false) = (self.under, self.popup.is_none(), self.start.open) {
+            let (at, [title, text]) = (self.screen_at(self.pointer)?, self.tray_label(key));
+            let width = BOLD.width(&title, TITLE_SIZE).max(NORMAL.width(&text, TITLE_SIZE)).min(LABEL_MOST - 24) + 24;
+            let more = if text.is_empty() { 0 } else { NORMAL.line(TITLE_SIZE) };
+            return Some((self.beside_on(at, self.along(self.tray_cell_middle(key, at)?), (width, LABEL + more), LABEL_GAP), format!("{title}\n{text}").trim_end().into()));
         }
         if self.has_dock() {
             return self.dock_label();

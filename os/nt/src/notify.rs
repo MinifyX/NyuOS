@@ -18,3 +18,22 @@ pub const NOTIFY_NOW: u32 = 0x200;
 pub const NOTIFY_SILENT: u32 = 0x800;
 /// Zusatz zu `NOTIFY_HIDE`: Auch in der Liste steht sie nicht mehr.
 pub const NOTIFY_FORGET: u32 = 0x400;
+
+/// Symbole im Infobereich für `NyuTray`, jedes gehört zu einem eigenen Fenster und hat darin die Nummer `id`. Anlegen und ändern ist dasselbe.
+/// `flags` sagt, was davon neu ist. Das Bild hat `TRAY_SIDE` mal `TRAY_SIDE` Punkte mit der Durchsichtigkeit oben, ohne eines gilt das des Programms.
+pub const TRAY_SET: u32 = 1;
+pub const TRAY_DROP: u32 = 2;
+/// Die Tasten sollen zurück in den Infobereich, siehe `NIM_SETFOCUS`.
+pub const TRAY_FOCUS: u32 = 3;
+/// Schreibt nach `place`, wo es liegt: links, oben, rechts, unten in Punkten. Ist die Übersicht zu, gilt der Pfeil.
+pub const TRAY_PLACE: u32 = 4;
+pub const TRAY_SIDE: u32 = 48;
+/// Zusätze zu `TRAY_SET`
+pub const TRAY_MESSAGE: u32 = 1;
+pub const TRAY_ICON: u32 = 2;
+pub const TRAY_TIP: u32 = 4;
+/// Es ist verborgen.
+pub const TRAY_HIDDEN: u32 = 8;
+/// Fassung aus `NIM_SETVERSION`, 0, 3 oder 4
+pub const TRAY_VERSION: u32 = 16;
+pub const TRAY_KNOWN: u32 = 0x1f | 7 << TRAY_VERSION;

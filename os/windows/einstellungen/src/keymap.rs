@@ -74,7 +74,7 @@ pub fn sign(what: What) -> &'static [Stroke] {
     match act {
         Act::Lock => sign::LOCK,
         Act::News => sign::BELL,
-        Act::Control | Act::Settings => sign::SLIDERS,
+        Act::Control | Act::Settings | Act::Tray => sign::SLIDERS,
         Act::Clips => CLIP,
         Act::Layout => sign::KEYBOARD,
         Act::Search | Act::FileFind | Act::FileCommands | Act::MonitorFind | Act::MonitorFilter | Act::SettingsFind => GLASS,
@@ -109,6 +109,7 @@ fn short(entry: Entry) -> String {
     match act {
         Act::News => "Mittei-\nlungen",
         Act::Control => "Kontroll-\nzentrum",
+        Act::Tray => "Hinter-\ngrund",
         Act::Clips => "Zwischen-\nablage",
         Act::Settings => "Einstel-\nlungen",
         Act::Access => "Bedien.-\nhilfen",
