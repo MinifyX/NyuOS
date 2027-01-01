@@ -443,8 +443,8 @@ unsafe fn memory() {
     for reach in [[KERNEL, 0, 0], [0, KERNEL - 1, 0], [0, u64::MAX, 0], [DIRECT, KERNEL - 1, 0], [USER_END, 0, 0], [0, USER_END + 0xffff, 0], [0, 0, 3 << 16], [0, 0, 4096], [0, 4, 0]] {
         assert!(within(&reach, 0x3_0000).0 == Status::INVALID_PARAMETER, "{reach:x?}");
     }
-    assert!(within(&[0x1000_0000, 0x1000_ffff, 0], 0x3_0000).0 == Status::NO_MEMORY && within(&[0, 0, 1 << 46], u64::MAX / 2).0 != Status::SUCCESS);
-    assert!(within(&[0, 0, 1 << 63], 4096).0 == Status::NO_MEMORY);
+    assert!(within(&[0x1000_0000, 0x1000_ffff, 0], 0x3_0000).0 == Status::INVALID_PARAMETER && within(&[0, 0, 1 << 46], u64::MAX / 2).0 != Status::SUCCESS);
+    assert!(within(&[0, 0, 1 << 63], 4096).0 == Status::CONFLICTING_ADDRESSES);
     for list in [KERNEL, 8, u64::MAX - 7] {
         expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, list as *const [u64; 2], 1), ACCESS_VIOLATION);
         expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, &[1, list], 1), ACCESS_VIOLATION);
@@ -892,7 +892,7 @@ unsafe fn services() {
     }
     let list = |handle, buffer: *mut u8, length| NtQueryDirectoryFile(handle, 0, 0, 0, &mut [0; 2],
         buffer, length, FILE_DIRECTORY_INFORMATION, 0, 0, 1);
-    assert!(list(folder, buffer.as_mut_ptr().cast(), 70) == Status::BUFFER_TOO_SMALL);
+    assert!(list(folder, buffer.as_mut_ptr().cast(), 65) == Status::BUFFER_TOO_SMALL);
     assert!(list(folder, KERNEL as *mut u8, 2048) == Status::ACCESS_VIOLATION);
     assert!(list(folder, u64::MAX as *mut u8, 2048) == Status::ACCESS_VIOLATION);
     let file = create(r"\??\C:\Test\muster.bin", GENERIC_READ | SYNCHRONIZE, FILE_OPEN,

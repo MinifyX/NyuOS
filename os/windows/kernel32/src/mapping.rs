@@ -112,7 +112,7 @@ pub unsafe extern "system" fn UnmapViewOfFile(address: u64) -> i32 {
 pub unsafe extern "system" fn MapViewOfFile3(mapping: u64, process: u64, base: u64, offset: nt::Full, size: u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> u64 {
     let (mut base, mut offset, mut size) = (base, offset, size);
     let process = if process == 0 { CURRENT_PROCESS } else { process };
-    match failed(NtMapViewOfSectionEx(mapping, process, &mut base, &mut offset, &mut size, kind, protection, wishes, count)) {
+    match failed(nt::wishing(wishes, count, |wishes| NtMapViewOfSectionEx(mapping, process, &mut base, &mut offset, &mut size, kind, protection, wishes, count))) {
         true => 0,
         false => base,
     }
