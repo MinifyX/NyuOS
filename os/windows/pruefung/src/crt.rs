@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Die C-Bibliothek `msvcrt`.
 use crate::{api::*, say, Random};
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 use core::{ffi::CStr, ptr::{null, null_mut}};
 
 type File = *mut u8;
@@ -296,6 +296,85 @@ pub unsafe fn keys() {
         printf(c" %x%s".as_ptr(), u32::from(units[0]), end.as_ptr());
     }
     assert!(SetConsoleMode(input, 7) == 1);
+    fflush(null_mut());
+}
+#[bridge::import]
+#[link(name = "msvcrt", kind = "raw-dylib")]
+extern "C" {
+    fn _getch() -> i32;
+    fn _getwch() -> u16;
+    fn _kbhit() -> i32;
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, disposition: u32, flags: u32, template: u64) -> u64;
+    fn GetNumberOfConsoleInputEvents(handle: u64, count: *mut u32) -> i32;
+    fn ReadConsoleInputW(handle: u64, records: *mut [u16; 10], length: u32, count: *mut u32) -> i32;
+    fn PeekConsoleInputW(handle: u64, records: *mut [u16; 10], length: u32, count: *mut u32) -> i32;
+    fn WriteConsoleInputW(handle: u64, records: *const [u16; 10], length: u32, count: *mut u32) -> i32;
+    fn FlushConsoleInputBuffer(handle: u64) -> i32;
+    fn GetConsoleCursorInfo(handle: u64, info: *mut [u32; 2]) -> i32;
+    fn SetConsoleCursorInfo(handle: u64, info: *const [u32; 2]) -> i32;
+    fn SetConsoleTitleW(title: *const u16) -> i32;
+    fn GetConsoleTitleW(title: *mut u16, length: u32) -> u32;
+}
+/// Tasten einzeln holen, darauf warten und sich selbst welche hineinlegen. `test_console` drückt dazu. Die Ausgabe geht in eine Datei,
+/// die Konsole muss es also selbst öffnen.
+pub unsafe fn strokes() {
+    let [input, output] = [("CONIN$", 0xc000_0000), ("CONOUT$", 0xc000_0000)].map(|(name, access)| CreateFileW(crate::wide(name).as_ptr(), access, 3, 0, 3, 0, 0));
+    assert!(input != u64::MAX && output != u64::MAX && input != output);
+    let (mut count, mut records) = (0, [[0u16; 10]; 32]);
+    assert!(GetNumberOfConsoleInputEvents(output, &mut count) == 0 && GetLastError() == 6);
+    assert!(GetNumberOfConsoleInputEvents(input, &mut count) == 1 && count == 0);
+    assert!(PeekConsoleInputW(input, records.as_mut_ptr(), 32, &mut count) == 1 && count == 0);
+    // Schreibstelle und Titel
+    let mut cursor = [0; 2];
+    assert!(GetConsoleCursorInfo(input, &mut cursor) == 0 && GetLastError() == 6);
+    assert!(GetConsoleCursorInfo(output, &mut cursor) == 1 && cursor == [25, 1]);
+    assert!(SetConsoleCursorInfo(output, &[0, 1]) == 0 && GetLastError() == 87 && SetConsoleCursorInfo(output, &[101, 1]) == 0);
+    for wanted in [[100, 0], [30, 1]] {
+        assert!(SetConsoleCursorInfo(output, &wanted) == 1 && GetConsoleCursorInfo(output, &mut cursor) == 1 && cursor == wanted);
+    }
+    let mut title = [0xffffu16; 8];
+    assert!(SetConsoleTitleW(crate::wide("Tastenprobe").as_ptr()) == 1);
+    assert!(GetConsoleTitleW(title.as_mut_ptr(), 8) == 7 && String::from_utf16_lossy(&title) == "Tastenp\0");
+    // Solange nichts getippt ist, wartet man vergeblich.
+    assert!(SetConsoleMode(input, 8) == 1 && WaitForSingleObject(input, 30) == 258);
+    // Wüsste der Übersetzer, dass nur ein fester Text kommt, nähme er `puts`, und das fehlt mit 32 Bit beim Binden.
+    printf(core::hint::black_box(c"Bereit\n".as_ptr()));
+    fflush(null_mut());
+    let mut last = 0;
+    while last != 'q' as u16 {
+        assert!(WaitForSingleObject(input, 15_000) == 0);
+        assert!(GetNumberOfConsoleInputEvents(input, &mut count) == 1 && count > 0);
+        assert!(ReadConsoleInputW(input, records.as_mut_ptr(), 1, &mut count) == 1 && count == 1);
+        let [kind, _, down, _, times, code, scan, unit, held, _] = records[0];
+        if kind == 1 {
+            assert!(times == 1);
+            printf(c"%d %x %x %x %x\n".as_ptr(), u32::from(down), u32::from(code), u32::from(scan), u32::from(unit), u32::from(held));
+        }
+        last = if down != 0 { unit } else { 0 };
+    }
+    // Bei `_getch` kommt eine Taste ohne Zeichen in zwei Teilen.
+    while _kbhit() == 0 {}
+    let first = _getch();
+    assert!(_kbhit() == 1);
+    printf(c"getch %x %x".as_ptr(), first, _getch());
+    printf(c" %x".as_ptr(), u32::from(_getwch()));
+    let (first, second) = (_getch(), _getch());
+    printf(c" %x %x\n".as_ptr(), first, second);
+    // Was es sich selbst hineinlegt, liest es als Zeile.
+    assert!(SetConsoleMode(input, 7) == 1 && FlushConsoleInputBuffer(input) == 1);
+    let key = |down: u16, unit: u16| [1, 0, down, 0, 1, 0, 0, unit, 0, 0];
+    let own = [key(1, 'o' as u16), key(0, 'o' as u16), key(1, 'k' as u16), key(1, 13), key(0, 13)];
+    assert!(WriteConsoleInputW(input, own.as_ptr(), 5, &mut count) == 1 && count == 5);
+    let mut units = [0u16; 20];
+    assert!(ReadConsoleW(input, units.as_mut_ptr(), 20, &mut count, 0) == 1 && count == 4 && units[..5] == [111, 107, 13, 10, 0]);
+    // Liegen Gebliebenes darf die Eingabezeile danach nicht ausführen.
+    let evil: Vec<_> = "echo falsch> ka.txt\r".encode_utf16().map(|unit| key(1, unit)).collect();
+    assert!(WriteConsoleInputW(input, evil.as_ptr(), evil.len() as u32, &mut count) == 1);
+    printf(core::hint::black_box(c"Fertig\n".as_ptr()));
     fflush(null_mut());
 }
 pub unsafe fn echo() {

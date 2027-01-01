@@ -593,6 +593,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kernelbase"
+version = "26.12.0-vorschau"
+dependencies = [
+ "client",
+]
+
+[[package]]
 name = "klang"
 version = "26.12.0-vorschau"
 

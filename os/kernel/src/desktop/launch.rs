@@ -25,7 +25,7 @@ const ENOUGH: u64 = 30 * SECOND;
 const TOLD: u64 = 5 * SECOND;
 const MOST: usize = 8;
 /// So lang ist der Strich, und so lang das bunte Stück darin.
-const LINE: i32 = 24;
+pub const LINE: i32 = 24;
 const PIECE: i32 = 12;
 
 /// Was gerade gewählt wurde. Wer etwas wählt, hat den Schreibtisch oft schon in der Hand. `None` ist kein Programm, sondern eine Datei oder Adresse.

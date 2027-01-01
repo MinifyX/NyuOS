@@ -37,7 +37,7 @@ impl<'a> Helper<'a> {
         let input = input.map(|file| (Object::File(Arc::new(file)), FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE));
         let ends = [input, Some((Object::Pipe(Arc::new(into)), FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE)), None];
         let process = Process::launch(Launch { name: "vorschau", path, file: &file, arguments, directory: r"C:\Windows\System32", token: Arc::new(token), tab: None,
-            session: process::new_session(), ends, chosen: false }).ok()?;
+            session: process::new_session(), ends, chosen: false, starter: None }).ok()?;
         Some(Helper { process, end, until: time::now() + PATIENCE, goes_on })
     }
     /// Der nächste Teil der Antwort, 0 am Ende. `None`, wenn es zu lange dauert oder niemand mehr darauf wartet.

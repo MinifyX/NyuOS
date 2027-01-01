@@ -411,7 +411,7 @@ fn image(entry: *const u8, look: Look) -> Vec<u8> {
 fn start(entry: *const u8, look: Look) -> Result<Arc<Process>, Status> {
     let file = image(entry, look);
     Process::launch(Launch { name: "zweiunddreissig", path: r"C:\Programme\zweiunddreissig.exe", file: &&file[..], arguments: "",
-        directory: r"C:\Benutzer\Nutzer", token: Arc::new(Token::user()), tab: None, session: new_session(), ends: [None, None, None], chosen: false })
+        directory: r"C:\Benutzer\Nutzer", token: Arc::new(Token::user()), tab: None, session: new_session(), ends: [None, None, None], chosen: false, starter: None })
 }
 fn expect(what: &str, process: Arc<Process>, wanted: &[Status]) {
     assert!(process.finished.wait(soon(20_000)), "32 Bit, {what}: hängt");

@@ -19,27 +19,31 @@ impl Call<'_> {
         write(result, [0u64, action.into()])?;
         self.give_as(self.process(), target, Object::Share(Arc::new(file)), access, inherit)
     }
-    pub(super) fn list_share(&self, file: &File, [result, buffer, length, single]: [u64; 4], restart: bool) -> Outcome {
+    pub(super) fn list_share(&self, file: &File, class: u32, [result, buffer, length, single]: [u64; 4], restart: bool) -> Outcome {
         if !file.is_directory() {
             return Err(Status::INVALID_PARAMETER);
         }
         check_memory()?;
         write(result, [0u64; 2])?;
-        let length = u64::from(length as u32);
+        let (length, start) = (u64::from(length as u32), name_start(class)?);
         let bytes = file.list(restart, |waiting| {
             let (mut bytes, mut last): (Vec<u8>, _) = (Vec::new(), None);
             while let Some(found) = waiting.front() {
                 let at = bytes.len().next_multiple_of(8);
-                let end = at + 64 + 2 * found.name.len();
+                let end = at + start + 2 * found.name.len();
                 if end as u64 > length {
                     break;
                 }
                 bytes.try_reserve(end - bytes.len()).map_err(|_| Status::NO_MEMORY)?;
-                bytes.resize(at + 8, 0);
-                let info = &found.info;
-                [info.times[0], info.times[1], info.times[2], info.times[3], info.size, info.allocated].iter().for_each(|part| bytes.extend(part.to_le_bytes()));
-                bytes.extend(info.attributes.to_le_bytes());
-                bytes.extend((2 * found.name.len() as u32).to_le_bytes());
+                bytes.resize(at, 0);
+                let (info, mut head) = (&found.info, [0; 104]);
+                for (i, part) in [info.times[0], info.times[1], info.times[2], info.times[3], info.size, info.allocated].iter().enumerate() {
+                    head[8 + 8 * i..][..8].copy_from_slice(&part.to_le_bytes());
+                }
+                head[56..60].copy_from_slice(&info.attributes.to_le_bytes());
+                head[60..64].copy_from_slice(&(2 * found.name.len() as u32).to_le_bytes());
+                // Nummern verrät die Freigabe beim Auflisten nicht.
+                bytes.extend_from_slice(list_head(class, &mut head, 0));
                 bytes.extend(found.name.iter().flat_map(|unit| unit.to_le_bytes()));
                 if let Some(last) = last.replace(at) {
                     bytes[last..last + 4].copy_from_slice(&((at - last) as u32).to_le_bytes());

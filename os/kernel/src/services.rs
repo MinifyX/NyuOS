@@ -57,7 +57,7 @@ fn launch(first: bool) -> Result<Arc<Process>, Status> {
     let file = fat::open(&path)?;
     let token = Arc::new(token(0).ok_or(Status::INVALID_PARAMETER)?);
     Process::launch(Launch { name: "services", path: PATH, file: &file, arguments: if first { "/neu" } else { "" }, directory: r"C:\Windows\System32", token, tab: None,
-        session: process::new_session(), ends: [None, None, None], chosen: false })
+        session: process::new_session(), ends: [None, None, None], chosen: false, starter: None })
 }
 fn watch() {
     for account in &ACCOUNTS {

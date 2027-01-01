@@ -28,7 +28,7 @@ pub const SWATCHES: [u32; 8] = [0xe8628f, 0xd9534f, 0xe58a2b, 0x1f9d76, 0x1597a5
 pub const UNREADABLE: &str = "Dieses Bild lässt sich nicht lesen. Es muss eine PNG- oder JPEG-Datei mit höchstens 8192 Punkten je Seite sein.";
 /// Größere Bilder liest es nicht.
 const MOST_SIDE: u32 = 8192;
-const MOST_BYTES: u64 = 256 << 20;
+pub const MOST_BYTES: u64 = 256 << 20;
 
 /// Was in der Registry steht: der Schlüssel eines gezeichneten oder der Pfad eines Bilds
 pub fn chosen() -> String {
@@ -65,9 +65,19 @@ impl<'a> Series<'a> {
     pub fn at(&self, scene: usize) -> String {
         format!(r"{}\{}.{}", self.folder, SCENES[scene], self.ending)
     }
+    /// Where the five would be in this folder
+    pub fn paths(folder: &str, ending: &str) -> [String; nt::sun::SCENES] {
+        core::array::from_fn(|scene| Series { folder, ending }.at(scene))
+    }
     fn name(&self) -> String {
         self.folder.rsplit('\\').next().unwrap_or(self.folder).into()
     }
+}
+/// Von wem die mitgelieferten Aufnahmen sind, und seine Webseite
+pub const AUTHOR: [&str; 2] = ["Lorin Vinzenz", "https://minifyx.de"];
+pub fn has_author(key: &str) -> bool {
+    const SHIPPED: &str = r"C:\Windows\Bilder\";
+    key.get(..SHIPPED.len()).is_some_and(|start| start.eq_ignore_ascii_case(SHIPPED)) && Series::of(key).is_some()
 }
 /// Welche beiden jetzt dran sind und wie viel vom zweiten zu sehen ist
 pub fn scene() -> (usize, usize, u32) {

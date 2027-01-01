@@ -50,7 +50,10 @@ missing! {
     // Ereignisse zu Dateien im Fadenvorrat. Programme für .NET warten dann selbst.
     // Serielle Anschlüsse
     i32 = 0, NOT_READY => GetCommProperties(2) GetCommState(2) SetCommState(2) SetCommTimeouts(2) GetCommTimeouts(2) SetCommBreak(1) ClearCommBreak(1)
-        ClearCommError(3) PurgeComm(2) SetCommMask(2) WaitCommEvent(3) GetCommModemStatus(2) EscapeCommFunction(2);
+        TransmitCommChar(2) ClearCommError(3) PurgeComm(2) SetCommMask(2) WaitCommEvent(3) GetCommModemStatus(2) EscapeCommFunction(2);
+    // Bandlaufwerke gibt es nicht, also ist auch kein Handle eines. Der Fehler ist auch das Ergebnis.
+    u32 = 6, 6 => CreateTapePartition(4) EraseTape(3) GetTapeParameters(4) GetTapePosition(5) GetTapeStatus(1) PrepareTape(3) SetTapeParameters(3)
+        SetTapePosition(6) WriteTapemark(4);
     // Kennt FAT32 nicht.
     i32 = 0, ERROR_NOT_SUPPORTED => CreateHardLinkA(3) CreateHardLinkW(3) CreateSymbolicLinkA(3) CreateSymbolicLinkW(3)
         FindNextStreamW(2);
@@ -105,17 +108,15 @@ pub unsafe extern "system" fn WerGetFlags(_process: u64, flags: *mut u32) -> u32
 
 // ---- Was es nicht gibt, was aber viele zum Starten verlangen ----
 missing! {
-    // Zellen des Konsolenfensters einzeln lesen und schreiben, Tasten einzeln holen. Unsere Konsole kennt nur Text und Steuerfolgen.
+    // Zellen des Konsolenfensters einzeln lesen und schreiben. Unsere Konsole kennt nur Text und Steuerfolgen.
     i32 = 0, ERROR_NOT_SUPPORTED => FillConsoleOutputAttribute(5) FillConsoleOutputCharacterA(5) FillConsoleOutputCharacterW(5)
-        FlushConsoleInputBuffer(1) FreeConsole(0) GetConsoleCursorInfo(2) GetConsoleScreenBufferInfoEx(2) GetCurrentConsoleFont(3)
-        GetCurrentConsoleFontEx(3) GetNumberOfConsoleInputEvents(2) PeekConsoleInputA(4) PeekConsoleInputW(4) ReadConsoleInputA(4)
-        ReadConsoleInputW(4) ReadConsoleInputExA(5) ReadConsoleInputExW(5) ReadConsoleOutputAttribute(5) ReadConsoleOutputCharacterA(5)
-        ReadConsoleOutputCharacterW(5) ReadConsoleOutputA(5) ReadConsoleOutputW(5) ScrollConsoleScreenBufferA(5) ScrollConsoleScreenBufferW(5)
-        SetConsoleActiveScreenBuffer(1) SetConsoleScreenBufferInfoEx(2) SetConsoleScreenBufferSize(2) SetCurrentConsoleFontEx(3)
-        SetConsoleCursorInfo(2) SetConsoleWindowInfo(3) WriteConsoleInputA(4) WriteConsoleInputW(4) WriteConsoleOutputA(5)
-        WriteConsoleOutputW(5) WriteConsoleOutputAttribute(5) WriteConsoleOutputCharacterA(5) WriteConsoleOutputCharacterW(5) CloseConsoleHandle(1);
-    u32 = 0, ERROR_NOT_SUPPORTED => GetConsoleFontSize(2) GetLargestConsoleWindowSize(1) GetConsoleOriginalTitleA(2) GetConsoleOriginalTitleW(2)
-        GetConsoleTitleA(2) GetConsoleTitleW(2) GetConsoleProcessList(2);
+        FreeConsole(0) GetConsoleScreenBufferInfoEx(2) GetCurrentConsoleFont(3) GetCurrentConsoleFontEx(3)
+        ReadConsoleOutputAttribute(5) ReadConsoleOutputCharacterA(5) ReadConsoleOutputCharacterW(5) ReadConsoleOutputA(5)
+        ReadConsoleOutputW(5) ScrollConsoleScreenBufferA(5) ScrollConsoleScreenBufferW(5) SetConsoleActiveScreenBuffer(1)
+        SetConsoleScreenBufferInfoEx(2) SetConsoleScreenBufferSize(2) SetCurrentConsoleFontEx(3) SetConsoleWindowInfo(3)
+        WriteConsoleInputA(4) WriteConsoleOutputA(5) WriteConsoleOutputW(5) WriteConsoleOutputAttribute(5)
+        WriteConsoleOutputCharacterA(5) WriteConsoleOutputCharacterW(5) CloseConsoleHandle(1);
+    u32 = 0, ERROR_NOT_SUPPORTED => GetConsoleFontSize(2) GetConsoleProcessList(2);
     u64 = INVALID_HANDLE, ERROR_NOT_SUPPORTED => CreateConsoleScreenBuffer(5) GetConsoleInputWaitHandle(0) DuplicateConsoleHandle(4) CreateMailslotA(4);
     i32 = 0, ERROR_NOT_SUPPORTED => GetMailslotInfo(5) SetMailslotInfo(2);
     // Fremde Programme steuern wie ein Debugger

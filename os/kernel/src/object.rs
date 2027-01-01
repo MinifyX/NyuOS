@@ -4,7 +4,7 @@
 //! Programme sehen nie Kernel-Adressen, sondern nur Nummern (Handles), die in ihrem
 //! eigenen Prozess gelten. Jedes Handle merkt sich, was damit erlaubt ist. Mehr Rechte
 //! als das Original kann eine Kopie nie bekommen.
-use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, shares, sound::Stream, station::{Desk, Station}, timer::Timer};
+use crate::{input::Tab, cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token, CONTAINER_NAMES}, shares, sound::Stream, station::{Desk, Station}, timer::Timer};
 use alloc::{collections::{BTreeMap, VecDeque}, sync::{Arc, Weak}, vec::Vec};
 use nt::{access::*, Status};
 
@@ -108,6 +108,11 @@ impl Mutant {
     pub fn is_held_by(&self, thread: &Thread) -> bool {
         self.holder.lock().thread == thread.id
     }
+    /// Wie oft ihn noch jemand nehmen darf (1 oder weniger), und ob der letzte Besitzer ihn liegen ließ
+    pub fn state(&self) -> (i32, bool) {
+        let holder = self.holder.lock();
+        (1i32.wrapping_sub_unsigned(holder.depth), holder.abandoned)
+    }
     /// Der Besitzer nimmt ihn noch einmal.
     pub fn again(&self) -> Result<(), Status> {
         let mut holder = self.holder.lock();
@@ -147,6 +152,16 @@ impl Mutant {
     }
 }
 
+/// Ordner für Namen, etwa einer für alles, was zu einer Installation von Git gehört
+pub struct Folder {
+    /// Ab dem gemeinsamen Ordner, mit `\\` am Ende. Leer: der gemeinsame Ordner selbst
+    pub path: Vec<u16>,
+}
+/// Ein Name, hinter dem ein Text steckt
+pub struct Link {
+    pub target: Vec<u16>,
+}
+
 /// Objekte, die sich Programme über einen Namen teilen. Sie leben, solange jemand ein Handle hat.
 struct Named {
     object: Shared,
@@ -159,6 +174,8 @@ enum Shared {
     Timer(Weak<Timer>),
     Job(Weak<job::Access>),
     Section(Weak<Section>),
+    Folder(Weak<Folder>),
+    Link(Weak<Link>),
 }
 impl Shared {
     fn of(object: &Object) -> Option<Self> {
@@ -169,6 +186,8 @@ impl Shared {
             Object::Timer(timer) => Shared::Timer(Arc::downgrade(timer)),
             Object::Job(job) => Shared::Job(Arc::downgrade(job)),
             Object::Section(section) => Shared::Section(Arc::downgrade(section)),
+            Object::Folder(folder) => Shared::Folder(Arc::downgrade(folder)),
+            Object::Link(link) => Shared::Link(Arc::downgrade(link)),
             _ => return None,
         })
     }
@@ -180,6 +199,8 @@ impl Shared {
             Shared::Timer(timer) => timer.upgrade().map(Object::Timer),
             Shared::Job(job) => job.upgrade().map(Object::Job),
             Shared::Section(section) => section.upgrade().map(Object::Section),
+            Shared::Folder(folder) => folder.upgrade().map(Object::Folder),
+            Shared::Link(link) => link.upgrade().map(Object::Link),
         }
     }
 }
@@ -210,6 +231,30 @@ pub fn find_named(name: &[u16], token: &Token) -> Result<(Object, bool), Status>
     }
     Ok((object, named.maker.lets_change(token)))
 }
+/// Liegt der Name in einem Ordner, muss es den geben, und wer dort etwas anlegt (`adds`), muss darin etwas ändern dürfen.
+pub fn check_folder(name: &[u16], adds: bool, token: &Token) -> Result<(), Status> {
+    let is_end = |&c: &u16| c == u16::from(b'\\');
+    let Some(end) = name.iter().rposition(is_end) else { return Ok(()) };
+    // Die Ordner der Container legt niemand an, es gibt sie immer.
+    let containers: Vec<u16> = CONTAINER_NAMES.encode_utf16().collect();
+    if name.strip_prefix(&containers[..]).is_some_and(|rest| rest.iter().position(is_end) == rest.iter().rposition(is_end)) {
+        return Ok(());
+    }
+    match find_named(&name[..end], token) {
+        Ok((Object::Folder(_), may_change)) if may_change || !adds => Ok(()),
+        Ok((Object::Folder(_), _)) | Err(Status::ACCESS_DENIED) => Err(Status::ACCESS_DENIED),
+        _ => Err(Status::OBJECT_PATH_NOT_FOUND),
+    }
+}
+/// Die Einträge eines Ordners ab Nummer `at`: Name darin und Art, solange `take` noch einen will. Was `token` nicht öffnen dürfte, kommt
+/// nicht vor.
+pub fn list(folder: &Folder, at: u32, token: &Token, mut take: impl FnMut(&[u16], &'static str) -> bool) {
+    let start = scoped(&folder.path, token).unwrap_or_else(|| folder.path.clone());
+    let names = NAMES.lock();
+    let inside = names.all.range(start.clone()..).map_while(|(name, named)| Some((name.strip_prefix(&start[..])?, named)));
+    inside.filter(|(name, named)| !name.contains(&u16::from(b'\\')) && named.maker.admits(token))
+        .filter_map(|(name, named)| Some((name, named.object.get()?.kind()))).skip(at as usize).all(|(name, kind)| take(name, kind));
+}
 /// Unter welchem Namen es eingetragen ist
 fn name_of(object: &Object) -> Option<Vec<u16>> {
     let same = |shared: &Shared| match (shared, object) {
@@ -218,6 +263,8 @@ fn name_of(object: &Object) -> Option<Vec<u16>> {
         (Shared::Timer(a), Object::Timer(b)) => a.as_ptr() == Arc::as_ptr(b),
         (Shared::Job(a), Object::Job(b)) => a.as_ptr() == Arc::as_ptr(b),
         (Shared::Section(a), Object::Section(b)) => a.as_ptr() == Arc::as_ptr(b),
+        (Shared::Folder(a), Object::Folder(b)) => a.as_ptr() == Arc::as_ptr(b),
+        (Shared::Link(a), Object::Link(b)) => a.as_ptr() == Arc::as_ptr(b),
         _ => false,
     };
     NAMES.lock().all.iter().find(|(_, named)| same(&named.object)).map(|(name, _)| name.clone())
@@ -286,10 +333,13 @@ pub enum Object {
     /// Fensterstation
     Station(Arc<Station>),
     Desk(Arc<Desk>),
+    Folder(Arc<Folder>),
+    Link(Arc<Link>),
     /// Ort aller Pipes mit Namen. Hier fragt man nach, ob eine frei ist.
     Pipes,
     /// Textausgabe und Eingabezeile
-    Console,
+    /// Mit dem Tab, wenn es dessen Eingabe ist. Darauf kann man warten.
+    Console(Option<Arc<Tab>>),
     /// `NUL`: schluckt alles, liefert nichts
     Null,
 }
@@ -313,8 +363,10 @@ impl Object {
             Object::Station(_) => (0xf_037f, 0x2_0303, 0x2_001c, 0x2_0060),
             Object::Desk(_) => (0xf_01ff, 0x2_0041, 0x2_00be, 0x2_0100),
             Object::Answer(_) => (FILE_WRITE_DATA, 0, FILE_WRITE_DATA, 0),
+            Object::Folder(_) => (DIRECTORY_ALL, 0x2_0003, 0x2_000c, 0x2_0003),
+            Object::Link(_) => (SYMBOLIC_LINK_ALL, 0x2_0001, 0x2_0000, 0x2_0001),
             Object::Watch(_) | Object::Reply(_) => (SYNCHRONIZE | FILE_READ_DATA, FILE_READ_DATA, 0, SYNCHRONIZE),
-            Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
+            Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console(_) | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
         }
     }
 
@@ -334,6 +386,8 @@ impl Object {
             Object::Section(_) => "Section",
             Object::Station(_) => "WindowStation",
             Object::Desk(_) => "Desktop",
+            Object::Folder(_) => "Directory",
+            Object::Link(_) => "SymbolicLink",
             _ => "File",
         }
     }
@@ -353,11 +407,11 @@ impl Object {
             ($($kind:ident)*) => { match (self, other) {
                 $((Object::$kind(a), Object::$kind(b)) => Arc::ptr_eq(a, b),)*
                 (Object::Job(a), Object::Job(b)) => Arc::ptr_eq(&a.0, &b.0),
-                (Object::Pipes, Object::Pipes) | (Object::Console, Object::Console) | (Object::Null, Object::Null) => true,
+                (Object::Pipes, Object::Pipes) | (Object::Console(_), Object::Console(_)) | (Object::Null, Object::Null) => true,
                 _ => false,
             } };
         }
-        same!(Process Thread Event Semaphore Mutant Timer Completion Token Section File Key Watch Reply Answer Socket Afd Pipe Sound Station Desk)
+        same!(Process Thread Event Semaphore Mutant Timer Completion Token Section File Key Watch Reply Answer Socket Afd Pipe Sound Station Desk Folder Link)
     }
     /// Voller Name im Kernel. Den einer Datei kennt nur ihr Laufwerk.
     pub fn name(&self) -> Option<Vec<u16>> {
@@ -439,8 +493,10 @@ impl Object {
             Object::Watch(watch) => Some(&watch.event),
             Object::Reply(reply) => Some(&reply.done),
             Object::Pipe(end) => Some(&end.ready),
-            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console
-                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Ear(_) | Object::Pipes | Object::Afd(_) => None,
+            Object::Console(Some(tab)) => Some(&tab.pending),
+            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console(None)
+                | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Ear(_) | Object::Pipes | Object::Afd(_)
+                | Object::Folder(_) | Object::Link(_) => None,
         }
     }
 }

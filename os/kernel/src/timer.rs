@@ -56,6 +56,16 @@ impl Timer {
         self.leave(&mut PLAN.lock());
         self.over.is_set()
     }
+    /// Wie lange noch, in Schritten von 100 ns. Ohne Auftrag und nach dem einzigen Mal 0.
+    pub fn left(&self) -> i64 {
+        let _plan = PLAN.lock();
+        let place = *self.place.lock();
+        match place {
+            Some((AFTER, time)) => (time as i64 - time::now() as i64) / 100,
+            Some((_, time)) => time as i64 - SystemTime::now().0 as i64,
+            None => 0,
+        }
+    }
     fn enter(self: &Arc<Self>, plan: &mut [List; 2], list: usize, time: u64, period: u32) {
         *self.place.lock() = Some((list, time));
         plan[list].insert((time, self.number), Due { timer: Arc::downgrade(self), period });

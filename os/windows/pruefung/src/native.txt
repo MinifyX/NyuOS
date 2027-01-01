@@ -1,0 +1,32 @@
+Kennungen: gleich 1 0, bis auf den letzten Teil 1 0, gültig 1 0, Behörde +2
+Als Text: 0 24 26 „S-1-5-32-544“, in 0: 80000005, in 8: 80000005, in 12: 80000005, in 13: 0 24 26 „S-1-5-32-544“
+Als Text: 0 14 16 „S-1-1-0“, in 0: 80000005, in 8: 0 14 16 „S-1-1-0“, in 12: 0 14 24 „S-1-1-0“, in 13: 0 14 26 „S-1-1-0“
+Als Text: 0 58 60 „S-1-0x12340000AB01-4294967295“, in 0: 80000005, in 8: 80000005, in 12: 80000005, in 13: 80000005
+Liste anlegen: c0000023 c000000d c000000d 0, Kopf [400002, 0], frei 1 +8
+Einträge: 0 c000000d 0 c0000078 c0000099 c0000059
+  [400002, 2, 180000, 1f01ff, 201, 5000000, 20, 220, 140301, 120089, 101, 1000000, 0, 0, 0, 0], frei 1 +52, 0: 0 +8, 1: 0 +32, 2: c000000d
+Beschreibung: c0000058 0
+  leer: 0 0 1, Besitzer 0 0 0, Gruppe 0 0 0, Liste 0 0 0 7
+  gesetzt: 0 0 0 0 d d 1, Besitzer 0 1 1, Gruppe 0 2 0, Liste 0 1 3 1
+  Merkmale: 0 c000000d c000000d
+  am Stück: c0000023 84 0 0 900d 900d 1, Besitzer 0 +52 1, Gruppe 0 +68 0, Liste 0 1 +20 1
+  daran ändern: c0000079 c00000e7
+  ohne Liste: 0 0 1009 1009 1, Besitzer 0 1 1, Gruppe 0 2 0, Liste 0 0 0 7
+Kopieren: 0 0 „“ []| 4 4 „Äp“ [c4, 70]| 10 10 „Äpfel“ [c4, 70, 66, 65, 6c]| 10 12 „Äpfel“ [c4, 70, 66, 65, 6c, 0]| 10 18 „Äpfel“ [c4, 70, 66, 65, 6c, 0, 2e, 2e, 2e]|
+Anhängen: c0000023 4 8 „Ab“ 0 6 8 „Abx“ 0| 0 10 10 „Abcde“ c0000023 10 10 „Abcde“ 0| 0 10 12 „Abcde“ 0 12 12 „Abcdex“ 0|
+Anfang: 11 01 11 00
+Groß: 0 46 46 „AB ÄÖÜß ŸŸ İı ǄǅǄ ΣΣς Я“ 80000005
+Klein: 0 46 46 „ab äöüß ÿÿ İı ǆǅǆ σσς я“ 80000005
+Als Bytes: 6, in 0: 80000005 77 "........", in 3: 80000005 2 "Ap\0.....", in 5: 80000005 4 "Apfe\0...", in 6: 0 5 "Apfel\0..", in 8: 0 5 "Apfel\0.."
+Ordner öffnen: c0000034, anlegen 0 c0000035 40000000, zu 0, öffnen 0, leer 8000001a
+Darin anlegen: 0 c0000035, öffnen 0, falsche Art c0000024 c0000024 c000003b c0000034 c000003a c0000024 c000003b c000003a
+Verweis: 0, in 0: c0000023 32 0 0 „“, in 15: c0000023 32 0 30 „“, in 16: 0 32 32 32 „wohin auch immer“, in 17: 0 32 32 34 „wohin auch immer“, in 40: 0 32 32 80 „wohin auch immer“
+Ordner darin: 0 0 c0000034
+Alle: 0 bis 3; 8000001a 10 12 „unten“/18 20 „Directory“ 12 14 „signal“/10 12 „Event“ 14 16 „verweis“/24 26 „SymbolicLink“
+Einzeln: 0 bis 1; 0 bis 2; 0 bis 3; 8000001a 10 12 „unten“/18 20 „Directory“ 12 14 „signal“/10 12 „Event“ 14 16 „verweis“/24 26 „SymbolicLink“
+Zu klein: c0000023
+Danach: 8000001a, zu 0 0, öffnen c0000034
+Stand: 0 8 [0, 0] [0, 1] 0 8 [1, 1] [1, 1], falsch c0000003 c0000004 c0000024
+  Semaphore 0 8 [3, 9], Mutex 0 8 1 0, Mutex 0 8 0 1, Zeitgeber 0 16 true 0
+Speicher festhalten: 0 0 true 0, Nummern 0 0 true, Rechte 0 1 80000000, Rechte 0 0 80000000, Rechte 0 1 80000000, Rechte 0 0 0
+Registry: 0 c0000034 0, Transaktion 0

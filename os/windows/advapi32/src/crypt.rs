@@ -446,3 +446,7 @@ pub unsafe extern "system" fn CryptVerifySignatureA(handle: u64, signature: *con
 pub extern "system" fn CryptSignHashW(_: nt::Values<6>) -> i32 {
     fail(NO_KEY)
 }
+#[bridge::export]
+pub extern "system" fn CryptSignHashA(_: nt::Values<6>) -> i32 {
+    fail(NO_KEY)
+}

@@ -6,7 +6,7 @@
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
 use crate::{accounts, agents, cpu, registers, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space, GRANULARITY},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
-    scheduler::{self, Event, Mutex, REALTIME}, security::{Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
+    scheduler::{self, Event, Mutex, REALTIME}, security::{self, Descriptor, Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
 use core::{arch::asm, sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Relaxed, Release}}};
 use nt::{access::*, context, context_32, offset::*, offset_32, Status, EXCEPTION_RECORD_SIZE, EXCEPTION_RECORD_SIZE_32};
@@ -83,6 +83,52 @@ pub struct Program {
     token: Arc<Token>,
     /// Konto, an dessen Schreibtisch es läuft. Mit den Rechten eines Administrators gehört es selbst vielleicht dem.
     pub seat: u32,
+    /// Was der Benutzer davon gesehen hat. Steht hier, weil auch seine Fenster darauf zeigen.
+    pub sight: Sight,
+}
+/// Was der Benutzer von einem Prozess zu sehen bekam. Danach entscheidet sich, ob er von seinem Ende erfahren muss.
+#[derive(Default)]
+pub struct Sight {
+    shown: AtomicBool,
+    /// Wann er zuletzt dort geklickt oder getippt hat
+    touched: AtomicU64,
+    pub family: Option<Arc<Family>>,
+}
+impl Sight {
+    /// Ein Fenster, ein Symbol neben der Uhr oder eine Mitteilung von ihm ist zu sehen.
+    pub fn show(&self) {
+        self.shown.store(true, Relaxed);
+        if let Some(family) = &self.family {
+            family.settled.store(true, Relaxed);
+        }
+    }
+    pub fn touch(&self) {
+        self.touched.store(SystemTime::now().0, Relaxed);
+    }
+}
+/// Kommen zwei Programme vom selben Hersteller? Sagt es keines von beiden, zählt der Ordner.
+fn is_same_maker(one: &[u16], other: &[u16]) -> bool {
+    let maker = |path| fat::open(path).ok().and_then(|file| crate::resource::maker(&file));
+    let folder = |path: &[u16]| String::from_utf16_lossy(path).rsplit_once('\\').map(|(folder, _)| folder.to_lowercase());
+    match (maker(one), maker(other)) {
+        (None, None) => folder(one) == folder(other),
+        (one, other) => one == other,
+    }
+}
+/// Ein Programm, das der Benutzer gestartet hat, mit allem, was es selbst startet. Viele bestehen aus mehreren Prozessen, und
+/// erst wenn auch der letzte weg ist, steht fest, dass nichts mehr kommt.
+pub struct Family {
+    name: Box<str>,
+    /// Die Nummer des ersten Prozesses
+    first: AtomicU32,
+    since: SystemTime,
+    /// Angeklickt und nicht aus einer Konsole gestartet
+    chosen: bool,
+    /// Pfad des Programms, aus dem heraus es gestartet wurde, wenn das schon zu sehen war
+    starter: Option<Box<[u16]>>,
+    living: AtomicU32,
+    /// Es war etwas zu sehen, der Benutzer weiß schon Bescheid, oder ein anderes Programm hat übernommen.
+    settled: AtomicBool,
 }
 impl Program {
     pub fn is_same(&self, other: &Program) -> bool {
@@ -112,7 +158,11 @@ impl Program {
     /// Ohne Datei ist jedes nur mit sich selbst dasselbe.
     #[cfg(feature = "selftest")]
     pub fn unknown() -> Arc<Self> {
-        Arc::new(Program { file: None, path: Box::default(), token: Arc::new(Token::user()), seat: 1000 })
+        Self::at("")
+    }
+    #[cfg(feature = "selftest")]
+    pub fn at(path: &str) -> Arc<Self> {
+        Arc::new(Program { file: None, path: path.encode_utf16().collect(), token: Arc::new(Token::user()), seat: 1000, sight: Sight::default() })
     }
 }
 
@@ -177,9 +227,12 @@ pub struct Process {
     pub place: Mutex<Option<Place>>,
     /// Laufende Threads. Bei 0 ist der Prozess endgültig beendet.
     threads: AtomicU32,
-    /// Angeklickt, und noch ist nichts davon zu sehen: kein Fenster und kein Programm, das er gestartet hat. Endet er so, meldet
-    /// das der Schreibtisch.
-    pub unseen: AtomicBool,
+    /// Kein Programm für die Eingabezeile
+    has_windows: bool,
+    /// Ein anderer hat ihn beendet, etwa der Benutzer oder das Herunterfahren.
+    stopped: AtomicBool,
+    /// Wer ihn öffnen darf, wenn er das selbst festgelegt hat
+    guard: SpinLock<Option<Arc<Descriptor>>>,
     /// Hat ihn der Benutzer selbst angeklickt?
     chosen: bool,
     /// Wo er abgestürzt ist: Stelle und die Adresse, auf die er zugreifen wollte
@@ -251,8 +304,10 @@ pub struct Launch<'a> {
     pub session: u64,
     /// Statt Tastatur und Bildschirm: daraus lesen, dahinein schreiben, je mit den Rechten dafür
     pub ends: [Option<(Object, u32)>; 3],
-    /// Siehe `Process::unseen`
+    /// Siehe `Process::chosen`
     pub chosen: bool,
+    /// Aus welchem Programm heraus
+    pub starter: Option<Arc<Program>>,
 }
 
 /// Alles, woraus ein Prozess entsteht. Texte ohne 0 am Ende.
@@ -284,8 +339,10 @@ pub struct Plan<'a> {
     pub standard: [u64; 3],
     pub session: u64,
     pub tab: Option<Arc<input::Tab>>,
-    /// Siehe `Process::unseen`
+    /// Siehe `Process::chosen`
     pub chosen: bool,
+    /// Wer ihn startet
+    pub starter: Option<Arc<Program>>,
 }
 
 /// Nummer für alle Programme, die sich eine Eingabezeile teilen. Kommt nie wieder vor.
@@ -307,6 +364,7 @@ pub fn terminate_session(session: u64, status: Status) {
 fn terminate_where(member: impl Fn(&Arc<Thread>) -> bool, status: Status) {
     scheduler::visit_programs(|thread| if member(thread) {
         let process = &thread.process;
+        process.stopped.fetch_or(process.status() == Status::PENDING, Relaxed);
         let _ = process.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
         process.ending.store(true, Relaxed);
     });
@@ -343,6 +401,7 @@ pub fn terminate_all(account: Option<u32>, status: Status) -> bool {
         if account.is_some_and(|account| process.program.seat != account || guard == Some(process.id)) {
             return;
         }
+        process.stopped.fetch_or(process.status() == Status::PENDING, Relaxed);
         let _ = process.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
         process.ending.store(true, Relaxed);
         any = true;
@@ -358,7 +417,7 @@ impl Process {
         -> Result<Arc<Process>, Status> {
         let path = &format!(r"C:\Programme\{name}.exe");
         Self::launch(Launch { name, path, file, arguments, directory: r"C:\Benutzer\Nutzer", token: Arc::new(token),
-            tab: None, session: new_session(), ends: [None, None, None], chosen: false })
+            tab: None, session: new_session(), ends: [None, None, None], chosen: false, starter: None })
     }
 
     /// Startet ein Programm für den Benutzer.
@@ -368,11 +427,11 @@ impl Process {
         Ok(thread.process.clone())
     }
     /// Dasselbe, aber es läuft erst nach `resume` los.
-    pub fn prepare(Launch { name, path, file, arguments, directory, token, tab, session, ends, chosen }: Launch) -> Result<Arc<Thread>, Status> {
+    pub fn prepare(Launch { name, path, file, arguments, directory, token, tab, session, ends, chosen, starter }: Launch) -> Result<Arc<Thread>, Status> {
         check_memory()?;
         let mut handles = Handles::new();
         // Wie bei Windows vererbbar, damit ein gestartetes Programm sie übernehmen kann, auch die der Konsole
-        let console = handles.insert(Object::Console, FILE_WRITE_DATA | SYNCHRONIZE, true)?;
+        let console = handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?;
         let mut give = |(end, access): (Object, u32)| {
             handles.insert(end, access | FILE_READ_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE, true)
         };
@@ -381,8 +440,10 @@ impl Process {
         let errors = errors.map_or(Ok(console), &mut give)?;
         let stdin = match from {
             Some(end) => give(end)?,
-            None if tab.is_some() => handles.insert(Object::Console, FILE_READ_DATA | SYNCHRONIZE, true)?,
-            None => 0,
+            None => match &tab {
+                Some(tab) => handles.insert(Object::Console(Some(tab.clone())), FILE_READ_DATA | SYNCHRONIZE, true)?,
+                None => 0,
+            },
         };
         let quote = if name.contains(' ') { "\"" } else { "" };
         let wide = |text: &str| text.encode_utf16().collect::<Vec<_>>();
@@ -409,6 +470,7 @@ impl Process {
             session,
             tab: tab.clone(),
             chosen,
+            starter,
         })?;
         if let Some(tab) = tab {
             // Vor dem ersten Befehl, sonst sähe ein schnelles Programm das Ende der Eingabe.
@@ -426,7 +488,16 @@ impl Process {
         // Jeder Prozess hat sein eigenes. Senkt er darin seine Stufe, gilt das nur für ihn.
         let token = Arc::new(plan.token.acting(None));
         let desk = plan.desk.map(|desk| Place::new(desk, &token));
-        let program = Arc::new(Program { file: plan.file.version(), path: plan.path.into(), token: token.clone(), seat: plan.seat });
+        // Ohne Fenster an der Eingabezeile sieht der Benutzer selbst, wie es ausgeht.
+        let has_windows = !pe::is_console(plan.file)?;
+        let above = plan.starter.as_ref().and_then(|starter| starter.sight.family.clone());
+        // Startet ein Programm mit Fenstern ein anderes, etwa Steam ein Spiel, steht das für sich.
+        let starter = plan.starter.filter(|starter| !plan.chosen && starter.sight.shown.load(Relaxed)).map(|starter| starter.path.clone());
+        let family = if has_windows && (plan.chosen || starter.is_some() || plan.tab.is_some() && above.is_none()) {
+            Some(Arc::new(Family { name: plan.name.into(), first: AtomicU32::new(0), since: SystemTime::now(), chosen: plan.chosen, starter, living: AtomicU32::new(0), settled: AtomicBool::new(false) }))
+        } else if plan.chosen { None } else { above };
+        let program = Arc::new(Program { file: plan.file.version(), path: plan.path.into(), token: token.clone(), seat: plan.seat,
+            sight: Sight { family, ..Sight::default() } });
         // Startet ein Programm sich selbst noch einmal, liegen es und die `ntdll` dort wie beim ersten. Darauf bauen Chrome und
         // Firefox, wenn sie ihre eigenen Hilfsprozesse einsperren. Unter Windows liegt beides bis zum Neustart überall gleich,
         // hier hat sonst jeder seine eigene Stelle, und wer mehr darf als sein Starter, bekommt immer eine neue.
@@ -560,7 +631,9 @@ impl Process {
             stack: StackSize { reserve: image.stack, commit: image.stack_commit },
             runtime: AtomicU64::new(0),
             minds_break: AtomicBool::new(false),
-            unseen: AtomicBool::new(plan.chosen && !pe::is_console(plan.file)?),
+            has_windows,
+            stopped: AtomicBool::new(false),
+            guard: SpinLock::new(None),
             chosen: plan.chosen,
             fault: Mutex::new(None),
             console: [nt::console::USUAL_INPUT, nt::console::USUAL_OUTPUT].map(AtomicU32::new),
@@ -577,6 +650,11 @@ impl Process {
         });
         // Wie bei Windows bekommt der erste Thread die Adresse des PEB.
         let thread = process.new_thread(image.entry, block_32.map_or(block, u64::from), StackSize { reserve: 0, commit: 0 }, true)?;
+        // Ab hier endet er auch wieder, vorher zählte ihn niemand herunter.
+        if let Some(family) = &process.program.sight.family {
+            family.living.fetch_add(1, Relaxed);
+            let _ = family.first.compare_exchange(0, process.id, Relaxed, Relaxed);
+        }
         if process.chosen {
             events::run(&process);
         }
@@ -747,6 +825,9 @@ impl Process {
 
     /// Beendet alle Threads. Kehrt sofort zurück, `finished` meldet den Vollzug.
     pub fn terminate(self: &Arc<Self>, status: Status) {
+        if scheduler::program().is_none_or(|own| !Arc::ptr_eq(&own.process, self)) {
+            self.stopped.fetch_or(self.status() == Status::PENDING, Relaxed);
+        }
         // Der erste Status gilt. Er steht fest, bevor irgendein Thread das Ende bemerkt.
         let _ = self.status.compare_exchange(Status::PENDING.0, status.0, Relaxed, Relaxed);
         self.ending.store(true, Relaxed);
@@ -779,7 +860,7 @@ impl Process {
         crate::hearing::forget(self.id);
         pipe::process_ended(self.id);
         desktop::mode::ended(self.id);
-        input::ended(self);
+        input::gone(self);
         desktop::escape::ended(self);
         let place = self.place.lock().take();
         drop(place);
@@ -802,14 +883,21 @@ impl Process {
         }
         // Wer an der Eingabezeile läuft, dessen Ende steht schon dort.
         let tells = !input::is_reading(self) && !job::dies_quietly(self);
-        let (crashed, unseen) = (tells && desktop::notice::is_crash(self.status()), tells && self.is_unseen());
-        let reason = if crashed { Some("Das Programm ist abgestürzt.") } else { unseen.then_some("Das Programm hat sich gleich wieder beendet.") };
+        let crashed = tells && desktop::notice::is_crash(self.status());
+        let surprise = self.surprise(crashed).filter(|_| tells && !crashed);
+        let reason = match &surprise {
+            _ if crashed => Some("Das Programm ist abgestürzt."),
+            Some((_, Status::SUCCESS, _)) => Some("Das Programm hat sich gleich wieder beendet."),
+            Some(_) => Some("Das Programm hat sich mit einem Fehler beendet."),
+            None => None,
+        };
         // Steht es schon über seinem Symbol, springt nicht auch noch eine Meldung auf. In der Liste steht sie trotzdem.
         let seen = desktop::launch::ended(self.id, reason);
         if crashed {
             desktop::notice::ended(&self.name, self.status(), self.program.seat, seen);
-        } else if unseen {
-            desktop::notice::unseen(&self.name, self.status(), self.program.seat, seen);
+        } else if let Some((name, status, shown)) = surprise {
+            crate::println!("{name} hat sich selbst beendet: Ergebnis {} (0x{:08x}), {}", status.0, status.0, if shown { "das Fenster war offen" } else { "ein Fenster gab es nicht" });
+            desktop::notice::unseen(&name, status, self.program.seat, shown, seen);
         }
         self.ended.store(SystemTime::now().0, Relaxed);
         self.finished.signal();
@@ -833,17 +921,71 @@ impl Process {
         let words = format!("{}: {words}", self.name_place(place));
         self.fault.lock().get_or_insert_with(|| (desktop::notice::plain(&words), None));
     }
-    /// Wer ein Programm anklickt und nichts sieht, soll wenigstens erfahren, dass es schon wieder zu Ende ist.
-    fn is_unseen(&self) -> bool {
+    /// Kein Programm verschwindet still. Hat der Benutzer es nicht selbst beendet und merkt sonst nichts davon, kommt hier sein Name,
+    /// das Ergebnis, und ob ein Fenster zu sehen war. Gerufen wird es für jeden genau einmal, denn es zählt auch mit, wer noch läuft.
+    fn surprise(&self, crashed: bool) -> Option<(Box<str>, Status, bool)> {
         const SOON: u64 = 100_000_000; // 10 s
-        let passed = SystemTime::now().0.saturating_sub(self.started.0);
-        if !self.unseen.load(Relaxed) || passed > SOON || self.status() == Status::CONTROL_C_EXIT {
-            return false;
+        const JUST: u64 = 300_000_000; // 30 s
+        let (sight, now, status) = (&self.program.sight, SystemTime::now().0, self.status());
+        let family = sight.family.as_ref();
+        let last = family.is_some_and(|family| family.living.fetch_sub(1, Relaxed) == 1);
+        let wanted = self.stopped.load(Relaxed) || status == Status::CONTROL_C_EXIT;
+        let failed = !wanted && !crashed && status != Status::SUCCESS && self.has_windows;
+        if sight.shown.load(Relaxed) {
+            // Wer eben noch etwas angeklickt hat, hat es wohl selbst geschlossen. Manche melden auch dann ein Ergebnis.
+            let quiet = now.saturating_sub(sight.touched.load(Relaxed)) > JUST;
+            return (failed && quiet).then(|| (self.name.clone(), status, true));
         }
-        // Läuft es schon, hat es den Auftrag wohl dorthin weitergegeben.
-        let mut others = false;
-        scheduler::visit_programs(|thread| others |= thread.process.id != self.id && thread.process.program.is_same_file(&self.program));
-        !others
+        let family = family?;
+        let is_first = family.first.load(Relaxed) == self.id;
+        if wanted && is_first || crashed {
+            family.settled.store(true, Relaxed);
+        }
+        if failed && is_first && !family.settled.swap(true, Relaxed) {
+            // Mit seinen eigenen Helfern kommt ein Programm selbst zurecht, viele enden immer mit einem Ergebnis.
+            if family.starter.as_ref().is_some_and(|starter| is_same_maker(starter, &self.program.path)) {
+                return None;
+            }
+            return Some((self.name.clone(), status, false));
+        }
+        // Läuft dasselbe Programm schon, hat es den Auftrag wohl dorthin weitergegeben.
+        scheduler::visit_programs(|thread| {
+            let other = &thread.process.program;
+            let related = other.sight.family.as_ref().is_some_and(|other| Arc::ptr_eq(other, family));
+            if !related && thread.process.id != self.id && other.is_same_file(&self.program) {
+                family.settled.store(true, Relaxed);
+            }
+        });
+        let soon = now.saturating_sub(family.since.0) <= SOON;
+        (last && family.chosen && soon && !family.settled.swap(true, Relaxed)).then(|| (family.name.clone(), Status::SUCCESS, false))
+    }
+    /// Wer ihn öffnen darf: ab Werk der Benutzer, seine Administratoren, das System und der Container darin
+    pub fn guard(&self) -> Arc<Descriptor> {
+        let own = self.guard.lock().clone();
+        own.unwrap_or_else(|| {
+            let token = &self.token;
+            let who = [Some(token.user.clone()), token.is_admin().then(Sid::admins), Some(Sid::system()), token.container.as_ref().map(|container| container.sid.clone())];
+            Arc::new(Descriptor::mixed(token.user.clone(), who.into_iter().flatten().map(|sid| (0, nt::access::PROCESS_ALL, sid))))
+        })
+    }
+    /// Übernimmt die Zugriffsliste aus dem SECURITY_DESCRIPTOR eines Programms.
+    pub fn set_guard(&self, descriptor: u64) -> Result<(), Status> {
+        fn map(mask: u32) -> u32 {
+            [(nt::access::GENERIC_ALL, nt::access::PROCESS_ALL), (nt::access::GENERIC_READ, 0x2_0410), (nt::access::GENERIC_WRITE, 0x2_0bea), (nt::access::GENERIC_EXECUTE, 0x12_1001)].into_iter()
+                .filter(|&(general, _)| mask & general != 0).fold(mask & nt::access::PROCESS_ALL, |mapped, (_, own)| mapped | own)
+        }
+        let new = security::read_descriptor_for(descriptor, map)?;
+        let mut rights = Descriptor::clone(&self.guard());
+        rights.replace(nt::DACL_SECURITY_INFORMATION, &new)?;
+        rights.check()?;
+        let _old = self.guard.lock().replace(Arc::new(rights));
+        Ok(())
+    }
+    /// Was `who` nach einer geänderten Liste darf. Ohne eine spricht nichts dagegen, und Administratoren hält sie nicht auf.
+    pub fn openable(&self, who: &Token) -> u32 {
+        const LOOK: u32 = 0x2_1400;
+        let own = self.guard.lock().clone().filter(|_| !who.is_admin());
+        own.map_or(u32::MAX, |rights| rights.allowed_of(who, self.token.level(), LOOK, LOOK, nt::access::PROCESS_ALL))
     }
 }
 

@@ -161,7 +161,7 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 
 - **5 is done.** Small leftovers of RichEdit and `comctl32` stay open as step 5.3
 - **6 is under way:** accounts, file manager, system monitor, 32-bit programs, sound and printing to PDF are there. Missing: reliable installers, a film in VLC, real printers, Wi-Fi and Bluetooth
-- **7 is under way:** Git and Node.js start on a branch. Python is untested
+- **7 is under way:** Git and Node.js run in the console. Missing: Git Bash, `npm`. Python is untested
 - **8 is under way:** the kernel is available on its own. Installing on a real PC and updating are missing
 - **9 is under way:** six browsers show pages and videos. Missing: smooth everyday use, VS Code and Discord
 - **10 to 12** have not begun
@@ -317,7 +317,7 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 
 | No. | Step | What it needs |
 |---|---|---|
-| WP1 | Export your own wallpaper with its painted effects as one file and import it again, for desktop and lock screen | comes first, it depends on nothing |
+| WP1 | Export your own wallpaper with its painted effects as one file and import it again, for desktop and lock screen | ✓ built: `.nyuwall`, with export, import and double click |
 | WP2 | Import videos from Wallpaper Engine | H.264 (L4) for most of them. The video pauses while a window covers it, in games and on battery |
 | WP3 | Import scenes: unpack `scene.pkg`, convert `.tex`, then layers, movement, particles and effects | the format is not documented. [RePKG](https://github.com/notscuffed/repkg) (MIT) shows how to unpack it. Scenes need a graphics card (L8) to run smoothly |
 | WP4 | Import web wallpapers | a browser engine in the background, in a sandbox and without network access unless you allow it |
@@ -593,6 +593,9 @@ Darauf bauen auf:
   - **Unterschriften (gebaut am 25.12.2026):** Der Kernel prüft sie selbst (`kernel/src/signature.rs`, `os/zert`), auch mit Zeitstempel und einer zweiten Unterschrift neben der alten mit SHA-1. Stimmt sie, steht die Firma als Hersteller da und der Warnhinweis fällt weg. Sonst steht dabei, woran es liegt. Hat der Aussteller das Zertifikat zurückgezogen, gilt sie nicht mehr, außer ein Zeitstempel belegt, dass sie älter ist (siehe „Zurückgezogene Zertifikate“). Ist das nicht herauszufinden, steht die Firma trotzdem da. Programme, die nur ein Stammzertifikat von Microsoft bestätigt, bleiben unbekannt, denn die Liste kommt von Mozilla.
 - **Taskleiste (gebaut, `desktop/bar.rs`):** Sie liegt unten, oben, links oder rechts. Start und Programme stehen getrennt, zusammen in der Mitte oder zusammen am Anfang. Sie kann sich ausblenden, bis die Maus den Rand berührt. Umstellen lässt sich alles per Rechtsklick und in den Einstellungen unter „Taskleiste“ (`ms-settings:taskbar`). Der Kernel bekommt es mit `NyuSetOption` (`OPTION_BAR`), und die Wörter 20 bis 23 von `NtUserGetDesktopInfo` nennen Arbeitsfläche und Aussehen. Vergrößerte Fenster, Menüs, Dialoge und `SPI_GETWORKAREA` richten sich danach. Ein Rechtsklick ändert es zuerst im Kernel, danach merkt es sich `Einstellungen.exe /merken` für den Benutzer.
 - **Rückmeldung beim Öffnen (gebaut, `desktop/launch.rs`, Entwurf freigegeben am 29.12.2026):** Wer ein Programm öffnet, sieht sofort sein Symbol in Leiste oder Dock. Es hüpft, darunter läuft ein bunter Strich, und am Zeiger dreht sich kurz das Ladezeichen. Nach fünf Sekunden steht darüber „… startet noch …“. Endet es ohne Fenster oder stürzt es ab, schüttelt es sich, und der Grund steht darüber. Hat ein Programm nie ein Fenster, geht das Symbol nach 30 Sekunden. Es zählt auch, was ein Starter selbst startet. Bei „Weniger Bewegung“ steht nur ein blasser bunter Strich da, das Hüpfen allein schaltet `DOCK_HOPS` ab.
+- **Kein Programm verschwindet still (Mini, 01.01.2027: „Das soll nicht möglich sein“, gebaut in `process.rs`, `Process::surprise`):** Beendet sich ein Programm mit einem Fehler, ohne dass der Benutzer es wollte, kommt immer eine Mitteilung mit Name und Fehlernummer, ein Klick zeigt das Protokoll. Kam nie ein Fenster, heißt sie „ist nicht gestartet“, war eins offen, „wurde unerwartet beendet“. Das gilt auch für Programme mit Fenstern, die aus der Eingabezeile gestartet wurden, und für solche aus mehreren Prozessen. Still bleibt es, wenn der Benutzer in den letzten 30 Sekunden dort geklickt oder getippt hat, wenn ein anderer das Programm beendet hat und beim Herunterfahren.
+  - **Aus einem anderen Programm heraus:** Startet etwa Steam ein Spiel und endet das mit einem Fehler vor seinem ersten Fenster, kommt die Meldung auch. Nicht gemeldet werden Helfer vom selben Hersteller oder, ohne Angabe, aus demselben Ordner, denn viele enden immer mit einem Ergebnis.
+  - **Offen:** Endet ein Programm mit offenem Fenster und Ergebnis 0, ist das von gewolltem Beenden nicht zu unterscheiden.
 - **Beleuchtung mit OpenRGB (Wunsch vom 30.12.2026):** Tastatur, Maus, Lüfter, RAM und Mainboard leuchten, wie man will, ohne Programm des Herstellers. Grundlage ist [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), laut Projektseite unter GPL 2 oder neuer und damit passend zu unserer Lizenz. Vor dem Übernehmen die Lizenzdatei und die Köpfe der einzelnen Dateien prüfen.
   - **Eingebaut statt Zusatzprogramm:** eine Seite „Beleuchtung“ in den Einstellungen und ein Schalter im Kontrollzentrum. Von selbst übernimmt sie die Akzentfarbe und geht beim Sperren und im Ruhezustand aus, beides abschaltbar. Zuerst kommt ein Entwurf als Bild.
   - **Teil 1, Geräte am USB:** Tastaturen, Mäuse, Lüftersteuerungen und LED-Streifen. Die Gerätesprachen von OpenRGB laufen in einem eigenen Prozess mit wenig Rechten, nicht im Kernel.
@@ -757,8 +760,9 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
 | 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
 | 2 | NanaZip (Mini, 1.1.2027) | noch nicht ausprobiert | Alternative zu 7-Zip, die Mini selbst benutzt. Offen (MIT, Teile von 7-Zip unter LGPL). Kommt als MSIX-Paket, verlangt Windows 10 Version 2004 und zeichnet seine Oberfläche mit XAML Islands, die fehlen noch. Zuerst die ZIP-Fassung ohne Installation und `NanaZipC.exe` in der Konsole, dann das Paket samt Kontextmenü |
-| 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
-| 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
+| 2 | VLC | starts and shows its window (Jan 1, 2027). Not checked yet: playing a film, the pale menu bar | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
+| 2 | Git, Visual Studio Code | Git: `init`, `add`, `commit` and `log` work in the console, Git Bash stops at starting other programs. VS Code: runs as Node, its window closes with result 1 and a message (Jan 1, 2027) | Installer, bei VS Code Electron und das eingebaute Terminal |
+| 2 | Node.js | runs scripts in the console (Jan 1, 2027) | `npm`, network |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
 | 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
 | 3 | FL Studio | noch nicht ausprobiert | ASIO und wenig Verzögerung (Abschnitt 6, Ton), Plugins, Lizenzprüfung |

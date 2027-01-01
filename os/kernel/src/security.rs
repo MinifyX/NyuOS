@@ -966,7 +966,7 @@ fn read_places(address: u64) -> Result<(u16, [u64; 4]), Status> {
 pub fn read_descriptor(address: u64) -> Result<Partial, Status> {
     read_descriptor_for(address, map_file_rights)
 }
-fn read_descriptor_for(address: u64, map: fn(u32) -> u32) -> Result<Partial, Status> {
+pub fn read_descriptor_for(address: u64, map: fn(u32) -> u32) -> Result<Partial, Status> {
     let (control, places) = read_places(address)?;
     let sid = |address: u64| if address == 0 { Ok(None) } else { read_sid(address).map(Some) };
     let has_list = control & HAS_LIST != 0;

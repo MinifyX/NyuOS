@@ -346,6 +346,11 @@ impl File {
         }
         while listing.waiting.is_empty() && !listing.done {
             let found = self.with(|client| client.list(self.file, !listing.begun))?;
+            if !listing.begun {
+                // Not every server sends these two, and some send them in the middle.
+                let info = self.info()?;
+                listing.waiting.extend([1, 2].map(|count| Found { name: [u16::from(b'.'); 2][..count].into(), info }));
+            }
             (listing.begun, listing.done) = (true, found.is_empty());
             let dots = |name: &[u16]| name.iter().all(|&unit| unit == b'.'.into()) && name.len() < 3;
             listing.waiting.extend(found.into_iter().filter(|found| !dots(&found.name)));

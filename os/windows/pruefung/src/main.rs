@@ -28,6 +28,9 @@ mod usual;
 mod regions;
 #[allow(clashing_extern_declarations)]
 mod lettering;
+mod rarer;
+mod native;
+mod reach;
 #[allow(clashing_extern_declarations)]
 mod pictures;
 #[allow(clashing_extern_declarations)]
@@ -501,6 +504,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
             same(&honest::run(), include_str!("honest.txt"));
+            same(&rarer::run(), include_str!("rarer.txt"));
+            same(&native::run(), include_str!("native.txt"));
+            same(&reach::run(), include_str!("reach.txt"));
             same(&crowd::run(), include_str!("crowd.txt"));
             same(&codecs::run(), include_str!("codecs.txt"));
             same(&dotnet::run(), include_str!("dotnet.txt"));
@@ -539,6 +545,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "reste-zeigen" => crate::print(remains::run()),
         "objekte-zeigen" => crate::print(objects::run()),
         "bilder-zeigen" => crate::print(pictures::run()),
+        "seltenes-zeigen" => crate::print(rarer::run()),
+        "unten-zeigen" => crate::print(native::run()),
         "schrift-zeigen" => crate::print(lettering::run()),
         "bereiche-zeigen" => crate::print(regions::run()),
         "zertifikate-zeigen" => crate::print(certs::run()),
@@ -817,6 +825,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         }
         "eingabe" => crt::echo(),
         "tasten" => crt::keys(),
+        "einzeln" => crt::strokes(),
         _ => {
             say!("Unbekannt: {line}");
             return 1;
@@ -1011,7 +1020,9 @@ unsafe fn texts() {
     // Bibliotheken
     let kernel32 = GetModuleHandleA(c"KERNEL32".as_ptr().cast());
     assert!(kernel32 != 0 && kernel32 == LoadLibraryA(c"kernel32.dll".as_ptr().cast()));
-    assert!(LoadLibraryA(c"api-ms-win-core-file-l1-1-0.dll".as_ptr().cast()) == kernel32);
+    // Dahinter steckt wie bei Windows die `kernelbase`.
+    let base = GetModuleHandleA(c"kernelbase.dll".as_ptr().cast());
+    assert!(base != 0 && base != kernel32 && LoadLibraryA(c"api-ms-win-core-file-l1-1-0.dll".as_ptr().cast()) == base);
     let own = GetProcAddress(kernel32, c"GetLastError".as_ptr().cast());
     assert!(own == GetLastError as *const () as u64 || own != 0);
     let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());

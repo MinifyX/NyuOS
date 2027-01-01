@@ -181,6 +181,12 @@ pub unsafe extern "system" fn CertEnumCertificatesInStore(store: u64, last: *mut
         }
     }
 }
+/// Listen gesperrter Zertifikate liegen in keinem Speicher. Ob eines gesperrt ist, fragen wir beim Aussteller.
+#[bridge::export]
+pub unsafe extern "system" fn CertEnumCRLsInStore(store: u64, _last: u64) -> u64 {
+    fail(if Store::of(store).is_some() { NOT_FOUND } else { INVALID });
+    0
+}
 #[bridge::export]
 pub unsafe extern "system" fn CertAddEncodedCertificateToStore(store: u64, _encoding: u32, encoded: *const u8, size: u32, how: u32, result: *mut u64) -> i32 {
     let bytes = core::slice::from_raw_parts(encoded, size as usize);

@@ -19,6 +19,9 @@ macro_rules! calls {
                 buffer: *const u8, length: u32, offset: u64, key: u64) -> $crate::Status;
             pub fn NtAllocateVirtualMemory(process: u64, base: *mut u64, zero_bits: u64, size: *mut u64,
                 kind: u32, protection: u32) -> $crate::Status;
+            /// Mit Wünschen, wo der Speicher liegen soll
+            pub fn NtAllocateVirtualMemoryEx(process: u64, base: *mut u64, size: *mut u64, kind: u32, protection: u32,
+                wishes: *const $crate::Wish, count: u32) -> $crate::Status;
             pub fn NtFreeVirtualMemory(process: u64, base: *mut u64, size: *mut u64, kind: u32) -> $crate::Status;
             pub fn NtProtectVirtualMemory(process: u64, base: *mut u64, size: *mut u64, new: u32,
                 old: *mut u32) -> $crate::Status;
@@ -217,8 +220,11 @@ macro_rules! calls {
             /// oder 3 (dazu die Umschalttaste). `CANCELLED` bei Strg+C.
             pub fn NyuReadConsole(handle: u64, order: *const [u32; 2], buffer: *mut u8, length: u32, result: *mut [u32; 2]) -> $crate::Status;
             /// Stellt die Konsole für dieses Programm ein, siehe `console`. Mit seinem Ende gilt wieder das Übliche.
-            /// `output` 0 für die Eingabe, 1 für die Ausgabe. `state`: Einstellung, Spalten, Zeilen, Schreibstelle
-            pub fn NyuControlConsole(handle: u64, output: u32, mode: u32, state: *mut [u32; 5]) -> $crate::Status;
+            /// `output` 0 für die Eingabe, 1 für die Ausgabe. `state`: Einstellung, Spalten, Zeilen, Schreibstelle (zwei), ob sie zu sehen ist
+            pub fn NyuControlConsole(handle: u64, output: u32, mode: u32, state: *mut [u32; 6]) -> $crate::Status;
+            /// Getippte Tasten einzeln, siehe `console::KEYS_…`, höchstens 256 auf einmal. `result`: wie viele es sind und wie viele danach noch
+            /// warten. Auf das Handle der Eingabe kann man auch warten. `ACCESS_DENIED`: Die Eingabe gehört gerade nicht diesem Programm.
+            pub fn NyuConsoleKeys(handle: u64, action: u32, records: *mut $crate::console::KeyRecord, count: u32, result: *mut [u32; 2]) -> $crate::Status;
             /// Benennt den Tab der Konsole. Das darf nur, wer dort gerade lesen dürfte.
             pub fn NyuSetConsoleTitle(title: *const $crate::Text) -> $crate::Status;
             /// Öffnet einen Tab der Konsole in diesem Ordner, mit den gewöhnlichen Rechten des Benutzers. Nur für das Programm im
@@ -397,6 +403,20 @@ macro_rules! calls {
             pub fn NtSetInformationJobObject(job: u64, class: u32, buffer: *const u8, length: u32) -> $crate::Status;
             pub fn NtReleaseMutant(mutant: u64, previous: *mut i32) -> $crate::Status;
             pub fn NtOpenEvent(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            /// Ordner für Namen von Objekten, unter `SHARED_NAMES`. Es gibt ihn, solange jemand ein Handle hat.
+            pub fn NtCreateDirectoryObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            pub fn NtOpenDirectoryObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            /// Je Eintrag Name und Art als UNICODE_STRING, dahinter ein leerer und dann die Texte. `context` zählt mit.
+            pub fn NtQueryDirectoryObject(folder: u64, buffer: *mut u8, length: u32, single: u8, restart: u8, context: *mut u32, needed: *mut u32) -> $crate::Status;
+            /// Ein Name, hinter dem nur ein Text steckt. Der Kernel folgt ihm nirgends.
+            pub fn NtCreateSymbolicLinkObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes, target: *const $crate::Text) -> $crate::Status;
+            pub fn NtOpenSymbolicLinkObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            pub fn NtQuerySymbolicLinkObject(link: u64, target: *mut $crate::Text, needed: *mut u32) -> $crate::Status;
+            /// Den Stand eines Objekts, ohne zu warten. Nur Klasse 0: Art und Stand, Stand und Grenze, Stand und zwei Schalter, Restzeit und Schalter
+            pub fn NtQueryEvent(event: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQuerySemaphore(semaphore: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQueryMutant(mutant: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQueryTimer(timer: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
             /// `kind`: 0 bleibt abgelaufen, bis ihn jemand neu stellt, 1 weckt genau einen.
             pub fn NtCreateTimer(handle: *mut u64, access: u32, attributes: *const $crate::Attributes, kind: u32) -> $crate::Status;
             pub fn NtOpenTimer(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
@@ -416,6 +436,8 @@ macro_rules! calls {
                 -> $crate::Status;
             pub fn NtMapViewOfSection(section: u64, process: u64, base: *mut u64, zero_bits: u64, commit: u64,
                 offset: *mut u64, size: *mut u64, inherit: u32, kind: u32, protection: u32) -> $crate::Status;
+            pub fn NtMapViewOfSectionEx(section: u64, process: u64, base: *mut u64, offset: *mut u64, size: *mut u64, kind: u32,
+                protection: u32, wishes: *const $crate::Wish, count: u32) -> $crate::Status;
             /// Nur Klasse 0: Adresse (immer 0), Art als `SEC_…`, Größe
             pub fn NtQuerySection(section: u64, class: u32, target: *mut [u64; 3], length: u64, needed: *mut u64) -> $crate::Status;
             pub fn NtUnmapViewOfSection(process: u64, address: u64) -> $crate::Status;

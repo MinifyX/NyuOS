@@ -224,6 +224,10 @@ impl File {
     pub fn is_directory(&self) -> bool {
         self.node.directory
     }
+    /// The folder everything on the drive is in
+    pub fn is_top(&self) -> bool {
+        self.node.parent().is_none()
+    }
     pub fn volume(&self) -> &Volume {
         &self.volume
     }
@@ -241,6 +245,10 @@ impl File {
             let entry = tree.open_node((first, slot.index)).map_or(entry, |node| node.entry());
             visit(name, entry, slot.index)
         })
+    }
+    /// Was `number` für den Eintrag mit dieser Nummer in diesem Ordner meldet
+    pub fn number_of(&self, index: u32) -> u64 {
+        u64::from(self.node.first.load(Relaxed)) << 32 | u64::from(index)
     }
     /// Alle Einträge, bis `visit` mit `true` aufhören will.
     pub fn list(&self, mut visit: impl FnMut(&Name, Entry) -> bool) -> Result<(), Status> {

@@ -2,15 +2,15 @@
 //! Tasten für die Konsole. Meist gehören sie zu einer Zeile, die der Kernel selbst bearbeitet. Ein Programm wie `ssh` oder ein
 //! Editor kann sie auch einzeln lesen, dann kommen Pfeile und Ähnliches als Steuerfolgen an, wie bei Windows und `xterm`.
 use super::console_char;
-use crate::{clipboard, input, keyboard::{Key, Keyboard}};
+use crate::{clipboard, input::{self, Stroke}, keyboard::{Key, Keyboard}};
 use alloc::{format, string::String};
-use nt::console::KEYS_AS_TEXT;
+use nt::console::{KEYS_AS_TEXT, LINES};
 
 /// Strg+J, damit es sich von der Eingabetaste unterscheidet
 const LINE_FEED: char = '\u{fdde}';
 /// Erste Zeile der Zwischenablage
-const PASTE: char = '\u{fddf}';
-const MOST: usize = 1024;
+pub const PASTE: char = '\u{fddf}';
+pub const MOST: usize = 1024;
 
 /// Kein Zeichen, sondern eine Taste, die etwas tut
 pub fn is_command(c: char) -> bool {
@@ -20,12 +20,46 @@ pub fn is_command(c: char) -> bool {
 pub fn press(key: &Key, keyboard: &Keyboard, other: bool) {
     let tab = input::front();
     let Some(mode) = tab.single() else { return console_char(key, keyboard).into_iter().for_each(|c| tab.type_char(c)) };
-    let mut text = String::new();
-    write(key, keyboard, mode & KEYS_AS_TEXT != 0, other, &mut text);
-    if text.chars().count() == 1 {
-        return text.chars().for_each(|c| tab.type_char(c));
+    let written = match key.code {
+        0x0d if !keyboard.control => Some('\r'),
+        _ => key.c,
+    };
+    let stroke = Stroke { code: key.code, scan: key.scan, down: key.down, held: keyboard.held(key), c: written.unwrap_or('\0') };
+    if mode & LINES != 0 {
+        return tab.type_key(console_char(key, keyboard), stroke);
     }
-    tab.type_text(&text);
+    let (sequences, mut text) = (mode & KEYS_AS_TEXT != 0, String::new());
+    write(key, keyboard, sequences, other, &mut text);
+    let mut all = text.chars();
+    match (all.next(), all.next()) {
+        // Loslassen und Umschalttasten sieht nur, wer Tasten einzeln holt.
+        (None, _) if sequences => {}
+        (c, None) => tab.type_key(c, stroke),
+        _ => tab.type_text(&text),
+    }
+}
+/// Zu welcher Taste ein Zeichen gehört, das ohne sie ankam, und was dabei gehalten wird. 0: keine bestimmte
+pub fn code_of(c: char) -> (u8, u32) {
+    const CONTROL: u32 = 8;
+    match c {
+        super::EARLIER => (0x26, 0),
+        super::LATER => (0x28, 0),
+        super::LEFT => (0x25, 0),
+        super::WORD_LEFT => (0x25, CONTROL),
+        super::RIGHT => (0x27, 0),
+        super::WORD_RIGHT => (0x27, CONTROL),
+        super::HOME => (0x24, 0),
+        super::END => (0x23, 0),
+        super::DELETE => (0x2e, 0),
+        '\n' | '\r' => (0x0d, 0),
+        '\u{8}' | '\u{7f}' => (0x08, 0),
+        '\t' => (0x09, 0),
+        '\u{1b}' => (0x1b, 0),
+        ' ' => (0x20, 0),
+        '\u{1}'..='\u{1a}' => (c as u8 + 0x40, CONTROL),
+        c if c.is_ascii_alphanumeric() => (c.to_ascii_uppercase() as u8, 0),
+        _ => (0, 0),
+    }
 }
 /// Was eine einzelne Taste schreibt
 fn write(key: &Key, keyboard: &Keyboard, sequences: bool, other: bool, to: &mut String) {
