@@ -127,7 +127,7 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | Intel-Netzwerkkarten mit Kabel | Eigener Treiber nach den Datenblättern |
 | SSD (NVMe, AHCI), USB, Tastatur, Maus | Eigene Treiber nach offenen Standards |
 | Sound | Eigener Treiber für HD Audio, Sonderfälle später |
-| Grafik | Linux-Treiber über Übersetzungsschicht portieren, zuerst AMD oder Intel, Nvidia später |
+| Grafik | Zuerst Nvidia ab der RTX-20-Reihe (Mini, 1.1.2027), danach AMD und Intel. Wie, steht unter „RTX 2060 and 2070 first“ |
 | Netzwerkkarten von Realtek und Broadcom mit Kabel | Eigene Treiber wie bei Intel, die Linux-Treiber als Vorlage (Schritt 8.4) |
 | WLAN | Linux-Treiber portieren |
 | Bluetooth | Eigener Treiber nach dem offenen Standard, über USB. Je Hersteller nur das Laden der Firmware. Der Rest läuft getrennt vom Kernel (Abschnitt 12, „Bluetooth“) |
@@ -313,6 +313,26 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 - **Ein zweiter Test** findet Texte ohne Übersetzung und solche, bei denen ein Platzhalter fehlt. Neue Texte kommen danach nur noch mit Übersetzung nach `main`.
 - **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
 
+
+**RTX 2060 and 2070 first (Mini, 1 January 2027).** Mini: „wir brauchen btw definitiv unterstützung für RTX2070 und RTX2060 grafikkarte wenn nicht sogar mehr obviously“ and „habe halt auch ne 2070 und ne 2060 zum testen zuhause“. These are the first real cards NyuOS gets a driver for, as part of L8. Both use the same chip, TU106, so one driver covers both, and the same way leads to every newer card from Nvidia.
+
+| No. | Step | What you get |
+|---|---|---|
+| NV1 | Recognize the card, read its name, memory and temperature sensor as far as possible. Reading only | the system monitor and "About this system" name the card. Shows that we can talk to it |
+| NV2 | Load the card's firmware (GSP) and exchange messages with it | the foundation for everything else |
+| NV3 | Memory and page tables of the card, its queues, copying | windows and pictures move without the CPU |
+| NV4 | Screens: resolution, refresh rate, several monitors | today only what the firmware of the PC set up at startup |
+| NV5 | Vulkan with NVK from Mesa, as a user-mode library | Blender, Vulkan games |
+| NV6 | DXVK on top of it, later vkd3d-proton, OpenGL through Zink | Direct3D 9 to 11, then 12 |
+| NV7 | Newer cards: RTX 30, 40 and 50, GTX 16 | needs someone with such a card to test |
+| NV8 | Find out whether Nvidia's own user-mode part for Linux runs unmodified on top of our kernel part | would bring CUDA, NVENC and perhaps DLSS. Needs Linux programs on NyuOS first, and its license has to be checked |
+
+- **What to build on:** [Nvidia's open kernel modules](https://github.com/NVIDIA/open-gpu-kernel-modules) (MIT) cover every card from Turing on and list both of ours. [NVK](https://docs.mesa3d.org/drivers/nvk.html) (MIT) is a conformant Vulkan 1.4 driver for them
+- **[Nova](https://docs.kernel.org/gpu/nova/index.html)** in Linux is written in Rust for the same cards, but it is unfinished and GPL 2 only. We read how it works and take no code, NyuOS stays "GPL 2 or later"
+- **The firmware comes from Nvidia,** is not open and stays out of the repo. [Its license](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/LICENSES/LICENCE.nvidia) allows passing it on unchanged, with the license text, for operating systems under an open-source license, and NyuOS is one. So it can come with NyuOS or be fetched when such a card is found. Its interface changes from version to version, so NyuOS sticks to one version
+- **Nothing may break the card.** NV1 only reads. No changes to clock, voltage, fan or the card's own BIOS. If the driver fails, the picture from the PC's firmware stays
+- **Nvidia's own Windows driver, unmodified (asked by Mini, 1 January 2027):** not planned. A large part of it runs inside the Windows kernel and expects its driver interface and its graphics core (WDDM). We would have to rebuild both, and then closed code would run in our kernel with full access, which is what we want to spare anti-cheats too. CUDA, DLSS and NVENC are in Nvidia's closed part, so they are not there at first. NV8 is the way that keeps the closed part out of the kernel
+- **Testing:** on Mini's two cards in a real PC, because QEMU on Windows cannot pass a card through
 
 **Wallpapers you can take with you (Mini, 1 January 2027).** Mini: „wär es eigentlich möglich seine wallpaper engine sachen direkt auf NyuOS als wallpaper zu importieren?“ and „Außerdem kann man seine wallpaper creations aktuell noch nicht exportieren und wieder importieren“.
 
