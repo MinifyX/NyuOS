@@ -616,6 +616,10 @@ impl Process {
 
         let trace = trace::for_program(plan.trace.as_ref(), plan.file, plan.path, plan.command_line, &plan.token);
         let id = Id::new();
+        // On Windows the console itself knows whether it understands sequences, so whoever is started in there finds it the same way.
+        // `ls` in Git Bash relies on that for its colors.
+        let output = scheduler::program().filter(|maker| maker.process.tab.as_ref().zip(plan.tab.as_ref()).is_some_and(|(own, new)| Arc::ptr_eq(own, new)))
+            .map_or(nt::console::USUAL_OUTPUT, |maker| maker.process.console[1].load(Relaxed));
         let process = Arc::new(Process {
             id: id.0,
             _id: id,
@@ -648,7 +652,7 @@ impl Process {
             guard: SpinLock::new(None),
             chosen: plan.chosen,
             fault: Mutex::new(None),
-            console: [nt::console::USUAL_INPUT, nt::console::USUAL_OUTPUT].map(AtomicU32::new),
+            console: [nt::console::USUAL_INPUT, output].map(AtomicU32::new),
             trace: Mutex::new(trace),
             member: Mutex::new(job::Member::default()),
             rules: Rules::new(plan.rules),
@@ -1146,6 +1150,10 @@ impl Thread {
             self.note_lowest(space)?;
         }
         Ok(true)
+    }
+    /// Where it was told to begin
+    pub fn begins_at(&self) -> u64 {
+        self.entry
     }
     fn note_lowest(&self, space: &mut Space) -> Result<(), Status> {
         self.note_limit(space, self.lowest.load(Relaxed))

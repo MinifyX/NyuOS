@@ -843,6 +843,8 @@ pub const PROCESS_TIMES: u32 = 4;
 /// So weit hinter dem TEB liegt bei 32-Bit-Programmen der, den sie selbst kennen.
 pub const BLOCK_32: u64 = 0x2000;
 pub const THREAD_BASIC_INFORMATION: u32 = 0;
+/// Where it began. Needs the full right to ask.
+pub const THREAD_START: u32 = 9;
 /// Beginn, Ende, Zeit im Kernel und im Programm, wie bei `PROCESS_TIMES`
 pub const THREAD_TIMES: u32 = 1;
 /// Verbrauchte Takte: zusammen und die auf dem jetzigen Kern, beide je 64 Bit

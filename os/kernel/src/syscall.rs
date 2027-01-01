@@ -877,6 +877,14 @@ impl Call<'_> {
                     let state = registers::read(&thread, Arc::ptr_eq(&thread, &self.thread).then_some(self.frame))?;
                     return self.hand_over(&state, buffer, length as u32, needed);
                 }
+                if class as u32 == THREAD_START {
+                    let start = self.get_thread(handle, THREAD_QUERY_INFORMATION)?.begins_at().to_le_bytes();
+                    let word = self.word();
+                    if u64::from(length as u32) != word {
+                        return Err(Status::INFO_LENGTH_MISMATCH);
+                    }
+                    return self.hand_over(&start[..word as usize], buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }

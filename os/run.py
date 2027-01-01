@@ -38,6 +38,9 @@ LATER = ["Test Effekte: OK", "Test Rechte-Abfrage: OK", "Test Taskleiste: OK", "
 NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK\n", "Vertrauenslisten: OK\n", "Server: OK\n", "Von außen: OK\n", "\nnetz: OK\n", "netz-server: OK\n", "netz-widerruf: OK\n"]
 # Netzwerkkarten, die QEMU nachbildet
 CARDS = {"netz": "virtio-net-pci,disable-legacy=on", "netz-82574": "e1000e", "netz-82576": "igb"}
+# These would take too long in one VM. "-1" does the first part on the same hardware, without anybody typing afterwards.
+HALVED = {*CARDS, "kuerzel", "karte-allein", "3-gb-speicher"}
+FIRST = [OK, "Test Seiten: OK", "Test Heap: OK", "Test Threads: OK", "Test Fenster: OK", "Test Sperrbild: OK"]
 TESTS = {
     "normal": [OK, "Test Tastenkürzel: OK", "Test Seiten: OK", "Test Heap: OK", "Test Uhr: OK", "Test Echtzeit: OK",
                "Test Threads: OK", "Tastatur: bereit", "Maus: bereit", "Test Fenster: OK", "Test Sperrbild: OK"],
@@ -60,7 +63,7 @@ TESTS = {
     "erkennen-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     "vorlage-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     # Tauscht zwei Tastenkürzel, belegt eine freie Taste mit einem Programm und probiert beides aus.
-    "kuerzel": [OK, "Unbekannt: pruefung"],
+    "kuerzel": [OK, "Unbekannt: pruefung", *LATER],
     # Stellt auf die Vorlage „macOS“ um. Danach kopiert ⌘C in „Dateien“, und in der Konsole bricht es nichts ab.
     "vorlage": [OK, "echo mac\nmac\n", "echo NyuOS\nNyuOS\n", *LATER],
     # Wer schon während des Starts tippt, darf Tastatur und Maus nicht lahmlegen.
@@ -140,7 +143,8 @@ TESTS = {
     "neustart": [OK, "PC startet neu"],
     # Vier CPU-Kerne arbeiten gleichzeitig am selben Speicher und an denselben Sperren.
     "kerne": [OK, "CPU-Kerne: 4 von 4\n", "Test Kerne: OK"],
-    "3-gb-speicher": [OK, "Test Seiten: OK", "Test Heap: OK", "Test Threads: OK"],
+    "3-gb-speicher": [OK, *LATER],
+    **{f"{name}-1": FIRST for name in sorted(HALVED)},
     "panic": [CRASH, "absichtlicher Test"],
     "panikthread": [CRASH, "mitten im Betrieb"],
     "bildkaputt": [CRASH, "ohne Bildschirm"],
@@ -187,7 +191,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, *(f"{name}-1" for name in HALVED - {"3-gb-speicher"}), "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -1601,13 +1605,14 @@ def run_test(boot, name, broken_sector):
         other.bind(("127.0.0.1", 0))
         viewer, viewer2 = probe.getsockname()[1], other.getsockname()[1]
     net = None
-    if name in CARDS or name == "agenten" or name.startswith(("freigaben", "verbinden")):
+    hardware = name.removesuffix("-1") if name.removesuffix("-1") in HALVED else name
+    if hardware in CARDS or name == "agenten" or name.startswith(("freigaben", "verbinden")):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
-            net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
+            net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(hardware, CARDS["netz"]))
     vm = subprocess.Popen(
         command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
-                "-fw_cfg", f"name=opt/os/test,string={'normal-1' if name == 'normal' else name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1', 'fruehtippen', 'fruehtippen-1', 'normal-2', 'tastatur', 'tastatur-1') else 'normal'}",
+                "-fw_cfg", f"name=opt/os/test,string={'normal-1' if name == 'normal' or name != hardware else 'normal-2' if name in HALVED else name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1', 'fruehtippen', 'fruehtippen-1', 'normal-2', 'tastatur', 'tastatur-1') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
                   if name in WITH_DISK else []),
@@ -1621,13 +1626,13 @@ def run_test(boot, name, broken_sector):
                 *(["-vnc", f"127.0.0.1:{viewer - 5900}", *second_screen(viewer2)] if name == "grafikkarte" else []),
                 *(display(folder, 1280, 800, card=True) if name == "grafikkarte" else []),
                 *(display(folder, 1280, 800, card=True, three=True) if name == "karte-3d" else []),
-                *(["-vga", "none", "-device", "virtio-gpu-pci"] if name == "karte-allein" else []),
+                *(["-vga", "none", "-device", "virtio-gpu-pci"] if hardware == "karte-allein" else []),
                 *(["-device", "qemu-xhci"] if name.startswith("erkennen") else []),
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
                 *(sound_card("none") if name.startswith("zufall") else []),
                 *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
                 # Vom USB-Stick liegt das ganze Laufwerk C: im Arbeitsspeicher, dort zählt jedes mitgelieferte Programm mit.
-                memory="3G" if name == "3-gb-speicher" else "384M" if name == "usb" else "256M"), cwd=ROOT)
+                memory="3G" if hardware == "3-gb-speicher" else "384M" if name == "usb" else "256M"), cwd=ROOT)
     full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:

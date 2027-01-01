@@ -22,6 +22,11 @@ extern "system" {
     fn GetCurrentThread() -> u64;
     fn ResumeThread(thread: u64) -> u32;
 }
+#[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn NtQueryInformationThread(thread: nt::Word, class: u32, buffer: *mut nt::Word, length: u32, needed: *mut u32) -> u32;
+}
 const NONE: u64 = u64::MAX;
 const NAMES: u32 = 3;
 const CONTENT: u32 = 0x18;
@@ -244,6 +249,10 @@ unsafe fn calls() {
     assert!(ResumeThread(early) == 1 && WaitForSingleObject(early, 5000) == 0);
     assert!(GetExitCodeThread(early, &mut code) == 1 && code == 62 && CloseHandle(early) == 1);
     let early = CreateThread(0, 0, hurries, 5, SUSPENDED, &mut id);
+    // Git Bash only does that if the system names the same start.
+    let (mut start, mut needed, size) = (0, 0, size_of::<nt::Word>() as u32);
+    assert!(NtQueryInformationThread(early as nt::Word, 9, &mut start, size, &mut needed) == 0 && start as usize == hurries as *const () as usize && needed == size);
+    assert!(NtQueryInformationThread(early as nt::Word, 9, &mut start, size - 1, &mut needed) == 0xc000_0004);
     assert!(QueueUserAPC(swap, early, hurries as *const () as u64) == 1 && ResumeThread(early) == 1 && WaitForSingleObject(early, 5000) == 0);
     assert!(GetExitCodeThread(early, &mut code) == 1 && code == 105 && CloseHandle(early) == 1);
     let event = CreateEventA(0, 0, 0, core::ptr::null());
