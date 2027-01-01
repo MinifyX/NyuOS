@@ -65,7 +65,7 @@ pub fn save(path: &str, all: &Parcel) -> Result<(), &'static str> {
     }
     if write(path, &file, true) { Ok(()) } else { Err("Dort ließ sich die Datei nicht speichern.") }
 }
-fn write(path: &str, bytes: &[u8], over: bool) -> bool {
+pub fn write(path: &str, bytes: &[u8], over: bool) -> bool {
     unsafe {
         // CREATE_ALWAYS, CREATE_NEW
         let file = CreateFileW(wide(path).as_ptr(), 0x4000_0000, 0, 0, if over { 2 } else { 1 }, 0x80, 0);

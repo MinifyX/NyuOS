@@ -2795,12 +2795,16 @@ fn check() -> Result<(), String> {
 /// Out and in again on every screen: everything has to look as before, also with an own picture and with five that follow the sun, and
 /// nothing may stay behind when it is thrown away.
 fn check_parcel(editor: &mut Editor) -> Result<(), String> {
+    /// 32 x 18, all blue. A photo would only take longer.
+    const SMALL: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x20\x00\x00\x00\x12\x08\x02\x00\x00\x00\xb5\xaa\x4b\
+        \x05\x00\x00\x00\x1f\x49\x44\x41\x54\x78\xda\x63\xd0\x88\x5a\x40\x53\xc4\x30\x6a\xc1\xa8\x05\xa3\x16\x8c\x5a\x30\x6a\xc1\xa8\x05\
+        \xf4\xb0\x00\x00\x9b\xa2\x8c\x9f\xd9\xa4\x52\x07\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
     let path = format!(r"{}\pruefung{}", unsafe { crate::places::pictures() }, parcel::ENDING);
     let photo = r"C:\Windows\Bilder\Brouwersdam, Zeeland\tag.jpg";
     let home = wallpaper::make_own_folder().ok_or("Ordner „Wallpaper“ fehlt")?;
-    let own = format!(r"{home}\pruefung.jpg");
-    if unsafe { client::kernel32::CopyFileW(wide(photo).as_ptr(), wide(&own).as_ptr(), 0) } == 0 {
-        return Err("Kopie vom Bild".into());
+    let own = format!(r"{home}\pruefung.png");
+    if !parcel::write(&own, SMALL, true) {
+        return Err("Eigenes Bild".into());
     }
     let there = |path: &str| unsafe { client::kernel32::GetFileAttributesW(wide(path).as_ptr()) } != u32::MAX;
     let start = editor.draft.clone();
@@ -2843,13 +2847,12 @@ fn check_parcel(editor: &mut Editor) -> Result<(), String> {
     }
     // Five of a kind, in a folder with a name nobody should be able to choose
     let mut five = parcel::pack(&start.lock, ON_LOGIN, RINGS[0].key, None)?;
-    let file = wallpaper::read_file(photo).ok_or("Bild")?;
     five.pictures = Default::default();
-    five.pictures[grafik::parcel::SERIES..].fill(Some(grafik::parcel::Picture { name: r"..\..\Ort:1".into(), source: grafik::parcel::Source::File(file) }));
+    five.pictures[grafik::parcel::SERIES..].fill(Some(grafik::parcel::Picture { name: r"..\..\Ort:1".into(), source: grafik::parcel::Source::File(SMALL.to_vec()) }));
     parcel::save(&path, &five)?;
     editor.import(&path)?;
     let key = editor.key();
-    if key != format!(r"{home}\Ort1\tag.jpg") || wallpaper::Series::of(&key).is_none() {
+    if key != format!(r"{home}\Ort1\tag.png") || wallpaper::Series::of(&key).is_none() {
         return Err(format!("Fünf Bilder liegen falsch: {key}"));
     }
     editor.tidy(&start);
