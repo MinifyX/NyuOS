@@ -776,7 +776,7 @@ fn open_shell(tab: &Arc<Tab>) -> Result<Arc<Process>, Status> {
     let folder = Some(core::mem::take(&mut *tab.folder.lock())).filter(|folder| !folder.is_empty()).unwrap_or_else(|| user.home());
     let token = if tab.admin.load(Relaxed) { rights::for_program(None, &file, "")? } else { user.token() };
     Process::launch(Launch { name: "cmd", path: SHELL, file: &file, arguments: NYU, directory: &folder, token: Arc::new(token),
-        tab: Some(tab.clone()), session: process::new_session(), ends: [const { None::<(Object, u32)> }; 3], chosen: false })
+        tab: Some(tab.clone()), session: process::new_session(), ends: [const { None::<(Object, u32)> }; 3], chosen: false, starter: None })
 }
 static SERVING: AtomicBool = AtomicBool::new(false);
 pub fn is_serving() -> bool {

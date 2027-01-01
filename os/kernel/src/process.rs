@@ -158,7 +158,11 @@ impl Program {
     /// Ohne Datei ist jedes nur mit sich selbst dasselbe.
     #[cfg(feature = "selftest")]
     pub fn unknown() -> Arc<Self> {
-        Arc::new(Program { file: None, path: Box::default(), token: Arc::new(Token::user()), seat: 1000, sight: Sight::default() })
+        Self::at("")
+    }
+    #[cfg(feature = "selftest")]
+    pub fn at(path: &str) -> Arc<Self> {
+        Arc::new(Program { file: None, path: path.encode_utf16().collect(), token: Arc::new(Token::user()), seat: 1000, sight: Sight::default() })
     }
 }
 
@@ -302,6 +306,8 @@ pub struct Launch<'a> {
     pub ends: [Option<(Object, u32)>; 3],
     /// Siehe `Process::chosen`
     pub chosen: bool,
+    /// Aus welchem Programm heraus
+    pub starter: Option<Arc<Program>>,
 }
 
 /// Alles, woraus ein Prozess entsteht. Texte ohne 0 am Ende.
@@ -411,7 +417,7 @@ impl Process {
         -> Result<Arc<Process>, Status> {
         let path = &format!(r"C:\Programme\{name}.exe");
         Self::launch(Launch { name, path, file, arguments, directory: r"C:\Benutzer\Nutzer", token: Arc::new(token),
-            tab: None, session: new_session(), ends: [None, None, None], chosen: false })
+            tab: None, session: new_session(), ends: [None, None, None], chosen: false, starter: None })
     }
 
     /// Startet ein Programm für den Benutzer.
@@ -421,7 +427,7 @@ impl Process {
         Ok(thread.process.clone())
     }
     /// Dasselbe, aber es läuft erst nach `resume` los.
-    pub fn prepare(Launch { name, path, file, arguments, directory, token, tab, session, ends, chosen }: Launch) -> Result<Arc<Thread>, Status> {
+    pub fn prepare(Launch { name, path, file, arguments, directory, token, tab, session, ends, chosen, starter }: Launch) -> Result<Arc<Thread>, Status> {
         check_memory()?;
         let mut handles = Handles::new();
         // Wie bei Windows vererbbar, damit ein gestartetes Programm sie übernehmen kann, auch die der Konsole
@@ -464,7 +470,7 @@ impl Process {
             session,
             tab: tab.clone(),
             chosen,
-            starter: None,
+            starter,
         })?;
         if let Some(tab) = tab {
             // Vor dem ersten Befehl, sonst sähe ein schnelles Programm das Ende der Eingabe.

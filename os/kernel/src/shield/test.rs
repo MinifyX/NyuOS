@@ -25,7 +25,7 @@ fn start_as(path: &str, arguments: &str, token: Token) -> Result<Arc<Process>, S
     let name = path.rsplit('\\').next().unwrap().trim_end_matches(".exe");
     let file = open(path)?;
     Process::launch(Launch { name, path, file: &file, arguments, directory: r"C:\Benutzer\Nutzer", token: Arc::new(token), tab: None, session: process::new_session(),
-        ends: [None, None, None], chosen: false })
+        ends: [None, None, None], chosen: false, starter: None })
 }
 fn run(path: &str, arguments: &str, token: Token) {
     let process = start_as(path, arguments, token).unwrap_or_else(|status| panic!("{path} {arguments}: {}", status.text()));

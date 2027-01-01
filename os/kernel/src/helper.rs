@@ -17,7 +17,7 @@ pub fn run(name: &str, input: &[u8], token: Token, patience: u64, room: u32, onl
     let ([from, order], [result, into]) = (pipe::pair(room, SYSTEM_PROCESS)?, pipe::pair(room, SYSTEM_PROCESS)?);
     let ends = [Some((Object::Pipe(Arc::new(from)), FILE_READ_DATA)), Some((Object::Pipe(Arc::new(into)), FILE_WRITE_DATA)), None];
     let process = Process::launch(Launch { name, path: &place, file: &file, arguments: "", directory: r"C:\Windows\System32", token: Arc::new(token), tab: None,
-        session: process::new_session(), ends, chosen: false })?;
+        session: process::new_session(), ends, chosen: false, starter: None })?;
     // Die Leitung fasst weniger als `room`. Wer erst nach dem Ende läse, wartete auf ein Programm, das auf uns wartet.
     result.set_mode([0, 1])?;
     let (mut all, mut part) = (Vec::new(), vec![0; 4096]);

@@ -69,6 +69,12 @@ impl<'a> Series<'a> {
         self.folder.rsplit('\\').next().unwrap_or(self.folder).into()
     }
 }
+/// Von wem die mitgelieferten Aufnahmen sind, und seine Webseite
+pub const AUTHOR: [&str; 2] = ["Lorin Vinzenz", "https://minifyx.de"];
+pub fn has_author(key: &str) -> bool {
+    const SHIPPED: &str = r"C:\Windows\Bilder\";
+    key.get(..SHIPPED.len()).is_some_and(|start| start.eq_ignore_ascii_case(SHIPPED)) && Series::of(key).is_some()
+}
 /// Welche beiden jetzt dran sind und wie viel vom zweiten zu sehen ist
 pub fn scene() -> (usize, usize, u32) {
     if screen()[27] & SHADE_KEEPS_PICTURE != 0 {

@@ -315,7 +315,7 @@ pub fn start(number: u32, tab: Option<Arc<Tab>>, arguments: &str) -> Result<Arc<
         }
     };
     let started = Process::prepare(Launch { name, path: &rules.program, file: &file, arguments, directory, token, tab,
-        session: process::new_session(), ends: [None, None, None], chosen: false }).and_then(|thread| match now.enter(&thread.process) {
+        session: process::new_session(), ends: [None, None, None], chosen: false, starter: None }).and_then(|thread| match now.enter(&thread.process) {
         Ok(()) => Ok(thread),
         Err(status) => {
             thread.process.terminate(status);
