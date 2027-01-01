@@ -2946,6 +2946,23 @@ Mini wants it optional: „Ich glaube, wenn wir die Sandbox optional machen wür
 | SB3 | Switch for programs, own folder, questions for folders | AppContainer (9.1) |
 | SB4 | Hint when something fails because of it, choice when installing | SB3 |
 
+### Compatibility profiles for programs (Mini, 2 January 2027: „kann man reinmachen auf jeden Fall“)
+
+NyuOS remembers what a Windows program needs in order to run and applies it at the next start by itself. Nothing is built.
+
+- **What a profile can hold:** the Windows version the program is told, scaling, drawing with or without the graphics card, how many processor cores it sees, arguments for the start, and whether the optional sandbox is off for it
+- **By itself:** if a program closes right after the start, the message offers to try a suitable profile. If it works then, NyuOS keeps it. Every change is listed on the page of the program and can be undone one by one
+- **Profiles for known programs** come signed with updates. They name the program by file and maker, not by its name alone. What you set yourself goes first, and nothing about your programs is sent anywhere
+- **The real fix goes first.** A profile is for what is peculiar to one program. A missing function of NyuOS is built, not hidden behind a profile. Each profile of ours says why it exists, and goes once it is no longer needed
+- **Never:** switching off protection without asking, telling a game that it runs on Windows when it checks for cheating, or getting around a licence check
+
+| No. | Step | Depends on |
+|---|---|---|
+| KP1 | Clickable mockup: page of a program, offer in the message | nothing |
+| KP2 | Store profiles per program and apply them at the start | nothing |
+| KP3 | Offer one after a failed start, keep what works | KP2, goes well with the recorder (SR2) |
+| KP4 | Signed list for known programs | signed updates (8.3) |
+
 ### Clips: keep the last minutes (Mini, 2 January 2027)
 
 Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
