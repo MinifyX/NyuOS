@@ -341,7 +341,8 @@ pub unsafe fn strokes() {
     assert!(GetConsoleTitleW(title.as_mut_ptr(), 8) == 7 && String::from_utf16_lossy(&title) == "Tastenp\0");
     // Solange nichts getippt ist, wartet man vergeblich.
     assert!(SetConsoleMode(input, 8) == 1 && WaitForSingleObject(input, 30) == 258);
-    printf(c"Bereit\n".as_ptr());
+    // Wüsste der Übersetzer, dass nur ein fester Text kommt, nähme er `puts`, und das fehlt mit 32 Bit beim Binden.
+    printf(core::hint::black_box(c"Bereit\n".as_ptr()));
     fflush(null_mut());
     let mut last = 0;
     while last != 'q' as u16 {
@@ -373,7 +374,7 @@ pub unsafe fn strokes() {
     // Liegen Gebliebenes darf die Eingabezeile danach nicht ausführen.
     let evil: Vec<_> = "echo falsch> ka.txt\r".encode_utf16().map(|unit| key(1, unit)).collect();
     assert!(WriteConsoleInputW(input, evil.as_ptr(), evil.len() as u32, &mut count) == 1);
-    printf(c"Fertig\n".as_ptr());
+    printf(core::hint::black_box(c"Fertig\n".as_ptr()));
     fflush(null_mut());
 }
 pub unsafe fn echo() {
