@@ -1,0 +1,1147 @@
+# ja: English first, the translation below it. See web/sprachen.py.
+
+NyuOS: an operating system written in Rust that runs Windows programs
+NyuOS：Windowsのプログラムが動く、Rustで書かれたOS
+
+Welcome to NyuOS.
+NyuOSへようこそ。
+
+An operating system that is meant to run your Windows programs directly, later Linux ones too and maybe macOS one day. With its own kernel in Rust, no Linux underneath and no tracking.
+Windowsのプログラムをそのまま動かすことを目指すOSです。いずれはLinux、いつかはmacOSのプログラムも。カーネルはRustで自作し、土台にLinuxはなく、追跡もありません。
+
+<1>It's still early.</1> There is no download yet, but you can build it yourself and start it in a virtual machine.
+<1>まだ始まったばかりです。</1>ダウンロードはまだありませんが、自分でビルドして仮想マシンで起動できます。
+
+Source code on GitHub
+GitHubのソースコード
+
+Build it and try it
+ビルドして試す
+
+All built from scratch
+すべてゼロから自作
+
+Every program here is part of NyuOS, from the kernel to the last pixel. The pictures are real. The user interface is only available in German so far.
+ここにあるプログラムはどれもNyuOSの一部です。カーネルから最後の1ピクセルまで自作で、画像は本物です。画面の表示は今のところドイツ語だけです。
+
+Player
+プレーヤー
+
+Clock
+時計
+
+The player draws its picture live to the music, in eight different styles
+プレーヤーは音楽に合わせてリアルタイムで絵を描きます。スタイルは8種類
+
+And this is the everyday stuff
+そして、毎日使うもの
+
+Desktop, settings, files and whatever else you need.
+デスクトップ、設定、ファイル、そのほか必要なもの。
+
+Lock screen
+ロック画面
+
+A running timer shows up big in the ring. Unlock with a PIN or password.
+動いているタイマーがリングの中に大きく表示されます。PINかパスワードでロックを解除します。
+
+Start menu
+スタートメニュー
+
+Your apps, neatly sorted. Below it you can have a dock or a taskbar.
+アプリがきれいに並びます。下にはドックかタスクバーを置けます。
+
+Search
+検索
+
+Press Start and Space, then just type. Finds apps and files, does maths, converts units and sets timers.
+スタートキーとスペースを押して入力するだけ。アプリやファイルを探し、計算し、単位を変換し、タイマーもセットします。
+
+Files
+ファイル
+
+The file manager, with a home page, tabs and recycle bin. Press Space for a quick look into a picture, a Word file or a spreadsheet without opening a program. Tags like "Invoice" help you find things again, no matter which folder they are in. Your NAS sits in the sidebar too, and when you copy something you see how long it really still takes.
+ホームページ、タブ、ごみ箱を備えたファイルマネージャーです。スペースキーを押すと、プログラムを開かずに画像やWordファイル、表の中身をさっと見られます。「請求書」のようなタグを付ければ、どのフォルダーにあってもすぐ見つかります。NASもサイドバーに表示され、コピー中は本当の残り時間がわかります。
+
+Automations
+オートメーション
+
+Tidies your downloads, backs up your USB stick or watches a website, all by itself.
+ダウンロードの整理、USBメモリのバックアップ、ウェブサイトの見張りを自動で行います。
+
+Disk usage
+ディスク使用量
+
+Shows you which folder eats all the space, and cleans up.
+どのフォルダーが容量を使っているかを表示し、片付けます。
+
+Its own sounds
+オリジナルのサウンド
+
+Every sound is home-made and can be changed, even to your own recording.
+どの音も自作で、自分で録音した音にも変えられます。
+
+Light or dark
+ライトもダークも
+
+It can turn dark in the evening by itself. Browsers and websites join in.
+夜になると自動で暗くできます。ブラウザーやウェブサイトも合わせて切り替わります。
+
+Setup
+初期設定
+
+Done in six short steps
+短い6ステップで完了
+
+System monitor
+システムモニター
+
+Shows what slows your PC down
+PCを遅くしている原因を表示
+
+Services, devices and events
+サービス、デバイス、イベント
+
+Terminal
+ターミナル
+
+With cmd.exe and SSH
+cmd.exeとSSHに対応
+
+Control center
+コントロールセンター
+
+Switches and notifications
+スイッチと通知
+
+Printing
+印刷
+
+Saves documents as a PDF
+文書をPDFとして保存
+
+Wellbeing
+ウェルビーイング
+
+Helps against endless scrolling
+終わらないスクロールを防ぐ
+
+Wallpapers
+壁紙
+
+They can move, too
+動かすこともできます
+
+Several users
+複数のユーザー
+
+Each with a PIN or password
+それぞれにPINかパスワード
+
+Displays
+ディスプレイ
+
+Several side by side, too
+複数並べてもOK
+
+Drives
+ドライブ
+
+They show what is still free
+空き容量を表示
+
+Keyboard
+キーボード
+
+Many languages, your own shortcuts
+多くの言語と自分だけのショートカット
+
+Anti-cheat doesn't have to be a rootkit
+アンチチートがルートキットである必要はない
+
+Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
+アンチチートをカーネルに入れるゲームがあります。そこはルートキットと同じ深さで、すべてを見て、すべてを変えられてしまいます。NyuOSでは外に置いたまま、必要なことだけがわかるようにする予定です。
+
+Game
+ゲーム
+
+Your programs
+あなたのプログラム
+
+Kernel
+カーネル
+
+Anti-Cheat
+アンチチート
+
+Often today: inside the kernel
+今よくある形：カーネルの中
+
+It has the same rights as the system itself. If it gets hacked, the attacker has the whole PC. Even a simple bug in it can crash everything.
+システムと同じ権限を持っています。乗っ取られれば、攻撃者はPC全体を手に入れます。ちょっとしたバグでもすべてが落ちることがあります。
+
+Question and answer
+質問と答え
+
+NyuOS kernel
+NyuOSのカーネル
+
+Planned in NyuOS: outside
+NyuOSの計画：外側
+
+The kernel protects the game itself and answers fixed questions: Is the system unmodified? Did anyone try to get into the game's memory? Your files and other programs are none of the anti-cheat's business.
+カーネル自身がゲームを守り、決まった質問に答えます。システムは改変されていないか。誰かがゲームのメモリに触ろうとしたか。あなたのファイルやほかのプログラムは、アンチチートには関係ありません。
+
+One interface for everyone
+みんなのための1つのインターフェース
+
+The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
+インターフェースは公開されています。どのゲームもどのアンチチートも使えて、もう誰も自前のカーネルドライバーを作る必要がありません。チートかどうかを判断するのは、これまでどおりアンチチートです。
+
+This is planned and not built yet, 3D graphics have to come first. Every maker has to adapt their anti-cheat to it once. So Valorant will only run if Riot joins in. Banking programs and password managers are meant to get the same memory protection.
+これは計画で、まだできていません。先に3Dグラフィックスが必要です。各メーカーは一度だけアンチチートを対応させる必要があります。つまりValorantが動くのはRiotが協力した場合だけです。銀行のプログラムやパスワードマネージャーも同じようにメモリを守る予定です。
+
+This is the real <1>Firefox</1>
+これは本物の<1>Firefox</1>です
+
+The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS.
+Windowsと同じファイルで、何も変えていません。ウィンドウも文字も、その下にあるものもすべてNyuOSです。
+
+Firefox with this very site
+このサイトを表示しているFirefox
+
+How it works
+しくみ
+
+This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries such as ntdll, kernel32 and user32 are written from scratch in Rust.
+Linuxの上でWineを動かしているのではありません。カーネルがNTのシステムコールを提供し、ntdll、kernel32、user32などのWindowsライブラリはRustでゼロから書かれています。
+
+What works and what comes next
+できることと、これからのこと
+
+NyuOS is a work in progress. There is no date, but here you can see where it stands.
+NyuOSは開発中です。公開日は決まっていませんが、今の状況はここでわかります。
+
+Programs
+プログラム
+
+Works now
+もう動くもの
+
+Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
+Notepad++、7-Zip、PuTTY、Git、Node.jsが無改造で動作。64ビットと32ビット
+
+Still to come
+これから
+
+VLC, VS Code and Discord, then Office. Linux programs later
+VLC、VS Code、Discord、その次にOffice。Linuxのプログラムはそのあと
+
+Internet
+インターネット
+
+Firefox, Chrome and four more browsers show pages and play videos with sound
+Firefox、Chromeとほか4つのブラウザーがページを表示し、動画を音声付きで再生
+
+Browsers that never get stuck, and more video formats
+決して固まらないブラウザーと、より多くの動画形式
+
+Interface
+画面と操作
+
+Windows, start menu, search, notifications, light and dark, several screens
+ウィンドウ、スタートメニュー、検索、通知、ライトとダーク、複数の画面
+
+More languages, starting with English, French, Spanish, Portuguese, Japanese and Chinese
+より多くの言語。まずは英語、フランス語、スペイン語、ポルトガル語、日本語、中国語
+
+Our own apps
+自作のアプリ
+
+Files, editor, calculator, photos, music, painting, clock and a few more
+ファイル、エディター、電卓、写真、音楽、ペイント、時計など
+
+Mail, contacts, messages and an app for your phone
+メール、連絡先、メッセージ、スマートフォン用アプリ
+
+Protection
+保護
+
+A firewall that asks first, a sandbox, and protection against programs that encrypt files
+先に確認するファイアウォール、サンドボックス、ファイルを暗号化するプログラムからの保護
+
+Recognizing known malware, and signing in with finger or face
+既知のマルウェアの検出と、指や顔でのサインイン
+
+Your PC
+あなたのPC
+
+Runs in a virtual machine, with sound, network, USB and folders on a NAS
+仮想マシンで動作。音、ネットワーク、USB、NASのフォルダーに対応
+
+Installing it on real PCs, Wi-Fi, Bluetooth and real printers
+実際のPCへのインストール、Wi-Fi、Bluetooth、本物のプリンター
+
+Games
+ゲーム
+
+Not yet
+まだです
+
+3D graphics are missing for that
+3Dグラフィックスがまだありません
+
+3D graphics, controllers, and anti-cheat without a rootkit
+3Dグラフィックス、コントローラー、ルートキットではないアンチチート
+
+Everything in detail
+くわしく見る
+
+Who builds this
+作っている人
+
+I'm Mini, also known as <1>MinifyX</1>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.
+<1>MinifyX</1>ことMiniです。プログラムに不満があったので、自分で作りました。NyuOSも同じで、今度はOSをまるごと作っています。
+
+The code is open under the GPL, and I keep working on it on the side. I can't promise how fast it will go. Claude writes almost all of the code, I decide what gets built and what it looks like. If you'd like to take over a part of it, write to me: <1>nyuos@nyuos.de</1>.
+コードはGPLで公開していて、空いた時間に続けています。進む速さは約束できません。コードのほとんどはClaudeが書き、何を作るか、どんな見た目にするかは私が決めています。一部を引き受けてみたい方は、ご連絡ください：<1>nyuos@nyuos.de</1>
+
+Write to me
+メールを書く
+
+You have an idea or found a bug
+アイデアがある、バグを見つけた
+
+You found a security issue
+セキュリティの問題を見つけた
+
+Anything else
+そのほか
+
+Spin the ring
+リングを回す
+
+The NyuOS player with waves around the cover moving to the music
+ジャケットのまわりの波が音楽に合わせて動くNyuOSのプレーヤー
+
+Spark with two areas holding notes, a photo and a to-do list
+メモ、写真、やることリストが入った2つのエリアがあるSpark
+
+World clock with Los Angeles, New York, Berlin and Tokyo
+ロサンゼルス、ニューヨーク、ベルリン、東京の世界時計
+
+Show a picture
+画像を表示
+
+Notes, tasks and pictures on one big canvas, saved as normal files
+メモ、タスク、画像を1枚の大きなキャンバスに。普通のファイルとして保存
+
+World clock showing day and night in each city, plus timers, alarms and focus
+各都市の昼と夜がわかる世界時計。タイマー、アラーム、集中モードも
+
+Lock screen with a running timer in the big ring
+大きなリングの中でタイマーが動くロック画面
+
+Start menu above the taskbar
+タスクバーの上のスタートメニュー
+
+Search box in the middle works out 12*7+3
+中央の検索ボックスが12*7+3を計算
+
+File manager with a folder full of sounds
+音声ファイルでいっぱいのフォルダーを開いたファイルマネージャー
+
+Automations with three ready-made templates
+3つのテンプレートがあるオートメーション
+
+Folders shown as tiles by size
+大きさに応じたタイルで表示されたフォルダー
+
+Sound settings, every sound on its own
+サウンド設定、音ごとに変更可能
+
+NyuOS in its dark look
+ダーク表示のNyuOS
+
+Firefox in a window on NyuOS shows nyuos.de
+NyuOSのウィンドウの中のFirefoxがnyuos.deを表示
+
+Notepad++ in a window on NyuOS
+NyuOSのウィンドウの中のNotepad++
+
+The 7-Zip file manager showing drive C on NyuOS
+NyuOSでCドライブを表示する7-Zipのファイルマネージャー
+
+The PuTTY settings in a window on NyuOS
+NyuOSのウィンドウの中のPuTTYの設定
+
+Show a program
+プログラムを表示
+
+Notepad++ with tabs and its context menu
+タブと右クリックメニューを開いたNotepad++
+
+7-Zip with its own file manager
+独自のファイルマネージャーを持つ7-Zip
+
+PuTTY, SSH connections included
+PuTTY、SSH接続もOK
+
+NyuOS is an open source operating system written from scratch in Rust. It runs Windows programs like Notepad++ directly, with no Linux and no tracking.
+NyuOSは、Rustでゼロから書かれたオープンソースのOSです。Notepad++のようなWindowsのプログラムを直接動かします。Linuxも追跡もありません。
+
+What works in NyuOS and what is still missing
+NyuOSでできることと、まだないもの
+
+What works and what doesn't
+できること、できないこと
+
+As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+2027年1月1日現在。NyuOSは仮想マシンで開発とテストをしています。プログラムは、本当に動くようになってからここに載せます。
+
+Windows programs
+Windowsのプログラム
+
+Notepad++, 7-Zip and PuTTY, unmodified
+Notepad++、7-Zip、PuTTYが無改造で動作
+
+Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
+Firefox、Zen、Chrome、Brave、Opera、Vivaldiがページを表示し、動画を音声付きで再生
+
+64-bit and 32-bit programs
+64ビットと32ビットのプログラム
+
+The first installers
+最初のインストーラー
+
+User interface
+画面と操作
+
+Windows, taskbar or dock, start menu, search with a calculator, notifications and a control center
+ウィンドウ、タスクバーまたはドック、スタートメニュー、電卓付きの検索、通知、コントロールセンター
+
+Light, dimmed or dark, also on its own by time of day or the position of the sun
+ライト、少し暗め、ダーク。時刻や太陽の位置に合わせた自動切り替えも
+
+Paint effects onto wallpaper and lock screen, with a magic wand, brush or pen
+壁紙とロック画面に、魔法の杖、ブラシ、ペンでエフェクトを描ける
+
+Sharp text on high-resolution screens, including Greek, Cyrillic, Chinese, Japanese, Korean and color emojis
+高解像度の画面でもくっきりした文字。ギリシャ文字、キリル文字、中国語、日本語、韓国語、カラー絵文字も
+
+Icons and settings in your color, if you like
+アイコンと設定を好きな色に
+
+Several screens: windows, text and icons are the same size on each one. NyuOS detects the diagonal itself, or you enter it
+複数の画面：ウィンドウも文字もアイコンも、どの画面でも同じ大きさ。画面サイズはNyuOSが自動で検出するか、自分で入力
+
+36 keyboard layouts for 27 languages, and every keyboard gets its own. A few key presses tell you which one fits
+27言語、36種類のキーボード配列。キーボードごとに設定でき、いくつかキーを押すだけで合う配列がわかる
+
+You see the shortcuts on a picture of your keyboard and change them there. They can also work like on a Mac
+ショートカットは自分のキーボードの絵の上で確認し、その場で変更。Macと同じ操作にもできる
+
+When you unlock, the ring opens onto the desktop, or you pick one of five other versions
+ロックを解除すると、リングが開いてデスクトップへ。ほかの5種類からも選べる
+
+Our own programs
+自作のプログラム
+
+Files, with a home page for drives, recent items and favorites
+ファイル。ドライブ、最近使ったもの、お気に入りのホームページ付き
+
+Photos
+写真
+
+Editor for text and Markdown with tabs. What you have not saved is back after closing
+タブ付きのテキストとMarkdownのエディター。保存していない内容も、閉じたあとに戻ってくる
+
+Calculator that also draws graphs, converts units and currencies and works out German salaries
+電卓。グラフも描き、単位と通貨を変換し、ドイツの給与も計算
+
+Screenshots: capture an area, a window or everything, then explain it with arrows and numbers, measure or black out secrets
+スクリーンショット：範囲、ウィンドウ、全体を撮影。矢印や番号で説明し、長さを測り、秘密は黒く隠せる
+
+Paint with nine brushes, layers, symmetry, a color wheel and filters
+9種類のブラシ、レイヤー、対称描画、カラーホイール、フィルターを備えたペイント
+
+Player for music with a library, lyrics and eight pictures that move to the music
+ライブラリ、歌詞、音楽に合わせて動く8種類の絵がある音楽プレーヤー
+
+Spark: free boards for notes, tasks, pictures and sketches. “Today” collects all tasks, a wheel of fortune helps you get started
+Spark：メモ、タスク、画像、スケッチを自由に置けるボード。「今日」がすべてのタスクを集め、ルーレットが始めるきっかけをくれる
+
+Automations: workflows made of blocks that run on their own, for example sorting downloads or backing up a USB stick. A test run shows beforehand what would happen
+オートメーション：ブロックを組み合わせて自動で動く流れ。たとえばダウンロードの整理やUSBメモリのバックアップ。何が起きるかは事前に試せる
+
+Disk usage: tells you when space gets tight and cleans up old temporary files and the recycle bin, by itself if you want
+ディスク使用量：容量が少なくなると知らせ、古い一時ファイルやごみ箱を片付ける。自動でもOK
+
+System monitor, admin center and settings
+システムモニター、管理センター、設定
+
+A command line where you can connect programs and redirect their output
+プログラムをつなぎ、出力先を変えられるコマンドライン
+
+Protection and network
+保護とネットワーク
+
+IPv4 and IPv6 with a firewall: a program only gets out once you allow it, and you decide separately for home and on the go
+ファイアウォール付きのIPv4とIPv6：プログラムは許可されるまで外に出られず、家と外出先で別々に決められる
+
+A history that shows how much a program transfers and with whom
+プログラムがどれだけ、どこと通信したかがわかる履歴
+
+A random address and no name in networks you don't know. If something points to someone listening in, NyuOS tells you
+知らないネットワークではランダムなアドレスを使い、名前は出さない。盗み見の疑いがあればNyuOSが知らせる
+
+A program may only use the microphone once you say yes, until then it hears silence. While one is listening, there is a sign in the bar
+プログラムは「はい」と答えるまでマイクを使えず、それまで聞こえるのは無音だけ。使っている間はバーに印が出る
+
+Folders on a NAS or another PC as a drive, signed or encrypted. You connect them in "Dateien" (Files) under "Netzwerk" (Network)
+NASやほかのPCのフォルダーを、署名または暗号化してドライブとして使用。「Dateien」（ファイル）の「Netzwerk」（ネットワーク）から接続
+
+Installing, repairing and removing MSI packages, so far tested with our own packages
+MSIパッケージのインストール、修復、削除。今のところ自作のパッケージでテスト済み
+
+MSIX packages: before installing, you see who made it and what it may do
+MSIXパッケージ：インストール前に、誰が作り、何をしてよいのかがわかる
+
+File permissions, a sandbox and separate users
+ファイルのアクセス権、サンドボックス、分かれたユーザー
+
+A separate space for AI agents: they only reach the folders and network targets you allow, and you can stop them at any time. So far only for command line programs
+AIエージェント専用の場所：許可したフォルダーと接続先にしか届かず、いつでも止められる。今のところコマンドラインのプログラムだけ
+
+Unlock and confirm with a PIN instead of the password
+パスワードの代わりにPINでロック解除と確認
+
+Virus protection that still lacks the signatures for known malware
+ウイルス対策。既知のマルウェアのシグネチャはまだなし
+
+Still missing
+まだないもの
+
+A browser for every day. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, emojis included. Videos play with sound, but not everywhere: Instagram does not work in Firefox yet. Edge can be installed and shows its start page
+毎日使えるブラウザー。Firefox、Zen、Chrome、Brave、Opera、Vivaldiは起動し、絵文字も含めてインターネットのページを表示します。動画は音声付きで再生できますが、どこでもではありません。InstagramはFirefoxではまだ動きません。Edgeはインストールでき、スタートページを表示します
+
+Real printers, Wi-Fi and Bluetooth
+本物のプリンター、Wi-Fi、Bluetooth
+
+3D graphics
+3Dグラフィックス
+
+Reliable use on real PCs
+実際のPCでの安定した動作
+
+The user interface in English, so far it is only available in German
+英語の画面表示。今のところドイツ語だけ
+
+Planned
+計画中
+
+A place for anti-cheat outside the kernel: the kernel protects the game and answers questions, so the anti-cheat no longer needs rights like a rootkit. Makers have to adapt to it
+カーネルの外にあるアンチチートの場所：カーネルがゲームを守り、質問に答えるので、アンチチートにルートキットのような権限はもう要りません。メーカー側の対応が必要です
+
+Moving from Windows and from a Mac: your data comes from the old drive or over your own network, without internet and without an account. For PCs with Windows, a small program is planned that sets up NyuOS right next to it
+WindowsやMacからの引っ越し：データは古いドライブから、または自分のネットワーク経由で移します。インターネットもアカウントも不要です。Windows PC向けには、すぐ隣にNyuOSを入れる小さなプログラムを計画しています
+
+A built-in soundboard for your own sound files
+自分の音声ファイルを鳴らせる内蔵サウンドボード
+
+Lighting for keyboard, mouse, fans and RAM with OpenRGB, without the vendor's software
+キーボード、マウス、ファン、メモリのライティングをOpenRGBで。メーカーのソフトは不要
+
+Several headphones, speakers and microphones at once, 3D sound, a separate mix for your stream and an artist mode that leaves the sound untouched
+複数のヘッドホン、スピーカー、マイクを同時に使用。3Dサウンド、配信用の別ミックス、音に手を加えないアーティストモード
+
+Mixers like the RØDECaster Pro II, faders over MIDI and Stream Deck, ASIO and Bluetooth headphones
+RØDECaster Pro IIなどのミキサー、MIDIとStream Deckのフェーダー、ASIO、Bluetoothヘッドホン
+
+Mello, an AI assistant in the search, off by default
+検索の中のAIアシスタント、Mello。最初はオフ
+
+Btrfs as the file system: files take less space, and NTFS drives from Windows can still be used
+ファイルシステムにBtrfs：ファイルの容量が小さくなり、WindowsのNTFSドライブも引き続き使える
+
+More for AI agents: a log to roll things back and a separate screen for programs with windows
+AIエージェント向けにさらに：元に戻すための記録と、ウィンドウのあるプログラム用の別画面
+
+Signing in with a fingerprint, your face or a security key
+指紋、顔、セキュリティキーでのサインイン
+
+Keyboard layouts for other scripts such as Cyrillic and Greek
+キリル文字やギリシャ文字など、ほかの文字のキーボード配列
+
+Sending files directly to devices nearby
+近くのデバイスへファイルを直接送信
+
+An app for iPhone and Android that pairs with your PC
+PCとつながるiPhoneとAndroid用アプリ
+
+Photos also for network drives and your own photo servers
+「写真」をネットワークドライブや自分の写真サーバーにも対応
+
+An app that collects several messengers in one window
+複数のメッセンジャーを1つのウィンドウにまとめるアプリ
+
+A music app for several streaming services and your own music server
+複数の配信サービスと自分の音楽サーバーに対応した音楽アプリ
+
+Our apps such as Photos and Music on their own for Windows
+「写真」や「音楽」などのアプリをWindows用に単体で提供
+
+A package manager that removes programs completely
+プログラムを完全に削除するパッケージマネージャー
+
+Later a server version for companies and one for your home
+いずれは会社向けと家庭向けのサーバー版
+
+The state of NyuOS: which Windows programs already run, what the interface and the protection can do, what is still missing and what is planned.
+NyuOSの現状：どのWindowsプログラムがもう動くか、画面と保護で何ができるか、まだないものと計画中のもの。
+
+Download wallpapers, mouse pointers and sounds from NyuOS
+NyuOSの壁紙、マウスポインター、サウンドをダウンロード
+
+Some NyuOS for your PC
+あなたのPCにもNyuOSを少し
+
+You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
+NyuOSの壁紙、マウスポインター、サウンドは、WindowsやmacOSでももう使えます。システム本体はまだダウンロードできません。
+
+One place, five times of day
+1つの場所、5つの時間帯
+
+Both places come from morning to night, always with the same framing. In NyuOS they follow the sun through the day. You can download each picture on its own. On a Mac, take the dynamic file and the picture changes with the position of the sun. Open it in System Settings under Wallpaper and choose Dynamic. They are based on my own photos, and the missing times of day were made from them with AI.
+どちらの場所も、朝から夜まで同じ構図でそろっています。NyuOSでは太陽に合わせて一日の中で変わります。画像は1枚ずつダウンロードできます。Macではダイナミックファイルを使うと、太陽の位置に合わせて絵が変わります。システム設定の「壁紙」で開き、「ダイナミック」を選んでください。私が撮った写真がもとになっていて、足りない時間帯はそこからAIで作りました。
+
+Brouwersdam, Zeeland
+ブラウエルスダム（ゼーラント）
+
+A bay on the Dutch North Sea, seen from above. Pictures by <1>Lorin Vinzenz</1>.
+上から見た、オランダ北海の入り江。画像：<1>Lorin Vinzenz</1>
+
+Morning
+朝
+
+Day
+昼
+
+Evening
+夕方
+
+Dusk
+夕暮れ
+
+Night
+夜
+
+Dynamic for macOS
+macOS用ダイナミック
+
+HEIC, 4.5 MB, all five
+HEIC、4.5 MB、5枚すべて
+
+Harbor of L’Escala, Costa Brava
+ラスカラの港（コスタ・ブラバ）
+
+Clear water, rocks and the town behind, in the northeast of Spain. Pictures by <1>Lorin Vinzenz</1>.
+スペイン北東部、澄んだ水と岩、その後ろに町。画像：<1>Lorin Vinzenz</1>
+
+HEIC, 5.6 MB, all five
+HEIC、5.6 MB、5枚すべて
+
+Ring light
+リング（ライト）
+
+Ring dark
+リング（ダーク）
+
+Ring pink
+リング（ピンク）
+
+Ring night
+リング（夜）
+
+Moonlit night
+月夜
+
+The only wallpaper that shows Nyu herself. On ultrawide screens, a bit is cut off at the top and bottom.
+Nyu本人が登場する唯一の壁紙です。ウルトラワイドの画面では上下が少し切れます。
+
+17 mouse pointers
+17種類のマウスポインター
+
+While you wait, the logo spins. The pack explains how to set them up. On a Mac you also need the free program <1>Mousecape</1>.
+待っている間はロゴが回ります。設定方法はパックの中に書いてあります。Macでは無料のプログラム<1>Mousecape</1>も必要です。
+
+For Windows
+Windows用
+
+For macOS
+macOS用
+
+74 sounds
+74種類のサウンド
+
+This is what NyuOS sounds like, from startup to alarm clock. The pack sets up the sound scheme "NyuOS" on Windows and saves your current sounds first. It needs no administrator rights, and one click brings everything back. It just can't replace the Windows startup sound.
+起動からアラームまで、これがNyuOSの音です。パックはWindowsにサウンド設定「NyuOS」を追加し、先に今の音を保存します。管理者権限は不要で、1クリックですべて元に戻せます。Windowsの起動音だけは置き換えられません。
+
+Startup
+起動
+
+Message
+メッセージ
+
+Device connected
+デバイスを接続
+
+Done
+完了
+
+Alarm
+アラーム
+
+Every sound on its own
+すべての音を個別に
+
+Tap a name to listen, tap the arrow to download. The files are M4A and work on iPhone, Android, Mac and Windows. Alarms and ringtones play for just under 30 seconds.
+名前をタップすると再生、矢印をタップするとダウンロードします。ファイルはM4Aで、iPhone、Android、Mac、Windowsで使えます。アラームと着信音は30秒弱です。
+
+Use one as an iPhone alarm
+iPhoneのアラームに使う
+
+This works from iOS 26. Open the downloaded file in Files, tap Share and then Use as Ringtone. After that you can also pick it in Clock, under Sound in your alarm. It changes your ringtone too, which you can switch back in Settings.
+iOS 26以降で使えます。ダウンロードしたファイルを「ファイル」で開き、「共有」をタップして、着信音として使用する項目を選びます。そのあと「時計」のアラームの「サウンド」でも選べます。着信音も変わりますが、「設定」で元に戻せます。
+
+Alarms
+アラーム
+
+Dewdrops
+朝露
+
+Getting Up
+目覚め
+
+Brook
+小川
+
+Bells
+鐘
+
+Leap
+ジャンプ
+
+Tides
+潮の満ち引き
+
+Rain
+雨
+
+Urgent
+緊急
+
+Upwards
+上へ
+
+Ringtones
+着信音
+
+Waves
+波
+
+Spring
+泉
+
+Dolphin
+イルカ
+
+Lantern
+ランタン
+
+Pebbles
+小石
+
+Trill
+さえずり
+
+Lagoon
+ラグーン
+
+Cascade
+滝
+
+Shell
+貝殻
+
+Start and sign-in
+起動とサインイン
+
+Startup, Pearls
+起動、真珠
+
+Startup, Surfacing
+起動、浮上
+
+Startup, Two Notes
+起動、2つの音
+
+Sign in
+サインイン
+
+Unlock
+ロック解除
+
+Sign out
+サインアウト
+
+Shut down
+シャットダウン
+
+Notices and messages
+お知らせとメッセージ
+
+Information
+情報
+
+Warning
+警告
+
+Error
+エラー
+
+Administrator
+管理者
+
+Program crashed
+プログラムが異常終了
+
+Virus found
+ウイルスを検出
+
+Notification
+通知
+
+Text message
+SMS
+
+New email in the program
+プログラムに新着メール
+
+Reminder
+リマインダー
+
+Nudge
+呼びかけ
+
+Printing done
+印刷完了
+
+Devices and battery
+デバイスとバッテリー
+
+Device plugged in
+デバイスを差し込んだ
+
+Device unplugged
+デバイスを抜いた
+
+Device does not work
+デバイスが動作しない
+
+Battery low
+バッテリー残量が少ない
+
+Battery almost empty
+バッテリーがほぼ空
+
+Tap, connected
+タッチ、接続
+
+Tap, done
+タッチ、完了
+
+Volume changed
+音量を変更
+
+Microphone muted
+マイクをミュート
+
+Microphone back on
+マイクを再びオン
+
+Screenshot
+スクリーンショット
+
+Windows and menus
+ウィンドウとメニュー
+
+Program opens
+プログラムが開く
+
+Program closes
+プログラムが閉じる
+
+Window maximized
+ウィンドウを最大化
+
+Window minimized
+ウィンドウを最小化
+
+Window brought back
+ウィンドウを元に戻す
+
+Window made smaller again
+ウィンドウを再び小さく
+
+Menu opens
+メニューが開く
+
+Menu item chosen
+メニュー項目を選択
+
+Something selected
+何かを選択
+
+Menu item moved
+メニュー項目を移動
+
+Toolbar shown
+ツールバーを表示
+
+Appearance changed
+外観を変更
+
+Files and browser
+ファイルとブラウザー
+
+Recycle bin emptied
+ごみ箱を空にした
+
+Page or folder loading
+ページやフォルダーを読み込み中
+
+Page or folder ready
+ページやフォルダーの準備完了
+
+Pop-up blocked
+ポップアップをブロック
+
+Notice bar
+お知らせバー
+
+Feed found
+フィードを発見
+
+Speech recognition
+音声認識
+
+Listening
+聞き取り中
+
+No longer listening
+聞き取り終了
+
+Waiting
+待機中
+
+Not understood
+聞き取れなかった
+
+Which one, with numbers
+どれですか（番号付き）
+
+The design pack
+デザインパック
+
+Logo, colors, fonts and the rules behind the look of NyuOS. For anyone who wants to build something that fits.
+ロゴ、色、フォント、そしてNyuOSの見た目のルール。雰囲気の合うものを作りたい人へ。
+
+Download everything
+すべてダウンロード
+
+See everything
+すべて見る
+
+Try it out
+試してみる
+
+Read the rules
+ルールを読む
+
+Brouwersdam, Morning
+ブラウエルスダム、朝
+
+Brouwersdam, Day
+ブラウエルスダム、昼
+
+Brouwersdam, Evening
+ブラウエルスダム、夕方
+
+Brouwersdam, Dusk
+ブラウエルスダム、夕暮れ
+
+Brouwersdam, Night
+ブラウエルスダム、夜
+
+Harbor of L’Escala, Morning
+ラスカラの港、朝
+
+Harbor of L’Escala, Day
+ラスカラの港、昼
+
+Harbor of L’Escala, Evening
+ラスカラの港、夕方
+
+Harbor of L’Escala, Dusk
+ラスカラの港、夕暮れ
+
+Harbor of L’Escala, Night
+ラスカラの港、夜
+
+Nyu sleeping on a cushion by the window at night, with a big moon outside
+夜の窓辺、クッションの上で眠るNyu。外には大きな月
+
+All mouse pointers on light and dark backgrounds, some with a colorful symbol, among them the logo as a loading sign
+明るい背景と暗い背景の上のすべてのマウスポインター。カラフルな印が付いたものもあり、読み込み中の印はロゴ
+
+Listen to the sounds
+サウンドを聴く
+
+… download
+ダウンロード：…
+
+Wallpapers in 4K, also dynamic for macOS, for ultrawide screens and MacBooks, plus 17 mouse pointers and 74 sounds from NyuOS, for Windows and macOS.
+4Kの壁紙（macOS用ダイナミック、ウルトラワイド用、MacBook用も）、17種類のマウスポインター、NyuOSの74種類のサウンド。WindowsとmacOSで使えます。
+
+Questions and answers about NyuOS
+NyuOSについての質問と答え
+
+Questions about NyuOS
+NyuOSについての質問
+
+Is yours missing? Write to me at <1>nyuos@nyuos.de</1>.
+知りたいことがありませんか？ <1>nyuos@nyuos.de</1>までご連絡ください。
+
+What is NyuOS?
+NyuOSとは？
+
+NyuOS is an operating system of its own by <1>MinifyX</1>, written in Rust. It has its own kernel and is meant to run Windows programs without changes. Notepad++ and 7-Zip already work. You can't download the finished system yet, but you can get its <2>wallpapers, mouse pointers and sounds</2>.
+NyuOSは<1>MinifyX</1>が作る独自のOSで、Rustで書かれています。自前のカーネルを持ち、Windowsのプログラムをそのまま動かすことを目指しています。Notepad++と7-Zipはもう動きます。完成したシステムはまだダウンロードできませんが、<2>壁紙、マウスポインター、サウンド</2>は手に入ります。
+
+Can I try it?
+試せますか？
+
+If you build it yourself, yes: it runs in a virtual machine. <1>The wiki</1> explains how. There is no ready-made file yet. Once the most important things work, real PCs are next.
+自分でビルドすれば、はい。仮想マシンで動きます。方法は<1>Wiki</1>にあります。すぐ使えるファイルはまだありません。いちばん大事なものが動いたら、次は実際のPCです。
+
+Why not just use Linux?
+どうしてLinuxを使わないの？
+
+Because NyuOS is built from the ground up so that the kernel itself understands Windows programs. Linux programs are supposed to follow later through a layer of their own.
+NyuOSは、カーネル自身がWindowsのプログラムを理解するように土台から作られているからです。Linuxのプログラムは、あとから専用の層を通して動かす予定です。
+
+How is it different from Wine or ReactOS?
+WineやReactOSとの違いは？
+
+Wine is a layer on top of another system, usually Linux. NyuOS doesn't need one, it starts on its own. ReactOS rebuilds Windows as exactly as possible. NyuOS understands Windows programs too, but it has its own look, is newly written in Rust and is meant to run Linux programs later as well.
+Wineはほかのシステム、たいていはLinuxの上に載る層です。NyuOSにはそれが要らず、単体で起動します。ReactOSはWindowsをできるだけ正確に再現しています。NyuOSもWindowsのプログラムを理解しますが、独自の見た目を持ち、Rustで新しく書かれていて、いずれLinuxのプログラムも動かす予定です。
+
+So will every Windows program run?
+では、Windowsのプログラムは全部動く？
+
+No. The goal is most of them, not all. Anything that relies on bugs in Windows or brings its own drivers will cause trouble.
+いいえ。目標はほとんどのプログラムで、全部ではありません。Windowsのバグに頼るものや、独自のドライバーを入れるものは問題が起きるでしょう。
+
+Can I switch from Windows or a Mac and take everything with me?
+WindowsやMacから全部持って引っ越せますか？
+
+Not yet, but it is planned. You connect the old drive, or the old computer sends everything over your own network, without internet and without an account. If you use BitLocker, you need its key. For PCs that already run Windows there will be a small program that sets up NyuOS next to it. Windows stays until you remove it yourself.
+まだですが、計画しています。古いドライブをつなぐか、古いコンピューターが自分のネットワーク経由ですべて送ります。インターネットもアカウントも不要です。BitLockerを使っている場合は、そのキーが必要です。すでにWindowsが入っているPCには、隣にNyuOSを入れる小さなプログラムを用意します。Windowsは自分で消すまで残ります。
+
+Can I get rid of programs completely?
+プログラムを完全に消せますか？
+
+Not yet. NyuOS already records what an installer it recognizes creates and changes. The plan is that removing a program can then really remove everything, if you want that.
+まだです。NyuOSは、認識したインストーラーが何を作り、何を変えたかをもう記録しています。将来は、希望すれば削除のときに本当にすべて消せるようにする計画です。
+
+Will there be a server version?
+サーバー版は出ますか？
+
+Later, yes. Two are planned: NyuOS Server for companies and a Home Server that you simply put somewhere at home. It is meant to back up your PCs and keep files, photos and movies ready for everyone in the house. We haven't started on it yet.
+いずれ出す予定です。会社向けのNyuOS Serverと、家のどこかに置くだけのHome Serverの2つを計画しています。PCをバックアップし、ファイル、写真、映画を家族みんなが使えるようにします。まだ作り始めていません。
+
+What about games?
+ゲームは？
+
+That needs 3D graphics first, and they are still missing. Games with anti-cheat in the kernel, such as Valorant, will only work if the maker supports it. We won't bypass anything there. We are planning a way for <1>anti-cheat to stay out of the kernel</1>.
+先に3Dグラフィックスが必要で、まだありません。Valorantのようにカーネルにアンチチートを入れるゲームは、メーカーが対応した場合だけ動きます。回避するようなことはしません。<1>アンチチートをカーネルの外に置く</1>方法を計画しています。
+
+Can an AI agent do anything it wants on my PC?
+AIエージェントは私のPCで何でもできる？
+
+No. If you open a program as an AI agent, it only reaches the folders and network targets you give it. It never gets administrator rights, and you can stop it at any time. So far this only works with command line programs. Node.js runs by now, Claude Code itself is still untested.
+いいえ。プログラムをAIエージェントとして開くと、あなたが渡したフォルダーと接続先にしか届きません。管理者権限は決して与えられず、いつでも止められます。今のところコマンドラインのプログラムだけです。Node.jsはもう動きますが、Claude Code自体はまだ試していません。
+
+What about my data?
+私のデータは？
+
+No tracking. There will be error reports, but they are off by default and you see what is in them first. Extra features are also off until you turn them on.
+追跡はしません。エラー報告は用意しますが、最初はオフで、送る前に中身を確認できます。追加機能も、自分でオンにするまではオフです。
+
+Is the code open?
+コードは公開されていますか？
+
+Yes, under the GPL. You can find it <1>on GitHub</1>. Later the kernel will also be available on its own, in case you want to build a system on top of it.
+はい、GPLで公開しています。<1>GitHub</1>にあります。その上に自分のシステムを作りたい人のために、いずれはカーネルだけでも提供します。
+
+What happens next with NyuOS?
+NyuOSはこれからどうなる？
+
+I keep working on it on the side, but I can't promise how fast it will go. I have too many other projects for that. If you would like to take over a part, write to me at <1>nyuos@nyuos.de</1>.
+空いた時間に続けますが、進む速さは約束できません。ほかのプロジェクトも多いからです。一部を引き受けてみたい方は、<1>nyuos@nyuos.de</1>までご連絡ください。
+
+What NyuOS is, how you can try it, how it differs from Linux, Wine and ReactOS, and how it treats your data.
+NyuOSとは何か、どう試すのか、LinuxやWine、ReactOSとどう違うのか、そしてデータをどう扱うのか。
+
+Language
+言語
+
+What works
+できること
+
+Downloads
+ダウンロード
+
+FAQ
+よくある質問
+
+Source code
+ソースコード
+
+Page
+ページ
+
+NyuOS, back to top
+NyuOS、ページの先頭へ
+
+Menu
+メニュー
+
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
+NyuOSは<1>MinifyX</1>のプロジェクトで、Microsoft、Apple、Linux Foundationとは関係ありません。Notepad++、7-Zip、PuTTYはほかの開発者のプログラムで、私たちとは関係ありません。
+
+This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
+このページはAIが翻訳しました。おかしなところがあれば、<1>nyuos@nyuos.de</1>までお知らせください。
+
+Legal notice (German)
+運営者情報（ドイツ語）
+
+Privacy (German)
+プライバシー（ドイツ語）
+
+The NyuOS logo, an open ring with a colorful piece, next to Notepad++ in a window on NyuOS
+一部がカラフルな開いたリング、NyuOSのロゴ。隣にはNyuOSのウィンドウの中のNotepad++
+
+NyuOS, home page
+NyuOS、ホームページ

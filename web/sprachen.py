@@ -80,6 +80,12 @@ def translate(page, find):
                 if end > start:
                     work(start + 1, end)
             return
+        # A sign in front of the words or behind them is not part of them.
+        while first < last and is_tag(parts[first]) and not any(one.strip() for one in parts[first:ends.get(first, first) + 1] if not is_tag(one)):
+            first = ends.get(first, first) + 1
+        starts = {end: start for start, end in ends.items()}
+        while first < last and is_tag(parts[last - 1]) and not any(one.strip() for one in parts[starts.get(last - 1, last - 1):last] if not is_tag(one)):
+            last = starts.get(last - 1, last - 1)
         tags, text, numbers = [], "", {}
         for at in range(first, last):
             one = parts[at]
@@ -123,9 +129,13 @@ def table(language):
     return dict(parts)
 
 
+# Called the same everywhere
+NAMES = {"Spark", "Firefox", "Notepad++", "7-Zip", "PuTTY", "MacBook", "Ultrawide", "Super-Ultrawide", "Admin Center", "Wiki", "Design", "NyuOS", "Instagram", "GitHub", "ideas@nyuos.de", "security@nyuos.de", "nyuos@nyuos.de"}
+
+
 # No words: numbers, names, signs
 def is_same(text):
-    return not re.search(r"[A-Za-z]{2}", re.sub(r"</?\d+/?>|&\w+;", "", text))
+    return text in NAMES or re.fullmatch(r"4K, JPG|ZIP, (GitHub|[\d.]+ [KM]B)", text) or not re.search(r"[A-Za-z]{2}", re.sub(r"</?\d+/?>|&\w+;", "", text))
 
 
 class Texts:
@@ -136,6 +146,9 @@ class Texts:
     def __call__(self, text):
         if is_same(text):
             return text
+        # Every sound has a button that says what it downloads.
+        if text.endswith(" download") and text[0] != "…":
+            return self("… download").replace("…", self(text[:-9]))
         if text not in self.table:
             self.missing[text] = None
             return text
@@ -146,7 +159,9 @@ class Texts:
 if __name__ == "__main__":
     import hochladen
     for language in LANGUAGES:
-        texts = hochladen.foreign(language)[1]
+        pages, texts = hochladen.foreign(language)
+        for path, page in pages.items():
+            hochladen.frame(path, page)
         if sys.argv[1:] == ["--new", language]:
             sys.stdout.reconfigure(encoding="utf-8")
             print("\n\n".join(texts.missing))

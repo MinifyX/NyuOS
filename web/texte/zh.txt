@@ -1,0 +1,1147 @@
+# zh: English first, the translation below it. See web/sprachen.py.
+
+NyuOS: an operating system written in Rust that runs Windows programs
+NyuOS：用 Rust 编写、能运行 Windows 程序的操作系统
+
+Welcome to NyuOS.
+欢迎来到 NyuOS。
+
+An operating system that is meant to run your Windows programs directly, later Linux ones too and maybe macOS one day. With its own kernel in Rust, no Linux underneath and no tracking.
+一个旨在直接运行 Windows 程序的操作系统，以后还会支持 Linux 程序，也许有一天还有 macOS 程序。内核用 Rust 自己编写，底层没有 Linux，也没有跟踪。
+
+<1>It's still early.</1> There is no download yet, but you can build it yourself and start it in a virtual machine.
+<1>现在还很早期。</1>目前还没有下载，但你可以自己编译，并在虚拟机里启动。
+
+Source code on GitHub
+GitHub 上的源代码
+
+Build it and try it
+编译并试用
+
+All built from scratch
+全部从零打造
+
+Every program here is part of NyuOS, from the kernel to the last pixel. The pictures are real. The user interface is only available in German so far.
+这里的每个程序都是 NyuOS 的一部分，从内核到最后一个像素。图片都是真实的。目前界面只有德语。
+
+Player
+播放器
+
+Clock
+时钟
+
+The player draws its picture live to the music, in eight different styles
+播放器随着音乐实时绘制画面，共有八种风格
+
+And this is the everyday stuff
+还有日常要用的
+
+Desktop, settings, files and whatever else you need.
+桌面、设置、文件，以及你需要的其他东西。
+
+Lock screen
+锁屏
+
+A running timer shows up big in the ring. Unlock with a PIN or password.
+正在运行的计时器会大大地显示在圆环里。用 PIN 或密码解锁。
+
+Start menu
+开始菜单
+
+Your apps, neatly sorted. Below it you can have a dock or a taskbar.
+你的应用排列得整整齐齐。下方可以放程序坞或任务栏。
+
+Search
+搜索
+
+Press Start and Space, then just type. Finds apps and files, does maths, converts units and sets timers.
+按下开始键和空格键，直接输入即可。查找应用和文件、计算、换算单位、设置计时器。
+
+Files
+文件
+
+The file manager, with a home page, tabs and recycle bin. Press Space for a quick look into a picture, a Word file or a spreadsheet without opening a program. Tags like "Invoice" help you find things again, no matter which folder they are in. Your NAS sits in the sidebar too, and when you copy something you see how long it really still takes.
+文件管理器，带主页、标签页和回收站。按空格键即可快速查看图片、Word 文件或表格，不用打开程序。像“发票”这样的标签能帮你重新找到东西，不管它们在哪个文件夹。你的 NAS 也在侧边栏里，复制时还能看到真正的剩余时间。
+
+Automations
+自动化
+
+Tidies your downloads, backs up your USB stick or watches a website, all by itself.
+整理下载、备份 U 盘或盯着某个网站，全部自动完成。
+
+Disk usage
+磁盘占用
+
+Shows you which folder eats all the space, and cleans up.
+告诉你哪个文件夹占满了空间，并进行清理。
+
+Its own sounds
+自己的声音
+
+Every sound is home-made and can be changed, even to your own recording.
+每个声音都是自制的，都可以更换，甚至换成你自己的录音。
+
+Light or dark
+浅色或深色
+
+It can turn dark in the evening by itself. Browsers and websites join in.
+晚上可以自动变暗。浏览器和网站也会跟着变。
+
+Setup
+初始设置
+
+Done in six short steps
+六个小步骤就完成
+
+System monitor
+系统监视器
+
+Shows what slows your PC down
+显示是什么拖慢了你的电脑
+
+Services, devices and events
+服务、设备和事件
+
+Terminal
+终端
+
+With cmd.exe and SSH
+支持 cmd.exe 和 SSH
+
+Control center
+控制中心
+
+Switches and notifications
+开关和通知
+
+Printing
+打印
+
+Saves documents as a PDF
+把文档保存为 PDF
+
+Wellbeing
+健康使用
+
+Helps against endless scrolling
+帮你摆脱刷个不停
+
+Wallpapers
+壁纸
+
+They can move, too
+它们也可以动
+
+Several users
+多个用户
+
+Each with a PIN or password
+每人都有 PIN 或密码
+
+Displays
+显示器
+
+Several side by side, too
+也可以多台并排
+
+Drives
+驱动器
+
+They show what is still free
+显示还剩多少空间
+
+Keyboard
+键盘
+
+Many languages, your own shortcuts
+多种语言，自定义快捷键
+
+Anti-cheat doesn't have to be a rootkit
+反作弊不必是 rootkit
+
+Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
+有些游戏把反作弊放进内核。它在那里和 rootkit 一样深，可以看到并改变一切。在 NyuOS 里，它应该留在外面，同时仍能知道它需要知道的事。
+
+Game
+游戏
+
+Your programs
+你的程序
+
+Kernel
+内核
+
+Anti-Cheat
+反作弊
+
+Often today: inside the kernel
+如今常见：在内核里
+
+It has the same rights as the system itself. If it gets hacked, the attacker has the whole PC. Even a simple bug in it can crash everything.
+它和系统本身拥有同样的权限。一旦被攻破，攻击者就掌握了整台电脑。哪怕一个小错误也可能让一切崩溃。
+
+Question and answer
+提问和回答
+
+NyuOS kernel
+NyuOS 内核
+
+Planned in NyuOS: outside
+NyuOS 的计划：在外面
+
+The kernel protects the game itself and answers fixed questions: Is the system unmodified? Did anyone try to get into the game's memory? Your files and other programs are none of the anti-cheat's business.
+内核自己保护游戏，并回答固定的问题：系统有没有被改动？有没有人试图进入游戏的内存？你的文件和其他程序与反作弊无关。
+
+One interface for everyone
+一个接口，人人可用
+
+The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
+接口是开放的。任何游戏、任何反作弊都可以使用，谁也不用再写自己的内核驱动。是否有人作弊，仍然由反作弊来判断。
+
+This is planned and not built yet, 3D graphics have to come first. Every maker has to adapt their anti-cheat to it once. So Valorant will only run if Riot joins in. Banking programs and password managers are meant to get the same memory protection.
+这还在计划中，尚未完成，首先需要 3D 图形。每家厂商都要为此调整一次自己的反作弊。所以只有 Riot 参与，Valorant 才能运行。银行程序和密码管理器也会得到同样的内存保护。
+
+This is the real <1>Firefox</1>
+这是真正的 <1>Firefox</1>
+
+The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS.
+和 Windows 上的文件完全相同，没有任何改动。窗口、文字和底下的一切都来自 NyuOS。
+
+Firefox with this very site
+Firefox 正在显示本网站
+
+How it works
+工作原理
+
+This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries such as ntdll, kernel32 and user32 are written from scratch in Rust.
+这不是在 Linux 上运行 Wine。内核提供 NT 系统调用，ntdll、kernel32 和 user32 等 Windows 库都用 Rust 从零编写。
+
+What works and what comes next
+已经能用的和接下来的
+
+NyuOS is a work in progress. There is no date, but here you can see where it stands.
+NyuOS 正在开发中。没有发布日期，但你可以在这里看到目前的进度。
+
+Programs
+程序
+
+Works now
+已经能用
+
+Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
+Notepad++、7-Zip、PuTTY、Git 和 Node.js，未经修改，64 位和 32 位
+
+Still to come
+即将到来
+
+VLC, VS Code and Discord, then Office. Linux programs later
+VLC、VS Code 和 Discord，然后是 Office。以后还有 Linux 程序
+
+Internet
+互联网
+
+Firefox, Chrome and four more browsers show pages and play videos with sound
+Firefox、Chrome 和另外四款浏览器能显示网页，并播放有声视频
+
+Browsers that never get stuck, and more video formats
+永远不会卡住的浏览器，以及更多视频格式
+
+Interface
+界面
+
+Windows, start menu, search, notifications, light and dark, several screens
+窗口、开始菜单、搜索、通知、浅色和深色、多个屏幕
+
+More languages, starting with English, French, Spanish, Portuguese, Japanese and Chinese
+更多语言，先从英语、法语、西班牙语、葡萄牙语、日语和中文开始
+
+Our own apps
+我们自己的应用
+
+Files, editor, calculator, photos, music, painting, clock and a few more
+文件、编辑器、计算器、照片、音乐、绘画、时钟等等
+
+Mail, contacts, messages and an app for your phone
+邮件、联系人、消息，以及手机应用
+
+Protection
+保护
+
+A firewall that asks first, a sandbox, and protection against programs that encrypt files
+会先询问的防火墙、沙盒，以及针对加密文件类程序的保护
+
+Recognizing known malware, and signing in with finger or face
+识别已知的恶意软件，用手指或面部登录
+
+Your PC
+你的电脑
+
+Runs in a virtual machine, with sound, network, USB and folders on a NAS
+在虚拟机里运行，支持声音、网络、USB 和 NAS 上的文件夹
+
+Installing it on real PCs, Wi-Fi, Bluetooth and real printers
+安装到真实电脑上，Wi-Fi、蓝牙和真正的打印机
+
+Games
+游戏
+
+Not yet
+还不行
+
+3D graphics are missing for that
+还缺少 3D 图形
+
+3D graphics, controllers, and anti-cheat without a rootkit
+3D 图形、手柄，以及不是 rootkit 的反作弊
+
+Everything in detail
+查看全部细节
+
+Who builds this
+谁在做这个
+
+I'm Mini, also known as <1>MinifyX</1>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.
+我是 Mini，也叫 <1>MinifyX</1>。我受够了那些程序，就自己做了一些。NyuOS 也是一样，只不过这次是整个操作系统。
+
+The code is open under the GPL, and I keep working on it on the side. I can't promise how fast it will go. Claude writes almost all of the code, I decide what gets built and what it looks like. If you'd like to take over a part of it, write to me: <1>nyuos@nyuos.de</1>.
+代码以 GPL 开源，我在业余时间继续开发，无法保证进度有多快。几乎所有代码都由 Claude 编写，做什么、长什么样由我决定。如果你想接手其中一部分，请写信给我：<1>nyuos@nyuos.de</1>。
+
+Write to me
+写信给我
+
+You have an idea or found a bug
+你有想法，或者发现了错误
+
+You found a security issue
+你发现了安全问题
+
+Anything else
+其他事情
+
+Spin the ring
+转动圆环
+
+The NyuOS player with waves around the cover moving to the music
+NyuOS 播放器，封面周围的波浪随音乐起伏
+
+Spark with two areas holding notes, a photo and a to-do list
+Spark，两个区域里有便签、一张照片和待办清单
+
+World clock with Los Angeles, New York, Berlin and Tokyo
+世界时钟，显示洛杉矶、纽约、柏林和东京
+
+Show a picture
+显示图片
+
+Notes, tasks and pictures on one big canvas, saved as normal files
+便签、任务和图片放在一块大画布上，保存为普通文件
+
+World clock showing day and night in each city, plus timers, alarms and focus
+世界时钟显示每个城市的白天和黑夜，还有计时器、闹钟和专注
+
+Lock screen with a running timer in the big ring
+锁屏，大圆环里有正在运行的计时器
+
+Start menu above the taskbar
+任务栏上方的开始菜单
+
+Search box in the middle works out 12*7+3
+中间的搜索框算出 12*7+3
+
+File manager with a folder full of sounds
+文件管理器，打开了一个装满声音的文件夹
+
+Automations with three ready-made templates
+自动化，带三个现成模板
+
+Folders shown as tiles by size
+按大小以方块显示的文件夹
+
+Sound settings, every sound on its own
+声音设置，每个声音单独设置
+
+NyuOS in its dark look
+深色外观的 NyuOS
+
+Firefox in a window on NyuOS shows nyuos.de
+NyuOS 窗口中的 Firefox 显示 nyuos.de
+
+Notepad++ in a window on NyuOS
+NyuOS 窗口中的 Notepad++
+
+The 7-Zip file manager showing drive C on NyuOS
+7-Zip 文件管理器在 NyuOS 上显示 C 盘
+
+The PuTTY settings in a window on NyuOS
+NyuOS 窗口中的 PuTTY 设置
+
+Show a program
+显示程序
+
+Notepad++ with tabs and its context menu
+Notepad++，带标签页和右键菜单
+
+7-Zip with its own file manager
+7-Zip，带自己的文件管理器
+
+PuTTY, SSH connections included
+PuTTY，支持 SSH 连接
+
+NyuOS is an open source operating system written from scratch in Rust. It runs Windows programs like Notepad++ directly, with no Linux and no tracking.
+NyuOS 是一个用 Rust 从零编写的开源操作系统。它直接运行 Notepad++ 等 Windows 程序，没有 Linux，也没有跟踪。
+
+What works in NyuOS and what is still missing
+NyuOS 里能用的和还缺的
+
+What works and what doesn't
+能用的和不能用的
+
+As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+截至 2027 年 1 月 1 日。NyuOS 在虚拟机中开发和测试。只有真正能运行的程序才会列在这里。
+
+Windows programs
+Windows 程序
+
+Notepad++, 7-Zip and PuTTY, unmodified
+Notepad++、7-Zip 和 PuTTY，未经修改
+
+Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
+Firefox、Zen、Chrome、Brave、Opera 和 Vivaldi 能显示网页，并播放有声视频
+
+64-bit and 32-bit programs
+64 位和 32 位程序
+
+The first installers
+首批安装程序
+
+User interface
+用户界面
+
+Windows, taskbar or dock, start menu, search with a calculator, notifications and a control center
+窗口、任务栏或程序坞、开始菜单、带计算器的搜索、通知和控制中心
+
+Light, dimmed or dark, also on its own by time of day or the position of the sun
+浅色、柔和或深色，也可以按时间或太阳位置自动切换
+
+Paint effects onto wallpaper and lock screen, with a magic wand, brush or pen
+用魔法棒、画笔或钢笔在壁纸和锁屏上画出特效
+
+Sharp text on high-resolution screens, including Greek, Cyrillic, Chinese, Japanese, Korean and color emojis
+高分辨率屏幕上文字清晰，包括希腊文、西里尔文、中文、日文、韩文和彩色表情符号
+
+Icons and settings in your color, if you like
+图标和设置可以换成你喜欢的颜色
+
+Several screens: windows, text and icons are the same size on each one. NyuOS detects the diagonal itself, or you enter it
+多个屏幕：窗口、文字和图标在每个屏幕上都一样大。NyuOS 自动识别屏幕尺寸，也可以自己填写
+
+36 keyboard layouts for 27 languages, and every keyboard gets its own. A few key presses tell you which one fits
+27 种语言的 36 种键盘布局，每个键盘各用各的。按几个键就知道哪种合适
+
+You see the shortcuts on a picture of your keyboard and change them there. They can also work like on a Mac
+在你的键盘图片上查看快捷键，并直接修改。也可以设成和 Mac 一样
+
+When you unlock, the ring opens onto the desktop, or you pick one of five other versions
+解锁时圆环向桌面展开，也可以从另外五种样式中选择
+
+Our own programs
+我们自己的程序
+
+Files, with a home page for drives, recent items and favorites
+文件，主页上有驱动器、最近使用和收藏
+
+Photos
+照片
+
+Editor for text and Markdown with tabs. What you have not saved is back after closing
+带标签页的文本和 Markdown 编辑器。没保存的内容关闭后还会回来
+
+Calculator that also draws graphs, converts units and currencies and works out German salaries
+计算器，还能画函数图、换算单位和货币、计算德国工资
+
+Screenshots: capture an area, a window or everything, then explain it with arrows and numbers, measure or black out secrets
+截图：截取区域、窗口或全部，再用箭头和编号说明，测量尺寸或涂黑秘密
+
+Paint with nine brushes, layers, symmetry, a color wheel and filters
+绘画，有九种画笔、图层、对称、色轮和滤镜
+
+Player for music with a library, lyrics and eight pictures that move to the music
+音乐播放器，有音乐库、歌词和八种随音乐变化的画面
+
+Spark: free boards for notes, tasks, pictures and sketches. “Today” collects all tasks, a wheel of fortune helps you get started
+Spark：自由摆放便签、任务、图片和草图的画板。“今天”汇集所有任务，幸运转盘帮你开个头
+
+Automations: workflows made of blocks that run on their own, for example sorting downloads or backing up a USB stick. A test run shows beforehand what would happen
+自动化：由积木组成、自动运行的流程，例如整理下载或备份 U 盘。试运行会提前显示将要发生什么
+
+Disk usage: tells you when space gets tight and cleans up old temporary files and the recycle bin, by itself if you want
+磁盘占用：空间不足时提醒你，清理旧的临时文件和回收站，需要的话也可以自动进行
+
+System monitor, admin center and settings
+系统监视器、管理中心和设置
+
+A command line where you can connect programs and redirect their output
+命令行，可以把程序连接起来，并重定向输出
+
+Protection and network
+保护和网络
+
+IPv4 and IPv6 with a firewall: a program only gets out once you allow it, and you decide separately for home and on the go
+IPv4 和 IPv6，带防火墙：程序要经你允许才能联网，在家和在外可以分别决定
+
+A history that shows how much a program transfers and with whom
+历史记录，显示程序传输了多少、和谁传输
+
+A random address and no name in networks you don't know. If something points to someone listening in, NyuOS tells you
+在陌生网络中使用随机地址，不透露名称。如果有迹象表明有人在监听，NyuOS 会告诉你
+
+A program may only use the microphone once you say yes, until then it hears silence. While one is listening, there is a sign in the bar
+只有你同意，程序才能使用麦克风，在那之前它只听到静音。有程序在听时，栏上会有标记
+
+Folders on a NAS or another PC as a drive, signed or encrypted. You connect them in "Dateien" (Files) under "Netzwerk" (Network)
+把 NAS 或其他电脑上的文件夹作为驱动器使用，带签名或加密。在“Dateien”（文件）的“Netzwerk”（网络）里连接
+
+Installing, repairing and removing MSI packages, so far tested with our own packages
+安装、修复和删除 MSI 软件包，目前用我们自己的软件包测试过
+
+MSIX packages: before installing, you see who made it and what it may do
+MSIX 软件包：安装前就能看到是谁做的、允许做什么
+
+File permissions, a sandbox and separate users
+文件权限、沙盒和相互独立的用户
+
+A separate space for AI agents: they only reach the folders and network targets you allow, and you can stop them at any time. So far only for command line programs
+AI 代理的独立空间：它们只能访问你允许的文件夹和网络目标，你可以随时停止它们。目前只支持命令行程序
+
+Unlock and confirm with a PIN instead of the password
+用 PIN 代替密码解锁和确认
+
+Virus protection that still lacks the signatures for known malware
+病毒防护，目前还缺少已知恶意软件的特征库
+
+Still missing
+还缺少
+
+A browser for every day. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, emojis included. Videos play with sound, but not everywhere: Instagram does not work in Firefox yet. Edge can be installed and shows its start page
+适合每天使用的浏览器。Firefox、Zen、Chrome、Brave、Opera 和 Vivaldi 能启动并显示互联网上的网页，包括表情符号。视频能有声播放，但不是处处都行：Instagram 在 Firefox 里还不能用。Edge 可以安装，并显示起始页
+
+Real printers, Wi-Fi and Bluetooth
+真正的打印机、Wi-Fi 和蓝牙
+
+3D graphics
+3D 图形
+
+Reliable use on real PCs
+在真实电脑上可靠使用
+
+The user interface in English, so far it is only available in German
+英语界面，目前只有德语
+
+Planned
+计划中
+
+A place for anti-cheat outside the kernel: the kernel protects the game and answers questions, so the anti-cheat no longer needs rights like a rootkit. Makers have to adapt to it
+反作弊在内核之外的位置：内核保护游戏并回答问题，反作弊就不再需要 rootkit 那样的权限。厂商需要为此做出调整
+
+Moving from Windows and from a Mac: your data comes from the old drive or over your own network, without internet and without an account. For PCs with Windows, a small program is planned that sets up NyuOS right next to it
+从 Windows 和 Mac 搬家：数据来自旧硬盘，或经由你自己的网络传输，不需要互联网，也不需要账户。对于装有 Windows 的电脑，计划做一个小程序，把 NyuOS 直接装在旁边
+
+A built-in soundboard for your own sound files
+内置音效板，播放你自己的声音文件
+
+Lighting for keyboard, mouse, fans and RAM with OpenRGB, without the vendor's software
+用 OpenRGB 控制键盘、鼠标、风扇和内存的灯光，不需要厂商软件
+
+Several headphones, speakers and microphones at once, 3D sound, a separate mix for your stream and an artist mode that leaves the sound untouched
+同时使用多个耳机、音箱和麦克风，3D 音效，直播用的单独混音，以及不改动声音的艺术家模式
+
+Mixers like the RØDECaster Pro II, faders over MIDI and Stream Deck, ASIO and Bluetooth headphones
+RØDECaster Pro II 等调音台、通过 MIDI 和 Stream Deck 控制推子、ASIO 和蓝牙耳机
+
+Mello, an AI assistant in the search, off by default
+Mello，搜索里的 AI 助手，默认关闭
+
+Btrfs as the file system: files take less space, and NTFS drives from Windows can still be used
+以 Btrfs 作为文件系统：文件占用更少空间，Windows 的 NTFS 硬盘仍可使用
+
+More for AI agents: a log to roll things back and a separate screen for programs with windows
+为 AI 代理提供更多：可以撤销操作的日志，以及给窗口程序用的单独屏幕
+
+Signing in with a fingerprint, your face or a security key
+用指纹、面部或安全密钥登录
+
+Keyboard layouts for other scripts such as Cyrillic and Greek
+西里尔文和希腊文等其他文字的键盘布局
+
+Sending files directly to devices nearby
+直接向附近的设备发送文件
+
+An app for iPhone and Android that pairs with your PC
+与电脑配对的 iPhone 和 Android 应用
+
+Photos also for network drives and your own photo servers
+“照片”也支持网络驱动器和你自己的照片服务器
+
+An app that collects several messengers in one window
+把多个聊天软件集中到一个窗口的应用
+
+A music app for several streaming services and your own music server
+支持多个流媒体服务和你自己音乐服务器的音乐应用
+
+Our apps such as Photos and Music on their own for Windows
+“照片”和“音乐”等应用单独提供给 Windows
+
+A package manager that removes programs completely
+能彻底删除程序的软件包管理器
+
+Later a server version for companies and one for your home
+以后还有面向公司的服务器版和面向家庭的服务器版
+
+The state of NyuOS: which Windows programs already run, what the interface and the protection can do, what is still missing and what is planned.
+NyuOS 的现状：哪些 Windows 程序已经能运行，界面和保护能做什么，还缺什么，以及计划了什么。
+
+Download wallpapers, mouse pointers and sounds from NyuOS
+下载 NyuOS 的壁纸、鼠标指针和声音
+
+Some NyuOS for your PC
+给你的电脑来点 NyuOS
+
+You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
+NyuOS 的壁纸、鼠标指针和声音现在就能用，在 Windows 和 macOS 上也可以。系统本身还不能下载。
+
+One place, five times of day
+一个地方，五个时段
+
+Both places come from morning to night, always with the same framing. In NyuOS they follow the sun through the day. You can download each picture on its own. On a Mac, take the dynamic file and the picture changes with the position of the sun. Open it in System Settings under Wallpaper and choose Dynamic. They are based on my own photos, and the missing times of day were made from them with AI.
+两个地方都有从早到晚的画面，构图始终相同。在 NyuOS 里，它们一整天都跟着太阳变化。每张图片都可以单独下载。在 Mac 上使用动态文件，画面就会随太阳位置变化。在“系统设置”的“墙纸”中打开它，并选择“动态”。它们以我自己拍的照片为基础，缺少的时段由 AI 根据照片生成。
+
+Brouwersdam, Zeeland
+布劳沃斯大坝，泽兰省
+
+A bay on the Dutch North Sea, seen from above. Pictures by <1>Lorin Vinzenz</1>.
+从高处俯瞰的荷兰北海海湾。图片：<1>Lorin Vinzenz</1>。
+
+Morning
+早晨
+
+Day
+白天
+
+Evening
+傍晚
+
+Dusk
+黄昏
+
+Night
+夜晚
+
+Dynamic for macOS
+macOS 动态壁纸
+
+HEIC, 4.5 MB, all five
+HEIC，4.5 MB，全部五张
+
+Harbor of L’Escala, Costa Brava
+莱斯卡拉港，布拉瓦海岸
+
+Clear water, rocks and the town behind, in the northeast of Spain. Pictures by <1>Lorin Vinzenz</1>.
+西班牙东北部，清澈的海水、岩石和后面的小镇。图片：<1>Lorin Vinzenz</1>。
+
+HEIC, 5.6 MB, all five
+HEIC，5.6 MB，全部五张
+
+Ring light
+圆环 浅色
+
+Ring dark
+圆环 深色
+
+Ring pink
+圆环 粉色
+
+Ring night
+圆环 夜晚
+
+Moonlit night
+月夜
+
+The only wallpaper that shows Nyu herself. On ultrawide screens, a bit is cut off at the top and bottom.
+唯一一张有 Nyu 本人的壁纸。在超宽屏上，上下会被裁掉一点。
+
+17 mouse pointers
+17 个鼠标指针
+
+While you wait, the logo spins. The pack explains how to set them up. On a Mac you also need the free program <1>Mousecape</1>.
+等待时，标志会旋转。设置方法写在压缩包里。在 Mac 上还需要免费程序 <1>Mousecape</1>。
+
+For Windows
+Windows 版
+
+For macOS
+macOS 版
+
+74 sounds
+74 个声音
+
+This is what NyuOS sounds like, from startup to alarm clock. The pack sets up the sound scheme "NyuOS" on Windows and saves your current sounds first. It needs no administrator rights, and one click brings everything back. It just can't replace the Windows startup sound.
+从开机到闹钟，这就是 NyuOS 的声音。压缩包会在 Windows 上设置声音方案“NyuOS”，并先保存你现在的声音。不需要管理员权限，点一下就能全部恢复。只有 Windows 的开机声音无法替换。
+
+Startup
+开机
+
+Message
+消息
+
+Device connected
+设备已连接
+
+Done
+完成
+
+Alarm
+闹钟
+
+Every sound on its own
+每个声音单独下载
+
+Tap a name to listen, tap the arrow to download. The files are M4A and work on iPhone, Android, Mac and Windows. Alarms and ringtones play for just under 30 seconds.
+点名称试听，点箭头下载。文件为 M4A 格式，可在 iPhone、Android、Mac 和 Windows 上使用。闹钟和铃声时长不到 30 秒。
+
+Use one as an iPhone alarm
+用作 iPhone 闹钟
+
+This works from iOS 26. Open the downloaded file in Files, tap Share and then Use as Ringtone. After that you can also pick it in Clock, under Sound in your alarm. It changes your ringtone too, which you can switch back in Settings.
+适用于 iOS 26 及以上版本。在“文件”中打开下载的文件，点“共享”，再选择用作铃声。之后也可以在“时钟”里，在闹钟的“铃声”中选择它。你的来电铃声也会随之改变，可以在“设置”中改回来。
+
+Alarms
+闹钟
+
+Dewdrops
+露珠
+
+Getting Up
+起床
+
+Brook
+小溪
+
+Bells
+钟声
+
+Leap
+跳跃
+
+Tides
+潮汐
+
+Rain
+雨
+
+Urgent
+紧急
+
+Upwards
+向上
+
+Ringtones
+铃声
+
+Waves
+波浪
+
+Spring
+泉水
+
+Dolphin
+海豚
+
+Lantern
+灯笼
+
+Pebbles
+鹅卵石
+
+Trill
+颤音
+
+Lagoon
+潟湖
+
+Cascade
+瀑布
+
+Shell
+贝壳
+
+Start and sign-in
+开机和登录
+
+Startup, Pearls
+开机，珍珠
+
+Startup, Surfacing
+开机，浮出水面
+
+Startup, Two Notes
+开机，两个音符
+
+Sign in
+登录
+
+Unlock
+解锁
+
+Sign out
+注销
+
+Shut down
+关机
+
+Notices and messages
+提示和消息
+
+Information
+信息
+
+Warning
+警告
+
+Error
+错误
+
+Administrator
+管理员
+
+Program crashed
+程序崩溃
+
+Virus found
+发现病毒
+
+Notification
+通知
+
+Text message
+短信
+
+New email in the program
+程序内有新邮件
+
+Reminder
+提醒
+
+Nudge
+轻推一下
+
+Printing done
+打印完成
+
+Devices and battery
+设备和电池
+
+Device plugged in
+设备已插入
+
+Device unplugged
+设备已拔出
+
+Device does not work
+设备无法工作
+
+Battery low
+电量低
+
+Battery almost empty
+电量即将耗尽
+
+Tap, connected
+轻触，已连接
+
+Tap, done
+轻触，完成
+
+Volume changed
+音量已更改
+
+Microphone muted
+麦克风已静音
+
+Microphone back on
+麦克风已恢复
+
+Screenshot
+截图
+
+Windows and menus
+窗口和菜单
+
+Program opens
+程序打开
+
+Program closes
+程序关闭
+
+Window maximized
+窗口最大化
+
+Window minimized
+窗口最小化
+
+Window brought back
+窗口恢复显示
+
+Window made smaller again
+窗口重新变小
+
+Menu opens
+菜单打开
+
+Menu item chosen
+已选择菜单项
+
+Something selected
+已选中内容
+
+Menu item moved
+菜单项已移动
+
+Toolbar shown
+显示工具栏
+
+Appearance changed
+外观已更改
+
+Files and browser
+文件和浏览器
+
+Recycle bin emptied
+回收站已清空
+
+Page or folder loading
+页面或文件夹加载中
+
+Page or folder ready
+页面或文件夹已就绪
+
+Pop-up blocked
+弹出窗口已拦截
+
+Notice bar
+提示栏
+
+Feed found
+发现订阅源
+
+Speech recognition
+语音识别
+
+Listening
+正在听
+
+No longer listening
+不再听
+
+Waiting
+等待中
+
+Not understood
+没听懂
+
+Which one, with numbers
+是哪一个，带编号
+
+The design pack
+设计包
+
+Logo, colors, fonts and the rules behind the look of NyuOS. For anyone who wants to build something that fits.
+标志、颜色、字体，以及 NyuOS 外观背后的规则。送给想做出风格相配的东西的人。
+
+Download everything
+全部下载
+
+See everything
+查看全部
+
+Try it out
+试一试
+
+Read the rules
+阅读规则
+
+Brouwersdam, Morning
+布劳沃斯大坝，早晨
+
+Brouwersdam, Day
+布劳沃斯大坝，白天
+
+Brouwersdam, Evening
+布劳沃斯大坝，傍晚
+
+Brouwersdam, Dusk
+布劳沃斯大坝，黄昏
+
+Brouwersdam, Night
+布劳沃斯大坝，夜晚
+
+Harbor of L’Escala, Morning
+莱斯卡拉港，早晨
+
+Harbor of L’Escala, Day
+莱斯卡拉港，白天
+
+Harbor of L’Escala, Evening
+莱斯卡拉港，傍晚
+
+Harbor of L’Escala, Dusk
+莱斯卡拉港，黄昏
+
+Harbor of L’Escala, Night
+莱斯卡拉港，夜晚
+
+Nyu sleeping on a cushion by the window at night, with a big moon outside
+夜里，Nyu 睡在窗边的垫子上，窗外有一轮大月亮
+
+All mouse pointers on light and dark backgrounds, some with a colorful symbol, among them the logo as a loading sign
+浅色和深色背景上的所有鼠标指针，有些带彩色符号，其中标志用作加载图标
+
+Listen to the sounds
+试听声音
+
+… download
+下载：…
+
+Wallpapers in 4K, also dynamic for macOS, for ultrawide screens and MacBooks, plus 17 mouse pointers and 74 sounds from NyuOS, for Windows and macOS.
+4K 壁纸，也有 macOS 动态版、超宽屏版和 MacBook 版，还有 NyuOS 的 17 个鼠标指针和 74 个声音，适用于 Windows 和 macOS。
+
+Questions and answers about NyuOS
+关于 NyuOS 的问答
+
+Questions about NyuOS
+关于 NyuOS 的问题
+
+Is yours missing? Write to me at <1>nyuos@nyuos.de</1>.
+没有找到你的问题？写信给我：<1>nyuos@nyuos.de</1>。
+
+What is NyuOS?
+NyuOS 是什么？
+
+NyuOS is an operating system of its own by <1>MinifyX</1>, written in Rust. It has its own kernel and is meant to run Windows programs without changes. Notepad++ and 7-Zip already work. You can't download the finished system yet, but you can get its <2>wallpapers, mouse pointers and sounds</2>.
+NyuOS 是 <1>MinifyX</1> 自己开发的操作系统，用 Rust 编写。它有自己的内核，目标是无需修改就能运行 Windows 程序。Notepad++ 和 7-Zip 已经可以用了。完整的系统还不能下载，但你可以下载它的<2>壁纸、鼠标指针和声音</2>。
+
+Can I try it?
+我能试用吗？
+
+If you build it yourself, yes: it runs in a virtual machine. <1>The wiki</1> explains how. There is no ready-made file yet. Once the most important things work, real PCs are next.
+如果自己编译，可以：它能在虚拟机里运行。<1>Wiki</1> 里有说明。目前还没有现成的文件。等最重要的功能都能用了，接下来就是真实的电脑。
+
+Why not just use Linux?
+为什么不直接用 Linux？
+
+Because NyuOS is built from the ground up so that the kernel itself understands Windows programs. Linux programs are supposed to follow later through a layer of their own.
+因为 NyuOS 从底层开始就是为了让内核本身理解 Windows 程序而设计的。Linux 程序以后会通过专门的一层来支持。
+
+How is it different from Wine or ReactOS?
+它和 Wine 或 ReactOS 有什么不同？
+
+Wine is a layer on top of another system, usually Linux. NyuOS doesn't need one, it starts on its own. ReactOS rebuilds Windows as exactly as possible. NyuOS understands Windows programs too, but it has its own look, is newly written in Rust and is meant to run Linux programs later as well.
+Wine 是架在另一个系统（通常是 Linux）之上的一层。NyuOS 不需要别的系统，它自己启动。ReactOS 尽可能精确地重建 Windows。NyuOS 也理解 Windows 程序，但有自己的外观，用 Rust 全新编写，以后还要运行 Linux 程序。
+
+So will every Windows program run?
+那么所有 Windows 程序都能运行吗？
+
+No. The goal is most of them, not all. Anything that relies on bugs in Windows or brings its own drivers will cause trouble.
+不能。目标是大多数，而不是全部。依赖 Windows 错误或自带驱动的程序会有问题。
+
+Can I switch from Windows or a Mac and take everything with me?
+我能从 Windows 或 Mac 换过来，并带走所有东西吗？
+
+Not yet, but it is planned. You connect the old drive, or the old computer sends everything over your own network, without internet and without an account. If you use BitLocker, you need its key. For PCs that already run Windows there will be a small program that sets up NyuOS next to it. Windows stays until you remove it yourself.
+还不行，但已在计划中。你可以接上旧硬盘，或者让旧电脑通过你自己的网络把一切传过来，不需要互联网，也不需要账户。如果你用了 BitLocker，就需要它的密钥。对于已经装有 Windows 的电脑，会有一个小程序把 NyuOS 装在旁边。Windows 会一直保留，直到你自己删除它。
+
+Can I get rid of programs completely?
+我能彻底清除程序吗？
+
+Not yet. NyuOS already records what an installer it recognizes creates and changes. The plan is that removing a program can then really remove everything, if you want that.
+还不行。NyuOS 已经会记录它识别出的安装程序创建和更改了什么。计划是以后删除程序时，只要你愿意，就能真正删掉一切。
+
+Will there be a server version?
+会有服务器版吗？
+
+Later, yes. Two are planned: NyuOS Server for companies and a Home Server that you simply put somewhere at home. It is meant to back up your PCs and keep files, photos and movies ready for everyone in the house. We haven't started on it yet.
+以后会有。计划了两种：面向公司的 NyuOS Server，以及放在家里某个角落就行的 Home Server。它会备份你的电脑，并让家里每个人都能随时取用文件、照片和电影。我们还没有开始做。
+
+What about games?
+游戏呢？
+
+That needs 3D graphics first, and they are still missing. Games with anti-cheat in the kernel, such as Valorant, will only work if the maker supports it. We won't bypass anything there. We are planning a way for <1>anti-cheat to stay out of the kernel</1>.
+这首先需要 3D 图形，而它还没有完成。像 Valorant 这样在内核中使用反作弊的游戏，只有厂商支持才能运行。我们不会绕过任何东西。我们正在计划一种方法，让<1>反作弊留在内核之外</1>。
+
+Can an AI agent do anything it wants on my PC?
+AI 代理能在我的电脑上为所欲为吗？
+
+No. If you open a program as an AI agent, it only reaches the folders and network targets you give it. It never gets administrator rights, and you can stop it at any time. So far this only works with command line programs. Node.js runs by now, Claude Code itself is still untested.
+不能。如果你把程序作为 AI 代理打开，它只能访问你给它的文件夹和网络目标。它永远得不到管理员权限，你可以随时停止它。目前只支持命令行程序。Node.js 现在已经能运行，Claude Code 本身还没有测试过。
+
+What about my data?
+我的数据呢？
+
+No tracking. There will be error reports, but they are off by default and you see what is in them first. Extra features are also off until you turn them on.
+没有跟踪。以后会有错误报告，但默认关闭，而且你会先看到里面有什么。附加功能在你打开之前也是关闭的。
+
+Is the code open?
+代码是开放的吗？
+
+Yes, under the GPL. You can find it <1>on GitHub</1>. Later the kernel will also be available on its own, in case you want to build a system on top of it.
+是的，采用 GPL。你可以<1>在 GitHub 上</1>找到它。以后内核也会单独提供，方便你在上面构建自己的系统。
+
+What happens next with NyuOS?
+NyuOS 接下来会怎样？
+
+I keep working on it on the side, but I can't promise how fast it will go. I have too many other projects for that. If you would like to take over a part, write to me at <1>nyuos@nyuos.de</1>.
+我会在业余时间继续开发，但无法保证进度有多快，因为我还有太多别的项目。如果你想接手其中一部分，请写信到 <1>nyuos@nyuos.de</1>。
+
+What NyuOS is, how you can try it, how it differs from Linux, Wine and ReactOS, and how it treats your data.
+NyuOS 是什么，怎么试用，它和 Linux、Wine、ReactOS 有什么不同，以及它如何对待你的数据。
+
+Language
+语言
+
+What works
+能用什么
+
+Downloads
+下载
+
+FAQ
+常见问题
+
+Source code
+源代码
+
+Page
+页面
+
+NyuOS, back to top
+NyuOS，返回顶部
+
+Menu
+菜单
+
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
+NyuOS 是 <1>MinifyX</1> 的项目，与 Microsoft、Apple 或 Linux Foundation 没有关联。Notepad++、7-Zip 和 PuTTY 是其他开发者的程序，他们与我们没有关系。
+
+This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
+本页由 AI 翻译。有哪里读起来不对吗？请写信到 <1>nyuos@nyuos.de</1>。
+
+Legal notice (German)
+法律声明（德语）
+
+Privacy (German)
+隐私（德语）
+
+The NyuOS logo, an open ring with a colorful piece, next to Notepad++ in a window on NyuOS
+NyuOS 标志，一个带彩色部分的开口圆环，旁边是 NyuOS 窗口中的 Notepad++
+
+NyuOS, home page
+NyuOS，主页

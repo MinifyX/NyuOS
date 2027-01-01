@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
-import gestaltung
+import gestaltung, sprachen
 
 WEB = Path(__file__).parent
 OUT = WEB.parent / "os/build/web"
@@ -17,7 +17,17 @@ LOOKS = ["hell", "dunkel", "rosa", "nacht"]
 PAGES = {"": "NyuOS", "was-laeuft/": "Was läuft", "downloads/": "Downloads", "design/": "Design", "fragen/": "Fragen"}
 # Dieselben Seiten für alle, die kein Deutsch lesen, in derselben Reihenfolge
 ENGLISH = {"en/": "NyuOS", "en/what-works/": "What works", "en/downloads/": "Downloads", "en/design/": "Design", "en/faq/": "FAQ"}
-TWINS = dict(zip(PAGES, ENGLISH)) | dict(zip(ENGLISH, PAGES))
+# And in more languages, made from the English ones with the texts in web/texte/. The design page stays German and English.
+MORE = {f"{folder}/{path[3:]}": (folder, path) for folder in sprachen.LANGUAGES for path in ENGLISH if path != "en/design/"}
+
+
+def twins(part):
+    """The same page in every language: what browsers call the language, what people call it, and the path"""
+    english = MORE[part][1] if part in MORE else part if part in ENGLISH else dict(zip(PAGES, ENGLISH))[part]
+    german = dict(zip(ENGLISH, PAGES))[english]
+    return [("de", "Deutsch", german), ("en", "English", english), *((*sprachen.LANGUAGES[folder][:2], path) for path, (folder, of) in MORE.items() if of == english)]
+
+
 # Das entsteht beim Bauen aus klaenge/: das Soundpaket und ein paar Töne zum Anhören.
 SOUNDS = {"laden/ton-start.mp3": "SystemStart", "laden/ton-nachricht.mp3": "Notification.Default", "laden/ton-geraet.mp3": "DeviceConnect", "laden/ton-fertig.mp3": "Fertig", "laden/ton-wecker.mp3": "Notification.Looping.Alarm3"}
 PACK = "laden/nyuos-klaenge-windows.zip"
@@ -50,38 +60,61 @@ def data(part, page):
                    "license": "https://spdx.org/licenses/GPL-2.0-or-later.html", "author": {"@id": maker["@id"]},
                    "keywords": "Betriebssystem, Rust, Kernel, Windows-Programme, KI-Agenten, Sandbox"}]
     else:
-        own = {"@type": "WebPage", "@id": SITE + part, "url": SITE + part, "name": title, "description": about, "inLanguage": "en" if part in ENGLISH else "de",
+        own = {"@type": "WebPage", "@id": SITE + part, "url": SITE + part, "name": title, "description": about, "inLanguage": sprachen.LANGUAGES[MORE[part][0]][0] if part in MORE else "en" if part in ENGLISH else "de",
                "isPartOf": {"@id": site["@id"]}, "dateModified": str(date.today())}
-        if part == "fragen/":
+        if part == "fragen/" or part.endswith("/faq/"):
             asks = re.findall(r"<summary>(.+?)</summary><p>(.+?)</p>", page)
             assert len(asks) >= 5, "Fragen nicht gefunden"
             own |= {"@type": "FAQPage", "mainEntity": [
                 {"@type": "Question", "name": text(ask), "acceptedAnswer": {"@type": "Answer", "text": text(answer)}} for ask, answer in asks]}
         things = [site, own, {"@type": "BreadcrumbList", "itemListElement": [
-            {"@type": "ListItem", "position": n, "name": name, "item": SITE + path} for n, (path, name) in enumerate((("", "NyuOS"), (part, PAGES.get(part) or ("English" if part == "en/" else ENGLISH[part]))), 1)]}]
+            {"@type": "ListItem", "position": n, "name": name, "item": SITE + path} for n, (path, name) in enumerate((("", "NyuOS"), (part, PAGES.get(part) or (next(name for _, name, path in twins(part) if path == part) if part.count("/") == 1 else title))), 1)]}]
     return {"@context": "https://schema.org", "@graph": [maker, *things]}
+
+
+GLOBE = '<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M100 30A70 70 0 1 1 100 170A70 70 0 1 1 100 30M30 100L170 100M100 30C60 75 60 125 100 170M100 30C140 75 140 125 100 170"/></svg>'
+BY_AI = 'This page was translated by AI. Does something sound wrong? Write to <a href="mailto:nyuos@nyuos.de">nyuos@nyuos.de</a>.'
+TEXTS = {folder: sprachen.Texts(folder) for folder in sprachen.LANGUAGES}
+
+
+def here(page, folder):
+    """Links to pages that exist in this language go there."""
+    return re.sub(r'href="/en/([^"]*)"', lambda at: f'href="/{folder}/{at[1]}"' if f"{folder}/{at[1].split('#')[0]}" in MORE else at[0], page)
+
+
+def foreign(folder):
+    """The pages of one language, still without head, bar and foot, and its texts"""
+    texts, pages = TEXTS[folder], {}
+    for path, (of, english) in MORE.items():
+        if of == folder:
+            page = (WEB / english / "index.html").read_text("utf-8")
+            for mark, made in (("REST", gestaltung.rest), ("STAND", gestaltung.state), ("EINZELN", gestaltung.singles)):
+                page = page.replace(f"<!-- {mark} -->", made(1))
+            page = page.replace('<html lang="en">', f'<html lang="{sprachen.LANGUAGES[folder][0]}">')
+            pages[path] = here(sprachen.translate(page, texts), folder)
+    return pages, texts
 
 
 def frame(part, page):
     """Kopf, Leiste und Fuß sind auf allen Seiten gleich und stehen nur hier."""
     title, about = re.search(r"<title>(.+?)</title>", page)[1], re.search(r'name="description" content="(.+?)"', page)[1]
-    english = part in ENGLISH
-    shown = {"": "Willkommen bei NyuOS", "en/": "Welcome to NyuOS"}.get(part, title)
+    english = part in ENGLISH or part in MORE
+    home = part in ("", "en/") or part in MORE and part.count("/") == 1
+    shown = {"": "Willkommen bei NyuOS", "en/": "Welcome to NyuOS"}.get(part) or (page.split("<h1>")[1].split("</h1>")[0].rstrip(".。 ") if home else title)
     alt = "Das NyuOS-Logo, ein offener Ring mit einem bunten Stück, neben Notepad++ in einem Fenster von NyuOS"
-    # Welche Seite dieselbe in der anderen Sprache ist
-    german, foreign = (TWINS[part], part) if english else (part, TWINS[part])
-    twins = "".join(f'<link rel="alternate" hreflang="{lang}" href="{SITE}{path}">\n' for lang, path in (("de", german), ("en", foreign), ("x-default", foreign)))
-    twins += '<script src="/sprache.js"></script>\n'
+    all_of_it = twins(part)
+    others = "".join(f'<link rel="alternate" hreflang="{lang}" href="{SITE}{path}">\n' for lang, _, path in (*all_of_it, ("x-default", "", all_of_it[1][2])))
+    others += '<script src="/sprache.js"></script>\n'
     if english:
         alt = "The NyuOS logo, an open ring with a colorful piece, next to Notepad++ in a window on NyuOS"
     block = json.dumps(data(part, page), ensure_ascii=False).replace("<", "\\u003c")
     head = f"""<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="MinifyX">
 <link rel="canonical" href="{SITE}{part}">
-{twins}<meta name="theme-color" content="#f3f4f7">
+{others}<meta name="theme-color" content="#f3f4f7">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="NyuOS">
-<meta property="og:locale" content="{"en_US" if english else "de_DE"}">
+<meta property="og:locale" content="{sprachen.LANGUAGES[MORE[part][0]][2] if part in MORE else "en_US" if english else "de_DE"}">
 <meta property="og:url" content="{SITE}{part}">
 <meta property="og:title" content="{shown}">
 <meta property="og:description" content="{about}">
@@ -105,10 +138,13 @@ def frame(part, page):
     links += '<a href="/#ki">KI-Agenten</a><a href="/#wer">Über mich</a>'
     if english:
         links = "".join(f'<a href="/{path}">{name}</a>' for path, name in ENGLISH.items() if path != "en/") + '<a href="/en/#how">How it works</a><a href="https://wiki.nyuos.de/en/">Wiki</a>'
-    code, other = ("Source code", f'<a href="/{german}" hreflang="de" lang="de">Deutsch</a>') if english else ("Quellcode", f'<a href="/{foreign}" hreflang="en" lang="en">English</a>')
+    code = "Source code" if english else "Quellcode"
+    own = next(name for _, name, path in all_of_it if path == part)
+    choice_of = "".join(f'<a href="/{path}" hreflang="{lang}" lang="{lang}"{' aria-current="page"' * (path == part)}>{name}</a>' for lang, name, path in all_of_it)
+    other = f'<details class="sprachen"><summary aria-label="{"Language" if english else "Sprache"}: {own}">{GLOBE}<span>{own}</span></summary><div>{choice_of}</div></details>'
     # Auf der Startseite dreht der Knopf den Ring und führt nach oben, sonst führt er zurück zu ihr.
     logo = "<span><canvas></canvas></span>NyuOS"
-    start = f'<a class="home" href="/" aria-label="NyuOS, zur Startseite">{logo}</a>' if part not in ("", "en/") else f'<button class="home" type="button" aria-label="NyuOS, nach oben">{logo}</button>'
+    start = f'<a class="home" href="/" aria-label="NyuOS, zur Startseite">{logo}</a>' if not home else f'<button class="home" type="button" aria-label="NyuOS, nach oben">{logo}</button>'
     bar = f"""<nav class="bar" aria-label="Seite">
   {start}
   <button class="more" type="button" aria-label="Menü" aria-expanded="false" aria-controls="menue"><i></i><i></i><i></i></button>
@@ -125,6 +161,14 @@ def frame(part, page):
     <a href="https://github.com/MinifyX/NyuOS">Source code</a><a href="https://wiki.nyuos.de/en/">Wiki</a><a href="https://instagram.com/nyuos.de/">Instagram</a><a href="/impressum/">Legal notice (German)</a><a href="/datenschutz/">Privacy (German)</a>
   </footer>"""
         bar = bar.replace('aria-label="Seite"', 'aria-label="Page"').replace("NyuOS, zur Startseite", "NyuOS, home page").replace("NyuOS, nach oben", "NyuOS, back to top").replace('class="home" href="/"', 'class="home" href="/en/"').replace("Menü", "Menu")
+    if part in MORE:
+        folder = MORE[part][0]
+        texts = TEXTS[folder]
+        # The names of the languages stay as they are.
+        bar, menu = bar.replace(other, "<hr>"), other.replace("Language:", texts("Language") + ":")
+        bar, foot = (here(sprachen.translate(one, texts), folder) for one in (bar, foot.replace("</span>", "</span><span>" + BY_AI + "</span>", 1)))
+        bar = bar.replace("<hr>", menu)
+        head = head.replace(alt, texts(alt))
     for mark, filled in (("KOPF", head), ("LEISTE", bar), ("FUSS", foot)):
         assert page.count(f"<!-- {mark} -->") == 1, f"{mark} fehlt in {part or 'der Startseite'}"
         page = page.replace(f"<!-- {mark} -->", filled)
@@ -175,6 +219,9 @@ def build():
         page = content[name].decode()
         assert page.count("<!-- EINZELN -->") == 1, f"Platz für die Klänge fehlt in {name}"
         content[name] = page.replace("<!-- EINZELN -->", gestaltung.singles(english)).encode()
+    for folder in sprachen.LANGUAGES:
+        pages, texts = foreign(folder)
+        content |= {f"{path}index.html": page.encode() for path, page in pages.items()}
     mark = lambda name: name + "?v=" + hashlib.sha256(content[name]).hexdigest()[:10]
     # Erst was andere einbinden, sonst passt die Prüfsumme nicht mehr.
     def link(name, *parts):
@@ -188,17 +235,20 @@ def build():
     link("design.css", "uwu-console.woff2", "ring-hell.webp")
     for name in ("text.css", "seite.css"):
         link(name, "uwu-sans.woff2")
-    for part in (*PAGES, *ENGLISH):
+    for part in (*PAGES, *ENGLISH, *MORE):
         name = f"{part}index.html"
         content[name] = frame(part, content[name].decode()).encode()
+    for folder, texts in TEXTS.items():
+        if texts.missing:
+            print(f"{folder}: {len(texts.missing)} texts are still English, see python web/sprachen.py")
     fixed = {"robots.txt", "llms.txt", "OFL.txt"}
-    for name in [name for name in FILES if name.endswith(".html")]:
+    for name in [name for name in content if name.endswith(".html")]:
         page = content[name].decode()
         used = {path for path in re.findall(r'(?:href|src|data-ton|data-klang)="(?:%s|/)([^"#?]+)"' % re.escape(SITE), page) if not path.endswith("/")}
         assert used <= set(content), f"{name} verweist auf {used - set(content)}"
-        assert all(f"{path}index.html" in FILES for path in re.findall(r'href="/((?:[^"#?]+/)?)["#]', page)), f"{name} verweist auf eine Seite, die es nicht gibt"
+        assert all(f"{path}index.html" in content for path in re.findall(r'href="/((?:[^"#?]+/)?)["#]', page)), f"{name} verweist auf eine Seite, die es nicht gibt"
         link(name, *(used - fixed), *(["vorschau.png"] if "vorschau.png" in page else []))
-    pages = "".join(f"<url><loc>{SITE}{part}</loc><lastmod>{date.today()}</lastmod></url>" for part in (*PAGES, *ENGLISH, "impressum/", "datenschutz/"))
+    pages = "".join(f"<url><loc>{SITE}{part}</loc><lastmod>{date.today()}</lastmod></url>" for part in (*PAGES, *ENGLISH, *MORE, "impressum/", "datenschutz/"))
     content["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{pages}</urlset>\n'.encode()
     # Wohin man Sicherheitslücken meldet (RFC 9116). Das Ablaufdatum rückt mit jedem Hochladen weiter.
     content[".well-known/security.txt"] = (f"Contact: mailto:security@nyuos.de\nExpires: {date.today() + timedelta(days=360)}T00:00:00Z\n"
