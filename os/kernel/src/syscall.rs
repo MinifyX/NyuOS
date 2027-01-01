@@ -1943,7 +1943,7 @@ impl Call<'_> {
             Object::Folder(Arc::new(object::Folder { path }))
         } else {
             let mut text = [0; MAX_PATH];
-            let text = read_text(self.argument(3)?, &mut text)?;
+            let text = read_text(self.argument(4)?, &mut text)?;
             if text.is_empty() {
                 return Err(Status::INVALID_PARAMETER);
             }
