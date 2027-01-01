@@ -382,6 +382,15 @@ pub fn show_icon(window: u64) {
     });
     unsafe { NyuSetWindowIcon(kernel, pixels.as_ref().map_or(core::ptr::null(), |pixels| pixels.as_ptr()), side as u32) };
 }
+/// Das Symbol als Quadrat mit dieser Seite und der Durchsichtigkeit oben, für den Infobereich in `shell32`. 0 = das gibt es nicht
+#[bridge::export]
+pub unsafe extern "system" fn NyuIconPixels(handle: u64, pixels: *mut u32, side: i32) -> i32 {
+    let Some(icon) = get(handle).filter(|_| (1..=256).contains(&side)) else { return 0 };
+    let (width, height, own) = icon.best();
+    let all = grafik::icon::scaled(width, height, own, side);
+    core::ptr::copy_nonoverlapping(all.as_ptr(), pixels, all.len());
+    1
+}
 /// Breite und Höhe eines Symbols
 pub fn icon_size(handle: u64) -> Option<(i32, i32)> {
     ICONS.lock().get(&handle).map(|icon| (icon.width, icon.height))

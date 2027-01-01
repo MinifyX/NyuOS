@@ -487,8 +487,13 @@ unsafe fn open(menu: u64, index: u32, system: bool, place: &Place) {
     if width == 0 {
         return;
     }
-    let b = place.beside;
+    let mut b = place.beside;
     let work = system::work_near(&b);
+    // Von einem Symbol in der Leiste aus geht es neben ihr auf, sie läge sonst darüber.
+    if !place.aside {
+        (b.left, b.right) = (b.left.clamp(work.left, work.right), b.right.clamp(work.left, work.right));
+        (b.top, b.bottom) = (b.top.clamp(work.top, work.bottom), b.bottom.clamp(work.top, work.bottom));
+    }
     let height = height.min(work.height());
     let (mut x, mut y) = if place.aside { (b.right, b.top) } else { (b.left, b.bottom) };
     x -= if place.align & 8 != 0 { width } else if place.align & 4 != 0 { width / 2 } else { 0 };
@@ -1039,6 +1044,11 @@ unsafe fn popup(menu: u64, flags: u32, x: i32, y: i32, owner: u64, beside: Rect)
     system::play(nt::sounds::number("MenuPopup"));
     let chosen = run(owner, true);
     end(owner, true);
+    // War nur ein verstecktes Fenster vorn, bekommt das davor die Tasten zurück. Das Programm darf danach trotzdem eines öffnen.
+    let unseen = { let state = state(); state.root(owner).map(|(root, _)| &state.windows[&root]).filter(|own| !own.has(WS_VISIBLE)).map(|own| own.kernel) };
+    if let Some(id) = unseen {
+        NtUserSetWindowPos(id, &[0; 4], nt::window::SET_HIDDEN);
+    }
     if chosen.is_some() {
         system::play(nt::sounds::number("MenuCommand"));
     }

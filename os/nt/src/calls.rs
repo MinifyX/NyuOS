@@ -344,6 +344,8 @@ macro_rules! calls {
             pub fn NyuClearEvents(channel: u32) -> $crate::Status;
             /// Kleine Einstellungen des Schreibtischs, siehe `option`. Das darf nur das Programm vorn.
             pub fn NyuSetOption(option: u32, value: u32) -> $crate::Status;
+            /// Symbole im Infobereich neben der Uhr, siehe `notify::TRAY_…`
+            pub fn NyuTray(action: u32, window: u32, id: u32, message: u32, flags: u32, pixels: *const u32, tip: *const $crate::Text, place: *mut i32) -> $crate::Status;
             /// Mitteilungen von Programmen, siehe `notify`
             pub fn NyuNotify(action: u32, window: u32, value: u32, id: u32, title: *const $crate::Text, text: *const $crate::Text) -> $crate::Status;
             /// Hält Bildschirm oder PC für diesen Thread wach, siehe `energy::ES_…`. `previous`: was bisher galt

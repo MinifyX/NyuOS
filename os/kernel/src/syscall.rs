@@ -1379,6 +1379,37 @@ impl Call<'_> {
                 }
                 DONE
             }
+            NyuTray => {
+                let [action, window, id, message, flags, pixels, tip, place] = self.arguments()?;
+                let [action, window, id, message, flags] = [action, window, id, message, flags].map(|value| value as u32);
+                let own = self.process().id;
+                match action {
+                    TRAY_SET => {
+                        if flags & !TRAY_KNOWN != 0 || !matches!(flags >> TRAY_VERSION & 7, 0 | 3 | 4) {
+                            return Err(Status::INVALID_PARAMETER);
+                        }
+                        // Wer eingesperrt läuft, kann dort auch niemandem etwas vormachen.
+                        if self.process().token.is_confined() {
+                            return Err(Status::ACCESS_DENIED);
+                        }
+                        check_memory()?;
+                        let mut image = Vec::new();
+                        if flags & TRAY_ICON != 0 && pixels != 0 {
+                            image = alloc::vec![0u32; (TRAY_SIDE * TRAY_SIDE) as usize];
+                            // Jeder Wert ist als Farbe gültig, deshalb darf das Programm direkt hinein.
+                            user::read_bytes(pixels, unsafe { core::slice::from_raw_parts_mut(image.as_mut_ptr().cast(), 4 * image.len()) })?;
+                        }
+                        let tip = if flags & TRAY_TIP != 0 { read_title(tip)? } else { String::new() };
+                        desktop::tray::set(own, desktop::tray::Order { window, id, message, flags, image, tip })?;
+                    }
+                    TRAY_DROP if desktop::tray::drop_icon(own, window, id) => {}
+                    TRAY_FOCUS if desktop::tray::focus(own) => {}
+                    TRAY_PLACE => write(place, desktop::tray::place(own, window, id).ok_or(Status::NOT_FOUND)?)?,
+                    TRAY_DROP | TRAY_FOCUS => return Err(Status::NOT_FOUND),
+                    _ => return Err(Status::INVALID_PARAMETER),
+                }
+                DONE
+            }
             NtSetThreadExecutionState => {
                 let [flags, previous] = self.arguments()?;
                 // Erst die Adresse prüfen, sonst gälte es trotz des Fehlers.

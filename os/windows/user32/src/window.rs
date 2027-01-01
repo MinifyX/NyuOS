@@ -1212,6 +1212,11 @@ pub unsafe extern "system" fn BringWindowToTop(window: u64) -> i32 {
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetForegroundWindow(window: u64) -> i32 {
+    // Auch ein verstecktes bekommt danach die Tasten.
+    let unseen = state().windows.get(&window).filter(|own| !own.is_child() && !own.has(WS_VISIBLE)).map(|own| own.kernel);
+    if let Some(id) = unseen {
+        return done(NtUserSetWindowPos(id, &[0; 4], kernel::SET_ACTIVE | kernel::SET_UNSEEN));
+    }
     BringWindowToTop(window)
 }
 /// Wer nach vorn darf, entscheidet der Kernel. Weitergeben kann man das nicht extra: Ein gestartetes Programm darf es ohnehin.

@@ -468,6 +468,7 @@ macro_rules! syscalls {
             210 NyuQueryEmbedded;
             211 NyuGiveKeys;
             212 NyuAskWindow;
+            213 NyuTray;
         }
     };
 }

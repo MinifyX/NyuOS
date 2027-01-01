@@ -166,7 +166,7 @@ impl Desktop {
         let center = [self.popup.as_ref().map_or(Rect::default(), |popup| popup.area), self.view().map_or(Rect::default(), |view| view.area)];
         let (area, all, button) = match which {
             MENU => (self.menu_area(), self.menu_area(), self.slots().0),
-            CONTROL => (center[0], center[0], self.signs_on(self.dock.here)),
+            CONTROL => (center[0], center[0], if self.shows_tray() { self.tray_on(self.dock.here) } else { self.signs_on(self.dock.here) }),
             _ => (center[which - CALENDAR], center[0].join(&center[1]), self.clock_on(self.dock.here)),
         };
         // Nach dem Umzug auf einen anderen Bildschirm fängt es von vorn an.

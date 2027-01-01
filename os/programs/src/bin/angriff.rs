@@ -2154,6 +2154,25 @@ unsafe fn clipboard() {
     for on in [1, 1, 0] {
         expect!(NyuNotify(NOTIFY_QUIET, 0, on, 0, null(), null()), SUCCESS);
     }
+    // Symbole im Infobereich: nur an eigenen Fenstern, und nur, was es gibt
+    let mut place = [7; 4];
+    for window in [0, 1, 0xffff, u32::MAX] {
+        expect!(NyuTray(TRAY_SET, window, 1, 0x8001, TRAY_MESSAGE | TRAY_TIP, null(), &hello, null_mut()), INVALID_HANDLE);
+        expect!(NyuTray(TRAY_DROP, window, 1, 0, 0, null(), null(), null_mut()), NOT_FOUND);
+        expect!(NyuTray(TRAY_PLACE, window, 1, 0, 0, null(), null(), place.as_mut_ptr()), NOT_FOUND);
+    }
+    expect!(NyuTray(TRAY_FOCUS, 0, 0, 0, 0, null(), null(), null_mut()), NOT_FOUND);
+    for action in [0, 5, 0xff, u32::MAX] {
+        expect!(NyuTray(action, 1, 1, 0, 0, null(), null(), place.as_mut_ptr()), INVALID_PARAMETER);
+    }
+    for flags in [0x20, 1 << TRAY_VERSION, 2 << TRAY_VERSION, 5 << TRAY_VERSION, 8 << TRAY_VERSION, 1 << 31, u32::MAX] {
+        expect!(NyuTray(TRAY_SET, 1, 1, 0, flags, null(), &hello, null_mut()), INVALID_PARAMETER);
+    }
+    for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
+        expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_ICON, bad as *const u32, null(), null_mut()), ACCESS_VIOLATION);
+        expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_TIP, null(), bad as *const Text, null_mut()), ACCESS_VIOLATION);
+    }
+    assert!(place == [7; 4]);
     // Einfärben: aus oder eine Farbe, sonst nichts
     for tint in [1, 0xff_ffff, 0x200_0000, 0x8000_0000, u32::MAX] {
         expect!(NyuSetTint(tint), INVALID_PARAMETER);
@@ -4051,6 +4070,7 @@ unsafe fn confined() -> u32 {
     for action in [NOTIFY_SHOW, NOTIFY_MUTE, NOTIFY_QUIET] {
         expect!(NyuNotify(action, 1, 0, 0, null(), null()), ACCESS_DENIED);
     }
+    expect!(NyuTray(TRAY_SET, 1, 1, 0, 0, null(), null(), null_mut()), ACCESS_DENIED);
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
@@ -4188,6 +4208,7 @@ unsafe fn contained(number: u64) -> u32 {
     for action in [NOTIFY_SHOW, NOTIFY_MUTE, NOTIFY_QUIET] {
         expect!(NyuNotify(action, 1, 0, 0, null(), null()), ACCESS_DENIED);
     }
+    expect!(NyuTray(TRAY_SET, 1, 1, 0, 0, null(), null(), null_mut()), ACCESS_DENIED);
     expect!(NyuEndSession(0), ACCESS_DENIED);
     expect!(NyuControlSound(0, sound::SOUND_LOUD, 0), ACCESS_DENIED);
     expect!(NyuChangeFirewall(null(), 0, 0), ACCESS_DENIED);
@@ -5150,6 +5171,8 @@ unsafe fn random_calls(order: u64) {
                 number::NyuAcceptFiles => &[good[11], flags % 2],
                 number::NyuNotify => &[[NOTIFY_SHOW, NOTIFY_SHOW | NOTIFY_MODERN, NOTIFY_SHOW | NOTIFY_NOW, NOTIFY_HIDE, NOTIFY_HIDE | NOTIFY_FORGET][flags as usize % 5].into(),
                     good[11], 0x8003, flags / 8 % 3, &raw const desk_name as u64, &raw const desk_name as u64],
+                number::NyuTray => &[(1 + flags as u32 % 4).into(), good[11], flags / 4 % 3, 0x8003, flags / 16 % 32 | [0, 3, 4][flags as usize / 512 % 3] << TRAY_VERSION,
+                    [0, own][flags as usize / 2048 % 2], &raw const desk_name as u64, data],
                 number::NyuSetOption => &[1 + flags % 3, flags / 4 % 2],
                 number::NyuQueryFirewall | number::NyuQueryShield | number::NyuQueryAgents => &[data, 256, result],
                 // Nur nachsehen, denn mit gültigem Ziel schriebe später noch jemand in diesen Speicher.

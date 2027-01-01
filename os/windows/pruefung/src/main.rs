@@ -449,6 +449,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&compound::more::run(), include_str!("compound/more.txt"));
             same(&guise::run(), include_str!("guise.txt"));
             same(&hints::run(), include_str!("hints.txt"));
+            hints::shown();
             same(&detours::run(), include_str!("detours.txt"));
             same(&standing::run(), include_str!("standing.txt"));
             same(&slashes::run(), include_str!("slashes.txt"));
@@ -507,6 +508,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             dotnet::without_runtime();
             say!("Kleinigkeiten: OK");
         }
+        mode if mode.starts_with("hintergrund ") => hints::stay(&mode[12..]),
         "nachbarn" => {
             let took = borrowed::near();
             say!("Nachbarn: OK ({took} ms)");

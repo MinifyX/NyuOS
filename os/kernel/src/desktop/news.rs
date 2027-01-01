@@ -109,7 +109,7 @@ fn same(one: &str, other: &str) -> bool {
     one.eq_ignore_ascii_case(other)
 }
 /// Text in einer Zeile ohne Zeichen, die etwas vortäuschen könnten, und nicht zu lang
-fn clean(text: &str, most: usize) -> String {
+pub(super) fn clean(text: &str, most: usize) -> String {
     let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect();
     notice::plain(line.trim_end())
 }
