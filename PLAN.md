@@ -633,6 +633,7 @@ Grundlage: installierte Programme plus Wunschprogramme. Die Einstufung ist eine 
 | Stufe | Programm | Was es prüft |
 |---|---|---|
 | A: Einstieg | 7-Zip | Konsole (`7z.exe`), später Fenster und Dateien |
+| B: Alltag | NanaZip | Abkömmling von 7-Zip mit neuer Oberfläche: MSIX-Paket, XAML Islands, Einträge im Kontextmenü |
 | A | Git, Python, Node.js | Prozesse, Pipes, Dateisystem, Netzwerk |
 | A | Notepad++ | klassische Windows-Oberfläche, Installer |
 | B: Alltag | VLC | Video, Audio |
@@ -676,7 +677,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | Spiele | Steam, Epic Games Launcher, Minecraft | 32-Bit-Programme, 3D-Grafik, Ton |
 | Bilder und Aufnahme | GIMP, Paint.NET, OBS Studio, Audacity | .NET, Ton, Bildschirmaufnahme |
 | 3D und Videoschnitt | Blender, DaVinci Resolve, danach Photoshop und Premiere Pro | GPU-Berechnung, bei Adobe dazu Installer und Lizenzdienste der Creative Cloud |
-| Werkzeuge | 7-Zip, Notepad++, PuTTY, WinRAR, WinSCP, FileZilla, KeePass, Everything | die ersten drei starten schon |
+| Werkzeuge | 7-Zip, NanaZip, Notepad++, PuTTY, WinRAR, WinSCP, FileZilla, KeePass, Everything | 7-Zip, Notepad++ und PuTTY laufen schon |
 | Entwicklung | VS Code, Git, Python, Node.js | Dateien und Pipes am Port, `AFD`, Electron |
 
 - Die Reihenfolge richtet sich danach, was viele andere freischaltet: 32-Bit und Installer, Ton, dann Chromium. Wann was gebaut wird, steht in Abschnitt 6.
@@ -693,6 +694,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | Microsoft Edge | Lässt sich installieren und zeigt seine Startseite (31.12.2026) | Aktualisierung (`0xc06d007f`), Seiten aus dem Netz prüfen, danach dasselbe wie bei Chrome |
 | 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
 | 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
+| 2 | NanaZip (Mini, 1.1.2027) | noch nicht ausprobiert | Alternative zu 7-Zip, die Mini selbst benutzt. Offen (MIT, Teile von 7-Zip unter LGPL). Kommt als MSIX-Paket, verlangt Windows 10 Version 2004 und zeichnet seine Oberfläche mit XAML Islands, die fehlen noch. Zuerst die ZIP-Fassung ohne Installation und `NanaZipC.exe` in der Konsole, dann das Paket samt Kontextmenü |
 | 2 | VLC | noch nicht ausprobiert | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 2 | Git, Visual Studio Code | noch nicht ausprobiert | Installer, bei VS Code Electron und das eingebaute Terminal |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
