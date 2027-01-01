@@ -3028,6 +3028,7 @@ Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswähl
 
 - **Presets, one click each:** as it is now (stays the usual one, the approved design), compact, only a search field, large tiles, two columns with programs and places, over the whole screen for touch. Names say what it looks like, no names of other systems
 - **Adjust every preset:** width and height, left, centered or at the start button, columns, size of the symbols, with or without names, what is shown (pinned, recently used, categories, all programs, profile, switching off) and in which order, rounding, transparency and blur, color from the accent or your own
+- **Your own symbol on the start button (Mini, 2 January 2027):** instead of the logo of NyuOS any other one: a few of ours, or your own picture (PNG, SVG, ICO). NyuOS makes it fit, keeps transparency, and shows it in the preview at real size on a light and a dark bar. Optionally in the accent color, and a different one for hovering and pressing. A picture is checked like any other file from outside. If it is missing or broken, the logo comes back, so the button never is empty. Per user, part of a theme. Signing in, starting up and "About this system" keep the logo
 - **Preview right away** in the settings on a small desktop, and back to the preset with one click. Every value can also be typed in
 - **Always usable:** search, all programs and switching off stay reachable in every preset. Text keeps its contrast, and the menu never gets larger than the screen
 - **Share:** part of a theme file (TH1). Only values, no code
@@ -3038,6 +3039,7 @@ Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswähl
 | SA1 | Clickable mockup with all presets and the settings page | nothing |
 | SA2 | Position, size, columns and what is shown | nothing |
 | SA3 | The presets | SA2 |
+| SA5 | Your own symbol on the start button | nothing, can come first |
 | SA4 | Rounding, transparency, colors, sharing | SA3, TH1 |
 
 ### Rainmeter skins as widgets (Mini, 2 January 2027)
