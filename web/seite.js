@@ -151,6 +151,9 @@ for (const button of document.querySelectorAll("[data-ton]")) button.onclick = a
     mine.source.buffer = buffer;
     mine.source.connect(sound.destination);
     mine.source.onended = () => { if (playing === mine) quiet(); };
+    // Alarms and ring tones go round until the next click.
+    const round = +button.dataset.runde;
+    if (round) Object.assign(mine.source, { loop: true, loopStart: round / 2, loopEnd: round * 1.5 });
     mine.source.start();
     button.classList.add("an");
   } catch { if (playing === mine) playing = null; }

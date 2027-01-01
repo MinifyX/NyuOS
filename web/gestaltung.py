@@ -36,13 +36,23 @@ SOUNDS = [
 ]
 
 
+def around(key):
+    """How long one round of an alarm or ring tone takes, for the page. Everything else plays once."""
+    if ".Looping." not in key:
+        return ""
+    head = (CODE.parents[2] / f"klaenge/{key}.flac").read_bytes()[18:26]
+    value = int.from_bytes(head, "big")
+    assert value & (1 << 36) - 1, f"{key}.flac does not say how long it is"
+    return f' data-runde="{(value & (1 << 36) - 1) / (value >> 44):.6f}"'
+
+
 def sounds():
     """Die Liste aller Klänge, noch mit beiden Sprachen"""
     names = dict(re.findall(r'\n    \("([^"]+)", "([^"]+)"\)', (CODE.parent.parent / "nt/src/sounds.rs").read_text("utf-8").split("pub const FILES")[1].split("];")[0]))
     listed = [key for *_, group in SOUNDS for key in group]
     assert sorted(listed) == sorted(names), f"Klänge passen nicht: {set(listed) ^ set(names)}"
     # Wecker und Klingeltöne heißen als Datei mit Nummer.
-    row = lambda key, english: f'<button type="button" data-klang="/laden/klang/{key}.mp3">%PLAY%<span>{{{{{re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])}||{english}}}}}</span></button>'
+    row = lambda key, english: f'<button type="button" data-klang="/laden/klang/{key}.mp3"{around(key)}>%PLAY%<span>{{{{{re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])}||{english}}}}}</span></button>'
     return "".join(f'<h4>{{{{{german}||{english}}}}}</h4><div>{"".join(row(*one) for one in group.items())}</div>' for german, english, group in SOUNDS), len(names)
 
 
@@ -61,7 +71,7 @@ def singles(english):
         for key, foreign in group.items():
             name = foreign if english else re.sub("^(Wecker|Klingelton) [0-9]+ ", "", names[key])
             file = " ".join(("NyuOS", *([kinds[at][english]] if at in kinds else []), name.replace(",", "")))
-            rows += (f'<div><button type="button" data-ton="/laden/klang/{key}.mp3">{play}<span>{name}</span></button>'
+            rows += (f'<div><button type="button" data-ton="/laden/klang/{key}.mp3"{around(key)}>{play}<span>{name}</span></button>'
                      f'<a href="/laden/klang/{key}.m4a" download="{file}.m4a" aria-label="{name}{" download" if english else " herunterladen"}">{ARROW}</a></div>')
         out.append(f'<details{" open" if at == 6 else ""}><summary>{title[english]}</summary><div class="einzeln">{rows}</div></details>')
     return "".join(out)

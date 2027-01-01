@@ -206,7 +206,10 @@ const hear = async (i) => {
     mine.buffer = data;
     mine.connect(speaker.destination);
     mine.onended = () => { if (chain) piece + 1 < pieces.length ? wait = setTimeout(() => hear(piece + 1), 500) : chained(false); };
-    mine.start();
+    // Alarms and ring tones go round, but only once when everything plays in a row.
+    const round = +one.dataset.runde;
+    if (round && !chain) Object.assign(mine, { loop: true, loopStart: round / 2, loopEnd: round * 1.5 });
+    if (round && chain) mine.start(0, 0, round); else mine.start();
   } catch { if (source === mine) chained(false); }
 };
 pieces.forEach((one, i) => {
