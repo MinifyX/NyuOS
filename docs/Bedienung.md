@@ -45,6 +45,7 @@ Mit jeder Ziffer füllt sich der Ring um dein Bild, und mit der letzten geht es 
 - **Klänge des Systems:** In den Einstellungen unter „Ton“ und „Klänge“ steht jeder Anlass, vom Startton bis zum angesteckten Gerät. Du hörst ihn mit dem runden Knopf an, schaltest ihn aus, machst ihn leiser oder nimmst einen eigenen. Deine Änderungen kommen in ein eigenes Schema, mit „NyuOS“ ist alles wieder wie ab Werk.
 - **Mikrofon:** Solange ein Programm zuhört, steht neben der Uhr ein Mikrofon. Im Kontrollzentrum siehst du, welches es ist, und schaltest das Mikrofon mit einem Klick für alle stumm. Welche Programme es benutzen dürfen, änderst du in den Einstellungen unter „Ton“ und „Mikrofon“.
 - **Eigener Klang:** „Eigene Datei …“ öffnet „Klang bearbeiten“. Zieh eine Aufnahme hinein, WAV oder FLAC bis drei Minuten, oder nimm mit „Aufnehmen“ gleich selbst eine auf. NyuOS findet den Klang darin, schneidet ihn zu, nimmt das Rauschen weg und macht ihn so laut wie die anderen. Passt etwas nicht, ziehst du an den Griffen oder den Reglern. „Vorher“ spielt zum Vergleich das Original. Deine Datei bleibt, wie sie ist, der fertige Klang liegt unter `%APPDATA%\NyuOS\Klänge`.
+- **Im Hintergrund:** Manche Programme laufen weiter, wenn ihr Fenster zu ist. Dann steht neben der Uhr ein Pfeil. Ein Klick darauf oder Start + B zeigt sie mit Namen, und unten steht, was das gewählte gerade tut. Ein Klick öffnet das Programm, ein Rechtsklick sein Menü. Über die drei Punkte holst du ein Programm ganz in die Leiste. Oben rechts wechselst du zwischen Kacheln und Liste.
 - **Mitteilungen:** Neue erscheinen oben in der Mitte in der „Pille“. Schaltest du sie in den Einstellungen unter „Mitteilungen“ aus, kommen sie als Karten unten rechts. Ein Klick auf die Uhr öffnet die Liste mit dem Kalender. Mit einem Rechtsklick stellst du dort ein Programm eine Stunde oder für immer stumm.
 - **Timer und Wecker:** Tipp in der Suche einfach „Pizza 12 Minuten“ oder „Weck mich um 7“ und Enter. Oder öffne „Uhr“, dort gibt es auch Stoppuhr und Weltzeit. Ein Timer läuft weiter, wenn das Fenster zu ist. Die Restzeit steht neben der Uhr in der Leiste und groß auf dem Sperrbildschirm, dort hältst du ihn auch an. Die Runden der Stoppuhr speicherst du als Excel-Tabelle oder CSV.
 - **Fokus:** In „Uhr“ arbeitest du in Runden von 25, 50 oder 90 Minuten, dazwischen kommen Pausen. Solange eine Runde läuft, ist „Nicht stören“ an, in der Pause ist es wieder aus. „Ruhiges Bild“ macht alles außer deinem Fenster dunkler. „Ablenkung zu“ legt YouTube, Instagram und Co. in der Runde gleich zur Seite. Bis zu vier Aufgaben hakst du dort ab, und du siehst, wie lange du an den letzten sieben Tagen gearbeitet hast.
@@ -82,6 +83,7 @@ Beim Verkleinern fliegt ein Fenster in sein Symbol unten in der Leiste und kommt
 | Start + A | Kontrollzentrum |
 | Lauter, leiser, stumm | Lautstärke für alles, auch auf dem Sperrbild |
 | Start + N | Mitteilungen und Kalender |
+| Start + B | Was im Hintergrund läuft |
 | Start + V | Verlauf der Zwischenablage |
 | Druck, Start + Umschalt + S | Bildschirmfoto von einem Bereich |
 | Start + Druck, Alt + Druck | Den ganzen Bildschirm oder das Fenster vorn aufnehmen |

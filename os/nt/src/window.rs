@@ -143,6 +143,8 @@ pub const SET_ALERT: u32 = 0x1000;
 pub const SET_QUIET: u32 = 0x2000;
 /// Mit `SET_BARE`: auch keine runden Ecken und kein Rand zum Ziehen, denn das Fenster hat gerade gar keinen Rahmen.
 pub const SET_PLAIN: u32 = 0x4000;
+/// Mit `SET_ACTIVE`: auch ein verstecktes Fenster. Programme im Infobereich holen so ihr unsichtbares nach vorn, damit ihr Menü die Tasten bekommt.
+pub const SET_UNSEEN: u32 = 0x8000;
 
 pub const TITLE_BAR: i32 = 34;
 /// Seite der Symbole in der Taskleiste, in echten Punkten entsprechend mehr

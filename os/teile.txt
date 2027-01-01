@@ -6,11 +6,11 @@
 # merkt, höchstens einmal je Merge. Vorn steht 1, sobald er für jeden Tag taugt, und danach steigt es nur, wenn Altes nicht mehr passt.
 # Der Build dahinter zählt sich selbst: Er ist die Zahl der eingecheckten Änderungen an diesen Ordnern.
 Kernel | 0.5 | kernel boot bootinfo :!kernel/src/desktop :!kernel/src/desktop.rs
-Systemaufrufe | 0.1 | nt
-Schreibtisch | 0.9 | kernel/src/desktop kernel/src/desktop.rs grafik truetype schriftsatz
+Systemaufrufe | 0.2 | nt
+Schreibtisch | 0.10 | kernel/src/desktop kernel/src/desktop.rs grafik truetype schriftsatz
 Ton | 0.4 | klang klangwerk zifferblatt/src/sound.rs kernel/src/hearing.rs kernel/src/sound kernel/src/sound.rs windows/sysmisc/src/sound
 Netzwerk | 0.4 | netz tls http nts zert krypto smb kernel/src/network kernel/src/network.rs kernel/src/shares.rs ssh windows/mpr
-Windows-Bibliotheken | 0.8 | pdf windows/ntdll windows/mscoree windows/d3dx9 windows/windowscodecs windows/kernel32 windows/user32 windows/msctf windows/gdi32 windows/advapi32 windows/ole32 windows/oleaut32 windows/shell32 windows/shlwapi windows/comctl32 windows/comdlg32 windows/sysmisc windows/ws2_32 windows/winhttp windows/wininet windows/crypt32 windows/bcrypt windows/ncrypt windows/secur32 windows/dwrite windows/d2d1 windows/gdiplus windows/msvcrt windows/msvcp100 windows/msvcp120 windows/msvcp140 windows/client windows/base windows/com windows/gui windows/rahmen
+Windows-Bibliotheken | 0.9 | pdf windows/ntdll windows/mscoree windows/d3dx9 windows/windowscodecs windows/kernel32 windows/user32 windows/msctf windows/gdi32 windows/advapi32 windows/ole32 windows/oleaut32 windows/shell32 windows/shlwapi windows/comctl32 windows/comdlg32 windows/sysmisc windows/ws2_32 windows/winhttp windows/wininet windows/crypt32 windows/bcrypt windows/ncrypt windows/secur32 windows/dwrite windows/d2d1 windows/gdiplus windows/msvcrt windows/msvcp100 windows/msvcp120 windows/msvcp140 windows/client windows/base windows/com windows/gui windows/rahmen
 Dateien | 0.7 | windows/dateien ordner restzeit leseblatt pdfblatt
 Fotos | 0.2 | windows/fotos mediathek bilder
 Editor | 0.2 | windows/editor schreibblatt schreibwerk muster

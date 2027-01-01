@@ -1757,6 +1757,7 @@ impl Desktop {
             return;
         }
         let old = core::mem::replace(&mut self.under, hit);
+        self.tray.used = false;
         for hit in [old, hit] {
             match hit {
                 Hit::Taskbar(_) | Hit::Start | Hit::Search | Hit::Clock | Hit::Status | Hit::Agents | Hit::Tray(_) | Hit::Dock(_) => self.damage_taskbar(),
@@ -2325,7 +2326,7 @@ pub fn set_position(process: u32, id: u32, frame: [i32; 4], flags: u32) -> Resul
                 desktop.activate(id);
             }
         }
-        if flags & SET_ACTIVE != 0 && desktop.find(id).is_some_and(Window::is_shown) {
+        if flags & SET_ACTIVE != 0 && desktop.find(id).is_some_and(|w| w.is_shown() || flags & SET_UNSEEN != 0 && !w.has(VISIBLE)) {
             desktop.request(id);
         }
         if flags & SET_ALERT != 0 {
@@ -2503,7 +2504,7 @@ pub fn set_cursor(process: u32, id: u32, kind: u32) -> Result<(), Status> {
 pub fn set_capture(process: u32, id: u32) -> Result<(), Status> {
     if id != 0 {
         return with_own(process, id, |desktop| {
-            if !desktop.is_in_front(process) || !desktop.find(id).is_some_and(Window::is_shown) {
+            if !desktop.is_in_front(process) || id != desktop.active && !desktop.find(id).is_some_and(Window::is_shown) {
                 return Err(Status::ACCESS_DENIED);
             }
             if desktop.capture != id {

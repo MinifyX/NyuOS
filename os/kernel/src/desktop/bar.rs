@@ -858,7 +858,7 @@ impl Desktop {
             let sign = if self.has_dock() { self.dock_net(at) } else { self.bar_net(at) };
             return Some((self.beside_on(at, self.along(((sign.left + sign.right) / 2, (sign.top + sign.bottom) / 2)), (width, LABEL + NORMAL.line(TITLE_SIZE)), LABEL_GAP), format!("{title}\n{text}")));
         }
-        if let (Hit::Tray(key), true, false) = (self.under, self.popup.is_none(), self.start.open) {
+        if let (Hit::Tray(key), true, false) = (self.under, self.popup.is_none(), self.start.open || self.tray.used) {
             let (at, [title, text]) = (self.screen_at(self.pointer)?, self.tray_label(key));
             let width = BOLD.width(&title, TITLE_SIZE).max(NORMAL.width(&text, TITLE_SIZE)).min(LABEL_MOST - 24) + 24;
             let more = if text.is_empty() { 0 } else { NORMAL.line(TITLE_SIZE) };

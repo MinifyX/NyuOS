@@ -1551,6 +1551,7 @@ pub fn test_windows(rounds: i32) {
     });
     assert!(found == [(a, WM_LBUTTONDOWN, 1, 0), (a, WM_LBUTTONUP, 0, 0), (a, EVENT_RELEASE, 0, 0)], "{found:x?}");
     news::test_program(a, &messages);
+    tray::test(a, &messages);
     test_start(a, &messages);
     test_carry();
     test_hosted();
@@ -1843,7 +1844,7 @@ pub fn test_windows(rounds: i32) {
         // Ob er gleitet, sagt der Zustand. Die Uhr täte es nicht: Auf einem langsamen Rechner wäre er beim Nachsehen schon da.
         assert!(numbers(d) == [a, b] && d.console.shift.runs(), "{:?} {:?}", numbers(d), d.console.shift);
         d.hold(from, false);
-        assert!(numbers(d) == [b, a] && d.consoles.is_empty() && d.carried.is_none());
+        assert!(numbers(d) == [b, a] && d.consoles.is_empty() && d.carried.is_none(), "{:?} statt {:?}, {} Fenster, hängt {}, {:?}, {from:?} {to:?} {:?}", numbers(d), [b, a], d.consoles.len(), d.carried.is_some(), d.console.shift, d.pointer);
         while d.animate_tabs().is_some() {}
         // Aus der Leiste gezogen und wieder zurück: Es bleibt ein Fenster.
         let away = (from.0 + 60, from.1 + 220);

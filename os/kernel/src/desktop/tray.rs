@@ -15,7 +15,7 @@ const MOST: usize = 128;
 const TIP: usize = 128;
 /// Kachel: wie viele nebeneinander, Breite, Höhe, und wie groß das Symbol darin ist
 pub const ACROSS: i32 = 4;
-const TILE: (i32, i32) = (86, 82);
+const TILE: (i32, i32) = (94, 82);
 const TILE_ICON: i32 = 30;
 /// Zeile in der Liste und ihr Symbol
 const LINE: i32 = 48;
@@ -52,6 +52,8 @@ pub struct Tray {
     last: u32,
     /// Dieses Symbol steht unten in der Karte.
     seen: u32,
+    /// Das Symbol unter dem Zeiger wurde gerade benutzt. Sein Schild läge über dem Menü des Programms.
+    pub used: bool,
     /// Letzter Klick, für den zweiten
     click: (u32, u64),
 }
@@ -162,7 +164,7 @@ impl Desktop {
         }).collect();
         keys.sort_by_key(|own| own.0);
         let arrow = self.tray_icons().next().map(|_| 0);
-        arrow.into_iter().chain(keys.into_iter().map(|own| own.1)).collect()
+        keys.into_iter().map(|own| own.1).chain(arrow).collect()
     }
     /// So lang ist er entlang der Leiste. Läuft nichts im Hintergrund, ist er weg.
     pub fn tray_long(&self) -> i32 {
@@ -234,7 +236,7 @@ impl Desktop {
     pub fn tray_place(&self, key: u32) -> Option<Rect> {
         let cells = self.tray_cells(self.dock.here);
         let own = cells.iter().find(|one| one.0 == key).map(|one| one.1);
-        own.or_else(|| self.control_place(Part::Tray(key)).filter(|_| self.shows_tray())).or_else(|| Some(cells.first()?.1))
+        own.or_else(|| self.control_place(Part::Tray(key)).filter(|_| self.shows_tray())).or_else(|| Some(cells.last()?.1))
     }
 
     pub fn shows_tray(&self) -> bool {
@@ -262,7 +264,9 @@ impl Desktop {
     fn tell_tray(&self, icon: &Icon, event: u32) {
         let Some(owner) = self.find(icon.window).filter(|window| window.process() == Some(icon.process)).and_then(|window| window.owner.as_ref()) else { return };
         let (first, second) = if icon.version >= 4 {
-            let (x, y) = self.pointer;
+            // Mit den Tasten gewählt: Dann zählt das Symbol und nicht, wo die Maus gerade liegt.
+            let place = self.tray_place(icon.key).filter(|_| !matches!(self.under, Hit::Tray(_) | Hit::Popup(_)));
+            let (x, y) = place.map_or(self.pointer, |area| ((area.left + area.right) / 2, (area.top + area.bottom) / 2));
             (u64::from(x as u16) | u64::from(y as u16) << 16, u64::from(event) | u64::from(icon.id & 0xffff) << 16)
         } else {
             (icon.id.into(), event.into())
@@ -274,6 +278,8 @@ impl Desktop {
         let Some(icon) = self.tray_icon(key).filter(|icon| icon.message != 0) else { return };
         events.iter().for_each(|&event| self.tell_tray(icon, event));
         let process = icon.process;
+        self.damage_label();
+        self.tray.used = true;
         self.kin.retain(|kin| kin.0 != process);
         self.known.retain(|&own| own != process);
     }
@@ -377,8 +383,8 @@ impl Desktop {
             return ROUND;
         }
         self.tray_image_into(canvas, cache, icon, &Rect::sized(place.left + (place.width() - TILE_ICON) / 2, place.top + 14, TILE_ICON, TILE_ICON));
-        let wide = NORMAL.width(&name, TITLE_SIZE).min(place.width() - 10);
-        canvas.text_within(cache, &NORMAL, TITLE_SIZE, place.left + (place.width() - wide) / 2, place.top + 52, place.width() - 10, &name, inks.ink);
+        let wide = NORMAL.width(&name, TITLE_SIZE).min(place.width() - 4);
+        canvas.text_within(cache, &NORMAL, TITLE_SIZE, place.left + (place.width() - wide) / 2, place.top + 52, place.width() - 4, &name, inks.ink);
         ROUND
     }
     /// Überschrift und Fußzeile
@@ -399,4 +405,133 @@ impl Desktop {
         canvas.text_within(cache, &BOLD, TITLE_SIZE, left, half - BOLD.line(TITLE_SIZE), room, &name, inks.ink);
         canvas.text_within(cache, &NORMAL, TITLE_SIZE, left, half, room, state, inks.second);
     }
+}
+
+/// Das Fenster gehört einem Programm von uns. Ist jedes Symbol zu treffen, und kommt an, was der Benutzer damit macht?
+#[cfg(feature = "selftest")]
+pub fn test(window: u32, messages: &dyn Fn() -> Vec<(u32, u32, u64, u64)>) {
+    const MESSAGE: u32 = 0x8004;
+    let heard = || messages().into_iter().filter(|message| message.1 == MESSAGE).map(|message| (message.2, message.3)).collect::<Vec<_>>();
+    let order = |id: u32, flags: u32| Order { window, id, message: MESSAGE, flags: flags | TRAY_MESSAGE, image: Vec::new(), tip: String::new() };
+    let middle = |area: Rect| ((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+    let (process, before, look, scale) = with(|d| (d.find(window).unwrap().process().unwrap(), d.start.memory.clone(), d.dock.look, d.scale.percent())).unwrap();
+    // Fremde Fenster gehen nicht, verborgene sieht niemand, und mehr als sechzehn bekommt keiner.
+    assert!(set(process + 1, order(1, 0)) == Err(Status::ACCESS_DENIED) && set(process, order(1, TRAY_HIDDEN)).is_ok());
+    assert!(with(|d| (d.tray_long(), d.tray_icons().count())) == Some((0, 0)) && place(process, window, 1).is_none());
+    with(|d| {
+        d.close_popup();
+        d.toggle_tray(true);
+        assert!(!d.shows_tray());
+    });
+    for id in 1..=MOST_OWN as u32 {
+        assert!(set(process, order(id, 0)).is_ok());
+    }
+    assert!(set(process, order(99, 0)) == Err(Status::QUOTA_EXCEEDED) && !drop_icon(process + 1, window, 1));
+    assert!((2..=MOST_OWN as u32).all(|id| drop_icon(process, window, id)) && !drop_icon(process, window, 2));
+    // Mit eigenem Bild, und der Text ohne den Namen, den das System schon nennt. Die Fassungen 3 und 4 melden mehr.
+    let tip = with(|d| format!("{} - 3 neue\nNachrichten", d.start.name_of(&d.tray_icons().next().unwrap().path))).unwrap();
+    assert!(set(process, Order { tip, image: alloc::vec![0xff30_80c0; (TRAY_SIDE * TRAY_SIDE) as usize], ..order(1, TRAY_ICON | TRAY_TIP) }).is_ok());
+    assert!(set(process, order(3, 3 << TRAY_VERSION)).is_ok() && set(process, order(4, 4 << TRAY_VERSION)).is_ok());
+    let keys: Vec<u32> = with(|d| d.tray_icons().map(|own| own.key).collect()).unwrap();
+    let path = with(|d| d.tray_icons().next().unwrap().path.clone()).unwrap();
+    with(|d| {
+        assert!(d.tray_label(keys[0])[1].starts_with("3 neue") && d.tray_label(0) == ["Im Hintergrund", "3 Programme"], "{:?}", d.tray_label(keys[0]));
+        use nt::option::*;
+        let (low, high) = (bar_height_bits(BAR_LOW), bar_height_bits(BAR_HIGH));
+        let looks = [(100, 0), (200, BAR_TOP | BAR_GLASS | high), (150, BAR_LEFT | BAR_GLASS), (125, BAR_RIGHT | low), (100, BAR_DOCK | BAR_GLASS), (150, BAR_DOCK | BAR_LEFT)];
+        // Jedes Bild zu vergleichen dauert, deshalb jedes Mal nur zwei zufällige Lagen.
+        let painted = crate::random::next() as usize % looks.len();
+        for (round, (percent, bits)) in looks.into_iter().enumerate() {
+            let name = format!("Infobereich {percent} {bits:#x}");
+            d.rescale(Scale::new(percent)).unwrap();
+            d.set_bar(super::bar::Look(bits | BAR_MOTION_NONE));
+            let pinned = round % 2 == 1;
+            d.pin_tray(&path, pinned);
+            assert!(d.tray_keys().len() == if pinned { 4 } else { 1 }, "{name}");
+            for key in d.tray_keys() {
+                let (x, y) = d.tray_cell_middle(key, 0).unwrap();
+                assert!(d.hit(x, y) == Hit::Tray(key), "{name}: {key} nicht zu treffen, sondern {:?}", d.hit(x, y));
+            }
+            assert!(d.tray_on(0).meet(&d.agents_on(0)).is_empty() && d.tray_on(0).meet(&d.signs_on(0)).is_empty(), "{name}");
+            let arrow = d.tray_cell_middle(0, 0).unwrap();
+            for listed in [false, true] {
+                if d.start.memory.listed != listed {
+                    d.turn_tray();
+                }
+                d.click(arrow.0, arrow.1);
+                let (area, work) = (d.areas_at_bar()[0], d.work_area());
+                assert!(d.shows_tray() && area.meet(&work) == area, "{name}: {area:?} in {work:?}");
+                let parts = d.control_parts(&area, View::Tray);
+                assert!(parts.len() == 5, "{name}: {parts:?}");
+                for (i, (part, place)) in parts.iter().enumerate() {
+                    assert!(place.meet(&area) == *place && parts[..i].iter().all(|other| other.1.meet(place).is_empty()), "{name}: {part:?} {place:?}");
+                    let (x, y) = middle(*place);
+                    assert!(d.hit(x, y) == Hit::Popup(Some(popup::Spot::Control(*part))), "{name}: {part:?}");
+                }
+                if round == painted && !listed || round == (painted + 1) % 6 && listed {
+                    let (x, y) = middle(parts[1].1);
+                    d.to(x, y);
+                    d.paint();
+                    assert_eq!(d.stale(&d.all()), None, "{name}");
+                }
+                d.click(arrow.0, arrow.1);
+                assert!(!d.shows_tray() && d.popup.is_none(), "{name}");
+            }
+        }
+        d.rescale(Scale::new(100)).unwrap();
+        d.set_bar(super::bar::Look(BAR_MOTION_NONE));
+        d.pin_tray(&path, true);
+        if d.start.memory.listed {
+            d.turn_tray();
+        }
+    });
+    heard();
+    let click = |key: u32, twice: bool| with(|d| {
+        d.tray.click = if twice { (key, time::now()) } else { (0, 0) };
+        let (x, y) = d.tray_cell_middle(key, 0).unwrap();
+        d.click(x, y);
+        u64::from(x as u16) | u64::from(y as u16) << 16
+    }).unwrap();
+    // Alte Programme bekommen nur die Maus, ab Fassung 3 auch die Wahl, und Fassung 4 dreht die Werte um.
+    click(keys[0], false);
+    assert_eq!(heard(), [(1, 0x201), (1, 0x202)]);
+    click(keys[0], true);
+    assert_eq!(heard(), [(1, 0x203), (1, 0x202)]);
+    click(keys[1], false);
+    assert_eq!(heard(), [(3, 0x201), (3, 0x202), (3, 0x400)]);
+    let at = click(keys[2], false);
+    assert_eq!(heard(), [0x201, 0x202, 0x400].map(|event| (at, 4 << 16 | event)));
+    for (key, id, events) in [(keys[0], 1, &[0x204, 0x205][..]), (keys[1], 3, &[0x204, 0x205, 0x7b])] {
+        with(|d| {
+            let (x, y) = d.tray_cell_middle(key, 0).unwrap();
+            d.to(x, y);
+            d.buttons(2);
+            d.buttons(0);
+        });
+        assert_eq!(heard(), events.iter().map(|&event| (id, event)).collect::<Vec<_>>());
+    }
+    // Mit den Tasten: Eingabe wählt, die Menütaste öffnet das Menü des Programms. Danach ist die Karte zu.
+    for (steps, key, wanted) in [(0, 0x0d, &[(1, 0x201), (1, 0x202)][..]), (1, 0x0d, &[(3, 0x401)]), (1, 0x5d, &[(3, 0x204), (3, 0x205), (3, 0x7b)])] {
+        with(|d| {
+            d.toggle_tray(true);
+            (0..steps).for_each(|_| assert!(d.control_key(0x27, false)));
+            assert!(d.shows_tray() && d.control_key(key, false) && d.popup.is_none());
+        });
+        assert_eq!(heard(), wanted);
+    }
+    // Wo es liegt: angeheftet in der Leiste, sonst beim Pfeil
+    let own = place(process, window, 3).unwrap();
+    with(|d| d.pin_tray(&path, false));
+    let arrow = place(process, window, 3).unwrap();
+    assert!(own != arrow && with(|d| { let (x, y) = middle(Rect { left: arrow[0], top: arrow[1], right: arrow[2], bottom: arrow[3] }); d.hit(x, y) }) == Some(Hit::Tray(0)));
+    // Mit dem Fenster verschwinden sie, auch wenn die Karte gerade offen ist.
+    with(|d| {
+        d.toggle_tray(false);
+        assert!(d.shows_tray());
+        d.forget_tray(window);
+        assert!(!d.shows_tray() && d.tray_long() == 0 && d.tray.icons.is_empty());
+        d.change_memory(|memory| *memory = before);
+        d.set_bar(look);
+        d.rescale(Scale::new(scale)).unwrap();
+    });
 }
