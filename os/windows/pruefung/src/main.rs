@@ -1018,7 +1018,9 @@ unsafe fn texts() {
     // Bibliotheken
     let kernel32 = GetModuleHandleA(c"KERNEL32".as_ptr().cast());
     assert!(kernel32 != 0 && kernel32 == LoadLibraryA(c"kernel32.dll".as_ptr().cast()));
-    assert!(LoadLibraryA(c"api-ms-win-core-file-l1-1-0.dll".as_ptr().cast()) == kernel32);
+    // Dahinter steckt wie bei Windows die `kernelbase`.
+    let base = GetModuleHandleA(c"kernelbase.dll".as_ptr().cast());
+    assert!(base != 0 && base != kernel32 && LoadLibraryA(c"api-ms-win-core-file-l1-1-0.dll".as_ptr().cast()) == base);
     let own = GetProcAddress(kernel32, c"GetLastError".as_ptr().cast());
     assert!(own == GetLastError as *const () as u64 || own != 0);
     let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());

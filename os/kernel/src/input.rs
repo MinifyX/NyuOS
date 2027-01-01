@@ -1047,7 +1047,7 @@ pub fn test_console() {
     assert!(load("ka.txt").is_none(), "Ein Programm hat der Eingabezeile etwas untergeschoben");
     let text = load("kv.txt").unwrap();
     assert!(text == "Bereit\r\n1 41 1e 61 0\r\n0 41 1e 0 0\r\n1 d 1c d 0\r\n0 d 1c d 0\r\n1 26 48 0 100\r\n0 26 48 0 100\r\n1 43 2e 3 8\r\n0 43 2e 0 8\r\n1 0 0 e4 0\r\n\
-        1 51 10 71 0\r\ngetch e0 48 f6 c3 9f\r\nFertig\r\n", "{text:?}");
+        1 51 10 71 0\r\ngetch e0 48 f6 c3 9f\r\nFertig\r\neinzeln: OK\n", "{text:?}");
     // Der Name einer Datei öffnet ihr Programm. Dieses hinterlässt eine Datei, wenn es den richtigen Pfad bekommt.
     for command in ["ein name.nyuauf\n", "\"Ein Name.nyuauf\"\n"] {
         press(command);
