@@ -305,8 +305,19 @@ impl<'a> Canvas<'a> {
     }
     pub fn path(&mut self, mut path: Path, color: Color) {
         path.stretch(self.scale);
-        let mask = path.fill(&self.real().visible());
-        self.mask(&mask, 0, 0, color);
+        self.real().strips(&path.bounds(), |canvas| canvas.mask(&path.clone().fill(&canvas.visible()), 0, 0, color));
+    }
+    /// Calls `work` for one strip of `area` after the other, each small enough for a mask. Half a 4K screen needs almost 4 MB for one, and
+    /// the kernel never has more than 2 MiB in one piece. All in real pixels.
+    pub fn strips(&mut self, area: &Rect, mut work: impl FnMut(&mut Canvas)) {
+        const MOST: i32 = 1 << 20;
+        let seen = self.visible().meet(area);
+        let mut top = seen.top;
+        while top < seen.bottom && !seen.is_empty() {
+            let bottom = (top + (MOST / seen.width()).max(1)).min(seen.bottom);
+            work(&mut self.clipped(&Rect { top, bottom, ..seen }));
+            top = bottom;
+        }
     }
     pub fn rounded(&mut self, area: &Rect, radius: i32, color: Color) {
         // Die Kanten liegen auf ganzen echten Punkten, dadurch bleiben sie scharf.
@@ -447,6 +458,21 @@ mod tests {
             Canvas::new(&mut slow).mask(&mask, 0, 0, 0xc08040);
             (0..120).for_each(|y| assert_eq!(quick.read(y), slow.read(y), "{radius} {width} {height}, Zeile {y}"));
         }
+    }
+    /// Strips look the same as one mask for everything.
+    #[test]
+    fn strips_leave_no_seam() {
+        let (size, mut path) = (Rect::new(0, 0, 1700, 1500), Path::default());
+        path.rounded(Rect::new(-20, 13, 1690, 1480), 300, 300);
+        let (mut quick, mut slow, mut count) = (Surface::new(1700, 1500, 0x203040).unwrap(), Surface::new(1700, 1500, 0x203040).unwrap(), 0);
+        Canvas::new(&mut slow).mask(&path.clone().fill(&size), 0, 0, 0xc08040);
+        Canvas::new(&mut quick).strips(&size, |canvas| {
+            assert!(canvas.visible().width() * canvas.visible().height() <= 1 << 20);
+            count += 1;
+        });
+        Canvas::new(&mut quick).path(path, 0xc08040);
+        assert_eq!(count, 3);
+        (0..1500).for_each(|y| assert_eq!(quick.read(y), slow.read(y), "{y}"));
     }
     /// Ein Fenster zwischen zwei Bildschirmen: Bei gleicher Größe bleibt es, wie es ist, sonst wird es ohne Sprünge größer oder kleiner.
     #[test]

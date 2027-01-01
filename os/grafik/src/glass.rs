@@ -47,7 +47,9 @@ impl Soft {
     pub fn pane(&self, canvas: &mut Canvas, area: &Rect, radius: i32, tint: (Color, u32), edge: (Color, u32, i32)) {
         let scale = canvas.scale();
         let (area, radius, line) = (scale.rect(area), scale.size(radius), scale.line(edge.2));
-        let canvas = &mut canvas.real();
+        canvas.real().strips(&area, |canvas| self.pane_strip(canvas, &area, radius, line, tint, (edge.0, edge.1)));
+    }
+    fn pane_strip(&self, canvas: &mut Canvas, area: &Rect, radius: i32, line: i32, tint: (Color, u32), edge: (Color, u32)) {
         let seen = canvas.visible();
         let [outer, inner] = [0, line].map(|line| {
             let mut path = Path::default();

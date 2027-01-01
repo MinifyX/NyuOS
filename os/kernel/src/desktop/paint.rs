@@ -143,13 +143,15 @@ pub fn shade_at(frame: Rect, scale: Scale, x: i32, y: i32, strength: i32) -> u32
 /// Fläche mit runden Ecken, die durchscheint
 pub fn plate(canvas: &mut Canvas, area: &Rect, radius: i32, (color, alpha): (Color, u32)) {
     let scale = canvas.scale();
-    let mut path = Path::default();
-    path.rounded(scale.rect(area), scale.size(radius), scale.size(radius));
-    let mut canvas = canvas.real();
-    let mask = path.fill(&canvas.visible());
-    canvas.rows(&mask.bounds, |y, first, row| {
-        let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
-        row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, color, u32::from(cover) * alpha / 255));
+    let (area, radius) = (scale.rect(area), scale.size(radius));
+    canvas.real().strips(&area, |canvas| {
+        let mut path = Path::default();
+        path.rounded(area, radius, radius);
+        let mask = path.fill(&canvas.visible());
+        canvas.rows(&mask.bounds, |y, first, row| {
+            let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
+            row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, color, u32::from(cover) * alpha / 255));
+        });
     });
 }
 /// Feld mit Rand, beides kann durchscheinen. `line` ist die Breite des Rands.
@@ -163,17 +165,18 @@ pub fn field(canvas: &mut Canvas, area: &Rect, radius: i32, line: i32, edge: (Co
     }
     let scale = canvas.scale();
     let (area, radius, line) = (scale.rect(area), scale.size(radius), scale.line(line));
-    let mut canvas = canvas.real();
-    let seen = canvas.visible();
-    let [outer, inner] = [0, line].map(|line| {
-        let mut path = Path::default();
-        path.rounded(area.grown(-line), radius - line, radius - line);
-        path.fill(&seen)
-    });
-    canvas.rows(&outer.bounds, |y, first, row| for (x, pixel) in (first..).zip(row) {
-        let at = |mask: &Mask| if mask.bounds.contains(x, y) { u32::from(mask.row(y)[(x - mask.bounds.left) as usize]) } else { 0 };
-        let (all, own) = (at(&outer), at(&inner));
-        *pixel = mix(mix(*pixel, edge.0, all.saturating_sub(own) * edge.1 / 255), fill.0, own * fill.1 / 255);
+    canvas.real().strips(&area, |canvas| {
+        let seen = canvas.visible();
+        let [outer, inner] = [0, line].map(|line| {
+            let mut path = Path::default();
+            path.rounded(area.grown(-line), radius - line, radius - line);
+            path.fill(&seen)
+        });
+        canvas.rows(&outer.bounds, |y, first, row| for (x, pixel) in (first..).zip(row) {
+            let at = |mask: &Mask| if mask.bounds.contains(x, y) { u32::from(mask.row(y)[(x - mask.bounds.left) as usize]) } else { 0 };
+            let (all, own) = (at(&outer), at(&inner));
+            *pixel = mix(mix(*pixel, edge.0, all.saturating_sub(own) * edge.1 / 255), fill.0, own * fill.1 / 255);
+        });
     });
 }
 /// Schneidet ein Bild mit runden Ecken aus. Seine Punkte haben danach eine Deckkraft. Alles in echten Punkten

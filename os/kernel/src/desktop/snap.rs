@@ -323,6 +323,15 @@ pub fn test(id: u32) {
         assert!(one.join(&two).join(&three) == work && one.meet(&two).is_empty() && two.meet(&three).is_empty());
         assert!(if work.width() > work.height() { one.right == two.left } else { one.bottom == two.top });
     }
+    // On a real 4K screen: one mask for this would need more memory in one piece than the kernel has, and that used to stop everything.
+    let all = Rect::new(0, 0, 2560, 1440);
+    let mut large = Surface::scaled(all.right, all.bottom, Scale::new(150), 0).unwrap();
+    let canvas = &mut Canvas::new(&mut large);
+    paint::field(canvas, &all.grown(-INSET), WINDOW_RADIUS, 2, (0xff_ffff, 255), (0xff_ffff, 128));
+    paint::plate(canvas, &all, WINDOW_RADIUS, (0, 0));
+    grafik::scene::pale(canvas, &all, WINDOW_RADIUS, 0, 0);
+    assert!(large.read(0)[1920] == 0 && large.read(10)[1920] == 0xff_ffff && large.read(1080)[1920] == 0x80_8080 && large.read(2149)[1920] == 0xff_ffff);
+    drop(large);
     with(|d| {
         d.end_drag();
         d.restore(id);
