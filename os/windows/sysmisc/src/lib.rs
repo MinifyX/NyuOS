@@ -32,6 +32,7 @@ macro_rules! refuse {
         }
     )*)* };
 }
+mod coin;
 mod devices;
 mod directory;
 mod theme;
@@ -56,6 +57,9 @@ refuse! {
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmEnableBlurBehindWindow(2) DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);
+    // dwmapi: no live pictures of other windows, so there is none to take away either.
+    NOT_SUPPORTED => u32 = 0x8007_0057 => DwmUnregisterThumbnail(1) DwmUpdateThumbnailProperties(2);
+    NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmRegisterThumbnail(3) DwmQueryThumbnailSourceSize(2);
     // Den Rahmen zeichnet und bedient der Kernel, `dwmapi` nimmt keine Nachricht an.
     0 => i32 = 0 => DwmDefWindowProc(5);
     // winspool: Ohne Drucker gibt es auch kein gültiges Handle.
@@ -72,7 +76,7 @@ refuse! {
         IpRenewAddress(1) NotifyAddrChange(2) NotifyRouteChange(2) NotifyRouteChange2(5) NotifyIpInterfaceChange(5) NotifyUnicastIpAddressChange(5)
         CancelMibChangeNotify2(1);
     NOT_SUPPORTED => i32 = 0 => CancelIPChangeNotify(1) IcmpCloseHandle(1);
-    NOT_SUPPORTED => u32 = 0 => IcmpSendEcho(8) IcmpSendEcho2(11) IcmpSendEcho2Ex(12) Icmp6SendEcho2(12) IcmpParseReplies(2);
+    NOT_SUPPORTED => u32 = 0 => IcmpSendEcho(8) IcmpSendEcho2(11) IcmpSendEcho2Ex(12) Icmp6SendEcho2(12) IcmpParseReplies(2) Icmp6ParseReplies(2);
     NOT_SUPPORTED => u64 = u64::MAX => IcmpCreateFile(0) Icmp6CreateFile(0);
 }
 

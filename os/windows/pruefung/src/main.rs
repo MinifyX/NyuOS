@@ -108,6 +108,7 @@ mod typing;
 mod arrays;
 mod shapes;
 mod scripts;
+mod coined;
 mod convert;
 #[allow(clashing_extern_declarations)]
 mod curves;
@@ -782,6 +783,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&shapes::run(), include_str!("shapes.txt"));
             same(&joins::run(), include_str!("joins.txt"));
             same(&scripts::run(), include_str!("scripts.txt"));
+            same(&coined::run(), include_str!("coined.txt"));
             same(&cabs::run(), include_str!("cabs.txt"));
             same(&facts::run(), &narrow(include_str!("facts.txt"), &[(r"Windows\\System32\\", r"Windows\\SysWOW64\\")]));
             same(&keyrights::run(), include_str!("keyrights.txt"));
