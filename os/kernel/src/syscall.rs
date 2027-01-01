@@ -3585,7 +3585,10 @@ impl Call<'_> {
         let title = text(offset::PARAMETERS_TITLE)?;
         let [length, start]: [u64; 2] = read(field(offset::PARAMETERS_RUNTIME))?;
         let mut runtime = alloc::vec![0; (length & 0xffff) as usize];
-        user::read_bytes(start, &mut runtime)?;
+        // Most programs leave nothing, and then there is no address either.
+        if !runtime.is_empty() {
+            user::read_bytes(start, &mut runtime)?;
+        }
         let size: u64 = read(field(offset::PARAMETERS_ENVIRONMENT_SIZE))?;
         if size > MAX_ENVIRONMENT {
             return Err(Status::INVALID_PARAMETER);
