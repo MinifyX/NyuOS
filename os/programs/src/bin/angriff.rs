@@ -2166,6 +2166,10 @@ unsafe fn clipboard() {
     for (width, height) in [(0, 0), (screen[0], screen[1] + 1), (screen[0] - 1, screen[1]), (u32::MAX, u32::MAX), (screen[1], screen[0])] {
         expect!(NyuSetWallpaper(large.as_ptr().cast(), width, height), INVALID_PARAMETER);
     }
+    // Bilder, die mit der Sonne wandern: Es gibt fünf, und die Größe muss trotzdem stimmen.
+    for (pair, lower) in [(5, 0), (0x50, 0), (0xff, 0), (0x21, 1), (0x21, screen[1] - 1)] {
+        expect!(NyuSetWallpaper(large.as_ptr().cast(), screen[0] | nt::option::WALLPAPER_SCENE, screen[1] - lower | pair << nt::option::WALLPAPER_SCENE_AT), INVALID_PARAMETER);
+    }
     for bad in [0, KERNEL, DIRECT, USER_END - 8, 1 << 47, u64::MAX - 20] {
         expect!(NyuSetWallpaper(bad as *const u32, screen[0], screen[1]), ACCESS_VIOLATION);
     }

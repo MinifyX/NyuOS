@@ -267,6 +267,13 @@ pub fn at_night(image: &mut Surface) {
 }
 /// Der Schreibtisch, so wie er gerade aussieht: mit dem Bild für den Abend, wenn es eines gibt
 fn desk(app: &App, size: (i32, i32)) -> Option<Surface> {
+    if let Some(series) = wallpaper::Series::of(&app.chosen) {
+        let (from, to, share) = wallpaper::scene();
+        let [first, second] = [from, to].map(|at| preview::screen(app.grounds.borrow_mut(), &series.at(at), size, false));
+        let (mut image, second) = (first?, second?);
+        (0..image.bounds().bottom).for_each(|y| image.row(y).iter_mut().zip(second.read(y)).for_each(|(pixel, &other)| *pixel = grafik::mix(*pixel, other, share)));
+        return Some(image);
+    }
     let share = if wallpaper::screen()[27] & SHADE_KEEPS_PICTURE == 0 { grafik::shade::share(grafik::shade::shade()) } else { 0 };
     let mut image = preview::screen(app.grounds.borrow_mut(), &app.chosen, size, false)?;
     match wallpaper::evening_of(&app.chosen).and_then(|key| preview::screen(app.grounds.borrow_mut(), &key, size, false)) {
@@ -400,7 +407,7 @@ unsafe fn paint_tints(app: &App, dc: u64, client: &Rect) {
                 let (name, about) = if on { ("Eine Farbe", "Alles in deiner Farbe") } else { ("Eigene Farben", "Jedes Symbol behält seine") };
                 op(app, dc, &area, action, tint().is_some() == on, name, about, |size| {
                     let color = wallpaper::tint().0;
-                    let mut image = Surface::scaled(size.0, size.1, wallpaper::scale(), if on { grafik::washed(ELEVATED, Some(color)) } else { ELEVATED })?;
+                    let mut image = Surface::scaled(size.0, size.1, wallpaper::scale(), grafik::washed(ELEVATED, on.then_some(color)))?;
                     preview::badges(&mut image, size, on.then_some(color));
                     Some(image)
                 });

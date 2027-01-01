@@ -30,7 +30,7 @@ fn wallpaper() {
     }
     assert!(wallpaper(false) == first);
     let mut seen = alloc::vec![first.clone()];
-    for choice in ["ring-dunkel", r"C:\Windows\Bilder\Mondnacht.png", r"C:\Test\foto.jpg"] {
+    for choice in ["ring-dunkel", r"C:\Windows\Bilder\Mondnacht.png", r"C:\Windows\Bilder\Brouwersdam, Zeeland\tag.jpg", r"C:\Test\foto.jpg"] {
         STARTING.store(true, Relaxed);
         run("Einstellungen", &format!("/setze {choice}"), 0);
         let now = wallpaper(true);

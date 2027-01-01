@@ -278,6 +278,7 @@ impl Desktop {
             self.second = second;
             self.show_second();
             self.follow_day();
+            self.follow_scene();
         }
         self.render_terminal();
         self.keep_ground();
@@ -336,7 +337,7 @@ impl Desktop {
     /// Dasselbe ab der Ecke dieses Bildschirms gezählt und ohne das Licht der gezogenen Effekte
     pub fn wallpaper_on(&self, at: usize, y: i32, first: i32, row: &mut [Color]) {
         let (wallpaper, evening) = at.checked_sub(1).map_or((&self.wallpaper, &self.evening), |at| (&self.others[at].wallpaper, &self.others[at].evening));
-        let share = self.day.share;
+        let share = self.share_on(at);
         if let (Some(evening), 255) = (evening, share) {
             return screens::copy_row(evening, y, first, row);
         }
@@ -344,7 +345,9 @@ impl Desktop {
             Some(image) => screens::copy_row(image, y, first, row),
             None => row.fill(mix(DESKTOP_COLORS.0, DESKTOP_COLORS.1, (y * 255 / self.real_on(at).1.max(1)).min(255) as u32)),
         }
-        let Some(evening) = evening else { return grafik::shade::darken(row, self.day.picture) };
+        let Some(evening) = evening else {
+            return if self.scene_on(at).is_none() { grafik::shade::darken(row, self.day.picture) };
+        };
         if share > 0 && y < evening.bounds().bottom {
             let from = evening.read(y).get(first as usize..).unwrap_or(&[]);
             row.iter_mut().zip(from).for_each(|(pixel, &other)| *pixel = mix(*pixel, other, share));

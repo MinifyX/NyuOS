@@ -434,6 +434,10 @@ struct Desktop {
     wallpaper: Option<Surface>,
     /// Dahin geht es über, wenn es dunkel wird. Fehlt es, wird der Hintergrund nur dunkler.
     evening: Option<Surface>,
+    /// Das nächste `evening` mit dem Programm, das es geschickt hat. Es wird erst mit dem Bild dazu ausgetauscht, sonst wäre kurz etwas Falsches zu sehen.
+    coming: Option<(u32, Surface)>,
+    /// Gehören beide zu Bildern, die mit der Sonne wandern? Dann welche es sind, siehe `nt::sun::scene`.
+    scene: Option<[u32; 2]>,
     /// Selbst gewählt, nicht das vom ersten Einschalten
     own_wallpaper: bool,
     /// Die Grafikkarte zeigt es, nicht der Bildspeicher der Firmware.
@@ -683,6 +687,8 @@ fn open(screen: Framebuffer, log: &str) {
         camera: Default::default(),
         wallpaper: None,
         evening: None,
+        coming: None,
+        scene: None,
         own_wallpaper: false,
         on_card: false,
         on_3d: None,
@@ -1493,7 +1499,7 @@ impl Desktop {
         // Hintergründe in der richtigen Größe bleiben.
         for other in &mut others {
             if let Some(old) = self.others.iter_mut().find(|old| (old.output, old.size) == (other.output, other.size)) {
-                (other.wallpaper, other.evening) = (old.wallpaper.take(), old.evening.take());
+                (other.wallpaper, other.evening, other.scene) = (old.wallpaper.take(), old.evening.take(), old.scene);
             }
         }
         self.others = others;
@@ -2588,12 +2594,18 @@ pub fn set_option(process: u32, option: u32, value: u32) -> Result<(), Status> {
     }
     Ok(())
 }
-/// Neues Hintergrundbild. `row` füllt eine Zeile. Scheitert das, bleibt das alte. `evening` und `pair` siehe `WALLPAPER_EVENING` und `WALLPAPER_PAIR`
-pub fn set_wallpaper(process: u32, size: (u64, u64), evening: bool, pair: bool, mut row: impl FnMut(i32, &mut [grafik::Color]) -> Result<(), Status>)
+/// Neues Hintergrundbild. `row` füllt eine Zeile. Scheitert das, bleibt das alte. `kind` siehe `WALLPAPER_EVENING`, `scene` siehe `WALLPAPER_SCENE`
+pub fn set_wallpaper(process: u32, size: (u64, u64), kind: u32, scene: Option<[u32; 2]>, mut row: impl FnMut(i32, &mut [grafik::Color]) -> Result<(), Status>)
     -> Result<(), Status> {
-    if !may_change(process) {
+    // Wandern die Bilder mit der Sonne, kommt das nächste von selbst, auch wenn vorn gerade etwas anderes ist.
+    let follows = scene.is_some() && crate::shell::draws_scene(process);
+    if !follows && !may_change(process) {
         return Err(Status::ACCESS_DENIED);
     }
+    if scene.is_some_and(|pair| pair.iter().any(|&one| one as usize >= nt::sun::SCENES)) {
+        return Err(Status::INVALID_PARAMETER);
+    }
+    let [evening, pair] = [nt::option::WALLPAPER_EVENING, nt::option::WALLPAPER_PAIR].map(|flag| kind & flag != 0);
     // Für jeden Bildschirm, der genau so groß ist
     let (sizes, session) = DESKTOP.lock().as_ref().map(|desktop| (desktop.sizes(), desktop.session)).ok_or(Status::NOT_SUPPORTED)?;
     let (width, height) = sizes.into_iter().find(|&(width, height)| width > 0 && size == (width as u64, height as u64)).ok_or(Status::INVALID_PARAMETER)?;
@@ -2607,27 +2619,27 @@ pub fn set_wallpaper(process: u32, size: (u64, u64), evening: bool, pair: bool, 
         if desktop.session != session {
             return Err(Status::ACCESS_DENIED);
         }
+        // Inzwischen hat jemand ein anderes Bild gewählt, das nicht wandert.
+        if follows && desktop.scene.is_none() {
+            return Err(Status::ACCESS_DENIED);
+        }
+        if evening {
+            desktop.coming = Some((process, image));
+            return Ok(());
+        }
+        let evening = desktop.coming.take().filter(|(from, evening)| pair && *from == process && evening.bounds() == image.bounds()).map(|coming| coming.1);
         for other in desktop.others.iter_mut().filter(|other| other.size == (width, height)) {
-            let mut own = Surface::new(width, height, 0);
-            if let Some(own) = &mut own {
-                paint::copy(&image, own);
-            }
-            if evening {
-                other.evening = own;
-            } else {
-                other.wallpaper = own;
-                other.evening = other.evening.take().filter(|_| pair);
-            }
+            let copied = |image: &Surface| Surface::new(width, height, 0).map(|mut own| {
+                paint::copy(image, &mut own);
+                own
+            });
+            (other.wallpaper, other.evening, other.scene) = (copied(&image), evening.as_ref().and_then(copied), scene);
         }
         if real_size(&desktop.screen) == (width, height) {
-            if evening {
-                desktop.evening = Some(image);
-            } else {
-                desktop.wallpaper = Some(image);
-                desktop.evening = desktop.evening.take().filter(|_| pair);
-            }
+            (desktop.wallpaper, desktop.evening, desktop.scene) = (Some(image), evening, scene);
             desktop.own_wallpaper = true;
         }
+        desktop.see_scene();
         desktop.panes.clear();
         desktop.damage(desktop.all());
         desktop.tell_backdrops();

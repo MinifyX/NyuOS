@@ -44,10 +44,14 @@ pub struct Day {
     pub warm: bool,
     /// Ruhiges Bild: Alles hinter diesem Fenster ist dunkler.
     pub front: Option<u32>,
+    /// Welche Bilder gerade dran sind, wenn sie mit der Sonne wandern, siehe `nt::sun::scene`
+    scene: (u32, u32, u32),
+    /// Nach diesen beiden hat der Schreibtisch zuletzt gefragt, und wann.
+    asked: Option<([u32; 2], u64)>,
 }
 impl Default for Day {
     fn default() -> Self {
-        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], share: 0, calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None }
+        Day { option: 0, times: shade_parts(SHADE_TIMES_FIRST).unwrap_or([0; 4]), shade: 0, picture: [256; 3], share: 0, calm: false, own: Vec::new(), waits: None, fade: None, quiet: false, why: "", warm: false, front: None, scene: (nt::sun::NOON, nt::sun::NOON, 0), asked: None }
     }
 }
 
@@ -180,6 +184,53 @@ impl Desktop {
 }
 
 impl Desktop {
+    /// Gehört das Bild auf diesem Bildschirm zu denen, die mit der Sonne wandern?
+    pub fn scene_on(&self, at: usize) -> Option<[u32; 2]> {
+        at.checked_sub(1).map_or(self.scene, |at| self.others[at].scene)
+    }
+    /// Wie viel vom zweiten Bild dort zu sehen ist, 0 bis 255
+    pub fn share_on(&self, at: usize) -> u32 {
+        let (from, to, share) = self.day.scene;
+        match self.scene_on(at) {
+            None => self.day.share,
+            Some(pair) if pair == [from, to] => share,
+            // Das nächste Paar ist noch unterwegs. Bis dahin bleibt das Bild, mit dem es anfängt.
+            Some(pair) => if pair[1] == from { 255 } else { 0 },
+        }
+    }
+    /// Sieht nach der Sonne. Ist jetzt etwas anderes zu sehen?
+    pub fn see_scene(&mut self) -> bool {
+        let still = self.day.option & SHADE_KEEPS_PICTURE != 0;
+        let now = if still { (nt::sun::NOON, nt::sun::NOON, 0) } else { nt::sun::scene(time::place(), SystemTime::now().0) };
+        core::mem::replace(&mut self.day.scene, now) != now
+    }
+    /// Jede Sekunde: Wandert der Hintergrund mit der Sonne, kommt das nächste Stück davon.
+    pub fn follow_scene(&mut self) {
+        /// Kam es nicht, versucht er es so viel später noch einmal.
+        const AGAIN: u64 = 600 * SECOND;
+        if self.scene.is_none() {
+            return;
+        }
+        let changed = self.see_scene();
+        let wanted = [self.day.scene.0, self.day.scene.1];
+        let now = time::now();
+        if (0..self.count_screens()).any(|at| self.scene_on(at).is_some_and(|pair| pair != wanted)) {
+            if self.day.asked.is_none_or(|(pair, since)| pair != wanted || now.saturating_sub(since) >= AGAIN) {
+                self.day.asked = Some((wanted, now));
+                crate::shell::load_scene();
+            }
+        } else {
+            self.day.asked = None;
+        }
+        if changed {
+            self.panes.clear();
+            self.damage(self.all());
+            self.tell_backdrops();
+            if self.lock.is_some() {
+                self.prepare_lock();
+            }
+        }
+    }
     /// Hält fest, was gerade zu sehen ist. Ohne Speicher dafür geht es ohne Übergang.
     pub fn start_fade(&mut self) {
         self.day.fade = None;
@@ -334,6 +385,18 @@ pub fn test() {
         };
         let [day, calm, night] = [0, DIM, grafik::shade::NIGHT].map(|shade| look(d, shade));
         assert!(day != night && calm != day && night == 0x00c040, "Bild für den Abend: {day:06x} {calm:06x} {night:06x}");
+        // Wandert es mit der Sonne, zählt nur deren Stand, auch im Dunkeln. Ist das passende Paar noch nicht da, springt nichts.
+        d.shade_now(grafik::shade::NIGHT);
+        let mut at = |d: &mut Desktop, pair, scene| {
+            (d.scene, d.day.scene) = (Some(pair), scene);
+            d.wallpaper_on(0, height / 2, 0, &mut row);
+            row[0]
+        };
+        let [start, half, end, next, other] = [([1, 2], (1, 2, 0)), ([1, 2], (1, 2, 129)), ([1, 2], (1, 2, 255)), ([1, 2], (2, 2, 0)), ([1, 2], (4, 0, 200))].map(|(pair, scene)| at(d, pair, scene));
+        assert!(start == day && half != day && half != end && end == 0x00c040 && next == end && other == start, "Mit der Sonne: {start:06x} {half:06x} {end:06x} {next:06x} {other:06x}");
+        d.evening = None;
+        assert!(at(d, [2, 2], (2, 2, 0)) == day, "Ohne zweites Bild zu dunkel");
+        d.scene = None;
         d.evening = kept;
         d.shade_now(0);
     });

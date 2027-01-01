@@ -49,8 +49,8 @@ impl Grounds {
                 let scale = wallpaper::scale();
                 let (width, height) = (scale.to(BASE.0), scale.to(BASE.1));
                 let pixels = wallpaper::picture(key, width, height).or_else(|| wallpaper::picture(grafik::RINGS[0].key, width, height)).unwrap_or_default();
-                // Schreibtisch, sein Bild für den Abend und Sperrbild, mehr gibt es nicht.
-                self.bases.truncate(2);
+                // Schreibtisch, sein Bild für den Abend und Sperrbild. Wandert er mit der Sonne, sind es zwei mehr.
+                self.bases.truncate(4);
                 self.bases.insert(0, (key.clone(), Picture { width, height, pixels: pixels.into_iter().map(|pixel| pixel | 0xff00_0000).collect() }));
                 0
             });

@@ -207,6 +207,10 @@ pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
 pub const WALLPAPER_EVENING: u32 = 1 << 31;
 /// Ebenso: Das Bild für den Abend von eben gehört dazu. Ohne das verschwindet es.
 pub const WALLPAPER_PAIR: u32 = 1 << 30;
+/// Ebenso: Es gehört zu Bildern, die mit der Sonne wandern. Welche beiden es sind, steht in der Höhe ab `WALLPAPER_SCENE_AT`, siehe `sun::scene`:
+/// je vier Bit, erst das, das schon da ist, dann das, in das es übergeht.
+pub const WALLPAPER_SCENE: u32 = 1 << 29;
+pub const WALLPAPER_SCENE_AT: u32 = 24;
 /// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
 pub const OPTION_CARD: u32 = 13;
 /// Zeigen zwei Tropfen, wo gerade geschrieben wird? 0 nein, 1 ja

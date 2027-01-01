@@ -2518,6 +2518,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         let failed = (chosen != grafik::RINGS[0].key || wallpaper::evening().is_some()) && wallpaper::show(&chosen).is_err();
         return failed.into();
     }
+    if rest == "/tageszeit" {
+        return u32::from(!wallpaper::follow_sun());
+    }
     if let Some(done) = shade::choose(rest.trim()) {
         return u32::from(!done);
     }
