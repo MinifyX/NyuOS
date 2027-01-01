@@ -2963,6 +2963,42 @@ NyuOS remembers what a Windows program needs in order to run and applies it at t
 | KP3 | Offer one after a failed start, keep what works | KP2, goes well with the recorder (SR2) |
 | KP4 | Signed list for known programs | signed updates (8.3) |
 
+### App catalog: what runs on NyuOS (Mini, 2 January 2027: „super geil“)
+
+Mini: „Das könnte man natürlich auch auf der Webseite dann anzeigen in einer eigenen Seite mit App-Katalog. Wie dieses Proton DB quasi.“ A list of Windows programs with an honest answer to whether they run, in the system and on a page of its own on nyuos.de. Nothing is built.
+
+- **Each program shows** a picture from NyuOS, the version tried, the version of NyuOS, the date, what works, what does not, and the hardware if it matters
+- **Four levels in plain words:** runs well, runs with limits, starts only, does not run yet. Never tried is a level of its own. The level comes from the newest reports, an old "runs" gets a hint after big updates
+- **First our own results.** Only what we have really tried and seen, starting with the program list in this plan. No page full of empty entries
+- **Then reports by everybody:** from the system with one click, together with the report of the recorder (SR4) if wanted. You see everything before it is sent, no name and no account of NyuOS needed for reading. How to stop spam and made-up reports has to be settled first. A start without a server of our own: reports come in as files through GitHub, somebody looks at them, the page is built from them
+- **In the system:** the level stands next to a program in the search and when installing, with the profile that helps (KP). The list is downloaded as a whole, so nobody learns what you look up
+- **No downloads of other people's programs,** only a link to the maker. Names and logos only to say which program is meant
+
+| No. | Step | Depends on |
+|---|---|---|
+| AK1 | Clickable mockup for the website and the system | nothing |
+| AK2 | Data file in the repository and a page on nyuos.de in all languages of the site, with our own results | nothing |
+| AK3 | Level in the search and when installing | AK2 |
+| AK4 | Reports by others, rules against abuse, privacy notice | SR4, Mini decides about the way |
+
+### Restore the session, and numbers over the game (Mini, 2 January 2027)
+
+Both off until switched on: „soll aber optional einschaltbar sein“. Nothing is built.
+
+**Restore the session:** after a restart, windows and programs open again where they were: same place, same desktop, same folder or document. Our own programs also bring back unsaved text. Windows programs get what they register for it themselves (`RegisterApplicationRestart`), otherwise they are only started again, and NyuOS says so. Private windows, programs running as administrator and programs that closed by themselves right before are left out. Single programs can be excluded.
+
+**Numbers over the game:** frames per second, the slowest one percent, load of processor and graphics card, memory and temperatures, small in a corner, with a shortcut. What to show and where can be chosen. NyuOS draws it itself and puts no code into the game, so it must not look like cheating. Before a protected game starts, NyuOS says what the protection thinks of overlays. A value we cannot read is missing instead of guessed.
+
+| No. | Step | Depends on |
+|---|---|---|
+| SW1 | Clickable mockup for both | nothing |
+| SW2 | Restore our own programs, place and desktop of all windows | nothing |
+| SW3 | Windows programs that register for it | SW2 |
+| LO1 | Frames, processor and memory over a game | a game that runs |
+| LO2 | Graphics card and temperatures | NV1 for Nvidia, reading the sensors of the processor |
+
+**Live captions for everything that makes a sound: very late, perhaps** (Mini: „ganz, ganz spät vielleicht“). Only on the PC itself, translation if wanted. Stays behind everything else.
+
 ### Clips: keep the last minutes (Mini, 2 January 2027)
 
 Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
