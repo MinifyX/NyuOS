@@ -106,6 +106,15 @@ impl Sight {
         self.touched.store(SystemTime::now().0, Relaxed);
     }
 }
+/// Kommen zwei Programme vom selben Hersteller? Sagt es keines von beiden, zählt der Ordner.
+fn is_same_maker(one: &[u16], other: &[u16]) -> bool {
+    let maker = |path| fat::open(path).ok().and_then(|file| crate::resource::maker(&file));
+    let folder = |path: &[u16]| String::from_utf16_lossy(path).rsplit_once('\\').map(|(folder, _)| folder.to_lowercase());
+    match (maker(one), maker(other)) {
+        (None, None) => folder(one) == folder(other),
+        (one, other) => one == other,
+    }
+}
 /// Ein Programm, das der Benutzer gestartet hat, mit allem, was es selbst startet. Viele bestehen aus mehreren Prozessen, und
 /// erst wenn auch der letzte weg ist, steht fest, dass nichts mehr kommt.
 pub struct Family {
@@ -115,6 +124,8 @@ pub struct Family {
     since: SystemTime,
     /// Angeklickt und nicht aus einer Konsole gestartet
     chosen: bool,
+    /// Pfad des Programms, aus dem heraus es gestartet wurde, wenn das schon zu sehen war
+    starter: Option<Box<[u16]>>,
     living: AtomicU32,
     /// Es war etwas zu sehen, der Benutzer weiß schon Bescheid, oder ein anderes Programm hat übernommen.
     settled: AtomicBool,
@@ -324,8 +335,8 @@ pub struct Plan<'a> {
     pub tab: Option<Arc<input::Tab>>,
     /// Siehe `Process::chosen`
     pub chosen: bool,
-    /// Von dem, der ihn startet
-    pub family: Option<Arc<Family>>,
+    /// Wer ihn startet
+    pub starter: Option<Arc<Program>>,
 }
 
 /// Nummer für alle Programme, die sich eine Eingabezeile teilen. Kommt nie wieder vor.
@@ -453,7 +464,7 @@ impl Process {
             session,
             tab: tab.clone(),
             chosen,
-            family: None,
+            starter: None,
         })?;
         if let Some(tab) = tab {
             // Vor dem ersten Befehl, sonst sähe ein schnelles Programm das Ende der Eingabe.
@@ -473,9 +484,12 @@ impl Process {
         let desk = plan.desk.map(|desk| Place::new(desk, &token));
         // Ohne Fenster an der Eingabezeile sieht der Benutzer selbst, wie es ausgeht.
         let has_windows = !pe::is_console(plan.file)?;
-        let family = if has_windows && (plan.chosen || plan.tab.is_some() && plan.family.is_none()) {
-            Some(Arc::new(Family { name: plan.name.into(), first: AtomicU32::new(0), since: SystemTime::now(), chosen: plan.chosen, living: AtomicU32::new(0), settled: AtomicBool::new(false) }))
-        } else if plan.chosen { None } else { plan.family };
+        let above = plan.starter.as_ref().and_then(|starter| starter.sight.family.clone());
+        // Startet ein Programm mit Fenstern ein anderes, etwa Steam ein Spiel, steht das für sich.
+        let starter = plan.starter.filter(|starter| !plan.chosen && starter.sight.shown.load(Relaxed)).map(|starter| starter.path.clone());
+        let family = if has_windows && (plan.chosen || starter.is_some() || plan.tab.is_some() && above.is_none()) {
+            Some(Arc::new(Family { name: plan.name.into(), first: AtomicU32::new(0), since: SystemTime::now(), chosen: plan.chosen, starter, living: AtomicU32::new(0), settled: AtomicBool::new(false) }))
+        } else if plan.chosen { None } else { above };
         let program = Arc::new(Program { file: plan.file.version(), path: plan.path.into(), token: token.clone(), seat: plan.seat,
             sight: Sight { family, ..Sight::default() } });
         // Startet ein Programm sich selbst noch einmal, liegen es und die `ntdll` dort wie beim ersten. Darauf bauen Chrome und
@@ -922,6 +936,10 @@ impl Process {
             family.settled.store(true, Relaxed);
         }
         if failed && is_first && !family.settled.swap(true, Relaxed) {
+            // Mit seinen eigenen Helfern kommt ein Programm selbst zurecht, viele enden immer mit einem Ergebnis.
+            if family.starter.as_ref().is_some_and(|starter| is_same_maker(starter, &self.program.path)) {
+                return None;
+            }
             return Some((self.name.clone(), status, false));
         }
         // Läuft dasselbe Programm schon, hat es den Auftrag wohl dorthin weitergegeben.

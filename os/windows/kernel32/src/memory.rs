@@ -16,6 +16,16 @@ pub unsafe extern "system" fn VirtualAllocEx(process: u64, address: u64, size: u
         false => address,
     }
 }
+/// Wie `VirtualAllocEx`, dazu Grenzen, wo der Speicher liegen soll. Ohne Prozess ist es der eigene.
+#[bridge::export]
+pub unsafe extern "system" fn VirtualAlloc2(process: u64, address: u64, size: u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> u64 {
+    let (mut address, mut size) = (address, size);
+    let process = if process == 0 { CURRENT_PROCESS } else { process };
+    match failed(NtAllocateVirtualMemoryEx(process, &mut address, &mut size, kind, protection, wishes, count)) {
+        true => 0,
+        false => address,
+    }
+}
 #[bridge::export]
 pub unsafe extern "system" fn VirtualFree(address: u64, size: u64, kind: u32) -> i32 {
     VirtualFreeEx(CURRENT_PROCESS, address, size, kind)

@@ -622,9 +622,10 @@ include!("../../numbers.rs");
 
 /// Das steht bei uns in der `kernel32`, unter Windows aber nur in der `kernelbase`. Wer in der `kernel32` danach fragt, darf es nicht finden:
 /// Programme erkennen daran, was für ein Windows sie vor sich haben.
-const ONLY_IN_BASE: [&str; 19] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
-    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
-    "PathCchRemoveFileSpec", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
+const ONLY_IN_BASE: [&str; 22] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
+    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
+    "PathCchRemoveFileSpec", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "UnmapViewOfFile2", "VirtualAlloc2",
+    "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
 const PROTECTED: [&str; 39] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",

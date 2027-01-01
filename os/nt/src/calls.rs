@@ -19,6 +19,9 @@ macro_rules! calls {
                 buffer: *const u8, length: u32, offset: u64, key: u64) -> $crate::Status;
             pub fn NtAllocateVirtualMemory(process: u64, base: *mut u64, zero_bits: u64, size: *mut u64,
                 kind: u32, protection: u32) -> $crate::Status;
+            /// Mit Wünschen, wo der Speicher liegen soll
+            pub fn NtAllocateVirtualMemoryEx(process: u64, base: *mut u64, size: *mut u64, kind: u32, protection: u32,
+                wishes: *const $crate::Wish, count: u32) -> $crate::Status;
             pub fn NtFreeVirtualMemory(process: u64, base: *mut u64, size: *mut u64, kind: u32) -> $crate::Status;
             pub fn NtProtectVirtualMemory(process: u64, base: *mut u64, size: *mut u64, new: u32,
                 old: *mut u32) -> $crate::Status;
@@ -433,6 +436,8 @@ macro_rules! calls {
                 -> $crate::Status;
             pub fn NtMapViewOfSection(section: u64, process: u64, base: *mut u64, zero_bits: u64, commit: u64,
                 offset: *mut u64, size: *mut u64, inherit: u32, kind: u32, protection: u32) -> $crate::Status;
+            pub fn NtMapViewOfSectionEx(section: u64, process: u64, base: *mut u64, offset: *mut u64, size: *mut u64, kind: u32,
+                protection: u32, wishes: *const $crate::Wish, count: u32) -> $crate::Status;
             /// Nur Klasse 0: Adresse (immer 0), Art als `SEC_…`, Größe
             pub fn NtQuerySection(section: u64, class: u32, target: *mut [u64; 3], length: u64, needed: *mut u64) -> $crate::Status;
             pub fn NtUnmapViewOfSection(process: u64, address: u64) -> $crate::Status;

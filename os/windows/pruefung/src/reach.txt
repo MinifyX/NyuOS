@@ -1,0 +1,19 @@
+Zu finden: nein nein nein nein nein, ja ja ja nein nein, nein nein nein ja ja,
+Ohne Wunsch: true 0 1 true 0 1
+[0, 0, 0]: true von true bis true ausgerichtet true frei 1
+[10000000, 0, 0]: true von true bis true ausgerichtet true frei 1
+[0, 3fffffff, 0]: true von true bis true ausgerichtet true frei 1
+[10000000, 5fffffff, 400000]: true von true bis true ausgerichtet true frei 1
+[0, 0, 1000000]: true von true bis true ausgerichtet true frei 1
+[0, 3000ffff, 20000]: true von true bis true ausgerichtet true frei 1
+Nur eine Stelle: true 0, noch einmal 0 487
+Falsch: false/87 false/87 false/87 true/0 false/87 false/87 false/87 false/87 false/87 false/87 false/87 false/87
+Falsche Liste: false/87 false/87 false/87 true/0 false/998 false/87
+Mit Adresse: ohne Grenzen true/0 mit false/87, Größe 0 false/87, Art 0 false/87, Liste fehlt 0 87, Zeiger ohne Liste 0 87
+Abschnitt: 0 0 30000
+[0, 3fffffff, 0]: 0 20000 1000 von true bis true ausgerichtet true darin 77 weg 1
+[10000000, 5fffffff, 0]: 0 20000 1000 von true bis true ausgerichtet true darin 77 weg 1
+[0, 0, 0]: 0 20000 1000 von true bis true ausgerichtet true darin 77 weg 1
+[0, 0, 10000]: c000000d
+[0, 0, 100000]: c000000d
+Falsch: c000000d c000000d c0000220 c0000005 c000000d c000001f, Zeiger ohne Liste c000000d, weg 1 0

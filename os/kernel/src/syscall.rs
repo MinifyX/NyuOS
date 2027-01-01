@@ -5,7 +5,7 @@
 //! Kopie benutzen. Zeiger gehen ausschließlich über `memory::user`. Rechte stehen am
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
-use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Space, State, GRANULARITY},
+use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Reach, Space, State, GRANULARITY},
     user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
@@ -195,6 +195,11 @@ impl Call<'_> {
             NtCreateThreadEx => self.create_thread(),
             NtWriteFile => self.write_file(),
             NtAllocateVirtualMemory => self.allocate(),
+            NtAllocateVirtualMemoryEx => {
+                let [handle, base, size, kind, protection, wishes, count] = self.arguments()?;
+                let reach = read_reach(wishes, count as u32, true)?;
+                self.allocate_in(handle, base, size, kind as u32, protection as u32, reach)
+            }
             NtFreeVirtualMemory => self.free(),
             NtProtectVirtualMemory => self.protect(),
             NtCreateEvent => self.create_event(),
@@ -574,7 +579,19 @@ impl Call<'_> {
                 self.create_found(target, access, found, flags)
             }
             NtCreateSection => self.create_section(),
-            NtMapViewOfSection => self.map_section(),
+            NtMapViewOfSection => {
+                let [section, process, base, zero_bits, _commit, offset, size, inherit, kind, protection] = self.arguments()?;
+                // 1 = an Kindprozesse weitergeben, 2 = nicht. Beides heißt hier nicht.
+                if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) {
+                    return Err(Status::INVALID_PARAMETER);
+                }
+                self.map_section([section, process, base, offset, size], kind as u32, protection as u32, None)
+            }
+            NtMapViewOfSectionEx => {
+                let [section, process, base, offset, size, kind, protection, wishes, count] = self.arguments()?;
+                let reach = read_reach(wishes, count as u32, false)?;
+                self.map_section([section, process, base, offset, size], kind as u32, protection as u32, reach)
+            }
             NtQuerySection => {
                 let [handle, class, target, length, needed] = self.arguments()?;
                 const SIZE: u64 = 24;
@@ -3403,14 +3420,12 @@ impl Call<'_> {
         self.give(self.process(), target, object, access)
     }
 
-    fn map_section(&self) -> Outcome {
-        let [handle, process, base_pointer, zero_bits, _commit, offset_pointer, size_pointer, inherit, kind,
-            protection] = self.arguments()?;
+    fn map_section(&self, [handle, process, base_pointer, offset_pointer, size_pointer]: [u64; 5], kind: u32, protection: u32, reach: Option<Reach>) -> Outcome {
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
         let offset: u64 = if offset_pointer == 0 { 0 } else { read(offset_pointer)? };
         let any = self.get(handle, SECTION_MAP_READ, |o| if let Object::Section(s) = o { Some(s) } else { None });
         if let Some((section, file)) = any.as_ref().ok().and_then(|section| Some((section, section.image()?))) {
-            if base != 0 || offset != 0 || size != 0 || zero_bits != 0 || kind as u32 & !MEM_TOP_DOWN != 0 {
+            if base != 0 || offset != 0 || size != 0 || kind & !MEM_TOP_DOWN != 0 || reach.is_some() {
                 return Err(Status::INVALID_PARAMETER);
             }
             check_memory()?;
@@ -3429,15 +3444,14 @@ impl Call<'_> {
             write(size_pointer, size)?;
             return DONE;
         }
-        let (rights, access, copy) = match protection as u32 {
+        let (rights, access, copy) = match protection {
             PAGE_READONLY => (Rights::Read, SECTION_MAP_READ, false),
             PAGE_WRITECOPY => (Rights::Write, SECTION_MAP_READ, true),
             PAGE_READWRITE => (Rights::Write, SECTION_MAP_WRITE, false),
             PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE => return Err(Status::DYNAMIC_CODE_BLOCKED),
             _ => return Err(Status::INVALID_PAGE_PROTECTION),
         };
-        // 1 = an Kindprozesse weitergeben, 2 = nicht. Beides heißt hier nicht.
-        if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) || kind as u32 & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 {
+        if kind & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 || reach.is_some() && base != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         let section = self.get(handle, access, |o| if let Object::Section(s) = o { Some(s) } else { None })?;
@@ -3457,8 +3471,10 @@ impl Call<'_> {
         // Vorab prüfen, dann muss danach nichts zurückgenommen werden.
         write(base_pointer, base)?;
         write(size_pointer, size)?;
-        let look = Look { base, offset, size, rights, copy };
-        let start = self.with_space(process, |space| space.map(section.clone(), look))?;
+        let start = self.with_space(process, |space| {
+            let base = reach.map_or(Some(base), |reach| space.find(size, reach)).ok_or(Status::NO_MEMORY)?;
+            space.map(section.clone(), Look { base, offset, size, rights, copy })
+        })?;
         write(base_pointer, start)?;
         DONE
     }
@@ -3666,7 +3682,7 @@ impl Call<'_> {
             session: if is_console && !apart { self.process().session } else { process::new_session() },
             tab: if service.is_some() { None } else { self.process().tab.clone() },
             chosen: !apart && desktop::start::is_opener(&self.process().program.path),
-            family: if apart { None } else { self.process().program.sight.family.clone() },
+            starter: (!apart).then(|| self.process().program.clone()),
         }).inspect_err(|status| {
             // Das Programm, das es starten wollte, zeigt oft nur, dass es nicht ging.
             crate::println!("{} startet nicht: {} (0x{:08x})", String::from_utf16_lossy(image), status.text(), status.0);
@@ -3900,10 +3916,19 @@ impl Call<'_> {
     }
 
     fn allocate(&self) -> Outcome {
-        let [handle, base_pointer, zero_bits, size_pointer, kind, protection] =
-            self.arguments()?;
+        let [handle, base, zero_bits, size, kind, protection] = self.arguments()?;
+        if zero_bits != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        self.allocate_in(handle, base, size, kind as u32, protection as u32, None)
+    }
+    fn allocate_in(&self, handle: u64, base_pointer: u64, size_pointer: u64, kind: u32, protection: u32, reach: Option<Reach>) -> Outcome {
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
-        let (kind, rights) = (kind as u32 & !MEM_TOP_DOWN, rights(protection as u32)?);
+        let (kind, rights) = (kind & !MEM_TOP_DOWN, rights(protection)?);
+        // Wer schon weiß, wohin, hat keine Grenzen mehr zu nennen.
+        if reach.is_some() && base != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
         if kind == MEM_RESET {
             let start = base & !(PAGE - 1);
             let size = pages(start, base, size)?;
@@ -3915,7 +3940,7 @@ impl Call<'_> {
         if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
-        if zero_bits != 0 || size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
+        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         check_memory()?;
@@ -3924,7 +3949,13 @@ impl Call<'_> {
         let (start, end) = self.with_space(handle, |space| {
             let size = pages(start, base, size)?;
             let start = match (reserve, base) {
-                (true, 0) => space.reserve(size)?,
+                (true, 0) => match reach {
+                    Some(reach) => {
+                        let start = space.find(size, reach).ok_or(Status::NO_MEMORY)?;
+                        space.reserve_at(start, size).map(|_| start)?
+                    }
+                    None => space.reserve(size)?,
+                },
                 (true, _) => space.reserve_at(start, size).map(|_| start)?,
                 _ => start,
             };
@@ -5643,6 +5674,35 @@ fn read_text(address: u64, buffer: &mut [u16]) -> Result<&mut [u16], Status> {
         user::read_bytes(text, bytes)?;
     }
     Ok(units)
+}
+/// Liest eine Liste von MEM_EXTENDED_PARAMETER. Daraus zählen nur die Grenzen für die Adresse, und wer keine nennt, bekommt `None`.
+/// Speicherknoten gibt es nur einen. `stepped`: Darf auch die Ausrichtung dabeistehen?
+fn read_reach(list: u64, count: u32, stepped: bool) -> Result<Option<Reach>, Status> {
+    const REACH: u64 = 1;
+    const NODE: u64 = 2;
+    if (list == 0) != (count == 0) || count > 2 {
+        return Err(Status::INVALID_PARAMETER);
+    }
+    let (mut reach, mut seen) = (None, 0u64);
+    for i in 0..u64::from(count) {
+        let [kind, value]: [u64; 2] = read(list.checked_add(16 * i).ok_or(Status::ACCESS_VIOLATION)?)?;
+        if !matches!(kind, REACH | NODE) || seen & 1 << kind != 0 || kind == NODE && value as u32 != 0 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        seen |= 1 << kind;
+        if kind == NODE {
+            continue;
+        }
+        let [low, last, step]: [u64; 3] = read(value)?;
+        let high = if last == 0 { user::END } else { last.checked_add(1).ok_or(Status::INVALID_PARAMETER)? };
+        let fine = low % GRANULARITY == 0 && high % PAGE == 0 && low < high && high <= user::END
+            && (step == 0 || stepped && step.is_power_of_two() && step >= GRANULARITY);
+        if !fine {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        reach = Some(Reach { low, high, step: step.max(GRANULARITY) }).filter(|_| [low, last, step] != [0; 3]);
+    }
+    Ok(reach)
 }
 /// So heißt ein Laufwerk als Gerät. Bei Windows zählt die Nummer die Datenträger, hier den Buchstaben: C ist 3.
 const VOLUME: &str = r"\Device\HarddiskVolume";

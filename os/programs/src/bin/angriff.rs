@@ -429,6 +429,27 @@ unsafe fn memory() {
         let status = NtProtectVirtualMemory(me, &mut base, &mut size, PAGE_READWRITE, &mut old);
         assert!(status != Status::SUCCESS, "fremder Speicher geändert: {start:x}");
     }
+    // Grenzen für die Adresse: Sie gelten, und keine führt aus dem eigenen Bereich hinaus.
+    let within = |reach: &[u64; 3], size: u64| {
+        let (mut base, mut size) = (0, size);
+        let status = NtAllocateVirtualMemoryEx(me, &mut base, &mut size, MEM_RESERVE, PAGE_READWRITE, &[1, reach.as_ptr() as u64], 1);
+        (status, base)
+    };
+    for reach in [[0x1000_0000, 0x1fff_ffff, 0], [0, USER_END - 1, 1 << 30], [1 << 40, 0, 1 << 21], [0, 0x7fff_ffff, 0]] {
+        let (status, mut base) = within(&reach, 0x3_0000);
+        assert!(status == Status::SUCCESS && base >= reach[0] && base % reach[2].max(0x1_0000) == 0 && (reach[1] == 0 || base + 0x3_0000 - 1 <= reach[1]), "{reach:x?}: {:x} {base:x}", status.0);
+        expect!(NtFreeVirtualMemory(me, &mut base, &mut 0, MEM_RELEASE), SUCCESS);
+    }
+    for reach in [[KERNEL, 0, 0], [0, KERNEL - 1, 0], [0, u64::MAX, 0], [DIRECT, KERNEL - 1, 0], [USER_END, 0, 0], [0, USER_END + 0xffff, 0], [0, 0, 3 << 16], [0, 0, 4096], [0, 4, 0]] {
+        assert!(within(&reach, 0x3_0000).0 == Status::INVALID_PARAMETER, "{reach:x?}");
+    }
+    assert!(within(&[0x1000_0000, 0x1000_ffff, 0], 0x3_0000).0 == Status::NO_MEMORY && within(&[0, 0, 1 << 46], u64::MAX / 2).0 != Status::SUCCESS);
+    assert!(within(&[0, 0, 1 << 63], 4096).0 == Status::NO_MEMORY);
+    for list in [KERNEL, 8, u64::MAX - 7] {
+        expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, list as *const [u64; 2], 1), ACCESS_VIOLATION);
+        expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, &[1, list], 1), ACCESS_VIOLATION);
+    }
+    expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, &[1, 0], u32::MAX), INVALID_PARAMETER);
     // Riesige Reservierungen kosten nichts, belegen lassen sie sich nicht.
     let huge = allocate(1 << 45, MEM_RESERVE, PAGE_READWRITE).unwrap();
     let (mut base, mut size) = (huge, 1 << 45);
@@ -4749,6 +4770,8 @@ unsafe fn random_calls(order: u64) {
     NtUserGetDesktopInfo(&mut screen);
     let mut picture_size = 4 * u64::from(screen[16]) * u64::from(screen[17]);
     NtAllocateVirtualMemory(CURRENT_PROCESS, &mut picture, 0, &mut picture_size, 0x3000, 4);
+    let reach = [0x1000_0000u64, 0xffff_ffff_ffff, 0];
+    let wishes = [1, &raw const reach as u64];
     let mut launch = Launch::new(r"\??\C:\Test\angriff.exe", "ausgang 0");
     launch.fill(&Spawn::default());
     good[10] = create(r"\??\C:\Test", FILE_READ_DATA | SYNCHRONIZE, FILE_OPEN,
@@ -4902,6 +4925,10 @@ unsafe fn random_calls(order: u64) {
                 number::NtAllocateVirtualMemory => {
                     good[3] = 0;
                     &[CURRENT_PROCESS, at(3), 0, size, 0x3000, 4]
+                }
+                number::NtAllocateVirtualMemoryEx => {
+                    good[3] = 0;
+                    &[CURRENT_PROCESS, at(3), size, 0x3000, 4, [0, &raw const wishes as u64][flags as usize % 2], flags % 2]
                 }
                 number::NtFreeVirtualMemory => {
                     good[6] = 0;
@@ -5157,6 +5184,10 @@ unsafe fn random_calls(order: u64) {
                 number::NtMapViewOfSection => {
                     more[1] = 0;
                     &[more[0], CURRENT_PROCESS, new(1), 0, 0, new(2), new(3), 1, 0, [2, 4, 8][flags as usize % 3]]
+                }
+                number::NtMapViewOfSectionEx => {
+                    more[1] = 0;
+                    &[more[0], CURRENT_PROCESS, new(1), new(2), new(3), 0, [2, 4, 8][flags as usize % 3], [0, &raw const wishes as u64][flags as usize / 3 % 2], flags / 3 % 2]
                 }
                 number::NtQuerySection => &[more[0], flags % 8 / 7, data, 24, result],
                 number::NtUnmapViewOfSection => &[CURRENT_PROCESS, more[1]],

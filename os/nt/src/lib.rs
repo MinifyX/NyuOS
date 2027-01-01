@@ -49,6 +49,8 @@ pub type SignedWord = i64;
 pub type SignedWord = i32;
 /// In Signaturen, die `bridge` übersetzt: hat auch bei 32-Bit-Programmen 64 Bit, etwa eine Dateigröße.
 pub type Full = u64;
+/// MEM_EXTENDED_PARAMETER: Art und Wert, immer 16 Byte
+pub type Wish = [u64; 2];
 pub type FullSigned = i64;
 /// Einstieg eines Threads
 #[cfg(any(windows, not(target_arch = "x86_64")))]
@@ -482,6 +484,8 @@ macro_rules! syscalls {
             222 NtQuerySemaphore;
             223 NtQueryMutant;
             224 NtQueryTimer;
+            225 NtAllocateVirtualMemoryEx;
+            226 NtMapViewOfSectionEx;
         }
     };
 }
