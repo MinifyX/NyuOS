@@ -4794,6 +4794,28 @@ Alles Sichtbare kommt vorher als Bild.
 
 ## 15. Installation: Auswahl der Zusatzfunktionen
 
+### Drivers are there before the installation (Mini, 2 January 2027)
+
+Mini knows it from Windows: no driver for the network or the drive on the stick, so the PC cannot be installed, and without a network the driver cannot be fetched. „dass im Voraus geprüft wird, welche Hardware verbaut ist, um dann dementsprechend die Treiber reinzuladen?“ Nothing of this is built.
+
+- **All drivers of NyuOS are on the stick.** They come with the system and not from the makers, drivers for Windows do not fit. So nothing that NyuOS supports can be missing during the installation. Firmware for WLAN and graphics belongs on the stick too, as far as its licence allows, otherwise the check says so beforehand
+- **Check before you start:** the page "Prüfen" of the setup lists drive, network, WLAN, graphics, sound, keyboard and touchpad: works, works with limits, not yet. It reads only the numbers of the devices and changes nothing. If no drive can be used, the setup stops there, before anything is written
+- **Check while still on Windows:** the helper that moves your data and makes the stick does the same check, with the same list. Then you know it before you restart. The stick can also be made for **another PC**: run the check there, take the result along as a file
+- **Newer drivers than the stick has:** the helper takes the latest signed ones along while there still is internet. During the setup they can also come from a second USB stick, or over the phone by USB tethering or a USB network adapter
+- **Drives behind Intel VMD or RST** are the usual reason why Windows finds no drive. NyuOS recognizes this case and names it. Until there is a driver for it, it explains which setting in the firmware is meant, and warns that an installed Windows may no longer start after changing it
+- **If a device is not supported yet,** NyuOS says which one, with its number, and offers to save this as a file for a report. Nothing is sent by itself
+- **Installing works without any network,** an account online is never needed
+
+| No. | Step | Depends on |
+|---|---|---|
+| TI1 | List of supported devices made from the drivers themselves, so it cannot be wrong | nothing |
+| TI2 | Check page in the setup, stop if no drive can be used | TI1, drivers for SSDs (8.2a) |
+| TI3 | The same check in the helper for Windows, stick for another PC | TI1, the helper |
+| TI4 | Signed driver packages on the stick and from a second one | X3 |
+| TI5 | Drives behind Intel VMD | 8.2a, a real PC with it |
+| TI6 | Network through the phone by USB | USB network devices |
+
+
 Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zusatzfunktionen sind nie vorausgewählt,** nur ein paar Apps, die fast jeder braucht. Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
 
 | Funktion | Vorauswahl | Wenn nicht gewählt |
