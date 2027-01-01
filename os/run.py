@@ -51,7 +51,7 @@ TESTS = {
     "zeitgenau": [OK, "Test Uhr: OK (20 x 10 ms: 200 ms)", "Test Threads: OK", "Test Fenster: OK", "Test Sperrbild: OK"],
     "zeitgenau-2": [OK, *LATER],
     "tastatur": [OK, ", Zy {@} 123! éÔ´x\n", "\"Grüße\" gibt es nicht als Befehl", "MiB frei", "cmd.exe", "Hallo aus einem eigenen Prozess!",
-                 "Willkommen.txt", "Besitzer: SYSTEM\n", "Benutzer darf: lesen, ausführen\n", "Dieses Programm greift gleich", "abgestürzt: Speicherzugriff verboten"],
+                 "Willkommen.txt", "Besitzer: SYSTEM\n", "Benutzer darf: lesen, ausführen\n", "Dieses Programm greift gleich", "abgestürzt: Speicherzugriff verboten", *LATER],
     # Stellt in den Einstellungen auf Englisch um und wechselt mit Starttaste+Leertaste zurück. Getippt wird beide Male dasselbe.
     "layouts": [OK, "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo zyß\nzyß\n", "echo zy\nzy\n"],
     # Lässt die Tastatur erkennen. Auf Probe gilt es nur, bis das Fenster zugeht, erst übernommen bleibt es.
@@ -111,7 +111,7 @@ TESTS = {
                 "Ende: ohne Zeilenende", "Letzter Filter: e0123456",
                 "SetEnvironmentVariableX fehlt in kernel32.dll", "Bibliothek kernel99.dll fehlt",
                 "Gelesen: eins 2\n", "Gelesen: zwei\n", "!\nEingabe zu Ende", "Gelesen: drei\n",
-                "^C", "Hallo aus einem eigenen Prozess!", *LATER],
+                "^C", "Hallo aus einem eigenen Prozess!"],
     "tastatur-1": [OK, "Test Tastenkürzel: OK", "Test Fenster: OK", "Test Sperrbild: OK"],
     # Ein echtes Windows-Programm mit Maus und Tastatur bedienen: Der Zeiger kommt einmal mit
     # genauer Stelle von der VM, einmal wie bei einem gewöhnlichen PC als Bewegung.
