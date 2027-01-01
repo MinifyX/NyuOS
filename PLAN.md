@@ -304,6 +304,17 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 - **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
 
 
+**Das Repo wird englisch (Mini, 1.1.2027: „Das repo sollte am besten auf englisch sein“).** So finden sich mehr Leute zurecht, die mithelfen wollen.
+
+| No. | Step | Status |
+|---|---|---|
+| RE1 | English README as the front page, the German one next to it as `README.de.md` | done |
+| RE2 | Commits, pull requests, new comments and new entries in this plan are written in English | from 1 January 2027 on |
+| RE3 | The wiki on GitHub opens in English, German stays as the translation | open |
+| RE4 | Translate this plan (about 120,000 words), section by section. Quotes from Mini stay in German | open |
+| RE5 | Translate about 37,500 lines of comments in the code, folder by folder, each with no change to the code itself | open |
+| RE6 | Names of folders, tests and switches (`os/grafik`, `programme`, `--zeigen`) last, because everything refers to them | open |
+
 **Danach** kommen die Extras: eigene Fensteraufteilungen, Text lesen, die neue Ersteinrichtung, News, Widgets, getrennte Bereiche, Cove und die übrigen Helfer. Fehler, Sicherheitslücken und schon Angefangenes gehen weiter vor.
 
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
