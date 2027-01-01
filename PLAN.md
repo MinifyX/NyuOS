@@ -284,6 +284,26 @@ Mini: „wir sollten die großen lücken für Windows Programme vorziehen und da
 
 Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Eingabemethoden, `SendInput`, WebSockets in WinHTTP, `Cred*`, Typbibliotheken.
 
+**Sprachen laufen daneben mit (Mini, 1.1.2027).** Mini: „wir brauchen mehr sprachen in dem system. Am besten als erstes die meist gesprochenen sprachen wie Englisch, Französisch, Deutsch, Japanisch, Chinesisch usw.“ und „am besten die neuen sprachen auch für die website“. Heute spricht NyuOS nur Deutsch. Rund 5.400 Textstellen mit etwa 68.000 Wörtern stehen fest im Code (grob gezählt). nyuos.de gibt es auf Deutsch und Englisch.
+
+| Nr. | Schritt | Was dazugehört |
+|---|---|---|
+| SP1 | Webseite in der ersten Gruppe | Französisch, Spanisch, Portugiesisch (Brasilien), Japanisch und vereinfachtes Chinesisch. Startseite, „Was läuft“, Downloads und Fragen zuerst. Umschalten über ein Menü, die Wahl bleibt gemerkt, wenn man das erlaubt hat |
+| SP2 | Grundlage im System | Jeder Text bekommt seine Übersetzung aus einer Datei je Sprache. Fehlt eine, steht dort Englisch, sonst Deutsch. Mehrzahl, Datum, Zahlen und Satzbau richten sich nach der Sprache, nie werden Satzteile aneinandergehängt. Kernel, Bibliotheken und Programme benutzen dasselbe |
+| SP3 | Englisch im ganzen System | zuerst Ersteinrichtung, Anmelden, Abfragen, Leiste und Einstellungen, dann die übrigen Programme. Erst wenn alles übersetzt ist, steht Englisch zur Wahl |
+| SP4 | Übrige Sprachen der ersten Gruppe | Französisch, Spanisch, Portugiesisch, Japanisch, vereinfachtes Chinesisch. Japanisch und Chinesisch brauchen dazu Eingabemethoden zum Tippen |
+| SP5 | Zweite Gruppe | Russisch, Indonesisch, Koreanisch, Italienisch, Türkisch, Polnisch, traditionelles Chinesisch |
+| SP6 | Dritte Gruppe | Hindi, Arabisch, Bengalisch und Urdu. Vorher müssen ihre Schriften richtig gezeichnet werden (Rest von L2). Arabisch und Urdu laufen von rechts nach links, dafür spiegelt sich die Oberfläche |
+
+- **Reihenfolge:** SP1 kann sofort beginnen, es hängt an nichts. SP2 kommt nach L3, danach geht es neben L4 bis L8 weiter.
+- **Wählen:** als Erstes in der Ersteinrichtung und später in den Einstellungen, für jedes Konto einzeln. Jede Sprache steht in ihrer eigenen Schreibweise da. Auch die Suche findet Einstellungen in der gewählten Sprache und weiter unter ihren deutschen und englischen Namen.
+- **Windows-Programme erfahren die Sprache auch** (`GetUserDefaultUILanguage`, `GetUserPreferredUILanguages`, `GetLocaleInfo`). Dann starten viele gleich in der richtigen. Bisher melden wir immer Deutsch.
+- **Ordner** heißen auf dem Laufwerk weiter gleich, nur ihr angezeigter Name wechselt. So geht beim Umschalten nichts kaputt.
+- **Platz:** Texte werden in anderen Sprachen oft länger. Knöpfe und Auswahlfelder wachsen nicht und brechen nicht um, also braucht jede Sprache ihre eigene kurze Fassung. Ein Test misst jeden Text in jeder Sprache nach.
+- **Ein zweiter Test** findet Texte ohne Übersetzung und solche, bei denen ein Platzhalter fehlt. Neue Texte kommen danach nur noch mit Übersetzung nach `main`.
+- **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
+
+
 **Danach** kommen die Extras: eigene Fensteraufteilungen, Text lesen, die neue Ersteinrichtung, News, Widgets, getrennte Bereiche, Cove und die übrigen Helfer. Fehler, Sicherheitslücken und schon Angefangenes gehen weiter vor.
 
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
