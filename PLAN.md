@@ -267,6 +267,25 @@ Aus Minis Test in der VM. Reihenfolge von oben nach unten, Neues am Aussehen ers
 - **Grafikkarten bald (Mini, 29.12.2026):** 10.1 rückt nach vorn, zuerst das Zusammensetzen der Fenster auf der GPU in der VM **Schritt 1 gebaut am 30.12.2026** (`virtio/gpu/three.rs`, `desktop/card.rs`, `docs/Kernel-Grafikkarte.md`): 3D über virgl, die Karte setzt Hintergrund, Fenster und Schatten zusammen. In der VM ist das nicht schneller, darum ist es ab Werk aus. Offen: Glas auf der Karte, weniger Warten auf einzelne Aufträge, ein Schalter in den Einstellungen, Vulkan, echte Karten.
 - **Entwürfe vom 29.12.2026** liegen in NyuOS-Design unter `entwuerfe/2026-12-29`. Neues Aussehen wird seitdem gebaut, ohne vorher zu warten, und danach geändert, wenn etwas nicht gefällt. „Fenster mit Tiefe“ gilt für alle eigenen Programme
 
+### Zuerst die großen Lücken für Windows-Programme (Mini, 1.1.2027)
+
+Mini: „wir sollten die großen lücken für Windows Programme vorziehen und danach die anderen nice to have dinge machen“. Diese Liste geht vor, bis sie fertig ist. Oben steht, was mit wenig Arbeit viele Programme weiterbringt.
+
+| Nr. | Lücke | Was heute fehlt | Wem es hilft |
+|---|---|---|---|
+| L1 | Infobereich neben der Uhr (Q1) | Programme bekommen dort noch kein sichtbares Symbol | Discord, Steam, Teams, Spotify, UwUMail |
+| L2 | Schriftzeichen | Chinesisch, Koreanisch und manche Sonderzeichen sind Kästchen | alle, besonders Browser und Chats |
+| L3 | Programmliste durchprobieren, erste Runde | Spotify und Firefox richtig bedienen, dann Discord, VLC, Zen, Git, VS Code, PowerShell, WhatsApp Web. Was dabei auffällt, wird gleich behoben | zeigt, welche Lücken wirklich stören |
+| L4 | Video und Ton mit H.264 und AAC (9.2a) | Media Foundation sagt „gibt es nicht“ | Firefox, Teams, Discord, unser Player |
+| L5 | Grafik ohne Grafikkarte: Direct3D 9 und 11, Direct2D ab 1.1 | Direct3D 11 kann nur kopieren und zeigen, Direct3D 9 fehlt | .NET mit WPF, OBS, viele neuere Programme |
+| L6 | .NET fertig: WPF, das Setup von Claude, .NET ab 5 | WPF zeigt kein Fenster | Claude, Visual Studio, viele kleine Werkzeuge |
+| L7 | Microsoft Office: installieren, Word, dann der Rest | das Installationsprogramm lief noch nie | Anmelden macht Mini |
+| L8 | Grafikkarte: Vulkan, darauf DXVK (10.1, 10.2) | der größte Brocken | Steam, Epic Games, Minecraft, osu!, Blender |
+
+Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Eingabemethoden, `SendInput`, WebSockets in WinHTTP, `Cred*`, Typbibliotheken.
+
+**Danach** kommen die Extras: eigene Fensteraufteilungen, Text lesen, die neue Ersteinrichtung, News, Widgets, getrennte Bereiche, Cove und die übrigen Helfer. Fehler, Sicherheitslücken und schon Angefangenes gehen weiter vor.
+
 ### Reihenfolge (abgestimmt am 23.12.2026, danach vorgezogen: Benutzer und Anmeldung, dann Grafikkarten, am 24.12.2026 die Browser)
 
 Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schritt baut nur auf Schritten auf, die vor ihm stehen. Vorgezogen wird nichts, außer ein Fehler auf einem echten PC oder eine Sicherheitslücke. Welche Programme womit gehen, steht in Abschnitt 10.
