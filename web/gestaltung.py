@@ -133,8 +133,8 @@ def rest(english):
 
 # What works and what comes, by topic. A "!" in front: nothing works there yet. The home page and "What works" both show it, in German and English.
 STATE = [
-    ("PROMPT", "4f6bd8", "Programme", "Notepad++, 7-Zip und PuTTY, unverändert, mit 64 und 32 Bit", "Git, VS Code und VLC, danach Office. Später auch Linux-Programme",
-     "Programs", "Notepad++, 7-Zip and PuTTY, unmodified, 64-bit and 32-bit", "Git, VS Code and VLC, then Office. Linux programs later"),
+    ("PROMPT", "4f6bd8", "Programme", "Notepad++, 7-Zip, PuTTY, Git und Node.js, unverändert, mit 64 und 32 Bit", "VLC, VS Code und Discord, danach Office. Später auch Linux-Programme",
+     "Programs", "Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit", "VLC, VS Code and Discord, then Office. Linux programs later"),
     ("GLOBE", "2f8fe0", "Internet", "Firefox, Chrome und vier weitere Browser zeigen Seiten und spielen Videos mit Ton", "Browser, die im Alltag nie hängen bleiben, und mehr Videoformate",
      "Internet", "Firefox, Chrome and four more browsers show pages and play videos with sound", "Browsers that never get stuck, and more video formats"),
     ("SCREEN", "8a5ce6", "Oberfläche", "Fenster, Startmenü, Suche, Mitteilungen, hell und dunkel, mehrere Bildschirme", "Mehr Sprachen, zuerst Englisch, Französisch, Spanisch, Portugiesisch, Japanisch und Chinesisch",
