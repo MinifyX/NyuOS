@@ -297,13 +297,14 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 
 | Nr. | Schritt | Was dazugehört |
 |---|---|---|
-| SP1 | Webseite in der ersten Gruppe | Französisch, Spanisch, Portugiesisch (Brasilien), Japanisch und vereinfachtes Chinesisch. Startseite, „Was läuft“, Downloads und Fragen zuerst. Umschalten über ein Menü, die Wahl bleibt gemerkt, wenn man das erlaubt hat |
+| SP1 | Website in the first group | **Done:** French, Spanish, Portuguese (Brazil), Japanese and Simplified Chinese for the home page, “What works”, Downloads and FAQ, with a language menu. The texts are in `web/texte`, `python web/sprachen.py` lists what is missing. Still open: remembering the choice, which needs consent to storage, and people who read the translations |
 | SP2 | Grundlage im System | Jeder Text bekommt seine Übersetzung aus einer Datei je Sprache. Fehlt eine, steht dort Englisch, sonst Deutsch. Mehrzahl, Datum, Zahlen und Satzbau richten sich nach der Sprache, nie werden Satzteile aneinandergehängt. Kernel, Bibliotheken und Programme benutzen dasselbe |
 | SP3 | Englisch im ganzen System | zuerst Ersteinrichtung, Anmelden, Abfragen, Leiste und Einstellungen, dann die übrigen Programme. Erst wenn alles übersetzt ist, steht Englisch zur Wahl |
 | SP4 | Übrige Sprachen der ersten Gruppe | Französisch, Spanisch, Portugiesisch, Japanisch, vereinfachtes Chinesisch. Japanisch und Chinesisch brauchen dazu Eingabemethoden zum Tippen |
 | SP5 | Zweite Gruppe | Russisch, Indonesisch, Koreanisch, Italienisch, Türkisch, Polnisch, traditionelles Chinesisch |
 | SP6 | Dritte Gruppe | Hindi, Arabisch, Bengalisch und Urdu. Vorher müssen ihre Schriften richtig gezeichnet werden (Rest von L2). Arabisch und Urdu laufen von rechts nach links, dafür spiegelt sich die Oberfläche |
 
+- **Translate the meaning, not the words.** Every sentence has to sound as if it had been written in that language. Applies to the website and to the system (Mini, 2027-01-01).
 - **Reihenfolge:** SP1 kann sofort beginnen, es hängt an nichts. SP2 kommt nach L3, danach geht es neben L4 bis L8 weiter.
 - **Wählen:** als Erstes in der Ersteinrichtung und später in den Einstellungen, für jedes Konto einzeln. Jede Sprache steht in ihrer eigenen Schreibweise da. Auch die Suche findet Einstellungen in der gewählten Sprache und weiter unter ihren deutschen und englischen Namen.
 - **Windows-Programme erfahren die Sprache auch** (`GetUserDefaultUILanguage`, `GetUserPreferredUILanguages`, `GetLocaleInfo`). Dann starten viele gleich in der richtigen. Bisher melden wir immer Deutsch.
