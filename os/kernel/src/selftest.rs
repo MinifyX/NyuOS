@@ -391,6 +391,7 @@ fn first_part(timer_port: u16, name: &[u8], slow: bool) {
         _ => 42,
     });
     desktop::test_fields();
+    desktop::test_far();
     desktop::test_pause();
     // Aus denselben Gründen zeichnen diese beiden jedes Mal nur eine zufällige Hälfte der Ansichten, alle anderen Läufe zeichnen alle.
     // Startmenü, Pille und Kontrollzentrum prüfen alle Lagen und Größen in „leiste“ und „leiste-2“, die anderen jedes Mal eine zufällige.

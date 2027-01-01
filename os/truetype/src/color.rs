@@ -5,7 +5,7 @@ use crate::{from, i16_at, u16_at, u32_at, Font};
 /// Größer sind Bilder von Zeichen nicht.
 const BIGGEST: usize = 2048;
 /// Verweise auf ein anderes Zeichen, mehr ist ein Kreis.
-const DEEPEST: usize = 4;
+pub const DEEPEST: usize = 4;
 
 /// Ein Zeichen als PNG
 #[derive(Clone, Copy, Debug, PartialEq)]

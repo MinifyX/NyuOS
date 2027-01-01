@@ -7,6 +7,7 @@ use core::{alloc::{GlobalAlloc, Layout}, cell::UnsafeCell, fmt::{self, Write}, o
 use nt::{offset::*, Status, Word, CURRENT_PROCESS};
 
 extern crate alloc;
+pub mod glyphs;
 pub mod letters;
 pub mod resource;
 pub mod shortcuts;

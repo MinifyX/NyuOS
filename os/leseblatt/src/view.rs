@@ -340,7 +340,7 @@ fn slanted(canvas: &mut Canvas, cache: &mut TextCache, font: &'static Font, size
     let scale = canvas.scale();
     let (big, base) = (scale.size(size), scale.to(y + font.ascent(size)));
     let mut real = canvas.real();
-    font.spread(scale, x, text.chars().map(|c| (c, font.advance(c, size))), |c, x| real.mask(&cache.glyph(font, big, true, c).mask, x, base, color));
+    font.spread(scale, x, text.chars().map(|c| (c, font.advance(c, size))), |c, x| real.glyph(cache.glyph(font, big, true, c), x, base, color));
 }
 fn draw_marks(canvas: &mut Canvas, cache: &mut TextCache, page: &Marks, (left, top): (i32, i32), area: &Rect) {
     let link_color = if is_dark() { glowing(readable(0x1f6fc2)) } else { 0x1f6fc2 };

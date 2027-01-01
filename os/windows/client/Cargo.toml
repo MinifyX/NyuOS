@@ -12,3 +12,4 @@ auch-windows = []
 bridge = { path = "../bridge" }
 nt = { path = "../../nt" }
 base = { path = "../base" }
+grafik = { path = "../../grafik" }

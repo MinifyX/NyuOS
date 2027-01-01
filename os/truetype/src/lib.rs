@@ -10,6 +10,7 @@ mod glyf;
 pub mod layout;
 pub mod map;
 pub mod paint;
+pub mod pieces;
 
 use alloc::vec::Vec;
 pub use color::Image;

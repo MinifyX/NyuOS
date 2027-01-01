@@ -100,7 +100,7 @@ impl Ui<'_, '_> {
         let scale = self.canvas.scale();
         let (big, base) = (scale.size(size), scale.to(y + font.ascent(size)));
         let (mut real, cache) = (self.canvas.real(), &mut *self.cache);
-        font.spread(scale, x, text.chars().map(|c| (c, font.advance(c, size))), |c, x| real.mask(&cache.glyph(font, big, true, c).mask, x, base, color));
+        font.spread(scale, x, text.chars().map(|c| (c, font.advance(c, size))), |c, x| real.glyph(cache.glyph(font, big, true, c), x, base, color));
     }
     /// Ein Feld zum Tippen samt Marken und Schreibstelle
     pub fn field(&mut self, area: Rect, field: &Field, which: Focus, focused: bool, lit: bool, hint: &str) {
@@ -394,7 +394,7 @@ fn text(ui: &mut Ui, state: &mut State, places: &Places) {
             let color = tone(if line == here { MUTED } else { FAINT });
             let mut canvas = ui.canvas.real();
             let mut canvas = canvas.clipped(&Rect { left: 0, ..clip });
-            text.chars().zip(0..).for_each(|(c, at)| canvas.mask(&ui.cache.glyph(&CONSOLE, size, false, c).mask, x + at * cell, y + rise, color));
+            text.chars().zip(0..).for_each(|(c, at)| canvas.glyph(ui.cache.glyph(&CONSOLE, size, false, c), x + at * cell, y + rise, color));
         }
         let (from, to) = one.row(row);
         let end = row + 1 == one.rows();
@@ -440,9 +440,9 @@ fn text(ui: &mut Ui, state: &mut State, places: &Places) {
             }
             let (color, bold, slant) = inks.get(next).filter(|one| one.0.start <= at).map_or(plain, |one| ink_of(ui.link, one.1));
             let glyph = ui.cache.glyph(&CONSOLE, size, slant, c);
-            canvas.mask(&glyph.mask, x, y + rise, color);
+            canvas.glyph(glyph, x, y + rise, color);
             if bold {
-                canvas.mask(&glyph.mask, x + scale.line(1), y + rise, color);
+                canvas.glyph(glyph, x + scale.line(1), y + rise, color);
             }
         }
         let inside = caret >= one.start + from && (caret < one.start + to || end && caret == one.start + to);

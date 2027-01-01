@@ -344,7 +344,7 @@ unsafe fn draw(handle: u64, x: i32, y: i32, options: u32, area: *const Rect, tex
             canvas.fill(&line, back);
         }
         let base = scale.to(top.saturating_add(face.ascent(font.size)));
-        let mut put = |c: char, x: i32, base: i32| canvas.mask(&cache.glyph(face, size, font.italic, c).mask, x, base, color);
+        let mut put = |c: char, x: i32, base: i32| canvas.glyph(cache.glyph(face, size, font.italic, c), x, base, color);
         if steps.is_null() {
             face.spread(scale, left, glyphs.iter().map(|glyph| (glyph.0, glyph.1)), |c, x| put(c, x, base));
         } else {

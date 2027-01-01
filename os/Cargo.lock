@@ -222,6 +222,7 @@ version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
+ "grafik",
  "nt",
 ]
 
@@ -480,6 +481,7 @@ name = "grafik"
 version = "26.12.0-vorschau"
 dependencies = [
  "nt",
+ "truetype",
 ]
 
 [[package]]

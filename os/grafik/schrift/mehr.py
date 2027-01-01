@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Zeichen, die UwU Sans und UwU Console fehlen, für alles, was NyuOS selbst zeichnet: Griechisch, Kyrillisch, Vietnamesisch, Kana und Zeichen.
+"""Zeichen, die UwU Sans und UwU Console fehlen, für alles, was NyuOS selbst zeichnet: Griechisch, Kyrillisch, alle lateinischen Buchstaben, Lautschrift, Kana und Zeichen.
 
-Nimmt sie aus Noto und schreibt NotoSans-mehr.schrift, das Format steht in `umrisse.swift`. Chinesisch und Koreanisch wären dafür zu groß.
+Nimmt sie aus Noto und schreibt NotoSans-mehr.schrift, das Format steht in `umrisse.swift`. Chinesisch, Koreanisch und Emojis wären dafür zu groß, die liest `far.rs` einzeln von der Platte.
 Mit `holen ORDNER` macht es vorher aus den Dateien des Noto-Projekts die festen Fassungen in diesem Ordner:
     NotoSans[wdth,wght].ttf aus github.com/google/fonts (ofl/notosans), NotoSansCJKjp-VF.ttf aus github.com/notofonts/noto-cjk (Sans/Variable/TTF)
 Aufruf: python mehr.py [holen ORDNER] (braucht fontTools)
@@ -16,8 +16,8 @@ from fontTools.varLib import instancer
 HERE = pathlib.Path(__file__).parent
 SOURCES = {"NotoSans.ttf": ("NotoSans[wdth,wght].ttf", {"wght": 400, "wdth": 100}), "NotoSansCJK.ttf": ("NotoSansCJKjp-VF.ttf", {"wght": 400})}
 RANGES = {
-    "NotoSans.ttf": [(0x300, 0x33F), (0x370, 0x3FF), (0x400, 0x4FF), (0x1E80, 0x1EF9), (0x2000, 0x22FF)],
-    "NotoSansCJK.ttf": [(0x2190, 0x22FF), (0x2500, 0x27BF), (0x3000, 0x30FF), (0xFF61, 0xFF9F), (0xFFE0, 0xFFE6)],
+    "NotoSans.ttf": [(0x180, 0x36F), (0x370, 0x3FF), (0x400, 0x52F), (0x1E00, 0x1EFF), (0x2000, 0x22FF)],
+    "NotoSansCJK.ttf": [(0x2000, 0x27BF), (0x2900, 0x2BFF), (0x3000, 0x30FF), (0xFF61, 0xFF9F), (0xFFE0, 0xFFE6)],
 }
 
 
