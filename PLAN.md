@@ -1083,6 +1083,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
+- **Folder sizes in the list (Mini, 2 January 2027, after "Better file sizes in Explorer details" for Windhawk):** the column "Größe" in "Dateien" also shows the size of folders, counted in the background without slowing the list down, and sorts by it. Units can be read at a glance already; the exact names KiB/MiB/GiB become a choice. Not counted by itself on network drives. Links are not followed, and where a folder may not be read it says "at least". On by itself, can be switched off. Needs nothing else, comes with the extras after the big gaps
 - **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
 - **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
 - **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
