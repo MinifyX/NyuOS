@@ -3966,7 +3966,10 @@ impl Call<'_> {
             let start = match (reserve, base) {
                 (true, 0) => match reach {
                     Some(reach) => {
-                        let start = space.find(size, reach).ok_or(Status::NO_MEMORY)?;
+                        let start = space.find(size, reach).ok_or(match reach.high - reach.low < size {
+                            true => Status::INVALID_PARAMETER, // It could never fit.
+                            false => Status::CONFLICTING_ADDRESSES,
+                        })?;
                         space.reserve_at(start, size).map(|_| start)?
                     }
                     None => space.reserve(size)?,
@@ -5697,12 +5700,16 @@ fn read_text(address: u64, buffer: &mut [u16]) -> Result<&mut [u16], Status> {
 fn read_reach(list: u64, count: u32, stepped: bool) -> Result<Option<Reach>, Status> {
     const REACH: u64 = 1;
     const NODE: u64 = 2;
+    const LAST: u64 = 6;
     if (list == 0) != (count == 0) || count > 2 {
         return Err(Status::INVALID_PARAMETER);
     }
     let (mut reach, mut seen) = (None, 0u64);
     for i in 0..u64::from(count) {
         let [kind, value]: [u64; 2] = read(list.checked_add(16 * i).ok_or(Status::ACCESS_VIOLATION)?)?;
+        if kind > LAST && !stepped {
+            return Err(Status::ACCESS_VIOLATION); // That is what Windows says about views.
+        }
         if !matches!(kind, REACH | NODE) || seen & 1 << kind != 0 || kind == NODE && value as u32 != 0 {
             return Err(Status::INVALID_PARAMETER);
         }

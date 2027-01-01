@@ -51,6 +51,42 @@ pub type SignedWord = i32;
 pub type Full = u64;
 /// MEM_EXTENDED_PARAMETER: Art und Wert, immer 16 Byte
 pub type Wish = [u64; 2];
+/// Hands the list to `work` the way the kernel reads it. In 32-bit programs the limits behind it are shorter.
+///
+/// # Safety
+/// `list` holds `count` entries.
+#[cfg(target_arch = "x86")]
+pub unsafe fn wishing(list: *const Wish, count: u32, work: impl FnOnce(*const Wish) -> Status) -> Status {
+    let (mut reach, mut own) = ([0u64; 3], [[0u64; 2]; 2]);
+    if list.is_null() || count as usize > own.len() {
+        return work(list);
+    }
+    for i in 0..count as usize {
+        own[i] = list.add(i).read_unaligned();
+        // Anything may stand behind a short value.
+        own[i][1] &= u64::from(u32::MAX);
+        if own[i][0] == 1 {
+            let given = own[i][1] as usize as *const [u32; 3];
+            if given.is_null() {
+                return Status::ACCESS_VIOLATION;
+            }
+            reach = given.read_unaligned().map(u64::from);
+            // No 32-bit program reaches the last 64 KiB. The kernel could not tell, it sees only long addresses.
+            if reach[0].max(reach[1]) >= 0xffff_0000 {
+                return Status::INVALID_PARAMETER;
+            }
+            own[i][1] = reach.as_ptr() as usize as u64;
+        }
+    }
+    core::hint::black_box(&reach);
+    work(own.as_ptr())
+}
+/// # Safety
+/// None needed, it is only the same as with 32 bits.
+#[cfg(not(target_arch = "x86"))]
+pub unsafe fn wishing(list: *const Wish, _count: u32, work: impl FnOnce(*const Wish) -> Status) -> Status {
+    work(list)
+}
 pub type FullSigned = i64;
 /// Einstieg eines Threads
 #[cfg(any(windows, not(target_arch = "x86_64")))]

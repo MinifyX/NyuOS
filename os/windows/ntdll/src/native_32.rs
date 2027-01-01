@@ -573,36 +573,14 @@ pub unsafe extern "system" fn NtMapViewOfSection(section: u64, process: u64, bas
     size: *mut u64, inherit: u32, kind: u32, protection: u32) -> Status {
     real::NtMapViewOfSection(section, process, base, zero_bits, commit, offset.cast(), size, inherit, kind, protection)
 }
-/// Rechnet die Grenzen für die Adresse um. Wie unter Windows reicht ein Wunsch je Art.
-unsafe fn wishing(list: *const nt::Wish, count: u32, work: impl FnOnce(*const nt::Wish) -> Status) -> Status {
-    let (mut reach, mut own) = ([0u64; 3], [[0u64; 2]; 2]);
-    if list.is_null() || count as usize > own.len() {
-        return work(list);
-    }
-    for i in 0..count as usize {
-        own[i] = list.add(i).read_unaligned();
-        // Hinter kurzen Angaben steht irgendetwas.
-        own[i][1] &= u64::from(u32::MAX);
-        if own[i][0] == 1 {
-            let given = own[i][1] as usize as *const [u32; 3];
-            if given.is_null() {
-                return Status::ACCESS_VIOLATION;
-            }
-            reach = given.read_unaligned().map(u64::from);
-            own[i][1] = reach.as_ptr() as usize as u64;
-        }
-    }
-    core::hint::black_box(&reach);
-    work(own.as_ptr())
-}
 #[bridge::export]
 pub unsafe extern "system" fn NtAllocateVirtualMemoryEx(process: u64, base: *mut u64, size: *mut u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> Status {
-    wishing(wishes, count, |wishes| real::NtAllocateVirtualMemoryEx(process, base, size, kind, protection, wishes, count))
+    nt::wishing(wishes, count, |wishes| real::NtAllocateVirtualMemoryEx(process, base, size, kind, protection, wishes, count))
 }
 #[bridge::export]
 pub unsafe extern "system" fn NtMapViewOfSectionEx(section: u64, process: u64, base: *mut u64, offset: *mut i64, size: *mut u64, kind: u32, protection: u32,
     wishes: *const nt::Wish, count: u32) -> Status {
-    wishing(wishes, count, |wishes| real::NtMapViewOfSectionEx(section, process, base, offset.cast(), size, kind, protection, wishes, count))
+    nt::wishing(wishes, count, |wishes| real::NtMapViewOfSectionEx(section, process, base, offset.cast(), size, kind, protection, wishes, count))
 }
 #[bridge::export]
 pub unsafe extern "system" fn NtQuerySection(section: u64, class: u32, target: *mut [u32; 4], length: u32, needed: *mut u32) -> Status {

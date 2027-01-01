@@ -21,7 +21,7 @@ pub unsafe extern "system" fn VirtualAllocEx(process: u64, address: u64, size: u
 pub unsafe extern "system" fn VirtualAlloc2(process: u64, address: u64, size: u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> u64 {
     let (mut address, mut size) = (address, size);
     let process = if process == 0 { CURRENT_PROCESS } else { process };
-    match failed(NtAllocateVirtualMemoryEx(process, &mut address, &mut size, kind, protection, wishes, count)) {
+    match failed(nt::wishing(wishes, count, |wishes| NtAllocateVirtualMemoryEx(process, &mut address, &mut size, kind, protection, wishes, count))) {
         true => 0,
         false => address,
     }
