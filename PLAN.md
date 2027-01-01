@@ -1468,6 +1468,18 @@ Das Fenster kommt bei der Ersteinrichtung, noch vor dem ersten Kennwort, und als
 
 Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Dasselbe bestätigt auch anderes: Rückfragen von KI-Agenten, Administratorrechte, gespeicherte Schlüssel und Passwörter. Das Kennwort bleibt immer als Weg.
 
+**Sign in by itself after switching on (Mini, 2 January 2027; the model is Autologon from Sysinternals).** Mini: built in, with clear warnings, but whoever really wants it can simply switch it on. Not built. Off from the start and not offered during setup
+
+- **Where:** Einstellungen › Konto, "Von selbst anmelden", for one account of the PC. Switching on needs the password and administrator rights, also if it is your own account. No tool to download, no password in the registry
+- **The warning before it says in plain words:** whoever switches this PC on is in, sees your files, mail and saved passwords, and can act as you. On laptops it is stricter: "If it gets stolen, everything is open." If the account is an administrator, that is added. Then one button to switch it on anyway, no second and third question
+- **It stays visible:** a yellow line in "Datenschutz & Sicherheit" and on the account, with "Ausschalten" right there. No messages that come again and again
+- **What is stored:** never the password itself, only the key that opens the account. With a TPM (E4) it is bound to this PC and an unchanged start. Without one it lies on the drive, and whoever takes the drive out can use it. The page says which of the two applies here
+- **With an encrypted drive and a PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination
+- **Only after switching on.** Locking, signing out, changing the user and waking up ask as always. Confirming administrator rights, seeing saved passwords and signing in from another PC still ask too
+- **Choices:** lock at once after signing in, so that programs start but nobody sees anything (good for a small server). Holding Shift while starting skips it once. After a failed start and in safe mode it is off
+- **Companies** can forbid it. When the password changes it goes on working, when the account is deleted it is gone
+- **Steps:** AL1 clickable mockup with the warnings, AL2 without TPM, AL3 with TPM (E4). AL2 is done when a test finds neither the password nor anything to compute it from on the drive, and each of the cases that still have to ask does ask
+
 **Was schon da ist:** Konten mit scrypt, Bremse gegen Durchprobieren, je Konto ein Schutzschlüssel, den nur das Kennwort öffnet (`os/konten`), die vom Kernel gezeichnete Rechtekarte (`desktop/rights.rs`), P-256, AES und HMAC (`os/krypto`), USB mit HID. Der xHCI-Treiber kennt Interrupt- und Bulk-Endpunkte, isochrone (Kameras) nicht.
 
 **Der Kern:** Anmelden heißt bei NyuOS auch, den Schutzschlüssel des Kontos zu öffnen. Ein bloßes „Finger passt“ öffnet nichts. Deshalb zählt bei jeder Art, woher der Schlüssel kommt:
