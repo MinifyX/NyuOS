@@ -70,15 +70,6 @@ for (const dock of document.querySelectorAll(".dock")) {
     };
   });
 }
-// Zwölf Etappen als Ring
-const colors = ["#ff4d8d", "#ff9a3c", "#ffd93b", "#3ddc84"], at = (a) => [Math.sin(a) * 84, -Math.cos(a) * 84].map((v) => v.toFixed(2)).join(" ");
-const way = document.querySelector(".way svg");
-if (way) way.innerHTML = Array.from({ length: 12 }, (_, i) => {
-  const from = (i / 12) * 2 * Math.PI + 0.2, to = ((i + 1) / 12) * 2 * Math.PI - 0.12, half = from + (to - from) * 0.4;
-  const line = (a, b, c) => `<path d="M${at(a)}A84 84 0 0 1 ${at(b)}" stroke="${c}" stroke-width="22" stroke-linecap="round" fill="none"/>`;
-  return line(from, to, colors[i] ?? "#bcc2ce") + (i === 4 ? line(from, half, "#38b6ff") : "");
-}).join("") + '<circle r="23" fill="#1b1a1f"/>';
-
 // Nur auf der Startseite: der große Ring, die Begrüßung und die Frage, ob der Browser sie sich merken darf.
 function home() {
   const big = document.querySelector(".big"), logo = ring(big.firstChild, { pad: 0.616, ink: "#fff" });
