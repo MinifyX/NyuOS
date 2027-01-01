@@ -1729,7 +1729,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 - **„Meintest du …?“ in der Konsole (gebaut am 31.12.2026):** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn, die Tabulatortaste holt ihn zum Nachbessern in die Zeile. Befehle, die löschen oder überschreiben, nennt sie nur
 - **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
 - **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist. Entwurf liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/streamer-modus.png`, klickbar daneben), noch nicht freigegeben
-- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b. **Confirmed by Mini on 2 January 2027 („machen bitte“):** also by hand with one click, and as a timeline in the settings that says for each point why it was made and which programs came or changed since then. Going back shows first what will change, and makes a new point itself, so going back can be undone too. Order: first after 8.2b before installing a program, then by hand and with the timeline, with 8.3 also before updates and from the rescue system
 - **Bildgröße ändern (Mini, 30.12.2026: „ganz wichtig“, gebaut am 31.12.2026):** Rechtsklick auf ein Bild oder viele in „Dateien“. Feste Größen wie Klein, Mittel und Groß, eigene in Pixeln, Prozent oder Zentimetern, einpassen, füllen oder strecken. Dazu Format und Qualität mit der geschätzten Dateigröße. Ab Werk entsteht eine Kopie, das Original bleibt. Aufnahmedaten bleiben oder kommen auf Wunsch weg. Offen: dieselbe Rechnung in „Malen“ und „Fotos“, WebP und TIFF schreiben, bewegte GIFs
 - **Hochskalieren (Mini, 30.12.2026, „Scharf“ und „Pixelbild“ gebaut am 31.12.2026):** im selben Fenster, 2-, 3- oder 4-fach, mit Vorher und Nachher zum Schieben. Offen ist das KI-Modell. Drei Wege:
   - **Scharf** ist ab Werk gewählt und kommt ohne KI aus: ein gutes Rechenverfahren, das Kanten glatt hält. Geht auf jedem PC
@@ -2911,6 +2911,40 @@ Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach
 - **Speed:** encoding on the processor costs time. Measure first at 1080p, 4K needs the graphics card (L8)
 - **Honest limits:** films with copy protection will probably stay black on the TV. "Any device" is the goal, and every model that was really tried goes into a list
 - **Testing:** needs real devices. Which ones Mini has is still open
+
+### Watch what a program asks for (Mini, 2 January 2027: „Ja rein da“)
+
+A recorder for system calls as a real tool in the Admin Center. It shows live what a Windows program wants from NyuOS and where it gets stuck. We need the same when programs do not start: it found the faults of Git Bash. Nothing is built for users yet, only a temporary log for our own trials.
+
+- **Simple view first:** a sentence instead of numbers, such as "waits for a file that does not exist" or "asks for a function NyuOS does not have yet". The full list with calls, arguments, results and duration is under "Show more"
+- **Start and filter:** from the message when a program closes by itself, by right-click on a program, or for a running one. Filter by files, registry, network, errors only, and what takes long
+- **Report for everybody:** one click makes a file for a compatibility report: program, version, what is missing, where it stopped. User names, folders, window titles and addresses are replaced, contents and keystrokes are never in it. You see everything before it is saved. NyuOS sends nothing by itself
+- **Protection:** only your own programs, those of others and services only as administrator. Protected programs and password fields are left out. A program can tell that it is being recorded, we do not hide it
+- **Speed:** costs nothing while it is off apart from one check. While it runs, the program gets slower, the window says so. Measure both
+
+| No. | Step | Depends on |
+|---|---|---|
+| SR1 | Clickable mockup | nothing |
+| SR2 | Recorder in the kernel with its own buffer, one program at a time, attack tests | nothing |
+| SR3 | Window in the Admin Center, filter, sentences for the most common cases | SR2 |
+| SR4 | Report without private data, entry in the message about a closed program | SR3 |
+
+### Clips: keep the last minutes (Mini, 2 January 2027)
+
+Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
+
+- **Use:** one shortcut saves the last 30 seconds, others can be set up to 10 minutes. A small card offers to trim, save and copy. Clips are in "Videos", sorted by game or program
+- **Off until you switch it on.** Then either always, or only in games. The bar shows that it is running, one click stops it. Until you save, the picture stays in memory and is overwritten, nothing goes to the disk or the network
+- **Sound:** PC, microphone and voice chat as separate tracks, each can be switched off. The others in a voice chat do not know of it, so the chat is off at first, with a short hint
+- **Private stays private:** windows marked as private, the lock screen and password fields are black, as in streamer mode. Films with copy protection too
+- **Speed:** encoding on the processor costs frames in games. Therefore first at 1080p with 30 pictures, with a measured loss shown in the settings. 60 pictures and 4K need the encoder of the graphics card (L8)
+
+| No. | Step | Depends on |
+|---|---|---|
+| CL1 | Clickable mockup, together with "record video" in "Screenshot" | nothing |
+| CL2 | Record and trim video | a video encoder. VP8 is needed for ST2 anyway, H.264 follows what L4 decides |
+| CL3 | Buffer in memory, shortcut, card, separate sound tracks | CL2 |
+| CL4 | Automatically in games, encoder of the graphics card | game mode (S2), L8 |
 
 ### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
 
