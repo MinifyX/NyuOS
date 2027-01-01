@@ -140,6 +140,7 @@ impl Terminal {
             self.region = (0, self.rows);
             self.shown = vec![Default::default(); self.cells.len()];
             self.mark = Mark::default();
+            self.tab.resized(new.0 as u32, new.1 as u32);
         }
         self.redraw();
     }

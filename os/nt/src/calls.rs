@@ -217,8 +217,11 @@ macro_rules! calls {
             /// oder 3 (dazu die Umschalttaste). `CANCELLED` bei Strg+C.
             pub fn NyuReadConsole(handle: u64, order: *const [u32; 2], buffer: *mut u8, length: u32, result: *mut [u32; 2]) -> $crate::Status;
             /// Stellt die Konsole für dieses Programm ein, siehe `console`. Mit seinem Ende gilt wieder das Übliche.
-            /// `output` 0 für die Eingabe, 1 für die Ausgabe. `state`: Einstellung, Spalten, Zeilen, Schreibstelle
-            pub fn NyuControlConsole(handle: u64, output: u32, mode: u32, state: *mut [u32; 5]) -> $crate::Status;
+            /// `output` 0 für die Eingabe, 1 für die Ausgabe. `state`: Einstellung, Spalten, Zeilen, Schreibstelle (zwei), ob sie zu sehen ist
+            pub fn NyuControlConsole(handle: u64, output: u32, mode: u32, state: *mut [u32; 6]) -> $crate::Status;
+            /// Getippte Tasten einzeln, siehe `console::KEYS_…`, höchstens 256 auf einmal. `result`: wie viele es sind und wie viele danach noch
+            /// warten. Auf das Handle der Eingabe kann man auch warten. `ACCESS_DENIED`: Die Eingabe gehört gerade nicht diesem Programm.
+            pub fn NyuConsoleKeys(handle: u64, action: u32, records: *mut $crate::console::KeyRecord, count: u32, result: *mut [u32; 2]) -> $crate::Status;
             /// Benennt den Tab der Konsole. Das darf nur, wer dort gerade lesen dürfte.
             pub fn NyuSetConsoleTitle(title: *const $crate::Text) -> $crate::Status;
             /// Öffnet einen Tab der Konsole in diesem Ordner, mit den gewöhnlichen Rechten des Benutzers. Nur für das Programm im

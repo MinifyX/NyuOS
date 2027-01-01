@@ -470,6 +470,7 @@ macro_rules! syscalls {
             211 NyuGiveKeys;
             212 NyuAskWindow;
             213 NyuTray;
+            214 NyuConsoleKeys;
         }
     };
 }
@@ -480,6 +481,8 @@ pub mod console {
     pub const LINES: u32 = 2;
     pub const ECHO: u32 = 4;
     pub const KEYS_AS_TEXT: u32 = 0x200;
+    /// Auch melden, wenn die Konsole eine andere Größe bekommt. Nur für `NyuConsoleKeys`
+    pub const SIZES: u32 = 8;
     pub const USUAL_INPUT: u32 = PROCESSED | LINES | ECHO;
     /// Ausgabe: Steuerzeichen, Umbruch, Steuerfolgen, und ein Zeilenvorschub geht nur nach unten
     pub const SEQUENCES: u32 = 4;
@@ -487,6 +490,18 @@ pub mod console {
     pub const USUAL_OUTPUT: u32 = 3;
     /// Nichts ändern, nur fragen
     pub const KEEP: u32 = u32::MAX;
+    /// Was `NyuConsoleKeys` tut: nur ansehen, holen (und auf die erste warten), alles vergessen, sich selbst welche hineinlegen
+    pub const KEYS_PEEK: u32 = 0;
+    pub const KEYS_TAKE: u32 = 1;
+    pub const KEYS_FLUSH: u32 = 2;
+    pub const KEYS_PUT: u32 = 3;
+    /// Art, dann bei einer Taste ihre Nummer (oben die der Tastatur), eine Einheit UTF-16 und was gehalten wird, bei einer neuen Größe
+    /// Spalten und Zeilen
+    pub type KeyRecord = [u32; 4];
+    pub const RECORD_KEY: u32 = 1;
+    pub const RECORD_SIZE: u32 = 4;
+    /// Gedrückt, nicht losgelassen
+    pub const RECORD_DOWN: u32 = 1 << 31;
 }
 #[allow(non_upper_case_globals)]
 pub mod number {

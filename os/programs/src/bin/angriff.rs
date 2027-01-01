@@ -2036,20 +2036,25 @@ unsafe fn clipboard() {
     expect!(NyuReadConsole(1, &[0, 0], line.as_mut_ptr(), 8, &mut [0; 2]), INVALID_HANDLE);
     expect!(NyuReadConsole(output(), &[0, 0], line.as_mut_ptr(), 8, &mut [0; 2]), ACCESS_DENIED);
     // Einstellungen der Konsole: nur mit dem passenden Handle und nur, was es gibt
-    let mut state = [0u32; 5];
+    let mut state = [0u32; 6];
     expect!(NyuControlConsole(1, 1, u32::MAX, &mut state), INVALID_HANDLE);
     expect!(NyuControlConsole(output(), 0, u32::MAX, &mut state), ACCESS_DENIED);
     for (which, mode) in [(2, u32::MAX), (u32::MAX, 3), (1, 4), (1, 0x10), (1, 1 << 31)] {
         expect!(NyuControlConsole(output(), which, mode, &mut state), INVALID_PARAMETER);
     }
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
-        expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 5]), ACCESS_VIOLATION);
+        expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 6]), ACCESS_VIOLATION);
     }
     for mode in [15, 7, 3] {
         expect!(NyuControlConsole(output(), 1, mode, &mut state), SUCCESS);
     }
     expect!(NyuControlConsole(output(), 1, u32::MAX, &mut state), SUCCESS);
     assert!(state[0] == 3 && state[1] >= 20 && state[2] >= 5 && state[3] < state[1] && state[4] < state[2], "{state:?}");
+    // Tasten holt und legt nur hinein, wer die Eingabe hat.
+    for action in 0..5 {
+        expect!(NyuConsoleKeys(1, action, &mut [0; 4], 1, &mut [0; 2]), INVALID_HANDLE);
+        expect!(NyuConsoleKeys(output(), action, &mut [0; 4], 1, &mut [0; 2]), ACCESS_DENIED);
+    }
     // Wer nicht aus der Konsole kommt, benennt dort auch nichts.
     expect!(NyuSetConsoleTitle(&Text::new(&[65; 5])), ACCESS_DENIED);
     expect!(NyuSetConsoleTitle(&Text::new(&[65; 300])), NAME_TOO_LONG);

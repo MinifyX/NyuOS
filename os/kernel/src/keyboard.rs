@@ -253,6 +253,17 @@ impl Keyboard {
     pub fn control() -> Self {
         Keyboard { control: true, ..Default::default() }
     }
+    /// Was bei dieser Taste gehalten wird, in den Bits von Windows (`dwControlKeyState`)
+    pub fn held(&self, key: &Key) -> u32 {
+        const RIGHT_ALT: u32 = 1;
+        const LEFT_ALT: u32 = 2;
+        const LEFT_CONTROL: u32 = 8;
+        const SHIFT: u32 = 0x10;
+        const CAPS: u32 = 0x80;
+        const EXTENDED: u32 = 0x100;
+        [(self.alt_gr, RIGHT_ALT | LEFT_CONTROL), (self.alt && !self.alt_gr, LEFT_ALT), (self.control, LEFT_CONTROL), (self.shift != [false; 2], SHIFT),
+            (self.caps, CAPS), (key.extended, EXTENDED)].iter().filter(|(on, _)| *on).fold(0, |all, (_, bit)| all | bit)
+    }
     /// Dasselbe, aber mit Strg, siehe `Desktop::command_key`
     pub fn as_control(&self) -> Self {
         Keyboard { control: true, shift: self.shift, alt: self.alt, ..Self::default() }

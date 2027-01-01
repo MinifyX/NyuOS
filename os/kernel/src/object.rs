@@ -4,7 +4,7 @@
 //! Programme sehen nie Kernel-Adressen, sondern nur Nummern (Handles), die in ihrem
 //! eigenen Prozess gelten. Jedes Handle merkt sich, was damit erlaubt ist. Mehr Rechte
 //! als das Original kann eine Kopie nie bekommen.
-use crate::{cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, shares, sound::Stream, station::{Desk, Station}, timer::Timer};
+use crate::{input::Tab, cpu, desktop::{Answer, Reply}, fat::{File, Watch}, job, memory::section::Section, network::{afd::Device, Opened}, pipe, process::{Process, Thread}, registry::Key, scheduler::{self, Event, Mutex, MutexGuard}, security::{Maker, Token}, shares, sound::Stream, station::{Desk, Station}, timer::Timer};
 use alloc::{collections::{BTreeMap, VecDeque}, sync::{Arc, Weak}, vec::Vec};
 use nt::{access::*, Status};
 
@@ -289,7 +289,8 @@ pub enum Object {
     /// Ort aller Pipes mit Namen. Hier fragt man nach, ob eine frei ist.
     Pipes,
     /// Textausgabe und Eingabezeile
-    Console,
+    /// Mit dem Tab, wenn es dessen Eingabe ist. Darauf kann man warten.
+    Console(Option<Arc<Tab>>),
     /// `NUL`: schluckt alles, liefert nichts
     Null,
 }
@@ -314,7 +315,7 @@ impl Object {
             Object::Desk(_) => (0xf_01ff, 0x2_0041, 0x2_00be, 0x2_0100),
             Object::Answer(_) => (FILE_WRITE_DATA, 0, FILE_WRITE_DATA, 0),
             Object::Watch(_) | Object::Reply(_) => (SYNCHRONIZE | FILE_READ_DATA, FILE_READ_DATA, 0, SYNCHRONIZE),
-            Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
+            Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Afd(_) | Object::Console(_) | Object::Null => (FILE_ALL, 0x12_0089, 0x12_0116, 0x12_00a0),
         }
     }
 
@@ -353,7 +354,7 @@ impl Object {
             ($($kind:ident)*) => { match (self, other) {
                 $((Object::$kind(a), Object::$kind(b)) => Arc::ptr_eq(a, b),)*
                 (Object::Job(a), Object::Job(b)) => Arc::ptr_eq(&a.0, &b.0),
-                (Object::Pipes, Object::Pipes) | (Object::Console, Object::Console) | (Object::Null, Object::Null) => true,
+                (Object::Pipes, Object::Pipes) | (Object::Console(_), Object::Console(_)) | (Object::Null, Object::Null) => true,
                 _ => false,
             } };
         }
@@ -439,7 +440,8 @@ impl Object {
             Object::Watch(watch) => Some(&watch.event),
             Object::Reply(reply) => Some(&reply.done),
             Object::Pipe(end) => Some(&end.ready),
-            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console
+            Object::Console(Some(tab)) => Some(&tab.pending),
+            Object::Completion(_) | Object::Token(_) | Object::Key(_) | Object::Section(_) | Object::File(_) | Object::Share(_) | Object::Console(None)
                 | Object::Null | Object::Station(_) | Object::Desk(_) | Object::Answer(_) | Object::Socket(_) | Object::Sound(_) | Object::Ear(_) | Object::Pipes | Object::Afd(_) => None,
         }
     }

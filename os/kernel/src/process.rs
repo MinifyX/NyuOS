@@ -372,7 +372,7 @@ impl Process {
         check_memory()?;
         let mut handles = Handles::new();
         // Wie bei Windows vererbbar, damit ein gestartetes Programm sie übernehmen kann, auch die der Konsole
-        let console = handles.insert(Object::Console, FILE_WRITE_DATA | SYNCHRONIZE, true)?;
+        let console = handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?;
         let mut give = |(end, access): (Object, u32)| {
             handles.insert(end, access | FILE_READ_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE, true)
         };
@@ -381,8 +381,10 @@ impl Process {
         let errors = errors.map_or(Ok(console), &mut give)?;
         let stdin = match from {
             Some(end) => give(end)?,
-            None if tab.is_some() => handles.insert(Object::Console, FILE_READ_DATA | SYNCHRONIZE, true)?,
-            None => 0,
+            None => match &tab {
+                Some(tab) => handles.insert(Object::Console(Some(tab.clone())), FILE_READ_DATA | SYNCHRONIZE, true)?,
+                None => 0,
+            },
         };
         let quote = if name.contains(' ') { "\"" } else { "" };
         let wide = |text: &str| text.encode_utf16().collect::<Vec<_>>();
@@ -779,7 +781,7 @@ impl Process {
         crate::hearing::forget(self.id);
         pipe::process_ended(self.id);
         desktop::mode::ended(self.id);
-        input::ended(self);
+        input::gone(self);
         desktop::escape::ended(self);
         let place = self.place.lock().take();
         drop(place);

@@ -170,6 +170,14 @@ unsafe fn create(name: &[u16], access: u32, share: u32, security: u64, dispositi
         _ => 0,
     };
     if standard != 0 {
+        // Auch wenn die Ausgabe in eine Datei geht, ist die Konsole gemeint. Im Hintergrund gibt es nur, was das Programm schon hat.
+        let path: Vec<u16> = if standard == console::INPUT { "\\??\\CONIN$" } else { "\\??\\CONOUT$" }.encode_utf16().collect();
+        let (text, mut file, mut result) = (Text::new(&path), 0, [0; 2]);
+        let mut attributes = Attributes::new(&text);
+        attributes.flags |= sync::inherit(security);
+        if NtCreateFile(&mut file, GENERIC_READ | SYNCHRONIZE, &attributes, &mut result, 0, 0, 7, FILE_OPEN, FILE_SYNCHRONOUS_NONALERT, 0, 0) == Status::SUCCESS {
+            return file;
+        }
         let mut copy = 0;
         let status = NtDuplicateObject(CURRENT_PROCESS, console::GetStdHandle(standard), CURRENT_PROCESS,
             &mut copy, 0, sync::inherit(security), DUPLICATE_SAME_ACCESS);

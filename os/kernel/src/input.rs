@@ -20,6 +20,67 @@ const ESCAPE: char = '\u{1b}';
 /// Strg+Z am Anfang einer Zeile meldet das Ende der Eingabe.
 const END: char = '\u{1a}';
 
+/// Gehört zu einer Taste, schreibt aber nichts. Nur wer Tasten einzeln holt, sieht davon etwas.
+const NOTHING: char = '\u{fdee}';
+
+/// Eine Taste, wie Windows sie Programmen an der Konsole meldet
+#[derive(Clone, Copy)]
+pub struct Stroke {
+    pub code: u8,
+    pub scan: u8,
+    pub down: bool,
+    /// Umschalttaste und Ähnliches, siehe `Keyboard::held`
+    pub held: u32,
+    /// Was sie schreibt, `\0` = nichts
+    pub c: char,
+}
+#[derive(Clone, Copy)]
+enum What {
+    Text,
+    Key(Stroke),
+    /// Die Konsole hat jetzt so viele Spalten und Zeilen.
+    Size(u32, u32),
+}
+#[derive(Clone, Copy)]
+struct Typed {
+    /// Das liest, wer Text liest.
+    c: char,
+    what: What,
+    /// Dieses Programm hat es selbst hineingelegt, und nur es selbst bekommt es wieder. 0: Es kommt von der Tastatur.
+    from: u32,
+    /// Die zweite Hälfte eines Zeichens aus zwei Einheiten, wenn die erste schon weg ist
+    half: u16,
+}
+impl Typed {
+    fn new(c: char, what: What) -> Self {
+        Typed { c, what, from: 0, half: 0 }
+    }
+    /// So sieht es aus, wer Tasten einzeln holt: eine oder zwei Meldungen. Siehe `NyuConsoleKeys`.
+    fn records(&self) -> ([KeyRecord; 2], usize) {
+        let (code, scan, down, held, c) = match self.what {
+            What::Size(columns, rows) => return ([[RECORD_SIZE, columns, rows, 0]; 2], 1),
+            What::Key(key) => (key.code, key.scan, key.down, key.held, key.c),
+            What::Text => {
+                let (code, held) = desktop::keys::code_of(self.c);
+                let c = match self.c {
+                    '\n' => '\r',
+                    NOTHING => '\0',
+                    c if desktop::keys::is_command(c) => '\0',
+                    c => c,
+                };
+                (code, 0, true, held, c)
+            }
+        };
+        let record = |unit: u16| [RECORD_KEY, u32::from(code) | u32::from(scan) << 16, u32::from(unit), held | if down { RECORD_DOWN } else { 0 }];
+        if self.half != 0 {
+            return ([record(self.half); 2], 1);
+        }
+        let mut units = [0; 2];
+        let used = c.encode_utf16(&mut units).len();
+        (units.map(record), used)
+    }
+}
+
 /// Ein Programm wartet auf eine Zeile.
 #[derive(Clone)]
 struct Reader {
@@ -73,7 +134,9 @@ pub struct Tab {
     /// Nummer der Eingabezeile, 0, wenn gerade keine läuft. Ihre Befehle kommen nur von der Tastatur, kein Programm kann ihr
     /// welche unterschieben.
     shell: AtomicU32,
-    typed: Mutex<VecDeque<char>>,
+    typed: Mutex<VecDeque<Typed>>,
+    /// Gesetzt, solange etwas Getipptes wartet. Darauf warten Programme mit dem Handle ihrer Eingabe.
+    pub pending: Event,
     /// Etwas wurde getippt, oder es gibt sonst etwas zu tun.
     ready: Event,
     /// Die Eingabezeile soll starten, auch wenn noch niemand tippt.
@@ -107,7 +170,7 @@ impl Tab {
     pub fn new(admin: bool) -> Arc<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         Arc::new(Tab { number: NEXT.fetch_add(1, Relaxed), input: Mutex::new(Input::new(None)), changed: Event::new(true), single: Mutex::new(None),
-            shell: AtomicU32::new(0), typed: Mutex::new(VecDeque::new()), ready: Event::new(false), opened: AtomicBool::new(false), folder: Mutex::new(String::new()),
+            shell: AtomicU32::new(0), typed: Mutex::new(VecDeque::new()), pending: Event::new(true), ready: Event::new(false), opened: AtomicBool::new(false), folder: Mutex::new(String::new()),
             admin: AtomicBool::new(admin), agent: AtomicU32::new(0), emptied: AtomicBool::new(false), closed: AtomicBool::new(false), served: AtomicBool::new(false) })
     }
     pub fn open(&self) {
@@ -129,17 +192,41 @@ impl Tab {
     }
 
     pub fn type_char(&self, c: char) {
+        self.push(Typed::new(c, What::Text));
+    }
+    /// Eine Taste, und was sie schreibt. `None`: nichts
+    pub fn type_key(&self, c: Option<char>, key: Stroke) {
+        self.push(Typed::new(c.unwrap_or(NOTHING), What::Key(key)));
+    }
+    fn push(&self, new: Typed) {
         {
             let mut typed = self.typed.lock();
             if typed.len() >= MOST_TYPED {
-                if c != desktop::BREAK {
+                if new.c != desktop::BREAK {
                     return;
                 }
                 typed.clear();
             }
-            typed.push_back(c);
+            typed.push_back(new);
+            self.pending.set();
         }
         self.ready.signal();
+    }
+    /// Die Konsole hat eine andere Größe. Das erfährt nur, wer Tasten einzeln holt und es wissen will.
+    pub fn resized(&self, columns: u32, rows: u32) {
+        if self.single().is_none_or(|mode| mode & SIZES == 0) {
+            return;
+        }
+        let size = Typed::new(NOTHING, What::Size(columns, rows));
+        {
+            let mut typed = self.typed.lock();
+            // Beim Ziehen zählt nur die letzte.
+            if let Some(last) = typed.back_mut().filter(|last| matches!(last.what, What::Size(..))) {
+                *last = size;
+                return;
+            }
+        }
+        self.push(size);
     }
     /// Ganz oder gar nicht, eine halbe Steuerfolge wäre etwas anderes.
     pub fn type_text(&self, text: &str) {
@@ -148,33 +235,55 @@ impl Tab {
             if typed.len() + text.len() > MOST_TYPED {
                 return;
             }
-            typed.extend(text.chars());
+            typed.extend(text.chars().map(|c| Typed::new(c, What::Text)));
+            if !typed.is_empty() {
+                self.pending.set();
+            }
         }
         self.ready.signal();
     }
     fn has_typed(&self) -> bool {
-        !self.typed.lock().is_empty()
+        self.typed.lock().iter().any(|typed| typed.c != NOTHING)
     }
     fn forget_typed(&self) {
-        self.typed.lock().clear();
+        let mut typed = self.typed.lock();
+        typed.clear();
+        self.pending.reset();
     }
     #[cfg(feature = "selftest")]
     pub fn take_typed(&self) -> VecDeque<char> {
-        core::mem::take(&mut *self.typed.lock())
+        self.pending.reset();
+        core::mem::take(&mut *self.typed.lock()).into_iter().map(|typed| typed.c).collect()
     }
     /// Wurde Strg+C gedrückt? Was davor getippt wurde, gilt dann nicht mehr.
     fn take_break(&self) -> bool {
         let mut typed = self.typed.lock();
-        let Some(at) = typed.iter().rposition(|&c| c == desktop::BREAK) else { return false };
+        let Some(at) = typed.iter().rposition(|typed| typed.c == desktop::BREAK) else { return false };
         typed.drain(..=at);
+        if typed.is_empty() {
+            self.pending.reset();
+        }
         true
     }
-    fn next_char(&self) -> Option<char> {
+    /// Das nächste Zeichen für dieses Programm
+    fn next_char(&self, reader: u32) -> Option<char> {
         let mut typed = self.typed.lock();
+        loop {
+            let next = Self::pop(&mut typed);
+            if typed.is_empty() {
+                self.pending.reset();
+            }
+            let next = next?;
+            if next.c != NOTHING && next.half == 0 && (next.from == 0 || next.from == reader) {
+                return Some(next.c);
+            }
+        }
+    }
+    fn pop(typed: &mut VecDeque<Typed>) -> Option<Typed> {
         // Es könnte zu einem Kennwort gehören.
-        let c = typed.front_mut().map(|c| core::mem::replace(c, '\0'));
+        let next = typed.front_mut().map(|next| core::mem::replace(next, Typed::new('\0', What::Text)));
         typed.pop_front();
-        c
+        next
     }
 
     /// Wie einzelne Tasten gelesen werden. `None`: gerade gar nicht, oder von einem Programm, dem die Eingabe nicht gehört. Liest
@@ -236,6 +345,123 @@ pub fn set_mode(process: &Process, mode: u32) {
 pub fn ended(process: &Process) {
     if let Some(tab) = &process.tab {
         tab.single.lock().take_if(|single| single.0 == process.id);
+    }
+}
+/// Das Programm ist zu Ende. Was es selbst in die Eingabe gelegt hat, darf danach niemand mehr lesen.
+pub fn gone(process: &Process) {
+    ended(process);
+    if let Some(tab) = &process.tab {
+        let mut typed = tab.typed.lock();
+        typed.retain(|typed| typed.from != process.id);
+        if typed.is_empty() {
+            tab.pending.reset();
+        }
+    }
+}
+
+/// Darf es gerade lesen? `None`: nein, und daran ändert auch Warten nichts.
+fn turn_of(input: &Input, process: &Process) -> Option<bool> {
+    match &input.lent {
+        Some(lent) if lent.session == process.session => Some(true),
+        _ if input.owner != Some(process.session) => None,
+        lent => Some(lent.is_none()),
+    }
+}
+/// Holt getippte Tasten einzeln, siehe `NyuConsoleKeys`. Liefert sie und wie viele danach noch warten.
+pub fn keys(process: &Process, action: u32, most: usize) -> Result<(Vec<KeyRecord>, u32), Status> {
+    let Some(tab) = &process.tab else { return Err(Status::ACCESS_DENIED) };
+    loop {
+        let (turn, mine) = {
+            let input = tab.input.lock();
+            (tab.changed.turn(), turn_of(&input, process))
+        };
+        match mine {
+            // Im Hintergrund gibt es nichts zu holen.
+            None if action == KEYS_TAKE => return Err(Status::ACCESS_DENIED),
+            None => return Ok((Vec::new(), 0)),
+            Some(false) if action == KEYS_TAKE => _ = tab.changed.wait_change(turn, FOREVER),
+            Some(false) => return Ok((Vec::new(), 0)),
+            Some(true) => {
+                // Ab jetzt kommen auch Tasten an, die nichts schreiben.
+                tab.single.lock().get_or_insert((process.id, process.session, process.console[0].load(Relaxed)));
+                let found = tab.take_keys(process.id, action, most);
+                if action != KEYS_TAKE || !found.0.is_empty() || most == 0 {
+                    return Ok(found);
+                }
+                tab.pending.wait_program(FOREVER);
+            }
+        }
+        if scheduler::program_is_ending() {
+            return Ok((Vec::new(), 0));
+        }
+    }
+}
+/// Ein Programm legt sich selbst Tasten in die Eingabe. Sonst bekommt sie niemand, auch keine Eingabezeile.
+pub fn put_keys(process: &Process, records: &[KeyRecord]) -> Result<(), Status> {
+    let tab = process.tab.as_ref().filter(|tab| tab.shell() != process.id).ok_or(Status::ACCESS_DENIED)?;
+    if turn_of(&tab.input.lock(), process) != Some(true) {
+        return Err(Status::ACCESS_DENIED);
+    }
+    let mut new = Vec::new();
+    for &[kind, code, unit, held] in records {
+        let c = char::from_u32(unit).filter(|&c| kind == RECORD_KEY && !desktop::keys::is_command(c) && c != NOTHING).ok_or(Status::INVALID_PARAMETER)?;
+        let down = held & RECORD_DOWN != 0;
+        let read = match c {
+            '\0' => NOTHING,
+            _ if !down => NOTHING,
+            '\r' => '\n',
+            c => c,
+        };
+        let key = Stroke { code: code as u8, scan: (code >> 16) as u8, down, held: held & !RECORD_DOWN, c };
+        new.push(Typed { from: process.id, ..Typed::new(read, What::Key(key)) });
+    }
+    {
+        let mut typed = tab.typed.lock();
+        if typed.len() + new.len() > MOST_TYPED {
+            return Err(Status::INSUFFICIENT_RESOURCES);
+        }
+        typed.extend(new);
+        if !typed.is_empty() {
+            tab.pending.set();
+        }
+    }
+    tab.ready.signal();
+    Ok(())
+}
+impl Tab {
+    fn take_keys(&self, process: u32, action: u32, most: usize) -> (Vec<KeyRecord>, u32) {
+        // Eingefügtes kommt Zeichen für Zeichen. Die Zwischenablage hat eine eigene Sperre.
+        while self.typed.lock().iter().any(|typed| typed.c == desktop::keys::PASTE) {
+            let text = clipboard::first_line(desktop::keys::MOST);
+            let mut typed = self.typed.lock();
+            let Some(at) = typed.iter().position(|typed| typed.c == desktop::keys::PASTE) else { break };
+            let behind = typed.split_off(at + 1);
+            typed.pop_back();
+            typed.extend(text.chars().map(|c| Typed::new(c, What::Text)));
+            typed.extend(behind);
+        }
+        let mut typed = self.typed.lock();
+        typed.retain(|typed| typed.from == 0 || typed.from == process);
+        let mut found = Vec::new();
+        match action {
+            KEYS_FLUSH => typed.clear(),
+            KEYS_TAKE => while found.len() < most {
+                let Some(next) = typed.front_mut() else { break };
+                let (records, count) = next.records();
+                found.push(records[0]);
+                if count == 2 {
+                    next.half = records[1][2] as u16;
+                } else {
+                    Self::pop(&mut typed);
+                }
+            },
+            _ => found.extend(typed.iter().flat_map(|typed| { let (records, count) = typed.records(); records.into_iter().take(count) }).take(most)),
+        }
+        if typed.is_empty() {
+            self.pending.reset();
+        }
+        let left = typed.iter().map(|typed| typed.records().1 as u32).sum();
+        (found, left)
     }
 }
 
@@ -672,14 +898,14 @@ fn serve(tab: &Arc<Tab>) {
                 let mut keys = String::new();
                 // Was nicht mehr hineinpasst, ist vielleicht schon für den nächsten Befehl.
                 while keys.len() < reader.limit {
-                    let Some(c) = tab.next_char() else { break };
+                    let Some(c) = tab.next_char(reader.process) else { break };
                     desktop::keys::spell(c, &mut keys);
                 }
                 if !keys.is_empty() {
                     tab.answer(reader.number, Answer::Keys(keys));
                     continue;
                 }
-            } else if let Some(c) = tab.next_char() {
+            } else if let Some(c) = tab.next_char(reader.process) {
                 if let Some(done) = if reader.mode & ECHO != 0 { line.edit(&reader, c) } else { line.edit_hidden(c) } {
                     tab.answer(reader.number, done);
                 }
@@ -801,6 +1027,27 @@ pub fn test_console() {
     // Das gelesene Zeilenende wird beim Schreiben als Text noch einmal umgesetzt, wie unter Windows.
     assert!(load("kv.txt").is_some_and(|text| text.contains("Verdeckt: Geheimnis\r\r\nTasten: 3 d a 71\r\n")), "{:?}", load("kv.txt"));
     assert!(tab.single().is_none());
+    // Tasten einzeln, so wie Windows sie meldet
+    press("pruefung einzeln> kv.txt\n");
+    until("einzelne Tasten", &mut || load("kv.txt").is_some_and(|text| text.contains("Bereit")));
+    let key = |code: u8, scan: u8, c: Option<char>, keyboard: &crate::keyboard::Keyboard| [true, false].into_iter().for_each(|down|
+        desktop::keys::press(&crate::keyboard::Key { code, scan, extended: matches!(code, 0x25..=0x28), down, c: c.filter(|_| down), dead: None }, keyboard, false));
+    let (plain, control) = (crate::keyboard::Keyboard::default(), crate::keyboard::Keyboard::control());
+    key(0x41, 0x1e, Some('a'), &plain);
+    key(0x0d, 0x1c, Some('\n'), &plain);
+    key(0x26, 0x48, None, &plain);
+    key(0x43, 0x2e, Some('\u{3}'), &control);
+    press("ä");
+    key(0x51, 0x10, Some('q'), &plain);
+    key(0x26, 0x48, None, &plain);
+    press("öß");
+    until("einzelne Tasten fertig", &mut || load("kv.txt").is_some_and(|text| text.contains("Fertig")));
+    press("echo gut> kw3.txt\n");
+    holds("kw3.txt", "gut\r\n");
+    assert!(load("ka.txt").is_none(), "Ein Programm hat der Eingabezeile etwas untergeschoben");
+    let text = load("kv.txt").unwrap();
+    assert!(text == "Bereit\r\n1 41 1e 61 0\r\n0 41 1e 0 0\r\n1 d 1c d 0\r\n0 d 1c d 0\r\n1 26 48 0 100\r\n0 26 48 0 100\r\n1 43 2e 3 8\r\n0 43 2e 0 8\r\n1 0 0 e4 0\r\n\
+        1 51 10 71 0\r\ngetch e0 48 f6 c3 9f\r\nFertig\r\n", "{text:?}");
     // Der Name einer Datei öffnet ihr Programm. Dieses hinterlässt eine Datei, wenn es den richtigen Pfad bekommt.
     for command in ["ein name.nyuauf\n", "\"Ein Name.nyuauf\"\n"] {
         press(command);

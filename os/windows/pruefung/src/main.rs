@@ -820,6 +820,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         }
         "eingabe" => crt::echo(),
         "tasten" => crt::keys(),
+        "einzeln" => crt::strokes(),
         _ => {
             say!("Unbekannt: {line}");
             return 1;

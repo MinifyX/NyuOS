@@ -48,12 +48,12 @@ unsafe fn check(handle: u64) -> bool {
         }
     }
 }
-/// Einstellung, Spalten, Zeilen, Schreibstelle. Mit `mode` wird sie geändert, wenn es das hier gibt.
-pub unsafe fn control(handle: u64, mode: u32) -> Option<[u32; 5]> {
+/// Einstellung, Spalten, Zeilen, Schreibstelle und ob sie zu sehen ist. Mit `mode` wird sie geändert, wenn es das hier gibt.
+pub unsafe fn control(handle: u64, mode: u32) -> Option<[u32; 6]> {
     if !check(handle) {
         return None;
     }
-    let mut state = [0; 5];
+    let mut state = [0; 6];
     // Eingabe erkennt man daran, dass man das Handle lesen darf.
     let status = match NyuControlConsole(handle, 0, mode, &mut state) {
         Status::ACCESS_DENIED => NyuControlConsole(handle, 1, mode, &mut state),
@@ -256,7 +256,256 @@ pub unsafe extern "system" fn SetConsoleTitleW(title: *const u16) -> i32 {
 }
 unsafe fn set_title(title: &[u16]) -> i32 {
     // Mehr passt ohnehin auf keinen Tab.
-    done(NyuSetConsoleTitle(&nt::Text::new(&title[..title.len().min(250)])))
+    if done(NyuSetConsoleTitle(&nt::Text::new(&title[..title.len().min(250)]))) == 0 {
+        return 0;
+    }
+    *TITLE.lock() = Some(title.into());
+    1
+}
+/// Wie dieses Programm die Konsole genannt hat
+static TITLE: Mutex<Option<Vec<u16>>> = Mutex::new(None);
+/// Vorher heißt sie wie das Programm selbst, so wie ein neues Fenster bei Windows.
+unsafe fn title(own: bool) -> Vec<u16> {
+    if let Some(title) = TITLE.lock().clone().filter(|_| !own) {
+        return title;
+    }
+    let mut path = alloc::vec![0; 1024];
+    let used = module::GetModuleFileNameW(0, path.as_mut_ptr(), path.len() as u32);
+    path.truncate(used as usize);
+    path
+}
+/// Kürzt, was nicht passt, und liefert die Länge ohne die Null am Ende.
+unsafe fn give_title(own: bool, to: *mut u16, length: u32) -> u32 {
+    let title = title(own);
+    if length == 0 {
+        return 0;
+    }
+    let used = title.len().min(length as usize - 1);
+    core::ptr::copy_nonoverlapping(title.as_ptr(), to, used);
+    to.add(used).write(0);
+    set_last_error(0);
+    used as u32
+}
+unsafe fn give_title_narrow(own: bool, to: *mut u8, length: u32) -> u32 {
+    let title = narrow(&title(own));
+    if length == 0 {
+        return 0;
+    }
+    // Nie mitten in einem Zeichen aufhören
+    let mut used = title.len().min(length as usize - 1);
+    while used < title.len() && title[used] & 0xc0 == 0x80 {
+        used -= 1;
+    }
+    core::ptr::copy_nonoverlapping(title.as_ptr(), to, used);
+    to.add(used).write(0);
+    set_last_error(0);
+    used as u32
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleTitleW(title: *mut u16, length: u32) -> u32 {
+    give_title(false, title, length)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleTitleA(title: *mut u8, length: u32) -> u32 {
+    give_title_narrow(false, title, length)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleOriginalTitleW(title: *mut u16, length: u32) -> u32 {
+    give_title(true, title, length)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleOriginalTitleA(title: *mut u8, length: u32) -> u32 {
+    give_title_narrow(true, title, length)
+}
+
+/// CONSOLE_CURSOR_INFO: Höhe in Prozent und ob sie zu sehen ist. Wie hoch sie wirklich ist, bestimmt der Benutzer, hier steht, was das
+/// Programm wollte.
+#[repr(C)]
+pub struct Cursor {
+    size: u32,
+    visible: i32,
+}
+static CURSOR: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(25);
+/// Dasselbe wie `control`, aber nur für die Ausgabe
+unsafe fn output(handle: u64, mode: u32) -> Option<[u32; 6]> {
+    if !check(handle) {
+        return None;
+    }
+    let mut state = [0; 6];
+    match NyuControlConsole(handle, 1, mode, &mut state) {
+        Status::ACCESS_DENIED => {
+            fail(6);
+            None
+        }
+        status => (done(status) != 0).then_some(state),
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleCursorInfo(handle: u64, info: *mut Cursor) -> i32 {
+    let Some(state) = output(handle, KEEP) else { return 0 };
+    info.write(Cursor { size: CURSOR.load(Relaxed), visible: (state[5] != 0).into() });
+    1
+}
+#[bridge::export]
+pub unsafe extern "system" fn SetConsoleCursorInfo(handle: u64, info: *const Cursor) -> i32 {
+    use nt::console::{SEQUENCES, USUAL_OUTPUT};
+    let Some(state) = output(handle, KEEP) else { return 0 };
+    let Cursor { size, visible } = info.read();
+    if !(1..=100).contains(&size) {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    CURSOR.store(size, Relaxed);
+    if (state[5] != 0) == (visible != 0) {
+        return 1;
+    }
+    // Wie bei den Farben: Ohne die Steuerfolgen wäre sie gleich wieder da.
+    if state[0] & SEQUENCES == 0 && output(handle, state[0] | USUAL_OUTPUT | SEQUENCES).is_none() {
+        return 0;
+    }
+    let text = if visible != 0 { "\u{1b}[?25h" } else { "\u{1b}[?25l" };
+    file::WriteFile(handle, text.as_ptr(), text.len() as u32, null_mut(), null_mut())
+}
+/// Größer, als das Fenster gerade ist, versprechen wir nichts.
+#[bridge::export]
+pub unsafe extern "system" fn GetLargestConsoleWindowSize(handle: u64) -> u32 {
+    output(handle, KEEP).map_or(0, |state| state[1] | state[2] << 16)
+}
+
+/// INPUT_RECORD: erst die Art, bei Tasten dann gedrückt, wie oft, die Nummern, das Zeichen und was gehalten wird
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct InputRecord {
+    kind: u16,
+    gap: u16,
+    words: [u16; 8],
+}
+const KEY_EVENT: u16 = 1;
+impl InputRecord {
+    fn new([kind, first, second, held]: nt::console::KeyRecord) -> Self {
+        use nt::console::{RECORD_DOWN, RECORD_KEY};
+        let words = match kind {
+            RECORD_KEY => {
+                let (held, down) = (held & !RECORD_DOWN, u16::from(held & RECORD_DOWN != 0));
+                [down, 0, 1, first as u16, (first >> 16) as u16, second as u16, held as u16, (held >> 16) as u16]
+            }
+            _ => [first as u16, second as u16, 0, 0, 0, 0, 0, 0],
+        };
+        InputRecord { kind: kind as u16, gap: 0, words }
+    }
+    fn is_key(&self) -> bool {
+        self.kind == KEY_EVENT
+    }
+    /// Für `ReadConsoleInputA`. Ein Byte fasst hier nur ASCII.
+    fn narrow(mut self) -> Self {
+        if self.is_key() && self.words[5] >= 0x80 {
+            self.words[5] = b'?'.into();
+        }
+        self
+    }
+}
+/// Holt oder zeigt Tasten, höchstens 256 auf einmal. Liefert, wie viele es sind und wie viele noch warten.
+unsafe fn keys(handle: u64, action: u32, records: *mut InputRecord, count: u32, narrow: bool) -> Option<[u32; 2]> {
+    if !check(handle) {
+        return None;
+    }
+    let mut found = alloc::vec![[0u32; 4]; count.min(256) as usize];
+    let mut result = [0; 2];
+    match NyuConsoleKeys(handle, action, found.as_mut_ptr(), found.len() as u32, &mut result) {
+        // So antwortet Windows auch bei einem Handle der Ausgabe.
+        Status::ACCESS_DENIED => {
+            fail(6);
+            return None;
+        }
+        status => if done(status) == 0 {
+            return None;
+        },
+    }
+    for (i, &record) in found[..result[0] as usize].iter().enumerate() {
+        let record = InputRecord::new(record);
+        records.add(i).write(if narrow { record.narrow() } else { record });
+    }
+    Some(result)
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetNumberOfConsoleInputEvents(handle: u64, count: *mut u32) -> i32 {
+    let Some([_, left]) = keys(handle, nt::console::KEYS_PEEK, null_mut(), 0, false) else { return 0 };
+    count.write(left);
+    1
+}
+#[bridge::export]
+pub unsafe extern "system" fn FlushConsoleInputBuffer(handle: u64) -> i32 {
+    keys(handle, nt::console::KEYS_FLUSH, null_mut(), 0, false).is_some().into()
+}
+unsafe fn read_keys(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32, flags: u32, narrow: bool) -> i32 {
+    const KEEP_THEM: u32 = 1;
+    const NO_WAIT: u32 = 2;
+    use nt::console::{KEYS_PEEK, KEYS_TAKE};
+    if flags & !(KEEP_THEM | NO_WAIT) != 0 {
+        return fail(ERROR_INVALID_PARAMETER);
+    }
+    // Ohne zu warten: Was schon da ist, holt niemand anderes weg, denn die Eingabe gehört immer nur einem.
+    let waits = flags & NO_WAIT == 0;
+    if flags & KEEP_THEM == 0 && !waits {
+        match keys(handle, KEYS_PEEK, null_mut(), 0, false) {
+            None => return 0,
+            Some([_, 0]) => {
+                count.write(0);
+                return 1;
+            }
+            _ => {}
+        }
+    }
+    let Some([found, _]) = keys(handle, if flags & KEEP_THEM != 0 { KEYS_PEEK } else { KEYS_TAKE }, records, length, narrow) else { return 0 };
+    count.write(found);
+    1
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReadConsoleInputW(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32) -> i32 {
+    read_keys(handle, records, length, count, 0, false)
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReadConsoleInputA(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32) -> i32 {
+    read_keys(handle, records, length, count, 0, true)
+}
+#[bridge::export]
+pub unsafe extern "system" fn PeekConsoleInputW(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32) -> i32 {
+    read_keys(handle, records, length, count, 1, false)
+}
+#[bridge::export]
+pub unsafe extern "system" fn PeekConsoleInputA(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32) -> i32 {
+    read_keys(handle, records, length, count, 1, true)
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReadConsoleInputExW(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32, flags: u16) -> i32 {
+    read_keys(handle, records, length, count, flags.into(), false)
+}
+#[bridge::export]
+pub unsafe extern "system" fn ReadConsoleInputExA(handle: u64, records: *mut InputRecord, length: u32, count: *mut u32, flags: u16) -> i32 {
+    read_keys(handle, records, length, count, flags.into(), true)
+}
+/// Nur Tasten und nur für sich selbst: Ein anderes Programm bekommt sie nie zu lesen, auch keine Eingabezeile.
+#[bridge::export]
+pub unsafe extern "system" fn WriteConsoleInputW(handle: u64, records: *const InputRecord, length: u32, count: *mut u32) -> i32 {
+    use nt::console::*;
+    if !check(handle) {
+        return 0;
+    }
+    let given = if length == 0 { &[] } else { core::slice::from_raw_parts(records, length as usize) };
+    // Maus, Menü und Fokus meldet unsere Konsole nicht.
+    if length > 256 || given.iter().any(|record| !record.is_key()) {
+        return fail(ERROR_NOT_SUPPORTED);
+    }
+    let keys: Vec<KeyRecord> = given.iter().map(|record| {
+        let [down, high, _, code, scan, unit, held, more] = record.words;
+        [RECORD_KEY, u32::from(code) | u32::from(scan) << 16, unit.into(), (u32::from(held) | u32::from(more) << 16) & !RECORD_DOWN
+            | if down | high != 0 { RECORD_DOWN } else { 0 }]
+    }).collect();
+    let mut result = [0; 2];
+    if done(NyuConsoleKeys(handle, KEYS_PUT, keys.as_ptr().cast_mut(), keys.len() as u32, &mut result)) == 0 {
+        return 0;
+    }
+    count.write(result[0]);
+    1
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetConsoleTitleA(title: *const u8) -> i32 {

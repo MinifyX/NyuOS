@@ -771,7 +771,7 @@ impl Call<'_> {
                     Object::File(file) => file.flush()?,
                     Object::Share(file) => file.flush()?,
                     Object::Pipe(end) => end.flush()?,
-                    Object::Console | Object::Null => {}
+                    Object::Console(_) | Object::Null => {}
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }
                 write(result, [0u64; 2])?;
@@ -938,6 +938,7 @@ impl Call<'_> {
             }
             NyuReadConsole => self.read_console(),
             NyuControlConsole => self.control_console(),
+            NyuConsoleKeys => self.console_keys(),
             NyuSetConsoleTitle => {
                 let title = read_title(self.argument(1)?)?;
                 let tab = self.process().tab().filter(|_| input::is_reading(self.process())).ok_or(Status::ACCESS_DENIED)?;
@@ -2544,6 +2545,19 @@ impl Call<'_> {
             write(result, [0u64, FILE_OPENED])?;
             return self.give_as(self.process(), target, Object::Null, access, inherit);
         }
+        // Die eigene Konsole, auch wenn Eingabe und Ausgabe umgeleitet sind. Nur für die Programme, denen sie gerade gehört.
+        let is = |name: &str| path.len() == name.len() && path.iter().zip(name.bytes()).all(|(&c, name)| u8::try_from(c).is_ok_and(|c| c.eq_ignore_ascii_case(&name)));
+        if is("CONIN$") || is("CONOUT$") {
+            if !input::is_reading(self.process()) || options & FILE_DIRECTORY_FILE != 0 {
+                return Err(Status::OBJECT_NAME_NOT_FOUND);
+            }
+            let (object, access) = match is("CONIN$") {
+                true => (Object::Console(self.process().tab.clone()), FILE_READ_DATA),
+                false => (Object::Console(None), FILE_WRITE_DATA),
+            };
+            write(result, [0u64, FILE_OPENED])?;
+            return self.give_as(self.process(), target, object, access | SYNCHRONIZE, inherit);
+        }
         if let Some(name) = pipe_name(path) {
             return self.open_pipe(name, target, result, &request, quality, inherit);
         }
@@ -2670,7 +2684,7 @@ impl Call<'_> {
                 write(result, [0u64, self.read_share(&file, buffer, length as u32, at()?)?])?;
                 return DONE;
             }
-            Object::Console => {
+            Object::Console(_) => {
                 let (mut line, _) = input::read(self.process(), length as u32 as usize, "", None)?;
                 let copied = user::write_bytes(buffer, &line);
                 clipboard::wipe(&mut line); // vielleicht ein Kennwort
@@ -2689,7 +2703,7 @@ impl Call<'_> {
     fn read_console(&self) -> Outcome {
         const MOST: u32 = 8192;
         let [handle, order, buffer, length, result] = self.arguments()?;
-        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console).then_some(()))?;
+        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console(_)).then_some(()))?;
         let ([given, wake], length): ([u32; 2], u32) = (read(order)?, length as u32);
         write(result, [0u32; 2])?;
         if given > length.min(MOST) {
@@ -2705,17 +2719,43 @@ impl Call<'_> {
         write(result, [line.len() as u32, state])?;
         DONE
     }
+    /// Siehe `NyuConsoleKeys`.
+    fn console_keys(&self) -> Outcome {
+        use nt::console::*;
+        /// So viele auf einmal
+        const MOST: usize = 256;
+        let [handle, action, buffer, count, result] = self.arguments()?;
+        self.get(handle, FILE_READ_DATA, |object| matches!(object, Object::Console(_)).then_some(()))?;
+        let (action, count) = (action as u32, (count as u32 as usize).min(MOST));
+        write(result, [0u32; 2])?;
+        match action {
+            KEYS_PEEK | KEYS_TAKE | KEYS_FLUSH => {
+                let (found, left) = input::keys(self.process(), action, count)?;
+                for (i, record) in found.iter().enumerate() {
+                    write(buffer.wrapping_add((i * size_of::<KeyRecord>()) as u64), *record)?;
+                }
+                write(result, [found.len() as u32, left])?;
+            }
+            KEYS_PUT => {
+                let records = (0..count).map(|i| read::<KeyRecord>(buffer.wrapping_add((i * size_of::<KeyRecord>()) as u64))).collect::<Result<Vec<_>, _>>()?;
+                input::put_keys(self.process(), &records)?;
+                write(result, [count as u32, 0])?;
+            }
+            _ => return Err(Status::INVALID_PARAMETER),
+        }
+        DONE
+    }
     /// Siehe `NyuControlConsole`.
     fn control_console(&self) -> Outcome {
         use nt::console::*;
         let [handle, output, mode, state] = self.arguments()?;
         let (output, mode) = (output as u32, mode as u32);
         let access = *[FILE_READ_DATA, FILE_WRITE_DATA].get(output as usize).ok_or(Status::INVALID_PARAMETER)?;
-        self.get(handle, access, |object| matches!(object, Object::Console).then_some(()))?;
+        self.get(handle, access, |object| matches!(object, Object::Console(_)).then_some(()))?;
         let process = self.process();
         let place = &process.console[output as usize];
-        let (columns, rows, x, y) = desktop::escape::size(process.tab());
-        write(state, [place.load(Relaxed), columns, rows, x, y])?;
+        let (columns, rows, x, y, visible) = desktop::escape::size(process.tab());
+        write(state, [place.load(Relaxed), columns, rows, x, y, visible.into()])?;
         if mode == KEEP {
             return DONE;
         }
@@ -3014,7 +3054,7 @@ impl Call<'_> {
             (FILE_FS_DEVICE_INFORMATION, _) => {
                 let kind = match object {
                     Object::File(_) => FILE_DEVICE_DISK,
-                    Object::Console => FILE_DEVICE_CONSOLE,
+                    Object::Console(_) => FILE_DEVICE_CONSOLE,
                     Object::Null => FILE_DEVICE_NULL,
                     Object::Pipe(_) | Object::Pipes => FILE_DEVICE_NAMED_PIPE,
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
@@ -3425,8 +3465,8 @@ impl Call<'_> {
         if apart {
             standard = [0; 3];
             if is_console && elevated {
-                let output = handles.insert(Object::Console, FILE_WRITE_DATA | SYNCHRONIZE, true)?;
-                standard = [handles.insert(Object::Console, FILE_READ_DATA | SYNCHRONIZE, true)?, output, output];
+                let output = handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?;
+                standard = [handles.insert(Object::Console(self.process().tab.clone()), FILE_READ_DATA | SYNCHRONIZE, true)?, output, output];
             }
         } else if console & 3 == 1 {
             for handle in &mut standard {
@@ -3534,8 +3574,8 @@ impl Call<'_> {
                 write(result, [0u64, self.write_share(&file, buffer, length as u64, offset, granted & FILE_WRITE_DATA == 0)?])?;
                 return DONE;
             }
-            Object::Console if offset == 0 => {}
-            Object::Console => return Err(Status::NOT_SUPPORTED),
+            Object::Console(_) if offset == 0 => {}
+            Object::Console(_) => return Err(Status::NOT_SUPPORTED),
             Object::Null => {
                 write(result, [0u64, length as u64])?;
                 return DONE;
@@ -4997,7 +5037,7 @@ impl Call<'_> {
             }
             _ => {
                 // Erst zählt, ob dort überhaupt eine Datei ist, dann der Auftrag.
-                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Console | Object::Null
+                self.get(handle, 0, |o| matches!(o, Object::File(_) | Object::Share(_) | Object::Pipe(_) | Object::Pipes | Object::Console(_) | Object::Null
                     | Object::Afd(_) | Object::Socket(_)).then_some(()))?;
                 return Err(Status::INVALID_DEVICE_REQUEST);
             }
