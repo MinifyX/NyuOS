@@ -954,6 +954,14 @@ def use_window(port, relative, wait, path):
     type_keys(port, "f e n s t e r ret")
     opened = re.search(r"Fenster offen: 644 x 424 bei (\d+), (\d+)", wait("Fenster offen: .+"))
     if not opened:
+        # Selten kommt schon das Tippen nicht an. Die Aufnahmen zeigen, ob die Tasten ganz tot sind oder nur kurz fehlten.
+        screenshot(port, f"{path}/haengt-1.png")
+        type_keys(port, "a b c")
+        time.sleep(1)
+        screenshot(port, f"{path}/haengt-2.png")
+        type_keys(port, "esc d e f")
+        time.sleep(1)
+        screenshot(port, f"{path}/haengt-3.png")
         return
     mouse = Mouse(port, relative, (int(opened[1]), int(opened[2])))
     mouse.drag((100, 100))  # Namensfeld
