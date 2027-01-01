@@ -801,8 +801,8 @@ impl Desktop {
         }));
         if self.is_glaring(window) {
             // So hell wie eine Lampe im Zimmer statt wie ein Scheinwerfer. Alles darin wird gleich viel dunkler, die Schrift bleibt also lesbar.
-            let real = self.scale.rect(&frame);
-            part(Stage::Window, || canvas.real().rows(&real, |_, _, row| grafik::shade::darken(row, [176, 174, 168])));
+            let (real, glare) = (self.scale.rect(&frame), grafik::shade::glare(self.day.shade));
+            part(Stage::Window, || canvas.real().rows(&real, |_, _, row| grafik::shade::darken(row, glare)));
         }
         if round && window.has(BARE) {
             // Wer die Titelleiste selbst zeichnet, bekommt trotzdem unseren Rand. Browser malen dort sonst nur oben eine Linie, die an den Ecken übersteht.

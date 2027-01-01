@@ -31,7 +31,7 @@
   </nav>
   <div class="steuer">
     <div class="wahlreihe" role="radiogroup" aria-label="{{Aussehen||Appearance}}" id="stufen">
-      <button type="button" role="radio" aria-checked="true" data-stufe="0">{{Hell||Light}}</button><button type="button" role="radio" aria-checked="false" data-stufe="100">{{Gedämpft||Dimmed}}</button><button type="button" role="radio" aria-checked="false" data-stufe="150">{{Dunkel||Dark}}</button>
+      <button type="button" role="radio" aria-checked="true" data-stufe="0">{{Hell||Light}}</button><button type="button" role="radio" aria-checked="false" data-stufe="16">{{Gedämpft||Dimmed}}</button><button type="button" role="radio" aria-checked="false" data-stufe="190">{{Dunkel||Dark}}</button>
     </div>
     <div class="punkte" role="radiogroup" aria-label="{{Akzentfarbe||Accent color}}" id="akzente"></div>
     <label class="zeile"><span>{{Weniger Bewegung||Less motion}}</span><input type="checkbox" class="schalter" id="ruhe"></label>
@@ -60,7 +60,7 @@
   <div class="karte tag">
     <div class="kopf"><b>{{Ein Tag in NyuOS||A day in NyuOS}}</b><output id="uhrzeit">12:00</output></div>
     <div class="streifen"><canvas aria-hidden="true"></canvas><input type="range" id="tag" min="0" max="1439" value="720" step="5" aria-label="{{Uhrzeit||Time of day}}"></div>
-    <small>{{Zieh durch den Tag. Morgens wird es vier Stunden lang in Stufen heller, ab 16 Uhr ruhiger und ab 20 Uhr dunkel.||Drag through the day. It gets lighter step by step for four hours in the morning, calmer from 4 pm and dark from 8 pm.}}</small>
+    <small>{{Zieh durch den Tag. Ab 16 Uhr wird es sechs Stunden lang gleichmäßig dunkler, morgens vier Stunden lang wieder heller.||Drag through the day. From 4 pm it gets steadily darker for six hours, and in the morning it gets lighter again for four.}}</small>
   </div>
   <div class="farbfelder" id="toene"></div>
   <h3>{{Regenbogen||Rainbow}}</h3>

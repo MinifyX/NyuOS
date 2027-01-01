@@ -8,7 +8,7 @@ const page = document.documentElement, german = page.lang === "de", { farben, we
 const say = (de, en) => (german ? de : en);
 const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), hex = (color) => "#" + color.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-// 0 hell bis 100 gedämpft, 101 dunkel bis 200 ganz dunkel. Dazwischen tauschen Schrift und Fläche.
+// 0 hell bis 200 Nacht. Flächen werden gleichmäßig dunkler, nur die Schrift wechselt zwischen 100 und 101.
 const shaded = ([light, dim, dark, night], shade) => shade <= 100 ? mix(parts(light), parts(dim), shade / 100) : mix(parts(dark), parts(night), (shade - 101) / 99);
 const bright = (color) => color.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [low, high] = [bright(a), bright(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
@@ -44,12 +44,12 @@ const boxes = PAIRS.map(([ink, back, , de, en]) => {
 
 function paint(soft) {
   tones = Object.fromEntries([...farben, ...weitere].map(([name, steps]) => [name, shaded(steps, shade)]));
-  if (tint) [tones.accent, tones["on-accent"]] = [readable(parts(tint)), [255, 255, 255]];
+  if (tint) [tones.accent, tones["on-accent"]] = [mix(readable(parts(tint)), [0, 0, 0], (shade <= 100 ? shade / 100 : (200 - shade) / 99) * 0.47), [255, 255, 255]];
   page.classList.toggle("weich", soft && !quiet());
   page.classList.toggle("dunkel", shade > 100);
   for (const [name, color] of Object.entries(tones)) page.style.setProperty(`--${name}`, hex(color));
   // So viel bleibt vom Hintergrundbild übrig, mit etwas mehr Blau.
-  const night = shade <= 100 ? mix([255, 255, 255], [203, 206, 216], shade / 100) : mix([76, 82, 122], [46, 50, 80], (shade - 101) / 99);
+  const night = shade <= 100 ? mix([255, 255, 255], [149, 151, 177], shade / 100) : mix([149, 151, 177], [46, 50, 80], (shade - 100) / 100);
   page.style.setProperty("--nacht", hex(night));
   all("#toene button").forEach((one, i) => { one.querySelector("code").textContent = hex(tones[farben[i][0]]); });
   PAIRS.forEach(([ink, back, least], i) => {
@@ -85,23 +85,19 @@ choices($("#akzente"), (one) => { const at = [...one.parentElement.children].ind
 const step = choices($("#stufen"), (one) => { shade = +one.dataset.stufe; paint(true); });
 all("#bausteine .wahlreihe").forEach((row) => choices(row));
 
-// Ein Tag: hell ab 7, ruhiger ab 16, dunkel ab 20, ganz dunkel ab 22 Uhr, die vier Stunden vor 7 wird es wieder hell.
+// Ein Tag: hell ab 7, von 16 bis 22 Uhr gleichmäßig dunkler, die vier Stunden vor 7 wird es ebenso wieder hell.
 const at = (minute) => {
   const now = (minute + 1440 - 420) % 1440, left = 1440 - now;
   if (now < 540) return 0;
-  if (now < 780) return Math.floor((now - 540) / 24) * 10;
-  if (now < 900) return 101 + Math.floor((now - 780) / 12) * 9;
-  if (left >= 240) return 200;
-  const back = Math.ceil(left / 12);
-  return back <= 10 ? back * 10 : 101 + (back - 11) * 11;
+  if (now < 780) return Math.floor((now - 540) * 140 / 240);
+  if (now < 900) return 140 + Math.floor((now - 780) / 2);
+  return left >= 240 ? 200 : Math.ceil(left * 200 / 240);
 };
 const strip = $(".streifen canvas"), day = $("#tag");
 strip.width = 288, strip.height = 1;
-// Das System wechselt in Stufen, der Streifen läuft weich hinein, eine halbe Stunde nach beiden Seiten.
 const steps = farben.find(([name]) => name === "surface")[1], pen = strip.getContext("2d");
 for (let x = 0; x < 288; x++) {
-  const around = Array.from({ length: 13 }, (_, i) => shaded(steps, at((x + i - 6 + 288) % 288 * 5)));
-  pen.fillStyle = hex([0, 1, 2].map((i) => Math.round(around.reduce((sum, color) => sum + color[i], 0) / 13)));
+  pen.fillStyle = hex(shaded(steps, at(x * 5)));
   pen.fillRect(x, 0, 1, 1);
 }
 const clock = (minute) => [minute / 60 | 0, minute % 60].map((v) => String(v).padStart(2, "0")).join(":");

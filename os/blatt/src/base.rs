@@ -2,7 +2,7 @@
 //! Was jedes Fenster sich merkt: wo man klicken kann, worauf gezeigt wird und welches Menü offen ist
 use crate::{Menu, Ui};
 use alloc::{vec, vec::Vec};
-use grafik::{glowing, is_dark, mix, plate::Shadow, readable, sign::Stroke, tabs::Button, theme::*, tone, Canvas, Color, Rect, Scale, Surface, TextCache};
+use grafik::{is_dark, on_page, mix, plate::Shadow, readable, sign::Stroke, tabs::Button, theme::*, tone, Canvas, Color, Rect, Scale, Surface, TextCache};
 
 /// Was ein Klick bewirkt. Die drei Knöpfe am Fenster hat jedes Programm.
 pub trait Acts: Copy + PartialEq {
@@ -121,7 +121,7 @@ impl<A: Acts> Base<A> {
         let fill = readable(self.tint.unwrap_or(color));
         let mut canvas = Canvas::new(image);
         let depths = [self.down, self.spring.map(|spring| spring.0)].into_iter().flatten().map(|act| (act, self.depth(act))).collect();
-        let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: self.hot, down: self.down, depths, lit: self.is_lit(), fill, link: if is_dark() { glowing(fill) } else { fill },
+        let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: self.hot, down: self.down, depths, lit: self.is_lit(), fill, link: on_page(fill),
             sheet: mix(tone(CANVAS), tone(SURFACE), 150) };
         inside(&mut ui, size);
         if let Some(menu) = &self.menu {

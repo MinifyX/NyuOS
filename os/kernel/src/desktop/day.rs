@@ -2,7 +2,7 @@
 //! Hell, gedämpft, dunkel oder nach Uhrzeit, siehe `OPTION_SHADE`. Welche Farbe wann gilt, steht in `grafik::shade`.
 use super::*;
 use grafik::Pixels;
-use grafik::shade::{night, DARK, DIM, NIGHT};
+use grafik::shade::{night, DARK, DIM, TURN};
 use nt::option::*;
 use uhrwerk::times::Program as Counted;
 
@@ -12,7 +12,7 @@ const PATIENCE: u64 = 15 * 60 * SECOND;
 
 /// Wie die Wahl heißt, siehe `shade_name`
 pub const SHADE_NAMES: [&str; 5] = ["Hell", "Gedämpft", "Dunkel", "Nach Uhrzeit", "Nach Sonne"];
-/// So lange blendet der Wechsel zwischen hell und dunkel über.
+/// So lange blendet ein Wechsel über. Kommt er von selbst, wechselt nur die Schrift, und das darf ruhiger sein.
 const FADE: u64 = 420 * MILLISECOND;
 /// Was eben noch zu sehen war, ohne den Zeiger, und seit wann es verschwindet. `None`, solange noch kein Bild davon gezeichnet ist
 pub struct Fade {
@@ -126,7 +126,7 @@ impl Desktop {
         match self.day.option & SHADE_MODE {
             SHADE_LIGHT => 0,
             SHADE_DIM => DIM,
-            SHADE_DARK => (DARK + NIGHT) / 2,
+            SHADE_DARK => DARK,
             _ => {
                 let now = SystemTime::now();
                 let times = if self.day.option & SHADE_SUN != 0 { nt::sun::times(time::place(), now.0) } else { self.day.times };
@@ -134,14 +134,15 @@ impl Desktop {
             }
         }
     }
-    /// Sieht nach, ob es Zeit für die nächste Stufe ist.
+    /// Jede Sekunde: Ist es Zeit für die nächste Stufe? Nie mehr als eine auf einmal, auch wenn nach einem langen Film einige aufzuholen sind.
     pub fn follow_day(&mut self) {
-        let wanted = self.wanted_shade();
+        let (wanted, now) = (self.wanted_shade(), self.day.shade);
+        let wanted = wanted.clamp(now.saturating_sub(1), now + 1);
         if wanted == self.day.shade {
             return self.day.waits = None;
         }
         let now = time::now();
-        if (wanted >= DARK) != (self.day.shade >= DARK) && self.day.option & SHADE_AT_ONCE == 0 && !self.is_free(now) {
+        if (wanted >= TURN) != (self.day.shade >= TURN) && self.day.option & SHADE_AT_ONCE == 0 && !self.is_free(now) {
             return;
         }
         self.day.waits = None;
@@ -155,13 +156,13 @@ impl Desktop {
     }
     fn shade_now(&mut self, shade: u32) {
         let (picture, share) = if self.day.option & SHADE_KEEPS_PICTURE != 0 { ([256; 3], 0) } else { (night(shade), grafik::shade::share(shade)) };
-        let calm = shade >= DARK && self.day.option & SHADE_CALM_OTHERS != 0;
+        let calm = shade > 0 && self.day.option & SHADE_CALM_OTHERS != 0;
         if self.day.shade == shade && self.day.picture == picture && self.day.calm == calm {
             return;
         }
         // Die kleinen Schritte über den Abend sieht niemand, der Tausch von Schrift und Fläche spränge.
         #[cfg(not(feature = "selftest"))]
-        if (shade >= DARK) != (self.day.shade >= DARK) || shade.abs_diff(self.day.shade) > DIM / 4 {
+        if (shade >= TURN) != (self.day.shade >= TURN) || shade.abs_diff(self.day.shade) > 2 {
             self.start_fade();
         }
         (self.day.shade, self.day.picture, self.day.share, self.day.calm) = (shade, picture, share, calm);
@@ -331,7 +332,7 @@ pub fn test() {
             d.wallpaper_on(0, height / 2, 0, &mut row);
             row[0]
         };
-        let [day, calm, night] = [0, DIM, NIGHT].map(|shade| look(d, shade));
+        let [day, calm, night] = [0, DIM, grafik::shade::NIGHT].map(|shade| look(d, shade));
         assert!(day != night && calm != day && night == 0x00c040, "Bild für den Abend: {day:06x} {calm:06x} {night:06x}");
         d.evening = kept;
         d.shade_now(0);

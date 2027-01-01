@@ -46,7 +46,7 @@ System programs are named after what they do: "Files", "Settings", "Console".
 - **Your own color:** In the settings you can tint everything in one color. This is off by default.
 - **Glow:** Color never glows just anywhere. In NyuOS's own programs the soft glow always comes from the icon next to the title and has its color. Cards and lists cover it and stay plain, and without an icon there is no glow.
 - **Lock:** Where you may not change something, there is a lock instead of a switch, with a sentence saying why. Nothing looks usable that isn't.
-- **Dimmed and dark:** Dimmed turns white into a calm gray. Dark has dark surfaces and light text, and the filled button turns light. Colored icons keep their color. Dark icons get a thin light edge in the taskbar and the start menu. The change cross-fades in 420 ms. Every color has its value for each level in `grafik/src/shade.rs`, and a test checks the contrast in all of them.
+- **Dimmed and dark:** Dimmed turns white into a calm light gray. Dark has dark surfaces and light text, and the filled button turns light. Colored icons keep their color. Dark icons get a thin light edge in the taskbar and the start menu. By time of day everything gets steadily darker over hours, in 200 tiny steps through a violet dusk. Only the text switches once, where dark and light text are equally readable. Switching by hand cross-fades in 420 ms. Every color has its value for each level in `grafik/src/shade.rs`, and a test checks the contrast in all of them.
 
 ## Motion
 

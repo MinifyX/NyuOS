@@ -2,7 +2,7 @@
 //! Zeichnet das ganze Fenster und merkt sich dabei, wo man klicken kann.
 use crate::{card, field::Field, page::{Op, LINK}, sheet::{self, chip_width, flow, Places, BAR, FIELD, FIELD_ROW, STATUS, TOOLS}, state::{Act, Focus, Menu, Question, State, Which}};
 use alloc::{format, string::String, vec::Vec};
-use grafik::{is_dark, mix, plate::{plate, Shadow, Tint}, readable, glowing, sign::{self, drawn, Stroke}, tabs::Button, theme::*, tone, Canvas, Color, Font, Rect, Scale, Surface, TextCache, BOLD, CONSOLE, NORMAL};
+use grafik::{is_dark, mix, plate::{plate, Shadow, Tint}, on_page, readable, sign::{self, drawn, Stroke}, tabs::Button, theme::*, tone, Canvas, Color, Font, Rect, Scale, Surface, TextCache, BOLD, CONSOLE, NORMAL};
 use schreibwerk::colors::{self, Ink, Language};
 
 const UNDO: &[Stroke] = &[Stroke::Line(&[(72, 42), (40, 74), (72, 106)]), Stroke::Line(&[(40, 74), (122, 74)]), Stroke::Arc((122, 109), 35, 0, 180), Stroke::Line(&[(122, 144), (84, 144)])];
@@ -167,7 +167,7 @@ pub fn draw(state: &mut State, image: &mut Surface, cache: &mut TextCache) {
     let fill = readable(state.tint.unwrap_or(0x2373bd));
     let sheet_color = mix(tone(CANVAS), tone(SURFACE), 150);
     let mut canvas = Canvas::new(image);
-    let link = if state.dark { glowing(fill) } else { fill };
+    let link = on_page(fill);
     let mut ui = Ui { canvas: &mut canvas, cache, hits: Vec::new(), hot: state.hot, down: state.down, fill, link, sheet: sheet_color };
     let places = sheet::places(state);
     let (light, frame) = (mix(tone(FRAME), tone(SURFACE), if state.dark { 0 } else { 170 }), tone(FRAME));

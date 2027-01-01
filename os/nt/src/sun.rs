@@ -11,12 +11,12 @@ const SPOTS: [(i16, i16); PLACES.len()] = [(-143, -1707), (213, -1579), (612, -1
     (-349, 1386), (-275, 1530), (-339, 1512), (-94, 1600), (-369, 1748), (530, 1587), (-211, -1752)];
 const MINUTE: u64 = 600_000_000;
 const DAY: u64 = 1440 * MINUTE;
-/// Der Himmel wird erst nach dem Untergang dunkel: so viele Minuten davor und danach liegen die Stufen. Morgens ist es genauso: Eine halbe Stunde vor
-/// dem Aufgang ist es nicht mehr dunkel, ganz hell erst danach. Wann die Stufen davor kommen, sagt `shade_morning`.
+/// So viele Minuten vor und nach dem Untergang wird es dunkler, rund dreieinhalb Stunden lang gleichmäßig. Die Schrift wechselt kurz vor dem
+/// Untergang. Morgens wird es ab zweieinhalb Stunden vor dem Aufgang heller, ganz hell ist es anderthalb Stunden danach, siehe `shade_morning`.
 const LIGHT: i64 = 90;
 const CALMER: i64 = 120;
 const DUSK: i64 = 30;
-const NIGHT: i64 = 150;
+const NIGHT: i64 = 95;
 
 /// Sinus mal 65536 nach Bhaskara, der Winkel zählt in Hundertstelgrad.
 fn sine(angle: i64) -> i64 {

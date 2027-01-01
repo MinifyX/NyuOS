@@ -55,9 +55,9 @@ pub use logo::{around, loading, logo, moving_logo, LogoPose, LOGO_TIME, TURN};
 pub use pointer::{halo, pointer_area, pointer_area_sized, rainbow, spot, Pointers, SPOT_EDGE};
 pub use progress::{progress, PASS};
 pub use scale::Scale;
-pub use shade::{is_dark, set_shade, tone};
+pub use shade::{is_dark, middle, set_shade, tone};
 pub use shape::{Mask, Path};
-pub use tint::{accent, glowing, liveliest, on_accent, readable, tinted, washed};
+pub use tint::{accent, glowing, on_page, liveliest, on_accent, readable, tinted, washed};
 pub use wallpaper::{cover, evening, wallpaper, Ring, RINGS};
 
 /// Farbe als 0xRRGGBB

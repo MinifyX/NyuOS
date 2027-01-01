@@ -8,9 +8,9 @@ const KEY: &str = SHADE_KEY;
 const VALUE: &str = "Helligkeit";
 const TIMES: &str = "Tageszeiten";
 const MODES: [(&str, u32); 4] = [("Hell", SHADE_LIGHT), ("Gedämpft", SHADE_DIM), ("Dunkel", SHADE_DARK), ("Nach Uhrzeit", SHADE_DAY)];
-const NAMES: [&str; 4] = ["hell", "ruhiger", "dunkel", "Nacht"];
-/// Die beiden Stufen vor „hell“. Sie gehen mit, wenn man es verschiebt.
-const MORNING: [&str; 2] = ["dunkel", "ruhiger"];
+const NAMES: [&str; 4] = ["hell", "dunkler", "dunkel", "Nacht"];
+/// Ab wann es morgens heller wird. Das geht mit, wenn man „hell“ verschiebt.
+const MORNING: &str = "heller";
 /// Kleines Fenster in einer Kachel, der Name darunter, und der Abstand der Kacheln
 const SMALL: i32 = 72;
 const NAME: i32 = 34;
@@ -140,7 +140,7 @@ pub fn items(area: &Rect) -> Vec<(Rect, Action)> {
 /// Ein Fenster in dieser Stufe, von `from` bis `to` in Spalten
 fn window(canvas: &mut Canvas, size: (i32, i32), shade: u32) {
     let own = |color| shaded(color, shade);
-    canvas.fill(&Rect::new(0, 0, size.0, size.1), own(if shade >= grafik::shade::DARK { CANVAS } else { grafik::theme::FRAME }));
+    canvas.fill(&Rect::new(0, 0, size.0, size.1), own(if shade >= grafik::shade::TURN { CANVAS } else { grafik::theme::FRAME }));
     canvas.rounded(&Rect::new(12, 12, size.0 - 12, size.1 + 12), 7, own(SURFACE));
     for (top, part) in [(24, 45), (38, 63)] {
         canvas.pill(&Rect::sized(22, top, (size.0 - 24) * part / 100, 6), grafik::mix(own(SURFACE), own(INK), 44));
@@ -149,11 +149,11 @@ fn window(canvas: &mut Canvas, size: (i32, i32), shade: u32) {
 /// Die Vorschau einer Stufe
 pub fn tile_picture(size: (i32, i32), mode: u32) -> Option<Surface> {
     let mut image = Surface::scaled(size.0, size.1, wallpaper::scale(), 0)?;
-    window(&mut Canvas::new(&mut image), size, [0, 100, 150, 0][mode as usize]);
+    window(&mut Canvas::new(&mut image), size, [0, grafik::shade::DIM, grafik::shade::DARK, 0][mode as usize]);
     if mode == SHADE_DAY {
         // Rechts von einer schrägen Linie ist es dunkel.
         if let Some(mut night) = Surface::scaled(size.0, size.1, wallpaper::scale(), 0) {
-            window(&mut Canvas::new(&mut night), size, 150);
+            window(&mut Canvas::new(&mut night), size, grafik::shade::DARK);
             let (wide, high) = (image.bounds().right, image.bounds().bottom);
             for y in 0..high {
                 let from = (wide * 56 / 100 - y * wide * 16 / 100 / high.max(1)).clamp(0, wide) as usize;
@@ -286,7 +286,7 @@ unsafe fn local_minute() -> u32 {
 }
 /// Wartet der Wechsel gerade darauf, dass jemand eine Pause macht?
 fn is_waiting() -> bool {
-    let dark = |shade: u32| shade >= grafik::shade::DARK;
+    let dark = |shade: u32| shade >= grafik::shade::TURN;
     option() & (SHADE_MODE | SHADE_AT_ONCE) == SHADE_DAY && dark(shade_at(today(), unsafe { local_minute() })) != dark(wallpaper::screen()[26])
 }
 /// Der Tag als Streifen, von Mitternacht bis Mitternacht
@@ -295,14 +295,7 @@ fn strip(size: (i32, i32), times: [u32; 4], back: u32) -> Option<Surface> {
     let wide = image.bounds().right;
     let row: Vec<u32> = (0..wide).map(|x| {
         let shade = shade_at(times, (x * 1439 / (wide - 1).max(1)) as u32);
-        // Der Verlauf soll zu sehen sein, deshalb geht er hier weiter als auf den Flächen.
-        if shade == 0 { 0xf4f5fa } else if shade <= 100 { grafik::mix(0xf4f5fa, 0x9b9dab, shade * 255 / 100) } else { grafik::mix(0x4a4860, 0x12111a, (shade - 101) * 255 / 99) }
-    }).collect();
-    // Das System wechselt in Stufen. Auf dem Streifen läuft jede weich in die nächste, eine Dreiviertelstunde nach beiden Seiten.
-    let (count, reach) = (row.len(), row.len() / 32);
-    let row: Vec<u32> = (0..count).map(|x| {
-        let around = || (0..=2 * reach).map(|i| row[(x + count + i - reach) % count]);
-        [16, 8, 0].iter().fold(0, |all, shift| all | around().map(|color| color >> shift & 255).sum::<u32>() / (2 * reach as u32 + 1) << shift)
+        if shade <= 100 { grafik::mix(0xf4f5fa, 0x7c7890, shade * 255 / 100) } else { grafik::mix(0x7c7890, 0x12111a, (shade - 100) * 255 / 100) }
     }).collect();
     (0..image.bounds().bottom).for_each(|y| image.row(y).copy_from_slice(&row));
     Some(image)
@@ -319,11 +312,11 @@ pub unsafe fn paint_day(app: &App, dc: u64, client: &Rect) {
     }
     look::framed(dc, &bar, 12, SURFACE, strip((bar.width(), bar.height()), times, 0));
     // Rücken zwei Griffe zusammen, weichen ihre Texte aus.
-    let marks: Vec<(u32, &str)> = times.iter().map(|step| step * 10).zip(NAMES).chain(shade_morning(times).into_iter().zip(MORNING)).collect();
+    let marks: Vec<(u32, &str)> = times.iter().map(|step| step * 10).zip(NAMES).chain([(shade_morning(times), MORNING)]).collect();
     let widths: Vec<i32> = marks.iter().map(|&(minute, name)| grafik::BOLD.width(&at_minute(minute), 14).max(grafik::NORMAL.width(name, 14)) + 4).collect();
-    let mut order = [0, 1, 2, 3, 4, 5];
+    let mut order = [0, 1, 2, 3, 4];
     order.sort_by_key(|&at| marks[at].0);
-    let mut left = [0; 6];
+    let mut left = [0; 5];
     let mut free = bar.left - 8;
     for at in order {
         left[at] = (spot(&bar, marks[at].0) - widths[at] / 2).max(free);

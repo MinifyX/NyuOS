@@ -622,7 +622,7 @@ pub unsafe fn run(module: u64) -> u32 {
 /// Sagt Programmen von Windows, ob es dunkel ist: Browser lesen das hier und geben es an Webseiten weiter.
 pub unsafe fn tell_shade() {
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    let light = u32::from(ui::screen()[26] < grafik::shade::DARK || store::number(SHADE_KEY, SHADE_BROWSERS) == Some(0));
+    let light = u32::from(ui::screen()[26] < grafik::shade::TURN || store::number(SHADE_KEY, SHADE_BROWSERS) == Some(0));
     let names = ["AppsUseLightTheme", "SystemUsesLightTheme"];
     if names.iter().any(|name| store::number(KEY, name) != Some(light)) && names.iter().all(|name| store::set_number(KEY, name, light)) {
         NyuSetOption(OPTION_SHADE_TELL, 0);
