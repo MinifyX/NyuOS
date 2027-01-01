@@ -18,7 +18,7 @@ Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschin
 - Scharfe Darstellung auf hochauflösenden Bildschirmen und mehrere Bildschirme.
 - Hell, gedämpft oder dunkel: von Hand, nach Uhrzeit oder nach dem Sonnenstand. Der Hintergrund blendet dabei vom Bild für den Tag in das für den Abend. Browser und Webseiten machen mit.
 - Effekte für Desktop und Sperrbildschirm, die du aufs Bild malst: Das Wasser wogt, Schnee fällt, eine Linie leuchtet.
-- Griechisch, Kyrillisch, Vietnamesisch, Chinesisch, Japanisch, Koreanisch und bunte Emojis, in NyuOS selbst und in Programmen. In der Konsole passen sie in ein Feld und sind deshalb klein. Schriften wie Arabisch, Hebräisch, Thai oder Hindi fehlen noch.
+- Griechisch, Kyrillisch, Vietnamesisch, Chinesisch, Japanisch, Koreanisch und bunte Emojis, in NyuOS selbst und in Programmen. Schriften wie Arabisch, Hebräisch, Thai oder Hindi fehlen noch.
 - Links öffnen sich in dem Browser, den du gewählt hast, auch wenn ein Programm Edge erzwingen will.
 - Mehrere Benutzer mit Kennwort oder PIN, eigenen Ordnern und Sperrbildschirm.
 

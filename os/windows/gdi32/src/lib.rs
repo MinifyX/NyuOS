@@ -172,7 +172,7 @@ impl Drop for Held {
 fn gdi() -> Held {
     let mut gdi = GDI.lock();
     if gdi.slots.is_empty() {
-        client::glyphs::start();
+        fernschrift::start();
         let brush = |gray: u32| Object::Brush(Brush::Solid(gray * 0x1_0101));
         let pen = |style, color| Object::Pen(Pen::new(style, 0, color));
         let font = |console| Object::Font(Font { console, ..Font::DEFAULT });

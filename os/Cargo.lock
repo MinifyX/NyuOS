@@ -222,7 +222,6 @@ version = "26.12.0-vorschau"
 dependencies = [
  "base",
  "bridge",
- "grafik",
  "nt",
 ]
 
@@ -435,6 +434,15 @@ name = "ereignisse"
 version = "26.12.0-vorschau"
 
 [[package]]
+name = "fernschrift"
+version = "26.12.0-vorschau"
+dependencies = [
+ "client",
+ "grafik",
+ "nt",
+]
+
+[[package]]
 name = "fotos"
 version = "26.12.0-vorschau"
 dependencies = [
@@ -456,6 +464,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "fernschrift",
  "grafik",
  "nt",
  "pdf",
@@ -989,6 +998,7 @@ dependencies = [
  "base",
  "bridge",
  "client",
+ "fernschrift",
  "grafik",
  "gui",
  "nt",

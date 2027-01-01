@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Aus einer Zeile im Text werden Zeilen am Bildschirm. Jedes Zeichen ist ein Feld breit, ein Tab reicht bis zum nächsten Vierer.
+//! Aus einer Zeile im Text werden Zeilen am Bildschirm. Jedes Zeichen ist ein Feld breit, chinesische und bunte zwei, ein Tab reicht bis zum nächsten Vierer.
 //! Gerechnet wird immer nur für das, was zu sehen ist. So ist es gleich, wie lang der Text ist.
 use alloc::{rc::Rc, string::String, vec, vec::Vec};
 use schreibwerk::{moves::joins, rope::Rope, Document};
@@ -10,6 +10,7 @@ pub fn cells(c: char, column: usize) -> usize {
     match c {
         '\t' => TAB - column % TAB,
         c if joins(c) => 0,
+        c if grafik::far::is_wide(c) => 2,
         _ => 1,
     }
 }

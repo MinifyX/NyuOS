@@ -52,6 +52,14 @@ fn is_old_emoji(c: char) -> bool {
 fn is_emoji(c: char) -> bool {
     matches!(c, '\u{1f000}'..='\u{1faff}') || is_old_emoji(c)
 }
+/// Braucht zwei Felder, wo alle Zeichen gleich breit sind: in der Konsole und im Editor. Programme auf der anderen Seite zählen genauso.
+pub fn is_wide(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{115f}' | '\u{2e80}'..='\u{303e}' | '\u{3041}'..='\u{a4cf}' | '\u{ac00}'..='\u{d7a3}' | '\u{f900}'..='\u{faff}' | '\u{fe30}'..='\u{fe6f}'
+        | '\u{ff00}'..='\u{ff60}' | '\u{ffe0}'..='\u{ffe6}' | '\u{1f191}'..='\u{1f19a}' | '\u{1f200}'..='\u{1f265}' | '\u{1f300}'..='\u{1f64f}' | '\u{1f680}'..='\u{1f6ff}'
+        | '\u{1f7e0}'..='\u{1f7eb}' | '\u{1f900}'..='\u{1f9ff}' | '\u{1fa70}'..='\u{1faff}' | '\u{20000}'..='\u{3fffd}'
+        | '⌚' | '⌛' | '⏩'..='⏬' | '⏰' | '⏳' | '◽' | '◾' | '☔' | '☕' | '♈'..='♓' | '♿' | '⚓' | '⚡' | '⚪' | '⚫' | '⚽' | '⚾' | '⛄' | '⛅' | '⛎' | '⛔' | '⛪' | '⛲' | '⛳' | '⛵'
+        | '⛺' | '⛽' | '✅' | '✊' | '✋' | '✨' | '❌' | '❎' | '❓'..='❕' | '❗' | '➕'..='➗' | '➰' | '➿' | '⬛' | '⬜' | '⭐' | '⭕')
+}
 /// Breite in Tausendsteln der Schriftgröße. `None`: Solche Zeichen gibt es hier nicht.
 pub fn width(c: char) -> Option<i32> {
     match c {
@@ -229,7 +237,9 @@ mod tests {
                 }
                 Some(bytes)
             };
-            ['中', '한', '😀'].map(|c| library.load(c, &mut broken));
+            for c in ['中', '한', '😀'] {
+                library.load(c, &mut broken);
+            }
         }
     }
 }

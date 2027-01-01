@@ -2,7 +2,7 @@
 //! Inhalt der Konsole. Geschrieben wird nur in eine Tabelle, gezeichnet erst beim nächsten
 //! Bildaufbau und nur, was sich geändert hat. Viel Ausgabe kostet so kaum Zeit. Steuerfolgen siehe `escape`.
 use crate::input::Tab;
-use super::{escape::{Guest, Look}, lines, mark::Mark, scheme};
+use super::{escape::{width, Guest, Look}, lines, mark::Mark, scheme};
 use grafik::{mix, theme::TASKBAR, Canvas, Rect, Surface, TextCache, CONSOLE};
 use alloc::{boxed::Box, string::String, sync::Arc, vec, vec::Vec};
 use core::ops::Range;
@@ -17,6 +17,8 @@ const CURSOR: u32 = 1 << 31;
 pub const WRAPS: u32 = 1 << 30;
 /// Mit der Maus markiert, steht nur in `shown`.
 const MARKED: u32 = 1 << 29;
+/// Die zweite Hälfte des breiten Zeichens davor, steht nur in `shown`.
+const HALF: u32 = 1 << 28;
 /// Mehr passt auch auf einem großen Bildschirm nicht sinnvoll hin.
 const MOST: (i32, i32) = (500, 200);
 
@@ -51,7 +53,7 @@ pub fn cell() -> (i32, i32) {
 
 /// Das Zeichen an einer Stelle, `None` ist leer.
 pub(super) fn letter(cell: u32) -> Option<char> {
-    char::from_u32(cell & !(CURSOR | WRAPS | MARKED)).filter(|&c| c != '\0')
+    char::from_u32(cell & !(CURSOR | WRAPS | MARKED | HALF)).filter(|&c| c != '\0')
 }
 /// So viele Spalten und Zeilen passen hinein. Zwei Spalten braucht ein breites Zeichen.
 fn grid(size: (i32, i32)) -> (usize, usize) {
@@ -186,12 +188,15 @@ impl Terminal {
             // Programme für .NET schicken vor dem ersten Text die Marke für UTF-8. Sie hat keine Breite.
             c if c.is_control() || c == '\u{feff}' => {}
             c => {
-                if self.x == self.columns {
+                let wide = width(c);
+                if self.x + wide > self.columns {
                     self.wrap();
                     self.newline();
                 }
-                self.set(if c == ' ' { 0 } else { c.into() }, Look::default());
-                self.x += 1;
+                for part in 0..wide {
+                    self.set(if part == 0 && c != ' ' { c.into() } else { 0 }, Look::default());
+                    self.x += 1;
+                }
             }
         }
     }
@@ -237,6 +242,11 @@ impl Terminal {
         self.looks[cells].fill(blank);
     }
 
+    /// Das breite Zeichen, dessen zweite Hälfte hier steht
+    pub(super) fn half(&self, at: usize) -> Option<char> {
+        let before = at.checked_sub(1).filter(|_| at % self.columns != 0 && letter(self.cells[at]).is_none())?;
+        letter(self.cells[before]).filter(|&c| width(c) == 2)
+    }
     /// Zeichnet Änderungen und liefert, wo welche waren.
     pub fn render(&mut self, image: &mut Surface, cache: &mut TextCache) -> Rect {
         let marked = self.marked();
@@ -249,9 +259,10 @@ impl Terminal {
         let (w, h) = cell();
         let cursor = self.y * self.columns + self.x.min(self.columns - 1);
         let visible = self.guest.as_ref().is_none_or(|guest| !guest.hides_cursor);
-        for (i, ((&value, &look), shown)) in self.cells.iter().zip(&self.looks).zip(&mut self.shown).enumerate() {
+        for i in 0..self.cells.len() {
+            let (value, look) = (self.half(i).map_or(self.cells[i], |c| u32::from(c) | HALF | self.cells[i] & WRAPS), self.looks[i]);
             let value = if i == cursor && visible { value | CURSOR } else { value } | if marked.contains(&i) { MARKED } else { 0 };
-            if core::mem::replace(shown, (value, look)) == (value, look) {
+            if core::mem::replace(&mut self.shown[i], (value, look)) == (value, look) {
                 continue;
             }
             let area = Rect::sized(PADDING + (i % self.columns) as i32 * w, PADDING + (i / self.columns) as i32 * h, w, h);
@@ -271,9 +282,10 @@ impl Terminal {
                 _ => {}
             }
             if let Some(c) = letter(value) {
+                let left = if value & HALF != 0 { -w } else { 0 };
                 match lines::parts(c, (w, h), ink, back) {
                     Some(parts) => parts.iter().for_each(|(area, color)| canvas.fill(area, *color)),
-                    None => _ = canvas.text(cache, &CONSOLE, scheme::size(), 0, 0, c.encode_utf8(&mut [0; 4]), ink),
+                    None => _ = canvas.text(cache, &CONSOLE, scheme::size(), left, 0, c.encode_utf8(&mut [0; 4]), ink),
                 }
             }
             if look.is_underlined() {
@@ -285,9 +297,34 @@ impl Terminal {
     }
 }
 
+/// Breite Zeichen belegen zwei Stellen, beim Umbrechen, Löschen und Markieren.
+#[cfg(feature = "selftest")]
+fn test_wide() {
+    let (w, h) = cell();
+    let mut terminal = Terminal::new((10 * w + 2 * PADDING, 4 * h + 2 * PADDING), Tab::new(false));
+    let mut image = Surface::new(10 * w + 2 * PADDING, 4 * h + 2 * PADDING, 0).unwrap();
+    let mut cache = TextCache::new();
+    terminal.write("a中한b\u{200d}");
+    assert!((terminal.x, terminal.y) == (6, 0) && terminal.half(2) == Some('中') && terminal.half(4) == Some('한') && [0, 1, 3, 5, 6].iter().all(|&at| terminal.half(at).is_none()));
+    terminal.render(&mut image, &mut cache);
+    // Verschwindet die erste Hälfte, geht auch die zweite.
+    terminal.cells[1] = 'x'.into();
+    let changed = terminal.render(&mut image, &mut cache);
+    assert!(changed == Rect::sized(PADDING + w, PADDING, 2 * w, h), "{changed:?}");
+    // Am Rand passt keine halbe mehr hin.
+    terminal.write("cdef中\u{8}\u{8}z");
+    assert!((terminal.x, terminal.y) == (1, 1) && letter(terminal.cells[9]) == Some('f') && letter(terminal.cells[10]) == Some('z'), "{} {}", terminal.x, terminal.y);
+    terminal.clear();
+    terminal.write("abcdefghi中");
+    assert!((terminal.x, terminal.y) == (2, 1) && terminal.cells[9] & WRAPS != 0);
+    assert!(terminal.press_mark((PADDING + w / 4, PADDING + h + h / 2), 1) && !terminal.press_mark((PADDING + w / 4, PADDING + h + h / 2), 2));
+    assert!(terminal.take_marked().as_deref() == Some("中"));
+}
+
 /// Dasselbe Bild, egal ob alles auf einmal oder nach und nach gezeichnet wird.
 #[cfg(feature = "selftest")]
 pub fn test() {
+    test_wide();
     let size = Terminal::size(640, 480);
     let show = |lines: core::ops::Range<usize>, often: bool| {
         let mut image = Surface::new(size.0, size.1, 1).unwrap();

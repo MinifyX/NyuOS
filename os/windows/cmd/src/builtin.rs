@@ -8,7 +8,7 @@ pub const ABOUT: &str = "Führt Befehle und Skripte aus.\r\n\r\ncmd [/c | /k] [/
     /c  führt den Befehl aus und endet\r\n/k  führt den Befehl aus und wartet auf weitere\r\n\
     /s  entfernt immer das erste und das letzte Anführungszeichen\r\n/q  zeigt Befehle aus Skripten nicht an\r\n\
     /u  schreibt in Dateien und Leitungen UTF-16\r\n/v  setzt ein, was zwischen Ausrufezeichen steht\r\n";
-pub const NAMES: [&str; 47] = ["assoc", "break", "call", "cd", "chdir", "cls", "color", "copy", "date", "del", "dir", "echo", "endlocal", "erase", "exit",
+pub const NAMES: [&str; 48] = ["assoc", "break", "call", "cd", "chcp", "chdir", "cls", "color", "copy", "date", "del", "dir", "echo", "endlocal", "erase", "exit",
     "ftype", "goto", "keys", "md", "mkdir", "mklink", "move", "path", "pause", "popd", "prompt", "pushd", "rd", "rem", "ren", "rename", "rmdir", "set",
     "setlocal", "shift", "start", "time", "title", "type", "ver", "verify", "vol", "else", "in", "do", "if", "for"];
 /// Setzen `errorlevel` auf 0, wenn sie gelingen
@@ -107,6 +107,7 @@ impl Shell {
                 self.say("\u{c}");
                 0
             }
+            "chcp" => self.code_page(trimmed),
             "ver" => {
                 self.say(&format!("\r\n{VERSION}\r\n"));
                 0
@@ -331,6 +332,14 @@ impl Shell {
         if let Some(batch) = self.batches.last_mut().filter(|batch| from < batch.words.len()) {
             batch.words.remove(from);
         }
+        0
+    }
+    /// Die Konsole spricht immer UTF-8. Viele Skripte stellen nur das ein.
+    fn code_page(&mut self, rest: &str) -> i32 {
+        if !rest.is_empty() && rest.parse() != Ok(65001) {
+            return self.complain("Die Konsole benutzt immer UTF-8, das ist die Codepage 65001.");
+        }
+        self.say("Aktive Codepage: 65001.\r\n");
         0
     }
     fn pause(&mut self) -> i32 {

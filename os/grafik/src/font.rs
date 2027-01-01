@@ -75,9 +75,9 @@ fn drawn(c: char) -> &'static [&'static [(i32, i32)]] {
     }
 }
 
-/// Verbindet Zeichen oder wählt ihre Form, zu sehen ist es nie.
+/// Verbindet Zeichen oder wählt ihre Form oder Hautfarbe, zu sehen ist es nie.
 fn is_unseen(c: char) -> bool {
-    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{e0020}'..='\u{e01ef}')
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0020}'..='\u{e01ef}')
 }
 /// Breite eines Zeichens, das jeder Schrift fehlt, in Tausendsteln. Die für ⌘, ⌥ und ⇧ sind so groß wie Großbuchstaben.
 fn missing(c: char) -> i32 {
@@ -136,13 +136,14 @@ impl Font {
     fn elsewhere(&self, c: char) -> Option<usize> {
         if drawn(c).is_empty() { MORE.entry(c) } else { None }
     }
-    /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld.
+    /// Breite in Einheiten der Schrift. In der Konsole passen auch fremde Zeichen genau in ihr Feld oder in zwei.
     fn units(&self, c: char) -> i32 {
+        let cells = if far::is_wide(c) { 2 } else { 1 };
         match (self.find(c), self.elsewhere(c)) {
             (Some(at), _) => self.u16(at + 4),
-            (None, Some(_)) if core::ptr::eq(self, &CONSOLE) => self.units('x'),
+            (None, Some(_)) if core::ptr::eq(self, &CONSOLE) => cells * self.units('x'),
             (None, Some(at)) => MORE.u16(at + 4) * self.u16(4) / MORE.u16(4),
-            _ if core::ptr::eq(self, &CONSOLE) && missing(c) > 600 => self.units('x'),
+            _ if core::ptr::eq(self, &CONSOLE) && missing(c) > 600 => cells * self.units('x'),
             _ => missing(c) * self.u16(4) / 1000,
         }
     }

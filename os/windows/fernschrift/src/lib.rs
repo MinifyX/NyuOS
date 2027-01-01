@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Chinesische, koreanische und bunte Zeichen für Programme, gelesen aus `C:\Windows\Fonts`, sobald eines vorkommt
-use crate::{kernel32::{CloseHandle, CreateFileW, ReadFile}, Mutex};
+#![no_std]
+extern crate alloc;
+
+use client::{kernel32::{CloseHandle, CreateFileW, ReadFile}, Mutex};
 use alloc::{format, vec::Vec};
 use grafik::far::{self, Far, Known, Library, Supply, FILES};
 
@@ -24,7 +27,7 @@ unsafe fn read(number: usize, start: u64, length: usize) -> Option<Vec<u8>> {
     const READ: u32 = 0x8000_0000;
     let name: Vec<u16> = format!("C:\\Windows\\Fonts\\{}\0", FILES[number]).encode_utf16().collect();
     let file = CreateFileW(name.as_ptr(), READ, 7, 0, 3, 0x80, 0);
-    if file == crate::NO_HANDLE {
+    if file == client::NO_HANDLE {
         return None;
     }
     let mut bytes = alloc::vec![0; length];
