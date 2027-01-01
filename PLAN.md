@@ -3021,6 +3021,24 @@ Mini wants all of them built in. Nothing is built yet, apart from exporting wall
 | TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
 | TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
 
+### Style the start menu yourself (Mini, 2 January 2027)
+
+Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswählen kann, wie das aussehen soll?“ The model is the Start Menu Styler for Windhawk. There a mod changes the menu of Windows from outside. NyuOS draws its own menu, so this becomes a normal setting that no update breaks. Nothing is built, apart from choosing how the menu opens.
+
+- **Presets, one click each:** as it is now (stays the usual one, the approved design), compact, only a search field, large tiles, two columns with programs and places, over the whole screen for touch. Names say what it looks like, no names of other systems
+- **Adjust every preset:** width and height, left, centered or at the start button, columns, size of the symbols, with or without names, what is shown (pinned, recently used, categories, all programs, profile, switching off) and in which order, rounding, transparency and blur, color from the accent or your own
+- **Preview right away** in the settings on a small desktop, and back to the preset with one click. Every value can also be typed in
+- **Always usable:** search, all programs and switching off stay reachable in every preset. Text keeps its contrast, and the menu never gets larger than the screen
+- **Share:** part of a theme file (TH1). Only values, no code
+- **Our own presets:** the themes in the [collection for Windhawk](https://github.com/ramensoftware/windows-11-start-menu-styling-guide) state no licence on GitHub, so they serve as inspiration only and are not copied
+
+| No. | Step | Depends on |
+|---|---|---|
+| SA1 | Clickable mockup with all presets and the settings page | nothing |
+| SA2 | Position, size, columns and what is shown | nothing |
+| SA3 | The presets | SA2 |
+| SA4 | Rounding, transparency, colors, sharing | SA3, TH1 |
+
 ### Rainmeter skins as widgets (Mini, 2 January 2027)
 
 Mini asked whether others can make widgets and whether Rainmeter skins can run directly in NyuOS: „Aber können wir die ohne Windows-Plugins schon mal unterstützen?“ Yes. Nothing is built, and the widgets of our own (6.14) come first, because skins are shown in the same place.
