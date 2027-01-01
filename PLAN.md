@@ -2874,14 +2874,42 @@ Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per Ai
 | PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
 | PM3 | Android through scrcpy, then controlling the phone with mouse and keyboard | L4, `adb` |
 | PM4 | UwUCast between PCs | PM2 |
-| PM5 | Miracast receiver of our own | Wi-Fi and Wi-Fi Direct (6.12b) |
+| PM5 | Miracast receiver of our own, first over the existing network: Windows PCs can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable. Phones after that | H.264 (L4) and mDNS. Phones usually need Wi-Fi Direct (6.12b) |
 
 - **An early trial comes before PM2:** UwUMirror as it is, on NyuOS. It is a Windows program, so it shows what is missing. Its window needs WebView2 (9.3), our own version gets a window of NyuOS instead
 - **Real phones first.** UwUMirror's AirPlay and scrcpy parts were only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
 - **License:** UwUMirror is AGPL-3.0, NyuOS is "GPL 2 or later". Mini can release the parts Mini wrote under our license too. The FairPlay part (playfair, from UxPlay) is someone else's and GPL 3, so it never goes into the kernel or our shared libraries. The feature stays a program of its own in a package of its own
-- **To settle before publishing:** AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. Look at the legal side of shipping the FairPlay part first, together with the H.264 and AAC question of L4
+- **The FairPlay part is shipped with it, provided it works (decided by Mini, 1 January 2027).** It stays in the separate package under its own license. AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. H.264 and AAC follow what L4 decides
 - **Google Cast is open:** apps check that a receiver is a genuine Cast device. To be looked into, not promised
 - **Protection:** off until switched on, only in private networks, never in public ones. A new device asks on the PC or needs a code from the screen, known ones can be removed. While something is shown, the bar says so, and one click ends it. The receiver runs in a sandbox without your files, because it reads foreign data. Nothing is recorded and nothing leaves your own network
+
+### Send the PC's screen to a TV (Mini, 1 January 2027)
+
+Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach so mit jeglichem Apple TV, Miracast-Device und so weiter und so fort einfach connecten könnte“, also with Google Cast: „Wenn du das quasi direkt mit einbauen könntest, dass ich mich mit jedem connecten kann und dann meinen Bildschirm teilen kann.“ This is the opposite direction of the section above. Nothing is built.
+
+**Part of NyuOS itself,** because Mini wants it built in. The section above, receiving, stays an optional feature. One list for everything: a tile in the control center shows every TV, stick and PC nearby, no matter which technology it speaks. NyuOS picks the right one by itself.
+
+| Target | Technology | What is there | What is missing |
+|---|---|---|---|
+| Chromecast, Google TV, TVs with Google Cast | Cast Streaming | [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/streaming/README.md) from Chromium, BSD-style license, with a sender. Receivers have to understand VP8 and Opus | a VP8 and an Opus encoder, mDNS. **No H.264 and no Wi-Fi needed** |
+| Windows PCs, Surface Hub, Xbox | Miracast over the existing network ([MS-MICE](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/wireless-projection-implementing-over-existing-network)) | documented by Microsoft, also works over a cable | an H.264 encoder, mDNS |
+| TVs and sticks with Miracast | Miracast over Wi-Fi Direct | [GNOME Network Displays](https://github.com/GNOME/gnome-network-displays) works with several TVs. It is GPL 3: read, take no code | Wi-Fi Direct (6.12b), an H.264 encoder |
+| Apple TV, TVs with AirPlay | AirPlay screen mirroring | no proven free sender found. [pyatv](https://github.com/postlund/pyatv) (MIT) shows pairing, a [trial from 2020](https://github.com/rabits/wlroots-airplay-screen-mirror) (Apache-2.0) only the old protocol | an H.264 encoder, pairing by PIN, much of our own research |
+| Another NyuOS | UwUCast | sender and receiver from UwUMirror | PM4 |
+
+| No. | Step | Depends on |
+|---|---|---|
+| ST1 | Clickable mockup: list, choose, code from the TV, what is being shared, stop | nothing |
+| ST2 | Google Cast, picture and sound | mDNS (D1), VP8 and Opus encoders |
+| ST3 | Miracast over the existing network | H.264 encoder, license question from L4 |
+| ST4 | Apple TV and AirPlay | ST3, and a trial whether current devices accept us |
+| ST5 | Miracast over Wi-Fi Direct | 6.12b |
+
+- **What to share:** the whole screen, a single window, or the TV as an additional screen. Sound plays on the TV, switchable
+- **Protection:** NyuOS only looks for devices while the list is open. Nothing is sent before you choose a device. While sharing, the bar shows it all the time, one click stops it. Notifications, passwords and windows marked as private are left out, as in streamer mode. Miracast may run unencrypted, the list says so then
+- **Speed:** encoding on the processor costs time. Measure first at 1080p, 4K needs the graphics card (L8)
+- **Honest limits:** films with copy protection will probably stay black on the TV. "Any device" is the goal, and every model that was really tried goes into a list
+- **Testing:** needs real devices. Which ones Mini has is still open
 
 ### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
 
@@ -5512,7 +5540,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
 | Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
 | Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
-| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5, section 12, "Show your phone's screen on the PC"). Schriften nur freie | WF2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5 and ST5, section 12). Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
 - Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
