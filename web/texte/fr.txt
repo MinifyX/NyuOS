@@ -91,7 +91,7 @@ Setup
 Configuration
 
 Done in six short steps
-Terminée en six petites étapes
+Six petites étapes et c’est fini
 
 System monitor
 Moniteur système
@@ -124,7 +124,7 @@ Wellbeing
 Bien-être
 
 Helps against endless scrolling
-Aide contre le défilement sans fin
+Pour décrocher quand on n’arrête plus de faire défiler
 
 Wallpapers
 Fonds d’écran
@@ -160,7 +160,7 @@ Anti-cheat doesn't have to be a rootkit
 Un anti-triche n’a pas besoin d’être un rootkit
 
 Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
-Certains jeux placent leur anti-triche dans le noyau. Il y est aussi profondément installé qu’un rootkit et pourrait tout voir et tout modifier. Dans NyuOS, il doit rester dehors et apprendre quand même ce qu’il a besoin de savoir.
+Certains jeux placent leur anti-triche dans le noyau. Il y a autant de pouvoir qu’un rootkit : il pourrait tout voir et tout modifier. Dans NyuOS, il doit rester dehors et recevoir quand même les informations dont il a besoin.
 
 Game
 Jeu
@@ -193,7 +193,7 @@ The kernel protects the game itself and answers fixed questions: Is the system u
 Le noyau protège lui-même le jeu et répond à des questions précises : le système est-il intact ? Quelqu’un a-t-il essayé d’accéder à la mémoire du jeu ? Tes fichiers et tes autres programmes ne regardent pas l’anti-triche.
 
 One interface for everyone
-Une interface pour tous
+La même interface pour tout le monde
 
 The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
 L’interface est ouverte. Chaque jeu et chaque anti-triche peut l’utiliser, et plus personne n’a besoin de créer son propre pilote dans le noyau. C’est toujours l’anti-triche qui décide si quelqu’un triche.
@@ -604,7 +604,7 @@ Download wallpapers, mouse pointers and sounds from NyuOS
 Télécharger les fonds d’écran, pointeurs et sons de NyuOS
 
 Some NyuOS for your PC
-Un peu de NyuOS pour ton PC
+Un avant-goût de NyuOS sur ton PC
 
 You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
 Tu peux déjà utiliser les fonds d’écran, les pointeurs de souris et les sons de NyuOS, aussi sous Windows et macOS. Le système lui-même n’est pas encore disponible.
@@ -832,7 +832,7 @@ Reminder
 Rappel
 
 Nudge
-Petit coup de coude
+Petit signe
 
 Printing done
 Impression terminée
@@ -856,10 +856,10 @@ Battery almost empty
 Batterie presque vide
 
 Tap, connected
-Contact, connecté
+Sans contact, connecté
 
 Tap, done
-Contact, terminé
+Sans contact, terminé
 
 Volume changed
 Volume changé

@@ -79,7 +79,7 @@ Its own sounds
 Sus propios sonidos
 
 Every sound is home-made and can be changed, even to your own recording.
-Cada sonido es de cosecha propia y se puede cambiar, incluso por tu propia grabación.
+Cada sonido lo hemos hecho nosotros y se puede cambiar, incluso por tu propia grabación.
 
 Light or dark
 Claro u oscuro
@@ -124,7 +124,7 @@ Wellbeing
 Bienestar
 
 Helps against endless scrolling
-Ayuda contra el desplazamiento sin fin
+Para cuando no puedes dejar de deslizar
 
 Wallpapers
 Fondos de pantalla
@@ -160,7 +160,7 @@ Anti-cheat doesn't have to be a rootkit
 Un antitrampas no tiene por qué ser un rootkit
 
 Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
-Algunos juegos meten su antitrampas en el núcleo. Allí está tan adentro como un rootkit y podría verlo y cambiarlo todo. En NyuOS debe quedarse fuera y aun así saber lo que necesita.
+Algunos juegos meten su antitrampas en el núcleo. Allí tiene tanto poder como un rootkit: podría verlo y cambiarlo todo. En NyuOS debe quedarse fuera y aun así recibir la información que necesita.
 
 Game
 Juego
@@ -193,13 +193,13 @@ The kernel protects the game itself and answers fixed questions: Is the system u
 El propio núcleo protege el juego y responde a preguntas fijas: ¿está el sistema intacto? ¿Ha intentado alguien entrar en la memoria del juego? Tus archivos y otros programas no le importan al antitrampas.
 
 One interface for everyone
-Una interfaz para todos
+La misma interfaz para todos
 
 The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
 La interfaz es abierta. Cualquier juego y cualquier antitrampas puede usarla, y nadie tiene que crear ya su propio controlador del núcleo. Si alguien hace trampas lo sigue decidiendo el antitrampas.
 
 This is planned and not built yet, 3D graphics have to come first. Every maker has to adapt their anti-cheat to it once. So Valorant will only run if Riot joins in. Banking programs and password managers are meant to get the same memory protection.
-Está previsto, pero aún no hecho: primero hace falta la 3D. Cada fabricante tiene que adaptar su antitrampas una vez. Así que Valorant solo funcionará si Riot participa. Los programas bancarios y los gestores de contraseñas deben tener la misma protección de memoria.
+Está previsto, pero aún no hecho: primero hacen falta los gráficos 3D. Cada fabricante tiene que adaptar su antitrampas una vez. Así que Valorant solo funcionará si Riot participa. Los programas bancarios y los gestores de contraseñas deben tener la misma protección de memoria.
 
 This is the real <1>Firefox</1>
 Este es el <1>Firefox</1> de verdad
@@ -604,7 +604,7 @@ Download wallpapers, mouse pointers and sounds from NyuOS
 Descargar fondos, punteros y sonidos de NyuOS
 
 Some NyuOS for your PC
-Un poco de NyuOS para tu PC
+Dale a tu PC un toque de NyuOS
 
 You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
 Ya puedes usar los fondos de pantalla, los punteros del ratón y los sonidos de NyuOS, también en Windows y macOS. El sistema en sí aún no se puede descargar.
@@ -832,7 +832,7 @@ Reminder
 Recordatorio
 
 Nudge
-Toque
+Zumbido
 
 Printing done
 Impresión terminada
@@ -856,10 +856,10 @@ Battery almost empty
 Batería casi vacía
 
 Tap, connected
-Contacto, conectado
+Sin contacto, conectado
 
 Tap, done
-Contacto, listo
+Sin contacto, listo
 
 Volume changed
 Volumen cambiado

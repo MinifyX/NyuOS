@@ -79,7 +79,7 @@ Its own sounds
 Sons próprios
 
 Every sound is home-made and can be changed, even to your own recording.
-Cada som é feito em casa e pode ser trocado, até por uma gravação sua.
+Cada som foi criado por nós e pode ser trocado, até por uma gravação sua.
 
 Light or dark
 Claro ou escuro
@@ -124,7 +124,7 @@ Wellbeing
 Bem-estar
 
 Helps against endless scrolling
-Ajuda contra a rolagem sem fim
+Para quando você não consegue parar de rolar a tela
 
 Wallpapers
 Papéis de parede
@@ -160,7 +160,7 @@ Anti-cheat doesn't have to be a rootkit
 Anti-cheat não precisa ser um rootkit
 
 Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
-Alguns jogos colocam o anti-cheat dentro do kernel. Ali ele fica tão fundo quanto um rootkit e poderia ver e mudar tudo. No NyuOS, a ideia é que ele fique de fora e mesmo assim saiba o que precisa.
+Alguns jogos colocam o anti-cheat dentro do kernel. Ali ele tem tanto poder quanto um rootkit: poderia ver e mudar tudo. No NyuOS, a ideia é que ele fique de fora e mesmo assim receba as informações de que precisa.
 
 Game
 Jogo
@@ -193,7 +193,7 @@ The kernel protects the game itself and answers fixed questions: Is the system u
 O próprio kernel protege o jogo e responde a perguntas fixas: o sistema está intacto? Alguém tentou acessar a memória do jogo? Seus arquivos e outros programas não são da conta do anti-cheat.
 
 One interface for everyone
-Uma interface para todos
+A mesma interface para todo mundo
 
 The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
 A interface é aberta. Qualquer jogo e qualquer anti-cheat pode usá-la, e ninguém mais precisa criar o próprio driver de kernel. Quem decide se alguém está trapaceando continua sendo o anti-cheat.
@@ -604,7 +604,7 @@ Download wallpapers, mouse pointers and sounds from NyuOS
 Baixar papéis de parede, ponteiros e sons do NyuOS
 
 Some NyuOS for your PC
-Um pouco de NyuOS para o seu PC
+Dê ao seu PC um toque de NyuOS
 
 You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
 Você já pode usar os papéis de parede, os ponteiros do mouse e os sons do NyuOS, também no Windows e no macOS. O sistema em si ainda não está disponível para download.
@@ -832,7 +832,7 @@ Reminder
 Lembrete
 
 Nudge
-Cutucada
+Chamar a atenção
 
 Printing done
 Impressão concluída

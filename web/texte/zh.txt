@@ -34,10 +34,10 @@ The player draws its picture live to the music, in eight different styles
 播放器随着音乐实时绘制画面，共有八种风格
 
 And this is the everyday stuff
-还有日常要用的
+日常所需，样样都有
 
 Desktop, settings, files and whatever else you need.
-桌面、设置、文件，以及你需要的其他东西。
+桌面、设置、文件，需要的都在这里。
 
 Lock screen
 锁屏
@@ -79,7 +79,7 @@ Its own sounds
 自己的声音
 
 Every sound is home-made and can be changed, even to your own recording.
-每个声音都是自制的，都可以更换，甚至换成你自己的录音。
+每个声音都由我们自己制作，都可以更换，甚至换成你自己的录音。
 
 Light or dark
 浅色或深色
@@ -121,10 +121,10 @@ Saves documents as a PDF
 把文档保存为 PDF
 
 Wellbeing
-健康使用
+数字健康
 
 Helps against endless scrolling
-帮你摆脱刷个不停
+刷个没完时，帮你停下来
 
 Wallpapers
 壁纸
@@ -157,10 +157,10 @@ Many languages, your own shortcuts
 多种语言，自定义快捷键
 
 Anti-cheat doesn't have to be a rootkit
-反作弊不必是 rootkit
+反作弊，不必做成 rootkit
 
 Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
-有些游戏把反作弊放进内核。它在那里和 rootkit 一样深，可以看到并改变一切。在 NyuOS 里，它应该留在外面，同时仍能知道它需要知道的事。
+有些游戏把反作弊放进内核。这样它的权限和 rootkit 一样高，什么都能看，什么都能改。在 NyuOS 里，它应该留在内核之外，同时照样拿到所需的信息。
 
 Game
 游戏
@@ -190,7 +190,7 @@ Planned in NyuOS: outside
 NyuOS 的计划：在外面
 
 The kernel protects the game itself and answers fixed questions: Is the system unmodified? Did anyone try to get into the game's memory? Your files and other programs are none of the anti-cheat's business.
-内核自己保护游戏，并回答固定的问题：系统有没有被改动？有没有人试图进入游戏的内存？你的文件和其他程序与反作弊无关。
+内核自己保护游戏，并回答固定的问题：系统有没有被改动？有没有人试图进入游戏的内存？至于你的文件和其他程序，反作弊管不着。
 
 One interface for everyone
 一个接口，人人可用
@@ -298,7 +298,7 @@ Everything in detail
 查看全部细节
 
 Who builds this
-谁在做这个
+关于开发者
 
 I'm Mini, also known as <1>MinifyX</1>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.
 我是 Mini，也叫 <1>MinifyX</1>。我受够了那些程序，就自己做了一些。NyuOS 也是一样，只不过这次是整个操作系统。
@@ -832,7 +832,7 @@ Reminder
 提醒
 
 Nudge
-轻推一下
+抖动提醒
 
 Printing done
 打印完成

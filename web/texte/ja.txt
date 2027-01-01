@@ -34,10 +34,10 @@ The player draws its picture live to the music, in eight different styles
 プレーヤーは音楽に合わせてリアルタイムで絵を描きます。スタイルは8種類
 
 And this is the everyday stuff
-そして、毎日使うもの
+毎日使う機能もひととおり
 
 Desktop, settings, files and whatever else you need.
-デスクトップ、設定、ファイル、そのほか必要なもの。
+デスクトップ、設定、ファイルなど、必要なものがそろっています。
 
 Lock screen
 ロック画面
@@ -124,7 +124,7 @@ Wellbeing
 ウェルビーイング
 
 Helps against endless scrolling
-終わらないスクロールを防ぐ
+ついスクロールし続けてしまう人に
 
 Wallpapers
 壁紙
@@ -157,10 +157,10 @@ Many languages, your own shortcuts
 多くの言語と自分だけのショートカット
 
 Anti-cheat doesn't have to be a rootkit
-アンチチートがルートキットである必要はない
+アンチチートにルートキット並みの権限はいらない
 
 Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
-アンチチートをカーネルに入れるゲームがあります。そこはルートキットと同じ深さで、すべてを見て、すべてを変えられてしまいます。NyuOSでは外に置いたまま、必要なことだけがわかるようにする予定です。
+アンチチートをカーネルに入れるゲームがあります。そうなるとルートキットと同じくらい強い権限を持ち、何でも見たり変えたりできてしまいます。NyuOSではカーネルの外に置いたまま、必要な情報だけを渡す予定です。
 
 Game
 ゲーム
@@ -193,7 +193,7 @@ The kernel protects the game itself and answers fixed questions: Is the system u
 カーネル自身がゲームを守り、決まった質問に答えます。システムは改変されていないか。誰かがゲームのメモリに触ろうとしたか。あなたのファイルやほかのプログラムは、アンチチートには関係ありません。
 
 One interface for everyone
-みんなのための1つのインターフェース
+誰でも使える共通のインターフェース
 
 The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
 インターフェースは公開されています。どのゲームもどのアンチチートも使えて、もう誰も自前のカーネルドライバーを作る必要がありません。チートかどうかを判断するのは、これまでどおりアンチチートです。
@@ -298,7 +298,7 @@ Everything in detail
 くわしく見る
 
 Who builds this
-作っている人
+開発者について
 
 I'm Mini, also known as <1>MinifyX</1>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.
 <1>MinifyX</1>ことMiniです。プログラムに不満があったので、自分で作りました。NyuOSも同じで、今度はOSをまるごと作っています。
@@ -532,7 +532,7 @@ Real printers, Wi-Fi and Bluetooth
 3Dグラフィックス
 
 Reliable use on real PCs
-実際のPCでの安定した動作
+実際のPCで安心して使えること
 
 The user interface in English, so far it is only available in German
 英語の画面表示。今のところドイツ語だけ
@@ -604,7 +604,7 @@ Download wallpapers, mouse pointers and sounds from NyuOS
 NyuOSの壁紙、マウスポインター、サウンドをダウンロード
 
 Some NyuOS for your PC
-あなたのPCにもNyuOSを少し
+あなたのPCにもNyuOSの雰囲気を
 
 You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
 NyuOSの壁紙、マウスポインター、サウンドは、WindowsやmacOSでももう使えます。システム本体はまだダウンロードできません。

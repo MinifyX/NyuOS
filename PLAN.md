@@ -304,6 +304,7 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 | SP5 | Zweite Gruppe | Russisch, Indonesisch, Koreanisch, Italienisch, Türkisch, Polnisch, traditionelles Chinesisch |
 | SP6 | Dritte Gruppe | Hindi, Arabisch, Bengalisch und Urdu. Vorher müssen ihre Schriften richtig gezeichnet werden (Rest von L2). Arabisch und Urdu laufen von rechts nach links, dafür spiegelt sich die Oberfläche |
 
+- **Translate the meaning, not the words.** Every sentence has to sound as if it had been written in that language. Applies to the website and to the system (Mini, 2027-01-01).
 - **Reihenfolge:** SP1 kann sofort beginnen, es hängt an nichts. SP2 kommt nach L3, danach geht es neben L4 bis L8 weiter.
 - **Wählen:** als Erstes in der Ersteinrichtung und später in den Einstellungen, für jedes Konto einzeln. Jede Sprache steht in ihrer eigenen Schreibweise da. Auch die Suche findet Einstellungen in der gewählten Sprache und weiter unter ihren deutschen und englischen Namen.
 - **Windows-Programme erfahren die Sprache auch** (`GetUserDefaultUILanguage`, `GetUserPreferredUILanguages`, `GetLocaleInfo`). Dann starten viele gleich in der richtigen. Bisher melden wir immer Deutsch.
