@@ -1,3 +1,39 @@
+Zwei Bibliotheken: true true
+WaitOnAddress: [false, true, true]
+WakeByAddressAll: [false, true, true]
+WakeByAddressSingle: [false, true, true]
+CreateFileW: [true, true, true]
+Sleep: [true, true, true]
+gibt es nicht: [false, false, false]
+PathCchCombine: [false, true]
+PathCchAppend: [false, true]
+CompareObjectHandles: [false, true]
+QueryInterruptTime: [false, true]
+CreateAppContainerToken: [false, true]
+Liste 1: 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+  danach 80000006, von vorn 0 . true
+Liste 2: 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+  danach 80000006, von vorn 0 . true
+Liste 3: 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+  danach 80000006, von vorn 0 . true
+Liste 12: 0 . true|.. true|eins.txt true|zwei und noch viel länger.txt true|ü.dat true
+  danach 80000006, von vorn 0 . true
+Liste 37: 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+  danach 80000006, von vorn 0 . true
+Liste 38: 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+  danach 80000006, von vorn 0 . true
+Angaben 10: 1 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+Angaben 10: 0 18 
+Angaben 11: 1 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+Angaben 15: 1 0 . true|.. true|eins.txt 0 0 true|zwei und noch viel länger.txt 3 0 true|ü.dat 6 0 true
+Angaben 14: 0 18 
+Merkmale: 1 10 0, Nummer: 1 true, zu kurz 0 24, zu kurz 0 24
+Speicher 40000040: true 0
+Speicher 40000020: true 0
+Speicher 40000010: true 0
+Speicher 40000004: false 87
+Speicher 40000002: false 87
+danach ausführbar: 1 4, zurück: 1 20
 Takt der Uhr: 1 156250 true
 Gruppen, Platz 0: 0 122 1 9
 Gruppen, Platz 1: 1 0 1 0

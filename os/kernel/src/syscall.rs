@@ -2328,14 +2328,13 @@ impl Call<'_> {
         if event != 0 || routine != 0 || pattern != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
-        if class as u32 != FILE_DIRECTORY_INFORMATION {
-            return Err(Status::INVALID_INFO_CLASS);
-        }
+        let class = class as u32;
+        let start = name_start(class)?;
         if let Some((file, granted)) = self.get_share(handle)? {
             if granted & FILE_READ_DATA == 0 {
                 return Err(Status::ACCESS_DENIED);
             }
-            return self.list_share(&file, [result, buffer, length, single], restart as u8 != 0);
+            return self.list_share(&file, class, [result, buffer, length, single], restart as u8 != 0);
         }
         let file = self.get_file(handle, FILE_READ_DATA)?;
         if !file.is_directory() {
@@ -2352,13 +2351,13 @@ impl Call<'_> {
         file.list_from(*position as u32, |name, entry, index| {
             let name = name.text();
             let at = used.next_multiple_of(8);
-            let end = at + 64 + 2 * name.len() as u64;
+            let end = at + (start + 2 * name.len()) as u64;
             if end > length {
                 too_long = true;
                 return true;
             }
             outcome = (|| {
-                let mut head = [0u8; 64];
+                let mut head = [0u8; 104];
                 let [created, accessed, written] = entry.times();
                 for (i, time) in [created, accessed, written, written].into_iter().enumerate() {
                     head[8 + 8 * i..][..8].copy_from_slice(&time.to_le_bytes());
@@ -2368,9 +2367,9 @@ impl Call<'_> {
                 head[56..60].copy_from_slice(&entry.attributes().to_le_bytes());
                 head[60..64].copy_from_slice(&(2 * name.len() as u32).to_le_bytes());
                 let at = buffer.checked_add(at).ok_or(Status::ACCESS_VIOLATION)?;
-                user::write_bytes(at, &head)?;
+                user::write_bytes(at, list_head(class, &mut head, file.number_of(index)))?;
                 for (i, &unit) in name.iter().enumerate() {
-                    write(at + 64 + 2 * i as u64, unit)?;
+                    write(at + (start + 2 * i) as u64, unit)?;
                 }
                 if let Some(last) = last {
                     write(last, (at - last) as u32)?;
@@ -5338,7 +5337,34 @@ fn protection_of(rights: Rights) -> u32 {
     }
 }
 
+/// Wo der Name steht, wenn ein Ordner so aufgelistet wird
+fn name_start(class: u32) -> Result<usize, Status> {
+    Ok(match class {
+        FILE_NAMES_INFORMATION => 12,
+        FILE_DIRECTORY_INFORMATION => 64,
+        FILE_FULL_DIRECTORY_INFORMATION => 68,
+        FILE_ID_FULL_DIRECTORY_INFORMATION => 80,
+        FILE_BOTH_DIRECTORY_INFORMATION => 94,
+        FILE_ID_BOTH_DIRECTORY_INFORMATION => 104,
+        _ => return Err(Status::INVALID_INFO_CLASS),
+    })
+}
+/// Was vor dem Namen steht. Die ersten 64 Bytes sind überall gleich und schon da. Erweiterte Merkmale und kurze Namen gibt es hier nicht.
+fn list_head(class: u32, head: &mut [u8; 104], number: u64) -> &[u8] {
+    match class {
+        FILE_NAMES_INFORMATION => head.copy_within(60..64, 8),
+        FILE_ID_FULL_DIRECTORY_INFORMATION => head[72..80].copy_from_slice(&number.to_le_bytes()),
+        FILE_ID_BOTH_DIRECTORY_INFORMATION => head[96..104].copy_from_slice(&number.to_le_bytes()),
+        _ => {}
+    }
+    &head[..name_start(class).unwrap_or(64)]
+}
+
 fn rights(protection: u32) -> Result<Rights, Status> {
+    let protection = match protection & !PAGE_TARGETS_INVALID {
+        runs @ (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE) => runs,
+        _ => protection,
+    };
     match protection {
         PAGE_NOACCESS => Ok(Rights::Nothing),
         PAGE_READONLY => Ok(Rights::Read),

@@ -377,6 +377,30 @@ pub unsafe extern "system" fn GetFileInformationByHandleEx(file: u64, class: u32
         0 => FILE_BASIC_INFORMATION,
         1 => FILE_STANDARD_INFORMATION,
         2 => FILE_NAME_INFORMATION,
+        // Merkmale und wofür ein Verweis steht. Verweise gibt es nicht.
+        9 if length >= 8 => {
+            let mut basic = [0; 5];
+            let status = NtQueryInformationFile(file, &mut [0; 2], basic.as_mut_ptr().cast(), 40, FILE_BASIC_INFORMATION);
+            if status == Status::SUCCESS {
+                data.cast::<[u32; 2]>().write([basic[4] as u32, 0]);
+            }
+            return done(status);
+        }
+        // Seriennummer des Laufwerks und 16 Bytes für die Nummer der Datei
+        18 if length >= 24 => {
+            let mut number = [0; 1];
+            let status = NtQueryInformationFile(file, &mut [0; 2], number.as_mut_ptr().cast(), 8, FILE_INTERNAL_INFORMATION);
+            if status == Status::SUCCESS {
+                data.cast::<[nt::Full; 3]>().write([serial_of(file).into(), number[0], 0]);
+            }
+            return done(status);
+        }
+        9 | 18 => return fail(24), // ERROR_BAD_LENGTH
+        // Was im Ordner liegt, bei der höheren Nummer wieder von vorn
+        10 | 11 | 14 | 15 => {
+            let kind = if class < 12 { FILE_ID_BOTH_DIRECTORY_INFORMATION } else { FILE_FULL_DIRECTORY_INFORMATION };
+            return done(NtQueryDirectoryFile(file, 0, 0, 0, &mut [0; 2], data.cast(), length, kind, 0, 0, (class & 1) as _));
+        }
         _ => return fail(ERROR_INVALID_PARAMETER),
     };
     done(NtQueryInformationFile(file, &mut [0; 2], data, length, class))

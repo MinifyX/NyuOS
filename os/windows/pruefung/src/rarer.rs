@@ -12,6 +12,14 @@ const ERROR: fn() -> u32 = || unsafe { GetLastError() };
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetLastError() -> u32;
+    fn CreateDirectoryW(name: *const u16, security: nt::Word) -> i32;
+    fn RemoveDirectoryW(name: *const u16) -> i32;
+    fn GetFileInformationByHandleEx(file: nt::Word, class: u32, data: *mut u8, length: u32) -> i32;
+    fn VirtualAlloc(address: nt::Word, size: usize, kind: u32, protection: u32) -> *mut u8;
+    fn VirtualProtect(address: *mut u8, size: usize, protection: u32, old: *mut u32) -> i32;
+    fn GetModuleHandleW(name: *const u16) -> nt::Word;
+    fn LoadLibraryW(name: *const u16) -> nt::Word;
+    fn GetProcAddress(library: nt::Word, name: *const u8) -> nt::Word;
     fn SetLastError(error: u32);
     fn GetCurrentProcess() -> nt::Word;
     fn GetCurrentThread() -> nt::Word;
@@ -336,8 +344,104 @@ unsafe fn windows(out: &mut String) {
     SetLastError(0);
     *out += &format!("Kein Fenster: {} {}\n", GetWindowInfo(0x1234_0000, &mut Info { size: size_of::<Info>() as u32, ..Info::default() }), ERROR());
 }
+#[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn NtQueryDirectoryFile(file: nt::Word, event: nt::Word, routine: nt::Word, context: nt::Word, result: *mut [nt::Word; 2], buffer: *mut u8, length: u32, class: u32,
+        single: u8, pattern: nt::Word, restart: u8) -> u32;
+}
+/// Git liest Ordner gleich über die `ntdll`, mit mehr Angaben als die üblichen.
+unsafe fn folders(out: &mut String) {
+    let mut place = [0u16; 300];
+    GetTempPathW(300, place.as_mut_ptr());
+    let folder = format!("{}nyu-liste", text(place.as_ptr()));
+    CreateDirectoryW(wide(&folder).as_ptr(), 0);
+    let files = ["eins.txt", "zwei und noch viel länger.txt", "ü.dat"].map(|name| wide(&format!("{folder}\\{name}")));
+    for (at, file) in files.iter().enumerate() {
+        let file = CreateFileW(file.as_ptr(), 0x4000_0000, 0, 0, 2, 0, 0);
+        WriteFile(file, [7; 9].as_ptr(), 3 * at as u32, &mut 0, 0);
+        CloseHandle(file);
+    }
+    let open = || CreateFileW(wide(&folder).as_ptr(), 0x10_0001, 7, 0, 3, 0x200_0000, 0);
+    // Art, Anfang des Namens
+    let read = |buffer: &[u64], start: usize| {
+        let (mut names, mut at) = (Vec::new(), 0);
+        loop {
+            let head = buffer.as_ptr().cast::<u8>().add(at);
+            let number = |place: usize| head.add(place).cast::<u32>().read_unaligned();
+            let length = number(if start == 12 { 8 } else { 60 }) as usize;
+            let name = String::from_utf16_lossy(&(0..length / 2).map(|i| head.add(start + 2 * i).cast::<u16>().read_unaligned()).collect::<Vec<_>>());
+            let more = if start == 12 || name.starts_with('.') { String::new() } else { format!(" {} {:x}", number(40), number(56) & 0x10) };
+            let id = match start { 80 => number(72) != 0, 104 => number(96) != 0, _ => true };
+            names.push(format!("{name}{more} {id}"));
+            match number(0) { 0 => break, next => at += next as usize }
+        }
+        names.sort();
+        names.join("|")
+    };
+    for (class, start) in [(1, 64), (2, 68), (3, 94), (12, 12), (37, 104), (38, 80)] {
+        let (handle, mut buffer, mut result) = (open(), vec![0u64; 300], [0; 2]);
+        let status = NtQueryDirectoryFile(handle, 0, 0, 0, &mut result, buffer.as_mut_ptr().cast(), 2400, class, 0, 0, 0);
+        *out += &format!("Liste {class}: {status:x} {}\n", read(&buffer, start));
+        let after = NtQueryDirectoryFile(handle, 0, 0, 0, &mut result, buffer.as_mut_ptr().cast(), 2400, class, 0, 0, 0);
+        let again = NtQueryDirectoryFile(handle, 0, 0, 0, &mut result, buffer.as_mut_ptr().cast(), 2400, class, 1, 0, 1);
+        *out += &format!("  danach {after:x}, von vorn {again:x} {}\n", read(&buffer, start));
+        CloseHandle(handle);
+    }
+    let handle = open();
+    for (class, start) in [(10, 104), (10, 104), (11, 104), (15, 68), (14, 68)] {
+        let mut buffer = vec![0u64; 300];
+        SetLastError(0);
+        let done = GetFileInformationByHandleEx(handle, class, buffer.as_mut_ptr().cast(), 2400);
+        *out += &format!("Angaben {class}: {done} {} {}\n", if done == 0 { ERROR() } else { 0 }, if done == 0 { String::new() } else { read(&buffer, start) });
+    }
+    let mut facts = [0u32; 6];
+    let done = GetFileInformationByHandleEx(handle, 9, facts.as_mut_ptr().cast(), 8);
+    *out += &format!("Merkmale: {done} {:x} {}", facts[0] & 0x10, facts[1]);
+    let done = GetFileInformationByHandleEx(handle, 18, facts.as_mut_ptr().cast(), 24);
+    *out += &format!(", Nummer: {done} {}", facts[2..4] != [0; 2]);
+    for (class, length) in [(9, 4), (18, 20)] {
+        *out += &format!(", zu kurz {} {}", GetFileInformationByHandleEx(handle, class, facts.as_mut_ptr().cast(), length), ERROR());
+    }
+    out.push('\n');
+    CloseHandle(handle);
+    files.iter().for_each(|file| { DeleteFileW(file.as_ptr()); });
+    RemoveDirectoryW(wide(&folder).as_ptr());
+}
+/// Node.js verlangt ausführbaren Speicher mit einem Zusatz für geprüfte Sprünge.
+unsafe fn marked(out: &mut String) {
+    for protection in [0x4000_0040, 0x4000_0020, 0x4000_0010, 0x4000_0004, 0x4000_0002] {
+        SetLastError(0);
+        let place = VirtualAlloc(0, 4096, 0x3000, protection);
+        *out += &format!("Speicher {protection:x}: {} {}\n", !place.is_null(), ERROR());
+        VirtualFree(place, 0, 0x8000);
+    }
+    let (place, mut old) = (VirtualAlloc(0, 4096, 0x3000, 4), 0);
+    let done = VirtualProtect(place, 4096, 0x4000_0020, &mut old);
+    *out += &format!("danach ausführbar: {done} {old:x}");
+    let done = VirtualProtect(place, 4096, 4, &mut old);
+    *out += &format!(", zurück: {done} {old:x}\n");
+    VirtualFree(place, 0, 0x8000);
+}
+/// VLC hält Windows für ein anderes, wenn `WaitOnAddress` in der `kernel32` zu finden ist.
+unsafe fn bases(out: &mut String) {
+    let [kernel, base] = ["kernel32.dll", "kernelbase.dll"].map(|name| GetModuleHandleW(wide(name).as_ptr()));
+    let group = LoadLibraryW(wide("api-ms-win-core-synch-l1-2-0.dll").as_ptr());
+    *out += &format!("Zwei Bibliotheken: {} {}\n", kernel != 0 && base != 0, kernel != base);
+    for name in ["WaitOnAddress\0", "WakeByAddressAll\0", "WakeByAddressSingle\0", "CreateFileW\0", "Sleep\0", "gibt es nicht\0"] {
+        let found = [kernel, base, group].map(|library| GetProcAddress(library, name.as_ptr()) != 0);
+        *out += &format!("{}: {found:?}\n", name.trim_end_matches('\0'));
+    }
+    for name in ["PathCchCombine\0", "PathCchAppend\0", "CompareObjectHandles\0", "QueryInterruptTime\0", "CreateAppContainerToken\0"] {
+        let found = [kernel, base].map(|library| GetProcAddress(library, name.as_ptr()) != 0);
+        *out += &format!("{}: {found:?}\n", name.trim_end_matches('\0'));
+    }
+}
 pub unsafe fn run() -> String {
     let mut out = String::new();
+    bases(&mut out);
+    folders(&mut out);
+    marked(&mut out);
     machine(&mut out);
     binaries(&mut out);
     languages(&mut out);

@@ -224,6 +224,7 @@ statuses! {
     IO_TIMEOUT = 0xc000_00b5, "Datenträger antwortet nicht";
     FILE_IS_A_DIRECTORY = 0xc000_00ba, "ist ein Ordner";
     NOT_SUPPORTED = 0xc000_00bb, "nicht unterstützt";
+    EAS_NOT_SUPPORTED = 0xc000_004f, "das Laufwerk merkt sich keine erweiterten Merkmale";
     NOT_SAME_OBJECT = 0xc000_01ac, "nicht dasselbe Objekt";
     NOT_SAME_DEVICE = 0xc000_00d4, "liegt auf einem anderen Laufwerk";
     STACK_OVERFLOW = 0xc000_00fd, "Stapel übergelaufen";
@@ -774,6 +775,14 @@ pub const THREAD_TIMES: u32 = 1;
 pub const THREAD_CYCLE_TIME: u32 = 23;
 pub const PROCESS_CYCLE_TIME: u32 = 38;
 pub const FILE_DIRECTORY_INFORMATION: u32 = 1;
+/// Dasselbe mit mehr dahinter: Länge der erweiterten Merkmale, kurzer Name, Nummer der Datei. `NAMES` nennt nur die Namen.
+pub const FILE_FULL_DIRECTORY_INFORMATION: u32 = 2;
+pub const FILE_BOTH_DIRECTORY_INFORMATION: u32 = 3;
+pub const FILE_NAMES_INFORMATION: u32 = 12;
+pub const FILE_ID_BOTH_DIRECTORY_INFORMATION: u32 = 37;
+pub const FILE_ID_FULL_DIRECTORY_INFORMATION: u32 = 38;
+/// Zusatz zum Schutz beim Ausführen: Hierher darf kein geprüfter Sprung führen. NyuOS prüft Sprünge nicht, der Zusatz ändert also nichts.
+pub const PAGE_TARGETS_INVALID: u32 = 0x4000_0000;
 pub const FILE_BASIC_INFORMATION: u32 = 4;
 pub const FILE_INTERNAL_INFORMATION: u32 = 6;
 pub const FILE_NAME_INFORMATION: u32 = 9;
