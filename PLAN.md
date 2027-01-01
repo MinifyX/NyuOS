@@ -5661,6 +5661,7 @@ Startprogramm. Einen Weg zu höheren Rechten, in fremde Prozesse oder zu eigenem
 - **Ladesymbol (23.12.2026):** Wo wirklich gewartet wird, dreht das Zeichen seine Runden (`grafik::loading`, 1,25 Sekunden je Runde). Beim Hochfahren steht es in der Mitte, bis die Fenster da sind, der Start wartet nie darauf. Dauert er über 10 Sekunden, erscheinen die Meldungen, mit T beim Einschalten sofort. In den Einstellungen dreht es sich, solange das Netz eine Adresse oder die Uhr ihre Zeit holt. Der Mauszeiger dreht dasselbe Zeichen, bekannter Fortschritt behält den Balken.
 - Sonst nicht in Fehlermeldungen, Sicherheitsabfragen, Einstellungen, Mitteilungen oder bei der Installation.
 - Keine Sprüche, Emoticons, Sprechblasen, Geräusche oder Animationen mit Nyu.
+- **Only exception: hidden Easter eggs (Mini, 2 January 2027),** see section 22. Whoever does not look for them never sees them
 - Texte im System sind sachlich, freundlich und knapp.
 - Standardfarben sind neutral, kein Rosa als Vorgabe.
 - System-Apps bekommen neutrale Namen und Symbole. UwUFiles heißt in NyuOS schlicht „Dateien“ und folgt dem Systemdesign.
@@ -6310,3 +6311,17 @@ In der VM mit Wine Mono 11.3.0 gesehen (Dezember 2026), mit selbst gebauten Test
 ### Claude Setup
 
 Mit einem einfachen Konto lädt das Setup Claude herunter, die Unterschrift gilt, und der alte Installer (Squirrel) startet unter Mono. An dessen WPF-Fenster endete der Versuch, Claude ist also noch nicht installiert. Mit Administratorrechten nimmt das Setup den Weg über MSIX, der braucht kein .NET (Abschnitt 20).
+
+## 22. At the very end: Easter eggs (Mini, 2 January 2027)
+
+Some day there shall be Easter eggs in NyuOS, also with Nyu herself. Comes after everything else, holds nothing up.
+
+- **Only for those who look:** never by chance, never in a message, a warning, the setup or while somebody works, presents or plays. Nothing hints at it
+- **Harmless:** they change no files and no settings, collect nothing, need no network, and are gone with Esc. No hidden program code, everything is open in the repository like the rest
+- **Small and light:** nothing runs in the background for them, nothing slows the start down
+- **Companies** can switch them off. NyuOS stays a serious system
+- **Finished, not half done:** own drawings, movements with a curve, sounds quiet and only if sound is on. Also without movement for those who switched that off
+
+**First ideas, none decided:** Nyu walks along the bar and lies down on a window after clicking the logo in "About this system" several times. She falls asleep on the clock late at night, if you looked for her. A hidden word in the search or the console brings her out. Every big version hides a new one.
+
+Which ones are built, and what Nyu looks like in them, Mini decides with a mockup first.
