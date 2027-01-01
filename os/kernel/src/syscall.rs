@@ -793,12 +793,13 @@ impl Call<'_> {
             }
             NtQuerySecurityObject => {
                 let [handle, parts, buffer, length, needed] = self.arguments()?;
-                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_)).then_some(object))? {
+                let rights = match self.get(handle, READ_CONTROL, |object| matches!(object, Object::File(_) | Object::Pipe(_) | Object::Station(_) | Object::Desk(_) | Object::Token(_) | Object::Process(_)).then_some(object))? {
                     Object::Pipe(end) => end.rights()?,
                     Object::File(file) => file.rights()?,
                     Object::Station(station) => station.rights(),
                     Object::Desk(desk) => desk.rights(),
                     Object::Token(token) => security::Descriptor::clone(&token.guard()),
+                    Object::Process(process) => security::Descriptor::clone(&process.guard()),
                     _ => return Err(Status::OBJECT_TYPE_MISMATCH),
                 }.bytes(parts as u32);
                 write(needed, rights.len() as u32)?;
@@ -835,13 +836,16 @@ impl Call<'_> {
                 if parts & DACL_SECURITY_INFORMATION != 0 {
                     access |= WRITE_DAC;
                 }
-                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_)).then_some(object))?;
+                let object = self.get(handle, access, |object| matches!(object, Object::File(_) | Object::Token(_) | Object::Process(_)).then_some(object))?;
                 check_memory()?;
                 let file = match object {
                     Object::File(file) => file,
                     // Den Besitzer zu wechseln ginge noch nicht ehrlich, die Zugriffsliste schon.
                     Object::Token(token) if parts == DACL_SECURITY_INFORMATION => {
                         return token.set_guard(descriptor).and(DONE);
+                    }
+                    Object::Process(process) if parts == DACL_SECURITY_INFORMATION => {
+                        return process.set_guard(descriptor).and(DONE);
                     }
                     _ => return Err(Status::NOT_SUPPORTED),
                 };
@@ -900,7 +904,6 @@ impl Call<'_> {
                     queue: self.thread.messages.clone(), program: self.process().program.clone(), desk,
                     starter: self.process().parent, level: self.process().token.level() };
                 let window = desktop::create(owner, parent as u32, title, frame, style as u32, name)?;
-                self.process().unseen.store(false, Relaxed);
                 if let Err(status) = write(target, window) {
                     desktop::destroy(self.thread.id, self.process().id, window)?;
                     return Err(status);
@@ -1362,6 +1365,7 @@ impl Call<'_> {
                 let only = |known: u32| if action & !0xff & !known == 0 { Ok(()) } else { Err(Status::INVALID_PARAMETER) };
                 match action & 0xff {
                     NOTIFY_SHOW => {
+                        self.process().program.sight.show();
                         only(NOTIFY_MODERN | NOTIFY_NOW | NOTIFY_SILENT)?;
                         if self.process().token.is_confined() {
                             return Err(Status::ACCESS_DENIED);
@@ -1400,6 +1404,7 @@ impl Call<'_> {
                 let own = self.process().id;
                 match action {
                     TRAY_SET => {
+                        self.process().program.sight.show();
                         if flags & !TRAY_KNOWN != 0 || !matches!(flags >> TRAY_VERSION & 7, 0 | 3 | 4) {
                             return Err(Status::INVALID_PARAMETER);
                         }
@@ -3661,11 +3666,11 @@ impl Call<'_> {
             session: if is_console && !apart { self.process().session } else { process::new_session() },
             tab: if service.is_some() { None } else { self.process().tab.clone() },
             chosen: !apart && desktop::start::is_opener(&self.process().program.path),
+            family: if apart { None } else { self.process().program.sight.family.clone() },
         }).inspect_err(|status| {
             // Das Programm, das es starten wollte, zeigt oft nur, dass es nicht ging.
             crate::println!("{} startet nicht: {} (0x{:08x})", String::from_utf16_lossy(image), status.text(), status.0);
         })?;
-        self.process().unseen.store(false, Relaxed);
         let process = &thread.process;
         let give = || {
             jobs.iter().try_for_each(|job| job.enter(process))?;
@@ -5498,8 +5503,11 @@ impl Call<'_> {
             &buffer[..start + length]
         } else {
             let text = read_text(name, buffer)?;
+            // Die eigene Sitzung trägt die Nummer des Kontos am Schreibtisch, als die erste zählt sie auch.
+            let session = |number: u32| SESSION_NAMES.map(|[front, back]| alloc::format!("{front}{number}{back}"));
+            let starts = [String::from(SHARED_NAMES)].into_iter().chain(session(1)).chain(session(self.process().program.seat));
             let begins = |start: &str| text.iter().map(|&c| u32::from(c)).chain([u32::from(SEPARATOR)]).zip(start.bytes()).filter(|&(c, wanted)| c == wanted.into()).count() == start.len();
-            let start = [SHARED_NAMES].into_iter().chain(SESSION_NAMES).find(|start| begins(start)).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+            let start = { starts }.find(|start| begins(start)).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
             // `\BaseNamedObjects` geht auch ohne Strich am Ende.
             &text[start.len().min(text.len())..]
         };

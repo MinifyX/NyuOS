@@ -712,7 +712,8 @@ pub const OBJ_OPENIF: u32 = 0x80;
 /// Ordner der Namen, unter denen sich Programme Ereignisse, Semaphoren und Mutexe teilen
 pub const SHARED_NAMES: &str = r"\BaseNamedObjects\";
 /// So heißt er auch, nach der Sitzung gefragt. Es gibt nur eine.
-pub const SESSION_NAMES: [&str; 2] = [r"\Sessions\1\BaseNamedObjects\", r"\Sessions\BNOLINKS\1\"];
+/// Dazwischen steht die Nummer der Sitzung.
+pub const SESSION_NAMES: [[&str; 2]; 2] = [[r"\Sessions\", r"\BaseNamedObjects\"], [r"\Sessions\BNOLINKS\", r"\"]];
 /// Bibliotheken des Systems als abbildbare Dateien, auch für Programme, die in dessen Ordner nicht sehen dürfen
 pub const KNOWN_LIBRARIES: &str = "\\KnownDlls\\";
 pub const THREAD_CREATE_SUSPENDED: u32 = 1;
