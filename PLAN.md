@@ -2999,6 +2999,28 @@ Both off until switched on: „soll aber optional einschaltbar sein“. Nothing 
 
 **Live captions for everything that makes a sound: very late, perhaps** (Mini: „ganz, ganz spät vielleicht“). Only on the PC itself, translation if wanted. Stays behind everything else.
 
+### NyuOS on the TV, themes and power profiles (Mini, 2 January 2027)
+
+Mini wants all of them built in. Nothing is built yet, apart from exporting wallpapers (WP1).
+
+**NyuOS on the TV:** a surface for the big screen that only needs a controller: games and programs as large tiles, music, pictures and videos, search with an on-screen keyboard, sound, network, sleep and switching off. It starts by shortcut, from the control center, or by itself once a controller is connected, if you want that. One button leads back to the desktop, open windows stay as they are. It uses the same programs and settings, it is no second system. Games from different launchers appear in one list. On a handheld it can be the start screen.
+
+**Themes:** colors, accent, wallpaper with its times of day, sounds, mouse pointer and icons for folders and our own programs in one file, applied with one click and undone with one click. Every part can be left out. A preview shows it before anything changes. **A theme contains only data, never programs or scripts,** and is checked like any other file from outside. Readability is checked too: text keeps its contrast. Animated wallpapers follow WP2 to WP4 and rest in games, on battery and while a window covers them. Sharing comes as a list on nyuos.de, off at first like all content from others, and first needs rules for copyright and for reporting. Icons and names of other programs stay as they are.
+
+**Power profiles:** Quiet, Balanced and Full power, as a tile in the control center. Balanced is the usual one. NyuOS switches by itself, for example quiet on battery and at night, full power for a game or while exporting a video, and says which one is active and why. Your own choice goes first until you take it back. This works with the processor's own steps (Intel Speed Shift, AMD CPPC). **Fan, voltage and overclocking stay untouched.** The game mode decides who gets the time, the profile decides how fast the processor runs.
+
+| No. | Step | Depends on |
+|---|---|---|
+| EP1 | Clickable mockup of all three | nothing |
+| EP2 | Read what the processor can do, set the three profiles, tile in the control center. Measure speed and consumption | a real PC, a VM does not show it |
+| EP3 | Switch by itself | EP2, game mode (S2) for games |
+| TH1 | Theme as one file: colors, wallpaper, sounds, pointer, with preview and undo | WP1 |
+| TH2 | Icons for folders and our own programs | TH1 |
+| TH3 | Share and find themes | TH1, rules against abuse, Mini decides about the way |
+| TV1 | Use NyuOS with a controller | controllers (SP1 to SP4) |
+| TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
+| TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
+
 ### Clips: keep the last minutes (Mini, 2 January 2027)
 
 Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
@@ -4849,6 +4871,7 @@ Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2
 - **Von Linux:** übers Netz mit einem Helfer oder von der Platte. Dafür liest NyuOS ext4, später Btrfs, verschlüsselte Platten (LUKS) mit dem Kennwort.
 - **Vom Chromebook:** Dort läuft kein eigenes Programm, darum übernimmt der Browser: Seite im Heimnetz öffnen, Ordner auswählen, hochladen. USB-Stick und Google Drive gehen auch. Die Platte selbst ist fest verschlüsselt und lässt sich nicht auslesen. Lesezeichen und Kennwörter kommen über einen Export aus Chrome.
 - **Von einem anderen NyuOS:** alles, auch Einstellungen, Programme und Kennwörter.
+- **Confirmed again by Mini on 2 January 2027:** files, settings and installed programs from Windows, to make the change easy. Most programs are installed anew, with their settings brought along, because copying a program folder alone rarely works
 - **Übersicht vor dem Start:** Eine Tabelle zeigt, was von welchem System von selbst mitkommt, was neu geladen wird und wo es nur Ersatz gibt. Entwurf `umzug.png` in NyuOS-Design.
 - **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so gebaut am 30.12.2026.
 - **Eigene Adresse je Rechner (Mini, 29.12.2026):** Beim Einrichten und beim Umzug ist ein PC nie einfach `nyuos.local`, sonst stören sich mehrere gleichzeitig. Jeder bekommt von selbst einen zufälligen Namen wie `roter-fuchs.local`, vorher fragt NyuOS im Netz nach, ob ihn schon jemand hat. Darunter steht die IP-Adresse als Ausweg. Sobald der PC einen Namen hat, gilt der, bei doppeltem Namen mit einer Zahl dahinter.
