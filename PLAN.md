@@ -2,7 +2,7 @@
 
 Wo die Arbeit gerade steht, sagt [UEBERGABE.md](UEBERGABE.md).
 
-Stand: 23.12.2026 · Phase: Etappe 5 (Netzwerk und erste Programme), Etappe 4 ist fertig (Code in `os/`)
+Status: 1 January 2027 · Stages 1 to 5 are done, 6 to 9 are under way at the same time (code in `os/`)
 
 ## 1. Ziel
 
@@ -148,7 +148,7 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | 2 ✓ | Grundsystem | Speicher, Prozesse, Threads und Dateisystem laufen |
 | 3 ✓ | Erste `.exe` | Eine einfache, unveränderte 64-Bit-Konsolen-`.exe` läuft |
 | 4 ✓ | Fenster | Ein Windows-Fenster reagiert auf Maus und Tastatur |
-| 5 | Netzwerk und erste Programme | Netzwerk arbeitet vollständig im Hintergrund, Notepad++, 7-Zip und PuTTY sind benutzbar |
+| 5 ✓ | Netzwerk und erste Programme | Netzwerk arbeitet vollständig im Hintergrund, Notepad++, 7-Zip und PuTTY sind benutzbar |
 | 6 | Alltag | Mehrere Benutzer können sich anmelden, Systemmonitor und Dateimanager sind da, Installer und 32-Bit-Programme laufen, VLC spielt einen Film mit Ton, Drucken, WLAN und Bluetooth gehen |
 | 7 | Werkzeuge für Entwickler | Git, Python und Node.js laufen in der Eingabezeile |
 | 8 | Echte Hardware | NyuOS ist auf dem Referenz-PC installiert, behält alles nach dem Neustart und aktualisiert sich. Der Kernel ist einzeln erhältlich |
@@ -156,6 +156,15 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | 10 | 3D-Grafik | Ein DirectX-11-Programm läuft über DXVK auf echter GPU |
 | 11 | Linux-Schicht | Einfache Linux-Programme laufen |
 | 12 | Ausbau | Mehr Hardware, eigenes DirectX, macOS-Experimente |
+
+**Status on 1 January 2027.** The stages no longer run one after the other. What is next is decided by the list of big gaps and the order of steps, not by these numbers. nyuos.de no longer shows them (Mini: „vielleicht gar nicht "weg in 12 etappen" sondern anders anzeigen? Einfach was jetzt schon geht und was noch kommt aber übersichtlich dargestellt?“). It shows topics instead, from `STATE` in `web/gestaltung.py`, which changes with every merge that moves something from "still to come" to "works now".
+
+- **5 is done.** Small leftovers of RichEdit and `comctl32` stay open as step 5.3
+- **6 is under way:** accounts, file manager, system monitor, 32-bit programs, sound and printing to PDF are there. Missing: reliable installers, a film in VLC, real printers, Wi-Fi and Bluetooth
+- **7 is under way:** Git and Node.js start on a branch. Python is untested
+- **8 is under way:** the kernel is available on its own. Installing on a real PC and updating are missing
+- **9 is under way:** six browsers show pages and videos. Missing: smooth everyday use, VS Code and Discord
+- **10 to 12** have not begun
 
 - **Android-Apps (Frage vom 28.12.2026):** machbar, aber erst nach der Linux-Schicht. Apps brauchen Linux-Aufrufe, Binder und die ganze Android-Laufzeit darüber. Die Schicht selbst läuft bei uns im Kernel, wie die für Windows.
 
@@ -322,9 +331,9 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 **Learning from similar projects (Mini, 1 January 2027: „gibts eigentlich auch aktuell ähnliche projekte wie nyuos? Können wir von denen etwas lernen?“).** So far this is based on reports, nothing was tried.
 
 - **Lavapipe** (part of Mesa) is Vulkan without a graphics card, and [Redox OS already runs it](https://phoronix.com/news/redox-os-february). Together with DXVK it could bring Direct3D 9 and 11 to PCs and virtual machines without a usable card. To be tried before L5 is built by hand: does it run here, how fast is it, how large is it, and what do the licenses ask for
-- **[LiberNT](https://phoronix.com/news/LiberNT)**, a fork of ReactOS, aims at Windows 11 programs like we do. Compare its list of working programs with ours
-- **[nanokrnl](https://msuiche.com/posts/nanokrnl-windows-console-tools/index.md)** boots in a browser tab. A NyuOS to try out on nyuos.de would be a strong demo. Later, and only if it is fast enough
-- **ReactOS and Wine** stay our yardstick through their tests. **[Asterinas](https://phoronix.com/news/Asterinas-0.19-Released)** keeps the unsafe part of its kernel small, which is worth a look for step 8.1
+- **[LiberNT](https://phoronix.com/news/LiberNT)**, a fork of ReactOS, aims at Windows 11 programs like we do. Looked at on 1 January 2027: it has no list of working programs. According to press tests Chrome, Firefox, Steam and Prism Launcher start there, very slowly, and Minecraft manages about one picture per minute without a graphics card. It gets Direct3D 10 to 12, OpenGL and Vulkan from Mesa in software (llvmpipe, Lavapipe), which speaks for trying the same. Its code is GPL 3, so we take none of it. Steam and Prism Launcher are good test programs for us too
+- **[nanokrnl](https://msuiche.com/posts/nanokrnl-windows-console-tools/index.md)** boots in a browser tab. **A NyuOS to try out on nyuos.de** (Mini: „ja das finde ich super geil“). The whole PC is emulated in the browser for that, which costs a lot of speed. First measure how long starting and one click take, and how much has to be downloaded. It starts only on a click, never on its own
+- **ReactOS and Wine** stay our yardstick through their tests. **[Asterinas](https://phoronix.com/news/Asterinas-0.19-Released)** keeps the unsafe part of its kernel small. So do we: count the lines in `unsafe` of the kernel, write the number down with every release, and it should only go down
 
 **Das Repo wird englisch (Mini, 1.1.2027: „Das repo sollte am besten auf englisch sein“).** So finden sich mehr Leute zurecht, die mithelfen wollen.
 

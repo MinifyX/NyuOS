@@ -167,6 +167,10 @@ def build():
         page = content[name].decode()
         assert page.count("<!-- REST -->") == 1, f"Platz für die Kärtchen fehlt in {name}"
         content[name] = page.replace("<!-- REST -->", gestaltung.rest(english)).encode()
+    for at, name in enumerate(("index.html", "en/index.html", "was-laeuft/index.html", "en/what-works/index.html")):
+        page = content[name].decode()
+        assert page.count("<!-- STAND -->") == 1, f"Platz für die Übersicht fehlt in {name}"
+        content[name] = page.replace("<!-- STAND -->", gestaltung.state(at % 2)).encode()
     for english, name in enumerate(("downloads/index.html", "en/downloads/index.html")):
         page = content[name].decode()
         assert page.count("<!-- EINZELN -->") == 1, f"Platz für die Klänge fehlt in {name}"

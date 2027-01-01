@@ -121,6 +121,34 @@ def rest(english):
         for name, color, *words in REST) + "</ul>"
 
 
+# What works and what comes, by topic. A "!" in front: nothing works there yet. The home page and "What works" both show it, in German and English.
+STATE = [
+    ("PROMPT", "4f6bd8", "Programme", "Notepad++, 7-Zip und PuTTY, unverändert, mit 64 und 32 Bit", "Git, VS Code und VLC, danach Office. Später auch Linux-Programme",
+     "Programs", "Notepad++, 7-Zip and PuTTY, unmodified, 64-bit and 32-bit", "Git, VS Code and VLC, then Office. Linux programs later"),
+    ("GLOBE", "2f8fe0", "Internet", "Firefox, Chrome und vier weitere Browser zeigen Seiten und spielen Videos mit Ton", "Browser, die im Alltag nie hängen bleiben, und mehr Videoformate",
+     "Internet", "Firefox, Chrome and four more browsers show pages and play videos with sound", "Browsers that never get stuck, and more video formats"),
+    ("SCREEN", "8a5ce6", "Oberfläche", "Fenster, Startmenü, Suche, Mitteilungen, hell und dunkel, mehrere Bildschirme", "Mehr Sprachen, zuerst Englisch, Französisch, Spanisch, Portugiesisch, Japanisch und Chinesisch",
+     "Interface", "Windows, start menu, search, notifications, light and dark, several screens", "More languages, starting with English, French, Spanish, Portuguese, Japanese and Chinese"),
+    ("DIRECTORY", "e58a2b", "Eigene Apps", "Dateien, Editor, Rechner, Fotos, Musik, Malen, Uhr und einige mehr", "Mail, Kontakte, Nachrichten und eine App fürs Handy",
+     "Our own apps", "Files, editor, calculator, photos, music, painting, clock and a few more", "Mail, contacts, messages and an app for your phone"),
+    ("SHIELD", "1f9d76", "Schutz", "Eine Firewall, die erst fragt, eine Sandbox, und ein Schutz vor Programmen, die Dateien verschlüsseln", "Erkennen bekannter Schädlinge und Anmelden mit Finger oder Gesicht",
+     "Protection", "A firewall that asks first, a sandbox, and protection against programs that encrypt files", "Recognizing known malware, and signing in with finger or face"),
+    ("DRIVE", "1597a5", "Dein PC", "Läuft in einer virtuellen Maschine, mit Ton, Netzwerk, USB und Ordnern auf dem NAS", "Installieren auf echten PCs, WLAN, Bluetooth und echte Drucker",
+     "Your PC", "Runs in a virtual machine, with sound, network, USB and folders on a NAS", "Installing it on real PCs, Wi-Fi, Bluetooth and real printers"),
+    ("GAMEPAD", "e8628f", "Spiele", "!Dafür fehlt die 3D-Grafik", "3D-Grafik, Controller, und Anti-Cheat ohne Rootkit",
+     "Games", "!3D graphics are missing for that", "3D graphics, controllers, and anti-cheat without a rootkit"),
+]
+
+
+def state(english):
+    """The overview of what works and what comes"""
+    code = (CODE / "sign.rs").read_text("utf-8")
+    now, none, later = ("Works now", "Not yet", "Still to come") if english else ("Geht schon", "Noch nichts", "Kommt noch")
+    row = lambda name, color, *words: (f'<li style="--f:#{color}"><h3><i>{sign(name, code)}</i>{words[3 * english]}</h3>'
+        f'<div class="{"nichts" if words[3 * english + 1][0] == "!" else "geht"}"><b>{none if words[3 * english + 1][0] == "!" else now}</b><p>{words[3 * english + 1].lstrip("!")}</p></div><div class="kommt"><b>{later}</b><p>{words[3 * english + 2]}</p></div></li>')
+    return '<ul class="stand">' + "".join(row(*one) for one in STATE) + "</ul>"
+
+
 def tones():
     """Hell, kurz vor und kurz nach dem Wechsel der Schrift, Nacht, je Farbe"""
     first = {name: int(value, 16) for name, value in re.findall(r"pub const (\w+): Color = 0x([0-9a-f]{6});", (CODE / "theme.rs").read_text("utf-8"))}

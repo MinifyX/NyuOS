@@ -2,7 +2,7 @@
 // Läuft vor dem ersten Bild: Wer die Seite frisch öffnet, bekommt den Vorspann. Neu laden, zurückgehen oder von einer
 // Unterseite kommen zeigt ihn nicht noch einmal. Gespeichert wird nur nach einem Ja im Dialog, siehe seite.js.
 // Alte Adressen aus der Zeit, als alles auf einer Seite stand
-const moved = { "#stand": "/was-laeuft/", "#weg": "/was-laeuft/#weg", "#laden": "/downloads/", "#fragen": "/fragen/" }[location.hash];
+const moved = { "#stand": "/was-laeuft/", "#weg": "/was-laeuft/", "#laden": "/downloads/", "#fragen": "/fragen/" }[location.hash];
 if (moved) location.replace(moved);
 try {
   // Eine frühere Fassung hat ungefragt eine 1 gespeichert. Das war keine Einwilligung und kommt weg.
