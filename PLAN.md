@@ -1083,6 +1083,7 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
+- **Folder sizes in the list (Mini, 2 January 2027, after "Better file sizes in Explorer details" for Windhawk):** the column "Größe" in "Dateien" also shows the size of folders, counted in the background without slowing the list down, and sorts by it. Units can be read at a glance already; the exact names KiB/MiB/GiB become a choice. Not counted by itself on network drives. Links are not followed, and where a folder may not be read it says "at least". On by itself, can be switched off. Needs nothing else, comes with the extras after the big gaps
 - **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
 - **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
 - **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
@@ -1729,7 +1730,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
 - **„Meintest du …?“ in der Konsole (gebaut am 31.12.2026):** Bei einem Tippfehler nennt sie den ähnlichsten Befehl, Enter nimmt ihn, die Tabulatortaste holt ihn zum Nachbessern in die Zeile. Befehle, die löschen oder überschreiben, nennt sie nur
 - **Befehl nicht gefunden:** Steckt er in einem Paket, bietet die Konsole an, es mit NyuPack zu installieren. Gesucht wird in der Liste auf dem PC, das Getippte geht nirgendwohin
 - **Streamer-Modus:** Sobald man live geht oder aufnimmt, bleiben Mitteilungen still, und Fenster, die man als privat markiert, sehen Zuschauer nicht. NyuOS erkennt es an OBS und an Programmen, die den Bildschirm aufnehmen, einschalten geht auch von Hand. Im Kontrollzentrum steht, dass er an ist. Entwurf liegt seit dem 31.12.2026 im Design-Repo (`entwuerfe/2026-12-31/streamer-modus.png`, klickbar daneben), noch nicht freigegeben
-- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b
+- **System-Schnappschüsse:** NyuOS merkt sich vor jedem Update und vor größeren Installationen den Stand des Systems. Geht danach etwas nicht, führt ein Klick zurück, auch aus dem Rettungssystem (Abschnitt 17). Eigene Dateien bleiben, wie sie sind. Alte Stände räumt es selbst weg. Braucht Btrfs aus 8.2b. **Confirmed by Mini on 2 January 2027 („machen bitte“):** also by hand with one click, and as a timeline in the settings that says for each point why it was made and which programs came or changed since then. Going back shows first what will change, and makes a new point itself, so going back can be undone too. Order: first after 8.2b before installing a program, then by hand and with the timeline, with 8.3 also before updates and from the rescue system
 - **Bildgröße ändern (Mini, 30.12.2026: „ganz wichtig“, gebaut am 31.12.2026):** Rechtsklick auf ein Bild oder viele in „Dateien“. Feste Größen wie Klein, Mittel und Groß, eigene in Pixeln, Prozent oder Zentimetern, einpassen, füllen oder strecken. Dazu Format und Qualität mit der geschätzten Dateigröße. Ab Werk entsteht eine Kopie, das Original bleibt. Aufnahmedaten bleiben oder kommen auf Wunsch weg. Offen: dieselbe Rechnung in „Malen“ und „Fotos“, WebP und TIFF schreiben, bewegte GIFs
 - **Hochskalieren (Mini, 30.12.2026, „Scharf“ und „Pixelbild“ gebaut am 31.12.2026):** im selben Fenster, 2-, 3- oder 4-fach, mit Vorher und Nachher zum Schieben. Offen ist das KI-Modell. Drei Wege:
   - **Scharf** ist ab Werk gewählt und kommt ohne KI aus: ein gutes Rechenverfahren, das Kanten glatt hält. Geht auf jedem PC
@@ -2912,6 +2913,176 @@ Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach
 - **Honest limits:** films with copy protection will probably stay black on the TV. "Any device" is the goal, and every model that was really tried goes into a list
 - **Testing:** needs real devices. Which ones Mini has is still open
 
+### Watch what a program asks for (Mini, 2 January 2027: „Ja rein da“)
+
+A recorder for system calls as a real tool in the Admin Center. It shows live what a Windows program wants from NyuOS and where it gets stuck. We need the same when programs do not start: it found the faults of Git Bash. Nothing is built for users yet, only a temporary log for our own trials.
+
+- **Simple view first:** a sentence instead of numbers, such as "waits for a file that does not exist" or "asks for a function NyuOS does not have yet". The full list with calls, arguments, results and duration is under "Show more"
+- **Start and filter:** from the message when a program closes by itself, by right-click on a program, or for a running one. Filter by files, registry, network, errors only, and what takes long
+- **Report for everybody:** one click makes a file for a compatibility report: program, version, what is missing, where it stopped. User names, folders, window titles and addresses are replaced, contents and keystrokes are never in it. You see everything before it is saved. NyuOS sends nothing by itself
+- **Protection:** only your own programs, those of others and services only as administrator. Protected programs and password fields are left out. A program can tell that it is being recorded, we do not hide it
+- **Speed:** costs nothing while it is off apart from one check. While it runs, the program gets slower, the window says so. Measure both
+
+| No. | Step | Depends on |
+|---|---|---|
+| SR1 | Clickable mockup | nothing |
+| SR2 | Recorder in the kernel with its own buffer, one program at a time, attack tests | nothing |
+| SR3 | Window in the Admin Center, filter, sentences for the most common cases | SR2 |
+| SR4 | Report without private data, entry in the message about a closed program | SR3 |
+
+### A sandbox for every program, as a choice (Mini, 2 January 2027)
+
+Mini wants it optional: „Ich glaube, wenn wir die Sandbox optional machen würden, dann würde es besser“. Many older Windows programs do not expect to be locked in and break. Nothing of it is built. The basis is there: AppContainer with its own identity, folders and network rules (9.1).
+
+- **Off at first, one switch per program.** On the page of a program in the settings, by right-click, and as a choice when installing. Apps that always run locked in on Windows too (UWP) and browsers with a sandbox of their own keep theirs
+- **Overview for all programs, with or without the sandbox:** which files, camera, microphone and network each one is using now, and what it used lately. This stays on the PC
+- **Locked in means:** own folder for its data, other folders only after asking, camera, microphone and network one by one
+- **When a program breaks because of it,** the message says so and offers to allow just what was missing, or to switch the sandbox off
+- **Speed:** rights are already checked whenever a file is opened, so calculating and graphics should hardly change. Programs that open very many small files could get slower. Not measured yet, measure before promising anything
+
+| No. | Step | Depends on |
+|---|---|---|
+| SB1 | Clickable mockup: switch, questions, overview | nothing |
+| SB2 | Overview of who uses what | the question for the microphone exists, files and camera have to be recorded |
+| SB3 | Switch for programs, own folder, questions for folders | AppContainer (9.1) |
+| SB4 | Hint when something fails because of it, choice when installing | SB3 |
+
+### Compatibility profiles for programs (Mini, 2 January 2027: „kann man reinmachen auf jeden Fall“)
+
+NyuOS remembers what a Windows program needs in order to run and applies it at the next start by itself. Nothing is built.
+
+- **What a profile can hold:** the Windows version the program is told, scaling, drawing with or without the graphics card, how many processor cores it sees, arguments for the start, and whether the optional sandbox is off for it
+- **By itself:** if a program closes right after the start, the message offers to try a suitable profile. If it works then, NyuOS keeps it. Every change is listed on the page of the program and can be undone one by one
+- **Profiles for known programs** come signed with updates. They name the program by file and maker, not by its name alone. What you set yourself goes first, and nothing about your programs is sent anywhere
+- **The real fix goes first.** A profile is for what is peculiar to one program. A missing function of NyuOS is built, not hidden behind a profile. Each profile of ours says why it exists, and goes once it is no longer needed
+- **Never:** switching off protection without asking, telling a game that it runs on Windows when it checks for cheating, or getting around a licence check
+
+| No. | Step | Depends on |
+|---|---|---|
+| KP1 | Clickable mockup: page of a program, offer in the message | nothing |
+| KP2 | Store profiles per program and apply them at the start | nothing |
+| KP3 | Offer one after a failed start, keep what works | KP2, goes well with the recorder (SR2) |
+| KP4 | Signed list for known programs | signed updates (8.3) |
+
+### App catalog: what runs on NyuOS (Mini, 2 January 2027: „super geil“)
+
+Mini: „Das könnte man natürlich auch auf der Webseite dann anzeigen in einer eigenen Seite mit App-Katalog. Wie dieses Proton DB quasi.“ A list of Windows programs with an honest answer to whether they run, in the system and on a page of its own on nyuos.de. Nothing is built.
+
+- **Each program shows** a picture from NyuOS, the version tried, the version of NyuOS, the date, what works, what does not, and the hardware if it matters
+- **Four levels in plain words:** runs well, runs with limits, starts only, does not run yet. Never tried is a level of its own. The level comes from the newest reports, an old "runs" gets a hint after big updates
+- **First our own results.** Only what we have really tried and seen, starting with the program list in this plan. No page full of empty entries
+- **Then reports by everybody:** from the system with one click, together with the report of the recorder (SR4) if wanted. You see everything before it is sent, no name and no account of NyuOS needed for reading. How to stop spam and made-up reports has to be settled first. A start without a server of our own: reports come in as files through GitHub, somebody looks at them, the page is built from them
+- **In the system:** the level stands next to a program in the search and when installing, with the profile that helps (KP). The list is downloaded as a whole, so nobody learns what you look up
+- **No downloads of other people's programs,** only a link to the maker. Names and logos only to say which program is meant
+
+| No. | Step | Depends on |
+|---|---|---|
+| AK1 | Clickable mockup for the website and the system | nothing |
+| AK2 | Data file in the repository and a page on nyuos.de in all languages of the site, with our own results | nothing |
+| AK3 | Level in the search and when installing | AK2 |
+| AK4 | Reports by others, rules against abuse, privacy notice | SR4, Mini decides about the way |
+
+### Restore the session, and numbers over the game (Mini, 2 January 2027)
+
+Both off until switched on: „soll aber optional einschaltbar sein“. Nothing is built.
+
+**Restore the session:** after a restart, windows and programs open again where they were: same place, same desktop, same folder or document. Our own programs also bring back unsaved text. Windows programs get what they register for it themselves (`RegisterApplicationRestart`), otherwise they are only started again, and NyuOS says so. Private windows, programs running as administrator and programs that closed by themselves right before are left out. Single programs can be excluded.
+
+**Numbers over the game:** frames per second, the slowest one percent, load of processor and graphics card, memory and temperatures, small in a corner, with a shortcut. What to show and where can be chosen. NyuOS draws it itself and puts no code into the game, so it must not look like cheating. Before a protected game starts, NyuOS says what the protection thinks of overlays. A value we cannot read is missing instead of guessed.
+
+| No. | Step | Depends on |
+|---|---|---|
+| SW1 | Clickable mockup for both | nothing |
+| SW2 | Restore our own programs, place and desktop of all windows | nothing |
+| SW3 | Windows programs that register for it | SW2 |
+| LO1 | Frames, processor and memory over a game | a game that runs |
+| LO2 | Graphics card and temperatures | NV1 for Nvidia, reading the sensors of the processor |
+
+**Live captions for everything that makes a sound: very late, perhaps** (Mini: „ganz, ganz spät vielleicht“). Only on the PC itself, translation if wanted. Stays behind everything else.
+
+### NyuOS on the TV, themes and power profiles (Mini, 2 January 2027)
+
+Mini wants all of them built in. Nothing is built yet, apart from exporting wallpapers (WP1).
+
+**NyuOS on the TV:** a surface for the big screen that only needs a controller: games and programs as large tiles, music, pictures and videos, search with an on-screen keyboard, sound, network, sleep and switching off. It starts by shortcut, from the control center, or by itself once a controller is connected, if you want that. One button leads back to the desktop, open windows stay as they are. It uses the same programs and settings, it is no second system. Games from different launchers appear in one list. On a handheld it can be the start screen.
+
+**Themes:** colors, accent, wallpaper with its times of day, sounds, mouse pointer and icons for folders and our own programs in one file, applied with one click and undone with one click. Every part can be left out. A preview shows it before anything changes. **A theme contains only data, never programs or scripts,** and is checked like any other file from outside. Readability is checked too: text keeps its contrast. Animated wallpapers follow WP2 to WP4 and rest in games, on battery and while a window covers them. Sharing comes as a list on nyuos.de, off at first like all content from others, and first needs rules for copyright and for reporting. Icons and names of other programs stay as they are.
+
+**Power profiles:** Quiet, Balanced and Full power, as a tile in the control center. Balanced is the usual one. NyuOS switches by itself, for example quiet on battery and at night, full power for a game or while exporting a video, and says which one is active and why. Your own choice goes first until you take it back. This works with the processor's own steps (Intel Speed Shift, AMD CPPC). **Fan, voltage and overclocking stay untouched.** The game mode decides who gets the time, the profile decides how fast the processor runs.
+
+| No. | Step | Depends on |
+|---|---|---|
+| EP1 | Clickable mockup of all three | nothing |
+| EP2 | Read what the processor can do, set the three profiles, tile in the control center. Measure speed and consumption | a real PC, a VM does not show it |
+| EP3 | Switch by itself | EP2, game mode (S2) for games |
+| TH1 | Theme as one file: colors, wallpaper, sounds, pointer, with preview and undo | WP1 |
+| TH2 | Icons for folders and our own programs | TH1 |
+| TH3 | Share and find themes | TH1, rules against abuse, Mini decides about the way |
+| TV1 | Use NyuOS with a controller | controllers (SP1 to SP4) |
+| TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
+| TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
+
+### Style the start menu yourself (Mini, 2 January 2027)
+
+Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswählen kann, wie das aussehen soll?“ The model is the Start Menu Styler for Windhawk. There a mod changes the menu of Windows from outside. NyuOS draws its own menu, so this becomes a normal setting that no update breaks. Nothing is built, apart from choosing how the menu opens.
+
+- **Presets, one click each:** as it is now (stays the usual one, the approved design), compact, only a search field, large tiles, two columns with programs and places, over the whole screen for touch. Names say what it looks like, no names of other systems
+- **Adjust every preset:** width and height, left, centered or at the start button, columns, size of the symbols, with or without names, what is shown (pinned, recently used, categories, all programs, profile, switching off) and in which order, rounding, transparency and blur, color from the accent or your own
+- **Your own symbol on the start button (Mini, 2 January 2027):** instead of the logo of NyuOS any other one: a few of ours, or your own picture (PNG, SVG, ICO). NyuOS makes it fit, keeps transparency, and shows it in the preview at real size on a light and a dark bar. Optionally in the accent color, and a different one for hovering and pressing. A picture is checked like any other file from outside. If it is missing or broken, the logo comes back, so the button never is empty. Per user, part of a theme. Signing in, starting up and "About this system" keep the logo
+- **Preview right away** in the settings on a small desktop, and back to the preset with one click. Every value can also be typed in
+- **Always usable:** search, all programs and switching off stay reachable in every preset. Text keeps its contrast, and the menu never gets larger than the screen
+- **Share:** part of a theme file (TH1). Only values, no code
+- **Our own presets:** the themes in the [collection for Windhawk](https://github.com/ramensoftware/windows-11-start-menu-styling-guide) state no licence on GitHub, so they serve as inspiration only and are not copied
+
+| No. | Step | Depends on |
+|---|---|---|
+| SA1 | Clickable mockup with all presets and the settings page | nothing |
+| SA2 | Position, size, columns and what is shown | nothing |
+| SA3 | The presets | SA2 |
+| SA5 | Your own symbol on the start button | nothing, can come first |
+| SA4 | Rounding, transparency, colors, sharing | SA3, TH1 |
+
+### Rainmeter skins as widgets (Mini, 2 January 2027)
+
+Mini asked whether others can make widgets and whether Rainmeter skins can run directly in NyuOS: „Aber können wir die ohne Windows-Plugins schon mal unterstützen?“ Yes. Nothing is built, and the widgets of our own (6.14) come first, because skins are shown in the same place.
+
+- **Why it works:** a skin is a text file with pictures and fonts. It [measures something](https://docs.rainmeter.net/manual/measures/) (processor, memory, network, time, drives) and [draws it](https://docs.rainmeter.net/manual/meters/) as text, picture, bar, line or shape. Since Rainmeter 5 many things that used to be plugins are part of it, so fewer skins need one
+- **Import:** open a `.rmskin` or a folder. NyuOS shows a preview, where the skin comes from, and what it cannot do here. Parts that do not work stay empty and are named, no made-up values
+- **Scripts:** many skins [use Lua](https://docs.rainmeter.net/manual/lua-scripting/) (LuaJIT 2.1, the language is that of Lua 5.1). They come second and run in a process of their own with few rights, without access to files outside the skin
+- **Ask first:** a skin can start programs, run commands, read the registry and fetch pages. Each of these is off until you allow it for this skin. Nothing of that happens while importing
+- **Plugins with a Windows library** are left out at first. A package can contain them, NyuOS says so and does not load them. Later perhaps in a process of their own, never in the desktop
+- **Our own code:** the format is rebuilt from the public description. Rainmeter itself is under the GPL-2.0. Before taking any code from it, check whether "or later" applies, as NyuOS is GPL-2.0-or-later. We ship no skins of others, each has its own licence
+- **Light:** rest when covered, in games and on battery, like the wallpapers
+
+**Widgets made by others for NyuOS itself** use the same protection: a description with pictures and data, and every right is asked for. The format is settled together with 6.14, so that it does not have to change afterwards.
+
+| No. | Step | Depends on |
+|---|---|---|
+| RM1 | Read skins and draw text, pictures, bars, lines, shapes; time, processor, memory, network, drives; clicks without starting programs | widgets on the desktop (6.14) |
+| RM2 | Import of `.rmskin` with preview and list of what is missing, settings per skin | RM1 |
+| RM3 | Lua, in a process of its own | RM1 |
+| RM4 | Web pages, music that is playing, starting programs, each after asking | RM2 |
+| RM5 | Plugins with a Windows library, only if many skins really need them | RM3, later |
+
+RM1 is done when ten popular skins without plugins look the same next to the original on Windows. Nobody has tried any yet.
+
+### Clips: keep the last minutes (Mini, 2 January 2027)
+
+Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
+
+- **Use:** one shortcut saves the last 30 seconds, others can be set up to 10 minutes. A small card offers to trim, save and copy. Clips are in "Videos", sorted by game or program
+- **Off until you switch it on.** Then either always, or only in games. The bar shows that it is running, one click stops it. Until you save, the picture stays in memory and is overwritten, nothing goes to the disk or the network
+- **Sound:** PC, microphone and voice chat as separate tracks, each can be switched off. The others in a voice chat do not know of it, so the chat is off at first, with a short hint
+- **Private stays private:** windows marked as private, the lock screen and password fields are black, as in streamer mode. Films with copy protection too
+- **Speed:** encoding on the processor costs frames in games. Therefore first at 1080p with 30 pictures, with a measured loss shown in the settings. 60 pictures and 4K need the encoder of the graphics card (L8)
+
+| No. | Step | Depends on |
+|---|---|---|
+| CL1 | Clickable mockup, together with "record video" in "Screenshot" | nothing |
+| CL2 | Record and trim video | a video encoder. VP8 is needed for ST2 anyway, H.264 follows what L4 decides |
+| CL3 | Buffer in memory, shortcut, card, separate sound tracks | CL2 |
+| CL4 | Automatically in games, encoder of the graphics card | game mode (S2), L8 |
+
 ### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
 
 Eine Begleiter-App: einmal koppeln, danach nutzt NyuOS das Handy und das Handy NyuOS. Sie führt zusammen, was bei „Teilen“, „Monitorfarben abgleichen“, „Handy als Kamera“, „Anmelden und Bestätigen“, der Fotos-App und Mello schon geplant ist. Entwurf: `uebergabe/entwuerfe/app.png`, am 26.12.2026 freigegeben. Gebaut ist nichts, selbst ausprobiert auch nicht.
@@ -4047,6 +4218,29 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
 
+#### Which update broke it? (Mini, 2 January 2027)
+
+Mini: updates sometimes break things, „dann weiß man aber nicht, welches Update jetzt genau das zerschossen hat“. Going back exists in this plan already. New is finding the culprit. Nothing is built.
+
+- **One log for all changes:** updates of system, drivers and programs, installations, changed settings and services, each with time, old and new version, and which files it replaced. It stands in the timeline of the snapshots and stays on the PC
+- **Linked with what went wrong:** crashes, programs that do not start, devices that went silent, failed starts and a slower start. "Since the update of … on Tuesday this program crashed four times, before that never." NyuOS says **suspicion** and why, and only says it is certain once it was tried
+- **"Something has been broken since…":** pick the program, device or start and a day. NyuOS lists what changed there, the likely ones first
+- **Find it by trying:** NyuOS goes back half of the changes, you say whether it works now, and so on. With 16 changes that takes about four rounds. Where it can check by itself (does it start, does the program open, does the device answer) it does so without asking. Your files are not touched, and at the end everything except the culprit is back
+- **Take back just this one:** a driver or program goes back to its earlier version where that is possible, and the faulty version is not offered again until a newer one exists. The system itself is one tested whole and goes back as a whole
+- **One after the other where it helps:** drivers and programs get a point of their own, so they can be told apart. Sending a report about it is always your choice
+
+**From the rescue system too:** the same list with suspicion, take back a single driver or update, or the whole state before it. It starts even when NyuOS does not, by itself after two failed starts, by key, or from a USB stick (section 17). Mini asked for that again on 2 January 2027.
+
+| No. | Step | Depends on |
+|---|---|---|
+| UF1 | Clickable mockup: log, suspicion, trying, rescue system | nothing |
+| UF2 | Log of all changes, linked with crashes and failed starts | can start before the updates, with installations |
+| UF3 | Take back single drivers and programs, do not offer the faulty one again | X2, X3 |
+| UF4 | Find it by trying | UF2, snapshots after 8.2b |
+| UF5 | All of it in the rescue system | 8.3 |
+
+UF4 is done when in a VM one faulty change among sixteen is found and only that one is gone afterwards, also when the system no longer starts because of it.
+
 #### Updates in Firmen (Wunsch vom 26.12.2026)
 
 Entwurf `updates-firma.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
@@ -4623,6 +4817,28 @@ Alles Sichtbare kommt vorher als Bild.
 
 ## 15. Installation: Auswahl der Zusatzfunktionen
 
+### Drivers are there before the installation (Mini, 2 January 2027)
+
+Mini knows it from Windows: no driver for the network or the drive on the stick, so the PC cannot be installed, and without a network the driver cannot be fetched. „dass im Voraus geprüft wird, welche Hardware verbaut ist, um dann dementsprechend die Treiber reinzuladen?“ Nothing of this is built.
+
+- **All drivers of NyuOS are on the stick.** They come with the system and not from the makers, drivers for Windows do not fit. So nothing that NyuOS supports can be missing during the installation. Firmware for WLAN and graphics belongs on the stick too, as far as its licence allows, otherwise the check says so beforehand
+- **Check before you start:** the page "Prüfen" of the setup lists drive, network, WLAN, graphics, sound, keyboard and touchpad: works, works with limits, not yet. It reads only the numbers of the devices and changes nothing. If no drive can be used, the setup stops there, before anything is written
+- **Check while still on Windows:** the helper that moves your data and makes the stick does the same check, with the same list. Then you know it before you restart. The stick can also be made for **another PC**: run the check there, take the result along as a file
+- **Newer drivers than the stick has:** the helper takes the latest signed ones along while there still is internet. During the setup they can also come from a second USB stick, or over the phone by USB tethering or a USB network adapter
+- **Drives behind Intel VMD or RST** are the usual reason why Windows finds no drive. NyuOS recognizes this case and names it. Until there is a driver for it, it explains which setting in the firmware is meant, and warns that an installed Windows may no longer start after changing it
+- **If a device is not supported yet,** NyuOS says which one, with its number, and offers to save this as a file for a report. Nothing is sent by itself
+- **Installing works without any network,** an account online is never needed
+
+| No. | Step | Depends on |
+|---|---|---|
+| TI1 | List of supported devices made from the drivers themselves, so it cannot be wrong | nothing |
+| TI2 | Check page in the setup, stop if no drive can be used | TI1, drivers for SSDs (8.2a) |
+| TI3 | The same check in the helper for Windows, stick for another PC | TI1, the helper |
+| TI4 | Signed driver packages on the stick and from a second one | X3 |
+| TI5 | Drives behind Intel VMD | 8.2a, a real PC with it |
+| TI6 | Network through the phone by USB | USB network devices |
+
+
 Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zusatzfunktionen sind nie vorausgewählt,** nur ein paar Apps, die fast jeder braucht. Wer nur auf „Weiter“ klickt, bekommt ein schlankes System. Einzige Ausnahme ist der Virenschutz, danach fragt eine eigene Seite (Abschnitt 19).
 
 | Funktion | Vorauswahl | Wenn nicht gewählt |
@@ -4745,6 +4961,7 @@ Gemeint ist: Auf einem neuen Rechner ist NyuOS frisch installiert. **Weg 1 und 2
 - **Von Linux:** übers Netz mit einem Helfer oder von der Platte. Dafür liest NyuOS ext4, später Btrfs, verschlüsselte Platten (LUKS) mit dem Kennwort.
 - **Vom Chromebook:** Dort läuft kein eigenes Programm, darum übernimmt der Browser: Seite im Heimnetz öffnen, Ordner auswählen, hochladen. USB-Stick und Google Drive gehen auch. Die Platte selbst ist fest verschlüsselt und lässt sich nicht auslesen. Lesezeichen und Kennwörter kommen über einen Export aus Chrome.
 - **Von einem anderen NyuOS:** alles, auch Einstellungen, Programme und Kennwörter.
+- **Confirmed again by Mini on 2 January 2027:** files, settings and installed programs from Windows, to make the change easy. Most programs are installed anew, with their settings brought along, because copying a program folder alone rarely works
 - **Übersicht vor dem Start:** Eine Tabelle zeigt, was von welchem System von selbst mitkommt, was neu geladen wird und wo es nur Ersatz gibt. Entwurf `umzug.png` in NyuOS-Design.
 - **Name des PCs bei der Einrichtung (Mini, 29.12.2026):** „Wie soll dein PC heißen?“ mit einem Eingabefeld und Vorschlägen. Ein angeklickter Vorschlag fliegt ins Feld und lässt sich dort ändern. Entwurf `pc-name-ausprobieren.html` in NyuOS-Design, genau so gebaut am 30.12.2026.
 - **Eigene Adresse je Rechner (Mini, 29.12.2026):** Beim Einrichten und beim Umzug ist ein PC nie einfach `nyuos.local`, sonst stören sich mehrere gleichzeitig. Jeder bekommt von selbst einen zufälligen Namen wie `roter-fuchs.local`, vorher fragt NyuOS im Netz nach, ob ihn schon jemand hat. Darunter steht die IP-Adresse als Ausweg. Sobald der PC einen Namen hat, gilt der, bei doppeltem Namen mit einer Zahl dahinter.
@@ -5717,6 +5934,7 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 |---|---|
 | Start reparieren | Startdateien, UEFI-Eintrag, Partitionstabelle und Dateisystem prüfen und richten, mit Bericht, was es war |
 | Vorige Fassung | das letzte Update zurücknehmen |
+| Changes and suspicion | see what changed last, take back a single driver or update (UF5) |
 | Wiederherstellungspunkte | System und Einstellungen auf einen früheren Stand, eigene Dateien bleiben |
 | Zurücksetzen | NyuOS neu aufsetzen, wahlweise mit eigenen Dateien oder ohne, aus der Partition oder frisch aus dem Netz |
 | Sicherung zurückspielen | den ganzen PC von NAS, Festplatte oder Server (Z2, Abschnitt 12, „Sicherung“) |
