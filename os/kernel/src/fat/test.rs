@@ -285,8 +285,9 @@ fn power_failures(empty: &[u8], seed: u64) -> usize {
         let (before, paths) = touched.unwrap_or_else(|| (model.clone(), PLACES.map(String::from).into()));
         let after = mount(&image(&volume));
         let found = check(&after);
+        // Not even in the middle of a rename: mounting finishes it.
         for (path, other) in &found.doubled {
-            assert!(paths.len() > 1, "{path} und {other} teilen sich nach Sektor {sectors} einen Inhalt");
+            panic!("{path} und {other} teilen sich nach Sektor {sectors} einen Inhalt");
         }
         for (path, content) in &before {
             let changed = paths.iter().any(|p| path == p || path.starts_with(&format!("{p}\\")));
