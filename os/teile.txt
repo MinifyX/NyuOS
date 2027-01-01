@@ -14,7 +14,7 @@ Windows-Bibliotheken | 0.11 | pdf windows/fernschrift windows/ntdll windows/kern
 Dateien | 0.7 | windows/dateien ordner restzeit leseblatt pdfblatt
 Fotos | 0.2 | windows/fotos mediathek bilder
 Editor | 0.3 | windows/editor schreibblatt schreibwerk muster
-Rechner | 0.1 | windows/rechner rechenblatt rechenwerk blatt
+Rechner | 0.2 | windows/rechner rechenblatt rechenwerk blatt
 Bildgröße | 0.1 | windows/bildgroesse groessenblatt groesse
 Bildschirmfoto | 0.2 | windows/bildschirmfoto bildblatt kernel/src/desktop/capture.rs
 Malen | 0.2 | windows/malen malblatt

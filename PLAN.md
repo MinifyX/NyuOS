@@ -1755,6 +1755,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
 - **Umrechnen:** metrisch und imperial in beide Richtungen: Länge, Fläche, Volumen, Gewicht, Tempo, Temperatur, dazu Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
+- **Dates (Mini, 1 January 2027, built):** „Es gibt ja Leute, die auch vor Christus, nach Christus und so weiter und so fort rechnen müssen“ and „man soll umschalten können zwischen Tage, Stunden, Minuten, Jahre“. From 9999 BC to 9999 AD, with a time of day, in seven units. Up to 4 October 1582 the Julian calendar, after that the Gregorian one, no year 0. Two digits without an era stay short for this century. Open: the day a country really switched calendars (Protestant Germany in 1700, England in 1752), daylight saving time, other calendars
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
 - **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
 - **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
