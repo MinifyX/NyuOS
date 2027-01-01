@@ -30,7 +30,7 @@ Grenzen, die von FAT32 selbst kommen:
 
 ### Wenn der Strom ausfällt
 
-Geschrieben wird in einer festen Reihenfolge. Neues legt der Kernel erst vollständig an und trägt es dann ein. Altes trägt er erst aus und gibt es dann frei. Fällt dazwischen der Strom aus, geht höchstens etwas Platz verloren. Nur mitten im Umbenennen kann eine Datei danach unter beiden Namen stehen.
+Geschrieben wird in einer festen Reihenfolge. Neues legt der Kernel erst vollständig an und trägt es dann ein. Altes trägt er erst aus und gibt es dann frei. Fällt dazwischen der Strom aus, geht höchstens etwas Platz verloren. Beim Umbenennen gibt es kurz zwei Namen für denselben Inhalt. Deshalb merkt sich der Kernel vorher in einem freien Sektor vor den Dateitabellen, was er umbenennt, und räumt den alten Namen beim nächsten Einhängen weg.
 
 Das gilt für den Aufbau des Dateisystems. Was ein Programm gerade halb geschrieben hat, bleibt halb geschrieben.
 

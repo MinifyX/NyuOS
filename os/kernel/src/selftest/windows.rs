@@ -919,6 +919,7 @@ pub fn scripts() {
 
 /// Mehrere Bildschirme und Dateimanager, beides braucht viel Zeit.
 pub fn surface() {
+    crate::desktop::test_large();
     crate::desktop::test_screens();
     crate::desktop::plug(&[(1024, 768)]);
     run("pruefung", "schirme", 0);

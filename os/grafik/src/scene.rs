@@ -405,13 +405,14 @@ impl Scene<'_> {
 /// Ein Feld, das nur mit `amount` von 255 deckt
 pub fn pale(canvas: &mut Canvas, area: &Rect, radius: i32, color: Color, amount: u32) {
     let (area, radius) = (canvas.scale().rect(area), canvas.scale().size(radius));
-    let mut path = Path::default();
-    path.rounded(area, radius, radius);
-    let canvas = &mut canvas.real();
-    let mask = path.fill(&canvas.visible());
-    canvas.rows(&mask.bounds, |y, first, row| {
-        let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
-        row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, color, u32::from(cover) * amount / 255));
+    canvas.real().strips(&area, |canvas| {
+        let mut path = Path::default();
+        path.rounded(area, radius, radius);
+        let mask = path.fill(&canvas.visible());
+        canvas.rows(&mask.bounds, |y, first, row| {
+            let cover = &mask.row(y)[(first - mask.bounds.left) as usize..];
+            row.iter_mut().zip(cover).for_each(|(pixel, &cover)| *pixel = mix(*pixel, color, u32::from(cover) * amount / 255));
+        });
     });
 }
 /// Das Feld für Namen, PIN oder Kennwort: Milchglas mit runden Enden und einem Rand

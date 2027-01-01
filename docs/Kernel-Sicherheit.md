@@ -129,7 +129,7 @@ Was davon läuft, entscheidet `os/kernel/src/cpu.rs` beim Start. Umgehungen für
 | `verw` vor der Rückkehr | Reste in Puffern der CPU (MDS) |
 | Schalter bei AMD Zen 2 | Reste in breiten Registern (Zenbleed). Gegen Downfall bei Intel hilft nur neue Firmware, fehlt sie, steht es im Protokoll |
 
-SMEP, SMAP und UMIP gibt es nur, wenn die CPU sie kann. Der Schutz gegen Retbleed und SRSO ist noch auf keinem echten AMD-Rechner erprobt. Ob er an ist, steht dort beim Start in den Meldungen des Kernels. Können sich zwei Threads auf demselben Kern gegenseitig belauschen, lässt der Kernel den zweiten ganz aus.
+SMEP, SMAP und UMIP gibt es nur, wenn die CPU sie kann. Der Schutz gegen Retbleed und SRSO lief am 1.1.2027 zum ersten Mal auf einem echten AMD-Rechner (Familie 19h): NyuOS startet damit bis zum Schreibtisch. Wie gut er Angriffe abhält und wie viel Tempo er kostet, ist dort noch nicht gemessen. Ob er an ist, steht beim Start in den Meldungen des Kernels. Fehlt der CPU dafür neuer Microcode, steht es dort auch, dann hilft ein BIOS-Update. Können sich zwei Threads auf demselben Kern gegenseitig belauschen, lässt der Kernel den zweiten ganz aus.
 
 ## Zufall
 
