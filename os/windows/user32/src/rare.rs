@@ -188,6 +188,8 @@ refuse! {
     NOT_SUPPORTED => u32 = u32::MAX => GetRawInputDeviceList(3) GetRawInputData(5) GetRawInputDeviceInfoA(4) GetRawInputDeviceInfoW(4);
     // Meldungen über Geräte und Strom, und was in fremden Fenstern geschieht
     NOT_SUPPORTED => u64 = 0 => RegisterDeviceNotificationW(3) RegisterPowerSettingNotification(3) RegisterSuspendResumeNotification(2) SetWinEventHook(7);
+    // The window for switching between programs belongs to the kernel, no program ever has a handle to it.
+    INVALID_HANDLE => i32 = 0 => GetAltTabInfoW(5) GetAltTabInfoA(5);
     0 => u64 = 0 => DefRawInputProc(3);
     INVALID_HANDLE => i32 = 0 => UnregisterDeviceNotification(1) UnregisterPowerSettingNotification(1) UnregisterSuspendResumeNotification(1) UnhookWinEvent(1) UnloadKeyboardLayout(1);
     // Andere Programme erreicht hier niemand.

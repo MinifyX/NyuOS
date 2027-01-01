@@ -609,9 +609,12 @@ fn real_name(name: &str) -> &str {
         "shcore.dll" => "user32.dll",
         // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
         "shfolder.dll" => "shell32.dll",
-        _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
+        _ if name.starts_with("api-ms-win-shcore-scaling-") || name.starts_with("api-ms-win-ntuser-sysparams-") => "user32.dll",
+        // Groups of functions from `cfgmgr32` and from `shell32`
+        _ if name.starts_with("api-ms-win-devices-config-") => "sysmisc.dll",
+        _ if name.starts_with("api-ms-win-shcore-obsolete-") => "shell32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",
-        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
+        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-service-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
         _ if name.starts_with("api-ms-win-core-version-") || name.starts_with("api-ms-win-power-") => "sysmisc.dll",
         "combase.dll" => "ole32.dll",
         _ if name.starts_with("api-ms-win-core-winrt-") || name.starts_with("api-ms-win-core-com-") => "ole32.dll",
