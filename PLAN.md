@@ -3021,6 +3021,30 @@ Mini wants all of them built in. Nothing is built yet, apart from exporting wall
 | TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
 | TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
 
+### Rainmeter skins as widgets (Mini, 2 January 2027)
+
+Mini asked whether others can make widgets and whether Rainmeter skins can run directly in NyuOS: „Aber können wir die ohne Windows-Plugins schon mal unterstützen?“ Yes. Nothing is built, and the widgets of our own (6.14) come first, because skins are shown in the same place.
+
+- **Why it works:** a skin is a text file with pictures and fonts. It [measures something](https://docs.rainmeter.net/manual/measures/) (processor, memory, network, time, drives) and [draws it](https://docs.rainmeter.net/manual/meters/) as text, picture, bar, line or shape. Since Rainmeter 5 many things that used to be plugins are part of it, so fewer skins need one
+- **Import:** open a `.rmskin` or a folder. NyuOS shows a preview, where the skin comes from, and what it cannot do here. Parts that do not work stay empty and are named, no made-up values
+- **Scripts:** many skins [use Lua](https://docs.rainmeter.net/manual/lua-scripting/) (LuaJIT 2.1, the language is that of Lua 5.1). They come second and run in a process of their own with few rights, without access to files outside the skin
+- **Ask first:** a skin can start programs, run commands, read the registry and fetch pages. Each of these is off until you allow it for this skin. Nothing of that happens while importing
+- **Plugins with a Windows library** are left out at first. A package can contain them, NyuOS says so and does not load them. Later perhaps in a process of their own, never in the desktop
+- **Our own code:** the format is rebuilt from the public description. Rainmeter itself is under the GPL-2.0. Before taking any code from it, check whether "or later" applies, as NyuOS is GPL-2.0-or-later. We ship no skins of others, each has its own licence
+- **Light:** rest when covered, in games and on battery, like the wallpapers
+
+**Widgets made by others for NyuOS itself** use the same protection: a description with pictures and data, and every right is asked for. The format is settled together with 6.14, so that it does not have to change afterwards.
+
+| No. | Step | Depends on |
+|---|---|---|
+| RM1 | Read skins and draw text, pictures, bars, lines, shapes; time, processor, memory, network, drives; clicks without starting programs | widgets on the desktop (6.14) |
+| RM2 | Import of `.rmskin` with preview and list of what is missing, settings per skin | RM1 |
+| RM3 | Lua, in a process of its own | RM1 |
+| RM4 | Web pages, music that is playing, starting programs, each after asking | RM2 |
+| RM5 | Plugins with a Windows library, only if many skins really need them | RM3, later |
+
+RM1 is done when ten popular skins without plugins look the same next to the original on Windows. Nobody has tried any yet.
+
 ### Clips: keep the last minutes (Mini, 2 January 2027)
 
 Mini: „Quasi nen clip programm direkt rein? Nicht nur für Streamer sondern auch für gamer und sonst andere leute auch?“ Yes, for everybody: save the last seconds or minutes after something has happened, without OBS. It becomes part of "Screenshot", which is going to record video anyway, so there is no second program for the same thing. Nothing is built.
