@@ -569,9 +569,6 @@ const READY: usize = 1024;
 pub struct Search {
     directory: u64,
     pattern: Vec<u16>,
-    /// So viele von `.` und `..` kommen noch. Der Kernel meldet sie nicht, Windows zeigt sie überall
-    /// außer ganz oben.
-    dots: usize,
     /// Schon geholte Einträge und wo der nächste davon beginnt. Einzeln geholt, kostete jeder einen Systemaufruf.
     ready: Vec<u64>,
     at: Option<usize>,
@@ -608,15 +605,6 @@ impl Search {
     unsafe fn next(&mut self) -> Result<Found, Status> {
         if self.directory == 0 {
             return Err(Status::NO_MORE_FILES);
-        }
-        while self.dots > 0 {
-            self.dots -= 1;
-            let name = &[u16::from(b'.'); 2][self.dots..];
-            if matches(&self.pattern, name) {
-                // `..` hat hier dieselben Zeiten wie `.`.
-                let facts = facts(self.directory)?;
-                return Ok(Found { attributes: facts.attributes, times: facts.times, size: 0, name: name.into() });
-            }
         }
         loop {
             let at = match self.at {
@@ -681,7 +669,7 @@ unsafe fn find_first(name: &[u16], data: *mut u32, put_name: unsafe fn(&Found, *
     if let Some(device) = device_name(name).filter(|_| has_folder(name)) {
         // Ein Gerät ist der einzige Fund, danach kommt nichts mehr.
         let found = Found { attributes: nt::FILE_ATTRIBUTE_ARCHIVE, times: [0; 3], size: 0, name: device.into() };
-        let search = Box::new(Search { directory: 0, pattern: Vec::new(), dots: 0, ready: Vec::new(), at: None });
+        let search = Box::new(Search { directory: 0, pattern: Vec::new(), ready: Vec::new(), at: None });
         return if put_name(&found, data) != 0 { Box::into_raw(search) as u64 } else { INVALID_HANDLE };
     }
     let directory = match open(folder, GENERIC_READ, 7, FILE_OPEN, FILE_DIRECTORY_FILE) {
@@ -690,9 +678,7 @@ unsafe fn find_first(name: &[u16], data: *mut u32, put_name: unsafe fn(&Found, *
         Err(Status::OBJECT_NAME_NOT_FOUND) => return handle(Err(Status::OBJECT_PATH_NOT_FOUND)),
         Err(status) => return handle(Err(status)),
     };
-    let folder: Vec<u16> = folder.iter().copied().chain([0]).collect();
-    let top = GetFullPathNameW(folder.as_ptr(), 0, core::ptr::null_mut(), core::ptr::null_mut()) <= 4; // `C:\` und die 0
-    let mut search = Box::new(Search { directory, pattern, dots: if top { 0 } else { 2 }, ready: Vec::new(), at: None });
+    let mut search = Box::new(Search { directory, pattern, ready: Vec::new(), at: None });
     match search.next() {
         Ok(found) if put_name(&found, data) != 0 => Box::into_raw(search) as u64,
         Ok(_) => INVALID_HANDLE,

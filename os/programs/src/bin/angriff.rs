@@ -878,7 +878,9 @@ unsafe fn services() {
             let mut at = 0;
             loop {
                 let head = buffer.as_ptr().byte_add(at);
-                assert!(head.add(5).read() == 3 && (head.add(7).read() >> 32) == 24);
+                // `.` and `..` come first.
+                let length = head.add(7).read() >> 32;
+                assert!(length == if files < 2 { 2 * (files + 1) } else { 24 } && (files < 2 || head.add(5).read() == 3));
                 files += 1;
                 match head.cast::<u32>().read() {
                     0 => break,
@@ -886,7 +888,7 @@ unsafe fn services() {
                 }
             }
         }
-        assert!(files == 300, "{files} Dateien");
+        assert!(files == 302, "{files} Dateien");
     }
     let list = |handle, buffer: *mut u8, length| NtQueryDirectoryFile(handle, 0, 0, 0, &mut [0; 2],
         buffer, length, FILE_DIRECTORY_INFORMATION, 0, 0, 1);

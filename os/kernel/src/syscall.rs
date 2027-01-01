@@ -2489,7 +2489,7 @@ impl Call<'_> {
         DONE
     }
 
-    /// Einträge eines Ordners. Die Lesestelle ist die Nummer, ab der es weitergeht.
+    /// Einträge eines Ordners. Die Lesestelle ist die Nummer, ab der es weitergeht, und davor kommen `.` und `..`, außer ganz oben.
     fn list_directory(&self) -> Outcome {
         let [handle, event, routine, _context, result, buffer, length, class, single, pattern,
             restart] = self.arguments()?;
@@ -2516,8 +2516,8 @@ impl Call<'_> {
         let length = u64::from(length as u32);
         let (mut too_long, mut used, mut last) = (false, 0u64, None);
         let mut outcome = Ok(());
-        file.list_from(*position as u32, |name, entry, index| {
-            let name = name.text();
+        let first = *position;
+        let mut visit = |name: &[u16], entry: fat::Entry, number: u64, next: u64| {
             let at = used.next_multiple_of(8);
             let end = at + (start + 2 * name.len()) as u64;
             if end > length {
@@ -2535,7 +2535,7 @@ impl Call<'_> {
                 head[56..60].copy_from_slice(&entry.attributes().to_le_bytes());
                 head[60..64].copy_from_slice(&(2 * name.len() as u32).to_le_bytes());
                 let at = buffer.checked_add(at).ok_or(Status::ACCESS_VIOLATION)?;
-                user::write_bytes(at, list_head(class, &mut head, file.number_of(index)))?;
+                user::write_bytes(at, list_head(class, &mut head, number))?;
                 for (i, &unit) in name.iter().enumerate() {
                     write(at + (start + 2 * i) as u64, unit)?;
                 }
@@ -2548,9 +2548,19 @@ impl Call<'_> {
             if outcome.is_err() {
                 return true;
             }
-            (used, *position) = (end, u64::from(index) + 1);
+            (used, *position) = (end, next);
             single as u8 != 0
-        })?;
+        };
+        let mut full = false;
+        if !file.is_top() {
+            for dots in first..DOTS {
+                // `..` shows the same times as `.` here.
+                full = full || visit(&[b'.'.into(); DOTS as usize][..dots as usize + 1], file.entry(), file.number(), dots + 1);
+            }
+        }
+        if !full {
+            file.list_from(first.saturating_sub(DOTS) as u32, |name, entry, index| visit(name.text(), entry, file.number_of(index), u64::from(index) + 1 + DOTS))?;
+        }
         outcome?;
         if used == 0 {
             // Ein Eintrag, der nie passt, darf nicht wie das Ende aussehen.
@@ -5589,6 +5599,8 @@ fn protection_of(rights: Rights) -> u32 {
     }
 }
 
+/// `.` and `..`
+const DOTS: u64 = 2;
 /// Wo der Name steht, wenn ein Ordner so aufgelistet wird
 fn name_start(class: u32) -> Result<usize, Status> {
     Ok(match class {

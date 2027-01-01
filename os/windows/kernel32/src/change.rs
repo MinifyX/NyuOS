@@ -379,7 +379,7 @@ pub unsafe extern "system" fn GetFileInformationByHandleEx(file: u64, class: u32
         2 => FILE_NAME_INFORMATION,
         // Merkmale und wofür ein Verweis steht. Verweise gibt es nicht.
         9 if length >= 8 => {
-            let mut basic = [0; 5];
+            let mut basic = [0u64; 5];
             let status = NtQueryInformationFile(file, &mut [0; 2], basic.as_mut_ptr().cast(), 40, FILE_BASIC_INFORMATION);
             if status == Status::SUCCESS {
                 data.cast::<[u32; 2]>().write([basic[4] as u32, 0]);
