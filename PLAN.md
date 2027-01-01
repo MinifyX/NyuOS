@@ -314,6 +314,8 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 - **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
 
 
+**First start on a real AMD PC (1 January 2027).** Mini booted the ISO from a Ventoy stick on a PC with an AMD processor (family 19h, 16 threads, 4K screen). Screen, mouse, network card, setup and editor worked. Dragging a window to the edge stopped the kernel: the translucent preview needed more memory in one piece than the kernel can give out. Large areas are now drawn in strips, and the next ISO is for testing this. Left over: several USB devices are not used yet, and everything lives in memory until 8.2a.
+
 **RTX 2060 and 2070 first (Mini, 1 January 2027).** Mini: „wir brauchen btw definitiv unterstützung für RTX2070 und RTX2060 grafikkarte wenn nicht sogar mehr obviously“ and „habe halt auch ne 2070 und ne 2060 zum testen zuhause“. These are the first real cards NyuOS gets a driver for, as part of L8. Both use the same chip, TU106, so one driver covers both, and the same way leads to every newer card from Nvidia.
 
 | No. | Step | What you get |
@@ -4963,7 +4965,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 ### Schreiben und Rechte (22.12.2026)
 
 - **Schreiben auf FAT32:** Anlegen, Ändern, Umbenennen, Ersetzen und Löschen, mit den Regeln von NT: Freigabemodi, Löschen erst beim letzten Schließen, Ersetzen in einem Schritt.
-- **Stromausfall:** Neues wird erst fertig geschrieben und dann eingetragen, Altes erst ausgetragen und dann freigegeben. Schlimmstenfalls bleibt Platz belegt, nie gehört ein Cluster zwei Dateien. Ein Änderungsprotokoll kommt erst mit dem eigenen Dateisystem.
+- **Stromausfall:** Neues wird erst fertig geschrieben und dann eingetragen, Altes erst ausgetragen und dann freigegeben. Schlimmstenfalls bleibt Platz belegt, nie gehört ein Cluster zwei Dateien. Ein Änderungsprotokoll kommt erst mit dem eigenen Dateisystem. **1 January 2027:** a power failure in the middle of a rename used to leave two names on one file, and replacing one later destroyed the other. Mounting now finishes the rename (`finish_move` in `fat/tree.rs`).
 - **Keine alten Daten:** Wird eine Datei größer, ist das Neue mit Nullen gefüllt.
 - **Echte Rechte (Entscheidung vom 22.12.2026):** Benutzer, Gruppen und Zugriffslisten im Format von NT. FAT32 kennt keine, sie stehen deshalb in `C:\Windows\Rechte.1` und `.2`, abwechselnd und mit Prüfsumme. Kein Programm kommt an diese Dateien, auch nicht als Administrator.
 - **Voreinstellung:** Alles gehört dem System, Benutzer dürfen lesen und ausführen. Nur `C:\Benutzer\Nutzer` gehört dem Benutzer, andere sehen nicht hinein. Programme laufen ohne Administratorrechte, `admin NAME` in der Shell startet eines mit ihnen, für Benutzer ohne eigene Administratorrechte erst nach der Abfrage.
