@@ -16,10 +16,6 @@ macro_rules! refused {
 // Ganze Teile der Registry aus einer Datei, in eine Datei oder von einem anderen Rechner
 refused!(RegConnectRegistryA(3) RegLoadAppKeyA(5) RegLoadKeyA(3) RegSaveKeyA(3) RegUnLoadKeyA(2) StartTraceA(3) ControlTraceA(5));
 
-#[bridge::export]
-pub extern "system" fn LsaQueryInformationPolicy(_policy: u64, _class: u32, _result: *mut u64) -> Status {
-    Status::INVALID_HANDLE // `LsaOpenPolicy` gibt nie eines heraus.
-}
 
 #[bridge::export]
 pub unsafe extern "system" fn ConvertSecurityDescriptorToStringSecurityDescriptorA(descriptor: *const Descriptor, revision: u32, parts: u32,

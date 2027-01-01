@@ -891,6 +891,8 @@ pub mod offset_64 {
     pub const PARAMETERS_DESKTOP: u64 = 0xc0;
     /// Titel für das erste Fenster, ohne Wunsch der Pfad des Programms
     pub const PARAMETERS_TITLE: u64 = 0xb0;
+    /// Bytes from the starter, `lpReserved2` of STARTUPINFO
+    pub const PARAMETERS_RUNTIME: u64 = 0xe0;
     pub const PARAMETERS_ENVIRONMENT_SIZE: u64 = 0x3f0;
     pub const PARAMETERS_SIZE: u64 = 0x480;
     pub const TEB_STACK_BASE: u64 = 0x08;
@@ -919,6 +921,8 @@ pub mod offset_32 {
     pub const PARAMETERS_WINDOW: u64 = 0x4c;
     pub const PARAMETERS_DESKTOP: u64 = 0x78;
     pub const PARAMETERS_TITLE: u64 = 0x70;
+    /// Bytes from the starter, `lpReserved2` of STARTUPINFO
+    pub const PARAMETERS_RUNTIME: u64 = 0x88;
     pub const PARAMETERS_ENVIRONMENT_SIZE: u64 = 0x290;
     pub const PARAMETERS_SIZE: u64 = 0x2a4;
     /// Kette der Ausnahmebehandlung, leer ist `u32::MAX`

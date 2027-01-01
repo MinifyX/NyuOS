@@ -3573,6 +3573,9 @@ impl Call<'_> {
         let window: [u32; 9] = read(field(offset::PARAMETERS_WINDOW))?;
         let desktop = text(offset::PARAMETERS_DESKTOP)?;
         let title = text(offset::PARAMETERS_TITLE)?;
+        let [length, start]: [u64; 2] = read(field(offset::PARAMETERS_RUNTIME))?;
+        let mut runtime = alloc::vec![0; (length & 0xffff) as usize];
+        user::read_bytes(start, &mut runtime)?;
         let size: u64 = read(field(offset::PARAMETERS_ENVIRONMENT_SIZE))?;
         if size > MAX_ENVIRONMENT {
             return Err(Status::INVALID_PARAMETER);
@@ -3627,6 +3630,7 @@ impl Call<'_> {
         }
         if apart {
             environment = accounts::environment(&token, true).encode_utf16().collect();
+            runtime.clear();
         }
 
         let mut handles = match process_flags & PROCESS_CREATE_INHERIT_HANDLES != 0 {
@@ -3669,6 +3673,7 @@ impl Call<'_> {
             window,
             title: &title,
             desktop: &desktop,
+            runtime: &runtime,
             token,
             seat,
             desk,

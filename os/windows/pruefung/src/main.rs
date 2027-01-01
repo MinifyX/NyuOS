@@ -154,6 +154,7 @@ mod codecs;
 mod dotnet;
 mod fern;
 mod guise;
+mod heirs;
 mod hints;
 mod planer;
 mod variables;
@@ -320,6 +321,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     if let Some(wanted) = mode.strip_prefix("rechte ") {
         rights::run(wanted);
         return 0;
+    }
+    if mode == "erben-kind" {
+        return heirs::child();
     }
     if mode.starts_with("token-") {
         return tokens::child(mode);
@@ -507,6 +511,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&rarer::run(), include_str!("rarer.txt"));
             same(&native::run(), include_str!("native.txt"));
             same(&reach::run(), include_str!("reach.txt"));
+            same(&heirs::run(), include_str!("heirs.txt"));
             same(&crowd::run(), include_str!("crowd.txt"));
             same(&codecs::run(), include_str!("codecs.txt"));
             same(&dotnet::run(), include_str!("dotnet.txt"));

@@ -6,7 +6,7 @@
 //! Prozess eine zweite Tabelle, in der vom Kernel nur der Einstieg zu sehen ist.
 //! Umgeschaltet wird beim Ein- und Ausstieg in `interrupts`.
 use super::{frames, image::{Fresh, Lazy}, paging::{self, Evict, Rights}, pointer, shared, section::{Section, GROUP}, user, LARGE_PAGE, PAGE};
-use crate::{fat::File, inspect::Usage, job::Job, random};
+use crate::{fat::{self, File}, inspect::Usage, job::Job, random};
 use alloc::{boxed::Box, collections::BTreeMap, sync::Arc, vec::Vec};
 use core::sync::atomic::Ordering::Relaxed;
 use nt::Status;
@@ -116,6 +116,8 @@ pub struct Space {
     views: BTreeMap<u64, View>,
     /// Und welche davon Programme und Bibliotheken. Bei großen steht dabei, woher die fehlenden Seiten kommen.
     images: BTreeMap<u64, Option<Box<Lazy>>>,
+    /// Where libraries were loaded so far, also by the starter if it is the same program. They go there again.
+    places: Vec<(fat::Version, u64)>,
     /// So viele Seiten aus Dateien sind gerade eingeblendet.
     loaded: usize,
     /// Ab hier wird ohne Wunschadresse gesucht, in jedem Prozess woanders.
@@ -144,6 +146,7 @@ impl Space {
             regions: BTreeMap::new(),
             views: BTreeMap::new(),
             images: BTreeMap::new(),
+            places: Vec::new(),
             loaded: 0,
             own: 0,
             shared: 0,
@@ -655,6 +658,22 @@ impl Space {
     /// Was hier fertig geladen ist, verschwindet nur noch als Ganzes, mit `unmap`.
     pub fn set_image(&mut self, start: u64, lazy: Option<Box<Lazy>>) {
         self.images.insert(start, lazy);
+    }
+
+    /// Libraries shall lie where they do in `other`, for a program that starts itself once more.
+    pub fn place_like(&mut self, other: &Space) {
+        self.places.clone_from(&other.places);
+    }
+    pub fn place_of(&self, file: &fat::Version) -> Option<u64> {
+        self.places.iter().find(|place| place.0 == *file).map(|place| place.1)
+    }
+    pub fn set_place(&mut self, file: fat::Version, start: u64) {
+        /// Nobody has that many, and nobody should be able to fill the kernel with it.
+        const MOST: usize = 1024;
+        self.places.retain(|place| place.0 != file);
+        if self.places.len() < MOST {
+            self.places.push((file, start));
+        }
     }
 
     /// Ende der Reservierung, die bei `start` beginnt.

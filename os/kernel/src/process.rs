@@ -323,6 +323,8 @@ pub struct Plan<'a> {
     pub window: [u32; 9],
     pub title: &'a [u16],
     pub desktop: &'a [u16],
+    /// Bytes the starter leaves for it. Programs in the style of Unix tell their copy this way that it is one.
+    pub runtime: &'a [u8],
     pub token: Arc<Token>,
     /// Siehe `Program::seat`
     pub seat: u32,
@@ -458,6 +460,7 @@ impl Process {
             window: [0; 9],
             title: &wide(path),
             desktop: &[],
+            runtime: &[],
             seat,
             desk: Some(station::first(seat)?),
             rules: 0,
@@ -510,6 +513,10 @@ impl Process {
         // Mit 32 Bit liegt alles dicht beieinander, da könnte das Programm sonst gerade dort landen, wo die `ntdll` hinsoll.
         let clear = near.as_ref().and_then(|maker| maker.library_place);
         let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
+        // All other libraries too: `fork` in Git Bash copies the memory of the starter and only works if everything lies in the same place.
+        if let Some(maker) = &same {
+            maker.space.lock().iter().for_each(|other| space.place_like(other));
+        }
         let image = pe::load(plan.file, &mut space, kind)?;
         checked.holds(plan.file)?;
         let near = near.filter(|maker| maker.block_32.is_some() == image.is_32);
@@ -528,7 +535,7 @@ impl Process {
         };
 
         let texts = [plan.command_line, plan.path, plan.directory, plan.title, plan.desktop, plan.environment];
-        let size = TEXTS + texts.iter().map(|text| 2 * text.len() as u64 + 8).sum::<u64>();
+        let size = TEXTS + texts.iter().map(|text| 2 * text.len() as u64 + 8).sum::<u64>() + plan.runtime.len() as u64 + 16;
         let size = size.next_multiple_of(PAGE);
         // Dahinter dasselbe noch einmal mit 32 Bit. Die Texte sind dieselben.
         let more = if image.is_32 { 2 * PAGE } else { 0 };
@@ -537,15 +544,16 @@ impl Process {
         let parameters = block + PAGE;
         // Legt einen Text mit 0 ab und liefert die zwei Werte eines UNICODE_STRING.
         let mut at = block + TEXTS;
-        let mut place = |text: &[u16]| {
+        let mut place_bytes = |bytes: &[u8]| {
             // Dahinter steht schon eine 0, die Seiten sind neu.
-            let bytes = unsafe { core::slice::from_raw_parts(text.as_ptr().cast::<u8>(), size_of_val(text)) };
             space.write(at, bytes)?;
             let length = bytes.len() as u64;
             let result = (length & 0xffff | (length + 2 & 0xffff) << 16, at);
             at = (at + length + 2).next_multiple_of(8);
             Ok(result)
         };
+        let runtime = place_bytes(plan.runtime)?;
+        let mut place = |text: &[u16]| place_bytes(unsafe { core::slice::from_raw_parts(text.as_ptr().cast::<u8>(), size_of_val(text)) });
         let (command_line, path) = (place(plan.command_line)?, place(plan.path)?);
         let (directory, environment) = (place(plan.directory)?, place(plan.environment)?);
         let (title, desktop) = (place(plan.title)?, place(plan.desktop)?);
@@ -567,6 +575,8 @@ impl Process {
             (parameters + PARAMETERS_TITLE + 8, title.1),
             (parameters + PARAMETERS_DESKTOP, desktop.0),
             (parameters + PARAMETERS_DESKTOP + 8, desktop.1),
+            (parameters + PARAMETERS_RUNTIME, runtime.0),
+            (parameters + PARAMETERS_RUNTIME + 8, runtime.1),
             (parameters + PARAMETERS_ENVIRONMENT, environment.1),
             (parameters + PARAMETERS_ENVIRONMENT_SIZE, size_of_val(plan.environment) as u64),
         ] {
@@ -590,6 +600,7 @@ impl Process {
                 (parameters + PARAMETERS_COMMAND_LINE, &[command_line.0, command_line.1]),
                 (parameters + PARAMETERS_TITLE, &[title.0, title.1]),
                 (parameters + PARAMETERS_DESKTOP, &[desktop.0, desktop.1]),
+                (parameters + PARAMETERS_RUNTIME, &[runtime.0, runtime.1]),
                 (parameters + PARAMETERS_ENVIRONMENT, &[environment.1]),
                 (parameters + PARAMETERS_ENVIRONMENT_SIZE, &[size_of_val(plan.environment) as u64]),
             ] {

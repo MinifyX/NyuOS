@@ -1,0 +1,8 @@
+copy: 100
+too short: 2
+nothing told: 1
+policy: 0
+accounts: 0, this PC: true, [1, 4, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0]
+group: 0, true, SID: false
+domain: 0, true, "", "", true
+free: 0, close: 0
