@@ -5907,6 +5907,42 @@ Zwei Werkzeuge mit Oberfläche: **Datenträger** kann alles, was AOMEI Partition
 3. Mit 8.2 und 8.3: NTFS, das eigene Dateisystem, Verschieben und Verkleinern, die Rettungsumgebung und damit alles am Systemdatenträger.
 4. Danach Retten, Umwandeln, Dynamische Datenträger, Verschlüsselung und Laufwerke zum Mitnehmen.
 
+### Encrypted drives and BitLocker (Mini, 2 January 2027)
+
+Mini: if somebody steals the laptop, they must not get at the data. And „vorhandene BitLocker-Laufwerke auch lesen und entsperren können, also so wie Linux zum Beispiel“. Nothing is built.
+
+**Our own encryption for the drive of NyuOS**
+
+- **Everything except the small start part is encrypted,** also swapped memory and hibernation (I2). AES-XTS with 256 bits per key, done by the processor. What that costs is measured and published
+- **We write the code, but do not invent a format.** Proposal: LUKS2, which is described openly. Then a Linux stick can rescue the data if NyuOS is broken. The password is made slow to guess with Argon2id
+- **Unlocking, one or more at a time:** PIN with the TPM chip (recommended for laptops), password, security key, or the TPM alone. The TPM alone is convenient but weaker, as the PC then unlocks itself up to the sign-in. The setup says so in plain words
+- **Recovery key:** shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **It is never sent anywhere.** Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
+- **During setup** NyuOS asks, and recommends it on laptops. Later it can be switched on and off while working, and a power failure in between loses nothing
+- **Changes to the start:** the TPM only gives the key to a start that is signed and unchanged. Updates of NyuOS and of the firmware prepare for that beforehand, so that nobody suddenly has to look for the recovery key
+- **While the PC sleeps the key stays in memory.** On laptops NyuOS can hibernate after some hours, then it is gone from there. A switched on, unlocked laptop is protected by the lock screen only
+- **USB sticks and other drives** can be encrypted in the same way
+- The rescue system can unlock the drive too
+
+**BitLocker drives from Windows**
+
+- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key**, or takes a key file from a stick. Also BitLocker To Go on USB sticks
+- **Drives that only the TPM unlocks** always need the recovery key in NyuOS, because the chip gives the key to Windows only. NyuOS explains where it can be found
+- First **reading only**, writing once NTFS writing has proven itself (8.2c). All common kinds: AES-XTS and AES-CBC with 128 and 256 bits, the old one with Elephant diffuser after that
+- The key stays in memory until the drive is removed, "remember on this PC" only if wanted and protected by your account. NyuOS never changes the protection of the Windows drive
+- **Source:** the format is understood from public work, Linux reads it with `cryptsetup`. Before taking any code from there check its licence. Nothing of Microsoft is copied, and a lock without its key is not got around
+
+| No. | Step | Depends on |
+|---|---|---|
+| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien" | nothing |
+| VL2 | AES-XTS and Argon2id in `os/krypto`, checked with the official test values | nothing |
+| VL3 | Read BitLocker drives with password and recovery key | VL2, reading NTFS (8.2c) |
+| VL4 | Encrypted drive of our own, unlock with password and recovery key | VL2, Btrfs (8.2b) |
+| VL5 | Encrypt the drive NyuOS starts from, during setup and later | VL4, 8.3 |
+| VL6 | TPM with PIN, security key | VL5, TPM |
+| VL7 | Write to BitLocker drives | VL3, writing NTFS |
+
+VL3 is done when drives made on a real Windows 11 open with both ways, every file has the same checksum, and a wrong key is refused. VL5 is done when the drive in another PC shows nothing readable, and a power failure while encrypting loses nothing. Before the first public version somebody from outside should look at it.
+
 ### Startmanager, abgesicherter Start und Rettungssystem (Wunsch vom 26.12.2026)
 
 Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](https://learn.microsoft.com/windows-hardware/manufacture/desktop/windows-recovery-environment--windows-re--technical-reference) mit allen ihren Werkzeugen. Entwurf `start-rettung.png`, freigegeben am 26.12.2026.
