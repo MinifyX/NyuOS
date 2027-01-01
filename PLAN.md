@@ -1254,7 +1254,14 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
   - **Confirmed by Mini on 2 January 2027.** Part of every NyuOS, no extra client needed. Nothing is built, until now it had no step of its own. Steps VP1 to VP5:
   - **Add a connection:** open or drop a file (`.conf` of WireGuard, `.ovpn`), scan a WireGuard code with the camera, or type it in. Keys and passwords are stored encrypted for your account and never shown in full again
+  - **In the control center (Mini, 2 January 2027):** the circle of the tile switches the last VPN on and off. The arrow opens the list, where you pick which one to connect to, and below it how much goes through: **everything** (full tunnel) or **only its networks** (split tunnel), for each connection, without opening the settings. It is remembered and can be changed while connected. If the server or the company sets it, the choice is locked and says why
   - **Use it:** switch in the control center and in "Netzwerk", with a sign in the bar while it is on. By itself in chosen or unknown WLANs, if wanted
+  - **Internal names, split DNS (Mini, 2 January 2027):** for each connection a list of domains behind it, for example `intern.beispiel.de`, and the name server there. Questions about these domains and everything below them go through the VPN to that server only, all other names as usual. So devices at home or in the company can be reached by name without sending all traffic through the VPN
+    - Comes along from the file where it names them (domains after `DNS =` in WireGuard, `dhcp-option` in OpenVPN, IKEv2 sends them while connecting), and can be changed by hand
+    - The most exact domain wins if two VPNs are on. The addresses found also get their way through the VPN, otherwise the name would be known but nothing would arrive
+    - While the VPN is off, these names are not asked on the internet, so nobody learns about them. NyuOS says that the VPN is missing instead of "not found". Can be switched off for domains that also exist outside
+    - Holds for every program that asks NyuOS. A browser with its own DNS over HTTPS goes past it, NyuOS recognizes that as far as possible and says so
+    - A test field shows the address of a name and which way the question took. Part of VP2, as every kind of VPN needs it
   - **Nothing gets past it:** on request everything stops when the VPN drops, name lookups and IPv6 go through it too. Or only chosen networks or programs use it. NyuOS shows which
   - **For everybody on the PC or only one user.** Setting one up for everybody needs an administrator
   - **Programs of VPN makers** with a driver of their own for Windows do not run, because NyuOS cannot load such drivers. Where the maker offers a WireGuard, OpenVPN or IKEv2 file, that works here
