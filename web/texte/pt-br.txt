@@ -1,0 +1,1147 @@
+# pt-br: English first, the translation below it. See web/sprachen.py.
+
+NyuOS: an operating system written in Rust that runs Windows programs
+NyuOS: um sistema operacional escrito em Rust que roda programas do Windows
+
+Welcome to NyuOS.
+Boas-vindas ao NyuOS.
+
+An operating system that is meant to run your Windows programs directly, later Linux ones too and maybe macOS one day. With its own kernel in Rust, no Linux underneath and no tracking.
+Um sistema operacional feito para rodar diretamente seus programas do Windows, mais tarde também os do Linux e talvez um dia os do macOS. Com seu próprio kernel em Rust, sem Linux por baixo e sem rastreamento.
+
+<1>It's still early.</1> There is no download yet, but you can build it yourself and start it in a virtual machine.
+<1>Ainda está no começo.</1> Ainda não há download, mas você pode compilar por conta própria e iniciar em uma máquina virtual.
+
+Source code on GitHub
+Código-fonte no GitHub
+
+Build it and try it
+Compilar e testar
+
+All built from scratch
+Tudo feito do zero
+
+Every program here is part of NyuOS, from the kernel to the last pixel. The pictures are real. The user interface is only available in German so far.
+Todos os programas aqui fazem parte do NyuOS, do kernel até o último pixel. As imagens são reais. Por enquanto, a interface só existe em alemão.
+
+Player
+Player
+
+Clock
+Relógio
+
+The player draws its picture live to the music, in eight different styles
+O player desenha a imagem ao vivo no ritmo da música, em oito estilos diferentes
+
+And this is the everyday stuff
+E isto é para o dia a dia
+
+Desktop, settings, files and whatever else you need.
+Área de trabalho, configurações, arquivos e tudo mais que você precisa.
+
+Lock screen
+Tela de bloqueio
+
+A running timer shows up big in the ring. Unlock with a PIN or password.
+Um timer em andamento aparece grande no anel. Desbloqueie com PIN ou senha.
+
+Start menu
+Menu Iniciar
+
+Your apps, neatly sorted. Below it you can have a dock or a taskbar.
+Seus aplicativos, bem organizados. Embaixo, você pode ter um dock ou uma barra de tarefas.
+
+Search
+Pesquisa
+
+Press Start and Space, then just type. Finds apps and files, does maths, converts units and sets timers.
+Aperte Iniciar e Espaço e é só digitar. Encontra aplicativos e arquivos, faz contas, converte unidades e inicia timers.
+
+Files
+Arquivos
+
+The file manager, with a home page, tabs and recycle bin. Press Space for a quick look into a picture, a Word file or a spreadsheet without opening a program. Tags like "Invoice" help you find things again, no matter which folder they are in. Your NAS sits in the sidebar too, and when you copy something you see how long it really still takes.
+O gerenciador de arquivos, com página inicial, abas e lixeira. Aperte Espaço para dar uma olhada rápida em uma imagem, um arquivo do Word ou uma planilha sem abrir nenhum programa. Etiquetas como “Fatura” ajudam você a achar as coisas de novo, não importa em que pasta estejam. Seu NAS também fica na barra lateral, e ao copiar você vê quanto tempo realmente falta.
+
+Automations
+Automações
+
+Tidies your downloads, backs up your USB stick or watches a website, all by itself.
+Organiza seus downloads, faz backup do seu pen drive ou fica de olho em um site, tudo sozinho.
+
+Disk usage
+Uso do disco
+
+Shows you which folder eats all the space, and cleans up.
+Mostra qual pasta está comendo todo o espaço, e faz a limpeza.
+
+Its own sounds
+Sons próprios
+
+Every sound is home-made and can be changed, even to your own recording.
+Cada som foi criado por nós e pode ser trocado, até por uma gravação sua.
+
+Light or dark
+Claro ou escuro
+
+It can turn dark in the evening by itself. Browsers and websites join in.
+À noite, ele pode ficar escuro sozinho. Navegadores e sites acompanham.
+
+Setup
+Configuração inicial
+
+Done in six short steps
+Pronta em seis passos curtos
+
+System monitor
+Monitor do sistema
+
+Shows what slows your PC down
+Mostra o que deixa seu PC lento
+
+Services, devices and events
+Serviços, dispositivos e eventos
+
+Terminal
+Terminal
+
+With cmd.exe and SSH
+Com cmd.exe e SSH
+
+Control center
+Central de controle
+
+Switches and notifications
+Botões e notificações
+
+Printing
+Impressão
+
+Saves documents as a PDF
+Salva documentos em PDF
+
+Wellbeing
+Bem-estar
+
+Helps against endless scrolling
+Para quando você não consegue parar de rolar a tela
+
+Wallpapers
+Papéis de parede
+
+They can move, too
+Eles também podem se mexer
+
+Several users
+Vários usuários
+
+Each with a PIN or password
+Cada um com PIN ou senha
+
+Displays
+Telas
+
+Several side by side, too
+Várias lado a lado também
+
+Drives
+Unidades
+
+They show what is still free
+Mostram quanto ainda está livre
+
+Keyboard
+Teclado
+
+Many languages, your own shortcuts
+Muitos idiomas, seus próprios atalhos
+
+Anti-cheat doesn't have to be a rootkit
+Anti-cheat não precisa ser um rootkit
+
+Some games put their anti-cheat into the kernel. It sits as deep as a rootkit there and could see and change everything. In NyuOS it is meant to stay outside and still learn what it needs to know.
+Alguns jogos colocam o anti-cheat dentro do kernel. Ali ele tem tanto poder quanto um rootkit: poderia ver e mudar tudo. No NyuOS, a ideia é que ele fique de fora e mesmo assim receba as informações de que precisa.
+
+Game
+Jogo
+
+Your programs
+Seus programas
+
+Kernel
+Kernel
+
+Anti-Cheat
+Anti-cheat
+
+Often today: inside the kernel
+Hoje, muitas vezes: dentro do kernel
+
+It has the same rights as the system itself. If it gets hacked, the attacker has the whole PC. Even a simple bug in it can crash everything.
+Ele tem os mesmos direitos que o próprio sistema. Se for hackeado, o invasor tem o PC inteiro. Até um simples bug nele pode derrubar tudo.
+
+Question and answer
+Pergunta e resposta
+
+NyuOS kernel
+Kernel do NyuOS
+
+Planned in NyuOS: outside
+Planejado no NyuOS: do lado de fora
+
+The kernel protects the game itself and answers fixed questions: Is the system unmodified? Did anyone try to get into the game's memory? Your files and other programs are none of the anti-cheat's business.
+O próprio kernel protege o jogo e responde a perguntas fixas: o sistema está intacto? Alguém tentou acessar a memória do jogo? Seus arquivos e outros programas não são da conta do anti-cheat.
+
+One interface for everyone
+A mesma interface para todo mundo
+
+The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.
+A interface é aberta. Qualquer jogo e qualquer anti-cheat pode usá-la, e ninguém mais precisa criar o próprio driver de kernel. Quem decide se alguém está trapaceando continua sendo o anti-cheat.
+
+This is planned and not built yet, 3D graphics have to come first. Every maker has to adapt their anti-cheat to it once. So Valorant will only run if Riot joins in. Banking programs and password managers are meant to get the same memory protection.
+Isso está planejado e ainda não foi feito, primeiro precisa vir o 3D. Cada fabricante precisa adaptar seu anti-cheat uma vez. Então o Valorant só vai rodar se a Riot participar. Programas de banco e gerenciadores de senhas devem receber a mesma proteção de memória.
+
+This is the real <1>Firefox</1>
+Este é o <1>Firefox</1> de verdade
+
+The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS.
+O mesmo arquivo do Windows, sem nenhuma mudança. As janelas, o texto e tudo o que está por baixo vêm do NyuOS.
+
+Firefox with this very site
+Firefox com este mesmo site
+
+How it works
+Como funciona
+
+This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries such as ntdll, kernel32 and user32 are written from scratch in Rust.
+Isto não é Linux com Wine por cima. O kernel oferece as chamadas de sistema do NT, e as bibliotecas do Windows, como ntdll, kernel32 e user32, foram escritas do zero em Rust.
+
+What works and what comes next
+O que funciona e o que vem depois
+
+NyuOS is a work in progress. There is no date, but here you can see where it stands.
+O NyuOS está em desenvolvimento. Não há data, mas aqui você vê em que pé está.
+
+Programs
+Programas
+
+Works now
+Já funciona
+
+Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
+Notepad++, 7-Zip, PuTTY, Git e Node.js, sem modificações, em 64 e 32 bits
+
+Still to come
+Ainda vem
+
+VLC, VS Code and Discord, then Office. Linux programs later
+VLC, VS Code e Discord, depois o Office. Programas do Linux mais tarde
+
+Internet
+Internet
+
+Firefox, Chrome and four more browsers show pages and play videos with sound
+Firefox, Chrome e mais quatro navegadores mostram páginas e reproduzem vídeos com som
+
+Browsers that never get stuck, and more video formats
+Navegadores que nunca travam, e mais formatos de vídeo
+
+Interface
+Interface
+
+Windows, start menu, search, notifications, light and dark, several screens
+Janelas, menu Iniciar, pesquisa, notificações, claro e escuro, várias telas
+
+More languages, starting with English, French, Spanish, Portuguese, Japanese and Chinese
+Mais idiomas, começando por inglês, francês, espanhol, português, japonês e chinês
+
+Our own apps
+Nossos aplicativos
+
+Files, editor, calculator, photos, music, painting, clock and a few more
+Arquivos, editor, calculadora, fotos, música, desenho, relógio e mais alguns
+
+Mail, contacts, messages and an app for your phone
+E-mail, contatos, mensagens e um aplicativo para o seu celular
+
+Protection
+Proteção
+
+A firewall that asks first, a sandbox, and protection against programs that encrypt files
+Um firewall que pergunta antes, uma sandbox e proteção contra programas que criptografam arquivos
+
+Recognizing known malware, and signing in with finger or face
+Reconhecer malware conhecido, e entrar com o dedo ou o rosto
+
+Your PC
+Seu PC
+
+Runs in a virtual machine, with sound, network, USB and folders on a NAS
+Roda em uma máquina virtual, com som, rede, USB e pastas em um NAS
+
+Installing it on real PCs, Wi-Fi, Bluetooth and real printers
+Instalar em PCs reais, Wi-Fi, Bluetooth e impressoras de verdade
+
+Games
+Jogos
+
+Not yet
+Ainda não
+
+3D graphics are missing for that
+Para isso ainda faltam os gráficos 3D
+
+3D graphics, controllers, and anti-cheat without a rootkit
+Gráficos 3D, controles, e anti-cheat sem rootkit
+
+Everything in detail
+Tudo em detalhes
+
+Who builds this
+Quem faz isto
+
+I'm Mini, also known as <1>MinifyX</1>. Programs annoyed me, so I built my own. NyuOS is the same thing, just with the whole operating system.
+Sou Mini, também conhecido como <1>MinifyX</1>. Os programas me irritavam, então fiz os meus. O NyuOS é a mesma coisa, só que com o sistema operacional inteiro.
+
+The code is open under the GPL, and I keep working on it on the side. I can't promise how fast it will go. Claude writes almost all of the code, I decide what gets built and what it looks like. If you'd like to take over a part of it, write to me: <1>nyuos@nyuos.de</1>.
+O código é aberto sob a GPL, e continuo trabalhando nele nas horas vagas. Não posso prometer a velocidade. O Claude escreve quase todo o código, eu decido o que é feito e como fica. Se você quiser assumir uma parte, escreva para mim: <1>nyuos@nyuos.de</1>.
+
+Write to me
+Escreva para mim
+
+You have an idea or found a bug
+Você tem uma ideia ou encontrou um bug
+
+You found a security issue
+Você encontrou uma falha de segurança
+
+Anything else
+Qualquer outra coisa
+
+Spin the ring
+Girar o anel
+
+The NyuOS player with waves around the cover moving to the music
+O player do NyuOS com ondas em volta da capa que se mexem com a música
+
+Spark with two areas holding notes, a photo and a to-do list
+Spark com duas áreas com notas, uma foto e uma lista de tarefas
+
+World clock with Los Angeles, New York, Berlin and Tokyo
+Relógio mundial com Los Angeles, Nova York, Berlim e Tóquio
+
+Show a picture
+Mostrar uma imagem
+
+Notes, tasks and pictures on one big canvas, saved as normal files
+Notas, tarefas e imagens em uma grande tela, salvas como arquivos normais
+
+World clock showing day and night in each city, plus timers, alarms and focus
+Relógio mundial que mostra dia e noite em cada cidade, além de timers, alarmes e foco
+
+Lock screen with a running timer in the big ring
+Tela de bloqueio com um timer em andamento no anel grande
+
+Start menu above the taskbar
+Menu Iniciar acima da barra de tarefas
+
+Search box in the middle works out 12*7+3
+A caixa de pesquisa no meio calcula 12*7+3
+
+File manager with a folder full of sounds
+Gerenciador de arquivos com uma pasta cheia de sons
+
+Automations with three ready-made templates
+Automações com três modelos prontos
+
+Folders shown as tiles by size
+Pastas mostradas como blocos por tamanho
+
+Sound settings, every sound on its own
+Configurações de som, cada som separado
+
+NyuOS in its dark look
+NyuOS no visual escuro
+
+Firefox in a window on NyuOS shows nyuos.de
+Firefox em uma janela do NyuOS mostra nyuos.de
+
+Notepad++ in a window on NyuOS
+Notepad++ em uma janela do NyuOS
+
+The 7-Zip file manager showing drive C on NyuOS
+O gerenciador de arquivos do 7-Zip mostra a unidade C no NyuOS
+
+The PuTTY settings in a window on NyuOS
+As configurações do PuTTY em uma janela do NyuOS
+
+Show a program
+Mostrar um programa
+
+Notepad++ with tabs and its context menu
+Notepad++ com abas e seu menu de contexto
+
+7-Zip with its own file manager
+7-Zip com seu próprio gerenciador de arquivos
+
+PuTTY, SSH connections included
+PuTTY, incluindo conexões SSH
+
+NyuOS is an open source operating system written from scratch in Rust. It runs Windows programs like Notepad++ directly, with no Linux and no tracking.
+O NyuOS é um sistema operacional de código aberto escrito do zero em Rust. Ele roda diretamente programas do Windows como o Notepad++, sem Linux e sem rastreamento.
+
+What works in NyuOS and what is still missing
+O que funciona no NyuOS e o que ainda falta
+
+What works and what doesn't
+O que funciona e o que não funciona
+
+As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+Situação em 1º de janeiro de 2027. O NyuOS é desenvolvido e testado em uma máquina virtual. Um programa só entra aqui quando roda de verdade.
+
+Windows programs
+Programas do Windows
+
+Notepad++, 7-Zip and PuTTY, unmodified
+Notepad++, 7-Zip e PuTTY, sem modificações
+
+Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
+Firefox, Zen, Chrome, Brave, Opera e Vivaldi mostram páginas e reproduzem vídeos com som
+
+64-bit and 32-bit programs
+Programas de 64 e 32 bits
+
+The first installers
+Os primeiros instaladores
+
+User interface
+Interface do usuário
+
+Windows, taskbar or dock, start menu, search with a calculator, notifications and a control center
+Janelas, barra de tarefas ou dock, menu Iniciar, pesquisa com calculadora, notificações e uma central de controle
+
+Light, dimmed or dark, also on its own by time of day or the position of the sun
+Claro, atenuado ou escuro, também sozinho conforme a hora ou a posição do sol
+
+Paint effects onto wallpaper and lock screen, with a magic wand, brush or pen
+Pintar efeitos no papel de parede e na tela de bloqueio, com varinha mágica, pincel ou caneta
+
+Sharp text on high-resolution screens, including Greek, Cyrillic, Chinese, Japanese, Korean and color emojis
+Texto nítido em telas de alta resolução, incluindo grego, cirílico, chinês, japonês, coreano e emojis coloridos
+
+Icons and settings in your color, if you like
+Ícones e configurações na sua cor, se você quiser
+
+Several screens: windows, text and icons are the same size on each one. NyuOS detects the diagonal itself, or you enter it
+Várias telas: janelas, texto e ícones têm o mesmo tamanho em todas. O NyuOS detecta a diagonal sozinho, ou você informa
+
+36 keyboard layouts for 27 languages, and every keyboard gets its own. A few key presses tell you which one fits
+36 layouts de teclado para 27 idiomas, e cada teclado tem o seu. Com algumas teclas você descobre qual é o certo
+
+You see the shortcuts on a picture of your keyboard and change them there. They can also work like on a Mac
+Você vê os atalhos em uma imagem do seu teclado e muda ali mesmo. Eles também podem funcionar como no Mac
+
+When you unlock, the ring opens onto the desktop, or you pick one of five other versions
+Ao desbloquear, o anel se abre para a área de trabalho, ou você escolhe uma das outras cinco versões
+
+Our own programs
+Nossos próprios programas
+
+Files, with a home page for drives, recent items and favorites
+Arquivos, com uma página inicial para unidades, itens recentes e favoritos
+
+Photos
+Fotos
+
+Editor for text and Markdown with tabs. What you have not saved is back after closing
+Editor de texto e Markdown com abas. O que você não salvou ainda está lá depois de fechar
+
+Calculator that also draws graphs, converts units and currencies and works out German salaries
+Calculadora que também desenha gráficos, converte unidades e moedas e calcula salários alemães
+
+Screenshots: capture an area, a window or everything, then explain it with arrows and numbers, measure or black out secrets
+Capturas de tela: capture uma área, uma janela ou tudo, depois explique com setas e números, meça ou cubra segredos
+
+Paint with nine brushes, layers, symmetry, a color wheel and filters
+Desenho com nove pincéis, camadas, simetria, roda de cores e filtros
+
+Player for music with a library, lyrics and eight pictures that move to the music
+Player de música com biblioteca, letras e oito imagens que se mexem com a música
+
+Spark: free boards for notes, tasks, pictures and sketches. “Today” collects all tasks, a wheel of fortune helps you get started
+Spark: quadros livres para notas, tarefas, imagens e esboços. “Hoje” reúne todas as tarefas, e uma roleta ajuda você a começar
+
+Automations: workflows made of blocks that run on their own, for example sorting downloads or backing up a USB stick. A test run shows beforehand what would happen
+Automações: fluxos feitos de blocos que rodam sozinhos, por exemplo organizar downloads ou fazer backup de um pen drive. Um teste mostra antes o que aconteceria
+
+Disk usage: tells you when space gets tight and cleans up old temporary files and the recycle bin, by itself if you want
+Uso do disco: avisa quando o espaço está acabando e limpa arquivos temporários antigos e a lixeira, sozinho se você quiser
+
+System monitor, admin center and settings
+Monitor do sistema, central de administração e configurações
+
+A command line where you can connect programs and redirect their output
+Uma linha de comando em que você pode ligar programas entre si e redirecionar a saída
+
+Protection and network
+Proteção e rede
+
+IPv4 and IPv6 with a firewall: a program only gets out once you allow it, and you decide separately for home and on the go
+IPv4 e IPv6 com firewall: um programa só sai para a rede se você permitir, e você decide separadamente para casa e fora dela
+
+A history that shows how much a program transfers and with whom
+Um histórico que mostra quanto um programa transfere e com quem
+
+A random address and no name in networks you don't know. If something points to someone listening in, NyuOS tells you
+Um endereço aleatório e nenhum nome em redes que você não conhece. Se algo indicar que alguém está espionando, o NyuOS avisa
+
+A program may only use the microphone once you say yes, until then it hears silence. While one is listening, there is a sign in the bar
+Um programa só pode usar o microfone quando você diz sim, até lá ele ouve silêncio. Enquanto algum está ouvindo, há um sinal na barra
+
+Folders on a NAS or another PC as a drive, signed or encrypted. You connect them in "Dateien" (Files) under "Netzwerk" (Network)
+Pastas em um NAS ou outro PC como unidade, assinadas ou criptografadas. Você as conecta em “Dateien” (Arquivos), em “Netzwerk” (Rede)
+
+Installing, repairing and removing MSI packages, so far tested with our own packages
+Instalar, reparar e remover pacotes MSI, por enquanto testado com pacotes próprios
+
+MSIX packages: before installing, you see who made it and what it may do
+Pacotes MSIX: antes de instalar, você vê quem fez e o que ele pode fazer
+
+File permissions, a sandbox and separate users
+Permissões de arquivos, uma sandbox e usuários separados
+
+A separate space for AI agents: they only reach the folders and network targets you allow, and you can stop them at any time. So far only for command line programs
+Um espaço separado para agentes de IA: eles só alcançam as pastas e os destinos de rede que você permite, e você pode pará-los a qualquer momento. Por enquanto só para programas de linha de comando
+
+Unlock and confirm with a PIN instead of the password
+Desbloquear e confirmar com um PIN em vez da senha
+
+Virus protection that still lacks the signatures for known malware
+Proteção contra vírus que ainda não tem as assinaturas de malware conhecido
+
+Still missing
+Ainda falta
+
+A browser for every day. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, emojis included. Videos play with sound, but not everywhere: Instagram does not work in Firefox yet. Edge can be installed and shows its start page
+Um navegador para todos os dias. Firefox, Zen, Chrome, Brave, Opera e Vivaldi abrem e mostram páginas da internet, emojis incluídos. Os vídeos tocam com som, mas não em todo lugar: o Instagram ainda não funciona no Firefox. O Edge pode ser instalado e mostra a página inicial
+
+Real printers, Wi-Fi and Bluetooth
+Impressoras de verdade, Wi-Fi e Bluetooth
+
+3D graphics
+Gráficos 3D
+
+Reliable use on real PCs
+Uso confiável em PCs reais
+
+The user interface in English, so far it is only available in German
+A interface em inglês, por enquanto ela só existe em alemão
+
+Planned
+Planejado
+
+A place for anti-cheat outside the kernel: the kernel protects the game and answers questions, so the anti-cheat no longer needs rights like a rootkit. Makers have to adapt to it
+Um lugar para o anti-cheat fora do kernel: o kernel protege o jogo e responde a perguntas, assim o anti-cheat não precisa mais de direitos como os de um rootkit. Os fabricantes precisam se adaptar
+
+Moving from Windows and from a Mac: your data comes from the old drive or over your own network, without internet and without an account. For PCs with Windows, a small program is planned that sets up NyuOS right next to it
+Mudar do Windows e do Mac: seus dados vêm da unidade antiga ou pela sua própria rede, sem internet e sem conta. Para PCs com Windows está planejado um pequeno programa que instala o NyuOS bem ao lado
+
+A built-in soundboard for your own sound files
+Uma mesa de sons integrada para os seus próprios arquivos
+
+Lighting for keyboard, mouse, fans and RAM with OpenRGB, without the vendor's software
+Iluminação de teclado, mouse, ventoinhas e memória RAM com o OpenRGB, sem o software do fabricante
+
+Several headphones, speakers and microphones at once, 3D sound, a separate mix for your stream and an artist mode that leaves the sound untouched
+Vários fones, caixas de som e microfones ao mesmo tempo, som 3D, uma mixagem separada para sua live e um modo artista que não mexe no som
+
+Mixers like the RØDECaster Pro II, faders over MIDI and Stream Deck, ASIO and Bluetooth headphones
+Mesas de som como a RØDECaster Pro II, controles por MIDI e Stream Deck, ASIO e fones Bluetooth
+
+Mello, an AI assistant in the search, off by default
+Mello, uma assistente de IA na pesquisa, desligada por padrão
+
+Btrfs as the file system: files take less space, and NTFS drives from Windows can still be used
+Btrfs como sistema de arquivos: os arquivos ocupam menos espaço, e unidades NTFS do Windows continuam utilizáveis
+
+More for AI agents: a log to roll things back and a separate screen for programs with windows
+Mais para agentes de IA: um registro para desfazer coisas e uma tela separada para programas com janelas
+
+Signing in with a fingerprint, your face or a security key
+Entrar com a impressão digital, o rosto ou uma chave de segurança
+
+Keyboard layouts for other scripts such as Cyrillic and Greek
+Layouts de teclado para outras escritas, como cirílico e grego
+
+Sending files directly to devices nearby
+Enviar arquivos diretamente para dispositivos próximos
+
+An app for iPhone and Android that pairs with your PC
+Um aplicativo para iPhone e Android que se conecta ao seu PC
+
+Photos also for network drives and your own photo servers
+Fotos também para unidades de rede e seus próprios servidores de fotos
+
+An app that collects several messengers in one window
+Um aplicativo que reúne vários mensageiros em uma janela
+
+A music app for several streaming services and your own music server
+Um aplicativo de música para vários serviços de streaming e seu próprio servidor de música
+
+Our apps such as Photos and Music on their own for Windows
+Nossos aplicativos, como Fotos e Música, separados para Windows
+
+A package manager that removes programs completely
+Um gerenciador de pacotes que remove programas por completo
+
+Later a server version for companies and one for your home
+Mais tarde, uma versão de servidor para empresas e uma para a sua casa
+
+The state of NyuOS: which Windows programs already run, what the interface and the protection can do, what is still missing and what is planned.
+A situação do NyuOS: quais programas do Windows já rodam, o que a interface e a proteção sabem fazer, o que ainda falta e o que está planejado.
+
+Download wallpapers, mouse pointers and sounds from NyuOS
+Baixar papéis de parede, ponteiros e sons do NyuOS
+
+Some NyuOS for your PC
+Dê ao seu PC um toque de NyuOS
+
+You can already use the wallpapers, mouse pointers and sounds from NyuOS, on Windows and macOS too. The system itself is not available for download yet.
+Você já pode usar os papéis de parede, os ponteiros do mouse e os sons do NyuOS, também no Windows e no macOS. O sistema em si ainda não está disponível para download.
+
+One place, five times of day
+Um lugar, cinco horários do dia
+
+Both places come from morning to night, always with the same framing. In NyuOS they follow the sun through the day. You can download each picture on its own. On a Mac, take the dynamic file and the picture changes with the position of the sun. Open it in System Settings under Wallpaper and choose Dynamic. They are based on my own photos, and the missing times of day were made from them with AI.
+Os dois lugares vão da manhã até a noite, sempre com o mesmo enquadramento. No NyuOS, eles seguem o sol ao longo do dia. Você pode baixar cada imagem separadamente. No Mac, use o arquivo dinâmico e a imagem muda com a posição do sol. Abra-o nos Ajustes do Sistema, em Imagem de Fundo, e escolha Dinâmica. Elas são baseadas em minhas próprias fotos, e os horários que faltavam foram feitos a partir delas com IA.
+
+Brouwersdam, Zeeland
+Brouwersdam, Zelândia
+
+A bay on the Dutch North Sea, seen from above. Pictures by <1>Lorin Vinzenz</1>.
+Uma baía no Mar do Norte holandês, vista de cima. Imagens de <1>Lorin Vinzenz</1>.
+
+Morning
+Manhã
+
+Day
+Dia
+
+Evening
+Fim de tarde
+
+Dusk
+Crepúsculo
+
+Night
+Noite
+
+Dynamic for macOS
+Dinâmico para macOS
+
+HEIC, 4.5 MB, all five
+HEIC, 4,5 MB, todos os cinco
+
+Harbor of L’Escala, Costa Brava
+Porto de L’Escala, Costa Brava
+
+Clear water, rocks and the town behind, in the northeast of Spain. Pictures by <1>Lorin Vinzenz</1>.
+Água clara, rochas e a cidade ao fundo, no nordeste da Espanha. Imagens de <1>Lorin Vinzenz</1>.
+
+HEIC, 5.6 MB, all five
+HEIC, 5,6 MB, todos os cinco
+
+Ring light
+Anel claro
+
+Ring dark
+Anel escuro
+
+Ring pink
+Anel rosa
+
+Ring night
+Anel noite
+
+Moonlit night
+Noite de luar
+
+The only wallpaper that shows Nyu herself. On ultrawide screens, a bit is cut off at the top and bottom.
+O único papel de parede que mostra a própria Nyu. Em telas ultrawide, um pouco é cortado em cima e embaixo.
+
+17 mouse pointers
+17 ponteiros de mouse
+
+While you wait, the logo spins. The pack explains how to set them up. On a Mac you also need the free program <1>Mousecape</1>.
+Enquanto você espera, o logo gira. O pacote explica como configurar. No Mac você também precisa do programa gratuito <1>Mousecape</1>.
+
+For Windows
+Para Windows
+
+For macOS
+Para macOS
+
+74 sounds
+74 sons
+
+This is what NyuOS sounds like, from startup to alarm clock. The pack sets up the sound scheme "NyuOS" on Windows and saves your current sounds first. It needs no administrator rights, and one click brings everything back. It just can't replace the Windows startup sound.
+É assim que o NyuOS soa, da inicialização ao despertador. O pacote instala o esquema de sons “NyuOS” no Windows e antes salva seus sons atuais. Não precisa de direitos de administrador, e um clique traz tudo de volta. Só o som de inicialização do Windows ele não consegue trocar.
+
+Startup
+Inicialização
+
+Message
+Mensagem
+
+Device connected
+Dispositivo conectado
+
+Done
+Pronto
+
+Alarm
+Alarme
+
+Every sound on its own
+Cada som separado
+
+Tap a name to listen, tap the arrow to download. The files are M4A and work on iPhone, Android, Mac and Windows. Alarms and ringtones play for just under 30 seconds.
+Toque em um nome para ouvir, toque na seta para baixar. Os arquivos são M4A e funcionam no iPhone, Android, Mac e Windows. Alarmes e toques duram pouco menos de 30 segundos.
+
+Use one as an iPhone alarm
+Usar como alarme no iPhone
+
+This works from iOS 26. Open the downloaded file in Files, tap Share and then Use as Ringtone. After that you can also pick it in Clock, under Sound in your alarm. It changes your ringtone too, which you can switch back in Settings.
+Funciona a partir do iOS 26. Abra o arquivo baixado em Arquivos, toque em Compartilhar e depois em Usar como Toque. Depois você também pode escolhê-lo no Relógio, em Som no seu alarme. Isso também muda seu toque, que você pode trocar de volta em Ajustes.
+
+Alarms
+Alarmes
+
+Dewdrops
+Gotas de orvalho
+
+Getting Up
+Levantar
+
+Brook
+Riacho
+
+Bells
+Sinos
+
+Leap
+Salto
+
+Tides
+Marés
+
+Rain
+Chuva
+
+Urgent
+Urgente
+
+Upwards
+Para cima
+
+Ringtones
+Toques
+
+Waves
+Ondas
+
+Spring
+Nascente
+
+Dolphin
+Golfinho
+
+Lantern
+Lanterna
+
+Pebbles
+Seixos
+
+Trill
+Trinado
+
+Lagoon
+Lagoa
+
+Cascade
+Cascata
+
+Shell
+Concha
+
+Start and sign-in
+Início e entrada
+
+Startup, Pearls
+Inicialização, Pérolas
+
+Startup, Surfacing
+Inicialização, Emergir
+
+Startup, Two Notes
+Inicialização, Duas notas
+
+Sign in
+Entrar
+
+Unlock
+Desbloquear
+
+Sign out
+Sair
+
+Shut down
+Desligar
+
+Notices and messages
+Avisos e mensagens
+
+Information
+Informação
+
+Warning
+Aviso
+
+Error
+Erro
+
+Administrator
+Administrador
+
+Program crashed
+Programa travou
+
+Virus found
+Vírus encontrado
+
+Notification
+Notificação
+
+Text message
+SMS
+
+New email in the program
+Novo e-mail no programa
+
+Reminder
+Lembrete
+
+Nudge
+Chamar a atenção
+
+Printing done
+Impressão concluída
+
+Devices and battery
+Dispositivos e bateria
+
+Device plugged in
+Dispositivo plugado
+
+Device unplugged
+Dispositivo desplugado
+
+Device does not work
+Dispositivo não funciona
+
+Battery low
+Bateria fraca
+
+Battery almost empty
+Bateria quase vazia
+
+Tap, connected
+Aproximação, conectado
+
+Tap, done
+Aproximação, pronto
+
+Volume changed
+Volume alterado
+
+Microphone muted
+Microfone silenciado
+
+Microphone back on
+Microfone ligado de novo
+
+Screenshot
+Captura de tela
+
+Windows and menus
+Janelas e menus
+
+Program opens
+Programa abre
+
+Program closes
+Programa fecha
+
+Window maximized
+Janela maximizada
+
+Window minimized
+Janela minimizada
+
+Window brought back
+Janela trazida de volta
+
+Window made smaller again
+Janela menor de novo
+
+Menu opens
+Menu abre
+
+Menu item chosen
+Item de menu escolhido
+
+Something selected
+Algo selecionado
+
+Menu item moved
+Item de menu movido
+
+Toolbar shown
+Barra de ferramentas exibida
+
+Appearance changed
+Aparência alterada
+
+Files and browser
+Arquivos e navegador
+
+Recycle bin emptied
+Lixeira esvaziada
+
+Page or folder loading
+Página ou pasta carregando
+
+Page or folder ready
+Página ou pasta pronta
+
+Pop-up blocked
+Pop-up bloqueado
+
+Notice bar
+Barra de aviso
+
+Feed found
+Feed encontrado
+
+Speech recognition
+Reconhecimento de voz
+
+Listening
+Ouvindo
+
+No longer listening
+Não está mais ouvindo
+
+Waiting
+Aguardando
+
+Not understood
+Não entendi
+
+Which one, with numbers
+Qual deles, com números
+
+The design pack
+O pacote de design
+
+Logo, colors, fonts and the rules behind the look of NyuOS. For anyone who wants to build something that fits.
+Logo, cores, fontes e as regras por trás do visual do NyuOS. Para quem quer criar algo que combine.
+
+Download everything
+Baixar tudo
+
+See everything
+Ver tudo
+
+Try it out
+Experimentar
+
+Read the rules
+Ler as regras
+
+Brouwersdam, Morning
+Brouwersdam, manhã
+
+Brouwersdam, Day
+Brouwersdam, dia
+
+Brouwersdam, Evening
+Brouwersdam, fim de tarde
+
+Brouwersdam, Dusk
+Brouwersdam, crepúsculo
+
+Brouwersdam, Night
+Brouwersdam, noite
+
+Harbor of L’Escala, Morning
+Porto de L’Escala, manhã
+
+Harbor of L’Escala, Day
+Porto de L’Escala, dia
+
+Harbor of L’Escala, Evening
+Porto de L’Escala, fim de tarde
+
+Harbor of L’Escala, Dusk
+Porto de L’Escala, crepúsculo
+
+Harbor of L’Escala, Night
+Porto de L’Escala, noite
+
+Nyu sleeping on a cushion by the window at night, with a big moon outside
+Nyu dormindo em uma almofada junto à janela à noite, com uma grande lua lá fora
+
+All mouse pointers on light and dark backgrounds, some with a colorful symbol, among them the logo as a loading sign
+Todos os ponteiros de mouse em fundo claro e escuro, alguns com um símbolo colorido, entre eles o logo como sinal de carregamento
+
+Listen to the sounds
+Ouvir os sons
+
+… download
+Baixar: …
+
+Wallpapers in 4K, also dynamic for macOS, for ultrawide screens and MacBooks, plus 17 mouse pointers and 74 sounds from NyuOS, for Windows and macOS.
+Papéis de parede em 4K, também dinâmicos para macOS, para telas ultrawide e MacBooks, além de 17 ponteiros de mouse e 74 sons do NyuOS, para Windows e macOS.
+
+Questions and answers about NyuOS
+Perguntas e respostas sobre o NyuOS
+
+Questions about NyuOS
+Perguntas sobre o NyuOS
+
+Is yours missing? Write to me at <1>nyuos@nyuos.de</1>.
+Falta a sua? Escreva para mim em <1>nyuos@nyuos.de</1>.
+
+What is NyuOS?
+O que é o NyuOS?
+
+NyuOS is an operating system of its own by <1>MinifyX</1>, written in Rust. It has its own kernel and is meant to run Windows programs without changes. Notepad++ and 7-Zip already work. You can't download the finished system yet, but you can get its <2>wallpapers, mouse pointers and sounds</2>.
+O NyuOS é um sistema operacional próprio de <1>MinifyX</1>, escrito em Rust. Ele tem seu próprio kernel e deve rodar programas do Windows sem mudanças. O Notepad++ e o 7-Zip já funcionam. Ainda não dá para baixar o sistema pronto, mas dá para baixar os <2>papéis de parede, ponteiros e sons</2> dele.
+
+Can I try it?
+Posso testar?
+
+If you build it yourself, yes: it runs in a virtual machine. <1>The wiki</1> explains how. There is no ready-made file yet. Once the most important things work, real PCs are next.
+Se você mesmo compilar, sim: ele roda em uma máquina virtual. <1>A wiki</1> explica como. Ainda não há um arquivo pronto. Quando o mais importante funcionar, é a vez dos PCs reais.
+
+Why not just use Linux?
+Por que não usar simplesmente o Linux?
+
+Because NyuOS is built from the ground up so that the kernel itself understands Windows programs. Linux programs are supposed to follow later through a layer of their own.
+Porque o NyuOS é feito desde a base para que o próprio kernel entenda os programas do Windows. Os programas do Linux devem vir mais tarde, por uma camada própria.
+
+How is it different from Wine or ReactOS?
+Qual é a diferença para o Wine ou o ReactOS?
+
+Wine is a layer on top of another system, usually Linux. NyuOS doesn't need one, it starts on its own. ReactOS rebuilds Windows as exactly as possible. NyuOS understands Windows programs too, but it has its own look, is newly written in Rust and is meant to run Linux programs later as well.
+O Wine é uma camada sobre outro sistema, normalmente o Linux. O NyuOS não precisa de nenhum, ele inicia sozinho. O ReactOS reconstrói o Windows da forma mais exata possível. O NyuOS também entende programas do Windows, mas tem visual próprio, foi escrito do zero em Rust e mais tarde também deve rodar programas do Linux.
+
+So will every Windows program run?
+Então todos os programas do Windows vão rodar?
+
+No. The goal is most of them, not all. Anything that relies on bugs in Windows or brings its own drivers will cause trouble.
+Não. A meta é a maioria, não todos. O que depende de bugs do Windows ou traz seus próprios drivers vai dar problema.
+
+Can I switch from Windows or a Mac and take everything with me?
+Posso mudar do Windows ou de um Mac e levar tudo comigo?
+
+Not yet, but it is planned. You connect the old drive, or the old computer sends everything over your own network, without internet and without an account. If you use BitLocker, you need its key. For PCs that already run Windows there will be a small program that sets up NyuOS next to it. Windows stays until you remove it yourself.
+Ainda não, mas está planejado. Você conecta a unidade antiga, ou o computador antigo envia tudo pela sua própria rede, sem internet e sem conta. Se você usa o BitLocker, precisa da chave dele. Para PCs que já têm Windows haverá um pequeno programa que instala o NyuOS ao lado. O Windows fica até você mesmo removê-lo.
+
+Can I get rid of programs completely?
+Posso me livrar de um programa por completo?
+
+Not yet. NyuOS already records what an installer it recognizes creates and changes. The plan is that removing a program can then really remove everything, if you want that.
+Ainda não. O NyuOS já anota o que um instalador reconhecido cria e altera. O plano é que a remoção possa então realmente apagar tudo, se você quiser.
+
+Will there be a server version?
+Vai haver uma versão de servidor?
+
+Later, yes. Two are planned: NyuOS Server for companies and a Home Server that you simply put somewhere at home. It is meant to back up your PCs and keep files, photos and movies ready for everyone in the house. We haven't started on it yet.
+Mais tarde, sim. Duas estão planejadas: o NyuOS Server para empresas e um Home Server que você simplesmente coloca em algum canto de casa. Ele deve fazer backup dos seus PCs e manter arquivos, fotos e filmes à mão para todos na casa. Ainda não começamos.
+
+What about games?
+E os jogos?
+
+That needs 3D graphics first, and they are still missing. Games with anti-cheat in the kernel, such as Valorant, will only work if the maker supports it. We won't bypass anything there. We are planning a way for <1>anti-cheat to stay out of the kernel</1>.
+Para isso primeiro são necessários os gráficos 3D, que ainda faltam. Jogos com anti-cheat no kernel, como o Valorant, só vão funcionar se o fabricante participar. Não vamos burlar nada. Estamos planejando uma forma de <1>o anti-cheat ficar fora do kernel</1>.
+
+Can an AI agent do anything it wants on my PC?
+Um agente de IA pode fazer o que quiser no meu PC?
+
+No. If you open a program as an AI agent, it only reaches the folders and network targets you give it. It never gets administrator rights, and you can stop it at any time. So far this only works with command line programs. Node.js runs by now, Claude Code itself is still untested.
+Não. Se você abrir um programa como agente de IA, ele só alcança as pastas e os destinos de rede que você der a ele. Ele nunca recebe direitos de administrador, e você pode pará-lo a qualquer momento. Por enquanto isso só funciona com programas de linha de comando. O Node.js já roda, o próprio Claude Code ainda não foi testado.
+
+What about my data?
+E os meus dados?
+
+No tracking. There will be error reports, but they are off by default and you see what is in them first. Extra features are also off until you turn them on.
+Sem rastreamento. Haverá relatórios de erros, mas eles vêm desligados e você vê antes o que contêm. Os recursos extras também ficam desligados até você ligá-los.
+
+Is the code open?
+O código é aberto?
+
+Yes, under the GPL. You can find it <1>on GitHub</1>. Later the kernel will also be available on its own, in case you want to build a system on top of it.
+Sim, sob a GPL. Você o encontra <1>no GitHub</1>. Mais tarde o kernel também estará disponível separado, caso você queira construir um sistema em cima dele.
+
+What happens next with NyuOS?
+O que vem agora para o NyuOS?
+
+I keep working on it on the side, but I can't promise how fast it will go. I have too many other projects for that. If you would like to take over a part, write to me at <1>nyuos@nyuos.de</1>.
+Continuo trabalhando nele nas horas vagas, mas não posso prometer a velocidade. Tenho outros projetos demais para isso. Se você quiser assumir uma parte, escreva para mim em <1>nyuos@nyuos.de</1>.
+
+What NyuOS is, how you can try it, how it differs from Linux, Wine and ReactOS, and how it treats your data.
+O que é o NyuOS, como você pode testá-lo, em que ele difere do Linux, do Wine e do ReactOS, e como ele trata seus dados.
+
+Language
+Idioma
+
+What works
+O que funciona
+
+Downloads
+Downloads
+
+FAQ
+Perguntas
+
+Source code
+Código-fonte
+
+Page
+Página
+
+NyuOS, back to top
+NyuOS, voltar ao topo
+
+Menu
+Menu
+
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
+O NyuOS é um projeto de <1>MinifyX</1> e não tem ligação com a Microsoft, a Apple ou a Linux Foundation. Notepad++, 7-Zip e PuTTY são programas de outros desenvolvedores que não têm nada a ver conosco.
+
+This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
+Esta página foi traduzida por uma IA. Algo soa errado? Escreva para <1>nyuos@nyuos.de</1>.
+
+Legal notice (German)
+Aviso legal (em alemão)
+
+Privacy (German)
+Privacidade (em alemão)
+
+The NyuOS logo, an open ring with a colorful piece, next to Notepad++ in a window on NyuOS
+O logo do NyuOS, um anel aberto com um pedaço colorido, ao lado do Notepad++ em uma janela do NyuOS
+
+NyuOS, home page
+NyuOS, página inicial
