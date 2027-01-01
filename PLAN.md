@@ -2852,6 +2852,37 @@ WLAN braucht nur das Handy, der PC kann am Kabel zum Router hängen. Ohne gemein
 
 **In der VM** lässt sich H1 mit einem echten Handy testen, wenn die VM aus dem Heimnetz erreichbar ist. Für die automatischen Tests spielt eine nachgebaute Gegenstelle ein festes Video ab.
 
+### Show your phone's screen on the PC (Mini, 1 January 2027)
+
+Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per AirPlay einfach auf [NyuOS] streamen kann? Das Ganze soll natürlich nicht nur für iPhone oder iPad gehen, sondern auch für Android-Smartphones und so weiter“. Mini already wrote a program for this, [UwUMirror](https://github.com/MinifyX/UwUMirror), and its technology is to be reused. Nothing is built in NyuOS yet.
+
+**An optional feature, never installed out of the box (Mini, 1 January 2027).** It sits under "Apps › Zusatzfunktionen", one click installs it, and search finds it before it is installed (also as AirPlay, Miracast, "Drahtlose Anzeige" and screen mirroring). Without it there is no service, no open port and nothing that announces the PC in the network.
+
+| Device | Way | What UwUMirror has today | What NyuOS needs |
+|---|---|---|---|
+| iPhone, iPad, Mac | AirPlay screen mirroring, with sound. The PC shows up in the Control Center, no app on the phone | own receiver in Rust: Bonjour, pairing, FairPlay, H.264, sound | reading H.264 and AAC-ELD, device discovery (mDNS, D1) |
+| iPhone and others, sound only | AirPlay audio from Music and Podcasts | ALAC and AAC | ALAC and AAC decoders |
+| Android by cable or Wi-Fi debugging | the server of [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0), pair once by QR code. For phones without Miracast, such as Pixels | pairing, picture, sound from Android 11 on | `adb`, for the cable also USB access for programs |
+| Android and Windows PCs, without setup on the phone | Miracast ("Smart View", "Screen mirroring", Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver and Wi-Fi Direct, so Wi-Fi first (6.12b) |
+| Another PC | UwUCast, from UwUMirror to UwUMirror | Windows sends, all systems receive | H.264, sending also needs an encoder |
+
+**Steps**
+
+| No. | Step | Depends on |
+|---|---|---|
+| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing | nothing |
+| PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
+| PM3 | Android through scrcpy, then controlling the phone with mouse and keyboard | L4, `adb` |
+| PM4 | UwUCast between PCs | PM2 |
+| PM5 | Miracast receiver of our own | Wi-Fi and Wi-Fi Direct (6.12b) |
+
+- **An early trial comes before PM2:** UwUMirror as it is, on NyuOS. It is a Windows program, so it shows what is missing. Its window needs WebView2 (9.3), our own version gets a window of NyuOS instead
+- **Real phones first.** UwUMirror's AirPlay and scrcpy parts were only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
+- **License:** UwUMirror is AGPL-3.0, NyuOS is "GPL 2 or later". Mini can release the parts Mini wrote under our license too. The FairPlay part (playfair, from UxPlay) is someone else's and GPL 3, so it never goes into the kernel or our shared libraries. The feature stays a program of its own in a package of its own
+- **To settle before publishing:** AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. Look at the legal side of shipping the FairPlay part first, together with the H.264 and AAC question of L4
+- **Google Cast is open:** apps check that a receiver is a genuine Cast device. To be looked into, not promised
+- **Protection:** off until switched on, only in private networks, never in public ones. A new device asks on the PC or needs a code from the screen, known ones can be removed. While something is shown, the bar says so, and one click ends it. The receiver runs in a sandbox without your files, because it reads foreign data. Nothing is recorded and nothing leaves your own network
+
 ### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
 
 Eine Begleiter-App: einmal koppeln, danach nutzt NyuOS das Handy und das Handy NyuOS. Sie führt zusammen, was bei „Teilen“, „Monitorfarben abgleichen“, „Handy als Kamera“, „Anmelden und Bestätigen“, der Fotos-App und Mello schon geplant ist. Entwurf: `uebergabe/entwuerfe/app.png`, am 26.12.2026 freigegeben. Gebaut ist nichts, selbst ausprobiert auch nicht.
@@ -4583,7 +4614,7 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zus
 | Aufnehmen und Vortragen | Zoomen und Zeichnen, Klicks zeigen, Streamer-Modus |
 | Für mehrere PCs | Maus ohne Grenzen, Abgleich |
 | Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
-| Geräte | Stream Deck, Leuchtgeräte |
+| Geräte | Stream Deck, Leuchtgeräte, Handy auf dem PC zeigen |
 
 - **Welche Apps dabei sind (Mini, 31.12.2026):** NyuOS hat inzwischen viele eigene Apps, nicht jeder braucht alle. Deshalb drei Stufen:
 
@@ -5481,7 +5512,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
 | Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
 | Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
-| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5, section 12, "Show your phone's screen on the PC"). Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
 - Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
