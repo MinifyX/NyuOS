@@ -305,16 +305,23 @@ impl<'a> Canvas<'a> {
     }
     pub fn path(&mut self, mut path: Path, color: Color) {
         path.stretch(self.scale);
-        self.real().strips(&path.bounds(), |canvas| canvas.mask(&path.clone().fill(&canvas.visible()), 0, 0, color));
+        let mut real = self.real();
+        let seen = real.visible();
+        // Almost always, and then nothing has to be copied.
+        if seen.width() * seen.height() <= Self::MASK {
+            return real.mask(&path.fill(&seen), 0, 0, color);
+        }
+        real.strips(&path.bounds(), |canvas| canvas.mask(&path.clone().fill(&canvas.visible()), 0, 0, color));
     }
+    /// No mask gets more pixels than this.
+    const MASK: i32 = 1 << 20;
     /// Calls `work` for one strip of `area` after the other, each small enough for a mask. Half a 4K screen needs almost 4 MB for one, and
     /// the kernel never has more than 2 MiB in one piece. All in real pixels.
     pub fn strips(&mut self, area: &Rect, mut work: impl FnMut(&mut Canvas)) {
-        const MOST: i32 = 1 << 20;
         let seen = self.visible().meet(area);
         let mut top = seen.top;
         while top < seen.bottom && !seen.is_empty() {
-            let bottom = (top + (MOST / seen.width()).max(1)).min(seen.bottom);
+            let bottom = (top + (Self::MASK / seen.width()).max(1)).min(seen.bottom);
             work(&mut self.clipped(&Rect { top, bottom, ..seen }));
             top = bottom;
         }
@@ -467,7 +474,7 @@ mod tests {
         let (mut quick, mut slow, mut count) = (Surface::new(1700, 1500, 0x203040).unwrap(), Surface::new(1700, 1500, 0x203040).unwrap(), 0);
         Canvas::new(&mut slow).mask(&path.clone().fill(&size), 0, 0, 0xc08040);
         Canvas::new(&mut quick).strips(&size, |canvas| {
-            assert!(canvas.visible().width() * canvas.visible().height() <= 1 << 20);
+            assert!(canvas.visible().width() * canvas.visible().height() <= Canvas::MASK);
             count += 1;
         });
         Canvas::new(&mut quick).path(path, 0xc08040);

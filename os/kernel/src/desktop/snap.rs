@@ -312,6 +312,15 @@ impl Desktop {
     }
 }
 
+#[cfg(feature = "selftest")]
+pub fn test_large() {
+    // Half a 4K screen needs a mask larger than the kernel ever has in one piece, and that used to stop everything. This is just above that.
+    let all = Rect::new(0, 0, 1500, 1420);
+    assert!(all.width() * all.height() > 2 << 20);
+    let mut large = Surface::new(all.right, all.bottom, 0).unwrap();
+    paint::field(&mut Canvas::new(&mut large), &all, WINDOW_RADIUS, 2, (0xff_ffff, 255), (0xff_ffff, 128));
+    assert!(large.read(0)[0] == 0 && large.read(0)[750] == 0xff_ffff && large.read(710)[750] == 0x80_8080 && large.read(1419)[750] == 0xff_ffff);
+}
 /// `id` ist ein Fenster des Tests, das zu sehen ist und eine Titelleiste hat.
 #[cfg(feature = "selftest")]
 pub fn test(id: u32) {
@@ -323,13 +332,6 @@ pub fn test(id: u32) {
         assert!(one.join(&two).join(&three) == work && one.meet(&two).is_empty() && two.meet(&three).is_empty());
         assert!(if work.width() > work.height() { one.right == two.left } else { one.bottom == two.top });
     }
-    // Half a 4K screen needs a mask larger than the kernel ever has in one piece, and that used to stop everything. This is just above that.
-    let all = Rect::new(0, 0, 1500, 1420);
-    assert!(all.width() * all.height() > 2 << 20);
-    let mut large = Surface::new(all.right, all.bottom, 0).unwrap();
-    paint::field(&mut Canvas::new(&mut large), &all, WINDOW_RADIUS, 2, (0xff_ffff, 255), (0xff_ffff, 128));
-    assert!(large.read(0)[0] == 0 && large.read(0)[750] == 0xff_ffff && large.read(710)[750] == 0x80_8080 && large.read(1419)[750] == 0xff_ffff);
-    drop(large);
     with(|d| {
         d.end_drag();
         d.restore(id);
