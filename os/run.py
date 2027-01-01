@@ -39,8 +39,9 @@ NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK
 # Netzwerkkarten, die QEMU nachbildet
 CARDS = {"netz": "virtio-net-pci,disable-legacy=on", "netz-82574": "e1000e", "netz-82576": "igb"}
 TESTS = {
-    "normal": [OK, "Test Tastenkürzel: OK", "Test Startmenü: OK", "Test Seiten: OK", "Test Heap: OK", "Test Uhr: OK", "Test Echtzeit: OK",
-               "Test Threads: OK", "Tastatur: bereit", "Maus: bereit", "Test Fenster: OK", "Test Sperrbild: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
+    "normal": [OK, "Test Tastenkürzel: OK", "Test Seiten: OK", "Test Heap: OK", "Test Uhr: OK", "Test Echtzeit: OK",
+               "Test Threads: OK", "Tastatur: bereit", "Maus: bereit", "Test Fenster: OK", "Test Sperrbild: OK"],
+    "normal-2": [OK, "Tastatur: bereit", "Maus: bereit", *LATER],
     # Startmenü und Kalender in Bewegung und das Dock. Das kostet Sekunden, darum nur hier.
     "leiste": [OK, "Test Bewegungen: OK", "Test Dock: OK", "Test Glas: OK", "Test Mitteilungen: OK", "Test Startmenü: OK"],
     "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
@@ -50,12 +51,12 @@ TESTS = {
     "zeitgenau": [OK, "Test Uhr: OK (20 x 10 ms: 200 ms)", "Test Threads: OK", "Test Fenster: OK", "Test Sperrbild: OK"],
     "zeitgenau-2": [OK, *LATER],
     "tastatur": [OK, ", Zy {@} 123! éÔ´x\n", "\"Grüße\" gibt es nicht als Befehl", "MiB frei", "cmd.exe", "Hallo aus einem eigenen Prozess!",
-                 "Willkommen.txt", "Besitzer: SYSTEM\n", "Benutzer darf: lesen, ausführen\n", "Dieses Programm greift gleich", "abgestürzt: Speicherzugriff verboten"],
+                 "Willkommen.txt", "Besitzer: SYSTEM\n", "Benutzer darf: lesen, ausführen\n", "Dieses Programm greift gleich", "abgestürzt: Speicherzugriff verboten", *LATER],
     # Stellt in den Einstellungen auf Englisch um und wechselt mit Starttaste+Leertaste zurück. Getippt wird beide Male dasselbe.
     "layouts": [OK, "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo zyß\nzyß\n", "echo zy\nzy\n"],
     # Lässt die Tastatur erkennen. Auf Probe gilt es nur, bis das Fenster zugeht, erst übernommen bleibt es.
     "erkennen": [OK, "echo zyß\nzyß\n", "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo 1yz\n1yz\n", "Tastatur 0627:0001: 407", "echo 2zy\n2zy\n", "echo 3yz\n3yz\n", *LATER],
-    # Die Hälfte der Prüfungen vor dem Tippen, sonst reicht auf einem ausgelasteten PC die Zeit nicht. Die andere läuft unter dem Namen ohne „-1“, ebenso bei „fruehtippen“.
+    # Die Hälfte der Prüfungen vor dem Tippen, sonst reicht auf einem ausgelasteten PC die Zeit nicht. Die andere läuft unter dem Namen ohne „-1“, ebenso bei „fruehtippen“ und „tastatur“.
     "erkennen-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     "vorlage-1": [OK, "Test Fenster: OK", "Test Sperrbild: OK"],
     # Tauscht zwei Tastenkürzel, belegt eine freie Taste mit einem Programm und probiert beides aus.
@@ -111,6 +112,7 @@ TESTS = {
                 "SetEnvironmentVariableX fehlt in kernel32.dll", "Bibliothek kernel99.dll fehlt",
                 "Gelesen: eins 2\n", "Gelesen: zwei\n", "!\nEingabe zu Ende", "Gelesen: drei\n",
                 "^C", "Hallo aus einem eigenen Prozess!"],
+    "tastatur-1": [OK, "Test Tastenkürzel: OK", "Test Fenster: OK", "Test Sperrbild: OK"],
     # Ein echtes Windows-Programm mit Maus und Tastatur bedienen: Der Zeiger kommt einmal mit
     # genauer Stelle von der VM, einmal wie bei einem gewöhnlichen PC als Bewegung.
     "fenster": [*WINDOW, "Test Fenster: OK", "Test Sperrbild: OK"],
@@ -184,7 +186,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -952,6 +954,14 @@ def use_window(port, relative, wait, path):
     type_keys(port, "f e n s t e r ret")
     opened = re.search(r"Fenster offen: 644 x 424 bei (\d+), (\d+)", wait("Fenster offen: .+"))
     if not opened:
+        # Selten kommt schon das Tippen nicht an. Die Aufnahmen zeigen, ob die Tasten ganz tot sind oder nur kurz fehlten.
+        screenshot(port, f"{path}/haengt-1.png")
+        type_keys(port, "a b c")
+        time.sleep(1)
+        screenshot(port, f"{path}/haengt-2.png")
+        type_keys(port, "esc d e f")
+        time.sleep(1)
+        screenshot(port, f"{path}/haengt-3.png")
         return
     mouse = Mouse(port, relative, (int(opened[1]), int(opened[2])))
     mouse.drag((100, 100))  # Namensfeld
@@ -1592,7 +1602,7 @@ def run_test(boot, name, broken_sector):
             net = Net(probe.getsockname()[1], lossy=True, card=CARDS.get(name, CARDS["netz"]))
     vm = subprocess.Popen(
         command(boot, folder, *(net.options() if net else []), *(HIDDEN_3D if name == "karte-3d" else [] if VISIBLE else ["-display", "none"]), "-serial", f"file:{path}/serial.log",
-                "-fw_cfg", f"name=opt/os/test,string={name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1', 'fruehtippen', 'fruehtippen-1') else 'normal'}",
+                "-fw_cfg", f"name=opt/os/test,string={'normal-1' if name == 'normal' else name if name == 'laufzeiten-32' else name.removesuffix('-32').removesuffix('-kerne') if CRASH in TESTS[name] or name in CPUS or name in ('zeitgenau', 'zeitgenau-2', 'ps2maus', 'ps2maus-2', 'kerne', 'leiste', 'leiste-2', 'entsperren', 'fenster', 'fenster-2', 'fein', 'fein-2', 'erkennen', 'erkennen-1', 'vorlage', 'vorlage-1', 'fruehtippen', 'fruehtippen-1', 'normal-2', 'tastatur', 'tastatur-1') else 'normal'}",
                 "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off",
                 *(disk_options(disk, broken_sector if name.startswith("datentraeger") else None, own_disk)
                   if name in WITH_DISK else []),

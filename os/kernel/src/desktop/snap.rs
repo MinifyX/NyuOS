@@ -78,6 +78,8 @@ pub struct Snap {
     /// Wo das Ziehen anfing, bis sich der Zeiger weit genug bewegt hat
     from: Option<(i32, i32)>,
     hint: Option<Hint>,
+    /// Wie das Fenster lag, bevor es jemand anfasste: Nummer, Lage, alte Größe und ob es den Bildschirm füllte
+    before: Option<(u32, Rect, Rect, bool)>,
     /// Fenster lassen sich nicht überall anfassen.
     pub no_grab: bool,
     /// Mit dieser Taste der Maus hält der Benutzer gerade eines irgendwo fest.
@@ -148,7 +150,7 @@ impl Desktop {
         self.snap.grabbed = Some(bit);
         self.drag = Some(match bit {
             1 => {
-                self.begin_snap();
+                self.snap.from = Some(self.pointer);
                 Drag::Move(id, x - frame.left, y - frame.top)
             }
             _ if fixed => Drag::Ignore,
@@ -157,6 +159,7 @@ impl Desktop {
                 Drag::Resize(id, across | if y < (frame.top + frame.bottom) / 2 { 4 } else { 8 }, self.pointer, frame)
             }
         });
+        self.remember_place(id);
         if matches!(self.drag, Some(Drag::Resize(..))) {
             self.send(id, EVENT_LEAST, 0, 0);
         }
@@ -169,8 +172,30 @@ impl Desktop {
             self.release_snap(id);
         }
     }
-    pub fn begin_snap(&mut self) {
+    pub fn begin_snap(&mut self, id: u32) {
         self.snap.from = Some(self.pointer);
+        self.remember_place(id);
+    }
+    pub fn remember_place(&mut self, id: u32) {
+        self.snap.before = self.find(id).map(|window| (id, window.frame, window.normal, window.has(MAXIMIZED)));
+    }
+    /// Esc beim Ziehen: Das Fenster geht dorthin zurück, wo es war. `false`: Es wird keines gezogen.
+    pub fn drop_back(&mut self) -> bool {
+        let Some(Drag::Move(id, ..) | Drag::Resize(id, ..)) = self.drag else { return false };
+        self.end_drag();
+        self.hide_snap();
+        self.snap.from = None;
+        // Die Maustaste ist noch unten, ihr Loslassen geht niemanden mehr etwas an.
+        self.drag = Some(Drag::Ignore);
+        let Some((_, frame, normal, whole)) = self.snap.before.take().filter(|before| before.0 == id) else { return true };
+        self.glide(id, |own| {
+            let _ = own.set_frame(id, frame);
+            own.fill(id, whole);
+            if let Some(window) = own.window(id) {
+                window.normal = normal;
+            }
+        });
+        true
     }
     /// Ein eingerastetes oder großes Fenster bekommt beim Ziehen seine alte Größe, und der Zeiger bleibt auf der Titelleiste.
     /// `None`: Noch bewegt sich nichts.
@@ -348,6 +373,40 @@ pub fn test(id: u32) {
         d.to(300, 300);
         d.buttons(0);
         assert!(d.snap.hint.is_none() && d.zone_of(&d.frame(id), (0, 0)).is_none());
+        // Esc bricht ab, beim Verschieben wie beim Ziehen am Rand, und das Loslassen danach tut nichts.
+        let escape = |d: &mut Desktop| for down in [true, false] {
+            d.key(Key { code: 0x1b, scan: 1, extended: false, down, c: None, dead: None }, &Keyboard::default());
+        };
+        d.set_frame(id, old).unwrap();
+        for zone in [None, Some(Zone::Half(true)), Some(Zone::Whole)] {
+            if let Some(zone) = zone {
+                d.settle(id, 0, zone);
+                d.end_flights();
+            }
+            let (frame, normal) = (d.frame(id), d.find(id).unwrap().normal);
+            grab(d);
+            d.to(300, 320);
+            d.to(0, 300);
+            assert!(d.snap.hint.is_some() && d.frame(id) != frame);
+            escape(d);
+            assert!(d.snap.hint.is_none() && d.keys[0] >> 0x1b & 1 == 0 && d.held[0] >> 0x1b & 1 == 0, "Esc hängt");
+            d.to(200, 200);
+            d.buttons(0);
+            d.end_flights();
+            let window = d.find(id).unwrap();
+            assert!(d.drag.is_none() && window.frame == frame && (zone.is_none() || window.normal == normal) && window.has(MAXIMIZED) == (zone == Some(Zone::Whole)), "{zone:?}: {:?}", window.frame);
+        }
+        d.maximize(id, false);
+        d.end_flights();
+        d.set_frame(id, old).unwrap();
+        d.to(old.right - 1, old.bottom - 1);
+        d.buttons(1);
+        d.to(old.right + 40, old.bottom + 40);
+        assert!(d.frame(id) != old);
+        escape(d);
+        d.buttons(0);
+        d.end_flights();
+        assert!(d.frame(id) == old && d.drag.is_none(), "{:?}", d.frame(id));
         // Mit der Starttaste überall: links verschiebt, rechts zieht an der nächsten Ecke. Das Programm merkt davon nichts.
         d.set_frame(id, old).unwrap();
         let (keyboard, hold) = (Keyboard::default(), |down| Key { code: 0x5b, scan: 1, extended: true, down, c: None, dead: None });

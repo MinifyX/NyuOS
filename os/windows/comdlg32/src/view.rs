@@ -763,8 +763,9 @@ pub unsafe fn find_places(view: &mut View) -> Vec<String> {
 }
 /// So sehen die Knöpfe aus, die `draw_button` zeichnet.
 pub const DRAWN: u32 = template::TAB | OWNER_DRAWN;
-/// Der Pinsel für alles hinter Text und Knöpfen, passend zum Glas
-pub unsafe fn glass() -> i64 {
+/// Der Pinsel für alles hinter Text und Knöpfen, passend zum Glas. Ihr Text bekommt die Farbe dazu, sonst bliebe er im Dunkeln schwarz.
+pub unsafe fn glass(dc: u64) -> i64 {
+    SetTextColor(dc, color(INK));
     static KEPT: client::Mutex<(u32, u64)> = client::Mutex::new((0, 0));
     let (now, mut kept) = (color(FRAME), KEPT.lock());
     if kept.0 != now || kept.1 == 0 {

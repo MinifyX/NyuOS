@@ -57,7 +57,7 @@ The ring around your picture fills with every digit, and the last one unlocks by
 
 Shut down, restart, lock and sign out are in the start menu. If programs are still open, NyuOS asks first.
 
-Drag a window to the left or right edge and it takes half of the screen. In the corners it takes a quarter, at the top everything and at the bottom a third, depending on whether you let go on the left, in the middle or on the right. An area shows beforehand where it will land. Drag it away again and it has its old size. You can turn this off under "Bedienungshilfen" (Accessibility).
+Drag a window to the left or right edge and it takes half of the screen. In the corners it takes a quarter, at the top everything and at the bottom a third, depending on whether you let go on the left, in the middle or on the right. An area shows beforehand where it will land. Drag it away again and it has its old size. Esc while dragging cancels, and the window goes back to where it was. You can turn this off under "Bedienungshilfen" (Accessibility).
 
 Rest the mouse on the maximize button for a moment and a card with ready-made layouts opens. A click on a field puts the window there. Start + Z opens it for the window in front.
 

@@ -1862,6 +1862,7 @@ impl Desktop {
                     Part::Strip(strip) => self.press_strip(strip),
                     Part::Edge(edges) => {
                         self.drag = Some(Drag::Resize(id, edges, self.pointer, frame));
+                        self.remember_place(id);
                         self.send(id, EVENT_LEAST, 0, 0);
                     }
                     Part::Title => {
@@ -1874,7 +1875,7 @@ impl Desktop {
                         if double && maximizable {
                             self.maximize(id, !maximized);
                         } else {
-                            self.begin_snap();
+                            self.begin_snap(id);
                             self.drag = Some(Drag::Move(id, self.pointer.0 - frame.left, self.pointer.1 - frame.top));
                         }
                     }
@@ -1991,6 +1992,12 @@ impl Desktop {
             self.plain_key(key, keyboard);
         }
     }
+    /// Diese Taste geht niemanden sonst etwas an, auch ihr Loslassen nicht. Danach gilt sie nicht mehr als gedrückt.
+    fn keep_key(&mut self, word: usize, bit: u64) {
+        self.held[word] |= bit;
+        self.keys[word] &= !bit;
+        self.seen[word] &= !bit;
+    }
     fn plain_key(&mut self, key: Key, keyboard: &Keyboard) {
         let (word, bit) = (usize::from(key.code) / 64, 1u64 << (key.code % 64));
         if self.has_sound() && matches!(key.code, 0xad..=0xaf) {
@@ -2030,11 +2037,13 @@ impl Desktop {
             self.keys[word] &= !bit;
             self.seen[word] &= !bit;
         }
+        if key.down && !repeated && key.code == 0x1b && self.drop_back() {
+            return self.keep_key(word, bit);
+        }
         if key.down && self.has_plans() && !matches!(key.code, 0x10..=0x12 | 0x5b | 0x5c | 0xa0..=0xa5) && self.shortcut_of(&key, keyboard) != Some(Act::Plans) {
             self.close_plans();
             if key.code == 0x1b {
-                self.held[word] |= bit;
-                return;
+                return self.keep_key(word, bit);
             }
         }
         if self.shortcut_key(&key, keyboard, repeated) {
@@ -2445,7 +2454,7 @@ pub fn drag(process: u32, id: u32, edges: u32) -> Result<(), Status> {
         }
         let (frame, pointer) = (window.frame, desktop.pointer);
         desktop.end_capture();
-        desktop.begin_snap();
+        desktop.begin_snap(id);
         desktop.drag = Some(match edges {
             0 => Drag::Move(id, pointer.0 - frame.left, pointer.1 - frame.top),
             _ => Drag::Resize(id, edges as u8, pointer, frame),
