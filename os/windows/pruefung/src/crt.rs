@@ -318,6 +318,9 @@ extern "system" {
     fn SetConsoleCursorInfo(handle: u64, info: *const [u32; 2]) -> i32;
     fn SetConsoleTitleW(title: *const u16) -> i32;
     fn GetConsoleTitleW(title: *mut u16, length: u32) -> u32;
+    fn GetConsoleWindow() -> nt::Word;
+    fn GetConsoleProcessList(list: *mut u32, length: u32) -> u32;
+    fn GetCurrentProcessId() -> u32;
 }
 /// Tasten einzeln holen, darauf warten und sich selbst welche hineinlegen. `test_console` drückt dazu. Die Ausgabe geht in eine Datei,
 /// die Konsole muss es also selbst öffnen.
@@ -339,6 +342,13 @@ pub unsafe fn strokes() {
     let mut title = [0xffffu16; 8];
     assert!(SetConsoleTitleW(crate::wide("Tastenprobe").as_ptr()) == 1);
     assert!(GetConsoleTitleW(title.as_mut_ptr(), 8) == 7 && String::from_utf16_lossy(&title) == "Tastenp\0");
+    // Which console this is and who is in it: at least the shell and this program, the newest first
+    let mut company = [0u32; 32];
+    let all = GetConsoleProcessList(company.as_mut_ptr(), 32);
+    assert!((2..=32).contains(&all) && company[0] == GetCurrentProcessId() && GetConsoleWindow() != 0);
+    company = [7; 32];
+    assert!(GetConsoleProcessList(company.as_mut_ptr(), 1) == all && company == [7; 32]);
+    assert!(GetConsoleProcessList(company.as_mut_ptr(), 0) == 0 && GetLastError() == 87);
     // Solange nichts getippt ist, wartet man vergeblich.
     assert!(SetConsoleMode(input, 8) == 1 && WaitForSingleObject(input, 30) == 258);
     // Wüsste der Übersetzer, dass nur ein fester Text kommt, nähme er `puts`, und das fehlt mit 32 Bit beim Binden.

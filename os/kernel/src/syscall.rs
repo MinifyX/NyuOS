@@ -4138,6 +4138,13 @@ impl Call<'_> {
                 let flags = process.rules.get(policy).ok_or(Status::INVALID_PARAMETER)?;
                 return self.hand_over([policy, flags].map(u32::to_le_bytes).as_flattened(), buffer, 8, needed);
             }
+            if class as u32 == nt::system::PROCESS_CONSOLE {
+                if !Arc::ptr_eq(&process, self.process()) {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                let all: Vec<u8> = inspect::console(&process).into_iter().flat_map(u32::to_le_bytes).collect();
+                return self.hand_over(&all, buffer, length as u32, needed);
+            }
             if class as u32 == nt::system::PROCESS_HANDLE_TABLE {
                 const NEEDED: u32 = PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE;
                 if granted & NEEDED != NEEDED {

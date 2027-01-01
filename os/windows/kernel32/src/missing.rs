@@ -116,7 +116,7 @@ missing! {
         SetConsoleScreenBufferInfoEx(2) SetConsoleScreenBufferSize(2) SetCurrentConsoleFontEx(3) SetConsoleWindowInfo(3)
         WriteConsoleInputA(4) WriteConsoleOutputA(5) WriteConsoleOutputW(5) WriteConsoleOutputAttribute(5)
         WriteConsoleOutputCharacterA(5) WriteConsoleOutputCharacterW(5) CloseConsoleHandle(1);
-    u32 = 0, ERROR_NOT_SUPPORTED => GetConsoleFontSize(2) GetConsoleProcessList(2);
+    u32 = 0, ERROR_NOT_SUPPORTED => GetConsoleFontSize(2);
     u64 = INVALID_HANDLE, ERROR_NOT_SUPPORTED => CreateConsoleScreenBuffer(5) GetConsoleInputWaitHandle(0) DuplicateConsoleHandle(4) CreateMailslotA(4);
     i32 = 0, ERROR_NOT_SUPPORTED => GetMailslotInfo(5) SetMailslotInfo(2);
     // Fremde Programme steuern wie ein Debugger
@@ -132,9 +132,4 @@ missing! {
     i32 = 0, NOT_READY => SetupComm(3) GetDefaultCommConfigA(3) GetDefaultCommConfigW(3);
     // Von einem anderen Rechner kommt niemand, und bei Verbindungen von hier meldet das auch Windows so.
     i32 = 0, 229 => GetNamedPipeClientComputerNameA(3) GetNamedPipeClientComputerNameW(3);
-}
-/// Ein eigenes Fenster hat die Konsole nicht, sie ist ein Tab.
-#[bridge::export]
-pub extern "system" fn GetConsoleWindow() -> u64 {
-    0
 }
