@@ -14,7 +14,9 @@ const menu = (open) => more.setAttribute("aria-expanded", bar.classList.toggle("
 more.onclick = () => menu();
 addEventListener("keydown", (e) => { if (e.key === "Escape" && bar.classList.contains("open")) { menu(false); more.focus(); } });
 addEventListener("pointerdown", (e) => { if (!bar.contains(e.target)) menu(false); });
-const links = [...bar.querySelectorAll("a")];
+const links = [...bar.querySelectorAll("#menue > a")], choice = bar.querySelector(".sprachen");
+addEventListener("pointerdown", (e) => { if (!choice.contains(e.target)) choice.open = false; });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && choice.open) { choice.open = false; choice.querySelector("summary").focus(); } });
 for (const link of links) link.onclick = () => menu(false);
 // Der bunte Strich steht unter der offenen Seite und gleitet zu dem Eintrag, auf den man zeigt.
 const mark = bar.querySelector(".strich");
