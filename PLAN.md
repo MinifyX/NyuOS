@@ -1252,6 +1252,14 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - Einbinden nur für jetzt oder dauerhaft.
   - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
+  - **Confirmed by Mini on 2 January 2027.** Part of every NyuOS, no extra client needed. Nothing is built, until now it had no step of its own. Steps VP1 to VP5:
+  - **Add a connection:** open or drop a file (`.conf` of WireGuard, `.ovpn`), scan a WireGuard code with the camera, or type it in. Keys and passwords are stored encrypted for your account and never shown in full again
+  - **Use it:** switch in the control center and in "Netzwerk", with a sign in the bar while it is on. By itself in chosen or unknown WLANs, if wanted
+  - **Nothing gets past it:** on request everything stops when the VPN drops, name lookups and IPv6 go through it too. Or only chosen networks or programs use it. NyuOS shows which
+  - **For everybody on the PC or only one user.** Setting one up for everybody needs an administrator
+  - **Programs of VPN makers** with a driver of their own for Windows do not run, because NyuOS cannot load such drivers. Where the maker offers a WireGuard, OpenVPN or IKEv2 file, that works here
+  - **VP1** clickable mockup. **VP2** a network card in software that the kernel can route through, and WireGuard (small, modern, open description). **VP3** IPsec with IKEv2, as companies and routers use it, with password or certificate. **VP4** OpenVPN with TLS, as a process of its own with few rights. **VP5** switching on by itself, per program, blocking without VPN
+  - **Order:** WireGuard first, the others after it. Before taking any code from others check its licence. WireGuard is done when a tunnel to a Linux server carries files for an hour, survives a change of network, and nothing leaves beside it
 - **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt. Ausführlich im Abschnitt „Remotedesktop: verbinden und verbinden lassen“, noch nicht gebaut.
   - **Mehrere Leute gleichzeitig,** auch auf einem normalen PC, anders als bei Windows 11. Das lässt sich in den Einstellungen ein- und ausschalten.
   - Vor dem Bauen klären: was passiert, wenn derselbe Benutzer am Gerät und von fern angemeldet ist, und wer sich von fern anmelden darf. Die Seite in den Einstellungen kommt vorher als Bild.
