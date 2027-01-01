@@ -341,9 +341,9 @@ fn decode(text: &str) -> Option<Vec<char>> {
     Some(out)
 }
 /// Alles klein und ohne Zeichen, die man nicht sieht. Einzelne Akzente setzt hier noch niemand zusammen, damit gibt es keine Adresse.
-fn prepared(label: &str) -> Option<Vec<char>> {
+fn prepared(text: &str) -> Option<Vec<char>> {
     let mut out = Vec::new();
-    for c in label.chars() {
+    for c in text.chars() {
         match c {
             '\u{ad}' | '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}' => {}
             'ß' | 'ẞ' => out.extend(['s', 's']),
@@ -360,7 +360,11 @@ fn is_host(label: &[char]) -> bool {
     label.iter().all(|&c| !c.is_ascii() || c.is_ascii_alphanumeric() || c == '-') && label.first() != Some(&'-') && label.last() != Some(&'-')
 }
 fn to_ascii(label: &str, flags: u32) -> Option<String> {
-    let ready = if label.is_ascii() { label.chars().collect() } else { prepared(label)? };
+    let ready: Vec<char> = label.chars().collect();
+    // Coded already, or it only pretends to be.
+    if !label.is_ascii() && label.to_lowercase().starts_with(PREFIX) {
+        return None;
+    }
     if flags & ONLY_HOSTS != 0 && !is_host(&ready) {
         return None;
     }
@@ -368,21 +372,29 @@ fn to_ascii(label: &str, flags: u32) -> Option<String> {
     (1..=MOST_LABEL).contains(&out.len()).then_some(out)
 }
 fn to_unicode(label: &str, flags: u32) -> Option<String> {
+    if !label.is_ascii() {
+        return None;
+    }
     let ready = to_ascii(label, flags)?;
     if !ready.get(..4).is_some_and(|start| start.eq_ignore_ascii_case(PREFIX)) {
-        return Some(if label.is_ascii() { label.into() } else { ready });
+        return Some(ready);
     }
-    let found: String = decode(&ready[4..])?.iter().collect();
+    let found: String = decode(&ready[4..])?.iter().map(char::to_ascii_lowercase).collect();
     // Was sich nicht genauso zurückschreiben lässt, täuscht etwas vor.
     to_ascii(&found, flags).filter(|back| back.eq_ignore_ascii_case(&ready)).map(|_| found)
 }
-unsafe fn address(from: *const u16, length: i32, to: *mut u16, size: i32, each: impl Fn(&str) -> Option<String>) -> i32 {
+unsafe fn address(from: *const u16, length: i32, to: *mut u16, size: i32, prepares: bool, each: impl Fn(&str) -> Option<String>) -> i32 {
     if from.is_null() || length < -1 || size < 0 || to.is_null() && size != 0 {
         return fail(ERROR_INVALID_PARAMETER);
     }
     let with_end = length == -1;
     let units = core::slice::from_raw_parts(from, if with_end { text::length(from) } else { length as usize });
-    let Ok(whole) = String::from_utf16(units) else { return fail(ERROR_INVALID_NAME) };
+    let Ok(mut whole) = String::from_utf16(units) else { return fail(ERROR_INVALID_NAME) };
+    // One letter outside ASCII, and all of it is prepared, even the parts without.
+    if prepares && !whole.is_ascii() {
+        let Some(ready) = prepared(&whole) else { return fail(ERROR_INVALID_NAME) };
+        whole = ready.into_iter().collect();
+    }
     let parts: Vec<&str> = whole.split(['.', '。', '．', '｡']).collect();
     let last = parts.len() - 1;
     let mut out = String::new();
@@ -410,11 +422,11 @@ unsafe fn address(from: *const u16, length: i32, to: *mut u16, size: i32, each: 
 }
 #[bridge::export]
 pub unsafe extern "system" fn IdnToAscii(flags: u32, from: *const u16, length: i32, to: *mut u16, size: i32) -> i32 {
-    address(from, length, to, size, |label| to_ascii(label, flags))
+    address(from, length, to, size, true, |label| to_ascii(label, flags))
 }
 #[bridge::export]
 pub unsafe extern "system" fn IdnToUnicode(flags: u32, from: *const u16, length: i32, to: *mut u16, size: i32) -> i32 {
-    address(from, length, to, size, |label| to_unicode(label, flags))
+    address(from, length, to, size, false, |label| to_unicode(label, flags))
 }
 
 /// Die Fassungen für Text in UTF-8

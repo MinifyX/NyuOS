@@ -224,6 +224,10 @@ impl File {
     pub fn is_directory(&self) -> bool {
         self.node.directory
     }
+    /// The folder everything on the drive is in
+    pub fn is_top(&self) -> bool {
+        self.node.parent().is_none()
+    }
     pub fn volume(&self) -> &Volume {
         &self.volume
     }

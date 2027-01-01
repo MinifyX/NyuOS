@@ -168,6 +168,15 @@ impl Window {
 }
 
 /// Merkmale für den Kernel. `owned`: Es gehört einem anderen Fenster. Nur so eines darf über allen liegen, sonst ist es ein gewöhnliches ohne Rahmen.
+/// WS_EX_WINDOWEDGE belongs to the system: windows with a frame have it, others do not, whatever the program says.
+fn with_edge(style: u32, ex_style: u32) -> u32 {
+    const MODAL_FRAME: u32 = 1;
+    const EDGE: u32 = 0x100;
+    const STATIC_EDGE: u32 = 0x2_0000;
+    const FRAMES: u32 = 0x40_0000 | 0x4_0000; // WS_DLGFRAME, WS_THICKFRAME
+    let has = ex_style & MODAL_FRAME != 0 || ex_style & STATIC_EDGE == 0 && style & FRAMES != 0;
+    if has { ex_style | EDGE } else { ex_style & !EDGE }
+}
 fn frame_style(style: u32, ex_style: u32, brief: bool, owned: bool) -> u32 {
     let mut frame = 0;
     if owned && (brief || ex_style & WS_EX_NOACTIVATE != 0) && style & WS_POPUP != 0 && style & WS_CAPTION == 0 {
@@ -415,6 +424,7 @@ pub unsafe fn create(new: New) -> u64 {
                 window.number = 0;
             }
         }
+        window.ex_style = with_edge(window.style, window.ex_style);
         state.windows.insert(handle, window);
         if apart {
             let status = state.lodge(handle, owner);
@@ -862,11 +872,12 @@ fn store_long(handle: u64, index: i32, value: i64, size: usize, ansi: bool) -> i
         -16 => {
             // Sichtbarkeit ändert nur `ShowWindow`.
             window.style = value as u32 & !WS_VISIBLE | window.style & WS_VISIBLE;
+            window.ex_style = with_edge(window.style, window.ex_style);
         }
         -20 => {
             // Ob es vorn bleibt, ändert nur `SetWindowPos`.
             let kept = if window.is_child() { 0 } else { marks::WS_EX_TOPMOST };
-            window.ex_style = value as u32 & !kept | window.ex_style & kept;
+            window.ex_style = with_edge(window.style, value as u32 & !kept | window.ex_style & kept);
             if window.ex_style & WS_EX_LAYERED == 0 && (window.layer.take().is_some() | window.picture.take().is_some()) {
                 unsafe { NyuSetWindowOpacity(window.kernel, 255, window.depth()) };
                 redraw = true;
