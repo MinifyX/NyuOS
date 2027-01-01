@@ -48,14 +48,15 @@
   <h3 class="alle">One interface for everyone</h3><p class="lang">The interface is open. Every game and every anti-cheat may use it, and nobody has to build their own kernel driver any more. Whether someone is cheating is still up to the anti-cheat.</p>
   <p class="noch">This is planned and not built yet, 3D graphics have to come first. Every maker has to adapt their anti-cheat to it once. So Valorant will only run if Riot joins in. Banking programs and password managers are meant to get the same memory protection.</p></section>
 
-<section class="wide"><div class="head"><h2>This is the real <span id="was">Notepad++</span></h2><p class="lead">The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS.</p></div>
+<section class="wide"><div class="head"><h2>This is the real <span id="was">Firefox</span></h2><p class="lead">The same file as on Windows, nothing changed. The windows, the text and everything below comes from NyuOS.</p></div>
   <div class="stage">
-    <figure id="bild-notepad" role="tabpanel" aria-labelledby="zu-notepad"><img class="round" src="/notepad.webp" width="1920" height="1200" alt="Notepad++ in a window on NyuOS" loading="lazy"></figure>
+    <figure id="bild-firefox" role="tabpanel" aria-labelledby="zu-firefox"><img class="round" src="/firefox.webp" width="1920" height="1200" alt="Firefox in a window on NyuOS shows nyuos.de" loading="lazy"></figure>
+    <figure id="bild-notepad" role="tabpanel" aria-labelledby="zu-notepad" hidden><img class="round" src="/notepad.webp" width="1920" height="1200" alt="Notepad++ in a window on NyuOS" loading="lazy"></figure>
     <figure id="bild-7zip" role="tabpanel" aria-labelledby="zu-7zip" hidden><img class="round" src="/7zip.webp" width="1920" height="1200" alt="The 7-Zip file manager showing drive C on NyuOS" loading="lazy"></figure>
     <figure id="bild-putty" role="tabpanel" aria-labelledby="zu-putty" hidden><img class="round" src="/putty.webp" width="1920" height="1200" alt="The PuTTY settings in a window on NyuOS" loading="lazy"></figure>
   </div>
-  <div class="dock" role="tablist" aria-label="Show a program"><button type="button" role="tab" id="zu-notepad" aria-controls="bild-notepad" aria-selected="true" data-text="Notepad++ with tabs and its context menu">Notepad++</button><button type="button" role="tab" id="zu-7zip" aria-controls="bild-7zip" aria-selected="false" tabindex=-1 data-text="7-Zip with its own file manager">7-Zip</button><button type="button" role="tab" id="zu-putty" aria-controls="bild-putty" aria-selected="false" tabindex=-1 data-text="PuTTY, SSH connections included">PuTTY</button></div>
-  <p class="say">Notepad++ with tabs and its context menu</p></section>
+  <div class="dock" role="tablist" aria-label="Show a program"><button type="button" role="tab" id="zu-firefox" aria-controls="bild-firefox" aria-selected="true" data-text="Firefox with this very site">Firefox</button><button type="button" role="tab" id="zu-notepad" aria-controls="bild-notepad" aria-selected="false" tabindex=-1 data-text="Notepad++ with tabs and its context menu">Notepad++</button><button type="button" role="tab" id="zu-7zip" aria-controls="bild-7zip" aria-selected="false" tabindex=-1 data-text="7-Zip with its own file manager">7-Zip</button><button type="button" role="tab" id="zu-putty" aria-controls="bild-putty" aria-selected="false" tabindex=-1 data-text="PuTTY, SSH connections included">PuTTY</button></div>
+  <p class="say">Firefox with this very site</p></section>
 
 <section class="wide" id="how"><div class="head"><h2>How it works</h2><p class="lead">This is not Linux with Wine on top. The kernel offers NT system calls, and the Windows libraries such as ntdll, kernel32 and user32 are written from scratch in Rust.</p></div></section>
 
