@@ -244,8 +244,8 @@ pub unsafe extern "system" fn GdipSaveImageToStream(image: u64, stream: u64, cod
     let mut done = 0;
     if next(stream as Word, bytes.as_ptr(), bytes.len() as u32, &mut done) >> 31 != 0 { WIN32_ERROR } else { OK }
 }
-// Mehrere Bilder in einer Datei
-refused! { GdipSaveAdd(2) GdipSaveAddImage(3) GdipGetEncoderParameterList(4) }
+// Several pictures in one file. `GdipCreateStreamOnFile` answers exactly this on Windows too, whatever it is asked for.
+refused! { GdipCreateStreamOnFile(3) GdipSaveAdd(2) GdipSaveAddImage(3) GdipGetEncoderParameterList(4) }
 #[bridge::export]
 pub unsafe extern "system" fn GdipGetEncoderParameterListSize(image: u64, _codec: u64, size: *mut u32) -> Status {
     if image == 0 { INVALID } else { put(size, 0) }
