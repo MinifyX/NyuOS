@@ -1549,6 +1549,7 @@ pub fn test_windows(rounds: i32) {
     test_carry();
     test_hosted();
     caret::test(THREAD, a);
+    aid::test(a);
     snap::test(a);
     plans::test(a);
     on(&mut |d| d.set_frame(a, Rect::sized(100, 100, 300, 200)).unwrap());

@@ -29,6 +29,51 @@ pub fn pointer_area((x, y): Point) -> Rect {
     AREA.moved(x, y)
 }
 
+/// Was er in so viel Prozent seiner Größe bedeckt
+pub fn pointer_area_sized((x, y): Point, percent: i32) -> Rect {
+    let out = |at: i32| at * percent / 100 + at.signum();
+    Rect::new(out(AREA.left), out(AREA.top), out(AREA.right), out(AREA.bottom)).moved(x, y)
+}
+
+/// Ring um eine Stelle, mit Radius 0 eine Scheibe. Radius und halbe Breite in 1/256 Punkt, `amount` bis 255
+pub fn halo(canvas: &mut Canvas, (x, y): Point, radius: i64, half: i64, color: Color, amount: u32) {
+    let scale = canvas.scale();
+    let (x, y, percent) = (scale.to(x), scale.to(y), i64::from(scale.percent()));
+    let [radius, half] = [radius, half].map(|size| size * percent / 100);
+    let far = ((radius + half) / 256 + 2) as i32;
+    canvas.real().rows(&Rect::new(x - far, y - far, x + far + 1, y + far + 1), |row_y, first, row| {
+        for (at, pixel) in row.iter_mut().enumerate() {
+            let away = length(i64::from(first + at as i32 - x) * 256, i64::from(row_y - y) * 256);
+            let cover = (128 - ((away - radius).abs() - half)).clamp(0, 255) as u32;
+            *pixel = mix(*pixel, color, cover * amount / 255);
+        }
+    });
+}
+/// So weich ist der Rand des hellen Kreises, in Punkten
+pub const SPOT_EDGE: i32 = 20;
+/// Dunkelt alles ab, was weiter als `radius` Punkte von der Stelle weg ist, und hellt darin um `light` auf. Beides geht bis 255.
+pub fn spot(canvas: &mut Canvas, area: &Rect, (x, y): Point, radius: i32, amount: u32, light: u32) {
+    let scale = canvas.scale();
+    let (x, y, inner, outer) = (scale.to(x), scale.to(y), scale.to(radius), scale.to(radius + SPOT_EDGE));
+    canvas.real().rows(&scale.around(area), |row_y, first, row| {
+        // Nur im Kreis selbst zählt jeder Punkt einzeln.
+        let (down, outer_square) = (i64::from(row_y - y), i64::from(outer) * i64::from(outer));
+        let half = (outer_square - down * down).max(0).isqrt() as i32;
+        let [from, to] = [x - half, x + half].map(|at| (at - first).clamp(0, row.len() as i32) as usize);
+        for (at, pixel) in row.iter_mut().enumerate() {
+            let part = if at < from || at >= to {
+                255
+            } else {
+                let across = i64::from(first + at as i32 - x);
+                let away = (across * across + down * down).isqrt() as i32;
+                255 * (away - inner).clamp(0, outer - inner) as u32 / (outer - inner).max(1) as u32
+            };
+            let lit = if light > 0 && part < 255 { mix(*pixel, WHITE, light * (255 - part) / 255) } else { *pixel };
+            *pixel = mix(lit, 0, amount * part / 255);
+        }
+    });
+}
+
 /// Fertig gerechneter Zeiger: heller Rand, Farbe und Deckung je Punkt, dunkle Teile
 struct Look {
     step: u32,
@@ -46,17 +91,22 @@ impl Pointers {
         matches!(kind, CURSOR_WAIT | CURSOR_BUSY)
     }
     /// `step` zählt nur bei Zeigern, die sich bewegen.
-    pub fn draw(&mut self, canvas: &mut Canvas, (x, y): Point, kind: u32, step: u32) {
+    pub fn draw(&mut self, canvas: &mut Canvas, at: Point, kind: u32, step: u32) {
+        self.draw_sized(canvas, at, kind, step, 100);
+    }
+    /// Dasselbe in so viel Prozent der üblichen Größe. Er wird dafür neu gerechnet und bleibt scharf.
+    pub fn draw_sized(&mut self, canvas: &mut Canvas, (x, y): Point, kind: u32, step: u32, percent: i32) {
         if kind == CURSOR_NONE {
             return;
         }
         let kind = if kind < CURSOR_NONE { kind } else { CURSOR_ARROW };
         let step = if Self::moves(kind) { step % Self::STEPS } else { 0 };
-        let (known, scale) = (&mut self.0[kind as usize], canvas.scale());
+        let (known, usual) = (&mut self.0[kind as usize], canvas.scale());
+        let scale = usual.part(percent);
         if known.as_ref().is_none_or(|look| (look.step, look.scale) != (step, scale)) {
             *known = Some(look(kind, step, scale));
         }
-        let (x, y) = (scale.to(x), scale.to(y));
+        let (x, y) = (usual.to(x), usual.to(y));
         let mut canvas = canvas.real();
         let Some(look) = known else { return };
         canvas.mask(&look.edge, x, y, WHITE);

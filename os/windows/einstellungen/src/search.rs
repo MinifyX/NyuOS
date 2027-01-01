@@ -25,7 +25,7 @@ pub fn center(address: &str) -> Option<&'static str> {
 }
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 97] = [
+pub const TOPICS: [(&str, &str, usize); 101] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -102,6 +102,10 @@ pub const TOPICS: [(&str, &str, usize); 97] = [
     ("Animation beim Öffnen", "startmenü kalender bewegung aufklappen hochgleiten nacheinander kreis aus effekte", MOTION),
     ("Entsperren und Sperren", "animation übergang sperrbildschirm anmelden ring startknopf überblenden hochgleiten tempo schnell langsam bewegung", MOTION),
     ("Weniger Bewegung", "animation animationen effekte ruhig abschalten barrierefreiheit flackern", MOTION),
+    ("Zeiger finden", "maus mauszeiger cursor suchen weg verloren strg spotlight scheinwerfer maus-helfer bedienungshilfen", ACCESS),
+    ("Zeiger größer beim Schütteln", "maus mauszeiger cursor finden wackeln schütteln groß maus-helfer bedienungshilfen", ACCESS),
+    ("Klicks zeigen", "maus mausklick ring kreis markieren vortrag präsentation aufnahme maus-helfer bedienungshilfen", ACCESS),
+    ("Zeiger beim Tippen ausblenden", "maus mauszeiger cursor verstecken schreiben maus-helfer bedienungshilfen", ACCESS),
     ("Fenster überall anfassen", "verschieben greifen starttaste maus ziehen größe ändern alt bedienungshilfen", ACCESS),
     ("Fenster am Rand einrasten", "anordnen snap aero hälfte viertel drittel ecke andocken ziehen nebeneinander teilen bedienungshilfen", ACCESS),
     ("Schreibstelle zeigen", "schreibstrich strich cursor textcursor eingabefeld textfeld tippen tropfen markierung farbe bedienungshilfen", ACCESS),

@@ -59,6 +59,12 @@ Ausschalten, Neustart, Sperren und Abmelden stehen im Startmenü. Sind noch Prog
 
 Zieh ein Fenster an den linken oder rechten Rand, und es nimmt die Hälfte ein. In den Ecken ist es ein Viertel, oben die ganze Fläche und unten ein Drittel, je nachdem, ob du links, in der Mitte oder rechts loslässt. Vorher zeigt eine Fläche, wo es landet. Ziehst du es wieder weg, hat es seine alte Größe. Esc beim Ziehen bricht ab, dann liegt es wieder wie vorher. Ausschalten kannst du das unter „Bedienungshilfen“.
 
+Dort gibt es auch vier Helfer für die Maus. Ab Werk sind alle aus, und in Spielen und im Vollbild tun sie nichts:
+- **Zeiger finden:** Drück zweimal Strg, und alles außer einem Kreis um den Zeiger wird dunkel. Ein Klick oder eine Taste beendet es.
+- **Größer beim Schütteln:** Beweg die Maus schnell hin und her, und der Zeiger wird kurz groß.
+- **Klicks zeigen:** Bei jedem Klick läuft ein Ring nach außen, gut für Vorträge.
+- **Beim Tippen ausblenden:** Der Zeiger ist weg, bis du die Maus bewegst.
+
 Bleibst du mit der Maus kurz auf dem Knopf zum Vergrößern, klappt eine Karte mit fertigen Aufteilungen auf. Ein Klick auf ein Feld legt das Fenster dorthin. Mit Start + Z öffnest du sie für das Fenster vorn.
 
 Hältst du die Starttaste, fasst du ein Fenster überall an: Links ziehen verschiebt es, rechts ziehen ändert die Größe an der nächsten Ecke. Was den ganzen Bildschirm füllt, etwa ein Spiel, bleibt, wie es ist.

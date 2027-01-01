@@ -307,6 +307,8 @@ enum Action {
     Drops,
     Snap,
     Grab,
+    /// Ein Helfer für die Maus
+    Mouse(u32),
     /// Einfärben an oder aus, eine der Farben, eine eigene
     Tint(bool),
     Color(usize),
@@ -1645,6 +1647,10 @@ unsafe fn act(window: u64, action: Action) {
         }
         Action::Grab => {
             complain(window, access::switch(access::GRAB));
+            repaint(window);
+        }
+        Action::Mouse(which) => {
+            complain(window, access::switch_mouse(which));
             repaint(window);
         }
         Action::Bar(taskbar::Do::Format) => act(window, Action::Page(DISPLAY)),

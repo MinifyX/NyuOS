@@ -258,6 +258,7 @@ impl Desktop {
         parts.push(self.start.ring.area(self.ring_middle(self.dock.here)));
         parts.extend(self.caret.drops.map(|drops| drops.area()));
         parts.extend(self.snap_area());
+        parts.extend(self.aid_parts());
         parts.extend(self.carried_area().map(|area| self.scale.around(&area)));
         parts
     }

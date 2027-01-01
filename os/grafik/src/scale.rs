@@ -19,6 +19,10 @@ impl Scale {
     pub const fn new(percent: i32) -> Self {
         Scale(if percent < 100 { 100 } else if percent > 300 { 300 } else { percent })
     }
+    /// So viel Prozent davon. Für einzelne Zeichen, auch größer als jeder Bildschirm
+    pub const fn part(self, percent: i32) -> Self {
+        Scale(self.0 * percent / 100)
+    }
     /// Verkleinert, für das Abbild eines ganzen Bildschirms
     pub const fn small(percent: i32) -> Self {
         Scale(if percent < 5 { 5 } else if percent > 300 { 300 } else { percent })
