@@ -4218,6 +4218,29 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
 
+#### Which update broke it? (Mini, 2 January 2027)
+
+Mini: updates sometimes break things, „dann weiß man aber nicht, welches Update jetzt genau das zerschossen hat“. Going back exists in this plan already. New is finding the culprit. Nothing is built.
+
+- **One log for all changes:** updates of system, drivers and programs, installations, changed settings and services, each with time, old and new version, and which files it replaced. It stands in the timeline of the snapshots and stays on the PC
+- **Linked with what went wrong:** crashes, programs that do not start, devices that went silent, failed starts and a slower start. "Since the update of … on Tuesday this program crashed four times, before that never." NyuOS says **suspicion** and why, and only says it is certain once it was tried
+- **"Something has been broken since…":** pick the program, device or start and a day. NyuOS lists what changed there, the likely ones first
+- **Find it by trying:** NyuOS goes back half of the changes, you say whether it works now, and so on. With 16 changes that takes about four rounds. Where it can check by itself (does it start, does the program open, does the device answer) it does so without asking. Your files are not touched, and at the end everything except the culprit is back
+- **Take back just this one:** a driver or program goes back to its earlier version where that is possible, and the faulty version is not offered again until a newer one exists. The system itself is one tested whole and goes back as a whole
+- **One after the other where it helps:** drivers and programs get a point of their own, so they can be told apart. Sending a report about it is always your choice
+
+**From the rescue system too:** the same list with suspicion, take back a single driver or update, or the whole state before it. It starts even when NyuOS does not, by itself after two failed starts, by key, or from a USB stick (section 17). Mini asked for that again on 2 January 2027.
+
+| No. | Step | Depends on |
+|---|---|---|
+| UF1 | Clickable mockup: log, suspicion, trying, rescue system | nothing |
+| UF2 | Log of all changes, linked with crashes and failed starts | can start before the updates, with installations |
+| UF3 | Take back single drivers and programs, do not offer the faulty one again | X2, X3 |
+| UF4 | Find it by trying | UF2, snapshots after 8.2b |
+| UF5 | All of it in the rescue system | 8.3 |
+
+UF4 is done when in a VM one faulty change among sixteen is found and only that one is gone afterwards, also when the system no longer starts because of it.
+
 #### Updates in Firmen (Wunsch vom 26.12.2026)
 
 Entwurf `updates-firma.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
@@ -5911,6 +5934,7 @@ Vorbild sind der Startmanager und die [Wiederherstellungsumgebung von Windows](h
 |---|---|
 | Start reparieren | Startdateien, UEFI-Eintrag, Partitionstabelle und Dateisystem prüfen und richten, mit Bericht, was es war |
 | Vorige Fassung | das letzte Update zurücknehmen |
+| Changes and suspicion | see what changed last, take back a single driver or update (UF5) |
 | Wiederherstellungspunkte | System und Einstellungen auf einen früheren Stand, eigene Dateien bleiben |
 | Zurücksetzen | NyuOS neu aufsetzen, wahlweise mit eigenen Dateien oder ohne, aus der Partition oder frisch aus dem Netz |
 | Sicherung zurückspielen | den ganzen PC von NAS, Festplatte oder Server (Z2, Abschnitt 12, „Sicherung“) |
