@@ -28,6 +28,9 @@ FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "imp
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",
          *(f"laden/nyuos-ring-{look}{size}.png" for look in LOOKS for size in ("", "-ultrawide", "-superwide", "-macbook")),
          *(f"laden/nyuos-mondnacht{size}.png" for size in ("", "-ultrawide", "-macbook")),
+         *(name for place in ("brouwersdam", "lescala") for time in ("morgen", "tag", "abend", "daemmerung", "nacht") for name in (f"{place}-{time}.webp", f"laden/nyuos-{place}-{time}.jpg")),
+         # Aus denselben Bildern gepackt mit macos.py
+         "laden/nyuos-brouwersdam-macos.heic", "laden/nyuos-lescala-macos.heic",
          "laden/nyu-cursors-windows.zip", "laden/nyu-cursors-macos.zip"]
 
 

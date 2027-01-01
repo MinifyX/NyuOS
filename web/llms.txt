@@ -132,7 +132,7 @@ Nyu setzt sich aus „New“ und „Nya“ zusammen und ist das Catgirl aus der 
 - [Ein eigener Raum für KI-Agenten](https://nyuos.de/#ki): Ordner und Netzwerkziele freigeben, Agenten stoppen, was davon läuft und was geplant ist
 - [Anti-Cheat ohne Rootkit](https://nyuos.de/#anti-cheat): warum es in NyuOS nicht in den Kernel soll, geplant
 - [Was läuft und was nicht](https://nyuos.de/was-laeuft/): Stand, Lücken, Pläne und die zwölf Etappen
-- [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS, 74 Klänge als Soundschema für Windows und jeder einzeln als M4A, auch für iPhone und Android
+- [Downloads](https://nyuos.de/downloads/): Hintergründe und Mauszeiger für Windows und macOS, Brouwersdam und L’Escala zu fünf Tageszeiten in 4K und als dynamischer Hintergrund für macOS, 74 Klänge als Soundschema für Windows und jeder einzeln als M4A, auch für iPhone und Android
 - [Fragen und Antworten](https://nyuos.de/fragen/)
 - [Wiki](https://wiki.nyuos.de/): NyuOS ausprobieren, bedienen und bauen, dazu der Aufbau des Kernels
 - [Wiki in English](https://wiki.nyuos.de/en/): the same pages in English
