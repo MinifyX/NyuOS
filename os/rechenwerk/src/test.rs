@@ -139,22 +139,53 @@ fn asked() {
 }
 #[test]
 fn days() {
-    use crate::days::{Between, Day, Span};
-    let day = |text: &str| Day::read(text).unwrap();
-    assert_eq!((day("1.1.1970").number(), day("29.2.2000").number(), day("31.12.26").text().as_str()), (0, 11016, "31.12.2026"));
-    assert!(["29.2.2027", "31.4.2026", "0.1.2026", "1.13.2026", "1.1", "1.1.2026.1", "a.b.c"].iter().all(|text| Day::read(text).is_none()));
-    let mut before = day("1.1.1583");
-    for number in before.number() + 1..day("31.12.2600").number() {
+    use crate::days::{Between, Day, Moment, Span, Wrong, DAY};
+    let day = |text: &str| Moment::read(text).unwrap();
+    let number = |text: &str| day(text).day.number();
+    assert_eq!((number("1.1.1970"), number("29.2.2000"), day("31.12.26").text().as_str()), (0, 11016, "31.12.2026"));
+    assert!(["", "29.2.2027", "31.4.2026", "0.1.2026", "1.13.2026", "1.1", "1.1.2026.1", "a.b.c", "1.1.-44", "+1.1.2026", "1.1.10000", "1.1.2026 24:00", "1.1.2026 12", "1.1.2026 1:2 3:4", "1.1.2026 x", "29.2.1900", "1.1.99999999999999999999"]
+        .iter().all(|text| Moment::read(text) == Err(Wrong::Unclear)));
+    // Every day from 9999 BC to 9999 AD follows the one before it.
+    let mut before = day("1.1.9999 v. Chr.").day;
+    for number in before.number() + 1..=number("31.12.9999") {
         let next = Day::of(number);
-        assert!(next.number() == number && next > before && next.of_week() == (before.of_week() + 1) % 7);
+        assert!(next.number() == number && next > before && next.of_week() == (before.of_week() + 1) % 7 && Day::new(next.year, next.month, next.day).is_some());
         before = next;
     }
-    assert_eq!(day("30.12.2026").long(), "Mittwoch, 30. Dezember 2026");
-    assert_eq!(day("30.12.2026").until(day("17.7.2027")), Between { days: 199, months: 6, rest: 17, working: 143 });
-    assert_eq!(day("28.2.2027").until(day("31.1.2027")), Between { days: 28, months: 1, rest: 0, working: 20 });
+    assert_eq!(before.text(), "31.12.9999");
+    assert_eq!(day("30.12.2026").day.long(), "Mittwoch, 30. Dezember 2026");
+    assert_eq!(day("30.12.2026").until(day("17.7.2027")), Between { seconds: 199 * DAY, months: 6, rest: 17 * DAY, working: 143 });
+    assert_eq!(day("28.2.2027").until(day("31.1.2027")), Between { seconds: 28 * DAY, months: 1, rest: 0, working: 20 });
     assert_eq!(day("31.1.2028").plus(1, Span::Months).unwrap().text(), "29.02.2028");
     assert_eq!(day("29.2.2028").plus(-1, Span::Years).unwrap().text(), "28.02.2027");
     assert_eq!((day("30.12.2026").plus(100, Span::Days).unwrap().text().as_str(), day("1.1.9999").plus(60, Span::Weeks)), ("09.04.2027", None));
+}
+#[test]
+fn old_days() {
+    use crate::days::{Moment, Span, Wrong, DAY};
+    let day = |text: &str| Moment::read(text).unwrap();
+    // The Julian day numbers are known: noon of 1 January 4713 BC is 0, 1 January 1970 began at 2440587.5.
+    for (text, number, long) in [("1.1.4713 v. Chr.", 0, "Montag, 1. Januar 4713 v. Chr."), ("15.3.44 v. Chr.", 1_705_426, "Mittwoch, 15. März 44 v. Chr."), ("1.1.1", 1_721_424, "Samstag, 1. Januar 1 n. Chr."),
+        ("4.10.1582", 2_299_160, "Donnerstag, 4. Oktober 1582"), ("15.10.1582", 2_299_161, "Freitag, 15. Oktober 1582"), ("29.2.1500", 2_268_992, "Samstag, 29. Februar 1500")] {
+        assert_eq!((day(text).day.number() + 2_440_588, day(text).day.long().as_str()), (number, long));
+    }
+    assert_eq!((Moment::read("1.1.0"), Moment::read("10.10.1582")), (Err(Wrong::NoYear), Err(Wrong::Skipped)));
+    for text in ["15.3.44 v.Chr.", "15.3.44v. Chr.", "15.3.44 V", "15. 3. 44 vor Christus", "15.03.0044 BC", "15.3.44 v. u. Z."] {
+        assert_eq!(day(text).text(), "15.03.44 v. Chr.", "{text}");
+    }
+    assert_eq!((day("1.1.27").day.year, day("1.1.027").day.year, day("1.1.27 n. Chr.").day.year, day("1.1.5").day.year), (2027, 27, 27, 5));
+    assert_eq!((Moment::other_era("15.3.44 v. Chr. 8:15").unwrap().as_str(), Moment::other_era("1.1.2027").unwrap().as_str(), Moment::other_era("x")), ("15.03.44 n. Chr. 08:15", "01.01.2027 v. Chr.", None));
+    // There is no year 0, and ten days were skipped.
+    assert_eq!((day("31.12.1 v. Chr.").until(day("1.1.1")).seconds, day("4.10.1582").until(day("15.10.1582")).seconds), (DAY, DAY));
+    assert_eq!((day("1.1.1 v. Chr.").plus(1, Span::Years).unwrap().text().as_str(), day("10.9.1582").plus(1, Span::Months).unwrap().text().as_str()), ("01.01.1 n. Chr.", "15.10.1582"));
+    assert_eq!((day("1.1.9999 v. Chr.").plus(-1, Span::Seconds), day("31.12.9999").plus(999_999_999_999, Span::Years)), (None, None));
+    // Times and every unit
+    let (from, to) = (day("30.12.2026 22:30"), day("1.1.2027, 6:00 Uhr"));
+    let all = [Span::Seconds, Span::Minutes, Span::Hours, Span::Days, Span::Weeks, Span::Months, Span::Years];
+    assert_eq!(all.map(|span| to.tenths(from, span)), [1_134_000, 18_900, 315, 13, 1, 0, 0]);
+    assert_eq!((day("30.12.2026").tenths(day("17.7.2027"), Span::Years), day("15.3.44 v. Chr.").tenths(day("1.1.2027"), Span::Years)), (5, 20_698));
+    assert_eq!((from.plus(100, Span::Hours).unwrap().text().as_str(), from.plus(-90, Span::Seconds).unwrap().text().as_str()), ("04.01.2027 02:30", "30.12.2026 22:28:30"));
+    assert_eq!((from.until(to).months, from.until(to).rest), (0, 113_400));
 }
 /// Jede Zeile hat der amtliche Ablaufplan 2026 selbst ausgerechnet: Brutto, Steuerklasse, Kinder, Zusatzbeitrag, dann Lohnsteuer,
 /// Solidaritätszuschlag und Grundlage der Kirchensteuer, alles in Cent.

@@ -176,7 +176,35 @@ fn dates() {
     draw(&mut state, "datum");
     typed(&mut state, "x");
     draw(&mut state, "datum-falsch");
+    // From Caesar's death until today, in every unit
+    state.act(Act::Way(0));
+    click(&mut state, Act::Field(Slot::From));
+    state.from.all();
+    typed(&mut state, "15.3.44 v. Chr.");
+    click(&mut state, Act::Field(Slot::To));
+    state.to.all();
+    typed(&mut state, "1.1.2027 14:30:15");
+    for (span, name, _) in crate::state::SPANS {
+        click(&mut state, Act::Spans);
+        click(&mut state, Act::Span(span));
+        draw(&mut state, &format!("datum-{name}"));
+    }
+    click(&mut state, Act::Era(Slot::From));
+    assert_eq!(state.from.text, "15.03.44 n. Chr.");
+    click(&mut state, Act::Era(Slot::To));
+    assert_eq!(state.to.text, "01.01.2027 v. Chr. 14:30:15");
+    state.from = blatt::Entry::new("1.1.0");
+    draw(&mut state, "datum-null");
+    state.from = blatt::Entry::new("10.10.1582");
+    draw(&mut state, "datum-luecke");
+    let mut again = new();
+    again.restore(&state.keep());
+    assert_eq!(again.unit, rechenwerk::days::Span::Seconds);
+    state.from = blatt::Entry::new("30.12.2026 22:30");
     click(&mut state, Act::Way(1));
+    click(&mut state, Act::Spans);
+    click(&mut state, Act::Span(rechenwerk::days::Span::Hours));
+    draw(&mut state, "datum-stunden");
     click(&mut state, Act::Spans);
     click(&mut state, Act::Span(rechenwerk::days::Span::Weeks));
     draw(&mut state, "datum-dazu");

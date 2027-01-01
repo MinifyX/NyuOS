@@ -30,7 +30,7 @@ Limits that come from FAT32 itself:
 
 ### When the power fails
 
-Writes happen in a fixed order. The kernel first creates new things completely and then links them in. It first unlinks old things and then frees them. If the power fails in between, at most some space is lost. Only in the middle of a rename can a file afterwards exist under both names.
+Writes happen in a fixed order. The kernel first creates new things completely and then links them in. It first unlinks old things and then frees them. If the power fails in between, at most some space is lost. While renaming, two names briefly point to the same content. So the kernel first notes in a free sector before the file tables what it is renaming, and takes the old name away the next time the volume is mounted.
 
 This applies to the structure of the file system. What a program has only half written stays half written.
 

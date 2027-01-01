@@ -147,4 +147,4 @@ Ein 3D-Treiber für eine echte Karte ist mit Abstand der größte Teil. Der klei
 | AMD | Offener Linux-Treiber | Sehr groß, braucht Firmware des Herstellers |
 | NVIDIA | Offene Kernel-Module und Nouveau, ab der RTX-20-Reihe | Braucht große Firmware des Herstellers (GSP) |
 
-Mein Vorschlag ist, mit der eingebauten Grafik von Intel anzufangen, weil sie am besten beschrieben ist. Firmware der Hersteller gehört nicht ins Repo, bevor ihre Lizenz geprüft ist.
+Angefangen wird mit der RTX 2060 und der RTX 2070 (Entscheidung von Mini am 1.1.2027), beide sind zum Testen da und haben denselben Chip. Die Schritte NV1 bis NV7 stehen in `PLAN.md`. Firmware der Hersteller gehört nicht ins Repo, bevor ihre Lizenz geprüft ist.

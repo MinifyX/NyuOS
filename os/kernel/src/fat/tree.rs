@@ -10,8 +10,8 @@
 //!
 //! Sperren immer in dieser Reihenfolge: Lesestelle, Inhalt einer Datei, `Volume::tree`,
 //! Einzelheiten eines `Node`, Zwischenspeicher.
-use super::{file::{Chain, File, Shared, Start}, locks::Locks, name::{entries, short_names, upper, valid_name}, u16_at, watch::{name_kind, Watch}, Entry, Slot, Source,
-    Volume, DIRECTORY, ENTRY, MAX_SEARCH, READ_ONLY};
+use super::{file::{Chain, File, Shared, Start}, locks::Locks, name::{entries, short_names, upper, valid_name}, u16_at, u32_at, watch::{name_kind, Watch}, Entry, Slot, Source,
+    Volume, DELETED, DIRECTORY, ENTRY, MAX_SEARCH, READ_ONLY};
 use crate::{println, shield, trace::Link, scheduler::Mutex, security::{map_file_rights, Descriptor, Partial, Sid, Token, ONLY_INHERIT, TO_FILES, TO_FOLDERS},
     time::{self, SystemTime}, virtio::SECTOR};
 use alloc::{collections::BTreeMap, format, string::String, sync::{Arc, Weak}, vec, vec::Vec};
@@ -34,6 +34,11 @@ const OTHERS: [&str; 22] = ["Firewall-Regeln.txt", "Firewall-Regeln.neu", "Tasta
 /// Ebenso alles, was so anfängt: die Konten mit ihren Bildern, die KI-Agenten, das Ereignisprotokoll und mit wem ein Benutzer im Netz gesprochen hat
 const STARTS: [&str; 4] = ["Konten.", "Agenten.", "Ereignisse.", "Netzverlauf."];
 const MAGIC: &[u8; 8] = b"NyuRecht";
+/// Start of the note about a rename, where it is in the reserved sectors before the file tables, and its length: mark, place of the old entry,
+/// first cluster of the new folder, old and new entry
+const NOTE_MARK: &[u8; 8] = b"NyuMoved";
+const NOTE_SECTOR: u64 = 10;
+const NOTE: usize = 20 + 2 * ENTRY;
 /// Grenzen für eigene Rechte, damit niemand den Kernel-Speicher füllt.
 const MAX_RIGHTS: usize = 4096;
 const MAX_STORE: usize = 1 << 20;
@@ -665,6 +670,62 @@ impl Volume {
             }
         }
         Err(Status::DISK_FULL)
+    }
+
+    /// Notes a rename before it starts. If the power goes out between writing the new entry and erasing the old one, both names would share
+    /// their clusters, and replacing one file later would destroy the other. Nothing has to take the note back: as soon as the old entry is
+    /// gone it says nothing any more, two entries with the same first cluster only exist in between. Empty files have none and need no note.
+    fn note_move(&self, old: u64, directory: u32, new: &Entry) -> Result<(), Status> {
+        let Some(sector) = self.note.filter(|_| new.first() != 0) else { return Ok(()) };
+        let mut note = [0; NOTE];
+        note[..8].copy_from_slice(NOTE_MARK);
+        note[8..16].copy_from_slice(&old.to_le_bytes());
+        note[16..20].copy_from_slice(&directory.to_le_bytes());
+        self.bytes(old, &mut note[20..52])?;
+        note[52..].copy_from_slice(&new.raw);
+        self.store(sector * SECTOR as u64, &note)
+    }
+    /// When mounting: takes the old name away if the power went out in the middle of a rename.
+    pub(super) fn finish_move(&mut self) -> Result<(), Status> {
+        let mut sector = [0; SECTOR];
+        self.bytes(NOTE_SECTOR * SECTOR as u64, &mut sector)?;
+        let note = &sector[..NOTE];
+        if sector.iter().any(|&byte| byte != 0) && !note.starts_with(NOTE_MARK) {
+            return Ok(()); // Belongs to someone else.
+        }
+        self.note = Some(NOTE_SECTOR);
+        let (old, directory) = (u64::from(u32_at(note, 8)) | u64::from(u32_at(note, 12)) << 32, u32_at(note, 16));
+        let (from, to) = ([self.data, self.data + u64::from(self.end - 2) * u64::from(self.cluster)].map(|at| at * SECTOR as u64), &note[52..]);
+        // The note is foreign data as well, a stick may come from anywhere.
+        if !(from[0]..from[1]).contains(&old) || old % ENTRY as u64 != 0 || self.sector(directory).is_err() {
+            return Ok(());
+        }
+        let (mut raw, mut found) = ([0; ENTRY], None);
+        self.bytes(old, &mut raw)?;
+        let first = |raw: &[u8]| u32::from(u16_at(raw, 20)) << 16 | u32::from(u16_at(raw, 26));
+        if raw != note[20..52] || first(&raw) == 0 || first(&raw) != first(to) {
+            return Ok(());
+        }
+        let listed = self.list(directory, 0, &mut { MAX_SEARCH }, |_, entry, slot| {
+            if entry.raw == *to {
+                found = Some(slot);
+            }
+            found.is_some()
+        });
+        let Some(slot) = found.filter(|_| listed.is_ok()) else { return Ok(()) };
+        if self.place(directory, slot.index, None)? != old {
+            self.store(old, &[DELETED])?;
+            if to[11] & DIRECTORY != 0 {
+                let mut dots = Entry { raw: [0; ENTRY] };
+                let place = self.place(first(to), 1, None)?;
+                self.bytes(place, &mut dots.raw)?;
+                if dots.raw.starts_with(b"..") {
+                    dots.set(if directory == self.root { 0 } else { directory }, 0);
+                    self.store(place, &dots.raw)?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Streicht einen Eintrag und gibt seinen Platz frei.
@@ -1321,6 +1382,9 @@ impl File {
             }
             moved.push((new_path.clone(), heir.clone()));
         }
+        let (old_directory, new_directory) = (old_parent.first.load(Relaxed), parent.first.load(Relaxed));
+        let old_slot = node.place.lock().slot;
+        let old_place = volume.place(old_directory, old_slot.index, None)?;
         let backup = tree.rights.clone();
         if new_path != old_path {
             let replaced = tree.take_rights(&new_path);
@@ -1333,8 +1397,6 @@ impl File {
             }
         }
 
-        let (old_directory, new_directory) = (old_parent.first.load(Relaxed), parent.first.load(Relaxed));
-        let old_slot = node.place.lock().slot;
         let mut entry = node.entry();
         let placed = match &target {
             Some(target) => {
@@ -1343,11 +1405,13 @@ impl File {
                 let short = target.entry().raw;
                 entry.raw[..11].copy_from_slice(&short[..11]);
                 entry.raw[12] = short[12];
-                volume.place(new_directory, slot.index, None)
+                volume.note_move(old_place, new_directory, &entry)
+                    .and_then(|()| volume.place(new_directory, slot.index, None))
                     .and_then(|place| volume.store(place, &entry.raw)).map(|()| slot)
             }
             None => volume.short_name(new_directory, &final_name).and_then(|short| {
                 entry.raw[..11].copy_from_slice(&short);
+                volume.note_move(old_place, new_directory, &entry)?;
                 volume.insert(tree, new_directory, &entries(&final_name, &short, &entry.raw))
             }),
         };

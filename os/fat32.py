@@ -147,6 +147,27 @@ class Behind(ValueError):
     """Die zweite Dateitabelle ist nicht auf dem Stand der ersten."""
 
 
+def unfinished(image, table, data, size):
+    """Where the old entry is if the VM was stopped in the middle of a rename. Mounting takes it away, see `finish_move` in fat/tree.rs."""
+    image.seek(10 * SECTOR)
+    note = image.read(84)
+    old, cluster, before, after = struct.unpack("<8xQI32s32s", note)
+    first = lambda raw: raw[20:22] + raw[26:28]
+    if not note.startswith(b"NyuMoved") or first(before) == bytes(4) or first(before) != first(after):
+        return None
+    image.seek(old)
+    if image.read(32) != before:
+        return None
+    while 2 <= cluster < len(table):
+        place = (data + (cluster - 2) * size) * SECTOR
+        image.seek(place)
+        raw = image.read(size * SECTOR)
+        if any(raw[at:at + 32] == after and place + at != old for at in range(0, len(raw), 32)):
+            return old
+        cluster = table[cluster]
+    return None
+
+
 def read(path, spare=False):
     """Liest ein Abbild und prüft es dabei. Liefert Pfad -> Inhalt, bei leeren Ordnern {}.
     Meldet jeden Schaden mit `ValueError`, auch belegten Platz, der keiner Datei gehört.
@@ -165,6 +186,7 @@ def read(path, spare=False):
         clusters = (total - data) // size
         table = [value & END for value in struct.unpack_from(f"<{clusters + 2}I", first)]
         used, files = set(), {}
+        gone = unfinished(image, table, data, size)
 
         def load(cluster, name):
             parts = []
@@ -172,8 +194,12 @@ def read(path, spare=False):
                 if cluster in used:
                     raise ValueError(f"{name}: Cluster {cluster} ist doppelt vergeben")
                 used.add(cluster)
-                image.seek((data + (cluster - 2) * size) * SECTOR)
-                parts.append(image.read(size * SECTOR))
+                place = (data + (cluster - 2) * size) * SECTOR
+                image.seek(place)
+                part = image.read(size * SECTOR)
+                if gone is not None and place <= gone < place + len(part):
+                    part = part[:gone - place] + b"\xe5" + part[gone - place + 1:]
+                parts.append(part)
                 cluster = table[cluster]
             if parts and cluster < 0x0FFFFFF8:
                 raise ValueError(f"{name}: Kette reißt ab")

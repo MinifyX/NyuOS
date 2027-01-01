@@ -259,6 +259,8 @@ pub struct Volume {
     root: u32,
     /// Sektor mit der Anzahl freier Cluster
     summary: u64,
+    /// Where a rename in progress is noted, see `note_move`. `None` if someone else uses that sector.
+    note: Option<u64>,
     /// Schützt alle Verzeichnisse und die Vergabe von Platz.
     tree: Mutex<Tree>,
 }
@@ -333,7 +335,7 @@ impl Volume {
             return Err(Status::UNRECOGNIZED_VOLUME);
         }
         let root = u32_at(&boot, 44) & 0x0fff_ffff;
-        let volume = Volume {
+        let mut volume = Volume {
             source,
             letter,
             serial: u32_at(&boot, 67),
@@ -346,8 +348,12 @@ impl Volume {
             root,
             summary: Some(u64::from(u16_at(&boot, 48))).filter(|&at| at < reserved).unwrap_or(0),
             tree: Mutex::new(Tree::new(root, letter)),
+            note: None,
         };
         volume.sector(volume.root)?;
+        if reserved >= 32 && !volume.source.read_only() {
+            volume.finish_move()?;
+        }
         Ok(volume)
     }
 

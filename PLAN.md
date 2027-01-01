@@ -127,7 +127,7 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 | Intel-Netzwerkkarten mit Kabel | Eigener Treiber nach den Datenblättern |
 | SSD (NVMe, AHCI), USB, Tastatur, Maus | Eigene Treiber nach offenen Standards |
 | Sound | Eigener Treiber für HD Audio, Sonderfälle später |
-| Grafik | Linux-Treiber über Übersetzungsschicht portieren, zuerst AMD oder Intel, Nvidia später |
+| Grafik | Zuerst Nvidia ab der RTX-20-Reihe (Mini, 1.1.2027), danach AMD und Intel. Wie, steht unter „RTX 2060 and 2070 first“ |
 | Netzwerkkarten von Realtek und Broadcom mit Kabel | Eigene Treiber wie bei Intel, die Linux-Treiber als Vorlage (Schritt 8.4) |
 | WLAN | Linux-Treiber portieren |
 | Bluetooth | Eigener Treiber nach dem offenen Standard, über USB. Je Hersteller nur das Laden der Firmware. Der Rest läuft getrennt vom Kernel (Abschnitt 12, „Bluetooth“) |
@@ -313,6 +313,28 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 - **Ein zweiter Test** findet Texte ohne Übersetzung und solche, bei denen ein Platzhalter fehlt. Neue Texte kommen danach nur noch mit Übersetzung nach `main`.
 - **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
 
+
+**First start on a real AMD PC (1 January 2027).** Mini booted the ISO from a Ventoy stick on a PC with an AMD processor (family 19h, 16 threads, 4K screen). Screen, mouse, network card, setup and editor worked. Dragging a window to the edge stopped the kernel: the translucent preview needed more memory in one piece than the kernel can give out. Large areas are now drawn in strips, and the next ISO is for testing this. Left over: several USB devices are not used yet, and everything lives in memory until 8.2a.
+
+**RTX 2060 and 2070 first (Mini, 1 January 2027).** Mini: „wir brauchen btw definitiv unterstützung für RTX2070 und RTX2060 grafikkarte wenn nicht sogar mehr obviously“ and „habe halt auch ne 2070 und ne 2060 zum testen zuhause“. These are the first real cards NyuOS gets a driver for, as part of L8. Both use the same chip, TU106, so one driver covers both, and the same way leads to every newer card from Nvidia.
+
+| No. | Step | What you get |
+|---|---|---|
+| NV1 | Recognize the card, read its name, memory and temperature sensor as far as possible. Reading only | the system monitor and "About this system" name the card. Shows that we can talk to it |
+| NV2 | Load the card's firmware (GSP) and exchange messages with it | the foundation for everything else |
+| NV3 | Memory and page tables of the card, its queues, copying | windows and pictures move without the CPU |
+| NV4 | Screens: resolution, refresh rate, several monitors | today only what the firmware of the PC set up at startup |
+| NV5 | Vulkan with NVK from Mesa, as a user-mode library | Blender, Vulkan games |
+| NV6 | DXVK on top of it, later vkd3d-proton, OpenGL through Zink | Direct3D 9 to 11, then 12 |
+| NV7 | Newer cards: RTX 30, 40 and 50, GTX 16 | needs someone with such a card to test |
+| NV8 | Find out whether Nvidia's own user-mode part for Linux runs unmodified on top of our kernel part | would bring CUDA, NVENC and perhaps DLSS. Needs Linux programs on NyuOS first, and its license has to be checked |
+
+- **What to build on:** [Nvidia's open kernel modules](https://github.com/NVIDIA/open-gpu-kernel-modules) (MIT) cover every card from Turing on and list both of ours. [NVK](https://docs.mesa3d.org/drivers/nvk.html) (MIT) is a conformant Vulkan 1.4 driver for them
+- **[Nova](https://docs.kernel.org/gpu/nova/index.html)** in Linux is written in Rust for the same cards, but it is unfinished and GPL 2 only. We read how it works and take no code, NyuOS stays "GPL 2 or later"
+- **The firmware comes from Nvidia,** is not open and stays out of the repo. [Its license](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/LICENSES/LICENCE.nvidia) allows passing it on unchanged, with the license text, for operating systems under an open-source license, and NyuOS is one. So it can come with NyuOS or be fetched when such a card is found. Its interface changes from version to version, so NyuOS sticks to one version
+- **Nothing may break the card.** NV1 only reads. No changes to clock, voltage, fan or the card's own BIOS. If the driver fails, the picture from the PC's firmware stays
+- **Nvidia's own Windows driver, unmodified (asked by Mini, 1 January 2027):** not planned. A large part of it runs inside the Windows kernel and expects its driver interface and its graphics core (WDDM). We would have to rebuild both, and then closed code would run in our kernel with full access, which is what we want to spare anti-cheats too. CUDA, DLSS and NVENC are in Nvidia's closed part, so they are not there at first. NV8 is the way that keeps the closed part out of the kernel
+- **Testing:** on Mini's two cards in a real PC, because QEMU on Windows cannot pass a card through
 
 **Wallpapers you can take with you (Mini, 1 January 2027).** Mini: „wär es eigentlich möglich seine wallpaper engine sachen direkt auf NyuOS als wallpaper zu importieren?“ and „Außerdem kann man seine wallpaper creations aktuell noch nicht exportieren und wieder importieren“.
 
@@ -610,6 +632,14 @@ Darauf bauen auf:
     - **Mehrere Ausgaben zugleich (Wunsch vom 29.12.2026, Entwurf `ausgaben.png`, freigegeben):** Kopfhörer und Boxen spielen gleichzeitig, jedes Gerät mit eigener Lautstärke. Verknüpfte Geräte werden zusammen lauter und leiser, der Abstand bleibt. Eine Tabelle legt fest, welcher Kanal wo zu hören ist, einzelne Programme dürfen abweichen. Der Mischer braucht dafür je Gerät eine eigene Summe. Jedes Gerät hat seine eigene Uhr, darum gleicht NyuOS kleine Unterschiede laufend aus, sonst laufen sie auseinander. Bluetooth kommt später an, die anderen warten auf Wunsch so lange. Mit 6.12c gehen auch Kabel und Bluetooth zusammen und zwei Bluetooth-Kopfhörer zugleich (Wunsch vom 29.12.2026): klassisch mit je einem eigenen Strom (A2DP), bei engem Funk mit weniger Qualität, mit LE Audio von Haus aus. Die Verzögerung meldet NyuOS den Programmen, damit Bild und Ton zusammenpassen. Klassische Kopfhörer bleiben auch in Gesprächen beim guten Klang (Wunsch vom 29.12.2026): NyuOS nimmt ab Werk ein anderes Mikrofon, wenn es eins gibt. Auf Freisprechen (HFP) schaltet es nur, wer das Mikrofon der Kopfhörer ausdrücklich wählt, und danach sofort zurück. Dort gilt das beste Sprachverfahren, das beide können, erst LC3 mit 32 kHz, dann mSBC mit 16 kHz, 8 kHz nur im Notfall. Versuch danach: AirPods klingen am Mac auch mit eigenem Mikrofon gut, vermutlich über AAC-ELD. Wie sich beide darauf einigen, ist nicht beschrieben und muss an echten Geräten beobachtet werden. Zwei Buchsen derselben Karte gehen nur getrennt, wenn sie eigene Wandler hat. Heute spielt eine Karte auf allen Buchsen dasselbe.
     - **Regler am Gerät:** Kanäle und Programme liegen auf Wunsch auf Reglern und Tasten eines MIDI-Mischpults oder Stream Decks. Zugewiesen wird durch Bewegen. Braucht USB-MIDI und beim Stream Deck dessen eigene USB-Sprache.
     - **Gespräch:** Regelung, die alle gleich laut macht, De-Esser gegen scharfe S-Laute, Rauschen wegnehmen. Dasselbe fürs eigene Mikrofon (M2).
+    - **Equalizer for the microphone (Mini, 1 January 2027):** „ich habe jetzt ein richtig beschissenes Headset-Mikrofon und ich möchte das quasi mit so einem Equalizer so ein bisschen anpassen können, Bass anpassen können, Höhen, Mitten“. Two levels on one page:
+      - **Presets to click through:** for example natural, warm, clear, radio, less boom, less hiss. Each can be heard at once and is the starting point for fine tuning. Own ones can be saved, named, exported and imported
+      - **Simple:** three sliders for bass, mids and treble. **Fine:** a curve with points to drag, each with frequency, gain and width, values can also be typed in. Behind it a live picture of the own voice, so one sees where it booms or hisses
+      - **Hearing it:** record a short sentence once, it plays in a loop while tuning, with a switch between before and after at the same loudness. Listening live is possible too, with a hint to use headphones because of feedback. The recording stays in memory and is gone when the page closes
+      - **Suggest:** NyuOS listens to the sentence and proposes a curve, which can be changed afterwards. The same measurement as for microphones of unequal quality
+      - **Where it works:** before any program gets the sound, so Discord, games and browsers need no setting. Saved per microphone and user, and switched with it. Off means the sound stays untouched. Order: noise, equalizer, sharp S sounds, even loudness, then a limiter so that boosting never distorts
+      - **Honest limit:** what a microphone does not record at all, an equalizer cannot bring back
+      - **Order:** mockup first. The filters are simple and run with whole numbers in `os/klang` without added delay. The first version needs only the recording that is there, choosing between several microphones comes with USB audio
     - **Spiel:** hören, woher etwas kommt, und trotzdem natürlich. Das Spiel sieht 7.1-Lautsprecher, NyuOS rechnet sie für Kopfhörer um (HRTF). Leise Geräusche leicht anheben, laute Knalle abfangen. Rechnet das Spiel selbst schon für Kopfhörer, bleibt die Umrechnung aus. Die Verzögerung wird vorher und nachher gemessen.
     - Umrechnen gehört nicht in den Kernel, der bleibt beim Mischen mit ganzen Zahlen. **Gebaut am 29.12.2026:** „Alle gleich laut“, „Scharfe S-Laute dämpfen“, „Schritte und leise Geräusche anheben“ und „Laute Knalle abfangen“. Diese vier laufen doch im Mischer des Kernels: Sie rechnen nur mit ganzen Zahlen, kommen ohne `unsafe` aus (`os/klang`) und kosten so keine Verzögerung. Ein eigener Prozess dafür hätte jedes Stück einmal hin und zurück gereicht. Schalter stehen in den Einstellungen unter „Ton“. 3D-Ton, Rauschen und Entzerrer kommen außerhalb.
   - **Wer darf ans Mikrofon (Entscheidung vom 29.12.2026):** NyuOS fragt je Programm einmal, wie bei der Firewall, und merkt sich die Antwort. Ohne Ja hört das Programm nur Stille. Solange etwas aufnimmt, steht ein Mikrofon in der Leiste. Zeichen und Stummtaste kommen vorher als Bild. Gefragt wird nur ja oder nein, ein Mikrofon wählt man dort nicht. Standardmikrofon und Standardausgabe stehen auf der Seite „Ton“ und im Kontrollzentrum. **Gebaut am 30.12.2026** (`kernel/src/sound/ear.rs`, `kernel/src/hearing.rs`, `windows/sysmisc/src/sound`): Aufnehmen über HD Audio, WASAPI und `waveIn`, die Frage je Programm und Konto, das Zeichen in der Leiste, „Stumm“ im Kontrollzentrum und die Seite „Mikrofon“ in den Einstellungen. Ein echtes Mikrofon ist noch nicht geprüft. Offen: ein Mikrofon auswählen, USB und Bluetooth, mehrere zugleich.
@@ -1725,6 +1755,7 @@ Ein Taschenrechner, auf jedem NyuOS dabei.
 - **Wissenschaftlich:** Potenzen, Wurzeln, Logarithmen, Winkelfunktionen
 - **Programmierer:** dezimal, hexadezimal, binär, dazu Bits verschieben und verknüpfen
 - **Umrechnen:** metrisch und imperial in beide Richtungen: Länge, Fläche, Volumen, Gewicht, Tempo, Temperatur, dazu Daten, Zeit und **Währungen** (Mini, 30.12.2026). Kurse einmal am Tag von einer freien, amtlichen Stelle, zuerst die Referenzkurse der Europäischen Zentralbank prüfen. Geladen wird nur, wenn jemand Währungen öffnet, der Betrag verlässt den Rechner nie. Ohne Internet gelten die letzten Kurse, das Datum steht immer dabei
+- **Dates (Mini, 1 January 2027, built):** „Es gibt ja Leute, die auch vor Christus, nach Christus und so weiter und so fort rechnen müssen“ and „man soll umschalten können zwischen Tage, Stunden, Minuten, Jahre“. From 9999 BC to 9999 AD, with a time of day, in seven units. Up to 4 October 1582 the Julian calendar, after that the Gregorian one, no year 0. Two digits without an era stay short for this century. Open: the day a country really switched calendars (Protestant Germany in 1700, England in 1752), daylight saving time, other calendars
 - **Verlauf** zum Zurückholen und Kopieren. Die ganze Rechnung steht lesbar über dem Ergebnis
 - **Grafik:** Funktionen eintippen und als Kurve sehen, mehrere zugleich, mit der Maus verschieben und zoomen
 - **Datum:** Tage zwischen zwei Daten und ein Datum plus oder minus Tage, Wochen, Monate
@@ -2821,6 +2852,65 @@ WLAN braucht nur das Handy, der PC kann am Kabel zum Router hängen. Ohne gemein
 **Vor dem Bau klären:** Der Hersteller von Camo verklagt Apple wegen der Kamera-Übergabe und stützt sich auf [zwei US-Patente](https://ipfray.com/uk-app-developer-camo-files-u-s-antitrust-and-patent-lawsuit-against-apple-after-its-functionality-became-the-continuity-camera-feature/) (11,924,258 und 12,335,323). Das muss jemand mit Fachwissen prüfen. Apples Namen für die Funktionen verwendet NyuOS nicht.
 
 **In der VM** lässt sich H1 mit einem echten Handy testen, wenn die VM aus dem Heimnetz erreichbar ist. Für die automatischen Tests spielt eine nachgebaute Gegenstelle ein festes Video ab.
+
+### Show your phone's screen on the PC (Mini, 1 January 2027)
+
+Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per AirPlay einfach auf [NyuOS] streamen kann? Das Ganze soll natürlich nicht nur für iPhone oder iPad gehen, sondern auch für Android-Smartphones und so weiter“. Mini already wrote a program for this, [UwUMirror](https://github.com/MinifyX/UwUMirror), and its technology is to be reused. Nothing is built in NyuOS yet.
+
+**An optional feature, never installed out of the box (Mini, 1 January 2027).** It sits under "Apps › Zusatzfunktionen", one click installs it, and search finds it before it is installed (also as AirPlay, Miracast, "Drahtlose Anzeige" and screen mirroring). Without it there is no service, no open port and nothing that announces the PC in the network.
+
+| Device | Way | What UwUMirror has today | What NyuOS needs |
+|---|---|---|---|
+| iPhone, iPad, Mac | AirPlay screen mirroring, with sound. The PC shows up in the Control Center, no app on the phone | own receiver in Rust: Bonjour, pairing, FairPlay, H.264, sound | reading H.264 and AAC-ELD, device discovery (mDNS, D1) |
+| iPhone and others, sound only | AirPlay audio from Music and Podcasts | ALAC and AAC | ALAC and AAC decoders |
+| Android by cable or Wi-Fi debugging | the server of [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0), pair once by QR code. For phones without Miracast, such as Pixels | pairing, picture, sound from Android 11 on | `adb`, for the cable also USB access for programs |
+| Android and Windows PCs, without setup on the phone | Miracast ("Smart View", "Screen mirroring", Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver and Wi-Fi Direct, so Wi-Fi first (6.12b) |
+| Another PC | UwUCast, from UwUMirror to UwUMirror | Windows sends, all systems receive | H.264, sending also needs an encoder |
+
+**Steps**
+
+| No. | Step | Depends on |
+|---|---|---|
+| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing | nothing |
+| PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
+| PM3 | Android through scrcpy, then controlling the phone with mouse and keyboard | L4, `adb` |
+| PM4 | UwUCast between PCs | PM2 |
+| PM5 | Miracast receiver of our own, first over the existing network: Windows PCs can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable. Phones after that | H.264 (L4) and mDNS. Phones usually need Wi-Fi Direct (6.12b) |
+
+- **An early trial comes before PM2:** UwUMirror as it is, on NyuOS. It is a Windows program, so it shows what is missing. Its window needs WebView2 (9.3), our own version gets a window of NyuOS instead
+- **Real phones first.** UwUMirror's AirPlay and scrcpy parts were only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
+- **License:** UwUMirror is AGPL-3.0, NyuOS is "GPL 2 or later". Mini can release the parts Mini wrote under our license too. The FairPlay part (playfair, from UxPlay) is someone else's and GPL 3, so it never goes into the kernel or our shared libraries. The feature stays a program of its own in a package of its own
+- **The FairPlay part is shipped with it, provided it works (decided by Mini, 1 January 2027).** It stays in the separate package under its own license. AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. H.264 and AAC follow what L4 decides
+- **Google Cast is open:** apps check that a receiver is a genuine Cast device. To be looked into, not promised
+- **Protection:** off until switched on, only in private networks, never in public ones. A new device asks on the PC or needs a code from the screen, known ones can be removed. While something is shown, the bar says so, and one click ends it. The receiver runs in a sandbox without your files, because it reads foreign data. Nothing is recorded and nothing leaves your own network
+
+### Send the PC's screen to a TV (Mini, 1 January 2027)
+
+Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach so mit jeglichem Apple TV, Miracast-Device und so weiter und so fort einfach connecten könnte“, also with Google Cast: „Wenn du das quasi direkt mit einbauen könntest, dass ich mich mit jedem connecten kann und dann meinen Bildschirm teilen kann.“ This is the opposite direction of the section above. Nothing is built.
+
+**Part of NyuOS itself,** because Mini wants it built in. The section above, receiving, stays an optional feature. One list for everything: a tile in the control center shows every TV, stick and PC nearby, no matter which technology it speaks. NyuOS picks the right one by itself.
+
+| Target | Technology | What is there | What is missing |
+|---|---|---|---|
+| Chromecast, Google TV, TVs with Google Cast | Cast Streaming | [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/streaming/README.md) from Chromium, BSD-style license, with a sender. Receivers have to understand VP8 and Opus | a VP8 and an Opus encoder, mDNS. **No H.264 and no Wi-Fi needed** |
+| Windows PCs, Surface Hub, Xbox | Miracast over the existing network ([MS-MICE](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/wireless-projection-implementing-over-existing-network)) | documented by Microsoft, also works over a cable | an H.264 encoder, mDNS |
+| TVs and sticks with Miracast | Miracast over Wi-Fi Direct | [GNOME Network Displays](https://github.com/GNOME/gnome-network-displays) works with several TVs. It is GPL 3: read, take no code | Wi-Fi Direct (6.12b), an H.264 encoder |
+| Apple TV, TVs with AirPlay | AirPlay screen mirroring | no proven free sender found. [pyatv](https://github.com/postlund/pyatv) (MIT) shows pairing, a [trial from 2020](https://github.com/rabits/wlroots-airplay-screen-mirror) (Apache-2.0) only the old protocol | an H.264 encoder, pairing by PIN, much of our own research |
+| Another NyuOS | UwUCast | sender and receiver from UwUMirror | PM4 |
+
+| No. | Step | Depends on |
+|---|---|---|
+| ST1 | Clickable mockup: list, choose, code from the TV, what is being shared, stop | nothing |
+| ST2 | Google Cast, picture and sound | mDNS (D1), VP8 and Opus encoders |
+| ST3 | Miracast over the existing network | H.264 encoder, license question from L4 |
+| ST4 | Apple TV and AirPlay | ST3, and a trial whether current devices accept us |
+| ST5 | Miracast over Wi-Fi Direct | 6.12b |
+
+- **What to share:** the whole screen, a single window, or the TV as an additional screen. Sound plays on the TV, switchable
+- **Protection:** NyuOS only looks for devices while the list is open. Nothing is sent before you choose a device. While sharing, the bar shows it all the time, one click stops it. Notifications, passwords and windows marked as private are left out, as in streamer mode. Miracast may run unencrypted, the list says so then
+- **Speed:** encoding on the processor costs time. Measure first at 1080p, 4K needs the graphics card (L8)
+- **Honest limits:** films with copy protection will probably stay black on the TV. "Any device" is the goal, and every model that was really tried goes into a list
+- **Testing:** needs real devices. Which ones Mini has is still open
 
 ### NyuOS-App für iPhone und Android (Wunsch vom 26.12.2026)
 
@@ -4553,7 +4643,7 @@ Bei der Ersteinrichtung gibt es eine Seite „Was möchtest du nutzen?“. **Zus
 | Aufnehmen und Vortragen | Zoomen und Zeichnen, Klicks zeigen, Streamer-Modus |
 | Für mehrere PCs | Maus ohne Grenzen, Abgleich |
 | Für Technik | Hosts-Datei, Umgebungsvariablen, Registrierungsvorschau, Entwicklerwerkzeuge |
-| Geräte | Stream Deck, Leuchtgeräte |
+| Geräte | Stream Deck, Leuchtgeräte, Handy auf dem PC zeigen |
 
 - **Welche Apps dabei sind (Mini, 31.12.2026):** NyuOS hat inzwischen viele eigene Apps, nicht jeder braucht alle. Deshalb drei Stufen:
 
@@ -4943,7 +5033,7 @@ Drei unabhängige Durchsichten von Speicher, Threads, Hardware, Systemaufrufen, 
 ### Schreiben und Rechte (22.12.2026)
 
 - **Schreiben auf FAT32:** Anlegen, Ändern, Umbenennen, Ersetzen und Löschen, mit den Regeln von NT: Freigabemodi, Löschen erst beim letzten Schließen, Ersetzen in einem Schritt.
-- **Stromausfall:** Neues wird erst fertig geschrieben und dann eingetragen, Altes erst ausgetragen und dann freigegeben. Schlimmstenfalls bleibt Platz belegt, nie gehört ein Cluster zwei Dateien. Ein Änderungsprotokoll kommt erst mit dem eigenen Dateisystem.
+- **Stromausfall:** Neues wird erst fertig geschrieben und dann eingetragen, Altes erst ausgetragen und dann freigegeben. Schlimmstenfalls bleibt Platz belegt, nie gehört ein Cluster zwei Dateien. Ein Änderungsprotokoll kommt erst mit dem eigenen Dateisystem. **1 January 2027:** a power failure in the middle of a rename used to leave two names on one file, and replacing one later destroyed the other. Mounting now finishes the rename (`finish_move` in `fat/tree.rs`).
 - **Keine alten Daten:** Wird eine Datei größer, ist das Neue mit Nullen gefüllt.
 - **Echte Rechte (Entscheidung vom 22.12.2026):** Benutzer, Gruppen und Zugriffslisten im Format von NT. FAT32 kennt keine, sie stehen deshalb in `C:\Windows\Rechte.1` und `.2`, abwechselnd und mit Prüfsumme. Kein Programm kommt an diese Dateien, auch nicht als Administrator.
 - **Voreinstellung:** Alles gehört dem System, Benutzer dürfen lesen und ausführen. Nur `C:\Benutzer\Nutzer` gehört dem Benutzer, andere sehen nicht hinein. Programme laufen ohne Administratorrechte, `admin NAME` in der Shell startet eines mit ihnen, für Benutzer ohne eigene Administratorrechte erst nach der Abfrage.
@@ -5451,7 +5541,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
 | Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
 | Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
-| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN. Schriften nur freie | WF2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5 and ST5, section 12). Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
 - Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten

@@ -14,6 +14,8 @@ use bootinfo::Framebuffer;
 use grafik::{tabs::{Button, Part as Strip}, theme::*, tone, Rect, Scale, Surface, TextCache};
 use nt::{shortcut::Act, window::*, Status};
 use snap::Zone;
+#[cfg(feature = "selftest")]
+pub use snap::test_large;
 
 mod backdrop;
 mod bar;
