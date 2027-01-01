@@ -54,6 +54,8 @@ extern "system" {
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, disposition: u32, flags: u32,
         template: u64) -> u64;
     fn GetConsoleMode(handle: u64, mode: *mut u32) -> i32;
+    fn ReadConsoleInputW(handle: u64, records: *mut [u16; 10], length: u32, count: *mut u32) -> i32;
+    fn PeekConsoleInputW(handle: u64, records: *mut [u16; 10], length: u32, count: *mut u32) -> i32;
     fn SetConsoleMode(handle: u64, mode: u32) -> i32;
     fn ReadFile(file: u64, buffer: *mut u8, length: u32, count: *mut u32, overlapped: u64) -> i32;
     fn WriteFile(file: u64, buffer: *const u8, length: u32, count: *mut u32, overlapped: u64) -> i32;

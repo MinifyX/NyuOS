@@ -1024,8 +1024,17 @@ impl Event {
     }
 
     pub fn is_set(&self) -> bool {
+        self.count() != 0
+    }
+    pub fn count(&self) -> u32 {
         let _s = SCHEDULER.lock();
-        unsafe { (*self.state.get()).count != 0 }
+        unsafe { (*self.state.get()).count }
+    }
+    pub fn limit(&self) -> u32 {
+        self.limit
+    }
+    pub fn is_manual(&self) -> bool {
+        self.manual
     }
     /// Liefert, ob es gesetzt war.
     pub fn reset(&self) -> bool {

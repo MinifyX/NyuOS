@@ -100,6 +100,14 @@ pub struct Look {
     pub copy: bool,
 }
 
+/// Wo etwas liegen darf: ab `low`, vor `high`, auf einer durch `step` teilbaren Stelle
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reach {
+    pub low: u64,
+    pub high: u64,
+    pub step: u64,
+}
+
 pub struct Space {
     roots: Roots,
     /// Vergebene Bereiche: Anfang -> Ende.
@@ -221,6 +229,26 @@ impl Space {
         }
         *place = at;
         self.reserve_at(at, size).map_err(|_| Status::NO_MEMORY)
+    }
+
+    /// Sucht einen freien Platz in diesen Grenzen, am liebsten dort, wo auch ohne Wunsch gesucht wird. Reserviert ist er damit noch nicht.
+    pub fn find(&self, size: u64, reach: Reach) -> Option<u64> {
+        let (low, high) = (reach.low.max(user::START), reach.high.min(self.limit));
+        let search = |from: u64| {
+            let mut at = round_up(from, reach.step)?;
+            loop {
+                let end = at.checked_add(size).filter(|&end| end <= high)?;
+                let taken = match shared::meets(at, end) {
+                    true => shared::END,
+                    false => self.regions.range(..end).next_back().map_or(0, |(_, &last)| last),
+                };
+                if taken <= at {
+                    return Some(at);
+                }
+                at = round_up(taken, reach.step)?;
+            }
+        };
+        Some(self.base).filter(|&base| base > low).and_then(search).or_else(|| search(low))
     }
 
     /// Reserviert an einer zufälligen Stelle, für Programme und Stapel.

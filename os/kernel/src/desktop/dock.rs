@@ -142,7 +142,7 @@ pub fn next_missing() -> Option<String> {
 pub fn set_icon(path: String, icon: &[u32]) {
     let (image, other) = (picture(icon), picture(icon));
     with(|desktop| {
-        desktop.set_news_icon(&path, other);
+        desktop.set_news_icon(&path, other, icon);
         if let Some(place) = desktop.row.icons.get_mut(&path) {
             *place = image;
             desktop.damage_taskbar();

@@ -49,6 +49,44 @@ pub type SignedWord = i64;
 pub type SignedWord = i32;
 /// In Signaturen, die `bridge` übersetzt: hat auch bei 32-Bit-Programmen 64 Bit, etwa eine Dateigröße.
 pub type Full = u64;
+/// MEM_EXTENDED_PARAMETER: Art und Wert, immer 16 Byte
+pub type Wish = [u64; 2];
+/// Hands the list to `work` the way the kernel reads it. In 32-bit programs the limits behind it are shorter.
+///
+/// # Safety
+/// `list` holds `count` entries.
+#[cfg(target_arch = "x86")]
+pub unsafe fn wishing(list: *const Wish, count: u32, work: impl FnOnce(*const Wish) -> Status) -> Status {
+    let (mut reach, mut own) = ([0u64; 3], [[0u64; 2]; 2]);
+    if list.is_null() || count as usize > own.len() {
+        return work(list);
+    }
+    for i in 0..count as usize {
+        own[i] = list.add(i).read_unaligned();
+        // Anything may stand behind a short value.
+        own[i][1] &= u64::from(u32::MAX);
+        if own[i][0] == 1 {
+            let given = own[i][1] as usize as *const [u32; 3];
+            if given.is_null() {
+                return Status::ACCESS_VIOLATION;
+            }
+            reach = given.read_unaligned().map(u64::from);
+            // No 32-bit program reaches the last 64 KiB. The kernel could not tell, it sees only long addresses.
+            if reach[0].max(reach[1]) >= 0xffff_0000 {
+                return Status::INVALID_PARAMETER;
+            }
+            own[i][1] = reach.as_ptr() as usize as u64;
+        }
+    }
+    core::hint::black_box(&reach);
+    work(own.as_ptr())
+}
+/// # Safety
+/// None needed, it is only the same as with 32 bits.
+#[cfg(not(target_arch = "x86"))]
+pub unsafe fn wishing(list: *const Wish, _count: u32, work: impl FnOnce(*const Wish) -> Status) -> Status {
+    work(list)
+}
 pub type FullSigned = i64;
 /// Einstieg eines Threads
 #[cfg(any(windows, not(target_arch = "x86_64")))]
@@ -92,6 +130,7 @@ statuses! {
     DATATYPE_MISALIGNMENT = 0x8000_0002, "Falsche Ausrichtung";
     BUFFER_OVERFLOW = 0x8000_0005, "es ist noch mehr da";
     NO_MORE_ENTRIES = 0x8000_001a, "keine weiteren Einträge";
+    MORE_ENTRIES = 0x0000_0105, "es gibt noch mehr Einträge";
     NO_MORE_FILES = 0x8000_0006, "keine weiteren Dateien";
     INSTANCE_NOT_AVAILABLE = 0xc000_00ab, "alle Anschlüsse der Pipe sind vergeben";
     PIPE_NOT_AVAILABLE = 0xc000_00ac, "die Pipe ist besetzt";
@@ -224,6 +263,7 @@ statuses! {
     IO_TIMEOUT = 0xc000_00b5, "Datenträger antwortet nicht";
     FILE_IS_A_DIRECTORY = 0xc000_00ba, "ist ein Ordner";
     NOT_SUPPORTED = 0xc000_00bb, "nicht unterstützt";
+    EAS_NOT_SUPPORTED = 0xc000_004f, "das Laufwerk merkt sich keine erweiterten Merkmale";
     NOT_SAME_OBJECT = 0xc000_01ac, "nicht dasselbe Objekt";
     NOT_SAME_DEVICE = 0xc000_00d4, "liegt auf einem anderen Laufwerk";
     STACK_OVERFLOW = 0xc000_00fd, "Stapel übergelaufen";
@@ -469,6 +509,19 @@ macro_rules! syscalls {
             211 NyuGiveKeys;
             212 NyuAskWindow;
             213 NyuTray;
+            214 NyuConsoleKeys;
+            215 NtCreateDirectoryObject;
+            216 NtOpenDirectoryObject;
+            217 NtQueryDirectoryObject;
+            218 NtCreateSymbolicLinkObject;
+            219 NtOpenSymbolicLinkObject;
+            220 NtQuerySymbolicLinkObject;
+            221 NtQueryEvent;
+            222 NtQuerySemaphore;
+            223 NtQueryMutant;
+            224 NtQueryTimer;
+            225 NtAllocateVirtualMemoryEx;
+            226 NtMapViewOfSectionEx;
         }
     };
 }
@@ -479,6 +532,8 @@ pub mod console {
     pub const LINES: u32 = 2;
     pub const ECHO: u32 = 4;
     pub const KEYS_AS_TEXT: u32 = 0x200;
+    /// Auch melden, wenn die Konsole eine andere Größe bekommt. Nur für `NyuConsoleKeys`
+    pub const SIZES: u32 = 8;
     pub const USUAL_INPUT: u32 = PROCESSED | LINES | ECHO;
     /// Ausgabe: Steuerzeichen, Umbruch, Steuerfolgen, und ein Zeilenvorschub geht nur nach unten
     pub const SEQUENCES: u32 = 4;
@@ -486,6 +541,18 @@ pub mod console {
     pub const USUAL_OUTPUT: u32 = 3;
     /// Nichts ändern, nur fragen
     pub const KEEP: u32 = u32::MAX;
+    /// Was `NyuConsoleKeys` tut: nur ansehen, holen (und auf die erste warten), alles vergessen, sich selbst welche hineinlegen
+    pub const KEYS_PEEK: u32 = 0;
+    pub const KEYS_TAKE: u32 = 1;
+    pub const KEYS_FLUSH: u32 = 2;
+    pub const KEYS_PUT: u32 = 3;
+    /// Art, dann bei einer Taste ihre Nummer (oben die der Tastatur), eine Einheit UTF-16 und was gehalten wird, bei einer neuen Größe
+    /// Spalten und Zeilen
+    pub type KeyRecord = [u32; 4];
+    pub const RECORD_KEY: u32 = 1;
+    pub const RECORD_SIZE: u32 = 4;
+    /// Gedrückt, nicht losgelassen
+    pub const RECORD_DOWN: u32 = 1 << 31;
 }
 #[allow(non_upper_case_globals)]
 pub mod number {
@@ -551,6 +618,10 @@ pub mod access {
     pub const SEMAPHORE_ALL: u32 = 0x1f_0003;
     pub const TIMER_MODIFY_STATE: u32 = 0x2;
     pub const TIMER_ALL: u32 = 0x1f_0003;
+    pub const DIRECTORY_QUERY: u32 = 1;
+    pub const DIRECTORY_ALL: u32 = 0xf_000f;
+    pub const SYMBOLIC_LINK_QUERY: u32 = 1;
+    pub const SYMBOLIC_LINK_ALL: u32 = 0xf_0001;
     pub const IO_COMPLETION_MODIFY_STATE: u32 = 0x2;
     pub const IO_COMPLETION_ALL: u32 = 0x1f_0003;
     pub const THREAD_QUERY_INFORMATION: u32 = 0x40;
@@ -680,6 +751,9 @@ pub const OBJ_INHERIT: u32 = 0x2;
 pub const OBJ_OPENIF: u32 = 0x80;
 /// Ordner der Namen, unter denen sich Programme Ereignisse, Semaphoren und Mutexe teilen
 pub const SHARED_NAMES: &str = r"\BaseNamedObjects\";
+/// So heißt er auch, nach der Sitzung gefragt. Es gibt nur eine.
+/// Dazwischen steht die Nummer der Sitzung.
+pub const SESSION_NAMES: [[&str; 2]; 2] = [[r"\Sessions\", r"\BaseNamedObjects\"], [r"\Sessions\BNOLINKS\", r"\"]];
 /// Bibliotheken des Systems als abbildbare Dateien, auch für Programme, die in dessen Ordner nicht sehen dürfen
 pub const KNOWN_LIBRARIES: &str = "\\KnownDlls\\";
 pub const THREAD_CREATE_SUSPENDED: u32 = 1;
@@ -774,6 +848,14 @@ pub const THREAD_TIMES: u32 = 1;
 pub const THREAD_CYCLE_TIME: u32 = 23;
 pub const PROCESS_CYCLE_TIME: u32 = 38;
 pub const FILE_DIRECTORY_INFORMATION: u32 = 1;
+/// Dasselbe mit mehr dahinter: Länge der erweiterten Merkmale, kurzer Name, Nummer der Datei. `NAMES` nennt nur die Namen.
+pub const FILE_FULL_DIRECTORY_INFORMATION: u32 = 2;
+pub const FILE_BOTH_DIRECTORY_INFORMATION: u32 = 3;
+pub const FILE_NAMES_INFORMATION: u32 = 12;
+pub const FILE_ID_BOTH_DIRECTORY_INFORMATION: u32 = 37;
+pub const FILE_ID_FULL_DIRECTORY_INFORMATION: u32 = 38;
+/// Zusatz zum Schutz beim Ausführen: Hierher darf kein geprüfter Sprung führen. NyuOS prüft Sprünge nicht, der Zusatz ändert also nichts.
+pub const PAGE_TARGETS_INVALID: u32 = 0x4000_0000;
 pub const FILE_BASIC_INFORMATION: u32 = 4;
 pub const FILE_INTERNAL_INFORMATION: u32 = 6;
 pub const FILE_NAME_INFORMATION: u32 = 9;

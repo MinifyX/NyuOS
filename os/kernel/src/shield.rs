@@ -549,7 +549,7 @@ fn launch() -> Result<Arc<Process>, Status> {
     let token = Arc::new(Token::scanning()?);
     *OWN.lock() = Some(token.clone());
     let thread = Process::prepare(Launch { name: "virenschutz", path: PATH, file: &file, arguments: "", directory: r"C:\Windows\System32", token, tab: None,
-        session: process::new_session(), ends: [None, None, None], chosen: false });
+        session: process::new_session(), ends: [None, None, None], chosen: false, starter: None });
     *OWN.lock() = None;
     let thread = thread?;
     // Vor dem ersten Befehl, denn schon seine Bibliotheken lädt er als der, der er ist.

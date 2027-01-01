@@ -58,7 +58,7 @@ struct Chip<'a> {
     text: Cow<'a, str>,
 }
 impl Card {
-    fn row(&self, wanted: &str) -> Option<&str> {
+    pub fn row(&self, wanted: &str) -> Option<&str> {
         self.rows.iter().find(|row| row.0 == wanted).map(|row| &row.1[..])
     }
     pub(super) fn has_file(&self) -> bool {

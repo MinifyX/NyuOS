@@ -113,6 +113,10 @@ same! {
         result: *mut Status);
     fn NyuQueryGuard(which: u32, key: *mut u8);
     fn NtFlushProcessWriteBuffers();
+    fn NtQueryEvent(event: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32);
+    fn NtQuerySemaphore(semaphore: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32);
+    fn NtQueryMutant(mutant: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32);
+    fn NtQueryTimer(timer: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32);
     fn NtSetTimer(timer: u64, due: *const i64, routine: u64, context: u64, resume: u8, period: i32, previous: *mut u8);
     fn NtCancelTimer(timer: u64, state: *mut u8);
     fn NtDuplicateObject(from: u64, handle: u64, to: u64, target: *mut u64, access: u32, attributes: u32, options: u32);
@@ -151,9 +155,76 @@ named! {
     fn NtCreateTimer(kind: u32);
     fn NtOpenTimer();
     fn NtOpenSection();
+    fn NtCreateDirectoryObject();
+    fn NtOpenDirectoryObject();
+    fn NtOpenSymbolicLinkObject();
     fn NtOpenKey();
     fn NtOpenKeyEx(options: u32);
     fn NtCreateKey(title: u32, class: u64, options: u32, made: *mut u32);
+}
+#[bridge::export]
+pub unsafe extern "system" fn NtCreateSymbolicLinkObject(handle: *mut u64, access: u32, attributes: *const Attributes, target: *const NativeText) -> Status {
+    let mut text = Text::new(&[]);
+    (text.length, text.capacity, text.start) = ((*target).length, (*target).capacity, far((*target).start));
+    with(attributes, |attributes| real::NtCreateSymbolicLinkObject(handle, access, attributes, &text))
+}
+#[bridge::export]
+pub unsafe extern "system" fn NtQuerySymbolicLinkObject(link: u64, target: *mut NativeText, needed: *mut u32) -> Status {
+    let mut text = Text::new(&[]);
+    (text.capacity, text.start) = ((*target).capacity, far((*target).start));
+    let status = real::NtQuerySymbolicLinkObject(link, &mut text, needed);
+    if status == Status::SUCCESS {
+        (*target).length = text.length;
+    }
+    status
+}
+/// Holt die Einträge einzeln und stellt sie mit kürzeren Zeigern zusammen.
+#[bridge::export]
+pub unsafe extern "system" fn NtQueryDirectoryObject(folder: u64, buffer: *mut u8, length: u32, single: u8, restart: u8, context: *mut u32, needed: *mut u32) -> Status {
+    const PAIR: usize = 16;
+    let (mut found, mut used, mut restart) = (Vec::new(), PAIR, restart);
+    let mut own = vec![0u64; 512];
+    let end = loop {
+        let before = if restart != 0 { 0 } else { context.read() };
+        let status = real::NtQueryDirectoryObject(folder, own.as_mut_ptr().cast(), 4096, 1, restart, context, null_mut());
+        if status.0 >> 30 != 0 {
+            break if found.is_empty() { status } else { Status::SUCCESS };
+        }
+        // Zweimal Länge und Platz, das zweite Paar ist das leere am Ende.
+        let texts = [0, 2].map(|at| core::slice::from_raw_parts(own[at + 1] as usize as *const u16, usize::from(own[at] as u16) / 2).to_vec());
+        let size = PAIR + texts.iter().map(|text| 2 * text.len() + 2).sum::<usize>();
+        if used + size > length as usize {
+            context.write(before);
+            if found.is_empty() {
+                if !needed.is_null() {
+                    needed.write((used + size) as u32);
+                }
+                return Status::BUFFER_TOO_SMALL;
+            }
+            break Status::MORE_ENTRIES;
+        }
+        (used, restart) = (used + size, 0);
+        found.push(texts);
+        if single != 0 {
+            break Status::SUCCESS;
+        }
+    };
+    if found.is_empty() {
+        return end;
+    }
+    let mut text = buffer.add(PAIR * (found.len() + 1)).cast::<u16>();
+    for (index, units) in found.iter().flatten().enumerate() {
+        let size = 2 * units.len() as u32;
+        buffer.add(8 * index).cast::<[u32; 2]>().write_unaligned([size | (size + 2) << 16, text as u32]);
+        core::ptr::copy_nonoverlapping(units.as_ptr(), text, units.len());
+        text.add(units.len()).write(0);
+        text = text.add(units.len() + 1);
+    }
+    buffer.add(PAIR * found.len()).cast::<[u32; 4]>().write_unaligned([0; 4]);
+    if !needed.is_null() {
+        needed.write(used as u32);
+    }
+    end
 }
 #[bridge::export]
 pub unsafe extern "system" fn NtCreateEvent(handle: *mut u64, access: u32, attributes: *const Attributes, kind: u32, set: u8) -> Status {
@@ -501,6 +572,15 @@ pub unsafe extern "system" fn NtQueryFullAttributesFile(attributes: *const Attri
 pub unsafe extern "system" fn NtMapViewOfSection(section: u64, process: u64, base: *mut u64, zero_bits: u64, commit: u64, offset: *mut i64,
     size: *mut u64, inherit: u32, kind: u32, protection: u32) -> Status {
     real::NtMapViewOfSection(section, process, base, zero_bits, commit, offset.cast(), size, inherit, kind, protection)
+}
+#[bridge::export]
+pub unsafe extern "system" fn NtAllocateVirtualMemoryEx(process: u64, base: *mut u64, size: *mut u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> Status {
+    nt::wishing(wishes, count, |wishes| real::NtAllocateVirtualMemoryEx(process, base, size, kind, protection, wishes, count))
+}
+#[bridge::export]
+pub unsafe extern "system" fn NtMapViewOfSectionEx(section: u64, process: u64, base: *mut u64, offset: *mut i64, size: *mut u64, kind: u32, protection: u32,
+    wishes: *const nt::Wish, count: u32) -> Status {
+    nt::wishing(wishes, count, |wishes| real::NtMapViewOfSectionEx(section, process, base, offset.cast(), size, kind, protection, wishes, count))
 }
 #[bridge::export]
 pub unsafe extern "system" fn NtQuerySection(section: u64, class: u32, target: *mut [u32; 4], length: u32, needed: *mut u32) -> Status {

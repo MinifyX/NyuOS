@@ -109,6 +109,20 @@ pub unsafe extern "system" fn UnmapViewOfFile(address: u64) -> i32 {
     done(NtUnmapViewOfSection(CURRENT_PROCESS, address))
 }
 #[bridge::export]
+pub unsafe extern "system" fn MapViewOfFile3(mapping: u64, process: u64, base: u64, offset: nt::Full, size: u64, kind: u32, protection: u32, wishes: *const nt::Wish, count: u32) -> u64 {
+    let (mut base, mut offset, mut size) = (base, offset, size);
+    let process = if process == 0 { CURRENT_PROCESS } else { process };
+    match failed(nt::wishing(wishes, count, |wishes| NtMapViewOfSectionEx(mapping, process, &mut base, &mut offset, &mut size, kind, protection, wishes, count))) {
+        true => 0,
+        false => base,
+    }
+}
+/// Mit `flags` bliebe die Stelle als Platzhalter belegt. Das gibt es hier nicht.
+#[bridge::export]
+pub unsafe extern "system" fn UnmapViewOfFile2(process: u64, address: u64, flags: u32) -> i32 {
+    if flags != 0 { fail(ERROR_INVALID_PARAMETER) } else { done(NtUnmapViewOfSection(process, address)) }
+}
+#[bridge::export]
 pub unsafe extern "system" fn FlushViewOfFile(address: u64, size: u64) -> i32 {
     let (mut address, mut size, mut result) = (address, size, [0; 2]);
     done(NtFlushVirtualMemory(CURRENT_PROCESS, &mut address, &mut size, &mut result))

@@ -237,7 +237,7 @@ def speakers():
     return sound_card("none")
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
-LIBRARIES = ["ntdll", "kernel32", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32", "msctf",
+LIBRARIES = ["ntdll", "kernel32", "kernelbase", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32", "msctf",
              "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
 
 
@@ -384,6 +384,10 @@ def associations(files):
         # Von den Seiten der Systemsteuerung gibt es nur die mit den Netzwerkadaptern.
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Systemsteuerung/shell/open/command/="] = (
+            struct.pack("<I", 1) + '"C:\\Programme\\Einstellungen.exe" "%1"\0'.encode("utf-16-le"))
+        # A wallpaper someone exported opens in the editor.
+        found[f"{classes}/.nyuwall/="] = struct.pack("<I", 1) + "Nyu.Hintergrund\0".encode("utf-16-le")
+        found[f"{classes}/Nyu.Hintergrund/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Einstellungen.exe" "%1"\0'.encode("utf-16-le"))
         found["Windows/System32/ncpa.cpl"] = "Öffnet die Netzwerkadapter in den Einstellungen.\r\n".encode()
         found[f"{classes}/ms-settings/=URL Protocol"] = struct.pack("<I", 1) + "\0".encode("utf-16-le")

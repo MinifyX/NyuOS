@@ -429,6 +429,27 @@ unsafe fn memory() {
         let status = NtProtectVirtualMemory(me, &mut base, &mut size, PAGE_READWRITE, &mut old);
         assert!(status != Status::SUCCESS, "fremder Speicher geändert: {start:x}");
     }
+    // Grenzen für die Adresse: Sie gelten, und keine führt aus dem eigenen Bereich hinaus.
+    let within = |reach: &[u64; 3], size: u64| {
+        let (mut base, mut size) = (0, size);
+        let status = NtAllocateVirtualMemoryEx(me, &mut base, &mut size, MEM_RESERVE, PAGE_READWRITE, &[1, reach.as_ptr() as u64], 1);
+        (status, base)
+    };
+    for reach in [[0x1000_0000, 0x1fff_ffff, 0], [0, USER_END - 1, 1 << 30], [1 << 40, 0, 1 << 21], [0, 0x7fff_ffff, 0]] {
+        let (status, mut base) = within(&reach, 0x3_0000);
+        assert!(status == Status::SUCCESS && base >= reach[0] && base % reach[2].max(0x1_0000) == 0 && (reach[1] == 0 || base + 0x3_0000 - 1 <= reach[1]), "{reach:x?}: {:x} {base:x}", status.0);
+        expect!(NtFreeVirtualMemory(me, &mut base, &mut 0, MEM_RELEASE), SUCCESS);
+    }
+    for reach in [[KERNEL, 0, 0], [0, KERNEL - 1, 0], [0, u64::MAX, 0], [DIRECT, KERNEL - 1, 0], [USER_END, 0, 0], [0, USER_END + 0xffff, 0], [0, 0, 3 << 16], [0, 0, 4096], [0, 4, 0]] {
+        assert!(within(&reach, 0x3_0000).0 == Status::INVALID_PARAMETER, "{reach:x?}");
+    }
+    assert!(within(&[0x1000_0000, 0x1000_ffff, 0], 0x3_0000).0 == Status::INVALID_PARAMETER && within(&[0, 0, 1 << 46], u64::MAX / 2).0 != Status::SUCCESS);
+    assert!(within(&[0, 0, 1 << 63], 4096).0 == Status::CONFLICTING_ADDRESSES);
+    for list in [KERNEL, 8, u64::MAX - 7] {
+        expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, list as *const [u64; 2], 1), ACCESS_VIOLATION);
+        expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, &[1, list], 1), ACCESS_VIOLATION);
+    }
+    expect!(NtAllocateVirtualMemoryEx(me, &mut 0, &mut 4096, MEM_RESERVE, PAGE_READWRITE, &[1, 0], u32::MAX), INVALID_PARAMETER);
     // Riesige Reservierungen kosten nichts, belegen lassen sie sich nicht.
     let huge = allocate(1 << 45, MEM_RESERVE, PAGE_READWRITE).unwrap();
     let (mut base, mut size) = (huge, 1 << 45);
@@ -857,7 +878,9 @@ unsafe fn services() {
             let mut at = 0;
             loop {
                 let head = buffer.as_ptr().byte_add(at);
-                assert!(head.add(5).read() == 3 && (head.add(7).read() >> 32) == 24);
+                // `.` and `..` come first.
+                let length = head.add(7).read() >> 32;
+                assert!(length == if files < 2 { 2 * (files + 1) } else { 24 } && (files < 2 || head.add(5).read() == 3));
                 files += 1;
                 match head.cast::<u32>().read() {
                     0 => break,
@@ -865,11 +888,11 @@ unsafe fn services() {
                 }
             }
         }
-        assert!(files == 300, "{files} Dateien");
+        assert!(files == 302, "{files} Dateien");
     }
     let list = |handle, buffer: *mut u8, length| NtQueryDirectoryFile(handle, 0, 0, 0, &mut [0; 2],
         buffer, length, FILE_DIRECTORY_INFORMATION, 0, 0, 1);
-    assert!(list(folder, buffer.as_mut_ptr().cast(), 70) == Status::BUFFER_TOO_SMALL);
+    assert!(list(folder, buffer.as_mut_ptr().cast(), 65) == Status::BUFFER_TOO_SMALL);
     assert!(list(folder, KERNEL as *mut u8, 2048) == Status::ACCESS_VIOLATION);
     assert!(list(folder, u64::MAX as *mut u8, 2048) == Status::ACCESS_VIOLATION);
     let file = create(r"\??\C:\Test\muster.bin", GENERIC_READ | SYNCHRONIZE, FILE_OPEN,
@@ -2036,20 +2059,25 @@ unsafe fn clipboard() {
     expect!(NyuReadConsole(1, &[0, 0], line.as_mut_ptr(), 8, &mut [0; 2]), INVALID_HANDLE);
     expect!(NyuReadConsole(output(), &[0, 0], line.as_mut_ptr(), 8, &mut [0; 2]), ACCESS_DENIED);
     // Einstellungen der Konsole: nur mit dem passenden Handle und nur, was es gibt
-    let mut state = [0u32; 5];
+    let mut state = [0u32; 6];
     expect!(NyuControlConsole(1, 1, u32::MAX, &mut state), INVALID_HANDLE);
     expect!(NyuControlConsole(output(), 0, u32::MAX, &mut state), ACCESS_DENIED);
     for (which, mode) in [(2, u32::MAX), (u32::MAX, 3), (1, 4), (1, 0x10), (1, 1 << 31)] {
         expect!(NyuControlConsole(output(), which, mode, &mut state), INVALID_PARAMETER);
     }
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
-        expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 5]), ACCESS_VIOLATION);
+        expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 6]), ACCESS_VIOLATION);
     }
     for mode in [15, 7, 3] {
         expect!(NyuControlConsole(output(), 1, mode, &mut state), SUCCESS);
     }
     expect!(NyuControlConsole(output(), 1, u32::MAX, &mut state), SUCCESS);
     assert!(state[0] == 3 && state[1] >= 20 && state[2] >= 5 && state[3] < state[1] && state[4] < state[2], "{state:?}");
+    // Tasten holt und legt nur hinein, wer die Eingabe hat.
+    for action in 0..5 {
+        expect!(NyuConsoleKeys(1, action, &mut [0; 4], 1, &mut [0; 2]), INVALID_HANDLE);
+        expect!(NyuConsoleKeys(output(), action, &mut [0; 4], 1, &mut [0; 2]), ACCESS_DENIED);
+    }
     // Wer nicht aus der Konsole kommt, benennt dort auch nichts.
     expect!(NyuSetConsoleTitle(&Text::new(&[65; 5])), ACCESS_DENIED);
     expect!(NyuSetConsoleTitle(&Text::new(&[65; 300])), NAME_TOO_LONG);
@@ -3314,6 +3342,42 @@ unsafe fn shared() {
         assert!(full_name(parts, 0, |t, a| NtCreateEvent(t, EVENT_ALL, a as u64, 0, 0)) == Err(wanted));
     }
     expect!(NtOpenEvent(&mut 0, EVENT_ALL, null()), OBJECT_PATH_SYNTAX_BAD);
+    // Ordner für Namen. Was darin liegt, findet niemand mehr, sobald der Ordner zu ist.
+    let folder = named("Ordner", 0, |t, a| NtCreateDirectoryObject(t, DIRECTORY_ALL, a)).unwrap();
+    let inside = new_event(r"Ordner\Ding", 0).unwrap();
+    assert!(open_event(r"Ordner\Ding").is_ok_and(|handle| NtClose(handle) == Status::SUCCESS));
+    for wrong in [r"Ordner\", r"Ordner\\Ding", r"Ordner\Ding\mehr", r"\Ding"] {
+        assert!(new_event(wrong, 0).is_err());
+    }
+    let (mut context, mut used, mut place) = (0, 0, [0u64; 32]);
+    let place = place.as_mut_ptr().cast::<u8>();
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 1, &mut context, &mut used), SUCCESS);
+    assert!(context == 1);
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 0, &mut context, &mut used), NO_MORE_ENTRIES);
+    context = u32::MAX;
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 0, &mut context, &mut used), NO_MORE_ENTRIES);
+    expect!(NtQueryDirectoryObject(folder, KERNEL as *mut u8, 256, 0, 1, &mut context, &mut used), ACCESS_VIOLATION);
+    expect!(NtQueryDirectoryObject(inside, place, 256, 0, 1, &mut context, &mut used), OBJECT_TYPE_MISMATCH);
+    expect!(NtQuerySymbolicLinkObject(folder, KERNEL as *mut Text, null_mut()), OBJECT_TYPE_MISMATCH);
+    // Ein Verweis darin, angelegt ab dem Ordner, und beim zweiten Mal derselbe
+    let (link_name, mut link, mut same_link) = (wide("Verweis"), 0, 0);
+    let link_text = Text::new(&link_name.0[..link_name.1]);
+    let mut attributes = Attributes::new(&link_text);
+    attributes.flags = OBJ_OPENIF;
+    attributes.set_root(folder);
+    expect!(NtCreateSymbolicLinkObject(&mut link, SYMBOLIC_LINK_ALL, &attributes, &link_text), SUCCESS);
+    expect!(NtCreateSymbolicLinkObject(&mut same_link, SYMBOLIC_LINK_ALL, &attributes, &link_text), OBJECT_NAME_EXISTS);
+    let mut target = Text::new(&[]);
+    (target.capacity, target.start) = (64, nt::far(place as *const u16));
+    expect!(NtQuerySymbolicLinkObject(link, &mut target, &mut used), SUCCESS);
+    assert!(target.length == 14 && used == 14);
+    for handle in [link, same_link] {
+        expect!(NtClose(handle), SUCCESS);
+    }
+    expect!(NtQueryEvent(inside, 0, KERNEL as *mut u8, 8, null_mut()), ACCESS_VIOLATION);
+    expect!(NtClose(folder), SUCCESS);
+    assert!(open_event(r"Ordner\Ding") == Err(Status::OBJECT_PATH_NOT_FOUND));
+    expect!(NtClose(inside), SUCCESS);
     expect!(NtOpenEvent(&mut 0, EVENT_ALL, KERNEL as *const Attributes), ACCESS_VIOLATION);
     // Mehr Namen, als auf einmal behalten werden
     for round in 0..200u16 {
@@ -4708,6 +4772,8 @@ unsafe fn random_calls(order: u64) {
     NtUserGetDesktopInfo(&mut screen);
     let mut picture_size = 4 * u64::from(screen[16]) * u64::from(screen[17]);
     NtAllocateVirtualMemory(CURRENT_PROCESS, &mut picture, 0, &mut picture_size, 0x3000, 4);
+    let reach = [0x1000_0000u64, 0xffff_ffff_ffff, 0];
+    let wishes = [1, &raw const reach as u64];
     let mut launch = Launch::new(r"\??\C:\Test\angriff.exe", "ausgang 0");
     launch.fill(&Spawn::default());
     good[10] = create(r"\??\C:\Test", FILE_READ_DATA | SYNCHRONIZE, FILE_OPEN,
@@ -4778,6 +4844,16 @@ unsafe fn random_calls(order: u64) {
     NtCreateMutant(&mut kept[0], MUTANT_ALL, &shared_attributes, 0);
     NtCreateEvent(&mut kept[1], EVENT_ALL, &raw const event_attributes as u64, 0, 0);
     NtCreateSemaphore(&mut kept[2], SEMAPHORE_ALL, &raw const semaphore_attributes as u64, 1, 1000);
+    // Ein Ordner für Namen, darin ein Verweis. Das zweite Handle ist immer wieder ein neues.
+    let (folder_path, link_name) = (wide(r"\BaseNamedObjects\zufallsordner"), wide("verweis"));
+    let (folder_text, link_text) = (Text::new(&folder_path.0[..folder_path.1]), Text::new(&link_name.0[..link_name.1]));
+    let [mut folder_attributes, mut link_attributes] = [&folder_text, &link_text].map(|text| Attributes::new(text));
+    let (mut folders, mut links) = ([0u64; 2], [0u64; 2]);
+    (folder_attributes.flags, link_attributes.flags) = (OBJ_OPENIF, OBJ_OPENIF);
+    NtCreateDirectoryObject(&mut folders[0], DIRECTORY_ALL, &folder_attributes);
+    link_attributes.set_root(folders[0]);
+    NtCreateSymbolicLinkObject(&mut links[0], SYMBOLIC_LINK_ALL, &link_attributes, &link_text);
+    let mut link_target = Text::new(&[]);
     loop {
         // Nicht mit `pick`, das liefert oft Vielfache von 4 und träfe manche Aufrufe fast nie.
         let number = match lacking {
@@ -4851,6 +4927,10 @@ unsafe fn random_calls(order: u64) {
                 number::NtAllocateVirtualMemory => {
                     good[3] = 0;
                     &[CURRENT_PROCESS, at(3), 0, size, 0x3000, 4]
+                }
+                number::NtAllocateVirtualMemoryEx => {
+                    good[3] = 0;
+                    &[CURRENT_PROCESS, at(3), size, 0x3000, 4, [0, &raw const wishes as u64][flags as usize % 2], flags % 2]
                 }
                 number::NtFreeVirtualMemory => {
                     good[6] = 0;
@@ -5055,6 +5135,19 @@ unsafe fn random_calls(order: u64) {
                     NtWaitForSingleObject(good[15], 0, &0);
                     &[good[15], result]
                 }
+                number::NtCreateDirectoryObject => &[&raw mut folders[1] as u64, DIRECTORY_ALL.into(), &raw const folder_attributes as u64],
+                number::NtOpenDirectoryObject => &[&raw mut folders[1] as u64, DIRECTORY_QUERY.into(), &raw const folder_attributes as u64],
+                number::NtQueryDirectoryObject => &[folders[flags as usize % 2], data, 256, flags / 2 % 2, 1, small, result],
+                number::NtCreateSymbolicLinkObject => &[&raw mut links[1] as u64, SYMBOLIC_LINK_ALL.into(), &raw const link_attributes as u64, &raw const folder_text as u64],
+                number::NtOpenSymbolicLinkObject => &[&raw mut links[1] as u64, SYMBOLIC_LINK_QUERY.into(), &raw const link_attributes as u64],
+                number::NtQuerySymbolicLinkObject => {
+                    (link_target.capacity, link_target.start) = (128, nt::far(data as *const u16));
+                    &[links[flags as usize % 2], &raw mut link_target as u64, result]
+                }
+                number::NtQueryEvent => &[good[0], 0, data, 8, result],
+                number::NtQuerySemaphore => &[good[5], 0, data, 8, result],
+                number::NtQueryMutant => &[good[15], 0, data, 8, result],
+                number::NtQueryTimer => &[more[10], 0, data, 16, result],
                 number::NtOpenEvent => &[at(0), all, &raw const event_attributes as u64],
                 number::NtOpenSemaphore => &[at(5), SEMAPHORE_ALL.into(), &raw const semaphore_attributes as u64],
                 number::NtCreateTimer => &[new(10), TIMER_ALL.into(), &raw const timer_attributes as u64, flags % 2],
@@ -5093,6 +5186,10 @@ unsafe fn random_calls(order: u64) {
                 number::NtMapViewOfSection => {
                     more[1] = 0;
                     &[more[0], CURRENT_PROCESS, new(1), 0, 0, new(2), new(3), 1, 0, [2, 4, 8][flags as usize % 3]]
+                }
+                number::NtMapViewOfSectionEx => {
+                    more[1] = 0;
+                    &[more[0], CURRENT_PROCESS, new(1), new(2), new(3), 0, [2, 4, 8][flags as usize % 3], [0, &raw const wishes as u64][flags as usize / 3 % 2], flags / 3 % 2]
                 }
                 number::NtQuerySection => &[more[0], flags % 8 / 7, data, 24, result],
                 number::NtUnmapViewOfSection => &[CURRENT_PROCESS, more[1]],

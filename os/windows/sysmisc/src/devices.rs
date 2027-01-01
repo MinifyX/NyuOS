@@ -43,7 +43,7 @@ refuse! {
     // tbs: kein Sicherheitschip
     NOT_SUPPORTED => u32 = 0x8028_400f => Tbsi_GetDeviceInfo(2) Tbsi_Get_TCG_Log_Ex(3) Tbsip_Submit_Command(7);
     // dhcpcsvc, dnsapi, netapi32
-    NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3)
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => DhcpCApiInitialize(1) DsRoleGetPrimaryDomainInformation(3) DhcpRequestParams(11) DnsQuery_A(6) DnsQuery_W(6) NetUserGetInfo(4) NetGetJoinInformation(3) NetShareEnum(7)
         NetWkstaGetInfo(3) NetWkstaUserGetInfo(3);
     // dnsapi: Geräte im Heimnetz, die sich selbst ansagen (mDNS)
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => DnsServiceBrowse(2) DnsServiceBrowseCancel(1) DnsServiceRegister(2) DnsServiceDeRegister(2);
@@ -62,12 +62,14 @@ refuse! {
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => CredUIPromptForWindowsCredentialsW(9) CredUIPromptForCredentialsW(10) SspiPromptForCredentialsW(8);
     // dbghelp: Namen zu Adressen
     NOT_SUPPORTED => i32 = 0 => SymInitializeW(3) SymFromAddr(5) SymGetLineFromAddr64(5) SymGetModuleInfo64(4) EnumerateLoadedModules64(3) SymCleanup(1) MiniDumpWriteDump(7)
-        SymInitialize(3) SymGetSearchPathW(3) SymSetSearchPathW(2);
+        SymInitialize(3) SymGetSearchPathW(3) SymSetSearchPathW(2) SymFromAddrW(5) SymGetLineFromAddrW64(5) StackWalk64(9);
+    NOT_SUPPORTED => u64 = 0 => SymFunctionTableAccess64(3);
+    NOT_SUPPORTED => nt::Full = 0 => SymGetModuleBase64(3);
     NOT_SUPPORTED => nt::Full = 0 => SymLoadModule64(7);
     0 => u32 = 0 => SymSetOptions(1) SymGetOptions(0);
     NOT_SUPPORTED => i32 = 0 => SymSrvGetFileIndexInfo(3);
     // pdh: Leistungswerte mitzählen. Der Status sagt, dass es den Dienst dafür auf dem Rechner nicht gibt.
-    0 => u32 = 0x8000_07d0 => PdhOpenQueryW(3);
+    0 => u32 = 0x8000_07d0 => PdhOpenQueryW(3) PdhOpenQueryA(3);
     0 => u32 = 0xc000_0bbc => PdhAddEnglishCounterW(4) PdhRemoveCounter(1) PdhCloseQuery(1) PdhCollectQueryData(1) PdhGetFormattedCounterValue(4);
     // rpcrt4: wer hinter einem Aufruf steckt. Aufrufe von anderen Programmen gibt es noch nicht.
     0 => u32 = 1725 => I_RpcOpenClientProcess(3);
@@ -130,6 +132,8 @@ refuse! {
     NOT_SUPPORTED => i32 = 0 => WinUsb_Initialize(2);
     6 => i32 = 0 => WinUsb_Free(1) WinUsb_GetAssociatedInterface(3) WinUsb_GetOverlappedResult(4) WinUsb_ReadPipe(6) WinUsb_ResetPipe(2)
         WinUsb_SetCurrentAlternateSetting(2) WinUsb_WritePipe(6);
+    // winmm: Geräte, die man mit Worten steuert, etwa ein CD-Laufwerk. MCIERR_DEVICE_NOT_INSTALLED
+    NOT_SUPPORTED => u32 = 306 => mciSendCommandA(4) mciSendCommandW(4);
     // winmm: MIDI gibt es noch nicht, Ton steht in `sound`.
     0 => u32 = 0 => midiInGetNumDevs(0) midiOutGetNumDevs(0);
     NOT_SUPPORTED => u32 = BAD_DEVICE => midiInAddBuffer(3) midiInClose(1) midiInGetDevCapsW(3) midiInMessage(4) midiInOpen(5) midiInPrepareHeader(3)
@@ -271,6 +275,13 @@ pub unsafe extern "system" fn UuidFromStringW(text: *const u16, id: *mut Uuid) -
     0
 }
 #[bridge::export]
+pub unsafe extern "system" fn UuidFromStringA(text: *const u8, id: *mut Uuid) -> u32 {
+    let found = if text.is_null() { Some([0; 16]) } else { core::str::from_utf8(slice(text)).ok().and_then(parse) };
+    let Some(found) = found else { return 1705 }; // RPC_S_INVALID_STRING_UUID
+    id.write_unaligned(found);
+    0
+}
+#[bridge::export]
 pub unsafe extern "system" fn RpcStringFreeW(text: *mut *mut u16) -> u32 {
     free(text)
 }
@@ -353,4 +364,59 @@ pub unsafe extern "system" fn InitPropVariantFromCLSID(class: *const [u8; 16], v
     value.write(CLASS);
     value.add(4).cast::<*mut u8>().write_unaligned(copy);
     0
+}
+
+// ---- dbghelp ----
+/// Aus dem Namen im Programm wird der im Quelltext. Nur die von C++ sehen anders aus, und die zerlegt hier noch niemand, sie bleiben, wie sie sind.
+#[bridge::export]
+pub unsafe extern "system" fn UnDecorateSymbolName(name: *const u8, to: *mut u8, size: u32, _flags: u32) -> u32 {
+    if name.is_null() || to.is_null() || size < 2 {
+        set_last_error(87);
+        return 0;
+    }
+    let name = Some(slice(name)).filter(|name| !name.is_empty()).unwrap_or(b" ?? ");
+    // So kürzt Windows: Ein Zeichen bleibt neben der 0 noch frei.
+    let fits = if name.len() < size as usize { name.len() } else { size as usize - 2 };
+    core::ptr::copy_nonoverlapping(name.as_ptr(), to, fits);
+    to.add(fits).write(0);
+    fits as u32
+}
+/// Eine der 16 Listen im Kopf einer Programmdatei. `mapped`: Sie ist so geladen, wie sie läuft, und nicht nur gelesen.
+#[bridge::export]
+pub unsafe extern "system" fn ImageDirectoryEntryToDataEx(base: u64, mapped: u8, entry: u16, size: *mut u32, section: *mut u64) -> u64 {
+    if !section.is_null() {
+        section.write(0);
+    }
+    size.write(0);
+    let half = |at: u64| (at as *const u16).read_unaligned();
+    let word = |at: u64| (at as *const u32).read_unaligned();
+    // Die unteren Bits zeigen, dass jemand die Datei nur als Daten geladen hat.
+    let (base, mapped) = (base & !3, mapped != 0 && base & 3 == 0);
+    if base == 0 || half(base) != 0x5a4d {
+        set_last_error(193);
+        return 0;
+    }
+    let head = base + u64::from(word(base + 0x3c));
+    let optional = head + 24;
+    let lists = optional + if half(optional) == 0x20b { 112 } else { 96 };
+    if word(head) != 0x4550 || u32::from(entry) >= word(lists - 4).min(16) {
+        set_last_error(87);
+        return 0;
+    }
+    let (place, length) = (word(lists + 8 * u64::from(entry)), word(lists + 8 * u64::from(entry) + 4));
+    if place == 0 {
+        set_last_error(0);
+        return 0;
+    }
+    size.write(length);
+    if mapped || place < word(optional + 60) {
+        return base + u64::from(place);
+    }
+    let sections = optional + u64::from(half(head + 20));
+    let found = (0..u64::from(half(head + 6))).map(|at| sections + 40 * at).find(|&at| (word(at + 12)..word(at + 12).saturating_add(word(at + 16))).contains(&place));
+    found.map_or(0, |at| base + u64::from(place - word(at + 12)) + u64::from(word(at + 20)))
+}
+#[bridge::export]
+pub unsafe extern "system" fn ImageDirectoryEntryToData(base: u64, mapped: u8, entry: u16, size: *mut u32) -> u64 {
+    ImageDirectoryEntryToDataEx(base, mapped, entry, size, null_mut())
 }

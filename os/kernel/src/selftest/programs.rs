@@ -230,7 +230,7 @@ pub fn random() {
     // die Konsole liest nur, wer an ihr sitzt (ihre Einstellungen prüft `angriff` gezielt), den Schreibtisch zeichnet nur, wen der Kernel dafür gestartet hat, und aufnehmen darf ihn nur das Bildschirmfoto.
     let ends = |number| [NtTerminateProcess, NtTerminateThread, NtWriteFile, NtRaiseException, NyuChangeFirewall, NyuOrderFirewall, NyuChangeClock, NyuChangeDevice, NyuChangeLayout, NyuChangeShortcut, NyuShieldWork, NyuChangeShield,
         NyuChangeAccount, NyuChangePackage, NyuChangeShare, NyuChangeAgent, NyuDragWindow, NyuQueryDrop, NyuDropFiles, NyuEndSession, NyuClearEvents, NtSuspendProcess,
-        NyuReadConsole, NyuControlConsole, NyuSetConsoleTitle, NyuOpenConsole, NtSetVolumeInformationFile, NyuBackdrop, NyuSetCarried, NyuSetFace, NyuQueryFace, NyuCapture].contains(&number);
+        NyuReadConsole, NyuControlConsole, NyuConsoleKeys, NyuSetConsoleTitle, NyuOpenConsole, NtSetVolumeInformationFile, NyuBackdrop, NyuSetCarried, NyuSetFace, NyuQueryFace, NyuCapture].contains(&number);
     // Wie oft jeder Aufruf gelang und scheiterte
     let done = || (0..SYSCALLS).map(|number| {
         let ([worked, failed], first) = (count(number), first[number as usize]);
