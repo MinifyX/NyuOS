@@ -85,6 +85,7 @@ TESTS = {
     "fremde": [OK, "Test Programmsymbole: OK", "Entladen: OK", "Direct2D: OK", "Absätze: OK", "WinRT: OK", "Json: OK", "COM ohne Anmeldung: OK", "Pakete suchen: OK", "Schreibweise: OK", "Tasten in Menüs: OK", "Stapel: OK", "Test Fremde Programme: OK"],
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
+    "hintergrund": [OK, "Test Hintergrund: OK"],
     # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
@@ -164,7 +165,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "rechte": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "rechte": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "miteinander": MODERN, "hintergrund": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -186,7 +187,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -200,7 +201,7 @@ for name in ("windows", "fremde", "miteinander", "ton", "dienste", "rechte", "sk
 CORES = 4
 # Beim Ansehen: So bleibt auf diesem PC genug für alles andere.
 VIEW_CORES = max(1, min(8, (os.cpu_count() or 2) // 2))
-for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "fremde", "miteinander", "datentraeger"):
+for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "fremde", "miteinander", "hintergrund", "datentraeger"):
     TESTS[f"{name}-kerne"], CPUS[f"{name}-kerne"] = [*TESTS[name], f"CPU-Kerne: {CORES} von {CORES}\n"], CPUS.get(name, "qemu64")
     if name in WITH_DISK:
         WITH_DISK.add(f"{name}-kerne")
