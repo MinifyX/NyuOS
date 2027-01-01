@@ -686,7 +686,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | Platz | Programm | Stand | Was noch fehlt |
 |---|---|---|---|
 | 1 | Spotify | Installer läuft durch, das Programm startet nicht | `Windows.Data.Json` und weitere WinRT-Klassen, Abspielen mit Kopierschutz |
-| 1 | UwUMail | Installiert, startet und zeigt sein Fenster (31.12.2026) | Sonderzeichen erscheinen als Kästchen, das Symbol neben der Uhr fehlt |
+| 1 | UwUMail | Installiert, startet und zeigt sein Fenster (31.12.2026) | Sonderzeichen und das Symbol neben der Uhr gibt es seit dem 1.1.2027, hier noch nicht nachgesehen |
 | 1 | Claude | Setup bricht ab | der Weg als MSIX-Paket mit Administratorrechten, sonst .NET |
 | 1 | .NET | Konsole und Windows Forms laufen mit Wine Mono | WPF, Angebot zum Laden, siehe Abschnitt 21 |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
