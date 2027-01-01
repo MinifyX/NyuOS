@@ -73,7 +73,8 @@ pub fn scene(place: usize, time: u64) -> (u32, u32, u32) {
     let at = place.min(PLACES.len() - 1);
     let (rise, set) = rise_and_set(at, time);
     let noon = (rise + set) / 2;
-    let stops = [(rise - 80, NIGHT_SCENE), (rise + 10, MORNING), ((rise + 100).min(noon - 10), NOON), ((set - 130).max(noon + 10), NOON), (set - 20, EVENING),
+    // Morgens geht es auch über die Dämmerung, sonst stünden Mond und Sonne zugleich am Himmel.
+    let stops = [(rise - 95, NIGHT_SCENE), (rise - 35, TWILIGHT), (rise + 10, MORNING), ((rise + 100).min(noon - 10), NOON), ((set - 130).max(noon + 10), NOON), (set - 20, EVENING),
         (set + 32, TWILIGHT), (set + 95, NIGHT_SCENE)];
     let second = (PLACES[at].zone().to_local(time) / 10_000_000 % 86_400) as i64;
     let now = (second - stops[0].0 * 60).rem_euclid(86_400);

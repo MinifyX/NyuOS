@@ -40,6 +40,7 @@ fn wallpaper() {
         seen.push(now);
         // Was mit der Sonne wandert, holt sich das nächste Paar selbst, auch wenn kein Programm von NyuOS vorn ist.
         if choice.ends_with("tag.jpg") {
+            crate::shell::arrive(crate::accounts::current().id);
             crate::desktop::lose_scene();
             let until = soon(20_000);
             while !crate::desktop::has_scene() {
