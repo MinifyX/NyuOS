@@ -271,7 +271,7 @@ fn telling() {
     let begin = |arguments, chosen, starter| Process::prepare(process::Launch { name: "Einstellungen", path, file: &file, arguments, directory: r"C:\Benutzer\Nutzer",
         token: alloc::sync::Arc::new(Token::user()), tab: None, session: process::new_session(), ends: [None, None, None], chosen, starter }).ok().unwrap();
     // Aus einem Programm heraus, das schon zu sehen ist: einmal von einem anderen Hersteller, einmal vom selben
-    let [other, same] = [r"C:\Programme\pruefung.exe", r"C:\Programme\Dateien.exe"].map(|path| {
+    let [other, same] = [r"C:\Programme\Fremd\fremd.exe", r"C:\Programme\Dateien.exe"].map(|path| {
         let program = process::Program::at(path);
         program.sight.show();
         Some(program)
