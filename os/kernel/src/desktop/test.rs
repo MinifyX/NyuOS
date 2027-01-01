@@ -578,6 +578,12 @@ pub fn percent() -> i32 {
     with(|d| d.scale.percent()).unwrap()
 }
 
+pub fn lose_scene() {
+    with(|d| d.lose_scene());
+}
+pub fn has_scene() -> bool {
+    with(|d| d.has_scene()).unwrap()
+}
 /// Einzelne Punkte des Hintergrundbilds, einmal quer über den Schirm. Leert es danach, wenn `clear`.
 pub fn wallpaper(clear: bool) -> Vec<u32> {
     let mut desktop = DESKTOP.lock();

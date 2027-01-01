@@ -46,7 +46,7 @@ System-Programme heißen nach dem, was sie tun: „Dateien“, „Einstellungen�
 - **Eigene Farbe:** In den Einstellungen lässt sich alles auf eine Farbe stimmen. Ab Werk ist das aus.
 - **Schein:** Farbe leuchtet nie einfach irgendwo. In den eigenen Programmen kommt der zarte Schein immer vom Symbol neben dem Titel und hat dessen Farbe. Karten und Listen decken ihn zu und bleiben einfarbig, ohne Symbol gibt es keinen.
 - **Schloss:** Darf man etwas nicht ändern, steht dort ein Schloss statt eines Schalters, daneben ein Satz warum. Nichts sieht bedienbar aus, was es nicht ist.
-- **Gedämpft und Dunkel:** Gedämpft macht aus Weiß ein ruhiges Grau. Dunkel hat dunkle Flächen und helle Schrift, der gefüllte Knopf wird hell. Farbige Symbole behalten ihre Farbe. Dunkle Symbole bekommen in Taskleiste und Startmenü einen feinen hellen Rand. Der Wechsel blendet in 420 ms über. Jede Farbe hat ihren Wert für jede Stufe in `grafik/src/shade.rs`, ein Test prüft den Kontrast in allen.
+- **Gedämpft und Dunkel:** Gedämpft macht aus Weiß ein ruhiges Hellgrau. Dunkel hat dunkle Flächen und helle Schrift, der gefüllte Knopf wird hell. Farbige Symbole behalten ihre Farbe. Dunkle Symbole bekommen in Taskleiste und Startmenü einen feinen hellen Rand. Nach Uhrzeit wird alles über Stunden gleichmäßig dunkler, in 200 winzigen Schritten über ein violettes Dämmerlicht. Nur die Schrift wechselt einmal, dort, wo dunkle und helle gleich gut zu lesen sind. Wer von Hand umstellt, sieht ein Überblenden von 420 ms. Jede Farbe hat ihren Wert für jede Stufe in `grafik/src/shade.rs`, ein Test prüft den Kontrast in allen.
 
 ## Bewegung
 

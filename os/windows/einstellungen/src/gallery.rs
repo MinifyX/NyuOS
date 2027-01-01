@@ -127,7 +127,7 @@ impl App {
     }
     /// Das gewählte Bild auf dieser Seite
     fn picked(&self) -> String {
-        if self.gallery.evening { wallpaper::evening_of(&self.chosen).unwrap_or_default() } else { self.chosen.clone() }
+        if self.gallery.evening { wallpaper::evening_choice(&self.chosen).unwrap_or_default() } else { self.chosen.clone() }
     }
     /// Einige für die Seite: das gewählte, die neuesten eigenen, dann welche von NyuOS
     fn some(&self, count: usize, own: usize) -> Vec<usize> {
@@ -219,7 +219,8 @@ impl App {
         if let Some(more) = layout.more {
             items.push((more, Action::Gallery(Do::All)));
         }
-        if let Some(evening) = layout.evening {
+        // Was mit der Sonne wandert, bringt seine Nacht schon mit.
+        if let Some(evening) = layout.evening.filter(|_| wallpaper::Series::of(&self.chosen).is_none()) {
             items.push((on_right(&evening), Action::Gallery(Do::Evening)));
             if wallpaper::evening().is_some() {
                 items.push((on_right(&evening).moved(-120, 0), Action::Gallery(Do::NoEvening)));
@@ -306,6 +307,10 @@ impl App {
             fill(dc, &Rect::new(evening.left + TILE_GAP, evening.top, evening.right - TILE_GAP, evening.top + 1), color(HAIRLINE));
             let (own, thumb) = (wallpaper::evening(), Rect::sized(evening.left + TILE_GAP, evening.top + 11, 62, 39));
             look::framed(dc, &thumb, 7, SURFACE, look::day_and_night(self, (62, 39)));
+            if wallpaper::Series::of(&self.chosen).is_some() {
+                let still = wallpaper::screen()[27] & nt::option::SHADE_KEEPS_PICTURE != 0;
+                label(dc, &Rect { left: thumb.right - TILE_GAP + 12, ..evening }, "Mit der Sonne", if still { "Aus, es bleibt immer Tag" } else { "Morgen, Tag, Abend und Nacht wie draußen" }, 20);
+            } else {
             let about = if self.gallery.evening {
                 "Klick oben das Bild dafür an".into()
             } else if wallpaper::screen()[27] & nt::option::SHADE_KEEPS_PICTURE != 0 {
@@ -317,6 +322,7 @@ impl App {
             self.button(dc, &on_right(&evening), Action::Gallery(Do::Evening), if self.gallery.evening { "Fertig" } else { "Auswählen" });
             if own.is_some() {
                 self.button(dc, &on_right(&evening).moved(-120, 0), Action::Gallery(Do::NoEvening), "Entfernen");
+            }
             }
         }
         if let Some(edit) = layout.edit {

@@ -333,17 +333,17 @@ unsafe fn list(timers: Timers) -> Option<String> {
     }
     None
 }
-/// Unter Windows gibt es nur hell und dunkel, und die eigenen Funktionen von NyuOS fehlen dort.
-pub unsafe fn is_dark() -> bool {
+/// Stufe wie in `grafik::shade`. Unter Windows gibt es nur hell und dunkel, und die eigenen Funktionen von NyuOS fehlen dort.
+pub unsafe fn shade() -> u32 {
     if let (Some(join), Some(own)) = (optional::<unsafe extern "system" fn()>("user32.dll", c"NyuUseShade"), optional::<unsafe extern "system" fn() -> u32>("user32.dll", c"NyuShade")) {
         join();
-        return own() >= grafik::shade::DARK;
+        return own();
     }
     let (mut light, mut size) = (1u32, 4u32);
     // HKEY_CURRENT_USER, RRF_RT_REG_DWORD
     let failed = RegGetValueW(0x8000_0001, wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10,
         null_mut(), (&raw mut light).cast(), &mut size);
-    failed == 0 && light == 0
+    if failed == 0 && light == 0 { grafik::shade::DARK } else { 0 }
 }
 /// Die Farbe des Benutzers, wenn er eine gewählt hat. Windows merkt sie sich mit Rot ganz hinten.
 pub unsafe fn tint() -> Option<u32> {

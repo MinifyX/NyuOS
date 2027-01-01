@@ -11,12 +11,12 @@ const SPOTS: [(i16, i16); PLACES.len()] = [(-143, -1707), (213, -1579), (612, -1
     (-349, 1386), (-275, 1530), (-339, 1512), (-94, 1600), (-369, 1748), (530, 1587), (-211, -1752)];
 const MINUTE: u64 = 600_000_000;
 const DAY: u64 = 1440 * MINUTE;
-/// Der Himmel wird erst nach dem Untergang dunkel: so viele Minuten davor und danach liegen die Stufen. Morgens ist es genauso: Eine halbe Stunde vor
-/// dem Aufgang ist es nicht mehr dunkel, ganz hell erst danach. Wann die Stufen davor kommen, sagt `shade_morning`.
+/// So viele Minuten vor und nach dem Untergang wird es dunkler, rund dreieinhalb Stunden lang gleichmäßig. Die Schrift wechselt kurz vor dem
+/// Untergang. Morgens wird es ab zweieinhalb Stunden vor dem Aufgang heller, ganz hell ist es anderthalb Stunden danach, siehe `shade_morning`.
 const LIGHT: i64 = 90;
 const CALMER: i64 = 120;
 const DUSK: i64 = 30;
-const NIGHT: i64 = 150;
+const NIGHT: i64 = 95;
 
 /// Sinus mal 65536 nach Bhaskara, der Winkel zählt in Hundertstelgrad.
 fn sine(angle: i64) -> i64 {
@@ -60,6 +60,33 @@ pub fn times(place: usize, time: u64) -> [u32; 4] {
     let light = (rise + LIGHT).min(calmer - 20);
     [light, calmer, set + DUSK, set + NIGHT].map(|minute| ((minute + 5).div_euclid(10)).rem_euclid(SHADE_STEPS.into()) as u32)
 }
+/// Bilder vom selben Ort, die mit der Sonne durch den Tag wandern
+pub const SCENES: usize = 5;
+const NIGHT_SCENE: u32 = 0;
+const MORNING: u32 = 1;
+pub const NOON: u32 = 2;
+const EVENING: u32 = 3;
+const TWILIGHT: u32 = 4;
+/// Welches dieser Bilder gerade zu sehen ist, in welches es übergeht und wie viel davon schon da ist, 0 bis 255. Der Anteil wächst in
+/// kleinen Schritten, höchstens ein paar je Minute. So lange muss niemand neu zeichnen.
+pub fn scene(place: usize, time: u64) -> (u32, u32, u32) {
+    let at = place.min(PLACES.len() - 1);
+    let (rise, set) = rise_and_set(at, time);
+    let noon = (rise + set) / 2;
+    // Morgens geht es auch über die Dämmerung, sonst stünden Mond und Sonne zugleich am Himmel.
+    let stops = [(rise - 95, NIGHT_SCENE), (rise - 35, TWILIGHT), (rise + 10, MORNING), ((rise + 100).min(noon - 10), NOON), ((set - 130).max(noon + 10), NOON), (set - 20, EVENING),
+        (set + 32, TWILIGHT), (set + 95, NIGHT_SCENE)];
+    let second = (PLACES[at].zone().to_local(time) / 10_000_000 % 86_400) as i64;
+    let now = (second - stops[0].0 * 60).rem_euclid(86_400);
+    for pair in stops.windows(2) {
+        let [start, end] = [pair[0].0, pair[1].0].map(|minute| (minute - stops[0].0) * 60);
+        if now < end {
+            let (from, to) = (pair[0].1, pair[1].1);
+            return (from, to, if from == to { 0 } else { ((now - start) * 85 / (end - start) * 3) as u32 });
+        }
+    }
+    (NIGHT_SCENE, NIGHT_SCENE, 0)
+}
 
 #[cfg(test)]
 mod tests {
@@ -81,6 +108,34 @@ mod tests {
             let found = rise_and_set(place(key), day(at));
             assert!((found.0 - rise).abs() <= 6 && (found.1 - set).abs() <= 6, "{key}, Tag {at}: {found:?} statt {:?}", (rise, set));
         }
+    }
+    #[test]
+    fn pictures_follow_the_sun_without_a_jump() {
+        for place in 0..PLACES.len() {
+            for at in (0..366).step_by(7) {
+                // Anteil jedes Bilds. Von einer Minute zur nächsten darf sich keiner spürbar ändern.
+                let parts = |minute: u64| {
+                    let (from, to, share) = scene(place, day(at) + minute * MINUTE);
+                    let mut parts = [0i64; SCENES];
+                    parts[from as usize] += 255 - i64::from(share);
+                    parts[to as usize] += i64::from(share);
+                    parts
+                };
+                let (mut before, mut seen) = (parts(0), [false; SCENES]);
+                for minute in 1..1440 {
+                    let now = parts(minute);
+                    assert!(before.iter().zip(&now).all(|(a, b)| (a - b).abs() <= 24), "{}, Tag {at}, Minute {minute}: {before:?} {now:?}", PLACES[place].key);
+                    seen.iter_mut().zip(&now).for_each(|(seen, &part)| *seen |= part >= 230);
+                    before = now;
+                }
+                assert!(seen == [true; SCENES], "{}, Tag {at}: {seen:?}", PLACES[place].key);
+            }
+        }
+        // Mittags in Berlin ist Tag, um Mitternacht Nacht, eine Viertelstunde nach Sonnenaufgang fast nur Morgen.
+        let berlin = crate::sun::tests::place("Europe/Berlin");
+        assert!(scene(berlin, day(171)) == (NOON, NOON, 0) && scene(berlin, day(171) + DAY / 2) == (NIGHT_SCENE, NIGHT_SCENE, 0));
+        let (from, to, share) = scene(berlin, day(171) - DAY / 2 + (2 * 60 + 58) * MINUTE);
+        assert!((from, to) == (MORNING, NOON) && share < 40, "{from} {to} {share}");
     }
     #[test]
     fn times_are_in_order_everywhere() {

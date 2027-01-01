@@ -977,8 +977,10 @@ impl Call<'_> {
                 self.may_change(NO_PARAMETERS)?;
                 let [pixels, width, height] = self.arguments()?;
                 let (width, height) = (width as u32, height as u32);
-                let kind = width & (nt::option::WALLPAPER_EVENING | nt::option::WALLPAPER_PAIR);
-                desktop::set_wallpaper(self.process().id, ((width ^ kind).into(), height.into()), kind & nt::option::WALLPAPER_EVENING != 0, kind & nt::option::WALLPAPER_PAIR != 0, |y, row| {
+                let kind = width & (nt::option::WALLPAPER_EVENING | nt::option::WALLPAPER_PAIR | nt::option::WALLPAPER_SCENE);
+                let scene = (kind & nt::option::WALLPAPER_SCENE != 0).then(|| [0, 4].map(|at| height >> (nt::option::WALLPAPER_SCENE_AT + at) & 15));
+                let height = if scene.is_some() { height & ((1 << nt::option::WALLPAPER_SCENE_AT) - 1) } else { height };
+                desktop::set_wallpaper(self.process().id, ((width ^ kind).into(), height.into()), kind, scene, |y, row| {
                     let at = pixels.wrapping_add((y as u64).wrapping_mul(4 * row.len() as u64));
                     // Jeder Wert ist als Farbe gültig, deshalb darf das Programm direkt hinein.
                     user::read_bytes(at, unsafe { core::slice::from_raw_parts_mut(row.as_mut_ptr().cast(), 4 * row.len()) })

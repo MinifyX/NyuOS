@@ -171,6 +171,33 @@ pub fn keep_desktop() {
         println!("Schreibtisch: {problem}");
     }
 }
+/// Holt gerade das nächste Bild, das mit der Sonne wandert.
+static SCENE: Mutex<Option<Arc<Process>>> = Mutex::new(None);
+/// Hat der Kernel dieses Programm dafür gestartet? Beim Starten wartet das hier, bis seine Nummer feststeht.
+pub fn draws_scene(process: u32) -> bool {
+    SCENE.lock().as_ref().is_some_and(|one| one.id == process)
+}
+/// Der Hintergrund braucht die nächsten beiden Bilder. Das läuft nebenher, der Schreibtisch wartet nicht darauf.
+pub fn load_scene() {
+    const LONGEST: u64 = 120 * SECOND;
+    scheduler::spawn("Hintergrund nach Tageszeit", NORMAL, || {
+        // Vor dem Anmelden gibt es noch keine Wahl.
+        if !is_here(accounts::current().id) {
+            return;
+        }
+        let started = {
+            let mut scene = SCENE.lock();
+            if scene.as_ref().is_some_and(|old| !old.finished.wait(0)) {
+                return;
+            }
+            *scene = launch(desktop::start::SETTINGS, "/tageszeit").ok();
+            scene.clone()
+        };
+        if let Some(process) = started.filter(|process| !process.finished.wait(time::now() + LONGEST)) {
+            process.terminate(Status::SUCCESS);
+        }
+    });
+}
 /// Holt die Regler dieses Benutzers, noch bevor er sich anmeldet. Der Startton soll nicht lauter sein, als er es eingestellt hat.
 pub fn keep_sound(user: &accounts::User) {
     memory::keep_sound(user, &user.token());

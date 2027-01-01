@@ -46,6 +46,8 @@ pub struct Other {
     pub wallpaper: Option<Surface>,
     /// Dahin geht es über, wenn es dunkel wird.
     pub evening: Option<Surface>,
+    /// Siehe `Desktop::scene`
+    pub scene: Option<[u32; 2]>,
     /// Eigenes Bild fürs Sperrbild
     pub lock_picture: Option<Surface>,
 }
@@ -78,7 +80,7 @@ pub fn layout(scales: &[Scale; MOST_SCREENS], sizes: &Sizes, places: &Places, mu
     spots.into_iter().zip(sizes).enumerate().skip(1).filter_map(|(output, (spot, &size))| {
         let spot = spot?;
         Some(image(output, size).map(|image| {
-            Other { output, size, area: spot.area, corner: spot.corner, view: View::new(image, scales[output], spot.corner), wallpaper: None, evening: None, lock_picture: None }
+            Other { output, size, area: spot.area, corner: spot.corner, view: View::new(image, scales[output], spot.corner), wallpaper: None, evening: None, scene: None, lock_picture: None }
         }))
     }).collect()
 }
@@ -199,6 +201,7 @@ impl Desktop {
                 _ => grafik::wallpaper(&mut grafik::Canvas::new(&mut image), other.size.0, other.size.1, &grafik::RINGS[0]),
             }
             other.wallpaper = Some(image);
+            other.scene = self.scene.filter(|_| self.own_wallpaper);
             other.evening = self.evening.as_ref().filter(|_| self.own_wallpaper).and_then(|own| {
                 let mut image = Surface::new(other.size.0, other.size.1, 0)?;
                 paint::stretch(own, &mut image);

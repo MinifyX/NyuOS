@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Alles in einer Farbe, wenn der Benutzer das will. Kernel und Programme rechnen damit gleich.
-use crate::{mix, shade::{shaded, shade, DARK}, theme::*, Color};
+use crate::{mix, shade::{is_dark, middle, shaded, shade, TURN}, theme::*, Color};
 
 /// So dunkel, dass weiße Schrift darauf gut zu lesen ist, mindestens 4,5 zu 1. Der Farbton bleibt.
 pub fn readable(color: Color) -> Color {
@@ -19,6 +19,13 @@ pub fn glowing(color: Color) -> Color {
     let bright = |color| (2126 * part(color, 16) + 7152 * part(color, 8) + 722 * part(color, 0)) * 100 / (255 * 255);
     (0..=64).map(|step| mix(color, 0xff_ffff, step * 4)).find(|&color| bright(color) >= 400_000).unwrap_or(0xff_ffff)
 }
+/// Farbe für Schrift und Links auf einer Fläche, zu jeder Tageszeit zu lesen
+pub fn on_page(color: Color) -> Color {
+    page_color(color, is_dark(), middle())
+}
+pub(crate) fn page_color(color: Color, dark: bool, middle: u32) -> Color {
+    if dark { mix(glowing(color), 0xff_ffff, middle * 200 / 255) } else { mix(readable(color), 0, middle * 200 / 255) }
+}
 /// Ein Punkt eines Symbols: Dunkles wird dunkel in dieser Farbe, Helles fast weiß. So bleibt die Form zu erkennen.
 pub fn tinted(pixel: Color, tint: Color) -> Color {
     let light = light(pixel);
@@ -26,7 +33,8 @@ pub fn tinted(pixel: Color, tint: Color) -> Color {
 }
 /// Farbe der wichtigsten Aktion
 pub fn accent(tint: Option<Color>) -> Color {
-    tint.map_or_else(|| shaded(ACCENT, shade()), readable)
+    // Mitten in der Dämmerung ist die Fläche fast so hell wie ein Knopf, darum wird er dort tiefer.
+    tint.map_or_else(|| shaded(ACCENT, shade()), |tint| mix(readable(tint), 0, middle() * 120 / 255))
 }
 /// Schrift und Zeichen darauf. Auf einer eigenen Farbe sind sie immer weiß.
 pub fn on_accent(tint: Option<Color>) -> Color {
@@ -37,7 +45,7 @@ pub fn washed(color: Color, tint: Option<Color>) -> Color {
     let shade = shade();
     let Some(tint) = tint else { return shaded(color, shade) };
     if color == ACCENT || color == ON_ACCENT {
-        return if shade >= DARK && color == ACCENT { shaded(color, shade) } else if shade >= DARK { on_accent(Some(tint)) } else { color };
+        return if shade >= TURN && color == ACCENT { shaded(color, shade) } else if shade >= TURN { on_accent(Some(tint)) } else { color };
     }
     let amount = match color {
         SURFACE => 9,
@@ -52,7 +60,7 @@ pub fn washed(color: Color, tint: Option<Color>) -> Color {
     // Eine dunkle Farbe zählt hier heller, sonst wäre graue Schrift auf der Fläche schlecht zu lesen.
     let soft = (0..=64).map(|step| mix(tint, 0xffffff, step * 4)).find(|&color| light(color) >= 144).unwrap_or(0xffffff);
     // Im Dunkeln fällt derselbe Hauch viel mehr auf.
-    if shade >= DARK { mix(shaded(color, shade), readable(tint), amount / 2) } else { mix(shaded(color, shade), soft, amount) }
+    if shade >= TURN { mix(shaded(color, shade), readable(tint), amount / 2) } else { mix(shaded(color, shade), soft, amount) }
 }
 /// Der kräftigste Farbton eines Bilds. `None`, wenn es fast nur grau ist.
 pub fn liveliest(pixels: &[Color]) -> Option<Color> {

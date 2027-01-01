@@ -141,7 +141,8 @@ impl App {
     unsafe fn paint(&mut self, window: u64) {
         let mut paint = Paint::default();
         let dc = BeginPaint(window, &mut paint);
-        (self.state.dark, self.state.tint) = (is_dark(), tint());
+        let shade = shade();
+        (self.state.dark, self.state.tint) = (shade >= grafik::shade::TURN, tint());
         let client = size(window);
         let percent = self.host.percent(dc);
         let (width, height) = (client.right * percent / 100, client.bottom * percent / 100);
@@ -152,6 +153,11 @@ impl App {
             view::draw(&mut self.state, &mut self.surface, &mut self.cache);
             self.frame.clear();
             (0..height).for_each(|y| self.frame.extend(self.surface.read(y).iter().map(|pixel| pixel | 0xff00_0000)));
+            // Die Farben der Uhr sind fest. Solange sie hell ist, wird sie mit dem Abend als Ganzes dunkler.
+            if !self.state.dark && self.frame.first().is_some_and(|pixel| pixel >> 8 & 255 >= 128) {
+                grafik::shade::darken(&mut self.frame, grafik::shade::glare(shade));
+                self.frame.iter_mut().for_each(|pixel| *pixel |= 0xff00_0000);
+            }
             if !self.host.draw(dc, &client, &self.frame, width, height) {
                 // BITMAPINFOHEADER, die Höhe negativ: von oben nach unten
                 let info = [40, width as u32, -height as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0];

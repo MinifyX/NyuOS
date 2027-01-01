@@ -6,7 +6,7 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use client::{kernel32::*, Found, NO_HANDLE};
 use grafik::{jpeg, png, png::Picture, Canvas, Color, Scale, Surface, RINGS};
 use gui::{wide, NyuPercent, PostMessageW};
-use nt::option::{WALLPAPER_EVENING, WALLPAPER_PAIR};
+use nt::option::{SHADE_KEEPS_PICTURE, WALLPAPER_EVENING, WALLPAPER_PAIR, WALLPAPER_SCENE, WALLPAPER_SCENE_AT};
 use nt::window::{mode_other, INFO_WORDS, MODE_KEEP, MODE_OUTPUT, MODE_PLACE, MODE_WORDS, MOST_SCREENS, SCREEN_WORDS, TINTED};
 
 nt::calls!(#[link(name = "ntdll", kind = "raw-dylib")]);
@@ -38,9 +38,50 @@ pub fn chosen() -> String {
 pub fn evening() -> Option<String> {
     store::text(KEY, EVENING).filter(|key| !key.is_empty())
 }
+/// Was für den Abend gewählt ist, oder was von selbst dazugehört
+pub fn evening_choice(choice: &str) -> Option<String> {
+    evening().or_else(|| grafik::evening(choice).map(|ring| ring.key.into()))
+}
 /// Wohin dieses Bild übergeht, wenn es dunkel wird
 pub fn evening_of(choice: &str) -> Option<String> {
-    evening().or_else(|| grafik::evening(choice).map(|ring| ring.key.into()))
+    let night = |key: &str| Series::of(key).map(|series| series.at(0));
+    night(choice).or_else(|| evening_choice(choice).map(|key| night(&key).unwrap_or(key)))
+}
+/// Fünf Bilder vom selben Ort, die mit der Sonne wandern. Sie liegen zusammen in einem Ordner, der so heißt wie der Ort. Gewählt ist immer `tag`.
+pub struct Series<'a> {
+    folder: &'a str,
+    ending: &'a str,
+}
+/// In dieser Reihenfolge zählt `nt::sun::scene`.
+const SCENES: [&str; nt::sun::SCENES] = ["nacht", "morgen", "tag", "abend", "daemmerung"];
+impl<'a> Series<'a> {
+    pub fn of(key: &'a str) -> Option<Self> {
+        let (folder, file) = key.rsplit_once('\\')?;
+        let (name, ending) = file.rsplit_once('.')?;
+        let series = Series { folder, ending };
+        let is_there = |at: usize| unsafe { GetFileAttributesW(wide(&series.at(at)).as_ptr()) } & 0x10 == 0;
+        (name.eq_ignore_ascii_case(SCENES[2]) && (0..SCENES.len()).all(is_there)).then_some(series)
+    }
+    pub fn at(&self, scene: usize) -> String {
+        format!(r"{}\{}.{}", self.folder, SCENES[scene], self.ending)
+    }
+    fn name(&self) -> String {
+        self.folder.rsplit('\\').next().unwrap_or(self.folder).into()
+    }
+}
+/// Welche beiden jetzt dran sind und wie viel vom zweiten zu sehen ist
+pub fn scene() -> (usize, usize, u32) {
+    if screen()[27] & SHADE_KEEPS_PICTURE != 0 {
+        return (nt::sun::NOON as usize, nt::sun::NOON as usize, 0);
+    }
+    let (place, now) = unsafe { crate::clock::here() };
+    let (from, to, share) = nt::sun::scene(place, now);
+    (from as usize, to as usize, share)
+}
+/// Der Schreibtisch braucht die nächsten beiden. Wandert der Hintergrund gar nicht, ist nichts zu tun.
+pub fn follow_sun() -> bool {
+    let chosen = chosen();
+    Series::of(&chosen).is_none() || show(&chosen).is_ok()
 }
 /// Nimmt dieses Bild für den Abend, `None` für keins.
 pub fn choose_evening(choice: Option<&str>) -> Result<(), &'static str> {
@@ -200,19 +241,29 @@ pub fn show(choice: &str) -> Result<(), &'static str> {
     sizes.sort();
     sizes.dedup();
     let mut shown = Err("Das Hintergrundbild lässt sich gerade nicht ändern.");
+    let series = Series::of(choice).map(|series| (series, scene()));
     for (width, height) in sizes {
+        if let Some((series, (from, to, _))) = &series {
+            // Beide kommen auf einmal an, der Kernel wartet auf das zweite.
+            let pair = from != to && show_sized(&series.at(*to), width, height, WALLPAPER_EVENING | WALLPAPER_SCENE, [*from, *to]).is_ok();
+            shown = show_sized(&series.at(*from), width, height, WALLPAPER_SCENE | if pair { WALLPAPER_PAIR } else { 0 }, [*from, if pair { *to } else { *from }]);
+            if shown.is_err() {
+                break;
+            }
+            continue;
+        }
         // Fehlt das Bild für den Abend oder reicht der Speicher nicht, geht es auch ohne.
-        let pair = evening_of(choice).is_some_and(|evening| show_sized(&evening, width, height, WALLPAPER_EVENING).is_ok());
-        shown = show_sized(choice, width, height, if pair { WALLPAPER_PAIR } else { 0 });
+        let pair = evening_of(choice).is_some_and(|evening| show_sized(&evening, width, height, WALLPAPER_EVENING, [0; 2]).is_ok());
+        shown = show_sized(choice, width, height, if pair { WALLPAPER_PAIR } else { 0 }, [0; 2]);
         if shown.is_err() {
             break;
         }
     }
     shown
 }
-fn show_sized(choice: &str, width: i32, height: i32, kind: u32) -> Result<(), &'static str> {
+fn show_sized(choice: &str, width: i32, height: i32, kind: u32, scene: [usize; 2]) -> Result<(), &'static str> {
     let pixels = picture(choice, width, height).ok_or(UNREADABLE)?;
-    match unsafe { NyuSetWallpaper(pixels.as_ptr(), width as u32 | kind, height as u32) } {
+    match unsafe { NyuSetWallpaper(pixels.as_ptr(), width as u32 | kind, height as u32 | ((scene[0] | scene[1] << 4) as u32) << WALLPAPER_SCENE_AT) } {
         nt::Status::SUCCESS => Ok(()),
         nt::Status::NO_MEMORY => Err("Für das Bild reicht der Speicher nicht."),
         _ => Err("Das Hintergrundbild lässt sich gerade nicht ändern."),
@@ -270,16 +321,29 @@ pub fn moved(old: &str, new: &str) -> bool {
 }
 /// So heißt ein Bild in der Auswahl.
 pub fn name(key: &str) -> String {
-    RINGS.iter().find(|ring| ring.key == key).map_or_else(|| title(key.rsplit('\\').next().unwrap_or(key)), |ring| ring.name.into())
+    RINGS.iter().find(|ring| ring.key == key).map(|ring| ring.name.into()).or_else(|| Series::of(key).map(|series| series.name()))
+        .unwrap_or_else(|| title(key.rsplit('\\').next().unwrap_or(key)))
 }
 /// Bilder in einem Ordner. Angesehen wird nur der Name, lesen muss sie erst die Vorschau.
 fn pictures(folder: &str, own: bool) -> Vec<Choice> {
+    pictures_like(&format!(r"{folder}\*"), own)
+}
+fn pictures_like(pattern: &str, own: bool) -> Vec<Choice> {
+    let folder = pattern.rsplit_once('\\').map_or("", |parts| parts.0);
     let mut found = Vec::new();
     unsafe {
         let mut data = Found::EMPTY;
-        let search = FindFirstFileW(wide(&format!(r"{folder}\*")).as_ptr(), &mut data);
+        let search = FindFirstFileW(wide(pattern).as_ptr(), &mut data);
         while search != NO_HANDLE {
             let file = String::from_utf16_lossy(data.name());
+            // Ein Ordner mit fünf Bildern vom selben Ort zählt als eines.
+            if data.attributes & 0x12 == 0x10 && file != "." && file != ".." {
+                let day = ["jpg", "png"].map(|ending| format!(r"{folder}\{file}\{}.{ending}", SCENES[2])).into_iter().find(|key| Series::of(key).is_some());
+                if let Some(mut choice) = day.and_then(|key| pictures_like(&key, own).pop()) {
+                    (choice.name, choice.movable) = (file.clone(), false);
+                    found.push(choice);
+                }
+            }
             // Ordner und Verstecktes nicht
             if data.attributes & 0x12 == 0 && is_picture(&file) {
                 let long = |low: u32, high: u32| u64::from(high) << 32 | u64::from(low);

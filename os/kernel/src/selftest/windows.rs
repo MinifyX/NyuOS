@@ -30,7 +30,7 @@ fn wallpaper() {
     }
     assert!(wallpaper(false) == first);
     let mut seen = alloc::vec![first.clone()];
-    for choice in ["ring-dunkel", r"C:\Windows\Bilder\Mondnacht.png", r"C:\Test\foto.jpg"] {
+    for choice in ["ring-dunkel", r"C:\Windows\Bilder\Mondnacht.png", r"C:\Windows\Bilder\Brouwersdam, Zeeland\tag.jpg", r"C:\Test\foto.jpg"] {
         STARTING.store(true, Relaxed);
         run("Einstellungen", &format!("/setze {choice}"), 0);
         let now = wallpaper(true);
@@ -38,6 +38,16 @@ fn wallpaper() {
         crate::shell::apply_settings();
         assert!(wallpaper(false) == now && !STARTING.load(Relaxed), "{choice} kam nicht wieder");
         seen.push(now);
+        // Was mit der Sonne wandert, holt sich das nächste Paar selbst, auch wenn kein Programm von NyuOS vorn ist.
+        if choice.ends_with("tag.jpg") {
+            crate::shell::arrive(crate::accounts::current().id);
+            crate::desktop::lose_scene();
+            let until = soon(20_000);
+            while !crate::desktop::has_scene() {
+                assert!(crate::time::now() < until, "Das nächste Paar kam nicht");
+                crate::scheduler::sleep_until(soon(50));
+            }
+        }
     }
     // Genauso die Größe der Darstellung. Was nicht auf den Bildschirm passt, ändert nichts.
     run("Einstellungen", "/groesse 125", 1); // hat kein Fenster vorn

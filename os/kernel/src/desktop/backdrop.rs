@@ -123,9 +123,9 @@ impl Desktop {
         let at = self.screen_at((area.left, area.top)).unwrap_or(0);
         let (wallpaper, evening) = if at == 0 { (&self.wallpaper, &self.evening) } else { (&self.others[at - 1].wallpaper, &self.others[at - 1].evening) };
         let wallpaper = match evening {
-            Some(_) if self.day.share >= 128 => evening,
-            // Nachts bleibt von keinem Bild genug Licht übrig.
-            None if self.day.picture[0] < 128 => return false,
+            Some(_) if self.share_on(at) >= 128 => evening,
+            // Nachts bleibt von keinem Bild genug Licht übrig. Eines, das mit der Sonne wandert, ist dann von sich aus dunkel.
+            None if self.day.picture[0] < 128 && self.scene_on(at).is_none() => return false,
             _ => wallpaper,
         };
         let from = self.corner_on(at);

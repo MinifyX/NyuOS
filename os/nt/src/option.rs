@@ -177,34 +177,29 @@ pub const fn shade_parts(times: u32) -> Option<[u32; 4]> {
     }
     Some(all)
 }
-/// So viele Minuten vorher fängt es morgens an, heller zu werden: erst wie abends von „dunkel“ zu „Nacht“, nur rückwärts, in der zweiten Hälfte von
-/// gedämpft zu hell. Zur eingestellten Zeit ist es ganz hell. Ist die Nacht kürzer, dauert auch der Morgen nur so lange.
+/// So viele Minuten vorher fängt es morgens an, gleichmäßig heller zu werden. Zur eingestellten Zeit ist es ganz hell. Ist die Nacht kürzer, dauert auch der Morgen nur so lange.
 const DAWN: u32 = 240;
 fn dawn(times: [u32; 4]) -> u32 {
     DAWN.min(1440 - (times[3] * 10 + 1440 - times[0] * 10) % 1440)
 }
-/// Minuten nach Mitternacht, ab denen es morgens nur noch dunkel und ab denen es nur noch gedämpft ist
-pub fn shade_morning(times: [u32; 4]) -> [u32; 2] {
-    let dawn = dawn(times);
-    [dawn, dawn / 2].map(|before| (times[0] * 10 + 1440 - before) % 1440)
+/// Minute nach Mitternacht, ab der es morgens heller wird
+pub fn shade_morning(times: [u32; 4]) -> u32 {
+    (times[0] * 10 + 1440 - dawn(times)) % 1440
 }
-/// Stufe um diese Minute des Tags, siehe `grafik::shade`: bis 100 gedämpft, ab 101 dunkel, 200 ganz dunkel. Sie ändert sich in kleinen Sprüngen,
-/// bei jedem zeichnet sich alles neu.
+/// Diese Stufe ist um die Zeit „dunkel“ erreicht, 200 um die Zeit „Nacht“. Ab Werk wird es damit über den ganzen Abend fast gleich schnell dunkler.
+const SHADE_EVENING: u32 = 140;
+/// Stufe um diese Minute des Tags, siehe `grafik::shade`: 0 hell, 200 Nacht. Sie ändert sich höchstens um ein paar von 200, das sieht niemand.
 pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
     let since = |time: u32| (time * 10 + 1440 - times[0] * 10) % 1440;
     let now = (minute + 1440 - times[0] * 10) % 1440;
     let [calmer, dark, night] = [1, 2, 3].map(|at| since(times[at]));
-    let part = |from: u32, to: u32| (now - from) * 10 / (to - from);
-    // Abends geht es in zwanzig Schritten hinunter, morgens in zwanzig wieder hinauf. Ist die Nacht kürzer, dann schneller.
+    let part = |from: u32, to: u32, way: u32| (now - from) * way / (to - from);
     let (left, dawn) = (1440 - now, dawn(times));
     match now {
         _ if now < calmer => 0,
-        _ if now < dark => part(calmer, dark) * 10,
-        _ if now < night => 101 + part(dark, night) * 9,
-        _ if left < dawn => match (left * 20).div_ceil(dawn) {
-            step @ ..=10 => step * 10,
-            step => 101 + (step - 11) * 11,
-        },
+        _ if now < dark => part(calmer, dark, SHADE_EVENING),
+        _ if now < night => SHADE_EVENING + part(dark, night, 200 - SHADE_EVENING),
+        _ if left < dawn => (left * 200).div_ceil(dawn),
         _ => 200,
     }
 }
@@ -212,6 +207,10 @@ pub fn shade_at(times: [u32; 4], minute: u32) -> u32 {
 pub const WALLPAPER_EVENING: u32 = 1 << 31;
 /// Ebenso: Das Bild für den Abend von eben gehört dazu. Ohne das verschwindet es.
 pub const WALLPAPER_PAIR: u32 = 1 << 30;
+/// Ebenso: Es gehört zu Bildern, die mit der Sonne wandern. Welche beiden es sind, steht in der Höhe ab `WALLPAPER_SCENE_AT`, siehe `sun::scene`:
+/// je vier Bit, erst das, das schon da ist, dann das, in das es übergeht.
+pub const WALLPAPER_SCENE: u32 = 1 << 29;
+pub const WALLPAPER_SCENE_AT: u32 = 24;
 /// Setzt die Grafikkarte die Fenster zusammen? 0 nein, 1 ja, sofern sie 3D kann
 pub const OPTION_CARD: u32 = 13;
 /// Zeigen zwei Tropfen, wo gerade geschrieben wird? 0 nein, 1 ja
@@ -244,21 +243,23 @@ mod tests {
     #[test]
     fn day_gets_dark_step_by_step() {
         let times = shade_parts(SHADE_TIMES_FIRST).unwrap();
-        for (hour, shade) in [(7, 0), (12, 0), (16, 0), (18, 50), (20, 101), (21, 146), (22, 200), (0, 200), (3, 200), (4, 145), (5, 100), (6, 50)] {
+        for (hour, shade) in [(7, 0), (12, 0), (16, 0), (18, 70), (20, 140), (21, 170), (22, 200), (0, 200), (3, 200), (4, 150), (5, 100), (6, 50)] {
             assert_eq!(shade_at(times, hour * 60), shade, "{hour} Uhr");
         }
-        assert_eq!([shade_at(times, 419), shade_at(times, 1199), shade_at(times, 1319)], [10, 90, 182]);
-        // Morgens wird es nur heller, ohne größeren Sprung als abends.
-        assert_eq!(shade_morning(times), [180, 300]);
-        let morning: [u32; 242] = core::array::from_fn(|at| shade_at(times, 179 + at as u32));
-        assert!(morning[0] == 200 && morning[241] == 0 && morning.windows(2).all(|pair| pair[1] <= pair[0] && pair[0] - pair[1] <= 11), "{morning:?}");
+        // Von einer Minute zur nächsten ändert es sich nie um mehr als eine Stufe, abends nur dunkler, morgens nur heller.
+        assert_eq!(shade_morning(times), 180);
+        for minute in 0..1440 {
+            let (now, next) = (shade_at(times, minute), shade_at(times, (minute + 1) % 1440));
+            let fits = if (180..420).contains(&minute) { next <= now } else { next >= now };
+            assert!(fits && now.abs_diff(next) <= 1, "{minute}: {now} zu {next}");
+        }
         // Eine Nacht von zehn Minuten
         let short = shade_parts(shade_times([42, 96, 120, 41])).unwrap();
         assert_eq!([shade_at(short, 410), shade_at(short, 415), shade_at(short, 420)], [200, 100, 0]);
-        assert_eq!(shade_morning(short), [410, 415]);
+        assert_eq!(shade_morning(short), 410);
         // Über Mitternacht
         let late = shade_parts(shade_times([60, 120, 143, 3])).unwrap();
-        assert_eq!([shade_at(late, 359), shade_at(late, 1430), shade_at(late, 10), shade_at(late, 30)], [200, 101, 146, 200]);
+        assert_eq!([shade_at(late, 359), shade_at(late, 1430), shade_at(late, 10), shade_at(late, 30)], [200, 140, 170, 200]);
         assert!(shade_parts(shade_times([42, 42, 120, 132])).is_none() && shade_parts(shade_times([42, 96, 90, 132])).is_none() && shade_parts(shade_times([42, 96, 120, 144])).is_none());
     }
 }

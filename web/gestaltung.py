@@ -122,7 +122,7 @@ def rest(english):
 
 
 def tones():
-    """Hell, gedämpft, dunkel, ganz dunkel je Farbe"""
+    """Hell, kurz vor und kurz nach dem Wechsel der Schrift, Nacht, je Farbe"""
     first = {name: int(value, 16) for name, value in re.findall(r"pub const (\w+): Color = 0x([0-9a-f]{6});", (CODE / "theme.rs").read_text("utf-8"))}
     # ON_ACCENT liegt eine Stufe neben reinem Weiß, damit der Quellcode beides unterscheiden kann.
     first["ON_ACCENT"] = 0xffffff
