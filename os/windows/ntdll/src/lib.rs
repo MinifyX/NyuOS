@@ -15,6 +15,7 @@ mod debug;
 mod error;
 mod error_ranges;
 mod filter;
+mod folder;
 mod gone;
 mod heap;
 mod keys;

@@ -13,7 +13,9 @@ pub fn same(a: &[u16], b: &str) -> bool {
 pub fn current_directory() -> &'static [u16] {
     unsafe {
         let text = base::parameters::<nt::NativeText>(PARAMETERS_DIRECTORY);
-        core::slice::from_raw_parts((*text).start, usize::from((*text).length) / 2)
+        let path = core::slice::from_raw_parts((*text).start, usize::from((*text).length) / 2);
+        // Cygwin writes it with a backslash at the end, as Windows does.
+        if path.len() > 3 { path.strip_suffix(&[BACKSLASH]).unwrap_or(path) } else { path }
     }
 }
 

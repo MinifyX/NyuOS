@@ -28,6 +28,12 @@ extern "system" {
     fn LsaFreeMemory(memory: u64) -> u32;
     fn LsaClose(policy: u64) -> u32;
 }
+#[bridge::import]
+#[link(name = "ntdll", kind = "raw-dylib")]
+extern "system" {
+    fn RtlGetCurrentDirectory_U(size: u32, buffer: *mut u16) -> u32;
+    fn RtlSetCurrentDirectory_U(name: *const nt::NativeText) -> u32;
+}
 /// Libraries this program does not need itself
 const LIBRARIES: [&str; 3] = ["version.dll", "winmm.dll", "msvcrt.dll"];
 /// The C runtime reads the same bytes: First comes how many open files it inherits, so none.
@@ -69,11 +75,26 @@ unsafe fn text(at: *const Word) -> String {
     let length = (at.cast::<u16>().read() / 2) as usize;
     if length == 0 { String::new() } else { String::from_utf16_lossy(core::slice::from_raw_parts(at.add(1).read() as usize as *const u16, length)) }
 }
+/// The current folder, straight from the `ntdll`. At the end it is the old one again.
+unsafe fn folders(out: &mut String) {
+    let mut old = [0u16; 300];
+    let length = RtlGetCurrentDirectory_U(600, old.as_mut_ptr()) as usize / 2;
+    for name in [r"C:\", r"C:\Windows", r"c:\windows\", r"C:\Windows\.", "..", "C:/Windows/System32//", r"C:\nix", "", r"C:\Windows\System32\ntdll.dll", r"C:\a|b"] {
+        let status = RtlSetCurrentDirectory_U(&nt::NativeText::new(&name.encode_utf16().collect::<Vec<_>>()));
+        let mut now = [0x55u16; 300];
+        let size = RtlGetCurrentDirectory_U(600, now.as_mut_ptr());
+        let ends = now[size as usize / 2] == 0;
+        let (fits, short) = (RtlGetCurrentDirectory_U(size + 2, now.as_mut_ptr()), RtlGetCurrentDirectory_U(size, now.as_mut_ptr()));
+        *out += &format!("{name:?}: {status:x}, {}, {ends}, {} {}\n", String::from_utf16_lossy(&now[..size as usize / 2]), fits == size, short == size + 2);
+    }
+    RtlSetCurrentDirectory_U(&nt::NativeText::new(&old[..length]));
+}
 pub fn run() -> String {
     let mut out = String::new();
     unsafe {
         let own = places();
         out += &format!("copy: {}\ntoo short: {}\nnothing told: {}\n", copy(&own), copy(&NONE), copy(&[]));
+        folders(&mut out);
         let (mut policy, attributes) = (0, [0; 6]);
         out += &format!("policy: {:x}\n", LsaOpenPolicy(0, &attributes, 1, &mut policy));
         let (mut computer, mut size, mut found) = ([0u16; 300], 300, 0);

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Dateien und Ordner.
 use crate::{console, pipe, *};
-use alloc::{boxed::Box, vec};
+use alloc::boxed::Box;
 use core::ptr::{null, null_mut};
-use nt::{access::*, net::{REQUEST_RECEIVE, REQUEST_SEND}, offset::*, *};
+use nt::{access::*, net::{REQUEST_RECEIVE, REQUEST_SEND}, *};
 
 pub use crate::path::{current_directory, full_path, same};
 use crate::path::BACKSLASH;
@@ -787,28 +787,7 @@ pub unsafe extern "system" fn GetCurrentDirectoryA(size: u32, buffer: *mut u8) -
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetCurrentDirectoryW(name: *const u16) -> i32 {
-    let name = text::slice(name);
-    // Das Handle bleibt offen, bis ein anderer Ordner gilt. So löscht ihn niemand.
-    let folder = match open(name, FILE_EXECUTE, FILE_SHARE_READ | FILE_SHARE_WRITE, FILE_OPEN, FILE_DIRECTORY_FILE) {
-        Ok(folder) => folder,
-        Err(status) => return done(status),
-    };
-    let Some(mut path) = full_path(name) else {
-        NtClose(folder);
-        return fail(123);
-    };
-    if path.len() > 3 && path.last() == Some(&BACKSLASH) {
-        path.pop();
-    }
-    // Der alte Text bleibt absichtlich stehen, ein anderer Thread könnte ihn noch lesen.
-    let path = vec![path].leak()[0].as_slice();
-    base::parameters::<nt::NativeText>(PARAMETERS_DIRECTORY).write(nt::NativeText::new(path));
-    let place = base::parameters::<Word>(PARAMETERS_DIRECTORY + size_of::<nt::NativeText>() as u64);
-    let old = core::sync::atomic::AtomicPtr::from_ptr(place.cast()).swap(folder as usize as *mut u8, core::sync::atomic::Ordering::AcqRel);
-    if !old.is_null() {
-        NtClose(old as u64);
-    }
-    1
+    done(RtlSetCurrentDirectory_U(&nt::NativeText::new(text::slice(name))))
 }
 #[bridge::export]
 pub unsafe extern "system" fn SetCurrentDirectoryA(name: *const u8) -> i32 {
