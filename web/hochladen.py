@@ -25,7 +25,7 @@ PACK = "laden/nyuos-klaenge-windows.zip"
 SCENES = {f"laden/nyuos-{key}-{time}.jpg": WEB.parent / f"os/disk/Windows/Bilder/{folder}/{time}.jpg"
           for key, folder in (("brouwersdam", "Brouwersdam, Zeeland"), ("lescala", "L'Escala, Costa Brava")) for time in ("morgen", "tag", "abend", "daemmerung", "nacht")}
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
-         "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "notepad.webp", "player.webp", "spark.webp", "automationen.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
+         "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "firefox.webp", "notepad.webp", "player.webp", "spark.webp", "automationen.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
          "design.css", "design.js", "regler.js", "uwu-console.woff2", "design-firefox.webp",
          "7zip.webp", "putty.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",

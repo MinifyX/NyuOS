@@ -1,6 +1,6 @@
 # Was läuft
 
-Stand: 26. Dezember 2026. Alles hier gilt für NyuOS in einer virtuellen Maschine.
+Stand: 1. Januar 2027. Alles hier gilt für NyuOS in einer virtuellen Maschine.
 
 ## Das geht
 
