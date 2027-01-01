@@ -50,6 +50,7 @@ mod names;
 mod naming;
 mod network;
 mod news;
+mod parcel;
 mod pick;
 mod places;
 mod preview;
@@ -2570,7 +2571,11 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         return setup::run(order.trim());
     }
     if let Some(tab) = rest.strip_prefix("/editor") {
-        return editor::run(tab.trim());
+        return editor::run(tab.trim(), None);
+    }
+    // A double click on a wallpaper file
+    if let Some(file) = Some(rest.trim_matches('"')).filter(|file| parcel::is_parcel(file)) {
+        return editor::run("", Some(file));
     }
     if let Some(page) = search::center(rest.trim_matches('"')) {
         return if disk::open(network::CENTER, page) { 0 } else { 1 };

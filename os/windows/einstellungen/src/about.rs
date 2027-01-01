@@ -16,7 +16,7 @@ extern "system" {
 #[bridge::import]
 #[link(name = "comdlg32", kind = "raw-dylib")]
 extern "system" {
-    fn GetSaveFileNameW(request: *mut Request) -> i32;
+    pub fn GetSaveFileNameW(request: *mut Request) -> i32;
 }
 
 const VERSION: &str = concat!("Version ", env!("FASSUNG"), " vom ", env!("STAND"), ", 64 Bit, UEFI");

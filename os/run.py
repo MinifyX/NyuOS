@@ -385,6 +385,10 @@ def associations(files):
         found[f"{classes}/.cpl/="] = struct.pack("<I", 1) + "Nyu.Systemsteuerung\0".encode("utf-16-le")
         found[f"{classes}/Nyu.Systemsteuerung/shell/open/command/="] = (
             struct.pack("<I", 1) + '"C:\\Programme\\Einstellungen.exe" "%1"\0'.encode("utf-16-le"))
+        # A wallpaper someone exported opens in the editor.
+        found[f"{classes}/.nyuwall/="] = struct.pack("<I", 1) + "Nyu.Hintergrund\0".encode("utf-16-le")
+        found[f"{classes}/Nyu.Hintergrund/shell/open/command/="] = (
+            struct.pack("<I", 1) + '"C:\\Programme\\Einstellungen.exe" "%1"\0'.encode("utf-16-le"))
         found["Windows/System32/ncpa.cpl"] = "Öffnet die Netzwerkadapter in den Einstellungen.\r\n".encode()
         found[f"{classes}/ms-settings/=URL Protocol"] = struct.pack("<I", 1) + "\0".encode("utf-16-le")
         found[f"{classes}/ms-settings/shell/open/command/="] = (
