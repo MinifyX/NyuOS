@@ -3337,18 +3337,18 @@ unsafe fn shared() {
     expect!(NtQueryDirectoryObject(inside, place, 256, 0, 1, &mut context, &mut used), OBJECT_TYPE_MISMATCH);
     expect!(NtQuerySymbolicLinkObject(folder, KERNEL as *mut Text, null_mut()), OBJECT_TYPE_MISMATCH);
     // Ein Verweis darin, angelegt ab dem Ordner, und beim zweiten Mal derselbe
-    let (link_name, mut link, mut again) = (wide("Verweis"), 0, 0);
+    let (link_name, mut link, mut same_link) = (wide("Verweis"), 0, 0);
     let link_text = Text::new(&link_name.0[..link_name.1]);
     let mut attributes = Attributes::new(&link_text);
     attributes.flags = OBJ_OPENIF;
     attributes.set_root(folder);
     expect!(NtCreateSymbolicLinkObject(&mut link, SYMBOLIC_LINK_ALL, &attributes, &link_text), SUCCESS);
-    expect!(NtCreateSymbolicLinkObject(&mut again, SYMBOLIC_LINK_ALL, &attributes, &link_text), OBJECT_NAME_EXISTS);
+    expect!(NtCreateSymbolicLinkObject(&mut same_link, SYMBOLIC_LINK_ALL, &attributes, &link_text), OBJECT_NAME_EXISTS);
     let mut target = Text::new(&[]);
     (target.capacity, target.start) = (64, nt::far(place as *const u16));
     expect!(NtQuerySymbolicLinkObject(link, &mut target, &mut used), SUCCESS);
     assert!(target.length == 14 && used == 14);
-    for handle in [link, again] {
+    for handle in [link, same_link] {
         expect!(NtClose(handle), SUCCESS);
     }
     expect!(NtQueryEvent(inside, 0, KERNEL as *mut u8, 8, null_mut()), ACCESS_VIOLATION);
