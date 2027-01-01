@@ -544,17 +544,31 @@ impl Call<'_> {
                 }
                 DONE
             }
-            NtOpenEvent | NtOpenSemaphore | NtOpenMutant | NtOpenTimer | NtOpenSection | NtOpenJobObject => {
+            NtCreateDirectoryObject | NtCreateSymbolicLinkObject => self.create_name(number),
+            NtQueryDirectoryObject => self.list_names(),
+            NtQuerySymbolicLinkObject => self.read_link(),
+            NtQueryEvent | NtQuerySemaphore | NtQueryMutant | NtQueryTimer => self.query_state(number),
+            NtOpenEvent | NtOpenSemaphore | NtOpenMutant | NtOpenTimer | NtOpenSection | NtOpenJobObject | NtOpenDirectoryObject | NtOpenSymbolicLinkObject => {
                 let [target, access, attributes] = self.arguments()?;
                 let mut name = [0; MAX_PATH];
                 if let Some(library) = if number == NtOpenSection { known_library(attributes, &mut name)? } else { None } {
                     return self.open_known(target, access, library);
                 }
-                let (name, flags) = object_name(attributes, &mut name)?;
-                let found = object::find_named(name.ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?, &*self.who()?)?;
+                let (name, flags) = self.object_name(attributes, &mut name)?;
+                let name = name.ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+                let found = match name {
+                    // Der gemeinsame Ordner selbst. Darin anlegen darf jeder, es läuft nur nie über ihn.
+                    [] if number == NtOpenDirectoryObject => (Object::Folder(Arc::new(object::Folder { path: Vec::new() })), true),
+                    [] => return Err(Status::OBJECT_PATH_SYNTAX_BAD),
+                    _ => {
+                        object::check_folder(name, false, &*self.who()?)?;
+                        object::find_named(name, &*self.who()?)?
+                    }
+                };
                 let object = &found.0;
                 if !matches!((number, object), (NtOpenEvent, Object::Event(_)) | (NtOpenSemaphore, Object::Semaphore(_))
-                    | (NtOpenMutant, Object::Mutant(_)) | (NtOpenTimer, Object::Timer(_)) | (NtOpenSection, Object::Section(_)) | (NtOpenJobObject, Object::Job(_))) {
+                    | (NtOpenMutant, Object::Mutant(_)) | (NtOpenTimer, Object::Timer(_)) | (NtOpenSection, Object::Section(_)) | (NtOpenJobObject, Object::Job(_))
+                    | (NtOpenDirectoryObject, Object::Folder(_)) | (NtOpenSymbolicLinkObject, Object::Link(_))) {
                     return Err(Status::OBJECT_TYPE_MISMATCH);
                 }
                 self.create_found(target, access, found, flags)
@@ -1886,11 +1900,18 @@ impl Call<'_> {
     /// Wie `create`, das Objekt darf aber einen Namen haben und dann schon da sein.
     fn create_shared(&self, target: u64, access: u64, attributes: u64, object: Object) -> Outcome {
         let mut name = [0; MAX_PATH];
-        let (name, flags) = object_name(attributes, &mut name)?;
+        let (name, flags) = self.object_name(attributes, &mut name)?;
+        self.create_named(target, access, name, flags, object)
+    }
+    fn create_named(&self, target: u64, access: u64, name: Option<&[u16]>, flags: u32, object: Object) -> Outcome {
         let Some(name) = name else {
             return self.create(target, access, object, flags);
         };
+        if name.is_empty() {
+            return Err(Status::OBJECT_PATH_SYNTAX_BAD);
+        }
         check_memory()?;
+        object::check_folder(name, true, &*self.who()?)?;
         let Some(found) = object::add_named(name, &object, &*self.who()?)? else {
             return self.create(target, access, object, flags);
         };
@@ -1901,6 +1922,130 @@ impl Call<'_> {
             return Err(Status::OBJECT_TYPE_MISMATCH);
         }
         self.create_found(target, access, found, flags).map(|_| Status::OBJECT_NAME_EXISTS)
+    }
+    /// Ordner oder Verweis unter einem Namen
+    fn create_name(&self, number: u32) -> Outcome {
+        let [target, access, attributes] = self.arguments()?;
+        let mut name = [0; MAX_PATH];
+        let (name, flags) = self.object_name(attributes, &mut name)?;
+        check_memory()?;
+        let object = if number == NtCreateDirectoryObject {
+            let path = name.map_or(Vec::new(), |name| name.iter().copied().chain([u16::from(b'\\')]).collect());
+            // Ohne Namen käme man darin nirgends hin, und leer stünde es für den gemeinsamen.
+            if path.is_empty() {
+                return Err(Status::NOT_SUPPORTED);
+            }
+            Object::Folder(Arc::new(object::Folder { path }))
+        } else {
+            let mut text = [0; MAX_PATH];
+            let text = read_text(self.argument(3)?, &mut text)?;
+            if text.is_empty() {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            Object::Link(Arc::new(object::Link { target: text.to_vec() }))
+        };
+        self.create_named(target, access, name, flags, object)
+    }
+    fn read_link(&self) -> Outcome {
+        let [handle, target, needed] = self.arguments()?;
+        let link = self.get(handle, SYMBOLIC_LINK_QUERY, |o| if let Object::Link(link) = o { Some(link) } else { None })?;
+        let [lengths, place]: [u64; 2] = read(target)?;
+        let length = 2 * link.target.len();
+        if needed != 0 {
+            write(needed, length as u32)?;
+        }
+        let room = usize::from((lengths >> 16) as u16);
+        if room < length {
+            return Err(Status::BUFFER_TOO_SMALL);
+        }
+        for (at, unit) in link.target.iter().chain([&0]).enumerate().take(room / 2) {
+            write(place.wrapping_add(2 * at as u64), *unit)?;
+        }
+        write(target, length as u16)?;
+        DONE
+    }
+    /// Erst die Paare aus Name und Art, ein leeres dahinter, dann die Texte
+    fn list_names(&self) -> Outcome {
+        const PAIR: usize = 32;
+        /// Mehr kommt auf einmal nie, den Rest holt der nächste Aufruf.
+        const MOST: usize = 64 * 1024;
+        let [handle, buffer, length, single, restart, context, needed] = self.arguments()?;
+        let folder = self.get(handle, DIRECTORY_QUERY, |o| if let Object::Folder(folder) = o { Some(folder) } else { None })?;
+        let (room, first) = ((length as u32 as usize).min(MOST), if restart as u8 != 0 { 0 } else { read::<u32>(context)? });
+        let who = self.who()?;
+        let single = single as u8 != 0;
+        let (mut found, mut used, mut at, mut more) = (Vec::new(), PAIR, first, 0);
+        check_memory()?;
+        object::list(&folder, at, &who, |name, kind| {
+            let kind: Vec<u16> = kind.encode_utf16().collect();
+            let size = PAIR + 2 * (name.len() + kind.len() + 2);
+            if used + size > room {
+                more = used + size;
+                return false;
+            }
+            (used, at) = (used + size, at + 1);
+            found.push([name.to_vec(), kind]);
+            !single
+        });
+        // Wer nur einen Eintrag will, erfährt, wie viel Platz er braucht.
+        if single && more > 0 {
+            if needed != 0 {
+                write(needed, more as u32)?;
+            }
+            return Err(Status::BUFFER_TOO_SMALL);
+        }
+        if found.is_empty() && more == 0 {
+            return Err(Status::NO_MORE_ENTRIES);
+        }
+        if room < PAIR {
+            return Ok(Status::MORE_ENTRIES);
+        }
+        let mut text = buffer.wrapping_add((PAIR * (found.len() + 1)) as u64);
+        for (index, pair) in found.iter().enumerate() {
+            for (half, units) in pair.iter().enumerate() {
+                let (size, place) = (2 * units.len() as u64, buffer.wrapping_add((PAIR * index + 16 * half) as u64));
+                write(place, [size | (size + 2) << 16, text])?;
+                let bytes: Vec<u8> = units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect();
+                user::write_bytes(text, &bytes)?;
+                text = text.wrapping_add(size + 2);
+            }
+        }
+        write(buffer.wrapping_add((PAIR * found.len()) as u64), [0u64; 4])?;
+        write(context, at)?;
+        if needed != 0 {
+            write(needed, used as u32)?;
+        }
+        if more > 0 { Ok(Status::MORE_ENTRIES) } else { DONE }
+    }
+    fn query_state(&self, number: u32) -> Outcome {
+        let [handle, class, buffer, length, needed] = self.arguments()?;
+        if class as u32 != 0 {
+            return Err(Status::INVALID_INFO_CLASS);
+        }
+        let size = if number == NtQueryTimer { 16 } else { 8 };
+        if length as u32 != size {
+            return Err(Status::INFO_LENGTH_MISMATCH);
+        }
+        const LOOK: u32 = 1; // EVENT_QUERY_STATE und so weiter, überall dasselbe
+        let values = self.get(handle, LOOK, |object| Some(match (number, object) {
+            (NtQueryEvent, Object::Event(event)) => [(!event.is_manual()).into(), event.count().min(1), 0, 0],
+            (NtQuerySemaphore, Object::Semaphore(event)) => [event.count(), event.limit(), 0, 0],
+            (NtQueryMutant, Object::Mutant(mutant)) => {
+                let (count, abandoned) = mutant.state();
+                [count as u32, u32::from(mutant.is_held_by(&self.thread)) | u32::from(abandoned) << 8, 0, 0]
+            }
+            (NtQueryTimer, Object::Timer(timer)) => {
+                let left = timer.left() as u64;
+                [left as u32, (left >> 32) as u32, timer.over.count().min(1), 0]
+            }
+            _ => return None,
+        }))?;
+        let bytes = values.map(u32::to_le_bytes);
+        user::write_bytes(buffer, &bytes.as_flattened()[..size as usize])?;
+        if needed != 0 {
+            write(needed, size)?;
+        }
+        DONE
     }
     /// Der Mutex dahinter, wenn er diesem Thread gehört
     fn held<'a>(&self, object: &'a Object) -> Option<&'a Arc<Mutant>> {
@@ -2467,7 +2612,14 @@ impl Call<'_> {
     fn below<'a>(&self, root: u64, name: u64, buffer: &'a mut [u16; MAX_PATH]) -> Result<&'a mut [u16], Status> {
         const SEPARATOR: u16 = b'\\' as u16;
         check_memory()?;
-        let file = self.get(root, 0, |object| if let Object::File(file) = object { Some(file) } else { None })?;
+        let root = self.get(root, 0, |object| matches!(object, Object::File(_) | Object::Pipes).then_some(object))?;
+        let Object::File(file) = root else {
+            let start: Vec<u16> = r"\??\PIPE\".encode_utf16().collect();
+            let (front, back) = buffer.split_at_mut(start.len());
+            front.copy_from_slice(&start);
+            let length = read_text(name, back)?.len();
+            return Ok(&mut buffer[..start.len() + length]);
+        };
         // An der Stelle eines gelöschten Ordners kann längst ein anderer liegen.
         if file.is_gone() || file.is_deleted() {
             return Err(Status::DELETE_PENDING);
@@ -4784,7 +4936,7 @@ impl Call<'_> {
         }
         // Ohne einen der beiden Wünsche nach sofortigem Ergebnis sind es Aufträge im Hintergrund.
         let background = options as u32 & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) == 0;
-        if root != 0 || flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0 {
+        if flags as u32 & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT) != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
         let direction = match share as u32 {
@@ -4807,8 +4959,8 @@ impl Call<'_> {
             return Err(Status::INVALID_PARAMETER); // nur eine Dauer, kein Zeitpunkt
         }
         let mut path = [0u16; MAX_PATH];
-        let path = read_text(name, &mut path)?.strip_prefix(&[b'\\', b'?', b'?', b'\\'].map(u16::from));
-        let name = path.and_then(pipe_name).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+        let path = if root == 0 { read_text(name, &mut path)? } else { self.below(root, name, &mut path)? };
+        let name = on_drive(path).and_then(pipe_name).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
         let rights = if descriptor == 0 { None } else { Some(security::read_descriptor(descriptor)?) };
         let access = Object::Pipes.access(access as u32)?;
         write(result, [0u64, FILE_CREATED])?;
@@ -5311,35 +5463,51 @@ fn known_library(attributes: u64, buffer: &mut [u16; MAX_PATH]) -> Result<Option
     Ok(Some(name))
 }
 
-/// Name eines Objekts hinter dem gemeinsamen Ordner, falls es einen hat, und die Merkmale
-fn object_name(attributes: u64, buffer: &mut [u16; MAX_PATH]) -> Result<(Option<&[u16]>, u32), Status> {
-    if attributes == 0 {
-        return Ok((None, 0));
+impl Call<'_> {
+    /// Name eines Objekts hinter dem gemeinsamen Ordner, falls es einen hat, und die Merkmale. Leer: der Ordner selbst
+    fn object_name<'a>(&self, attributes: u64, buffer: &'a mut [u16; MAX_PATH]) -> Result<(Option<&'a [u16]>, u32), Status> {
+        const SEPARATOR: u16 = b'\\' as u16;
+        if attributes == 0 {
+            return Ok((None, 0));
+        }
+        let [length, root, name, flags, _security, _quality]: [u64; 6] = read(attributes)?;
+        let flags = flags as u32;
+        if length as u32 != 48 {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        if flags & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT | OBJ_OPENIF) != 0 {
+            return Err(Status::NOT_SUPPORTED);
+        }
+        if name == 0 {
+            return if root == 0 { Ok((None, flags)) } else { Err(Status::OBJECT_NAME_INVALID) };
+        }
+        let name = if root != 0 {
+            // Ein Handle auf einen Ordner sagt nur, wo es losgeht. Was man dort darf, entscheidet `check_folder` wie sonst auch.
+            let folder = self.get(root, 0, |o| if let Object::Folder(folder) = o { Some(folder) } else { None })?;
+            let start = folder.path.len();
+            let (front, back) = buffer.split_at_mut_checked(start).ok_or(Status::NAME_TOO_LONG)?;
+            front.copy_from_slice(&folder.path);
+            let length = read_text(name, back)?.len();
+            if length == 0 {
+                // Ohne Namen heißt auch hier ohne Namen.
+                return Ok((None, flags));
+            }
+            if back[0] == SEPARATOR {
+                return Err(Status::OBJECT_PATH_SYNTAX_BAD);
+            }
+            &buffer[..start + length]
+        } else {
+            let text = read_text(name, buffer)?;
+            let begins = |start: &str| text.iter().map(|&c| u32::from(c)).chain([u32::from(SEPARATOR)]).zip(start.bytes()).filter(|&(c, wanted)| c == wanted.into()).count() == start.len();
+            let start = [SHARED_NAMES].into_iter().chain(SESSION_NAMES).find(|start| begins(start)).ok_or(Status::OBJECT_PATH_SYNTAX_BAD)?;
+            // `\BaseNamedObjects` geht auch ohne Strich am Ende.
+            &text[start.len().min(text.len())..]
+        };
+        if name.last() == Some(&SEPARATOR) {
+            return Err(Status::OBJECT_NAME_INVALID);
+        }
+        Ok((Some(name), flags))
     }
-    let [length, root, name, flags, _security, _quality]: [u64; 6] = read(attributes)?;
-    let flags = flags as u32;
-    if length as u32 != 48 {
-        return Err(Status::INVALID_PARAMETER);
-    }
-    if root != 0 || flags & !(OBJ_CASE_INSENSITIVE | OBJ_INHERIT | OBJ_OPENIF) != 0 {
-        return Err(Status::NOT_SUPPORTED);
-    }
-    if name == 0 {
-        return Ok((None, flags));
-    }
-    let text = read_text(name, buffer)?;
-    let folder = SHARED_NAMES.len();
-    if text.len() <= folder || !text.iter().zip(SHARED_NAMES.bytes()).all(|(&c, wanted)| c == wanted.into()) {
-        return Err(Status::OBJECT_PATH_SYNTAX_BAD);
-    }
-    let name = &text[folder..];
-    // Nur die Namen der Container stecken in einem Ordner, einen je Container.
-    let folder: Vec<u16> = security::CONTAINER_NAMES.encode_utf16().collect();
-    let inner = name.strip_prefix(&folder[..]).and_then(|rest| rest.splitn(2, |&c| c == u16::from(b'\\')).nth(1));
-    if inner.unwrap_or(name).contains(&u16::from(b'\\')) {
-        return Err(Status::OBJECT_PATH_NOT_FOUND);
-    }
-    Ok((Some(name), flags))
 }
 
 /// Merkmale beim Öffnen einer Datei
@@ -5474,6 +5642,13 @@ const VOLUME: &str = r"\Device\HarddiskVolume";
 fn on_drive(path: &mut [u16]) -> Option<&[u16]> {
     if path.starts_with(&[b'\\', b'?', b'?', b'\\'].map(u16::from)) {
         return Some(&path[4..]);
+    }
+    // Der Ort aller Pipes als Gerät: `\Device\NamedPipe\name` ist `PIPE\name`.
+    const PIPES: &str = r"\Device\NamedPipe\";
+    let end = PIPES.len().min(path.len());
+    if end + 1 >= PIPES.len() && path.iter().zip(PIPES.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c))) {
+        path[end - 5..end].copy_from_slice(&b"PIPE\\".map(u16::from));
+        return Some(&path[end - 5..]);
     }
     let same = path.len() > VOLUME.len() && path.iter().zip(VOLUME.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c)));
     if !same {

@@ -3319,6 +3319,27 @@ unsafe fn shared() {
         assert!(full_name(parts, 0, |t, a| NtCreateEvent(t, EVENT_ALL, a as u64, 0, 0)) == Err(wanted));
     }
     expect!(NtOpenEvent(&mut 0, EVENT_ALL, null()), OBJECT_PATH_SYNTAX_BAD);
+    // Ordner für Namen. Was darin liegt, findet niemand mehr, sobald der Ordner zu ist.
+    let folder = named("Ordner", 0, |t, a| NtCreateDirectoryObject(t, DIRECTORY_ALL, a)).unwrap();
+    let inside = new_event(r"Ordner\Ding", 0).unwrap();
+    assert!(open_event(r"Ordner\Ding").is_ok_and(|handle| NtClose(handle) == Status::SUCCESS));
+    for wrong in [r"Ordner\", r"Ordner\\Ding", r"Ordner\Ding\mehr", r"\Ding"] {
+        assert!(new_event(wrong, 0).is_err());
+    }
+    let (mut context, mut used, mut place) = (0, 0, [0u64; 32]);
+    let place = place.as_mut_ptr().cast::<u8>();
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 1, &mut context, &mut used), SUCCESS);
+    assert!(context == 1);
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 0, &mut context, &mut used), NO_MORE_ENTRIES);
+    context = u32::MAX;
+    expect!(NtQueryDirectoryObject(folder, place, 256, 0, 0, &mut context, &mut used), NO_MORE_ENTRIES);
+    expect!(NtQueryDirectoryObject(folder, KERNEL as *mut u8, 256, 0, 1, &mut context, &mut used), ACCESS_VIOLATION);
+    expect!(NtQueryDirectoryObject(inside, place, 256, 0, 1, &mut context, &mut used), OBJECT_TYPE_MISMATCH);
+    expect!(NtQuerySymbolicLinkObject(folder, KERNEL as *mut Text, null_mut()), OBJECT_TYPE_MISMATCH);
+    expect!(NtQueryEvent(inside, 0, KERNEL as *mut u8, 8, null_mut()), ACCESS_VIOLATION);
+    expect!(NtClose(folder), SUCCESS);
+    assert!(open_event(r"Ordner\Ding") == Err(Status::OBJECT_PATH_NOT_FOUND));
+    expect!(NtClose(inside), SUCCESS);
     expect!(NtOpenEvent(&mut 0, EVENT_ALL, KERNEL as *const Attributes), ACCESS_VIOLATION);
     // Mehr Namen, als auf einmal behalten werden
     for round in 0..200u16 {
@@ -4783,6 +4804,16 @@ unsafe fn random_calls(order: u64) {
     NtCreateMutant(&mut kept[0], MUTANT_ALL, &shared_attributes, 0);
     NtCreateEvent(&mut kept[1], EVENT_ALL, &raw const event_attributes as u64, 0, 0);
     NtCreateSemaphore(&mut kept[2], SEMAPHORE_ALL, &raw const semaphore_attributes as u64, 1, 1000);
+    // Ein Ordner für Namen, darin ein Verweis. Das zweite Handle ist immer wieder ein neues.
+    let (folder_path, link_name) = (wide(r"\BaseNamedObjects\zufallsordner"), wide("verweis"));
+    let (folder_text, link_text) = (Text::new(&folder_path.0[..folder_path.1]), Text::new(&link_name.0[..link_name.1]));
+    let [mut folder_attributes, mut link_attributes] = [&folder_text, &link_text].map(|text| Attributes::new(text));
+    let (mut folders, mut links) = ([0u64; 2], [0u64; 2]);
+    (folder_attributes.flags, link_attributes.flags) = (OBJ_OPENIF, OBJ_OPENIF);
+    NtCreateDirectoryObject(&mut folders[0], DIRECTORY_ALL, &folder_attributes);
+    link_attributes.set_root(folders[0]);
+    NtCreateSymbolicLinkObject(&mut links[0], SYMBOLIC_LINK_ALL, &link_attributes, &link_text);
+    let mut link_target = Text::new(&[]);
     loop {
         // Nicht mit `pick`, das liefert oft Vielfache von 4 und träfe manche Aufrufe fast nie.
         let number = match lacking {
@@ -5060,6 +5091,19 @@ unsafe fn random_calls(order: u64) {
                     NtWaitForSingleObject(good[15], 0, &0);
                     &[good[15], result]
                 }
+                number::NtCreateDirectoryObject => &[&raw mut folders[1] as u64, DIRECTORY_ALL.into(), &raw const folder_attributes as u64],
+                number::NtOpenDirectoryObject => &[&raw mut folders[1] as u64, DIRECTORY_QUERY.into(), &raw const folder_attributes as u64],
+                number::NtQueryDirectoryObject => &[folders[flags as usize % 2], data, 256, flags / 2 % 2, 1, small, result],
+                number::NtCreateSymbolicLinkObject => &[&raw mut links[1] as u64, SYMBOLIC_LINK_ALL.into(), &raw const link_attributes as u64, &raw const folder_text as u64],
+                number::NtOpenSymbolicLinkObject => &[&raw mut links[1] as u64, SYMBOLIC_LINK_QUERY.into(), &raw const link_attributes as u64],
+                number::NtQuerySymbolicLinkObject => {
+                    (link_target.capacity, link_target.start) = (128, nt::far(data as *const u16));
+                    &[links[flags as usize % 2], &raw mut link_target as u64, result]
+                }
+                number::NtQueryEvent => &[good[0], 0, data, 8, result],
+                number::NtQuerySemaphore => &[good[5], 0, data, 8, result],
+                number::NtQueryMutant => &[good[15], 0, data, 8, result],
+                number::NtQueryTimer => &[more[10], 0, data, 16, result],
                 number::NtOpenEvent => &[at(0), all, &raw const event_attributes as u64],
                 number::NtOpenSemaphore => &[at(5), SEMAPHORE_ALL.into(), &raw const semaphore_attributes as u64],
                 number::NtCreateTimer => &[new(10), TIMER_ALL.into(), &raw const timer_attributes as u64, flags % 2],

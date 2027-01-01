@@ -29,6 +29,7 @@ mod regions;
 #[allow(clashing_extern_declarations)]
 mod lettering;
 mod rarer;
+mod native;
 #[allow(clashing_extern_declarations)]
 mod pictures;
 #[allow(clashing_extern_declarations)]
@@ -503,6 +504,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&ground::run(), include_str!("ground.txt"));
             same(&honest::run(), include_str!("honest.txt"));
             same(&rarer::run(), include_str!("rarer.txt"));
+            same(&native::run(), include_str!("native.txt"));
             same(&crowd::run(), include_str!("crowd.txt"));
             same(&codecs::run(), include_str!("codecs.txt"));
             same(&dotnet::run(), include_str!("dotnet.txt"));
@@ -542,6 +544,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "objekte-zeigen" => crate::print(objects::run()),
         "bilder-zeigen" => crate::print(pictures::run()),
         "seltenes-zeigen" => crate::print(rarer::run()),
+        "unten-zeigen" => crate::print(native::run()),
         "schrift-zeigen" => crate::print(lettering::run()),
         "bereiche-zeigen" => crate::print(regions::run()),
         "zertifikate-zeigen" => crate::print(certs::run()),

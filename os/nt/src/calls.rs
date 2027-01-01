@@ -400,6 +400,20 @@ macro_rules! calls {
             pub fn NtSetInformationJobObject(job: u64, class: u32, buffer: *const u8, length: u32) -> $crate::Status;
             pub fn NtReleaseMutant(mutant: u64, previous: *mut i32) -> $crate::Status;
             pub fn NtOpenEvent(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            /// Ordner für Namen von Objekten, unter `SHARED_NAMES`. Es gibt ihn, solange jemand ein Handle hat.
+            pub fn NtCreateDirectoryObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            pub fn NtOpenDirectoryObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            /// Je Eintrag Name und Art als UNICODE_STRING, dahinter ein leerer und dann die Texte. `context` zählt mit.
+            pub fn NtQueryDirectoryObject(folder: u64, buffer: *mut u8, length: u32, single: u8, restart: u8, context: *mut u32, needed: *mut u32) -> $crate::Status;
+            /// Ein Name, hinter dem nur ein Text steckt. Der Kernel folgt ihm nirgends.
+            pub fn NtCreateSymbolicLinkObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes, target: *const $crate::Text) -> $crate::Status;
+            pub fn NtOpenSymbolicLinkObject(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;
+            pub fn NtQuerySymbolicLinkObject(link: u64, target: *mut $crate::Text, needed: *mut u32) -> $crate::Status;
+            /// Den Stand eines Objekts, ohne zu warten. Nur Klasse 0: Art und Stand, Stand und Grenze, Stand und zwei Schalter, Restzeit und Schalter
+            pub fn NtQueryEvent(event: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQuerySemaphore(semaphore: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQueryMutant(mutant: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
+            pub fn NtQueryTimer(timer: u64, class: u32, buffer: *mut u8, length: u32, needed: *mut u32) -> $crate::Status;
             /// `kind`: 0 bleibt abgelaufen, bis ihn jemand neu stellt, 1 weckt genau einen.
             pub fn NtCreateTimer(handle: *mut u64, access: u32, attributes: *const $crate::Attributes, kind: u32) -> $crate::Status;
             pub fn NtOpenTimer(handle: *mut u64, access: u32, attributes: *const $crate::Attributes) -> $crate::Status;

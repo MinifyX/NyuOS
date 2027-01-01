@@ -92,6 +92,7 @@ statuses! {
     DATATYPE_MISALIGNMENT = 0x8000_0002, "Falsche Ausrichtung";
     BUFFER_OVERFLOW = 0x8000_0005, "es ist noch mehr da";
     NO_MORE_ENTRIES = 0x8000_001a, "keine weiteren Einträge";
+    MORE_ENTRIES = 0x0000_0105, "es gibt noch mehr Einträge";
     NO_MORE_FILES = 0x8000_0006, "keine weiteren Dateien";
     INSTANCE_NOT_AVAILABLE = 0xc000_00ab, "alle Anschlüsse der Pipe sind vergeben";
     PIPE_NOT_AVAILABLE = 0xc000_00ac, "die Pipe ist besetzt";
@@ -471,6 +472,16 @@ macro_rules! syscalls {
             212 NyuAskWindow;
             213 NyuTray;
             214 NyuConsoleKeys;
+            215 NtCreateDirectoryObject;
+            216 NtOpenDirectoryObject;
+            217 NtQueryDirectoryObject;
+            218 NtCreateSymbolicLinkObject;
+            219 NtOpenSymbolicLinkObject;
+            220 NtQuerySymbolicLinkObject;
+            221 NtQueryEvent;
+            222 NtQuerySemaphore;
+            223 NtQueryMutant;
+            224 NtQueryTimer;
         }
     };
 }
@@ -567,6 +578,10 @@ pub mod access {
     pub const SEMAPHORE_ALL: u32 = 0x1f_0003;
     pub const TIMER_MODIFY_STATE: u32 = 0x2;
     pub const TIMER_ALL: u32 = 0x1f_0003;
+    pub const DIRECTORY_QUERY: u32 = 1;
+    pub const DIRECTORY_ALL: u32 = 0xf_000f;
+    pub const SYMBOLIC_LINK_QUERY: u32 = 1;
+    pub const SYMBOLIC_LINK_ALL: u32 = 0xf_0001;
     pub const IO_COMPLETION_MODIFY_STATE: u32 = 0x2;
     pub const IO_COMPLETION_ALL: u32 = 0x1f_0003;
     pub const THREAD_QUERY_INFORMATION: u32 = 0x40;
@@ -696,6 +711,8 @@ pub const OBJ_INHERIT: u32 = 0x2;
 pub const OBJ_OPENIF: u32 = 0x80;
 /// Ordner der Namen, unter denen sich Programme Ereignisse, Semaphoren und Mutexe teilen
 pub const SHARED_NAMES: &str = r"\BaseNamedObjects\";
+/// So heißt er auch, nach der Sitzung gefragt. Es gibt nur eine.
+pub const SESSION_NAMES: [&str; 2] = [r"\Sessions\1\BaseNamedObjects\", r"\Sessions\BNOLINKS\1\"];
 /// Bibliotheken des Systems als abbildbare Dateien, auch für Programme, die in dessen Ordner nicht sehen dürfen
 pub const KNOWN_LIBRARIES: &str = "\\KnownDlls\\";
 pub const THREAD_CREATE_SUSPENDED: u32 = 1;

@@ -25,6 +25,7 @@ mod local;
 mod native_32;
 mod records;
 mod registers;
+mod rights;
 mod search;
 #[path = "../../../netz/src/sha256.rs"]
 #[allow(dead_code)]
