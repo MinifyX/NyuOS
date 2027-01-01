@@ -50,7 +50,10 @@ missing! {
     // Ereignisse zu Dateien im Fadenvorrat. Programme für .NET warten dann selbst.
     // Serielle Anschlüsse
     i32 = 0, NOT_READY => GetCommProperties(2) GetCommState(2) SetCommState(2) SetCommTimeouts(2) GetCommTimeouts(2) SetCommBreak(1) ClearCommBreak(1)
-        ClearCommError(3) PurgeComm(2) SetCommMask(2) WaitCommEvent(3) GetCommModemStatus(2) EscapeCommFunction(2);
+        TransmitCommChar(2) ClearCommError(3) PurgeComm(2) SetCommMask(2) WaitCommEvent(3) GetCommModemStatus(2) EscapeCommFunction(2);
+    // Bandlaufwerke gibt es nicht, also ist auch kein Handle eines. Der Fehler ist auch das Ergebnis.
+    u32 = 6, 6 => CreateTapePartition(4) EraseTape(3) GetTapeParameters(4) GetTapePosition(5) GetTapeStatus(1) PrepareTape(3) SetTapeParameters(3)
+        SetTapePosition(6) WriteTapemark(4);
     // Kennt FAT32 nicht.
     i32 = 0, ERROR_NOT_SUPPORTED => CreateHardLinkA(3) CreateHardLinkW(3) CreateSymbolicLinkA(3) CreateSymbolicLinkW(3)
         FindNextStreamW(2);

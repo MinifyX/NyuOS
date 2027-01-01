@@ -138,6 +138,37 @@ pub unsafe extern "system" fn PathCchAppend(path: *mut u16, room: usize, more: *
     let skipped = usize::from(!more.is_null() && matches!(slice(more), [SLASH, rest @ ..] if rest.first() != Some(&SLASH)));
     if path.is_null() { INVALID } else { PathCchCombine(path, room, path, more.wrapping_add(skipped)) }
 }
+/// Der Text, wenn er mit seiner 0 in `room` passt
+unsafe fn known<'a>(path: *mut u16, room: usize) -> Option<&'a [u16]> {
+    if path.is_null() || !(1..=MOST_ROOM).contains(&room) {
+        return None;
+    }
+    let length = (0..room).find(|&at| path.add(at).read() == 0)?;
+    Some(core::slice::from_raw_parts(path, length))
+}
+/// Nimmt die Endung weg. 1, wenn es keine gibt, und eine mit Leerzeichen ist keine.
+#[bridge::export]
+pub unsafe extern "system" fn PathCchRemoveExtension(path: *mut u16, room: usize) -> u32 {
+    let Some(text) = known(path, room) else { return INVALID };
+    match text.iter().rposition(|&c| matches!(c, SLASH | 0x2e | 0x20)).filter(|&at| text[at] == 0x2e) {
+        Some(at) => {
+            path.add(at).write(0);
+            0
+        }
+        None => 1,
+    }
+}
+/// Nimmt einen Schrägstrich am Ende weg, außer er gehört zum Laufwerk.
+#[bridge::export]
+pub unsafe extern "system" fn PathCchRemoveBackslash(path: *mut u16, room: usize) -> u32 {
+    let Some(text) = known(path, room) else { return INVALID };
+    let is_root = text.len() <= 1 || text[text.len() - 2] == 0x3a;
+    if text.last() != Some(&SLASH) || is_root {
+        return 1;
+    }
+    path.add(text.len() - 1).write(0);
+    0
+}
 /// Nimmt das letzte Stück weg. 1, wenn es nur noch den Anfang gibt.
 #[bridge::export]
 pub unsafe extern "system" fn PathCchRemoveFileSpec(path: *mut u16, room: usize) -> u32 {

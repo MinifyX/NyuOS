@@ -76,7 +76,7 @@ unsafe fn each(module: u64, path: &[Id], ansi: bool, mut work: impl FnMut(u64) -
 }
 type Types = unsafe extern "system" fn(nt::Word, nt::Word, nt::SignedWord) -> i32;
 type Names = unsafe extern "system" fn(nt::Word, nt::Word, nt::Word, nt::SignedWord) -> i32;
-type Languages = unsafe extern "system" fn(nt::Word, nt::Word, nt::Word, u16, nt::SignedWord) -> i32;
+pub type Languages = unsafe extern "system" fn(nt::Word, nt::Word, nt::Word, u16, nt::SignedWord) -> i32;
 #[bridge::export]
 pub unsafe extern "system" fn EnumResourceTypesW(module: u64, work: Types, parameter: i64) -> i32 {
     each(module, &[], false, |kind| work(module as nt::Word, kind as nt::Word, parameter as nt::SignedWord))
@@ -97,6 +97,10 @@ pub unsafe extern "system" fn EnumResourceNamesA(module: u64, kind: *const u8, w
 #[bridge::export]
 pub unsafe extern "system" fn EnumResourceLanguagesW(module: u64, kind: *const u16, name: *const u16, work: Languages,
     parameter: i64) -> i32 {
+    each_language(module, kind, name, [kind as u64, name as u64], work, parameter)
+}
+/// `own`: Art und Name so, wie das Programm sie genannt hat
+pub unsafe fn each_language(module: u64, kind: *const u16, name: *const u16, own: [u64; 2], work: Languages, parameter: i64) -> i32 {
     each(module, &[Id::from(kind), Id::from(name)], false,
-        |language| work(module as nt::Word, (kind as u64) as nt::Word, (name as u64) as nt::Word, language as u16, parameter as nt::SignedWord))
+        |language| work(module as nt::Word, own[0] as nt::Word, own[1] as nt::Word, language as u16, parameter as nt::SignedWord))
 }

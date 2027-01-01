@@ -366,7 +366,7 @@ fn calendar(land: &Land, kind: u32) -> Option<Cow<'static, str>> {
         _ => return None,
     }.into())
 }
-unsafe fn calendar_info(land: Option<Land>, calendar_id: u32, kind: u32, has_buffer: bool, size: i32, number: *mut u32) -> Result<Option<Cow<'static, str>>, u32> {
+pub unsafe fn calendar_info(land: Option<Land>, calendar_id: u32, kind: u32, has_buffer: bool, size: i32, number: *mut u32) -> Result<Option<Cow<'static, str>>, u32> {
     const AS_NUMBER: u32 = 0x2000_0000;
     let as_number = kind & AS_NUMBER != 0;
     // Von den übrigen Kalendern ist nur bekannt, bis wohin zwei Stellen für ein Jahr reichen.
@@ -418,7 +418,7 @@ pub unsafe extern "system" fn GetCalendarInfoEx(locale: *const u16, calendar: u3
     write_calendar(Land::with_name(locale), calendar, kind, buffer, size, number)
 }
 /// `plain`: so, wie es im Land üblich ist, ohne die Einstellungen des Benutzers
-fn information(land: &Land, kind: u32, plain: bool) -> Option<Cow<'static, str>> {
+pub fn information(land: &Land, kind: u32, plain: bool) -> Option<Cow<'static, str>> {
     if land.is_own && !plain {
         let twelve = twelve();
         match kind {

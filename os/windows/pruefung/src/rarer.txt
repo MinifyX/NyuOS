@@ -1,0 +1,203 @@
+Takt der Uhr: 1 156250 true
+Gruppen, Platz 0: 0 122 1 9
+Gruppen, Platz 1: 1 0 1 0
+Gruppen, Platz 4: 1 0 1 0
+Gruppe 0: 1 0 true
+  vorher 1 0
+Gruppe 1: 0 87 false
+Lieblingsprozessor: 1 0 0
+  [0, 0, 0, 0]: 1 0
+  [0, 0, 200, 0]: 0 87
+  [1, 0, 0, 0]: 0 87
+Speicher an einem Knoten: true 1
+Paket: 15700 0
+Art Programm: 1 1 0
+Art Bibliothek: 0 77 193
+Art Text: 0 77 193
+Art Befehle: 0 77 193
+Art fehlt: 0 77 2
+Sprache „de-DE“: 1
+Sprache „DE-de“: 1
+Sprache „de“: 1
+Sprache „en-US“: 1
+Sprache „xx-YY“: 1
+Sprache „“: 1
+Sprache „de-DE-1996“: 1
+Sprache „zh-Hans-CN“: 1
+Sprache „nix da“: 0
+  nichts: 0
+Sprachgruppe 1 1: 1 0
+Sprachgruppe 1 2: 1 0
+Sprachgruppe 17 2: 1 0
+Sprachgruppe 18 2: 0 0
+Sprachgruppe 0 2: 0 0
+Sprachgruppe 1 0: 1 0
+Sprachgruppe 1 3: 0 0
+System, Platz 85: 6 0 de-DE
+System, Platz 3: 0 122 de-DE
+Alle: 1 1
+Zeit „de-DE“ 0: 1 0 ["HH:mm:ss"]
+Zeit „de-DE“ 2: 1 0 ["HH:mm"]
+Zeit „de-DE“ 1: 0 1004 []
+Zeit „de-DE“ 80000000: 0 1004 []
+Datum „de-DE“ 1: 1 0 ["1 dd.MM.yyyy"]
+Datum „de-DE“ 2: 1 0 ["1 dddd, d. MMMM yyyy"]
+Datum „de-DE“ 8: 1 0 ["1 MMMM yyyy"]
+Datum „de-DE“ 80: 1 0 ["1 d. MMMM"]
+Datum „de-DE“ 80000001: 0 1004 []
+Datum „de-DE“ 3: 0 1004 []
+Datum „de-DE“ 100: 0 1004 []
+Kalender „de-DE“ 1 1: 1 0 ["1 true 1"]
+Kalender „de-DE“ 1 5: 1 0 ["1 true dd.MM.yyyy"]
+Kalender „de-DE“ 1 6: 1 0 ["1 true dddd, d. MMMM yyyy"]
+Kalender „de-DE“ 1 7: 1 0 ["1 true Montag"]
+Kalender „de-DE“ 1 15: 1 0 ["1 true Januar"]
+Kalender „de-DE“ ffffffff 1: 1 0 ["1 true 1"]
+Kalender „de-DE“ 4d 1: 0 87 []
+Kalender „de-DE“ 1 999: 0 1004 []
+Zeit „en-US“ 0: 1 0 ["h:mm:ss tt"]
+Zeit „en-US“ 2: 1 0 ["h:mm tt"]
+Zeit „en-US“ 1: 0 1004 []
+Zeit „en-US“ 80000000: 0 1004 []
+Datum „en-US“ 1: 1 0 ["1 M/d/yyyy"]
+Datum „en-US“ 2: 1 0 ["1 dddd, MMMM d, yyyy"]
+Datum „en-US“ 8: 1 0 ["1 MMMM yyyy"]
+Datum „en-US“ 80: 1 0 ["1 MMMM d"]
+Datum „en-US“ 80000001: 0 1004 []
+Datum „en-US“ 3: 0 1004 []
+Datum „en-US“ 100: 0 1004 []
+Kalender „en-US“ 1 1: 1 0 ["1 true 1"]
+Kalender „en-US“ 1 5: 1 0 ["1 true M/d/yyyy"]
+Kalender „en-US“ 1 6: 1 0 ["1 true dddd, MMMM d, yyyy"]
+Kalender „en-US“ 1 7: 1 0 ["1 true Monday"]
+Kalender „en-US“ 1 15: 1 0 ["1 true January"]
+Kalender „en-US“ ffffffff 1: 1 0 ["1 true 1"]
+Kalender „en-US“ 4d 1: 0 87 []
+Kalender „en-US“ 1 999: 0 1004 []
+Zeit „fr-FR“ 0: 1 0 ["HH:mm:ss"]
+Zeit „fr-FR“ 2: 1 0 ["HH:mm"]
+Zeit „fr-FR“ 1: 0 1004 []
+Zeit „fr-FR“ 80000000: 0 1004 []
+Datum „fr-FR“ 1: 1 0 ["1 dd/MM/yyyy"]
+Datum „fr-FR“ 2: 1 0 ["1 dddd d MMMM yyyy"]
+Datum „fr-FR“ 8: 1 0 ["1 MMMM yyyy"]
+Datum „fr-FR“ 80: 1 0 ["1 d MMMM"]
+Datum „fr-FR“ 80000001: 0 1004 []
+Datum „fr-FR“ 3: 0 1004 []
+Datum „fr-FR“ 100: 0 1004 []
+Kalender „fr-FR“ 1 1: 1 0 ["1 true 1"]
+Kalender „fr-FR“ 1 5: 1 0 ["1 true dd/MM/yyyy"]
+Kalender „fr-FR“ 1 6: 1 0 ["1 true dddd d MMMM yyyy"]
+Kalender „fr-FR“ 1 7: 1 0 ["1 true lundi"]
+Kalender „fr-FR“ 1 15: 1 0 ["1 true janvier"]
+Kalender „fr-FR“ ffffffff 1: 1 0 ["1 true 1"]
+Kalender „fr-FR“ 4d 1: 0 87 []
+Kalender „fr-FR“ 1 999: 0 1004 []
+Zeit „ja-JP“ 0: 1 0 ["H:mm:ss"]
+Zeit „ja-JP“ 2: 1 0 ["H:mm"]
+Zeit „ja-JP“ 1: 0 1004 []
+Zeit „ja-JP“ 80000000: 0 1004 []
+Datum „ja-JP“ 1: 1 0 ["1 yyyy/MM/dd"]
+Datum „ja-JP“ 2: 1 0 ["1 yyyy'年'M'月'd'日'"]
+Datum „ja-JP“ 8: 1 0 ["1 yyyy'年'M'月'"]
+Datum „ja-JP“ 80: 1 0 ["1 M月d日"]
+Datum „ja-JP“ 80000001: 0 1004 []
+Datum „ja-JP“ 3: 0 1004 []
+Datum „ja-JP“ 100: 0 1004 []
+Kalender „ja-JP“ 1 1: 1 0 ["1 true 1"]
+Kalender „ja-JP“ 1 5: 1 0 ["1 true yyyy/MM/dd"]
+Kalender „ja-JP“ 1 6: 1 0 ["1 true yyyy'年'M'月'd'日'"]
+Kalender „ja-JP“ 1 7: 1 0 ["1 true 月曜日"]
+Kalender „ja-JP“ 1 15: 1 0 ["1 true 1月"]
+Kalender „ja-JP“ ffffffff 1: 1 0 ["1 true 1"]
+Kalender „ja-JP“ 4d 1: 0 87 []
+Kalender „ja-JP“ 1 999: 0 1004 []
+Zeit „“ 0: 1 0 ["HH:mm:ss"]
+Zeit „“ 2: 1 0 ["HH:mm"]
+Zeit „“ 1: 0 1004 []
+Zeit „“ 80000000: 0 1004 []
+Datum „“ 1: 1 0 ["1 MM/dd/yyyy"]
+Datum „“ 2: 1 0 ["1 dddd, dd MMMM yyyy"]
+Datum „“ 8: 1 0 ["1 yyyy MMMM"]
+Datum „“ 80: 1 0 ["1 MMMM dd"]
+Datum „“ 80000001: 0 1004 []
+Datum „“ 3: 0 1004 []
+Datum „“ 100: 0 1004 []
+Kalender „“ 1 1: 1 0 ["1 true 1"]
+Kalender „“ 1 5: 1 0 ["1 true MM/dd/yyyy"]
+Kalender „“ 1 6: 1 0 ["1 true dddd, dd MMMM yyyy"]
+Kalender „“ 1 7: 1 0 ["1 true Monday"]
+Kalender „“ 1 15: 1 0 ["1 true January"]
+Kalender „“ ffffffff 1: 1 0 ["1 true 1"]
+Kalender „“ 4d 1: 0 87 []
+Kalender „“ 1 999: 0 1004 []
+Kalender, alt: 1 1
+„hallo“ in „Hallo Welt, hallo“: 12 0 12 12 -1 0 12 12 | 12+5 0+5 0+5 12+5 12+5 12+5 12+5 12+5 -1+0 0+5 0+5 -1+0 12+5 12+5 12+5 12+5
+„HALLO“ in „Hallo Welt, hallo“: -1 0 -1 12 -1 0 -1 12 | -1+0 0+5 0+5 -1+0 -1+0 12+5 12+5 -1+0 -1+0 0+5 0+5 -1+0 -1+0 12+5 12+5 -1+0
+„SS“ in „Straße“: -1 -1 -1 -1 -1 -1 -1 -1 | -1+0 4+1 4+1 -1+0 -1+0 4+1 4+1 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0
+„arg“ in „Ärger“: -1 -1 -1 -1 -1 -1 -1 -1 | -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0
+„“ in „abc“: 0 0 3 3 0 0 3 3 | 0+0 0+0 0+0 0+0 3+0 3+0 3+0 3+0 0+0 0+0 0+0 0+0 3+0 3+0 3+0 3+0
+„a“ in „“: -1 -1 -1 -1 -1 -1 -1 -1 | -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0
+„abc“ in „abcabc“: 0 0 3 3 0 0 3 3 | 0+3 0+3 0+3 0+3 3+3 3+3 3+3 3+3 0+3 0+3 0+3 0+3 3+3 3+3 3+3 3+3
+„ab“ in „a-b“: -1 -1 -1 -1 -1 -1 -1 -1 | -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0
+„öß“ in „Größe“: 2 2 2 2 -1 -1 -1 -1 | 2+2 2+2 2+2 2+2 2+2 2+2 2+2 2+2 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0 -1+0
+Suche 0: 0 0
+Suche 1: -1 1004
+Suche 400000: -1 87
+Adresse „bücher.de“: 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“
+Adresse „www.nyuos.de“: 13 0 „www.nyuos.de“ 13 0 „www.nyuos.de“ 13 0 „www.nyuos.de“
+Adresse „BÜCHER.De“: 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“
+Adresse „mañana.com“: 18 0 „xn--maana-pta.com“ 18 0 „xn--maana-pta.com“ 18 0 „xn--maana-pta.com“
+Adresse „你好.example“: 19 0 „xn--6qq79v.example“ 19 0 „xn--6qq79v.example“ 19 0 „xn--6qq79v.example“
+Adresse „ü“: 8 0 „xn--tda“ 8 0 „xn--tda“ 8 0 „xn--tda“
+Adresse „a..b“: 0 123 „“ 0 123 „“ 0 123 „“
+Adresse „“: 0 123 „“ 0 123 „“ 0 123 „“
+Adresse „.de“: 0 123 „“ 0 123 „“ 0 123 „“
+Adresse „-a.de“: 6 0 „-a.de“ 6 0 „-a.de“ 0 123 „“
+Adresse „straße.de“: 11 0 „strasse.de“ 11 0 „strasse.de“ 11 0 „strasse.de“
+Adresse „a b.de“: 7 0 „a b.de“ 7 0 „a b.de“ 0 123 „“
+Adresse „xn--bcher-kva.de“: 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“ 17 0 „xn--bcher-kva.de“
+Adresse „faß.ελ“: 14 0 „fass.xn--qxam“ 14 0 „fass.xn--qxam“ 14 0 „fass.xn--qxam“
+Adresse „über。de“: 15 0 „xn--ber-goa.de“ 15 0 „xn--ber-goa.de“ 15 0 „xn--ber-goa.de“
+Adresse „b_c.de“: 7 0 „b_c.de“ 7 0 „b_c.de“ 0 123 „“
+Zurück „xn--bcher-kva.de“: 10 0 „bücher.de“
+Zurück „XN--BCHER-KVA.de“: 10 0 „bücher.de“
+Zurück „xn--6qq79v.example“: 11 0 „你好.example“
+Zurück „nyuos.de“: 9 0 „nyuos.de“
+Zurück „xn--“: 0 123 „“
+Zurück „xn--ü.de“: 0 123 „“
+Zurück „xn--a-.de“: 0 123 „“
+Zurück „Xn--tda“: 2 0 „ü“
+Platz: 16 0 122
+Pfad „“: 1 „“ 1 „“ 1 „“ 1 „“
+Pfad „a“: 1 „a“ 1 „a“ 1 „a“ 1 „a“
+Pfad „a.txt“: 0 „a“ 1 „a.txt“ 80070057 „a.txt“ 80070057 „a.txt“
+Pfad „a.b.txt“: 0 „a.b“ 1 „a.b.txt“ 80070057 „a.b.txt“ 80070057 „a.b.txt“
+Pfad „C:\a.b\c“: 1 „C:\a.b\c“ 1 „C:\a.b\c“ 80070057 „C:\a.b\c“ 80070057 „C:\a.b\c“
+Pfad „C:\a\“: 1 „C:\a\“ 0 „C:\a“ 80070057 „C:\a\“ 80070057 „C:\a\“
+Pfad „C:\“: 1 „C:\“ 1 „C:\“ 80070057 „C:\“ 80070057 „C:\“
+Pfad „\“: 1 „\“ 1 „\“ 1 „\“ 1 „\“
+Pfad „a\“: 1 „a\“ 0 „a“ 80070057 „a\“ 80070057 „a\“
+Pfad „\\r\f\“: 1 „\\r\f\“ 0 „\\r\f“ 80070057 „\\r\f\“ 80070057 „\\r\f\“
+Pfad „a.“: 0 „a“ 1 „a.“ 80070057 „a.“ 80070057 „a.“
+Pfad „.a“: 0 „“ 1 „.a“ 80070057 „.a“ 80070057 „.a“
+Pfad „C:\x\a.b c“: 1 „C:\x\a.b c“ 1 „C:\x\a.b c“ 80070057 „C:\x\a.b c“ 80070057 „C:\x\a.b c“
+Pfad „\\?\C:\“: 1 „\\?\C:\“ 1 „\\?\C:\“ 80070057 „\\?\C:\“ 80070057 „\\?\C:\“
+Pfad „a\\“: 1 „a\\“ 0 „a\“ 80070057 „a\\“ 80070057 „a\\“
+Name „main“ 100: 4 „main“
+Name „main“ 3: 1 „m“
+Name „_plain@8“ 100: 8 „_plain@8“
+Name „“ 100: 4 „ ?? “
+Liste der Bibliotheken: true true
+Liste ohne Inhalt: true 0
+Kennung „6b29fc40-ca47-1067-b31d-00dd010662da“: 0 [40, fc, 29, 6b, 47, ca, 67, 10, b3, 1d, 0, dd, 1, 6, 62, da]
+Kennung „6B29FC40-CA47-1067-B31D-00DD010662DA“: 0 [40, fc, 29, 6b, 47, ca, 67, 10, b3, 1d, 0, dd, 1, 6, 62, da]
+Kennung „{6b29fc40-ca47-1067-b31d-00dd010662da}“: 1705 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Kennung „nein“: 1705 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Fenster ohne Rahmen: 1 true true 84000000 80 0 true true
+  Titel: 9 „Ein Titel“ 3
+Fenster mit Rahmen: 1 true true 4cf0000 180 0 true true
+  Titel: 9 „Ein Titel“ 3
+Fenster dünner Rand: 1 true true 84800000 80 0 true true
+  Titel: 9 „Ein Titel“ 3
+Kein Fenster: 0 1400
