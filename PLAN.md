@@ -304,6 +304,28 @@ Nebenbei, jeweils beim Programm, das es braucht: die restlichen Attrappen, Einga
 - **Ehrlich bleiben:** Die Übersetzungen macht zuerst eine KI. Das steht dabei, bis jemand sie gelesen hat, der die Sprache spricht. Fehler nimmt ideas@nyuos.de an.
 
 
+**Wallpapers you can take with you (Mini, 1 January 2027).** Mini: „wär es eigentlich möglich seine wallpaper engine sachen direkt auf NyuOS als wallpaper zu importieren?“ and „Außerdem kann man seine wallpaper creations aktuell noch nicht exportieren und wieder importieren“.
+
+| No. | Step | What it needs |
+|---|---|---|
+| WP1 | Export your own wallpaper with its painted effects as one file and import it again, for desktop and lock screen | comes first, it depends on nothing |
+| WP2 | Import videos from Wallpaper Engine | H.264 (L4) for most of them. The video pauses while a window covers it, in games and on battery |
+| WP3 | Import scenes: unpack `scene.pkg`, convert `.tex`, then layers, movement, particles and effects | the format is not documented. [RePKG](https://github.com/notscuffed/repkg) (MIT) shows how to unpack it. Scenes need a graphics card (L8) to run smoothly |
+| WP4 | Import web wallpapers | a browser engine in the background, in a sandbox and without network access unless you allow it |
+
+- **Wallpapers that are programs are left out.** They would run foreign code all the time just to show a picture. Mini agrees
+- **You need your own copy of Wallpaper Engine.** Many wallpapers use files that only come with it. NyuOS reads them from your installation and never ships them
+- **No code from [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine):** it is GPL 3, NyuOS stays "GPL 2 or later"
+- **An imported file is foreign data.** Sizes and counts are checked before anything is used, and a broken file changes nothing
+- **Importing is for yourself.** Publishing someone else's wallpaper again may need their permission, and the export says so
+
+**Learning from similar projects (Mini, 1 January 2027: „gibts eigentlich auch aktuell ähnliche projekte wie nyuos? Können wir von denen etwas lernen?“).** So far this is based on reports, nothing was tried.
+
+- **Lavapipe** (part of Mesa) is Vulkan without a graphics card, and [Redox OS already runs it](https://phoronix.com/news/redox-os-february). Together with DXVK it could bring Direct3D 9 and 11 to PCs and virtual machines without a usable card. To be tried before L5 is built by hand: does it run here, how fast is it, how large is it, and what do the licenses ask for
+- **[LiberNT](https://phoronix.com/news/LiberNT)**, a fork of ReactOS, aims at Windows 11 programs like we do. Compare its list of working programs with ours
+- **[nanokrnl](https://msuiche.com/posts/nanokrnl-windows-console-tools/index.md)** boots in a browser tab. A NyuOS to try out on nyuos.de would be a strong demo. Later, and only if it is fast enough
+- **ReactOS and Wine** stay our yardstick through their tests. **[Asterinas](https://phoronix.com/news/Asterinas-0.19-Released)** keeps the unsafe part of its kernel small, which is worth a look for step 8.1
+
 **Das Repo wird englisch (Mini, 1.1.2027: „Das repo sollte am besten auf englisch sein“).** So finden sich mehr Leute zurecht, die mithelfen wollen.
 
 | No. | Step | Status |
