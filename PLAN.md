@@ -1091,6 +1091,12 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
   - **Pictures** on top of each other with a slider or the differences colored, **other files** byte by byte, Word, Excel and PDF by their text
   - Color is never the only sign. Large files stay fluent. Foreign files are read by a process without rights
   - Steps: **CF1** clickable mockup · **CF2** text and folders · **CF3** pictures, bytes, three files · **CF4** documents. `fc` and `comp` in the console use the same core
+- **Earlier versions of a file (Mini, 2 January 2027: „frühere Versionen von Dateien sehen [...] und wiederherstellen“, „mit dem Backup-Feature connecten“):** right click, "Frühere Versionen", for files and folders, also for something deleted through its folder. Not built yet.
+  - **One list from all sources,** each with its sign: states that NyuOS keeps on the PC by itself (snapshots, needs Btrfs from 8.2b), every backup that can be reached (section "Sicherung", Z1) and the versions of a NAS, if it offers them. A backup that is not connected right now is named, not left out
+  - **Look before taking back:** preview of the old state, and "Vergleichen" shows what has changed (see above). Then put it back, save it beside the present one or only take single places. The present state is kept as a version first, so putting back can be undone too
+  - **By itself and without filling the disk:** unchanged states are not listed twice, old ones thin out (each hour for a day, each day for a month, then weekly), a limit for the space and the newest state of a file always stays. Single folders can be left out, and a file can be forgotten in all local states
+  - For Windows programs the tab "Vorgängerversionen" and the paths `@GMT-…` work with the same states
+  - Steps: **FV1** clickable mockup · **FV2** list and putting back from backups, together with Z1 · **FV3** local states with Btrfs · **FV4** NAS
 - **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
 - **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
 - **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
