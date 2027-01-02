@@ -1252,7 +1252,11 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - Einbinden nur für jetzt oder dauerhaft.
   - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
-  - **Confirmed by Mini on 2 January 2027.** Part of every NyuOS, no extra client needed. Nothing is built, until now it had no step of its own. Steps VP1 to VP5:
+  - **Confirmed by Mini on 2 January 2027.** No client of another maker needed. Nothing is built, until now it had no step of its own. Steps VP1 to VP5:
+  - **An extra, not there from the start (Mini, 2 January 2027):** one switch under "Zusatzfunktionen", and a choice in the setup, so that it also comes from the stick without internet. Inside it WireGuard, IPsec and OpenVPN can each be left out or removed later. Whoever needs none of it removes VPN completely: then there is no page, no tile, no service and no network card for it
+    - **Easy to find:** the search knows it by "VPN", "WireGuard", "OpenVPN" and "IPsec" and offers to install it. Opening a `.conf` or `.ovpn` file does too, and then only installs the kind this file needs
+    - **Removing** asks what shall happen to saved connections: keep them for later, encrypted, or delete them with their keys. A kind that is in use by a connection says which one
+    - The way through the kernel (VP2) stays small and lies still without an installed kind
   - **Add a connection:** open or drop a file (`.conf` of WireGuard, `.ovpn`), scan a WireGuard code with the camera, or type it in. Keys and passwords are stored encrypted for your account and never shown in full again
   - **In the control center (Mini, 2 January 2027):** the circle of the tile switches the last VPN on and off. The arrow opens the list, where you pick which one to connect to, and below it how much goes through: **everything** (full tunnel) or **only its networks** (split tunnel), for each connection, without opening the settings. It is remembered and can be changed while connected. If the server or the company sets it, the choice is locked and says why
   - **Use it:** switch in the control center and in "Netzwerk", with a sign in the bar while it is on. By itself in chosen or unknown WLANs, if wanted
