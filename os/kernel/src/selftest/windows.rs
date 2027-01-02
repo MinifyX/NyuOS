@@ -214,6 +214,9 @@ pub fn foreign_more() {
     run("pruefung", "json", 0);
     run("pruefung", "gehalten", 0);
     run("pruefung", "paketliste", 0);
+    let clean = crate::shell::pins::prepare_app();
+    run("pruefung", "angeheftet", 0);
+    clean();
     run("pruefung", "schreibweise", 0);
     run("pruefung", "menuetasten", 0);
     run("pruefung", "tiefe", 0);

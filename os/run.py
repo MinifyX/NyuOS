@@ -47,7 +47,7 @@ TESTS = {
     "normal-2": [OK, "Tastatur: bereit", "Maus: bereit", *LATER],
     # Startmenü und Kalender in Bewegung und das Dock. Das kostet Sekunden, darum nur hier.
     "leiste": [OK, "Test Bewegungen: OK", "Test Dock: OK", "Test Glas: OK", "Test Mitteilungen: OK", "Test Startmenü: OK"],
-    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
+    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Anheften: OK", "Test Kontrollzentrum: OK"],
     # Der Übergang vom Sperrbild zum Schreibtisch, jede Art, auch auf drei Bildschirmen
     "entsperren": [OK, "Test Entsperren: OK"],
     # Mit simulierter Zeit: Windows weckt QEMU sonst oft nur alle 15,6 ms.
@@ -569,6 +569,8 @@ def build(selftest=False, measure=False):
         for name, value in WINDOWS.items():
             value = struct.pack("<II", 4, value) if isinstance(value, int) else struct.pack("<I", 1) + f"{value}\0".encode("utf-16-le")
             files[f"Windows/Registry/Software/{view}Microsoft/Windows NT/CurrentVersion/={name}"] = value
+        # Firefox builds a token out of this before it asks to be pinned to the taskbar. NyuOS needs no token, so the value is our own and nobody checks it.
+        files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/AppModel/LimitedAccessFeatures/com.microsoft.windows.taskbar.pin/="] = struct.pack("<I", 1) + "NyuOS\0".encode("utf-16-le")
     if not selftest:
         # Eigene Programme zum Ausprobieren, liegen nicht im Repo.
         own = ROOT / "eigene"

@@ -52,6 +52,10 @@ fn built_in(name: &str) -> Option<u64> {
         "Windows.Foundation.PropertyValue" => Some(values::factory()),
         "Windows.Management.Deployment.PackageManager" => Some(parcels::factory()),
         "Windows.System.Threading.ThreadPool" => Some(later::factory()),
+        "Windows.UI.Shell.TaskbarManager" => Some(pinned::managers()),
+        "Windows.ApplicationModel.Package" => Some(pinned::packages()),
+        "Windows.ApplicationModel.LimitedAccessFeatures" => Some(pinned::features()),
+        "Windows.Storage.UserDataPaths" => Some(pinned::paths()),
         _ => name.strip_prefix("Windows.Data.Json.").and_then(json::factory),
     }
 }

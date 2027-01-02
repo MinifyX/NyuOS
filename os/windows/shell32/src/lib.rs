@@ -5,6 +5,7 @@
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 extern crate alloc;
 
+mod apps;
 mod defaults;
 mod files;
 mod formats;
@@ -526,7 +527,7 @@ pub unsafe extern "system" fn SHSetKnownFolderPath(kind: *const com::Guid, flags
     }
 }
 
-/// Unter welchem Namen die Fenster dieses Programms zusammengehören. Unsere Taskleiste ordnet nach Programmen, gemerkt wird er trotzdem.
+/// Unter welchem Namen die Fenster dieses Programms zusammengehören. Unsere Taskleiste ordnet nach Programmen. Ist es dort angeheftet, steht er in seiner Verknüpfung.
 static OWN_NAME: client::Mutex<Vec<u16>> = client::Mutex::new(Vec::new());
 #[bridge::export]
 pub unsafe extern "system" fn SetCurrentProcessExplicitAppUserModelID(name: *const u16) -> u32 {
@@ -534,6 +535,8 @@ pub unsafe extern "system" fn SetCurrentProcessExplicitAppUserModelID(name: *con
         return INVALID as u32;
     }
     *OWN_NAME.lock() = slice(name).to_vec();
+    // In a sandbox this fails, and nobody pins from there.
+    client::ntdll::NyuTray(nt::notify::TRAY_NAME, 0, 0, 0, 0, core::ptr::null(), &nt::Text::new(slice(name)), core::ptr::null_mut());
     0
 }
 #[bridge::export]

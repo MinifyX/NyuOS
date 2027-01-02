@@ -124,6 +124,7 @@ pub struct Row {
     icons: BTreeMap<String, Option<Surface>>,
     console: Option<Surface>,
     bin: Option<Surface>,
+    pub pins: pins::Pins,
 }
 impl Row {
     /// Bei anderer Farbe entstehen sie neu.
@@ -207,7 +208,7 @@ impl Desktop {
     fn things(&self) -> Vec<Cell> {
         let cell = |thing, line, windows| Cell { thing, line, part: 256, windows, from: 0, to: 0 };
         let mut cells = vec![cell(Thing::Start, false, Vec::new()), cell(Thing::Search, false, Vec::new())];
-        cells.extend([start::FILES, "", start::SETTINGS, start::MONITOR].map(|path| cell(Thing::Program(path.into()), false, Vec::new())));
+        cells.extend(self.pinned_row().into_iter().map(|(path, part, _)| Cell { part, ..cell(Thing::Program(path), false, Vec::new()) }));
         let mut listed = self.listed();
         for &id in &listed {
             let path = self.find(id).map(path_of).unwrap_or_default();
@@ -410,6 +411,28 @@ impl Desktop {
             _ => {}
         }
     }
+    /// Path of the program in this cell
+    pub fn dock_program(&self, i: usize) -> Option<String> {
+        match self.things().into_iter().nth(i)?.thing {
+            Thing::Program(path) => Some(path),
+            _ => None,
+        }
+    }
+    /// The programs in their order, as the mouse would hit them
+    pub fn dock_programs(&self) -> impl Iterator<Item = Hit> {
+        self.things().into_iter().enumerate().filter(|(_, cell)| matches!(cell.thing, Thing::Program(_))).map(|(i, cell)| cell.windows.first().map_or(Hit::Dock(i as u8), |&id| Hit::Taskbar(id)))
+    }
+    /// Each program with the place of its icon while nothing is grown, along the bar in 1/256 points
+    pub fn dock_spans(&self, at: usize) -> Vec<(String, i32, i32)> {
+        self.plan_with(at, Zoom::default()).cells.into_iter().filter_map(|cell| match cell.thing {
+            Thing::Program(path) => Some((path, cell.from, cell.to)),
+            _ => None,
+        }).collect()
+    }
+    /// An icon can be hit this far beside it.
+    pub fn dock_grip(&self) -> i32 {
+        if self.has_dock() { GAP / 2 } else { 2 }
+    }
     /// Fenster des Programms, zu dem dieses gehört
     pub fn group_of(&self, id: u32) -> Vec<u32> {
         self.things().into_iter().map(|cell| cell.windows).find(|all| all.contains(&id)).unwrap_or_default()
@@ -452,7 +475,7 @@ impl Desktop {
 
     /// Name und Platz des Schilds zum Symbol unter dem Zeiger
     pub fn dock_label(&self) -> Option<(Rect, String)> {
-        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.start.open && matches!(self.under, Hit::Start | Hit::Search | Hit::Taskbar(_) | Hit::Dock(_)))?;
+        let at = self.screen_at(self.pointer).filter(|_| self.popup.is_none() && !self.moves_pin() && !self.start.open && matches!(self.under, Hit::Start | Hit::Search | Hit::Taskbar(_) | Hit::Dock(_)))?;
         let plan = self.plan(at);
         let cell = &plan.cells[self.cell_at(at, &plan, self.pointer)?];
         let name = match &cell.thing {
@@ -478,7 +501,7 @@ impl Desktop {
         for at in 0..self.count_screens() {
             let zoom = self.row.zooms[at];
             let plan = self.plan(at);
-            let wants = self.row.set.has(DOCK_ZOOMS) && self.lock.is_none() && self.ask.is_none() && self.popup.is_none()
+            let wants = self.row.set.has(DOCK_ZOOMS) && !self.moves_pin() && self.lock.is_none() && self.ask.is_none() && self.popup.is_none()
                 && self.screen_at(self.pointer) == Some(at) && self.is_on_dock(at, &plan, self.pointer);
             let mut new = Zoom { wants, ..zoom };
             if wants {
@@ -731,9 +754,13 @@ impl Desktop {
         let thick = self.dock_thick() * 256;
         let pane = self.spot(at, plan.pane, (0, thick));
         self.bar_face_into(canvas, at, 0, near(pane), 56);
-        for (i, cell) in plan.cells.iter().enumerate() {
+        // What is being dragged lies above everything else.
+        let (shifts, mut cells) = (self.shifts(), plan.cells);
+        let is_held = |cell: &Cell| matches!(&cell.thing, Thing::Program(path) if shifts.is_held(path));
+        for i in 0..cells.len() {
+            let before = if i == 0 { 0 } else { cells[i - 1].to };
+            let cell = &cells[i];
             if cell.line {
-                let before = plan.cells[i - 1].to;
                 // 13 Punkte hinter dem Symbol davor, 14 vor dem nächsten
                 let x = before + (cell.from - before) * 13 / 27;
                 let mut line = self.real_spot(self.spot(at, (x, x + 256), (12 * 256, thick - 12 * 256)));
@@ -741,6 +768,12 @@ impl Desktop {
                 if look.is_upright() { line.bottom = line.top + wide } else { line.right = line.left + wide }
                 plate(&mut canvas.real(), &line, 0, inks.line);
             }
+        }
+        for cell in &mut cells {
+            let shift = if let Thing::Program(path) = &cell.thing { shifts.of_program(path) } else { 0 };
+            (cell.from, cell.to) = (cell.from + shift, cell.to + shift);
+        }
+        for cell in cells.iter().filter(|cell| !is_held(cell)).chain(cells.iter().filter(|cell| is_held(cell))) {
             let ([up, aside], busy) = if let Thing::Program(path) = &cell.thing { self.launch_pose(path) } else { Default::default() };
             let [left, top, right, bottom] = self.icon_spot(at, cell, up);
             let (x, y) = if look.is_upright() { (0, aside) } else { (aside, 0) };

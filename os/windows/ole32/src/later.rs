@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Arbeit im Hintergrund (`Windows.System.Threading.ThreadPool`) und das Versprechen darauf (`IAsyncAction`): Man kann nachsehen, ob
-//! sie fertig ist, sich Bescheid geben lassen und sie abbrechen.
+//! sie fertig ist, sich Bescheid geben lassen und sie abbrechen. Mit `ask` beantwortet so auch NyuOS selbst eine Frage.
 use crate::{classes::{CoInitializeEx, CoUninitialize}, object::{hold, inspectable, keep, leave, owner, Class, Face, Head, SOURCE_TABLE, WEAK_SOURCE}, *};
 use alloc::boxed::Box;
 use client::Mutex;
@@ -16,6 +16,8 @@ extern "system" {
 const FACTORY: Guid = guid(0x35, 0, 0, SYSTEM);
 const POOL: Guid = guid(0xb6bf_67dd, 0x84bd, 0x44f8, [0xac, 0x1c, 0x93, 0xeb, 0xcb, 0x9d, 0xba, 0x91]);
 const ACTION: Guid = guid(0x5a64_8006, 0x843a, 0x4da9, [0x86, 0x5b, 0x9d, 0x26, 0xe5, 0xdf, 0xad, 0x7b]);
+/// `IAsyncOperation<bool>`
+const QUESTION: Guid = guid(0xcdb5_efb3, 0x5788, 0x509d, [0x9b, 0xe1, 0x71, 0xcc, 0xb8, 0xa3, 0x36, 0x2a]);
 const INFO: Guid = guid(0x36, 0, 0, SYSTEM);
 const BAD_CHANGE: u32 = 0x8000_000d; // E_ILLEGAL_STATE_CHANGE
 const BAD_CALL: u32 = 0x8000_000e; // E_ILLEGAL_METHOD_CALL
@@ -46,21 +48,31 @@ struct Progress {
     /// Wer Bescheid bekommen will. Das geht nur einmal.
     handler: Option<u64>,
     closed: bool,
+    /// Only for a question: the answer
+    yes: bool,
+}
+enum Work {
+    /// Belongs to the program.
+    Program(u64),
+    Question(fn() -> Result<bool, u32>),
 }
 #[repr(C)]
 struct Action {
     head: Head,
     number: u32,
-    /// Die Arbeit selbst, sie gehört dem Programm.
-    work: u64,
+    work: Work,
     progress: Mutex<Progress>,
 }
 static ACTION_TABLE: Table<9> = inspectable!(set_handler, get_handler, results);
+static QUESTION_TABLE: Table<9> = inspectable!(set_handler, get_handler, answered);
 static INFO_TABLE: Table<11> = inspectable!(number, state, error, cancel, close);
 static ACTION_CLASS: Class = Class { name: "Windows.Foundation.IAsyncAction", kinds: &[(ACTION, 0), (WEAK_SOURCE, 2), (INFO, 1)], modern: true, free };
+static QUESTION_CLASS: Class = Class { name: "Windows.Foundation.IAsyncOperation`1<Boolean>", kinds: &[(QUESTION, 0), (WEAK_SOURCE, 2), (INFO, 1)], modern: true, free };
 unsafe fn free(head: *mut Head) {
     let action = Box::from_raw(head.cast::<Action>());
-    release(action.work);
+    if let Work::Program(work) = action.work {
+        release(work);
+    }
     let handler = action.progress.lock().handler;
     release(handler.unwrap_or(0));
 }
@@ -71,13 +83,16 @@ unsafe extern "system" fn run(_instance: *mut u8, context: nt::Word) {
     let face = context as usize as *const Face;
     let action = &*owner::<Action>(face);
     let joined = CoInitializeEx(0, 0);
-    let answer = bridge::call!(address(action.work, 3); unsafe extern "system" fn(u64, u64) -> u32; action.work, face as u64);
+    let (answer, yes) = match action.work {
+        Work::Program(work) => (bridge::call!(address(work, 3); unsafe extern "system" fn(u64, u64) -> u32; work, face as u64), false),
+        Work::Question(ask) => ask().map_or_else(|error| (error, false), |yes| (OK, yes)),
+    };
     let (handler, state) = {
         let mut progress = action.progress.lock();
         if progress.state == State::Started {
             progress.state = if (answer as i32) < 0 { State::Failed(answer) } else { State::Done };
         }
-        progress.over = true;
+        (progress.over, progress.yes) = (true, yes);
         (progress.handler, progress.state)
     };
     if let Some(handler) = handler.filter(|&handler| handler != 0) {
@@ -131,6 +146,16 @@ unsafe extern "system" fn results(this: *const Face) -> u32 {
         State::Done => OK,
         State::Failed(error) => error,
     }
+}
+unsafe extern "system" fn answered(this: *const Face, result: *mut u8) -> u32 {
+    if result.is_null() {
+        return NULL_POINTER;
+    }
+    let status = results(this);
+    if status == OK {
+        result.write((*owner::<Action>(this)).progress.lock().yes.into());
+    }
+    status
 }
 unsafe extern "system" fn number(this: *const Face, result: *mut u32) -> u32 {
     answer(this, result, |action, _| action.number)
@@ -202,7 +227,6 @@ unsafe extern "system" fn start_with_priority(this: *const Face, work: u64, prio
 }
 #[bridge::callback]
 unsafe extern "system" fn start_with_options(_this: *const Face, work: u64, priority: i32, options: u32, result: *mut u64) -> u32 {
-    static NEXT: AtomicU32 = AtomicU32::new(1);
     if result.is_null() {
         return NULL_POINTER;
     }
@@ -212,8 +236,28 @@ unsafe extern "system" fn start_with_options(_this: *const Face, work: u64, prio
     }
     result.write(0);
     com::hold(work);
-    let head = Head::new(&ACTION_CLASS, [(&raw const ACTION_TABLE).cast(), (&raw const INFO_TABLE).cast(), (&raw const SOURCE_TABLE).cast()]);
-    let progress = Mutex::new(Progress { state: State::Started, over: false, handler: None, closed: false });
+    match begin(&ACTION_CLASS, (&raw const ACTION_TABLE).cast(), Work::Program(work)) {
+        Ok(face) => result.write(face),
+        Err(error) => return error,
+    }
+    OK
+}
+/// Lets a thread find out the answer. The program gets an `IAsyncOperation<bool>` for it.
+pub unsafe fn ask(question: fn() -> Result<bool, u32>, result: *mut nt::Word) -> u32 {
+    if result.is_null() {
+        return NULL_POINTER;
+    }
+    result.write(0);
+    match begin(&QUESTION_CLASS, (&raw const QUESTION_TABLE).cast(), Work::Question(question)) {
+        Ok(face) => result.write(face as nt::Word),
+        Err(error) => return error,
+    }
+    OK
+}
+unsafe fn begin(class: &'static Class, table: *const (), work: Work) -> Result<u64, u32> {
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    let head = Head::new(class, [table, (&raw const INFO_TABLE).cast(), (&raw const SOURCE_TABLE).cast()]);
+    let progress = Mutex::new(Progress { state: State::Started, over: false, handler: None, closed: false, yes: false });
     let action = Box::leak(Box::new(Action { head, number: NEXT.fetch_add(1, SeqCst), work, progress }));
     let face = action.head.face(0);
     // Einmal für den Aufrufer, einmal für den Thread
@@ -221,8 +265,7 @@ unsafe extern "system" fn start_with_options(_this: *const Face, work: u64, prio
     if TrySubmitThreadpoolCallback(run as *const (), face, 0) == 0 {
         leave(face as *const Face);
         leave(face as *const Face);
-        return 0x8007_0000 | client::last_error() & 0xffff;
+        return Err(0x8007_0000 | client::last_error() & 0xffff);
     }
-    result.write(face);
-    OK
+    Ok(face)
 }

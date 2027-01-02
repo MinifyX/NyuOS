@@ -8,6 +8,7 @@ use nt::Status;
 
 pub mod files;
 pub mod memory;
+pub mod pins;
 mod run;
 mod search;
 mod sight;
@@ -213,6 +214,10 @@ pub fn forget(id: u32) {
     memory::keep_news(id);
 }
 
+/// Ordner mit den Startmenüs, dieselben nennt `shell32` den Installationsprogrammen.
+fn menus(user: &accounts::User) -> [String; 2] {
+    [r"C:\ProgramData\Startmenü".into(), format!(r"{}\AppData\Roaming\Startmenü", user.home())]
+}
 /// Arbeitet für das Startmenü: sucht Programme und startet, was gewählt wurde.
 fn serve() {
     #[cfg(not(feature = "selftest"))]
@@ -291,9 +296,8 @@ fn serve() {
         memory::keep_sound(&user, &token);
         memory::keep_clock(&user, &token);
         memory::keep_news(user.id);
-        // Dieselben Ordner nennt `shell32` den Installationsprogrammen.
-        let menus = [r"C:\ProgramData\Startmenü".into(), format!(r"{}\AppData\Roaming\Startmenü", user.home())];
-        desktop::start::set_programs(user.id, files::programs(&accounts::all_programs(), &menus, &token), recent);
+        desktop::start::set_programs(user.id, files::programs(&accounts::all_programs(), &menus(&user), &token), recent);
+        pins::keep(&user, &token);
         #[cfg(not(feature = "selftest"))]
         if desktop::lock::is_open() && !power::is_ending() {
             keep_desktop();
@@ -308,6 +312,7 @@ fn serve() {
             memory::save_care(user.id, false);
             memory::keep_news(user.id);
             memory::heed_switch(&user, &token);
+            pins::keep(&user, &token);
             // Im Selbsttest käme die Warnung sonst dazwischen.
             if !cfg!(feature = "selftest") && desktop::lock::is_open() && !power::is_ending() {
                 space::look(&user, &token);
@@ -327,6 +332,7 @@ pub fn test() {
 pub fn test_disk() {
     files::test_disk();
     memory::test_disk();
+    pins::test_disk();
     search::test_disk();
     run::test_disk();
     sight::test_disk();

@@ -1453,6 +1453,16 @@ impl Call<'_> {
                     TRAY_DROP if desktop::tray::drop_icon(own, window, id) => {}
                     TRAY_FOCUS if desktop::tray::focus(own) => {}
                     TRAY_PLACE => write(place, desktop::tray::place(own, window, id).ok_or(Status::NOT_FOUND)?)?,
+                    TRAY_PINNED => {
+                        let [pinned, allowed] = desktop::pins::look_up(self.process());
+                        write(place, [i32::from(pinned), i32::from(allowed), 0, 0])?;
+                    }
+                    TRAY_PIN => {
+                        // First the address, the answer would be lost otherwise.
+                        write(place, [0i32; 4])?;
+                        write(place, [i32::from(desktop::pins::ask(self.process())?), 0, 0, 0])?;
+                    }
+                    TRAY_NAME => desktop::pins::name(self.process(), read_title(tip)?)?,
                     TRAY_DROP | TRAY_FOCUS => return Err(Status::NOT_FOUND),
                     _ => return Err(Status::INVALID_PARAMETER),
                 }

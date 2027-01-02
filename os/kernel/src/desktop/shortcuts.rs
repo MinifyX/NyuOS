@@ -427,10 +427,10 @@ impl Desktop {
                 let all: Vec<u32> = self.windows.iter().filter(|w| w.is_shown() && w.has(bit) && !w.is_backdrop() && w.process() == program).map(|w| w.id).collect();
                 all.into_iter().for_each(|id| if act == Act::Quit { self.close(id) } else { self.minimize(id) });
             }
-            Act::Window(at) => if let Some((id, _)) = self.slots().1.into_iter().nth(at.into()) {
+            Act::Window(at) => if let Some(hit) = self.nth_slot(at.into()) {
                 self.close_popup();
                 self.close_start();
-                self.press_slot(id);
+                self.use_slot(hit);
             },
             // Gibt es nur in der Konsole, siehe `tab_key`, oder in einem Programm.
             _ => {}

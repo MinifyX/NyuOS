@@ -249,6 +249,10 @@ impl Desktop {
             self.damage_pills();
             return self.look();
         }
+        if self.pills.all[at].notice.unpins() {
+            self.drop_pills(|notice| notice.entry == entry, Event::Late, true);
+            return self.answer_unpinned(part);
+        }
         // Es klingelt weiter, bis jemand darauf antwortet, hier oder im Programm.
         if part == Part::Body && self.pills.all[at].notice.rings() {
             return start::choose_path(start::CLOCK.into());

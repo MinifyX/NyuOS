@@ -25,6 +25,12 @@ const MANAGE: (i32, i32) = (300, 210);
 const SURE: i32 = 4;
 /// So weit bleibt es vom Rand des Bildschirms und von der Leiste weg.
 const AWAY: i32 = 8;
+/// Menu of a program in the taskbar: icons in front, and more air. A list of what it can open will fit above.
+const APP_EDGE: i32 = 8;
+const APP_ROUND: i32 = 20;
+const APP_WIDTH: i32 = 336;
+const APP_ICON: i32 = 25;
+const APP_TEXT: i32 = 47;
 
 /// Maße der Liste
 const WIDTH: i32 = 360;
@@ -50,6 +56,8 @@ enum Do {
     CloseAll(Vec<u32>),
     /// Dieses Fenster anheften oder lösen
     Stay(u32),
+    /// Pin a program to the taskbar, or take it away.
+    PinBar(String, bool),
     /// Stellt die Taskleiste um.
     Bar(u32),
     /// Drückt auf ein Symbol im Dock.
@@ -86,23 +94,37 @@ struct Item {
     /// Zeichen davor und die Taste, die allein schon reicht. Das gibt es nur in der Verwaltung.
     sign: &'static [Stroke],
     letter: char,
+    /// Only in the menu of a program: path of the icon in front, and whether the text is bold
+    icon: Option<(String, bool)>,
 }
 impl Item {
     fn new(text: impl Into<String>, what: Do) -> Self {
-        Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what, sign: &[], letter: '\0' }
+        Item { text: text.into(), key: String::new(), line: false, mark: None, sub: Vec::new(), what, sign: &[], letter: '\0', icon: None }
     }
 }
 /// So hoch ist eine Zeile und der Strich darüber, mit Zeichen ist mehr Luft.
 fn heights(items: &[Item]) -> (i32, i32) {
-    if has_signs(items) { (33, 11) } else { (ROW, LINE) }
+    if is_app(items) { (42, 15) } else if has_signs(items) { (33, 11) } else { (ROW, LINE) }
 }
 fn has_signs(items: &[Item]) -> bool {
-    items.iter().any(|item| !item.sign.is_empty())
+    !is_app(items) && items.iter().any(|item| !item.sign.is_empty())
+}
+/// The menu of a program in the taskbar
+fn is_app(items: &[Item]) -> bool {
+    items.iter().any(|item| item.icon.is_some())
+}
+fn edge(items: &[Item]) -> i32 {
+    if is_app(items) { APP_EDGE } else { EDGE }
 }
 /// Breite und Höhe eines Menüs
 fn size(items: &[Item]) -> (i32, i32) {
     let (row, line) = heights(items);
-    let height = 2 * EDGE + items.len() as i32 * row + items.iter().filter(|item| item.line).count() as i32 * line;
+    let height = 2 * edge(items) + items.len() as i32 * row + items.iter().filter(|item| item.line).count() as i32 * line;
+    if is_app(items) {
+        let width = |item: &Item| if item.icon.as_ref().is_some_and(|icon| icon.1) { BOLD.width(&item.text, TEXT_SIZE) } else { NORMAL.width(&item.text, TEXT_SIZE) }
+            + if item.key.is_empty() { 0 } else { NORMAL.width(&item.key, TITLE_SIZE) + 24 };
+        return ((items.iter().map(width).max().unwrap_or(0) + APP_EDGE + APP_TEXT + 20).clamp(APP_WIDTH, 460), height);
+    }
     if has_signs(items) {
         let longest = items.iter().map(|item| NORMAL.width(&item.text, TITLE_SIZE)).max().unwrap_or(0);
         return (if items.iter().any(|item| !item.sub.is_empty()) { MANAGE.0 } else { MANAGE.1 }.max(longest + 110), height);
@@ -119,8 +141,8 @@ fn indent(items: &[Item]) -> i32 {
     if items.iter().any(|item| item.mark.is_some()) { MARK } else { 0 }
 }
 fn row(area: &Rect, items: &[Item], at: usize) -> Rect {
-    let (lines, (row, line)) = (items[..=at].iter().filter(|item| item.line).count() as i32, heights(items));
-    Rect::sized(area.left + EDGE, area.top + EDGE + at as i32 * row + lines * line, area.width() - 2 * EDGE, row)
+    let (lines, (row, line), edge) = (items[..=at].iter().filter(|item| item.line).count() as i32, heights(items), edge(items));
+    Rect::sized(area.left + edge, area.top + edge + at as i32 * row + lines * line, area.width() - 2 * edge, row)
 }
 enum Content {
     Menu(Vec<Item>),
@@ -307,7 +329,40 @@ fn two_lines(text: &str, most: i32, width: impl Fn(&str) -> i32) -> (String, Str
     (first[..end].trim_end().into(), first[end..].trim_start().into())
 }
 
+/// The menu of a program in the taskbar
+fn app_menu_into(desktop: &Desktop, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, items: &[Item], chosen: Option<usize>) {
+    desktop.face_shadow(canvas, area, *area, APP_ROUND, WHOLE);
+    let inks = desktop.face_into(canvas, area, APP_ROUND);
+    for (at, item) in items.iter().enumerate() {
+        let row = row(area, items, at);
+        if item.line {
+            paint::plate(canvas, &Rect::sized(area.left + 20, row.top - 8, area.width() - 40, 1), 0, inks.hair);
+        }
+        if chosen == Some(at) {
+            paint::plate(canvas, &row, 12, inks.hover);
+        }
+        let place = Rect::sized(row.left + 10, row.top + (row.height() - APP_ICON) / 2, APP_ICON, APP_ICON);
+        let font = match &item.icon {
+            Some((path, bold)) => {
+                desktop.app_into(canvas, cache, path, None, [place.left, place.top, place.right, place.bottom].map(|edge| edge * 256));
+                if *bold { &BOLD } else { &NORMAL }
+            }
+            None => {
+                let strokes = if item.mark == Some(true) { sign::CHECK } else { item.sign };
+                sign(canvas, strokes, place.left + 2, place.top + 2, APP_ICON - 4, inks.second);
+                &NORMAL
+            }
+        };
+        let (left, right) = (row.left + APP_TEXT, row.right - 12);
+        let key = if item.key.is_empty() { 0 } else { NORMAL.width(&item.key, TITLE_SIZE) + 12 };
+        canvas.text_within(cache, font, TEXT_SIZE, left, row.top + (row.height() - font.line(TEXT_SIZE)) / 2, right - key - left, &item.text, inks.ink);
+        canvas.text(cache, &NORMAL, TITLE_SIZE, right - key + 12, row.top + (row.height() - NORMAL.line(TITLE_SIZE)) / 2, &item.key, inks.second);
+    }
+}
 fn menu_into(desktop: &Desktop, canvas: &mut Canvas, cache: &mut TextCache, area: &Rect, items: &[Item], chosen: Option<usize>) {
+    if is_app(items) {
+        return app_menu_into(desktop, canvas, cache, area, items, chosen);
+    }
     desktop.face_shadow(canvas, area, *area, ROUND, WHOLE);
     let inks = desktop.face_into(canvas, area, ROUND);
     let signs = has_signs(items);
@@ -607,28 +662,29 @@ impl Desktop {
         let (items, middle) = match under {
             Hit::Taskbar(id) => {
                 let Some(window) = self.find(id) else { return };
-                let title = notice::plain(&window.title);
-                let title = notice::shorten(if title.is_empty() { "Fenster" } else { &title }, 320, |text| NORMAL.width(text, TITLE_SIZE));
-                let mut items = vec![item(&title, Do::Front(id))];
+                let path = dock::path_of(window);
+                let mut items = Vec::new();
                 // Im Dock teilen sich alle Fenster eines Programms ein Symbol.
                 let group = if self.has_dock() { self.group_of(id) } else { Vec::new() };
-                for other in group.iter().filter(|&&other| other != id).take(9).filter_map(|&other| self.find(other)) {
+                for other in group.iter().filter(|_| group.len() > 1).take(10).filter_map(|&other| self.find(other)) {
                     let title = notice::plain(&other.title);
-                    items.push(item(&notice::shorten(if title.is_empty() { "Fenster" } else { &title }, 320, |text| NORMAL.width(text, TITLE_SIZE)), Do::Front(other.id)));
+                    let title = notice::shorten(if title.is_empty() { "Fenster" } else { &title }, 380, |text| NORMAL.width(text, TEXT_SIZE));
+                    items.push(Item { icon: Some((path.clone(), false)), ..item(&title, Do::Front(other.id)) });
                 }
-                let count = items.len();
-                let path = dock::path_of(window);
-                if !path.is_empty() {
-                    items.push(Item { line: true, ..item("Neues Fenster", Do::Open(path)) });
-                }
+                // The program itself stands for a new window.
+                items.push(self.program_row(&path, !items.is_empty()));
+                items.push(Item { key: shortcuts::text(Act::Pin), mark: Some(window.pinned), ..item("Immer vorn", Do::Stay(id)) });
+                items.push(self.pin_row(&path));
                 let all: Vec<u32> = if !group.is_empty() { group } else { self.windows.iter()
                     .filter(|w| w.process() == window.process() && w.has(VISIBLE) && w.has(CAPTION) && w.parent == 0 && !w.away).map(|w| w.id).collect() };
                 let text = if all.len() > 1 { "Alle Fenster schließen" } else { "Fenster schließen" };
-                items.push(Item { line: items.len() == count, ..item(text, Do::CloseAll(all)) });
-                items.insert(items.len() - 1, Item { line: items.len() - 1 == count, key: shortcuts::text(Act::Pin), mark: Some(window.pinned), ..item("Immer vorn", Do::Stay(id)) });
-                items.last_mut().into_iter().for_each(|item| item.line = false);
+                items.push(Item { sign: grafik::clocks::CROSS, ..item(text, Do::CloseAll(all)) });
                 let place = self.slots().1.into_iter().find(|found| found.0 == id).map(|found| self.along(((found.1.left + found.1.right) / 2, (found.1.top + found.1.bottom) / 2)));
                 (items, place.or(Some(here)))
+            }
+            Hit::Dock(_) if self.slot_program(under).is_some() => {
+                let Some((path, _)) = self.slot_program(under) else { return };
+                (vec![self.program_row(&path, false), self.pin_row(&path)], self.slot_middle(under).or(Some(here)))
             }
             Hit::Dock(i) => (vec![item("Öffnen", Do::Dock(i)), Item { line: true, ..open("Taskleiste einstellen", "ms-settings:taskbar") }], Some(here)),
             Hit::Clock => (vec![switch("Sekunden", look.has(BAR_SECONDS), BAR_SECONDS), switch("Datum", !look.has(BAR_NO_DATE), BAR_NO_DATE),
@@ -651,13 +707,24 @@ impl Desktop {
         };
         self.open_menu(items, self.pointer, middle, false);
     }
+    /// The name of a program, which opens it, and whether it is pinned to the taskbar
+    fn program_row(&self, path: &str, line: bool) -> Item {
+        let what = if path.is_empty() { Do::Console } else { Do::Open(path.into()) };
+        Item { line, icon: Some((path.into(), true)), ..Item::new(notice::shorten(&self.start.name_of(path), 380, |text| BOLD.width(text, TEXT_SIZE)), what) }
+    }
+    fn pin_row(&self, path: &str) -> Item {
+        let on = self.is_pinned(path);
+        Item { sign: if on { sign::NAIL_OFF } else { sign::NAIL }, ..Item::new(if on { "Von der Leiste lösen" } else { "An die Leiste anheften" }, Do::PinBar(path.into(), !on)) }
+    }
     /// Rechtsklick auf ein Programm im Startmenü, das offen bleibt. `by_key`: Die erste Zeile ist gleich gewählt.
     pub fn program_menu(&mut self, at: usize, place: (i32, i32), by_key: bool) {
         let Some((path, pinned, group)) = self.program_at(at) else { return };
         let item = |text: &str, what| Item::new(text, what);
         let groups = groups::ALL.into_iter().map(|other| Item { mark: Some(other == group), ..item(other.name(), Do::Sort(path.clone(), other)) }).collect();
         let package = crate::packages::package_of(&path).map(String::from);
-        let mut items = vec![item(if pinned { "Lösen" } else { "Anheften" }, Do::Pin(path.clone(), !pinned)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
+        let in_bar = self.is_pinned(&path);
+        let mut items = vec![item(if pinned { "Von Start lösen" } else { "An Start anheften" }, Do::Pin(path.clone(), !pinned)),
+            item(if in_bar { "Von der Leiste lösen" } else { "An die Leiste anheften" }, Do::PinBar(path.clone(), !in_bar)), Item { sub: groups, ..item("In andere Kategorie verschieben", Do::More) },
             Item { line: true, ..item("Als Administrator öffnen", Do::Admin(path)) }];
         items.extend(package.map(|package| item("Entfernen …", Do::Remove(package))));
         self.select(at);
@@ -933,6 +1000,7 @@ impl Desktop {
                         start::remember();
                     }
                     Do::Dock(i) => self.press_dock(i),
+                    Do::PinBar(path, on) => self.pin_bar(&path, on),
                     Do::More | Do::Mute(..) => {}
                     Do::Tray(path, on) => self.pin_tray(&path, on),
                     Do::Pin(path, on) => self.change_memory(|memory| memory.pin(&path, on)),
@@ -1387,7 +1455,7 @@ pub fn test() {
         // Leiste, Uhr und Programm
         let bar = d.bar();
         let y = bar.top + 20;
-        for (at, count) in [((bar.right - 20, y), 4), ((bar.right - bar::CLOCK - 90, y), 5), (middle(d.slots().1[0].1), 3)] {
+        for (at, count) in [((bar.right - 20, y), 4), ((bar.right - bar::CLOCK - 90, y), 5), (middle(d.slots().1[0].1), 4)] {
             click(d, at, 2);
             assert!(is_menu(d) && d.popup.as_ref().unwrap().count() == count && d.popup.as_ref().unwrap().area.bottom <= bar.top, "{at:?}");
             d.paint();

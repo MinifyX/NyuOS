@@ -1,0 +1,54 @@
+Windows.UI.Shell.TaskbarManager: 0
+for the desktop: 0, get: 0
+name: 0
+Windows.UI.Shell.TaskbarManager
+tiles: 0, agile: 0
+itself: 0, supported: 0
+true
+allowed: 0 true
+pinned: 0
+name: 0
+Windows.Foundation.IAsyncOperation`1<Boolean>
+info: 0, itself: 0, state 1, result: 0
+0
+Windows.ApplicationModel.Package: 0
+own package: 80073d54
+0
+Windows.ApplicationModel.LimitedAccessFeatures: 0
+com.microsoft.windows.taskbar.pin: 0
+name: 0
+  Windows.ApplicationModel.LimitedAccessFeatureRequestResult 0 com.microsoft.windows.taskbar.pin
+  state 0, end 0
+  2 0
+com.microsoft.windows.taskbar.pin: 0
+name: 0
+  Windows.ApplicationModel.LimitedAccessFeatureRequestResult 0 com.microsoft.windows.taskbar.pin
+  state 0, end 0
+  2 0
+gibt.es.nicht: 0
+name: 0
+  Windows.ApplicationModel.LimitedAccessFeatureRequestResult 0 gibt.es.nicht
+  state 0, end 0
+  3 0
+gibt.es.nicht: 0
+name: 0
+  Windows.ApplicationModel.LimitedAccessFeatureRequestResult 0 gibt.es.nicht
+  state 0, end 0
+  3 0
+Windows.Storage.UserDataPaths: 0
+own: 0
+name: 0
+Windows.Storage.UserDataPaths
+20: 0 true
+18: 0 true
+10: 0 true
+folder: 0
+  path: 80070057
+  false
+  inside: 0
+  first: 0 [0, 0], unknown 80070490
+  false
+  end: 1
+  0 7
+  some: true, all with a name: true true
+  skip past the end: 1
