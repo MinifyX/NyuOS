@@ -2895,8 +2895,9 @@ Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per Ai
 |---|---|---|---|
 | iPhone, iPad, Mac | AirPlay screen mirroring, with sound. The PC shows up in the Control Center, no app on the phone | own receiver in Rust: Bonjour, pairing, FairPlay, H.264, sound | reading H.264 and AAC-ELD, device discovery (mDNS, D1) |
 | iPhone and others, sound only | AirPlay audio from Music and Podcasts | ALAC and AAC | ALAC and AAC decoders |
-| Android by cable or Wi-Fi debugging | the server of [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0), pair once by QR code. For phones without Miracast, such as Pixels | pairing, picture, sound from Android 11 on | `adb`, for the cable also USB access for programs |
-| Android and Windows PCs, without setup on the phone | Miracast ("Smart View", "Screen mirroring", Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver and Wi-Fi Direct, so Wi-Fi first (6.12b) |
+| Android with its built-in way (Mini, 2 January 2027: only see the screen, as with AirPlay) | Miracast, called "Smart View", "Cast" or "Wireless display" depending on the phone. No developer options, no debugging, nothing to install | receiver of our own, see PM3. Needs a Wi-Fi card in the PC, because phones connect directly to it (Wi-Fi Direct) |
+| Android phones without Miracast, such as Pixels | a small NyuOS app on the phone, over the existing network. It uses [Android's own screen capture](https://developer.android.com/media/grow/media-projection), Android asks each time. Their built-in way is Google Cast, and as far as we know senders accept only receivers with a certificate from Google. To be checked before the app is built | app and the UwUCast receiver (PM4) |
+| Windows PCs | Miracast (Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver, over the existing network (PM5) |
 | Another PC | UwUCast, from UwUMirror to UwUMirror | Windows sends, all systems receive | H.264, sending also needs an encoder |
 
 **Steps**
@@ -2905,12 +2906,12 @@ Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per Ai
 |---|---|---|
 | PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing | nothing |
 | PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
-| PM3 | Android through scrcpy, then controlling the phone with mouse and keyboard | L4, `adb` |
+| PM3 | Android: Miracast receiver for phones, and the small app for phones without it. **No control with mouse and keyboard, no `adb`, no scrcpy** (Mini, 2 January 2027) | L4, Wi-Fi with Wi-Fi Direct (6.12b) for Miracast. The app needs only the network and PM4, so it can come first |
 | PM4 | UwUCast between PCs | PM2 |
-| PM5 | Miracast receiver of our own, first over the existing network: Windows PCs can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable. Phones after that | H.264 (L4) and mDNS. Phones usually need Wi-Fi Direct (6.12b) |
+| PM5 | Miracast from Windows PCs over the existing network: they can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable | H.264 (L4) and mDNS |
 
 - **An early trial comes before PM2:** UwUMirror as it is, on NyuOS. It is a Windows program, so it shows what is missing. Its window needs WebView2 (9.3), our own version gets a window of NyuOS instead
-- **Real phones first.** UwUMirror's AirPlay and scrcpy parts were only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
+- **Real phones first.** UwUMirror's AirPlay part was only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
 - **License:** UwUMirror is AGPL-3.0, NyuOS is "GPL 2 or later". Mini can release the parts Mini wrote under our license too. The FairPlay part (playfair, from UxPlay) is someone else's and GPL 3, so it never goes into the kernel or our shared libraries. The feature stays a program of its own in a package of its own
 - **The FairPlay part is shipped with it, provided it works (decided by Mini, 1 January 2027).** It stays in the separate package under its own license. AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. H.264 and AAC follow what L4 decides
 - **Google Cast is open:** apps check that a receiver is a genuine Cast device. To be looked into, not promised
@@ -5790,7 +5791,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
 | Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
 | Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
-| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5 and ST5, section 12). Schriften nur freie | WF2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM3 and ST5, section 12). Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
 - Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
