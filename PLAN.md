@@ -3262,6 +3262,20 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 - Own buttons: start a program or an automation of NyuOS that was released for it. Never free commands or a path from outside
 - Keys on the PC that trigger something in Home Assistant
 
+**What PC and home do together (eleven ideas, „Alle mit reinnehmen“, Mini, 2 January 2027).** Each one has its own switch and is off at first:
+
+- **Doorbell:** the live picture of the camera as a small card, with "Tür öffnen" if wanted. That works only while the PC is unlocked
+- **Presence:** the PC locks when your phone leaves the house and wakes up when it comes back. It stays locked, coming home never unlocks it
+- **Scenes:** a scene of the home can also switch things on the PC, for example do not disturb and the sound output, and the other way round
+- **Light to match the screen:** lamps behind the monitor take its colours. The PC works out the colours itself and sends only them, never the picture. Protected pictures count as black
+- **Timers and alarms** run on the speakers in the house too
+- **Sockets go along:** monitor, speakers and lamp go off with the PC. The socket of the PC itself never while it runs, NyuOS asks which one that is
+- **Saving power:** big updates, backups and charging wait for solar power or a cheap hour, at most as long as you allow. Security updates never wait for it
+- **Warnings that get through:** smoke and water detectors also show during games and "Nicht stören". Chosen per detector, and it says that this does not replace the detector
+- **Reminder when switching off:** "Das Fenster im Büro ist noch offen", switching off goes on with one click
+- **Several PCs:** all PCs with NyuOS in the house, see, lock or switch off, for example "Alles aus" when leaving. Each PC decides for itself what it allows
+- **Done messages:** a finished printout or a long copy is told to the phone or a speaker. File names only if wanted
+
 **The page on the PC:** **An extra that has to be installed (Mini, 2 January 2027):** "Smart Home" is not there from the start. It is found in the search and under Settings › Zusatzfunktionen, can be removed again completely, and after installing everything is still off until you switch it on. Without it no service runs and no port is open. Then there is Settings › Network › Smart Home, with Home Assistant and „Andere Programme“. Groups "Zeigen" and "Steuern", a switch for each single thing with the value Home Assistant gets right now. What is switched off is not sent and disappears there; a command for it is refused by the PC itself, not only hidden. At the top "Alles anhalten", below it the last commands with time. Off in public networks. A company can forbid it.
 
 **Open for other systems (Mini, 2 January 2027):** „Es soll quasi einen Endpunkt mit eigener Dokumentation geben sodass man eine eigene Software Integration dafür bauen kann“. So the interface comes first, and Home Assistant is only its first user. It gets nothing that others do not get too.
@@ -3292,7 +3306,10 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 | HA4 | Player and screen | HA2, TL5 |
 | HA5 | Notifications, own buttons, keys | HA2, automations |
 | HA6 | Switching on | NE7 |
-| HA7 | Second way over MQTT | HA3 |
+| HA7 | Second way over MQTT, webhooks | HA3 |
+| HA8 | Doorbell, warnings that get through, reminder when switching off, sockets, scenes | HA5, widgets |
+| HA9 | Presence, timers in the house, done messages, several PCs | HA5 |
+| HA10 | Saving power, light to match the screen | HA3, X steps, backup |
 
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
