@@ -1,0 +1,26 @@
+geladen true
+vkGetInstanceProcAddr true true
+vkCreateInstance true true
+vkEnumerateInstanceVersion true true
+vkEnumerateInstanceLayerProperties true true
+vkEnumerateInstanceExtensionProperties true true
+vkDestroyInstance false true
+vkEnumeratePhysicalDevices false true
+vkGetDeviceProcAddr false true
+vkCmdDraw false true
+vkCreateWin32SurfaceKHR false true
+vkNothing false false
+Fassung 0 1.4
+Ebenen 0 0
+Erweiterungen einer Ebene -6 77
+ohne Treiber: 0 0 false | -9 77 | -6 77 | -9 77 | -6 77
+leer: 0 0 false | -9 77
+kein JSON: 0 0 false | -9 77
+nur der Anfang: 0 0 false | -9 77
+kein Treiber: 0 0 false | -9 77
+falsche Art: 0 0 false | -9 77
+sehr tief: 0 0 false | -9 77
+halbes Zeichen: 0 0 false | -9 77
+fehlt daneben: 0 0 false | -9 77
+andere Bibliothek: 0 0 false | -9 77
+mit Ordner: 0 0 false | -9 77

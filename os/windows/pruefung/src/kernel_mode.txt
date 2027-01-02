@@ -1,0 +1,38 @@
+D3DKMTOpenAdapterFromLuid c000000d c000000d
+D3DKMTCloseAdapter c000000d c000000d
+D3DKMTCreateDevice c000000d c000000d
+D3DKMTDestroyDevice c000000d c000000d
+D3DKMTEscape c000000d c000000d
+D3DKMTDestroyAllocation c000000d c000000d
+D3DKMTOpenResource2 c000000d c000000d
+D3DKMTOpenResourceFromNtHandle c0000008 c000000d
+D3DKMTQueryResourceInfo c000000d c000000d
+D3DKMTQueryResourceInfoFromNtHandle c000000d c000000d
+D3DKMTOpenKeyedMutex c000000d c000000d
+D3DKMTDestroyKeyedMutex c000000d c000000d
+D3DKMTOpenSynchronizationObject c000000d c000000d
+D3DKMTOpenSyncObjectFromNtHandle c0000008 c000000d
+D3DKMTDestroySynchronizationObject c000000d c000000d
+D3DKMTShareObjects c000000d
+20 8x4 24+0: [8, 4, 24] Some((27, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 32+0: [8, 4, 32] Some((36, 51)) ffffff [c000000d, 0, c000000d] true
+22 8x4 32+0: [8, 4, 32] Some((36, 51)) ffffff [c000000d, 0, c000000d] true
+23 8x4 16+0: [8, 4, 16] Some((18, 134)) ffffff [c000000d, 0, c000000d] true
+24 8x4 16+0: [8, 4, 16] Some((18, 198)) ffffff [c000000d, 0, c000000d] true
+25 8x4 16+0: [8, 4, 16] Some((18, 198)) ffffff [c000000d, 0, c000000d] true
+41 8x4 8+0: [8, 4, 8] Some((9, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 64+0: [8, 4, 32] Some((68, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 33+0: [8, 4, 32] Some((36, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 28+0: [7, 4, 28] Some((32, 51)) ffffff [c000000d, 0, c000000d] true
+23 8x4 34+0: [8, 4, 16] Some((38, 134)) ffffff [c000000d, 0, c000000d] true
+23 8x4 18+0: [8, 4, 16] Some((22, 134)) ffffff [c000000d, 0, c000000d] true
+20 8x4 26+0: [8, 4, 24] Some((27, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 32+4: [8, 4, 32] Some((40, 51)) ffffff [c000000d, 0, c000000d] true
+21 8x4 32+2 true: c000000d
+26 8x4 32+0 true: c000000d
+0 8x4 32+0 true: c000000d
+50 8x4 32+0 true: c000000d
+21 0x4 32+0 true: c000000d
+21 8x0 32+0 true: c000000d
+21 8x4 0+0 true: c000000d
+21 8x4 32+0 false: c000000d

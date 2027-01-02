@@ -126,6 +126,8 @@ pub struct Dib {
     pub header: Info,
     /// Speicher eines Abschnitts: Handle, Stelle darin und wo er eingeblendet ist
     pub section: Option<(u64, u32, u64)>,
+    /// The memory belongs to somebody else (`D3DKMTCreateDCFromMemory`).
+    is_lent: bool,
     /// Zeilen, die gerade mit 32 Bit je Punkt da sind. Leer, wenn das Bild selbst so aussieht.
     pub open: Vec<bool>,
 }
@@ -143,12 +145,18 @@ impl Dib {
             ((base != 0).then_some((base + u64::from(offset)) as *mut u8)?, Some((section, offset, base)))
         };
         let open = if format.is_own() { Vec::new() } else { vec![false; header.height as usize] };
-        (!bits.is_null()).then(|| Box::new(Dib { format, stride, bits, header, section, open }))
+        (!bits.is_null()).then(|| Box::new(Dib { format, stride, bits, header, section, is_lent: false, open }))
+    }
+    /// Over memory of the caller, each line has room for `whole` points.
+    pub fn lent(format: Format, header: Info, bits: *mut u8, whole: i32) -> Box<Self> {
+        let open = if format.is_own() { Vec::new() } else { vec![false; header.height as usize] };
+        Box::new(Dib { stride: format.stride(whole), format, bits, header, section: None, is_lent: true, open })
     }
 }
 impl Drop for Dib {
     fn drop(&mut self) {
         match self.section {
+            _ if self.is_lent => {}
             Some((.., base)) => unsafe {
                 client::kernel32::UnmapViewOfFile(base);
             },

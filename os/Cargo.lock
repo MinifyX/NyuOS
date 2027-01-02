@@ -1326,6 +1326,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vulkan-1"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+]
+
+[[package]]
 name = "werkzeuge"
 version = "26.12.0-vorschau"
 dependencies = [

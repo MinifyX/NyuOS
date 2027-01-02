@@ -62,6 +62,25 @@ global_asm!(
     "mov ecx, [eax]",
     "push dword ptr [eax + 4]",
     "ret",
+    // The same, but the stack pointer ends up on a multiple of 8 or 16: eax grows by what is missing. Too much stays too much.
+    ".globl __alloca_probe_8, __alloca_probe_16",
+    "__alloca_probe_8:",
+    "push ecx",
+    "lea ecx, [esp + 8]",
+    "sub ecx, eax",
+    "and ecx, 7",
+    "jmp 6f",
+    "__alloca_probe_16:",
+    "push ecx",
+    "lea ecx, [esp + 8]",
+    "sub ecx, eax",
+    "and ecx, 15",
+    "6:",
+    "add eax, ecx",
+    "pop ecx",
+    "jnc __chkstk",
+    "mov eax, -1",
+    "jmp __chkstk",
 );
 
 // Alles, was eine 32-Bit-CPU nicht mit einem Befehl rechnet. Die Parameter räumt die aufgerufene Funktion weg.

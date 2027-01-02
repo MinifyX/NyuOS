@@ -632,6 +632,30 @@ const PROTECTED: [&str; 39] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "m
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
     "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
+/// Programs may bring their own Direct3D, for example one that runs on Vulkan. As on Windows, it then counts for everything in the process.
+const OWN_GRAPHICS: [&str; 3] = ["d3d11.dll", "d3d12.dll", "dxgi.dll"];
+/// Is such a library loaded already, or does it lie where this search looks before the system?
+fn brings_own(name: &str, search: Search) -> bool {
+    if !OWN_GRAPHICS.contains(&name) {
+        return false;
+    }
+    if find(name).is_some() {
+        return true;
+    }
+    if search.known || search.list.is_some() || system_first() {
+        return false;
+    }
+    let program = modules().next().filter(|_| search.places == 0 || search.places & PROGRAM != 0).map(|program| {
+        let path = &program.path[..program.path_length];
+        &path[..last_part(path)]
+    });
+    search.beside.into_iter().chain(program).any(|folder| {
+        let full: Vec<u16> = r"\??\".encode_utf16().chain(folder.iter().copied()).chain(name.encode_utf16()).collect();
+        let text = Text::new(&full);
+        unsafe { NtQueryAttributesFile(&Attributes::new(&text), &mut [0; 5]) == Status::SUCCESS }
+    })
+}
+
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
 struct Search<'a> {
@@ -700,7 +724,7 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
     // Mit vollem Pfad ins System gelten dieselben Namen, nur der Ordner des Programms zählt dann nicht.
     let system = [SYSTEM, LIBRARIES].iter().any(|folder| short == folder.len() && name[..short].eq_ignore_ascii_case(folder));
     let whole = if system { LIBRARIES.to_ascii_lowercase() + real_name(&name[short..]) } else { String::new() };
-    let real = if system { &whole } else if short == 0 { real_name(&name) } else { &name };
+    let real = if system { &whole } else if short == 0 && !brings_own(&name, search) { real_name(&name) } else { &name };
     let is_partial = short > 0 && !real.contains(':');
     // Heißt eine von uns anders, als das Programm denkt, zählt ihr eigener Name.
     let renamed = system.then(|| String::from(LIBRARIES) + if real[LIBRARIES.len()..] == name[short..] { &spelled[short..] } else { &real[LIBRARIES.len()..] });
@@ -1265,7 +1289,8 @@ pub unsafe extern "system" fn LdrGetDllHandle(_path: *const u16, _flags: *const 
         name += ".dll";
     }
     // Eine von uns heißt vielleicht anders, als das Programm denkt.
-    let real = real_name(&name[short..]);
+    let own = Some(&name[short..]).filter(|short| OWN_GRAPHICS.contains(short) && find(&name).is_some());
+    let real = own.unwrap_or_else(|| real_name(&name[short..]));
     match if real == &name[short..] { find(&name) } else { find(real) } {
         Some(module) => {
             *base = module.base;

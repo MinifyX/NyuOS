@@ -244,7 +244,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "kernelbase", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32", "msctf",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "vulkan-1", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -477,14 +477,14 @@ def build(selftest=False, measure=False):
     paths = {"PROGRAM_ANGRIFF": str(folder / "angriff.efi")} if selftest else {}
     files = {f"Programme/{name}.exe": (folder / f"{name}.efi").read_bytes() for name in PROGRAMS}
     folder = cargo(LIBRARIES[0], "x86_64-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES[1:]))
-    files |= {f"Windows/System32/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES}
+    files |= {f"Windows/System32/{name}.dll": (folder / f"{name.replace('-', '_')}.dll").read_bytes() for name in LIBRARIES}
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
     # Die Tests sollen ohne Internet gleich ausgehen.
     files |= {} if selftest else browserzeichen.shipped()
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "msiexec", "oeffnen", "werkzeuge"]))
-    files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
+    files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name.replace('-', '_')}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
               for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"), ("msiexec", "msiexec"))}
     tools_32 = (folder / "werkzeuge.exe").read_bytes()

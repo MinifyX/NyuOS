@@ -12,6 +12,7 @@ mod bitmap;
 mod curves;
 mod dc;
 mod dib;
+mod kernel_mode;
 mod meta;
 mod object;
 mod palette;
