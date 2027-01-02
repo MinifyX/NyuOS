@@ -137,6 +137,7 @@ impl Queue {
     /// Merkt sich, was eine geholte Nachricht über Tasten sagt.
     fn note(&mut self, message: &Message, c: char) {
         (self.last, self.typed) = (*message, (*message, c));
+        let before = self.keys;
         let mut set = |code: usize, down: bool| {
             let bit = 1 << (code % 64);
             let old = self.keys[code / 64] & bit != 0;
@@ -147,7 +148,22 @@ impl Queue {
         };
         match message.message {
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP =>
-                set(message.first as usize & 255, message.message & 1 == 0),
+{
+                let (code, down) = (message.first as usize & 255, message.message & 1 == 0);
+                // Left and right have numbers of their own. Git Bash tells AltGr from Ctrl by them.
+                let right = if code == 0x10 { message.second >> 16 & 0xff == 0x36 } else { message.second >> 24 & 1 != 0 };
+                match code {
+                    0x10..=0x12 => {
+                        let left = 0xa0 + 2 * (code - 0x10);
+                        set(left + usize::from(right), down);
+                        // The one for both is down as long as one of them is.
+                        let other = left + usize::from(!right);
+                        let held = before[other / 64] >> (other % 64) & 1 != 0;
+                        set(code, down || held);
+                    }
+                    _ => set(code, down),
+                }
+            }
             // Im Rahmen: links, rechts, Mitte, jeweils drücken, loslassen und Doppelklick
             WM_NCLBUTTONDOWN..=0xa9 => {
                 let at = message.message - WM_NCLBUTTONDOWN;

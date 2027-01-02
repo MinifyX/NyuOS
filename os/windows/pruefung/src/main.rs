@@ -806,6 +806,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "gross" => large::run(),
         "ende-ja" => ending::run(1),
         "schnell" => ending::quick(),
+        "seiten" => ending::sides(),
         "ende-sperre" => ending::while_waking(),
         "ende-nein" => ending::run(0),
         "ende-offen" => ending::run(2),

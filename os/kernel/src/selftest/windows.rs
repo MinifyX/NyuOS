@@ -504,16 +504,20 @@ fn renamed() {
 
 /// Getippt, während das Programm noch das Feld wechselt
 fn quick() {
+    type_into("schnell", 24, || crate::desktop::rights::test_keys(&[(0x41, 'a'), (0x42, 'b'), (0x43, 'c')]));
+    type_into("seiten", 25, crate::desktop::rights::test_sides);
+}
+fn type_into(mode: &str, wanted: u32, press: impl Fn()) {
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
-    let process = Process::start("pruefung", &file, "schnell", Token::user()).ok().unwrap();
+    let process = Process::start("pruefung", &file, mode, Token::user()).ok().unwrap();
     let end = soon(10_000);
     while crate::desktop::front() != Some(process.id) {
-        assert!(process.status() == Status::PENDING && time::now() < end, "schnell: kein Fenster, {:x}", process.status().0);
+        assert!(process.status() == Status::PENDING && time::now() < end, "{mode}: kein Fenster, {:x}", process.status().0);
         scheduler::sleep_until(soon(2));
     }
     scheduler::sleep_until(soon(200));
-    crate::desktop::rights::test_keys(&[(0x41, 'a'), (0x42, 'b'), (0x43, 'c')]);
-    assert!(process.finished.wait(soon(5_000)) && process.status() == Status(24), "schnell: {:x}", process.status().0);
+    press();
+    assert!(process.finished.wait(soon(5_000)) && process.status() == Status(wanted), "{mode}: {:x}", process.status().0);
 }
 
 /// Der PC soll ausgehen: Wer die Frage kennt, endet danach. Wer ablehnt, bleibt. Sonst kommt das gewöhnliche Schließen.

@@ -665,6 +665,15 @@ pub fn test_key(code: u8, c: Option<char>) -> bool {
 pub fn test_keys(keys: &[(u8, char)]) {
     with(|d| keys.iter().for_each(|&(code, c)| type_key(d, code, Some(c))));
 }
+/// Shift, Ctrl and Alt by number, scan code, side and whether they go down
+#[cfg(feature = "selftest")]
+pub fn test_sides() {
+    with(|d| for (code, scan, extended, down) in [(0x10, 0x2a, false, true), (0x10, 0x36, false, true), (0x10, 0x2a, false, false), (0x10, 0x36, false, false),
+        (0x11, 0x1d, false, true), (0x12, 0x38, true, true), (0xe2, 0x56, false, true), (0xe2, 0x56, false, false), (0x11, 0x1d, false, false), (0x12, 0x38, true, false),
+        (0x11, 0x1d, true, true), (0x11, 0x1d, true, false)] {
+        d.key(Key { code, scan, extended, down, c: None, dead: None }, &Keyboard::default());
+    });
+}
 #[cfg(feature = "selftest")]
 fn type_key(d: &mut Desktop, code: u8, c: Option<char>) {
     for down in [true, false] {
