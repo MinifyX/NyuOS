@@ -893,6 +893,9 @@ dependencies = [
 [[package]]
 name = "ordner"
 version = "26.12.0-vorschau"
+dependencies = [
+ "krypto",
+]
 
 [[package]]
 name = "paket"

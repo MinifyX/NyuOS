@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! ZIP-Archive lesen und schreiben, nach der öffentlichen Beschreibung APPNOTE. Ein Archiv kann von überall her kommen: Jede Länge
 //! und jede Stelle darin gilt erst nach einer Prüfung, und kein Name darf aus dem Zielordner hinausführen.
-use crate::{deflate::{self, Deflate, Stop}, names::*, stream::{huge, long, word}, Path};
+use crate::{archive::crypt::{Mixer, Seal}, deflate::{self, Deflate, Stop}, names::*, stream::{huge, long, word}, Path};
 use alloc::{string::String, vec, vec::Vec};
+use krypto::Secret;
 
 const LOCAL: u32 = 0x0403_4b50;
 const CENTRAL: u32 = 0x0201_4b50;
@@ -13,6 +14,8 @@ const LOCATOR_64: u32 = 0x0706_4b50;
 const MOST_ITEMS: u64 = 1 << 20;
 const MOST_LIST: u64 = 256 << 20;
 const PART: usize = 64 << 10;
+/// Size of the extra field for AES
+const SEALED: u64 = 11;
 /// Der Name steht in UTF-8 da.
 const UTF_8: u16 = 0x800;
 
@@ -22,6 +25,12 @@ pub enum Fault {
     Broken,
     /// Mit Kennwort
     Locked,
+    /// The same, and without it not even the names can be read.
+    LockedNames,
+    /// The password does not fit.
+    Wrong,
+    /// We do not know this kind of encryption.
+    Cipher,
     /// Diese Art zu packen kennen wir nicht.
     Method,
     /// Der Name geht nicht oder führt aus dem Ordner hinaus.
@@ -56,8 +65,11 @@ pub struct Item {
     pub time: u32,
     /// Warum er sich nicht entpacken lässt
     pub fault: Option<Fault>,
-    method: u16,
-    sum: u32,
+    pub method: u16,
+    pub flags: u16,
+    pub sum: u32,
+    /// With AES: version, strength and the real method
+    pub aes: Option<(u16, u8, u16)>,
     /// Wo sein Kopf vor den Daten beginnt
     pub at: u64,
 }
@@ -89,7 +101,7 @@ fn load(source: &mut dyn Source, at: u64, size: u64) -> Result<Vec<u8>, Fault> {
     Ok(data)
 }
 /// Codepage 850, so stehen Namen ohne Kennung bei uns da.
-const OLD: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{ad}±‗¾¶§÷¸°¨·¹³²■\u{a0}";
+pub const OLD: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{ad}±‗¾¶§÷¸°¨·¹³²■\u{a0}";
 /// Prüft jeden Teil eines Namens. `None`: führt hinaus oder geht nicht.
 pub fn inner(name: &str) -> Option<Path> {
     let name = name.strip_suffix(['/', '\\']).unwrap_or(name);
@@ -164,6 +176,7 @@ pub fn items(directory: &Directory) -> Result<Vec<Item>, Fault> {
         let (flags, method, attributes) = (word(head, 8)?, word(head, 10)?, long(head, 38)?);
         let mut numbers = [long(head, 24)?, long(head, 20)?, long(head, 42)?].map(u64::from);
         let mut extra = &rest[name_size..name_size + extra_size];
+        let mut aes = None;
         while let (Ok(kind), Ok(length)) = (word(extra, 0), word(extra, 2)) {
             let block = extra.get(4..4 + usize::from(length)).ok_or(Fault::Broken)?;
             if kind == 1 {
@@ -171,6 +184,9 @@ pub fn items(directory: &Directory) -> Result<Vec<Item>, Fault> {
                 for (i, number) in numbers.iter_mut().filter(|number| **number == 0xffff_ffff).enumerate() {
                     *number = huge(block, 8 * i)?;
                 }
+            }
+            if kind == 0x9901 && block.len() >= 7 {
+                aes = Some((word(block, 0)?, block[4], word(block, 5)?));
             }
             extra = &extra[4 + usize::from(length)..];
         }
@@ -184,7 +200,7 @@ pub fn items(directory: &Directory) -> Result<Vec<Item>, Fault> {
             Some(Fault::Method)
         } else if method == 0 && numbers[0] != numbers[1] { Some(Fault::Broken) } else { None };
         items.push(Item { name: name.unwrap_or_else(|| units(&written)), folder, size: numbers[0], packed: numbers[1],
-            time: u32::from(word(head, 14)?) << 16 | u32::from(word(head, 12)?), fault, method, sum: long(head, 16)?,
+            time: u32::from(word(head, 14)?) << 16 | u32::from(word(head, 12)?), fault, method, flags, sum: long(head, 16)?, aes,
             at: numbers[2].checked_add(shift).ok_or(Fault::Broken)? });
     }
     // Zeigen viele Einträge auf dieselben Daten, wird aus wenig beliebig viel.
@@ -250,11 +266,16 @@ pub struct Writer<'a> {
     at: u64,
     central: Vec<u8>,
     count: u64,
+    lock: Option<(Secret, Mixer<'a>)>,
 }
 pub const TOO_BIG: Fault = Fault::Disk(223); // ERROR_FILE_TOO_LARGE
 impl<'a> Writer<'a> {
     pub fn new(target: &'a mut dyn Target) -> Self {
-        Writer { target, at: 0, central: Vec::new(), count: 0 }
+        Writer { target, at: 0, central: Vec::new(), count: 0, lock: None }
+    }
+    /// From now on the files are encrypted with AES-256. Their names stay readable, the format knows no other way.
+    pub fn lock(&mut self, password: Secret, random: Mixer<'a>) {
+        self.lock = Some((password, random));
     }
     /// `name` ab dem Archiv mit `\` dazwischen. `read` legt das nächste Stück ab, höchstens `deflate::BLOCK`, ein leeres ist das Ende.
     /// Ohne `read` ist es ein Ordner.
@@ -265,10 +286,16 @@ impl<'a> Writer<'a> {
         }
         let name_size = u16::try_from(path.len()).map_err(|_| Fault::Name)?;
         let (start, folder) = (self.at, read.is_none());
-        let (mut size, mut check, mut at) = (0u64, 0, start + 30 + u64::from(name_size));
+        let mut seal = self.lock.as_mut().filter(|_| !folder).map(|(password, random)| Seal::new(password, random));
+        let data = start + 30 + u64::from(name_size) + if seal.is_some() { SEALED } else { 0 };
+        let (mut size, mut check, mut at) = (0u64, 0, data);
         if let Some(read) = read {
             let (mut packer, mut part, mut next) = (Deflate::default(), Vec::new(), Vec::new());
             read(&mut part)?;
+            if let Some((_, head)) = &seal {
+                self.target.write(at, head).map_err(Fault::Disk)?;
+                at += head.len() as u64;
+            }
             loop {
                 next.clear();
                 if !part.is_empty() {
@@ -277,6 +304,9 @@ impl<'a> Writer<'a> {
                 size += part.len() as u64;
                 check = sum(check, &part);
                 packer.add(&part, next.is_empty());
+                if let Some((seal, _)) = &mut seal {
+                    seal.pass(&mut packer.out);
+                }
                 self.target.write(at, &packer.out).map_err(Fault::Disk)?;
                 at += packer.out.len() as u64;
                 packer.out.clear();
@@ -289,29 +319,38 @@ impl<'a> Writer<'a> {
                 core::mem::swap(&mut part, &mut next);
             }
         }
-        self.end(&path, if folder { 0 } else { 8 }, time, (size, at - start - 30 - u64::from(name_size)), check)
+        let sealed = seal.is_some();
+        if let Some((seal, _)) = seal {
+            self.target.write(at, &seal.finish()).map_err(Fault::Disk)?;
+            at += 10;
+        }
+        self.end(&path, if folder { 0 } else { 8 }, time, (size, at - data), check, sealed)
     }
     /// Legt etwas Kleines ungepackt hinein. Manche Formate wollen so einen Eintrag ganz am Anfang, damit man sie daran erkennt.
     pub fn add_plain(&mut self, name: &str, time: u32, data: &[u8]) -> Result<(), Fault> {
         self.target.write(self.at + 30 + name.len() as u64, data).map_err(Fault::Disk)?;
-        self.end(name, 0, time, (data.len() as u64, data.len() as u64), sum(0, data))
+        self.end(name, 0, time, (data.len() as u64, data.len() as u64), sum(0, data), false)
     }
     /// Der Kopf vor den Daten, die schon geschrieben sind, und die Zeile im Verzeichnis
-    fn end(&mut self, path: &str, method: u16, time: u32, (size, packed): (u64, u64), check: u32) -> Result<(), Fault> {
+    fn end(&mut self, path: &str, method: u16, time: u32, (size, packed): (u64, u64), check: u32, sealed: bool) -> Result<(), Fault> {
         let (name_size, start, folder) = (u16::try_from(path.len()).map_err(|_| Fault::Name)?, self.at, path.ends_with('/'));
         let mut shared = Vec::new();
-        shared.extend([20u16, UTF_8, method, time as u16, (time >> 16) as u16].iter().flat_map(|value| value.to_le_bytes()));
+        // Encrypted: version 5.1, and the real method stands in an extra field. The sum is left out, it would tell something about the content.
+        let (version, flags, shown, check) = if sealed { (51u16, UTF_8 | 1, 99, 0) } else { (20, UTF_8, method, check) };
+        let extra: Vec<u8> = if sealed { [0x9901u16, 7, 2, u16::from_le_bytes(*b"AE")].iter().flat_map(|value| value.to_le_bytes()).chain([3]).chain(method.to_le_bytes()).collect() } else { Vec::new() };
+        shared.extend([version, flags, shown, time as u16, (time >> 16) as u16].iter().flat_map(|value| value.to_le_bytes()));
         shared.extend([check, packed as u32, size as u32].iter().flat_map(|value| value.to_le_bytes()));
-        shared.extend([name_size, 0].iter().flat_map(|value| value.to_le_bytes()));
-        self.target.write(start, &[&LOCAL.to_le_bytes(), &shared[..], path.as_bytes()].concat()).map_err(Fault::Disk)?;
+        shared.extend([name_size, extra.len() as u16].iter().flat_map(|value| value.to_le_bytes()));
+        self.target.write(start, &[&LOCAL.to_le_bytes(), &shared[..], path.as_bytes(), &extra].concat()).map_err(Fault::Disk)?;
         self.central.extend(CENTRAL.to_le_bytes());
-        self.central.extend(20u16.to_le_bytes());
+        self.central.extend(version.to_le_bytes());
         self.central.extend(shared);
         // Bemerkung, Datenträger, innere Merkmale, dann die des Dateisystems und die Stelle
         self.central.extend([0; 6]);
         self.central.extend([if folder { 0x10 } else { 0x20u32 }, start as u32].iter().flat_map(|value| value.to_le_bytes()));
         self.central.extend(path.as_bytes());
-        (self.at, self.count) = (start + 30 + u64::from(name_size) + packed, self.count + 1);
+        self.central.extend(&extra);
+        (self.at, self.count) = (start + 30 + u64::from(name_size) + extra.len() as u64 + packed, self.count + 1);
         Ok(())
     }
     /// Schreibt das Verzeichnis. Liefert die ganze Größe.

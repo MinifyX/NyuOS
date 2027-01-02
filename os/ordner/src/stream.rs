@@ -136,14 +136,18 @@ impl<'a> Input<'a> {
         self.at += size;
         self.count += size as u64;
     }
-    #[inline]
+    #[inline(always)]
     pub fn byte(&mut self) -> Got<u8> {
-        if self.at == self.data.len() && !self.more()? {
-            return Err(Fault::Broken);
+        if let Some(&byte) = self.data.get(self.at) {
+            self.at += 1;
+            self.count += 1;
+            return Ok(byte);
         }
-        self.at += 1;
-        self.count += 1;
-        Ok(self.data[self.at - 1])
+        self.late_byte()
+    }
+    #[cold]
+    fn late_byte(&mut self) -> Got<u8> {
+        if self.more()? { self.byte() } else { Err(Fault::Broken) }
     }
     pub fn take<const N: usize>(&mut self) -> Got<[u8; N]> {
         if !self.fill(N)? {

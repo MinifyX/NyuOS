@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Wie das Fenster aussieht. Dieselbe Beschreibung zeichnet und sagt, wo man klicken kann, siehe `ui`.
-use crate::{act::key_of, art, connect, disk, folder::*, labels, layer, net, signs, start, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab};
+use crate::{act::{self, key_of}, art, connect, disk, folder::*, jobs::Locked, labels, layer, net, signs, start, ui::{self, Font, Ui, LEFT}, Action, App, Drag, Overlay, Tab, GetKeyState, ON_CARD};
 use alloc::{format, string::String, vec::Vec};
 use grafik::{tabs::{self, Colors, Part, Strip}, theme::*, Rect};
 use gui::{Height, BUTTON_RADIUS};
@@ -21,6 +21,11 @@ const GROUP: i32 = 34;
 const GAP: i32 = 12;
 /// Darunter fällt die Seitenleiste weg.
 const NARROW: i32 = 640;
+/// The card that asks for a password, and its color
+pub const LOCKED_WIDTH: i32 = 456;
+pub const PACKING_WIDTH: i32 = 500;
+const ARCHIVE: u32 = 0x8f6120;
+const BADGE: u32 = 0x55545e;
 const RIGHT: u32 = LEFT | 2;
 const CENTER: u32 = LEFT | 1;
 
@@ -261,6 +266,8 @@ impl App {
         }
         match self.overlay() {
             Some(Overlay::Question) => self.draw_question(&mut ui),
+            Some(Overlay::Locked) => self.draw_locked(&mut ui),
+            Some(Overlay::Packing) => self.draw_packing(&mut ui),
             Some(Overlay::Report) => self.draw_report(&mut ui),
             Some(Overlay::Commands) => self.draw_commands(&mut ui),
             None => {}
@@ -287,6 +294,8 @@ impl App {
         ui.fill(client, SURFACE);
         match self.overlay() {
             Some(Overlay::Question) => self.draw_question(&mut ui),
+            Some(Overlay::Locked) => self.draw_locked(&mut ui),
+            Some(Overlay::Packing) => self.draw_packing(&mut ui),
             Some(Overlay::Report) => self.draw_report(&mut ui),
             _ => self.draw_job(&mut ui, client),
         }
@@ -817,6 +826,147 @@ impl App {
             ("Ersetzen", Action::Answer(0), false)]);
         Self::on_top(ui);
     }
+    fn locked(&self) -> Option<&Locked> {
+        self.job.as_ref()?.locked.as_ref()
+    }
+    pub fn locked_height(&self) -> i32 {
+        206 + if self.locked().is_some_and(|locked| !locked.next.is_empty()) { 52 } else { 0 }
+    }
+    /// Where one of the fields on a card is, `None` if it is not there now
+    pub fn card_place(&self, client: Rect, which: usize) -> Option<Rect> {
+        let action = ON_CARD.iter().find(|one| one.0 == which)?.1;
+        let mut ui = Ui::new(self, 0, client);
+        match self.overlay()? {
+            Overlay::Locked => self.draw_locked(&mut ui),
+            Overlay::Packing => self.draw_packing(&mut ui),
+            _ => return None,
+        }
+        let area = ui.items.iter().find(|item| item.1 == action)?.0;
+        Some(Rect::new(area.left + 12, area.top + 8, area.right - if action == Action::Secret { 42 } else { 10 }, area.bottom - 6))
+    }
+    /// The border around one of these fields
+    fn draw_field(&self, ui: &mut Ui, field: Rect, action: Action, wrong: bool) {
+        let edge = if wrong { Some(DANGER) } else { (self.focus == action).then(|| grafik::readable(ui::tint().unwrap_or(ARCHIVE))) };
+        match edge {
+            Some(edge) => {
+                ui.round(&field, gui::BUTTON_RADIUS, edge, edge);
+                ui.round(&field.grown(-2), gui::BUTTON_RADIUS - 2, SURFACE, SURFACE);
+            }
+            None => ui.round(&field, gui::BUTTON_RADIUS, SURFACE, CONTROL),
+        }
+        ui.item(field, action);
+    }
+    /// The eye at the end of a field shows what stands in there.
+    fn draw_eye(&self, ui: &mut Ui, field: Rect) {
+        let eye = Rect::new(field.right - 35, field.top + 3, field.right - 3, field.bottom - 3);
+        let action = Action::ShowSecret;
+        ui.item(eye, action);
+        let lit = ui.hot(action) || ui.focused(action);
+        if lit {
+            ui.round(&eye, 6, CANVAS, if ui.focused(action) { CONTROL } else { CANVAS });
+        }
+        let lines = if self.secret.1 { art::EYE_SHUT } else { art::EYE };
+        ui.picture(Rect::sized(eye.left + 7, eye.top + 6, 18, 18), if lit { CANVAS } else { SURFACE }, |canvas| art::lines(canvas, lines, 0, 0, 18, ui::washed(MUTED)));
+    }
+    fn caps() -> bool {
+        unsafe { GetKeyState(0x14) & 1 != 0 }
+    }
+    pub fn packing_height(&self) -> i32 {
+        262 + if self.packing.as_ref().is_some_and(|packing| packing.locked) { 148 } else { 0 }
+    }
+    fn draw_packing(&self, ui: &mut Ui) {
+        let Some(packing) = &self.packing else { return };
+        let area = self.card(ui, PACKING_WIDTH, self.packing_height());
+        let (left, right, top) = (ui.left, ui.right, ui.y);
+        let cancel = Rect::sized(left, area.bottom - 56, (right - left - 12) / 2, 36);
+        ui.button(cancel, Action::PackLeave, "Abbrechen", INK);
+        ui.write(Font::Number, Rect::new(left, top, right, top + 28), INK, "Packen", LEFT);
+        let name = Rect::new(left + 170, top + 40, right, top + 76);
+        ui.text(Rect { left, right: name.left, ..name }, INK, "Name");
+        self.draw_field(ui, name, Action::PackName, !packing.fits);
+        let format = Rect::new(left, top + 84, right, top + 118);
+        ui.text(format, INK, "Format");
+        ui.segments(right, format.top, &[("ZIP", Action::PackSeven(false), !packing.seven), ("7z", Action::PackSeven(true), packing.seven)]);
+        let lock = Rect::new(left, top + 126, right, top + 170);
+        ui.label(&lock, left, right - 60, "Mit Kennwort schützen", if packing.locked { "" } else { "Nur wer es kennt, kann hineinsehen" });
+        ui.switch(Rect { right: right + ui::GAP, ..lock }, Action::PackLocked, packing.locked);
+        if packing.locked {
+            let (full, _, _) = self.secret;
+            let (top, half) = (lock.bottom + 8, (right - left - 12) / 2);
+            let one = Rect::sized(left, top, half, 36);
+            self.draw_field(ui, one, Action::Secret, false);
+            self.draw_eye(ui, one);
+            self.draw_field(ui, Rect { left: one.right + 12, right, ..one }, Action::PackAgain, false);
+            let note = if Self::caps() { "Die Feststelltaste ist an".into() } else if !full { String::new() } else if packing.same && !packing.plain && !packing.seven { "Umlaute im Kennwort liest bei ZIP nicht jedes Programm".into() } else {
+                format!("Das Kennwort ist {}{}", packing.note, if packing.same { "" } else { ". Die beiden sind noch verschieden" })
+            };
+            ui.text(Rect::new(left, one.bottom + 3, right, one.bottom + 25), MUTED, &note);
+            let row = Rect::new(left, one.bottom + 29, right, one.bottom + 73);
+            let (ink, words, about, indent) = if packing.seven {
+                ui.item(row, Action::PackNames);
+                connect::tick(ui, Rect::sized(left, row.top + 2, 18, 18), Action::PackNames, packing.names, true);
+                (INK, "Namen mitverschlüsseln", "Ohne Kennwort sieht man dann nicht, was drin ist", 28)
+            } else {
+                (MUTED, "Die Namen der Dateien bleiben sichtbar", "Verstecken kann sie nur 7z", 0)
+            };
+            ui.text(Rect::new(left + indent, row.top, right, row.top + 22), ink, words);
+            ui.text(Rect::new(left + indent, row.top + 21, right, row.bottom), MUTED, about);
+            let warning = Rect::new(left, row.bottom + 7, right, row.bottom + 29);
+            ui.picture(Rect::sized(left, warning.top + 2, 18, 18), SURFACE, |canvas| art::lines(canvas, connect::TRIANGLE, 0, 0, 18, ui::washed(connect::TROUBLE)));
+            ui.text(Rect { left: left + 28, ..warning }, INK, "Vergisst du das Kennwort, kann es niemand zurückholen.");
+        }
+        let main = Rect { left: cancel.right + 12, right, ..cancel };
+        if packing.ready(self.secret.0) {
+            net::filled_button(ui, main, Action::PackGo, "Packen", ARCHIVE);
+        } else {
+            ui.resting(&main, "Packen");
+        }
+        Self::on_top(ui);
+    }
+    fn draw_locked(&self, ui: &mut Ui) {
+        let Some(locked) = self.locked() else { return };
+        let area = self.card(ui, LOCKED_WIDTH, self.locked_height());
+        let (left, right, top) = (ui.left, ui.right, ui.y);
+        let file = name(&locked.path);
+        ui.picture(Rect::sized(left, top, 48, 48), SURFACE, |canvas| art::draw(canvas, art::Kind::of(file, false), 0, 0, 48, ui::tint()));
+        let badge = Rect::sized(left + 31, top + 29, 22, 22);
+        ui.round(&badge.grown(2), 13, SURFACE, SURFACE);
+        ui.round(&badge, 11, BADGE, BADGE);
+        ui.picture(badge.grown(-4), BADGE, |canvas| art::lines(canvas, net::LOCK, 0, 0, 14, ON_ACCENT));
+        ui.write(Font::Number, Rect::new(left + 68, top, right, top + 27), INK, &text(file), LEFT);
+        ui.text(Rect::new(left + 68, top + 26, right, top + 48), MUTED, "Zum Entpacken braucht es ein Kennwort");
+        // The field with the eye
+        let (full, _, keep) = self.secret;
+        let wrong = locked.wrong && !full && !locked.checking;
+        let field = Rect::new(left, top + 64, right, top + 100);
+        // The list is turned around at the end, so what lies on top comes last.
+        let cancel = Rect::sized(left, area.bottom - 56, (right - left - 12) / 2, 36);
+        ui.button(cancel, Action::LeaveLocked, "Abbrechen", INK);
+        self.draw_field(ui, field, Action::Secret, wrong);
+        self.draw_eye(ui, field);
+        let (ink, note) = if wrong { (DANGER, "Das Kennwort stimmt nicht") } else if Self::caps() { (MUTED, "Die Feststelltaste ist an") } else if locked.names { (MUTED, "Auch die Namen darin sind verschlüsselt") } else { (MUTED, "") };
+        ui.text(Rect::new(left, field.bottom + 4, right, field.bottom + 26), ink, note);
+        if let Some(first) = locked.next.first() {
+            let row = Rect::new(left, field.bottom + 30, right, field.bottom + 74);
+            ui.item(row, Action::KeepSecret);
+            connect::tick(ui, Rect::sized(left, row.top + 2, 18, 18), Action::KeepSecret, keep, true);
+            ui.text(Rect::new(left + 28, row.top, right, row.top + 22), INK, "Für diesen Vorgang merken");
+            let after = match locked.next.len() {
+                1 => format!("Danach kommt noch {}", text(name(first))),
+                more => format!("Danach kommen noch {more} Archive"),
+            };
+            ui.text(Rect::new(left + 28, row.top + 21, right, row.bottom), MUTED, &after);
+        }
+        let main = Rect { left: cancel.right + 12, right, ..cancel };
+        if locked.checking {
+            ui.resting(&main, "Prüft …");
+        } else if full {
+            net::filled_button(ui, main, Action::Unlock, "Entpacken", ARCHIVE);
+        } else {
+            ui.resting(&main, "Entpacken");
+        }
+        Self::on_top(ui);
+    }
     pub fn report_height(&self) -> i32 {
         150 + 46 * self.report.as_ref().map_or(0, |report| report.failed.len().min(6)) as i32
     }
@@ -843,7 +993,7 @@ impl App {
         let mut buttons = alloc::vec![("Schließen", Action::Close, false)];
         if report.again.is_some() {
             buttons.push(("Noch einmal", Action::Again, false));
-            if report.failed.iter().all(|one| one.1 == 5) {
+            if report.failed.iter().all(|one| one.1 == 5) && report.again.as_ref().is_some_and(|task| act::line(task).is_some()) {
                 buttons.push(("Als Administrator", Action::Admin, false));
             }
         }

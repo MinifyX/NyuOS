@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The files in `test/` were packed by other programs from always the same content: Python (`tarfile`, `gzip`), the `tar.exe` of Windows
-//! for ISO 9660 and the disc burning of Windows (IMAPI2) for UDF.
+//! for ISO 9660, the disc burning of Windows (IMAPI2) for UDF, 7-Zip for 7z and ZIP, libzstd for Zstandard.
+//! For RAR there was no packer. Those files come from a small one of our own after the description of the format, and 7-Zip unpacks all
+//! of them to the same content.
 use super::*;
 use crate::names::{text, units};
 use std::collections::BTreeMap;
@@ -64,15 +66,21 @@ impl Sink for Taken {
     }
 }
 fn take(data: &[u8]) -> (Got, Taken) {
+    take_with(data, Help::default())
+}
+fn take_with(data: &[u8], help: Help) -> (Got, Taken) {
     let mut taken = Taken { most: 20 << 20, ..Taken::default() };
-    let done = unpack(&mut Memory(data.to_vec()), &mut taken);
+    let done = unpack(&mut Memory(data.to_vec()), help, &mut taken);
     (done, taken)
 }
 fn all(data: &[u8]) -> BTreeMap<String, Content> {
-    let (done, taken) = take(data);
+    all_with(data, None)
+}
+fn all_with(data: &[u8], password: Option<&str>) -> BTreeMap<String, Content> {
+    let (done, taken) = take_with(data, Help { password: password.map(str::as_bytes), ..Help::default() });
     assert_eq!(done, Ok(()));
     if let Some(total) = taken.total {
-        assert!(total.entries == taken.all.len() as u64 && total.bytes == taken.bytes, "{total:?}");
+        assert!(total.entries == taken.all.len() as u64 && total.bytes == taken.bytes, "{total:?} {:?}", taken.all.iter().map(|one| (text(&one.0.name), one.0.size, one.1.as_ref().map(|one| one.as_ref().map(Vec::len)))).collect::<Vec<_>>());
     }
     let count = taken.all.len();
     let all: BTreeMap<_, _> = taken.all.into_iter().map(|(entry, content)| (text(&entry.name), content)).collect();
@@ -112,7 +120,9 @@ fn plain() -> Vec<(&'static str, Vec<u8>)> {
 }
 /// Is everything in there, each exactly as packed?
 fn holds_all(name: &str, data: &[u8]) -> BTreeMap<String, Content> {
-    let mut found = all(data);
+    holds(name, all(data))
+}
+fn holds(name: &str, mut found: BTreeMap<String, Content>) -> BTreeMap<String, Content> {
     for (file, wanted) in plain() {
         assert!(found.remove(file) == Some(Some(Ok(wanted))), "{name}: {file}");
     }
@@ -197,6 +207,225 @@ fn images() {
     let found = all(&unzipped(file!("alt.iso.gz")));
     assert!(found["CODE.BIN"] == Some(Ok(code())) && found[r"EIN_ORDN\GROESSE.TXT"].is_some(), "{:?}", found.keys());
 }
+#[test]
+fn packed_streams() {
+    for (name, data) in [("bz2", file!("x.tar.bz2")), ("crc64", file!("crc64.tar.xz")), ("sha", file!("sha.tar.xz")), ("stark", file!("stark.tar.zst")), ("teile", file!("teile.tar.zst"))] {
+        assert!(holds_all(name, data).is_empty(), "{name}");
+        // A missing end never passes as good.
+        for cut in [1, 9, 100] {
+            assert!(take(&data[..data.len() - cut]).0.is_err(), "{name} without {cut}");
+        }
+    }
+}
+#[test]
+fn seven_zip() {
+    for (name, data) in [("lzma", file!("lzma.7z")), ("lzma2", file!("lzma2.7z")), ("bcj", file!("bcj.7z")), ("bcj2", file!("bcj2.7z")), ("deflate", file!("deflate.7z")), ("deflate64", file!("deflate64.7z")),
+        ("bzip2", file!("bzip2.7z")), ("delta", file!("delta.7z"))] {
+        assert!(holds_all(name, data).is_empty(), "{name}");
+    }
+    let found = all(file!("copy.7z"));
+    assert!(found[LONG] == Some(Ok(b"lang\n".to_vec())) && found.contains_key(SPECIAL) && found["Ein Ordner"].is_none());
+}
+#[test]
+fn other_zips() {
+    for (name, data) in [("lzma", file!("lzma.zip")), ("bzip2", file!("bzip2.zip")), ("deflate64", file!("deflate64.zip"))] {
+        assert!(holds_all(name, data).is_empty(), "{name}");
+    }
+}
+/// What is missing, what is wrong and what is broken are three different things, and nothing is handed over before the question.
+#[test]
+fn passwords() {
+    for (name, data, names) in [("kennwort.7z", file!("kennwort.7z"), false), ("namen.7z", file!("namen.7z"), true), ("alt.zip", file!("alt.zip"), false), ("aes.zip", file!("aes.zip"), false),
+        ("aes128.zip", file!("aes128.zip"), false)] {
+        assert!(holds(name, all_with(data, Some("Seestern7"))).is_empty(), "{name}");
+        let (done, taken) = take(data);
+        assert!(done == Err(if names { Fault::LockedNames } else { Fault::Locked }) && !taken.begun, "{name}: {done:?}");
+        for wrong in ["seestern7", "", "Seestern77", "ßß☂"] {
+            assert_eq!(take_with(data, Help { password: Some(wrong.as_bytes()), ..Help::default() }).0, Err(Fault::Wrong), "{name}");
+        }
+        // Damaged further behind: the password was right, and that is what it says.
+        let (mut bad, right) = (data.to_vec(), b"Seestern7");
+        if name == "aes.zip" {
+            let at = bad.windows(8).position(|part| part == b"text.txt").unwrap();
+            bad[at + 3000] ^= 1;
+            let (done, taken) = take_with(&bad, Help { password: Some(right), ..Help::default() });
+            assert!(done.is_ok() && taken.all.iter().filter(|one| one.1 == Some(Err(Fault::Broken))).count() == 1, "{done:?}");
+        }
+    }
+    // A password too much does no harm.
+    assert!(holds("lzma2", all_with(file!("lzma2.7z"), Some("egal"))).is_empty());
+}
+#[test]
+fn cabinets() {
+    let wanted = all(include_bytes!("../../test/ohne.cab"));
+    assert!(wanted.len() == 4 && wanted.values().all(|one| matches!(one, Some(Ok(_)))) && wanted.contains_key("sub\\code.bin"), "{:?}", wanted.keys());
+    assert!(all(include_bytes!("../../test/zip.cab")) == wanted && all(include_bytes!("../../test/lzx.cab")) == wanted);
+}
+#[test]
+fn guessed() {
+    // The small memory of the second one fills up again and again.
+    for (name, data) in [("ppmd", file!("ppmd.7z")), ("ppmd small", file!("ppmdklein.7z"))] {
+        assert!(holds_all(name, data).is_empty(), "{name}");
+    }
+}
+impl zip::Target for Memory {
+    fn write(&mut self, at: u64, data: &[u8]) -> Result<(), u32> {
+        let end = at as usize + data.len();
+        self.0.resize(self.0.len().max(end), 0);
+        self.0[at as usize..end].copy_from_slice(data);
+        Ok(())
+    }
+}
+/// The usual content, packed by us: as ZIP or 7z, with a password and perhaps with hidden names
+fn packed(seven: bool, lock: Option<(&[u8], bool)>) -> Vec<u8> {
+    let content = all(file!("lzma2.7z"));
+    let (mut target, mut seed) = (Memory(Vec::new()), 1u8);
+    let mut random = |out: &mut [u8]| out.iter_mut().for_each(|byte| {
+        seed = seed.wrapping_mul(73).wrapping_add(41);
+        *byte = seed;
+    });
+    let secret = lock.map(|lock| krypto::Secret::new(lock.0));
+    fn parts(data: &[u8]) -> impl FnMut(&mut Vec<u8>) -> Got + use<'_> {
+        let mut parts = data.chunks(50_001);
+        move |part| Ok(part.extend(parts.next().unwrap_or_default()))
+    }
+    let size = if seven {
+        let mut writer = pack::Writer::new(&mut target, secret.as_ref().map(|secret| (secret, lock.unwrap().1, &mut random as crypt::Mixer)));
+        for (name, data) in &content {
+            let mut read = data.as_ref().map(|data| parts(data.as_ref().unwrap()));
+            writer.add(&units(name), 0x01d6_8b00_0000_0000, read.as_mut().map(|read| read as _)).unwrap();
+        }
+        // One that cannot be read to its end leaves nothing behind.
+        let mut first = true;
+        assert!(writer.add(&units("weg"), 0, Some(&mut |part| if core::mem::take(&mut first) { Ok(part.extend([1; 100])) } else { Err(Fault::Disk(5)) })).is_err());
+        writer.finish()
+    } else {
+        let mut writer = zip::Writer::new(&mut target);
+        if let Some(secret) = secret {
+            writer.lock(secret, &mut random);
+        }
+        for (name, data) in &content {
+            let mut read = data.as_ref().map(|data| parts(data.as_ref().unwrap()));
+            writer.add(&units(name), 0x5d98_7080, read.as_mut().map(|read| read as _)).unwrap();
+        }
+        writer.finish()
+    }.unwrap();
+    assert_eq!(size, target.0.len() as u64);
+    target.0
+}
+#[test]
+fn packs() {
+    assert!(holds_all("7z", &packed(true, None)).is_empty() && holds_all("zip", &packed(false, None)).is_empty());
+    for (seven, names) in [(true, false), (true, true), (false, false)] {
+        let data = packed(seven, Some(("Süß☂7".as_bytes(), names)));
+        assert!(holds("locked", all_with(&data, Some("Süß☂7"))).is_empty());
+        assert_eq!(take(&data).0, Err(if names { Fault::LockedNames } else { Fault::Locked }));
+        assert_eq!(take_with(&data, Help { password: Some(b"falsch"), ..Help::default() }).0, Err(Fault::Wrong));
+        let shows = data.windows(8).any(|part| part == b"text.txt") || data.windows(8).any(|part| part == b"t\0e\0x\0t\0");
+        assert_eq!(shows, !names);
+    }
+}
+/// Other programs write umlauts in a ZIP their own way.
+#[test]
+fn spelled_passwords() {
+    for bytes in ["Süß7".as_bytes(), b"S\xfc\xdf7", b"S\x81\xe17"] {
+        let data = packed(false, Some((bytes, false)));
+        assert!(holds("spelled", all_with(&data, Some("Süß7"))).is_empty());
+        assert_eq!(take_with(&data, Help { password: Some("Süs7".as_bytes()), ..Help::default() }).0, Err(Fault::Wrong));
+    }
+}
+/// Writes the same archives for other programs to look at.
+#[test]
+#[ignore]
+fn packs_outside() {
+    let to = std::env::var("ZIEL").unwrap();
+    for (name, seven, lock) in [("frei.7z", true, None), ("frei.zip", false, None), ("zu.7z", true, Some(("Seestern7".as_bytes(), false))), ("namen.7z", true, Some(("Seestern7".as_bytes(), true))), ("zu.zip", false, Some(("Seestern7".as_bytes(), false)))] {
+        std::fs::write(format!("{to}/{name}"), packed(seven, lock)).unwrap();
+    }
+}
+#[test]
+fn strengths() {
+    for (password, wanted) in [("", "sehr schwach"), ("aaaaaaaaaaaaaaaaaaaa", "sehr schwach"), ("Seestern7", "in Ordnung"), ("Passwort1234", "sehr schwach"), ("seestern", "schwach"), ("Vier Möwen tragen 3 Hüte!", "sehr stark")] {
+        assert_eq!(pack::strength(password), wanted, "{password}");
+    }
+}
+/// Packs the same way as PPMd unpacks: whoever asks for the next letter gets the answer that leads to the one we want.
+#[derive(Default)]
+struct Packer {
+    wanted: u8,
+    place: Option<(u32, u32)>,
+    low: u32,
+    range: u32,
+    out: Vec<u8>,
+}
+impl ppmd::Range for Packer {
+    fn part(&mut self, total: u32) -> Got<u32> {
+        self.range /= total;
+        Ok(self.place.map_or(total - 1, |place| place.0))
+    }
+    fn take(&mut self, start: u32, size: u32) -> Got {
+        self.low = self.low.wrapping_add(start * self.range);
+        self.range *= size;
+        loop {
+            if (self.low ^ self.low.wrapping_add(self.range)) >= 1 << 24 {
+                if self.range >= 1 << 15 {
+                    return Ok(());
+                }
+                self.range = self.low.wrapping_neg() & 0x7fff;
+            }
+            self.out.push((self.low >> 24) as u8);
+            (self.low, self.range) = (self.low << 8, self.range << 8);
+        }
+    }
+    fn bit(&mut self, size: u32) -> Got<bool> {
+        self.range >>= 14;
+        let other = self.place.is_none();
+        if other { self.take(size, (1 << 14) - size)? } else { self.take(0, size)? }
+        Ok(other)
+    }
+    fn show(&mut self, letters: &mut dyn Iterator<Item = (u8, u32)>) {
+        let mut start = 0;
+        self.place = Iterator::find_map(&mut &mut *letters, |(letter, size)| {
+            start += size;
+            (letter == self.wanted).then_some((start - size, size))
+        });
+    }
+}
+/// Writes the packed text for `geraten.rar`, the rest around it comes from elsewhere.
+#[test]
+#[ignore]
+fn packs_guesses() {
+    let data = std::fs::read(std::env::var("ARCHIV").unwrap()).unwrap();
+    let mut model = ppmd::Ppmd::new(8, 1 << 20).unwrap();
+    let mut packer = Packer { range: u32::MAX, ..Packer::default() };
+    let mut put = |letters: &[u8]| letters.iter().for_each(|&letter| {
+        packer.wanted = letter;
+        assert_eq!(model.read(&mut packer), Ok(Some(letter)));
+    });
+    // Everything that can follow the escape: itself, a repetition of one letter, one from further back, and the end
+    let mut at = 0;
+    while at < data.len() {
+        let same = data[at..].iter().take(259).take_while(|&&byte| at > 0 && byte == data[at - 1]).count();
+        let far = if at >= 3000 { data[at..].iter().zip(&data[at - 3000..]).take(287).take_while(|two| two.0 == two.1).count() } else { 0 };
+        if same >= 4 {
+            put(&[2, 5, same as u8 - 4]);
+            at += same;
+        } else if far >= 32 {
+            put(&[2, 4, 0, (2998 >> 8) as u8, 2998u16 as u8, (far - 32) as u8]);
+            at += far;
+        } else {
+            put(if data[at] == 2 { &[2, 1] } else { &data[at..=at] });
+            at += 1;
+        }
+    }
+    put(&[2, 2]);
+    (0..4).for_each(|_| {
+        packer.out.push((packer.low >> 24) as u8);
+        packer.low <<= 8;
+    });
+    // Order 8 with a fresh model of 1 MB
+    std::fs::write(std::env::var("ZIEL").unwrap(), [&[0x80 | 0x20 | 7, 0][..], &packer.out].concat()).unwrap();
+}
 /// Wrong bytes and missing ends: no crash, no endless loop, and where there are checksums nothing wrong counts as good.
 fn damaged(data: &[u8], rounds: usize, checked: bool) {
     let good: BTreeMap<String, Content> = if checked { all(data) } else { BTreeMap::new() };
@@ -228,6 +457,12 @@ fn damaged(data: &[u8], rounds: usize, checked: bool) {
 fn survives_damage() {
     damaged(file!("zwei.gz"), 300, false);
     damaged(file!("gnu.tar.gz"), 200, false);
+    for data in [file!("lzma.7z"), file!("lzma2.7z"), file!("bcj2.7z"), file!("bzip2.7z"), file!("deflate64.zip"), file!("lzma.zip"), file!("copy.7z")] {
+        damaged(data, 300, true);
+    }
+    for data in [file!("x.tar.bz2"), file!("sha.tar.xz"), file!("crc64.tar.xz"), file!("stark.tar.zst"), file!("teile.tar.zst"), file!("zip.cab"), file!("lzx.cab"), file!("ppmd.7z")] {
+        damaged(data, 300, false);
+    }
     let tar = unzipped_tar(file!("gnu.tar.gz"));
     damaged(&tar, 300, false);
     for data in [file!("udf102.iso.gz"), file!("udf250.iso.gz"), file!("fels.iso.gz"), file!("joliet.iso.gz")] {
@@ -251,6 +486,10 @@ fn names_of_archives() {
         assert_eq!(is_known(&name).then(|| text(stem(&name))).as_deref(), wanted);
     }
     assert_eq!(text(stem(&units("archiv.exe"))), "archiv");
+    assert!(part(&units("a.7z.001"), 1) == Some(units("a.7z.002")) && part(&units("a.7z.001"), 99) == Some(units("a.7z.100")) && part(&units("a.7z.001"), 5000).is_none() && part(&units("a.7z"), 1).is_none());
+    let next = |name: &str, number| part(&units(name), number).map(|name| text(&name));
+    assert!(next("a.rar", 1).as_deref() == Some("a.r00") && next("a.rar", 101).as_deref() == Some("a.s00") && next("a.part1.rar", 9).as_deref() == Some("a.part10.rar") && next("a.part01.RAR", 1).as_deref() == Some("a.part02.rar"));
+    assert!(is_known(&units("a.part001.rar")) && !is_known(&units("a.part2.rar")) && text(stem(&units("a.part01.rar"))) == "a" && text(stem(&units("a.part.rar"))) == "a.part");
 }
 #[test]
 fn dates() {
@@ -314,7 +553,8 @@ fn unpacks_outside() {
     }
     if let (Ok(from), Ok(to)) = (var("ARCHIV"), var("ZIEL")) {
         let (begun, mut folder) = (std::time::Instant::now(), Folder(to.into(), None, 0));
-        let done = unpack(&mut Disk(fs::File::open(from).unwrap()), &mut folder);
+        let password = var("KENNWORT").ok().filter(|password| !password.is_empty());
+        let done = unpack(&mut Disk(fs::File::open(from).unwrap()), Help { password: password.as_deref().map(str::as_bytes), ..Help::default() }, &mut folder);
         println!("{done:?}, {} not good, {:?}", folder.2, begun.elapsed());
     }
 }

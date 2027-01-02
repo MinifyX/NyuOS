@@ -14,9 +14,9 @@ const SETTINGS: &str = r"C:\Programme\Einstellungen.exe";
 /// Zeigt, was auf einem Laufwerk weg kann.
 const SPACE: &str = r"C:\Programme\Speicherplatz.exe";
 /// Name in der Befehlssuche und Taste dazu, wenn sie fest ist. Die anderen stehen in `OWN`.
-pub const COMMANDS: [(Action, &str, &str); 48] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
+pub const COMMANDS: [(Action, &str, &str); 49] = [(Action::Open, "Öffnen", "Enter"), (Action::OpenWith, "Öffnen mit …", ""), (Action::OpenTab, "In neuem Tab öffnen", "Strg+Enter"),
     (Action::Cut, "Ausschneiden", "Strg+X"), (Action::Copy, "Kopieren", "Strg+C"), (Action::Paste, "Einfügen", "Strg+V"), (Action::CopyPath, "Pfad kopieren", ""),
-    (Action::Zip, "Als ZIP packen", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""), (Action::Resize, "Größe ändern …", ""),
+    (Action::Zip, "Als ZIP packen", ""), (Action::PackWith, "Packen …", ""), (Action::Extract, "Alle extrahieren", ""), (Action::Link, "Verknüpfung erstellen", ""), (Action::Resize, "Größe ändern …", ""),
     (Action::Console, "In Konsole öffnen", ""), (Action::RunAsAdmin, "Als Administrator ausführen", ""), (Action::RunAsAgent, "Als KI-Agent öffnen", ""), (Action::Properties, "Eigenschaften", "Alt+Enter"), (Action::Rename, "Umbenennen", ""), (Action::AddLabel, "Tags …", "Strg+G"), (Action::NewLabel, "Neuer Tag …", ""), (Action::Delete, "In den Papierkorb", "Entf"), (Action::Destroy, "Für immer löschen", "Umschalt+Entf"), (Action::Undo, "Rückgängig", "Strg+Z"),
     (Action::NewFolder, "Neuer Ordner", ""), (Action::NewFile, "Neue Textdatei", ""), (Action::Templates, "Vorlagen verwalten …", ""), (Action::NewTab, "Neuer Tab", ""), (Action::NewWindow, "Neues Fenster", ""),
     (Action::Split, "Zwei Ordner nebeneinander", ""), (Action::Across(false), "Zur anderen Seite kopieren", ""), (Action::Across(true), "Zur anderen Seite verschieben", ""),
@@ -74,9 +74,9 @@ impl App {
             Action::OpenTab => pane.only().is_some_and(|entry| entry.folder) && !bin,
             Action::Rename => pane.only().is_some() && !bin,
             Action::PasteInto => pane.only().is_some_and(|entry| entry.folder) && !bin && shell::can_paste(),
-            Action::Zip | Action::Link => selected && !bin,
+            Action::Zip | Action::PackWith | Action::Link => selected && !bin,
             Action::Resize => !bin && pane.selected().next().is_some() && pane.selected().all(is_picture),
-            Action::Extract => pane.only().is_some_and(is_archive) && !bin,
+            Action::Extract => selected && pane.selected().all(is_archive) && !bin,
             // Von mehreren gemeint wäre keiner.
             Action::Peek => pane.selected().next().is_some(),
             Action::Properties => !bin && !pane.selected().any(Entry::is_bin),
@@ -127,6 +127,12 @@ fn is_archive(entry: &Entry) -> bool {
 }
 unsafe fn extract(window: u64, path: Path) {
     order(window, format!("{} entpacken", named(core::slice::from_ref(&path))), Task::Unpack(path));
+}
+/// Folder and name for an archive of what is selected. As in Windows it is called like the entry that was clicked.
+fn packed_name(app: &App) -> Option<(Path, Path)> {
+    let pane = app.pane();
+    let first = pane.at(pane.cursor).filter(|entry| entry.selected).or(pane.selected().next())?;
+    Some((parent(&first.path)?, first.name[..ending(&first.name, first.folder)].to_vec()))
 }
 /// Für Kleines, das sofort geschieht. Gefragt wird dabei nie, also bleibt im Zweifel alles, wie es ist.
 struct Quiet;
@@ -415,13 +421,15 @@ fn again(task: &Task, failed: &[(Path, u32)]) -> Option<Task> {
 }
 const ORDER: &str = "/auftrag";
 /// Auftrag als Befehlszeile für dasselbe Programm mit höheren Rechten
-fn line(task: &Task) -> Option<String> {
+pub fn line(task: &Task) -> Option<String> {
     let (what, to, all) = match task {
         Task::Copy { from, to } => ("kopieren", Some(to), from),
         Task::Move { from, to } => ("verschieben", Some(to), from),
         Task::Throw(all) => ("papierkorb", None, all),
         Task::Delete(all) => ("loeschen", None, all),
-        Task::Pack { from, to } => ("packen", Some(to), from),
+        Task::Pack { from, to, lock: None } => ("packen", Some(to), from),
+        // A password never stands in a command line.
+        Task::Pack { .. } => return None,
         Task::Unpack(from) => ("entpacken", Some(from), &Vec::new()),
         Task::Fresh { from, to } => ("vorlage", Some(to), &vec![from.clone()]),
         _ => return None,
@@ -446,7 +454,7 @@ pub fn serve(parts: &[String]) -> Option<u32> {
             match what {
                 "kopieren" => Task::Copy { from: paths, to },
                 "vorlage" => Task::Fresh { from: paths.remove(0), to },
-                "packen" => Task::Pack { from: paths, to },
+                "packen" => Task::Pack { from: paths, to, lock: None },
                 _ => Task::Move { from: paths, to },
             }
         }
@@ -999,17 +1007,66 @@ pub unsafe fn perform(window: u64, action: Action) {
         }
         Action::Zip => {
             let from = app.pane().paths();
-            // Wie bei Windows heißt es nach dem Eintrag, auf den geklickt wurde.
-            let pane = app.pane();
-            let first = pane.at(pane.cursor).filter(|entry| entry.selected).or(pane.selected().next());
-            let Some((folder, stem)) = first.and_then(|one| Some((parent(&one.path)?, units(&text(&one.name[..ending(&one.name, one.folder)]))))) else { return };
+            let Some((folder, stem)) = packed_name(app) else { return };
             let to = join(&folder, &[&stem[..], &units(".zip")].concat());
-            order(window, format!("{} packen", named(&from)), Task::Pack { from, to });
+            order(window, format!("{} packen", named(&from)), Task::Pack { from, to, lock: None });
+        }
+        Action::PackWith => {
+            let from = app.pane().paths();
+            let Some((folder, stem)) = packed_name(app) else { return };
+            app.packing = Some(Packing { from, folder, seven: false, locked: false, names: true, fits: true, note: "", plain: true, same: true });
+            app.secret = (false, false, false);
+            SendMessageW(app.fields[SECRET], 0xcc, 0x2022, 0);
+            let [name, one, two] = [PACK_NAME, SECRET, PACK_AGAIN].map(|at| app.fields[at]);
+            SendMessageW(two, 0xcc, 0x2022, 0);
+            SetWindowTextW(name, papierkorb::ended(&stem).as_ptr());
+            (app.focus, app.keys) = (Action::PackName, true);
+            [one, two].iter().for_each(|&field| _ = SetWindowTextW(field, wide("").as_ptr()));
+            pack_told(window);
+            update(window);
+            SetFocus(name);
+            SendMessageW(name, 0xb1, 0, -1);
+        }
+        Action::PackName | Action::PackAgain => drop(SetFocus(app.fields[if action == Action::PackName { PACK_NAME } else { PACK_AGAIN }])),
+        Action::PackSeven(seven) => if let Some(packing) = &mut app.packing {
+            packing.seven = seven;
+        },
+        Action::PackNames => if let Some(packing) = &mut app.packing {
+            packing.names = !packing.names;
+        },
+        Action::PackLocked => {
+            let Some(packing) = &mut app.packing else { return };
+            packing.locked = !packing.locked;
+            if packing.locked {
+                (app.focus, app.keys) = (Action::Secret, true);
+                let field = app.fields[SECRET];
+                update(window);
+                SetFocus(field);
+            }
+        }
+        Action::PackGo => {
+            if !app.packing.as_ref().is_some_and(|packing| packing.ready(app.secret.0)) {
+                return;
+            }
+            let Some(packing) = app.packing.take() else { return };
+            let ending = if packing.seven { ".7z" } else { ".zip" };
+            let name = text(&window_text(app.fields[PACK_NAME]));
+            let name = name.trim();
+            // Whoever typed the ending gets it only once.
+            let name = name.get(name.len().saturating_sub(ending.len())..).filter(|end| end.eq_ignore_ascii_case(ending)).map_or(name, |end| &name[..name.len() - end.len()]);
+            let to = join(&packing.folder, &units(&format!("{name}{ending}")));
+            let lock = packing.locked.then(|| ordner::work::Lock { password: connect::typed_secret(app.fields[SECRET]), names: packing.seven && packing.names });
+            clear_secrets(window);
+            order(window, format!("{} packen", named(&packing.from)), Task::Pack { from: packing.from, to, lock });
+        }
+        Action::PackLeave => {
+            app.packing = None;
+            clear_secrets(window);
         }
         Action::Extract => {
-            if let Some(path) = app.pane().only().filter(|entry| is_archive(entry)).map(|entry| entry.path.clone()) {
-                extract(window, path);
-            }
+            // One after the other, each into its own folder
+            let all: Vec<Path> = app.pane().selected().filter(|entry| is_archive(entry)).map(|entry| entry.path.clone()).collect();
+            all.into_iter().for_each(|path| extract(window, path));
         }
         Action::Link => {
             if let Some(folder) = app.pane().place.folder().cloned() {
@@ -1156,6 +1213,37 @@ pub unsafe fn perform(window: u64, action: Action) {
             if let Some(job) = &mut app.job {
                 job.question = None;
             }
+        }
+        Action::Secret => drop(SetFocus(app.fields[SECRET])),
+        Action::ShowSecret => {
+            app.secret.1 = !app.secret.1;
+            for field in [app.fields[PACK_AGAIN], app.fields[SECRET]] {
+                // EM_SETPASSWORDCHAR
+                SendMessageW(field, 0xcc, if app.secret.1 { 0 } else { 0x2022 }, 0);
+                repaint(field);
+            }
+            SetFocus(app.fields[SECRET]);
+        }
+        Action::KeepSecret => app.secret.2 = !app.secret.2,
+        Action::Unlock => {
+            let (field, keep) = (app.fields[SECRET], app.secret.2);
+            let secret = connect::typed_secret(field);
+            if secret.is_empty() {
+                return;
+            }
+            if let Some(locked) = app.job.as_mut().and_then(|job| job.locked.as_mut()) {
+                locked.checking = true;
+            }
+            jobs::unlock(secret, keep);
+            SetWindowTextW(field, wide("").as_ptr());
+        }
+        // What waits behind it comes next all the same.
+        Action::LeaveLocked => {
+            if let Some(job) = &mut app.job {
+                job.locked = None;
+            }
+            SetWindowTextW(app.fields[SECRET], wide("").as_ptr());
+            jobs::leave_locked();
         }
         Action::Close => (app.report, app.commands) = (None, false),
         Action::Again | Action::Admin => {

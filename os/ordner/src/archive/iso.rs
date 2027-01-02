@@ -9,10 +9,10 @@ const MOST_FOLDER: u64 = 64 << 20;
 const MOST_FOLDERS: u64 = 1 << 30;
 
 /// A file from several places in the image. Without a place there are only zeros.
-struct Spread<'a, 's> {
-    file: &'a File<'s>,
-    parts: alloc::vec::IntoIter<Part>,
-    now: Part,
+pub struct Spread<'a, 's> {
+    pub file: &'a File<'s>,
+    pub parts: alloc::vec::IntoIter<Part>,
+    pub now: Part,
 }
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Part {

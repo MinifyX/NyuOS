@@ -39,13 +39,15 @@ enum Mood {
     Counting,
     Paused,
     Asking,
+    /// An archive needs a password.
+    Locked,
     /// Seit so vielen Sekunden kommt nichts.
     Stalled(u64),
     Fine,
 }
 fn mood(job: &State) -> Mood {
     let still = unsafe { GetTickCount64() }.saturating_sub(job.moved);
-    if jobs::paused() { Mood::Paused } else if job.question.is_some() { Mood::Asking } else if job.progress.counting { Mood::Counting } else if still > STALLED { Mood::Stalled(still / 1000) } else { Mood::Fine }
+    if jobs::paused() { Mood::Paused } else if job.question.is_some() { Mood::Asking } else if job.locked().is_some() { Mood::Locked } else if job.progress.counting { Mood::Counting } else if still > STALLED { Mood::Stalled(still / 1000) } else { Mood::Fine }
 }
 fn time(job: &State) -> Option<Time> {
     job.estimate.as_ref()?.time(job.worked)
@@ -57,6 +59,7 @@ fn words(job: &State) -> (String, String) {
         Mood::Counting => (format!("Zählt, bisher {}", count(job.progress.all_files as usize, "Datei", "Dateien")), String::new()),
         Mood::Paused => (time.filter(|time| time.high >= 10_000).map_or("Angehalten".into(), |time| format!("Angehalten, danach {}", time.text().replacen('N', "n", 1))), String::new()),
         Mood::Asking => ("Wartet auf dich".into(), now),
+        Mood::Locked => ("Wartet auf Kennwort".into(), now),
         Mood::Stalled(seconds) => ("Wartet auf das Laufwerk".into(), format!("Seit {seconds} Sekunden kommt nichts")),
         Mood::Fine => {
             let slower = job.estimate.as_ref().is_some_and(|estimate| estimate.slower());

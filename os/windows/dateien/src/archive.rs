@@ -6,7 +6,8 @@ use crate::{disk::{self, space, WaitForSingleObject}, fetch::read_all};
 use alloc::{boxed::Box, collections::BTreeSet, sync::Arc, vec, vec::Vec};
 use client::{kernel32::*, last_error, NO_HANDLE};
 use core::{ptr::null, sync::atomic::{AtomicU64, Ordering::SeqCst}};
-use ordner::{archive::{self, Entry, Sink, Time, Total}, names::*, stream::Got, work::*, zip::{self, Fault, Source, Target}, Path};
+use krypto::Secret;
+use ordner::{archive::{self, crypt, pack, Entry, Help, Sink, Time, Total}, names::*, stream::Got, work::*, zip::{self, Fault, Source, Target}, Path};
 use papierkorb::ended;
 
 #[bridge::import]
@@ -36,22 +37,27 @@ extern "system" {
 #[link(name = "advapi32", kind = "raw-dylib")]
 extern "system" {
     fn FreeSid(sid: u64) -> u64;
+    /// RtlGenRandom
+    fn SystemFunction036(buffer: *mut u8, length: u32) -> u8;
 }
 /// So lange darf der andere Prozess schweigen.
 const PATIENCE: u64 = 15_000;
 pub const BROKEN: u32 = 1392; // ERROR_FILE_CORRUPT
-pub const LOCKED: u32 = 86; // ERROR_INVALID_PASSWORD
 // These have no number in Windows that says it well, so they are our own.
 pub const METHOD: u32 = 0x2000_0001;
 pub const LINK: u32 = 0x2000_0002;
 pub const MEMORY: u32 = 0x2000_0003;
 pub const PART_MISSING: u32 = 0x2000_0004;
+pub const CIPHER: u32 = 0x2000_0005;
 const PART: usize = 64 << 10;
 
 fn number(fault: Fault) -> u32 {
     match fault {
         Fault::Broken | Fault::Bomb => BROKEN,
         Fault::Locked => LOCKED,
+        Fault::LockedNames => LOCKED_NAMES,
+        Fault::Wrong => WRONG,
+        Fault::Cipher => CIPHER,
         Fault::Method => METHOD,
         Fault::Link => LINK,
         Fault::Memory => MEMORY,
@@ -109,19 +115,50 @@ fn from_dos(time: u32) -> Option<u64> {
     let (mut local, mut found) = (0, 0);
     unsafe { DosDateTimeToFileTime((time >> 16) as u16, time as u16, &mut local) != 0 && LocalFileTimeToFileTime(&local, &mut found) != 0 }.then_some(found)
 }
-pub fn pack(all: &[Packed], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
+/// Both kinds of archives we write
+enum Writer<'a> {
+    Zip(zip::Writer<'a>),
+    Seven(pack::Writer<'a>),
+}
+impl Writer<'_> {
+    fn add(&mut self, one: &Packed, read: Option<&mut dyn FnMut(&mut Vec<u8>) -> Got>) -> Got {
+        match self {
+            Writer::Zip(writer) => writer.add(&one.name, to_dos(one.info.written), read),
+            Writer::Seven(writer) => writer.add(&one.name, one.info.written, read),
+        }
+    }
+    fn finish(self) -> Got<u64> {
+        match self {
+            Writer::Zip(writer) => writer.finish(),
+            Writer::Seven(writer) => writer.finish(),
+        }
+    }
+}
+pub fn pack(all: &[Packed], to: &[u16], seven: bool, lock: Option<&Lock>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
     let mut progress = Progress { all_files: all.len() as u64, all_bytes: all.iter().map(|one| one.info.size).sum(), ..Default::default() };
+    // Without real chance an encryption is worth nothing, then better none at all.
+    let random = |out: &mut [u8]| unsafe { SystemFunction036(out.as_mut_ptr(), out.len() as u32) } != 0;
+    if lock.is_some() && !random(&mut [0; 16]) {
+        return Err(31); // ERROR_GEN_FAILURE
+    }
     let (mut target, mut failed) = (File::open(to, true)?, Vec::new());
     let end = {
-        let mut writer = zip::Writer::new(&mut target);
+        let mut random = |out: &mut [u8]| assert!(random(out));
+        let mut writer = if seven { Writer::Seven(pack::Writer::new(&mut target, lock.map(|lock| (&lock.password, lock.names, &mut random as crypt::Mixer)))) } else {
+            let mut writer = zip::Writer::new(&mut target);
+            if let Some(lock) = lock {
+                writer.lock(lock.password.clone(), &mut random);
+            }
+            Writer::Zip(writer)
+        };
         for one in all {
             let start = progress.bytes;
             if !go(&one.path, &progress) {
                 return Err(STOPPED);
             }
             let mut stopped = false;
-            let done = if one.info.folder { writer.add(&one.name, to_dos(one.info.written), None) } else {
-                File::open(&one.path, false).map_err(Fault::Disk).and_then(|file| writer.add(&one.name, to_dos(one.info.written), Some(&mut |part: &mut Vec<u8>| {
+            let done = if one.info.folder { writer.add(one, None) } else {
+                File::open(&one.path, false).map_err(Fault::Disk).and_then(|file| writer.add(one, Some(&mut |part: &mut Vec<u8>| {
                     stopped = !go(&one.path, &progress);
                     let mut count = 0;
                     part.resize(PART, 0);
@@ -168,16 +205,44 @@ struct Reader {
     pipe: u64,
 }
 impl Reader {
-    unsafe fn start(archive: &[u16]) -> Result<Self, u32> {
+    unsafe fn start(archive: &[u16], password: Option<&[u8]>) -> Result<Self, u32> {
         // SECURITY_ATTRIBUTES, vererbbar
         let inherit = [3 * size_of::<nt::Word>() as nt::Word, 0, 1];
-        let file = File(CreateFileW(ended(archive).as_ptr(), 0x8000_0000, 7, inherit.as_ptr() as u64, 3, 0, 0));
-        let (mut read, mut write) = (0, 0);
-        if file.0 == NO_HANDLE || CreatePipe(&mut read, &mut write, &inherit, 1 << 16) == 0 {
-            return Err(last_error().max(1));
+        let open = |path: &[u16]| {
+            let file = CreateFileW(ended(path).as_ptr(), 0x8000_0000, 7, inherit.as_ptr() as u64, 3, 0, 0);
+            if file == NO_HANDLE { Err(last_error().max(1)) } else { Ok(File(file)) }
+        };
+        let mut files = vec![open(archive)?];
+        // Further parts, up to the first that is not there
+        for number in 1.. {
+            let Some(part) = archive::part(ordner::names::name(archive), number) else { break };
+            match open(&join(&parent(archive).unwrap_or_default(), &part)) {
+                Ok(file) => files.push(file),
+                Err(2) => break,
+                Err(error) => return Err(error),
+            }
         }
-        let write = File(write);
-        SetHandleInformation(read, 1, 0);
+        let pipe = || {
+            let (mut read, mut write) = (0, 0);
+            if CreatePipe(&mut read, &mut write, &inherit, 1 << 16) == 0 { Err(last_error().max(1)) } else { Ok((File(read), File(write))) }
+        };
+        let (order, give) = pipe()?;
+        let (read, write) = pipe()?;
+        for own in [&give, &read] {
+            SetHandleInformation(own.0, 1, 0);
+        }
+        // What to read, and the password, go through a pipe. Other programs could see a command line. It all fits in there at once.
+        let mut words = Secret::default();
+        words.extend(&(files.len() as u32).to_le_bytes());
+        files.iter().for_each(|file| words.extend(&(file.0 as u32).to_le_bytes()));
+        words.extend(&password.map_or(u32::MAX, |password| password.len() as u32).to_le_bytes());
+        words.extend(password.unwrap_or_default());
+        if words.len() > 1 << 15 {
+            return Err(87); // ERROR_INVALID_PARAMETER
+        }
+        write_all(give.0, &words)?;
+        drop((give, words));
+        let read = core::mem::ManuallyDrop::new(read).0;
         let mut reader = Reader { child: None, pipe: read };
         let mut sid = 0;
         let (name, title) = (gui::wide("NyuOS.Dateien.Archiv"), gui::wide("Archive lesen"));
@@ -186,16 +251,16 @@ impl Reader {
         if !new && DeriveAppContainerSidFromAppContainerName(name.as_ptr(), &mut sid) != 0 {
             return Err(5);
         }
-        // Keine einzige Fähigkeit, und von unseren Handles nur diese beiden
-        let (container, handles) = ([sid, 0, 0], [file.0, write.0]);
+        // Keine einzige Fähigkeit, und von unseren Handles nur die Leitungen und das Archiv
+        let (container, handles) = ([sid, 0, 0], [order.0, write.0].into_iter().chain(files.iter().map(|file| file.0)).collect::<Vec<u64>>());
         let (mut list, mut size) = ([0u64; 64], 512);
         let ready = InitializeProcThreadAttributeList(list.as_mut_ptr(), 2, 0, &mut size) != 0
             && UpdateProcThreadAttribute(list.as_mut_ptr(), 0, 0x2_0009, container.as_ptr(), 24, 0, 0) != 0
-            && UpdateProcThreadAttribute(list.as_mut_ptr(), 0, 0x2_0002, handles.as_ptr(), 16, 0, 0) != 0;
+            && UpdateProcThreadAttribute(list.as_mut_ptr(), 0, 0x2_0002, handles.as_ptr(), 8 * handles.len() as u64, 0, 0) != 0;
         let mut line = gui::wide("Dateien /entpacken");
         // STARTUPINFOEXW mit STARTF_USESTDHANDLES
         let (mut info, mut result) = ([0u64; 14], [0u64; 3]);
-        (info[0], info[7], info[10], info[11], info[13]) = (112, 0x100 << 32, file.0, write.0, list.as_ptr() as u64);
+        (info[0], info[7], info[10], info[11], info[13]) = (112, 0x100 << 32, order.0, write.0, list.as_ptr() as u64);
         // EXTENDED_STARTUPINFO_PRESENT, CREATE_NO_WINDOW, BELOW_NORMAL_PRIORITY_CLASS
         let started = ready && CreateProcessW(ended(&crate::shell::own_path()).as_ptr(), line.as_mut_ptr(), 0, 0, 1, 0x0808_4000, 0,
             gui::wide("C:\\Windows").as_ptr(), info.as_ptr().cast(), result.as_mut_ptr().cast()) != 0;
@@ -281,8 +346,8 @@ struct Open {
     done: u64,
     time: Option<u64>,
 }
-pub fn unpack(from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
-    let mut reader = unsafe { Reader::start(from)? };
+pub fn unpack(from: &[u16], to: &[u16], password: Option<&[u8]>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
+    let mut reader = unsafe { Reader::start(from, password)? };
     let mut progress = Progress::default();
     let (mut failed, mut made, mut part) = (Vec::new(), BTreeSet::new(), vec![0u8; PART]);
     let (mut begun, mut known, mut open) = (false, false, None::<Open>);
@@ -404,6 +469,8 @@ pub fn unpack(from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32>
                 // What came before that was good is kept, but it is said that something is missing.
                 return match fault {
                     0 if begun => Ok(failed),
+                    // With another password there is something quite different in it, so nothing of it is good.
+                    LOCKED | LOCKED_NAMES | WRONG => Err(fault),
                     _ if !begun || made.is_empty() && disk::Real.list(to)?.is_empty() => Err(fault.max(1)),
                     _ => {
                         failed.push((from.to_vec(), fault));
@@ -416,16 +483,28 @@ pub fn unpack(from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32>
     }
 }
 
-/// Der andere Prozess. Er kennt nur die beiden Handles, die er mitbekommen hat.
+/// Der andere Prozess. Er kennt nur die Handles, die er mitbekommen hat.
 pub unsafe fn serve() -> u32 {
-    struct Given(u64, u64);
+    /// The files of the archive, each with the place where it ends. Together they are one.
+    struct Given(Vec<(u64, u64)>);
     impl Source for Given {
         fn size(&self) -> u64 {
-            self.1
+            self.0.last().map_or(0, |last| last.1)
         }
-        fn read(&mut self, at: u64, target: &mut [u8]) -> Result<(), u32> {
-            let moved = unsafe { SetFilePointerEx(self.0, at as i64, core::ptr::null_mut(), 0) } != 0;
-            if moved && unsafe { read_all(self.0, target) } { Ok(()) } else { Err(last_error().max(1)) }
+        fn read(&mut self, mut at: u64, mut target: &mut [u8]) -> Result<(), u32> {
+            while !target.is_empty() {
+                let Some(which) = self.0.iter().position(|one| at < one.1) else { return Err(38) }; // ERROR_HANDLE_EOF
+                let (file, end) = self.0[which];
+                let start = if which == 0 { 0 } else { self.0[which - 1].1 };
+                let (now, rest) = target.split_at_mut((end - at).min(target.len() as u64) as usize);
+                let moved = unsafe { SetFilePointerEx(file, (at - start) as i64, core::ptr::null_mut(), 0) } != 0;
+                if !moved || !unsafe { read_all(file, now) } {
+                    return Err(last_error().max(1));
+                }
+                at += now.len() as u64;
+                target = rest;
+            }
+            Ok(())
         }
     }
     struct Pipe {
@@ -471,10 +550,32 @@ pub unsafe fn serve() -> u32 {
             self.say(&[AT, low, high], &[])
         }
     }
-    let (file, pipe) = (GetStdHandle(-10i32 as u32), GetStdHandle(-11i32 as u32));
-    let mut size = 0;
-    GetFileSizeEx(file, &mut size);
-    let mut pipe = Pipe { pipe, size };
-    let done = archive::unpack(&mut Given(file, size), &mut pipe);
+    let (order, pipe) = (GetStdHandle(-10i32 as u32), GetStdHandle(-11i32 as u32));
+    let word = || {
+        let mut data = [0; 4];
+        read_all(order, &mut data).then(|| u32::from_le_bytes(data))
+    };
+    let (mut files, mut end) = (Vec::new(), 0u64);
+    for _ in 0..word().unwrap_or(0) {
+        let Some(file) = word() else { return 1 };
+        let mut size = 0;
+        GetFileSizeEx(file.into(), &mut size);
+        end = end.saturating_add(size);
+        files.push((u64::from(file), end));
+    }
+    let password = match word() {
+        None => return 1,
+        Some(u32::MAX) => None,
+        Some(length) => {
+            let mut password = Secret::zeros(length.min(1 << 16) as usize);
+            if !read_all(order, &mut password) {
+                return 1;
+            }
+            Some(password)
+        }
+    };
+    let parts: Vec<u64> = files.iter().map(|file| file.1).take(files.len().saturating_sub(1)).collect();
+    let mut pipe = Pipe { pipe, size: end };
+    let done = archive::unpack(&mut Given(files), Help { parts: &parts, password: password.as_deref() }, &mut pipe);
     pipe.say(&[DONE, done.err().map_or(0, number)], &[]).is_err().into()
 }

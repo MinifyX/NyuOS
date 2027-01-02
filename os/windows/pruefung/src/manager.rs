@@ -148,6 +148,57 @@ unsafe fn archives(path: &dyn Fn(&str) -> String) {
     }
     say!("Archive: OK nach {} ms", GetTickCount64() - begun);
 }
+/// The same content, packed by other programs in several formats
+unsafe fn foreign_archives(path: &dyn Fn(&str) -> String) {
+    macro_rules! packed {
+        ($name:literal) => {
+            include_bytes!(concat!("../../../ordner/test/", $name))
+        };
+    }
+    /// Needs a password, needs one even for the names
+    const LOCKED: [u32; 2] = [0x2000_0010, 0x2000_0011];
+    let begun = GetTickCount64();
+    let unpack = |name: &str| order(&format!("entpacken \"{}\"", path(name)));
+    // The image is packed itself, so that comes out first.
+    store(&path("bild.gz"), packed!("joliet.iso.gz"));
+    assert_eq!(unpack("bild.gz"), 0);
+    let image = load(&path(r"bild\bild")).unwrap();
+    store(&path("disc.iso"), &image);
+    store(&path("lines.tar.gz"), packed!("pax.tar.gz"));
+    store(&path("sieben.7z"), packed!("bcj2.7z"));
+    let mut wanted = None;
+    for (file, folder) in [("sieben.7z", "sieben"), ("lines.tar.gz", "lines"), ("disc.iso", "disc")] {
+        assert_eq!(unpack(file), 0, "{file}");
+        let found = [r"text.txt", r"code.bin", r"leer.txt"].map(|name| load(&path(&format!(r"{folder}\{name}"))).unwrap());
+        assert!(found[0].starts_with(b"Zeile 0: ") && found[2].is_empty() && exists(&path(&format!(r"{folder}\leerer Ordner"))) && wanted.get_or_insert(found.clone()) == &found, "{file}");
+        assert_eq!(order(&format!("loeschen \"{}\" \"{}\"", path(file), path(folder))), 0);
+    }
+    // Nobody is there to ask for the password. It says so, and nothing half stays behind.
+    for (data, answer) in [(&packed!("kennwort.7z")[..], LOCKED[0]), (packed!("namen.7z"), LOCKED[1]), (packed!("aes.zip"), LOCKED[0]), (packed!("alt.zip"), LOCKED[0])] {
+        store(&path("zu.zip"), data);
+        assert!(unpack("zu.zip") == answer && !exists(&path("zu")));
+        // The process that reads gets it through a pipe, never through its command line.
+        for (password, wanted) in [(&b"Seestern7"[..], 0), (b"seestern7", 86)] {
+            let code = told(path, password);
+            assert!(code.0 == wanted && (wanted != 0 || code.1.windows(9).any(|part| part == b"Zeile 0: ")), "{}", code.0);
+        }
+    }
+    assert_eq!(order(&format!("loeschen \"{}\" \"{}\" \"{}\"", path("zu.zip"), path("bild"), path("bild.gz"))), 0);
+    say!("Fremde Archive: OK nach {} ms", GetTickCount64() - begun);
+}
+/// What the process says that reads `zu.zip` with this password: the last number, and everything
+unsafe fn told(path: &dyn Fn(&str) -> String, password: &[u8]) -> (u32, Vec<u8>) {
+    let inherit = [3 * size_of::<nt::Word>() as nt::Word, 0, 1];
+    let open = |name: &str, access: u32, how: u32| CreateFileW(wide(&path(name)).as_ptr(), access, 7, inherit.as_ptr() as u64, how, 0, 0);
+    let archive = open("zu.zip", 0x8000_0000, 3);
+    store(&path("auftrag.bin"), &[&1u32.to_le_bytes(), &(archive as u32).to_le_bytes(), &(password.len() as u32).to_le_bytes(), password].concat());
+    let (input, output) = (open("auftrag.bin", 0x8000_0000, 3), open("antwort.bin", 0x4000_0000, 2));
+    let code = ended(launch("/entpacken", input, output), "/entpacken");
+    [archive, input, output].iter().for_each(|&handle| _ = CloseHandle(handle));
+    let answer = load(&path("antwort.bin")).unwrap();
+    assert!(code == 0 && answer.len() >= 8);
+    (u32::from_le_bytes(answer[answer.len() - 4..].try_into().unwrap()), answer)
+}
 
 /// Das Fenster dazu, sobald es da ist, oder `None`, sobald es weg ist
 unsafe fn window(name: &str, there: bool) -> u64 {
@@ -269,6 +320,7 @@ pub unsafe fn run() {
         assert_eq!(order(broken), 87);
     }
     archives(&path);
+    foreign_archives(&path);
     properties(&path);
     recent(&path);
     // Vorschau: Text in drei Schreibweisen, ein Bild, dann Kaputtes. Abstürzen darf der Prozess, antworten nur mit etwas Passendem.

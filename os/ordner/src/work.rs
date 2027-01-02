@@ -7,6 +7,7 @@
 //! eine Datei auf, und am Ende steht, was nicht ging.
 use crate::{names::*, Path};
 use alloc::{vec, vec::Vec};
+use krypto::Secret;
 
 /// Fehlernummern wie bei Windows
 pub const NOT_FOUND: u32 = 2;
@@ -17,6 +18,11 @@ pub const STOPPED: u32 = 1235;
 /// Nur hier: Der Ordner sollte in sich selbst, oder es gibt keinen Platz im Papierkorb.
 pub const INTO_ITSELF: u32 = 0x7d;
 pub const NO_BIN: u32 = 50;
+/// An archive needs a password: for the content, or already for the names
+pub const LOCKED: u32 = 0x2000_0010;
+pub const LOCKED_NAMES: u32 = 0x2000_0011;
+/// The password does not fit.
+pub const WRONG: u32 = 86; // ERROR_INVALID_PASSWORD
 /// So fängt der vorläufige Name einer Kopie an.
 pub const PARTIAL: &str = "~nyu-kopie-";
 
@@ -52,11 +58,12 @@ pub trait Disk {
     /// Diese Datei gilt ab jetzt als neu. Geht es nicht, behält sie ihr altes Datum, das ist kein Fehler.
     fn renew(&mut self, _path: &[u16]) {}
     /// Schreibt ein neues Archiv. Zurück kommt, was sich nicht lesen ließ und deshalb fehlt.
-    fn pack(&mut self, _all: &[Packed], _to: &[u16], _go: Go) -> Result<Vec<(Path, u32)>, u32> {
+    fn pack(&mut self, _all: &[Packed], _to: &[u16], _seven: bool, _lock: Option<&Lock>, _go: Go) -> Result<Vec<(Path, u32)>, u32> {
         Err(NO_BIN)
     }
     /// Entpackt in einen neuen, leeren Ordner und nie daneben. Zurück kommen die Namen, mit denen es nicht ging.
-    fn unpack(&mut self, _from: &[u16], _to: &[u16], _go: Go) -> Result<Vec<(Path, u32)>, u32> {
+    /// `LOCKED`, `LOCKED_NAMES` or `WRONG` if it needs another password.
+    fn unpack(&mut self, _from: &[u16], _to: &[u16], _password: Option<&[u8]>, _go: Go) -> Result<Vec<(Path, u32)>, u32> {
         Err(NO_BIN)
     }
 }
@@ -97,6 +104,21 @@ pub trait Control {
     /// Kommt vor jeder Datei und während des Kopierens. `false` bricht ab. Zum Anhalten einfach nicht zurückkommen.
     fn go(&mut self, now: &[u16], progress: &Progress) -> bool;
     fn ask(&mut self, clash: &Clash) -> Choice;
+    /// Asks for the password of an archive, `error` says why. Whoever cannot ask gives the error back, and `STOPPED` ends it.
+    fn password(&mut self, _archive: &[u16], error: u32) -> Result<Secret, u32> {
+        Err(error)
+    }
+}
+/// Password for a new archive, and whether even the names in it are hidden
+#[derive(Clone, Debug)]
+pub struct Lock {
+    pub password: Secret,
+    pub names: bool,
+}
+impl PartialEq for Lock {
+    fn eq(&self, other: &Self) -> bool {
+        self.names == other.names && krypto::same(&self.password, &other.password)
+    }
 }
 #[derive(Clone, PartialEq, Debug)]
 pub enum Task {
@@ -111,7 +133,8 @@ pub enum Task {
     /// Aus dem Papierkorb zurück
     Restore(Vec<Thrown>),
     /// Packt alles in ein Archiv mit diesem Pfad, oder einem ähnlichen, wenn es den schon gibt.
-    Pack { from: Vec<Path>, to: Path },
+    /// Its ending says which kind.
+    Pack { from: Vec<Path>, to: Path, lock: Option<Lock> },
     /// Entpackt in einen neuen Ordner neben dem Archiv.
     Unpack(Path),
     /// Neu nach einer Vorlage: kopiert sie an genau diese Stelle, oder unter einem ähnlichen Namen, wenn es den schon gibt.
@@ -176,8 +199,8 @@ pub fn run(disk: &mut dyn Disk, control: &mut dyn Control, task: &Task) -> Outco
                 job.fail(from, error);
             }
         }
-        Task::Pack { from, to } => {
-            if let Err(error) = job.pack(from, to) {
+        Task::Pack { from, to, lock } => {
+            if let Err(error) = job.pack(from, to, lock.as_ref()) {
                 job.fail(to, error);
             }
         }
@@ -500,7 +523,7 @@ impl Job<'_> {
         Err(EXISTS)
     }
     /// Alles in einem Archiv oder nichts: Erst wenn es fertig ist, bekommt es seinen Namen.
-    fn pack(&mut self, from: &[Path], to: &[u16]) -> Result<(), u32> {
+    fn pack(&mut self, from: &[Path], to: &[u16], lock: Option<&Lock>) -> Result<(), u32> {
         let (mut all, mut open) = (Vec::new(), Vec::new());
         for path in from {
             let info = self.disk.info(path)?;
@@ -528,7 +551,7 @@ impl Job<'_> {
         }
         let partial = self.partial(to)?;
         let control = &mut *self.control;
-        let failed = self.disk.pack(&all, &partial, &mut |now, progress| control.go(now, progress));
+        let failed = self.disk.pack(&all, &partial, text(to).to_lowercase().ends_with(".7z"), lock, &mut |now, progress| control.go(now, progress));
         let done = failed.and_then(|failed| {
             // Kam gar nichts hinein, hilft auch das Archiv nicht.
             let whole = failed.len() < all.len() || all.is_empty();
@@ -553,10 +576,17 @@ impl Job<'_> {
     fn unpack(&mut self, from: &[u16]) -> Result<(), u32> {
         let folder = parent(from).ok_or(NOT_FOUND)?;
         let to = join(&folder, crate::archive::stem(name(from)));
-        let partial = self.partial(&to)?;
-        self.disk.make_folder(&partial)?;
-        let control = &mut *self.control;
-        let done = self.disk.unpack(from, &partial, &mut |now, progress| control.go(now, progress));
+        let mut password = None::<Secret>;
+        let (partial, done) = loop {
+            let partial = self.partial(&to)?;
+            self.disk.make_folder(&partial)?;
+            let control = &mut *self.control;
+            let done = self.disk.unpack(from, &partial, password.as_deref(), &mut |now, progress| control.go(now, progress));
+            let Err(error @ (LOCKED | LOCKED_NAMES | WRONG)) = done else { break (partial, done) };
+            // Nothing half stays behind while someone thinks about the password.
+            self.clear(&partial);
+            password = Some(self.control.password(from, error)?);
+        };
         let done = done.and_then(|failed| {
             let nothing = !failed.is_empty() && self.disk.list(&partial)?.is_empty();
             self.out.failed.extend(failed);

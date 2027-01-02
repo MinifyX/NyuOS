@@ -237,7 +237,7 @@ impl<'a> Inflate<'a> {
                         };
                         let symbol = distances.read(bits)?;
                         let least = match symbol {
-                            30 | 31 if self.wide => 49153 + (symbol - 30) * 16384,
+                            30 | 31 if self.wide => 32769 + (symbol - 30) * 16384,
                             _ => usize::from(*DISTANCES.get(symbol).ok_or(Fault::Broken)?),
                         };
                         window.copy(least + bits.take(distance_bits(symbol))?, length)?;
