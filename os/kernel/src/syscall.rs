@@ -3123,6 +3123,31 @@ impl Call<'_> {
                 write(buffer, position)?;
                 8
             }
+            FILE_ALL_INFORMATION => {
+                const NAME: u64 = 100;
+                let file = self.get_file(handle, FILE_READ_ATTRIBUTES)?;
+                let (_, granted) = self.object(handle)?;
+                if length < 104 {
+                    return Err(Status::INFO_LENGTH_MISMATCH);
+                }
+                let (entry, path) = (file.entry(), file.local_path());
+                let [created, accessed, written] = entry.times();
+                write(buffer, [created, accessed, written, written, entry.attributes().into()])?;
+                write(buffer.wrapping_add(40), [file.allocated(), file.size().into(), 1 | u64::from(file.is_deleted()) << 32 | u64::from(file.is_directory()) << 40])?;
+                // Number, no extended attributes, rights, position, then how it was opened and that no alignment is needed
+                let mode = if file.overlapped { 0 } else { FILE_SYNCHRONOUS_NONALERT };
+                write(buffer.wrapping_add(64), [file.number(), u64::from(granted) << 32, *file.position.lock(), mode.into()])?;
+                write(buffer.wrapping_add(NAME - 4), 2 * path.len() as u32)?;
+                let room = (length as usize - NAME as usize) / 2;
+                for (i, &unit) in path.iter().take(room).enumerate() {
+                    write(buffer.wrapping_add(NAME + 2 * i as u64), unit)?;
+                }
+                if room < path.len() {
+                    write(result, [u64::from(Status::BUFFER_OVERFLOW.0), length.into()])?;
+                    return Err(Status::BUFFER_OVERFLOW);
+                }
+                NAME + 2 * path.len() as u64
+            }
             _ => return Err(Status::NOT_IMPLEMENTED),
         };
         write(result, [0, used])?;

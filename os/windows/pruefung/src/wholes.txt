@@ -1,0 +1,5 @@
+C:\ 80 2000000: true, 103: c0000004, 104: 0 102 name 2 true, 108: 0 102 name 2 true, 600: 0 102 name 2 true, 4 true, 5 true, 6 true, 8 true, 14 true, 9 true, position 0, mode 20, "\"
+C:\Windows\System32 80 2200000: true, 103: c0000004, 104: 80000005 104 name 34 true, 108: 80000005 108 name 34 true, 600: 0 134 name 34 true, 4 true, 5 true, 6 true, 8 true, 14 true, 9 true, position 0, mode 20, "\Windows\System32"
+C:\Windows\System32\ntdll.dll 80000000 0: true, 103: c0000004, 104: 80000005 104 name 54 true, 108: 80000005 108 name 54 true, 600: 0 154 name 54 true, 4 true, 5 true, 6 true, 8 true, 14 true, 9 true, position 7, mode 20, "\Windows\System32\ntdll.dll"
+C:\Windows\System32\ntdll.dll 80000000 40000000: true, 103: c0000004, 104: 80000005 104 name 54 true, 108: 80000005 108 name 54 true, 600: 0 154 name 54 true, 4 true, 5 true, 6 true, 8 true, 14 true, 9 true, position 0, mode 0, "\Windows\System32\ntdll.dll"
+C:\Windows\System32\ntdll.dll 100000 0: true, 103: c0000004, 104: 80000005 104 name 54 true, 108: 80000005 108 name 54 true, 600: 0 154 name 54 true, 4 true, 5 true, 6 true, 8 true, 14 true, 9 true, position 7, mode 20, "\Windows\System32\ntdll.dll"

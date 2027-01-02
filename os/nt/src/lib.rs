@@ -870,6 +870,8 @@ pub const FILE_NAME_INFORMATION: u32 = 9;
 pub const FILE_VOLUME_NAME_INFORMATION: u32 = 58;
 pub const FILE_RENAME_INFORMATION: u32 = 10;
 pub const FILE_DISPOSITION_INFORMATION: u32 = 13;
+/// Most of the others in one, the name comes last.
+pub const FILE_ALL_INFORMATION: u32 = 18;
 pub const FILE_ALLOCATION_INFORMATION: u32 = 19;
 pub const FILE_END_OF_FILE_INFORMATION: u32 = 20;
 pub const FILE_FS_VOLUME_INFORMATION: u32 = 1;

@@ -390,7 +390,7 @@ pub unsafe extern "system" fn NtQueryInformationFile(file: u64, result: *mut Blo
     let mut own = vec![0u64; length.min(0x1_0010).div_ceil(8) as usize];
     let mut used = [0; 2];
     let status = real::NtQueryInformationFile(file, &mut used, own.as_mut_ptr(), length.min(0x1_0010), class);
-    if status == Status::SUCCESS || status == Status::BUFFER_OVERFLOW && class == FILE_NAME_INFORMATION {
+    if status == Status::SUCCESS || status == Status::BUFFER_OVERFLOW && matches!(class, FILE_NAME_INFORMATION | nt::FILE_ALL_INFORMATION) {
         core::ptr::copy_nonoverlapping(own.as_ptr().cast(), buffer, (used[1] as usize).min(length as usize));
     }
     if !result.is_null() && (status == Status::SUCCESS || status == Status::BUFFER_OVERFLOW) {
