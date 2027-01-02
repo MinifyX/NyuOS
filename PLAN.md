@@ -6306,7 +6306,7 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 | No. | Step | Depends on |
 |---|---|---|
-| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien" | nothing |
+| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien". **Approved by Mini on 2 January 2027, build it exactly like that** | done |
 | VL2 | AES-XTS and Argon2id in `os/krypto`, checked with the official test values | nothing |
 | VL3 | Read BitLocker drives with password and recovery key | VL2, reading NTFS (8.2c) |
 | VL4 | Encrypted drive of our own, unlock with password and recovery key | VL2, Btrfs (8.2b) |
