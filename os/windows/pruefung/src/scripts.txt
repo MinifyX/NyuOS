@@ -193,3 +193,4 @@ stream other: 6 untouched
 stream write again: 6 untouched
 stream read again: 6 untouched
 stream wrong: 6 6
+fonts without a wish: 7 7 true true

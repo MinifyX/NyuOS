@@ -314,6 +314,7 @@ impl Space {
             return Err(Status::CONFLICTING_ADDRESSES);
         }
         self.regions.remove(&start);
+        self.vacant.remove(&start);
         self.size -= size;
         let result = work(self);
         if result.is_err() {

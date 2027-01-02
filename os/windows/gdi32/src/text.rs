@@ -770,11 +770,12 @@ unsafe fn list(wanted: &[u16], work: Work, parameter: i64, wide: bool) -> i32 {
 }
 #[bridge::export]
 pub unsafe extern "system" fn EnumFontFamiliesExW(_dc: u64, wanted: *const LogFontW, work: Work, parameter: i64, _flags: u32) -> i32 {
-    list(&(*wanted).name, work, parameter, true)
+    // Without a font it is every one, like with an empty name.
+    list(wanted.as_ref().map_or(&[0], |wanted| &wanted.name[..]), work, parameter, true)
 }
 #[bridge::export]
 pub unsafe extern "system" fn EnumFontFamiliesExA(_dc: u64, wanted: *const LogFontA, work: Work, parameter: i64, _flags: u32) -> i32 {
-    let name: Vec<u16> = utf16(from_ansi(until_zero(&(*wanted).name))).collect();
+    let name: Vec<u16> = wanted.as_ref().map_or_else(Vec::new, |wanted| utf16(from_ansi(until_zero(&wanted.name))).collect());
     list(&name, work, parameter, false)
 }
 macro_rules! lists {

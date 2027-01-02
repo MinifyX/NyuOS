@@ -49,6 +49,7 @@ extern "system" {
     fn GetTextExtentPoint32W(dc: u64, text: *const u16, count: i32, size: *mut [i32; 2]) -> i32;
     fn GetGlyphIndicesW(dc: u64, text: *const u16, count: i32, target: *mut u16, flags: u32) -> u32;
     fn SetBkMode(dc: u64, mode: i32) -> i32;
+    fn EnumFontFamiliesExW(dc: u64, font: *const [u8; 92], work: unsafe extern "system" fn(*const u16, *const u8, u32, nt::SignedWord) -> i32, parameter: i64, flags: u32) -> i32;
 }
 #[bridge::import]
 #[link(name = "gdiplus", kind = "raw-dylib")]
@@ -315,6 +316,22 @@ unsafe fn streams(out: &mut String) {
 }
 const WIDE: usize = 200;
 const HIGH: usize = 40;
+/// Counts the fonts and adds up their names, so that two lists can be compared.
+unsafe extern "system" fn count(font: *const u16, _: *const u8, _: u32, sum: nt::SignedWord) -> i32 {
+    let sum = sum as usize as *mut u64;
+    let name = core::slice::from_raw_parts(font.add(14), 32);
+    *sum = name.iter().take_while(|&&c| c != 0).fold(*sum + 1, |sum, &c| sum.rotate_left(5) ^ u64::from(c));
+    7
+}
+/// A terminal asks for all fonts without saying anything about them.
+unsafe fn listing(dc: u64, out: &mut String) {
+    let mut any = [0; 92];
+    any[23] = 1; // DEFAULT_CHARSET
+    let mut sums = [0u64; 2];
+    let first = EnumFontFamiliesExW(dc, null(), count, &raw mut sums[0] as usize as i64, 0);
+    let second = EnumFontFamiliesExW(dc, &any, count, &raw mut sums[1] as usize as i64, 0);
+    *out += &format!("fonts without a wish: {first} {second} {} {}\n", sums[0] == sums[1], sums[0] != 0);
+}
 pub unsafe fn run() -> String {
     let mut out = String::new();
     let dc = CreateCompatibleDC(0);
@@ -332,6 +349,7 @@ pub unsafe fn run() -> String {
     strings(dc, size[0], size[1], pixels, &mut out);
     shaping(dc, size[0], size[1], &mut out);
     streams(&mut out);
+    listing(dc, &mut out);
     SelectObject(dc, before);
     SelectObject(dc, old);
     [font, bitmap].into_iter().for_each(|object| { DeleteObject(object); });
