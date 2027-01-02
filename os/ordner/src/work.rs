@@ -552,8 +552,7 @@ impl Job<'_> {
     }
     fn unpack(&mut self, from: &[u16]) -> Result<(), u32> {
         let folder = parent(from).ok_or(NOT_FOUND)?;
-        let file = name(from);
-        let to = join(&folder, &file[..ending(file, false)]);
+        let to = join(&folder, crate::archive::stem(name(from)));
         let partial = self.partial(&to)?;
         self.disk.make_folder(&partial)?;
         let control = &mut *self.control;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! ZIP-Archive lesen und schreiben, nach der öffentlichen Beschreibung APPNOTE. Ein Archiv kann von überall her kommen: Jede Länge
 //! und jede Stelle darin gilt erst nach einer Prüfung, und kein Name darf aus dem Zielordner hinausführen.
-use crate::{deflate::{self, Deflate, Stop}, names::*, Path};
+use crate::{deflate::{self, Deflate, Stop}, names::*, stream::{huge, long, word}, Path};
 use alloc::{string::String, vec, vec::Vec};
 
 const LOCAL: u32 = 0x0403_4b50;
@@ -28,6 +28,12 @@ pub enum Fault {
     Name,
     /// Größer als angegeben, oder Einträge teilen sich dieselben Daten.
     Bomb,
+    /// A link or a device, we never create those.
+    Link,
+    /// Needs more memory than we give it.
+    Memory,
+    /// Another part of the archive is missing.
+    Part,
     /// Fehlernummer des Datenträgers
     Disk(u32),
 }
@@ -73,15 +79,6 @@ static SUMS: [u32; 256] = sums();
 /// CRC-32, weitergerechnet. Der Anfang ist 0.
 pub fn sum(old: u32, data: &[u8]) -> u32 {
     !data.iter().fold(!old, |sum, &byte| SUMS[usize::from(sum as u8 ^ byte)] ^ sum >> 8)
-}
-fn word(data: &[u8], at: usize) -> Result<u16, Fault> {
-    data.get(at..).and_then(|rest| rest.first_chunk()).map(|two| u16::from_le_bytes(*two)).ok_or(Fault::Broken)
-}
-fn long(data: &[u8], at: usize) -> Result<u32, Fault> {
-    data.get(at..).and_then(|rest| rest.first_chunk()).map(|four| u32::from_le_bytes(*four)).ok_or(Fault::Broken)
-}
-fn huge(data: &[u8], at: usize) -> Result<u64, Fault> {
-    data.get(at..).and_then(|rest| rest.first_chunk()).map(|eight| u64::from_le_bytes(*eight)).ok_or(Fault::Broken)
 }
 fn load(source: &mut dyn Source, at: u64, size: u64) -> Result<Vec<u8>, Fault> {
     if at.checked_add(size).is_none_or(|end| end > source.size()) {

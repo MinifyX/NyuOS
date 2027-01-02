@@ -67,8 +67,12 @@ fn words(job: &State) -> (String, String) {
 /// `4.812 von 8.240 Dateien, 11,2 GB von 19,4 GB`
 fn amounts(job: &State) -> String {
     let progress = &job.progress;
-    if progress.counting || progress.all_files == 0 {
+    if progress.counting || progress.all_files == 0 && progress.all_bytes == 0 {
         return String::new();
+    }
+    // Some archives only show while unpacking how many files are in them.
+    if progress.all_files == 0 {
+        return format!("{} von {}", size(progress.bytes), size(progress.all_bytes));
     }
     let files = format!("{} von {}", number(progress.files), count(progress.all_files as usize, "Datei", "Dateien"));
     if progress.all_bytes == 0 { files } else { format!("{files}, {} von {}", size(progress.bytes), size(progress.all_bytes)) }
@@ -175,7 +179,9 @@ impl App {
             if low == high { format!("Etwa {low}") } else { format!("{low} bis {high}") }
         };
         let left = (progress.all_files.saturating_sub(progress.files), progress.all_bytes.saturating_sub(progress.bytes));
-        let todo = count(left.0 as usize, "Datei", "Dateien") + &if progress.all_bytes > 0 { format!(", {}", size(left.1)) } else { String::new() };
+        let todo = if progress.all_files == 0 && progress.all_bytes > 0 { size(left.1) } else {
+            count(left.0 as usize, "Datei", "Dateien") + &if progress.all_bytes > 0 { format!(", {}", size(left.1)) } else { String::new() }
+        };
         let unknown = || String::from("Noch nicht klar");
         let rows = [("Fertig um", if jobs::paused() { "Erst wenn es weitergeht".into() } else { rest.map_or_else(unknown, done) }), ("Noch zu tun", todo), ("Läuft seit", lasted(job.worked)),
             ("Am Start", estimate.first().map_or_else(unknown, |time| format!("{} geschätzt", time.words()))), ("Gerade", text(name(&job.now)))];

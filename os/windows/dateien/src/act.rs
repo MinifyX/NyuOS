@@ -123,10 +123,7 @@ unsafe fn resize(window: u64, paths: &[Path]) {
     failed_open(window, &program, shell::run(window, "open", &program, &line, &[]));
 }
 fn is_archive(entry: &Entry) -> bool {
-    !entry.folder && entry.link.is_none() && is_zip(&entry.name)
-}
-fn is_zip(name: &[u16]) -> bool {
-    same(&name[ending(name, false)..], &units(".zip"))
+    !entry.folder && entry.link.is_none() && ordner::archive::is_known(&entry.name)
 }
 unsafe fn extract(window: u64, path: Path) {
     order(window, format!("{} entpacken", named(core::slice::from_ref(&path))), Task::Unpack(path));
@@ -608,7 +605,7 @@ fn open_file(window: u64, path: Path) {
 pub unsafe fn refused(window: u64, shell::Refused { path, error, choose }: shell::Refused) {
     match error {
         // ERROR_NO_ASSOCIATION: Archive kann „Dateien“ selbst, sonst sucht man wie bei Windows ein Programm aus.
-        1155 if choose && is_zip(name(&path)) => extract(window, path),
+        1155 if choose && ordner::archive::is_known(name(&path)) => extract(window, path),
         1155 if choose => shell::open_with(window, &path),
         _ => failed_open(window, &path, Err(error)),
     }

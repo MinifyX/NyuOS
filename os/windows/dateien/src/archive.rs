@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! ZIP-Archive packen und entpacken. Ein fremdes Archiv liest nie dieses Programm, sondern ein eigener Prozess: `Dateien.exe
+//! ZIP-Archive packen und entpacken, andere nur entpacken. Ein fremdes Archiv liest nie dieses Programm, sondern ein eigener Prozess: `Dateien.exe
 //! /entpacken`. Er läuft in einem AppContainer ohne Fähigkeiten und kommt an keine Datei und kein Netz, er hat nur das geöffnete
 //! Archiv und eine Leitung zurück. Geschrieben wird hier, und jeder Name und jede Größe von drüben gilt erst nach einer Prüfung.
 use crate::{disk::{self, space, WaitForSingleObject}, fetch::read_all};
 use alloc::{boxed::Box, collections::BTreeSet, sync::Arc, vec, vec::Vec};
 use client::{kernel32::*, last_error, NO_HANDLE};
 use core::{ptr::null, sync::atomic::{AtomicU64, Ordering::SeqCst}};
-use ordner::{names::*, work::*, zip::{self, Fault, Source, Target}, Path};
+use ordner::{archive::{self, Entry, Sink, Time, Total}, names::*, stream::Got, work::*, zip::{self, Fault, Source, Target}, Path};
 use papierkorb::ended;
 
 #[bridge::import]
@@ -41,13 +41,21 @@ extern "system" {
 const PATIENCE: u64 = 15_000;
 pub const BROKEN: u32 = 1392; // ERROR_FILE_CORRUPT
 pub const LOCKED: u32 = 86; // ERROR_INVALID_PASSWORD
+// These have no number in Windows that says it well, so they are our own.
+pub const METHOD: u32 = 0x2000_0001;
+pub const LINK: u32 = 0x2000_0002;
+pub const MEMORY: u32 = 0x2000_0003;
+pub const PART_MISSING: u32 = 0x2000_0004;
 const PART: usize = 64 << 10;
 
 fn number(fault: Fault) -> u32 {
     match fault {
         Fault::Broken | Fault::Bomb => BROKEN,
         Fault::Locked => LOCKED,
-        Fault::Method => NO_BIN,
+        Fault::Method => METHOD,
+        Fault::Link => LINK,
+        Fault::Memory => MEMORY,
+        Fault::Part => PART_MISSING,
         Fault::Name => 123, // ERROR_INVALID_NAME
         Fault::Disk(error) => error.max(1),
     }
@@ -257,84 +265,155 @@ fn make(to: &[u16], name: &[u16], made: &mut BTreeSet<Path>) -> Result<(), u32> 
     }
     Ok(())
 }
+/// What the other process sends. Each message starts with one of these numbers.
+const BEGIN: u32 = 1;
+const ENTRY: u32 = 2;
+const DATA: u32 = 3;
+const END: u32 = 4;
+const AT: u32 = 5;
+const DONE: u32 = 6;
+
+/// A file that is just being written
+struct Open {
+    path: Path,
+    target: Result<File, u32>,
+    size: Option<u64>,
+    done: u64,
+    time: Option<u64>,
+}
 pub fn unpack(from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
     let mut reader = unsafe { Reader::start(from)? };
-    let [fault, count, low, high] = reader.numbers()?;
-    if fault != 0 {
-        return Err(fault);
-    }
-    let mut progress = Progress { all_files: count.into(), all_bytes: both(low, high), ..Default::default() };
-    // Was angeblich nicht auf den Datenträger passt, fängt gar nicht erst an. Mehr als angekündigt kommt nie an.
-    if space(to).is_some_and(|space| space.1 < progress.all_bytes) {
-        return Err(112); // ERROR_DISK_FULL
-    }
+    let mut progress = Progress::default();
     let (mut failed, mut made, mut part) = (Vec::new(), BTreeSet::new(), vec![0u8; PART]);
-    for _ in 0..count {
-        let [folder, fault, low, high, time, length] = reader.numbers()?;
-        let size = both(low, high);
-        if length > 0x7fff {
-            return Err(BROKEN);
-        }
-        let mut name = vec![0; 2 * length as usize];
-        reader.take(&mut name)?;
-        let name: Path = name.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
-        let path = join(to, &name);
-        if !go(&path, &progress) {
-            return Err(STOPPED);
-        }
-        progress.files += 1;
-        if fault != 0 {
-            failed.push((path, fault));
-            continue;
-        }
-        // Drüben ist das schon geprüft, aber verlassen kann man sich nur auf die eigene Prüfung.
-        if zip::inner(&text(&name)).as_ref() != Some(&name) || size > progress.all_bytes - progress.bytes {
-            return Err(BROKEN);
-        }
-        if folder != 0 {
-            if let Err(error) = make(to, &name, &mut made) {
-                failed.push((path, error));
+    let (mut begun, mut known, mut open) = (false, false, None::<Open>);
+    // Without a size at the front the disk shall never become quite full, otherwise a small file could use it up.
+    let free = || space(to).map_or(u64::MAX, |space| space.1);
+    let (spare, mut looked) = ((free() / 20).min(256 << 20), 0);
+    loop {
+        let [kind] = reader.numbers()?;
+        match (kind, &mut open) {
+            (BEGIN, None) if !begun => {
+                let [is_known, count, low, high] = reader.numbers()?;
+                (begun, known) = (true, is_known != 0);
+                (progress.all_files, progress.all_bytes) = (count.into(), both(low, high));
+                // Was angeblich nicht auf den Datenträger passt, fängt gar nicht erst an. Mehr als angekündigt kommt nie an.
+                if known && free() < progress.all_bytes {
+                    return Err(112); // ERROR_DISK_FULL
+                }
             }
-            continue;
-        }
-        let above = name.iter().rposition(|&unit| unit == 92).map_or(Ok(()), |end| make(to, &name[..end], &mut made));
-        let mut target = above.and_then(|()| File::open(&path, true));
-        let mut done = 0;
-        loop {
-            let [length] = reader.numbers()?;
-            if length == 0 {
-                break;
+            (ENTRY, None) if begun => {
+                let [folder, fault, has_size, low, high, clock, early, late, length] = reader.numbers()?;
+                let size = (has_size != 0).then_some(both(low, high));
+                if length > 0x7fff {
+                    return Err(BROKEN);
+                }
+                let mut name = vec![0; 2 * length as usize];
+                reader.take(&mut name)?;
+                let mut name: Path = name.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect();
+                if name.is_empty() {
+                    name = archive::stem(ordner::names::name(from)).to_vec();
+                }
+                let path = join(to, &name);
+                if !go(&path, &progress) {
+                    return Err(STOPPED);
+                }
+                if known {
+                    progress.files += 1;
+                }
+                if fault != 0 {
+                    failed.push((path, fault));
+                    continue;
+                }
+                // Drüben ist das schon geprüft, aber verlassen kann man sich nur auf die eigene Prüfung.
+                if zip::inner(&text(&name)).as_ref() != Some(&name) || known && size.is_none_or(|size| size > progress.all_bytes - progress.bytes) {
+                    return Err(BROKEN);
+                }
+                if folder != 0 {
+                    if let Err(error) = make(to, &name, &mut made) {
+                        failed.push((path, error));
+                    }
+                    continue;
+                }
+                let above = name.iter().rposition(|&unit| unit == 92).map_or(Ok(()), |end| make(to, &name[..end], &mut made));
+                let time = match clock {
+                    1 => from_dos(early),
+                    2 => Some(both(early, late)),
+                    _ => None,
+                };
+                let target = above.and_then(|()| File::open(&path, true));
+                open = Some(Open { path, target, size, done: 0, time });
             }
-            done += u64::from(length);
-            if length as usize > PART || done > size {
-                return Err(BROKEN);
+            (DATA, Some(open)) => {
+                let [length] = reader.numbers()?;
+                open.done += u64::from(length);
+                if length as usize > PART || open.size.is_some_and(|size| open.done > size) {
+                    return Err(BROKEN);
+                }
+                reader.take(&mut part[..length as usize])?;
+                if let Err(error) = open.target.as_ref().map_or(Ok(()), |file| write_all(file.0, &part[..length as usize])) {
+                    open.target = Err(error);
+                    let _ = disk::Real.remove(&open.path, false);
+                }
+                if known {
+                    progress.bytes += u64::from(length);
+                } else {
+                    looked += u64::from(length);
+                    if looked >= 16 << 20 {
+                        looked = 0;
+                        if free() < spare {
+                            return Err(112);
+                        }
+                    }
+                }
+                if !go(&open.path, &progress) {
+                    return Err(STOPPED);
+                }
             }
-            reader.take(&mut part[..length as usize])?;
-            if let Err(error) = target.as_ref().map_or(Ok(()), |file| write_all(file.0, &part[..length as usize])) {
-                target = Err(error);
-                let _ = disk::Real.remove(&path, false);
+            (END, Some(_)) => {
+                let [fault] = reader.numbers()?;
+                let Some(Open { path, target, size, done, time }) = open.take() else { return Err(BROKEN) };
+                let size = size.unwrap_or(done);
+                if known {
+                    progress.bytes += size - done;
+                }
+                match target {
+                    Err(112) => return Err(112),
+                    Err(error) => failed.push((path, error)),
+                    Ok(file) if fault != 0 || done != size => {
+                        drop(file);
+                        let _ = disk::Real.remove(&path, false);
+                        failed.push((path, if fault != 0 { fault } else { BROKEN }));
+                    }
+                    Ok(file) => if let Some(time) = time {
+                        unsafe { SetFileTime(file.0, null(), null(), &time) };
+                    },
+                }
             }
-            progress.bytes += u64::from(length);
-            if !go(&path, &progress) {
-                return Err(STOPPED);
+            (AT, _) => {
+                let [low, high] = reader.numbers()?;
+                if !known {
+                    progress.bytes = both(low, high).clamp(progress.bytes, progress.all_bytes);
+                }
+                let path = open.as_ref().map_or(to, |open| &open.path);
+                if !go(path, &progress) {
+                    return Err(STOPPED);
+                }
             }
-        }
-        progress.bytes += size - done;
-        let [fault] = reader.numbers()?;
-        match target {
-            Err(112) => return Err(112),
-            Err(error) => failed.push((path, error)),
-            Ok(file) if fault != 0 || done != size => {
-                drop(file);
-                let _ = disk::Real.remove(&path, false);
-                failed.push((path, if fault != 0 { fault } else { BROKEN }));
+            (DONE, None) => {
+                let [fault] = reader.numbers()?;
+                // What came before that was good is kept, but it is said that something is missing.
+                return match fault {
+                    0 if begun => Ok(failed),
+                    _ if !begun || made.is_empty() && disk::Real.list(to)?.is_empty() => Err(fault.max(1)),
+                    _ => {
+                        failed.push((from.to_vec(), fault));
+                        Ok(failed)
+                    }
+                };
             }
-            Ok(file) => if let Some(time) = from_dos(time) {
-                unsafe { SetFileTime(file.0, null(), null(), &time) };
-            },
+            _ => return Err(BROKEN),
         }
     }
-    Ok(failed)
 }
 
 /// Der andere Prozess. Er kennt nur die beiden Handles, die er mitbekommen hat.
@@ -349,36 +428,53 @@ pub unsafe fn serve() -> u32 {
             if moved && unsafe { read_all(self.0, target) } { Ok(()) } else { Err(last_error().max(1)) }
         }
     }
+    struct Pipe {
+        pipe: u64,
+        /// Size of the archive, progress counts by it when nothing better is known.
+        size: u64,
+    }
+    fn halves(value: u64) -> [u32; 2] {
+        [value as u32, (value >> 32) as u32]
+    }
+    impl Pipe {
+        fn say(&self, numbers: &[u32], more: &[u8]) -> Got {
+            let mut data: Vec<u8> = Vec::with_capacity(4 * numbers.len() + more.len());
+            data.extend(numbers.iter().flat_map(|number| number.to_le_bytes()));
+            data.extend(more);
+            write_all(self.pipe, &data).map_err(Fault::Disk)
+        }
+    }
+    impl Sink for Pipe {
+        fn begin(&mut self, total: Option<Total>) -> Got {
+            let [low, high] = halves(total.map_or(self.size, |total| total.bytes));
+            self.say(&[BEGIN, total.is_some().into(), total.map_or(0, |total| total.entries as u32), low, high], &[])
+        }
+        fn entry(&mut self, entry: &Entry) -> Got {
+            let [low, high] = halves(entry.size.unwrap_or(0));
+            let (clock, [early, late]) = match entry.time {
+                Time::None => (0, [0, 0]),
+                Time::Dos(time) => (1, [time, 0]),
+                Time::Full(time) => (2, halves(time)),
+            };
+            let name = &entry.name[..entry.name.len().min(0x7fff)];
+            self.say(&[ENTRY, entry.folder.into(), entry.fault.map_or(0, number), entry.size.is_some().into(), low, high, clock, early, late, name.len() as u32],
+                &name.iter().flat_map(|unit| unit.to_le_bytes()).collect::<Vec<_>>())
+        }
+        fn data(&mut self, data: &[u8]) -> Got {
+            data.chunks(PART).try_for_each(|part| self.say(&[DATA, part.len() as u32], part))
+        }
+        fn end(&mut self, fault: Option<Fault>) -> Got {
+            self.say(&[END, fault.map_or(0, number)], &[])
+        }
+        fn at(&mut self, place: u64) -> Got {
+            let [low, high] = halves(place);
+            self.say(&[AT, low, high], &[])
+        }
+    }
     let (file, pipe) = (GetStdHandle(-10i32 as u32), GetStdHandle(-11i32 as u32));
     let mut size = 0;
     GetFileSizeEx(file, &mut size);
-    let mut source = Given(file, size);
-    let say = |numbers: &[u32]| write_all(pipe, &numbers.iter().flat_map(|number| number.to_le_bytes()).collect::<Vec<_>>());
-    let halves = |value: u64| (value as u32, (value >> 32) as u32);
-    let items = match zip::list(&mut source) {
-        Ok(items) => items,
-        Err(fault) => return say(&[number(fault), 0, 0, 0]).is_err().into(),
-    };
-    let Some(all) = items.iter().filter(|item| item.fault.is_none()).try_fold(0u64, |sum, item| sum.checked_add(item.size)) else {
-        return say(&[BROKEN, 0, 0, 0]).is_err().into();
-    };
-    let (low, high) = halves(all);
-    let sent = say(&[0, items.len() as u32, low, high]).and_then(|()| items.iter().try_for_each(|item| {
-        let (low, high) = halves(item.size);
-        say(&[item.folder.into(), item.fault.map_or(0, number), low, high, item.time, item.name.len() as u32])?;
-        write_all(pipe, &item.name.iter().flat_map(|unit| unit.to_le_bytes()).collect::<Vec<_>>())?;
-        if item.folder || item.fault.is_some() {
-            return Ok(());
-        }
-        let mut lost = None;
-        let done = zip::unpack(&mut source, item, &mut |data| {
-            data.chunks(PART).try_for_each(|part| say(&[part.len() as u32]).and_then(|()| write_all(pipe, part))).map_err(|error| {
-                lost = Some(error);
-                Fault::Disk(error)
-            })
-        });
-        lost.map_or(Ok(()), Err)?;
-        say(&[0, done.err().map_or(0, number)])
-    }));
-    sent.is_err().into()
+    let mut pipe = Pipe { pipe, size };
+    let done = archive::unpack(&mut Given(file, size), &mut pipe);
+    pipe.say(&[DONE, done.err().map_or(0, number)], &[]).is_err().into()
 }

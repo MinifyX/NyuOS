@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Packen und Entpacken nach RFC 1951, Stück für Stück, damit auch große Dateien nie ganz im Speicher stehen.
+use crate::{stream::{Got, Input, Stream, Window, PIECE}, zip::Fault};
 use alloc::{vec, vec::Vec};
+use core::cell::RefCell;
 
 const WINDOW: usize = 32 << 10;
 const LENGTHS: [u16; 29] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
@@ -16,54 +18,56 @@ fn distance_bits(symbol: usize) -> u32 {
 
 // ---- Entpacken ----
 
-/// Bits ab dem niedrigsten jedes Bytes. `more` legt das nächste Stück ab, ein leeres ist das Ende.
-struct Bits<'a, E> {
-    more: &'a mut dyn FnMut(&mut Vec<u8>) -> Result<(), E>,
-    data: Vec<u8>,
-    at: usize,
-    store: u64,
-    count: u32,
-    ended: bool,
-}
 /// Warum es nicht weiterging: Die Daten passen nicht, oder ein Fehler von außen
 pub enum Stop<E> {
     Broken,
     Other(E),
 }
-impl<E> Bits<'_, E> {
-    /// Hinter dem Ende stehen Nullen. Wer sie wirklich braucht, scheitert in `skip`.
-    fn fill(&mut self) -> Result<(), Stop<E>> {
-        while self.count <= 56 {
-            if self.at == self.data.len() {
-                if self.ended {
-                    return Ok(());
-                }
-                (self.at, _) = (0, self.data.clear());
-                (self.more)(&mut self.data).map_err(Stop::Other)?;
-                self.ended = self.data.is_empty();
-                continue;
+/// Bits from the lowest of each byte. Past the end there are zeros, and whoever really needs them fails in `skip`.
+struct Bits<'a> {
+    input: Input<'a>,
+    store: u64,
+    count: u32,
+}
+impl Bits<'_> {
+    #[inline]
+    fn fill(&mut self) -> Got {
+        if self.count < 32 {
+            if let Some(four) = self.input.here().first_chunk::<4>() {
+                self.store |= u64::from(u32::from_le_bytes(*four)) << self.count;
+                self.count += 32;
+                self.input.skip(4);
+                return Ok(());
             }
-            self.store |= u64::from(self.data[self.at]) << self.count;
-            (self.count, self.at) = (self.count + 8, self.at + 1);
+            while self.count <= 56 && self.input.fill(1)? {
+                self.store |= u64::from(self.input.byte()?) << self.count;
+                self.count += 8;
+            }
         }
         Ok(())
     }
-    fn skip(&mut self, count: u32) -> Result<(), Stop<E>> {
-        self.count = self.count.checked_sub(count).ok_or(Stop::Broken)?;
+    #[inline]
+    fn skip(&mut self, count: u32) -> Got {
+        self.count = self.count.checked_sub(count).ok_or(Fault::Broken)?;
         self.store >>= count;
         Ok(())
     }
-    fn take(&mut self, count: u32) -> Result<usize, Stop<E>> {
+    #[inline]
+    fn take(&mut self, count: u32) -> Got<usize> {
         self.fill()?;
         let value = self.store & ((1 << count) - 1);
         self.skip(count)?;
         Ok(value as usize)
     }
 }
+/// So viele Bits schlägt die Tabelle auf einmal nach.
+const FAST: u32 = 10;
 /// Code mit unterschiedlich langen Zeichen: wie viele es je Länge gibt und die Zeichen in dieser Reihenfolge
 struct Code {
     counts: [u16; 16],
     symbols: Vec<u16>,
+    /// For the next `FAST` bits the symbol and, in the lowest four bits, its length. 0: it is longer, or there is none.
+    fast: Vec<u16>,
 }
 impl Code {
     fn new(lengths: &[u8]) -> Option<Self> {
@@ -74,37 +78,58 @@ impl Code {
         counts[1..].iter().try_fold(1i32, |free, &count| Some(2 * free - i32::from(count)).filter(|&free| free >= 0))?;
         let mut symbols: Vec<u16> = (0..lengths.len() as u16).filter(|&i| lengths[usize::from(i)] != 0).collect();
         symbols.sort_by_key(|&i| lengths[usize::from(i)]); // behält die Reihenfolge bei gleicher Länge
-        Some(Code { counts, symbols })
+        let (mut fast, mut code, mut last) = (vec![0u16; 1 << FAST], 0u32, 0);
+        for &symbol in &symbols {
+            let length = u32::from(lengths[usize::from(symbol)]);
+            code <<= length - last;
+            last = length;
+            if length > FAST {
+                break;
+            }
+            let start = (code.reverse_bits() >> (32 - length)) as usize;
+            fast[start..].iter_mut().step_by(1 << length).for_each(|entry| *entry = symbol << 4 | length as u16);
+            code += 1;
+        }
+        Some(Code { counts, symbols, fast })
     }
-    fn read<E>(&self, bits: &mut Bits<E>) -> Result<usize, Stop<E>> {
+    #[inline]
+    fn read(&self, bits: &mut Bits) -> Got<usize> {
         bits.fill()?;
+        let entry = self.fast[(bits.store & ((1 << FAST) - 1)) as usize];
+        if entry != 0 {
+            bits.skip(u32::from(entry) & 15)?;
+            return Ok(usize::from(entry >> 4));
+        }
+        self.read_long(bits)
+    }
+    fn read_long(&self, bits: &mut Bits) -> Got<usize> {
         let (mut code, mut first, mut index) = (0u32, 0u32, 0u32);
         for length in 1..16 {
             code |= (bits.store >> (length - 1)) as u32 & 1;
             let count = u32::from(self.counts[length]);
             if code < first + count {
                 bits.skip(length as u32)?;
-                return self.symbols.get((index + code - first) as usize).map(|&symbol| symbol.into()).ok_or(Stop::Broken);
+                return self.symbols.get((index + code - first) as usize).map(|&symbol| symbol.into()).ok_or(Fault::Broken);
             }
             index += count;
             first = (first + count) << 1;
             code <<= 1;
         }
-        Err(Stop::Broken)
+        Err(Fault::Broken)
     }
 }
 /// Längen aller Zeichen eines Blocks mit eigenen Codes
-fn codes<E>(bits: &mut Bits<E>) -> Result<(Code, Code), Stop<E>> {
+fn codes(bits: &mut Bits) -> Got<(Code, Code)> {
     let (literals, distances, count) = (bits.take(5)? + 257, bits.take(5)? + 1, bits.take(4)? + 4);
     let mut lengths = [0u8; 19];
     for &place in &ORDER[..count] {
         lengths[place] = bits.take(3)? as u8;
     }
-    let code = Code::new(&lengths).ok_or(Stop::Broken)?;
+    let code = Code::new(&lengths).ok_or(Fault::Broken)?;
     let mut lengths: Vec<u8> = Vec::with_capacity(320);
     while lengths.len() < literals + distances {
         let (value, count) = match code.read(bits)? {
-            16 => (*lengths.last().ok_or(Stop::Broken)?, 3 + bits.take(2)?),
+            16 => (*lengths.last().ok_or(Fault::Broken)?, 3 + bits.take(2)?),
             17 => (0, 3 + bits.take(3)?),
             18 => (0, 11 + bits.take(7)?),
             length => (length as u8, 1),
@@ -112,10 +137,132 @@ fn codes<E>(bits: &mut Bits<E>) -> Result<(Code, Code), Stop<E>> {
         lengths.extend(core::iter::repeat_n(value, count));
     }
     if lengths.len() > literals + distances {
-        return Err(Stop::Broken);
+        return Err(Fault::Broken);
     }
     let parts = lengths.split_at(literals);
-    Code::new(parts.0).zip(Code::new(parts.1)).ok_or(Stop::Broken)
+    Code::new(parts.0).zip(Code::new(parts.1)).ok_or(Fault::Broken)
+}
+enum Block {
+    /// The next one has not begun yet.
+    None,
+    /// So many bytes stand there as they are.
+    Stored(usize),
+    Codes(Code, Code),
+    End,
+}
+/// Unpacks as others pull. With `wide` it is Deflate64: twice the window and much longer repetitions.
+pub struct Inflate<'a> {
+    bits: Bits<'a>,
+    window: Window,
+    block: Block,
+    last: bool,
+    wide: bool,
+    fault: Option<Fault>,
+}
+impl<'a> Inflate<'a> {
+    pub fn new(input: Input<'a>, wide: bool) -> Got<Self> {
+        Ok(Inflate { bits: Bits { input, store: 0, count: 0 }, window: Window::new(if wide { 2 } else { 1 } * WINDOW as u64)?, block: Block::None, last: false, wide, fault: None })
+    }
+    /// What comes behind the packed data
+    pub fn rest(mut self) -> Input<'a> {
+        let Bits { store, count, .. } = self.bits;
+        let ahead: Vec<u8> = (0..count / 8).map(|i| (store >> (count % 8 + 8 * i)) as u8).collect();
+        self.bits.input.give_back(&ahead);
+        self.bits.input
+    }
+    fn begin(&mut self) -> Got<Block> {
+        if self.last {
+            return Ok(Block::End);
+        }
+        let bits = &mut self.bits;
+        self.last = bits.take(1)? == 1;
+        Ok(match bits.take(2)? {
+            0 => {
+                bits.skip(bits.count % 8)?;
+                let (length, check) = (bits.take(16)?, bits.take(16)?);
+                if length != !check & 0xffff {
+                    return Err(Fault::Broken);
+                }
+                Block::Stored(length)
+            }
+            1 => {
+                let lengths: Vec<u8> = (0..288).map(|i| match i { 0..=143 => 8, 144..=255 => 9, 256..=279 => 7, _ => 8 }).collect();
+                let (letters, distances) = Code::new(&lengths).zip(Code::new(&[5; 32])).ok_or(Fault::Broken)?;
+                Block::Codes(letters, distances)
+            }
+            2 => codes(bits).map(|codes| Block::Codes(codes.0, codes.1))?,
+            _ => return Err(Fault::Broken),
+        })
+    }
+    fn piece(&mut self) -> Got {
+        self.window.prepare()?;
+        while self.window.pending() < PIECE {
+            let done = match &mut self.block {
+                Block::End => return Ok(()),
+                Block::None => true,
+                Block::Stored(left) => {
+                    let now = if self.bits.count > 0 || *left == 0 || self.bits.input.is_empty()? {
+                        // Read ahead already, or the end
+                        if *left > 0 {
+                            self.window.push(self.bits.take(8)? as u8);
+                        }
+                        (*left).min(1)
+                    } else {
+                        let here = self.bits.input.here();
+                        let here = &here[..here.len().min(*left)];
+                        self.window.extend(here);
+                        let size = here.len();
+                        self.bits.input.skip(size);
+                        size
+                    };
+                    *left -= now;
+                    *left == 0
+                }
+                Block::Codes(letters, distances) => {
+                    let (bits, window) = (&mut self.bits, &mut self.window);
+                    loop {
+                        if window.pending() >= PIECE {
+                            break false;
+                        }
+                        let symbol = match letters.read(bits)? {
+                            letter @ 0..=255 => {
+                                window.push(letter as u8);
+                                continue;
+                            }
+                            256 => break true,
+                            symbol => symbol - 257,
+                        };
+                        let length = if self.wide && symbol == 28 { 3 + bits.take(16)? } else {
+                            usize::from(*LENGTHS.get(symbol).ok_or(Fault::Broken)?) + bits.take(LENGTH_BITS[symbol].into())?
+                        };
+                        let symbol = distances.read(bits)?;
+                        let least = match symbol {
+                            30 | 31 if self.wide => 49153 + (symbol - 30) * 16384,
+                            _ => usize::from(*DISTANCES.get(symbol).ok_or(Fault::Broken)?),
+                        };
+                        window.copy(least + bits.take(distance_bits(symbol))?, length)?;
+                    }
+                }
+            };
+            if done {
+                self.block = self.begin()?;
+            }
+        }
+        Ok(())
+    }
+}
+impl Stream for Inflate<'_> {
+    /// Before an error it still hands over what was good.
+    fn next(&mut self, out: &mut Vec<u8>) -> Got {
+        if let Some(fault) = self.fault {
+            return Err(fault);
+        }
+        let done = self.piece();
+        self.fault = done.err();
+        let good = self.window.pending() > 0;
+        self.window.take(out);
+        if good { Ok(()) } else { done }
+    }
 }
 /// Entpackt alles bis zum Ende. `out` bekommt die Stücke der Reihe nach und kann jederzeit abbrechen.
 pub fn inflate<E>(more: &mut dyn FnMut(&mut Vec<u8>) -> Result<(), E>, out: &mut dyn FnMut(&[u8]) -> Result<(), E>) -> Result<(), Stop<E>> {
@@ -123,60 +270,36 @@ pub fn inflate<E>(more: &mut dyn FnMut(&mut Vec<u8>) -> Result<(), E>, out: &mut
 }
 /// Dasselbe, wenn sich die Daten auf solche beziehen dürfen, die schon davor kamen.
 pub fn inflate_after<E>(before: &[u8], more: &mut dyn FnMut(&mut Vec<u8>) -> Result<(), E>, out: &mut dyn FnMut(&[u8]) -> Result<(), E>) -> Result<(), Stop<E>> {
-    let mut bits = Bits { more, data: Vec::new(), at: 0, store: 0, count: 0, ended: false };
-    // Vorn bleibt immer das letzte Fenster stehen, `sent` ist davon schon weitergegeben.
-    let (mut all, mut sent): (Vec<u8>, usize) = (Vec::with_capacity(5 * WINDOW), before.len());
-    all.extend(before);
-    let mut flush = |all: &mut Vec<u8>, whole: bool| {
-        if whole || all.len() >= 4 * WINDOW {
-            out(&all[sent..]).map_err(Stop::Other)?;
-            all.drain(..all.len().saturating_sub(WINDOW));
-            sent = all.len();
+    struct Feed<'a, E> {
+        more: &'a mut dyn FnMut(&mut Vec<u8>) -> Result<(), E>,
+        error: &'a RefCell<Option<E>>,
+    }
+    impl<E> Stream for Feed<'_, E> {
+        fn next(&mut self, out: &mut Vec<u8>) -> Got {
+            let mut part = Vec::new();
+            (self.more)(&mut part).map_err(|error| {
+                *self.error.borrow_mut() = Some(error);
+                Fault::Broken
+            })?;
+            out.append(&mut part);
+            Ok(())
         }
-        Ok(())
-    };
+    }
+    let error = RefCell::new(None);
+    let mut stream = Inflate::new(Input::new(Feed { more, error: &error }), false).map_err(|_| Stop::Broken)?;
+    stream.window.prepare().map_err(|_| Stop::Broken)?;
+    stream.window.extend(&before[before.len().saturating_sub(WINDOW)..]);
+    stream.window.take(&mut Vec::new());
+    let mut part = Vec::new();
     loop {
-        let last = bits.take(1)? == 1;
-        let codes = match bits.take(2)? {
-            0 => {
-                bits.skip(bits.count % 8)?;
-                let (length, check) = (bits.take(16)?, bits.take(16)?);
-                if length != !check & 0xffff {
-                    return Err(Stop::Broken);
-                }
-                for _ in 0..length {
-                    all.push(bits.take(8)? as u8);
-                }
-                None
-            }
-            1 => {
-                let lengths: Vec<u8> = (0..288).map(|i| match i { 0..=143 => 8, 144..=255 => 9, 256..=279 => 7, _ => 8 }).collect();
-                Code::new(&lengths).zip(Code::new(&[5; 30]))
-            }
-            2 => Some(codes(&mut bits)?),
-            _ => return Err(Stop::Broken),
-        };
-        while let Some((symbols, distances)) = &codes {
-            match symbols.read(&mut bits)? {
-                symbol @ 0..=255 => all.push(symbol as u8),
-                256 => break,
-                symbol => {
-                    let length = usize::from(*LENGTHS.get(symbol - 257).ok_or(Stop::Broken)?) + bits.take(LENGTH_BITS[symbol - 257].into())?;
-                    let symbol = distances.read(&mut bits)?;
-                    let distance = usize::from(*DISTANCES.get(symbol).ok_or(Stop::Broken)?) + bits.take(distance_bits(symbol))?;
-                    let start = all.len().checked_sub(distance).ok_or(Stop::Broken)?;
-                    // Beide Stellen dürfen sich überlappen, dann wiederholt sich das Stück.
-                    for i in start..start + length {
-                        all.push(all[i]);
-                    }
-                }
-            }
-            flush(&mut all, false)?;
+        part.clear();
+        if stream.next(&mut part).is_err() {
+            return Err(error.borrow_mut().take().map_or(Stop::Broken, Stop::Other));
         }
-        flush(&mut all, last)?;
-        if last {
+        if part.is_empty() {
             return Ok(());
         }
+        out(&part).map_err(Stop::Other)?;
     }
 }
 

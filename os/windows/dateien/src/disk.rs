@@ -242,6 +242,10 @@ pub fn reason(error: u32) -> &'static str {
         223 => "ist zu groß für diesen Datenträger",
         archive::BROKEN => "das Archiv ist beschädigt",
         archive::LOCKED => "braucht ein Kennwort",
+        archive::METHOD => "so gepackt können wir es noch nicht lesen",
+        archive::LINK => "ist eine Verknüpfung, die es hier nicht gibt",
+        archive::MEMORY => "braucht zu viel Arbeitsspeicher",
+        archive::PART_MISSING => "ein Teil des Archivs fehlt",
         CHANGED => "hat sich unterdessen geändert",
         _ => "ließ sich nicht lesen oder schreiben",
     }
