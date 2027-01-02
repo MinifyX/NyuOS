@@ -1252,6 +1252,25 @@ Vorbild ist die Einstellungsseite von Socix: gruppierte Listen im Apple-Stil. Ü
   - Einbinden nur für jetzt oder dauerhaft.
   - Dauerhafte wahlweise nur in bestimmten Netzen: zu Hause verbindet sich das NAS von selbst, in der Firma versucht es das gar nicht erst.
 - **VPN ohne Zusatzprogramm:** WireGuard, OpenVPN und IPsec direkt in den Netzwerk-Einstellungen.
+  - **Confirmed by Mini on 2 January 2027.** No client of another maker needed. Nothing is built, until now it had no step of its own. Steps VP1 to VP5:
+  - **An extra, not there from the start (Mini, 2 January 2027):** one switch under "Zusatzfunktionen", and a choice in the setup, so that it also comes from the stick without internet. Inside it WireGuard, IPsec and OpenVPN can each be left out or removed later. Whoever needs none of it removes VPN completely: then there is no page, no tile, no service and no network card for it
+    - **Easy to find:** the search knows it by "VPN", "WireGuard", "OpenVPN" and "IPsec" and offers to install it. Opening a `.conf` or `.ovpn` file does too, and then only installs the kind this file needs
+    - **Removing** asks what shall happen to saved connections: keep them for later, encrypted, or delete them with their keys. A kind that is in use by a connection says which one
+    - The way through the kernel (VP2) stays small and lies still without an installed kind
+  - **Add a connection:** open or drop a file (`.conf` of WireGuard, `.ovpn`), scan a WireGuard code with the camera, or type it in. Keys and passwords are stored encrypted for your account and never shown in full again
+  - **In the control center (Mini, 2 January 2027):** the circle of the tile switches the last VPN on and off. The arrow opens the list, where you pick which one to connect to, and below it how much goes through: **everything** (full tunnel) or **only its networks** (split tunnel), for each connection, without opening the settings. It is remembered and can be changed while connected. If the server or the company sets it, the choice is locked and says why
+  - **Use it:** switch in the control center and in "Netzwerk", with a sign in the bar while it is on. By itself in chosen or unknown WLANs, if wanted
+  - **Internal names, split DNS (Mini, 2 January 2027):** for each connection a list of domains behind it, for example `intern.beispiel.de`, and the name server there. Questions about these domains and everything below them go through the VPN to that server only, all other names as usual. So devices at home or in the company can be reached by name without sending all traffic through the VPN
+    - Comes along from the file where it names them (domains after `DNS =` in WireGuard, `dhcp-option` in OpenVPN, IKEv2 sends them while connecting), and can be changed by hand
+    - The most exact domain wins if two VPNs are on. The addresses found also get their way through the VPN, otherwise the name would be known but nothing would arrive
+    - While the VPN is off, these names are not asked on the internet, so nobody learns about them. NyuOS says that the VPN is missing instead of "not found". Can be switched off for domains that also exist outside
+    - Holds for every program that asks NyuOS. A browser with its own DNS over HTTPS goes past it, NyuOS recognizes that as far as possible and says so
+    - A test field shows the address of a name and which way the question took. Part of VP2, as every kind of VPN needs it
+  - **Nothing gets past it:** on request everything stops when the VPN drops, name lookups and IPv6 go through it too. Or only chosen networks or programs use it. NyuOS shows which
+  - **For everybody on the PC or only one user.** Setting one up for everybody needs an administrator
+  - **Programs of VPN makers** with a driver of their own for Windows do not run, because NyuOS cannot load such drivers. Where the maker offers a WireGuard, OpenVPN or IKEv2 file, that works here
+  - **VP1** clickable mockup: done and **approved by Mini on 2 January 2027**, build it exactly like that (`vpn*.png` in NyuOS-Design under `entwuerfe/2027-01-02`). **VP2** a network card in software that the kernel can route through, and WireGuard (small, modern, open description). **VP3** IPsec with IKEv2, as companies and routers use it, with password or certificate. **VP4** OpenVPN with TLS, as a process of its own with few rights. **VP5** switching on by itself, per program, blocking without VPN
+  - **Order:** WireGuard first, the others after it. Before taking any code from others check its licence. WireGuard is done when a tunnel to a Linux server carries files for an hour, survives a change of network, and nothing leaves beside it
 - **Remotedesktop (RDP, Wunsch vom 25.12.2026):** NyuOS lässt sich über RDP fernsteuern und verbindet sich selbst mit anderen Rechnern. Ziel ist alles, was RDP unter Windows kann, zum Beispiel Zwischenablage, Ton, Laufwerke, Drucker und mehrere Bildschirme. Man meldet sich mit dem eigenen Benutzer an und sieht seine Sitzung, egal ob man am Gerät sitzt oder von fern kommt. Ausführlich im Abschnitt „Remotedesktop: verbinden und verbinden lassen“, noch nicht gebaut.
   - **Mehrere Leute gleichzeitig,** auch auf einem normalen PC, anders als bei Windows 11. Das lässt sich in den Einstellungen ein- und ausschalten.
   - Vor dem Bauen klären: was passiert, wenn derselbe Benutzer am Gerät und von fern angemeldet ist, und wer sich von fern anmelden darf. Die Seite in den Einstellungen kommt vorher als Bild.
@@ -1452,6 +1471,18 @@ Das Fenster kommt bei der Ersteinrichtung, noch vor dem ersten Kennwort, und als
 ### Anmelden und Bestätigen ohne Kennwort (Wunsch vom 26.12.2026, Entwürfe `anmelden-arten.png` und `bestaetigen.png`, freigegeben am 26.12.2026)
 
 Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Dasselbe bestätigt auch anderes: Rückfragen von KI-Agenten, Administratorrechte, gespeicherte Schlüssel und Passwörter. Das Kennwort bleibt immer als Weg.
+
+**Sign in by itself after switching on (Mini, 2 January 2027; the model is Autologon from Sysinternals).** Mini: built in, with clear warnings, but whoever really wants it can simply switch it on. Not built. Off from the start and not offered during setup
+
+- **Where:** Einstellungen › Konto, "Von selbst anmelden", for one account of the PC. Switching on needs the password and administrator rights, also if it is your own account. No tool to download, no password in the registry
+- **The warning before it says in plain words:** whoever switches this PC on is in, sees your files, mail and saved passwords, and can act as you. On laptops it is stricter: "If it gets stolen, everything is open." If the account is an administrator, that is added. Then one button to switch it on anyway, no second and third question
+- **It stays visible:** a yellow line in "Datenschutz & Sicherheit" and on the account, with "Ausschalten" right there. No messages that come again and again
+- **What is stored:** never the password itself, only the key that opens the account. With a TPM (E4) it is bound to this PC and an unchanged start. Without one it lies on the drive, and whoever takes the drive out can use it. The page says which of the two applies here
+- **With an encrypted drive and a PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination
+- **Only after switching on.** Locking, signing out, changing the user and waking up ask as always. Confirming administrator rights, seeing saved passwords and signing in from another PC still ask too
+- **Choices:** lock at once after signing in, so that programs start but nobody sees anything (good for a small server). Holding Shift while starting skips it once. After a failed start and in safe mode it is off
+- **Companies** can forbid it. When the password changes it goes on working, when the account is deleted it is gone
+- **Steps:** AL1 clickable mockup with the warnings, AL2 without TPM, AL3 with TPM (E4). AL2 is done when a test finds neither the password nor anything to compute it from on the drive, and each of the cases that still have to ask does ask
 
 **Was schon da ist:** Konten mit scrypt, Bremse gegen Durchprobieren, je Konto ein Schutzschlüssel, den nur das Kennwort öffnet (`os/konten`), die vom Kernel gezeichnete Rechtekarte (`desktop/rights.rs`), P-256, AES und HMAC (`os/krypto`), USB mit HID. Der xHCI-Treiber kennt Interrupt- und Bulk-Endpunkte, isochrone (Kameras) nicht.
 
@@ -5634,6 +5665,7 @@ Startprogramm. Einen Weg zu höheren Rechten, in fremde Prozesse oder zu eigenem
 - **Ladesymbol (23.12.2026):** Wo wirklich gewartet wird, dreht das Zeichen seine Runden (`grafik::loading`, 1,25 Sekunden je Runde). Beim Hochfahren steht es in der Mitte, bis die Fenster da sind, der Start wartet nie darauf. Dauert er über 10 Sekunden, erscheinen die Meldungen, mit T beim Einschalten sofort. In den Einstellungen dreht es sich, solange das Netz eine Adresse oder die Uhr ihre Zeit holt. Der Mauszeiger dreht dasselbe Zeichen, bekannter Fortschritt behält den Balken.
 - Sonst nicht in Fehlermeldungen, Sicherheitsabfragen, Einstellungen, Mitteilungen oder bei der Installation.
 - Keine Sprüche, Emoticons, Sprechblasen, Geräusche oder Animationen mit Nyu.
+- **Only exception: hidden Easter eggs (Mini, 2 January 2027),** see section 22. Whoever does not look for them never sees them
 - Texte im System sind sachlich, freundlich und knapp.
 - Standardfarben sind neutral, kein Rosa als Vorgabe.
 - System-Apps bekommen neutrale Namen und Symbole. UwUFiles heißt in NyuOS schlicht „Dateien“ und folgt dem Systemdesign.
@@ -5906,6 +5938,47 @@ Zwei Werkzeuge mit Oberfläche: **Datenträger** kann alles, was AOMEI Partition
 2. VHD und WIM lesen, erstellen und einbinden, Klonen, Systemdateien prüfen.
 3. Mit 8.2 und 8.3: NTFS, das eigene Dateisystem, Verschieben und Verkleinern, die Rettungsumgebung und damit alles am Systemdatenträger.
 4. Danach Retten, Umwandeln, Dynamische Datenträger, Verschlüsselung und Laufwerke zum Mitnehmen.
+
+### Encrypted drives and BitLocker (Mini, 2 January 2027)
+
+Mini: if somebody steals the laptop, they must not get at the data. And „vorhandene BitLocker-Laufwerke auch lesen und entsperren können, also so wie Linux zum Beispiel“. Nothing is built.
+
+**Our own encryption for the drive of NyuOS**
+
+- **Everything except the small start part is encrypted,** also swapped memory and hibernation (I2). AES-XTS with 256 bits per key, done by the processor. What that costs is measured and published
+- **We write the code, but do not invent a format.** Proposal: LUKS2, which is described openly. Then a Linux stick can rescue the data if NyuOS is broken. The password is made slow to guess with Argon2id
+- **Unlocking, one or more at a time:** PIN with the TPM chip (recommended for laptops), password, security key, or the TPM alone. The TPM alone is convenient but weaker, as the PC then unlocks itself up to the sign-in. The setup says so in plain words
+- **Recovery key:** shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
+- **Put the recovery key somewhere quickly (Mini, 2 January 2027: „zum Beispiel auf dem Handy ablegen“).** "Where do you want to keep it?", several are possible:
+  - **Phone:** scan a code on the screen with the camera. It holds only the key and the name of the PC as text, no address, so nothing goes through a network and no app is needed. Best kept in the password app of the phone. NyuOS advises against a photo, because photos often end up in a cloud. Once phone pairing exists, one tap is enough, encrypted from device to device
+  - **Password manager** on this PC, if it also exists on another device. **USB stick** as a file. **NAS** or another device of your own. **Printing** and writing down
+  - NyuOS refuses the encrypted drive itself, as the key would be locked in with everything else, and points that out for a password manager that exists on this PC only
+  - The settings show where it was put and when, never the key itself. "Keep it again" makes a new key if wanted, the old one is invalid then
+- **During setup** NyuOS asks, and recommends it on laptops. Later it can be switched on and off while working, and a power failure in between loses nothing
+- **Changes to the start:** the TPM only gives the key to a start that is signed and unchanged. Updates of NyuOS and of the firmware prepare for that beforehand, so that nobody suddenly has to look for the recovery key
+- **While the PC sleeps the key stays in memory.** On laptops NyuOS can hibernate after some hours, then it is gone from there. A switched on, unlocked laptop is protected by the lock screen only
+- **USB sticks and other drives** can be encrypted in the same way
+- The rescue system can unlock the drive too
+
+**BitLocker drives from Windows**
+
+- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key**, or takes a key file from a stick. Also BitLocker To Go on USB sticks
+- **Drives that only the TPM unlocks** always need the recovery key in NyuOS, because the chip gives the key to Windows only. NyuOS explains where it can be found
+- First **reading only**, writing once NTFS writing has proven itself (8.2c). All common kinds: AES-XTS and AES-CBC with 128 and 256 bits, the old one with Elephant diffuser after that
+- The key stays in memory until the drive is removed, "remember on this PC" only if wanted and protected by your account. NyuOS never changes the protection of the Windows drive
+- **Source:** the format is understood from public work, Linux reads it with `cryptsetup`. Before taking any code from there check its licence. Nothing of Microsoft is copied, and a lock without its key is not got around
+
+| No. | Step | Depends on |
+|---|---|---|
+| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien" | nothing |
+| VL2 | AES-XTS and Argon2id in `os/krypto`, checked with the official test values | nothing |
+| VL3 | Read BitLocker drives with password and recovery key | VL2, reading NTFS (8.2c) |
+| VL4 | Encrypted drive of our own, unlock with password and recovery key | VL2, Btrfs (8.2b) |
+| VL5 | Encrypt the drive NyuOS starts from, during setup and later | VL4, 8.3 |
+| VL6 | TPM with PIN, security key | VL5, TPM |
+| VL7 | Write to BitLocker drives | VL3, writing NTFS |
+
+VL3 is done when drives made on a real Windows 11 open with both ways, every file has the same checksum, and a wrong key is refused. VL5 is done when the drive in another PC shows nothing readable, and a power failure while encrypting loses nothing. Before the first public version somebody from outside should look at it.
 
 ### Startmanager, abgesicherter Start und Rettungssystem (Wunsch vom 26.12.2026)
 
@@ -6242,3 +6315,17 @@ In der VM mit Wine Mono 11.3.0 gesehen (Dezember 2026), mit selbst gebauten Test
 ### Claude Setup
 
 Mit einem einfachen Konto lädt das Setup Claude herunter, die Unterschrift gilt, und der alte Installer (Squirrel) startet unter Mono. An dessen WPF-Fenster endete der Versuch, Claude ist also noch nicht installiert. Mit Administratorrechten nimmt das Setup den Weg über MSIX, der braucht kein .NET (Abschnitt 20).
+
+## 22. At the very end: Easter eggs (Mini, 2 January 2027)
+
+Some day there shall be Easter eggs in NyuOS, also with Nyu herself. Comes after everything else, holds nothing up.
+
+- **Only for those who look:** never by chance, never in a message, a warning, the setup or while somebody works, presents or plays. Nothing hints at it
+- **Harmless:** they change no files and no settings, collect nothing, need no network, and are gone with Esc. No hidden program code, everything is open in the repository like the rest
+- **Small and light:** nothing runs in the background for them, nothing slows the start down
+- **Companies** can switch them off. NyuOS stays a serious system
+- **Finished, not half done:** own drawings, movements with a curve, sounds quiet and only if sound is on. Also without movement for those who switched that off
+
+**First ideas, none decided:** Nyu walks along the bar and lies down on a window after clicking the logo in "About this system" several times. She falls asleep on the clock late at night, if you looked for her. A hidden word in the search or the console brings her out. Every big version hides a new one.
+
+Which ones are built, and what Nyu looks like in them, Mini decides with a mockup first.
