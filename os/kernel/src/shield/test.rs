@@ -363,9 +363,13 @@ fn test_crypt() {
         let path = suspect(mode);
         fill();
         GO_ON.store(false, Relaxed);
+        crate::desktop::notice::TOLD.lock().clear();
         let process = start_as(&path, &format!("schutz-dateien {mode}"), Token::user()).ok().unwrap();
         assert!(process.finished.wait(soon(20_000)), "{mode} hängt");
         assert!(process.status() == Status::VIRUS_INFECTED, "{mode}: 0x{:x}", process.status().0);
+        // The user chose to end it, so nobody says that it crashed.
+        let told = crate::desktop::notice::TOLD.lock().clone();
+        assert!(!told.iter().any(|words| words.starts_with(mode)), "{mode}: {told:?}");
         let left = untouched();
         assert!(left >= 10, "{mode}: Nur {left} Dateien sind noch heil");
         let asked = ASKED.lock().clone();
