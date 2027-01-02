@@ -3176,6 +3176,18 @@ Today the PC runs with what its firmware set up at startup, a choice needs the d
 
 Game controllers have their own section with the steps SP1 to SP4.
 
+### Shader cache (Mini, 2 January 2027)
+
+Games and programs bring their shaders in a form that the driver first has to translate for the graphics card. Keeping the finished result avoids stutter and shortens loading. Mini wants a way to manage it.
+
+- **By itself:** one store for the whole system, shared by Direct3D (through DXVK), Vulkan and OpenGL. It is kept apart by graphics card, driver version and program, so a new driver never gets old results. What belongs to an old driver or a removed program is cleaned up
+- **An upper limit** that depends on the drive, can be changed. What has not been used for longest goes first
+- **To see and do:** in "Speicherplatz" a row with the size, behind it each game with its share, "Leeren" for one or for all. The page says that the next start then takes longer. If a game shows wrong pictures or crashes in the driver, NyuOS offers to empty just its store
+- **Translating ahead** while a game is installed or updated, only where the game brings a list of its shaders, paused while playing and on battery
+- **Safe:** each account has its own store, a program only reaches its own part, and a damaged entry is thrown away instead of used
+- Programs that keep a store of their own keep it, NyuOS shows it only if it knows the place
+- Steps: **SC1** row and page as a mockup · **SC2** store, limit and emptying, together with NV and DXVK (L8) · **SC3** translating ahead
+
 ### Battery, health of drives, print queue (Mini, 2 January 2027)
 
 **Battery use by program.** Settings, "Energie":
