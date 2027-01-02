@@ -3176,6 +3176,31 @@ Today the PC runs with what its firmware set up at startup, a choice needs the d
 
 Game controllers have their own section with the steps SP1 to SP4.
 
+### Battery, health of drives, print queue (Mini, 2 January 2027)
+
+**Battery use by program.** Settings, "Energie":
+
+- The course of the last 24 hours and of ten days: charge, when it was charging, screen on, sleep. A click on a stretch shows what ran then
+- **For each program:** its share, in use or in the background, and what it came from: processor, screen, network, graphics, sound, keeping the PC awake. Laptops measure only the whole, so the shares are an estimate, and the page says that. On a PC without a battery the same page shows what uses power
+- **Doing something about it:** a program that needs a lot in the background can be held back or stopped there. A notification only if one stands out clearly, not each time
+- **The battery itself:** how much of its first capacity is left, charging cycles, time left from real use, stopping at 80 percent where the device can do it. Energy saver by itself at a chosen level
+- Steps: **BA1** clickable mockup · **BA2** counting for each program (the network page and "Wohlbefinden" count already) · **BA3** battery values through ACPI · **BA4** limits for charging, per maker
+
+**Watching the health of drives.** Always on, nothing to set up:
+
+- NyuOS reads the values of SSDs (NVMe health log) and hard disks (SMART), also behind USB where the case lets them through, rarely and without waking a sleeping disk
+- **A clear word instead of a table:** "Alles gut", "Im Auge behalten", "Jetzt sichern". What counts are values that really announce a failure: reallocated and pending sectors, uncorrectable errors, spare area and wear of an SSD, its own warning, temperature. The exact numbers and their course are under "Mehr anzeigen"
+- **If something is wrong, a notification that stays,** with the name of the drive, what is on it and two buttons: back up now (section "Sicherung") and show what is affected. In companies also as an entry in the event log and in the admin center
+- **Honest:** many drives fail without a warning, so "Alles gut" is no promise and no replacement for a backup
+- For programs through `DeviceIoControl` (`SMART_RCV_DRIVE_DATA`, `IOCTL_STORAGE_QUERY_PROPERTY`) and WMI. Steps: **HD1** clickable mockup · **HD2** reading and judging, with imitated bad values in QEMU · **HD3** notification and course. HD2 comes together with the drivers for drives (8.2a)
+
+**Print queue.** In "Drucken und Scannen" and by a click on the printer in the info area while something is printing:
+
+- All jobs of all printers: name, program, pages, how far, and why one is waiting ("Papier fehlt", "Drucker ist aus"). Pause, go on, cancel, print again, change the order, move to another printer of the same kind
+- One job that hangs never blocks the others, and cancelling really removes it. After a restart waiting jobs are still there. Everybody sees their own jobs, administrators all of them
+- Windows programs see the same queue: `EnumJobs`, `GetJob`, `SetJob`, and the window of `printui`. Companies get it in `printmanagement.msc`
+- Steps: **DQ1** clickable mockup · **DQ2** queue in the service "Drucken", together with the printing steps · **DQ3** functions for programs
+
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
 None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
