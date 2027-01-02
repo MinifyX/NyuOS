@@ -766,6 +766,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "leitungen" => pipes::run(),
         "ton" => sound::run(),
         "leitung-haengt" => return pipes::hang(),
+        "leitung-gemeinsam" => return pipes::shared(),
+        "leitung-halb" => return pipes::halved(),
         "leitung-gruss" => {
             say!("Gruss aus dem Kind");
             return 0;

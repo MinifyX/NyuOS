@@ -207,11 +207,16 @@ pub unsafe extern "C" fn _close(number: i32) -> i32 {
     let Some(file) = open_file(number) else { return -1 };
     OPEN.lock()[number as usize] = None;
     connect_standard(number, 0);
-    if CloseHandle(file.handle) == 0 {
+    if !let_go(number, file.handle) {
         set_system_error();
         return -1;
     }
     0
+}
+/// Output and errors often are one handle, whoever starts a program passes it on twice. It stays open until both are closed.
+unsafe fn let_go(number: i32, handle: u64) -> bool {
+    let shared = matches!(number, 1 | 2) && OPEN.lock()[3 - number as usize].is_some_and(|other| other.handle == handle);
+    shared || CloseHandle(handle) != 0
 }
 #[bridge::export]
 pub unsafe extern "C" fn _read(number: i32, buffer: *mut u8, length: u32) -> i32 {
@@ -1020,7 +1025,7 @@ pub unsafe extern "C" fn _dup2(from: i32, to: i32) -> i32 {
         all[to as usize].replace(file)
     };
     if let Some(old) = old {
-        CloseHandle(old.handle);
+        let_go(to, old.handle);
     }
     0
 }

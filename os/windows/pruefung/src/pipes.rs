@@ -47,6 +47,7 @@ extern "C" {
     fn _dup(number: i32) -> i32;
     fn _dup2(from: i32, to: i32) -> i32;
     fn _isatty(number: i32) -> i32;
+    fn _get_osfhandle(number: i32) -> nt::Word;
     fn _lseek(number: i32, distance: i32, from: i32) -> i32;
     fn _errno() -> *mut i32;
     fn _spawnv(mode: i32, name: *const u8, values: *const *const u8) -> i64;
@@ -174,6 +175,29 @@ pub unsafe fn echo(missing: &str) -> u32 {
         crate::print(String::from_utf8(part.to_vec()).unwrap());
     }
 }
+/// Child: output and errors are the same handle. Git puts a pipe to `less` in place of both and closes it again, and only then `less` sees the end.
+pub unsafe fn shared() -> u32 {
+    let mut ends = [0; 2];
+    assert!(_pipe(&mut ends, 4096, 0x8080) == 0);
+    let first = _dup(1);
+    let mut said = format!("{} {}", first > 2, _dup2(ends[1], 1));
+    let second = _dup(2);
+    said += &format!(" {} {} {}", second > 2, _dup2(ends[1], 2), _close(ends[1]));
+    said += &format!(" {} {}", _close(1), _close(2));
+    let mut left = 7;
+    PeekNamedPipe(_get_osfhandle(ends[0]) as u64, null_mut(), 0, null_mut(), &mut left, null_mut());
+    said += &format!(" {} {left}", GetLastError());
+    // The other way round, and without a pipe in between
+    said += &format!(" {} {}", _dup2(first, 1), _dup2(second, 2));
+    said += &format!(" {} {}", _close(1), _write(2, b"!".as_ptr(), 1));
+    _write(second, said.as_ptr(), said.len() as u32);
+    0
+}
+/// Child: closes the output and goes on writing errors.
+pub unsafe fn halved() -> u32 {
+    let said = format!("{} {} {}", _close(1), _write(2, b"2".as_ptr(), 1), _close(2));
+    u32::from(said != "0 1 0")
+}
 /// Kind: wartet auf etwas, das nie kommt.
 pub unsafe fn hang() -> u32 {
     let server = offer(3, 0, 1);
@@ -297,6 +321,16 @@ unsafe fn children() {
     assert!(process == 0, "gestartet, {error}");
     close(&[to, from]);
 
+    for (mode, wanted) in [("leitung-gemeinsam", "!true 0 true 0 0 0 0 109 7 0 0 0 1"), ("leitung-halb", "2")] {
+        let (mut read, mut write) = (0, 0);
+        assert!(CreatePipe(&mut read, &mut write, &INHERIT, 0) != 0);
+        let process = child(mode, write, write, Some(&[write]));
+        CloseHandle(write);
+        let answer = String::from_utf8_lossy(&all(read)).into_owned();
+        let code = ended(process);
+        assert!(answer == wanted && code == 0, "{mode}: {answer}, {code}");
+        CloseHandle(read);
+    }
     // Endet ein Programm mitten im Warten, ist auch seine Pipe weg.
     let (mut read, mut write) = (0, 0);
     assert!(CreatePipe(&mut read, &mut write, &INHERIT, 0) != 0);
