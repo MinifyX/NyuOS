@@ -3227,7 +3227,7 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 
 | Step | What | Needs |
 |---|---|---|
-| DI1 | Clickable mockup | nothing |
+| DI1 | Clickable mockup. **Approved by Mini on 2 January 2027**, with smaller icons, a tighter grid and areas that roll up cleanly | done |
 | DI2 | Menu with sorting, grid, size, hiding | DI1, in `os/windows/dateien/src/desk.rs` |
 | DI3 | Places per screen, saving an arrangement | DI2 |
 | DI4 | Stacks and areas | DI2 |
