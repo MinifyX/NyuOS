@@ -1095,9 +1095,10 @@ pub fn files() {
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     println!("Test Dateien: OK");
 }
-/// The second half in a VM of its own: previews, the window of "Dateien" and the Admin Center
+/// The second half in a VM of its own: previews, archives of other programs, the window of "Dateien" and the Admin Center
 pub fn files_more() {
     run("pruefung", "dateivorschau", 0);
+    run("pruefung", "dateiarchive", 0);
     manager();
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
     open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "/aufgaben", "taskschd.msc", "/automationen", "/variablen", "/hosts", "services.msc", "devmgmt.msc"]);

@@ -148,8 +148,11 @@ unsafe fn archives(path: &dyn Fn(&str) -> String) {
     }
     say!("Archive: OK nach {} ms", GetTickCount64() - begun);
 }
-/// The same content, packed by other programs in several formats
-unsafe fn foreign_archives(path: &dyn Fn(&str) -> String) {
+/// The same content, packed by other programs in several formats. A call of its own as well.
+pub unsafe fn foreign_archives() {
+    let folder = r"C:\Benutzer\Nutzer\Dokumente\fremdes";
+    assert!(CreateDirectoryW(wide(folder).as_ptr(), 0) != 0);
+    let path = &|name: &str| format!("{folder}\\{name}");
     macro_rules! packed {
         ($name:literal) => {
             include_bytes!(concat!("../../../ordner/test/", $name))
@@ -184,7 +187,7 @@ unsafe fn foreign_archives(path: &dyn Fn(&str) -> String) {
             assert!(code.0 == wanted && (wanted != 0 || code.1.windows(9).any(|part| part == b"Zeile 0: ")), "{}", code.0);
         }
     }
-    assert_eq!(order(&format!("loeschen \"{}\" \"{}\" \"{}\"", path("zu.zip"), path("bild"), path("bild.gz"))), 0);
+    assert_eq!(order(&format!("loeschen \"{folder}\"")), 0);
     say!("Fremde Archive: OK nach {} ms", GetTickCount64() - begun);
 }
 /// What the process says that reads `zu.zip` with this password: the last number, and everything
@@ -321,7 +324,6 @@ pub unsafe fn run() {
         assert_eq!(order(broken), 87);
     }
     archives(&path);
-    foreign_archives(&path);
     properties(&path);
     recent(&path);
     assert_eq!(order(&format!("loeschen \"{folder}\"")), 0);
