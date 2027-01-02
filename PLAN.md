@@ -3246,7 +3246,7 @@ None of it is built yet. Everything works for Windows programs through the inter
 
 | Step | What | Needs |
 |---|---|---|
-| TL1 | Clickable mockup of all of it | nothing |
+| TL1 | Clickable mockup of all of it. **Approved by Mini on 2 January 2027, build it exactly like that** (NyuOS-Design, `entwuerfe/2027-01-02/leiste-ausprobieren.html`), with the question for the password of an archive and two screens | done |
 | TL2 | Progress and counters: `ITaskbarList3` and the kernel side at the icon | Git Bash merged |
 | TL3 | Jump lists | TL2 |
 | TL4 | Window previews with closing and keyboard | nothing else |
@@ -3300,7 +3300,7 @@ Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, ni
 
 | No. | Step | Depends on |
 |---|---|---|
-| HM1 | Clickable mockup of all four days, light and dark | nothing |
+| HM1 | Clickable mockup of all four days, light and dark. **Approved by Mini on 2 January 2027.** Still to be shown: the big fireworks, the 24 doors and the real photos Mini chose | nothing |
 | HM2 | The switch, colors, wallpaper and logo ring by date, going back exactly | TH1 |
 | HM3 | Decoration and motion on bar, lock screen and calendar, fireworks | HM2, effects (6.11) |
 | HM4 | The sets of sounds. **All 24 approved by Mini on 2 January 2027**, they lie in `klaenge/feiertage` (start, sign in, device on and off, notification, bin for each of the four days). Still to do: play them on those days | HM2 |
