@@ -3080,6 +3080,11 @@ Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein W
 
 - **Where:** on the desktop, on the lock screen and on the sign-in screen. As many as you like, each with its own pictures and its own look
 - **What they show:** one fixed picture, a picture out of an album, or a random one out of the whole library. Later also favourites, chosen people, and "on this day". Everything "Fotos" is connected to counts, so also a NAS, Immich and iCloud, as soon as those exist (P2, P4, P6)
+- **Only real photos (Mini, 2 January 2027), on from the start:** screenshots, documents, receipts and pictures that are mostly text are left out when a widget picks by itself. So holiday pictures come up and not a photographed letter
+  - **How it decides, all on this PC:** screenshots by where they lie, their name, their size and missing camera data. Documents by the share of text, found with the text recognition NyuOS gets anyway, and by even paper-like areas. It is worked out once per picture when the library is read, not when the picture is shown. What an own server like Immich already knows is used too. A small model only if that turns out too weak in the test
+  - **When in doubt it is left out,** and a picture that has not been checked yet does not come up
+  - "Weggelassen ansehen" shows what was sorted out and why, one click allows a picture again. The fixed picture is never checked, that one was chosen on purpose
+- **"All pictures" always comes with a note,** on the desktop too: private screenshots and documents can show up. With the filter on it says that this is not completely certain
 - **When it changes:** every few minutes, every hour, every day, at each unlocking, or by a click. Random means: no picture comes again before the others had their turn
 - **Looks:** full picture, white border like an instant photo, rounded, circle, several as a collage, a stack to leaf through. Size on the grid of the other widgets (6.14), border, corners, shadow, and place or date of the picture if wanted. The main subject stays visible when cropping, and the crop can be moved by hand
 - **Click** opens the picture in "Fotos". Right click: next picture, not this one again, change album, settings
@@ -3092,11 +3097,11 @@ Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein W
 | No. | Step | Depends on |
 |---|---|---|
 | PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning | nothing |
-| PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1) |
+| PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1). Screenshots are left out from the start, documents once text recognition exists, until then the note says that they are not recognized yet |
 | PW3 | Lock screen and sign-in, in their editor | PW2 |
 | PW4 | Pictures from NAS, Immich and iCloud, people, "on this day" | P2, then P4 or P6 |
 
-PW3 is done when a test finds only pictures of the choice before the sign-in, none that are hidden, and no copy any more after taking it back.
+PW2 is done when none of a set of screenshots and letters comes up and hardly any holiday picture is missing. The numbers are published. PW3 is done when a test finds only pictures of the choice before the sign-in, none that are hidden, and no copy any more after taking it back.
 
 ### Rainmeter skins as widgets (Mini, 2 January 2027)
 
