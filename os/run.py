@@ -39,7 +39,7 @@ NET_OK = ["netz-nein: OK\n", "Zurückgezogen: OK\n", "Unterschriften im Netz: OK
 # Netzwerkkarten, die QEMU nachbildet
 CARDS = {"netz": "virtio-net-pci,disable-legacy=on", "netz-82574": "e1000e", "netz-82576": "igb"}
 # These would take too long in one VM. "-1" does the first part on the same hardware, without anybody typing afterwards.
-HALVED = {*CARDS, "kuerzel", "karte-allein", "3-gb-speicher"}
+HALVED = {*CARDS, "kuerzel", "layouts", "karte-allein", "3-gb-speicher", "usb", "ausschalten", "neustart"}
 FIRST = [OK, "Test Seiten: OK", "Test Heap: OK", "Test Threads: OK", "Test Fenster: OK", "Test Sperrbild: OK"]
 TESTS = {
     "normal": [OK, "Test Tastenkürzel: OK", "Test Seiten: OK", "Test Heap: OK", "Test Uhr: OK", "Test Echtzeit: OK",
@@ -56,7 +56,7 @@ TESTS = {
     "tastatur": [OK, ", Zy {@} 123! éÔ´x\n", "\"Grüße\" gibt es nicht als Befehl", "MiB frei", "cmd.exe", "Hallo aus einem eigenen Prozess!",
                  "Willkommen.txt", "Besitzer: SYSTEM\n", "Benutzer darf: lesen, ausführen\n", "Dieses Programm greift gleich", "abgestürzt: Speicherzugriff verboten", *LATER],
     # Stellt in den Einstellungen auf Englisch um und wechselt mit Starttaste+Leertaste zurück. Getippt wird beide Male dasselbe.
-    "layouts": [OK, "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo zyß\nzyß\n", "echo zy\nzy\n"],
+    "layouts": [OK, "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo zyß\nzyß\n", "echo zy\nzy\n", *LATER],
     # Lässt die Tastatur erkennen. Auf Probe gilt es nur, bis das Fenster zugeht, erst übernommen bleibt es.
     "erkennen": [OK, "echo zyß\nzyß\n", "Tastatur 0000:0000: 409", "echo yz-\nyz-\n", "echo 1yz\n1yz\n", "Tastatur 0627:0001: 407", "echo 2zy\n2zy\n", "echo 3yz\n3yz\n", *LATER],
     # Die Hälfte der Prüfungen vor dem Tippen, sonst reicht auf einem ausgelasteten PC die Zeit nicht. Die andere läuft unter dem Namen ohne „-1“, ebenso bei „fruehtippen“ und „tastatur“.
@@ -135,14 +135,14 @@ TESTS = {
     # Ganz ohne Bildspeicher der Firmware
     "karte-allein": ["Grafikkarte: bereit, VirtIO\n", *WINDOW],
     # Wie auf einem neuen PC: von der ISO, ohne PS/2, Tastatur und Maus hinter einem USB-Verteiler
-    "usb": ["Tastatur: nicht gefunden", "USB: 1 Controller, 1 Tastaturen, 1 Mäuse", "Nach dem Ausschalten sind Änderungen weg", *WINDOW],
+    "usb": ["Tastatur: nicht gefunden", "USB: 1 Controller, 1 Tastaturen, 1 Mäuse", "Nach dem Ausschalten sind Änderungen weg", *WINDOW, *LATER],
     # Mit Netzwerkkarte am kleinen Netz aus gegennetz.py: erst die Art des Netzes, dann verbieten, in den Einstellungen erlauben, zuletzt Art ändern und trennen
     "netz": [OK, "Netzwerkkarte: bereit, VirtIO\n", *NET_OK],
     "netz-82574": [OK, "Netzwerkkarte: bereit, Intel\n", *NET_OK],
     "netz-82576": [OK, "Netzwerkkarte: bereit, Intel (neuere Reihe)\n", *NET_OK],
     # Der PC muss von selbst ausgehen und darf nicht nur neu starten. Vorher schließt ein Programm sein Fenster.
-    "ausschalten": [OK, "Fenster zu\n", "PC geht aus"],
-    "neustart": [OK, "PC startet neu"],
+    "ausschalten": [OK, "Fenster zu\n", "PC geht aus", *LATER],
+    "neustart": [OK, "PC startet neu", *LATER],
     # Vier CPU-Kerne arbeiten gleichzeitig am selben Speicher und an denselben Sperren.
     "kerne": [OK, "CPU-Kerne: 4 von 4\n", "Test Kerne: OK"],
     "3-gb-speicher": [OK, *LATER],
@@ -193,7 +193,7 @@ KEYS = {
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
 CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, *(f"{name}-1" for name in HALVED - {"3-gb-speicher"}), "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "fremde-2", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, *(f"{name}-1" for name in HALVED - {"3-gb-speicher", "usb"}), "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "fremde-2", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
 for name in ("windows", "fremde", "fremde-2", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "dateien-2", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
@@ -1632,9 +1632,9 @@ def run_test(boot, name, broken_sector):
                 *(["-device", "qemu-xhci"] if name.startswith("erkennen") else []),
                 *(sound_card(f"wav,path={path}/ton.wav") if name.startswith("ton") else []),
                 *(sound_card("none") if name.startswith("zufall") else []),
-                *(USB if name == "usb" else []), cd="build/test/nyuos.iso" if name == "usb" else None,
+                *(USB if hardware == "usb" else []), cd="build/test/nyuos.iso" if hardware == "usb" else None,
                 # Vom USB-Stick liegt das ganze Laufwerk C: im Arbeitsspeicher, dort zählt jedes mitgelieferte Programm mit.
-                memory="3G" if hardware == "3-gb-speicher" else "384M" if name == "usb" else "256M"), cwd=ROOT)
+                memory="3G" if hardware == "3-gb-speicher" else "384M" if hardware == "usb" else "256M"), cwd=ROOT)
     full_speed(vm)
     started, text, wrong = time.time(), "", ""
     try:
@@ -1878,7 +1878,7 @@ def test(names):
     make_second_disk(BUILD / "test" / "d.img")
     if any(name.endswith("-32") for name in names):
         make_disk(BUILD / "test" / "c32.img", files | NARROW, selftest=True)
-    if "usb" in names:
+    if {"usb", "usb-1"} & set(names):
         # Dieses Laufwerk liegt ganz im Arbeitsspeicher der VM. Die Programme für andere Tests nähmen dort nur Platz weg.
         make_disk(BUILD / "test" / "usb.img", {name: data for name, data in files.items() if not name.startswith(("Test/", "Programme/paket-fehlt", "Programme/paket-fassung"))}, selftest=True, samples=False)
         make_iso(BUILD / "test/nyuos.iso", boot, BUILD / "test/usb.img")
