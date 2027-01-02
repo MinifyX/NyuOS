@@ -632,7 +632,7 @@ Darauf bauen auf:
     - **Mehrere Ausgaben zugleich (Wunsch vom 29.12.2026, Entwurf `ausgaben.png`, freigegeben):** Kopfhörer und Boxen spielen gleichzeitig, jedes Gerät mit eigener Lautstärke. Verknüpfte Geräte werden zusammen lauter und leiser, der Abstand bleibt. Eine Tabelle legt fest, welcher Kanal wo zu hören ist, einzelne Programme dürfen abweichen. Der Mischer braucht dafür je Gerät eine eigene Summe. Jedes Gerät hat seine eigene Uhr, darum gleicht NyuOS kleine Unterschiede laufend aus, sonst laufen sie auseinander. Bluetooth kommt später an, die anderen warten auf Wunsch so lange. Mit 6.12c gehen auch Kabel und Bluetooth zusammen und zwei Bluetooth-Kopfhörer zugleich (Wunsch vom 29.12.2026): klassisch mit je einem eigenen Strom (A2DP), bei engem Funk mit weniger Qualität, mit LE Audio von Haus aus. Die Verzögerung meldet NyuOS den Programmen, damit Bild und Ton zusammenpassen. Klassische Kopfhörer bleiben auch in Gesprächen beim guten Klang (Wunsch vom 29.12.2026): NyuOS nimmt ab Werk ein anderes Mikrofon, wenn es eins gibt. Auf Freisprechen (HFP) schaltet es nur, wer das Mikrofon der Kopfhörer ausdrücklich wählt, und danach sofort zurück. Dort gilt das beste Sprachverfahren, das beide können, erst LC3 mit 32 kHz, dann mSBC mit 16 kHz, 8 kHz nur im Notfall. Versuch danach: AirPods klingen am Mac auch mit eigenem Mikrofon gut, vermutlich über AAC-ELD. Wie sich beide darauf einigen, ist nicht beschrieben und muss an echten Geräten beobachtet werden. Zwei Buchsen derselben Karte gehen nur getrennt, wenn sie eigene Wandler hat. Heute spielt eine Karte auf allen Buchsen dasselbe.
     - **Regler am Gerät:** Kanäle und Programme liegen auf Wunsch auf Reglern und Tasten eines MIDI-Mischpults oder Stream Decks. Zugewiesen wird durch Bewegen. Braucht USB-MIDI und beim Stream Deck dessen eigene USB-Sprache.
     - **Gespräch:** Regelung, die alle gleich laut macht, De-Esser gegen scharfe S-Laute, Rauschen wegnehmen. Dasselbe fürs eigene Mikrofon (M2).
-    - **Equalizer for the microphone (Mini, 1 January 2027):** „ich habe jetzt ein richtig beschissenes Headset-Mikrofon und ich möchte das quasi mit so einem Equalizer so ein bisschen anpassen können, Bass anpassen können, Höhen, Mitten“. Two levels on one page:
+    - **Equalizer for the microphone (Mini, 1 January 2027, mockup approved on 2 January 2027, can be built):** „ich habe jetzt ein richtig beschissenes Headset-Mikrofon und ich möchte das quasi mit so einem Equalizer so ein bisschen anpassen können, Bass anpassen können, Höhen, Mitten“. Two levels on one page:
       - **Presets to click through:** for example natural, warm, clear, radio, less boom, less hiss. Each can be heard at once and is the starting point for fine tuning. Own ones can be saved, named, exported and imported
       - **Simple:** three sliders for bass, mids and treble. **Fine:** a curve with points to drag, each with frequency, gain and width, values can also be typed in. Behind it a live picture of the own voice, so one sees where it booms or hisses
       - **Hearing it:** record a short sentence once, it plays in a loop while tuning, with a switch between before and after at the same loudness. Listening live is possible too, with a hint to use headphones because of feedback. The recording stays in memory and is gone when the page closes
@@ -2935,7 +2935,7 @@ Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per Ai
 
 | No. | Step | Depends on |
 |---|---|---|
-| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing | nothing |
+| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing. **Approved by Mini on 2 January 2027, build it like that** | done |
 | PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
 | PM3 | Android: Miracast receiver for phones, and the small app for phones without it. **No control with mouse and keyboard, no `adb`, no scrcpy** (Mini, 2 January 2027) | L4, Wi-Fi with Wi-Fi Direct (6.12b) for Miracast. The app needs only the network and PM4, so it can come first |
 | PM4 | UwUCast between PCs | PM2 |
@@ -3102,7 +3102,7 @@ Mini wants the picture frame as a real screensaver. Nothing is built. **Off at f
 
 | No. | Step | Depends on |
 |---|---|---|
-| SV1 | Clickable mockup | nothing |
+| SV1 | Clickable mockup, with sparing OLED screens. **Approved by Mini on 2 January 2027, build it like that** | done |
 | SV2 | Clock, wallpaper with effects, times, corner, signing in afterwards | nothing |
 | SV3 | Photos | PW2 |
 | SV4 | `.scr` files, visualizer | SV2 |
@@ -3351,7 +3351,7 @@ Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein W
 
 | No. | Step | Depends on |
 |---|---|---|
-| PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning | nothing |
+| PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning. **Approved by Mini on 2 January 2027, build it like that** | done |
 | PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1). Screenshots are left out from the start, documents once text recognition exists, until then the note says that they are not recognized yet |
 | PW3 | Lock screen and sign-in, in their editor | PW2 |
 | PW4 | Pictures from NAS, Immich and iCloud, people | P2, then P4 or P6 |
